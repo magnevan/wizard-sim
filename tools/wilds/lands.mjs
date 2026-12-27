@@ -8,7 +8,7 @@ import { Terrain } from './route.mjs';
 /**
  * `builders`: the look its houses wear (tools/kit/looks), `others`: about one in three of them. `tree(roll)`: what stands where the land has a tree, or null for nothing.
  * `wood`: what covers the ground nobody walks on beside the road, u between two (a kit scatter). `by(roll)`: what stands here and
- * there beside the road. `swap`: a piece of the plain country changed for one that fits here. `swell`: how much steeper the ground nobody walks on is than elsewhere. `road`: how wide its road is worn, u. `gate`: does its road start at the mountain's gate?
+ * there beside the road. `swap`: a piece of the plain country changed for one that fits here. `hem`: what stands where its open ground ends (hem.mjs). `swell`: how much steeper the ground nobody walks on is than elsewhere. `road`: how wide its road is worn, u. `gate`: does its road start at the mountain's gate?
  */
 export const LANDS = {
   // open turf over white chalk: a few thorn trees leaning from the wind, gorse in bloom, and the bare hill
@@ -16,6 +16,7 @@ export const LANDS = {
     builders: 'chalk-hills',
     tree: (r) => (r < 0.3 ? 'setpiece.tree-thorn' : r < 0.38 ? 'setpiece.bush-yellow' : r < 0.44 ? 'setpiece.bush-lilac' : r < 0.5 ? 'dress.lawn-stone' : r < 0.58 ? 'dress.chalk-boulder-low' : r < 0.64 ? 'dress.chalk-boulder' : r < 0.72 ? 'dress.down-flowers' : r < 0.8 ? 'dress.down-flowers-blue' : null),
     by: (r) => (r < 0.34 ? 'setpiece.tree-thorn' : r < 0.42 ? 'setpiece.bush-yellow' : r < 0.48 ? 'setpiece.bush-lilac' : r < 0.53 ? 'dress.lawn-stone' : r < 0.61 ? 'dress.chalk-boulder-low' : r < 0.65 ? 'dress.chalk-boulder' : r < 0.74 ? 'dress.down-flowers' : r < 0.83 ? 'dress.down-flowers-blue' : null),
+    hem: ['setpiece.bush-yellow', 'setpiece.bush-lilac', 'setpiece.bush-yellow', 'dress.lawn-stone'],
     swap: { 'dress.stone-bench': 'dress.bench', 'dress.standing-stone': 'dress.dry-boulder' },
     swell: 2.2, road: 5,
     wood: { pieces: ['setpiece.tree-thorn', 'setpiece.bush-yellow', 'setpiece.bush-lilac', 'dress.down-flowers', 'dress.down-flowers-blue', 'dress.chalk-boulder', 'dress.chalk-boulder-low', 'dress.lawn-stone', 'setpiece.grass-long'], spacing: 9 },
@@ -25,6 +26,7 @@ export const LANDS = {
     builders: 'mountain-pass', others: 'mountain-pass-turf', gate: true,
     tree: (r) => (r < 0.24 ? 'setpiece.tree-snowpine' : r < 0.62 ? 'dress.crag' : r < 0.7 ? 'dress.outcrop' : r < 0.8 ? 'dress.lawn-stone' : null),
     by: (r) => (r < 0.2 ? 'setpiece.tree-snowpine' : r < 0.6 ? 'dress.crag' : r < 0.72 ? 'dress.outcrop' : r < 0.85 ? 'dress.lawn-stone' : null),
+    hem: ['dress.lawn-stone', 'dress.lawn-stone', 'dress.outcrop'],
     swap: { 'dress.stone-bench': 'dress.bench', 'setpiece.bush-gold': 'dress.lawn-stone', 'setpiece.meadow-flowers': 'dress.lawn-stone' },
     swell: 2.2, road: 5,
     wood: { pieces: ['setpiece.tree-snowpine', 'dress.crag', 'dress.crag', 'dress.outcrop', 'dress.lawn-stone'], spacing: 8 },
@@ -62,6 +64,7 @@ export function dressLand(own, objects, seed, room) {
   }).filter((p) => room(p.at, 1))].map(loose));
   return objects.flatMap((o) => {
     if (o.kind === 'scatter') return [{ ...o, name: 'the open hill', ...own.wood }];
+    if (o.kind === 'loose' && o.id?.startsWith('hem-')) return [/bush/.test(o.piece) ? { ...o, piece: own.hem[Math.floor(rnd() * own.hem.length)] } : o];   // (drawn only, so it needs no even ground)
     if (own.others && o.look === own.builders && o.building !== 'village-roundhouse' && rnd() < 0.34) return [{ ...o, look: own.others }];
     if (own.swap?.[o.piece]) return fit(o, own.swap[o.piece]);
     if (ROOM[o.piece]) return fit(o, o.piece).flatMap(drift);

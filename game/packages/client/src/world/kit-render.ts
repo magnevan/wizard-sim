@@ -36,7 +36,9 @@ import { rootOutlines } from './root-feet';
 import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
 import { cliffLips, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
-import { bankMeshes, bankRuns, scarpBlocks, type BankRamp } from './kit-meadow-bank';
+import type { FootTuft } from './kit-steps';
+import { boards } from './kit-planks';
+import { bankMeshes, bankRuns, bankTufts, rampTufts, scarpBlocks, scarpMeshes, type BankRamp } from './kit-meadow-bank';
 import { sourceOvergrowth, clearOvergrowth, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { rockSteps } from './kit-rock-steps';
@@ -421,7 +423,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|land-.*)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -1723,14 +1725,21 @@ const PILE = (): THREE.Material => {
   const m = d.clone(); m.onBeforeCompile = d.onBeforeCompile; m.customProgramCacheKey = d.customProgramCacheKey; m.color.setHex(0xa07c5a); m.side = THREE.DoubleSide;
   return (pileMat = m);
 };
+let boardMat: THREE.MeshStandardMaterial | null = null;
+/** A country bridge's timber: its own painted boards, coloured board by board (kit-planks.ts). */
+const BOARDS = (): THREE.MeshStandardMaterial => (boardMat ??= new THREE.MeshStandardMaterial({ map: RAW['deck-weathered'] ?? greyed('deck'), vertexColors: true, roughness: 0.9 }));
+let beamMat: THREE.MeshStandardMaterial | null = null;
+/** Its beams and piles: the same oak, wet and in shade. */
+const BEAMS = (): THREE.MeshStandardMaterial => (beamMat ??= new THREE.MeshStandardMaterial({ map: greyed('deck'), color: 0x4e4034, roughness: 0.9, side: THREE.DoubleSide }));
 const QUAY = { fascia: 0.35, pile: 0.17, every: 2.4, post: 0.8 };   // m
 /**
  * A deck floor's quay: along every edge that has water outside it, a fascia beam under the deck and piles from the
  * deck down past the water every QUAY.every m; at each corner of such a run a pile stands QUAY.post m proud as a
- * mooring post with an iron cap. Edges against higher ground (the flight's foot) get nothing.
+ * mooring post with an iron cap (a country bridge has a rail's posts there instead). Edges against higher ground (the flight's foot) get nothing.
  */
-function quay(f: Floor, waters: Floor[], bottom: number): THREE.Group | null {
+function quay(f: Floor, waters: Floor[], bottom: number, country: boolean): THREE.Group | null {
   if (!waters.length) return null;
+  const wood = country ? BEAMS() : PILE();
   const g = new THREE.Group(), top = yOf(f.h), r = yOf(QUAY.pile), step = yOf(QUAY.every);
   const beam: number[] = [], posts: [number, number][] = [], corners = new Map<string, [number, number]>();
   // straight runs as one edge (the grid cuts them per cell), so piles space evenly and only true corners get posts
@@ -1754,15 +1763,16 @@ function quay(f: Floor, waters: Floor[], bottom: number): THREE.Group | null {
   }
   if (!beam.length) return null;
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(beam, 3)); bg.computeVertexNormals();
-  const bm = new THREE.Mesh(bg, PILE()); bm.castShadow = bm.receiveShadow = true; g.add(bm);
+  if (country) bg.setAttribute('uv', new THREE.Float32BufferAttribute(beam.flatMap((_, i) => (i % 3 ? [] : [(beam[i] + beam[i + 2]) / 5, 0.3 + 0.05 * (beam[i + 1] - top)])), 2));
+  const bm = new THREE.Mesh(bg, wood); bm.castShadow = bm.receiveShadow = true; g.add(bm);
   const pile = (x: number, y: number, y1: number) => {
-    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, y1 - bottom, 10), PILE());
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.08, y1 - bottom, 10), wood);
     c.position.set(x, (y1 + bottom) / 2, y); c.castShadow = c.receiveShadow = true; g.add(c);
   };
   for (const [x, y] of posts) pile(x, y, top - 0.01);
   // (a corner cut across is two: one post for both)
   const lone = [...corners.values()].filter(([x, y], i, all) => !all.slice(0, i).some(([a, b]) => Math.hypot(a - x, b - y) < 1.7));
-  for (const [x, y] of lone) {
+  if (!country) for (const [x, y] of lone) {
     const y1 = top + yOf(QUAY.post); pile(x, y, y1);
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.15, r * 1.15, yOf(0.08), 10), MAT.metal); cap.position.set(x, y1 + yOf(0.04), y); g.add(cap);
   }
@@ -3025,22 +3035,29 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
   });
 }
 
+let bankEarth: THREE.MeshStandardMaterial | null = null;
+/** The bare earth of those banks: a picture of its own, laid along the face by its uv. (The boards' kind of material, so no shader of its own.) */
+const BANK_EARTH = (): THREE.MeshStandardMaterial => (bankEarth ??= new THREE.MeshStandardMaterial({ map: RAW['bank-earth'] ?? null, vertexColors: true, roughness: 0.95 }));
 /** The grassy banks along a country scene's low steps (kit-meadow-bank.ts). */
-function lowBanks(data: KitData): THREE.Mesh[] {
+function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
   const F = groundFields();
-  if (!F) return [];
+  if (!F) return { meshes: [], tufts: [] };
   const at = (x: number, y: number): number | null => {
     const i = Math.floor((x - F.x0) / 0.5), j = Math.floor((y - F.y0) / 0.5);
     if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) return null;
     const q = j * F.nx + i;
     return F.lawn[q] && Number.isFinite(F.top[q]) ? F.top[q] : null;
   };
-  const ramps = data.instances.filter((i) => i.p === 'connector.flight' && i.bare) as unknown as BankRamp[];
-  const rock = bareScarps() ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at);
-  const out = bankMeshes(runs, rock ?? floorMat('meadow'), softNoise, !!rock);
-  if (!rock) for (const m of out) m.userData.turf = true;   // (lit as the floors: relief.ts)
-  if (rock) for (const stones of scarpBlocks(runs)) { const m = new THREE.Mesh(screeGeometry(stones, yOf), rock); m.castShadow = m.receiveShadow = true; m.name = 'scarp-blocks'; m.userData.noFade = true; out.push(m); }
-  return out;
+  const ramps = data.instances.filter((i) => i.p === 'connector.flight' && i.bare) as unknown as (BankRamp & { h: number; low: number })[];
+  const rock = bareScarps() ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at, !rock);
+  if (!rock) {
+    const turf = floorMat('meadow'), meshes = bankMeshes(runs, turf, softNoise, BANK_EARTH());
+    for (const m of meshes) if (m.material === turf) m.userData.turf = true;   // (lit as the floors: relief.ts)
+    return { meshes, tufts: [...bankTufts(runs, softNoise), ...rampTufts(ramps, softNoise)] };
+  }
+  const meshes = scarpMeshes(runs, rock, softNoise);
+  for (const stones of scarpBlocks(runs)) { const m = new THREE.Mesh(screeGeometry(stones, yOf), rock); m.castShadow = m.receiveShadow = true; m.name = 'scarp-blocks'; m.userData.noFade = true; meshes.push(m); }
+  return { meshes, tufts: rampTufts(ramps, softNoise) };
 }
 
 /**
@@ -3162,7 +3179,10 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const tLip = performance.now(), tops = lipPlan(data), lip = cliffLips(tops.runs, tops.ok, tops.clear);
   yield { text: 'floors' };
   const waters = data.floors.filter((f) => f.mat === 'water');
-  for (const f of data.floors) if (f.mat === 'deck') { const q = quay(f, waters.filter((w) => w.h < f.h), bottom); if (q) root.add(tag(q, 'walls')); }
+  for (const f of data.floors) if (f.mat === 'deck') {
+    const country = !!GROUND_U.grCountry.value, q = quay(f, waters.filter((w) => w.h < f.h), bottom, country); if (q) root.add(tag(q, 'walls'));
+    if (country) for (const [outline] of f.polys) { const g = boards(outline, yOf(f.h)); if (g) { const m = new THREE.Mesh(g, BOARDS()); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.noFade = true; root.add(tag(m, 'ground')); } }
+  }
   const shapeOf = ([outer, ...holes]: number[][][]) => {
     const s = new THREE.Shape(outer.map(([x, y]) => new THREE.Vector2(x, -y)));
     for (const h of holes) s.holes.push(new THREE.Path(h.map(([x, y]) => new THREE.Vector2(x, -y))));
@@ -3172,7 +3192,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const drops = data.instances.filter((it) => it.gully && it.low != null);
   const gullyFloor = (f: Floor) => { const d = f.mat === 'rock' && drops.find((it) => it.low === f.h && it.h > f.h); return d ? inGully(floorMat(f.mat) as THREE.MeshStandardMaterial, yOf(d.h), yOf(d.low!)) : null; };
   const floorMesh = (f: Floor, shapes: THREE.Shape[], lips: THREE.BufferGeometry[] = []) => {
-    const m = new THREE.Mesh(withLip(new THREE.ShapeGeometry(shapes), lips, yOf(f.h)), gullyFloor(f) ?? floorMat(f.mat));
+    const m = new THREE.Mesh(withLip(new THREE.ShapeGeometry(shapes), lips, yOf(f.h)), gullyFloor(f) ?? (f.mat === 'deck' && GROUND_U.grCountry.value ? BEAMS() : floorMat(f.mat)));
     m.rotation.x = -Math.PI / 2; m.position.y = yOf(f.h); m.receiveShadow = true;
     m.userData.floor = f;
     splitBaked(m);
@@ -3306,7 +3326,8 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // (none where the earth at a house's foot is worn bare)
   const map = groundFields(), worn = (x: number, y: number) => { const q = map ? Math.floor((y - map.y0) / 0.5) * map.nx + Math.floor((x - map.x0) / 0.5) : -1; return !!map && (map.patch[q] > 0.6 || map.R[q] > 0.6); };
   const walls = buildings.flatMap(([it, g]) => { const t = buildingTufts(g, it.h); return it.look ? t.filter((f) => !worn(f.x, f.y)) : t; });
-  setStepFeet([...steps.userData.feet, ...film.tufts, ...walls, ...lip.tufts, ...bankFringe(data.floors, (m) => VARY.has(m))]);
+  const low = GROUND_U.grCountry.value ? lowBanks(data) : { meshes: [], tufts: [] };
+  setStepFeet([...steps.userData.feet, ...film.tufts, ...walls, ...lip.tufts, ...bankFringe(data.floors, (m) => VARY.has(m)), ...low.tufts]);
   console.info(`[kit-contact] ${feet.length} feet on ${standing.length} standing things, ${buildings.length} buildings' walls, in ${Math.round(performance.now() - tFeet)} ms`);
   // what set pieces bring beyond their own group: vines along the glyph paths near an overgrown one, smoke from a flue
   for (const it of data.instances) {
@@ -3325,7 +3346,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   for (const f of FINDINGS) console.warn(`[kit] ${f.code}: ${f.msg}`);
   console.info(`[kit-vines] ${VINE_NOTES.pier} left out over piers, ${VINE_NOTES.clear} too far out, hung in ${VINE_NOTES.ms} ms`);
   setMasonryFeet(WALL_FEET.map((f) => f.pts.map(([x, y]): [number, number] => [x * M, y * M])));   // (no grass card rooted in a plinth)
-  if (GROUND_U.grCountry.value) for (const m of lowBanks(data)) root.add(tag(m, 'ground'));
+  for (const m of low.meshes) root.add(tag(m, 'ground'));
   const margin = marginGrass(); if (margin) root.add(margin);   // raised grass at the lawn's edges (kit-ground.ts)
   yield { text: 'grass and building stone' };
   if (GROUND_U.grOn.value) root.add(footGrass());   // and round walkers' feet (filled each frame by setGrassPushers)

@@ -28,10 +28,10 @@ describe('the grassy banks along a country scene\'s low steps', () => {
     expect(runs).toHaveLength(1); expect(runs[0].pts[0]).toEqual(runs[0].pts[runs[0].pts.length - 1]);
   });
   it('stay low within a body\'s breadth of the edge, and face up', () => {
-    const [m] = bankMeshes(bankRuns([HIGH], [], over(1.5)), new THREE.MeshBasicMaterial(), () => 1);
-    expect(m.userData.noFade).toBe(true);
-    m.updateMatrixWorld();
-    const ray = new THREE.Raycaster(new THREE.Vector3(10, 10, 20.5), new THREE.Vector3(0, -1, 0)), hit = ray.intersectObject(m)[0];
+    const earth = new THREE.MeshBasicMaterial(), all = bankMeshes(bankRuns([HIGH], [], over(1.5)), new THREE.MeshBasicMaterial(), () => 1, earth);
+    expect(all.every((m) => m.userData.noFade)).toBe(true); expect(all.some((m) => m.material === earth)).toBe(true);
+    for (const m of all) m.updateMatrixWorld();
+    const ray = new THREE.Raycaster(new THREE.Vector3(10, 10, 20.5), new THREE.Vector3(0, -1, 0)), hit = ray.intersectObjects(all)[0];
     expect(hit.point.y).toBeGreaterThan(0); expect(hit.point.y).toBeLessThan(0.8);
     expect(BANK_LOW.drop[1]).toBeLessThanOrEqual(2);   // (from there on compile.py lays a cliff: CLIFF_MIN)
   });

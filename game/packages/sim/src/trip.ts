@@ -48,6 +48,8 @@ export { CREWS, STOPS, type Stop } from './trip-stops';
 export const TRIP = {
   /** u from a stop's middle that a wizard comes and it is laid: past what any screen shows; and times that, that all of them have gone and it is taken up again, if nobody there has noticed them. */
   lay: 72, leaves: 1.4,
+  /** u from one road marker to the next on a wide land (tools/wilds/region-scene.mjs). */
+  wayApart: 34,
   /** u from every wizard that all who are left of a fight are when they give up, with the party that far (`lay` times `leaves`) from the stop itself. They are back at it, all of them, when somebody comes again. */
   loses: 45,
   /** s with everybody down before they get up, and the share of their health the fallen get up with once a stop is beaten. */
@@ -131,7 +133,7 @@ function midOf(w: World, k: number): Spot | undefined {
 /** What a game master made of a stop's runner (moves.help): as built, nobody runs, or 1 to CREWS.length for the crew that comes besides. */
 export const HELP = { usual: 0, none: 7 } as const;
 /** The crew he fetches then: its place numbers start at `from`, `crew` is its bit among those that have noticed, and `here` the bit that says one of them has come to where the runner ran from, or this `near` a wizard, u: from then on all of them fight like anybody. `late` is the bit of those who close the way out (TRIP.closes). */
-const HELPERS = { from: 200, called: 30, crew: 20, here: 21, late: 22, sees: 11, near: 20 } as const;
+const HELPERS = { from: 200, called: 30, crew: 20, here: 21, late: 22, sees: 11, near: 20, away: 25 } as const;
 const helpAt = (w: World, k: number): (typeof CREWS)[number] | undefined => CREWS[w.trip!.stops[slot(k, SS.help)] - 1];
 /** The number of the road marker nearest the middle of stop k. */
 function wayAt(w: World, k: number): number {
@@ -141,11 +143,26 @@ function wayAt(w: World, k: number): number {
   for (let n = 1; n < ways.length; n++) if (len(ways[n].x - m.x, ways[n].y - m.y) < len(ways[best].x - m.x, ways[best].y - m.y)) best = n;
   return best;
 }
+/** Is this a wide land (tools/wilds/region-scene.mjs)? It has several roads to wander between, and its `way-<n>` lie along all of them, by how far each is from the start. */
+export const isWide = (w: World): boolean => !!markerOf(w.def, 'road-0-0');
+/** nextWays' answers for the room last asked about (as `runs`: no game state). */
+let nexts: { def: World['def']; of: number[][] } | null = null;
+/** The road markers next to `way-<n>`, where help is fetched from: further up the road, then back down it; on a wide land the nearest at least `HELPERS.away` u off. */
+function nextWays(w: World, n: number): readonly number[] {
+  if (nexts?.def !== w.def) nexts = { def: w.def, of: [] };
+  return (nexts.of[n] ??= waysBy(w, n));
+}
+function waysBy(w: World, n: number): number[] {
+  const ways = run(w, 'way');
+  if (!isWide(w)) return [n + 1, n + 2, n - 1, n - 2].filter((u) => ways[u]);
+  const off = (u: number): number => len(ways[u].x - ways[n].x, ways[u].y - ways[n].y);
+  return ways.map((_, u) => u).filter((u) => off(u) > HELPERS.away).sort((a, b) => off(a) - off(b) || a - b).slice(0, 4);
+}
 /** Who runs for help at stop k: its own runner, or, in an added crew that help was sent to, the last of them, up the road. */
 function runnerOf(w: World, k: number): { n: number; to: string; wakes: number } | undefined {
   const s = stopOf(w, k);
   if (w.trip!.stops[slot(k, SS.help)] === HELP.none) return undefined;
-  return s.runner ?? (k >= STOPS.length && helpAt(w, k) ? { n: s.who.length - 1, to: `way-${wayAt(w, k) + 1}`, wakes: -1 } : undefined);
+  return s.runner ?? (k >= STOPS.length && helpAt(w, k) ? { n: s.who.length - 1, to: `way-${nextWays(w, wayAt(w, k))[0]}`, wakes: -1 } : undefined);
 }
 /** Rounds of `more` a stop gets, or loses: one a friend, and what a game master made of it. */
 const rounds = (w: World, k: number): number => Math.max(MOVES.least, TRIP.base + friends(w) + w.trip!.stops[slot(k, SS.by)]);
@@ -443,7 +460,7 @@ function tickRunner(w: World, k: number): void {
     // (off the road by the stop, further up it if a wizard is there, or down it where there is no more)
     const ways = run(w, 'way'), n = wayAt(w, k);
     st[slot(k, SS.up)] |= 1 << HELPERS.crew;
-    fetch(w, k, farFrom(w, [n, n + 1, n + 2, n - 1, n - 2].flatMap((u) => ways[u] ?? [])), helpers(w, k));
+    fetch(w, k, farFrom(w, [n, ...nextWays(w, n)].map((u) => ways[u])), helpers(w, k));
     return;
   }
 }
@@ -676,9 +693,10 @@ function nearestWay(w: World, m: Spot): number {
   for (let n = 1; n < ways.length; n++) if (len(ways[n].x - m.x, ways[n].y - m.y) < len(ways[best].x - m.x, ways[best].y - m.y)) best = n;
   return best / Math.max(1, ways.length - 1);
 }
-/** How far along the road the foremost wizard has ever been, 0 to 1, from the markers `way-<n>` laid evenly along it. */
+/** How far along the road the foremost wizard has ever been, 0 to 1, from the markers `way-<n>` laid evenly along it. A wide land has no one road: there it is how much of all its roads the party would have walked by now (wander). */
 function along(w: World): number {
   const t = w.trip!, b = w.bodies;
+  if (isWide(w)) return t.far[0];
   const ways = run(w, 'way');
   for (let n = 0; n < ways.length; n++) for (let s = 0; s < MAX_SEATS; s++) {
     if (w.seats.active[s] && len(b.x[s] - ways[n].x, b.y[s] - ways[n].y) < 24) t.far[0] = Math.max(t.far[0], n / Math.max(1, ways.length - 1));
@@ -763,7 +781,7 @@ function again(w: World): void {
   // (a stop with a far side has them get up on the side they fell nearer to)
   const far = k >= 0 && k < STOPS.length ? markerOf(w.def, `behind-${STOPS[k].id}`) : undefined, side = far && wizardFallen(w, far) < wizardFallen(w, markerOf(w.def, `before-${STOPS[k].id}`)!) ? 'behind' : 'before';
   wholeAgain(w);
-  if (k >= 0) standAt(w, k < STOPS.length ? `${side}-${STOPS[k].id}` : `way-${Math.max(0, t.added[(k - STOPS.length) * 2] - 2)}`); // (on quiet road they get up where they lie)
+  if (k >= 0) standAt(w, k < STOPS.length ? `${side}-${STOPS[k].id}` : `way-${isWide(w) ? nextWays(w, wayAt(w, k))[0] : Math.max(0, wayAt(w, k) - 1)}`); // (on quiet road they get up where they lie)
   forgetFalls(w);
 }
 
@@ -773,6 +791,10 @@ function shakenOff(w: World, k: number, m: Spot): boolean {
   const b = w.bodies;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && b.kind[i] === KIND.enemy && alive(w, i) && wizardFallen(w, { x: b.x[i], y: b.y[i] }) < TRIP.loses) return false;
   return true;
+}
+/** On a wide land the day goes by the ground covered, wherever that is: `u` more, for each of the party on average. */
+function wander(w: World, u: number): void {
+  if (isWide(w)) w.trip!.far[0] = Math.min(1, w.trip!.far[0] + u / (run(w, 'way').length * TRIP.wayApart));
 }
 function director(w: World): void {
   const t = w.trip!;
@@ -799,7 +821,7 @@ function director(w: World): void {
   }
   w.enc.state[0] = 1; // the downed stay down until a friend heals them (sink.ts)
   w.enc.state[1] = fight;
-  tickTired(w, close); // (a fight left behind doesn't count)
+  wander(w, tickTired(w, close)); // (a fight left behind doesn't count)
 }
 
 /** Can stop k still be changed: no fight is on there, and no wizard is near enough to see it happen. */
@@ -819,17 +841,22 @@ function anew(w: World, k: number, by: number, help: number = HELP.usual, keep =
 }
 /** Is added stop k's place free: never used, or beaten? */
 const gone = (w: World, k: number): boolean => k >= STOPS.length && (!midOf(w, k) || w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won);
-/** Can a crew wait at `way-<way>`: ahead of the party, out of its sight, and away from every other fight? */
+/** Can a crew wait at `way-<way>`: ahead of the party (on a wide land anywhere), out of its sight, and away from every other fight? */
 function fits(w: World, way: number): boolean {
   const ways = run(w, 'way'), m = ways[way];
-  if (!m || way / (ways.length - 1) <= w.trip!.far[0] || wizardFallen(w, m) <= MOVES.unseen) return false;
+  if (!m || (!isWide(w) && way / (ways.length - 1) <= w.trip!.far[0]) || wizardFallen(w, m) <= MOVES.unseen) return false;
   for (let k = 0; k < ALL; k++) { const c = gone(w, k) ? undefined : midOf(w, k); if (c && len(c.x - m.x, c.y - m.y) < MOVES.apart) return false; }
   return true;
 }
+/** Spots are told apart by five bits (cheats.ts GM_ARG), so on a land with more road markers than that only every so many is one. */
+const SPOTS = 32;
+const spotEvery = (w: World): number => Math.max(1, Math.ceil(run(w, 'way').length / SPOTS));
 /** The spots by the road a crew can wait at now: `id` is what moves.add takes, `far` how far along the road it is, 0 to 1. */
-export const addSpots = (w: World): { id: number; x: number; y: number; far: number }[] =>
-  (w.trip ? run(w, 'way').map((m, id, all) => ({ id, x: m.x, y: m.y, far: id / (all.length - 1) })).filter((p) => fits(w, p.id)) : []);
-/** A stop as a game master sees it: `id` its own, or an added one's crew; `spot` an added one's `way-<n>`; `size` as in moves.scale; `foes` who are there, or who would be, with those a runner can still fetch, `coming` of them; `later` how many more may come by themselves once it has begun; `help` as in moves.help. */
+export const addSpots = (w: World): { id: number; x: number; y: number; far: number }[] => {
+  const each = spotEvery(w);
+  return w.trip ? run(w, 'way').flatMap((m, n, all) => (n % each === 0 && fits(w, n) ? [{ id: n / each, x: m.x, y: m.y, far: n / (all.length - 1) }] : [])) : [];
+};
+/** A stop as a game master sees it: `id` its own, or an added one's crew; `spot` an added one's (addSpots); `size` as in moves.scale; `foes` who are there, or who would be, with those a runner can still fetch, `coming` of them; `later` how many more may come by themselves once it has begun; `help` as in moves.help. */
 export interface StopNow { k: number; id: string; spot: number; phase: number; size: number; foes: number; coming: number; later: number; runner: Errand; help: number; x: number; y: number }
 /** Every stop of the road, and the added ones there have been, in no order of the road. */
 export function stopsNow(w: World): StopNow[] {
@@ -838,7 +865,7 @@ export function stopsNow(w: World): StopNow[] {
     const m = midOf(w, k);
     if (!m) continue;
     const s = stopOf(w, k), phase = w.trip.stops[slot(k, SS.phase)], waits = k === TOWN ? townShades(w) : comers(w, k).length, coming = toFetch(w, k).length;
-    out.push({ k, id: s.id, spot: k < STOPS.length ? -1 : w.trip.added[(k - STOPS.length) * 2] - 1, phase, size: w.trip.stops[slot(k, SS.by)], foes: (phase === STOP_PHASE.ahead ? waits : left(w, k)) + coming, coming, later: later(w, k).length, runner: errand(w, k), help: w.trip.stops[slot(k, SS.help)], x: m.x, y: m.y });
+    out.push({ k, id: s.id, spot: k < STOPS.length ? -1 : (w.trip.added[(k - STOPS.length) * 2] - 1) / spotEvery(w), phase, size: w.trip.stops[slot(k, SS.by)], foes: (phase === STOP_PHASE.ahead ? waits : left(w, k)) + coming, coming, later: later(w, k).length, runner: errand(w, k), help: w.trip.stops[slot(k, SS.help)], x: m.x, y: m.y });
   }
   return out;
 }
@@ -872,7 +899,7 @@ export function foesAt(w: World, k: number): FoesAt[] {
 /** Has the party been to stop k: is it fought, or, by the road, has anybody come as far as the road to it begins? One off the road they must have fought. */
 function reached(w: World, k: number): boolean {
   if (w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.fight || w.trip!.stops[slot(k, SS.met)]) return true;
-  return !STOPS[k].offRoad && w.trip!.far[0] >= nearestWay(w, markerOf(w.def, `before-${STOPS[k].id}`)!);
+  return !STOPS[k].offRoad && !isWide(w) && w.trip!.far[0] >= nearestWay(w, markerOf(w.def, `before-${STOPS[k].id}`)!);
 }
 
 /**
@@ -888,13 +915,13 @@ export const moves = {
   /** Whoever runs for help at stop k (a named one, or an added crew) fetches crew `help` - 1 besides those he always does; or nobody runs (HELP). */
   help: (w: World, k: number, help: number): boolean => {
     if ((k < STOPS.length && !STOPS[k]?.runner) || !unseen(w, k) || w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won || !(CREWS[help - 1] || help === HELP.usual || help === HELP.none)) return false;
-    if (k >= STOPS.length && !run(w, 'way')[wayAt(w, k) + 1]) return false; // (the road ends there: nowhere to run)
+    if (k >= STOPS.length && !nextWays(w, wayAt(w, k)).length) return false; // (nowhere to run)
     anew(w, k, w.trip!.stops[slot(k, SS.by)], help);
     return true;
   },
   /** A crew (CREWS) waits at a spot by the road (addSpots). */
-  add: (w: World, crew: number, way: number): boolean => {
-    const t = w.trip;
+  add: (w: World, crew: number, spot: number): boolean => {
+    const t = w.trip, way = spot * spotEvery(w);
     if (!t || !CREWS[crew] || !fits(w, way)) return false;
     let free = STOPS.length;
     while (free < ALL && !gone(w, free)) free++;

@@ -128,7 +128,7 @@ export function setGrassPushers(list: readonly { x: number; z: number; r: number
 /** The clouds: on (1) or off, their clock, cover, darkness and size (weather.ts; at their defaults a picture at &t= is as before). */
 export const CLOUD_U = { clOn: WEATHER.clouds, clT: CLOUD_TIME, clCover: WEATHER.cover, clDark: WEATHER.dark, clSize: WEATHER.size,
   /** the mood's leaf and contact shade (mood.ts MOOD_U; under names of their own, as the water declares mdSun itself) */
-  clSunD: MOOD_U.mdSun, clSunL: MOOD_U.mdSunSet, clShadeK: MOOD_U.mdShade, ...HEIGHT_U, clFeet: MOOD_U.mdFeet, clDap: MOOD_U.mdDapple, clDapPave: MOOD_U.mdDapPave, clUpright: MOOD_U.mdUpright, clSoft: MOOD_U.mdSoft, clFill: MOOD_U.mdFill, clSunK: MOOD_U.mdSunK, clWind: WIND_TIME };
+  clSunD: MOOD_U.mdSun, clSunL: MOOD_U.mdSunSet, clShadeK: MOOD_U.mdShade, ...HEIGHT_U, clFeet: MOOD_U.mdFeet, clDap: MOOD_U.mdDapple, clDapPave: MOOD_U.mdDapPave, clUpright: MOOD_U.mdUpright, clSoft: MOOD_U.mdSoft, clFill: MOOD_U.mdFill, clSunK: MOOD_U.mdSunK, clWind: WIND_TIME, clBent: GROUND_U.grBent };
 
 // ---------------------------------------------------------------------------------------------------------------
 // the ground map
@@ -1713,15 +1713,15 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         vMgG = mgLawn(aRoot.xz, vMgSheen) * (grOpen() ? mix(0.93, 1.07, lwH(aRoot.xz)) : 1.0);
         // on chalk a root may stand on a bare spot, whose white isn't the blade's
         if (grLand > 0.5 && grLand < 1.5) vMgG = mix(vMgG, vec3(0.10, 0.15, 0.045), smoothstep(0.93, 1.0, vMgG.r / max(vMgG.g, 0.001)));
-        // on the pass what grass there is stands dry over grit and snow, and only in tufts here and there
-        if (grLand > 1.5) { vMgG = vec3(0.27, 0.20, 0.085); if (lwN(aRoot.xz * 0.55 + 7.0) < 0.52) transformed = aRoot; }`);
+        // on the pass what grass there is stands dry over grit and snow, and only in tufts here and there (closer along a brim nothing else shows: marginGrass)
+        if (grLand > 1.5) { vMgG = vec3(0.27, 0.20, 0.085); if (lwN(aRoot.xz * 0.55 + 7.0) < (sp > 15.5 ? 0.3 : 0.52)) transformed = aRoot; }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D grTuft; uniform float grCountry, grLand;
       ${TUFT_GLSL}
       ${CACHE_GLSL}
       varying vec3 vMgL; varying vec3 vMgG; varying vec2 vMgUv; varying vec2 vMgLie; varying float vMgSheen; varying float vMgCol; varying float vMgFade;`)
       .replace('#include <map_fragment>', `{
-        float sp = floor(vMgCol + 0.5); bool mgOwn = sp > 15.5; if (mgOwn) sp -= 16.0;   // (from 16: on a river's bank)
+        float sp = floor(vMgCol + 0.5); bool mgOwn = sp > 15.5; if (mgOwn) sp -= 16.0;   // (from 16: on a river's bank or the pass's brims)
         float col = mod(sp, 4.0), row = floor(sp / 4.0);
         // the sprite's own cell, its foot (painted about a tenth up the cell) at the card's foot; the long ones (row 2) are painted lower,
         // which only shows on a river's bare bank
@@ -1844,16 +1844,17 @@ export function marginGrass(): THREE.Group | null {
     if (SCREE_CELLS[q]) continue;   // (no tuft rooted in a fallen stone)
     // over the edge: the first strip of flat hard ground beside the lawn, so blades cross the line from both sides
     const over = !F.lawn[q] && lawnBeside(i, j, q);
-    if ((!F.lawn[q] && !over) || F.R[q] > (bareAt ? 0.45 : 0.35) || F.soil[q] > 0.5 || F.patch[q] > 0.45) continue;
     // a cliff's lip: a thick fringe of long grass rooted at the edge and leaning out over it, so the top's line is broken
     const lip = F.lawn[q] ? lipOut(i, j, q) : null;
+    // (where the turf has slipped off a step it is bare to its brim, land-look.ts landScarps: what grows on the brim still holds on)
+    if ((!F.lawn[q] && !over) || F.R[q] > (bareAt ? 0.45 : 0.35) || F.soil[q] > 0.5 || (F.patch[q] > 0.45 && !(lip && GROUND_U.grLand.value))) continue;
     if (lip) {
       // (a country's low steps run down in a bank, kit-meadow-bank.ts: only a tuft here and there breaks its brim. But where
       // the step goes down away from the camera its bank is hidden and the brim is a ruled line across what lies below: rank grass there, in uneven clumps)
       const u = q - F.nx, away = !!GROUND_U.grCountry.value && u >= 0 && Number.isFinite(F.top[u]) && !F.walled[u] && F.top[q] - F.top[u] >= LIP_DROP, thick = vnoise(jx * 0.45 + 9, jy * 0.45);
       if (hash(jx * 2.9, jy * 1.9) < (away ? 0.4 - 0.6 * thick : GROUND_U.grCountry.value ? 1.3 - vnoise(jx * 0.3 + 9, jy * 0.3) : 0.2)) continue;
       const w = 0.6 + 0.35 * hash(jx, jy + 9.0) + (away ? 0.5 * thick : 0), h = w * ((away ? 0.65 : 0.85) + 0.35 * hash(jx + 4.0, jy));
-      const sp = 2 * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4);
+      const sp = 2 * 4 + Math.floor(hash(jx + 1.3, jy + 5.1) * 4) + (away && GROUND_U.grLand.value === 2 ? 16 : 0);
       const out = away ? -0.12 : LIP_OUT;   // (rooted on the brim, its foot hides the line)
       roots.push(jx + lip[0] * out, F.top[q] * UPM, jy + lip[1] * out);
       fans.push(w, h, hash(jx + 2.2, jy) > 0.5 ? sp : -sp - 0.0001);
@@ -2060,7 +2061,7 @@ float cloudShade(vec3 wp) {
   return smoothstep(0.38 + o, 0.54 + o, n) * clOn;
 }
 uniform vec4 clSunD, clShadeK, clDap; uniform vec3 clSunL; uniform vec4 clFeet[4]; uniform vec3 clDapPave; uniform float clFill, clUpright, clSunK;
-uniform float clWind;${HEIGHT_PARS}
+uniform float clWind, clBent;${HEIGHT_PARS}
 // the baked map (lamp-bake.ts bakeContact) holds the contact map in its first clHtK.x, and the drift shade in the rest
 // (clHtK.y half a row, so neither reads the other): at a world point, and at a point on y = 0 along the sun
 vec4 clHtTex(vec2 xz) { vec2 t = (xz - clHBox.xy) * clHBox.zw; return textureLod(clHt, vec2(t.x, clamp(t.y * clHtK.x, clHtK.y, clHtK.x - clHtK.y)), 0.0); }
@@ -2137,7 +2138,10 @@ float feetShade(vec3 wp, vec3 n) {
 float contactShade(vec3 wp, vec3 n) {
   float up = clamp(n.y, 0.0, 1.0), o = 0.0, foot = 0.0;
   vec2 p = wp.xz + n.xz * 0.7;
-  if (up > 0.3) { vec2 t = clHtTex(p).rg; o = wp.y < t.x - 0.6 ? 1.0 : t.y; }
+  if (up > 0.3) { vec2 t = clHtTex(p).rg; float over = t.x - wp.y;
+    // (on a generated land the shade comes in with the height overhead, which the map blurs across a texel: a hard step
+    // printed the outline of every eave and awning on its open ground. why: code/2026-12-27-foot-shade-on-bent-ground)
+    o = clBent > 0.5 ? mix(t.y, 1.0, smoothstep(0.5, 2.6, over)) : over > 0.6 ? 1.0 : t.y; }
   // a wall's foot: the ground is the lower of two lookups out from the face, as the coarse height map carries a
   // wall's own height (or a ledge's) a texel out
   if (up < 0.7) { float h = wp.y - min(clHtAt(p), clHtAt(wp.xz + n.xz * 2.2)); foot = h > -0.25 ? 1.0 - smoothstep(0.0, 1.5, h) : 0.0; }

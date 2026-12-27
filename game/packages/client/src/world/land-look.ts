@@ -111,6 +111,8 @@ export const ringLong = (x: number, y: number): number => (LAND_U.grLand.value !
 interface Cells { nx: number; ny: number; x0: number; y0: number; cell: number; top: Float32Array; lawn: Uint8Array; patch: Float32Array; long: Float32Array; /** how worn the ground is, where it has settled (settled.ts) */ worn: Float32Array | null; /** u to the nearest worn way */ dWear: Float32Array; noise: (x: number, y: number) => number }
 /** u: how far a scarp reaches down from its brim, and back over it. */
 const SCARP = { down: 3.4, back: 0.5 };
+/** The cells beside a cell where higher ground stands between it and the camera. */
+const HIDDEN = [[0, 1], [-1, 1], [1, 1], [0, 2]];
 /** On chalk the turf has slipped off every step in the land: its low side is bare along most of the brim, in long stretches with a ragged foot. Off the ways the grass grows long, in drifts that lie along the wind; on the pass it is snow that lies there. */
 export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn, dWear, noise }: Cells): void {
   if (!LAND_U.grLand.value) return;
@@ -139,6 +141,8 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
     if (!lawn[q]) continue;   // (snow runs on over a bare ramp)
     // (the plain country's bare spots, only beside a way: out on the open hill the turf is whole)
     if (!worn) patch[q] *= Math.min(1, Math.max(0, (4 - dWear[q]) / 2.5));
+    // (behind a step that rises toward the camera its foot is hidden, and the map would only smear that snow over the brim in a thin white line)
+    if (snowy && HIDDEN.some(([di, dj]) => top[(j + dj) * nx + i + di] > top[q] + 0.3)) { long[q] = 0; continue; }
     if (snowy && up[q] < 3) long[q] = Math.max(long[q], Math.min(1, Math.max(0, (1.5 * noise(x * 0.16 + 5, y * 0.16) + 1.6 * snowAt(x, y) - 0.9 - 0.5 * up[q]) * 1.4)) * Math.min(1, Math.max(0, (dWear[q] - 1.2) / 1.2)));   // (drifted against a step's foot)
     const near = Math.min(up[q] / SCARP.down, down[q] / SCARP.back);
     if (near >= 1) continue;

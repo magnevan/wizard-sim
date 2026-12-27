@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { behindBank, brush, grid } from './hem.mjs';
 import { lay } from './places.mjs';
+import { strewFinds } from './finds.mjs';
 import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
 import { PLACES } from './roads.mjs';
@@ -511,6 +512,8 @@ if (dressed) for (const e of edges) if (!e.track) for (let i = 16; i < e.pts.len
 let trees = 0;
 const hides = (x, y) => spots.some((s) => dist([s.x, s.y], [x, y]) < s.r + 5 || (y > s.y && y - s.y < s.r + VEIL + 6 && Math.abs(x - s.x) < s.r + 3)) || glades.some((g) => dist([g.x, g.y], [x, y]) < g.r + 1);
 for (const t of L.trees) { const [x, y] = t; if (x < x0 + 8 || y < y0 + 8 || x > x0 + W * G - 8 || y > y0 + H * G - 8 || kindAt(x, y) !== 'G' || hides(x, y) || amongOld(x, y) || roadNear(x, y) < 8) continue; if (put(t[5] ? 'setpiece.tree-pine' : rnd() < 0.7 ? 'setpiece.tree-oak' : 'setpiece.tree-birch', x, y, 1.9, { keep: 4, level: 4 })) trees++; }
+const HOMES = new Set(['town', ...hubs.map((s) => s.id)]);
+strewFinds({ fight: (x, y) => spots.some((s) => !HOMES.has(s.id) && !village.has(s.id) && dist([s.x, s.y], [x, y]) < Math.min(s.r * 0.7, 14)), objects, seed, G, x0, y0, W, H, near: taken.near, take: taken.push, even, hides: (x, y) => hides(x, y) || amongOld(x, y), kindAt, wet: (x, y) => kindAt(x, y) === 'W', roadNear, trackNear, roads: edges.filter((e) => !e.track).map((e) => e.pts), halfOf, plan, land: dressed?.name });
 for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the wood', terrace: t.id, pieces: ['setpiece.tree-pine', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-birch'], spacing: 6, margin: 1.4, seed: 5 });
 objects.push(...flights);
 console.log(`${brush({ walk, kind, level, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed }, objects)} pieces of brush where the open ground ends`);

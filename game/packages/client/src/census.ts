@@ -40,7 +40,7 @@ export function pieceCategory(p: string): Category {
 }
 
 /** The names of the kit scene's own meshes that aren't pieces: kit-ground.ts's grass, kit-contact.ts's films. */
-const KIT_NAMED: [RegExp, Category][] = [[/^(margin-grass|foot-grass)/, 'foliage'], [/contact$/, 'ground']];
+const KIT_NAMED: [RegExp, Category][] = [[/^(margin-grass|foot-grass|wild-plants)/, 'foliage'], [/contact$/, 'ground']];
 
 /**
  * Tag the top-level children of a built kit scene (world/kit-render.ts buildKit) that its builders didn't: pieces by their

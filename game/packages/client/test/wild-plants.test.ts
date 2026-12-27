@@ -24,4 +24,14 @@ it('wild plants stand on the lawn, at its height, off the road and off a step', 
   }
 });
 
+it('small flowers stand along a house\'s wall, not in it and not where feet go', () => {
+  const F = land(), wild = wildPlantSpots(F).roots.length;
+  F.dBuilt = Float32Array.from({ length: F.nx * F.ny }, (_, q) => { const x = (q % F.nx) / 2, z = Math.floor(q / F.nx) / 2; return Math.hypot(Math.max(0, 20 - x, x - 32), Math.max(0, 8 - z, z - 30)); });
+  const { roots, fans } = wildPlantSpots(F), low = fans.slice(wild).filter((_, i) => i % 3 === 1);
+  expect(low.length).toBeGreaterThan(5); expect(Math.max(...low)).toBeLessThan(1.7);
+  for (let i = wild; i < roots.length; i += 3) { const x = roots[i], z = roots[i + 2]; expect(x > 20.4 && x < 31.6 && z > 8.4 && z < 29.6).toBe(false); expect(x > 17 && x < 35 && z > 5 && z < 33).toBe(true); }
+  F.R.fill(1);
+  expect(wildPlantSpots(F).roots.length).toBe(0);
+});
+
 it('they stand in the same places every time', () => { expect(wildPlantSpots(land())).toEqual(wildPlantSpots(land())); });

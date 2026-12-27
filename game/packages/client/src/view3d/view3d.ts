@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { BTN, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -71,6 +71,7 @@ import { OldSoldierView } from './old-soldier';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
 import { CourtLook, TeachView } from './teaching';
+import { WalkLook } from './walk-look';
 import { BatteryView } from './battery';
 import { campBodyFx } from './camp';
 import { PatientsView, oldSoldierHere, patientBodyFx } from './patients';
@@ -171,6 +172,7 @@ export class View3D implements GameView {
   private campLook = new CampLook();
   private fightLook = new FightLook();
   private readonly courtLook = new CourtLook();
+  readonly walkLook = new WalkLook();
   private readonly homeLook = new HomeLook();
   /** The way back to the graduation court (view3d/homecoming.ts). */
   private home: HomeView | null = null;
@@ -812,7 +814,11 @@ export class View3D implements GameView {
       // and close in on a camp's fire while everybody here sits by it (camp-look.ts)
       const cosy = this.campLook.frame(w, up.length > 0 && !down.length && w.night?.sit.every((v, s) => v === SIT.sits || !w.seats.active[s] || !this.isLocal(s)) === true, dt, this.camera.viewH * look.pull, this.camera.cam.aspect, (x0 + x1) / 2, (y0 + y1) / 2);
       this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull, home.pull) * cosy.pull; this.camera.pitch = cosy.pitch;
-      this.camera.follow([{ x: cosy.x + look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x, y: cosy.y + look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt) }], dt);
+      const x = cosy.x + look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x, y = cosy.y + look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt);
+      // and ahead on the way down the screen, clear of the rune panel, when nothing above has the view (walk-look.ts)
+      const taken = !this.hud.paint.rect.shown || this.camera.pull !== 1 || Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) > 0.05;
+      const ahead = this.walkLook.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => (p !== PHASE.idle || (w.seats.prevButtons[s] & BTN.area) !== 0) && this.isLocal(s)), taken);
+      this.camera.follow([{ x, y: y + ahead }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {

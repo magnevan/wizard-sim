@@ -224,7 +224,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       things(s, [['straw-bales', ...heaps[0], 1.2, { turn: 'S', name: 'a pyre not lit yet' }], ['planks', ...heaps[1], 1.6, { turn: 'S', name: 'wood for the next one' }], ['slab-coffin', 0, 17, 1.8, { turn: 'S' }], ['cart', 9.6, 15, 1.4], ['open-grave', -9.6, 14.4, 1.9, { turn: 'N' }], ['earth-heap-small', -11.8, 12, 1.1], ['sun-banner', 2.8, 15, 0.6, { turn: 'S' }], ['standing-torch', -7.6, 8.4, 0.7], ['standing-torch', 7.6, 8.4, 0.7], ['cult-tent', 12, 19, 2.6, { turn: 'S' }]]);
       work(s, 'pyre', heaps);
       marks(s, 'pyre', [[-4.6, 9.6], [4.6, 9.4], [0, 13.6], [0, 7], [7.6, 11]]);
-      marks(s, 'pyre-grave', [[-8, 11], [-2.4, 15.6], [8.6, 9], [-6, 6.8], [3, 6.4]], 0.6);
+      marks(s, 'pyre-grave', [[-8, 11], [-2.4, 13.9], [8.6, 9], [-6, 6.8], [3, 6.4]], 0.6);
       fire(s, 0, 10.4);
     },
     crossfire(s) {
@@ -372,7 +372,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     inVillage += houses(hub, 10, HOUSES, 11, { name: 'a village house', look: builders });
     // two huts of wood among them, where there is room
     for (let a = 0.7, got = 0; a < 60 && got < 2; a += 1.1) if (put('house.hut', ...ring(hub, a, 16 + Math.floor(a / 6.3) * 3), 4.6, { turn: 'S', look: builders, name: 'a hut of the village' })) { got++; a += 2.2; }
-    for (const f of own.fields) put(['setpiece.field-wheat', 'setpiece.field-greens', 'setpiece.field-beans'][f.crop], f.x, f.y, 9, { turn: Math.abs(Math.sin(f.f)) > 0.7 ? 'S' : 'E' });
+    for (const f of own.fields) put(['setpiece.field-wheat', 'setpiece.field-greens', 'setpiece.field-beans'][f.crop], f.x, f.y, 9, { level: 8.6, turn: Math.abs(Math.sin(f.f)) > 0.7 ? 'S' : 'E' });
     for (const d of [-26, -14, 0]) put('dress.lamp-post', ...beside(hub, d, 4.2), 0.6, { keep: 1 });
     for (let d = -44, got = 0; d < 0 && got < 3; d += 2) if (put('dress.lamp-post', ...beside(hub, d, -5.4), 0.8, { keep: 1 })) { got++; d += 8; }
     for (const [piece, d, o, r] of [['signpost', -30, 5, 1.3], ['feast-table', 3, 9, 2.6], ['feast-table', -20, 9.6, 2.6]]) nearby(piece, beside(hub, d, o), r);

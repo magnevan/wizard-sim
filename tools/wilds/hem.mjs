@@ -1,0 +1,43 @@
+// Where open ground ends on the level, nothing else shows it: a wood is closed before its first trunks, and stands back
+// where it would hide the party. So brush, boulders and fallen logs lie along that line, drawn only.
+// why: code/2026-12-27-where-the-way-ends
+import { Terrain, dist } from './route.mjs';
+
+const HEM = { step: 2.7, in: 1.5, thin: 0.35, stone: 0.07, log: 0.05 };
+const BRUSH = [['gold', 'gold', 'laurel'], ['gold', 'white', 'gold'], ['laurel', 'gold', 'yellow']];
+
+/** Points, each [x, y, ...], by squares of 16 u: `near` gives all that may lie within r of a place. */
+export const grid = () => {
+  const of = new Map(), key = (x, y) => Math.floor(x / 16) * 4096 + Math.floor(y / 16);
+  return {
+    push: (...ts) => ts.forEach((t) => { const k = key(t[0], t[1]); if (!of.has(k)) of.set(k, []); of.get(k).push(t); }),
+    near: function* (x, y, r) { for (let i = Math.floor((x - r) / 16); i <= (x + r) / 16; i++) for (let j = Math.floor((y - r) / 16); j <= (y + r) / 16; j++) yield* of.get(i * 4096 + j) ?? []; },
+  };
+};
+
+/**
+ * Lays it into `objects` and says how many pieces it took. Of the scene, by cells (`W` + 1 to a row, `G` u each, their
+ * places `X`, `Y`): which are walked on, their kind, level and height in m (`high`), and those beside a ramp whose own
+ * side shows (`sided`). `at` turns a place into the scene's cells, `wave` slowly picks which bushes grow together.
+ */
+export function brush({ walk, kind, level, sided, W, G, X, Y, high, at, roadNear, wave, seed }, objects) {
+  const roll = Terrain.mulberry(Terrain.hashSeed(`${seed}/hem`)), laid = grid(), row = W + 1;
+  const free = (x, y, r) => { for (const t of laid.near(x, y, 9)) if (dist(t, [x, y]) < t[2] + r) return false; return true; };
+  let n = 0;
+  for (let k = 0; k < walk.length; k++) if (walk[k]) for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) {
+    const o = k + a + b * row;
+    if (walk[o] || sided[o] || kind[o] === 'W' || level[o] !== level[k]) continue;
+    const x = X(k) + a * HEM.in + (roll() - 0.5) * 0.8, y = Y(k) + b * HEM.in + (roll() - 0.5) * 0.8, dice = roll();
+    // (a log lies along the line, so only where that runs straight)
+    const straight = [-2, -1, 1, 2].every((q) => { const m = k + q * b + q * a * row; return walk[m] && !walk[m + a + b * row] && level[m] === level[k]; });
+    const [piece, r, bearing] = dice < HEM.stone ? ['dress.dry-boulder', 2, roll() * 360]
+      : dice < HEM.stone + HEM.log && straight ? ['dress.mossy-log', 3.6, (b ? 180 : 90) + (roll() - 0.5) * 24]
+        : [`setpiece.bush-${BRUSH[Math.floor((wave(x, y) + 2) * 0.74) % 3][Math.floor(roll() * 3)]}`, HEM.step / 2, roll() * 360];
+    // (thinned out here and there, so it stands in clumps)
+    if (!free(x, y, r) || roadNear(x, y) < r + 1.5 || (roll() < HEM.thin && !free(x, y, r + 2))) continue;
+    laid.push([x, y, r]); n++;
+    const scale = piece.startsWith('dress') ? 0.6 + roll() * 0.3 : 0.8 + roll() * 0.5;
+    objects.push({ id: `hem-${n}`, kind: 'loose', piece, at: at(x, y), h: high(k), bearing: Math.round(bearing), scale: +scale.toFixed(2) });
+  }
+  return n;
+}

@@ -81,10 +81,12 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     cutters() {
       const cutters = spot.cutters;
       mark('cutters', cutters.x, cutters.y);
-      [[-6, 8], [-1, 12], [4, 8], [7, 13]].forEach(([d, o], i) => mark(`cut-${i}`, ...beside(cutters, d, o), 0.8));
+      // (nearer the road where the wood's edge would shut one off)
+      [[-6, 8], [-1, 12], [4, 8], [7, 13]].forEach(([d, o], i) => mark(`cut-${i}`, ...beside(cutters, d, [o, o - 2, o - 4, o - 6].find((q) => even(...beside(cutters, d, q), 1.5)) ?? o), 0.8));
       mark('watch', ...beside(cutters, -9, 5.5), 0.8); work(cutters, 'cutters', [[1, 7], [-5, 14], [9, 9]]);
       hut(cutters, "the woodcutters' hut", [2, 20], [8, 19], [-8, 20], [14, 18], [0, 23]);
-      for (const [d, o] of [[1, 7], [-5, 14], [9, 9]]) put('dress.mossy-log', ...beside(cutters, d, o), 1.4, { turn: 'E' });
+      // (a log is 8 u long: none over a woodcutter's feet)
+      for (const [d, o] of [[1, 7], [-5, 14], [9, 9]]) { const [x, y] = beside(cutters, d, o); if ([-3.2, 3.2].every((q) => clear(x + q, y, 1.2))) put('dress.mossy-log', x, y, 1.4, { turn: 'E' }); }
       if (![[16, 12], [-17, 12], [26, 10], [-28, 10]].some(([d, o]) => ['shed', 'woodshed'].some((b) => nearby(b, beside(cutters, d, o), 5, { name: "the woodcutters' shed", turn: 180, look: 'old-wood' }, 9, 'house')))) say.push('no shed at the woodcutters');
       for (const [piece, d, o] of [['planks', -16, 8], ['planks', 13, 5], ['sledge', 0, 18]]) nearby(piece, beside(cutters, d, o), 2.6);
     },

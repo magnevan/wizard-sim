@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brush } from './hem.mjs';
 import { lay } from './places.mjs';
 import { PLACES, ROADS, deal } from './roads.mjs';
 import { Terrain, dist, evenly, land, route } from './route.mjs';
@@ -186,7 +187,7 @@ for (let k = 0; k < N; k++) {
   if ([spot.town, hub].some((s) => s && dist([s.x, s.y], p) < 13)) kind[k] = 'C';
   if (roadD[k] < 2.7 || (dist([hub.x, hub.y], p) < hub.r - 2 && lanes.some((l) => l.some((q) => dist(q, p) < 2.3)))) kind[k] = 'R';
 }
-const flights = [];
+const flights = [], sided = new Uint8Array(N);   // (and the closed ground beside a ramp, where its own side shows)
 [...ramps, ...(slope ? [slope] : [])].forEach((r, n) => {
   // the flight's head: the upper side is flat ground, the ramp lies on the lower
   const down = r.to < r.from ? r.s : -r.s, edge = snap((r.alongX ? r.x : r.y) - down * LEN / 2);
@@ -201,7 +202,7 @@ const flights = [];
     if (v > 9 || u < -10 || u > LEN + 10) continue;
     level[k] = u <= 0 ? Math.max(r.from, r.to) : Math.min(r.from, r.to);
     // (the ground at a head is one kind for more than the ramp's width, or the ramp has no whole edge to start from)
-    if (u > 0 && u <= LEN + 1) kind[k] = v <= 4.9 ? 'R' : 'B'; else if (v <= 7) kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : 2.9) ? 'R' : 'G';
+    if (u > 0 && u <= LEN + 1) { kind[k] = v <= 4.9 ? 'R' : 'B'; if (v > 4.9 && v <= 7 && u < LEN * 0.66) sided[k] = 1; } else if (v <= 7) kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : 2.9) ? 'R' : 'G';
     walk[k] = 'RG'.includes(kind[k]) ? 1 : 0;
   }
   const line = (edge + down - (r.alongX ? x0 : y0)) / G, mid = ((r.alongX ? r.y : r.x) - (r.alongX ? y0 : x0)) / G;
@@ -319,6 +320,8 @@ for (let q = 0; q < 900 && clumps < 26; q++) {
 }
 for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the wood', terrace: t.id, pieces: ['setpiece.tree-pine', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-birch'], spacing: 5.4, margin: 1.4, seed: 5 });
 objects.push(...flights);
+const wave = (x, y) => Math.sin(x * 0.043 + 1.3 * Math.sin(y * 0.031)) + Math.sin(y * 0.051 + 1.7 * Math.sin(x * 0.027 + 1));
+brush({ walk, kind, level, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed }, objects);
 {
   const line = (id, pts, w, name) => objects.push({ id, kind: 'wear', name, w, pts: pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => at(...p)) });
   for (let i = 0, n = 0; i < last; i += 60) { const part = road.slice(i, i + 62); line(`road-${n}`, part, 7, 'the road'); objects.push({ id: `rut-${n++}`, kind: 'rut', name: "the road's ruts", w: 2.5, lawn: true, pts: part.filter((_, q) => q % 2 === 0).map((p) => at(...p)) }); }

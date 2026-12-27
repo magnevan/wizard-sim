@@ -1,10 +1,12 @@
 /**
  * Grassy banks along the low steps of open country: where a meadow's level ends at a drop of a metre or two to the
- * meadow below, the slab's plain side is covered by a bank of the same grass, steep at its brim and running out at its
- * foot, its line wandering. Only drawn: the edge stops bodies as before, so the steep part stays within a body's
- * breadth of it. why: code/2026-12-26-grassy-banks
+ * meadow below, the slab's plain side is covered by a bank: the lawn hangs over its brim, under it the earth is bare and
+ * lumpy where it has slipped, and grass runs out at its foot, its line wandering. Only drawn: the edge stops bodies as
+ * before, so the steep part stays within a body's breadth of it. why: code/2026-12-26-grassy-banks,
+ * code/2026-12-27-where-the-way-ends
  */
 import * as THREE from 'three';
+import type { FootTuft } from './kit-steps';
 
 type BankFloor = { h: number; mat: string; polys: number[][][][] };
 /** A ramp's slab in plan, u: its head from (x, y) to (x2, y2), running `len` u along (dx, dy). */
@@ -14,8 +16,16 @@ export type GroundAt = (x: number, y: number) => number | null;
 
 /** drop: the least and most a bank covers (m; the more is a cliff's). reach: how far it runs out, u per metre of drop. */
 export const BANK_LOW = { drop: [0.3, 2] as const, reach: 0.95, step: 1, lap: 0.35, tile: 48 };
-/** The bank's cut: how far out (of its reach) and how high (of its drop) each row lies. */
-const CUT: readonly (readonly [number, number])[] = [[0, 1], [0.1, 0.5], [0.27, 0.18], [0.6, 0.05], [1, -0.03]];
+/** The grass at the bank's foot: how far out (of its reach) and how high (of its drop) each row lies. */
+const FOOT: readonly (readonly [number, number])[] = [[0.14, 0.17], [0.3, 0.09], [0.64, 0.04], [1, -0.03]];
+/** The bare earth between: rows from the brim to the foot, how far out (of the reach) its foot stands, how rough it is (u), how fine its lumps (1/u), and how big its picture's tile is (u). */
+const EARTH = { rows: 7, foot: 0.15, rough: 0.3, lumps: 1.2, tile: 3.2 };
+/** Its colour over the picture's: in the hollows and in the shade under the brim, and on the lumps. */
+const SOIL = { dark: [0.12, 0.15, 0.18], light: [0.42, 0.54, 0.66], shade: 0.4 } as const;
+/** The grass over the brim: how far out it stands at the least and how much further it wanders (u), and the least and most it hangs down (of the drop). */
+const LIP = { out: 0.16, wander: 0.3, down: [0.08, 0.5] as const };
+/** Tufts along the brim: u between two places for one, the share that have one where they stand thick, and their size. */
+const BRIM = { every: 0.4, share: 1, size: [0.8, 1.7] as const, /** and at the foot: how far out (u) and how many of them */ foot: 0.42, few: 0.6 };
 const UPM = 1 / 0.6;
 
 /** One stretch of open edge: its points along the slab's brim, the way out at each, and how far each drops (m). */
@@ -87,9 +97,24 @@ function joined(runs: BankRun[]): BankRun[] {
   return out;
 }
 
-/** The banks' meshes, in `mat` (the meadow's), a tile of the map each. `noise` is smooth, 0 to 1. */
-export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number): THREE.Mesh[] {
-  const tiles = new Map<string, { pos: number[]; nor: number[]; idx: number[] }>(), R = CUT.length + 1;
+type Part = { pos: number[]; nor: number[]; idx: number[]; uv: number[]; col: number[] };
+const part = (): Part => ({ pos: [], nor: [], idx: [], uv: [], col: [] });
+
+/** Normals shared by the points that lie in one place, or each strip of a bank is lit as a plank of its own. */
+function smooth(g: THREE.BufferGeometry): void {
+  g.computeVertexNormals();
+  const p = g.getAttribute('position'), n = g.getAttribute('normal'), at = new Map<string, number[]>();
+  for (let i = 0; i < p.count; i++) { const k = `${Math.round(p.getX(i) * 50)},${Math.round(p.getY(i) * 50)},${Math.round(p.getZ(i) * 50)}`, l = at.get(k); if (l) l.push(i); else at.set(k, [i]); }
+  for (const l of at.values()) {
+    if (l.length < 2) continue;
+    const v = new THREE.Vector3(); for (const i of l) v.add(new THREE.Vector3(n.getX(i), n.getY(i), n.getZ(i)));
+    v.normalize(); for (const i of l) n.setXYZ(i, v.x, v.y, v.z);
+  }
+}
+
+/** The banks' meshes, a tile of the map each: the grass over the brim and at the foot in `mat` (the meadow's), the bare earth between in `earth`, which reads a uv and a colour a point. `noise` is smooth, 0 to 1. */
+export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, earth: THREE.Material): THREE.Mesh[] {
+  const tiles = new Map<string, { grass: Part; bare: Part }>();
   for (const { h, pts } of runs) {
     // the way out, smoothed along the run, so the corners of the slab's cells come out as bends
     const m = pts.length - 1, round = m > 3 && pts[0].x === pts[m].x && pts[0].y === pts[m].y;   // (a run closed on its first point is smoothed across it)
@@ -98,34 +123,91 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
       for (let k = -3; k <= 3; k++) { const p = pts[round ? (i + k + m) % m : Math.min(m, Math.max(0, i + k))], w = 4 - Math.abs(k); x += p.ox * w; y += p.oy * w; }
       const l = Math.hypot(x, y) || 1; return [x / l, y / l];
     });
+    const along = pts.map(() => 0);   // u from the run's start
+    for (let i = 1; i < pts.length; i++) along[i] = along[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    /** The bank's cut at u of the way from point i to the next: rows of [u out, height in m, how the light sees it], grass over the brim, earth, grass at the foot. */
+    const cut = (i: number, u: number) => {
+      const a = pts[i], b = pts[i + 1], mix = (p: number, q: number) => p + (q - p) * u, x = mix(a.x, b.x), y = mix(a.y, b.y), drop = mix(a.drop, b.drop);
+      const wx = mix(way[i][0], way[i + 1][0]), wy = mix(way[i][1], way[i + 1][1]), l = Math.hypot(wx, wy) || 1, ox = wx / l, oy = wy / l;
+      const reach = drop * BANK_LOW.reach * (0.75 + 0.75 * noise(x * 0.21, y * 0.21)), hang = drop * (LIP.down[0] + (LIP.down[1] - LIP.down[0]) * noise(x * 0.9 + 40, y * 0.9) ** 1.5), low = h - drop;
+      // (out only: the slab's own edge lies under it)
+      const over = LIP.out + LIP.wander * noise(x * 0.4 + 9, y * 0.4), lip = [[-BANK_LOW.lap, h + 0.003, 0], [over * 0.7, h + 0.004, 0.1], [over, h - hang * 0.35, 0.3], [over * 0.8, h - hang, 0.3]];
+      const s = mix(along[i], along[i + 1]);
+      const bare = Array.from({ length: EARTH.rows + 1 }, (_, k) => {
+        const d = k / EARTH.rows, z = h - 0.02 - (drop * 0.93) * d, v = z * UPM * 1.3;   // (lumps by the place on the face itself, or they run down it as folds)
+        const lump = 0.6 * noise(s * EARTH.lumps + 300, v * EARTH.lumps + 300) + 0.4 * noise(s * EARTH.lumps * 2.3 + 500, v * EARTH.lumps * 2.3 + 500);
+        return [over * 0.4 * (1 - d) + reach * EARTH.foot * d ** 1.3 + (lump - 0.5) * EARTH.rough * Math.min(1, d * 3), z, lump * lump * (3 - 2 * lump) * Math.min(1, SOIL.shade + d * 1.4), s];
+      });
+      return { x, y, ox, oy, lip, bare, foot: FOOT.map(([o, z], k) => [reach * o, low + drop * (k ? z : z * (0.5 + 2 * noise(x * 1.1 + 20, y * 1.1))), 0.1]) };   // (its top edge climbs the earth here and there)
+    };
     for (let i = 0; i + 1 < pts.length; i++) {
       const key = `${Math.floor(pts[i].x / BANK_LOW.tile)},${Math.floor(pts[i].y / BANK_LOW.tile)}`;
-      const t = tiles.get(key) ?? { pos: [], nor: [], idx: [] }; tiles.set(key, t);
-      const base = t.pos.length / 3;
-      for (const q of [i, i + 1]) {
-        const p = pts[q], [ox, oy] = way[q], reach = p.drop * BANK_LOW.reach * (0.75 + 0.75 * noise(p.x * 0.21, p.y * 0.21));
-        // (its brim laps over the slab, whose edge would show as a crack)
-        t.pos.push(p.x - ox * BANK_LOW.lap, h * UPM + 0.004, p.y - oy * BANK_LOW.lap); t.nor.push(0, 1, 0);
-        CUT.forEach(([o, z]) => {
-          t.pos.push(p.x + ox * reach * o, (h - p.drop + p.drop * z) * UPM + (z === 1 ? 0.004 : 0), p.y + oy * reach * o);
-          // (lit nearly as the open ground it joins, or its grass comes out another colour; its steep part a little less so)
-          const lie = z > 0 && z < 1 ? 0.35 : 0.1, l = Math.hypot(lie, 1); t.nor.push((ox * lie) / l, 1 / l, (oy * lie) / l);
-        });
-      }
+      const t = tiles.get(key) ?? { grass: part(), bare: part() }; tiles.set(key, t);
       const a = pts[i], b = pts[i + 1], flip = (b.x - a.x) * way[i][1] - (b.y - a.y) * way[i][0] > 0;
-      for (let r = 0; r + 1 < R; r++) {
-        const p = base + r, q = base + R + r;
-        t.idx.push(...(flip ? [p, p + 1, q, q, p + 1, q + 1] : [p, q, p + 1, q, q + 1, p + 1]));
+      for (const [u0, u1] of Math.hypot(b.x - a.x, b.y - a.y) > BANK_LOW.step * 0.4 ? [[0, 0.33], [0.33, 0.67], [0.67, 1]] : [[0, 1]]) {
+        const ends = [cut(i, u0), cut(i, u1)];
+        for (const name of ['lip', 'bare', 'foot'] as const) {
+          const to = name === 'bare' ? t.bare : t.grass, base = to.pos.length / 3, R = ends[0][name].length;
+          for (const c of ends) for (const [o, z, lie, s] of c[name]) {
+            to.pos.push(c.x + c.ox * o, z * UPM, c.y + c.oy * o);
+            if (name === 'bare') { to.uv.push(s / EARTH.tile, (z * UPM) / EARTH.tile); to.col.push(...SOIL.dark.map((a, q) => a + (SOIL.light[q] - a) * lie)); }
+            // (the grass is lit nearly as the open ground it joins, or it comes out another colour)
+            else { const l = Math.hypot(lie, 1); to.nor.push((c.ox * lie) / l, 1 / l, (c.oy * lie) / l); }
+          }
+          for (let r = 0; r + 1 < R; r++) { const p = base + r, q = base + R + r; to.idx.push(...(flip ? [p, p + 1, q, q, p + 1, q + 1] : [p, q, p + 1, q, q + 1, p + 1])); }
+        }
       }
     }
   }
-  return [...tiles.values()].map((t) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(t.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t.nor, 3)); g.setIndex(t.idx);
+  const surface = (p: Part) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3)); g.setIndex(p.idx); return g; };
+  return [...tiles.values()].flatMap(({ grass, bare }) => {
+    const g = surface(grass);
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(grass.nor, 3));
     // (the floors' materials read a uv; the ground's own look goes by the place in the world)
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((t.pos.length / 3) * 2), 2));
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'bank';
-    m.userData.noFade = true;   // (ground: never in the way, so never a fading copy of its material)
-    return m;
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((grass.pos.length / 3) * 2), 2));
+    const e = surface(bare); smooth(e);
+    e.setAttribute('uv', new THREE.Float32BufferAttribute(bare.uv, 2)); e.setAttribute('color', new THREE.Float32BufferAttribute(bare.col, 3));
+    return [new THREE.Mesh(g, mat), new THREE.Mesh(e, earth)].map((m) => {
+      m.receiveShadow = m.material !== earth;   // (the level's own side lies right behind the earth, and its shadow would stripe it)
+      m.matrixAutoUpdate = false; m.name = 'bank';
+      m.userData.noFade = true;   // (ground: never in the way, so never a fading copy of its material)
+      return m;
+    });
   });
+}
+
+/** The grass rooted along the banks' brims and feet, in uneven clumps, so neither is a ruled line. */
+export function bankTufts(runs: readonly BankRun[], noise: (x: number, y: number) => number): FootTuft[] {
+  const out: FootTuft[] = [], hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  for (const { h, pts } of runs) {
+    let along = 0;
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const a = pts[i], b = pts[i + 1], l = Math.hypot(b.x - a.x, b.y - a.y);
+      for (; along < l; along += BRIM.every) {
+        const u = along / l, x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u, thick = noise(x * 0.35 + 70, y * 0.35);
+        if (hash(x, y) < BRIM.share * Math.min(1, thick * 1.5)) out.push({ x, y, h: h - 0.03, nx: a.ox, ny: a.oy, free: true, s: BRIM.size[0] + (BRIM.size[1] - BRIM.size[0]) * thick * hash(y, x) });
+        if (hash(y, x + 3) < BRIM.few * Math.min(1, noise(x * 0.4, y * 0.4 + 30) * 1.7)) out.push({ x: x + a.ox * BRIM.foot, y: y + a.oy * BRIM.foot, h: h - a.drop, nx: a.ox, ny: a.oy, free: true, s: 0.8 + 0.6 * hash(x, y + 5) });
+      }
+      along -= l;
+    }
+  }
+  return out;
+}
+
+/** Tufts down a grassy ramp's two sides: rows this far out from its edge (u), u between two places for one, and how far the side leans out for each metre up (m; kit-render BANK_LEAN). */
+const FLANK = { rows: [0.05, 0.5, 0.95], every: 0.6, share: 0.8, lean: 0.8 };
+
+/** The grass on the sloped sides of the ramps (`h` and `low` in m), thick enough that the ground's picture, which is drawn from above and stretches there, never shows bare. */
+export function rampTufts(ramps: readonly (BankRamp & { h: number; low: number })[], noise: (x: number, y: number) => number): FootTuft[] {
+  const out: FootTuft[] = [], hash = (a: number, b: number) => { const v = Math.sin(a * 91.7 + b * 263.3) * 24634.6345; return v - Math.floor(v); };
+  for (const r of ramps) {
+    const w = Math.hypot(r.x2 - r.x, r.y2 - r.y), ax = (r.x2 - r.x) / w, ay = (r.y2 - r.y) / w;
+    for (const s of [-1, 1]) for (const [q, o] of FLANK.rows.entries()) for (let t = 0.4 + q * 0.2; t < r.len - 0.3; t += FLANK.every) {
+      const top = r.h + (r.low - r.h) * (t / r.len), h = top - (o * 0.6) / FLANK.lean;
+      if (h < r.low) continue;
+      const c = s < 0 ? -o : w + o, x = r.x + ax * c + r.dx * t, y = r.y + ay * c + r.dy * t;
+      if (hash(x, y) < FLANK.share * Math.min(1, noise(x * 0.35 + 70, y * 0.35) * 1.8)) out.push({ x, y, h, nx: ax * s, ny: ay * s, free: true, s: 0.8 + 0.7 * hash(y, x) });
+    }
+  }
+  return out;
 }

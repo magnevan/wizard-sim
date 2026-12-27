@@ -36,7 +36,6 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-26 · [Generated land settles round what stands on it, and each place weathers its own way](design/2026-12-26-land-that-settles.md) · *proposed*
 - 2026-12-26 · [A road through the wilds is dealt from its own trouble, so no two are the same](design/2026-12-26-roads-dealt-from-a-story.md) · *proposed*
-- 2026-12-26 · [Shades are figures of smoke](design/2026-12-26-shades-of-smoke.md) · *proposed*
 
 ## Design
 
@@ -135,7 +134,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Seven goblins with a job: horn blower, wheel bearer, fire pots, drummer, bolt carrier, brute with a rider, beekeeper](design/2026-12-26-goblins-with-a-job.md) · *proposed*
 - 2026-12-26 · [Enemy warnings on the ground are quiet, and small enemies have none](design/2026-12-26-quiet-warnings.md)
 - 2026-12-26 · [On the roads, running is a good move but not a win](design/2026-12-26-running-is-not-winning.md)
-- 2026-12-26 · [Shades are figures of smoke](design/2026-12-26-shades-of-smoke.md) · *proposed*
+- 2026-12-26 · [Shades are figures of smoke](design/2026-12-26-shades-of-smoke.md)
 - 2026-12-26 · [A shield goblin's guard lets a little through, and gives way](design/2026-12-26-shields-give-way.md)
 - 2026-12-26 · [On the roads, some of them come up behind you](design/2026-12-26-the-way-out-is-closed.md)
 - 2026-12-26 · [War drums any small goblin can play, in the horn blower's place](design/2026-12-26-war-drums.md)

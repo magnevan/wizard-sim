@@ -3,7 +3,7 @@
  * necromancer holds up falling with him, a ring of stones that thorns close, and an old gate that fills with light while you stay.
  * Pure, like the set pieces: it reads the sim's state against the last shown step. why: design/2026-12-27-fights-and-villages-are-heard
  */
-import { GATE, HAUL_PHASE, KIND, T, bonds, gateNow, haulPhase, markerOf, sledgeNow, thornPieces, thornsUp, type World } from '@wizard-sim/sim';
+import { HAUL_PHASE, KIND, bonds, gateNow, haulPhase, markerOf, sledgeNow, thornPieces, thornsUp, type World } from '@wizard-sim/sim';
 import { composeCaptive, composeCoffer, composeDeadFall, composeSeal, composeSledge, composeSledgeDrag, composeStoneDoors, composeThorns } from './recipes';
 import type { Beat, Hum } from './set-pieces';
 import type { Rand } from './variation';
@@ -15,8 +15,12 @@ export const ROAD_FIGHTS = {
   many: 2, falls: 12,
   /** s between two stretches of thorns that are heard to grow, and the share of the way to them that they sound from: a ring is 20 u off all round, and that it closes has to be heard over the dead. */
   thorns: 0.2, nears: 0.4,
+  /** u from the ring's middle that it is heard to wither. */
+  withers: 45,
   /** The carved stones that the light passes on its way round the gate. */
   stones: 20,
+  /** A share of the light gone in one step is the party having fallen, and not somebody leaving. */
+  halved: 0.02,
 } as const;
 const F = ROAD_FIGHTS;
 
@@ -31,7 +35,7 @@ export class RoadFights {
   private slid = false;
   private pulls = 0;
   private drags = false;
-  /** Who each necromancer holds up, and, once he is gone, the steps left in which they fall. */
+  /** Who each necromancer holds up, and, once he has fallen, the steps left in which they do. */
   private holds = new Map<number, { x: number; y: number; who: number[]; left: number }>();
 
   constructor(private rand: Rand) {}
@@ -44,7 +48,8 @@ export class RoadFights {
     if (this.def !== w.def) { this.reset(); this.def = w.def; }
     const out: Beat[] = [], was = this.was, r = this.rand, g = gateNow(w), up = thornsUp(w), sledge = sledgeNow(w);
     const now: Seen = { phase: haulPhase(w), by: sledge?.by ?? -1, thorns: up, grown: up ? Array.from(w.trip.thorns.subarray(1, 1 + thornPieces(w.def).length), (k) => (k > 0 ? 1 : 0)) : [], lit: g?.lit ?? 0, held: !!g?.held, opened: g?.opened ?? -1, chest: g?.chest ?? -1 };
-    if (was) {
+    if (!was) this.closed = up && now.grown.every((on) => on); // (it was closed before anybody listened)
+    else {
       if (sledge) this.sledge(w, dt, me, sledge, now, was, out);
       this.ring(w, dt, me, now, was, out);
       if (g) this.gate(w, now, was, out);
@@ -71,7 +76,8 @@ export class RoadFights {
     this.grew -= dt;
     if (!now.thorns) {
       // (all of them at once, all round: heard from where you stand)
-      if (was.thorns && me >= 0) out.push({ x: w.bodies.x[me], y: w.bodies.y[me], make: () => composeThorns('wither', r) });
+      const mid = markerOf(w.def, 'stones');
+      if (was.thorns && me >= 0 && mid && Math.hypot(mid.x - w.bodies.x[me], mid.y - w.bodies.y[me]) < F.withers) out.push({ x: w.bodies.x[me], y: w.bodies.y[me], make: () => composeThorns('wither', r) });
       this.closed = false;
       return;
     }
@@ -93,7 +99,7 @@ export class RoadFights {
     else if (now.lit > was.lit && Math.floor(now.lit * F.stones) > Math.floor(was.lit * F.stones)) at('hold', () => composeSeal('tick', r));
     // (a second's grace, then it runs back: heard once for each time you leave)
     if (now.lit > was.lit) this.slid = false;
-    else if (now.lit < was.lit && now.lit > 0 && !this.slid && was.lit - now.lit < 2 * GATE.back / T(GATE.secs)) { this.slid = true; at('hold', () => composeSeal('slips', r)); }
+    else if (now.lit < was.lit && now.lit > 0 && !this.slid && was.lit - now.lit < F.halved) { this.slid = true; at('hold', () => composeSeal('slips', r)); }
   }
 
   private dead(w: World, out: Beat[], r: Rand): void {
@@ -102,6 +108,7 @@ export class RoadFights {
     for (const [i, who] of held) this.holds.set(i, { x: b.x[i], y: b.y[i], who, left: F.falls });
     for (const [i, h] of this.holds) {
       if (held.has(i)) continue;
+      if (b.hp[i] > 0) { this.holds.delete(i); continue; } // (only his dead fell, or the fight was laid anew)
       if (h.who.filter((j) => b.kind[j] !== KIND.enemy || b.hp[j] <= 0).length >= F.many) { this.holds.delete(i); out.push({ x: h.x, y: h.y, make: () => composeDeadFall(r) }); } else if (--h.left <= 0) this.holds.delete(i);
     }
   }

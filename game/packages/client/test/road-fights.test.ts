@@ -42,6 +42,11 @@ describe('the fights you can\'t walk away from', () => {
     w.bodies.hp[of(w, 'barrow').find((i) => w.bodies.arch[i] === ARCH.necromancer)!] = 0;
     expect(heard(w, ears, 2)).toEqual(['dead:fall']);
   });
+  it('the dead alone falling, all at once, are not heard as his fall', () => {
+    const { w, m, ears } = at('trip2', 'barrow'); heard(w, ears, 0.1); stand(w, m.x, m.y + 7); heard(w, ears, 8);
+    for (const i of of(w, 'barrow')) if (w.bodies.arch[i] === ARCH.skeleton) w.bodies.hp[i] = 0;
+    expect(heard(w, ears, 1)).toEqual([]);
+  });
   it('thorns are heard to grow and to close once, a gap to grow again, and all of them to wither', () => {
     const { w, m, ears } = at(RING, 'stones'); heard(w, ears, 0.1); stand(w, m.x - 6, m.y);
     const shut = heard(w, ears, THORNS.closes + 2);

@@ -15,6 +15,8 @@ export const VILLAGE = {
   rest: [2, 5],
   /** u from you at which who speaks speaks to you; s before anybody does so out loud again, and before two are heard talking again (there are few takes of either). */
   yours: 5.5, greets: 20, talks: 14,
+  /** The least cosine between where they look and you, for it to be you they speak to. */
+  faces: 0.9,
   /** s before a breath is heard held again. */
   hush: 6,
 } as const;
@@ -48,8 +50,8 @@ export class VillageLife {
       if (now === undefined) continue;
       does[i] = now;
       const fresh = was !== null && was.does[i] >= 0 && was.does[i] !== now;
-      if (fresh && now === DOES.cowers && this.hushed <= 0) { this.hushed = VILLAGE.hush; say('hush', b.x[i], b.y[i]); }
-      const yours = far < VILLAGE.yours && (now === DOES.speaks || now === DOES.points || now === DOES.gives);
+      if (fresh && (now === DOES.cowers || now === DOES.runs) && this.hushed <= 0) { this.hushed = VILLAGE.hush; say('hush', b.x[i], b.y[i]); }
+      const dx = b.x[me] - b.x[i], dy = b.y[me] - b.y[i], a = b.face[i] * 2 * Math.PI, yours = far < VILLAGE.yours && dx * Math.cos(a) + dy * Math.sin(a) > VILLAGE.faces * far && (now === DOES.speaks || now === DOES.points || now === DOES.gives);
       if (yours) { if (fresh && this.greeted <= 0) { this.greeted = VILLAGE.greets; say('greet', b.x[i], b.y[i]); } continue; }
       const what = JOB(now, isCrowded(w, i));
       if (what && (what !== 'talk' || this.talked <= 0)) busy.push({ i, what });

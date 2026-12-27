@@ -276,7 +276,7 @@ export class View3D implements GameView {
   /** The sound it drives, which asks it what lies under a wizard's feet. */
   set sound(s: SoundDirector | null) {
     this.heard = s;
-    if (s) s.underfoot = (x, y) => { const X = sceneX(x), Z = sceneZ(y); return snowLies(X, Z) ? 'snow' : underfootAt(X, Z, this.kit.heightAt(X, Z)); };
+    if (s) s.underfoot = (x, y) => { const X = sceneX(x), Z = sceneZ(y); return snowLies(X, Z) ? 'snow' : underfootAt(X, Z, this.kit.levelAt(X, Z)); };
   }
   isLocal: (seat: number) => boolean = () => true;
   catchUp = true;

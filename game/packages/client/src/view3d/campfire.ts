@@ -33,7 +33,7 @@ function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D) => vo
 const chance = (n: number): number => { const k = Math.sin(n * 127.1 + 31.7) * 43758.5; return k - Math.floor(k); };
 
 /** Logs leaning together over a bed of coals: bark where they stand on the ground, charred and split with glowing cracks where they meet. */
-function pyre(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[] } {
+function pyre(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[]; spread: THREE.Mesh<THREE.PlaneGeometry> } {
   const g = new THREE.Group();
   const bark = painted(64, 128, (c) => {
     // (the top of the picture is the end in the fire)
@@ -71,8 +71,26 @@ function pyre(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[] } {
   for (let n = 1; n < at.count; n++) at.setY(n, -0.14);
   heap.geometry.computeVertexNormals();
   g.add(heap);
+  // ash raked out round it, with cinders and burnt ends of wood, thinning into the grass
+  const strewn = painted(256, 256, (c) => {
+    const under = c.createRadialGradient(128, 128, 20, 128, 128, 112);
+    under.addColorStop(0, 'rgba(20,18,18,0.85)'); under.addColorStop(0.6, 'rgba(38,35,34,0.62)'); under.addColorStop(1, 'rgba(60,56,54,0)');
+    c.fillStyle = under; c.fillRect(0, 0, 256, 256);
+    for (let n = 0; n < 1100; n++) {
+      const a = chance(n) * 6.283, d = 112 * chance(n + 1700) ** 0.75, q = (1 - d / 125) * (2 + 5 * chance(n + 300)), v = Math.round(48 + 84 * chance(n + 400));
+      c.fillStyle = `rgba(${v},${v - 3},${v - 5},${0.75 * (1 - (d / 118) ** 2)})`; c.beginPath(); c.ellipse(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, q, q * (0.5 + 0.5 * chance(n + 500)), a, 0, 6.283); c.fill();
+    }
+    for (let n = 0; n < 90; n++) {
+      const a = chance(n + 11) * 6.283, d = 34 + 84 * chance(n + 71), q = 1.6 + 3.4 * chance(n + 31), v = Math.round(14 + 26 * chance(n + 41));
+      c.fillStyle = `rgb(${v + 3},${v},${v})`; c.save(); c.translate(128 + Math.cos(a) * d, 128 + Math.sin(a) * d); c.rotate(chance(n + 51) * 3.14); c.fillRect(-q * (n % 5 ? 0.6 : 2.2), -q / 2, q * (n % 5 ? 1.2 : 4.4), q); c.restore();
+    }
+  });
+  strewn.wrapS = THREE.ClampToEdgeWrapping;
+  const spread = new THREE.Mesh(groundSheet(4.6), new THREE.MeshStandardMaterial({ map: strewn, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  spread.position.y = 0.01; spread.receiveShadow = true; spread.raycast = () => {};
+  g.add(spread);
   moodLitAll(g);
-  return { group: g, mats: [log, bed] };
+  return { group: g, mats: [log, bed], spread };
 }
 
 /** u across its light on the ground. */
@@ -95,7 +113,8 @@ export class CampfireView {
     }, false);
     this.glow = new THREE.Mesh(groundSheet(GLOW), new THREE.MeshBasicMaterial({ map: light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
     tintSmoke(this.smoke, new THREE.Color('#b9b0a6'), new THREE.Color('#6a6166'), 0.2);
-    this.glow.position.y = 0.02; this.smoke.position.y = 1.6;
+    this.glow.position.y = 0.02; this.glow.renderOrder = -1;   // (under the ash: burnt ground takes little light)
+    this.smoke.position.y = 1.6;
     this.group.add(this.glow, this.smoke, this.wood.group);
     this.group.visible = false;
     parent.add(this.group);
@@ -116,7 +135,7 @@ export class CampfireView {
     }
     if (!m) { this.hide(); return; }
     this.group.visible = true;
-    this.group.position.copy(at);
+    this.group.position.copy(at); layOver(this.wood.spread.geometry, at);
     // (a night camp's has burnt out by morning: night-camp.ts lays its ash)
     const ash = m === camp && fireOut(w);
     for (const o of this.group.children) o.visible = !ash;

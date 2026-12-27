@@ -46,6 +46,54 @@ describe('the trip', () => {
   /** Holds the wizard where they are, unhurt, for so many s. `each` may look every tick. */
   const hold = (w: World, secs: number, each = (): void => {}): void => { const [x, y] = [w.bodies.x[0], w.bodies.y[0]]; for (let t = 0; t < secs * 60; t++) { w.bodies.hp[0] = w.bodies.maxHp[0]; w.bodies.x[0] = x; w.bodies.y[0] = y; still(w, 1); each(); } };
 
+  it('those who wait stroll and look about near their place, start nothing by it, and stand still in an ambush', () => {
+    /** How far each gets from where it first stood, and how often it goes from standing to walking, with a wizard `off` u away for `secs`. */
+    const watch = (w: World, who: () => number[], x: number, y: number, off: number, secs: number) => {
+      const far = new Map<number, number>(), starts = new Map<number, number>(), from = new Map<number, [number, number]>(), went = new Set<number>(), b = w.bodies;
+      for (let t = 0; t < secs * 60; t++) {
+        put(w, [x + off, y]); b.hp[0] = 100; still(w, 1);
+        if (t >= 120) for (const i of who()) { // (they have found their spot by then)
+          const [ax, ay] = from.get(i) ?? [b.x[i], b.y[i]], walks = Math.hypot(b.vx[i], b.vy[i]) > 0.05;
+          from.set(i, [ax, ay]);
+          far.set(i, Math.max(far.get(i) ?? 0, Math.hypot(b.x[i] - ax, b.y[i] - ay)));
+          if (walks && !went.has(i)) starts.set(i, (starts.get(i) ?? 0) + 1);
+          if (walks) went.add(i); else went.delete(i);
+        }
+      }
+      return { far: [...far.values()], starts: [...starts.values()] };
+    };
+    const w = room(1, undefined, roadOf('callers')), m = markerOf(w.def, STOPS.find((s) => s.id === 'callers')!.at)!, all = watch(w, () => of(w, 'callers'), m.x, m.y, 24, 40);
+    expect(stopPhase(w, 'callers')).toBe(STOP_PHASE.laid);
+    expect(all.far.filter((d) => d > 0.5).length).toBeGreaterThan(all.far.length / 2);
+    expect(Math.max(...all.far)).toBeLessThan(2 * TRIP.idles.roams + 1.5);
+    expect(Math.max(...all.starts)).toBeLessThan(30); // a walk now and then, not a step and a stop
+
+    const v = room(), spot = tripSpots(v)[2], a = { x: spot.x, y: spot.y };
+    expect(tripMoves.add(v, 1, spot.id)).toBe(true);
+    const band = watch(v, () => foes(v).filter((i) => v.trip!.stop[i] > STOPS.length), a.x, a.y, 20, 40);
+    expect(band.far.length).toBeGreaterThan(3);
+    expect(band.far.filter((d) => d > 0.5).length).toBeGreaterThan(band.far.length / 2);
+    expect(Math.max(...band.starts)).toBeLessThan(40);
+
+    const u = room(1, undefined, roadOf('ambush')), at0 = STOPS.find((s) => s.id === 'ambush')!, c = markerOf(u.def, at0.at)!;
+    const hid = watch(u, () => of(u, 'ambush').filter((i) => at0.who[u.trip!.place[i]][2] < 2), c.x, c.y, 24, 15);
+    expect(hid.far.length).toBeGreaterThan(3);
+    expect(Math.max(...hid.far)).toBeLessThan(0.5);
+  });
+
+  it('nobody notices a wizard by strolling towards him', () => {
+    let tried = 0;
+    for (const id of ['taken', 'pickets', 'brawl']) for (let d = 0; d < 8; d++) {
+      const s = STOPS.find((q) => q.id === id)!, w = room(1, undefined, roadOf(id)), m = markerOf(w.def, s.who[0][0])!, off = s.crews[s.who[0][2]].sees + 1;
+      const x = m.x + off * Math.cos(d * Math.PI / 4), y = m.y + off * Math.sin(d * Math.PI / 4);
+      if (s.who.some(([at, , crew]) => { const p = markerOf(w.def, at)!; return Math.hypot(p.x - x, p.y - y) < s.crews[crew].sees + 0.9; })) continue; // (somebody else's place is nearer)
+      tried++;
+      for (let t = 0; t < 30 * 60; t++) { put(w, [x, y]); w.bodies.hp[0] = 100; still(w, 1); }
+      expect(stopPhase(w, id), `${id} ${d}`).toBe(STOP_PHASE.laid);
+    }
+    expect(tried).toBeGreaterThan(4);
+  });
+
   it('a runner fetches the others, and nobody comes if he is stopped', () => {
     for (const s of STOPS.filter((q) => q.runner)) {
       const r = s.runner!, lies = (w: World, crew: number): number => foes(w).filter((i) => { const n = w.trip!.place[i], p = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length]; return w.trip!.stop[i] === STOPS.indexOf(s) + 1 && n < s.who.length && p[2] === crew && !lurks(w, i); }).length; // (without those who close the way out: nobody fetches them)

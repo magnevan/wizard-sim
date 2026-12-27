@@ -6,6 +6,7 @@
  * code/2026-12-27-where-the-way-ends
  */
 import * as THREE from 'three';
+import type { Scree } from './kit-ground';
 import type { FootTuft } from './kit-steps';
 
 type BankFloor = { h: number; mat: string; polys: number[][][][] };
@@ -36,8 +37,8 @@ const onRamp = (x: number, y: number, r: BankRamp): boolean => {
   return c > 0.05 && c < w - 0.05 && t > -1 && t < r.len + 0.5;
 };
 
-/** The open edges of the meadows' levels, as runs of points about BANK_LOW.step apart. */
-export function bankRuns(floors: readonly BankFloor[], ramps: readonly BankRamp[], groundAt: GroundAt): BankRun[] {
+/** The open edges of the meadows' levels, as runs of points about BANK_LOW.step apart. `round`: with their corners drawn round. */
+export function bankRuns(floors: readonly BankFloor[], ramps: readonly BankRamp[], groundAt: GroundAt, round = true): BankRun[] {
   const out: BankRun[] = [];
   for (const f of floors) {
     if (f.mat !== 'meadow') continue;
@@ -72,7 +73,7 @@ export function bankRuns(floors: readonly BankFloor[], ramps: readonly BankRamp[
       }
     }
   }
-  return joined(out).map(rounded);
+  return round ? joined(out).map(rounded) : joined(out);
 }
 
 /** The runs, one where a piece of a level's edge ends and the next begins (its ground lies in several floors), and each loose end run on a little. */
@@ -239,4 +240,76 @@ export function rampTufts(ramps: readonly (BankRamp & { h: number; low: number }
     }
   }
   return out;
+}
+
+// ---- the same steps in bare rock (land-look.ts)
+
+/** The bank's cut: how far out (of its reach) and how high (of its drop) each row lies. */
+const CUT: readonly (readonly [number, number])[] = [[0, 1], [0.1, 0.5], [0.27, 0.18], [0.6, 0.05], [1, -0.03]];
+
+/** The banks of a land whose steps are bare rock, in `mat`, a tile of the map each. `noise` is smooth, 0 to 1. They are lit by its true slope, its aRim 1 along its upper edge and its foot for the turf to break (land-look.ts inLandRock). */
+export function scarpMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number): THREE.Mesh[] {
+  const tiles = new Map<string, { pos: number[]; nor: number[]; idx: number[]; rim: number[] }>(), R = CUT.length + 1;
+  for (const { h, pts } of runs) {
+    // the way out, smoothed along the run, so the corners of the slab's cells come out as bends
+    const m = pts.length - 1, round = m > 3 && pts[0].x === pts[m].x && pts[0].y === pts[m].y;   // (a run closed on its first point is smoothed across it)
+    const way = pts.map((_, i) => {
+      let x = 0, y = 0;
+      for (let k = -3; k <= 3; k++) { const p = pts[round ? (i + k + m) % m : Math.min(m, Math.max(0, i + k))], w = 4 - Math.abs(k); x += p.ox * w; y += p.oy * w; }
+      const l = Math.hypot(x, y) || 1; return [x / l, y / l];
+    });
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const key = `${Math.floor(pts[i].x / BANK_LOW.tile)},${Math.floor(pts[i].y / BANK_LOW.tile)}`;
+      const t = tiles.get(key) ?? { pos: [], nor: [], idx: [], rim: [] }; tiles.set(key, t);
+      const base = t.pos.length / 3;
+      for (const q of [i, i + 1]) {
+        const p = pts[q], [ox, oy] = way[q], gully = noise(p.x * 0.8 + 7, p.y * 0.8) - 0.5, bite = 1.1 * (noise(p.x * 0.45 + 19, p.y * 0.45) - 0.45) + 0.8 * gully;
+        const reach = p.drop * BANK_LOW.reach * (0.75 + 0.75 * noise(p.x * 0.21, p.y * 0.21) + 1.1 * gully);
+        // (its brim laps over the slab, whose edge would show as a crack)
+        // (and rock is bared back into the turf, by bites)
+        const lap = BANK_LOW.lap + 0.55 + Math.max(0, bite);
+        // (a scarp's rock breaks up over its last strides, where a ramp or a wall ends it)
+        const end = !round ? Math.max(0, 1.15 - Math.min(Math.hypot(p.x - pts[0].x, p.y - pts[0].y), Math.hypot(p.x - pts[m].x, p.y - pts[m].y)) / 3.5) : 0;
+        t.rim.push(1, end, ...CUT.slice(1).map((_, k) => (k === CUT.length - 2 ? 1 : end)));
+        t.pos.push(p.x - ox * lap, h * UPM + 0.004, p.y - oy * lap); t.nor.push(0, 1, 0);
+        CUT.forEach(([o, z]) => {
+          t.pos.push(p.x + ox * reach * o, (h - p.drop + p.drop * z) * UPM + (z === 1 ? 0.004 : 0), p.y + oy * reach * o);
+          const lie = z > 0 ? 1.6 : 0.5, side = z < 1 ? 1.6 * (noise(p.x * 0.8 + 7 - oy * 0.4, p.y * 0.8 + ox * 0.4) - noise(p.x * 0.8 + 7 + oy * 0.4, p.y * 0.8 - ox * 0.4)) : 0, l = Math.hypot(lie, 1, side);
+          t.nor.push((ox * lie - oy * side) / l, 1 / l, (oy * lie + ox * side) / l);
+        });
+      }
+      const a = pts[i], b = pts[i + 1], flip = (b.x - a.x) * way[i][1] - (b.y - a.y) * way[i][0] > 0;
+      for (let r = 0; r + 1 < R; r++) {
+        const p = base + r, q = base + R + r;
+        t.idx.push(...(flip ? [p, p + 1, q, q, p + 1, q + 1] : [p, q, p + 1, q, q + 1, p + 1]));
+      }
+    }
+  }
+  return [...tiles.values()].map((t) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(t.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t.nor, 3)); g.setIndex(t.idx);
+    // (the floors' materials read a uv; the ground's own look goes by the place in the world)
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((t.pos.length / 3) * 2), 2));
+    g.setAttribute('aRim', new THREE.Float32BufferAttribute(t.rim, 1));
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'bank';
+    m.userData.noFade = true;   // (ground: never in the way, so never a fading copy of its material)
+    return m;
+  });
+}
+
+const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+/** The blocks broken out of a bare scarp, a list per tile of the map: the big ones still in its face, small ones rolled to its foot (low enough to be walked over). */
+export function scarpBlocks(runs: readonly BankRun[]): Scree[][] {
+  const tiles = new Map<string, Scree[]>();
+  for (const { h, pts } of runs) pts.forEach((p, i) => {
+    for (let k = 0; k < 3; k++) {
+      const a = hash(p.x + k * 7.3, p.y), b = hash(p.y + k * 3.1, p.x), c = hash(a * 91, b * 57 + i);
+      if (a > 0.72) continue;
+      const foot = k === 2, out = p.drop * BANK_LOW.reach * (foot ? 0.9 + 1.3 * b : 0.02 + 0.35 * b), r = foot ? 0.1 + 0.14 * c : (0.22 + 0.4 * c) * Math.min(1, p.drop);
+      const x = p.x + p.ox * out - p.oy * (c - 0.5), y = p.y + p.oy * out + p.ox * (c - 0.5), key = `${Math.floor(x / BANK_LOW.tile)},${Math.floor(y / BANK_LOW.tile)}`;
+      const t = tiles.get(key) ?? []; tiles.set(key, t);
+      t.push({ x, y, h: foot ? h - p.drop : h - p.drop * Math.min(0.92, 0.12 + b * 0.8), r, seed: a });
+    }
+  });
+  return [...tiles.values()];
 }

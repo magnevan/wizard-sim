@@ -1,10 +1,13 @@
-import { AI, ARCH, HOUR, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, NIGHT_PHASE, SIT, T, type World } from '@wizard-sim/sim';
+import { AI, ARCH, HOUR, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, NIGHT_PHASE, SIT, STOPS, STOP_PHASE, NO_INPUT, T, lurks, worksAt, step, stopPhase, townLamp, type World } from '@wizard-sim/sim';
 import { describe, expect, it } from 'vitest';
 import { BANK } from '../src/audio/bank.gen';
 import { CampSounds } from '../src/audio/camp-sounds';
 import { CRY, Cries } from '../src/audio/cries';
 import { JobSounds } from '../src/audio/job-sounds';
 import { LAND, LandLife } from '../src/audio/land-life';
+import { LandWater } from '../src/audio/land-water';
+import { RoadLife } from '../src/audio/road-life';
+import { at, foes, room } from '../../sim/test/trip-walk';
 import { buildGround, underfootAt } from '../src/world/kit-ground';
 import * as recipes from '../src/audio/recipes';
 import { seeded, type Listener } from '../src/audio/variation';
@@ -156,5 +159,94 @@ describe('the quiet land', () => {
     w.bodies.hp[A] = 0;
     expect(heard(w, LAND.after - 0.5, 'grass', land)).toEqual([]);
     expect(heard(w, 30, 'grass', land).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the water of a land', () => {
+  /** What a minute beside it sounds like: the names of what is heard once, and how many looks the river's hum was there. */
+  const beside = (wet: (x: number, y: number) => boolean, pace: number, water = new LandWater(seeded(4))): { once: string[]; river: number } => {
+    const once: string[] = [];
+    let river = 0;
+    for (let t = 0; t < T(60); t++) {
+      for (const { make } of water.step(world(), DT, 0, (x, y) => (wet(x, y) ? 'water' : 'grass'), () => pace)) once.push(make().name);
+      river += water.hums().length;
+    }
+    return { once, river };
+  };
+  it('a river runs past, from the side it is on', () => {
+    const water = new LandWater(seeded(4)), out = beside((x) => x > 6 && x < 10, 0.85, water);
+    expect(out).toEqual({ once: [], river: T(60) });
+    expect(water.hums()[0].x).toBeGreaterThan(5);
+  });
+  it('a lake only laps at its shore', () => {
+    const { once, river } = beside((x) => x > 5, 0.1);
+    expect(river).toBe(0);
+    expect(new Set(once)).toEqual(new Set(['shore:lap', 'shore:plop']));
+  });
+  it('far from both it is quiet', () => { expect(beside((x) => x > 20, 0.85)).toEqual({ once: [], river: 0 }); });
+});
+
+describe('along the road', () => {
+  /** The world as it stands before `cutters` or in the town, and what is heard as it plays on. */
+  const heard = (w: World, secs: number, each = (): void => {}): string[] => {
+    const road = new RoadLife(seeded(2)), out: string[] = [];
+    road.step(w, DT, 0);
+    for (let t = 0; t < T(secs); t++) { w.bodies.hp[0] = w.bodies.maxHp[0]; each(); step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); for (const { make } of road.step(w, DT, 0)) out.push(make().name); }
+    return out;
+  };
+  const stand = (w: World, id: string, dx = 0): void => { const [x, y] = at(w, id); w.bodies.x[0] = x + dx; w.bodies.y[0] = y; };
+
+  it('those who cut wood are heard at it until they notice you', () => {
+    const w = room(1, undefined, 3, 'trip');
+    stand(w, 'before-cutters');
+    const out = heard(w, 12);
+    expect(out.length).toBeGreaterThan(3); expect(out.filter((name) => !name.startsWith('idle:')).every((name) => name === 'work:axe')).toBe(true); expect(out).toContain('work:axe');
+    const worker = foes(w).find((i) => worksAt(w, i))!;
+    expect(worker).toBeDefined();
+    stand(w, 'cut-0', 4); heard(w, 1);
+    expect(foes(w).some((i) => worksAt(w, i))).toBe(false);
+  });
+  it('those who wait are heard now and then, but nobody who lies in wait or has seen you', () => {
+    const w = room(1, undefined, 3, 'trip');
+    stand(w, 'before-cutters'); heard(w, 5);
+    const b = w.bodies, i = foes(w).find((n) => lurks(w, n))!;
+    b.x[0] = b.x[i] + 14; b.y[0] = b.y[i] + 6;
+    const road = new RoadLife(seeded(5)), out: string[] = [];
+    for (let t = 0; t < T(30); t++) for (const { make } of road.step(w, DT, 0)) out.push(make().name);
+    expect(out.length).toBeGreaterThan(4); expect(out.length).toBeLessThan(15); expect(out.every((name) => name.startsWith('idle:'))).toBe(true);
+    w.trip!.stop.fill(STOPS.findIndex((s) => s.id === 'ambush') + 1);
+    out.length = 0;
+    for (let t = 0; t < T(20); t++) for (const { make } of road.step(w, DT, 0)) out.push(make().name);
+    expect(out).toEqual([]);
+  });
+  it('people breathe out once, a moment after the last enemy fell', () => {
+    const w = room(1, undefined, 3, 'trip'), b = w.bodies, k = STOPS.findIndex((s) => s.id === 'village');
+    stand(w, STOPS[k].at); heard(w, 1);
+    expect(stopPhase(w, 'village')).toBe(STOP_PHASE.fight);
+    const out = heard(w, 12, () => { for (const i of foes(w)) b.hp[i] = 0; });
+    expect(stopPhase(w, 'village')).toBe(STOP_PHASE.won);
+    expect(out.filter((name) => name === 'folk:relief').length).toBe(1);
+  });
+  it('the two lamps that burn as the town is laid were not lit by anybody, and shades gather once a pack', () => {
+    const w = room(1, undefined, 3, 'trip'), was = foes(w, ARCH.shade).length;
+    stand(w, 'town');
+    const out = heard(w, 20);
+    expect(foes(w, ARCH.shade).length).toBeGreaterThan(was); expect([0, 1].map((n) => w.trip!.lamps[n])).toEqual([1, 1]);
+    expect(out).not.toContain('town:lamp'); expect(out).toContain('shades:come');
+  });
+  it('the dead are heard where they come up, and those who have seen you no longer mutter', () => {
+    const w = room(1, undefined, 3, 'trip2');
+    stand(w, 'before-diggers'); heard(w, 1);
+    stand(w, 'diggers', 4);
+    const out = heard(w, 12);
+    expect(out).toContain('dead:rise');
+    expect(foes(w).some((i) => lurks(w, i) && w.trip!.stop[i] === STOPS.findIndex((s) => s.id === 'diggers') + 1)).toBe(false);
+    expect(heard(w, 10).filter((name) => name.startsWith('idle:'))).toEqual([]);
+  });
+  it('a street lamp catches once', () => {
+    const w = room(1, undefined, 3, 'trip'), road = new RoadLife(seeded(2)), names: string[] = [];
+    stand(w, 'town'); step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); road.step(w, DT, 0); w.trip!.lamps[3] = 1;
+    for (let t = 0; t < 30; t++) for (const { x, y, make } of road.step(w, DT, 0)) { names.push(make().name); expect([x, y]).toEqual([townLamp(w, 3)!.x, townLamp(w, 3)!.y]); }
+    expect(names).toEqual(['town:lamp']);
   });
 });

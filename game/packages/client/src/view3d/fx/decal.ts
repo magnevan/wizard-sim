@@ -15,6 +15,8 @@ import { premulMaterial } from './particles';
 /** The floor's height (three's y, u) at a ground point (three's x, z). */
 export type HeightAt = (x: number, z: number) => number;
 export const flatFloor: HeightAt = () => 0;
+/** How far (u) a sheet is held off uneven ground at a point, whose drawn floor may miss its height a little: where the two cross, the sheet would end in a torn line. Set by spells3d.ts. */
+export const OFF_GROUND: { at: HeightAt } = { at: flatFloor };
 
 export interface Rect { x0: number; z0: number; x1: number; z1: number }
 
@@ -56,6 +58,8 @@ export class GroundDecal {
   readonly material: THREE.ShaderMaterial;
   readonly u: Record<string, THREE.IUniform>;
   private rect: Rect | null = null;
+  /** The height it lies at where `heightAt` finds no floor (NaN): past a ledge, inside a wall. */
+  off = 0;
 
   constructor(readonly spec: DecalSpec, public heightAt: HeightAt = flatFloor) {
     this.u = { uSeed: { value: 0 }, uOpacity: { value: 1 }, ...spec.uniforms };
@@ -81,8 +85,8 @@ export class GroundDecal {
     const nx = Math.max(1, Math.round((q.x1 - q.x0) / s)), nz = Math.max(1, Math.round((q.z1 - q.z0) / s)), lift = this.spec.lift ?? 0.02;
     const pos = new Float32Array((nx + 1) * (nz + 1) * 3), idx: number[] = [];
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-      const x = q.x0 + i * s, z = q.z0 + j * s, k = (j * (nx + 1) + i) * 3;
-      pos[k] = x; pos[k + 1] = this.heightAt(x, z) + lift; pos[k + 2] = z;
+      const x = q.x0 + i * s, z = q.z0 + j * s, k = (j * (nx + 1) + i) * 3, h = this.heightAt(x, z);
+      pos[k] = x; pos[k + 1] = (Number.isNaN(h) ? this.off : h) + lift + OFF_GROUND.at(x, z); pos[k + 2] = z;
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;

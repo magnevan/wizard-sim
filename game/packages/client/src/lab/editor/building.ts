@@ -25,6 +25,7 @@ import type { V3 } from '../../world/building/model';
 import { newDormers } from '../../world/building/roofs';
 import { expand, newFeature, newTurret, ownerOf, valid, type Feature, type FeatureKind } from '../../world/building/features';
 import { inLook, plainFor } from '../../world/building/looks';
+import { lookOptions } from './looks-menu';
 import { wingRects } from '../../world/building/wings';
 import { courseRows, library, newCourse, newPiers, pierTiers, pierTop, roofLift, PRESETS, profileHeight, profileNames, profileOf, setLibrary, stoneOf, type Course, type Piers, type Profile, type Stone } from '../../world/building/trim';
 import { blank, centroid, chamferAll, chamferAt, defaultRoof, edgeKinds, isConvex, leans, emblemPicture, newVolume, pushEdge, raiseTops, ridge, shell, wound, type Building, type Dormers, type Openings, type Passage, type Pt, type RoofKind, type Volume, PAINTABLE } from '../../world/building/model';
@@ -86,9 +87,9 @@ const undo: string[] = [], redo: string[] = [];
 /** the selected volumes' ids: one shows its handles, several move together */
 let sel: string[] = [];
 let selVertex: number | null = null, tool: Tool = 'select';
-/** another look to see the building in, for this visit only (?look=) */
-const tryLook = q.get('look') ?? undefined;
-let clay = q.get('clay') !== '0', ao = q.get('ao') !== '0', gridOn = true;
+/** another look to see the building in, for this visit only (?look=, or the Style menu); never saved to the file */
+let tryLook = q.get('look') ?? undefined;
+let clay = q.get('clay') != null ? q.get('clay') !== '0' : !tryLook, ao = q.get('ao') !== '0', gridOn = true;
 let conceptMode: 'off' | 'side' | 'over' = viewer ? 'off' : 'side';
 // matching spots on the concept picture to spots on the building, to line the camera up; `spot` is a picture spot waiting for its place on the building
 let matching = false, spot: [number, number] | null = null;
@@ -434,7 +435,7 @@ async function open(n: string) {
   const shared = await call('building-mouldings');
   if (shared) setLibrary(shared.profiles);
   name = n; doc = r.doc; hasConcept = r.concept; committed = JSON.stringify(doc); undo.length = redo.length = 0; sel = []; selVertex = null;
-  history.replaceState(null, '', `?building=${n}${viewer ? '&viewer=1' : ''}`);
+  history.replaceState(null, '', `?building=${n}${viewer ? '&viewer=1' : ''}${tryLook ? `&look=${tryLook}` : ''}`);
   ($('bc-img') as HTMLImageElement).src = hasConcept ? `/__map/building-image?name=${n}&t=${Date.now()}` : '';
   rebuild(); renderUI(); renderConcept();
   view(q.get('cam') ?? (doc.concept?.cam ? 'concept' : 'game'));
@@ -1023,6 +1024,8 @@ function drawInspect() {
     box.innerHTML = `<h3>Building</h3>
       <div class="head"><span class="title" style="padding:3px 0">${esc(name)}</span></div>
       <textarea id="b-notes" placeholder="Notes">${esc(doc.notes)}</textarea>
+      <div class="row"><label>Style</label><select id="b-look">${lookOptions(tryLook, doc.look)}</select></div>
+      <div class="meta">Shows it as another people would make it. Not saved here: a style is chosen where the building stands on a map.</div>
       <div class="sec"><h4>Concept picture</h4>
         <div class="row"><label>Lens</label><input type="range" id="b-fov" min="6" max="50" step="1" value="${cam.fov}" style="flex:1;width:auto"> <span class="meta" id="b-fovn">${cam.fov}°</span></div>
         <div class="row"><button class="btn" id="b-keep" title="Line the view up with the concept picture (Concept: over helps), then keep it">Keep this view as its camera</button><button class="btn" id="b-pic">${hasConcept ? 'Replace picture' : 'Add a picture'}</button><input type="file" id="b-file" accept="image/*" hidden></div>
@@ -1030,6 +1033,13 @@ function drawInspect() {
         ${matching ? `<div class="row"><button class="btn" id="b-match-go" ${pairsOf().length >= 4 ? '' : 'disabled'} title="Moves the camera and its lens so each matched spot on the building sits on its spot in the picture, then keeps it as the concept camera">Line up camera</button></div><p class="meta">Pick spots you can find exactly in both: wall corners at the ground and at the eaves, roof peaks, the porch's corners. Spread them over the whole picture, some near and some far, some low and some high. Start from a view that faces the same side as the picture.</p>` : ''}` : ''}
       </div>
       <p class="meta">One cell is ${doc.cell} m. Volumes overlap freely; nothing is cut. Select a volume to shape it and dress it in stonework.</p>`;
+    $('b-look').onchange = (e) => {
+      (e.target as HTMLSelectElement).blur();   // (or the keys would go on changing the style)
+      tryLook = (e.target as HTMLSelectElement).value || undefined;
+      const u = new URL(location.href); if (tryLook) u.searchParams.set('look', tryLook); else u.searchParams.delete('look'); history.replaceState(history.state, '', u);
+      if (tryLook) clay = false, textured = true;   // (a style is its colours as much as its shape)
+      rebuild(); renderTop();
+    };
     $('b-notes').onchange = (e) => { doc.notes = (e.target as HTMLTextAreaElement).value; commit(); };
     $('b-fov').oninput = (e) => { setFov(Number((e.target as HTMLInputElement).value)); $('b-fovn').textContent = `${cam.fov}°`; };
     $('b-keep').onclick = keepConceptCamera;

@@ -46,7 +46,7 @@ import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/d
 import { VIEW_H } from './view3d/camera3d';
 import { prefetchScene, sceneOf } from './view3d/kit-scene';
 import { fetchLand, rollLand } from './lands';
-import { ANY_WIDE, rolls } from './scenario-list';
+import { ANY_WIDE, isLand, rolls } from './scenario-list';
 import { weatherControls } from './world/weather';
 import { texStats } from './world/tex-ktx2';
 import { prof } from './profiler';
@@ -367,7 +367,9 @@ async function boot(): Promise<void> {
     log: () => log!.file(),
     shot: () => shotCanvas(),
     onToggle: () => { keyboard.release(); pads.resync(); },
-  }, import.meta.env.DEV ? ['F8'] : ['F8', 'F9']);
+  }, (code) => code === 'F8' || (code === 'F9' && !pinsHere()));
+  /** Is F9 the pins' here, and not the report's? A generated land has no scene in the map editor to keep them in; a panel already open keeps its key. */
+  const pinsHere = (): boolean => !!pins && (pins.open || !isLand(world.def.id));
   /** The 3D view, no panels, at most 1280 px wide: rendered and read in one task, so the drawing buffer is still there. */
   const shotCanvas = (): HTMLCanvasElement => {
     view.render();

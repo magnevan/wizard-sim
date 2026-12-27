@@ -421,6 +421,29 @@ export const composeIceBody = (what: 'set' | 'break', rand: Rand = Math.random):
 export const composeLampOn = (rand: Rand = Math.random): Plan => said('lamp:on', ['lamp-on', 5, 0.22], rand);
 /** A lake's edge: a small wave on the stones, or something going in further out. */
 export const composeShore = (what: 'lap' | 'plop', rand: Rand = Math.random): Plan => said(`shore:${what}`, what === 'lap' ? ['shore-lap', 6, 0.13] : ['shore-plop', 4, 0.16], rand);
+/** Somebody dragged off on a sledge: the rope drawn tight, and let go. */
+export const composeSledge = (what: 'start' | 'stop', rand: Rand = Math.random): Plan => said(`sledge:${what}`, what === 'start' ? ['sledge-start', 3, 0.31] : ['sledge-stop', 3, 0.33], rand);
+/** Its runners on the road, from anywhere in one of two recordings. */
+export const composeSledgeDrag = (rand: Rand = Math.random): Plan => held('sledge', [`sledge-loop-${rand() < 0.5 ? 1 : 2}`, 0.2, 0.97 + 0.06 * rand(), rand()]);
+/** Whoever lies on it, calling through a gag, and freed. */
+export const composeCaptive = (what: 'call' | 'free', rand: Rand = Math.random): Plan => said(`captive:${what}`, what === 'call' ? ['captive-call', 3, 0.2] : ['captive-free', 2, 0.18], rand);
+/** The dead a necromancer held up, all falling apart with him. */
+export const composeDeadFall = (rand: Rand = Math.random): Plan => said('dead:fall', ['dead-fall', 3, 0.72], rand);
+/** A skeleton that leaps: drawing itself together, and coming down. */
+export const composeLeap = (what: 'crouch' | 'land', rand: Rand = Math.random): Plan => said(`leap:${what}`, what === 'crouch' ? ['bone-crouch', 4, 0.6] : ['bone-land', 4, 0.49], rand);
+/** The thorns between a ring of stones: a stretch growing, the last one closing it, and all of them withering. */
+export const composeThorns = (what: 'grow' | 'shut' | 'wither', rand: Rand = Math.random): Plan => said(`thorns:${what}`, what === 'grow' ? ['thorn-grow', 7, 0.4] : what === 'shut' ? ['thorn-shut', 2, 0.57] : ['thorn-wither', 3, 0.61], rand);
+/** An old gate's stone as its light goes round: waking, one carving after another lighting, and running back. */
+export const composeSeal = (what: 'wake' | 'tick' | 'slips', rand: Rand = Math.random): Plan => said(`seal:${what}`, what === 'wake' ? ['seal-wake', 2, 0.82] : what === 'tick' ? ['seal-tick', 8, 0.48] : ['seal-slips', 3, 0.53], rand);
+export const composeStoneDoors = (rand: Rand = Math.random): Plan => said('gate:doors', ['stone-doors', 2, 0.66], rand);
+export const composeCoffer = (rand: Rand = Math.random): Plan => said('gate:coffer', ['coffer-open', 3, 0.43], rand);
+/** People about their day: what their hands are at, two who talk, a word to you, a breath held, and their doors. */
+const FOLK_SOUNDS = {
+  bucket: ['chore-bucket', 5, 0.19], basket: ['chore-basket', 4, 0.17], barrel: ['chore-barrel', 3, 0.15], graves: ['chore-graves', 3, 0.3], talk: ['folk-talk', 2, 0.06], greet: ['folk-greet', 1, 0.17],
+  hush: ['folk-hush', 3, 0.19], 'door-open': ['farm-door', 3, 0.24], 'door-shut': ['farm-door-shut', 2, 0.28],
+} as const satisfies Record<string, Takes>;
+export type FolkSound = keyof typeof FOLK_SOUNDS;
+export const composeFolk = (what: FolkSound, rand: Rand = Math.random): Plan => said(`folk:${what}`, FOLK_SOUNDS[what], rand);
 /** A river running past, from anywhere in one of its two recordings. */
 export const composeBrook = (rand: Rand = Math.random): Plan => held('brook', [`brook-loop-${rand() < 0.5 ? 1 : 2}`, 0.09, 0.97 + 0.06 * rand(), rand()]);
 export const composeTrapTaken = (rand: Rand = Math.random): Plan => said('trap:taken', ['trap-take', 2, 0.2], rand);

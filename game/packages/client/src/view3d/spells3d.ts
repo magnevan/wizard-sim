@@ -367,7 +367,9 @@ export class Spells3D {
   private distort(o: THREE.Object3D, name: string): void { o.name = name; this.stage.distort.add(o); }
 
   /** The floor's height (u) under sim point (x, z); 0 off the scene. It is handed on to effects as it stands, so it is bound. */
-  private readonly simHeight = (x: number, z: number): number => { const h = this.heightAt(sceneX(x), sceneZ(z)); return Number.isNaN(h) ? 0 : h; };
+  /** The floor's height at a sim point: NaN where there is none, 0 there from `simHeight`. */
+  private readonly floorHeight = (x: number, z: number): number => this.heightAt(sceneX(x), sceneZ(z));
+  private readonly simHeight = (x: number, z: number): number => { const h = this.floorHeight(x, z); return Number.isNaN(h) ? 0 : h; };
 
   /** Make the fire effects (the painted sheets load with fx/fire-sheets.ts). */
   async load(): Promise<void> {
@@ -376,7 +378,7 @@ export class Spells3D {
       SPRAYS.forEach((d, k) => {
         if (d.el === 'life') return;   // (made at its first cast: only a shade, in the shader the others' use)
         const f = new FireSpray(d.seed[0] + s * d.seed[1], d.el);
-        f.fan.heightAt = simHeight;
+        f.fan.heightAt = this.floorHeight;
         this.spraysBy[k].push(f);
         this.show(f.group, d.name);
       });
@@ -412,7 +414,7 @@ export class Spells3D {
       for (const p of all) {
         if ((p.seat < FIRST_TURRET && d.el !== 'life') || p.kind !== d.kind || row[p.seat]) continue;
         const f = new FireSpray(d.seed[0] + p.seat * d.seed[1], d.el);
-        f.fan.heightAt = this.simHeight;
+        f.fan.heightAt = this.floorHeight;
         row[p.seat] = f;
         this.show(f.group, d.name);
       }

@@ -294,6 +294,7 @@ export class FireSpray {
     // the light on the floor runs out with the flames (full length in about 0.45 s), not ahead of them
     const grown = Math.min(1, (t - r.t0) / 0.45);
     this.F.uFan.value.set(now.x, now.z, now.ang, NOZZLE.forward + (now.reach - NOZZLE.forward) * grown); this.F.uFanOn.value = on * (0.75 + 0.07 * n); this.F.uClock.value = t;
+    this.fan.off = groundY;
     this.fan.cover({ x0: now.x - now.reach - 3, z0: now.z - now.reach - 3, x1: now.x + now.reach + 3, z1: now.z + now.reach + 3 });
     // light: the staff's flare and the stream, brighter with more runes, only while it's running
     if (lights && t <= r.end && this.element !== 'water' && this.element !== 'life') {

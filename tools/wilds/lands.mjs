@@ -14,11 +14,11 @@ export const LANDS = {
   // open turf over white chalk: a few thorn trees leaning from the wind, gorse in bloom, and the bare hill
   chalk: {
     builders: 'chalk-hills',
-    tree: (r) => (r < 0.3 ? 'setpiece.tree-thorn' : r < 0.38 ? 'setpiece.bush-yellow' : r < 0.44 ? 'setpiece.bush-lilac' : r < 0.52 ? 'dress.lawn-stone' : r < 0.62 ? 'setpiece.meadow-flowers' : null),
-    by: (r) => (r < 0.34 ? 'setpiece.tree-thorn' : r < 0.42 ? 'setpiece.bush-yellow' : r < 0.48 ? 'setpiece.bush-lilac' : r < 0.55 ? 'dress.lawn-stone' : r < 0.66 ? 'setpiece.meadow-flowers' : null),
-    swap: { 'dress.stone-bench': 'dress.bench', 'dress.standing-stone': 'dress.dry-boulder' },
+    tree: (r) => (r < 0.3 ? 'setpiece.tree-thorn' : r < 0.38 ? 'setpiece.bush-yellow' : r < 0.44 ? 'setpiece.bush-lilac' : r < 0.5 ? 'dress.lawn-stone' : r < 0.58 ? 'dress.chalk-boulder-low' : r < 0.64 ? 'dress.chalk-boulder' : r < 0.72 ? 'dress.down-flowers' : r < 0.8 ? 'dress.down-flowers-blue' : null),
+    by: (r) => (r < 0.34 ? 'setpiece.tree-thorn' : r < 0.42 ? 'setpiece.bush-yellow' : r < 0.48 ? 'setpiece.bush-lilac' : r < 0.53 ? 'dress.lawn-stone' : r < 0.61 ? 'dress.chalk-boulder-low' : r < 0.65 ? 'dress.chalk-boulder' : r < 0.74 ? 'dress.down-flowers' : r < 0.83 ? 'dress.down-flowers-blue' : null),
+    swap: { 'dress.stone-bench': 'dress.bench', 'dress.standing-stone': 'dress.chalk-boulder' },
     swell: 2.2, road: 5,
-    wood: { pieces: ['setpiece.tree-thorn', 'setpiece.bush-yellow', 'setpiece.bush-lilac', 'setpiece.meadow-flowers', 'dress.lawn-stone', 'setpiece.grass-long'], spacing: 9.5 },
+    wood: { pieces: ['setpiece.tree-thorn', 'setpiece.bush-yellow', 'setpiece.bush-lilac', 'dress.down-flowers', 'dress.down-flowers-blue', 'dress.chalk-boulder', 'dress.chalk-boulder-low', 'dress.lawn-stone', 'setpiece.grass-long'], spacing: 9 },
   },
   // high ground: grit and snow, slabs of grey rock all tilted one way, spruces standing in twos and threes
   pass: {
@@ -45,7 +45,7 @@ export function landOf(id, name = process.env.LAND) {
 }
 
 /** u of even ground a land's own rocks need round their middle: compile.py turns a scene away whose rock hangs over an edge. */
-const ROOM = { 'dress.crag': 4.2, 'dress.outcrop': 2.6, 'dress.lawn-stone': 1.6 };
+const ROOM = { 'dress.crag': 4.2, 'dress.outcrop': 2.6, 'dress.lawn-stone': 1.6, 'dress.chalk-boulder': 2.6, 'dress.chalk-boulder-low': 1.8, 'dress.down-flowers': 1, 'dress.down-flowers-blue': 1 };
 /**
  * The objects of a road as they are in this land: its trees and woods changed for its own. `room(at, r)`: is the ground one level
  * within r u of a place on the scene's grid, and off the roads and tracks? Rocks go only where there is; a smaller one takes the place of one that doesn't fit.

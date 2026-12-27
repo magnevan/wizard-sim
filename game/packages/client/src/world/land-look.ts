@@ -8,6 +8,12 @@ import { opt } from '../dev-options';
 /** The lands by the number the shader knows them by; 0 is the plain country. */
 const LANDS = ['', 'chalk', 'pass'] as const;
 export const LAND_U = { grLand: { value: 0 }, /** how much of the ground snow covers, 0 to 1, low down and at the land's top (the pass) */ grSnow: { value: [0, 0] }, /** the land's top (u): the snow lies deepest there */ grTop: { value: [0, 0] } };
+/** The land's painted rock (textures/land-rock-<name>.png), laid over every stone in it by where it lies in the world, and tiles of it to the u; 0 while there is no painting. */
+const ROCK_U = { landRockMap: { value: null as THREE.Texture | null }, landRockS: { value: 0 } };
+/** u across a tile of each painting. Chalk's holds two seams of flint, so it goes at most twice up the tallest cliff. */
+const ROCK_TILE: Record<string, number> = { chalk: 13, pass: 9 };
+/** Draw the land's stone from this painting from now on (none: the plain rock, recoloured). */
+export function setLandRock(t?: THREE.Texture): void { ROCK_U.landRockMap.value = t ?? null; ROCK_U.landRockS.value = t ? 1 / ROCK_TILE[landName()] : 0; }
 /** u from the land's top to where the snow starts to thin out, and to where there is little of it. */
 const CLIMB = [45, 190];
 /** How much snow lies at (x, y). */
@@ -151,6 +157,20 @@ export function troddenOut({ nx, ny, cell, worn, ridge }: { nx: number; ny: numb
   }
 }
 
+/** landStone(l): the land's stone here, from how light the stone's own colour is; its cracks and ledges stay, the rest is the painting. */
+const LAND_ROCK = `
+uniform float landRock, landRockS;
+uniform vec2 landSnow, landTop;
+uniform sampler2D landRockMap;
+vec3 landStone(float l) {
+  bool high = landRock > 1.5;
+  vec3 plain = high ? mix(vec3(0.11, 0.115, 0.145), vec3(0.32, 0.315, 0.345), smoothstep(0.03, 0.36, l)) : mix(vec3(0.22, 0.23, 0.25), vec3(0.60, 0.59, 0.55), smoothstep(0.06, 0.34, l));
+  if (landRockS == 0.0) return plain;
+  vec3 w = pow(abs(normalize(vTpNrm)), vec3(4.0)), q = vTpPos * landRockS; w /= w.x + w.y + w.z;
+  vec3 c = texture2D(landRockMap, q.zy).rgb * w.x + texture2D(landRockMap, q.xz).rgb * w.y + texture2D(landRockMap, q.xy).rgb * w.z;
+  c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, high ? 0.7 : 0.45);
+  return high ? c * mix(0.75, 1.75, smoothstep(0.03, 0.36, l)) * vec3(0.97, 0.98, 1.08) : c * mix(0.42, 0.86, smoothstep(0.06, 0.34, l));
+}`;
 /** A bank's earth in the land's own: the rock tile's light and dark in it, and stones set in it. */
 const LAND_SOIL = `
   if (landRock > 0.5) { float lsK = 0.45 + 1.9 * dot(tpC.rgb, vec3(0.3, 0.59, 0.11)) + 0.12 * sin(vTpPos.x * 2.1 + 1.6 * sin(vTpPos.z * 1.7)) * sin(vTpPos.z * 2.6 + vTpPos.y * 5.0);
@@ -178,15 +198,16 @@ lrAt = instanceMatrix * lrAt;
 vTpPos = (modelMatrix * lrAt).xyz;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;');
     }
-    sh.uniforms.landRock = LAND_U.grLand; sh.uniforms.landSnow = LAND_U.grSnow; sh.uniforms.landTop = LAND_U.grTop;
+    sh.uniforms.landRock = LAND_U.grLand; sh.uniforms.landSnow = LAND_U.grSnow; sh.uniforms.landTop = LAND_U.grTop; Object.assign(sh.uniforms, ROCK_U);
     if (rim) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aRim;\nvarying float vRim;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRim = aRim;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRim;').replace('#include <clipping_planes_fragment>', `if (vRim > 0.0) { vec2 rq = vTpPos.xz;
         float rn = 0.5 + 0.22 * sin(rq.x * 2.9 + 1.9 * sin(rq.y * 2.3)) + 0.16 * sin(rq.y * 6.1 + 2.1 * sin(rq.x * 5.3)) + 0.12 * sin(rq.x * 17.0 + 3.0 * sin(rq.y * 13.0));
         if (vRim > rn) discard; }\n#include <clipping_planes_fragment>`);
     }
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float landRock;\nuniform vec2 landSnow, landTop;')
-      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.11, 0.115, 0.145), vec3(0.32, 0.315, 0.345), smoothstep(0.03, 0.36, lrL)); float lrU = normalize(vTpNrm).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.74, 0.86, lrU + (lrL - 0.2) * 0.35) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(vec3(0.22, 0.23, 0.25), vec3(0.60, 0.59, 0.55), smoothstep(0.06, 0.34, lrL)); }${soil ? LAND_SOIL : ''}\n#include <normal_fragment_begin>`);
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${LAND_ROCK}\nvoid main() {`)   // (after the varyings it reads)
+
+      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = landStone(lrL); float lrU = normalize(vTpNrm).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.74, 0.86, lrU + (lrL - 0.2) * 0.35) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { diffuseColor.rgb = landStone(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))); }${soil ? LAND_SOIL : ''}\n#include <normal_fragment_begin>`);
   };
   m.customProgramCacheKey = () => `${key()}land-rock${rim}${soil}`;
   return m;

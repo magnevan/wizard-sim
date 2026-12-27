@@ -48,7 +48,7 @@ import { batteryTower, type TowerMats } from './battery-tower';
 import { BatteryWell, sharedWellGeometry } from './battery-well';
 import { BANK_MAX, bankFringe, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
-import { bareScarps, inLandRock, landName, landOf, setLand } from './land-look';
+import { bareScarps, inLandRock, landName, landOf, setLand, setLandRock } from './land-look';
 import { type Home, buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
@@ -1880,24 +1880,6 @@ function passCliff(it: Inst, w: number, d: number, H: number, side: number): THR
   if (m && !side) for (const z of [9.8, 8.6, 7.4, 6.6]) { const v = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 6.2), passDark); v.position.set(0, 4.2, z); v.renderOrder = 3; m.add(v); }
   return m;
 }
-/** One of the two who sit by the mountain's gate, in squared blocks, w u wide and H tall, looking down its +z. */
-function stoneSitter(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
-  let k = 0;
-  const h = () => hash2(it.x + ++k * 3.7, it.y - k * 1.9), parts: THREE.BufferGeometry[] = [], a = w / 4.4, b = H / 8.7, c = d / 5;
-  const block = (x: number, y0: number, y1: number, z: number, hx: number, hz: number, cut = 0.16) => { const g = brokenBlock(h, hx * a, ((y1 - y0) / 2) * b, hz * c, cut); g.translate(x * a, ((y0 + y1) / 2) * b, z * c); parts.push(g); };
-  block(0, 0, 0.7, 0, 2.2, 2.5, 0.35);                                                      // its plinth
-  block(0, 0.7, 3.0, -0.9, 1.75, 1.2);                                                      // the seat
-  for (const s of [-1, 1]) {
-    block(s * 0.95, 0.7, 3.1, 1.35, 0.62, 0.6); block(s * 0.95, 0.7, 1.15, 1.85, 0.6, 0.55);   // legs and feet
-    block(s * 0.95, 2.75, 3.75, 0.45, 0.68, 1.45);                                          // thighs
-    block(s * 1.62, 3.9, 6.3, -0.75, 0.42, 0.62); block(s * 1.4, 3.7, 4.4, 0.45, 0.4, 1.1);    // arms
-    block(s * 1.2, 3.65, 4.1, 1.5, 0.46, 0.42, 0.3);                                        // hands
-  }
-  block(0, 3.0, 6.5, -0.85, 1.4, 0.85, 0.12);                                               // the body
-  block(0, 6.4, 8.7, -0.65, 0.92, 0.85, 0.2);                                               // the head
-  block(0, 7.75, 8.05, 0.2, 0.8, 0.22); block(0, 7.0, 7.85, 0.3, 0.17, 0.2); block(0, 6.45, 6.85, 0.15, 0.5, 0.16);   // brow, nose and chin
-  return mountainRock('stone-sitter', parts);
-}
 /**
  * A heap of fallen rock over a road, w by d u and H tall: great stones over its whole ground, no gap a body could try,
  * smaller ones piled on them up to a ridge that falls from one end (+x) to the other, and rubble at its foot.
@@ -1931,7 +1913,6 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
   const [w, d] = k.footprint ?? [0.8, 0.8], H = yOf(k.height ?? 1);
   if (art(g, kind, 0, 0)) { if (it.roll) tip(g.children[0], it.roll); return g; }
   if (kind.startsWith('pass-cliff-')) { const o = passCliff(it, w, d, H, kind.endsWith('w') ? -1 : kind.endsWith('e') ? 1 : 0); if (o) g.add(o); return g; }
-  if (kind === 'stone-sitter') { const o = stoneSitter(it, w, d, H); if (o) g.add(o); return g; }
   if (kind === 'crag') { const o = crag(it, w, d, H); if (o) g.add(o); return g; }
   if (kind === 'outcrop' || kind === 'lawn-stone') { const o = outcrop(it, w, d, H); if (o) g.add(o); return g; }
   if (kind === 'rockslide') { const o = rockslide(it, w, d, H); if (o) g.add(o); return g; }
@@ -3142,6 +3123,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   setLand(landOf(data.land), data.landTop);
   const painted = RAW[`land-${landName()}`];
   if (painted) GROUND_U.grEarth.value = painted; else { setLand(); if (RAW.earth ?? RAW.weathered) GROUND_U.grEarth.value = RAW.earth ?? RAW.weathered; }   // (no painting, no land)
+  setLandRock(RAW[`land-rock-${landName()}`]);
   buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data), homesOf(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
   yield { text: 'cliffs' };
   // the cliff faces whose foot is on the lawn, not in the water: their rock sinks deeper (CLIFF_FOOT.sink)

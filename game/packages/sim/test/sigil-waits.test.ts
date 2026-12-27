@@ -1,6 +1,6 @@
 /** Sigil queues while a Binding is on its way back, and only then. why: design/2026-12-27-sigil-queues-while-it-comes-back */
 import { describe, expect, it } from 'vitest';
-import { BTN, CASTING, DEVICE, EL, NO_INPUT, T, createWorld, freeBindings, quantize, sigilWaits, step, type PlayerInput, type World } from '../src';
+import { BTN, CASTING, DEVICE, EL, NO_INPUT, RHYTHM, T, createWorld, freeBindings, quantize, sigilWaits, step, type PlayerInput, type World } from '../src';
 
 const run = (w: World, n: number, p: Partial<PlayerInput> = {}) => { for (let t = 0; t < n; t++) step(w, [quantize({ ...NO_INPUT, aimX: 200, ...p }), NO_INPUT, NO_INPUT, NO_INPUT]); };
 const press = (w: World, id: number) => { run(w, 1, { press0: id }); run(w, 1); };
@@ -40,6 +40,20 @@ describe('Sigil while no Binding is free', () => {
     expect([glyphs(w), sigilWaits(w, 0)]).toEqual([CASTING.bindings - 1, false]); // the refused click never goes off by itself
     glyph(w, 150);
     expect([glyphs(w), w.seats.queueLen[0]]).toEqual([CASTING.bindings, 0]);
+  });
+
+  it('keeps your creations when a cast comes between two quick presses', () => {
+    const w = cooling();
+    w.seats.bindCool.forEach((n, j) => { if (n) w.seats.bindCool[j] = 4; });
+    press(w, EL.sigil);
+    expect(w.seats.queueLen[0]).toBe(1);
+    run(w, 4, { buttons: BTN.area, aimY: 150 });
+    let n = 6;
+    while (glyphs(w) < CASTING.bindings && n < 60) { run(w, 1, { aimY: 150 }); n++; }
+    expect(n).toBeLessThan(T(RHYTHM.dryTap));
+    expect(glyphs(w)).toBe(CASTING.bindings);
+    press(w, EL.sigil);
+    expect(glyphs(w)).toBe(CASTING.bindings);
   });
 
   it('still takes back your oldest creation when pressed twice quickly', () => {

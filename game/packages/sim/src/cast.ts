@@ -290,6 +290,7 @@ function startCast(w: World, i: number, castId: number, q: readonly Element[]): 
   s.castQueue.set(s.queue.subarray(i * QUEUE_MAX, (i + 1) * QUEUE_MAX), i * QUEUE_MAX);
   s.castLen[i] = s.queueLen[i];
   setQueue(w, i, []); // the reserved runes are now spent
+  s.drySigil[i] = 0; // a cast between two Sigil presses: no double-tap
   castTires(w, s.castLen[i]);
   const spec = specOf(w, i);
   spendMote(w, i, spec.form);

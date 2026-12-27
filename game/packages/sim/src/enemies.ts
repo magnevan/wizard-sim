@@ -243,7 +243,11 @@ export function tickEnemies(w: World): void {
     const hold = rules?.holdAt?.(w, i);
     if (hold) { holdWall(w, i, a, hold, rules?.holdFace?.(w, i) ?? 0.25); continue; }
     const rest = rules?.restAt?.(w, i);
-    if (rest) { standAt(w, i, a, [rest[0], rest[1]], rest[2]); continue; }
+    if (rest) {
+      standAt(w, i, a, [rest[0], rest[1]], rest[2]);
+      if (rest[3] !== undefined && !b.vx[i] && !b.vy[i]) turnToward(w, i, rest[3], IDLE_TURN);
+      continue;
+    }
     if (a.lured && toBlaze(w, i, a)) continue;
     let t = b.ai[i] === AI.windup ? b.target[i] : -1;
     if (t < 0 || !isPrey(w, i, t)) {
@@ -465,7 +469,7 @@ function toBlaze(w: World, i: number, a: (typeof ARCHETYPES)[number]): boolean {
 }
 
 /** How fast a body turns on its way to its target, turns a second: coming round a corner takes a few steps, not one frame. */
-const WALK_TURN = 1.8;
+const WALK_TURN = 1.8, IDLE_TURN = 0.4;
 /** How near to facing its target whoever plants itself for a blow has to be to begin it, turns. */
 const SQUARE = 0.04;
 /** Turns body i towards `face` for this tick from where it looked before it (`faced`). */

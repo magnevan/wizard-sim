@@ -77,6 +77,8 @@ export interface Possession {
 
 /** A spot to stand, and the seat whose wizard it is beside. */
 export type Post = [x: number, y: number, seat?: number];
+/** A spot to wait at, the share of its own pace it goes there at, and which way it looks once there (turns; as it came, without). */
+export type Rest = [x: number, y: number, pace?: number, face?: number];
 
 /** A mode's say in what enemies do (enemies.ts); each is asked first, and undefined leaves it to the core. */
 export interface EnemyRules {
@@ -84,8 +86,8 @@ export interface EnemyRules {
   holdAt?(w: World, i: number): [number, number] | undefined;
   /** Which way enemy i faces while it holds its spot (turns; default 0.25, south: the wall). The dev stage aims a puppet's swing with it. */
   holdFace?(w: World, i: number): number | undefined;
-  /** Enemy i walks to a spot and stands there, doing nothing (the yard's sparring soldiers, waiting their turn). A third number is the share of its own pace it goes at. */
-  restAt?(w: World, i: number): [number, number, number?] | undefined;
+  /** Enemy i walks to a spot and stands there, doing nothing (the yard's sparring soldiers, waiting their turn). */
+  restAt?(w: World, i: number): Rest | undefined;
   /** Where ally i stands while no enemy is in its sight (a guard's post); undefined: it stands where it is. A third number is the seat it is by, and then it walks round what is in the way (nav.ts). */
   allyPost?(w: World, i: number): Post | undefined;
   /** May ally i go for enemy t (a guard keeps near its post)? Without the hook, for any in its sight. */

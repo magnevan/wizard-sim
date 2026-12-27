@@ -342,6 +342,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Sim and determinism
 
+- 2026-12-27 · [Enemies who wait stroll and look about, by the clock](code/2026-12-27-waiting-is-not-standing-still.md)
 - 2026-12-26 · [The goblins with a job keep their state in columns bodies already have](code/2026-12-26-jobs-in-the-columns-there-are.md)
 - 2026-12-26 · [The route's unlocks are the party's pools alone; the Sigil flag now only marks free play](code/2026-12-26-no-sigil-flag.md)
 - 2026-12-25 · [A piece of generated land becomes a room by way of a kit scene](code/2026-12-25-a-generated-camp-as-a-room.md)

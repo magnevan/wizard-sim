@@ -81,7 +81,7 @@ vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
   if (grLand < 0.5) return c;
   float l = dot(c, vec3(0.3, 0.59, 0.11));
   if (grLand > 1.5) c = mix(c, l * vec3(1.45, 1.12, 0.58), smoothstep(-0.05, 0.0, c.g - c.r));   // (the tufts on a way and beside it are dry too)
-  if (bare > 0.995) return c;
+  if (bare > 0.995 && (grLand < 1.5 || lg < 0.3)) return c;
   #ifdef GR_CARD
   // (a blade takes one colour: on the pass dry, in the shelter of a stone; on chalk the turf's)
   return l * (grLand > 1.5 ? vec3(1.75, 1.40, 0.62) : vec3(0.92, 1.30, 0.44));
@@ -134,7 +134,7 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
     if (!lawn[q] && !snowy) continue;
     const x = x0 + (i + 0.5) * cell, y = y0 + (j + 0.5) * cell;
     const along = x * 0.93 + y * 0.37, over = y * 0.93 - x * 0.37, drift = noise(along * 0.045 + 47, over * 0.1 + 9) * 0.45 + noise(along * 0.13 + 2, over * 0.55) * 0.35 + noise(along * 0.35, over * 1.5 + 31) * 0.2;
-    // (snow comes up to the road's edge and leaves long tongues of grit bare; long grass keeps its distance)
+    // (snow comes up to the road's edge and leaves long tongues of ground bare; long grass keeps its distance)
     long[q] = snowy ? (worn ? Math.min(1, Math.max(0, (dWear[q] - 1.5) / 2.5)) * (1 - worn[q]) : Math.min(1, long[q] * 3)) * Math.min(1, Math.max(0, (drift - 0.72 + 0.56 * snowAt(x, y)) * 4.5)) : long[q] * Math.min(1, Math.max(0, (drift - 0.36) * 5));
     if (!lawn[q]) continue;   // (snow runs on over a bare ramp)
     // (the plain country's bare spots, only beside a way: out on the open hill the turf is whole)

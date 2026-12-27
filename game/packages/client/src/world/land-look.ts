@@ -151,19 +151,20 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
 interface Standing { sd: (x: number, y: number) => number; r: number; tall: number; x: number; y: number }
 /** The way the wind blows in every land (along the combed grass and the snow's tongues). */
 const WIND = [0.93, 0.37];
-/** On the pass snow has drifted against whatever stands there: a lap of it round the foot, and a tail that runs out behind it, away from the wind, and thins to nothing. None where people walk, nor well inside its outline (under a shelter's cloth). */
+const SHELTER = { r: 1.3, tall: 1.5 };   // u from its middle, m high: what is wider and taller than both has a dry floor
+/** On the pass snow has drifted against whatever stands there: a lap of it round the foot, and a tail that runs out behind it, away from the wind, and thins to nothing. None where people walk. A shelter (SHELTER) keeps it out from under its cloth, and then it lies on the lee side alone: all round it was a white ring with bare ground in the middle. */
 export function landDrifts({ nx, ny, x0, y0, cell, lawn, patch, long, dWear, noise }: Cells, things: Standing[]): void {
   if (LAND_U.grLand.value !== 2) return;
   for (const s of things) {
     if (s.tall < 0.4) continue;
-    const tail = (1 + 1.5 * Math.min(3, s.tall)) * (0.7 + 0.6 * noise(s.x * 0.7, s.y * 0.7 + 5)) * (0.6 + snowAt(s.x, s.y)), R = s.r + tail + 0.6;
+    const dry = s.r > SHELTER.r && s.tall > SHELTER.tall, tail = (1 + 1.5 * Math.min(3, s.tall)) * (0.7 + 0.6 * noise(s.x * 0.7, s.y * 0.7 + 5)) * (0.6 + snowAt(s.x, s.y)), R = s.r + tail + 0.6;
     for (let j = Math.max(0, Math.floor((s.y - R - y0) / cell)); j <= Math.min(ny - 1, Math.ceil((s.y + R - y0) / cell)); j++) for (let i = Math.max(0, Math.floor((s.x - R - x0) / cell)); i <= Math.min(nx - 1, Math.ceil((s.x + R - x0) / cell)); i++) {
       const q = j * nx + i, x = x0 + (i + 0.5) * cell, y = y0 + (j + 0.5) * cell;
       if (!lawn[q] || dWear[q] < 1.2) continue;
       const a = (x - s.x) * WIND[0] + (y - s.y) * WIND[1], c = (y - s.y) * WIND[0] - (x - s.x) * WIND[1], rag = (noise(x * 0.9 + 8, y * 0.9) - 0.5) * 0.7;
       // (out: how far of its way the snow has come to an end here, along the tail or round the foot)
-      const lee = a > 0 ? Math.max(a / (s.r + tail), Math.abs(c) / (s.r * 0.95 * (1 - 0.8 * Math.min(1, a / (s.r + tail)) ** 2))) : 2, lap = Math.max(0, s.sd(x, y)) / (a > 0 ? 1.1 : 0.45);
-      const here = Math.min(1, Math.max(0, (1 - Math.min(lee, lap) + rag) * 2.6)) * Math.min(1, Math.max(0, 1.4 + s.sd(x, y) / 0.5)) * Math.min(1, (dWear[q] - 1.2) / 1.2);
+      const lee = a > 0 ? Math.max(a / (s.r + tail), Math.abs(c) / (s.r * 0.95 * (1 - 0.8 * Math.min(1, a / (s.r + tail)) ** 2))) : 2, lap = Math.max(0, s.sd(x, y)) / (a > 0 ? 1.1 : dry ? 0.05 : 0.45);
+      const here = Math.min(1, Math.max(0, (1 - Math.min(lee, lap) + rag) * 2.6)) * (dry ? Math.min(1, Math.max(0, 1.4 + s.sd(x, y) / 0.5)) * Math.min(1, Math.max(0, 0.5 + a / s.r)) : 1) * Math.min(1, (dWear[q] - 1.2) / 1.2);
       if (here > long[q]) long[q] = here;
       patch[q] *= 1 - here;
     }

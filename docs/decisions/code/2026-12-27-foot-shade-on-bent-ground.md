@@ -13,9 +13,11 @@ topic: 3D view
 **Decision.**
 
 - Ten posts, poles and lines are marked `raised` in `tools/kit/kit.json`, as wagons were: they are left out of the contact shade. Their cast shadow is what shade they keep (the opening's lantern has its film too).
-- The film is held as far off a bent ground as the floor may miss it (`FILM_LIFT`), and stays down where the ground is level.
+- The film is held as far off a bent ground as the floor may miss it (`clearOf` in `world/relief-map.ts`), and stays down where the ground is level.
 - A thing sunk deeper than 0.3 m is outlined where it comes out of the ground (`BURIED`), and its film fades on both sides of the outline, since that runs straight past the gaps between loose blocks. This reaches the opening's eight outcrops and a few other rocks made in code; its stills show no difference.
 - The rocks made in code (`ROCK` in `world/relief.ts`: crags, outcrops, lawn stones) are bent along the ground a corner at a time.
+
+**The same for what spells lay on the ground.** The light under every spray (`fan` in `view3d/fx/fire.ts`) was one flat sheet at the caster's height, so on a bank it ended in a torn straight line. It now follows the ground, and every ground sheet (`GroundDecal`) is held clear of it by the same `clearOf`.
 
 **Rejected.** A softer threshold in the contact shade for everything: it would change the dark line at every wall's foot in the opening. Finding thin-footed pieces by their geometry: it caught crags as well, and its answer depended on how the first piece of a kind was turned. Cutting the film up finer: its triangles are already small, so it added almost none and wasn't what was wrong.
 

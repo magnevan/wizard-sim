@@ -75,6 +75,8 @@ import { WindupTells } from './fx/windup';
 import { Rehearsal } from './fx/rehearsal';
 import { loadTiming } from '../load-timing';
 import { applyFxOff, fxOff } from './fx-off';
+import { OFF_GROUND } from './fx/decal';
+import { clearOf } from '../world/relief-map';
 import { sceneX, sceneZ } from './scene-map';
 import { prof } from '../profiler';
 import type { Warded } from './fx/ward';
@@ -237,6 +239,7 @@ export class Spells3D {
   constructor(world: THREE.Scene, private heightAt: (x: number, z: number) => number, opts: { seats?: number } = {}) {
     this.seats = opts.seats ?? MAX_SEATS;
     const h = (x: number, z: number) => this.simHeight(x, z);
+    OFF_GROUND.at = (x, z) => clearOf(sceneX(x), sceneZ(z));
     this.lightRoot.add(this.lights.group);
     world.add(this.lightRoot);
     this.air = new AirPaths(h);
@@ -409,6 +412,7 @@ export class Spells3D {
       for (const p of all) {
         if ((p.seat < FIRST_TURRET && d.el !== 'life') || p.kind !== d.kind || row[p.seat]) continue;
         const f = new FireSpray(d.seed[0] + p.seat * d.seed[1], d.el);
+        f.fan.heightAt = this.simHeight;
         row[p.seat] = f;
         this.show(f.group, d.name);
       }

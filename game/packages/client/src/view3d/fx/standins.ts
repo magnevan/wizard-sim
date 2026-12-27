@@ -130,7 +130,7 @@ export class Standins {
   private readonly hedges = new Hedges();
   /** The living hedges' plants: they stand in the lit world and cast shadows. */
   get plants(): THREE.Object3D { return this.hedges.plant.mesh; }
-  constructor() { this.group.add(this.sigil.group, this.wards.group, this.blink.group, this.bodySigils.echoes.group, this.hedges.fire.group); }
+  constructor() { this.group.add(this.sigil.group, this.wards.group, this.blink.group, this.bodySigils.echoes.group, this.bodySigils.fire.mesh, this.hedges.fire.group); }
   readonly batch = new Batch();
   /** What's on the floor at sim (x, y) (u). */
   ground: (x: number, y: number) => number = () => 0;
@@ -167,7 +167,7 @@ export class Standins {
   reset(): void { this.notes.reset(); this.sigil.rewind(-1); this.wards.reset(); this.armour.rewind(-1); this.bodySigils.reset(); this.hedges.reset(); }
 
 
-  dispose(): void { this.sigil.rewind(-1); this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.hedges.dispose(); this.bodySigils.echoes.dispose(); }
+  dispose(): void { this.sigil.rewind(-1); this.orbit.dispose(); this.blink.dispose(); this.batch.dispose(); this.wards.dispose(); this.hedges.dispose(); this.bodySigils.echoes.dispose(); this.bodySigils.fire.dispose(); }
 
   /** What is left where the wild thorns of a closed ring were burnt or cut down, until they grow again. */
   private goneThorns(w: World, t: number, lights?: SpellLights | null): void {

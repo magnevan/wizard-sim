@@ -19,8 +19,8 @@ export type GroundAt = (x: number, y: number) => number | null;
 export const BANK_LOW = { drop: [0.3, 2] as const, reach: 0.95, step: 1, lap: 0.35, tile: 48, /** the brim's line is drawn round: u each way it is evened over */ round: 2.6, /** u between two ends that are one step's */ gap: 2.6 };
 /** The grass at the bank's foot: how far out (of its reach) and how high (of its drop) each row lies. */
 const FOOT: readonly (readonly [number, number])[] = [[0.17, 0.08], [0.32, 0.05], [0.64, 0.025], [1, -0.03]];
-/** The bare earth between: rows from the brim to the foot, how far out (of the reach) its foot stands, how rough it is (u), how fine its lumps (1/u), and how wide its picture is (u: textures/bank-earth.png, which shows the whole height once). */
-const EARTH = { rows: 7, foot: 0.15, rough: 0.3, lumps: 1.2, tile: 5 };
+/** The bare earth between: rows from the brim to the foot, how far out (of the reach) its foot stands, how rough it is (u), how fine its lumps (1/u), how wide its picture is (u: textures/bank-earth.png, which shows the whole height once), and how far its light leans to the open ground's. */
+const EARTH = { rows: 7, foot: 0.15, rough: 0.3, lumps: 1.2, tile: 5, up: 1 };
 /** Down a ramp's side the earth ends where the turf over the brim reaches the foot: from this drop (m) it begins to hang lower, by the second it is there. */
 const TURFED = [0.6, 0.25] as const;
 /** Its colour over the picture's: in the hollows and in the shade under the brim, and on the lumps. */
@@ -213,6 +213,8 @@ export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise:
     // (the floors' materials read a uv; the ground's own look goes by the place in the world)
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((grass.pos.length / 3) * 2), 2));
     const e = surface(bare); smooth(e);
+    // (lit partly as open ground, or a side turned from the sun is a black band beside sunlit grass)
+    const en = e.getAttribute('normal'); for (let i = 0; i < en.count; i++) { const l = Math.hypot(en.getX(i), en.getY(i) + EARTH.up, en.getZ(i)); en.setXYZ(i, en.getX(i) / l, (en.getY(i) + EARTH.up) / l, en.getZ(i) / l); }
     e.setAttribute('uv', new THREE.Float32BufferAttribute(bare.uv, 2)); e.setAttribute('color', new THREE.Float32BufferAttribute(bare.col, 3));
     return [new THREE.Mesh(g, mat), new THREE.Mesh(e, earth)].map((m) => {
       m.receiveShadow = m.material !== earth;   // (the level's own side lies right behind the earth, and its shadow would stripe it)

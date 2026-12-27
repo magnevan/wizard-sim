@@ -1,0 +1,22 @@
+---
+status: accepted
+date: 2026-12-27
+topic: 3D view
+---
+# The shade at a thing's foot follows the ground it stands on
+
+**Context.** On freshly made lands the worst marks on the ground were hard-edged shapes round things. There were two kinds.
+
+- **Posts.** Under every signpost and lantern lay a dark patch with a square edge. The contact shade reads the scene's heights from above (`world/lamp-bake.ts`), and counts ground more than 0.6 u below that height as fully shaded, so a post's boards and roof printed their outline on the ground.
+- **Big rocks.** Torn dark flaps lay beside the mountain pass's crags. The soft film round a thing's foot (`world/kit-contact.ts`) sat a hair above the ground's true height, but the floor's mesh may miss that height by up to 0.18 u (`SLACK` in `world/relief.ts`), so the two cut through each other. The film was also laid round the whole rock, its buried part too, which on a tilted slab reaches much farther than what shows. And a crag was moved whole to the ground's height at its middle, so on a road's bank one end hung in the air.
+
+**Decision.**
+
+- Ten posts, poles and lines are marked `raised` in `tools/kit/kit.json`, as wagons were: they are left out of the contact shade, and keep their film and cast shadow.
+- The film is held 0.15 u off a bent ground (`FILM_LIFT`).
+- A thing sunk deeper than 0.3 m is outlined where it comes out of the ground (`BURIED`), and its film fades on both sides of the outline, since that runs straight past the gaps between loose blocks.
+- The rocks made in code (`ROCK` in `world/relief.ts`: crags, outcrops, lawn stones) are bent along the ground a corner at a time.
+
+**Rejected.** A softer threshold in the contact shade for everything: it would change the dark line at every wall's foot in the opening. Finding thin-footed pieces by their geometry: it caught crags as well, and its answer depended on how the first piece of a kind was turned. Cutting the film up finer: its triangles are already small, so it added almost none and wasn't what was wrong.
+
+**Cost.** A new post with a wide top needs `raised` by hand, or it prints a patch. The film's triangles stay about the same (733,192 against 732,076 on one pass).

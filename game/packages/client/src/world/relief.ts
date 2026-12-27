@@ -16,6 +16,7 @@ const CELL = 0.5;       // u: the ground map's cell (kit-ground.ts)
 const CELL_MAX = 1.2;   // u: a floor's longest edge once cut up
 const FAR_MAX = 9, SLACK = 0.18, SLACK_ROAD = 0.07;   // u: the longest edge anywhere, and how far a floor may miss the ground's true height, out in the meadow and near a road
 const RIM = 0.35, TRUE = 0.03;       // u: the same along a floor's rim, where another floor's corners fall elsewhere and a miss is a gap
+const FILM_LIFT = 0.15;    // u: how far the soft shade at things' feet is held off the ground, which may miss its true height by as much: where the two cross, the shade ends in a hard edge
 const DIP = 1.05;       // u: how deep feet wear the middle of a road
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -111,6 +112,8 @@ function* cutUpSteps(g: THREE.BufferGeometry, at3: THREE.Matrix4): Generator<{ t
   return o;
 }
 
+/** The pieces made in code as rock standing out of the ground, each its own shape. */
+const ROCK = /^dress\.(crag|outcrop|lawn-stone)$/;
 const ROW = 8;   // u: a bent floor is drawn in rows this deep, from the first in view to the last
 const seen = new THREE.Frustum(), pv = new THREE.Matrix4();
 /** A floor is one mesh over the whole land, so once it is cut up a frame would work on every corner of it: its triangles are put in rows from north to south, and only the rows the camera sees are drawn. */
@@ -141,8 +144,8 @@ const v = new THREE.Vector3(), up = new THREE.Vector3(), inv = new THREE.Matrix4
 const LIT = 0.5;   // the corners' own normals tilt half as far as the ground, since the shaders take steeper for a side; the light makes up for it (kit-render.ts, the floors' normal)
 /** Straight up (`n`), tilted with the ground. */
 const tilt = (n: THREE.Vector3, x: number, z: number) => n.add(v.set((reliefAt(x - 0.4, z) - reliefAt(x + 0.4, z)) * LIT / 0.8, 0, (reliefAt(x, z - 0.4) - reliefAt(x, z + 0.4)) * LIT / 0.8)).normalize();
-/** Bend a mesh along the ground, a corner at a time. A sloped road's top is lit as if its slope were level (kit-render.ts, the floors' normal), and so is `turf` that isn't cut up: the banks. */
-function* bend(m: THREE.Mesh, floor: boolean, turf = floor): Generator<{ text?: string }> {
+/** Bend a mesh along the ground, a corner at a time. `film`: the soft shade at things' feet. A sloped road's top is lit as if its slope were level (kit-render.ts, the floors' normal), and so is `turf` that isn't cut up: the banks. */
+function* bend(m: THREE.Mesh, floor: boolean, turf = floor, film = false): Generator<{ text?: string }> {
   let g = m.geometry as THREE.BufferGeometry; const p0 = g.getAttribute('position'); if (!p0) return;
   let any = false; for (let i = 0; i < p0.count && !any; i++) { v.fromBufferAttribute(p0, i).applyMatrix4(m.matrixWorld); any = reliefAt(v.x, v.z) !== 0; }
   if (!any && !turf) return;
@@ -150,7 +153,7 @@ function* bend(m: THREE.Mesh, floor: boolean, turf = floor): Generator<{ text?: 
   const p = g.getAttribute('position') as THREE.BufferAttribute, n = g.getAttribute('normal') as THREE.BufferAttribute; inv.copy(m.matrixWorld).invert();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const x = v.x, z = v.z;
-    v.y += reliefAt(x, z); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z);
+    v.y += reliefAt(x, z) + (film ? FILM_LIFT : 0); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z);
     if (turf && n && up.fromBufferAttribute(n, i).transformDirection(m.matrixWorld).y > 0.9) { tilt(up.set(0, 1, 0), x, z).transformDirection(inv); n.setXYZ(i, up.x, up.y, up.z); }
   }
   p.needsUpdate = true; g.boundingBox = null; g.boundingSphere = null;
@@ -159,7 +162,7 @@ function* bend(m: THREE.Mesh, floor: boolean, turf = floor): Generator<{ text?: 
 }
 
 /** Lay a built scene over the land's relief, a floor at a time; with the switch off, or on a land that hasn't settled, it stays level. */
-export function* layOnReliefSteps(kit: THREE.Object3D, inst: readonly { x: number; y: number; pts?: unknown; x2?: number }[]): Generator<{ text?: string }> {
+export function* layOnReliefSteps(kit: THREE.Object3D, inst: readonly { p?: string; x: number; y: number; pts?: unknown; x2?: number }[]): Generator<{ text?: string }> {
   setRelief(null); GROUND_U.grBent.value = 0;
   if (!optOn('bentground') || !settledLand()) return;
   yield { text: 'the ground\'s rise and fall' };
@@ -170,6 +173,8 @@ export function* layOnReliefSteps(kit: THREE.Object3D, inst: readonly { x: numbe
   function* go(o: THREE.Object3D): Generator<{ text?: string }> {
     if (done.has(o)) return; done.add(o);
     const it = typeof o.userData.inst === 'number' ? inst[o.userData.inst] : undefined;
+    // (rock that grows out of the ground follows it: moved whole, a wide one hung over a road's dip with its other end buried in the bank)
+    if (it?.p && ROCK.test(it.p)) { const all: THREE.Mesh[] = []; o.traverse((c) => { if ((c as THREE.Mesh).isMesh) all.push(c as THREE.Mesh); }); for (const c of all) { const was = c.geometry; yield* bend(c, false); if (c.geometry !== was) c.geometry.computeVertexNormals(); } return; }
     if (it && !it.pts && it.x2 === undefined) { o.position.y += reliefAt(it.x, it.y); return; }
     const m = o as THREE.Mesh;
     if (m.isMesh) {
@@ -179,7 +184,7 @@ export function* layOnReliefSteps(kit: THREE.Object3D, inst: readonly { x: numbe
       else {
         const kids = [...m.children];
         const cut = !!m.userData.slab || (!!floor && floor.mat !== 'water');
-        yield* bend(m, cut, cut || !!m.userData.turf);
+        yield* bend(m, cut, cut || !!m.userData.turf, !!m.userData.film);
         for (const c of kids) if ((c as THREE.Mesh).geometry === m.geometry) done.add(c);
         if (floor) yield {};
       }

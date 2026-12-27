@@ -490,7 +490,7 @@ export class View3D implements GameView {
     const lamps = this.kit.lamps, [w, d] = this.kit.data.size;
     // trees come out of their batches for a bake, so they can be left out of it
     const trees = this.kit.canopies, batch = this.kit.batch, apart = [...trees];
-    // (and so do pieces that stand clear of the ground)
+    // (and so do pieces that stand clear of the ground, or whose top is wide over a thin post)
     this.kit.root.traverse((o) => { if (typeof o.userData.inst === 'number' && kitPiece(this.kit.data.instances[o.userData.inst]?.p)?.raised) apart.push(o); });
     const bake = <T>(fn: () => T): T => { for (const p of apart) batch?.cut(p, true); try { return fn(); } finally { for (const p of apart) batch?.cut(p, false); } };
     if (m.contact) {

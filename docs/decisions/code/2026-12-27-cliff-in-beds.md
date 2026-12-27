@@ -5,7 +5,7 @@ topic: 3D view
 ---
 # The pass's cliffs are walls of whole crags, not one run of rock pressed into each straight
 
-**Decision.** On the mountain pass a cliff face is made of the same four painted crags that stand on its open ground, laid shoulder to shoulder along the line's straights and merged into one mesh a face (`cragWall`, `world/kit-rocks.ts`). Every other land keeps `cliff-run`. The target is Astra's repaint of the game's own picture: crisp beds, all tilted one way, with a broken top.
+**Decision.** On the mountain pass a cliff face is made of the same four painted crags that stand on its open ground, laid shoulder to shoulder along the line's straights and merged into one mesh a face (`cragWall`, `world/kit-rocks.ts`). The chalk hills do the same with their own ([record](2026-12-27-chalk-in-its-own-rock.md)); the other lands keep `cliff-run`. The target is Astra's repaint of the game's own picture: crisp beds, all tilted one way, with a broken top.
 
 - **Whole, closed stones, because the faces are low and bend every few metres.** A 26 u run was pressed into straights of 5 to 10 u. `cliff-run`'s crags bear that, tilted beds don't. A run of beds made for the purpose was tried first, whole and cut into halves, thirds and sixths with rounded ends. It still crumpled at bends, left its edge pieces hanging over the turf and read as draped cloth. With whole stones a bend is one stone beside another.
 - **Big stones first.** The slim one goes only where nothing wider fits. With many slim ones the wall looked braided.

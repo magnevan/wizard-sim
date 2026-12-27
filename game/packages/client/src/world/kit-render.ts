@@ -43,7 +43,7 @@ import { cliffLips, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import type { FootTuft } from './kit-steps';
 import { boards } from './kit-planks';
-import { bankMeshes, bankRuns, bankTufts, outcrops, rampTufts, scarpBlocks, scarpMeshes, type BankRamp } from './kit-meadow-bank';
+import { bankMeshes, bankRuns, bankTufts, CHALK, chalkSteps, outcrops, rampTufts, scarpBlocks, scarpMeshes, type BankRamp } from './kit-meadow-bank';
 import { sourceOvergrowth, clearOvergrowth, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { rockSteps } from './kit-rock-steps';
@@ -337,7 +337,7 @@ export async function loadKitArt(): Promise<void> {
   came = coming = 0;
   await Promise.all([loadModels(), loadTextures().then(loadGreys)]);
   onSheet();
-  await loadRocks(RAW.rocks).catch((err) => console.warn('no painted rocks', err));   // (the steps are drawn bare without them)
+  await Promise.all([loadRocks('pass', RAW.rocks), loadRocks('chalk', RAW['rocks-chalk'])]).catch((err) => console.warn('no painted rocks', err));   // (the steps are drawn bare without them)
 }
 /** The finds' one material: the small things of the wilds have their colours together on one sheet, so all of them share it. why: code/2026-12-27-finds-on-one-sheet */
 let findsMat: THREE.MeshStandardMaterial | null = null;
@@ -407,7 +407,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|rocks|wild-plants)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|rocks|rocks-.*|bank-chalk|wild-plants)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -1684,10 +1684,10 @@ function workedFace(it: { pts: number[][]; h: number; low: number; cut: CutWork 
  * Copies of the cliff run along the line's fitted straights (the water on its right; kit-cliff.ts cliffCopies). The
  * face stands mostly in front of its straight (an inset one's mostly behind it) with its depth held to CLIFF.depth u,
  * so a tall drop gets a tall face, not one pushed metres out to sea. Its top sits just under the level's floor.
- * On the pass it is a wall of crags instead (kit-rocks.ts cragWall).
+ * On the pass and the chalk hills it is a wall of crags instead (kit-rocks.ts cragWall).
  */
 function cliffFace(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink, stop?: [boolean, boolean], gully = false, out = cliffOut(inset)): THREE.Group | null {
-  const own = passRock(), wall = own && cragWall(pts, yOf(h), yOf(low), inset, out + CLIFF.depth / 2, stop);
+  const own = landRock(), wall = own && cragWall(pts, yOf(h), yOf(low), inset, out + CLIFF.depth / 2, stop, landName() === 'chalk' ? CHALK.cliff : undefined);
   if (own && wall) {
     const m = new THREE.Mesh(wall, gully ? inGully(own, yOf(h), yOf(low)) : own), one = new THREE.Group();
     m.receiveShadow = true; m.castShadow = !gully;
@@ -1820,21 +1820,21 @@ function tip(o: THREE.Object3D, deg: number): void {
   o.rotation.x = THREE.MathUtils.degToRad(deg);
   o.position.y -= new THREE.Box3().setFromObject(o, true).min.y;   // (the group isn't placed in the world yet: its own frame)
 }
-/** The pass's painted rock (kit-rocks.ts), or null on any other land. */
-const passRock = (): THREE.MeshStandardMaterial | null => (landName() === 'pass' ? rockMat() : null);
+/** The land's own painted rock (kit-rocks.ts: the pass, the chalk hills), or null on any other. */
+const landRock = rockMat;
 /** Rock standing out of a lawn, w by d u and H tall about its middle: one big stone and a few against it, shaped by where it stands. */
 function outcrop(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
   lawnRockMat ??= brokenRock(LAWN_ROCK);
-  const own = passRock(), mat = own ?? lawnRockMat, turn = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
+  const own = landRock(), mat = own ?? lawnRockMat, turn = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
   if (!mat) return null;
-  if (own && Math.abs(Math.sin(turn)) > 0.7) [w, d] = [d, w];   // (the pass's rock lies one way, however the piece was turned)
+  if (own && Math.abs(Math.sin(turn)) > 0.7) [w, d] = [d, w];   // (such a land's rock lies one way, however the piece was turned)
   const h = (k: number) => hash2(it.x + k * 3.7, it.y - k * 1.9), low = H < 0.6, n = low ? 2 : 3 + Math.floor(h(1) * 2), stones: Scree[] = [];
   for (let i = 0; i < n; i++) {
     // the big one a little off the middle, the rest along the long way on either side of it
     const side = i ? (i % 2 ? 1 : -1) * (0.3 + 0.12 * h(20 + i)) : (h(2) - 0.5) * 0.14, r = (i ? 0.24 + 0.16 * h(30 + i) : 0.52) * d;
     stones.push({ x: side * w, y: (h(10 + i) - 0.5) * d * (i ? 0.6 : 0.1), h: 0, r, seed: Math.floor(h(40 + i) * 997) });
   }
-  // (on the pass, beds that barely break the turf, or a small crag)
+  // (of painted rock, beds that barely break the turf, or a small crag)
   const made = own && (low ? rockGeometry(stones.slice(0, 2), 'ledge', yOf) : cragGeometry(hash2(it.x * 1.7, it.y), w, d, H))?.rotateY(-turn), g = made || screeGeometry(stones, yOf), top = stones[0].r;
   if (!made) { g.scale(1.15, (H / top) * (low ? 1.1 : 1), 1); g.computeVertexNormals(); }
   g.computeBoundingSphere();
@@ -1849,7 +1849,7 @@ function crag(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
   // (they lean one way over the whole mountain, whichever way the piece was turned as it was set down)
   const turn = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
   if (Math.abs(Math.sin(turn)) > 0.7) [w, d] = [d, w];
-  const own = passRock(), made = own && cragGeometry(hash2(it.x * 1.7, it.y), w, d, H);
+  const own = landRock(), made = own && cragGeometry(hash2(it.x * 1.7, it.y), w, d, H);
   if (own && made) { const m = new THREE.Mesh(made.rotateY(-turn), own); m.name = 'crag'; m.castShadow = m.receiveShadow = true; return m; }
   let k = 0;
   const h = () => hash2(it.x + ++k * 3.7, it.y - k * 1.9), parts: THREE.BufferGeometry[] = [], n = 3 + Math.floor(h() * 2);
@@ -1940,6 +1940,10 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
   const g = new THREE.Group(), k = KIT_PIECES[it.p] ?? {};
   g.position.set(it.x, yOf(it.h + (it.up ?? 0)), it.y); g.rotation.y = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
   const [w, d] = k.footprint ?? [0.8, 0.8], H = yOf(k.height ?? 1);
+  if (kind.startsWith('chalk-boulder') && landRock()) {
+    const o = cragGeometry(hash2(it.x * 1.7, it.y), w, d, H);
+    if (o) { const m = new THREE.Mesh(o.rotateY(-g.rotation.y), landRock()!); m.name = 'crag'; m.castShadow = m.receiveShadow = true; g.add(m); return g; }
+  }
   if (art(g, kind, 0, 0)) { if (it.roll) tip(g.children[0], it.roll); return g; }
   if (kind.startsWith('pass-cliff-')) { const o = passCliff(it, w, d, H, kind.endsWith('w') ? -1 : kind.endsWith('e') ? 1 : 0); if (o) g.add(o); return g; }
   if (kind === 'old-gate' || kind === 'light-stone' || kind === 'stone-coffer') { let n = 0; const h = () => hash2(it.x + ++n * 3.7, it.y - n * 1.9), o = mountainRock(kind, (kind === 'old-gate' ? gateBlocks : kind === 'light-stone' ? stoneBlocks : cofferBlocks)(h, brokenBlock)); if (o) g.add(o); return g; }
@@ -3061,6 +3065,9 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
 let bankEarth: THREE.MeshStandardMaterial | null = null;
 /** The bare earth of those banks: a picture of its own, laid along the face by its uv. (The boards' kind of material, so no shader of its own.) */
 const BANK_EARTH = (): THREE.MeshStandardMaterial => (bankEarth ??= new THREE.MeshStandardMaterial({ map: RAW['bank-earth'] ?? null, vertexColors: true, roughness: 0.95 }));
+let bankChalk: THREE.MeshStandardMaterial | null = null;
+/** The same on the chalk hills. */
+const BANK_CHALK = (): THREE.MeshStandardMaterial => (bankChalk ??= new THREE.MeshStandardMaterial({ map: RAW['bank-chalk'] ?? null, color: 0xc0c6cc, vertexColors: true, roughness: 0.95 }));
 /** The grassy banks along a country scene's low steps (kit-meadow-bank.ts). */
 function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
   const F = groundFields();
@@ -3072,16 +3079,20 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
     return F.lawn[q] && Number.isFinite(F.top[q]) ? F.top[q] : null;
   };
   const ramps = data.instances.filter((i) => i.p === 'connector.flight' && i.bare) as unknown as (BankRamp & { h: number; low: number })[];
-  const own = passRock();   // (the pass's steps are earth under turf, with painted rock breaking out of them, kit-rocks.ts; chalk's are bare)
+  const own = landRock();   // (earth under turf, with painted rock breaking out of it, kit-rocks.ts)
   const flanks = ramps.map((r) => ({ ...r, open: (RAMP_HUGS.get(r as unknown as Inst) ?? [null, null]).map((h) => (h?.kind === 'drop' ? h.d : null)) }));
   const rock = bareScarps() && !own ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at, !rock, rock ? [] : flanks);
   const meshes: THREE.Mesh[] = [];
   const stone = (g: THREE.BufferGeometry | null, mat: THREE.Material) => { if (!g) return; const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.name = 'scarp-blocks'; m.userData.noFade = true; meshes.push(m); };
   if (!rock) {
     const turf = floorMat('meadow');
-    meshes.push(...bankMeshes(runs, turf, softNoise, BANK_EARTH(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; }, !own));   // (short straw turf doesn't hang)
+    meshes.push(...bankMeshes(runs, turf, softNoise, own && landName() === 'chalk' ? BANK_CHALK() : BANK_EARTH(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; }, !own));   // (the pass's short straw turf doesn't hang, and chalk's went pale and jagged wherever the ground over it is bare)
     for (const m of meshes) if (m.material === turf) m.userData.turf = true;   // (lit as the floors: relief.ts)
-    if (own) for (const { ledge, broken } of outcrops(runs, BEDS)) { stone(rockGeometry(ledge, 'ledge', yOf), own); stone(rockGeometry(broken, 'broken', yOf), own); }
+    if (own && landName() === 'chalk') {
+      const { walls, broken } = chalkSteps(runs, softNoise, yOf);
+      for (const w of walls) stone(cragWall(w.pts, w.h, w.low, true, w.face, [true, true], CHALK.lay), own);
+      stone(rockGeometry(broken, 'broken', yOf), own);
+    } else if (own) for (const { ledge, broken } of outcrops(runs, BEDS)) { stone(rockGeometry(ledge, 'ledge', yOf), own); stone(rockGeometry(broken, 'broken', yOf), own); }
     return { meshes, tufts: bankTufts(runs, softNoise) };
   }
   meshes.push(...scarpMeshes(runs, rock, softNoise));
@@ -3197,7 +3208,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
     const tiles = new Map<string, Scree[]>();
     for (const st of fallen) { const k = `${Math.floor(st.x / SCREE_TILE)},${Math.floor(st.y / SCREE_TILE)}`; (tiles.get(k) ?? tiles.set(k, []).get(k)!).push(st); }
     for (const list of tiles.values()) {
-      const own = passRock(), blocks = own && rockGeometry(list, 'broken', yOf), scree = own && blocks ? new THREE.Mesh(blocks, own) : new THREE.Mesh(screeGeometry(list, yOf), SCREE_MAT()!);
+      const own = landRock(), blocks = own && rockGeometry(list, 'broken', yOf), scree = own && blocks ? new THREE.Mesh(blocks, own) : new THREE.Mesh(screeGeometry(list, yOf), SCREE_MAT()!);
       scree.name = 'cliff-scree'; scree.castShadow = scree.receiveShadow = true; scree.raycast = () => undefined; root.add(tag(scree, 'ground'));
     }
   }
@@ -3241,7 +3252,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // a dry floor's top is one mesh however many pieces it has (every scene node costs every frame); its sides stay one
   // per piece, each a fade occluder with its own tight box (one map-wide box would put every side in every fade ray)
   makeRockMap();
-  const views = data.instances.flatMap((it) => (!passRock() && it.p === 'cliff.face' && !it.ravine && !it.cut && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)).map((v) => (it.gully ? { ...v, gully: [yOf(it.h), yOf(it.low!)] as [number, number] } : v)) : []));
+  const views = data.instances.flatMap((it) => (!landRock() && it.p === 'cliff.face' && !it.ravine && !it.cut && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)).map((v) => (it.gully ? { ...v, gully: [yOf(it.h), yOf(it.low!)] as [number, number] } : v)) : []));
   // low banks (kit-bank.ts): a lawn's edge with no piece on it, over water less than BANK_MAX lower
   const edged = data.instances.flatMap((it) => (/^(edge|sweep)\./.test(it.p) && it.x2 != null ? [[it.x, it.y, it.x2, it.y2!]] : [])), ends = new Set(edged.flatMap(([a, b, c, d]) => [jkey(a, b), jkey(c, d)]));
   const bankOf = (f: Floor): Bank | null => {

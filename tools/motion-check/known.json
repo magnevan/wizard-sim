@@ -15,6 +15,7 @@
   "raider-goggles/attack1/slide": {"worst": 0.26, "why": "the same library lunge as the guard's"},
   "raider-hooded/death/sink": {"worst": 0.25, "why": "a fall: a limb goes under for a moment"},
   "sergeant/thrust/snap": {"worst": 9.12, "why": "holds the maul back, then thrusts: meant to start at once"},
+  "shepherd/getup/sink": {"worst": 0.12, "why": "gets up from a seat on the ground, as the farmwife does"},
   "torchbearer/attack1/slide": {"worst": 0.21, "why": "the same library lunge as the guard's"},
   "torchbearer/attack1/slow": {"worst": 0.2, "why": "exactly on the limit (5.0 h/s)"}
 }

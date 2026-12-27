@@ -1,8 +1,9 @@
-"""Makes the loose rocks of the generated lands: python tools/kit/fit_rocks.py <folder of source .glb>
+"""Makes the loose rocks of the generated lands: python tools/kit/fit_rocks.py <folder of source .glb> [rocks-chalk]
 
 The sources are single rocks cut from Meshy sheets that Astra painted (2026-12-27): ledge-a..d, tilted beds that break out of a hillside (160 to 360
 triangles), and broken-a, b, c and f, blocks fallen from them (80 to 220), and crag-a..d, what stands alone on open ground (about 450). All their pictures go on one sheet, textures/rocks.png, and their shapes into content/generated/rocks.json, which the
 client reads at once (world/kit-rocks.ts): thousands of them lie on a land, so they are laid into a few big meshes and not drawn as pieces of the kit.
+`rocks-chalk` makes the chalk hills' own (textures/rocks-chalk.png, rocks-chalk.json): crag-a..d and the blocks broken-a..f, no ledges.
 A rock is one across its longer side, stands on 0 and is turned as it was painted. why: docs/decisions/code/2026-12-27-painted-rocks.md
 """
 import glob
@@ -20,9 +21,36 @@ import fit_wilds as fw  # noqa: E402
 OUT = os.path.join(fw.OUT, '..', '..')
 WIDE = 1024
 CELL = {'ledge': 512, 'crag': 512, 'broken': 256}      # the picture's side on the sheet, by kind, the larger first
-TONE = np.array([158, 141, 124.0])        # the stone's middle colour, for all: sheets painted apart are one mountain
-DIM = {'crag': 0.88}                      # and how much darker a kind is: a crag stands up in the light, and came out pale as chalk
+TONES = {'rocks': (158, 141, 124), 'rocks-chalk': (226, 212, 184)}   # each land's stone, its middle colour, for all: sheets painted apart are one mountain
+DIM = {'rocks': {'crag': 0.88}, 'rocks-chalk': {'broken': 0.84}}   # and how much darker a kind is: the pass's crags came out pale as chalk, and chalk's blocks whiter than its cliffs
 CREASE = 38                               # a crag's faces further apart than this (degrees) meet in an edge; smoothed over, its beds looked like dough
+
+
+def unpitted(p, uv, idx, im):
+    """The same rock without its few big flints, each at the bottom of a pit: on a cliff, drawn several times as large, they looked like windows."""
+    _, spot = np.unique(np.round(p, 4), axis=0, return_inverse=True)
+    spot, t, px = spot.ravel(), idx.reshape(-1, 3), np.asarray(im).astype(float).sum(2)
+    look = lambda u: px[np.clip((u[..., 1] * px.shape[0]).astype(int), 0, px.shape[0] - 1), np.clip((u[..., 0] * px.shape[1]).astype(int), 0, px.shape[1] - 1)]
+    mix = np.random.default_rng(1).dirichlet((1, 1, 1), 40)
+    dark = (look(np.einsum('kc,tcx->tkx', mix, uv[t])) < 0.55 * np.median(px)).mean(1) > 0.25
+    pit = np.isin(spot, spot[t[dark]])
+    p, uv = p.copy(), uv.copy()
+    beside = {}
+    for tri in t:
+        for a in tri:
+            for b in tri: beside.setdefault(spot[a], set()).add(spot[b])
+    first = {k: i for i, k in reversed(list(enumerate(spot)))}
+    for _ in range(12):   # (a pit's floor is drawn out until it lies level with the rock round it)
+        at = {k: np.mean([p[first[b]] for b in beside[k] if b != k], 0) for k in set(spot[pit])}
+        for i in np.flatnonzero(pit): p[i] = at[spot[i]]
+    plain = t[(~dark) & (np.abs(look(uv[t].mean(1)) - np.median(px)) < 25)][0]
+    P, U = [p], [uv]
+    I, n = [], len(p)
+    for tri, d in zip(t, dark):
+        if d:
+            P.append(p[tri]); U.append(uv[plain]); I += [n, n + 1, n + 2]; n += 3
+        else: I += list(tri)
+    return np.concatenate(P), np.concatenate(U), np.array(I)
 
 
 def edged(p, uv, idx):
@@ -54,13 +82,26 @@ def column(j, bn, i, size):
     return np.ndarray((a['count'], size), '<f4', bn, v.get('byteOffset', 0) + a.get('byteOffset', 0), (v.get('byteStride', 4 * size), 4)).astype(float)
 
 
-def main(src):
+def picture(j, bn):
+    tex = j['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']
+    v = j['bufferViews'][j['images'][j['textures'][tex]['source']]['bufferView']]
+    return Image.open(io.BytesIO(bytes(bn[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]))).convert('RGB')
+
+
+def main(src, name='rocks'):
+    TONE = np.array(TONES[name], float)
     files, places, y = [], [], 0
     for kind, cell in CELL.items():
-        own = sorted(glob.glob(os.path.join(src, f'{kind}-*.glb')))
-        places += [(i % (WIDE // cell) * cell, y + i // (WIDE // cell) * cell, cell) for i in range(len(own))]
+        own, pics, seen = sorted(glob.glob(os.path.join(src, f'{kind}-*.glb'))), [], []
+        for f in own:   # (rocks cut from one Meshy sheet share its picture: it is laid once, twice as wide)
+            small = np.asarray(picture(*fw.read(f)).resize((64, 64), Image.BOX)).astype(int)
+            k = next((i for i, p in enumerate(pics) if np.abs(p - small).mean() < 2), len(pics))
+            if k == len(pics): pics.append(small)
+            seen.append(k)
+        if len(pics) * 4 <= len(own) and cell * 2 <= WIDE: cell *= 2
+        places += [(k % (WIDE // cell) * cell, y + k // (WIDE // cell) * cell, cell) for k in seen]
         files += own
-        y += -(-len(own) // (WIDE // cell)) * cell
+        y += -(-len(pics) // (WIDE // cell)) * cell
     sheet, sets = Image.new('RGB', (WIDE, y), tuple(int(c) for c in TONE)), {}
     for f, (left, top, cell) in zip(files, places):
         j, bn = fw.read(f)
@@ -82,25 +123,24 @@ def main(src):
             n[under, 1] = 0
             n[under] /= np.maximum(np.linalg.norm(n[under], axis=1, keepdims=True), 1e-6)
         kind = os.path.basename(f).split('-')[0]
+        if name == 'rocks-chalk' and f.endswith('crag-c.glb'): p, uv, idx = unpitted(p, uv, idx, picture(j, bn))
         if kind == 'crag': p, n, uv, idx = edged(p, uv, idx)
-        tex = j['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']
-        v = j['bufferViews'][j['images'][j['textures'][tex]['source']]['bufferView']]
-        im = Image.open(io.BytesIO(bytes(bn[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]))).convert('RGB')
+        im = picture(j, bn)
         px = np.asarray(im.resize((cell, cell), Image.LANCZOS)).astype(float)
-        px *= TONE * DIM.get(kind, 1) / np.median(px.reshape(-1, 3)[px.sum(2).ravel() > 90], axis=0)
+        px *= TONE * DIM[name].get(kind, 1) / np.median(px.reshape(-1, 3)[px.sum(2).ravel() > 90], axis=0)
         sheet.paste(Image.fromarray(np.clip(px, 0, 255).astype(np.uint8)), (left, top))
         uv = np.clip(uv, 1 / cell, 1 - 1 / cell) * cell
         uv = np.stack([(left + uv[:, 0]) / WIDE, 1 - (top + uv[:, 1]) / y], 1)   # (read like any painted texture, from the bottom up)
         sets.setdefault(kind, []).append({
             'pos': np.round(p, 3).ravel().tolist(), 'nor': np.round(n, 2).ravel().tolist(), 'uv': np.round(uv, 4).ravel().tolist(), 'idx': idx.tolist()})
         print(os.path.basename(f), len(idx) // 3, 'triangles', len(p), 'points')
-    sheet.save(os.path.join(OUT, 'textures', 'rocks.png'))
-    with open(os.path.join(OUT, 'rocks.json'), 'w', encoding='utf-8', newline='\n') as f:
+    sheet.save(os.path.join(OUT, 'textures', f'{name}.png'))
+    with open(os.path.join(OUT, f'{name}.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(sets, f, separators=(',', ':'))
         f.write('\n')
     print('sheet', sheet.size)
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2: sys.exit(__doc__)
-    main(sys.argv[1])
+    if len(sys.argv) not in (2, 3): sys.exit(__doc__)
+    main(*sys.argv[1:])

@@ -45,7 +45,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
     if (kind && !(cls === 'joint' && (kind === 'pier' || kind === 'newel')) && !woodTree(it.p)) models.add(kind);   // (a wall's posts are drawn with its railing, world/kit-rail.ts; the woods' trees are grown)
     for (const part of Object.values(it.parts ?? {})) models.add(String(part));
     if (kind === 'banner') { models.add(String(it.parts?.cloth ?? 'banner-cloth')); files.add(`textures/banner-${it.parts?.emblem ?? ''}.png`); }
-    if (cls === 'cliff') models.add('cliff-run');
+    if (cls === 'cliff' && !data.land?.startsWith('pass')) models.add('cliff-run');   // (the pass's cliffs are crags, world/kit-rocks.ts)
     if (it.p === 'setpiece.defence-tower') { models.add('battery-flame-head'); models.add('spiked-barricade'); }   // drawn by view3d/battery.ts
     if (it.p === 'setpiece.armillary') models.add('hanging-ring');   // drawn by view3d/court-ring.ts
     if (it.p === 'setpiece.battery-tower') textures.add('pipe-band');   // battery-tower.ts

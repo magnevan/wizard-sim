@@ -154,6 +154,14 @@
   },
   "rocks": {
     "mode": "etc1s",
-    "src": "779d071f1a5c15a06a0079d625bdae64f60cbd61"
+    "src": "ac296536b601c772acc3e48dc5d2500cb398ff2e"
+  },
+  "bank-chalk": {
+    "mode": "etc1s",
+    "src": "e0d54ca439ea6e2f2054d7772ca8f085bb2ab1f7"
+  },
+  "rocks-chalk": {
+    "mode": "etc1s",
+    "src": "c130d84d1e28a1499f29e1d053df8272948d291b"
   }
 }

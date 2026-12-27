@@ -1,22 +1,25 @@
 import * as THREE from 'three';
 import type { Scree } from './kit-ground';
-import { inLandRock } from './land-look';
+import { inLandRock, landName } from './land-look';
 import { cliffStretches } from './kit-cliff';
 
 /**
- * Painted rock on the pass: along its low steps (kit-meadow-bank.ts outcrops says where), at its cliffs' feet, and standing alone. Each stone is one of a few light models from Astra's
+ * Painted rock on the pass and the chalk hills: along its low steps (kit-meadow-bank.ts outcrops says where), at its cliffs' feet, and standing alone. Each stone is one of a few light models from Astra's
  * sheets (tools/kit/fit_rocks.py), the small ones laid into one mesh a tile. why: docs/decisions/code/2026-12-27-painted-rocks.md
  */
 interface Rock { pos: number[]; nor: number[]; uv: number[]; idx: number[] }
 export type RockKind = 'ledge' | 'broken' | 'crag';
-let sets: Record<RockKind, Rock[]> | null = null, mat: THREE.MeshStandardMaterial | null = null;
+/** Each land's own rock: its shapes and its sheet. Chalk has no ledges. */
+const ROCKS: Record<string, { sets: Partial<Record<RockKind, Rock[]>> & { broken: Rock[] }; mat: THREE.MeshStandardMaterial }> = {};
+const here = () => ROCKS[landName()];
 /** Fetch the shapes, once their picture is in (kit-render.ts loadKitArt). */
-export async function loadRocks(sheet?: THREE.Texture): Promise<void> {
-  if (!sheet || mat) return;
-  sets = (await import('../../../../content/generated/rocks.json')).default as Record<RockKind, Rock[]>;
-  mat = inLandRock(new THREE.MeshStandardMaterial({ name: 'rocks', map: sheet, roughness: 0.92, metalness: 0 }), false, false, true);
+export async function loadRocks(land: 'pass' | 'chalk', sheet?: THREE.Texture): Promise<void> {
+  if (!sheet || ROCKS[land]) return;
+  const { default: sets } = await (land === 'pass' ? import('../../../../content/generated/rocks.json') : import('../../../../content/generated/rocks-chalk.json'));
+  ROCKS[land] = { sets, mat: inLandRock(new THREE.MeshStandardMaterial({ name: 'rocks', map: sheet, roughness: 0.92, metalness: 0 }), false, false, 'paint') };
 }
-export const rockMat = (): THREE.MeshStandardMaterial | null => mat;
+/** The painted rock of the land being drawn; null on one that has none. */
+export const rockMat = (): THREE.MeshStandardMaterial | null => here()?.mat ?? null;
 
 /** A stone's length against its radius, how far it may tip (rad), how much of its height is in the ground (a ledge: deep), how much taller a ledge and a block are made, how much of a ledge's depth is left (it stands in a step, where nobody walks, and not out on the way), and the way broken rock lies (rad, and how far either side): split along one bedding, a hillside's blocks all lean alike. */
 const LAY = { long: [2.1, 2.7], tip: 0.2, sink: 0.15, deep: 0.3, tall: 1.35, block: 1.3, thin: 0.62, grain: [0.38, 0.16] };
@@ -27,8 +30,9 @@ const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.
 /** The stones in one geometry (x and z in u, y by yOf); null while the shapes aren't in. */
 export function rockGeometry(stones: readonly Scree[], kind: RockKind, yOf: (m: number) => number): THREE.BufferGeometry | null {
   const tip = kind === 'ledge' ? 0.05 : LAY.tip;
+  const sets = here()?.sets;
   if (!sets || !stones.length) return null;
-  const all = sets[kind], picks = stones.map((s) => all[Math.floor(hash(s.seed * 57.3, s.x * 0.17 + s.y * 0.31) * all.length)]);
+  const all = sets[kind] ?? sets.broken, picks = stones.map((s) => all[Math.floor(hash(s.seed * 57.3, s.x * 0.17 + s.y * 0.31) * all.length)]);
   const n = picks.reduce((k, r) => k + r.pos.length / 3, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), idx: number[] = [];
   const m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), at = new THREE.Vector3(), v = new THREE.Vector3(), by = new THREE.Vector3();
   let o = 0;
@@ -56,7 +60,7 @@ export function rockGeometry(stones: readonly Scree[], kind: RockKind, yOf: (m: 
 const CRAG = { tall: [0.8, 1.2], sink: 0.1 };
 /** A crag that stands alone, `w` by `d` u and about `H` tall, on its own middle, its beds lying as all the pass's do; null while the shapes aren't in. */
 export function cragGeometry(seed: number, w: number, d: number, H: number): THREE.BufferGeometry | null {
-  const all = sets?.crag;
+  const all = here()?.sets.crag;
   if (!all?.length) return null;
   // (the last, a stack, is the narrow one)
   const r = all[w < d ? all.length - 1 - Math.floor(hash(seed, 3) * 2) : Math.floor(hash(seed, 3) * (all.length - 1))], g = new THREE.BufferGeometry();
@@ -70,11 +74,11 @@ export function cragGeometry(seed: number, w: number, d: number, H: number): THR
 /** A cliff of crags: how far a stone is in the ground (u), how much its top goes over the turf's (share of the drop), how tall it is drawn against its shape (the usual, least and most), how much of a stone is clear of the next, how far it may stand out past the face's own front, and how much a stone varies in that (u), how far its back goes in under the turf, and how deep (u), how far it is turned (rad), how high one tier may be (u), and how far a run goes on past a bend, past the face's end (an inset one, beside stairs and ramps, less), and stops short of a deeper face (u). */
 const WALL = { sink: 0.6, top: [0.1, 0.26], tall: [1.15, 0.95, 1.6], step: 0.56, front: [0.15, 0.5], back: 1, under: 0.15, turn: 0.16, tier: 7, bend: 1.2, past: [1.6, 1.2], stop: 0.5 };
 /**
- * A cliff face on the pass: crags shoulder to shoulder along the line's straights (kit-cliff.ts cliffStretches), each whole and closed, so a bend is one
- * stone beside another and nothing is cut, squeezed or folded. `h`, `low`: its top and foot (u); `face`: how far its front is from the line (u). why: docs/decisions/code/2026-12-27-cliff-in-beds.md
+ * A cliff face: crags shoulder to shoulder along the line's straights (kit-cliff.ts cliffStretches), each whole and closed, so a bend is one
+ * stone beside another and nothing is cut, squeezed or folded. `h`, `low`: its top and foot (u); `face`: how far its front is from the line (u); `lay`: how its stones lie, as WALL says. why: docs/decisions/code/2026-12-27-cliff-in-beds.md
  */
-export function cragWall(pts: number[][], h: number, low: number, inset: boolean, face: number, stop: readonly [boolean, boolean] = [false, false]): THREE.BufferGeometry | null {
-  const all = sets?.crag;
+export function cragWall(pts: number[][], h: number, low: number, inset: boolean, face: number, stop: readonly [boolean, boolean] = [false, false], lay: { top: readonly number[]; tall: readonly number[]; step: number; front: readonly number[] } = WALL): THREE.BufferGeometry | null {
+  const all = here()?.sets.crag;
   if (!all?.length) return null;
   const tops = all.map((r) => r.pos.reduce((a, v, i) => (i % 3 === 1 ? Math.max(a, v) : a), 0)), deeps = all.map((r) => 2 * r.pos.reduce((a, v, i) => (i % 3 === 2 ? Math.max(a, v) : a), 0));
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], m = new THREE.Matrix4(), way = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
@@ -86,10 +90,10 @@ export function cragWall(pts: number[][], h: number, low: number, inset: boolean
     for (let tier = 0; tier < tiers; tier++) {
       const foot = low + tier * rise;
       for (let t = from, n = 0, had = -1, done = -Infinity; !n || (done < to - 0.4 && n < 200); n++) {
-        const r = (k: number) => hash(a[0] * 1.3 + n * 7.1 + k * 3.3 + tier * 17, a[1] * 1.7 + n * 2.9 - k), H = rise * (1 + WALL.top[0] + (WALL.top[1] - WALL.top[0]) * r(1)) + WALL.sink, left = to - t;
+        const r = (k: number) => hash(a[0] * 1.3 + n * 7.1 + k * 3.3 + tier * 17, a[1] * 1.7 + n * 2.9 - k), H = rise * (1 + lay.top[0] + (lay.top[1] - lay.top[0]) * r(1)) + WALL.sink, left = to - t;
         // (a shape that fits what is left of the straight, or the slimmest)
-        const wide = tops.map((top) => H / (top * WALL.tall[0])), fits = wide.map((_, k) => k).filter((k) => wide[k] * 0.62 <= left && tops[k] < 1 && k !== had), k = fits.length ? fits[Math.floor(r(2) * fits.length)] : had === slim ? broad : slim;
-        const w = Math.min(H / (tops[k] * WALL.tall[1]), Math.max(H / (tops[k] * WALL.tall[2]), Math.min(wide[k], left))), front = face + WALL.front[0] - WALL.front[1] * r(3) - 0.35 * tier, deep = front + WALL.back + 0.35 * tier;
+        const wide = tops.map((top) => H / (top * lay.tall[0])), fits = wide.map((_, k) => k).filter((k) => wide[k] * 0.62 <= left && tops[k] < 1 && k !== had), k = fits.length ? fits[Math.floor(r(2) * fits.length)] : had === slim ? broad : slim;
+        const w = Math.min(H / (tops[k] * lay.tall[1]), Math.max(H / (tops[k] * lay.tall[2]), Math.min(wide[k], left))), front = face + lay.front[0] - lay.front[1] * r(3) - 0.35 * tier, deep = front + WALL.back + 0.35 * tier;
         const mid = w > to - from ? (from + to) / 2 : Math.min(t + w / 2, to - w / 2), out = front - deep / 2;
         way.makeBasis(v.set(dx, 0, dy).clone(), up, new THREE.Vector3(-dy, 0, dx)).setPosition(a[0] + dx * mid - dy * out, foot - WALL.sink, a[1] + dy * mid + dx * out);
         m.compose(v.set(0, 0, 0), q.setFromAxisAngle(up, (r(4) - 0.5) * 2 * WALL.turn), new THREE.Vector3(w, H / tops[k], deep / deeps[k])).premultiply(way);
@@ -98,7 +102,7 @@ export function cragWall(pts: number[][], h: number, low: number, inset: boolean
         for (const c of s.idx) idx.push(o + c);
         for (let c = 0; c < s.pos.length; c += 3) { v.fromArray(s.pos, c).applyMatrix4(m); pos.push(v.x, (v.z - a[1]) * dx - (v.x - a[0]) * dy < 0 ? Math.min(v.y, h - WALL.under) : v.y, v.z); v.fromArray(s.nor, c).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); }
         for (const c of s.uv) uv.push(c);
-        had = k; done = Math.max(done, mid + w / 2); t += w * WALL.step;
+        had = k; done = Math.max(done, mid + w / 2); t += w * lay.step;
       }
     }
   }

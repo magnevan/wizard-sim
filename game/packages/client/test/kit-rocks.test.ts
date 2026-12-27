@@ -1,9 +1,11 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { cragGeometry, cragWall, loadRocks } from '../src/world/kit-rocks';
+import { cragGeometry, cragWall, loadRocks, rockGeometry, rockMat } from '../src/world/kit-rocks';
+import { CHALK, chalkSteps, type BankRun } from '../src/world/kit-meadow-bank';
+import { setLand } from '../src/world/land-look';
 
 beforeAll(async () => {
-  await loadRocks(new THREE.Texture());
+  await loadRocks('pass', new THREE.Texture()); await loadRocks('chalk', new THREE.Texture());
 });
 
 /** The highest rock over each place along a straight on x, a u apart, in front of or behind the line. */
@@ -18,7 +20,10 @@ const tops = (g: THREE.BufferGeometry, from: number, to: number) => {
   return out;
 };
 
+afterEach(() => setLand());
+
 describe('the pass\'s cliffs of crags', () => {
+  beforeEach(() => setLand('pass'));
   it('closes a straight and a bend without a gap', () => {
     const g = cragWall([[0, 0], [14, 0], [20, 8]], 5, 0, false, 2.4)!;
     for (const y of tops(g, 0, 14)) expect(y).toBeGreaterThan(2);
@@ -37,5 +42,29 @@ describe('the pass\'s cliffs of crags', () => {
     g.computeBoundingBox();
     expect(g.boundingBox!.min.y).toBeLessThan(0);
     expect(g.boundingBox!.max.y).toBeGreaterThan(1.5);
+  });
+});
+
+describe('each land\'s own rock', () => {
+  it('is another on the pass than on chalk, and none in the plain country', () => {
+    expect(rockMat()).toBeNull();
+    expect(cragWall([[0, 0], [9, 0]], 5, 0, false, 2.4)).toBeNull();
+    setLand('pass'); const pass = rockMat();
+    setLand('chalk'); expect(rockMat()).not.toBe(pass);
+    expect(rockGeometry([{ x: 0, y: 0, h: 0, r: 1, seed: 3 }], 'ledge', (m) => m)).not.toBeNull();   // (chalk has no ledges: blocks stand in)
+  });
+  it('breaks out of a chalk step only where the step can be seen, clear of its loose ends, with the drop on its right', () => {
+    const run = (oy: number): BankRun => ({ h: 1.2, pts: Array.from({ length: 41 }, (_, i) => ({ x: i, y: 0, ox: 0, oy, drop: 1.2 })) });
+    expect(chalkSteps([run(-1)], () => 1, (m) => m)).toEqual({ walls: [], broken: [] });
+    const { walls, broken } = chalkSteps([run(1)], () => 1, (m) => m);
+    expect(walls.length).toBeGreaterThan(3); expect(broken.length).toBeGreaterThan(5);
+    for (const { pts, h, low } of walls) {
+      const a = pts[0], b = pts[pts.length - 1];
+      expect(b[0] - a[0]).toBeGreaterThan(0);
+      expect(b[0] - a[0]).toBeLessThan(CHALK.piece[1] + 1.1);
+      expect(Math.min(a[0], 40 - b[0])).toBeGreaterThan(2);
+      expect([h, low]).toEqual([1.2, 0].map((v) => expect.closeTo(v, 6)));
+    }
+    expect(chalkSteps([run(1)], () => 0, (m) => m).walls).toEqual([]);
   });
 });

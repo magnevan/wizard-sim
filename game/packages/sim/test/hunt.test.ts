@@ -79,6 +79,19 @@ describe('running from enemies', () => {
     expect(Math.max(...at.map((x) => at.filter((y) => Math.abs(x - y) < 6).length))).toBeLessThan(4);
   });
 
+  it('archers who start in one bunch stand apart, one of them behind the shield', () => {
+    const spots = Array.from({ length: 6 }, (_, k): [number, number] => [-8 + (k % 3) * 0.6, k < 3 ? 0 : 0.6]);
+    const gaps = (room: 'foes' | 'sanctum'): { near: number[]; covered: number } => {
+      const w = field(room, ARCH.caster, spots), b = w.bodies, shield = MAX_SEATS + spots.length;
+      spawnEnemy(w, ARCH.shieldbearer, -4, 0);
+      go(w, 0, 60 * 8, undefined, 0);
+      const at = spots.map((_, k) => MAX_SEATS + k), far = (i: number, j: number): number => Math.hypot(b.x[i] - b.x[j], b.y[i] - b.y[j]);
+      return { near: at.map((i) => Math.min(...at.filter((j) => j !== i).map((j) => far(i, j)))), covered: at.filter((i) => far(i, shield) < 3.2).length };
+    };
+    const now = gaps('foes'), old = gaps('sanctum');
+    expect([Math.min(...now.near) > HUNT.apart * 0.7, now.covered, Math.max(...old.near) < HUNT.apart * 0.7]).toEqual([true, 1, true]);
+  });
+
   it('a wizard goes round a body, not through a ring of them', () => {
     const w = field('foes', ARCH.swarmer, ring(8)), old = field('sanctum', ARCH.swarmer, ring(8));
     go(w, 1 / 16, 90); go(old, 1 / 16, 90);

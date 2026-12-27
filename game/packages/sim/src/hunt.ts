@@ -90,3 +90,32 @@ export function wizardGives(w: World, s: number, e: number): number {
   const [mine, its] = closing(w, s, e), all = ARCHETYPES[b.arch[e]].heavy ? 1 : mine + its > 0 ? mine / (mine + its) : 0.5;
   return 0.5 + (all - 0.5) * HUNT.hold;
 }
+
+/** Somebody who fights from afar and picks where they stand. */
+const shoots = (w: World, j: number): boolean => { const b = w.bodies, a = ARCHETYPES[b.arch[j]]; return b.kind[j] === KIND.enemy && b.hp[j] > 0 && a.speed > 0 && !!(a.bolt || a.keeps); };
+/** Has another who shoots a place at (x, y), or nearer to it than half of HUNT.apart, before enemy i? Whoever is nearest to it has it. */
+export function taken(w: World, i: number, x: number, y: number): boolean {
+  if (!w.mode.hunts || w.bodies.kind[i] !== KIND.enemy) return false;
+  const b = w.bodies, mine = len(b.x[i] - x, b.y[i] - y);
+  for (let j = MAX_SEATS; j < b.kind.length; j++) {
+    if (j === i || !shoots(w, j)) continue;
+    const d = len(b.x[j] - x, b.y[j] - y);
+    if (d < HUNT.apart / 2 && (d < mine || (d === mine && j < i))) return true;
+  }
+  return false;
+}
+/** The spot (x, y) enemy i shoots at (tx, ty) from, moved round them so that whoever else shoots is HUNT.apart u away: no blast reaches them all. */
+export function keepApart(w: World, i: number, tx: number, ty: number, x: number, y: number): [number, number] {
+  if (!w.mode.hunts || w.bodies.kind[i] !== KIND.enemy) return [x, y];
+  const b = w.bodies, r = len(x - tx, y - ty) || 1, ux = (x - tx) / r, uy = (y - ty) / r;
+  let side = 0;
+  for (let j = MAX_SEATS; j < b.kind.length; j++) {
+    const dx = b.x[i] - b.x[j], dy = b.y[i] - b.y[j], near = HUNT.apart - len(dx, dy);
+    if (j === i || near <= 0 || !shoots(w, j)) continue;
+    const off = dy * ux - dx * uy;
+    side += Math.abs(off) > 1e-6 ? Math.sign(off) * near : i < j ? -near : near;
+  }
+  if (!side) return [x, y];
+  const by = Math.max(-HUNT.apart, Math.min(HUNT.apart, side)), nx = x - uy * by - tx, ny = y + ux * by - ty, n = len(nx, ny) || 1;
+  return [tx + (nx / n) * r, ty + (ny / n) * r];
+}

@@ -34,7 +34,7 @@ import { angleDiff, len } from './geom';
 import type { Post } from './mode';
 import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBlock, softenBlow } from './hit';
 import { wardsOn } from './wards';
-import { cutSpot, huntPace, leadOf, lungeOf, runOf } from './hunt';
+import { cutSpot, huntPace, keepApart, leadOf, lungeOf, runOf, taken } from './hunt';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
 import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
 import { guardMelee, unburnable } from './guards';
@@ -508,24 +508,26 @@ function move(w: World, i: number, [tx, ty]: [number, number], seat: number, spe
 
 /** Who others hide behind. */
 const inFront = (arch: number): boolean => arch === ARCH.brute || arch === ARCH.carrier || arch === ARCH.shieldbearer || arch === ARCH.wheeler;
-/** Where to walk. Archers hide behind the nearest such body, else keep their distance; whoever `keeps` back does only that, since the front ends up on top of you. */
+/** Where to walk. Archers hide behind the nearest such body, else keep their distance; whoever `keeps` back does only that, since the front ends up on top of you. Where they hunt, one takes each such place, and the others keep apart (hunt.ts). */
 function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [number, number] {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], keep = a.bolt?.keepAway ?? a.keeps;
   if (!keep) return [tx, ty];
   const off = w.mode.enemies?.standoff?.(w, i, t); // the mode's (the battery: past a defence's flamethrower, where Place reaches them)
-  if (off) return off;
+  if (off && !taken(w, i, off[0], off[1])) return off;
   let front = -1, fd = Infinity;
   if (!a.keeps) for (let j = MAX_SEATS; j < b.kind.length; j++) {
     if (b.kind[j] !== KIND.enemy || !inFront(b.arch[j])) continue;
     const d = len(b.x[j] - b.x[i], b.y[j] - b.y[i]);
-    if (d < fd) { fd = d; front = j; }
+    if (d < fd && !taken(w, i, ...behind(w, j, tx, ty))) { fd = d; front = j; }
   }
-  if (front >= 0) {
-    const fx = b.x[front] - tx, fy = b.y[front] - ty, fl = len(fx, fy) || 1;
-    return [b.x[front] + (fx / fl) * (COVER_DIST + b.r[front]), b.y[front] + (fy / fl) * (COVER_DIST + b.r[front])];
-  }
+  if (front >= 0) return behind(w, front, tx, ty);
   const ax = b.x[i] - tx, ay = b.y[i] - ty, al = len(ax, ay) || 1;
-  return [tx + (ax / al) * keep, ty + (ay / al) * keep];
+  return keepApart(w, i, tx, ty, tx + (ax / al) * keep, ty + (ay / al) * keep);
+}
+/** The spot behind body j, seen from (tx, ty). */
+function behind(w: World, j: number, tx: number, ty: number): [number, number] {
+  const b = w.bodies, fx = b.x[j] - tx, fy = b.y[j] - ty, fl = len(fx, fy) || 1;
+  return [b.x[j] + (fx / fl) * (COVER_DIST + b.r[j]), b.y[j] + (fy / fl) * (COVER_DIST + b.r[j])];
 }
 
 /** Where the wall wallInReach last found is nearest to the body that asked. */

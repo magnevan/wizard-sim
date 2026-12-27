@@ -471,11 +471,12 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
  * at most `ahead` s of your walk on, instead of for you. A blow follows you until it lands, at `lunge` of a pace that is
  * at least `step` u/s, big ones too; after it whoever is out of reach goes on after you at `after` of its pace. Who shoots
  * aims `lead` of the way ahead of a walker. `hold`: how far a body you walk into stands its ground (0: the two of you give way alike, 1: you go round it).
- * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner
+ * `apart`: how far those who shoot stand from each other, u.
+ * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart
  */
 export const HUNT = {
   run: { swarmer: 6.4, skeleton: 6, cultist: 6, shade: 6, imp: 5.8, bees: 5.6, grabber: 6.4, 'cult-bruiser': 4.4, brute: 3.4, 'dead-knight': 3.6, carrier: 4.2 },
-  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, hold: 1,
+  from: 2, full: 5, cut: 0.5, ahead: 1.2, lunge: 1, step: 5.8, after: 1, lead: 0.8, hold: 1, apart: 4,
 };
 
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */

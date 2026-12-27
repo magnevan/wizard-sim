@@ -53,13 +53,18 @@ const ROOM = { 'dress.crag': 4.2, 'dress.outcrop': 2.6, 'dress.lawn-stone': 1.6,
 export function dressLand(own, objects, seed, room) {
   const fit = (o, piece) => { const p = !ROOM[piece] || room(o.at, ROOM[piece]) ? piece : room(o.at, ROOM['dress.lawn-stone']) ? 'dress.lawn-stone' : null; return p ? [{ ...o, piece: p }] : []; };
   const rnd = Terrain.mulberry(Terrain.hashSeed(`${seed}/${own.name}`));
+  // flowers of the downs grow in drifts, both kinds together
+  const drift = (o) => (!/^dress\.down-flowers/.test(o.piece) ? [o] : [o, ...Array.from({ length: 3 + Math.floor(rnd() * 4) }, (_, k) => {
+    const a = rnd() * 7, r = 0.7 + rnd() * 1.7, at = [+(o.at[0] + Math.cos(a) * r).toFixed(1), +(o.at[1] + Math.sin(a) * r * 0.7).toFixed(1)];
+    return { ...o, id: `${o.id}-${k}`, piece: rnd() < 0.7 ? o.piece : rnd() < 0.5 ? 'dress.down-flowers' : 'dress.down-flowers-blue', at };
+  }).filter((p) => room(p.at, 1))]);
   return objects.flatMap((o) => {
     if (o.kind === 'scatter') return [{ ...o, name: 'the open hill', ...own.wood }];
     if (own.others && o.look === own.builders && o.building !== 'village-roundhouse' && rnd() < 0.34) return [{ ...o, look: own.others }];
     if (own.swap?.[o.piece]) return fit(o, own.swap[o.piece]);
-    if (ROOM[o.piece]) return fit(o, o.piece);
+    if (ROOM[o.piece]) return fit(o, o.piece).flatMap(drift);
     if (!/^setpiece\.tree-(pine|oak|birch)$/.test(o.piece ?? '')) return [o];
     const piece = own.tree(rnd());
-    return piece ? fit(o, piece) : [];
+    return piece ? fit(o, piece).flatMap(drift) : [];
   });
 }

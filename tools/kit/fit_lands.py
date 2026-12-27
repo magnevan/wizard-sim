@@ -18,7 +18,7 @@ from fit_wilds import OUT, column, read, write  # noqa: E402
 # name in the kit: (source, from and to along its x or None for all of it, height in u, how far of that it is sunk, colour picture px)
 FIT = {
     'chalk-boulder': ('chalk-small', (0.5, 1.0), 3.4, 0.22, 1024), 'chalk-boulder-low': ('chalk-small', (0.1, 0.45), 1.9, 0.14, 1024),
-    'down-flowers': ('chalk-small', (-1.0, -0.7), 0.95, 0.12, 512), 'down-flowers-blue': ('chalk-small', (-0.6, -0.35), 0.95, 0.12, 512),
+    'down-flowers': ('chalk-small', (-1.0, -0.7), 1.35, 0.17, 512), 'down-flowers-blue': ('chalk-small', (-0.6, -0.35), 1.35, 0.17, 512),
     'stone-sitter': ('statue-small', None, 7.6, 0.3, 1024),
 }
 

@@ -94,7 +94,7 @@ let n = 0; const put = (piece, x, y, r, turn = 'S', more = {}) => { if (!clear(x
 const facing = (a) => 'ESWN'[((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4], ringAt = (a, r) => [camp.x + Math.cos(a) * r, camp.y + Math.sin(a) * r], mark = (mid, x, y) => { taken.push([x, y, 1.1]); objects.push({ id: mid, kind: 'marker', at: at(x, y) }); };
 const away = gateA + Math.PI, openings = ways.map((w) => { const p = w.pts[4]; return Math.atan2(p[1] - camp.y, p[0] - camp.x); }), offGate = (a) => Math.min(...openings.map((g) => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g)))));
 // who is where before anyone notices you
-put('dress.mossy-log', camp.x, camp.y, 1.4, 'E', { scale: 0.42, name: 'the fire (view3d/campfire.ts lays the rest and lights it)' });
+put('dress.mossy-log', camp.x, camp.y, 1.4, 'E', { scale: 0.42, live: true, name: 'the fire (view3d/campfire.ts lays the rest and lights it)' });
 mark('fire', camp.x, camp.y); mark('chief', ...ringAt(away, 7.5)); mark('shaman', ...ringAt(away + 0.8, 7));
 for (let i = 0; i < 6; i++) mark(`camp-${i}`, ...ringAt(gateA + 0.6 + i * 0.95, 4.6)); for (const q of [0, 1]) mark(`guard-${q}`, ...ringAt(gateA + (q ? 0.2 : -0.2), camp.r - 1.5));
 const along = (a, o) => [cut.x + cut.ux * a - side * cut.uy * o, cut.y + cut.uy * a + side * cut.ux * o];

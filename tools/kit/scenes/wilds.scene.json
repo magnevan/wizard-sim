@@ -95,7 +95,7 @@
     "DDDDDDDDDDDDDDDDDDDDDDBBBBCCBBBBDDDDDDDDDBBBBBBBBBBBBBBBBDDDDDDDDDDDDDEEEEEEEEEE"
   ],
   "objects": [
-    {"id": "mossy-log-0", "kind": "vignette", "piece": "dress.mossy-log", "at": [52.46, 26.27], "front": "E", "name": "the fire (view3d/campfire.ts lays the rest and lights it)", "scale": 0.42},
+    {"id": "mossy-log-0", "kind": "vignette", "piece": "dress.mossy-log", "at": [52.46, 26.27], "front": "E", "name": "the fire (view3d/campfire.ts lays the rest and lights it)", "scale": 0.42, "live": true},
     {"id": "fire", "kind": "marker", "at": [52.46, 26.27]},
     {"id": "chief", "kind": "marker", "at": [56.2, 26.36]},
     {"id": "shaman", "kind": "marker", "at": [54.83, 28.84]},

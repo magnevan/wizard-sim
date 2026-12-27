@@ -1790,7 +1790,8 @@ def compile_scene(sc):
         parts = v.get('parts') or ({k: __import__('random').Random(v['id'] + k).choice(o) for k, o in pc['parts'].items()} if pc.get('parts') else None)
         inst.append(dict(p=v['piece'], x=v['at'][0] * G, y=v['at'][1] * G, h=T[on[0]]['h'] + v.get('raise', 0), rot=math.atan2(dy, dx), src=v['id'],   # 'raise': m, lying on another piece
                          **({'parts': parts} if parts else {}), **scaled,
-                         **({'roll': v['roll']} if v.get('roll') else {})))   # degrees: tipped toward its front
+                         **({'roll': v['roll']} if v.get('roll') else {}),   # degrees: tipped toward its front
+                         **({'live': True} if v.get('live') else {})))   # drawn by the game itself (a camp's fire: view3d/campfire.ts)
 
     # ---- loose pieces: set by hand to a height and a bearing of their own, over water or across an edge, where no floor
     # carries them. Drawn only unless `solid`: the ground under them says where bodies go. `low`: shots fly over a solid one. `live`: drawn by the game itself, which moves it.

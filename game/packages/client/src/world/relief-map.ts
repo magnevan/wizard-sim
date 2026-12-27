@@ -2,6 +2,7 @@
 export interface ReliefMap { nx: number; ny: number; x0: number; y0: number; cell: number; h: Float32Array }
 let R: ReliefMap | null = null;
 export const setRelief = (r: ReliefMap | null): void => { R = r; };
+export const reliefNow = (): ReliefMap | null => R;
 /** How far the drawn ground lies over its level floor at (x, z), u. */
 export function reliefAt(x: number, z: number): number {
   if (!R) return 0;

@@ -8,6 +8,7 @@ import { cook, doused, fireOut, markerOf, nightFire, type World } from '@wizard-
 import { tag } from '../census';
 import { moodLitAll } from '../world/mood';
 import { smokeMesh, tintSmoke } from '../world/kit-smoke';
+import { groundSheet, layOver } from './ground-sheet';
 import { BodyBurn } from './fx/body-burn';
 import { MAX } from './fx/statuses';
 
@@ -74,12 +75,15 @@ function pyre(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[] } {
   return { group: g, mats: [log, bed] };
 }
 
+/** u across its light on the ground. */
+const GLOW = 9;
+
 export class CampfireView {
   private group = tag(new THREE.Group(), 'props');
   private gas = { uP: { value: vec4s() }, uS: { value: vec4s() }, uS2: { value: vec4s() }, uClock: { value: 0 } };
   private burn = new BodyBurn(MAX, this.gas);
   private smoke = smokeMesh({ z: 0, r: 0.4, puffs: 10, life: 5, rise: 5.5, drift: 2.2, grow: 2.6 }, 1, 23);
-  private glow: THREE.Mesh;
+  private glow: THREE.Mesh<THREE.PlaneGeometry>;
   private wood = pyre();
 
   constructor(parent: THREE.Object3D, fx: THREE.Object3D) {
@@ -89,7 +93,7 @@ export class CampfireView {
       for (let k = 0; k <= 8; k++) r.addColorStop(k / 8, `rgba(255,${Math.round(140 - 6 * k)},${Math.round(46 - 3 * k)},${(1 - k / 8) ** 2.4})`); // (thin at its edge, or it ends in a ring)
       g.fillStyle = r; g.fillRect(0, 0, 128, 128);
     }, false);
-    this.glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
+    this.glow = new THREE.Mesh(groundSheet(GLOW), new THREE.MeshBasicMaterial({ map: light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
     tintSmoke(this.smoke, new THREE.Color('#b9b0a6'), new THREE.Color('#6a6166'), 0.2);
     this.glow.position.y = 0.06; this.smoke.position.y = 1.6;
     this.group.add(this.glow, this.smoke, this.wood.group);
@@ -124,8 +128,8 @@ export class CampfireView {
       // (the effects are drawn in sim u; the world's scene is set off from it by `ground`)
       this.gas.uP.value[n].set(fire.x + dx, at.y + dy * low, fire.y + dz, high * low); this.gas.uS.value[n].set(1, 0, 0, 0); this.gas.uS2.value[n].set(0, r, n * 2.7, 0);
     });
-    const wide = 9 + 0.35 * Math.sin(t * 11);
-    this.glow.scale.set(wide, 1, wide);
+    const wide = 1 + 0.04 * Math.sin(t * 11);
+    this.glow.scale.set(wide, 1, wide); layOver(this.glow.geometry, at);
     this.glow.visible = !out;
     const [log, bed] = this.wood.mats;
     log.emissiveIntensity = out ? 0 : 1.5 + 0.35 * Math.sin(t * 5.3) + 0.2 * Math.sin(t * 13.1); bed.emissiveIntensity = out ? 0 : 1.9 + 0.4 * Math.sin(t * 3.7 + 1);

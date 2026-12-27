@@ -279,6 +279,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [A spell's aim mark is made of the element that is coming](design/2026-12-26-aim-marks-are-the-element.md)
 - 2026-12-26 · [Sprays and novas look like moving fire, frost, steam, water and light](design/2026-12-26-fluid-spells-are-the-look.md)
 - 2026-12-26 · [The Healing palm flows, the Healing spray shades its floor, and Opening has no orb](design/2026-12-26-healing-shade-and-no-orb.md)
+- 2026-12-26 · [In open country the flat grass is painted with the standing grass](design/2026-12-26-painted-grass-like-standing-grass.md)
 - 2026-12-25 · [The goblins fight with scrap and the academy's people with proper gear](design/2026-12-25-eight-new-weapons.md)
 - 2026-12-25 · [Water, Lightning, Cold, Earth and Life get new power sources, judged moving](design/2026-12-25-five-sources-in-motion.md)
 - 2026-12-25 · [The game has one art direction page, and power sources are "held, never touched"](design/2026-12-25-one-art-direction.md)
@@ -329,6 +330,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Balance and tuning
 
+- 2026-12-27 · [Concentration comes back at 5 a second](design/2026-12-27-concentration-comes-back-slower.md)
 - 2026-12-26 · [Blink costs 40 Concentration](design/2026-12-26-blink-costs-more.md)
 - 2026-12-26 · [A cast goes with the runes you have](design/2026-12-26-cast-with-the-runes-you-have.md)
 - 2026-12-26 · [A beam or spray let go early gives runes back](design/2026-12-26-held-spells-give-runes-back.md)
@@ -463,6 +465,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 - 2026-12-26 · [Generated land's low steps are grassy banks, drawn only](code/2026-12-26-grassy-banks.md)
 - 2026-12-26 · [The ground answers a rooted model by its own outline](code/2026-12-26-ground-answers-the-roots.md)
 - 2026-12-26 · [Six natural floors share one ground shader](code/2026-12-26-natural-floors-share.md)
+- 2026-12-26 · [Open country's painted and standing grass share one tuft, and a card's colour is worked out at its corners](code/2026-12-26-one-grass-standing-and-painted.md)
 - 2026-12-26 · [Every point light in the game comes from one pool](code/2026-12-26-one-light-pool.md)
 - 2026-12-26 · [A shade is smoke shaped by a hidden goblin's bones](code/2026-12-26-shades-of-smoke.md)
 - 2026-12-26 · [What goes off away from its caster gets its own box of air, two for each caster and element](code/2026-12-26-splashes-on-the-fluid.md)
@@ -693,6 +696,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### Content pipeline
 
+- 2026-12-27 · [A settled land's floors are bent at load, for the eye only](code/2026-12-27-roads-worn-in.md)
 - 2026-12-26 · [A camp is laid out by the sim where the party puts it, and no scene knows of it](code/2026-12-26-a-camp-anywhere.md)
 - 2026-12-26 · [A house in a look gathers things at its foot, and wears the ground round it](code/2026-12-26-a-houses-foot.md)
 - 2026-12-26 · [Buildings take a look from a file of its own](code/2026-12-26-building-looks.md)

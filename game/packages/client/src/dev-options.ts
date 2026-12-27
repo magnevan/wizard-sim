@@ -67,6 +67,7 @@ export const OPTIONS = [
 
   // ---- View ----
   { key: 'settled', group: 'View', label: 'Settled land', kind: 'flag', defaultOn: true, help: 'The 3D page, on a generated land that has the file for it (tools/wilds/settle.mjs): the ground as years of rain, feet, fallen leaves and moss left it, and what stands there taking the ground\'s colour at its foot. =0 draws the land as it was laid.' },
+  { key: 'bentground', group: 'View', label: 'Ground that isn\'t level', kind: 'flag', defaultOn: true, help: 'The 3D page, on a settled land: its roads worn in between low banks and its meadows rising and falling, to look at only (world/relief.ts). =0 draws every floor level.' },
   { key: 'sunfrom', group: 'View', label: 'Sun from (degrees)', kind: 'number', slider: [-90, 180, 5, -18], help: 'The 3D page: where the sun (or moon) stands, round the screen from the left: 0 left, 90 behind the scene (the top of the screen), 180 right, -90 behind the camera. Absent: each mood\'s own.' },
   { key: 'sunup', group: 'View', label: 'Sun height (degrees)', kind: 'number', slider: [15, 85, 5, 33], help: 'The 3D page: how high the sun (or moon) stands. Absent: each mood\'s own.' },
   { key: 'orders', group: 'View', label: 'Enemy orders', kind: 'flag', live: true, help: 'The director\'s view: each enemy or ally in a group shows its group and order over its head (G0 BODY 5: group 0, fighting body 5; PARTY, BUSY, FLEE; sim director.ts). The Tools panel\'s Director drill stages one to watch.' },
@@ -111,6 +112,7 @@ export const OPTIONS = [
   { key: 'folk', group: 'View', label: 'Townsfolk', kind: 'flag', defaultOn: true, help: 'The 3D page: the scenery people (the infirmary\'s wounded, nurses, guard and groundskeeper; view3d/townsfolk.ts). Off to leave them out. Applies at the next room load.' },
   { key: 'land', group: 'View', label: 'Land', kind: 'text', help: 'The 3D page: draws the ground of a generated road as this kind of land (chalk, pass, or pass-high for deep snow), whatever land it was made for (world/land-look.ts). Its plants and houses stay the same.' },
   { key: 'kitnear', group: 'View', label: '3D kit: only near', kind: 'text', help: 'The 3D page: build only the kit pieces inside this box, sim u x0,y0,x1,y1 (the floors and the sim stay whole), so a big room loads and draws faster for stills of one part of it (scripts/walk-film.mjs --near). What stands outside the box is missing from the picture, its shadows too.' },
+  { key: 'still', group: 'Test runs', label: 'Hold the clouds and wind', kind: 'flag', help: 'The clouds and the wind stand at one moment, so two stills can be compared (their drift alone changes a spot by up to a third).' },
   { key: 'kitall', group: 'View', label: '3D kit: all art', kind: 'flag', help: 'The 3D page: load every kit model and texture at the first load (dev server only), not just what the room uses, to compare.', devOnly: true },
 
   // ---- Sound ----

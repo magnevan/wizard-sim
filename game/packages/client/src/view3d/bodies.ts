@@ -372,6 +372,22 @@ export class Bodies3D {
     const [l, r] = hands.map((h) => { const end = h.children.find((o) => /Hand_End$/.test(o.name)); return h.getWorldPosition(new THREE.Vector3()).lerp((end ?? h).getWorldPosition(new THREE.Vector3()), 0.6); });
     return [l, r];
   }
+  /** Where the skin that hangs on the bones of a name is (scene u), of body i as posed this frame, or null if it isn't drawn as a model. Every vertex is posed here: for once, not for each frame. */
+  skinAt(i: number, bones: RegExp): THREE.Vector3[] | null {
+    const sh = this.shown[i], out: THREE.Vector3[] = [];
+    if (!sh?.inst || !sh.holder.visible) return null;
+    sh.inst.root.updateWorldMatrix(true, true);
+    sh.inst.root.traverse((o) => {
+      if (!(o instanceof THREE.SkinnedMesh) || !o.visible) return;
+      const { position, skinIndex, skinWeight } = o.geometry.attributes, on = o.skeleton.bones.map((b) => bones.test(b.name));
+      for (let v = 0; v < position.count; v++) {
+        let most = 0;
+        for (let k = 1; k < 4; k++) if (skinWeight.getComponent(v, k) > skinWeight.getComponent(v, most)) most = k;
+        if (on[skinIndex.getComponent(v, most)]) out.push(o.localToWorld(o.getVertexPosition(v, new THREE.Vector3())));
+      }
+    });
+    return out;
+  }
   /** Where body i's holder stands (scene u), or null if it isn't drawn here. */
   stoodAt(i: number): THREE.Vector3 | null { return this.shown[i]?.holder.position ?? null; }
 

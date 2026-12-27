@@ -5,7 +5,7 @@
  * why: code/2026-12-26-a-land-draws-its-own-map
  */
 import { TIER_CHARS } from './art/heights';
-import { STOPS, STOP_PHASE, TRIP_CREWS, firstCliff, markerOf, nightFire, stopsNow, type RoomDef, type World } from '@wizard-sim/sim';
+import { toldOf, STOPS, STOP_PHASE, TRIP_CREWS, firstCliff, markerOf, nightFire, stopsNow, type RoomDef, type World } from '@wizard-sim/sim';
 
 /** What the map reads of a compiled scene (KitData), in scene u: the sim's 0, 0 is the middle of `size`. */
 export interface LandScene { size: readonly number[]; floors?: readonly { mat: string; polys: readonly (readonly (readonly (readonly number[])[])[])[] }[]; instances: readonly { p: string; x: number; y: number; rot?: number; look?: string; pts?: readonly (readonly number[])[] }[] }
@@ -188,13 +188,14 @@ export function drawLand(def: RoomDef, scene: LandScene): HTMLCanvasElement {
 }
 
 /** Something marked on the map, sim u. `is`: people who will fight you (ahead, at it now, beaten), or a place. */
-export interface PlaceOn { key: string; x: number; y: number; name: string; is: 'ahead' | 'fight' | 'won' | 'start' | 'merchant' | 'camp' | 'find' }
+export interface PlaceOn { key: string; x: number; y: number; name: string; is: 'ahead' | 'fight' | 'won' | 'start' | 'merchant' | 'camp' | 'find'; told?: boolean }
 const upper = (s: string): string => s[0].toUpperCase() + s.slice(1);
 /** What there is on the road now, all of it (no fog of war yet: a testing aid). */
 export function placesOn(w: World): PlaceOn[] {
   const out: PlaceOn[] = [], shop = markerOf(w.def, 'merchant'), fire = nightFire(w), [x, y] = run(w.def, 'way')[0] ?? w.def.starts[0];
   out.push({ key: 'start', x, y, name: 'Start', is: 'start' });
-  for (const s of stopsNow(w)) out.push({ key: `stop${s.k}`, x: s.x, y: s.y, name: upper((s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id), is: s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });
+  const told = toldOf(w);
+  for (const s of stopsNow(w)) out.push({ key: `stop${s.k}`, told: s.phase !== STOP_PHASE.won && told.includes(s.k), x: s.x, y: s.y, name: upper((s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id), is: s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });
   if (shop) out.push({ key: 'merchant', x: shop.x, y: shop.y, name: 'Merchant', is: 'merchant' });
   if (fire) out.push({ key: 'camp', x: fire.x, y: fire.y, name: 'Your camp', is: 'camp' });
   run(w.def, 'glade').forEach(([gx, gy], n) => { if (!shop || Math.hypot(shop.x - gx, shop.y - gy) > 15) out.push({ key: `glade${n}`, x: gx, y: gy, name: '', is: 'find' }); });

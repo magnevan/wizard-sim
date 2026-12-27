@@ -20,6 +20,8 @@ const FILM = {
   rings: [[-0.03, 1], [0.05, 0.95], [0.4, 0.35], [1, 0]] as [number, number][],
   /** a root's: near black, thinner, and well in under it, since its outline is taken a little wide of it */
   root: { grime: 0x100d0c, moss: 0x14180c, alpha: 0.6, rings: [[-0.3, 1], [-0.02, 0.9], [0.4, 0.4], [1, 0]] as [number, number][] },
+  /** broken rock sunk in the ground: gone on both sides of its outline, which runs straight past the hollows between its blocks */
+  rock: { grime: 0x2e2216, moss: 0x3a4220, alpha: 0.75, rings: [[-0.6, 0], [-0.02, 0.8], [0.4, 0.35], [1, 0]] as [number, number][] },
   /** the lawn's lap round a foot: m between tufts, and their size against the steps' */
   tuftStep: 0.1, tuft: 1.35,
 };
@@ -64,20 +66,22 @@ function straighten(pts: Pt[], stray: number): Pt[] {
   return out.length >= 3 ? out : pts;
 }
 
-/** A thing's foot as found: one piece of its outline where it meets the floor, in plan (metres, world x and z), and the floor's height there (metres); `lap` false: the film alone, no lawn lapping it; `reach` (m): how far its film goes, for an outline that branches. */
-export type Foot = { pts: Pt[]; h: number; lap?: boolean; reach?: number };
+/** A thing's foot as found: one piece of its outline where it meets the floor, in plan (metres, world x and z), and the floor's height there (metres); `lap` false: the film alone, no lawn lapping it; `reach` (m): how far its film goes, for an outline that branches; `sunk`: it goes deep into the ground (BURIED) */
+export type Foot = { pts: Pt[]; h: number; lap?: boolean; reach?: number; sunk?: boolean };
 
 /** m: the grain the ground contact is found at, how long a straight side may run before it is cut (so the noise wanders along it), and the most a foot piece may be across before a sparse one is cut up. */
 const GRAIN = 0.1, SIDE = 0.15, CHUNK = 0.8;
 /** m: the most a thing may be across for its foot to follow its own sides (smaller), not the grain's cells (a building-sized set piece: the grain is fine there, and following every side of it costs). */
 const EXACT = 3;
+/** m: a thing sunk deeper than this is outlined where it comes out of the ground: what is buried of it may reach far wider (a tilted slab of rock). */
+const BURIED = 0.3;
 /** The same, signed by which way round its points go. */
 const turning = (pl: Pt[]) => pl.reduce((s, p, k) => { const q = pl[(k + 1) % pl.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
 /** A closed outline's area (its own units, squared). */
 const area = (pl: Pt[]) => Math.abs(turning(pl));
 
 /** Feet already found, in their thing's own frame, by piece and scale (every lamp of a scene is one lamp). */
-const LOCAL = new Map<string, { lo: number; outlines: Pt[][] }>();
+const LOCAL = new Map<string, { lo: number; outlines: Pt[][]; sunk?: boolean }>();
 /** Forget the feet found (a new kit: pieces may have changed). */
 export function clearFeet() { LOCAL.clear(); }
 
@@ -86,9 +90,9 @@ export function clearFeet() { LOCAL.clear(); }
  * origin, y 0; or over its lowest point, if that is higher) marked on a grid of `cell`, then each run of touching
  * cells outlined (its hull). A run that fills little of its hull (the lines of a tent's walls, a fence's rails) is cut
  * into CHUNK squares first, so the outline never closes across an opening. Legs and posts stay apart: a cot is four
- * small feet, a tent's posts each their own.
+ * small feet, a tent's posts each their own. What lies deeper than `from` is left out.
  */
-export function contactOutlines(tris: Iterable<[THREE.Vector3, THREE.Vector3, THREE.Vector3]>, cut: number, cell: number, exactSides = true): Pt[][] {
+export function contactOutlines(tris: Iterable<[THREE.Vector3, THREE.Vector3, THREE.Vector3]>, cut: number, cell: number, exactSides = true, from = -Infinity): Pt[][] {
   const on = new Set<number>(), key = (i: number, j: number) => (i + 32768) * 65536 + (j + 32768), exact = new Map<number, Pt[]>();
   const mark = (x: number, z: number) => on.add(key(Math.floor(x / cell), Math.floor(z / cell)));
   // (a part's own corners, by cell, so an outline follows the thing's sides rather than the grid's)
@@ -100,14 +104,20 @@ export function contactOutlines(tris: Iterable<[THREE.Vector3, THREE.Vector3, TH
     for (let d = 0; d < 8; d++) if (p[0] * DIRS[d][0] + p[1] * DIRS[d][1] > l[d][0] * DIRS[d][0] + l[d][1] * DIRS[d][1]) l[d] = p;
   };
   for (const [a, b, c] of tris) {
-    if (Math.min(a.y, b.y, c.y) > cut) continue;
-    // the triangle's part at or below the cut (clipped against y <= cut), in plan
-    const poly: Pt[] = [], vs = [a, b, c];
-    for (let k = 0; k < 3; k++) {
-      const p = vs[k], q = vs[(k + 1) % 3];
-      if (p.y <= cut) poly.push([p.x, p.z]);
-      if ((p.y <= cut) !== (q.y <= cut)) { const t = (cut - p.y) / (q.y - p.y); poly.push([p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t]); }
+    if (Math.min(a.y, b.y, c.y) > cut || Math.max(a.y, b.y, c.y) < from) continue;
+    // the triangle's part at or below the cut and no deeper than `from`, in plan
+    let part = [[a.x, a.z, a.y], [b.x, b.z, b.y], [c.x, c.z, c.y]];
+    for (const [at, s] of from > -Infinity ? [[cut, 1], [from, -1]] : [[cut, 1]]) {
+      const next: number[][] = [];
+      part.forEach((p, k) => {
+        const q = part[(k + 1) % part.length], pin = p[2] * s <= at * s;
+        if (pin) next.push(p);
+        if (pin !== q[2] * s <= at * s) { const t = (at - p[2]) / (q[2] - p[2]); next.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, at]); }
+      });
+      part = next;
     }
+    if (!part.length) continue;
+    const poly = part.map(([x, z]): Pt => [x, z]);
     if (exactSides) poly.forEach(keep);
     // (most of a detailed model's triangles lie in one cell: that cell, and no more to do)
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -151,7 +161,8 @@ export function contactOutlines(tris: Iterable<[THREE.Vector3, THREE.Vector3, TH
       }
     }
     const pl = outline(run), a = area(pl);
-    if (a > CHUNK * CHUNK && (run.length * cell * cell) / a < 0.6) {
+    // (of a buried rock only the shell is here, so it always looks sparse)
+    if (from === -Infinity && a > CHUNK * CHUNK && (run.length * cell * cell) / a < 0.6) {
       // sparse: cut into squares, each outlined alone
       const by = new Map<string, [number, number][]>(), n = Math.max(1, Math.round(CHUNK / cell));
       for (const c of run) { const k = `${Math.floor(c[0] / n)},${Math.floor(c[1] / n)}`; by.set(k, [...(by.get(k) ?? []), c]); }
@@ -209,7 +220,7 @@ export function feetOf(g: THREE.Object3D, floor: number, key: string): Foot[] {
       // (only the parts that reach the floor say how wide its foot is: spread arms over a small base leave it exact)
       const wide = Math.max(0, ...meshes.filter((q) => q.low <= cut).map((q) => q.wide));
       const tris = (function* () { for (const { m, at } of meshes) yield* trianglesOf(m, at, cut); })();
-      local.outlines = contactOutlines(tris, cut, cell, wide <= EXACT);
+      local.outlines = contactOutlines(tris, cut, cell, wide <= EXACT, (local.sunk = lo < (-BURIED * M) / (sc.y || 1)) ? 0 : undefined);
     }
     LOCAL.set(key, local);
   }
@@ -218,7 +229,7 @@ export function feetOf(g: THREE.Object3D, floor: number, key: string): Foot[] {
   if (local.outlines.length && v.set(0, Math.max(local.lo, 0), 0).applyMatrix4(g.matrixWorld).y / M - floor > 0.2) return [];
   return local.outlines.map((pl) => {
     const w = pl.map(([x, z]): Pt => { v.set(x, 0, z).applyMatrix4(g.matrixWorld); return [v.x / M, v.z / M]; });
-    return { pts: subdivide(straighten(thin(w, 0.04), STRAY), SIDE), h: floor };
+    return { pts: subdivide(straighten(thin(w, 0.04), STRAY), SIDE), h: floor, sunk: local.sunk };
   }).filter((f) => f.pts.length >= 3);
 }
 
@@ -254,16 +265,17 @@ function blots(x: number, y: number, k = 0): number {
 /**
  * A foot's film: rings out from just under the foot (FILM.rings, each a share of the reach and how dark it is), the
  * outermost's reach wandering along the foot by noise so the edge comes and goes rather than running as an even
- * halo; grime, with moss in the joint-wide ring at the foot in patches. Pushed onto the arrays of one mesh.
+ * halo; grime, with moss in the joint-wide ring at the foot in patches. Pushed onto the arrays of one mesh. `deep`: the most a ring may go
+ * in under it (m), so a small foot's never comes out on its other side.
  */
-function ringFilm(line: { p: Pt; out: Pt }[], reach: number, h: number, pos: number[], col: number[], idx: number[], look: Pick<typeof FILM, 'grime' | 'moss' | 'alpha' | 'rings'>) {
+function ringFilm(line: { p: Pt; out: Pt }[], reach: number, h: number, pos: number[], col: number[], idx: number[], look: Pick<typeof FILM, 'grime' | 'moss' | 'alpha' | 'rings'>, deep: number) {
   const grime = new THREE.Color(look.grime), moss = new THREE.Color(look.moss), c = new THREE.Color();
   const n = line.length, b = pos.length / 3, y = (h + 0.006) * M, R = look.rings.length;
   for (let i = 0; i < n; i++) {
     const { p, out } = line[i], wander = 0.55 + 0.9 * blots(p[0], p[1]), mossy = Math.max(0, blots(p[0], p[1], 1) * 1.8 - 0.7);
     look.rings.forEach(([d, a], r) => {
       // (the inner rings at fixed distances, the dark core never broken; the outer ones' reach wanders)
-      const dd = d < 0 ? d : r < R - 2 ? d : d * reach * wander;
+      const dd = d < 0 ? Math.max(d, -deep) : r < R - 2 ? d : d * reach * wander;
       pos.push((p[0] + out[0] * dd) * M, y, (p[1] + out[1] * dd) * M);
       c.copy(grime).lerp(moss, r === 1 ? mossy : mossy * 0.4);
       col.push(c.r, c.g, c.b, a * look.alpha);
@@ -287,7 +299,7 @@ export function contactFilm(feet: Foot[]): { mesh: THREE.Mesh | null; tufts: Foo
     let area = 0;
     for (let i = 0; i < f.pts.length; i++) { const a = f.pts[i], b = f.pts[(i + 1) % f.pts.length]; area += a[0] * b[1] - b[0] * a[1]; }
     const reach = f.reach ?? Math.min(FILM.outMax, FILM.out * Math.min(1, 0.4 + 1.2 * Math.sqrt(Math.abs(area) / 2)) + 0.2 * Math.sqrt(Math.abs(area) / 2));
-    ringFilm(line, reach, f.h, pos, col, idx, f.reach ? FILM.root : FILM);
+    ringFilm(line, reach, f.h, pos, col, idx, f.reach ? FILM.root : f.sunk ? FILM.rock : FILM, 0.3 * Math.sqrt(Math.abs(area) / 2));
     if (f.lap !== false) tufts.push(...footTufts(line, true, f.h, FILM.tuftStep, FILM.tuft));
   }
   if (!idx.length) return { mesh: null, tufts };
@@ -304,6 +316,7 @@ export function contactFilm(feet: Foot[]): { mesh: THREE.Mesh | null; tufts: Foo
   const mesh = new THREE.Mesh(geo, filmMat);
   mesh.name = 'foot-contact'; mesh.raycast = () => undefined;
   mesh.renderOrder = 0.5;   // (before the glyph lines, renderOrder 1, so their glow lies over the film, never dimmed by it)
+  mesh.userData.film = true;     // (relief.ts holds it a little off a bent ground)
   mesh.userData.noFade = true;   // flat on the floor: never an occluder to fade, and not stood on (view3d/kit-scene.ts)
   return { mesh, tufts };
 }

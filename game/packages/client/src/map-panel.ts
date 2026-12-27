@@ -44,6 +44,7 @@ const CSS = `
 .mp .wiz.you b::after { left: 12px; border-left-color: #fff; }
 .mp .mark { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; box-sizing: border-box; border-radius: 50%; border: 2px solid #3a1a12; background: #b8392c; color: #fff1d6; font: 13px/18px system-ui, 'Segoe UI Symbol', sans-serif; text-align: center; pointer-events: none; }
 .mp .mark.fight { box-shadow: 0 0 0 4px #ff8a3c; }
+.mp .mark.told { width: 28px; height: 28px; margin: -14px 0 0 -14px; font-size: 16px; line-height: 24px; box-shadow: 0 0 0 4px #ffd860, 0 0 14px 6px #ffb84a; }
 .mp .mark.won { background: #71805a; border-color: #333c22; }
 .mp .mark.start { background: #3c5f8a; border-color: #14243a; }
 .mp .mark.merchant { background: #d09a2c; border-color: #4f3408; color: #2c1a04; }
@@ -168,12 +169,12 @@ export class MapPanel {
 
   /** The marks and their names, laid again only when one changed or the picture has another size. */
   private places(all: PlaceOn[], put: (e: HTMLElement, x: number, y: number) => void): void {
-    const W = this.pic.clientWidth, H = this.pic.clientHeight, key = `${this.def.id} ${W}x${H} ${all.map((p) => `${p.key}${p.is}${Math.round(p.x)},${Math.round(p.y)}`).join()}`;
+    const W = this.pic.clientWidth, H = this.pic.clientHeight, key = `${this.def.id} ${W}x${H} ${all.map((p) => `${p.key}${p.is}${p.told ? 1 : 0}${Math.round(p.x)},${Math.round(p.y)}`).join()}`;
     if (key === this.laid) return;
     this.laid = key;
     for (const m of this.marks) { m.el.remove(); m.name?.remove(); }
     this.marks = all.map((at) => {
-      const el = mk(`mark ${at.is}`), name = at.name ? mk(`nm ${at.is}`) : null;
+      const el = mk(`mark ${at.is}${at.told ? ' told' : ''}`), name = at.name ? mk(`nm ${at.is}`) : null;
       el.textContent = MARK[at.is];
       put(el, at.x, at.y);
       this.frameEl.append(el);

@@ -29,7 +29,7 @@ The courtyard's foliage looks much worse than the concept and the paint-overs, a
 - **Scenes and compiler**: `tools/kit/` (README has the scene format). `compile.py` turns `scenes/court.scene.json` into instances. Objects: `scatter` (fills a level with pieces at a spacing, seeded: the woods' trees), `dress` (runs a style's rules from `kit.json` `styles`: toppers on pier caps, planters at flights, lamps along roads, vine `drape` and `grow`), set pieces, decals (the plaza's radial floor).
 - **Per-instance variation**: `vary` in `kit.json` gives a seeded `scale`, `tint` and `parts` (pieces combined from part models: pot × plant, post × lantern). The renderer applies all of them.
 - **Vines**: kit class `vine`, `drape` strips (`textures/vine-strip-*.png`, 1 × 3 m, never stretched, soft faded ends) and `grow` paths stamped with clusters from 4 × 3 sheets (`textures/vine-clusters-*.png`). Pictures from `tools/concept-gen/prompts/2026-11-24-vines/` (painted on #00ff00, keyed by `tools/kit/vines.py`).
-- **Trees**: `setpiece.tree-oak/-pine/-blossom` (Meshy smart topology), scattered on the woods.
+- **Trees**: `setpiece.tree-oak/-pine/-blossom`, scattered on the woods, grown from painted boughs since 2026-12-27 ([record](../decisions/code/2026-12-27-painted-crowns.md)).
 - **Ground textures**: `game/content/generated/textures/` (Codex, tiled by `tools/kit/textures.py`, sizes in `tiles.json`).
 - **The editor** (`game/packages/client/editor.html`, `tools/map-editor/README.md`) is built by a separate Claude session, "Map Editor", on branch `kit-clean`. Ask it for renderer and editor features by SendMessage (it reports back when done, on local commits you merge). Claude drives scenes through `tools/map-editor/cli.mjs` (apply ops, view pictures, pins).
 

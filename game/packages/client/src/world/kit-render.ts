@@ -5,6 +5,7 @@
  * userData.inst (its index in compiled.instances) and each floor userData.floor, so a click can find its source.
  * Coordinates: three's x is the scene's x (u), z its y (u), y is height (u; metres * M).
  */
+import { tallTrunk } from './tall-trunk';
 import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
 import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
@@ -31,6 +32,7 @@ import { ravine, ravineTiles, type Bank as RavineBank } from './kit-ravine';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
+import { woodTree } from './wood-trees';
 import { buildingTufts, clearFeet, contactFilm, feetOf, type Foot } from './kit-contact';
 import { rootOutlines } from './root-feet';
 import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
@@ -325,37 +327,6 @@ function inGully(m: THREE.MeshStandardMaterial, y1: number, y0: number): THREE.M
   cloudedAs(m, c);   // (in a second room the original already has the clouds)
   gullyMats.set(k, gullyShade(c, y1, y0));
   return c;
-}
-/** u from the camera to what it looks at (view3d.ts sets it each frame), for the trunks that go up past it. */
-export const TRUNK_U = { tkFar: { value: 1e-3 } };
-/** Share of that way at which an old tree's trunk is gone, and at which it is whole. */
-const TRUNK_NEAR = [0.68, 0.84];
-/** u from its middle: a trunk to here, a root from there. */
-const TRUNK_WIDE = [2.8, 4.8];
-/**
- * An old tree's trunk goes up past the camera: standing nearer to it than what the camera looks at, it would be a post across the picture. So
- * it thins out toward the camera, and its roots and foot stay.
- */
-function tallTrunk(m: THREE.Material): THREE.Material {
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
-  m.onBeforeCompile = (sh, r) => {
-    prev.call(m, sh, r);
-    Object.assign(sh.uniforms, TRUNK_U);
-    // (how far off by the trunk's middle at its height, not by its bark: its sides and grooves lie farther off than its front, and would stay as lines. A root counts by itself)
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vTrunk;').replace('#include <project_vertex>', `#include <project_vertex>
-  vec4 tkMid = vec4(position.xz * smoothstep(${TRUNK_WIDE[0].toFixed(1)}, ${TRUNK_WIDE[1].toFixed(1)}, length(position.xz)) * (1.0 - smoothstep(1.5, 4.0, position.y)), position.y, 1.0).xzyw;
-  #ifdef USE_BATCHING
-  tkMid = batchingMatrix * tkMid;
-  #endif
-  vTrunk = -(modelViewMatrix * tkMid).z;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float tkFar;\nvarying float vTrunk;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-  float tkIn = smoothstep(${TRUNK_NEAR[0].toFixed(2)}, ${TRUNK_NEAR[1].toFixed(2)}, vTrunk / tkFar);
-  if (!gl_FrontFacing || tkIn < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 0.998 + 0.001) discard;   // (never its hollow inside)`);
-  };
-  m.customProgramCacheKey = () => `${key()}|trunk`; m.userData.trunk = true;
-  m.side = THREE.FrontSide;   // (its back is never drawn: the test above only stands for the shadow's side)
-  return m;
 }
 /** Load the fitted models once (skip it for pure greybox). */
 export async function loadKitArt(): Promise<void> {
@@ -1323,6 +1294,8 @@ function piece(it: Inst): THREE.Group | null {
     const k = KIT_PIECES[it.p] ?? { shape: 'box', footprint: [2, 2], height: 4 };
     if (it.p === 'setpiece.grass-long' && GROUND_U.grOn.value) return g;   // long grass is painted into the ground (kit-ground.ts), not grown as cards
     if (k.grow) return growInto(g, k.grow, seedOf(it), y);
+    const wood = woodTree(it.p, (it as { tint?: string }).tint);
+    if (wood) { shadeUnder(g, k, it, y); return growInto(g, wood, seedOf(it), y); }
     if (k.wheel) { const w = millWheel(k.wheel, M, WHEEL_WOOD()); g.add(w); findSpinners(w); return g; }
     // vines grown round its structure (world/overgrowth.ts), their level settable by its scene id (setOvergrowth)
     const slot = k.overgrowth && it.src ? overgrowthSlot(it.src, k.overgrowth.level ?? 1) : undefined;
@@ -1333,8 +1306,7 @@ function piece(it: Inst): THREE.Group | null {
       return g;
     }
     if (kind === 'battery-tower') { g.add(...batteryTower(towerMats()).children); return g; }   // built in code, in the walls' stone
-    if (art(g, kind, 0, y)) {
-      if (k.shade) { const r = SHADE_R.get(it) ?? (k.shade / 2) * M; if (r > 0) { const sh = groundShade(r / (it.scale ?? 1)); sh.position.y += y; g.add(sh); } } return g; }
+    if (art(g, kind, 0, y)) { shadeUnder(g, k, it, y); return g; }
     const [w, d] = k.footprint ?? [2, 2], H = yOf(k.height ?? 4), P = yOf(0.35);
     const solid = (sx: number, sz: number, y0: number, y1: number, m: THREE.Material) => {
       if (k.shape === 'round') {
@@ -2088,6 +2060,11 @@ function soilRidges(recipe: Recipe & { soil?: [number, number] }, seed: number, 
   return m;
 }
 let soilMat: THREE.MeshStandardMaterial | undefined, ridgeMat: THREE.MeshStandardMaterial | undefined;
+/** The darker grass under a piece that has a `shade` (kit.json), at height y (u). */
+function shadeUnder(g: THREE.Group, k: KitPiece, it: Inst, y: number) {
+  const r = k.shade ? SHADE_R.get(it) ?? (k.shade / 2) * M : 0;
+  if (r > 0) { const sh = groundShade(r / (it.scale ?? 1), !!woodTree(it.p)); sh.position.y += y; g.add(sh); }
+}
 /** Grow a recipe into g at height y0 (u): a stone trough of its `box` first, if it has one, then the plant on its soil. */
 function growInto(g: THREE.Group, recipe: Recipe & { box?: [number, number, number]; soil?: [number, number] }, seed: number, y0: number): THREE.Group {
   let y = y0;
@@ -3303,7 +3280,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
     const g = piece(it);
     if (!g) continue;
     if (it.scale && it.scale !== 1) g.scale.multiplyScalar(it.scale);
-    if (it.tint && !it.p.startsWith('vine.')) tintGroup(g, it.tint);   // (a vine takes its tint in its own material)
+    if (it.tint && !it.p.startsWith('vine.') && !woodTree(it.p)) tintGroup(g, it.tint);   // (a vine takes its tint in its own material, a tree of the woods in its crown's colours)
     g.userData.inst = i;
     if (/^(edge|sweep|cliff|joint|connector)\./.test(it.p)) solids.push(g);
     if (standsOnFloor(it)) standing.push([it, g]);

@@ -202,7 +202,7 @@ export class ShadesView {
       this.sphere.center.set(drawn.x, drawn.y + 1, drawn.z);
       if (this.frustum.intersectsSphere(this.sphere)) seen.push({ who, inst, face, gone: dead < 0 ? 0 : Math.min(1, dead / SHADE_GONE), at, tail, far: this.sphere.center.distanceToSquared(cam.position) });
     }
-    for (const [k, tail] of this.tails) if (t - tail.t > 1 || tail.t > t) this.tails.delete(k);
+    for (const [k, tail] of this.tails) if (t - tail.t > 1 || tail.t > t || (k >= MAX_BODIES && tail.t !== t)) this.tails.delete(k);
     // the far ones first: each is laid over those behind it
     seen.sort((a, c) => c.far - a.far);
     const n = Math.min(MAX, seen.length);
@@ -228,12 +228,12 @@ export class ShadesView {
     const wide = 1.3 * (1 + 0.6 * gone), lo = v.copy(at);
     for (const q of tail.q) lo.min(q);
     lo.x -= wide; lo.y -= 0.1; lo.z -= wide;
-    for (const b of bone) { lo.x = Math.min(lo.x, b.x - 0.6); lo.z = Math.min(lo.z, b.z - 0.6); }
+    for (const b of bone) { lo.x = Math.min(lo.x, b.x - 0.9); lo.z = Math.min(lo.z, b.z - 0.9); }
     set('aLo', lo, inst.frozen.value);
     const hi = v.copy(at);
     for (const q of tail.q) hi.max(q);
     hi.x += wide; hi.y += TALL * (1 + 0.25 * gone); hi.z += wide;
-    for (const b of bone) { hi.x = Math.max(hi.x, b.x + 0.6); hi.y = Math.max(hi.y, b.y + 0.9); hi.z = Math.max(hi.z, b.z + 0.6); }
+    for (const b of bone) { hi.x = Math.max(hi.x, b.x + 0.9); hi.y = Math.max(hi.y, b.y + 1.25); hi.z = Math.max(hi.z, b.z + 0.9); }
     set('aHi', hi, face);
   }
 

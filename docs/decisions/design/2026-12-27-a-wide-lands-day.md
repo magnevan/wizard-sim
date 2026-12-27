@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-27
-topic: the wilds
+topic: World, map and story
 ---
 # On a wide land the day goes by the ground covered
 

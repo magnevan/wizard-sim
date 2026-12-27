@@ -247,6 +247,7 @@ When one decision has both halves (a look the user chose and how the code gets i
 
 ### World, map and story
 
+- 2026-12-27 · [On a wide land the day goes by the ground covered](design/2026-12-27-a-wide-lands-day.md)
 - 2026-12-26 · [You walk out of one land into the next](design/2026-12-26-one-land-into-the-next.md)
 - 2026-12-26 · [A wide land to wander in, besides the roads](design/2026-12-26-wide-lands.md)
 - 2026-12-24 · [The two healed soldiers on the road say you are needed at the battery](design/2026-12-24-need-you-at-the-battery.md)

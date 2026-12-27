@@ -1045,6 +1045,8 @@ const CUT_SEGS: number[][] = [];
 const onArchFace = (ax: number, ay: number, bx: number, by: number) => onSegs(ARCH_FACES, ax, ay, bx, by);
 /** The lips of the falls being built: [ax, ay, bx, by, the upper water's height (m)]. The upper water is open there (it runs on over the lip) and flows toward it. */
 const FALL_LIPS: number[][] = [];
+/** Does the scene being built have kit-river.ts's water? */
+let RIVERS = false;
 /** The faces of a scene's arches, in world u: [ax, ay, bx, by], two per arch. */
 export function archFacesOf(instances: Inst[]): number[][] {
   const out: number[][] = [];
@@ -1185,7 +1187,7 @@ function piece(it: Inst): THREE.Group | null {
   if (cls === 'steps') return null;   // drawn with the steps runs (kit-steps.ts roundSteps)
   if (cls === 'ground') return null;   // painted into the ground (kit-ground.ts): worn paths
   if (KIT_PIECES[it.p]?.class === 'inlay') return inlay(it);
-  if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME) : null;   // water pouring into lower water (kit-fall.ts)
+  if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME, RIVERS) : null;   // water pouring into lower water (kit-fall.ts)
   if (cls === 'cliff' && it.ravine) return null;   // drawn with the whole ravine (buildKit, kit-ravine.ts)
   if (cls === 'cliff' && it.cut && it.pts && it.low != null) return workedFace(it as Inst & { pts: number[][]; low: number; cut: CutWork });
   if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, CLIFF_STOPS.get(it), !!it.gully) : null;   // a sea cliff laid from the cliff kit
@@ -3153,7 +3155,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   for (const it of data.instances) if ((it.v === 'blind' || it.v === 'blind-side') && it.x2 != null) BLIND_SEGS.push([it.x, it.y, it.x2, it.y2!]);
   findBays(data.instances); shadeRadii(data.instances);
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
-  FALL_LIPS.push(...fallLipsOf(data.instances));
+  FALL_LIPS.push(...fallLipsOf(data.instances)); RIVERS = wild;
   setDecal(data.instances.find((i) => isDecal(i.p)));
   setLand(landOf(data.land), data.landTop);
   const painted = RAW[`land-${landName()}`];

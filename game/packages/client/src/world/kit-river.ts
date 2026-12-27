@@ -6,7 +6,7 @@
  * - riverSystem works out, on a grid of 1 u, the water's half width, which way it runs (potential flow from the springs
  *   and the inflows at the map's edge to the lowest way out) and its stream function;
  * - riverMesh carries those as points' attributes, so the pattern lies along the current and is never sheared;
- * - riverBanks and riverStones dress the shore.
+ * - riverBanks slopes the shore, riverDress says where its stones, tufts and plants stand, and waterPlants draws those.
  * why: code/2026-12-27-rivers-that-run
  */
 import * as THREE from 'three';
@@ -27,13 +27,17 @@ const DROP = [0.35, 2] as const, UPM = 1 / 0.6;
 export const RIVER = { ease: 1.1, passes: 10, reach: 0.42, least: 0.3, most: 2.1, /** m of depth a u out from the waterline, and the deepest */ fall: 0.42, deepest: 5, /** u a second the current runs where it runs plainly */ speed: 1.7, tile: 32 };
 
 const ART = import.meta.glob<string>(['../../../../content/generated/textures/water-plants.webp', '../../../../content/generated/textures/stream-bed.webp'], { eager: true, query: '?url', import: 'default' });
-const art: Record<string, THREE.Texture> = {};
-/** A painting of the waterside, loaded when a land with water first asks for it. */
-const painting = (name: 'water-plants' | 'stream-bed'): THREE.Texture => (art[name] ??= (() => {
-  const t = new THREE.TextureLoader().load(ART[`../../../../content/generated/textures/${name}.webp`]); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  if (name === 'stream-bed') t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-})());
+type Painting = 'water-plants' | 'stream-bed';
+const art: Partial<Record<Painting, THREE.Texture>> = {};
+/** Fetch the waterside's paintings, once: wait for it before a land with rivers is built, or its reeds and pebbles come in late. One that fails leaves its plants or its bed out. */
+export async function loadRiverArt(): Promise<void> {
+  await Promise.all((['water-plants', 'stream-bed'] as const).map(async (name) => {
+    if (art[name]) return;
+    const t = await new THREE.TextureLoader().loadAsync(ART[`../../../../content/generated/textures/${name}.webp`]).catch(() => null); if (!t) return;
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (name === 'stream-bed') t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    art[name] = t;
+  }));
+}
 
 const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 /** Smooth noise, 0 to 1. */
@@ -346,7 +350,7 @@ function riverMat(tex: THREE.Texture, box: THREE.Vector4, time: { value: number 
   const m = new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0, transparent: clear });
   m.name = 'river'; m.userData.clear = true;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { rvField: { value: tex }, rvGrain: { value: grainMap() }, rvBed: { value: painting('stream-bed') }, rvBox: { value: box }, wTime: time, grLand: LAND_U.grLand, mdSun: MOOD_U.mdSun, ...WATER_LIVE });
+    Object.assign(sh.uniforms, { rvField: { value: tex }, rvGrain: { value: grainMap() }, rvBed: { value: art['stream-bed'] ?? null }, rvBox: { value: box }, wTime: time, grLand: LAND_U.grLand, mdSun: MOOD_U.mdSun, ...WATER_LIVE });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aRun;${DECL}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vRun = aRun;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${FRAG_DECL}`).replace('#include <map_fragment>', FRAG)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor + 0.3 * rvStill, 0.8, rvFoam);')
@@ -494,7 +498,7 @@ function plantMaterial(): THREE.Material {
   if (plantMat) return plantMat;
   const m = plantMat = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaToCoverage: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.wpMap = { value: painting('water-plants') }; sh.uniforms.grLand = LAND_U.grLand; sh.uniforms.grTime = GROUND_U.grTime; sh.uniforms.grWind = GROUND_U.grWind;
+    sh.uniforms.wpMap = { value: art['water-plants'] ?? null }; sh.uniforms.grLand = LAND_U.grLand; sh.uniforms.grTime = GROUND_U.grTime; sh.uniforms.grWind = GROUND_U.grWind;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRoot; attribute vec2 aKind; attribute vec2 aCorner; uniform float grTime, grWind; varying vec3 vWpL; varying vec2 vWpUv; varying float vWpUp, vWpX;')
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `

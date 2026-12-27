@@ -19,6 +19,7 @@ import kitJson from '../../../../../tools/kit/kit.json';
 import { loadStones } from '../world/kit-stones';
 import { loadSettled } from '../world/settled';
 import { onFlight, type FlightRun } from './flight-foot';
+import { loadRiverArt } from '../world/kit-river';
 import { buildKitSteps, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
 import { heightGrid, heightIn } from '../world/kit-bake';
 import type { Lamp } from '../world/lamp-bake';
@@ -195,7 +196,7 @@ export class KitScene {
     const data = nearOnly(await sceneData(name), opt('kitnear'));
     if (art) {
       const all = optOn('kitall');
-      this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data, pieces) }); return loadKitArt(); });
+      this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data, pieces) }); return Promise.all([loadKitArt(), data.floors.some((f) => f.mat === 'water') && data.instances.some((i) => i.p === 'ground.rut') ? loadRiverArt() : null]).then(() => undefined); });
     }
     const all = Promise.all([art ? this.art : Promise.resolve(), stones, useBuildings(data), loadSettled(name)]);
     all.catch(() => undefined);   // (awaited just below, where a failure is thrown)

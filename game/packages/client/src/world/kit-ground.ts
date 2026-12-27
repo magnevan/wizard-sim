@@ -39,7 +39,7 @@ type GPiece = { class?: string; shape?: string; footprint?: [number, number]; he
   grow?: { kind?: string; blooms?: readonly string[]; spikes?: readonly string[]; bloom?: unknown } };
 
 /** The last ground map's fields, for the margin grass (marginGrass). */
-let FIELDS: { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; /** 1 loose earth, 2 forest floor, 3 water, 0 anything else */ soft: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[]; arena: Uint8Array; dArena: Float32Array | null;
+let FIELDS: { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; /** 1 loose earth, 2 forest floor, 3 water, 4 timber, 0 anything else */ soft: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[]; arena: Uint8Array; dArena: Float32Array | null;
   soil: Float32Array; dSoil: Float32Array; patch: Float32Array; /** how much of the ground is fallen leaves, under trees */ canopy: Float32Array; walled: Uint8Array; /** under a basin's coping */ coped: Uint8Array | null } | null = null;
 /** A plant's outline on the ground (signed distance, u) and its middle and reach: the margin grass hems it. */
 type Hem = { x: number; y: number; r: number; sd: (x: number, y: number) => number; tall: number };
@@ -819,9 +819,9 @@ export function rutLines(pts: number[][], gauge: number): [number, number][][] {
 /** The last ground map's per-cell fields (buildGround first), for tests. */
 export function groundFields() { return FIELDS; }
 /** What a foot comes down on. */
-export type Underfoot = 'stone' | 'grass' | 'dirt' | 'leaves' | 'water' | 'snow';
+export type Underfoot = 'stone' | 'planks' | 'grass' | 'dirt' | 'leaves' | 'water' | 'snow';
 /** Floors that aren't hard, by what they are to a foot (FIELDS.soft). */
-const SOFT: Readonly<Record<string, number>> = { dirt: 1, earth: 1, sand: 1, arena: 1, quarry: 1, 'quarry-bench': 1, woods: 2, water: 3 };
+const SOFT: Readonly<Record<string, number>> = { dirt: 1, earth: 1, sand: 1, arena: 1, quarry: 1, 'quarry-bench': 1, woods: 2, water: 3, deck: 4 };
 /** What the ground is at scene point (x, z) by the last ground map: a path worn through a lawn or a wood is earth, a lawn
  * under trees fallen leaves, and where one stands `h` u high, over the floor (a flight of steps, a bridge), stone. */
 export function underfootAt(x: number, z: number, h = -Infinity): Underfoot {
@@ -830,9 +830,10 @@ export function underfootAt(x: number, z: number, h = -Infinity): Underfoot {
   const i = Math.floor((x - F.x0) / CELL), j = Math.floor((z - F.y0) / CELL), q = j * F.nx + i;
   if (i < 0 || j < 0 || i >= F.nx || j >= F.ny || F.top[q] === -Infinity || h > F.top[q] / 0.6 + 0.2) return 'stone';
   if (F.soft[q] === 3) return 'water';
+  if (F.soft[q] === 4) return 'planks';
   if (F.soft[q] === 1) return 'dirt';
   if (!F.lawn[q] && !F.soft[q]) return 'stone';
-  return F.dWear[q] < 0 || F.soil[q] > 0.5 ? 'dirt' : F.soft[q] === 2 || F.canopy[q] > 0.5 ? 'leaves' : 'grass';
+  return F.dWear[q] < 0 || F.soil[q] > 0.5 ? 'dirt' : F.soft[q] === 2 || F.canopy[q] > 0.7 ? 'leaves' : 'grass';
 }
 /** A field's hilled ridges: the ground's own turned soil (groundEarthT), shaded by the mesh's vertex colours (crest light, furrow dark). */
 export function soilMaterial(): THREE.MeshStandardMaterial {

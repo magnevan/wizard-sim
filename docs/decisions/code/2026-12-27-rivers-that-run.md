@@ -14,9 +14,12 @@ topic: 3D view
 - The shader draws its pattern in that frame, so foam and light lie along every bend. Two copies half a turn apart fade into each other, so each place moves at its own speed and nothing is stretched.
 - Depth grows with the distance from the bank and the water's width. The colour is what is left of the light after that much water, over a bed of silt.
 - `riverBanks` lays a sloping bank out over the water's edge, in the meadow's own material, so its grass and its light are the lawn's. Stones lie in loose heaps, and reeds stand at the brim.
+- Only the water's edge is see-through. Its middle is solid and drawn before the land, so nothing is painted under a lake; `clear` on the material keeps the leaf shade and the snow off both alike. The banks read their colour from the ground cache, like the lawn; a tuft standing on a bank's earth works its green out for itself.
 - The generator puts each lake on one level (`tools/wilds/region-scene.mjs`). A lake across two shelves had a waterfall through its middle.
 
 **Why.** Nothing new is stored in a land's file, and the lands already dealt get it too. The new shader reads about eight small textures a pixel, where the sea's works out its cells and noise as it goes.
+
+A frame of 960 x 540 in a cloud session (software drawing, so only the order counts): a river 570 ms against 1095 before, a view full of lake 470 against 540, a third place 780 against 915. Banks drawn without the ground cache cost 320 ms of a lake's frame, more than the water. Loading takes about 0.5 s more on one cloud core for a wide land; the solver starts from blocks of 4 x 4 cells and stops at an error nobody can see, which cut it to a third. Not timed on a laptop or a phone.
 
 **Rejected.** A river drawn as a ribbon along the generator's own line: the scene has lost that line by the time it is drawn, and lakes and forks have none. Painting the flow by hand: there is nobody to paint a dealt land. The sea's shader with a direction for each point: its pattern shears wherever two directions meet.
 

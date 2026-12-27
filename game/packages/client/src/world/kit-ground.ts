@@ -1614,6 +1614,9 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         bool onEarth = grCountry > 0.5 && grOn > 0.5 && max(grBand(vMgRoot, 0.0).r, grBand(vMgRoot, 1.0).a) > 0.25;
         if (!onEarth && mgUv.x >= 0.0 && mgX.g < 0.1 && mgX.a > 0.9) {
           g = grBkColAt(mgUv).rgb / max(mgX.r * 2.0, 0.3) * 0.97;
+          onEarth = grCountry > 0.5 && g.r > g.g * 1.12;   // (a river's bank: redder than any lawn)
+        }
+        if (!onEarth && mgUv.x >= 0.0 && mgX.g < 0.1 && mgX.a > 0.9) {
           g += grSheen * vec3(0.1, 0.085, 0.025) * mgX.b * (0.45 + 0.55 * min(1.0, grWind) * grGust(vMgRoot, grTime));
         } else g = groundLawn(grLawn, grLawnS, vMgRoot);
         // the ground's colour at its root, lifted toward the tips as the painted blades catch the light
@@ -1626,7 +1629,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         vMgL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'mgGround(aRoot.xz)');
   };
-  m.customProgramCacheKey = () => `${feet ? 'foot-grass-5' : 'margin-grass-9'}-bk-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `${feet ? 'foot-grass-6' : 'margin-grass-10'}-bk-${GROUND_VER}`;
   moodLit(m, true);
   return (marginMats[feet ? 1 : 0] = m);
 }
@@ -2116,6 +2119,7 @@ export function cloudify(root: THREE.Object3D) {
       if (cloudy.has(m)) continue;
       if (!(m as THREE.MeshStandardMaterial).isMeshStandardMaterial && !(m as THREE.MeshLambertMaterial).isMeshLambertMaterial && !(m as THREE.MeshPhongMaterial).isMeshPhongMaterial) continue;
       cloudy.add(m);
+      const clear = m.transparent || !!m.userData.clear;   // (`clear`: a river's middle, drawn solid but water all the same)
       const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
       m.onBeforeCompile = (sh, r) => {
         prev.call(m, sh, r);
@@ -2132,23 +2136,23 @@ export function cloudify(root: THREE.Object3D) {
           .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
             ${CLOUD_LIGHT}`);
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade
-        if (m.transparent) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
+        if (clear) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
         else if (sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
-        if (!m.transparent) sh.fragmentShader = sh.fragmentShader.replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SNOW_ALBEDO}\n$&`);
+        if (!clear) sh.fragmentShader = sh.fragmentShader.replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SNOW_ALBEDO}\n$&`);
         // on a settled land (settled.ts), what stands on the ground takes its colour at the foot; the floors themselves (they read the cache already) don't
-        if (feet && !m.transparent && !sh.fragmentShader.includes('grBkTex')) {
+        if (feet && !clear && !sh.fragmentShader.includes('grBkTex')) {
           Object.assign(sh.uniforms, CACHE_U, { grFeet: GROUND_U.grFeet });
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float grFeet;\n${CACHE_GLSL}`)
             .replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SETTLED_FEET}\n$&`);
         }
         // the sun's shadow softens with its caster's height (clShadow); a lawn has its own (softLawnShadow) and keeps it
         const dir = 'getShadow( directionalShadowMap[ i ]';
-        if (!m.transparent && sh.fragmentShader.includes('#include <lights_fragment_begin>') && THREE.ShaderChunk.lights_fragment_begin.includes(dir))
+        if (!clear && sh.fragmentShader.includes('#include <lights_fragment_begin>') && THREE.ShaderChunk.lights_fragment_begin.includes(dir))
           sh.fragmentShader = sh.fragmentShader
             .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${CL_SHADOW_GLSL}`)
             .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(dir, 'CL_SHADOW( directionalShadowMap[ i ]'));
       };
-      m.customProgramCacheKey = () => `${key()}|cl${m.transparent ? 1 : 0}${feet ? 'f' : ''}`;
+      m.customProgramCacheKey = () => `${key()}|cl${clear ? 1 : 0}${feet ? 'f' : ''}`;
       m.needsUpdate = true;
       moodLit(m);   // and the mood's local light (mood.ts)
     }

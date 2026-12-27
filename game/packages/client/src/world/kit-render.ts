@@ -3124,7 +3124,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
       if (river) {
         const q = river.waters.find((o) => o.n === fi && o.poly === f.polys[pi])!;
         root.add(tag(riverMesh(river.runs, fi, q.poly, q.shores, yOf(f.h), TP_TIME), 'water'));
-        for (const b of riverBanks(river.runs, q.shores, f.h, floorMat('meadow'))) root.add(tag(b, 'ground'));
+        for (const b of riverBanks(river.runs, q.shores, f.h, floorMat('meadow'))) { splitBaked(b); root.add(tag(b, 'ground')); }
         return;
       }
       const baked = data.bake?.shore[`${fi}:${pi}`];

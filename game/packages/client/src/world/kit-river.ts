@@ -80,6 +80,21 @@ export interface Rivers {
   /** at each cell corner ((nx + 1) x (ny + 1)): the potential, the stream function (u of plain current) and the speed (1: plain current) */ along: Float32Array; across: Float32Array; speed: Float32Array;
 }
 
+/** Solves for x: what flows out of each cell to its four neighbours (by `through`, 1 without it) is what comes in from outside. x holds the first guess. */
+function settle(x: Float64Array, source: Float64Array, next: Int32Array, through: Float64Array | null): void {
+  const n = x.length, r = new Float64Array(n), d = new Float64Array(n), Ad = new Float64Array(n);
+  const out = (a: Float64Array, to: Float64Array): void => { for (let c = 0; c < n; c++) { let v = 0; for (let s = c * 4; s < c * 4 + 4; s++) { const o = next[s]; if (o >= 0) v += through ? (a[c] - a[o]) * through[s] : a[c] - a[o]; } to[c] = v; } };
+  out(x, Ad); let rr = 0, all = 0;
+  for (let c = 0; c < n; c++) { d[c] = r[c] = source[c] - Ad[c]; rr += r[c] * r[c]; all += source[c] * source[c]; }
+  const enough = all * 1e-5;
+  for (let it = 0; it < 6000 && rr > enough && rr > 0; it++) {
+    out(d, Ad); let dA = 0; for (let c = 0; c < n; c++) dA += Ad[c] * d[c];
+    const a = rr / dA, was = rr; rr = 0;
+    for (let c = 0; c < n; c++) { x[c] += a * d[c]; r[c] -= a * Ad[c]; rr += r[c] * r[c]; }
+    const b = rr / was; for (let c = 0; c < n; c++) d[c] = r[c] + b * d[c];
+  }
+}
+
 /** Where the water of a scene runs, and how wide it is. */
 export function riverSystem(floors: readonly RiverFloor[], size: readonly number[], lawn: (mat: string) => boolean): Rivers {
   const nx = Math.ceil(size[0]), ny = Math.ceil(size[1]), N = nx * ny, body = new Int16Array(N);
@@ -143,17 +158,18 @@ export function riverSystem(floors: readonly RiverFloor[], size: readonly number
     const on = shoreOf(out.cells); if (!on.length) { for (const c of g) source[c] = 0; continue; }
     for (const c of on) source[c] -= sum / on.length;
   }
-  // the potential: what flows into a cell flows out of it (conjugate gradients)
-  const phi = new Float64Array(n), r = Float64Array.from(source), d = Float64Array.from(r), Ad = new Float64Array(n);
-  let rr = 0; for (let c = 0; c < n; c++) rr += r[c] * r[c];
-  const enough = rr * 1e-9;
-  for (let it = 0; it < 6000 && rr > enough && rr > 0; it++) {
-    let dA = 0;
-    for (let c = 0; c < n; c++) { let v = 0; for (let s = c * 4; s < c * 4 + 4; s++) { const o = next[s]; if (o >= 0) v += d[c] - d[o]; } Ad[c] = v; dA += v * d[c]; }
-    const a = rr / dA; let was = rr; rr = 0;
-    for (let c = 0; c < n; c++) { phi[c] += a * d[c]; r[c] -= a * Ad[c]; rr += r[c] * r[c]; }
-    const b = rr / was; for (let c = 0; c < n; c++) d[c] = r[c] + b * d[c];
+  // the potential: what flows into a cell flows out of it (conjugate gradients; first on blocks of 4 x 4 cells, which the cells
+  // start from: a long river then settles in a few dozen rounds instead of many hundreds)
+  const block = new Int32Array(n), blocks = new Map<number, number>();
+  for (let c = 0; c < n; c++) { const k = cells[c], at = (group[c] * (nx >> 2) + group[c] + Math.floor((k % nx) / 4)) * (ny + 1) + Math.floor(Math.floor(k / nx) / 4); let b = blocks.get(at); if (b === undefined) blocks.set(at, (b = blocks.size)); block[c] = b; }
+  const m = blocks.size, into = new Float64Array(m), rough = new Float64Array(m), beside = new Int32Array(m * 4).fill(-1), through = new Float64Array(m * 4);
+  for (let c = 0; c < n; c++) {
+    into[block[c]] += source[c];
+    for (let s = 0; s < 4; s++) { const o = next[c * 4 + s]; if (o >= 0 && block[o] !== block[c]) { beside[block[c] * 4 + s] = block[o]; through[block[c] * 4 + s] += 0.25; } }
   }
+  settle(rough, into, beside, through);
+  const phi = new Float64Array(n); for (let c = 0; c < n; c++) phi[c] = rough[block[c]];
+  settle(phi, source, next, null);
   // (flow runs from high phi to low; `along` grows downstream)
   const flux = (c: number, s: number): number => { const o = next[c * 4 + s]; if (o >= 0) return phi[c] - phi[o]; return face[c] === s ? -source[c] : 0; };
   // each river's plain current is 1: so fast runs the middle one of its cells (a lake's fastest reaches half that)
@@ -315,9 +331,9 @@ if (mdSun.w > 0.0) {
 `;
 
 const mats: THREE.Material[] = [];
-function riverMat(tex: THREE.Texture, box: THREE.Vector4, time: { value: number }): THREE.Material {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0, transparent: true });
-  m.name = 'river';
+function riverMat(tex: THREE.Texture, box: THREE.Vector4, time: { value: number }, clear: boolean): THREE.Material {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.28, metalness: 0, transparent: clear });
+  m.name = 'river'; m.userData.clear = true;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { rvField: { value: tex }, rvGrain: { value: grainMap() }, rvBox: { value: box }, wTime: time, mdSun: MOOD_U.mdSun, ...WATER_LIVE });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 aRun;${DECL}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vRun = aRun;');
@@ -326,7 +342,7 @@ function riverMat(tex: THREE.Texture, box: THREE.Vector4, time: { value: number 
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mat3(viewMatrix) * rvN);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += rvSheen * diffuseColor.a;');
   };
-  m.customProgramCacheKey = () => 'river-1';
+  m.customProgramCacheKey = () => 'river-2';
   mats.push(m);
   return m;
 }
@@ -337,18 +353,26 @@ class RiverTile extends THREE.Mesh {
   override intersectsFrustum(f: THREE.Frustum): boolean { return f.intersectsBox(box3.copy(this.geometry.boundingBox!).applyMatrix4(this.matrixWorld)); }
 }
 
-/** One piece of water: cells of 1 u over it and a cell on under its banks, in tiles. `n` is its floor's place; `y` in three's. */
+/** One piece of water: cells of 1 u over it and a cell on under its banks, in tiles. Only the cells at its edge let the ground show through; the rest are
+ * solid and drawn before the land, so that the card never paints what lies under a lake. `n` is its floor's place; `y` in three's. */
 export function riverMesh(w: Rivers, n: number, poly: readonly Ring[], shores: readonly Shore[][], y: number, time: { value: number }): THREE.Group {
   const xs = poly[0].map((p) => p[0]), ys = poly[0].map((p) => p[1]), x0 = Math.floor(Math.min(...xs)) - 1, y0 = Math.floor(Math.min(...ys)) - 1, x1 = Math.ceil(Math.max(...xs)) + 1, y1 = Math.ceil(Math.max(...ys)) + 1;
   const W = (x1 - x0) * 2 + 1, H = (y1 - y0) * 2 + 1, tex = field(w, shores, poly, x0, y0, W, H);
   // (a texel's middle lies on its point)
-  const mat = riverMat(tex, new THREE.Vector4(x0 - 0.25, y0 - 0.25, W / 2, H / 2), time), out = new THREE.Group(), cx = w.nx + 1, tiles = new Map<string, number[]>();
+  const box = new THREE.Vector4(x0 - 0.25, y0 - 0.25, W / 2, H / 2), edge = riverMat(tex, box, time, true), mid = riverMat(tex, box, time, false), out = new THREE.Group(), cx = w.nx + 1, tiles = new Map<string, number[]>();
   const mine = new Set<number>(); fill(poly, 0, 0, 1, w.nx, w.ny, (i, j) => mine.add(j * w.nx + i));
   const all = new Set(mine);
   for (const k of mine) for (const b of [-1, 0, 1]) for (const a of [-1, 0, 1]) { const i = (k % w.nx) + a, j = Math.floor(k / w.nx) + b, o = j * w.nx + i; if (i >= 0 && j >= 0 && i < w.nx && j < w.ny && (!w.body[o] || w.body[o] === n + 1)) all.add(o); }
-  for (const k of all) { const t = `${Math.floor((k % w.nx) / RIVER.tile)},${Math.floor(Math.floor(k / w.nx) / RIVER.tile)}`; (tiles.get(t) ?? tiles.set(t, []).get(t)!).push(k); }
+  const texel = tex.image.data as Uint8Array;
+  /** Is a cell wholly out where the water hides its bed? */
+  const solid = (k: number): boolean => {
+    const i = ((k % w.nx) - x0) * 2, j = (Math.floor(k / w.nx) - y0) * 2;
+    for (let b = 0; b <= 2; b++) for (let a = 0; a <= 2; a++) { const t = ((j + b) * W + i + a) * 4; if (!((texel[t] / 255 - 0.5) * SEE * 2 > 0.9) || texel[t + 1] > 100) return false; }
+    return true;
+  };
+  for (const k of all) { const t = `${Math.floor((k % w.nx) / RIVER.tile)},${Math.floor(Math.floor(k / w.nx) / RIVER.tile)}${solid(k) ? ',solid' : ''}`; (tiles.get(t) ?? tiles.set(t, []).get(t)!).push(k); }
   const reach = Math.max(x1 - x0, y1 - y0);
-  for (const list of tiles.values()) {
+  for (const [name, list] of tiles) {
     const at = new Map<number, number>(), pos: number[] = [], aRun: number[] = [], nor: number[] = [], idx: number[] = [];
     const corner = (q: number): number => {
       const old = at.get(q); if (old !== undefined) return old;
@@ -362,7 +386,7 @@ export function riverMesh(w: Rivers, n: number, poly: readonly Ring[], shores: r
     for (const k of list) { const q = Math.floor(k / w.nx) * cx + (k % w.nx), a = corner(q), b = corner(q + 1), c = corner(q + cx), e = corner(q + cx + 1); idx.push(a, c, b, b, c, e); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aRun', new THREE.Float32BufferAttribute(aRun, 3)); g.setIndex(idx);
     g.computeBoundingBox(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, y, (y0 + y1) / 2), reach);
-    const m = new RiverTile(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; cullOnceDrawn(m); out.add(m);
+    const deep = name.endsWith('solid'), m = new RiverTile(g, deep ? mid : edge); if (deep) m.renderOrder = -1; m.receiveShadow = true; m.matrixAutoUpdate = false; cullOnceDrawn(m); out.add(m);
   }
   return out;
 }

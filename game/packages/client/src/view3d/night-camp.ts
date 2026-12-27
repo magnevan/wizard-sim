@@ -126,7 +126,18 @@ export class NightCampView {
 
   constructor(private parent: THREE.Object3D) { this.group.name = 'night-camp'; }
 
-  hide(): void { if (this.ghost) this.ghost.root.visible = false; this.group.removeFromParent(); MOOD_U.mdFire.value.w = 0; this.lit = 0; }
+  /** All of it, once a frame: the camp that stands, and the likeness of what somebody here is about to put down. */
+  draw(w: World, t: number, dt: number, local: (s: number) => boolean, ground: Ground): void {
+    this.ease(w, dt);
+    if (nightFire(w)) this.sync(w, t, ground); else this.strike();
+    this.preview(w, local, ground);
+  }
+
+  /** Nothing of it, in a room without nights. */
+  hide(): void { this.strike(); if (this.ghost) this.ghost.root.visible = false; }
+
+  /** No camp stands. One may still be held (preview). */
+  private strike(): void { this.group.removeFromParent(); MOOD_U.mdFire.value.w = 0; this.lit = 0; }
 
   private lay(w: World, ground: Ground): void {
     const f = nightFire(w)!, stones = hearth();
@@ -151,7 +162,7 @@ export class NightCampView {
   }
 
   /** The likeness of what somebody here is about to put down. */
-  preview(w: World, local: (s: number) => boolean, ground: Ground): void {
+  private preview(w: World, local: (s: number) => boolean, ground: Ground): void {
     const ahead = campAhead(w), n = w.night, holder = campHolder(w), s = n ? n.hold.findIndex((h, i) => h > HOLD.camp && local(i)) : -1;
     // (somebody else's camp shows once they have asked for it)
     const camp = ahead && !nightFire(w) && (holder < 0 || local(holder)) ? ahead : undefined;
@@ -181,7 +192,7 @@ export class NightCampView {
     }
   }
 
-  sync(w: World, t: number, ground: Ground): void {
+  private sync(w: World, t: number, ground: Ground): void {
     const f = nightFire(w)!, laid = `${f.x},${f.y},${w.seats.active.join()}`;
     if (this.laid !== laid) { this.laid = laid; this.lay(w, ground); }
     if (!this.group.parent) this.parent.add(this.group);
@@ -202,8 +213,8 @@ export class NightCampView {
     MOOD_U.mdFire.value.set(at.x, at.y + 1.3, at.z, out ? 0 : this.lit * (hour < HOUR.dark ? LIGHT.night : LIGHT.dusk) * (0.92 + 0.05 * Math.sin(t * 9.1) + 0.05 * Math.sin(t * 15.7 + 1.3)));
   }
 
-  /** How far seat s has sat down by the fire, eased; once a frame. */
-  ease(w: World, dt: number): void { for (let s = 0; s < MAX_SEATS; s++) this.sat[s] = Math.max(0, Math.min(1, this.sat[s] + (w.night?.sit[s] === SIT.sits ? dt : -dt * 1.6) / SITS)); }
+  /** How far everybody has sat down by the fire, eased. */
+  private ease(w: World, dt: number): void { for (let s = 0; s < MAX_SEATS; s++) this.sat[s] = Math.max(0, Math.min(1, this.sat[s] + (w.night?.sit[s] === SIT.sits ? dt : -dt * 1.6) / SITS)); }
 
   /** Wizard i on their log by the fire, or null. */
   bodyFx(w: World, i: number, now: number): BodyFx | null {

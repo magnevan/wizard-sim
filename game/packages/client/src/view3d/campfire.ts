@@ -72,6 +72,9 @@ function pyre(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[]; sprea
   g.add(heap);
   // ash raked out round it, with cinders and burnt ends of wood, thinning into the grass
   const strewn = painted(256, 256, (c) => {
+    const under = c.createRadialGradient(128, 128, 20, 128, 128, 112);
+    under.addColorStop(0, 'rgba(26,24,24,0.9)'); under.addColorStop(0.5, 'rgba(44,41,41,0.72)'); under.addColorStop(1, 'rgba(60,56,54,0)');
+    c.fillStyle = under; c.fillRect(0, 0, 256, 256);
     for (let n = 0; n < 420; n++) {
       const a = chance(n) * 6.283, d = 112 * chance(n + 700) ** 0.75, q = (1 - d / 125) * (7 + 15 * chance(n + 300)), v = Math.round(66 + 78 * chance(n + 400));
       c.fillStyle = `rgba(${v},${v - 3},${v - 5},${0.75 * (1 - (d / 118) ** 2)})`; c.beginPath(); c.ellipse(128 + Math.cos(a) * d, 128 + Math.sin(a) * d, q, q * (0.5 + 0.5 * chance(n + 500)), a, 0, 6.283); c.fill();
@@ -129,7 +132,7 @@ export class CampfireView {
     this.group.visible = true;
     if (!this.group.position.equals(at)) { // the ash lies on the ground as it rises and falls there
       const lie = this.wood.spread.geometry.getAttribute('position');
-      for (let n = 0; n < lie.count; n++) lie.setY(n, ground(m.x + lie.getX(n), m.y + lie.getZ(n)).y - at.y);
+      for (let n = 0; n < lie.count; n++) { const up = ground(m.x + lie.getX(n), m.y + lie.getZ(n)).y - at.y; lie.setY(n, Math.abs(up) < 0.5 ? up : 0); }   // (over a drop or the land's edge it stays level)
       lie.needsUpdate = true;
     }
     this.group.position.copy(at);

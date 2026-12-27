@@ -16,7 +16,7 @@ import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landDrifts, landScarps, ringLong, t
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { SETTLED_FEET, settledLand } from './settled';
-import { YARD_GLSL, wallFlowers, yardMarks } from './yard-ground';
+import { YARD_GLSL, yardMarks } from './yard-ground';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
@@ -732,13 +732,12 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       FL[q] = v; FI[q] = idx[Math.floor(hash(x * 3.1, y * 1.7) * idx.length) % idx.length];
     });
   }
-  if (old && !GROUND_U.grLand.value) wallFlowers({ nx, ny, x0, y0, cell: CELL, worn: old.worn, blocks, FL, FI, used }, vnoise);
   used.forEach((n, i) => {
     const c = parseInt(PALETTES[n as keyof typeof PALETTES][5].slice(1), 16);
     GROUND_U.grFlwPal.value[i].set((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
   });
   // a country road's ruts in the lawn: how deep in one each cell is (B), and the grassy ridge between them (A, 1 where there is none)
-  const country = instances.filter((it) => it.p === 'ground.rut' && it.lawn && it.pts), rutIn = new Float32Array(N), ridge = new Float32Array(N), dMid = new Float32Array(country.length ? N : 0).fill(1e6), roadMid = new Uint8Array(N).fill(255);
+  const country = instances.filter((it) => it.p === 'ground.rut' && it.lawn && it.pts), rutIn = new Float32Array(N), ridge = new Float32Array(N), dMid = new Float32Array(country.length ? N : 0).fill(1e6), dRoad = dMid.slice(), lived = !!old && !GROUND_U.grLand.value, ROAD_FAR = 4.5, roadMid = new Uint8Array(N).fill(255);
   GROUND_U.grCountry.value = country.length ? 1 : 0; MOOD.drift = country.length ? 0.15 : 1;
   const ends = country.map((it) => [it.pts![0], it.pts![it.pts!.length - 1]]), apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const strip = turfStrip();
@@ -747,16 +746,18 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const g = it.w ?? RUT.gauge, mid = rutLines(it.pts!, 0)[0], stops = [mid[0], mid[mid.length - 1]].filter((_, k) => !ends.some((o, m) => m !== n && o.some((e) => apart(e, ends[n][k]) < 6)));
     const far = (k: number, by: number): readonly number[] => { let m = k; while (mid[m + by] && apart(mid[m] as [number, number], mid[k]) < 2) m += by; return mid[m]; }, tips = [[mid[0], far(0, 1)], [mid[mid.length - 1], far(mid.length - 1, -1)]];
     for (let s = 0; s + 1 < mid.length; s++) {
-      const a = mid[s], b = mid[s + 1], reach = g / 2 + 1.2;
+      const a = mid[s], b = mid[s + 1], ruts = g / 2 + 1.2, reach = lived ? ROAD_FAR : ruts;
       const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - reach - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(a[0], b[0]) + reach - x0) / CELL));
       const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(a[1], b[1]) + reach - y0) / CELL));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const q = j * nx + i, d = segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b);
+        if (lived) dRoad[q] = Math.min(dRoad[q], d);   // (the road itself: round at its end)
+        if (d > ruts) continue;
         // (from the middle line's nearest point: its other stretches lie a rut's breadth away too)
         if (d >= dMid[q]) continue;
         // (past the line's own end there is no track, or the pair would curl round it)
         const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL;
-        if (tips.some(([e, f]) => apart([x, y], e) < 2 * reach && (x - e[0]) * (e[0] - f[0]) + (y - e[1]) * (e[1] - f[1]) > 0)) continue;
+        if (lived && tips.some(([e, f]) => apart([x, y], e) < 2 * ruts && (x - e[0]) * (e[0] - f[0]) + (y - e[1]) * (e[1] - f[1]) > 0)) continue;
         // (each peters out over its last strides, so the pair never closes into a loop round the line's end)
         const on = Math.min(1, ...stops.map((e) => smooth(g, g + 5, apart([x, y], e))));
         dMid[q] = d; roadMid[q] = Math.round(Math.min(1, d / (g / 2) / 3) * 255); rutIn[q] = on * (1 - smooth(0.35, 0.85, Math.abs(d - g / 2))); ridge[q] = on * (1 - smooth(...strip, d));
@@ -779,14 +780,15 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(a[1], b[1]) + reach - y0) / CELL));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * nx + i; if (!lawn[q]) { quarry[q] = 1; dRut[q] = Math.min(dRut[q], segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b)); } }
   }
-  const yards = !!old && !GROUND_U.grLand.value, built = new Uint8Array(N); for (const poly of blocks) if (poly.length >= 3) scanFill([poly], x0, y0, nx, ny, (k) => { built[k] = 1; });
-  const dBuilt = yards ? distField(built, nx, ny) : null;
-  const marks = yards ? yardMarks(standing.map((s) => ({ p: s.it.p, x: s.it.x, y: s.it.y, r: s.r, sd: s.sd })), { nx, ny, x0, y0, cell: CELL }, vnoise) : null;
+  const built = new Uint8Array(N); for (const poly of blocks) if (poly.length >= 3) scanFill([poly], x0, y0, nx, ny, (k) => { built[k] = 1; });
+  const dBuilt = lived ? distField(built, nx, ny) : null;
+  const marks = lived ? yardMarks(standing.map((s) => ({ p: s.it.p, x: s.it.x, y: s.it.y, r: s.r, sd: s.sd })), { nx, ny, x0, y0, cell: CELL }, vnoise) : null;
   // among houses a road is as wide as its wagons and grass comes back between the tracks: what was laid as one broad worn square goes, but for where feet
   // and wheels are. And the road keeps a strip of grass between its wheels, in stretches, unless feet cross it there
   if (dBuilt) for (let q = 0; q < N; q++) {
+    if (dBuilt[q] >= 20 && ridge[q] <= 0.02) continue;
     const x = (q % nx) * CELL, y = Math.floor(q / nx) * CELL, n = vnoise(x * 0.16 + 21, y * 0.16 + 5) * 0.7 + vnoise(x * 0.5, y * 0.5 + 9) * 0.3;
-    if (R[q] > 0 && dBuilt[q] < 20) R[q] *= 1 - (1 - smooth(12, 20, dBuilt[q])) * smooth(2, 3, dMid.length ? dMid[q] + (n - 0.5) * 1.6 : 9) * (0.55 + 0.45 * smooth(0.35, 0.5, n));
+    if (R[q] > 0 && dBuilt[q] < 20) R[q] *= 1 - (1 - smooth(12, 20, dBuilt[q])) * smooth(2, 3, dRoad.length ? dRoad[q] + (n - 0.5) * 1.6 : 9) * (0.55 + 0.45 * smooth(0.35, 0.5, n));
     if (ridge[q] > 0.02) R[q] *= 1 - 0.9 * ridge[q] * smooth(0.42, 0.6, vnoise(x * 0.13 + 7, y * 0.13 + 3)) * (1 - 0.5 * old!.worn[q] / 255);
   }
   // a land that has settled (settled.ts): worn where feet really went and rain ran, so the even rings round things give way to it

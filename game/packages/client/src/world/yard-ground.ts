@@ -10,7 +10,7 @@ type Noise = (x: number, y: number) => number;
 const LEAVES: { is: RegExp; mark: 'wet' | 'ash' | 'straw'; reach: number }[] = [
   { is: /draw-well|well-head|stone-trough/, mark: 'wet', reach: 2.6 },
   { is: /cauldron|goblin-kitchen|fire-ring|stump-forge/, mark: 'ash', reach: 1.5 },
-  { is: /dummy|hay-rick|straw-bales|goblin-tent|cage-cart|cover-wagon|handcart/, mark: 'straw', reach: 1.1 },
+  { is: /dummy|hay-rick|straw-bales|goblin-tent|cart\b|cover-wagon/, mark: 'straw', reach: 1.1 },
 ];
 export interface YardMarks { wet: Float32Array; ash: Float32Array; straw: Float32Array }
 /** The marks of what stands there, 0 to 1 a cell, their edges wandering. */
@@ -28,21 +28,6 @@ export function yardMarks(things: readonly { p: string; x: number; y: number; r:
   }
   return out;
 }
-/** Small flowers in the grass along the houses' walls, a kind to a clump, none where feet go. Writes how thick (FL) and which (FI, a place in `used`). */
-export function wallFlowers(g: { nx: number; ny: number; x0: number; y0: number; cell: number; worn: Uint8Array; blocks: readonly number[][][]; FL: Float32Array; FI: Uint8Array; used: string[] }, vnoise: Noise): void {
-  const kinds = ['white', 'yellow', 'lavender'].map((n) => { let i = g.used.indexOf(n); if (i < 0 && g.used.length < 8) i = g.used.push(n) - 1; return i; }).filter((i) => i >= 0);
-  if (!kinds.length) return;
-  for (const poly of g.blocks) for (let k = 0; poly.length >= 3 && k < poly.length; k++) {
-    const [ax, ay] = poly[k], [bx, by] = poly[(k + 1) % poly.length], l = Math.hypot(bx - ax, by - ay);
-    for (let t = 0; t <= l; t += g.cell / 2) for (let o = -4; o <= 4; o++) {   // (the wall's inside is no lawn: nothing shows there)
-      const x = ax + ((bx - ax) * t + (by - ay) * o * 0.4) / l, y = ay + ((by - ay) * t - (bx - ax) * o * 0.4) / l;
-      const i = Math.floor((x - g.x0) / g.cell), j = Math.floor((y - g.y0) / g.cell); if (i < 0 || j < 0 || i >= g.nx || j >= g.ny) continue;
-      const q = j * g.nx + i, v = Math.min(1, Math.max(0, (vnoise(x * 0.5 + 60, y * 0.5) - 0.3) * 6)) * (1 - Math.abs(o) / 12) * (1 - Math.min(1, g.worn[q] / 120));
-      if (v > g.FL[q]) { g.FL[q] = v; g.FI[q] = kinds[Math.floor(vnoise(x * 0.23, y * 0.23 + 8) * 2.99) % kinds.length]; }
-    }
-  }
-}
-
 /**
  * GLSL. ydMid: how far p is from the middle of the nearest country road, 1 on its wheel ruts (0 its middle; 3 none near).
  * yardGround: the earth and grass c at p with the marks on it. bare: how much of it is earth; rut: how deep in one the
@@ -59,7 +44,7 @@ vec2 ydStraw(vec2 p, float dens) {
     for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
       vec2 c = i + vec2(float(dx), float(dy)); float s = float(k) * 13.0; if (lwH(c + 61.0 + s) > dens) continue;
       float an = lwH(c + 63.0 + s) * 3.1416; vec2 d = o - (c + 0.15 + 0.7 * lwH2(c + 65.0 + s)) * C, a = vec2(cos(an), sin(an));
-      float l = abs(dot(d, a)) / 0.17, w = abs(dot(d, vec2(-a.y, a.x)) + 0.02 * l * l) / 0.016, on = (1.0 - smoothstep(0.7, 1.0, l)) * (1.0 - smoothstep(0.6, 1.3, w));
+      float l = abs(dot(d, a)) / 0.14, w = abs(dot(d, vec2(-a.y, a.x)) + 0.02 * l * l) / 0.016, on = (1.0 - smoothstep(0.7, 1.0, l)) * (1.0 - smoothstep(0.6, 1.3, w));
       if (on > 0.0) acc = vec2(mix(acc.x, 0.75 + 0.5 * lwH(c + 67.0 + s), on), max(acc.y, on));
     }
   }
@@ -75,13 +60,13 @@ vec3 yardGround(vec3 c, vec2 p, vec4 yd, float straw, float bare, float rut, flo
   // wet earth at the foot of a well, and the puddles: there, in the ruts, and wherever a road is low and damp
   float wet = smoothstep(0.1, 0.75, yd.b + (fray - 0.5) * 0.5) * bare;
   c *= mix(vec3(1.0), vec3(0.5, 0.44, 0.4), wet);
-  float broad = smoothstep(0.12, 0.5, rut) * (1.0 - smoothstep(0.12, 0.42, abs(mid - 1.0))) * bare;   // (water spreads past the track that holds it)
+  float broad = smoothstep(0.12, 0.5, rut) * (1.0 - smoothstep(0.12, 0.42, abs(mid - 1.0))) * bare * smoothstep(0.26, 0.46, lwN(p * 0.4 + 31.0));   // (water spreads past the track that holds it, in short pools)
   float low = max(broad * (0.36 + 0.5 * dn), max(yd.b * 0.66, (0.4 * dn + 0.5 * bend) * (1.0 - smoothstep(1.6, 2.6, mid)))) + (lwN(p * 0.32 + 6.0) - 0.5) * 1.0 + (lwN(p * 1.3 + 9.0) - 0.5) * 0.12;
   float pool = smoothstep(0.8, 0.86, low) * smoothstep(0.35, 0.7, bare), rim = smoothstep(0.62, 0.8, low) * bare;
   c = mix(c, c * vec3(0.42, 0.38, 0.36), rim);
   float sky = lwN(p * vec2(0.5, 1.9) + 23.0) * 0.65 + lwN(p * vec2(1.4, 4.4)) * 0.35;
-  c = mix(c, mix(vec3(0.016, 0.026, 0.04), vec3(0.06, 0.1, 0.15), smoothstep(0.32, 0.72, sky)), pool);
-  c = mix(c, vec3(0.12, 0.17, 0.22), 0.5 * pool * (1.0 - smoothstep(0.86, 0.9, low)));   // (the bright line of its edge)
+  c = mix(c, mix(vec3(0.022, 0.028, 0.034), vec3(0.085, 0.115, 0.14), smoothstep(0.32, 0.72, sky)), pool);
+  c = mix(c, vec3(0.11, 0.14, 0.165), 0.3 * pool * (1.0 - smoothstep(0.86, 0.9, low)));   // (the bright line of its edge)
   // ash and cinders round a fire
   float ash = smoothstep(0.12, 0.6, yd.a + (fray - 0.5) * 0.45);
   if (ash > 0.01) {
@@ -90,8 +75,9 @@ vec3 yardGround(vec3 c, vec2 p, vec4 yd, float straw, float bare, float rut, flo
     c = mix(c * cin.x, vec3(0.045, 0.04, 0.042) * (0.6 + cin.z), cin.y);
   }
   if (straw > 0.02) {
-    vec2 st = ydStraw(p, 0.75 * smoothstep(0.0, 0.7, straw));
-    c = mix(c, vec3(0.62, 0.45, 0.17) * st.x, 0.9 * st.y);
+    vec2 st = ydStraw(p, smoothstep(0.0, 0.8, straw + (fray - 0.5) * 0.4));
+    c = mix(c, vec3(0.3, 0.21, 0.085) * (0.7 + 0.6 * fray), 0.75 * smoothstep(0.3, 0.75, straw + (fray - 0.5) * 0.5));   // (a trodden bed of it close in)
+    c = mix(c, vec3(0.5, 0.36, 0.14) * st.x, 0.85 * st.y);
   }
   return c;
 }

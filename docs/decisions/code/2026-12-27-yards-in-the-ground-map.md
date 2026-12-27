@@ -15,4 +15,6 @@ topic: Content pipeline
 
 **Flowers at walls are wild plants.** Painted flowers in the lawn were too small to see from the game's camera, so daisies, buttercups, harebells and nettles stand there as cards from the [wild plants'](2026-12-27-wild-plants.md) sheet, in runs, within 1.7 u of a house and never on a path.
 
-**Limits.** A land settled before this keeps its old, broad paths until `settle.mjs` runs on it again. A camp's burning fire is placed by the room and not the scene, so its ash is drawn with it (`view3d/campfire.ts`).
+**Less bare ground as such.** `weathering.json` also lets grass come back sooner in the old wood, the dark towns and the goblins' camps (`barren`), or their yards stayed brown between the tracks.
+
+**Limits.** A land settled before this keeps its old, broad paths until `settle.mjs` runs on it again. A camp's burning fire is placed by the room and not the scene, so its ash is drawn with it (`view3d/campfire.ts`), in every land.

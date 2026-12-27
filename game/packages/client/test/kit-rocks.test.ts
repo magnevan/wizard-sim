@@ -53,6 +53,17 @@ describe('each land\'s own rock', () => {
     setLand('chalk'); expect(rockMat()).not.toBe(pass);
     expect(rockGeometry([{ x: 0, y: 0, h: 0, r: 1, seed: 3 }], 'ledge', (m) => m)).not.toBeNull();   // (chalk has no ledges: blocks stand in)
   });
+  it('fills the ground a boulder takes up, whichever its shape, so nobody is stopped by nothing', () => {
+    for (const land of ['pass', 'chalk']) {
+      setLand(land);
+      for (let k = 0; k < 12; k++) {
+        const g = cragGeometry(k * 0.61, 3.6, 3.6, 1.9)!;
+        g.computeBoundingBox();
+        const { min, max } = g.boundingBox!;
+        expect(max.x - min.x).toBeGreaterThan(3); expect(max.z - min.z).toBeGreaterThan(3);
+      }
+    }
+  });
   it('breaks out of a chalk step only where the step can be seen, clear of its loose ends, with the drop on its right', () => {
     const run = (oy: number): BankRun => ({ h: 1.2, pts: Array.from({ length: 41 }, (_, i) => ({ x: i, y: 0, ox: 0, oy, drop: 1.2 })) });
     expect(chalkSteps([run(-1)], () => 1, (m) => m)).toEqual({ walls: [], broken: [] });

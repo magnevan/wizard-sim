@@ -13,6 +13,7 @@ topic: 3D view
 - **The rock keeps its painted colour** (`inLandRock`'s `paint`). The chalk recolouring every other stone gets there turns it grey.
 - **No single big flints on a cliff** (`fit_rocks.py unpitted`). One crag has a few, each in a pit, and drawn several times as large they looked like windows.
 - **No grass hangs over the low steps' brim.** It takes the ground's colour, and where that is bare chalk it was a pale jagged fringe.
+- **A lone crag is as deep as the ground it takes up** (`CRAG.fill`, on the pass too). A body is stopped by all of that ground, and in front of a thin stone it met an invisible wall.
 - **One picture for all rocks cut from one Meshy sheet.** They share it already, so it is laid on the sheet once, twice as wide, not four times.
 
 The bare scarps drawn before (`scarpMeshes`) are what is left where the rock hasn't loaded.

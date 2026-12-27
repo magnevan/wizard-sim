@@ -56,8 +56,8 @@ export function rockGeometry(stones: readonly Scree[], kind: RockKind, yOf: (m: 
   return g;
 }
 
-/** A crag's height against its painted shape's (least and most), and how much of it is in the ground. */
-const CRAG = { tall: [0.8, 1.2], sink: 0.1 };
+/** A crag's height against its painted shape's (least and most), how much of it is in the ground, and how much of its ground's depth it fills at least. */
+const CRAG = { tall: [0.8, 1.2], sink: 0.1, fill: 0.92 };
 /** A crag that stands alone, `w` by `d` u and about `H` tall, on its own middle, its beds lying as all the pass's do; null while the shapes aren't in. */
 export function cragGeometry(seed: number, w: number, d: number, H: number): THREE.BufferGeometry | null {
   const all = here()?.sets.crag;
@@ -67,7 +67,8 @@ export function cragGeometry(seed: number, w: number, d: number, H: number): THR
   g.setAttribute('position', new THREE.Float32BufferAttribute(r.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(r.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(r.uv, 2));
   g.setIndex(r.idx); g.computeBoundingBox();
   const long = Math.max(w, d * 0.8), tall = Math.min(CRAG.tall[1], Math.max(CRAG.tall[0], (H * (0.75 + 0.3 * hash(seed, 7))) / (g.boundingBox!.max.y * long)));
-  g.scale(long, long * tall, long); g.translate(0, -CRAG.sink * g.boundingBox!.max.y, 0);   // (its box is scaled with it)
+  // (as deep as the ground it takes up: a body is stopped by all of that, and in front of a thin stone it met nothing)
+  g.scale(long, long * tall, Math.max(long, (CRAG.fill * d) / (g.boundingBox!.max.z - g.boundingBox!.min.z))); g.translate(0, -CRAG.sink * g.boundingBox!.max.y, 0);   // (its box is scaled with it)
   return g.rotateY(LAY.grain[0] + (hash(seed, 11) - 0.5) * 2 * LAY.grain[1]);
 }
 

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, createWorld, loadRoom, spawnEnemy, step, type World } from '../src';
+import { AI, ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, createWorld, loadRoom, spawnEnemy, step, type World } from '../src';
 
 /** The foes room, or the sanctum where nobody hunts, with a wizard in the middle and only these enemies. */
 function field(room: 'foes' | 'sanctum', arch: number, spots: readonly (readonly [number, number])[]): World {
@@ -62,11 +62,21 @@ describe('running from enemies', () => {
     const met = (room: 'foes' | 'sanctum', arch: number, off: number, waits: number): boolean => {
       const w = field(room, arch, [[-off, 0]]);
       let hit = false;
-      w.bodies.aiT[MAX_SEATS] = waits;
+      w.bodies.aiT[MAX_SEATS] = waits; w.bodies.target[MAX_SEATS] = 0;
       go(w, 0, 80, () => { hit ||= w.events.some((e) => e.kind === 'hit' && e.who === 0); });
       return hit;
     };
     expect([met('foes', ARCH.skeleton, 4, 300), met('foes', ARCH.grabber, 3.5, 60), met('sanctum', ARCH.skeleton, 4, 300), met('sanctum', ARCH.grabber, 3.5, 60)]).toEqual([true, true, false, false]);
+  });
+
+  it('skeletons who have stood about for long don\'t all leap at once', () => {
+    const w = field('foes', ARCH.skeleton, ring(6, 5)), b = w.bodies, leapt = new Map<number, number>();
+    for (let i = MAX_SEATS; i < MAX_SEATS + 6; i++) b.aiT[i] = 1200;
+    let t = 0;
+    go(w, 0, 150, () => { t++; for (let i = MAX_SEATS; i < MAX_SEATS + 6; i++) if (b.ai[i] === AI.dash && !leapt.has(i)) leapt.set(i, t); }, 0);
+    const at = [...leapt.values()];
+    expect(at.length).toBeGreaterThan(1);
+    expect(Math.max(...at.map((x) => at.filter((y) => Math.abs(x - y) < 6).length))).toBeLessThan(4);
   });
 
   it('a wizard goes round a body, not through a ring of them', () => {

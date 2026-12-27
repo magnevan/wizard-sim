@@ -61,6 +61,8 @@ function markCharge(w: World, i: number, x: number, y: number): void {
 }
 const COVER_DIST = 2.2;
 const EDGE_MARGIN = 1.7;
+/** How fast a grabber pulls whoever it has caught to its side, u/s. */
+const PULL = 11;
 
 /** How far an archer's arrow flies, u: further only where its mode lets it shoot from further (EnemyRules.shotRange). */
 const BOLT_REACH = 15;
@@ -263,6 +265,7 @@ export function tickEnemies(w: World): void {
     let spot = t >= 0 ? aimSpot(w, i, t) : null;
     if (t >= 0 && !spot) { t = nearestPrey(w, i); spot = t >= 0 ? aimSpot(w, i, t) : null; }
     if (!spot) { if (b.ai[i] === AI.windup) setAi(w, i, AI.approach); t = -1; }
+    if (t >= 0 && b.target[i] < 0 && a.charge?.leaps && b.ai[i] === AI.approach) b.aiT[i] = T(a.charge.rest); // however long they stood about, they don't all leap at once
     b.target[i] = t;
     if (t < 0) {
       const post = ally ? modeRules?.allyPost?.(w, i) : undefined;
@@ -684,7 +687,9 @@ function grab(w: World, i: number): void {
   const dx = toX ? Math.sign(ex - b.x[i]) : 0, dy = toX ? 0 : Math.sign(ey - b.y[i]);
   const atEdge = toX ? Math.abs(ex - b.x[i]) < 0.3 : Math.abs(ey - b.y[i]) < 0.3;
   if (!atEdge) { b.vx[i] = dx * g.dragSpeed; b.vy[i] = dy * g.dragSpeed; }
-  b.x[t] = b.x[i] - dx * (b.r[i] + b.r[t] + 0.05); b.y[t] = b.y[i] - dy * (b.r[i] + b.r[t] + 0.05);
+  // (pulled in behind it, not there at once)
+  const hx = b.x[i] - dx * (b.r[i] + b.r[t] + 0.05) - b.x[t], hy = b.y[i] - dy * (b.r[i] + b.r[t] + 0.05) - b.y[t], k = Math.min(1, PULL / 60 / (len(hx, hy) || 1));
+  b.x[t] += hx * k; b.y[t] += hy * k;
   b.vx[t] = b.vy[t] = 0;
   if (b.aiT[i] >= T(g.hold)) {
     strike(w, i, t, a.damage * b.dmgMult[i], a.knockback, dx || dy ? dx : 1, dy); // thrown toward the edge (east if exactly on it)

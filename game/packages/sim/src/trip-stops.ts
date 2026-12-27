@@ -257,7 +257,7 @@ export const STOPS: readonly Stop[] = [
       ['brawl-2', ARCH.swarmer, 0], ['brawl-5', ARCH.grabber, 0, ROUND_YOU],
       ['brawl-0', ARCH.brute, 1, WORKS], ['brawl-1', ARCH.swarmer, 1, WORKS],
     ],
-    or: [[[1, ARCH.firepot]], [[3, ARCH.firepot], [1, ARCH.caster]]],
+    or: [[[0, ARCH.firepot]], [[3, ARCH.firepot], [0, ARCH.caster]]],
     more: [['brawl-1', ARCH.brute, 1, WORKS], ['brawl-4', ARCH.caster, 0], ['brawl-3', ARCH.swarmer, 0, ROUND_YOU]],
   },
   {
@@ -279,7 +279,7 @@ export const STOPS: readonly Stop[] = [
       ['laststand-0', ARCH.shaman, 0, 0, EL.life], ['laststand-1', ARCH.shieldbearer, 0], ['laststand-2', ARCH.shieldbearer, 0], ['laststand-3', ARCH.grabber, 0, ROUND_YOU], ['laststand-4', ARCH.caster, 0], ['laststand-5', ARCH.swarmer, 0],
       ...rising('laststand', 5, 1),
     ],
-    or: [[[4, ARCH.boltcart]], [[1, ARCH.wheeler], [3, ARCH.drummer]], [[4, ARCH.beekeeper]]],
+    or: [[[4, ARCH.boltcart]], [[1, ARCH.wheeler], [5, ARCH.drummer]], [[4, ARCH.beekeeper]]],
     more: [['laststand-6', ARCH.swarmer, 0], ['laststand-grave-5', ARCH.skeleton, 1]],
   },
   {
@@ -424,7 +424,7 @@ export function castFor(room: string, has: (marker: string) => boolean = () => f
 /** Crews a game master can have wait by the road: laid in a ring round one of the road's own `way-<n>` markers. Their order is their number in a move. */
 export const CREWS: readonly Stop[] = [
   { id: 'scouts', name: 'Two goblins and a thrower', at: '', crews: [{ sees: 11 }], who: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.caster, 0]], more: [['', ARCH.swarmer, 0]] },
-  { id: 'pack', name: 'A pack of goblins', at: '', crews: [{ sees: 10 }], who: [['', ARCH.grabber, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]] },
+  { id: 'pack', name: 'A pack of goblins', at: '', crews: [{ sees: 10 }], who: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.grabber, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]] },
   { id: 'shields', name: 'A shield wall with throwers behind', at: '', crews: [{ sees: 11 }], who: [['', ARCH.shieldbearer, 0], ['', ARCH.shieldbearer, 0], ['', ARCH.caster, 0], ['', ARCH.caster, 0]], more: [['', ARCH.shieldbearer, 0]] },
   { id: 'brute', name: 'A brute and two goblins', at: '', crews: [{ sees: 11 }], who: [['', ARCH.brute, 0], ['', ARCH.grabber, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.swarmer, 0], ['', ARCH.caster, 0]] },
   { id: 'grabbers', name: 'Two grabbers and two goblins', at: '', crews: [{ sees: 9 }], who: [['', ARCH.grabber, 0], ['', ARCH.grabber, 0], ['', ARCH.swarmer, 0], ['', ARCH.swarmer, 0]], more: [['', ARCH.grabber, 0]] },

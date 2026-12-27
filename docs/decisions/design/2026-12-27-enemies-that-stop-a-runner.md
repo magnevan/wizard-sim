@@ -10,8 +10,9 @@ topic: Enemies
 - **Who has swung goes on after you** at its full run when you are out of its reach (`HUNT.after`), where it used to crawl for almost a second.
 - **Goblins, skeletons, cultists and grabbers catch up faster** (`HUNT.run`). Up close they still walk, and the big ones still run slower than you.
 - **Skeletons leap.** From a few steps off a skeleton crouches and leaps at where you are going (`charge` with `leaps` in `archetypes.ts`). There is no mark on the ground, as for every small enemy. Each waits its own time between two, so a group doesn't leap as one.
-- **Nearly every goblin group on the roads has a grabber from the start**, in place of an ordinary goblin, and so have most of the crews a game master can send. A party that keeps losing at a stop meets the grabber no more: grabbers are among those who stay at home.
+- **Most goblin groups on the roads have a grabber from the start**, in place of an ordinary goblin, and so have most of the crews a game master can send. A party that keeps losing at a stop meets fewer enemies there, and grabbers are among those who may stay at home.
 - **Grabbers and chargers aim ahead** of a walker (`HUNT.lead`), as archers do. A turn beats them. A grabber, and a skeleton about to leap, also keep running while they get ready: a grabber who stood still for it could only catch somebody already beside him.
+- **Whoever is caught is pulled in** over a tenth of a second, in every mode, where they used to be at the grabber's other side at once.
 
 So each family has its own way to stop you: goblins grab, the dead leap, the cult's bruisers charge.
 

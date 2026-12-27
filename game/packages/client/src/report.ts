@@ -1,5 +1,5 @@
 /**
- * The report box: F8, and F9 where there are no pins (a build, or a generated land; lazy-panels.ts ReportSlot), or the Esc menu's "Report a problem".
+ * The report box: F9 (lazy-panels.ts ReportSlot), or the Esc menu's "Report a problem".
  * A box opens over the game with the frame as it was; the player writes a line and Enter closes it and sends the line
  * with the match log (report-send.ts) while play goes on (report-outbox.ts); they can read what goes first and leave
  * the picture out. "Save a copy" keeps the same file; "GitHub
@@ -10,7 +10,7 @@ import { BUILD_COMMIT, SIM_BUILD } from './build-id';
 import type { MatchLogFile } from './match-log';
 import { Outbox } from './report-outbox';
 import { css, el, saveReport } from './report-parts';
-import { makeReport, newReportId, reportText, reportUrl, type About, type ReportFile } from './report-send';
+import { makeReport, newReportId, reportText, reportUrl, standing, type About, type ReportFile } from './report-send';
 
 const REPO = 'https://github.com/magnevan/wizard-sim';
 
@@ -72,7 +72,7 @@ export class ReportBox {
   }
 
   /**
-   * A key pressed while the box is open, other than its own. The window listeners that call it, and catch F8, are
+   * A key pressed while the box is open, other than its own. The window listeners that call it, and catch F9, are
    * lazy-panels.ts ReportSlot's, registered at boot before the menu's.
    */
   key(e: KeyboardEvent): void {
@@ -173,6 +173,7 @@ export class ReportBox {
       ...(rest.length ? [rest.join('\n').trim(), ''] : first.length > 120 ? [first, ''] : []),
       '---',
       `**Where:** ${w.name} (\`#${w.id}\`)${cp ? `, checkpoint \`${cp}\` (\`?at=${cp}\`)` : ''}`,
+      `**Standing at:** ${standing(t.about) ?? 'not known'}`,
       `**Build:** commit \`${BUILD_COMMIT}\` · sim \`${SIM_BUILD}\` · ${page}`,
       `**Filed:** ${new Date().toISOString().slice(0, 10)}, from the game, as ${t.id}`,
       '',

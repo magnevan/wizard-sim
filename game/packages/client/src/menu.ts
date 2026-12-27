@@ -41,7 +41,7 @@ export interface MenuHost {
   onToggle(open: boolean): void;
   /** A click for moving, choosing or changing something in the menu. */
   uiSound?(kind: 'move' | 'select' | 'adjust' | 'rebind-pick' | 'rebind-hover' | 'rebind-swap' | 'rebind-reset'): void;
-  /** Open the F8 report box (report.ts); absent headless. */
+  /** Open the F9 report box (report.ts); absent headless. */
   report?(): void;
 }
 
@@ -88,11 +88,8 @@ const CONTROLS: [string, string][] = [
   ['F1', 'What your runes do (Shift+F1: numbers)'],
   ['F2 F3 F4', 'Tuning, tools, stats panels'],
   ['F7', 'Frame profiler (where the time goes)'],
-  ...(import.meta.env.DEV ? [
-    ['F8', 'Report a problem'],
-    ['F9', 'Pins: note what you see here, for Claude (dev server); a report on generated lands'],
-    ['F10', 'Game master, on a trip (dev server)'],
-  ] satisfies [string, string][] : [['F9 or F8', 'Report a problem']] satisfies [string, string][]),
+  ['F9', 'Report a problem'],
+  ...(import.meta.env.DEV ? [['F10', 'Game master, on a trip (dev server)']] satisfies [string, string][] : []),
   ['F10', 'Grey walk: next walk on the route line (Shift: hide)'],
   ['Hold Alt', 'Inspect what is under the cursor'],
 ];
@@ -305,7 +302,7 @@ export class EscMenu {
         { text: 'Esc, Start or Enter on Resume to go back.', col: COL.dim },
         ...(this.host.report ? [
           { text: '', col: COL.sub },
-          { item: { label: `Report a problem  (${import.meta.env.DEV ? 'F8' : 'F9'})`, blurb: 'Write a line about what you saw. It goes with a recording of the match, so we can play it again.', enabled: true, act: () => this.host.report!() } },
+          { item: { label: 'Report a problem  (F9)', blurb: 'Write a line about what you saw. It goes with a recording of the match, so we can play it again.', enabled: true, act: () => this.host.report!() } },
         ] : []),
       ];
     }

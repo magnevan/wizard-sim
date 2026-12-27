@@ -5,6 +5,8 @@ topic: Content pipeline
 ---
 # Review pins in the game are the map editor's pins, and Go starts the room at a point
 
+**Since 2026-12-27** the game has no pins panel: F9 is the report ([record](../design/2026-12-27-one-way-to-report.md)). The map editor's pins and `here:` starts below still hold.
+
 **Context.** The user asked (2026-12-14) to press a button while walking a place, leave a note at the current view, and read and answer review agents' notes the same way. The map editor already has pins: notes anchored to a scene, with a thread, an author and a status, kept in `tools/kit/scenes/<scene>.pins.json` by its server, and `tools/map-editor/hook.mjs` brings new ones into Claude's next prompt. Agents add them with `cli.mjs`.
 
 **Decision.**

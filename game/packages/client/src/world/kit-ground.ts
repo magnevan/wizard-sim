@@ -738,7 +738,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     GROUND_U.grFlwPal.value[i].set((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
   });
   // a country road's ruts in the lawn: how deep in one each cell is (B), and the grassy ridge between them (A, 1 where there is none)
-  const country = instances.filter((it) => it.p === 'ground.rut' && it.lawn && it.pts), rutIn = new Float32Array(N), ridge = new Float32Array(N), dMid = new Float32Array(country.length ? N : 0).fill(1e6), dRoad = dMid.slice(), lived = !!old && !GROUND_U.grLand.value, ROAD_FAR = 4.5, roadMid = new Uint8Array(N).fill(255);
+  const country = instances.filter((it) => it.p === 'ground.rut' && it.lawn && it.pts), rutIn = new Float32Array(N), ridge = new Float32Array(N), dMid = new Float32Array(country.length ? N : 0).fill(1e6), dRoad = dMid.slice(), lived = !!old && !GROUND_U.grLand.value, chalky = !!old && GROUND_U.grLand.value === 1, ROAD_FAR = 4.5, roadMid = new Uint8Array(N).fill(255);
   GROUND_U.grCountry.value = country.length ? 1 : 0; MOOD.drift = country.length ? 0.15 : 1;
   const ends = country.map((it) => [it.pts![0], it.pts![it.pts!.length - 1]]), apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   // (which way each end points, off the line)
@@ -769,9 +769,9 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
         if (d > ruts) continue;
         // (past the line's own end there is no track, or the pair would curl round it)
         const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL;
-        if (lived && tips.some(([e, f]) => apart([x, y], e) < 2 * ruts && (x - e[0]) * (e[0] - f[0]) + (y - e[1]) * (e[1] - f[1]) > 0)) continue;
+        if ((lived || chalky) && tips.some(([e, f]) => apart([x, y], e) < 2 * ruts && (x - e[0]) * (e[0] - f[0]) + (y - e[1]) * (e[1] - f[1]) > 0)) continue;
         // (each peters out over its last strides, so the pair never closes into a loop round the line's end)
-        const on = Math.min(1, ...stops.map((e) => smooth(1.5, 6, apart([x, y], e))));
+        const on = Math.min(1, ...stops.map((e) => smooth(...(chalky ? [2, 17] : [1.5, 6]) as [number, number], apart([x, y], e))));   // (on pale chalk a short fade reads as the shadow of a pole)
         // (from the middle line's nearest point: its other stretches lie a rut's breadth away too. One that has petered out gives way, or a side road rubs out the ruts of the road it joins)
         const claim = d + (1 - on) * ruts;
         if (claim >= dMid[q]) continue;
@@ -800,7 +800,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   }
   const built = new Uint8Array(N); for (const poly of blocks) if (poly.length >= 3) scanFill([poly], x0, y0, nx, ny, (k) => { built[k] = 1; });
   const dBuilt = lived ? distField(built, nx, ny) : null;
-  const marks = lived ? yardMarks(standing.map((s) => ({ p: s.it.p, x: s.it.x, y: s.it.y, r: s.r, sd: s.sd })), { nx, ny, x0, y0, cell: CELL }, vnoise) : null;
+  const marks = lived || chalky ? yardMarks(standing.map((s) => ({ p: s.it.p, x: s.it.x, y: s.it.y, r: s.r, sd: s.sd })), { nx, ny, x0, y0, cell: CELL }, vnoise) : null;
   // among houses a road is as wide as its wagons and grass comes back between the tracks: what was laid as one broad worn square goes, but for where feet
   // and wheels are. And the road keeps a strip of grass between its wheels, in stretches, unless feet cross it there
   if (dBuilt) for (let q = 0; q < N; q++) {
@@ -1447,7 +1447,8 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   vec2 rutP = grBn > 3.5 ? p + 2.2 * (vec2(lwN(p * 0.11 + 81.0), lwN(p * 0.11 + 27.0)) - 0.5) + 0.7 * (vec2(lwN(p * 0.4 + 14.0), lwN(p * 0.4 + 62.0)) - 0.5) : p;
   vec2 rut = grCountry > 0.5 && grOn > 0.5 ? grBand(rutP, 2.0).ba : vec2(0.0, 1.0);   // (settled: the ruts wander, as wheels do)
   wn -= (1.0 - rut.y) * (1.0 - rut.x) * (grBn > 3.5 && grLand > 0.5 && grLand < 1.5 ? (0.55 + 0.75 * lwN(p * 0.19 + 61.0)) * (0.62 + 0.45 * lwN(p * 1.3 + 7.0) + 0.45 * lwN(p * 4.3 + 3.0)) : (0.45 + 0.8 * lwN(p * 0.35 + 61.0)) * (grBn > 3.5 ? 0.35 : 1.0));   // (settled: hardly any, its feet and wheels keep the middle bare too; on chalk turf holds a wide strip, frayed: land-look.ts turfStrip)
-  float bare = smoothstep(0.36, 0.7, wn), fringe = smoothstep(0.08, 0.36, wn) * (1.0 - bare);
+  bool chalk = grBn > 3.5 && grLand > 0.5 && grLand < 1.5;
+  float bare = chalk ? chalkBare(p, wn) : smoothstep(0.36, 0.7, wn), fringe = smoothstep(0.08, 0.36, wn) * (1.0 - bare);
   // trampled, not painted: small islands of grass holding on inside worn ground (the soil is added after)
   float isl = smoothstep(0.64, 0.78, lwN(p * 2.4 + 17.0) * 0.7 + lwN(p * 6.0) * 0.3);
   if (grBn > 3.5) isl = 0.0;   // (settled: only the simulation says where the ground is worn, dry or trodden: no painted islands, molehills, dry spots or packed middles of paths)
@@ -1553,7 +1554,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   earth = landEarth(earth, p, rut.x, 1.0 - smoothstep(0.55, 1.0, wn));
   c = mix(c, earth, bare);   // (a grass card standing on bare ground stays grass: a tuft holding on)
   if (grTuftOn > 0.5 && pathy > 0.01 && grLand < 1.5) {   // (on the pass the mats' own blades make the edge)
-    float edgeBand = pathy * (1.0 - smoothstep(0.5, 0.9, wn));
+    float edgeBand = pathy * (1.0 - (chalk ? smoothstep(0.42, 0.56, wn) : smoothstep(0.5, 0.9, wn)));   // (no tufts out on a chalk yard: they made it noisy)
     vec2 bt = grBomb(p, 0.42, 3.0, 1.0, 0.62, edgeBand * 0.85, 29.0, pu);
     c = mix(c, grassC * mix(0.78, 1.32, bt.x), bt.y);
   }
@@ -1610,6 +1611,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   c = landGrass(c, p, 0.0, lg);
   #else
   c = landGrass(c, p, grLand > 1.5 ? smoothstep(0.80, 1.0, wn) : bare, lg);   // (the pass's straw mats lie on trodden yards too, not on what is walked every day)
+  if (chalk) { vec4 yd = grBand(p, 4.0); yd.g = grBand(rutP, 4.0).g; c = chalkYard(c, p, yd, bare, rut.x, wn, s.r); }
   if (grLand > 0.5 && grBn > 3.5) {
     // (a land of its own has no mud, moss or fallen leaves to speak of: of how it settled it shows the rise and fall, and the lip where the turf breaks off)
     float bend = grSettledAt(p + vec2(0.8, 0.0)).x - grSettledAt(p - vec2(0.8, 0.0)).x + grSettledAt(p + vec2(0.0, 0.8)).y - grSettledAt(p - vec2(0.0, 0.8)).y;

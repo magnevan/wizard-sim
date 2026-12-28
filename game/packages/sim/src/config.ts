@@ -902,6 +902,23 @@ export const ARMS = {
 };
 
 /**
+ * The share of the damage each guard stops just by being carried, raised or not, from every side (0.25 = a quarter less; negative =
+ * a weakness, that much more). Mixed-in elements and wards add to it as resistance points (guards.ts rowAt). An
+ * unmixed guard cuts blows and shots by a tenth at most this way: stopping them takes raising it. why: design/2026-12-28-the-bulwark-protects-when-raised
+ */
+export const GUARD_STOPS = {
+  bulwark: { physical: 0.1 },
+  mirror: { physical: 0.1 },
+  ember: { fire: 0.75, cold: 0.5 },
+  rime: { physical: 0.1, fire: -0.25, cold: 0.75 },
+  spark: { physical: -0.25, lightning: 0.75 },
+  tide: { fire: 0.5, cold: -0.25, lightning: -0.5 },
+  prism: { arcane: 0.5 },
+  leaf: { fire: -0.25, arcane: 0.5 },
+  spike: { physical: 0.1, fire: -0.25, cold: 0.5 },
+};
+
+/**
  * How far a spell of n runes reaches, from its reach at one: the ground it covers grows with the runes (two cover twice
  * as much, five five times), so the reach grows with their square root.
  */

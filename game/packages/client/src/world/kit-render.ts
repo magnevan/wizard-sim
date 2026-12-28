@@ -13,6 +13,7 @@ import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, c
 import { BEDS, packing, PACKED, type Stood, cragGeometry, cragWall, loadRocks, looseMat, setCountry, rockGeometry, rockMat } from './kit-rocks';
 import { screeGeometry } from './kit-scree';
 import { KERB, kerbs } from './kit-kerb';
+import { turfStones } from './turf-stones';
 import * as THREE from 'three';
 import { modelLoader } from './gltf';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
@@ -1542,7 +1543,7 @@ const LAWN_ROCK = { ...SCREE_ROCK, tile: 6, lift: 1.25, warm: [1.12, 1.08, 1.0],
 const KERB_ROCK = { ...LAWN_ROCK, tile: 5, lift: 0.66, warm: [1, 1, 1], grey: 0.85, moss: [0.1, 0.15, 0.06], mossK: 0.6 };
 /** A rockslide's stones (rockslide): the cliff's own rock, freshly broken, so hardly any moss. */
 const SLIDE_ROCK = { ...SCREE_ROCK, tile: 9, lift: 1.25, mossK: 0.12 };
-let riverMat: THREE.MeshStandardMaterial | null = null, lawnRockMat: THREE.MeshStandardMaterial | null = null, townKerbMat: THREE.MeshStandardMaterial | null = null, slideMat: THREE.MeshStandardMaterial | null = null;
+let riverMat: THREE.MeshStandardMaterial | null = null, lawnRockMat: THREE.MeshStandardMaterial | null = null, townKerbMat: THREE.MeshStandardMaterial | null = null, flintMat: THREE.MeshStandardMaterial | null = null, slideMat: THREE.MeshStandardMaterial | null = null;
 /** A land's bared rock along its low steps, and the blocks broken from it: no moss, and no undercut's cool shade. */
 const SCARP_ROCK = { ...SCREE_ROCK, tile: 5, lift: 1.2, mossK: 0, warm: [1, 1, 1] };
 let scarpMat: THREE.MeshStandardMaterial | null = null;
@@ -1915,6 +1916,25 @@ function townKerbs(data: KitData, placed: readonly [Inst, THREE.Object3D][], yOf
   townKerbMat ??= brokenRock(KERB_ROCK);
   if (!townKerbMat) return [];
   return [...tiles.values()].map((parts) => { const m = new THREE.Mesh(mergeGeometries(parts)!, townKerbMat!); m.name = 'town-kerb'; m.castShadow = m.receiveShadow = true; m.raycast = () => undefined; return m; });
+}
+/** A small stone, half as long as x, y and z say. */
+const pebble = (h: () => number, x: number, y: number, z: number): THREE.BufferGeometry => {
+  const g = new ConvexGeometry(Array.from({ length: 26 }, (_, i) => { const u = 1 - (2 * (i + 0.5)) / 26, a = i * 2.4 + h() * 0.9, r = Math.sqrt(1 - u * u), s = 0.9 + 0.16 * h(); return new THREE.Vector3(x * r * Math.cos(a) * s, y * u * s, z * r * Math.sin(a) * s); }));
+  g.deleteAttribute('uv'); return g;
+};
+/** The stones and flints along a settled chalk land's turf (turf-stones.ts): one mesh a tile and a rock. */
+function chalkStones(yOf: (m: number) => number): THREE.Mesh[] {
+  const F = groundFields();
+  if (!F?.settled || landName() !== 'chalk') return [];
+  const tiles = [new Map<string, THREE.BufferGeometry[]>(), new Map<string, THREE.BufferGeometry[]>()];
+  const free = (q: number): boolean => !!F.lawn[q] && !F.walled[q] && !F.houses[q] && F.B[q] < 0.15;
+  for (const st of turfStones({ nx: F.nx, ny: F.ny, cell: GROUND_CELL, turf: (q) => free(q) && F.R[q] < 0.3 && F.patch[q] < 0.3, worn: (q) => F.R[q] > 0.6, free })) {
+    const x = F.x0 + st.x, y = F.y0 + st.y, { r } = st; let k = 0; const h = (): number => hash2(st.seed + ++k * 3.7, st.seed * 0.51 - k * 1.9);
+    const g = pebble(h, r, r * 0.6, r * 0.75).rotateX((h() - 0.5) * 0.5).rotateZ((h() - 0.5) * 0.5).rotateY(h() * 6.28).translate(x, yOf(F.top[st.q]) + r * 0.3, y);
+    const into = tiles[st.flint ? 1 : 0], tile = `${Math.floor(x / SCREE_TILE)},${Math.floor(y / SCREE_TILE)}`; (into.get(tile) ?? into.set(tile, []).get(tile)!).push(g);
+  }
+  lawnRockMat ??= brokenRock(LAWN_ROCK); flintMat ??= new THREE.MeshStandardMaterial({ color: 0x23262d, roughness: 0.55 });
+  return [lawnRockMat, flintMat].flatMap((mat, n) => (mat ? [...tiles[n].values()].map((parts) => { const m = new THREE.Mesh(mergeGeometries(parts)!, mat); m.name = 'turf-stones'; m.castShadow = m.receiveShadow = true; m.raycast = () => undefined; return m; }) : []));
 }
 /** The rock the old gate is of, for its doors (view3d/old-gate.ts), or null until its texture is here. */
 export const gateRock = (): THREE.Material | null => (lawnRockMat ??= brokenRock(LAWN_ROCK));
@@ -3429,6 +3449,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const map = groundFields(), worn = (x: number, y: number) => { const q = map ? Math.floor((y - map.y0) / 0.5) * map.nx + Math.floor((x - map.x0) / 0.5) : -1; return !!map && (map.patch[q] > 0.6 || map.R[q] > 0.6); };
   const walls = buildings.flatMap(([it, g]) => { const t = buildingTufts(g, it.h); return it.look ? t.filter((f) => !worn(f.x, f.y)) : t; });
   for (const m of townKerbs(data, buildings, yOf)) root.add(tag(m, 'ground'));
+  for (const m of chalkStones(yOf)) root.add(tag(m, 'ground'));
   const low = GROUND_U.grCountry.value ? lowBanks(data) : { meshes: [], tufts: [] };
   setStepFeet([...steps.userData.feet, ...film.tufts, ...walls, ...lip.tufts, ...(river ? river.waters.flatMap((q) => q.dress.tufts) : bankFringe(data.floors, lawnMat)), ...low.tufts]);
   console.info(`[kit-contact] ${feet.length} feet on ${standing.length} standing things, ${buildings.length} buildings' walls, in ${Math.round(performance.now() - tFeet)} ms`);

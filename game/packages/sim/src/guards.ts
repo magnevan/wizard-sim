@@ -33,7 +33,7 @@
  */
 import { thornsClip } from './thorns';
 import { ARCHETYPES } from './archetypes';
-import { ARMS, STATUS, T } from './config';
+import { ARMS, GUARD_STOPS, STATUS, T } from './config';
 import { EL, N_EL, cancelOpposed, formOf } from './elements';
 import { cellAt, floorDisc, touchFloor } from './surfaces';
 import { hit, hitOpts, type Payload } from './payload';
@@ -49,24 +49,24 @@ import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, PF, ZONE, alive, hopSafe, inWay
 
 /** Resistance columns. */
 export const RES = { physical: 0, fire: 1, cold: 2, lightning: 3, arcane: 4 } as const;
+const COLS = ['physical', 'fire', 'cold', 'lightning', 'arcane'] as const;
 /**
- * Each guard's resistance by column, while carried, on a hyperbolic scale: damage taken is 1 / (1 + r),
- * so every point adds the same effective HP (r = 1 doubles it) and stacking never reaches immunity.
- * A negative r is a weakness: damage taken is 1 - r. Coarse tiers on purpose (1/3: takes 75 %; 1: takes
- * 50 %; 3: takes 25 %): each guard is strong against its own element and weak against its opposite.
+ * Guard g's resistance to `col` while carried, from the share of the damage it stops (GUARD_STOPS in config.ts), on a
+ * hyperbolic scale: damage taken is 1 / (1 + r), so points add up and stacking never reaches immunity (r = 1/3 stops a
+ * quarter, 1 half, 3 three quarters). A negative r is a weakness: damage taken is 1 - r.
  */
-const RES_TABLE: readonly (readonly number[])[] = [
-  /* none    */ [0, 0, 0, 0, 0],
-  /* bulwark */ [1, 1 / 3, 1 / 3, 0, 0],
-  /* mirror  */ [1 / 3, 0, 0, 0, 0],
-  /* ember   */ [0, 3, 1, 0, 0],
-  /* rime    */ [1 / 3, -0.25, 3, 0, 0],
-  /* spark   */ [-0.25, 0, 0, 3, 0],
-  /* tide    */ [0, 1, -0.25, -0.5, 0],
-  /* prism   */ [0, 0, 0, 0, 1],
-  /* leaf    */ [0, -0.25, 0, 0, 1],
-  /* spike   */ [1 / 3, -0.25, 1, 0, 0],
-];
+function rowAt(g: number, col: number): number {
+  const stops = (GUARD_STOPS as Record<string, Partial<Record<string, number>>>)[GUARD_NAME[g]]?.[COLS[col]] ?? 0;
+  return stops > 0 ? Math.min(stops, 0.95) / (1 - Math.min(stops, 0.95)) : stops;
+}
+/**
+ * What each element lends whoever a heal with it touches, by column: its strongest in full. Its own table and not the
+ * guards', so that tuning what a guard stops leaves heals alone. why: design/2026-12-28-the-bulwark-protects-when-raised
+ */
+const LENDS: Readonly<Record<number, readonly number[]>> = {
+  [EL.earth]: [1, 1 / 3, 1 / 3, 0, 0], [EL.fire]: [0, 1, 1 / 3, 0, 0], [EL.cold]: [1 / 3 / 3, 0, 1, 0, 0], [EL.ice]: [1 / 3, 0, 1, 0, 0],
+  [EL.lightning]: [0, 0, 0, 1, 0], [EL.water]: [0, 1, 0, 0, 0], [EL.arcane]: [0, 0, 0, 0, 1],
+};
 /** The guard an element leads to, and the resistance column that is "its own" (-1: Water and Life deal no damage). */
 const GUARD_OF: Record<number, number> = { [EL.earth]: GUARD.bulwark, [EL.fire]: GUARD.ember, [EL.cold]: GUARD.rime, [EL.ice]: GUARD.spike, [EL.lightning]: GUARD.spark, [EL.water]: GUARD.tide, [EL.arcane]: GUARD.prism, [EL.life]: GUARD.leaf };
 const OWN_COL: Record<number, number> = { [EL.earth]: RES.physical, [EL.fire]: RES.fire, [EL.cold]: RES.cold, [EL.ice]: RES.physical, [EL.lightning]: RES.lightning, [EL.arcane]: RES.arcane };
@@ -98,18 +98,18 @@ export function conjureGuard(w: World, src: number, counts: Uint8Array): void {
 }
 
 /**
- * Seat t's guard's resistance to `col` (the hyperbolic r of RES_TABLE; negative = a weakness). 0 without
+ * Seat t's guard's resistance to `col` (the hyperbolic r of rowAt; negative = a weakness). 0 without
  * a guard. Every mixed-in element adds its guard's row by its share. Under a Leaf (Life: preservation)
  * they add only their strengths; under any other lead, their weaknesses come too.
  */
 export function resist(w: World, t: number, col: number): number {
   const g = guardOf(w, t);
   if (!g) return 0;
-  let r = RES_TABLE[g][col];
+  let r = rowAt(g, col);
   for (let id = 1; id <= N_EL; id++) {
     const n = extra(w, t, id), mg = GUARD_OF[id];
     if (!n || !mg) continue;
-    const v = RES_TABLE[mg][col];
+    const v = rowAt(mg, col);
     if (g === GUARD.leaf && v < 0) continue;
     r += share(n) * v;
   }
@@ -153,18 +153,15 @@ export function taken(w: World, t: number, col: number): number {
 /**
  * The imbue: a heal carrying elements besides Life builds up resistance in whoever it heals,
  * like frost builds chill, and it decays (tickStatuses). Each other element's rune adds blessRate x the hit's scale to
- * its guard's strengths, weighted by the row (its strongest column in full, the others by their share of it; never its
- * weaknesses: Life preserves). Resistance is hyperbolic (taken), so there's no cap, but the decay is proportional, so a
+ * its strengths (LENDS; never weaknesses: Life preserves). Resistance is hyperbolic (taken), so there's no cap, but the decay is proportional, so a
  * steady heal settles at blessRate x runes / blessDecay and fades soon after it stops. Every element in a heal does something.
  */
 export function bless(w: World, t: number, els: Uint8Array, at: number, scale = 1): void {
   const b = w.bodies;
   for (let id = 1; id <= N_EL; id++) {
-    const n = els[at * N_EL + id - 1], g = GUARD_OF[id];
-    if (!n || !g || id === EL.life) continue;
-    const row = RES_TABLE[g], top = Math.max(...row);
-    if (top <= 0) continue;
-    for (let col = 0; col < 5; col++) if (row[col] > 0) b.bless[t * 5 + col] += ARMS.blessRate * n * scale * (row[col] / top);
+    const n = els[at * N_EL + id - 1], row = LENDS[id];
+    if (!n || !row) continue;
+    for (let col = 0; col < 5; col++) if (row[col] > 0) b.bless[t * 5 + col] += ARMS.blessRate * n * scale * row[col];
     b.blessT[t] = 1;
   }
 }

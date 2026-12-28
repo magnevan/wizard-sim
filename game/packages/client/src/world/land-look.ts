@@ -2,6 +2,7 @@
  * The ground of a kind of land (a kit scene's `land`; tools/wilds/lands.mjs says what stands on it), laid over the country meadow
  * of kit-ground.ts: the colour of its bare earth and of its grass. One uniform, read by every material that draws the lawn.
  */
+import { hasSlopes, joinedAt } from './slopes';
 import type * as THREE from 'three';
 import { opt } from '../dev-options';
 
@@ -138,6 +139,7 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
   };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const q = j * nx + i, t = top[q], by = [i ? top[q - 1] : NaN, i < nx - 1 ? top[q + 1] : NaN, j ? top[q - nx] : NaN, j < ny - 1 ? top[q + nx] : NaN];
+    if (hasSlopes() && [[-1, 0], [1, 0], [0, -1], [0, 1]].every(([a, b], n) => !(Math.abs(by[n] - t) > 0.02) || joinedAt(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell, x0 + (i + a + 0.5) * cell, y0 + (j + b + 0.5) * cell, t, by[n]))) continue;
     if (by.some((o) => o < t - 0.02)) reach(up, SCARP.down, i, j, (o, mine) => mine > o + 0.3);
     if (by.some((o) => o > t + 0.02)) reach(down, snowy ? BRIM : SCARP.back, i, j, (o, mine) => mine < o - 0.3);
   }
@@ -152,7 +154,7 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
     // (the plain country's bare spots, only beside a way: out on the open hill the turf is whole)
     if (!worn) patch[q] *= Math.min(1, Math.max(0, (4 - dWear[q]) / 2.5));
     // (behind a step that rises toward the camera its foot is hidden, and the map would only smear that snow over the brim in a thin white line)
-    if (snowy && HIDDEN.some(([di, dj]) => top[(j + dj) * nx + i + di] > top[q] + 0.3)) { long[q] = 0; continue; }
+    if (snowy && HIDDEN.some(([di, dj]) => { const o = top[(j + dj) * nx + i + di]; return o > top[q] + 0.3 && !joinedAt(x, y, x + di * cell, y + dj * cell, top[q], o); })) { long[q] = 0; continue; }
     if (snowy && up[q] < 3) long[q] = Math.max(long[q], Math.min(1, Math.max(0, (1.5 * noise(x * 0.16 + 5, y * 0.16) + 1.6 * snowAt(x, y) - 0.9 - 0.5 * up[q]) * 1.4)) * Math.min(1, Math.max(0, (dWear[q] - 1.2) / 1.2)));   // (drifted against a step's foot)
     const near = snowy ? up[q] / SCARP.down : Math.min(up[q] / SCARP.down, down[q] / SCARP.back);
     if (near >= 1) continue;

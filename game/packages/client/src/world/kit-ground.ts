@@ -29,6 +29,7 @@ import { BANK } from './kit-steps';
 import { ROOT_SOIL, rootField } from './root-feet';
 import { STONE_STYLES } from './stone-styles';
 import { reliefAt } from './relief-map';
+import { joinedAt } from './slopes';
 
 type GFloor = { h: number; mat: string; polys: number[][][][] };
 type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; /** a rut: worn into the lawn (a country road), not across a quarry's floor */ lawn?: boolean; apron?: [boolean, boolean]; /** a flight: its head x,y to x2,y2, the way down, its length and what it is paved with */ x2?: number; y2?: number; dx?: number; dy?: number; len?: number; mat?: string };
@@ -458,7 +459,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     if (top[k] === -Infinity) continue;
     look: for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
       const ii = i + a, jj = j + b;
-      if (ii >= 0 && jj >= 0 && ii < nx && jj < ny && top[jj * nx + ii] > top[k] + 0.4) { footSrc[k] = 1; break look; }
+      if (ii >= 0 && jj >= 0 && ii < nx && jj < ny && top[jj * nx + ii] > top[k] + 0.4 && !joinedAt(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, x0 + (ii + 0.5) * CELL, y0 + (jj + 0.5) * CELL, top[k], top[jj * nx + ii])) { footSrc[k] = 1; break look; }
     }
   }
   // (a quarry's ramp joins two levels: no wall stands across the wagons' way at its head and foot, only along its sides)
@@ -1870,6 +1871,7 @@ export function marginGrass(): THREE.Group | null {
   const roots: number[] = [], fans: number[] = [];
   const step = 0.4;   // u: candidate spacing
   const bareAt = GROUND_U.grCountry.value && !GROUND_U.grLand.value ? fromBare(F, 3) : null;   // (a land of its own has grass by its own rules: land-look.ts)
+  const slopes = (q: number, k: number) => joinedAt(F.x0 + ((q % F.nx) + 0.5) * CELL, F.y0 + (Math.floor(q / F.nx) + 0.5) * CELL, F.x0 + ((k % F.nx) + 0.5) * CELL, F.y0 + (Math.floor(k / F.nx) + 0.5) * CELL, F.top[q], F.top[k]);
   // a lawn cell beside q at about q's height (so grass can step over onto flat paving, not up a terrace's face)
   const lawnBeside = (i: number, j: number, q: number) => {
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -1886,7 +1888,7 @@ export function marginGrass(): THREE.Group | null {
       const a = i + di, b = j + dj;
       if (a < 0 || b < 0 || a >= F.nx || b >= F.ny) continue;
       const k = b * F.nx + a;
-      if (Number.isFinite(F.top[k]) && !F.walled[k] && !F.walled[q] && F.top[q] - F.top[k] >= LIP_DROP) return [di, dj];
+      if (Number.isFinite(F.top[k]) && !F.walled[k] && !F.walled[q] && F.top[q] - F.top[k] >= LIP_DROP && !slopes(q, k)) return [di, dj];
     }
     return null;
   };
@@ -1902,7 +1904,7 @@ export function marginGrass(): THREE.Group | null {
     // a cliff's lip: a thick fringe of long grass rooted at the edge and leaning out over it, so the top's line is broken
     const lip = F.lawn[q] ? lipOut(i, j, q) : null;
     // (does the step go down away from the camera? its bank is hidden then)
-    const u = q - F.nx, away = !!lip && !!GROUND_U.grCountry.value && u >= 0 && Number.isFinite(F.top[u]) && !F.walled[u] && F.top[q] - F.top[u] >= LIP_DROP, pass = away && GROUND_U.grLand.value === 2;
+    const u = q - F.nx, away = !!lip && !!GROUND_U.grCountry.value && u >= 0 && Number.isFinite(F.top[u]) && !F.walled[u] && F.top[q] - F.top[u] >= LIP_DROP && !slopes(q, u), pass = away && GROUND_U.grLand.value === 2;
     // (on the pass the turf has slipped off a step to its brim, land-look.ts landScarps, but a hidden step shows by nothing else than the grass on it)
     if ((!F.lawn[q] && !over) || F.R[q] > (bareAt ? 0.45 : 0.35) || F.soil[q] > 0.5 || (F.patch[q] > 0.45 && !pass)) continue;
     if (lip) {
@@ -2090,7 +2092,7 @@ function fillFootGrass(list: readonly { x: number; z: number; r: number }[]) {
         if (!F.lawn[q] || F.R[q] > 0.35 || F.soil[q] > 0.5 || F.patch[q] > 0.45) continue;
         const long = Math.min(1, F.G[q]), h = (0.4 + 0.25 * long) * (0.85 + 0.4 * hash(gx + 3.1, gz));
         const row = long > 0.5 && hash(gx, gz + 1.7) > 0.4 ? 2 : Math.floor(hash(gx + 5.3, gz) * 2), sp = row * 4 + Math.floor(hash(gx + 1.1, gz + 9.2) * 4);
-        footShown.set(key, { x, y: F.top[q] * UPM + reliefAt(x, z), z, w: h * 1.25, h, sp: hash(gx + 2.2, gz) > 0.5 ? sp : -sp - 0.0001, f: 0, to });
+        footShown.set(key, { x, y: F.top[q] * UPM + reliefAt(x, z, F.top[q] * UPM), z, w: h * 1.25, h, sp: hash(gx + 2.2, gz) > 0.5 ? sp : -sp - 0.0001, f: 0, to });
       }
   }
   // ease each toward its target over about half a second; drop the ones faded out

@@ -299,7 +299,8 @@ export class KitScene {
    * (cached), and a flight only on its paving, not on its side walls. Without a bake, everything walkable is raycast.
    */
   heightAt(x: number, z: number): number {
-    return this.levelAt(x, z) + reliefAt(x, z);   // (NaN stays NaN; a scene without a bake is never bent)
+    const h = this.levelAt(x, z);
+    return h + reliefAt(x, z, h);   // (NaN stays NaN; a scene without a bake is never bent)
   }
   /** The same without the drawn ground's rise and fall: the height the sim's floors have. */
   levelAt(x: number, z: number): number {
@@ -315,7 +316,7 @@ export class KitScene {
     if (h === undefined) {
       this.ray.set(new THREE.Vector3(X, 500, Z), new THREE.Vector3(0, -1, 0));
       const was = rayTag('height');
-      try { h = (this.ray.intersectObjects(near ?? this.walkable, true)[0]?.point.y ?? NaN) - reliefAt(X, Z); } finally { rayTag(was); }
+      try { h = (this.ray.intersectObjects(near ?? this.walkable, true)[0]?.point.y ?? NaN); h -= reliefAt(X, Z, h); } finally { rayTag(was); }
       if (near && !(h >= floor)) h = floor;   // the floor over the piece there, or no piece under the ray
       if (this.heights.size > 200_000) this.heights.clear();
       this.heights.set(k, h);

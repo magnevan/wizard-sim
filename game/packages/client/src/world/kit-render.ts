@@ -5,6 +5,7 @@
  * userData.inst (its index in compiled.instances) and each floor userData.floor, so a click can find its source.
  * Coordinates: three's x is the scene's x (u), z its y (u), y is height (u; metres * M).
  */
+import { setSlopes, type SlopesDoc } from './slopes';
 import { tallTrunk } from './tall-trunk';
 import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
@@ -82,7 +83,7 @@ export type Inst = { p: string; /** a ramp of the open ground, with grassy banks
   w?: number; ws?: number[]; apron?: [boolean, boolean] };
 export type Floor = { t: string; id?: string; h: number; mat: string; polys: number[][][][] };
 /** `bake`: what tools/kit/bake.py baked into a compiled file (kit-bake.ts); none in the map editor's live compiles. */
-export type KitData = { G: number; /** the kind of land (land-look.ts) */ land?: string; /** where its ground is highest (u) */ landTop?: [number, number]; size: [number, number]; floors: Floor[]; instances: Inst[]; portals?: { design: string; x: number; y: number }[]; friezes?: { design: string; x: number; y: number }[]; bake?: KitBake };
+export type KitData = { G: number; /** its shelves' true height (slopes.ts) */ slopes?: SlopesDoc; /** the kind of land (land-look.ts) */ land?: string; /** where its ground is highest (u) */ landTop?: [number, number]; size: [number, number]; floors: Floor[]; instances: Inst[]; portals?: { design: string; x: number; y: number }[]; friezes?: { design: string; x: number; y: number }[]; bake?: KitBake };
 
 export const M = 1 / 0.6;                         // u per metre
 export const yOf = (m: number) => m * M;
@@ -3256,6 +3257,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const painted = RAW[`land-${landName()}`];
   if (painted) GROUND_U.grEarth.value = painted; else { setLand(); if (RAW.earth ?? RAW.weathered) GROUND_U.grEarth.value = RAW.earth ?? RAW.weathered; }   // (no painting, no land)
   setLandRock(RAW[`land-rock-${landName()}`], RAW['bank-earth']);
+  setSlopes(data.slopes, data.G, data.size);
   buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data), homesOf(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
   yield { text: 'cliffs' };
   // the cliff faces whose foot is on the lawn, not in the water: their rock sinks deeper (CLIFF_FOOT.sink)

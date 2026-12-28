@@ -125,6 +125,7 @@ def treat(up, lo):
     return up.get('edge', 'retain')
 
 
+from slopes import Slopes
 PASSABLE = ('kerb', 'steps', 'seam', 'flight')
 EDGE_KINDS = ['wall', 'parapet', 'retain', 'drop', 'steps', 'kerb', 'flight', 'flight-side']
 
@@ -346,6 +347,7 @@ def export(name, r=None):
     cell_h = np.where(is_fl, fl_h, h_t[surf])
 
     # ---- edges between neighbouring cells ----
+    lie = Slopes(sc['slopes'], len(sc['corners'][0]), len(sc['corners'])) if sc.get('slopes') else None   # (slopes.py)
     def edge(a, b, off):
         """The edge from cell a to cell b (off = b - a): (kind, passable) or None where nothing parts them."""
         fa, fb = fl[a], fl[b]
@@ -360,6 +362,7 @@ def export(name, r=None):
         A, B = terr[ta], terr[tb]
         up, lo = (A, B) if (A['h'], A['glyph']) > (B['h'], B['glyph']) else (B, A)
         k = treat(up, lo)
+        if lie and k == 'drop' and walk[a] and walk[b] and lie.joined((a[1] + b[1] + 1) / 2 * CELL / G, (a[0] + b[0] + 1) / 2 * CELL / G, A['h'], B['h']): return 'seam', True
         return k, bool(k in PASSABLE and walk[a] and walk[b])
 
     def low_cliff(a, b, kind):

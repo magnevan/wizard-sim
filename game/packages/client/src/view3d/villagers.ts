@@ -3,7 +3,7 @@
  * and out through the doorway, and the door itself standing open. All of it is read from the world, so everybody sees the same.
  */
 import * as THREE from 'three';
-import { ARCH, FOLK_DOES, KIND, MAX_SEATS, VILLAGERS, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
+import { ARCH, FOLK_DOES, KIND, MAX_SEATS, TOWNSFOLK, VILLAGERS, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
 import basketUrl from '../../../../content/generated/meshy/gifts/basket.glb?url';
 import loafUrl from '../../../../content/generated/meshy/gifts/loaf.glb?url';
 import pouchUrl from '../../../../content/generated/meshy/gifts/pouch.glb?url';
@@ -17,8 +17,8 @@ import { modelLoader } from '../world/gltf';
 import { sway } from './guide';
 
 const D = FOLK_DOES;
-/** Who lives along the trip's road, by their place at a stop or by what a crowd calls them (sim trip.ts, bystanders.ts; townsfolk.ts names the first three). */
-export const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier', 'smith', 'miller', 'innkeeper', 'shepherd', 'reeve', 'child'] as const;
+/** Who lives along the trip's road, by their place at a stop or by what a crowd calls them (sim trip.ts, bystanders.ts; townsfolk.ts for the last four, who wait by the dark town's last lamp). */
+export const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier', 'smith', 'miller', 'innkeeper', 'shepherd', 'reeve', 'child', 'lamplighter', 'town-nurse', 'mayor', 'gravedigger'] as const;
 /** Behind the doorway, where nobody sees them; in it, clear of the dark that is drawn there (part way through it, a nose and a hat would stick out); and the share of the time they are behind it. All u from where a body stands before the door. Then the step on the way: how high, and u from there that it ends. */
 const BEHIND = 2.6, INSIDE = 1.2, UNSEEN = 0.2, STEP = { h: 0.22, at: 0.3 };
 /** u a walk's clip covers in its s, by person. */
@@ -42,6 +42,29 @@ const GIVES = { high: -0.12, apart: -0.12, s: 0.35 };
 /** rad they turn their head at most to look at a wizard who comes by while they work. */
 const GLANCES = 1.1;
 
+/**
+ * The dark town's four, by their number after TOWNSFOLK.from. The lamplighter holds his lantern up (`lamp`: how high, higher as he
+ * calls out, and lower once the street is lit) and points as he speaks; the nurse stands with her arms folded, then with her hands on her hips; the mayor
+ * shakes and holds on to his hat, then puts his chest out; the gravedigger leans on his spade. The stretches of the clips there and back.
+ */
+const TOWN = { lamplighter: 0, nurse: 1, mayor: 2, lamp: 0.4, calls: 0.8, low: -0.35, folded: { from: 1.3, to: 4.2, s: 9 }, hips: { from: 0.1, to: 3.5, s: 8 }, shakes: 4.9667, spade: -0.15, together: -0.45 };
+
+function townPose(who: number, f: { does: number; t: number }, s: number, now: number, pose: BodyFx): BodyFx {
+  const speaks = f.does === D.speaks, lit = f.does === D.stands, k = Math.min(1, s / 0.3);
+  const talks = speaks ? { reach: [0, k, TALKS.high + TALKS.by * Math.sin((s / TALKS.s) * Math.PI * 2)] as const } : {};
+  const glances = f.does === D.looks ? { glance: LOOKS.by * 0.7 * Math.sin((now / LOOKS.s) * Math.PI * 2) } : {};
+  switch (who) {
+    case TOWN.lamplighter: {
+      const high = (lit ? TOWN.low : TOWN.lamp) * (1 - k) + TOWN.calls * k, points = speaks ? k : 0;
+      return { ...pose, props: ['hand-lantern'], move: 'idle', t: now % STANDS, reach: [1, points, (speaks ? high : lit ? TOWN.low : TOWN.lamp) + points * 0.12 * Math.sin((s / TALKS.s) * Math.PI * 2), 0.6 + points * 0.25], ...glances, ...(speaks && { glance: -0.6 * k }) };
+    }
+    case TOWN.nurse: return { ...pose, ...talks, ...glances, move: f.does === D.looks ? 'folded' : 'hips', t: sway(f.does === D.looks ? TOWN.folded : TOWN.hips, now) };
+    case TOWN.mayor: return f.does === D.cowers ? { ...pose, move: 'tremble', t: now % TOWN.shakes } : { ...pose, ...talks, move: 'proud', t: now % STANDS };
+    // (as he speaks he lifts the spade a little and sets it down again)
+    default: return { ...pose, ...glances, move: 'lean', t: now % STANDS, props: ['spade'], reach: [1, 1, TOWN.spade + (speaks ? k * 0.14 * Math.abs(Math.sin((s / TALKS.s) * Math.PI)) : 0), TOWN.together] };
+  }
+}
+
 /** Looking at the nearest wizard, if one is near: rad off the way they face. */
 function glance(w: World, i: number): number {
   const b = w.bodies;
@@ -57,6 +80,7 @@ export function villagerBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const f = folkDoes(w, i);
   if (!f) return null;
   const s = (f.t + alpha) / 60, now = (w.clock[0] + alpha) / 60, pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
+  if (f.who >= TOWNSFOLK.from) return townPose(f.who - TOWNSFOLK.from, f, s, now, pose);
   switch (f.does) {
     case D.out: case D.in: {
       const k = Math.min(1, s / (VILLAGERS.door * (f.hurries && f.does === D.in ? VILLAGERS.hurries : 1))), walk = WALK[f.who], left = f.does === D.out ? 1 - k : k;

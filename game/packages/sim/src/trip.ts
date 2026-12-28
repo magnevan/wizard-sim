@@ -40,6 +40,7 @@ import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { surfAt } from './surfaces';
 import { newTired, setTired, tickTired } from './tired';
+import { TOWNSFOLK } from './townsfolk';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { withVillagers } from './villagers';
 import { BESIDE, BOUND, CREWS, ROUND_YOU, STOPS, WORKS, castFor, dealt, type Crew, type Place, type Stop } from './trip-stops';
@@ -572,15 +573,15 @@ export function inLight(w: World, x: number, y: number, more = 0): boolean {
 }
 const isShade = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.shade;
 
-/** People at the markers `<name>-0`, `<name>-1` and on, each once; `tag` tells one place's from another's. */
-function standFolk(w: World, name: string, tag: number): void {
+/** People at the markers `<name>-0`, `<name>-1` and on, each once; `tag` tells one place's from another's, and `from` is the first one's `place`. */
+function standFolk(w: World, name: string, tag: number, from = 0): void {
   const t = w.trip!;
   const spots = run(w, name);
   for (let n = 0; n < spots.length; n++) {
     const m = spots[n];
-    if (w.bodies.kind.some((kind, i) => kind === KIND.ally && t.stop[i] === tag && t.place[i] === n)) continue;
+    if (w.bodies.kind.some((kind, i) => kind === KIND.ally && t.stop[i] === tag && t.place[i] === from + n)) continue;
     const i = spawnAlly(w, ARCH.patient, m.x, m.y, { face: 0.25 });
-    if (i >= 0) { t.stop[i] = tag; t.place[i] = n; }
+    if (i >= 0) { t.stop[i] = tag; t.place[i] = from + n; }
   }
 }
 /** u from a dark lamp that its shades stand. */
@@ -604,7 +605,7 @@ function layTown(w: World): void {
       if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = n + 1; }
     }
   }
-  standFolk(w, 'folk', TOWN + 1);
+  standFolk(w, 'folk', TOWN + 1, TOWNSFOLK.from);
 }
 
 function tickTown(w: World): void {

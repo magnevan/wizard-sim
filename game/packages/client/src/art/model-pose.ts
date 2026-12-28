@@ -972,6 +972,8 @@ function floorProps(inst: Inst): void {
  * leans `lean` forward and `side` outward (to the wielder's right) per unit of height instead of standing upright, and the
  * grip is moved `hold` ahead and `holdSide` of that outward, in model units, so a blade clears the beard and hat brim.
  */
+/** Soft props that aren't held out as a weapon is: they stay upright under the hand. */
+const UPRIGHT: ReadonlySet<string> = new Set(['staff', 'spade', 'hand-lantern']);
 const WEAPON_HOLD = { lean: 0.6, side: 0.25, hold: 0.14, holdSide: 0.5 };
 /** A thrust's shaft is aimed along the facing, this much up (of its length). */
 const AIM_UP = 0.12;
@@ -993,7 +995,7 @@ function softProps(inst: Inst, face: number, grip: number, aim?: number, slide =
     s.node.updateMatrixWorld(true);
     const p = s.node.getWorldPosition(v1), a = s.axis.getWorldPosition(v2).sub(p).normalize();
     // a conjured weapon is held out from the body (WEAPON_HOLD): the staff stays upright at the side
-    const car = inst.carriers.find((c) => c.node === s.node), held = !!car && car.held && car.name !== 'staff';
+    const car = inst.carriers.find((c) => c.node === s.node), held = !!car && car.held && !UPRIGHT.has(car.name);
     const cs = Math.cos(face), sn = Math.sin(face), H = held ? WEAPON_HOLD : null, hs = car?.left ? -1 : 1;   // a weapon in the left hand is held out to the left
     // a thrust aims the shaft along the facing, whatever the hand's own tilt; `aim` 0..1 goes from the usual hold to
     // there, so a jab's shaft can be lifted back to the carry slowly (0 is exactly the hold without an aim)

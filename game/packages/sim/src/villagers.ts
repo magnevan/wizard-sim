@@ -17,7 +17,7 @@ import type { Mode, Post } from './mode';
 import { clearWay } from './nav';
 import { packGive } from './pack';
 import { spawnAlly } from './spawn';
-import { CUE_SLOTS, TOWNSFOLK, inTown, tickTownsfolk, townLine, townFights, townSpeaks } from './townsfolk';
+import { CUE_SLOTS, TOWNSFOLK, inTown, tickTownsfolk, townLine, townFights, townSpeaks, townsman } from './townsfolk';
 import { STOPS, dealt } from './trip-stops';
 import { workAdd } from './work';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type Folk, type World } from './world';
@@ -136,7 +136,7 @@ const spotOf = (w: World, h: number, [dx, dy]: Pt): Pt => { const m = marker(w, 
 /** Which of its home's people body i is, what they do, for how many ticks, and whether they are getting away from something; undefined for anybody else. */
 export function folkDoes(w: World, i: number): { who: number; does: number; t: number; hurries: boolean; gives?: Saying['gives'] } | undefined {
   const who = whoIs(w, i);
-  if (!who && w.folk && w.trip && inTown(w, i)) { const t = townSpeaks(w, i); return { who: w.trip.place[i], does: t >= 0 ? D.speaks : !townFights(w) ? D.stands : w.trip.place[i] === TOWNSFOLK.cowers ? D.cowers : D.looks, t: t >= 0 ? t : w.clock[0] + w.trip.place[i] * 97, hurries: false }; }
+  if (!who && w.folk && w.trip && inTown(w, i)) { const t = townSpeaks(w, i); return { who: w.trip.place[i], does: t >= 0 ? D.speaks : !townFights(w) ? D.stands : townsman(w, i) === TOWNSFOLK.cowers ? D.cowers : D.looks, t: t >= 0 ? t : w.clock[0] + w.trip.place[i] * 97, hurries: false }; }
   if (!who) return w.folk ? crowdDoes(w, i) : undefined;
   const [h, p] = who, f = w.folk!;
   return { who: p, does: f.one[of(h, p, O.does)], t: f.one[of(h, p, O.t)], hurries: f.state[at(h, S.phase)] === P.hides, ...(f.one[of(h, p, O.does)] === D.gives && { gives: sayingNow(w, h)?.gives }) };

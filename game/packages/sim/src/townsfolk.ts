@@ -18,9 +18,11 @@ export interface Town { readonly on: (w: World) => boolean; readonly won: (w: Wo
 const TAG = STOPS.findIndex((s) => s.id === 'town') + 1;
 
 export const TOWNSFOLK = {
-  /** By place, which also says who it is (client TRIP_FOLK): a lad, a farmer's wife, an old woman. */
-  names: ['Per', 'Edda', 'Tora'],
-  /** Which of them, by place, crouches with her arms over her head while there are shades about. */
+  /** By marker: the lamplighter, the nurse, the mayor and the gravedigger (the prepared roads have room for three). */
+  names: ['Per', 'Edda', 'Halvard', 'Grim'],
+  /** Their `place` is their marker's number more than this, which is who they are drawn as (client TRIP_FOLK). */
+  from: 11,
+  /** Which of them, by marker, shakes while there are shades about. */
   cowers: 2,
   /** u from one of them that a wizard hears them (they shout), s between two lines, s with no lamp lit before they say it again, and how often at most. */
   hears: 40, gap: 0.8, again: 28, times: 3,
@@ -42,6 +44,8 @@ export const CUE_SLOTS = 8;
 
 /** Is body i one of them? */
 export const inTown = (w: World, i: number): boolean => i >= MAX_SEATS && w.bodies.kind[i] === KIND.ally && w.trip!.stop[i] === TAG;
+/** Which of them body i is, by marker. */
+export const townsman = (w: World, i: number): number => w.trip!.place[i] - TOWNSFOLK.from;
 const line = (cue: number): { readonly text: string; readonly secs: number } => (cue >= CUE.won ? TOWNSFOLK.won[cue - CUE.won] : [TOWNSFOLK.come, TOWNSFOLK.lamps, TOWNSFOLK.one, TOWNSFOLK.last, TOWNSFOLK.stuck][cue - 1]);
 const lit = (w: World): number => { let n = 0; for (const l of w.trip!.lamps) n += l; return n; };
 
@@ -50,7 +54,7 @@ export function townLine(w: World): { body: number; who: string; text: string; k
   const c = w.folk!.cues, i = c[C.by] - 1;
   if (!c[C.now] || i < 0 || !inTown(w, i)) return undefined;
   const dark = c[C.all] - c[C.lit];
-  return { body: i, who: TOWNSFOLK.names[w.trip!.place[i] % TOWNSFOLK.names.length], text: line(c[C.now]).text.replace('{n}', N[dark] ?? String(dark)), key: `town/${c[C.now]}/${c[C.lit]}/${c[C.again]}` };
+  return { body: i, who: TOWNSFOLK.names[townsman(w, i) % TOWNSFOLK.names.length], text: line(c[C.now]).text.replace('{n}', N[dark] ?? String(dark)), key: `town/${c[C.now]}/${c[C.lit]}/${c[C.again]}` };
 }
 /** Whether body i is the one who speaks, and for how many ticks. */
 export const townSpeaks = (w: World, i: number): number => (w.folk!.cues[C.now] && w.folk!.cues[C.by] === i + 1 ? w.folk!.cues[C.t] : -1);

@@ -246,6 +246,10 @@ export const WADE = {
   foot: 1.5, churn: 0.3,
   /** s that ice from one rune of Cold lasts on it, more for each further rune, and u round a frozen body that freeze with it. */
   ice: 16, perRune: 0.4, block: 0.6,
+  /** u/s that a river's plain current runs; the share of it that moves whoever stands where it is deepest. */
+  current: 1.7, push: 0.5,
+  /** Ice on running water (rafts.ts): u across a plate of it, s that a plain current needs to break one-rune ice at a plate whose way down is open, and the share of a plain current under which water counts as still. */
+  plate: 2.1, gives: 1.7, still: 0.2,
   /** u from the map's edge within which it carries you out less and less, and at which not at all. */
   rim: 10, least: 5,
   /** What wading costs an enemy choosing its way, in u walked for each u waded on top of the walk itself: a bridge near by is worth going round for. */

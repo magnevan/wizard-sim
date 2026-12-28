@@ -7,7 +7,7 @@ topic: Sim and determinism
 
 **Context.** Wading needs a depth at every point of water, falls that can be climbed, and ice that is saved, hashed and rolled back.
 
-**Decision.** `Mode.wades` turns it on for the trip's rooms. `createTerrain` then works out, once a room, two bytes a floor cell: `depth` (how far from the shore, up to `WADE.deep`) and `churn` (within `WADE.foot` below a fall), and leaves the banks between water and walked ground out of the wall grid. Rooms without the flag get empty arrays and keep their banks. The ice is `SURF.floe` in the floor's live cells, as the harbor's is, so it needs no new state.
+**Decision.** `Mode.wades` turns it on for the trip's rooms. `createTerrain` then works out, once a room, two bytes a floor cell: `depth` (how far from the shore, up to `WADE.deep`) and `churn` (within `WADE.foot` below a fall), and leaves the banks between water and walked ground out of the wall grid. Rooms without the flag get empty arrays and keep their banks. The ice is `SURF.floe` in the floor's live cells, as the harbor's is, so lying ice needs no new state. (A river's current, and the pieces of ice adrift on it: [one current](2026-12-28-one-current.md).)
 
 The way-finding field gives water a cost and floods dry ground first, so bodies keep to bridges where one is near; ice that lies counts as floor. The client draws a wader lower by the same depth (`view3d/wade.ts`) and stands it on the drawn bank (`bankAt` in `world/kit-river.ts`), which is lower than the floor there.
 

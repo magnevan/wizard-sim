@@ -6,6 +6,7 @@
  * Run it after compile.py. How the weather goes where, by the people who built there: weathering.json.
  *   rain   drops run downhill, cut bare soil and drop it where they slow or meet a wall; eaves drip a line along the walls
  *   feet   people take the easiest way between the doors, the well and the road, and an easy way is one already trodden
+ *          and between the villages and camps they keep to the roads, so a busy one is worn barer than a quiet one (traffic.mjs)
  *   leaves come down round the trees, blow downwind and stay where the air is still: behind walls, against stones, in hollows
  *   moss   grows where it stays wet and shaded and nobody walks
  * Nothing here moves the floor anybody stands on: the ground's own rise and fall is only drawn, as light on it.
@@ -15,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { traffic } from './traffic.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.join(HERE, '..', '..'), CLIENT = path.join(REPO, 'game/packages/client');
 const PIECES = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/kit/kit.json'), 'utf8')).pieces, RULES = JSON.parse(fs.readFileSync(path.join(HERE, 'weathering.json'), 'utf8'));
@@ -24,6 +26,8 @@ export const CELL = 0.5;
 const YEARS = 8, REACH = 44;
 /** How much easier a trodden way is than untrodden ground (people keep to one, so a yard has a few clear tracks and not a hundred), and how wide one is (u, half). */
 const PULL = 9, STRIDE = 0.55;
+/** How much a year's travellers tread a road: one hardly anybody takes, and the land's busiest. */
+const TRAVEL = [0.02, 0.17];
 /** The wind, and the way to the low sun, both on the ground. */
 const WIND = [0.94, 0.34], SUN = [-0.95, 0.3], SUN_UP = 0.65;
 /** A tree's trunk and crown (u) by its piece. */
@@ -127,6 +131,10 @@ export function settle(kit, name = '') {
     if (near.length) for (const p of near.length > 14 ? [near[2], near[near.length >> 1], near[near.length - 3]] : [near[near.length >> 1]]) g.push({ x: p[0], y: p[1], w: 0.9, road: true });
   }
   const tread = (P, w, half) => { for (const [x, y] of P) { const f = clamp(W.feet[cellOf(x, y)], 0, 2), hw = half * (0.8 + 0.5 * fine(x * 0.7, y * 0.7)); round(x, y, hw * 1.6, (q, a, b) => { if (sd[q] < 0.1 || shelf[q] < 0) return; const e = Math.hypot(a - x, b - y) / hw; if (e < 1.6) wear[q] += w * f * Math.exp(-e * e * 2) * (1 - Math.min(1, wear[q])); }); } };
+  // ---- and the roads between them, trodden by who travels where (traffic.mjs): one step a unit, straying a little from the middle
+  const trips = traffic(ways.filter((w) => /^(road|track|glade-path)-/.test(w.src ?? '')).map((w) => ({ pts: w.pts, half: w.w > 4 ? 1.4 : 0.6 })), groups.map((g) => g.filter((s) => !s.road)).map((g) => ({ x: g.reduce((a, s) => a + s.x, 0) / g.length, y: g.reduce((a, s) => a + s.y, 0) / g.length, n: g.reduce((a, s) => a + s.w, 0) })).filter((p) => p.n >= 1))
+    .map((t) => { const P = []; let left = 0; for (let i = 1; i < t.pts.length; i++) { const [ax, ay] = t.pts[i - 1], [bx, by] = t.pts[i], l = Math.hypot(bx - ax, by - ay); if (!l) continue; for (; left < l; left += 1) { const x = ax + ((bx - ax) * left) / l, y = ay + ((by - ay) * left) / l, o = (roll(x / 9 + 30, y / 9) - 0.5) * 1.6 * t.half; P.push([x - ((by - ay) / l) * o, y + ((bx - ax) / l) * o]); } left -= l; } return { P, half: t.half, w: TRAVEL[0] + (TRAVEL[1] - TRAVEL[0]) * Math.sqrt(t.use) }; });
+  const travel = () => { for (const t of trips) tread(t.P, t.w, t.half); };
   const walk = (g, year) => {
     const xs = g.map((s) => s.x), ys = g.map((s) => s.y), i0 = clamp(Math.floor((Math.min(...xs) - 9 - x0) / CELL), 1, nx - 2), i1 = clamp(Math.ceil((Math.max(...xs) + 9 - x0) / CELL), 1, nx - 2), j0 = clamp(Math.floor((Math.min(...ys) - 9 - y0) / CELL), 1, ny - 2), j1 = clamp(Math.ceil((Math.max(...ys) + 9 - y0) / CELL), 1, ny - 2), n = i1 - i0 + 1, m = j1 - j0 + 1;
     const cost = new Float32Array(n * m), at = (s) => clamp(Math.floor((s.y - y0) / CELL) - j0, 0, m - 1) * n + clamp(Math.floor((s.x - x0) / CELL) - i0, 0, n - 1), glob = (k) => (Math.floor(k / n) + j0) * nx + (k % n) + i0;
@@ -194,7 +202,7 @@ export function settle(kit, name = '') {
   for (let year = 0; year < YEARS; year++) {
     for (const q of cells) { wear[q] *= 0.86; dH[q] *= 0.97; }
     for (const g of groups) if (g.length > 1) { walk(g, year); lap(`walk ${g.length}`); }
-    compose(); drops(Math.round(cells.length * 0.55)); lap('rain'); if (year >= YEARS - 5) { fall(); lap('leaves'); }
+    travel(); compose(); drops(Math.round(cells.length * 0.55)); lap('rain'); if (year >= YEARS - 5) { fall(); lap('leaves'); }
   }
   compose(); blur(H, hollow, 3); blur(leaves, leaves, 1);
   const wide = F(); blur(wear, wide, 2);

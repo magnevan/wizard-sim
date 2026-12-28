@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import type { Scree } from './kit-ground';
 import { screeGeometry } from './kit-scree';
+import { joinedAt, shelfRise } from './slopes';
 import type { FootTuft } from './kit-steps';
 
 type BankFloor = { h: number; mat: string; polys: number[][][][] };
@@ -79,7 +80,7 @@ export function bankRuns(floors: readonly BankFloor[], ramps: readonly BankRamp[
           let drop = 0, s = 0;
           for (const side of [1, -1]) {
             const g = groundAt(x + nx * side * 0.6, y + ny * side * 0.6);
-            if (g !== null && f.h - g > BANK_LOW.drop[0] && f.h - g < BANK_LOW.drop[1]) { drop = f.h - g; s = side; }
+            if (g !== null && f.h - g > BANK_LOW.drop[0] && f.h - g < BANK_LOW.drop[1] && Math.abs(f.h - g - shelfRise()) > 0.02 && !joinedAt(x, y, x + nx * side * 0.6, y + ny * side * 0.6, f.h, g)) { drop = f.h - g; s = side; }
           }
           if ([...ramps, ...flanks].some((r) => onRamp(x, y, r))) drop = 0;
           // (each edge's own two ends too, or the bank cuts across a corner and the slab's shows through)

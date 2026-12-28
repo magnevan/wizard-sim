@@ -11,6 +11,7 @@
  * only ever narrows the candidates; the callers run the same exact tests on them as before.
  */
 import { CELL as FLOOR, WADE } from './config';
+import { currentOf, type Current } from './flow';
 import { firstCliff, type RoomDef } from './room';
 
 /** World units per grid cell: about the width of what a body or a shot touches at once. */
@@ -28,6 +29,8 @@ export interface Terrain {
   readonly water: Uint8Array;
   /** Where the water can be waded (Mode.wades), else empty. Per floor cell: how deep, 1 to 255 (0: no water), and 1 where it churns at the foot of a fall. */
   readonly depth: Uint8Array; readonly churn: Uint8Array;
+  /** Which way that water runs, and how fast; null where none is waded. */
+  readonly current: Current | null;
   /** 1: a bank that is no wall, since its water can be waded; it is in no query. */
   readonly bank: Uint8Array;
   /** The grid's corner and size in cells. It covers every segment; queries clamp to it. */
@@ -106,7 +109,7 @@ export function createTerrain(def: Ground, wades = false): Terrain {
   for (let c = 0; c < gw * gh; c++) start[c + 1] += start[c];
   const items = new Int32Array(start[gw * gh]), used = new Int32Array(gw * gh);
   each((c, k) => { items[start[c] + used[c]++] = k; });
-  return { n, x1, y1, x2, y2, low, water, depth, churn, bank, x0, y0, gw, gh, start, items, out: new Int32Array(n), stamp: new Uint32Array(n), mark: 0 };
+  return { n, x1, y1, x2, y2, low, water, depth, churn, current: wet ? currentOf(def as RoomDef) : null, bank, x0, y0, gw, gh, start, items, out: new Int32Array(n), stamp: new Uint32Array(n), mark: 0 };
 }
 
 /** A new query's mark, starting the stamps over if the counter has run out. */

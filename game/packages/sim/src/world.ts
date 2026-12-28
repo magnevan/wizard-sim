@@ -303,9 +303,14 @@ export const SURF = { none: 0, water: 1, ice: 2, fire: 3, floe: 4, hole: 5 } as 
 export interface Surfaces {
   kind: Uint8Array;
   life: Int32Array;
-  /** A fire floor's heat: the Fire runes in what lit it (its touch and its burn while you stand in it scale by it). 0 elsewhere. */
+  /** A fire floor's heat: the Fire runes in what lit it (its touch and its burn while you stand in it scale by it). On wadable water's ice: how thick it was laid, 16 for one rune's. 0 elsewhere. */
   heat: Uint8Array;
+  /** How far a river has worn its ice (rafts.ts); empty where no water is waded. */
+  wear: Uint16Array;
 }
+
+/** River ice adrift (rafts.ts): each piece's middle, pace, turn (in turns, and how fast), its breadth when new (u from the middle, and to its farthest corner), ticks gone and ticks it lasts (0: none here), and its corners. */
+export interface Rafts { x: Float64Array; y: Float64Array; vx: Float64Array; vy: Float64Array; a: Float64Array; spin: Float64Array; size: Float64Array; reach: Float64Array; t: Int32Array; lasts: Int32Array; n: Uint8Array; hull: Int8Array }
 
 /** What happened this tick, for the view (VFX, sound). Not state: cleared every step. */
 /**
@@ -945,6 +950,8 @@ export interface World {
   /** The quarry's hammer (quarry.ts): the opening's one world only. */
   quarry: Quarry | null;
   floes: Floes | null;
+  /** The pieces of river ice adrift (rafts.ts). Only a land whose rivers can be waded has them. */
+  rafts: Rafts | null;
   /** The dry basin and its well (basin.ts): the opening's one world only. */
   basin: Basin | null;
   /** The guards' yard on fire (yard-fire.ts): the opening's one world only. */
@@ -1166,7 +1173,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
     dims, def, terrain: createTerrain(def, mode.wades), mode, starts: def.starts,
     clock: new Uint32Array([0, seed >>> 0]), rng: createRng(seed),
     bodies: bodies(MAX_BODIES), seats: seats(MAX_SEATS), missiles: missiles(MAX_MISSILES), zones: zones(MAX_ZONES),
-    surf: { kind: u8(cells), life: i32(cells), heat: u8(cells) }, live: liveCells(cells),
+    surf: { kind: u8(cells), life: i32(cells), heat: u8(cells), wear: u16(mode.wades ? cells : 0) }, live: liveCells(cells),
     walls: {
       type: u8(MAX_WALLS), x1: f64(MAX_WALLS), y1: f64(MAX_WALLS), x2: f64(MAX_WALLS), y2: f64(MAX_WALLS), hp: f64(MAX_WALLS), maxHp: f64(MAX_WALLS),
       owner: new Int16Array(MAX_WALLS), els: u8(MAX_WALLS * N_EL), born: i32(MAX_WALLS), charge: f64(MAX_WALLS), bit: i32(MAX_WALLS),
@@ -1187,7 +1194,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, night: null, tired: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, night: null, tired: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

@@ -16,6 +16,7 @@
  * With everybody down the party gets up where the stop's road begins, and the stop goes back to how it was, but for lamps lit
  * and goblins beaten. All of it lives in w.trip and runs inside step().
  */
+import { newRafts } from './rafts';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { T } from './config';
 import { HOUR, newDay } from './day';
@@ -1083,7 +1084,7 @@ export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
   hunts: true,
   wades: true,
   navRoom: false,
-  state: (w) => { w.trip = newTrip(); w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.tired = newTired(MAX_SEATS); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
+  state: (w) => { w.trip = newTrip(); w.rafts = w.terrain.current ? newRafts() : null; w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.tired = newTired(MAX_SEATS); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
   setup: () => {},
   bring: (w, party) => { if (party.road) onwardBring(w, party.road); },
   /** Off by a road that leaves the land, into any other wide one. */
@@ -1095,7 +1096,7 @@ export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
   hands: nightHands,
   extraLife: nightMeal,
   press: pressNight,
-  pools: (w) => [w.trip!, w.pack!, w.night!, w.wilds!, w.day!, w.tired!],
+  pools: (w) => [w.trip!, w.pack!, w.night!, w.wilds!, w.day!, w.tired!, ...(w.rafts ? [w.rafts] : [])],
   onSpawn: (w, i) => { if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),

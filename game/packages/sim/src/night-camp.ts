@@ -235,20 +235,24 @@ export function setsHere(w: World, i: number): boolean {
 const TURNS = 24;
 /** Parts of an hour that nightCarry tells apart. */
 const HOUR_PARTS = 1000;
-/** The floor's level under a point, as its room tells it; '' where a slope runs or there is none. */
-function levelAt(w: World, x: number, y: number): string {
-  const rows = w.def.height?.rows;
-  if (!rows) return '-';
+/** The floor's height under a point, m, as its room tells it; NaN on a stair or a ramp, or where there is none. */
+function levelAt(w: World, x: number, y: number): number {
+  const hd = w.def.height, rows = hd?.rows;
+  if (!rows) return 0;
   const c = rows[Math.floor((y + w.dims.h / 2) / (w.dims.h / rows.length))]?.[Math.floor((x + w.dims.w / 2) / (w.dims.w / rows[0].length))] ?? '';
-  return c === '/' ? '' : c;
+  return hd.metres[c ? TIERS.indexOf(c) : -1] ?? NaN;
 }
+/** The tiers' characters in a room's height rows, in order (content compile.mjs). */
+const TIERS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+/** m between the fire and the rest of a camp, on land that slopes: one shelf of it. Elsewhere a camp lies on one level. */
+const CAMP_LEAN = 1.6;
 /** Where the seats by the fire and the beds best lie, u from the fire: both in a half ring up the screen, so that nobody is behind the flames, the beds well outside. By how many there are, so that two lie either side. */
 const SEATS: readonly (readonly [number, number])[] = [[-2, -1.6], [2, -1.6], [-2.9, 0.4], [2.9, 0.4]], BEDS: readonly (readonly [number, number])[] = [[-3.6, -5.2], [3.4, -5.5], [-7.2, -1.6], [7.4, -1.9]];
 /** Lays a camp for the party out round a fire at (x, y), near seat i, into `at`. Returns whether there is room for one. `seen`: only where nothing stands between seat i and it. */
 function layOut(w: World, i: number, x: number, y: number, at: Float64Array, seen = true): boolean {
-  const b = w.bodies, level = levelAt(w, x, y);
-  if (!level || !canStand(w, x, y, i) || (seen && !clearWay(w, b.x[i], b.y[i], x, y))) return false;
-  const free = (px: number, py: number): boolean => levelAt(w, px, py) === level && canStand(w, px, py, i) && clearWay(w, x, y, px, py);
+  const b = w.bodies, level = levelAt(w, x, y), lean = w.def.height?.slopes ? CAMP_LEAN : 0.01;
+  if (Number.isNaN(level) || !canStand(w, x, y, i) || (seen && !clearWay(w, b.x[i], b.y[i], x, y))) return false;
+  const free = (px: number, py: number): boolean => Math.abs(levelAt(w, px, py) - level) <= lean && canStand(w, px, py, i) && clearWay(w, x, y, px, py);
   let wide = 0;
   for (let k = 0; k < TURNS; k++) if (free(x + cosTurns(k / TURNS) * NIGHT.room, y + sinTurns(k / TURNS) * NIGHT.room)) wide++;
   if (wide < NIGHT.open) return false;

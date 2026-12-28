@@ -28,7 +28,7 @@ Conjure with **D + F, then Shift + RMB** on the default keys. The cue at the top
 
 **Only Force changes.** Strike and Heavy are two timings of the same button. Empowering Sweep as well would take over Place. With an empty queue, Shift + LMB still Sweeps and Shift + RMB still Retreats. With runes, Place, Burst and Self keep their normal rules. Shield and Sigil casts are untouched.
 
-The trial checks for Fire left in the queue after combinations and cancellations. Steam alone doesn't qualify. Runes committed to a swing are spent when the attack starts. Runes entered during the swing prepare the next action. Mixed attacks carry elemental effects through the slash or crescent. A fireball's projectile and explosion don't come along with it.
+The trial checks for Fire left in the queue after combinations and cancellations. Steam alone doesn't qualify. Runes committed to a swing are spent when the attack starts. If a stun breaks the swing, or the sword goes away while you hold, they're lost, as with a stunned spell. Runes entered during the swing prepare the next action. Mixed attacks carry elemental effects through the slash or crescent. A fireball's projectile and explosion don't come along with it.
 
 ## What to watch in the first session
 

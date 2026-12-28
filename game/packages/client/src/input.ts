@@ -35,6 +35,8 @@ export class KeyboardMouse {
   private tapClear = false;
   private walking = false;
   private backing = false;
+  /** The Flame sword trial is on, as of the last sample. */
+  private trial = false;
   /** Mouse buttons down that started on the game (PointerEvent.buttons bits: 1 LMB, 2 RMB). */
   private mouse = 0;
   /** Runes were queued as of the last sample. */
@@ -64,7 +66,7 @@ export class KeyboardMouse {
       // the rune on this key (rune-keys.ts: the player may have swapped them)
       const el = /^Key[A-Z]$/.test(e.code) ? runeKeys.elementAt(e.code.slice(3)) : undefined;
       if (el) this.presses.push(elementId(el));
-      if (el && e.altKey) e.preventDefault(); // Alt + D and Alt + F are the browser's address bar and menu
+      if (el && this.trial && e.altKey) e.preventDefault(); // Alt + D and Alt + F are the browser's address bar and menu
       if (e.code === 'Escape') { this.held |= BTN.clear; this.tapClear = true; }
       if (e.code === 'Space') this.held |= BTN.self;
       if (e.code === 'KeyX') { this.held |= BTN.use; this.tapUse = true; }
@@ -120,7 +122,7 @@ export class KeyboardMouse {
 
   /** The input for the next tick for the wizard in `seat`. */
   sample(w: World, seat: number): PlayerInput {
-    this.queued = w.seats.queueLen[seat] > 0;
+    this.queued = w.seats.queueLen[seat] > 0; this.trial = !!w.mode.swordTrial;
     const hold = !!w.night?.hold[seat];
     if (hold && !this.placing) this.walking = false;
     this.placing = hold; this.sitting = !!w.night?.sit[seat];

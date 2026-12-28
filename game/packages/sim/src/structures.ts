@@ -496,7 +496,7 @@ export function recallOldest(w: World, seat: number): boolean {
   let what = 0, idx = -1, born = Infinity;
   // a Clockwork turret holds no Binding, so recalling it would free none
   for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && dv.owner[k] === seat && !freeDevice(w, k) && dv.born[k] < born) { born = dv.born[k]; what = Q.device; idx = k; }
-  if ((s.wand[seat] || s.weapon[seat]) && s.wandBorn[seat] < born) { born = s.wandBorn[seat]; what = Q.onYou; idx = seat; }
+  if ((s.wand[seat] || s.weapon[seat]) && !trialSword(w, seat) && s.wandBorn[seat] < born) { born = s.wandBorn[seat]; what = Q.onYou; idx = seat; }
   if (!what) {
     const on = s.motes[seat] ? seat : Array.from({ length: MAX_SEATS }, (_, d) => (seat + d) % MAX_SEATS).find((j) => aurasOn(w, j).some((k) => auraHolder(w, k) === seat));
     if (on === undefined) return false;
@@ -650,7 +650,7 @@ export function tickStructures(w: World): void {
       if (Math.abs(along) > 0.5 + b.r[i] || Math.abs(side) > v.half[k] + b.r[i] || walledOff(w, wx, wy, b.x[i], b.y[i])) continue;
       v.hit[k * MAX_BODIES + i] = 1;
       const crescent = v.alive[k] === FRONT_KIND.crescent;
-      const p = crescent ? stored(v.els, k, PF.spell, 0, EL.fire)
+      const p = crescent ? stored(v.els, k, PF.spell | (v.els[k * N_EL + EL.water - 1] ? PF.scald : 0) | (v.els[k * N_EL + EL.ice - 1] ? PF.freeze : 0), 0, EL.fire)
         : stored(v.els, k, PF.arm | (life ? PF.heal : 0), water ? 1 : 0, earth ? EL.earth : water ? EL.water : EL.shield);
       setHitKind(HIT_KIND.wave);
       hit(w, i, p, hitOpts(p, v.owner[k], v.scale[k], v.dx[k], v.dy[k]));

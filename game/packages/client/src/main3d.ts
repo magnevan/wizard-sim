@@ -507,7 +507,8 @@ async function boot(): Promise<void> {
         : hold && world.seats.castLen[0] ? (hold > TAP ? 'Release · Crescent' : 'Release · Empowered Strike')
         : !q.length ? 'RMB · Strike / Heavy    ·    F to empower    ·    Alt or Z to backpedal'
         : swordMatches(q) ? 'RMB · Empowered Strike / Crescent' : 'RMB · Force';
-      if (swordHint.textContent !== hint) { swordHint.textContent = hint; swordHint.style.display = ''; }
+      if (swordHint.textContent !== hint) swordHint.textContent = hint;
+      if (swordHint.style.display) swordHint.style.display = '';
     }
     log?.afterStep(tools.edited);
     log?.shown();

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import { AI, ARCH, BTN, EL, NO_INPUT, N_EL, createWorld, freeBindings, quantize, queueOf, spawnEnemy, step, type PlayerInput, type World } from '../src';
 import { walkMult } from '../src/guards';
+import { recallOldest } from '../src/structures';
+import { heldBindings } from '../src/walls';
 
 function run(w: World, n: number, input: Partial<PlayerInput> = {}) {
   const events = [];
@@ -72,4 +74,28 @@ it.each([[EL.life, EL.fire, BTN.force], [EL.arcane, 0, BTN.force], [EL.fire, 0, 
   const events = [...run(w, 25, { buttons }), ...run(w, 30)];
   expect(events.some(e => e.text === 'firewave' || e.text === 'strike')).toBe(false);
   expect(queueOf(w, 0)).toEqual([]);
+});
+
+it('keeps the sword when a double tap of Sigil frees a Binding', () => {
+  const w = equip();
+  for (let n = 0; n < 12 && freeBindings(w, 0) > 0; n++) {
+    w.seats.runes.fill(5);
+    run(w, 1, { press0: EL.sigil, press1: EL.fire });
+    run(w, 3, { buttons: BTN.area, aimX: 60 + n * 40 });
+    run(w, 80);
+  }
+  expect(freeBindings(w, 0)).toBe(0);
+  const held = heldBindings(w, 0);
+  expect(recallOldest(w, 0)).toBe(true);
+  expect(w.seats.weapon[0]).toBe(EL.fire);
+  expect(heldBindings(w, 0)).toBe(held - 1);
+});
+
+it('scalds with a crescent of Steam and Fire, as the tap does, instead of soaking', () => {
+  const w = equip();
+  const t = spawnEnemy(w, ARCH.swarmer, w.bodies.x[0] + 3, w.bodies.y[0]);
+  run(w, 1, { press0: EL.water, press1: EL.fire });
+  run(w, 1, { press0: EL.fire });
+  for (let n = 0; n < 60 && !w.bodies.lastHit[t]; n++) run(w, 1, { buttons: n < 30 ? BTN.force : 0 });
+  expect([w.bodies.wet[t], w.bodies.burn[t] > 0]).toEqual([0, true]);
 });

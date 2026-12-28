@@ -2,7 +2,7 @@
  * A settled land's ground isn't level to look at (?bentground=0 leaves it so): its roads lie worn in where feet go, between low banks, and its
  * meadows rise and fall. Only the drawing: the sim's floors stay level, and the view puts bodies and spells on the drawn ground (view3d/kit-scene.ts
  * heightAt). Worked out once a load and put into the meshes themselves, so a frame pays only for the finer floor. What stands on the
- * ground is moved whole; what lies along it is bent. It is level under buildings, paving and walls, and at every step and edge.
+ * ground is moved whole; what lies along it is bent. It is level under buildings, dug graves, paving and walls, and at every step and edge.
  * why: code/2026-12-27-roads-worn-in
  */
 import * as THREE from 'three';
@@ -29,7 +29,7 @@ function* plan(): Generator<{ text?: string }, boolean> {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const q = j * nx + i;
     const step = (k: number) => Math.abs(F.top[k] - F.top[q]) > 0.02;
-    if (!F.lawn[q] || F.walled[q] || F.dHard[q] < 0.3 || i === 0 || j === 0 || i === nx - 1 || j === ny - 1 || step(q - 1) || step(q + 1) || step(q - nx) || step(q + nx) || F.houses[q]) d[q] = 0;
+    if (!F.lawn[q] || F.walled[q] || F.dHard[q] < 0.3 || i === 0 || j === 0 || i === nx - 1 || j === ny - 1 || step(q - 1) || step(q + 1) || step(q - nx) || step(q + nx) || F.houses[q] || F.dug[q]) d[q] = 0;
   }
   const D = Math.SQRT2;
   for (let j = 1; j < ny; j++) for (let i = 1; i < nx - 1; i++) { const q = j * nx + i; d[q] = Math.min(d[q], d[q - 1] + 1, d[q - nx] + 1, d[q - nx - 1] + D, d[q - nx + 1] + D); }

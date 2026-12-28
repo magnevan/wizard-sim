@@ -29,7 +29,7 @@ const WIND = [0.94, 0.34], SUN = [-0.95, 0.3], SUN_UP = 0.65;
 /** A tree's trunk and crown (u) by its piece. */
 const TREES = { 'setpiece.tree-pine': [0.6, 2.6], 'setpiece.tree-oak': [0.85, 3.9], 'setpiece.tree-birch': [0.35, 2.4] };
 /** What people walk to besides their own doors, and how much. */
-const VISITED = { 'dress.draw-well': 1, 'dress.feast-table': 0.6, 'dress.cabbage-bed': 0.6, 'dress.goblin-kitchen': 0.9, 'dress.cauldron': 0.8, 'dress.goblin-tent': 0.7, 'dress.cult-tent': 0.7, 'dress.wayside-shrine': 0.4, 'dress.signpost': 0.25, 'dress.stone-bench': 0.3, 'dress.bench': 0.3, 'dress.chair-throne': 0.5, 'dress.weapon-rack': 0.4, 'dress.straw-bales': 0.4, 'dress.supply-table': 0.5, 'dress.lookout': 0.5, 'dress.camp-gate': 0.8, 'dress.old-boat': 0.2 };
+const VISITED = { 'dress.draw-well': 1, 'dress.feast-table': 0.6, 'dress.stew-table': 0.6, 'dress.cabbage-bed': 0.6, 'dress.goblin-kitchen': 0.9, 'dress.cauldron': 0.8, 'dress.goblin-tent': 0.7, 'dress.cult-tent': 0.7, 'dress.wayside-shrine': 0.4, 'dress.signpost': 0.25, 'dress.stone-bench': 0.3, 'dress.bench': 0.3, 'dress.chair-throne': 0.5, 'dress.weapon-rack': 0.4, 'dress.straw-bales': 0.4, 'dress.supply-table': 0.5, 'dress.lookout': 0.5, 'dress.camp-gate': 0.8, 'dress.old-boat': 0.2 };
 
 const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v), smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const dice = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

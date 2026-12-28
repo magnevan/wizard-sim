@@ -167,11 +167,12 @@ describe('the ring', () => {
 });
 
 describe('the last fight', () => {
-  it('comes whichever casters fell, and whenever', () => {
-    const near = (w: World): number[] => casters(w, 0), wide = (w: World): number[] => casters(w, 1), out: string[] = [];
-    const before: Record<string, (w: World) => void> = { nobody: () => {}, near: (w) => kill(w, near(w)), wide: (w) => kill(w, wide(w)), 'one of the wide': (w) => kill(w, wide(w).slice(0, 1)), 'near, then wide': (w) => { kill(w, near(w)); idle(w, 2); kill(w, wide(w)); }, 'wide, then near': (w) => { kill(w, wide(w)); idle(w, 2); kill(w, near(w)); }, 'all, and the new one': (w) => { kill(w, foes(w)); idle(w, LAST.back.after + 3); kill(w, foes(w)); } };
-    const after: Record<string, (w: World) => void> = { nobody: () => {}, near: before.near, wide: before.wide, all: (w) => kill(w, foes(w)) };
-    for (const [b, first] of Object.entries(before)) for (const [a, then] of Object.entries(after)) {
+  const near = (w: World): number[] => casters(w, 0), wide = (w: World): number[] => casters(w, 1);
+  const before: Record<string, (w: World) => void> = { nobody: () => {}, near: (w) => kill(w, near(w)), wide: (w) => kill(w, wide(w)), 'one of the wide': (w) => kill(w, wide(w).slice(0, 1)), 'near, then wide': (w) => { kill(w, near(w)); idle(w, 2); kill(w, wide(w)); }, 'wide, then near': (w) => { kill(w, wide(w)); idle(w, 2); kill(w, near(w)); }, 'all, and the new one': (w) => { kill(w, foes(w)); idle(w, LAST.back.after + 3); kill(w, foes(w)); } };
+  const after: Record<string, (w: World) => void> = { nobody: () => {}, near: before.near, wide: before.wide, all: (w) => kill(w, foes(w)) };
+  it.each(Object.entries(before))('comes whichever casters fell, and whenever: first %s', (b, first) => {
+    const out: string[] = [];
+    for (const [a, then] of Object.entries(after)) {
       const w = court(), m = w.magic!;
       first(w); mend(w); then(w);
       const shut = (k: number): void => { w.events.length = 0; shutRift(w, k); w.mode.late!(w); };

@@ -10,6 +10,7 @@
  * why: code/2026-12-27-rivers-that-run
  */
 import * as THREE from 'three';
+import { flowOf, type Current } from '@wizard-sim/sim';
 import { lightCards } from './card-light';
 import { GROUND_U, type Scree } from './kit-ground';
 import type { FootTuft } from './kit-steps';
@@ -95,21 +96,6 @@ export interface Rivers {
   /** at each cell corner ((nx + 1) x (ny + 1)): the potential, the stream function (u of plain current) and the speed (1: plain current) */ along: Float32Array; across: Float32Array; speed: Float32Array;
 }
 
-/** Solves for x: what flows out of each cell to its four neighbours (by `through`, 1 without it) is what comes in from outside. x holds the first guess. */
-function settle(x: Float64Array, source: Float64Array, next: Int32Array, through: Float64Array | null): void {
-  const n = x.length, r = new Float64Array(n), d = new Float64Array(n), Ad = new Float64Array(n);
-  const out = (a: Float64Array, to: Float64Array): void => { for (let c = 0; c < n; c++) { let v = 0; for (let s = c * 4; s < c * 4 + 4; s++) { const o = next[s]; if (o >= 0) v += through ? (a[c] - a[o]) * through[s] : a[c] - a[o]; } to[c] = v; } };
-  out(x, Ad); let rr = 0, all = 0;
-  for (let c = 0; c < n; c++) { d[c] = r[c] = source[c] - Ad[c]; rr += r[c] * r[c]; all += source[c] * source[c]; }
-  const enough = all * 1e-5;
-  for (let it = 0; it < 6000 && rr > enough && rr > 0; it++) {
-    out(d, Ad); let dA = 0; for (let c = 0; c < n; c++) dA += Ad[c] * d[c];
-    const a = rr / dA, was = rr; rr = 0;
-    for (let c = 0; c < n; c++) { x[c] += a * d[c]; r[c] -= a * Ad[c]; rr += r[c] * r[c]; }
-    const b = rr / was; for (let c = 0; c < n; c++) d[c] = r[c] + b * d[c];
-  }
-}
-
 let drawn: Rivers | null = null;
 /** Says which water the scene just built has, for `currentAt`; null where none runs. */
 export const setCurrent = (runs: Rivers | null): void => { drawn = runs; bankTops.clear(); };
@@ -119,89 +105,14 @@ export function currentAt(x: number, z: number): number {
   return drawn && i >= 0 && j >= 0 && i < drawn.nx && j < drawn.ny && drawn.body[j * drawn.nx + i] ? drawn.speed[j * (drawn.nx + 1) + i] : 0;
 }
 
-/** Where the water of a scene runs, and how wide it is. */
-export function riverSystem(floors: readonly RiverFloor[], size: readonly number[], lawn: (mat: string) => boolean): Rivers {
+/** Where the water of a scene runs, and how wide it is. `sims`: the current the sim goes by, whose ways in and out it takes. */
+export function riverSystem(floors: readonly RiverFloor[], size: readonly number[], lawn: (mat: string) => boolean, sims?: Pick<Current, 'nx' | 'ny' | 'ends'>): Rivers {
   const nx = Math.ceil(size[0]), ny = Math.ceil(size[1]), N = nx * ny, body = new Int16Array(N);
   const box = [Infinity, Infinity, -Infinity, -Infinity];
   floors.forEach((f, n) => { if (f.mat === 'water') for (const p of f.polys) fill(p, 0, 0, 1, nx, ny, (i, j) => { body[j * nx + i] = n + 1; box[0] = Math.min(box[0], i); box[1] = Math.min(box[1], j); box[2] = Math.max(box[2], i); box[3] = Math.max(box[3], j); }); });
   // (under a bridge the river runs on)
   floors.forEach((f) => { if (f.mat !== 'water' && !lawn(f.mat) && f.mat !== 'hidden') for (const p of f.polys) { const x = p[0].map((q) => q[0]), y = p[0].map((q) => q[1]); if (Math.max(...x) - Math.min(...x) < 60 && Math.max(...y) - Math.min(...y) < 60) fill(p, 0, 0, 1, nx, ny, (i, j) => { if (!body[j * nx + i]) body[j * nx + i] = -1; }); } });
-  const cells: number[] = [], slot = new Int32Array(N).fill(-1);
-  for (let k = 0; k < N; k++) if (body[k]) { slot[k] = cells.length; cells.push(k); }
-  const n = cells.length, next = new Int32Array(n * 4).fill(-1);
-  cells.forEach((k, c) => { const i = k % nx, j = Math.floor(k / nx); if (i < nx - 1) next[c * 4] = slot[k + 1]; if (j < ny - 1) next[c * 4 + 1] = slot[k + nx]; if (i > 0) next[c * 4 + 2] = slot[k - 1]; if (j > 0) next[c * 4 + 3] = slot[k - nx]; });
-  const rim = (c: number) => { const k = cells[c], i = k % nx, j = Math.floor(k / nx); return i === 0 || j === 0 || i === nx - 1 || j === ny - 1; };
-  // u to land (the map's edge is none), then the half width: the greatest of those near by, less the way there
-  const far = new Float32Array(N), half = new Float32Array(N);
-  for (let k = 0; k < N; k++) far[k] = body[k] ? 1e3 : 0;
-  const pass = (a: Float32Array, better: (v: number, o: number, d: number) => number) => {
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; if (!body[k]) continue; if (i) a[k] = better(a[k], a[k - 1], 1); if (j) { a[k] = better(a[k], a[k - nx], 1); if (i) a[k] = better(a[k], a[k - nx - 1], 1.414); if (i < nx - 1) a[k] = better(a[k], a[k - nx + 1], 1.414); } }
-    for (let j = ny - 1; j >= 0; j--) for (let i = nx - 1; i >= 0; i--) { const k = j * nx + i; if (!body[k]) continue; if (i < nx - 1) a[k] = better(a[k], a[k + 1], 1); if (j < ny - 1) { a[k] = better(a[k], a[k + nx], 1); if (i < nx - 1) a[k] = better(a[k], a[k + nx + 1], 1.414); if (i) a[k] = better(a[k], a[k + nx - 1], 1.414); } }
-  };
-  pass(far, (v, o, d) => Math.min(v, o + d));
-  half.set(far); pass(half, (v, o, d) => Math.max(v, o - 0.6 * d));
-
-  // each water by itself: where it comes in and where it leaves
-  const source = new Float64Array(n), face = new Int8Array(n).fill(-1), group = new Int32Array(n).fill(-1), groups: number[][] = [];
-  for (let c = 0; c < n; c++) if (group[c] < 0) { const g = [c], id = groups.length; group[c] = id; for (let q = 0; q < g.length; q++) for (let s = 0; s < 4; s++) { const o = next[g[q] * 4 + s]; if (o >= 0 && group[o] < 0) { group[o] = id; g.push(o); } } groups.push(g); }
-  const steps = new Int32Array(n), from = (list: readonly number[]) => { const q = [...list]; steps.fill(-1); for (const c of q) steps[c] = 0; for (let h = 0; h < q.length; h++) for (let s = 0; s < 4; s++) { const o = next[q[h] * 4 + s]; if (o >= 0 && steps[o] < 0) { steps[o] = steps[q[h]] + 1; q.push(o); } } return q; };
-  const height = (c: number) => { const b = body[cells[c]]; return b > 0 ? floors[b - 1].h : Infinity; };
-  /** The cells of a way in or out that have a side to the outside. */
-  const shoreOf = (list: readonly number[]) => list.filter((c) => { for (let s = 0; s < 4; s++) if (next[c * 4 + s] < 0) { face[c] = s; return true; } return false; });
-  for (const g of groups) {
-    if (g.length < 24) continue;
-    type End = { cells: number[]; h: number; wide: number; edge: boolean };
-    const ends: End[] = [], seen = new Set<number>();
-    for (const c of g) if (rim(c) && !seen.has(c)) {
-      const run = [c]; seen.add(c);
-      for (let q = 0; q < run.length; q++) for (let s = 0; s < 4; s++) { const o = next[run[q] * 4 + s]; if (o >= 0 && rim(o) && !seen.has(o)) { seen.add(o); run.push(o); } }
-      ends.push({ cells: run, h: height(c), wide: run.length, edge: true });
-    }
-    // (the ends inside the map: the farthest place from the ends known so far, again and again)
-    // (how wide the water is a little way in from it: a stream's tip is slim, a pool's corner isn't)
-    const inland = (c: number): End => { const all = from([c]), by = all.filter((o) => steps[o] < 10); return { cells: by.filter((o) => steps[o] < 4), h: height(c), wide: 2 * by.reduce((v, o) => Math.max(v, half[cells[o]]), 0), edge: false }; };
-    if (!ends.length) { const q = from([g[0]]); ends.push(inland(q[q.length - 1])); }
-    /** Does the water go on to one side only from c? (half way between two ends it goes on to both) */
-    const tip = (c: number): boolean => {
-      const all = from([c]), r = 4 + Math.ceil(3.2 * all.reduce((v, o) => (steps[o] < 10 ? Math.max(v, half[cells[o]]) : v), 0)), ring = all.filter((o) => steps[o] >= r && steps[o] < r + 3), left = new Set(ring), line = ring.slice(0, 1); left.delete(ring[0]);
-      for (let h = 0; h < line.length; h++) for (let s = 0; s < 4; s++) { const o = next[line[h] * 4 + s]; if (left.delete(o)) line.push(o); }
-      return !left.size;
-    };
-    const known = ends.flatMap((e) => e.cells);
-    for (let tries = 0; tries < 16; tries++) {
-      const q = from(known), c = q[q.length - 1];
-      if (steps[c] < 26 || steps[c] < half[cells[c]] * 3) break;
-      known.push(c); if (tip(c)) { const e = inland(c); ends.push(e); known.push(...e.cells); }
-    }
-    // it leaves at the lowest end: off the map before into the woods, and a wide one before a narrow; a round pool inside the map is a spring
-    const spring = (e: End) => !e.edge && e.wide > 7;
-    if (ends.length < 2 || ends.every(spring)) continue;   // (a pool stands still)
-    const out = [...ends].sort((a, b) => a.h - b.h || Number(spring(a)) - Number(spring(b)) || Number(b.edge) - Number(a.edge) || b.wide - a.wide)[0];
-    let sum = 0;
-    for (const e of ends) if (e !== out) { const on = shoreOf(e.cells), q = Math.max(1.5, Math.min(e.wide, 14)) * (e.edge ? 1 : 0.7); for (const c of on) source[c] += q / on.length; if (on.length) sum += q; }
-    const on = shoreOf(out.cells); if (!on.length) { for (const c of g) source[c] = 0; continue; }
-    for (const c of on) source[c] -= sum / on.length;
-  }
-  // the potential: what flows into a cell flows out of it (conjugate gradients; first on blocks of 4 x 4 cells, which the cells
-  // start from: a long river then settles in a few dozen rounds instead of many hundreds)
-  const block = new Int32Array(n), blocks = new Map<number, number>();
-  for (let c = 0; c < n; c++) { const k = cells[c], at = (group[c] * (nx >> 2) + group[c] + Math.floor((k % nx) / 4)) * (ny + 1) + Math.floor(Math.floor(k / nx) / 4); let b = blocks.get(at); if (b === undefined) blocks.set(at, (b = blocks.size)); block[c] = b; }
-  const m = blocks.size, into = new Float64Array(m), rough = new Float64Array(m), beside = new Int32Array(m * 4).fill(-1), through = new Float64Array(m * 4);
-  for (let c = 0; c < n; c++) {
-    into[block[c]] += source[c];
-    for (let s = 0; s < 4; s++) { const o = next[c * 4 + s]; if (o >= 0 && block[o] !== block[c]) { beside[block[c] * 4 + s] = block[o]; through[block[c] * 4 + s] += 0.25; } }
-  }
-  settle(rough, into, beside, through);
-  const phi = new Float64Array(n); for (let c = 0; c < n; c++) phi[c] = rough[block[c]];
-  settle(phi, source, next, null);
-  // (flow runs from high phi to low; `along` grows downstream)
-  const flux = (c: number, s: number): number => { const o = next[c * 4 + s]; if (o >= 0) return phi[c] - phi[o]; return face[c] === s ? -source[c] : 0; };
-  // each river's plain current is 1: so fast runs the middle one of its cells (a lake's fastest reaches half that)
-  const pace = (c: number) => Math.hypot(flux(c, 0) - flux(c, 2), flux(c, 1) - flux(c, 3)) / 2;
-  for (const g of groups) {
-    const slim = g.filter((c) => half[cells[c]] <= 11), lake = slim.length < g.length * 0.15, v = (lake ? g : slim).map(pace).sort((a, b) => a - b), mid = v[Math.floor(v.length * (lake ? 0.95 : 0.5))], by = mid > 1e-6 ? (lake ? 0.4 : 0.85) / mid : 0;
-    for (const c of g) { phi[c] *= by; source[c] *= by; }
-  }
+  const { cells, slot, far, half, phi, flux } = flowOf(nx, ny, body, (b) => floors[b - 1].h, sims?.nx === nx && sims.ny === ny ? sims.ends : undefined);
   const cx = nx + 1, C = cx * (ny + 1), along = new Float32Array(C), across = new Float32Array(C), speed = new Float32Array(C), count = new Uint8Array(C), known = new Uint8Array(C);
   cells.forEach((k, c) => {
     const i = k % nx, j = Math.floor(k / nx), vx = (flux(c, 0) - flux(c, 2)) / 2, vy = (flux(c, 1) - flux(c, 3)) / 2, v = Math.hypot(vx, vy);

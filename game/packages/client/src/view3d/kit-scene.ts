@@ -14,7 +14,7 @@
  * fading.
  */
 import * as THREE from 'three';
-import { rayTag } from '@wizard-sim/sim';
+import { currentOf, rayTag, type RoomDef } from '@wizard-sim/sim';
 import kitJson from '../../../../../tools/kit/kit.json';
 import { loadStones } from '../world/kit-stones';
 import { layOnReliefSteps } from '../world/relief';
@@ -201,6 +201,7 @@ export class KitScene {
     setKitPieces(pieces);
     told.detail('the scene\'s data');
     const stones = isLand(name) ? fetchLand(name).then((l) => loadStones(name, false, l.stones)) : loadStones(name);
+    const land = isLand(name) ? await fetchLand(name) : null;
     const data = nearOnly(await sceneData(name), opt('kitnear'));
     if (art) {
       const all = optOn('kitall');
@@ -215,7 +216,7 @@ export class KitScene {
     // (unbatched, its first frames would compile and draw every piece on its own)
     told.enter('build', 'paths and the ground\'s map');
     if (this.lies === reliefAt) this.lies = holdRelief();   // (still held where the load before this one failed)
-    const kit = await runSliced(buildKitSteps(data, on?.floorsUp), says(told));
+    const kit = await runSliced(buildKitSteps(data, on?.floorsUp, land ? () => currentOf(land.room as RoomDef) : undefined), says(told));
     await runSliced(layOnReliefSteps(kit, data.instances), says(told));
     told.detail('what blocks the view and what is walked on');
     tagKit(kit, data.instances);

@@ -22,6 +22,7 @@ import { tickDirector } from './director';
 import { tickNav } from './nav';
 import { hasteOf, tickStructures } from './structures';
 import { tiredWalk } from './tired';
+import { carried, tickRafts } from './rafts';
 import { holdInWater, wadePace } from './wade';
 import { HIT_KIND, chillSlowOf, setHitKind, tickStatuses } from './hit';
 import { sureFooted, tickGuards, walkMult } from './guards';
@@ -65,14 +66,16 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   tickNav(w);
   tickEnemies(w);
 
+  tickRafts(w);
   workAdd('move bodies', b.kind.length);
   // Everyone moves: own velocity plus knockback (which decays). Frozen bodies are held in place.
   for (let i = 0; i < b.kind.length; i++) {
     if (b.kind[i] === KIND.none) continue;
     // Stop a fallen wizard immediately, even without fresh input. Hits still move them via knockback.
     if (b.kind[i] === KIND.wizard && (b.down[i] || b.downed[i])) b.vx[i] = b.vy[i] = 0;
-    if (b.frozen[i]) { b.kx[i] = b.ky[i] = 0; continue; }
     const rooted = fixedBody(w, i); // dummies, brambles and vine knots
+    if (w.rafts && !rooted) { const [x, y] = carried(w, i); if (x || y) { const ox = b.x[i], oy = b.y[i]; b.x[i] += x * DT; b.y[i] += y * DT; holdInWater(w, i, ox, oy); } }
+    if (b.frozen[i]) { b.kx[i] = b.ky[i] = 0; continue; }
     const pinned = b.root[i] > 0; // pinned by the spear's javelin: no walking, but blows still move it
     if (!rooted) { const ox = b.x[i], oy = b.y[i]; b.x[i] += ((pinned ? 0 : b.vx[i]) + b.kx[i]) * DT; b.y[i] += ((pinned ? 0 : b.vy[i]) + b.ky[i]) * DT; holdInWater(w, i, ox, oy); }
     const decay = onIce(w, i) && sureFooted(w, i) ? 0.985 : KNOCK_DECAY; // only the Rime kite skates on ice (its Ice slide)

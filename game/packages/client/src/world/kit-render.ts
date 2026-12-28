@@ -34,6 +34,7 @@ import type { Face, Pt, V3 } from './building/model';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
 import { archMat, archWall, isBridge, wetSpans } from './kit-bridge';
+import type { Current } from '@wizard-sim/sim';
 import { easeShores, riverBanks, riverGravel, riverDress, riverMesh, riverSystem, setCurrent, shoresOf, waterPlants } from './kit-river';
 import { ravine, ravineTiles, type Bank as RavineBank } from './kit-ravine';
 import { shoreFromBake, type KitBake } from './kit-bake';
@@ -3246,7 +3247,7 @@ export function buildKit(data: KitData): THREE.Group { return runAll(buildKitSte
  * WALL_FEET...), so only one build runs at a time. `floorsUp` gets the dry floors once they stand.
  * why: code/2026-12-21-sliced-scene-build
  */
-export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) => void): Generator<Step | void, THREE.Group> {
+export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) => void, current?: () => Current): Generator<Step | void, THREE.Group> {
   BUILD_NO++;
   const root = new THREE.Group();
   // open country's lakes and rivers: their shores rounded before anything is built from them (kit-river.ts)
@@ -3283,7 +3284,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // (in tiles of SCREE_TILE u, so the camera culls those out of view: one mesh over the whole map would draw them all)
   // and the boulders along a low bank's waterline (kit-bank.ts)
   const river = rivered ? (() => {
-    const t0 = performance.now(), runs = riverSystem(data.floors, data.size, lawnMat);
+    const t0 = performance.now(), runs = riverSystem(data.floors, data.size, lawnMat, current?.());
     const waters = data.floors.flatMap((f, n) => (f.mat === 'water' ? f.polys.map((poly) => { const lips = FALL_LIPS.filter((l) => l[4] === f.h), shores = shoresOf(data.floors, f, poly, data.size, lawnMat, (ax, ay, bx, by) => onSegs(lips, ax, ay, bx, by)); return { n, poly, shores, dress: riverDress(runs, shores, f.h) }; }) : []));
     console.info(`[kit-river] ${waters.length} waters in ${Math.round(performance.now() - t0)} ms`);
     return { runs, waters };

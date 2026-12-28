@@ -119,7 +119,7 @@ export function tickSurfaces(w: World): void {
     const c = l.cells[i];
     if (s.kind[c] && --s.life[c] <= 0) { s.kind[c] = SURF.none; s.life[c] = 0; }
     if (s.kind[c]) l.cells[keep++] = c;
-    else { s.life[c] = 0; s.heat[c] = 0; l.listed[c] = 0; }
+    else { s.life[c] = 0; s.heat[c] = 0; if (s.wear.length) s.wear[c] = 0; l.listed[c] = 0; }
   }
   l.n = keep;
   for (let i = 0; i < b.kind.length; i++) {

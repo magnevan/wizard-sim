@@ -903,8 +903,8 @@ export const ARMS = {
 
 /**
  * The share of the damage each guard stops just by being carried, raised or not, from every side (0.25 = a quarter less; negative =
- * a weakness, that much more). Mixed-in elements and wards add to it as resistance points (guards.ts rowAt). Blows and
- * shots are cut by a tenth at most this way: stopping them takes raising it. why: design/2026-12-28-the-bulwark-protects-when-raised
+ * a weakness, that much more). Mixed-in elements and wards add to it as resistance points (guards.ts rowAt). An
+ * unmixed guard cuts blows and shots by a tenth at most this way: stopping them takes raising it. why: design/2026-12-28-the-bulwark-protects-when-raised
  */
 export const GUARD_STOPS = {
   bulwark: { physical: 0.1 },

@@ -5,7 +5,7 @@ topic: Weapons and guards
 ---
 # A held shield stops blows when you raise it, not because you carry it
 
-**Decision.** Carried, the Bulwark (Shield + Earth), the Mirror buckler, the Rime kite and the Spike kite each stop a tenth of blows, arrows and rocks. The Bulwark used to stop half of them from every side, and a quarter of Fire and Cold as well (that part is gone); the other three stopped a quarter. What the elemental shields stop of elements stays, and so does everything a raised shield does.
+**Decision.** Carried, the Bulwark (Shield + Earth), the Mirror buckler, the Rime kite and the Spike kite each stop a tenth of blows, arrows and rocks. The Bulwark used to stop half of them from every side, and a quarter of Fire and Cold as well (that part is gone); the other three stopped a quarter. What the elemental shields stop of elements stays, and a raised shield blocks what it did, but what gets past it (the sides and back, blows on a shield that lets melee through) now meets only the tenth. Mixed elements add their shares: Earth with two Ice stops about 18 %.
 
 The user asked for shields to be nerfed severely (chat, 2026-12-28). A log of their game the night before, read by another session, has them writing: "I used a bulwark armor and it seemed super OP. How much passive damage reduction does it give?" and "is there a tuning param for this?". There was none. A first version left the Bulwark at a quarter; shown that, they wrote "I'm a little worried a quarter is still high", and picked "A tenth, for all four shields" over nothing at all and over the quarter.
 

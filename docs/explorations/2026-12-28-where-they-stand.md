@@ -9,7 +9,7 @@ The user, on [what each role brings](2026-12-28-what-each-role-brings.md): "I do
 ## In short
 
 - **Enemies at both ends of a corridor cost about twice as much as all of them at one end,** and seven times as much with archers and goblins together.
-- **A corridor with everybody at one end is easier than open ground against goblins, and two to three times as hard against archers alone, shields with archers, or brutes.** Goblins come bunched and you can back off. Arrows leave you no room to turn, and nobody walks round a brute.
+- **A corridor with everybody at one end is easier than open ground against goblins, and two to three and a half times as hard against archers alone, shields with archers, or brutes.** Goblins come bunched and you can back off. Arrows leave you no room to turn, and nobody walks round a brute.
 - **Four archers a burst can take together are nearly free. A few steps apart they cost ten times as much,** and six archers twice as much.
 - **Four times the goblins cost two and a half times the health.** A big crowd is a cheap way to let the player feel powerful, as he says.
 - **Counting heads says nothing about how hard a pack is.** That is where real and perceived difficulty are likely to part.
@@ -24,10 +24,10 @@ The [pack bench](2026-12-28-what-each-role-brings.md#the-bench), 0.5 runes a sec
 | --- | --- | --- | --- | --- | --- |
 | 8 goblins | 0.29 | 0.60 | 0.57 | 0.16 | 0.66 |
 | 16 goblins | 0.47 | 0.79 | 0.72 | 0.29 | 0.68 |
-| 4 archers | 0.39 | 0.46 | 0.78 | 1.26 | 1.64 |
-| 4 archers, 6 goblins | 0.75 | 1.64 | 2.17 | 0.40 | 2.99 |
-| 2 shields, 2 archers, 4 goblins | 0.70 | 1.07 | 1.84 | 1.57 | 2.86 |
-| 4 grabbers, 4 goblins | 0.39 | 0.50 | 0.60 | 0.43 | 0.72 |
+| 4 archers | 0.39 | 0.46 | 0.78 | 1.35 | 1.67 |
+| 4 archers, 6 goblins | 0.75 | 1.64 | 2.17 | 0.46 | 3.22 |
+| 2 shields, 2 archers, 4 goblins | 0.70 | 1.07 | 1.84 | 1.67 | 3.14 |
+| 4 grabbers, 4 goblins | 0.39 | 0.50 | 0.60 | 0.43 | 0.62 |
 | 2 brutes, 4 goblins | 3.08 | 1.93 | 4.03 | 6.14 | 6.34 |
 
 The corridor was measured again (16 fights each) after [archers stopped aiming through walls](../decisions/code/2026-12-28-aim-ahead-by-the-walk-they-get.md). Until then they missed whoever walked against a wall, and four archers at one end seemed to cost 0.11.
@@ -40,9 +40,9 @@ The corridor was measured again (16 fights each) after [archers stopped aiming t
 | --- | --- | --- | --- |
 | 8 goblins | 0.66 | **0.59** | 0.60 |
 | 16 goblins | **0.68** | 0.91 | 1.18 |
-| 4 grabbers, 4 goblins | 0.72 | **0.38** | 1.03 |
-| 4 archers | 1.64 | 2.23 | **1.45** |
-| 4 archers, 6 goblins | **2.99** | 4.75 | 3.69 |
+| 4 grabbers, 4 goblins | 0.62 | **0.38** | 1.07 |
+| 4 archers | 1.67 | 2.23 | **1.47** |
+| 4 archers, 6 goblins | **3.22** | 4.75 | 3.76 |
 
 Standing is best against grabbers, worst against archers, and no better than moving against many goblins. Breaking out is best against archers alone, by a little, and beats standing wherever there are archers. Both ends held the same mix here. Ends that differ, archers at one and goblins at the other, should ask more of the choice, and that is not measured.
 
@@ -69,7 +69,7 @@ Up to four are gone before they arrive. Around eight, each one costs the most. A
 
 ## The scripted wizard is not the user
 
-Put into his hardest fight at the same moment, against the same enemies, it won in 31 s where he took 65, and lost 71 health where he lost 117 and healed 84. Most arrows missed it only because [archers aimed through the wall](../decisions/code/2026-12-28-aim-ahead-by-the-walk-they-get.md) it walked against; with that fixed the same script loses 232. He sets up an aura first, then kills four close by within seconds. It keeps its distance, casts every 3.4 s to his 5.0, and never wards, heals or uses an aura. One run only. So the bench can say that one pack is harder than another, and can't yet say how hard either is for him. The way to close the gap is to film more of his fights beside it.
+Put into his hardest fight at the same moment, against the same enemies, it won in 31 s where he took 65, and lost 71 health where he lost 117 and healed 84. Most arrows missed it only because [archers aimed through the wall](../decisions/code/2026-12-28-aim-ahead-by-the-walk-they-get.md) it walked against; with that fixed the same script loses 232 and would have fallen twice. He sets up an aura first, then kills four close by within seconds. It keeps its distance, casts every 3.4 s to his 5.0, and never wards, heals or uses an aura. One run only. So the bench can say that one pack is harder than another, and can't yet say how hard either is for him. The way to close the gap is to film more of his fights beside it.
 
 ## Real against perceived
 

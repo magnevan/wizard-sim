@@ -2,7 +2,7 @@
  * Films a fight for the storyboard (board.mjs): who was where ten times a second, every spell, and every loss of health. It only reads the
  * world, so a replayed report and a scripted fight are filmed the same way.
  */
-import { ARCHETYPES, EL, KIND, MAX_SEATS, N_EL, WALL, type World } from '../../packages/sim/src';
+import { ARCHETYPES, ATTACK, EL, KIND, MAX_SEATS, N_EL, WALL, type World } from '../../packages/sim/src';
 import { AI, AURA_SLOTS, PHASE, WARD_SLOTS, concMax } from '../../packages/sim/src/world';
 import { auraReach, isHaste } from '../../packages/sim/src/auras';
 import { queueOf, specOf } from '../../packages/sim/src/cast';
@@ -25,8 +25,8 @@ export interface Film {
   hurt: [number, number, number][];
   /** What enemies shot, whoever it struck: from t to t, whose, and from where to where. */
   shots: [number, number, number, number, number, number, number][];
-  /** t, whose blow or grab began to land. */
-  blows: [number, number][];
+  /** t, whose blow, charge or grab it was, and 1 if it struck. */
+  blows: [number, number, 0 | 1][];
   /** t, who lost it, how much. */
   dealt: [number, number, number][];
   /** t, how much. */
@@ -52,6 +52,9 @@ const PARTS: Record<string, string[]> = { ice: ['water', 'cold'], steam: ['fire'
 const counted = (all: string[]): [string, number][] => [...new Set(all)].map((q) => [q, all.filter((o) => o === q).length]);
 const EVERY = 6, r1 = (n: number): number => Math.round(n * 10) / 10, r2 = (n: number): number => Math.round(n * 100) / 100;
 
+/** What strikes by hand (shots are filmed as they fly, and a call hurts nobody), and how long after its start or its dash it still may, s: a slam rolls out. */
+const BLOWS = new Set<number>([ATTACK.melee, ATTACK.slam, ATTACK.grab]), LANDS = 0.6;
+
 export class Camera {
   readonly film: Film;
   private t = 0;
@@ -64,6 +67,8 @@ export class Camera {
   /** Enemies' missiles in the air, and what each enemy was doing. */
   private air = new Map<number, Film['shots'][number]>();
   private doing = new Map<number, number>();
+  /** Blows that may still strike: until when, by enemy. */
+  private swings = new Map<number, { blow: Film['blows'][number]; until: number }>();
   private pools: number[] = [];
   private held = false;
   /** `only`: the units of this fight, if the world has others. `whole`: the wizard's health is put back by whoever drives the fight, so count it here. */
@@ -103,8 +108,13 @@ export class Camera {
       if (q && q[2] === id && Math.hypot(m.x[i] - q[5], m.y[i] - q[6]) < 2) { q[1] = t; q[5] = r1(m.x[i]); q[6] = r1(m.y[i]); } else { const shot: Film['shots'][number] = [t, t, id, r1(m.x[i]), r1(m.y[i]), r1(m.x[i]), r1(m.y[i])]; this.air.set(i, shot); this.film.shots.push(shot); }
     }
     for (const [i, u] of this.last) {
-      // (those who shoot are in `shots`)
-      if (this.doing.get(i) === AI.windup && (b.ai[i] === AI.cooldown || b.ai[i] === AI.dash) && !this.film.shots.some((q) => q[2] === u.unit.id)) this.film.blows.push([t, u.unit.id]);
+      const a = ARCHETYPES[b.arch[i]];
+      if (this.doing.get(i) === AI.windup && (b.ai[i] === AI.cooldown || b.ai[i] === AI.dash) && (BLOWS.has(a.attack) || b.ai[i] === AI.dash)) { const blow: Film['blows'][number] = [t, u.unit.id, 0]; this.film.blows.push(blow); this.swings.set(i, { blow, until: t }); }
+      const q = this.swings.get(i);
+      if (!q) { this.doing.set(i, b.ai[i]); continue; }
+      if (b.ai[i] === AI.dash || t === q.blow[0]) q.until = t + LANDS;
+      if (b.heldBy[0] === i || this.film.hurt.some((h) => h[0] === t && h[1] === u.unit.id)) q.blow[2] = 1;
+      if (q.blow[2] || t > q.until) this.swings.delete(i);
       this.doing.set(i, b.ai[i]);
     }
   }

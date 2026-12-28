@@ -21,6 +21,9 @@ const MSG_ALL = 2;
 const MAX_RESEND = 240;
 export const HASH_EVERY = 30;
 
+export const sameInput = (a: PlayerInput, b: PlayerInput): boolean =>
+  a.buttons === b.buttons && a.press0 === b.press0 && a.press1 === b.press1 && a.moveX === b.moveX && a.moveY === b.moveY && a.aimX === b.aimX && a.aimY === b.aimY;
+
 export interface Desync { tick: number; mine: number; theirs: number; peer: number }
 
 export class LockstepSession {
@@ -47,6 +50,8 @@ export class LockstepSession {
    * the gap; lowering it means waiting until the sim catches up.
    */
   delay: number;
+  /** Has our input changed since we last sent it? Then it is worth sending at once: until it arrives, the others guess that it goes on as it was. */
+  news = false;
   /** Ticks this peer could not run because someone's input wasn't in yet (one per stalled advance()). */
   waitedTicks = 0;
 
@@ -97,13 +102,17 @@ export class LockstepSession {
     // quantize() can leave a -0 (Math.round(-0.3)), which the wire turns into 0 for everyone else;
     // the sim keeps aim in Float64Arrays, so our own world would hold different bytes. `+ 0` makes it 0.
     const q = quantize(input);
-    this.slot(this.scheduled)[this.me()] = { buttons: q.buttons, press0: q.press0, press1: q.press1, moveX: q.moveX + 0, moveY: q.moveY + 0, aimX: q.aimX + 0, aimY: q.aimY + 0 };
+    const mine: PlayerInput = { buttons: q.buttons, press0: q.press0, press1: q.press1, moveX: q.moveX + 0, moveY: q.moveY + 0, aimX: q.aimX + 0, aimY: q.aimY + 0 };
+    this.slot(this.scheduled)[this.me()] = mine;
+    const was = this.inputs.get(this.scheduled - 1)?.[this.me()];
+    this.news ||= !was || !sameInput(was, mine);
     this.scheduled++;
     if (this.autoFlush) this.flush();
   }
 
   /** Sends each peer the inputs it hasn't acknowledged, our acks, and our latest hash. */
   flush(): void {
+    this.news = false;
     const me = this.me();
     if (this.net.broadcast) { this.flushAll(me); return; }
     this.seats.forEach((seat, p) => {

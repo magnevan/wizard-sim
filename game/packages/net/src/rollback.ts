@@ -24,18 +24,15 @@
  * startMidway() on its own page, from a handover(): a confirmed snapshot and the inputs after it.
  */
 import { AIM_UNIT, HELD_BUTTONS, INPUT_BYTES, NO_INPUT, decodeInput, encodeInput, hashSnapshot, restore, snapshot, snapshotInto, step, type PlayerInput, type Snapshot, type World } from '@wizard-sim/sim';
-import { HASH_EVERY, LockstepSession } from './lockstep';
+import { HASH_EVERY, LockstepSession, sameInput } from './lockstep';
 import type { Transport } from './transport';
 
 /**
- * A guessed aim as a whole number in range. `+ 0` turns -0 into 0: `same()` can't tell them apart,
+ * A guessed aim as a whole number in range. `+ 0` turns -0 into 0: `sameInput()` can't tell them apart,
  * but the sim stores the aim in a Float64Array, so a -0 that ran would leave different state bytes
  * than the real 0 without any rewind to correct it.
  */
 const clampAim = (v: number) => Math.max(-32768, Math.min(32767, Math.round(v))) + 0;
-
-const same = (a: PlayerInput, b: PlayerInput) =>
-  a.buttons === b.buttons && a.press0 === b.press0 && a.press1 === b.press1 && a.moveX === b.moveX && a.moveY === b.moveY && a.aimX === b.aimX && a.aimY === b.aimY;
 
 /** Ticks of wizard positions kept for aim prediction (more than the window plus the history it looks at). */
 const POS_RING = 512;
@@ -182,7 +179,7 @@ export class RollbackSession extends LockstepSession {
     const g = this.guesses, x = ran[p];
     g.checked++;
     g.aimErr += Math.hypot(x.aimX - input.aimX, x.aimY - input.aimY);
-    if (!same(x, input)) { g.wrong++; this.rewindTo = Math.min(this.rewindTo, t); }
+    if (!sameInput(x, input)) { g.wrong++; this.rewindTo = Math.min(this.rewindTo, t); }
   }
 
   protected out(p: number): boolean { return this.muted[p] || this.gone[p]?.until === Infinity; }
@@ -354,7 +351,7 @@ export class RollbackSession extends LockstepSession {
   private recheck(t: number): void {
     for (let k = Math.max(t, this.tick - this.far); k < this.tick; k++) {
       const u = this.used.get(k);
-      if (u && u.some((x, p) => !same(x, this.inputFor(k, p)))) { this.rewindTo = Math.min(this.rewindTo, k); return; }
+      if (u && u.some((x, p) => !sameInput(x, this.inputFor(k, p)))) { this.rewindTo = Math.min(this.rewindTo, k); return; }
     }
   }
 

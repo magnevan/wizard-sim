@@ -13,6 +13,7 @@ topic: 3D view
 - **The turf goes dark towards the brink, and the rock stands out past it.** Rolled further out and as bright as the lawn, it hid the rock from above, and the land above and below ran together into one meadow: a look review could no longer see the drop.
 - **The turf over the drop reads the ground map of the floor below it.** So the bare earth and shade at a cliff's foot (`cliffFoot`) start only where the turf ends, or they are painted on the turf as brown patches. Behind that line the crags hide the ground anyway.
 - **The rock behind the crags is a dark grey** (`crackSide`), since the painted sandstone showed pink in every crack.
+- **Ivy, boulders and ferns are placed from the cliff's line** (`cliff-dress.ts`), not by the map's maker, so kept lands have them too. Ivy takes the nearest gap between two stones, and lies on the rock's real shape: hung flat, it was buried in the crags or floated off them. It is only on faces turned to the camera, in the meadow's own greens (the garden vines' green came out mint). The boulders stop nobody, so they stay small and within a step of the brink.
 - **The stones fallen at the foot are the shore's painted ones**, which match the crags.
 
 **Instead of.** Recolouring the cliff kit's run: the colour was half the fault, but the brick shapes and the flat top would have stayed. Using the pass's crags with another tone: they are bare slate beds, all leaning one way, with no moss.

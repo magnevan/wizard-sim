@@ -28,8 +28,8 @@ const BOXES = 2 * MAX_SEATS;
 const WORN = 'aura';
 /** Auras whose air moves in one frame. With more of them burning they take turns, each moving the time it missed: four at once took 7 ms of the laptop's frame. */
 const TURNS = 2;
-/** The most time one turn moves an aura's air (s): two slow frames' worth. */
-const MOST_WORN = 0.07;
+/** The most time one turn moves an aura's air (s). At 0.07 the air jumps in bursts; so where auras take turns under some 33 frames a second, their flames run a little late. */
+const MOST_WORN = 0.06;
 
 /** Boxes one caster's splashes of an element share: a second one landing elsewhere leaves the first its smoke. */
 const APART = 2;

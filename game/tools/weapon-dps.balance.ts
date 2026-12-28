@@ -6,6 +6,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { RUNES } from '../packages/sim/src';
 import { table } from './weapon-dps';
 
 it('weapon dps report', () => {
@@ -13,7 +14,7 @@ it('weapon dps report', () => {
   const rows = ten.map((r, k) => ({
     row: r.name, dps10: r.dps, dps30: thirty[k].dps, runes30: thirty[k].runes, perRune30: thirty[k].perRune, dmg30: thirty[k].damage,
   }));
-  writeFileSync(join(__dirname, 'weapon-dps-report.json'), JSON.stringify({ generated: 'npm run balance:weapons', rows }, null, 1));
+  writeFileSync(join(__dirname, 'weapon-dps-report.json'), JSON.stringify({ generated: 'npm run balance:weapons', runes: RUNES, rows }, null, 1));
   console.table(rows);
   expect(rows.length).toBeGreaterThan(10);
 });

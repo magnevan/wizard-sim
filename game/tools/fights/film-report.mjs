@@ -15,11 +15,11 @@ sim.useLands(async (id) => { const p = join(lands, `${id}.json`); if (!existsSyn
 let ground;
 const log = JSON.parse(gunzipSync(readFileSync(file)).toString('utf8')).log.legs[Number(leg)], start = Math.round(from * 60), end = Math.round(to * 60), { KIND, MAX_SEATS } = sim;
 const { legInputs } = await load('/packages/client/src/match-log.ts'), inputs = legInputs(log);
-// first the fight as it was, to know who was in it: those who died, dealt or took harm
+// first the fight as it was, to know who was in it: those who died, attacked, dealt or took harm
 let cam;
 const res = await replayLeg(log, (w) => { const t = w.clock[0]; if (t < start || t > end) return; if (!cam) { cam = new Camera(w); return; } const i = inputs(t - 1)[0]; cam.tick(w, [i.aimX, i.aimY]); }, end + 2);
 console.log(`replayed: ${res.compared} hashes compared, ${res.wrong.length} wrong`);
-const keep = (film) => { const inn = new Set([...film.dealt.map((q) => q[1]), ...film.hurt.map((q) => q[1])]); const list = film.units.filter((u) => u.died || inn.has(u.id)); return { ...film, units: list }; };
+const keep = (film) => { const inn = new Set([...film.dealt.map((q) => q[1]), ...film.hurt.map((q) => q[1]), ...film.shots.map((q) => q[2]), ...film.blows.map((q) => q[1])]); const list = film.units.filter((u) => u.died || inn.has(u.id)); return { ...film, units: list }; };
 mkdirSync(out, { recursive: true });
 const real = keep(cam.ground(res.world, [...ground.rock, ...ground.propRock])); writeFileSync(join(out, 'player.json'), JSON.stringify(real));
 for (const way of ways) {

@@ -259,6 +259,25 @@ export function clipRay(w: World, ox: number, oy: number, dx: number, dy: number
   return [best, hit];
 }
 
+/** `walkOf`: where it is by then, u a step (far less than any body and wall are thick together, so it skips none). */
+const walker = { x: [0], y: [0] }, STRIDE = 0.4;
+/**
+ * How far body t gets in `s` seconds if it keeps walking as it does, [x, y] u: rock and barriers stop it, or it slides along them. Who
+ * walks against a wall has their full speed in `vx` and `vy` and gets nowhere, so aim ahead by this.
+ */
+export function walkOf(w: World, t: number, s: number): [number, number] {
+  const b = w.bodies, wl = w.walls, tr = w.terrain, x = b.x[t], y = b.y[t], mx = b.vx[t] * s, my = b.vy[t] * s, d = len(mx, my), min = b.r[t] + STRUCT.wallThickness;
+  if (d < 1e-6 || clipRay(w, x, y, mx / d, my / d, d + min, -1, true)[1] < 0) return [mx, my];
+  const steps = Math.ceil(d / STRIDE);
+  walker.x[0] = x; walker.y[0] = y;
+  for (let n = 0; n < steps; n++) {
+    walker.x[0] += mx / steps; walker.y[0] += my / steps;
+    for (let q = 0, near = terrainNear(tr, walker.x[0], walker.y[0], min); q < near; q++) { const k = tr.out[q]; pushOut(walker, 0, min, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]); }
+    for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k]) || (isField(w, k) && b.team[t] !== fieldTeam(w, k))) pushOut(walker, 0, min, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+  }
+  return [walker.x[0] - x, walker.y[0] - y];
+}
+
 /** The rock or barrier a missile at (x, y) with radius r touches (a wall slot or TERRAIN_HIT), or -1. Rock stops everyone's shots; a barrier only the other team's (`team`: the shooter's, -1 for anyone). `feet`: a body standing there, which low water's banks stop too. */
 export function wallAt(w: World, x: number, y: number, r: number, team = -1, feet = false): number {
   const wl = w.walls, tr = w.terrain, reach = r + STRUCT.wallThickness;
@@ -278,7 +297,7 @@ export function wallAt(w: World, x: number, y: number, r: number, team = -1, fee
 const rocks = new Int32Array(MAX_WALLS);
 
 /** Pushes body i out of the segment if it is within `min` of it. True if it moved. */
-function pushOut(b: Bodies, i: number, min: number, x1: number, y1: number, x2: number, y2: number): boolean {
+function pushOut(b: { x: Bodies['x'] | number[]; y: Bodies['y'] | number[] }, i: number, min: number, x1: number, y1: number, x2: number, y2: number): boolean {
   if (far(x1, y1, x2, y2, b.x[i], b.y[i], min)) return false;
   const t = segT(b.x[i], b.y[i], x1, y1, x2, y2);
   const d = len(b.x[i] - (x1 + (x2 - x1) * t), b.y[i] - (y1 + (y2 - y1) * t));

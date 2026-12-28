@@ -39,7 +39,7 @@ export { wardsOn, wornGlass } from './wards';
 export { HIT_KIND, chillSlowOf, deepest, hitKindNow, setHitKind, soakOf, weaponRunes } from './hit';
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
 export { BIND, arcShape, spreadOver, bindingComing, bindingSlots, bindingsHeld, type Held, freeBindings, fullMask, poolCap, queuedOf, glyphFull, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
-export { chargeCap, chargeOf, clipRay } from './walls';
+export { chargeCap, chargeOf, clipRay, walkOf } from './walls';
 export { clearWay, hasWay } from './nav';
 export { step } from './step';
 export { baskingIn, charging, windupOf, looseArrow, lostInSteam, slamRolling } from './enemies';

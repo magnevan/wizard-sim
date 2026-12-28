@@ -10,6 +10,7 @@ import { BODY, HUNT } from './config';
 import { EL } from './elements';
 import { len } from './geom';
 import { clearWay } from './nav';
+import { walkOf } from './walls';
 import { KIND, MAX_SEATS, type World } from './world';
 
 const share = (v: number): number => Math.max(0, Math.min(1, v));
@@ -45,7 +46,7 @@ export function cutSpot(w: World, i: number, t: number, gap: number, speed: numb
 export function leadOf(w: World, i: number, t: number, waits: number, v: number): [number, number] {
   if (!w.mode.hunts || t >= MAX_SEATS || w.bodies.kind[i] !== KIND.enemy) return [0, 0];
   const b = w.bodies, s = HUNT.lead * (waits + len(b.x[t] - b.x[i], b.y[t] - b.y[i]) / v);
-  return [b.vx[t] * s, b.vy[t] * s];
+  return walkOf(w, t, s);
 }
 
 /** How fast enemy i goes after body t while it winds up a blow, u/s: at least HUNT.step, or as fast as it runs; `speed` is its pace now. 0: it stands to swing. */

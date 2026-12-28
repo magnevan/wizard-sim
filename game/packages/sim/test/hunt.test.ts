@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AI, ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, WALL, createWorld, loadRoom, spawnEnemy, step, type World } from '../src';
+import { AI, ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, WALL, createWorld, loadRoom, spawnEnemy, step, walkOf, type World } from '../src';
 
 /** The foes room, or the sanctum where nobody hunts, with a wizard in the middle and only these enemies. */
 function field(room: 'foes' | 'sanctum', arch: number, spots: readonly (readonly [number, number])[]): World {
@@ -100,6 +100,24 @@ describe('running from enemies', () => {
     let near = Infinity;
     go(w, 0, 60 * 10, () => { wl.born.fill(w.clock[0]); for (let i = MAX_SEATS; i < MAX_SEATS + 3; i++) near = Math.min(near, Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])); }, 0);
     expect(near).toBeGreaterThan(6);
+  });
+
+  it.each([['straight', 0], ['slantwise', -0.1]])('archers hit a wizard who walks %s against a wall', (_, turns) => {
+    const w = field('foes', ARCH.caster, [[0, -8]]), b = w.bodies, wl = w.walls;
+    for (let k = 0; k < 24; k++) { wl.type[k] = WALL.rock; wl.x1[k] = wl.x2[k] = 1; wl.y1[k] = -18 + k * 1.5; wl.y2[k] = wl.y1[k] + 1.5; wl.hp[k] = wl.maxHp[k] = 1e6; }
+    let hits = 0;
+    go(w, turns, 60 * 3, () => { wl.born.fill(w.clock[0]); hits += w.events.filter((e) => e.kind === 'hit' && e.who === 0).length; });
+    expect([hits > 0, b.x[0] < 1]).toEqual([true, true]);
+  });
+
+  it.each([['a straight wall', [[1, -20, 1, 20]], 0.1], ['a slanted wall', [[-9, -10, 11, 10]], 0], ['a corner', [[1, -20, 1, 20], [-20, 2, 20, 2]], 0.1]] as [string, [number, number, number, number][], number][])('foresees where a walk along %s ends', (_, walls, turns) => {
+    const w = field('foes', ARCH.caster, []), b = w.bodies, wl = w.walls;
+    walls.forEach((q, k) => { wl.type[k] = WALL.rock; [wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]] = q; wl.hp[k] = wl.maxHp[k] = 1e6; });
+    const on = (): void => { wl.born.fill(w.clock[0]); };
+    go(w, turns, 30, on);
+    const [x, y] = [b.x[0], b.y[0]], [ax, ay] = walkOf(w, 0, 0.5);
+    go(w, turns, 30, on);
+    expect(Math.hypot(x + ax - b.x[0], y + ay - b.y[0])).toBeLessThan(0.3);
   });
 
   it('a wizard goes round a body, not through a ring of them', () => {

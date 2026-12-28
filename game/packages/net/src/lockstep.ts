@@ -17,7 +17,7 @@ import type { Transport } from './transport';
 const MSG_INPUTS = 1;
 /** One packet for all peers: our inputs plus an ack for each of them (broadcast transports). */
 const MSG_ALL = 2;
-/** At most this many inputs per packet (its count is a byte): as far back as a page may run ahead of a silent peer (rollback's `far`), and the way there and back. */
+/** At most this many inputs per packet (its count is a byte): longer than a silent peer keeps its seat (2.5 s), and the way there and back. */
 const MAX_RESEND = 240;
 export const HASH_EVERY = 30;
 

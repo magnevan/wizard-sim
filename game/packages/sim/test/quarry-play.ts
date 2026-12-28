@@ -52,7 +52,7 @@ export function fightQuarry(w: World, i: number, h: Hands, how: How): Partial<Pl
   return { ...goTo(w, i, b.x[t], b.y[t], 1.3), ...aim };
 }
 /** Where the lead walks round the slab, u from its middle: never by the east, where the trough stands. */
-const ROUND = 4.3;
+const ROUND = 4;
 /** How a hammer party deals with a brute: see How. */
 function leads(w: World, i: number, h: Hands, near: readonly [number, number], clear: (t: number) => boolean): Partial<PlayerInput> {
   const b = w.bodies, [ax, ay] = bySlab(w, [0, 0]), gone = (t: number): number => Math.hypot(b.x[t] - ax, b.y[t] - ay);

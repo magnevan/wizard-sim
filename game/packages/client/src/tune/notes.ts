@@ -683,7 +683,6 @@ add('sink', {
   floor: { text: 'Depth (share of max HP) at which you are out until the part is won.', reach: 'in:sink you', works: 'sink.start sink.rate' },
   held: { text: 'Seconds after a heal during which you do not sink.', reach: 'in:sink you', works: 'sink.rate' },
   upHp: { text: 'Share of max HP you stand up with once healed to zero.', reach: 'in:sink you', works: 'body.wizardHp' },
-  crawl: { text: 'Crawl speed while down, as a share of walking.', reach: 'in:sink you', works: 'body.walkSpeed' },
   aloneAfter: { text: 'Playing alone: seconds until you get up by yourself, once a part of the fight.', reach: 'in:sink you', works: 'sink.aloneHp' },
   aloneHp: { text: 'Playing alone: share of max HP you get up with.', reach: 'in:sink you', works: 'sink.aloneAfter' },
   shoveRange: { text: 'Playing alone: how far round you (u) enemies are pushed as you get up.', reach: 'in:sink you', works: 'sink.shove' },

@@ -28,10 +28,12 @@ export type Control =
   | { t: 'bye'; m: string; f: number }
   | { t: 'ready'; m: string; f: number }
   | ({ t: 'lost'; m: string } & Sender & { seat: number; have: number; tail: string })
-  | ({ t: 'drop'; m: string } & Sender & { seat: number; end: number; tail: string; side: Side })
+  /** `empty`: per seat, the tick it has stood empty from, as the sender has it (-1: it plays). */
+  | ({ t: 'drop'; m: string } & Sender & { seat: number; end: number; tail: string; side: Side; empty: number[] })
   | ({ t: 'side'; m: string } & Sender & { side: Side })
   | { t: 'rejoin'; m: string; peer: string; to: string; n: number; version: number; build?: string; maps: number; tuning: number }
-  | ({ t: 'resume'; m: string } & Sender & { seat: number; at: number; since: number; peer: string })
+  /** `left`: the tick its seat stood empty from. */
+  | ({ t: 'resume'; m: string } & Sender & { seat: number; at: number; since: number; left: number; peer: string })
   | ({ t: 'tune'; m: string } & TuneAt)
   | Welcome;
 
@@ -114,9 +116,9 @@ export function parseControl(raw: unknown): Control | null {
     case 'bye': case 'ready': ok = seat(m.f); break;
     case 'lost': ok = sender(m) && seat(m.seat) && tick(m.have) && b64(m.tail, MAX_TAIL_B64); break;
     case 'side': ok = sender(m) && side(m.side); break;
-    case 'drop': ok = sender(m) && seat(m.seat) && tick(m.end) && b64(m.tail, MAX_TAIL_B64) && side(m.side); break;
+    case 'drop': ok = sender(m) && seat(m.seat) && tick(m.end) && b64(m.tail, MAX_TAIL_B64) && side(m.side) && Array.isArray(m.empty) && m.empty.length <= MAX_SEATS && m.empty.every(tick); break;
     case 'rejoin': ok = str(m.peer) && str(m.to) && int(m.n, 0, 0x7fffffff) && versions(m); break;
-    case 'resume': ok = sender(m) && seat(m.seat) && tick(m.at) && tick(m.since) && str(m.peer); break;
+    case 'resume': ok = sender(m) && seat(m.seat) && tick(m.at) && tick(m.since) && tick(m.left) && str(m.peer); break;
     case 'tune': ok = tuneAt(m); break;
     case 'welcome':
       ok = str(m.to) && seat(m.seat) && players(m.players) && (m.seat as number) < m.players.length && tick(m.at) && str(m.room) && int(m.delay, 0, 30)

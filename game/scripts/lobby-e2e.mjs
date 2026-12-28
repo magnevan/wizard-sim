@@ -99,7 +99,18 @@ try {
 
   // The connection goes quiet for long enough that each page gives the other up: the match goes on, it doesn't start over.
   const before = await seen(a);
-  // While it stands still, each page says whom it waits for.
+  // Nothing goes on there, so nobody stands still meanwhile: each page plays on past the second after which a fight would wait.
+  await outage(4000, () => Promise.all([a, b].map(async (p) => {
+    const at = (await seen(p)).tick;
+    await wait(p, (t) => window.wizardSim.net.session.tick > t + 100, 'playing on through the silence', at);
+    if (await p.evaluate(() => /Waiting for/.test(document.querySelector('.wp-late')?.textContent ?? ''))) fail('waits for the other in a quiet stretch');
+  })), a, b);
+  await sleep(4000);
+  await Promise.all([playing(a, 'A after 4 s of silence, nothing going on'), playing(b, 'B after 4 s of silence, nothing going on')]);
+  await together('the link was gone for 4 s, nothing going on:', a, b);
+
+  // As in a fight: while it stands still, each page says whom it waits for.
+  for (const p of [a, b]) await p.evaluate(() => { window.wizardSim.net.session.quiet = () => false; });
   await outage(4000, () => Promise.all([[a, 'Bo'], [b, 'Ada']].map(([p, name]) => wait(p, (n) => document.querySelector('.wp-late')?.textContent.startsWith(`Waiting for ${n}`), `the line that ${name} is waited for`, name))), a, b);
   for (const p of [a, b]) if (await p.evaluate(() => /Waiting for/.test(document.querySelector('.wp-late').textContent))) fail('still says whom it waits for, after the drop');
   await sleep(4000);

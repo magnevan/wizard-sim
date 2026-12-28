@@ -184,6 +184,12 @@ export const roadBreaks = (w: World, alpha = 0): number => (isHarbor(w) && w.ice
 export function freeRoad(w: World): void { if (isHarbor(w) && !w.ice!.state[IS.road]) w.ice!.state[IS.road] = 1; }
 /** The road as it is once its rocks have gone, for starting past it. */
 export function roadGone(w: World): void { w.ice!.state[IS.road] = T(BAY.holds + BAY.melts + BAY.after); floesGone(w); }
+/** The line across the road that they shut, or undefined. */
+export function roadLine(w: World): [number, number, number, number] | undefined {
+  if (!roadShut(w)) return undefined;
+  const [ox, oy] = byStore(w, [0, 0]), [x0, y0, x1, y1] = BAY.road, y = oy + (y0 + y1) / 2;
+  return [ox + x0, y, ox + x1, y];
+}
 /** Nobody walks through them: whoever is in there is put out on the nearer side of it, the quay's or the road's. */
 function holdRoad(w: World): void {
   if (!roadShut(w)) return;

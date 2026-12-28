@@ -21,6 +21,7 @@ npm run check:menu     # build, then the Esc menu in headless Chrome: Esc opens 
 npm run check:report   # build, then the report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter closes it and sends what it
                        # showed while play goes on (slow, refused, tried again) and the match log in it replays, the GitHub button opens the issue
 npm run report -- <report.json.gz>  # a report from the game (tools/reports-inbox/): prints it, replays its match, says where the replay parts from the player's world
+node scripts/net-score.mjs score <packs> # the netcode scored on recorded matches: what a friend's page showed and took back, replays, waiting; `speed`: a tick, old against new (tools/net-score/README.md)
 npm run servers        # the local game servers across all worktrees: port, worktree, clients; kill and start; f: play with a friend (tools/servers/)
 npm run check:sound    # build, then in headless Chrome: every sound of the Sound Gallery rendered offline through the game's audio graph (none
                        # silent or clipping, the variations really differ), then the game: sound starts on input, clips load, voices play,

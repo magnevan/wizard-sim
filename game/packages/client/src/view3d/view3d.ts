@@ -81,7 +81,7 @@ import { OldSoldierView } from './old-soldier';
 import { loadYard } from './yard-models';
 import { OrderlyView } from './orderly';
 import { CourtLook, TeachView } from './teaching';
-import { WalkLook } from './walk-look';
+import { WalkLook, foeBelow } from './walk-look';
 import { BatteryView } from './battery';
 import { campBodyFx } from './camp';
 import { PatientsView, oldSoldierHere, patientBodyFx } from './patients';
@@ -715,6 +715,9 @@ export class View3D implements GameView {
     this.hud.resize(screenW, screenH);
   }
 
+  /** Where the view stays for now, whatever stands where: a player is just back in a match (net/netplay.ts returnsTo). */
+  waitAt: { x: number; y: number } | null = null;
+
   setLocalSeat(seat: number): void { this.smooth.reset(); this.localSeat = seat; this.hud.seat = seat; this.isLocal = (s) => s === seat; }
 
   beforeStep(w: World): void {
@@ -812,7 +815,7 @@ export class View3D implements GameView {
       all.push(p);
       if (this.isLocal(s)) (b.downed[s] ? down : up).push(p);
     }
-    const spots = up.length ? up : down.length ? down : all;
+    const spots = this.waitAt ? [this.waitAt] : up.length ? up : down.length ? down : all;
     if (spots.length) {
       // the followed spots' middle (as follow takes it), moved and pulled out at a lookout (lookout.ts, on trial)
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -841,9 +844,9 @@ export class View3D implements GameView {
       const cosy = this.campLook.frame(w, up.length > 0 && !down.length && w.night?.sit.every((v, s) => v === SIT.sits || !w.seats.active[s] || !this.isLocal(s)) === true, dt, this.camera.viewH * look.pull, this.camera.cam.aspect, (x0 + x1) / 2, (y0 + y1) / 2);
       this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull, home.pull) * cosy.pull; this.camera.pitch = cosy.pitch;
       const x = cosy.x + look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x, y = cosy.y + look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt);
-      // and ahead on the way down the screen, clear of the rune panel, when nothing above has the view (walk-look.ts)
+      // and ahead on the way down the screen, clear of the rune panel, or toward an enemy coming from under it, when nothing above has the view (walk-look.ts)
       const taken = !this.hud.paint.rect.shown || this.camera.pull !== 1 || Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) > 0.05;
-      const ahead = this.walkLook.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => (p !== PHASE.idle || (w.seats.prevButtons[s] & BTN.area) !== 0) && this.isLocal(s)), taken);
+      const ahead = this.walkLook.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => (p !== PHASE.idle || (w.seats.prevButtons[s] & BTN.area) !== 0) && this.isLocal(s)), taken, !taken && foeBelow(w, (x0 + x1) / 2, (y0 + y1) / 2, this.camera.viewH, this.isLocal));
       this.camera.follow([{ x, y: y + ahead }], dt);
     }
     prof.end();
@@ -856,6 +859,7 @@ export class View3D implements GameView {
     this.bodies.fx = (i, x, y) => homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? villagerBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     const inside = (wideFists(w, alpha)?.out ?? 1) < 0.12 ? courtBrute(w, true) : -1;   // (his fists are all there is of him: portal.ts)
     this.bodies.standAt = (i) => (i === inside || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
+    this.bodies.glow = (i) => (i < MAX_SEATS ? this.spells.standins.backGlow(i, w.clock[0] + alpha) : 0);
     this.hud.rune = this.localSeat >= 0 ? this.spells.infusion.rune(this.localSeat, infT, (i) => this.drawnAt(w, i, alpha)) : null;
     // the demo names the takes it's playing, to pick them by ear (Tune › URL options › Infusion takes)
     const [lx, ly] = this.drawnAt(w, Math.max(0, this.localSeat), alpha);

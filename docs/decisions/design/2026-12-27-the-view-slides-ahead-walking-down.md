@@ -1,7 +1,8 @@
 ---
-status: proposed
+status: superseded
 date: 2026-12-27
 topic: Menus, UI and onboarding
+superseded-by: [design/2026-12-28-the-view-ahead-heeds-the-way-you-go]
 ---
 # The view slides ahead when you walk down the screen
 

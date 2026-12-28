@@ -18,8 +18,8 @@ describe('peer messages', () => {
     for (const m of [host, { ...host, rejoin: true }, { t: 'join', match: 'abc123', version: 3, maps: 7, tuning: 0 }, start, { ...start, prev: 'old', checkpoint: 'gate', party: { v: 1, pools: { fire: 2 } }, cheats }])
       if (parseLobby(m) !== m) bad.push(JSON.stringify(m));
     for (const m of [
-      { t: 'bye', m: 'abc123', f: 1 }, { t: 'lost', m: 'abc123', f: 0, e: 0, seat: 1, have: -1, tail }, { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail, side: { live: [0, 2], tick: 60 } },
-      { t: 'rejoin', m: 'abc123', peer: 'bbbb', to: 'aaaa', n: 1, version: 3, build: 'x1', maps: 7, tuning: 0 }, { t: 'resume', m: 'abc123', f: 0, e: 0, seat: 1, at: 90, since: 40, peer: 'bbbb' },
+      { t: 'bye', m: 'abc123', f: 1 }, { t: 'lost', m: 'abc123', f: 0, e: 0, seat: 1, have: -1, tail }, { t: 'drop', m: 'abc123', f: 0, e: 0, seat: 1, end: 50, tail, side: { live: [0, 2], tick: 60 }, empty: [-1, -1, 30] },
+      { t: 'rejoin', m: 'abc123', peer: 'bbbb', to: 'aaaa', n: 1, version: 3, build: 'x1', maps: 7, tuning: 0 }, { t: 'resume', m: 'abc123', f: 0, e: 0, seat: 1, at: 90, since: 40, left: 30, peer: 'bbbb' },
       { t: 'tune', m: 'abc123', n: 1, at: 80, map: { a: 1 } }, welcome,
     ]) if (parseControl(m) !== m) bad.push(JSON.stringify(m));
     expect(bad).toEqual([]);

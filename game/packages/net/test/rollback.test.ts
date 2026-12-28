@@ -92,4 +92,75 @@ describe('rollback', () => {
     expect(at[49] - at[30]).toBeLessThan(0.05); // (it was a walk of 1.3 u)
     expect(a.waitedTicks).toBe(0);
   });
+
+  it.each([[true, 0, 150], [false, 90, 60]])('a link silent for 150 ticks, quiet: %s, stands still for %i of them and runs %i ahead, and the past is made right', (calm, stood, ahead) => {
+    const hub = new LoopbackHub(2, { latency: 1, seed: 5 });
+    const pages = [0, 1].map((s) => new RollbackSession(createWorld(3, 2, { room: 'sanctum', dummies: false }), hub.endpoint(s), [0, 1], 2, false, 60, 180));
+    const play = (frames: number, linked: boolean) => {
+      for (let f = 0; f < frames; f++) {
+        pages.forEach((x, p) => {
+          if (linked) x.poll();
+          while (x.nextScheduled <= x.tick + x.delay) x.pushLocal(quantize({ ...NO_INPUT, moveX: Math.floor((x.nextScheduled + p * 13) / 37) % 2 ? 90 : -90, moveY: p ? 40 : -40, aimX: 64 }));
+          if (linked) x.flush();
+          x.advance(1);
+        });
+        hub.tick();
+      }
+    };
+    for (const x of pages) x.quiet = () => calm;
+    play(103, true);
+    const [a, b] = pages, from = a.tick, waited = a.waitedTicks;
+    a.takeRewinds();
+    play(150, false);
+    expect(a.waitedTicks - waited).toBeGreaterThanOrEqual(stood - 3); expect(a.waitedTicks - waited).toBeLessThan(stood + 6);
+    expect(a.tick - from).toBeLessThanOrEqual(ahead + 2);
+    // a page that comes in now gets a world from a tick whose snapshot is held, though not every one is
+    const h = a.handover();
+    expect(h.tick).toBeLessThanOrEqual(a.confirmed); expect(h.tick).toBeGreaterThan(a.confirmed - 10);
+    play(200, true);
+    expect(Math.max(...a.takeRewinds().map((r) => r.ticks))).toBeGreaterThan(ahead - 20); // (from the first wrong guess on)
+    expect([a.desyncs, b.desyncs]).toEqual([[], []]);
+    expect(a.confirmed).toBeGreaterThan(from + 200);
+    // at a tick both have in full
+    const t = Math.min(a.tick, b.tick);
+    for (const x of pages) for (let k = 0; k < 5; k++) { x.poll(); x.flush(); x.advance(0); hub.tick(); }
+    expect(a.tick).toBe(b.tick); expect(t).toBe(a.tick);
+    expect(a.world.bodies.x[0]).toBe(b.world.bodies.x[0]);
+  });
+
+  it('a line that is always over a second late is not replayed three seconds deep with every packet', () => {
+    const hub = new LoopbackHub(2, { latency: 100, seed: 5 });
+    const [a, b] = [0, 1].map((s) => new RollbackSession(createWorld(3, 2, { room: 'sanctum', dummies: false }), hub.endpoint(s), [0, 1], 2, false, 60, 180));
+    let deep = 0;
+    for (const x of [a, b]) x.quiet = () => true;
+    for (let f = 0; f < 1200; f++) {
+      [a, b].forEach((x, p) => { x.poll(); while (x.nextScheduled <= x.tick + x.delay) x.pushLocal(quantize({ ...NO_INPUT, moveX: Math.floor((x.nextScheduled + p) / 5) % 2 ? 90 : -90 })); x.flush(); x.advance(1); });
+      deep += a.takeRewinds().filter((r) => r.ticks > 60).length;
+      hub.tick();
+    }
+    expect(deep).toBeLessThan(22); // (once a second)
+    expect(a.waitedTicks).toBeLessThan(5);
+    expect(a.tick).toBeGreaterThan(500);
+    expect(a.desyncs).toEqual([]);
+  });
+
+  it.each([18, 60, 90, 120])('two friends going silent %i ticks apart stop nobody while it is quiet', (apart) => {
+    const hub = new LoopbackHub(3, { latency: 1, seed: 5 });
+    const [a, b, c] = [0, 1, 2].map((s) => new RollbackSession(createWorld(3, 3, { room: 'sanctum', dummies: false }), hub.endpoint(s), [0, 1, 2], 2, false, 60, 180));
+    a.quiet = b.quiet = c.quiet = () => true;
+    for (let f = 0; f < 400; f++) {
+      // b falls silent at 100, c later, and each is dropped 150 ticks after
+      if (f === 250) a.dropSeat(1, a.heldFrom(1));
+      if (f === 250 + apart) a.dropSeat(2, a.heldFrom(2));
+      [a, ...(f < 100 ? [b] : []), ...(f < 100 + apart ? [c] : [])].forEach((x) => {
+        x.poll();
+        while (x.nextScheduled <= x.tick + x.delay) x.pushLocal(quantize({ ...NO_INPUT, moveX: Math.floor((x.nextScheduled + x.net.self * 7) / 9) % 2 ? 90 : -90 }));
+        x.flush(); x.advance(1);
+      });
+      hub.tick();
+    }
+    expect(a.waitedTicks).toBeLessThan(5);
+    expect(a.confirmed).toBeGreaterThan(a.tick - 3);
+    expect(a.desyncs).toEqual([]);
+  });
 });

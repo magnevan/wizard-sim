@@ -149,6 +149,9 @@ export class Bodies3D {
   /** Where body i is drawn instead of where it is, false inside a lotus, or null for normal movement. */
   standAt: ((i: number) => readonly [number, number] | false | null) | null = null;
 
+  /** A rim of light on a body, over whatever else holds it (0..1, as BodyFx's flash). */
+  glow: ((i: number) => number) | null = null;
+
   /** Call right after each shown sim step: its hits, blows, casts and deaths. */
   afterStep(real: World): void { this.track.afterStep(real); }
 
@@ -232,7 +235,7 @@ export class Bodies3D {
         if (s.guard) p.guardTime = real.clock[0] / 60;
         this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet, s.frozen > 0 ? 1 : 0, s.size, s.thaw);
         sh.inst.root.visible = tint !== SHADE;   // (view3d/shades.ts draws it, from these bones)
-        if (fx?.flash) sh.inst.flash.value = Math.max(sh.inst.flash.value, fx.flash);
+        sh.inst.flash.value = Math.max(sh.inst.flash.value, fx?.flash ?? 0, this.glow?.(i) ?? 0);
       }
       else this.poseStand(sh, s, statusTint(s), tint);
     }

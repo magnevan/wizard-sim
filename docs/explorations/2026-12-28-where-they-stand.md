@@ -69,7 +69,7 @@ Up to four are gone before they arrive. Around eight, each one costs the most. A
 
 ## The scripted wizard is not the user
 
-Put into his hardest fight at the same moment, against the same enemies, it won in 31 s where he took 65, and lost 71 health where he lost 117 and healed 84. Most arrows missed it only because [archers aimed through the wall](../decisions/code/2026-12-28-aim-ahead-by-the-walk-they-get.md) it walked against; with that fixed the same script loses 232 and would have fallen twice. He sets up an aura first, then kills four close by within seconds. It keeps its distance, casts every 3.4 s to his 5.0, and never wards, heals or uses an aura. One run only. So the bench can say that one pack is harder than another, and can't yet say how hard either is for him. The way to close the gap is to film more of his fights beside it.
+Put into his hardest fight at the same moment, against the same enemies, it won in 31 s where he took 65, and lost 71 health where he lost 117 and healed 84. Most arrows missed it only because [archers aimed through the wall](../decisions/code/2026-12-28-aim-ahead-by-the-walk-they-get.md) it walked against; with that fixed the same script loses 232 and would have fallen twice. He sets up an aura first, then kills four close by within seconds. It keeps its distance, casts every 3.4 s to his 5.0, and never wards, heals or uses an aura. One run only. So a [new script that wards, heals and can fall](2026-12-28-a-script-closer-to-the-user.md) was built, and loses about what he lost in that fight. The numbers on this page are from the old one.
 
 ## Real against perceived
 

@@ -56,7 +56,7 @@ function threat(w: World, i: number, mine: (seat: number) => boolean): boolean {
   return false;
 }
 
-/** Is body i an enemy who is after a wizard of this screen's, as the red arrows tell it? One who hasn't noticed anybody isn't, so nothing gives them away. */
+/** Is body i an enemy that a red arrow points to when off screen: a threat (above), and none of those who only wait, work or are after others? */
 export function coming(w: World, i: number, mine: (seat: number) => boolean): boolean {
   const b = w.bodies;
   // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders, the shield fight's runners (their fires show the way), the harbor's goblins at their places and its statues, and those still after the harbor's people: no threat

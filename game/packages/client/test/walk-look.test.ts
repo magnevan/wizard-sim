@@ -89,6 +89,18 @@ describe('the view on the way down', () => {
     expect(last(w.go(1, 0, 3))).toBeCloseTo(DOWN_LEAD, 1);   // (in sight now, and the view stays)
     expect(last(w.go(0, -1, 6, { foe: true }))).toBeCloseTo(0, 1);
     expect(last(walker().go(0, 0, 2, { foe: true, still: true }))).toBe(0);
+    // one glimpsed for a moment, or met while casting, doesn't leave the view sliding on without them
+    const cast = walker(), brief = walker();
+    cast.go(0, 0, 2, { foe: true, still: true });
+    expect(last(cast.go(1, 0, 4))).toBe(0);
+    const seen = last(brief.go(1, 0, 0.3, { foe: true }));
+    expect(seen).toBeGreaterThan(0); expect(last(brief.go(1, 0, 4))).toBeCloseTo(seen, 1);
+    expect(last(brief.go(0, -1, 5))).toBeCloseTo(0, 1);
+    // backing off up the screen with stops to look round doesn't sway it; standing for good does bring it down
+    const kite = walker();
+    kite.go(0, -1, 3);
+    for (let k = 0; k < 4; k++) { expect(last(kite.go(0, 0, 1, { foe: true }))).toBe(0); expect(last(kite.go(0, -1, 1.5, { foe: true }))).toBe(0); }
+    expect(last(kite.go(0, 0, 6, { foe: true }))).toBeCloseTo(DOWN_LEAD, 0);
     expect(last(walker().go(0, 0, 2, { foe: true, taken: true }))).toBe(0);
   });
 
@@ -97,6 +109,9 @@ describe('the view on the way down', () => {
     for (let k = MAX_SEATS; k < b.kind.length; k++) b.kind[k] = KIND.none;
     b.kind[i] = KIND.enemy; b.arch[i] = ARCH.swarmer; b.hp[i] = 10; b.target[i] = 0;
     expect([at(0, 10), at(8, 15), at(0, 4), at(0, -10), at(18, 10), at(0, 30)]).toEqual([true, true, false, false, false, false]);
+    // one after a friend elsewhere, or after an ally; and one no arrow points to
+    for (const t of [1, MAX_SEATS]) { b.target[i] = t; expect(at(0, 10)).toBe(false); }
+    b.target[i] = 0; b.arch[i] = ARCH.heap; expect(at(0, 10)).toBe(false); b.arch[i] = ARCH.swarmer;
     b.hp[i] = 0; expect(at(0, 10)).toBe(false);
     b.hp[i] = 10; b.kind[i] = KIND.ally; expect(at(0, 10)).toBe(false);
   });

@@ -7,7 +7,7 @@
  * doesn't know, and the mouse aims through the same camera.
  * why: design/2026-12-28-the-view-ahead-heeds-the-way-you-go
  */
-import { KIND, MAX_SEATS, type RoomDef, type World } from '@wizard-sim/sim';
+import { KIND, MAX_SEATS, PHASE_ENC, type RoomDef, type World } from '@wizard-sim/sim';
 import { coming } from '../edge-marks-core';
 import { VIEW_H } from './camera3d';
 
@@ -25,16 +25,20 @@ const TRAIL = 3;
  * slides, which would call for more of it.
  */
 const SLANT = 0.64, STRAIGHT = 0.87, BACK = -0.5;
+/** s: standing, how slowly the way they went is forgotten. Somebody who backs off up the screen and stops for a moment is still backing off. */
+const FORGET = 2;
 /** u, at the default view height: where the panel hides who comes, below the middle of the view (from, to) and to either side of it. */
 const HIDES = [7, 20, 12] as const;
 /** u in a frame: set down somewhere else altogether, where the view starts anew. */
 const AWAY = 25;
 
-/** Is an enemy who is after a wizard of this screen's (those the red arrows show) about where the panel lies when the view is on (cx, cy)? */
+/** Is an enemy about where the panel lies when the view is on (cx, cy), one that a red arrow would point to, and not after somebody else? */
 export function foeBelow(w: World, cx: number, cy: number, viewH: number, mine: (seat: number) => boolean): boolean {
   const b = w.bodies, scale = viewH / VIEW_H;
+  if (w.enc.state[0] === PHASE_ENC.over) return false;
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (b.kind[i] !== KIND.enemy || b.hp[i] <= 0) continue;
+    const t = b.target[i];
+    if (b.kind[i] !== KIND.enemy || b.hp[i] <= 0 || (t >= 0 && (t >= MAX_SEATS || !mine(t)))) continue;
     const down = b.y[i] - cy;
     if (down > HIDES[0] * scale && down < HIDES[1] * scale && Math.abs(b.x[i] - cx) < HIDES[2] * scale && coming(w, i, mine)) return true;
   }
@@ -45,7 +49,7 @@ export class WalkLook {
   /** u ahead at most, at the default view height; 0 is off. */
   lead = DOWN_LEAD;
   private south = 0;
-  /** The share of the lead wanted, by the way they last walked up or down and who came from below. */
+  /** The share of the lead wanted, by the way they last walked up or down, and as far as an enemy from below has brought it. */
   private want = 0;
   /** How much of the last TRAIL u walked went down the screen, -1 to 1. */
   private way = 0;
@@ -68,12 +72,15 @@ export class WalkLook {
       if (far > 0) this.way += (dy / far - this.way) * (1 - Math.exp(-far / TRAIL));
     }
     const walks = Math.hypot(this.vx, this.vy) > WALKS;
-    if (walks && this.way < BACK) this.want = 0;
-    else if (foe) this.want = 1;
+    if (!walks) this.way *= Math.exp(-s / FORGET);
+    const scale = viewH / VIEW_H, most = Math.max(0, Math.min(this.lead * scale, NORTH_ROOM * scale - halfY)), comes = foe && this.way >= BACK;
+    if (this.way < BACK) this.want = 0;
     else if (walks) this.want = Math.max(this.want, Math.min(1, (this.way - SLANT) / (STRAIGHT - SLANT)));
-    if (still || !(walks || taken || foe)) return this.south;
-    const scale = viewH / VIEW_H, to = taken ? 0 : Math.max(0, Math.min(this.lead * this.want * scale, NORTH_ROOM * scale - halfY));
+    if (still || !(walks || taken || comes)) return this.south;
+    const to = taken ? 0 : comes ? most : Math.min(this.lead * this.want * scale, most);
     this.south += (to - this.south) * (1 - Math.exp(-s * EASE));
+    // the view stays as far as an enemy brought it once they are in sight or gone, and goes no further for them
+    if (comes && !taken && this.lead > 0) this.want = Math.max(this.want, Math.min(1, this.south / (this.lead * scale)));
     if (!to && this.south < 1e-3) this.south = 0;
     return this.south;
   }

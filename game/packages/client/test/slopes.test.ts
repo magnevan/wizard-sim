@@ -1,6 +1,7 @@
 /** The slopes that join a generated land's shelves (world/slopes.ts), by the same rule as the land's compiler (its half: tools/kit/test_slopes.py). */
 import { afterEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { bridgeWall } from '../src/world/kit-bridge';
 import { bend, footOf } from '../src/world/relief';
 import { holdRelief, reliefAt, setRelief } from '../src/world/relief-map';
 import { runAll } from '../src/slices';
@@ -47,6 +48,15 @@ describe('slopes between shelves', () => {
   });
 });
 
+describe("a stone bridge's wall", () => {
+  afterEach(() => { setSlopes(undefined); setRelief(null); });
+  it('keeps its foot under the water, though the ground beside it slopes', () => {
+    land([[3.3, 3.3, 0.2, 0.2], [3.3, 3.3, 0.2, 0.2]]); setRelief({ nx: 16, ny: 8, x0: 0, y0: 0, cell: 0.5, h: new Float32Array(128), top: new Float32Array(128) });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([4.5, -2, 0.5, 5.5, -2, 0.5, 5.5, -2, 1.5], 3));
+    const wall = bridgeWall(g, new THREE.Texture()), other = new THREE.Mesh(g); runAll(bend(wall, false)); runAll(bend(other, false));
+    expect(wall.geometry).toBe(g); expect(other.geometry.getAttribute('position').getY(0)).toBeGreaterThan(-1);   // (anything else lying so deep comes up to the ground)
+  });
+});
 describe('loose stones, many to a mesh', () => {
   afterEach(() => { setSlopes(undefined); setRelief(null); });
   it('moves each whole with its own spot, also beside a drop, and leaves one that lies in the water', () => {

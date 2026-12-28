@@ -51,6 +51,10 @@ export function archWall(of: readonly Span[], top: number): THREE.BufferGeometry
 
 let wallMat: THREE.MeshStandardMaterial | null = null;
 /** The wall's material, from its sheet. */
-export function archMat(sheet: THREE.Texture): THREE.MeshStandardMaterial {
+function archMat(sheet: THREE.Texture): THREE.MeshStandardMaterial {
   return (wallMat ??= new THREE.MeshStandardMaterial({ map: sheet, roughness: 0.92 }));
+}
+/** The wall as it stands in the land. `still`: relief.ts leaves it where it is, since a bridge's deck lies level and the wall's foot belongs under the water; bent with the ground, it was drawn up on to the banks as bare sheets. */
+export function bridgeWall(g: THREE.BufferGeometry, sheet: THREE.Texture): THREE.Mesh {
+  const m = new THREE.Mesh(g, archMat(sheet)); m.receiveShadow = true; m.name = 'bridge-wall'; m.userData.still = true; m.raycast = () => undefined; return m;
 }

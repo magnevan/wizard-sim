@@ -33,7 +33,7 @@ import { gilt, glazing, leafless, trimStone as bTrimStone, wallStone as bWallSto
 import type { Face, Pt, V3 } from './building/model';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
-import { archMat, archWall, isBridge, wetSpans } from './kit-bridge';
+import { archWall, bridgeWall, isBridge, wetSpans } from './kit-bridge';
 import type { Current } from '@wizard-sim/sim';
 import { easeShores, riverBanks, riverGravel, riverDress, riverMesh, riverSystem, setCurrent, shoresOf, waterPlants } from './kit-river';
 import { ravine, ravineTiles, type Bank as RavineBank } from './kit-ravine';
@@ -3375,7 +3375,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
     if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat), rock, bank); if (sd) root.add(tag(sd, 'ground')); }
     if (isBridge(f) && RAW['bridge-side']) for (const [outer] of f.polys) {
       const g = archWall(wetSpans(outer, (x, y) => { const l = waters.find((w) => w.h < f.h && inFloor(x, y, w)); return l ? yOf(l.h) : null; }), yOf(f.h));
-      if (g) { const m = new THREE.Mesh(g, archMat(RAW['bridge-side'])); m.receiveShadow = true; m.name = 'bridge-wall'; m.raycast = () => undefined; root.add(tag(m, 'ground')); }
+      if (g) { root.add(tag(bridgeWall(g, RAW['bridge-side']), 'ground')); }
     }
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
   }

@@ -56,6 +56,7 @@ import { STONE_STYLES } from './stone-styles';
 import { ironLantern, sharedLightGeometry, roadLamp } from './kit-lights';
 import { batteryTower, type TowerMats } from './battery-tower';
 import { BatteryWell, sharedWellGeometry } from './battery-well';
+import { waterWalls } from './kit-water-wall';
 import { BANK_MAX, bankFringe, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
 import { cofferBlocks, gateBlocks, stoneBlocks } from './old-gate';
@@ -3226,6 +3227,10 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // open country's lakes and rivers: their shores rounded before anything is built from them (kit-river.ts)
   const lawnMat = (m: string) => VARY.has(m), country = data.instances.some((it) => it.p === 'ground.rut' && (it as { lawn?: boolean }).lawn && !!it.pts), rivered = optOn('rivers') && country && data.floors.some((f) => f.mat === 'water');
   setCountry(country);
+  if (rivered) {
+    const edges = new Set(data.instances.flatMap((it) => (it.x2 != null ? [`${jkey(it.x, it.y)};${jkey(it.x2, it.y2!)}`, `${jkey(it.x2, it.y2!)};${jkey(it.x, it.y)}`] : [])));
+    data = { ...data, instances: [...data.instances, ...waterWalls(data.floors, (a, b) => edges.has(`${jkey(a[0], a[1])};${jkey(b[0], b[1])}`))] };
+  }
   if (rivered) { const held = new Set(data.instances.flatMap((it) => [...(it.pts ?? []), ...(it.x2 != null ? [[it.x, it.y], [it.x2, it.y2!]] : [])]).map(([x, y]) => jkey(x, y))); data = { ...data, floors: easeShores(data.floors, data.size, (x, y) => held.has(jkey(x, y)), lawnMat) }; }
   noteBridgeTails(data.instances); WALL_FEET.length = 0; SIDE_CLIMBERS.length = 0; RUN_SOIL = null; RUN_PAVED = null;
   MASON_ENDS.clear(); for (const it of data.instances) if (isMasonry(it)) { MASON_ENDS.add(jkey(it.x, it.y)); MASON_ENDS.add(jkey(it.x2!, it.y2!)); }
@@ -3240,7 +3245,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   setLand(landOf(data.land), data.landTop);
   const painted = RAW[`land-${landName()}`];
   if (painted) GROUND_U.grEarth.value = painted; else { setLand(); if (RAW.earth ?? RAW.weathered) GROUND_U.grEarth.value = RAW.earth ?? RAW.weathered; }   // (no painting, no land)
-  setLandRock(RAW[`land-rock-${landName()}`]);
+  setLandRock(RAW[`land-rock-${landName()}`], RAW['bank-earth']);
   buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data), homesOf(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)
   yield { text: 'cliffs' };
   // the cliff faces whose foot is on the lawn, not in the water: their rock sinks deeper (CLIFF_FOOT.sink)

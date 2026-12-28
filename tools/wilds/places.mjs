@@ -476,7 +476,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       // a family under one tree, and somebody still brings flowers
       put1('setpiece.tree-oak', 0, -7.2, 2);
       [['round', -4, -2.6, 170], ['cross', -1.5, -3, 183], ['broken', 1.3, -2.5, 176], ['round', 4.4, -3.2, 192]].forEach(([h, x, y, turn]) => put1(`dress.headstone-${h}`, x, y, 0.7, { turn, name: 'a headstone' }));
-      put1('setpiece.meadow-flowers', -6.6, -1.6, 0.8); put1('dress.stone-bench', 6.6, 0.6, 1.2, { front: 'W' });
+      put1('setpiece.meadow-flowers', -6.6, -1.6, 0.8); put1('dress.mossy-log', 6.6, 0.6, 1.2, { front: 'W', scale: 0.8, name: 'a log to sit on' });
     },
     fireside(put1, g) {
       // somebody sleeps here, and has only just gone

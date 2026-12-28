@@ -15,6 +15,7 @@ import { strewFinds } from './finds.mjs';
 import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
 import { PLACES } from './roads.mjs';
+import { layRoadside } from './roadside.mjs';
 import { pieces, villagesOf } from './region.mjs';
 import { Terrain, dist, evenly, land } from './route.mjs';
 
@@ -138,6 +139,23 @@ for (const camp of TRACKS) {
   edges.push({ a: n0, b: n1, track: camp, pts: evenly([at2(n0), ...bow.slice(1, -1), at2(n1)], 2) });
 }
 measure();
+
+// ---- where water only reaches a road from one side, at the bend of a river or the edge of a pool, the road goes round it: a bridge there would have water on one side and grass on the other. why: code/2026-12-28-no-bridge-over-half-a-river
+for (const e of edges) for (let i = 0; i < e.pts.length; i++) {
+  /** Points over which the road swings out and back, and the fewest where it ends close by; u it stays from the water; the furthest it swings; u it keeps from other roads, unless they lay nearer before. */
+  const EASY = 16, SHORT = 7, BANK = 7, MOST = 34, ROADS = 12;
+  if (!wetAt(...e.pts[i])) continue;
+  let j = i; while (j < e.pts.length - 1 && [1, 2, 3].some((k) => e.pts[j + k] && wetAt(...e.pts[j + k]))) j++;
+  const p = e.pts[Math.max(0, i - 3)], q = e.pts[Math.min(e.pts.length - 1, j + 3)], long = dist(p, q) || 1, n = [-(q[1] - p[1]) / long, (q[0] - p[0]) / long];
+  const reaches = (s) => { for (let k = Math.max(0, i - 4); k <= Math.min(e.pts.length - 1, j + 4); k++) for (let u = 8; u <= 24; u += 2) if (wetAt(e.pts[k][0] + n[0] * u * s, e.pts[k][1] + n[1] * u * s)) return true; return false; };
+  const dry = [1, -1].filter((s) => !reaches(s)), last = e.pts.length - 1, before = Math.min(EASY, i), after = Math.min(EASY, last - j), others = edges.filter((o) => o !== e).flatMap((o) => o.pts), gap = (p) => others.reduce((d, q) => Math.min(d, dist(p, q)), Infinity);
+  if (dry.length === 1 && before >= SHORT && after >= SHORT) for (let u = 6; u <= MOST; u += 2) {
+    const swung = e.pts.map((o, k) => { const t = clamp(k < i ? 1 - (i - k) / before : k > j ? 1 - (k - j) / after : 1, 0, 1), w = t * t * (3 - 2 * t) * u * dry[0]; return [o[0] + n[0] * w, o[1] + n[1] * w]; }), from = i - before, part = swung.slice(from, j + after + 1);
+    if (part.some((p, k) => gap(p) < Math.min(ROADS, gap(e.pts[from + k])) - 0.5) || part.some(([x, y]) => [[0, 0], [BANK, 0], [-BANK, 0], [0, BANK], [0, -BANK]].some(([a, b]) => wetAt(x + a, y + b)))) continue;
+    e.pts = evenly(swung, 2); j = Math.min(j + after, e.pts.length - 1); break;
+  }
+  i = j;
+}
 
 // ---- how high everything lies: the land, smoothed and cut into shelves; each road climbs from shelf to shelf over a stretch of its own
 const all = edges.flatMap((e) => (e.out ? e.pts.slice(0, -30) : e.pts)), RIM = FIELD + WOOD + 16, snap = (v) => Math.round(v / G) * G;
@@ -583,10 +601,10 @@ const { old: oldTrees, find: woodFind } = !wood ? { old: 0 } : layOldWood({
 /** Is this in the old wood, where only its own things stand? */
 const amongOld = (x, y) => { if (!wood) return false; for (let i = wood.a; i <= wood.b; i += 2) if (dist(wood.e.pts[i], [x, y]) < 30) return true; return false; };
 
-// small things by the roads now and then
-const QUIET = [['dress.wayside-shrine', 1.2, 6], ['dress.standing-stone', 1.2, 7], ['dress.stone-bench', 1.2, 5], ['setpiece.meadow-ruin', 3.6, 11], ['dress.signpost', 1.3, 4.9]];
-edges.filter((e) => !e.track).forEach((e, q) => { for (let i = 20, k = q; i < e.pts.length - 16; i += 34, k++) { const [pc, r, o] = QUIET[k % QUIET.length], [ux, uy] = dir(i, e.pts), side = ux > 0 ? 1 : -1, p = [e.pts[i][0] + uy * side * o, e.pts[i][1] - ux * side * o]; if (!inSpot(...p, r + 2) && !amongOld(...p)) put(pc, ...p, r); } });
-for (const node of nodes) if (ends(node).length > 2 && !village.has(node.place)) for (let a = 0.6; a < 7; a += 0.7) if (put('dress.signpost', node.x + Math.cos(a) * 6, node.y + Math.sin(a) * 6, 1.3, { keep: 2 })) break;
+layRoadside({
+  roads: edges.filter((e) => !e.track && !e.out).map((e) => e.pts), villages: hubs, watched: decks.filter((d) => !d.e.track && !d.e.out).sort((a, b) => b.far - a.far),
+  forks: nodes.filter((o) => !village.has(o.place) && ends(o).filter((e) => !e.track).length > 2).map(at2), free: (x, y, r) => !inSpot(x, y, r + 2) && !amongOld(x, y), dir, put, trodden,
+});
 // (an open land has a few things by the road, up the screen from it)
 if (dressed) for (const e of edges) if (!e.track) for (let i = 16; i < e.pts.length - 12; i += 9) { const [x, y] = [e.pts[i][0] + (rnd() - 0.5) * 8, e.pts[i][1] - 7.5 - rnd() * 6], piece = dressed.by(rnd()); if (piece && !inSpot(x, y, 3)) put(piece, x, y, 2.4, { keep: 4, level: 4 }); }
 // the land's own trees on the open ground: alone and in clumps, with the ground before a fight kept clear for the camera

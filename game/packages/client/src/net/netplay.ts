@@ -91,8 +91,8 @@ const JUDGE_MS = 400;
 const ASK_OTHER_MS = 4000;
 /** The match must have waited for a friend this long before the screen says so, and goes on saying it this long after (ms), so it doesn't flicker. */
 const HOLDUP_MS = 200, HOLDUP_LINGER_MS = 400;
-/** Nothing heard from a seat for this long: silent, not just waiting for someone itself. */
-const UNHEARD_MS = 500;
+/** Nothing heard from a seat for this long: silent, not just on a backed-up line that gets a packet through twice a second (webrtc.ts SKIP_MS). */
+const UNHEARD_MS = 1000;
 
 /** A transport whose seat is set once it's known (a rejoining page learns it from the welcome). */
 type SeatTransport = Omit<Transport, 'self'> & { self: number; since: number };

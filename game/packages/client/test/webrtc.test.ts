@@ -28,7 +28,7 @@ it('skips match packets on a connection that is backed up, and nothing else', as
   await turn(500, 1400);
   bus.emit('ls', {});
   expect(bo.sent).toEqual([]);
-  await turn(500, 1540); // too long without one: inputs are repeated for 2 s only
+  await turn(500, 1510); // too long without one, whatever else was sent: inputs are repeated for 2 s only
   bus.emit('ls', {});
   expect(bo.sent).toEqual(['ls']);
   await turn(0, 1573);

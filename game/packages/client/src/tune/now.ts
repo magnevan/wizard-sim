@@ -2,7 +2,7 @@
  * The Tune panel's Now page: what the player is in the middle of, as subjects (reach.ts) with a line on why each is
  * here. Pure: the noted play (tune-context.ts) and the world in, a list out.
  */
-import { ARCHETYPES, CAMPAIGN, KIND, PHASE_ENC, elementName, isHarbor, rallyOf, sinkOf, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, CAMPAIGN, KIND, PHASE_ENC, elementName, isHarbor, rallyOf, roadRunes, sinkOf, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import { TuneContext } from '../tune-context';
 import { GUARD_NAMES, WEAPON_NAMES, spellSubject, type Subject, type Uses } from './reach';
@@ -24,12 +24,13 @@ export const ago = (steps: number): string => {
 /** Which rules are in force in this world, for the knobs that only count under some (reach.ts `in:`). */
 export function usesOf(w: World, seat: number): Uses {
   const own = w.mode.regen?.(w, seat), survive = w.run !== null, campregen = !survive && own === CAMPAIGN.regen;
+  const plenty = (w.mode.runeMax === undefined || (w.mode.id === 'foes' && !roadRunes(w))) && w.party === null;
   return {
     survive, campregen, ownregen: !campregen && !w.lengths, lengths: !!w.lengths, hardy: w.mode.wizardHp !== undefined, storm: isHarbor(w), hunts: !!w.mode.hunts, tired: w.tired !== null,
     waves: w.enc.state[0] !== PHASE_ENC.off && w.battery === null && !survive,
     // a possessed defence draws on the Fire pool too
-    firepool: (w.mode.runeMax === undefined && w.party === null) || w.battery !== null, ownstyle: !survive, rally: rallyOf(w) !== null, sink: sinkOf(w) !== null,
-    pools: w.mode.runeMax === undefined && w.party === null,
+    firepool: plenty || w.battery !== null, ownstyle: !survive, rally: rallyOf(w) !== null, sink: sinkOf(w) !== null,
+    pools: plenty,
   };
 }
 

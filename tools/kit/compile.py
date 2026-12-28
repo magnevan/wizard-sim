@@ -1133,7 +1133,7 @@ def glyphs(objs, floor_u, T, G, nx, ny, placed, err, label):
 
 
 def compile_scene(sc):
-    G = sc['G']; rows = sc['corners']; own_land = sc.get('land'); own_top = sc.get('landTop'); own_slopes = sc.get('slopes')
+    G = sc['G']; rows = sc['corners']; own_land = sc.get('land'); own_top = sc.get('landTop'); own_slopes = sc.get('slopes'); own_story = sc.get('story')
     T = {t['glyph']: t for t in sc['terraces']}
     # an `unlit` paving lights itself by hand: no dressing rule stands a lamp within 10 u of it
     unlit = [(i, j) for j, row in enumerate(rows) for i, g in enumerate(row) if T.get(g, {}).get('unlit')]
@@ -1153,6 +1153,7 @@ def compile_scene(sc):
         base = dict(G=G, size=[(len(rows[0]) - 1) * G, (len(rows) - 1) * G] if rows else [0, 0], floors=[], instances=[], pieces={})
         if own_top: base['landTop'] = [round(v * G, 2) for v in own_top]
         if own_slopes: base['slopes'] = own_slopes   # the ground's true height over its shelves (slopes.py, client world/slopes.ts)
+        if own_story: base['story'] = own_story   # what went wrong there (tools/wilds/land-story.mjs); `from` and `to`: a land next to it that it came from or leads on to
         if own_land: base['land'] = own_land   # the kind of land, for its ground (client world/land-look.ts)
         return dict(base, **kw, findings=findings, errors=errs, warnings=warns)
 

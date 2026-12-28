@@ -58,7 +58,7 @@ describe('the people of a place somebody has taken', () => {
     expect(met.size).toBeGreaterThan(8);
   });
 
-  for (const { id, first } of CROWDS) {
+  for (const { id, first } of CROWDS.filter((c) => !c.calm)) {
     const w = reached(id);
     it(`${id}: stands in a land to be tested in`, () => expect(w).toBeDefined());
     if (!w) continue;
@@ -155,6 +155,25 @@ describe('the people of a place somebody has taken', () => {
     for (const { id } of CROWDS) applyCheat(w, { do: 'gmSkip', arg: STOPS.findIndex((s) => s.id === id) });
     hold(w, midOf(w, 'taken'), 5);
     expect(toldOf(w)).toEqual([]);
+  });
+
+  it('a village at peace has its people about, who say once where the trouble is, and nothing to fight', () => {
+    const one = ROOMS.trip, hub = markerOf(one, 'village')!;
+    const markers = one.markers.filter((m) => !/^raid-/.test(m.id)).map((m) => (m.id === 'village' ? { ...m, id: 'calm' } : m.id.startsWith('villager-') ? { ...m, id: `calm-${m.id}` } : /^(before|behind)-village$/.test(m.id) ? { ...m, id: m.id.replace('village', 'calm') } : m));
+    registerRoom('landb1000003' as Room, { ...one, id: 'landb1000003', markers } as never);
+    const w = room(1, undefined, 3, 'landb1000003' as Room), had = packHas(w, 'provisions'), said: string[] = [], coins = packHas(w, 'coin');
+    hold(w, { x: hub.x - 60, y: hub.y }, 3);
+    expect(stopPhase(w, 'calm')).toBe(STOP_PHASE.won);
+    expect(people(w).length).toBeGreaterThan(3);
+    hold(w, hub, 60, () => { const l = folkLine(w, [0]); if (l && l.text !== said[said.length - 1] && !l.key.includes('/word/')) said.push(l.text); });
+    expect(said.length).toBe(4);
+    expect(said[2]).toMatch(/lamps went out, (north|south|east|west)/);
+    expect(toldOf(w).map((k) => STOPS[k].id)).toEqual(['town']);
+    expect([packHas(w, 'provisions') - had, packHas(w, 'coin') - coins]).toEqual([1, 0]);
+    expect(w.bodies.kind.some((k, i) => k === KIND.enemy && Math.hypot(w.bodies.x[i] - hub.x, w.bodies.y[i] - hub.y) < 50)).toBe(false);
+    hold(w, { x: hub.x - 60, y: hub.y }, 8); said.length = 0;
+    hold(w, hub, 30, () => { const l = folkLine(w, [0]); if (l && !l.key.includes('/word/')) said.push(l.text); });
+    expect(said).toEqual([]);
   });
 
   it('two villages in one land each have their own people', () => {

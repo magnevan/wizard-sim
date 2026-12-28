@@ -11,7 +11,7 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageEnhance
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fit_wilds as fw  # noqa: E402
@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHEET = os.path.join(fw.OUT, '..', '..', 'textures', 'finds.png')
 KIT = os.path.join(HERE, 'kit.json')
 CELL, ACROSS = 256, 8   # px of a small thing's square on the sheet, and how many of them lie side by side
-# name in the kit: (source, turn in degrees, the measure given, u, cells across on the sheet, how it stands: 'solid', 'low': walked through, 'sunk': so too, and a third of it in the ground, or 'set': so too, and a sixth, note)
+# name in the kit: (source, turn in degrees, the measure given ('m': the model is in metres, and the next is how much larger to make it), u, cells across on the sheet, how it stands: 'solid', 'low': walked through, 'sunk': so too, and a third of it in the ground, or 'set': so too, and a sixth, note)
 FINDS = {
     # by a road
     'milestone': ('milestone', 0, 'y', 2.3, 1, 'solid', 'a leaning milestone with a gilt sun'),
@@ -117,13 +117,14 @@ FINDS = {
     'hand-lanterns': ('hand-lanterns', 0, 'x', 1.8, 1, 'low', 'shuttered hand lanterns'),
     'alarm-bell': ('alarm-bell', 0, 'y', 3.4, 1, 'solid', 'a bell to ring when something comes'),
 }
+BY = '2026-12-27 Meshy, fit_finds.py'
 PICTURE = {n: 'kerb-notched' for n in FINDS if n.startswith('kerb-')}   # finds that share another's picture, and so its square
 
 
-def places():
+def places(finds):
     """Where each find's square lies on the sheet, in cells from its top left: the big ones first, row by row."""
     out, taken, rows = {}, set(), 0
-    for name, (*_, size, _s, _n) in sorted(FINDS.items(), key=lambda kv: (-kv[1][4], kv[0])):
+    for name, (*_, size, _s, _n) in sorted(finds.items(), key=lambda kv: (-kv[1][4], kv[0])):
         if PICTURE.get(name, name) != name: continue
         y = 0
         while name not in out:
@@ -131,14 +132,14 @@ def places():
                 want = {(x + i, y + k) for i in range(size) for k in range(size)}
                 if not want & taken: out[name] = (x, y, size); taken |= want; rows = max(rows, y + size); break
             y += 1
-    return {n: out[PICTURE.get(n, n)] for n in FINDS}, rows
+    return {n: out[PICTURE.get(n, n)] for n in finds}, rows
 
 
-def main(src):
-    at, rows = places()
+def main(src, finds=FINDS, sheet_name='finds', by=BY, tone=1.0):
+    at, rows = places(finds)
     sheet = Image.new('RGB', (ACROSS * CELL, rows * CELL), (110, 90, 70))
     kit = json.load(open(KIT, encoding='utf-8'))
-    for name, (source, deg, measure, size, _c, stands, note) in FINDS.items():
+    for name, (source, deg, measure, size, _c, stands, note) in finds.items():
         j, bn = fw.read(os.path.join(src, source + '.glb'))
         node = next(n for n in j['nodes'] if 'mesh' in n)
         prim = j['meshes'][node['mesh']]['primitives'][0]
@@ -152,7 +153,7 @@ def main(src):
         c, d = np.cos(np.radians(deg)), np.sin(np.radians(deg))
         r = np.array([[c, 0, d], [0, 1, 0], [-d, 0, c]]) @ r
         p, n = (pos * s) @ r.T, (nor / s) @ r.T
-        p = p * size / np.ptp(p[:, 'xyz'.index(measure)])
+        p = p * size / (0.6 if measure == 'm' else np.ptp(p[:, 'xyz'.index(measure)]))
         lo, hi = p.min(0), p.max(0)
         p -= [(lo[0] + hi[0]) / 2, lo[1] + {'sunk': 0.36, 'set': 0.16}.get(stands, 0.03) * (hi[1] - lo[1]), (lo[2] + hi[2]) / 2]   # (its foot a little in the ground)
         n /= np.linalg.norm(n, axis=1, keepdims=True)
@@ -160,6 +161,7 @@ def main(src):
         tex = j['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']
         v = j['bufferViews'][j['images'][j['textures'][tex]['source']]['bufferView']]
         im = Image.open(io.BytesIO(bytes(bn[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']]))).convert('RGB')
+        if tone != 1: im = ImageEnhance.Color(im).enhance(tone)
         x, y, cells = at[name]
         px = cells * CELL
         sheet.paste(im.resize((px, px), Image.LANCZOS), (x * CELL, y * CELL))
@@ -172,7 +174,7 @@ def main(src):
         fw.write(os.path.join(fw.OUT, name + '.glb'), {
             'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'name': name, 'mesh': 0}],
             'meshes': [{'primitives': [{'attributes': {'POSITION': 0, 'NORMAL': 1, 'TEXCOORD_0': 2}, 'indices': 3, 'material': 0}]}],
-            'materials': [{'name': 'finds', 'pbrMetallicRoughness': {'metallicFactor': 0, 'roughnessFactor': 0.9}}],
+            'materials': [{'name': sheet_name, 'pbrMetallicRoughness': {'metallicFactor': 0, 'roughnessFactor': 0.9}}],
             'accessors': [{'bufferView': 0, 'componentType': 5126, 'count': len(p), 'type': 'VEC3', 'min': p.astype('<f4').min(0).tolist(), 'max': p.astype('<f4').max(0).tolist()},
                           {'bufferView': 1, 'componentType': 5126, 'count': len(p), 'type': 'VEC3'}, {'bufferView': 2, 'componentType': 5126, 'count': len(p), 'type': 'VEC2'},
                           {'bufferView': 3, 'componentType': 5123 if len(p) < 65536 else 5125, 'count': len(idx), 'type': 'SCALAR'}],
@@ -181,18 +183,18 @@ def main(src):
         # what stops feet is a little smaller than what is seen
         raised = {'raised': True} if kit['pieces'].get('dress.' + name, {}).get('raised') else {}   # (set by hand: a wide top over a thin foot)
         kit['pieces']['dress.' + name] = {**raised, 'grime': False, 'class': 'dress', 'shape': 'round' if abs(w - dep) < 0.25 * max(w, dep) else 'box', 'footprint': [round(float(w) * 0.9, 1), round(float(dep) * 0.9, 1)],
-                                          'height': round(float(h) * 0.6, 2), 'scuff': False, 'atlas': 'finds', **({'walked': True} if stands != 'solid' else {}), 'note': f'{note} (2026-12-27 Meshy, fit_finds.py)'}
+                                          'height': round(float(h) * 0.6, 2), 'scuff': False, 'atlas': sheet_name, **({'walked': True} if stands != 'solid' else {}), 'note': f'{note} ({by})'}
         print(f'{name}: {w:.1f} x {dep:.1f} x {h:.1f} u, {len(idx) // 3} triangles')
-    sheet.save(SHEET)
+    sheet.save(os.path.join(os.path.dirname(SHEET), sheet_name + '.png'))
     print('sheet', sheet.size)
     return kit
 
 
-def tell(kit):
+def tell(kit, finds=FINDS, script='fit_finds.py'):
     """Their lines in kit.json, one a piece as it is laid out there, after the wilds' signpost."""
-    lines = [q for q in open(KIT, encoding='utf-8').read().split('\n') if not ('fit_finds.py' in q and q.strip().startswith('"dress.'))]
+    lines = [q for q in open(KIT, encoding='utf-8').read().split('\n') if not (script in q and q.strip().startswith('"dress.'))]
     after = next(i for i, q in enumerate(lines) if q.strip().startswith('"dress.signpost"'))
-    lines[after + 1:after + 1] = [f'    "dress.{n}": {json.dumps(kit["pieces"]["dress." + n], ensure_ascii=False)},' for n in FINDS]
+    lines[after + 1:after + 1] = [f'    "dress.{n}": {json.dumps(kit["pieces"]["dress." + n], ensure_ascii=False)},' for n in finds]
     with open(KIT, 'w', encoding='utf-8', newline='\n') as f: f.write('\n'.join(lines))
 
 

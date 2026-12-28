@@ -9,7 +9,6 @@ import { hasSlopes, setSlopes, type SlopesDoc } from './slopes';
 import { tallTrunk } from './tall-trunk';
 import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
-import { msLand } from './mapsynth';
 import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
 import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, cliffOut, cliffScale, cliffStops, cliffViews, rockAlong, type RockView } from './kit-cliff';
 import { BEDS, packing, PACKED, type Stood, cliffMat, cragGeometry, cragWall, loadRocks, looseMat, setCountry, rockGeometry, rockMat, turfOver, WALL, WOOD_CLIFF } from './kit-rocks';
@@ -41,6 +40,7 @@ import { ravine, ravineTiles, type Bank as RavineBank } from './kit-ravine';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
+import { oldWood, setWood } from './wood-ground';
 import { woodTree } from './wood-trees';
 import { wildPlants } from './wild-plants';
 import { cliffIvy, endRubble, footPlants, openTurf, rimStones } from './cliff-dress';
@@ -182,6 +182,8 @@ export type KitPiece = { class?: string; shape?: string; footprint?: [number, nu
   grime?: boolean;
   /** it stands clear of the ground on wheels or legs, or its top is wide over a thin post (a signpost, a lantern on its arm): its cast shadow is all the shade under it (view3d.ts setMood leaves it out of the contact shade, which would lay its whole outline there with a hard edge) */
   raised?: boolean;
+  /** An animal that walks about where it is set, by its model (view3d/animals.ts draws it, not the kit). */
+  animal?: string;
   /** a mill's water wheel, made in code (world/kit-wheel.ts) */
   wheel?: WheelSpec };
 const KIT_PIECES: Record<string, KitPiece> = {};
@@ -348,12 +350,14 @@ export async function loadKitArt(): Promise<void> {
   onSheet();
   await Promise.all([loadRocks('pass', RAW.rocks), loadRocks('chalk', RAW['rocks-chalk']), loadRocks('river', RAW['rocks-river']), loadRocks('wood', RAW['rocks-wood'])]).catch((err) => console.warn('no painted rocks', err));   // (the steps are drawn bare without them)
 }
-/** The finds' one material: the small things of the wilds have their colours together on one sheet, so all of them share it. why: code/2026-12-27-finds-on-one-sheet */
-let findsMat: THREE.MeshStandardMaterial | null = null;
+/** The finds' one material, and one for what stands in the yards: the small things of the wilds have their colours together on a sheet, so all on it share one. why: code/2026-12-27-finds-on-one-sheet */
+const sheetMats: Record<string, THREE.MeshStandardMaterial> = {};
 function onSheet() {
-  if (!RAW.finds) return;
-  findsMat ??= new THREE.MeshStandardMaterial({ name: 'finds', map: RAW.finds, roughness: 0.9, metalness: 0 });
-  for (const a of Object.values(ART)) a.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === 'finds') m.material = findsMat!; });
+  for (const name of ['finds', 'yards']) {
+    if (!RAW[name]) continue;
+    const mat = (sheetMats[name] ??= new THREE.MeshStandardMaterial({ name, map: RAW[name], roughness: 0.9, metalness: 0 }));
+    for (const a of Object.values(ART)) a.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === name) m.material = mat; });
+  }
 }
 /**
  * A low cliff face is the same rock run scaled down, so its 30,000 triangles stand far closer together than anybody sees:
@@ -416,7 +420,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|rocks|rocks-.*|river-gravel|gravel-.*|bridge-side|country-paving|bank-chalk|wild-plants)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|yards|rocks|rocks-.*|river-gravel|gravel-.*|bridge-side|country-paving|bank-chalk|wild-plants)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -454,7 +458,7 @@ const NATURAL: Record<string, Nature> = { sand: 'sand', earth: 'earth' };
 const JOINT = mat(0x6a584a);   // a kerb piece under its blocks (a click target only)
 const TEX: Record<string, THREE.MeshStandardMaterial> = {}, RAW: Record<string, THREE.Texture> = {};
 async function loadTextures() {
-  const texs = GIVEN ? GIVEN.textures.flatMap((n) => (!TEX[n] && GIVEN!.urls[`textures/${n}.png`] ? [[`${n}.png`, GIVEN!.urls[`textures/${n}.png`]]] : [])) : Object.entries(texUrls).filter(([p]) => !/\/(wild-plants|land-mapsynth)\.png$/.test(p));   // (wild-plants.ts and mapsynth.ts load their own)
+  const texs = GIVEN ? GIVEN.textures.flatMap((n) => (!TEX[n] && GIVEN!.urls[`textures/${n}.png`] ? [[`${n}.png`, GIVEN!.urls[`textures/${n}.png`]]] : [])) : Object.entries(texUrls).filter(([p]) => !p.endsWith('/wild-plants.png'));   // (wild-plants.ts loads its own)
   coming += texs.length;
   await Promise.all(texs.map(([p, url]) => {
     const name = p.split('/').pop()!.replace('.png', ''), packed = !optOn('ktx2') ? undefined : GIVEN ? GIVEN.urls[`textures/${name}.ktx2`] : ktx2Urls[`../../../../content/generated/textures/${name}.ktx2`];
@@ -1183,6 +1187,7 @@ function piece(it: Inst): THREE.Group | null {
     if (g) { g.position.set(it.x, yOf(it.h + (it.up ?? 0)), it.y); g.rotation.y = Math.atan2(Math.cos(it.rot), Math.sin(it.rot)); }
     return g;
   }
+  if (KIT_PIECES[it.p]?.animal) return null;
   if (isDecal(it.p)) return null;   // a decal draws as a picture on the ground (setDecal), not as a piece
   if (it.p === 'ground.trample') return new THREE.Group().add(trampleMesh(it as Inst & TrampleRun, yOf));   // crushed flowers and prints (kit-trample.ts)
   if (cls === 'steps') return null;   // drawn with the steps runs (kit-steps.ts roundSteps)
@@ -3270,9 +3275,9 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   setFalls(fallLinesOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
   setLand(landOf(data.land), data.landTop);
-  const painted = RAW[`land-${landName()}`];
-  if (painted) GROUND_U.grEarth.value = painted; else { setLand(); if (RAW.earth ?? RAW.weathered) GROUND_U.grEarth.value = RAW.earth ?? RAW.weathered; }   // (no painting, no land)
-  msLand(GROUND_U.grEarth, !painted && data.instances.some((i) => i.p.startsWith('setpiece.tree-old')));
+  const wood = !landName() && !!RAW['land-wood'] && oldWood(data.instances), painted = RAW[`land-${landName()}`];
+  setWood(wood ? data.instances : null);
+  if (painted) GROUND_U.grEarth.value = painted; else { setLand(); if (RAW.earth ?? RAW.weathered) GROUND_U.grEarth.value = wood ? RAW['land-wood'] : RAW.earth ?? RAW.weathered; }   // (no painting, no land)
   setLandRock(RAW[`land-rock-${landName()}`], RAW['bank-earth']);
   setSlopes(data.slopes, data.G, data.size);
   buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data), homesOf(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)

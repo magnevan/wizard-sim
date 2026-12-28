@@ -54,8 +54,6 @@ type TimerExt = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
 
 export class Profiler {
   on = false;
-  /** The F7 panel wants the frames (open, or measuring all along): what `on` goes back to after another run borrowed it. */
-  wanted = false;
   /** Time the scopes even while off, for `lightFrame`. */
   light = false;
   /** Mirror scopes into performance.measure (DevTools' Timings track). */

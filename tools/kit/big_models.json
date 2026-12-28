@@ -53,6 +53,8 @@
     "causeway-end-rock": "a broken end of the causeway",
     "tree-oak": "a tree",
     "tree-blossom": "a tree",
-    "tree-pine": "a tree"
+    "tree-pine": "a tree",
+    "hen-house": "a coop on legs with a ladder, no taller than a wizard",
+    "log-shed": "a woodpile under a little roof, about a wizard's height"
   }
 }

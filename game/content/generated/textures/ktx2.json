@@ -152,6 +152,10 @@
     "mode": "etc1s",
     "src": "a93177b851bb6da5b6ff6233821cd6811c202959"
   },
+  "yards": {
+    "mode": "etc1s",
+    "src": "4729d234dfc2e211e92cb371a0eae010d744aa04"
+  },
   "rocks": {
     "mode": "etc1s",
     "src": "ac296536b601c772acc3e48dc5d2500cb398ff2e"
@@ -192,8 +196,8 @@
     "mode": "etc1s",
     "src": "71f7a6167a8c0ac3f9af94123dce911856ca067a"
   },
-  "land-mapsynth": {
-    "mode": "uastc",
-    "src": "9c34e4996fdc31484fae448260a26f68872f9e4c"
+  "land-wood": {
+    "mode": "etc1s",
+    "src": "a9fc21dd89e864a953034c9bbe7c299e6b41e85d"
   }
 }

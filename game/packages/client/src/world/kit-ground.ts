@@ -17,7 +17,7 @@ import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { type Pt, roadJoin, roadTurns } from './road-turns';
 import { SETTLED_FEET, SETTLED_LOOKS, settledLand } from './settled';
-import { MS_EARTH_GLSL, MS_LAWN_GLSL, MS_TILE_GLSL, MS_U } from './mapsynth';
+import { WOOD_LAWN_GLSL, WOOD_TILE_GLSL, WOOD_U } from './wood-ground';
 import { STREET, YARD_GLSL, streetByte, streetStone, townStreet, yardMarks } from './yard-ground';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
@@ -47,7 +47,7 @@ type GPiece = { class?: string; shape?: string; footprint?: [number, number]; he
 
 /** The last ground map's fields, for the margin grass (marginGrass). */
 let FIELDS: { /** u to the nearest house, on a settled land's open country */ dBuilt: Float32Array | null; /** 0 to 1: a dark town's paved street */ stone: Float32Array | null; nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; /** 1 loose earth, 2 forest floor, 3 water, 4 timber, 0 anything else */ soft: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[]; arena: Uint8Array; dArena: Float32Array | null;
-  soil: Float32Array; dSoil: Float32Array; patch: Float32Array; /** how much of the ground is fallen leaves, under trees */ canopy: Float32Array; walled: Uint8Array; /** under a dug grave */ dug: Uint8Array; /** under a basin's coping */ coped: Uint8Array | null; /** under a building */ houses: Uint8Array; /** its weather's file fits it (settled.ts) */ settled: boolean } | null = null;
+  soil: Float32Array; dSoil: Float32Array; patch: Float32Array; /** how much of the ground is fallen leaves, under trees */ canopy: Float32Array; walled: Uint8Array; /** under a dug grave */ dug: Uint8Array; /** under a thing whose ground is trodden bare (`scuff`): no tuft is rooted there, or it would stand up out of a low vat */ under: Uint8Array; /** under a basin's coping */ coped: Uint8Array | null; /** under a building */ houses: Uint8Array; /** its weather's file fits it (settled.ts) */ settled: boolean } | null = null;
 /** A plant's outline on the ground (signed distance, u) and its middle and reach: the margin grass hems it. */
 type Hem = { x: number; y: number; r: number; sd: (x: number, y: number) => number; tall: number };
 /** The ground map's cell (u). */
@@ -73,7 +73,7 @@ export const GROUND_U = {
   grTuft: { value: null as THREE.Texture | null }, grTuftOn: { value: 0 },
   /** how far the stamped tufts lean in the wind (0 while the ground cache is on: the baked ones stand still, and live ones must match them) */
   grTuftWind: { value: 1 },
-  grEarth: { value: null as THREE.Texture | null }, grEarthS: { value: 3 }, grEarthOn: { value: 0 }, ...MS_U,
+  grEarth: { value: null as THREE.Texture | null }, grEarthS: { value: 3 }, grEarthOn: { value: 0 }, ...WOOD_U,
   /** the lawn's own tile and its size (u), so a margin tuft takes the colour of the ground at its root */
   grLawn: { value: null as THREE.Texture | null }, grLawnS: { value: 5 },
   /** the lawn tile's mean colour (linear), for grass creeping onto a fight ground (groundArena) without a sampler of its own */
@@ -650,6 +650,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       G[q] = Math.max(G[q], smooth(0.9, 1.4, d) * (1 - smooth(1.7, 2.6, d)) * smooth(0.35, 0.6, sparse));
     });
   }
+  const under = new Uint8Array(N);
+  for (const s of standing) if (s.k.scuff && !s.k.grow) each(s.it, s.r + 0.2, (q, x, y) => { if (s.sd(x, y) < 0.1) under[q] = 1; });
   // scuffs: the ground worn bare round the foot of posts, barrels and crates standing on the lawn (not plants)
   for (const s of standing) {
     const tree = s.k.grow?.kind === 'tree' || /tree/.test(s.it.p);
@@ -905,7 +907,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       if (Math.abs(x * c + y * n) < 2.3 && Math.abs(y * c - x * n) < 1.9) dug[b * nx + a] = 1;
     }
   }
-  FIELDS = { settled: !!old, houses: built, dBuilt, stone, nx, ny, x0, y0, top, lawn, soft, R, G, B, dHard, dWear, hems, soil, dSoil, patch, canopy, walled, dug, coped, arena, dArena };
+  FIELDS = { settled: !!old, houses: built, dBuilt, stone, nx, ny, x0, y0, top, lawn, soft, R, G, B, dHard, dWear, hems, soil, dSoil, patch, canopy, walled, dug, under, coped, arena, dArena };
 }
 /** u: how far apart a wagon's two ruts lie, and how far from one the ground map measures (groundQuarry). */
 export const RUT = { gauge: 2.5, reach: 2 };
@@ -1146,14 +1148,14 @@ vec3 grStones(vec2 p, float cell, float dens, float size, float seed, float shad
   }
   return acc;
 }
-${LAND_TILES_GLSL}${MS_TILE_GLSL}
-// the plain open country, whose grass stands and is painted by one rule (a land of its own has its ground painted)
+${LAND_TILES_GLSL}
+${WOOD_TILE_GLSL}// the plain open country, whose grass stands and is painted by one rule (a land of its own has its ground painted)
 bool grOpen() { return grCountry > 0.5 && grLand < 0.5; }
 // Bare earth at p from its tile t (tile u across; a land's own bare ground where it has one): soil 0 for packed, trodden earth, 1 for a field's turned soil;
 // damp 0 to 1 darkens and enriches it. Broad swells of value over a few metres, pebbles and grit (clods on soil) at
 // boot scale, the tile's fine grain under them: three scales, as the Codex targets paint it.
 vec3 groundEarthT(sampler2D t, float tile, vec2 p, float soil, float damp) {
-  vec3 e = ${MS_EARTH_GLSL}grLand > 0.5 ? landT(grLand < 1.5 ? 2.0 : 0.0, p, 4.5) : grHex(t, p / tile, grDx / tile, grDy / tile);
+  vec3 e = grWood > 0.5 ? woodT(2.0, p, tile).rgb : grLand > 0.5 ? landT(grLand < 1.5 ? 2.0 : 0.0, p, 4.5) : grHex(t, p / tile, grDx / tile, grDy / tile);
   e = mix(vec3(dot(e, vec3(0.3, 0.59, 0.11))), e, 0.72) * vec3(1.1, 0.98, 0.78);     // packed earth: a trodden mid brown, a little darker than the grass, not orange
   float sw = lwN(p * 0.17 + 3.0) * 0.6 + lwN(p * 0.47 + 8.0) * 0.4;
   if (grBn > 3.5) sw = mix(0.5, sw, 0.3);                                             // (a settled land has its own dips)
@@ -1674,7 +1676,10 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   float lush_ = grLand > 0.5 ? 0.0 : grLush * (1.0 - 0.8 * grCountry);
   if (lush_ > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 1.5 * lush_) * mix(vec3(1.0), vec3(0.52, 0.96, 0.3), lush_);
     c = mix(c, max(lc, 0.0), 1.0 - bare); }
-${MS_LAWN_GLSL}  // contact shade at the foot of what stands on the lawn
+  #ifndef GR_CARD
+  ${WOOD_LAWN_GLSL}
+  #endif
+  // contact shade at the foot of what stands on the lawn
   c *= 1.0 - 0.42 * s.b;
   grSheenK *= (1.0 - bare) * (1.0 - 0.42 * s.b);
   return c;
@@ -1933,7 +1938,7 @@ export function marginGrass(): THREE.Group | null {
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
     if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) continue;
     const q = j * F.nx + i;
-    if (F.coped?.[q]) continue;
+    if (F.coped?.[q] || F.under[q]) continue;
     if (SCREE_CELLS[q]) continue;   // (no tuft rooted in a fallen stone)
     // over the edge: the first strip of flat hard ground beside the lawn, so blades cross the line from both sides
     const over = !F.lawn[q] && lawnBeside(i, j, q);

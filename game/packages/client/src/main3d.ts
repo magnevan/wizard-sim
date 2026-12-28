@@ -42,7 +42,6 @@ import { missingText, type AudioEngine } from './audio/engine';
 import { GameAudio, loadVolumes, volumeSettings } from './audio/game-audio';
 import { startAmbienceTrial } from './audio/ambience-trial';
 import { setInfusionTakes } from './audio/recipes';
-import { MS_TRIAL } from './world/mapsynth';
 import { MENU_SECTIONS, onOption, opt, optNum, optOn, seedOpt, setOpt } from './dev-options';
 import { fromLocation, hashFor, scenarioById, scenarioForKey, scenarioOfRoom, worldFor, type Scenario } from './scenarios';
 import { View3D } from './view3d/view3d';
@@ -496,8 +495,6 @@ async function boot(): Promise<void> {
     else if (e.code === 'Escape' && packs.shut()) { e.preventDefault(); e.stopImmediatePropagation(); }
     else if (e.code === 'Escape' && campBusy()) { e.preventDefault(); e.stopImmediatePropagation(); keyboard.clickHud(CAMP_PRESS, CAMP_SAY.key - 1); }
   }, true);
-  // the trial of a grown forest floor: its switch and timing (world/mapsynth.ts)
-  if (!headless && MS_TRIAL) void import('./mapsynth-strip').then((m) => new m.MapsynthStrip({ room: () => world.def.id, painted: () => view.ground.total }));
   // the grey walk's route on the ground, in the room `district` only (walk-guide.ts; F10 next walk, Shift+F10 hide)
   let guide: import('./walk-guide').WalkGuide | null = null, guideLoading = false;
   const guideFrame = () => {

@@ -18,7 +18,7 @@ export interface Town { readonly on: (w: World) => boolean; readonly won: (w: Wo
 const TAG = STOPS.findIndex((s) => s.id === 'town') + 1;
 
 export const TOWNSFOLK = {
-  /** By marker: the lamplighter, the nurse, the mayor and the gravedigger (the prepared roads have room for three). */
+  /** By marker: the lamplighter, the nurse, the mayor and the gravedigger (a road made before 2026-12-28 has room for three). */
   names: ['Per', 'Edda', 'Halvard', 'Grim'],
   /** Their `place` is their marker's number more than this, which is who they are drawn as (client TRIP_FOLK). */
   from: 11,

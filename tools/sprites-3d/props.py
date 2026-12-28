@@ -497,7 +497,7 @@ def hangs(prop, slug, name, length, grip, tilt=0, turn=0, stout=1):
 
 
 def warm_glass(objs):
-    """The necromancer's pale green panes as lamplight: the picture's bright texels, which are only the panes, turned gold."""
+    """The necromancer's pale green panes as lamplight: the picture's bright texels, which are only the panes, turned gold and lit from inside."""
     import numpy as np
     for o in objs:
         for n in o.data.materials[0].node_tree.nodes:
@@ -506,6 +506,12 @@ def warm_glass(objs):
             lum = px[:, :3].max(1, keepdims=True); glass = np.clip((lum - 0.55) / 0.15, 0, 1)
             px[:, :3] = px[:, :3] * (1 - glass) + glass * lum ** 2 * np.array([1.05, 0.74, 0.26], np.float32)
             n.image.pixels.foreach_set(px.ravel()); n.image.update(); n.image.pack()
+            glow = bpy.data.images.new(n.image.name + ' glow', *n.image.size); px[:, :3] *= glass
+            glow.pixels.foreach_set(px.ravel()); glow.update(); glow.pack()
+            tree = o.data.materials[0].node_tree; t = tree.nodes.new('ShaderNodeTexImage'); t.image = glow
+            bsdf = next(q for q in tree.nodes if q.type == 'BSDF_PRINCIPLED')
+            tree.links.new(t.outputs['Color'], bsdf.inputs['Emission Color']); bsdf.inputs['Emission Strength'].default_value = 1.0
+            break
     return objs
 
 

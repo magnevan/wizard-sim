@@ -967,13 +967,13 @@ function floorProps(inst: Inst): void {
   }
 }
 
+/** Soft props that aren't held out as a weapon is: they stay upright under the hand. */
+const UPRIGHT: ReadonlySet<string> = new Set(['staff', 'spade', 'hand-lantern']);
 /**
  * How a conjured weapon is held: its axis
  * leans `lean` forward and `side` outward (to the wielder's right) per unit of height instead of standing upright, and the
  * grip is moved `hold` ahead and `holdSide` of that outward, in model units, so a blade clears the beard and hat brim.
  */
-/** Soft props that aren't held out as a weapon is: they stay upright under the hand. */
-const UPRIGHT: ReadonlySet<string> = new Set(['staff', 'spade', 'hand-lantern']);
 const WEAPON_HOLD = { lean: 0.6, side: 0.25, hold: 0.14, holdSide: 0.5 };
 /** A thrust's shaft is aimed along the facing, this much up (of its length). */
 const AIM_UP = 0.12;

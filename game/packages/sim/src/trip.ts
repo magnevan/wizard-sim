@@ -584,6 +584,8 @@ function standFolk(w: World, name: string, tag: number, from = 0): void {
     if (i >= 0) { t.stop[i] = tag; t.place[i] = from + n; }
   }
 }
+/** The town's own people, in the light of the lamps that burn. */
+const standTown = (w: World): void => standFolk(w, 'folk', TOWN + 1, TOWNSFOLK.from);
 /** u from a dark lamp that its shades stand. */
 const ROUND = 1.9;
 /** The dark lamp shade i still stands round, or -1: `place` is 0 for a shade that hunts, else its lamp + 1. */
@@ -605,7 +607,7 @@ function layTown(w: World): void {
       if (i >= 0) { t.stop[i] = TOWN + 1; t.place[i] = n + 1; }
     }
   }
-  standFolk(w, 'folk', TOWN + 1, TOWNSFOLK.from);
+  standTown(w);
 }
 
 function tickTown(w: World): void {
@@ -1065,7 +1067,7 @@ const WORN = 0.88;
 /** A start part-way: what lies behind it is over. (Whoever comes to the cart by the road has left the camp alone.) */
 const from = (id: string, name: string, done: number, far: number): Checkpoint => ({
   id, name,
-  apply: (w) => { for (let k = 0; k < done; k++) if (id !== 'ambush' || STOPS[k].id !== 'camp') w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; if (done > TOWN) { w.trip!.lamps.fill(1); standFolk(w, 'folk', TOWN + 1); } standAt(w, `before-${id}`); w.trip!.far[0] = far; setTired(w, far * WORN); let was = -1; while (was !== w.day!.pos[0]) { was = w.day!.pos[0]; tickHour(w); } },
+  apply: (w) => { for (let k = 0; k < done; k++) if (id !== 'ambush' || STOPS[k].id !== 'camp') w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; if (done > TOWN) { w.trip!.lamps.fill(1); standTown(w); } standAt(w, `before-${id}`); w.trip!.far[0] = far; setTired(w, far * WORN); let was = -1; while (was !== w.day!.pos[0]) { was = w.day!.pos[0]; tickHour(w); } },
 });
 
 const ANOTHER = { room: 'wide' } as const;
@@ -1109,7 +1111,7 @@ export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
 const farAlong = (id: string, name: string, share: number): Checkpoint => ({
   id, name,
   apply: (w) => {
-    STOPS.forEach((s, k) => { const m = midOf(w, k); if (!m || nearestWay(w, m) >= share) return; w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; if (k === TOWN) { w.trip!.lamps.fill(1); standFolk(w, 'folk', TOWN + 1); } });
+    STOPS.forEach((s, k) => { const m = midOf(w, k); if (!m || nearestWay(w, m) >= share) return; w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; if (k === TOWN) { w.trip!.lamps.fill(1); standTown(w); } });
     const ways = run(w, 'way'); standAt(w, `way-${Math.round(share * (ways.length - 1))}`); w.trip!.far[0] = share; setTired(w, share * WORN);
     let was = -1; while (was !== w.day!.pos[0]) { was = w.day!.pos[0]; tickHour(w); }
   },

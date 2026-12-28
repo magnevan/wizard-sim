@@ -278,7 +278,7 @@ function layOut(w: World, i: number, x: number, y: number, at: Float64Array, see
   }
   return true;
 }
-const VILLAGES = ['village', 'besieged', 'taken', 'town'];
+const VILLAGES = ['village', 'besieged', 'taken', 'town', 'calm', 'calm2'];
 /** Why seat i can't make a camp with its fire at (x, y), but for the ground there (CAMP_NO), or 0. */
 function campNo(w: World, x: number, y: number): number {
   const b = w.bodies, t = w.trip!;

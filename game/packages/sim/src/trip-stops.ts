@@ -453,6 +453,9 @@ export const STOPS: readonly Stop[] = [
     or: [[[3, ARCH.firepot], [8, ARCH.wheeler]], [[7, ARCH.grabber], [10, ARCH.caster]]],
     more: [['bridge', ARCH.shieldbearer, 0], ['bridge', ARCH.shieldbearer, 1]],
   },
+  // ---- villages that nobody troubles: whoever lives there knows where the trouble is (bystanders.ts). Beaten from the start (trip.ts)
+  { id: 'calm', at: 'calm', name: 'the quiet village', out: 'calm-villager', crews: [], who: [], more: [] },
+  { id: 'calm2', at: 'calm2', name: 'the far village', out: 'calm2-villager', crews: [], who: [], more: [] },
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */
@@ -478,6 +481,9 @@ export function castFor(room: string, has: (marker: string) => boolean = () => f
   }
   return all;
 }
+
+/** Is this a village at peace, with nobody to fight? */
+export const isCalm = (s: Stop): boolean => s.id.startsWith('calm');
 
 /** Crews a game master can have wait by the road: laid in a ring round one of the road's own `way-<n>` markers. Their order is their number in a move. */
 export const CREWS: readonly Stop[] = [

@@ -28,7 +28,7 @@ export interface MapHost {
 }
 
 const mapUrl = (id: string): string => `${import.meta.env.BASE_URL}maps/${id}.webp`;
-const MARK: Record<PlaceOn['is'], string> = { ahead: '⚔', fight: '⚔', won: '✓', start: '⚑', merchant: '⚖', camp: '▲', find: '' };
+const MARK: Record<PlaceOn['is'], string> = { ahead: '⚔', fight: '⚔', won: '✓', start: '⚑', merchant: '⚖', camp: '▲', find: '', home: '⌂' };
 const CSS = `
 .mp { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(8,6,14,.82); font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; user-select: none; -webkit-user-select: none; }
 .mp .frame { position: relative; line-height: 0; border: 2px solid #3c3552; box-shadow: 0 0 0 2px #0a0810; }
@@ -47,6 +47,7 @@ const CSS = `
 .mp .mark.told { width: 28px; height: 28px; margin: -14px 0 0 -14px; font-size: 16px; line-height: 24px; box-shadow: 0 0 0 4px #ffd860, 0 0 14px 6px #ffb84a; }
 .mp .mark.won { background: #71805a; border-color: #333c22; }
 .mp .mark.start { background: #3c5f8a; border-color: #14243a; }
+.mp .mark.home { background: #6d5a3c; border-color: #2e2412; }
 .mp .mark.merchant { background: #d09a2c; border-color: #4f3408; color: #2c1a04; }
 .mp .mark.camp { background: #e07a28; border-color: #4c2004; }
 .mp .mark.find { width: 13px; height: 13px; margin: -7px 0 0 -7px; background: #f6e7bd; border-color: #6d5030; }

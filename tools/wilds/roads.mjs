@@ -16,7 +16,7 @@ export const PLACES = {
   bridge: { on: 'bridge', r: 18 }, // (on wide lands only: the roads cross no water)
   overlook: { on: 'slope', r: 16 }, haulers: { on: 'slope', r: 16 },
   camp: { on: 'track', r: 19 }, barrow: { on: 'track', r: 19 }, dig: { on: 'track', r: 21 },
-  village: { on: 'end', r: 58 }, besieged: { on: 'end', r: 58 }, taken: { on: 'end', r: 58 },
+  village: { on: 'end', r: 58 }, besieged: { on: 'end', r: 58 }, taken: { on: 'end', r: 58 }, calm: { on: 'end', r: 58 }, calm2: { on: 'end', r: 58 }, // (the last two on wide lands only)
 };
 
 /** Each story: what went wrong, and who can be there for it, by where along the road they wait. One of each is dealt. */

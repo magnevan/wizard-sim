@@ -6,6 +6,8 @@ export const WILD = /^setpiece\.(tree|bush|grass|meadow-flowers|fern|root|mushro
 const APART = 14;
 /** u within which nothing else made stands by a thing that stands by itself; u from a spot's middle that its picture shows well. */
 const ALONE = 10, SEEN = 11;
+/** The widest a footpath is, u; u from the land's edge where nothing is pictured, since nobody gets there. */
+const NARROW = 6, RIM = 45;
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /** The roads and tracks of a land as lines of points (its markers `road-<r>-<n>`, `lane-<r>-<n>`), in the sim's u. */
@@ -51,5 +53,26 @@ export function shotsOf({ room, kit, spots = 36 }) {
   const plain = line.filter((_, i) => i % 9 === 5).map((p) => [p, 'a stretch of road']);
   const by = [crowds, alone, crossings, alone, crowds, alone, bridges, alone, plain], at = new Map(by.map((l) => [l, 0]));
   for (let n = 0, idle = 0; taken.length < spots && idle < by.length; n++) { const l = by[n % by.length]; let got = false; while (!got && at.get(l) < l.length) { const [p, why] = l[at.get(l)]; at.set(l, at.get(l) + 1); got = spot(...p, why); } idle = got ? 0 : idle + 1; }
+  return out;
+}
+
+/** Pictures for a round about the ways: the land, then of every footpath one from above (`way-*`) and what a player sees at its ends, and by turns bends of footpaths, crossings and places where a road stops. */
+export function wayShots({ room, kit, spots = 30 }) {
+  const [w, h] = kit.size, out = shotsOf({ room, kit, spots: 0 }).filter((s) => s.scale === 'land');
+  const lines = kit.instances.filter((i) => i.p === 'ground.wear').map((i) => ({ w: i.w, pts: i.pts.map(([x, y]) => [x - w / 2, y - h / 2]), src: i.src }));
+  const long = (l) => l.pts.reduce((sum, p, i) => sum + (i ? dist(p, l.pts[i - 1]) : 0), 0), paths = lines.filter((l) => l.w <= NARROW && long(l) > 3).sort((a, b) => long(b) - long(a)), roads = lines.filter((l) => l.w > NARROW && l.src.startsWith('road-'));
+  const inside = ([x, y]) => Math.abs(x) < w / 2 - RIM && Math.abs(y) < h / 2 - RIM, middle = (l) => l.pts[l.pts.length >> 1];
+  const high = []; // (footpaths close together share a picture)
+  for (const l of paths) { const m = middle(l); if (high.length < 10 && inside(m) && !high.some((o) => dist(o, m) < 34)) { high.push(m); out.push({ scale: 'way', name: `way-${high.length - 1}`, x: m[0], y: m[1], h: heightOf(kit, ...m), k: 16, why: l.src }); } }
+  const ends = paths.map((l) => [l.pts[0], l.pts.at(-1)].map((p) => [p, `an end of ${l.src}`])), bends = paths.flatMap((l) => l.pts.filter((_, i) => i % 10 === 8).map((p) => [p, `along ${l.src}`])), tips = roads.flatMap((l) => [[l.pts[0], l], [l.pts.at(-1), l]]);
+  const others = (p, l) => roads.filter((o) => o !== l && o.pts.some((q) => dist(p, q) < 5)).length, crossings = tips.filter(([p, l]) => others(p, l) > 1).map(([p]) => [p, 'a crossing']), stops = tips.filter(([p, l]) => !others(p, l)).map(([p, l]) => [p, `${l.src} stops`]);
+  // (the last of a road that leaves the land lies past where the party is taken on: no player sees it stop)
+  const gone = room.markers.filter((m) => m.id.startsWith('onward-')), left = (p) => gone.some((m) => dist([m.x, m.y], p) < 60);
+  const by = [ends.map((e) => e[0]), ends.map((e) => e[1]), crossings, bends, stops.filter(([p]) => !left(p))], taken = [];
+  for (let n = 0, idle = 0; taken.length < spots && idle < by.length; n++) {
+    const l = by[n % by.length]; let got = false;
+    while (!got && l.length) { const [p, why] = l.shift(); if (!inside(p) || taken.some((t) => dist(t, p) < APART)) continue; got = true; out.push({ scale: 'spot', name: `spot-${String(taken.length).padStart(2, '0')}`, x: p[0], y: p[1], h: heightOf(kit, ...p), wizard: [p[0], p[1] + 3.5], why }); taken.push(p); }
+    idle = got ? 0 : idle + 1;
+  }
   return out;
 }

@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: code/2026-12-28-ways-look-for-their-own-line
 date: 2026-12-28
 topic: Content pipeline
 ---

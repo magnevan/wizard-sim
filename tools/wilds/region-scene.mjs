@@ -16,7 +16,8 @@ import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
 import { ODD, ODD_FROM, REACH, SIGNS, TROUBLES, dealTroubles, farFor } from './land-story.mjs';
 import { PLACES } from './roads.mjs';
-import { layRoadside } from './roadside.mjs';
+import { armsAlong, layRoadside } from './roadside.mjs';
+import { cheapest, smooth } from './ways.mjs';
 import { pieces, villagesOf } from './region.mjs';
 import { Terrain, dist, evenly, land } from './route.mjs';
 
@@ -80,6 +81,20 @@ const wetAt = (x, y) => {
 const ends = (n) => edges.filter((e) => e.a === n || e.b === n);
 // where the party comes in: the end of a road, or else a quiet place, as far from the big village as there is
 const big = nodes.find((n) => n.place === 1) ?? nodes.find((n) => village.has(n.place)), start = nodes.filter((n) => n.place !== undefined && !village.has(n.place) && ends(n).length).sort((a, b) => dist(at2(b), at2(big)) - dist(at2(a), at2(big)))[0];
+/** A side road to a place that isn't laid here, a hamlet or a mine, or its last bit past the road that leaves the land, would stop in a meadow. One long enough to have something happen on it stays. */
+const SPUR = 80;
+function prune() {
+  for (let n; (n = nodes.find((o) => o !== start && !village.has(o.place) && ends(o).length === 1 && !ends(o)[0].out && length(ends(o)[0].pts) <= SPUR));) {
+    const [e] = ends(n), from = e.a === n ? e.b : e.a;
+    edges.splice(edges.indexOf(e), 1); nodes.splice(nodes.indexOf(n), 1);
+    // (where it left, the road goes on as one)
+    const [a, b, ...others] = ends(from), far = (o) => (o.a === from ? o.b : o.a);
+    if (!b || others.length || from === start || from.place !== undefined || a.out || b.out || a.track || b.track || far(a) === far(b)) continue;
+    const line = [...(a.b === from ? a.pts : a.pts.slice().reverse()), ...(b.a === from ? b.pts : b.pts.slice().reverse()).slice(1)];
+    edges.splice(edges.indexOf(a), 1, { a: far(a), b: far(b), pts: line }); edges.splice(edges.indexOf(b), 1); nodes.splice(nodes.indexOf(from), 1);
+  }
+}
+prune();
 /** u by road from the start to every crossing; and every road runs away from it, so a stop's low side is the one the party is likely to come from. */
 function measure() {
   for (const n of nodes) n.far = n === start ? 0 : Infinity;
@@ -114,10 +129,10 @@ const OUT = { long: 116, off: 74, most: 3, apart: 260 };
   }
   if (!ends.length) throw new Error('no room for a road that leaves this piece');
 }
+prune();
 measure();
 
 // ---- tracks through the country inside the circles, each with a camp half way
-const smooth = (pts, passes) => { for (let k = 0; k < passes; k++) pts = pts.map((p, i) => (i && i < pts.length - 1 ? [(pts[i - 1][0] + 2 * p[0] + pts[i + 1][0]) / 4, (pts[i - 1][1] + 2 * p[1] + pts[i + 1][1]) / 4] : p)); return pts; };
 for (const e of edges) e.pts = evenly(smooth(e.pts, 6), 2);
 /** Roads are joined at the crossings by whole points of their lines. */
 function track(camp) {
@@ -145,23 +160,29 @@ const dealt = dealTroubles(Terrain.mulberry(Terrain.hashSeed(`${seed}/story`)));
 let trouble = dealt.find((t) => t.cause === 'town' || track(t.cause));
 if (!trouble) throw new Error('no room for anything to have gone wrong');
 for (const t of trouble.tracks) if (t !== trouble.cause) track(t);
+prune();
 measure();
 
-// ---- where water only reaches a road from one side, at the bend of a river or the edge of a pool, the road goes round it: a bridge there would have water on one side and grass on the other. why: code/2026-12-28-no-bridge-over-half-a-river
-for (const e of edges) for (let i = 0; i < e.pts.length; i++) {
-  /** Points over which the road swings out and back, and the fewest where it ends close by; u it stays from the water; the furthest it swings; u it keeps from other roads, unless they lay nearer before. */
-  const EASY = 16, SHORT = 7, BANK = 7, MOST = 34, ROADS = 12;
-  if (!wetAt(...e.pts[i])) continue;
-  let j = i; while (j < e.pts.length - 1 && [1, 2, 3].some((k) => e.pts[j + k] && wetAt(...e.pts[j + k]))) j++;
-  const p = e.pts[Math.max(0, i - 3)], q = e.pts[Math.min(e.pts.length - 1, j + 3)], long = dist(p, q) || 1, n = [-(q[1] - p[1]) / long, (q[0] - p[0]) / long];
-  const reaches = (s) => { for (let k = Math.max(0, i - 4); k <= Math.min(e.pts.length - 1, j + 4); k++) for (let u = 8; u <= 24; u += 2) if (wetAt(e.pts[k][0] + n[0] * u * s, e.pts[k][1] + n[1] * u * s)) return true; return false; };
-  const dry = [1, -1].filter((s) => !reaches(s)), last = e.pts.length - 1, before = Math.min(EASY, i), after = Math.min(EASY, last - j), others = edges.filter((o) => o !== e).flatMap((o) => o.pts), gap = (p) => others.reduce((d, q) => Math.min(d, dist(p, q)), Infinity);
-  if (dry.length === 1 && before >= SHORT && after >= SHORT) for (let u = 6; u <= MOST; u += 2) {
-    const swung = e.pts.map((o, k) => { const t = clamp(k < i ? 1 - (i - k) / before : k > j ? 1 - (k - j) / after : 1, 0, 1), w = t * t * (3 - 2 * t) * u * dry[0]; return [o[0] + n[0] * w, o[1] + n[1] * w]; }), from = i - before, part = swung.slice(from, j + after + 1);
-    if (part.some((p, k) => gap(p) < Math.min(ROADS, gap(e.pts[from + k])) - 0.5) || part.some(([x, y]) => [[0, 0], [BANK, 0], [-BANK, 0], [0, BANK], [0, -BANK]].some(([a, b]) => wetAt(x + a, y + b)))) continue;
-    e.pts = evenly(swung, 2); j = Math.min(j + after, e.pts.length - 1); break;
+// ---- a road's line knows nothing of the water it meets, so where it would run along a river, or over the bend of one, it looks for its own way across: round the water, or straight over where that is narrow. why: code/2026-12-28-ways-look-for-their-own-line
+{
+  /** Points of road before and after the water that may move; what a u of bridge costs, and each bridge besides, in u of road; u of bank a road leaves beside water, and u it keeps from other roads. */
+  const BEFORE = 20, WET = 5, BRIDGE = 24, BANK = 7, ROADS = 13, known = new Map(), wetCell = (x, y) => { const k = `${x.toFixed(1)},${y.toFixed(1)}`; if (!known.has(k)) known.set(k, wetAt(x, y)); return known.get(k); };
+  for (const e of edges) for (let i = 0; i < e.pts.length; i++) {
+    if (!wetAt(...e.pts[i])) continue;
+    let j = i; while (j < e.pts.length - 1 && [1, 2, 3].some((k) => e.pts[j + k] && wetAt(...e.pts[j + k]))) j++;
+    const last = e.pts.length - 1, a = Math.max(0, i - BEFORE), b = Math.min(last, j + BEFORE), to = e.pts[b], others = edges.filter((o) => o !== e).flatMap((o) => o.pts).filter((q) => dist(q, e.pts[i]) < 160);
+    // (near its own ends it may lie as close to the other roads there as it likes)
+    const crowded = (p) => { const room = Math.min(ROADS, 0.7 * Math.min(dist(p, e.pts[0]), dist(p, e.pts[last]))); return others.some((q) => dist(p, q) < room); };
+    const bank = (x, y) => [[BANK, 0], [-BANK, 0], [0, BANK], [0, -BANK]].some(([c, d]) => wetCell(x + c, y + d));
+    const way = cheapest({ from: e.pts[a], done: (x, y) => dist(to, [x, y]) < 1.5, cost: (x, y) => (wetCell(x, y) ? WET : bank(x, y) ? 1.5 : 1) + (crowded([x, y]) ? 9 : 0), enter: (p, q) => (!wetCell(...p) && wetCell(...q) ? BRIDGE : 0) });
+    const wets = (pts) => pts.filter((p) => wetAt(...p)).length;
+    if (way) {
+      const from = Math.max(0, a - 5), end = Math.min(last, b + 5), part = evenly(smooth([...e.pts.slice(from, a), ...way.slice(0, -1), ...e.pts.slice(b, end + 1)], 10), 2), longer = part.length - 1 - (end - from);
+      // (a track's camp stands half way along it, on ground already found for it)
+      if (wets(part) <= wets(e.pts.slice(from, end + 1)) * 0.75 && (!e.track || (Math.abs(longer) < 7 && (b < last / 2 - 24 || a > last / 2 + 24)))) { e.pts = [...e.pts.slice(0, from), ...part, ...e.pts.slice(end + 1)]; j = from + part.length - 1 - 5; }
+    }
+    i = Math.max(i, j);
   }
-  i = j;
 }
 
 // ---- how high everything lies: the land, smoothed and cut into shelves; each road climbs from shelf to shelf over a stretch of its own
@@ -207,8 +228,8 @@ for (const e of edges) {
   }
   if (level !== e.b.level) throw new Error(`a road ends ${e.b.level - level} shelves off`);
   // each ramp and each bridge lies along x or y, whichever the road is nearer to there; the road bends to meet it
-  const straight = (i, half) => {
-    const a = e.pts[Math.max(0, i - half)], b = e.pts[Math.min(last, i + half)], c = e.pts[i], alongX = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]), s = Math.sign(alongX ? b[0] - a[0] : b[1] - a[1]) || 1, x = snap(c[0]), y = snap(c[1]);
+  const straight = (i, half, across) => {
+    const a = e.pts[Math.max(0, i - half)], b = e.pts[Math.min(last, i + half)], c = e.pts[i], alongX = across ?? Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]), s = Math.sign(alongX ? b[0] - a[0] : b[1] - a[1]) || 1, x = snap(c[0]), y = snap(c[1]);
     for (let k = -half - 10; k <= half + 10; k++) {
       const q = e.pts[i + k];
       if (!q || i + k === 0 || i + k === last) continue;
@@ -217,15 +238,17 @@ for (const e of edges) {
     }
     return { alongX, s, x, y };
   };
+  /** Which way a bridge goes over the water here, if one way is clearly the shorter: true along x. */
+  const over = (p) => { const run = (dx, dy) => { let u = 0; while (u < 40 && wetAt(p[0] + dx * u, p[1] + dy * u)) u++; return u; }, x = run(1, 0) + run(-1, 0), y = run(0, 1) + run(0, -1); return x < y * 0.7 ? true : y < x * 0.7 ? false : undefined; };
   for (const r of e.ramps) { [r.x, r.y] = e.pts[r.i]; ramps.push(r); }
-  for (let i = 0; i <= last; i++) if (wet[i]) { let j = i; while (j < last && (wet[j + 1] || wet[j + 2] || wet[j + 3])) j++; const mid = (i + j) >> 1, half = Math.ceil((j - i) / 2) + 3; decks.push({ e, i: mid, half, ...straight(mid, half) }); i = j; }
+  for (let i = 0; i <= last; i++) if (wet[i]) { let j = i; while (j < last && (wet[j + 1] || wet[j + 2] || wet[j + 3])) j++; const mid = (i + j) >> 1, half = Math.ceil((j - i) / 2) + 3; decks.push({ e, i: mid, half, ...straight(mid, half, over(e.pts[mid])) }); i = j; }
   e.level = e.pts.map((_, i) => { let v = e.a.level; for (const r of e.ramps) if (i > r.i) v = r.to; return v; });
   // (how high the road really lies, in shelves: each climb is spread over its own stretch)
   e.lie = e.level.map((_, i) => { let v = e.a.level; for (const r of e.ramps) { const t = clamp(((i - r.i) * 2) / LEN + 0.5, 0, 1); v += (r.to - r.from) * t * t * (3 - 2 * t); } return v; });
 }
 
-/** u from a bridge's middle to where the water ends, to either side. */
-for (const d of decks) { d.far = 0; for (let u = 0; u <= d.half * 2 + 4; u++) for (const q of [1, -1]) for (const v of [-4, -2, 0, 2, 4]) if (wetAt(...(d.alongX ? [d.x + u * q, d.y + v] : [d.x + v, d.y + u * q]))) d.far = u; d.far = snap(d.far + 1); }
+/** u from a bridge's middle to where the water under it ends, to either side. */
+for (const d of decks) { d.far = 0; for (const q of [1, -1]) for (let u = 0, dry = 0; u <= d.half * 2 + 4 && dry < 4; u++) { const wet = [-4, -2, 0, 2, 4].some((v) => wetAt(...(d.alongX ? [d.x + u * q, d.y + v] : [d.x + v, d.y + u * q]))); dry = wet ? 0 : dry + 1; if (wet) d.far = Math.max(d.far, u); } d.far = snap(d.far + 1); }
 /** In the green country every second bridge of the roads is of stone, the longest first; the others, and all on tracks, are planks. (The stone is drawn by the client's kit-bridge.ts, by the floor's name.) */
 if (!dressed) decks.filter((d) => !d.e.track && !d.e.out).sort((a, b) => b.far - a.far).forEach((d, i) => { d.stone = i % 2 === 0; });
 
@@ -577,7 +600,7 @@ const beside = (s, d, o) => { const on = s.e.pts, i = clamp(s.i + Math.round(d /
   const e = edges.find((q) => q.a === start);
   [0, 1, 2, 3].forEach((q) => { const i = 5 + (q >> 1), [ux, uy] = dir(i, e.pts), o = q % 2 ? 0.9 : -0.9; mark(`start-${q}`, e.pts[i][0] - uy * o, e.pts[i][1] + ux * o, 0.5); });
 }
-edges.filter((e) => e.out).forEach((e, n) => { const i = OUT.off / 2, [ux, uy] = dir(i, e.pts), [x, y] = e.pts[i]; mark(`onward-${n}`, x, y, 5); mark(`before-onward-${n}`, ...e.pts[i - 9]); for (const o of [5, -5, 6.5, -6.5]) if (put('dress.signpost', e.pts[i - 5][0] - uy * o, e.pts[i - 5][1] + ux * o, 0.8, { keep: 1 })) break; });
+edges.filter((e) => e.out).forEach((e, n) => { const i = OUT.off / 2, [ux, uy] = dir(i, e.pts), [x, y] = e.pts[i]; mark(`onward-${n}`, x, y, 5); mark(`before-onward-${n}`, ...e.pts[i - 9]); for (const o of [5, -5, 6.5, -6.5]) if (put('dress.signpost', e.pts[i - 5][0] - uy * o, e.pts[i - 5][1] + ux * o, 0.8, { keep: 1, turn: armsAlong([Math.atan2(uy, ux), Math.atan2(-uy, -ux)]) })) break; });
 // the log rails of each bridge, or its low walls, along the edges of its deck and a step on to the bank at both ends
 const RAIL = 4.7;
 decks.forEach((d, n) => {
@@ -614,11 +637,25 @@ for (const [what, of] of [['road', edges.filter((e) => !e.track)], ['lane', edge
 const worn = [], trodden = (pts, w, what = 'trodden ground') => worn.push([pts, w, what]);
 // ---- off the roads: a clearing's worth of something to find in every part of the open country
 const glades = [];
+/** A footpath's: u it needs to either side, u kept free there of what is laid later, the longest one anybody treads (u), and the dearest walk by which a clearing counts as one the party can get to at all. */
+const FOOT = { room: 1, verge: 1.5, most: 80, reach: 220 };
 for (const { x, y } of clearings) {
   const k = id(...cell(x, y));
   if (glades.length === GLADE.most || !even(x, y, GLADE.r, false, 1.1) || !clear(x, y, GLADE.r)) continue;
   const e = edges[roadE[k]], on = roadD[k] < 1e8 ? e.pts[roadI[k]] : null, d = on ? dist(on, [x, y]) : 0;
   glades.push({ id: 'glade', r: GLADE.r, level: level[k], x, y, on: on ?? [x, y + 20], nx: on ? (x - on[0]) / d : 0, ny: on ? (y - on[1]) / d : -1 });
+}
+// (the way there that whoever found it first has trodden: from the nearest road one can walk from, round whatever stands between. Nothing grows or is set on it later. One too far from any road has none, and one nobody can get to isn't a clearing.)
+// (it leaves the ways that go on: not where the party came in, nor the last of a road that leaves the land, which would seem to turn into it)
+const trod = grid();
+for (const e of edges) trod.push(...(e.out ? e.pts.slice(0, OUT.off / 2 - 6) : e.a === start ? e.pts.slice(12) : e.pts));
+for (const g of [...glades]) {
+  const on = (x, y) => id(...cell(x, y)), sway = Terrain.mulberry(Terrain.hashSeed(`${seed}/path/${Math.round(g.x)}/${Math.round(g.y)}`)), a = sway() * 7, b = sway() * 7;
+  const open = (x, y) => { const k = on(x, y); return inner(k) && walk[k] && !'WDM'.includes(kind[k]) && !inSpot(x, y, 2) && !glades.some((o) => o !== g && dist([o.x, o.y], [x, y]) < o.r + 3) && (dist([g.x, g.y], [x, y]) < g.r || clear(x, y, FOOT.room)); };
+  const way = cheapest({ from: [g.x, g.y], most: FOOT.reach, done: (x, y) => nearest(trod, x, y) < 2, enter: (p, q) => (joined(on(...p), on(...q)) ? 0 : Infinity), cost: (x, y) => (open(x, y) ? 1.3 + 0.3 * Math.sin(x * 0.23 + a) + 0.3 * Math.sin(y * 0.19 + b) + (sided[on(x, y)] ? 1 : 0) : Infinity) });
+  if (!way) { glades.splice(glades.indexOf(g), 1); continue; }
+  g.path = length(way) < FOOT.most ? smooth(way.reverse(), 2).filter((p) => dist(p, [g.x, g.y]) > g.r - 1) : [];
+  for (const [x, y] of g.path) if (dist([g.x, g.y], [x, y]) > g.r + FOOT.verge) taken.push([x, y, FOOT.verge]);
 }
 glades.sort((a, b) => dist([a.x, a.y], at2(start)) - dist([b.x, b.y], at2(start)));
 // (whose way of building the villages have: dealt from the ones that suit this land)
@@ -642,7 +679,7 @@ const { old: oldTrees, find: woodFind } = !wood ? { old: 0 } : layOldWood({
 const amongOld = (x, y) => { if (!wood) return false; for (let i = wood.a; i <= wood.b; i += 2) if (dist(wood.e.pts[i], [x, y]) < 30) return true; return false; };
 
 layRoadside({
-  roads: edges.filter((e) => !e.track && !e.out).map((e) => e.pts), villages: hubs, watched: decks.filter((d) => !d.e.track && !d.e.out).sort((a, b) => b.far - a.far),
+  roads: edges.filter((e) => !e.track && !e.out).map((e) => e.pts), out: edges.filter((e) => e.out).map((e) => e.pts), villages: hubs, watched: decks.filter((d) => !d.e.track && !d.e.out).sort((a, b) => b.far - a.far),
   forks: nodes.filter((o) => !village.has(o.place) && ends(o).filter((e) => !e.track).length > 2).map(at2), free: (x, y, r) => !inSpot(x, y, r + 2) && !amongOld(x, y), dir, put, trodden,
 });
 // what the trouble leaves lying by the roads: often close to where it comes from, less and less further off, and never where it doesn't reach

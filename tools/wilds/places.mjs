@@ -4,6 +4,7 @@
  * come from the low side), o u up the screen from the road. One on the track is laid round its middle.
  */
 import { dist } from './route.mjs';
+import { cheapest, smooth } from './ways.mjs';
 import { layVillage } from './village.mjs';
 
 const TURN = 2 * Math.PI;
@@ -224,7 +225,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       each('hut', [[-1.2, 5.6], [1.4, 5.6], [6, 5.4], [-6, 5.4], [0, 9]], 0.8); each('hut-at', [[0, 3.4]], 0);
       each('hut-grave', [[-9, 7], [9, 7], [-5, 10.4], [5, 10.4], [-11, 3], [11, 3]], 0.6);
       each('hut-folk', [[-1.6, 5.4], [1.6, 5.4]], 0.7);
-      trodden([yard(0, 4), yard(0, 8), beside(s, 0, 3)], 5);
+      trodden([yard(0, 4), yard(0, 7), beside(s, 0, 7.4), beside(s, 0, 3)], 5); // (through the gap in the wall)
       for (const [piece, x, y, r] of [['barrel', -5.4, 3, 0.8], ['straw-bales', 6.8, 2.2, 1.1], ['cart', 7.4, -1.4, 1.4]]) put(`dress.${piece}`, ...yard(x, y), r, { keep: -9 });
       wall(s, [-15, 5], [-10, 4.8], [-4.6, 5]); wall(s, [4.6, 5], [9, 4.8], [15, 5.2]);
     },
@@ -375,11 +376,15 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       [[0.06, 4.4], [0.44, 4.4], [0.25, 4.6]].forEach(([a, d], n) => mark(`barrow-${n + 1}`, ...ring(s, a * 2 * Math.PI, d), 0.8));
       round(s, 'barrow-grave', [[0.14, 7], [0.36, 7], [0.6, 7.2], [0.9, 7.2], [0, 7.4], [0.5, 7.4]], 0.6);
       // the ring, with stumps to the south, where whole stones would hide the ground from the camera; and what it stands round
-      put('dress.stone-doorway', ...ring(s, -Math.PI / 2, 10.4), 2.4, { keep: -1, turn: 'S', name: 'the doorway of the old ring' });
-      for (let n = 0; n < 11; n++) { const a = (n / 11) * 2 * Math.PI + 0.2; put('dress.standing-stone', ...ring(s, a, 10.4), 0.9, { scale: Math.sin(a) > 0.8 ? 0.7 : 1.5 + (n % 3) * 0.2, turn: facing(a + Math.PI), keep: -1, name: 'a stone of the old ring' }); }
-      kerb([...Array(11).keys()].map((n) => (n / 11) * TURN + 0.2), 10.4, ['stub', 'wedge', 'stub', 'circle'], (piece, x, y, r, more) => { const a = Math.atan2(y, x); if (Math.cos(a + Math.PI / 2) < 0.9 && gates.every((g) => Math.cos(a - g) < 0.9)) put(piece, s.x + x, s.y + y, 0.7, { keep: -1, ...more }); }); // (not across its doorway, nor where the track comes in)
+      // (the track comes in between two tall ones on either side; the doorway is too narrow for a wizard to pass, so it stands up the screen where the track doesn't come in)
+      const door = [0, 0.4, -0.4, 0.8, -0.8].map((a) => a - Math.PI / 2).find((a) => gates.every((g) => Math.cos(a - g) < Math.cos(0.8)));
+      if (door !== undefined) put('dress.stone-doorway', ...ring(s, door, 10.4), 2.4, { keep: -1, turn: 'S', name: 'the doorway of the old ring' });
+      const entry = (a) => gates.some((g) => Math.cos(a - g) > Math.cos(0.7));
+      for (const g of gates) for (const q of [-0.42, 0.42]) put('dress.standing-stone', ...ring(s, g + q, 10.8), 0.9, { scale: 1.8, turn: facing(g + q + Math.PI), keep: -1, name: 'a stone of the ring, by the way in' });
+      for (let n = 0; n < 11; n++) { const a = (n / 11) * 2 * Math.PI + 0.2; if (!entry(a)) put('dress.standing-stone', ...ring(s, a, 10.4), 0.9, { scale: Math.sin(a) > 0.8 ? 0.7 : 1.5 + (n % 3) * 0.2, turn: facing(a + Math.PI), keep: -1, name: 'a stone of the old ring' }); }
+      kerb([...Array(11).keys()].map((n) => (n / 11) * TURN + 0.2), 10.4, ['stub', 'wedge', 'stub', 'circle'], (piece, x, y, r, more) => { const a = Math.atan2(y, x); if ((door === undefined || Math.cos(a - door) < 0.9) && gates.every((g) => Math.cos(a - g) < 0.9)) put(piece, s.x + x, s.y + y, 0.7, { keep: -1, ...more }); }); // (not across its doorway, nor where the track comes in)
       put('dress.stone-tomb', s.x, s.y, 1.7, { keep: -1, turn: 'S', name: 'the tomb in the middle' });
-      for (const a of [-2.1, -1.04]) put('dress.green-lamp', ...ring(s, a, 6), 0.7, { keep: -1, turn: 'S' });
+      for (const a of gates.map((g) => (Math.sin(g + 0.42) < Math.sin(g - 0.42) ? g + 0.42 : g - 0.42))) put('dress.green-lamp', ...ring(s, a, 12.6), 0.7, { keep: -1, turn: 'S' });
       trodden([ring(s, 0, 2), ring(s, Math.PI, 2)], 13);
       for (const [a, d] of [[0.14, 7], [0.36, 7], [0.6, 7.2], [0.9, 7.2]]) put('dress.earth-heap-small', ...ring(s, (a + 0.045) * 2 * Math.PI, d + 0.6), 0.6, { scale: 0.6 });
     },
@@ -543,8 +548,17 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     const find = n === sells ? 'merchant' : left.splice(Math.floor(dice() * left.length), 1)[0];
     mark(`glade-${n}`, g.x, g.y + 5);
     // (the path to it, trodden by whoever else has found it)
-    objects.push({ id: `glade-path-${n}`, kind: 'wear', name: 'a path into the wood', w: 1.6, pts: [0, 5, 10, 15, 20].map((d, q) => at(g.on[0] + g.nx * d + Math.sin(q * 1.7 + n) * (q ? 0.9 : 0), g.on[1] + g.ny * d)) });
+    const path = (pts) => { if (pts.length > 1) objects.push({ id: `glade-path-${n}`, kind: 'wear', name: 'a path into the wood', w: 1.6, pts: pts.map((p) => at(...p)) }); };
+    if (!g.path) path([0, 5, 10, 15, 20].map((d, q) => [g.on[0] + g.nx * d + Math.sin(q * 1.7 + n) * (q ? 0.9 : 0), g.on[1] + g.ny * d]));
     (find === 'merchant' ? merchant : FINDS[find])((piece, x, y, r = 1, { front, ...more } = {}) => { if (!put(piece, g.x + x, g.y + y, r, { keep: -99, level: 1.6, ...(front ? { turn: front } : {}), ...more }) && !piece.startsWith('setpiece.')) throw new Error(`no room for ${piece} at the ${find}`); }, g);
+    if (g.path?.length) {
+      // (its last stretch goes in among what lies there, as near the middle as there is room to stand)
+      const mid = [g.x, g.y], from = g.path.at(-1), cost = (x, y) => (dist([x, y], from) < 3 || (dist([x, y], mid) < g.r + 1 && clear(x, y, 0.4)) ? 1 : Infinity); // (the path's own ground is taken, by itself)
+      const far = dist(from, mid), straight = Array.from({ length: Math.max(1, Math.round(far) - 2) }, (_, q) => [from[0] + ((mid[0] - from[0]) * q) / far, from[1] + ((mid[1] - from[1]) * q) / far]);
+      let inside = straight.every((p) => cost(...p) === 1) ? straight : null;
+      for (const near of [3, 5, 7, 9]) inside ??= cheapest({ from, step: 1, most: 40, done: (x, y) => dist([x, y], mid) < near, cost });
+      path([...g.path, ...smooth((inside ?? []).slice(1), 4).filter((_, q, all) => q % 2 || q === all.length - 1)]);
+    }
     say.push(find);
   });
   hubs.forEach(theEnd);

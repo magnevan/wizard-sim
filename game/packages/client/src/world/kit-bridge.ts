@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { landName } from './land-look';
+import { still } from './relief-map';
 
 /** Where the waterline lies down the picture; an arch's width to its height as built; how far the wall stands out of the floor's plain side at its top and at its foot (u): it leans, as old bridges do, so the game's camera sees more of it; and how far the strip under the water goes and how deep it lies (u). */
 export const ARCH = { wide: 4, wet: 0.957, out: 0.03, foot: 0.75, sill: 3, deep: 1.1 };
@@ -51,6 +52,10 @@ export function archWall(of: readonly Span[], top: number): THREE.BufferGeometry
 
 let wallMat: THREE.MeshStandardMaterial | null = null;
 /** The wall's material, from its sheet. */
-export function archMat(sheet: THREE.Texture): THREE.MeshStandardMaterial {
+function archMat(sheet: THREE.Texture): THREE.MeshStandardMaterial {
   return (wallMat ??= new THREE.MeshStandardMaterial({ map: sheet, roughness: 0.92 }));
+}
+/** The wall as it stands in the land: still, since a bridge's deck lies level and the wall's foot belongs under the water. */
+export function bridgeWall(g: THREE.BufferGeometry, sheet: THREE.Texture): THREE.Mesh {
+  const m = new THREE.Mesh(g, archMat(sheet)); m.receiveShadow = true; m.name = 'bridge-wall'; m.raycast = () => undefined; return still(m);
 }

@@ -42,3 +42,5 @@ export function nearAt(x: number, z: number): number {
 }
 /** How far (u) something laid on the drawn ground at (x, z) is held off it so that the two never cross: nothing where it lies level round about (paving, a building's foot). why: code/2026-12-27-foot-shade-on-bent-ground */
 export const clearOf = (x: number, z: number): number => (R ? (nearAt(x, z) === 2 ? SLACK_ROAD + OWN : SLACK) * Math.min(1, 20 * Math.max(Math.abs(reliefAt(x, z)), Math.abs(reliefAt(x + 1, z)), Math.abs(reliefAt(x - 1, z)), Math.abs(reliefAt(x, z + 1)), Math.abs(reliefAt(x, z - 1)))) : 0);
+/** Leave a piece where it is when the land is bent (relief.ts): water, and what stands in it. Where only dry corners are near, as under a bridge or behind a bank, it was lifted to the ground's height and lay there as a sheet. */
+export function still<T extends { traverse(f: (o: { userData: Record<string, unknown> }) => void): void }>(o: T): T { o.traverse((c) => { c.userData.still = true; }); return o; }

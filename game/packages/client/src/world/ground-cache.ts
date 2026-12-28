@@ -100,8 +100,6 @@ export class GroundCache {
   private fresh = true;
   /** Tiles baked in the last update (for the stats line). */
   baked = 0;
-  /** Tiles baked since the page opened. */
-  total = 0;
 
   constructor() {
     this.cam.layers.set(BAKE_LAYER);
@@ -189,7 +187,7 @@ export class GroundCache {
     CACHE_U.grBkTex.value = rt.texture;
     rt.scissorTest = false;
     this.sync();
-    this.baked = n; this.total += n;
+    this.baked = n;
     restore();
     renderer.setClearColor(cc, ca);
     renderer.setRenderTarget(prevTarget);

@@ -111,7 +111,6 @@ import { Spells3D } from './spells3d';
 import { lightsOf, setGrade } from './fx/stage';
 import { Hud3D } from './hud3d';
 import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
-import { msChanges } from '../world/mapsynth';
 import { lastInfusionTakes } from '../audio/recipes';
 import { prof } from '../profiler';
 import { loadLines, loadTiming } from '../load-timing';
@@ -1116,13 +1115,10 @@ export class View3D implements GameView {
     }
   }
 
-  /** The ground trial's look the cache was baked with (world/mapsynth.ts). */
-  private msSeen = 0;
   /** Bake what the ground cache lacks round the view: the ground at rest, so no sheen, no tufts leaning, nobody parting the grass. */
   bakeGround(): void {
     if (this.held) return;   // (the first bake waits for the warm-up, which compiles the floors side by side)
     this.ground.enabled = optOn('groundbake');
-    if (this.msSeen !== msChanges) { this.msSeen = msChanges; this.ground.invalidate(); }
     GROUND_U.grTuftWind.value = this.ground.enabled ? 0 : 1;
     const t = this.camera.target;
     this.ground.update(this.renderer, this.scene, t.x, t.z, this.camera.span(), () => {

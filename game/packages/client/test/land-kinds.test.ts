@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error a script without types
 import { dressLand, landOf, LANDS } from '../../../../tools/wilds/lands.mjs';
 import * as THREE from 'three';
+import { kitArtFor } from '../src/view3d/kit-art-for';
 import { inLandRock, landName, landScarps, setLand } from '../src/world/land-look';
 
 const at = (p: string) => fileURLToPath(new URL(`../../../../${p}`, import.meta.url));
@@ -39,6 +40,15 @@ describe('kinds of land', () => {
     expect(narrow('dress.crag') + narrow('dress.outcrop')).toBe(0);
     expect(narrow('dress.lawn-stone')).toBeGreaterThan(40);
     expect(count(() => false)('dress.lawn-stone')).toBe(0);
+  });
+});
+
+describe("the old wood's ground", () => {
+  const art = (p: string, land?: string) => kitArtFor({ floors: [{ mat: 'meadow' }], instances: [{ p }], land } as never, {}, () => true).textures;
+  it('is loaded with the giant trees, and nowhere else', () => {
+    expect(art('setpiece.tree-old')).toContain('land-wood');
+    expect(art('setpiece.tree-oak')).not.toContain('land-wood');
+    expect(art('setpiece.tree-old', 'chalk')).not.toContain('land-wood');
   });
 });
 

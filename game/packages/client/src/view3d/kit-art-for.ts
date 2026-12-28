@@ -9,6 +9,7 @@
  */
 import type { KitData, KitPiece } from '../world/kit-render';
 import { STONE_STYLES } from '../world/stone-styles';
+import { oldWood } from '../world/wood-ground';
 import { woodTree } from '../world/wood-trees';
 
 export interface KitArt { models: string[]; textures: string[]; files: string[] }
@@ -32,6 +33,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   // open country (kit-ground.ts grCountry): the earth of its steps (kit-meadow-bank.ts) and its bridges' boards (kit-planks.ts)
   if (country) for (const t of ['bank-earth', 'deck-weathered']) textures.add(t);
   if (green) for (const t of ['rocks-river', 'river-gravel', 'rocks-wood']) textures.add(t);   // its loose stones, and what its cliffs are made of (world/kit-rocks.ts)
+  if (!data.land && oldWood(data.instances)) textures.add('land-wood');   // its leaves and stones (world/wood-ground.ts)
   if (!data.land && data.floors.some((f) => (f as { id?: string }).id?.startsWith('t-stone-bridge'))) for (const t of ['bridge-side', 'country-paving']) textures.add(t);   // a stone bridge (world/kit-bridge.ts)
   // a fight ground is drawn from the sand's tile, with tufts creeping in at its margins (kit-ground.ts groundArena)
   if (data.floors.some((f) => f.mat === 'arena')) for (const t of ['sand', 'foliage-tufts']) textures.add(t);

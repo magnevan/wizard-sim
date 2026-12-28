@@ -10,7 +10,7 @@
 
 - **Main colour:** deep blue-green shade over a floor of moss and rust-brown leaves. The shade is clear, never black: everybody in it stands out at a glance.
 - **Trees** are as wide as a cart, and their crowns are out of the picture. Their roots close round boulders, lift the paving and go down into dark earth, with moss, leaves and mushrooms along them. The wood reads from trunks, roots, shade and floor.
-- **Underfoot:** small leaves in drifts against roots, stones and logs, moss, bare earth where people walk. Not a lawn, and no flowers scattered evenly.
+- **Underfoot:** small leaves in drifts against roots, stones and logs, moss, bare earth where people walk. Not a lawn, and no flowers scattered evenly. In the game since 2026-12-28 ([decision](../decisions/design/2026-12-28-leaves-on-the-wood-floor.md)).
 - **Ferns** taller than a wizard stand at the edges.
 - **Light** falls in a few broad warm pools. They mark where to look and where to go.
 

@@ -94,7 +94,7 @@ vec4 ydSetts(vec2 p, vec4 w, float mid) {
   c *= mix(1.6, 1.0, smoothstep(0.03, 0.1, e)) * mix(0.35, 1.0, smoothstep(0.0, 0.045, e));   // (a worn light edge over a dark joint)
   float crack = abs(lwN(p * 2.6 + id * 7.0) - 0.5); if (lwH(id + 93.0) < 0.22) c *= mix(0.4, 1.0, smoothstep(0.0, 0.03, crack));
   float mud = smoothstep(0.62, 0.8, lwN(p * 0.8 + 21.0) * 0.6 + lwN(p * 3.1 + 4.0) * 0.4 + 0.1 * (1.0 - wheel));
-  return vec4(mix(vec3(0.022, 0.016, 0.012), c, on), wheel * mix(0.75, 1.0 - 0.6 * mud, on));   // (dark earth in the joints)
+  return vec4(mix(vec3(0.022, 0.016, 0.012), c, on), wheel * mix(0.75 * smoothstep(0.25, 0.7, k), 1.0 - 0.6 * mud, on));   // (dark earth in the joints)
 }
 vec3 yardGround(vec3 c, vec2 p, vec4 yd, vec4 five, float bare, float rut, float dn, float bend) {
   float mid = ydMid(yd), line = ydRut(mid, rut, p) * bare, fray = lwN(p * 1.7 + 12.0) * 0.6 + lwN(p * 5.1 + 2.0) * 0.4, straw = five.r;

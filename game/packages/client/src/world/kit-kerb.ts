@@ -1,14 +1,14 @@
 /**
- * Kerb stones a step out from the walls of a dark town's houses, round their corners, with grass in the gutter between:
+ * Kerb stones a step out from the walls of a dark town's houses, round their corners, with a gutter between:
  * where they lie, and nothing else (kit-render.ts cuts each from the mountain's rock). Old, so some are gone, some have
- * sunk and none lies quite in line, and they leave the door and every trodden way open. Only to look at.
+ * sunk and none lies quite in line, and they leave the doors open. Only to look at.
  * why: design/2026-12-28-the-dark-towns-street
  */
 type P = readonly number[];
 /** One stone: its middle (u), how it is turned (rad, along the wall), its half length and half width, and how far it stands out of the ground (u). */
 export interface Kerb { x: number; y: number; turn: number; long: number; wide: number; up: number; seed: number }
-/** u: from the wall to the stones' middle, a stone's least and most length, its width and height over the grass, the gap between two, and how far to each side of a door none lies. */
-export const KERB = { out: 0.95, long: [0.62, 1.05], wide: 0.46, up: 0.2, gap: 0.05, door: 1.5 };
+/** u: from the wall to the stones' middle, a stone's least and most length, its width and height over the grass, the gap between two, and how near a door none lies. */
+export const KERB = { out: 0.95, long: [0.62, 1.05], wide: 0.46, up: 0.2, gap: 0.05, door: 1.6 };
 
 const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const off = (x: number, y: number, a: P, b: P): number => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); };
@@ -27,9 +27,9 @@ function round(pl: readonly P[], out: number): [number, number][] {
   return line;
 }
 
-/** The kerb of one house: its volumes' outlines on the ground, its door's wall if it has one, and whether the ground at a point is free for a stone. */
-export function kerbs(polys: readonly (readonly P[])[], front: readonly [P, P] | undefined, free: (x: number, y: number) => boolean): Kerb[] {
-  const all: Kerb[] = [], door = front && [(front[0][0] + front[1][0]) / 2, (front[0][1] + front[1][1]) / 2];
+/** The kerb of one house: its volumes' outlines on the ground, the stretches of wall its doors stand in (others' do no harm), and whether the ground at a point is free for a stone. */
+export function kerbs(polys: readonly (readonly P[])[], doors: readonly (readonly P[])[], free: (x: number, y: number) => boolean): Kerb[] {
+  const all: Kerb[] = [];
   for (const [w, pl] of polys.entries()) {
     const line = round(pl, KERB.out);
     let i = 0, into = 0;
@@ -45,7 +45,7 @@ export function kerbs(polys: readonly (readonly P[])[], front: readonly [P, P] |
       a = on(KERB.gap);
       // (gone in runs of two or three, seldom one by itself; none before the door, against another part of the house or on ground that isn't free)
       if (0.62 * hash(Math.floor(n / 3) + pl[0][0], pl[0][1] + 11) + 0.38 * h(2) > 0.78) continue;
-      if (door && Math.hypot(x - door[0], y - door[1]) < KERB.door + KERB.out * 0.6) continue;
+      if (doors.some(([p, q]) => off(x, y, p, q) < KERB.door)) continue;
       if (polys.some((o, k) => k !== w && (within(x, y, o) || o.some((c, m) => off(x, y, c, o[(m + 1) % o.length]) < KERB.out * 0.8)))) continue;
       const nx = -Math.sin(wall), ny = Math.cos(wall), slip = (h(3) - 0.5) * 0.12;
       if (![[x, y], [x + nx * 0.25, y + ny * 0.25], [x - nx * 0.25, y - ny * 0.25]].every(([u, v]) => free(u, v))) continue;

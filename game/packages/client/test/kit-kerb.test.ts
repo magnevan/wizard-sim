@@ -9,15 +9,15 @@ const inside = (x: number, y: number): boolean => x > 0 && x < 10 && y > 0 && y 
 describe('a kerb round a house', () => {
   it('goes round it a step out, whichever way its outline runs, with a stone gone here and there', () => {
     for (const pl of [square, [...square].reverse()]) {
-      const k = kerbs([pl], undefined, () => true);
+      const k = kerbs([pl], [], () => true);
       expect(k.length).toBeGreaterThan(20); expect(k.length).toBeLessThan(44 / KERB.long[0]);
       for (const { x, y } of k) { expect(inside(x, y)).toBe(false); expect(Math.abs(off(x, y, pl) - KERB.out)).toBeLessThan(0.2); }
     }
   });
-  it('follows an inner corner without coming near the wall', () => { for (const { x, y } of kerbs([L], undefined, () => true)) expect(off(x, y, L)).toBeGreaterThan(KERB.out - 0.2); });
-  it('leaves the door open, and ground that is not free', () => {
-    const k = kerbs([square], [square[2], square[3]], (x) => x > 0);
-    expect(k.some(({ x, y }) => Math.hypot(x - 5, y - 8) < KERB.door)).toBe(false); expect(k.every(({ x }) => x > 0)).toBe(true);
+  it('follows an inner corner without coming near the wall', () => { for (const { x, y } of kerbs([L], [], () => true)) expect(off(x, y, L)).toBeGreaterThan(KERB.out - 0.2); });
+  it('leaves a door open wherever it stands in its wall, and ground that is not free', () => {
+    const k = kerbs([square], [[[8.5, 8], [7, 8]]], (x) => x > 0);
+    expect(k.some(({ x, y }) => y > 8 && x > 6.2 && x < 9.3)).toBe(false); expect(k.every(({ x }) => x > 0)).toBe(true);
   });
-  it('does not run between two parts of one house', () => { expect(kerbs([square, [[10, 0], [16, 0], [16, 8], [10, 8]]], undefined, () => true).some(({ x, y }) => x > 1 && x < 15 && y > 0.5 && y < 7.5)).toBe(false); });
+  it('does not run between two parts of one house', () => { expect(kerbs([square, [[10, 0], [16, 0], [16, 8], [10, 8]]], [], () => true).some(({ x, y }) => x > 1 && x < 15 && y > 0.5 && y < 7.5)).toBe(false); });
 });

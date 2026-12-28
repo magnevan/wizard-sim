@@ -13,6 +13,6 @@ topic: Content pipeline
 
 **Asked once for each stone.** How much is paved is worked out at the middle of the stone a cell lies in (`streetStone`), so where the paving breaks up, whole stones go missing instead of being sliced. It fades to nothing 4.5 u from the road, where the bytes across mean nothing any more; before it did, their blend with the empty cells drew thin slivers of stone in the grass.
 
-**The kerb is cut stone, not paint.** Flat, it would lose the lit edge and the shadow that make it a kerb. `world/kit-kerb.ts` says where the stones lie, from the houses' outlines, and `kit-render.ts` (`townKerbs`) cuts each from the mountain's rock, one mesh for each 48 u. They stand on the ground's level floor, which is safe because the ground isn't bent at a house's foot.
+**The kerb is cut stone, not paint.** Flat, it would lose the lit edge and the shadow that make it a kerb. `world/kit-kerb.ts` says where the stones lie, from the houses' outlines, and `kit-render.ts` (`townKerbs`) cuts each from the mountain's rock, one mesh for each 48 u. The ground's bends (`relief.ts`) carry them along like everything else that lies on it. The doors come from the placed houses (`kit-contact.ts` `groundPlan`): only a tower's stands in the middle of its wall.
 
 **Limits.** 24 u has to be a whole number of stones, or a cut one shows at each turn. The stones follow the road that is nearest, so where two roads meet inside a town their courses meet at a seam.

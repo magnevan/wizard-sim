@@ -5,7 +5,7 @@ export const ROUND_1: Round = {
   made: '2026-12-28', by: 'Claude',
   fights: [
     {
-      id: 'two-stones', name: 'Two stones on the field', start: [0, 5],
+      id: 'two-stones', name: 'Two stones on the field', start: [0, 7],
       rocks: [[-5, 1.5, -1.5, 1.5], [2, 1.5, 5.5, 1.5]],
       groups: [
         { who: [['archer', -10, -8], ['archer', -5, -10], ['archer', 0, -11], ['archer', 5, -10], ['archer', 10, -8], ['goblin', -2, -6], ['goblin', 2, -6]] },
@@ -26,20 +26,20 @@ export const ROUND_1: Round = {
       guess: { looks: 3, hard: 2, fun: 3, choice: 'Fight the brute while somebody keeps mending him, or go round the rock for the one who does it.', why: 'Meant to be hard, but a careful script won every time for a fifth of a health bar. It took a minute, so it may drag.' },
     },
     {
-      id: 'far-drum', name: 'A drum across the field', start: [-16, 8],
-      groups: [{ who: [['war drum', 18, -10], ['goblin', 14, -9], ['goblin', 16, -7], ['goblin', -6, 0], ['goblin', -5, 2], ['goblin', -4, 4], ['goblin', -7, -2], ['wheel bearer', -2, 2], ['archer', 2, -1], ['archer', 3, 4]] }],
-      guess: { looks: 2, hard: 2, fun: 4, choice: 'Run through them to silence the drum, or fight where you are and take on whoever it calls.', why: 'Both careful scripts won every time for about half a health bar. The fun is a guess: it has a goal other than the nearest enemy.' },
+      id: 'far-drum', name: 'A drum across the field', start: [-10, 6],
+      groups: [{ who: [['war drum', 10, -9], ['goblin', 7, -8], ['goblin', 8.5, -6], ['goblin', -2, -1], ['goblin', -1, 1], ['goblin', 0, 3], ['goblin', -3, -3], ['wheel bearer', 2, 1], ['archer', 6, -2], ['archer', 7, 3]] }],
+      guess: { looks: 2, hard: 3, fun: 4, choice: 'Run through them to silence the drum, or fight where you are and take on whoever it calls.', why: 'The careful script won every time but paid most of a health bar, nearly all of it to the two archers. The fun is a guess: it has a goal other than the nearest enemy.' },
     },
     {
-      id: 'quiet-camp', name: 'They have not seen you', start: [0, 17], sees: 9,
+      id: 'quiet-camp', name: 'They have not seen you', start: [0, 11],
       rocks: [[-9, 1, -5, 3], [5, 3, 9, 1]],
       groups: [
-        { who: [['archer', -6, -4], ['archer', -5, -3.4], ['archer', -5.4, -5], ['ballista', 0, -9], ['brute', 6, -4], ['goblin', 3, -1], ['goblin', 4, -2], ['goblin', 4.6, -0.8], ['goblin', 3.4, -2.6]] },
+        { who: [['archer', -6, -4], ['archer', -5, -3.4], ['archer', -5.4, -5], ['ballista', 0, -7], ['brute', 6, -4], ['goblin', 3, -1], ['goblin', 4, -2], ['goblin', 4.6, -0.8], ['goblin', 3.4, -2.6]] },
       ],
-      guess: { looks: 4, hard: 3, fun: 4, choice: 'Which side you come from, and whom your first full set of runes goes to: the bows, the bolt cart or the brute.', why: 'Walking in, the careful script won half its tries. The one that opens on the back row won 7 of 8, and you get to plan as long as you like.' },
+      guess: { looks: 4, hard: 3, fun: 4, choice: 'Which side you come from, and whom your first full set of runes goes to: the bows, the bolt cart or the brute.', why: 'Walking in, the careful script won 6 of 8 and the ones without a ward hardly ever. A player gets to plan as long as they like, which no script does.' },
     },
     {
-      id: 'three-calls', name: 'First they send the small ones', start: [0, 2],
+      id: 'three-calls', name: 'Five goblins', start: [0, 2],
       groups: [
         { who: [['goblin', -3, -9], ['goblin', -1, -10], ['goblin', 1, -10], ['goblin', 3, -9], ['goblin', 0, -8]] },
         { left: 1, at: 14, who: [['goblin', -13, 5], ['goblin', -14, 3], ['goblin', -13, 1], ['goblin', 13, 5], ['goblin', 14, 3], ['goblin', 13, 1], ['archer', -16, 3], ['archer', 16, 3]] },

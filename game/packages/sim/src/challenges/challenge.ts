@@ -39,8 +39,10 @@ export interface Challenge {
   readonly start?: readonly [x: number, y: number];
   /** Rock walls, each a line from one point to the other: they stop feet and shots, and nothing breaks them. A Blink goes past them. */
   readonly rocks?: readonly (readonly [x1: number, y1: number, x2: number, y2: number])[];
-  /** Those of the first group keep their places until a wizard is this near one of them, u, or hurts one. Without it they come at once. */
+  /** Those of the first group keep their places until a wizard is this near one of them, u, or hurts one (default CHALLENGE.near, as on the roads). */
   readonly sees?: number;
+  /** They come at once instead, as at a night's camp: there is no time to make ready. Only where the fight is about that. */
+  readonly sudden?: true;
   readonly groups: readonly Group[];
   readonly guess: Guess;
 }

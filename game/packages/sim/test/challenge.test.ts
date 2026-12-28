@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CHALLENGE, CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, ROUNDS, TERRAIN, T, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
+import { CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, ROUNDS, TERRAIN, T, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
 
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, secs: number): void => { for (let t = 0; t < T(secs); t++) step(w, still); };
@@ -35,6 +35,16 @@ describe('the fights to rate', () => {
     expect(ROUNDS.map((r) => r.made)).toEqual(ROUNDS.map((r) => r.made).sort().reverse());
   });
 
+  it('show all of the first group from where the wizards begin, so it can be judged by its looks', () => {
+    const hidden: string[] = [];
+    // (what the camera holds at 16:9 with the panels up: further up the screen than down)
+    for (const f of CHALLENGES) for (const [who, x, y] of f.groups[0].who) {
+      const [sx, sy] = f.start ?? [0, 0];
+      if (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10) hidden.push(`${f.id}: ${who} at ${x}, ${y}`);
+    }
+    expect(hidden).toEqual([]);
+  });
+
   it('begin with the first group only, and the next comes when few are left or its time is up', () => {
     const w = fight('three-calls'), f = CHALLENGES.find((c) => c.id === 'three-calls')!;
     expect(foes(w)).toHaveLength(f.groups[0].who.length);
@@ -43,6 +53,7 @@ describe('the fights to rate', () => {
     expect(challengeNow(w)!.over).toBeUndefined();
     const late = fight('two-stones');
     late.bodies.hp[0] = late.bodies.maxHp[0] = 1e5;
+    late.bodies.hp[foes(late)[0]] -= 1;
     run(late, 8.8);
     expect(foes(late)).toHaveLength(7);
     run(late, 0.4);
@@ -65,7 +76,7 @@ describe('the fights to rate', () => {
     run(w, 5);
     expect(challengeNow(w)).toMatchObject({ over: 'won', fight: { id: 'two-brutes' } });
     expect(foes(w)).toHaveLength(0);
-    const l = fight('two-brutes');
+    const l = fight('two-brutes'); l.bodies.hp[foes(l)[0]] -= 1;
     for (let t = 0; t < T(30) && !challengeNow(l)!.over; t++) { l.bodies.hp[0] = Math.min(l.bodies.hp[0], 1); step(l, still); }
     expect(challengeNow(l)!.over).toBe('lost');
   });
@@ -76,17 +87,9 @@ describe('the fights to rate', () => {
     expect([challengeNow(w), w.mode.reached!(w), foes(w).length]).toEqual([null, undefined, 0]);
   });
 
-  it('give friends a moment to look: nobody moves until it is up, or a wizard starts it', () => {
-    const w = fight('two-brutes', 2), at = foes(w).map((i) => [w.bodies.x[i], w.bodies.y[i]]);
-    run(w, CHALLENGE.look - 0.2);
-    expect(challengeNow(w)!.comes).toBeGreaterThan(0);
-    foes(w).forEach((i, k) => expect(Math.hypot(w.bodies.x[i] - at[k][0], w.bodies.y[i] - at[k][1])).toBeLessThan(0.3));
-    run(w, 1);
-    expect(challengeNow(w)!.secs).toBeGreaterThan(0.5);
-    expect(challengeNow(w)!.comes).toBeUndefined();
-    const s = fight('two-brutes', 2);
-    run(s, 1); s.bodies.hp[foes(s)[0]] -= 1; run(s, 0.5);
-    expect(challengeNow(s)!.secs).toBeGreaterThan(0);
+  it('come at once only where that is the fight', () => {
+    const early = CHALLENGES.filter((f) => { const w = fight(f.id); run(w, 3); return challengeNow(w)!.secs > 0; }).map((f) => f.id);
+    expect(early).toEqual(CHALLENGES.filter((f) => f.sudden).map((f) => f.id));
   });
 
   it('go on the same from a snapshot, rocks, groups and all', () => {
@@ -94,6 +97,7 @@ describe('the fights to rate', () => {
     run(w, 5);
     const snap = snapshot(w), other = fight('two-stones', 2);
     restore(other, snap);
+    w.bodies.hp[foes(w)[0]] -= 1; other.bodies.hp[foes(other)[0]] -= 1;
     run(w, 6); run(other, 6);
     expect(hashWorld(other)).toBe(hashWorld(w));
     expect([...w.walls.owner].filter((o) => o === TERRAIN).length).toBeGreaterThanOrEqual(2);

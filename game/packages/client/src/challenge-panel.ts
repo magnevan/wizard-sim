@@ -2,7 +2,7 @@
  * The cards of challenge-run.ts on the screen: the list of fights, how hard one looks, the rating, the builder's guess, and a small
  * sign with the fight's name while it is on. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
  */
-import { CHALLENGES, ROUNDS, challengeNow, type Challenge, type PlayerInput, type World } from '@wizard-sim/sim';
+import { CHALLENGES, ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type PlayerInput, type World } from '@wizard-sim/sim';
 import { ChallengeRun, FUN, guessesOff, knows, ratingText, standing, wentText, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, ratings, saveRating } from './challenge-post';
 import { HARD } from './judge';
@@ -11,8 +11,8 @@ import { makeReport, newReportId, type About, type ReportFile } from './report-s
 import type { MatchLogFile } from './match-log';
 
 const CSS = `
-.cf { position: fixed; left: 50%; transform: translateX(-50%); z-index: 28; box-sizing: border-box; border-radius: 10px; background: #1a1726f2; border: 1px solid #c98b3c; color: #f3e6cc; font: 15px/1.4 'Palatino Linotype', Palatino, Georgia, serif; }
-.cf[hidden], .cf-sign[hidden] { display: none; }
+.cf { position: fixed; left: 50%; transform: translateX(-50%); z-index: 28; box-sizing: border-box; border-radius: 10px; background: #1a1726; border: 1px solid #c98b3c; color: #f3e6cc; font: 15px/1.4 'Palatino Linotype', Palatino, Georgia, serif; }
+.cf[hidden], .cf-sign[hidden], .cf-sign button[hidden] { display: none; }
 .cf.card { bottom: 2.5vh; width: max-content; max-width: min(620px, 94vw); padding: 12px 18px 11px; text-align: center; }
 .cf.list { top: 6vh; bottom: 6vh; width: min(760px, 94vw); padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
 .cf h2 { margin: 0; font-size: 21px; color: #ffe2a0; font-weight: 700; }
@@ -37,7 +37,7 @@ const CSS = `
 .cf td, .cf th { padding: 2px 14px; font-weight: 400; }
 .cf th { color: #cdb9a0; font-size: 14px; }
 .cf td:first-child { text-align: right; color: #cdb9a0; }
-.cf-sign { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 20; display: flex; gap: 10px; align-items: center; padding: 4px 6px 4px 14px; border-radius: 8px; background: #1a1726cc; color: #f3e6cc; font: 14px/1.4 'Palatino Linotype', Palatino, Georgia, serif; pointer-events: none; }
+.cf-sign { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 20; display: flex; gap: 10px; align-items: center; padding: 4px 14px; border-radius: 8px; background: #1a1726cc; color: #f3e6cc; font: 14px/1.4 'Palatino Linotype', Palatino, Georgia, serif; pointer-events: none; }
 .cf-sign button { pointer-events: auto; padding: 1px 10px; }
 @media (max-width: 520px) { .cf.card { padding: 9px 8px; } .cf .five { gap: 4px; } .cf .five button { min-width: 54px; padding: 4px 1px; font-size: 13px; } .cf .fight { flex-direction: column; gap: 0; } .cf .fight span:last-child { white-space: normal; } }
 `;
@@ -112,9 +112,11 @@ export class ChallengePanel {
     const live = host.world.mode.id === 'challenge' && !host.covered(), ask = live ? run.ask : null;
     this.sign.hidden = !live || ask === 'list' || (ask !== null && who.players === 1);
     if (!this.sign.hidden) {
-      const now = challengeNow(host.world), comes = now?.comes;
+      const now = challengeNow(host.world);
       const text = !run.fight ? 'Whoever hosts picks a fight' : run.watching ? `Watching: ${run.fight.name}` : now?.over && !who.leads ? `${run.fight.name}. Whoever hosts picks the next`
-        : comes ? `${run.fight.name}: they come in ${Math.ceil(comes)} s` : run.fight.name, act = run.watching ? 'Stop' : 'List';
+        : run.fight.name, act = run.watching ? 'Stop' : 'List';
+      // (over a card it would only lead away from the answers)
+      this.signButton.hidden = ask !== null;
       if (this.signText.textContent !== text) this.signText.textContent = text;
       if (this.signButton.textContent !== act) this.signButton.textContent = act;
     }
@@ -210,6 +212,9 @@ export class ChallengePanel {
     if (!this.hard || !this.fun || this.run.ask !== 'rate') return;
     const f = this.run.fight!, id = newReportId(), { about, log } = this.taken!, picture = this.picture, who = this.host.who();
     const rating = this.run.rate(this.hard, this.fun, this.words, id, who, (standing(ratings(), f, who.players > 1) ?? standing(ratings(), f, who.players === 1))?.looks);
+    const tuned = Object.keys(overrides()).length;
+    if (cheatsOf(this.host.world)) rating.cheats = true;
+    if (tuned) rating.tuned = tuned;
     saveRating(rating);
     this.told = { rating, picture, report: log.then((l) => ({ ...makeReport(ratingText(rating, f), id, about, l), rated: rating })) };
     void this.told.report.then((r) => this.post.keep(r, picture));

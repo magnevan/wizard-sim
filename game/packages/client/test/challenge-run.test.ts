@@ -15,6 +15,8 @@ function play(w: World, r: ChallengeRun, secs: number, move: (t: number) => Play
   }
   return r.ask;
 }
+/** One of them is struck, so they come. */
+const wake = (w: World): void => { w.bodies.hp[w.bodies.kind.indexOf(KIND.enemy)] -= 1; };
 const beat = (w: World): void => { for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = 0; };
 const f = CHALLENGES.find((c) => c.id === 'two-brutes')!;
 const rated = (over: Partial<FightRating>): FightRating => ({ id: f.id, setup: setupOf(f), at: '', looks: 3, hard: 4, fun: 3, words: '', knew: false, end: 'won', secs: 10, lost: 0, falls: 0, goes: 1, report: 'R-aaaa-bbbb', players: 1, seat: 0, ...over });
@@ -45,6 +47,7 @@ describe('what is asked about a fight', () => {
     for (const go of [1, 2]) {
       if (go > 1) replaceWorld(w, make(f.id));
       if (play(w, r, 1) === 'looks') r.looked(0);
+      wake(w);
       expect(play(w, r, 90)).toBe('rate');
       expect(r.went).toMatchObject({ end: 'lost', goes: go });
       expect(r.went!.lost).toBeGreaterThan(1);
@@ -54,7 +57,7 @@ describe('what is asked about a fight', () => {
 
   it('shows the last go again, move for move, then goes back to where it was asked from', () => {
     const r = new ChallengeRun(() => true), w = make(f.id);
-    const move = (t: number): PlayerInput => ({ ...NO_INPUT, moveX: t % 120 < 60 ? 1 : -1, moveY: t % 90 < 45 ? 0.5 : -0.5 });
+    const move = (t: number): PlayerInput => ({ ...NO_INPUT, moveX: t % 180 < 120 ? 1 : -1, moveY: t % 90 < 45 ? 0.5 : -0.5 });
     expect(play(w, r, 90, move)).toBe('rate');
     const went = r.went, at = w.clock[0], h = hashWorld(w);
     r.watch(); replaceWorld(w, make(f.id));
@@ -84,7 +87,8 @@ describe('with friends', () => {
     expect(play(w, r, 1, undefined, undefined, guest)).toBeNull();
     replaceWorld(w, make(f.id, 2));
     expect(play(w, r, 1, undefined, undefined, guest)).toBe('looks');
-    for (let t = 0; t < 11 * 60 && r.ask; t++) { step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); r.step(w, NO_INPUT, guest); }
+    wake(w);
+    for (let t = 0; t < 5 * 60 && r.ask; t++) { step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); r.step(w, NO_INPUT, guest); }
     expect(r.ask).toBeNull();
     beat(w);
     expect(play(w, r, 2, undefined, undefined, guest)).toBe('rate');
@@ -109,6 +113,7 @@ describe('ratings beside the guesses', () => {
     expect(standing([before, blind, rated({ hard: 2 })], f)).toBe(blind);
     expect(standing([before], f)).toBe(before);
     expect(standing([rated({ setup: 'other' })], f)).toBeUndefined();
+    expect(standing([rated({ cheats: true })], f)).toBeUndefined();
     expect(setupOf({ ...f, start: [1, 1] })).not.toBe(setupOf(f));
     expect(setupOf({ ...f, name: 'x', guess: { ...f.guess, hard: 1 } })).toBe(setupOf(f));
   });

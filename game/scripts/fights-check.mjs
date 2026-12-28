@@ -39,7 +39,7 @@ async function alone() {
   const open = async () => {
     await p.goto('about:blank');
     await p.goto(`${ROOT}?timerloop=1${draw ? '' : '&kitart=0&norender=1'}#challenge`);
-    await p.waitForFunction(() => !!window.wizardSim?.menu && !document.querySelector('.cf')?.hidden && !!document.querySelector('.cf h2'), { timeout: 240000, polling: 200 });
+    await p.waitForFunction(() => !!window.wizardSim?.menu && !window.wizardSim.view.busy && !document.querySelector('.cf')?.hidden && !!document.querySelector('.cf h2'), { timeout: 240000, polling: 200 });
   };
   const text = () => p.evaluate(() => { const c = document.querySelector('.cf'); return !c || c.hidden ? '' : c.innerText; });
   const tick = () => p.evaluate(() => window.wizardSim.world.clock[0]);
@@ -146,7 +146,8 @@ async function friends() {
   const t0 = await tick(b);
   await b.screenshot({ path: join(out, 'fights-friends-looks.png') });
   await a.keyboard.press('4'); await b.keyboard.press('2');
-  // nobody fights back, so it is soon lost, on both pages
+  // the host walks up to them, and nobody fights back, so it is soon lost, on both pages
+  await a.mouse.move(700, 280); await a.mouse.down(); await new Promise((r) => setTimeout(r, 2500)); await a.mouse.up();
   await Promise.all([says(a, 'How hard was it?', 90), says(b, 'How hard was it?', 90)]);
   const t1 = await tick(b);
   if (t1 <= t0) fail('the match stood still');
@@ -157,7 +158,7 @@ async function friends() {
   await b.screenshot({ path: join(out, 'fights-friends-rate.png') });
   if (await tick(b) <= t1) fail('the match stood still under the rating');
   await press(a, 'Next: ');
-  await Promise.all([says(a, 'come in'), says(b, 'come in')]);
+  await Promise.all([says(a, 'brute and his friends'), says(b, 'brute and his friends')]);
   for (let k = 0; k < 100 && posted.length < 2; k++) await new Promise((r) => setTimeout(r, 100));
   const said = posted.map((r) => r.rated).sort((x, y) => x.seat - y.seat).map((r) => `${r.id} seat ${r.seat} of ${r.players}: ${r.looks} ${r.hard} ${r.fun} ${r.end}`);
   console.log(said.join('\n'));

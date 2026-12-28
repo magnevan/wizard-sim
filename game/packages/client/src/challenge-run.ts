@@ -27,6 +27,10 @@ export interface FightRating {
   knew: boolean;
   /** How many played: the guesses are made for one. `seat`: which of them this was. */
   players: number; seat: number;
+  /** A cheat was on: it says nothing of the fight. */
+  cheats?: boolean;
+  /** Knobs of the Tune panel that weren't at the game's own value. */
+  tuned?: number;
   end: 'won' | 'lost' | 'stopped';
   /** s, health bars lost (falls and all), falls, and how many goes they had at it since the last rating. */
   secs: number; lost: number; falls: number; goes: number;
@@ -36,21 +40,21 @@ export interface FightRating {
 
 /** A short mark of who stands where and when they come. */
 export function setupOf(f: Challenge): string {
-  const text = JSON.stringify([f.start, f.rocks, f.sees, f.groups]);
+  const text = JSON.stringify([f.start, f.rocks, f.sees, f.sudden, f.groups]);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 export const roundOf = (f: Challenge): Round => ROUNDS.find((r) => r.fights.includes(f))!;
 
-/** A fight's rating, alone or with friends: the first one given without knowing the guess, or else the first. Those of a fight changed since don't count. */
+/** A fight's rating, alone or with friends: the first one given without knowing the guess, or else the first. Those of a fight changed since, or made with cheats, don't count. */
 export function standing(all: readonly FightRating[], f: Challenge, friends = false): FightRating | undefined {
-  const mine = all.filter((r) => r.id === f.id && r.setup === setupOf(f) && r.players > 1 === friends);
+  const mine = all.filter((r) => r.id === f.id && r.setup === setupOf(f) && r.players > 1 === friends && !r.cheats);
   return mine.find((r) => !r.knew) ?? mine[0];
 }
 
 /** Has the player rated this fight, and so seen its guess? */
-export const knows = (all: readonly FightRating[], f: Challenge): boolean => !!standing(all, f) || !!standing(all, f, true);
+export const knows = (all: readonly FightRating[], f: Challenge): boolean => all.some((r) => r.id === f.id && r.setup === setupOf(f));
 
 /** How far the guesses were off so far in fights fought alone, in steps of the five, or null before the first rating. `harder`: above 0 the fights were harder than guessed. */
 export function guessesOff(all: readonly FightRating[], fights: readonly Challenge[]): { n: number; hard: number; fun: number; harder: number } | null {
@@ -70,6 +74,7 @@ export function ratingText(r: FightRating, f: Challenge): string {
   return [
     `RATED FIGHT: ${f.name} (${f.id}, setup ${r.setup}, made ${round.made} by ${round.by})`,
     ...(r.players > 1 ? [`WITH FRIENDS: ${r.players} played, this is player ${r.seat + 1}. The guess is for one`] : []),
+    ...(r.cheats ? ['WITH CHEATS ON'] : []), ...(r.tuned ? [`With ${plural(r.tuned, 'knob')} tuned (the recording says which)`] : []),
     wentText(r),
     `Looked ${r.looks || '?'} of 5 (guess ${g.looks}), was ${r.hard} of 5 (guess ${g.hard}), fun ${r.fun} of 5 (guess ${g.fun})${r.knew ? '. They knew the guess already' : ''}`,
     ...(r.words ? [`What they had to decide: ${r.words}`] : []),
@@ -78,7 +83,7 @@ export function ratingText(r: FightRating, f: Challenge): string {
 }
 
 export type Ask = 'list' | 'looks' | 'rate' | 'guess';
-/** s after a fight is set out until the first question, and after it is over until the second. With friends the first is dropped this long after the enemies move. */
+/** s after a fight is set out until the first question, and after it is over until the second. With friends the world goes on, and the first is dropped this long after the fight has begun. */
 const LOOK = 0.4, OVER = 0.8, LATE = 3;
 
 /** Who is at this page: their seat, how many play, and whether they pick the fights. Alone the world waits for them. */

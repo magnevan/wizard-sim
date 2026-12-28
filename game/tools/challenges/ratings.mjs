@@ -25,7 +25,7 @@ function ratingIn(path) {
   if (!/^[a-z0-9-]{1,60}$/.test(q.id) || !/^[0-9a-f]{8}$/.test(q.setup) || !/^R-[a-z0-9]{4,10}-[a-z0-9]{4}$/.test(r.id) || !whole(q.hard, 1, 5) || !whole(q.fun, 1, 5) || !whole(q.looks, 0, 5)) throw new Error('its rating is malformed');
   return {
     report: r.id, at: words(q.at).slice(0, 24), id: q.id, setup: q.setup, commit: /^[0-9a-f]{7,40}(\+changes)?$/.test(r.commit) ? r.commit : 'unknown', looks: q.looks, hard: q.hard, fun: q.fun, words: words(q.words),
-    ...(['yes', 'partly', 'no'].includes(q.met) ? { met: q.met } : {}), knew: !!q.knew, players: whole(q.players, 1, 4) ? q.players : 1, seat: whole(q.seat, 0, 3) ? q.seat : 0,
+    ...(['yes', 'partly', 'no'].includes(q.met) ? { met: q.met } : {}), knew: !!q.knew, ...(q.cheats || r.log?.legs?.some?.((l) => l?.keyframes?.some?.((k) => k?.edited)) ? { cheats: true } : {}), ...(whole(q.tuned, 1, 9999) ? { tuned: q.tuned } : {}), players: whole(q.players, 1, 4) ? q.players : 1, seat: whole(q.seat, 0, 3) ? q.seat : 0,
     end: ['won', 'lost', 'stopped'].includes(q.end) ? q.end : 'stopped', secs: num(q.secs), lost: num(q.lost), falls: num(q.falls), goes: num(q.goes),
   };
 }
@@ -45,7 +45,7 @@ try {
     if (!mine.length) continue;
     const g = f.guess, now = run.setupOf(f);
     console.log(`${f.id}: guessed looks ${g.looks}, hard ${g.hard}, fun ${g.fun}`);
-    for (const r of mine) console.log(`  looks ${r.looks || '?'}, hard ${r.hard}, fun ${r.fun}; ${run.wentText(r)}; met the choice: ${r.met ?? 'not said'}${r.players > 1 ? `; ${r.players} played` : ''}${r.knew ? '; knew the guess' : ''}${r.setup === now ? '' : '; the fight has changed since'}  ${r.report}${r.words ? `\n    "${r.words}"` : ''}`);
+    for (const r of mine) console.log(`  looks ${r.looks || '?'}, hard ${r.hard}, fun ${r.fun}; ${run.wentText(r)}; met the choice: ${r.met ?? 'not said'}${r.players > 1 ? `; ${r.players} played` : ''}${r.knew ? '; knew the guess' : ''}${r.cheats ? '; WITH CHEATS' : ''}${r.tuned ? `; ${r.tuned} knobs tuned` : ''}${r.setup === now ? '' : '; the fight has changed since'}  ${r.report}${r.words ? `\n    "${r.words}"` : ''}`);
   }
   const off = run.guessesOff(list, sim.CHALLENGES);
   console.log(off ? `\nFought alone and rated blind where there is such a rating: ${off.n} of ${sim.CHALLENGES.length} fights. The guesses are off by ${off.hard.toFixed(1)} on hard (${off.harder >= 0 ? '+' : ''}${off.harder.toFixed(1)}: above 0 they were harder than guessed) and ${off.fun.toFixed(1)} on fun.` : '\nNo fight rated alone yet.');

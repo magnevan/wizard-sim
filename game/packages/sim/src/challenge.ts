@@ -27,9 +27,8 @@ import { KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type Wo
 export const CHALLENGE = {
   /** u between the wizards where they begin. */
   apart: 1.6,
-  /** With friends the world can't wait while each says how hard it looks, so the enemies do: s, or until a wizard is `near` one of them (u) or hurts one. */
-  look: 7,
-  near: 5,
+  /** The enemies keep their places until a wizard is this near one of them (u) or hurts one, as on the roads: you walk up to a fight, ready or not. */
+  near: 8,
 } as const;
 
 export const FOE_ARCH: Readonly<Record<Foe, number>> = {
@@ -43,7 +42,6 @@ const CAME = 8;
 const NONE = (1 << CAME) - 1;
 /** None on an empty field. */
 const fightOf = (w: World): Challenge | undefined => CHALLENGES[w.enc.state[1] & NONE];
-const together = (w: World): boolean => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) n += w.seats.active[s]; return n > 1; };
 const cameOf = (w: World): number => w.enc.state[1] >> CAME;
 
 /** Those still to beat (a war drum is none). */
@@ -101,7 +99,7 @@ function director(w: World): void {
   if (!f) return;
   if (st[3]) { st[3] += Math.sign(st[3]); return; }
   if (allDown(w)) { st[3] = -1; return; }
-  if (!st[2]) { if (f.sees ? noticed(w, f.sees) : !together(w) || w.clock[0] >= T(CHALLENGE.look) || noticed(w, CHALLENGE.near)) st[2] = 1; return; }
+  if (!st[2]) { if (f.sudden || noticed(w, f.sees ?? CHALLENGE.near)) st[2] = 1; return; }
   st[2]++;
   const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w);
   if (k < 0) { if (!still) st[3] = 1; return; }
@@ -109,12 +107,12 @@ function director(w: World): void {
   if (still <= (g.left ?? 0) || (g.at !== undefined && st[2] >= T(g.at))) { bring(w, k); st[1] |= 1 << (CAME + k); }
 }
 
-/** The fight that is on, or null on the empty field: how long it has lasted (s), whether it is over, and the s since; `comes`: with friends, the s until its enemies move. */
-export function challengeNow(w: World): { fight: Challenge; secs: number; over?: 'won' | 'lost'; since: number; comes?: number } | null {
+/** The fight that is on, or null on the empty field: how long it has lasted (s), whether it is over, and the s since. */
+export function challengeNow(w: World): { fight: Challenge; secs: number; over?: 'won' | 'lost'; since: number } | null {
   const f = w.mode.id === 'challenge' ? fightOf(w) : undefined;
   if (!f) return null;
   const st = w.enc.state;
-  return { comes: !st[2] && !f.sees && together(w) ? Math.max(0, CHALLENGE.look - w.clock[0] / T(1)) : undefined, fight: f, secs: st[2] / T(1), over: st[3] > 0 ? 'won' : st[3] < 0 ? 'lost' : undefined, since: Math.abs(st[3]) / T(1) };
+  return { fight: f, secs: st[2] / T(1), over: st[3] > 0 ? 'won' : st[3] < 0 ? 'lost' : undefined, since: Math.abs(st[3]) / T(1) };
 }
 
 /** Before anybody has noticed the wizards, each keeps to where they are. */

@@ -48,6 +48,7 @@ let FIELDS: { /** u to the nearest house, on a settled land's open country */ dB
 type Hem = { x: number; y: number; r: number; sd: (x: number, y: number) => number; tall: number };
 /** The ground map's cell (u). */
 const CELL = 0.5;
+export { CELL as GROUND_CELL };
 /** Shared by every ground material: the map, where it lies, and the wind's time. */
 export const GROUND_U = {
   ...LAND_U,

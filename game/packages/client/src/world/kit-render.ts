@@ -12,6 +12,7 @@ import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
 import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, cliffOut, cliffScale, cliffStops, cliffViews, rockAlong, type RockView } from './kit-cliff';
 import { BEDS, packing, PACKED, type Stood, cragGeometry, cragWall, loadRocks, looseMat, setCountry, rockGeometry, rockMat } from './kit-rocks';
 import { screeGeometry } from './kit-scree';
+import { KERB, kerbs } from './kit-kerb';
 import * as THREE from 'three';
 import { modelLoader } from './gltf';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
@@ -37,7 +38,7 @@ import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay'
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
 import { woodTree } from './wood-trees';
 import { wildPlants } from './wild-plants';
-import { buildingTufts, clearFeet, contactFilm, feetOf, type Foot } from './kit-contact';
+import { buildingTufts, clearFeet, contactFilm, feetOf, groundPlan, type Foot } from './kit-contact';
 import { rootOutlines } from './root-feet';
 import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
 import { cliffLips, lipPlan } from './kit-lip';
@@ -58,7 +59,7 @@ import { BANK_MAX, bankFringe, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
 import { cofferBlocks, gateBlocks, stoneBlocks } from './old-gate';
 import { bareScarps, inLandRock, landName, landOf, setLand, setLandRock } from './land-look';
-import { type Home, buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { type Home, GROUND_CELL, buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
@@ -1482,8 +1483,8 @@ function buildingBlocks(data: KitData): number[][][] {
   return b.flatMap((x) => (x.volumes ?? []).map((v) => v.poly ?? [])).filter((p) => p.length >= 3);
 }
 /** The houses in a look that stand on this scene's ground (kit-ground.ts homeYards). A four-cornered house's door is in its third wall, as every village shape is drawn; an open shed has none. */
-function homesOf(data: KitData): Home[] {
-  const looks = new Set(data.instances.filter((it) => it.p.startsWith('building.') && it.look).map((it) => it.src));
+function homesOf(data: KitData, look?: string): Home[] {
+  const looks = new Set(data.instances.filter((it) => it.p.startsWith('building.') && it.look && (!look || it.look === look)).map((it) => it.src));
   const b = (data as KitData & { buildings?: { src?: string; arcades?: { vol?: string }[]; volumes?: { id?: string; poly?: number[][]; base?: number }[] }[] }).buildings ?? [];
   return b.filter((x) => looks.has(x.src)).flatMap((x): Home[] => {
     const on = (x.volumes ?? []).filter((v) => (v.base ?? 0) <= 0.05 && (v.poly?.length ?? 0) >= 3), polys = on.map((v) => v.poly!), p = polys[0];
@@ -1535,9 +1536,11 @@ export const RAVINE_ROCK = { ...SCREE_ROCK, tile: 15, lift: 1.3, warm: [1.32, 1.
 const RIVER_ROCK = { ...SCREE_ROCK, tile: 5, lift: 1.1, warm: [1.0, 1.02, 1.04], mossK: 0.2, grey: 0.35 };
 /** Rock standing out of a lawn (outcrop): weathered grey, moss in its tops. */
 const LAWN_ROCK = { ...SCREE_ROCK, tile: 6, lift: 1.25, warm: [1.12, 1.08, 1.0], mossK: 0.55, grey: 0.6 };
+/** The kerb round a dark town's houses: the dark stone of its street, moss in it. */
+const KERB_ROCK = { ...LAWN_ROCK, tile: 5, lift: 0.66, warm: [1, 1, 1], grey: 0.85, moss: [0.1, 0.15, 0.06], mossK: 0.6 };
 /** A rockslide's stones (rockslide): the cliff's own rock, freshly broken, so hardly any moss. */
 const SLIDE_ROCK = { ...SCREE_ROCK, tile: 9, lift: 1.25, mossK: 0.12 };
-let riverMat: THREE.MeshStandardMaterial | null = null, lawnRockMat: THREE.MeshStandardMaterial | null = null, slideMat: THREE.MeshStandardMaterial | null = null;
+let riverMat: THREE.MeshStandardMaterial | null = null, lawnRockMat: THREE.MeshStandardMaterial | null = null, townKerbMat: THREE.MeshStandardMaterial | null = null, slideMat: THREE.MeshStandardMaterial | null = null;
 /** A land's bared rock along its low steps, and the blocks broken from it: no moss, and no undercut's cool shade. */
 const SCARP_ROCK = { ...SCREE_ROCK, tile: 5, lift: 1.2, mossK: 0, warm: [1, 1, 1] };
 let scarpMat: THREE.MeshStandardMaterial | null = null;
@@ -1892,6 +1895,24 @@ function mountainRock(name: string, parts: THREE.BufferGeometry[]): THREE.Mesh |
   const m = new THREE.Mesh(mergeGeometries(parts)!, lawnRockMat);
   m.name = name; m.castShadow = m.receiveShadow = true;
   return m;
+}
+/** The kerb stones round a dark town's houses (kit-kerb.ts), on land that has settled: one mesh a tile. */
+function townKerbs(data: KitData, placed: readonly [Inst, THREE.Object3D][], yOf: (m: number) => number): THREE.Mesh[] {
+  const F = groundFields();
+  if (!F?.dBuilt) return [];
+  const cell = (x: number, y: number): number => Math.floor((y - F.y0) / GROUND_CELL) * F.nx + Math.floor((x - F.x0) / GROUND_CELL);
+  const free = (x: number, y: number): boolean => { const q = cell(x, y); return !!F.lawn[q] && !(F.stone && F.stone[q] > 0.1); };
+  const tiles = new Map<string, THREE.BufferGeometry[]>();
+  const doors = placed.flatMap(([it, g]) => (it.look === 'dark-town' ? groundPlan(g)?.doors ?? [] : []));
+  for (const home of homesOf(data, 'dark-town')) for (const k of kerbs(home.polys, doors, free)) {
+    let n = 0;
+    const tall = KERB.up + 0.12, g = brokenBlock(() => hash2(k.seed * 91.7 + n++ * 1.618, k.x * 0.13 + k.y * 0.07), k.long, tall / 2, k.wide, 0.3);
+    g.rotateX((hash2(k.seed, 3) - 0.5) * 0.16).rotateY(-k.turn).translate(k.x, yOf(F.top[cell(k.x, k.y)]) + k.up - tall / 2, k.y);
+    const at = `${Math.floor(k.x / SCREE_TILE)},${Math.floor(k.y / SCREE_TILE)}`; (tiles.get(at) ?? tiles.set(at, []).get(at)!).push(g);
+  }
+  townKerbMat ??= brokenRock(KERB_ROCK);
+  if (!townKerbMat) return [];
+  return [...tiles.values()].map((parts) => { const m = new THREE.Mesh(mergeGeometries(parts)!, townKerbMat!); m.name = 'town-kerb'; m.castShadow = m.receiveShadow = true; m.raycast = () => undefined; return m; });
 }
 /** The rock the old gate is of, for its doors (view3d/old-gate.ts), or null until its texture is here. */
 export const gateRock = (): THREE.Material | null => (lawnRockMat ??= brokenRock(LAWN_ROCK));
@@ -3404,6 +3425,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // (none where the earth at a house's foot is worn bare)
   const map = groundFields(), worn = (x: number, y: number) => { const q = map ? Math.floor((y - map.y0) / 0.5) * map.nx + Math.floor((x - map.x0) / 0.5) : -1; return !!map && (map.patch[q] > 0.6 || map.R[q] > 0.6); };
   const walls = buildings.flatMap(([it, g]) => { const t = buildingTufts(g, it.h); return it.look ? t.filter((f) => !worn(f.x, f.y)) : t; });
+  for (const m of townKerbs(data, buildings, yOf)) root.add(tag(m, 'ground'));
   const low = GROUND_U.grCountry.value ? lowBanks(data) : { meshes: [], tufts: [] };
   setStepFeet([...steps.userData.feet, ...film.tufts, ...walls, ...lip.tufts, ...(river ? river.waters.flatMap((q) => q.dress.tufts) : bankFringe(data.floors, lawnMat)), ...low.tufts]);
   console.info(`[kit-contact] ${feet.length} feet on ${standing.length} standing things, ${buildings.length} buildings' walls, in ${Math.round(performance.now() - tFeet)} ms`);

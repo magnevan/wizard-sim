@@ -3149,11 +3149,13 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
   const own = landRock();   // (earth under turf, with painted rock breaking out of it, kit-rocks.ts)
   const flanks = ramps.map((r) => ({ ...r, open: (RAMP_HUGS.get(r as unknown as Inst) ?? [null, null]).map((h) => (h?.kind === 'drop' ? h.d : null)) }));
   const rock = bareScarps() && !own ? SCARP_MAT() : null, runs = bankRuns(data.floors, ramps, at, !rock, rock ? [] : flanks);
+  /** Whether the ground's map is green there: what hangs over it is painted by it. */
+  const turfy = (x: number, y: number) => { const q = Math.floor((y - F.y0) / 0.5) * F.nx + Math.floor((x - F.x0) / 0.5); return !(F.patch[q] > 0.45); };
   const meshes: THREE.Mesh[] = [];
   const stone = (g: THREE.BufferGeometry | null, mat: THREE.Material) => { if (!g) return; const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.name = 'scarp-blocks'; m.userData.noFade = true; meshes.push(m); };
   if (!rock) {
     const turf = floorMat('meadow'), feet: Scree[] = [];   // (the stones at the steps' feet)
-    meshes.push(...bankMeshes(runs, turf, softNoise, own && landName() === 'chalk' ? BANK_CHALK() : own ? BANK_EARTH() : BANK_DARK(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; }, !own, looseMat() ? feet : undefined));   // (the pass's short straw turf doesn't hang, and chalk's went pale and jagged wherever the ground over it is bare)
+    meshes.push(...bankMeshes(runs, turf, softNoise, own && landName() === 'chalk' ? BANK_CHALK() : own ? BANK_EARTH() : BANK_DARK(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; }, own ? false : turfy, looseMat() ? feet : undefined));   // (the pass's short straw turf doesn't hang, and chalk's went pale and jagged wherever the ground over it is bare)
     for (const list of tiled(feet)) stone(rockGeometry(list, 'pebble', yOf), looseMat()!);
     for (const m of meshes) if (m.material === turf) m.userData.turf = true;   // (lit as the floors: relief.ts)
     if (own && landName() === 'chalk') {
@@ -3162,9 +3164,10 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
       stone(rockGeometry(broken, 'broken', yOf), own);
     } else if (own) for (const { ledge, broken } of outcrops(runs, BEDS)) { stone(rockGeometry(ledge, 'ledge', yOf), own); stone(rockGeometry(broken, 'broken', yOf), own); }
     else if (cliffMat()) {
-      const { walls, broken } = chalkSteps(runs, (x, y) => softNoise(x, y) - CROPS.rarer, yOf);
+      // (not down a ramp's sides; and of the blocks only those that fell on open turf, so none on a road or along the brim)
+      const { walls, broken } = chalkSteps(bankRuns(data.floors, ramps, at), (x, y) => softNoise(x, y) - CROPS.rarer, yOf);
       for (const w of walls) stone(cragWall(w.pts, w.h, w.low, true, w.face, [true, true], CROPS.lay), cliffMat()!);
-      stone(rockGeometry(broken, 'broken', yOf), looseMat()!);
+      stone(rockGeometry(broken.filter((s) => openTurf(s.x, s.y, s.h)).map((s) => ({ ...s, r: s.r * CROPS.block })), 'broken', yOf), looseMat()!);
     }
     return { meshes, tufts: bankTufts(runs, softNoise) };
   }

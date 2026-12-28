@@ -41,9 +41,10 @@ describe('the grassy banks along a country scene\'s low steps', () => {
   });
   it('have grass hanging well down over the earth, and never to the ground', () => {
     const grass = new THREE.MeshBasicMaterial(), runs = bankRuns([HIGH], [], over(1.5)), U = 1 / 0.6;
-    const low = (hung: boolean) => { let y = Infinity; for (const m of bankMeshes(runs, grass, () => 1, new THREE.MeshBasicMaterial(), undefined, hung)) if (m.material === grass) { const p = m.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) if (p.getY(i) > (HIGH.h - 1.5 + 0.2) * U) y = Math.min(y, p.getY(i)); } return HIGH.h * U - y; };
+    const low = (hung: Parameters<typeof bankMeshes>[5]) => { let y = Infinity; for (const m of bankMeshes(runs, grass, () => 1, new THREE.MeshBasicMaterial(), undefined, hung)) if (m.material === grass) { const p = m.geometry.getAttribute('position'); for (let i = 0; i < p.count; i++) if (p.getY(i) > (HIGH.h - 1.5 + 0.2) * U) y = Math.min(y, p.getY(i)); } return HIGH.h * U - y; };
     expect(low(true)).toBeGreaterThan(1.5 * U * 0.45); expect(low(true)).toBeLessThan(1.5 * U * 0.8);
     expect(low(false)).toBeLessThan(1.5 * U * 0.3);
+    expect(low((x) => x > 100)).toBeCloseTo(low(false));   // (none where the ground's map isn't green)
   });
   it('stay low within a body\'s breadth of the edge, and face up', () => {
     const earth = new THREE.MeshBasicMaterial(), all = bankMeshes(bankRuns([HIGH], [], over(1.5)), new THREE.MeshBasicMaterial(), () => 1, earth);

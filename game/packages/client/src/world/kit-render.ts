@@ -3294,8 +3294,9 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   if (looseMat()) lying.push(...packing(stood), ...fallen.filter((s) => s.field));
   const tops = lipPlan(data);
   if (turfOver()) for (const c of tops.runs) scree.push(...rimStones(c.pts, c.h, !!c.inset, (x, y) => !!tops.ok(x, y, c.h) && openTurf(x, y, c.h)));
-  const ended = hasSlopes() ? data.instances.flatMap((it) => (it.p === 'cliff.face' && it.pts && it.low != null && it.inset ? [endRubble(it.pts, CLIFF_STOPS.get(it) ?? [false, false], (x, y) => [it.low!, it.h].find((h) => openTurf(x, y, h)) ?? null)] : [])) : [];
-  const chunk = (s: Scree) => s.r > 0.36 && !!cliffMat(), chunks = ended.flatMap((e) => e.stones.filter(chunk));   // (broken off the face itself, of its own rock)
+  const faces = data.instances.flatMap((it) => (it.p === 'cliff.face' && it.pts ? [it.pts] : []));
+  const ended = hasSlopes() ? data.instances.flatMap((it) => (it.p === 'cliff.face' && it.pts && it.low != null && it.inset ? [endRubble(it.pts, CLIFF_STOPS.get(it) ?? [false, false], (x, y) => [it.low!, it.h].find((h) => openTurf(x, y, h)) ?? null, faces)] : [])) : [];
+  const chunk = (s: Scree) => s.r > 0.42 && !!cliffMat(), chunks = ended.flatMap((e) => e.stones.filter(chunk));   // (broken off the face itself, of its own rock)
   scree.push(...ended.flatMap((e) => e.stones.filter((s) => !chunk(s))));
   if (looseMat()) for (const f of data.floors) if (f.mat === 'deck') for (const [outline] of f.polys) scree.push(...footings(outline, f.h, (x, y) => openTurf(x, y, f.h)));
   // (unpainted stones are all one mesh a tile, a cliff's scree and a shore's together)

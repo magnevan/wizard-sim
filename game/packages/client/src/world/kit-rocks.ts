@@ -34,7 +34,7 @@ export const turfOver = (): boolean => !here() && !!cliffs();
 export const looseMat = (): THREE.MeshStandardMaterial | null => loose()?.mat ?? null;
 
 /** A stone's length against its radius, how far it may tip (rad), how much of its height is in the ground (a ledge: deep), how much taller a ledge and a block are made (a river's stone is round and lies low; what broke off a crag lies flat, and `half` of it in the ground), how much of a ledge's depth is left (it stands in a step, where nobody walks, and not out on the way), and the way broken rock lies (rad, and how far either side): split along one bedding, a hillside's blocks all lean alike. */
-const LAY = { long: [2.1, 2.7], tip: 0.2, sink: 0.15, deep: 0.3, tall: 1.35, block: 1.3, round: 0.95, flat: 0.62, half: 0.3, thin: 0.62, grain: [0.38, 0.16] };
+const LAY = { long: [2.1, 2.7], tip: 0.2, sink: 0.15, deep: 0.3, tall: 1.35, block: 1.3, round: 0.95, flat: 0.72, half: 0.42, thin: 0.62, grain: [0.38, 0.16] };
 /** The way the pass's beds run on the ground (tools/wilds/finds.mjs FOLD, the slate ribs). */
 export const BEDS = [Math.cos(LAY.grain[0]), -Math.sin(LAY.grain[0])] as const;
 /** A stone in the water: how high its wet band stands over it and fades (u), and how dark that is; the moss on a round stone's top, as a tint. */

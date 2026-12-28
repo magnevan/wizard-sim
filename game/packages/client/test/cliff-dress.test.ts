@@ -49,6 +49,8 @@ describe('what grows on the green cliffs', () => {
     expect(mean(by.slice(0, half))).toBeGreaterThan(mean(by.slice(half)));
     expect(endRubble(line(), [false, false], () => 2).stones.some((s) => s.x < 0)).toBe(true);
     expect(endRubble(line(), [true, true], () => 2).stones).toEqual([]); expect(endRubble(line(), [false, false], () => null)).toEqual({ stones: [], plants: [] });
+    const on = [[62, 41], [80, 44]];   // (another face that goes on from its end)
+    expect(endRubble(line(), [true, false], () => 2, [line()]).stones.length).toBeGreaterThan(6); expect(endRubble(line(), [true, false], () => 2, [line(), on]).stones).toEqual([]);
   });
   it('lays what broke off a crag flat', () => {
     setCountry(true);

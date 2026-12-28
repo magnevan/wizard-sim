@@ -9,7 +9,7 @@ topic: Content pipeline
 
 **Not pictures laid on the ground.** Astra painted the marks as cut-out pictures too. Laid flat they would each be a see-through mesh to sort and to bend with the ground, and the same puddle would lie in every village.
 
-**The ruts are a distance, not a mask.** A cell is 0.5 u and a rut half that, so a painted mask came out as a wide smear. A distance blends truly between cells, and a line drawn from it is as sharp as the pixel.
+**The ruts are a distance, not a mask.** A cell is 0.5 u and a rut half that, so a painted mask came out as a wide smear. A distance blends truly between cells, and a line drawn from it is as sharp as the pixel. That also showed how roads end: a road is laid in several lines, and wherever two ends met, both pairs of ruts ran right up to the point and stopped square. Now a pair runs on only into a line that goes the same way (within about 35 degrees, `RUNS_ON`); at a corner or a crossing each peters out over its last 7 u, and what is left between is trampled earth.
 
 **Fewer paths.** In `settle.mjs` people now find trodden ground nearly ten times as easy to walk (it was four), so they join a path instead of wearing one beside it, and what counts as worn is measured against the ground round it. Among houses the broad worn squares that the map lays along its roads give way to the tracks and the wagons' width (`kit-ground.ts` `buildGround`).
 

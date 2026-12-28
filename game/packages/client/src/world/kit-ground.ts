@@ -740,10 +740,12 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   const country = instances.filter((it) => it.p === 'ground.rut' && it.lawn && it.pts), rutIn = new Float32Array(N), ridge = new Float32Array(N), dMid = new Float32Array(country.length ? N : 0).fill(1e6), dRoad = dMid.slice(), lived = !!old && !GROUND_U.grLand.value, ROAD_FAR = 4.5, roadMid = new Uint8Array(N).fill(255);
   GROUND_U.grCountry.value = country.length ? 1 : 0; MOOD.drift = country.length ? 0.15 : 1;
   const ends = country.map((it) => [it.pts![0], it.pts![it.pts!.length - 1]]), apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // (which way each end points, off the line)
+  const out = country.map((it) => [it.pts!, [...it.pts!].reverse()].map((p) => { const far = p.find((q) => apart(q, p[0]) > 4) ?? p[p.length - 1], l = apart(p[0], far) || 1; return [(p[0][0] - far[0]) / l, (p[0][1] - far[1]) / l]; })), RUNS_ON = -0.8;
   const strip = turfStrip();
   for (const [n, it] of country.entries()) {
-    // (a road is laid in several lines: where one meets the next, the pair runs on)
-    const g = it.w ?? RUT.gauge, mid = rutLines(it.pts!, 0)[0], stops = [mid[0], mid[mid.length - 1]].filter((_, k) => !ends.some((o, m) => m !== n && o.some((e) => apart(e, ends[n][k]) < 6)));
+    // (a road is laid in several lines: where one meets the next and goes the same way, the pair runs on; two that meet at a corner each peter out, or both were cut off square there)
+    const g = it.w ?? RUT.gauge, mid = rutLines(it.pts!, 0)[0], stops = [mid[0], mid[mid.length - 1]].filter((_, k) => !ends.some((o, m) => m !== n && o.some((e, j) => apart(e, ends[n][k]) < 6 && out[m][j][0] * out[n][k][0] + out[m][j][1] * out[n][k][1] < RUNS_ON)));
     const far = (k: number, by: number): readonly number[] => { let m = k; while (mid[m + by] && apart(mid[m] as [number, number], mid[k]) < 2) m += by; return mid[m]; }, tips = [[mid[0], far(0, 1)], [mid[mid.length - 1], far(mid.length - 1, -1)]];
     for (let s = 0; s + 1 < mid.length; s++) {
       const a = mid[s], b = mid[s + 1], ruts = g / 2 + 1.2, reach = lived ? ROAD_FAR : ruts;

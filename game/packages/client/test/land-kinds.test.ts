@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { dressLand, landOf, LANDS } from '../../../../tools/wilds/lands.mjs';
 import * as THREE from 'three';
 import { kitArtFor } from '../src/view3d/kit-art-for';
+import { setWood, WOOD_U } from '../src/world/wood-ground';
 import { inLandRock, landName, landScarps, setLand } from '../src/world/land-look';
 
 const at = (p: string) => fileURLToPath(new URL(`../../../../${p}`, import.meta.url));
@@ -49,6 +50,16 @@ describe("the old wood's ground", () => {
     expect(art('setpiece.tree-old')).toContain('land-wood');
     expect(art('setpiece.tree-oak')).not.toContain('land-wood');
     expect(art('setpiece.tree-old', 'chalk')).not.toContain('land-wood');
+  });
+  it('lies round every giant, however many a map has, and is gone on the next map', () => {
+    const giants = Array.from({ length: 90 }, (_, k) => ({ p: 'setpiece.tree-old', x: (k % 10) * 12 + 1, y: Math.floor(k / 10) * 12 + 1 }));
+    setWood([...giants, { p: 'setpiece.tree-oak', x: 900, y: 900 }]);
+    const n = WOOD_U.grWoodN.value, at = WOOD_U.grWoodAt.value;
+    const far = giants.map((g) => Math.min(...Array.from({ length: n }, (_, k) => Math.hypot(at[k * 2] - g.x, at[k * 2 + 1] - g.y))));
+    expect(Math.max(...far)).toBeLessThan(24);
+    expect(Math.max(...at.slice(0, n * 2))).toBeLessThan(200);
+    setWood(null);
+    expect([WOOD_U.grWood.value, WOOD_U.grWoodN.value]).toEqual([0, 0]);
   });
 });
 

@@ -39,7 +39,7 @@ import { ravine, ravineTiles, type Bank as RavineBank } from './kit-ravine';
 import { shoreFromBake, type KitBake } from './kit-bake';
 import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay';
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
-import { oldWood, WOOD_U } from './wood-ground';
+import { oldWood, setWood } from './wood-ground';
 import { woodTree } from './wood-trees';
 import { wildPlants } from './wild-plants';
 import { cliffIvy, endRubble, footPlants, openTurf, rimStones } from './cliff-dress';
@@ -3270,7 +3270,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   setDecal(data.instances.find((i) => isDecal(i.p)));
   setLand(landOf(data.land), data.landTop);
   const wood = !landName() && !!RAW['land-wood'] && oldWood(data.instances), painted = RAW[`land-${landName()}`];
-  WOOD_U.grWood.value = wood ? 1 : 0;
+  setWood(wood ? data.instances : null);
   if (painted) GROUND_U.grEarth.value = painted; else { setLand(); if (RAW.earth ?? RAW.weathered) GROUND_U.grEarth.value = wood ? RAW['land-wood'] : RAW.earth ?? RAW.weathered; }   // (no painting, no land)
   setLandRock(RAW[`land-rock-${landName()}`], RAW['bank-earth']);
   setSlopes(data.slopes, data.G, data.size);

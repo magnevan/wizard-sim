@@ -71,6 +71,8 @@ export interface ElementVoice {
   blip: number;
 }
 
+/** Something struck a field. The first take rings on one note, so it is only heard where a blade is turned aside. */
+const SHIELD_HITS = ['shield-hit-2', 'shield-hit-3', 'shield-hit-4', 'shield-hit-5'];
 const BURSTS = ['fire-burst-1', 'fire-burst-2', 'fire-burst-3', 'fire-burst-4', 'fire-burst-5', 'fire-burst-6'];
 
 export const ELEMENTS: Readonly<Record<ElementName, ElementVoice>> = {
@@ -80,10 +82,10 @@ export const ELEMENTS: Readonly<Record<ElementName, ElementVoice>> = {
   water: { body: [['water-rush', 0.85], ['water-gurgle', 0.6]], hit: ['water-splash-1', 'water-splash-2', 'water-splash-3', 'water-splash-4'], impact: ['water-splash-1', 'water-splash-2', 'water-splash-3'], rate: 1, gain: 0.72, blip: 0.6667 },
   // Life and Arcane are made of their kits' clips, for the casts the kits leave out. why: design/2026-12-22-picked-sounds-everywhere
   life: { body: [['y-canopy-flow', 0.55], ['y-life-breath', 0.3]], hit: ['y-grace-bow'], impact: ['y-life-touch'], hitGain: 0.5, rate: 1, gain: 0.8, blip: 0.75 },
-  shield: { body: [['y-shield', 0.55], ['shield-field', 0.5]], hit: ['shield-hit-1', 'shield-hit-2', 'shield-hit-3'], impact: ['shield-hit-1', 'shield-hit-2'], rate: 1, gain: 0.85, blip: 0.8333 },
+  shield: { body: [['y-shield', 0.55], ['shield-field', 0.5]], hit: SHIELD_HITS, impact: SHIELD_HITS, rate: 1, gain: 0.85, blip: 0.8333 },
   arcane: { body: [['y-plasma-core', 0.45], ['y-plasma-edge', 0.5]], hit: ['y-plasma-break'], impact: ['y-plasma-break'], rate: 1, gain: 0.9, blip: 1 },
   sigil: { body: [['y-shimmer', 0.32], ['y-arcane', 0.22]], hit: ['y-sigil', 'sigil-gong'], impact: ['y-sigil'], rate: 1.1, gain: 0.85, blip: 1.125 },
-  lightning: { body: [['y-arc-current', 0.94], ['y-arc-sparks', 0.47]], hit: ['y-arc-flash'], impact: ['y-arc-hop-1', 'y-arc-hop-2', 'y-arc-hop-3'], rate: 1, gain: 1, blip: 1.3333 },
+  lightning: { body: [['y-arc-current', 0.94], ['y-arc-sparks', 0.47]], hit: ['y-arc-flash'], impact: ['y-arc-hop-1', 'y-arc-hop-2', 'y-arc-hop-3', 'arc-hop-1', 'arc-hop-2', 'arc-hop-3'], rate: 1, gain: 1, blip: 1.3333 },
   cold: { body: [['y-frost-wind', 0.58], ['y-frost-crackle', 0.52]], hit: ['y-frost-puff'], impact: ['y-frost-snap'], rate: 1.05, gain: 1, blip: 1.5 },
   // Steam (Water + Fire in one rune): a placeholder, the scald's hiss over Water's gurgle, pitched between the two
   steam: { body: [['y-steam', 0.8], ['water-gurgle', 0.3]], hit: ['y-hiss', 'water-splash-1', 'fire-burst-1'], impact: ['y-hiss', 'water-splash-2'], rate: 1.05, gain: 0.8, blip: 0.6111 },
@@ -321,7 +323,7 @@ export function composeHit(el: ElementName | null, amount: number, rand: Rand = 
     return p;
   }
   if (punched && (el === 'fire' || el === 'earth') && !kitOf(el)) return clipPlan(`hit:${el}`, `hit-${el}`, rand, big ? 1 : 0.7);
-  const punch = pick(big ? ['punch-heavy-1', 'punch-heavy-2', 'punch-heavy-3'] : ['punch-1', 'punch-2', 'punch-3'], rand);
+  const punch = takeOf(big ? 'punch-heavy' : 'punch', rand);
   const layers: Layer[] = punched ? [{ clip: punch, gain: big ? 0.8 : 0.55, rate: 1, at: 0, attack: 0.002, hold: 0, release: 0.05 }] : [];
   if (el) {
     const v = ELEMENTS[el], kit = kitOf(el);
@@ -555,7 +557,7 @@ export const composeRockBreak = (rand: Rand = Math.random): Plan => many('wall:b
 /** A blow turned aside by a barrier or ward: Shield's kit's `land`, where it has one. Heard often, so it's soft. */
 export function composeBlocked(rand: Rand = Math.random): Plan {
   const k = kitOf('shield')?.land;
-  return k?.length ? kitPlan('kit:blocked', k, rand) : one('blocked', pick(['shield-hit-2', 'shield-hit-3'], rand), 0.5, 1.1);
+  return k?.length ? kitPlan('kit:blocked', k, rand) : one('blocked', pick(SHIELD_HITS, rand), 0.5, 1.1);
 }
 
 export const UI_SOUNDS = ['move', 'select', 'open', 'close', 'adjust', 'error', 'rebind-pick', 'rebind-hover', 'rebind-swap', 'rebind-reset'] as const;

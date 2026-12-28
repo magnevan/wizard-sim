@@ -12,8 +12,8 @@ export type Takes = readonly [clip: string, n: number, gain: number];
 export interface Voice { windup: Takes; swing: Takes; hit: Takes; die: Takes; /** Only the heavy ones' steps are heard. */ step?: Takes }
 
 const GOBLIN = { hit: ['goblin-hit', 6, 0.38], die: ['goblin-die', 5, 0.27] } as const satisfies Partial<Voice>;
-const CULT = { hit: ['cultist-hit', 3, 0.31], die: ['cultist-die', 4, 0.26] } as const satisfies Partial<Voice>;
-const BONES = { hit: ['skeleton-hit', 3, 0.23], die: ['skeleton-die', 4, 0.3] } as const satisfies Partial<Voice>;
+const CULT = { hit: ['cultist-hit', 5, 0.31], die: ['cultist-die', 4, 0.26] } as const satisfies Partial<Voice>;
+const BONES = { hit: ['skeleton-hit', 6, 0.23], die: ['skeleton-die', 4, 0.3] } as const satisfies Partial<Voice>;
 
 export const VOICES = {
   swarmer: { ...GOBLIN, windup: ['goblin-windup', 6, 0.13], swing: ['goblin-swing', 5, 0.19] },
@@ -22,12 +22,12 @@ export const VOICES = {
   brute: { windup: ['brute-windup', 4, 0.66], swing: ['brute-swing', 4, 0.39], hit: ['brute-slam', 4, 0.73], die: ['brute-die', 4, 0.52], step: ['brute-step', 3, 0.31] },
   grabber: { ...GOBLIN, windup: ['grabber-windup', 3, 0.4], swing: ['grabber-swing', 3, 0.33] },
   imp: { ...GOBLIN, windup: ['imp-windup', 4, 0.35], swing: ['imp-swing', 4, 0.32] },
-  cultist: { ...CULT, windup: ['cultist-windup', 4, 0.1], swing: ['cultist-swing', 3, 0.15] },
+  cultist: { ...CULT, windup: ['cultist-windup', 4, 0.1], swing: ['cultist-swing', 5, 0.15] },
   cultPriest: { ...CULT, windup: ['priest-windup', 4, 0.27], swing: ['priest-loose', 2, 0.21] },
-  cultBruiser: { windup: ['bruiser-windup', 3, 0.41], swing: ['bruiser-swing', 2, 0.27], hit: ['bruiser-hit', 2, 0.53], die: ['bruiser-die', 2, 0.36], step: ['bruiser-step', 3, 0.2] },
-  skeleton: { ...BONES, windup: ['skeleton-windup', 4, 0.15], swing: ['skeleton-swing', 3, 0.08] },
+  cultBruiser: { windup: ['bruiser-windup', 3, 0.41], swing: ['bruiser-swing', 5, 0.27], hit: ['bruiser-hit', 5, 0.53], die: ['bruiser-die', 4, 0.36], step: ['bruiser-step', 3, 0.2] },
+  skeleton: { ...BONES, windup: ['skeleton-windup', 4, 0.15], swing: ['skeleton-swing', 5, 0.08] },
   necromancer: { ...BONES, windup: ['necromancer-windup', 4, 0.37], swing: ['necromancer-loose', 2, 0.2] },
-  deadKnight: { windup: ['knight-windup', 3, 0.45], swing: ['knight-swing', 2, 0.32], hit: ['knight-hit', 2, 0.51], die: ['knight-die', 2, 0.55], step: ['knight-step', 4, 0.21] },
+  deadKnight: { windup: ['knight-windup', 3, 0.45], swing: ['knight-swing', 5, 0.32], hit: ['knight-hit', 5, 0.51], die: ['knight-die', 4, 0.55], step: ['knight-step', 4, 0.21] },
   shade: { windup: ['shade-windup', 5, 0.28], swing: ['shade-swing', 4, 0.36], hit: ['shade-hit', 4, 0.4], die: ['shade-die', 5, 0.29] },
   // the goblins with a job (why: design/2026-12-26-the-road-has-sounds)
   wheeler: { ...GOBLIN, windup: ['wheel-windup', 3, 0.38], swing: ['goblin-swing', 5, 0.19], hit: ['wheel-shove', 3, 0.55] },

@@ -5,7 +5,7 @@
  * Drawn only. why: code/2026-12-28-roads-look-used
  */
 export type Pt = readonly [number, number];
-export interface RoadEnd { /** how its track ends there: into the turns, over `back` u; or running on at full depth, on to a bridge */ kind: 'turns' | 'runs-on'; back: number }
+export interface RoadEnd { /** how its track ends there: into the turns, over `back` u; or running on at full depth, where it meets another on a bridge */ kind: 'turns' | 'runs-on'; back: number }
 export interface Turns { /** by `line:end` (0 its first point, 1 its last) */ ends: Map<string, RoadEnd>; curves: Pt[][] }
 
 /** u: how far two ends may lie apart and still meet; how near an end comes to the middle of a line it runs into; how far from the meeting a turn begins and ends; the least it needs. */
@@ -41,7 +41,6 @@ export function roadTurns(lines: readonly (readonly Pt[])[], loose: ReadonlySet<
   const from = (n: number, k: number): readonly Pt[] => (k ? [...lines[n]].reverse() : lines[n]);
   for (const key of loose) {
     const [n, k] = key.split(':').map(Number), mine = from(n, k), e = mine[0];
-    if (!lawn(...e)) { ends.set(key, { kind: 'runs-on', back: 0 }); continue; }
     const arms: { line: readonly Pt[]; key: string }[] = [];
     lines.forEach((line, m) => {
       if (m === n) return;
@@ -50,8 +49,10 @@ export function roadTurns(lines: readonly (readonly Pt[])[], loose: ReadonlySet<
       const side = parted(line, e); if (side.d < TURN.side) side.arms.forEach((a, j) => arms.push({ line: a, key: `${m}/${j}` }));
     });
     if (!arms.length) continue;
+    if (!lawn(...e)) { ends.set(key, { kind: 'runs-on', back: 0 }); continue; }
     // (off a bridge that ends close by, wheels turn from its last board)
-    let back = 0; while (back < TURN.reach && lawn(...along(mine, back + 0.25))) back += 0.25;
+    const most = Math.min(TURN.reach, mine.slice(1).reduce((l, p, i) => l + apart(mine[i], p), -1));
+    let back = 0; while (back < most && lawn(...along(mine, back + 0.25))) back += 0.25;
     const s = along(mine, back), into = unit(along(mine, back + 1), s);
     ends.set(key, { kind: 'turns', back });
     const turns = arms.map((a) => { const t = along(a.line, TURN.reach), home = unit(t, along(a.line, TURN.reach - 1)); return { ...a, t, home, bend: -(into[0] * home[0] + into[1] * home[1]) }; }).filter((a) => apart(s, a.t) > TURN.least), kindly = turns.filter((a) => a.bend > SHARP);

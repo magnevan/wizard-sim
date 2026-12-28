@@ -24,6 +24,12 @@ describe('wheels turning off a side road', () => {
   it('join two loose ends at a corner once, and leave a road that ends alone as it was', () => {
     expect(roadTurns([row([-30, 0], [0, 0]), row([0, 1], [0, 30])], new Set(['0:1', '1:0']), lawn).curves.length).toBe(1);
     expect(roadTurns([row([-30, 0], [0, 0])], new Set(['0:0', '0:1']), lawn)).toEqual({ ends: new Map(), curves: [] });
+    expect(roadTurns([row([-30, 0], [0, 0])], new Set(['0:0', '0:1']), () => false)).toEqual({ ends: new Map(), curves: [] });
+  });
+  it('start on the road itself where the side road is shorter than a turn', () => {
+    const t = roadTurns([main, row([0, 5], [0, 1])], new Set(['1:1']), lawn), back = t.ends.get('1:1')!.back;
+    expect(back).toBeLessThan(4); expect(t.curves.length).toBe(2);
+    for (const c of t.curves) for (const [x, y] of c) expect(Number.isFinite(x + y)).toBe(true);
   });
 });
 

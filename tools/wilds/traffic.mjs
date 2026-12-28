@@ -1,5 +1,5 @@
 /**
- * Who goes where on a land's roads: people travel between its villages and camps, and in and out where a road leaves it, each by the
+ * Who goes where on a land's roads: people travel between its villages and camps, and a few come and go at every way's end, each by the
  * shortest way along the roads and tracks. So a road between two villages is trodden far more than a path to one glade, a bridge takes
  * all who cross there, and where ways meet, corners are cut the way most people turn. settle.mjs treads it into the ground.
  * why: code/2026-12-28-roads-look-used
@@ -34,7 +34,7 @@ export function traffic(lines, places) {
     const e = { id: edges.length, pts: [best.a.p, best.b.p], half: 0, long: best.d, use: 0 }; edges.push(e); e.a = meet(best.a.k, e); e.b = meet(best.b.k, e);
   }
 
-  // ---- who sets out: a place's people, and whoever comes along a road from beyond the land
+  // ---- who sets out: a place's people, and a few at every end of a way: they come from beyond the land, or have been to the glade it leads to
   const from = new Map(); for (const h of homes) { const r = root(h.at); from.set(r, (from.get(r) ?? 0) + Math.sqrt(h.n)); }
   for (const [r, es] of at) if (es.length === 1 && !from.has(r)) from.set(r, 0.6 * Math.min(1, es[0].half / 1.4));
   const turns = new Map(), stops = [...from.keys()];

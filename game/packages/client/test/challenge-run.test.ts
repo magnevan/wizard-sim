@@ -57,7 +57,7 @@ describe('what is asked about a fight', () => {
 
   it('shows the last go again, move for move, then goes back to where it was asked from', () => {
     const r = new ChallengeRun(() => true), w = make(f.id);
-    const move = (t: number): PlayerInput => ({ ...NO_INPUT, moveX: t % 180 < 120 ? 1 : -1, moveY: t % 90 < 45 ? 0.5 : -0.5 });
+    const move = (t: number): PlayerInput => ({ ...NO_INPUT, moveX: t % 180 < 150 ? 1 : -1, moveY: t % 90 < 45 ? 0.5 : -0.5 });
     expect(play(w, r, 90, move)).toBe('rate');
     const went = r.went, at = w.clock[0], h = hashWorld(w);
     r.watch(); replaceWorld(w, make(f.id));

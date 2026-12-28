@@ -81,7 +81,7 @@ export class CampSounds {
       if (d < near) { near = d; best = { id, x: f!.x, y: f!.y }; }
     };
     if (!fireOut(w)) look('own', nightFire(w));
-    if (w.trip) for (const f of this.fires(w)) if (!doused(w, f.n)) look(`${f.n}`, f);
+    if (w.trip || w.mode.id === 'challenge') for (const f of this.fires(w)) if (!doused(w, f.n)) look(`${f.n}`, f);
     const f = best as { id: string; x: number; y: number } | null;
     return f ? [{ id: `campfire:${f.id}|fire`, x: f.x, y: f.y, gain: 1, plan: () => composeCampFire(this.rand) }] : [];
   }

@@ -3,7 +3,7 @@
 // `npm run content -- grid ...`) or the scene, then run `npm run content:build`. `npm run content:check`
 // fails while this file is stale.
 import type { RoomDef } from '../room';
-import { ROOM as FROM } from './foes.gen';
+import { ROOM as FROM } from './trip.gen';
 
-/** The challenge room's layout: the foes room's (670480ce with what is changed). */
-export const ROOM = { ...FROM, id: 'challenge', ...{} } as const satisfies RoomDef;
+/** The challenge room's layout: the trip room's (092b10f9 with what is changed). */
+export const ROOM = { ...FROM, id: 'challenge', ...{"starts":[[244,-54],[245.6,-54],[242.4,-54],[247.2,-54]]} } as const satisfies RoomDef;

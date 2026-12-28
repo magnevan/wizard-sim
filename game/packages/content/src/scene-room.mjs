@@ -68,8 +68,8 @@ export const DERIVED_ROOMS = {
   // the toll gate as a short, a standard and a long fight (sim lengths.ts): the fourth prepared road, the party a little up the
   // road from its gate. `thin`: its module holds only what is set, over the source's own
   lengths: { from: 'trip4', thin: true, set: { starts: [[149.8, 27], [151.6, 27], [149.8, 25.4], [151.6, 25.4]] } },
-  // the field where fights are rated (sim challenge.ts): the open ground of the room for new enemies
-  challenge: { from: 'foes', thin: true, set: {} },
+  // the places where fights are rated (sim challenge.ts): along the first prepared road, the party in the glade until one is picked
+  challenge: { from: 'trip', thin: true, set: { starts: [[244, -54], [245.6, -54], [242.4, -54], [247.2, -54]] } },
 };
 
 /** The derived rooms of `rooms` (a room whose source isn't among them is left out). */

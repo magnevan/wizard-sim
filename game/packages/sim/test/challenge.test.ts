@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, ROUNDS, TERRAIN, T, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
+import { CHALLENGE, CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
+import { wallAt } from '../src/walls';
 
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, secs: number): void => { for (let t = 0; t < T(secs); t++) step(w, still); };
@@ -43,6 +44,20 @@ describe('the fights to rate', () => {
       if (Math.abs(x - sx) > 21 || y - sy < -19 || y - sy > 10) hidden.push(`${f.id}: ${who} at ${x}, ${y}`);
     }
     expect(hidden).toEqual([]);
+    const popUp = CHALLENGES.flatMap((f) => f.groups.slice(1).flatMap((g) => g.who.filter(([, x]) => Math.abs(x - (f.start?.[0] ?? 0)) < 23).map(([who, x, y]) => `${f.id}: ${who} at ${x}, ${y}`)));
+    expect(popUp).toEqual([]); // (and those who come later walk in from beside the screen)
+  });
+
+  it('have everybody clear of what stands at their place, on the one level', () => {
+    const w = createWorld(7, 1, { room: 'challenge' }), { rows } = w.def.height!, wrong: string[] = [];
+    const level = (x: number, y: number): string => rows[Math.floor((y + w.def.h / 2) * 2)][Math.floor((x + w.def.w / 2) * 2)];
+    for (const f of CHALLENGES) {
+      const [px, py] = PLACES[f.place], [sx, sy] = f.start ?? [0, 0];
+      for (const [who, x, y] of [...CHALLENGE.seats.map(([x, y], i) => [`wizard ${i}`, sx + x, sy + y] as const), ...f.groups.flatMap((g) => g.who)]) {
+        if (wallAt(w, px + x, py + y, who === 'ballista' ? 1.2 : 0.7, -1, true) >= 0 || level(px + x, py + y) !== level(px, py)) wrong.push(`${f.id} (${f.place}): ${who} at ${x}, ${y}`);
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 
   it('begin with the first group only, and the next comes when few are left or its time is up', () => {
@@ -95,7 +110,7 @@ describe('the fights to rate', () => {
   });
 
   it('come at once only where that is the fight', () => {
-    const early = CHALLENGES.filter((f) => { const w = fight(f.id); run(w, 3); return challengeNow(w)!.secs > 0; }).map((f) => f.id);
+    const early = CHALLENGES.filter((f) => { const w = fight(f.id, MAX_SEATS); run(w, 3); return challengeNow(w)!.secs > 0; }).map((f) => f.id);
     expect(early).toEqual(CHALLENGES.filter((f) => f.sudden).map((f) => f.id));
   });
 

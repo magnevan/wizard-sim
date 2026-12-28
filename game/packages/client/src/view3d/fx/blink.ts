@@ -5,12 +5,14 @@ import { BODY_SCALE } from '../bodies';
 import { knobUniforms } from './knobs3d';
 import { premulMaterial } from './particles';
 import type { Batch, RGB } from './standins-batch';
-import type { Rec } from './standins-notes';
+import { LIFE, type Rec } from './standins-notes';
 
 const K = knobUniforms('3d.shield.blink', {
   uKRim: [1, { min: 0, max: 2, help: 'Brightness at the glass edges' }],
   uKCracks: [1, { min: 0, max: 2, help: 'Gold in the departing silhouette' }],
 });
+/** s a returning player's figure takes to fade. */
+const BACK_S = LIFE.back;
 const gold: RGB = [1, .36, .012], hot: RGB = [1, .94, .65];
 const ramp = (t: number, a: number, b: number) => THREE.MathUtils.smoothstep(t, a, b);
 
@@ -44,15 +46,15 @@ function silhouette(): THREE.BufferGeometry | undefined {
 
 function pane() {
   return premulMaterial(new THREE.ShaderMaterial({
-    uniforms: { ...K.u, age: { value: 0 } },
+    uniforms: { ...K.u, age: { value: 0 }, still: { value: 0 } },
     vertexShader: `
-      uniform float age;
+      uniform float age, still;
       varying vec3 vN, vEye, local;
       void main(){
         local = position;
         vec3 p = position;
         // The hem tucks in first. Opposite sides hinge toward the axis.
-        float fold = smoothstep(.065,.235,age-.017*p.y);
+        float fold = smoothstep(.065,.235,age-.017*p.y)*(1.-still);
         p.xz *= 1.-fold;
         p.y *= 1.-fold*fold;
         p.x += .54*sin(fold*3.14159)*position.z*p.y;
@@ -63,7 +65,7 @@ function pane() {
       }`,
     fragmentShader: `
       ${K.glsl}
-      uniform float age;
+      uniform float age, still;
       varying vec3 vN, vEye, local;
       float fracture(vec2 p){
         vec2 nearest = vec2(10.);
@@ -82,8 +84,8 @@ function pane() {
         float rim = pow(1.-abs(dot(n,normalize(vEye))),2.);
         float shine = pow(max(0.,dot(n,normalize(vec3(-.6,.65,.5)))),16.);
         float line = fracture(vec2(local.x+.67*local.z,local.y)*2.25)
-          *smoothstep(.0,.085,age)*uKCracks;
-        float fade = 1.-smoothstep(.21,.28,age);
+          *smoothstep(.0,.085,age)*uKCracks*(1.-still);
+        float fade = mix(1.-smoothstep(.21,.28,age), 1.-smoothstep(0.,1.,age/${BACK_S.toFixed(2)}), still);
         float fill = .58;
         float light = uKRim*(rim*1.55+shine*.66);
         vec3 c = fill*vec3(.07,.21,.34)+light*vec3(1.3,1.18,.82)+line*vec3(1.32,.57,.04);
@@ -119,13 +121,20 @@ export class Blink {
     for (const mesh of this.pool) mesh.visible = false;
   }
 
-  private glass(geo: THREE.BufferGeometry, age: number, x: number, h: number, z: number, face: number): void {
+  private glass(geo: THREE.BufferGeometry, age: number, x: number, h: number, z: number, face: number, still = 0): void {
     const mesh = this.pool.find(m => !m.visible) ?? this.add(geo);
     mesh.geometry = geo;
     mesh.visible = true;
-    mesh.material.uniforms.age.value = age;
+    mesh.material.uniforms.age.value = age; mesh.material.uniforms.still.value = still;
     mesh.position.set(x, h, z);
     mesh.rotation.y = face;
+  }
+
+  /** A player back after a dropped connection (sim quiet.ts): their figure fades where they were left. Where they stand now, a rim of light fades off them (standins-notes.ts backGlow). */
+  back(b: Batch, r: Rec, t: number): void {
+    this.body ??= silhouette();
+    if (!this.body || t >= BACK_S) return;
+    this.glass(this.body, t, r.x, b.ground(r.x, r.y), r.y, -r.r * Math.PI * 2, 1); // (the note's r: which way they face, in turns)
   }
 
   draw(b: Batch, r: Rec, t: number): void {

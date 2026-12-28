@@ -264,6 +264,12 @@ function wizardNear(w: World, x: number, y: number): number {
   return d;
 }
 
+/** Is a stop's fight under way near a wizard? One left behind doesn't count, as in tickTired. */
+export function fightClose(w: World): boolean {
+  for (let k = 0; k < ALL; k++) if (w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.fight) { const m = midOf(w, k); if (m && wizardNear(w, m.x, m.y) < TRIP.lay) return true; }
+  return false;
+}
+
 /** How many steps stat `stat` (FOE_STATS) of enemy kind `f` (FOES) stands from its own. */
 export const foeSteps = (w: World, f: number, stat: number): number => w.trip?.foes[f * FOE_STATS.length + stat] ?? 0;
 /** What archetype `arch` is tuned to, times its own: health, damage, speed. */

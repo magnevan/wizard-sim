@@ -10,8 +10,11 @@
  * and replays to now. So nobody waits on the network for their own actions; remote players
  * may snap a little when a prediction was wrong.
  *
- * If someone's inputs fall more than `window` ticks behind, we stop and wait (we can't rewind
- * further than the snapshots we keep). Hashes are exchanged only for confirmed ticks (all inputs
+ * If someone's inputs fall more than `window` ticks behind, we stop and wait. While `quiet` says that nothing is going
+ * on, we play on up to `far` ticks past them instead, and take it all back when they come. The snapshots that far back
+ * are sparse: a deep rewind starts from the one before. why: code/2026-12-28-quiet-stretches-play-on
+ *
+ * Hashes are exchanged only for confirmed ticks (all inputs
  * real), so a mid-prediction world is never compared.
  *
  * Drop-out and rejoin. A seat can be marked gone from tick T: from then on it plays NO_INPUT
@@ -60,6 +63,14 @@ export type AimPrediction = 'world' | 'relative';
 /** Seats whose inputs end within this many ticks of each other went quiet together (0.25 s). */
 const TOGETHER = 15;
 
+/** Of the snapshots older than the window, every tenth tick's is kept (HASH_EVERY is a multiple, so those ticks can be hashed). */
+const SPARSE = 10;
+/**
+ * After a rewind deeper than the window, how many advance() calls the next one that deep waits, while it is quiet and we can play on meanwhile.
+ * Without it, a line that is always that late would have us replay it all with every packet.
+ */
+const DEEP_REST = 60;
+
 /** Rewinds held for a reader that never comes (a page without a match log). */
 const MAX_REWINDS = 1000;
 
@@ -101,8 +112,14 @@ export function decodeInputs(buf: Uint8Array): { first: number; rows: (PlayerInp
 }
 
 export class RollbackSession extends LockstepSession {
-  /** Snapshots of the world at the start of each recent tick, in a ring. */
-  private snaps: (Snapshot | null)[];
+  /** Snapshots of the world at the start of recent ticks, by tick: each of the last `window`, every SPARSE-th up to `far` back. */
+  private snaps = new Map<number, Snapshot>();
+  /** Buffers of snapshots let go, to be written again. */
+  private spare: Snapshot[] = [];
+  /** Is nothing going on in the world as this page has it, so that playing on past `window` ticks is worth a deep rewind later? */
+  quiet: () => boolean = () => false;
+  /** advance() calls left until the next deep rewind (DEEP_REST). Not ticks: those stop while we wait for somebody. */
+  private rest = 0;
   /** The inputs each recent tick actually ran with (real or predicted), by tick. */
   private used = new Map<number, PlayerInput[]>();
   /** The earliest tick whose inputs turned out different from what ran: rewind to here. */
@@ -139,10 +156,9 @@ export class RollbackSession extends LockstepSession {
   private posX: Float64Array;
   private posY: Float64Array;
 
-  constructor(world: World, net: Transport, seats: readonly number[], delay = 1, autoFlush = true, readonly window = 40) {
+  constructor(world: World, net: Transport, seats: readonly number[], delay = 1, autoFlush = true, readonly window = 40, readonly far = window) {
     super(world, net, seats, delay, autoFlush);
     this.acceptsPast = true;
-    this.snaps = Array.from({ length: window + 2 }, () => null);
     this.gone = seats.map(() => null);
     this.muted = seats.map(() => false);
     this.posX = new Float64Array(POS_RING * seats.length);
@@ -211,12 +227,33 @@ export class RollbackSession extends LockstepSession {
     for (const [t, s] of this.inputs) if (t >= end) s[p] = undefined;
     // It was away before, and that gap may not be confirmed yet: only the new one is kept in `gone`, so the old one is written out.
     const g = this.gone[p];
-    if (g) for (let t = Math.max(g.from, this.confirmed - this.window); t < Math.min(g.until, end); t++) this.slot(t)[p] ??= NO_INPUT;
+    if (g) for (let t = Math.max(g.from, this.confirmed - this.far); t < Math.min(g.until, end); t++) this.slot(t)[p] ??= NO_INPUT;
     this.gone[p] = { from: end, until: Infinity };
     this.muted[p] = false;
     this.weNeed[p] = end;
     this.unconfirm(end);
     this.recheck(end);
+  }
+
+  /**
+   * The match has seat p gone since tick `left`, and here it plays, or left at another tick: word of a drop or a return
+   * reached only some of the pages. Makes this page's past the match's. False: it can't be replayed that far, or inputs are missing.
+   */
+  leftAt(p: number, left: number): boolean {
+    const g = this.gone[p];
+    if (g?.from === left) {
+      const back = g.until;
+      if (back === Infinity) return true;
+      if (!this.canChange(back)) return false;
+      this.gone[p] = { from: left, until: Infinity };
+      for (const [t, s] of this.inputs) if (t >= back) s[p] = undefined;
+      this.unconfirm(back);
+      this.recheck(back);
+      return true;
+    }
+    if ((g && g.until > left) || this.weNeed[p] < left || !this.canChange(left)) return false;
+    this.dropSeat(p, left);
+    return true;
   }
 
   /** Seat p plays again from tick `at` (a newcomer took it, holding everything from tick `since`). */
@@ -231,15 +268,34 @@ export class RollbackSession extends LockstepSession {
     this.recheck(at);
   }
 
-  /** Can tick t still change here: not confirmed yet, or its snapshot is still held? A drop or a resume from before that can't be played. */
+  /** Can tick t still change here: not confirmed yet, or a snapshot to replay it from is still held? A drop or a resume from before that can't be played. */
   canChange(t: number): boolean {
-    return t >= this.confirmed || (this.tick - t <= this.window && !!this.snaps[t % this.snaps.length]);
+    return t >= this.confirmed || (this.tick - t <= this.far && this.baseOf(t) >= 0);
+  }
+
+  /** The latest tick, t or before it, whose snapshot we hold; -1: none. */
+  private baseOf(t: number): number {
+    for (let k = t; k >= Math.max(0, t - this.window - SPARSE); k--) if (this.snaps.has(k)) return k;
+    return -1;
+  }
+
+  /** Keeps the world as it is now, at the start of tick t, while we have run up to `head`. */
+  private keep(t: number, head: number): void {
+    if (head - t > this.window + 1 && t % SPARSE && !this.snaps.has(t)) return;
+    this.snaps.set(t, snapshotInto(this.world, this.snaps.get(t) ?? this.spare.pop() ?? null));
+    if (t < head) return;
+    // (a rejoined page's first ones have no sparse one before them: they stay until they are too old)
+    const drop = (k: number) => { const s = this.snaps.get(k); if (s) { this.snaps.delete(k); if (this.spare.length < 4) this.spare.push(s); } };
+    const thin = t - this.window - 2;
+    if (thin % SPARSE && this.baseOf(thin - 1) >= 0) drop(thin);
+    for (const k of this.snaps.keys()) if (k < t - this.far - SPARSE) drop(k);
   }
 
   /** The world at the confirmed tick, and every input known from there, for a rejoining peer. */
   handover(): Handover {
-    const c = this.confirmed;
-    const snap = c === this.tick ? snapshot(this.world) : this.snaps[c % this.snaps.length]!.map((b) => b.slice());
+    // (from the snapshot before, when that tick's own is one of those let go)
+    const c = this.confirmed === this.tick ? this.tick : this.baseOf(this.confirmed);
+    const snap = c === this.tick ? snapshot(this.world) : this.snaps.get(c)!.map((b) => b.slice());
     let last = c;
     for (const t of this.inputs.keys()) if (t >= last) last = t + 1;
     const rows: (PlayerInput | undefined)[][] = [];
@@ -250,7 +306,7 @@ export class RollbackSession extends LockstepSession {
   /** Start this (fresh) session inside a running match from a handover; our own seat plays from tick `at`. */
   startMidway(h: Handover, at: number): void {
     restore(this.world, h.snap);
-    this.inputs.clear(); this.used.clear(); this.hashes.clear(); this.settling = []; this.snaps.fill(null); this.posTick.fill(-1);
+    this.inputs.clear(); this.used.clear(); this.hashes.clear(); this.settling = []; this.snaps.clear(); this.rest = 0; this.posTick.fill(-1);
     this.lastHash = [0, 0];
     const { first, rows } = decodeInputs(h.inputs);
     rows.forEach((row, k) => row.forEach((x, p) => { if (x) this.slot(first + k)[p] = x; }));
@@ -263,7 +319,7 @@ export class RollbackSession extends LockstepSession {
     this.scheduled = at;
     this.seats.forEach((_, p) => {
       let t = h.tick;
-      while (this.inputs.get(t)?.[p]) t++;
+      while (this.inputs.get(t)?.[p] || (this.isGone(t, p) && this.gone[p]!.until < Infinity)) t++;
       this.weNeed[p] = p === me ? at : t;
       this.theyNeed[p] = at;
     });
@@ -291,7 +347,7 @@ export class RollbackSession extends LockstepSession {
 
   /** After the inputs of some seat changed from tick t on: rewind to the first tick that ran differently. */
   private recheck(t: number): void {
-    for (let k = Math.max(t, this.tick - this.window); k < this.tick; k++) {
+    for (let k = Math.max(t, this.tick - this.far); k < this.tick; k++) {
       const u = this.used.get(k);
       if (u && u.some((x, p) => !same(x, this.inputFor(k, p)))) { this.rewindTo = Math.min(this.rewindTo, k); return; }
     }
@@ -302,7 +358,7 @@ export class RollbackSession extends LockstepSession {
     if (this.isGone(t, p)) return NO_INPUT;
     const real = this.inputs.get(t)?.[p];
     if (real) return real;
-    for (let k = t - 1; k >= Math.max(0, t - 120); k--) {
+    for (let k = t - 1; k >= Math.max(0, t - this.far - 60); k--) {
       const prev = this.inputs.get(k)?.[p];
       if (!prev) continue;
       const [aimX, aimY] = this.predictAim(t, p, k, prev);
@@ -390,10 +446,13 @@ export class RollbackSession extends LockstepSession {
    */
   holdingUp(): number[] {
     const c = this.confirmed;
-    if (this.tick - c < this.window) return [];
+    if (this.tick - c < this.reach()) return [];
     const seats = this.seats.map((_, p) => p).filter((p) => p !== this.me() && !this.isGone(c, p));
     return seats.some((p) => this.weNeed[p] <= c) ? seats.filter((p) => this.weNeed[p] <= c + TOGETHER) : [];
   }
+
+  /** How far past the last confirmed tick we may run now. */
+  private reach(): number { return this.tick - this.confirmed >= this.window && this.quiet() ? this.far : this.window; }
 
   /** Every seat's input for tick t is real (or the seat is gone then). */
   private known(t: number): boolean {
@@ -401,9 +460,10 @@ export class RollbackSession extends LockstepSession {
     return this.seats.every((_, p) => this.isGone(t, p) || !!s?.[p]);
   }
 
-  private runTick(): void {
+  /** `head`: how far we have run, during a replay. */
+  private runTick(head = this.tick): void {
     const t = this.tick;
-    this.snaps[t % this.snaps.length] = snapshotInto(this.world, this.snaps[t % this.snaps.length]);
+    this.keep(t, head);
     // Where every wizard stands now (the aim guess works from it); a wizard's body slot is its seat.
     const r = t % POS_RING, b = this.world.bodies;
     this.posTick[r] = t;
@@ -421,42 +481,44 @@ export class RollbackSession extends LockstepSession {
   advance(max = 8): number {
     const me = this.me();
     // 1. A correction arrived: rewind to it and replay up to where we were.
-    if (this.rewindTo < this.tick) {
+    if (this.rest > 0) this.rest--;
+    if (this.rewindTo < this.tick && !(this.rest > 0 && this.tick - this.rewindTo > this.window && this.tick - this.confirmed < this.far && this.quiet())) {
       const now = this.tick, from = this.rewindTo;
       this.rewindTo = Infinity;
-      const snap = this.snaps[from % this.snaps.length];
-      if (snap && now - from <= this.window) {
+      const base = this.baseOf(from), snap = this.snaps.get(base);
+      if (snap && now - from <= this.far) {
         const began = this.clock();
         this.hooks.preRewind?.(this.world); // the client notes where things were drawn, to ease the correction
         restore(this.world, snap);
         this.replaying = true;
-        while (this.tick < now) { this.runTick(); this.replayed++; }
+        while (this.tick < now) { this.runTick(now); this.replayed++; }
         this.replaying = false;
         this.hooks.postRewind?.(this.world);
-        if (this.rewinds.length < MAX_REWINDS) this.rewinds.push({ ticks: now - from, ms: this.clock() - began });
+        if (now - base > this.window) this.rest = DEEP_REST;
+        if (this.rewinds.length < MAX_REWINDS) this.rewinds.push({ ticks: now - base, ms: this.clock() - began });
       }
     }
-    // 2. Move the confirmed frontier, and hash confirmed ticks.
-    while (this.confirmed < this.tick && this.known(this.confirmed)) {
+    // 2. Move the confirmed frontier (not past a correction still to be made), and hash confirmed ticks.
+    while (this.confirmed < Math.min(this.tick, this.rewindTo) && this.known(this.confirmed)) {
       this.confirmed++;
       const c = this.confirmed;
       // The snapshot at the start of tick c is the world after tick c-1: confirmed, so comparable. On a quick link
       // every tick is confirmed before the next one runs, and that world is the live one.
-      const after = () => (c === this.tick ? snapshot(this.world) : this.used.has(c) ? this.snaps[c % this.snaps.length] : null);
+      const after = () => (c === this.tick ? snapshot(this.world) : this.used.has(c) ? this.snaps.get(c) ?? null : null);
       if (c % HASH_EVERY === 0) {
         const s = after();
         if (s) this.settling.push([c, hashSnapshot(s)]);
       }
       while (this.settling.length && this.settling[0][0] + HASH_SETTLE <= c) { const [t, h] = this.settling.shift()!; this.hashes.set(t, h); this.lastHash = [t, h]; }
       this.onConfirm?.(c - 1, this.seats.map((_, p) => this.inputFor(c - 1, p)), after);
-      this.used.delete(c - this.window - 4);
-      this.inputs.delete(c - this.window - 70);
+      this.used.delete(c - this.far - 4);
+      this.inputs.delete(c - this.far - 70);
     }
     // 3. New ticks: as far as our own input is in, but no further than the window past the confirmed.
     let ran = 0;
     while (ran < max) {
       if (!this.isGone(this.tick, me) && !this.inputs.get(this.tick)?.[me]) break; // our own input for this tick isn't scheduled yet
-      if (this.tick - this.confirmed >= this.window) { this.stalls++; if (ran === 0) this.waitedTicks++; break; }
+      if (this.tick - this.confirmed >= this.reach()) { this.stalls++; if (ran === 0) this.waitedTicks++; break; }
       this.runTick();
       ran++;
     }

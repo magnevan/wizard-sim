@@ -109,7 +109,7 @@ const INAUDIBLE = 0.025;
 const SAME_EVENT_TICKS = 6;
 /** The shortest a charge-up sounds, s, however quickly the button is let go. */
 const CHARGE_MIN_S = 0.3;
-/** How long a late event stays worth hearing (a rollback's 1 s window, and a little). */
+/** How long a late event stays worth hearing (a rollback's 1 s window, and a little; a deeper one, in a quiet stretch, brings nothing worth hearing). */
 const LATE_MAX_TICKS = 75;
 /** Ticks the clock has to skip between two shown steps for the world to be another one, as on joining a match: what differs hasn't just happened. */
 const JUMPED = 120;
@@ -449,7 +449,7 @@ export class SoundDirector {
         return;
       }
       case 'surge': this.ask('zap', x, y, () => composeImpact('lightning', 0.6, r)); return;
-      case 'blink': this.ask('move', x, y, () => composeBlink(r)); return;
+      case 'blink': if (e.ev !== EV.back) this.ask('move', x, y, () => composeBlink(r)); return;
       case 'shatter': if (big(w, e.who)) this.ask('interaction', x, y, () => composeIceBody('break', r), 1, false, 'shatter'); else this.ask('interaction', x, y, () => composeInteraction('shatter', r), 1, false, 'shatter'); return;
       case 'freeze': if (big(w, e.who)) this.ask('interaction', x, y, () => composeIceBody('set', r), 1, false, 'freeze'); else this.ask('interaction', x, y, () => composeInteraction('freeze', r), 1, false, 'freeze'); return;
       case 'fizzle':

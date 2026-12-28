@@ -365,7 +365,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       const free = thornsClip(w, x, y, nx, ny); // (not over a ring of thorns)
       nx = x + (nx - x) * free; ny = y + (ny - y) * free;
       const bx = x - nx, by = y - ny, bl = len(bx, by);
-      for (let k = 0; k < 200 && !freeSpot(w, src, nx, ny); k++) {
+      for (let k = 0; k < 200 && !standable(w, src, nx, ny); k++) {
         if (bl < 1e-6) break;
         nx += (bx / bl) * 0.25; ny += (by / bl) * 0.25;
         if ((x - nx) * bx + (y - ny) * by < 0) { nx = x; ny = y; break; } // walked back past where we stood
@@ -409,8 +409,8 @@ function healStrike(w: World, src: number, spec: SpellSpec, p: Payload, x: numbe
   }
 }
 
-/** Can body `self` stand at (x, y): on the room's floor (not over water or a drop), not inside rock, not overlapping another body? */
-function freeSpot(w: World, self: number, x: number, y: number): boolean {
+/** Can seat `self`'s wizard stand at (x, y): the room's own floor, clear of rock and of every other body? */
+export function standable(w: World, self: number, x: number, y: number): boolean {
   const b = w.bodies;
   if (w.def.terrain[Math.floor((y + w.def.h / 2) / CELL)]?.[Math.floor((x + w.def.w / 2) / CELL)] !== '.') return false;
   if (isRockHit(w, wallAt(w, x, y, b.r[self], -1, true))) return false;

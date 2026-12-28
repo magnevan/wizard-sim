@@ -4,7 +4,7 @@
  * To search further, raise the seeds. why: code/2026-12-23-one-side-steps-down
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { NO_INPUT, createWorld, quantize } from '@wizard-sim/sim';
+import { ARCH, NO_INPUT, cheatInput, createWorld, quantize, quiet } from '@wizard-sim/sim';
 import { subscribe, type Bus, type Handlers } from '../src/net/bus';
 import type { NetPlay } from '../src/net/netplay';
 
@@ -30,7 +30,8 @@ afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 type Link = [number, number];
 const FRAME = 17, LATENCY = 20;
 
-async function party(n: number, seed: number, shuffled = false) {
+/** `foe`: a brute stands by them from the start, so it is never quiet and a silent friend stops the match after a second. */
+async function party(n: number, seed: number, shuffled = false, foe = false) {
   const { NetPlay } = await import('../src/net/netplay');
   let r = seed * 7919 + 1;
   const rnd = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -75,7 +76,10 @@ async function party(n: number, seed: number, shuffled = false) {
         const s = p.session, w = worlds[i];
         if (!s) return;
         for (let k = 1 + Math.max(0, Math.min(6, s.lag - 2)); k > 0; k--) {
-          while (s.nextScheduled <= w.clock[0] + s.delay) s.pushLocal(quantize({ ...NO_INPUT, moveX: [60, -60, 30, -30][p.seat], aimX: 64, aimY: 0 }));
+          while (s.nextScheduled <= w.clock[0] + s.delay) {
+            const input = quantize({ ...NO_INPUT, moveX: [60, -60, 30, -30][p.seat], aimX: 64, aimY: 0 });
+            s.pushLocal(p.withPlace(foe && p.seat === 0 && s.nextScheduled === 5 ? cheatInput(w, 0, input, { do: 'spawn', arg: ARCH.brute, x: w.bodies.x[0] + 8, y: w.bodies.y[0] }) : input));
+          }
           s.advance(1);
         }
       });
@@ -102,7 +106,7 @@ async function party(n: number, seed: number, shuffled = false) {
     worlds.forEach((w, i) => expect(w.clock[0] - at[i]).toBeGreaterThan(40));
     expect(new Set(pages.map((p) => p.seat)).size).toBe(n);
   };
-  return { pages, play, sever, heal, together, rnd };
+  return { pages, worlds, play, sever, heal, together, rnd };
 }
 
 const HALVES: Link[] = [[0, 2], [0, 3], [1, 2], [1, 3]];
@@ -128,7 +132,7 @@ it.each([3300, 4800, 6000])('three players, and only the link between two of the
 }, 30_000);
 
 // Seeds that froze, split or restarted a match while this was built, and a few beside them.
-it.each([7, 11, 17, 44, 116, 125, 308, 319])('random links go twice (seed %i)', async (seed) => {
+it.each([7, 11, 17, 44, 110, 116, 125, 308, 319])('random links go twice (seed %i)', async (seed) => {
   const n = 2 + (seed % 3), m = await party(n, seed, seed % 2 === 0);
   await m.play(1500);
   const links: Link[] = [];
@@ -167,7 +171,7 @@ it('a page slow to fetch the next room is waited for, and nobody is dropped', as
 }, 30_000);
 
 it('says whom the match waits for while it stands still, and stops once they are back or dropped', async () => {
-  const m = await party(2, 5), [a, b] = m.pages;
+  const m = await party(2, 5, false, true), [a, b] = m.pages;
   await m.play(1500);
   m.sever([[0, 1]]);
   await m.play(900);
@@ -186,7 +190,7 @@ it('says whom the match waits for while it stands still, and stops once they are
 }, 30_000);
 
 it('tells a player cut off from everyone that it may be their own link, and the others the one name', async () => {
-  const m = await party(3, 6);
+  const m = await party(3, 6, false, true);
   await m.play(1500);
   m.sever([[0, 2], [1, 2]]);
   await m.play(1700);
@@ -207,4 +211,59 @@ it('a wait of one slow frame is not worth a word', async () => {
   await m.play(1070);
   m.heal([[0, 1]]);
   for (let k = 0; k < 30; k++) { await m.play(20); expect(a.waitingFor()).toBeNull(); }
+}, 30_000);
+
+it('plays on in a quiet stretch while a friend is silent, and neither is put back when the link returns', async () => {
+  const m = await party(2, 9), [a, b] = m.pages;
+  await m.play(1500);
+  const from = a.session!.tick;
+  m.sever([[0, 1]]);
+  for (let k = 0; k < 22; k++) { await m.play(100); expect([a.waitingFor(), b.waitingFor()]).toEqual([null, null]); }
+  expect(a.session!.tick - from).toBeGreaterThan(120);
+  const walked = [m.worlds[0].bodies.x[0], m.worlds[1].bodies.x[1]];
+  m.heal([[0, 1]]);
+  await m.play(100);
+  expect([a.session!.isOut(1), b.session!.isOut(0)]).toEqual([false, false]);
+  expect(m.worlds[0].bodies.x[0]).toBeGreaterThanOrEqual(walked[0]);
+  expect(m.worlds[1].bodies.x[1]).toBeLessThanOrEqual(walked[1]);
+  await m.together();
+}, 30_000);
+
+it.each([[false, 'where they had walked'], [true, 'where they were left, in a fight']])('a player dropped and back stands (enemy near: %s) %s', async (foe) => {
+  const m = await party(2, 10, false, foe), [a, b] = m.pages;
+  await m.play(1200);
+  m.sever([[0, 1]]);
+  await m.play(3600);
+  expect([a.session!.isOut(1), b.session!.isOut(0)]).toEqual([true, true]);
+  const left = m.worlds[0].bodies.x[1], walked = m.worlds[1].bodies.x[1];
+  expect(left - walked).toBeGreaterThan(2);
+  m.heal([[0, 1]]);
+  let back = NaN;
+  for (let k = 0; k < 200 && Number.isNaN(back); k++) { await m.play(20); if (b.state === 'playing' && !b.returnsTo && !a.session!.isOut(1) && b.session!.confirmed > b.session!.goneSeats()[1]!.until + 5) back = m.worlds[0].bodies.x[1]; }
+  expect(quiet(m.worlds[0])).toBe(!foe);
+  if (foe) expect(back).toBeGreaterThan(left - 1); else expect(back).toBeLessThan(walked + 0.5);
+  await m.together();
+}, 30_000);
+
+it('a page that missed a drop learns of it from the next coordinator, also when that one had once given the seat back', async () => {
+  const m = await party(4, 12), [, b, c] = m.pages;
+  await m.play(1500);
+  // seats 0 and 3 fall out, and seat 1 gives both their seats back
+  m.sever([[0, 1], [0, 2], [0, 3], [1, 3], [2, 3]]);
+  await m.play(3500);
+  m.heal([[1, 3], [2, 3]]); await m.play(3000);
+  m.heal([[0, 1], [0, 2], [0, 3]]); await m.play(4000);
+  await m.together();
+  // seat 3 is lost again; seat 0 says so, to seat 1 only, and then is lost itself
+  m.sever([[0, 3], [1, 3], [2, 3]]);
+  await m.play(2300);
+  m.sever([[0, 2]]);
+  for (let k = 0; k < 60 && b.session!.goneSeats()[3]?.until !== Infinity; k++) await m.play(20);
+  expect([b, c].map((p) => p.session!.goneSeats()[3]?.until === Infinity)).toEqual([true, false]);
+  m.sever([[0, 1]]);
+  const was = c.session;
+  await m.play(4200);
+  expect(c.session!.goneSeats().map((g) => g?.until === Infinity)).toEqual([true, false, false, true]);
+  expect(c.session).toBe(was); // (made right on the spot, not by coming in anew)
+  expect(Math.abs(c.session!.confirmed - b.session!.confirmed)).toBeLessThan(20);
 }, 30_000);

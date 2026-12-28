@@ -12,7 +12,10 @@ import { TickList } from './tick-list';
 
 const TAU = Math.PI * 2;
 /** How long (s) an event's stand-in stays. */
-export const LIFE = { wallBreak: 0.9, burst: 0.9, imbue: 0.7, zap: 0.2, strike: 0.5, blink: 0.45, freeze: 0.6, shatter: 0.7, self: 1.0, blow: 0.35, slam: 0.9 } as const;
+export const LIFE = { wallBreak: 0.9, burst: 0.9, imbue: 0.7, zap: 0.2, strike: 0.5, blink: 0.45, back: 0.7, freeze: 0.6, shatter: 0.7, self: 1.0, blow: 0.35, slam: 0.9 } as const;
+
+/** The rim of light on a returned player at first (0..1): faint enough that the seat's colour still shows. */
+const BACK_GLOW = 0.6;
 
 /** A remembered event: what it was, when (tick), and what it needs to be drawn. */
 export interface Rec { key: string; tick: number; life: number; kind: keyof typeof LIFE; x: number; y: number; x2: number; y2: number; r: number; look: number; who: number; half: number; line: boolean; heal: boolean; /** The families whose real effects draw this one (it's drawn here only while each of them is a stand-in). */ real?: Family[]; selfs?: number }
@@ -64,6 +67,13 @@ export class StandinNotes {
     let age = Infinity;
     for (const r of this.recs) if (r.kind === 'self' && r.who === who && ((r.selfs ?? 0) & (1 << el)) && r.tick <= now) age = Math.min(age, (now - r.tick) / 60);
     return age;
+  }
+
+  /** How strongly the rim of light shows on seat `who`, just back where they had walked to (0..1, BodyFx's flash). */
+  backGlow(who: number, now: number): number {
+    let k = 0;
+    for (const r of this.recs) if (r.kind === 'back' && r.who === who && r.tick <= now) k = Math.max(k, BACK_GLOW * (1 - (now - r.tick) / 60 / LIFE.back));
+    return k;
   }
 
   /** A rewind dropped the steps after `tick`: their records go (the replay makes them again). */
@@ -137,7 +147,9 @@ export class StandinNotes {
       }
       // the Spark guard's Retreat blinks too: guards.ts draws it in Lightning's bolts, not as Shield's blink
       // (only the guard's own blink, which comes with its 'spark' move: a Shield Blink cast while holding the Spark is still Shield's)
-      case 'blink': add('blink', e.who >= 0 && e.who < MAX_SEATS && w.seats.guard[e.who] === GUARD.spark && w.events.some(m => m.kind === 'move' && m.who === e.who && m.text === 'spark') ? { real: ['guards'] } : {}); return;
+      case 'blink':
+        if (e.ev === EV.back) { add('back', { r: w.bodies.face[e.who] }); return; }
+        add('blink', e.who >= 0 && e.who < MAX_SEATS && w.seats.guard[e.who] === GUARD.spark && w.events.some(m => m.kind === 'move' && m.who === e.who && m.text === 'spark') ? { real: ['guards'] } : {}); return;
       case 'freeze': add('freeze', {}); return;
       case 'shatter': add('shatter', {}); return;
       case 'cast': {

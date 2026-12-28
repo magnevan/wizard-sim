@@ -381,6 +381,8 @@ export const EV = {
   riftCaught: 55, riftTorn: 56,
   /** A note as the hands on a machine are done with it at (x, y) (mending.ts; look: its element). */
   mended: 57,
+  /** A blink that no spell made: seat `who` is back after a dropped connection and stands where they had walked, at (x2, y2) (quiet.ts). */
+  back: 58,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

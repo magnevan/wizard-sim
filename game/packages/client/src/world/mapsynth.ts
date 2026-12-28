@@ -30,14 +30,14 @@ async function fetchAtlas(): Promise<void> {
     const t = optOn('ktx2') ? await loadPainted('land-mapsynth', packed).catch(() => loadPainted('land-mapsynth', png)) : await loadPainted('land-mapsynth', png);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     atlas = t; apply();
-  } catch (err) { console.warn('the Mapsynth ground did not load', err); }
+  } catch (err) { asked = false; console.warn('the Mapsynth ground did not load', err); }
 }
 if (MS_TRIAL) onOption('mapsynth', apply);
 
-/** A new map: `earth` is the ground shaders' earth picture, already today's. `own`: a land with a painted ground of its own, which the trial leaves alone. */
-export function msLand(earth: { value: THREE.Texture | null }, own: boolean): void {
+/** A new map: `earth` is the ground shaders' earth picture, already today's. `wood`: it has the old wood's trees; the trial leaves every other land alone. */
+export function msLand(earth: { value: THREE.Texture | null }, wood: boolean): void {
   if (!MS_TRIAL) return;
-  slot = earth; today = own ? null : earth.value;
+  slot = earth; today = wood ? earth.value : null;
   apply();
 }
 /** Whether this map can show the trial at all. */
@@ -49,7 +49,8 @@ export const msShown = (): boolean => MS_U.grMs.value > 0;
  * The atlas's layer n at p (0 forest floor, 1 stones in mud, 2 today's earth, which gives up its texture unit to the
  * atlas), its height in alpha.
  */
-export const MS_TILE_GLSL = MS_TRIAL ? `uniform float grMs;
+export const MS_TILE_GLSL = MS_TRIAL ? `
+uniform float grMs;
 vec4 msT(float n, vec2 p, float u) {
   const vec2 K = vec2(1.0, -512.0 / 1728.0);
   vec2 uv = p / u, gx = grDx / u * K, gy = grDy / u * K, q = uv * 0.8 + 0.35 * vec2(lwN(p * 0.31), lwN(p * 0.31 + 40.0)), b = floor(q), f = smoothstep(0.38, 0.62, fract(q));
@@ -66,8 +67,7 @@ vec4 msT(float n, vec2 p, float u) {
 /** Opens groundEarthT's choice of picture. */
 export const MS_EARTH_GLSL = MS_TRIAL ? 'grMs > 0.5 ? msT(2.0, p, tile).rgb : ' : '';
 /** In groundLawn, before the contact shade: whichever stands higher shows, turf or litter, stone or mud. */
-export const MS_LAWN_GLSL = MS_TRIAL ? `
-  #ifndef GR_CARD
+export const MS_LAWN_GLSL = MS_TRIAL ? `  #ifndef GR_CARD
   if (grMs > 0.5) {
     // where the wood drops its leaves: round the trees and where they blew to
     float drift = lwN(p * 0.33 + 12.0) * 0.6 + lwN(p * 0.9 + 48.0) * 0.4, w = clamp(max(canopy * 0.85, old.z) + (drift - 0.5) * 0.9 * smoothstep(0.0, 0.25, max(canopy, old.z)), 0.0, 1.0);
@@ -85,4 +85,5 @@ export const MS_LAWN_GLSL = MS_TRIAL ? `
     c = mix(c, sc, smoothstep(0.08, 0.3, st) * max(stone, smoothstep(0.2, 0.5, st)));
     grSheenK *= 1.0 - max(smoothstep(0.3, 0.7, w), st);
   }
-  #endif` : '';
+  #endif
+` : '';

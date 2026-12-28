@@ -463,7 +463,7 @@ async function boot(): Promise<void> {
     else if (e.code === 'Escape' && campBusy()) { e.preventDefault(); e.stopImmediatePropagation(); keyboard.clickHud(CAMP_PRESS, CAMP_SAY.key - 1); }
   }, true);
   // the trial of a grown forest floor: its switch and timing (world/mapsynth.ts)
-  if (!headless && MS_TRIAL) void import('./mapsynth-strip').then((m) => new m.MapsynthStrip());
+  if (!headless && MS_TRIAL) void import('./mapsynth-strip').then((m) => new m.MapsynthStrip({ room: () => world.def.id, painted: () => view.ground.total }));
   // the grey walk's route on the ground, in the room `district` only (walk-guide.ts; F10 next walk, Shift+F10 hide)
   let guide: import('./walk-guide').WalkGuide | null = null, guideLoading = false;
   const guideFrame = () => {

@@ -1112,8 +1112,7 @@ vec3 grStones(vec2 p, float cell, float dens, float size, float seed, float shad
   }
   return acc;
 }
-${LAND_TILES_GLSL}
-${MS_TILE_GLSL}
+${LAND_TILES_GLSL}${MS_TILE_GLSL}
 // the plain open country, whose grass stands and is painted by one rule (a land of its own has its ground painted)
 bool grOpen() { return grCountry > 0.5 && grLand < 0.5; }
 // Bare earth at p from its tile t (tile u across; a land's own bare ground where it has one): soil 0 for packed, trodden earth, 1 for a field's turned soil;
@@ -1639,8 +1638,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   float lush_ = grLand > 0.5 ? 0.0 : grLush * (1.0 - 0.8 * grCountry);
   if (lush_ > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 1.5 * lush_) * mix(vec3(1.0), vec3(0.52, 0.96, 0.3), lush_);
     c = mix(c, max(lc, 0.0), 1.0 - bare); }
-  ${MS_LAWN_GLSL}
-  // contact shade at the foot of what stands on the lawn
+${MS_LAWN_GLSL}  // contact shade at the foot of what stands on the lawn
   c *= 1.0 - 0.42 * s.b;
   grSheenK *= (1.0 - bare) * (1.0 - 0.42 * s.b);
   return c;

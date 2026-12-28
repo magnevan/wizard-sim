@@ -1,6 +1,6 @@
 // Stills of the lobby with its wizards, for looking at: opens one page per player (BroadcastChannel, same machine) and
 // photographs the first one's window at each size. Usage:
-//   node scripts/lobby-shot.mjs <out dir> [--players 3] [--sizes 1600x900,1100x700,390x844] [--at 1,4] [--guest] [--pick drum] [--more] [--dpr 2]
+//   node scripts/lobby-shot.mjs <out dir> [--players 3] [--sizes 1600x900,1100x700,390x844] [--at 1,4] [--guest] [--pick practice] [--more] [--dpr 2]
 // --at: seconds after the wizards are up (the idles are under way at 1.5 s and later). --guest: the last player's page.
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';

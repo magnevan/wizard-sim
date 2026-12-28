@@ -528,7 +528,7 @@ export class EscMenu {
 
     // the footer: how to move
     X.rect(c, px0, py0 + ph - 12, pw, 1, COL.line);
-    const hint = W < 330 ? 'ARROWS MOVE - ENTER SELECT - ESC CLOSE' : section === 'Scenarios' ? 'ARROWS / WASD MOVE - ENTER SELECT - RIGHT / LEFT: SHOW / HIDE STARTS - ESC CLOSE' : 'ARROWS / WASD MOVE - ENTER SELECT - BACKSPACE BACK - ESC CLOSE - PAD: D-PAD, A, B, START';
+    const hint = W < 330 ? 'ARROWS MOVE - ENTER SELECT - ESC CLOSE' : section === 'Scenarios' ? 'ARROWS / WASD MOVE - ENTER SELECT - RIGHT / LEFT: SHOW / HIDE STARTS - ESC CLOSE - PAD: D-PAD, A, B' : 'ARROWS / WASD MOVE - ENTER SELECT - BACKSPACE BACK - ESC CLOSE - PAD: D-PAD, A, B, START';
     X.text(c, clean(hint), px0 + 6, py0 + ph - 8, COL.dim);
   }
 

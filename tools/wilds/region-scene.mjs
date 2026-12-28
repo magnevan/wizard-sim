@@ -171,7 +171,7 @@ measure();
     const way = cheapest({ from: e.pts[a], done: (x, y) => dist(to, [x, y]) < 1.5, cost: (x, y) => (wetCell(x, y) ? WET : bank(x, y) ? 1.5 : 1) + (crowded([x, y]) ? 9 : 0), enter: (p, q) => (!wetCell(...p) && wetCell(...q) ? BRIDGE : 0) });
     const wets = (pts) => pts.filter((p) => wetAt(...p)).length;
     if (way) {
-      const from = Math.max(0, a - 5), end = Math.min(last, b + 5), part = evenly(smooth([...e.pts.slice(from, a), ...way, ...e.pts.slice(b + 1, end + 1)], 10), 2), longer = part.length - 1 - (end - from);
+      const from = Math.max(0, a - 5), end = Math.min(last, b + 5), part = evenly(smooth([...e.pts.slice(from, a), ...way.slice(0, -1), ...e.pts.slice(b, end + 1)], 10), 2), longer = part.length - 1 - (end - from);
       // (a track's camp stands half way along it, on ground already found for it)
       if (wets(part) <= wets(e.pts.slice(from, end + 1)) * 0.75 && (!e.track || (Math.abs(longer) < 7 && (b < last / 2 - 24 || a > last / 2 + 24)))) { e.pts = [...e.pts.slice(0, from), ...part, ...e.pts.slice(end + 1)]; j = from + part.length - 1 - 5; }
     }
@@ -657,7 +657,7 @@ const { old: oldTrees, find: woodFind } = !wood ? { old: 0 } : layOldWood({
 const amongOld = (x, y) => { if (!wood) return false; for (let i = wood.a; i <= wood.b; i += 2) if (dist(wood.e.pts[i], [x, y]) < 30) return true; return false; };
 
 layRoadside({
-  roads: edges.filter((e) => !e.track && !e.out).map((e) => e.pts), villages: hubs, watched: decks.filter((d) => !d.e.track && !d.e.out).sort((a, b) => b.far - a.far),
+  roads: edges.filter((e) => !e.track && !e.out).map((e) => e.pts), out: edges.filter((e) => e.out).map((e) => e.pts), villages: hubs, watched: decks.filter((d) => !d.e.track && !d.e.out).sort((a, b) => b.far - a.far),
   forks: nodes.filter((o) => !village.has(o.place) && ends(o).filter((e) => !e.track).length > 2).map(at2), free: (x, y, r) => !inSpot(x, y, r + 2) && !amongOld(x, y), dir, put, trodden,
 });
 // (an open land has a few things by the road, up the screen from it)

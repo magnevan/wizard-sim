@@ -12,7 +12,7 @@ Counted over the same seven lands, laid with the old generator and the new:
 | Cart roads that stop in a meadow | 5 | 0 |
 | Bridges laid along the water (wet 1.3 times as far along as across) | 5 of 35 | 2 of 33 |
 
-Four more clearings lie over 80 u from any way and have no path; a few that nobody could walk to are gone. A signpost's arms now point along the road, and the track enters the stone ring between two tall stones and not past its doorway. How: [ways look for their own line](../decisions/code/2026-12-28-ways-look-for-their-own-line.md).
+Four more clearings lie over 80 u from any way and have no path; a few with no way within about 170 u are gone. A signpost's arms now point along the road, and the track enters the stone ring between two tall stones and not past its doorway. How: [ways look for their own line](../decisions/code/2026-12-28-ways-look-for-their-own-line.md).
 
 ## A second look
 
@@ -23,6 +23,5 @@ The critics also complained of roads that stop in a meadow and are really the ro
 ## What's left
 
 - **Bridges** twice as wide as their road, and longer than their water; a fork right at a bridge's end (#1107).
-- **Bridge sheets:** flat beige sheets under the stone bridges (#1110).
 - **Wheel ruts** that break off, swell or run in a kink at forks, and a cut-stone cart that stands across the road.
 - **Two paths side by side** from one camp to the same road.

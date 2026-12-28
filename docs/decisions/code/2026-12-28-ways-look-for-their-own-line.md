@@ -10,7 +10,7 @@ supersedes: code/2026-12-28-no-bridge-over-half-a-river
 
 **Decision.** `tools/wilds/ways.mjs` finds the cheapest way over a grid, and `region-scene.mjs` uses it twice.
 - **Water:** each stretch of road that meets water may move its 20 points before and after. A u over water costs five on land and each bridge 24 more, banks a little and nearness to other roads a lot. The new line is kept only if a quarter of the wet length goes. A bridge then lies across the water by the water's own shape, not by the road's.
-- **Footpaths:** each clearing gets the cheapest walk to a road or track, round trees, rock, water and places. The strip is kept free of whatever is planted later, and the last stretch goes in among the find's things. Where the walk is longer than 80 u there is no path, and a clearing nobody can walk to is left out.
+- **Footpaths:** each clearing gets the cheapest walk to a road or track, round trees, rock, water and places. The strip is kept free of whatever is planted later, and the last stretch goes in among the find's things. Where the walk is longer than 80 u there is no path, and a clearing with no way within about 170 u is left out.
 - **Side roads** of up to 80 u to a place that isn't laid here are left out. A longer one stays, since something may happen on it.
 
 A signpost at a fork now turns its two arms along the road that goes on, and stands only where one does. The stone ring's track comes in between two pairs of tall stones; its doorway is narrower than a wizard, so no track is led to it.

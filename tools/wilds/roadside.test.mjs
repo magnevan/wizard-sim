@@ -28,6 +28,12 @@ test('a signpost stands at a fork and one ruin at a bridge', () => {
   assert.ok(Math.abs(Math.abs(of('meadow-ruin')[0][1] - 200) - 22) < 10);
 });
 test('villages that nearly touch get no boundary stone', () => assert.equal(lay({ villages: [{ x: 0, y: 0, r: 26 }, { x: 120, y: 0, r: 26 }] }).of('standing-stone').length, 0));
+test('a signpost sees the road that leaves the land, and roads that end a little short of the fork', () => {
+  const line = (a, b) => Array.from({ length: 21 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / 20, a[1] + ((b[1] - a[1]) * i) / 20]), turns = [];
+  // (one road comes from the west, a side road from the south, and the one out goes on east)
+  lay({ roads: [line([0, 0], [37, 0]), line([40, 43], [40, 3])], out: [line([42, 0], [82, 0])], villages: [], forks: [[40, 0]], put: (piece, x, y, r, more) => { if (piece === 'dress.signpost') turns.push(more.turn); return true; } });
+  assert.deepEqual(turns, [0]);
+});
 test("a signpost's arms lie along the road that goes on, its face to the camera", () => {
   const way = (deg) => (deg * Math.PI) / 180;
   assert.equal(armsAlong([way(0), way(180), way(90)]), 0);

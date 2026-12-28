@@ -12,11 +12,14 @@
  * - the mist: soft spray rising and drifting off the foot, fading as it goes;
  * - the wash: soft foam on the lower water round the foot, riding the water's waves, solid at the curtain and
  *   breaking up outward, with rings rolling away.
+ * A river's fall (generated land) is rougher: its lip juts out unevenly past the straight edge it was dealt, its water
+ * slides down at a slant that changes along it, and rocks stand in it that the water parts round (`fallStones`).
  * Any width, any height, any line (straight, cornered or curved): nothing here is fitted to one place.
  */
 import * as THREE from 'three';
 import { U_PER_M, WATER, WATER_GLSL, WATER_LOOK } from './kit-water';
 import { cullOnceDrawn } from './seen-once';
+import type { Scree } from './kit-ground';
 
 /**
  * How a fall is shaped (u): how far it springs out from the lip, how far the wash reaches, how fast it leaves the lip
@@ -86,6 +89,61 @@ function refine(pts: number[][]): number[][] {
   return out;
 }
 
+/** Smooth noise from 0 to 1 along a line. */
+const along = (x: number): number => {
+  const h = (n: number) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); }, i = Math.floor(x), f = x - i, w = f * f * (3 - 2 * f);
+  return h(i) * (1 - w) + h(i + 1) * w;
+};
+type Lip = ReturnType<typeof lipFrame>[number] & { /** u from the dealt edge out to where the water starts to fall */ jut: number; /** u from there out to its foot */ reach: number };
+/**
+ * The lip a fall is drawn with. `river`: the edge's square corners are rounded off, and it juts out over the lower water,
+ * never back (the upper water ends at the dealt edge), more and less along it, least at its two ends, where the banks are.
+ */
+function lipOf(pts: number[][], drop: number, river: boolean): Lip[] {
+  const fr = lipFrame(refine(pts)), len = fr[fr.length - 1].s, R = Math.min(FALL.spring, drop * 0.45);
+  if (!river) return fr.map((f) => ({ ...f, jut: 0, reach: R }));
+  const seed = pts[0][0] * 0.37 + pts[0][1] * 0.91, WIDE = 5;   // (points to either side that round a corner off: 2.5 u)
+  return fr.map((f, i) => {
+    const k = Math.min(WIDE, i, fr.length - 1 - i), by = fr.slice(i - k, i + k + 1), mean = (of: (q: typeof f) => number) => by.reduce((a, q) => a + of(q), 0) / by.length;
+    const nx = mean((q) => q.nx / Math.hypot(q.nx, q.ny)), ny = mean((q) => q.ny / Math.hypot(q.nx, q.ny)), L = Math.hypot(nx, ny) || 1, end = Math.min(1, Math.min(f.s, len - f.s) / 3), in3 = end * end * (3 - 2 * end);
+    return {
+      ...f, x: mean((q) => q.x), y: mean((q) => q.y), nx: nx / L, ny: ny / L,
+      jut: 0.2 + in3 * (0.55 + 1.9 * along(seed + f.s * 0.24) + 0.5 * along(seed * 2 + f.s * 0.8)),
+      reach: (0.8 + 0.3 * drop) * (0.6 + 0.8 * in3 * along(seed * 3 + f.s * 0.33)),
+    };
+  });
+}
+/** Where rocks stand in a river's fall: on its lip (`s` along it), as wide as `r` u. */
+const sills = (fr: readonly Lip[]): { s: number; r: number }[] => {
+  const len = fr[fr.length - 1].s, seed = fr[0].x * 0.53 + fr[0].y * 0.29, out: { s: number; r: number }[] = [];
+  for (let s = 1.6 + 2 * along(seed), n = 0; s < len - 1.4; n++) { const r = 0.55 + 0.75 * along(seed + n * 7.3); out.push({ s, r }); s += 2.6 + 4.6 * along(seed + n * 3.7 + 20); }
+  return out;
+};
+/** The rocks of a river's fall: some on its lip that the water parts round, broken ones under those, and round ones in the foam at its foot. `pts` in u, `top` and `low` in m. */
+export function fallStones(pts: number[][], top: number, low: number): Scree[] {
+  const drop = (top - low) * U_PER_M;
+  if (pts.length < 2 || drop < 0.5) return [];
+  const fr = lipOf(pts, drop, true), len = fr[fr.length - 1].s, near = (s: number) => fr.reduce((a, q) => (Math.abs(q.s - s) < Math.abs(a.s - s) ? q : a), fr[0]), out: Scree[] = [];
+  const put = (s: number, off: number, up: number, r: number, seed: number, aside = 0) => { const f = near(s); out.push({ x: f.x + f.nx * off + f.ny * aside, y: f.y + f.ny * off - f.nx * aside, h: low + up / U_PER_M, r, seed, wet: low }); };
+  sills(fr).forEach(({ s, r }, n) => {
+    const f = near(s), a = along(s * 3.1 + f.x);
+    put(s, f.jut - 0.1, drop - 0.45 * r, r, a);
+    // (down a high fall it drops clear of them)
+    if (drop < 4) for (let k = 1, h = drop - 1.1; h > 0.3 && k < 5; k++, h -= 1.1) put(s + (along(n * 5.1 + k) - 0.5) * 1.6, f.jut + f.reach * Math.sqrt(1 - h / drop) - 0.25, h - 0.3, r * (0.7 + 0.4 * along(n + k * 2.3)), along(n * 9.7 + k));
+  });
+  // where the bank is cut through at its two ends, a loose heap leans against it: broad at the foot, one rock at the brink
+  const big = Math.min(1.7, 0.75 + 0.13 * drop), rows = Math.max(1, Math.round(drop / big));
+  for (const e of [-1, 1]) for (let i = 0; i < rows; i++) for (let j = 0, n = Math.min(3, rows - i); j < n; j++) {
+    const a = along(i * 5.9 + j * 2.7 + e * 3 + fr[0].x), b = along(i * 3.3 + j * 7.1 + fr[0].y), r = big * (0.6 + 0.5 * a), out = 1 - i / rows;
+    put(e < 0 ? 0 : len, 0.3 + (1.3 * j + 1.1 * b) * big * out, ((i + 0.25 * b) / rows) * drop - 0.2 * r, r, a, e * big * (0.25 + 0.7 * b + (j % 2) * 0.7 * out));
+  }
+  for (let s = 0.4, n = 0; s < len; n++) {
+    const f = near(s), a = along(n * 4.7 + f.x), r = 0.28 + 0.75 * a * a;
+    put(s, f.jut + f.reach + 0.3 + 2.6 * along(n * 2.9 + f.y), -0.25 * r, r, a); s += 0.9 + 2.2 * along(n * 6.1 + f.y);
+  }
+  return out;
+}
+
 // the bump of a height field by screen derivatives (three's perturbNormalArb, which is only built with a bump map)
 const BUMP = /* glsl */ `
   vec3 fBump(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDir) {
@@ -105,9 +163,9 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
   const g = new THREE.Group();
   const drop = top - bottom;
   if (pts.length < 2 || drop <= 0.05) return g;
-  const fr = lipFrame(refine(pts)), len = fr[fr.length - 1].s;
-  // R: how far out from the lip the curtain is at its foot (the puffs, wash and mist gather there)
-  const R = Math.min(FALL.spring, drop * 0.45);
+  const fr = lipOf(pts, drop, river), len = fr[fr.length - 1].s, mean = (of: (f: Lip) => number) => fr.reduce((a, f) => a + of(f), 0) / fr.length;
+  // how far out from the edge the curtain is at its foot (the puffs, wash and mist gather there), and its usual run out from the brink
+  const foot = (f: Lip) => f.jut + f.reach, R = mean((f) => f.reach), jut = mean((f) => f.jut), parts = river ? sills(fr) : [];
   const col = (c: number) => new THREE.Color(c);
   const colours = {
     fShallow: { value: col(WATER.shallow) }, fDeep: { value: col(WATER.deep) }, fLine: { value: col(WATER.lines) },
@@ -120,18 +178,23 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
   // leaves the lip level and curves out and down as a parabola (out = R * sqrt(fallen / drop)), with no kink anywhere;
   // its points are close at the top, where it bends most
   const lift = 0.03, H = drop + 0.15, N = Math.max(14, Math.ceil(Math.sqrt(H) * 6));
-  const prof: number[][] = [[-FALL.back, top + lift], [-FALL.back * 0.5, top + lift], [0, top + lift]];
-  for (let k = 1; k <= N; k++) prof.push([(R * k) / N, top + lift - H * (k / N) ** 2]);
+  // (past the edge, `jut`, and then down its arc: as shares of both, since they change along the lip)
+  const back = river ? 4 : FALL.back;   // (a river's glides into its own water over a longer way)
+  const prof: number[][] = [[-back, 0, top + lift], [-back * 0.5, 0, top + lift], [0, 0, top + lift]];
+  if (river) prof.push([0.5, 0, top + lift], [1, 0, top + lift]);
+  const brinkK = prof.length - 1, outAt = (p: number[], j: number, reach: number) => (p[0] < 0 ? p[0] : p[0] * j) + p[1] * reach;
+  for (let k = 1; k <= N; k++) prof.push([1, k / N, top + lift - H * (k / N) ** 2]);
   const pv: number[] = [0];
-  for (let k = 1; k < prof.length; k++) pv.push(pv[k - 1] + Math.hypot(prof[k][0] - prof[k - 1][0], prof[k][1] - prof[k - 1][1]));
+  for (let k = 1; k < prof.length; k++) pv.push(pv[k - 1] + Math.hypot(outAt(prof[k], jut, R) - outAt(prof[k - 1], jut, R), prof[k][2] - prof[k - 1][2]));
   // the profile's length, where the lip is along it (the flat run's end) and where the bend is over (it has fallen
   // about as far as the old quarter round's radius: there it is falling more than moving out)
   const bendK = Math.min(N, Math.max(1, Math.ceil(N * Math.sqrt(Math.min(0.9, drop * 0.3) / H))));
-  const total = pv[pv.length - 1], lipAt = pv[2], crest = pv[2 + bendK];
-  const pos: number[] = [], uv: number[] = [], out: number[] = [], idx: number[] = [];
+  const total = pv[pv.length - 1], lipAt = pv[2], brink = pv[brinkK], crest = pv[brinkK + bendK];
+  const pos: number[] = [], uv: number[] = [], out: number[] = [], part: number[] = [], idx: number[] = [];
   for (const f of fr) {
     const L = Math.hypot(f.nx, f.ny) || 1;
-    prof.forEach(([o, y], k) => { pos.push(f.x + f.nx * o, y, f.y + f.ny * o); uv.push(f.s, pv[k]); out.push(f.nx / L, f.ny / L); });
+    const by = parts.reduce((a, p) => Math.max(a, 1 - Math.abs(p.s - f.s) / (p.r * 1.7)), 0);   // 1 behind a rock on the lip, 0 clear of it
+    prof.forEach((q, k) => { const o = outAt(q, f.jut, f.reach); pos.push(f.x + f.nx * o, q[2], f.y + f.ny * o); uv.push(f.s, pv[k]); out.push(f.nx / L, f.ny / L); part.push(by); });
   }
   const P = prof.length;
   for (let i = 0; i + 1 < fr.length; i++) for (let k = 0; k + 1 < P; k++) {
@@ -140,24 +203,25 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setAttribute('aOut', new THREE.Float32BufferAttribute(out, 2));
+  geo.setAttribute('aOut', new THREE.Float32BufferAttribute(out, 2)); geo.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
   geo.setIndex(idx); geo.computeVertexNormals();
   // see-through only at its ragged sides; drawn after the water (renderOrder), so those sides blend over it
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0, side: THREE.DoubleSide, transparent: true });
   const grav = 9.81 * U_PER_M * FALL.gravity;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, colours, {
-      fTime: time, fDim: { value: new THREE.Vector4(len, total, crest, FALL.speed) }, fLip: { value: lipAt }, fRiver: { value: river ? 1 : 0 },
+      fTime: time, fDim: { value: new THREE.Vector4(len, total, crest, FALL.speed) }, fLip: { value: lipAt }, fBrink: { value: brink }, fRiver: { value: river ? 1 : 0 },
       fExt: { value: new THREE.Vector3(...WATER_LOOK.extinction) },
     });
     const decl = `
-uniform float fTime, fLip, fRiver;
+uniform float fTime, fLip, fBrink, fRiver;
 uniform vec4 fDim;
 uniform vec3 fShallow, fDeep, fLine, fFoam, fSky, fExt;
-varying vec2 vF;`;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>${decl}\nattribute vec2 aOut;\n${WATER_GLSL}`)
+varying vec2 vF;
+varying float vPart;`;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>${decl}\nattribute vec2 aOut;\nattribute float aPart;\n${WATER_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vF = uv;
+        vF = uv; vPart = aPart;
         // over the upper water it rides that water's waves exactly (kit-water's stream: flowing out over the lip at
         // its speed, calm at its banks), letting go of them as it bends over the lip
         vec3 cw = (modelMatrix * vec4(transformed, 1.0)).xyz;
@@ -173,12 +237,12 @@ varying vec2 vF;`;
         float t = fTime, x = vF.x, y = vF.y, len = fDim.x, tot = fDim.y, crest = fDim.z, vRef = fDim.w, v0 = ${fl(FALL.lip)};
         // the water comes to the lip at about the stream's own pace and falls from there: what rides on it is laid out
         // by the time it takes to get there, so it is slow and glassy over the lip and stretches as it speeds up
-        float fallen = max(y - fLip, 0.0);
+        float fallen = max(y - fBrink, 0.0);
         float vel = sqrt(v0 * v0 + 2.0 * ${fl(grav)} * fallen);
-        float tau = min(y, fLip) / v0 + (vel - v0) / ${fl(grav)};
+        float tau = min(y, fBrink) / v0 + (vel - v0) / ${fl(grav)};
         float fy = vRef * (tau - t);                                 // u in the water's own frame (at the streaks' speed)
         float down = clamp(max(y - crest, 0.0) / max(tot - crest, 0.1), 0.0, 1.0); // 0 at the crest, 1 at the foot
-        float glass = 1.0 - smoothstep(fLip, crest + 1.4, y);        // 1 on the upper water and over the lip, 0 once falling
+        float glass = 1.0 - smoothstep(fBrink, crest + 1.4, y);      // 1 on the upper water and over the lip, 0 once falling
         float side = min(x, len - x);
         // the ropes: the streak field, which also bumps the surface (taken before any discard: it uses derivatives)
         float s1 = valueNoise(vec2(x * 1.7, fy * 0.035)) * 0.6 + valueNoise(vec2(x * 4.4 + 3.0, fy * 0.07)) * 0.28 + valueNoise(vec2(x * 11.0 + 7.0, fy * 0.2)) * 0.12;
@@ -186,10 +250,10 @@ varying vec2 vF;`;
         float fH = s1 + 0.5 * band;
         vec2 fDH = vec2(dFdx(fH), dFdy(fH)) * ${fl(FALL.bump)} * (1.0 - glass);   // the glassy lip stays smooth
         // ragged sides: the ribbon's edge wanders in and out as it falls, widest at the lip, soft and see-through
-        float rag = ${fl(FALL.inset)} + 0.3 * valueNoise(vec2(step(len * 0.5, x) * 7.0 + 1.3, fy * 0.22)) * smoothstep(fLip, crest + 1.0, y);
+        float rag = ${fl(FALL.inset)} + 0.3 * valueNoise(vec2(step(len * 0.5, x) * 7.0 + 1.3, fy * 0.22)) * smoothstep(fBrink, crest + 1.0, y);
         float edgeA = smoothstep(rag - 0.15, rag + 0.3, side);
         // and it fades in over the upper water from nothing, so the stream runs into it with no seam
-        edgeA *= smoothstep(0.6 * fLip * fRiver, fLip, y);
+        edgeA *= mix(smoothstep(0.0, fLip, y), smoothstep(0.1, 0.75, y / fLip + 0.35 * (valueNoise(vec2(x * 1.3, y * 0.35 - t * 0.3)) - 0.5)), fRiver);
         if (edgeA < 0.02) discard;
         // the body by its thickness: thin (the sides, lower down as it thins out) lets the light through, bright and
         // pale; thick (the middle) is the water's own deep colour
@@ -200,7 +264,7 @@ varying vec2 vF;`;
         // into the curtain's colour as it bends over
         vec3 Tw = beerTransmittance(fExt, 2.0 * (0.12 + side * ${fl((1 / U_PER_M) * WATER_LOOK.slope)}));
         c = mix(c, fShallow * Tw + fDeep * (1.0 - Tw), glass);
-        c = mix(c, mix(fShallow * vec3(0.5, 0.52, 0.5), fDeep * vec3(0.4, 0.27, 0.4), 0.3), glass * fRiver);
+        c = mix(c, mix(fShallow * vec3(0.5, 0.52, 0.5), fDeep * vec3(0.4, 0.27, 0.4), 0.3) * mix(0.55, 0.95, smoothstep(0.25, 0.8, s1 + 0.35 * (band - 0.5))), glass * fRiver);
         // the light lines: thin, long, a little faster than the body
         float l1 = valueNoise(vec2(x * 3.1 + 9.0, (fy - v0 * 0.25 * t) * 0.09));
         c = mix(c, fLine, smoothstep(0.70, 0.76, l1) * 0.45 * (1.0 - glass));
@@ -208,19 +272,22 @@ varying vec2 vF;`;
         // pull lines: the water speeds up toward the edge, so thin light lines stretch out along the flow as it nears
         // the lip and run on over it
         float pull = smoothstep(0.6, 0.74, valueNoise(vec2(x * 4.0 + 2.0, fy * 0.25)) * 0.7 + valueNoise(vec2(x * 9.0, fy * 0.6)) * 0.3);
-        pull *= smoothstep(0.15 * fLip, fLip, y) * (1.0 - smoothstep(fLip + 0.2, crest + 0.3, y));
+        // (a river's: fine threads drawn out along the current, closer together toward the brink)
+        float xw = x + 0.7 * valueNoise(vec2(x * 0.5, y * 0.45 - t * 0.2)), thread = valueNoise(vec2(xw * 5.5 + 2.0, fy * 0.12)) * 0.6 + valueNoise(vec2(xw * 13.0, fy * 0.2)) * 0.4;
+        pull = mix(pull, 0.5 * smoothstep(mix(0.74, 0.6, smoothstep(fLip * 0.6, fBrink, y)), 0.86, thread), fRiver);
+        pull *= smoothstep(0.15 * fLip, fLip, y) * (1.0 - smoothstep(fBrink + 0.2, crest + 0.3, y));
         c = mix(c, fLine, pull * 0.8);
         // the rim: where the water curls over the edge it catches the sky in a bright line that shimmers along it
-        float rimY = fLip + 0.12;
+        float rimY = fBrink + 0.12;
         // (broken into glints that run along it and come and go, never one unbroken line)
         float rimN = valueNoise(vec2(x * 3.5 - t * 1.3, t * 0.5)) * 0.7 + valueNoise(vec2(x * 9.0 + t * 2.1, t * 0.9)) * 0.3;
         float rimD = (y - rimY - 0.05 * (rimN - 0.5)) / 0.14, rim = exp(-rimD * rimD) * smoothstep(0.42, 0.72, rimN);
         c = mix(c, vec3(0.9, 1.0, 1.0), rim * 0.75);
         // the breakup: below the glassy tongue it tears into white fingers; where that starts wobbles along the lip,
         // each finger capped white, then stretching into the falling streaks
-        float yOn = fLip + (crest - fLip) * 0.5 + 0.55 * valueNoise(vec2(x * 1.6, t * 0.45)) + 0.25 * valueNoise(vec2(x * 5.0 + 3.0, t * 1.1));
+        float yOn = fBrink + (crest - fBrink) * 0.5 - 0.7 * vPart + 0.55 * valueNoise(vec2(x * 1.6, t * 0.45)) + 0.25 * valueNoise(vec2(x * 5.0 + 3.0, t * 1.1));
         float aer = smoothstep(yOn - 0.05, yOn + 0.3, y);
-        float cut = mix(0.5, 0.66, smoothstep(yOn, yOn + 2.5, y)) - 0.08 * down - 0.16 * (1.0 - smoothstep(yOn, yOn + 1.4, y));
+        float cut = mix(0.5, 0.66, smoothstep(yOn, yOn + 2.5, y)) - 0.08 * down - 0.16 * (1.0 - smoothstep(yOn, yOn + 1.4, y)) - 0.22 * vPart;
         float streak = smoothstep(cut, cut + 0.03, s1) * aer;
         float capD = (y - yOn - 0.1) / 0.11, cap = exp(-capD * capD) * smoothstep(0.3, 0.5, valueNoise(vec2(x * 3.2, t * 0.6 + fy * 0.02)));
         streak = max(streak, cap);
@@ -244,7 +311,7 @@ varying vec2 vF;`;
         float fF = clamp(fresnelDielectric(dot(normal, normalize(vViewPosition)), 1.0, 1.333) * 2.5, 0.0, 1.0);
         totalEmissiveRadiance += diffuseColor.rgb * 0.08 + fSky * fF * 0.35 * (1.0 - fFoamK) + fSky * fRim * 0.35;   // the rim keeps its shine in shade`);
   };
-  mat.customProgramCacheKey = () => 'fall-curtain-6';
+  mat.customProgramCacheKey = () => 'fall-curtain-8';
   const curtain = new THREE.Mesh(geo, mat); curtain.receiveShadow = true; curtain.renderOrder = 1;
   g.add(curtain);
 
@@ -252,12 +319,12 @@ varying vec2 vF;`;
   {
     const W = FALL.wash, wp: number[] = [], wuv: number[] = [], wi: number[] = [], ROWS = 6;
     const ring: { x: number; y: number; nx: number; ny: number }[] = [];
-    const fan = (f: typeof fr[number], from: number, to: number) => {       // a quarter turn round an end of the foot
+    const fan = (f: Lip, from: number, to: number) => {       // a quarter turn round an end of the foot
       const base = Math.atan2(f.ny, f.nx);
-      for (let k = 0; k <= 5; k++) { const a = base + from + ((to - from) * k) / 5; ring.push({ x: f.x + f.nx * R * 0.6, y: f.y + f.ny * R * 0.6, nx: Math.cos(a), ny: Math.sin(a) }); }
+      for (let k = 0; k <= 5; k++) { const a = base + from + ((to - from) * k) / 5; ring.push({ x: f.x + f.nx * foot(f) * 0.6, y: f.y + f.ny * foot(f) * 0.6, nx: Math.cos(a), ny: Math.sin(a) }); }
     };
     fan(fr[0], Math.PI / 2, 0);                  // from back along the lip round to out (the normal is the lip's way turned +90 degrees)
-    for (const f of fr) ring.push({ x: f.x + f.nx * R * 0.6, y: f.y + f.ny * R * 0.6, nx: f.nx, ny: f.ny });
+    for (const f of fr) ring.push({ x: f.x + f.nx * foot(f) * 0.6, y: f.y + f.ny * foot(f) * 0.6, nx: f.nx, ny: f.ny });
     fan(fr[fr.length - 1], 0, -Math.PI / 2);     // and from out round to on along it
     ring.forEach((p, i) => { for (let k = 0; k <= ROWS; k++) { const d = (W * k) / ROWS; wp.push(p.x + p.nx * d, bottom + 0.1, p.y + p.ny * d); wuv.push(i * 0.5, d); } });
     for (let i = 0; i + 1 < ring.length; i++) for (let k = 0; k < ROWS; k++) { const a = i * (ROWS + 1) + k, b = a + ROWS + 1; wi.push(a, a + 1, b, a + 1, b + 1, b); }
@@ -308,13 +375,13 @@ ${WATER_GLSL}`;
   {
     const puffs: { x: number; y: number; z: number; r: number; hop: number }[] = [];
     for (let s = 0; s <= len; s += 0.42) {
-      const f = frameAt(s), big = 1 + Math.floor(rand() * 2);
+      const f = frameAt(s), thick = river ? along(s * 0.7 + pts[0][0]) : 1, big = river ? (rand() < thick * 1.3 ? 1 : 0) : 1 + Math.floor(rand() * 2);
       for (let k = 0; k < big; k++) {
-        const r = 0.42 + rand() * 0.55, o = R - 0.15 + rand() * 0.95, j = (rand() - 0.5) * 0.4;
+        const r = (0.42 + rand() * 0.55) * (river ? 0.55 + 0.4 * thick : 1), o = foot(f) - 0.15 + rand() * 0.95, j = (rand() - 0.5) * 0.4;
         puffs.push({ x: f.x + f.nx * o - f.ny * j, z: f.y + f.ny * o + f.nx * j, y: bottom + r * (0.25 + rand() * 0.5), r, hop: 0 });
       }
       if (rand() < 0.7) {
-        const o = R + 0.3 + rand() * 1.6, j = (rand() - 0.5) * 0.8;
+        const o = foot(f) + 0.3 + rand() * 1.6, j = (rand() - 0.5) * 0.8;
         puffs.push({ x: f.x + f.nx * o - f.ny * j, z: f.y + f.ny * o + f.nx * j, y: bottom + 0.1, r: 0.09 + rand() * 0.1, hop: 0.7 + rand() * 1.5 });
       }
     }
@@ -360,7 +427,7 @@ ${WATER_GLSL}`;
     for (let s = FALL.inset; s <= len - FALL.inset; s += 0.22) {
       const f = frameAt(s + (rand() - 0.5) * 0.25), L = Math.hypot(f.nx, f.ny) || 1;
       const sw = (rand() - 0.5) * 0.6;   // a little sideways, so they fan out
-      drops.push({ x: f.x + (f.nx / L) * 0.12, z: f.y + (f.ny / L) * 0.12, nx: f.nx / L - (f.ny / L) * sw, nz: f.ny / L + (f.nx / L) * sw, r: 0.05 + rand() * 0.11 });
+      drops.push({ x: f.x + (f.nx / L) * (f.jut + 0.12), z: f.y + (f.ny / L) * (f.jut + 0.12), nx: f.nx / L - (f.ny / L) * sw, nz: f.ny / L + (f.nx / L) * sw, r: 0.05 + rand() * 0.11 });
     }
     if (drops.length) {
       const ball = new THREE.IcosahedronGeometry(1, 1);
@@ -435,7 +502,7 @@ ${WATER_GLSL}`;
     }), n);
     const m4 = new THREE.Matrix4(), box = new THREE.Box3();
     for (let i = 0; i < n; i++) {
-      const f = frameAt(rand() * len), o = R + rand() * 0.8;
+      const f = frameAt(rand() * len), o = foot(f) + rand() * 0.8;
       // the instance matrix carries where it starts (translation) and the way out (its x axis); billboarding ignores the rest
       const x = f.x + f.nx * o, y = bottom + 0.2 + rand() * 0.5, z = f.y + f.ny * o;
       m4.set(f.nx, 0, 0, x, 0, 1, 0, y, f.ny, 0, 1, z, 0, 0, 0, 1);

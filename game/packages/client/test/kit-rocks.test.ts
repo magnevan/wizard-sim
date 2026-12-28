@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { cragGeometry, cragWall, loadRocks, looseMat, rockGeometry, rockMat, setCountry } from '../src/world/kit-rocks';
+import { cragGeometry, cragWall, loadRocks, looseMat, rockGeometry, rockMat, packing, PACKED, setCountry } from '../src/world/kit-rocks';
 import { CHALK, chalkSteps, type BankRun } from '../src/world/kit-meadow-bank';
 import { setLand } from '../src/world/land-look';
 
@@ -103,5 +103,25 @@ describe('the green country\'s river stones', () => {
     const tone = (wet?: number) => { const g = rockGeometry([{ ...stone, wet }], 'broken', (m) => m)!, at = g.getAttribute('position'), c = g.getAttribute('color'); return [...Array(at.count).keys()].map((i) => [at.getY(i), c.getZ(i)]); };
     for (const [y, c] of tone(0.1)) if (y < 0.1) expect(c).toBeLessThan(0.6);
     expect(Math.min(...tone().filter(([y]) => y < 0.1).map(([, c]) => c))).toBe(1);
+  });
+});
+
+describe('the stones something was wedged with', () => {
+  const foot = { x: 40, y: 60, h: 1.5, a: 2, b: 1.4, rot: 0.7 };
+  it('stand round its foot, never inside it or far off, and the same ones each time', () => {
+    const s = packing([foot]);
+    expect(s.length).toBeGreaterThan(8);
+    expect(s).toEqual(packing([foot]));
+    const off = s.map((q) => { const x = q.x - foot.x, y = q.y - foot.y, c = Math.cos(foot.rot), n = Math.sin(foot.rot); return Math.hypot((x * c + y * n) / foot.a, (y * c - x * n) / foot.b); });
+    expect(off.filter((d) => d < 1 || d > 1.7)).toEqual([]);
+    expect(s.every((q) => q.h === foot.h && q.r >= PACKED.r[0] && q.r <= PACKED.r[1])).toBe(true);
+  });
+  it('leave a doorway free to walk through', () => {
+    const c = Math.cos(foot.rot), n = Math.sin(foot.rot), across = packing([{ ...foot, open: true }]).map((q) => Math.abs((q.x - foot.x) * c + (q.y - foot.y) * n) - q.r);
+    expect(across.length).toBeGreaterThan(0);
+    expect(Math.min(...across)).toBeGreaterThan(foot.a * 0.6);
+  });
+  it('are for what people stood up', () => {
+    expect(['dress.standing-stone', 'dress.stone-doorway', 'dress.barrel', 'dress.standing-torch'].map((p) => PACKED.what.test(p))).toEqual([true, true, false, false]);
   });
 });

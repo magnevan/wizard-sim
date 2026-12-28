@@ -1606,7 +1606,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   #ifdef GR_CARD
   c = landGrass(c, p, 0.0, lg);
   #else
-  c = landGrass(c, p, bare, lg);
+  c = landGrass(c, p, grLand > 1.5 ? smoothstep(0.80, 1.0, wn) : bare, lg);   // (the pass's straw mats lie on trodden yards too, not on what is walked every day)
   if (grLand > 0.5 && grBn > 3.5) {
     // (a land of its own has no mud, moss or fallen leaves to speak of: of how it settled it shows the rise and fall, and the lip where the turf breaks off)
     float bend = grSettledAt(p + vec2(0.8, 0.0)).x - grSettledAt(p - vec2(0.8, 0.0)).x + grSettledAt(p + vec2(0.0, 0.8)).y - grSettledAt(p - vec2(0.0, 0.8)).y;

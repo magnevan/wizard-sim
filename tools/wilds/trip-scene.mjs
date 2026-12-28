@@ -16,6 +16,7 @@ import { strewFinds } from './finds.mjs';
 import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
 import { PLACES, ROADS, deal } from './roads.mjs';
+import { layRoadside } from './roadside.mjs';
 import { Terrain, dist, evenly, land, route } from './route.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), [name = 'trip', given, story] = process.argv.slice(2), known = given ? null : ROADS[name], seed = given ?? known?.seed ?? name;
@@ -335,9 +336,11 @@ const spread = Terrain.mulberry(Terrain.hashSeed(`${seed}/old wood`)), { old: ol
   behind: (piece, x, y, r, turn) => { const k = id(...cell(x, y)); if (!inner(k) || !'OF'.includes(kind[k]) || veils(k, CAMERA) || !clear(x, y, r) || roadNear(x, y) < 12 || gladeD(x, y) < r) return false; for (const q of [-2, -1, 1, 2]) if (level[k + q] !== level[k] || level[k + q * (W + 1)] !== level[k]) return false; taken.push([x, y, r]); objects.push({ id: `tree-old-${n++}`, kind: 'setpiece', piece, at: at(x, y), turn }); return true; },
   loose: (piece, x, y, bearing) => objects.push({ id: `${piece.split('.')[1]}-${n++}`, kind: 'loose', piece, at: at(x, y), h: +(level[id(...cell(x, y))] * STEP).toFixed(2), bearing }) });
 
-// quiet stretches: something to look at now and then, never a fight
-const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-ruin', 3.6, 9], [0.56, 'dress.standing-stone', 1.2, 7], [0.83, 'dress.wayside-shrine', 1.2, 6], [0.38, 'dress.stone-bench', 1.2, 5]];
-for (const [share, piece, r, o] of QUIET) for (let k = 0; k < 60; k++) { const i = Math.round(share * last) + (k % 2 ? 1 : -1) * k, [ux, uy] = dir(i), side = ux > 0 ? 1 : -1, p = [road[i][0] + uy * side * o, road[i][1] - ux * side * o]; if (!inWood(i) && gladeD(...p) > r + 1 && put(piece, ...p, r)) break; }
+// what stands by the road between the stops (the kept roads, those in git, stay as they were made)
+if (known) {
+  const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-ruin', 3.6, 9], [0.56, 'dress.standing-stone', 1.2, 7], [0.83, 'dress.wayside-shrine', 1.2, 6], [0.38, 'dress.stone-bench', 1.2, 5]];
+  for (const [share, piece, r, o] of QUIET) for (let k = 0; k < 60; k++) { const i = Math.round(share * last) + (k % 2 ? 1 : -1) * k, [ux, uy] = dir(i), side = ux > 0 ? 1 : -1, p = [road[i][0] + uy * side * o, road[i][1] - ux * side * o]; if (!inWood(i) && gladeD(...p) > r + 1 && put(piece, ...p, r)) break; }
+} else layRoadside({ roads: [road], villages: [hub], forks: [], watched: ramps.map((r) => ({ x: r.x, y: r.y, far: LEN / 2 })), free: (x, y, r) => !spots.some((s) => dist([s.x, s.y], [x, y]) < s.r + r + 2) && !(wood && road.some((p, i) => inWood(i) && dist(p, [x, y]) < 14)) && gladeD(x, y) > r + 1, dir: (i) => dir(i), put, trodden });
 // the land's own trees that stand on open ground, and the wood behind them
 let trees = 0;
 // (an open land has a few by the road, up the screen from it)

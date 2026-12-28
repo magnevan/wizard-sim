@@ -57,11 +57,15 @@ export const NET_VERSION = 5;
 export const NET_DELAY = 2;
 /** How far rollback may rewind (1 s): past that, a peer waits for the slowest. */
 const ROLLBACK_WINDOW = 60;
-/** And how far (3 s) while nothing goes on (sim quiet.ts): past the 2.5 s after which a silent seat is dropped, so nobody stands still. why: code/2026-12-28-quiet-stretches-play-on */
-const ROLLBACK_FAR = 180;
 /**
- * How many of a lost seat's last inputs each page reports. Another page can be behind on that seat by the whole window and both
- * pages' input delay: one tick short, and it waits for that input for ever. (rollback.ts keeps ROLLBACK_FAR + 70 ticks behind the last confirmed.)
+ * And how far (5.3 s) while nothing goes on (sim quiet.ts), so nobody stands still: past the 2.5 s (SILENT_MS) after which a
+ * silent seat is dropped, and past twice that, for when the page that must decide it falls silent too, just before.
+ * why: code/2026-12-28-quiet-stretches-play-on
+ */
+const ROLLBACK_FAR = 320;
+/**
+ * How many of a lost seat's last inputs each page reports. Another page can be behind on that seat by SILENT_MS, the window and both
+ * pages' input delay: one tick short, and it waits for that input for ever. (Too few for a page that never hears a seat that has just come back, which it drops only after 5.5 s: it must step down.) (rollback.ts keeps ROLLBACK_FAR + 70 ticks behind the last confirmed.)
  */
 const TAIL = 240;
 /** u: a place further off than this doesn't fit an input's aim. */

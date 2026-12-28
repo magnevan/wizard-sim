@@ -65,6 +65,17 @@ try {
   for (let i = 0; i < 30 && !(await focusedLabel()).startsWith(OPENING); i++) await p.keyboard.press('ArrowDown');
   if (!(await focusedLabel()).startsWith(OPENING)) fail('could not find the opening in the Scenarios list');
   await p.screenshot({ path: `${out}/menu-scenarios-focus-1280.png` });
+  // its checkpoints are folded away: right lists them, left hides them again
+  const rows = () => p.evaluate(() => window.wizardSim.menu.items.length);
+  const shut = await rows();
+  await p.keyboard.press('ArrowRight'); await sleep(400);
+  const open = await rows();
+  await p.screenshot({ path: `${out}/menu-scenarios-open-1280.png` });
+  await p.keyboard.press('ArrowLeft'); await sleep(400);
+  const again = await rows();
+  console.log('rows folded', shut, 'unfolded', open, 'folded again', again);
+  if (!(open > shut + 10) || again !== shut) fail('right and left should list and hide the opening\'s checkpoints');
+  if (!(await focusedLabel()).startsWith(OPENING)) fail('folding lost the selection');
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => window.wizardSim.world.def.id === 'opening', { timeout: 120000, polling: 200 });
   await sleep(1500);

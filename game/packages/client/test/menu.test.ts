@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { KIND, ROOM_DIMS, createWorld, joinSeat } from '@wizard-sim/sim';
 import { CHECKPOINT_NAMES, rolls } from '../src/scenario-list';
-import { OFFERED, SCENARIOS, checkpointsOf, fromLocation, hashFor, isPlayable, roomOf, scenarioById, scenarioForKey, scenarioOfRoom, worldFor } from '../src/scenarios';
+import { GROUPS, OFFERED, SCENARIOS, checkpointsOf, fromLocation, hashFor, isPlayable, roomOf, scenarioById, scenarioForKey, scenarioOfRoom, worldFor } from '../src/scenarios';
 import { escAction, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavState } from '../src/menu-nav';
 import { PAD, type PadState } from '../src/gamepad';
 
@@ -20,11 +20,11 @@ describe('the scenario registry', () => {
     expect(scenarioById('sanctum')).toBeUndefined();
   });
 
-  it('keeps the grey walk and the old courtyard and infirmary rooms reachable by URL but does not offer them', () => {
-    expect(scenarioById('district')?.hidden).toBe(true);
-    expect(scenarioById('infirmary')?.hidden).toBe(true);
-    expect(scenarioById('court')?.hidden).toBe(true);
-    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'practice', 'survive', 'drum', 'flame', 'ice', 'portals', 'foes', 'lengths', 'challenge', 'barrow', 'wilds', 'wide', 'land', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'buildings']);
+  it('offers the game first and then the tests, and keeps outdated rooms reachable by URL only', () => {
+    expect(SCENARIOS.filter((s) => s.hidden).map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'drum', 'flame', 'ice', 'infirmary', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'wilds']);
+    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'wide', 'land', 'survive', 'practice', 'challenge', 'foes', 'barrow', 'lengths', 'portals', 'trip']);
+    expect(GROUPS.map((g) => [g.title, g.scenarios.map((s) => s.id)])).toEqual([['The game', ['opening', 'wide', 'land', 'survive', 'practice']], ['Tests', ['challenge', 'foes', 'barrow', 'lengths', 'portals', 'trip']]]);
+    expect(OFFERED.filter((s) => s.blurb.length > 80).map((s) => s.id)).toEqual([]); // one line each
     expect(OFFERED.filter((s) => s.kind === 'campaign').map((s) => s.id)).toEqual(['opening']);
   });
 
@@ -124,6 +124,19 @@ describe('menu navigation', () => {
     expect(navigate(st, 'left', 5, list)).toEqual({ kind: 'adjust', item: 0, by: -1 });
     expect(navigate(st, 'right', 5, list)).toEqual({ kind: 'adjust', item: 0, by: 1 });
     expect(st.focus).toBe('items');
+  });
+
+  it('right opens an item\'s parts, left closes them, and left again leaves for the tabs', () => {
+    const st: NavState = { section: 1, focus: 'items', item: 0 };
+    const shut: NavItem[] = [{ enabled: true, unfolded: false }, { enabled: true }], open: NavItem[] = [{ enabled: true, unfolded: true }, { enabled: true }];
+    expect(navigate(st, 'right', 5, shut)).toEqual({ kind: 'fold', item: 0 });
+    expect(navigate(st, 'right', 5, open)).toEqual({ kind: 'none' });
+    expect(navigate(st, 'left', 5, open)).toEqual({ kind: 'fold', item: 0 });
+    expect(navigate(st, 'back', 5, open)).toEqual({ kind: 'none' });
+    expect(st.focus).toBe('tabs'); // back never folds
+    st.focus = 'items';
+    navigate(st, 'left', 5, shut);
+    expect(st.focus).toBe('tabs');
   });
 
   it('a section with nothing enabled stays on the tabs', () => {

@@ -2,7 +2,7 @@
 
 Part of [Current state](../current-state.md). The game code and data own exact values.
 
-- **Rollback** (`RollbackSession`) with a **2-tick input delay** and a 1 s window (3 s in quiet stretches), over WebRTC on the hosted page. D: [Netcode is rollback](../decisions/log.md#2026-11-05-netcode-is-rollback-recorded-after-the-fact), [Going public as Wizard Sim](../decisions/log.md#2026-11-04-going-public-as-wizard-sim).
+- **Rollback** (`RollbackSession`) with a **2-tick input delay** and a 1 s window (5.3 s in quiet stretches), over WebRTC on the hosted page. D: [Netcode is rollback](../decisions/log.md#2026-11-05-netcode-is-rollback-recorded-after-the-fact), [Going public as Wizard Sim](../decisions/log.md#2026-11-04-going-public-as-wizard-sim).
 - **Remote aim is predicted in world space;** a late remote spell is drawn from its first frame and catches up. D: [Smoother remote players online](../decisions/log.md#2026-11-05-smoother-remote-players-online-the-two-fixes-approved-on-2026-11-04).
 - **While you only walk or stand, your input is one of 128 headings,** not the exact cursor, so friends' pages guess it right far more often. The exact aim goes out with every button and rune key: [a walk is a heading](../decisions/code/2026-12-28-a-walk-is-a-heading.md).
 - **A wrong guess about a friend's wizard is a glide, not a jump:** a friend whose page freezes walks on for 0.25 s and then stands, and when their inputs arrive the wizard glides to where it really is. D: [glide](../decisions/code/2026-12-22-remote-wizards-glide.md).

@@ -38,7 +38,7 @@ const same = (a: PlayerInput, b: PlayerInput) =>
   a.buttons === b.buttons && a.press0 === b.press0 && a.press1 === b.press1 && a.moveX === b.moveX && a.moveY === b.moveY && a.aimX === b.aimX && a.aimY === b.aimY;
 
 /** Ticks of wizard positions kept for aim prediction (more than the window plus the history it looks at). */
-const POS_RING = 256;
+const POS_RING = 512;
 /** How long a confirmed tick's hash is held back before it is shared (ticks). */
 const HASH_SETTLE = 30;
 /** How many recent real inputs the world-point estimate may intersect. */

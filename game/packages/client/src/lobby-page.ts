@@ -192,8 +192,8 @@ const roll = (of: string): void => {
   rolling = true; draw();
   void rollLand(of).then((s) => { rolling = false; if (room.isHost && !room.go && room.pick === before) room.setPick({ scenario: s.id }); draw(); });
 };
-/** The cards that come first, last first: a wide land and a road nobody has walked, the game's opening, two roads through the wilds, the yard. */
-const FIRST = ['drum', 'trip3', 'trip4', 'opening', ANY_LAND, ANY_WIDE];
+/** The cards that come first, last first: a wide land and a road nobody has walked, then the game's opening. */
+const FIRST = ['opening', ANY_LAND, ANY_WIDE];
 
 function places(): HTMLElement {
   const box = el('div'), mine = room.isHost;
@@ -228,13 +228,19 @@ function places(): HTMLElement {
     box.append(c);
   };
   const cards = OFFERED.filter((s) => s.card), rest = OFFERED.filter((s) => !s.card);
+  // a prepared road, picked when no dealt land could be had (lands.ts), isn't offered, but whoever is here must see where they're going
+  const picked = scenarioNamed(room.pick.scenario);
+  if (picked?.hidden) cards.push(picked);
   cards.sort((a, b) => FIRST.indexOf(b.id) - FIRST.indexOf(a.id)).forEach(card);
   if (mine) {
     const open = button('lb-more', more ? 'Fewer places' : 'More places', () => { more = !more; draw(); });
     open.setAttribute('aria-expanded', String(more));
     box.append(open);
   }
-  rest.filter((s) => more || s.id === room.pick.scenario).forEach(card);
+  const shown = rest.filter((s) => more || s.id === room.pick.scenario), test = (s: (typeof OFFERED)[number]): boolean => s.kind === 'test';
+  shown.filter((s) => !test(s)).forEach(card);
+  if (more) box.append(el('h2', '', 'Tests'));
+  shown.filter(test).forEach(card);
   if (mine) {
     const n = room.members.length, go = button('lb-start', rolling ? 'Finding a road…' : n > 1 ? `Start with ${n} wizards` : 'Start alone', () => room.start());
     go.disabled = rolling;

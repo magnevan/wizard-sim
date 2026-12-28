@@ -26,6 +26,8 @@ export interface NavItem {
   enabled: boolean;
   /** Left / right change its value (settings) instead of going back to the tabs. */
   adjustable?: boolean;
+  /** It has parts listed under it when open: right opens it, left closes it. Absent: nothing to open. */
+  unfolded?: boolean;
 }
 
 export type NavResult =
@@ -34,7 +36,9 @@ export type NavResult =
   /** Select on a tab without items (Resume). */
   | { kind: 'tab' }
   | { kind: 'activate'; item: number }
-  | { kind: 'adjust'; item: number; by: -1 | 1 };
+  | { kind: 'adjust'; item: number; by: -1 | 1 }
+  /** Open or close the item's parts. */
+  | { kind: 'fold'; item: number };
 
 const firstEnabled = (items: readonly NavItem[], from = 0, dir = 1): number => {
   for (let i = from; i >= 0 && i < items.length; i += dir) if (items[i].enabled) return i;
@@ -62,6 +66,7 @@ export function navigate(st: NavState, key: NavKey, sections: number, items: rea
     return { kind: 'none' };
   }
   if ((key === 'left' || key === 'right') && items[st.item].adjustable) return { kind: 'adjust', item: st.item, by: key === 'left' ? -1 : 1 };
+  if (items[st.item].unfolded === (key === 'left') && (key === 'left' || key === 'right')) return { kind: 'fold', item: st.item };
   if (key === 'left' || key === 'back') { st.focus = 'tabs'; return { kind: 'none' }; }
   if (key === 'select') return { kind: 'activate', item: st.item };
   return { kind: 'none' };

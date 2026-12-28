@@ -1,0 +1,59 @@
+/**
+ * What a wide land is about: one trouble with one cause, and everybody met there has to do with it. Dealt from the land's seed.
+ *
+ * The cause is a camp on a track, or the dark town. The village nearest to it has it worst; any other village is at peace, and its people know
+ * where the trouble is. Fights and signs of it lie thick by the cause and thin out away from it, and the farthest part of the land is quiet,
+ * but for one odd thing that has nothing to do with any of it.
+ * It is a model to build by, not a rule. why: design/2026-12-28-every-place-has-a-reason, code/2026-12-28-a-lands-story-as-data
+ */
+
+/**
+ * `cause`: the place it comes from; `tracks`: the stops off the roads, the cause first if it is one; `hub`: what the village nearest to it is;
+ * `roads`: who else is about, the ones that tell the most first; `people`: whose signs lie by the roads; `often`: how much oftener than the others it is dealt.
+ */
+export const TROUBLES = {
+  // the town's lamps went out, the wagons go another way, and goblins pick over what is left
+  lamps: { cause: 'town', tracks: ['camp'], hub: 'village', people: 'goblins', often: 3, roads: ['ambush', 'cutters', 'toll', 'overlook', 'bridge', 'callers', 'crossfire', 'carried', 'brawl'] },
+  // a goblin chief has taken the roads round his camp for his own, and whoever uses them pays
+  chief: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', roads: ['toll', 'brawl', 'bridge', 'cutters', 'overlook', 'carried', 'callers', 'drill', 'ambush', 'patrol'] },
+  // the goblins are getting ready for a war, and try themselves on the soldiers who still walk these roads
+  war: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', roads: ['drill', 'potmakers', 'patrol', 'crossfire', 'bridge', 'overlook', 'toll', 'callers', 'ambush', 'cutters'] },
+  // goblins have settled where nobody claimed the land, keep bees and fell trees, and want no neighbours
+  settlers: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', roads: ['apiary', 'cutters', 'potmakers', 'brawl', 'toll', 'bridge', 'callers', 'patrol', 'overlook', 'drill'] },
+  // an old gate opens only for whoever stays by its stone, and the goblins who couldn't open it want what is behind it
+  gate: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', roads: ['hold', 'callers', 'crossfire', 'cutters', 'overlook', 'bridge', 'toll', 'drill', 'ambush', 'brawl'] },
+  // somebody has opened the old burying ground, and the dead walk out of it down to the village
+  graves: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', roads: ['diggers', 'march', 'hut', 'barricade', 'vigil', 'laststand', 'runaways', 'doorkeepers', 'stones'] },
+  // the dead have come out of the hills, and the goblins who held these roads are leaving with whatever they can carry
+  flight: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', roads: ['runaways', 'laststand', 'hut', 'march', 'barricade', 'diggers', 'vigil', 'stones', 'doorkeepers'] },
+  // knights were buried along the roads to keep them, and have begun to keep them again, against everybody
+  oath: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', roads: ['vigil', 'doorkeepers', 'march', 'stones', 'diggers', 'hut', 'barricade', 'laststand', 'runaways'] },
+  // goblins carry off whoever travels here, for a man at the old stones who needs bodies to raise
+  taking: { cause: 'barrow', tracks: ['barrow', 'camp'], hub: 'besieged', people: 'dead', roads: ['carried', 'diggers', 'brawl', 'march', 'cutters', 'hut', 'bridge', 'barricade', 'ambush'] },
+  // the sun cult has found a power source in the woods. They dig, and take whoever comes by to help
+  cult: { cause: 'dig', tracks: ['dig'], hub: 'taken', people: 'cult', often: 2, roads: ['captives', 'haulers', 'pickets', 'procession', 'circle', 'pyre'] },
+  // goblins catch people on the roads and sell them to the sun cult, who need hands
+  bargain: { cause: 'dig', tracks: ['dig', 'camp'], hub: 'taken', people: 'cult', roads: ['captives', 'carried', 'haulers', 'brawl', 'pickets', 'ambush', 'procession', 'bridge', 'cutters'] },
+  // the dead walk here, and the sun cult has come to burn them. Whoever they meet is asked which of the two they are
+  burning: { cause: 'dig', tracks: ['dig', 'barrow'], hub: 'taken', people: 'cult', roads: ['pyre', 'pickets', 'march', 'circle', 'diggers', 'procession', 'hut', 'haulers'] },
+};
+
+/** The odd find: old things that keep to themselves, for a land whose trouble they are no part of. One is dealt. */
+export const ODD = ['vigil', 'stones', 'hold', 'doorkeepers', 'apiary'];
+
+/** Small signs of a trouble, that lie by the roads near where it comes from: [piece, u of ground it takes, u from the road]. */
+export const SIGNS = {
+  goblins: [['dress.stolen-sacks', 1.2, 5], ['dress.gnawed-bones', 1, 4.6], ['dress.broken-wheel', 1.2, 4.8], ['dress.toppled-chair', 1, 5.2], ['dress.cold-fire-ring', 1.4, 6], ['dress.spilled-barrow', 1.6, 5]],
+  dead: [['dress.open-grave', 2, 6.4], ['dress.headstone-broken', 0.8, 5.4], ['dress.earth-heap-small', 1.2, 5.4], ['dress.cracked-pot', 0.8, 4.6], ['dress.open-grave', 2, 7], ['dress.broken-wheel', 1.2, 4.8]],
+  cult: [['dress.sun-banner', 1, 5], ['dress.candle-crate', 1, 4.8], ['dress.quarry-block-pair', 1.8, 5.6], ['dress.sun-banner', 1, 5.4], ['dress.hand-lanterns', 0.8, 4.6], ['dress.quarry-block-cube', 1.4, 5.4]],
+};
+
+/** The troubles in the order this land would have them: the first that its ground has room for is its own. */
+export function dealTroubles(rnd) {
+  return Object.entries(TROUBLES).map(([name, t]) => ({ name, ...t, by: rnd() ** (1 / (t.often ?? 1)) })).sort((a, b) => b.by - a.by);
+}
+
+/** Shares of the way from the cause to the farthest point of any road: where the trouble ends, and where the odd find can lie. */
+export const REACH = 0.68, ODD_FROM = 0.72;
+/** How far from the cause, as a share, the k-th of n who belong to the trouble would be: close together near it, and further apart away from it. */
+export const farFor = (k, n) => REACH * ((k + 0.6) / n) ** 1.15;

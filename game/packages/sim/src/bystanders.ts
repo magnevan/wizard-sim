@@ -57,6 +57,8 @@ interface Crowd {
   readonly id: string; readonly caught: readonly number[]; readonly tied?: readonly number[];
   /** They don't live here: they go down the road once they have said what there is to say. */
   readonly leaves?: boolean;
+  /** Nobody ever took the place: they go about their day from the start, and say what they have to say when the party first comes. */
+  readonly calm?: boolean;
   /** What the two say, dealt by the land: `by` 0 is the one who came first. */
   readonly first: readonly (readonly Saying[])[];
   readonly tells: readonly { readonly stop: string; readonly say: Saying }[];
@@ -70,7 +72,24 @@ const A = 0, O = 1;
 export const FOLK = { grave: [0, 1, 2, 5, 8, 9], glad: [6, 7, 10], idle: [3, 4], sits: [0, 1, 8], beside: [2, 5, 9], couple: [0, 1], child: 10 } as const;
 const CHILD_SAYS = ['Is that a real staff?', "This is my helmet. It's a good one.", 'I was under the bed the whole time.'] as const;
 const VILLAGE_ELSE: Saying = { by: A, text: "If you're going {way}, look out for {place}.", secs: 4, does: D.points };
+const CALM: Omit<Crowd, 'id'> = {
+  caught: [], calm: true,
+  first: [
+    [{ by: A, text: 'Wizards! Are you staying, or going through?', secs: 3 }, { by: O, text: "We're all right here. It's down the road that it isn't.", secs: 3.8 }],
+    [{ by: A, text: 'You came by the road? And nobody stopped you?', secs: 3.2 }, { by: O, text: 'It used to be a busy road, that.', secs: 2.8 }],
+  ],
+  tells: [
+    { stop: 'town', say: { by: A, text: "The town's lamps went out, {way} of here. Nobody trades with us since.", secs: 4.8, does: D.points } },
+    { stop: 'barrow', say: { by: A, text: "There's a light at the old stones at night, {way} of here. We don't bury people there any more.", secs: 5.4, does: D.points } },
+    { stop: 'dig', say: { by: A, text: "They're digging {way} of here, day and night. Whoever goes to look stays there.", secs: 5, does: D.points } },
+    { stop: 'camp', say: { by: A, text: "The goblins have a camp {way} of here. That's where it all comes from.", secs: 4.6, does: D.points } },
+  ],
+  else: VILLAGE_ELSE,
+  gift: [{ by: O, text: "Take something along. It's a long way.", secs: 3, does: D.gives, gives: [['provisions', 1]] }],
+  words: ["We've had no trouble here. Touch wood.", 'My sister lives down the road. I haven\'t heard from her.', "Mind the beans. They're just coming up.", 'If you see a brown cow, she\'s ours.'], glad: [2, 3],
+};
 export const CROWDS: readonly Crowd[] = [
+  { id: 'calm', ...CALM }, { id: 'calm2', ...CALM },
   {
     id: 'village', caught: [0, 1, 3],
     first: [
@@ -429,7 +448,7 @@ export function tickCrowds(w: World, road: Road): void {
     each(w, g, (n) => { f[of(g, n, Q.t)]++; });
     if (ph <= P.caught) {
       f[at(g, S.told)] = trouble(w, k, c.tells, road);
-      if (!road.met(w, k)) phase(w, g, P.lives); else { f[at(g, S.owes)] = 1; phase(w, g, P.rises); each(w, g, (n) => does(w, g, n, c.tied?.includes(n) ? D.frees : D.rises)); }
+      if (c.calm) { f[at(g, S.owes)] = 1; phase(w, g, P.lives); } else if (!road.met(w, k)) phase(w, g, P.lives); else { f[at(g, S.owes)] = 1; phase(w, g, P.rises); each(w, g, (n) => does(w, g, n, c.tied?.includes(n) ? D.frees : D.rises)); }
       continue;
     }
     // danger again: down, wherever they are, until it is quiet

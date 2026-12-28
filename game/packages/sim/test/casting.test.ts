@@ -96,7 +96,7 @@ describe('runes and the queue', () => {
     d.queue('arcane').tick({ buttons: BTN.force }, 10); // pressed at once, held: it waits on the ghost
     expect(w.seats.queueLen[0]).toBe(1);
     expect(w.bodies.hp[dummy]).toBe(400);
-    d.tick({ buttons: BTN.force }, Math.ceil(60 / RUNES.regen) + 30); // the ghost fills in about a second, then the beam goes
+    d.tick({ buttons: BTN.force }, Math.ceil(60 / RUNES.regen) + 30); // the ghost fills in a rune's time, then the beam goes
     expect(w.seats.queueLen[0]).toBe(0);
     expect(w.bodies.hp[dummy]).toBeLessThan(400);
     expect(rune(w, 'arcane')).toBeGreaterThanOrEqual(0);

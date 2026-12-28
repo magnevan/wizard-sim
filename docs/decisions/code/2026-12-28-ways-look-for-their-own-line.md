@@ -13,7 +13,7 @@ supersedes: code/2026-12-28-no-bridge-over-half-a-river
 - **Footpaths:** each clearing gets the cheapest walk to a road or track, round trees, rock, water and places. The strip is kept free of whatever is planted later, and the last stretch goes in among the find's things. Where the walk is longer than 80 u there is no path, and a clearing with no way within about 170 u is left out.
 - **Side roads** of up to 80 u to a place that isn't laid here are left out. A longer one stays, since something may happen on it.
 
-A signpost at a fork now turns its two arms along the road that goes on, and stands only where one does. The stone ring's track comes in between two pairs of tall stones; its doorway is narrower than a wizard, so no track is led to it.
+A signpost at a fork now turns its two arms along the road that goes on, and stands only where one does. The stone ring's track comes in between two pairs of tall stones; its doorway is narrower than a wizard, so it stands where the track doesn't come in.
 
 **Why.** The lines come from the land's own roads, which know nothing of how the room bends streams round a village, so where they meet water is chance. One search that weighs both replaces a rule for each shape of the flaw.
 

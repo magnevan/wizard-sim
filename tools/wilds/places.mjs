@@ -376,12 +376,13 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       [[0.06, 4.4], [0.44, 4.4], [0.25, 4.6]].forEach(([a, d], n) => mark(`barrow-${n + 1}`, ...ring(s, a * 2 * Math.PI, d), 0.8));
       round(s, 'barrow-grave', [[0.14, 7], [0.36, 7], [0.6, 7.2], [0.9, 7.2], [0, 7.4], [0.5, 7.4]], 0.6);
       // the ring, with stumps to the south, where whole stones would hide the ground from the camera; and what it stands round
-      put('dress.stone-doorway', ...ring(s, -Math.PI / 2, 10.4), 2.4, { keep: -1, turn: 'S', name: 'the doorway of the old ring' });
-      // (the track comes in between two tall ones on either side; the doorway itself is too narrow for a wizard to pass)
+      // (the track comes in between two tall ones on either side; the doorway is too narrow for a wizard to pass, so it stands up the screen where the track doesn't come in)
+      const door = [0, 0.4, -0.4, 0.8, -0.8].map((a) => a - Math.PI / 2).find((a) => gates.every((g) => Math.cos(a - g) < Math.cos(0.8)));
+      if (door !== undefined) put('dress.stone-doorway', ...ring(s, door, 10.4), 2.4, { keep: -1, turn: 'S', name: 'the doorway of the old ring' });
       const entry = (a) => gates.some((g) => Math.cos(a - g) > Math.cos(0.7));
       for (const g of gates) for (const q of [-0.42, 0.42]) put('dress.standing-stone', ...ring(s, g + q, 10.8), 0.9, { scale: 1.8, turn: facing(g + q + Math.PI), keep: -1, name: 'a stone of the ring, by the way in' });
       for (let n = 0; n < 11; n++) { const a = (n / 11) * 2 * Math.PI + 0.2; if (!entry(a)) put('dress.standing-stone', ...ring(s, a, 10.4), 0.9, { scale: Math.sin(a) > 0.8 ? 0.7 : 1.5 + (n % 3) * 0.2, turn: facing(a + Math.PI), keep: -1, name: 'a stone of the old ring' }); }
-      kerb([...Array(11).keys()].map((n) => (n / 11) * TURN + 0.2), 10.4, ['stub', 'wedge', 'stub', 'circle'], (piece, x, y, r, more) => { const a = Math.atan2(y, x); if (Math.cos(a + Math.PI / 2) < 0.9 && gates.every((g) => Math.cos(a - g) < 0.9)) put(piece, s.x + x, s.y + y, 0.7, { keep: -1, ...more }); }); // (not across its doorway, nor where the track comes in)
+      kerb([...Array(11).keys()].map((n) => (n / 11) * TURN + 0.2), 10.4, ['stub', 'wedge', 'stub', 'circle'], (piece, x, y, r, more) => { const a = Math.atan2(y, x); if ((door === undefined || Math.cos(a - door) < 0.9) && gates.every((g) => Math.cos(a - g) < 0.9)) put(piece, s.x + x, s.y + y, 0.7, { keep: -1, ...more }); }); // (not across its doorway, nor where the track comes in)
       put('dress.stone-tomb', s.x, s.y, 1.7, { keep: -1, turn: 'S', name: 'the tomb in the middle' });
       for (const a of gates.map((g) => (Math.sin(g + 0.42) < Math.sin(g - 0.42) ? g + 0.42 : g - 0.42))) put('dress.green-lamp', ...ring(s, a, 12.6), 0.7, { keep: -1, turn: 'S' });
       trodden([ring(s, 0, 2), ring(s, Math.PI, 2)], 13);

@@ -4,7 +4,7 @@
  * out; on a river it cracks along its plates and goes to pieces that drift (sim rafts.ts). The ice is read from the floor's live cells, so a rollback needs nothing undone, and only the cells near the camera are drawn.
  */
 import * as THREE from 'three';
-import { CELL, KIND, MAX_BODIES, RAFT_FINE, SURF, T, WADE, alive, cellAt, raftLeft, wadeAt, workAdd, type Rafts, type World } from '@wizard-sim/sim';
+import { CELL, KIND, MAX_BODIES, RAFT_FINE, RAFT_WORN, SURF, T, WADE, alive, cellAt, raftLeft, wadeAt, workAdd, type Rafts, type World } from '@wizard-sim/sim';
 import { moodLit } from '../world/mood';
 import { CRACKS } from './ice';
 import { sceneX, sceneZ } from './scene-map';
@@ -240,7 +240,7 @@ void main() {
       if ((!lies && !k) || !near(c)) { this.stands.delete(c); continue; }
       this.stands.set(c, k);
       const i = (c % d.gw) - x0, j = Math.floor(c / d.gw) - y0, x = ((c % d.gw) + 0.5) * CELL - d.w / 2, y = (Math.floor(c / d.gw) + 0.5) * CELL - d.h / 2, q = (j * SPAN + i) * 4;
-      this.px[q] = Math.round(255 * k); this.px[q + 1] = Math.round(255 * k * (lies ? Math.min(1, s.life[c] / T(FAILS)) : 0)); this.px[q + 2] = Math.round(k * Math.min(255, s.wear[c] / 235));
+      this.px[q] = Math.round(255 * k); this.px[q + 1] = Math.round(255 * k * (lies ? Math.min(1, s.life[c] / T(FAILS)) : 0)); this.px[q + 2] = s.wear[c] > RAFT_WORN ? 0 : Math.round((k * 255 * s.wear[c]) / RAFT_WORN);
       // (and the cells round it, since its edge wanders out over them)
       const h = this.levelOf(w, c) + OVER;
       for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {

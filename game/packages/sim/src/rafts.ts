@@ -12,6 +12,7 @@ import { ARCHETYPES } from './archetypes';
 import { BODY, CELL, T, WADE } from './config';
 import { DT } from './world';
 import { len } from './geom';
+import { chillSlowOf } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { cellAt } from './surfaces';
 import { KIND, MAX_BODIES, SURF, alive, type Rafts, type World } from './world';
@@ -20,8 +21,11 @@ import { workAdd } from './work';
 /** Rafts at once, and corners each has at the most; a corner is kept in 1/16 u from the raft's middle. */
 const RAFTS = 40, CORNERS = 12;
 export const RAFT_FINE = 16;
-/** Ticks between two looks at the ice; and the wear at which a plate gives. */
-const LOOK = 6, WORN = 60000;
+/** Ticks between two looks at the ice. */
+const LOOK = 6;
+/** The wear at which a plate gives. Over it, a cell's wear counts how long its sheet has touched no bank. */
+export const RAFT_WORN = 60000;
+const LOOSE = 65535;
 /** s that ice touching no bank stays put after the last Cold on it; the mean pull it takes to move it (a lake's current, 0.4 at the most, never does); and the most of its own wading pace the water pushes a body with. */
 const LETS_GO = 0.8, MOVES = 0.3, AGAINST = 0.6;
 /** Of 255, how deep water has to be for a raft: its banks slope out under it. */
@@ -85,7 +89,7 @@ export function carried(w: World, i: number): readonly [number, number] {
   const k = raftAt(w, x, y);
   if (k >= 0) return [r.vx[k], r.vy[k]];
   if (w.terrain.churn[c] || b.down[i] || b.downed[i]) return STILL;
-  const [vx, vy] = currentAt(w, x, y), v = len(vx, vy), deep = w.terrain.depth[c] / 255, own = (b.kind[i] === KIND.wizard ? BODY.walkSpeed : ARCHETYPES[b.arch[i]].speed) * (1 - WADE.slow * deep), by = v ? Math.min(Math.min(v, 1.5) * WADE.push * WADE.current * deep, AGAINST * own) / v : 0;
+  const [vx, vy] = currentAt(w, x, y), v = len(vx, vy), deep = w.terrain.depth[c] / 255, own = (b.kind[i] === KIND.wizard ? BODY.walkSpeed : ARCHETYPES[b.arch[i]].speed) * (1 - WADE.slow * deep) * (1 - chillSlowOf(b.chill[i])), by = v ? Math.min(Math.min(v, 1.5) * WADE.push * WADE.current * deep, AGAINST * own) / v : 0;
   return [vx * by, vy * by];
 }
 
@@ -219,10 +223,10 @@ function breakUp(w: World): void {
   const gone = new Uint8Array(n), waits: boolean[] = [];
   sheets.forEach((list, id) => {
     waits.push(false);
-    if (held[id]) return;
-    let least = WORN;
-    for (const q of list) { const c = ice[q]; s.wear[c] = Math.min(65535, s.wear[c] + Math.round((WORN * LOOK * DT) / LETS_GO)); least = Math.min(least, s.wear[c]); }
-    if (least < WORN) { waits[id] = true; return; }
+    if (held[id]) { for (const q of list) if (s.wear[ice[q]] > RAFT_WORN) s.wear[ice[q]] = 0; return; }
+    let least = LOOSE;
+    for (const q of list) { const c = ice[q]; s.wear[c] = Math.min(LOOSE, Math.max(RAFT_WORN, s.wear[c]) + Math.ceil(((LOOSE - RAFT_WORN) * LOOK * DT) / LETS_GO)); least = Math.min(least, s.wear[c]); }
+    if (least < LOOSE) { waits[id] = true; return; }
     if (list.length >= 170) return;
     const at = list.map((q) => ice[q]), h = hullOf(at, gw);
     let far = 0; for (let i = 0; i < h.length; i += 2) far = Math.max(far, Math.abs(h[i] - h[0]), Math.abs(h[i + 1] - h[1]));
@@ -250,12 +254,12 @@ function breakUp(w: World): void {
     if (!held[id]) { cut(w, list.map((q) => ice[q])); continue; }
     if (!v) continue;
     let worst = 0;
-    const more = way < 0.45 ? 0 : (WORN * LOOK * DT * v * v * way) / (WADE.gives * Math.max(1, thick / m));
+    const more = way < 0.45 ? 0 : (RAFT_WORN * LOOK * DT * v * v * way) / (WADE.gives * Math.max(1, thick / m));
     for (const q of list) {
       const c = ice[q];
       s.life[c] = Math.max(1, s.life[c] - Math.round(LOOK * (m < 6 && way > 0.3 ? 9 : 0.42 * v)));
-      s.wear[c] = Math.min(65535, s.wear[c] + Math.round(more)); worst = Math.max(worst, s.wear[c]);
+      s.wear[c] = Math.min(RAFT_WORN, s.wear[c] + Math.round(more)); worst = Math.max(worst, s.wear[c]);
     }
-    if (worst >= WORN) cut(w, list.map((q) => ice[q]));
+    if (worst >= RAFT_WORN) cut(w, list.map((q) => ice[q]));
   }
 }

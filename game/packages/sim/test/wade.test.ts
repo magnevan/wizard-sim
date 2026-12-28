@@ -173,9 +173,15 @@ describe('the current', () => {
     go(w, 60, {});
     expect(rafts(w).length).toBe(1);
   });
+  it('leaves a bridge of ice laid from mid-river to the bank whole when it gets there', () => {
+    const w = world();
+    for (let x = 1; x >= -5; x -= 0.6) { floorDisc(w, x, 0, 1.2, EL.cold, 2.6); go(w, 14, {}); }
+    expect(rafts(w)).toEqual([]); expect(w.surf.kind[cellAt(w, 1, 0)]).toBe(SURF.floe);
+  });
   it('is never stronger than the slowest wader', () => {
     const w = world(), g = spawnEnemy(w, ARCH.boltcart, 0, 5), [, v] = carried(w, g);
     expect(v).toBeGreaterThan(0.2); expect(v).toBeLessThan(ARCHETYPES[ARCH.boltcart].speed * wadePace(w, g));
+    w.bodies.chill[g] = 3; expect(carried(w, g)[1]).toBeLessThan(v);
   });
   it('is the same after a snapshot taken when Fire has just opened thick ice', () => {
     const w = world(), c = cellAt(w, 0, 0);

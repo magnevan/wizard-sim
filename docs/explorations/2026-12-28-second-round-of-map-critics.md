@@ -16,12 +16,13 @@ Four more clearings lie over 80 u from any way and have no path; a few with no w
 
 ## A second look
 
-The first new pictures of two of these lands showed three things the rules had missed: paths that ended some steps short of the tables and graves, a field wall across the path to a lone hut, and a footpath that began at the last bit of a road out of the land, so the cart road seemed to turn into it. All three are mended.
+The first new pictures of two of these lands showed three things the rules had missed: paths that ended some steps short of the tables and graves, a field wall across the path to a lone hut, and a footpath that began at the last bit of a road out of the land, so the cart road seemed to turn into it. All three are mended. On a land nobody had seen (`landb1bc0522`) the track met the ring's doorway head on, which nobody can pass; the doorway now stands where the track doesn't come in.
 
 The critics also complained of roads that stop in a meadow and are really the roads out of the land, whose last 40 u lie past the point where the party is taken on. `look.mjs` no longer asks for a close picture of those.
 
 ## What's left
 
-- **Bridges** twice as wide as their road, and longer than their water; a fork right at a bridge's end (#1107).
+- **Bridges** twice as wide as their road, and longer than their water; two bridges that run into each other at a corner; a fork right at a bridge's end (#1107).
+- **Paths** of one width from end to end, with no worn mouth at the road.
 - **Wheel ruts** that break off, swell or run in a kink at forks, and a cut-stone cart that stands across the road.
 - **Two paths side by side** from one camp to the same road.

@@ -526,6 +526,8 @@ const frontAt = (r: number, q: number): number => 0.35 + (r - 0.35) * (1 - (1 - 
 /** The same, at `age` s. */
 export const blastFront = (r: number, age: number): number => frontAt(r, Math.min(1, Math.max(0, age / runOf(r))));
 
+/** A floor's fire this far (u) from its box has jumped, not walked: a hasted run trails by about 2. */
+const JUMP = 4;
 /** What the air carries. Frost sinks and creeps, steam swells and rises, water falls; life is light, and only drifts. */
 export type Kind = 'fire' | 'frost' | 'steam' | 'water' | 'life';
 const KINDS: readonly Kind[] = ['fire', 'frost', 'steam', 'water', 'life'];
@@ -723,6 +725,8 @@ export class FluidFlame {
       S.uSpeed.value = 0; S.uHot.value = 0; S.uJet.value = 0;
       const want = new THREE.Vector3(ground.x - size.x / 2, floor, ground.z - size.z / 2);
       if (!this.placed) { this.box.copy(want); S.uOrg.value.copy(want).divideScalar(cell).round().multiplyScalar(cell).setY(floor); this.placed = true; }
+      // (the wearer of an aura blinked: the box is there at once, as a spray's is)
+      if (Math.hypot(want.x - this.box.x, want.z - this.box.z) > JUMP) this.box.copy(want);
       this.box.lerp(want, 1 - Math.exp(-dt * 5));
       const org = this.box.clone().divideScalar(cell).round().multiplyScalar(cell).setY(floor);
       S.uShift.value.copy(org).sub(S.uOrg.value).divideScalar(cell).round(); S.uOrg.value.copy(org);

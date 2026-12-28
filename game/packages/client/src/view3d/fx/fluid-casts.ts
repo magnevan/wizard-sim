@@ -1,6 +1,6 @@
 /**
  * The flames, mist, steam, water and light of every Fire, Frost, Steam, Water and Life spray, and of the wizards' novas
- * and bursts, drawn by a live fluid (fluid.ts). Only the look: it follows what fire.ts, fire-wave.ts, cold.ts, steam.ts,
+ * and bursts and Fire auras, drawn by a live fluid (fluid.ts). Only the look: it follows what fire.ts, fire-wave.ts, cold.ts, steam.ts,
  * water.ts and life.ts draw, and they add the light and what is left on the floor. What goes off away from its caster (a
  * rock breaking, a geyser, a Stone burst) is drawn here too; a glyph's small rings and the lotus's arc are theirs
  * alone. why: code/2026-12-26-fluid-by-default, code/2026-12-26-splashes-on-the-fluid
@@ -168,9 +168,7 @@ export class FluidCasts {
     const dt = Math.min(MOST, this.dt); this.dt = 0;
     for (const s of this.casts.values()) {
       if (rehearsal && this.toRehearse[s.kind === 'water' ? 'water' : 'air'] <= 0) { s.wave = null; continue; }
-      if (!s.flame && (s.wave || s.spray || s.aura)) {
-        s.flame = this.box(s);
-      }
+      if (!s.flame && (s.wave || s.spray || s.aura)) s.flame = this.box(s);
       if (!s.wave || !s.flame) continue;
       const { rec: { r: reach, x, y, hot, line }, rec, face, half, ring } = s.wave;
       if (line) { s.flame.start(r, { x: line.x, z: line.y, r: line.len, face: line.face, half: 0.05, n: hot ?? 1, line: { wide: LINE, time: line.time } }); continue; }
@@ -179,8 +177,8 @@ export class FluidCasts {
     const lit = [...this.casts.values()].filter((s) => s.flame);
     // each is laid over the frame whole, so the ones further from the camera (north) go first
     lit.sort((p, q) => p.z - q.z).forEach((s, k) => { s.flame!.layer = 3 + k * 0.1; });
-    // where several burn close together their smoke lies in layers, and would hide the wizards: each makes less
-    const thick = lit.filter((s) => s.spray || s.wave || s.aura || s.flame!.busy).map((s) => [s.x, s.z]);
+    // where several burn close together their smoke lies in layers, and would hide the wizards: each makes less (an aura has next to none)
+    const thick = lit.filter((s) => !s.aura && (s.spray || s.wave || s.flame!.busy)).map((s) => [s.x, s.z]);
     for (const s of lit) {
       const f = s.flame!, g = f.group;
       f.plain = s.slot >= MAX_SEATS;

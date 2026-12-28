@@ -977,6 +977,8 @@ export interface World {
   party: Party | null;
   cheats: Cheats;
   events: SimEvent[];
+  /** Each pool's field names in order, as buffers() last walked them (not state: found again from the pools). */
+  order: { pool: object; names: string[] }[];
 }
 
 const f64 = (n: number) => new Float64Array(n), i32 = (n: number) => new Int32Array(n), u8 = (n: number) => new Uint8Array(n), u16 = (n: number) => new Uint16Array(n);
@@ -1187,7 +1189,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
     },
     run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, night: null, tired: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
-    events: [],
+    events: [], order: [],
   };
   mode.state?.(w, opts);
   for (let i = 0; i < Math.min(players, MAX_SEATS); i++) joinSeat(w, i);
@@ -1267,9 +1269,11 @@ export function buffers(w: World): ArrayBufferView[] {
   if (own) pools.push(...own);
   if (w.party) pools.push(w.party); // a campaign area only, likewise
   pools.push(w.cheats);
-  for (const pool of pools) {
-    // Sorted by field name, so the order never depends on how a pool object was built.
-    for (const k of Object.keys(pool).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) out.push((pool as Record<string, ArrayBufferView>)[k]);
-  }
+  for (let i = 0; i < pools.length; i++) for (const k of fieldsOf(w, i, pools[i])) out.push((pools[i] as Record<string, ArrayBufferView>)[k]);
   return out;
+}
+/** Sorted by name, so the order never depends on how a pool object was built. Kept, because sorting for every snapshot was an eighth of the time of a page online: a pool gets no fields once it is made, though its arrays may be swapped. */
+function fieldsOf(w: World, i: number, pool: object): string[] {
+  if (w.order[i]?.pool !== pool) w.order[i] = { pool, names: Object.keys(pool).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) };
+  return w.order[i].names;
 }

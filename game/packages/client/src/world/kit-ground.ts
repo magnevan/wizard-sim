@@ -15,7 +15,7 @@
 import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landDrifts, landScarps, ringLong, troddenOut, turfStrip } from './land-look';
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
-import { type Pt, roadTurns } from './road-turns';
+import { type Pt, roadJoin, roadTurns } from './road-turns';
 import { SETTLED_FEET, SETTLED_LOOKS, settledLand } from './settled';
 import { MS_EARTH_GLSL, MS_LAWN_GLSL, MS_TILE_GLSL, MS_U } from './mapsynth';
 import { STREET, YARD_GLSL, streetByte, streetStone, townStreet, yardMarks } from './yard-ground';
@@ -750,8 +750,11 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   const out = country.map((it) => [it.pts!, [...it.pts!].reverse()].map((p) => { const far = p.find((q) => apart(q, p[0]) > 4) ?? p[p.length - 1], l = apart(p[0], far) || 1; return [(p[0][0] - far[0]) / l, (p[0][1] - far[1]) / l]; })), RUNS_ON = -0.8, BENDS = -0.55;
   const strip = turfStrip();
   /** Whether another line carries on from this end (k: 0 the first, 1 the last). */
-  const runsOn = (n: number, k: number): boolean => ends.some((o, m) => m !== n && o.some((e, j) => apart(e, ends[n][k]) < 6 && out[m][j][0] * out[n][k][0] + out[m][j][1] * out[n][k][1] < (apart(e, ends[n][k]) < 0.5 ? BENDS : RUNS_ON)));
+  const goesOn = (n: number, k: number, m: number, j: number): boolean => apart(ends[m][j], ends[n][k]) < 6 && out[m][j][0] * out[n][k][0] + out[m][j][1] * out[n][k][1] < (apart(ends[m][j], ends[n][k]) < 0.5 ? BENDS : RUNS_ON);
+  const runsOn = (n: number, k: number): boolean => ends.some((o, m) => m !== n && o.some((_, j) => goesOn(n, k, m, j)));
   const turns = roadTurns(country.map((it) => it.pts! as unknown as Pt[]), new Set(country.flatMap((_, n) => [0, 1].filter((k) => !runsOn(n, k)).map((k) => `${n}:${k}`))), (x, y) => { const i = Math.floor((x - x0) / CELL), j = Math.floor((y - y0) / CELL); return i >= 0 && j >= 0 && i < nx && j < ny && !!lawn[j * nx + i]; });
+  const from = (n: number, k: number): Pt[] => (k ? [...country[n].pts!].reverse() : country[n].pts!) as unknown as Pt[];
+  for (let n = 0; n < country.length; n++) for (let m = n + 1; m < country.length; m++) for (const k of [0, 1]) for (const j of [0, 1]) { const way = goesOn(n, k, m, j) && roadJoin(from(n, k), from(m, j)); if (way) turns.curves.push(way); }
   // a dark town's street is paved (yard-ground.ts townStreet): how far along the road (u) and across it each cell is, and how much stone lies there
   const paved = lived ? townStreet(instances, vnoise) : null, along = new Map<string, number>(), street = paved ? new Uint8Array(N * 3).fill(128) : null, stone = paved ? new Float32Array(N) : null;
   for (const [n, it] of country.entries()) {
@@ -791,23 +794,28 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     }
     along.set(String(mid[mid.length - 1]), run);
   }
-  // where one road joins another, wheels turn both ways: their curves lie over the tracks that go by, and no grass stands under them
+  // where one road joins another, or goes on in the next line over a gap or a corner, wheels turn: their curves lie over the tracks that go by, and no grass stands under them.
+  // Near them the depth alone draws a track, narrower for it, and the way to the middle says only that one is there (1) or how
+  // far off it is (above 1): two neighbours from either side of 1 would draw a track that nobody made
+  const joined = new Map<number, { off: number; deep: number }>(), HALF = RUT.gauge / 2, [edge0, edge1] = old ? [0, 0.6] : [0.35, 0.85], pressed = (off: number): number => 1 - smooth(edge0, edge1, off);
   for (const line of turns.curves) {
-    const g = RUT.gauge, reach = g / 2 + 1.2, xs = line.map((p) => p[0]), ys = line.map((p) => p[1]);
-    const i0 = Math.max(0, Math.floor((Math.min(...xs) - reach - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(...xs) + reach - x0) / CELL)), j0 = Math.max(0, Math.floor((Math.min(...ys) - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(...ys) + reach - y0) / CELL));
+    const reach = HALF + 1.2, ring = reach + 0.6, last = line.length - 1, xs = line.map((p) => p[0]), ys = line.map((p) => p[1]);
+    const i0 = Math.max(0, Math.floor((Math.min(...xs) - ring - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(...xs) + ring - x0) / CELL)), j0 = Math.max(0, Math.floor((Math.min(...ys) - ring - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(...ys) + ring - y0) / CELL));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const q = j * nx + i, x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL; let d = Infinity;
-      for (let s = 0; s + 1 < line.length; s++) d = Math.min(d, segDist(x, y, line[s] as [number, number], line[s + 1] as [number, number]));
-      if (d > reach) continue;
+      for (let s = 0; s < last; s++) d = Math.min(d, segDist(x, y, line[s] as [number, number], line[s + 1] as [number, number]));
+      if (d > ring) continue;
+      let best = joined.get(q);
+      if (!best) { const off = Math.abs((roadMid[q] / 255) * 3 - 1) * HALF, was = 1 - smooth(0.35, 0.85, off); joined.set(q, best = { off, deep: was > 0.05 ? Math.min(1, rutIn[q] / was) : 0 }); }
       // (nothing past either end, or the pair would close round it; and the far end melts into the track it joins)
-      const last = line.length - 1, past = (e: number, b: number): number => ((x - line[e][0]) * (line[e][0] - line[b][0]) + (y - line[e][1]) * (line[e][1] - line[b][1])) / (apart(line[e], line[b]) || 1);
-      if (past(0, 1) > 0) continue;
-      const left = -past(last, last - 1); if (left <= 0) continue;
-      ridge[q] *= 1 - 0.9 * (1 - smooth(g / 2, reach, d));
-      const rut = 0.8 * smooth(0, 3.5, left) * (1 - smooth(0.35, 0.85, Math.abs(d - g / 2)));
-      if (rut > rutIn[q]) { rutIn[q] = rut; roadMid[q] = Math.round(Math.min(1, d / (g / 2) / 3) * 255); }
+      const past = (e: number, b: number): number => ((x - line[e][0]) * (line[e][0] - line[b][0]) + (y - line[e][1]) * (line[e][1] - line[b][1])) / (apart(line[e], line[b]) || 1);
+      const left = -past(last, last - 1); if (d > reach || past(0, 1) > 0 || left <= 0) continue;
+      ridge[q] *= 1 - 0.9 * (1 - smooth(HALF, reach, d));
+      const off = Math.abs(d - HALF), deep = 0.8 * smooth(0, 3.5, left);
+      if (deep * pressed(off) > best.deep * pressed(best.off)) { best.off = off; best.deep = deep; }
     }
   }
+  for (const [q, { off, deep }] of joined) { rutIn[q] = deep * pressed(off); roadMid[q] = Math.round((Math.min(3, 1 + Math.max(0, off - edge1) / HALF) / 3) * 255); }
   if (stone) for (let q = 0; q < N; q++) ridge[q] *= 1 - stone[q];   // (no grass strip between a paved street's ruts)
   const fpx = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) { fpx[q * 4] = Math.round(Math.min(1, FL[q]) * 255); fpx[q * 4 + 1] = Math.round((FI[q] / 7) * 255); fpx[q * 4 + 2] = Math.round(rutIn[q] * 255); fpx[q * 4 + 3] = Math.round((1 - ridge[q]) * 255); }

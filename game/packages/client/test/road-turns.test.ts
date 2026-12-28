@@ -1,6 +1,6 @@
 /** Where a side road joins another, wheels turn off it both ways (world/road-turns.ts), and the weathering sends people along the roads (tools/wilds/traffic.mjs). */
 import { describe, expect, it } from 'vitest';
-import { type Pt, roadTurns, TURN } from '../src/world/road-turns';
+import { type Pt, roadJoin, roadTurns, TURN } from '../src/world/road-turns';
 // @ts-expect-error a plain script
 import { traffic } from '../../../../tools/wilds/traffic.mjs';
 
@@ -25,6 +25,12 @@ describe('wheels turning off a side road', () => {
     expect(roadTurns([row([-30, 0], [0, 0]), row([0, 1], [0, 30])], new Set(['0:1', '1:0']), lawn).curves.length).toBe(1);
     expect(roadTurns([row([-30, 0], [0, 0])], new Set(['0:0', '0:1']), lawn)).toEqual({ ends: new Map(), curves: [] });
     expect(roadTurns([row([-30, 0], [0, 0])], new Set(['0:0', '0:1']), () => false)).toEqual({ ends: new Map(), curves: [] });
+  });
+  it('go on over a gap or round a corner between two lines of one road, and add nothing where they simply run on', () => {
+    expect(roadJoin(row([0, 0], [-30, 0]), row([0, 0], [30, 0]))).toBeNull();
+    const gap = roadJoin(row([0, 0], [-30, 0]), row([4, 0], [30, 0]))!, bent = roadJoin(row([0, 0], [-30, 0]), row([0, 0], [15, 20]))!;
+    expect(gap[0][0]).toBeCloseTo(-TURN.join, 5); expect(gap[14][0]).toBeCloseTo(4 + TURN.join, 5); for (const p of gap) expect(Math.abs(p[1])).toBeLessThan(0.01);
+    expect(bent[7][1]).toBeGreaterThan(0.2);
   });
   it('start on the road itself where the side road is shorter than a turn', () => {
     const t = roadTurns([main, row([0, 5], [0, 1])], new Set(['1:1']), lawn), back = t.ends.get('1:1')!.back;

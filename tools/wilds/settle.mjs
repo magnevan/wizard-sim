@@ -135,9 +135,9 @@ export function settle(kit, name = '') {
   const groups = [];
   for (const s of spots) { const g = groups.find((o) => o.some((p) => Math.hypot(p.x - s.x, p.y - s.y) < 26)); if (g) g.push(s); else groups.push([s]); }
   for (const g of groups) {
-    // (the roads that come to somebody's door, not one that only goes by over the meadow)
-    const doors = g.filter((s) => s.w === 1), roadPts = roads.filter((r) => !doors.length || r.pts.some((p) => doors.some((s) => Math.hypot(p[0] - s.x, p[1] - s.y) < 16))).flatMap((r) => r.pts);
-    const near = roadPts.map((p) => [Math.min(...g.map((s) => Math.hypot(p[0] - s.x, p[1] - s.y))), p]).filter((p) => p[0] < 40).map((p) => p[1]);
+    // (the roads that come to somebody's door, not one that only goes by over the meadow, unless there is no other)
+    const doors = g.filter((s) => s.w === 1), close = (r) => r.pts.some((p) => doors.some((s) => Math.hypot(p[0] - s.x, p[1] - s.y) < 16)), from = roads.some(close) ? roads.filter(close) : roads;
+    const near = from.flatMap((r) => r.pts).map((p) => [Math.min(...g.map((s) => Math.hypot(p[0] - s.x, p[1] - s.y))), p]).filter((p) => p[0] < 40).map((p) => p[1]);
     if (near.length) for (const p of near.length > 14 ? [near[2], near[near.length >> 1], near[near.length - 3]] : [near[near.length >> 1]]) g.push({ x: p[0], y: p[1], w: 0.9, road: true });
   }
   const tread = (P, w, half) => { for (const [x, y] of P) { const f = clamp(W.feet[cellOf(x, y)], 0, 2), hw = half * (0.8 + 0.5 * fine(x * 0.7, y * 0.7)); round(x, y, hw * 1.6, (q, a, b) => { if (sd[q] < 0.1 || shelf[q] < 0) return; const e = Math.hypot(a - x, b - y) / hw; if (e < 1.6) wear[q] += w * f * Math.exp(-e * e * 2) * (1 - Math.min(1, wear[q])); }); } };

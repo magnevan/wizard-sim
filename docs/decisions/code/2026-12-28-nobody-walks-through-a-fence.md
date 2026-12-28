@@ -12,7 +12,7 @@ topic: Content pipeline
 - A fence or wall is as hard to cross as a house's wall. A bridge's rail doesn't count, or nobody could step onto the bridge.
 - What stands in a yard draws nobody but its own household, and `village.mjs` has laid their way: from the path to the door, round the house and in.
 - Every laid path is trodden each year along its own line and is as easy to walk as a worn one, so nobody makes a second one beside it.
-- People come to a village by the roads that pass one of its doors, not across the meadow from a road that only goes by.
+- People come to a village by the roads that pass one of its doors, not across the meadow from a road that only goes by. A house with no road at its door still has its path to the nearest one.
 
 `village.mjs` lays a path to the barn and along the front of the field, keeps its own lanes away from the way to the water, and lets that way start from a road when the road goes most of the way there. `world/wild-plants.ts` puts no tall plant just down the screen from a path, where the camera would see it standing on the path.
 

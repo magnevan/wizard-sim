@@ -44,6 +44,12 @@ describe('settled land', () => {
     expect(kept(61, 28)).toBeGreaterThan(120);
     expect(kept(55, 29)).toBeLessThan(120);
   });
+  it('still wears a path to the road from a house that stands well back from it', () => {
+    const v = village('road-village') as { buildings: unknown[]; instances: { src?: string; pts?: number[][] }[] };
+    v.buildings.splice(1); v.instances = v.instances.filter((i) => i.src !== 'b'); v.instances.find((i) => i.src === 'road-1')!.pts = Array.from({ length: 31 }, (_, i) => [i * 3, 46]);
+    const s = settle(v, 'v'), most = Math.max(...Array.from({ length: 80 }, (_, i) => s.planes[0][Math.floor((34 + 2) * 2) * s.nx + Math.floor((5 + i / 2 + 2) * 2)]));
+    expect(most).toBeGreaterThan(120);
+  });
   it('weathers a dark town wetter, more open and less trodden than a village on a road', () => {
     const dark = settle(village('dark-town'), 'v'), road = settle(village('road-village'), 'v');
     expect(sum(dark.planes[6])).toBeGreaterThan(sum(road.planes[6]) * 1.3);

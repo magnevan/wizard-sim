@@ -71,6 +71,26 @@ export function rockGeometry(stones: readonly Scree[], kind: RockKind, yOf: (m: 
   return g;
 }
 
+/** What people stood up in open country and wedged with stones: the pieces, how many stones to a u of their foot's outline, and the stones' least and most size (u). */
+export const PACKED = { what: /^dress\.(standing-stone|stone-doorway|wayside-shrine)$/, per: 1.3, r: [0.24, 0.72] };
+/** The foot of a thing stood up there: its middle, its half sizes along and across, and how it is turned (u, kit.json's footprint); `open`: people walk through it. */
+export interface Stood { x: number; y: number; h: number; a: number; b: number; rot: number; open?: boolean }
+
+/** The stones it was wedged with, in twos and threes round its foot with bare stretches between, half under it. */
+export function packing(feet: readonly Stood[]): Scree[] {
+  const out: Scree[] = [];
+  for (const f of feet) {
+    const round = Math.PI * (f.a + f.b), n = Math.max(4, Math.round(round * PACKED.per)), c = Math.cos(f.rot), s = Math.sin(f.rot), from = hash(f.x, f.y) * 6.28;
+    for (let i = 0; i < n; i++) {
+      const q = hash(f.x + i * 3.1, f.y), heap = Math.floor((i / n) * 3), t = from + ((heap + 0.75 * hash(f.y + i, f.x + 2)) / 3) * 6.28, big = q * q, r = PACKED.r[0] + (PACKED.r[1] - PACKED.r[0]) * big * Math.min(1, f.a / 1.8), far = 1.08 + 0.3 * hash(i, f.x) * (1 - 0.6 * big);
+      const u = Math.cos(t) * (f.a * far + r * 0.3), v = Math.sin(t) * (f.b * far + r * 0.3);
+      if (f.open && Math.abs(u) - r * 1.3 < f.a * 0.6) continue;   // (nothing in a doorway)
+      out.push({ x: f.x + u * c - v * s, y: f.y + u * s + v * c, h: f.h, r, seed: q });
+    }
+  }
+  return out;
+}
+
 /** A crag's height against its painted shape's (least and most), how much of it is in the ground, how much of its ground's depth it fills at least, and up to where (of its height) what hangs over is brought down into the ground, or it hovers. */
 const CRAG = { tall: [0.8, 1.2], sink: 0.1, fill: 1, foot: 0.4 };
 /** A crag that stands alone, `w` by `d` u and about `H` tall, on its own middle, its beds lying as all the pass's do; null while the shapes aren't in. */

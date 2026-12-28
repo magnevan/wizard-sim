@@ -98,6 +98,8 @@ const SHOTS = [
   // the goblins with a job, each at his work (--only jobs-wardrum,jobs-called,jobs-wheel,jobs-pots,jobs-land,jobs-drum,jobs-bolt,jobs-band,jobs-fist,jobs-rider,jobs-stir,jobs-bees; sim jobs.ts)
   ...[['wardrum', 'horn', 520], ['called', 'horn', 632], ['wheel', 'wheel', 240], ['pots', 'pots', 58], ['land', 'pots', 100], ['drum', 'drum', 110], ['bolt', 'bolt', 72], ['band', 'band', 100], ['fist', 'rider', 112], ['rider', 'rider', 118], ['stir', 'bees', 95], ['bees', 'bees', 240]]
     .map(([name, at, ticks]) => ({ name: `jobs-${name}`, q: `shot=foes&at=${at}&shotTicks=${ticks}&cam=${at === 'horn' ? 32 : 22}&mood=golden&local=0` })),
+  // whole packs a moment after they come (--only packs-line,packs-camp,packs-mender,packs-chase,packs-pincer; sim foes.ts)
+  ...['line', 'camp', 'mender', 'chase', 'pincer'].map((at) => ({ name: `packs-${at}`, q: `shot=foes&at=${at}&shotTicks=45&cam=30&mood=golden&local=0` })),
   { name: 'foes-dead', q: 'shot=foes&at=dead&shotTicks=170&cam=20&mood=golden&local=0' },
   // goblins that hold magic (--only magic-glass,magic-crack,magic-burst,magic-rip,magic-open,magic-held,magic-shut,magic-left; -close zoomed in; sim portals.ts)
   ...['glass', 'crack', 'burst', 'rip', 'open', 'held', 'shut', 'left'].flatMap((m) => [{ name: `magic-${m}`, q: `shot=magic-${m}&cam=30&mood=golden&local=0` }, { name: `magic-${m}-close`, q: `shot=magic-${m}&cam=20&mood=golden&local=0` }]),
@@ -236,6 +238,8 @@ const SHOTS = [
   // a travelling merchant's wagon, on a road that has one (--only merchant-22,merchant-12)
   { name: 'merchant-22', q: 'shot=merchant&cam=22&local=0' },
   { name: 'merchant-12', q: 'shot=merchant&cam=12&local=0' },
+  // the toll gate in three lengths (--only lengths-short,lengths-standard,lengths-long; -on begun, by s)
+  ...['short', 'standard', 'long'].flatMap((m) => [{ name: `lengths-${m}`, q: `shot=lengths&at=${m}` }, ...[1, 4].map((t) => ({ name: `lengths-${m}-on-${t}`, q: `shot=lengths-on&at=${m}&shotTicks=${t * 60}` }))]),
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
 ].filter((s) => !only || only.split(',').includes(s.name));
 

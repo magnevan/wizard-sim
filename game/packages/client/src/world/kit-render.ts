@@ -10,14 +10,16 @@ import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
 import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
 import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, cliffOut, cliffScale, cliffStops, cliffViews, rockAlong, type RockView } from './kit-cliff';
-import { BEDS, cragGeometry, cragWall, loadRocks, looseMat, setCountry, rockGeometry, rockMat } from './kit-rocks';
+import { BEDS, packing, PACKED, type Stood, cragGeometry, cragWall, loadRocks, looseMat, setCountry, rockGeometry, rockMat } from './kit-rocks';
 import { screeGeometry } from './kit-scree';
+import { KERB, kerbs } from './kit-kerb';
+import { turfStones } from './turf-stones';
 import * as THREE from 'three';
 import { modelLoader } from './gltf';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inset, joinRuns, post as railPost, postPoints, railRun, simplify, spans, type RailPt, type RailSeg } from './kit-rail';
-import { fallMesh } from './kit-fall';
+import { type FallLine, fallMesh, setFalls } from './kit-fall';
 import { trampleMesh, type TrampleRun } from './kit-trample';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
@@ -29,6 +31,7 @@ import { gilt, glazing, leafless, trimStone as bTrimStone, wallStone as bWallSto
 import type { Face, Pt, V3 } from './building/model';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
+import { archMat, archWall, isBridge, wetSpans } from './kit-bridge';
 import { easeShores, riverBanks, riverGravel, riverDress, riverMesh, riverSystem, setCurrent, shoresOf, waterPlants } from './kit-river';
 import { ravine, ravineTiles, type Bank as RavineBank } from './kit-ravine';
 import { shoreFromBake, type KitBake } from './kit-bake';
@@ -36,7 +39,7 @@ import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay'
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
 import { woodTree } from './wood-trees';
 import { wildPlants } from './wild-plants';
-import { buildingTufts, clearFeet, contactFilm, feetOf, type Foot } from './kit-contact';
+import { buildingTufts, clearFeet, contactFilm, feetOf, groundPlan, type Foot } from './kit-contact';
 import { rootOutlines } from './root-feet';
 import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
 import { cliffLips, lipPlan } from './kit-lip';
@@ -57,7 +60,7 @@ import { BANK_MAX, bankFringe, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
 import { cofferBlocks, gateBlocks, stoneBlocks } from './old-gate';
 import { bareScarps, inLandRock, landName, landOf, setLand, setLandRock } from './land-look';
-import { type Home, buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { type Home, GROUND_CELL, buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
@@ -407,7 +410,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|rocks|rocks-.*|river-gravel|bank-chalk|wild-plants)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|rocks|rocks-.*|river-gravel|gravel-.*|bridge-side|country-paving|bank-chalk|wild-plants)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -1049,6 +1052,8 @@ export function fallLipsOf(instances: Inst[]): number[][] {
   for (const it of instances) if (it.p.startsWith('fall.') && it.pts) for (let i = 0; i + 1 < it.pts.length; i++) out.push([...it.pts[i], ...it.pts[i + 1], it.h]);
   return out;
 }
+/** A scene's falls for the ear (kit-fall.ts fallNear). */
+export const fallLinesOf = (instances: Inst[]): FallLine[] => instances.flatMap((it) => (it.p.startsWith('fall.') && it.pts && it.low != null ? [{ pts: it.pts, drop: yOf(it.h) - yOf(it.low) }] : []));
 /** Whether segment a-b lies along one of these (within a hair), as a floor's outline does along a face it bounds. */
 export function onSegs(list: number[][], ax: number, ay: number, bx: number, by: number): boolean {
   for (const [px, py, qx, qy] of list) {
@@ -1481,8 +1486,8 @@ function buildingBlocks(data: KitData): number[][][] {
   return b.flatMap((x) => (x.volumes ?? []).map((v) => v.poly ?? [])).filter((p) => p.length >= 3);
 }
 /** The houses in a look that stand on this scene's ground (kit-ground.ts homeYards). A four-cornered house's door is in its third wall, as every village shape is drawn; an open shed has none. */
-function homesOf(data: KitData): Home[] {
-  const looks = new Set(data.instances.filter((it) => it.p.startsWith('building.') && it.look).map((it) => it.src));
+function homesOf(data: KitData, look?: string): Home[] {
+  const looks = new Set(data.instances.filter((it) => it.p.startsWith('building.') && it.look && (!look || it.look === look)).map((it) => it.src));
   const b = (data as KitData & { buildings?: { src?: string; arcades?: { vol?: string }[]; volumes?: { id?: string; poly?: number[][]; base?: number }[] }[] }).buildings ?? [];
   return b.filter((x) => looks.has(x.src)).flatMap((x): Home[] => {
     const on = (x.volumes ?? []).filter((v) => (v.base ?? 0) <= 0.05 && (v.poly?.length ?? 0) >= 3), polys = on.map((v) => v.poly!), p = polys[0];
@@ -1534,9 +1539,11 @@ export const RAVINE_ROCK = { ...SCREE_ROCK, tile: 15, lift: 1.3, warm: [1.32, 1.
 const RIVER_ROCK = { ...SCREE_ROCK, tile: 5, lift: 1.1, warm: [1.0, 1.02, 1.04], mossK: 0.2, grey: 0.35 };
 /** Rock standing out of a lawn (outcrop): weathered grey, moss in its tops. */
 const LAWN_ROCK = { ...SCREE_ROCK, tile: 6, lift: 1.25, warm: [1.12, 1.08, 1.0], mossK: 0.55, grey: 0.6 };
+/** The kerb round a dark town's houses: the dark stone of its street, moss in it. */
+const KERB_ROCK = { ...LAWN_ROCK, tile: 5, lift: 0.66, warm: [1, 1, 1], grey: 0.85, moss: [0.1, 0.15, 0.06], mossK: 0.6 };
 /** A rockslide's stones (rockslide): the cliff's own rock, freshly broken, so hardly any moss. */
 const SLIDE_ROCK = { ...SCREE_ROCK, tile: 9, lift: 1.25, mossK: 0.12 };
-let riverMat: THREE.MeshStandardMaterial | null = null, lawnRockMat: THREE.MeshStandardMaterial | null = null, slideMat: THREE.MeshStandardMaterial | null = null;
+let riverMat: THREE.MeshStandardMaterial | null = null, lawnRockMat: THREE.MeshStandardMaterial | null = null, townKerbMat: THREE.MeshStandardMaterial | null = null, flintMat: THREE.MeshStandardMaterial | null = null, slideMat: THREE.MeshStandardMaterial | null = null;
 /** A land's bared rock along its low steps, and the blocks broken from it: no moss, and no undercut's cool shade. */
 const SCARP_ROCK = { ...SCREE_ROCK, tile: 5, lift: 1.2, mossK: 0, warm: [1, 1, 1] };
 let scarpMat: THREE.MeshStandardMaterial | null = null;
@@ -1828,11 +1835,11 @@ function tip(o: THREE.Object3D, deg: number): void {
 /** The land's own painted rock (kit-rocks.ts: the pass, the chalk hills), or null on any other. */
 const landRock = rockMat;
 /** Rock standing out of a lawn, w by d u and H tall about its middle: one big stone and a few against it, shaped by where it stands. */
-function outcrop(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
+function outcrop(it: Inst, w: number, d: number, H: number, heap = false): THREE.Mesh | null {
   lawnRockMat ??= brokenRock(LAWN_ROCK);
   const own = landRock(), mat = looseMat() ?? lawnRockMat, turn = Math.atan2(Math.cos(it.rot), Math.sin(it.rot));
   if (!mat) return null;
-  if (own && Math.abs(Math.sin(turn)) > 0.7) [w, d] = [d, w];   // (such a land's rock lies one way, however the piece was turned)
+  if (own && !heap && Math.abs(Math.sin(turn)) > 0.7) [w, d] = [d, w];   // (such a land's rock lies one way, however the piece was turned)
   const h = (k: number) => hash2(it.x + k * 3.7, it.y - k * 1.9), low = H < 0.6, n = low ? 2 : 3 + Math.floor(h(1) * 2), stones: Scree[] = [];
   for (let i = 0; i < n; i++) {
     // the big one a little off the middle, the rest along the long way on either side of it
@@ -1840,8 +1847,8 @@ function outcrop(it: Inst, w: number, d: number, H: number): THREE.Mesh | null {
     stones.push({ x: side * w, y: (h(10 + i) - 0.5) * d * (i ? 0.6 : 0.1), h: 0, r, seed: Math.floor(h(40 + i) * 997) });
   }
   // (of painted rock, beds that barely break the turf, or a small crag; on the green country round stones)
-  const made = own ? (low ? rockGeometry(stones.slice(0, 2), 'ledge', yOf) : cragGeometry(hash2(it.x * 1.7, it.y), w, d, H))?.rotateY(-turn) : rockGeometry(stones, 'broken', yOf), g = made || screeGeometry(stones, yOf), top = stones[0].r;
-  if (made && !own) { g.computeBoundingBox(); const k = H / g.boundingBox!.max.y; g.scale(1, Math.min(1.3, Math.max(0.6, k)), 1); }
+  const made = own && !heap ? (low ? rockGeometry(stones.slice(0, 2), 'ledge', yOf) : cragGeometry(hash2(it.x * 1.7, it.y), w, d, H))?.rotateY(-turn) : rockGeometry(stones, 'broken', yOf), g = made || screeGeometry(stones, yOf), top = stones[0].r;
+  if (made && (heap || !own)) { g.computeBoundingBox(); const k = H / g.boundingBox!.max.y; g.scale(1, Math.min(1.3, Math.max(0.6, k)), 1); }
   if (!made) { g.scale(1.15, (H / top) * (low ? 1.1 : 1), 1); g.computeVertexNormals(); }
   g.computeBoundingSphere();
   const m = new THREE.Mesh(g, made ? mat : lawnRockMat!);
@@ -1891,6 +1898,43 @@ function mountainRock(name: string, parts: THREE.BufferGeometry[]): THREE.Mesh |
   const m = new THREE.Mesh(mergeGeometries(parts)!, lawnRockMat);
   m.name = name; m.castShadow = m.receiveShadow = true;
   return m;
+}
+/** The kerb stones round a dark town's houses (kit-kerb.ts), on land that has settled: one mesh a tile. */
+function townKerbs(data: KitData, placed: readonly [Inst, THREE.Object3D][], yOf: (m: number) => number): THREE.Mesh[] {
+  const F = groundFields();
+  if (!F?.dBuilt) return [];
+  const cell = (x: number, y: number): number => Math.floor((y - F.y0) / GROUND_CELL) * F.nx + Math.floor((x - F.x0) / GROUND_CELL);
+  const free = (x: number, y: number): boolean => { const q = cell(x, y); return !!F.lawn[q] && !(F.stone && F.stone[q] > 0.1); };
+  const tiles = new Map<string, THREE.BufferGeometry[]>();
+  const doors = placed.flatMap(([it, g]) => (it.look === 'dark-town' ? groundPlan(g)?.doors ?? [] : []));
+  for (const home of homesOf(data, 'dark-town')) for (const k of kerbs(home.polys, doors, free)) {
+    let n = 0;
+    const tall = KERB.up + 0.12, g = brokenBlock(() => hash2(k.seed * 91.7 + n++ * 1.618, k.x * 0.13 + k.y * 0.07), k.long, tall / 2, k.wide, 0.3);
+    g.rotateX((hash2(k.seed, 3) - 0.5) * 0.16).rotateY(-k.turn).translate(k.x, yOf(F.top[cell(k.x, k.y)]) + k.up - tall / 2, k.y);
+    const at = `${Math.floor(k.x / SCREE_TILE)},${Math.floor(k.y / SCREE_TILE)}`; (tiles.get(at) ?? tiles.set(at, []).get(at)!).push(g);
+  }
+  townKerbMat ??= brokenRock(KERB_ROCK);
+  if (!townKerbMat) return [];
+  return [...tiles.values()].map((parts) => { const m = new THREE.Mesh(mergeGeometries(parts)!, townKerbMat!); m.name = 'town-kerb'; m.castShadow = m.receiveShadow = true; m.raycast = () => undefined; return m; });
+}
+/** A small stone, half as long as x, y and z say. */
+const pebble = (h: () => number, x: number, y: number, z: number): THREE.BufferGeometry => {
+  const g = new ConvexGeometry(Array.from({ length: 26 }, (_, i) => { const u = 1 - (2 * (i + 0.5)) / 26, a = i * 2.4 + h() * 0.9, r = Math.sqrt(1 - u * u), s = 0.9 + 0.16 * h(); return new THREE.Vector3(x * r * Math.cos(a) * s, y * u * s, z * r * Math.sin(a) * s); }));
+  g.deleteAttribute('uv'); return g;
+};
+/** The stones and flints along a settled chalk land's turf (turf-stones.ts): one mesh a tile and a rock. */
+function chalkStones(yOf: (m: number) => number): THREE.Mesh[] {
+  const F = groundFields();
+  if (!F?.settled || landName() !== 'chalk') return [];
+  const tiles = [new Map<string, THREE.BufferGeometry[]>(), new Map<string, THREE.BufferGeometry[]>()];
+  const free = (q: number): boolean => !!F.lawn[q] && !F.walled[q] && !F.houses[q] && F.B[q] < 0.15;
+  for (const st of turfStones({ nx: F.nx, ny: F.ny, cell: GROUND_CELL, turf: (q) => free(q) && F.R[q] < 0.3 && F.patch[q] < 0.3, worn: (q) => F.R[q] > 0.6, free })) {
+    const x = F.x0 + st.x, y = F.y0 + st.y, { r } = st; let k = 0; const h = (): number => hash2(st.seed + ++k * 3.7, st.seed * 0.51 - k * 1.9);
+    const g = pebble(h, r, r * 0.6, r * 0.75).rotateX((h() - 0.5) * 0.5).rotateZ((h() - 0.5) * 0.5).rotateY(h() * 6.28).translate(x, yOf(F.top[st.q]) + r * 0.3, y);
+    const into = tiles[st.flint ? 1 : 0], tile = `${Math.floor(x / SCREE_TILE)},${Math.floor(y / SCREE_TILE)}`; (into.get(tile) ?? into.set(tile, []).get(tile)!).push(g);
+  }
+  lawnRockMat ??= brokenRock(LAWN_ROCK); flintMat ??= new THREE.MeshStandardMaterial({ color: 0x23262d, roughness: 0.55 });
+  return [lawnRockMat, flintMat].flatMap((mat, n) => (mat ? [...tiles[n].values()].map((parts) => { const m = new THREE.Mesh(mergeGeometries(parts)!, mat); m.name = 'turf-stones'; m.castShadow = m.receiveShadow = true; m.raycast = () => undefined; return m; }) : []));
 }
 /** The rock the old gate is of, for its doors (view3d/old-gate.ts), or null until its texture is here. */
 export const gateRock = (): THREE.Material | null => (lawnRockMat ??= brokenRock(LAWN_ROCK));
@@ -1950,6 +1994,7 @@ function dressPiece(it: Inst, kind: string): THREE.Group {
     const o = cragGeometry(hash2(it.x * 1.7, it.y), w, d, H);
     if (o) { const m = new THREE.Mesh(o.rotateY(-g.rotation.y), landRock()!); m.name = 'crag'; m.castShadow = m.receiveShadow = true; g.add(m); return g; }
   }
+  if (kind === 'stream-boulders' && looseMat()) { const o = outcrop(it, w, d, H, true); if (o) { g.add(o); return g; } }   // (loose blocks of the land's own painted rock)
   if (art(g, kind, 0, 0)) { if (it.roll) tip(g.children[0], it.roll); return g; }
   if (kind.startsWith('pass-cliff-')) { const o = passCliff(it, w, d, H, kind.endsWith('w') ? -1 : kind.endsWith('e') ? 1 : 0); if (o) g.add(o); return g; }
   if (kind === 'old-gate' || kind === 'light-stone' || kind === 'stone-coffer') { let n = 0; const h = () => hash2(it.x + ++n * 3.7, it.y - n * 1.9), o = mountainRock(kind, (kind === 'old-gate' ? gateBlocks : kind === 'light-stone' ? stoneBlocks : cofferBlocks)(h, brokenBlock)); if (o) g.add(o); return g; }
@@ -3190,6 +3235,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   findBays(data.instances); shadeRadii(data.instances);
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
   FALL_LIPS.push(...fallLipsOf(data.instances)); RIVERS = rivered;
+  setFalls(fallLinesOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
   setLand(landOf(data.land), data.landTop);
   const painted = RAW[`land-${landName()}`];
@@ -3212,7 +3258,9 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   })() : null;
   setCurrent(river?.runs ?? null);
   // (on the green country a cliff's scree is its own cliff tile's rock, and what lies on shores and under the earth steps is painted)
-  const scree = cliffScree(), lying = river ? river.waters.flatMap((q) => q.dress.stones) : bankStones(data.floors, lawnMat);
+  const fallen = cliffScree(), scree = looseMat() ? fallen.filter((s) => !s.field) : fallen, lying = [...(river ? river.waters.flatMap((q) => q.dress.stones) : bankStones(data.floors, lawnMat))];
+  const stood: Stood[] = country ? data.instances.flatMap((it) => { if (!PACKED.what.test(it.p)) return []; const [w, d] = kitPiece(it.p)?.footprint ?? [2, 2], k = it.scale ?? 1; return [{ x: it.x, y: it.y, h: it.h, a: (w * k) / 2, b: (d * k) / 2, rot: it.rot - Math.PI / 2, open: it.p === 'dress.stone-doorway' }]; }) : [];   // (rot faces the way it looks; its width lies across that)
+  if (looseMat()) lying.push(...packing(stood), ...fallen.filter((s) => s.field));
   // (unpainted stones are all one mesh a tile, a cliff's scree and a shore's together)
   const small = (s: Scree) => s.r < 0.32, bare = !looseMat() && !landRock();
   for (const [stones, painted, kind] of bare ? [[[...scree, ...lying], null, 'broken'] as const] : [[scree, landRock(), 'broken'], [lying.filter((s) => !small(s)), looseMat(), 'broken'], [lying.filter(small), looseMat(), 'pebble']] as const) {
@@ -3252,7 +3300,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const drops = data.instances.filter((it) => it.gully && it.low != null);
   const gullyFloor = (f: Floor) => { const d = f.mat === 'rock' && drops.find((it) => it.low === f.h && it.h > f.h); return d ? inGully(floorMat(f.mat) as THREE.MeshStandardMaterial, yOf(d.h), yOf(d.low!)) : null; };
   const floorMesh = (f: Floor, shapes: THREE.Shape[], lips: THREE.BufferGeometry[] = []) => {
-    const m = new THREE.Mesh(withLip(new THREE.ShapeGeometry(shapes), lips, yOf(f.h)), gullyFloor(f) ?? (f.mat === 'deck' && GROUND_U.grCountry.value ? BEAMS() : floorMat(f.mat)));
+    const m = new THREE.Mesh(withLip(new THREE.ShapeGeometry(shapes), lips, yOf(f.h)), gullyFloor(f) ?? (isBridge(f) ? TEX['country-paving'] : undefined) ?? (f.mat === 'deck' && GROUND_U.grCountry.value ? BEAMS() : floorMat(f.mat)));
     m.rotation.x = -Math.PI / 2; m.position.y = yOf(f.h); m.receiveShadow = true;
     m.userData.floor = f;
     splitBaked(m);
@@ -3282,6 +3330,10 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   for (const f of data.floors) if (f.mat !== 'water' && f.mat !== 'hidden' && f.polys.length) {
     const rock = views.filter((v) => Math.abs(v.h - f.h) < 1e-3), bank = bankOf(f);
     if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat), rock, bank); if (sd) root.add(tag(sd, 'ground')); }
+    if (isBridge(f) && RAW['bridge-side']) for (const [outer] of f.polys) {
+      const g = archWall(wetSpans(outer, (x, y) => { const l = waters.find((w) => w.h < f.h && inFloor(x, y, w)); return l ? yOf(l.h) : null; }), yOf(f.h));
+      if (g) { const m = new THREE.Mesh(g, archMat(RAW['bridge-side'])); m.receiveShadow = true; m.name = 'bridge-wall'; m.raycast = () => undefined; root.add(tag(m, 'ground')); }
+    }
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
   }
   if (floorsUp) {
@@ -3309,7 +3361,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
         const q = river.waters.find((o) => o.n === fi && o.poly === f.polys[pi])!;
         root.add(tag(riverMesh(river.runs, fi, q.poly, q.shores, yOf(f.h), TP_TIME), 'water'));
         for (const b of riverBanks(river.runs, q.shores, f.h, floorMat('meadow'))) { splitBaked(b); root.add(tag(b, 'ground')); }
-        if (looseMat() && !landRock()) for (const g of riverGravel(river.runs, q.shores, f.h, RAW['river-gravel'])) root.add(tag(g, 'ground'));
+        if (looseMat()) for (const g of riverGravel(river.runs, q.shores, f.h, RAW[landRock() ? `gravel-${landName()}` : 'river-gravel'])) root.add(tag(g, 'ground'));
         for (const m of waterPlants(q.dress.plants)) root.add(tag(m, 'foliage'));
         return;
       }
@@ -3396,6 +3448,8 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // (none where the earth at a house's foot is worn bare)
   const map = groundFields(), worn = (x: number, y: number) => { const q = map ? Math.floor((y - map.y0) / 0.5) * map.nx + Math.floor((x - map.x0) / 0.5) : -1; return !!map && (map.patch[q] > 0.6 || map.R[q] > 0.6); };
   const walls = buildings.flatMap(([it, g]) => { const t = buildingTufts(g, it.h); return it.look ? t.filter((f) => !worn(f.x, f.y)) : t; });
+  for (const m of townKerbs(data, buildings, yOf)) root.add(tag(m, 'ground'));
+  for (const m of chalkStones(yOf)) root.add(tag(m, 'ground'));
   const low = GROUND_U.grCountry.value ? lowBanks(data) : { meshes: [], tufts: [] };
   setStepFeet([...steps.userData.feet, ...film.tufts, ...walls, ...lip.tufts, ...(river ? river.waters.flatMap((q) => q.dress.tufts) : bankFringe(data.floors, lawnMat)), ...low.tufts]);
   console.info(`[kit-contact] ${feet.length} feet on ${standing.length} standing things, ${buildings.length} buildings' walls, in ${Math.round(performance.now() - tFeet)} ms`);
@@ -3418,7 +3472,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   setMasonryFeet(WALL_FEET.map((f) => f.pts.map(([x, y]): [number, number] => [x * M, y * M])));   // (no grass card rooted in a plinth)
   for (const m of low.meshes) root.add(tag(m, 'ground'));
   const margin = marginGrass(); if (margin) root.add(margin);   // raised grass at the lawn's edges (kit-ground.ts)
-  const wild = wildPlants(); if (wild) root.add(wild);
+  const wild = wildPlants(stood); if (wild) root.add(wild);
   yield { text: 'grass and building stone' };
   if (GROUND_U.grOn.value) root.add(footGrass());   // and round walkers' feet (filled each frame by setGrassPushers)
   inBuildingStone(root);   // blind arches, bridges and cheeks: re-laid in the walls' stone

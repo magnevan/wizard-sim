@@ -20,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHEET = os.path.join(fw.OUT, '..', '..', 'textures', 'finds.png')
 KIT = os.path.join(HERE, 'kit.json')
 CELL, ACROSS = 256, 8   # px of a small thing's square on the sheet, and how many of them lie side by side
-# name in the kit: (source, turn in degrees, the measure given, u, cells across on the sheet, how it stands: 'solid', 'low': walked through, or 'sunk': so too, and a third of it in the ground, note)
+# name in the kit: (source, turn in degrees, the measure given, u, cells across on the sheet, how it stands: 'solid', 'low': walked through, 'sunk': so too, and a third of it in the ground, or 'set': so too, and a sixth, note)
 FINDS = {
     # by a road
     'milestone': ('milestone', 0, 'y', 2.3, 1, 'solid', 'a leaning milestone with a gilt sun'),
@@ -96,6 +96,15 @@ FINDS = {
     'slate-fan': ('slate-fan', 0, 'z', 5.0, 2, 'sunk', 'slabs of slate lying like fallen books'),
     'slate-turf': ('slate-turf', 0, 'z', 5.6, 2, 'sunk', 'a rib of slate with turf grown over one end'),
     'sarsen': ('sarsen', 0, 'z', 3.4, 1, 'sunk', 'a worn grey stone in the turf'),
+    # low slabs between the stones of an old ring; all eight were one model, so they share one picture (PICTURE)
+    'kerb-notched': ('kerb-notched', 0, 'x', 5.0, 3, 'set', 'a kerb slab of an old ring, notched'),
+    'kerb-spiral': ('kerb-spiral', 0, 'x', 4.2, 3, 'set', 'a kerb slab with a spiral cut in it'),
+    'kerb-split': ('kerb-split', 0, 'x', 5.0, 3, 'set', 'a kerb slab cracked in two'),
+    'kerb-stub': ('kerb-stub', 0, 'x', 2.7, 3, 'set', 'what is left of a kerb slab'),
+    'kerb-swept': ('kerb-swept', 0, 'x', 4.6, 3, 'set', 'a kerb slab with one end reared up'),
+    'kerb-circle': ('kerb-circle', 0, 'x', 4.1, 3, 'set', 'a kerb slab with a circle cut in it'),
+    'kerb-chipped': ('kerb-chipped', 0, 'x', 4.9, 3, 'set', 'a kerb slab with a corner gone'),
+    'kerb-wedge': ('kerb-wedge', 0, 'x', 4.0, 3, 'set', 'a kerb slab sunk at one end'),
     # woodfolk's
     'mushroom-basket': ('mushroom-basket', 0, 'x', 1.5, 1, 'low', 'a basket of mushrooms and a knife'),
     'charcoal-mound': ('charcoal-mound', 0, 'x', 4.4, 2, 'solid', "a charcoal burner's mound"),
@@ -108,19 +117,21 @@ FINDS = {
     'hand-lanterns': ('hand-lanterns', 0, 'x', 1.8, 1, 'low', 'shuttered hand lanterns'),
     'alarm-bell': ('alarm-bell', 0, 'y', 3.4, 1, 'solid', 'a bell to ring when something comes'),
 }
+PICTURE = {n: 'kerb-notched' for n in FINDS if n.startswith('kerb-')}   # finds that share another's picture, and so its square
 
 
 def places():
     """Where each find's square lies on the sheet, in cells from its top left: the big ones first, row by row."""
     out, taken, rows = {}, set(), 0
     for name, (*_, size, _s, _n) in sorted(FINDS.items(), key=lambda kv: (-kv[1][4], kv[0])):
+        if PICTURE.get(name, name) != name: continue
         y = 0
         while name not in out:
             for x in range(0, ACROSS - size + 1):
                 want = {(x + i, y + k) for i in range(size) for k in range(size)}
                 if not want & taken: out[name] = (x, y, size); taken |= want; rows = max(rows, y + size); break
             y += 1
-    return out, rows
+    return {n: out[PICTURE.get(n, n)] for n in FINDS}, rows
 
 
 def main(src):
@@ -143,7 +154,7 @@ def main(src):
         p, n = (pos * s) @ r.T, (nor / s) @ r.T
         p = p * size / np.ptp(p[:, 'xyz'.index(measure)])
         lo, hi = p.min(0), p.max(0)
-        p -= [(lo[0] + hi[0]) / 2, lo[1] + (0.36 if stands == 'sunk' else 0.03) * (hi[1] - lo[1]), (lo[2] + hi[2]) / 2]   # (its foot a little in the ground)
+        p -= [(lo[0] + hi[0]) / 2, lo[1] + {'sunk': 0.36, 'set': 0.16}.get(stands, 0.03) * (hi[1] - lo[1]), (lo[2] + hi[2]) / 2]   # (its foot a little in the ground)
         n /= np.linalg.norm(n, axis=1, keepdims=True)
         # its picture into its square, and where it is read from there
         tex = j['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']
@@ -168,7 +179,8 @@ def main(src):
             'bufferViews': views, 'buffers': [{'byteLength': len(out)}]}, out)
         w, h, dep = (hi - lo)
         # what stops feet is a little smaller than what is seen
-        kit['pieces']['dress.' + name] = {'grime': False, 'class': 'dress', 'shape': 'round' if abs(w - dep) < 0.25 * max(w, dep) else 'box', 'footprint': [round(float(w) * 0.9, 1), round(float(dep) * 0.9, 1)],
+        raised = {'raised': True} if kit['pieces'].get('dress.' + name, {}).get('raised') else {}   # (set by hand: a wide top over a thin foot)
+        kit['pieces']['dress.' + name] = {**raised, 'grime': False, 'class': 'dress', 'shape': 'round' if abs(w - dep) < 0.25 * max(w, dep) else 'box', 'footprint': [round(float(w) * 0.9, 1), round(float(dep) * 0.9, 1)],
                                           'height': round(float(h) * 0.6, 2), 'scuff': False, 'atlas': 'finds', **({'walked': True} if stands != 'solid' else {}), 'note': f'{note} (2026-12-27 Meshy, fit_finds.py)'}
         print(f'{name}: {w:.1f} x {dep:.1f} x {h:.1f} u, {len(idx) // 3} triangles')
     sheet.save(SHEET)

@@ -11,7 +11,7 @@
  * What each one does and what changes with it is written in the client (client/src/tune/notes.ts), which loads with the panel.
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, BODY, CAMPAIGN, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, GEAR, HUNT, JOBS, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIRED } from './config';
+import { ARMS, BODY, CAMPAIGN, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIRED } from './config';
 import { WAVE_TIMES } from './waves';
 
 export interface Tunable {
@@ -40,9 +40,9 @@ function range(def: number): [number, number, number] {
   return [0, def * 4, 0.05];
 }
 
-function add(id: string, group: string, obj: Record<string, unknown>, key: string): void {
+function add(id: string, group: string, obj: Record<string, unknown>, key: string, span?: [number, number, number]): void {
   const def = obj[key] as number;
-  const [min, max, step] = range(def);
+  const [min, max, step] = span ?? range(def);
   list.push({
     id, group, label: id.split('.').slice(1).join(' '), def, min, max, step,
     get: () => obj[key] as number,
@@ -60,14 +60,14 @@ function add(id: string, group: string, obj: Record<string, unknown>, key: strin
 const UNUSED: readonly string[] = ['shapes.shardRange', 'shapes.swingHalfAngle', 'structures.reach.arcane', 'structures.waveRange', 'structures.waveHalf', 'structures.waveHalfPerRune', 'structures.shove', 'structures.energyHp', 'structures.energyHpPerRune', 'shapes.missileRadius',
   'arms.hp.mirror', 'arms.blowDmg.life', 'arms.blowKnock.life', 'status.shockRef', 'status.knockRef', 'enemy.caster.knockback', ...['damage', 'knockback', 'calls.arch'].map((k) => `enemy.hornblower.${k}`), ...['damage', 'knockback', 'calls.arch', 'calls.most'].map((k) => `enemy.beekeeper.${k}`), 'enemy.firepot.knockback', ...['windup', 'cooldown', 'damage', 'knockback', 'reach'].map((k) => `enemy.drummer.${k}`), ...['shield', 'sigil', 'ice', 'steam'].map((e) => `runes.max.${e}`), ...['life', 'shield', 'sigil', 'steam'].flatMap((e) => [`damage.${e}`, `gear.${e}`])];
 
-/** Adds every numeric leaf of `obj` (one level of nesting) under `prefix`, or only its `keys`. */
-function table(prefix: string, group: string, obj: Record<string, unknown>, keys = Object.keys(obj)): void {
+/** Adds every numeric leaf of `obj` (one level of nesting) under `prefix`, or only its `keys`; `span` is their min, max and step. */
+function table(prefix: string, group: string, obj: Record<string, unknown>, keys = Object.keys(obj), span?: [number, number, number]): void {
   for (const k of keys) {
     const v = obj[k];
-    if (typeof v === 'number' && !UNUSED.includes(`${prefix}.${k}`)) add(`${prefix}.${k}`, group, obj, k);
+    if (typeof v === 'number' && !UNUSED.includes(`${prefix}.${k}`)) add(`${prefix}.${k}`, group, obj, k, span);
     else if (v && typeof v === 'object' && !Array.isArray(v)) {
       const sub = v as Record<string, unknown>;
-      for (const k2 of Object.keys(sub)) if (typeof sub[k2] === 'number' && !UNUSED.includes(`${prefix}.${k}.${k2}`)) add(`${prefix}.${k}.${k2}`, group, sub, k2);
+      for (const k2 of Object.keys(sub)) if (typeof sub[k2] === 'number' && !UNUSED.includes(`${prefix}.${k}.${k2}`)) add(`${prefix}.${k}.${k2}`, group, sub, k2, span);
     }
   }
 }
@@ -89,6 +89,7 @@ table('opening', 'Arcane on magic', T(OPENING));
 table('disrupt', 'Arcane on magic', T(DISRUPT));
 table('siphon', 'Weapons & guards', T(SIPHON));
 table('arms', 'Weapons & guards', T(ARMS));
+table('guardStops', 'Weapons & guards', T(GUARD_STOPS), undefined, [-1, 0.9, 0.05]);
 table('body', 'Bodies', T(BODY));
 table('sink', 'Going down', T(SINK));
 table('tired', 'Tiredness', T(TIRED));
@@ -97,6 +98,7 @@ table('nav', 'Enemy nav', T(NAV));
 table('fan', 'Enemy nav', T(FAN));
 table('hunt', 'Running from enemies', T(HUNT));
 table('jobs', 'Goblins with a job', T(JOBS));
+table('lengths', 'Toll gate in three lengths', T(LENGTHS), ['regen', 'few', 'perFriend']);
 table('waves', 'Waves', T(WAVE_TIMES));
 table('perks', 'Survive power-ups', T(PERKS));
 table('storm', 'Harbor storm', T(STORM));

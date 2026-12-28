@@ -18,4 +18,8 @@ topic: 3D view
 - **Only on open country with no rock of its own** (`setCountry`). The sheet stays fetched from one land to the next, so without the switch the opening's lawn stones would have changed for whoever had been in the wilds before. Lone stones on the green country's lawns (`outcrop`) are the same round ones.
 - **The many small stones at the water are for the green country too.** The pass and the chalk hills have no light stones, and would have laid full blocks by the thousand.
 
-**Not done.** The pass's and the chalk hills' shores have their own rock but no gravel and no wet band. The painting's bends in the shore and its tracks in the mud are not built.
+**The pass's and the chalk hills' shores** have the same bars in shingle of their own (`gravel-pass`, slate; `gravel-chalk`, cream pebbles with flints), with the same mesh and shader; only the sheet changes with the land. On the pass the bars begin lower down the bank, since dark chips over snow looked like a grey sheet, and the slate is cut out between its own darkest and lightest grey, because it has so little contrast.
+
+**Not done.** The pass's and the chalk hills' stones have no wet band. The painting's bends in the shore and its tracks in the mud are not built.
+
+**Since then, the same stones elsewhere on open country.** What people stood up (standing stones, stone doorways, wayside shrines: `PACKED` in `world/kit-rocks.ts`) is wedged with them, in twos and threes round its foot, with a few ferns, clover and moss between (none on the pass, which has no wild plants) (`leeSpots` in `world/wild-plants.ts`); before, such a stone stood on the ground as if set down there. The stones half sunk in the turf along the roads (`field` in `world/kit-ground.ts`) are these too: in the cliff tile's rock they were many-sided orange and green lumps. A cliff's own scree stays its cliff's rock.

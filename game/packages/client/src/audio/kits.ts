@@ -148,7 +148,7 @@ export const LIGHTNING_KIT = {
     { clips: ['y-arc-current'], gain: 0.89, scatter: true, loop: true, attack: 0.04, release: 0.09 },
     { clips: ['y-arc-sparks'], gain: 0.41, scatter: true, loop: true, cents: 150, attack: 0.07, release: 0.14 },
   ],
-  land: [{ clips: ['y-arc-hop-1', 'y-arc-hop-2', 'y-arc-hop-3'], gain: 0.54, cents: 280 }],
+  land: [{ clips: ['y-arc-hop-1', 'y-arc-hop-2', 'y-arc-hop-3', 'arc-hop-1', 'arc-hop-2', 'arc-hop-3'], gain: 0.54, cents: 280 }],
   place: [
     { clips: ['y-arc-strike'], gain: 0.93, cents: 95 },
     { clips: ['y-sub'], gain: 0.54, at: 0.022 },

@@ -198,6 +198,8 @@ for (const e of edges) {
 
 /** u from a bridge's middle to where the water ends, to either side. */
 for (const d of decks) { d.far = 0; for (let u = 0; u <= d.half * 2 + 4; u++) for (const q of [1, -1]) for (const v of [-4, -2, 0, 2, 4]) if (wetAt(...(d.alongX ? [d.x + u * q, d.y + v] : [d.x + v, d.y + u * q]))) d.far = u; d.far = snap(d.far + 1); }
+/** In the green country every second bridge of the roads is of stone, the longest first; the others, and all on tracks, are planks. (The stone is drawn by the client's kit-bridge.ts, by the floor's name.) */
+if (!dressed) decks.filter((d) => !d.e.track && !d.e.out).sort((a, b) => b.far - a.far).forEach((d, i) => { d.stone = i % 2 === 0; });
 
 // ---- where the stops are
 const dir = (i, on) => { const a = on[Math.max(0, i - 4)], b = on[Math.min(on.length - 1, i + 4)], d = dist(a, b) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
@@ -352,11 +354,12 @@ for (let k = 0; k < N; k++) if (sided[k] === 3) walk[k] = 0;
   let lost = 0; for (let k = 0; k < N; k++) if (walk[k] && !seen[k]) { walk[k] = 0; lost++; if (roadD[k] < 3) throw new Error(`a road nobody can get to, at ${X(k)}, ${Y(k)}`); }
   console.log(`${lost * G * G} sq u out of reach`);
 }
-const openD = away((k) => walk[k]);
+const openD = away((k) => walk[k]), masonry = new Set();
 const veils = (k, far = VEIL) => { for (let q = 1; q <= far / G; q++) if (k - q * (W + 1) >= 0 && walk[k - q * (W + 1)]) return true; return false; };
 for (let k = 0; k < N; k++) {
   if (!walk[k]) { kind[k] = wet[k] && openD[k] < 80 ? 'W' : openD[k] > WOOD ? 'F' : veils(k) ? 'B' : 'T'; continue; }
-  if (decks.some((d) => Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y) <= d.far + 0.1 && Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x) <= 4.1)) { kind[k] = 'D'; continue; }
+  const over = decks.find((d) => Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y) <= d.far + 0.1 && Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x) <= 4.1);
+  if (over) { kind[k] = 'D'; if (over.stone) masonry.add(k); continue; }
   if (kind[k] === 'R' || kind[k] === 'C') continue;
   const p = [X(k), Y(k)]; kind[k] = 'G';
   if (spots.some((s) => (s.track && dist([s.x, s.y], p) < s.r + 1) || ((s.id === 'town' || hubs.includes(s)) && dist([s.x, s.y], p) < 13))) kind[k] = 'C';
@@ -368,7 +371,7 @@ if (wood) for (let k = 0; k < N; k++) if (roadD[k] < 3.7 && walk[k] && 'GR'.incl
 const onRamp = (p) => ramps.some((r) => Math.abs(r.alongX ? p[0] - r.x : p[1] - r.y) < LEN / 2 + 4 && Math.abs(r.alongX ? p[1] - r.y : p[0] - r.x) < 9);
 for (const e of edges) for (let i = 1; i < e.pts.length; i++) { const a = id(...cell(...e.pts[i - 1])), b = id(...cell(...e.pts[i])); if (level[a] !== level[b] && !onRamp(e.pts[i - 1]) && !onRamp(e.pts[i])) throw new Error(`a step across a ${e.track ? 'track' : 'road'} at ${e.pts[i].map(Math.round)}`); if (!walk[b]) throw new Error(`no way along a road at ${e.pts[i].map(Math.round)}`); }
 
-const glyphOf = (k) => `${kind[k]}${level[k]}`, groundOf = (k) => `${'RC'.includes(kind[k]) ? 'G' : kind[k]}${level[k]}`;
+const glyphOf = (k) => `${kind[k]}${level[k]}`, groundOf = (k) => `${'RC'.includes(kind[k]) ? 'G' : kind[k] === 'D' && masonry.has(k) ? 'M' : kind[k]}${level[k]}`;
 let crosses = 0;
 /** The compiler's order of grounds, by height and then by kind (their letters below follow it): at a corner point the two higher of four may not lie across from each other. */
 const rank = (k) => (level[k] + 20) * 100 - (kind[k] === 'W' ? 60 : 0) + 'FTBGSRCD'.indexOf('RC'.includes(kind[k]) ? 'G' : kind[k]);
@@ -379,7 +382,7 @@ for (let again = true, pass = 0; again && pass < 40; pass++) {
     const q = [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)];
     if (!only(q.map(glyphOf)) && !only(q.map(groundOf)) && !saddle(q.map(rank))) continue;
     const n = [0, 1, 2, 3].sort((a, b) => walk[q[a]] - walk[q[b]] || 'DSRCGBTFW'.indexOf(kind[q[b]]) - 'DSRCGBTFW'.indexOf(kind[q[a]]))[0], from = q[(n + 1 + 2 * (pass % 2)) % 4];
-    kind[q[n]] = kind[from]; level[q[n]] = level[from]; walk[q[n]] = walk[from]; again = true; crosses++;
+    kind[q[n]] = kind[from]; level[q[n]] = level[from]; walk[q[n]] = walk[from]; if (masonry.has(from)) masonry.add(q[n]); else masonry.delete(q[n]); again = true; crosses++;
   }
 }
 if (crosses) throw new Error(`${crosses} corners where two grounds only touch`);
@@ -405,7 +408,7 @@ const SHOWS = 18, DRY = 8, ENDS = 40;
   }
 }
 
-const MAT = { S: ['oldroad', 'the old road', 'oldroad', true], G: ['ground', 'the open ground', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'deck', true] };
+const MAT = { S: ['oldroad', 'the old road', 'oldroad', true], G: ['ground', 'the open ground', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'deck', true], M: ['stone-bridge', 'a stone bridge', 'paving', true] };
 const GLYPHS = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψω'], seen = new Map(), terraces = [], corners = [];
 for (const [key] of [...new Map(Array.from({ length: N }, (_, k) => [groundOf(k), rank(k)]))].sort((a, b) => a[1] - b[1])) {
   const [slug, what, mat, on] = MAT[key[0]], lv = +key.slice(1);
@@ -455,7 +458,7 @@ const beside = (s, d, o) => { const on = s.e.pts, i = clamp(s.i + Math.round(d /
   [0, 1, 2, 3].forEach((q) => { const i = 5 + (q >> 1), [ux, uy] = dir(i, e.pts), o = q % 2 ? 0.9 : -0.9; mark(`start-${q}`, e.pts[i][0] - uy * o, e.pts[i][1] + ux * o, 0.5); });
 }
 edges.filter((e) => e.out).forEach((e, n) => { const i = OUT.off / 2, [ux, uy] = dir(i, e.pts), [x, y] = e.pts[i]; mark(`onward-${n}`, x, y, 5); mark(`before-onward-${n}`, ...e.pts[i - 9]); for (const o of [5, -5, 6.5, -6.5]) if (put('dress.signpost', e.pts[i - 5][0] - uy * o, e.pts[i - 5][1] + ux * o, 0.8, { keep: 1 })) break; });
-// the log rails of each bridge, along the edges of its deck and a step on to the bank at both ends
+// the log rails of each bridge, or its low walls, along the edges of its deck and a step on to the bank at both ends
 const RAIL = 4.7;
 decks.forEach((d, n) => {
   // (open where another road or another bridge comes in from the side)
@@ -466,7 +469,7 @@ decks.forEach((d, n) => {
     for (let u = -most; u <= most + 0.51; u += 0.5) {
       const open = u > most || shut(on(u, v));
       if (!open) { from ??= u; continue; }
-      if (from !== null && u - 0.5 - from >= 3) objects.push({ id: `bridge-${n}-${v < 0 ? 'a' : 'b'}${part++ || ''}`, kind: 'fence', name: "a bridge's rail", style: 'rail', pts: [from, u - 0.5].map((q) => at(...on(q, v))) });
+      if (from !== null && u - 0.5 - from >= 3) objects.push({ id: `bridge-${n}-${v < 0 ? 'a' : 'b'}${part++ || ''}`, kind: 'fence', ...(d.stone ? { name: "a bridge's wall", style: 'field', h: 0.8 } : { name: "a bridge's rail", style: 'rail' }), pts: [from, u - 0.5].map((q) => at(...on(q, v))) });
       from = null;
     }
   }
@@ -500,7 +503,7 @@ for (let q = 0; q < 20000 && glades.length < GLADE.most; q++) {
 glades.sort((a, b) => dist([a.x, a.y], at2(start)) - dist([b.x, b.y], at2(start)));
 // (whose way of building the villages have: dealt from the ones that suit this land)
 const builders = dressed?.builders ?? ['road-village', 'old-wood'][Math.floor(Terrain.mulberry(Terrain.hashSeed(`${seed}/builders`))() * 2)];
-const say = lay({ builders, halfOf, glades, sells: Math.min(1, glades.length - 1), dice: Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`)), spots, spot, hubs, roadOf: (s) => s.e.pts, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
+const say = lay({ builders, halfOf, glades, sells: Math.min(1, glades.length - 1), dice: Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`)), spots, spot, hubs, roadOf: (s) => s.e.pts, dir, roadNear, trackNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 const { old: oldTrees, find: woodFind } = !wood ? { old: 0 } : layOldWood({
   a: wood.a, b: wood.b, road: wood.e.pts, dir: (i) => dir(i, wood.e.pts), rnd: Terrain.mulberry(Terrain.hashSeed(`${seed}/old wood`)), even, clear,

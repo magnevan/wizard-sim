@@ -321,6 +321,16 @@ export function contactFilm(feet: Foot[]): { mesh: THREE.Mesh | null; tufts: Foo
   return { mesh, tufts };
 }
 
+/** A placed building's plan on the ground (u): the outlines its shade rings, and the stretch of wall each door stands in. Null while it has none. */
+export function groundPlan(g: THREE.Object3D): { polys: Pt[][]; doors: Pt[][] } | null {
+  let shade: THREE.Object3D | undefined;
+  g.traverse((o) => { if (o.userData.contact && o.userData.solids) shade = o; });
+  if (!shade?.parent) return null;
+  g.updateMatrixWorld(true);
+  const to = shade.parent.matrixWorld, v = new THREE.Vector3();
+  const place = ([x, y]: Pt): Pt => { v.set(x * M, 0, y * M).applyMatrix4(to); return [v.x / M, v.z / M]; };
+  return { polys: (shade.userData.solids as Pt[][]).map((pl) => pl.map(place)), doors: ((shade.userData.doors ?? []) as [Pt, Pt][]).map(([a, b]) => [place(a), place(b)]) };
+}
 /** m: how clear of a door the grass at a building's foot stays. */
 const DOOR_CLEAR = 0.3;
 /**
@@ -329,13 +339,9 @@ const DOOR_CLEAR = 0.3;
  * piece's outline, but none whose root would stand inside another piece of the same building or before a door (userData.doors).
  */
 export function buildingTufts(g: THREE.Object3D, h: number): FootTuft[] {
-  let shade: THREE.Object3D | undefined;
-  g.traverse((o) => { if (o.userData.contact && o.userData.solids) shade = o; });
-  if (!shade?.parent) return [];
-  g.updateMatrixWorld(true);
-  const to = shade.parent.matrixWorld, v = new THREE.Vector3();
-  const place = ([x, y]: Pt): Pt => { v.set(x * M, 0, y * M).applyMatrix4(to); return [v.x / M, v.z / M]; };
-  const polys = (shade.userData.solids as Pt[][]).map((pl) => pl.map(place)), doors = ((shade.userData.doors ?? []) as [Pt, Pt][]).map(([a, b]) => [place(a), place(b)]);
+  const plan = groundPlan(g);
+  if (!plan) return [];
+  const { polys, doors } = plan;
   const atDoor = (x: number, y: number) => doors.some(([a, b]) => {
     const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
     return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) < DOOR_CLEAR;

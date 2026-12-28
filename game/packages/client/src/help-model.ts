@@ -8,8 +8,9 @@
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import {
-  ARMS, COMBAT, DAMAGE, GEAR, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
+  ARMS, COMBAT, DAMAGE, GEAR, GUARD_NAME, GUARD_STOPS, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
   WALL, chillSlowOf, compile, chargeSec, closePower, elementName, formCurve, grown, imbueReach, palmReach, placeReach, ringReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
+  spreadOver,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
 import { costNow, costTag, spellText, type Add } from './help-text';
@@ -252,7 +253,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       // as the sim's wallHp (structures.ts) and wall lives; a force field has no strength of its own, its caster's Concentration holds it
       const earth = count(spec, 'earth'), ice = count(spec, 'ice');
       const hp = spec.wall === WALL.rock ? STRUCT.rockHp + STRUCT.rockHpPerRune * (earth - 1) : spec.wall === WALL.ice ? STRUCT.iceHp + STRUCT.iceHpPerRune * (ice - 1) : 0;
-      if (hp) m.push({ key: 'hp', label: 'Strength', v: hp, unit: ' a piece' });
+      if (hp) m.push({ key: 'hp', label: 'Strength', v: Math.round(hp * (spec.shape === 'ring' ? spreadOver(STRUCT.ringSegs) : 1)), unit: ' a piece' });
       if (spec.wall === WALL.rock) lasts(STRUCT.rockLife + STRUCT.rockLifePerEarth * (earth - 1), 'Stands for');
       if (spec.wall === WALL.ice) lasts(STRUCT.iceLife + STRUCT.iceLifePerRune * Math.max(0, ice - 1), 'Stands for');
       break;
@@ -260,7 +261,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
     case 'ward': {
       if (count(spec, 'life')) m.push({ key: 'heal', label: 'Heals', v: STRUCT.wardLifeHeal * count(spec, 'life'), unit: '' }, { key: 'life', label: 'Extra health', v: Math.round(100 * STRUCT.wardLife * count(spec, 'life')), unit: '%' });
       if (queue.every((e) => e === 'shield')) { m.push({ key: 'resist', label: 'Blocks', v: Math.round(100 * STRUCT.wardSoftens), unit: '%' }); break; }
-      if (count(spec, 'earth')) { m.push({ key: 'hp', label: 'Strength', v: STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1), unit: '' }); break; }
+      if (count(spec, 'earth')) { m.push({ key: 'hp', label: 'Strength', v: STRUCT.armourHp + STRUCT.armourHpPerRune * (spec.power - 1), unit: '' }); break; }
       // (no ward answers Arcane: wards.ts answerTo)
       const most = Math.max(0, ...ELS.filter((e) => e !== 'life' && e !== 'shield' && e !== 'arcane').map((e) => count(spec, e)));
       if (most) m.push({ key: 'resist', label: 'Blocks', v: Math.round(100 * (1 - (1 - STRUCT.wardSoftens) / most)), unit: '%' });
@@ -462,6 +463,12 @@ export const GUARDS: Record<string, GuardInfo> = {
   leaf: { name: 'Leaf aegis', el: 'life', defend: 'Blocks shots, and heals the friends around you while you hold it up. A parry heals them a lot.', retreatName: 'Seed step', retreat: 'You step back and heal yourself and friends where you land.', dist: ARMS.seedStep },
 };
 
+/** What a guard does about blows and shots just by being carried. */
+function carried(g: string): Stat[] {
+  const stops = (GUARD_STOPS as Record<string, { physical?: number }>)[g]?.physical;
+  return stops ? [['Blows while carried', `${stops > 0 ? '−' : '+'}${Math.round(Math.abs(stops) * 100)}%`]] : [];
+}
+
 const ARMS_KEY = (weapon: number): string => (weapon ? elementName(weapon) : 'staff');
 
 /** What a Strike's blow does before its elements; the wand and the bow only shoot (hands.ts strike). */
@@ -502,10 +509,10 @@ export function handsRows(h: HandsState): HelpRow[] {
     hand({ slot: 'special', keys: K('L', true, W.held ? 'HOLD' : '', W.held ? 'LT HOLD' : 'LT'), title: W.specialName, text: W.special, look,
       stats: W.held ? (h.weapon ? [['Wears the weapon', `${plural(1, 'use')} a second`]] : []) : [...(W.specialName === 'Sweep' ? [['Damage', `×${ARMS.sweepScale} a Strike`] as Stat] : []), ...uses(2)], demo: { els: [], cast: W.held ? 'channel' : 'special' } }),
     G && twoHanded(h.weapon)
-      ? hand({ slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: `You can't block. The ${W.name.toLowerCase()} takes both hands.`, more: `The ${G.name.toLowerCase()} is on your back. You keep its Retreat.`, look: G.el, stats: [], demo: no, idle: true })
+      ? hand({ slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: `You can't block. The ${W.name.toLowerCase()} takes both hands.`, more: `The ${G.name.toLowerCase()} is on your back. You keep its Retreat.`, look: G.el, stats: carried(gName), demo: no, idle: true })
       : G
       ? hand({ slot: 'defend', keys: K(null, false, 'HOLD', 'RB', true), title: 'Defend', text: G.defend, more: `Hold to block. Tap just as a hit lands to parry.${gName === 'bulwark' || gName === 'spike' ? '' : ' A blow up close gets through a block, but not a parry.'}`, look: G.el,
-        stats: [['Time to parry', `${gName === 'mirror' ? ARMS.parryMirror : ARMS.parry} s`]], demo: { els: [], cast: 'block' } })
+        stats: [['Time to parry', `${gName === 'mirror' ? ARMS.parryMirror : ARMS.parry} s`], ...carried(gName)], demo: { els: [], cast: 'block' } })
       : hand({ slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: 'You have no shield to block with.', more: 'To make one, queue Shield, alone or with an element, and press Shift + right click.', look: null, stats: [], demo: no, idle: true }),
     G
       ? hand({ slot: 'retreat', keys: K('R', true, '', 'LB+RT'), title: G.retreatName, text: G.retreat, look: G.el,

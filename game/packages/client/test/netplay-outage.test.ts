@@ -267,3 +267,19 @@ it('a page that missed a drop learns of it from the next coordinator, also when 
   expect(c.session).toBe(was); // (made right on the spot, not by coming in anew)
   expect(Math.abs(c.session!.confirmed - b.session!.confirmed)).toBeLessThan(20);
 }, 30_000);
+
+// (seat 0 leads the match, so it falling silent second is the longest: nobody drops seat 1 before seat 0 is out as well)
+it.each([[2, 1000], [2, 2400], [0, 800], [0, 1500], [0, 2450]])('nobody stands still in a quiet stretch when seat 1 falls silent and seat %i %i ms after', async (second, apart) => {
+  const m = await party(3, 13), a = m.pages[2 - second].session!;
+  await m.play(1500);
+  m.sever([[0, 1], [1, 2]]);
+  let last = a.tick, stood = 0;
+  const watch = async (ms: number) => { for (const end = clock + ms; clock < end;) { await m.play(FRAME); if (a.tick === last) stood++; last = a.tick; } };
+  await watch(apart);
+  m.sever([[0, 2]]);
+  await watch(5500);
+  expect([a.isOut(1), a.isOut(second), stood]).toEqual([true, true, 0]);
+  m.heal([[0, 1], [1, 2], [0, 2]]);
+  await m.play(12000);
+  await m.together();
+}, 30_000);

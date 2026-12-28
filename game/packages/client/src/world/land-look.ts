@@ -56,7 +56,7 @@ export const LAND_GLSL = /* glsl */ `
 // the mountain's ground: cold dark earth with slate in it, and mats of straw turf on it, longer along the wind. A mat ends where its blades do (the painting's light ones reach furthest), and its edge shades the earth
 // (the slate drawn small and quiet, and greyer than it is painted: the sun warms it)
 vec3 passEarth(vec2 p) { vec3 c = landT(0.0, p, 5.6) * vec3(1.12, 1.22, 1.27); return mix(vec3(0.118, 0.108, 0.104), c, 0.55); }
-// u from the nearest road's middle (set by grMeadow before it asks for the ground)
+// u from the nearest road's middle (set by groundLawn before it asks for the ground)
 float lwRoad = 9.0;
 // what feet and wheels leave of that earth: pale, fine grit with chips of the slate pressed flat in it
 vec3 passGrit(vec2 p) { return landT(3.0, p, 5.0) * vec3(1.02, 1.09, 1.18) * (0.90 + 0.20 * lwN(p * 0.5 + 33.0)); }
@@ -78,13 +78,13 @@ vec3 passGround(vec2 p, float worn) {
     t = smoothstep(-0.06, 0.06, e + (dot(turf, vec3(0.3, 0.59, 0.11)) - 0.36) * 3.0);
     turf *= mix(vec3(0.66, 0.64, 0.52), vec3(1.04, 0.92, 0.70), smoothstep(0.30, 0.68, lwN(vec2(dot(p, vec2(0.093, 0.037)), dot(p, vec2(-0.0962, 0.2418))) + 29.0))) * mix(0.80, 1.0, smoothstep(0.0, 1.4, e));
   }
-  if (t < 0.99) c = mix(passEarth(p), passGrit(p) * 0.8, 0.7 * smoothstep(0.0, 0.5, worn)) * (0.88 + 0.30 * lwN(p * vec2(0.16, 0.34) + 17.0)) * (1.0 - mix(0.42, 0.22, worn) * smoothstep(-1.0, -0.2, e));
+  if (t < 0.99) c = (worn > 0.0 ? mix(passEarth(p), passGrit(p) * 0.8, 0.7 * smoothstep(0.0, 0.5, worn)) : passEarth(p)) * (0.88 + 0.30 * lwN(p * vec2(0.16, 0.34) + 17.0)) * (1.0 - mix(0.42, 0.22, worn) * smoothstep(-1.0, -0.2, e));
   return mix(c, turf, t);
 }
 // bare earth at p. e: as the country has it; rut: how deep in a wheel's rut; edge: 1 at the grass, 0 out on the open earth
 vec3 landEarth(vec3 e, vec2 p, float rut, float edge) {
   if (grLand < 0.5) return e;
-  if (grLand > 1.5) return mix(passEarth(p) * 0.95, passGrit(p) * 0.9, 0.7 * smoothstep(0.95, 0.35, edge)) * mix(1.0, 0.70, rut * 0.8);
+  if (grLand > 1.5) return (edge < 0.95 ? mix(passEarth(p) * 0.95, passGrit(p) * 0.9, 0.7 * (1.0 - smoothstep(0.35, 0.95, edge))) : passEarth(p) * 0.95) * mix(1.0, 0.70, rut * 0.8);
   // chalk, greyer than it is painted; crumbled darker toward the turf, dust in the ruts
   vec3 c = landT(2.0, p, 4.5); c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.40) * mix(0.90, 0.62, edge);
   return c * mix(vec3(1.0), vec3(0.78, 0.76, 0.74), rut * 0.7);
@@ -99,8 +99,8 @@ vec3 passWay(vec3 c, vec2 p, float rut, float worn) {
   float hem = smoothstep(-0.07, 0.07, 0.55 * (1.0 - 1.6 * smoothstep(0.45, 0.75, worn)) * smoothstep(0.30, 0.60, lwN(p * 0.33 + 5.0)) - abs(d - 0.25) + blade * 0.7);
   float on = 1.0 - smoothstep(-0.07, 0.07, d + blade * 0.5);
   if (on > 0.0) {
-    vec3 g = passGrit(p) * mix(1.0, 0.80, rut) * mix(1.0, 0.72, smoothstep(0.45, 0.95, rut)) * mix(0.74, 1.0, max(worn, smoothstep(0.1, -0.55, d)));
-    float mid = smoothstep(-0.07, 0.07, 0.62 * smoothstep(0.34, 0.62, lwN(p * 0.45 + 77.0)) - 0.12 - lwRoad + blade * 0.55);
+    vec3 g = passGrit(p) * mix(1.0, 0.86, rut) * mix(1.0, 0.66, min(1.0, rut * 2.0) * (1.0 - smoothstep(0.10, 0.42, abs(lwRoad - 1.25)))) * mix(0.74, 1.0, max(worn, 1.0 - smoothstep(-0.55, 0.1, d)));
+    float mid = smoothstep(-0.07, 0.07, 0.42 * smoothstep(0.24, 0.56, lwN(p * 0.8 + 77.0)) - 0.04 - lwRoad + blade * 0.55);
     c = mix(c, mix(g, straw * 0.95, mid), on);
   } else c *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.5, d)) * (1.0 - worn);
   return mix(c, straw, hem);

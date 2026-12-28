@@ -741,7 +741,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const c = parseInt(PALETTES[n as keyof typeof PALETTES][5].slice(1), 16);
     GROUND_U.grFlwPal.value[i].set((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
   });
-  // a country road's ruts in the lawn: how deep in one each cell is (B), and the grassy ridge between them (A, 1 where there is none)
+  // a country road's ruts in the lawn: how deep in one each cell is (B), and the grassy ridge between them (A, 1 where there is none; on the pass how far the road's middle is, of ROAD_FAR)
   const country = instances.filter((it) => it.p === 'ground.rut' && it.lawn && it.pts), rutIn = new Float32Array(N), ridge = new Float32Array(N), dMid = new Float32Array(country.length ? N : 0).fill(1e6), dRoad = dMid.slice(), lived = !!old && !GROUND_U.grLand.value, chalky = !!old && GROUND_U.grLand.value === 1, high = GROUND_U.grLand.value === 2,  roadMid = new Uint8Array(N).fill(255);
   GROUND_U.grCountry.value = country.length ? 1 : 0; MOOD.drift = country.length ? 0.15 : 1;
   const ends = country.map((it) => [it.pts![0], it.pts![it.pts!.length - 1]]), apart = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -769,15 +769,15 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
           const k = Math.min(paved.at(cx, cy), ...stops.map((e) => smooth(0, 10, apart([cx, cy], e) + (vnoise(cx * 0.4, cy * 0.4 + 9) - 0.5) * 3))) * (1 - smooth(STREET.half + 0.5, STREET.far - 0.2, d));
           stone[q] = k * (1 - smooth(STREET.half - 0.6, STREET.half + 0.2, d)); streetByte(street, q * 3, run0, across, k);
         }
-        if (lived) dRoad[q] = Math.min(dRoad[q], d);   // (the road itself: round at its end)
-        if (d > (high ? ROAD_FAR : ruts)) continue;
+        if (lived || high) dRoad[q] = Math.min(dRoad[q], d);   // (the road itself: round at its end)
+        if (d > ruts) continue;
         // (past the line's own end there is no track, or the pair would curl round it)
         const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL;
         if ((lived || chalky) && tips.some(([e, f]) => apart([x, y], e) < 2 * ruts && (x - e[0]) * (e[0] - f[0]) + (y - e[1]) * (e[1] - f[1]) > 0)) continue;
         // (each peters out over its last strides, so the pair never closes into a loop round the line's end)
         const on = Math.min(1, ...stops.map((e) => smooth(...(chalky ? [2, 17] : [1.5, 6]) as [number, number], apart([x, y], e))));   // (on pale chalk a short fade reads as the shadow of a pole)
         // (from the middle line's nearest point: its other stretches lie a rut's breadth away too. One that has petered out gives way, or a side road rubs out the ruts of the road it joins)
-        const claim = d + (1 - on) * (high ? ROAD_FAR : ruts);
+        const claim = d + (1 - on) * ruts;
         if (claim >= dMid[q]) continue;
         dMid[q] = claim; roadMid[q] = Math.round(Math.min(1, d / (g / 2) / 3) * 255); rutIn[q] = on * (1 - smooth(0.35, 0.85, Math.abs(d - g / 2))); ridge[q] = on * (1 - smooth(...strip, d));
       }
@@ -787,7 +787,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   }
   if (stone) for (let q = 0; q < N; q++) ridge[q] *= 1 - stone[q];   // (no grass strip between a paved street's ruts)
   const fpx = new Uint8Array(N * 4);
-  for (let q = 0; q < N; q++) { fpx[q * 4] = Math.round(Math.min(1, FL[q]) * 255); fpx[q * 4 + 1] = Math.round((FI[q] / 7) * 255); fpx[q * 4 + 2] = Math.round(rutIn[q] * 255); fpx[q * 4 + 3] = Math.round((high ? Math.min(1, dMid.length ? dMid[q] / ROAD_FAR : 1) : 1 - ridge[q]) * 255); }   // (on the pass: how far the road's middle is, for passWay)
+  for (let q = 0; q < N; q++) { fpx[q * 4] = Math.round(Math.min(1, FL[q]) * 255); fpx[q * 4 + 1] = Math.round((FI[q] / 7) * 255); fpx[q * 4 + 2] = Math.round(rutIn[q] * 255); fpx[q * 4 + 3] = Math.round((high ? Math.min(1, dRoad.length ? dRoad[q] / ROAD_FAR : 1) : 1 - ridge[q]) * 255); }
   // a fight ground (groundArena): how far each of its cells is from the lawn (the dirt map's A, where a lawn has its bare
   // patches: both are 0 along the edge, so the filtered map blends cleanly there), and lanes worn in from each way onto
   // it (R, as the lawn's worn paths) (why: code/2026-12-17-fight-grounds)

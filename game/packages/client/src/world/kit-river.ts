@@ -112,7 +112,7 @@ function settle(x: Float64Array, source: Float64Array, next: Int32Array, through
 
 let drawn: Rivers | null = null;
 /** Says which water the scene just built has, for `currentAt`; null where none runs. */
-export const setCurrent = (runs: Rivers | null): void => { drawn = runs; };
+export const setCurrent = (runs: Rivers | null): void => { drawn = runs; bankTops.clear(); };
 /** How fast the water of the scene last built runs at scene point (x, z): 1 is a river's plain current, 0 where there is none. */
 export function currentAt(x: number, z: number): number {
   const i = Math.floor(x), j = Math.floor(z);
@@ -446,6 +446,28 @@ function cutAt(p: Spot, low: number, room: number, c: number): [number, number, 
   return [p.x + p.nx * o, top - (p.top! - low) * UPM * Math.max(0, down + (c < 5 ? 0.14 * lump : 0)) + (c ? 0 : 0.004), p.y + p.ny * o];
 }
 
+/** The drawn banks' heights (u) every half u, a tile of the map each; NaN where there is none. */
+const bankTops = new Map<string, Float32Array>(), TOPS = TILE * 2;
+const topsAt = (i: number, j: number): number => bankTops.get(`${Math.floor(i / TOPS)},${Math.floor(j / TOPS)}`)?.[(j - Math.floor(j / TOPS) * TOPS) * TOPS + i - Math.floor(i / TOPS) * TOPS] ?? NaN;
+/** How high (u) the bank drawn at scene point (x, z) lies, NaN where there is none: it slopes out over the water's edge, which the floors don't know. */
+export function bankAt(x: number, z: number): number {
+  const i = Math.floor(x * 2), j = Math.floor(z * 2), u = x * 2 - i, v = z * 2 - j; let sum = 0, all = 0;
+  for (const [a, b, k] of [[0, 0, (1 - u) * (1 - v)], [1, 0, u * (1 - v)], [0, 1, (1 - u) * v], [1, 1, u * v]]) { const h = topsAt(i + a, j + b); if (h === h) { sum += h * k; all += k; } }
+  return all > 0.01 ? sum / all : NaN;
+}
+/** Note the heights of a bank's triangles. */
+function noteTops(pos: readonly number[], idx: readonly number[]): void {
+  for (let t = 0; t < idx.length; t += 3) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = [0, 1, 2].flatMap((q) => [pos[idx[t + q] * 3] * 2, pos[idx[t + q] * 3 + 1], pos[idx[t + q] * 3 + 2] * 2]), d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(d) < 1e-9) continue;
+    for (let j = Math.ceil(Math.min(az, bz, cz)); j <= Math.max(az, bz, cz); j++) for (let i = Math.ceil(Math.min(ax, bx, cx)); i <= Math.max(ax, bx, cx); i++) {
+      const u = ((bz - cz) * (i - cx) + (cx - bx) * (j - cz)) / d, v = ((cz - az) * (i - cx) + (ax - cx) * (j - cz)) / d; if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const a = Math.floor(i / TOPS), b = Math.floor(j / TOPS), k = `${a},${b}`; let tile = bankTops.get(k); if (!tile) bankTops.set(k, (tile = new Float32Array(TOPS * TOPS).fill(NaN)));
+      const q = (j - b * TOPS) * TOPS + i - a * TOPS, h = u * ay + v * by + (1 - u - v) * cy; if (!(tile[q] >= h)) tile[q] = h;
+    }
+  }
+}
+
 /** Every bank of one piece of water, as meshes in `mat` (the meadow's, which paints aSoil's earth), a tile of the map each. */
 export function riverBanks(w: Rivers, shores: readonly Shore[][], low: number, mat: THREE.Material): THREE.Mesh[] {
   const tiles = new Map<string, { pos: number[]; soil: number[]; idx: number[]; nor: number[] }>(), R = CUT.length + 1;
@@ -464,9 +486,12 @@ export function riverBanks(w: Rivers, shores: readonly Shore[][], low: number, m
       });
     }
     const a = run[i], b = run[i + 1], flip = (b.x - a.x) * a.ny - (b.y - a.y) * a.nx > 0;
+    // (rounded, a shore can lie a little out over the floors' own water: there the land's height counts)
+    noteTops([a, b].flatMap((p) => [p.x - p.nx * (RIVER.ease + 0.5), p.top! * UPM, p.y - p.ny * (RIVER.ease + 0.5), p.x, p.top! * UPM, p.y]), [0, 1, 2, 2, 1, 3]);
     for (let r = 0; r + 1 < R; r++) { const p = base + r, q = base + R + r; t.idx.push(...(flip ? [p, p + 1, q, q, p + 1, q + 1] : [p, q, p + 1, q, q + 1, p + 1])); }
   }
   return [...tiles.values()].map((t) => {
+    noteTops(t.pos, t.idx);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(t.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(t.nor, 3)); g.setAttribute('aSoil', new THREE.Float32BufferAttribute(t.soil, 1)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((t.pos.length / 3) * 2), 2)); g.setIndex(t.idx);
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = 'bank'; m.userData.noFade = true;
     return m;

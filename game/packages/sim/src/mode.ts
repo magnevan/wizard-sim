@@ -141,6 +141,8 @@ export interface Mode {
   readonly enemies?: EnemyRules;
   /** Enemies here run after whoever gets away, cut them off and stand their ground (hunt.ts). */
   readonly hunts?: boolean;
+  /** Its low water can be walked into and frozen over (wade.ts). */
+  readonly wades?: boolean;
   /** A campaign area: its world has a party (world.ts Party), carried in from the last area and out to the next. */
   readonly campaign?: boolean;
   /**

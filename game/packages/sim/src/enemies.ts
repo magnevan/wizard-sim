@@ -41,6 +41,7 @@ import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
 import { terrainNear } from './terrain';
+import { wadePace } from './wade';
 import { TERRAIN_HIT, damageWall, glassBetween, isField, segDist, walkOf } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -139,7 +140,7 @@ function jab(w: World, i: number, a: (typeof ARCHETYPES)[number], t: number, g: 
   b.target[i] = t;
   turnToward(w, i, atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]));
   if (len(x - b.x[i], y - b.y[i]) > 0.3) {
-    move(w, i, [x, y], -1, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * (b.ai[i] === AI.cooldown ? DIRECTOR.jabHop : 1));
+    move(w, i, [x, y], -1, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * wadePace(w, i) * (b.ai[i] === AI.cooldown ? DIRECTOR.jabHop : 1));
   }
   if (b.ai[i] === AI.cooldown && b.aiT[i] >= T(a.cooldown)) setAi(w, i, AI.approach);
   return true;
@@ -275,7 +276,7 @@ export function tickEnemies(w: World): void {
     }
     const [sx, sy, live] = spot!;
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
-    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * (driven ? JOBS.drumPace : 1) * huntPace(w, i, t, gap);
+    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * huntPace(w, i, t, gap);
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target

@@ -9,6 +9,7 @@ import { ARCHETYPES } from './archetypes';
 import { isTear } from './enemy-magic';
 import { warm } from './guards';
 import { touchBay } from './ice';
+import { tickWade, touchWater } from './wade';
 import { walledOff } from './indoors';
 import { boilPuddle } from './zones';
 import { possessed } from './possess';
@@ -28,7 +29,8 @@ const surfLife = (k: number): number => T(k === SURF.water ? SURFACE.water : k =
  * An element reaching the floor. Water floods, cold freezes water (or frosts the ground), fire burns or melts.
  * `mult` stretches the floor's life (a Place patch with more of its lead element lasts longer). */
 export function touchFloor(w: World, cell: number, el: number, mult = 1, heat = 1): void {
-  if (cell < 0 || w.terrain.water[cell]) return; // the river takes it
+  if (cell < 0) return;
+  if (w.terrain.water[cell]) { if (w.terrain.depth.length) touchWater(w, cell, el, mult); return; } // the river takes the rest
   if (w.ice && touchBay(w, cell, el)) return;
   const s = w.surf, k = s.kind[cell];
   let next: number = k;
@@ -122,6 +124,7 @@ export function tickSurfaces(w: World): void {
   l.n = keep;
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || possessed(w, i) || isTear(w, i)) continue;
+    if (w.terrain.depth.length) tickWade(w, i);
     const k = surfAt(w, b.x[i], b.y[i]);
     if (k === SURF.water) { drench(w, i); douse(w, i); } // standing in water soaks you through
     // ice bites at the feet: it chills, and a wet body standing on it freezes

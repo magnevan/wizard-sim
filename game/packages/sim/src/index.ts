@@ -79,6 +79,7 @@ export * from './drum';
 export * from './flame';
 export * from './gap';
 export * from './ice';
+export * from './wade';
 export * from './enemy-magic';
 export * from './casters';
 export * from './court-ring';

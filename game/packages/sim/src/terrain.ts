@@ -10,7 +10,8 @@
  * whichever cells they came from, so "first in the room's order" means what it always did. The query
  * only ever narrows the candidates; the callers run the same exact tests on them as before.
  */
-import type { RoomDef } from './room';
+import { CELL as FLOOR, WADE } from './config';
+import { firstCliff, type RoomDef } from './room';
 
 /** World units per grid cell: about the width of what a body or a shot touches at once. */
 const CELL = 2;
@@ -25,6 +26,10 @@ export interface Terrain {
   readonly low: Uint8Array;
   /** Per floor cell (world.ts cellAt), 1 where there is low water; empty when the room has none. The sim's own: the 3D view's turned copy (iso-world.ts) doesn't turn the cells. */
   readonly water: Uint8Array;
+  /** Where the water can be waded (Mode.wades), else empty. Per floor cell: how deep, 1 to 255 (0: no water), and 1 where it churns at the foot of a fall. */
+  readonly depth: Uint8Array; readonly churn: Uint8Array;
+  /** 1: a bank that is no wall, since its water can be waded; it is in no query. */
+  readonly bank: Uint8Array;
   /** The grid's corner and size in cells. It covers every segment; queries clamp to it. */
   readonly x0: number; readonly y0: number; readonly gw: number; readonly gh: number;
   /** Per cell, a run of `items` (segments overlapping the cell, ascending): start[c] up to start[c + 1]. */
@@ -38,7 +43,38 @@ export interface Terrain {
 
 const cellOf = (v: number, origin: number, size: number): number => Math.max(0, Math.min(size - 1, Math.floor((v - origin) / CELL)));
 
-export function createTerrain(def: Pick<RoomDef, 'rock' | 'propRock'> & Partial<Pick<RoomDef, 'low' | 'terrain'>>): Terrain {
+type Ground = Pick<RoomDef, 'rock' | 'propRock'> & Partial<Pick<RoomDef, 'low' | 'terrain' | 'height'>>;
+
+/** How deep each cell of water is, by how far it lies from the shore: two sweeps over the grid, integers only. The map's edge is no shore. */
+function depths(rows: readonly string[]): Uint8Array {
+  const gw = rows[0].length, gh = rows.length, out = new Uint8Array(gw * gh), d = new Int32Array(gw * gh), most = Math.round((WADE.deep / FLOOR) * 10);
+  for (let y = 0, c = 0; y < gh; y++) for (let x = 0; x < gw; x++, c++) d[c] = rows[y][x] === '~' ? most : 0;
+  const near = (c: number, o: number, far: number): void => { if (d[o] + far < d[c]) d[c] = d[o] + far; };
+  for (let y = 0, c = 0; y < gh; y++) for (let x = 0; x < gw; x++, c++) if (d[c]) {
+    if (x) near(c, c - 1, 10);
+    if (y) { near(c, c - gw, 10); if (x) near(c, c - gw - 1, 14); if (x < gw - 1) near(c, c - gw + 1, 14); }
+  }
+  for (let y = gh - 1, c = gw * gh - 1; y >= 0; y--) for (let x = gw - 1; x >= 0; x--, c--) if (d[c]) {
+    if (x < gw - 1) near(c, c + 1, 10);
+    if (y < gh - 1) { near(c, c + gw, 10); if (x < gw - 1) near(c, c + gw + 1, 14); if (x) near(c, c + gw - 1, 14); }
+    out[c] = Math.max(1, Math.round((255 * d[c]) / most));
+  }
+  return out;
+}
+
+/** The cells of water at the foot of a fall: within WADE.foot of water that lies higher. */
+function churns(rows: readonly string[], height: RoomDef['height']): Uint8Array {
+  const gw = rows[0].length, gh = rows.length, out = new Uint8Array(gw * gh), R = Math.round(WADE.foot / FLOOR);
+  if (!height) return out;
+  const TIERS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ', wet = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < gw && y < gh && rows[y][x] === '~', metres = (x: number, y: number): number => height.metres[TIERS.indexOf(height.rows[y][x])] ?? 0;
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) if (wet(x, y)) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (!wet(x + a, y + b) || height.rows[y][x] === height.rows[y + b][x + a] || metres(x + a, y + b) >= metres(x, y)) continue;
+    for (let q = 1; q <= R && wet(x + a * q, y + b * q); q++) out[(y + b * q) * gw + x + a * q] = 1;
+  }
+  return out;
+}
+
+export function createTerrain(def: Ground, wades = false): Terrain {
   const n = def.rock.length + def.propRock.length;
   const x1 = new Float64Array(n), y1 = new Float64Array(n), x2 = new Float64Array(n), y2 = new Float64Array(n);
   let lox = Infinity, loy = Infinity, hix = -Infinity, hiy = -Infinity;
@@ -51,12 +87,16 @@ export function createTerrain(def: Pick<RoomDef, 'rock' | 'propRock'> & Partial<
   const low = new Uint8Array(n);
   for (const k of def.low ?? []) low[k] = 1;
   const water = def.low?.length ? Uint8Array.from((def.terrain ?? []).join(''), (ch) => (ch === '~' ? 1 : 0)) : new Uint8Array(0);
+  const wet = wades && water.some((v) => v), bank = new Uint8Array(n), cliff = wet ? firstCliff(def as RoomDef) : 0;
+  // (the low cliffs and the low placed things come after the banks, and stay walls)
+  if (wet) for (const k of def.low!) if (k < cliff) bank[k] = 1;
+  const none = new Uint8Array(0), depth = wet ? depths(def.terrain!) : none, churn = wet ? churns(def.terrain!, def.height) : none;
   const x0 = n ? lox : 0, y0 = n ? loy : 0;
   const gw = n ? Math.floor((hix - lox) / CELL) + 1 : 1, gh = n ? Math.floor((hiy - loy) / CELL) + 1 : 1;
   const start = new Int32Array(gw * gh + 1);
   // Each segment, in every cell its box overlaps: count, then fill, so each cell's run stays ascending.
   const each = (visit: (c: number, k: number) => void): void => {
-    for (let k = 0; k < n; k++) {
+    for (let k = 0; k < n; k++) if (!bank[k]) {
       const cx0 = cellOf(Math.min(x1[k], x2[k]), x0, gw), cx1 = cellOf(Math.max(x1[k], x2[k]), x0, gw);
       const cy0 = cellOf(Math.min(y1[k], y2[k]), y0, gh), cy1 = cellOf(Math.max(y1[k], y2[k]), y0, gh);
       for (let cy = cy0; cy <= cy1; cy++) for (let cx = cx0; cx <= cx1; cx++) visit(cy * gw + cx, k);
@@ -66,7 +106,7 @@ export function createTerrain(def: Pick<RoomDef, 'rock' | 'propRock'> & Partial<
   for (let c = 0; c < gw * gh; c++) start[c + 1] += start[c];
   const items = new Int32Array(start[gw * gh]), used = new Int32Array(gw * gh);
   each((c, k) => { items[start[c] + used[c]++] = k; });
-  return { n, x1, y1, x2, y2, low, water, x0, y0, gw, gh, start, items, out: new Int32Array(n), stamp: new Uint32Array(n), mark: 0 };
+  return { n, x1, y1, x2, y2, low, water, depth, churn, bank, x0, y0, gw, gh, start, items, out: new Int32Array(n), stamp: new Uint32Array(n), mark: 0 };
 }
 
 /** A new query's mark, starting the stamps over if the counter has run out. */

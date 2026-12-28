@@ -568,6 +568,7 @@ export class SoundDirector {
   /** What a wizard steps on: a puddle or low water by the sim, else the ground as it's drawn. */
   private floorAt(w: World, x: number, y: number): Underfoot {
     const c = cellAt(w, x, y);
+    if (c >= 0 && w.surf.kind[c] === SURF.floe) return 'stone';
     if (c >= 0 && (w.surf.kind[c] === SURF.water || w.terrain.water[c])) return 'water';
     const on = c >= 0 && w.surf.kind[c] === SURF.ice ? 'stone' : this.underfoot?.(x, y) ?? 'stone';
     return on === 'water' ? 'stone' : on; // (the sea where one can walk on it is ice or a deck)

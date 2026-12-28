@@ -45,6 +45,7 @@ import { DrumView } from './drum';
 import { BasinView } from './basin';
 import { FlameView, flameBodyFx } from './flame';
 import { IceView, iceBodyFx } from './ice';
+import { WadeView } from './wade';
 import { EnemyMagicView } from './enemy-magic';
 import { HarborView } from './harbor';
 import { HarborLook } from './harbor-look';
@@ -199,6 +200,7 @@ export class View3D implements GameView {
   private flame: FlameView | null = null;
   /** The grey ice room's bay, made with the room (view3d/ice.ts). */
   private ice: IceView | null = null;
+  private wade: WadeView | null = null;
   /** Goblins' glass and portals (view3d/enemy-magic.ts), made with a world that can have them. */
   private magic: EnemyMagicView | null = null;
   /** The dry basin's well, cart and water (view3d/basin.ts), made with a world that has it. */
@@ -865,6 +867,9 @@ export class View3D implements GameView {
     const [lx, ly] = this.drawnAt(w, Math.max(0, this.localSeat), alpha);
     this.hud.caption = this.spells.infusion.demo && this.spells.infusion.bodyFx(Math.max(0, this.localSeat), infT, lx, ly) && lastInfusionTakes() ? `TAKES: ${lastInfusionTakes().toUpperCase()}` : null;
     // a beam's target shows its new statuses as the beam's line reaches it, on the body as in the effects (fx/status-hold.ts)
+    const wades = w.terrain.depth.length > 0;
+    if (wades) (this.wade ??= new WadeView(this.scene, (x, y) => { const h = this.kit.levelAt(sceneX(x), sceneZ(y)); return Number.isNaN(h) ? this.camera.target.y : h; })).begin(w, alpha, this.kit.loadedAt); else this.wade?.hide();
+    this.bodies.sinks = wades ? (i, x, y, h) => this.wade!.sinks(w, i, x, y, h) : null;
     prof.begin('bodies'); this.bodies.update(this.spells.statusView(w, w.clock[0] / 60), alpha, now, (x, y) => ground(x, y), this.smooth); prof.end();
     prof.begin('spells');
     // the effects clock is sim time, as the FX lab runs it
@@ -976,6 +981,7 @@ export class View3D implements GameView {
       if (patientsHere(w)) (this.patients ??= new PatientsView(this.scene)).sync(w, alpha, now / 1000, (i) => this.drawnAt(w, i, alpha), ground, this.kit.data);
       else this.patients?.hide();
       prof.end();
+      if (wades) this.wade!.sync(w, simX(this.camera.target.x), simY(this.camera.target.z), (i) => this.drawnAt(w, i, alpha));
       if (sinkOf(w)) (this.sunk ??= new SunkRings(this.scene)).sync(w, now, (i) => this.drawnAt(w, i, alpha), ground, this.kit.loadedAt); else this.sunk?.hide();
       if (w.run) (this.survive ??= new SurviveView(this.scene)).sync(w, now, ground); else this.survive?.hide();
       const fight = flameOn(w) ? flameSite(w.def) : undefined;

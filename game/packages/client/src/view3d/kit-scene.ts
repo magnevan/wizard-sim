@@ -21,7 +21,7 @@ import { layOnReliefSteps } from '../world/relief';
 import { reliefAt } from '../world/relief-map';
 import { loadSettled } from '../world/settled';
 import { onFlight, type FlightRun } from './flight-foot';
-import { loadRiverArt } from '../world/kit-river';
+import { bankAt, loadRiverArt } from '../world/kit-river';
 import { buildKitSteps, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
 import { heightGrid, heightIn } from '../world/kit-bake';
 import type { Lamp } from '../world/lamp-bake';
@@ -300,7 +300,8 @@ export class KitScene {
    * (cached), and a flight only on its paving, not on its side walls. Without a bake, everything walkable is raycast.
    */
   heightAt(x: number, z: number): number {
-    return this.levelAt(x, z) + reliefAt(x, z);   // (NaN stays NaN; a scene without a bake is never bent)
+    const h = this.levelAt(x, z) + reliefAt(x, z), bank = bankAt(x, z);   // (NaN stays NaN; a scene without a bake is never bent)
+    return bank > h ? bank : h;
   }
   /** The same without the drawn ground's rise and fall: the height the sim's floors have. */
   levelAt(x: number, z: number): number {

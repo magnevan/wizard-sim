@@ -21,6 +21,7 @@ import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { castOnFloes, rides } from './floes';
 import { warm } from './guards';
+import { castOnWater } from './wade';
 import { addChill, douse, drench, tryFreeze } from './hit';
 import { BTN, type PlayerInput } from './input';
 import type { Mode } from './mode';
@@ -209,6 +210,7 @@ export function coreWakes(w: World, els: Uint8Array, k: number, off: (x: number,
 
 /** A cast that touches the bay without laying a floor (a ring, a spray, a burst): what it carries reaches the cells round (x, y) that `inside` holds. */
 export function castOnBay(w: World, counts: Uint8Array, at: number, x: number, y: number, r: number, inside: (px: number, py: number) => boolean, flame = inside, share = 1): void {
+  if (w.terrain.depth.length) castOnWater(w, counts, at, x, y, r, inside);
   if (!w.ice) return;
   const o = iceSite(w), [x0, y0, x1, y1] = o.near;
   if (x + r < x0 || x - r > x1 || y + r < y0 || y - r > y1) return;

@@ -238,6 +238,20 @@ export const SURFACE = {
   meltPuddle: 0.9,
 };
 
+/** Water one can wade (wade.ts): the generated lands' rivers and lakes. */
+export const WADE = {
+  /** u from the shore at which it is at its deepest, and the share of your pace that takes. */
+  deep: 3.5, slow: 0.52,
+  /** u at the foot of a fall where the water churns, and the share of a wader's pace it leaves: how long climbing the fall takes. */
+  foot: 1.5, churn: 0.3,
+  /** s that ice from one rune of Cold lasts on it, more for each further rune, and u round a frozen body that freeze with it. */
+  ice: 16, perRune: 0.4, block: 0.6,
+  /** u from the map's edge within which it carries you out less and less, and at which not at all. */
+  rim: 10, least: 5,
+  /** What wading costs an enemy choosing its way, in u walked for each u waded on top of the walk itself: a bridge near by is worth going round for. */
+  detour: 1.5,
+};
+
 export const STATUS = {
   // Durations lean toward Magicka's (it burns 5 s per stack, chills 10 s); a freeze outlasts its 4 s, so that there is time to use it.
   /**

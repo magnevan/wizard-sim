@@ -194,10 +194,11 @@ export class ProfileSlot extends PanelSlot<ProfilePanel> {
 export class InspectSlot {
   private held = { on: false, sx: 0, sy: 0 };
   private lazy: Lazy<Inspect>;
-  constructor(world: World, camera: ViewCamera) {
+  /** `off`: Alt does something else now (the Flame sword trial). */
+  constructor(world: World, camera: ViewCamera, off: () => boolean) {
     this.lazy = new Lazy(async () => new (await import('./inspect')).Inspect(world, camera, this.held));
     // Alt alone would move focus to the browser's menu on key-up: keep it for the game.
-    addEventListener('keydown', (e) => { if (e.key === 'Alt') { e.preventDefault(); this.held.on = true; this.lazy.load().catch(() => { /* logged */ }); } });
+    addEventListener('keydown', (e) => { if (e.key === 'Alt') { e.preventDefault(); if (off()) return; this.held.on = true; this.lazy.load().catch(() => { /* logged */ }); } });
     addEventListener('keyup', (e) => { if (e.key === 'Alt') { e.preventDefault(); this.held.on = false; } });
     addEventListener('blur', () => { this.held.on = false; });
     addEventListener('pointermove', (e) => { this.held.sx = e.clientX; this.held.sy = e.clientY; });

@@ -37,6 +37,8 @@ export interface BenchFile {
   players: number;
   /** Rune pools in any room (?runes=1). */
   runes?: boolean;
+  /** The Flame sword trial (?sword=1). */
+  sword?: boolean;
   ticks: number;
   /** Tuning overrides in force (sim tuning ids). */
   tuning?: Record<string, number>;
@@ -102,7 +104,7 @@ export class BenchRecorder {
   private tuning = overrides();
   ticks = 0;
 
-  constructor(world: World, private meta: { name: string; room: string; checkpoint?: string; players: number; runes: boolean; build: string; cam?: number }) {
+  constructor(world: World, private meta: { name: string; room: string; checkpoint?: string; players: number; runes: boolean; sword: boolean; build: string; cam?: number }) {
     this.startSnap = packSnap(snapshot(world));
     this.last = hashWorld(world);
   }
@@ -123,7 +125,7 @@ export class BenchRecorder {
   finish(): BenchFile {
     const r = this.rec.finish(), m = this.meta;
     return {
-      kind: 'wizard-sim-bench', v: 1, name: m.name, room: m.room, checkpoint: m.checkpoint, players: m.players, runes: m.runes || undefined,
+      kind: 'wizard-sim-bench', v: 1, name: m.name, room: m.room, checkpoint: m.checkpoint, players: m.players, runes: m.runes || undefined, sword: m.sword || undefined,
       ticks: r.ticks, tuning: Object.keys(this.tuning).length ? this.tuning : undefined, cam: m.cam,
       made: new Date().toISOString(), build: m.build,
       snapshot: this.startSnap, inputs: toB64(r.inputs), seats: r.players, keyframes: this.keyframes, hashes: this.hashes,

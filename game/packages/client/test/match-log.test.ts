@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  BTN, MAX_SEATS, NO_INPUT, applyOverrides, botInput, createWorld, devHeal, hashWorld, loadRoom, newBotMemory, resetTuning, scriptedInput, step, tunables,
+  BTN, EL, MAX_SEATS, NO_INPUT, applyOverrides, botInput, createWorld, devHeal, hashWorld, loadRoom, newBotMemory, resetTuning, scriptedInput, step, tunables,
   type PlayerInput, type World,
 } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
@@ -39,6 +39,21 @@ describe('the match log', () => {
     const r = await replayLeg(f.legs[0]);
     expect(r.wrong).toEqual([]);
     expect(r.compared).toBe(15);
+    expect(hashWorld(r.world)).toBe(hashWorld(w));
+  });
+
+  it('plays a Flame sword trial again with the trial\'s rules', async () => {
+    const w = createWorld(7, 1, { room: 'sanctum' });
+    w.mode = { ...w.mode, swordTrial: true };
+    const log = new MatchLog(w, () => ({ ...place(w, 1), sword: true }));
+    for (let k = 0; k < 180; k++) {
+      const buttons = k > 4 && k < 8 ? BTN.weapon : k > 60 && k % 45 < 2 ? BTN.force : 0;
+      const inputs = [plainInput({ ...NO_INPUT, aimX: 200, buttons, press0: k === 2 ? EL.sigil : 0, press1: k === 2 ? EL.fire : 0 }), NO_INPUT, NO_INPUT, NO_INPUT];
+      log.beforeStep(inputs, false); step(w, inputs); log.afterStep(false);
+    }
+    expect(w.seats.weapon[0]).toBe(EL.fire);
+    const r = await replayLeg(JSON.parse(JSON.stringify(await log.file())).legs[0]);
+    expect(r.wrong).toEqual([]);
     expect(hashWorld(r.world)).toBe(hashWorld(w));
   });
 

@@ -36,6 +36,7 @@ export async function replayLeg(f: LegFile, each: (w: World) => void = () => {},
   const world = createWorld(7, f.players, { room, checkpoint: f.checkpoint, party: f.party });
   world.starts = structuredClone(f.starts);
   if (f.runes) world.mode = withAllRunes(world.mode);
+  if (f.sword) world.mode = { ...world.mode, swordTrial: true };
   const keys = new Map(f.keyframes.map((k) => [k.tick, k]));
   const hashes = new Map(f.hashes), inputs = legInputs(f), wrong: number[] = [];
   let compared = 0, lost = true;

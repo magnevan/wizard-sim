@@ -33,7 +33,7 @@ const MAX_NOTES = 400;
 const MAX_ERRORS = 20;
 
 /** What it takes to build a world of the same layout for a snapshot. */
-export interface Place { room: string; checkpoint?: string; party?: PartyState; players: number; runes: boolean }
+export interface Place { room: string; checkpoint?: string; party?: PartyState; players: number; runes: boolean; /** The Flame sword trial was on (?sword=1). */ sword?: boolean }
 
 /** The match a leg is of, when it was online. `tunes` is live: the match goes on adding to it. */
 export interface Online { match: string; seat: number; tunes: readonly { at: number; map: Record<string, number> }[] }

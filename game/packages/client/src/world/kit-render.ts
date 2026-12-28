@@ -17,7 +17,7 @@ import { modelLoader } from './gltf';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inset, joinRuns, post as railPost, postPoints, railRun, simplify, spans, type RailPt, type RailSeg } from './kit-rail';
-import { fallMesh, setFalls } from './kit-fall';
+import { type FallLine, fallMesh, setFalls } from './kit-fall';
 import { trampleMesh, type TrampleRun } from './kit-trample';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
@@ -1049,6 +1049,8 @@ export function fallLipsOf(instances: Inst[]): number[][] {
   for (const it of instances) if (it.p.startsWith('fall.') && it.pts) for (let i = 0; i + 1 < it.pts.length; i++) out.push([...it.pts[i], ...it.pts[i + 1], it.h]);
   return out;
 }
+/** A scene's falls for the ear (kit-fall.ts fallNear). */
+export const fallLinesOf = (instances: Inst[]): FallLine[] => instances.flatMap((it) => (it.p.startsWith('fall.') && it.pts && it.low != null ? [{ pts: it.pts, drop: yOf(it.h) - yOf(it.low) }] : []));
 /** Whether segment a-b lies along one of these (within a hair), as a floor's outline does along a face it bounds. */
 export function onSegs(list: number[][], ax: number, ay: number, bx: number, by: number): boolean {
   for (const [px, py, qx, qy] of list) {
@@ -3190,7 +3192,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   findBays(data.instances); shadeRadii(data.instances);
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
   FALL_LIPS.push(...fallLipsOf(data.instances)); RIVERS = rivered;
-  setFalls(data.instances.flatMap((it) => (it.p.startsWith('fall.') && it.pts && it.low != null ? [{ pts: it.pts, drop: yOf(it.h) - yOf(it.low) }] : [])));
+  setFalls(fallLinesOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
   setLand(landOf(data.land), data.landTop);
   const painted = RAW[`land-${landName()}`];

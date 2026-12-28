@@ -8,6 +8,8 @@ import { LAND, LandLife } from '../src/audio/land-life';
 import { LandWater } from '../src/audio/land-water';
 import { FALLS, type FallSpot, WaterFalls } from '../src/audio/water-falls';
 import { fallNear, setFalls } from '../src/world/kit-fall';
+import { fallLinesOf } from '../src/world/kit-render';
+import opening from '../src/world/kit-opening.json';
 import { RoadLife } from '../src/audio/road-life';
 import { at, foes, room } from '../../sim/test/trip-walk';
 import { buildGround, underfootAt } from '../src/world/kit-ground';
@@ -218,6 +220,14 @@ describe('waterfalls', () => {
     expect(fallNear(70, 4)).toEqual({ x: 60, z: 0, which: 1, drop: 3 });
     setFalls([]);
     expect(fallNear(4, 3)).toBeNull();
+  });
+  it('the opening has a high one beside the road past the gate, and a low one', () => {
+    setFalls(fallLinesOf(opening.instances as unknown as Parameters<typeof fallLinesOf>[0]));
+    const byRoad = fallNear(403, 299)!, low = fallNear(475, 385)!;
+    expect(Math.hypot(byRoad.x - 403, byRoad.z - 299)).toBeLessThan(FALLS.heard / 2);
+    expect(byRoad.drop).toBeGreaterThan(FALLS.high);
+    expect(low.drop).toBeLessThan(FALLS.high);
+    setFalls([]);
   });
 });
 

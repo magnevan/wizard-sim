@@ -5,7 +5,7 @@ topic: Sound
 ---
 # Waterfalls are heard
 
-**Context.** The opening has two waterfalls, a high one and a low cascade. Both were silent.
+**Context.** The opening has two waterfalls, a high one and a low cascade. Both were silent, as was the court's.
 
 **Decision.**
 - **You hear one before you see it**, and it grows as you walk toward it. It sounds from the nearest spot of its lip, so it moves past you as you walk along it.

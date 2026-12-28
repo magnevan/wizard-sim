@@ -1,11 +1,11 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { cragGeometry, cragWall, loadRocks, looseMat, rockGeometry, rockMat, packing, PACKED, setCountry } from '../src/world/kit-rocks';
+import { cliffMat, cragGeometry, cragWall, loadRocks, looseMat, rockGeometry, rockMat, packing, PACKED, setCountry, turfOver, WOOD_CLIFF } from '../src/world/kit-rocks';
 import { CHALK, chalkSteps, type BankRun } from '../src/world/kit-meadow-bank';
 import { setLand } from '../src/world/land-look';
 
 beforeAll(async () => {
-  await loadRocks('pass', new THREE.Texture()); await loadRocks('chalk', new THREE.Texture()); await loadRocks('river', new THREE.Texture());
+  await loadRocks('pass', new THREE.Texture()); await loadRocks('chalk', new THREE.Texture()); await loadRocks('river', new THREE.Texture()); await loadRocks('wood', new THREE.Texture());
 });
 
 /** The highest rock over each place along a straight on x, a u apart, in front of or behind the line. */
@@ -42,6 +42,17 @@ describe('the pass\'s cliffs of crags', () => {
     g.computeBoundingBox();
     expect(g.boundingBox!.min.y).toBeLessThan(0);
     expect(g.boundingBox!.max.y).toBeGreaterThan(1.5);
+  });
+});
+
+describe('the green country\'s cliffs', () => {
+  afterEach(() => setCountry(false));
+  it('are mossy crags there, and not in a hand-made room or on a land with its own rock', () => {
+    expect(cliffMat()).toBeNull(); expect(turfOver()).toBe(false);
+    setCountry(true);
+    expect(cliffMat()).not.toBeNull(); expect(rockMat()).toBeNull(); expect(turfOver()).toBe(true);
+    for (const y of tops(cragWall([[0, 0], [14, 0]], 5, 0, true, 1.2, undefined, WOOD_CLIFF)!, 0, 14)) expect(y).toBeGreaterThan(2);
+    setLand('pass'); expect(cliffMat()).toBe(rockMat()); expect(turfOver()).toBe(false);
   });
 });
 

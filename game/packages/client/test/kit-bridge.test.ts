@@ -16,13 +16,13 @@ describe('a stone country bridge', () => {
     expect(wetSpans(deck, (x, y) => (wet(x, y) == null ? null : x > 12 ? -3 : -1.5))).toHaveLength(4);
   });
   it('gets whole arches, its foot below the water and out over it', () => {
-    const g = archWall(wetSpans(deck, wet), 0)!, p = g.getAttribute('position'), uv = g.getAttribute('uv'), n = g.getAttribute('normal'), us = new Set<number>();
-    for (let i = 0; i < p.count; i++) { us.add(uv.getX(i)); if (uv.getY(i) === 0) { expect(p.getY(i)).toBeLessThan(-1.5); expect(p.getZ(i) > 5 ? p.getZ(i) - 10 : -p.getZ(i)).toBeCloseTo(ARCH.foot, 5); } }
+    const g = archWall(wetSpans(deck, wet), 0)!, p = g.getAttribute('position'), uv = g.getAttribute('uv'), n = g.getAttribute('normal'), us = new Set<number>(), sill = (i: number) => n.getY(i) === 1;
+    for (let i = 0; i < p.count; i++) { if (sill(i)) { expect(p.getY(i)).toBeCloseTo(-1.5 - ARCH.deep, 5); continue; } us.add(uv.getX(i)); if (uv.getY(i) === 0) { expect(p.getY(i)).toBeLessThan(-1.5); expect(p.getZ(i) > 5 ? p.getZ(i) - 10 : -p.getZ(i)).toBeCloseTo(ARCH.foot, 5); } }
     expect([...us].sort()).toEqual([0, 3]);
     // the triangles face the way their normals say (else the wall is unseen)
     for (let i = 0; i < p.count; i += 3) {
       const e = [1, 2].map((k) => [p.getX(i + k) - p.getX(i), p.getY(i + k) - p.getY(i), p.getZ(i + k) - p.getZ(i)]);
-      expect((e[0][0] * e[1][1] - e[0][1] * e[1][0]) * n.getZ(i)).toBeGreaterThan(0);
+      expect(sill(i) ? e[0][2] * e[1][0] - e[0][0] * e[1][2] : (e[0][0] * e[1][1] - e[0][1] * e[1][0]) * n.getZ(i)).toBeGreaterThan(0);
     }
   });
   it('is a generated road bridge, not the opening\'s cobbles', () => {

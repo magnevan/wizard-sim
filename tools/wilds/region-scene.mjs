@@ -371,7 +371,7 @@ if (wood) for (let k = 0; k < N; k++) if (roadD[k] < 3.7 && walk[k] && 'GR'.incl
 const onRamp = (p) => ramps.some((r) => Math.abs(r.alongX ? p[0] - r.x : p[1] - r.y) < LEN / 2 + 4 && Math.abs(r.alongX ? p[1] - r.y : p[0] - r.x) < 9);
 for (const e of edges) for (let i = 1; i < e.pts.length; i++) { const a = id(...cell(...e.pts[i - 1])), b = id(...cell(...e.pts[i])); if (level[a] !== level[b] && !onRamp(e.pts[i - 1]) && !onRamp(e.pts[i])) throw new Error(`a step across a ${e.track ? 'track' : 'road'} at ${e.pts[i].map(Math.round)}`); if (!walk[b]) throw new Error(`no way along a road at ${e.pts[i].map(Math.round)}`); }
 
-const glyphOf = (k) => `${kind[k]}${level[k]}`, groundOf = (k) => `${'RC'.includes(kind[k]) ? 'G' : masonry.has(k) ? 'M' : kind[k]}${level[k]}`;
+const glyphOf = (k) => `${kind[k]}${level[k]}`, groundOf = (k) => `${'RC'.includes(kind[k]) ? 'G' : kind[k] === 'D' && masonry.has(k) ? 'M' : kind[k]}${level[k]}`;
 let crosses = 0;
 /** The compiler's order of grounds, by height and then by kind (their letters below follow it): at a corner point the two higher of four may not lie across from each other. */
 const rank = (k) => (level[k] + 20) * 100 - (kind[k] === 'W' ? 60 : 0) + 'FTBGSRCD'.indexOf('RC'.includes(kind[k]) ? 'G' : kind[k]);
@@ -382,7 +382,7 @@ for (let again = true, pass = 0; again && pass < 40; pass++) {
     const q = [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)];
     if (!only(q.map(glyphOf)) && !only(q.map(groundOf)) && !saddle(q.map(rank))) continue;
     const n = [0, 1, 2, 3].sort((a, b) => walk[q[a]] - walk[q[b]] || 'DSRCGBTFW'.indexOf(kind[q[b]]) - 'DSRCGBTFW'.indexOf(kind[q[a]]))[0], from = q[(n + 1 + 2 * (pass % 2)) % 4];
-    kind[q[n]] = kind[from]; level[q[n]] = level[from]; walk[q[n]] = walk[from]; again = true; crosses++;
+    kind[q[n]] = kind[from]; level[q[n]] = level[from]; walk[q[n]] = walk[from]; if (masonry.has(from)) masonry.add(q[n]); else masonry.delete(q[n]); again = true; crosses++;
   }
 }
 if (crosses) throw new Error(`${crosses} corners where two grounds only touch`);

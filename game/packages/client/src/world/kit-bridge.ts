@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { landName } from './land-look';
 
-/** Where the waterline lies down the picture; an arch's width to its height as built; how far the wall stands out of the floor's plain side at its top and at its foot (u): it leans, as old bridges do, so the game's camera sees more of it. */
-export const ARCH = { wide: 4, wet: 0.957, out: 0.03, foot: 0.75 };
+/** Where the waterline lies down the picture; an arch's width to its height as built; how far the wall stands out of the floor's plain side at its top and at its foot (u): it leans, as old bridges do, so the game's camera sees more of it; and how far the strip under the water goes and how deep it lies (u). */
+export const ARCH = { wide: 4, wet: 0.957, out: 0.03, foot: 0.75, sill: 3, deep: 1.1 };
 
 /** Is this floor the paving of a stone bridge on a generated land? (tools/wilds/region-scene.mjs names them so) */
 export const isBridge = (f: { id?: string }): boolean => !!f.id?.startsWith('t-stone-bridge') && !landName();
@@ -38,6 +38,10 @@ export function archWall(of: readonly Span[], top: number): THREE.BufferGeometry
     const lean = ARCH.foot - ARCH.out, ex = out[0] * lean, ey = out[1] * lean, slope = Math.hypot(tall, lean);
     const flip = (bx - ax) * out[1] - (by - ay) * out[0] > 0, P = [[ax, top, ay, 0, 1], [ax + ex, foot, ay + ey, 0, 0], [bx + ex, foot, by + ey, n, 0], [bx, top, by, n, 1]];
     for (const k of flip ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { const [x, y, z, u, v] = P[k]; pos.push(x, y, z); nor.push((out[0] * tall) / slope, lean / slope, (out[1] * tall) / slope); uv.push(u, v); }
+    // (under the water a strip of the wall's stone: a bank that comes in aslant leaves a corner open there, down to nothing)
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = ((b[0] - a[0]) / l) * ARCH.sill, uy = ((b[1] - a[1]) / l) * ARCH.sill, ox = out[0] * ARCH.sill, oy = out[1] * ARCH.sill, y = low - ARCH.deep;
+    const Q = [[a[0] - ux, a[1] - uy], [a[0] - ux + ox, a[1] - uy + oy], [b[0] + ux + ox, b[1] + uy + oy], [b[0] + ux, b[1] + uy]];
+    for (const k of flip ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) { pos.push(Q[k][0], y, Q[k][1]); nor.push(0, 1, 0); uv.push(0.02, 0.5); }
   }
   if (!pos.length) return null;
   const g = new THREE.BufferGeometry();

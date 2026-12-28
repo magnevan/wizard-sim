@@ -11,4 +11,6 @@ topic: Content pipeline
 
 **Along the road is an angle.** A byte that counts up the length of a road has to jump back to 0 somewhere, and the filtered map would smear every stone at the jump. So it is stored as the cosine and sine of a turn that comes round each 24 u (`STREET.round`), which blend truly everywhere. How long the pair is says how much is paved, so the stones end without another byte. The pattern repeats each 24 u, and the gaps, patches of mud and wear, which go by the place itself, hide that.
 
+**Asked once for each stone.** How much is paved is worked out at the middle of the stone a cell lies in (`streetStone`), so where the paving breaks up, whole stones go missing instead of being sliced. It fades to nothing 4.5 u from the road, where the bytes across mean nothing any more; before it did, their blend with the empty cells drew thin slivers of stone in the grass.
+
 **Limits.** 24 u has to be a whole number of stones, or a cut one shows at each turn. The stones follow the road that is nearest, so where two roads meet inside a town their courses meet at a seam.

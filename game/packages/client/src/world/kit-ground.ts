@@ -16,7 +16,7 @@ import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landDrifts, landScarps, ringLong, t
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { SETTLED_FEET, SETTLED_LOOKS, settledLand } from './settled';
-import { STREET, YARD_GLSL, streetByte, townStreet, yardMarks } from './yard-ground';
+import { STREET, YARD_GLSL, streetByte, streetStone, townStreet, yardMarks } from './yard-ground';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
@@ -749,15 +749,18 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const far = (k: number, by: number): readonly number[] => { let m = k; while (mid[m + by] && apart(mid[m] as [number, number], mid[k]) < 2) m += by; return mid[m]; }, tips = [[mid[0], far(0, 1)], [mid[mid.length - 1], far(mid.length - 1, -1)]];
     let run = along.get(String(mid[0])) ?? 0;   // (one line's courses go on from the last one's)
     for (let s = 0; s + 1 < mid.length; s++) {
-      const a = mid[s], b = mid[s + 1], long = apart(a, b), ruts = g / 2 + 1.2, reach = lived ? ROAD_FAR : ruts;
+      const a = mid[s], b = mid[s + 1], long = apart(a, b), ruts = g / 2 + 1.2, reach = lived ? ROAD_FAR : ruts, town = paved?.near((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, long / 2 + reach) ?? false;
       const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - reach - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(a[0], b[0]) + reach - x0) / CELL));
       const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(a[1], b[1]) + reach - y0) / CELL));
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const q = j * nx + i, d = segDist(x0 + (i + 0.5) * CELL, y0 + (j + 0.5) * CELL, a, b);
-        if (paved && street && stone && d < dRoad[q]) {
+        if (paved && street && stone && d < dRoad[q]) if (!town || d > STREET.far) { stone[q] = 0; street.fill(128, q * 3, q * 3 + 3); } else {
           const X = x0 + (i + 0.5) * CELL, Y = y0 + (j + 0.5) * CELL, u = ((X - a[0]) * (b[0] - a[0]) + (Y - a[1]) * (b[1] - a[1])) / (long || 1), v = ((X - a[0]) * (b[1] - a[1]) - (Y - a[1]) * (b[0] - a[0])) / (long || 1);
-          const k = Math.min(paved(X, Y), ...stops.map((e) => smooth(0, 10, apart([X, Y], e) + (vnoise(X * 0.4, Y * 0.4 + 9) - 0.5) * 3)));   // (it breaks up before the road's own end)
-          stone[q] = k * (1 - smooth(STREET.half - 0.6, STREET.half + 0.2, d)); streetByte(street, q * 3, run + Math.max(0, Math.min(long, u)), v < 0 ? -d : d, k);
+          // (one answer for each whole stone, or the paving would end in slices of them; none past `far`, where across means nothing)
+          const run0 = run + Math.max(0, Math.min(long, u)), across = v < 0 ? -d : d, [sa, sc] = streetStone(run0, across), dx = (b[0] - a[0]) / (long || 1), dy = (b[1] - a[1]) / (long || 1);
+          const cx = X + (sa - run0) * dx + (sc - across) * dy, cy = Y + (sa - run0) * dy - (sc - across) * dx;
+          const k = Math.min(paved.at(cx, cy), ...stops.map((e) => smooth(0, 10, apart([cx, cy], e) + (vnoise(cx * 0.4, cy * 0.4 + 9) - 0.5) * 3))) * (1 - smooth(STREET.half + 0.5, STREET.far - 0.2, d));
+          stone[q] = k * (1 - smooth(STREET.half - 0.6, STREET.half + 0.2, d)); streetByte(street, q * 3, run0, across, k);
         }
         if (lived) dRoad[q] = Math.min(dRoad[q], d);   // (the road itself: round at its end)
         if (d > ruts) continue;
@@ -774,6 +777,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     }
     along.set(String(mid[mid.length - 1]), run);
   }
+  if (stone) for (let q = 0; q < N; q++) ridge[q] *= 1 - stone[q];   // (no grass strip between a paved street's ruts)
   const fpx = new Uint8Array(N * 4);
   for (let q = 0; q < N; q++) { fpx[q * 4] = Math.round(Math.min(1, FL[q]) * 255); fpx[q * 4 + 1] = Math.round((FI[q] / 7) * 255); fpx[q * 4 + 2] = Math.round(rutIn[q] * 255); fpx[q * 4 + 3] = Math.round((1 - ridge[q]) * 255); }
   // a fight ground (groundArena): how far each of its cells is from the lawn (the dirt map's A, where a lawn has its bare
@@ -801,8 +805,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     if (R[q] > 0 && dBuilt[q] < 20) R[q] *= 1 - (1 - smooth(12, 20, dBuilt[q])) * smooth(2, 3, dRoad.length ? dRoad[q] + (n - 0.5) * 1.6 : 9) * (0.55 + 0.45 * smooth(0.35, 0.5, n));
     if (ridge[q] > 0.02) R[q] *= 1 - 0.9 * ridge[q] * smooth(0.42, 0.6, vnoise(x * 0.13 + 7, y * 0.13 + 3)) * (1 - 0.5 * old!.worn[q] / 255);
   }
-  // (no grass strip between a paved street's ruts: its stones lie in trodden earth)
-  if (stone) for (let q = 0; q < N; q++) if (stone[q] > 0) { ridge[q] *= 1 - stone[q]; R[q] = Math.max(R[q], 0.8 * stone[q]); }
+  // (a paved street's stones lie in trodden earth)
+  if (stone) for (let q = 0; q < N; q++) R[q] = Math.max(R[q], 0.8 * stone[q]);
   // a land that has settled (settled.ts): worn where feet really went and rain ran, so the even rings round things give way to it
   if (old) for (let q = 0; q < N; q++) if (lawn[q] && soil[q] < 0.05) {
     R[q] = Math.max(R[q], old.worn[q] / 255); G[q] = Math.min(1, Math.max(G[q] * (1 - old.worn[q] / 255), old.long[q] / 255));

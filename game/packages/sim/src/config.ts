@@ -23,8 +23,10 @@ export const WELL = { step: 0.25, ease: 1, breath: 2.8, shut: 0.6, burst: 1.4, g
  * the first fights from your own hands, with no healing yet, aren't brutal. `sigil`: the Bindings you start the route
  * with (the rest of the game has CASTING.bindings). `life`: the Life you bring from the infirmary (stop 1), a pool of
  * your own from then on. `water`, `cold`: the same of the Water the dry basin's well gives, and of the harbor's Cold.
+ * `openingQuick`: runes come back this many times as fast as RUNES.regen all through the opening, whose fights are tuned for
+ * it (0.8 a second). why: design/2026-12-28-half-a-rune-a-second
  */
-export const CAMPAIGN = { regen: 0.25, hardy: 2, sigil: 1, life: 1, water: 1, cold: 1, lightning: 1, earth: 1, arcane: 1 } as const;
+export const CAMPAIGN = { regen: 0.25, openingQuick: 1.6, hardy: 2, sigil: 1, life: 1, water: 1, cold: 1, lightning: 1, earth: 1, arcane: 1 } as const;
 
 /**
  * Rune pools, about 4 per element. Regen is one shared budget: `regen` runes a second in total, shared equally among

@@ -343,7 +343,7 @@ const OPENING_MODE: Mode = {
   blocks: shieldStops,
   // a defence's pool is Fire only, filling as fast as the well still gives; your own are the party's
   runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0) : w.party!.pools[id - 1]),
-  regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : undefined),
+  regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : RUNES.regen * CAMPAIGN.openingQuick),
   pools: (w) => (w.battery ? [w.battery] : []),
   onSpawn: (w, i) => { if (w.battery) { w.battery.lane[i] = -1; w.battery.raid[i] = w.battery.post[i] = 0; } },
   checkpoints: [

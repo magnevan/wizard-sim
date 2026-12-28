@@ -63,8 +63,8 @@ export interface Stop {
 /**
  * While any of the dead of his stop stands, what would hurt him hurts the nearest of them. With a round of them beaten he is open for
  * `open` s, or until he is down to that round's share `to` of his health, and then calls the next, who come up out of the ground (a crew
- * that `rises` and follows nobody; the first may follow another). `friends` is how many more come for each friend, `says` what he says once the round is beaten. After the last he has
- * only his own magic. With every wizard past `away` u from him, those of the round who fell get up again every `every` s, so walking off
+ * that `rises` and follows nobody; the first may follow another). `friends` is how many more come for each friend (none in the first, where `more` has them), `says` what he says once the round is beaten. After the last he has
+ * only his own magic. With every wizard past `away` u from him, the round is whole again after `every` s, the last one too, so walking off
  * wins nothing. `health`: times his kind's own. why: design/2026-12-28-the-necromancer-in-three-rounds
  */
 export interface Warded { readonly by: number; readonly open: number; readonly health: number; readonly away: number; readonly every: number; readonly rounds: readonly { readonly crew: number; readonly to: number; readonly friends: number; readonly says: string }[] }
@@ -194,7 +194,7 @@ export const STOPS: readonly Stop[] = [
     id: 'barrow', at: 'barrow', name: 'the necromancer at the stones', offRoad: true,
     crews: [{ sees: 11, rounds: true }, { sees: 9, follows: { crew: 0, secs: 4, heard: true } }, { sees: 9, rises: true, follows: { crew: 1, secs: 4 } }, { sees: 12, rises: true }, { sees: 12, rises: true }],
     warded: { by: 2, open: 6, health: 1.5, away: 26, every: 6, rounds: [
-      { crew: 2, to: 0.8, friends: 2, says: 'Next page. Sir Edric. Sir Osmund. Up you get.' }, { crew: 3, to: 0.6, friends: 1, says: 'Everybody, then. From the top.' }, { crew: 4, to: 0, friends: 2, says: "No. There's always another page." },
+      { crew: 2, to: 0.8, friends: 0, says: 'Next page. Sir Edric. Sir Osmund. Up you get.' }, { crew: 3, to: 0.6, friends: 1, says: 'Everybody, then. From the top.' }, { crew: 4, to: 0, friends: 2, says: "No. There's always another page." },
     ] },
     who: [
       ['barrow-guard-0', ARCH.skeleton, 0], ['barrow-guard-1', ARCH.skeleton, 0],

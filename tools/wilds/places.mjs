@@ -383,13 +383,13 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       if (door !== undefined) put('dress.stone-doorway', ...ring(s, door, R), 2.4, { keep: -1, turn: 'S', name: 'the doorway of the old ring' });
       s.door = door ?? -Math.PI / 2;
       const open = (a, by) => gates.every((g) => Math.cos(a - g) < Math.cos(0.3 + by)) && (door === undefined || Math.cos(a - door) < Math.cos(by));
-      for (const g of gates) for (const q of [-0.3, 0.3]) put('dress.standing-stone', ...ring(s, g + q, R + 0.4), 0.9, { scale: 1.8, turn: facing(g + q + Math.PI), keep: -1, name: 'a stone of the ring, by the way in' });
+      for (const g of gates) for (const q of [-0.3, 0.3]) put('dress.standing-stone', ...ring(s, g + q, R + 0.4), 0.9, { scale: q < 0 ? 1.85 : 1.5, turn: facing(g + q + Math.PI), keep: -1, name: 'a stone of the ring, by the way in' });
       for (let n = 0; n < STONES; n++) { const a = stoneAt(n), up = -Math.sin(a); if (open(a, 0.28)) put('dress.standing-stone', ...ring(s, a, R), 0.9, { scale: up < -0.72 ? 0.7 : (up > 0.85 ? 1.75 : 1.2) + (n % 3) * 0.15, turn: facing(a + Math.PI), keep: -1, name: 'a stone of the old ring' }); }
       // (low stones in a few of the gaps only: the ring is ground to fight over, and a gap that a knight can't pass holds him there)
       for (const n of [1, 6, 8, 12]) { const a = stoneAt(n + 0.5); if (open(a, 0.4)) put(`dress.kerb-${['stub', 'wedge', 'circle'][n % 3]}`, ...ring(s, a, R + 0.8), 0.7, { keep: -1, turn: facing(a + Math.PI) }); }
       put('dress.stone-tomb', s.x, s.y, 1.7, { keep: -1, turn: 'S', name: 'the tomb in the middle' });
       for (const a of [-2.2, -0.94]) put('dress.green-lamp', ...ring(s, a, 7.4), 0.7, { keep: -1, turn: 'S' });
-      for (const a of gates.map((g) => (Math.sin(g + 0.3) < Math.sin(g - 0.3) ? g + 0.3 : g - 0.3))) put('dress.green-lamp', ...ring(s, a, R + 5.4), 0.7, { keep: -1, turn: 'S' }); // (well clear of the stone: a body gets wedged between two things that nearly touch)
+      for (const a of gates.map((g) => (Math.sin(g + 0.44) < Math.sin(g - 0.44) ? g + 0.44 : g - 0.44))) put('dress.green-lamp', ...ring(s, a, R + 5.4), 0.7, { keep: -1, turn: 'S' }); // (well clear of the stone: a body gets wedged between two things that nearly touch)
       trodden([ring(s, 0, 5), ring(s, Math.PI, 5)], 19);
       for (const [a, d] of graves.slice(0, 4)) put('dress.earth-heap-small', ...ring(s, (a + 0.03) * TURN, d + 0.6), 0.6, { scale: 0.6 });
     },

@@ -11,7 +11,7 @@ topic: Enemies
 2. Two dead knights. When they have fallen: "Everybody, then. From the top."
 3. Everybody once more, out of the graves. When they have fallen: "No. There's always another page." There isn't. He has only his own magic left, and stays open.
 
-Each friend adds to every round. Walk away, all of you, and those of the round who fell get up again, one lot every six seconds, so that nothing is won by regenerating out of sight.
+Each friend adds to every round. Walk away, all of you, and after six seconds the round is whole again: those who fell get up, as many as there were, and the wounded mend. That goes for the last round too, even when he already stands alone. What he himself has lost stays lost. So nothing is won by regenerating out of sight.
 
 A blow at him shows as a violet pulse that runs out along the line and into the one who takes it.
 

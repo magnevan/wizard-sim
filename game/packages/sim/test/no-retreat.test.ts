@@ -179,6 +179,26 @@ describe('the necromancer at the stones', () => {
     stand(w, mid.x - 32, mid.y); still(w, 60 * 7, () => { whole(w); stand(w, mid.x - 32, mid.y); });
     expect(dead(w).length).toBeGreaterThan(left);
   });
+  it('is the whole round again once everybody has gone, with friends too: the wounded mend, and the last round comes back', () => {
+    const w = room(4, undefined, 3, 'trip2'), mid = markerOf(w.def, 'barrow')!, all = (x: number, y: number, secs: number): void => still(w, 60 * secs, () => { for (let q = 0; q < 4; q++) { w.bodies.hp[q] = w.bodies.maxHp[q]; w.bodies.x[q] = x + q; w.bodies.y[q] = y; } });
+    all(mid.x - 40, mid.y, 1); all(mid.x, mid.y + 7, 14);
+    for (const secs of [7, 7]) {
+      fell(w); all(mid.x, mid.y + 7, secs); const n = dead(w).length;
+      expect(n).toBeGreaterThan(2);
+      dead(w).slice(1).forEach((i) => { w.bodies.hp[i] = 0; }); w.bodies.hp[dead(w)[0]] = 5; all(mid.x - 34, mid.y, 7);
+      expect(dead(w)).toHaveLength(n); for (const i of dead(w)) expect(w.bodies.hp[i]).toBe(w.bodies.maxHp[i]);
+    }
+    fell(w); all(mid.x, mid.y + 7, 20); expect(dead(w)).toEqual([]);
+    all(mid.x - 34, mid.y, 7); expect(dead(w).length).toBeGreaterThan(8);
+  });
+  it('can not be hurt before the graves open either, and is as strong the second time', () => {
+    const w = room(1, undefined, 3, 'trip2'), mid = markerOf(w.def, 'barrow')!, him = (): number => of(w, 'barrow').find((i) => w.bodies.arch[i] === ARCH.necromancer)!;
+    stand(w, mid.x - 40, mid.y); still(w, 2); stand(w, mid.x, mid.y + 7); still(w, 20, () => whole(w));
+    const hp = w.bodies.maxHp[him()]; fell(w); w.bodies.hp[him()] = -80; still(w, 2, () => whole(w));
+    expect(w.bodies.hp[him()]).toBe(hp);
+    for (let q = 0; q < 3; q++) { stand(w, mid.x, mid.y + 7); still(w, 60, () => whole(w)); w.bodies.hp[0] = -500; still(w, 60 * 12); }
+    expect(w.bodies.maxHp[him()] / hp).toBeGreaterThan(0.7);
+  });
   it('plays on the same from a snapshot', () => {
     const { w } = met(); beaten(w, 2); const s = snapshot(w);
     still(w, 600); const once = hashWorld(w);

@@ -452,29 +452,39 @@ const isWarded = (w: World, i: number): boolean => {
   const k = w.bodies.kind[i] === KIND.enemy ? w.trip!.stop[i] - 1 : -1;
   return wardedAt(w, k) === i && (w.trip!.stops[slot(k, SS.came)] < stopOf(w, k).warded!.rounds.length || w.bodies.kind.some((_, j) => heldUp(w, k, j) && alive(w, j)));
 };
+/** With everybody gone from it, the round of stop k that is on is whole again: those who fell get up, as many as it began with, and those who stand mend. */
+function wholeRound(w: World, k: number): void {
+  const b = w.bodies, n = w.trip!.stops[slot(k, SS.came)] - 1, { crew, friends: each } = stopOf(w, k).warded!.rounds[n], own = comers(w, k, 2, crew).length;
+  bring(w, k, crew);
+  let stand = 0;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (heldUp(w, k, j) && alive(w, j)) { b.hp[j] = b.maxHp[j]; stand++; }
+  swell(w, k, crew, own + (n ? each * Math.max(0, rounds(w, k) - TRIP.base) : comers(w, k).length - 1) - stand, 18);
+}
 /** The dead round the warded one of stop k take his wounds; with a round of them beaten he is open for a while, and calls the next. */
 function tickWarded(w: World, k: number): void {
   const b = w.bodies, i = wardedAt(w, k), st = w.trip!.stops, kept = slot(k, SS.kept), came = slot(k, SS.came), next = slot(k, SS.next);
   if (i < 0) return;
-  const { open, away, every, rounds: all } = stopOf(w, k).warded!, hp = (st[kept] || Math.round(b.maxHp[i] * 16)) / 16;
+  const off = wizardNear(w, b.x[i], b.y[i]);
+  const { open, away, every, rounds: all } = stopOf(w, k).warded!, hp = (st[kept] || Math.round(b.maxHp[i] * 16)) / 16, allOff = off > away && off !== Infinity;
   let by = -1, d = Infinity;
   for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (heldUp(w, k, j) && alive(w, j)) { const e = len(b.x[j] - b.x[i], b.y[j] - b.y[i]); if (e < d) { d = e; by = j; } }
   if (by >= 0) {
     const took = hp - b.hp[i];
     if (took > 0) { b.hp[i] = hp; b.hp[by] -= took; b.lastEl[by] = b.lastEl[i]; b.lastMix[by] = b.lastMix[i]; b.lastHit[by] = w.clock[0]; w.events.push({ tick: w.clock[0], kind: 'hit', who: by, src: i, x: b.x[by], y: b.y[by], amount: took, look: b.lastEl[i], ...(took < 5 && { dot: 1 as const }) }); }
-    const off = wizardNear(w, b.x[i], b.y[i]);
-    if (!st[came] || off <= away || off === Infinity) st[next] = 0;
-    else if (++st[next] >= T(every)) { st[next] = 0; bring(w, k, all[st[came] - 1].crew); }
+    if (!st[came] || !allOff) st[next] = 0;
+    else if (++st[next] >= T(every)) { st[next] = 0; wholeRound(w, k); }
   } else if (st[came] && st[came] < all.length) {
-    const least = b.maxHp[i] * all[st[came] - 1].to;
+    const least = Math.min(hp, b.maxHp[i] * all[st[came] - 1].to); // (it never mends him)
     if (b.hp[i] < least) b.hp[i] = least;
     if (++st[next] >= T(open) || b.hp[i] <= least) {
       const { crew, friends: each } = all[st[came]++];
       st[next] = 0; st[slot(k, SS.up)] |= 1 << crew;
       bring(w, k, crew); swell(w, k, crew, each * Math.max(0, rounds(w, k) - TRIP.base), 18);
     }
-  }
-  if (by < 0 && st[came] === all.length && st[next] < T(open)) st[next]++; // (his last words)
+  } else if (!st[came]) b.hp[i] = Math.max(b.hp[i], hp); // (the graves haven't opened yet: nobody takes it, and he loses nothing)
+  else if (st[next] < T(open)) st[next]++; // (his last words)
+  else if (!allOff) st[next] = T(open);
+  else if (++st[next] >= T(open + every)) { st[next] = 0; wholeRound(w, k); }
   st[kept] = Math.max(1, Math.round(b.hp[i] * 16));
 }
 /** What a warded one says as a round of his dead is beaten, for a screen within `d` u of him. */
@@ -805,7 +815,7 @@ function resetFight(w: World, k: number): void {
     if (k !== TOWN && t.place[i] >= HELPERS.from + HELPERS.called) { b.kind[i] = KIND.none; continue; }
     if (ARCHETYPES[b.arch[i]].calls) b.slamX[i] = 0;
     if ((isShade(w, i) && lampOf(w, i) < 0) || closes(w, k, t.place[i]) || (k !== TOWN && arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {}) === 2)) { b.kind[i] = KIND.none; continue; }
-    if (k !== TOWN && t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k);
+    if (k !== TOWN && t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k) * (k !== TOWN && stopOf(w, k).warded?.by === t.place[i] ? stopOf(w, k).warded!.health : 1);
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;
     const el = k === TOWN ? 0 : placeOf(w, i)?.[4]; if (el && elementOf(w, i) !== el) giveElement(w, i, el); // (one who turned to Fire, left alone, mends again)
   }

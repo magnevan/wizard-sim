@@ -8,7 +8,7 @@ import { dist } from './route.mjs';
 const TURN = 2 * Math.PI;
 
 /** Lays every stop of a road. Returns what to say of it on the console. */
-export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, roadOf, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
+export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, roadOf, dir, roadNear, trackNear = () => Infinity, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
   let fences = 0, fires = 0;
   const fence = (id, pts, name, h = 1.7, style = 'stakes') => { if (pts.length > 1) objects.push({ id: `${id}-${fences++}`, kind: 'fence', name, style, h, pts: pts.map((p) => at(...p)) }); };
   /** What is left of a farmer's dry stone wall, through points of the road's own measure. */
@@ -166,7 +166,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       for (let n = 0; n < 12; n++) { const a = a0 + n * 2.4, d = 8 + (n % 3) * 3.2, p = ring(s, a, d); mark(`stones-grave-${n}`, ...p, 0.8); if (roadNear(...p) > 3.4) put('dress.earth-heap-small', p[0], p[1] - 0.8, 0.6, { keep: -9, scale: 0.6 }); }
       [0.3, 3.4].forEach((a, n) => mark(`stones-knight-${n}`, ...ring(s, a0 + a, 13), 0.9));
       for (const [d, o] of [[5, 6.4], [-6, -6.4]]) put('dress.green-lamp', ...beside(s, d, o), 0.7, { keep: -9, turn: 'S' });
-      kerb(stood, R, ['notched', 'spiral', 'split', 'swept', 'chipped', 'circle', 'wedge'], (piece, x, y, r, more) => put(piece, s.x + x, s.y + y, r, { keep: 2.6, ...more }));
+      kerb(stood, R, ['notched', 'spiral', 'split', 'swept', 'chipped', 'circle', 'wedge'], (piece, x, y, r, more) => { if (trackNear(s.x + x, s.y + y) > 4.4) put(piece, s.x + x, s.y + y, r, { keep: 5.2, ...more }); }); // (half a slab clear of the ruts)
     },
     hold(s) {
       if (Math.abs(s.ux) < 0.85) throw new Error('no road across the screen for the gate');

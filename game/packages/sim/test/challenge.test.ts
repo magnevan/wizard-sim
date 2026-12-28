@@ -87,6 +87,13 @@ describe('the fights to rate', () => {
     expect([challengeNow(w), w.mode.reached!(w), foes(w).length]).toEqual([null, undefined, 0]);
   });
 
+  it('begin when one of them falls to a single blow from afar', () => {
+    const w = fight('two-stones');
+    run(w, 2); expect(challengeNow(w)!.secs).toBe(0);
+    w.bodies.kind[foes(w)[0]] = KIND.none;
+    run(w, 1); expect(challengeNow(w)!.secs).toBeGreaterThan(0);
+  });
+
   it('come at once only where that is the fight', () => {
     const early = CHALLENGES.filter((f) => { const w = fight(f.id); run(w, 3); return challengeNow(w)!.secs > 0; }).map((f) => f.id);
     expect(early).toEqual(CHALLENGES.filter((f) => f.sudden).map((f) => f.id));

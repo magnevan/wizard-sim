@@ -4,7 +4,7 @@
  * asks about it and begins the next (challenge-panel.ts). Its enemies are the same however many play.
  *
  * All of its state is in enc.state: [1] which fight (NONE: none), and a bit from 8 up for each group that has come, [2] ticks since
- * it began (0: nobody has moved yet), [3] ticks since it was over, below 0 when it was lost. [0] stays 1: the downed stay down (sink.ts).
+ * it began (0: its enemies keep their places), [3] ticks since it was over, below 0 when it was lost. [0] stays 1: the downed stay down (sink.ts).
  * why: design/2026-12-28-fights-to-rate
  */
 import { ARCH, standsBy } from './archetypes';
@@ -81,15 +81,16 @@ function setOut(w: World, n: number): void {
   bring(w, 0);
 }
 
-/** Has a wizard been noticed: is one near somebody of the first group, or one of them hurt? */
+/** Has a wizard been noticed: is one near somebody of the first group, or one of them hurt, gone, or casting at him? */
 function noticed(w: World, sees: number): boolean {
   const b = w.bodies;
+  if (left(w) < fightOf(w)!.groups[0].who.filter(([who]) => !standsBy(FOE_ARCH[who])).length) return true;
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (b.kind[i] !== KIND.enemy) continue;
-    if (b.hp[i] < b.maxHp[i]) return true;
+    if (b.hp[i] < b.maxHp[i] || w.magic!.cast[i]) return true;
     for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && !b.downed[s] && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < sees) return true;
   }
-  return left(w) === 0;
+  return false;
 }
 
 function director(w: World): void {

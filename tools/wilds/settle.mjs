@@ -135,6 +135,9 @@ export function settle(kit, name = '') {
   const groups = [];
   for (const s of spots) { const g = groups.find((o) => o.some((p) => Math.hypot(p.x - s.x, p.y - s.y) < 26)); if (g) g.push(s); else groups.push([s]); }
   for (const g of groups) {
+    // (where a footpath leads here, people come by it from where it leaves the road, and tread no second one beside it)
+    const own = ways.filter((w) => /^glade-path-/.test(w.src ?? '') && g.some((s) => Math.hypot(w.pts.at(-1)[0] - s.x, w.pts.at(-1)[1] - s.y) < 9));
+    if (own.length) { for (const w of own) g.push({ x: w.pts[0][0], y: w.pts[0][1], w: 0.9, road: true }); continue; }
     // (the roads that come to somebody's door, not one that only goes by over the meadow, unless there is no other)
     const doors = g.filter((s) => s.w === 1), close = (r) => r.pts.some((p) => doors.some((s) => Math.hypot(p[0] - s.x, p[1] - s.y) < 16)), from = roads.some(close) ? roads.filter(close) : roads;
     const near = from.flatMap((r) => r.pts).map((p) => [Math.min(...g.map((s) => Math.hypot(p[0] - s.x, p[1] - s.y))), p]).filter((p) => p[0] < 40).map((p) => p[1]);

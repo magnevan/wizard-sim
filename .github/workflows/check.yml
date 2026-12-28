@@ -41,7 +41,7 @@ jobs:
         run: python ../tools/kit/big_models.py --against HEAD^1
       - run: node --test ../tools/meshy/guard.test.mjs
       # what stands by a generated road has a reason to
-      - run: node --test ../tools/wilds/roadside.test.mjs
+      - run: node --test ../tools/wilds/roadside.test.mjs ../tools/wilds/ways.test.mjs
       # the decision records and the code's why: pointers to them
       - run: node ../tools/docs-check/decisions.mjs .. --check
       # one set of rules for agents: AGENTS.md only points to the CLAUDE.md files

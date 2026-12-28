@@ -137,7 +137,7 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
   const allOver = (poly, off, step) => { const got = [], x = poly.map((q) => q[0]), y = poly.map((q) => q[1]); for (let s = Math.min(...x); s <= Math.max(...x); s += step) for (let t = Math.min(...y); t <= Math.max(...y); t += step) if (within(poly, [s, t], off)) got.push([s, t]); return got; };
   /** The yards a house could have, the best first: who lives there (each household once before any comes again), in a yard that suits them. */
   const yardsFor = (hw, hd) => {
-    const names = Object.keys(YARDS).map((name) => ({ name, by: (dealt[name] ?? 0) + rnd() * 0.9 })).sort((a, b) => a.by - b.by), got = [];
+    const names = Object.keys(YARDS).filter((name) => !YARDS[name].not?.includes(builders)).map((name) => ({ name, by: (dealt[name] ?? 0) + rnd() * 0.9 })).sort((a, b) => a.by - b.by), got = [];
     for (const { name } of names) for (const q of [rnd(), rnd() * 0.5, 0]) { const [least, most] = YARDS[name].size, corners = outline(rnd, hw, least + (most - least) * q), has = furnish(YARDS[name], corners, hw); if (has) { const poly = shape(corners, hw); got.push({ name, corners, has, poly, over: [...allOver(poly, 0.5, 2), ...fenceLine(corners), ...round(hw, hd)] }); } }
     return got;
   };

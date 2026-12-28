@@ -38,6 +38,7 @@ import { RoadView } from './road';
 import { syncRoadOut } from './road-out';
 import { WestLamps, lampsOut } from './west-lamps';
 import { WayCracks } from './way-cracks';
+import { AnimalsView } from './animals';
 import { WagonsView } from './wagons';
 import { BendLeak } from './bend-leak';
 import { BendLook } from './bend-look';
@@ -111,7 +112,6 @@ import { Spells3D } from './spells3d';
 import { lightsOf, setGrade } from './fx/stage';
 import { Hud3D } from './hud3d';
 import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
-import { msChanges } from '../world/mapsynth';
 import { lastInfusionTakes } from '../audio/recipes';
 import { prof } from '../profiler';
 import { loadLines, loadTiming } from '../load-timing';
@@ -224,6 +224,7 @@ export class View3D implements GameView {
   private villagerThings: VillagerThings | null = null;
   /** The shadow town's lamps on the trip (view3d/town-lamps.ts). */
   private townLamps: TownLamps | null = null;
+  private animals: AnimalsView | null = null;
   private shades: ShadesView | null = null;
   private warDrums: WarDrums | null = null;
   private carried: CarriedView | null = null;
@@ -1039,6 +1040,7 @@ export class View3D implements GameView {
       if (w.folk) (this.villagerGift ??= new VillagerGift(this.scene)).update(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.villagerGift?.hide();
       if (w.folk) (this.villagerThings ??= new VillagerThings(this.scene)).update(w, this.camera.target, ground, (i, bones) => this.bodies.skinAt(i, bones)); else this.villagerThings?.hide();
       if (onRoad) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
+      if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.animals ??= new AnimalsView(this.scene)).sync(w, this.kit.data, dt, this.camera.target, ground); else this.animals?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
       if (onRoad || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       if (sledgeNow(w)) (this.carried ??= new CarriedView(this.scene)).sync(w, (i) => this.drawnAt(w, i, alpha), ground); else this.carried?.hide();
@@ -1116,13 +1118,10 @@ export class View3D implements GameView {
     }
   }
 
-  /** The ground trial's look the cache was baked with (world/mapsynth.ts). */
-  private msSeen = 0;
   /** Bake what the ground cache lacks round the view: the ground at rest, so no sheen, no tufts leaning, nobody parting the grass. */
   bakeGround(): void {
     if (this.held) return;   // (the first bake waits for the warm-up, which compiles the floors side by side)
     this.ground.enabled = optOn('groundbake');
-    if (this.msSeen !== msChanges) { this.msSeen = msChanges; this.ground.invalidate(); }
     GROUND_U.grTuftWind.value = this.ground.enabled ? 0 : 1;
     const t = this.camera.target;
     this.ground.update(this.renderer, this.scene, t.x, t.z, this.camera.span(), () => {

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AI, ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, WALL, createWorld, loadRoom, spawnEnemy, step, walkOf, type World } from '../src';
+import { AI, ARCH, ARCHETYPES, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, WALL, createWorld, loadRoom, spawnEnemy, step, walkOf, type World } from '../src';
 
 /** The foes room, or the sanctum where nobody hunts, with a wizard in the middle and only these enemies. */
 function field(room: 'foes' | 'sanctum', arch: number, spots: readonly (readonly [number, number])[]): World {
@@ -90,6 +90,29 @@ describe('running from enemies', () => {
     };
     const now = gaps('foes'), old = gaps('sanctum');
     expect([Math.min(...now.near) > HUNT.apart * 0.7, now.covered, Math.max(...old.near) < HUNT.apart * 0.7]).toEqual([true, 1, true]);
+  });
+
+  it('archers run after who is out of their range, side by side', () => {
+    const w = field('foes', ARCH.caster, [[-19, -0.8], [-19.5, 0], [-19, 0.8]]), b = w.bodies, at = [0, 1, 2].map((k) => MAX_SEATS + k);
+    const far = (i: number, j: number): number => Math.hypot(b.x[i] - b.x[j], b.y[i] - b.y[j]);
+    let fast = 0;
+    b.x[0] = -14;
+    go(w, 0, 60 * 5, () => { for (const i of at) if (far(i, 0) > ARCHETYPES[ARCH.caster].reach) fast = Math.max(fast, Math.hypot(b.vx[i], b.vy[i])); });
+    expect([fast > 4.5, fast < BODY.walkSpeed, Math.min(far(at[0], at[1]), far(at[1], at[2]), far(at[0], at[2])) > 3]).toEqual([true, true, true]);
+  });
+
+  it('archers walk once they are near', () => {
+    const w = field('foes', ARCH.caster, [[-16, 0]]), b = w.bodies, i = MAX_SEATS, paces: number[] = [];
+    go(w, 0, 60 * 8, () => { const d = Math.hypot(b.x[i], b.y[i]); if (d < 9.2) paces.push(Math.hypot(b.vx[i], b.vy[i])); }, 0);
+    expect([paces.length > 60, Math.max(...paces) > 1, Math.max(...paces) < 2.7]).toEqual([true, true, true]);
+  });
+
+  it('two archers who come from different ways are not drawn together', () => {
+    const w = field('foes', ARCH.caster, [[-15, 0], [0, -15]].map(([x, y]) => [x * 0.99 + (y ? -1.5 : 0), y] as const)), b = w.bodies, i = MAX_SEATS;
+    const between = (): number => { const [p, q] = [i, i + 1].map((k) => Math.atan2(b.y[k], b.x[k])); return Math.abs(Math.atan2(Math.sin(p - q), Math.cos(p - q))) / (2 * Math.PI); };
+    const was = between();
+    go(w, 0, 60 * 3, undefined, 0);
+    expect([was < 0.25, between() > was - 0.02]).toEqual([true, true]);
   });
 
   it('archers between two walls keep their distance, where there is no room to stand apart', () => {

@@ -9,7 +9,7 @@ topic: Sim and determinism
 
 **Decision.** `FRIENDLY` in `game/packages/sim/src/config.ts` holds three shares, read through `friendShare` (`friendly.ts`), which gives them for one of the party hitting another and 1 for everybody else, yourself included.
 
-- `damage`: health, and all that is worked out from damage: burning, the wear on a friend's wards and guards, Arcane's disruption.
+- `damage`: health, and all that is worked out from damage: burning, the wear on a friend's wards, guards and devices, Arcane's disruption. A ward or stone armour still meets the hit at its full size, so how much of a shove it stops doesn't change with this knob.
 - `push`: every shove, from Water, Earth, weapon blows and guards.
 - `control`: how fast chill and soak build up, the chance of a stun or a knockdown, how long a javelin pins. What does land lasts as long as ever.
 

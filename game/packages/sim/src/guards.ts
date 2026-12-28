@@ -278,11 +278,11 @@ const move = (w: World, i: number, text: string, x2?: number, y2?: number, look 
   w.events.push({ tick: w.clock[0], kind: 'move', who: i, x: w.bodies.x[i], y: w.bodies.y[i], x2, y2, text, look });
 
 /** The guard soaks `amount`; at 0 it breaks. */
-export function damageGuard(w: World, i: number, amount: number): void {
+export function damageGuard(w: World, i: number, amount: number, wear = 1): void {
   const s = w.seats, g = s.guard[i];
   if (!g) return;
   if (g === GUARD.prism) store(w, i, amount);
-  s.guardHp[i] -= amount * (g === GUARD.spark ? ARMS.sparkBlock : 1);
+  s.guardHp[i] -= amount * (g === GUARD.spark ? ARMS.sparkBlock : 1) * wear;
   if (s.guardHp[i] <= 0) {
     move(w, i, 'guardbreak');
     s.guardCharge[i] = 0;
@@ -421,7 +421,7 @@ export function guardMissile(w: World, i: number, j: number, ux: number, uy: num
   }
   let dmg = payloadDamage(m.els, j, m.scale[j], !!(m.flags[j] & PF.spell));
   if (g === GUARD.ember && m.els[j * N_EL + EL.water - 1]) dmg = Math.max(dmg, ARMS.emberDouseMin) * ARMS.emberWater; // Water douses it
-  damageGuard(w, i, dmg * friendShare(w, src, i).damage);
+  damageGuard(w, i, dmg, friendShare(w, src, i).damage);
   move(w, i, 'block');
   return 1;
 }
@@ -475,7 +475,7 @@ export function guardBeam(w: World, t: number, src: number, els: Uint8Array, at:
     if (r) applyHit(w, src, r, 0, { scale, spell, heal: false, scald: false, freeze: false, source: t, dirX: -dx, dirY: -dy, push: 0 });
     if (w.clock[0] % 6 === 0) move(w, t, 'parry');
   } else {
-    damageGuard(w, t, payloadDamage(els, at, scale, spell) * friendShare(w, src, t).damage);
+    damageGuard(w, t, payloadDamage(els, at, scale, spell), friendShare(w, src, t).damage);
     if (w.clock[0] % 12 === 0) move(w, t, 'block');
   }
   return 0;

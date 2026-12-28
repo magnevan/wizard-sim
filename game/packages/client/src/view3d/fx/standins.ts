@@ -34,7 +34,7 @@ import * as THREE from 'three';
 import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
-  heldPlace, heldQueue, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
+  aimSpot, heldPlace, heldQueue, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
   thornsGone, workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
@@ -326,7 +326,7 @@ export class Standins {
         else solidSegment(B, ax, ay, bx, by, ice, hpK, t - wl.born[k] / 60, k * 311 + wl.born[k], tint, fill);
         continue;
       }
-      if (ty === WALL.rock && w.trip) continue; // (the old gate's doors: view3d/old-gate.ts)
+      if (ty === WALL.rock && (w.trip || (w.mode.indoors && wl.owner[k] === TERRAIN))) continue; // (the old gate's doors and the barrow's: view3d/old-gate.ts, view3d/barrow.ts)
       if (ty === WALL.rock) { B.slab(ax, ay, bx, by, 0.55, h, scale(ROCK_COL, 0.7 + 0.3 * hpK), ROCK_TOP); continue; }
       if (ty === WALL.ice) { B.slab(ax, ay, bx, by, 0.45, h, ICE_COL, ICE_TOP); B.sheet(B.glowBuf, ax, ay, bx, by, h, palOf(EL.ice).light, 0.0, palOf(EL.ice).light, 0.25); continue; }
       if ((ty === WALL.barrier || (ty === WALL.curtain && wl.owner[k] >= 0)) && !this.standin.shield) continue;   // force-field.ts
@@ -652,7 +652,7 @@ export class Standins {
     const held = !!(s.prevButtons[i] & BTN.area), aiming = !held && !!(s.prevButtons[i] & BTN.force);
     if (!held && !aiming) return;
     const [bx, by] = at(i), dd = Math.hypot(s.aimX[i], s.aimY[i]);
-    const [cx, cy] = possessed(w, i) ? w.mode.possession!.target(w, i) : [w.bodies.x[i] + s.aimX[i], w.bodies.y[i] + s.aimY[i]];
+    const [cx, cy] = aimSpot(w, i);
     if (aiming) {
       let spec: SpellSpec;
       try { spec = compile(queueOf(w, i), 'force'); } catch { return; }

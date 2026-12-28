@@ -25,6 +25,7 @@ import { openReach, openers } from './auras';
 import { STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
+import { indoorsClip } from './indoors';
 import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { castTires } from './tired';
@@ -404,9 +405,10 @@ const aimFace = (w: World, i: number) => (possessed(w, i) ? possession(w).face(w
 const forcePlaces = (w: World, i: number) => { if (w.seats.queueLen[i] === 0) return false; const sh = compile(queueOf(w, i), 'force').shape; return sh === 'turret'; };
 
 /** The target point for Place (and Blink, and a turret): the aim point, however far off. why: design/2026-12-23-shield-walls-anywhere */
-function target(w: World, i: number): [number, number] {
+export function target(w: World, i: number): [number, number] {
   if (possessed(w, i)) return possession(w).target(w, i);
-  return [w.bodies.x[i] + w.seats.aimX[i], w.bodies.y[i] + w.seats.aimY[i]];
+  const x = w.bodies.x[i], y = w.bodies.y[i], k = indoorsClip(w, x, y, x + w.seats.aimX[i], y + w.seats.aimY[i]);
+  return [x + w.seats.aimX[i] * k, y + w.seats.aimY[i] * k];
 }
 
 /**

@@ -10,6 +10,7 @@ import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import {
   ARMS, COMBAT, DAMAGE, GEAR, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
   WALL, chillSlowOf, compile, chargeSec, closePower, elementName, formCurve, grown, imbueReach, palmReach, placeReach, ringReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
+  spreadOver,
 } from '@wizard-sim/sim';
 import type { Demo } from './demo';
 import { costNow, costTag, spellText, type Add } from './help-text';
@@ -252,7 +253,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
       // as the sim's wallHp (structures.ts) and wall lives; a force field has no strength of its own, its caster's Concentration holds it
       const earth = count(spec, 'earth'), ice = count(spec, 'ice');
       const hp = spec.wall === WALL.rock ? STRUCT.rockHp + STRUCT.rockHpPerRune * (earth - 1) : spec.wall === WALL.ice ? STRUCT.iceHp + STRUCT.iceHpPerRune * (ice - 1) : 0;
-      if (hp) m.push({ key: 'hp', label: 'Strength', v: hp, unit: ' a piece' });
+      if (hp) m.push({ key: 'hp', label: 'Strength', v: Math.round(hp * (spec.shape === 'ring' ? spreadOver(STRUCT.ringSegs) : 1)), unit: ' a piece' });
       if (spec.wall === WALL.rock) lasts(STRUCT.rockLife + STRUCT.rockLifePerEarth * (earth - 1), 'Stands for');
       if (spec.wall === WALL.ice) lasts(STRUCT.iceLife + STRUCT.iceLifePerRune * Math.max(0, ice - 1), 'Stands for');
       break;
@@ -260,7 +261,7 @@ export function spellNumbers(queue: readonly Element[], cast: Cast, spec: SpellS
     case 'ward': {
       if (count(spec, 'life')) m.push({ key: 'heal', label: 'Heals', v: STRUCT.wardLifeHeal * count(spec, 'life'), unit: '' }, { key: 'life', label: 'Extra health', v: Math.round(100 * STRUCT.wardLife * count(spec, 'life')), unit: '%' });
       if (queue.every((e) => e === 'shield')) { m.push({ key: 'resist', label: 'Blocks', v: Math.round(100 * STRUCT.wardSoftens), unit: '%' }); break; }
-      if (count(spec, 'earth')) { m.push({ key: 'hp', label: 'Strength', v: STRUCT.wardHp + STRUCT.wardHpPerRune * (spec.power - 1), unit: '' }); break; }
+      if (count(spec, 'earth')) { m.push({ key: 'hp', label: 'Strength', v: STRUCT.armourHp + STRUCT.armourHpPerRune * (spec.power - 1), unit: '' }); break; }
       // (no ward answers Arcane: wards.ts answerTo)
       const most = Math.max(0, ...ELS.filter((e) => e !== 'life' && e !== 'shield' && e !== 'arcane').map((e) => count(spec, e)));
       if (most) m.push({ key: 'resist', label: 'Blocks', v: Math.round(100 * (1 - (1 - STRUCT.wardSoftens) / most)), unit: '%' });

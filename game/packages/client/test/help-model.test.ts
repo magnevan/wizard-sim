@@ -86,7 +86,7 @@ describe('help panel model: queue -> rows', () => {
     expect(stats(['water'], 0)).toMatch(/Push: 18 m\/s/);
     expect(scale(['earth'], 0)).toMatch(/^One more Earth: damage ×2.2/);
     expect(scale(['lightning'], 0)).toMatch(/jumps \+1/);
-    expect(scale(['shield', 'earth'], 3)).toMatch(/strength \+40 a piece, stands for \+5 s/); // the lead of a Shield spell is its material
+    expect(scale(['shield', 'earth'], 3)).toMatch(/strength \+30 a piece, stands for \+3 s/); // the lead of a Shield spell is its material
     expect(scale(['sigil', 'fire'], 4)).toBe('One more Fire: damage ×2.2, radius +1 m.'); // a fire aura reaches further
     expect(scale(['lightning', 'lightning', 'lightning', 'lightning'], 2)).toMatch(/^4 is the most Lightning you can hold/);   // Cold and Water hold 5 since the Shard stream (five Ice fit)
     expect(scale(['fire', 'fire', 'fire', 'fire', 'fire'], 0)).toBe('Your queue is full. 5 runes is the most.');

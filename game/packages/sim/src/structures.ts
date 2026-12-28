@@ -28,6 +28,7 @@ import { hit, hitOpts, payloadOf, spellPayload, stored } from './payload';
 import { len } from './geom';
 import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFreeze, onlyEarth } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { friendShare } from './friendly';
 import { raiseAtRing } from './court-ring';
 import { isTear, passesTear } from './enemy-magic';
 import { indoorsClip, walledOff } from './indoors';
@@ -654,7 +655,7 @@ export function tickStructures(w: World): void {
         : stored(v.els, k, PF.arm | (life ? PF.heal : 0), water ? 1 : 0, earth ? EL.earth : water ? EL.water : EL.shield);
       setHitKind(HIT_KIND.wave);
       hit(w, i, p, hitOpts(p, v.owner[k], v.scale[k], v.dx[k], v.dy[k]));
-      if (onlyShield || water) addKnock(w, i, v.dx[k], v.dy[k], onlyShield ? STRUCT.shove : 4);
+      if (onlyShield || water) addKnock(w, i, v.dx[k], v.dy[k], (onlyShield ? STRUCT.shove : 4) * friendShare(w, v.owner[k], i).push);
     }
     // The Shove wave sweeps shots away.
     if (onlyShield) {
@@ -776,7 +777,7 @@ function pulseAura(w: World, i: number, at: number): void {
     }
     if (t === i) continue;
     if (steam && foe) hit(w, t, STEAM, hitOpts(STEAM, i, auraScale(EL.fire, steam), (b.x[t] - b.x[i]) / (d || 1), (b.y[t] - b.y[i]) / (d || 1)));
-    if (harms && fire > steam && (foe || !shapes(w, i))) ignite(w, t, auraScale(EL.fire, fire - steam) * DAMAGE.fire * (1 + STATUS.burnShareFire), i, T(1.5)); // each half second, a Fire hit all as burn
+    if (harms && fire > steam && (foe || !shapes(w, i))) ignite(w, t, auraScale(EL.fire, fire - steam) * DAMAGE.fire * (1 + STATUS.burnShareFire) * friendShare(w, i, t).damage, i, T(1.5)); // each half second, a Fire hit all as burn
     if (foe && cold) {
       addChill(w, t, 2.5 * cold);
       if (!water) tryFreeze(w, t); // Cold on the wet, as in hit.ts; a Mist + Frost aura can't do both

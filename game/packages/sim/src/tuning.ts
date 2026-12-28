@@ -11,7 +11,7 @@
  * What each one does and what changes with it is written in the client (client/src/tune/notes.ts), which loads with the panel.
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, BODY, CAMPAIGN, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIRED } from './config';
+import { ARMS, BODY, CAMPAIGN, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, FRIENDLY, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIRED } from './config';
 import { WAVE_TIMES } from './waves';
 
 export interface Tunable {
@@ -80,6 +80,7 @@ table('charge', 'Cast rhythm', T(CHARGE));
 table('damage', 'Damage & healing', T(DAMAGE));
 table('gear', 'Damage & healing', T(GEAR));
 table('combat', 'Damage & healing', T(COMBAT));
+table('friendly', 'Friendly fire', T(FRIENDLY), undefined, [0, 2, 0.05]);
 table('status', 'Statuses', T(STATUS));
 table('shapes', 'Spell shapes', T(SHAPES));
 table('casting', 'Concentration & Bindings', T(CASTING));

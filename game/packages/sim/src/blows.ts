@@ -9,6 +9,7 @@ import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { RES, taken } from './guards';
 import { disruptSeat } from './held';
+import { friendShare } from './friendly';
 import { castOnFloes } from './floes';
 import { castOnCore } from './ice';
 import { passesTear } from './enemy-magic';
@@ -85,25 +86,29 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
       continue;
     }
     // stone armour meets the elements and the physical damage as one blow, so it wears one slab (STRUCT.slabs)
+    const ff = friendShare(w, src, i);
     const blow: { dmg: number; met: boolean; stopped?: boolean; past?: number } = { dmg: strikes ? physical(i) : 0, met: false };
     let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, power, ux, uy), blow }, false) : 0;
     // A weapon with Arcane in it disrupts a little with every blow, on top of its payload's own (DISRUPT.blow). why: code/2026-12-21-arcane-gear
     // spell shaping spares allies here as it does in hit()
     const spared = src < MAX_SEATS && shapes(w, src) && b.team[i] === b.team[src];
     const arcane = o.p && strikes && i < MAX_SEATS && !spared ? disruptShare(o.p.counts, o.p.at) : 0;
-    const own = strikes && !blow.met ? openPrice(w, i, physical(i)) : 0; // asked first: the disruption may end the Opening
-    if (arcane > 0) disruptSeat(w, i, blow.dmg * arcane * DISRUPT.blow);
+    const own = strikes && !blow.met ? openPrice(w, i, physical(i) * ff.damage) : 0; // asked first: the disruption may end the Opening
+    if (arcane > 0) disruptSeat(w, i, blow.dmg * ff.damage * arcane * DISRUPT.blow);
     let past = blow.past ?? 1; // the share a general ward lets through, of the shove too
     if (strikes && !blow.met) {
-      const whole = slabBlock(w, i, physical(i)), d = softenBlow(w, i, whole); // after the elements
+      const whole = slabBlock(w, i, physical(i), ff.damage), d = softenBlow(w, i, whole, ff.damage); // after the elements
       if (whole > 0) past = d / whole;
       if (d <= 0 && blow.dmg > 0) blow.stopped = true; // only a slab returns 0 for a real blow
-      b.hp[i] -= d + own;
-      if (dealt <= 0) { b.lastEl[i] = o.look || EL.earth; b.lastMix[i] = 0; }
-      b.lastHit[i] = tick; b.lastDX[i] = ux; b.lastDY[i] = uy; b.lastKind[i] = HIT_KIND.melee;
-      dealt += d + own;
+      if (ff.damage > 0) {
+        const lands = d * ff.damage + own;
+        b.hp[i] -= lands;
+        if (dealt <= 0) { b.lastEl[i] = o.look || EL.earth; b.lastMix[i] = 0; }
+        b.lastHit[i] = tick; b.lastDX[i] = ux; b.lastDY[i] = uy; b.lastKind[i] = HIT_KIND.melee;
+        dealt += lands;
+      }
     }
-    if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past);
+    if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past * ff.push);
     if (o.interrupt && dealt > 0 && b.arch[i] === ARCH.swarmer && b.ai[i] === AI.windup) {
       b.ai[i] = AI.cooldown; b.aiT[i] = 0;
     }

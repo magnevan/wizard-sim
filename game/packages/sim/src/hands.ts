@@ -31,6 +31,7 @@ import { spawnMissile } from './missiles';
 import { spawnZone } from './zones';
 import { inCone, len } from './geom';
 import { addKnock, douse, soakOf } from './hit';
+import { friendShare } from './friendly';
 import { grounded, guardRetreat } from './guards';
 import { fullMask, spawnFront } from './structures';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -173,7 +174,7 @@ function dash(w: World, i: number, face: number, k: number): void {
       continue;
     }
     hit(w, j, p, hitOpts(p, i, k, dx, dy)); // impaled: the dash ends on it
-    addKnock(w, j, dx, dy, 6);
+    addKnock(w, j, dx, dy, 6 * friendShare(w, i, j).push);
     stop = Math.max(0, (b.x[j] - x) * dx + (b.y[j] - y) * dy - b.r[j] - b.r[i] - 0.05);
     break;
   }

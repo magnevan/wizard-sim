@@ -7,6 +7,7 @@
  * disrupts less than pure Arcane. The effects are DISRUPT's. Nothing here is stored: `heldMagic` derives the registry from
  * what stands, as the Bindings do. why: code/2026-12-21-disruption
  */
+import { friendShare } from './friendly';
 import { DISPEL, DISRUPT, OPENING, SIPHON, STRUCT, T } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
@@ -159,11 +160,13 @@ export function disruptDevices(w: World, src: number, x: number, y: number, r: n
     if (!dv.type[k] || dv.owner[k] === src) continue;
     const dx = dv.x[k] - x, dy = dv.y[k] - y;
     if (dx * dx + dy * dy > (r + STRUCT.deviceRadius) * (r + STRUCT.deviceRadius)) continue;
+    const met = d * friendShare(w, src, dv.owner[k]).damage;
+    if (met <= 0) continue;
     if (dv.type[k] === DEVICE.turret) {
-      dv.life[k] -= Math.ceil(d);
+      dv.life[k] -= Math.ceil(met);
       if (dv.life[k] <= 0) dv.type[k] = DEVICE.none;
     } else {
-      dv.charges[k] = Math.max(0, dv.charges[k] - Math.max(1, Math.floor(d / DISRUPT.perCharge)));
+      dv.charges[k] = Math.max(0, dv.charges[k] - Math.max(1, Math.floor(met / DISRUPT.perCharge)));
       if (!dv.charges[k]) dv.type[k] = DEVICE.none;
     }
   }

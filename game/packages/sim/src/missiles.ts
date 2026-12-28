@@ -7,6 +7,7 @@ import { EL, N_EL, cancelOpposed } from './elements';
 import { len } from './geom';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { HIT_KIND, addKnock, setHitKind } from './hit';
+import { friendShare } from './friendly';
 import { burstPot } from './jobs';
 import { walledOff } from './indoors';
 import { disruptOf, magicOf, fieldAt, wallAt, wallDamage } from './walls';
@@ -110,7 +111,7 @@ export function tickMissiles(w: World): void {
         m.lastHit[j] = i;
         if (splashes(w, j) && !carriedRunes(w, j)) { m.x[j] = b.x[i]; m.y[j] = b.y[i]; } // a plain rock's splash is even round whoever it struck
         // The spear's javelin pins what it hits and frosts the ground there.
-        if (m.flags[j] & PF.pin) { b.root[i] = Math.max(b.root[i], T(ARMS.pin)); floorDisc(w, m.x[j], m.y[j], ARMS.frostRadius, EL.cold); }
+        if (m.flags[j] & PF.pin) { b.root[i] = Math.max(b.root[i], T(ARMS.pin * friendShare(w, m.owner[j], i).control)); floorDisc(w, m.x[j], m.y[j], ARMS.frostRadius, EL.cold); }
         if (p.mod === 'burst' && !splashes(w, j)) disc(w, p, m.owner[j], m.x[j], m.y[j], SHAPES.burstRadius, 0.4 * m.scale[j], i);
         if (p.mod === 'chain') { const n2 = jumpTarget(w, b.x[i], b.y[i], SHAPES.arcJump, [i, m.owner[j]], 0); if (n2 >= 0) zap(w, i, n2, p, 0.4 * m.scale[j]); }
         if (!m.pierce[j]) dead = true;

@@ -214,6 +214,15 @@ export const COMBAT = {
   formScaling: 1.2,
 };
 
+/**
+ * Friendly fire: the share of each part of a hit that lands on another of the party (friendly.ts), 1 = as on an enemy.
+ * `damage`: health, burning, the wear on their wards and guards, and Arcane's disruption. `push`: every shove. `control`:
+ * the build-up of chill and soak, the chance of a stun or knockdown, and how long a javelin pins. What you do to yourself,
+ * heals, and ground anybody can stand in (fire, ice, puddles, rain) are no part of it.
+ * why: code/2026-12-28-friendly-fire-in-three
+ */
+export const FRIENDLY = { damage: 1, push: 1, control: 1 };
+
 /** How long floor surfaces last, in seconds. */
 export const SURFACE = {
   water: 20, ice: 16, fire: 12,

@@ -4,7 +4,7 @@
  * why: design/2026-12-28-chalk-worn-by-feet
  */
 /** Where a clump may lie, by the cell q of the ground's map. */
-export interface TurfEdge { nx: number; ny: number; /** u */ cell: number; /** unworn grass */ turf: (q: number) => boolean; /** trodden bare */ worn: (q: number) => boolean; /** a stone may lie here */ free: (q: number) => boolean }
+export interface TurfEdge { nx: number; ny: number; /** u */ cell: number; /** unworn grass */ turf: (q: number) => boolean; /** trodden bare */ worn: (q: number) => boolean; /** a stone may lie here: asked of its middle and its four sides */ free: (q: number) => boolean }
 /** One stone: its middle (u from the map's corner), its cell, half its length (u). */
 export interface TurfStone { x: number; y: number; q: number; r: number; flint: boolean; seed: number }
 /** u from one possible clump to the next, how many of those there are, how likely a clump's later stones are flint, half a stone's least and most length (u). */
@@ -29,7 +29,7 @@ export function turfStones({ nx, ny, cell, turf, worn, free }: TurfEdge): TurfSt
     for (let s = 0, turn = h() * 6.28, many = 1 + Math.floor(h() * 3.2); s < many; s++, turn += 1.6 + h() * 1.6) {
       const flint = s > 0 && h() < TURF_STONES.flint, r = (least + (most - least) * h()) * (s ? 0.75 : 1) * (flint ? 0.7 : 1), out = s ? 0.5 + 0.45 * h() : 0;
       const x = x0 + Math.cos(turn) * out, y = y0 + Math.sin(turn) * out * 0.8, q = at(Math.floor(x / cell), Math.floor(y / cell));
-      if (q >= 0 && free(q)) all.push({ x, y, q, r, flint, seed: seed + s * 13.1 });
+      if (q >= 0 && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => { const o = at(Math.floor((x + a) / cell), Math.floor((y + b) / cell)); return o >= 0 && free(o); })) all.push({ x, y, q, r, flint, seed: seed + s * 13.1 });
     }
   }
   return all;

@@ -13,6 +13,6 @@ describe('stones along the turf', () => {
     for (const { x, r } of all) { expect(Math.min(Math.abs(x - 47.5), Math.abs(x - 52.5))).toBeLessThan(2.2); expect(r).toBeLessThanOrEqual(TURF_STONES.half[1]); }
     const dark = all.filter((s) => s.flint).length; expect(dark).toBeGreaterThan(0); expect(dark).toBeLessThan(all.length / 2);
   });
-  it('lie the same each time, and none where nothing may lie', () => { const all = lay(); expect(all).toEqual(lay()); expect(all.some((s) => house(s.q))).toBe(false); });
+  it('lie the same each time, and none where nothing may lie', () => { const all = lay(); expect(all).toEqual(lay()); expect(all.some((s) => s.y < 50 && s.x + s.r > 52.5)).toBe(false); });
   it('lie nowhere without a worn way', () => { expect(turfStones({ nx, ny, cell: 0.5, turf: () => true, worn: () => false, free: () => true })).toEqual([]); });
 });

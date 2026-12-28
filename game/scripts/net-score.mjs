@@ -94,7 +94,9 @@ function telling(file) {
   const { by, total } = JSON.parse(readFileSync(file, 'utf8')), counts = ['friendMoved', 'othersMoved', 'hitsUndone', 'damageUndone'];
   const much = (at) => Object.entries(by[at]).reduce((a, [link, c]) => a + counts.reduce((b, n) => b + c[n] / (total[link].count[n] || 1), 0), 0);
   const top = new Set(Object.keys(by).map((at) => [at, much(at)]).sort((a, b) => b[1] - a[1]).slice(0, Math.ceil(Object.keys(by).length / 5)).map(([at]) => at));
-  return packsIn(files).flatMap((f) => { const p = readPack(f); return p.stretches.flatMap((x, i) => (top.has(`${p.name} ${x.tick}`) ? [[f, i]] : [])); });
+  const work = packsIn(files).flatMap((f) => { const p = readPack(f); return p.stretches.flatMap((x, i) => (top.has(`${p.name} ${x.tick}`) ? [[f, i]] : [])); });
+  if (work.length < top.size) throw new Error(`${file} was scored on other packs: ${top.size - work.length} of its ${top.size} most telling stretches aren't in these`);
+  return work;
 }
 const lands = () => resolve(opt('--lands', join(GAME, 'packages/client/public/lands')));
 const per = (n, minutes, digits = 1) => (n / minutes).toFixed(digits);
@@ -150,6 +152,8 @@ function compare() {
   const read = files.map((f) => JSON.parse(readFileSync(f, 'utf8')));
   if (read.some((r) => Object.values(r.total).some((t) => t.wrongWorlds || t.unfinished))) { console.error('REFUSED: one of these scores was refused'); process.exitCode = 1; return; }
   const [a, b] = read.map((r) => r.by), at = Object.keys(a).filter((k) => b[k]);
+  if (!at.length) { console.error('REFUSED: the two scores have no stretch in common'); process.exitCode = 1; return; }
+  if (read[0].hands !== read[1].hands) console.log(`Old with inputs ${read[0].hands}, new with inputs ${read[1].hands}.`);
   if (at.length !== Object.keys(a).length || at.length !== Object.keys(b).length) console.log(`Only the ${at.length} stretches both have are compared.`);
   let seed = 1;
   const luck = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) / 2 ** 24; };

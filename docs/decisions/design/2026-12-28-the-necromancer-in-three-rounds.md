@@ -13,15 +13,20 @@ topic: Enemies
 
 Each friend adds to every round. Walk away, all of you, and those of the round who fell get up again, one lot every six seconds, so that nothing is won by regenerating out of sight.
 
+A blow at him shows as a violet pulse that runs out along the line and into the one who takes it.
+
+The ring he stands in is about 30 m across (it was 21): one large space that fills the screen from its middle, all six graves inside it, stones with gaps to walk through, the tallest by the doorway in the north and only stumps to the south.
+
 The necromancer in the besieged village is as he was: his calls grow until he falls.
 
-**Why.** The user, on [the story he belongs to](https://claude.ai/artifact/LbihDr1vkZpTeN6aiCodYJ) (chat, 2026-12-28): "We probably want the necromancer to be a big fight, he needs some protection so he can't be taken down very quickly". On the fight in rounds, with his book as what he reads the names from: "Sounds good!" (chat, 2026-12-28). He stands still, so anyone with a long reach could fell him from outside the ring; now his own dead are the shield, and hitting him still does something you can see.
+**Why.** The user, on [the story he belongs to](https://claude.ai/artifact/LbihDr1vkZpTeN6aiCodYJ) (chat, 2026-12-28): "We probably want the necromancer to be a big fight, he needs some protection so he can't be taken down very quickly". On the fight in rounds, with his book as what he reads the names from: "Sounds good!" (chat, 2026-12-28). On Astra's painting of the fight, over the old ring: "Except the stone circle probably needs to be larger in the first one" (chat, 2026-12-28); the size and the gaps are ours. The violet pulse comes from that painting. He stands still, so anyone with a long reach could fell him from outside the ring; now his own dead are the shield, and hitting him still does something you can see.
 
 **What it costs.** A wizard who pushes straight at him gets nothing for it while the dead stand. The wound seen running along the line has to teach that, as nothing on screen says it.
 
-**Measured.** Scripted wizards, alone and with one rune of each kind, beat him in about 100 to 200 s when they stayed close, 3 of 4 times each way of playing. Those who kept their distance never did. They aren't players, so this says only that it can be done.
+**Measured.** Scripted wizards, alone and with one rune of each kind, beat him in about two minutes in the larger ring when they stayed close (6 of 6). Those who kept their distance never did. They aren't players, so this says only that it can be done.
 
 **Rejected.**
+- Low kerb stones in the gaps of the larger ring, as the old one had: a dead knight stood behind them for good, and so the round never ended.
 - A plain ward round him: one more thing to break, and it says nothing about who he is.
 - Letting him call without end here too: with his dead as his shield he could never be reached.
 

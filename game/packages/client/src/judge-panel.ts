@@ -14,8 +14,8 @@ const CSS = `
 .jp button { font: inherit; color: #ffe2a0; background: #351a3a; border: 1px solid #c98b3c; border-radius: 7px; cursor: pointer; padding: 4px 10px; }
 .jp button:hover { background: #57295e; }
 .jp .five { display: flex; gap: 7px; justify-content: center; }
-.jp .five button { flex: 1 1 74px; min-width: 0; }
-@media (max-width: 480px) { .jp { padding: 8px 6px; } .jp .five { gap: 4px; } .jp .five button { flex-basis: 56px; padding: 4px 1px; font-size: 13px; } }
+.jp .five button { min-width: 74px; }
+@media (max-width: 480px) { .jp { padding: 8px 6px; } .jp .five { gap: 4px; } .jp .five button { min-width: 56px; padding: 4px 1px; font-size: 13px; } }
 .jp .five i { display: block; font-style: normal; font-weight: 700; font-size: 19px; line-height: 1.2; }
 .jp .past { margin-top: 7px; display: flex; gap: 16px; justify-content: center; }
 .jp .past button { background: none; border: 0; color: #cdb9a0; font-size: 14px; padding: 2px 4px; }

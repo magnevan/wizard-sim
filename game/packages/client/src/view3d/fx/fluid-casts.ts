@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { ARCH, MAX_SEATS, alive, guardUp, workAdd, type World } from '@wizard-sim/sim';
-import { FluidFlame, type Body, type JetIn, type Kind } from './fluid';
+import { FluidFlame, type Body, type Ground, type JetIn, type Kind } from './fluid';
 import { nozzle } from './foe-casts';
 import { thinned, type SprayIn, type SprayKind } from './from-sim';
 import { runesOf, type RingRec } from './ring-shape';
@@ -39,7 +39,7 @@ const KIND_OF: Record<SprayKind, Kind> = { fire: 'fire', cold: 'frost', scald: '
 export interface WaveIn { rec: RingRec; face: number; half: number; ring: boolean; splash?: boolean; wall?: boolean }
 
 /** One caster's casts of one element, the box they burn in, and what to feed it at the next render. `slot`: the seat, or a turret's or goblin's slot (foe-casts.ts). */
-interface Cast { slot: number; apart: boolean; x: number; kind: Kind; flame: FluidFlame | null; spray: JetIn | null; hand: [number, number, number] | null; bodies: Body[]; floor: number; z: number; wave: WaveIn | null; lit: number; last: number }
+interface Cast { slot: number; apart: boolean; x: number; kind: Kind; flame: FluidFlame | null; spray: JetIn | null; aura: Ground | null; hand: [number, number, number] | null; bodies: Body[]; floor: number; z: number; wave: WaveIn | null; lit: number; last: number }
 
 export class FluidCasts {
   private readonly casts = new Map<string, Cast>();
@@ -105,7 +105,7 @@ export class FluidCasts {
   private cast(slot: number, kind: Kind, part = ''): Cast {
     const key = slot + kind + part;
     let s = this.casts.get(key);
-    if (!s) this.casts.set(key, s = { slot, kind, apart: false, flame: null, spray: null, hand: null, bodies: [], floor: 0, x: 0, z: 0, wave: null, lit: -100, last: 0 });
+    if (!s) this.casts.set(key, s = { slot, kind, apart: false, flame: null, spray: null, aura: null, hand: null, bodies: [], floor: 0, x: 0, z: 0, wave: null, lit: -100, last: 0 });
     return s;
   }
 
@@ -115,7 +115,7 @@ export class FluidCasts {
     if (spare) return spare.flame;
     const held = [...this.casts.values()].filter((o) => o.flame);
     if (held.length < BOXES) return this.make();
-    const old = held.filter((o) => !o.spray && !o.wave).sort((a, b) => a.last - b.last)[0] ?? (c.slot < MAX_SEATS ? held.find((o) => o.slot >= MAX_SEATS) : undefined);
+    const old = held.filter((o) => !o.spray && !o.wave && !o.aura).sort((a, b) => a.last - b.last)[0] ?? (c.slot < MAX_SEATS ? held.find((o) => o.slot >= MAX_SEATS) : undefined);
     if (!old) return c.slot < MAX_SEATS ? this.make() : null;
     const f = old.flame!; old.flame = null; f.forget(); return f;
   }
@@ -129,18 +129,20 @@ export class FluidCasts {
   /**
    * Each frame, after the waves: every spray at effect time `t` (s), and who stands in the way. `castAt`: a wizard's hands as drawn.
    */
-  update(w: World, t: number, all: readonly SprayIn[], castAt?: (i: number) => [number, number, number] | null): void {
+  update(w: World, t: number, all: readonly SprayIn[], castAt?: (i: number) => [number, number, number] | null, auras?: ReadonlyMap<number, Ground>): void {
     if (t < this.t - 1) this.reset();   // (another world, or this one begun again)
     this.dt += t < this.t || this.t < 0 ? 0 : t - this.t; this.t = t;
     const b = w.bodies;
-    for (const c of this.casts.values()) c.spray = null;
+    for (const c of this.casts.values()) { c.spray = null; c.aura = null; }
+    // An aura follows the wearer even as the spray's box moves ahead of the hand.
+    if (auras) for (const [seat, source] of auras) this.cast(seat, 'fire', 'aura').aura = source;
     for (const p of all) this.cast(p.seat, KIND_OF[p.kind]).spray = p.fed === undefined ? p : { ...p, ...thinned(p), half: thinned(p).half * LOTUS, reach: Math.min(p.reach, thinned(p).range) };
     for (const s of this.casts.values()) {
-      if (!s.spray && !s.wave) { if (!s.flame) continue; if (!s.flame.busy) { this.release(s); continue; } } else s.last = t;
+      if (!s.spray && !s.wave && !s.aura) { if (!s.flame) continue; if (!s.flame.busy) { this.release(s); continue; } } else s.last = t;
       const i = s.slot, wizard = i < MAX_SEATS;
-      if (s.apart) { /* it stays where it went off */ } else if (wizard) { s.x = b.x[i]; s.z = b.y[i]; } else if (s.spray) { s.x = s.spray.x; s.z = s.spray.z; }
+      if (s.aura) { s.x = s.aura.x; s.z = s.aura.z; } else if (s.apart) { /* it stays where it went off */ } else if (wizard) { s.x = b.x[i]; s.z = b.y[i]; } else if (s.spray) { s.x = s.spray.x; s.z = s.spray.z; }
       const { x, z } = s;
-      s.hand = s.apart ? null : wizard ? castAt?.(i) ?? null : s.spray ? nozzle(w, i, t, this.heightAt) : null; s.floor = this.heightAt(x, z); s.bodies.length = 0;
+      s.hand = s.apart || s.aura ? null : wizard ? castAt?.(i) ?? null : s.spray ? nozzle(w, i, t, this.heightAt) : null; s.floor = this.heightAt(x, z); s.bodies.length = 0;
       workAdd('fluid cast bodies', b.kind.length);
       for (let j = 0; j < b.kind.length; j++) {
         if ((j === i && !s.apart) || !alive(w, j) || Math.abs(b.x[j] - x) >= NEAR || Math.abs(b.y[j] - z) >= NEAR) continue;
@@ -166,7 +168,9 @@ export class FluidCasts {
     const dt = Math.min(MOST, this.dt); this.dt = 0;
     for (const s of this.casts.values()) {
       if (rehearsal && this.toRehearse[s.kind === 'water' ? 'water' : 'air'] <= 0) { s.wave = null; continue; }
-      if (!s.flame && (s.wave || s.spray)) s.flame = this.box(s);
+      if (!s.flame && (s.wave || s.spray || s.aura)) {
+        s.flame = this.box(s);
+      }
       if (!s.wave || !s.flame) continue;
       const { rec: { r: reach, x, y, hot, line }, rec, face, half, ring } = s.wave;
       if (line) { s.flame.start(r, { x: line.x, z: line.y, r: line.len, face: line.face, half: 0.05, n: hot ?? 1, line: { wide: LINE, time: line.time } }); continue; }
@@ -176,14 +180,14 @@ export class FluidCasts {
     // each is laid over the frame whole, so the ones further from the camera (north) go first
     lit.sort((p, q) => p.z - q.z).forEach((s, k) => { s.flame!.layer = 3 + k * 0.1; });
     // where several burn close together their smoke lies in layers, and would hide the wizards: each makes less
-    const thick = lit.filter((s) => s.spray || s.wave || s.flame!.busy).map((s) => [s.x, s.z]);
+    const thick = lit.filter((s) => s.spray || s.wave || s.aura || s.flame!.busy).map((s) => [s.x, s.z]);
     for (const s of lit) {
       const f = s.flame!, g = f.group;
       f.plain = s.slot >= MAX_SEATS;
       f.haze = Math.max(s.kind === 'fire' ? 0 : THINNEST, 1 / Math.max(1, thick.filter(([x, z]) => Math.hypot(x - s.x, z - s.z) < NEAR / 2).length)); s.wave = null;
       // (nothing moves while the game stands still)
       if (rehearsal && this.toRehearse[s.kind === 'water' ? 'water' : 'air']-- <= 0) { f.forget(); g.removeFromParent(); continue; }
-      if (dt > 0 && (s.spray || f.busy)) f.step(r, dt, s.spray, s.hand, s.bodies, s.floor, s.kind);
+      if (dt > 0 && (s.spray || s.aura || f.busy)) f.step(r, dt, s.spray, s.hand, s.bodies, s.floor, s.kind, s.aura);
       const shown = g.visible && f.busy;
       if (shown && !g.parent) this.scene.add(g); else if (!shown && g.parent) g.removeFromParent();
     }

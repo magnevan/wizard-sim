@@ -126,6 +126,7 @@ export class Standins {
   private readonly blink = new Blink();
   private readonly sigil = new Sigil();
   private readonly bodySigils = new BodySigils();
+  readonly fireAuras = this.bodySigils.fire;
   readonly orbit = new SigilOrbit();
   private readonly hedges = new Hedges();
   /** The living hedges' plants: they stand in the lit world and cast shadows. */

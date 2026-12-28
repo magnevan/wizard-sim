@@ -670,7 +670,7 @@ export class FluidFlame {
     if (b && (this.blastAge += dt) > run) b = this.blast = null;
     if (KINDS[S.uKind.value] !== kind) { const keepB = b, age = this.blastAge; this.clear(r); this.blast = keepB; this.blastAge = age; S.uKind.value = KINDS.indexOf(kind); }
     const alight = kind === 'fire' && bodies.some((x) => x.burn), seeping = !!ground && (!!ground.at || alight || !!ground.emits?.length), fine = ground?.cell ?? CELL;
-    if (seeping && !spray && !b && this.idle >= 1 && S.uCell.value !== fine) { this.clear(r); S.uCell.value = fine; }
+    if (seeping && !spray && !b && (this.idle >= this.rest || (this.idle >= 1 && S.uCell.value !== fine))) { this.clear(r); S.uCell.value = fine; }
     this.idle = spray || b || seeping ? 0 : this.idle + dt;
     this.group.visible = this.idle < this.rest;
     if (!this.group.visible) { this.placed = false; return; }
@@ -719,6 +719,8 @@ export class FluidFlame {
       S.uShift.value.copy(org).sub(S.uOrg.value).divideScalar(cell).round(); S.uOrg.value.copy(org);
       this.box.copy(org);
     } else if (seeping && ground) {
+      // A pooled box may still carry the last spray's speed and rune count.
+      S.uSpeed.value = 0; S.uHot.value = 0; S.uJet.value = 0;
       const want = new THREE.Vector3(ground.x - size.x / 2, floor, ground.z - size.z / 2);
       if (!this.placed) { this.box.copy(want); S.uOrg.value.copy(want).divideScalar(cell).round().multiplyScalar(cell).setY(floor); this.placed = true; }
       this.box.lerp(want, 1 - Math.exp(-dt * 5));

@@ -84,3 +84,25 @@ test('a buff alone is drawn whole, a mix too, and several kinds on one wizard ea
   expect(auraStrength(w, 0)).toBeGreaterThan(0.95); // one about to end lets the other back up
   fx.dispose();
 });
+
+test('Fire aura stops feeding the fluid when the fire turns to Steam or the buff expires', () => {
+  const { w, fx, draw } = setup();
+  const flames = fx.fireAuras;
+  w.seats.auraEls[EL.fire - 1] = 1;
+  draw();
+  expect(flames.has(0)).toBe(true);
+  const source = flames.get(0)!;
+  expect(source.at!(source.x, source.z)).toBe(0);
+  expect(source.at!(source.x + 2.25, source.z)).toBeGreaterThan(0.7);
+  expect(source.emits?.some((e) => e.hot > 0 && e.v[1] > 0)).toBe(true);
+  w.seats.auraEls[EL.water - 1] = 1;
+  draw();
+  expect(flames.has(0)).toBe(false);
+  w.seats.auraEls[EL.fire - 1] = 2;
+  draw();
+  expect(flames.has(0)).toBe(true);
+  w.seats.aura[0] = 0;
+  draw();
+  expect(flames.has(0)).toBe(false);
+  fx.dispose();
+});

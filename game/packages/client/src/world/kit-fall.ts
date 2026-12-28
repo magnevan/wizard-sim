@@ -116,26 +116,21 @@ function lipOf(pts: number[][], drop: number, river: boolean): Lip[] {
 /** Where rocks stand in a river's fall: on its lip (`s` along it), as wide as `r` u. */
 const sills = (fr: readonly Lip[]): { s: number; r: number }[] => {
   const len = fr[fr.length - 1].s, seed = fr[0].x * 0.53 + fr[0].y * 0.29, out: { s: number; r: number }[] = [];
-  for (let s = 1.6 + 2 * along(seed), n = 0; s < len - 1.4; n++) { const r = 0.55 + 0.75 * along(seed + n * 7.3); out.push({ s, r }); s += 2.6 + 4.6 * along(seed + n * 3.7 + 20); }
+  for (let s = 1.6 + 2 * along(seed), n = 0; s < len - 1.4; n++) { const r = 0.65 + 0.55 * along(seed + n * 7.3); out.push({ s, r }); s += 2.6 + 4.6 * along(seed + n * 3.7 + 20); }
   return out;
 };
-/** The rocks of a river's fall: some on its lip that the water parts round, broken ones under those, and round ones in the foam at its foot. `pts` in u, `top` and `low` in m. */
+/** The rocks of a river's fall: some on its lip that the water parts round, a loose heap at each end, and round ones in the foam at its foot. `pts` in u, `top` and `low` in m. */
 export function fallStones(pts: number[][], top: number, low: number): Scree[] {
   const drop = (top - low) * U_PER_M;
   if (pts.length < 2 || drop < 0.5) return [];
   const fr = lipOf(pts, drop, true), len = fr[fr.length - 1].s, near = (s: number) => fr.reduce((a, q) => (Math.abs(q.s - s) < Math.abs(a.s - s) ? q : a), fr[0]), out: Scree[] = [];
   const put = (s: number, off: number, up: number, r: number, seed: number, aside = 0) => { const f = near(s); out.push({ x: f.x + f.nx * off + f.ny * aside, y: f.y + f.ny * off - f.nx * aside, h: low + up / U_PER_M, r, seed, wet: low }); };
-  sills(fr).forEach(({ s, r }, n) => {
-    const f = near(s), a = along(s * 3.1 + f.x);
-    put(s, f.jut - 0.1, drop - 0.45 * r, r, a);
-    // (down a high fall it drops clear of them)
-    if (drop < 4) for (let k = 1, h = drop - 1.1; h > 0.3 && k < 5; k++, h -= 1.1) put(s + (along(n * 5.1 + k) - 0.5) * 1.6, f.jut + f.reach * Math.sqrt(1 - h / drop) - 0.25, h - 0.3, r * (0.7 + 0.4 * along(n + k * 2.3)), along(n * 9.7 + k));
-  });
-  // where the bank is cut through at its two ends, a loose heap leans against it: broad at the foot, one rock at the brink
-  const big = Math.min(1.7, 0.75 + 0.13 * drop), rows = Math.max(1, Math.round(drop / big));
-  for (const e of [-1, 1]) for (let i = 0; i < rows; i++) for (let j = 0, n = Math.min(3, rows - i); j < n; j++) {
-    const a = along(i * 5.9 + j * 2.7 + e * 3 + fr[0].x), b = along(i * 3.3 + j * 7.1 + fr[0].y), r = big * (0.6 + 0.5 * a), out = 1 - i / rows;
-    put(e < 0 ? 0 : len, 0.3 + (1.3 * j + 1.1 * b) * big * out, ((i + 0.25 * b) / rows) * drop - 0.2 * r, r, a, e * big * (0.25 + 0.7 * b + (j % 2) * 0.7 * out));
+  for (const { s, r } of sills(fr)) { const f = near(s); put(s, f.jut - 0.2 - 0.45 * r, drop - 0.3 * r, r, along(s * 3.1 + f.x)); }
+  // where the bank is cut through at its two ends, a loose heap at the foot and one rock sunk in the brink. Never a pile up a high fall's whole side
+  const up = Math.min(drop, 1.6), big = 0.95;
+  for (const e of [-1, 1]) {
+    for (let n = 0; n < 5; n++) { const a = along(n * 2.7 + e * 3 + fr[0].x), b = along(n * 7.1 + e * 5 + fr[0].y), high = n < 2, r = big * (high ? 0.7 + 0.3 * a : 0.5 + 0.5 * a); put(e < 0 ? 0 : len, high ? 0.3 + 0.4 * b : 1 + 1.3 * b, high ? 0.5 * up - 0.3 * r : -0.2 * r, r, a, e * (high ? 0.1 + 0.9 * n : (n - 3) * 1.3 + 0.8 * b)); }
+    const a = along(fr[0].x + e * 9); put(e < 0 ? 0 : len, -0.2, drop - 0.55 * big, big * (0.75 + 0.25 * a), a, e * 0.7);
   }
   for (let s = 0.4, n = 0; s < len; n++) {
     const f = near(s), a = along(n * 4.7 + f.x), r = 0.28 + 0.75 * a * a;
@@ -179,7 +174,7 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
   // its points are close at the top, where it bends most
   const lift = 0.03, H = drop + 0.15, N = Math.max(14, Math.ceil(Math.sqrt(H) * 6));
   // (past the edge, `jut`, and then down its arc: as shares of both, since they change along the lip)
-  const back = river ? 4 : FALL.back;   // (a river's glides into its own water over a longer way)
+  const back = river ? Math.max(FALL.back, Math.min(4, len * 0.22)) : FALL.back;   // (a river's glides into its own water over a longer way, a small pool's over less of it)
   const prof: number[][] = [[-back, 0, top + lift], [-back * 0.5, 0, top + lift], [0, 0, top + lift]];
   if (river) prof.push([0.5, 0, top + lift], [1, 0, top + lift]);
   const brinkK = prof.length - 1, outAt = (p: number[], j: number, reach: number) => (p[0] < 0 ? p[0] : p[0] * j) + p[1] * reach;
@@ -277,6 +272,9 @@ varying float vPart;`;
         pull = mix(pull, 0.5 * smoothstep(mix(0.74, 0.6, smoothstep(fLip * 0.6, fBrink, y)), 0.86, thread), fRiver);
         pull *= smoothstep(0.15 * fLip, fLip, y) * (1.0 - smoothstep(fBrink + 0.2, crest + 0.3, y));
         c = mix(c, fLine, pull * 0.8);
+        // (white water piles up against a rock on the lip and trails off both its flanks)
+        float flank = smoothstep(0.24, 0.42, vPart + 0.16 * (valueNoise(vec2(x * 3.0, fy * 0.5)) - 0.5)) * smoothstep(fBrink - 1.5, fBrink - 1.0, y + 0.5 * valueNoise(vec2(x * 2.6, t * 0.7)));
+        c = mix(c, fFoam, flank * smoothstep(0.44, 0.56, valueNoise(vec2(x * 5.0, fy * 0.45)) + 0.25 * vPart) * glass * fRiver);
         // the rim: where the water curls over the edge it catches the sky in a bright line that shimmers along it
         float rimY = fBrink + 0.12;
         // (broken into glints that run along it and come and go, never one unbroken line)
@@ -311,7 +309,7 @@ varying float vPart;`;
         float fF = clamp(fresnelDielectric(dot(normal, normalize(vViewPosition)), 1.0, 1.333) * 2.5, 0.0, 1.0);
         totalEmissiveRadiance += diffuseColor.rgb * 0.08 + fSky * fF * 0.35 * (1.0 - fFoamK) + fSky * fRim * 0.35;   // the rim keeps its shine in shade`);
   };
-  mat.customProgramCacheKey = () => 'fall-curtain-8';
+  mat.customProgramCacheKey = () => 'fall-curtain-9';
   const curtain = new THREE.Mesh(geo, mat); curtain.receiveShadow = true; curtain.renderOrder = 1;
   g.add(curtain);
 

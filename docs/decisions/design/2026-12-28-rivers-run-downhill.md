@@ -9,7 +9,7 @@ topic: Visuals and deaths
 
 **Decision.**
 - **A river only ever goes down on its way to the sea.** Its water keeps one height under a bridge and through a lake, and steps down between them in few places, well apart: one fall of 1.5 to 3 m instead of a staircase of small ones. Now and then a bridge or a lake forces a higher one.
-- **A fall looks broken by rock.** Its lip juts out unevenly, rocks stand in it and part the water, loose heaps lean against its two ends, and boulders lie in the foam at its foot.
+- **A fall looks broken by rock.** Its lip juts out unevenly, rocks stand in it with white water breaking round them, a loose heap lies at each end, and boulders lie in the foam at its foot.
 - **The harbor's waves drain by thinning out.** The torn foam stays on the stone and dissolves there, and only slips back a little. It doesn't slide off in one piece.
 
 **Trade-off.** Rivers have fewer falls, so a walk along one passes fewer of them. Some lands that were accepted before are now thrown away because their bridges and lakes would force the water uphill, and the dealer tries the next.

@@ -27,7 +27,7 @@ const sum = (list, k) => list.reduce((a, q) => a + q[k], 0), tell = (f) => `${f.
 for (const q of ways) {
   const [way, many = '1'] = q.split('*'), p = PILOTS[way], films = [];
   for (let k = 0; k < Number(many); k++) {
-    const { world: w } = await replayLeg(log, () => {}, start + (k >> 1) * 20), b = w.bodies;
+    const { world: w } = await replayLeg(log, () => {}, start + k * 20), b = w.bodies;
     // whoever comes near: groups that arrive later, as they did in the real fight, count too
     const mine = new Set(), meet = () => { for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]) < 32) mine.add(i); else if (b.kind[i] !== KIND.enemy || b.hp[i] <= 0) mine.delete(i); }; meet();
     const c = new Camera(w, (_w, i) => mine.has(i), !p.falls), mem = newMem(k % 2 ? -1 : 1); let t = 0;
@@ -35,7 +35,7 @@ for (const q of ways) {
       meet(); const foes = [...mine];
       if (!foes.length && t > 15 * 60) break;
       const i = foes.length ? pilot(w, p, foes, mem) : sim.NO_INPUT, was = b.hp[0]; sim.step(w, [i, ...Array.from({ length: log.seats - 1 }, () => sim.NO_INPUT)]);
-      const lost = Math.max(0, was - b.hp[0]), down = p.falls && fell(w); if (!p.falls) b.hp[0] = b.maxHp[0]; c.tick(w, [i.aimX, i.aimY], lost);
+      const down = p.falls && fell(w); if (down) b.hp[0] = 0; const lost = Math.max(0, was - b.hp[0]); if (!p.falls) b.hp[0] = b.maxHp[0]; c.tick(w, [i.aimX, i.aimY], lost);
       if (down) { if (!c.film.falls.length) c.film.falls.push(c.film.secs); break; }
     }
     films.push(keep(c.ground(w, [...ground.rock, ...ground.propRock]))); console.log(way, k, tell(films[k]));

@@ -17,5 +17,5 @@ it('human', async () => {
   await loadRoom('foes'); const out = `shots/tmp/human-${k}.jsonl`; writeFileSync(out, '');
   let i = 0;
   for (const [name, pack] of REAL) for (const pace of (process.env.PACES ?? '8,60,120,180').split(',').map(Number)) for (const mix of [1, 2, 3]) if (i++ % n === k)
-    appendFileSync(out, `${JSON.stringify({ name, pace, mix, ...many(pack, { ...PILOTS[(process.env.PILOT ?? 'human') as 'human'], pace, mix }, 4, 75) })}\n`);
+    appendFileSync(out, `${JSON.stringify({ name, pace, mix, ...many(pack, { ...PILOTS[(process.env.PILOT ?? 'human') as 'human'], pace, mix }, Number(process.env.N ?? 4), 75) })}\n`);
 }, 900_000);

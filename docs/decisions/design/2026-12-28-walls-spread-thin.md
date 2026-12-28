@@ -37,7 +37,7 @@ A ring with an element in it both hid you and out-killed the attack spell of the
 **Kept.**
 - **Wards on yourself** (three quarters off for a plain one, and what more runes of an element do). The user set both numbers on purpose, and a ward was the mildest of the lot: standing still against eight goblins for 40 s it turned 595 damage into 360.
 - **The goblin shamans' glass**, which used the same number for blows, keeps its old toughness (`HEX.blow`).
-- **Guards**, the shields held as weapons. They weren't measured.
+- **Guards**, the shields held as weapons. They weren't measured here; the Bulwark's turn came the same day ([record](2026-12-28-the-bulwark-protects-when-raised.md)).
 - What rock and ice cost: a Binding and their runes, no Concentration.
 
 **Rejected.**

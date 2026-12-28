@@ -575,7 +575,7 @@ add('arms', {
   surgeKnock: { text: 'Retreat wave knockback (8 = about 1 u).', reach: 'guard:tide', works: 'arms.surgeReach' },
   iceSlidePush: { text: 'Retreat slide speed. Too low and you stop short.', reach: 'guard:rime', works: 'arms.iceSlide arms.runeSize' },
   sparkRadius: { text: 'Radius (u) of the spark a Retreat leaves.', reach: 'guard:spark', works: 'arms.spark' },
-  mixShare: { text: "Share of another element's resistance each of its runes adds. Weaknesses too, except in a Leaf.", reach: 'guard:bulwark guard:ember guard:rime guard:spark guard:tide guard:prism guard:leaf guard:spike', works: 'arms.resStatus' },
+  mixShare: { text: "Share of another guard's carried protection each of its runes adds. Weaknesses too, except in a Leaf.", reach: 'guard:bulwark guard:ember guard:rime guard:spark guard:tide guard:prism guard:leaf guard:spike', works: 'arms.resStatus' },
   coatScale: { text: "Damage and status of a guard's extra elements when you block, parry or shove, × base. Not in a Leaf.", reach: 'guard:bulwark guard:ember guard:rime guard:spark guard:tide guard:prism guard:spike', works: 'damage.fire damage.ice damage.lightning' },
   runeSize: { text: 'Extra guard HP and Retreat distance per extra rune (0.15 = +15%). HP applies from the next guard.', reach: 'guard:bulwark guard:ember guard:rime guard:spark guard:tide guard:prism guard:leaf guard:spike', works: 'arms.hp.bulwark arms.hp.spike arms.hp.ember arms.iceSlide arms.blink' },
   resStatus: { text: "Resistance needed to be immune to an element's status. A guard's own element gives 3.", reach: 'guard:bulwark guard:ember guard:rime guard:spark guard:tide guard:prism guard:leaf guard:spike', works: 'arms.mixShare' },
@@ -598,6 +598,28 @@ add('arms', {
   'hp.prism': { text: 'HP with one rune, worn by blocked shots, beams and sprays.', reach: 'guard:prism', works: 'arms.runeSize', when: 'spawn' },
   'hp.leaf': { text: 'HP with one rune, worn by blocked shots only.', reach: 'guard:leaf', works: 'arms.runeSize', when: 'spawn' },
   'hp.spike': { text: 'HP with one rune, worn by blocked shots and melee.', reach: 'guard:spike', works: 'arms.runeSize', when: 'spawn' },
+});
+
+// ---- What a guard stops while carried (its element mixed into another guard brings a share of it) ----
+add('guardStops', {
+  'bulwark.physical': { text: 'Share of blows, arrows and rocks it stops while carried, raised or not, from any side.', reach: 'guard:bulwark guard:leaf', works: 'arms.mixShare arms.hp.bulwark' },
+  'mirror.physical': { text: 'Share of blows, arrows and rocks it stops while carried, raised or not, from any side.', reach: 'guard:mirror', works: 'structures.wardSoftens' },
+  'ember.fire': { text: 'Share of Fire damage it stops while carried, raised or not, from any side. From 0.75 it also blocks the status.', reach: 'guard:ember guard:tide guard:spark guard:prism guard:bulwark guard:leaf', works: 'arms.mixShare arms.resStatus' },
+  'ember.cold': { text: 'Share of Cold damage it stops while carried, raised or not, from any side.', reach: 'guard:ember guard:tide guard:spark guard:prism guard:bulwark guard:leaf', works: 'arms.mixShare' },
+  'rime.physical': { text: 'Share of blows, arrows and rocks it stops while carried, raised or not, from any side.', reach: 'guard:rime guard:tide guard:spark guard:prism guard:spike guard:bulwark guard:leaf', works: 'arms.mixShare arms.hp.rime' },
+  'rime.fire': { text: 'Share of Fire damage it stops while carried; below 0 you take that much more.', reach: 'guard:rime guard:tide guard:spark guard:prism guard:spike guard:bulwark', works: 'arms.mixShare' },
+  'rime.cold': { text: 'Share of Cold damage it stops while carried, raised or not, from any side. From 0.75 it also blocks the status.', reach: 'guard:rime guard:tide guard:spark guard:prism guard:spike guard:bulwark guard:leaf', works: 'arms.mixShare arms.resStatus' },
+  'spark.physical': { text: 'Share of blows, arrows and rocks it stops while carried; below 0 you take that much more.', reach: 'guard:spark guard:prism guard:spike', works: 'arms.mixShare arms.hp.spark' },
+  'spark.lightning': { text: 'Share of Lightning damage it stops while carried, raised or not, from any side. From 0.75 it also blocks the status.', reach: 'guard:spark guard:prism guard:spike guard:leaf', works: 'arms.mixShare arms.resStatus' },
+  'tide.fire': { text: 'Share of Fire damage it stops while carried, raised or not, from any side.', reach: 'guard:tide guard:ember guard:rime guard:prism guard:spike guard:bulwark guard:leaf', works: 'arms.mixShare' },
+  'tide.cold': { text: 'Share of Cold damage it stops while carried; below 0 you take that much more.', reach: 'guard:tide guard:ember guard:rime guard:prism guard:spike guard:bulwark', works: 'arms.mixShare' },
+  'tide.lightning': { text: 'Share of Lightning damage it stops while carried; below 0 you take that much more.', reach: 'guard:tide guard:ember guard:rime guard:prism guard:spike guard:bulwark', works: 'arms.mixShare' },
+  'prism.arcane': { text: 'Share of Arcane damage it stops while carried, raised or not, from any side.', reach: 'guard:prism guard:spike guard:bulwark', works: 'arms.mixShare' },
+  'leaf.fire': { text: 'Share of Fire damage it stops while carried; below 0 you take that much more.', reach: 'guard:leaf', works: 'arms.mixShare' },
+  'leaf.arcane': { text: 'Share of Arcane damage it stops while carried, raised or not, from any side.', reach: 'guard:leaf', works: 'arms.mixShare' },
+  'spike.physical': { text: 'Share of blows, arrows and rocks it stops while carried, raised or not, from any side.', reach: 'guard:spike guard:bulwark guard:leaf', works: 'arms.mixShare arms.hp.spike' },
+  'spike.fire': { text: 'Share of Fire damage it stops while carried; below 0 you take that much more.', reach: 'guard:spike guard:bulwark', works: 'arms.mixShare' },
+  'spike.cold': { text: 'Share of Cold damage it stops while carried, raised or not, from any side.', reach: 'guard:spike guard:bulwark guard:leaf', works: 'arms.mixShare' },
 });
 
 // ---- Bodies ----

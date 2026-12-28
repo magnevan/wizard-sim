@@ -15,7 +15,7 @@ topic: Spell grammar and elements
 | Fully charged rock, 3 Earth | 3 | 96 % | 92 % | 87 % |
 | Under the minimum | < 0.25 | never | never | never |
 
-Weight is Earth runes × the hit's scale × the share that got through stone armour. A Bulwark in hand halves it (its resistance to blows), so its carrier falls less often. Every one of these was 100 % before. A knockdown still lasts 0.6 s.
+Weight is Earth runes × the hit's scale × the share that got through stone armour. A Bulwark in hand takes a tenth off it (half until [2026-12-28](2026-12-28-the-bulwark-protects-when-raised.md)) (its resistance to blows), so its carrier falls less often. Every one of these was 100 % before. A knockdown still lasts 0.6 s.
 
 **Why.** The user, on [#144](https://github.com/magnevan/wizard-sim/issues/144): "Iirc we made lightning stun probabilistic depending on the enemy. Knockdown could follow a similar model, but maybe with a minimum threshold". Before, a rock that broke a slab and passed 1 damage floored the wearer for the full time.
 

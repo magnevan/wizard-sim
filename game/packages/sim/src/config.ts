@@ -35,8 +35,8 @@ export const RUNES = {
   // Water and Cold hold 5 so a full queue of Ice fits (an Ice is a Water and a Cold)
   // Shield and Sigil are casting styles, not pools (max 0): CASTING gives their Concentration and Bindings.
   max: { water: 5, life: 4, shield: 0, cold: 5, lightning: 4, arcane: 4, sigil: 0, fire: 5, earth: 4, ice: 0, steam: 0 } as Record<Element, number>,
-  /** R: runes per second in total, shared among the seven element pools that aren't full (placeholder: 1.0 over nine pools, scaled to seven so each pool's rate stays about the same). */
-  regen: 0.8,
+  /** R: runes per second in total, shared among the seven element pools that aren't full. why: design/2026-12-28-half-a-rune-a-second */
+  regen: 0.5,
   /** An empty pool (under a whole rune) takes this many shares of R; every other pool that isn't full takes one (world.ts regenRate). */
   emptyShare: 2,
   /** Survive starts weak: this many runes per element (Concentration: that many times CASTING.concPerRune; Bindings: CASTING.surviveBindings). */
@@ -512,7 +512,7 @@ export const WAR_DRUM = { first: 2.5, again: 3, rests: 14, beats: 5, late: 6, of
 
 /** The toll gate as three fights of different lengths (lengths.ts): a test room. why: design/2026-12-28-three-fight-lengths */
 export const LENGTHS = {
-  /** R there: runes per second. The roads have RUNES.regen. */
+  /** R there: runes per second, whatever RUNES.regen is tuned to. */
   regen: 0.5,
   /** The next group comes with this many left of those before, and one more for each friend. */
   few: 3,

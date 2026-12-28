@@ -450,8 +450,8 @@ export const composeFolk = (what: FolkSound, rand: Rand = Math.random): Plan => 
 export const composeBrook = (rand: Rand = Math.random): Plan => held('brook', [`brook-loop-${rand() < 0.5 ? 1 : 2}`, 0.09, 0.97 + 0.06 * rand(), rand()]);
 /** A waterfall: a deep pool under a high one, with the splash at its lip; a small cascade for a low one. */
 export const composeFall = (high: boolean, rand: Rand = Math.random): Plan => high
-  ? held('fall:high', ['fall-loop-2', 0.16, 0.93 + 0.04 * rand(), rand()], ['fall-loop-3', 0.07, 0.97 + 0.06 * rand(), rand()])
-  : held('fall:low', ['fall-loop-1', 0.12, 0.97 + 0.06 * rand(), rand()]);
+  ? held('fall:high', ['fall-loop-2', 0.3, 0.93 + 0.04 * rand(), rand()], ['fall-loop-3', 0.13, 0.97 + 0.06 * rand(), rand()])
+  : held('fall:low', ['fall-loop-1', 0.17, 0.97 + 0.06 * rand(), rand()]);
 export const composeTrapTaken = (rand: Rand = Math.random): Plan => said('trap:taken', ['trap-take', 2, 0.2], rand);
 export const composeCoins = (rand: Rand = Math.random): Plan => said('coins', ['coins', 4, 0.31], rand);
 export const composeBuy = (rand: Rand = Math.random): Plan => said('buy', ['buy', 3, 0.36], rand);

@@ -1,6 +1,6 @@
 /**
- * The field where fights are rated (?room=challenge&at=<fight id>): one fight of challenges/ in each world, begun whole, with the
- * runes, regen and falls of the roads. With no fight named the field is empty, and once one is over nothing more comes: the client
+ * The room where fights are rated (?room=challenge&at=<fight id>): one fight of challenges/ in each world, begun whole, with the
+ * runes, regen and falls of the roads. Each is at one of the PLACES along the first road through the wilds. With no fight named nobody is about, and once one is over nothing more comes: the client
  * asks about it and begins the next (challenge-panel.ts). Its enemies are the same however many play.
  *
  * All of its state is in enc.state: [1] which fight (NONE: none), and a bit from 8 up for each group that has come, [2] ticks since
@@ -10,7 +10,7 @@
 import { ARCH, standsBy } from './archetypes';
 import { clearHands } from './battery';
 import { giveElement } from './casters';
-import { CHALLENGES, type Challenge, type Foe } from './challenges';
+import { CHALLENGES, PLACES, type Challenge, type Foe } from './challenges';
 import { WALL } from './compile';
 import { T } from './config';
 import { EL, elementName, N_EL } from './elements';
@@ -54,20 +54,20 @@ function left(w: World): number {
 
 /** Group k comes, each looking at where the wizards began. */
 function bring(w: World, k: number): void {
-  const f = fightOf(w)!, [sx, sy] = f.start ?? [0, 0];
+  const f = fightOf(w)!, [sx, sy] = f.start ?? [0, 0], [px, py] = PLACES[f.place];
   for (const [who, x, y, el] of f.groups[k].who) {
-    const i = spawnEnemy(w, FOE_ARCH[who], x, y, { face: atan2Turns(sy - y, sx - x) });
+    const i = spawnEnemy(w, FOE_ARCH[who], px + x, py + y, { face: atan2Turns(sy - y, sx - x) });
     if (i >= 0 && el) giveElement(w, i, EL[el]);
   }
 }
 
-/** Sets out fight `n` on the empty field. */
+/** Sets out fight `n` at its place. */
 function setOut(w: World, n: number): void {
-  const b = w.bodies, wl = w.walls, f = CHALLENGES[n], [sx, sy] = f.start ?? [0, 0];
+  const b = w.bodies, wl = w.walls, f = CHALLENGES[n], [px, py] = PLACES[f.place], sx = px + (f.start?.[0] ?? 0), sy = py + (f.start?.[1] ?? 0);
   // (from the last slot down, clear of those the wizards raise)
   f.rocks?.forEach(([x1, y1, x2, y2], r) => {
     const k = MAX_WALLS - 1 - r;
-    wl.type[k] = WALL.rock; wl.owner[k] = TERRAIN; wl.born[k] = w.clock[0]; wl.hp[k] = wl.maxHp[k] = 1; wl.x1[k] = x1; wl.y1[k] = y1; wl.x2[k] = x2; wl.y2[k] = y2;
+    wl.type[k] = WALL.rock; wl.owner[k] = TERRAIN; wl.born[k] = w.clock[0]; wl.hp[k] = wl.maxHp[k] = 1; wl.x1[k] = px + x1; wl.y1[k] = py + y1; wl.x2[k] = px + x2; wl.y2[k] = py + y2;
     wl.els.fill(0, k * N_EL, (k + 1) * N_EL);
   });
   w.enc.state.set([1, n | (1 << CAME), 0, 0]);
@@ -123,7 +123,6 @@ export const CHALLENGE_MODE: Mode = withEnemyMagic({
   id: 'challenge',
   shaping: true,
   hunts: true,
-  navRoom: true,
   state: (w) => { w.wilds = newSinks(); },
   // (the fights are no checkpoints: the start page lists those, and these grow with every round)
   setup: (w, opts) => { const n = CHALLENGES.findIndex((f) => f.id === opts.checkpoint); if (n < 0) w.enc.state.set([1, NONE, 0, 0]); else setOut(w, n); },

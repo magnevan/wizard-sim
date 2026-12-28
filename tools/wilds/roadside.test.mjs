@@ -33,5 +33,6 @@ test("a signpost's arms lie along the road that goes on, its face to the camera"
   assert.equal(armsAlong([way(0), way(180), way(90)]), 0);
   assert.equal(armsAlong([way(60), way(-120), way(150)]), 60);
   assert.equal(armsAlong([way(130), way(-50), way(20)]), 310);
+  assert.equal(armsAlong([way(90), way(-90)]), 60, 'seen edge on it would have no arms');
   assert.equal(armsAlong([way(0), way(90)]), null, 'a corner is no road going on');
 });

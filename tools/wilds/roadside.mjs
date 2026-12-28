@@ -16,12 +16,12 @@ function waysFrom(roads, fork) {
 }
 
 /** The turn (degrees) at which a signpost's two arms, which point to either side of it, lie along the two ways that are nearest to one road going on. Null if even those bend by more than `BEND`. */
-const BEND = 60;
+const BEND = 60, FACE = 60;
 export function armsAlong(ways) {
   let best = null;
   for (const [n, a] of ways.entries()) for (const b of ways.slice(n + 1)) { const x = Math.cos(a) - Math.cos(b), y = Math.sin(a) - Math.sin(b), bend = 180 - (2 * Math.asin(Math.min(1, Math.hypot(x, y) / 2)) * 180) / Math.PI; if (bend <= BEND && (!best || bend < best.bend)) best = { bend, turn: (Math.atan2(y, x) * 180) / Math.PI }; }
-  // (its face stays toward the camera)
-  return best && (Math.round(best.turn > 90 ? best.turn - 180 : best.turn <= -90 ? best.turn + 180 : best.turn) + 360) % 360;
+  // (its face stays toward the camera, and never quite edge on, where the arms can't be seen)
+  return best && (Math.round(Math.max(-FACE, Math.min(FACE, best.turn > 90 ? best.turn - 180 : best.turn <= -90 ? best.turn + 180 : best.turn))) + 360) % 360;
 }
 
 /**

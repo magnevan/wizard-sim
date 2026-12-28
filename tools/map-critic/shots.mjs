@@ -66,7 +66,9 @@ export function wayShots({ room, kit, spots = 30 }) {
   for (const l of paths) { const m = middle(l); if (high.length < 10 && inside(m) && !high.some((o) => dist(o, m) < 34)) { high.push(m); out.push({ scale: 'way', name: `way-${high.length - 1}`, x: m[0], y: m[1], h: heightOf(kit, ...m), k: 16, why: l.src }); } }
   const ends = paths.map((l) => [l.pts[0], l.pts.at(-1)].map((p) => [p, `an end of ${l.src}`])), bends = paths.flatMap((l) => l.pts.filter((_, i) => i % 10 === 8).map((p) => [p, `along ${l.src}`])), tips = roads.flatMap((l) => [[l.pts[0], l], [l.pts.at(-1), l]]);
   const others = (p, l) => roads.filter((o) => o !== l && o.pts.some((q) => dist(p, q) < 5)).length, crossings = tips.filter(([p, l]) => others(p, l) > 1).map(([p]) => [p, 'a crossing']), stops = tips.filter(([p, l]) => !others(p, l)).map(([p, l]) => [p, `${l.src} stops`]);
-  const by = [ends.map((e) => e[0]), ends.map((e) => e[1]), crossings, bends, stops], taken = [];
+  // (the last of a road that leaves the land lies past where the party is taken on: no player sees it stop)
+  const gone = room.markers.filter((m) => m.id.startsWith('onward-')), left = (p) => gone.some((m) => dist([m.x, m.y], p) < 60);
+  const by = [ends.map((e) => e[0]), ends.map((e) => e[1]), crossings, bends, stops.filter(([p]) => !left(p))], taken = [];
   for (let n = 0, idle = 0; taken.length < spots && idle < by.length; n++) {
     const l = by[n % by.length]; let got = false;
     while (!got && l.length) { const [p, why] = l.shift(); if (!inside(p) || taken.some((t) => dist(t, p) < APART)) continue; got = true; out.push({ scale: 'spot', name: `spot-${String(taken.length).padStart(2, '0')}`, x: p[0], y: p[1], h: heightOf(kit, ...p), wizard: [p[0], p[1] + 3.5], why }); taken.push(p); }

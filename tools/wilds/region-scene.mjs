@@ -615,21 +615,25 @@ for (const [what, of] of [['road', edges.filter((e) => !e.track)], ['lane', edge
 const worn = [], trodden = (pts, w, what = 'trodden ground') => worn.push([pts, w, what]);
 // ---- off the roads: a clearing's worth of something to find in every part of the open country
 const glades = [];
-/** A footpath's: u kept free to either side, and the dearest one anybody treads (about u of way). */
-const FOOT = { room: 1, most: 110 };
+/** A footpath's: u it needs to either side, u kept free there of what is laid later, the longest one anybody treads (u), and the dearest walk by which a clearing counts as one the party can get to at all. */
+const FOOT = { room: 1, verge: 1.5, most: 80, reach: 220 };
 for (const { x, y } of clearings) {
   const k = id(...cell(x, y));
   if (glades.length === GLADE.most || !even(x, y, GLADE.r, false, 1.1) || !clear(x, y, GLADE.r)) continue;
   const e = edges[roadE[k]], on = roadD[k] < 1e8 ? e.pts[roadI[k]] : null, d = on ? dist(on, [x, y]) : 0;
   glades.push({ id: 'glade', r: GLADE.r, level: level[k], x, y, on: on ?? [x, y + 20], nx: on ? (x - on[0]) / d : 0, ny: on ? (y - on[1]) / d : -1 });
 }
-// (the way there that whoever found it first has trodden: from the nearest road one can walk from, round whatever stands between. Nothing grows or is set on it later. One too far from any road has none.)
-for (const g of glades) {
+// (the way there that whoever found it first has trodden: from the nearest road one can walk from, round whatever stands between. Nothing grows or is set on it later. One too far from any road has none, and one nobody can get to isn't a clearing.)
+// (it leaves the ways that go on: not where the party came in, nor the last of a road that leaves the land, which would seem to turn into it)
+const trod = grid();
+for (const e of edges) trod.push(...(e.out ? e.pts.slice(0, OUT.off / 2 - 6) : e.a === start ? e.pts.slice(12) : e.pts));
+for (const g of [...glades]) {
   const on = (x, y) => id(...cell(x, y)), sway = Terrain.mulberry(Terrain.hashSeed(`${seed}/path/${Math.round(g.x)}/${Math.round(g.y)}`)), a = sway() * 7, b = sway() * 7;
   const open = (x, y) => { const k = on(x, y); return inner(k) && walk[k] && !'WDM'.includes(kind[k]) && !inSpot(x, y, 2) && !glades.some((o) => o !== g && dist([o.x, o.y], [x, y]) < o.r + 3) && (dist([g.x, g.y], [x, y]) < g.r || clear(x, y, FOOT.room)); };
-  const way = cheapest({ from: [g.x, g.y], most: FOOT.most, done: (x, y) => Math.min(roadNear(x, y), trackNear(x, y)) < 2, enter: (p, q) => (joined(on(...p), on(...q)) ? 0 : Infinity), cost: (x, y) => (open(x, y) ? 1.3 + 0.3 * Math.sin(x * 0.23 + a) + 0.3 * Math.sin(y * 0.19 + b) + (sided[on(x, y)] ? 1 : 0) : Infinity) });
-  g.path = way ? smooth(way.reverse(), 2).filter((p) => dist(p, [g.x, g.y]) > g.r - 1) : [];
-  for (const [x, y] of g.path) if (dist([g.x, g.y], [x, y]) > g.r + FOOT.room) taken.push([x, y, FOOT.room]);
+  const way = cheapest({ from: [g.x, g.y], most: FOOT.reach, done: (x, y) => nearest(trod, x, y) < 2, enter: (p, q) => (joined(on(...p), on(...q)) ? 0 : Infinity), cost: (x, y) => (open(x, y) ? 1.3 + 0.3 * Math.sin(x * 0.23 + a) + 0.3 * Math.sin(y * 0.19 + b) + (sided[on(x, y)] ? 1 : 0) : Infinity) });
+  if (!way) { glades.splice(glades.indexOf(g), 1); continue; }
+  g.path = length(way) < FOOT.most ? smooth(way.reverse(), 2).filter((p) => dist(p, [g.x, g.y]) > g.r - 1) : [];
+  for (const [x, y] of g.path) if (dist([g.x, g.y], [x, y]) > g.r + FOOT.verge) taken.push([x, y, FOOT.verge]);
 }
 glades.sort((a, b) => dist([a.x, a.y], at2(start)) - dist([b.x, b.y], at2(start)));
 // (whose way of building the villages have: dealt from the ones that suit this land)

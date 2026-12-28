@@ -10,13 +10,13 @@ import { cliffStretches } from './kit-cliff';
 interface Rock { pos: number[]; nor: number[]; uv: number[]; idx: number[] }
 /** A pebble is a light block, for the small stones that lie by the thousand; a land without any lays its blocks. */
 export type RockKind = 'ledge' | 'broken' | 'crag' | 'pebble';
-/** Each land's own rock: its shapes and its sheet. Chalk has no ledges; `river` is the green country's, loose stones only. */
-const ROCKS: Record<string, { sets: Partial<Record<RockKind, Rock[]>> & { broken: Rock[] }; mat: THREE.MeshStandardMaterial }> = {};
+/** Each land's own rock: its shapes and its sheet. Chalk has no ledges; `river` is the green country's loose stones and `wood` what its cliffs are made of. */
+const ROCKS: Record<string, { sets: Partial<Record<RockKind, Rock[]>>; mat: THREE.MeshStandardMaterial }> = {};
 const here = () => ROCKS[landName()];
 /** Fetch the shapes, once their picture is in (kit-render.ts loadKitArt). */
-export async function loadRocks(land: 'pass' | 'chalk' | 'river', sheet?: THREE.Texture): Promise<void> {
+export async function loadRocks(land: 'pass' | 'chalk' | 'river' | 'wood', sheet?: THREE.Texture): Promise<void> {
   if (!sheet || ROCKS[land]) return;
-  const { default: sets } = await (land === 'pass' ? import('../../../../content/generated/rocks.json') : land === 'chalk' ? import('../../../../content/generated/rocks-chalk.json') : import('../../../../content/generated/rocks-river.json'));
+  const { default: sets } = await (land === 'pass' ? import('../../../../content/generated/rocks.json') : land === 'chalk' ? import('../../../../content/generated/rocks-chalk.json') : land === 'wood' ? import('../../../../content/generated/rocks-wood.json') : import('../../../../content/generated/rocks-river.json'));
   ROCKS[land] = { sets, mat: inLandRock(new THREE.MeshStandardMaterial({ name: 'rocks', map: sheet, roughness: 0.92, metalness: 0, vertexColors: land === 'river' }), false, false, 'paint') };
 }
 /** The painted rock of the land being drawn; null on one that has none. */
@@ -26,6 +26,11 @@ let country = false;
 /** Whether the scene being built is open country with no rock of its own (kit-render.ts). The stones stay fetched from land to land, and the opening keeps its own. */
 export const setCountry = (on: boolean): void => { country = on; };
 const loose = () => here() ?? (country ? ROCKS.river : undefined);
+/** What its cliffs are made of: the land's own rock, or the green country's mossy crags; null on any other, which keeps the cliff kit's run. */
+const cliffs = () => here() ?? (country ? ROCKS.wood : undefined);
+export const cliffMat = (): THREE.MeshStandardMaterial | null => cliffs()?.mat ?? null;
+/** Whether the turf rolls out over the cliffs' tops here (kit-lip.ts LIP_OVER): the green country's. */
+export const turfOver = (): boolean => !here() && !!cliffs();
 export const looseMat = (): THREE.MeshStandardMaterial | null => loose()?.mat ?? null;
 
 /** A stone's length against its radius, how far it may tip (rad), how much of its height is in the ground (a ledge: deep), how much taller a ledge and a block are made (a river's stone is round and lies low), how much of a ledge's depth is left (it stands in a step, where nobody walks, and not out on the way), and the way broken rock lies (rad, and how far either side): split along one bedding, a hillside's blocks all lean alike. */
@@ -41,7 +46,7 @@ export function rockGeometry(stones: readonly Scree[], kind: RockKind, yOf: (m: 
   const tip = kind === 'ledge' ? 0.05 : LAY.tip;
   const sets = (kind === 'broken' || kind === 'pebble' ? loose() : here())?.sets;
   if (!sets || !stones.length) return null;
-  const all = sets[kind] ?? sets.broken, picks = stones.map((s) => all[Math.floor(hash(s.seed * 57.3, s.x * 0.17 + s.y * 0.31) * all.length)]);
+  const all = sets[kind] ?? sets.broken!, picks = stones.map((s) => all[Math.floor(hash(s.seed * 57.3, s.x * 0.17 + s.y * 0.31) * all.length)]);
   const n = picks.reduce((k, r) => k + r.pos.length / 3, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3).fill(1), idx: number[] = [];
   const m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), at = new THREE.Vector3(), v = new THREE.Vector3(), by = new THREE.Vector3();
   const block = here() ? LAY.block : LAY.round;
@@ -112,12 +117,14 @@ export function cragGeometry(seed: number, w: number, d: number, H: number): THR
 
 /** A cliff of crags: how far a stone is in the ground (u), how much its top goes over the turf's (share of the drop), how tall it is drawn against its shape (the usual, least and most), how much of a stone is clear of the next, how far it may stand out past the face's own front, and how much a stone varies in that (u), how far its back goes in under the turf, and how deep (u), how far it is turned (rad), how high one tier may be (u), and how far a run goes on past a bend, past the face's end (an inset one, beside stairs and ramps, less), and stops short of a deeper face (u). */
 const WALL = { sink: 0.6, top: [0.1, 0.26], tall: [1.15, 0.95, 1.6], step: 0.56, front: [0.15, 0.5], back: 1, under: 0.15, turn: 0.16, tier: 7, bend: 1.2, past: [1.6, 1.2], stop: 0.5 };
+/** The green country's: their tops about as high as the turf that rolls over them (kit-lip.ts LIP_OVER), more of each stone clear of the next, and what is less than `brow` u out held under the turf, or thin shards of it stick up through the grass. */
+export const WOOD_CLIFF = { ...WALL, top: [-0.04, 0.14], step: 0.62, front: [0.25, 0.6], brow: 0.8 };
 /**
  * A cliff face: crags shoulder to shoulder along the line's straights (kit-cliff.ts cliffStretches), each whole and closed, so a bend is one
  * stone beside another and nothing is cut, squeezed or folded. `h`, `low`: its top and foot (u); `face`: how far its front is from the line (u); `lay`: how its stones lie, as WALL says. why: docs/decisions/code/2026-12-27-cliff-in-beds.md
  */
-export function cragWall(pts: number[][], h: number, low: number, inset: boolean, face: number, stop: readonly [boolean, boolean] = [false, false], lay: { top: readonly number[]; tall: readonly number[]; step: number; front: readonly number[] } = WALL): THREE.BufferGeometry | null {
-  const all = here()?.sets.crag;
+export function cragWall(pts: number[][], h: number, low: number, inset: boolean, face: number, stop: readonly [boolean, boolean] = [false, false], lay: { top: readonly number[]; tall: readonly number[]; step: number; front: readonly number[]; brow?: number } = WALL): THREE.BufferGeometry | null {
+  const all = cliffs()?.sets.crag;
   if (!all?.length) return null;
   const tops = all.map((r) => r.pos.reduce((a, v, i) => (i % 3 === 1 ? Math.max(a, v) : a), 0)), deeps = all.map((r) => 2 * r.pos.reduce((a, v, i) => (i % 3 === 2 ? Math.max(a, v) : a), 0));
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], m = new THREE.Matrix4(), way = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
@@ -133,7 +140,7 @@ export function cragWall(pts: number[][], h: number, low: number, inset: boolean
       nm.getNormalMatrix(m);
       const o = pos.length / 3, s = all[k];
       for (const c of s.idx) idx.push(o + c);
-      for (let c = 0; c < s.pos.length; c += 3) { v.fromArray(s.pos, c).applyMatrix4(m); pos.push(v.x, (v.z - a[1]) * dx - (v.x - a[0]) * dy < 0 ? Math.min(v.y, h - WALL.under) : v.y, v.z); v.fromArray(s.nor, c).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); }
+      for (let c = 0; c < s.pos.length; c += 3) { v.fromArray(s.pos, c).applyMatrix4(m); pos.push(v.x, (v.z - a[1]) * dx - (v.x - a[0]) * dy < (lay.brow ?? 0) ? Math.min(v.y, h - WALL.under) : v.y, v.z); v.fromArray(s.nor, c).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); }
       for (const c of s.uv) uv.push(c);
     };
     for (let tier = 0; tier < tiers; tier++) {

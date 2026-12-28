@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cliffLips, lipPlan } from '../src/world/kit-lip';
+import { cliffLips, LIP_OVER, lipPlan } from '../src/world/kit-lip';
 
 const M = 1 / 0.6, L = 200;
 // a lawn L u long at 2 m, its south edge (y = 20) a cliff face running west to east (the drop on its south)
@@ -91,5 +91,16 @@ describe('a cliff lip', () => {
   it('stays within its triangle budget (coarse along the run)', () => {
     const lip = lips(scene());
     expect(lip.tris / (L * 0.6)).toBeLessThan(12);
+  });
+  it('rolls out along the whole edge in the green country, in turf alone, and still stops for a ramp', () => {
+    const over = (extra: object[] = []) => { const p = lipPlan(scene(extra, 'meadow', { inset: 1, low: -2 })); return cliffLips(p.runs, p.ok, p.clear, LIP_OVER).geos.get('0:0')!; };
+    const g = over(), pos = g.getAttribute('position'), nor = g.getAttribute('normal'), slots = new Set<number>();
+    for (let i = 0; i < pos.count; i++) if (pos.getZ(i) - 20 > 0.3) slots.add(Math.floor(pos.getX(i)));
+    expect(slots.size / L).toBeGreaterThan(0.95);
+    expect([...g.getAttribute('aSoil').array].every((v) => v === 0)).toBe(true);
+    for (let i = 0; i < nor.count; i++) expect(nor.getY(i)).toBeGreaterThan(0.9);
+    expect(Math.max(...g.index!.array)).toBeLessThan(pos.count);
+    const held = over([{ p: 'connector.flight', x: 100, y: 20, x2: 106, y2: 20, dx: 0, dy: 1, len: 8, h: 2 }]).getAttribute('position');
+    for (let i = 0; i < held.count; i++) if (held.getX(i) > 100.5 && held.getX(i) < 105.5) expect(held.getZ(i)).toBeLessThan(20.1);
   });
 });

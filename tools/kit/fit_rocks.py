@@ -1,10 +1,11 @@
-"""Makes the loose rocks of the generated lands: python tools/kit/fit_rocks.py <folder of source .glb> [rocks-chalk | rocks-river]
+"""Makes the loose rocks of the generated lands: python tools/kit/fit_rocks.py <folder of source .glb> [rocks-chalk | rocks-river | rocks-wood]
 
 The sources are single rocks cut from Meshy sheets that Astra painted (2026-12-27): ledge-a..d, tilted beds that break out of a hillside (160 to 360
 triangles), and broken-a, b, c and f, blocks fallen from them (80 to 220), and crag-a..d, what stands alone on open ground (about 450). All their pictures go on one sheet, textures/rocks.png, and their shapes into content/generated/rocks.json, which the
 client reads at once (world/kit-rocks.ts): thousands of them lie on a land, so they are laid into a few big meshes and not drawn as pieces of the kit.
 `rocks-chalk` makes the chalk hills' own (textures/rocks-chalk.png, rocks-chalk.json): crag-a..d and the blocks broken-a..f, no ledges.
 `rocks-river` makes the green country's (textures/rocks-river.png, rocks-river.json): only broken-a..f, rounded stones for its shores, and pebble-a..f, the same at 44 triangles, for the thousands at the feet of its earth steps.
+`rocks-wood` makes the green country's cliffs (textures/rocks-wood.png, rocks-wood.json): only crag-a..d, mossy on top.
 A rock is one across its longer side, stands on 0 and is turned as it was painted. why: docs/decisions/code/2026-12-27-painted-rocks.md
 """
 import glob
@@ -22,9 +23,10 @@ import fit_wilds as fw  # noqa: E402
 OUT = os.path.join(fw.OUT, '..', '..')
 WIDE = 1024
 CELL = {'ledge': 512, 'crag': 512, 'broken': 256, 'pebble': 256}      # the picture's side on the sheet, by kind, the larger first
-TONES = {'rocks': (158, 141, 124), 'rocks-chalk': (226, 212, 184), 'rocks-river': (136, 126, 108)}   # each land's stone, its middle colour, for all: sheets painted apart are one mountain
-DIM = {'rocks': {'crag': 0.88}, 'rocks-chalk': {'broken': 0.84}, 'rocks-river': {}}   # and how much darker a kind is: the pass's crags came out pale as chalk, and chalk's blocks whiter than its cliffs
-SOFT = {'rocks-river': 0.35}              # how much is kept of what is lighter than a stone's middle tone: the round pale spots of lichen looked stamped on
+TONES = {'rocks': (158, 141, 124), 'rocks-chalk': (226, 212, 184), 'rocks-river': (136, 126, 108), 'rocks-wood': (108, 106, 93)}   # each land's stone, its middle colour, for all: sheets painted apart are one mountain
+DIM = {'rocks': {'crag': 0.88}, 'rocks-chalk': {'broken': 0.84}, 'rocks-river': {}, 'rocks-wood': {}}   # and how much darker a kind is: the pass's crags came out pale as chalk, and chalk's blocks whiter than its cliffs
+SOFT = {'rocks-river': 0.35, 'rocks-wood': 0.6}              # how much is kept of what is lighter than a stone's middle tone: the round pale spots of lichen looked stamped on
+MOSS = {'rocks-wood': (94, 100, 44)}     # what the moss's middle colour is brought to: Meshy's comes out acid
 CREASE = 38                               # a crag's faces further apart than this (degrees) meet in an edge; smoothed over, its beds looked like dough
 
 
@@ -133,10 +135,12 @@ def main(src, name='rocks'):
         if kind == 'crag': p, n, uv, idx = edged(p, uv, idx)
         im = picture(j, bn)
         px = np.asarray(im.resize((cell, cell), Image.LANCZOS)).astype(float)
-        px *= TONE * DIM[name].get(kind, 1) / np.median(px.reshape(-1, 3)[px.sum(2).ravel() > 90], axis=0)
+        moss = np.clip(((px[..., :2].min(2) - px[..., 2]) / np.maximum(px.max(2), 1) - 0.3) / 0.2, 0, 1)[..., None] if name in MOSS else np.zeros((cell, cell, 1))
+        px *= TONE * DIM[name].get(kind, 1) / np.median(px.reshape(-1, 3)[(px.sum(2).ravel() > 90) & (moss.ravel() < 0.1)], axis=0)
         if name in SOFT:
             lum, mid = px.sum(2, keepdims=True), TONE.sum() * DIM[name].get(kind, 1) * 1.08
             px *= np.where(lum > mid, (mid + (lum - mid) * SOFT[name]) / np.maximum(lum, 1), 1)
+        if name in MOSS: px += moss * (px * np.array(MOSS[name]) / np.median(px[moss[..., 0] > 0.9], axis=0) - px)
         sheet.paste(Image.fromarray(np.clip(px, 0, 255).astype(np.uint8)), (left, top))
         uv = np.clip(uv, 1 / cell, 1 - 1 / cell) * cell
         uv = np.stack([(left + uv[:, 0]) / WIDE, 1 - (top + uv[:, 1]) / y], 1)   # (read like any painted texture, from the bottom up)

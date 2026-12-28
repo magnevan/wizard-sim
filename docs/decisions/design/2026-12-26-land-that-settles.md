@@ -11,4 +11,6 @@ topic: Maps and content
 
 **Where it stands.** The user liked a trial page of it and said places could have different weathering rules, and could be baked beforehand if they draw fast enough. The first version in the game was too faint ("I don't feel like I see much of the effects of weathering"), so this one is much stronger, set against the art thread's paintings of worn ground. It is on for `#trip` and every land dealt at publish, and `?settled=0` gives the ground as it was, for the user to judge. How it's made: [code record](../code/2026-12-26-land-that-settles.md).
 
+**Roads** are worn by who travels them: barest between villages, and turned off where a side road or a bridge joins ([how](../code/2026-12-28-roads-look-used.md)).
+
 **Trade-off.** Hollows and puddles look like ground that matters, but nothing about them changes how you walk or fight.

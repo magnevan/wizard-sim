@@ -15,6 +15,7 @@
 import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landDrifts, landScarps, ringLong, troddenOut, turfStrip } from './land-look';
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
+import { type Pt, roadTurns } from './road-turns';
 import { SETTLED_FEET, SETTLED_LOOKS, settledLand } from './settled';
 import { MS_EARTH_GLSL, MS_LAWN_GLSL, MS_TILE_GLSL, MS_U } from './mapsynth';
 import { STREET, YARD_GLSL, streetByte, streetStone, townStreet, yardMarks } from './yard-ground';
@@ -748,11 +749,16 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
   // (which way each end points, off the line)
   const out = country.map((it) => [it.pts!, [...it.pts!].reverse()].map((p) => { const far = p.find((q) => apart(q, p[0]) > 4) ?? p[p.length - 1], l = apart(p[0], far) || 1; return [(p[0][0] - far[0]) / l, (p[0][1] - far[1]) / l]; })), RUNS_ON = -0.8, BENDS = -0.55;
   const strip = turfStrip();
+  /** Whether another line carries on from this end (k: 0 the first, 1 the last). */
+  const runsOn = (n: number, k: number): boolean => ends.some((o, m) => m !== n && o.some((e, j) => apart(e, ends[n][k]) < 6 && out[m][j][0] * out[n][k][0] + out[m][j][1] * out[n][k][1] < (apart(e, ends[n][k]) < 0.5 ? BENDS : RUNS_ON)));
+  const turns = roadTurns(country.map((it) => it.pts! as unknown as Pt[]), new Set(country.flatMap((_, n) => [0, 1].filter((k) => !runsOn(n, k)).map((k) => `${n}:${k}`))), (x, y) => { const i = Math.floor((x - x0) / CELL), j = Math.floor((y - y0) / CELL); return i >= 0 && j >= 0 && i < nx && j < ny && !!lawn[j * nx + i]; });
   // a dark town's street is paved (yard-ground.ts townStreet): how far along the road (u) and across it each cell is, and how much stone lies there
   const paved = lived ? townStreet(instances, vnoise) : null, along = new Map<string, number>(), street = paved ? new Uint8Array(N * 3).fill(128) : null, stone = paved ? new Float32Array(N) : null;
   for (const [n, it] of country.entries()) {
     // (a road is laid in several lines: where one meets the next and goes the same way, the pair runs on; two that meet at a corner each peter out, or both were cut off square there. Ends on one point are mostly one road cut in parts, and may bend more)
-    const g = it.w ?? RUT.gauge, mid = rutLines(it.pts!, 0)[0], stops = [mid[0], mid[mid.length - 1]].filter((_, k) => !ends.some((o, m) => m !== n && o.some((e, j) => apart(e, ends[n][k]) < 6 && out[m][j][0] * out[n][k][0] + out[m][j][1] * out[n][k][1] < (apart(e, ends[n][k]) < 0.5 ? BENDS : RUNS_ON))));
+    const g = it.w ?? RUT.gauge, mid = rutLines(it.pts!, 0)[0], stops = [mid[0], mid[mid.length - 1]].filter((_, k) => !runsOn(n, k));
+    // (where its track gives out at a loose end, and over how far: into the turns there, or by itself. On pale chalk a short fade by itself reads as the shadow of a pole)
+    const fades = [mid[0], mid[mid.length - 1]].flatMap((e, k) => { const t = turns.ends.get(`${n}:${k}`); return runsOn(n, k) || t?.kind === 'runs-on' ? [] : [{ e, over: (t ? [t.back * 0.2, Math.max(t.back, 0.5)] : chalky ? [2, 17] : [1.5, 6]) as [number, number] }]; });
     const far = (k: number, by: number): readonly number[] => { let m = k; while (mid[m + by] && apart(mid[m] as [number, number], mid[k]) < 2) m += by; return mid[m]; }, tips = [[mid[0], far(0, 1)], [mid[mid.length - 1], far(mid.length - 1, -1)]];
     let run = along.get(String(mid[0])) ?? 0;   // (one line's courses go on from the last one's)
     for (let s = 0; s + 1 < mid.length; s++) {
@@ -775,7 +781,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
         const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL;
         if ((lived || chalky) && tips.some(([e, f]) => apart([x, y], e) < 2 * ruts && (x - e[0]) * (e[0] - f[0]) + (y - e[1]) * (e[1] - f[1]) > 0)) continue;
         // (each peters out over its last strides, so the pair never closes into a loop round the line's end)
-        const on = Math.min(1, ...stops.map((e) => smooth(...(chalky ? [2, 17] : [1.5, 6]) as [number, number], apart([x, y], e))));   // (on pale chalk a short fade reads as the shadow of a pole)
+        const on = Math.min(1, ...fades.map((f) => smooth(...f.over, apart([x, y], f.e))));
         // (from the middle line's nearest point: its other stretches lie a rut's breadth away too. One that has petered out gives way, or a side road rubs out the ruts of the road it joins)
         const claim = d + (1 - on) * ruts;
         if (claim >= dMid[q]) continue;
@@ -784,6 +790,23 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       run += long;
     }
     along.set(String(mid[mid.length - 1]), run);
+  }
+  // where one road joins another, wheels turn both ways: their curves lie over the tracks that go by, and no grass stands under them
+  for (const line of turns.curves) {
+    const g = RUT.gauge, reach = g / 2 + 1.2, xs = line.map((p) => p[0]), ys = line.map((p) => p[1]);
+    const i0 = Math.max(0, Math.floor((Math.min(...xs) - reach - x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((Math.max(...xs) + reach - x0) / CELL)), j0 = Math.max(0, Math.floor((Math.min(...ys) - reach - y0) / CELL)), j1 = Math.min(ny - 1, Math.floor((Math.max(...ys) + reach - y0) / CELL));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = j * nx + i, x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL; let d = Infinity;
+      for (let s = 0; s + 1 < line.length; s++) d = Math.min(d, segDist(x, y, line[s] as [number, number], line[s + 1] as [number, number]));
+      if (d > reach) continue;
+      // (nothing past either end, or the pair would close round it; and the far end melts into the track it joins)
+      const last = line.length - 1, past = (e: number, b: number): number => ((x - line[e][0]) * (line[e][0] - line[b][0]) + (y - line[e][1]) * (line[e][1] - line[b][1])) / (apart(line[e], line[b]) || 1);
+      if (past(0, 1) > 0) continue;
+      const left = -past(last, last - 1); if (left <= 0) continue;
+      ridge[q] *= 1 - 0.9 * (1 - smooth(g / 2, reach, d));
+      const rut = 0.8 * smooth(0, 3.5, left) * (1 - smooth(0.35, 0.85, Math.abs(d - g / 2)));
+      if (rut > rutIn[q]) { rutIn[q] = rut; roadMid[q] = Math.round(Math.min(1, d / (g / 2) / 3) * 255); }
+    }
   }
   if (stone) for (let q = 0; q < N; q++) ridge[q] *= 1 - stone[q];   // (no grass strip between a paved street's ruts)
   const fpx = new Uint8Array(N * 4);

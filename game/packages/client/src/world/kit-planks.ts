@@ -6,8 +6,13 @@ import * as THREE from 'three';
 
 /** wide: a board's least and most width; gap between two; thick, how high they stand; how much an end may stick out past the deck; how far one lies askew (all u). The rows of boards in the deck's picture. */
 export const BOARD = { wide: [0.8, 1.15] as const, gap: 0.05, thick: 0.1, ends: 0.28, askew: 0.05, rows: 8, u: 5 };
+/** Where wheels roll over the boards: half the gauge either side of the middle, how wide a track is worn, and how much paler (red, green, blue: worn wood is greyer); and the dry earth they carry on: how far on to the bridge (u), and how much paler that is than the boards. */
+const ROLLED = { off: 1.25, half: 0.42, pale: [1.32, 1.42, 1.5], earth: 3.2, dust: [1.75, 2.05, 2.3] };
 /** Weathered oak over the picture, and how far a board strays from it. */
 const TONE = { from: 0xfff0dc, to: 0xc8bfb4, stray: 0.14 };
+
+/** Across a board, from its middle (u): how pale it is worn there and how much earth lies on it (0 to 1). */
+const STRIPS = [-1, 1].flatMap((side) => { const { off, half } = ROLLED, one = [[off + half + 1.1, 0, 0], [off + half + 0.2, 0, 0.7], [off + half / 2, 1, 1], [off - half / 2, 1, 1], [off - half - 0.2, 0.15, 0.6]].map(([o, a, b]) => [side * o, a, b]); return side < 0 ? one : one.reverse(); });
 
 const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 
@@ -26,7 +31,14 @@ export function boards(outline: readonly number[][], top: number): THREE.BufferG
     // (one painted board of the picture, clear of the joints beside it, from anywhere along it)
     const row = Math.floor(more * BOARD.rows), v0 = (row + 0.14) / BOARD.rows, v1 = (row + 0.86) / BOARD.rows, u0 = seed * 7, u1 = u0 + (to - from) / BOARD.u;
     const P = (q: number, z: number, h: number): number[] => [q + (z === from ? -skew : skew), h, z];
-    face([P(s, from, y), P(e, from, y), P(e, to, y), P(s, to, y)], [[u0, v0], [u0, v1], [u1, v1], [u1, v0]], 1);
+    // (its top in strips across, so that each may be worn as wheels and feet have it: pale where they roll, brown with the earth they carry on at either end)
+    const mid = (c0 + c1) / 2, near = Math.min(s + w / 2 - s0, s1 - s - w / 2), dirt = Math.max(0, 1 - near / (ROLLED.earth * (0.7 + 0.6 * hash(i, 5.5)))), n0 = pos.length / 3;
+    const across = STRIPS.filter(([o]) => mid + o > from + 0.05 && mid + o < to - 0.05), strips = [from, ...across.map(([o]) => mid + o), to], wear = [[0, 0], ...across.map(([, pale, earth]) => [pale, earth]), [0, 0]];
+    strips.forEach((z, k) => {
+      const f = wear[k][0] * (0.6 + 0.8 * hash(i, k)), m = Math.min(1, dirt * wear[k][1] * (0.8 + 0.5 * hash(k, i))), t = (z - from) / (to - from), worn = [0, 1, 2].map((n) => { const w = 1 + (ROLLED.pale[n] - 1) * f; return w + (ROLLED.dust[n] - w) * m; });
+      for (const [q, v] of [[s, v0], [e, v1]]) { const at = P(q, z, y); at[0] = q + (t * 2 - 1) * skew; pos.push(...(alongX ? at : [at[2], at[1], at[0]])); uv.push(u0 + (u1 - u0) * t, v); col.push(c.r * worn[0], c.g * worn[1], c.b * worn[2]); }
+      if (k) { const v = n0 + k * 2, [A, B, C, D] = [v - 2, v - 1, v + 1, v]; idx.push(...(alongX ? [A, C, B, A, D, C] : [A, B, C, A, C, D])); }
+    });
     // its two long sides and its two ends
     face([P(e, from, y), P(e, from, low), P(e, to, low), P(e, to, y)], [[u0, v1], [u0, v0], [u1, v0], [u1, v1]], 0.55);
     face([P(s, from, low), P(s, from, y), P(s, to, y), P(s, to, low)], [[u0, v0], [u0, v1], [u1, v1], [u1, v0]], 0.55);

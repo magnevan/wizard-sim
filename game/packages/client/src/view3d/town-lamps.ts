@@ -95,7 +95,8 @@ export class TownLamps {
       l.lit = lit; l.burst = Math.max(0, l.burst - dt * CATCH.over);
       l.k = Math.max(0, Math.min(1, l.k + (lit ? dt : -dt) / RISES));
       const flick = 0.94 + 0.06 * Math.sin(t * 9 + n * 2.1) * Math.sin(t * 5.3 + n), out = 1 - (1 - l.k) ** 3;
-      const ember = (1 - l.k) * (EMBER.dim + EMBER.more * (0.5 + 0.5 * Math.sin(t * EMBER.breath + n * 1.7)));
+      // (the fights to rate stand in this street too, where no Fire lights them)
+      const ember = !w.trip ? 0 : (1 - l.k) * (EMBER.dim + EMBER.more * (0.5 + 0.5 * Math.sin(t * EMBER.breath + n * 1.7)));
       const glows = Math.max(l.k, heat, ember);
       l.pool.visible = l.k > 0 || heat > 0; l.halo.visible = true;
       // (the sheet lies still on the ground and the light spreads over it)

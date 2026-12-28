@@ -29,7 +29,7 @@ const M = 1 / 0.6;
  */
 export const LIP = { reach: [0.35, 0.95] as [number, number], soil: [0.3, 0.75] as [number, number], step: 0.6, wall: 0.9, stone: 0.6, full: 4, least: 0.15, cover: 0.4, low: 0.3, inset: 0.2, every: 2.6, taper: 1.2, shortest: 2.4, ledge: 0.6, jag: 0.4, earth: 1, tufts: 0.55, root: 0, blades: 0, hang: [0.15, 0.55] as [number, number], blade: 0.3 };
 /** The green country's lip, over a wall of mossy crags (kit-rocks.ts cragWall): turf along nearly all of it and well out over the stones' backs, hanging in grass and not in earth. */
-export const LIP_OVER: typeof LIP = { ...LIP, reach: [0.45, 1.25], soil: [0.1, 0.3], step: 0.35, cover: -0.15, low: 0, inset: 0, least: 0.6, every: 3.4, taper: 0.4, shortest: 0.8, jag: 0.25, earth: 0, tufts: 0.8, root: 0.7, blades: 4 };
+export const LIP_OVER: typeof LIP = { ...LIP, reach: [0.25, 0.8], soil: [0.1, 0.3], step: 0.35, cover: -0.15, low: 0, inset: 0, least: 0.6, every: 3.4, taper: 0.4, shortest: 0.8, jag: 0.25, earth: 0, tufts: 0.8, root: 0.7, blades: 4 };
 /**
  * The lip's cross-section, outward from the edge: [how far out (a share of the reach; negative: metres back under the
  * lawn; the last two: how far back from the reach, as a share of the band's depth), how far down (m; the last two a
@@ -41,6 +41,11 @@ export const LIP_OVER: typeof LIP = { ...LIP, reach: [0.45, 1.25], soil: [0.1, 0
  */
 const ROWS: [number, number, number][] = [
   [-0.4, -0.002, 0], [0.5, -0.07, 0], [0.88, -0.2, 0], [1, -0.32, 1], [0.05, 0.55, 1.5], [0.12, 1, 2],
+];
+
+/** The same for turf alone (LIP_OVER): level with the lawn until it is past the lawn's own edge, or that edge draws a ruled line in the grass; and going dark (aSoil below 0) towards its front, so the brink shows from above. */
+const OVER: typeof ROWS = [
+  [-0.4, 0.004, 0], [0.12, 0.004, -0.15], [0.6, -0.08, -0.45], [0.9, -0.2, -0.75], [0, 0, -0.9], [0.12, 1, -1],
 ];
 
 /** How much of the full lip a face dropping `drop` m gets (all of it from LIP.full down, and at least LIP.least). */
@@ -88,7 +93,7 @@ export type LipClear = (x: number, y: number, ox: number, oy: number, max: numbe
 
 /**
  * Every lip, by the lawn it belongs to (`fi:pi`, LipTest): a geometry in world units with attribute aSoil (0 turf, 1-2
- * earth), for kit-render.ts to add to that lawn's floor mesh; and the tufts that hang over them. Along a run a smooth
+ * earth, down to -1 the dark brink of hanging turf), for kit-render.ts to add to that lawn's floor mesh; and the tufts that hang over them. Along a run a smooth
  * coverage noise says where the lip is: past LIP.cover of it (more on a low bank or an inset face) the lip swells out
  * and back to nothing, elsewhere bare rock. A run is also broken wherever `ok` fails (paving on top, a wall or a ramp at
  * hand), and the lip's reach is held short of built stone out over the drop (`clear`). `K`: the lip's sizes. Its turf front and its earth's
@@ -96,7 +101,7 @@ export type LipClear = (x: number, y: number, ox: number, oy: number, max: numbe
  */
 export function cliffLips(runs: LipRun[], ok: LipTest, clear: LipClear = (_x, _y, _ox, _oy, max) => max, K = LIP): { geos: Map<string, THREE.BufferGeometry>; tufts: FootTuft[]; stations: number; tris: number } {
   const by = new Map<string, { pos: number[]; soil: number[]; idx: number[] }>(), tufts: FootTuft[] = [];
-  const R = ROWS.length;
+  const rows = K.earth ? ROWS : OVER, R = rows.length;
   let count = 0, tris = 0;
   runs.forEach((run, ri) => {
     const st = stations(run.pts, K), ds = dropScale(run.drop, K);
@@ -131,10 +136,10 @@ export function cliffLips(runs: LipRun[], ok: LipTest, clear: LipClear = (_x, _y
         const reach = Math.min((K.reach[0] + (K.reach[1] - K.reach[0]) * along(s.d, 1.3, ri)) * t * (1 - K.jag / 2 + K.jag * jag), s.room - 0.1);
         const band = (K.soil[0] + (K.soil[1] - K.soil[0]) * along(s.d, 0.9, ri + 50)) * t * (0.35 + 0.9 * hash(s.p[1] * 3.3, s.p[0] * 0.7));
         rolls.push(pos.length / 3);
-        ROWS.forEach(([a, dy, e], r) => {
+        rows.forEach(([a, dy, e], r) => {
           const out = a < 0 ? a : r < 4 ? a * Math.max(0, reach) : Math.max(0, reach) - a * band, down = r < 4 ? dy * t : -0.32 * t - band * dy;
           pos.push(s.p[0] + s.out[0] * out * M, (y0 + down) * M, s.p[1] + s.out[1] * out * M);
-          soil.push(e * K.earth);
+          soil.push(e);
         });
         if (k) for (let r = 0; r < R - 1; r++) { const a0 = rolls[k - 1] + r, a1 = rolls[k] + r; idx.push(a0, a0 + 1, a1, a1, a0 + 1, a1 + 1); }
         // (longer in some stretches than in others; one triangle each, facing out)
@@ -142,13 +147,13 @@ export function cliffLips(runs: LipRun[], ok: LipTest, clear: LipClear = (_x, _y
           const r = (n: number) => hash(s.p[0] * 2.7 + j * 3.1 + n, s.p[1] * 1.3 - j), at = ((j + 0.5) / K.blades - 0.5) * K.step * M * 1.1, w = K.blade * (0.7 + 0.6 * r(1)) / 2, o = (reach * 0.96 + 0.02) * M;
           const long = (K.hang[0] + (K.hang[1] - K.hang[0]) * along(s.d, 1.7, ri + 90) * r(2)) * t, y = y0 - 0.24 * t, b1 = pos.length / 3;
           for (const [u, a, down] of [[at - w, o, 0], [at + (r(3) - 0.5) * 0.4, o + 0.12, long], [at + w, o, 0]]) pos.push(s.p[0] + s.out[0] * a + s.out[1] * u, (y - down) * M, s.p[1] + s.out[1] * a - s.out[0] * u);
-          soil.push(0, 0, 0); hung.push(b1, b1 + 1, b1 + 2);
+          soil.push(-0.8, -1, -0.8); hung.push(b1, b1 + 1, b1 + 2);
         }
-        // tufts rooted right at the edge where the lip is full, tall enough (1.4 to 2 times the steps') to break its line against the drop beyond
+        // tufts rooted at the edge (or on the roll, K.root) where the lip is full, tall enough (1.4 to 2 times the steps') to break its line against the drop beyond
         if (t > 0.35 && hash(s.p[0] * 3.1, s.p[1] * 1.7) < K.tufts) for (let j = 0; j < 2; j++) {
           const sx = s.p[0] + (j ? s.out[1] : 0) * 0.35, sy = s.p[1] - (j ? s.out[0] : 0) * 0.35;
           const out = K.root ? K.root * reach * M : -0.12;
-          tufts.push({ x: sx + s.out[0] * out, y: sy + s.out[1] * out, h: run.h - 0.14 * K.root, nx: s.out[0], ny: s.out[1], s: 1.4 + 0.6 * hash(sx * 2.3, sy * 0.9) });
+          tufts.push({ x: sx + s.out[0] * out, y: sy + s.out[1] * out, h: run.h - 0.14 * K.root, ...(K.root ? { free: true } : {}), nx: s.out[0], ny: s.out[1], s: 1.4 + 0.6 * hash(sx * 2.3, sy * 0.9) });
         }
       });
       idx.push(...hung);

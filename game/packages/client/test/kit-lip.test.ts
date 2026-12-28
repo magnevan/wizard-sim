@@ -97,7 +97,7 @@ describe('a cliff lip', () => {
     const g = over(), pos = g.getAttribute('position'), nor = g.getAttribute('normal'), slots = new Set<number>();
     for (let i = 0; i < pos.count; i++) if (pos.getZ(i) - 20 > 0.3) slots.add(Math.floor(pos.getX(i)));
     expect(slots.size / L).toBeGreaterThan(0.95);
-    expect([...g.getAttribute('aSoil').array].every((v) => v === 0)).toBe(true);
+    expect([...g.getAttribute('aSoil').array].every((v) => v <= 0)).toBe(true);   // (above 0 is earth)
     for (let i = 0; i < nor.count; i++) expect(nor.getY(i)).toBeGreaterThan(0.9);
     expect(Math.max(...g.index!.array)).toBeLessThan(pos.count);
     const held = over([{ p: 'connector.flight', x: 100, y: 20, x2: 106, y2: 20, dx: 0, dy: 1, len: 8, h: 2 }]).getAttribute('position');

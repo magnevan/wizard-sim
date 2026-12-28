@@ -23,7 +23,7 @@ import fit_wilds as fw  # noqa: E402
 OUT = os.path.join(fw.OUT, '..', '..')
 WIDE = 1024
 CELL = {'ledge': 512, 'crag': 512, 'broken': 256, 'pebble': 256}      # the picture's side on the sheet, by kind, the larger first
-TONES = {'rocks': (158, 141, 124), 'rocks-chalk': (226, 212, 184), 'rocks-river': (136, 126, 108), 'rocks-wood': (108, 106, 93)}   # each land's stone, its middle colour, for all: sheets painted apart are one mountain
+TONES = {'rocks': (158, 141, 124), 'rocks-chalk': (226, 212, 184), 'rocks-river': (136, 126, 108), 'rocks-wood': (94, 95, 87)}   # each land's stone, its middle colour, for all: sheets painted apart are one mountain
 DIM = {'rocks': {'crag': 0.88}, 'rocks-chalk': {'broken': 0.84}, 'rocks-river': {}, 'rocks-wood': {}}   # and how much darker a kind is: the pass's crags came out pale as chalk, and chalk's blocks whiter than its cliffs
 SOFT = {'rocks-river': 0.35, 'rocks-wood': 0.6}              # how much is kept of what is lighter than a stone's middle tone: the round pale spots of lichen looked stamped on
 MOSS = {'rocks-wood': (94, 100, 44)}     # what the moss's middle colour is brought to: Meshy's comes out acid
@@ -140,7 +140,7 @@ def main(src, name='rocks'):
         if name in SOFT:
             lum, mid = px.sum(2, keepdims=True), TONE.sum() * DIM[name].get(kind, 1) * 1.08
             px *= np.where(lum > mid, (mid + (lum - mid) * SOFT[name]) / np.maximum(lum, 1), 1)
-        if name in MOSS: px += moss * (px * np.array(MOSS[name]) / np.median(px[moss[..., 0] > 0.9], axis=0) - px)
+        if (moss > 0.9).any(): px += moss * (px * np.array(MOSS[name]) / np.median(px[moss[..., 0] > 0.9], axis=0) - px)
         sheet.paste(Image.fromarray(np.clip(px, 0, 255).astype(np.uint8)), (left, top))
         uv = np.clip(uv, 1 / cell, 1 - 1 / cell) * cell
         uv = np.stack([(left + uv[:, 0]) / WIDE, 1 - (top + uv[:, 1]) / y], 1)   # (read like any painted texture, from the bottom up)

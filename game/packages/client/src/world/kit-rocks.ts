@@ -4,7 +4,7 @@ import { inLandRock, landName } from './land-look';
 import { cliffStretches } from './kit-cliff';
 
 /**
- * Painted rock on the pass and the chalk hills: along their low steps (kit-meadow-bank.ts outcrops and chalkSteps say where), as their cliffs and at their feet, and standing alone. Each stone is one of a few light models from Astra's
+ * Painted rock on the pass, the chalk hills and, as cliffs and loose stones, the green country: along their low steps (kit-meadow-bank.ts outcrops and chalkSteps say where), as their cliffs and at their feet, and standing alone. Each stone is one of a few light models from Astra's
  * sheets (tools/kit/fit_rocks.py), the small ones laid into one mesh a tile. why: docs/decisions/code/2026-12-27-painted-rocks.md
  */
 interface Rock { pos: number[]; nor: number[]; uv: number[]; idx: number[] }
@@ -118,21 +118,21 @@ export function cragGeometry(seed: number, w: number, d: number, H: number): THR
 /** A cliff of crags: how far a stone is in the ground (u), how much its top goes over the turf's (share of the drop), how tall it is drawn against its shape (the usual, least and most), how much of a stone is clear of the next, how far it may stand out past the face's own front, and how much a stone varies in that (u), how far its back goes in under the turf, and how deep (u), how far it is turned (rad), how high one tier may be (u), and how far a run goes on past a bend, past the face's end (an inset one, beside stairs and ramps, less), and stops short of a deeper face (u). */
 const WALL = { sink: 0.6, top: [0.1, 0.26], tall: [1.15, 0.95, 1.6], step: 0.56, front: [0.15, 0.5], back: 1, under: 0.15, turn: 0.16, tier: 7, bend: 1.2, past: [1.6, 1.2], stop: 0.5 };
 /** The green country's: their tops about as high as the turf that rolls over them (kit-lip.ts LIP_OVER), more of each stone clear of the next, and what is less than `brow` u out held under the turf, or thin shards of it stick up through the grass. */
-export const WOOD_CLIFF = { ...WALL, top: [-0.04, 0.14], step: 0.62, front: [0.25, 0.6], brow: 0.8 };
+export const WOOD_CLIFF = { ...WALL, top: [-0.02, 0.14], step: 0.62, front: [0.45, 0.5], brow: 0.7, stop: -0.4 };
 /**
  * A cliff face: crags shoulder to shoulder along the line's straights (kit-cliff.ts cliffStretches), each whole and closed, so a bend is one
  * stone beside another and nothing is cut, squeezed or folded. `h`, `low`: its top and foot (u); `face`: how far its front is from the line (u); `lay`: how its stones lie, as WALL says. why: docs/decisions/code/2026-12-27-cliff-in-beds.md
  */
-export function cragWall(pts: number[][], h: number, low: number, inset: boolean, face: number, stop: readonly [boolean, boolean] = [false, false], lay: { top: readonly number[]; tall: readonly number[]; step: number; front: readonly number[]; brow?: number } = WALL): THREE.BufferGeometry | null {
+export function cragWall(pts: number[][], h: number, low: number, inset: boolean, face: number, stop: readonly [boolean, boolean] = [false, false], lay: { top: readonly number[]; tall: readonly number[]; step: number; front: readonly number[]; brow?: number; stop?: number } = WALL): THREE.BufferGeometry | null {
   const all = cliffs()?.sets.crag;
   if (!all?.length) return null;
   const tops = all.map((r) => r.pos.reduce((a, v, i) => (i % 3 === 1 ? Math.max(a, v) : a), 0)), deeps = all.map((r) => 2 * r.pos.reduce((a, v, i) => (i % 3 === 2 ? Math.max(a, v) : a), 0));
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], m = new THREE.Matrix4(), way = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
-  const slim = tops.indexOf(Math.max(...tops)), broad = tops.reduce((a, t, i) => (i !== slim && (a < 0 || t > tops[a]) ? i : a), -1);   // (the two that take the least room)
+  const short = lay.stop ?? WALL.stop, slim = tops.indexOf(Math.max(...tops)), broad = tops.reduce((a, t, i) => (i !== slim && (a < 0 || t > tops[a]) ? i : a), -1);   // (the two that take the least room)
   const tiers = Math.max(1, Math.round((h - low) / WALL.tier)), rise = (h - low) / tiers, runs = cliffStretches(pts, inset);
   for (const [i, [a, b]] of runs.entries()) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L;
-    const from = i ? -WALL.bend : stop[0] ? WALL.stop : -WALL.past[inset ? 1 : 0], to = L + (i < runs.length - 1 ? WALL.bend : stop[1] ? -WALL.stop : WALL.past[inset ? 1 : 0]);
+    const from = i ? -WALL.bend : stop[0] ? short : -WALL.past[inset ? 1 : 0], to = L + (i < runs.length - 1 ? WALL.bend : stop[1] ? -short : WALL.past[inset ? 1 : 0]);
     const put = (k: number, w: number, H: number, mid: number, front: number, tier: number, turn: number): void => {
       const deep = front + WALL.back + 0.35 * tier, out = front - deep / 2;
       way.makeBasis(v.set(dx, 0, dy).clone(), up, new THREE.Vector3(-dy, 0, dx)).setPosition(a[0] + dx * mid - dy * out, low + tier * rise - WALL.sink, a[1] + dy * mid + dx * out);

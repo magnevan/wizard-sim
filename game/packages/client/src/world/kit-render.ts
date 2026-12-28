@@ -511,6 +511,9 @@ const cacheWrite = (lawn: boolean, stone: boolean, natural: boolean) => `
   grBakeA = diffuseColor;
   grBakeX = vec4(${stone ? 'stLaid > 0.5 ? stNrm.xz * 0.5 + 0.5 : vec2(0.5)' : lawn ? 'vec2(grTuftK * 0.5, 0.0)' : 'vec2(0.5)'}, ${lawn ? 'grSheenK' : stone ? 'stLaid' : '0.0'}, ${natural ? 'grWetOut' : lawn ? '1.0' : '0.0'});
   }`;
+/** The dark brink of turf that hangs over a cliff (kit-lip.ts LIP_OVER: aSoil below 0; on a side that means a gully's dusk). */
+const LIP_BRINK = `
+tpC.rgb *= mix(vec3(1.0), vec3(0.42, 0.56, 0.42), smoothstep(0.0, 1.0, -vTpSoil));`;
 /**
  * A cliff lip's band of earth (kit-lip.ts: aSoil 1 at its top under the turf to 2 at its foot): warm brown, darkest
  * under the turf and lighter down the face, broken into clods, with a few pale stones and dark roots near the top; all
@@ -599,7 +602,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
         ${vary ? 'tpC.rgb = tpW.y > 0.6 ? groundLawn(tpMap, 1.0 / tpScale, vTpPos.xz) : lawnVary(tpC.rgb, vTpPos.xz);' : ''}
         ${natural ? NATURE_GLSL : ''}
         diffuseColor *= tpC;
-        ${vary ? LIP_EARTH.replace('/*land*/', BANK_LAND) : soil ? LIP_EARTH : ''}
+        ${vary ? LIP_BRINK + LIP_EARTH.replace('/*land*/', BANK_LAND) : soil ? LIP_EARTH : ''}
         ${stone >= 0 ? stoneFrag(stone) : ''}
         ${bake ? cacheWrite(vary, stone >= 0, !!natural) : ''}`}
 `);

@@ -242,7 +242,7 @@ function cliffFoot(instances: GInst[], blocks: readonly number[][][], settled: b
   const dBuilt = builtMask(instances, blocks, F);
   for (let q = 0; q < N; q++) {
     if (e[q] > reach) continue;
-    if (over && e[q] < 0.8) patch[q] = 0;   // (turf that rolls out over the rock is drawn from this same map: the ground under it is its grass)
+    if (over && e[q] < 0.4) patch[q] = 0;   // (turf that rolls out over the rock is drawn from this same map: the ground under it is its grass)
     const x = x0 + ((q % nx) + 0.5) * CELL, y = y0 + (Math.floor(q / nx) + 0.5) * CELL;
     // (never across paving, a worn path or against anything built: the band thins out toward them)
     const keep = smooth(0.3, 1.5, dHard[q]) * smooth(0.2, 1.2, dWear[q]) * smooth(0.6, 1.8, dBuilt[q]);
@@ -251,7 +251,7 @@ function cliffFoot(instances: GInst[], blocks: readonly number[][][], settled: b
     const run = vnoise(x * 0.2 + 71, y * 0.2 + 13) * 0.65 + vnoise(x * 0.6 + 5, y * 0.6 + 41) * 0.35;
     const w = CF.earth[0] + (CF.earth[1] - CF.earth[0]) * smooth(0.35, 0.7, run);
     const d = e[q] + (vnoise(x * 0.8 + 3, y * 0.8 + 29) - 0.5) * 0.9 + (vnoise(x * 2.2 + 9, y * 2.2) - 0.5) * 0.35;
-    const bare = over ? smooth(0.5, 1.2, e[q]) : 1;
+    const bare = over ? smooth(0.2, 0.7, e[q]) : 1;
     if (w > 0) patch[q] = Math.max(patch[q], (1 - smooth(w * 0.4, w, d)) * 0.95 * keep * bare);
     B[q] = Math.max(B[q], (1 - smooth(-0.2, Math.max(w, 0.4) + 0.8, d)) * keep * bare);   // (the rock's shade, and damp: darkest against it)
     // (the tall grass in clumps with gaps between, not a hedge along the band; in the band's gaps it grows to the rock)
@@ -309,7 +309,7 @@ function cliffFoot(instances: GInst[], blocks: readonly number[][][], settled: b
       const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL, dc = Math.hypot(x - st.x, y - st.y), d = dc - st.r * 1.1 + (vnoise(x * 1.3, y * 1.3) - 0.5) * 0.4;
       if (dc < st.r * 0.95) SCREE_CELLS[q] = 1;
       B[q] = Math.max(B[q], 1 - smooth(-0.3, 0.6, d));
-      patch[q] = Math.max(patch[q], (1 - smooth(-0.2, 0.35, d)) * 0.8 * (over ? smooth(0.5, 1.2, e[q]) : 1));
+      patch[q] = Math.max(patch[q], (1 - smooth(-0.2, 0.35, d)) * 0.8 * (over ? smooth(0.2, 0.7, e[q]) : 1));
       G[q] = Math.max(G[q], smooth(0.1, 0.4, d) * (1 - smooth(0.6, 1.0, d)) * 0.6);
     }
   }

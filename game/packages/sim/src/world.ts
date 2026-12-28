@@ -1272,7 +1272,7 @@ export function buffers(w: World): ArrayBufferView[] {
   for (let i = 0; i < pools.length; i++) for (const k of fieldsOf(w, i, pools[i])) out.push((pools[i] as Record<string, ArrayBufferView>)[k]);
   return out;
 }
-/** Sorted by name, so the order never depends on how a pool object was built. Kept, because sorting for every snapshot was an eighth of the time of a page online: a pool gets no fields once it is made, though its arrays may be swapped. */
+/** Sorted by name, so the order never depends on how a pool object was built. Kept, because sorting for every snapshot was about a tenth of the time of a page online: a pool gets no fields once it is made, though its arrays may be swapped. */
 function fieldsOf(w: World, i: number, pool: object): string[] {
   if (w.order[i]?.pool !== pool) w.order[i] = { pool, names: Object.keys(pool).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) };
   return w.order[i].names;

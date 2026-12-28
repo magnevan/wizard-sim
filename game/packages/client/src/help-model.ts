@@ -509,7 +509,7 @@ export function handsRows(h: HandsState): HelpRow[] {
     hand({ slot: 'special', keys: K('L', true, W.held ? 'HOLD' : '', W.held ? 'LT HOLD' : 'LT'), title: W.specialName, text: W.special, look,
       stats: W.held ? (h.weapon ? [['Wears the weapon', `${plural(1, 'use')} a second`]] : []) : [...(W.specialName === 'Sweep' ? [['Damage', `×${ARMS.sweepScale} a Strike`] as Stat] : []), ...uses(2)], demo: { els: [], cast: W.held ? 'channel' : 'special' } }),
     G && twoHanded(h.weapon)
-      ? hand({ slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: `You can't block. The ${W.name.toLowerCase()} takes both hands.`, more: `The ${G.name.toLowerCase()} is on your back. You keep its Retreat.`, look: G.el, stats: [], demo: no, idle: true })
+      ? hand({ slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: `You can't block. The ${W.name.toLowerCase()} takes both hands.`, more: `The ${G.name.toLowerCase()} is on your back. You keep its Retreat.`, look: G.el, stats: carried(gName), demo: no, idle: true })
       : G
       ? hand({ slot: 'defend', keys: K(null, false, 'HOLD', 'RB', true), title: 'Defend', text: G.defend, more: `Hold to block. Tap just as a hit lands to parry.${gName === 'bulwark' || gName === 'spike' ? '' : ' A blow up close gets through a block, but not a parry.'}`, look: G.el,
         stats: [['Time to parry', `${gName === 'mirror' ? ARMS.parryMirror : ARMS.parry} s`], ...carried(gName)], demo: { els: [], cast: 'block' } })

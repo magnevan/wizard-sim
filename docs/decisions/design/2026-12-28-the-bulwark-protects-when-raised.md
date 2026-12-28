@@ -27,7 +27,7 @@ Raised, the difference is what comes from the sides and back, and what lands aft
 
 **The other guards** keep their numbers. None stops more than a quarter of blows, and what they stop of an element is something you choose for one kind of enemy.
 
-**In the Tune panel (F2)** every guard's carried protection is a knob now, under Weapons & guards (`guardStops`), written as the share it stops. The guard on your arm shows first. F1 says what the one you carry does about blows.
+**In the Tune panel (F2)** every guard's carried protection is a knob now, under Weapons & guards (`guardStops`), written as the share it stops. The guard on your arm shows first. F1, with its numbers shown, says what the one you carry does about blows.
 
 **Heals with Earth** still lend what they did. That used to be read from the Bulwark's row; it has its own table now (`LENDS` in guards.ts), so tuning a guard doesn't change heals.
 
@@ -35,6 +35,6 @@ Raised, the difference is what comes from the sides and back, and what lands aft
 - Nothing at all while carried: the Bulwark would then protect less than the Mirror buckler until raised, and it already costs walking speed.
 - Less HP on the block: raising it is a choice that slows you to a crawl and stops you casting, which is a fair price.
 
-**What to watch.** Nothing knocks you back while you carry it. Standing still beside two brutes that is bad for you (they keep hitting); for a player who moves it is a real strength, and it wasn't touched. The Mirror buckler, one Shield and never worn down, now protects as well as the Bulwark until you raise it.
+**What to watch.** An Earth hit's chance to floor you follows what the guard stops, so a Bulwark carrier is floored more often than before. Nothing knocks you back while you carry it. Standing still beside two brutes that is bad for you (they keep hitting); for a player who moves it is a real strength, and it wasn't touched. The Mirror buckler, one Shield and never worn down, now protects as well as the Bulwark until you raise it.
 
 **Measured** with scripted wizards. Nobody has played it yet.

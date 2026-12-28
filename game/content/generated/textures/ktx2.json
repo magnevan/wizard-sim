@@ -191,5 +191,9 @@
   "gravel-chalk": {
     "mode": "etc1s",
     "src": "71f7a6167a8c0ac3f9af94123dce911856ca067a"
+  },
+  "land-mapsynth": {
+    "mode": "uastc",
+    "src": "9c34e4996fdc31484fae448260a26f68872f9e4c"
   }
 }

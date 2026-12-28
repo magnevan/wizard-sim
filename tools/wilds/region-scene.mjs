@@ -309,15 +309,17 @@ for (let k = 0; k < N; k++) {
   level[k] = near ? near.level : Math.round(own * (1 - t) + z * t);
 }
 for (let pass = 0; pass < 3; pass++) { const was = level.slice(); for (let k = 0; k < N; k++) if (inner(k) && roadD[k] > VERGE && !inSpot(X(k), Y(k), 7)) { const n = {}; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const v = was[k + a + b * (W + 1)]; n[v] = (n[v] || 0) + 1; } level[k] = +Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; } }
+/** u from a village's middle to water its people go down to. */
+const SHORE = 104;
 /** Is this corner in a lake or the sea? */
 const still = (k) => Math.min(L.lerpAt(L.lakeD, X(k), Y(k)), L.lerpAt(L.seaD, X(k), Y(k))) < 0.6;
-// a lake, the sea or a spring's pool lies level: all of one, and the ground close round it, on one shelf (a bridge's over it, a road's by it, or else about the lowest there), or a fall runs through its middle. Within VERGE of a road the ground stays the road's, but not the water
+// a lake, the sea or a spring's pool lies level: all of one, and the ground close round it, on one shelf (a bridge's over it, the village's that lives by it, a road's by it, or else about the lowest there), or a fall runs through its middle. Within VERGE of a road the ground stays the road's, but not the water
 {
   const springs = L.streams.map((s) => s.spring).filter(Boolean), lake = (k) => wet[k] && (still(k) || springs.some((p) => dist([p.x, p.y], [X(k), Y(k)]) < p.r + G)), seen = new Uint8Array(N), w = W + 1, round = [1, -1, w, -w, w + 1, w - 1, 1 - w, -w - 1], on = (k, d) => k + d >= 0 && k + d < N && Math.abs(((k + d) % w) - (k % w)) < 2;
   for (let k0 = 0; k0 < N; k0++) if (inner(k0) && !seen[k0] && lake(k0)) {
     const all = [k0]; seen[k0] = 1;
     for (let q = 0; q < all.length; q++) for (const d of round) { const o = all[q] + d; if (on(all[q], d) && !seen[o] && lake(o)) { seen[o] = 1; all.push(o); } }
-    const over = decks.filter((d) => all.includes(id(...cell(d.x, d.y)))), held = over.length ? over.map((d) => id(...cell(d.x, d.y))) : all.filter((k) => roadD[k] <= VERGE), sorted = (held.length ? held : all).map((k, i) => over[i]?.e.level[over[i].i] ?? level[k]).sort((a, b) => a - b), flat = sorted[Math.floor(sorted.length * (held.length ? 0.5 : 0.1))], ring = new Set(all);
+    const over = decks.filter((d) => all.includes(id(...cell(d.x, d.y)))), held = over.length ? over.map((d) => id(...cell(d.x, d.y))) : all.filter((k) => roadD[k] <= VERGE), sorted = (held.length ? held : all).map((k, i) => over[i]?.e.level[over[i].i] ?? level[k]).sort((a, b) => a - b), by = over.length ? null : hubs.find((h) => all.some((k) => dist([X(k), Y(k)], [h.x, h.y]) < SHORE)), flat = by?.level ?? sorted[Math.floor(sorted.length * (held.length ? 0.5 : 0.1))], ring = new Set(all);
     for (let q = 0, edge = all; q < 3; q++) { const next = []; for (const k of edge) for (const d of round) if (on(k, d) && !ring.has(k + d) && !lake(k + d)) { ring.add(k + d); next.push(k + d); } edge = next; }
     for (const k of ring) if ((roadD[k] > VERGE || wet[k]) && !inSpot(X(k), Y(k), 7)) level[k] = flat;
   }
@@ -366,10 +368,20 @@ const river = new Float32Array(N).fill(1e9), riverAt = new Int8Array(N); // u fr
     level[k] = beside ? to[k] : Math.round(level[k] + (to[k] - level[k]) * (1 - far) * road);
   }
 }
+// from a village the ground is open down to the nearest water on its own level, and a little way along the shore (village.mjs wears the path)
+const toShore = hubs.flatMap((h) => {
+  let best = null;
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 36) for (let d = h.r / 2; d < (best?.d ?? SHORE); d += G) {
+    const p = [h.x + Math.cos(a) * d, h.y + Math.sin(a) * d], k = id(...cell(...p));
+    if (!inner(k) || (level[k] !== h.level)) break;
+    if (wet[k]) { if (roadD[k] > 14) best = { d, a, end: p, h }; break; }
+  }
+  return best ? [best] : [];
+}), ashore = (x, y) => toShore.some(({ d, a, end, h }) => { const u = (x - h.x) * Math.cos(a) + (y - h.y) * Math.sin(a), v = Math.abs((y - h.y) * Math.cos(a) - (x - h.x) * Math.sin(a)); return dist([x, y], end) < 15 || (u > 0 && u < d && v < 5); });
 const walk = new Uint8Array(N);
 for (let k = 0; k < N; k++) {
   const x = X(k), y = Y(k), v = wave(x, y), thick = crowd[k] > 3.4;
-  walk[k] = inner(k) && (roadD[k] < 3 || !wet[k]) && (roadD[k] < VERGE + v * 1.5 || inSpot(x, y) || (wayD[k] < FIELD + v * 9 && !thick)) ? 1 : 0;
+  walk[k] = inner(k) && (roadD[k] < 3 || !wet[k]) && (roadD[k] < VERGE + v * 1.5 || inSpot(x, y) || (ashore(x, y) && toShore.some((o) => o.h.level === level[k])) || (wayD[k] < FIELD + v * 9 && !thick)) ? 1 : 0;
 }
 // the flat floor of a bridge, and the water beside it kept clear
 for (const d of decks) for (let k = 0; k < N; k++) { const u = Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y), v = Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x); if (u <= d.half * 2 + 8 && v <= 16) { level[k] = d.e.level[d.i]; if (v <= 4.1) walk[k] = 1; } }
@@ -588,7 +600,12 @@ for (const { x, y } of clearings) {
 glades.sort((a, b) => dist([a.x, a.y], at2(start)) - dist([b.x, b.y], at2(start)));
 // (whose way of building the villages have: dealt from the ones that suit this land)
 const builders = dressed?.builders ?? ['road-village', 'old-wood'][Math.floor(Terrain.mulberry(Terrain.hashSeed(`${seed}/builders`))() * 2)];
-const say = lay({ builders, halfOf, glades, sells: Math.min(1, glades.length - 1), dice: Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`)), spots, spot, hubs, roadOf: (s) => s.e.pts, dir, roadNear, trackNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
+const say = lay({ builders, halfOf, glades, sells: Math.min(1, glades.length - 1), dice: Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`)), spots, spot, hubs, roadOf: (s) => s.e.pts, dir, roadNear, trackNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2), wide: {
+  dice: (what) => Terrain.mulberry(Terrain.hashSeed(`${seed}/${what}`)),
+  arms: (hub) => ends(hub.node).map((e) => { const pts = e.a === hub.node ? e.pts : [...e.pts].reverse(), far = pts.findIndex((p) => dist(p, [hub.x, hub.y]) > hub.r + 6); return far < 0 ? pts : pts.slice(0, far); }),
+  free: (x, y, r) => clear(x, y, r) && even(x, y, 1) && roadNear(x, y) > r + 3.4 && trackNear(x, y) > r + 1.4,
+  wet: (x, y) => 'WD'.includes(kindAt(x, y)), shut: (x, y, r) => taken.push([x, y, r]),
+} });
 
 const { old: oldTrees, find: woodFind } = !wood ? { old: 0 } : layOldWood({
   a: wood.a, b: wood.b, road: wood.e.pts, dir: (i) => dir(i, wood.e.pts), rnd: Terrain.mulberry(Terrain.hashSeed(`${seed}/old wood`)), even, clear,

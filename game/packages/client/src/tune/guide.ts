@@ -317,6 +317,11 @@ export const GROUP_HOW: Readonly<Record<string, readonly HowLine[]>> = {
     ['Extra runes', 'More of the lead element: + {combat.formScaling} each. A mixed-in element: a whole rune each.'],
     ['Held spells', '× {combat.channelRate}. The Lightning arc has its own power and interval.'],
   ],
+  'Friendly fire': [
+    ['Who', 'Wizards and allied soldiers hitting each other. What you do to yourself is not friendly fire.'],
+    ['Always the same', 'Healing, Fire thawing a friend, Water putting one out. So is the ground anyone can stand in: fire, ice, puddles and rain.'],
+    ['Barriers', "A friend's hits on your barriers are not changed."],
+  ],
   Statuses: [
     ['Burn', 'A hit adds {status.burnShareFire} × its Fire damage, dealt over {status.burn} s. A weaker hit makes it last longer, never burn slower.'],
     ['Soak and chill', 'Fill by rune, not by damage. Targets with more HP need more.'],

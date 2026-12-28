@@ -1,7 +1,7 @@
 /**
  * What a spell does to a body it touches: damage, healing and statuses, element by element
  * (the rules' PAYLOAD table). Friendly fire is on: harm lands on whoever is hit, ally or not
- * (pillar 3). A Life spell only heals, and its other elements only help.
+ * (pillar 3), an ally by FRIENDLY's shares. A Life spell only heals, and its other elements only help.
  */
 import { possessed } from './possess';
 import { ARMS, CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, JOBS, PERKS, STATUS, STRUCT, T } from './config';
@@ -10,6 +10,7 @@ import { ARCH, ARCHETYPES } from './archetypes';
 import { coverFor, guardMeets, wearGuard } from './jobs';
 import { disruptShare } from './walls';
 import { disruptSeat } from './held';
+import { friendShare } from './friendly';
 import { meetRing } from './court-ring';
 import { disruptEnemy, shutRift } from './enemy-magic';
 import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
@@ -196,6 +197,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // why: design/2026-12-21-general-ward-softens-blows
   const blowHit = physical || o.blow !== undefined || hitKind === HIT_KIND.melee;
   const meets = tSeat >= 0 && !o.pastWards && (o.spell || !arcane || physical), stone = meets && wardsOn(w, tSeat, WARD.stone).length > 0;
+  const ff = friendShare(w, src, t), power = o.scale * ff.damage; // power: what the damage and all that follows from it scale by
   const glass = meets ? wardsOn(w, tSeat, WARD.ward) : [], answers: Answer[] = []; // which of them answer each element (wards.ts)
   for (let id = 1; id <= N_EL; id++) answers[id] = answerTo(w, glass, physical && id === EL.arcane ? EL.earth : id, blowHit); // (no ward answers Arcane as magic)
   /** The share of element `id`'s own effect a ward lets through: as much as of its damage. why: design/2026-12-23-wards-stop-effects-too */
@@ -225,10 +227,10 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     }
     dmg += d;
   }
-  const steamed = o.scald && !o.spell ? STATUS.steamDamage : 1, wardScale = o.scale * steamed; // a ward pays for the damage as it lands, steam's below
+  const steamed = o.scald && !o.spell ? STATUS.steamDamage : 1, wardScale = power * steamed; // a ward pays for the damage as it lands, steam's below
   const arcShare = dmg > 0 ? arcD / dmg : 0;
   const kept = dmg > 0 ? bare / dmg : 0; // the bare hit's size against what the wards let through
-  dmg *= o.scale;
+  dmg *= power;
   // Glass heart (survive): your spells and blows hit harder (your health is lower: survive.ts grant).
   const heart = stackOf(w, srcSeat, PU.glass);
   if (heart) dmg *= 1 + PERKS.glassDmg * heart;
@@ -270,10 +272,10 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (o.scald) { /* steam */ }
     else if (b.burn[t] > 0 && !b.scald[t]) douse(w, t);
     // otherwise each Water rune soaks it a little more (a channel's ticks add up)
-    else if (!o.freeze) addSoak(w, t, water * STATUS.soakPerRune * o.scale * past(EL.water));
-    if (o.push) addKnock(w, t, o.dirX, o.dirY, o.push * water * ss * past(EL.water));
+    else if (!o.freeze) addSoak(w, t, water * STATUS.soakPerRune * o.scale * ff.control * past(EL.water));
+    if (o.push) addKnock(w, t, o.dirX, o.dirY, o.push * water * ss * ff.push * past(EL.water));
     // Water can finish what Cold started, so the order doesn't matter. (Cold in the same spell goes through its own branch; Fire would only thaw it.)
-    if (!cold && !ice && !fire && !o.scald) tryFreeze(w, t, src);
+    if (!cold && !ice && !fire && !o.scald && ff.control > 0) tryFreeze(w, t, src);
   }
   if (fire) {
     // Fire on ice is spent freeing the body; on a chilled one each rune thaws some, and what is left of the flame burns
@@ -285,7 +287,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     else if (b.wet[t] && !water) dry(w, t, fire * STATUS.dryPerRune * o.scale); // each Fire rune dries some: a soaked body takes more
     else if ((!water || o.scald) && !arch?.burnImmune && !(guard && unburnable(w, tSeat))) {
       // Fire's own damage burns on, and only that: what it rode in on brings its own status
-      ignite(w, t, lit * fireD * STATUS.burnShareFire * o.scale * (!o.scald ? 1 : o.spell ? STATUS.scaldShare : STATUS.steamBurn), o.source, undefined, o.scald);
+      ignite(w, t, lit * fireD * STATUS.burnShareFire * power * (!o.scald ? 1 : o.spell ? STATUS.scaldShare : STATUS.steamBurn), o.source, undefined, o.scald);
     }
   }
   // Ice breaks what is frozen, as Earth does below; the thawed body keeps the chill it had left
@@ -297,13 +299,13 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // like the hit (a channel tick, a shard) and by the body's cold weakness or resistance. Only Water freezes.
     // a Cold-coated ward refuses the chill (Ice's or Cold's), and Ice's impact above is matter it can't refuse
     const coldK = (arch?.coldMult ?? 1) * taken(w, t, RES.cold) * past(EL.cold);
-    addChill(w, t, (cold + ice * STATUS.iceChill) * STATUS.chillPerRune * o.scale * coldK);
-    if (wasWet) tryFreeze(w, t, src);
+    addChill(w, t, (cold + ice * STATUS.iceChill) * STATUS.chillPerRune * o.scale * ff.control * coldK);
+    if (wasWet && ff.control > 0) tryFreeze(w, t, src);
   }
   if (lightning) {
     const col = physical ? RES.physical : RES.lightning, lr = guard ? resist(w, tSeat, col) : 0;
     if (b.wet[t]) { // a damp body conducts a little, a soaked one doubles it; a ward meets this part too
-      const more = per.lightning * (o.arm ? weaponRunes(lightning, deep === EL.lightning) : lightning) * o.scale * (STATUS.wetShockMult - 1) * soakOf(w, t);
+      const more = per.lightning * (o.arm ? weaponRunes(lightning, deep === EL.lightning) : lightning) * power * (STATUS.wetShockMult - 1) * soakOf(w, t);
       const a = answers[EL.lightning], met = more * (guard ? taken(w, tSeat, col) : 1);
       const got = a.points ? more * takenPlus(w, t, col, a.points) : met * lets(a);
       bills.push({ on: tSeat, a, held: met - got, got });
@@ -315,7 +317,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // a / (1 + a) with a linear in Lightning, like resistance: each rune stretches the time a body
     // needs to act by the same amount, and nothing locks.
     if (lr < ARMS.resStatus && !b.stun[t]) {
-      const x = STATUS.shockRate * lightning * o.scale * Math.sqrt(STATUS.shockRef / Math.max(1, normalHp(w, t))) * (guard ? taken(w, tSeat, col) : 1) * past(EL.lightning);
+      const x = STATUS.shockRate * lightning * o.scale * ff.control * Math.sqrt(STATUS.shockRef / Math.max(1, normalHp(w, t))) * (guard ? taken(w, tSeat, col) : 1) * past(EL.lightning);
       if (nextFloat(w.rng) < x / (1 + x)) b.stun[t] = Math.max(b.stun[t], T(STATUS.stunTime));
     }
   }
@@ -326,10 +328,10 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // why: design/2026-12-22-knockdown-is-a-chance
     const weight = earth * o.scale * through * (guard ? taken(w, tSeat, RES.physical) : 1) * past(EL.earth);
     if (o.down !== false && !b.down[t] && weight >= (o.spell ? STATUS.knockMin : STATUS.gearKnockMin)) {
-      const x = (o.spell ? STATUS.knockRate : STATUS.gearKnockRate) * weight * Math.sqrt(STATUS.knockRef / Math.max(1, normalHp(w, t)));
+      const x = (o.spell ? STATUS.knockRate : STATUS.gearKnockRate) * weight * ff.control * Math.sqrt(STATUS.knockRef / Math.max(1, normalHp(w, t)));
       if (nextFloat(w.rng) < x / (1 + x)) b.down[t] = T(STATUS.knockdown + STATUS.knockPerRune * (earth - 1));
     }
-    addKnock(w, t, o.dirX, o.dirY, 3 * earth * ss * past(EL.earth));
+    addKnock(w, t, o.dirX, o.dirY, 3 * earth * ss * ff.push * past(EL.earth));
   }
   if (arch?.onlyFire && !fire) dmg = 0; // nor do the mixes' bonuses without fire in them
 
@@ -338,7 +340,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const price = o.noDamage ? 0 : openPrice(w, t, whole); // asked first: the disruption may end the Opening
   // Arcane's disruption: damage plus, never instead. A spell's is a number of its own (DISRUPT.perRune), resisted as its damage is
   if (arcane && dmg > 0) {
-    const d = o.spell ? DISRUPT.perRune * (arcD / DAMAGE.arcane) * o.scale : dmg * disruptShare(els, at);
+    const d = o.spell ? DISRUPT.perRune * (arcD / DAMAGE.arcane) * power : dmg * disruptShare(els, at);
     if (tSeat >= 0) disruptSeat(w, tSeat, d);
     else if (w.magic && !(src >= 0 && b.team[src] === b.team[t])) disruptEnemy(w, t, d);
   }

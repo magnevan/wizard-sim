@@ -9,6 +9,7 @@ import { HIT_KIND, addKnock, setHitKind, slabBlock, softenBlow } from './hit';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { RES, taken } from './guards';
 import { disruptSeat } from './held';
+import { friendShare } from './friendly';
 import { castOnFloes } from './floes';
 import { castOnCore } from './ice';
 import { passesTear } from './enemy-magic';
@@ -59,7 +60,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   let met = 0;
   const b = w.bodies, x = o.ox ?? b.x[src], y = o.oy ?? b.y[src], dx = cosTurns(face), dy = sinTurns(face), full = o.half >= 0.5, tick = w.clock[0];
   const heal = !!o.p?.heal, heart = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;
-  const physical = (i: number) => o.dmg * o.scale * heart * taken(w, i, RES.physical);
+  const physical = (i: number) => o.dmg * o.scale * heart * taken(w, i, RES.physical) * friendShare(w, src, i).damage;
   setHitKind(HIT_KIND.melee);
   const passed = o.swing ? passedOver(w, src, x, y, face, o, o.swing) : -1;
   const panes = strikes && w.magic && b.team[src] === TEAM.players ? glassInReach(w, x, y, face, o) : [];
@@ -85,6 +86,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
       continue;
     }
     // stone armour meets the elements and the physical damage as one blow, so it wears one slab (STRUCT.slabs)
+    const ff = friendShare(w, src, i), lands = strikes && ff.damage > 0;
     const blow: { dmg: number; met: boolean; stopped?: boolean; past?: number } = { dmg: strikes ? physical(i) : 0, met: false };
     let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, power, ux, uy), blow }, false) : 0;
     // A weapon with Arcane in it disrupts a little with every blow, on top of its payload's own (DISRUPT.blow). why: code/2026-12-21-arcane-gear
@@ -94,7 +96,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     const own = strikes && !blow.met ? openPrice(w, i, physical(i)) : 0; // asked first: the disruption may end the Opening
     if (arcane > 0) disruptSeat(w, i, blow.dmg * arcane * DISRUPT.blow);
     let past = blow.past ?? 1; // the share a general ward lets through, of the shove too
-    if (strikes && !blow.met) {
+    if (lands && !blow.met) {
       const whole = slabBlock(w, i, physical(i)), d = softenBlow(w, i, whole); // after the elements
       if (whole > 0) past = d / whole;
       if (d <= 0 && blow.dmg > 0) blow.stopped = true; // only a slab returns 0 for a real blow
@@ -103,7 +105,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
       b.lastHit[i] = tick; b.lastDX[i] = ux; b.lastDY[i] = uy; b.lastKind[i] = HIT_KIND.melee;
       dealt += d + own;
     }
-    if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past);
+    if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past * ff.push);
     if (o.interrupt && dealt > 0 && b.arch[i] === ARCH.swarmer && b.ai[i] === AI.windup) {
       b.ai[i] = AI.cooldown; b.aiT[i] = 0;
     }

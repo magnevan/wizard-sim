@@ -105,6 +105,13 @@ add('combat', {
   formScaling: { text: "Damage each extra rune of the lead element adds, × the first rune's. A mixed-in rune adds 1.", reach: 'lightning/* arcane/* ice/* */*+fire */*+water */*+cold */*+steam life/force+ice earth/area earth/place earth/conjure earth/force sigil/area+fire sigil/area+cold sigil/area+ice sigil/area+steam sigil/area+lightning sigil/area+arcane sigil/area+earth sigil/self+fire sigil/self+ice sigil/self+steam sigil/self+lightning shield/place+ice shield/area+ice shield/place+lightning shield/area+lightning shield/place+arcane shield/area+arcane elements/self+lightning elements/self+ice elements/self+earth', works: 'damage.lightning damage.arcane damage.ice' },
 });
 
+// ---- Friendly fire ----
+add('friendly', {
+  damage: { text: "Friendly fire damage, × what an enemy would take. Burning, wear on a friend's wards and guards, and Arcane's disruption follow it. 0 = none.", reach: 'spell weapon guard', works: 'friendly.push friendly.control' },
+  push: { text: 'How far you shove friends, × what an enemy would be: Water, Earth, weapon blows, guard waves. 0 = they stay put.', reach: '+water +earth weapon guard:bulwark guard:tide', works: 'friendly.damage friendly.control shapes.push' },
+  control: { text: 'Chill and soak build-up on friends, stun and knockdown chance, and how long a javelin pins them. A freeze that does land lasts as long as ever. 0 = none.', reach: '+cold +ice +water +lightning +earth weapon:cold guard:bulwark', works: 'friendly.damage friendly.push status.chillPerRune status.shockRate status.knockRate' },
+});
+
 // ---- Statuses ----
 add('status', {
   soakPool: { text: 'Water needed to soak a target fully, × √max HP. Higher = harder to soak.', reach: '+water +fire guard:tide', works: 'status.soakPerRune status.soakDecay status.dryPerRune' },

@@ -152,10 +152,10 @@ const BLOOM_TURNED: Sprite[] = PAINTED.blossoms ? seq('pb', 4, 12) : ['blossom']
 const BLOOM_BUNCH: Sprite[] = PAINTED.blossoms ? seq('pb', 12, 16) : ['trio', 'dab'];
 const SPIKE_HANG: Sprite[] = PAINTED.spikes ? seq('ps', 12, 16) : ['raceme'];
 /** Leaf sprites by habit. */
-const LEAF_BROAD: Sprite[] = PAINTED.leaves ? [...seq('pl', 0, 4), 'broadA'] : ['broadA', 'broadB'];
+export const LEAF_BROAD: Sprite[] = PAINTED.leaves ? [...seq('pl', 0, 4), 'broadA'] : ['broadA', 'broadB'];
 const LEAF_ROUND: Sprite[] = PAINTED.leaves ? seq('pl', 4, 8) : ['roundA', 'roundB'];
 const LEAF_TUFT: Sprite[] = PAINTED.leaves ? [...seq('pl', 8, 12), 'tuftA'] : ['tuftA', 'tuftB'];
-const LEAF_DROOP: Sprite[] = PAINTED.leaves ? seq('pl', 12, 16) : ['droopA', 'droopB'];
+export const LEAF_DROOP: Sprite[] = PAINTED.leaves ? seq('pl', 12, 16) : ['droopA', 'droopB'];
 /** The leaf sprites by habit, for recipes grown outside this file (world/overgrowth.ts). */
 export const LEAVES = { broad: LEAF_BROAD, round: LEAF_ROUND, tuft: LEAF_TUFT, droop: LEAF_DROOP };
 let loaded: Promise<unknown> = Promise.resolve();

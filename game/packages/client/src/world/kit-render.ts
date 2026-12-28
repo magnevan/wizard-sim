@@ -39,6 +39,7 @@ import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay'
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
 import { woodTree } from './wood-trees';
 import { wildPlants } from './wild-plants';
+import { cliffIvy, footPlants, rimStones } from './cliff-dress';
 import { buildingTufts, clearFeet, contactFilm, feetOf, groundPlan, type Foot } from './kit-contact';
 import { rootOutlines } from './root-feet';
 import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
@@ -1714,6 +1715,7 @@ function cliffFace(pts: number[][], h: number, low: number, inset = false, sink 
   if (own && wall) {
     const m = new THREE.Mesh(wall, gully ? inGully(own, yOf(h), yOf(low)) : own), one = new THREE.Group();
     m.receiveShadow = true; m.castShadow = !gully;
+    const ivy = turfOver() && !gully ? cliffIvy(wall, pts, yOf(h), yOf(low), inset) : null; if (ivy) one.add(ivy);
     return one.add(m);
   }
   if (!ART['cliff-run']) return null;
@@ -3272,9 +3274,11 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
     return { runs, waters };
   })() : null;
   setCurrent(river?.runs ?? null);
-  const fallen = cliffScree(), scree = looseMat() ? fallen.filter((s) => !s.field) : fallen, lying = [...(river ? [...river.waters.flatMap((q) => q.dress.stones), ...data.instances.flatMap((it) => (it.p === 'fall.curtain' && it.pts && it.low != null ? fallStones(it.pts, it.h, it.low) : []))] : bankStones(data.floors, lawnMat))];
+  const fallen = cliffScree(), scree = fallen.filter((s) => !looseMat() || !s.field), lying = [...(river ? [...river.waters.flatMap((q) => q.dress.stones), ...data.instances.flatMap((it) => (it.p === 'fall.curtain' && it.pts && it.low != null ? fallStones(it.pts, it.h, it.low) : []))] : bankStones(data.floors, lawnMat))];
   const stood: Stood[] = country ? data.instances.flatMap((it) => { if (!PACKED.what.test(it.p)) return []; const [w, d] = kitPiece(it.p)?.footprint ?? [2, 2], k = it.scale ?? 1; return [{ x: it.x, y: it.y, h: it.h, a: (w * k) / 2, b: (d * k) / 2, rot: it.rot - Math.PI / 2, open: it.p === 'dress.stone-doorway' }]; }) : [];   // (rot faces the way it looks; its width lies across that)
   if (looseMat()) lying.push(...packing(stood), ...fallen.filter((s) => s.field));
+  const tops = lipPlan(data);
+  if (turfOver()) for (const c of tops.runs) scree.push(...rimStones(c.pts, c.h, !!c.inset, (x, y) => !!tops.ok(x, y, c.h)));
   // (unpainted stones are all one mesh a tile, a cliff's scree and a shore's together)
   const small = (s: Scree) => s.r < 0.32, bare = !looseMat() && !landRock();
   for (const [stones, painted, kind] of bare ? [[[...scree, ...lying], null, 'broken'] as const] : [[scree, landRock() ?? looseMat(), 'broken'], [lying.filter((s) => !small(s)), looseMat(), 'broken'], [lying.filter(small), looseMat(), 'pebble']] as const) {
@@ -3298,7 +3302,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const lowest = Math.min(0, ...data.floors.map((f) => f.h)), bottom = yOf(lowest - 0.4);
   // a lawn's lip over a cliff: the turf rolled over onto a band of earth, with tufts hanging over it (kit-lip.ts), drawn
   // as part of its lawn's floor mesh (no mesh of its own)
-  const tLip = performance.now(), tops = lipPlan(data), lip = cliffLips(tops.runs, tops.ok, tops.clear, turfOver() ? LIP_OVER : LIP);
+  const tLip = performance.now(), lip = cliffLips(tops.runs, tops.ok, tops.clear, turfOver() ? LIP_OVER : LIP);
   yield { text: 'floors' };
   const waters = data.floors.filter((f) => f.mat === 'water');
   for (const f of data.floors) if (f.mat === 'deck') {
@@ -3486,7 +3490,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   setMasonryFeet(WALL_FEET.map((f) => f.pts.map(([x, y]): [number, number] => [x * M, y * M])));   // (no grass card rooted in a plinth)
   for (const m of low.meshes) root.add(tag(m, 'ground'));
   const margin = marginGrass(); if (margin) root.add(margin);   // raised grass at the lawn's edges (kit-ground.ts)
-  const wild = wildPlants(stood); if (wild) root.add(wild);
+  const wild = wildPlants(stood, turfOver() ? [...DRY_CLIFFS].flatMap((it) => footPlants(it.pts!, !!it.inset).map(([x, y]) => [x, y, it.low!])) : []); if (wild) root.add(wild);
   yield { text: 'grass and building stone' };
   if (GROUND_U.grOn.value) root.add(footGrass());   // and round walkers' feet (filled each frame by setGrassPushers)
   inBuildingStone(root);   // blind arches, bridges and cheeks: re-laid in the walls' stone

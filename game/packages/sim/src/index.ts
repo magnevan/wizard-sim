@@ -29,7 +29,7 @@ export * from './state';
 export { surfEntryFits } from './surf-state';
 export { floorDisc } from './surfaces';
 export { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch, palmHalf, palmReach, WALL, type SpellSpec, type Shape, type Mod } from './compile';
-export { CASTS, target as aimSpot, chargeSec, chargeTicks, chargingSpec, concNeed, heldPlace, heldQueue, heldShare, paidSlots, queueOf, selfTarget, selfWorks, sigilReady, sigilWaits, specOf, type Wait, waitLeft } from './cast';
+export { CASTS, target as aimSpot, chargeSec, chargeTicks, chargingSpec, concNeed, heldPlace, heldQueue, heldShare, paidSlots, queueOf, swordMatches, selfTarget, selfWorks, sigilReady, sigilWaits, specOf, type Wait, waitLeft } from './cast';
 export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, streamLaneOf, streamLanes } from './stream-lanes';
 export { carriedRunes, splashRadius, splashRings, splashes } from './missiles';
 export { burstShape, chargeReach, closePower, heldSplash, placeRadius, placeReach, ringRadius, ringReach } from './effects';

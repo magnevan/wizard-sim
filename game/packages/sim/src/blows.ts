@@ -14,7 +14,8 @@ import { castOnCore } from './ice';
 import { passesTear } from './enemy-magic';
 import { clipRay, disruptOf, disruptShare, isEnemyGlass, payloadDamage, rayHitsSeg, segT } from './walls';
 import { batterWall } from './wallblow';
-import { EV, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, type World } from './world';
+import { ARCH } from './archetypes';
+import { AI, EV, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -41,6 +42,7 @@ export interface Blow {
   swing?: number;
   /** A plain blade's Heavy: a mode can ask for one (mode.ts struck: the drum's brass). */
   heavy?: boolean;
+  interrupt?: boolean;
 }
 
 /** The most a nudged friend is pushed (u/s). */
@@ -53,6 +55,7 @@ const NUDGE = 3;
  * view draws as the weapon thrusting or spinning (no burst event: it would read as a nova). Returns how many bodies it met.
  */
 export function weaponBlow(w: World, src: number, face: number, o: Blow): number {
+  const power = o.scale * (o.p?.spell ? 1.6 : ARMS.blowPayload);
   let met = 0;
   const b = w.bodies, x = o.ox ?? b.x[src], y = o.oy ?? b.y[src], dx = cosTurns(face), dy = sinTurns(face), full = o.half >= 0.5, tick = w.clock[0];
   const heal = !!o.p?.heal, heart = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;
@@ -63,7 +66,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   for (const [k, px, py] of panes) {
     met++;
     const d = o.dmg * o.scale * heart, share = o.p ? disruptShare(o.p.counts, o.p.at) : 0;
-    batterWall(w, k, d + (o.p ? payloadDamage(o.p.counts, o.p.at, o.scale * ARMS.blowPayload) : 0), o.p ? o.p.counts[o.p.at * N_EL + EL.fire - 1] : 0, px, py, share ? d * share * DISRUPT.blow + disruptOf(o.p!.counts, o.p!.at, o.scale * ARMS.blowPayload) : 0, src, 0);
+    batterWall(w, k, d + (o.p ? payloadDamage(o.p.counts, o.p.at, power) : 0), o.p ? o.p.counts[o.p.at * N_EL + EL.fire - 1] : 0, px, py, share ? d * share * DISRUPT.blow + disruptOf(o.p!.counts, o.p!.at, power) : 0, src, 0);
   }
   for (let i = 0; i < b.kind.length; i++) {
     if (!inWay(w, i) || i === src || (panes.length && panes.some(([k]) => behind(w, k, x, y, b.x[i], b.y[i])))) continue;
@@ -83,7 +86,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     }
     // stone armour meets the elements and the physical damage as one blow, so it wears one slab (STRUCT.slabs)
     const blow: { dmg: number; met: boolean; stopped?: boolean; past?: number } = { dmg: strikes ? physical(i) : 0, met: false };
-    let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, o.scale * ARMS.blowPayload, ux, uy), blow }, false) : 0;
+    let dealt = o.p ? hit(w, i, o.p, { ...hitOpts(o.p, src, power, ux, uy), blow }, false) : 0;
     // A weapon with Arcane in it disrupts a little with every blow, on top of its payload's own (DISRUPT.blow). why: code/2026-12-21-arcane-gear
     // spell shaping spares allies here as it does in hit()
     const spared = src < MAX_SEATS && shapes(w, src) && b.team[i] === b.team[src];
@@ -101,6 +104,9 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
       dealt += d + own;
     }
     if (!heal && !blow.stopped) addKnock(w, i, ux, uy, o.knock * past);
+    if (o.interrupt && dealt > 0 && b.arch[i] === ARCH.swarmer && b.ai[i] === AI.windup) {
+      b.ai[i] = AI.cooldown; b.aiT[i] = 0;
+    }
     hitEvent(w, i, dealt, o.look, src);
   }
   // its elements reach the harbor's two sources too

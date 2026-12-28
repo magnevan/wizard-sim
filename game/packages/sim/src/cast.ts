@@ -29,11 +29,15 @@ import { indoorsClip } from './indoors';
 import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { castTires } from './tired';
-import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
+import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, swordBlow, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { onFixture, possessed, possession } from './possess';
-import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, mendable, regenOf, runeFeed, runeMax, runeRate, type World } from './world';
+import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, mendable, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
+
+/** Only literal Fire after combinations. Life lends resistance, Shield and Sigil keep their casts. */
+export const swordMatches = (q: readonly Element[]): boolean =>
+  q.includes('fire') && !q.some(el => el === 'life' || el === 'shield' || el === 'sigil');
 
 /** The rules' cast for each CAST_ID (index 0, no cast, reads as Force). */
 export const CASTS: readonly Cast[] = ['force', 'force', 'area', 'place', 'self', 'conjure'];
@@ -84,7 +88,7 @@ function refundQueue(w: World, i: number): void {
  * Can seat i cast Sigil now: with a Binding free, or with a weapon in hand, whose Binding the next one takes over at once.
  * why: design/2026-12-22-weapon-swap-takes-its-binding
  */
-export const sigilReady = (w: World, i: number): boolean => freeBindings(w, i) >= 1 || !!w.seats.weapon[i];
+export const sigilReady = (w: World, i: number): boolean => !!w.mode.swordTrial || freeBindings(w, i) >= 1 || !!w.seats.weapon[i];
 
 /** Is a Sigil of seat i's waiting for a Binding that is cooling down? It can be queued, and cast once the Binding is back. why: design/2026-12-27-sigil-queues-while-it-comes-back */
 export const sigilWaits = (w: World, i: number): boolean => !sigilReady(w, i) && bindingComing(w, i);
@@ -319,8 +323,8 @@ export function selfWorks(w: World, i: number): boolean {
   return spec.shape !== 'none' && stylePays(w, i, spec);
 }
 
-/** Winds up the queue's runes in `q` (loaded): what is paid beyond them goes back to its pool, and what is still owed is let go. */
-function startCast(w: World, i: number, castId: number, q: readonly Element[]): void {
+/** Pays for the queue's runes in `q` (loaded): what is paid beyond them goes back to its pool, and what is still owed is let go. */
+function payCast(w: World, i: number, castId: number, q: readonly Element[]): SpellSpec {
   const s = w.seats;
   if (q.length < s.queueLen[i]) {
     for (let k = 0; k < s.queueLen[i]; k++) refund(w, i, elementName(s.queue[i * QUEUE_MAX + k]), oweAt(w, i, k));
@@ -339,6 +343,11 @@ function startCast(w: World, i: number, castId: number, q: readonly Element[]): 
   s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? Math.min(1, s.bufCharge[i] / chargeTicks(spec)) : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up
   s.bufCharge[i] = 0;
   s.conc[i] -= lumpOf(spec);
+  return spec;
+}
+
+function startCast(w: World, i: number, castId: number, q: readonly Element[]): void {
+  const s = w.seats, spec = payCast(w, i, castId, q);
   s.phase[i] = PHASE.windup;
   // Blink is instant: it must feel snappy. Haste speeds every wind-up.
   s.timer[i] = spec.shape === 'blink' ? 0 : Math.round(T(RHYTHM.windup + RHYTHM.windupPerRune * s.castLen[i]) / hasteOf(w, i));
@@ -518,6 +527,15 @@ function strikeFrom(w: World, i: number, face: number, t: number): void {
 function landBlow(w: World, i: number, face: number): void {
   const s = w.seats, k = s.blowK[i];
   s.blowK[i] = 0;
+  // The press reserved the payload in castQueue. Runes typed during the swing belong to the next cast.
+  if (trialSword(w, i) && k < BLOW_SWEEP) {
+    const runes = s.castLen[i] ? specOf(w, i) : null;
+    swordBlow(w, i, face, k === 2 ? s.blowQ[i] : null, runes);
+    s.castLen[i] = 0;
+    if (k === 1) toRecovery(w, i, Math.max(0, strikeRecovery(w, i) - s.blowQ[i]), true);
+    else toRecovery(w, i);
+    return;
+  }
   if (k === 1) { const r = Math.max(0, strikeRecovery(w, i) - s.blowQ[i]); strike(w, i, face); toRecovery(w, i, r, true); }
   else if (k >= BLOW_SWEEP) { const r = Math.max(0, strikeRecovery(w, i) - strikeStartup(w, i) - sweepSpin(w, i)); sweepEnd(w, i, k === BLOW_SWEPT); toRecovery(w, i, r, true); }
   else { heavy(w, i, face, s.blowQ[i]); toRecovery(w, i); }
@@ -542,7 +560,7 @@ function toRecovery(w: World, i: number, seconds = RHYTHM.recovery, cancels = fa
   w.seats.phase[i] = PHASE.recover;
   w.seats.timer[i] = Math.round(T(seconds) / hasteOf(w, i));
   // a weapon blow's follow-through: past its committed share a spell or a Retreat may cut the rest (cast() below)
-  w.seats.cancelAt[i] = cancels ? Math.round(w.seats.timer[i] * (1 - ARMS.strikeCommit)) : 0;
+  w.seats.cancelAt[i] = cancels ? Math.round(w.seats.timer[i] * (1 - (trialSword(w, i) ? 0.18 : ARMS.strikeCommit))) : 0;
 }
 
 function windupTick(w: World, i: number, held: number, act: boolean): void {
@@ -683,6 +701,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     const c = s.handT[i] === 0 && (s.queueLen[i] === 0 || hand) ? s.bufCast[i] : 0;
     if (c) { s.bufCast[i] = 0; s.bufTicks[i] = 0; s.bufHand[i] = 0; }
     if (c === CAST_ID.force) {
+      if (trialSword(w, i)) s.castLen[i] = 0;
       if (held & BTN.force) s.handT[i] = 1;
       else { strikeFrom(w, i, face, 0); return; } // tapped while busy: a Strike
     } else if (s.handT[i] > 0 && held & BTN.force) { if (++s.handT[i] > TAP) holdTick(w, i); }
@@ -736,6 +755,12 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
         const need = queued.form === EL.shield && s.conc[i] <= concNeed(queued) ? concNeed(queued) : undefined;
         const far = tooFarToOpen(w, i, queued) ? { text: 'far' } : {};
         w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need, refused: 1, ...far }); break;
+      }
+      if (c === CAST_ID.force && trialSword(w, i) && swordMatches(runes)) {
+        payCast(w, i, c, runes);
+        if (held & BTN.force) s.handT[i] = 1;
+        else strikeFrom(w, i, aimFace(w, i), 0);
+        break;
       }
       startCast(w, i, c, runes);
       // Instant spells (Blink) go off this very tick.

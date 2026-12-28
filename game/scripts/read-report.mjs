@@ -134,7 +134,7 @@ try {
     for (let t = 0; t < leg.ticks; t++) ins(leg.first + t).forEach((x, p) => sim.encodeInput(x, v, (t * leg.seats + p) * sim.INPUT_BYTES));
     const keyframes = await Promise.all(leg.keyframes.slice(1).map(async (k) => ({ tick: k.tick - leg.first, snapshot: await snap(k) })));
     writeFileSync(out, JSON.stringify({
-      kind: 'wizard-sim-bench', v: 1, name: r.id, note: `from report ${r.id}`, room: leg.room, checkpoint: leg.checkpoint, players: leg.players, runes: leg.runes || undefined,
+      kind: 'wizard-sim-bench', v: 1, name: r.id, note: `from report ${r.id}`, room: leg.room, checkpoint: leg.checkpoint, players: leg.players, runes: leg.runes || undefined, sword: leg.sword || undefined,
       ticks: leg.ticks, tuning: leg.tunes.filter((t) => t.at <= leg.first).at(-1)?.map, made: r.made, build: `${r.commit} ${r.sim}`, snapshot: await snap(start),
       inputs: Buffer.from(buf).toString('base64'), seats: leg.seats, keyframes,
       hashes: leg.first % 60 === 0 && leg.hashes.every(([t], i) => t === leg.first + (i + 1) * 60) ? leg.hashes.map(([, h]) => h) : undefined,

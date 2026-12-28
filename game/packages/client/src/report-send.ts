@@ -68,7 +68,7 @@ function legText(l: LegFile): string[] {
   const mean = (k: number) => Math.round(t.reduce((n, r) => n + r[k], 0) / t.length), most = (k: number) => Math.max(...t.map((r) => r[k]));
   return [
     `## ${l.room}: ${head}`,
-    `Ticks ${l.first} to ${l.first + l.ticks} (${clock(l.first)} to ${clock(l.first + l.ticks)})${l.runes ? ', all runes (?runes=1)' : ''}${l.keyframes.some((k) => k.edited) ? ', changed by hand in the Tools panel' : ''}`,
+    `Ticks ${l.first} to ${l.first + l.ticks} (${clock(l.first)} to ${clock(l.first + l.ticks)})${l.runes ? ', all runes (?runes=1)' : ''}${l.sword ? ', the Flame sword trial (?sword=1)' : ''}${l.keyframes.some((k) => k.edited) ? ', changed by hand in the Tools panel' : ''}`,
     ...l.tunes.filter((x) => Object.keys(x.map).length).map((x) => `Tuning from tick ${x.at}: ${JSON.stringify(x.map)}`),
     ...(t.length ? [`Frames: ${mean(1)} a second on average, ${Math.min(...t.map((r) => r[1]))} at worst; longest frame ${most(2)} ms`] : []),
     ...(t.length && l.match ? [`Network: round trip ${mean(3)} ms on average, ${most(3)} at worst; ${t.reduce((n, r) => n + r[4], 0)} ticks replayed, ${t.reduce((n, r) => n + r[5], 0)} waited`] : []),

@@ -109,6 +109,8 @@ export interface EnemyRules {
 }
 
 export interface Mode {
+  /** Offline Flame sword playtest (?sword=1). */
+  readonly swordTrial?: boolean;
   readonly id: ModeId;
   /** A wizard can possess fixtures here (possess.ts). */
   readonly possession?: Possession;

@@ -40,6 +40,8 @@ const POS_RING = 512;
 const HASH_SETTLE = 30;
 /** An aim this near (u, each way) a body's feet is on it: half an aim unit, which is what rounding takes off, and a little. */
 const ON_BODY = AIM_UNIT * 0.51;
+/** A body that seems to have moved faster than this (u a tick) is another one, born in the same slot. */
+const FLIT = 0.4;
 /** How many recent real inputs the world-point estimate may intersect. */
 const AIM_HISTORY = 24;
 /** Sampling delays (ticks between a peer reading its world and the tick its input is for) that are tried. */
@@ -53,6 +55,8 @@ const SWEEP_TICKS = 10, SWEEP_MAX = 0.12;
  * came and not from the tick they were for: on a line that is always slow, a friend goes on walking.
  */
 const WALK_ON = 15;
+/** Inputs later than this (ticks) don't move the friend on any further: after a silence a line hands over old packets first, and they may have stopped long since. */
+const WALK_LATE = 45;
 
 /**
  * How a remote seat's aim is guessed. 'world': the cursor stays on the same world point (or a
@@ -365,7 +369,7 @@ export class RollbackSession extends LockstepSession {
       const prev = this.inputs.get(k)?.[p];
       if (!prev) continue;
       const [aimX, aimY] = this.predictAim(t, p, k, prev);
-      const walks = t - Math.max(k, this.heardAt[p]) <= WALK_ON;
+      const walks = t - Math.max(k, Math.min(this.heardAt[p], k + WALK_LATE)) <= WALK_ON;
       return { ...prev, buttons: prev.buttons & HELD_BUTTONS, press0: 0, press1: 0, moveX: walks ? prev.moveX : 0, moveY: walks ? prev.moveY : 0, aimX, aimY };
     }
     return NO_INPUT;
@@ -388,7 +392,8 @@ export class RollbackSession extends LockstepSession {
     const me = this.seats[p], was = from - me, is = now - me, x = this.posX[from] + last.aimX * AIM_UNIT, y = this.posY[from] + last.aimY * AIM_UNIT;
     for (let i = 0; i < MAX_BODIES; i++) {
       if (i === me || !this.posKind[was + i] || Math.abs(this.posX[was + i] - x) > ON_BODY || Math.abs(this.posY[was + i] - y) > ON_BODY) continue;
-      return this.posKind[is + i] !== this.posKind[was + i] ? null : [clampAim((this.posX[is + i] - this.posX[now]) / AIM_UNIT), clampAim((this.posY[is + i] - this.posY[now]) / AIM_UNIT)];
+      if (this.posKind[is + i] !== this.posKind[was + i] || Math.hypot(this.posX[is + i] - this.posX[was + i], this.posY[is + i] - this.posY[was + i]) > FLIT * (t - k)) return null;
+      return [clampAim((this.posX[is + i] - this.posX[now]) / AIM_UNIT), clampAim((this.posY[is + i] - this.posY[now]) / AIM_UNIT)];
     }
     return null;
   }

@@ -8,9 +8,11 @@ import * as yards from '../../../../tools/wilds/yards.mjs';
 
 type Pt = [number, number];
 interface Yard { size: Pt; groups: { by: string; things?: [string, number, number, number?, number?][] }[] }
-const { YARDS, outline, shape, within, furnish } = yards as {
+interface Thing { piece: string; at: Pt; turn: number; scale?: number }
+const { YARDS, outline, shape, within, furnish, ground, meet } = yards as {
+  ground: (it: Thing) => Pt[]; meet: (a: Pt[], b: Pt[]) => boolean;
   YARDS: Record<string, Yard>; outline: (rnd: () => number, hw: number, size: number) => Pt[]; shape: (corners: Pt[], hw: number) => Pt[]; within: (poly: Pt[], p: Pt, off?: number) => boolean;
-  furnish: (yard: Yard, corners: Pt[], hw: number) => { things: { piece: string; at: Pt; turn: number }[] } | null;
+  furnish: (yard: Yard, corners: Pt[], hw: number) => { things: Thing[] } | null;
 };
 const PIECES = (kit as { pieces: Record<string, { footprint?: number[] }> }).pieces;
 
@@ -19,14 +21,14 @@ function lay(lake: boolean, room = 200) {
   const taken: [number, number, number][] = [], road = (sx: number): Pt[] => Array.from({ length: 34 }, (_, i) => [sx * i * 2, 0]);
   const wet = (_x: number, y: number) => lake && y > 70, near = (x: number, y: number) => (Math.abs(x) > 66 ? Math.hypot(Math.abs(x) - 66, y) : Math.abs(y));
   const free = (x: number, y: number, r: number) => Math.hypot(x, y) < room && !wet(x, y + r) && near(x, y) > r + 3.4 && taken.every(([a, b, q]) => Math.hypot(a - x, b - y) > q + r);
-  const objects: { kind: string; piece?: string; at: Pt }[] = [], ways: string[] = [];
+  const objects: { id?: string; kind: string; piece?: string; at: Pt; turn?: number; scale?: number }[] = [], ways: string[] = [], fences: Pt[][] = [];
   let n = 0;
   const got = village.layVillage({
     hub: { id: 'village', x: 0, y: 0, r: 58, i: 0 }, arms: [road(1), road(-1)], kinds: ['inn', 'farmhouse', 'croft', 'smithy', 'farmhouse', 'corner', 'hut', 'farmhouse', 'croft', 'shed'], rnd: () => (n = (n * 7 + 3) % 11) / 11, builders: {},
     halfOf: () => [5, 4], put: (piece: string, x: number, y: number, r: number) => { taken.push([x, y, r]); objects.push({ kind: 'put', piece, at: [x, y] }); return true; },
-    shut: (x: number, y: number, r: number) => taken.push([x, y, r]), free, wet, roadNear: near, trackNear: () => 1e9, trodden: (_: Pt[], _w: number, what: string) => ways.push(what), fence: () => {}, objects, at: (x: number, y: number) => [x, y] as Pt,
+    shut: (x: number, y: number, r: number) => taken.push([x, y, r]), free, wet, roadNear: near, trackNear: () => 1e9, trodden: (_: Pt[], _w: number, what: string) => ways.push(what), fence: (what: string, pts: Pt[]) => { if (what === 'yard') fences.push(pts); }, objects, at: (x: number, y: number) => [x, y] as Pt,
   });
-  return { got, objects, ways };
+  return { got, objects, ways, fences };
 }
 
 describe('a village of a wide land', () => {
@@ -48,6 +50,17 @@ describe('a village of a wide land', () => {
     expect(ways).toContain('the way down to the water');
     expect(objects.some((o) => o.piece === 'dress.old-boat')).toBe(true);
   });
+  it('has every yard whole on the land: nothing through its fence, and no fence through another', () => {
+    const { objects, fences } = lay(false);
+    expect(fences.length).toBeGreaterThanOrEqual(6);
+    const side = (a: Pt, b: Pt, c: Pt): number => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+    const crosses = (a: [Pt, Pt][], b: [Pt, Pt][]): boolean => a.some(([p, q]) => b.some(([r, t]) => side(p, q, r) !== side(p, q, t) && side(r, t, p) !== side(r, t, q)));
+    const edges = fences.map((f) => f.slice(1).map((q, i): [Pt, Pt] => [f[i], q]));
+    for (const [i, a] of edges.entries()) {
+      for (const it of objects.filter((o) => o.id?.startsWith(`yard-village-${i}-`))) expect(crosses(a, ground(it as Thing).map((c, q, all): [Pt, Pt] => [c, all[(q + 1) % 4]])), `${it.piece} through the fence of yard ${i}`).toBe(false);
+      for (const b of edges.slice(i + 1)) expect(crosses(a, b)).toBe(false);
+    }
+  });
   it('says what there was no room for', () => {
     expect(lay(false, 14).got.short.length).toBeGreaterThan(0);
   });
@@ -65,8 +78,8 @@ describe("the yards behind a village's houses", () => {
       if (!has) continue;
       laid++; most.add(has.things.length);
       for (const [i, a] of has.things.entries()) {
-        expect(within(shape(corners, hw), a.at, Math.min(...PIECES[a.piece].footprint!) / 2 - 0.01), `${a.piece} in ${JSON.stringify(corners)}`).toBe(true);
-        for (const b of has.things.slice(i + 1)) expect(Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1])).toBeGreaterThan(1);
+        for (const c of ground(a)) expect(within(shape(corners, hw), c), `${a.piece} in ${JSON.stringify(corners)}`).toBe(true);
+        for (const b of has.things.slice(i + 1)) expect(meet(ground(a), ground(b)), `${a.piece} in ${b.piece}`).toBe(false);
       }
     }
     expect(laid, 'yards with room for the first group').toBeGreaterThan(20);

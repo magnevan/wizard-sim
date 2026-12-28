@@ -15,8 +15,8 @@ const GREEN = 11, GAP = 1.6;
 const CROPS = ['setpiece.field-wheat', 'setpiece.field-greens', 'setpiece.field-beans'];
 
 /**
- * `arms`: every road out of the village, as points from its middle outward. `at(x, y)`: is this open, level, dry ground? `wet(x, y)`: is there
- * water? `shut(x, y, r)`: nothing else may stand here. Returns what was laid and `short`: what there was no room for.
+ * `arms`: every road out of the village, as points from its middle outward. `free(x, y, r)`: is this open, level, dry ground with nothing on it?
+ * `wet(x, y)`: is there water? `at(x, y)`: the scene's coordinates. `shut(x, y, r)`: nothing else may stand here. Returns what was laid and `short`: what there was no room for.
  */
 export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut, free, wet, roadNear, trackNear, trodden, fence, objects, at }) {
   const c = [hub.x, hub.y], dealt = {}, got = { plots: 0, lanes: 0, yards: 0, strips: 0, water: false, graves: 0 }, short = [];
@@ -28,7 +28,7 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
   const fill = (m, u, a, b) => { for (let s = -a + 1; s < a + 1; s += 2.4) for (let t = -b + 1; t < b + 1; t += 2.4) shut(...from(m, u, Math.min(s, a - 0.6), Math.min(t, b - 0.6)), 1.5); };
   const line = (a, b, step = 2) => { const n = Math.max(1, Math.ceil(dist(a, b) / step)); return Array.from({ length: n + 1 }, (_, q) => [a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n]); };
   /** A way people have worn, a little crooked, kept free of anything else. */
-  const path = (a, b, w, what) => { const l = dist(a, b) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, pts = line(a, b, 3).map(([x, y], q, all) => { const o = Math.sin((q / (all.length - 1)) * Math.PI * 2) * Math.min(1.2, l / 24); return [x + nx * o, y + ny * o]; }); trodden(pts, w, what); for (const p of pts) shut(...p, w / 2 + 0.6); };
+  const path = (a, b, w, what, sway = 1.2) => { const l = dist(a, b) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, pts = line(a, b, 3).map(([x, y], q, all) => { const o = Math.sin((q / (all.length - 1)) * Math.PI * 2) * Math.min(sway, l / 24); return [x + nx * o, y + ny * o]; }); trodden(pts, w, what); for (const p of pts) shut(...p, w / 2 + 0.6); };
   /** The compass bearing of a direction: 0 is up the screen, 90 to the right. */
   const bearing = ([x, y]) => (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360;
 
@@ -45,7 +45,7 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
     }
     if (best) {
       const { head, end, a } = best, u = [Math.cos(a), Math.sin(a)];
-      path(head, from(end, u, 2.2, 0), 2.2, 'the way down to the water'); got.water = true;
+      path(head, from(end, u, 2.2, 0), 2.2, 'the way down to the water', 2.6); trodden([c, head], 2.2, 'the way down to the water'); got.water = true;
       const first = (piece, r, spots, more) => spots.some(([s, t]) => put(piece, ...from(end, u, s, t), r, { keep: 0, ...more }));
       if (!first('dress.old-boat', 2.2, [-3, -4.6, -6.4, -8.4].flatMap((s) => [[s, 4.8], [s, -4.8], [s, 7], [s, -7]]), { turn: bearing([-u[1], u[0]]), name: "a boat of the village's" })) short.push('a boat');
       first('dress.wash-tub', 1.1, [-2.5, -4.5, -7, -9, -12].flatMap((s) => [[s, 3], [s, -3]]), { turn: 'S', name: 'where they wash' });
@@ -99,6 +99,7 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
     fence('field-wall', [from(m, u, a * 0.2, side * (b + w)), from(m, u, a + w, side * (b + w)), from(m, u, a + w, -side * b * 0.4)], "the wall of the village's field", 0.9, 'field');
     // the barn stands by its gate
     barn: for (const s of [9, -9, 13, -13]) for (const t of [6.5, 9, 12]) if (put('house.barn', ...from(gate, u, s, -side * t), 6, { turn: bearing([-u[0] * Math.sign(s), -u[1] * Math.sign(s)]), look: builders, name: "the village's barn" })) { got.plots++; break barn; }
+    if (!got.plots) short.push('a barn');
     break field;
   }
   if (!got.strips) short.push('a field');
@@ -118,29 +119,35 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
   }
   if (!got.graves) short.push('graves');
   // ---- plots: a house to the road with a yard behind it, the nearest to the green first
-  /** A yard's own coordinates (yards.mjs) on the land, `k` -1 if it is laid mirrored. */
+  /** A yard's own coordinates (yards.mjs) on the land; `k` -1: the way in is by the house's other corner. */
   const onLand = (house, f, u, hd, k) => ([s, t]) => [house[0] + u[0] * s * k - f[0] * (hd + t), house[1] + u[1] * s * k - f[1] * (hd + t)];
   /** Places all over a yard, `off` u inside its fence and `step` u apart. */
   const allOver = (poly, off, step) => { const got = [], x = poly.map((q) => q[0]), y = poly.map((q) => q[1]); for (let s = Math.min(...x); s <= Math.max(...x); s += step) for (let t = Math.min(...y); t <= Math.max(...y); t += step) if (within(poly, [s, t], off)) got.push([s, t]); return got; };
   /** The yards a house could have, the best first: who lives there (each household once before any comes again), in a yard that suits them. */
-  const yardsFor = (hw) => {
+  const yardsFor = (hw, hd) => {
     const names = Object.keys(YARDS).map((name) => ({ name, by: (dealt[name] ?? 0) + rnd() * 0.9 })).sort((a, b) => a.by - b.by), got = [];
-    for (const { name } of names) for (const q of [rnd(), rnd() * 0.5, 0]) { const [least, most] = YARDS[name].size, corners = outline(rnd, hw, least + (most - least) * q), has = furnish(YARDS[name], corners, hw); if (has) { const poly = shape(corners, hw); got.push({ name, corners, has, poly, over: [...allOver(poly, 0.5, 2), ...corners] }); } }
+    for (const { name } of names) for (const q of [rnd(), rnd() * 0.5, 0]) { const [least, most] = YARDS[name].size, corners = outline(rnd, hw, least + (most - least) * q), has = furnish(YARDS[name], corners, hw); if (has) { const poly = shape(corners, hw); got.push({ name, corners, has, poly, over: [...allOver(poly, 0.5, 2), ...fenceLine(corners), ...round(hw, hd)] }); } }
     return got;
   };
+  /** Along a yard's fence, a step of 1 u. */
+  const fenceLine = (corners) => corners.slice(1).flatMap((q, i) => line(corners[i], q, 1));
+  /** Round the house from its front to the way in: people come by here, so nothing else may stand here. */
+  const round = (hw, hd) => [[hw + 1.2, -2 * hd], [hw + 1.2, -hd], [hw + 1.2, 0], [hw + 1.2, 1.8]];
   const back = ({ name, corners, has, poly }, house, f, u, hw, hd, k) => {
-    const on = onLand(house, f, u, hd, k), n = got.yards;
+    // (`flip`: is the yard laid mirrored? It is so with the way in by one corner on this side of the road, by the other on that)
+    const on = onLand(house, f, u, hd, k), n = got.yards, flip = Math.sign(k * (f[0] * u[1] - f[1] * u[0]));
     dealt[name] = (dealt[name] ?? 0) + 1;
     fence('yard', corners.map(on), 'the fence of a yard', 1.1, 'rail');
     // (by hand, for they stand closer than things by a road do)
-    for (const [q, { piece, at: p, turn, scale }] of has.things.entries()) objects.push({ id: `yard-${hub.id}-${n}-${q}`, kind: 'vignette', piece, at: at(...on(p)), turn: Math.round(bearing(f) + k * turn + 720) % 360, ...(scale !== 1 ? { scale } : {}), name: `in a yard (${name})` });
+    for (const [q, { piece, at: p, turn, scale }] of has.things.entries()) objects.push({ id: `yard-${hub.id}-${n}-${q}`, kind: 'vignette', piece, at: at(...on(p)), turn: Math.round(bearing(f) + flip * turn + 720) % 360, ...(scale !== 1 ? { scale } : {}), name: `in a yard (${name})` });
     for (const [w, ...pts] of has.worn) trodden(pts.map(on), w, 'worn ground in a yard');
-    trodden([[hw * 0.98, -0.6], [hw * 0.8, 1.8], [0, 3]].map(on), 1.5, 'worn ground in a yard');
+    trodden([[hw + 1.1, -1.4 * hd], [hw + 1.1, 0.4], [hw * 0.75, 2.1], [0, 3]].map(on), 1.4, 'worn ground in a yard');
     for (const p of allOver(poly, 0.7, 2)) shut(...on(p), 1.5);
+    for (const p of [...fenceLine(corners), ...round(hw, hd)]) shut(...on(p), 0.7);
   };
   /** Stands one house at the first place with room for it: with its yard if there is any, else (`bare`) without. */
   const plot = (building, bare) => {
-    const [hw, hd] = halfOf(building), yards = bare ? [] : yardsFor(hw), k = got.plots % 2 ? 1 : -1;
+    const [hw, hd] = halfOf(building), yards = bare ? [] : yardsFor(hw, hd), k = got.plots % 2 ? 1 : -1;
     for (const { p, u, d } of slots) for (const side of [1, -1]) {
       // (the inn is on the green; a smithy keeps to the edge, for its fire)
       if (building === 'smithy' ? d < hub.r * 0.45 : building === 'inn' && d > GREEN + 14) continue;
@@ -160,7 +167,7 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
     return false;
   };
   const left = kinds.filter((k) => !plot(k, false));
-  for (const k of left) if (got.plots < 8) plot(k, true);
+  for (const k of left) if ((got.plots >= 8 && !['inn', 'smithy'].includes(k)) || !plot(k, true)) if (k === 'inn' || k === 'smithy') short.push(`a ${k}`);
   if (got.plots < 6) short.push(`houses (${got.plots})`);
 
   return { ...got, short };

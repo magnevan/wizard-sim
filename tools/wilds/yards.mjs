@@ -55,6 +55,16 @@ export function within(poly, [x, y], off = 0) {
   return inside;
 }
 
+/** The corners of the ground a thing covers: its footprint in kit.json, `turn` degrees clockwise. */
+export function ground({ piece, at, turn, scale = 1 }) {
+  const [w, d] = SIZES[piece].footprint.map((q) => (q * scale) / 2), a = (turn * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  return [[-w, -d], [w, -d], [w, d], [-w, d]].map(([x, y]) => [at[0] + c * x - s * y, at[1] + s * x + c * y]);
+}
+/** Do two four-cornered shapes overlap? */
+export const meet = (a, b) => [a, b].every((poly) => poly.every((p, i) => { const q = poly[(i + 1) % poly.length], n = [p[1] - q[1], q[0] - p[0]], on = (all) => all.map((v) => v[0] * n[0] + v[1] * n[1]), [x, y] = [on(a), on(b)]; return Math.max(...x) > Math.min(...y) && Math.max(...y) > Math.min(...x); }));
+/** u along and in that a group may move to find room. */
+const NUDGES = [0, 0.4, 0.8, -0.4].flatMap((q) => [0, 0.5, 1, 1.6].map((p) => [p, q])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+
 /** What stands in a yard of this outline, in its own coordinates: `things` with `turn` clockwise from facing the house, and `worn`; or null if not even its first group has room. */
 export function furnish(yard, corners, hw) {
   const [far, near] = corners.slice(-3, -1), side = corners.at(-4), poly = shape(corners, hw), things = [], worn = [];
@@ -65,17 +75,22 @@ export function furnish(yard, corners, hw) {
     house: [[0, 0.4], [1, 0], [0, 1], 0], back: [mid(far, near), b, into, lean], far: [far, b, into, lean], near: [near, [-b[0], -b[1]], into, lean],
     side: [mid(far, side), a, across, (Math.atan2(across[0], -across[1]) * 180) / Math.PI],
   };
-  /** The way from the house's corner to the middle of the yard stays free. */
-  const wayIn = ([x, y], r) => within([[hw - 2.4, 0.3], [hw - 2.4, 3.2], [hw + 6, 3.2], [hw + 6, 0.3]], [x, y], 0) || Math.hypot(Math.max(0, hw - 2.4 - x), Math.max(0, y - 3.2, 0.3 - y)) < r * 0.8;
+  // (the way from the house's corner to the middle of the yard stays free)
+  const wayIn = [[hw - 2.2, 0.3], [hw + 6, 0.3], [hw + 6, 3], [hw - 2.2, 3]];
   for (const [i, { by, things: some = [], worn: bare = [] }] of yard.groups.entries()) {
-    const [o, u, v, lean] = FROM[by], to = ([s, t]) => [o[0] + u[0] * s + v[0] * t, o[1] + u[1] * s + v[1] * t], laid = [];
-    for (const [piece, s, t, turn = 0, scale = 1] of some) {
-      const at = to([s, t]), [w, d] = SIZES[piece].footprint.map((q) => q * scale), r = (w + d) / 4, thin = Math.min(w, d) / 2;
-      if (!within(poly, at, thin) || wayIn(at, r) || things.some((q) => Math.hypot(q.at[0] - at[0], q.at[1] - at[1]) < q.r + r - 0.2)) break;
-      laid.push({ piece, at, turn: turn + lean, scale, r });
-    }
-    if (laid.length < some.length) { if (!i) return null; continue; }
-    things.push(...laid); worn.push(...bare.map(([w, ...pts]) => [w, ...pts.map(to)]));
+    const [o, u, v, lean] = FROM[by];
+    // where it is meant to lie, or else a little further in
+    const laid = NUDGES.map(([p, q]) => {
+      const to = ([s, t]) => [o[0] + u[0] * (s + p) + v[0] * (t + q), o[1] + u[1] * (s + p) + v[1] * (t + q)], all = [];
+      for (const [piece, s, t, turn = 0, scale = 1] of some) {
+        const it = { piece, at: to([s, t]), turn: turn + lean, scale }, box = ground(it);
+        if (!box.every((c, q) => within(poly, c, 0.12) && within(poly, [(c[0] + box[(q + 1) % 4][0]) / 2, (c[1] + box[(q + 1) % 4][1]) / 2], 0.12)) || meet(box, wayIn) || [...things, ...all].some((o) => meet(box, ground(o)))) return null;
+        all.push(it);
+      }
+      return { all, to };
+    }).find(Boolean);
+    if (!laid) { if (!i) return null; continue; }
+    things.push(...laid.all); worn.push(...bare.map(([w, ...pts]) => [w, ...pts.map(laid.to)]));
   }
   return { things, worn };
 }

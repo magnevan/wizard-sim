@@ -52,7 +52,7 @@ const SWEEP_TICKS = 10, SWEEP_MAX = 0.12;
 /**
  * A friend we stopped hearing from is guessed to walk on for at most this many ticks (0.25 s) after their last inputs came, then
  * to stand still until more do: their page froze, and every further step would be one to take back. Counted from when the inputs
- * came and not from the tick they were for: on a line that is always slow, a friend goes on walking.
+ * came and not from the tick they were for: on a line that is always slow, a friend goes on walking (up to `WALK_LATE`).
  */
 const WALK_ON = 15;
 /** Inputs later than this (ticks) don't move the friend on any further: after a silence a line hands over old packets first, and they may have stopped long since. */

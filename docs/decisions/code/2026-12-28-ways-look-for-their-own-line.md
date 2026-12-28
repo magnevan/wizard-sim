@@ -15,6 +15,8 @@ supersedes: code/2026-12-28-no-bridge-over-half-a-river
 
 A signpost at a fork now turns its two arms along the road that goes on, and stands only where one does. The stone ring's track comes in between two pairs of tall stones; its doorway is narrower than a wizard, so it stands where the track doesn't come in.
 
+When the land settles (`settle.mjs`), a clearing's people come by the footpath that leads there, so no second one is trodden beside it.
+
 **Why.** The lines come from the land's own roads, which know nothing of how the room bends streams round a village, so where they meet water is chance. One search that weighs both replaces a rule for each shape of the flaw.
 
 **Rejected.**

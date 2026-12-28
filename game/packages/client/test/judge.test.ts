@@ -27,6 +27,22 @@ describe('the two questions about a pack', () => {
     expect(until(w, j, 4)).toBe('looks');
   });
 
+  it('counts what a fall cost, though the wizard is up again at once', () => {
+    const w = createWorld(7, 1, { room: 'foes', checkpoint: 'bunch' }), j = new Judge();
+    until(w, j, 1); j.answer(3);
+    const had = w.bodies.hp[0]; w.bodies.hp[0] = -5; step(w, still); j.step(w);
+    expect(w.bodies.hp[0]).toBeGreaterThan(50);
+    beat(w); until(w, j, 2);
+    const told = j.answer(5)!;
+    expect(told.falls).toBe(1); expect(told.lost).toBeGreaterThanOrEqual(Math.floor(had));
+  });
+
+  it('drops the question when another world takes the place of this one', () => {
+    const w = createWorld(7, 1, { room: 'foes', checkpoint: 'round' }), j = new Judge();
+    until(w, j, 1); j.check(w); expect(j.ask).toBe('looks');
+    j.check(createWorld(7, 1, { room: 'foes', checkpoint: 'round' })); expect(j.ask).toBeNull();
+  });
+
   it('goes in a report as a line anyone can read', async () => {
     const w = createWorld(7, 1, { room: 'foes', checkpoint: 'round' }), log = new MatchLog(w, () => ({ room: 'foes', players: 1, runes: false }));
     log.beforeStep(still, false); step(w, still); log.afterStep(false);

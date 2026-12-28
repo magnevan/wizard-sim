@@ -14,6 +14,6 @@ topic: Tools, checks and tests
 **Rejected.**
 - A symlink from `AGENTS.md` to `CLAUDE.md`: the laptop's Git has symlinks off, so it would check out as a text file holding a path.
 - `project_doc_fallback_filenames = ["CLAUDE.md"]` in `.codex/config.toml`: Codex 0.180 then loads the files itself, but only where each machine has trusted the project, and that file holds an API key on the laptop, so it isn't committed.
-- A generated full copy: every change to a `CLAUDE.md` would also have to rebuild it, in ten folders.
+- A generated full copy: every change to a `CLAUDE.md` would also have to rebuild it, in eleven folders.
 
-**Consequences.** Codex has to open `CLAUDE.md` itself as its first step instead of finding it loaded, and its own skill list doesn't show the repo's skills. If it's seen skipping either, look again at the fallback setting.
+**Consequences.** Codex has to open `CLAUDE.md` itself as its first step instead of finding it loaded, and its own skill list doesn't show the repo's skills. If it's seen skipping either, look again at the fallback setting, which means removing the root `AGENTS.md`: Codex reads one instruction file per folder.

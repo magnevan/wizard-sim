@@ -9,8 +9,8 @@ import { terrainAlong } from './terrain';
 import { rayHitsSeg } from './walls';
 import { MAX_WALLS, TERRAIN, type World } from './world';
 
-/** How far short of a wall a placed spell or a blink ends, u; and how far from its marker a pillar's sides are, at the most. */
-const SHORT = 0.75, PILLAR = 2;
+/** How far short of a wall a placed spell or a blink ends, u; how far from its marker the middle of a pillar's side is, at the most, and how near its marker is inside it or against it. */
+const SHORT = 0.75, PILLAR = 2, INSIDE = 1.2;
 
 /** Is rock segment k a pillar's side? */
 const ofPillar = (w: World, k: number): boolean => {
@@ -36,6 +36,8 @@ export const walledOff = (w: World, ax: number, ay: number, bx: number, by: numb
 /** How much of the way from (x, y) to (tx, ty) magic that needs no clear line goes, 0 to 1: indoors it ends short of the first wall. */
 export function indoorsClip(w: World, x: number, y: number, tx: number, ty: number): number {
   if (!w.mode.indoors) return 1;
-  const at = wallOn(w, x, y, tx, ty, true);
+  // (what is aimed at a pillar itself ends before it)
+  const pillar = w.def.markers.some((m) => m.id.startsWith('pillar-') && Math.abs(tx - m.x) < INSIDE && Math.abs(ty - m.y) < INSIDE);
+  const at = wallOn(w, x, y, tx, ty, !pillar);
   return at < 0 ? 1 : Math.max(0, at - SHORT) / len(tx - x, ty - y);
 }

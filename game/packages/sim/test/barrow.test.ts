@@ -37,6 +37,27 @@ describe('walls indoors', () => {
     };
     expect(go(-5, 10, -5, 1)[1]).toBeGreaterThan(5.5);   // from the gallery towards the hall
     expect(go(-3, -9, 4, -9)[0]).toBeGreaterThan(2);     // past the hall's pillar
+    expect(go(-4, -9, 0, -9)[0]).toBeLessThan(-0.5);     // aimed at the pillar itself: before it
+  });
+  it('hold back every kind of spell at a shut door', () => {
+    const E = ['fire', 'water', 'cold', 'lightning', 'earth', 'arcane'] as const, through: string[] = []; let open = 0;
+    const cast = (els: Parameters<typeof compile>[0], how: Parameters<typeof compile>[1], shut: boolean): boolean => {
+      const w = make(); startBarrow(w, 'hall'); empty(w); put(w, -6.9, -6);
+      if (!shut) { w.enc.state[1] |= 1 << 8; step(w, none); }
+      const i = spawnEnemy(w, ARCH.deadKnight, -9.5, -6), hp = w.bodies.hp[i];
+      const place = how === 'place', tx = place && shut ? -7.4 : -9;
+      fireSpell(w, 0, compile(els, how), 0.5, tx, -6, 1);
+      let hurt = false;
+      for (let k = 0; k < T(1.2); k++) { put(w, -6.9, -6); put(w, -9.5, -6, i); w.bodies.hp[0] = 100; step(w, none); hurt ||= w.bodies.hp[i] < hp || w.bodies.chill[i] > 0 || w.bodies.wet[i] > 0 || w.bodies.burn[i] > 0; }
+      return hurt;
+    };
+    for (const how of ['force', 'area', 'place', 'self', 'conjure'] as const) for (const first of [[], ['shield'], ['sigil'], ['earth']] as const) for (const e of E) {
+      const els = [...first, e];
+      if (cast(els, how, true)) through.push(`${els.join('+')}/${how}`);
+      if (cast(els, how, false)) open++;
+    }
+    expect(through).toEqual([]);
+    expect(open).toBeGreaterThan(40);   // with the door open they do reach
   });
   it('are only walls indoors', () => {
     const w = createWorld(5, 1, { room: 'foes' });
@@ -108,6 +129,19 @@ describe('the barrow', () => {
     const w = make(2); empty(w); w.bodies.hp[1] = 0; run(w, 0.1);
     w.wilds!.out[1] = 1; w.wilds!.lain[1] = 5; run(w, 0.1);
     expect(w.bodies.downed[1]).toBe(0);
+  });
+  it('shuts without a friend who has left, and lets them in to the others when they are back', () => {
+    const w = make(2), busy = { ...NO_INPUT, aimX: 40 }; startBarrow(w, 'hall'); put(w, 15.2, 5.5, 1); w.wilds!.idle[1] = T(60);
+    const go = (s: number, both = false): void => { for (let k = 0; k < T(s); k++) { w.bodies.hp[0] = w.bodies.hp[1] = 100; step(w, none.map((n, i) => (i === 0 || (both && i === 1) ? busy : n))); } };
+    put(w, 16, -2.5); go(0.1);
+    expect(doorShut(w, 'south')).toBe(true); expect(w.bodies.y[1]).toBeGreaterThan(5);
+    go(0.1, true);
+    expect(w.bodies.y[1]).toBeLessThan(0);
+  });
+  it('gets a party that falls after the hall is won up where they lie', () => {
+    const w = make(); startBarrow(w, 'hall'); empty(w); w.enc.state[1] |= 1 << 8; put(w, 0, -4);
+    w.wilds!.falls[0] = 3; w.bodies.hp[0] = 0; run(w, 20);
+    expect(w.bodies.downed[0]).toBe(0); expect(w.bodies.y[0]).toBeLessThan(0);
   });
   it('starts the hall over, shut in with nobody, when everybody has fallen in it', () => {
     const w = make(); startBarrow(w, 'hall'); put(w, 10, -3); run(w, 0.2);

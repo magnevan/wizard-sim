@@ -7,8 +7,8 @@ topic: Spell grammar and elements
 
 **Decision.** In a place under a roof (a mode with `indoors`, today only [the barrow](2026-12-28-a-barrow-in-plain-blocks.md)), the building's own walls, pillars and shut doors stop every spell:
 
-- A **ring, burst or placed spell** hurts and heals only what it can reach in a straight line from its middle.
-- **Placing and Blink** end at the first wall between you and the cursor, a little short of it, and the mark on the ground shows the spot. They pass a pillar, which you could walk round.
+- A **ring, burst, wave, placed spell or splash**, and an **aura, orb, turret or glyph**, hurts and heals only what it can reach in a straight line from its middle.
+- **Placing and Blink** end at the first wall between you and the cursor, a little short of it, and the mark on the ground shows the spot. They pass a pillar, which you could walk round; aimed at the pillar itself they end before it.
 - **Beams, sprays, shots and arcs** already stopped at rock and still do.
 
 Walls that wizards raise keep their own rules, indoors and out.

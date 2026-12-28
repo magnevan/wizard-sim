@@ -8,6 +8,7 @@ import { len } from './geom';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { HIT_KIND, addKnock, setHitKind } from './hit';
 import { burstPot } from './jobs';
+import { walledOff } from './indoors';
 import { disruptOf, magicOf, fieldAt, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
 import { guardMissile } from './guards';
@@ -229,7 +230,8 @@ function splash(w: World, j: number, p: Payload): void {
   const a2 = r2 * SHAPES.splashAhead, a3 = r3 * SHAPES.splashAhead;
   setHitKind(HIT_KIND.burst);
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || i === m.lastHit[j] || i === src) continue;
+    // (indoors walls stop it; seen from a little before the impact, which may be on a wall)
+    if (!alive(w, i) || i === m.lastHit[j] || i === src || walledOff(w, x0 - ux * 0.3, y0 - uy * 0.3, b.x[i], b.y[i])) continue;
     const dx = b.x[i] - x0, dy = b.y[i] - y0, d = len(dx, dy), br = b.r[i];
     const nx = d > 1e-6 ? dx / d : ux, ny = d > 1e-6 ? dy / d : uy;
     if (d <= r1 + br) { hit(w, i, p, { ...hitOpts(p, src, SHAPES.splashPower * m.scale[j], nx, ny), down: false }); continue; }

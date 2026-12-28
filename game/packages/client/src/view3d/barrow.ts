@@ -11,6 +11,10 @@ import { tag } from '../census';
 const TALL = 3.6, LOW = 1, RISE = 0.95, PILLAR = 2.4;
 /** Cells of a wall's top that show as stone, from the floor outward. */
 const RIM = 2;
+/** Share of its own colour that stone gives off, so that no side of it is black in a lit room. */
+const GLOW = 0.12;
+/** Cells to each side that a wall's height is evened out over. */
+const EVEN = 2;
 /** The blocks a wall is laid of, u long and high, and the cut top of the rock. */
 const BLOCK = { long: 2, high: 0.9 }, CUT = 0x141218, STONE = 0x8d8478, SLAB = 0xb0a48f;
 /** s a room takes to come out of the dark, a door to fall and to sink, a slab to fall over. */
@@ -30,7 +34,10 @@ export function wallHeights(def: RoomDef): Float32Array {
       off += CELL;
     }
   }
-  return out;
+  // each as low as the lowest of its neighbours to the east and west, so that a cut corner steps down evenly and never hides more
+  const low = out.slice();
+  for (let cy = 0; cy < rows.length; cy++) for (let cx = 0; cx < gw; cx++) for (let d = -EVEN; d <= EVEN; d++) { const q = out[cy * gw + cx + d], at = cy * gw + cx; if (cx + d >= 0 && cx + d < gw && q > 0 && q !== PILLAR && low[at] !== PILLAR) low[at] = low[at] && Math.min(low[at], q); }
+  return low;
 }
 
 /** The room a point is in, or nearest to. */
@@ -120,7 +127,7 @@ export class BarrowView {
         const by = high(cx + dx, cy + dy);
         if (by >= own) continue;
         const a: [number, number] = dy > 0 ? [x0, y1] : dy < 0 ? [x1, y0] : dx > 0 ? [x1, y1] : [x0, y0], b: [number, number] = dy > 0 ? [x1, y1] : dy < 0 ? [x0, y0] : dx > 0 ? [x1, y0] : [x0, y1];
-        if (by > 0) { tops.add([[a[0], by, a[1]], [b[0], by, b[1]], [b[0], own, b[1]], [a[0], own, a[1]]], [dx, 0, dy], 1); continue; }
+        if (by > 0) { (rim ? faces.get(roomAt(...mid))! : tops).add([[a[0], by, a[1]], [b[0], by, b[1]], [b[0], own, b[1]], [a[0], own, a[1]]], [dx, 0, dy], rim ? 0.5 : 1); continue; }
         strip(faces.get(roomAt((x0 + x1) / 2 + dx * CELL, (y0 + y1) / 2 + dy * CELL))!, a, b, [dx, 0, dy], 0, own, dy ? x0 : y0);
       }
     }
@@ -136,9 +143,11 @@ export class BarrowView {
       const cover = this.still(new THREE.Mesh(covers.get(of)!.build(), dark)); cover.renderOrder = 5; cover.receiveShadow = false;
       this.rooms.push({ of, stone, slab, glow, dark, cover, k: roomSeen(w, of) ? 1 : 0 });
       // lamps along its far wall, and their light on it and on the floor
-      const [x0, y0, x1] = BARROW_ROOMS[of], n = Math.max(1, Math.round((x1 - x0) / 10));
+      const [x0, y0, x1] = BARROW_ROOMS[of], n = of === 'gallery' ? 4 : Math.max(1, Math.round((x1 - x0) / 10));
       for (let k = 0; k < n; k++) {
-        const x = x0 + ((k + 0.5) / n) * (x1 - x0) + (of === 'gallery' ? 0.2 : 0);
+        const x = x0 + ((k + 0.5) / n) * (x1 - x0);
+        // (none in a niche's mouth, and none where a passage goes on)
+        if (NICHES.some((q) => Math.abs(q.x - x) < 1.6 && Math.abs(q.y - y0) < 2) || !high(Math.floor((x + def.w / 2) / CELL), Math.floor((y0 - 0.8 + def.h / 2) / CELL))) continue;
         this.box(0.35, 0.3, 0.35, slab, x, y0 + 0.2, 1.9);
         this.pool(glow, 1.1, x, 2.45, y0 + 0.42, false); this.pool(glow, 5, x, 2.3, y0 + 0.08, false); this.pool(glow, 9, x, 0.08, y0 + 2.2, true);
       }
@@ -146,16 +155,15 @@ export class BarrowView {
     const lit = (r: BarrowRoom): Lit => this.rooms.find((q) => q.of === r)!;
     NICHES.forEach((q, k) => {
       const of = lit(q.hall ? 'hall' : 'gallery'), side = !q.hall ? 0 : q.x > 0 ? 1 : -1;
-      const m = this.still(new THREE.Mesh(new THREE.BoxGeometry(side ? 0.3 : 2.1, 2.3, side ? 2.1 : 0.3).translate(0, 1.15, 0), of.slab));
+      const m = this.still(new THREE.Mesh(new THREE.BoxGeometry(side ? 0.3 : 2.1, 2.8, side ? 2.1 : 0.3).translate(0, 1.4, 0), of.slab));
       m.position.set(q.x - side * 0.85, 0, q.y + (side ? 0 : 0.85));
       this.slabs.push({ mesh: m, k: nicheOpen(w, k) ? 1 : 0, face: side });
-      // (what the wall over it rests on)
-      if (!side) this.box(2.4, TALL - 2.3, 0.5, of.slab, q.x, q.y + 0.7, 2.3);
     });
     for (const of of ['south', 'west'] as const) {
       const [x1, y1, x2, y2] = BARROW_DOORS[of], high = of === 'south' ? 1.7 : 3, m = this.box(Math.max(0.6, x2 - x1), high, Math.max(0.6, y2 - y1), lit('hall').slab, (x1 + x2) / 2, (y1 + y2) / 2);
       this.doors.push({ mesh: m, of, high, k: doorShut(w, of) ? 1 : 0 });
     }
+    for (const m of def.markers) if (m.id.startsWith('pillar-')) this.box(2.1, 0.12, 2.1, lit('hall').slab, m.x, m.y).rotation.y = Math.PI / 4;
     const goods = new THREE.Group(), gold = new THREE.MeshStandardMaterial({ color: 0xd8a640, roughness: 0.5, metalness: 0.4 }), [gx, gy] = TOMB_GOODS;
     this.box(1.5, 0.7, 2.6, lit('tomb').slab, gx + 1, gy);
     for (const [x, y, s] of [[0.9, -0.6, 0.45], [1.2, 0.1, 0.35], [0.8, 0.6, 0.5]]) goods.add(new THREE.Mesh(new THREE.BoxGeometry(s, s, s), gold).translateX(gx + x).translateY(0.7 + s / 2).translateZ(gy + y));
@@ -177,7 +185,7 @@ export class BarrowView {
     const go = (k: number, on: boolean, up: number, down = up): number => clamp(k + (on ? dt / up : -dt / down));
     this.rooms.forEach((r) => {
       r.k = go(r.k, roomSeen(w, r.of), LIGHTS, 0.05);
-      r.stone.color.setHex(STONE).multiplyScalar(r.k); r.slab.color.setHex(SLAB).multiplyScalar(r.k); r.dark.opacity = 1 - r.k; r.cover.visible = r.k < 1;
+      r.stone.color.setHex(STONE).multiplyScalar(r.k); r.slab.color.setHex(SLAB).multiplyScalar(r.k); r.slab.emissive.copy(r.slab.color).multiplyScalar(GLOW); r.stone.emissive.copy(r.stone.color).multiplyScalar(GLOW * 0.4); r.dark.opacity = 1 - r.k; r.cover.visible = r.k < 1;
       r.glow.opacity = r.k * (0.3 + 0.03 * Math.sin(t * 7 + r.of.length) + 0.02 * Math.sin(t * 17.3));
     });
     if (this.day) this.day.opacity = 0.35 * this.rooms[4].k;

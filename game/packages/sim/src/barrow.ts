@@ -18,11 +18,13 @@ import { len } from './geom';
 import type { Mode, Rest } from './mode';
 import { getUp } from './rally';
 import { ROUTE } from './route';
-import { allDown, forgetFalls, tickSink } from './sink';
+import { allDown, forgetFalls, here, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type World } from './world';
 
 export const BARROW = {
+  /** R there: runes per second. */
+  regen: 0.5,
   /** The share of its first count that each friend adds to a fight's skeletons. */
   perFriend: 0.4,
   /** u at which those in the first chamber and the hall and the knight in the tomb notice a wizard. */
@@ -49,6 +51,8 @@ export const NICHES: readonly { x: number; y: number; hall: boolean }[] = [
 ];
 /** The doors that fall: the line each closes. The way out of the hall is shut from the start. */
 export const BARROW_DOORS = { south: [12.5, 1.2, 19.5, 1.2], west: [-8.2, -9, -8.2, -3] } as const;
+/** Where the shut hall lets a latecomer in. */
+const LET_IN = [16, -2.5] as const;
 export const TOMB_GOODS = [31, 10] as const, BARROW_STAIRS = [-24, -8] as const;
 
 /** Bits 0 to 4: the rooms somebody has been in. */
@@ -169,7 +173,13 @@ function director(w: World): void {
   const st = w.enc.state, b = w.bodies;
   st[0] = 1;
   tickSink(w);
-  if (allDown(w)) { if (++st[3] >= T(BARROW.again)) startBarrow(w, roomSeen(w, 'hall') && !has(w, BIT.won) ? 'hall' : roomSeen(w, 'gallery') ? 'gallery' : 'chamber'); return; }
+  if (allDown(w)) {
+    if (++st[3] < T(BARROW.again)) return;
+    // (once the hall is won there is nothing to start over: they get up)
+    if (has(w, BIT.won)) { st[3] = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.downed[s]) getUp(w, s, BARROW.risen); forgetFalls(w); }
+    else startBarrow(w, roomSeen(w, 'hall') ? 'hall' : roomSeen(w, 'gallery') ? 'gallery' : 'chamber');
+    return;
+  }
   const up = stands(w);
   for (const r of ROOMS) if (!roomSeen(w, r) && up.some((s) => inRoom(w, s, r))) enter(w, r);
   // the first chamber's dead, the tomb's knight and those in the hall stand until somebody is near or hurts one of them (or the hall shuts)
@@ -182,8 +192,12 @@ function director(w: World): void {
   if (roomSeen(w, 'gallery') && !has(w, BIT.climbed) && up.some((s) => b.x[s] > BARROW.past && inRoom(w, s, 'gallery'))) { st[1] |= BIT.climbed; climb(w, false); }
   if (!has(w, BIT.goods)) { const s = up[near(w, TOMB_GOODS[0], TOMB_GOODS[1], BARROW.takes)]; if (s !== undefined && !anyKnight(w)) takeGoods(w); }
   if (roomSeen(w, 'hall') && !has(w, BIT.won)) {
-    if (!has(w, BIT.shut)) { if (up.length && up.every((s) => through(w, s))) { st[1] |= BIT.shut | BIT.met; st[2] = 0; } }
-    else tickHall(w);
+    if (!has(w, BIT.shut)) { const on = up.filter((s) => here(w, s)); if (on.length && on.every((s) => through(w, s))) { st[1] |= BIT.shut | BIT.met; st[2] = 0; } }
+    else {
+      // somebody who joins, or comes back to a seat they had left, is let in to their friends
+      for (const s of up) if (!(inRoom(w, s, 'hall', -2) && b.y[s] < BARROW_DOORS.south[1]) && here(w, s)) [b.x[s], b.y[s]] = [LET_IN[0], LET_IN[1]];
+      tickHall(w);
+    }
   }
   // whoever nobody reached in time gets up again once a fight is over, so that they don't sit out the next one
   const out = w.wilds!.out;
@@ -233,6 +247,7 @@ export const BARROW_MODE: Mode = withEnemyMagic({
   state: (w) => { w.wilds = newSinks(); },
   setup: (w) => startBarrow(w, 'chamber'),
   director,
+  regen: () => BARROW.regen,
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
   pools: (w) => [w.wilds!],
   enemies: { restAt: waits },

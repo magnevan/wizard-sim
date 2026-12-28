@@ -30,6 +30,7 @@ import { HIT_KIND, addChill, addKnock, addSoak, douse, ignite, setHitKind, tryFr
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { raiseAtRing } from './court-ring';
 import { isTear, passesTear } from './enemy-magic';
+import { indoorsClip, walledOff } from './indoors';
 import { damageWall, drainShield, heldBindings, energyLoad, rockShare, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic } from './held';
@@ -70,7 +71,7 @@ function chargeBurst(w: World, k: number): void {
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i)) continue;
     const d = segDist(b.x[i], b.y[i], wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0];
-    if (d > r + b.r[i]) continue;
+    if (d > r + b.r[i] || walledOff(w, (wl.x1[k] + wl.x2[k]) / 2, (wl.y1[k] + wl.y2[k]) / 2, b.x[i], b.y[i])) continue;
     hit(w, i, stored(ARCANE_RUNE, 0, 0, 0, 0), hitOpts(ARCANE, wl.owner[k], (charge * (1 - 0.5 * Math.min(1, d / r))) / GEAR.arcane));
   }
   setHitKind(HIT_KIND.other);
@@ -632,6 +633,9 @@ export function tickStructures(w: World): void {
     if (!v.alive[k]) continue;
     const step = STRUCT.waveSpeed / 60;
     v.x[k] += v.dx[k] * step; v.y[k] += v.dy[k] * step; v.travelled[k] += step;
+    // (indoors a wave ends at a wall, and whoever stands behind a pillar is missed)
+    const wx = v.x[k] - v.dx[k] * v.travelled[k], wy = v.y[k] - v.dy[k] * v.travelled[k];
+    if (indoorsClip(w, wx, wy, v.x[k], v.y[k]) < 1) { v.alive[k] = 0; continue; }
     const els = v.els.subarray(k * N_EL, k * N_EL + N_EL);
     const earth = els[EL.earth - 1], water = els[EL.water - 1], life = els[EL.life - 1];
     let onlyShield = true;
@@ -640,7 +644,7 @@ export function tickStructures(w: World): void {
       if (!alive(w, i) || v.hit[k * MAX_BODIES + i]) continue;
       const rx = b.x[i] - v.x[k], ry = b.y[i] - v.y[k];
       const along = rx * v.dx[k] + ry * v.dy[k], side = -rx * v.dy[k] + ry * v.dx[k];
-      if (Math.abs(along) > 0.5 + b.r[i] || Math.abs(side) > v.half[k] + b.r[i]) continue;
+      if (Math.abs(along) > 0.5 + b.r[i] || Math.abs(side) > v.half[k] + b.r[i] || walledOff(w, wx, wy, b.x[i], b.y[i])) continue;
       v.hit[k * MAX_BODIES + i] = 1;
       const p = stored(v.els, k, PF.arm | (life ? PF.heal : 0), water ? 1 : 0, earth ? EL.earth : water ? EL.water : EL.shield);
       setHitKind(HIT_KIND.wave);
@@ -699,6 +703,7 @@ export function tickStructures(w: World): void {
         if (allies ? b.team[i] !== b.team[owner] : b.team[i] === b.team[owner]) continue;
         const d = type === DEVICE.glyph ? len(b.x[i] - dv.x[k], b.y[i] - dv.y[k]) : segDist(b.x[i], b.y[i], dv.x[k], dv.y[k], dv.x2[k], dv.y2[k])[0];
         if (d > glyphRadiusOf(w, owner) + b.r[i] || passesTear(w, i, dv.els, k)) continue;
+        if (type === DEVICE.glyph && walledOff(w, dv.x[k], dv.y[k], b.x[i], b.y[i])) continue;
         if (dormant && !holdsMagic(w, i)) continue; // an Arcane glyph sleeps under bodies that hold no magic
         if (!runesIn(dv.els, k)) b.root[i] = Math.max(b.root[i], T(STRUCT.snareTime)); // the snare glyph (Sigil alone) holds them
         glyphOff(w, k, owner);
@@ -712,6 +717,7 @@ export function tickStructures(w: World): void {
       const n = dv.charges[k];
       for (let o = 0; o < n; o++) {
         const a = orbitAngle(w, k, o), ox = b.x[owner] + cosTurns(a) * STRUCT.orbitRadius, oy = b.y[owner] + sinTurns(a) * STRUCT.orbitRadius;
+        if (walledOff(w, b.x[owner], b.y[owner], ox, oy)) continue;
         const target = dv.heal[k] ? nearest(w, ox, oy, STRUCT.orbitStrike, [owner], b.team[owner]) : nearestFoe(w, ox, oy, STRUCT.orbitStrike, owner, dv.els[k * N_EL + EL.arcane - 1] > 0, dv.els[k * N_EL + EL.earth - 1] > 0);
         if (target < 0) continue;
         const spec = deviceSpell(w, k, 'force');
@@ -755,7 +761,7 @@ function pulseAura(w: World, i: number, at: number): void {
   for (let t = 0; t < b.kind.length; t++) {
     if (!alive(w, t) || isTear(w, t)) continue;
     const d = len(b.x[t] - b.x[i], b.y[t] - b.y[i]);
-    if (d > reach + b.r[t]) continue;
+    if (d > reach + b.r[t] || (t !== i && walledOff(w, b.x[i], b.y[i], b.x[t], b.y[t]))) continue;
     const foe = b.team[t] !== b.team[i];
     // the damaging auras reach friends too, closer in and no further with more runes (STRUCT.auraFriendShare)
     const harms = foe || (!b.downed[t] && d <= STRUCT.auraRadius * STRUCT.auraFriendShare + b.r[t]);
@@ -943,7 +949,7 @@ function nearestFoe(w: World, x: number, y: number, r: number, owner: number, te
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || i === owner || b.team[i] === b.team[owner] || (!tears && isTear(w, i)) || (!stone && onlyEarth(w, i))) continue; // (a turret shoots at whoever holds a portal, not at it, and at the loose ring only with Earth)
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
-    if (d < bd) { bd = d; best = i; }
+    if (d < bd && !walledOff(w, x, y, b.x[i], b.y[i])) { bd = d; best = i; }
   }
   return best;
 }

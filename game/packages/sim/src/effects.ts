@@ -461,7 +461,7 @@ export function nearest(w: World, x: number, y: number, r: number, skip: readonl
     if (!alive(w, i) || skip.includes(i)) continue;
     if (team && (b.team[i] !== team || b.hp[i] >= b.maxHp[i] || !mendable(w, i))) continue;
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
-    if (d < bd) { bd = d; best = i; }
+    if (d < bd && !walledOff(w, x, y, b.x[i], b.y[i])) { bd = d; best = i; }
   }
   return best;
 }

@@ -1188,7 +1188,7 @@ function piece(it: Inst): THREE.Group | null {
   if (cls === 'steps') return null;   // drawn with the steps runs (kit-steps.ts roundSteps)
   if (cls === 'ground') return null;   // painted into the ground (kit-ground.ts): worn paths
   if (KIT_PIECES[it.p]?.class === 'inlay') return inlay(it);
-  if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME, RIVERS) : null;   // water pouring into lower water (kit-fall.ts)
+  if (cls === 'fall') return it.pts && it.low != null ? still(fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME, RIVERS)) : null;   // water pouring into lower water (kit-fall.ts)
   if (cls === 'cliff' && it.ravine) return null;   // drawn with the whole ravine (buildKit, kit-ravine.ts)
   if (cls === 'cliff' && it.cut && it.pts && it.low != null) return workedFace(it as Inst & { pts: number[][]; low: number; cut: CutWork });
   if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, CLIFF_STOPS.get(it), !!it.gully) : null;   // a sea cliff laid from the cliff kit
@@ -3450,7 +3450,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // the water running on under each arch (open at its mouths: no foam across the stream there)
   for (const it of data.instances) if (it.p.startsWith('arch.') && (it as Inst & { mat?: string }).mat === 'water') {
     const a = it as Inst & { nx?: number; ny?: number; depth?: number }, ex = (a.nx ?? 0) * (a.depth ?? 0), ey = (a.ny ?? 0) * (a.depth ?? 0);
-    root.add(tag(waterMesh([[[a.x, a.y], [a.x2!, a.y2!], [a.x2! + ex, a.y2! + ey], [a.x + ex, a.y + ey]]], yOf(a.low!) - 0.02, data.size, TP_TIME, 8, onArchFace), 'water'));   // a hair under the stream, so it wins where they overlap
+    root.add(still(tag(waterMesh([[[a.x, a.y], [a.x2!, a.y2!], [a.x2! + ex, a.y2! + ey], [a.x + ex, a.y + ey]]], yOf(a.low!) - 0.02, data.size, TP_TIME, 8, onArchFace), 'water')));   // a hair under the stream, so it wins where they overlap
   }
   // the glyph paths, every run in one mesh (kit-glyph.ts), in the Codex-painted runes and medallion
   const glyphs = glyphScene(data.instances.filter((it) => it.p.startsWith('glyph.') && it.pts) as (Inst & GlyphRun)[], yOf, glyphMaterial(RAW['glyph-runes'], RAW['glyph-medallion']));

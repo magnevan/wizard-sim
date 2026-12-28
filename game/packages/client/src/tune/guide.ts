@@ -112,26 +112,27 @@ const DRAIN = '{casting.barrierBlow} Concentration per point of damage it takes'
 function shield(s: Spell): HowLine[] {
   const els = s.els.filter((e) => e !== 'shield'), has = (x: string): boolean => (els as readonly string[]).includes(x);
   const ring = s.cast === 'area', pieces = ring ? '{structures.ringSegs}' : '{structures.arcSegs}';
+  const thin = ring ? ' A ring spreads a quick wall\'s total over its pieces.' : '';
   if (s.cast === 'force') return [['Cost', '{casting.blinkCost} Concentration at any distance.']];
   if (s.cast === 'self') {
     const more: HowLine[] = has('life') ? [['Max health', '+ {structures.wardLife} of the normal max per Life rune. The cast heals {structures.wardLifeHeal} per Life rune, any healing fills the rest, going down ends it.']] : [];
-    if (has('earth')) return [...more, ['HP', '{structures.wardHp}, + {structures.wardHpPerRune} per rune besides Shield, split over {structures.slabs} slabs.'], ['Block', 'Each hit wears one slab, which stops up to {structures.slabAllowance} × the HP it has left.'], ['Cost', has('life') ? 'A Binding, and {structures.idleDrain} × {structures.wardDrainMult} Concentration a second per Life rune.' : 'A Binding, no Concentration.'], ['Weakness', 'Hits with Arcane in them pass through, archers\' arrows too.']];
+    if (has('earth')) return [...more, ['HP', '{structures.armourHp}, + {structures.armourHpPerRune} per rune past the first, split over {structures.slabs} slabs.'], ['Block', 'Each hit wears one slab, which stops up to {structures.slabAllowance} × the HP it has left.'], ['Cost', has('life') ? 'A Binding, and {structures.idleDrain} × {structures.wardDrainMult} Concentration a second per Life rune.' : 'A Binding, no Concentration.'], ['Weakness', 'Hits with Arcane in them pass through, archers\' arrows too.']];
     const upkeep = `{structures.idleDrain} × {structures.wardDrainMult} Concentration a second${has('life') ? ' per Life rune' : ''}`;
     if (!els.length) return [['Block', '{structures.wardSoftens} of all damage and effects but Arcane.'], ['Cost', `${upkeep}, + {casting.wardGeneral} per point blocked. Cold and Water runes count as {casting.wardRune} damage.`]];
     if (els.every((e) => e === 'life')) return [...more, ['Cost', `${upkeep}.`]];
     return [...more, ['Block', has('arcane') ? '{structures.wardSoftens} of disruption, not Arcane damage. Two runes let through half as much as one, three a third.' : '{structures.wardSoftens} of its own elements, damage and effects. Two runes let through half as much as one, three a third. Physical hits pass.'], ['Cost', `${upkeep}, + {casting.wardSpecific} per point of its elements that gets through. Cold and Water runes count as {casting.wardRune} damage. {casting.wardClears} more if raising it dries, douses or thaws the wearer.`]];
   }
   if (has('earth')) {
-    const out: HowLine[] = [['HP', '{structures.rockHp} per piece, + {structures.rockHpPerRune} per extra Earth. ' + `${pieces} pieces.`], ['Duration', '{structures.rockLife} s, + {structures.rockLifePerEarth} s per extra Earth.'], ['Cost', 'A Binding, no Concentration.']];
+    const out: HowLine[] = [['HP', '{structures.rockHp} per piece, + {structures.rockHpPerRune} per extra Earth. ' + `${pieces} pieces.` + thin], ['Duration', '{structures.rockLife} s, + {structures.rockLifePerEarth} s per extra Earth.'], ['Cost', 'A Binding, no Concentration.']];
     if (has('arcane')) out.push(['Burst', 'Stores up to {structures.chargePerArcane} magic damage per Arcane rune in each piece, and bursts for it when it breaks.']);
     if (has('life')) out.push(['Hedge', 'Regrows {structures.hedgeRegen} HP a second per Life rune. Fire hits deal × {structures.hedgeBurn}.']);
     return out;
   }
-  if (has('ice')) return [['HP', '{structures.iceHp} per piece, + {structures.iceHpPerRune} per extra Ice. ' + `${pieces} pieces. Fire hits deal × {structures.iceMelt}.`], ['Damage', '{damage.ice} × {structures.touchPower} every 0.5 s to whoever presses on it. ' + GROW + '.'], ['Duration', '{structures.iceLife} s, + {structures.iceLifePerRune} s per extra Ice.'], ['Cost', 'A Binding, no Concentration.']];
+  if (has('ice')) return [['HP', '{structures.iceHp} per piece, + {structures.iceHpPerRune} per extra Ice. ' + `${pieces} pieces. Fire hits deal × {structures.iceMelt}.` + thin], ['Damage', '{damage.ice} × {structures.touchPower} every 0.5 s to whoever presses on it, and the piece loses {structures.iceStab} HP. ' + GROW + '.'], ['Duration', '{structures.iceLife} s, + {structures.iceLifePerRune} s per extra Ice.'], ['Cost', 'A Binding, no Concentration.']];
   const out: HowLine[] = [['Cost', `{casting.barrierLump} Concentration to raise, then {structures.idleDrain} a second for each of its ${pieces} pieces.`], ['Damage taken', `No HP of its own: ${DRAIN}.`]];
   if (has('life')) out.push(['Healing', 'Heals allies who touch it every 0.5 s.']);
   if (has('arcane')) out.push(['Coat', 'Its Arcane resists disruption and doesn\'t bite.']);
-  if (els.some((e) => e !== 'life' && e !== 'arcane')) out.push(['Bite', 'Every 0.5 s, {structures.fieldBite} of a full hit to enemies on it. Uses {structures.coatBite} of its coat, which starts at {structures.coatPerRune} per rune.']);
+  if (els.some((e) => e !== 'life' && e !== 'arcane')) out.push(['Bite', 'Every 0.5 s, {structures.fieldBite} of a full hit to enemies on it. Uses {structures.coatBite} of its coat, which starts at {structures.coat}.' + thin]);
   return out;
 }
 

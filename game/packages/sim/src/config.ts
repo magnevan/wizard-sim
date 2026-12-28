@@ -109,8 +109,8 @@ export const CASTING = {
   wardClears: 10,
   /** Raising a barrier or force field costs this lump at the cast (the cast needs Concentration above reserve + lump): walls are not free to spam. */
   barrierLump: 15,
-  /** A barrier then drains a quarter of that a point of a blow it takes, on top of the idle drain. */
-  barrierBlow: 0.25,
+  /** A barrier then drains half a point for each point of a blow it takes, on top of the idle drain: cheaper than a ward's 1 for 1, since enemies can walk round it. why: design/2026-12-28-walls-spread-thin */
+  barrierBlow: 0.5,
   /** Bindings a wizard has: three, so a prepared wizard can hold a weapon, an aura and a device. */
   bindings: 3,
   /** Survive starts with two (it replaces RUNES.surviveSigil). */
@@ -614,7 +614,7 @@ export const DIRECTOR = {
 
 /** Shield and Sigil structures. */
 export const STRUCT = {
-  rockHp: 120, rockHpPerRune: 40, energyHp: 80, energyHpPerRune: 20,
+  rockHp: 80, rockHpPerRune: 30, energyHp: 80, energyHpPerRune: 20,
   wallsPerOwner: 40, // a technical ceiling: rock times out (rockLife) and energy drains your pool, so play rarely meets it
   /** The quick Shield arc (Place, no drag) stands where the cursor is, centred on you: arcLen u long at any distance (so far
    * off it's nearly straight), never nearer than arcMin. A drag makes it a straight line, except one pressed within
@@ -623,17 +623,19 @@ export const STRUCT = {
    * keeps a segment about 1.2 u long, so the ring has no gaps. why: code/2026-12-21-self-ring-and-burst-reach */
   arcLen: 3.9, arcMin: 3, arcZone: 3, arcRadial: 0.2, arcSegs: 5, ringRadius: 3, ringSegs: 16, drawnSeg: 1.2,
   /** Rock walls stand this long (s), plus rockLifePerEarth per extra Earth, crumbling over the last rockCrumble s. */
-  rockLife: 25, rockLifePerEarth: 5, rockCrumble: 3,
+  rockLife: 15, rockLifePerEarth: 3, rockCrumble: 3,
   /** Ice walls (Shield + Ice): a spike barrier, weaker and shorter-lived than rock, that stabs whoever presses against it
    * (touchPower of its payload each half second). Fire melts it: iceMelt times the damage. */
-  iceHp: 70, iceHpPerRune: 25, iceLife: 15, iceLifePerRune: 3, iceMeltAway: 2, iceMelt: 2.5,
+  iceHp: 50, iceHpPerRune: 20, iceLife: 10, iceLifePerRune: 2, iceMeltAway: 2, iceMelt: 2.5,
+  /** Each stab breaks spikes off the piece that gave it: this much of its strength, so a piece at full strength stabs ten times. */
+  iceStab: 5,
   /** A wall's elements on whoever touches it, each half second: an ice wall's spikes, a coat on rock. */
-  touchPower: 0.4,
+  touchPower: 0.2,
   wallThickness: 0.25,
   /** Enemies path through a barrier as if it were this many units of extra walking a cell (nav.ts), so a pack breaks through when going round is longer. */
   barrierDetour: 4,
   /** A coated force field bites the enemies pressing on it or battering it with its elements, each half second, at this scale (on the strong side: defensive spells are strong). */
-  fieldBite: 0.5,
+  fieldBite: 0.3,
   waveSpeed: 7, waveRange: 6, waveHalf: 1.6, waveHalfPerRune: 0.4, shove: 8,
   /** Model A: energy structures drain Concentration; at the reserve floor the oldest breaks. (The old Shield-rune rates times CASTING.concPerRune.) */
   idleDrain: 0.75, wardDrainMult: 2, reserve: 12.5,
@@ -643,21 +645,23 @@ export const STRUCT = {
    * (1 / 2 / 3 / 4 runes: a quarter, an eighth, a twelfth, a sixteenth), as resistance points added to the guards' and the imbue's
    * (walls.ts wardResist). It never decays. It has no HP of its own: a hit on it drains its caster's Concentration,
    * CASTING.wardSpecific for each point that gets through, on top of the idle drain, and at the reserve floor it
-   * breaks. Stone armour (with Earth) is stuff, paid once: what it absorbs comes off its own wardHp.
+   * breaks. Stone armour (with Earth) is stuff, paid once: what it absorbs comes off its own armourHp.
    */
-  wardHp: 60, wardHpPerRune: 20, wardPerRune: 0.67,
+  wardHp: 60, wardPerRune: 0.67,
+  /** Stone armour's strength over all its slabs with one Earth, and what each rune more adds. why: design/2026-12-28-walls-spread-thin */
+  armourHp: 30, armourHpPerRune: 15,
   /** Life in a ward (or in stone armour): the share of the wearer's normal max health each Life rune adds while it stands. Casting it heals them wardLifeHeal a Life rune, so there is some extra at once; the rest starts empty. why: design/2026-12-23-life-ward-raises-max-health */
   wardLife: 0.5, wardLifeHeal: 10,
   /** A general ward (Shield alone) takes this share off every element's damage and every blow; a specific ward stops as much of its own elements with its first rune, and pays less for it. why: design/2026-12-23-playtest-numbers */
   wardSoftens: 0.75,
-  /** Coat budget a coated force field starts each segment with, a rune of coat; each bite on an enemy spends coatBite of it: ten bites (five seconds of one enemy pressing on it) a rune, then it is a plain barrier. why: code/2026-12-21-shield-rework */
-  coatPerRune: 30, coatBite: 3,
+  /** Coat budget a coated force field starts each segment with (an arc's; spread over a ring's), whatever its runes, which make each bite stronger; a bite on an enemy spends coatBite of it, and at nothing left it is a plain barrier. why: design/2026-12-28-walls-spread-thin */
+  coat: 18, coatBite: 3,
   /** A charged rock wall segment stores magic that hits it, chargePerArcane a rune of Arcane in it (about two bolts a rune), and bursts it chargeRadius u around when it breaks or is dismissed. why: code/2026-12-21-shield-rework */
   chargePerArcane: 40, chargeRadius: 2.2,
   /** A living hedge (Earth + Life) regrows hedgeRegen HP a second for every Life rune in it (a 120 HP wall mends in about 20 s) and takes hedgeBurn times the damage from Fire. why: code/2026-12-21-shield-rework */
   hedgeRegen: 3, hedgeBurn: 3,
   /**
-   * Stone armour is slabs: its wardHp split into `slabs` equal slabs, circling slabRing (u) from the wearer's centre, where
+   * Stone armour is slabs: its armourHp split into `slabs` equal slabs, circling slabRing (u) from the wearer's centre, where
    * enemies stop. Every blow that would harm the wearer (allies' too; not Arcane, not heals) meets the current slab: a blow up
    * to slabAllowance times what is left of it is stopped whole (no damage, no status, no push) and wears it; a bigger one
    * breaks it and the rest past the allowance reaches the wearer. A blow never wears more than one slab.

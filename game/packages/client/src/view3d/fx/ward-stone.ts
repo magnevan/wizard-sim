@@ -189,7 +189,7 @@ export class StoneArmour {
       const x = b.x[i], z = b.y[i], face = b.face[i] * tau, hp = ended ? 0 : s.wardHp[own];
       const cast = !prev || prev.ended || hp > prev.hp || (!ended && s.wardBy[own] !== prev.by) || (!ended && w.events.some(e =>
         e.kind === 'cast' && e.who === s.wardBy[own] && e.look === EL.shield && selfTarget(w, e.who) === i && specOf(w, e.who).shape === 'ward'));
-      const unit = cast ? (s.wardMax[own] || hp || STRUCT.wardHp) / STRUCT.slabs : prev.unit;
+      const unit = cast ? (s.wardMax[own] || hp || STRUCT.armourHp) / STRUCT.slabs : prev.unit;
       const count = Math.ceil(hp / unit - 1e-9), wear = sat(count - hp / unit);
       const coat = cast ? glassCoats(s.wardEls, own * N_EL) : prev.coat;
       const incoming = ended ? [] : threats(w, i);

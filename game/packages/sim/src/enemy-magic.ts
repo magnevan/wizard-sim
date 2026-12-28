@@ -18,7 +18,7 @@
 import { ARCH, ARCHETYPES } from './archetypes';
 import { WALL } from './compile';
 import { castStand, castsMagic, tickCaster, undoCaster } from './casters';
-import { CASTING, T } from './config';
+import { T } from './config';
 import { EL, N_EL } from './elements';
 import { angleDiff, len } from './geom';
 import type { EnemyRules, Mode } from './mode';
@@ -30,6 +30,8 @@ import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TEAM, type EnemyMagic, type
 export const HEX = {
   /** The pane: its pool, its width and how far in front of him it stands, u. */
   pool: 8, wide: 2.8, ahead: 1.3,
+  /** What each point of a blow takes out of that pool: his own number, apart from a wizard's CASTING.barrierBlow. */
+  blow: 0.25,
   /** u to the nearest wizard or ally at which he raises it, and past which one with no portal lets it go and follows. */
   raise: 11, lets: 14,
   /** The same for one who holds a portal: a wizard who could reach it is worth a pane, u. */
@@ -166,7 +168,7 @@ export function drainGlass(w: World, k: number, amount: number): void {
 /** A blow, shot or beam has met an enemy's pane k: `dmg` and `disrupt` as walls.ts damageWall has them. Arcane goes through it to its owner: a portal he holds shuts, or he is undone. */
 export function hitGlass(w: World, k: number, dmg: number, disrupt: number): void {
   if (disrupt > 0) { disruptEnemy(w, w.walls.owner[k], disrupt); return; }
-  drainGlass(w, k, CASTING.barrierBlow * dmg);
+  drainGlass(w, k, HEX.blow * dmg);
 }
 
 /** Arcane of disruption `d` from body `src` lands on an area: the enemies' panes that reach into it (`inside`, asked at points along each) take it. Not those of `struck`, the bodies it hit: theirs have (disruptEnemy). */

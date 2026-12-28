@@ -1602,7 +1602,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   // (a country road's earth is brown and dull, its ruts packed dark and its shoulders dry)
   if (grCountry > 0.5) earth = mix(earth, vec3(dot(earth, vec3(0.3, 0.59, 0.11))) * vec3(1.12, 0.96, 0.8), 0.75) * mix(grBn > 3.5 ? 0.66 : 0.72, grBn > 3.5 ? 0.36 : 0.17, smoothstep(0.1, 0.8, rut.x) * (1.0 - 0.25 * lwN(p * 1.7 + 11.0)) * (grBn > 3.5 ? smoothstep(0.24, 0.6, lwN(p * 0.17 + 53.0) * 0.7 + lwN(p * 0.6 + 19.0) * 0.3) : 1.0));   // (settled: the ruts are shallow and come and go, so they lie in the worn earth and not over it)
   if (grCountry > 0.5) earth *= mix(vec3(1.0), vec3(0.66, 0.6, 0.5), canopy);   // (in a wood, damp and dark with old leaves)
-  earth = landEarth(earth, p, rut.x, 1.0 - smoothstep(0.55, 1.0, wn));
+  if (bare > 0.004) earth = landEarth(earth, p, rut.x, 1.0 - smoothstep(0.55, 1.0, wn));
   c = mix(c, earth, bare);   // (a grass card standing on bare ground stays grass: a tuft holding on)
   if (grTuftOn > 0.5 && pathy > 0.01 && grLand < 1.5) {   // (on the pass the mats' own blades make the edge)
     float edgeBand = pathy * (1.0 - (chalk ? smoothstep(0.42, 0.56, wn) : smoothstep(0.5, 0.9, wn)));   // (no tufts out on a chalk yard: they made it noisy)

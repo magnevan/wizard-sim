@@ -59,6 +59,7 @@ from shapely.geometry import Polygon
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import compile as kit  # noqa: E402
+from slopes import Slopes  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 OUT_DIR = os.path.join(ROOT, 'game', 'content', 'generated', 'rooms')
@@ -125,7 +126,6 @@ def treat(up, lo):
     return up.get('edge', 'retain')
 
 
-from slopes import Slopes
 PASSABLE = ('kerb', 'steps', 'seam', 'flight')
 EDGE_KINDS = ['wall', 'parapet', 'retain', 'drop', 'steps', 'kerb', 'flight', 'flight-side']
 

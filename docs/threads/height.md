@@ -1,6 +1,6 @@
 # Height, outlines and building order in the engine
 
-Status: active · Last touched: 2026-12-12
+Status: active · Last touched: 2026-12-28
 Record: [the engine plan](../explorations/2026-11-22-height-and-outlines.md) · [making a place](../campaign/making-a-place.md) (why it's needed) · [place plans](../../tools/place-plans/README.md) (the specs it builds from) · the courtyard's plans on the [Opening Segment](https://claude.ai/artifact/22rU6WpjmMRHrToc5YbiPi) page
 
 ## Where it stands
@@ -55,4 +55,5 @@ Not in this thread: pathfinding over big rooms is [#17](https://github.com/magne
 - 2026-11-22 Phases 1 and 2 on `worktree-height-tiers` (2af5ff0): tiers, stairs and void in LDtk; cliffs as walls; the Terraces test room (`#terraces`, key 8)
 - 2026-11-22 Phases 6, 4 (minimal) and 7, the camera at height, the look-ahead; the plan-made levels on main (a7a87e7)
 - 2026-11-23 Plan to level through the pipeline compiler (`build.py`, steps 0 to 4); the sense lint overtaken by the agreement check
+- 2026-12-28 On the generated wide lands shelves run into one another as slopes, with no walls between ([record](../decisions/code/2026-12-28-slopes-between-shelves.md)); the single roads still have shelves and ramps
 - 2026-12-12 Phase 2's walking tests (cc67b7b); seams looked at, nothing to check yet

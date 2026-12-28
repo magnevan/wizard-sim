@@ -3,7 +3,8 @@
  * river with its bridges, and fights on every way.
  *   node tools/wilds/region-scene.mjs <name> [seed]     # writes tools/kit/scenes/<name>.scene.json and prints what lies where
  * Then: python3 tools/kit/compile.py <name> --room. region.mjs picks the piece, places.mjs lays the stops, as it does for one road
- * (trip-scene.mjs, where the words for the ground are explained: shelves STEP metres apart, joined by ramps along x or y).
+ * (trip-scene.mjs, where the words for the ground are explained: shelves STEP metres apart). Here one rolling height runs under the shelves and
+ * joins them, but at cliffs. why: code/2026-12-28-slopes-between-shelves
  */
 import fs from 'node:fs';
 import path from 'node:path';

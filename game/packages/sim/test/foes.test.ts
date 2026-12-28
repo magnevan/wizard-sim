@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AI, ARCH, ARCHETYPES, EL, FOE_ROOM, FOE_STAGE, KIND, MAX_SEATS, NO_INPUT, T, charging, createWorld, quantize, runeMax, startFoes, step, type World } from '../src';
+import { AI, ARCH, ARCHETYPES, EL, FOE_ROOM, FOE_STAGE, KIND, MAX_SEATS, NO_INPUT, T, charging, createWorld, quantize, roadRunes, runeMax, startFoes, step, type World } from '../src';
 
 const none = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, s: number) => { for (let k = 0; k < T(s); k++) step(w, none); };
@@ -70,6 +70,24 @@ describe('the room of the dead and the sun cult', () => {
       for (let k = 0; k < T(8) && !thrown; k++) { step(w, none); thrown = w.missiles.alive.some(Boolean); }
       expect(thrown).toBe(true);
     }
+  });
+
+  it('sets the same enemies out from one side and all round, together and apart, one after the other', () => {
+    const w = createWorld(7, 1, { room: 'foes', checkpoint: 'ahead' }), b = w.bodies, all: { stage: number; kinds: string; sides: number; gap: number }[] = [];
+    for (let n = 0; n < 6; n++) {
+      const own = foes(w), far = (i: number, j: number): number => Math.hypot(b.x[i] - b.x[j], b.y[i] - b.y[j]);
+      expect([roadRunes(w), b.hp[0]]).toEqual([true, b.maxHp[0]]);
+      for (const i of own) { expect(far(i, 0)).toBeGreaterThan(8); expect(far(i, 0)).toBeLessThan(16); }
+      all.push({ stage: w.enc.state[1], kinds: own.map((i) => b.arch[i]).sort().join(), sides: new Set(own.map((i) => Math.floor((Math.atan2(b.y[i] - b.y[0], b.x[i] - b.x[0]) / Math.PI + 1) * 2) % 4)).size, gap: Math.min(...own.flatMap((i) => own.filter((j) => j !== i).map((j) => far(i, j)))) });
+      for (const i of own) b.hp[i] = 0;
+      run(w, FOE_ROOM.rest + 0.1);
+    }
+    const [ahead, round, bunch, apart, swarm, again] = all;
+    expect(all.map((q) => q.stage)).toEqual([FOE_STAGE.ahead, FOE_STAGE.round, FOE_STAGE.bunch, FOE_STAGE.apart, FOE_STAGE.swarm, FOE_STAGE.ahead]);
+    expect(round.kinds).toBe(ahead.kinds); expect(apart.kinds).toBe(bunch.kinds); expect(again.kinds).toBe(ahead.kinds);
+    expect(round.sides).toBe(4); expect(ahead.sides).toBeLessThan(3);
+    expect(bunch.gap).toBeLessThan(1.1); expect(apart.gap).toBeGreaterThan(4);
+    expect(swarm.kinds.split(',')).toHaveLength(24);
   });
 
   it('sends the packs one after the other, each at a wizard who is whole and has the runes of the roads', () => {

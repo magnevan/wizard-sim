@@ -9,6 +9,7 @@ import { ARCHETYPES } from './archetypes';
 import { isTear } from './enemy-magic';
 import { warm } from './guards';
 import { touchBay } from './ice';
+import { walledOff } from './indoors';
 import { boilPuddle } from './zones';
 import { possessed } from './possess';
 import { workAdd } from './work';
@@ -46,6 +47,7 @@ export function floorDisc(w: World, x: number, y: number, r: number, el: number,
   let boiled = 0, bx = 0, by = 0;   // the wet cells that boil, and their middle
   for (let gy = -r; gy <= r; gy += CELL) for (let gx = -r; gx <= r; gx += CELL) {
     if (gx * gx + gy * gy > r * r) continue;
+    if (walledOff(w, x, y, x + gx, y + gy)) continue;
     const c = cellAt(w, x + gx, y + gy);
     if (el === EL.fire && c >= 0 && w.surf.kind[c] === SURF.water) { boiled++; bx += c % w.dims.gw; by += Math.floor(c / w.dims.gw); }
     touchFloor(w, c, el, mult, heat);

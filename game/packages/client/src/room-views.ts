@@ -3,7 +3,7 @@
  * show in place of the wave count: a prompt over the health panel. The HUD calls this hook and never asks which mode it's in,
  * so a new chapter's banner is a new RoomView here, not another branch in hud-core.ts.
  */
-import { atInfirmary, byMerchant, goingHome, lengthsNow, machineNear, type ModeId, type World } from '@wizard-sim/sim';
+import { atInfirmary, barrowNow, byMerchant, goingHome, lengthsNow, machineNear, type ModeId, type World } from '@wizard-sim/sim';
 import { yardPrompt, type YardPrompt } from './yard-text';
 import { guardPrompt, infirmaryPrompt, wayPrompt } from './infirmary-text';
 import { ambushPrompt } from './ambush-text';
@@ -48,6 +48,10 @@ export function lengthsPrompt(w: World, i: number): YardPrompt | undefined {
   return { head: how ? `The ${now.next} fight is next. The ${won.name} one: ${how}` : `The ${now.next} fight waits at the gate`, keys: [] };
 }
 
+/** In the barrow (sim barrow.ts): what its hall waits for, and what its stairs do. */
+const BARROW: Record<NonNullable<ReturnType<typeof barrowNow>>, YardPrompt> = { waits: { head: 'The door falls once everyone is inside', keys: [] }, out: { head: 'You are through. The stairs start the barrow over', keys: [] } };
+const barrowPrompt = (w: World): YardPrompt | undefined => { const now = barrowNow(w); return now && BARROW[now]; };
+
 export interface RoomView {
   /** The banner, drawn by the mode instead of the wave count. */
   banner?(k: BannerKit, w: World, t: number): void;
@@ -63,6 +67,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   // you see it as you walk; only a camp and a merchant ask something of you
   trip: { banner: (k, w, t) => k.prompt(roadPrompt(w, k.seat()), t) },
   road: { banner: (k, w, t) => k.prompt(roadPrompt(w, k.seat()), t) },
+  barrow: { banner: (k, w, t) => k.prompt(barrowPrompt(w), t) },
   lengths: { banner: (k, w, t) => k.prompt(lengthsPrompt(w, k.seat()), t) },
   wilds: { banner: () => { /* no waves, and nothing to say: you see what they are at */ } },
   flame: { banner: (k, w, t) => k.prompt(atWork(flamePrompt(w, k.seat()), w, k.seat()), t) },

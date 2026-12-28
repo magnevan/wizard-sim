@@ -252,6 +252,11 @@ const SHOTS: Record<string, Shot> = {
   // the dead and the sun cult (sim foes.ts): the row, or &at=cult and &at=dead; nobody does anything, &shotTicks= runs it on
   foes: { room: 'foes', wiz: [[31, 20.5], [33, 20.5]], gob: [], face: 0.75, stand: true, ticks: 20 },
   // the toll gate in three lengths (sim lengths.ts): coming up to it, or &at=standard and &at=long; `lengths-on` near enough to be seen, so it begins
+  // the barrow in plain blocks (sim barrow.ts): its first chamber, or &at=gallery and &at=hall; each fight as it begins; the view from its middle
+  barrow: { room: 'barrow', wiz: [[12, 34], [14, 34.5]], gob: [], face: 0.75, stand: true, ticks: 20 },
+  'barrow-gallery': { room: 'barrow', wiz: [[45, 32], [43, 33.5]], gob: [], face: 0.6, stand: true, ticks: 20 },
+  'barrow-tomb': { room: 'barrow', wiz: [[59.5, 31], [59.5, 33]], gob: [], face: 0, stand: true, ticks: 20 },
+  'barrow-hall': { room: 'barrow', wiz: [[45, 17], [42, 18]], gob: [], face: 0.75, stand: true, ticks: 20 },
   lengths: { room: 'lengths', wiz: [[465.5, 286]], gob: [], face: 0.25, stand: true, ticks: 20 },
   'lengths-on': { room: 'lengths', wiz: [[466, 295], [463, 294]], gob: [], face: 0.25, stand: true, ticks: 20 },
   // goblins that hold magic (sim portals.ts), played by stageMagic; &shotTicks= runs it on, or window.__advance

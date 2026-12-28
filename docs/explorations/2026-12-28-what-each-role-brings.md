@@ -1,6 +1,6 @@
 # 2026-12-28: What each role brings to a pack
 
-The user asked to "think more (and test) how packs of enemies will challenge the player, and what each role brings". This follows the compositions table in [encounter-level AI](2026-11-14-encounter-level-ai.md), which was written before the roles existed. Nothing on the roads has changed: the proposals at the end wait for the user to play the packs. How long fights last, and their waves, are looked at separately.
+The user asked to "think more (and test) how packs of enemies will challenge the player, and what each role brings". This follows the compositions table in [encounter-level AI](2026-11-14-encounter-level-ai.md), which was written before the roles existed. Where they stand matters as much, and has [its own page](2026-12-28-where-they-stand.md). Nothing on the roads has changed: the proposals at the end wait for the user to play the packs. How long fights last, and their waves, are looked at separately.
 
 **To play them:** `?room=foes&at=line`, or "New enemies" on the start page from "A pack: archers behind wheels". Five packs, one after the other. An F9 report afterwards can be measured the same way as below.
 
@@ -33,7 +33,7 @@ Only the first came near killing him. Its last three archers fell at 27, 45 and 
 
 ## The bench
 
-`game/tools/packs/`: one pack against one scripted wizard with one rune of each element, as on the roads, and 0.5 runes a second, as the user had set for those fights (the game's own is 0.8). The wizard can't fall; what a pack takes is counted in **healths** (1.0 is a whole health bar, no healing). Its pace was fitted to the six fights above (`human.probe.ts`).
+`game/tools/packs/`: one pack against one scripted wizard with one rune of each element, as on the roads, and 0.5 runes a second, as the user had set for those fights and as the game has since 2026-12-28 (it was 0.8). The wizard can't fall; what a pack takes is counted in **healths** (1.0 is a whole health bar, no healing). Its pace was fitted to the six fights above (`human.probe.ts`).
 
 **How far to trust it.** It agrees with the user that the archers' pack is by far the worst. It is clumsier than he is against crowds (1.35 healths from the knight's skeletons, where he lost 0.18), and it never wards, blinks or heals. So it ranks packs against each other, and doesn't say how hard one is. Between runs a pack varies by about 0.4, and those with a brute by up to 1.
 
@@ -87,7 +87,7 @@ Of 78 pairs, few are worth more than their parts. These stood out:
 
 The five in bold are the ones to play, with a few goblins more or less. A quicker wizard who mixes only two elements moves the numbers, but the archers behind a screen stay near the top.
 
-**With the game's own 0.8 runes a second** fights are about half as long and the order shifts. Archers behind shields or wheels lead with 1.46 and 1.40, against 0.77 beside goblins. Rider and mender fall to 0.96, brute, mender and archers to 0.88, and a brute or his mender among plain goblins to nothing. So archers behind a screen work at either setting, while whoever wins by outlasting you needs slow runes. To play the packs as measured, set Regen to 0.5 in the Tune panel (F2).
+**With 0.8 runes a second,** the game's number until then, fights were about half as long and the order shifts. Archers behind shields or wheels lead with 1.46 and 1.40, against 0.77 beside goblins. Rider and mender fall to 0.96, brute, mender and archers to 0.88, and a brute or his mender among plain goblins to nothing. So archers behind a screen work at either setting, while whoever wins by outlasting you needs slow runes.
 
 1. **The screen doubles the archers.** The same four archers take 0.94 healths beside goblins and about 2 behind wheels or shields.
 2. **More bodies isn't more challenge.** Sixteen goblins take a fifth of what four archers, two wheels and two goblins do.

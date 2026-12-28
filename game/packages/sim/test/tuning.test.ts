@@ -13,14 +13,14 @@ describe('tuning registry', () => {
 
   it('setting a tunable changes the game table, and overrides / reset / hash follow', () => {
     expect(tuningHash()).toBe(0);
-    findTunable('runes.regen')!.set(0.5);
-    expect(RUNES.regen).toBe(0.5);
-    expect(overrides()).toEqual({ 'runes.regen': 0.5 });
+    findTunable('runes.regen')!.set(0.8);
+    expect(RUNES.regen).toBe(0.8);
+    expect(overrides()).toEqual({ 'runes.regen': 0.8 });
     const h = tuningHash();
     expect(h).not.toBe(0);
     resetTuning();
-    expect(RUNES.regen).toBe(0.8);
-    expect(applyOverrides({ 'runes.regen': 0.5, 'nope.x': 1 })).toEqual(['nope.x']);
+    expect(RUNES.regen).toBe(0.5);
+    expect(applyOverrides({ 'runes.regen': 0.8, 'nope.x': 1 })).toEqual(['nope.x']);
     expect(tuningHash()).toBe(h);
   });
 

@@ -165,8 +165,8 @@ it('balance report', () => {
   });
   const variants: [string, Record<string, number>][] = [
     ['current', {}],
-    ['slower regen (R 0.7)', { 'runes.regen': 0.7 }],
-    ['faster regen (R 1.4)', { 'runes.regen': 1.4 }],
+    ['slower regen (R 0.35)', { 'runes.regen': 0.35 }],
+    ['faster regen (R 0.8)', { 'runes.regen': 0.8 }],
     ['enemies hit 1.5x harder', Object.fromEntries(FOES.map((a) => [`enemy.${a.id}.damage`, a.damage * 1.5]))],
     ['enemies 1.5x tougher', Object.fromEntries(FOES.map((a) => [`enemy.${a.id}.hp`, a.hp * 1.5]))],
     ['heavier casts (windup x2)', { 'rhythm.windup': RHYTHM.windup * 2, 'rhythm.windupPerRune': RHYTHM.windupPerRune * 2 }],

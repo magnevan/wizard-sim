@@ -1,5 +1,23 @@
 {
  "generated": "npm run balance:weapons",
+ "runes": {
+  "max": {
+   "water": 5,
+   "life": 4,
+   "shield": 0,
+   "cold": 5,
+   "lightning": 4,
+   "arcane": 4,
+   "sigil": 0,
+   "fire": 5,
+   "earth": 4,
+   "ice": 0,
+   "steam": 0
+  },
+  "regen": 0.5,
+  "emptyShare": 2,
+  "surviveStart": 2
+ },
  "rows": [
   {
    "row": "staff strike",

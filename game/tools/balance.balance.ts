@@ -20,8 +20,8 @@ import { expect, it } from 'vitest';
 import { ringBtn } from './ring';
 import type { Element } from '@wizard-sim/rules';
 import {
-  ARCHETYPES, BTN, KIND, NO_INPUT, PHASE_ENC, RHYTHM, RUNES, applyOverrides, botInput, compile, createWorld, devWavesFromStart, elementId, newBotMemory,
-  quantize, resetTuning, step, type PlayerInput, type World,
+  ARCHETYPES, BTN, KIND, NO_INPUT, PHASE_ENC, RHYTHM, RUNES, applyOverrides, botInput, compile, createWorld, devWavesFromStart, elementId, fullMask, newBotMemory,
+  poolCap, quantize, resetTuning, runeRate, step, type PlayerInput, type World,
 } from '../packages/sim/src';
 
 const QUEUES: [Element[], 'force' | 'area' | 'place'][] = [
@@ -63,9 +63,14 @@ function measure(queue: Element[], cast: 'force' | 'area' | 'place', pack: numbe
   }
   const spec = compile(queue, cast);
   const aim = (o: Partial<PlayerInput> = {}) => [quantize({ ...NO_INPUT, aimX: cast === 'area' ? 0 : dx * 32, aimY: 0, ...o })]; // the ring: aimed at yourself
-  let runes = 0, prev = w.seats.runes.slice(0, 9);
-  const tickRunes = () => { const cur = w.seats.runes.slice(0, 9); for (let k = 0; k < 9; k++) runes += Math.max(0, prev[k] - cur[k]); prev = cur; };
-  const go = (inp: PlayerInput[]) => { step(w, inp); tickRunes(); };
+  let runes = 0;
+  const go = (inp: PlayerInput[]) => {
+    // what each pool would hold with nothing spent: regen lands in the same tick as a channel's upkeep
+    const ids = Array.from({ length: 9 }, (_, k) => k + 1), full = fullMask(w, 0);
+    const would = ids.map((id) => Math.min(poolCap(w, 0, id), w.seats.runes[id - 1] + runeRate(w, 0, id, full) / 60));
+    step(w, inp);
+    ids.forEach((id) => { runes += Math.max(0, would[id - 1] - w.seats.runes[id - 1]); });
+  };
   for (const e of queue) go(aim({ press0: elementId(e) }));
   const start = w.clock[0];
   const btn = cast === 'force' ? BTN.force : cast === 'area' ? ringBtn(queue) : BTN.area;
@@ -172,7 +177,7 @@ it('balance report', () => {
   const waves = variants.map(([name, t]) => ({ name, ...waveRuns(t) }));
   resetTuning();
   const survive = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => surviveSolo(seed));
-  const report = { generated: 'npm run balance', regen: RUNES.regen, max: RUNES.max, surviveStart: RUNES.surviveStart, spells: spellRows, ttk, threat, waves, survive };
+  const report = { generated: 'npm run balance', runes: RUNES, spells: spellRows, ttk, threat, waves, survive };
   writeFileSync(join(__dirname, 'balance-report.json'), JSON.stringify(report, null, 1));
   console.table(spellRows.map((s) => ({ spell: s.title, cast: s.cast, runes: s.runes, sec: s.seconds, dmg: s.damage, crowd: s.crowd, dps: s.dps, perRune: s.perRune, heal: s.heal })));
   console.table(waves);

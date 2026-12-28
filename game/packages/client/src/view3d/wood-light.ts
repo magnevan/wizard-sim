@@ -7,13 +7,14 @@ import * as THREE from 'three';
 import { HOUR, MAX_SEATS } from '@wizard-sim/sim';
 import { tag } from '../census';
 import type { Mood } from '../world/mood';
+import { clearOf, reliefAt } from '../world/relief-map';
 
 /** How strongly the sun comes through at each hour, 0 to 1; between two of them, between their two. */
 const THROUGH: readonly (readonly [number, number])[] = [[HOUR.dark, 0], [HOUR.sunrise, 0.7], [HOUR.gold, 1], [HOUR.gold + 0.4, 1], [HOUR.storm, 0], [HOUR.clear, 1], [HOUR.sunset, 0.6], [HOUR.dusk, 0]];
 /** u: how far apart the gaps in the crowns lie, how far from an old tree, and how clear of a trunk's middle; the share of the gaps that let sun in; a beam's length. */
 const GAP = { apart: 11, out: 14, clear: 4.2, share: 0.85, long: 24 } as const;
 /** How bright the beams are, and how much brighter the ground is where they land. */
-const BEAM = 0.135, POOL = 2.4;
+const BEAM = 0.135, POOL = 2.0;
 /** u from a wizard, across the picture: nearer than the first a beam leaves them their own colours, past the second it is whole. */
 const CLEAR = [2, 7] as const;
 
@@ -38,7 +39,9 @@ export function sunThrough(hour: number): number {
 }
 
 interface Scene { instances: readonly { p: string; x: number; y: number; scale?: number }[] }
-type Lights = THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+type Lights = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+/** u between a pool's corners, and how long it is along the sun for its breadth. */
+const STEP = 1, LONG = 1.5;
 
 export class WoodLight {
   private of: Scene | null = null;
@@ -64,7 +67,7 @@ export class WoodLight {
 
   private drop(): void {
     this.hide();
-    for (const s of this.all) { s.geometry.dispose(); s.material.dispose(); s.dispose(); }
+    for (const s of this.all) { s.geometry.dispose(); s.material.dispose(); if (s instanceof THREE.InstancedMesh) s.dispose(); }
     this.all = []; this.laid = false;
   }
 
@@ -114,30 +117,48 @@ export class WoodLight {
       // (what is there times 1 + pool: the light shows the ground's own colours)
       uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor,
       vertexShader: /* glsl */ `
-        attribute vec4 foot; attribute float dice; uniform vec3 lSun; varying vec2 vP, vAt; varying float vD;
+        attribute vec3 foot; attribute float dice; uniform vec3 lSun; varying vec2 vP, vAt; varying float vD;
         void main() {
-          vec2 along = normalize(lSun.xz), p = position.xz * 2.0;
-          vec2 q = (along * p.x * 1.5 + vec2(-along.y, along.x) * p.y) * foot.w * 1.25;
-          vP = p; vD = dice; vAt = foot.xz + q; gl_Position = projectionMatrix * viewMatrix * vec4(foot.x + q.x, foot.y + 0.12, foot.z + q.y, 1.0); }`,
+          vec2 along = normalize(lSun.xz), q = (position.xz - foot.xy) / foot.z;
+          vP = vec2(dot(q, along) / ${LONG.toFixed(1)}, dot(q, vec2(-along.y, along.x))); vD = dice; vAt = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
         uniform float lTime, lK; uniform vec3 lCol; varying vec2 vP, vAt; varying float vD;
         ${NOISE_GLSL}
         void main() {
+          if (dot(vP, vP) > 1.0) discard;
           vec2 q = vAt + vec2(sin(lTime * 0.5 + vD * 6.0), cos(lTime * 0.4)) * 0.12;
           float leaf = clN(q * 0.9) * 0.5 + clN(q * 2.3 + 7.0) * 0.5, r = length(vP);
           float a = smoothstep(0.4, 0.66, leaf + 0.42 * (0.62 - r)) * smoothstep(1.0, 0.8, r);
           gl_FragColor = vec4(lCol * a * lK * ${POOL.toFixed(2)}, 1.0);
         }`,
     });
-    for (const list of groups.values()) for (const [mat, name, flat] of [[pool, 'wood-pool', true], [beam, 'wood-beam', false]] as const) {
-      const geo = flat ? new THREE.PlaneGeometry(1, 1) : new THREE.PlaneGeometry(1, 1, 4, 12); if (flat) geo.rotateX(-Math.PI / 2);
-      geo.setAttribute('foot', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((l) => [...l.at, l.wide])), 4));
-      geo.setAttribute('dice', new THREE.InstancedBufferAttribute(new Float32Array(list.map((l) => l.dice)), 1));
-      const s: Lights = new THREE.InstancedMesh(geo, mat, list.length), m4 = new THREE.Matrix4();
-      list.forEach((l, n) => s.setMatrixAt(n, m4.makeTranslation(...l.at)));
-      s.name = name; s.renderOrder = flat ? 2 : 4; s.raycast = () => {};
-      s.boundingSphere = new THREE.Sphere(); const box = new THREE.Box3().setFromPoints(list.map((l) => new THREE.Vector3(...l.at))); box.expandByScalar(flat ? 12 : GAP.long); box.getBoundingSphere(s.boundingSphere);
-      this.all.push(tag(s, 'effects'));
+    for (const list of groups.values()) {
+      const beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1, 4, 12), beam, list.length), m4 = new THREE.Matrix4();
+      beams.geometry.setAttribute('foot', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((l) => [...l.at, l.wide])), 4));
+      beams.geometry.setAttribute('dice', new THREE.InstancedBufferAttribute(new Float32Array(list.map((l) => l.dice)), 1));
+      list.forEach((l, n) => beams.setMatrixAt(n, m4.makeTranslation(...l.at)));
+      for (const [s, name, order, more] of [[new THREE.Mesh(poolSheets(list), pool), 'wood-pool', 2, 12], [beams, 'wood-beam', 4, GAP.long]] as const) {
+        s.name = name; s.renderOrder = order; s.raycast = () => {};
+        const box = new THREE.Box3().setFromPoints(list.map((l) => new THREE.Vector3(...l.at))); box.expandByScalar(more);
+        const round = box.getBoundingSphere(new THREE.Sphere()); if (s instanceof THREE.InstancedMesh) s.boundingSphere = round; else s.geometry.boundingSphere = round;
+        this.all.push(tag(s as Lights, 'effects'));
+      }
     }
   }
+}
+
+/** The pools of light as sheets over the ground's rise and fall, or a bank cuts one off in a straight line; square, since the sun they lie along turns with the hour. why: code/2026-12-27-foot-shade-on-bent-ground */
+function poolSheets(list: readonly { at: [number, number, number]; wide: number; dice: number }[]): THREE.BufferGeometry {
+  const pos: number[] = [], foot: number[] = [], dice: number[] = [], tris: number[] = [];
+  for (const { at: [x, y, z], wide, dice: d } of list) {
+    const r = wide * 1.25, half = r * LONG, n = Math.ceil(half * 2 / STEP), first = pos.length / 3, mid = reliefAt(x, z);
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+      const px = x + (i / n * 2 - 1) * half, pz = z + (j / n * 2 - 1) * half;
+      pos.push(px, y + reliefAt(px, pz) - mid + Math.max(0.12, clearOf(px, pz)), pz); foot.push(x, z, r); dice.push(d);
+      if (i < n && j < n) { const q = first + j * (n + 1) + i; tris.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('foot', new THREE.Float32BufferAttribute(foot, 3)); g.setAttribute('dice', new THREE.Float32BufferAttribute(dice, 1)); g.setIndex(tris);
+  return g;
 }

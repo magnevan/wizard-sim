@@ -1,0 +1,96 @@
+/** A land's story (land-tales.ts): who is met on the way, what they and the villages say before it ends and after, and who has left by then. On the second road, with the story's markers put on it. */
+import { describe, expect, it } from 'vitest';
+import { ARCH, HAUL_PHASE, folkDoes, folkLine, KIND, markerOf, MAX_SEATS, NO_INPUT, step, stopLine, STOP_PHASE, stopPhase, STOPS, TALES, type Room, type World } from '../src';
+import { registerRoom, ROOMS } from '../src/world';
+import { TROUBLES } from '../../../../tools/wilds/land-story.mjs';
+import { room } from './trip-walk';
+
+const ID = 'landb1000004' as Room;
+let made = false;
+const land = (): World => {
+  room(1, undefined, 3, 'trip2');
+  if (!made) { made = true;
+    const def = ROOMS['trip2' as Room], at = (id: string) => def.markers.find((m) => m.id === id)!, b = at('barrow'), v = at('besieged'), way = at('way-1');
+    const put = (id: string, m: { x: number; y: number }, x = 0, y = 0) => ({ id, x: m.x + x, y: m.y + y });
+    registerRoom(ID, { ...def, id: ID, markers: [...def.markers, put('tale-taking', b), put('barrow-tied-0', b, 1.8, -7.4), put('barrow-tied-1', b, 4, -6.6), put('barrow-tied-2', b, -1.4, -7.6), put('barrow-tied-3', b, -4, -7), put('hanna', way), put('hanna-0', way, 1, 0), put('hanna-home', v, 0, 6), put('hanna-home-0', v, 0, 6), put('hanna-home-1', v, 2, 6), put('camp-fire', way)] } as never);
+  }
+  return room(1, undefined, 3, ID);
+};
+const mid = (w: World, id: string) => markerOf(w.def, STOPS.find((s) => s.id === id)!.at)!;
+function hold(w: World, at: { x: number; y: number }, secs: number, each = (): void => {}): string[] {
+  const said: string[] = [];
+  for (let t = 0; t < secs * 60; t++) {
+    w.bodies.hp[0] = w.bodies.maxHp[0]; w.bodies.x[0] = at.x; w.bodies.y[0] = at.y; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); each();
+    const l = folkLine(w, [0]) ?? stopLine(w, [0]), text = l && `${l.who}: ${l.text}`; if (text && !said.includes(text)) said.push(text);
+  }
+  return said;
+}
+const beat = (w: World, id: string): void => { const k = STOPS.findIndex((s) => s.id === id) + 1; for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.trip!.stop[i] === k) w.bodies.hp[i] = 0; };
+const people = (w: World): number[] => Array.from(w.bodies.kind.keys()).filter((i) => w.bodies.kind[i] === KIND.ally && w.bodies.arch[i] === ARCH.bystander);
+const ended = (): { w: World; said: string[] } => { const w = land(), m = mid(w, 'barrow'); hold(w, m, 2); return { w, said: hold(w, { x: m.x + 1, y: m.y - 4 }, 60, () => { if (stopPhase(w, 'barrow') !== STOP_PHASE.won) beat(w, 'barrow'); }) }; };
+
+describe('the story a land tells', () => {
+  it('names only stops and crowds there are, and a trouble the generator deals', () => {
+    const ids = STOPS.map((s) => s.id);
+    for (const [name, t] of Object.entries(TALES)) {
+      expect(Object.keys(TROUBLES)).toContain(name);
+      for (const id of [t.ends, ...t.over, ...Object.keys(t.packs), ...Object.keys(t.others), ...Object.keys(t.before), ...Object.keys(t.after)]) expect(ids).toContain(id);
+      for (const [id, o] of Object.entries(t.others)) for (const n in o.who) expect(STOPS.find((s) => s.id === id)!.who[Number(n)]).toBeDefined();
+      for (const [id, p] of Object.entries(t.packs)) for (const n of p.who) expect(STOPS.find((s) => s.id === id)!.who[n]).toBeDefined();
+    }
+  });
+  it('has somebody by the road who says who was taken, and is gone from there once it is over', () => {
+    const w = land(), c = mid(w, 'calm-cart'); hold(w, { x: c.x, y: c.y - 40 }, 3); const said = hold(w, { x: c.x, y: c.y - 3 }, 25);
+    expect(said[0]).toBe('Hanna: They took my brother off this cart. They left the flour. Who leaves the flour?');
+    expect(said.some((s) => /Jory/.test(s))).toBe(true);
+  });
+  it('has the taken tied up alive at the end of it; they say who they are and go home', () => {
+    const w = land(), m = mid(w, 'barrow'); hold(w, m, 2);
+    expect(people(w)).toHaveLength(3); expect(people(w).map((i) => folkDoes(w, i)!.does)).toEqual([12, 12, 12]);
+    expect(ended().said).toContain('Jory: He asked my name and wrote it down. Is Hanna all right?');
+  });
+  it('has whoever the goblins got away with on their sledge tied up there too', () => {
+    const w = land(), m = mid(w, 'barrow'); w.trip!.haul[0] = HAUL_PHASE.gone; hold(w, m, 3);
+    expect(people(w)).toHaveLength(4);
+  });
+  it('has one who calls the dead, at the stones: a knight leads them in the village, and goblins who signed get up in the last round', () => {
+    const w = land(), v = mid(w, 'besieged'), who = (id: string) => w.bodies.arch.filter((_, i) => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && w.trip!.stop[i] === STOPS.findIndex((s) => s.id === id) + 1);
+    hold(w, { x: v.x, y: v.y + 14 }, 4);
+    expect(who('besieged')).toContain(ARCH.deadKnight); expect(who('besieged')).not.toContain(ARCH.necromancer);
+    const u = land(), m = mid(u, 'barrow'), k = STOPS.findIndex((s) => s.id === 'barrow') + 1, seen = new Set<number>();
+    hold(u, m, 2); hold(u, { x: m.x + 1, y: m.y - 4 }, 40, () => { for (let i = MAX_SEATS; i < u.bodies.kind.length; i++) if (u.bodies.kind[i] === KIND.enemy && u.trip!.stop[i] === k) { seen.add(u.bodies.arch[i]); if (u.bodies.arch[i] !== ARCH.necromancer) u.bodies.hp[i] = 0; } });
+    expect(seen).toContain(ARCH.swarmer); expect(seen).toContain(ARCH.deadKnight);
+  });
+  it('has those of a camp gone too that was laid already when he fell, but for the few who pack up', () => {
+    const w = land(), m = mid(w, 'barrow'), c = mid(w, 'diggers'), k = STOPS.findIndex((s) => s.id === 'diggers') + 1, left = (): number => w.bodies.kind.filter((kind, i) => i >= MAX_SEATS && kind === KIND.enemy && w.trip!.stop[i] === k).length;
+    hold(w, { x: c.x, y: c.y + 45 }, 2); const all = left();
+    hold(w, m, 2); hold(w, { x: m.x + 1, y: m.y - 4 }, 60, () => { if (stopPhase(w, 'barrow') !== STOP_PHASE.won) beat(w, 'barrow'); });
+    hold(w, { x: c.x, y: c.y + 45 }, 2); expect(all).toBeGreaterThan(2); expect(left()).toBe(2);
+  });
+  it('ends everywhere: the dead lie down in the village, its people talk of it, and the two are together again', () => {
+    const { w } = ended(), v = mid(w, 'besieged');
+    hold(w, { x: v.x, y: v.y + 45 }, 3);
+    expect(stopPhase(w, 'besieged')).toBe(STOP_PHASE.won);
+    const said = hold(w, { x: v.x, y: v.y + 3 }, 60);
+    expect(said.join('\n')).toMatch(/Look who came walking down the road/); expect(said.join('\n')).toMatch(/Jory: I was tied to a stone/);
+    const c = mid(w, 'calm-cart'); expect(hold(w, c, 5).join()).not.toMatch(/Hanna/);
+  });
+  it('leaves a few packing up who say so, fight only if you start it, and run once half of them are down', () => {
+    const { w } = ended(), m = mid(w, 'diggers'), k = STOPS.findIndex((s) => s.id === 'diggers') + 1;
+    const left = (): number[] => Array.from(w.bodies.kind.keys()).filter((i) => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && w.trip!.stop[i] === k && w.bodies.hp[i] > 0);
+    hold(w, { x: m.x, y: m.y + 40 }, 2);
+    const near = Array.from({ length: 64 }, (_, q) => ({ x: m.x + Math.cos(q) * (4 + q / 5), y: m.y + Math.sin(q) * (4 + q / 5) })).find((p) => { const d = left().map((i) => Math.hypot(w.bodies.x[i] - p.x, w.bodies.y[i] - p.y)); return Math.min(...d) > 6 && Math.min(...d) < 9; })!, said = hold(w, near, 6);
+    expect(left()).toHaveLength(2); expect(said.some((t) => TALES.taking.packs.diggers.says.some((q) => t === `Goblin: ${q}`))).toBe(true);
+    expect(stopPhase(w, 'diggers')).toBe(STOP_PHASE.laid);
+    w.bodies.hp[left()[0]] = 0; const one = left()[0]; w.bodies.hp[one] -= 1;
+    const far = (): number => Math.hypot(w.bodies.x[one] - near.x, w.bodies.y[one] - near.y), from = far(), cry = hold(w, near, 5);
+    expect(cry).toContain('Goblin: Fill it in yourself, then!'); expect(far()).toBeGreaterThan(from + 5);
+    hold(w, near, 25); expect(left()).toEqual([]); expect(stopPhase(w, 'diggers')).toBe(STOP_PHASE.won);
+  });
+  it('leaves other lands as they were', () => {
+    const w = room(1, undefined, 3, 'trip2'), m = mid(w, 'barrow'); hold(w, m, 2);
+    expect(people(w)).toEqual([]);
+    hold(w, m, 60, () => beat(w, 'barrow')); hold(w, mid(w, 'besieged'), 1);
+    expect(stopPhase(w, 'besieged')).not.toBe(STOP_PHASE.won);
+  });
+});

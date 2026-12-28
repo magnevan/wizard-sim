@@ -5,7 +5,10 @@
  */
 import { ARCH } from './archetypes';
 import { EL } from './elements';
+import { TALES } from './land-tales';
 
+/** How a stop stands, the first of its STOP_SLOTS slots in w.trip.stops (trip.ts SS): nobody laid there yet, laid, fighting, beaten. */
+export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const, STOP_SLOTS = 13;
 /** What wakes a crew: a wizard this near one of them, or one of them hurt. */
 export interface Crew {
   readonly sees: number;
@@ -72,8 +75,6 @@ export interface Warded { readonly by: number; readonly open: number; readonly h
 const rising = (id: string, n: number, crew: number): Place[] => Array.from({ length: n }, (_, k) => [`${id}-grave-${k}`, ARCH.skeleton, crew, k % 3 === 2 ? ROUND_YOU : 0]);
 /** Who falls with the one who holds them up (Crew.again binds). */
 export const BOUND: readonly number[] = [ARCH.skeleton];
-/** Who a warded one (Stop.warded) has round him, and who falls with him. */
-export const RAISED: readonly number[] = [ARCH.skeleton, ARCH.deadKnight];
 const GUARD = 0, CAMP = 1;
 /** Where the goblins at the gate come from. */
 const HOLD_FROM = ['hold-from-0', 'hold-from-1', 'hold-from-2', 'hold-from-3'];
@@ -191,7 +192,7 @@ export const STOPS: readonly Stop[] = [
   },
   {
     // in the woods, among old stones: the one who woke them. The dead take his wounds for him: those who lie here, then two knights, then everybody who fell
-    id: 'barrow', at: 'barrow', name: 'the necromancer at the stones', offRoad: true,
+    id: 'barrow', at: 'barrow', out: 'barrow-tied', name: 'the necromancer at the stones', offRoad: true,
     crews: [{ sees: 11, rounds: true }, { sees: 9, follows: { crew: 0, secs: 4, heard: true } }, { sees: 9, rises: true, follows: { crew: 1, secs: 4 } }, { sees: 12, rises: true }, { sees: 12, rises: true }],
     warded: { by: 2, open: 6, health: 1.5, away: 26, every: 6, rounds: [
       { crew: 2, to: 0.8, friends: 0, says: 'Next page. Sir Edric. Sir Osmund. Up you get.' }, { crew: 3, to: 0.6, friends: 1, says: 'Everybody, then. From the top.' }, { crew: 4, to: 0, friends: 2, says: "No. There's always another page." },
@@ -473,6 +474,9 @@ export const STOPS: readonly Stop[] = [
   // ---- villages that nobody troubles: whoever lives there knows where the trouble is (bystanders.ts). Beaten from the start (trip.ts)
   { id: 'calm', at: 'calm', name: 'the quiet village', out: 'calm-villager', crews: [], who: [], more: [] },
   { id: 'calm2', at: 'calm2', name: 'the far village', out: 'calm2-villager', crews: [], who: [], more: [] },
+  // ---- people of a land's story (land-tales.ts), where the generator put them: Hanna by her cart, and she and her brother afterwards
+  { id: 'calm-cart', at: 'hanna', name: 'the cart by the road', out: 'hanna', crews: [], who: [], more: [] },
+  { id: 'calm-home', at: 'hanna-home', name: 'Hanna and Jory', out: 'hanna-home', crews: [], who: [], more: [] },
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */
@@ -493,6 +497,9 @@ export function castFor(room: string, has: (marker: string) => boolean = () => f
     all = STOPS.map((s) => {
       const n = !s.or || room === 'trip' ? 0 : /^trip\d$/.test(room) ? 1 : dealt(room, s.id) % (s.or.length + 1);
       return n ? { ...s, who: s.who.map((p, q): Place => { const o = s.or![n - 1].find((x) => x[0] === q); return o ? [p[0], o[1], p[2], p[3], o[2]] : p; }) } : s;
+    }).map((s) => {
+      const tale = Object.keys(TALES).find((q) => has(`tale-${q}`)), other = tale && TALES[tale].others[s.id];
+      return other ? { ...s, who: s.who.map((p, n): Place => (other.who[n] ? [p[0], other.who[n], p[2], p[3]] : p)), ...(other.once ? { crews: s.crews.map(({ again, ...c }) => c) } : {}) } : s;
     }).map((s) => (has(`${s.id}-raid-0`) ? ofItsOwn(s) : s));
     casts[room] = all;
   }

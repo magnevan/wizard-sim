@@ -3,7 +3,8 @@ import { turnToward } from './enemies';
 import { angleDiff, len } from './geom';
 import type { ItemId } from './pack';
 import type { MarkerDef, RoomDef } from './room';
-import { STOPS } from './trip-stops';
+import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
+import { TALES, type Tale } from './land-tales';
 import type { Town } from './townsfolk';
 import { atan2Turns } from './trig';
 import { alive, KIND, MAX_SEATS, type World } from './world';
@@ -27,6 +28,9 @@ export function marker(w: World, id: string): MarkerDef | undefined {
   if (last?.def !== w.def) last = { def: w.def, all: Object.fromEntries([...w.def.markers].reverse().map((m) => [m.id, m])) };
   return last.all[id];
 }
+/** The story this land tells (land-tales.ts), if any, and has it ended? */
+export const taleOf = (w: World): Tale | undefined => { for (const id in TALES) if (marker(w, `tale-${id}`)) return TALES[id]; return undefined; };
+export const taleEnded = (w: World): boolean => { const t = taleOf(w); return !!t && w.trip!.stops[STOPS.findIndex((s) => s.id === t.ends) * STOP_SLOTS] === STOP_PHASE.won; };
 /** Something a villager says now, for a screen: who, the words, and their body, or where a voice from behind the door comes from. */
 export interface FolkLine { key: string; who: string; text: string; body: number; at: Pt }
 /** The nearest wizard on their feet to (x, y): the seat, or -1, and u to them. */
@@ -44,7 +48,7 @@ export const faceTo = (w: World, i: number, x: number, y: number): void => { con
 export function trouble(w: World, own: number, tells: readonly { readonly stop: string }[], road: Road): number {
   const left = (k: number): boolean => k >= 0 && k !== own && !!road.middle(w, k) && !road.won(w, k), id = (stop: string): number => STOPS.findIndex((s) => s.id === stop);
   for (const t of tells) if (left(id(t.stop))) return id(t.stop) + 1;
-  if (road.middle(w, id(tells[0].stop))) return -1; // (it is there, and beaten)
+  if (tells.length && road.middle(w, id(tells[0].stop))) return -1; // (it is there, and beaten)
   const m = road.middle(w, own)!;
   let best = 0, d = Infinity;
   for (let k = 0; k < STOPS.length; k++) if (left(k)) { const q = road.middle(w, k)!, e = len(q.x - m.x, q.y - m.y); if (e < d) { d = e; best = k + 1; } }

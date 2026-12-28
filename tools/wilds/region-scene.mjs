@@ -28,6 +28,8 @@ const STEP = 1.5, GRADE = 0.18, G = 2, U = 1 / 0.6, LEN = (STEP / GRADE) * U, RE
 const VERGE = 13, FIELD = 64, WOOD = 25, VEIL = 16;
 /** The same for a trunk taller than the camera (trip-scene.mjs). */
 const CAMERA = 34;
+/** The troubles that are told by people of their own (sim land-tales.ts), and u along the way from the start that the first of them waits: no nearer, no further, and at best. */
+const TOLD = new Set(['taking']), TALE = { from: 46, to: 260, best: 90 };
 /** u between the middles of two stops, at the least. */
 const APART = 78;
 /** m the water lies under its banks. */
@@ -706,6 +708,28 @@ const { old: oldTrees, find: woodFind } = !wood ? { old: 0 } : layOldWood({
 /** Is this in the old wood, where only its own things stand? */
 const amongOld = (x, y) => { if (!wood) return false; for (let i = wood.a; i <= wood.b; i += 2) if (dist(wood.e.pts[i], [x, y]) < 30) return true; return false; };
 
+// the people whose story this land tells (sim land-tales.ts): who waits by the road near the start, who is tied up where it ends, and where they are together after that
+if (TOLD.has(trouble.name)) {
+  mark(`tale-${trouble.name}`, cause.x, cause.y);
+  /** Where the party gets up again on either side of such a place (as `before-` and `behind-` above). */
+  const sides = (stop, pts, i) => { mark(`before-${stop}`, ...pts[clamp(i - 13, 3, pts.length - 4)]); mark(`behind-${stop}`, ...pts[clamp(i + 13, 3, pts.length - 4)]); };
+  const first = edges.find((e) => e.a === start), near = edges.filter((e) => !e.track && !e.out).flatMap((e) => e.pts.map((p, i) => ({ e, i, p, far: e.a.far + i * 2 }))).filter((q) => q.i > 4 && q.i < q.e.pts.length - 4 && q.far > TALE.from && q.far < TALE.to && !inSpot(...q.p, 14) && !amongOld(...q.p));
+  const order = near.sort((a, b) => (a.e !== first) - (b.e !== first) || Math.abs(a.far - TALE.best) - Math.abs(b.far - TALE.best));
+  // (the cart stands up the screen from the road, where it shows, and its owner between the two)
+  if (!order.some(({ e, i, p }) => {
+    const [ux, uy] = dir(i, e.pts), up = ux > 0 ? 1 : -1, off = (o, d = 0) => [p[0] + uy * up * o + ux * d, p[1] - ux * up * o + uy * d];
+    if (Math.abs(ux) < 0.6 || !clear(...off(5), 1) || !put('dress.cart', ...off(8.2), 2.4, { keep: 2.6, level: 3, turn: Math.round((Math.atan2(uy, ux) * 180) / Math.PI + 380) % 360 })) return false;
+    mark('hanna', ...p); mark('hanna-0', ...off(5), 0.8); sides('calm-cart', e.pts, i); return true;
+  })) throw new Error('no place by the road for whoever waits there');
+  // (outside the ring, by its doorway: seen from inside it, and out of the fight)
+  [[-0.21, 17.6], [-0.3, 16.9], [-0.27, 18.9], [-0.37, 18.3]].forEach(([a, d], q) => mark(`barrow-tied-${q}`, ...ring(cause, (cause.door ?? -Math.PI / 2) - a, d), 0.7));
+  const home = hubs.find((h) => h.id === 'calm') ?? hubs[0], pts = home.e.pts;
+  const seat = [...pts.keys()].filter((i) => i > 2 && i < pts.length - 3).sort((a, b) => dist(pts[a], [home.x, home.y]) - dist(pts[b], [home.x, home.y])).slice(0, 24).flatMap((i) => [4.6, -4.6, 5.6, -5.6].map((o) => { const [ux, uy] = dir(i, pts); return [pts[i][0] - uy * o, pts[i][1] + ux * o]; })).find((q) => clear(...q, 2) && even(...q, 2) && roadNear(...q) > 4);
+  if (!seat) throw new Error('no place in the village for the two to stand');
+  // (the game takes two spots within 1.6 u for one)
+  mark('hanna-home', ...seat); mark('hanna-home-0', seat[0] - 1, seat[1], 0.8); mark('hanna-home-1', seat[0] + 1, seat[1], 0.8);
+  sides('calm-home', pts, pts.reduce((best, q, i) => (dist(q, seat) < dist(pts[best], seat) ? i : best), 0));
+}
 layRoadside({
   roads: edges.filter((e) => !e.track && !e.out).map((e) => e.pts), out: edges.filter((e) => e.out).map((e) => e.pts), villages: hubs, watched: decks.filter((d) => !d.twin && !d.e.track && !d.e.out).sort((a, b) => b.far - a.far),
   forks: nodes.filter((o) => !village.has(o.place) && ends(o).filter((e) => !e.track).length > 2).map(at2), free: (x, y, r) => !inSpot(x, y, r + 2) && !amongOld(x, y), dir, put, trodden,

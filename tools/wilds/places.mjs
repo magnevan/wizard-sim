@@ -378,12 +378,12 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       const graves = [[0.14, 9.6], [0.36, 9.6], [0.6, 10], [0.9, 10], [0, 10.4], [0.5, 10.4]];
       round(s, 'barrow-grave', graves, 0.6);
       // the ring, tallest in the north, with stumps to the south, where whole stones would hide the ground from the camera; and what it stands round
-      // (the track comes in between two tall ones on either side; the doorway is too narrow for a wizard to pass, so it stands up the screen where the track doesn't come in)
+      // (the track comes in between two tall ones on either side, or two low ones where that is down the screen; the doorway is too narrow for a wizard to pass, so it stands up the screen where the track doesn't come in)
       const door = [0, 0.4, -0.4, 0.8, -0.8].map((a) => a - Math.PI / 2).find((a) => gates.every((g) => Math.cos(a - g) < Math.cos(0.65)));
       if (door !== undefined) put('dress.stone-doorway', ...ring(s, door, R), 2.4, { keep: -1, turn: 'S', name: 'the doorway of the old ring' });
       s.door = door ?? -Math.PI / 2;
       const open = (a, by) => gates.every((g) => Math.cos(a - g) < Math.cos(0.3 + by)) && (door === undefined || Math.cos(a - door) < Math.cos(by));
-      for (const g of gates) for (const q of [-0.3, 0.3]) put('dress.standing-stone', ...ring(s, g + q, R + 0.4), 0.9, { scale: q < 0 ? 1.85 : 1.5, turn: facing(g + q + Math.PI), keep: -1, name: 'a stone of the ring, by the way in' });
+      for (const g of gates) for (const q of [-0.3, 0.3]) put('dress.standing-stone', ...ring(s, g + q, R + 0.4), 0.9, { scale: Math.sin(g + q) > 0.6 ? 0.9 : q < 0 ? 1.85 : 1.5, turn: facing(g + q + Math.PI), keep: -1, name: 'a stone of the ring, by the way in' });
       for (let n = 0; n < STONES; n++) { const a = stoneAt(n), up = -Math.sin(a); if (open(a, 0.28)) put('dress.standing-stone', ...ring(s, a, R), 0.9, { scale: up < -0.72 ? 0.7 : (up > 0.85 ? 1.75 : 1.2) + (n % 3) * 0.15, turn: facing(a + Math.PI), keep: -1, name: 'a stone of the old ring' }); }
       // (low stones in a few of the gaps only: the ring is ground to fight over, and a gap that a knight can't pass holds him there)
       for (const n of [1, 6, 8, 12]) { const a = stoneAt(n + 0.5); if (open(a, 0.4)) put(`dress.kerb-${['stub', 'wedge', 'circle'][n % 3]}`, ...ring(s, a, R + 0.8), 0.7, { keep: -1, turn: facing(a + Math.PI) }); }

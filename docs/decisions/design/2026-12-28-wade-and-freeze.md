@@ -11,7 +11,7 @@ Cold cast over water, alone or in any mix without Fire, lays ice that everybody 
 
 A waterfall can be climbed, at a crawl through the white water at its foot. Near the map's edge the water carries you no further out. Numbers: `WADE` in `game/packages/sim/src/config.ts`.
 
-**A river's ice breaks up.** For now it lies as still as a lake's. Next, a river gets its current: it pushes a wader along, and its ice holds to the banks while plates crack off the downstream edge, mid-river first, float away and melt, with whoever stands on them. Magne tried three rules on [a page](https://claude.ai/artifact/2mJJy2BPrBB6B95BqjdkVK), and of that one, his own idea, said: "Feels right".
+**A river runs.** It pushes a wader along, the more the deeper they stand, slower than anyone wades, so you can always walk against it. Its ice holds to the banks while plates crack loose at the downstream edge, mid-river first, float off and melt. Whoever stands on one rides it, dry, until it melts, goes under a bridge or breaks at a fall. With two runes of Cold in a plain current the first piece goes after about 2.5 s; ice by the banks can last its full time. More Cold holds longer. A lake hardly runs, so its ice lies still. Magne tried three rules on [a page](https://claude.ai/artifact/2mJJy2BPrBB6B95BqjdkVK), and of this one, his own idea, said: "Feels right".
 
 **Why.** Magne, 2026-12-28: "And I think you can’t walk into rivers? They should be walkable but make you wet. And it would be fun in all lakes were freezable. Rivers too. But I’m not sure how to handle to coursing water". On river ice, after the first version of the page: "Hold to the banks looks better, but it feels wrong still, maybe ice should break off the front middle and float down before disappearing?"
 
@@ -25,4 +25,4 @@ A waterfall can be climbed, at a crawl through the white water at its foot. Near
 
 **Not changed.** Survive's river, the opening and the court: their fights are built round water that stops feet.
 
-**Record.** How it's built: [code/2026-12-28-water-depth-from-the-room](../code/2026-12-28-water-depth-from-the-room.md). Replaces the last sentence of [lakes and rivers have banks](2026-12-27-rivers-have-banks-and-a-current.md).
+**Record.** How it's built: [code/2026-12-28-water-depth-from-the-room](../code/2026-12-28-water-depth-from-the-room.md), [code/2026-12-28-one-current](../code/2026-12-28-one-current.md). Replaces the last sentence of [lakes and rivers have banks](2026-12-27-rivers-have-banks-and-a-current.md).

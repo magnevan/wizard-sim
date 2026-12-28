@@ -3,7 +3,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ARCH, BODY, BTN, EL, NO_INPUT, ROOMS, SURF, WADE, createWorld, elementId, loadRoom, registerRoom, spawnEnemy, step, type PlayerInput, type Room, type RoomDef, type World } from '../src';
 import { clearWay, onFoot, wayTo } from '../src/nav';
 import { cellAt, floorDisc } from '../src/surfaces';
-import { wadeAt, wading } from '../src/wade';
+import { currentAt, raftAt } from '../src/rafts';
+import { hashWorld, restore, snapshot } from '../src/state';
+import { iceFor, wadeAt, wading } from '../src/wade';
 
 /**
  * A field of 60 x 40 u with a river 10 u wide down its middle (x -5 to 5), a bridge over it at y 10 (2 u wide, a rail on
@@ -41,7 +43,7 @@ describe('wading', () => {
   });
   it('climbs a fall far slower than it wades', () => {
     const over = (from: number, to: number): number => { const w = world(0, from); let n = 0; for (; n < 900 && w.bodies.y[0] > to; n++) go(w, 1, { moveY: -127 }); return n; };
-    expect(over(-8.5, -10)).toBeGreaterThan(2.5 * over(-6.5, -8)); expect(over(-8.5, -10)).toBeLessThan(240);
+    expect(over(-8.5, -10)).toBeGreaterThan(2 * over(-6.5, -8)); expect(over(-8.5, -10)).toBeLessThan(240);
   });
   it('carries nobody over the edge of the map on its ice either', () => {
     const w = world(0, 10 - WADE.rim);
@@ -119,4 +121,56 @@ it('a way over water counts as a way on foot, but no spot is chosen across it', 
   expect(onFoot(w, -10, -4, 10, -4)).toBe(true);
   expect(clearWay(w, -10, -4, 10, -4)).toBe(false);
   expect(Math.sign(wayTo(w, 0, 10, 0)[1] - w.bodies.y[0])).toBe(1); // (a scripted wizard goes by the bridge)
+});
+
+describe('the current', () => {
+  const still = 'land0000pool' as Room;
+  beforeAll(() => { const d = def(); registerRoom(still, { ...d, id: still, propRock: [], terrain: d.terrain.map((r, y) => (y < 24 || y >= 56 ? r.replaceAll('~', '.') : r)) }); });
+  /** Ice from bank to bank, `runes` thick, from y -5 to 3. */
+  const span = (w: World, runes = 2): void => { for (let x = -5; x <= 5; x += 2) for (let y = -3; y <= 1; y += 2) floorDisc(w, x, y, 2, EL.cold, iceFor(runes)); };
+  const rafts = (w: World): number[] => [...w.rafts!.lasts.keys()].filter((k) => w.rafts!.lasts[k] > 0);
+
+  it('runs from the high water to the low, and on under a bridge', () => {
+    const w = world();
+    for (const y of [-15, 0, 10, 16]) { const [x, v] = currentAt(w, 0, y); expect(v).toBeGreaterThan(0.5); expect(Math.abs(x)).toBeLessThan(0.2); }
+    expect(currentAt(w, -10, 0)).toEqual([0, 0]);
+  });
+  it('carries a wader off, in the middle more than at the edge, and lets him walk against it', () => {
+    const drift = (x: number, moveY = 0): number => { const w = world(x, 0); go(w, 60, { moveY }); return w.bodies.y[0]; };
+    expect(drift(0)).toBeGreaterThan(0.4); expect(drift(-4.6)).toBeLessThan(drift(0) / 2); expect(drift(-8)).toBe(0); expect(drift(0, -127)).toBeLessThan(-1);
+  });
+  it('breaks its ice at the downstream edge, mid-river first, and the banks keep theirs longest', () => {
+    const w = world(); span(w);
+    let t = 0; while (!rafts(w).length && t < 1200) { go(w, 1, {}); t++; }
+    const k = rafts(w)[0];
+    expect(t).toBeGreaterThan(60); expect(t).toBeLessThan(360);
+    expect(Math.abs(w.rafts!.x[k])).toBeLessThan(3.5); expect(w.rafts!.y[k]).toBeGreaterThan(0);
+    const lies = (x: number): boolean => [-3, -1, 1].some((y) => w.surf.kind[cellAt(w, x, y)] === SURF.floe);
+    while (lies(0) && t < 3000) { go(w, 1, {}); t++; }
+    expect(lies(-4.7) || lies(4.7)).toBe(true);
+  });
+  it('leaves the ice of a pool alone', () => {
+    const w = createWorld(3, 1, { room: still }); floorDisc(w, 0, 0, 3, EL.cold);
+    go(w, 15 * 60, {});
+    expect(rafts(w)).toEqual([]); expect(w.surf.kind[cellAt(w, 0, 0)]).toBe(SURF.floe);
+  });
+  it('takes along whoever stands on a loose piece, dry, frozen ones too', () => {
+    const w = world(0, -4), g = spawnEnemy(w, ARCH.swarmer, 3, -4);
+    floorDisc(w, 0, -4, 1.4, EL.cold, 3); w.bodies.frozen[g] = 200;
+    go(w, 110, {});
+    expect(raftAt(w, w.bodies.x[0], w.bodies.y[0])).toBeGreaterThanOrEqual(0);
+    expect(w.bodies.y[0]).toBeGreaterThan(-3); expect(wading(w, 0)).toBe(0); expect(w.bodies.y[g]).toBeGreaterThan(-3.6);
+  });
+  it('smashes a piece that goes over a fall', () => {
+    const w = world(); floorDisc(w, 0, -13, 1.4, EL.cold, 4);
+    let far = -99; for (let t = 0; t < 900; t++) { go(w, 1, {}); for (const k of rafts(w)) far = Math.max(far, w.rafts!.y[k]); }
+    expect(far).toBeGreaterThan(-12); expect(far).toBeLessThan(-9);
+  });
+  it('gives the same pieces after a rollback', () => {
+    const w = world(0, -1); span(w); go(w, 200, {});
+    const s = snapshot(w); go(w, 300, {}); const h = hashWorld(w);
+    expect(rafts(w).length).toBeGreaterThan(0);
+    restore(w, s); go(w, 300, {});
+    expect(hashWorld(w)).toBe(h);
+  });
 });

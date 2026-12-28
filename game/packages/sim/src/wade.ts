@@ -10,6 +10,7 @@
 import { CELL, T, WADE } from './config';
 import { EL, N_EL } from './elements';
 import { douse, drench } from './hit';
+import { raftAt, thawRaft } from './rafts';
 import { liveAdd } from './surf-state';
 import { cellAt } from './surfaces';
 import { SURF, alive, type World } from './world';
@@ -20,7 +21,7 @@ export function wadeAt(w: World, x: number, y: number): number {
   const t = w.terrain;
   if (!t.depth.length) return 0;
   const c = cellAt(w, x, y);
-  return c < 0 || w.surf.kind[c] === SURF.floe ? 0 : t.depth[c] / 255;
+  return c < 0 || !t.depth[c] || w.surf.kind[c] === SURF.floe || raftAt(w, x, y) >= 0 ? 0 : t.depth[c] / 255;
 }
 /** How deep body `i` stands in water, 0..1. */
 export const wading = (w: World, i: number): number => wadeAt(w, w.bodies.x[i], w.bodies.y[i]);
@@ -53,10 +54,12 @@ export function holdInWater(w: World, i: number, ox: number, oy: number): void {
 export function touchWater(w: World, c: number, el: number, mult: number): void {
   const s = w.surf;
   if (el === EL.fire && s.kind[c]) { s.kind[c] = SURF.none; s.life[c] = 0; }
+  if (el === EL.fire && w.rafts) thawRaft(w, ((c % w.dims.gw) + 0.5) * CELL - w.dims.w / 2, (Math.floor(c / w.dims.gw) + 0.5) * CELL - w.dims.h / 2);
   if (el !== EL.cold) return;
   if (!s.kind[c]) liveAdd(w, c);
   s.kind[c] = SURF.floe;
   s.life[c] = Math.max(s.life[c], Math.round(T(WADE.ice) * mult));
+  s.heat[c] = Math.max(s.heat[c], Math.min(255, Math.round(16 * mult))); if (s.wear.length) s.wear[c] = 0;
 }
 
 /** How long a cast's ice lasts against a one-rune cast's. */

@@ -23,9 +23,9 @@ export function liveAdd(w: World, c: number): void {
 
 const REC = 12;
 
-/** The floor as bytes: the grid's cell count, the live count, then each lit cell (sorted): cell, life, kind, heat. */
+/** The floor as bytes: the grid's cell count, the live count, then each lit cell (sorted): cell, life, kind, heat, wear. */
 export function encodeSurf(w: World, into?: Uint8Array | null): Uint8Array {
-  const { kind, life, heat } = w.surf, l = w.live;
+  const { kind, life, heat, wear } = w.surf, l = w.live;
   const lit: number[] = [];
   for (let i = 0; i < l.n; i++) if (kind[l.cells[i]]) lit.push(l.cells[i]);
   lit.sort((a, b) => a - b);
@@ -35,7 +35,7 @@ export function encodeSurf(w: World, into?: Uint8Array | null): Uint8Array {
   v.setUint32(0, kind.length, true); v.setUint32(4, lit.length, true);
   for (let i = 0, o = 8; i < lit.length; i++, o += REC) {
     const c = lit[i];
-    v.setUint32(o, c, true); v.setInt32(o + 4, life[c], true); v.setUint8(o + 8, kind[c]); v.setUint8(o + 9, heat[c]); v.setUint16(o + 10, 0, true);
+    v.setUint32(o, c, true); v.setInt32(o + 4, life[c], true); v.setUint8(o + 8, kind[c]); v.setUint8(o + 9, heat[c]); v.setUint16(o + 10, wear[c] | 0, true);
   }
   return out;
 }
@@ -51,15 +51,15 @@ export function surfEntryFits(b: Uint8Array, cells: number): boolean {
 
 /** Makes the floor what `b` says: the cells now lit are cleared, then the saved ones laid back. */
 export function decodeSurf(w: World, b: Uint8Array): void {
-  const { kind, life, heat } = w.surf, l = w.live;
+  const { kind, life, heat, wear } = w.surf, l = w.live;
   const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
   if (!surfEntryFits(b, kind.length)) throw new Error('snapshot does not match this world layout');
   const n = v.getUint32(4, true);
-  for (let i = 0; i < l.n; i++) { const c = l.cells[i]; kind[c] = 0; life[c] = 0; heat[c] = 0; l.listed[c] = 0; }
+  for (let i = 0; i < l.n; i++) { const c = l.cells[i]; kind[c] = 0; life[c] = 0; heat[c] = 0; if (wear.length) wear[c] = 0; l.listed[c] = 0; }
   l.n = 0;
   for (let i = 0, o = 8; i < n; i++, o += REC) {
     const c = v.getUint32(o, true);
-    life[c] = v.getInt32(o + 4, true); kind[c] = v.getUint8(o + 8); heat[c] = v.getUint8(o + 9);
+    life[c] = v.getInt32(o + 4, true); kind[c] = v.getUint8(o + 8); heat[c] = v.getUint8(o + 9); if (wear.length) wear[c] = v.getUint16(o + 10, true);
     liveAdd(w, c);
   }
 }

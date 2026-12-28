@@ -1255,9 +1255,9 @@ function piece(it: Inst): THREE.Group | null {
       // against a wall a side's paving runs on to it (kit-ramp.ts), and that side has no kerb
       const hug = RAMP_HUGS.get(it) ?? [null, null], e0 = hug[0] ? hug[0].d - 0.06 : 0, e1 = hug[1] ? hug[1].d - 0.06 : 0;   // (short of the fill's face, so the two never fight)
       const slab = new THREE.Mesh(new THREE.BoxGeometry(W + e0 + e1, 0.6, len), floorMat(it.mat ?? 'road'));
-      // (a side that rampSides covers is buried, and left out: seen edge on it wins over what lies on it, as a line of bright dots along the ramp)
+      // (a side that rampSides covers is buried, and left out, and so are both ends of a ramp in open ground: seen edge on such a face wins over what lies on it, as a line of dots)
       const buried = hug.map((h) => !!h && h.kind !== 'bank');
-      if (buried[0] || buried[1]) { const g0 = slab.geometry, idx = [...g0.index!.array]; g0.setIndex([...(buried[1] ? [] : idx.slice(0, 6)), ...(buried[0] ? [] : idx.slice(6, 12)), ...idx.slice(12)]); g0.clearGroups(); }
+      if (buried[0] || buried[1] || it.bare) { const g0 = slab.geometry, idx = [...g0.index!.array]; g0.setIndex([...(buried[1] ? [] : idx.slice(0, 6)), ...(buried[0] ? [] : idx.slice(6, 12)), ...idx.slice(12, it.bare ? 24 : 36)]); g0.clearGroups(); }
       const at = rampSlab(L, drop, 0.6);
       slab.position.set((W + e1 - e0) / 2, (yOf(it.h) + yOf(it.low!)) / 2 + at.y - 0.005, at.z); slab.rotation.x = tilt;
       slab.receiveShadow = true; slab.userData.slab = true; g.add(slab); splitBaked(slab);   // (slab: relief.ts bends it as a floor, its kerbs too)

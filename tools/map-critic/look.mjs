@@ -1,6 +1,6 @@
 /**
  * Takes the pictures the map critics look at: a dealt land whole, each of its places from above, and spots on it as a player sees them.
- *   node tools/map-critic/look.mjs <land> --out <dir> [--port 5460] [--only land,place,spot] [--spots 36] [--jobs 2]
+ *   node tools/map-critic/look.mjs <land> --out <dir> [--port 5460] [--only land,place,spot] [--spots 36] [--at "x,y x,y"] [--jobs 2]
  * The land has to lie in game/packages/client/public/lands with its weather (.json and .bin; game/scripts/deal-lands.mjs --ids <land> --keep makes both).
  * Writes <dir>/pictures/*.jpg, which is all a critic may see, and <dir>/key/*.json: where each picture is and what stands where in it, for trace.mjs.
  * About 100 s to load and 10 to 25 s a picture without a graphics card, so two browsers share the work (5 GB each: three ran 15 GB out of memory). A run that was cut off goes on where it stopped.
@@ -12,7 +12,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startLab } from '../../game/scripts/lab-page.mjs';
 import { launchChrome } from '../../game/scripts/serve.mjs';
-import { shotsOf } from './shots.mjs';
+import { heightOf, shotsOf } from './shots.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), LANDS = join(HERE, '../../game/packages/client/public/lands');
 const args = process.argv.slice(2), arg = (name, or) => { const i = args.indexOf(`--${name}`); return i >= 0 ? args[i + 1] : or; };
@@ -20,7 +20,8 @@ const land = args[0], out = arg('out'), only = arg('only', 'land,place,spot').sp
 if (!land || !out) throw new Error('look.mjs <land> --out <dir>');
 for (const ext of ['json', 'bin']) if (!existsSync(join(LANDS, `${land}.${ext}`))) throw new Error(`${land}.${ext} isn't in ${LANDS}${ext === 'bin' ? ': without its weather the ground looks rougher than in the game (node tools/wilds/settle.mjs --lands)' : ''}`);
 const laid = readFileSync(join(LANDS, `${land}.json`), 'utf8'), { room, kit } = JSON.parse(laid);
-const shots = shotsOf({ room, kit, spots: Number(arg('spots', 36)) }).filter((s) => only.includes(s.scale));
+const at = arg('at'); // (the sim's x,y, points parted by spaces: pictures of only those)
+const shots = at ? at.split(' ').map((p) => p.split(',').map(Number)).map(([x, y]) => ({ scale: 'spot', name: `at_${Math.round(x)}_${Math.round(y)}`, x, y, h: heightOf(kit, x, y), wizard: [x, y + 3.5], why: 'asked for' })) : shotsOf({ room, kit, spots: Number(arg('spots', 36)) }).filter((s) => only.includes(s.scale));
 for (const d of ['pictures', 'key']) mkdirSync(join(out, d), { recursive: true });
 // (a folder holds one laying of one land: the pictures in it, and what critics said of them, are used again)
 const mark = `${land} ${createHash('sha1').update(laid).digest('hex')}`, marked = join(out, 'laying.txt');

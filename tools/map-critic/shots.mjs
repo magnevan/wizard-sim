@@ -17,6 +17,13 @@ export function roadsOf(room) {
   return [...lines].map(([id, pts]) => ({ id, pts: pts.filter(Boolean) }));
 }
 
+/** The ground's height (m) at a point of the sim: the nearest drawn thing's. */
+export function heightOf(kit, x, y) {
+  let best = 0, d = Infinity;
+  for (const i of kit.instances) if (Number.isFinite(i.h) && Number.isFinite(i.x)) { const q = dist([i.x - kit.size[0] / 2, i.y - kit.size[1] / 2], [x, y]); if (q < d) { d = q; best = i.h; } }
+  return best;
+}
+
 /**
  * Pictures: `land-*` the whole land, `place-*` each village, town and camp, `spot-*` what a player sees. The spots are by
  * turns where many kinds of made things stand, things that stand by themselves, crossings, bridges and plain stretches of road.
@@ -27,7 +34,7 @@ export function shotsOf({ room, kit, spots = 36 }) {
   const k = Math.min(W / w, H / (h * S));
   out.push({ scale: 'land', name: 'land-0-whole', x: 0, y: 0, k, why: 'the whole land' });
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b], n) => out.push({ scale: 'land', name: `land-${n + 1}-${['north-west', 'north-east', 'south-west', 'south-east'][n]}`, x: (a * w) / 4, y: (b * h) / 4, k: Math.min(W / w, H / (h * S)) * 2, why: 'a quarter of it' }));
-  const heightAt = (x, y) => { let best = 0, d = Infinity; for (const i of kit.instances) if (Number.isFinite(i.h) && Number.isFinite(i.x)) { const q = dist(on(i), [x, y]); if (q < d) { d = q; best = i.h; } } return best; };
+  const heightAt = (x, y) => heightOf(kit, x, y);
   const homes = room.markers.filter((m) => /^(village|taken|besieged|town)$/.test(m.id)), stops = room.markers.filter((m) => room.markers.some((o) => o.id === `before-${m.id}`) && !homes.includes(m));
   homes.forEach((m, n) => out.push({ scale: 'place', name: `place-${n}`, x: m.x, y: m.y, h: heightAt(m.x, m.y), k: 10, why: `the ${m.id}` }));
   stops.slice(0, 5).forEach((m, n) => out.push({ scale: 'place', name: `place-${homes.length + n}`, x: m.x, y: m.y, h: heightAt(m.x, m.y), k: 16, why: `the stop ${m.id}` }));

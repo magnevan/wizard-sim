@@ -56,6 +56,13 @@ function threat(w: World, i: number, mine: (seat: number) => boolean): boolean {
   return false;
 }
 
+/** Is body i an enemy who is after a wizard of this screen's, as the red arrows tell it? One who hasn't noticed anybody isn't, so nothing gives them away. */
+export function coming(w: World, i: number, mine: (seat: number) => boolean): boolean {
+  const b = w.bodies;
+  // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders, the shield fight's runners (their fires show the way), the harbor's goblins at their places and its statues, and those still after the harbor's people: no threat
+  return !(b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || (w.flame && isTorchbearer(w, i)) || drillBody(b.arch[i]) || standsBy(b.arch[i]) || b.arch[i] === ARCH.heap || idles(w, i) || atWork(w, i) || lurks(w, i) || chases(w, i)) && threat(w, i, mine);
+}
+
 /** The marks for everything worth knowing about that is off screen; `k`: screen px per px of a view 1080 high; `at`: where body i is drawn;
  * `covers`: the panels over the view, which the marks keep clear of; `mine`: is that seat's wizard this screen's? */
 export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) => [number, number], covers: readonly Cover[] = [], mine: (seat: number) => boolean = () => true): EdgeMark[] {
@@ -112,7 +119,7 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   // enemies, merged along the edge
   const packs = new Map<string, Spot & { n: number }>();
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || (w.flame && isTorchbearer(w, i)) || drillBody(b.arch[i]) || standsBy(b.arch[i]) || b.arch[i] === ARCH.heap || idles(w, i) || atWork(w, i) || lurks(w, i) || chases(w, i) || !threat(w, i, mine)) continue; // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders, the shield fight's runners (their fires show the way), the harbor's goblins at their places and its statues, and those still after the harbor's people: no threat
+    if (!coming(w, i, mine)) continue;
     const q = place(...at(i));
     if (!q) continue;
     const key = `${q.side}${Math.round(q.s / (BUCKET * k))}`, p = packs.get(key);

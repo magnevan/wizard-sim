@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AI, ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, WALL, createWorld, loadRoom, spawnEnemy, step, type World } from '../src';
+import { AI, ARCH, BODY, EL, HUNT, KIND, MAX_SEATS, N_EL, NO_INPUT, STRUCT, WALL, createWorld, loadRoom, spawnEnemy, step, walkOf, type World } from '../src';
 
 /** The foes room, or the sanctum where nobody hunts, with a wizard in the middle and only these enemies. */
 function field(room: 'foes' | 'sanctum', arch: number, spots: readonly (readonly [number, number])[]): World {
@@ -100,6 +100,25 @@ describe('running from enemies', () => {
     let near = Infinity;
     go(w, 0, 60 * 10, () => { wl.born.fill(w.clock[0]); for (let i = MAX_SEATS; i < MAX_SEATS + 3; i++) near = Math.min(near, Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0])); }, 0);
     expect(near).toBeGreaterThan(6);
+  });
+
+  it.each([['straight', 0], ['slantwise', -0.1]])('archers hit a wizard who walks %s against a wall', (_, turns) => {
+    const w = field('foes', ARCH.caster, [[0, -8]]), b = w.bodies, wl = w.walls;
+    for (let k = 0; k < 24; k++) { wl.type[k] = WALL.rock; wl.x1[k] = wl.x2[k] = 1; wl.y1[k] = -18 + k * 1.5; wl.y2[k] = wl.y1[k] + 1.5; wl.hp[k] = wl.maxHp[k] = 1e6; }
+    let hits = 0;
+    go(w, turns, 60 * 3, () => { wl.born.fill(w.clock[0]); hits += w.events.filter((e) => e.kind === 'hit' && e.who === 0).length; });
+    expect([hits > 0, b.x[0] < 1]).toEqual([true, true]);
+  });
+
+  it('foresees a walk that slides along a wall, and ends in a corner', () => {
+    const w = field('foes', ARCH.caster, []), b = w.bodies, wl = w.walls, wall = (k: number, x1: number, y1: number, x2: number, y2: number): void => { wl.type[k] = WALL.rock; wl.x1[k] = x1; wl.y1[k] = y1; wl.x2[k] = x2; wl.y2[k] = y2; };
+    wall(0, 1, -20, 1, 20); b.vx[0] = 4; b.vy[0] = 3;
+    const along = walkOf(w, 0, 1);
+    wall(1, -20, 2, 20, 2);
+    const corner = walkOf(w, 0, 1), edge = b.r[0] + STRUCT.wallThickness;
+    const off = (got: readonly number[], x: number, y: number): number => Math.max(Math.abs(got[0] - x), Math.abs(got[1] - y));
+    expect(off(along, 1 - edge, 3)).toBeLessThan(0.2);
+    expect(off(corner, 1 - edge, 2 - edge)).toBeLessThan(0.2);
   });
 
   it('a wizard goes round a body, not through a ring of them', () => {

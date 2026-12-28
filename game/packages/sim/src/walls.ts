@@ -259,6 +259,25 @@ export function clipRay(w: World, ox: number, oy: number, dx: number, dy: number
   return [best, hit];
 }
 
+/**
+ * How far body t gets in `s` seconds if it keeps walking as it does, [x, y] u: what stands in its way stops it, and it slides along a wall
+ * that runs up or across. Who walks against a wall has their full speed in `vx` and `vy` and gets nowhere, so aim ahead by this.
+ */
+export function walkOf(w: World, t: number, s: number): [number, number] {
+  const b = w.bodies, x = b.x[t], y = b.y[t], mx = b.vx[t] * s, my = b.vy[t] * s, d = len(mx, my);
+  if (d < 1e-6) return [0, 0];
+  const go = (ox: number, oy: number, dx: number, dy: number): number => { // the share of (dx, dy) it gets, to where its edge touches
+    const l = len(dx, dy);
+    if (l < 1e-6) return 0;
+    const [far, wall] = clipRay(w, ox, oy, dx / l, dy / l, l + b.r[t], b.team[t], true);
+    return wall < 0 ? 1 : Math.max(0, Math.min(1, (far - b.r[t]) / l));
+  };
+  const k = go(x, y, mx, my), ax = mx * k, ay = my * k, left = 1 - k;
+  if (!left) return [mx, my];
+  const kx = go(x + ax, y + ay, mx * left, 0), sx = ax + mx * left * kx;
+  return [sx, ay + my * left * go(x + sx, y + ay, 0, my * left)];
+}
+
 /** The rock or barrier a missile at (x, y) with radius r touches (a wall slot or TERRAIN_HIT), or -1. Rock stops everyone's shots; a barrier only the other team's (`team`: the shooter's, -1 for anyone). `feet`: a body standing there, which low water's banks stop too. */
 export function wallAt(w: World, x: number, y: number, r: number, team = -1, feet = false): number {
   const wl = w.walls, tr = w.terrain, reach = r + STRUCT.wallThickness;

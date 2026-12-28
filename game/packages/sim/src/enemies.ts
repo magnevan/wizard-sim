@@ -41,7 +41,7 @@ import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
 import { terrainNear } from './terrain';
-import { TERRAIN_HIT, damageWall, glassBetween, isField, segDist } from './walls';
+import { TERRAIN_HIT, damageWall, glassBetween, isField, segDist, walkOf } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, type World } from './world';
@@ -313,8 +313,8 @@ export function tickEnemies(w: World): void {
         b.lockX[i] = sx + ax; b.lockY[i] = sy + ay;
       }
       if (a.attack === ATTACK.lob && b.aiT[i] < T(a.windup * TRACK_SHARE)) { // ahead of who walks, by some of what they'll have walked
-        const s = live ? potFlight(d) * JOBS.potAhead : 0;
-        b.lockX[i] = sx + b.vx[t] * s; b.lockY[i] = sy + b.vy[t] * s;
+        const [ax, ay] = live ? walkOf(w, t, potFlight(d) * JOBS.potAhead) : [0, 0];
+        b.lockX[i] = sx + ax; b.lockY[i] = sy + ay;
       }
       if (a.calls && b.hp[i] <= b.grabHp[i] - a.calls.breakDamage) { breakCall(w, i); continue; }
       const runs = charging(w, i);

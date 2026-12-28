@@ -8,8 +8,8 @@ The user, on [what each role brings](2026-12-28-what-each-role-brings.md): "I do
 
 ## In short
 
-- **Enemies at both ends of a corridor cost about twice as much as all of them at one end,** and over four times as much with archers and goblins together.
-- **A corridor with everybody at one end is mostly easier than open ground.** They come bunched and you can back off. With brutes it is twice as hard, because you can't walk round them.
+- **Enemies at both ends of a corridor cost about twice as much as all of them at one end,** and seven times as much with archers and goblins together.
+- **A corridor with everybody at one end is easier than open ground against goblins, and two to three times as hard against archers alone, shields with archers, or brutes.** Goblins come bunched and you can back off. Arrows leave you no room to turn, and nobody walks round a brute.
 - **Four archers a burst can take together are nearly free. A few steps apart they cost ten times as much,** and six archers twice as much.
 - **Four times the goblins cost two and a half times the health.** A big crowd is a cheap way to let the player feel powerful, as he says.
 - **Counting heads says nothing about how hard a pack is.** That is where real and perceived difficulty are likely to part.
@@ -22,13 +22,15 @@ The [pack bench](2026-12-28-what-each-role-brings.md#the-bench), 0.5 runes a sec
 
 | Pack | Open: one side | two sides | all round | Corridor 6 u wide: one end | both ends |
 | --- | --- | --- | --- | --- | --- |
-| 8 goblins | 0.29 | 0.60 | 0.57 | 0.16 | 0.70 |
-| 16 goblins | 0.47 | 0.79 | 0.72 | 0.37 | 0.70 |
-| 4 archers | 0.39 | 0.46 | 0.78 | 0.11 | 0.23 |
-| 4 archers, 6 goblins | 0.75 | 1.64 | 2.17 | 0.20 | 0.87 |
-| 2 shields, 2 archers, 4 goblins | 0.70 | 1.07 | 1.84 | 0.64 | 1.62 |
-| 4 grabbers, 4 goblins | 0.39 | 0.50 | 0.60 | 0.39 | 0.70 |
-| 2 brutes, 4 goblins | 3.08 | 1.93 | 4.03 | 6.32 | 6.09 |
+| 8 goblins | 0.29 | 0.60 | 0.57 | 0.16 | 0.66 |
+| 16 goblins | 0.47 | 0.79 | 0.72 | 0.29 | 0.68 |
+| 4 archers | 0.39 | 0.46 | 0.78 | 1.26 | 1.64 |
+| 4 archers, 6 goblins | 0.75 | 1.64 | 2.17 | 0.40 | 2.99 |
+| 2 shields, 2 archers, 4 goblins | 0.70 | 1.07 | 1.84 | 1.57 | 2.86 |
+| 4 grabbers, 4 goblins | 0.39 | 0.50 | 0.60 | 0.43 | 0.72 |
+| 2 brutes, 4 goblins | 3.08 | 1.93 | 4.03 | 6.14 | 6.34 |
+
+The corridor was measured again (16 fights each) after [archers stopped aiming through walls](../decisions/code/2026-12-28-aim-ahead-by-the-walk-they-get.md). Until then they missed whoever walked against a wall, and four archers at one end seemed to cost 0.11.
 
 1. **Sides matter most to mixed packs.** Two sides cost 1.4 times one side on average, all round 1.9 times. Archers with goblins go from 0.75 to 2.17, because there is no longer a direction to walk that leaves both behind.
 2. **Brutes make a corridor deadly by themselves.** On open ground you walk round them. Here even one end is enough, so a brute in a narrow place needs no second group.
@@ -36,13 +38,13 @@ The [pack bench](2026-12-28-what-each-role-brings.md#the-bench), 0.5 runes a sec
 
 | Pack | Moves about freely | Stands its ground | Breaks out one side |
 | --- | --- | --- | --- |
-| 8 goblins | 0.70 | 0.58 | **0.57** |
-| 16 goblins | **0.70** | 0.87 | 1.16 |
-| 4 grabbers, 4 goblins | 0.70 | **0.36** | 1.01 |
-| 4 archers | **0.23** | 1.99 | 0.60 |
-| 4 archers, 6 goblins | **0.87** | 4.77 | 2.00 |
+| 8 goblins | 0.66 | **0.59** | 0.60 |
+| 16 goblins | **0.68** | 0.91 | 1.18 |
+| 4 grabbers, 4 goblins | 0.72 | **0.38** | 1.03 |
+| 4 archers | 1.64 | 2.23 | **1.45** |
+| 4 archers, 6 goblins | **2.99** | 4.75 | 3.69 |
 
-Standing is best against grabbers, terrible against archers, and no better than moving against many goblins. Breaking out is never clearly the best, and beats standing wherever there are archers. Both ends held the same mix here. Ends that differ, archers at one and goblins at the other, should ask more of the choice, and that is not measured.
+Standing is best against grabbers, worst against archers, and no better than moving against many goblins. Breaking out is best against archers alone, by a little, and beats standing wherever there are archers. Both ends held the same mix here. Ends that differ, archers at one and goblins at the other, should ask more of the choice, and that is not measured.
 
 ## Together or spread out
 
@@ -67,7 +69,7 @@ Up to four are gone before they arrive. Around eight, each one costs the most. A
 
 ## The scripted wizard is not the user
 
-Put into his hardest fight at the same moment, against the same enemies, it won in 31 s where he took 65, and lost 71 health where he lost 117 and healed 84. He sets up an aura first, then kills four close by within seconds. It keeps its distance, casts every 3.4 s to his 5.0, and never wards, heals or uses an aura. One run only. So the bench can say that one pack is harder than another, and can't yet say how hard either is for him. The way to close the gap is to film more of his fights beside it.
+Put into his hardest fight at the same moment, against the same enemies, it won in 31 s where he took 65, and lost 71 health where he lost 117 and healed 84. Most arrows missed it only because [archers aimed through the wall](../decisions/code/2026-12-28-aim-ahead-by-the-walk-they-get.md) it walked against; with that fixed the same script loses 232. He sets up an aura first, then kills four close by within seconds. It keeps its distance, casts every 3.4 s to his 5.0, and never wards, heals or uses an aura. One run only. So the bench can say that one pack is harder than another, and can't yet say how hard either is for him. The way to close the gap is to film more of his fights beside it.
 
 ## Real against perceived
 
@@ -77,7 +79,7 @@ Put into his hardest fight at the same moment, against the same enemies, it won 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0.45 | 0.42 | 0.38 | 0.35 | 0.33 | 0.16 | 0.14 | 0.07 | 0.07 | 0 |
 
-Then times 1.4 for two sides, 1.9 for all round, and 1.5 for both ends of a corridor, each against the same pack from one side on open ground. For 25 packs, each left out while the numbers were fitted to the rest, the sum before those factors is off by 1.25 times on a typical pack (correlation 0.80). It averages two scripted wizards who disagree with each other (0.75), knows nothing of pairs who help each other, and can miss by half where the pack starts differently. It is a first guess for whoever places a group, not a verdict.
+Then times 1.4 for two sides, 1.9 for all round, and 2.6 for both ends of a corridor (4 with archers in it, 2 without), each against the same pack from one side on open ground. For 25 packs, each left out while the numbers were fitted to the rest, the sum before those factors is off by 1.25 times on a typical pack (correlation 0.80). It averages two scripted wizards who disagree with each other (0.75), knows nothing of pairs who help each other, and can miss by half where the pack starts differently. It is a first guess for whoever places a group, not a verdict.
 
 **Perceived** is what the player expects at first sight, and only people can say it. Two stand-ins show where the gap probably is, over the same 25 packs:
 

@@ -19,6 +19,7 @@ import { angleDiff, len } from './geom';
 import { HIT_KIND, setHitKind } from './hit';
 import { spawnMissile } from './missiles';
 import { canStand } from './nav';
+import { walkOf } from './walls';
 import { type Payload } from './payload';
 import { spawnEnemy } from './spawn';
 import { floorDisc } from './surfaces';
@@ -238,7 +239,8 @@ export const bowAt = (w: World, i: number): [number, number] => { const b = w.bo
 /** Which way it has to point to meet body t at (x, y) with a bolt loosed in `wait` s, if it keeps on as it goes. Of someone inside the post, where they are from him. */
 export function aheadOf(w: World, i: number, t: number, x: number, y: number, live: boolean, wait: number): number {
   const b = w.bodies, near = len(x - b.x[i], y - b.y[i]) < JOBS.greatPost + 0.6, [ox, oy] = near ? [b.x[i], b.y[i]] : bowAt(w, i), s = wait + len(x - ox, y - oy) / JOBS.greatSpeed;
-  return atan2Turns(y + (live ? b.vy[t] * s : 0) - oy, x + (live ? b.vx[t] * s : 0) - ox);
+  const [ax, ay] = live ? walkOf(w, t, s) : [0, 0];
+  return atan2Turns(y + ay - oy, x + ax - ox);
 }
 
 /** The bolt goes where the bow points, whoever is there by now. */

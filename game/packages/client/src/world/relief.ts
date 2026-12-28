@@ -153,6 +153,7 @@ const ROOT = 0.3;   // u: how deep at most a fence goes into a slope, since the 
 const FAR = 1.5;    // u: further than this no stone lies from its own shelf
 /** Bend a mesh along the ground, a corner at a time. `film`: the soft shade at things' feet, held clear of the ground. A sloped road's top is lit as if its slope were level (kit-render.ts, the floors' normal), and so is `turf` that isn't cut up: the banks. */
 export function* bend(m: THREE.Mesh, floor: boolean, turf = floor, film = false, base?: number | ((x: number, z: number) => number)): Generator<{ text?: string }> {
+  if (m.userData.still) return;
   const floorY = (y: number, x: number, z: number): number => (base === undefined ? y : typeof base === 'number' ? base : base(x, z));
   const each = base === undefined && !floor ? m.geometry.userData.each as number[] | undefined : undefined; let stone = 0;
   let g = m.geometry as THREE.BufferGeometry; const p0 = g.getAttribute('position'); if (!p0) return;

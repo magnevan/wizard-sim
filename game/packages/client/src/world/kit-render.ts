@@ -32,7 +32,8 @@ import { gilt, glazing, leafless, trimStone as bTrimStone, wallStone as bWallSto
 import type { Face, Pt, V3 } from './building/model';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
-import { archMat, archWall, isBridge, wetSpans } from './kit-bridge';
+import { archWall, bridgeWall, isBridge, wetSpans } from './kit-bridge';
+import { still } from './relief-map';
 import type { Current } from '@wizard-sim/sim';
 import { easeShores, riverBanks, riverGravel, riverDress, riverMesh, riverSystem, setCurrent, shoresOf, waterPlants } from './kit-river';
 import { ravine, ravineTiles, type Bank as RavineBank } from './kit-ravine';
@@ -1187,7 +1188,7 @@ function piece(it: Inst): THREE.Group | null {
   if (cls === 'steps') return null;   // drawn with the steps runs (kit-steps.ts roundSteps)
   if (cls === 'ground') return null;   // painted into the ground (kit-ground.ts): worn paths
   if (KIT_PIECES[it.p]?.class === 'inlay') return inlay(it);
-  if (cls === 'fall') return it.pts && it.low != null ? fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME, RIVERS) : null;   // water pouring into lower water (kit-fall.ts)
+  if (cls === 'fall') return it.pts && it.low != null ? still(fallMesh(it.pts, yOf(it.h), yOf(it.low), TP_TIME, RIVERS)) : null;   // water pouring into lower water (kit-fall.ts)
   if (cls === 'cliff' && it.ravine) return null;   // drawn with the whole ravine (buildKit, kit-ravine.ts)
   if (cls === 'cliff' && it.cut && it.pts && it.low != null) return workedFace(it as Inst & { pts: number[][]; low: number; cut: CutWork });
   if (cls === 'cliff') return it.pts && it.low != null ? cliffFace(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, CLIFF_STOPS.get(it), !!it.gully) : null;   // a sea cliff laid from the cliff kit
@@ -3375,7 +3376,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
     if (!(f.mat === 'deck' && waters.length)) for (const p of f.polys) { const sd = sides(p, yOf(f.h), bottom, VARY.has(f.mat), rock, bank); if (sd) root.add(tag(sd, 'ground')); }
     if (isBridge(f) && RAW['bridge-side']) for (const [outer] of f.polys) {
       const g = archWall(wetSpans(outer, (x, y) => { const l = waters.find((w) => w.h < f.h && inFloor(x, y, w)); return l ? yOf(l.h) : null; }), yOf(f.h));
-      if (g) { const m = new THREE.Mesh(g, archMat(RAW['bridge-side'])); m.receiveShadow = true; m.name = 'bridge-wall'; m.raycast = () => undefined; root.add(tag(m, 'ground')); }
+      if (g) { root.add(tag(bridgeWall(g, RAW['bridge-side']), 'ground')); }
     }
     floorMesh(f, f.polys.map(shapeOf), f.polys.flatMap((_, pi) => lip.geos.get(`${data.floors.indexOf(f)}:${pi}`) ?? []));
   }
@@ -3387,7 +3388,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   }
   yield { text: 'water and walls' };
   data.floors.forEach((f, fi) => f.mat === 'water' && f.polys.forEach(([outer, ...holes], pi) => {
-    const sd = sides([outer, ...holes], yOf(f.h), bottom); if (sd) root.add(tag(sd, 'water'));
+    const sd = sides([outer, ...holes], yOf(f.h), bottom); if (sd) root.add(still(tag(sd, 'water')));
     const m = floorMesh(f, [shapeOf([outer, ...holes])]);
     // water: stylised and moving, all in code (kit-water.ts); the flat floor stays, hidden, for picking and painting
     if (f.mat === 'water') {
@@ -3402,14 +3403,14 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
       m.visible = false;
       if (river) {
         const q = river.waters.find((o) => o.n === fi && o.poly === f.polys[pi])!;
-        root.add(tag(riverMesh(river.runs, fi, q.poly, q.shores, yOf(f.h), TP_TIME), 'water'));
+        root.add(still(tag(riverMesh(river.runs, fi, q.poly, q.shores, yOf(f.h), TP_TIME), 'water')));
         for (const b of riverBanks(river.runs, q.shores, f.h, floorMat('meadow'))) { splitBaked(b); root.add(tag(b, 'ground')); }
         if (looseMat()) for (const g of riverGravel(river.runs, q.shores, f.h, RAW[landRock() ? `gravel-${landName()}` : 'river-gravel'])) root.add(tag(g, 'ground'));
         for (const m of waterPlants(q.dress.plants)) root.add(tag(m, 'foliage'));
         return;
       }
       const baked = data.bake?.shore[`${fi}:${pi}`];
-      root.add(tag(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked), gorge ? [...gorge.feet, ...gorge.stones] : undefined), 'water'));
+      root.add(still(tag(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked), gorge ? [...gorge.feet, ...gorge.stones] : undefined), 'water')));
     }
   }));
   console.info(`[kit-lip] ${lip.stations} stations on ${tops.runs.length} cliff tops, ${lip.tris} triangles in ${lip.geos.size} lawns' floors, ${lip.tufts.length} tufts, in ${Math.round(performance.now() - tLip)} ms`);
@@ -3449,7 +3450,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // the water running on under each arch (open at its mouths: no foam across the stream there)
   for (const it of data.instances) if (it.p.startsWith('arch.') && (it as Inst & { mat?: string }).mat === 'water') {
     const a = it as Inst & { nx?: number; ny?: number; depth?: number }, ex = (a.nx ?? 0) * (a.depth ?? 0), ey = (a.ny ?? 0) * (a.depth ?? 0);
-    root.add(tag(waterMesh([[[a.x, a.y], [a.x2!, a.y2!], [a.x2! + ex, a.y2! + ey], [a.x + ex, a.y + ey]]], yOf(a.low!) - 0.02, data.size, TP_TIME, 8, onArchFace), 'water'));   // a hair under the stream, so it wins where they overlap
+    root.add(still(tag(waterMesh([[[a.x, a.y], [a.x2!, a.y2!], [a.x2! + ex, a.y2! + ey], [a.x + ex, a.y + ey]]], yOf(a.low!) - 0.02, data.size, TP_TIME, 8, onArchFace), 'water')));   // a hair under the stream, so it wins where they overlap
   }
   // the glyph paths, every run in one mesh (kit-glyph.ts), in the Codex-painted runes and medallion
   const glyphs = glyphScene(data.instances.filter((it) => it.p.startsWith('glyph.') && it.pts) as (Inst & GlyphRun)[], yOf, glyphMaterial(RAW['glyph-runes'], RAW['glyph-medallion']));

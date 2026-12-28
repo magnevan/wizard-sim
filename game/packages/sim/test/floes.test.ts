@@ -70,9 +70,9 @@ describe('the fight', () => {
   // With Cold they all go up to the same frozen goblins and catch each other's spells, three of them worst, so it costs more.)
   it.each([1, 2, 3, 4].flatMap((n) => (['lightning', 'coldlightning'] as const).map((how) => [n, how] as const)))('is won by %i with %s', (n, how) => {
     const runs = [5, 6, 7, 8].map((seed) => lastFight(n, how, seed)), mean = (of: (r: (typeof runs)[0]) => number): number => runs.reduce((a, r) => a + of(r), 0) / runs.length;
-    // these are what the fight costs at half a rune a second; it was tuned at 0.8, when it cost a third less
+    // these are what the fight costs at half a rune a second; it was tuned at 0.8, when it cost a third less health and far fewer went down (issue 1059)
     for (const r of runs) { expect(r.seconds).toBeGreaterThan(20); expect(r.seconds).toBeLessThan(90); }
-    expect(mean((r) => r.hurt) / n).toBeLessThan(n === 1 || (how === 'coldlightning' && n % 2) ? 210 : 180); expect(mean((r) => r.downs)).toBeLessThanOrEqual(n > 2 ? 4 : 1);
+    expect(mean((r) => r.hurt) / n).toBeLessThan(n === 1 || (how === 'coldlightning' && n % 2) ? 210 : 180); expect(mean((r) => r.downs)).toBeLessThanOrEqual(n < 3 ? 1 : n === 4 && how === 'lightning' ? 4 : 2.5);
   }, 90_000);
 
   it('starts and ends with a friend down on the lighthouse\'s rock, who is up again at the end, and clears the road', () => {

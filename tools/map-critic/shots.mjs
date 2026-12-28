@@ -12,6 +12,8 @@ const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export function roadsOf(room) {
   const lines = new Map();
   for (const m of room.markers) { const [, what, r, n] = /^(road|lane)-(\d+)-(\d+)$/.exec(m.id) ?? []; if (what) { const k = `${what}-${r}`; if (!lines.has(k)) lines.set(k, []); lines.get(k)[+n] = [m.x, m.y]; } }
+  // (a single road, trip-scene.mjs, has `way-<n>` along it and `track-<n>` along its track instead)
+  if (!lines.size) for (const m of room.markers) { const [, what, n] = /^(way|track)-(\d+)$/.exec(m.id) ?? []; if (what) { if (!lines.has(what)) lines.set(what, []); lines.get(what)[+n] = [m.x, m.y]; } }
   return [...lines].map(([id, pts]) => ({ id, pts: pts.filter(Boolean) }));
 }
 

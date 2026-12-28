@@ -340,7 +340,7 @@ const spread = Terrain.mulberry(Terrain.hashSeed(`${seed}/old wood`)), { old: ol
 if (known) {
   const QUIET = [[0.07, 'dress.wayside-shrine', 1.2, 6], [0.34, 'setpiece.meadow-ruin', 3.6, 9], [0.56, 'dress.standing-stone', 1.2, 7], [0.83, 'dress.wayside-shrine', 1.2, 6], [0.38, 'dress.stone-bench', 1.2, 5]];
   for (const [share, piece, r, o] of QUIET) for (let k = 0; k < 60; k++) { const i = Math.round(share * last) + (k % 2 ? 1 : -1) * k, [ux, uy] = dir(i), side = ux > 0 ? 1 : -1, p = [road[i][0] + uy * side * o, road[i][1] - ux * side * o]; if (!inWood(i) && gladeD(...p) > r + 1 && put(piece, ...p, r)) break; }
-} else layRoadside({ roads: [road], villages: [hub], forks: [], watched: ramps.map((r) => ({ x: r.x, y: r.y, far: LEN / 2 })), free: (x, y, r) => !spots.some((s) => dist([s.x, s.y], [x, y]) < s.r + r + 2) && !(wood && road.some((p, i) => inWood(i) && dist(p, [x, y]) < 14)) && gladeD(x, y) > r + 1, dir: (i) => dir(i), put, trodden });
+} else layRoadside({ roads: [road], villages: [hub], forks: [], watched: ramps.map((r) => road[clamp(r.i + Math.round((r.to > r.from ? LEN : -LEN) / 4), 0, last)]).map(([x, y]) => ({ x, y, far: 0 })), free: (x, y, r) => !spots.some((s) => dist([s.x, s.y], [x, y]) < s.r + r + 2) && !(wood && road.some((p, i) => inWood(i) && dist(p, [x, y]) < 14)) && gladeD(x, y) > r + 1, dir: (i) => dir(i), put, trodden });
 // the land's own trees that stand on open ground, and the wood behind them
 let trees = 0;
 // (an open land has a few by the road, up the screen from it)

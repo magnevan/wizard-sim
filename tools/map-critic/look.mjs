@@ -5,6 +5,7 @@
  * Writes <dir>/pictures/*.jpg, which is all a critic may see, and <dir>/key/*.json: where each picture is and what stands where in it, for trace.mjs.
  * About 100 s to load and 10 to 25 s a picture without a graphics card, so two browsers share the work (5 GB each: three ran 15 GB out of memory). A run that was cut off goes on where it stopped.
  */
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -18,9 +19,13 @@ const args = process.argv.slice(2), arg = (name, or) => { const i = args.indexOf
 const land = args[0], out = arg('out'), only = arg('only', 'land,place,spot').split(',');
 if (!land || !out) throw new Error('look.mjs <land> --out <dir>');
 for (const ext of ['json', 'bin']) if (!existsSync(join(LANDS, `${land}.${ext}`))) throw new Error(`${land}.${ext} isn't in ${LANDS}${ext === 'bin' ? ': without its weather the ground looks rougher than in the game (node tools/wilds/settle.mjs --lands)' : ''}`);
-const { room, kit } = JSON.parse(readFileSync(join(LANDS, `${land}.json`), 'utf8'));
+const laid = readFileSync(join(LANDS, `${land}.json`), 'utf8'), { room, kit } = JSON.parse(laid);
 const shots = shotsOf({ room, kit, spots: Number(arg('spots', 36)) }).filter((s) => only.includes(s.scale));
 for (const d of ['pictures', 'key']) mkdirSync(join(out, d), { recursive: true });
+// (a folder holds one laying of one land: the pictures in it, and what critics said of them, are used again)
+const mark = `${land} ${createHash('sha1').update(laid).digest('hex')}`, marked = join(out, 'laying.txt');
+if (existsSync(marked) && readFileSync(marked, 'utf8') !== mark) throw new Error(`${out} holds pictures of another land, or of this one before it was dealt again: give a new --out`);
+writeFileSync(marked, mark);
 const jobs = Number(arg('jobs', 2)), [mine, of] = arg('part', '0/1').split('/').map(Number);
 if (jobs > 1 && !args.includes('--part')) {
   const ends = await Promise.all(Array.from({ length: jobs }, (_, n) => new Promise((done) => spawn(process.execPath, [fileURLToPath(import.meta.url), ...args, '--part', `${n}/${jobs}`, '--port', String(Number(arg('port', 5460)) + n)], { stdio: 'inherit' }).on('close', done))));

@@ -18,11 +18,11 @@ A round before this one doesn't count: its critics were subagents, which had bee
 | Shrines | 14, anywhere | 17, each 10 to 28 u from a village house |
 | The bridge over a river's bend | first on the list | gone |
 
-Counted in the scenes, places included. The rules: [the roadside](../decisions/design/2026-12-28-roadside-things-have-a-reason.md), [no bridge over half a river](../decisions/code/2026-12-28-no-bridge-over-half-a-river.md).
+Counted in the scenes, places included. Half bridges near a crossing are still there (#1107). The rules: [the roadside](../decisions/design/2026-12-28-roadside-things-have-a-reason.md), [no bridge over half a river](../decisions/code/2026-12-28-no-bridge-over-half-a-river.md).
 
 The critics who looked at the rebuilt land named neither the bridge nor anything the new roadside rule put down, except a signpost with no fork in view.
 
 ## What's left
 
 - **Villages and fields** (with the thread on lands that tell a story): one bean plot for nine houses, no way to the lake, houses eave to eave, a laid table in the corner of a house, a ladder that leans on nothing, five identical sheaves, up to four hearths in one small camp.
-- **Roads and water:** two cart bridges side by side over one brook, bridges far longer than their water is wide, a gap in a river where it falls away from the camera. Puddles, paving ends and paths that stop short are in issue #1106.
+- **Roads and water:** two cart bridges side by side over one brook, bridges far longer than their water is wide, a gap in a river where it falls away from the camera (#1107). Puddles, paving ends and paths that stop short are in issue #1106.

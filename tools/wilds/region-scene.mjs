@@ -142,17 +142,17 @@ measure();
 
 // ---- where water only reaches a road from one side, at the bend of a river or the edge of a pool, the road goes round it: a bridge there would have water on one side and grass on the other. why: code/2026-12-28-no-bridge-over-half-a-river
 for (const e of edges) for (let i = 0; i < e.pts.length; i++) {
-  /** Points over which the road swings out and back; u it stays from the water; the furthest it swings. */
-  const EASY = 16, BANK = 7, MOST = 34;
+  /** Points over which the road swings out and back, and the fewest where it ends close by; u it stays from the water; the furthest it swings; u it keeps from other roads, unless they lay nearer before. */
+  const EASY = 16, SHORT = 7, BANK = 7, MOST = 34, ROADS = 12;
   if (!wetAt(...e.pts[i])) continue;
   let j = i; while (j < e.pts.length - 1 && [1, 2, 3].some((k) => e.pts[j + k] && wetAt(...e.pts[j + k]))) j++;
-  const mid = (i + j) >> 1, p = e.pts[Math.max(0, i - 3)], q = e.pts[Math.min(e.pts.length - 1, j + 3)], long = dist(p, q) || 1, n = [-(q[1] - p[1]) / long, (q[0] - p[0]) / long];
+  const p = e.pts[Math.max(0, i - 3)], q = e.pts[Math.min(e.pts.length - 1, j + 3)], long = dist(p, q) || 1, n = [-(q[1] - p[1]) / long, (q[0] - p[0]) / long];
   const reaches = (s) => { for (let k = Math.max(0, i - 4); k <= Math.min(e.pts.length - 1, j + 4); k++) for (let u = 8; u <= 24; u += 2) if (wetAt(e.pts[k][0] + n[0] * u * s, e.pts[k][1] + n[1] * u * s)) return true; return false; };
-  const dry = [1, -1].filter((s) => !reaches(s)), half = (j - i) / 2;
-  if (dry.length === 1) for (let u = 6; u <= MOST; u += 2) {
-    const swung = e.pts.map((o, k) => { const t = clamp(1 - (Math.abs(k - mid) - half) / EASY, 0, 1), w = t * t * (3 - 2 * t) * u * dry[0]; return [o[0] + n[0] * w, o[1] + n[1] * w]; }), part = swung.slice(Math.max(0, i - EASY), j + EASY + 1);
-    if (i < EASY || j > e.pts.length - 1 - EASY || part.some(([x, y]) => [[0, 0], [BANK, 0], [-BANK, 0], [0, BANK], [0, -BANK]].some(([a, b]) => wetAt(x + a, y + b)))) continue;
-    e.pts = swung; break;
+  const dry = [1, -1].filter((s) => !reaches(s)), last = e.pts.length - 1, before = Math.min(EASY, i), after = Math.min(EASY, last - j), others = edges.filter((o) => o !== e).flatMap((o) => o.pts), gap = (p) => others.reduce((d, q) => Math.min(d, dist(p, q)), Infinity);
+  if (dry.length === 1 && before >= SHORT && after >= SHORT) for (let u = 6; u <= MOST; u += 2) {
+    const swung = e.pts.map((o, k) => { const t = clamp(k < i ? 1 - (i - k) / before : k > j ? 1 - (k - j) / after : 1, 0, 1), w = t * t * (3 - 2 * t) * u * dry[0]; return [o[0] + n[0] * w, o[1] + n[1] * w]; }), from = i - before, part = swung.slice(from, j + after + 1);
+    if (part.some((p, k) => gap(p) < Math.min(ROADS, gap(e.pts[from + k])) - 0.5) || part.some(([x, y]) => [[0, 0], [BANK, 0], [-BANK, 0], [0, BANK], [0, -BANK]].some(([a, b]) => wetAt(x + a, y + b)))) continue;
+    e.pts = evenly(swung, 2); j = Math.min(j + after, e.pts.length - 1); break;
   }
   i = j;
 }

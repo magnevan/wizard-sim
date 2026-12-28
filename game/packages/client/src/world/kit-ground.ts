@@ -47,7 +47,7 @@ type GPiece = { class?: string; shape?: string; footprint?: [number, number]; he
 
 /** The last ground map's fields, for the margin grass (marginGrass). */
 let FIELDS: { /** u to the nearest house, on a settled land's open country */ dBuilt: Float32Array | null; /** 0 to 1: a dark town's paved street */ stone: Float32Array | null; nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; /** 1 loose earth, 2 forest floor, 3 water, 4 timber, 0 anything else */ soft: Uint8Array; R: Float32Array; G: Float32Array; B: Float32Array; dHard: Float32Array; dWear: Float32Array; hems: Hem[]; arena: Uint8Array; dArena: Float32Array | null;
-  soil: Float32Array; dSoil: Float32Array; patch: Float32Array; /** how much of the ground is fallen leaves, under trees */ canopy: Float32Array; walled: Uint8Array; /** under a dug grave */ dug: Uint8Array; /** under a basin's coping */ coped: Uint8Array | null; /** under a building */ houses: Uint8Array; /** its weather's file fits it (settled.ts) */ settled: boolean } | null = null;
+  soil: Float32Array; dSoil: Float32Array; patch: Float32Array; /** how much of the ground is fallen leaves, under trees */ canopy: Float32Array; walled: Uint8Array; /** under a dug grave */ dug: Uint8Array; /** under a thing whose ground is trodden bare (`scuff`): no tuft is rooted there, or it would stand up out of a low vat */ under: Uint8Array; /** under a basin's coping */ coped: Uint8Array | null; /** under a building */ houses: Uint8Array; /** its weather's file fits it (settled.ts) */ settled: boolean } | null = null;
 /** A plant's outline on the ground (signed distance, u) and its middle and reach: the margin grass hems it. */
 type Hem = { x: number; y: number; r: number; sd: (x: number, y: number) => number; tall: number };
 /** The ground map's cell (u). */
@@ -650,6 +650,8 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       G[q] = Math.max(G[q], smooth(0.9, 1.4, d) * (1 - smooth(1.7, 2.6, d)) * smooth(0.35, 0.6, sparse));
     });
   }
+  const under = new Uint8Array(N);
+  for (const s of standing) if (s.k.scuff && !s.k.grow) each(s.it, s.r + 0.2, (q, x, y) => { if (s.sd(x, y) < 0.1) under[q] = 1; });
   // scuffs: the ground worn bare round the foot of posts, barrels and crates standing on the lawn (not plants)
   for (const s of standing) {
     const tree = s.k.grow?.kind === 'tree' || /tree/.test(s.it.p);
@@ -905,7 +907,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
       if (Math.abs(x * c + y * n) < 2.3 && Math.abs(y * c - x * n) < 1.9) dug[b * nx + a] = 1;
     }
   }
-  FIELDS = { settled: !!old, houses: built, dBuilt, stone, nx, ny, x0, y0, top, lawn, soft, R, G, B, dHard, dWear, hems, soil, dSoil, patch, canopy, walled, dug, coped, arena, dArena };
+  FIELDS = { settled: !!old, houses: built, dBuilt, stone, nx, ny, x0, y0, top, lawn, soft, R, G, B, dHard, dWear, hems, soil, dSoil, patch, canopy, walled, dug, under, coped, arena, dArena };
 }
 /** u: how far apart a wagon's two ruts lie, and how far from one the ground map measures (groundQuarry). */
 export const RUT = { gauge: 2.5, reach: 2 };
@@ -1933,7 +1935,7 @@ export function marginGrass(): THREE.Group | null {
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
     if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) continue;
     const q = j * F.nx + i;
-    if (F.coped?.[q]) continue;
+    if (F.coped?.[q] || F.under[q]) continue;
     if (SCREE_CELLS[q]) continue;   // (no tuft rooted in a fallen stone)
     // over the edge: the first strip of flat hard ground beside the lawn, so blades cross the line from both sides
     const over = !F.lawn[q] && lawnBeside(i, j, q);

@@ -61,6 +61,8 @@ RAISED = ('pot-trestle', 'kick-wheel', 'hen-house', 'dyed-cloth', 'wheelwright-b
 # the animals, whose models move and are drawn by the client (view3d/animals.ts): how much larger than their own size, and what they are
 ANIMALS = {'white-hen': (1.3, 'a white hen'), 'brown-hen': (1.3, 'a brown hen'), 'cock': (1.3, 'a cock'), 'goat': (1.3, 'a goat')}
 MODELS = os.path.join(ff.HERE, '..', '..', 'game', 'content', 'assets', 'animals')
+# trodden bare at the foot, so no grass stands up through a low or open one (kit-ground.ts, scuffs)
+TRODDEN = ('kiln', 'clay-pit', 'kick-wheel', 'shard-heap', 'hen-house', 'dust-hollow', 'log-shed', 'axe-stump', 'vat-blue', 'vat-red', 'vat-yellow', 'goat-shelter', 'woven-bed', 'swing', 'tyre-stone')
 # u of ground that stops feet, where that is far less than what is seen
 FEET = {'apple-tree': [1.8, 1.6]}
 
@@ -88,6 +90,7 @@ if __name__ == '__main__':
     if len(sys.argv) != 2: sys.exit(__doc__)
     kit = ff.main(sys.argv[1], YARDS, 'yards', BY, TONE)
     for n in RAISED: kit['pieces']['dress.' + n] = {'raised': True, **kit['pieces']['dress.' + n]}
+    for n in TRODDEN: kit['pieces']['dress.' + n]['scuff'] = True
     for n, feet in FEET.items(): kit['pieces']['dress.' + n]['footprint'] = feet
     animals(os.path.join(sys.argv[1], '..', 'animals'), kit)
     ff.tell(kit, [*YARDS, *ANIMALS], 'fit_yards.py')

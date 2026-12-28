@@ -16,7 +16,7 @@ import whiteUrl from '../../../../content/assets/animals/white-hen.glb?url';
 import brownUrl from '../../../../content/assets/animals/brown-hen.glb?url';
 import goatUrl from '../../../../content/assets/animals/goat.glb?url';
 
-/** `idles`: what it does where it stands, how often against the others, and s it keeps at it; `roam`: u it goes from where it was set; `shy`: u from a wizard at which it runs, and s for; `start`: the leap it runs off with, and how often; `flees`: its gait then. `step`: u of ground under one round of a gait, at its own size (m). */
+/** `idles`: what it does where it stands, how often against the others, and s it keeps at it; `roam`: u it goes from where it was set; `shy`: u from a wizard at which it runs, and s for; `start`: the leap it runs off with, and how often; `flees`: its gait then. `turns`: rad a s it turns, over twice that in flight; `step`: u of ground under one round of a gait, at its own size (m). */
 interface Kind { url: string; idles: readonly (readonly [string, number, number, number])[]; roam: number; shy: number; runs: number; start: readonly [string, number]; flees: string; step: Record<string, number>; turns: number }
 const HEN = { roam: 3.2, shy: 2.6, runs: 1.3, start: ['flutter', 0.6], flees: 'run', turns: 7 } as const;
 const HEN_IDLES = [['peck', 5, 3, 9], ['stand', 2, 2, 5], ['scratch', 2, 2.5, 5], ['bathe', 0.7, 10, 20]] as const;
@@ -69,7 +69,7 @@ export function live(a: Animal, dt: number, wizards: readonly (readonly [number,
     const away = Math.atan2(a.y - from[1], a.x - from[0]);
     let best = -1, way = away;
     for (const off of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) { let r = 0; while (r < 2.4 && open(a.x + Math.cos(away + off) * (r + 0.3), a.y + Math.sin(away + off) * (r + 0.3))) r += 0.3; const good = r * (1 - 0.2 * Math.abs(off)); if (good > best) { best = good; way = away + off; } }
-    if (best > 0.4) { a.to = [a.x + Math.cos(way) * 2.6, a.y + Math.sin(way) * 2.6]; a.fled = K.runs; a.face = way; a.move = rnd() < K.start[1] ? K.start[0] : K.flees; a.left = a.move === K.start[0] ? lengths[a.move] : K.runs; } else { a.to = null; a.fled = 0.6; if (a.move === 'walk' || K.idles.some(([m]) => m === a.move)) { a.move = 'stand'; a.left = 1; } }
+    if (best > 0.4) { a.to = [a.x + Math.cos(way) * 2.6, a.y + Math.sin(way) * 2.6]; a.fled = K.runs; a.move = rnd() < K.start[1] ? K.start[0] : K.flees; a.left = a.move === K.start[0] ? lengths[a.move] : K.runs; } else { a.to = null; a.fled = 0.6; if (a.move === 'walk' || K.idles.some(([m]) => m === a.move)) { a.move = 'stand'; a.left = 1; } }
   } else if (a.fled > 0) {
     a.fled -= dt;
     if (a.move === K.start[0] && a.left <= 0) { a.move = K.flees; a.fled = K.runs; }
@@ -85,7 +85,7 @@ export function live(a: Animal, dt: number, wizards: readonly (readonly [number,
   if (!a.to) return;
   const dx = a.to[0] - a.x, dy = a.to[1] - a.y, d = Math.hypot(dx, dy);
   if (d < THERE && a.fled <= 0) { a.to = null; a.left = 0; return; }
-  const off = Math.atan2(Math.sin(Math.atan2(dy, dx) - a.face), Math.cos(Math.atan2(dy, dx) - a.face)), turn = K.turns * dt;
+  const off = Math.atan2(Math.sin(Math.atan2(dy, dx) - a.face), Math.cos(Math.atan2(dy, dx) - a.face)), turn = K.turns * (a.fled > 0 ? 2.2 : 1) * dt;
   if (d > THERE) a.face += Math.max(-turn, Math.min(turn, off));
   // (a leap covers ground as the run it goes over into does; a sharp turn is made nearly on the spot)
   const gait = K.step[a.move] ? a.move : K.flees, go = ((K.step[gait] * scale) / (lengths[gait] || 1)) * dt * Math.max(0.15, Math.cos(Math.min(1.5, Math.abs(off))));

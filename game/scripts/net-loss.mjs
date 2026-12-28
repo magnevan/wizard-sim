@@ -1,8 +1,8 @@
 // What a lossy line does to match packets on a WebRTC data channel, with the browser re-sending lost ones (what PeerJS
 // opens) and without, and with packets skipped while the channel is backed up (what webrtc.ts does). Chrome talks to itself through a relay here that delays and drops UDP.
-// Both ends send as the game does: 30 packets a second, each with every input the other hasn't acknowledged. Counted is
+// Both ends send 30 packets a second (the game does while nothing changes) or 60 (while every input is a change), each with every input the other hasn't acknowledged. Counted is
 // how long an input takes to be there, from the tick it was made. No build, no internet needed.
-// Usage: node scripts/net-loss.mjs [--secs 40]        why: code/2026-12-28-match-packets-skip-a-full-line
+// Usage: node scripts/net-loss.mjs [--secs 40] [--game]   --game: only the game's own kind, at both rates        why: code/2026-12-28-match-packets-skip-a-full-line
 import { createSocket } from 'node:dgram';
 import { launchChrome } from './serve.mjs';
 
@@ -18,8 +18,8 @@ const LINES = [
 ];
 
 let closed = false;
-/** The game's is the second. */
-const KINDS = ['re-sends', 're-sends, skips', 'no re-sends', 'no re-sends, skips'];
+/** The game's are the second and the third. */
+const KINDS = ['re-sends', 're-sends, skips', 're-sends, skips, 60', 'no re-sends', 'no re-sends, skips'].slice(...(process.argv.includes('--game') ? [1, 3] : []));
 
 const socket = () => new Promise((done) => { const s = createSocket('udp4'); s.bind(0, '0.0.0.0', () => done(s)); });
 /** Two sockets, each standing in for the far end; what one hears leaves by the other, late or never. */
@@ -97,7 +97,7 @@ const run = ({ key, kind }, ms) => page.evaluate(async (key, kind, ms) => {
       c.send(JSON.stringify({ ack: next[i], first, n, d: 'x'.repeat(Math.ceil((n * 9 * 4) / 3)) }));
       sentAt[i] = now;
     });
-  }, 33); });
+  }, kind.endsWith('60') ? 1000 / 60 : 33); });
   pcs.forEach((pc) => pc.close());
   ages.sort((a, b) => a - b);
   const q = (p) => Math.round(ages[Math.min(ages.length - 1, Math.floor(ages.length * p))]);
@@ -106,11 +106,11 @@ const run = ({ key, kind }, ms) => page.evaluate(async (key, kind, ms) => {
 await page.exposeFunction('relayPort', (key, end) => relays.get(key)[end].s.address().port);
 
 console.log(`${secs} s a line; how long an input takes to arrive (ms)\n`);
-console.log('line                       channel             median      95 %    99 %   worst  over 0.4 s  match stands still');
+console.log('line                       channel               median      95 %    99 %   worst  over 0.4 s  match stands still');
 const out = await Promise.all(runs.map((r) => run(r, secs * 1000).catch((e) => ({ error: e.message }))));
 runs.forEach((r, k) => {
   const x = out[k], c = (v) => String(v).padStart(8);
-  console.log(`${r.name.padEnd(26)} ${r.kind.padEnd(18)}${x.error ? `  ${x.error}` : `${c(x.median)}${c(x.p95)}${c(x.p99)}${c(x.worst)}${`${(x.late * 100).toFixed(1)} %`.padStart(11)}${`${(x.waits * 100).toFixed(1)} %`.padStart(12)}`}`);
+  console.log(`${r.name.padEnd(26)} ${r.kind.padEnd(20)}${x.error ? `  ${x.error}` : `${c(x.median)}${c(x.p95)}${c(x.p99)}${c(x.worst)}${`${(x.late * 100).toFixed(1)} %`.padStart(11)}${`${(x.waits * 100).toFixed(1)} %`.padStart(12)}`}`);
 });
 closed = true;
 await browser.close();

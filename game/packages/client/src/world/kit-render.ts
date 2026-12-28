@@ -13,6 +13,7 @@ import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, c
 import { BEDS, packing, PACKED, type Stood, cragGeometry, cragWall, loadRocks, looseMat, setCountry, rockGeometry, rockMat } from './kit-rocks';
 import { screeGeometry } from './kit-scree';
 import { KERB, kerbs } from './kit-kerb';
+import { turfStones } from './turf-stones';
 import * as THREE from 'three';
 import { modelLoader } from './gltf';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
@@ -1914,38 +1915,24 @@ function townKerbs(data: KitData, placed: readonly [Inst, THREE.Object3D][], yOf
   if (!townKerbMat) return [];
   return [...tiles.values()].map((parts) => { const m = new THREE.Mesh(mergeGeometries(parts)!, townKerbMat!); m.name = 'town-kerb'; m.castShadow = m.receiveShadow = true; m.raycast = () => undefined; return m; });
 }
-/** White stones, and now and then a flint, lying where the turf ends along a chalk land's worn ways, two or three together: one mesh a tile and a rock. Only to look at. */
+/** A small stone, half as long as x, y and z say. */
 const pebble = (h: () => number, x: number, y: number, z: number): THREE.BufferGeometry => {
   const g = new ConvexGeometry(Array.from({ length: 16 }, (_, i) => { const u = 1 - (2 * (i + 0.5)) / 16, a = i * 2.4 + h() * 0.9, r = Math.sqrt(1 - u * u), s = 0.82 + 0.3 * h(); return new THREE.Vector3(x * r * Math.cos(a) * s, y * u * s, z * r * Math.sin(a) * s); }));
   g.deleteAttribute('uv'); return g;
 };
-const EDGE = { apart: 5, clump: 0.5, flint: 0.24, size: [0.28, 0.62] };   // u from one place to the next, how many of them hold a clump, how many of its stones are flint, half a stone's length
-function edgeStones(yOf: (m: number) => number): THREE.Mesh[] {
+/** The stones and flints along a settled chalk land's turf (turf-stones.ts): one mesh a tile and a rock. */
+function chalkStones(yOf: (m: number) => number): THREE.Mesh[] {
   const F = groundFields();
   if (!F?.settled || landName() !== 'chalk') return [];
-  const step = Math.round(EDGE.apart / GROUND_CELL), at = (i: number, j: number): number => (i < 0 || j < 0 || i >= F.nx || j >= F.ny ? -1 : j * F.nx + i);
-  const turf = (q: number): boolean => q >= 0 && !!F.lawn[q] && F.R[q] < 0.3 && F.patch[q] < 0.3 && F.B[q] < 0.15 && !F.walled[q] && !F.houses[q];
-  const white = new Map<string, THREE.BufferGeometry[]>(), flint = new Map<string, THREE.BufferGeometry[]>();
-  for (let j = 0; j < F.ny; j += step) for (let i = 0; i < F.nx; i += step) {
-    if (hash2(i * 0.37, j * 0.53) > EDGE.clump) continue;
-    // (the first cell of turf in this square with worn ground beside it, from a corner of its own)
-    const a0 = Math.floor(hash2(i, j + 0.5) * step), b0 = Math.floor(hash2(i + 0.5, j) * step);
-    let found = -1;
-    for (let n = 0; n < step * step && found < 0; n++) { const a = i + ((a0 + n) % step), b = j + ((b0 + Math.floor(n / step)) % step), q = at(a, b); if (turf(q) && [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([u, v]) => { const o = at(a + u, b + v); return o >= 0 && F.R[o] > 0.6; })) found = q; }
-    if (found < 0) continue;
-    const x0 = F.x0 + ((found % F.nx) + 0.5) * GROUND_CELL, y0 = F.y0 + (Math.floor(found / F.nx) + 0.5) * GROUND_CELL;
-    let k = 0; const h = (): number => hash2(found * 0.0137 + ++k * 3.7, found * 0.0071 - k * 1.9), n = 1 + Math.floor(h() * 3.2);
-    for (let s = 0, turn = h() * 6.28; s < n; s++, turn += 1.6 + h() * 1.6) {
-      const dark = s > 0 && h() < EDGE.flint * 2, r = (EDGE.size[0] + (EDGE.size[1] - EDGE.size[0]) * h()) * (s ? 0.75 : 1) * (dark ? 0.7 : 1), out = s ? 0.5 + 0.45 * h() : 0, x = x0 + Math.cos(turn) * out, y = y0 + Math.sin(turn) * out * 0.8;
-      const q = at(Math.floor((x - F.x0) / GROUND_CELL), Math.floor((y - F.y0) / GROUND_CELL));
-      if (q < 0 || !F.lawn[q] || F.houses[q] || F.B[q] > 0.3) continue;
-      const g = pebble(h, r, r * 0.6, r * 0.75);
-      g.rotateX((h() - 0.5) * 0.5).rotateZ((h() - 0.5) * 0.5).rotateY(h() * 6.28).translate(x, yOf(F.top[q]) + r * 0.3, y);
-      const into = dark ? flint : white, tile = `${Math.floor(x / SCREE_TILE)},${Math.floor(y / SCREE_TILE)}`; (into.get(tile) ?? into.set(tile, []).get(tile)!).push(g);
-    }
+  const tiles = [new Map<string, THREE.BufferGeometry[]>(), new Map<string, THREE.BufferGeometry[]>()];
+  const free = (q: number): boolean => !!F.lawn[q] && !F.walled[q] && !F.houses[q] && F.B[q] < 0.15;
+  for (const st of turfStones({ nx: F.nx, ny: F.ny, cell: GROUND_CELL, turf: (q) => free(q) && F.R[q] < 0.3 && F.patch[q] < 0.3, worn: (q) => F.R[q] > 0.6, free })) {
+    const x = F.x0 + st.x, y = F.y0 + st.y, { r } = st; let k = 0; const h = (): number => hash2(st.seed + ++k * 3.7, st.seed * 0.51 - k * 1.9);
+    const g = pebble(h, r, r * 0.6, r * 0.75).rotateX((h() - 0.5) * 0.5).rotateZ((h() - 0.5) * 0.5).rotateY(h() * 6.28).translate(x, yOf(F.top[st.q]) + r * 0.3, y);
+    const into = tiles[st.flint ? 1 : 0], tile = `${Math.floor(x / SCREE_TILE)},${Math.floor(y / SCREE_TILE)}`; (into.get(tile) ?? into.set(tile, []).get(tile)!).push(g);
   }
   lawnRockMat ??= brokenRock(LAWN_ROCK); flintMat ??= new THREE.MeshStandardMaterial({ color: 0x23262d, roughness: 0.55 });
-  return ([[white, lawnRockMat], [flint, flintMat]] as const).flatMap(([tiles, mat]) => (mat ? [...tiles.values()].map((parts) => { const m = new THREE.Mesh(mergeGeometries(parts)!, mat); m.name = 'edge-stones'; m.castShadow = m.receiveShadow = true; m.raycast = () => undefined; return m; }) : []));
+  return [lawnRockMat, flintMat].flatMap((mat, n) => (mat ? [...tiles[n].values()].map((parts) => { const m = new THREE.Mesh(mergeGeometries(parts)!, mat); m.name = 'turf-stones'; m.castShadow = m.receiveShadow = true; m.raycast = () => undefined; return m; }) : []));
 }
 /** The rock the old gate is of, for its doors (view3d/old-gate.ts), or null until its texture is here. */
 export const gateRock = (): THREE.Material | null => (lawnRockMat ??= brokenRock(LAWN_ROCK));
@@ -3459,7 +3446,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const map = groundFields(), worn = (x: number, y: number) => { const q = map ? Math.floor((y - map.y0) / 0.5) * map.nx + Math.floor((x - map.x0) / 0.5) : -1; return !!map && (map.patch[q] > 0.6 || map.R[q] > 0.6); };
   const walls = buildings.flatMap(([it, g]) => { const t = buildingTufts(g, it.h); return it.look ? t.filter((f) => !worn(f.x, f.y)) : t; });
   for (const m of townKerbs(data, buildings, yOf)) root.add(tag(m, 'ground'));
-  for (const m of edgeStones(yOf)) root.add(tag(m, 'ground'));
+  for (const m of chalkStones(yOf)) root.add(tag(m, 'ground'));
   const low = GROUND_U.grCountry.value ? lowBanks(data) : { meshes: [], tufts: [] };
   setStepFeet([...steps.userData.feet, ...film.tufts, ...walls, ...lip.tufts, ...(river ? river.waters.flatMap((q) => q.dress.tufts) : bankFringe(data.floors, lawnMat)), ...low.tufts]);
   console.info(`[kit-contact] ${feet.length} feet on ${standing.length} standing things, ${buildings.length} buildings' walls, in ${Math.round(performance.now() - tFeet)} ms`);

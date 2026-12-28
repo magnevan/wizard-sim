@@ -1,8 +1,8 @@
 import { beforeAll, describe, expect, it, afterEach } from 'vitest';
 import * as THREE from 'three';
-import { cliffIvy, footPlants, rimStones } from '../src/world/cliff-dress';
+import { cliffIvy, endRubble, footPlants, rimStones } from '../src/world/cliff-dress';
 import { cliffFront, cliffOut } from '../src/world/kit-cliff';
-import { cragWall, loadRocks, setCountry, WOOD_CLIFF } from '../src/world/kit-rocks';
+import { cragWall, loadRocks, rockGeometry, setCountry, WOOD_CLIFF } from '../src/world/kit-rocks';
 
 beforeAll(() => loadRocks('wood', new THREE.Texture()));
 afterEach(() => setCountry(false));
@@ -41,5 +41,19 @@ describe('what grows on the green cliffs', () => {
     const at = footPlants(line(), false);
     expect(at.length).toBeGreaterThan(10);
     for (const [, y] of at) expect(y).toBeGreaterThan(40 + cliffFront(false));
+  });
+  it('drops broken rock past an open end only, large by the face and small away from it', () => {
+    const { stones, plants } = endRubble(line(), [true, false], () => 2);
+    expect(stones.length).toBeGreaterThan(6); expect(plants.length).toBeGreaterThan(3); expect(stones.every((s) => s.x > 60 && s.x < 69 && s.h === 2)).toBe(true);
+    const by = [...stones].sort((a, b) => a.x - b.x), mean = (l: typeof by) => l.reduce((a, s) => a + s.r, 0) / l.length, half = by.length >> 1;
+    expect(mean(by.slice(0, half))).toBeGreaterThan(mean(by.slice(half)));
+    expect(endRubble(line(), [false, false], () => 2).stones.some((s) => s.x < 0)).toBe(true);
+    expect(endRubble(line(), [true, true], () => 2).stones).toEqual([]); expect(endRubble(line(), [false, false], () => null)).toEqual({ stones: [], plants: [] });
+    const on = [[62, 41], [80, 44]];   // (another face that goes on from its end)
+    expect(endRubble(line(), [true, false], () => 2, [line()]).stones.length).toBeGreaterThan(6); expect(endRubble(line(), [true, false], () => 2, [line(), on]).stones).toEqual([]);
+  });
+  it('lays what broke off a crag flat', () => {
+    setCountry(true);
+    for (let k = 0; k < 12; k++) { const g = rockGeometry([{ x: k * 3, y: k, h: 0, r: 0.6, seed: k / 12 }], 'crag', (m) => m)!; g.computeBoundingBox(); expect(g.boundingBox!.max.y).toBeLessThan(0.9); expect(g.boundingBox!.min.y).toBeLessThan(0); }
   });
 });

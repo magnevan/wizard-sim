@@ -33,8 +33,8 @@ export const cliffMat = (): THREE.MeshStandardMaterial | null => cliffs()?.mat ?
 export const turfOver = (): boolean => !here() && !!cliffs();
 export const looseMat = (): THREE.MeshStandardMaterial | null => loose()?.mat ?? null;
 
-/** A stone's length against its radius, how far it may tip (rad), how much of its height is in the ground (a ledge: deep), how much taller a ledge and a block are made (a river's stone is round and lies low), how much of a ledge's depth is left (it stands in a step, where nobody walks, and not out on the way), and the way broken rock lies (rad, and how far either side): split along one bedding, a hillside's blocks all lean alike. */
-const LAY = { long: [2.1, 2.7], tip: 0.2, sink: 0.15, deep: 0.3, tall: 1.35, block: 1.3, round: 0.95, thin: 0.62, grain: [0.38, 0.16] };
+/** A stone's length against its radius, how far it may tip (rad), how much of its height is in the ground (a ledge: deep), how much taller a ledge and a block are made (a river's stone is round and lies low; what broke off a crag lies flat, and `half` of it in the ground), how much of a ledge's depth is left (it stands in a step, where nobody walks, and not out on the way), and the way broken rock lies (rad, and how far either side): split along one bedding, a hillside's blocks all lean alike. */
+const LAY = { long: [2.1, 2.7], tip: 0.2, sink: 0.15, deep: 0.3, tall: 1.35, block: 1.3, round: 0.95, flat: 0.72, half: 0.42, thin: 0.62, grain: [0.38, 0.16] };
 /** The way the pass's beds run on the ground (tools/wilds/finds.mjs FOLD, the slate ribs). */
 export const BEDS = [Math.cos(LAY.grain[0]), -Math.sin(LAY.grain[0])] as const;
 /** A stone in the water: how high its wet band stands over it and fades (u), and how dark that is; the moss on a round stone's top, as a tint. */
@@ -44,12 +44,12 @@ const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.
 /** The stones in one geometry (x and z in u, y by yOf); null while the shapes aren't in. */
 export function rockGeometry(stones: readonly Scree[], kind: RockKind, yOf: (m: number) => number): THREE.BufferGeometry | null {
   const tip = kind === 'ledge' ? 0.05 : LAY.tip;
-  const sets = (kind === 'broken' || kind === 'pebble' ? loose() : here())?.sets;
+  const sets = (kind === 'broken' || kind === 'pebble' ? loose() : kind === 'crag' ? cliffs() : here())?.sets;
   if (!sets || !stones.length) return null;
-  const all = sets[kind] ?? sets.broken!, picks = stones.map((s) => all[Math.floor(hash(s.seed * 57.3, s.x * 0.17 + s.y * 0.31) * all.length)]);
+  const all = kind === 'crag' ? sets.crag!.filter((r) => r.pos.every((v, k) => k % 3 !== 1 || v < 1)) : sets[kind] ?? sets.broken!, picks = stones.map((s) => all[Math.floor(hash(s.seed * 57.3, s.x * 0.17 + s.y * 0.31) * all.length)]);
   const n = picks.reduce((k, r) => k + r.pos.length / 3, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3).fill(1), idx: number[] = [];
   const m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), at = new THREE.Vector3(), v = new THREE.Vector3(), by = new THREE.Vector3();
-  const block = here() ? LAY.block : LAY.round;
+  const block = kind === 'crag' ? LAY.flat : here() ? LAY.block : LAY.round, sink = kind === 'crag' ? LAY.half : LAY.sink;
   const each: number[] = [];   // (relief.ts moves a stone whole: where the next one's corners begin, and the spot it lies on)
   let o = 0;
   stones.forEach((s, i) => {
@@ -57,7 +57,7 @@ export function rockGeometry(stones: readonly Scree[], kind: RockKind, yOf: (m: 
     let top = 0;
     for (let k = 1; k < r.pos.length; k += 3) top = Math.max(top, r.pos[k]);
     q.setFromEuler(e.set((h(1) - 0.5) * 2 * tip, kind === 'ledge' ? LAY.grain[0] + (h(2) - 0.5) * 2 * LAY.grain[1] : h(2) * Math.PI * 2, (h(3) - 0.5) * 2 * tip));
-    m.compose(at.set(s.x, yOf(s.h) - (kind === 'ledge' ? LAY.deep : LAY.sink) * top * size * (kind === 'ledge' ? LAY.tall : block), s.y), q, kind === 'ledge' ? by.set(size, size * LAY.tall, size * LAY.thin) : by.set(size, size * block, size));
+    m.compose(at.set(s.x, yOf(s.h) - (kind === 'ledge' ? LAY.deep : sink) * top * size * (kind === 'ledge' ? LAY.tall : block), s.y), q, kind === 'ledge' ? by.set(size, size * LAY.tall, size * LAY.thin) : by.set(size, size * block, size));
     for (const k of r.idx) idx.push(o + k);
     for (let k = 0; k < r.pos.length; k += 3, o++) {
       v.fromArray(r.pos, k).applyMatrix4(m).toArray(pos, o * 3);

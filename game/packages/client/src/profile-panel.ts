@@ -111,7 +111,7 @@ export class ProfilePanel extends DebugPanel {
 
   override toggle(): void {
     super.toggle();
-    prof.on = this.isOpen || this.always;
+    prof.on = prof.wanted = this.isOpen || this.always;
     if (!prof.on) prof.reset();
     // the switches are the panel's: shut, everything is shown and on again
     if (!this.isOpen) { this.stopMeasuring('the panel was shut'); this.dropPin(); this.stopDraws(); this.host.switches().clear(); }

@@ -49,8 +49,9 @@ const MAX_SAMPLE_DELAY = 8;
 const SWEEP_TICKS = 10, SWEEP_MAX = 0.12;
 
 /**
- * A friend we stopped hearing from is guessed to walk on for at most this many ticks (0.25 s), then to stand still until
- * their inputs arrive: their page froze, and every further step would be one to take back.
+ * A friend we stopped hearing from is guessed to walk on for at most this many ticks (0.25 s) after their last inputs came, then
+ * to stand still until more do: their page froze, and every further step would be one to take back. Counted from when the inputs
+ * came and not from the tick they were for: on a line that is always slow, a friend goes on walking.
  */
 const WALK_ON = 15;
 
@@ -131,6 +132,8 @@ export class RollbackSession extends LockstepSession {
    * resumed) can still unconfirm them, and a peer that compared the old one would report a desync that isn't.
    */
   private settling: [number, number][] = [];
+  /** Per seat: the tick we were at when its last new input came. */
+  private heardAt: number[];
   /** Per seat: the ticks it is gone for, or null. */
   private gone: (Gone | null)[];
   /** Per seat: we stopped listening (it went silent and its drop is being agreed). */
@@ -161,6 +164,7 @@ export class RollbackSession extends LockstepSession {
     this.acceptsPast = true;
     this.gone = seats.map(() => null);
     this.muted = seats.map(() => false);
+    this.heardAt = seats.map(() => 0);
     this.posX = new Float64Array(POS_RING * seats.length);
     this.posY = new Float64Array(POS_RING * seats.length);
   }
@@ -172,6 +176,7 @@ export class RollbackSession extends LockstepSession {
   readonly guesses = { checked: 0, wrong: 0, aimErr: 0 };
 
   protected onInput(t: number, p: number, input: PlayerInput): void {
+    this.heardAt[p] = this.tick;
     const ran = this.used.get(t);
     if (!ran) return;
     const g = this.guesses, x = ran[p];
@@ -362,7 +367,7 @@ export class RollbackSession extends LockstepSession {
       const prev = this.inputs.get(k)?.[p];
       if (!prev) continue;
       const [aimX, aimY] = this.predictAim(t, p, k, prev);
-      const walks = t - k <= WALK_ON;
+      const walks = t - Math.max(k, this.heardAt[p]) <= WALK_ON;
       return { ...prev, buttons: prev.buttons & HELD_BUTTONS, press0: 0, press1: 0, moveX: walks ? prev.moveX : 0, moveY: walks ? prev.moveY : 0, aimX, aimY };
     }
     return NO_INPUT;

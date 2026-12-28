@@ -137,10 +137,10 @@ export function cragWall(pts: number[][], h: number, low: number, inset: boolean
       for (const c of s.uv) uv.push(c);
     };
     for (let tier = 0; tier < tiers; tier++) {
-      // (where the cliff goes over into a bank its last stone stands upright, on the line's very end: a lying one runs out to nothing and leaves the bare side of the floor behind it)
+      // (where the cliff goes over into a bank its last stone stands upright, a little past the line's end: a lying one runs out to nothing and leaves the bare side of the floor behind it)
       for (const [end, open] of [[0, !i && !stop[0]], [L, i === runs.length - 1 && !stop[1]]] as const) if (open && inset) {
         const r = (k: number) => hash(a[0] * 2.3 + end * 5.7 + k * 3.1 + tier * 13, a[1] * 1.9 - end - k), H = rise * (1.06 + 0.14 * r(1)) + WALL.sink;
-        put(slim, H / (tops[slim] * lay.tall[1]), H, end + (end ? -0.2 : 0.2), face + lay.front[0] - 0.35 * tier, tier, r(2));
+        put(slim, H / (tops[slim] * lay.tall[1]), H, end + (end ? 0.55 : -0.55), face + lay.front[0] - 0.35 * tier, tier, r(2));
       }
       for (let t = from, n = 0, had = -1, done = -Infinity; !n || (done < to - 0.4 && n < 200); n++) {
         const r = (k: number) => hash(a[0] * 1.3 + n * 7.1 + k * 3.3 + tier * 17, a[1] * 1.7 + n * 2.9 - k), H = rise * (1 + lay.top[0] + (lay.top[1] - lay.top[0]) * r(1)) + WALL.sink, left = to - t;

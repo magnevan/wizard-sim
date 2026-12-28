@@ -30,8 +30,9 @@ export function waterWalls(floors: readonly WallFloor[], built: (a: number[], b:
       let long = 1;
       while (k + long < n && low[(i + long) % n] === h) long++;
       if (h !== null) {
-        const pts = Array.from({ length: long + 1 }, (_, j) => [...line[(i + j) % n]]);
-        out.push({ p: 'cliff.face', x: pts[0][0], y: pts[0][1], pts, h: f.h + WATER_WALL.rim, low: h, rot: 0, inset: 1, closed: first < 0, src: 'water-wall' });
+        const pts = Array.from({ length: long + 1 }, (_, j) => [...line[(i + j) % n]]), half = long >> 1;
+        // (all round a pond in two faces: a line that ends where it starts has no straights to lay rock along, kit-cliff.ts)
+        for (const run of first < 0 ? [pts.slice(0, half + 1), pts.slice(half)] : [pts]) out.push({ p: 'cliff.face', x: run[0][0], y: run[0][1], pts: run, h: f.h + WATER_WALL.rim, low: h, rot: 0, inset: 1, closed: false, src: 'water-wall' });
       }
       k += long;
     }

@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { cliffStretches } from '../src/world/kit-cliff';
 import { WATER_WALL, waterWalls } from '../src/world/kit-water-wall';
 
 const water = { mat: 'water', h: -1, polys: [[[[0, 0], [2, 0], [4, 0], [4, 2], [4, 4], [0, 4]]]] };
@@ -31,11 +32,15 @@ it('leaves alone a low bank, an edge with something built on it, lower water (th
   expect(waterWalls([water, ground(0, beside)], none)).toEqual([]);
 });
 
-it('walls in water round a hole of low ground', () => {
+it('walls in water all round a hole of low ground, in two faces that can both be laid', () => {
   const hole = [[1, 1], [1, 2], [2, 2], [2, 1]];
-  const [wall, ...more] = waterWalls([{ ...water, polys: [[water.polys[0][0], hole]] }, ground(-5, hole)], none);
-  expect(more).toEqual([]);
-  expect(wall.closed).toBe(true);
-  const [[ax, ay], [bx, by]] = wall.pts, x = (ax + bx) / 2 - (by - ay) / 2, y = (ay + by) / 2 + (bx - ax) / 2;
-  expect(x > 1 && x < 2 && y > 1 && y < 2).toBe(true);
+  const walls = waterWalls([{ ...water, polys: [[water.polys[0][0], hole]] }, ground(-5, hole)], none);
+  expect(walls).toHaveLength(2);
+  expect(walls[0].pts.at(-1)).toEqual(walls[1].pts[0]);
+  expect(walls[1].pts.at(-1)).toEqual(walls[0].pts[0]);
+  for (const { pts } of walls) {
+    expect(cliffStretches(pts, true).length).toBeGreaterThan(0);
+    const [[ax, ay], [bx, by]] = pts, x = (ax + bx) / 2 - (by - ay) / 2, y = (ay + by) / 2 + (bx - ax) / 2;
+    expect(x > 1 && x < 2 && y > 1 && y < 2).toBe(true);
+  }
 });

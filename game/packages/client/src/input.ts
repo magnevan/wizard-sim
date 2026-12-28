@@ -12,6 +12,7 @@
  * The aim is the body under the cursor, at its feet, or else the ground there (aimPoint). Walking, and casts whose shape is
  * drawn on the floor while you hold them (a burst, a wall, a turret), always go by the ground, but for one thing: a burst with
  * the cursor anywhere on your own wizard as drawn is on yourself, and so are a Place (never a wall) and a Self cast.
+ * While you only walk or stand, nothing uses the aim but the way you face, and it is just that way (heading), which a friend's page can guess.
  */
 import { AIM_UNIT, BTN, CAST_ID, EL, CAMP_PRESS, PHASE, SHAPES, compile, elementId, possessed, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
@@ -24,6 +25,13 @@ const HUD_CLICK_MS = 300;
 const GIVE = 0.15;
 /** px the cursor may shift after a press and still count as held still: what slides under it is the view. */
 const STILL = 4;
+
+/** While you only walk or stand, the ways you can go and face: one every 2.8 degrees. */
+const HEADINGS = 128;
+/** How far out the aim is then, in aim units (4 u). */
+const HEADING_AIM = 4 / AIM_UNIT;
+/** Ticks after the last button was down that the aim still goes out as it is: the world this page sees is a few ticks behind its inputs (NetPlay.inputDelay, 8 at most), so a cast just let go of doesn't show in it yet. */
+const AIM_LINGERS = 12;
 
 /** The Flame sword trial's backpedal. Z too: Windows keeps Alt + Space (its window menu) and Alt + Shift (the keyboard layout) from a page. */
 const BACK_KEYS = ['AltLeft', 'KeyZ'];
@@ -58,6 +66,8 @@ export class KeyboardMouse {
   private sitting = false;
   /** Use was tapped since the last tick: a tap between two ticks still counts. */
   private tapUse = false;
+  /** Ticks since a button was last down. */
+  private idle = 0;
 
   constructor(target: HTMLElement, private camera: ViewCamera) {
     addEventListener('keydown', (e) => {
@@ -134,14 +144,21 @@ export class KeyboardMouse {
     const stride = w.mode.swordTrial && this.backing ? -102 : this.walking ? 127 : 0;
     const walk = stride && len > 0.3, aim = this.aimPoint(w, seat, p);
     const click = this.hudClicks.shift();
+    const buttons = this.held | (this.tapClear ? BTN.clear : 0) | (this.tapUse ? BTN.use : 0);
+    // (a click may take something in hand to place, which shows in the world as late as a cast does)
+    this.idle = buttons || click ? 0 : this.idle + 1;
+    const press0 = click ? click[0] : this.presses.shift() ?? 0, press1 = click ? click[1] + 1 : this.presses.shift() ?? 0;
+    // (a second press of Sigil or Shield dismisses what the cursor is on)
+    const only = len > 0.3 && stride >= 0 && !press0 && this.idle > AIM_LINGERS && !this.placing && !aimInUse(w, seat);
+    const go = only ? heading(dx, dy) : walk ? { x: dx / len, y: dy / len } : { x: 0, y: 0 };
+    // you face the body the cursor is on, as with the exact aim; one you all but stand in gives no direction, the ground does
+    const ax = aim.x - w.bodies.x[seat], ay = aim.y - w.bodies.y[seat], look = only && Math.hypot(ax, ay) > 0.3 ? heading(ax, ay) : go;
     const input = quantize({
-      buttons: this.held | (this.tapClear ? BTN.clear : 0) | (this.tapUse ? BTN.use : 0),
-      press0: click ? click[0] : this.presses.shift() ?? 0,
-      press1: click ? click[1] + 1 : this.presses.shift() ?? 0,
-      moveX: walk ? (dx / len) * stride : 0,
-      moveY: walk ? (dy / len) * stride : 0,
-      aimX: (aim.x - w.bodies.x[seat]) / AIM_UNIT,
-      aimY: (aim.y - w.bodies.y[seat]) / AIM_UNIT,
+      buttons, press0, press1,
+      moveX: walk ? go.x * stride : 0,
+      moveY: walk ? go.y * stride : 0,
+      aimX: only ? look.x * HEADING_AIM : ax / AIM_UNIT,
+      aimY: only ? look.y * HEADING_AIM : ay / AIM_UNIT,
     });
     this.tapClear = false; this.tapUse = false;
     return input;
@@ -224,6 +241,23 @@ export class KeyboardMouse {
     }
     return at;
   }
+}
+
+/**
+ * Walking (`stride` 127) or standing (0) towards (dx, dy) and nothing else: the nearest of HEADINGS ways, and the aim along
+ * it. The exact cursor would shift a little every tick as the view catches up with you, and each shift is a wrong guess on
+ * a friend's page. Everyone, this page too, plays the rounded one. why: code/2026-12-28-a-walk-is-a-heading
+ */
+function heading(dx: number, dy: number): { x: number; y: number } {
+  const a = (Math.round((Math.atan2(dy, dx) / (2 * Math.PI)) * HEADINGS) / HEADINGS) * 2 * Math.PI;
+  return { x: Math.cos(a), y: Math.sin(a) };
+}
+
+/** Does something the seat has under way go by its aim: a cast waiting, winding up or held, a hand or weapon move, a block, a Survive echo to come? */
+function aimInUse(w: World, seat: number): boolean {
+  const s = w.seats, echoes = w.run?.echoAt, each = echoes ? echoes.length / s.active.length : 0;
+  return s.phase[seat] !== PHASE.idle || !!s.bufCast[seat] || !!s.handT[seat] || !!s.blowT[seat] || !!s.guardT[seat] || !!s.specT[seat] || !!s.prevButtons[seat] || possessed(w, seat)
+    || (!!echoes && echoes.subarray(seat * each, (seat + 1) * each).some((t) => t > 0));
 }
 
 /** The casts each button's release can become: a Place or a burst on yourself is the ring. */

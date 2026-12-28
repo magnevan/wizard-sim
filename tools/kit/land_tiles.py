@@ -1,9 +1,9 @@
-"""Puts a generated land's painted ground together: three square tiles one under the other in one picture, because the ground's
-shaders have no texture unit to spare for three (read by game/packages/client/src/world/land-look.ts LAND_TILES_GLSL).
+"""Puts a generated land's painted ground together: its square tiles one under the other in one picture, because the ground's
+shaders have no texture unit to spare for each (read by game/packages/client/src/world/land-look.ts LAND_TILES_GLSL).
 
   python3 tools/kit/land_tiles.py [chalk pass ...]
 
-From game/content/generated/textures/src/land-<tile>.jpg to textures/land-<name>.png, 512 x 1728: each tile 512 px, with 32 px of
+From game/content/generated/textures/src/land-<tile>.jpg to textures/land-<name>.png, 512 wide and 576 high for each: every tile 512 px, with 32 px of
 itself above and below it so that a blurred read near its edge stays inside it. A new land needs its line in LANDS and its tiles
 painted to repeat (the prompts are in textures/src/land-tiles.txt).
 """
@@ -11,8 +11,8 @@ import os, sys
 from PIL import Image
 
 TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'game', 'content', 'generated', 'textures')
-#: the tiles of each land, top to bottom (chalk: short turf, dry thin turf, the bare chalk; the pass: bare earth, snow, winter turf)
-LANDS = {'chalk': ['short', 'dry', 'chalk'], 'pass': ['earth', 'snow', 'straw']}
+#: the tiles of each land, top to bottom (chalk: short turf, dry thin turf, the bare chalk; the pass: bare earth, snow, winter turf, its roads' grit)
+LANDS = {'chalk': ['short', 'dry', 'chalk'], 'pass': ['earth', 'snow', 'straw', 'road']}
 S, PAD = 512, 32
 
 

@@ -65,6 +65,9 @@ export const DERIVED_ROOMS = {
   // the practice drum (sim drum.ts): the practice ground without its dummies, the drum on its open floor, the party at the foot of
   // the steps south of it
   drum: { from: 'practice', set: { starts: [[-1.2, 13.6], [1.2, 13.6], [-1.2, 15.2], [1.2, 15.2]], dummies: [], markers: [{ id: 'drum', x: 0, y: -2 }] } },
+  // the toll gate as a short, a standard and a long fight (sim lengths.ts): the fourth prepared road, the party a little up the
+  // road from its gate. `thin`: its module holds only what is set, over the source's own
+  lengths: { from: 'trip4', thin: true, set: { starts: [[149.8, 27], [151.6, 27], [149.8, 25.4], [151.6, 25.4]] } },
 };
 
 /** The derived rooms of `rooms` (a room whose source isn't among them is left out). */

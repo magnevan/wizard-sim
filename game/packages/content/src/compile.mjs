@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { GRID_PX, PX_PER_UNIT, layerOf, fieldOf, loadProps, loadTags, roomId, toWorldX, toWorldY } from './ldtk.mjs';
-import { derivedRooms, loadSceneRooms, sceneRoom } from './scene-room.mjs';
+import { DERIVED_ROOMS, derivedRooms, loadSceneRooms, sceneRoom } from './scene-room.mjs';
 
 /** Terrain: IntGrid value identifier -> the character in a room's terrain rows. 0 (unpainted) is floor. */
 export const TERRAIN_CHARS = { floor: '.', rock: '#', void: '_', low: '~' };
@@ -417,6 +417,8 @@ export function emitLoaders(rooms) {
 
 /** One room -> the source of packages/sim/src/rooms/<id>.gen.ts. */
 export function emitRoom(r) {
+  const d = DERIVED_ROOMS[r.id];
+  if (d?.thin) return [...GEN_HEAD, "import type { RoomDef } from '../room';", `import { ROOM as FROM } from './${d.from}.gen';`, '', `/** The ${r.id} room's layout: the ${d.from} room's (${hex(roomHash(r))} with what is changed). */`, `export const ROOM = { ...FROM, id: '${r.id}', ...${JSON.stringify(d.set)} } as const satisfies RoomDef;`, ''].join('\n');
   const out = [...GEN_HEAD, "import type { RoomDef } from '../room';", '', `/** The ${r.id} room's layout. */`, 'export const ROOM = {'];
   out.push(`  id: '${r.id}', w: ${num(r.w)}, h: ${num(r.h)},`);
   out.push(`  // ${hex(roomHash(r))}: ${r.terrain[0]?.length ?? 0} x ${r.terrain.length} cells, '${FLOOR}' floor, '${ROCK}' rock`);

@@ -923,6 +923,8 @@ export interface World {
   flame: Flame | null;
   /** Who is down in the wilds, and how deep (wilds.ts, trip.ts, sink.ts). Only those rooms have one. */
   wilds: Sinks | null;
+  /** The toll gate as three fights (lengths.ts). Only that test room has it. */
+  lengths: Lengths | null;
   /** The trip through generated land (trip.ts). Only that room has one. */
   trip: Trip | null;
   /** Those who live in the houses by its road (villagers.ts). */
@@ -1017,6 +1019,8 @@ function zones(n: number): Zones {
 export const newRally = (): Rally => ({ rally: i32(MAX_SEATS), rallyBy: new Int8Array(MAX_SEATS).fill(-1), rallyCd: i32(MAX_SEATS) });
 /** Survive's Rally state, or null anywhere else. */
 export const rallyOf = (w: World): Rally | null => w.run;
+/** The three fights at the toll gate (lengths.ts): where the one now stands, the one before (its number and ticks), and each seat's count. */
+export interface Lengths { state: Int32Array; last: Int32Array; seats: Float64Array }
 export const newSinks = (): Sinks => ({
   lain: i32(MAX_SEATS), falls: u8(MAX_SEATS), out: u8(MAX_SEATS), depth: f64(MAX_SEATS), calm: i32(MAX_SEATS), idle: i32(MAX_SEATS),
 });
@@ -1178,7 +1182,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, trip: null, folk: null, pack: null, night: null, tired: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, night: null, tired: null, ice: null, lamp: null, floes: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [],
   };

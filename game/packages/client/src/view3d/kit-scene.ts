@@ -60,6 +60,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   ice: () => import('../world/kit-ice.json'),
   portals: () => import('../world/kit-portals.json'),
   foes: () => import('../world/kit-foes.json'),
+  lengths: () => import('../world/kit-trip4.json'), // the fourth road's toll gate (content's DERIVED_ROOMS)
   wilds: () => import('../world/kit-wilds.json'),
   trip: () => import('../world/kit-trip.json'),
   trip2: () => import('../world/kit-trip2.json'),

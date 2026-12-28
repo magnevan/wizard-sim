@@ -1,13 +1,16 @@
 // The fights to rate in headless Chrome, as a player meets them: the list, how hard it looks, the fight, the rating, the
 // builder's guess, watching it back, and the report that goes out (with that fight's recording alone); a picture of each card.
 // Then two pages in one match: the host picks a fight, both are asked, both rate it, nobody's world stops, and the host goes on.
-// Usage (after npm run build): node scripts/fights-check.mjs [--out dir] [--fight id] [--draw] [--only alone|friends]
+// Usage (after npm run build): node scripts/fights-check.mjs [--out dir] [--fight id] [--draw] [--only alone|friends] [--looks]
 //   --draw   with the kit's art and drawn frames, for the pictures (slower)
-import { mkdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+//   --looks  instead of all that, a picture of every fight as it is first seen (looks-<id>.png), or of those --fight names (id,id)
+import { mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
 import { ROOT, launchChrome, startPreview } from './serve.mjs';
 
+const ROOT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const opt = (name, other) => { const i = args.indexOf(name); return i < 0 ? other : args[i + 1]; };
 const out = resolve(opt('--out', 'shots')), id = opt('--fight', 'two-stones'), draw = args.includes('--draw');
@@ -18,11 +21,31 @@ const stop = await startPreview();
 const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
 try {
   const only = opt('--only');
-  if (only !== 'friends') await alone();
-  if (only !== 'alone') await friends();
+  if (args.includes('--looks')) await looks();
+  else {
+    if (only !== 'friends') await alone();
+    if (only !== 'alone') await friends();
+  }
   console.log(process.exitCode ? 'fights-check failed' : `fights-check ok; pictures in ${out}`);
 } catch (err) { fail(err.stack ?? err); }
 finally { await browser.close(); await stop?.(); }
+
+async function looks() {
+  const p = await browser.newPage();
+  p.on('pageerror', (e) => fail('page error: ' + e.message));
+  await p.setViewport({ width: 1280, height: 760, deviceScaleFactor: draw ? 2 : 1 });
+  await p.evaluateOnNewDocument(() => { window.__reportUrl = 'https://reports.test/in'; });
+  const src = readFileSync(join(ROOT_DIR, 'packages/sim/src/challenges/index.ts'), 'utf8');
+  const all = [...src.matchAll(/from '\.\/([a-z0-9-]+)'/g)].flatMap(([, f]) => [...readFileSync(join(ROOT_DIR, `packages/sim/src/challenges/${f}.ts`), 'utf8').matchAll(/id: '([a-z0-9-]+)'/g)].map((m) => m[1]));
+  for (const f of args.includes('--fight') ? id.split(',') : all) {
+    await p.goto('about:blank');
+    await p.goto(`${ROOT}?timerloop=1&at=${f}#challenge`);
+    await p.waitForFunction(() => window.wizardSim?.menu && !window.wizardSim.view.busy && document.querySelector('.cf')?.innerText.includes('How hard does this look?'), { timeout: 240000, polling: 200 });
+    await new Promise((r) => setTimeout(r, 4000));
+    await p.screenshot({ path: join(out, `looks-${f}.png`) });
+    console.log(f);
+  }
+}
 
 async function alone() {
   const p = await browser.newPage();

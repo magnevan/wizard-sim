@@ -1,8 +1,3 @@
-== grass
-A seamless ground tile for a storybook 3D game, seen from straight above, lit flat with no cast shadow and no light direction, about 3.5 metres across, its left edge continuing into its right and its top into its bottom, even all over with no single thing that would catch the eye when repeated: long dry downland grass, all of it combed in one direction from left to right in thin streaks, pale straw tips over green. The attached picture shows the land and its painting style; match its colours.
-Uneven, hand-made, broad painted surfaces, chunky storybook 3D game models, no tiny noise. No text, no letters, no interface.
-Make one image with your image tool, square 1024 by 1024, and save it in the current folder as tilegrass.png.
-
 == chalk
 A seamless ground tile for a storybook 3D game, seen from straight above, lit flat with no cast shadow and no light direction, about 3.5 metres across, its left edge continuing into its right and its top into its bottom, even all over with no single thing that would catch the eye when repeated: a trodden white chalk road: packed pale grey-white crumbs and flat bits, a few dark flints, fine grass at no place. The attached picture shows the land and its painting style; match its colours.
 Uneven, hand-made, broad painted surfaces, chunky storybook 3D game models, no tiny noise. No text, no letters, no interface.
@@ -18,9 +13,6 @@ A seamless ground tile for a storybook 3D game, seen from straight above, lit fl
 Uneven, hand-made, broad painted surfaces, chunky storybook 3D game models, no tiny noise. No text, no letters, no interface.
 Make one image with your image tool, square 1024 by 1024, and save it in the current folder as tilesnow.png.
 
-== short (chalk since 2026-12-27, in place of turf)
-Painted by Astra together with a look target of the chalk hills, 1254 px, resized to 1024. Asked for: short sheep-cropped turf, small tufts with pale tips, no direction to it, its edges repeating.
-
 == earth (the pass since 2026-12-27, in place of grit)
 Not painted anew: grit with its flat stones filled in from the same painting elsewhere, and its light and dark turned into warm browns.
 
@@ -31,3 +23,15 @@ The pass, painted again 2026-12-28 (from a repaint of a game still):
 land-earth.jpg: A mountain pass high above the trees, as in the lower half of the reference. Hand-painted texture for a stylised fantasy game, seen straight from above with no perspective, one even flat light, no cast shadows, no vignette, filling the whole square edge to edge, and tiling seamlessly on all four sides. Painterly, clear shapes that read from far away, no fine noise, no text, no people, no footprints. Match the colours and brushwork of the reference picture.  Subject: cold dark earth, trodden and frozen, with many flat grey-blue slate chips pressed into it, of three clear sizes, and a few straw blades.
 land-snow.jpg: A mountain pass high above the trees, as in the lower half of the reference. Hand-painted texture for a stylised fantasy game, seen straight from above with no perspective, one even flat light, no cast shadows, no vignette, filling the whole square edge to edge, and tiling seamlessly on all four sides. Painterly, clear shapes that read from far away, no fine noise, no text, no people, no footprints. Match the colours and brushwork of the reference picture.  Subject: thick wind-packed snow with low soft ripples, cool white and pale blue, no sparkle.
 land-straw.jpg: A mountain pass high above the trees, as in the lower half of the reference. Hand-painted texture for a stylised fantasy game, seen straight from above with no perspective, one even flat light, no cast shadows, no vignette, filling the whole square edge to edge, and tiling seamlessly on all four sides. Painterly, clear shapes that read from far away, no fine noise, no text, no people, no footprints. Match the colours and brushwork of the reference picture.  Subject: dense short straw-coloured mountain turf, combed one way by wind, in clear mats with small gaps of cold dark earth.
+
+The chalk hills' turf, painted 2026-12-28 from a crop of a repaint of a game still, then sharpened a little:
+
+== short
+Hand-painted ground texture for a stylised storybook fantasy game, seen straight from above with no perspective, one even flat light, no cast shadows, no vignette, filling the whole square edge to edge, and tiling seamlessly on all four sides. It is seen from high up: the square covers about ten metres, so a single blade is hardly visible. The reference shows the grass it must match, in colour and in how fine and soft it is.
+Subject: dense downland turf cropped short by sheep: a soft velvety mat of very small round tufts and clover leaves, with calm cloudy patches of fresh green, yellow-green and olive a metre or two across, a few tiny white and yellow flowers scattered singly. No combed strokes, no waves, no direction, no fur or hair look, nothing longer than one fiftieth of the picture. Low contrast: the lightest and darkest greens lie close together.
+Make one square image with your image tool and save it in the current folder as fina.png.
+
+== dry
+Hand-painted ground texture for a stylised storybook fantasy game, seen straight from above with no perspective, one even flat light, no cast shadows, no vignette, filling the whole square edge to edge, and tiling seamlessly on all four sides. It is seen from high up: the square covers about ten metres, so a single blade is hardly visible. The reference shows the grass it must match, in colour and in how fine and soft it is.
+Subject: the same turf where it is thin and dry: pale straw-green, very small tufts, crumbs of cream-white chalk showing in a few thin irregular places, some low herbs and tiny flowers. No combed strokes, no waves, no direction, no fur or hair look, nothing longer than one fiftieth of the picture. Low contrast: the lightest and darkest greens lie close together.
+Make one square image with your image tool and save it in the current folder as finb.png.

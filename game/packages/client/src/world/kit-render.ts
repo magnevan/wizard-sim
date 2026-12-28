@@ -47,7 +47,7 @@ import { cliffLips, LIP, LIP_OVER, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import type { FootTuft } from './kit-steps';
 import { boards } from './kit-planks';
-import { bankMeshes, bankRuns, bankTufts, CHALK, chalkSteps, outcrops, rampTufts, scarpBlocks, scarpMeshes, type BankRamp } from './kit-meadow-bank';
+import { bankMeshes, bankRuns, bankTufts, CHALK, chalkSteps, CROPS, outcrops, rampTufts, scarpBlocks, scarpMeshes, type BankRamp } from './kit-meadow-bank';
 import { sourceOvergrowth, clearOvergrowth, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { rockSteps } from './kit-rock-steps';
@@ -3129,6 +3129,9 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
 let bankEarth: THREE.MeshStandardMaterial | null = null;
 /** The bare earth of those banks: a picture of its own, laid along the face by its uv. (The boards' kind of material, so no shader of its own.) */
 const BANK_EARTH = (): THREE.MeshStandardMaterial => (bankEarth ??= new THREE.MeshStandardMaterial({ map: RAW['bank-earth'] ?? null, vertexColors: true, roughness: 0.95 }));
+let bankDark: THREE.MeshStandardMaterial | null = null;
+/** The same where long grass hangs over it: damp and in shade, or its red shows between the blades as a painted board. */
+const BANK_DARK = (): THREE.MeshStandardMaterial => (bankDark ??= new THREE.MeshStandardMaterial({ map: RAW['bank-earth'] ?? null, color: 0x5c6a5c, vertexColors: true, roughness: 0.95 }));
 let bankChalk: THREE.MeshStandardMaterial | null = null;
 /** The same on the chalk hills. */
 const BANK_CHALK = (): THREE.MeshStandardMaterial => (bankChalk ??= new THREE.MeshStandardMaterial({ map: RAW['bank-chalk'] ?? null, color: 0xc0c6cc, vertexColors: true, roughness: 0.95 }));
@@ -3150,7 +3153,7 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
   const stone = (g: THREE.BufferGeometry | null, mat: THREE.Material) => { if (!g) return; const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.name = 'scarp-blocks'; m.userData.noFade = true; meshes.push(m); };
   if (!rock) {
     const turf = floorMat('meadow'), feet: Scree[] = [];   // (the stones at the steps' feet)
-    meshes.push(...bankMeshes(runs, turf, softNoise, own && landName() === 'chalk' ? BANK_CHALK() : BANK_EARTH(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; }, !own, looseMat() ? feet : undefined));   // (the pass's short straw turf doesn't hang, and chalk's went pale and jagged wherever the ground over it is bare)
+    meshes.push(...bankMeshes(runs, turf, softNoise, own && landName() === 'chalk' ? BANK_CHALK() : own ? BANK_EARTH() : BANK_DARK(), (x, y, h) => { const g = at(x, y); return g !== null && Math.abs(g - h) < 0.05; }, !own, looseMat() ? feet : undefined));   // (the pass's short straw turf doesn't hang, and chalk's went pale and jagged wherever the ground over it is bare)
     for (const list of tiled(feet)) stone(rockGeometry(list, 'pebble', yOf), looseMat()!);
     for (const m of meshes) if (m.material === turf) m.userData.turf = true;   // (lit as the floors: relief.ts)
     if (own && landName() === 'chalk') {
@@ -3158,6 +3161,11 @@ function lowBanks(data: KitData): { meshes: THREE.Mesh[]; tufts: FootTuft[] } {
       for (const w of walls) stone(cragWall(w.pts, w.h, w.low, true, w.face, [true, true], CHALK.lay), own);
       stone(rockGeometry(broken, 'broken', yOf), own);
     } else if (own) for (const { ledge, broken } of outcrops(runs, BEDS)) { stone(rockGeometry(ledge, 'ledge', yOf), own); stone(rockGeometry(broken, 'broken', yOf), own); }
+    else if (cliffMat()) {
+      const { walls, broken } = chalkSteps(runs, (x, y) => softNoise(x, y) - CROPS.rarer, yOf);
+      for (const w of walls) stone(cragWall(w.pts, w.h, w.low, true, w.face, [true, true], CROPS.lay), cliffMat()!);
+      stone(rockGeometry(broken, 'broken', yOf), looseMat()!);
+    }
     return { meshes, tufts: bankTufts(runs, softNoise) };
   }
   meshes.push(...scarpMeshes(runs, rock, softNoise));

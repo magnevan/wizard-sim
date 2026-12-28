@@ -510,6 +510,20 @@ export const JOBS = {
  */
 export const WAR_DRUM = { first: 2.5, again: 3, rests: 14, beats: 5, late: 6, off: 0.6, from: 14, fight: 20, busy: 2.2, gap: 0.12 };
 
+/** The toll gate as three fights of different lengths (lengths.ts): a test room. why: design/2026-12-28-three-fight-lengths */
+export const LENGTHS = {
+  /** R there: runes per second. The rest of the game has RUNES.regen. */
+  regen: 0.5,
+  /** The next group comes with this many left of those before, and one more for each friend. */
+  few: 3,
+  /** The share of a group's own health that each friend adds to it. */
+  perFriend: 0.6,
+  /** u at which those at the gate notice a wizard, and from every wizard that a group comes in at. */
+  sees: 10, unseen: 18,
+  /** s after a fight is won before the next stands ready, and with everybody down before it starts over; the share of health the fallen get up with. */
+  rest: 6, again: 2.5, risen: 0.5,
+};
+
 /** Tiredness on the roads through the wilds (tired.ts), counted from 0, rested, to 1. why: design/2026-12-26-tiredness-on-the-road */
 export const TIRED = {
   /** u of road, or runes cast in fights by each wizard, that alone would take a rested party all the way to 1. */

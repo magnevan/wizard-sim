@@ -216,6 +216,7 @@ export class EscMenu {
       if (e.code === 'Escape' && !e.repeat && !this.rebind.cancel()) this.rebind.close();
       return;
     }
+    if (!this.open && e.target instanceof HTMLTextAreaElement) return; // somebody is writing: its panel knows what Esc does
     if (e.code === 'Escape') {
       if (e.repeat) { if (this.open) stop(); return; }
       const a = escAction(this.open, this.host.queued());

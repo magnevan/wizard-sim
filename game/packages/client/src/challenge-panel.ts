@@ -48,6 +48,8 @@ const CSS = `
 .cf-replay .bar { width: min(220px, 24vw); padding: 9px 0; cursor: pointer; pointer-events: auto; touch-action: none; }
 .cf-replay .bar i { display: block; height: 6px; border-radius: 3px; background: linear-gradient(#ffd860 0 0) 0 / var(--at, 0%) 100% no-repeat #4a4266; }
 .cf-replay .time { min-width: 5.6em; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* (clear of the panels' buttons in the corner) */
+@media (max-width: 1300px) { .cf-sign.replaying { top: 46px; } }
 @media (max-width: 520px) { .cf.card { padding: 9px 8px; } .cf .five { gap: 4px; } .cf .five button { min-width: 54px; padding: 4px 1px; font-size: 13px; } .cf .fight { flex-direction: column; gap: 0; } .cf .fight span:last-child { white-space: normal; } }
 `;
 
@@ -82,7 +84,8 @@ export class ChallengePanel {
   /** The answers of the rating card so far. */
   private hard = 0;
   private fun = 0;
-  private words = '';
+  /** Comments not saved yet, by fight: another go, or the host going on, doesn't lose them. */
+  private words = new Map<string, string>();
   private picture: string | null = null;
   /** Taken as the go ended: what its report is made of. */
   private taken: { about: About; log: Promise<MatchLogFile | null> } | null = null;
@@ -137,6 +140,7 @@ export class ChallengePanel {
       // (over a card it would only lead away from the answers)
       this.signButton.hidden = ask !== null;
       this.replay.hidden = !run.watching;
+      this.sign.classList.toggle('replaying', run.watching);
       if (run.watching) {
         const told = `${clockText(run.at)} / ${clockText(run.length)}`;
         if (this.time.textContent !== told) this.time.textContent = told;
@@ -166,7 +170,7 @@ export class ChallengePanel {
   private leave(): void {
     const told = this.told;
     this.told = this.taken = null;
-    this.hard = this.fun = 0; this.words = '';
+    this.hard = this.fun = 0;
     this.letGo();
     if (told) void told.report.then((r) => this.post.send(r, told.picture));
   }
@@ -220,8 +224,8 @@ export class ChallengePanel {
 
   private rate(): Node[] {
     const who = this.host.who(), f = this.run.fight!, went = this.run.went!, row = h('div', 'row'), words = h('textarea');
-    words.maxLength = WORDS_MAX; words.value = this.words; words.placeholder = 'How did it go, and what did you have to decide? As much as you like, or nothing.';
-    words.addEventListener('input', () => { this.words = words.value; });
+    words.maxLength = WORDS_MAX; words.value = this.words.get(f.id) ?? ''; words.placeholder = 'How did it go, and what did you have to decide? As much as you like, or nothing.';
+    words.addEventListener('input', () => { this.words.set(f.id, words.value); });
     const save = this.button('Save (Ctrl+Enter)', () => this.save(), 'main');
     const mark = (): void => { save.disabled = !this.hard || !this.fun; };
     mark();
@@ -237,11 +241,12 @@ export class ChallengePanel {
   private save(): void {
     if (!this.hard || !this.fun || this.run.ask !== 'rate') return;
     const f = this.run.fight!, id = newReportId(), { about, log } = this.taken!, picture = this.picture, who = this.host.who();
-    const rating = this.run.rate(this.hard, this.fun, this.words, id, who, (standing(ratings(), f, who.players > 1) ?? standing(ratings(), f, who.players === 1))?.looks);
+    const rating = this.run.rate(this.hard, this.fun, this.words.get(f.id) ?? '', id, who, (standing(ratings(), f, who.players > 1) ?? standing(ratings(), f, who.players === 1))?.looks);
     const tuned = Object.keys(overrides()).length;
     if (cheatsOf(this.host.world)) rating.cheats = true;
     if (tuned) rating.tuned = tuned;
     saveRating(rating);
+    this.words.delete(f.id);
     this.told = { rating, picture, report: log.then((l) => ({ ...makeReport(ratingText(rating, f), id, about, l), rated: rating })) };
     void this.told.report.then((r) => this.post.keep(r, picture));
   }
@@ -307,12 +312,13 @@ export class ChallengePanel {
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const skip = e.code === 'ArrowRight' ? SKIP : e.code === 'ArrowLeft' ? -SKIP : 0;
-    if (skip && this.run.watching) { e.preventDefault(); e.stopImmediatePropagation(); this.seek(this.run.at + skip); return; }
+    if (skip && this.run.watching) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.seek(this.run.at + skip); return; }
     // a number, here, never leads to another room
     if (n !== undefined) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ask) this.digit(Number(n)); return; }
     if (e.repeat) return;
     if (ask === 'looks' && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.looked(0); }
-    else if (ask === 'rate' && e.key === 'Enter' && !this.card.contains(document.activeElement)) { e.preventDefault(); e.stopImmediatePropagation(); this.save(); }
+    // (with a comment begun, Enter alone is taken for a new line in it)
+    else if (ask === 'rate' && e.key === 'Enter' && !this.words.get(this.run.fight!.id) && !this.card.contains(document.activeElement)) { e.preventDefault(); e.stopImmediatePropagation(); this.save(); }
   }
 
   /** On the rating card the first number says how hard it was, the next how much fun. */

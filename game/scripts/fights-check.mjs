@@ -110,6 +110,9 @@ async function alone() {
   await p.keyboard.type('Dash for 1 of the bows, or wait'); await p.keyboard.press('Enter');
   await p.evaluate((rest) => document.execCommand('insertText', false, rest), said.slice(said.indexOf('\n') + 1));
   await still('rate');
+  // Esc only leaves the box, and Enter outside it doesn't send what is still being written
+  await p.keyboard.press('Escape'); await p.keyboard.press('Enter');
+  if (await p.evaluate(() => document.activeElement?.tagName) === 'TEXTAREA' || !/How hard was it/.test(await text())) fail(`Esc or Enter did more than leave the box: ${await text()}`);
   if (await p.evaluate(() => location.hash) !== room) fail('a number led to another room');
   await p.keyboard.down('Control'); await p.keyboard.press('Enter'); await p.keyboard.up('Control');
   await until('Did you face that choice?');

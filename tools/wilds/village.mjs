@@ -32,20 +32,25 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
   /** The compass bearing of a direction: 0 is up the screen, 90 to the right. */
   const bearing = ([x, y]) => (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360;
 
-  // ---- the way down to the water, first of all: it is why the village is here. From the green, past everything else
+  // ---- the way down to the water, first of all: it is why the village is here. From the green, or off a road that goes some of the way
+  let down = null;
   {
     let best = null;
     for (let a = 0; a < Math.PI * 2; a += Math.PI / 36) for (let d = 30; d < 104; d += 2) {
       const p = [c[0] + Math.cos(a) * d, c[1] + Math.sin(a) * d];
       if (!wet(...p)) continue;
-      const end = [c[0] + Math.cos(a) * (d - 3), c[1] + Math.sin(a) * (d - 3)], head = [c[0] + Math.cos(a) * GREEN * 0.7, c[1] + Math.sin(a) * GREEN * 0.7], way = line(head, end).slice(4);
-      // (not along a road, which goes there already)
-      if (way.every((q) => free(...q, 0.8)) && way.filter((q) => roadNear(...q) < 9).length < way.length * 0.4 && (!best || d < best.d)) best = { d, a, head, end };
+      const end = [c[0] + Math.cos(a) * (d - 3), c[1] + Math.sin(a) * (d - 3)], green = [c[0] + Math.cos(a) * GREEN * 0.7, c[1] + Math.sin(a) * GREEN * 0.7];
+      // (it keeps well off the roads once it has left them: nobody wears a second way beside the first)
+      for (const { head, far } of [{ head: green, far: 0 }, ...arms.flatMap((pts) => pts.map((head, i) => ({ head, far: i * 2 })).filter((q) => q.far > GREEN + 3 && q.far < hub.r && q.far % 6 === 0))]) {
+        const way = line(head, end), cost = far + dist(head, end);
+        if (best && cost >= best.cost || way.length < 7 || !way.slice(4).every((q) => free(...q, 0.8)) || way.slice(9).some((q) => roadNear(...q) < 9)) continue;
+        best = { cost, a: Math.atan2(end[1] - head[1], end[0] - head[0]), head, end, far };
+      }
       break;
     }
     if (best) {
-      const { head, end, a } = best, u = [Math.cos(a), Math.sin(a)];
-      path(head, from(end, u, 2.2, 0), 2.2, 'the way down to the water', 2.6); trodden([c, head], 2.2, 'the way down to the water'); got.water = true;
+      const { head, end, a, far } = best, u = [Math.cos(a), Math.sin(a)];
+      path(head, from(end, u, 2.2, 0), 2.2, 'the way down to the water', 2.6); if (!far) trodden([c, head], 2.2, 'the way down to the water'); got.water = true; down = line(far ? head : c, end);
       const first = (piece, r, spots, more) => spots.some(([s, t]) => put(piece, ...from(end, u, s, t), r, { keep: 0, ...more }));
       if (!first('dress.old-boat', 2.2, [-3, -4.6, -6.4, -8.4].flatMap((s) => [[s, 4.8], [s, -4.8], [s, 7], [s, -7]]), { turn: bearing([-u[1], u[0]]), name: "a boat of the village's" })) short.push('a boat');
       first('dress.wash-tub', 1.1, [-2.5, -4.5, -7, -9, -12].flatMap((s) => [[s, 3], [s, -3]]), { turn: 'S', name: 'where they wash' });
@@ -54,14 +59,14 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
 
   // ---- a village with few roads has a lane or two of its own from the green, where there is most room, and people live along those
   arms = [...arms];
-  const own = [], doors = [];
+  const own = [], doors = [], beside = down ? [down] : [];
   while (arms.length < 3) {
     let best = null;
     for (let a = 0; a < Math.PI * 2; a += Math.PI / 24) {
-      const turn = Math.min(...arms.map((pts) => { const [x, y] = pts[Math.min(pts.length - 1, 12)], q = Math.atan2(y - c[1], x - c[0]) - a; return Math.abs(Math.atan2(Math.sin(q), Math.cos(q))); }));
+      const turn = Math.min(...[...arms, ...beside].map((pts) => { const [x, y] = pts[Math.min(pts.length - 1, 12)], q = Math.atan2(y - c[1], x - c[0]) - a; return Math.abs(Math.atan2(Math.sin(q), Math.cos(q))); }));
       if (turn < 1.05) continue;
       const pts = [];
-      for (let d = 0; d < hub.r - 8; d += 2) { const b = a + 0.22 * Math.sin((d / hub.r) * Math.PI * 1.4), q = [c[0] + Math.cos(b) * d, c[1] + Math.sin(b) * d]; if (d > GREEN + 4 && !free(...q, 2)) break; pts.push(q); }
+      for (let d = 0; d < hub.r - 8; d += 2) { const b = a + 0.22 * Math.sin((d / hub.r) * Math.PI * 1.4), q = [c[0] + Math.cos(b) * d, c[1] + Math.sin(b) * d]; if (d > GREEN + 4 && (!free(...q, 2) || (d > GREEN + 10 && beside.some((all) => all.some((o) => dist(o, q) < 11))))) break; pts.push(q); }
       const score = pts.length + turn * 4;
       if (pts.length > 15 && (!best || score > best.score)) best = { score, pts };
     }
@@ -95,11 +100,17 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
     // the lane to it, and a wall round the other three sides, open at the back
     const gate = from(m, u, 0, -side * (b + 1));
     path(p, gate, 2.6, 'the lane to the field');
+    // (and along the front of it, where the plough turns and each goes to a strip of their own)
+    trodden([from(m, u, -a * 0.86, -side * (b + 1.3)), from(m, u, -a * 0.3, -side * (b + 0.9)), from(m, u, a * 0.4, -side * (b + 1.4)), from(m, u, a * 0.86, -side * (b + 1))], 2.2, "the headland of the village's field");
     const w = 2.2;
     fence('field-wall', [from(m, u, -a - w, -side * (b + 0.6)), from(m, u, -a - w, side * (b + w)), from(m, u, -a * 0.2, side * (b + w))], "the wall of the village's field", 0.9, 'field');
     fence('field-wall', [from(m, u, a * 0.2, side * (b + w)), from(m, u, a + w, side * (b + w)), from(m, u, a + w, -side * (b + 0.6))], "the wall of the village's field", 0.9, 'field');
     // the barn stands by its gate
-    barn: for (const s of [9, -9, 13, -13]) for (const t of [6.5, 9, 12]) if (put('house.barn', ...from(gate, u, s, -side * t), 6, { turn: bearing([-u[0] * Math.sign(s), -u[1] * Math.sign(s)]), look: builders, name: "the village's barn" })) { got.plots++; break barn; }
+    barn: for (const s of [9, -9, 13, -13]) for (const t of [6.5, 9, 12]) if (put('house.barn', ...from(gate, u, s, -side * t), 6, { turn: bearing([-u[0] * Math.sign(s), -u[1] * Math.sign(s)]), look: builders, name: "the village's barn" })) {
+      // (carts go in at its front, which looks to the lane)
+      trodden([from(gate, u, s - Math.sign(s) * halfOf('barn')[1], -side * t), from(gate, u, s * 0.2, -side * (t + 0.6)), from(gate, u, 0, -side * (t + 1.4))], 2.6, 'the way into the barn');
+      got.plots++; break barn;
+    }
     break field;
   }
   if (!got.strips) short.push('a field');
@@ -134,7 +145,7 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
   const fenceLine = (corners) => corners.slice(1).flatMap((q, i) => line(corners[i], q, 1));
   /** Round the house from its front to the way in: people come by here, so nothing else may stand here. */
   const round = (hw, hd) => [[hw + 1.2, -2 * hd], [hw + 1.2, -hd], [hw + 1.2, 0], [hw + 1.2, 1.8]];
-  const back = ({ name, corners, has, poly }, house, f, u, hw, hd, k) => {
+  const back = ({ name, corners, has, poly }, house, f, u, hw, hd, k, road) => {
     // (`flip`: is the yard laid mirrored? It is so with the way in by one corner on this side of the road, by the other on that)
     const on = onLand(house, f, u, hd, k), n = got.yards, flip = Math.sign(k * (f[0] * u[1] - f[1] * u[0]));
     dealt[name] = (dealt[name] ?? 0) + 1;
@@ -142,7 +153,10 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
     // (by hand, for they stand closer than things by a road do)
     for (const [q, { piece, at: p, turn, scale }] of has.things.entries()) objects.push({ id: `yard-${hub.id}-${n}-${q}`, kind: 'vignette', piece, at: at(...on(p)), turn: Math.round(bearing(f) + flip * turn + 720) % 360, ...(scale !== 1 ? { scale } : {}), name: `in a yard (${name})` });
     for (const [w, ...pts] of has.worn) trodden(pts.map(on), w, 'worn ground in a yard');
-    trodden([[hw + 1.1, -1.4 * hd], [hw + 1.1, 0.4], [hw * 0.75, 2.1], [0, 3]].map(on), 1.4, 'worn ground in a yard');
+    // (from the way to the door, round the house's corner and in: `road` u lie between the house and the road)
+    const front = [[0, -2 * hd - road * 0.7], [hw * 0.7, -2 * hd - road * 0.5], [hw + 1.1, -1.9 * hd]];
+    trodden([...front, [hw + 1.1, 0.4], [hw * 0.75, 2.1], [0, 3]].map(on), 1.4, 'worn ground in a yard');
+    for (const p of front.slice(1).flatMap((q, i) => line(front[i], q, 1))) shut(...on(p), 0.8);
     for (const p of allOver(poly, 0.7, 2)) shut(...on(p), 1.5);
     for (const p of [...fenceLine(corners), ...round(hw, hd)]) shut(...on(p), 0.7);
   };
@@ -159,7 +173,7 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
       const yard = yards.find(({ over }) => over.every((q) => free(...on(q), 0.6)));
       if ((!yard && !bare) || !put(`house.${building}`, ...house, hd, { turn: bearing(f), look: builders, name: building === 'inn' ? "the village's inn" : building === 'smithy' ? "the village's smithy" : 'a village house' })) continue;
       trodden([[house[0] + f[0] * hd, house[1] + f[1] * hd], p], 1.7, 'the way to a door'); doors.push(p);
-      if (yard) { back(yard, house, f, u, hw, hd, k); got.yards++; }
+      if (yard) { back(yard, house, f, u, hw, hd, k, set - hd); got.yards++; }
       // (nothing else stands across its front)
       for (let q = hd + 1; q < set - 3; q += 2) shut(house[0] + f[0] * q, house[1] + f[1] * q, 1.4);
       got.plots++;
@@ -171,11 +185,10 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
   for (const k of left) if ((got.plots >= 8 && !['inn', 'smithy'].includes(k)) || !plot(k, true)) if (k === 'inn' || k === 'smithy') short.push(`a ${k}`);
   if (got.plots < 6) short.push(`houses (${got.plots})`);
 
-  // ---- a lane of the village's own goes as far as the last door on it, and from there somebody's steps go a little further
+  // ---- a lane of the village's own goes as far as the last door on it, and is only a path by then
   for (const pts of own) {
-    const last = Math.max(8, ...doors.map((p) => pts.indexOf(p))), end = Math.min(pts.length - 1, last + 2);
-    trodden(pts.filter((_, i) => i <= end && (i % 3 === 0 || i === end)), 3.4, "the village's own lane");
-    if (end + 3 < pts.length) trodden(pts.slice(end, end + 7), 1.2, 'steps beyond the lane');
+    const last = Math.max(8, ...doors.map((p) => pts.indexOf(p))), narrow = last - 3, some = (from, to) => pts.filter((_, i) => i >= from && i <= to && (i % 3 === 0 || i === from || i === to));
+    trodden(some(0, narrow), 3.4, "the village's own lane"); trodden(some(narrow - 1, last), 2.2, "the village's own lane");
   }
 
   return { ...got, short };

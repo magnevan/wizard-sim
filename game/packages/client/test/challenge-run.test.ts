@@ -66,6 +66,29 @@ describe('what is asked about a fight', () => {
     expect(r.went).toEqual(went);
   });
 
+  it('begins a replay a second before the first thing they did, goes on or back to where it is asked, and ends the same', () => {
+    const r = new ChallengeRun(() => true), w = make(f.id), first = 7 * 60;
+    // (looking about isn't doing anything yet)
+    const move = (t: number): PlayerInput => (t < first ? { ...NO_INPUT, aimX: t } : { ...NO_INPUT, moveX: t % 180 < 150 ? 1 : -1, moveY: t % 90 < 45 ? 0.5 : -0.5 });
+    expect(play(w, r, 90, move)).toBe('rate');
+    const end = [w.clock[0], hashWorld(w)], ahead = (): number => { while (r.ahead) play(w, r, 1 / 60); return w.clock[0]; };
+    const again = (): void => { replaceWorld(w, make(f.id)); r.check(w, alone, true); };
+    r.watch(); again();
+    expect(r.at).toBe(0);
+    expect(ahead()).toBe(first - 60);
+    expect(r.seek(3)).toBe(false);
+    expect(ahead()).toBe(first + 120);
+    expect(r.at).toBe(3);
+    expect(r.seek(1)).toBe(true);
+    again();
+    expect(ahead()).toBe(first);
+    expect(r.watching).toBe(true);
+    expect(r.seek(r.length + 50)).toBe(false);
+    ahead();
+    expect([r.watching, r.ask]).toEqual([false, 'rate']);
+    expect([w.clock[0], hashWorld(w)]).toEqual(end);
+  });
+
   it('hands over a recording of that fight alone, and it plays again to the same world', async () => {
     const r = new ChallengeRun(() => true), w = make('dozen');
     const log = new MatchLog(w, () => ({ room: w.def.id, players: 1, runes: false, checkpoint: w.mode.reached?.(w) }));

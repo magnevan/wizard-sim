@@ -13,6 +13,8 @@ The fights stand at real places along the first road through the wilds: the gobl
 
 **Why.** The user wants encounters with interesting choices "Ideally without me needing to test and iterate on every one in the long term", and asked for "some sort of world where agents can build challenges, make predictions about how they'll play and we rate them at the end. Maybe with the option of replaying them as well. Reports should be localized to those fights" (project chat and thread, 2026-12-28). A guess written down before the rating shows how far a builder's sense of a fight is off, and gets better only if it can be wrong. On friends: "It'll work in multiplayer too? Obviously balance will be a bit different". On preparing: "in the game you're able to prepare somewhat before encounters, so there should generally be an allowance for that, unless the scenario specifically calls for it", and "Usually you walk up to an encounter, except for in camp. Maybe in later scenarios it'll happen as you enter a room."
 
+After his first rated fight the user asked for room to write ("We should make it able to take much more text (and not be a single line)") and for replays in which "it should be possible to skip ahead, and we should automatically skip until the first action is taken". Moving, casting and any other key count as the first action; aiming doesn't.
+
 The builders' own calls, open to change:
 - Hard and fun are rated apart, because a trivial crowd can be fun and a deadly fight dull.
 - The guess stays hidden until the rating is in, and a rating given by somebody who knew it counts less.

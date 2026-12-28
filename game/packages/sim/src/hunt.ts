@@ -8,8 +8,9 @@ import { ARCHETYPES } from './archetypes';
 import { auraRunes, aurasOn } from './auras';
 import { BODY, HUNT } from './config';
 import { EL } from './elements';
-import { len } from './geom';
+import { angleDiff, len } from './geom';
 import { clearWay } from './nav';
+import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { walkOf } from './walls';
 import { KIND, MAX_SEATS, type World } from './world';
 
@@ -22,19 +23,20 @@ export function runOf(w: World, i: number): number {
   return a.speed > 0 && run > a.speed ? run : 0;
 }
 
-/** Enemy i's pace after body t, `gap` u off, as a multiple of its walk: up to a run when t is far off or walking away from it. */
+/** Enemy i's pace after body t, `gap` u off, as a multiple of its walk: up to a run when t is far off or walking away from it, and for who shoots only while t is far off (nearOf). */
 export function huntPace(w: World, i: number, t: number, gap: number): number {
   const run = runOf(w, i), walk = ARCHETYPES[w.bodies.arch[i]].speed;
   if (!run) return 1;
   const b = w.bodies, dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i], d = len(dx, dy) || 1;
+  if (shoots(w, i)) return 1 + (run / walk - 1) * share((d - nearOf(w, i)) / RUNS_IN); // (nearer than that it walks, so you can catch one)
   const off = (b.vx[t] * dx + b.vy[t] * dy) / d / BODY.walkSpeed;
   const k = Math.max(share((gap - HUNT.from) / Math.max(0.1, HUNT.full - HUNT.from)), share(off));
   return 1 + (run / walk - 1) * k;
 }
 
-/** Where enemy i heads off wizard t, who walks past it or away: ahead of them, as far as it takes it to get there. null: it goes straight for them, as for one who comes at it. */
+/** Where enemy i heads off wizard t, who walks past it or away: ahead of them, as far as it takes it to get there. null: it goes straight for them, as for one who comes at it, or it shoots. */
 export function cutSpot(w: World, i: number, t: number, gap: number, speed: number): [number, number] | null {
-  if (t >= MAX_SEATS || gap < HUNT.from || !runOf(w, i) || (i * 0.7548776662) % 1 >= HUNT.cut) return null;
+  if (t >= MAX_SEATS || gap < HUNT.from || !runOf(w, i) || shoots(w, i) || (i * 0.7548776662) % 1 >= HUNT.cut) return null;
   const b = w.bodies, s = Math.min(HUNT.ahead, gap / Math.max(1, speed));
   const v = len(b.vx[t], b.vy[t]), dx = b.x[t] - b.x[i], dy = b.y[t] - b.y[i];
   if (v < BODY.walkSpeed * 0.4 || b.vx[t] * dx + b.vy[t] * dy < -0.3 * v * len(dx, dy)) return null;
@@ -94,6 +96,10 @@ export function wizardGives(w: World, s: number, e: number): number {
 
 /** Somebody who fights from afar and picks where they stand. */
 const shoots = (w: World, j: number): boolean => { const b = w.bodies, a = ARCHETYPES[b.arch[j]]; return b.kind[j] === KIND.enemy && b.hp[j] > 0 && a.speed > 0 && !!(a.bolt || a.keeps); };
+/** How near enemy i, who fights from afar, comes in a hurry, u: halfway between the distance it likes and the end of its range, so that it still reaches who walks on. */
+const nearOf = (w: World, i: number): number => { const a = ARCHETYPES[w.bodies.arch[i]], keep = a.bolt?.keepAway ?? a.keeps ?? 0; return (keep + Math.max(a.reach, keep)) / 2; };
+/** How far past that it is at a full run, u. */
+const RUNS_IN = 1;
 /** Has another who shoots a place at (x, y), or nearer to it than half of HUNT.apart, before enemy i? Whoever is nearest to it has it. */
 export function taken(w: World, i: number, x: number, y: number): boolean {
   if (!w.mode.hunts || w.bodies.kind[i] !== KIND.enemy) return false;
@@ -105,10 +111,32 @@ export function taken(w: World, i: number, x: number, y: number): boolean {
   }
   return false;
 }
-/** The spot (x, y) enemy i shoots at (tx, ty) from, moved round them so that whoever else shoots is HUNT.apart u away: no blast reaches them all. Behind rock is no spot: the way round it leads past the wizard. */
+/**
+ * Where enemy i, who shoots and is far from (tx, ty) (nearOf), goes: their places are HUNT.abreast u from each other on an arc round
+ * the wizard (less when they are many), in the order they come in, and those who are wider apart already stay so.
+ */
+function abreast(w: World, i: number, tx: number, ty: number, r: number): [number, number] {
+  const b = w.bodies, mine = atan2Turns(b.y[i] - ty, b.x[i] - tx);
+  let n = 1, before = 0, sum = 0, least = 0, most = 0;
+  for (let j = MAX_SEATS; j < b.kind.length; j++) {
+    if (j === i || !shoots(w, j) || b.target[j] !== b.target[i]) continue;
+    const off = angleDiff(atan2Turns(b.y[j] - ty, b.x[j] - tx), mine);
+    if (Math.abs(off) > 0.25) continue; // on another side of them already
+    n++; sum += off; least = Math.min(least, off); most = Math.max(most, off);
+    if (off < 0 || (off === 0 && j < i)) before++;
+  }
+  const each = Math.max((most - least) / Math.max(1, n - 1), Math.min(HUNT.abreast / (r * 2 * Math.PI), 0.5 / n));
+  const to = mine + sum / n + (before - (n - 1) / 2) * each;
+  return [tx + cosTurns(to) * r, ty + sinTurns(to) * r];
+}
+/** The spot (x, y) enemy i shoots at (tx, ty) from, moved round them so that whoever else shoots is HUNT.apart u away: no blast reaches them all. From further off they come on abreast. Behind rock is no spot: the way round it leads past the wizard. */
 export function keepApart(w: World, i: number, tx: number, ty: number, x: number, y: number): [number, number] {
   if (!w.mode.hunts || w.bodies.kind[i] !== KIND.enemy) return [x, y];
   const b = w.bodies, r = len(x - tx, y - ty) || 1, ux = (x - tx) / r, uy = (y - ty) / r;
+  if (len(b.x[i] - tx, b.y[i] - ty) > nearOf(w, i)) {
+    const to = abreast(w, i, tx, ty, r);
+    if (clearWay(w, b.x[i], b.y[i], ...to)) return to;
+  }
   let side = 0;
   for (let j = MAX_SEATS; j < b.kind.length; j++) {
     const dx = b.x[i] - b.x[j], dy = b.y[i] - b.y[j], near = HUNT.apart - len(dx, dy);

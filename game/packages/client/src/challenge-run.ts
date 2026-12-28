@@ -19,7 +19,7 @@ export interface FightRating {
   at: string;
   /** 1 to 5 each; `looks` is 0 where they passed over the question. */
   looks: number; hard: number; fun: number;
-  /** What they had to decide, in their words. */
+  /** What they say of it in their own words, as many lines as they like. */
   words: string;
   /** Whether they met the choice the builder had in mind, once told of it. */
   met?: Met;
@@ -77,7 +77,7 @@ export function ratingText(r: FightRating, f: Challenge): string {
     ...(r.cheats ? ['WITH CHEATS ON'] : []), ...(r.tuned ? [`With ${plural(r.tuned, 'knob')} tuned (the recording says which)`] : []),
     wentText(r),
     `Looked ${r.looks || '?'} of 5 (guess ${g.looks}), was ${r.hard} of 5 (guess ${g.hard}), fun ${r.fun} of 5 (guess ${g.fun})${r.knew ? '. They knew the guess already' : ''}`,
-    ...(r.words ? [`What they had to decide: ${r.words}`] : []),
+    ...(r.words ? [`In their words: ${r.words.replace(/\n/g, '\n  ')}`] : []),
     `The choice it was meant to force: ${g.choice} Met it: ${r.met ?? 'not said'}`,
   ].join('\n');
 }
@@ -85,6 +85,10 @@ export function ratingText(r: FightRating, f: Challenge): string {
 export type Ask = 'list' | 'looks' | 'rate' | 'guess';
 /** s after a fight is set out until the first question, and after it is over until the second. With friends the world goes on, and the first is dropped this long after the fight has begun. */
 const LOOK = 0.4, OVER = 0.8, LATE = 3;
+/** s shown before the first thing the player did, when the fight is shown again. */
+const LEAD = 1;
+/** The most a comment holds, characters. */
+export const WORDS_MAX = 20000;
 
 /** Who is at this page: their seat, how many play, and whether they pick the fights. Alone the world waits for them. */
 export interface Who { seat: number; players: number; leads: boolean }
@@ -112,12 +116,31 @@ export class ChallengeRun {
   private down = false;
   private clock = -1;
   private back: Ask = 'rate';
+  /** The tick a replay runs ahead to. */
+  private to = 0;
 
   /** `knows`: they have rated this fight, so they know its guess. */
   constructor(private knows: (f: Challenge) => boolean) {}
 
   /** The last go is to be shown again, in the world that comes next. */
-  watch(): void { if (this.ask === 'guess' || this.ask === 'rate') { this.back = this.ask; this.watching = true; } }
+  watch(): void { if (this.ask === 'guess' || this.ask === 'rate') { this.back = this.ask; this.watching = true; this.to = this.from; } }
+
+  /** The tick a replay begins at: just before the player first moved, cast or pressed anything. */
+  private get from(): number {
+    const first = this.tape.findIndex((i) => i.buttons || i.press0 || i.press1 || i.moveX || i.moveY);
+    return Math.max(0, first - T(LEAD));
+  }
+  /** How far the replay is, s from where it begins, and how long it is in all. */
+  get at(): number { return Math.max(0, Math.max(this.clock, this.to) - this.from) / T(1); }
+  get length(): number { return (this.tape.length - this.from) / T(1); }
+  /** Go on from `secs` into the replay. True: that is behind, so the fight has to begin again first. */
+  seek(secs: number): boolean {
+    this.to = Math.min(this.tape.length, this.from + T(Math.max(0, secs)));
+    return this.to < this.clock;
+  }
+  /** The replay hasn't come to where it is wanted: its steps are run without waiting for their time. */
+  get ahead(): boolean { return this.watching && this.clock < this.to; }
+
 
   /** Every frame: has another go begun, or the field been emptied? `anew`: the world was just made for this fight. */
   check(w: World, who: Who, anew = false): void {

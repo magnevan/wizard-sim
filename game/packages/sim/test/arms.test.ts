@@ -82,21 +82,21 @@ describe('guards: one per lead element', () => {
     const { w, d } = arena();
     d.conjure('shield', 'fire', 'fire', 'earth');
     expect(w.seats.guard[0]).toBe(GUARD.bulwark);
-    expect(resist(w, 0, RES.physical)).toBeCloseTo(1 / 3); // the Bulwark's own: a quarter less
+    expect(resist(w, 0, RES.physical)).toBeCloseTo(1 / 9); // the Bulwark's own: a tenth less
     expect(resist(w, 0, RES.fire)).toBeCloseTo(3); // all of the Ember's (2 runes: the full row)
     expect(taken(w, 0, RES.fire)).toBeCloseTo(0.25); // hyperbolic: never immune
     expect(resist(w, 0, RES.cold)).toBeCloseTo(1);
     expect(anchored(w, 0)).toBe(true);
   });
 
-  it('a Bulwark on the arm takes a quarter off a blow from any side, its raised block all of one from the front, and the Tune panel sets the share', () => {
+  it('a Bulwark on the arm takes a tenth off a blow from any side, its raised block all of one from the front, and the Tune panel sets the share', () => {
     const { w, d } = arena();
     d.conjure('shield', 'earth');
-    expect(guardMelee(w, 0, -1, 10, 1, 0)).toBeCloseTo(0.75);
-    expect(guardMelee(w, 0, -1, 10, -1, 0)).toBeCloseTo(0.75);
+    expect(guardMelee(w, 0, -1, 10, 1, 0)).toBeCloseTo(0.9);
+    expect(guardMelee(w, 0, -1, 10, -1, 0)).toBeCloseTo(0.9);
     w.seats.guardT[0] = 60; w.bodies.face[0] = 0;
     expect(guardMelee(w, 0, -1, 10, -1, 0)).toBe(0);
-    expect(guardMelee(w, 0, -1, 10, 1, 0)).toBeCloseTo(0.75);
+    expect(guardMelee(w, 0, -1, 10, 1, 0)).toBeCloseTo(0.9);
     applyOverrides({ 'guardStops.bulwark.physical': 0.5 });
     try { expect(taken(w, 0, RES.physical)).toBeCloseTo(0.5); } finally { resetTuning(); }
   });

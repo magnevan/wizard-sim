@@ -81,7 +81,7 @@ describe('the Prism as the anti-magic guard', () => {
     const w = guarded(GUARD.bulwark, false);
     w.seats.guard[1] = GUARD.bulwark; w.seats.guardEls[1 * N_EL + EL.earth - 1] = 1; w.seats.guardEls[1 * N_EL + EL.arcane - 1] = 2;
     expect(resist(w, 1, RES.arcane)).toBeGreaterThan(0.5);
-    expect(resist(w, 1, RES.physical)).toBeCloseTo(1 / 3); // the Bulwark's own, with no weakness added
+    expect(resist(w, 1, RES.physical)).toBeCloseTo(1 / 9); // the Bulwark's own, with no weakness added
   });
 });
 

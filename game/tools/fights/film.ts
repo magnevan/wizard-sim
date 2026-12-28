@@ -4,8 +4,8 @@
  */
 import { ARCHETYPES, EL, KIND, MAX_SEATS, N_EL, WALL, type World } from '../../packages/sim/src';
 import { AURA_SLOTS, PHASE, WARD_SLOTS } from '../../packages/sim/src/world';
-import { auraReach } from '../../packages/sim/src/auras';
-import { queueOf } from '../../packages/sim/src/cast';
+import { auraReach, isHaste } from '../../packages/sim/src/auras';
+import { queueOf, specOf } from '../../packages/sim/src/cast';
 import { RHYTHM } from '../../packages/sim/src/config';
 
 export interface Unit { id: number; kind: string; max: number; r: number; /** t, x, y, health. */ at: [number, number, number, number][]; /** When and where it died. */ died?: [number, number, number] }
@@ -13,8 +13,8 @@ export interface Film {
   secs: number;
   you: { max: number; /** t, x, y, health, runes. */ at: [number, number, number, number, number][] };
   units: Unit[];
-  /** t, its name, where the wizard stood and where it aimed, its element, and the runes that went into it. */
-  casts: [number, string, number, number, number, number, string, string[]][];
+  /** t, its name, where the wizard stood and where it aimed, its element, and how much of each rune it took: less than was queued if it was let go early. */
+  casts: [number, string, number, number, number, number, string, [string, number][]][];
   /** t, the rune, how much of it a held spell used up past its free time. */
   kept: [number, string, number][];
   /** What the wizard's magic did on the ground. */
@@ -45,6 +45,7 @@ export type Mark = { a: number; b: number; el: string } & (
 const NAMES = Object.fromEntries(Object.entries(EL).map(([name, id]) => [id, name])), named = (look: number | undefined): string => NAMES[look ?? 0] ?? 'none';
 /** What the two mixed runes are paid from. */
 const PARTS: Record<string, string[]> = { ice: ['water', 'cold'], steam: ['fire', 'water'] };
+const counted = (all: string[]): [string, number][] => [...new Set(all)].map((q) => [q, all.filter((o) => o === q).length]);
 const EVERY = 6, r1 = (n: number): number => Math.round(n * 10) / 10, r2 = (n: number): number => Math.round(n * 100) / 100;
 
 export class Camera {
@@ -56,6 +57,8 @@ export class Camera {
   private hp: number;
   /** What is still going on, by its slot. */
   private live = new Map<string, { b: number }>();
+  private pools: number[] = [];
+  private held = false;
   /** `only`: the units of this fight, if the world has others. `whole`: the wizard's health is put back by whoever drives the fight, so count it here. */
   constructor(w: World, private only?: (w: World, i: number) => boolean, private whole = false) {
     this.hp = w.bodies.hp[0];
@@ -73,7 +76,7 @@ export class Camera {
     }
     for (const e of w.events) if (e.kind === 'hit' && e.who === 0 && e.amount) { const by = e.by ?? e.src ?? -1; f.hurt.push([t, this.who.get(by) ?? -1, r1(e.amount)]); }
     // a spell counts from the tick it goes off
-    for (const e of w.events) if (e.kind === 'cast' && e.who === 0) f.casts.push([t, e.text ?? 'Spell', r1(b.x[0]), r1(b.y[0]), r1(b.x[0] + aim[0] / 32), r1(b.y[0] + aim[1] / 32), named(e.look), queueOf(w, 0, true).flatMap((q) => PARTS[q] ?? [q])]);
+    for (const e of w.events) if (e.kind === 'cast' && e.who === 0) f.casts.push([t, e.text ?? 'Spell', r1(b.x[0]), r1(b.y[0]), r1(b.x[0] + aim[0] / 32), r1(b.y[0] + aim[1] / 32), named(e.look), counted(queueOf(w, 0, true).flatMap((q) => PARTS[q] ?? [q]))]);
     this.magic(w, t);
     if (this.whole) { this.hp -= lost; if (this.hp <= 0) { f.falls.push(t); this.hp = b.maxHp[0]; } } else {
       if (b.hp[0] > this.hp + 0.05) f.healed.push([t, r1(b.hp[0] - this.hp)]);
@@ -87,12 +90,17 @@ export class Camera {
     const b = w.bodies, s = w.seats, m = w.missiles, z = w.zones, f = this.film, now = new Set<string>();
     const last = f.casts.at(-1), fresh = last && last[0] === t ? last[1] : undefined;
     const keep = <T extends { b: number }>(key: string, make: () => T, list: T[]): T => { now.add(key); let q = this.live.get(key) as T | undefined; if (!q) { q = make(); list.push(q); this.live.set(key, q); } q.b = t; return q; };
+    // what a spell didn't use of its runes comes back as it goes off, or as it is let go: far more at once than regen gives
+    const channel = s.phase[0] === PHASE.channel, was = this.pools; this.pools = Array.from(s.runes.slice(0, N_EL));
+    if (last && (fresh || this.held && !channel)) for (const q of last[7]) { const e = EL[q[0] as keyof typeof EL] - 1, back = this.pools[e] - (was[e] ?? 99); if (back > 0.05) q[1] = Math.max(0, r2(q[1] - back)); }
+    this.held = channel;
+    const bolts: Mark[] = [];
     for (const e of w.events) {
       if (e.who !== 0 && e.kind !== 'zap') continue;
       const at = { a: t, b: t, el: named(e.look), x: r1(e.x), y: r1(e.y) }, to = { x2: r1(e.x2 ?? e.x), y2: r1(e.y2 ?? e.y) };
       if (e.kind === 'burst' && e.ev === undefined) f.marks.push({ ...at, kind: 'ring', r: r1(e.amount ?? 1) });
-      // (a chain's later jumps start from whoever it struck, so any bolt right after the wizard's own is taken for its)
-      else if (e.kind === 'zap' && (e.who === 0 || f.marks.at(-1)?.kind === 'bolt' && f.marks.at(-1)!.a === t)) f.marks.push({ ...at, ...to, kind: 'bolt' });
+      // (a chain's later jumps start from whoever it struck)
+      else if (e.kind === 'zap') { if (e.who === 0 || bolts.some((q) => q.kind === 'bolt' && Math.hypot(q.x2 - at.x, q.y2 - at.y) < 1)) { const bolt: Mark = { ...at, ...to, kind: 'bolt' }; bolts.push(bolt); f.marks.push(bolt); } }
       else if (e.kind === 'blink') f.marks.push({ ...at, ...to, kind: 'blink' });
       else if (e.kind === 'move' && e.text === 'imbue') f.marks.push({ ...at, ...to, kind: 'cone', half: r2(e.half ?? 0.1) });
     }
@@ -101,21 +109,20 @@ export class Camera {
       const q = keep(`m${i}`, () => ({ kind: 'way' as const, a: t, b: t, el: named(m.look[i]), at: [] as [number, number][] }), f.marks as (Mark & { kind: 'way' })[]);
       if (this.t % 3 === 0 || q.at.length < 1) q.at.push([r1(m.x[i]), r1(m.y[i])]);
     }
-    if (s.phase[0] === PHASE.channel && last) {
-      if (s.chanTicks[0] > RHYTHM.naturalChannel * 60) for (const q of last[7]) if (q !== 'shield' && q !== 'sigil') { const o = f.kept.find((k) => k[1] === q && t - k[0] < 0.5); if (o) o[2] += RHYTHM.upkeep / 60; else f.kept.push([t, q, RHYTHM.upkeep / 60]); }
-      const q = keep('beam', () => ({ kind: 'beam' as const, a: t, b: t, el: last[6], at: [] as [number, number, number, number, number][] }), f.marks as (Mark & { kind: 'beam' })[]);
-      if (this.t % 12 === 0 || !q.at.length) q.at.push([t, r1(b.x[0]), r1(b.y[0]), r1(s.chanEndX[0]), r1(s.chanEndY[0])]);
+    if (channel && last) {
+      if (s.chanTicks[0] > RHYTHM.naturalChannel * 60) for (const [q] of last[7]) if (q !== 'shield' && q !== 'sigil') { const o = f.kept.find((k) => k[1] === q && t - k[0] < 0.5); if (o) o[2] += RHYTHM.upkeep / 60; else f.kept.push([t, q, RHYTHM.upkeep / 60]); }
+      // (an arc strikes in bolts, and those say where)
+      if (specOf(w, 0).shape !== 'arc') { const q = keep('beam', () => ({ kind: 'beam' as const, a: t, b: t, el: last[6], at: [] as [number, number, number, number, number][] }), f.marks as (Mark & { kind: 'beam' })[]);
+      if (this.t % 12 === 0 || !q.at.length) q.at.push([t, r1(b.x[0]), r1(b.y[0]), r1(s.chanEndX[0]), r1(s.chanEndY[0])]); }
     }
     const most = (els: Uint8Array, k: number): string => { let best = 0; for (let e = 1; e < N_EL; e++) if (els[k * N_EL + e] > els[k * N_EL + best]) best = e; return els[k * N_EL + best] ? named(best + 1) : 'shield'; };
-    for (let p = 0, k = 0; p < AURA_SLOTS; p++, k += MAX_SEATS) if (s.aura[k] > 0) { const els = s.auraEls.slice(k * N_EL, (k + 1) * N_EL), show = els.slice(); show[EL.sigil - 1] = 0; keep(`a ${els}`, () => ({ a: t, b: t, name: fresh ?? 'Aura', el: most(show, 0), r: r1(auraReach(w, k)) }), f.on); }
+    for (let p = 0, k = 0; p < AURA_SLOTS; p++, k += MAX_SEATS) if (s.aura[k] > 0) { const els = s.auraEls.slice(k * N_EL, (k + 1) * N_EL), show = els.slice(); show[EL.sigil - 1] = 0; keep(`a ${els}`, () => ({ a: t, b: t, name: fresh ?? 'Aura', el: isHaste(w, k) ? 'sigil' : most(show, 0), r: isHaste(w, k) ? 0 : r1(auraReach(w, k)) }), f.on); }
     for (let p = 0, k = 0; p < WARD_SLOTS; p++, k += MAX_SEATS) if (s.ward[k]) keep(`w ${s.ward[k]} ${s.wardEls.slice(k * N_EL, (k + 1) * N_EL)}`, () => ({ a: t, b: t, name: fresh ?? 'Ward', el: most(s.wardEls, k), r: 0 }), f.on);
     for (const key of this.live.keys()) if (!now.has(key)) this.live.delete(key);
   }
   /** Keeps the rock the wizard came near: the room's own, and any that stands in the world. */
   ground(w: World, rock: readonly (readonly number[])[] = []): Film {
     for (const q of this.film.kept) q[2] = r2(q[2]);
-    // an arc is held on like a beam but strikes in bolts, and those say where
-    this.film.marks = this.film.marks.filter((q) => q.kind !== 'beam' || !this.film.marks.some((o) => o.kind === 'bolt' && o.a >= q.a && o.a <= q.b));
     const wl = w.walls, own = Array.from(wl.type, (q, k) => (q === WALL.rock ? [wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]] : [])).filter((q) => q.length), way = this.film.you.at.filter((_, k) => k % 10 === 0);
     this.film.rock = [...rock, ...own].filter((q) => way.some((p) => Math.hypot((q[0] + q[2]) / 2 - p[1], (q[1] + q[3]) / 2 - p[2]) < 24)).map((q) => q.map(r1) as [number, number, number, number]);
     return this.film;

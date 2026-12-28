@@ -409,10 +409,11 @@ function healStrike(w: World, src: number, spec: SpellSpec, p: Payload, x: numbe
   }
 }
 
-/** Can seat `self`'s wizard stand at (x, y): the room's own floor, clear of rock and of every other body? */
+/** Can seat `self`'s wizard stand at (x, y): the room's own floor or water to wade in, clear of rock and of every other body? */
 export function standable(w: World, self: number, x: number, y: number): boolean {
   const b = w.bodies;
-  if (w.def.terrain[Math.floor((y + w.def.h / 2) / CELL)]?.[Math.floor((x + w.def.w / 2) / CELL)] !== '.') return false;
+  const at = w.def.terrain[Math.floor((y + w.def.h / 2) / CELL)]?.[Math.floor((x + w.def.w / 2) / CELL)];
+  if (at !== '.' && !(at === '~' && w.terrain.depth.length)) return false;
   if (isRockHit(w, wallAt(w, x, y, b.r[self], -1, true))) return false;
   for (let i = 0; i < b.kind.length; i++) {
     if (i === self || !alive(w, i) || isTear(w, i)) continue;

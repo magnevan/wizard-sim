@@ -15,12 +15,13 @@
  * Integer costs (10 straight, 14 diagonal) and a fixed neighbour order keep it deterministic.
  */
 import { solidWall } from './compile';
-import { CELL, STRUCT, T } from './config';
+import { CELL, STRUCT, T, WADE } from './config';
 import { len } from './geom';
+import { dryLine, wadeAt } from './wade';
 import { terrainAlong, terrainNear, type Terrain } from './terrain';
 import { fieldTeam, isEnemyGlass, isField, segLen, segT } from './walls';
 import { workAdd } from './work';
-import { KIND, MAX_SEATS, MAX_WALLS, type Dims, type World } from './world';
+import { KIND, MAX_SEATS, MAX_WALLS, SURF, type Dims, type World } from './world';
 
 /** Is wall k a force field that stops enemies: a wizard's or the place's, not one of their own? */
 const foeField = (w: World, k: number): boolean => isField(w, k) && !isEnemyGlass(w, k);
@@ -40,8 +41,9 @@ const gridY = (w: World, y: number) => Math.max(0, Math.min(w.dims.gh - 1, Math.
 const centreX = (w: World, c: number) => -w.dims.w / 2 + ((c % w.dims.gw) + 0.5) * CELL;
 const centreY = (w: World, c: number) => -w.dims.h / 2 + (Math.floor(c / w.dims.gw) + 0.5) * CELL;
 
-/** Grid marks: 1 rock (no way through), 2 a players' barrier (a way through, at a price: breaking it). */
-const ROCK = 1, BARRIER = 2;
+/** Grid marks: 1 rock (no way through), 2 a players' barrier (a way through, at a price: breaking it); 3 water to wade in and 4 the churn under a fall (at a price too). */
+const ROCK = 1, BARRIER = 2, WET = 3, CHURN = 4;
+const wadeCost = (): number => Math.round(20 * CELL * WADE.detour);
 /** A barrier cell costs this much more to cross, in field units (20 a unit walked): about STRUCT.barrierDetour u of walking. */
 const barrierCost = (): number => Math.round(20 * STRUCT.barrierDetour);
 
@@ -74,7 +76,8 @@ function terrainRock(w: World): Uint8Array {
   const thick = STRUCT.wallThickness, d = w.dims, tr = w.terrain;
   for (let k = rocks.length - 1; k >= 0; k--) if (rocks[k].terrain === tr && rocks[k].dims === d && rocks[k].thick === thick) return rocks[k].grid;
   const grid = new Uint8Array(d.gw * d.gh);
-  for (let k = 0; k < tr.n; k++) markRock(w, grid, 0, 0, 0, d.gw, d.gh, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]);
+  for (let c = 0; c < tr.depth.length; c++) if (tr.depth[c]) grid[c] = tr.churn[c] ? CHURN : WET;
+  for (let k = 0; k < tr.n; k++) if (!tr.bank[k]) markRock(w, grid, 0, 0, 0, d.gw, d.gh, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k]);
   if (rocks.length >= ROCKS_KEPT) rocks.shift();
   rocks.push({ terrain: tr, dims: d, thick, grid });
   return grid;
@@ -92,6 +95,11 @@ function rebuildBlocked(w: World, s: number): void {
   const n = w.nav, ww = n.win[0], wh = n.win[1], ox = n.origin[s * 2], oy = n.origin[s * 2 + 1], gw = w.dims.gw;
   const nb = n.blocked, off = s * ww * wh, wl = w.walls, rock = terrainRock(w);
   for (let ly = 0; ly < wh; ly++) nb.set(rock.subarray((oy + ly) * gw + ox, (oy + ly) * gw + ox + ww), off + ly * ww);
+  // (ice over water is floor to them)
+  if (w.terrain.depth.length) for (let q = 0; q < w.live.n; q++) {
+    const c = w.live.cells[q], lx = (c % gw) - ox, ly = Math.floor(c / gw) - oy;
+    if (w.surf.kind[c] === SURF.floe && lx >= 0 && ly >= 0 && lx < ww && ly < wh && nb[off + ly * ww + lx] >= WET) nb[off + ly * ww + lx] = 0;
+  }
   for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k])) markRock(w, nb, off, ox, oy, ww, wh, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
   // Barriers stop enemies too, but they can be broken: the field goes through them at a price, so a pack takes
   // a long way round only when it is shorter than breaking through, and a maze of barriers can't stall it for long
@@ -105,9 +113,9 @@ function rebuildBlocked(w: World, s: number): void {
 let entC = new Int32Array(0), entNext = new Int32Array(0);
 let head = new Int32Array(64);
 function dijkstra(f: Int32Array, nb: Uint8Array, base: number, GW: number, GH: number, goal: number): void {
-  const CELLS = GW * GH, extra = barrierCost();
+  const CELLS = GW * GH, extra = barrierCost(), wade = wadeCost(), churn = Math.round(wade * 1.5 / WADE.churn);
   let ring = 32;
-  while (ring <= 14 + extra) ring *= 2;
+  while (ring <= 14 + Math.max(extra, churn)) ring *= 2;
   if (head.length < ring) head = new Int32Array(ring);
   if (entC.length < CELLS * 8) { entC = new Int32Array(CELLS * 8); entNext = new Int32Array(CELLS * 8); }
   const mask = ring - 1;
@@ -135,7 +143,7 @@ function dijkstra(f: Int32Array, nb: Uint8Array, base: number, GW: number, GH: n
         const nc = ny * GW + nx, m = nb[base + nc];
         if (m === ROCK) continue;
         if (dx && dy && (nb[base + cy * GW + nx] === ROCK || nb[base + ny * GW + cx] === ROCK)) continue; // no corner cutting
-        const nd = d0 + NBC[q] + (m === BARRIER ? extra : 0);
+        const nd = d0 + NBC[q] + (m === BARRIER ? extra : m === WET ? wade : m === CHURN ? churn : 0);
         if (nd < f[base + nc]) { f[base + nc] = nd; push(nd, nc); }
       }
     }
@@ -236,8 +244,11 @@ function clearRock(w: World, ax: number, ay: number, bx: number, by: number, lim
   return true;
 }
 
-/** Is the straight line from a to b free of rock, for a body walking it? */
-export function clearWay(w: World, ax: number, ay: number, bx: number, by: number): boolean {
+/** Is the straight line from a to b free of rock, and dry, for a body walking it? */
+export const clearWay = (w: World, ax: number, ay: number, bx: number, by: number): boolean => clearOfWalls(w, ax, ay, bx, by) && dryLine(w, ax, ay, bx, by);
+
+/** The same through water too, where it can be waded. */
+function clearOfWalls(w: World, ax: number, ay: number, bx: number, by: number): boolean {
   const wl = w.walls, d = len(bx - ax, by - ay), lim = STRUCT.wallThickness + 0.3;
   if (d < 1e-6) return true;
   if (!clearRock(w, ax, ay, bx, by, lim)) return false;
@@ -263,11 +274,15 @@ function stepsTo(w: World, goal: number): Int32Array {
   const rock = terrainRock(w), steps = new Int32Array(d.gw * d.gh).fill(INF), todo = new Int32Array(d.gw * d.gh);
   let end = 1;
   steps[goal] = 0; todo[0] = goal;
-  for (let at = 0; at < end; at++) {
+  // (all that is reached dry first: they go into water only where there is no other way)
+  const shore: number[] = [];
+  for (let at = 0; at < end || shore.length; at++) {
+    if (at === end) { for (const c of shore.splice(0)) if (steps[c] === INF) { steps[c] = end; todo[end++] = c; } if (at === end) break; }
     const c = todo[at], cx = c % d.gw, cy = (c - cx) / d.gw;
     for (let q = 0; q < 4; q++) {
       const nx = cx + NBX[q], ny = cy + NBY[q], n = ny * d.gw + nx;
       if (nx < 0 || ny < 0 || nx >= d.gw || ny >= d.gh || rock[n] === ROCK || steps[n] < INF) continue;
+      if (rock[n] >= WET && rock[c] < WET) { shore.push(n); continue; }
       steps[n] = steps[c] + 1; todo[end++] = n;
     }
   }
@@ -344,9 +359,9 @@ export function route(w: World, i: number, seat: number): number {
   return away ? ROUTE.away : ROUTE.cut;
 }
 
-/** Is (x, y) open ground with a way on foot to that seat's wizard, as far off as the field reaches? */
+/** Is (x, y) open, dry ground with a way on foot to that seat's wizard, as far off as the field reaches? */
 export function canStand(w: World, x: number, y: number, seat: number): boolean {
-  if (Math.abs(x) >= w.dims.w / 2 || Math.abs(y) >= w.dims.h / 2) return false;
+  if (Math.abs(x) >= w.dims.w / 2 || Math.abs(y) >= w.dims.h / 2 || wadeAt(w, x, y)) return false;
   const n = w.nav, lx = gridX(w, x) - n.origin[seat * 2], ly = gridY(w, y) - n.origin[seat * 2 + 1], [GW, GH] = n.win;
   return lx >= 0 && ly >= 0 && lx < GW && ly < GH && n.field[seat * GW * GH + ly * GW + lx] < OUT;
 }
@@ -554,7 +569,7 @@ export function steer(w: World, i: number, tx: number, ty: number, seat: number)
     }
     if (best === c) break;
     c = best;
-    if (aim < 0 || clearWay(w, x, y, centreX(w, toGrid(c)), centreY(w, toGrid(c)))) aim = c;
+    if (aim < 0 || clearOfWalls(w, x, y, centreX(w, toGrid(c)), centreY(w, toGrid(c)))) aim = c;
   }
   if (aim < 0) aim = c;
   return towards(w, i, centreX(w, toGrid(aim)), centreY(w, toGrid(aim))) ?? straight;

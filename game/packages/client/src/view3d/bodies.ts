@@ -146,6 +146,8 @@ export class Bodies3D {
   beforeStep(real: World): void { this.track.beforeStep(real); }
   /** What another effect does to body i, drawn at sim (x, y), this frame (the infusion: fx/infusion.ts bodyFx). */
   fx: ((i: number, x: number, y: number) => BodyFx | null) | null = null;
+  /** The height body i is drawn at where it stands in water (view3d/wade.ts), from the height of the ground there. */
+  sinks: ((i: number, x: number, y: number, h: number) => number) | null = null;
   /** Where body i is drawn instead of where it is, false inside a lotus, or null for normal movement. */
   standAt: ((i: number) => readonly [number, number] | false | null) | null = null;
 
@@ -183,6 +185,7 @@ export class Bodies3D {
       const fx = this.lastFx[i] = this.fx?.(i, x, y) ?? null;
       if (fx?.off) sh.holder.position.copy(toScene(x + fx.off[0], y + fx.off[1]));
       if (fx) sh.holder.position.y += fx.lift;
+      if (this.sinks) sh.holder.position.y = this.sinks(i, x, y, sh.holder.position.y);
       const leap = leaping(real, i, alpha);
       if (leap.up || sh.air) {
         sh.air = Math.max(leap.up, (sh.air ?? 0) - LEAPS.falls * Math.min(0.1, Math.abs(ct - (sh.airAt ?? ct))));

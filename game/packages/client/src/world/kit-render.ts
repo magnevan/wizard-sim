@@ -1919,7 +1919,7 @@ function townKerbs(data: KitData, placed: readonly [Inst, THREE.Object3D][], yOf
 }
 /** A small stone, half as long as x, y and z say. */
 const pebble = (h: () => number, x: number, y: number, z: number): THREE.BufferGeometry => {
-  const g = new ConvexGeometry(Array.from({ length: 16 }, (_, i) => { const u = 1 - (2 * (i + 0.5)) / 16, a = i * 2.4 + h() * 0.9, r = Math.sqrt(1 - u * u), s = 0.82 + 0.3 * h(); return new THREE.Vector3(x * r * Math.cos(a) * s, y * u * s, z * r * Math.sin(a) * s); }));
+  const g = new ConvexGeometry(Array.from({ length: 26 }, (_, i) => { const u = 1 - (2 * (i + 0.5)) / 26, a = i * 2.4 + h() * 0.9, r = Math.sqrt(1 - u * u), s = 0.9 + 0.16 * h(); return new THREE.Vector3(x * r * Math.cos(a) * s, y * u * s, z * r * Math.sin(a) * s); }));
   g.deleteAttribute('uv'); return g;
 };
 /** The stones and flints along a settled chalk land's turf (turf-stones.ts): one mesh a tile and a rock. */

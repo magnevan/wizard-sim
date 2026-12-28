@@ -771,7 +771,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
         const x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL;
         if ((lived || chalky) && tips.some(([e, f]) => apart([x, y], e) < 2 * ruts && (x - e[0]) * (e[0] - f[0]) + (y - e[1]) * (e[1] - f[1]) > 0)) continue;
         // (each peters out over its last strides, so the pair never closes into a loop round the line's end)
-        const on = Math.min(1, ...stops.map((e) => smooth(1.5, 6, apart([x, y], e))));
+        const on = Math.min(1, ...stops.map((e) => smooth(...(chalky ? [2, 17] : [1.5, 6]) as [number, number], apart([x, y], e))));   // (on pale chalk a short fade reads as the shadow of a pole)
         // (from the middle line's nearest point: its other stretches lie a rut's breadth away too. One that has petered out gives way, or a side road rubs out the ruts of the road it joins)
         const claim = d + (1 - on) * ruts;
         if (claim >= dMid[q]) continue;

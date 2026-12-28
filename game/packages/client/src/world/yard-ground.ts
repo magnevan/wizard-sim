@@ -111,12 +111,12 @@ vec3 chalkYard(vec3 c, vec2 p, vec4 yd, float bare, float rut, float wn, float f
   vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93))) + 0.8 * vec2(lwN(p * 0.3 + 9.0), lwN(p * 0.3 + 49.0));
   float sweep = lwN(w * vec2(0.16, 0.55) + 21.0) * 0.55 + lwN(w * vec2(0.5, 1.9) + 5.0) * 0.45;
   float trod = smoothstep(0.55, 0.95, feet + (sweep - 0.5) * 0.3);
-  vec3 e = c * mix(vec3(0.86, 0.84, 0.78), vec3(0.66, 0.62, 0.53), trod);
-  e = mix(e, e * vec3(1.42, 1.38, 1.30), smoothstep(0.545, 0.59, sweep));   // (dry sweeps of paler dust, with an edge as a brush leaves)
-  e *= mix(1.0, 0.78, smoothstep(0.43, 0.38, sweep));
+  vec3 e = c * mix(vec3(0.83, 0.84, 0.76), vec3(0.63, 0.62, 0.52), trod);
+  e = mix(e, e * vec3(1.42, 1.38, 1.30), smoothstep(0.53, 0.61, sweep) * 0.85);   // (dry sweeps of paler dust, with an edge as a brush leaves)
+  e *= mix(1.0, 0.85, smoothstep(0.45, 0.37, sweep));
   // the track: two pressed lines, dust thrown up beside them, the strip between packed
   e *= 1.0 - 0.10 * (1.0 - smoothstep(0.75, 1.1, mid));
-  e *= mix(vec3(1.0), vec3(0.50, 0.48, 0.46), line * (1.0 - smoothstep(0.03, 0.18, abs(mid - 1.0) + 0.06 * (lwN(p * 1.3 + 71.0) - 0.5))) * (0.35 + 0.65 * smoothstep(0.25, 0.6, lwN(p * 0.31 + 53.0) * 0.7 + lwN(p * 1.1 + 13.0) * 0.3)));
+  e *= mix(vec3(1.0), vec3(0.50, 0.48, 0.46), line * smoothstep(0.1, 0.95, rut) * (1.0 - smoothstep(0.03, 0.18, abs(mid - 1.0) + 0.06 * (lwN(p * 1.3 + 71.0) - 0.5))) * (0.35 + 0.65 * smoothstep(0.25, 0.6, lwN(p * 0.31 + 53.0) * 0.7 + lwN(p * 1.1 + 13.0) * 0.3)));
   e *= 1.0 + 0.20 * smoothstep(0.12, 0.5, rut) * smoothstep(0.17, 0.26, abs(mid - 1.0)) * (1.0 - smoothstep(0.28, 0.46, abs(mid - 1.0)));
   e *= mix(vec3(1.0), vec3(0.42, 0.42, 0.44), smoothstep(0.1, 0.7, yd.b + (fray - 0.5) * 0.45));
   e = mix(e, vec3(0.10, 0.095, 0.095) * (0.6 + 0.8 * fray), 0.8 * smoothstep(0.12, 0.6, yd.a + (fray - 0.5) * 0.45));

@@ -9,33 +9,34 @@
 
 /**
  * `cause`: the place it comes from; `tracks`: the stops off the roads, the cause first if it is one; `hub`: what the village nearest to it is;
+ * `must`: the stop without which it isn't this trouble: laid first, and a land with no room for it has another trouble of the same people;
  * `roads`: who else is about, the ones that tell the most first; `people`: whose signs lie by the roads; `often`: how much oftener than the others it is dealt.
  */
 export const TROUBLES = {
   // the town's lamps went out, the wagons go another way, and goblins pick over what is left
   lamps: { cause: 'town', tracks: ['camp'], hub: 'village', people: 'goblins', often: 3, roads: ['ambush', 'cutters', 'toll', 'overlook', 'bridge', 'callers', 'crossfire', 'carried', 'brawl'] },
   // a goblin chief has taken the roads round his camp for his own, and whoever uses them pays
-  chief: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', roads: ['toll', 'brawl', 'bridge', 'cutters', 'overlook', 'carried', 'callers', 'drill', 'ambush', 'patrol'] },
+  chief: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'toll', roads: ['toll', 'brawl', 'bridge', 'cutters', 'overlook', 'carried', 'callers', 'drill', 'ambush', 'patrol'] },
   // the goblins are getting ready for a war, and try themselves on the soldiers who still walk these roads
-  war: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', roads: ['drill', 'potmakers', 'patrol', 'crossfire', 'bridge', 'overlook', 'toll', 'callers', 'ambush', 'cutters'] },
+  war: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'drill', roads: ['drill', 'potmakers', 'patrol', 'crossfire', 'bridge', 'overlook', 'toll', 'callers', 'ambush', 'cutters'] },
   // goblins have settled where nobody claimed the land, keep bees and fell trees, and want no neighbours
-  settlers: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', roads: ['apiary', 'cutters', 'potmakers', 'brawl', 'toll', 'bridge', 'callers', 'patrol', 'overlook', 'drill'] },
+  settlers: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'apiary', roads: ['apiary', 'cutters', 'potmakers', 'brawl', 'toll', 'bridge', 'callers', 'patrol', 'overlook', 'drill'] },
   // an old gate opens only for whoever stays by its stone, and the goblins who couldn't open it want what is behind it
-  gate: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', roads: ['hold', 'callers', 'crossfire', 'cutters', 'overlook', 'bridge', 'toll', 'drill', 'ambush', 'brawl'] },
+  gate: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'hold', roads: ['hold', 'callers', 'crossfire', 'cutters', 'overlook', 'bridge', 'toll', 'drill', 'ambush', 'brawl'] },
   // somebody has opened the old burying ground, and the dead walk out of it down to the village
-  graves: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', roads: ['diggers', 'march', 'hut', 'barricade', 'vigil', 'laststand', 'runaways', 'doorkeepers', 'stones'] },
+  graves: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', must: 'diggers', roads: ['diggers', 'march', 'hut', 'barricade', 'vigil', 'laststand', 'runaways', 'doorkeepers', 'stones'] },
   // the dead have come out of the hills, and the goblins who held these roads are leaving with whatever they can carry
-  flight: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', roads: ['runaways', 'laststand', 'hut', 'march', 'barricade', 'diggers', 'vigil', 'stones', 'doorkeepers'] },
+  flight: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', must: 'runaways', roads: ['runaways', 'laststand', 'hut', 'march', 'barricade', 'diggers', 'vigil', 'stones', 'doorkeepers'] },
   // knights were buried along the roads to keep them, and have begun to keep them again, against everybody
-  oath: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', roads: ['vigil', 'doorkeepers', 'march', 'stones', 'diggers', 'hut', 'barricade', 'laststand', 'runaways'] },
+  oath: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', must: 'vigil', roads: ['vigil', 'doorkeepers', 'march', 'stones', 'diggers', 'hut', 'barricade', 'laststand', 'runaways'] },
   // goblins carry off whoever travels here, for a man at the old stones who needs bodies to raise
-  taking: { cause: 'barrow', tracks: ['barrow', 'camp'], hub: 'besieged', people: 'dead', roads: ['carried', 'diggers', 'brawl', 'march', 'cutters', 'hut', 'bridge', 'barricade', 'ambush'] },
+  taking: { cause: 'barrow', tracks: ['barrow', 'camp'], hub: 'besieged', people: 'dead', must: 'carried', roads: ['carried', 'diggers', 'brawl', 'march', 'cutters', 'hut', 'bridge', 'barricade', 'ambush'] },
   // the sun cult has found a power source in the woods. They dig, and take whoever comes by to help
-  cult: { cause: 'dig', tracks: ['dig'], hub: 'taken', people: 'cult', often: 2, roads: ['captives', 'haulers', 'pickets', 'procession', 'circle', 'pyre'] },
+  cult: { cause: 'dig', tracks: ['dig'], hub: 'taken', people: 'cult', must: 'captives', often: 2, roads: ['captives', 'haulers', 'pickets', 'procession', 'circle', 'pyre'] },
   // goblins catch people on the roads and sell them to the sun cult, who need hands
-  bargain: { cause: 'dig', tracks: ['dig', 'camp'], hub: 'taken', people: 'cult', roads: ['captives', 'carried', 'haulers', 'brawl', 'pickets', 'ambush', 'procession', 'bridge', 'cutters'] },
+  bargain: { cause: 'dig', tracks: ['dig', 'camp'], hub: 'taken', people: 'cult', must: 'captives', roads: ['captives', 'carried', 'haulers', 'brawl', 'pickets', 'ambush', 'procession', 'bridge', 'cutters'] },
   // the dead walk here, and the sun cult has come to burn them. Whoever they meet is asked which of the two they are
-  burning: { cause: 'dig', tracks: ['dig', 'barrow'], hub: 'taken', people: 'cult', roads: ['pyre', 'pickets', 'march', 'circle', 'diggers', 'procession', 'hut', 'haulers'] },
+  burning: { cause: 'dig', tracks: ['dig', 'barrow'], hub: 'taken', people: 'cult', must: 'pyre', roads: ['pyre', 'pickets', 'march', 'circle', 'diggers', 'procession', 'hut', 'haulers'] },
 };
 
 /** The odd find: old things that keep to themselves, for a land whose trouble they are no part of. One is dealt. */
@@ -44,7 +45,7 @@ export const ODD = ['vigil', 'stones', 'hold', 'doorkeepers', 'apiary'];
 /** Small signs of a trouble, that lie by the roads near where it comes from: [piece, u of ground it takes, u from the road]. */
 export const SIGNS = {
   goblins: [['dress.stolen-sacks', 1.2, 5], ['dress.gnawed-bones', 1, 4.6], ['dress.broken-wheel', 1.2, 4.8], ['dress.toppled-chair', 1, 5.2], ['dress.cold-fire-ring', 1.4, 6], ['dress.spilled-barrow', 1.6, 5]],
-  dead: [['dress.open-grave', 2, 6.4], ['dress.headstone-broken', 0.8, 5.4], ['dress.earth-heap-small', 1.2, 5.4], ['dress.cracked-pot', 0.8, 4.6], ['dress.open-grave', 2, 7], ['dress.broken-wheel', 1.2, 4.8]],
+  dead: [['dress.open-grave', 2.7, 7], ['dress.headstone-broken', 0.8, 5.4], ['dress.earth-heap-small', 1.2, 5.4], ['dress.cracked-pot', 0.8, 4.6], ['dress.open-grave', 2.7, 7.4], ['dress.broken-wheel', 1.2, 4.8]],
   cult: [['dress.sun-banner', 1, 5], ['dress.candle-crate', 1, 4.8], ['dress.quarry-block-pair', 1.8, 5.6], ['dress.sun-banner', 1, 5.4], ['dress.hand-lanterns', 0.8, 4.6], ['dress.quarry-block-cube', 1.4, 5.4]],
 };
 

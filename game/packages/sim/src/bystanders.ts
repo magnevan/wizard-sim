@@ -80,8 +80,9 @@ const CALM: Omit<Crowd, 'id'> = {
   ],
   tells: [
     { stop: 'town', say: { by: A, text: "The town's lamps went out, {way} of here. Nobody trades with us since.", secs: 4.8, does: D.points } },
-    { stop: 'barrow', say: { by: A, text: "There's a light at the old stones at night, {way} of here. We don't bury people there any more.", secs: 5.4, does: D.points } },
+    // (before the old stones: where the land has both, the trouble comes from here. why: code/2026-12-28-a-lands-story-as-data)
     { stop: 'dig', say: { by: A, text: "They're digging {way} of here, day and night. Whoever goes to look stays there.", secs: 5, does: D.points } },
+    { stop: 'barrow', say: { by: A, text: "There's a light at the old stones at night, {way} of here. We don't bury people there any more.", secs: 5.4, does: D.points } },
     { stop: 'camp', say: { by: A, text: "The goblins have a camp {way} of here. That's where it all comes from.", secs: 4.6, does: D.points } },
   ],
   else: VILLAGE_ELSE,

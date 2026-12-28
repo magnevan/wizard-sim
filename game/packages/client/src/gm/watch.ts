@@ -2,7 +2,7 @@
  * What the game master reads of a trip: the news as it happens (step), and the whole of it as text (text). Pure, and only
  * ever looks at the world. Healths are shares of one wizard's full health; places are u along the road.
  */
-import { allDown, FOE_STATS, TRIP, HOUR, MAX_SEATS, SIM_HZ, STOP_PHASE, TRIP_MOVES, TRIP_CREWS, FOES, BODY, foeSteps, isWideLand, markerOf, stopsNow, tripSpots, type Errand, type StopNow, type World } from '@wizard-sim/sim';
+import { isCalm, STOPS, allDown, FOE_STATS, TRIP, HOUR, MAX_SEATS, SIM_HZ, STOP_PHASE, TRIP_MOVES, TRIP_CREWS, FOES, BODY, foeSteps, isWideLand, markerOf, stopsNow, tripSpots, type Errand, type StopNow, type World } from '@wizard-sim/sim';
 import { FightTally, playerText, type PlayerFight } from './fight-stats';
 import { foeName, stopName } from './moves';
 
@@ -160,7 +160,7 @@ export class TripWatch {
     for (const s of stops) {
       const f = this.fights.get(s.k), name = s.spot < 0 ? `${s.id} (${stopName(s.id)})` : `added at spot ${s.spot}: ${stopName(s.id)}`, sized = s.size ? `, size ${s.size}` : '';
       const d = Math.round(s.u - me), where = wide ? `${Math.round(s.u)} u away` : d > 0 ? `${d} u ahead` : `${-d} u back`;
-      if (s.phase === STOP_PHASE.won) out.push(`- ${name}, ${where}: ${f?.secs != null ? `beaten in ${this.sumText(f)}` : 'nobody there'}`);
+      if (s.phase === STOP_PHASE.won) out.push(`- ${name}, ${where}: ${f?.secs != null ? `beaten in ${this.sumText(f)}` : s.spot < 0 && isCalm(STOPS[s.k]) ? 'at peace' : 'nobody there'}`);
       else if (s.phase === STOP_PHASE.fight && f) out.push(`- ${name}, ${where}: FIGHT, ${clock(w.clock[0] - f.from)} in, ${s.foes} left${s.coming ? ` (${s.coming} of them not here yet)` : ''}${s.later ? `, up to ${s.later} more to come` : ''}${sized}. Lost so far ${pct(f.lost)}, falls ${f.falls}, all down ${f.wipes}${s.k === this.on ? this.tally.report(w).map((p) => `\n  ${playerText(p)}`).join('') : ''}`);
       else out.push(`- ${name}, ${where}: ${s.foes} enemies wait${s.coming ? `, ${s.coming} of them only if one runs for them` : ''}${s.later ? `, and up to ${s.later} more come once it has begun` : ''}${sized}${f?.wipes ? `. The party has been beaten here ${f.wipes} time${f.wipes > 1 ? 's' : ''}` : ''}`);
     }

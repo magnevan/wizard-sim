@@ -1,5 +1,5 @@
 /** What is wrong with a generated road, for trip.test.ts and for the lands dealt when the game is published (scripts/deal-lands.mjs). */
-import { STOPS, markerOf, stopsNow, type World } from '../src';
+import { STOPS, isCalm, markerOf, stopsNow, type World } from '../src';
 import { clearWay, wayTo } from '../src/nav';
 import { castFor } from '../src/trip-stops';
 
@@ -49,7 +49,9 @@ export function landFaults(w: World): string[] {
   const faults: string[] = [], here = new Set(stopsNow(w).map((q) => q.id)), stops = castFor(w.def.id, (id) => !!markerOf(w.def, id)).filter((s) => here.has(s.id));
   const reached = (x: number, y: number): boolean => { const i = Math.round((x - start.x) / STEP), j = Math.round((y - start.y) / STEP); for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if (seen.has(key(i + a, j + c)) && clearWay(w, ...pt(i + a, j + c), x, y)) return true; return false; };
   const run = (name: string): string[] => { const out: string[] = []; while (markerOf(w.def, `${name}-${out.length}`)) out.push(`${name}-${out.length}`); return out; };
-  if (stops.length < 8) faults.push(`only ${stops.length} stops`);
+  // (a village at peace is no stop to fight at, so it doesn't fill a land)
+  const fights = stops.filter((s) => !isCalm(s)).length;
+  if (fights < 7) faults.push(`only ${fights} stops with somebody to fight`);
   const ids = [...run('way'), ...run('glade'), ...run('lamp'), ...run('shade'), ...stops.flatMap((s) => [`before-${s.id}`, s.at, ...[...s.who, ...s.more, ...(s.with ?? [])].map((p) => p[0]), ...s.crews.flatMap((c) => [...(c.comes ?? []), ...(c.walks ? run(c.walks) : [])]), ...(s.runner ? [s.runner.to] : []), ...(s.out ? run(s.out) : [])])];
   for (const id of new Set(ids)) { const m = markerOf(w.def, id); if (!m) faults.push(`no ${id}`); else if (!reached(m.x, m.y) && !stops.some((s) => s.at === id)) faults.push(`no way to ${id}`); }
   return faults;

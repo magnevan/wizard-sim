@@ -7,7 +7,7 @@ import * as story from '../../../../tools/wilds/land-story.mjs';
 // @ts-expect-error -- a plain script without types
 import { PLACES } from '../../../../tools/wilds/roads.mjs';
 
-interface Trouble { name: string; cause: string; tracks: string[]; hub: string; people: string; roads: string[]; often?: number }
+interface Trouble { name: string; cause: string; tracks: string[]; hub: string; people: string; must?: string; roads: string[]; often?: number }
 const { TROUBLES, ODD, SIGNS, REACH, ODD_FROM, dealTroubles, farFor } = story as {
   TROUBLES: Record<string, Trouble>; ODD: string[]; SIGNS: Record<string, [string, number, number][]>; REACH: number; ODD_FROM: number;
   dealTroubles: (rnd: () => number) => Trouble[]; farFor: (k: number, n: number) => number;
@@ -22,9 +22,12 @@ describe("a land's trouble", () => {
     expect(t.cause === 'town' || t.tracks[0] === t.cause).toBe(true);
     expect(t.tracks.every((id) => places[id].on === 'track')).toBe(true);
     expect(t.roads.some((id) => ['track', 'end'].includes(places[id].on))).toBe(false);
+    if (t.cause !== 'town') expect(t.roads).toContain(t.must);
+    expect(t.tracks.includes('dig') ? t.cause : 'dig').toBe('dig'); // (the people at peace point at a dig before any barrow or camp, and at a barrow before a camp)
+    if (t.tracks.includes('barrow') && t.tracks.includes('camp')) expect(t.cause).toBe('barrow');
     expect(new Set(t.roads).size).toBe(t.roads.length);
     expect(places[t.hub].on).toBe('end');
-    expect(t.roads.length).toBeGreaterThanOrEqual(6); // (with the cause, the village and one more, the eight a land needs)
+    expect(t.roads.length).toBeGreaterThanOrEqual(6); // (with the cause and the village, one more than the seven a land needs)
     expect(ODD.filter((id) => !t.roads.includes(id)).length).toBeGreaterThan(1);
     expect(SIGNS[t.people].every(([piece]) => piece in PIECES)).toBe(true);
   });

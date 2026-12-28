@@ -7,8 +7,11 @@ import * as village from '../../../../tools/wilds/village.mjs';
 import * as yards from '../../../../tools/wilds/yards.mjs';
 
 type Pt = [number, number];
-type Thing = [string, number, number, number?, number?];
-const YARDS = yards.YARDS as Record<string, { wide: number; things: Thing[] }>, DEEP = yards.DEEP as number;
+interface Yard { size: Pt; groups: { by: string; things?: [string, number, number, number?, number?][] }[] }
+const { YARDS, outline, shape, within, furnish } = yards as {
+  YARDS: Record<string, Yard>; outline: (rnd: () => number, hw: number, size: number) => Pt[]; shape: (corners: Pt[], hw: number) => Pt[]; within: (poly: Pt[], p: Pt, off?: number) => boolean;
+  furnish: (yard: Yard, corners: Pt[], hw: number) => { things: { piece: string; at: Pt; turn: number }[] } | null;
+};
 const PIECES = (kit as { pieces: Record<string, { footprint?: number[] }> }).pieces;
 
 /** A village on open ground with one road through it, and a lake to the south if `lake`. */
@@ -51,15 +54,26 @@ describe('a village of a wide land', () => {
 });
 
 describe("the yards behind a village's houses", () => {
-  for (const [name, yard] of Object.entries(YARDS)) it(`${name}: pieces of the kit, inside the fence and clear of the way in`, () => {
-    for (const [piece, s, t] of yard.things) {
-      const size = PIECES[piece]?.footprint;
-      expect(size, piece).toBeDefined();
-      const r = Math.min(...size!) / 2;
-      expect(Math.abs(s) + r, piece).toBeLessThanOrEqual(yard.wide / 2 + 0.1);
-      expect(t - r, piece).toBeGreaterThan(0);
-      expect(t + r, piece).toBeLessThanOrEqual(DEEP + 0.1);
-      expect(s + r > yard.wide / 2 - 2.6 && t - r < 3.4, `${piece} stands in the way in`).toBe(false);
+  /** The same numbers every time. */
+  const dice = (n: number) => () => { n = (n * 16807) % 2147483647; return n / 2147483647; };
+  for (const [name, yard] of Object.entries(YARDS)) it(`${name}: pieces of the kit, that stand inside its fence and off each other`, () => {
+    for (const g of yard.groups) for (const [piece] of g.things ?? []) expect(PIECES[piece]?.footprint, piece).toBeDefined();
+    let laid = 0;
+    const most = new Set<number>();
+    for (let q = 0; q < 60; q++) {
+      const rnd = dice(q + 1), hw = 4 + (q % 4), [least, top] = yard.size, corners = outline(rnd, hw, least + (top - least) * rnd()), has = furnish(yard, corners, hw);
+      if (!has) continue;
+      laid++; most.add(has.things.length);
+      for (const [i, a] of has.things.entries()) {
+        expect(within(shape(corners, hw), a.at, Math.min(...PIECES[a.piece].footprint!) / 2 - 0.01), `${a.piece} in ${JSON.stringify(corners)}`).toBe(true);
+        for (const b of has.things.slice(i + 1)) expect(Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1])).toBeGreaterThan(1);
+      }
     }
+    expect(laid, 'yards with room for the first group').toBeGreaterThan(20);
+    if (yard.groups.length > 1) expect(most.size, 'a small yard holds less than a big one').toBeGreaterThan(1);
+  });
+  it('are not all of one size', () => {
+    const rnd = dice(5), deep = Array.from({ length: 40 }, () => Math.max(...outline(rnd, 5, rnd()).map((p) => p[1])));
+    expect(Math.max(...deep) - Math.min(...deep)).toBeGreaterThan(5);
   });
 });

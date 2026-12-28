@@ -356,7 +356,7 @@ const toShore = hubs.flatMap((h) => {
     if (wet[k]) { if (roadD[k] > 14) best = { d, a, end: p, h }; break; }
   }
   return best ? [best] : [];
-}), ashore = (x, y) => toShore.some(({ d, a, end, h }) => { const u = (x - h.x) * Math.cos(a) + (y - h.y) * Math.sin(a), v = Math.abs((y - h.y) * Math.cos(a) - (x - h.x) * Math.sin(a)); return dist([x, y], end) < 11 || (u > 0 && u < d && v < 5); });
+}), ashore = (x, y) => toShore.some(({ d, a, end, h }) => { const u = (x - h.x) * Math.cos(a) + (y - h.y) * Math.sin(a), v = Math.abs((y - h.y) * Math.cos(a) - (x - h.x) * Math.sin(a)); return dist([x, y], end) < 15 || (u > 0 && u < d && v < 5); });
 const walk = new Uint8Array(N);
 for (let k = 0; k < N; k++) {
   const x = X(k), y = Y(k), v = wave(x, y), thick = crowd[k] > 3.4;

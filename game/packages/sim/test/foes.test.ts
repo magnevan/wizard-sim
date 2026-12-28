@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AI, ARCH, ARCHETYPES, FOE_ROOM, FOE_STAGE, KIND, MAX_SEATS, NO_INPUT, T, charging, createWorld, quantize, startFoes, step, type World } from '../src';
+import { AI, ARCH, ARCHETYPES, EL, FOE_ROOM, FOE_STAGE, KIND, MAX_SEATS, NO_INPUT, T, charging, createWorld, quantize, runeMax, startFoes, step, type World } from '../src';
 
 const none = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, s: number) => { for (let k = 0; k < T(s); k++) step(w, none); };
@@ -70,5 +70,30 @@ describe('the room of the dead and the sun cult', () => {
       for (let k = 0; k < T(8) && !thrown; k++) { step(w, none); thrown = w.missiles.alive.some(Boolean); }
       expect(thrown).toBe(true);
     }
+  });
+
+  it('sends the packs one after the other, each at a wizard who is whole and has the runes of the roads', () => {
+    const w = createWorld(7, 1, { room: 'foes', checkpoint: 'line' }), b = w.bodies, seen: number[] = [];
+    for (let n = 0; n < 6; n++) {
+      seen.push(w.enc.state[1]);
+      expect(b.hp[0]).toBe(b.maxHp[0]);
+      expect(runeMax(w, 0, EL.fire)).toBe(1);
+      expect(w.seats.runes[EL.fire - 1]).toBe(1);
+      const own = foes(w);
+      expect(own.length).toBeGreaterThan(5);
+      b.hp[0] = 5; w.seats.runes[EL.fire - 1] = 0;
+      for (const i of own) b.hp[i] = 0;
+      run(w, FOE_ROOM.rest + 0.1);
+    }
+    expect(seen).toEqual([FOE_STAGE.line, FOE_STAGE.camp, FOE_STAGE.mender, FOE_STAGE.chase, FOE_STAGE.pincer, FOE_STAGE.line]);
+  });
+
+  it('has the shaman mend the brute, and grabbers come from behind', () => {
+    const w = createWorld(7, 1, { room: 'foes', checkpoint: 'mender' }), b = w.bodies, i = find(w, ARCH.brute);
+    b.hp[i] = 100;
+    for (let k = 0; k < T(8); k++) { step(w, none); b.hp[0] = b.maxHp[0]; }
+    expect(b.hp[i]).toBeGreaterThan(100);
+    startFoes(w, FOE_STAGE.pincer);
+    expect(foes(w).filter((k) => b.y[k] > b.y[0]).map((k) => b.arch[k])).toEqual([ARCH.grabber, ARCH.grabber]);
   });
 });

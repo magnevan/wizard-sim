@@ -1072,7 +1072,7 @@ export const SURVIVE_ROCK: readonly Seg[] = ROOMS.survive.rock;
 export const SURVIVE_GATES: readonly (readonly [number, number])[] = ROOMS.survive.portals;
 
 /** Element `id` at its usual full size: runes, or for Shield old rune units (concMax converts), or for Sigil Bindings. */
-const fullRunes = (id: number): number =>
+export const fullRunes = (id: number): number =>
   id === EL.shield ? CASTING.concMax / CASTING.concPerRune : id === EL.sigil ? CASTING.bindings : RUNES.max[elementName(id)];
 /**
  * What seat `i` has of element `id` (1..KEYED_EL; in fullRunes' units, 0 = locked): the mode's (Survive's weak start and

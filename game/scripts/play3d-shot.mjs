@@ -98,6 +98,8 @@ const SHOTS = [
   // the goblins with a job, each at his work (--only jobs-wardrum,jobs-called,jobs-wheel,jobs-pots,jobs-land,jobs-drum,jobs-bolt,jobs-band,jobs-fist,jobs-rider,jobs-stir,jobs-bees; sim jobs.ts)
   ...[['wardrum', 'horn', 520], ['called', 'horn', 632], ['wheel', 'wheel', 240], ['pots', 'pots', 58], ['land', 'pots', 100], ['drum', 'drum', 110], ['bolt', 'bolt', 72], ['band', 'band', 100], ['fist', 'rider', 112], ['rider', 'rider', 118], ['stir', 'bees', 95], ['bees', 'bees', 240]]
     .map(([name, at, ticks]) => ({ name: `jobs-${name}`, q: `shot=foes&at=${at}&shotTicks=${ticks}&cam=${at === 'horn' ? 32 : 22}&mood=golden&local=0` })),
+  // whole packs a moment after they come (--only packs-line,packs-camp,packs-mender,packs-chase,packs-pincer; sim foes.ts)
+  ...['line', 'camp', 'mender', 'chase', 'pincer'].map((at) => ({ name: `packs-${at}`, q: `shot=foes&at=${at}&shotTicks=45&cam=30&mood=golden&local=0` })),
   { name: 'foes-dead', q: 'shot=foes&at=dead&shotTicks=170&cam=20&mood=golden&local=0' },
   // goblins that hold magic (--only magic-glass,magic-crack,magic-burst,magic-rip,magic-open,magic-held,magic-shut,magic-left; -close zoomed in; sim portals.ts)
   ...['glass', 'crack', 'burst', 'rip', 'open', 'held', 'shut', 'left'].flatMap((m) => [{ name: `magic-${m}`, q: `shot=magic-${m}&cam=30&mood=golden&local=0` }, { name: `magic-${m}-close`, q: `shot=magic-${m}&cam=20&mood=golden&local=0` }]),

@@ -3,7 +3,8 @@
  * river with its bridges, and fights on every way.
  *   node tools/wilds/region-scene.mjs <name> [seed]     # writes tools/kit/scenes/<name>.scene.json and prints what lies where
  * Then: python3 tools/kit/compile.py <name> --room. region.mjs picks the piece, places.mjs lays the stops, as it does for one road
- * (trip-scene.mjs, where the words for the ground are explained: shelves STEP metres apart, joined by ramps along x or y).
+ * (trip-scene.mjs, where the words for the ground are explained: shelves STEP metres apart). Here one rolling height runs under the shelves and
+ * joins them, but at cliffs. why: code/2026-12-28-slopes-between-shelves
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -138,7 +139,7 @@ for (const camp of TRACKS) {
 }
 measure();
 
-// ---- how high everything lies: the land, smoothed and cut into shelves; each road goes from shelf to shelf by its ramps
+// ---- how high everything lies: the land, smoothed and cut into shelves; each road climbs from shelf to shelf over a stretch of its own
 const all = edges.flatMap((e) => (e.out ? e.pts.slice(0, -30) : e.pts)), RIM = FIELD + WOOD + 16, snap = (v) => Math.round(v / G) * G;
 const x0 = snap(Math.max(20, Math.min(...all.map((p) => p[0])) - RIM)), y0 = snap(Math.max(20, Math.min(...all.map((p) => p[1])) - RIM)), W = Math.ceil((Math.min(L.SIZE * 1 - 20, Math.max(...all.map((p) => p[0])) + RIM) - x0) / G), H = Math.ceil((Math.min(L.SIZE - 20, Math.max(...all.map((p) => p[1])) + RIM) - y0) / G), N = (W + 1) * (H + 1);
 const COARSE = 8, cw = Math.ceil((W * G) / COARSE) + 2, ch = Math.ceil((H * G) / COARSE) + 2;
@@ -166,7 +167,7 @@ for (const n of nodes) n.level = Math.round(zAt(n.x, n.y));
   const own = nodes.map((n) => n.level);
   nodes.forEach((n, i) => { n.level = Math.floor((Math.min(...own.map((v, j) => v + far[i][j])) + Math.max(...own.map((v, j) => v - far[i][j]))) / 2); });
 }
-const rampHalf = Math.ceil((LEN / 2 + 5) / 2), ramps = [], decks = [];
+const ramps = [], decks = [];
 for (const e of edges) {
   const last = e.pts.length - 1, wet = e.pts.map((p) => wetAt(...p));
   let level = e.a.level, since = -99;
@@ -191,9 +192,11 @@ for (const e of edges) {
     }
     return { alongX, s, x, y };
   };
-  for (const r of e.ramps) { Object.assign(r, straight(r.i, rampHalf)); ramps.push(r); }
+  for (const r of e.ramps) { [r.x, r.y] = e.pts[r.i]; ramps.push(r); }
   for (let i = 0; i <= last; i++) if (wet[i]) { let j = i; while (j < last && (wet[j + 1] || wet[j + 2] || wet[j + 3])) j++; const mid = (i + j) >> 1, half = Math.ceil((j - i) / 2) + 3; decks.push({ e, i: mid, half, ...straight(mid, half) }); i = j; }
-  e.level = e.pts.map((_, i) => { let v = e.a.level; for (const r of e.ramps) if (i > r.i - (r.to < r.from ? 1 : -1) * (LEN / 4)) v = r.to; return v; });
+  e.level = e.pts.map((_, i) => { let v = e.a.level; for (const r of e.ramps) if (i > r.i) v = r.to; return v; });
+  // (how high the road really lies, in shelves: each climb is spread over its own stretch)
+  e.lie = e.level.map((_, i) => { let v = e.a.level; for (const r of e.ramps) { const t = clamp(((i - r.i) * 2) / LEN + 0.5, 0, 1); v += (r.to - r.from) * t * t * (3 - 2 * t); } return v; });
 }
 
 /** u from a bridge's middle to where the water ends, to either side. */
@@ -210,7 +213,7 @@ const spots = [], spotOn = (id, e, i, more = {}) => {
 // the villages, each at the end of the way there from the start
 const HUBS = ['village', 'taken', 'besieged'], hubs = nodes.filter((n) => village.has(n.place) && ends(n).some((q) => !q.track)).sort((a, b) => (b === big) - (a === big) || a.far - b.far).slice(0, 3).map((n, k) => {
   const e = ends(n).filter((q) => !q.track).sort((a, b) => (b.b === n) - (a.b === n) || b.pts.length - a.pts.length)[0];
-  if (e.b !== n) { [e.a, e.b] = [e.b, e.a]; e.pts.reverse(); e.level.reverse(); for (const r of e.ramps) { r.i = e.pts.length - 1 - r.i; [r.from, r.to] = [r.to, r.from]; r.s = -r.s; } for (const d of decks) if (d.e === e) { d.i = e.pts.length - 1 - d.i; d.s = -d.s; } }
+  if (e.b !== n) { [e.a, e.b] = [e.b, e.a]; e.pts.reverse(); e.level.reverse(); e.lie.reverse(); for (const r of e.ramps) { r.i = e.pts.length - 1 - r.i; [r.from, r.to] = [r.to, r.from]; r.s = -r.s; } for (const d of decks) if (d.e === e) { d.i = e.pts.length - 1 - d.i; d.s = -d.s; } }
   return { ...spotOn(HUBS[k], e, e.pts.length - 1), node: n, own: village.get(n.place) };
 });
 spots.push(...hubs);
@@ -302,7 +305,7 @@ const still = (k) => Math.min(L.lerpAt(L.lakeD, X(k), Y(k)), L.lerpAt(L.seaD, X(
   }
 }
 // a river only ever runs downhill: its water keeps one height at every bridge and through every lake, and steps down between them in few places, well apart, where it falls. The ground beside it goes with it. why: code/2026-12-28-a-rivers-levels-from-its-mouth-up
-const river = new Float32Array(N).fill(1e9); // u from every corner to the nearest river's water
+const river = new Float32Array(N).fill(1e9), riverAt = new Int8Array(N); // u from every corner to the nearest river's water, and the shelf that lies on
 {
   /** u of level water to either side of a bridge; u along a river within which two steps become one fall; the most shelves one fall drops; u from the water over which the ground goes back to its own height. */
   const CALM = 26, APART = 34, TALL = 2, EASE = 34;
@@ -338,7 +341,7 @@ const river = new Float32Array(N).fill(1e9); // u from every corner to the neare
     }
     runs.push(all);
   }
-  const near = river, to = new Int8Array(N);
+  const near = river, to = riverAt;
   for (const p of runs.flat()) { const R = Math.ceil((p.w + EASE) / G), [a, b] = cell(p.x, p.y); for (let j = Math.max(0, b - R); j <= Math.min(H, b + R); j++) for (let i = Math.max(0, a - R); i <= Math.min(W, a + R); i++) { const k = id(i, j), d = dist([p.x, p.y], [X(k), Y(k)]) - p.w; if (d < near[k]) { near[k] = d; to[k] = p.at; } } }
   for (let k = 0; k < N; k++) if (near[k] < EASE && !still(k) && !inSpot(X(k), Y(k), 7)) {
     const beside = near[k] < 6 && (wet[k] || roadD[k] > VERGE), far = clamp((near[k] - 6) / (EASE - 6), 0, 1), road = clamp((roadD[k] - VERGE) / 24, 0, 1);
@@ -352,51 +355,77 @@ for (let k = 0; k < N; k++) {
 }
 // the flat floor of a bridge, and the water beside it kept clear
 for (const d of decks) for (let k = 0; k < N; k++) { const u = Math.abs(d.alongX ? X(k) - d.x : Y(k) - d.y), v = Math.abs(d.alongX ? Y(k) - d.y : X(k) - d.x); if (u <= d.half * 2 + 8 && v <= 16) { level[k] = d.e.level[d.i]; if (v <= 4.1) walk[k] = 1; } }
-const lanes = hubs.flatMap((h) => h.own.ways.map((l) => evenly(l, 2)).map((l) => ({ h, l }))), fields = [];
-/** Ramps, on the roads and off them; and closed ground (hem.mjs): beside a ramp 1 where its own side shows, 2 and 4 at its low end, a side each; 3 behind a bank. */
-const flights = [], sided = new Uint8Array(N), strips = new Map();
-function flight(r, n, what) {
-  const down = r.to < r.from ? r.s : -r.s, edge = snap((r.alongX ? r.x : r.y) - down * LEN / 2), road = !!r.e, strip = [];
-  const box = Math.ceil(40 / G), [ci, cj] = cell(r.x, r.y);
-  for (let j = Math.max(0, cj - box); j <= Math.min(H, cj + box); j++) for (let i = Math.max(0, ci - box); i <= Math.min(W, ci + box); i++) {
-    const k = id(i, j), u = ((r.alongX ? X(k) : Y(k)) - edge) * down, across = r.alongX ? Y(k) - r.y : X(k) - r.x, v = Math.abs(across), top = Math.max(r.from, r.to), low = Math.min(r.from, r.to);
-    const bend = clamp((v - 9) / 7, 0, 1) * (5 * Math.sin(across * 0.24 + n * 2.1) + 2 * Math.sin(across * 0.61 + n));
-    const mid = Math.abs(u - LEN / 2) / (LEN / 2 + 10), hem = (0.13 * Math.sin(u * 0.33 + n * 1.7) + 0.1 * Math.sin(across * 0.37 + n)) * clamp((v - 9) / 6, 0, 1);
-    if (v > 9 && mid ** 3 + (v / 25) ** 3 < 1 + hem && (roadD[k] > 6 || (road && roadE[k] === edges.indexOf(r.e))) && (level[k] === r.from || level[k] === r.to) && !inSpot(X(k), Y(k)) && river[k] > 4 && !wet[k]) level[k] = u <= bend ? top : low;
-    if (v > 9 || u < -10 || u > LEN + 10) continue;
-    level[k] = u <= 0 ? top : low; wet[k] = 0; fields[k] = 1;
-    if (v > 7) continue; // (past the ramp's own sides the ground is open or closed as it was)
-    if (u > 0 && u <= LEN + 1) { kind[k] = v <= 4.9 ? 'R' : 'B'; if (v > 4.9) { sided[k] = u < LEN * 0.6 ? 1 : (across > 0) === (n % 2 === 0) ? 4 : 2; strip.push(k); } } else kind[k] = v <= (u <= 0 && u > -5 ? 7 : u > 0 && u < LEN + 9 ? 4.9 : road ? 2.9 : 0) ? (road ? 'R' : 'C') : 'G';
-    // (a road that turns off right behind its ramp stays open)
-    walk[k] = 'RGC'.includes(kind[k]) || (road && roadD[k] < 3 && (u <= -2 || u > LEN + 2)) ? 1 : 0;
-  }
-  const line = (edge + down - (r.alongX ? x0 : y0)) / G, mid = ((r.alongX ? r.y : r.x) - (r.alongX ? y0 : x0)) / G;
-  strips.set(`ramp-${flights.length}`, strip);
-  flights.push({ id: `ramp-${flights.length}`, kind: 'flight', style: 'ramp', gradient: GRADE, mat: 'meadow', bare: true, name: `${what}, ${r.to > r.from ? 'up' : 'down'} a shelf`, head: r.alongX ? [[line, mid - 2], [line, mid + 2]] : [[mid - 2, line], [mid + 2, line]] });
+const lanes = hubs.flatMap((h) => h.own.ways.map((l) => evenly(l, 2)).map((l) => ({ h, l })));
+// ---- how the ground really lies: one rolling height, in shelves, that the shelves are cut from. Where it is no steeper than STEEP nothing parts
+// two shelves and people walk up and down; where it is, the edge between them is a cliff. why: code/2026-12-28-slopes-between-shelves
+/** Shelves between two corners (G u apart) over which the ground is a cliff; how strongly open ground is drawn to the land's own height; times it is evened out. */
+const STEEP = 0.8, OWN = 0.03, EVEN = 70;
+const lie = new Float32Array(N), held = new Uint8Array(N);
+/** Hills of the open country, away from the roads and the water: shelves they rise and fall, and u from one to the next. */
+const HILL = { high: 2.2, wide: [62, 120] }, waves = (() => { const r = Terrain.mulberry(Terrain.hashSeed(`${seed}/hills`)); return Array.from({ length: 7 }, () => { const a = r() * Math.PI, f = (2 * Math.PI) / (HILL.wide[0] + r() * (HILL.wide[1] - HILL.wide[0])); return [Math.cos(a) * f, Math.sin(a) * f, r() * 7]; }); })();
+const hillAt = (x, y) => (HILL.high * waves.reduce((v, [a, b, c]) => v + Math.sin(a * x + b * y + c), 0)) / Math.sqrt(waves.length);
+// a clearing for something to find in every part of the open country: level, as the stops' ground is
+const GLADE = { r: 12.5, most: 14, apart: 90 }, clearings = [];
+for (let q = 0; q < 20000 && clearings.length < GLADE.most + 4; q++) {
+  const k = Math.floor(rnd() * N), x = X(k), y = Y(k), R = Math.ceil((GLADE.r + 3) / G), i = k % (W + 1), j = Math.floor(k / (W + 1));
+  if (!walk[k] || wayD[k] < 27 || inSpot(x, y, GLADE.r + 8) || clearings.some((g) => dist([g.x, g.y], [x, y]) < GLADE.apart) || i < R || j < R || i > W - R || j > H - R) continue;
+  let ok = true; const all = [];
+  for (let b = -R; b <= R && ok; b++) for (let a = -R; a <= R && ok; a++) if (Math.hypot(a, b) <= R) { const o = k + a + b * (W + 1); all.push(level[o]); if (!walk[o] || wet[o] || river[o] < 4) ok = false; }
+  if (ok) clearings.push({ x, y, z: zAt(x, y) * 0.5 + (all.reduce((p, q) => p + q, 0) / all.length) * 0.5 });
 }
-ramps.forEach((r, n) => flight(r, n, r.e.track ? 'the track' : 'the road'));
-// off the roads too: where a shelf's edge runs straight enough across open ground, and no other way over it is near
-const climbsAt = ramps.map((r) => [r.x, r.y]);
-for (let q = 0, n = ramps.length; q < 60000 && climbsAt.length < ramps.length + 34; q++) {
-  const i = 24 + Math.floor(rnd() * (W - 48)), j = 24 + Math.floor(rnd() * (H - 48)), k = id(i, j), alongX = rnd() < 0.5, d = alongX ? 1 : W + 1;
-  if (!walk[k] || !walk[k + d] || Math.abs(level[k] - level[k + d]) !== 1) continue;
-  const x = X(k), y = Y(k);
-  if (climbsAt.some((p) => dist(p, [x, y]) < 46) || wayD[k] < 26 || inSpot(x, y, 24) || (wood && wood.e.pts.some((p, i) => i >= wood.a && i <= wood.b && dist(p, [x, y]) < 44))) continue; // (none in the old wood: its ground is one level)
-  // all the ground the ramp and its two ends need is open, on the right shelf, and nothing else happens there
-  const c = alongX ? W + 1 : 1; let ok = true;
-  for (let u = -9; u <= 10 && ok; u++) for (let v = -5; v <= 5 && ok; v++) { const o = k + u * d + v * c; if (!walk[o] || wet[o] || fields[o] || level[o] !== (u <= 0 ? level[k] : level[k + d]) && Math.abs(u - 0.5) > 5) ok = false; }
-  if (!ok) continue;
-  climbsAt.push([x, y]); flight({ alongX, s: 1, x: snap(x + (alongX ? 0 : 0)), y: snap(y), from: level[k], to: level[k + d] }, n++, 'a way up the bank');
-}
-for (let k = 0; k < N; k++) if (roadD[k] > 6 && !inSpot(X(k), Y(k), 4) && behindBank({ walk, level, fields, W }, k)) sided[k] = 3;
-for (let k = 0; k < N; k++) if (sided[k] === 3) walk[k] = 0;
-// what the party can't get to is not open ground: from the start, over level ground and the ramps
+/** Crags: at most so many, u apart, half their length (u), shelves high, and u over which the ground falls away behind for each of those. */
+const CRAG = { most: 14, apart: 62, half: [15, 40], high: [1.7, 3.3], back: 11 }, crags = [];
+/** Shelves crag `c` lifts the ground at (x, y); null outside it and the strip before its foot. */
+const cragAt = (c, x, y) => {
+  const dx = x - c.x, dy = y - c.y, along = dx * Math.cos(c.turn) + dy * Math.sin(c.turn), u = along / c.half;
+  if (Math.abs(u) > 1) return null;
+  const back = dx * Math.sin(c.turn) - dy * Math.cos(c.turn) - c.bow * (0.4 - u * u) - 1.6 * Math.sin(along * 0.23 + c.wave), ease = (t) => { const v = clamp(t, 0, 1); return v * v * (3 - 2 * v); };
+  if (back < -6 || back > c.back) return null;
+  return back < 0 ? 0 : c.high * ease((1 - Math.abs(u)) / 0.7) * (1 - ease((back - 3) / (c.back - 3)));
+};
 {
-  const seen = new Uint8Array(N), first = edges.find((e) => e.a === start) ?? edges.find((e) => e.b === start), at0 = id(...cell(...first.pts.at(first.a === start ? 4 : -5))), stack = [at0], ramp = new Uint8Array(N);
-  for (const f of flights) { const [[a, b], [c, d]] = f.head; for (let j = Math.floor(Math.min(b, d)) - 9; j <= Math.max(b, d) + 9; j++) for (let i = Math.floor(Math.min(a, c)) - 9; i <= Math.max(a, c) + 9; i++) if (i >= 0 && j >= 0 && i <= W && j <= H && kind[id(i, j)] === 'R') ramp[id(i, j)] = 1; }
+  const want = new Float32Array(N), wetD = away((k) => wet[k]);
+  for (let k = 0; k < N; k++) {
+    const x = X(k), y = Y(k), z = zAt(x, y), e = roadD[k] < 1e8 ? edges[roadE[k]] : null, t = clamp((roadD[k] - VERGE) / 24, 0, 1), near = inSpot(x, y, 7), g = clearings.find((c) => dist([c.x, c.y], [x, y]) < GLADE.r + 16);
+    let v = e ? e.lie[roadI[k]] * (1 - t) + z * t : z;
+    v += hillAt(x, y) * t * clamp((river[k] - 12) / 30, 0, 1);
+    if (river[k] < 34 && !still(k)) v += (riverAt[k] - v) * (1 - clamp((river[k] - 6) / 28, 0, 1)) * t;
+    const over = decks.some((d) => Math.abs(d.alongX ? x - d.x : y - d.y) <= d.half * 2 + 8 && Math.abs(d.alongX ? y - d.y : x - d.x) <= 16);
+    if (over || wet[k]) { v = level[k]; held[k] = 1; } else if (roadD[k] < 5) { v = e.lie[roadI[k]]; held[k] = 1; } else if (near) { v = near.level; held[k] = !e || roadD[k] > 24 || Math.abs(e.lie[roadI[k]] - v) < 0.05 ? 1 : 0; } else if (wetD[k] < 6 || !inner(k)) { v = level[k]; held[k] = 1; } else if (g) { const w = clamp((dist([g.x, g.y], [x, y]) - GLADE.r + 4) / 20, 0, 1), s = w * w * (3 - 2 * w); v = g.z * (1 - s) + v * s; }
+    want[k] = lie[k] = v;
+  }
+  for (let pass = 0; pass < EVEN; pass++) for (let q = 0; q < N; q++) { const k = pass % 2 ? N - 1 - q : q; if (!held[k]) lie[k] = want[k] * OWN + ((lie[k - 1] + lie[k + 1] + lie[k - W - 1] + lie[k + W + 1]) / 4) * (1 - OWN); }
+  // a few crags in the open country, to steer by and walk round: a rise whose side towards the camera has broken off. It runs out into slope at both ends
+  const roll = Terrain.mulberry(Terrain.hashSeed(`${seed}/crags`));
+  for (let q = 0; q < 6000 && crags.length < CRAG.most; q++) {
+    // (the big ones are tried first, then smaller ones where those find no room)
+    const big = Math.max(roll() * 0.4, 1 - q / 4500), high = CRAG.high[0] + big * (CRAG.high[1] - CRAG.high[0]);
+    const c = { x: x0 + roll() * W * G, y: y0 + roll() * H * G, turn: (roll() - 0.5) * 1.5, half: CRAG.half[0] + big * (CRAG.half[1] - CRAG.half[0]), high, back: high * CRAG.back, bow: 3 + roll() * 7, wave: roll() * 7 };
+    if (crags.some((o) => dist([o.x, o.y], [c.x, c.y]) < CRAG.apart)) continue;
+    const on = []; let ok = true;
+    const [i, j] = cell(c.x, c.y), R = Math.ceil((Math.hypot(c.half, c.back) + 2) / G);
+    if (i < R || j < R || i > W - R || j > H - R || !walk[id(i, j)]) continue;
+    for (let b = -R; b <= R && ok; b++) for (let a = -R; a <= R && ok; a++) { const k = id(i + a, j + b), up = cragAt(c, X(k), Y(k)); if (up === null) continue; if (up > 0.05) on.push([k, up]); if (!walk[k] || held[k] || roadD[k] < 9 || river[k] < 12 || clearings.some((g) => dist([g.x, g.y], [X(k), Y(k)]) < GLADE.r + 2)) ok = false; }
+    if (!ok) continue;
+    for (const [k, up] of on) lie[k] += up;
+    crags.push(c);
+  }
+  for (let k = 0; k < N; k++) lie[k] = Math.round(lie[k] * STEP * 100) / (STEP * 100);   // (to the centimetre, as the scene holds it)
+  for (let k = 0; k < N; k++) if (!wet[k]) level[k] = Math.round(lie[k]);
+}
+/** Does open ground run from this corner to the next without a cliff or water between? */
+const sloped = (a, b) => !wet[a] && !wet[b] && Math.abs(lie[a] - lie[b]) <= STEEP;
+const joined = (a, b) => level[a] === level[b] || sloped(a, b);
+/** Closed ground (hem.mjs): 3 behind a bank. */
+const sided = new Uint8Array(N);
+for (let k = 0; k < N; k++) if (roadD[k] > 6 && !inSpot(X(k), Y(k), 4) && behindBank({ walk, level, W }, k) && !sloped(k, k + W + 1)) sided[k] = 3;
+for (let k = 0; k < N; k++) if (sided[k] === 3) walk[k] = 0;
+// what the party can't get to is not open ground: from the start, over the slopes, but no cliff
+{
+  const seen = new Uint8Array(N), first = edges.find((e) => e.a === start) ?? edges.find((e) => e.b === start), at0 = id(...cell(...first.pts.at(first.a === start ? 4 : -5))), stack = [at0];
   for (const d of decks) d.on = true;
   seen[at0] = 1;
-  while (stack.length) { const k = stack.pop(); for (const o of [k - 1, k + 1, k - W - 1, k + W + 1]) if (!seen[o] && walk[o] && (level[o] === level[k] || (ramp[o] && ramp[k]))) { seen[o] = 1; stack.push(o); } }
+  while (stack.length) { const k = stack.pop(); for (const o of [k - 1, k + 1, k - W - 1, k + W + 1]) if (!seen[o] && walk[o] && joined(o, k)) { seen[o] = 1; stack.push(o); } }
   let lost = 0; for (let k = 0; k < N; k++) if (walk[k] && !seen[k]) { walk[k] = 0; lost++; if (roadD[k] < 3) throw new Error(`a road nobody can get to, at ${X(k)}, ${Y(k)}`); }
   console.log(`${lost * G * G} sq u out of reach`);
 }
@@ -414,8 +443,7 @@ for (let k = 0; k < N; k++) {
 }
 // (the old road's broken paving)
 if (wood) for (let k = 0; k < N; k++) if (roadD[k] < 3.7 && walk[k] && 'GR'.includes(kind[k]) && inWood(edges[roadE[k]], roadI[k])) kind[k] = 'S';
-const onRamp = (p) => ramps.some((r) => Math.abs(r.alongX ? p[0] - r.x : p[1] - r.y) < LEN / 2 + 4 && Math.abs(r.alongX ? p[1] - r.y : p[0] - r.x) < 9);
-for (const e of edges) for (let i = 1; i < e.pts.length; i++) { const a = id(...cell(...e.pts[i - 1])), b = id(...cell(...e.pts[i])); if (level[a] !== level[b] && !onRamp(e.pts[i - 1]) && !onRamp(e.pts[i])) throw new Error(`a step across a ${e.track ? 'track' : 'road'} at ${e.pts[i].map(Math.round)}`); if (!walk[b]) throw new Error(`no way along a road at ${e.pts[i].map(Math.round)}`); }
+for (const e of edges) for (let i = 1; i < e.pts.length; i++) { const a = id(...cell(...e.pts[i - 1])), b = id(...cell(...e.pts[i])); if (!joined(a, b)) throw new Error(`a step across a ${e.track ? 'track' : 'road'} at ${e.pts[i].map(Math.round)}`); if (!walk[b]) throw new Error(`no way along a road at ${e.pts[i].map(Math.round)}`); }
 
 const glyphOf = (k) => `${kind[k]}${level[k]}`, groundOf = (k) => `${'RC'.includes(kind[k]) ? 'G' : kind[k] === 'D' && masonry.has(k) ? 'M' : kind[k]}${level[k]}`;
 let crosses = 0;
@@ -428,20 +456,10 @@ for (let again = true, pass = 0; again && pass < 40; pass++) {
     const q = [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)];
     if (!only(q.map(glyphOf)) && !only(q.map(groundOf)) && !saddle(q.map(rank))) continue;
     const n = [0, 1, 2, 3].sort((a, b) => walk[q[a]] - walk[q[b]] || 'DSRCGBTFW'.indexOf(kind[q[b]]) - 'DSRCGBTFW'.indexOf(kind[q[a]]))[0], from = q[(n + 1 + 2 * (pass % 2)) % 4];
-    kind[q[n]] = kind[from]; level[q[n]] = level[from]; walk[q[n]] = walk[from]; if (masonry.has(from)) masonry.add(q[n]); else masonry.delete(q[n]); again = true; crosses++;
+    kind[q[n]] = kind[from]; if (level[q[n]] !== level[from]) lie[q[n]] = clamp(lie[q[n]], level[from] - 0.49, level[from] + 0.49); level[q[n]] = level[from]; wet[q[n]] = wet[from]; walk[q[n]] = walk[from]; if (masonry.has(from)) masonry.add(q[n]); else masonry.delete(q[n]); again = true; crosses++;
   }
 }
 if (crosses) throw new Error(`${crosses} corners where two grounds only touch`);
-// (a way up a bank whose two ends the ground's last changes have spoilt is none)
-for (let q = flights.length - 1; q >= ramps.length; q--) {
-  const [[a, b], [c, d]] = flights[q].head, upX = a === c, on = (u, v) => id(Math.round(upX ? a + u : (a + c) / 2 + v), Math.round(upX ? (b + d) / 2 + v : b + u)), t = level[on(-2, 0)] > level[on(2, 0)] ? -1 : 1;
-  const side = (from, to) => { const g = new Set(); for (let u = from; u <= to; u++) for (let v = -2; v <= 2; v++) g.add(groundOf(on(u, v))); return g.size === 1 && [...g][0][0] === 'G'; };
-  if (!side(...(t < 0 ? [-3, -1] : [1, 3])) || !side(...(t < 0 ? [1, 10] : [-10, -1]))) {
-    // (the ground closed for its sides is open again where there is open ground beside it)
-    for (let more = true; more;) { more = false; for (const k of strips.get(flights[q].id)) if (!walk[k] && [k - 1, k + 1, k - W - 1, k + W + 1].some((o) => walk[o] && level[o] === level[k])) { walk[k] = 1; kind[k] = 'G'; sided[k] = 0; more = true; } }
-    flights.splice(q, 1);
-  }
-}
 // ---- streams: none starts or stops in open country or runs uphill, and no two run side by side
 /** u from open ground within which that shows; u of a stream that may be missing (a ramp's foot, a ford); u of a stream by its spring, or beside the one it runs into, that are left alone. */
 const SHOWS = 18, DRY = 8, ENDS = 40;
@@ -478,7 +496,9 @@ for (const e of edges) (e.track ? tracks : ways).push(...e.pts);
 const nearest = (g, x, y) => { let d = 32; for (const p of g.near(x, y, 32)) d = Math.min(d, dist(p, [x, y])); return d; };
 const roadNear = (x, y) => nearest(ways, x, y), trackNear = (x, y) => nearest(tracks, x, y);
 const clear = (x, y, r) => { for (const t of taken.near(x, y, r + 9)) if (dist(t, [x, y]) <= t[2] + r) return false; return true; };
-const even = (x, y, r, same = false) => { const g = new Set(), steps = Math.ceil((2 * r) / G); for (let p = 0; p <= steps; p++) for (let q = 0; q <= steps; q++) { const k = id(...cell(x + (2 * p / steps - 1) * r, y + (2 * q / steps - 1) * r)); g.add(walk[k] ? (same ? groundOf(k) : level[k]) : 'no'); } return g.size === 1 && !g.has('no'); };
+/** Shelves the ground under a thing may fall from side to side. */
+const TILT = 0.45;
+const even = (x, y, r, same = false, tilt = TILT) => { let low = 99, high = -99; const g = new Set(), steps = Math.ceil((2 * r) / G); for (let p = 0; p <= steps; p++) for (let q = 0; q <= steps; q++) { const k = id(...cell(x + (2 * p / steps - 1) * r, y + (2 * q / steps - 1) * r)); low = Math.min(low, lie[k]); high = Math.max(high, lie[k]); g.add(walk[k] ? (same ? groundOf(k).replace(/-?\d+$/, '') : '') : 'no'); } return g.size === 1 && !g.has('no') && high - low < tilt; };
 let n = 0;
 /** u from the middle of a long thing to its sides, and to its front and back (it stands on the middle of its plan). */
 const HALF = { 'barge-hall': [3.8, 1.8] };
@@ -496,7 +516,6 @@ function put(piece, x, y, r, { turn = 'S', keep = 3.6, level: flat = clamp(r + 1
   objects.push({ id: `${piece.split('.')[1]}-${n++}`, ...what, at: at(x, y), ...(typeof turn === 'number' ? { turn: Math.round(ground && !house ? turn + 180 : turn) % 360 } : { front: turn }), ...more });
   return true;
 }
-flights.forEach((f) => { const [[a, b], [c, d]] = f.head, x = x0 + ((a + c) / 2) * G, y = y0 + ((b + d) / 2) * G; for (let q = -LEN - 6; q <= LEN + 6; q += 4) taken.push(a === c ? [x + q, y, 9] : [x, y + q, 9]); });
 const mark = (mid, x, y, r = 0) => { if (r) taken.push([x, y, r]); objects.push({ id: mid, kind: 'marker', at: at(x, y) }); };
 const facing = (a) => 'ESWN'[((Math.round(a / (Math.PI / 2)) % 4) + 4) % 4], ring = (s, a, r) => [s.x + Math.cos(a) * r, s.y + Math.sin(a) * r];
 const beside = (s, d, o) => { const on = s.e.pts, i = clamp(s.i + Math.round(d / 2), 0, on.length - 1), [ux, uy] = dir(i, on), k = Math.sign(ux * s.ux + uy * s.uy) || 1, m = s.nx * uy - s.ny * ux > 0 ? 1 : -1; return [on[i][0] + uy * m * o * k * k, on[i][1] - ux * m * o]; };
@@ -530,7 +549,7 @@ for (const s of spots) {
 }
 // `way-<n>`: points 34 u apart along every road, by how far they are from the start; the woodcutters' help and the ambush's wait at some by their numbers
 {
-  const pts = edges.filter((e) => !e.track).flatMap((e) => e.pts.map((p, i) => ({ p, e, i, far: e.a.far + i * 2 })).filter((q) => q.i % 17 === 8)).sort((a, b) => a.far - b.far);
+  const pts = edges.filter((e) => !e.track).flatMap((e) => e.pts.map((p, i) => ({ p, e, i, far: e.a.far + i * 2 })).filter((q) => q.i % 17 === 8 && !spots.some((s) => dist([s.x, s.y], q.p) < 5))).sort((a, b) => a.far - b.far);
   const give = (s, by) => by.forEach(([num, d]) => { if (!s || !pts[num]) return; const i = clamp(s.i + Math.round(d / 2), 2, s.e.pts.length - 3), to = pts.findIndex((q) => q.e === s.e && Math.abs(q.i - i) <= 9); const p = { p: s.e.pts[i], e: s.e, i, far: pts[num].far }; if (to >= 0 && to !== num) pts[to] = pts[num]; pts[num] = p; });
   give(spot.cutters, [[6, 44], [7, 60]]); give(spot.ambush, [[12, 46], [13, 60], [14, 76]]);
   pts.forEach((q, k) => mark(`way-${k}`, ...q.p));
@@ -541,10 +560,10 @@ for (const [what, of] of [['road', edges.filter((e) => !e.track)], ['lane', edge
 
 const worn = [], trodden = (pts, w, what = 'trodden ground') => worn.push([pts, w, what]);
 // ---- off the roads: a clearing's worth of something to find in every part of the open country
-const GLADE = { r: 12.5, most: 14, apart: 90 }, glades = [];
-for (let q = 0; q < 20000 && glades.length < GLADE.most; q++) {
-  const k = Math.floor(rnd() * N), x = X(k), y = Y(k);
-  if (!walk[k] || wayD[k] < 27 || inSpot(x, y, GLADE.r + 8) || glades.some((g) => dist([g.x, g.y], [x, y]) < GLADE.apart) || !even(x, y, GLADE.r) || !clear(x, y, GLADE.r)) continue;
+const glades = [];
+for (const { x, y } of clearings) {
+  const k = id(...cell(x, y));
+  if (glades.length === GLADE.most || !even(x, y, GLADE.r, false, 1.1) || !clear(x, y, GLADE.r)) continue;
   const e = edges[roadE[k]], on = roadD[k] < 1e8 ? e.pts[roadI[k]] : null, d = on ? dist(on, [x, y]) : 0;
   glades.push({ id: 'glade', r: GLADE.r, level: level[k], x, y, on: on ?? [x, y + 20], nx: on ? (x - on[0]) / d : 0, ny: on ? (y - on[1]) / d : -1 });
 }
@@ -577,8 +596,7 @@ for (const t of L.trees) { const [x, y] = t; if (x < x0 + 8 || y < y0 + 8 || x >
 const HOMES = new Set(['town', ...hubs.map((s) => s.id)]);
 strewFinds({ fight: (x, y) => spots.some((s) => !HOMES.has(s.id) && !village.has(s.id) && dist([s.x, s.y], [x, y]) < Math.min(s.r * 0.7, 14)), objects, seed, G, x0, y0, W, H, near: taken.near, take: taken.push, even, hides: (x, y) => hides(x, y) || amongOld(x, y), kindAt, wet: (x, y) => kindAt(x, y) === 'W', roadNear, trackNear, roads: edges.filter((e) => !e.track).map((e) => e.pts), halfOf, plan, land: dressed?.name });
 for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the wood', terrace: t.id, pieces: ['setpiece.tree-pine', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-birch'], spacing: 6, margin: 1.4, seed: 5 });
-objects.push(...flights);
-console.log(`${brush({ walk, kind, level, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed }, objects)} pieces of brush where the open ground ends`);
+console.log(`${brush({ walk, kind, level, joined, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed }, objects)} pieces of brush where the open ground ends`);
 {
   const line = (lid, pts, w, what) => objects.push({ id: lid, kind: 'wear', name: what, w, pts: pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => at(...p)) });
   edges.forEach((e, q) => { for (let i = 0, k = 0; i < Math.max(1, e.pts.length - 8); i += 60, k++) { const part = e.pts.slice(i, i + 68 < e.pts.length ? i + 62 : e.pts.length); if (e.track) { line(`track-${q}-${k}`, part, 1.9, 'the track'); continue; } 
@@ -592,13 +610,19 @@ console.log(`${brush({ walk, kind, level, sided, W, G, X, Y, high: (k) => +(leve
 if (dressed) objects.splice(0, objects.length, ...dressLand(dressed, objects, seed, ([i, j], r) => { const p = [x0 + i * G, y0 + j * G]; return even(...p, r, true) && roadNear(...p) > r + 2.5 && trackNear(...p) > r + 1; }));
 // (its snow lies deepest round the crossing that stands highest)
 const top = nodes.reduce((a, b) => (level[id(...cell(b.x, b.y))] > level[id(...cell(a.x, a.y))] ? b : a));
-const scene = { schema: 1, name, G, ...(dressed ? { land: dressed.name, ...(dressed.gate ? { landTop: at(top.x, top.y) } : {}) } : {}), notes: `Generated by tools/wilds/region-scene.mjs from land "${seed}". Change the script, not this file. Sim x, y = the scene's u less (${(W * G) / 2}, ${(H * G) / 2}).`, terraces, corners, objects };
+/** The lie of the land for the compiler and the game (tools/kit/slopes.py, world/slopes.ts): hundredths of a metre at every corner, 16 bits each, and a bit for every corner under water. */
+function slopes() {
+  const h = Buffer.alloc(N * 2), water = Buffer.alloc(Math.ceil(N / 8));
+  for (let k = 0; k < N; k++) { h.writeInt16LE(Math.round((wet[k] ? level[k] : lie[k]) * STEP * 100), k * 2); if (wet[k]) water[k >> 3] |= 1 << (k & 7); }
+  return { step: STEP, steep: STEEP * STEP, h: h.toString('base64'), water: water.toString('base64') };
+}
+const scene = { schema: 1, name, G, ...(dressed ? { land: dressed.name, ...(dressed.gate ? { landTop: at(top.x, top.y) } : {}) } : {}), notes: `Generated by tools/wilds/region-scene.mjs from land "${seed}". Change the script, not this file. Sim x, y = the scene's u less (${(W * G) / 2}, ${(H * G) / 2}).`, terraces, corners, slopes: slopes(), objects };
 const line = (v) => (Array.isArray(v) ? `[${v.map(line).join(', ')}]` : v && typeof v === 'object' ? `{${Object.entries(v).filter(([, x]) => x !== undefined).map(([k, x]) => `${JSON.stringify(k)}: ${line(x)}`).join(', ')}}` : JSON.stringify(v));
 const lists = Object.entries({ terraces, corners, objects }), settings = Object.entries(scene).filter(([k]) => !['terraces', 'corners', 'objects'].includes(k));
 const out = ['{', ...settings.map(([k, v]) => `  ${JSON.stringify(k)}: ${line(v)},`), ...lists.flatMap(([k, rows], i) => [`  "${k}": [`, ...rows.map((v, q) => `    ${line(v)}${q < rows.length - 1 ? ',' : ''}`), i < lists.length - 1 ? '  ],' : '  ]']), '}', ''];
 fs.writeFileSync(path.join(HERE, '..', 'kit', 'scenes', `${name}.scene.json`), out.join('\n'));
 
 const open = walk.reduce((a, b) => a + b, 0);
-console.log(`${name}: land "${seed}", ${W * G} x ${H * G} u, ${Math.round(edges.reduce((s, e) => s + e.pts.length * 2, 0))} u of ways, ${piece.places.length} places, ${ramps.length} ramps and ${flights.length - ramps.length} off the roads, ${decks.length} bridges, ${Math.round((open / N) * 100)}% open ground, ${terraces.length} grounds, ${objects.length} objects (${trees} lone trees${wood ? `, ${(wood.b - wood.a) * 2} u of old wood at ${wood.e.pts[(wood.a + wood.b) >> 1].map((v, q) => Math.round(v - (q ? y0 + H * G / 2 : x0 + W * G / 2)))} with ${oldTrees} old trees and ${woodFind || 'nothing to find'}` : ''}${say})`);
+console.log(`${name}: land "${seed}", ${W * G} x ${H * G} u, ${Math.round(edges.reduce((s, e) => s + e.pts.length * 2, 0))} u of ways, ${piece.places.length} places, ${ramps.length} climbs, ${crags.length} crags, ${decks.length} bridges, ${Math.round((open / N) * 100)}% open ground, ${terraces.length} grounds, ${objects.length} objects (${trees} lone trees${wood ? `, ${(wood.b - wood.a) * 2} u of old wood at ${wood.e.pts[(wood.a + wood.b) >> 1].map((v, q) => Math.round(v - (q ? y0 + H * G / 2 : x0 + W * G / 2)))} with ${oldTrees} old trees and ${woodFind || 'nothing to find'}` : ''}${say})`);
 console.log(spots.map((s) => `${s.id} at ${Math.round(s.x - x0 - W * G / 2)}, ${Math.round(s.y - y0 - H * G / 2)}`).join('; '));
-if (process.env.MAP) fs.writeFileSync(process.env.MAP, JSON.stringify({ W, H, kind: kind.join(''), level: [...level], spots: spots.map((s) => [s.id, ...at(s.x, s.y), s.r]), glades: glades.map((g) => at(g.x, g.y)), flights: flights.map((f) => f.head) }));
+if (process.env.MAP) fs.writeFileSync(process.env.MAP, JSON.stringify({ W, H, kind: kind.join(''), level: [...level], spots: spots.map((s) => [s.id, ...at(s.x, s.y), s.r]), glades: glades.map((g) => at(g.x, g.y)), crags: crags.map((c) => [c.x, c.y]) }));

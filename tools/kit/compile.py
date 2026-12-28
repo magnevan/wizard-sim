@@ -21,6 +21,7 @@ Output (x, y and lengths in u, heights in metres): {G, size, floors, instances, 
 The greybox page (game/.../lab/kit3d.ts) and the map editor (game/.../editor/) draw it. Scene format: tools/kit/README.md.
 """
 import collections, itertools, json, math, os, random, re, runpy, sys
+import shapely.prepared
 from shapely.geometry import Polygon, Point, LineString, box
 from shapely.ops import unary_union
 
@@ -28,6 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fences import fences  # noqa: E402  (walls and fences drawn as runs: fences.py)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+from slopes import Slopes  # noqa: E402
 KIT = json.load(open(os.path.join(HERE, 'kit.json'), encoding='utf-8'))
 import stone_styles  # noqa: E402
 # stone ground laid stone by stone (tess_layout.py LAID), and stone ground drawn as one flat colour (kit-render.ts FLOOR):
@@ -1131,7 +1133,7 @@ def glyphs(objs, floor_u, T, G, nx, ny, placed, err, label):
 
 
 def compile_scene(sc):
-    G = sc['G']; rows = sc['corners']; own_land = sc.get('land'); own_top = sc.get('landTop')
+    G = sc['G']; rows = sc['corners']; own_land = sc.get('land'); own_top = sc.get('landTop'); own_slopes = sc.get('slopes')
     T = {t['glyph']: t for t in sc['terraces']}
     # an `unlit` paving lights itself by hand: no dressing rule stands a lamp within 10 u of it
     unlit = [(i, j) for j, row in enumerate(rows) for i, g in enumerate(row) if T.get(g, {}).get('unlit')]
@@ -1150,6 +1152,7 @@ def compile_scene(sc):
         errs = [f['msg'] for f in findings if f['severity'] == 'error']; warns = [f['msg'] for f in findings if f['severity'] != 'error']
         base = dict(G=G, size=[(len(rows[0]) - 1) * G, (len(rows) - 1) * G] if rows else [0, 0], floors=[], instances=[], pieces={})
         if own_top: base['landTop'] = [round(v * G, 2) for v in own_top]
+        if own_slopes: base['slopes'] = own_slopes   # the ground's true height over its shelves (slopes.py, client world/slopes.ts)
         if own_land: base['land'] = own_land   # the kind of land, for its ground (client world/land-look.ts)
         return dict(base, **kw, findings=findings, errors=errs, warnings=warns)
 
@@ -1237,6 +1240,15 @@ def compile_scene(sc):
         fx, fy = ax + dx * length, ay + dy * length
         flat(fx + dx * 0.5, fy + dy * 0.5, bx + dx * (length + 1.5), by + dy * (length + 1.5), bot_g, 'bottom landing')
         flights.append(dict(f, name=label(f), top=top_g, bottom=bot_g, a=(ax, ay), b=(bx, by), dx=dx, dy=dy, length=length, n=n, top_h=top, bot_h=bot))
+
+    # (slopes.py: where a generated land's shelves are joined by a slope)
+    lie = Slopes(own_slopes, nx + 1, ny + 1) if own_slopes else None
+
+    _grown = {}
+    def grown(u):
+        """A floor and a hair round it, to ask what stands on it (made once for each: a generated land has dozens of floors and thousands of plants)."""
+        if id(u) not in _grown: _grown[id(u)] = (u, shapely.prepared.prep(u.buffer(1e-6)))
+        return _grown[id(u)][1]
 
     # ---- curves: a terrace bulging past its grid edge along a circle ----
     sweeps = []
@@ -1659,7 +1671,8 @@ def compile_scene(sc):
         groups, out = {}, []
         for s in allsegs:
             up, lg = T[s[2]], lowt(s); lo = T.get(lg, {})
-            if s[4] != 'open' or up.get('mat') == 'water' or not lo or lo.get('mat') == 'roof' or up['h'] - lo['h'] < (CUT_MIN if lo.get('worked') else CLIFF_MIN): continue
+            if s[4] != 'open' or up.get('mat') == 'water' or not lo or lo.get('mat') == 'roof' or up['h'] - lo['h'] < (CUT_MIN if lo.get('worked') else lie.step - 0.1 if lie and lo.get('mat') != 'water' else CLIFF_MIN): continue   # (where shelves run into one another, an edge that is left is a cliff, however low)
+            if lie and lie.joined((s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2, up['h'], lo['h']): continue
             groups.setdefault((s[2], lg), []).append(s)
         for (ter, lg), ss in groups.items():
             start = {k4(s[0]): s for s in ss}; ends = {k4(s[1]) for s in ss}; used = set()
@@ -1770,16 +1783,20 @@ def compile_scene(sc):
         if pc.get('class') == 'decal':
             # a decal is a picture laid over whatever lies under its footprint, steps and all (the plaza's channels run up
             # its ring of steps); it needs no flat ground, only walkable ground under its centre, whose height it carries
-            under = [ch for ch, u in floor_u.items() if u.buffer(1e-6).contains(Point(v['at'])) and T[ch].get('walk', True)]
+            under = [ch for ch, u in floor_u.items() if grown(u).contains(Point(v['at'])) and T[ch].get('walk', True)]
             if not under: err('vignette-ground', f"{v['piece']} at {v['at']}: no walkable ground under its centre", v['at'], [v['id']]); continue
             inst.append(dict(p=v['piece'], x=v['at'][0] * G, y=v['at'][1] * G, h=T[under[0]]['h'], rot=math.atan2(dy, dx), src=v['id'], **scaled))
             continue
-        on = [ch for ch, u in floor_u.items() if u.buffer(1e-6).contains(box)]
+        on = [ch for ch, u in floor_u.items() if grown(u).contains(box)]
         if not on and v['kind'] == 'setpiece':     # a set piece's plinth takes up a kerb: ground within 0.35 m will do
             under = [ch for ch, u in floor_u.items() if u.intersection(box).area > 1e-6]
             hs = [T[ch]['h'] for ch in under]
             if under and max(hs) - min(hs) <= 0.35 and abs(unary_union([floor_u[c] for c in under]).intersection(box).area - box.area) < 1e-3:
                 on = [max(under, key=lambda c: T[c]['h'])]
+        if not on and lie and lie.whole(*box.bounds):     # on a slope over several shelves: it carries the height of the one under its centre, and is drawn as high as the ground lies there
+            under = [ch for ch, u in floor_u.items() if u.intersects(box)]
+            if abs(unary_union([floor_u[c] for c in under]).intersection(box).area - box.area) < 1e-3:
+                on = [c for c in under if grown(floor_u[c]).contains(Point(v['at']))][:1]
         if not on:
             err('vignette-ground', f"{v['piece']} at {v['at']}: not wholly on one flat terrace" + (' (or ground within 0.35 m)' if v['kind'] == 'setpiece' else ''),
                 v['at'], [v['id']]); continue
@@ -2041,7 +2058,7 @@ def compile_scene(sc):
                             # (low planting, walked through: only the point need be on walkable ground at the foot, clear of set pieces)
                             g_ = [u for c_, u in floor_u.items() if abs(T[c_]['h'] - s[3]) < 1e-6 and T[c_].get('walk', True)]
                             pt_ = Point(px, py)
-                            if ok_at(px, py) and any(u.buffer(1e-6).contains(pt_) for u in g_) and not any(z.contains(pt_) for z in solid):
+                            if ok_at(px, py) and any(grown(u).contains(pt_) for u in g_) and not any(z.contains(pt_) for z in solid):
                                 put(rule['put'], px, py, s[3], rng.uniform(0, 2 * math.pi))
                                 inst[-1]['scale'] = round(inst[-1].get('scale', 1.0) * rule.get('scale', 1.0), 3)
                         t += step * rng.uniform(0.7, 1.3)
@@ -2116,7 +2133,7 @@ def compile_scene(sc):
                                 px, py = fx + nx_ * out, fy + ny_ * out
                                 foot = Polygon([(px + ux * a + nx_ * b, py + uy * a + ny_ * b) for a, b in ((-hw, -hd), (hw, -hd), (hw, hd), (-hw, hd))])
                                 bx_, by_ = px + nx_ * (hd + clear), py + ny_ * (hd + clear)
-                                room_ = any(abs(T[c_]['h'] - h0) < 1e-6 and u.buffer(1e-6).contains(Point(bx_, by_)) for c_, u in floor_u.items())
+                                room_ = any(abs(T[c_]['h'] - h0) < 1e-6 and grown(u).contains(Point(bx_, by_)) for c_, u in floor_u.items())
                                 if (room_ and ok_at(px, py) and fits(pc_, px, py, h0) and not any(z.intersects(foot) for z in keep_out)
                                         and not any(z.intersects(foot) for z in fl_zones) and not any(z.intersects(foot) for z in laid)):
                                     v_ = vary(pc_, rng)
@@ -2150,7 +2167,7 @@ def compile_scene(sc):
                 for o in kind('marker'):
                     if o.get('tag') != rule['lanes'] or not o.get('at') or not ok_at(*o['at']): continue    # (only the dress object's terrace/area)
                     rng = local(str(o.get('id')))
-                    a = Point(o['at']); base_h = sorted(T[c_]['h'] for c_, u in floor_u.items() if u.buffer(1e-6).contains(a))
+                    a = Point(o['at']); base_h = sorted(T[c_]['h'] for c_, u in floor_u.items() if grown(u).contains(a))
                     if not base_h: continue
                     higher = [u for c_, u in floor_u.items() if T[c_]['h'] > base_h[0] + 0.5]
                     if not higher: continue
@@ -2257,7 +2274,7 @@ def compile_scene(sc):
                         n0 = len(inst)
                         for ex, ey, sg in ((ax, ay, -1), (bx, by, 1)):
                             px, py = ex + ux * sg * o_ + dx_ * along_, ey + uy * sg * o_ + dy_ * along_
-                            paved = any(abs(T[c_]['h'] - h) < 1e-6 and T[c_]['mat'] not in LAWN_MATS and T[c_]['mat'] != 'water' and u_.buffer(1e-6).contains(Point(px, py))
+                            paved = any(abs(T[c_]['h'] - h) < 1e-6 and T[c_]['mat'] not in LAWN_MATS and T[c_]['mat'] != 'water' and grown(u_).contains(Point(px, py))
                                         for c_, u_ in floor_u.items())     # (a street lamp stands on paving: off-path)
                             # (clear of what already stands there: the flight's planters, another flight's lamps)
                             near = any(not b.get('up') and 'x2' not in b and abs(b.get('h', 0) - h) < 0.3 and str(b['p']).startswith(('dress.', 'vignette.'))
@@ -2454,7 +2471,7 @@ def compile_scene(sc):
     nodes = {c for c in walk if floors[c]}
     links = {c: set() for c in nodes}
     for s in allsegs:
-        if s[4] in ('kerb', 'steps'):
+        if s[4] in ('kerb', 'steps') or (lie and s[4] == 'open' and lie.joined((s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2, T[s[2]]['h'], s[3])):
             low = [c for c in nodes if abs(T[c]['h'] - s[3]) < 1e-6]
             for c in low:
                 if s[2] in links: links[s[2]].add(c); links[c].add(s[2])

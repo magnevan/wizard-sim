@@ -7,6 +7,7 @@
  * in one 2D texture, height picking the layer. One pass is then one draw.
  */
 import * as THREE from 'three';
+import { leaned } from './lean';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { optNum } from '../../dev-options';
 import type { SprayIn } from './from-sim';
@@ -488,11 +489,12 @@ void main() {
 }`;
 
 const SPARK_VERT = /* glsl */ `
-uniform sampler2D tSpark; uniform vec3 uOrg; uniform float uPx, uKind; in float aId; out float vLife, vTurn; out vec2 vDir;
+uniform sampler2D tSpark; uniform vec4 uLean; uniform vec3 uOrg; uniform float uPx, uKind; in float aId; out float vLife, vTurn; out vec2 vDir;
 void main() {
   ivec2 c = ivec2(int(aId) % ${SPARKS}, int(aId) / ${SPARKS}); vec4 s = texelFetch(tSpark, c, 0);
   vLife = s.w;
-  vec4 mv = viewMatrix * vec4(s.xyz + uOrg, 1.0);
+  vec3 w = s.xyz + uOrg; w.y += dot(uLean.xy, w.xz - uLean.zw);
+  vec4 mv = viewMatrix * vec4(w, 1.0);
   gl_Position = s.w > 0.0 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
   vTurn = aId; gl_PointSize = max(1.5, uPx * (uKind > 0.5 && uKind < 1.5 ? 0.16 + 0.16 * fract(aId * 0.37) : uKind > 3.5 ? 0.11 : 0.06) * (0.5 + 0.5 * s.w) / -mv.z);
 }`;
@@ -561,7 +563,7 @@ export class FluidFlame {
   private own = { wind: target(WIND), press: target(WIND, THREE.NearestFilter), heat: target(HEAT) };
   private spark = [0, 1].map(() => new THREE.WebGLRenderTarget(SPARKS, SPARKS, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }));
   private S = {
-    uOrg: { value: new THREE.Vector3() }, uNoz: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) }, uFall: { value: 0 },
+    uLean: { value: new THREE.Vector4() }, uOrg: { value: new THREE.Vector3() }, uNoz: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) }, uFall: { value: 0 },
     uTime: { value: 0 }, uDt: { value: 1 / 60 }, uOn: { value: 0 }, uReach: { value: 7 }, uWall: { value: 99 }, uHalf: { value: 0.3 }, uFloor: { value: 0 }, uSpeed: { value: 14 },
     uBody: { value: Array.from({ length: BODIES }, () => new THREE.Vector4()) }, uSeed: { value: 7 },
     uLine: { value: 0 }, uShift: { value: new THREE.Vector3() }, uSwirl: { value: 0 }, uLift: { value: 0 }, uSwell: { value: 0 }, uLife: { value: 1 }, uMoved: { value: new THREE.Vector3() }, uBack: { value: -1 }, uTick: { value: 0 }, uFeed: { value: 2 }, uSmoke: { value: 0.5 }, uRough: { value: 0.5 }, uHot: { value: 0.5 }, uTwist: { value: 0 }, uCell: { value: CELL }, uBl: { value: new THREE.Vector4() }, uBlA: { value: new THREE.Vector4() }, uJet: { value: 1 }, uKind: { value: 0 }, uLiftS: { value: 4.5 }, uBurn: { value: new Float32Array(BODIES) }, uGround: { value: 0 }, uCast: { value: 0 },
@@ -622,7 +624,7 @@ export class FluidFlame {
       const keep = r.getRenderTarget(), auto = r.autoClear, col = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(), W = keep?.width ?? r.domElement.width, H = keep?.height ?? r.domElement.height;
       this.pic.setSize(Math.max(1, Math.round(W * LOOK.res)), Math.max(1, Math.round(H * LOOK.res)));
       const res = FX_U.uRes.value, was = res.clone(); res.set(this.pic.width, this.pic.height);
-      r.setRenderTarget(this.pic); r.setClearColor(0, 0); r.autoClear = false; r.clear(true, false, false); r.render(this.small, cam);
+      r.setRenderTarget(this.pic); r.setClearColor(0, 0); r.autoClear = false; r.clear(true, false, false); r.render(this.small, leaned(cam, this.S.uLean.value));
       res.copy(was); r.setRenderTarget(keep); r.setClearColor(col, a); r.autoClear = auto;
     };
     this.water = new WaterDrops(this.S, `${GRID}${HASH}${NOISE}${SCENE}`, COARSE ? 52 : 72, () => LOOK.wet);
@@ -809,6 +811,9 @@ export class FluidFlame {
     D.uLoC.value.copy(lo); D.uHiC.value.copy(hi); D.uBoxC.value.copy(lo).add(hi).multiplyScalar(0.5); D.uBoxH.value.copy(hi).sub(lo).multiplyScalar(0.5);
     D.uCut.value = LOOK.cut; D.uInk.value = LOOK.ink; D.uDetail.value = LOOK.detail; D.uThick.value = LOOK.thick * (kind === 'steam' ? 0.75 : kind === 'frost' ? 1.1 : 1) * (kind === 'fire' ? 1 : (S.uJet.value ? 1 : S.uLine.value ? 1.2 : 0.6) * (0.45 + 0.55 * this.haze)) * (this.plain && kind !== 'fire' ? 2.6 : 1); D.uPlain.value = this.plain && kind === 'frost' ? 1 : 0; D.uStep.value = LOOK.step; D.uTint.value = LOOK.tint; D.uPx.value = r.domElement.height * 2;
   }
+
+  /** The hillside it lies on: u up for each u along x and z, and where it is level (lean.ts). */
+  get lean(): THREE.Vector4 { return this.S.uLean.value; }
 
   /** How much of its smoke it makes, and how thick its mist lies (1: all of it). */
   haze = 1;

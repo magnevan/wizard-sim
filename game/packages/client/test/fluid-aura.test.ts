@@ -53,7 +53,7 @@ it('of many auras two move their air each frame, in turns, and none loses time; 
     for (let i = 0; i < n; i++) {
       const c = f.cast(i, 'fire', 'aura');
       c.aura = at(i * 3);
-      c.flame = { group: new THREE.Group(), busy: true, step: (_: unknown, dt: number) => { time[i] += dt; now++; } };
+      c.flame = { group: new THREE.Group(), lean: new THREE.Vector4(), busy: true, step: (_: unknown, dt: number) => { time[i] += dt; now++; } };
     }
     for (let k = 0; k < 40; k++) { f.dt = 1 / 60; now = 0; f.step(blind); most = Math.max(most, now); }
     return { most, time };

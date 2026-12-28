@@ -61,4 +61,7 @@ A score is **refused** when any settled world differs from the match, and a spee
 | How a correction looks | It counts how far bodies move, not how the glide looks, nor missiles, walls and effects | Unknown | `scripts/net-smooth.mjs` for the drawing, or more counts |
 | How the controls feel | Rounding a hand's input shows only as better numbers | None: a cost | A person playing |
 | Rejoining and being dropped | That is netplay.ts, above the session; `dropout` stays under the 2.5 s that drops a player | Unknown | Playing whole pages (`scripts/net-e2e.mjs`) |
+| Showing a friend's hits only once they are certain | It counts hits shown and taken back, not how late a hit shows | About 80 % fewer hits taken back over 200 ms, but every one of a friend's hits shows about 0.1 s late, 0.2 to 0.3 s on the worst line | A count of how late hits show; and Magne's choice, as it changes how a fight looks |
+| Quiet stretches, where play goes on without a silent friend | The recordings' own builds are older than the rule, and the scorer doesn't turn it on | Unknown | Recordings from newer builds |
+| Old packets that a line re-sends | The pretend lines only lose them | Small | A line that hands them over late |
 | Data sent | Counted (`sent` in `--json`) but not judged | Small | A real line that is nearly full |

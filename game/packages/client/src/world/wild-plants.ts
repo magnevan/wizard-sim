@@ -135,10 +135,18 @@ function leeSpots(feet: readonly Stood[], to: { roots: number[]; fans: number[] 
   }
 }
 
-/** The scene's wild plants (`feet`: what is stood up there, kit-rocks.ts PACKED), or null where there are none: on level ground only a settled land has them. */
-export function wildPlants(feet: readonly Stood[] = []): THREE.Group | null {
+/** The same plants at a cliff's foot (x, y in u, the ground's height in m). */
+function footSpots(at: readonly number[][], to: { roots: number[]; fans: number[] }): void {
+  for (const [x, y, low] of at) {
+    const k = hash(x, y), h = LEE.h[0] + (LEE.h[1] - LEE.h[0]) * k, c = LEE.cells[Math.floor(hash(y, x) * LEE.cells.length)];
+    to.roots.push(x, low / 0.6, y); to.fans.push(h * 1.05, h, k < 0.5 ? c : -c - 1);
+  }
+}
+
+/** The scene's wild plants (`feet`: what is stood up there, kit-rocks.ts PACKED; `under`: spots at its cliffs' feet, footSpots), or null where there are none: on level ground only a settled land has them. */
+export function wildPlants(feet: readonly Stood[] = [], under: readonly number[][] = []): THREE.Group | null {
   if (!url || !optOn('wildplants') || !settledLand() || landName() === 'pass') return null;   // (the pass is too high and dry for these)
-  const spots = wildPlantSpots(); leeSpots(feet, spots);
+  const spots = wildPlantSpots(); leeSpots(feet, spots); footSpots(under, spots);
   const { roots, fans } = spots, n = roots.length / 3;
   if (!n) return null;
   const tiles = new Map<string, number[]>();

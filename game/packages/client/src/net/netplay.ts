@@ -70,7 +70,7 @@ const ROLLBACK_FAR = 320;
 const TAIL = 240;
 /** u: a place further off than this doesn't fit an input's aim. */
 const PLACE_REACH = 1000;
-/** How often each peer sends (the room allows about 40 messages a second per sender; pings share it). */
+/** How often each peer sends when nothing in its input changed; a change goes out at once, but in the room, which allows about 40 messages a second per sender (pings share it). */
 const FLUSH_MS = 33;
 const PING_MS = 1000;
 /** A seat we hear nothing from for this long is dropped. */
@@ -925,14 +925,14 @@ export class NetPlay {
   /** Just back: where our wizard will stand if the match agrees. The view waits there, so it needn't slide over from where they were left. */
   get returnsTo(): { x: number; y: number } | null { return this.place && this.world.clock[0] <= this.seatFrom ? this.place : null; }
 
-  /** Send the others our inputs, at most ~30 times a second. */
+  /** Send the others our inputs: at once when they changed, else ~30 times a second. why: code/2026-12-28-a-changed-input-goes-out-at-once */
   flush(now: number): void {
-    if (!this.session || this.heldNow || now - this.lastFlush < FLUSH_MS) return;
+    if (!this.session || this.heldNow || (now - this.lastFlush < FLUSH_MS && !(this.session.news && this.bus.kind !== 'room'))) return;
     this.session.flush(); this.lastFlush = now;
   }
 
   /**
-   * Call every frame while playing: read packets, send ours ~30 times a second, ping once a second. A loop that samples
+   * Call every frame while playing: read packets, send ours (flush), ping once a second. A loop that samples
    * this frame's inputs after it passes `send` false and calls flush() once they're in: on a slow page a frame is a long wait.
    */
   pump(now: number, send = true): void {

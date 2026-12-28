@@ -175,7 +175,7 @@ class Page {
     }
     for (let k = Math.min(6, Math.ceil((s.lag - 2) * Math.min(1, dt / CATCH_UP_S))); k > 0 && w.clock[0] < end; k--) if (!tick()) break;
     if (w.clock[0] >= end) s.advance(0);
-    if (now - this.flushed >= FLUSH_MS) { s.flush(); this.flushed = now; }
+    if (s.news || now - this.flushed >= FLUSH_MS) { s.flush(); this.flushed = now; }
     if (!this.timed && this.scored) this.deaths(on);
     if (!on) return;
     c.ticks += Math.min(w.clock[0], st.to) - was;

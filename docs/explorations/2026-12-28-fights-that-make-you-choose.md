@@ -8,6 +8,7 @@ The user: "I'm trying to think about how we can make more interesting balanced e
 - **The best plan does change with the fight,** but one idea wins most often: go for those at the back first. In the 15 fights with somebody at the back, always running in at them costs 0.18 more than the best plan for each fight and always shooting them from a distance 0.19, against 0.56 for always going for the nearest and 0.64 for keeping far off.
 - **The clearest choice is a brute with two menders.** In the open, going past the brute to the menders never ends in a fall. Fighting whoever is nearest falls in 58 % and isn't done in 75 s in another 25 %.
 - **Too easy and too hard look the same here:** twelve goblins and two brutes in a corridor leave nothing to choose, because every plan wins the first and loses the second.
+- **Waves set how hard a fight is by their timing, and can add a choice.** 8 s apart they are as hard as everybody at once, 16 s apart half as many fights are lost. Saving runes for the next wave pays when small ones come first, and costs dearly when a brute does.
 
 ## The plans
 
@@ -62,6 +63,25 @@ Share of 24 fights it fell in. "Cost" is health bars lost, and one more for a fa
 
 A single brute hardly ever hit a script that walked sideways 1.5 to 4.5 u away: it lost under 0.05 health bars in 8 fights at each distance. It did nearly as well at 5.5 u, so this alone doesn't explain why `dive` does so much better than `person` against two of them (4 % falls against 50 %). A person may find the same. Whether that is a skill or a hole is for a fight with the user to show.
 
+## Waves
+
+The user asked whether any of the fights have waves or reinforcements. None of the above did, so the same enemies were met all at once and in three waves, from the two sides in turn. Three groups: 6 goblins, then 2 archers with 4 goblins, then a brute with 2 archers; the same with the brute first; and 6 skeletons, 6 more, then a dead knight with 2 archers. 16 fights each, stopped at 150 s. Falls over the three groups together (48 fights for each number):
+
+| When the next wave comes | `person` | snipe | dive | kite | saver | lingerer | All |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| all at once | 58 % | 38 % | 25 % | 50 % | as `person` | as `person` | 48 % |
+| every 8 s | 50 % | 31 % | 27 % | 62 % | 42 % | 67 % | 47 % |
+| every 16 s | 23 % | 15 % | 6 % | 29 % | 38 % | 35 % | 24 % |
+| when two are left | 29 % | 10 % | 19 % | 38 % | 46 % | 31 % | 29 % |
+| when all are beaten | 15 % | 8 % | 8 % | 19 % | 4 % | 17 % | 12 % |
+
+Two new plans, both as `person`, for as long as more are to come. `saver` casts one rune at a time, and only with more than three ready, while six enemies or fewer stand. `lingerer` keeps away from the last three of a wave until its runes and health are back. Between waves every plan heals itself, puts its ward back up and waits.
+
+- **The time between waves sets how hard it is.** Waves 8 s apart are as hard as everybody at once. At 16 s half as many fights are lost. A full set of runes takes 14 s to come back.
+- **Saving runes pays when small ones come first and you get to finish them.** With the next wave held back until all are beaten, it fell in none of 32 fights in the two groups that begin with small ones, where `person` fell in 6. It was the cheapest plan in the skeletons' group there and at 8 s. With the brute first it is a bad plan: 11 falls of 16 against 3 when the next wave comes at two left.
+- **So waves can force a choice, if the player can guess what comes.** Spend everything now, or keep it for whoever is next. Against the goblin groups going for those at the back is still the cheapest plan however they come.
+- **Not tested well: running off to recover.** The lingerer is hurt while it does so and does no better than `person`. The user says he can outrun nearly everything, so leaving two alive while his runes come back may work far better for him. That would be a real choice, and a hole if it always works.
+
 ## How far to trust it
 
 - **The plans are crude, and one plan lasts the whole fight.** The user changes his: in his replayed fights he killed the shaman and then the fire pots first, but shot at the beekeepers while the goblins came. So a big difference between plans says there is a choice; it doesn't say he would miss it.
@@ -73,4 +93,4 @@ A single brute hardly ever hit a script that walked sideways 1.5 to 4.5 u away: 
 
 The user's idea of a place where agents build fights, guess how they play and get rated fits this well: the trial picks fights and makes the guess, and his ratings show where the guess is wrong. Six of these fights are handed to it with guesses, one of them with no choice on purpose. If the guesses hold, new packs can be sorted this way without him. If not, the misses say what the scripts lack.
 
-To run it again: `game/tools/packs/plans.probe.ts`, then `plans.py`.
+To run it again: `game/tools/packs/plans.probe.ts`, then `plans.py`; the waves are `waves.probe.ts`.

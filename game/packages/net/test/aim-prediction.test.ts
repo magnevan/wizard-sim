@@ -80,6 +80,32 @@ describe('aim prediction', () => {
     expect(hashWorld(before[0].world)).toBe(hashWorld(after[1].world));
   });
 
+  it('an aim at a walking body goes with it', () => {
+    // seat 1 walks, seat 0 stands with the cursor on them (and sees them a little off after each turn, so not every aim is on them)
+    const chaser: Pilot = (w, seat, t) => {
+      if (seat) return quantize({ ...NO_INPUT, moveX: (Math.floor(t / 90) + 1) % 4 < 2 ? 127 : -127, aimX: 96 });
+      return quantize({ ...NO_INPUT, aimX: (w.bodies.x[1] - w.bodies.x[0]) / AIM_UNIT, aimY: (w.bodies.y[1] - w.bodies.y[0]) / AIM_UNIT });
+    };
+    const off = (s: RollbackSession[]) => s[1].guesses.aimErr / s[1].guesses.checked;
+    const before = play(['relative', 'relative'], 900, chaser, { latency: 6, jitter: 3 }), after = play(['world', 'world'], 900, chaser, { latency: 6, jitter: 3 });
+    console.log(`aim at a walker, 100 ms: mean aim error ${(off(before) * AIM_UNIT).toFixed(3)} -> ${(off(after) * AIM_UNIT).toFixed(3)} world units`);
+    expect(off(after)).toBeLessThan(off(before) * 0.5);
+    expect(hashWorld(before[0].world)).toBe(hashWorld(after[1].world));
+  });
+
+  it('an aim does not follow a body that is suddenly far away: that is another one, born in its slot', () => {
+    const hub = new LoopbackHub(2, { latency: 1 });
+    const [a, b] = [0, 1].map((s) => new RollbackSession(createWorld(1, 2, { room: 'sanctum', dummies: false }), hub.endpoint(s), [0, 1], 1, false));
+    const at = (w: World) => quantize({ ...NO_INPUT, aimX: (w.bodies.x[1] - w.bodies.x[0]) / AIM_UNIT, aimY: (w.bodies.y[1] - w.bodies.y[0]) / AIM_UNIT });
+    const step = (x: RollbackSession, input: PlayerInput) => { x.poll(); x.pushLocal(input); x.flush(); x.advance(1); };
+    for (let k = 0; k < 20; k++) { step(a, at(a.world)); step(b, NO_INPUT); hub.tick(); }
+    const k = b.tick - 5, last = at(b.world), guess = () => b['aimAtBody'](b.tick - 1, 0, k, last);
+    expect(guess()).not.toBeNull();
+    b.world.bodies.x[1] += 8;
+    for (let n = 0; n < 5; n++) { b.pushLocal(NO_INPUT); b.advance(1); }
+    expect(guess()).toBeNull();
+  });
+
   it('aim held relative to the wizard (a gamepad stick) is still guessed right while walking', () => {
     const stick: Pilot = (_w, seat, t) => {
       const [mx, my] = DIRS[(Math.floor(t / 90) + seat) % DIRS.length];

@@ -35,6 +35,7 @@ import { broadcastBus, roomBus } from './net/bus';
 import { webrtcBus } from './net/webrtc';
 import { NetPlay } from './net/netplay';
 import { party } from './net/lobby';
+import { JudgePanel } from './judge-panel';
 import { WaitPanel } from './wait-panel';
 import { EscMenu, type Setting } from './menu';
 import { missingText, type AudioEngine } from './audio/engine';
@@ -370,6 +371,12 @@ async function boot(): Promise<void> {
     if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting) switchScenario(s);
   });
 
+  /** Asks how hard a pack looks and how hard it was, in the foes room played alone on this page. */
+  const judge = headless ? null : new JudgePanel({
+    world, off: () => onlinePlay(), covered: () => !!menu?.open || !!report?.open || !!mapView?.open || tune.covering,
+    note: (told) => log?.note('judged', { ...told }),
+  });
+
   const settings: Setting[] = [...volumeSettings(audio, setOpt), ...displaySettings(view, display, (on) => { fps.shown = on; })];
   const report = headless ? null : new ReportSlot({
     about: () => ({
@@ -490,6 +497,7 @@ async function boot(): Promise<void> {
     prof.begin('step'); step(world, inputs); prof.end();
     log?.afterStep(tools.edited);
     log?.shown();
+    judge?.step();
     gm?.step();
     if (benchRec) { prof.begin('recording'); benchRec.afterStep(world); prof.end(); }
     prof.begin('view'); shownStep(world); prof.end();
@@ -566,11 +574,11 @@ async function boot(): Promise<void> {
     else if (net?.state === 'playing') netSteps(now);
     else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
-    else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || ((mapView?.open || tune.covering) && !onlinePlay())) { /* the world stands still */ }
+    else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || ((mapView?.open || tune.covering) && !onlinePlay()) || judge?.holds) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else {
       acc = Math.min(acc + ((now - last) / 1000) * tools.timeScale, 8 * DT);
-      while (acc >= DT) { acc -= DT; runStep(); }
+      while (acc >= DT && !judge?.holds) { acc -= DT; runStep(); }
     }
     } catch (err) { failed('game', err); }
     prof.end();
@@ -579,6 +587,7 @@ async function boot(): Promise<void> {
     log?.frame(now, net?.state === 'playing' ? net.sample() : null);
     prof.begin('panels');
     waitPanel?.frame();
+    judge?.frame();
     stats.frame(now);
     tune.frame(now);
     inspect.frame();

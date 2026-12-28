@@ -98,7 +98,7 @@ There are two ways to bring them together. One is to **change the fight**. The o
 2. **Use the archers' gap as the difficulty knob.** Together for a pack that should fall to one good burst, 4 to 5 u apart for a hard one. It costs no new enemies and can be seen from afar.
 3. **Keep one big crowd on each road,** of 16 or more, as the reward. Add two or three archers apart when it should also be a threat.
 4. **In narrow places try two ends unlike each other** (not measured yet), and leave out the brute until it is played.
-5. **Ask people.** Before each stage of the test room, "how hard does this look?", and "how hard was it?" after. That gives the ratio he wants from him and his friends, and no bench can.
+5. **Ask people.** Before each stage of the test room, "how hard does this look?", and "how hard was it?" after. That gives the ratio he wants from him and his friends, and no bench can. [Built](../decisions/design/2026-12-28-the-test-room-asks-how-hard.md).
 
 ## Open
 

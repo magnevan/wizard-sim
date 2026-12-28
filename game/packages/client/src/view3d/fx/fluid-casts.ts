@@ -26,6 +26,10 @@ const KEEP = 20;
 const BOXES = 2 * MAX_SEATS;
 /** The part an aura burns in. Those come on top of BOXES: they last, and would keep a goblin's fire from being drawn. */
 const WORN = 'aura';
+/** Auras whose air moves in one frame. With more of them burning they take turns, each moving the time it missed: four at once took 7 ms of the laptop's frame. */
+const TURNS = 2;
+/** The most time one turn moves an aura's air (s): two slow frames' worth. */
+const MOST_WORN = 0.07;
 
 /** Boxes one caster's splashes of an element share: a second one landing elsewhere leaves the first its smoke. */
 const APART = 2;
@@ -40,8 +44,8 @@ const KIND_OF: Record<SprayKind, Kind> = { fire: 'fire', cold: 'frost', scald: '
 /** A nova (`ring`) or burst, as its own effect tracks it. */
 export interface WaveIn { rec: RingRec; face: number; half: number; ring: boolean; splash?: boolean; wall?: boolean }
 
-/** One caster's casts of one element, the box they burn in, and what to feed it at the next render. `slot`: the seat, or a turret's or goblin's slot (foe-casts.ts); `worn`: an aura's, also while it dies down. */
-interface Cast { slot: number; worn: boolean; apart: boolean; x: number; kind: Kind; flame: FluidFlame | null; spray: JetIn | null; aura: Ground | null; hand: [number, number, number] | null; bodies: Body[]; floor: number; z: number; wave: WaveIn | null; lit: number; last: number }
+/** One caster's casts of one element, the box they burn in, and what to feed it at the next render. `slot`: the seat, or a turret's or goblin's slot (foe-casts.ts); `worn`: an aura's, also while it dies down; `owed`: the time its air has yet to move (s). */
+interface Cast { slot: number; worn: boolean; apart: boolean; x: number; kind: Kind; flame: FluidFlame | null; spray: JetIn | null; aura: Ground | null; hand: [number, number, number] | null; bodies: Body[]; floor: number; z: number; wave: WaveIn | null; lit: number; last: number; owed: number }
 
 export class FluidCasts {
   private readonly casts = new Map<string, Cast>();
@@ -107,7 +111,7 @@ export class FluidCasts {
   private cast(slot: number, kind: Kind, part = ''): Cast {
     const key = slot + kind + part;
     let s = this.casts.get(key);
-    if (!s) this.casts.set(key, s = { slot, kind, worn: part === WORN, apart: false, flame: null, spray: null, aura: null, hand: null, bodies: [], floor: 0, x: 0, z: 0, wave: null, lit: -100, last: 0 });
+    if (!s) this.casts.set(key, s = { slot, kind, worn: part === WORN, apart: false, flame: null, spray: null, aura: null, hand: null, bodies: [], floor: 0, x: 0, z: 0, wave: null, lit: -100, last: 0, owed: 0 });
     return s;
   }
 
@@ -125,7 +129,7 @@ export class FluidCasts {
   private release(c: Cast): void {
     if (!c.flame) return;
     c.flame.forget(); c.flame.group.removeFromParent();
-    this.free.push({ flame: c.flame, at: this.t }); c.flame = null;
+    this.free.push({ flame: c.flame, at: this.t }); c.flame = null; c.owed = 0;
   }
 
   /**
@@ -181,13 +185,16 @@ export class FluidCasts {
     lit.sort((p, q) => p.z - q.z).forEach((s, k) => { s.flame!.layer = 3 + k * 0.1; });
     // where several burn close together their smoke lies in layers, and would hide the wizards: each makes less (an aura has next to none)
     const thick = lit.filter((s) => !s.worn && (s.spray || s.wave || s.flame!.busy)).map((s) => [s.x, s.z]);
+    const worn = lit.filter((s) => s.worn);
+    for (const s of worn) s.owed = Math.min(MOST_WORN, s.owed + dt);
+    const waits = new Set(rehearsal ? [] : worn.sort((p, q) => q.owed - p.owed).slice(TURNS));
     for (const s of lit) {
       const f = s.flame!, g = f.group;
       f.plain = s.slot >= MAX_SEATS;
       f.haze = Math.max(s.kind === 'fire' ? 0 : THINNEST, 1 / Math.max(1, thick.filter(([x, z]) => Math.hypot(x - s.x, z - s.z) < NEAR / 2).length)); s.wave = null;
       // (nothing moves while the game stands still)
       if (rehearsal && this.toRehearse[s.kind === 'water' ? 'water' : 'air']-- <= 0) { f.forget(); g.removeFromParent(); continue; }
-      if (dt > 0 && (s.spray || s.aura || f.busy)) f.step(r, dt, s.spray, s.hand, s.bodies, s.floor, s.kind, s.aura);
+      if (dt > 0 && !waits.has(s) && (s.spray || s.aura || f.busy)) { f.step(r, s.worn ? s.owed : dt, s.spray, s.hand, s.bodies, s.floor, s.kind, s.aura); s.owed = 0; }
       const shown = g.visible && f.busy;
       if (shown && !g.parent) this.scene.add(g); else if (!shown && g.parent) g.removeFromParent();
     }

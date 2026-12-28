@@ -43,3 +43,24 @@ it('auras leave a goblin\'s fire its box, and their wearer\'s spray its smoke, a
   expect(f.box(f.cast(MAX_SEATS + 3, 'fire'))).not.toBeNull();
   for (let i = 0; i < MAX_SEATS; i++) expect(f.cast(i, 'fire', 'aura').flame).toBe(fake);
 });
+
+it('of many auras two move their air each frame, in turns, and none loses time; two are never made to wait', () => {
+  type Held = { flame: unknown; aura: unknown; slot: number };
+  const run = (n: number): { most: number; time: number[] } => {
+    const f = new FluidCasts(new THREE.Scene(), () => 0) as unknown as { cast(slot: number, kind: string, part?: string): Held; step(r: THREE.WebGLRenderer): void; dt: number };
+    const time = Array.from({ length: n }, () => 0);
+    let most = 0, now = 0;
+    for (let i = 0; i < n; i++) {
+      const c = f.cast(i, 'fire', 'aura');
+      c.aura = at(i * 3);
+      c.flame = { group: new THREE.Group(), busy: true, step: (_: unknown, dt: number) => { time[i] += dt; now++; } };
+    }
+    for (let k = 0; k < 40; k++) { f.dt = 1 / 30; now = 0; f.step(blind); most = Math.max(most, now); }
+    return { most, time };
+  };
+  for (const [n, frames] of [[2, 40], [4, 39]]) {
+    const { most, time } = run(n);
+    expect(most).toBe(2);
+    for (const s of time) expect(s).toBeGreaterThanOrEqual(frames / 30 - 1e-6);
+  }
+});

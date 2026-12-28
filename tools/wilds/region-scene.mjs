@@ -328,9 +328,10 @@ const river = new Float32Array(N).fill(1e9); // u from every corner to the neare
     for (const p of all) p.at = at = Math.max(at, clamp(Math.round((p.up + p.down) / 2), p.low, p.high));
     // steps that lie close together are one fall, halfway between them
     let u = 0; const far = all.map((p, i) => (u += i ? dist([p.x, p.y], [all[i - 1].x, all[i - 1].y]) : 0)), steps = [];
-    for (let i = 1; i < all.length; i++) for (let n = all[i - 1].at; n < all[i].at; n++) steps.push(i);
+    for (let i = 1; i < all.length; i++) if (all[i].at > all[i - 1].at) steps.push(i);
+    const tall = (a, b) => all[steps[b]].at - all[steps[a] - 1].at;
     for (let a = 0; a < steps.length;) {
-      let b = a; while (b + 1 < steps.length && b + 1 - a < TALL && far[steps[b + 1]] - far[steps[a]] < APART && all.slice(steps[a], steps[b + 1]).every((p) => p.held === null)) b++;
+      let b = a; while (b + 1 < steps.length && tall(a, b + 1) <= TALL && far[steps[b + 1]] - far[steps[a]] < APART && all.slice(steps[a], steps[b + 1]).every((p) => p.held === null)) b++;
       const mid = far.findIndex((v) => v >= (far[steps[a]] + far[steps[b]]) / 2), under = all[steps[a] - 1].at;
       for (let i = steps[a]; i < steps[b]; i++) all[i].at = i < mid ? under : all[steps[b]].at;
       a = b + 1;

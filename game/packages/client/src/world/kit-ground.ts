@@ -1548,7 +1548,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   if (grCountry > 0.5) earth *= mix(vec3(1.0), vec3(0.66, 0.6, 0.5), canopy);   // (in a wood, damp and dark with old leaves)
   earth = landEarth(earth, p, rut.x, 1.0 - smoothstep(0.55, 1.0, wn));
   c = mix(c, earth, bare);   // (a grass card standing on bare ground stays grass: a tuft holding on)
-  if (grTuftOn > 0.5 && pathy > 0.01) {
+  if (grTuftOn > 0.5 && pathy > 0.01 && grLand < 1.5) {   // (on the pass the mats' own blades make the edge)
     float edgeBand = pathy * (1.0 - smoothstep(0.5, 0.9, wn));
     vec2 bt = grBomb(p, 0.42, 3.0, 1.0, 0.62, edgeBand * 0.85, 29.0, pu);
     c = mix(c, grassC * mix(0.78, 1.32, bt.x), bt.y);

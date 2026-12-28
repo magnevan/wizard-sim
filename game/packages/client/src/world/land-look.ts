@@ -53,25 +53,26 @@ vec3 landT(float n, vec2 p, float u) {
 
 /** Needs LAND_TILES_GLSL and grStones (kit-ground.ts). */
 export const LAND_GLSL = /* glsl */ `
-// the mountain's ground: bare earth, and fields of winter turf on it, longer along the wind, their edges frayed; a few stones lie along an edge
-vec3 passGround(vec2 p) {
+// the mountain's ground: cold dark earth with slate in it, and mats of straw turf on it, longer along the wind. A mat ends where its blades do (the painting's light ones reach furthest), and its edge shades the earth
+const vec3 PASS_EARTH = vec3(1.13, 1.25, 1.27);   // (greyer than it is painted: the sun warms it)
+// worn: how trodden it is; the mats draw back from it
+vec3 passGround(vec2 p, float worn) {
   vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93)));
-  float f = lwN(w * vec2(0.045, 0.085) + 71.0) * 0.62 + lwN(w * vec2(0.15, 0.30) + 11.0) * 0.38 + (lwN(p * 0.9 + 3.0) - 0.5) * 0.10 + (lwN(p * vec2(3.1, 4.7)) - 0.5) * 0.07;
-  float t = smoothstep(0.485, 0.53, f);
-  vec3 c = vec3(0.0);
-  if (t < 0.99) {
-    c = landT(0.0, p, 9.0) * vec3(1.05, 0.95, 0.84) * (0.86 + 0.28 * lwN(p * vec2(0.16, 0.34) + 17.0)) * (1.0 - 0.14 * smoothstep(0.44, 0.50, f));
-    vec3 bg = grStones(p, 0.9, 0.42 * smoothstep(0.42, 0.49, f) * smoothstep(0.45, 0.7, lwN(p * 0.27 + 61.0)), 0.24, 83.0, 0.6);
-    c = mix(c * bg.x, vec3(0.34, 0.32, 0.32) * bg.z, bg.y);
+  float f = lwN(w * vec2(0.045, 0.085) + 71.0) * 0.55 + lwN(w * vec2(0.13, 0.27) + 11.0) * 0.45 + (lwN(p * vec2(1.1, 2.3)) - 0.5) * 0.07 - 0.15 * smoothstep(0.05, 0.9, worn);
+  vec3 c = vec3(0.0), turf = vec3(0.0);
+  float t = 0.0;
+  if (f > 0.38) {
+    turf = landT(2.0, p, 8.5);
+    t = smoothstep(0.452, 0.472, f + (dot(turf, vec3(0.3, 0.59, 0.11)) - 0.36) * 0.22);
+    turf *= mix(vec3(0.66, 0.64, 0.52), vec3(1.04, 0.92, 0.70), smoothstep(0.30, 0.68, lwN(w * vec2(0.10, 0.26) + 29.0))) * mix(0.80, 1.0, smoothstep(0.45, 0.53, f));
   }
-  // (straw on the swells, olive in the hollows and along the edge)
-  if (t > 0.01) c = mix(c, landT(2.0, p, 8.5) * mix(vec3(0.68, 0.67, 0.60), vec3(1.27, 1.04, 0.96), smoothstep(0.35, 0.68, lwN(w * vec2(0.10, 0.26) + 29.0) * 0.7 + lwN(w * vec2(0.4, 1.1) + 7.0) * 0.3)) * mix(0.86, 1.0, smoothstep(0.50, 0.57, f)), t);
-  return c;
+  if (t < 0.99) c = landT(0.0, p, 9.0) * PASS_EARTH * (0.88 + 0.30 * lwN(p * vec2(0.16, 0.34) + 17.0)) * (1.0 - 0.42 * smoothstep(0.40, 0.46, f));
+  return mix(c, turf, t);
 }
 // bare earth at p. e: as the country has it; rut: how deep in a wheel's rut; edge: 1 at the grass, 0 out on the open earth
 vec3 landEarth(vec3 e, vec2 p, float rut, float edge) {
   if (grLand < 0.5) return e;
-  if (grLand > 1.5) return landT(0.0, p, 9.0) * mix(vec3(1.05, 0.95, 0.84), vec3(1.55, 1.36, 1.12), smoothstep(0.95, 0.35, edge)) * mix(1.0, 0.70, rut * 0.8);
+  if (grLand > 1.5) return landT(0.0, p, 9.0) * PASS_EARTH * mix(vec3(0.90), vec3(1.42, 1.34, 1.26), smoothstep(0.95, 0.35, edge)) * mix(1.0, 0.70, rut * 0.8);
   // chalk, greyer than it is painted; crumbled darker toward the turf, dust in the ruts
   vec3 c = landT(2.0, p, 4.5); c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.40) * mix(0.90, 0.62, edge);
   return c * mix(vec3(1.0), vec3(0.78, 0.76, 0.74), rut * 0.7);
@@ -90,9 +91,9 @@ vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
     // snow lies where the wind lets it (lg), swept into long tongues; the ground shows between
     vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93)));
     float comb = lwN(w * vec2(0.32, 1.7) + 5.0) * 0.6 + lwN(w * vec2(0.8, 4.2) + 23.0) * 0.4;
-    float s = smoothstep(0.38, 0.62, lg + (comb - 0.5) * 0.75 + (lwN(p * 3.7) - 0.5) * 0.30 + (lwN(p * 11.0) - 0.5) * 0.22);
-    vec3 g = s < 0.99 ? passGround(p) * (1.0 - 1.4 * s * (1.0 - s)) : vec3(0.0), snow = s > 0.01 ? landT(1.0, p, 9.0) * 0.98 : vec3(0.0);
-    return mix(mix(g, snow, s), c, smoothstep(0.4, 0.75, bare) * (1.0 - s * smoothstep(0.3, 0.6, lg)));   // (where snow has drifted it lies on trodden earth too, whole)
+    float s = smoothstep(0.42, 0.58, lg + (comb - 0.5) * 0.75 + (lwN(p * 3.7) - 0.5) * 0.30 + (lwN(p * 11.0) - 0.5) * 0.22);
+    vec3 g = s < 0.99 ? passGround(p, bare) * (1.0 - 0.45 * smoothstep(0.0, 0.5, s)) : vec3(0.0), snow = s > 0.01 ? landT(1.0, p, 9.0) * 0.98 : vec3(0.0);
+    return mix(mix(g, snow, s), c, smoothstep(0.75, 1.0, bare) * (1.0 - s * smoothstep(0.3, 0.6, lg)));   // (where snow has drifted it lies on trodden earth too, whole)
   }
   // turf the sheep keep short, in broad calm swells of light and dark; pale and dry where it grows long
   float drift = smoothstep(0.25, 0.8, lg + (lwN(p * vec2(0.7, 1.6)) - 0.5) * 0.5), swell = lwN(p * vec2(0.045, 0.10) + 13.0) * 0.7 + lwN(p * vec2(0.13, 0.27) + 37.0) * 0.3;

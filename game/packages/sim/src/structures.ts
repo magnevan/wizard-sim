@@ -135,13 +135,15 @@ function drawnWall(w: World, src: number, spec: SpellSpec, x1: number, y1: numbe
   }
 }
 
+/** u ahead of its caster that a wave begins. */
+const WAVE_AHEAD = 0.8;
 /** A front sweeping forward from `src` (a Shield wave, or a weapon's wave: the trident slash, the fire wave, the fissure). */
 export function spawnFront(w: World, src: number, els: Uint8Array, face: number, half: number, scale: number, range: number): void {
   const v = w.waves, b = w.bodies;
   for (let k = 0; k < MAX_WAVES; k++) {
     if (v.alive[k]) continue;
     v.alive[k] = 1; v.owner[k] = src; v.dx[k] = cosTurns(face); v.dy[k] = sinTurns(face);
-    v.x[k] = b.x[src] + v.dx[k] * 0.8; v.y[k] = b.y[src] + v.dy[k] * 0.8;
+    v.x[k] = b.x[src] + v.dx[k] * WAVE_AHEAD; v.y[k] = b.y[src] + v.dy[k] * WAVE_AHEAD;
     v.half[k] = half; v.travelled[k] = 0; v.scale[k] = scale; v.range[k] = range;
     v.els.set(els.subarray(0, N_EL), k * N_EL);
     v.hit.fill(0, k * MAX_BODIES, (k + 1) * MAX_BODIES);
@@ -634,7 +636,7 @@ export function tickStructures(w: World): void {
     const step = STRUCT.waveSpeed / 60;
     v.x[k] += v.dx[k] * step; v.y[k] += v.dy[k] * step; v.travelled[k] += step;
     // (indoors a wave ends at a wall, and whoever stands behind a pillar is missed)
-    const wx = v.x[k] - v.dx[k] * v.travelled[k], wy = v.y[k] - v.dy[k] * v.travelled[k];
+    const back = v.travelled[k] + WAVE_AHEAD, wx = v.x[k] - v.dx[k] * back, wy = v.y[k] - v.dy[k] * back;
     if (indoorsClip(w, wx, wy, v.x[k], v.y[k]) < 1) { v.alive[k] = 0; continue; }
     const els = v.els.subarray(k * N_EL, k * N_EL + N_EL);
     const earth = els[EL.earth - 1], water = els[EL.water - 1], life = els[EL.life - 1];

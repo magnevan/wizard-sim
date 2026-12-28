@@ -23,7 +23,7 @@ function wallOn(w: World, ax: number, ay: number, bx: number, by: number, over: 
   const d = len(bx - ax, by - ay);
   if (d < 1e-6) return -1;
   const dx = (bx - ax) / d, dy = (by - ay) / d, t = w.terrain, wl = w.walls;
-  let best = d, hit = false;
+  let best = d + 0.02, hit = false;   // (a line that ends on a wall meets it)
   const meets = (x1: number, y1: number, x2: number, y2: number): void => { const u = rayHitsSeg(ax, ay, dx, dy, x1, y1, x2, y2); if (u >= 0 && u < best) { best = u; hit = true; } };
   for (let q = 0, n = terrainAlong(t, ax, ay, bx, by, 0); q < n; q++) { const k = t.out[q]; if (!over || !ofPillar(w, k)) meets(t.x1[k], t.y1[k], t.x2[k], t.y2[k]); }
   for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] === WALL.rock && wl.owner[k] === TERRAIN) meets(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);

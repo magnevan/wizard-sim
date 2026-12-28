@@ -41,19 +41,19 @@ describe('walls indoors', () => {
   });
   it('hold back every kind of spell at a shut door', () => {
     const E = ['fire', 'water', 'cold', 'lightning', 'earth', 'arcane'] as const, through: string[] = []; let open = 0;
-    const cast = (els: Parameters<typeof compile>[0], how: Parameters<typeof compile>[1], shut: boolean): boolean => {
-      const w = make(); startBarrow(w, 'hall'); empty(w); put(w, -6.9, -6);
+    const cast = (els: Parameters<typeof compile>[0], how: Parameters<typeof compile>[1], shut: boolean, x = -6.9): boolean => {
+      const w = make(); startBarrow(w, 'hall'); empty(w); put(w, x, -6);
       if (!shut) { w.enc.state[1] |= 1 << 8; step(w, none); }
       const i = spawnEnemy(w, ARCH.deadKnight, -9.5, -6), hp = w.bodies.hp[i];
-      const place = how === 'place', tx = place && shut ? -7.4 : -9;
+      const place = how === 'place', tx = place && shut ? x : -9;
       fireSpell(w, 0, compile(els, how), 0.5, tx, -6, 1);
       let hurt = false;
-      for (let k = 0; k < T(1.2); k++) { put(w, -6.9, -6); put(w, -9.5, -6, i); w.bodies.hp[0] = 100; step(w, none); hurt ||= w.bodies.hp[i] < hp || w.bodies.chill[i] > 0 || w.bodies.wet[i] > 0 || w.bodies.burn[i] > 0; }
+      for (let k = 0; k < T(1.2); k++) { put(w, x, -6); put(w, -9.5, -6, i); w.bodies.hp[0] = 100; step(w, none); hurt ||= w.bodies.hp[i] < hp || w.bodies.chill[i] > 0 || w.bodies.wet[i] > 0 || w.bodies.burn[i] > 0; }
       return hurt;
     };
     for (const how of ['force', 'area', 'place', 'self', 'conjure'] as const) for (const first of [[], ['shield'], ['sigil'], ['earth']] as const) for (const e of E) {
       const els = [...first, e];
-      if (cast(els, how, true)) through.push(`${els.join('+')}/${how}`);
+      if (cast(els, how, true) || cast(els, how, true, -7.5)) through.push(`${els.join('+')}/${how}`);
       if (cast(els, how, false)) open++;
     }
     expect(through).toEqual([]);

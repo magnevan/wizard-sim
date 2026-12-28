@@ -28,6 +28,7 @@ export function spawnMissile(w: World, src: number, p: Payload, dx: number, dy: 
     if (m.alive[j]) continue;
     m.alive[j] = 1; m.type[j] = type; m.owner[j] = src; m.scale[j] = scale; m.pierce[j] = 0; m.lastHit[j] = -1; m.wait[j] = 0;
     m.x[j] = (ox ?? b.x[src]) + dx * (b.r[src] + 0.25); m.y[j] = (oy ?? b.y[src]) + dy * (b.r[src] + 0.25);
+    if (walledOff(w, ox ?? b.x[src], oy ?? b.y[src], m.x[j], m.y[j])) { m.x[j] = ox ?? b.x[src]; m.y[j] = oy ?? b.y[src]; } // (not from beyond a wall you stand against)
     m.vx[j] = dx * SHAPES.missileSpeed; m.vy[j] = dy * SHAPES.missileSpeed;
     m.r[j] = type === 2 ? 0.15 : SHAPES.missileRadius;
     m.life[j] = T(type === 2 ? SHAPES.shardRange / SHAPES.missileSpeed : SHAPES.missileLife);

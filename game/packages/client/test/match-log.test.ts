@@ -4,6 +4,7 @@ import {
   type PlayerInput, type World,
 } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
+import { makeReport, reportText } from '../src/report-send';
 import { KEY_TICKS, MatchLog, plainInput, xorRows, type Place } from '../src/match-log';
 import { replayLeg } from '../src/match-replay';
 
@@ -168,7 +169,7 @@ describe('the match log', () => {
     const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => place(w));
     log.beginOnline(place(w), { match: 'm1', seat: 0, tunes: [] });
     w.bodies.downed[1] = 1; log.shown();
-    const net = { rtt: 40, seats: ['here', 'here'], replayed: 0, waited: 0, lag: 0, desyncs: [] as { tick: number; mine: number; theirs: number; peer: number }[] };
+    const net = { rtt: 40, seats: ['here', 'here'], replayed: 0, waited: 0, lag: 0, desyncs: [] as { tick: number; mine: number; theirs: number; peer: number }[], rewinds: [] };
     log.frame(1000, net);
     log.frame(1016, { ...net, seats: ['here', 'gone'], desyncs: [{ tick: 30, mine: 1, theirs: 2, peer: 1 }] });
     for (let k = 0; k < 50; k++) log.error(new Error(`boom ${k}`));
@@ -176,5 +177,20 @@ describe('the match log', () => {
     const notes = (await log.file()).legs[0].notes;
     expect(notes.slice(0, 3).map((n) => n.kind)).toEqual(['downed', 'seat', 'desync']);
     expect(notes.filter((n) => n.kind === 'error')).toHaveLength(20);
+  });
+
+  it('keeps how deep the rewinds went and how long they took, and the report says so', async () => {
+    const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => place(w));
+    log.beginOnline(place(w), { match: 'm1', seat: 0, tunes: [] });
+    const net = { rtt: 40, seats: ['here', 'here'], replayed: 0, waited: 0, lag: 0, desyncs: [], rewinds: [] as { ticks: number; ms: number }[] };
+    log.frame(1000, net);
+    log.frame(2000, { ...net, rewinds: [{ ticks: 2, ms: 1.04 }, { ticks: 40, ms: 61.27 }] });
+    log.frame(6100, { ...net, rewinds: [{ ticks: 3, ms: 2 }] });
+    const file = await log.file();
+    expect(file.legs[0].times[0].slice(7)).toEqual([3, 40, 2, 61.3]);
+    const about = { where: { name: 'The Sanctum', id: 'sanctum' }, rows: [], machine: [] };
+    expect(reportText(makeReport('', 'R-1-test', about, file))).toContain('Rewinds: usually 3 ticks in 2 ms; the longest took 61.3 ms (0:00, longest frame then 4100 ms), the deepest went back 40 ticks');
+    file.legs[0].times[0].length = 7; // a report from before they were kept
+    expect(reportText(makeReport('', 'R-1-test', about, file))).not.toContain('Rewinds');
   });
 });

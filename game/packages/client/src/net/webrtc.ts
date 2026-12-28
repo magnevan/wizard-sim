@@ -33,6 +33,15 @@ const PART = 12000;
 const MAX_HALVES = 4;
 const MAX_PARTS = 512;
 
+/**
+ * Topics whose next message says again whatever the last one did (match packets, pings). When a connection still has
+ * something to send, they are skipped on it: on a line that loses packets a queue only makes every later one older.
+ * why: code/2026-12-28-match-packets-skip-a-full-line
+ */
+const SAID_AGAIN = new Set(['ls', 'np']);
+/** ... but match packets not for longer than this (ms): inputs are only repeated for 2 s (lockstep.ts). */
+const SKIP_MS = 500;
+
 export const newCode = (): string => Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join('');
 
 export interface RtcBus extends Bus {
@@ -83,6 +92,16 @@ export function webrtcBus(): RtcBus {
   let peer: Peer | null = null, door: Peer | null = null;
   let code = '', partId = 0, closed = false;
   const conns = new Map<string, DataConnection>();
+  /** When each connection last took a match packet. */
+  const sentAt = new WeakMap<DataConnection, number>();
+  /** The connections that were backed up as this turn of the page's loop began: what we send in it counts as waiting until the next. */
+  const full = new Map<DataConnection, boolean>();
+  const backedUp = (c: DataConnection): boolean => {
+    if (!full.size) queueMicrotask(() => full.clear());
+    if (!full.has(c)) full.set(c, c.dataChannel?.bufferedAmount > 0);
+    return full.get(c)!;
+  };
+  const skips = (c: DataConnection, topic: string): boolean => backedUp(c) && SAID_AGAIN.has(topic) && (topic !== 'ls' || performance.now() - (sentAt.get(c) ?? 0) < SKIP_MS);
   /** Pages we've asked for a connection, and when. */
   const asked = new Map<string, number>();
   const handlers: Handlers = new Map();
@@ -132,7 +151,11 @@ export function webrtcBus(): RtcBus {
     get code() { return code; },
     emit(topic, data) {
       const parts = inParts({ t: topic, d: data }, partId++);
-      for (const c of conns.values()) if (c.open) for (const p of parts) { try { c.send(p); } catch { /* dropped: whoever needs it asks again */ } }
+      for (const c of conns.values()) {
+        if (!c.open || skips(c, topic)) continue;
+        if (topic === 'ls') sentAt.set(c, performance.now());
+        for (const p of parts) { try { c.send(p); } catch { /* dropped: whoever needs it asks again */ } }
+      }
     },
     on: (topic, fn) => subscribe(handlers, topic, fn),
     onLeave: (fn) => { leavers.push(fn); },

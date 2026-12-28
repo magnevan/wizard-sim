@@ -57,13 +57,15 @@ const together = async (label, ...pages) => {
   return all;
 };
 /** The link between the pages goes quiet for `ms`, and what they said meanwhile lands all at once after it (WebRTC sends lost messages again). */
-const outage = async (ms, ...pages) => {
+const outage = async (ms, meanwhile, ...pages) => {
   await Promise.all(pages.map((p) => p.evaluate(() => {
     const bus = window.wizardSim.net.bus, emit = bus.emit, held = [];
     bus.emit = (...m) => { held.push(m); };
     window.heal = () => { bus.emit = emit; for (const m of held) bus.emit(...m); };
   })));
-  await sleep(ms);
+  const from = performance.now();
+  await meanwhile();
+  await sleep(ms - (performance.now() - from));
   await Promise.all(pages.map((p) => p.evaluate(() => window.heal())));
 };
 const shoot = async (p, name) => { if (!shots) return; await p.bringToFront(); await p.screenshot({ path: join(shots, `${name}.png`) }); };
@@ -97,7 +99,9 @@ try {
 
   // The connection goes quiet for long enough that each page gives the other up: the match goes on, it doesn't start over.
   const before = await seen(a);
-  await outage(4000, a, b);
+  // While it stands still, each page says whom it waits for.
+  await outage(4000, () => Promise.all([[a, 'Bo'], [b, 'Ada']].map(([p, name]) => wait(p, (n) => document.querySelector('.wp-late')?.textContent.startsWith(`Waiting for ${n}`), `the line that ${name} is waited for`, name))), a, b);
+  for (const p of [a, b]) if (await p.evaluate(() => /Waiting for/.test(document.querySelector('.wp-late').textContent))) fail('still says whom it waits for, after the drop');
   await sleep(4000);
   await Promise.all([playing(a, 'A after 4 s of silence'), playing(b, 'B after 4 s of silence')]);
   const after = await together('the link was gone for 4 s:', a, b);

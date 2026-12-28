@@ -16,6 +16,7 @@ import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landDrifts, landScarps, ringLong, t
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { SETTLED_FEET, SETTLED_LOOKS, settledLand } from './settled';
+import { MS_EARTH_GLSL, MS_LAWN_GLSL, MS_TILE_GLSL, MS_U } from './mapsynth';
 import { STREET, YARD_GLSL, streetByte, streetStone, townStreet, yardMarks } from './yard-ground';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
@@ -70,7 +71,7 @@ export const GROUND_U = {
   grTuft: { value: null as THREE.Texture | null }, grTuftOn: { value: 0 },
   /** how far the stamped tufts lean in the wind (0 while the ground cache is on: the baked ones stand still, and live ones must match them) */
   grTuftWind: { value: 1 },
-  grEarth: { value: null as THREE.Texture | null }, grEarthS: { value: 3 }, grEarthOn: { value: 0 },
+  grEarth: { value: null as THREE.Texture | null }, grEarthS: { value: 3 }, grEarthOn: { value: 0 }, ...MS_U,
   /** the lawn's own tile and its size (u), so a margin tuft takes the colour of the ground at its root */
   grLawn: { value: null as THREE.Texture | null }, grLawnS: { value: 5 },
   /** the lawn tile's mean colour (linear), for grass creeping onto a fight ground (groundArena) without a sampler of its own */
@@ -1111,14 +1112,14 @@ vec3 grStones(vec2 p, float cell, float dens, float size, float seed, float shad
   }
   return acc;
 }
-${LAND_TILES_GLSL}
+${LAND_TILES_GLSL}${MS_TILE_GLSL}
 // the plain open country, whose grass stands and is painted by one rule (a land of its own has its ground painted)
 bool grOpen() { return grCountry > 0.5 && grLand < 0.5; }
 // Bare earth at p from its tile t (tile u across; a land's own bare ground where it has one): soil 0 for packed, trodden earth, 1 for a field's turned soil;
 // damp 0 to 1 darkens and enriches it. Broad swells of value over a few metres, pebbles and grit (clods on soil) at
 // boot scale, the tile's fine grain under them: three scales, as the Codex targets paint it.
 vec3 groundEarthT(sampler2D t, float tile, vec2 p, float soil, float damp) {
-  vec3 e = grLand > 0.5 ? landT(grLand < 1.5 ? 2.0 : 0.0, p, 4.5) : grHex(t, p / tile, grDx / tile, grDy / tile);
+  vec3 e = ${MS_EARTH_GLSL}grLand > 0.5 ? landT(grLand < 1.5 ? 2.0 : 0.0, p, 4.5) : grHex(t, p / tile, grDx / tile, grDy / tile);
   e = mix(vec3(dot(e, vec3(0.3, 0.59, 0.11))), e, 0.72) * vec3(1.1, 0.98, 0.78);     // packed earth: a trodden mid brown, a little darker than the grass, not orange
   float sw = lwN(p * 0.17 + 3.0) * 0.6 + lwN(p * 0.47 + 8.0) * 0.4;
   if (grBn > 3.5) sw = mix(0.5, sw, 0.3);                                             // (a settled land has its own dips)
@@ -1637,7 +1638,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   float lush_ = grLand > 0.5 ? 0.0 : grLush * (1.0 - 0.8 * grCountry);
   if (lush_ > 0.0) { vec3 lc = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.0 + 1.5 * lush_) * mix(vec3(1.0), vec3(0.52, 0.96, 0.3), lush_);
     c = mix(c, max(lc, 0.0), 1.0 - bare); }
-  // contact shade at the foot of what stands on the lawn
+${MS_LAWN_GLSL}  // contact shade at the foot of what stands on the lawn
   c *= 1.0 - 0.42 * s.b;
   grSheenK *= (1.0 - bare) * (1.0 - 0.42 * s.b);
   return c;

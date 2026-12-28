@@ -506,7 +506,7 @@ def export(name, r=None):
     room = dict(id=name, w=snap(W), h=snap(H), terrain=terrain, rock=rock + [c[0] for c in cliffs], starts=[s for s in starts if s],
                 dummies=dummies, portals=portals, altars=altars, props=[], propRock=prop_rock, markers=markers, regions=regions,
                 **(dict(low=low_rock) if low_rock else {}),
-                height=dict(metres=[snap(h) if abs(h * 100 - round(h * 100)) < 1e-6 else h for h in used], rows=rows, cliffs=[c[1] for c in cliffs]))
+                height=dict(metres=[snap(h) if abs(h * 100 - round(h * 100)) < 1e-6 else h for h in used], rows=rows, cliffs=[c[1] for c in cliffs], **(dict(slopes=True) if lie else {})))
 
     # ---- the height-ready data (height3d): surfaces per cell, and every height edge ----
     surfaces = [dict(id=t['id'], kind='terrace', h=t['h']) for t in terr] + \

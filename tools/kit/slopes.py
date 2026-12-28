@@ -17,13 +17,14 @@ class Slopes:
         i, j = min(max(int(x), 0), self.nx - 2), min(max(int(y), 0), self.ny - 2)
         ring = [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)]
         h = [float(self.h[q]) for q in ring]; dry = [not self.water[q] for q in ring]
+        shelf = [float(np.floor(v / self.step + 0.5)) * self.step for v in h]
         part = [0, 1, 2, 3]
         for _ in range(3):
             for k in range(4):
                 n = (k + 1) % 4
-                if dry[k] and dry[n] and abs(h[k] - h[n]) <= self.steep + 0.006: part[k] = part[n] = min(part[k], part[n])
+                if dry[k] and dry[n] and (shelf[k] == shelf[n] or abs(h[k] - h[n]) <= self.steep + 0.006): part[k] = part[n] = min(part[k], part[n])
         if part == [0, 0, 0, 0]: return True   # (all of it one slope: the shelves' line is rounded off, and can run a little past the corners it parts)
-        on = lambda s: {part[k] for k in range(4) if dry[k] and abs(round(h[k] / self.step) * self.step - s) < 0.01}
+        on = lambda s: {part[k] for k in range(4) if dry[k] and abs(shelf[k] - s) < 0.01}
         return bool(on(a) & on(b))
 
     def whole(self, x0, y0, x1, y1):

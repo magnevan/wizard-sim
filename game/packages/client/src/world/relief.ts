@@ -141,8 +141,14 @@ function drawInRows(m: THREE.Mesh): void {
 }
 const v = new THREE.Vector3(), up = new THREE.Vector3(), inv = new THREE.Matrix4(), mt = new THREE.Matrix4();
 const LIT = 0.5;   // the corners' own normals tilt half as far as the ground, since the shaders take steeper for a side; the light makes up for it (kit-render.ts, the floors' normal)
+/** How far the ground falls over 0.8 u from (x, z) towards (dx, dz). A side where it breaks off within that isn't counted: one corner at a cliff's foot tilted by the cliff drew a pale patch over its whole triangle. */
+const fall = (x: number, z: number, y: number, dx: number, dz: number) => {
+  const here = riseFrom(x, z, y), a = riseFrom(x - dx, z - dz, y) - here, b = here - riseFrom(x + dx, z + dz, y), A = Math.abs(a) < BREAK, B = Math.abs(b) < BREAK;
+  return A && B ? a + b : A ? 2 * a : B ? 2 * b : 0;
+};
+const BREAK = 0.45;   // u over 0.4 u
 /** Straight up (`n`), tilted with the ground. */
-const tilt = (n: THREE.Vector3, x: number, z: number, y: number) => n.add(v.set((riseFrom(x - 0.4, z, y) - riseFrom(x + 0.4, z, y)) * LIT / 0.8, 0, (riseFrom(x, z - 0.4, y) - riseFrom(x, z + 0.4, y)) * LIT / 0.8)).normalize();
+const tilt = (n: THREE.Vector3, x: number, z: number, y: number) => n.add(v.set(fall(x, z, y, 0.4, 0) * LIT / 0.8, 0, fall(x, z, y, 0, 0.4) * LIT / 0.8)).normalize();
 /** Bend a mesh along the ground, a corner at a time. `film`: the soft shade at things' feet, held clear of the ground. A sloped road's top is lit as if its slope were level (kit-render.ts, the floors' normal), and so is `turf` that isn't cut up: the banks. */
 function* bend(m: THREE.Mesh, floor: boolean, turf = floor, film = false, base?: number): Generator<{ text?: string }> {
   let g = m.geometry as THREE.BufferGeometry; const p0 = g.getAttribute('position'); if (!p0) return;

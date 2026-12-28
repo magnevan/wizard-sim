@@ -372,6 +372,16 @@ for (let q = 0; q < 20000 && clearings.length < GLADE.most + 4; q++) {
   for (let b = -R; b <= R && ok; b++) for (let a = -R; a <= R && ok; a++) if (Math.hypot(a, b) <= R) { const o = k + a + b * (W + 1); all.push(level[o]); if (!walk[o] || wet[o] || river[o] < 4) ok = false; }
   if (ok) clearings.push({ x, y, z: zAt(x, y) * 0.5 + (all.reduce((p, q) => p + q, 0) / all.length) * 0.5 });
 }
+/** Crags: at most so many, u apart, half their length (u), shelves high, and u over which the ground falls away behind for each of those. */
+const CRAG = { most: 14, apart: 62, half: [15, 40], high: [1.7, 3.3], back: 11 }, crags = [];
+/** Shelves crag `c` lifts the ground at (x, y); null outside it and the strip before its foot. */
+const cragAt = (c, x, y) => {
+  const dx = x - c.x, dy = y - c.y, along = dx * Math.cos(c.turn) + dy * Math.sin(c.turn), u = along / c.half;
+  if (Math.abs(u) > 1) return null;
+  const back = dx * Math.sin(c.turn) - dy * Math.cos(c.turn) - c.bow * (0.4 - u * u) - 1.6 * Math.sin(along * 0.23 + c.wave), ease = (t) => { const v = clamp(t, 0, 1); return v * v * (3 - 2 * v); };
+  if (back < -6 || back > c.back) return null;
+  return back < 0 ? 0 : c.high * ease((1 - Math.abs(u)) / 0.7) * (1 - ease((back - 3) / (c.back - 3)));
+};
 {
   const want = new Float32Array(N), wetD = away((k) => wet[k]);
   for (let k = 0; k < N; k++) {
@@ -384,6 +394,22 @@ for (let q = 0; q < 20000 && clearings.length < GLADE.most + 4; q++) {
     want[k] = lie[k] = v;
   }
   for (let pass = 0; pass < EVEN; pass++) for (let q = 0; q < N; q++) { const k = pass % 2 ? N - 1 - q : q; if (!held[k]) lie[k] = want[k] * OWN + ((lie[k - 1] + lie[k + 1] + lie[k - W - 1] + lie[k + W + 1]) / 4) * (1 - OWN); }
+  // a few crags in the open country, to steer by and walk round: a rise whose side towards the camera has broken off. It runs out into slope at both ends
+  const roll = Terrain.mulberry(Terrain.hashSeed(`${seed}/crags`));
+  for (let q = 0; q < 6000 && crags.length < CRAG.most; q++) {
+    // (the big ones are tried first, then smaller ones where those find no room)
+    const big = Math.max(roll() * 0.4, 1 - q / 4500), high = CRAG.high[0] + big * (CRAG.high[1] - CRAG.high[0]);
+    const c = { x: x0 + roll() * W * G, y: y0 + roll() * H * G, turn: (roll() - 0.5) * 1.5, half: CRAG.half[0] + big * (CRAG.half[1] - CRAG.half[0]), high, back: high * CRAG.back, bow: 3 + roll() * 7, wave: roll() * 7 };
+    if (crags.some((o) => dist([o.x, o.y], [c.x, c.y]) < CRAG.apart)) continue;
+    const on = []; let ok = true;
+    const [i, j] = cell(c.x, c.y), R = Math.ceil((Math.hypot(c.half, c.back) + 2) / G);
+    if (i < R || j < R || i > W - R || j > H - R || !walk[id(i, j)]) continue;
+    for (let b = -R; b <= R && ok; b++) for (let a = -R; a <= R && ok; a++) { const k = id(i + a, j + b), up = cragAt(c, X(k), Y(k)); if (up === null) continue; if (up > 0.05) on.push([k, up]); if (!walk[k] || held[k] || roadD[k] < 9 || river[k] < 12 || clearings.some((g) => dist([g.x, g.y], [X(k), Y(k)]) < GLADE.r + 2)) ok = false; }
+    if (!ok) continue;
+    for (const [k, up] of on) lie[k] += up;
+    crags.push(c);
+  }
+  for (let k = 0; k < N; k++) lie[k] = Math.round(lie[k] * STEP * 100) / (STEP * 100);   // (to the centimetre, as the scene holds it)
   for (let k = 0; k < N; k++) if (!wet[k]) level[k] = Math.round(lie[k]);
 }
 /** Does open ground run from this corner to the next without a cliff or water between? */
@@ -596,6 +622,6 @@ const out = ['{', ...settings.map(([k, v]) => `  ${JSON.stringify(k)}: ${line(v)
 fs.writeFileSync(path.join(HERE, '..', 'kit', 'scenes', `${name}.scene.json`), out.join('\n'));
 
 const open = walk.reduce((a, b) => a + b, 0);
-console.log(`${name}: land "${seed}", ${W * G} x ${H * G} u, ${Math.round(edges.reduce((s, e) => s + e.pts.length * 2, 0))} u of ways, ${piece.places.length} places, ${ramps.length} climbs, ${decks.length} bridges, ${Math.round((open / N) * 100)}% open ground, ${terraces.length} grounds, ${objects.length} objects (${trees} lone trees${wood ? `, ${(wood.b - wood.a) * 2} u of old wood at ${wood.e.pts[(wood.a + wood.b) >> 1].map((v, q) => Math.round(v - (q ? y0 + H * G / 2 : x0 + W * G / 2)))} with ${oldTrees} old trees and ${woodFind || 'nothing to find'}` : ''}${say})`);
+console.log(`${name}: land "${seed}", ${W * G} x ${H * G} u, ${Math.round(edges.reduce((s, e) => s + e.pts.length * 2, 0))} u of ways, ${piece.places.length} places, ${ramps.length} climbs, ${crags.length} crags, ${decks.length} bridges, ${Math.round((open / N) * 100)}% open ground, ${terraces.length} grounds, ${objects.length} objects (${trees} lone trees${wood ? `, ${(wood.b - wood.a) * 2} u of old wood at ${wood.e.pts[(wood.a + wood.b) >> 1].map((v, q) => Math.round(v - (q ? y0 + H * G / 2 : x0 + W * G / 2)))} with ${oldTrees} old trees and ${woodFind || 'nothing to find'}` : ''}${say})`);
 console.log(spots.map((s) => `${s.id} at ${Math.round(s.x - x0 - W * G / 2)}, ${Math.round(s.y - y0 - H * G / 2)}`).join('; '));
-if (process.env.MAP) fs.writeFileSync(process.env.MAP, JSON.stringify({ W, H, kind: kind.join(''), level: [...level], spots: spots.map((s) => [s.id, ...at(s.x, s.y), s.r]), glades: glades.map((g) => at(g.x, g.y)) }));
+if (process.env.MAP) fs.writeFileSync(process.env.MAP, JSON.stringify({ W, H, kind: kind.join(''), level: [...level], spots: spots.map((s) => [s.id, ...at(s.x, s.y), s.r]), glades: glades.map((g) => at(g.x, g.y)), crags: crags.map((c) => [c.x, c.y]) }));

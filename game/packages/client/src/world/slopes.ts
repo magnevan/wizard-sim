@@ -26,7 +26,7 @@ function cellOf(l: Lie, x: number, z: number): void {
   ring[0] = k; ring[1] = k + 1; ring[2] = k + l.nx + 1; ring[3] = k + l.nx;
   weigh[0] = (1 - u) * (1 - v); weigh[1] = u * (1 - v); weigh[2] = u * v; weigh[3] = (1 - u) * v;
   for (let c = 0; c < 4; c++) part[c] = c;
-  for (let pass = 0; pass < 3; pass++) for (let c = 0; c < 4; c++) { const d = (c + 1) & 3; if (part[c] !== part[d] && !l.wet[ring[c]] && !l.wet[ring[d]] && Math.abs(l.h[ring[c]] - l.h[ring[d]]) <= l.steep) part[c] = part[d] = Math.min(part[c], part[d]); }
+  for (let pass = 0; pass < 3; pass++) for (let c = 0; c < 4; c++) { const d = (c + 1) & 3; if (part[c] !== part[d] && !l.wet[ring[c]] && !l.wet[ring[d]] && (l.shelf[ring[c]] === l.shelf[ring[d]] || Math.abs(l.h[ring[c]] - l.h[ring[d]]) <= l.steep)) part[c] = part[d] = Math.min(part[c], part[d]); }
 }
 /** How far (u) the ground at (x, z) lies over the shelf at height `y` (u; of the shelves there, the nearest to it): 0 on water, and where nothing slopes. */
 export function lieOver(x: number, z: number, y: number): number {
@@ -37,8 +37,18 @@ export function lieOver(x: number, z: number, y: number): number {
   if (L.wet[ring[at]]) return 0;
   let sum = 0, all = 0;
   for (let c = 0; c < 4; c++) if (part[c] === part[at]) { sum += L.h[ring[c]] * weigh[c]; all += weigh[c]; }
+  const h = all > 1e-6 ? sum / all : L.h[ring[at]];
   // (a shelf's rounded tip can lie in a cell none of whose corners is on it: then up or down from its own height)
-  return (all > 1e-6 ? sum / all : L.h[ring[at]]) - (off > L.rise / 2 ? y : L.shelf[ring[at]]);
+  return off > L.rise / 2 ? brink(L, x, z, y, h) - y : h - L.shelf[ring[at]];
+}
+/** The ground at (x, z) lies at `h`, not near the shelf at `y`: `h` if that shelf runs down to it, else (its turf hanging out over a cliff) the height of the shelf's own corners at the brink. */
+function brink(l: Lie, x: number, z: number, y: number, h: number): number {
+  const i = Math.floor(x / l.G), j = Math.floor(z / l.G); let sum = 0, all = 0, close = Infinity;
+  for (let b = Math.max(0, j - 1); b <= Math.min(l.ny - 1, j + 2); b++) for (let a = Math.max(0, i - 1); a <= Math.min(l.nx - 1, i + 2); a++) {
+    const k = b * l.nx + a; if (l.wet[k] || Math.abs(l.shelf[k] - y) > l.rise / 2) continue;
+    const w = 1 / (0.01 + (a * l.G - x) ** 2 + (b * l.G - z) ** 2) ** 2; sum += l.h[k] * w; all += w; close = Math.min(close, Math.abs(l.h[k] - h));
+  }
+  return close !== Infinity && close > l.steep * 1.2 ? sum / all : h;
 }
 /** Does the ground run from the shelf at `a` to the one at `b` (m) near (x, z) and (x2, z2) without a cliff? */
 export function joinedAt(x: number, z: number, x2: number, z2: number, a: number, b: number): boolean {

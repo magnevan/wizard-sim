@@ -96,6 +96,31 @@ vec4 ydSetts(vec2 p, vec4 w, float mid) {
   float mud = smoothstep(0.62, 0.8, lwN(p * 0.8 + 21.0) * 0.6 + lwN(p * 3.1 + 4.0) * 0.4 + 0.1 * (1.0 - wheel));
   return vec4(mix(vec3(0.022, 0.016, 0.012), c, on), wheel * mix(0.75 * smoothstep(0.25, 0.7, k), 1.0 - 0.6 * mud, on));   // (dark earth in the joints)
 }
+// how much of p is bare chalk: the turf ends in blades, combed one way, over a short stretch
+float chalkBare(vec2 p, float wn) {
+  if (wn < 0.2 || wn > 0.9) return step(0.5, wn);
+  vec2 w = vec2(dot(p, vec2(0.8, 0.6)), dot(p, vec2(-0.6, 0.8))) + 0.5 * vec2(lwN(p * 0.7 + 5.0), lwN(p * 0.7 + 35.0));
+  float blade = (lwN(w * vec2(9.0, 2.2) + 3.0) - 0.5) * 0.24 + (lwN(w * vec2(17.0, 4.0) + 23.0) - 0.5) * 0.12;
+  return smoothstep(0.47, 0.58, wn + blade);
+}
+// a chalk village's trodden ground: cream and grey where feet have worn it, brushed one way; a wheel's track; damp at the well
+vec3 chalkYard(vec3 c, vec2 p, vec4 yd, float bare, float rut, float wn) {
+  if (bare < 0.01) return c * (1.0 - 0.28 * smoothstep(0.24, 0.5, wn));   // (the turf's lip, in its own shade)
+  float mid = ydMid(yd), line = ydRut(mid, rut, p), fray = lwN(p * 1.7 + 12.0) * 0.6 + lwN(p * 5.1 + 2.0) * 0.4;
+  vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93))) + 0.8 * vec2(lwN(p * 0.3 + 9.0), lwN(p * 0.3 + 49.0));
+  float sweep = lwN(w * vec2(0.16, 0.55) + 21.0) * 0.55 + lwN(w * vec2(0.5, 1.9) + 5.0) * 0.45;
+  float trod = smoothstep(0.55, 0.95, wn + (sweep - 0.5) * 0.3);
+  vec3 e = c * mix(vec3(0.86, 0.84, 0.78), vec3(0.66, 0.62, 0.53), trod);
+  e = mix(e, e * vec3(1.42, 1.38, 1.30), smoothstep(0.545, 0.59, sweep));   // (dry sweeps of paler dust, with an edge as a brush leaves)
+  e *= mix(1.0, 0.78, smoothstep(0.43, 0.38, sweep));
+  // the track: two pressed lines, dust thrown up beside them, the strip between packed
+  e *= 1.0 - 0.10 * (1.0 - smoothstep(0.75, 1.1, mid));
+  e *= mix(vec3(1.0), vec3(0.50, 0.48, 0.46), line * (1.0 - smoothstep(0.03, 0.18, abs(mid - 1.0) + 0.06 * (lwN(p * 1.3 + 71.0) - 0.5))) * (0.35 + 0.65 * smoothstep(0.25, 0.6, lwN(p * 0.31 + 53.0) * 0.7 + lwN(p * 1.1 + 13.0) * 0.3)));
+  e *= 1.0 + 0.20 * smoothstep(0.12, 0.5, rut) * smoothstep(0.17, 0.26, abs(mid - 1.0)) * (1.0 - smoothstep(0.28, 0.46, abs(mid - 1.0)));
+  e *= mix(vec3(1.0), vec3(0.42, 0.42, 0.44), smoothstep(0.1, 0.7, yd.b + (fray - 0.5) * 0.45));
+  e = mix(e, vec3(0.10, 0.095, 0.095) * (0.6 + 0.8 * fray), 0.8 * smoothstep(0.12, 0.6, yd.a + (fray - 0.5) * 0.45));
+  return mix(c * 0.72, e, bare);
+}
 vec3 yardGround(vec3 c, vec2 p, vec4 yd, vec4 five, float bare, float rut, float dn, float bend) {
   float mid = ydMid(yd), line = ydRut(mid, rut, p) * bare, fray = lwN(p * 1.7 + 12.0) * 0.6 + lwN(p * 5.1 + 2.0) * 0.4, straw = five.r;
   float town = smoothstep(0.1, 0.8, length(five.gb * 2.0 - 1.0)); vec4 sett = ydSetts(p, five, mid);

@@ -1209,14 +1209,15 @@ def compile_scene(sc):
                 if not p.is_empty: floors[order[k]].append(p)
 
     # ---- decks: a bridge's floor laid over the grid's own at any angle ({kind: deck, terrace, at: [x, y] corners, way: the
-    # unit vector over the water, half: [u along it, u to its side]}); what lies under it is taken out. why: code/2026-12-28-bridges-square-to-the-river ----
+    # unit vector over the water, half: [u along it, u to its side]}); the ground under it is taken out. why: code/2026-12-28-bridges-square-to-the-river ----
     spans = []
     for d in kind('deck'):
         tg = glyph_of.get(d['terrace'], d['terrace'])
         if tg not in T: err('deck', f"{label(d)}: there is no terrace {d['terrace']!r}", d['at'], [d['id']]); continue
         (x, y), (ux, uy), (hl, hw) = d['at'], d['way'], (v / G for v in d['half'])
         deck = Polygon([(x + ux * hl * a - uy * hw * b, y + uy * hl * a + ux * hw * b) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
-        for ch in floors: floors[ch] = [q for q in (p.difference(deck) if p.intersects(deck) else p for p in floors[ch]) if not q.is_empty]
+        for ch in floors:   # (the water runs on under it, in two pieces so that its shore has a corner where the bank's has)
+            floors[ch] = [q for p in floors[ch] for q in ([p.difference(deck)] + ([p.intersection(deck)] if T[ch]['mat'] == 'water' else []) if p.intersects(deck) else [p]) if not q.is_empty and q.area > 0]
         inner_ = deck.buffer(1e-6)
         segs = [s for s in segs if not inner_.contains(LineString([s[0], s[1]]))]
         floors[tg].append(deck); spans.append([x * G, y * G, ux, uy, *d['half']])

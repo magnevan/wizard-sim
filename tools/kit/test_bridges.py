@@ -46,7 +46,8 @@ class Bridges(unittest.TestCase):
         area = lambda f: sum(abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(q, q[1:]))) / 2 * (1 if k == 0 else -1) for p in f['polys'] for k, q in enumerate(p))
         by = {f['id']: area(f) for f in r['floors']}
         self.assertAlmostEqual(by['t-b'], 60, places=3)
-        self.assertAlmostEqual(sum(by.values()), 18 * 18, places=3)   # (nothing lies twice, and nothing is left bare)
+        self.assertAlmostEqual(by['t-v'], 4 * 18, places=3)   # (the river runs on under it)
+        self.assertLess(by['t-a'] + by['t-v'], 18 * 18 - 5)   # (and the banks don't)
         self.assertEqual(r['spans'], [[9, 9, 0.8, 0.6, 5, 3]])
 
 

@@ -1,13 +1,13 @@
 ---
 status: accepted
 date: 2026-12-28
-topic: Wide lands
+topic: Content pipeline
 ---
 # Bridges on wide lands lie square to their river, at any angle
 
 **Context.** Wide lands are laid on a grid of 2 u, and a bridge was a patch of that grid, so it lay along x or along y. Rivers wind freely, so most bridges crossed theirs askew. The user asked for freer angles, and named bending the rivers to the bridges as the second choice.
 
-**Decision.** `region-scene.mjs` lays each bridge square to the river's line where the road meets it (over a lake, the shortest way across), centred on the water. The road bends to meet it. The scene holds a bridge as an object of its own, `{kind: deck, terrace, at, way, half}`, and the river and its banks go on under it in the grid. `compile.py` cuts that rectangle out of the floors and lays the bridge's floor there. Everything after that already works from floors as polygons: the room's cells of half a u, the stone sides, the planks (`kit-planks.ts` finds the deck's own direction) and the rails.
+**Decision.** `region-scene.mjs` lays each bridge square to the river's line where the road meets it (over a lake, the shortest way across), centred on the water. The road bends to meet it. The scene holds a bridge as an object of its own, `{kind: deck, terrace, at, way, half}`, and the river and its banks go on under it in the grid. `compile.py` cuts that rectangle out of the ground and lays the bridge's floor there; the water and its banks run on under it, so nothing ends in a step beside the logs. Everything after that already works from floors as polygons: the room's cells of half a u, the stone sides, the planks (`kit-planks.ts` finds the deck's own direction) and the rails.
 
 The current runs under it because the room names its bridges (`spans`, read by `sim/src/flow.ts`). Rooms without `spans` still go by the rails.
 

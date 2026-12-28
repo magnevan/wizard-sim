@@ -35,3 +35,10 @@ Make one square image with your image tool and save it in the current folder as 
 Hand-painted ground texture for a stylised storybook fantasy game, seen straight from above with no perspective, one even flat light, no cast shadows, no vignette, filling the whole square edge to edge, and tiling seamlessly on all four sides. It is seen from high up: the square covers about ten metres, so a single blade is hardly visible. The reference shows the grass it must match, in colour and in how fine and soft it is.
 Subject: the same turf where it is thin and dry: pale straw-green, very small tufts, crumbs of cream-white chalk showing in a few thin irregular places, some low herbs and tiny flowers. No combed strokes, no waves, no direction, no fur or hair look, nothing longer than one fiftieth of the picture. Low contrast: the lightest and darkest greens lie close together.
 Make one square image with your image tool and save it in the current folder as finb.png.
+
+The pass's roads, painted 2026-12-28 from a crop of a repaint of a game still:
+
+== road
+Hand-painted ground texture for a stylised storybook fantasy game, seen straight from above with no perspective, one even flat light, no cast shadows, no vignette, filling the whole square edge to edge, and tiling seamlessly on all four sides. The square covers about five metres and is seen from high up. The reference is a piece of a road in the game; match the colour, softness and size of the stones of the road's own surface between the wheel tracks.
+Subject: only the surface of that mountain cart road: pale warm grey-brown grit, packed and trodden, with small flat slate chips and pebbles pressed in, of three sizes, scattered unevenly, the biggest about one twentieth of the picture, and crumbly fine gravel in between. No wheel tracks, no lines, no direction, no grass, no big stone. Low contrast: the lightest and darkest parts lie close together, only the chips a little cooler and lighter.
+Make one square image with your image tool and save it in the current folder as road.png.

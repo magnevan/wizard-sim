@@ -27,7 +27,7 @@ export const ROUND_1: Round = {
     },
     {
       id: 'far-drum', name: 'A drum in the village', place: 'village', start: [-10, 6],
-      groups: [{ who: [['war drum', 7, -7], ['goblin', 4, -6], ['goblin', 5.5, -4.5], ['goblin', -2, -1], ['goblin', -1, 1], ['goblin', 0, 3], ['goblin', -3, -3], ['wheel bearer', 2, 1], ['archer', 6, -2], ['archer', 7, 3]] }],
+      groups: [{ who: [['war drum', 7, -7], ['goblin', 4, -6], ['goblin', 4.6, -4], ['goblin', -2, -1], ['goblin', -1, 1], ['goblin', 0, 3], ['goblin', -3, -3], ['wheel bearer', 2, 1], ['archer', 6, -2], ['archer', 7, 3]] }],
       guess: { looks: 2, hard: 2, fun: 4, choice: 'Run through them to silence the drum, or fight where you are and take on whoever it calls.', why: 'The careful script won every time for a fifth of a health bar; one that keeps no ward up lost a third of its tries. The fun is a guess: it has a goal other than the nearest enemy.' },
     },
     {

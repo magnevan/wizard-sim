@@ -4,7 +4,7 @@ Agents that look at a generated land the way a player does, say where it stops f
 
 | | |
 |---|---|
-| `look.mjs <land> --out <dir>` | takes about 48 pictures of a dealt land: the whole of it, its places from above, and spots as a player sees them (`shots.mjs` picks them). 6 to 7 min in a cloud session. Beside each it keeps a key: what stands where in the picture |
+| `look.mjs <land> --out <dir>` | takes about 48 pictures of a dealt land: the whole of it, its places from above, and spots as a player sees them (`shots.mjs` picks them; `--at "x,y"` asks for one). 6 to 7 min in a cloud session. Beside each it keeps a key: what stands where in the picture |
 | `critics.mjs <dir>` | three critics share the pictures (`brief.md`), then a doubter checks every finding (`doubter.md`) and writes `findings.json`. 2 to 4 min |
 | `trace.mjs <dir>` | for each finding, the things that stand there and the lines of `tools/wilds/` that lay them |
 | `known-flaws.md` | what the user found wrong with generated lands, in their words: the test of the critics |

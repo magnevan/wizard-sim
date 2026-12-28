@@ -177,13 +177,6 @@ export function payloadDamage(els: Uint8Array, at: number, scale: number, spell 
   return Math.max(4, d) * scale;
 }
 
-/** Runes of coat in a force field's elements at slot `at` of `els` (every rune but Shield and Sigil): what its coat budget is made of. */
-export function coatRunes(els: Uint8Array, at: number): number {
-  let n = 0;
-  for (let id = 1; id <= N_EL; id++) if (id !== EL.shield && id !== EL.sigil) n += els[at * N_EL + id - 1];
-  return n;
-}
-
 /** How much magic a payload (els at `at`) hands a charged rock wall it hits: its plain damage at `scale`, nothing for a rock (anything with Earth in it is matter). */
 export function magicOf(els: Uint8Array, at: number, scale: number, spell = false): number {
   if (els[at * N_EL + EL.earth - 1]) return 0;
@@ -193,10 +186,13 @@ export function magicOf(els: Uint8Array, at: number, scale: number, spell = fals
   return d * scale;
 }
 
-/** What rock wall segment k can hold of stored magic: STRUCT.chargePerArcane a rune of Arcane in it; 0 for any other wall. why: code/2026-12-21-shield-rework */
+/** The share of a full piece's strength rock wall segment k was raised with: under 1 in a ring or a long line (structures.ts spreadOver). */
+export const rockShare = (w: World, k: number): number => Math.min(1, w.walls.maxHp[k] / (STRUCT.rockHp + STRUCT.rockHpPerRune * Math.max(0, w.walls.els[k * N_EL + EL.earth - 1] - 1)));
+
+/** What rock wall segment k can hold of stored magic: STRUCT.chargePerArcane a rune of Arcane in it, less in a wall spread thin; 0 for any other wall. why: code/2026-12-21-shield-rework */
 export function chargeCap(w: World, k: number): number {
   const wl = w.walls;
-  return wl.type[k] === WALL.rock && wl.owner[k] >= 0 ? wl.els[k * N_EL + EL.arcane - 1] * STRUCT.chargePerArcane : 0;
+  return wl.type[k] === WALL.rock && wl.owner[k] >= 0 ? wl.els[k * N_EL + EL.arcane - 1] * STRUCT.chargePerArcane * rockShare(w, k) : 0;
 }
 
 /** How full (0..1) the charged rock wall segment k is, for the view's glow; 0 for a wall that can't hold a charge. */

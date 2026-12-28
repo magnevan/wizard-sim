@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ARCH, CASTING, COMBAT, DAMAGE, EL, EV, KIND, N_EL, STATUS, STRUCT, T, WALL, WARD, createWorld, spawnBody, step, NO_INPUT, type World } from '../src';
+import { ARCH, BTN, CASTING, COMBAT, DAMAGE, EL, EV, KIND, N_EL, STATUS, STRUCT, T, WALL, WARD, createWorld, spawnBody, step, NO_INPUT, type World } from '../src';
 import { weaponBlow } from '../src/blows';
 import { applyHit, tickStatuses } from '../src/hit';
 import { batterWall, coatBite } from '../src/wallblow';
-import { chargeOf, damageWall, magicOf } from '../src/walls';
+import { chargeCap, chargeOf, damageWall, magicOf } from '../src/walls';
 
 const els = (c: Record<string, number>): Uint8Array => {
   const a = new Uint8Array(N_EL);
@@ -118,7 +118,7 @@ describe('coats are ammunition', () => {
   it('each bite spends some of the coat and bites the enemy; spent, the segment is a plain barrier', () => {
     const w = world();
     w.bodies.team[1] = 9;
-    const per = STRUCT.coatPerRune * 2;
+    const per = STRUCT.coat;
     seg(w, 0, WALL.curtain, 0, { shield: 1, fire: 2 }, per);
     const hp = w.bodies.hp[1];
     let bites = 0;
@@ -201,5 +201,55 @@ describe('the living hedge', () => {
     idle(w, 60);
     expect(w.walls.hp[1]).toBe(60);
     expect(T(1)).toBe(60);
+  });
+});
+
+describe('one cast makes one arc of wall', () => {
+  /** The pieces of a wall cast with `els` at `aim` u in front of the wizard: 0 is the ring, 3 the quick arc. */
+  const raised = (aim: number, runes: (keyof typeof EL)[]): { w: World; ks: number[]; go: (o?: object) => void } => {
+    const w = createWorld(1, 1, { dummies: false });
+    const go = (o: object = {}) => step(w, [{ ...NO_INPUT, aimX: aim * 32, ...o }, NO_INPUT, NO_INPUT, NO_INPUT]);
+    go();
+    for (const e of runes) { go({ press0: EL[e] }); go(); }
+    for (let t = 0; t < 20; t++) go({ buttons: BTN.area });
+    for (let t = 0; t < 20; t++) go();
+    return { w, ks: [...w.walls.type.keys()].filter((k) => w.walls.type[k] && w.walls.owner[k] === 0), go };
+  };
+  const total = ({ w, ks }: ReturnType<typeof raised>) => ks.reduce((n, k) => n + w.walls.maxHp[k], 0);
+
+  it.each([['rock', ['shield', 'earth']], ['ice', ['shield', 'water', 'cold']], ['a coat', ['shield', 'fire']]] as [string, (keyof typeof EL)[]][])('%s: a ring has the strength of an arc, spread over its pieces', (_, runes) => {
+    const arc = raised(3, runes), ring = raised(0, runes);
+    expect([arc.ks.length, ring.ks.length]).toEqual([STRUCT.arcSegs, STRUCT.ringSegs]);
+    expect(total(arc)).toBeGreaterThan(0);
+    expect(total(ring)).toBeCloseTo(total(arc), 6);
+  });
+
+  it('more runes in a coat add no bites', () => {
+    expect(total(raised(3, ['shield', 'fire', 'fire', 'fire']))).toBeCloseTo(total(raised(3, ['shield', 'fire'])), 6);
+  });
+
+  it('an ice wall loses strength with each stab, until it breaks', () => {
+    const r = raised(3, ['shield', 'water', 'cold']), { w, ks, go } = r, wl = w.walls, k = ks[2];
+    const foe = spawnBody(w, -1, KIND.enemy, 2, (wl.x1[k] + wl.x2[k]) / 2 + 0.6, (wl.y1[k] + wl.y2[k]) / 2, 1e6, 0.3);
+    const x = w.bodies.x[foe], y = w.bodies.y[foe], hp = () => ks.reduce((n, j) => n + (wl.type[j] ? wl.hp[j] : 0), 0), before = hp();
+    for (let t = 0; t < 31; t++) { w.bodies.x[foe] = x; w.bodies.y[foe] = y; go(); }
+    expect(w.bodies.hp[foe]).toBeLessThan(1e6);
+    expect(before - hp()).toBeCloseTo(STRUCT.iceStab, 6);
+  });
+
+  it('a piece that breaks on its own stab does not let the next one stab the same body again', () => {
+    const { w, ks, go } = raised(3, ['shield', 'water', 'cold']), wl = w.walls, [a, b] = [ks[1], ks[2]];
+    const foe = spawnBody(w, -1, KIND.enemy, 2, wl.x2[a] + 0.5, wl.y2[a], 1e6, 0.3), x = w.bodies.x[foe], y = w.bodies.y[foe];
+    wl.hp[a] = STRUCT.iceStab;
+    const full = wl.hp[b];
+    for (let t = 0; t < 31 && wl.type[a]; t++) { w.bodies.x[foe] = x; w.bodies.y[foe] = y; go(); }
+    expect(wl.type[a]).toBe(WALL.none);
+    expect(wl.hp[b]).toBe(full);
+  });
+
+  it('a charged ring stores what an arc does', () => {
+    const cap = (aim: number) => { const { w, ks } = raised(aim, ['shield', 'earth', 'arcane']); return ks.reduce((n, k) => n + chargeCap(w, k), 0); };
+    expect(cap(3)).toBeCloseTo(STRUCT.arcSegs * STRUCT.chargePerArcane, 6);
+    expect(cap(0)).toBeCloseTo(cap(3), 6);
   });
 });

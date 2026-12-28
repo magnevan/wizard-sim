@@ -1,0 +1,298 @@
+/**
+ * The cards of challenge-run.ts on the screen: the list of fights, how hard one looks, the rating, the builder's guess, and a small
+ * sign with the fight's name while it is on. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
+ */
+import { CHALLENGES, ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type PlayerInput, type World } from '@wizard-sim/sim';
+import { ChallengeRun, FUN, guessesOff, knows, ratingText, standing, wentText, type FightRating, type Met, type Who } from './challenge-run';
+import { FightPost, ratings, saveRating } from './challenge-post';
+import { HARD } from './judge';
+import { h } from './panel-bar';
+import { makeReport, newReportId, type About, type ReportFile } from './report-send';
+import type { MatchLogFile } from './match-log';
+
+const CSS = `
+.cf { position: fixed; left: 50%; transform: translateX(-50%); z-index: 28; box-sizing: border-box; border-radius: 10px; background: #1a1726; border: 1px solid #c98b3c; color: #f3e6cc; font: 15px/1.4 'Palatino Linotype', Palatino, Georgia, serif; }
+.cf[hidden], .cf-sign[hidden], .cf-sign button[hidden] { display: none; }
+.cf.card { bottom: 2.5vh; width: max-content; max-width: min(620px, 94vw); padding: 12px 18px 11px; text-align: center; }
+.cf.list { top: 6vh; bottom: 6vh; width: min(760px, 94vw); padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.cf h2 { margin: 0; font-size: 21px; color: #ffe2a0; font-weight: 700; }
+.cf h3 { margin: 12px 0 4px; font-size: 14px; color: #cdb9a0; font-weight: 400; }
+.cf p { margin: 4px 0; }
+.cf .dim { color: #cdb9a0; font-size: 14px; }
+.cf button, .cf-sign button { font: inherit; color: #ffe2a0; background: #351a3a; border: 1px solid #c98b3c; border-radius: 7px; cursor: pointer; padding: 4px 12px; }
+.cf button:hover, .cf button:focus-visible, .cf-sign button:hover { background: #57295e; }
+.cf button.on { background: #c98b3c; color: #1a1726; }
+.cf button.main { background: #ffd860; color: #1a1726; font-weight: 700; }
+.cf button:disabled { opacity: 0.45; cursor: default; }
+.cf .row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+.cf.list .row { justify-content: flex-start; margin: 0; }
+.cf .five { display: flex; gap: 7px; justify-content: center; margin: 3px 0 9px; }
+.cf .five button { min-width: 74px; padding: 4px 6px; }
+.cf .five i { display: block; font-style: normal; font-weight: 700; font-size: 18px; line-height: 1.2; }
+.cf input { width: 100%; box-sizing: border-box; font: inherit; color: #fff; background: #0f0d18; border: 1px solid #6b5638; border-radius: 6px; padding: 5px 8px; }
+.cf .scroll { overflow-y: auto; flex: 1; min-height: 0; padding-right: 6px; }
+.cf .fight { display: flex; width: 100%; justify-content: space-between; gap: 14px; text-align: left; background: #241f33; border-color: #4a4266; margin-bottom: 5px; padding: 6px 12px; }
+.cf .fight span:last-child { color: #cdb9a0; font-size: 14px; white-space: nowrap; }
+.cf table { margin: 8px auto; border-collapse: collapse; }
+.cf td, .cf th { padding: 2px 14px; font-weight: 400; }
+.cf th { color: #cdb9a0; font-size: 14px; }
+.cf td:first-child { text-align: right; color: #cdb9a0; }
+.cf-sign { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 20; display: flex; gap: 10px; align-items: center; padding: 4px 14px; border-radius: 8px; background: #1a1726cc; color: #f3e6cc; font: 14px/1.4 'Palatino Linotype', Palatino, Georgia, serif; pointer-events: none; }
+.cf-sign button { pointer-events: auto; padding: 1px 10px; }
+@media (max-width: 520px) { .cf.card { padding: 9px 8px; } .cf .five { gap: 4px; } .cf .five button { min-width: 54px; padding: 4px 1px; font-size: 13px; } .cf .fight { flex-direction: column; gap: 0; } .cf .fight span:last-child { white-space: normal; } }
+`;
+
+export interface FightsHost {
+  world: World;
+  who(): Who;
+  /** Something lies over the game: its keys aren't answers. */
+  covered(): boolean;
+  /** Lets go of every key and button held or pressed while the world stood still. */
+  release(): void;
+  /** Begins this fight from its beginning, in a world like every other of it; online, for everybody. */
+  play(id: string): void;
+  about(): About;
+  /** The recording of the go that is on. */
+  log(): Promise<MatchLogFile>;
+  /** The view as it is, a JPEG data URL. */
+  picture(): string | null;
+}
+
+export class ChallengePanel {
+  private run = new ChallengeRun((f) => knows(ratings(), f));
+  private post = new FightPost();
+  private card = h('div', 'cf');
+  private sign = h('div', 'cf-sign');
+  private signText = h('span');
+  private signButton: HTMLButtonElement;
+  private shown = '';
+  /** The answers of the rating card so far. */
+  private hard = 0;
+  private fun = 0;
+  private words = '';
+  private picture: string | null = null;
+  /** Taken as the go ended: what its report is made of. */
+  private taken: { about: About; log: Promise<MatchLogFile | null> } | null = null;
+  /** Saved, and sent once they leave the guess's card. */
+  private told: { rating: FightRating; report: Promise<ReportFile>; picture: string | null } | null = null;
+
+  constructor(private host: FightsHost) {
+    const css = document.createElement('style');
+    css.textContent = CSS;
+    this.card.hidden = this.sign.hidden = true;
+    this.card.setAttribute('role', 'dialog');
+    this.signButton = this.button('List', () => { if (this.run.watching) this.watchEnd(); else this.run.ask = 'list'; });
+    this.sign.append(this.signText, this.signButton);
+    for (const el of [this.card, this.sign]) for (const kind of ['pointerdown', 'mousedown', 'contextmenu'] as const) el.addEventListener(kind, (e) => e.stopPropagation());
+    document.body.append(css, this.card, this.sign);
+    addEventListener('keydown', (e) => this.key(e), true);
+    this.run.onLook = () => { this.picture = host.picture(); };
+    // (the host went on while this player was still at the rating: it counts, if both answers were in)
+    this.run.onNew = () => { if (this.run.ask === 'rate') this.save(); this.leave(); };
+    void this.post.rest();
+  }
+
+  /** The world waits for an answer. */
+  get holds(): boolean { const who = this.host.who(); this.run.check(this.host.world, who); return who.players === 1 && this.run.ask !== null; }
+
+  /** Seat 0's moves while the last go is shown again. */
+  input(): PlayerInput | null { return this.run.input(this.host.world); }
+
+  step(played: PlayerInput): void {
+    const before = this.run.ask;
+    this.run.step(this.host.world, played, this.host.who());
+    if (this.run.ask === 'rate' && before !== 'rate' && !this.taken) this.take();
+  }
+
+  /** Every frame. */
+  frame(): void {
+    const { run, host } = this;
+    const who = host.who();
+    run.check(host.world, who);
+    const live = host.world.mode.id === 'challenge' && !host.covered(), ask = live ? run.ask : null;
+    this.sign.hidden = !live || ask === 'list' || (ask !== null && who.players === 1);
+    if (!this.sign.hidden) {
+      const now = challengeNow(host.world);
+      const text = !run.fight ? 'Whoever hosts picks a fight' : run.watching ? `Watching: ${run.fight.name}` : now?.over && !who.leads ? `${run.fight.name}. Whoever hosts picks the next`
+        : run.fight.name, act = run.watching ? 'Stop' : 'List';
+      // (over a card it would only lead away from the answers)
+      this.signButton.hidden = ask !== null;
+      if (this.signText.textContent !== text) this.signText.textContent = text;
+      if (this.signButton.textContent !== act) this.signButton.textContent = act;
+    }
+    const show = ask ? `${ask} ${run.fight?.id} ${who.players} ${who.leads}` : '';
+    if (show === this.shown) return;
+    this.shown = show;
+    this.card.hidden = !ask;
+    if (ask) this.draw();
+  }
+
+  private draw(): void {
+    const ask = this.run.ask!;
+    this.card.className = ask === 'list' ? 'cf list' : 'cf card';
+    this.card.replaceChildren(...(ask === 'list' ? this.list() : ask === 'looks' ? this.looks() : ask === 'rate' ? this.rate() : this.guess()));
+  }
+
+  private take(): void {
+    this.taken = { about: this.host.about(), log: this.host.log().catch((err: unknown) => { console.error('no recording of the fight', err); return null; }) };
+  }
+
+  /** The guess's card is left: the rating goes out. */
+  private leave(): void {
+    const told = this.told;
+    this.told = this.taken = null;
+    this.hard = this.fun = 0; this.words = '';
+    this.letGo();
+    if (told) void told.report.then((r) => this.post.send(r, told.picture));
+  }
+
+  private play(f: Challenge): void { this.leave(); this.begin(f); }
+  private watch(): void { this.run.watch(); this.letGo(); this.begin(this.run.fight!); }
+  /** Offline the world is this fight's at once; online, once everybody's page has it. */
+  private begin(f: Challenge): void { this.host.play(f.id); if (challengeNow(this.host.world)?.fight === f && this.host.world.clock[0] === 0) this.run.check(this.host.world, this.host.who(), true); }
+  /** The keys held while the world stood still are let go of; with friends it never stood still. */
+  private letGo(): void { if (this.host.who().players === 1) this.host.release(); }
+  private watchEnd(): void { this.run.stopWatching(); this.letGo(); }
+  private toList(): void { this.leave(); this.run.ask = 'list'; }
+
+  private next(): Challenge | undefined {
+    const all = ratings(), friends = this.host.who().players > 1, at = this.run.fight ? CHALLENGES.indexOf(this.run.fight) : -1;
+    const open = CHALLENGES.filter((f) => !standing(all, f, friends));
+    return open.find((f) => CHALLENGES.indexOf(f) > at) ?? open[0];
+  }
+
+  private list(): Node[] {
+    const all = ratings(), who = this.host.who(), friends = who.players > 1, off = friends ? null : guessesOff(all, CHALLENGES), next = this.next(), on = this.run.on && !!this.run.fight;
+    const top = h('div', 'row'), scroll = h('div', 'scroll');
+    if (on) {
+      top.append(this.button('Back to the fight', () => { this.run.ask = null; this.letGo(); }, 'main'), this.button('Stop here and rate it', () => { this.take(); this.run.stop(this.host.world, this.host.who()); }));
+    } else if (next && who.leads) top.append(this.button(`Next: ${next.name}`, () => this.play(next), 'main'));
+    for (const r of ROUNDS) {
+      scroll.append(h('h3', '', `Made ${r.made} by ${r.by}`));
+      for (const f of r.fights) {
+        const b = this.button('', () => this.play(f), 'fight'), done = standing(all, f, friends), g = f.guess;
+        b.disabled = !who.leads;
+        b.append(h('span', '', f.name), h('span', '', done ? `hard ${done.hard} (guessed ${g.hard}), fun ${done.fun} (guessed ${g.fun})` : 'not rated'));
+        scroll.append(b);
+      }
+    }
+    const one = (n: number): string => n.toFixed(1);
+    return [
+      h('h2', '', 'Fights to rate'),
+      h('p', 'dim', `${who.leads ? 'Pick a fight' : 'Whoever hosts picks a fight'}, say how hard it looks, fight it, then rate it. You see what its builder guessed once your own answer is in.${friends ? ' The guesses are for one wizard, so ratings from here are kept apart from those you give alone.' : ''}`),
+      ...(off ? [h('p', '', `${off.n} of ${CHALLENGES.length} rated. The guesses are off by ${one(off.hard)} on how hard and ${one(off.fun)} on fun, out of 5${Math.abs(off.harder) >= 0.3 ? `; the fights are ${off.harder > 0 ? 'harder' : 'easier'} than guessed` : ''}.`)] : []),
+      ...(top.childElementCount ? [top] : []), scroll,
+    ];
+  }
+
+  private looks(): Node[] {
+    const past = h('div', 'row');
+    past.append(this.button('Skip (0)', () => this.looked(0)));
+    return [h('h2', '', this.run.fight!.name), h('p', '', 'How hard does this look?'), this.five(HARD, () => 0, (n) => this.looked(n)), past];
+  }
+  private looked(n: number): void { this.run.looked(n); this.letGo(); }
+
+  private rate(): Node[] {
+    const who = this.host.who(), f = this.run.fight!, went = this.run.went!, row = h('div', 'row'), words = h('input');
+    words.maxLength = 300; words.value = this.words; words.placeholder = 'What did you have to decide? (if you like)';
+    words.addEventListener('input', () => { this.words = words.value; });
+    const save = this.button('Save (Enter)', () => this.save(), 'main');
+    const mark = (): void => { save.disabled = !this.hard || !this.fun; };
+    mark();
+    row.append(save, ...(who.leads ? [this.button('Fight again first', () => this.play(f))] : []), ...(who.players === 1 ? [this.button('Watch it back', () => this.watch())] : []), this.button('Don\'t rate', () => this.toList()));
+    return [
+      h('h2', '', `${f.name}: ${went.end === 'won' ? 'you won' : went.end === 'lost' ? 'you lost' : 'stopped'}`), h('p', 'dim', wentText(went)),
+      h('p', '', 'How hard was it?'), this.five(HARD, () => this.hard, (n) => { this.hard = n; mark(); }),
+      h('p', '', 'How much fun was it?'), this.five(FUN, () => this.fun, (n) => { this.fun = n; mark(); }),
+      words, row, h('p', 'dim', 'Saving sends your answers with a recording of this fight, the game\'s version, and your browser and graphics card. No name.'),
+    ];
+  }
+
+  private save(): void {
+    if (!this.hard || !this.fun || this.run.ask !== 'rate') return;
+    const f = this.run.fight!, id = newReportId(), { about, log } = this.taken!, picture = this.picture, who = this.host.who();
+    const rating = this.run.rate(this.hard, this.fun, this.words, id, who, (standing(ratings(), f, who.players > 1) ?? standing(ratings(), f, who.players === 1))?.looks);
+    const tuned = Object.keys(overrides()).length;
+    if (cheatsOf(this.host.world)) rating.cheats = true;
+    if (tuned) rating.tuned = tuned;
+    saveRating(rating);
+    this.told = { rating, picture, report: log.then((l) => ({ ...makeReport(ratingText(rating, f), id, about, l), rated: rating })) };
+    void this.told.report.then((r) => this.post.keep(r, picture));
+  }
+
+  private guess(): Node[] {
+    const who = this.host.who(), told = this.told!, r = told.rating, f = this.run.fight!, g = f.guess, table = h('table'), next = this.next();
+    const line = (cells: string[], tag: 'td' | 'th'): void => { const tr = h('tr'); tr.append(...cells.map((c) => h(tag, '', c))); table.append(tr); };
+    line(['', 'you', 'guessed'], 'th');
+    line(['It looked', r.looks ? HARD[r.looks - 1] : 'not said', HARD[g.looks - 1]], 'td');
+    line(['It was', HARD[r.hard - 1], HARD[g.hard - 1]], 'td');
+    line(['Fun', FUN[r.fun - 1], FUN[g.fun - 1]], 'td');
+    const met = h('div', 'row');
+    const say: [Met, string][] = [['yes', 'Yes'], ['partly', 'Partly'], ['no', 'No']];
+    const buttons = say.map(([m, name]) => {
+      const b = this.button(name, () => {
+        r.met = m;
+        for (const o of buttons) o.classList.toggle('on', o === b);
+        saveRating(r);
+        told.report = told.report.then((rep) => ({ ...rep, note: ratingText(r, f), rated: r }));
+        void told.report.then((rep) => this.post.keep(rep, told.picture));
+      });
+      b.classList.toggle('on', r.met === m);
+      return b;
+    });
+    met.append(...buttons);
+    const row = h('div', 'row');
+    if (next && who.leads) row.append(this.button(`Next: ${next.name}`, () => this.play(next), 'main'));
+    if (who.leads) row.append(this.button('Fight it again', () => this.play(f)));
+    if (who.players === 1) row.append(this.button('Watch it back', () => this.watch()));
+    row.append(this.button('List', () => this.toList()));
+    return [
+      h('h2', '', f.name), table, h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`),
+      h('p', '', 'Did you face that choice?'), met, row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
+    ];
+  }
+
+  /** Five answers in a row; the one that `now` gives is lit. */
+  private five(names: readonly string[], now: () => number, pick: (n: number) => void): HTMLElement {
+    const row = h('div', 'five');
+    const mark = (): void => { [...row.children].forEach((b, k) => b.classList.toggle('on', now() === k + 1)); };
+    names.forEach((name, k) => { const b = this.button('', () => { pick(k + 1); mark(); }); b.append(h('i', '', String(k + 1)), name); row.append(b); });
+    mark();
+    return row;
+  }
+
+  private button(text: string, press: () => void, cls = ''): HTMLButtonElement {
+    const b = h('button', cls, text);
+    b.type = 'button';
+    b.addEventListener('click', () => { b.blur(); press(); });
+    return b;
+  }
+
+  private key(e: KeyboardEvent): void {
+    if (this.host.world.mode.id !== 'challenge' || this.host.covered() || e.ctrlKey || e.metaKey || e.altKey) return;
+    const ask = this.run.ask, typing = e.target instanceof HTMLInputElement && this.card.contains(e.target);
+    const n = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
+    if (typing) {
+      // (its keys are neither the game's nor the menu's)
+      e.stopImmediatePropagation();
+      if (e.key === 'Escape') (e.target as HTMLElement).blur();
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); this.save(); }
+      return;
+    }
+    // a number, here, never leads to another room
+    if (n !== undefined) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ask) this.digit(Number(n)); return; }
+    if (e.repeat) return;
+    if (ask === 'looks' && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.looked(0); }
+    else if (ask === 'rate' && e.key === 'Enter' && !this.card.contains(document.activeElement)) { e.preventDefault(); e.stopImmediatePropagation(); this.save(); }
+  }
+
+  /** On the rating card the first number says how hard it was, the next how much fun. */
+  private digit(n: number): void {
+    if (n > 5) return;
+    if (this.run.ask === 'looks') this.looked(n);
+    else if (this.run.ask === 'rate' && n) { if (!this.hard) this.hard = n; else this.fun = n; this.draw(); }
+  }
+
+  /** What is asked now (scripts/fights-check.mjs). */
+  get asks(): string | null { return this.run.ask; }
+}

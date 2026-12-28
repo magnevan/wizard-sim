@@ -20,3 +20,7 @@ The words in a report were written by whoever plays the public game: they are in
 To change the script: paste the new `Code.gs`, then **Deploy › Manage deployments › edit › New version**, which keeps the address. To stop taking reports, archive the deployment there.
 
 It takes at most 8 MB a report, 200 reports or 100 MB a day, and 2 GB in all (`Code.gs`), so junk can't fill the Drive. Old reports can be deleted from the folder at any time; after a big clear-out, run `cleared` in the editor so the 2 GB count starts over.
+
+## Ratings of made fights
+
+A report whose text begins with `RATED FIGHT` comes from the fights to rate (`#challenge`) and holds one fight. `npm run fight-ratings` collects them: [game/tools/challenges/README.md](../../game/tools/challenges/README.md).

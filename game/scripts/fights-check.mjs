@@ -1,0 +1,169 @@
+// The fights to rate in headless Chrome, as a player meets them: the list, how hard it looks, the fight, the rating, the
+// builder's guess, watching it back, and the report that goes out (with that fight's recording alone); a picture of each card.
+// Then two pages in one match: the host picks a fight, both are asked, both rate it, nobody's world stops, and the host goes on.
+// Usage (after npm run build): node scripts/fights-check.mjs [--out dir] [--fight id] [--draw] [--only alone|friends]
+//   --draw   with the kit's art and drawn frames, for the pictures (slower)
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { gunzipSync } from 'node:zlib';
+import { ROOT, launchChrome, startPreview } from './serve.mjs';
+
+const args = process.argv.slice(2);
+const opt = (name, other) => { const i = args.indexOf(name); return i < 0 ? other : args[i + 1]; };
+const out = resolve(opt('--out', 'shots')), id = opt('--fight', 'two-stones'), draw = args.includes('--draw');
+mkdirSync(out, { recursive: true });
+const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1; };
+
+const stop = await startPreview();
+const browser = await launchChrome({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+try {
+  const only = opt('--only');
+  if (only !== 'friends') await alone();
+  if (only !== 'alone') await friends();
+  console.log(process.exitCode ? 'fights-check failed' : `fights-check ok; pictures in ${out}`);
+} catch (err) { fail(err.stack ?? err); }
+finally { await browser.close(); await stop?.(); }
+
+async function alone() {
+  const p = await browser.newPage();
+  p.on('pageerror', (e) => fail('page error: ' + e.message));
+  await p.setViewport({ width: 1280, height: 760, deviceScaleFactor: draw ? 2 : 1 });
+  await p.evaluateOnNewDocument(() => { window.__reportUrl = 'https://reports.test/in'; });
+  await p.setRequestInterception(true);
+  const posted = [];
+  let answer = { ok: false, error: 'closed for the test' };
+  p.on('request', (req) => {
+    if (!req.url().startsWith('https://reports.test/')) { void req.continue(); return; }
+    void req.fetchPostData().then((d) => { posted.push(JSON.parse(d)); return req.respond({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(answer) }); });
+  });
+  const open = async () => {
+    await p.goto('about:blank');
+    await p.goto(`${ROOT}?timerloop=1${draw ? '' : '&kitart=0&norender=1'}#challenge`);
+    await p.waitForFunction(() => !!window.wizardSim?.menu && !window.wizardSim.view.busy && !document.querySelector('.cf')?.hidden && !!document.querySelector('.cf h2'), { timeout: 240000, polling: 200 });
+  };
+  const text = () => p.evaluate(() => { const c = document.querySelector('.cf'); return !c || c.hidden ? '' : c.innerText; });
+  const tick = () => p.evaluate(() => window.wizardSim.world.clock[0]);
+  const press = async (label) => {
+    const hit = await p.evaluate((l) => { const b = [...document.querySelectorAll('.cf button, .cf-sign button')].find((x) => x.offsetParent !== null && x.innerText.trim().startsWith(l)); b?.click(); return !!b; }, label);
+    if (!hit) fail(`no button "${label}" on: ${await text()}`);
+  };
+  const until = async (what, secs = 60) => {
+    await p.waitForFunction((w) => { const c = document.querySelector('.cf'); return !!c && !c.hidden && c.innerText.includes(w); }, { timeout: secs * 1000, polling: 100 }, what)
+      .catch(async () => { throw new Error(`"${what}" never came up; the card says: ${await text()}`); });
+  };
+  const still = async (name) => { await new Promise((r) => setTimeout(r, draw ? 2500 : 50)); await p.screenshot({ path: join(out, `fights-${name}.png`) }); };
+
+  await open();
+  await until('Fights to rate');
+  if (await tick() !== 0) fail('the world ran on under the list');
+  await still('list');
+  const label = { 'two-stones': 'Two stones on the field', 'quiet-camp': 'They have not seen you', 'the-lane': 'A lane between rocks' }[id];
+  if (!label) throw new Error(`give --fight one of the names this script knows, not ${id}`);
+  await press(label);
+  await until('How hard does this look?');
+  const held = await tick();
+  await new Promise((r) => setTimeout(r, 400));
+  if (await tick() !== held) fail('the world ran on under the question');
+  await still('looks');
+  await p.keyboard.press('4');
+  await p.waitForFunction((t) => window.wizardSim.world.clock[0] > t + 60, { timeout: 120000, polling: 100 }, held);
+  await still('on');
+  await press('List');
+  await until('Back to the fight');
+  await press('Back to the fight');
+  // the fight's end, by the test's hand: everybody of every group falls
+  await p.evaluate(() => { window.__beat = setInterval(() => { const b = window.wizardSim.world.bodies; for (let i = 4; i < b.kind.length; i++) if (b.kind[i] === 3) b.hp[i] = 0; }, 50); });
+  await until('How hard was it?', 120);
+  await p.evaluate(() => clearInterval(window.__beat));
+  if (/guess/i.test(await text())) fail('the guess is told before the rating');
+  const room = await p.evaluate(() => location.hash);
+  await p.keyboard.press('3'); await p.keyboard.press('4');
+  await p.click('.cf input');
+  await p.keyboard.type('Dash for 1 of the bows, or wait');
+  await still('rate');
+  if (await p.evaluate(() => location.hash) !== room) fail('a number led to another room');
+  await p.keyboard.press('Enter');
+  await until('Did you face that choice?');
+  await press('Partly');
+  await still('guess');
+  await press('Watch it back');
+  await p.waitForFunction(() => document.querySelector('.cf-sign span')?.textContent.startsWith('Watching'), { timeout: 20000, polling: 50 });
+  await press('Stop');
+  await until('Did you face that choice?');
+  if (posted.length) fail('the rating went out before its card was left');
+  await press('List');
+  await until('1 of ');
+  await p.waitForFunction(() => document.querySelector('.report-notice')?.textContent.includes('not sent'), { timeout: 30000, polling: 100 });
+  // what couldn't be sent goes on the next visit
+  answer = { ok: true };
+  await open();
+  await p.waitForFunction(() => localStorage.getItem('wizard-sim-fights-unsent') === '[]', { timeout: 30000, polling: 100 }).catch(() => fail('the unsent rating was not sent on the next visit'));
+  await until('1 of ');
+  await still('list-after');
+  const r = JSON.parse(gunzipSync(Buffer.from(posted.at(-1).log, 'base64')).toString('utf8'));
+  if (posted.length !== 2 || posted[0].id !== posted[1].id) fail(`${posted.length} posts, not the same report twice`);
+  const want = { id, looks: 4, hard: 3, fun: 4, met: 'partly', knew: false, end: 'won', words: 'Dash for 1 of the bows, or wait' };
+  for (const [k, v] of Object.entries(want)) if (r.rated?.[k] !== v) fail(`the report's ${k} is ${r.rated?.[k]}, not ${v}`);
+  if (r.log?.legs.length !== 1 || r.log.legs[0].checkpoint !== id && r.about.checkpoint !== id) fail('the report does not hold that one fight');
+  if (!posted.at(-1).picture) fail('no picture went with it');
+  console.log(posted.at(-1).text.split('\n').slice(0, 14).join('\n'));
+  await p.evaluate(() => localStorage.clear());
+  await p.close();
+}
+
+async function friends() {
+  const [a, b] = await Promise.all([browser.newPage(), browser.newPage()]), posted = [];
+  const wait = (p, f, secs, arg) => p.waitForFunction(f, { timeout: secs * 1000, polling: 100 }, arg);
+  for (const p of [a, b]) {
+    p.on('pageerror', (e) => fail('page error: ' + e.message));
+    await p.setViewport({ width: 900, height: 620 });
+    await p.evaluateOnNewDocument(() => { window.__reportUrl = 'https://reports.test/in'; });
+    await p.setRequestInterception(true);
+    p.on('request', (req) => {
+      if (!req.url().startsWith('https://reports.test/')) { void req.continue(); return; }
+      void req.fetchPostData().then((d) => { posted.push(JSON.parse(gunzipSync(Buffer.from(JSON.parse(d).log, 'base64')).toString('utf8'))); return req.respond({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{"ok":true}' }); });
+    });
+  }
+  await Promise.all([a, b].map((p) => p.goto(`${ROOT}?timerloop=1&net=bc&kitart=0&norender=1#challenge`, { waitUntil: 'domcontentloaded', timeout: 180000 })));
+  await Promise.all([a, b].map((p) => wait(p, () => !!window.wizardSim?.net && !window.wizardSim.view.busy, 120)));
+  const co = async (p, act) => { await wait(p, (x) => !!document.querySelector(`#netplay [data-act="${x}"]`), 20, act); await p.evaluate((x) => document.querySelector(`#netplay [data-act="${x}"]`).click(), act); };
+  await co(a, 'toggle'); await co(b, 'toggle'); await co(a, 'host'); await co(b, 'join');
+  await wait(a, () => window.wizardSim.net.joinedPlayers?.length === 2, 15);
+  await co(a, 'start');
+  await Promise.all([a, b].map((p) => wait(p, () => window.wizardSim.net.state === 'playing', 20)));
+  await co(a, 'toggle'); await co(b, 'toggle');
+  const card = (p) => p.evaluate(() => { const c = document.querySelector('.cf'), s = document.querySelector('.cf-sign'); return `${c && !c.hidden ? c.innerText : ''}|${s && !s.hidden ? s.innerText : ''}`; });
+  const says = (p, what, secs = 20) => wait(p, (x) => [...document.querySelectorAll('.cf, .cf-sign')].some((e) => !e.hidden && e.innerText.includes(x)), secs, what)
+    .catch(async () => { throw new Error(`${p === a ? 'host' : 'guest'}: "${what}" never came up; it shows: ${await card(p)}`); });
+  const press = async (p, label) => {
+    if (!await p.evaluate((l) => { const x = [...document.querySelectorAll('.cf button, .cf-sign button')].find((y) => y.offsetParent !== null && !y.disabled && y.innerText.trim().startsWith(l)); x?.click(); return !!x; }, label)) fail(`${p === a ? 'host' : 'guest'}: no button "${label}" on ${await card(p)}`);
+  };
+  const tick = (p) => p.evaluate(() => window.wizardSim.world.clock[0]);
+  await says(a, 'Fights to rate'); await says(b, 'Whoever hosts picks a fight');
+  await a.screenshot({ path: join(out, 'fights-friends-list.png') });
+  await press(a, 'A lane between rocks');
+  await Promise.all([says(a, 'How hard does this look?'), says(b, 'How hard does this look?')]);
+  const t0 = await tick(b);
+  await b.screenshot({ path: join(out, 'fights-friends-looks.png') });
+  await a.keyboard.press('4'); await b.keyboard.press('2');
+  // the host walks up to them, and nobody fights back, so it is soon lost, on both pages
+  await a.mouse.move(700, 280); await a.mouse.down(); await new Promise((r) => setTimeout(r, 2500)); await a.mouse.up();
+  await Promise.all([says(a, 'How hard was it?', 90), says(b, 'How hard was it?', 90)]);
+  const t1 = await tick(b);
+  if (t1 <= t0) fail('the match stood still');
+  await a.keyboard.press('5'); await a.keyboard.press('2'); await a.keyboard.press('Enter');
+  await says(a, 'Did you face that choice?');
+  // the guest has answered but not saved when the host goes on: it counts all the same
+  await b.keyboard.press('3'); await b.keyboard.press('4');
+  await b.screenshot({ path: join(out, 'fights-friends-rate.png') });
+  if (await tick(b) <= t1) fail('the match stood still under the rating');
+  await press(a, 'Next: ');
+  await Promise.all([says(a, 'brute and his friends'), says(b, 'brute and his friends')]);
+  for (let k = 0; k < 100 && posted.length < 2; k++) await new Promise((r) => setTimeout(r, 100));
+  const said = posted.map((r) => r.rated).sort((x, y) => x.seat - y.seat).map((r) => `${r.id} seat ${r.seat} of ${r.players}: ${r.looks} ${r.hard} ${r.fun} ${r.end}`);
+  console.log(said.join('\n'));
+  if (said.join() !== 'the-lane seat 0 of 2: 4 5 2 lost,the-lane seat 1 of 2: 2 3 4 lost') fail('the two ratings are not what the two players said');
+  if (posted.some((r) => r.log?.legs.length !== 1 || !r.log.legs[0].match)) fail("a friend's report does not hold that one match");
+  const off = await Promise.all([a, b].map((p) => p.evaluate(() => window.wizardSim.net.session.desyncs.length)));
+  if (off.some(Boolean)) fail(`desyncs: ${off.join(', ')}`);
+}

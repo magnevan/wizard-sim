@@ -28,6 +28,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'land', name: 'A road nobody has walked', blurb: 'One road through a new land each time.', card: 'A new land each time. Nobody knows what is on the road.', room: 'land', kind: 'place' },
   { id: 'survive', name: 'Survive', blurb: 'Endless waves in an empty town split by a river. See how far you get.', room: 'crossing', kind: 'place' },
   { id: 'practice', name: 'The practice ground', blurb: 'Three dummies and every rune, to try things out.', card: 'Three dummies and every rune, to try things out.', room: 'practice', kind: 'place', key: '1' },
+  { id: 'challenge', name: 'Fights to rate', blurb: 'Guess how hard a fight is, win it, rate it, and see its builder\'s guess.', room: 'challenge', kind: 'test' },
   { id: 'foes', name: 'Enemies and packs', blurb: 'The cult, the dead, goblins with a job, and whole packs to fight.', room: 'foes', kind: 'test' },
   { id: 'barrow', name: 'A barrow, in plain blocks', blurb: 'Fighting indoors: close rooms, the dead in the walls, a hall that shuts.', room: 'barrow', kind: 'test' },
   { id: 'lengths', name: 'One fight, three lengths', blurb: 'The goblins\' toll gate as a short, a standard and a long fight.', room: 'lengths', kind: 'test' },

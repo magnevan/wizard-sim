@@ -29,6 +29,24 @@ export const FALL = { spring: 0.9, back: 1.6, wash: 5, lip: 1.0, speed: 6, gravi
 /** How fast the upper water runs toward a lip (u a second): kit-water.ts's stream (0.06 tiles of 8 u a second). */
 const STREAM_SPEED = 0.06 * 8;
 
+/** A fall as the ear needs it: its lip's line in scene u, and how far its water drops (u). */
+export interface FallLine { pts: number[][]; drop: number }
+let standing: FallLine[] = [];
+/** Says which falls the scene just built has, for `fallNear`. */
+export const setFalls = (falls: FallLine[]): void => { standing = falls; };
+/** The nearest spot of a fall's lip to scene point (x, z), which fall it is and how far that one drops; null in a scene without any. */
+export function fallNear(x: number, z: number): { x: number; z: number; which: number; drop: number } | null {
+  let best: { x: number; z: number; which: number; drop: number } | null = null, least = Infinity;
+  standing.forEach(({ pts, drop }, which) => {
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [ax, az] = pts[i], ex = pts[i + 1][0] - ax, ez = pts[i + 1][1] - az, along = ex * ex + ez * ez;
+      const t = along ? Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / along)) : 0, nx = ax + ex * t, nz = az + ez * t, d = Math.hypot(nx - x, nz - z);
+      if (d < least) { least = d; best = { x: nx, z: nz, which, drop }; }
+    }
+  });
+  return best;
+}
+
 /** A small seeded generator (mulberry32), so a fall's puffs are the same every build. */
 function rng(seed: number) {
   let a = seed >>> 0;

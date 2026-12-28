@@ -20,6 +20,8 @@ Astra made 49 new takes: sword swings, sweeps and hits, goblin, brute, shield go
 
 The user picked it over today's on one fight played both ways (2026-12-26).
 
-**Not done.** Every weapon swings with the sword's takes, as they all shared its one recording before; a spear, maul or staff may want its own. The spray of fire, arrows landing and Lightning's landing still have two or three takes.
+**More takes** (2026-12-28). Astra made more, so the blows of skeletons, cultists and dead knights, stones and fire landing, novas, Lightning's snaps, fists, struck shields and Blink have four to six each. Two old ones it heard as wrong are gone: a burst of fire close to thunder, and a struck shield that chirped like a menu. The user hasn't heard these yet.
+
+**Not done.** Every weapon swings with the sword's takes, as they all shared its one recording before; a spear, maul or staff may want its own.
 
 **How.** `game/packages/client/src/audio/vary.ts` has the numbers (`VARY`) and each take's level (`TAKES`).

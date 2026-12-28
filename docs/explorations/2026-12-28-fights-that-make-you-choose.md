@@ -8,7 +8,7 @@ The user: "I'm trying to think about how we can make more interesting balanced e
 - **The best plan does change with the fight,** but one idea wins most often: go for those at the back first. In the 15 fights with somebody at the back, always running in at them costs 0.18 more than the best plan for each fight and always shooting them from a distance 0.19, against 0.56 for always going for the nearest and 0.64 for keeping far off.
 - **The clearest choice is a brute with two menders.** In the open, going past the brute to the menders never ends in a fall. Fighting whoever is nearest falls in 58 % and isn't done in 75 s in another 25 %.
 - **Too easy and too hard look the same here:** twelve goblins and two brutes in a corridor leave nothing to choose, because every plan wins the first and loses the second.
-- **Waves change how hard a fight is more than what to do in it.** 8 s apart they are as hard as everybody at once, 16 s apart about half as many fights are lost, and saving runes for the next wave never paid.
+- **Waves set how hard a fight is by their timing, and can add a choice.** 8 s apart they are as hard as everybody at once, 16 s apart half as many fights are lost. Saving runes for the next wave pays when small ones come first, and costs dearly when a brute does.
 
 ## The plans
 
@@ -65,22 +65,22 @@ A single brute hardly ever hit a script that walked sideways 1.5 to 4.5 u away: 
 
 ## Waves
 
-The user asked whether any of the fights have waves or reinforcements. None of the above did, so the same enemies were met all at once and in three waves, from the two sides in turn: goblins, archers and a brute, with the small ones first or the big one first, and skeletons twice with a dead knight and archers last. 16 fights each. Falls over the three groups together (48 fights):
+The user asked whether any of the fights have waves or reinforcements. None of the above did, so the same enemies were met all at once and in three waves, from the two sides in turn. Three groups: 6 goblins, then 2 archers with 4 goblins, then a brute with 2 archers; the same with the brute first; and 6 skeletons, 6 more, then a dead knight with 2 archers. 16 fights each, stopped at 150 s. Falls over the three groups together (48 fights for each number):
 
-| When the next wave comes | `person` | snipe | dive | kite | saver | lingerer |
-| --- | --- | --- | --- | --- | --- | --- |
-| all at once | 54 % | 37 % | 29 % | 56 % | 66 % | 58 % |
-| every 8 s | 58 % | 27 % | 27 % | 58 % | 56 % | 58 % |
-| every 16 s | 27 % | 10 % | 8 % | 41 % | 66 % | 42 % |
-| when two are left | 33 % | 8 % | 22 % | 47 % | 64 % | 27 % |
-| when all are beaten | 18 % | 6 % | 12 % | 25 % | 41 % | 21 % |
+| When the next wave comes | `person` | snipe | dive | kite | saver | lingerer | All |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| all at once | 58 % | 38 % | 25 % | 50 % | as `person` | as `person` | 48 % |
+| every 8 s | 50 % | 31 % | 27 % | 62 % | 42 % | 67 % | 47 % |
+| every 16 s | 23 % | 15 % | 6 % | 29 % | 38 % | 35 % | 24 % |
+| when two are left | 29 % | 10 % | 19 % | 38 % | 46 % | 31 % | 29 % |
+| when all are beaten | 15 % | 8 % | 8 % | 19 % | 4 % | 17 % | 12 % |
 
-Two new plans, both as `person`: `saver` casts one rune at a time, and only with more than three ready, while six enemies or fewer stand. `lingerer` keeps away from the last three until its runes and health are back.
+Two new plans, both as `person`, for as long as more are to come. `saver` casts one rune at a time, and only with more than three ready, while six enemies or fewer stand. `lingerer` keeps away from the last three of a wave until its runes and health are back. Between waves every plan heals itself, puts its ward back up and waits.
 
-- **The time between waves sets how hard it is.** Waves 8 s apart are as hard as everybody at once. At 16 s the plans that go for the nearest or for the back lose half as many fights, or fewer. A full set of runes takes 14 s to come back.
-- **Saving runes never was the best plan.** It lets the small ones live longer, and they do harm meanwhile. A wizard with one rune of each element also can't save more than one set.
-- **Waves alone add no new choice here.** Going for those at the back stays best for both goblin groups however the waves come. Only the skeletons change it: keep far off when they come at once or 8 s apart, fight the nearest, or shoot at the back, when they are spread out.
-- **Not tested well: running off to recover.** The lingerer is hurt while it does so, and gains little. The user says he can outrun nearly everything, so leaving two alive while his runes come back may work far better for him than it does here. That would be a real choice, and a hole if it always works.
+- **The time between waves sets how hard it is.** Waves 8 s apart are as hard as everybody at once. At 16 s half as many fights are lost. A full set of runes takes 14 s to come back.
+- **Saving runes pays when small ones come first and you get to finish them.** With the next wave held back until all are beaten, it fell in none of 32 fights in the two groups that begin with small ones, where `person` fell in 6. It was the cheapest plan in the skeletons' group there and at 8 s. With the brute first it is a bad plan: 11 falls of 16 against 3 when the next wave comes at two left.
+- **So waves can force a choice, if the player can guess what comes.** Spend everything now, or keep it for whoever is next. Against the goblin groups going for those at the back is still the cheapest plan however they come.
+- **Not tested well: running off to recover.** The lingerer is hurt while it does so and does no better than `person`. The user says he can outrun nearly everything, so leaving two alive while his runes come back may work far better for him. That would be a real choice, and a hole if it always works.
 
 ## How far to trust it
 

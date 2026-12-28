@@ -28,9 +28,9 @@ export interface Pilot {
   /** Ticks between one spell and the next choice (8 if left out), and the most elements it mixes: the two that make it as slow as a person. */
   pace?: number;
   mix?: number;
-  /** While no more than this many enemies stand, it casts one rune at a time and only with more than three ready, to have them for whoever comes next. */
+  /** While more are to come and no more than this many enemies stand, it casts one rune at a time and only with more than three ready, to have them for whoever comes next. */
   saves?: number;
-  /** With no more than this many left it keeps away until its runes and its health are back, and only then goes on. */
+  /** While more are to come and no more than this many stand, it keeps away until its runes and its health are back, and only then goes on. */
   lingers?: number;
   /** Under this share of its health it puts a ward on, and from then on keeps one up while it has the Concentration; and under this share it heals itself. */
   wards?: number;
@@ -56,7 +56,7 @@ export const PILOTS = {
   snipe: { ...PERSON, aim: 'back' },
   dive: { ...PERSON, aim: 'back', gap: 2.5 },
   breakout: { ...PERSON, feet: 'push' },
-  /** `person`, sparing with its runes while few enemies stand (waves.probe.ts). */
+  /** `person`, sparing with its runes until the last wave is here, or keeping away from the last three of a wave to recover (waves.probe.ts). */
   saver: { ...PERSON, saves: 6 },
   lingerer: { ...PERSON, lingers: 3 },
   /** `human`, and it drops bursts on groups; `holds` stands its ground and `pushes` breaks out to one side. */
@@ -117,7 +117,8 @@ export function fight(pack: readonly Who[], p: Pilot, seed: number, cap = 75, be
     while (later.length && (foes.length <= (later[0].left ?? (later[0].at === undefined ? 0 : -1)) || t >= (later[0].at ?? Infinity) * 60)) { const g = later.shift()!; enter(g.who, g.spots); look(); }
     if (!foes.length && !later.length) { f.won = true; break; }
     const before = b.hp[0], pools = s.runes.slice(0, N_EL);
-    const input = foes.length ? pilot(w, p, foes, mem) : NO_INPUT;
+    mem.more = later.length > 0;
+    const input = foes.length ? pilot(w, p, foes, mem) : between(w, p, mem);
     step(w, [input, ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]);
     // the room gives a fallen wizard its health back in the same step
     f.fell = !!p.falls && fell(w); if (f.fell) b.hp[0] = 0;
@@ -139,8 +140,18 @@ export function fight(pack: readonly Who[], p: Pilot, seed: number, cap = 75, be
 
 /** Did the wizard fall in this step? */
 export const fell = (w: World): boolean => w.bodies.hp[0] <= 0 || w.events.some((e) => e.who === 0 && e.text === 'downed');
-export type Mem = { plan: number[]; button: number; hold: number; rest: number; ring: boolean; leaving: boolean; side: number; drop: boolean; out: boolean; /** Keeps a ward up. */ warded: boolean; /** The pause it still owed when it cast on itself. */ after: number };
-export const newMem = (side: 1 | -1 = 1): Mem => ({ plan: [], button: 0, hold: 0, rest: 20, ring: false, leaving: false, side, drop: false, out: false, warded: false, after: 0 });
+export type Mem = { plan: number[]; button: number; hold: number; rest: number; ring: boolean; leaving: boolean; side: number; drop: boolean; out: boolean; /** Keeps a ward up. */ warded: boolean; /** The pause it still owed when it cast on itself. */ after: number; /** Another wave is to come. */ more: boolean };
+export const newMem = (side: 1 | -1 = 1): Mem => ({ plan: [], button: 0, hold: 0, rest: 20, ring: false, leaving: false, side, drop: false, out: false, warded: false, after: 0, more: false });
+/** Between two waves: it heals itself and puts its ward back up, and waits. */
+function between(w: World, p: Pilot, m: Mem): PlayerInput {
+  const s = w.seats, b = w.bodies; let buttons = 0, press0 = 0;
+  if (m.button !== BTN.self) { m.plan = []; m.hold = 0; m.button = BTN.self; m.ring = m.drop = false; }
+  if (m.rest > 0) m.rest--;
+  else if (m.plan.length) press0 = m.plan.shift()!;
+  else if (m.hold > 0) { buttons = m.button; if (!--m.hold) m.rest = 30; }
+  else if (p.casts && s.phase[0] === PHASE.idle && !s.queueLen[0]) { const own = p.heals && b.hp[0] < 0.9 * b.maxHp[0] && s.runes[EL.life - 1] >= 1 ? EL.life : m.warded && !s.ward[0] && s.conc[0] > 50 ? EL.shield : 0; if (own) { m.plan = [own]; m.hold = 3; } }
+  return quantize({ ...NO_INPUT, buttons, press0 });
+}
 /** The spot where a burst takes most of them in, and how many. */
 function crowd(w: World, foes: number[]): [n: number, x: number, y: number] {
   const b = w.bodies, at = foes.map((i) => [b.x[i] + b.vx[i] * DROP.late, b.y[i] + b.vy[i] * DROP.late]); let best: [number, number, number] = [0, 0, 0];
@@ -158,7 +169,7 @@ export function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
   const free = [EL.fire, EL.cold, EL.lightning, EL.arcane, EL.earth, EL.water].filter(has);
   if (p.dry === 'leave' && !m.plan.length && !m.hold) m.leaving = m.leaving ? free.length < 5 : free.length === 0;
   // hurt, it keeps away and casts at nothing but who is on it, so that its next runes are Life
-  const rests = foes.length <= (p.lingers ?? 0) && (free.length < 6 || b.hp[0] < 0.9 * b.maxHp[0]);
+  const rests = m.more && foes.length <= (p.lingers ?? 0) && (free.length < 6 || b.hp[0] < 0.9 * b.maxHp[0]);
   const hurt = !!p.heals && b.hp[0] < (rests ? 0.9 : p.heals) * b.maxHp[0];
   if (hurt && !m.plan.length && !m.hold) m.leaving = off(near) > 2.5 || !free.length;
   if (rests && !m.plan.length && !m.hold) m.leaving = true;
@@ -182,7 +193,7 @@ export function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
     const own = hurt && has(EL.life) ? EL.life : m.warded && !s.ward[0] && s.conc[0] > 50 ? EL.shield : 0;
     if (own) { m.plan = [own]; m.button = BTN.self; m.hold = 3; m.ring = m.drop = false; m.after = m.rest; m.rest = Math.min(m.rest, 10); }
   }
-  const spares = p.saves !== undefined && !hurt && foes.length <= p.saves, ready = !spares || free.length > 3;
+  const spares = m.more && p.saves !== undefined && !hurt && foes.length <= p.saves, ready = !spares || free.length > 3;
   if (p.casts && (!m.leaving || m.button === BTN.self && (m.plan.length || m.hold))) {
     if (m.rest > 0) m.rest--;
     else if (m.plan.length) press0 = m.plan.shift()!;

@@ -96,14 +96,22 @@ export function settle(kit, name = '') {
     const k = PIECES[it.p]; if (!/^(dress|setpiece)\./.test(it.p) || !k || k.class === 'decal' || k.grow || !k.footprint) continue;
     const w = (k.footprint[0] * s) / 2, d = (k.footprint[1] * s) / 2, c = Math.cos(it.rot), n = Math.sin(it.rot), box = k.shape !== 'round', h = (k.height ?? 1) * s;
     round(it.x, it.y, Math.hypot(w, d) + 5, (q, x, y) => { const X_ = x - it.x, Y_ = y - it.y, a = Math.abs(X_ * n - Y_ * c), b = Math.abs(X_ * c + Y_ * n), e = box ? Math.hypot(Math.max(a - w, 0), Math.max(b - d, 0)) + Math.min(0, Math.max(a - w, b - d)) : Math.hypot(X_, Y_) - Math.min(w, d); if (e + 0.35 < sd[q]) sd[q] = e + 0.35; if (e < 0) top[q] = Math.max(top[q], h); });
-    const visit = VISITED[it.p];
+    // (what stands in a yard is its own household's, and village.mjs has laid their way to it)
+    const visit = /^yard-/.test(it.src ?? '') ? 0 : VISITED[it.p];
     if (/goblin|cauldron|camp-gate|lookout/.test(it.p)) homes.push({ x: it.x, y: it.y, look: 'goblin-camp' });
     if (visit) spots.push({ x: it.x + c * (d + 0.8), y: it.y + n * (d + 0.8), w: visit });
   }
 
+  // (fences and walls: nobody walks through one, however short the way would be. A bridge's rail is no hindrance on the bridge)
+  const fenced = new Uint8Array(N);
+  for (const it of kit.instances) if (it.p === 'fence.run' && !/^bridge-/.test(it.src ?? '')) for (const [ax, ay, , bx, by] of it.spans ?? []) { const n = Math.ceil(Math.hypot(bx - ax, by - ay) * 3); for (let i = 0; i <= n; i++) round(ax + ((bx - ax) * i) / (n || 1), ay + ((by - ay) * i) / (n || 1), 0.55, (q) => { fenced[q] = 1; }); }
+
   lap('things');
   // ---- which ground is worked, and the weather each cell has: the country's own, and round houses their people's
-  const live = new Uint8Array(N), near = F().fill(1e6);
+  const live = new Uint8Array(N), near = F().fill(1e6), onWay = new Uint8Array(N);
+  /** A line's points, a step of `step` u apart at most. */
+  const dense = (pts, step) => pts.flatMap(([x, y], i) => { if (!i) return [[x, y]]; const [a, b] = pts[i - 1], n = Math.max(1, Math.ceil(Math.hypot(x - a, y - b) / step)); return Array.from({ length: n }, (_, k) => [a + ((x - a) * (k + 1)) / n, b + ((y - b) * (k + 1)) / n]); });
+  for (const w of ways) for (const p of dense(w.pts, 0.8)) round(...p, Math.min(w.w ?? 1.2, 6) / 2, (q) => { onWay[q] = 1; });
   for (const w of ways) for (let i = 0; i < w.pts.length; i += 1) round(...w.pts[i], REACH, (q, x, y) => { const d = Math.hypot(x - w.pts[i][0], y - w.pts[i][1]); if (d < REACH && shelf[q] >= 0) live[q] = 1; if (d < near[q]) near[q] = d; });
   for (const s of spots) round(s.x, s.y, 24, (q) => { if (shelf[q] >= 0) live[q] = 1; });
   const cells = []; for (let q = 0; q < N; q++) { const i = q % nx; if (live[q] && i > 2 && i < nx - 3 && q > 3 * nx && q < N - 3 * nx) cells.push(q); }
@@ -124,13 +132,15 @@ export function settle(kit, name = '') {
 
   lap('shade');
   // ---- feet: villages and camps apart, each in a window of its own
-  const roadPts = roads.flatMap((r) => r.pts), groups = [];
+  const groups = [];
   for (const s of spots) { const g = groups.find((o) => o.some((p) => Math.hypot(p.x - s.x, p.y - s.y) < 26)); if (g) g.push(s); else groups.push([s]); }
   for (const g of groups) {
     // (where a footpath leads here, people come by it from where it leaves the road, and tread no second one beside it)
     const own = ways.filter((w) => /^glade-path-/.test(w.src ?? '') && g.some((s) => Math.hypot(w.pts.at(-1)[0] - s.x, w.pts.at(-1)[1] - s.y) < 9));
     if (own.length) { for (const w of own) g.push({ x: w.pts[0][0], y: w.pts[0][1], w: 0.9, road: true }); continue; }
-    const near = roadPts.map((p) => [Math.min(...g.map((s) => Math.hypot(p[0] - s.x, p[1] - s.y))), p]).filter((p) => p[0] < 40).map((p) => p[1]);
+    // (the roads that come to somebody's door, not one that only goes by over the meadow, unless there is no other)
+    const doors = g.filter((s) => s.w === 1), close = (r) => r.pts.some((p) => doors.some((s) => Math.hypot(p[0] - s.x, p[1] - s.y) < 16)), from = roads.some(close) ? roads.filter(close) : roads;
+    const near = from.flatMap((r) => r.pts).map((p) => [Math.min(...g.map((s) => Math.hypot(p[0] - s.x, p[1] - s.y))), p]).filter((p) => p[0] < 40).map((p) => p[1]);
     if (near.length) for (const p of near.length > 14 ? [near[2], near[near.length >> 1], near[near.length - 3]] : [near[near.length >> 1]]) g.push({ x: p[0], y: p[1], w: 0.9, road: true });
   }
   const tread = (P, w, half) => { for (const [x, y] of P) { const f = clamp(W.feet[cellOf(x, y)], 0, 2), hw = half * (0.8 + 0.5 * fine(x * 0.7, y * 0.7)); round(x, y, hw * 1.6, (q, a, b) => { if (sd[q] < 0.1 || shelf[q] < 0) return; const e = Math.hypot(a - x, b - y) / hw; if (e < 1.6) wear[q] += w * f * Math.exp(-e * e * 2) * (1 - Math.min(1, wear[q])); }); } };
@@ -138,10 +148,13 @@ export function settle(kit, name = '') {
   const trips = traffic(ways.filter((w) => /^(road|track|glade-path)-/.test(w.src ?? '')).map((w) => ({ pts: w.pts, half: w.w > 4 ? 1.4 : 0.6 })), groups.map((g) => g.filter((s) => !s.road)).map((g) => ({ x: g.reduce((a, s) => a + s.x, 0) / g.length, y: g.reduce((a, s) => a + s.y, 0) / g.length, n: g.reduce((a, s) => a + s.w, 0) })).filter((p) => p.n >= 1))
     .map((t) => { const P = []; let left = 0; for (let i = 1; i < t.pts.length; i++) { const [ax, ay] = t.pts[i - 1], [bx, by] = t.pts[i], l = Math.hypot(bx - ax, by - ay); if (!l) continue; for (; left < l; left += 1) { const x = ax + ((bx - ax) * left) / l, y = ay + ((by - ay) * left) / l, o = (roll(x / 9 + 30, y / 9) - 0.5) * 1.6 * t.half; P.push([x - ((by - ay) / l) * o, y + ((bx - ax) / l) * o]); } left -= l; } return { P, half: t.half, w: TRAVEL[0] + (TRAVEL[1] - TRAVEL[0]) * Math.sqrt(t.use) }; });
   const travel = () => { for (const t of trips) tread(t.P, t.w, t.half); };
+  // (and the paths that were laid on purpose are kept by whoever they were laid for, so that nobody wears another beside them)
+  const laid = ways.filter((w) => /^worn-/.test(w.src ?? '') && (w.w ?? 1.2) <= 4 && Math.hypot(w.pts[0][0] - w.pts.at(-1)[0], w.pts[0][1] - w.pts.at(-1)[1]) > 3).map((w) => ({ P: dense(w.pts, 1), half: (w.w ?? 1.2) * 0.33 }));
+  const keep = () => { for (const l of laid) tread(l.P, 0.3, l.half); };
   const walk = (g, year) => {
     const xs = g.map((s) => s.x), ys = g.map((s) => s.y), i0 = clamp(Math.floor((Math.min(...xs) - 9 - x0) / CELL), 1, nx - 2), i1 = clamp(Math.ceil((Math.max(...xs) + 9 - x0) / CELL), 1, nx - 2), j0 = clamp(Math.floor((Math.min(...ys) - 9 - y0) / CELL), 1, ny - 2), j1 = clamp(Math.ceil((Math.max(...ys) + 9 - y0) / CELL), 1, ny - 2), n = i1 - i0 + 1, m = j1 - j0 + 1;
     const cost = new Float32Array(n * m), at = (s) => clamp(Math.floor((s.y - y0) / CELL) - j0, 0, m - 1) * n + clamp(Math.floor((s.x - x0) / CELL) - i0, 0, n - 1), glob = (k) => (Math.floor(k / n) + j0) * nx + (k % n) + i0;
-    for (let k = 0; k < n * m; k++) { const q = glob(k); let step = 0; for (const o of [1, -1, nx, -nx]) if (shelf[q + o] !== shelf[q] && !onRamp[q]) step = 1; const sl = (Math.abs(H[q + 1] - H[q]) + Math.abs(H[q + nx] - H[q])) / CELL; cost[k] = shelf[q] < 0 || step ? 400 : sd[q] < 0.5 ? 60 : (1 + sl * 1.6 + (sd[q] < 1.2 ? 1 : 0) + leaves[q] * 0.25) / (1 + PULL * Math.min(1, Math.max(wear[q], near[q] < 3 ? 0.7 : 0))); }
+    for (let k = 0; k < n * m; k++) { const q = glob(k); let step = 0; for (const o of [1, -1, nx, -nx]) if (shelf[q + o] !== shelf[q] && !onRamp[q]) step = 1; const sl = (Math.abs(H[q + 1] - H[q]) + Math.abs(H[q + nx] - H[q])) / CELL; cost[k] = shelf[q] < 0 || step ? 400 : sd[q] < 0.5 || fenced[q] ? 60 : (1 + sl * 1.6 + (sd[q] < 1.2 ? 1 : 0) + leaves[q] * 0.25) / (1 + PULL * Math.min(1, Math.max(wear[q], onWay[q] ? 1 : 0))); }
     const turn = year % g.length;
     for (let e = 0; e < Math.min(g.length, 6); e++) {
       const to = g[(turn + e * Math.max(1, Math.floor(g.length / 6))) % g.length], dist = new Float64Array(n * m).fill(1e9), heap = [];
@@ -204,6 +217,7 @@ export function settle(kit, name = '') {
   compose();
   for (let year = 0; year < YEARS; year++) {
     for (const q of cells) { wear[q] *= 0.86; dH[q] *= 0.97; }
+    keep();
     for (const g of groups) if (g.length > 1) { walk(g, year); lap(`walk ${g.length}`); }
     travel(); compose(); drops(Math.round(cells.length * 0.55)); lap('rain'); if (year >= YEARS - 5) { fall(); lap('leaves'); }
   }

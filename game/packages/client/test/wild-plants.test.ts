@@ -24,6 +24,15 @@ it('wild plants stand on the lawn, at its height, off the road and off a step', 
   }
 });
 
+it('no tall plant stands just down the screen from a path, where it would hide it', () => {
+  const F = land();
+  F.dWear = Float32Array.from({ length: F.nx * F.ny }, (_, q) => Math.abs(Math.floor(q / F.nx) / 2 - 20) - 0.8);   // (a path along z = 20)
+  const { roots, fans } = wildPlantSpots(F), close = [...Array(roots.length / 3).keys()].filter((i) => roots[i * 3 + 2] > 20 && roots[i * 3 + 2] < 21.9);
+  for (const i of close) expect(fans[i * 3 + 1]).toBeLessThanOrEqual(1);
+  const all = wildPlantSpots(land()); // (and there are some there without the path)
+  expect([...Array(all.roots.length / 3).keys()].some((i) => all.roots[i * 3 + 2] > 21 && all.roots[i * 3 + 2] < 21.9 && all.fans[i * 3 + 1] > 1)).toBe(true);
+});
+
 it('small flowers stand along a house\'s wall, not in it and not where feet go', () => {
   const F = land(), wild = wildPlantSpots(F).roots.length;
   F.dBuilt = Float32Array.from({ length: F.nx * F.ny }, (_, q) => { const x = (q % F.nx) / 2, z = Math.floor(q / F.nx) / 2; return Math.hypot(Math.max(0, 20 - x, x - 32), Math.max(0, 8 - z, z - 30)); });

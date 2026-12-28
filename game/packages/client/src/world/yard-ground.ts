@@ -29,7 +29,7 @@ export function yardMarks(things: readonly { p: string; x: number; y: number; r:
   return out;
 }
 /** A dark town's street, laid in courses along the road: u from its middle to its edge, how far from a town's house it goes on, after how many u along the road its stones come round again (a whole number of stones), how wide a course is and how long a stone. */
-export const STREET = { half: 3.1, from: 26, round: 24, far: 4.5, course: 0.9, stone: 1.5 };
+export const STREET = { half: 3.1, from: 31, round: 24, far: 4.5, course: 0.9, stone: 1.5 };
 /** The middle of the stone that lies `along` a street and `across` it (the shader shifts its joints a little from here). */
 export function streetStone(along: number, across: number): [along: number, across: number] {
   const row = Math.floor(across / STREET.course), half = (((row % 2) + 2) % 2) / 2;
@@ -42,7 +42,7 @@ export function townStreet(things: readonly { p: string; x: number; y: number }[
   const at = things.filter((t) => t.p.startsWith('building.') && (t as { look?: string }).look === 'dark-town');
   if (!at.length) return null;
   const far = (x: number, y: number): number => { let d = Infinity; for (const t of at) d = Math.min(d, Math.hypot(t.x - x, t.y - y)); return d; };
-  return { near: (x, y, r) => far(x, y) - r < STREET.from + 4, at: (x, y) => Math.max(0, Math.min(1, (STREET.from - far(x, y) + (vnoise(x * 0.3, y * 0.3 + 40) - 0.5) * 8) / 7)) };
+  return { near: (x, y, r) => far(x, y) - r < STREET.from + 4, at: (x, y) => Math.max(0, Math.min(1, (STREET.from - far(x, y) + (vnoise(x * 0.3, y * 0.3 + 40) - 0.5) * 8) / 15)) };
 }
 /** Three bytes that blend truly from cell to cell: how far along the road (a turn of a circle each STREET.round u), as long as it is paved, and how far across. */
 export function streetByte(to: Uint8Array, o: number, along: number, across: number, paved: number): void {
@@ -74,7 +74,7 @@ vec2 ydStraw(vec2 p, float dens) {
 // a street's stones at p, w its bytes (streetByte): rgb their colour, a how much of p they cover
 vec4 ydSetts(vec2 p, vec4 w, float mid) {
   vec2 v = (w.gb * 255.0 - 128.0) / 127.0; float k = length(v);
-  if (k < 0.12) return vec4(0.0);
+  if (k < 0.07) return vec4(0.0);
   float t = (w.a * 255.0 - 128.0) / 127.0 * ${STREET.far.toFixed(1)} + (lwN(p * 0.9 + 3.0) - 0.5) * 0.22 + (lwN(p * 0.23 + 7.0) - 0.5) * 0.5, s = atan(v.y, v.x) * ${(STREET.round / Math.PI / 2).toFixed(4)} + (lwN(p * 1.1 + 13.0) - 0.5) * 0.2;
   const float H = ${STREET.course.toFixed(2)}, LONG = ${STREET.stone.toFixed(2)}, N = ${(STREET.round / STREET.stone).toFixed(1)};
   float row = floor(t / H), y = t - row * H, x = s / LONG + 0.5 * mod(row, 2.0), i = floor(x);
@@ -85,7 +85,7 @@ vec4 ydSetts(vec2 p, vec4 w, float mid) {
   vec2 d = vec2(LONG * min(x - YD_JOINT(i), YD_JOINT(i + 1.0) - x), min(min(y, H - y), min(tip, H - tip))) - 0.03 - 0.05 * h.x * h.x;
   float e = 0.13 - length(max(0.13 - d, 0.0)) + 0.05 * (lwN(p * 6.0 + 9.0) - 0.5);   // (u in from its rounded edge)
   // gone: many along the street's edges, whole patches in the middle, and all where the wheels run
-  float gone = 0.05 + 0.6 * smoothstep(2.4, ${STREET.half.toFixed(1)}, abs(t)) + 0.55 * smoothstep(0.62, 0.76, lwN(p * 0.33 + 61.0)) + 1.1 * (1.0 - smoothstep(0.12, 0.9, k));
+  float gone = 0.05 + 0.6 * smoothstep(2.4, ${STREET.half.toFixed(1)}, abs(t)) + 0.55 * smoothstep(0.62, 0.76, lwN(p * 0.33 + 61.0)) + 1.0 - min(1.0, sqrt(k * 1.1));
   if (lwH(id + 71.0) < gone || abs(t) > ${(STREET.half + 0.3).toFixed(1)}) return vec4(0.0);
   float wheel = smoothstep(0.17, 0.3, abs(mid - 1.0) + 0.1 * (lwN(p * 2.3 + 81.0) - 0.5)), on = smoothstep(0.0, 0.05, e);
   float an = lwH(id + 17.0) * 3.0; vec2 q = mat2(cos(an), -sin(an), sin(an), cos(an)) * p;
@@ -94,7 +94,7 @@ vec4 ydSetts(vec2 p, vec4 w, float mid) {
   c *= mix(1.6, 1.0, smoothstep(0.03, 0.1, e)) * mix(0.35, 1.0, smoothstep(0.0, 0.045, e));   // (a worn light edge over a dark joint)
   float crack = abs(lwN(p * 2.6 + id * 7.0) - 0.5); if (lwH(id + 93.0) < 0.22) c *= mix(0.4, 1.0, smoothstep(0.0, 0.03, crack));
   float mud = smoothstep(0.62, 0.8, lwN(p * 0.8 + 21.0) * 0.6 + lwN(p * 3.1 + 4.0) * 0.4 + 0.1 * (1.0 - wheel));
-  return vec4(mix(vec3(0.022, 0.016, 0.012), c, on), wheel * mix(0.75, 1.0 - 0.6 * mud, on));   // (dark earth in the joints)
+  return vec4(mix(vec3(0.022, 0.016, 0.012), c, on), wheel * mix(0.75 * smoothstep(0.25, 0.7, k), 1.0 - 0.6 * mud, on));   // (dark earth in the joints)
 }
 vec3 yardGround(vec3 c, vec2 p, vec4 yd, vec4 five, float bare, float rut, float dn, float bend) {
   float mid = ydMid(yd), line = ydRut(mid, rut, p) * bare, fray = lwN(p * 1.7 + 12.0) * 0.6 + lwN(p * 5.1 + 2.0) * 0.4, straw = five.r;

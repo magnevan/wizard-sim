@@ -866,7 +866,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     const r = it.rot ?? 0, c = Math.cos(r), n = Math.sin(r), i = Math.floor((it.x - x0) / CELL), j = Math.floor((it.y - y0) / CELL);
     for (let b = Math.max(0, j - 6); b <= Math.min(ny - 1, j + 6); b++) for (let a = Math.max(0, i - 6); a <= Math.min(nx - 1, i + 6); a++) {
       const x = x0 + (a + 0.5) * CELL - it.x, y = y0 + (b + 0.5) * CELL - it.y;
-      if (Math.abs(x * c + y * n) < 1.9 && Math.abs(y * c - x * n) < 2.3) dug[b * nx + a] = 1;
+      if (Math.abs(x * c + y * n) < 2.3 && Math.abs(y * c - x * n) < 1.9) dug[b * nx + a] = 1;
     }
   }
   FIELDS = { settled: !!old, houses: built, dBuilt, stone, nx, ny, x0, y0, top, lawn, soft, R, G, B, dHard, dWear, hems, soil, dSoil, patch, canopy, walled, dug, coped, arena, dArena };

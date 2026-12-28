@@ -47,6 +47,7 @@ LIGHTER = {'townhouse': 0.68, 'woodland-hut': 0.72, 'stew-table': 0.85, 'stone-t
 SUNK = {'tree-old': (1.15, 0.6, 2.6, 5.0), 'tree-old-split': (0.42, 0.75, 3.0, 5.0), 'tree-tall': (0.6, 0.4, 0.9, 2.2), 'root-heave': (0.14, 0.72, 0, 0.1), 'root-rock': (0.3, 1, 0, 1)}
 ROOTS = os.path.join(os.path.dirname(OUT), '..', '..', '..', 'packages', 'client', 'src', 'world', 'root-feet.json')
 TALL = 26.0   # u: an old tree's trunk is drawn out to this, past the top of the picture
+FLOOR = {'open-grave': 0.14}   # its dark floor, level at 0.02 u, is raised to this and drawn out under the earth round it: the drawn ground may miss its own height by half as much, and showed
 BAR = 9.0   # u: the toll bar's length, its plain wood drawn out, the stone at its end left as it is
 
 
@@ -169,6 +170,11 @@ def fit(name, src):
         deep, low, near, far = SUNK[name]
         k = np.clip((np.hypot(p[:, 0], p[:, 2]) - near) / (far - near), 0, 1)
         p[:, 1] = np.maximum(p[:, 1] - deep, -deep) * (1 + (low - 1) * k * k * (3 - 2 * k))
+    if name in FLOOR:
+        q = np.abs(p[:, 1] - 0.02) < 0.003
+        mid = (p[q].min(0) + p[q].max(0)) / 2
+        d = p[q] - mid
+        p[q] = d * np.stack([np.full(len(d), 1.15), np.zeros(len(d)), np.where(d[:, 2] > 0, 1.4, 1)], 1) + [mid[0], FLOOR[name], mid[2]]   # (furthest toward the heap at its head)
     pos[:] = p
     nor[:] = n / np.linalg.norm(n, axis=1, keepdims=True)
     acc = j['accessors'][prim['POSITION']]

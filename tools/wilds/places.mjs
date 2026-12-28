@@ -260,7 +260,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       mark('vigil', s.x, s.y);
       // one grave with a doorway over it, green lamps still lit, and the man who was told to watch it
       bare(s, 10, [-2, 11], [2, 11]);
-      things(s, [['stone-doorway', 0, 16.4, 2.2, { turn: 'S', name: 'the doorway of the tomb' }], ['stone-tomb', 0, 12.6, 2.2, { turn: 'S', name: 'whoever he watches over' }], ['green-lamp', -3.6, 13.4, 0.7], ['green-lamp', 3.6, 13.4, 0.7], ['standing-stone', -7, 15.4, 1, { scale: 1.4 }], ['standing-stone', 7, 15.4, 1, { scale: 1.4 }], ['standing-stone', -9.4, 10.4, 0.9], ['standing-stone', 9.4, 10.4, 0.9]]);
+      things(s, [['stone-doorway', 0, 16.4, 2.2, { turn: 'S', name: 'the doorway of the tomb' }], ['stone-tomb', 0, 12.2, 1.9, { turn: 'S', name: 'whoever he watches over' }], ['green-lamp', -3.6, 13.4, 0.7], ['green-lamp', 3.6, 13.4, 0.7], ['standing-stone', -7, 15.4, 1, { scale: 1.4 }], ['standing-stone', 7, 15.4, 1, { scale: 1.4 }], ['standing-stone', -9.4, 10.4, 0.9], ['standing-stone', 9.4, 10.4, 0.9]]);
       marks(s, 'vigil', [[0, 9.2], [-3, 7.6]]);
       marks(s, 'vigil-grave', [[-6, 12], [6, 12], [-6, 7.4], [6, 7.4], [-10.6, 13.4], [10.6, 13.4]], 0.6);
     },
@@ -377,7 +377,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       put('dress.stone-doorway', ...ring(s, -Math.PI / 2, 10.4), 2.4, { keep: -1, turn: 'S', name: 'the doorway of the old ring' });
       for (let n = 0; n < 11; n++) { const a = (n / 11) * 2 * Math.PI + 0.2; put('dress.standing-stone', ...ring(s, a, 10.4), 0.9, { scale: Math.sin(a) > 0.8 ? 0.7 : 1.5 + (n % 3) * 0.2, turn: facing(a + Math.PI), keep: -1, name: 'a stone of the old ring' }); }
       kerb([...Array(11).keys()].map((n) => (n / 11) * TURN + 0.2), 10.4, ['stub', 'wedge', 'stub', 'circle'], (piece, x, y, r, more) => { const a = Math.atan2(y, x); if (Math.cos(a + Math.PI / 2) < 0.9 && gates.every((g) => Math.cos(a - g) < 0.9)) put(piece, s.x + x, s.y + y, 0.7, { keep: -1, ...more }); }); // (not across its doorway, nor where the track comes in)
-      put('dress.stone-tomb', s.x, s.y, 2.2, { keep: -1, turn: 'S', name: 'the tomb in the middle' });
+      put('dress.stone-tomb', s.x, s.y, 1.7, { keep: -1, turn: 'S', name: 'the tomb in the middle' });
       for (const a of [-2.1, -1.04]) put('dress.green-lamp', ...ring(s, a, 6), 0.7, { keep: -1, turn: 'S' });
       trodden([ring(s, 0, 2), ring(s, Math.PI, 2)], 13);
       for (const [a, d] of [[0.14, 7], [0.36, 7], [0.6, 7.2], [0.9, 7.2]]) put('dress.earth-heap-small', ...ring(s, (a + 0.045) * 2 * Math.PI, d + 0.6), 0.6, { scale: 0.6 });
@@ -410,7 +410,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       // the shades come out from between the houses, wherever there is room for one
       for (let q = 0, a = 0.3; q < 12 && a < 20; a += 0.37) { const p = ring(town, a, town.r - 3 - (q % 3) * 3); if (clear(...p, 1.2) && even(...p, 1)) mark(`shade-${q++}`, ...p, 0.8); }
       for (const [d, o, piece] of [[-7, -8, 'dress.cart'], [8, -8.5, 'dress.crates'], [-10, 7.5, 'dress.bench']]) put(piece, ...beside(town, d, o), 1.2);
-      for (const [piece, d, o] of [['lamplighter-ladder', 2.6, 8.8], ['dead-lanterns', -4, -7], ['lantern-cart', 21, 10], ['dead-lanterns', -20, -7]]) nearby(piece, beside(town, d, o), 1.3);
+      for (const [piece, d, o] of [['lamplighter-ladder', 2.6, 8.8], ['dead-lanterns', -4, -7], ['lantern-cart', 21, 10], ['dead-lanterns', -20, -7]]) nearby(piece, beside(town, d, o), piece === 'lantern-cart' ? 2.2 : 1.3);
       say.push(`${inTown} houses in the town`);
       trodden([beside(town, -12, 3), beside(town, 12, 3)], 11);
     },

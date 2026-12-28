@@ -92,6 +92,16 @@ describe('running from enemies', () => {
     expect([Math.min(...now.near) > HUNT.apart * 0.7, now.covered, Math.max(...old.near) < HUNT.apart * 0.7]).toEqual([true, 1, true]);
   });
 
+  it('archers run after who is out of their range, side by side, and walk once they are near', () => {
+    const w = field('foes', ARCH.caster, [[-5, -0.8], [-5.5, 0], [-5, 0.8]]), b = w.bodies, at = [0, 1, 2].map((k) => MAX_SEATS + k);
+    const far = (i: number, j: number): number => Math.hypot(b.x[i] - b.x[j], b.y[i] - b.y[j]), pace = (i: number): number => Math.hypot(b.vx[i], b.vy[i]);
+    let fast = 0, near = 0;
+    b.x[0] = -14; for (const i of at) b.x[i] -= 14;
+    go(w, 0, 60 * 5, () => { for (const i of at) { if (far(i, 0) > 11) fast = Math.max(fast, pace(i)); else if (far(i, 0) < 8) near = Math.max(near, pace(i)); } });
+    const apart = Math.min(far(at[0], at[1]), far(at[1], at[2]), far(at[0], at[2]));
+    expect([fast > 4.5, fast < BODY.walkSpeed, near < 3, apart > 3]).toEqual([true, true, true, true]);
+  });
+
   it('archers between two walls keep their distance, where there is no room to stand apart', () => {
     const w = field('foes', ARCH.caster, [[-8, 0.3], [-8.6, -0.3], [-9.4, 0.2]]), b = w.bodies, wl = w.walls;
     for (let k = 0; k < 16; k++) {

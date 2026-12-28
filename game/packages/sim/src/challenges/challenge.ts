@@ -7,12 +7,36 @@
 /** The enemies a fight can have, by the names players use. */
 export type Foe = 'goblin' | 'archer' | 'brute' | 'shieldbearer' | 'grabber' | 'shaman' | 'wheel bearer' | 'fire pots' | 'drummer' | 'war drum' | 'ballista' | 'brute with rider' | 'beekeeper'
   | 'skeleton' | 'dead knight' | 'necromancer' | 'cultist' | 'cult bruiser' | 'cult priest';
-/** Who, and where they stand or come in: u from the field's middle, x to the right and y down the screen. A shaman without an element holds glass and looses bolts; a necromancer casts cold. */
+/**
+ * Where a fight can be: open, level ground along the first road through the wilds (the trip room, which this one is made from), as the
+ * place its fights count from. About 13 u to every side are free but for what stands there; challenge.test.ts holds every fight to what is.
+ */
+export const PLACES = {
+  /** A lawn among old trees, some 20 u wide, open to the west only. */
+  glade: [244, -54],
+  /** The goblins' camp: palisade, huts, a table, and a fire at 6, 3. */
+  camp: [160, 19],
+  /** The village's street, with houses and tables north of it. */
+  village: [-257, -14],
+  /** The street of the dark town, open to both ends. */
+  town: [-6, -57],
+  /** Where the woodcutters pile their planks, beside the road. */
+  timber: [255, 68],
+  /** A track meets the road: the most open of them. */
+  crossroads: [183, 83],
+  /** Turf beside the road, under trees. */
+  verge: [-74, -51],
+} as const satisfies Record<string, readonly [x: number, y: number]>;
+
+/** Who, and where they stand or come in: u from the place's middle, x to the right and y down the screen. A shaman without an element holds glass and looses bolts; a necromancer casts cold. */
 export type Foes = readonly [who: Foe, x: number, y: number, element?: 'fire' | 'cold' | 'life' | 'shield'];
 
 export interface Group {
   readonly who: readonly Foes[];
-  /** They come when at most this many of those before still stand, or this many s after the fight began, whichever is first. With neither they come once all are beaten; the first group has neither. */
+  /**
+   * They come when at most this many of those before still stand, or this many s after the fight began, whichever is first. With neither they come once all are beaten; the first group has neither. They walk
+   * in: put them 23 u or more to the side of where the wizards begin, off the screen.
+   */
   readonly left?: number;
   readonly at?: number;
 }
@@ -35,7 +59,8 @@ export interface Challenge {
   readonly id: string;
   /** What the player reads before the fight, so it gives nothing of the guess away. */
   readonly name: string;
-  /** Where the wizards begin (default: the middle). */
+  readonly place: keyof typeof PLACES;
+  /** Where the wizards begin (default: the place's middle). */
   readonly start?: readonly [x: number, y: number];
   /** Rock walls, each a line from one point to the other: they stop feet and shots, and nothing breaks them. A Blink goes past them. */
   readonly rocks?: readonly (readonly [x1: number, y1: number, x2: number, y2: number])[];

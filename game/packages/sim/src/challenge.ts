@@ -25,8 +25,8 @@ import { atan2Turns } from './trig';
 import { KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type World } from './world';
 
 export const CHALLENGE = {
-  /** u between the wizards where they begin. */
-  apart: 1.6,
+  /** Where each wizard begins, u from the start: close together, so that a friend is no nearer the enemies than a step. */
+  seats: [[0, 0], [1.6, 0], [-1.6, 0], [0, -1.6]],
   /** The enemies keep their places until a wizard is this near one of them (u) or hurts one, as on the roads: you walk up to a fight, ready or not. */
   near: 8,
 } as const;
@@ -71,7 +71,7 @@ function setOut(w: World, n: number): void {
     wl.els.fill(0, k * N_EL, (k + 1) * N_EL);
   });
   w.enc.state.set([1, n | (1 << CAME), 0, 0]);
-  w.starts = Array.from({ length: MAX_SEATS }, (_, i): [number, number] => [sx + (i ? (i % 2 ? 1 : -1) * Math.ceil(i / 2) : 0) * CHALLENGE.apart, sy]);
+  w.starts = Array.from({ length: MAX_SEATS }, (_, i): [number, number] => { const [x, y] = CHALLENGE.seats[i % CHALLENGE.seats.length]; return [sx + x, sy + y]; });
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!w.seats.active[i] || b.kind[i] !== KIND.wizard) continue;
     getUp(w, i, 1); clearHands(w, i); fillSeat(w, i);

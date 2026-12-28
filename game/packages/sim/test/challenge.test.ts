@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
+import { CHALLENGE, CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
 import { wallAt } from '../src/walls';
 
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -53,7 +53,7 @@ describe('the fights to rate', () => {
     const level = (x: number, y: number): string => rows[Math.floor((y + w.def.h / 2) * 2)][Math.floor((x + w.def.w / 2) * 2)];
     for (const f of CHALLENGES) {
       const [px, py] = PLACES[f.place], [sx, sy] = f.start ?? [0, 0];
-      for (const [who, x, y] of [['start', sx, sy] as const, ['a friend', sx - 1.6, sy] as const, ['a friend', sx + 3.2, sy] as const, ...f.groups.flatMap((g) => g.who)]) {
+      for (const [who, x, y] of [...CHALLENGE.seats.map(([x, y], i) => [`wizard ${i}`, sx + x, sy + y] as const), ...f.groups.flatMap((g) => g.who)]) {
         if (wallAt(w, px + x, py + y, who === 'ballista' ? 1.2 : 0.7, -1, true) >= 0 || level(px + x, py + y) !== level(px, py)) wrong.push(`${f.id} (${f.place}): ${who} at ${x}, ${y}`);
       }
     }
@@ -110,7 +110,7 @@ describe('the fights to rate', () => {
   });
 
   it('come at once only where that is the fight', () => {
-    const early = CHALLENGES.filter((f) => { const w = fight(f.id); run(w, 3); return challengeNow(w)!.secs > 0; }).map((f) => f.id);
+    const early = CHALLENGES.filter((f) => { const w = fight(f.id, MAX_SEATS); run(w, 3); return challengeNow(w)!.secs > 0; }).map((f) => f.id);
     expect(early).toEqual(CHALLENGES.filter((f) => f.sudden).map((f) => f.id));
   });
 

@@ -75,31 +75,33 @@ const run = ({ key, kind }, ms) => page.evaluate(async (key, kind, ms) => {
   await pcs[0].setLocalDescription(offer); await pcs[0].setRemoteDescription(strip(answer)); await answerer.setLocalDescription(answer);
   await Promise.all(chans.map((c) => (c.readyState === 'open' ? null : new Promise((ok, no) => { c.onopen = ok; setTimeout(() => no(new Error('never opened')), 20000); }))));
   await window.lineOn(key);
-  // the game's exchange (lockstep.ts): send from the first input not acknowledged, 9 bytes each before base64
-  const TICK = 1000 / 60, t0 = performance.now(), ages = [], waits = [0, 0];
-  const have = [new Set(), new Set()], next = [0, 0], acked = [0, 0];
-  let sent = 0, most = 0;
+  // the game's exchange (lockstep.ts): send from the first input not acknowledged, 9 bytes each before base64. An end
+  // whose world is 60 ticks past the other's inputs stands still, and makes none.
+  const TICK = 1000 / 60, t0 = performance.now(), ages = [], stood = [0, 0];
+  const born = [[], []], have = [new Set(), new Set()], next = [0, 0], acked = [0, 0], due = [0, 0], sentAt = [0, 0];
   chans.forEach((c, i) => { c.onmessage = ({ data }) => {
     const now = performance.now() - t0, m = JSON.parse(data);
     acked[i] = Math.max(acked[i], m.ack);
-    for (let t = m.first; t < m.first + m.n; t++) if (!have[i].has(t)) { have[i].add(t); ages.push(now - t * TICK); }
+    for (let t = m.first; t < m.first + m.n; t++) if (!have[i].has(t)) { have[i].add(t); ages.push(now - born[1 - i][t]); }
     while (have[i].has(next[i])) next[i]++;
   }; });
-  await new Promise((end) => { const timer = setInterval(() => {
-    const now = performance.now() - t0;
+  await new Promise((end) => { let last = 0; const timer = setInterval(() => {
+    const now = performance.now() - t0, dt = now - last;
+    last = now;
     if (now > ms) { clearInterval(timer); end(); return; }
     chans.forEach((c, i) => {
-      const tick = Math.floor(now / TICK), first = Math.max(acked[i], tick - 119), n = tick - first + 1;
-      if (tick - next[i] > 60) waits[i]++;
-      if (skips && c.bufferedAmount > 0) return;
+      if (born[i].length - next[i] > 60) stood[i] += dt;
+      else for (due[i] += dt; due[i] >= TICK; due[i] -= TICK) born[i].push(now - due[i] + TICK);
+      if (skips && c.bufferedAmount > 0 && now - sentAt[i] < 500) return;
+      const upto = born[i].length, first = Math.max(acked[i], upto - 120), n = upto - first;
       c.send(JSON.stringify({ ack: next[i], first, n, d: 'x'.repeat(Math.ceil((n * 9 * 4) / 3)) }));
-      sent++; most = Math.max(most, c.bufferedAmount);
+      sentAt[i] = now;
     });
   }, 33); });
   pcs.forEach((pc) => pc.close());
   ages.sort((a, b) => a - b);
   const q = (p) => Math.round(ages[Math.min(ages.length - 1, Math.floor(ages.length * p))]);
-  return { median: q(0.5), p95: q(0.95), p99: q(0.99), worst: q(1), late: ages.filter((a) => a > 400).length / ages.length, waits: (waits[0] + waits[1]) / sent, buffered: most };
+  return { median: q(0.5), p95: q(0.95), p99: q(0.99), worst: q(1), late: ages.filter((a) => a > 400).length / ages.length, waits: (stood[0] + stood[1]) / (2 * ms) };
 }, key, kind, ms);
 await page.exposeFunction('relayPort', (key, end) => relays.get(key)[end].s.address().port);
 

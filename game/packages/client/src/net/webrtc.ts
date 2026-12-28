@@ -39,6 +39,8 @@ const MAX_PARTS = 512;
  * why: code/2026-12-28-match-packets-skip-a-full-line
  */
 const SAID_AGAIN = new Set(['ls', 'np']);
+/** ... but not for longer than this (ms): inputs are only repeated for 2 s (lockstep.ts). */
+const SKIP_MS = 500;
 
 export const newCode = (): string => Array.from({ length: 4 }, () => CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)]).join('');
 
@@ -90,6 +92,15 @@ export function webrtcBus(): RtcBus {
   let peer: Peer | null = null, door: Peer | null = null;
   let code = '', partId = 0, closed = false;
   const conns = new Map<string, DataConnection>();
+  /** When each connection last took a message. */
+  const sentAt = new WeakMap<DataConnection, number>();
+  /** The connections that were backed up as this turn of the page's loop began: what we send in it counts as waiting until the next. */
+  const full = new Map<DataConnection, boolean>();
+  const backedUp = (c: DataConnection): boolean => {
+    if (!full.size) queueMicrotask(() => full.clear());
+    if (!full.has(c)) full.set(c, c.dataChannel?.bufferedAmount > 0);
+    return full.get(c)! && performance.now() - (sentAt.get(c) ?? 0) < SKIP_MS;
+  };
   /** Pages we've asked for a connection, and when. */
   const asked = new Map<string, number>();
   const handlers: Handlers = new Map();
@@ -139,7 +150,11 @@ export function webrtcBus(): RtcBus {
     get code() { return code; },
     emit(topic, data) {
       const parts = inParts({ t: topic, d: data }, partId++);
-      for (const c of conns.values()) if (c.open && !(SAID_AGAIN.has(topic) && c.dataChannel?.bufferedAmount > 0)) for (const p of parts) { try { c.send(p); } catch { /* dropped: whoever needs it asks again */ } }
+      for (const c of conns.values()) {
+        if (!c.open || (backedUp(c) && SAID_AGAIN.has(topic))) continue;
+        sentAt.set(c, performance.now());
+        for (const p of parts) { try { c.send(p); } catch { /* dropped: whoever needs it asks again */ } }
+      }
     },
     on: (topic, fn) => subscribe(handlers, topic, fn),
     onLeave: (fn) => { leavers.push(fn); },

@@ -91,6 +91,8 @@ const JUDGE_MS = 400;
 const ASK_OTHER_MS = 4000;
 /** The match must have waited for a friend this long before the screen says so, and goes on saying it this long after (ms), so it doesn't flicker. */
 const HOLDUP_MS = 200, HOLDUP_LINGER_MS = 400;
+/** Nothing heard from a seat for this long: silent, not just waiting for someone itself. */
+const UNHEARD_MS = 500;
 
 /** A transport whose seat is set once it's known (a rejoining page learns it from the welcome). */
 type SeatTransport = Omit<Transport, 'self'> & { self: number; since: number };
@@ -335,14 +337,14 @@ export class NetPlay {
     });
   }
 
-  /** The match stands still, or crawls, until these players' inputs come (null: it runs). `all`: every other player, of two or more, so it is likely our own link. */
+  /** The match stands still, or crawls, until these players' inputs come (null: it runs). `all`: not a word comes from any other player, of two or more, so it is likely our own link. */
   waitingFor(): { names: string[]; all: boolean } | null {
     const s = this.session, h = this.holdup;
-    if (!s || this.state !== 'playing' || !h.since || this.now - h.since < HOLDUP_MS) return null;
+    if (!s || this.state !== 'playing' || this.fetching || !h.since || h.last - h.since < HOLDUP_MS) return null;
     const seats = h.seats.filter((p) => s.goneSeats()[p]?.until !== Infinity);
     if (!seats.length) return null;
     const others = Array.from({ length: this.players }, (_, p) => p).filter((p) => p !== this.seat && s.goneSeats()[p]?.until !== Infinity);
-    return { names: seats.map((p) => this.who(p)), all: others.length > 1 && seats.length === others.length };
+    return { names: seats.map((p) => this.who(p)), all: others.length > 1 && others.every((p) => seats.includes(p) && this.now - this.heard[p] > UNHEARD_MS) };
   }
 
   /** Only the room's host may start without someone, once its own page has loaded. */

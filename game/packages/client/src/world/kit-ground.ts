@@ -804,7 +804,7 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const q = j * nx + i, x = x0 + (i + 0.5) * CELL, y = y0 + (j + 0.5) * CELL; let d = Infinity;
       for (let s = 0; s < last; s++) d = Math.min(d, segDist(x, y, line[s] as [number, number], line[s + 1] as [number, number]));
-      if (d > ring) continue;
+      if (d > ring || (stone && stone[q] > 0)) continue;   // (a paved street keeps its own tracks: its stones lie by how far the middle is)
       let best = joined.get(q);
       if (!best) { const off = Math.abs((roadMid[q] / 255) * 3 - 1) * HALF, was = 1 - smooth(0.35, 0.85, off); joined.set(q, best = { off, deep: was > 0.05 ? Math.min(1, rutIn[q] / was) : 0 }); }
       // (nothing past either end, or the pair would close round it; and the far end melts into the track it joins)

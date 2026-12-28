@@ -3,7 +3,7 @@
  *
  * Every tick runs at once: our own input is known, and each other seat's input is predicted (the
  * buttons and walk of the last input we have from them, with no element presses or cheats, which would
- * otherwise repeat). Aim is guessed in world space: their cursor is assumed to stay on the same
+ * otherwise repeat). Aim is guessed in world space: their cursor is assumed to stay on the body it is on, or on the same
  * spot of the floor while they walk, or to carry on a steady sweep (see predictAim). Before each
  * tick the world is snapshotted. When a real input arrives
  * for a tick we already ran and it differs from what we predicted, the world rewinds to that tick
@@ -23,7 +23,7 @@
  * A newcomer takes a gone seat back from a later tick with resumeSeat() on the peers and
  * startMidway() on its own page, from a handover(): a confirmed snapshot and the inputs after it.
  */
-import { AIM_UNIT, HELD_BUTTONS, INPUT_BYTES, NO_INPUT, decodeInput, encodeInput, hashSnapshot, restore, snapshot, snapshotInto, step, type PlayerInput, type Snapshot, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, HELD_BUTTONS, INPUT_BYTES, MAX_BODIES, NO_INPUT, decodeInput, encodeInput, hashSnapshot, restore, snapshot, snapshotInto, step, type PlayerInput, type Snapshot, type World } from '@wizard-sim/sim';
 import { HASH_EVERY, LockstepSession, sameInput } from './lockstep';
 import type { Transport } from './transport';
 
@@ -38,6 +38,8 @@ const clampAim = (v: number) => Math.max(-32768, Math.min(32767, Math.round(v)))
 const POS_RING = 512;
 /** How long a confirmed tick's hash is held back before it is shared (ticks). */
 const HASH_SETTLE = 30;
+/** An aim this near (u, each way) a body's feet is on it: half an aim unit, which is what rounding takes off, and a little. */
+const ON_BODY = AIM_UNIT * 0.51;
 /** How many recent real inputs the world-point estimate may intersect. */
 const AIM_HISTORY = 24;
 /** Sampling delays (ticks between a peer reading its world and the tick its input is for) that are tried. */
@@ -151,10 +153,11 @@ export class RollbackSession extends LockstepSession {
   replaying = false;
   /** How remote aim is guessed (only predictions change: confirmed ticks always run the real inputs). */
   aimPrediction: AimPrediction = 'world';
-  /** Per tick in a ring: where each seat's wizard stood at the start of that tick (what the aim guess works from). */
+  /** Per tick in a ring: where every body stood at the start of that tick, and what it was (what the aim guess works from). */
   private posTick = new Int32Array(POS_RING).fill(-1);
-  private posX: Float64Array;
-  private posY: Float64Array;
+  private posX = new Float64Array(POS_RING * MAX_BODIES);
+  private posY = new Float64Array(POS_RING * MAX_BODIES);
+  private posKind = new Uint8Array(POS_RING * MAX_BODIES);
 
   constructor(world: World, net: Transport, seats: readonly number[], delay = 1, autoFlush = true, readonly window = 40, readonly far = window) {
     super(world, net, seats, delay, autoFlush);
@@ -162,8 +165,6 @@ export class RollbackSession extends LockstepSession {
     this.gone = seats.map(() => null);
     this.muted = seats.map(() => false);
     this.heardAt = seats.map(() => 0);
-    this.posX = new Float64Array(POS_RING * seats.length);
-    this.posY = new Float64Array(POS_RING * seats.length);
   }
 
   /**
@@ -370,11 +371,26 @@ export class RollbackSession extends LockstepSession {
     return NO_INPUT;
   }
 
-  /** Index into posX / posY of seat p's wizard at the start of tick t, or -1 if we don't have it. */
+  /** Index into posX / posY of seat p's wizard at the start of tick t, or -1 if we don't have it. (A wizard's body slot is its seat.) */
   private posAt(t: number, p: number): number {
     if (t < 0) return -1;
     const r = t % POS_RING;
-    return this.posTick[r] === t ? r * this.seats.length + p : -1;
+    return this.posTick[r] === t ? r * MAX_BODIES + this.seats[p] : -1;
+  }
+
+  /**
+   * The aim for tick t if seat p's cursor was on a body at its last real input (tick k), which aims at that body's feet
+   * exactly (client input.ts aimPoint): it goes with the body. null: it was on none, or that body is gone.
+   */
+  private aimAtBody(t: number, p: number, k: number, last: PlayerInput): [number, number] | null {
+    const from = this.posAt(k - this.delay, p), now = this.posAt(t - this.delay, p);
+    if (from < 0 || now < 0) return null;
+    const me = this.seats[p], was = from - me, is = now - me, x = this.posX[from] + last.aimX * AIM_UNIT, y = this.posY[from] + last.aimY * AIM_UNIT;
+    for (let i = 0; i < MAX_BODIES; i++) {
+      if (i === me || !this.posKind[was + i] || Math.abs(this.posX[was + i] - x) > ON_BODY || Math.abs(this.posY[was + i] - y) > ON_BODY) continue;
+      return this.posKind[is + i] !== this.posKind[was + i] ? null : [clampAim((this.posX[is + i] - this.posX[now]) / AIM_UNIT), clampAim((this.posY[is + i] - this.posY[now]) / AIM_UNIT)];
+    }
+    return null;
   }
 
   /**
@@ -390,6 +406,8 @@ export class RollbackSession extends LockstepSession {
    */
   private predictAim(t: number, p: number, k: number, last: PlayerInput): [number, number] {
     if (this.aimPrediction === 'relative') return [last.aimX, last.aimY];
+    const body = this.aimAtBody(t, p, k, last);
+    if (body) return body;
     const U = AIM_UNIT;
     // 1. A still cursor.
     let bestD = -1, bestN = 0, mx = 0, my = 0;
@@ -466,10 +484,10 @@ export class RollbackSession extends LockstepSession {
   private runTick(head = this.tick): void {
     const t = this.tick;
     this.keep(t, head);
-    // Where every wizard stands now (the aim guess works from it); a wizard's body slot is its seat.
+    // Where everybody stands now: the aim guess works from it.
     const r = t % POS_RING, b = this.world.bodies;
     this.posTick[r] = t;
-    this.seats.forEach((seat, p) => { this.posX[r * this.seats.length + p] = b.x[seat]; this.posY[r * this.seats.length + p] = b.y[seat]; });
+    this.posX.set(b.x, r * MAX_BODIES); this.posY.set(b.y, r * MAX_BODIES); this.posKind.set(b.kind, r * MAX_BODIES);
     const ins = this.seats.map((_, p) => this.inputFor(t, p));
     this.used.set(t, ins);
     const all: PlayerInput[] = [];

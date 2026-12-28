@@ -9,11 +9,11 @@ import { opt } from '../dev-options';
 const LANDS = ['', 'chalk', 'pass'] as const;
 export const LAND_U = { grLand: { value: 0 }, /** how much of the ground snow covers, 0 to 1, low down and at the land's top (the pass) */ grSnow: { value: [0, 0] }, /** the land's top (u): the snow lies deepest there */ grTop: { value: [0, 0] } };
 /** The land's painted rock (textures/land-rock-<name>.png), laid over every stone in it by where it lies in the world, and tiles of it to the u; 0 while there is no painting. */
-const ROCK_U = { landRockMap: { value: null as THREE.Texture | null }, landRockS: { value: 0 } };
+const ROCK_U = { landRockMap: { value: null as THREE.Texture | null }, landRockS: { value: 0 }, /** the steps' own earth (textures/bank-earth), for the earth between a cliff's stones */ landEarthMap: { value: null as THREE.Texture | null } };
 /** u across a tile of each painting. Chalk's holds two seams of flint, so it goes at most twice up the tallest cliff. */
 const ROCK_TILE: Record<string, number> = { chalk: 13, pass: 9 };
 /** Draw the land's stone from this painting from now on (none: the plain rock, recoloured). */
-export function setLandRock(t?: THREE.Texture): void { ROCK_U.landRockMap.value = t ?? null; ROCK_U.landRockS.value = t ? 1 / (ROCK_TILE[landName()] ?? 10) : 0; }
+export function setLandRock(t?: THREE.Texture, earth?: THREE.Texture): void { ROCK_U.landEarthMap.value = earth ?? null; ROCK_U.landRockMap.value = t ?? null; ROCK_U.landRockS.value = t ? 1 / (ROCK_TILE[landName()] ?? 10) : 0; }
 /** u from the land's top to where the snow starts to thin out, and to where there is little of it. */
 const CLIMB = [45, 190];
 /** How much snow lies at (x, y). */
@@ -119,6 +119,8 @@ export const ringLong = (x: number, y: number): number => (LAND_U.grLand.value !
 interface Cells { nx: number; ny: number; x0: number; y0: number; cell: number; top: Float32Array; lawn: Uint8Array; patch: Float32Array; long: Float32Array; /** how worn the ground is, where it has settled (settled.ts) */ worn: Float32Array | null; /** u to the nearest worn way */ dWear: Float32Array; noise: (x: number, y: number) => number }
 /** u: how far a scarp reaches down from its brim, and back over it. */
 const SCARP = { down: 3.4, back: 0.5 };
+/** u back from a brim on the pass that the earth at its foot runs on. */
+const BRIM = 1.5;
 /** The cells beside a cell where higher ground stands between it and the camera. */
 const HIDDEN = [[0, 1], [-1, 1], [1, 1], [0, 2]];
 /** On chalk the turf has slipped off every step in the land: its low side is bare along most of the brim, in long stretches with a ragged foot. Off the ways the grass grows long, in drifts that lie along the wind; on the pass it is snow that lies there. */
@@ -137,7 +139,7 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const q = j * nx + i, t = top[q], by = [i ? top[q - 1] : NaN, i < nx - 1 ? top[q + 1] : NaN, j ? top[q - nx] : NaN, j < ny - 1 ? top[q + nx] : NaN];
     if (by.some((o) => o < t - 0.02)) reach(up, SCARP.down, i, j, (o, mine) => mine > o + 0.3);
-    if (by.some((o) => o > t + 0.02)) reach(down, SCARP.back, i, j, (o, mine) => mine < o - 0.3);
+    if (by.some((o) => o > t + 0.02)) reach(down, snowy ? BRIM : SCARP.back, i, j, (o, mine) => mine < o - 0.3);
   }
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const q = j * nx + i;
@@ -152,10 +154,21 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
     // (behind a step that rises toward the camera its foot is hidden, and the map would only smear that snow over the brim in a thin white line)
     if (snowy && HIDDEN.some(([di, dj]) => top[(j + dj) * nx + i + di] > top[q] + 0.3)) { long[q] = 0; continue; }
     if (snowy && up[q] < 3) long[q] = Math.max(long[q], Math.min(1, Math.max(0, (1.5 * noise(x * 0.16 + 5, y * 0.16) + 1.6 * snowAt(x, y) - 0.9 - 0.5 * up[q]) * 1.4)) * Math.min(1, Math.max(0, (dWear[q] - 1.2) / 1.2)));   // (drifted against a step's foot)
-    const near = Math.min(up[q] / SCARP.down, down[q] / SCARP.back);
+    const near = snowy ? up[q] / SCARP.down : Math.min(up[q] / SCARP.down, down[q] / SCARP.back);
     if (near >= 1) continue;
     const open = Math.min(1, Math.max(0, (noise(x * 0.09 + 17, y * 0.09) - 0.3) * 6)), rag = (noise(x * 1.3 + 3, y * 1.3) - 0.5) * 0.5;
-    patch[q] = Math.max(patch[q], Math.min(1, Math.max(0, (1 - near + rag) * 2.6)) * open);
+    // (on the pass a slope and no plateau: its mats end along it by their own blades, and a plateau's edge is the map's own cells)
+    patch[q] = Math.max(patch[q], (snowy ? Math.min(1, Math.max(0, 1.1 - up[q] / 2.6 + 0.4 * rag)) : Math.min(1, Math.max(0, (1 - near + rag) * 2.6))) * open);
+  }
+  // (a low floor is drawn on in under its step's brim, over cells that count as the higher ground: there its earth has to run on, or it ends in the cells' corners)
+  if (snowy) {
+    const R = Math.ceil(BRIM / cell), foot = patch.slice();
+    for (let j = R; j < ny - R; j++) for (let i = R; i < nx - R; i++) {
+      const q = j * nx + i; if (down[q] > BRIM || !lawn[q]) continue;
+      for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+        const o = q + dj * nx + di; if (top[o] < top[q] - 0.3) patch[q] = Math.max(patch[q], foot[o] * Math.min(1, 1.15 - Math.hypot(di, dj) * cell / 1.3));
+      }
+    }
   }
 }
 
@@ -248,8 +261,8 @@ vTpPos = (modelMatrix * lrAt).xyz;`);
         float rn = 0.5 + 0.22 * sin(rq.x * 2.9 + 1.9 * sin(rq.y * 2.3)) + 0.16 * sin(rq.y * 6.1 + 2.1 * sin(rq.x * 5.3)) + 0.12 * sin(rq.x * 17.0 + 3.0 * sin(rq.y * 13.0));
         if (vRim > rn) discard; }\n#include <clipping_planes_fragment>`);
     }
-    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${LAND_ROCK}\nvoid main() {`)   // (after the varyings it reads)
-      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); ${own ? 'diffuseColor.rgb *= vec3(0.93, 0.96, 1.08);' : soil ? 'diffuseColor.rgb = vec3(0.27, 0.18, 0.115) * (0.5 + 2.2 * lrL);' : 'diffuseColor.rgb = landStone(lrL);'} vec2 lrQ = vTpPos.xz; float lrU = normalize(vTpNrm).y - 0.17 * smoothstep(0.15, 0.75, sin(lrQ.x * 1.1 + 1.9 * sin(lrQ.y * 0.8)) * sin(lrQ.y * 1.5 + 1.6 * sin(lrQ.x * 0.7)) + 0.22 * sin(lrQ.x * 6.1 + 2.0 * sin(lrQ.y * 4.7))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.70, 0.78, lrU + (lrL - 0.2) * 0.25) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { vec3 lrC = landStone(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))); diffuseColor.rgb = ${own === 'paint' ? 'diffuseColor.rgb' : own ? 'mix(diffuseColor.rgb, lrC, smoothstep(-0.02, 0.01, diffuseColor.r - diffuseColor.g))' : 'lrC'}; }${soil ? LAND_SOIL : ''}\n#include <normal_fragment_begin>`);
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${LAND_ROCK}\n${soil ? 'uniform sampler2D landEarthMap;\n' : ''}void main() {`)   // (after the varyings it reads)
+      .replace('#include <normal_fragment_begin>', `if (landRock > 1.5) { float lrL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); ${own ? 'diffuseColor.rgb *= vec3(0.93, 0.96, 1.08);' : soil ? `vec2 leT = normalize(vec2(-vTpNrm.z, vTpNrm.x) + 1e-5); diffuseColor.rgb = texture2D(landEarthMap, vec2(dot(vTpPos.xz, leT) / 5.0, 0.02 + 0.96 * abs(fract(vTpPos.y / 5.2) * 2.0 - 1.0))).rgb * (0.95 + 1.8 * lrL);` : 'diffuseColor.rgb = landStone(lrL);'} vec2 lrQ = vTpPos.xz; float lrU = normalize(vTpNrm).y - 0.17 * smoothstep(0.15, 0.75, sin(lrQ.x * 1.1 + 1.9 * sin(lrQ.y * 0.8)) * sin(lrQ.y * 1.5 + 1.6 * sin(lrQ.x * 0.7)) + 0.22 * sin(lrQ.x * 6.1 + 2.0 * sin(lrQ.y * 4.7))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.85, 0.93), smoothstep(0.70, 0.78, lrU + (lrL - 0.2) * 0.25) * smoothstep(0.05, 0.6, mix(landSnow.x, landSnow.y, smoothstep(${CLIMB[1]}.0, ${CLIMB[0]}.0, distance(vTpPos.xz, landTop))))); }\n  else if (landRock > 0.5) { vec3 lrC = landStone(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))); diffuseColor.rgb = ${own === 'paint' ? 'diffuseColor.rgb' : own ? 'mix(diffuseColor.rgb, lrC, smoothstep(-0.02, 0.01, diffuseColor.r - diffuseColor.g))' : 'lrC'}; }${soil ? LAND_SOIL : ''}\n#include <normal_fragment_begin>`);
   };
   m.customProgramCacheKey = () => `${key()}land-rock${rim}${soil}${own}`;
   return m;

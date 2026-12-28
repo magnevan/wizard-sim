@@ -1620,7 +1620,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   #ifdef GR_CARD
   c = landGrass(c, p, 0.0, lg);
   #else
-  c = landGrass(c, p, grLand > 1.5 ? smoothstep(0.80, 1.0, wn) : bare, lg);   // (the pass's straw mats lie on trodden yards too, not on what is walked every day)
+  c = landGrass(c, p, grLand > 1.5 ? max(smoothstep(0.80, 1.0, wn), 0.85 * smoothstep(0.30, 0.85, dt.a + (lwN(p * 1.3) - 0.5) * 0.5 + (lwN(p * 4.1 + 7.0) - 0.5) * 0.2)) : bare, lg);   // (the pass's straw mats lie on trodden yards too, not on what is walked every day, and draw back from a step's foot)
   if (chalk) { vec4 yd = grBand(p, 4.0); yd.g = grBand(rutP, 4.0).g; c = chalkYard(c, p, yd, bare, rut.x, wn, s.r); }
   if (grLand > 0.5 && grBn > 3.5) {
     // (a land of its own has no mud, moss or fallen leaves to speak of: of how it settled it shows the rise and fall, and the lip where the turf breaks off)

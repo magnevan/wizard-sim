@@ -34,13 +34,14 @@ FIT = {
     'standing-torch': ('standing-torch', 0, 'y', 3.6), 'lean-to': ('lean-to', None, 'x', 5.0), 'barge-hall': ('barge-hall', None, 'x', 8.0), 'chair-throne': ('chair-throne', 0, 'x', 3.4), 'stump-forge': ('stump-forge', 0, 'x', 4.6),
     'stone-doorway': ('stone-doorway', None, 'y', 5.4), 'slab-coffin': ('slab-coffin', 0, 'z', 4.6), 'green-lamp': ('green-lamp', 0, 'y', 5.0), 'skull-pole': ('skull-pole', 0, 'y', 3.8),
     'gate-post': ('gate-post', 0, 'y', 4.4), 'toll-bar': ('toll-bar', None, 'y', 1.7),
+    'stone-tomb': ('stone-tomb', None, 'x', 4.4), 'stew-table': ('stew-table', 0, 'x', 4.2), 'lantern-cart': ('lantern-cart', None, 'x', 4.8),
     'cover-wagon': ('cover-wagon', 0, 'y', 5.4),
     'tree-old': ('graspa', 0, 'x', 17.0), 'tree-old-split': ('graspb', 0, 'x', 16.0), 'root-heave': ('rootheave', 0, 'x', 13.0), 'root-rock': ('rootrock', 0, 'x', 6.5),
     'tree-tall': ('talltree', 0, 'x', 6.4), 'root-arch': ('rootarch', 0, 'x', 15.0), 'hollow-log': ('oldlog', None, 'x', 9.0),
 }
 ON_FOOT = {'lamp-post', 'iron-street-lamp', 'green-lamp'}   # set with the foot of its post on the middle, not its whole width
 THIN = {'lamp-post': 0.8}   # drawn slimmer than it came, by this much across
-LIGHTER = {'townhouse': 0.68, 'woodland-hut': 0.72}   # its painted darks lifted (a gamma): the shaded side of a dark roof is black at dusk
+LIGHTER = {'townhouse': 0.68, 'woodland-hut': 0.72, 'stew-table': 0.85, 'stone-tomb': lambda im: greyer(im)}   # its painted darks lifted (a gamma): the shaded side of a dark roof is black at dusk
 # grown into the ground: how far the model's foot is sunk under the floor (u), and how much lower its roots lie, from [u, u] out from the
 # trunk, than they came, so that a wizard stands over them. Where they go in is written to ROOTS for the ground (kit-ground.ts, tess_layout.py)
 SUNK = {'tree-old': (1.15, 0.6, 2.6, 5.0), 'tree-old-split': (0.42, 0.75, 3.0, 5.0), 'tree-tall': (0.6, 0.4, 0.9, 2.2), 'root-heave': (0.14, 0.72, 0, 0.1), 'root-rock': (0.3, 1, 0, 1)}
@@ -86,6 +87,15 @@ def earthy(im):
     out = a * (1 - red[..., None]) + (lum[..., None] * [1.42, 0.92, 0.5] + [0.06, 0.03, 0.0]) * red[..., None]
     out = out * (1 - blue[..., None]) + lum[..., None] * [1.08, 1.0, 0.88] * blue[..., None]
     return Image.fromarray((np.clip(out, 0, 1) * 255).round().astype('uint8'))
+
+
+def greyer(im):
+    """The tomb's brown stone brought to the headstones' lighter, cooler grey; its moss keeps its green."""
+    a = np.asarray(im, float) / 255
+    lum = a @ [0.3, 0.59, 0.11]
+    moss = np.clip((a[..., 1] - 1.35 * a[..., 2]) / 0.1, 0, 1)[..., None]
+    grey = lum[..., None] ** 0.72 * [0.98, 1.0, 1.0]
+    return Image.fromarray((np.clip(grey * (1 - moss) + a ** 0.8 * moss, 0, 1) * 255).round().astype('uint8'))
 
 
 def lighter(j, bn, gamma):

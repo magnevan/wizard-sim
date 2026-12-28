@@ -260,7 +260,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       mark('vigil', s.x, s.y);
       // one grave with a doorway over it, green lamps still lit, and the man who was told to watch it
       bare(s, 10, [-2, 11], [2, 11]);
-      things(s, [['stone-doorway', 0, 16.4, 2.2, { turn: 'S', name: 'the doorway of the tomb' }], ['slab-coffin', 0, 12.6, 1.8, { turn: 'S', name: 'whoever he watches over' }], ['green-lamp', -3.6, 13.4, 0.7], ['green-lamp', 3.6, 13.4, 0.7], ['standing-stone', -7, 15.4, 1, { scale: 1.4 }], ['standing-stone', 7, 15.4, 1, { scale: 1.4 }], ['standing-stone', -9.4, 10.4, 0.9], ['standing-stone', 9.4, 10.4, 0.9]]);
+      things(s, [['stone-doorway', 0, 16.4, 2.2, { turn: 'S', name: 'the doorway of the tomb' }], ['stone-tomb', 0, 12.6, 2.2, { turn: 'S', name: 'whoever he watches over' }], ['green-lamp', -3.6, 13.4, 0.7], ['green-lamp', 3.6, 13.4, 0.7], ['standing-stone', -7, 15.4, 1, { scale: 1.4 }], ['standing-stone', 7, 15.4, 1, { scale: 1.4 }], ['standing-stone', -9.4, 10.4, 0.9], ['standing-stone', 9.4, 10.4, 0.9]]);
       marks(s, 'vigil', [[0, 9.2], [-3, 7.6]]);
       marks(s, 'vigil-grave', [[-6, 12], [6, 12], [-6, 7.4], [6, 7.4], [-10.6, 13.4], [10.6, 13.4]], 0.6);
     },
@@ -327,7 +327,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       const heads = [[-12, 16.4], [-7.6, 17], [-3.4, 16.4], [0.8, 17.2], [5.2, 16.6], [9.6, 17], [-12.6, 11.6], [13, 13], [-10.4, 20.6], [-5.4, 21], [-0.6, 20.4], [4, 21], [8.6, 20.6]];
       heads.forEach(([d, o], n) => put(`dress.headstone-${['round', 'cross', 'broken', 'round'][(n * 7) % 4]}`, ...beside(s, d, o), 0.7, { turn: 166 + ((n * 11) % 29), name: 'a headstone' }));
       things(s, [['cart', 11.6, 3.6, 1.4], ['crates', 13.6, 6.2], ['green-lamp', -3, 5.4, 0.8], ['green-lamp', 9.2, 9.6, 0.7], ['earth-heap-small', -8.6, 14, 1.1], ['earth-heap-small', 2.8, 14.6, 1.1], ['earth-heap-small', 8.8, 14, 1.1]]);
-      nearby('slab-coffin', beside(s, 13.4, 9.8), 2);
+      nearby('stone-tomb', beside(s, 13.4, 9.8), 2);
       // the graveyard's wall along the road, fallen where they came in
       wall(s, [-15, 4.8], [-11, 4.6], [-6, 4.8]); wall(s, [15.4, 4.8], [19, 4.8]);
     },
@@ -377,7 +377,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       put('dress.stone-doorway', ...ring(s, -Math.PI / 2, 10.4), 2.4, { keep: -1, turn: 'S', name: 'the doorway of the old ring' });
       for (let n = 0; n < 11; n++) { const a = (n / 11) * 2 * Math.PI + 0.2; put('dress.standing-stone', ...ring(s, a, 10.4), 0.9, { scale: Math.sin(a) > 0.8 ? 0.7 : 1.5 + (n % 3) * 0.2, turn: facing(a + Math.PI), keep: -1, name: 'a stone of the old ring' }); }
       kerb([...Array(11).keys()].map((n) => (n / 11) * TURN + 0.2), 10.4, ['stub', 'wedge', 'stub', 'circle'], (piece, x, y, r, more) => { const a = Math.atan2(y, x); if (Math.cos(a + Math.PI / 2) < 0.9 && gates.every((g) => Math.cos(a - g) < 0.9)) put(piece, s.x + x, s.y + y, 0.7, { keep: -1, ...more }); }); // (not across its doorway, nor where the track comes in)
-      put('dress.slab-coffin', s.x, s.y, 1.8, { keep: -1, turn: 'S', name: 'the coffin in the middle' });
+      put('dress.stone-tomb', s.x, s.y, 2.2, { keep: -1, turn: 'S', name: 'the tomb in the middle' });
       for (const a of [-2.1, -1.04]) put('dress.green-lamp', ...ring(s, a, 6), 0.7, { keep: -1, turn: 'S' });
       trodden([ring(s, 0, 2), ring(s, Math.PI, 2)], 13);
       for (const [a, d] of [[0.14, 7], [0.36, 7], [0.6, 7.2], [0.9, 7.2]]) put('dress.earth-heap-small', ...ring(s, (a + 0.045) * 2 * Math.PI, d + 0.6), 0.6, { scale: 0.6 });
@@ -410,7 +410,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       // the shades come out from between the houses, wherever there is room for one
       for (let q = 0, a = 0.3; q < 12 && a < 20; a += 0.37) { const p = ring(town, a, town.r - 3 - (q % 3) * 3); if (clear(...p, 1.2) && even(...p, 1)) mark(`shade-${q++}`, ...p, 0.8); }
       for (const [d, o, piece] of [[-7, -8, 'dress.cart'], [8, -8.5, 'dress.crates'], [-10, 7.5, 'dress.bench']]) put(piece, ...beside(town, d, o), 1.2);
-      for (const [piece, d, o] of [['lamplighter-ladder', 2.6, 8.8], ['dead-lanterns', -4, -7], ['great-lantern', 21, 10], ['dead-lanterns', -20, -7]]) nearby(piece, beside(town, d, o), 1.3);
+      for (const [piece, d, o] of [['lamplighter-ladder', 2.6, 8.8], ['dead-lanterns', -4, -7], ['lantern-cart', 21, 10], ['dead-lanterns', -20, -7]]) nearby(piece, beside(town, d, o), 1.3);
       say.push(`${inTown} houses in the town`);
       trodden([beside(town, -12, 3), beside(town, 12, 3)], 11);
     },
@@ -492,7 +492,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     },
     feast(put1) {
       // tables laid in the wood, and nobody at them
-      put1('dress.feast-table', -2.8, -2.4, 1.8, { front: 'S', name: 'a table laid for guests' }); put1('dress.feast-table', 3.2, -2.4, 1.8, { front: 'S', name: 'a table laid for guests' });
+      put1('dress.feast-table', -2.8, -2.4, 1.8, { front: 'S', name: 'a table laid for guests' }); put1('dress.stew-table', 3.4, -2, 1.9, { turn: 160, name: 'a table laid for guests' });
       put1('dress.lantern-post', -6.8, -4, 0.8); put1('dress.lantern-post', 7.2, -4, 0.8); put1('dress.barrel', 0.2, -5.8, 0.8); put1('setpiece.tree-cherry', -10, -6.4, 1.6, { scale: 0.9 }); put1('setpiece.tree-cherry', 10.4, -6.8, 1.6, { scale: 0.9 });
     },
     throne(put1) {
@@ -507,7 +507,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     },
     lanterns(put1) {
       // where the lamps of some road were taken when they went out
-      put1('dress.great-lantern', 0, -4, 1.4, { name: 'a great lantern, gone out' }); put1('dress.dead-lanterns', -4.4, -2, 1.4, { front: 'S' }); put1('dress.dead-lanterns', 4.6, -2.6, 1.4, { front: 'E' }); put1('dress.lantern-post', 2.6, -5.4, 0.8);
+      put1('dress.lantern-cart', 0, -3.4, 2.2, { turn: 158, name: 'a cart of street lanterns, gone out' }); put1('dress.dead-lanterns', -4.6, -2.2, 1.2, { front: 'S', scale: 0.7 }); put1('dress.dead-lanterns', 4.4, -1.6, 1.2, { front: 'E', scale: 0.6 }); put1('dress.lantern-post', 2.6, -5.4, 0.8);
       put1('setpiece.tree-birch', -7, -7, 1.6); put1('setpiece.tree-birch', 6.4, -7.4, 1.6);
     },
     outpost(put1, g) {
@@ -522,7 +522,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     },
     robbed(put1, g) {
       // a grave that was opened, and the coffin they found too heavy
-      put1('dress.open-grave', -2.4, -3, 1.8, { front: 'S' }); put1('dress.slab-coffin', 3, -2.6, 1.8, { turn: 200, name: 'a stone coffin' }); put1('dress.headstone-cross', -2.4, -5.8, 0.7, { turn: 176, name: 'a headstone' }); put1('dress.earth-heap-small', -6, -2, 1.2);
+      put1('dress.open-grave', -2.4, -3, 1.8, { front: 'S' }); put1('dress.stone-tomb', 3, -2.6, 2.2, { turn: 200, name: 'a stone coffin' }); put1('dress.headstone-cross', -2.4, -5.8, 0.7, { turn: 176, name: 'a headstone' }); put1('dress.earth-heap-small', -6, -2, 1.2);
       put1('setpiece.tree-oak', 5.6, -8, 1.8);
     },
   };

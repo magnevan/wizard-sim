@@ -4,9 +4,9 @@ import type { Transport } from '../../packages/net/src';
 export interface Link {
   /** Round trip, ms, and up to this much more at random (both halved each way). */
   rtt: number; jitter: number;
-  /** Share of packets lost, and how many in a row a loss tends to take. */
+  /** Share of the time (in slots of SLOT ms) in which packets are lost, and how many slots in a row a loss tends to take. */
   loss: number; run: number;
-  /** Nothing gets through for this long (ms), once a stretch, from a second after its first scored tick. */
+  /** Nothing gets through for this long (ms), once a stretch, from its first scored tick. */
   out?: number;
 }
 
@@ -19,37 +19,46 @@ export const LINKS: Record<string, Link> = {
   dropout: { rtt: 100, jitter: 20, loss: 0.01, run: 1, out: 2000 },
 };
 
+/** A page sends about this often (ms). The weather goes by time and not by packet, so that sending more often doesn't shorten a bad spell. */
+const SLOT = 33;
+
+/** Seeded luck (mulberry32). */
+function luck(seed: number): () => number {
+  return () => {
+    let t = (seed = (seed + 0x6d2b79f5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** One direction between two pages: which slots are bad so far, and the luck of its delays. */
+interface Way { bad: boolean[]; loss: () => number; delay: () => number }
+
 export class Net {
   now = 0;
   private flying: { at: number; n: number; from: number; to: number; data: Uint8Array }[] = [];
   private sent = 0;
-  /** Per direction: is a run of losses going? */
-  private losing = new Map<string, boolean>();
+  private ways = new Map<number, Way>();
   bytes = 0;
 
-  constructor(private readonly link: Link, private readonly seats: number, private seed: number, private readonly outFrom: number) {}
+  constructor(private readonly link: Link, private readonly seats: number, private readonly seed: number, private readonly outFrom: number) {}
 
-  private rand(): number {
-    let t = (this.seed = (this.seed + 0x6d2b79f5) >>> 0);
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  }
-
-  private lost(way: string): boolean {
-    const { loss, run, out } = this.link, luck = this.rand();
-    if (out && this.now >= this.outFrom && this.now < this.outFrom + out) return true;
-    // a run ends with chance 1/run a packet, and starts as often as keeps the share lost at `loss`
-    const now = this.losing.get(way) ? luck >= 1 / run : luck < loss / (run * (1 - loss));
-    this.losing.set(way, now);
-    return now;
+  private lost(w: Way): boolean {
+    const { loss, run, out } = this.link, slot = Math.floor(this.now / SLOT);
+    // a bad spell ends with chance 1/run a slot, and starts as often as keeps the share lost at `loss`
+    while (w.bad.length <= slot) w.bad.push(w.bad.at(-1) ? w.loss() >= 1 / run : w.loss() < loss / (run * (1 - loss)));
+    return w.bad[slot] || (!!out && this.now >= this.outFrom && this.now < this.outFrom + out);
   }
 
   page(self: number): Transport {
     const send = (to: number, data: Uint8Array) => {
       this.bytes += data.length;
-      const late = this.link.rtt / 2 + this.rand() * (this.link.jitter / 2), lost = this.lost(`${self}-${to}`);
-      if (!lost) this.flying.push({ at: this.now + late, n: this.sent++, from: self, to, data: data.slice() });
+      const key = self * this.seats + to;
+      let w = this.ways.get(key);
+      if (!w) this.ways.set(key, (w = { bad: [], loss: luck(this.seed * 1000 + key * 2), delay: luck(this.seed * 1000 + key * 2 + 1) }));
+      const late = this.link.rtt / 2 + w.delay() * (this.link.jitter / 2);
+      if (!this.lost(w)) this.flying.push({ at: this.now + late, n: this.sent++, from: self, to, data: data.slice() });
     };
     return {
       self, send,

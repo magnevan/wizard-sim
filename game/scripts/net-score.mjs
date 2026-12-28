@@ -3,7 +3,7 @@
 //   node scripts/net-score.mjs pack <report.json.gz> --lands <dir> --out <dir> [--tree <checkout>]    once per report, with a checkout of the report's build
 //   node scripts/net-score.mjs score <pack or dir>... --lands <dir> [--tree <checkout>] [--builds <dir>] [--hands sent|headings] [--links a,b] [--window 60] [--every 1] [--jobs 4] [--json out.json]
 //   node scripts/net-score.mjs compare <old.json> <new.json>    two of those --json files: the change, and how sure it is
-//   node scripts/net-score.mjs speed <pack or dir>... --lands <dir> --old <checkout> --new <checkout> [--every 4] [--rounds 5] [--json out.json]
+//   node scripts/net-score.mjs speed <pack or dir>... --lands <dir> --old <checkout> --new <checkout> [--every 8] [--rounds 6] [--json out.json]
 import { fork } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism, tmpdir } from 'node:os';
@@ -46,6 +46,7 @@ async function bundle(entry, tree, out, rules = tree) {
 /** The checkout of the build a recording is from (`--builds <dir>`/build-<commit>): only that build plays its worlds truly. Without it the tree's own rules have to do. */
 const rulesFor = (commit, tree) => {
   const dir = opt('--builds'), at = dir && readdirSync(dir).find((d) => d.startsWith('build-') && commit.startsWith(d.slice(6)));
+  if (dir && !at) console.log(`No build-${commit} in ${dir}: its worlds go by the rules of ${tree}`);
   return at ? join(dir, at) : tree;
 };
 const land = (dir) => async (id) => JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8')).room;
@@ -139,14 +140,16 @@ const RATES = {
 };
 /** Two scores (--json files) of the same stretches: the change of each count, and between what bounds it lies when the stretches are drawn again at random (19 times out of 20). */
 function compare() {
-  const [a, b] = files.map((f) => JSON.parse(readFileSync(f, 'utf8')).by), at = Object.keys(a).filter((k) => b[k]);
+  const read = files.map((f) => JSON.parse(readFileSync(f, 'utf8')));
+  if (read.some((r) => Object.values(r.total).some((t) => t.wrongWorlds || t.unfinished))) { console.error('REFUSED: one of these scores was refused'); process.exitCode = 1; return; }
+  const [a, b] = read.map((r) => r.by), at = Object.keys(a).filter((k) => b[k]);
   if (at.length !== Object.keys(a).length || at.length !== Object.keys(b).length) console.log(`Only the ${at.length} stretches both have are compared.`);
   let seed = 1;
   const luck = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) / 2 ** 24; };
   const rows = {};
-  for (const link of Object.keys(a[at[0]])) for (const [name, of] of Object.entries(RATES)) {
+  for (const link of Object.keys(a[at[0]]).filter((l) => b[at[0]][l])) for (const [name, of] of Object.entries(RATES)) {
     const x = at.map((k) => of(a[k][link])), y = at.map((k) => of(b[k][link])), sum = (v) => v.reduce((p, q) => p + q, 0);
-    if (!sum(x)) continue;
+    if (!sum(x)) { if (sum(y)) (rows[name] ??= {})[link] = `none, now ${sum(y).toFixed(1)} in all`; continue; }
     const drawn = Array.from({ length: 2000 }, () => { let p = 0, q = 0; for (let i = 0; i < at.length; i++) { const k = Math.floor(luck() * at.length); p += x[k]; q += y[k]; } return p ? 100 * (q / p - 1) : 0; }).sort((p, q) => p - q);
     (rows[name] ??= {})[link] = `${(100 * (sum(y) / sum(x) - 1)).toFixed(0)}% (${drawn[50].toFixed(0)} to ${drawn[1949].toFixed(0)})`;
   }
@@ -160,6 +163,8 @@ async function speed() {
     await bundle('score.ts', trees.old, join(tmp, 'old')); await bundle('score.ts', trees.new, join(tmp, 'new'));
     // A process of its own for every round, and which version loads and runs first takes turns: the compiler treats two copies of the same code unalike.
     const got = await inChildren(Array.from({ length: rounds }, (_, r) => ({ do: 'speed', at: ['old', 'new'].map((v) => join(tmp, v, 'main.mjs')), lands: lands(), part: work, flip: r % 2 === 1 })), Number(opt('--jobs', 1)));
+    if (!got[0].ticks && !got[0].differ) throw new Error('none of these stretches can be played by these rules');
+    if (rounds < 3) console.log('Too few rounds to know the noise.');
     const differ = got.reduce((a, g) => a + g.differ, 0), out = { trees, rounds, stretches: work.length, ticks: got[0].ticks, differ };
     for (const what of ['step', 'page']) {
       const by = got.map((g) => 100 * (g.new[what] / g.old[what] - 1)), mean = by.reduce((a, b) => a + b, 0) / rounds;
@@ -167,7 +172,7 @@ async function speed() {
       out[what] = { change: mean, noise, rounds: by, msPerTick: { old: got.reduce((a, g) => a + g.old[what], 0) / rounds / got[0].ticks, new: got.reduce((a, g) => a + g.new[what], 0) / rounds / got[0].ticks } };
       console.log(`${what === 'step' ? 'One tick of the rules' : 'A friend\'s page, 200 ms link'}: ${mean >= 0 ? '+' : ''}${mean.toFixed(1)}% time, give or take ${noise.toFixed(1)} (${out[what].msPerTick.old.toFixed(3)} to ${out[what].msPerTick.new.toFixed(3)} ms a tick on this machine)`);
     }
-    console.log(differ ? `REFUSED: ${differ} stretches end in another world` : `Worlds identical in all ${work.length - got[0].unplayed} stretches (${got[0].unplayed} from older builds can't be played by these rules).`);
+    console.log(differ ? `REFUSED: ${differ} stretches end in another world, or a page of theirs does` : `Worlds identical in all ${work.length - got[0].unplayed} stretches (${got[0].unplayed} from older builds can't be played by these rules).`);
     if (opt('--json')) writeFileSync(opt('--json'), JSON.stringify(out, null, 1));
     if (differ) process.exitCode = 1;
   } finally { rmSync(tmp, { recursive: true, force: true }); }
@@ -196,7 +201,7 @@ async function child() {
       if (times.some((t) => !t)) { if (times.some((t) => t)) differ++; else unplayed++; continue; }
       for (const v of order) { got[v].step += times[v].step; got[v].page += times[v].page; }
       ticks += times[0].ticks;
-      if (hashes[0] !== hashes[1]) differ++;
+      if (hashes[0] !== hashes[1] || !times[0].right || !times[1].right) differ++;
     }
     const [a, b] = msg.flip ? [got[1], got[0]] : got;
     out = { ticks, differ, unplayed, old: { step: a.step, page: a.page }, new: { step: b.step, page: b.page } };

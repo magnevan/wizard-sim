@@ -14,8 +14,8 @@ node scripts/net-score.mjs compare <old.json> <new.json>                  # two 
 node scripts/net-score.mjs speed <packs> --lands <lands> --old <checkout> --new <checkout>
 ```
 
-- `pack` replays the report on its own build, checks it against the hashes the player's page saved, and cuts it into stretches of up to 10 s in which somebody does something. Stretches where no input changes for a second are left out. Each stretch keeps the recorded world it starts from, so a rule that moves a wizard a little can't add up over a match.
-- `score` prints a table, a minute of play each. `--tree` is the checkout whose netcode is judged. `--builds` holds the recordings' own builds, whose rules the worlds are played by. `--every 5` takes every fifth stretch, for a quick look. `--window` is how far a page may rewind (ticks).
+- `pack` replays the report on its own build, checks it against the hashes the player's page saved, and cuts it into stretches of up to 10 s in which somebody does something. Stretches where no input changes for a second are left out. That also drops a spell held steadily on one spot, which is as easy to guess as standing. Each stretch keeps the recorded world it starts from, so a rule that moves a wizard a little can't add up over a match.
+- `score` prints a table, a minute of play each. `--tree` is the checkout whose session (`packages/net`) is judged. The page's own loop around it (how often it sends, how it catches up; `netSteps` in main3d.ts, `flush` in netplay.ts) is a copy in `score.ts`: a version that changes that needs the copy changed too. `--builds` holds the recordings' own builds, whose rules the worlds are played by. `--every 5` takes every fifth stretch, for a quick look. `--window` is how far a page may rewind (ticks).
 - `compare` gives the change between two saved scores, with the bounds it lies between if the stretches are drawn again at random. A change whose bounds include 0 may be luck.
 - `speed` times two checkouts on the same stretches, each round in a process of its own with the two taking turns. Run it with the old checkout as both first: that is the noise. Nothing else may run on the machine meanwhile.
 
@@ -27,14 +27,16 @@ With one wizard in a recording, a second page watches them: it sees them, and ev
 |---|---|
 | friend / others moved | How far (u) corrections moved wizards, and everybody else within 20 u of the recorded wizard. The game draws them as glides (`corrections.ts`). |
 | jumps, moves seen | Corrections of 1 u or more, and of 0.1 u or more |
-| hits, damage, deaths undone | Shown on the friend's page, but there was no such hit or death within 0.25 s in the match |
+| hits, damage, deaths undone | Shown on the friend's page, but there was no such hit in the match within 0.25 s, or that body wasn't gone then |
 | replayed ticks | Run again on the page's own thread; `elsewhere` on any other |
 | most in a frame, frames over 3 and 10 | Ticks replayed in one frame. These are work, not time: how many ticks fit in a frame is measured on a real computer. |
 | shown after | Frames from the input that called for a correction to the frame that showed it |
 | frozen | Seconds the page stood still, waiting |
 | wrong guesses | A clue to where the rest comes from, not a score: rounding everybody to 8 directions would make it tiny |
 
-The links are those of the game's Network test section (`far`, `overseas`, `wifi`), a worse one (`awful`: 400 ms, 15% lost) and `dropout` (100 ms, and nothing gets through for 2 s once a stretch).
+The links are those of the game's Network test section (`far`, `overseas`, `wifi`), a worse one (`awful`: 400 ms, 15% lost) and `dropout` (100 ms, and nothing gets through for the first 2 s of every stretch).
+
+`--json` also holds `hitsLate`, hits first shown by a correction, after their own tick. That one is rough, since hits close together on one body are hard to tell apart.
 
 A score is **refused** when any settled world differs from the match, and a speed when the two versions' worlds differ.
 

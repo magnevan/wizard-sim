@@ -79,7 +79,7 @@ function truthOf(p: Pack, s: Stretch, w: World, seats: number[], hands: Hands): 
   for (let k = 0; k <= n; k++) {
     there[k] = Uint8Array.from({ length: MAX_BODIES }, (_, i) => (inWay(w, i) ? 1 : 0));
     x[k] = w.bodies.x.slice(); y[k] = w.bodies.y.slice();
-    if (k % 60 === 0 || k === n) hash.set(s.tick + k, hashWorld(w));
+    if (k % 60 === 0 || k === n || s.tick + k === s.to + SAME) hash.set(s.tick + k, hashWorld(w));
     if (k === n) break;
     if (k + NET_DELAY < n) sent[k + NET_DELAY] = seats.map((seat, i) => hand[i](w, seat, raw(k + NET_DELAY, seat)));
     step(w, padded(sent[k]));
@@ -109,7 +109,7 @@ class Page {
   wrongWorlds = 0;
   checked = 0;
 
-  constructor(readonly w: World, net: Net, private readonly me: number, seats: number[], live: number[], start: Snapshot, private readonly st: Stretch, private readonly truth: Truth, private readonly scored: boolean, readonly offset: number, private readonly timed = false, private readonly window = WINDOW) {
+  constructor(readonly w: World, net: Net, private readonly me: number, seats: number[], live: number[], start: Snapshot, private readonly st: Stretch, private readonly truth: Truth, private readonly scored: boolean, readonly offset: number, private readonly timed = false, window = WINDOW) {
     this.s = new RollbackSession(w, net.page(me), seats, NET_DELAY, false, window);
     this.s.startMidway({ tick: st.tick, snap: start, inputs: encodeInputs(st.tick, truth.sent.slice(0, NET_DELAY), seats.length), gone: seats.map(() => null) }, st.tick + NET_DELAY);
     // (startMidway leaves its own seat empty up to where it joins; here it was playing all along)
@@ -176,7 +176,7 @@ class Page {
     for (let k = Math.min(6, Math.ceil((s.lag - 2) * Math.min(1, dt / CATCH_UP_S))); k > 0 && w.clock[0] < end; k--) if (!tick()) break;
     if (w.clock[0] >= end) s.advance(0);
     if (now - this.flushed >= FLUSH_MS) { s.flush(); this.flushed = now; }
-    if (!this.timed && this.scored) this.deaths(was, on);
+    if (!this.timed && this.scored) this.deaths(on);
     if (!on) return;
     c.ticks += Math.min(w.clock[0], st.to) - was;
     c.guesses += s.guesses.checked - checked; c.wrong += s.guesses.wrong - wrong;
@@ -187,8 +187,8 @@ class Page {
   }
 
   /** Who left the screen since the last frame, and did they? */
-  private deaths(before: number, on: boolean): void {
-    const { w, truth, st, count: c } = this, k = w.clock[0] - st.tick, lo = Math.max(0, before - st.tick - this.window), hi = Math.min(truth.there.length - 1, k + SAME);
+  private deaths(on: boolean): void {
+    const { w, truth, st, count: c } = this, k = w.clock[0] - st.tick, lo = Math.max(0, k - SAME), hi = Math.min(truth.there.length - 1, k + SAME);
     for (let i = 0; i < MAX_BODIES; i++) {
       const here = inWay(w, i) ? 1 : 0;
       if (on && this.was[i] && !here) {
@@ -234,7 +234,7 @@ export async function scoreStretch(p: Pack, s: Stretch, links: string[], hands: 
   const { seats, watching } = pagesOf(p, live), truth = truthOf(p, s, w, seats, hands);
   const worlds = seats.map(() => blank(p)); // (a world's whole state is in its snapshot, so every link can use the same ones)
   const results = links.map((name): Result => {
-    const net = new Net(LINKS[name], seats.length, seed, (s.from - s.tick) * FRAME + 1000);
+    const net = new Net(LINKS[name], seats.length, seed, (s.from - s.tick) * FRAME);
     const pages = seats.map((seat, i) => {
       const x = worlds[i];
       restore(x, snap);
@@ -261,9 +261,9 @@ export function addTo(a: Count, b: Count): Count {
 /**
  * How long a stretch takes, in ms: the bare rules (`step`), and all the work the session does on a watching page over a
  * 200 ms link (`page`: ticks, snapshots, rewinds). `hash`: what the worlds were, once a second, for the comparison that
- * decides whether two versions may be compared at all.
+ * decides whether two versions may be compared at all. `right`: every page ended in the world of the bare rules.
  */
-export async function timeStretch(p: Pack, s: Stretch): Promise<{ ticks: number; step: number; page: number; hash: string }> {
+export async function timeStretch(p: Pack, s: Stretch): Promise<{ ticks: number; step: number; page: number; hash: string; right: boolean }> {
   const { snap } = await carry(p, s), w = blank(p);
   restore(w, snap);
   const live = Array.from({ length: MAX_SEATS }, (_, i) => i).filter((i) => w.seats.active[i] && i < p.seats);
@@ -275,6 +275,6 @@ export async function timeStretch(p: Pack, s: Stretch): Promise<{ ticks: number;
   const stepMs = performance.now() - t0;
   const net = new Net(LINKS.overseas, seats.length, 1, Infinity), end = s.tick + s.rows.length;
   const pages = seats.map((seat, i) => { const x = blank(p); restore(x, snap); return new Page(x, net, seat, seats, live, snap, s, truth, false, (i * FRAME) / seats.length, true); });
-  for (let f = 0; f < s.rows.length + 1200 && pages.some((x) => x.w.clock[0] < end); f++) for (const x of pages) { net.now = f * FRAME + x.offset; x.run(net.now, end); }
-  return { ticks: rows.length, step: stepMs, page: pages[seats.indexOf(watching[0])].ms, hash: [...truth.hash.values()].join() };
+  for (let f = 0; f < s.rows.length + 1200 && pages.some((x) => x.w.clock[0] < end || x.confirmed < end); f++) for (const x of pages) { net.now = f * FRAME + x.offset; x.run(net.now, end); }
+  return { ticks: rows.length, step: stepMs, page: pages[seats.indexOf(watching[0])].ms, hash: [...truth.hash.values()].join(), right: pages.every((x) => hashWorld(x.w) === truth.hash.get(end)) };
 }

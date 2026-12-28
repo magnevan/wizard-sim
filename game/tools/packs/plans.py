@@ -3,7 +3,7 @@ import json, glob, random
 R = {}
 for f in glob.glob('shots/tmp/plans-?.jsonl'):
     for l in open(f): r = json.loads(l); R.setdefault((r['name'], r['where']), {})[r['way']] = [q['lost'] + q['fell'] + (not q['fell'] and not q['won']) for q in r['fights']]; R[r['name'], r['where']].setdefault('_', {})[r['way']] = r['fights']
-W = [w for w in ('stand', 'person', 'kite', 'snipe', 'dive', 'breakout') if any(w in v for v in R.values())]; mean = lambda a: sum(a) / len(a)
+W = [w for w in ('stand', 'person', 'saver', 'lingerer', 'kite', 'snipe', 'dive', 'breakout') if any(w in v for v in R.values())]; mean = lambda a: sum(a) / len(a)
 random.seed(1); print('%-54s' % '', ' '.join('%-11s' % w for w in W), 'best (how often, resampled)')
 for (n, g), v in sorted(R.items(), key=lambda q: q[0][0]):
     N = len(v[W[0]]); wins = dict.fromkeys(W, 0)

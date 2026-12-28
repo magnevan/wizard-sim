@@ -28,10 +28,10 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   // and the earth its worn paths show; without them it falls back to flat paint
   if (data.land) for (const t of ['', 'rock-']) textures.add(`land-${t}${data.land.split('-')[0]}`);
   if (data.floors.some((f) => f.mat === 'meadow')) for (const t of ['foliage-tufts', 'foliage-blossoms', 'weathered']) textures.add(t);
+  const country = data.instances.some((i) => i.p === 'ground.rut' && (i as { lawn?: number }).lawn && i.pts), green = country && !data.land;
   // open country (kit-ground.ts grCountry): the earth of its steps (kit-meadow-bank.ts) and its bridges' boards (kit-planks.ts)
-  if (data.instances.some((i) => i.p === 'ground.rut' && (i as { lawn?: number }).lawn && i.pts)) for (const t of ['bank-earth', 'deck-weathered']) textures.add(t);
-  if (!data.land && data.instances.some((i) => i.p === 'ground.rut' && (i as { lawn?: number }).lawn && i.pts)) for (const t of ['rocks-river', 'river-gravel']) textures.add(t);   // its loose stones (world/kit-rocks.ts)
-  if (!data.land && data.floors.some((f) => f.mat === 'water') && data.instances.some((i) => i.p === 'ground.rut' && (i as { lawn?: number }).lawn && i.pts)) models.add('cliff-run');   // the rock that holds high water in (world/kit-water-wall.ts)
+  if (country) for (const t of ['bank-earth', 'deck-weathered']) textures.add(t);
+  if (green) for (const t of ['rocks-river', 'river-gravel', 'rocks-wood']) textures.add(t);   // its loose stones, and what its cliffs are made of (world/kit-rocks.ts)
   if (!data.land && data.floors.some((f) => (f as { id?: string }).id?.startsWith('t-stone-bridge'))) for (const t of ['bridge-side', 'country-paving']) textures.add(t);   // a stone bridge (world/kit-bridge.ts)
   // a fight ground is drawn from the sand's tile, with tufts creeping in at its margins (kit-ground.ts groundArena)
   if (data.floors.some((f) => f.mat === 'arena')) for (const t of ['sand', 'foliage-tufts']) textures.add(t);
@@ -49,7 +49,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
     if (kind && !(cls === 'joint' && (kind === 'pier' || kind === 'newel')) && !woodTree(it.p)) models.add(kind);   // (a wall's posts are drawn with its railing, world/kit-rail.ts; the woods' trees are grown)
     for (const part of Object.values(it.parts ?? {})) models.add(String(part));
     if (kind === 'banner') { models.add(String(it.parts?.cloth ?? 'banner-cloth')); files.add(`textures/banner-${it.parts?.emblem ?? ''}.png`); }
-    if (cls === 'cliff' && !/^(pass|chalk)/.test(data.land ?? '')) models.add('cliff-run');   // (theirs are crags, world/kit-rocks.ts)
+    if (cls === 'cliff' && !green && !/^(pass|chalk)/.test(data.land ?? '')) models.add('cliff-run');   // (theirs are crags, world/kit-rocks.ts)
     if (it.p === 'setpiece.defence-tower') { models.add('battery-flame-head'); models.add('spiked-barricade'); }   // drawn by view3d/battery.ts
     if (it.p === 'setpiece.armillary') models.add('hanging-ring');   // drawn by view3d/court-ring.ts
     if (it.p === 'setpiece.battery-tower') textures.add('pipe-band');   // battery-tower.ts

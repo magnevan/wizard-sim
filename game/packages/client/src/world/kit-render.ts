@@ -10,7 +10,7 @@ import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
 import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
 import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, cliffOut, cliffScale, cliffStops, cliffViews, rockAlong, type RockView } from './kit-cliff';
-import { BEDS, packing, PACKED, type Stood, cragGeometry, cragWall, loadRocks, looseMat, setCountry, rockGeometry, rockMat } from './kit-rocks';
+import { BEDS, packing, PACKED, type Stood, cliffMat, cragGeometry, cragWall, loadRocks, looseMat, setCountry, rockGeometry, rockMat, turfOver, WOOD_CLIFF } from './kit-rocks';
 import { screeGeometry } from './kit-scree';
 import { KERB, kerbs } from './kit-kerb';
 import { turfStones } from './turf-stones';
@@ -42,7 +42,7 @@ import { wildPlants } from './wild-plants';
 import { buildingTufts, clearFeet, contactFilm, feetOf, groundPlan, type Foot } from './kit-contact';
 import { rootOutlines } from './root-feet';
 import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
-import { cliffLips, lipPlan } from './kit-lip';
+import { cliffLips, LIP, LIP_OVER, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import type { FootTuft } from './kit-steps';
 import { boards } from './kit-planks';
@@ -341,7 +341,7 @@ export async function loadKitArt(): Promise<void> {
   came = coming = 0;
   await Promise.all([loadModels(), loadTextures().then(loadGreys)]);
   onSheet();
-  await Promise.all([loadRocks('pass', RAW.rocks), loadRocks('chalk', RAW['rocks-chalk']), loadRocks('river', RAW['rocks-river'])]).catch((err) => console.warn('no painted rocks', err));   // (the steps are drawn bare without them)
+  await Promise.all([loadRocks('pass', RAW.rocks), loadRocks('chalk', RAW['rocks-chalk']), loadRocks('river', RAW['rocks-river']), loadRocks('wood', RAW['rocks-wood'])]).catch((err) => console.warn('no painted rocks', err));   // (the steps are drawn bare without them)
 }
 /** The finds' one material: the small things of the wilds have their colours together on one sheet, so all of them share it. why: code/2026-12-27-finds-on-one-sheet */
 let findsMat: THREE.MeshStandardMaterial | null = null;
@@ -511,6 +511,9 @@ const cacheWrite = (lawn: boolean, stone: boolean, natural: boolean) => `
   grBakeA = diffuseColor;
   grBakeX = vec4(${stone ? 'stLaid > 0.5 ? stNrm.xz * 0.5 + 0.5 : vec2(0.5)' : lawn ? 'vec2(grTuftK * 0.5, 0.0)' : 'vec2(0.5)'}, ${lawn ? 'grSheenK' : stone ? 'stLaid' : '0.0'}, ${natural ? 'grWetOut' : lawn ? '1.0' : '0.0'});
   }`;
+/** The dark brink of turf that hangs over a cliff (kit-lip.ts LIP_OVER: aSoil below 0; on a side that means a gully's dusk). */
+const LIP_BRINK = `
+tpC.rgb *= mix(vec3(1.0), vec3(0.42, 0.56, 0.42), smoothstep(0.0, 1.0, -vTpSoil));`;
 /**
  * A cliff lip's band of earth (kit-lip.ts: aSoil 1 at its top under the turf to 2 at its foot): warm brown, darkest
  * under the turf and lighter down the face, broken into clods, with a few pale stones and dark roots near the top; all
@@ -599,7 +602,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
         ${vary ? 'tpC.rgb = tpW.y > 0.6 ? groundLawn(tpMap, 1.0 / tpScale, vTpPos.xz) : lawnVary(tpC.rgb, vTpPos.xz);' : ''}
         ${natural ? NATURE_GLSL : ''}
         diffuseColor *= tpC;
-        ${vary ? LIP_EARTH.replace('/*land*/', BANK_LAND) : soil ? LIP_EARTH : ''}
+        ${vary ? LIP_BRINK + LIP_EARTH.replace('/*land*/', BANK_LAND) : soil ? LIP_EARTH : ''}
         ${stone >= 0 ? stoneFrag(stone) : ''}
         ${bake ? cacheWrite(vary, stone >= 0, !!natural) : ''}`}
 `);
@@ -1469,9 +1472,16 @@ float rcNear(vec3 p) {
   m.customProgramCacheKey = () => key() + `rc${JSON.stringify(ROCK_CONTACT)}${JSON.stringify(GULLY)}`;
 }
 let sideTex: THREE.MeshStandardMaterial | null = null;
+let crackMat: THREE.MeshStandardMaterial | null = null;
+/** The same behind the green country's crags: dark and mossy, as it shows in the cracks between them. */
+function crackSide(): THREE.MeshStandardMaterial | null {
+  if (!crackMat && (crackMat = brokenRock({ ...KERB_ROCK, lift: 0.34 }))) { crackMat.side = THREE.DoubleSide; crackMat.polygonOffset = true; crackMat.polygonOffsetFactor = 2; crackMat.polygonOffsetUnits = 2; }
+  return crackMat;
+}
 const SIDE_TEX = () => {
   const cliff = RELIEF_ON && RAW['cliff-rock'];
   if (!cliff && !RAW.rock) return null;
+  if (turfOver()) return crackSide();
   if (!sideTex) {
     sideTex = cliff ? cliffBump(triplanar(cliff, TILE['cliff-rock'] ?? CLIFF_ROCK.tile, undefined, true, 0, -1, false, undefined, true))
       : triplanar(RAW.rock!, TILE.rock ?? 6, undefined, true, 0, -1, false, undefined, true);
@@ -1697,10 +1707,10 @@ function workedFace(it: { pts: number[][]; h: number; low: number; cut: CutWork 
  * Copies of the cliff run along the line's fitted straights (the water on its right; kit-cliff.ts cliffCopies). The
  * face stands mostly in front of its straight (an inset one's mostly behind it) with its depth held to CLIFF.depth u,
  * so a tall drop gets a tall face, not one pushed metres out to sea. Its top sits just under the level's floor.
- * On the pass and the chalk hills it is a wall of crags instead (kit-rocks.ts cragWall).
+ * On the generated lands it is a wall of crags instead (kit-rocks.ts cragWall).
  */
 function cliffFace(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink, stop?: [boolean, boolean], gully = false, out = cliffOut(inset)): THREE.Group | null {
-  const own = landRock(), wall = own && cragWall(pts, yOf(h), yOf(low), inset, out + CLIFF.depth / 2, stop, landName() === 'chalk' ? CHALK.cliff : undefined);
+  const own = cliffMat(), wall = own && cragWall(pts, yOf(h), yOf(low), inset, out + CLIFF.depth / 2, stop, landName() === 'chalk' ? CHALK.cliff : landRock() ? undefined : WOOD_CLIFF);
   if (own && wall) {
     const m = new THREE.Mesh(wall, gully ? inGully(own, yOf(h), yOf(low)) : own), one = new THREE.Group();
     m.receiveShadow = true; m.castShadow = !gully;
@@ -3262,13 +3272,12 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
     return { runs, waters };
   })() : null;
   setCurrent(river?.runs ?? null);
-  // (on the green country a cliff's scree is its own cliff tile's rock, and what lies on shores and under the earth steps is painted)
   const fallen = cliffScree(), scree = looseMat() ? fallen.filter((s) => !s.field) : fallen, lying = [...(river ? [...river.waters.flatMap((q) => q.dress.stones), ...data.instances.flatMap((it) => (it.p === 'fall.curtain' && it.pts && it.low != null ? fallStones(it.pts, it.h, it.low) : []))] : bankStones(data.floors, lawnMat))];
   const stood: Stood[] = country ? data.instances.flatMap((it) => { if (!PACKED.what.test(it.p)) return []; const [w, d] = kitPiece(it.p)?.footprint ?? [2, 2], k = it.scale ?? 1; return [{ x: it.x, y: it.y, h: it.h, a: (w * k) / 2, b: (d * k) / 2, rot: it.rot - Math.PI / 2, open: it.p === 'dress.stone-doorway' }]; }) : [];   // (rot faces the way it looks; its width lies across that)
   if (looseMat()) lying.push(...packing(stood), ...fallen.filter((s) => s.field));
   // (unpainted stones are all one mesh a tile, a cliff's scree and a shore's together)
   const small = (s: Scree) => s.r < 0.32, bare = !looseMat() && !landRock();
-  for (const [stones, painted, kind] of bare ? [[[...scree, ...lying], null, 'broken'] as const] : [[scree, landRock(), 'broken'], [lying.filter((s) => !small(s)), looseMat(), 'broken'], [lying.filter(small), looseMat(), 'pebble']] as const) {
+  for (const [stones, painted, kind] of bare ? [[[...scree, ...lying], null, 'broken'] as const] : [[scree, landRock() ?? looseMat(), 'broken'], [lying.filter((s) => !small(s)), looseMat(), 'broken'], [lying.filter(small), looseMat(), 'pebble']] as const) {
     if (!stones.length || !SCREE_MAT()) continue;
     for (const list of tiled(stones)) {
       const blocks = painted && rockGeometry(list, kind, yOf), m = painted && blocks ? new THREE.Mesh(blocks, painted) : new THREE.Mesh(screeGeometry(list, yOf), SCREE_MAT()!);
@@ -3289,7 +3298,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const lowest = Math.min(0, ...data.floors.map((f) => f.h)), bottom = yOf(lowest - 0.4);
   // a lawn's lip over a cliff: the turf rolled over onto a band of earth, with tufts hanging over it (kit-lip.ts), drawn
   // as part of its lawn's floor mesh (no mesh of its own)
-  const tLip = performance.now(), tops = lipPlan(data), lip = cliffLips(tops.runs, tops.ok, tops.clear);
+  const tLip = performance.now(), tops = lipPlan(data), lip = cliffLips(tops.runs, tops.ok, tops.clear, turfOver() ? LIP_OVER : LIP);
   yield { text: 'floors' };
   const waters = data.floors.filter((f) => f.mat === 'water');
   for (const f of data.floors) if (f.mat === 'deck') {
@@ -3315,7 +3324,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   // a dry floor's top is one mesh however many pieces it has (every scene node costs every frame); its sides stay one
   // per piece, each a fade occluder with its own tight box (one map-wide box would put every side in every fade ray)
   makeRockMap();
-  const views = data.instances.flatMap((it) => (!landRock() && it.p === 'cliff.face' && !it.ravine && !it.cut && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)).map((v) => (it.gully ? { ...v, gully: [yOf(it.h), yOf(it.low!)] as [number, number] } : v)) : []));
+  const views = data.instances.flatMap((it) => (!cliffMat() && it.p === 'cliff.face' && !it.ravine && !it.cut && it.pts && it.low != null ? cliffViews(it.pts, it.h, it.low, !!it.inset, DRY_CLIFFS.has(it) ? CLIFF_FOOT.sink : CLIFF.sink, M, CLIFF_STOPS.get(it)).map((v) => (it.gully ? { ...v, gully: [yOf(it.h), yOf(it.low!)] as [number, number] } : v)) : []));
   // low banks (kit-bank.ts): a lawn's edge with no piece on it, over water less than BANK_MAX lower
   const edged = data.instances.flatMap((it) => (/^(edge|sweep)\./.test(it.p) && it.x2 != null ? [[it.x, it.y, it.x2, it.y2!]] : [])), ends = new Set(edged.flatMap(([a, b, c, d]) => [jkey(a, b), jkey(c, d)]));
   const bankOf = (f: Floor): Bank | null => {

@@ -214,7 +214,7 @@ export class KitScene {
     // the old scene stays up while the new one builds; from the swap until it's batched, nothing of the kit is drawn
     // (unbatched, its first frames would compile and draw every piece on its own)
     told.enter('build', 'paths and the ground\'s map');
-    this.lies = holdRelief();
+    if (this.lies === reliefAt) this.lies = holdRelief();   // (still held where the load before this one failed)
     const kit = await runSliced(buildKitSteps(data, on?.floorsUp), says(told));
     await runSliced(layOnReliefSteps(kit, data.instances), says(told));
     told.detail('what blocks the view and what is walked on');

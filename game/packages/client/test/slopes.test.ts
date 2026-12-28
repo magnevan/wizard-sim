@@ -47,6 +47,17 @@ describe('slopes between shelves', () => {
   });
 });
 
+describe('loose stones, many to a mesh', () => {
+  afterEach(() => { setSlopes(undefined); setRelief(null); });
+  it('moves each whole with its own spot, also beside a drop, and leaves one that lies in the water', () => {
+    land([[3.3, 3.3, 0.2, 0.2], [3.3, 3.3, 0.2, 0.2]]); setRelief({ nx: 16, ny: 8, x0: 0, y0: 0, cell: 0.5, h: new Float32Array(128), top: new Float32Array(128) });
+    // two stones of two corners each: one on the upper shelf at the brink, one far under every shelf
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([1.5, 5, 1, 3.5, 5.4, 1, 1, -4, 1, 1, -3, 1], 3)); g.userData.each = [2, 1.8, 3 * M, 1, 4, 1, -4, 1];
+    const m = new THREE.Mesh(g); m.updateMatrixWorld(true); runAll(bend(m, false));
+    const y = [0, 1, 2, 3].map((k) => m.geometry.getAttribute('position').getY(k));
+    expect(y[0]).toBeCloseTo(5.5, 5); expect(y[1]).toBeCloseTo(5.9, 5); expect(y[2]).toBe(-4); expect(y[3]).toBe(-3);
+  });
+});
 describe('a fence on a slope', () => {
   afterEach(() => { setSlopes(undefined); setRelief(null); });
   it('finds the ground it stands on from its own spans', () => {

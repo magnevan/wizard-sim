@@ -149,16 +149,22 @@ const fall = (x: number, z: number, y: number, dx: number, dz: number) => {
 const BREAK = 0.45;   // u over 0.4 u
 /** Straight up (`n`), tilted with the ground. */
 const tilt = (n: THREE.Vector3, x: number, z: number, y: number) => n.add(v.set(fall(x, z, y, 0.4, 0) * LIT / 0.8, 0, fall(x, z, y, 0, 0.4) * LIT / 0.8)).normalize();
+const ROOT = 0.3;   // u: how deep at most a fence goes into a slope, since the floor's sheet may miss the ground's height (SLACK)
+const FAR = 1.5;    // u: further than this no stone lies from its own shelf
 /** Bend a mesh along the ground, a corner at a time. `film`: the soft shade at things' feet, held clear of the ground. A sloped road's top is lit as if its slope were level (kit-render.ts, the floors' normal), and so is `turf` that isn't cut up: the banks. */
 export function* bend(m: THREE.Mesh, floor: boolean, turf = floor, film = false, base?: number | ((x: number, z: number) => number)): Generator<{ text?: string }> {
   const floorY = (y: number, x: number, z: number): number => (base === undefined ? y : typeof base === 'number' ? base : base(x, z));
+  const each = base === undefined && !floor ? m.geometry.userData.each as number[] | undefined : undefined; let stone = 0;
   let g = m.geometry as THREE.BufferGeometry; const p0 = g.getAttribute('position'); if (!p0) return;
   let any = false; for (let i = 0; i < p0.count && !any; i++) { v.fromBufferAttribute(p0, i).applyMatrix4(m.matrixWorld); any = reliefAt(v.x, v.z, floorY(v.y, v.x, v.z)) !== 0; }
   if (!any && !turf) return;
   g = floor ? yield* cutUpSteps(g, m.matrixWorld) : g.clone();
   const p = g.getAttribute('position') as THREE.BufferAttribute, n = g.getAttribute('normal') as THREE.BufferAttribute; inv.copy(m.matrixWorld).invert();
   for (let i = 0; i < p.count; i++) {
+    // (loose stones, many to a mesh: each moved whole, or one beside a drop is torn in two)
+    if (each) { while (i >= each[stone * 4]) stone++; const k = stone * 4, d = reliefAt(each[k + 1], each[k + 3], each[k + 2]); if (Math.abs(d) < FAR) p.setY(i, p.getY(i) + d); continue; }   // (one in the water, off every shelf, stays)
     v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const x = v.x, z = v.z, y = floorY(v.y, x, z);
+    if (typeof base === 'function') v.y -= Math.min(ROOT, 0.6 * (Math.abs(fall(x, z, y, 0.4, 0)) + Math.abs(fall(x, z, y, 0, 0.4))));
     v.y += reliefAt(x, z, y) + (film ? clearOf(x, z) : 0); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z);
     if (turf && n && up.fromBufferAttribute(n, i).transformDirection(m.matrixWorld).y > 0.9) { tilt(up.set(0, 1, 0), x, z, y).transformDirection(inv); n.setXYZ(i, up.x, up.y, up.z); }
   }
@@ -167,6 +173,7 @@ export function* bend(m: THREE.Mesh, floor: boolean, turf = floor, film = false,
   if (floor) drawInRows(m);
 }
 
+const THIN = 0.75;   // u
 /** Stretch a cliff's rock between the ground above it and the ground below it, a corner at a time: its back stays under the turf where the land falls away behind. `h`, `low`: its shelves, u. */
 function stretch(m: THREE.Mesh, h: number, low: number): void {
   const p0 = m.geometry.getAttribute('position'); if (!p0) return;
@@ -174,6 +181,7 @@ function stretch(m: THREE.Mesh, h: number, low: number): void {
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); faceAt(v.x, v.z, h, low, at);
     const t = Math.min(1, Math.max(0, (v.y - low) / (h - low))); v.y += (at[0] - h) * t + (at[1] - low) * (1 - t);
+    const g0 = riseFrom(v.x, v.z, 0); if (v.y < g0 + THIN) v.y = Math.min(v.y, g0 - 0.2);   // (what would lie on the turf as a thin flap goes under it)
     v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z);
   }
   g.boundingBox = null; g.boundingSphere = null; m.geometry = g;

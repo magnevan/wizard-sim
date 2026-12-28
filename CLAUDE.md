@@ -6,6 +6,8 @@ A design sandbox for a cooperative spellcasting game inspired by Magicka, plus t
 
 Start at `docs/start-here.md`. Implemented controls, rules, rooms and netcode: `docs/current-state.md` (a short index; one page per area in `docs/current-state/`). Active reviews: `docs/work-in-progress.md`. What the game is trying to be: `docs/vision.md`; read it before proposing or judging a mechanic, and when an idea conflicts with a pillar, say so plainly rather than bending the pillar.
 
+Every agent works by the `CLAUDE.md` files, Codex included: `AGENTS.md` only points here, so rules and skills are never copied for another agent. why: code/2026-12-28-one-set-of-agent-rules
+
 ## Layout
 
 - `docs/vision.md`: design pillars and open questions. Changes slowly, only when the user agrees.

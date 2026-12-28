@@ -57,9 +57,7 @@ game/content/generated/meshy/kit-src/**/*.stl
 game/content/generated/meshy/kit-full/
 game/content/generated/meshy/kit-src/**/*_textures/
 
-# Codex's local copy of the Claude setup (CLAUDE.md and .claude/ are the originals); .codex/config.toml holds an API key
-/AGENTS.md
-/.agents/
+# Codex's local settings: config.toml holds an API key
 /.codex/
 
 # pictures of the pins the game made until 2026-12-27: kept on the machine that took them

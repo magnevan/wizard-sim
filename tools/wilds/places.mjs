@@ -5,8 +5,10 @@
  */
 import { dist } from './route.mjs';
 
+const TURN = 2 * Math.PI;
+
 /** Lays every stop of a road. Returns what to say of it on the console. */
-export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, roadOf, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
+export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, roadOf, dir, roadNear, trackNear = () => Infinity, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
   let fences = 0, fires = 0;
   const fence = (id, pts, name, h = 1.7, style = 'stakes') => { if (pts.length > 1) objects.push({ id: `${id}-${fences++}`, kind: 'fence', name, style, h, pts: pts.map((p) => at(...p)) }); };
   /** What is left of a farmer's dry stone wall, through points of the road's own measure. */
@@ -33,6 +35,11 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
   const convoy = (s, list) => list.forEach(([piece, q, d, o, r]) => { const [a, b] = [beside(s, d - 4, o), beside(s, d + 4, o)]; put(`dress.${piece}`, ...beside(s, d, o), r, { keep: -9, turn: ((Math.atan2(a[1] - b[1], a[0] - b[0]) * 180) / Math.PI + 270 + q) % 360 }); });
   /** Bare earth between points of the road's own measure. */
   const bare = (s, w, ...pts) => trodden(pts.map(([d, o]) => beside(s, d, o)), w);
+  /** The low kerb of an old ring, one slab in each gap between its stones (at the angles `of`, R u from [x, y]), a gap here and there bare and none on a road or a way in. Low enough to walk over. */
+  const kerb = (of, R, slabs, lay) => of.forEach((a, n) => {
+    const b = of[(n + 1) % of.length], gap = (((b - a) % TURN) + TURN) % TURN, mid = a + gap / 2;
+    if (n % 5 !== 3) lay(`dress.kerb-${slabs[n % slabs.length]}`, Math.cos(mid) * R * Math.cos(gap / 2), Math.sin(mid) * R * Math.cos(gap / 2), 0.9, { turn: Math.round((mid * 360) / TURN + 90 + (n % 3 - 1) * 5 + (n % 2) * 180 + 720) % 360 });
+  });
   const say = [];
   /** A wooden hut north of the road, its door to it, at the first of these places with room for one. */
   const hut = (s, name, ...spots) => spots.some(([d, o]) => put('house.hut', ...beside(s, d, o), 5.6, { turn: 'S', look: 'old-wood', name }));
@@ -149,16 +156,17 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     stones(s) {
       mark('stones', ...beside(s, 0, 0));
       // an old ring as wide as the ground there is, the road through two of its gaps; graves all over it, and nothing to hide behind. The thorns grow from stone to stone (sim/thorns.ts)
-      const R = 22, N = 14, a0 = Math.atan2(s.uy, s.ux) + Math.PI / N;
+      const R = 22, N = 14, a0 = Math.atan2(s.uy, s.ux) + Math.PI / N, stood = [];
       for (let n = 0; n < N; n++) {
         // (a stone in the road's way steps aside, no further than half a gap)
         const a1 = a0 + (n / N) * 2 * Math.PI, on = (a) => [s.x + Math.cos(a) * R, s.y + Math.sin(a) * R], a = [0, 0.05, -0.05, 0.1, -0.1, 0.15, -0.15, 0.2, -0.2].map((q) => a1 + q).find((q) => roadNear(...on(q)) > 5.6) ?? a1, p = on(a);
         if (!put('dress.standing-stone', ...p, 1, { keep: -9, scale: 1.9 + ((n * 5) % 3) * 0.25, turn: facing(a + Math.PI), name: 'a stone of the wide ring' })) throw new Error('no room for the ring of stones');
-        mark(`thorn-${n}`, ...p, 0);
+        mark(`thorn-${n}`, ...p, 0); stood.push(a);
       }
       for (let n = 0; n < 12; n++) { const a = a0 + n * 2.4, d = 8 + (n % 3) * 3.2, p = ring(s, a, d); mark(`stones-grave-${n}`, ...p, 0.8); if (roadNear(...p) > 3.4) put('dress.earth-heap-small', p[0], p[1] - 0.8, 0.6, { keep: -9, scale: 0.6 }); }
       [0.3, 3.4].forEach((a, n) => mark(`stones-knight-${n}`, ...ring(s, a0 + a, 13), 0.9));
       for (const [d, o] of [[5, 6.4], [-6, -6.4]]) put('dress.green-lamp', ...beside(s, d, o), 0.7, { keep: -9, turn: 'S' });
+      kerb(stood, R, ['notched', 'spiral', 'split', 'swept', 'chipped', 'circle', 'wedge'], (piece, x, y, r, more) => { if (trackNear(s.x + x, s.y + y) > 4.4) put(piece, s.x + x, s.y + y, r, { keep: 5.2, ...more }); }); // (half a slab clear of the ruts)
     },
     hold(s) {
       if (Math.abs(s.ux) < 0.85) throw new Error('no road across the screen for the gate');
@@ -368,6 +376,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       // the ring, with stumps to the south, where whole stones would hide the ground from the camera; and what it stands round
       put('dress.stone-doorway', ...ring(s, -Math.PI / 2, 10.4), 2.4, { keep: -1, turn: 'S', name: 'the doorway of the old ring' });
       for (let n = 0; n < 11; n++) { const a = (n / 11) * 2 * Math.PI + 0.2; put('dress.standing-stone', ...ring(s, a, 10.4), 0.9, { scale: Math.sin(a) > 0.8 ? 0.7 : 1.5 + (n % 3) * 0.2, turn: facing(a + Math.PI), keep: -1, name: 'a stone of the old ring' }); }
+      kerb([...Array(11).keys()].map((n) => (n / 11) * TURN + 0.2), 10.4, ['stub', 'wedge', 'stub', 'circle'], (piece, x, y, r, more) => { const a = Math.atan2(y, x); if (Math.cos(a + Math.PI / 2) < 0.9 && gates.every((g) => Math.cos(a - g) < 0.9)) put(piece, s.x + x, s.y + y, 0.7, { keep: -1, ...more }); }); // (not across its doorway, nor where the track comes in)
       put('dress.slab-coffin', s.x, s.y, 1.8, { keep: -1, turn: 'S', name: 'the coffin in the middle' });
       for (const a of [-2.1, -1.04]) put('dress.green-lamp', ...ring(s, a, 6), 0.7, { keep: -1, turn: 'S' });
       trodden([ring(s, 0, 2), ring(s, Math.PI, 2)], 13);
@@ -439,8 +448,9 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
 
   /** What a clearing beside the road can have in it: nobody to fight, and a reason to have left the road. [u to the right of its middle, u below it] */
   const FINDS = {
-    stones(put1) {
+    stones(put1, g) {
       for (let q = 0; q < 7; q++) if (q !== 2) put1('dress.standing-stone', Math.cos((q / 7) * 2 * Math.PI) * 6.4, Math.sin((q / 7) * 2 * Math.PI) * 6.4, 1, { turn: ((q / 7) * 360 + 270) % 360, scale: [1.25, 1, 1.4, 1.1, 0.8, 1, 1.3][q], name: 'a stone of the old ring' });
+      kerb([0, 1, 3, 4, 5, 6].map((q) => (q / 7) * TURN), 6.4, ['circle', 'chipped', 'wedge', 'stub', 'spiral', 'stub'], (piece, x, y, r, more) => { if (Math.hypot(x, y) > 5) put(piece, g.x + x, g.y + y, 0.7, { keep: -99, level: 1.6, ...more }); }); // (the ring's fallen stone leaves its gap open)
     },
     boat(put1) {
       put1('dress.old-boat', 0, -1, 2, { turn: 250, name: 'a boat, far from any water' });

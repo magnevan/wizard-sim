@@ -503,7 +503,7 @@ for (let q = 0; q < 20000 && glades.length < GLADE.most; q++) {
 glades.sort((a, b) => dist([a.x, a.y], at2(start)) - dist([b.x, b.y], at2(start)));
 // (whose way of building the villages have: dealt from the ones that suit this land)
 const builders = dressed?.builders ?? ['road-village', 'old-wood'][Math.floor(Terrain.mulberry(Terrain.hashSeed(`${seed}/builders`))() * 2)];
-const say = lay({ builders, halfOf, glades, sells: Math.min(1, glades.length - 1), dice: Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`)), spots, spot, hubs, roadOf: (s) => s.e.pts, dir, roadNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
+const say = lay({ builders, halfOf, glades, sells: Math.min(1, glades.length - 1), dice: Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`)), spots, spot, hubs, roadOf: (s) => s.e.pts, dir, roadNear, trackNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2) });
 
 const { old: oldTrees, find: woodFind } = !wood ? { old: 0 } : layOldWood({
   a: wood.a, b: wood.b, road: wood.e.pts, dir: (i) => dir(i, wood.e.pts), rnd: Terrain.mulberry(Terrain.hashSeed(`${seed}/old wood`)), even, clear,

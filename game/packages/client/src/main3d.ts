@@ -373,7 +373,7 @@ async function boot(): Promise<void> {
 
   /** Asks how hard a pack looks and how hard it was, in the foes room played alone on this page. */
   const judge = headless ? null : new JudgePanel({
-    world, off: () => onlinePlay() || [...world.seats.active].filter(Boolean).length > 1, covered: () => !!menu?.open || !!report?.open || !!mapView?.open || tune.covering,
+    world, off: () => onlinePlay() || [...world.seats.active].filter(Boolean).length > 1, covered: () => !!menu?.open || !!report?.open || !!mapView?.open || tune.covering || !!view.hud.pack.open,
     release: () => { keyboard.release(); pads.resync(); },
     note: (told) => log?.note('judged', { ...told }),
   });

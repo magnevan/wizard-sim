@@ -419,12 +419,12 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
   // the end of the road: the land's own village, whoever has it
   const theEnd = (hub) => {
     // (the first keeps the names the roads have; in a land with more of them each has its own: trip-stops.ts castFor)
-    const { own } = hub, of = hub === hubs[0] ? '' : `${hub.id}-`;
+    const { own } = hub, calm = hub.id.startsWith('calm'), of = hub === hubs[0] && !calm ? '' : `${hub.id}-`;
     mark(hub.id, hub.x, hub.y);
     if (!put('dress.draw-well', ...beside(hub, -8, 8), 2) && wide && !nearby('draw-well', beside(hub, -6, 7), 2, {}, 15)) throw new Error('a village with no room for its well');
     for (const [q, [d, o]] of [[-6, 4.5], [-12, -5], [-20, 4.5], [5, 4], [14, -4.5], [2, -5.5], [21, 4], [-27, -4]].entries()) mark(`${of}villager-${q}`, ...beside(hub, d, o), 0.8);
     // the goblins who have come down on it: three at the first houses, the rest in the square
-    for (const [q, [d, o]] of [[-38, 1.5], [-36, -2], [-33, 3], [-11, 1.5], [-9, -3], [-13, -1], [-3, 4], [-4, 0], [-1, -4]].entries()) mark(`${of}raid-${q}`, ...beside(hub, d, o), 0.8);
+    if (!calm) for (const [q, [d, o]] of [[-38, 1.5], [-36, -2], [-33, 3], [-11, 1.5], [-9, -3], [-13, -1], [-3, 4], [-4, 0], [-1, -4]].entries()) mark(`${of}raid-${q}`, ...beside(hub, d, o), 0.8);
     if (hub.id === 'village') drum(hub, beside(hub, -12, 6), beside(hub, 2, 8), beside(hub, -14, -7));
     let inVillage = 0;
     if (wide) {
@@ -445,7 +445,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     if (!wide) for (const [d, o] of [[-18, 13], [-30, -13], [14, 13], [-24, 21], [22, -14]]) if (put('dress.cabbage-bed', ...beside(hub, d, o), 2.4, { keep: 1, turn: 'S' })) for (const [x, y] of [[-2.3, 3.4], [2.3, 3.4]]) { const [px, py] = beside(hub, d, o); put('dress.rail-fence', px + x, py + y * Math.sign(o), 0.5, { keep: 0, turn: 'S' }); }
     // whoever comes later comes from outside, by the ways there are
     let from = 0;
-    for (let a = 0.4; a < 40 && from < 3; a += 2.1) { const p = ring(hub, a, hub.r - 8 - (Math.floor(a / 6.3) % 6) * 5); if (clear(...p, 1.4) && even(...p, 1.4)) mark(`${of}raid-from-${from++}`, ...p); }
+    if (!calm) for (let a = 0.4; a < 40 && from < 3; a += 2.1) { const p = ring(hub, a, hub.r - 8 - (Math.floor(a / 6.3) % 6) * 5); if (clear(...p, 1.4) && even(...p, 1.4)) mark(`${of}raid-from-${from++}`, ...p); }
     trodden([beside(hub, -8, 2), beside(hub, 8, 2)], 15, 'the square');
     say.push(`${inVillage} in the village`);
   };

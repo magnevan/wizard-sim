@@ -22,7 +22,7 @@ const put = (w: World, [x, y]: readonly [number, number]): void => { for (let s 
 
 describe('the trip', () => {
   // (these are on dealt lands alone: a prepared road is 6 MB of git. The deal walks each land before it is published, game/scripts/deal-lands.mjs)
-  const DEALT_ONLY = ['drill', 'potmakers', 'apiary', 'crossfire', 'patrol', 'vigil', 'doorkeepers', 'circle', 'pyre', 'carried', 'stones', 'hold', 'bridge'];
+  const DEALT_ONLY = ['drill', 'potmakers', 'apiary', 'crossfire', 'patrol', 'vigil', 'doorkeepers', 'circle', 'pyre', 'carried', 'stones', 'hold', 'bridge', 'calm', 'calm2'];
   it('has every stop on some prepared road, but for those only dealt lands have', () => {
     expect(STOPS.filter((s) => !roadOf(s.id)).map((s) => s.id)).toEqual(DEALT_ONLY);
   });

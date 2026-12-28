@@ -35,16 +35,16 @@ describe('the fights you can\'t walk away from', () => {
     expect(heard(w, ears, 10)).toEqual([]);
   });
   it('the dead a necromancer holds up fall as one, once, and one of them alone makes no such sound', () => {
-    const { w, m, ears } = at('trip2', 'barrow'); heard(w, ears, 0.1); stand(w, m.x, m.y + 7);
-    const on = heard(w, ears, 10), dead = of(w, 'barrow').filter((i) => w.bodies.arch[i] === ARCH.skeleton);
+    const { w, m, ears } = at('trip2', 'besieged'); heard(w, ears, 0.1); stand(w, m.x, m.y + 7);
+    const on = heard(w, ears, 10), dead = of(w, 'besieged').filter((i) => w.bodies.arch[i] === ARCH.skeleton);
     w.bodies.hp[dead[0]] = 0;
     expect([...on, ...heard(w, ears, 1)]).toEqual([]);
-    w.bodies.hp[of(w, 'barrow').find((i) => w.bodies.arch[i] === ARCH.necromancer)!] = 0;
+    w.bodies.hp[of(w, 'besieged').find((i) => w.bodies.arch[i] === ARCH.necromancer)!] = 0;
     expect(heard(w, ears, 2)).toEqual(['dead:fall']);
   });
   it('the dead alone falling, all at once, are not heard as his fall', () => {
-    const { w, m, ears } = at('trip2', 'barrow'); heard(w, ears, 0.1); stand(w, m.x, m.y + 7); heard(w, ears, 8);
-    for (const i of of(w, 'barrow')) if (w.bodies.arch[i] === ARCH.skeleton) w.bodies.hp[i] = 0;
+    const { w, m, ears } = at('trip2', 'besieged'); heard(w, ears, 0.1); stand(w, m.x, m.y + 7); heard(w, ears, 8);
+    for (const i of of(w, 'besieged')) if (w.bodies.arch[i] === ARCH.skeleton) w.bodies.hp[i] = 0;
     expect(heard(w, ears, 1)).toEqual([]);
   });
   it('thorns are heard to grow and to close once, a gap to grow again, and all of them to wither', () => {

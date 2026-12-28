@@ -33,6 +33,7 @@ import type { Checkpoint, Mode, Post, Rest } from './mode';
 import { clearWay, wayTo } from './nav';
 import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, nightStartled, NIGHT_VISITOR, ownDay, pressNight, tickNight } from './night-camp';
 import { leftLand, onwardBring, tickOnward } from './onward';
+import type { FolkLine } from './folk';
 import { FIGHT_COINS, newPack, packGive } from './pack';
 import { getUp } from './rally';
 import { markerOf } from './room';
@@ -44,7 +45,7 @@ import { newTired, setTired, tickTired } from './tired';
 import { TOWNSFOLK } from './townsfolk';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { withVillagers } from './villagers';
-import { BESIDE, BOUND, CREWS, ROUND_YOU, STOPS, WORKS, castFor, dealt, isCalm, type Crew, type Place, type Stop } from './trip-stops';
+import { BESIDE, BOUND, CREWS, RAISED, ROUND_YOU, STOPS, WORKS, castFor, dealt, isCalm, type Crew, type Place, type Stop } from './trip-stops';
 import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, SURF, type World } from './world';
 
 export { CREWS, STOPS, isCalm, type Stop } from './trip-stops';
@@ -114,9 +115,9 @@ export const TRIP = {
 
 const TOWN = STOPS.findIndex((s) => s.id === 'town'), CARRIED = STOPS.findIndex((s) => s.id === 'carried'), STONES = STOPS.findIndex((s) => s.id === 'stones'), GATED = STOPS.findIndex((s) => s.id === 'hold'), BRIDGE = STOPS.findIndex((s) => s.id === 'bridge');
 export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const;
-/** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the last crew to notice did, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN; `help` who a game master has the runner fetch besides (HELP); `met` 1 once it has been fought; `came` how often a crew that comes again has come, and `next` ticks since it last did; `fell` how often everybody has gone down there; `late` ticks since the fight began, or -1 once whoever closes the way out has come (TRIP.closes). */
-const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5, help: 6, met: 7, came: 8, next: 9, fell: 10, late: 11 } as const;
-const SLOTS = 12;
+/** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the last crew to notice did, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN; `help` who a game master has the runner fetch besides (HELP); `met` 1 once it has been fought; `came` how often a crew that comes again has come, and `next` ticks since it last did; `fell` how often everybody has gone down there; `late` ticks since the fight began, or -1 once whoever closes the way out has come (TRIP.closes). At a warded one's stop (Stop.warded) `came` is the round he is at, `next` ticks he has been open, or has had nobody near, and `kept` sixteenths of the health he has that nothing but an opening takes. */
+const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5, help: 6, met: 7, came: 8, next: 9, fell: 10, late: 11, kept: 12 } as const;
+const SLOTS = 13;
 /** Where a stop's runner has got to: not off yet, on his way (his crew is up), or there. */
 export const RAN = { no: 0, off: 1, there: 2 } as const;
 
@@ -329,7 +330,7 @@ function comers(w: World, k: number, how = 0, only = -1, late = false): { n: num
 /** Nobody at stop k has noticed anything. Whoever its runner fetched has come. */
 function settle(w: World, k: number): void {
   const st = w.trip!.stops, p = slot(k, SS.ran);
-  st[slot(k, SS.phase)] = STOP_PHASE.laid; st[slot(k, SS.up)] = st[slot(k, SS.t)] = st[slot(k, SS.heard)] = st[slot(k, SS.came)] = st[slot(k, SS.next)] = st[slot(k, SS.late)] = 0;
+  st[slot(k, SS.phase)] = STOP_PHASE.laid; st[slot(k, SS.up)] = st[slot(k, SS.t)] = st[slot(k, SS.heard)] = st[slot(k, SS.came)] = st[slot(k, SS.next)] = st[slot(k, SS.late)] = st[slot(k, SS.kept)] = 0;
   if (st[p] === RAN.off) st[p] = RAN.no;
 }
 /** Is the crew a runner wakes beaten where it lives? */
@@ -377,6 +378,7 @@ export function layStop(w: World, k: number): void {
     const m = at ? markerOf(w.def, at) : mid;
     const i = m ? foe(w, arch, m.x, m.y, atan2Turns(mid.y - m.y, mid.x - m.x), k) : -1;
     if (i < 0) continue;
+    if (stopOf(w, k).warded?.by === n) { w.bodies.maxHp[i] *= stopOf(w, k).warded!.health; w.bodies.hp[i] = w.bodies.maxHp[i]; }
     t.stop[i] = k + 1; t.place[i] = n;
     const [x, y] = spot(w, i);
     w.bodies.x[i] = x; w.bodies.y[i] = y;
@@ -401,27 +403,35 @@ function bring(w: World, k: number, c: number, most = Infinity): void {
   for (const { n, at: id, arch } of missing) { const m = markerOf(w.def, id)!, i = foe(w, arch, m.x, m.y, 0, k); if (i >= 0) { t.stop[i] = k + 1; t.place[i] = n; const [x, y] = spot(w, i); w.bodies.x[i] = x; w.bodies.y[i] = y; w.bodies.face[i] = workFrom(w, k, x, y) ?? 0; } }
 }
 /** Is there still somebody at stop k to bring the crew that comes again, or do they need nobody? */
-function brought(w: World, k: number, a: NonNullable<Crew['again']>): boolean {
+function brought(w: World, k: number, a: Pick<NonNullable<Crew['again']>, 'by'>): boolean {
   if (!a.by.length) return true;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy && alive(w, i) && a.by.includes(w.trip!.place[i])) return true;
   return false;
 }
 /** The crew of stop k that somebody holds up (Crew.again binds), or -1. */
 const boundCrew = (w: World, k: number): number => stopOf(w, k).crews.findIndex((c) => c.again?.binds);
+/** The places in stop k's list of those who hold up its dead, if any do. */
+function holders(w: World, k: number): readonly number[] | undefined {
+  if (k === TOWN) return undefined;
+  const s = stopOf(w, k), c = boundCrew(w, k);
+  return s.warded ? [s.warded.by] : c >= 0 ? s.crews[c].again!.by : undefined;
+}
+/** Is body i one of those they hold up? */
+const heldUp = (w: World, k: number, i: number): boolean => w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy && (stopOf(w, k).warded ? RAISED : BOUND).includes(w.bodies.arch[i]);
 /** Has he who holds up the dead of stop k fallen? */
 function unbound(w: World, k: number): boolean {
-  const c = k === TOWN ? -1 : boundCrew(w, k), p = w.trip!.stops[slot(k, SS.phase)];
-  return c >= 0 && (p === STOP_PHASE.laid || p === STOP_PHASE.fight) && !brought(w, k, stopOf(w, k).crews[c].again!);
+  const by = holders(w, k), p = w.trip!.stops[slot(k, SS.phase)];
+  return !!by && (p === STOP_PHASE.laid || p === STOP_PHASE.fight) && !brought(w, k, { by });
 }
 /** Does body i hold up others at its stop, for as long as it stands? */
 export function holdsUp(w: World, i: number): boolean {
-  const k = w.trip && w.bodies.kind[i] === KIND.enemy ? w.trip.stop[i] - 1 : -1, c = k >= 0 && k < ALL && k !== TOWN ? boundCrew(w, k) : -1;
-  return c >= 0 && stopOf(w, k).crews[c].again!.by.includes(w.trip!.place[i]);
+  const k = w.trip && w.bodies.kind[i] === KIND.enemy ? w.trip.stop[i] - 1 : -1;
+  return k >= 0 && k < ALL && !!holders(w, k)?.includes(w.trip!.place[i]);
 }
 /** Everybody somebody holds up, each with who does, for whoever draws it: [who holds, who is held]. */
 export function bonds(w: World): [number, number][] {
-  const out: [number, number][] = [], b = w.bodies;
-  if (w.trip) for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (holdsUp(w, i) && alive(w, i) && !lurks(w, i)) for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (w.trip.stop[j] === w.trip.stop[i] && b.kind[j] === KIND.enemy && alive(w, j) && BOUND.includes(b.arch[j])) out.push([i, j]);
+  const out: [number, number][] = [];
+  if (w.trip) for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (holdsUp(w, i) && alive(w, i) && !lurks(w, i)) for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (heldUp(w, w.trip.stop[i] - 1, j) && alive(w, j)) out.push([i, j]);
   return out;
 }
 /** With him gone all he held up falls, and nobody more comes. */
@@ -429,7 +439,53 @@ function tickBound(w: World, k: number): void {
   if (!unbound(w, k)) return;
   const b = w.bodies;
   w.trip!.stops[slot(k, SS.late)] = -1;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && b.kind[i] === KIND.enemy && BOUND.includes(b.arch[i])) b.hp[i] = 0;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (heldUp(w, k, i)) b.hp[i] = 0;
+}
+/** The warded one of stop k (Stop.warded) who still stands, or -1. */
+function wardedAt(w: World, k: number): number {
+  const by = k < 0 || k >= ALL || k === TOWN ? undefined : stopOf(w, k).warded?.by;
+  if (by !== undefined) for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.trip!.place[i] === by && w.bodies.kind[i] === KIND.enemy) return i;
+  return -1;
+}
+/** Does body i have dead round him, or still to call, so that nothing takes the last of his health? */
+const isWarded = (w: World, i: number): boolean => {
+  const k = w.bodies.kind[i] === KIND.enemy ? w.trip!.stop[i] - 1 : -1;
+  return wardedAt(w, k) === i && (w.trip!.stops[slot(k, SS.came)] < stopOf(w, k).warded!.rounds.length || w.bodies.kind.some((_, j) => heldUp(w, k, j) && alive(w, j)));
+};
+/** The dead round the warded one of stop k take his wounds; with a round of them beaten he is open for a while, and calls the next. */
+function tickWarded(w: World, k: number): void {
+  const b = w.bodies, i = wardedAt(w, k), st = w.trip!.stops, kept = slot(k, SS.kept), came = slot(k, SS.came), next = slot(k, SS.next);
+  if (i < 0) return;
+  const { open, away, every, rounds: all } = stopOf(w, k).warded!, hp = (st[kept] || Math.round(b.maxHp[i] * 16)) / 16;
+  let by = -1, d = Infinity;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (heldUp(w, k, j) && alive(w, j)) { const e = len(b.x[j] - b.x[i], b.y[j] - b.y[i]); if (e < d) { d = e; by = j; } }
+  if (by >= 0) {
+    const took = hp - b.hp[i];
+    if (took > 0) { b.hp[i] = hp; b.hp[by] -= took; b.lastEl[by] = b.lastEl[i]; b.lastMix[by] = b.lastMix[i]; b.lastHit[by] = w.clock[0]; w.events.push({ tick: w.clock[0], kind: 'hit', who: by, src: i, x: b.x[by], y: b.y[by], amount: took, look: b.lastEl[i], ...(took < 5 && { dot: 1 as const }) }); }
+    const off = wizardNear(w, b.x[i], b.y[i]);
+    if (!st[came] || off <= away || off === Infinity) st[next] = 0;
+    else if (++st[next] >= T(every)) { st[next] = 0; bring(w, k, all[st[came] - 1].crew); }
+  } else if (st[came] && st[came] < all.length) {
+    const least = b.maxHp[i] * all[st[came] - 1].to;
+    if (b.hp[i] < least) b.hp[i] = least;
+    if (++st[next] >= T(open) || b.hp[i] <= least) {
+      const { crew, friends: each } = all[st[came]++];
+      st[next] = 0; st[slot(k, SS.up)] |= 1 << crew;
+      bring(w, k, crew); swell(w, k, crew, each * Math.max(0, rounds(w, k) - TRIP.base), 18);
+    }
+  }
+  if (by < 0 && st[came] === all.length && st[next] < T(open)) st[next]++; // (his last words)
+  st[kept] = Math.max(1, Math.round(b.hp[i] * 16));
+}
+/** What a warded one says as a round of his dead is beaten, for a screen within `d` u of him. */
+export function wardedLine(w: World, seats: readonly number[], d = 24): FolkLine | undefined {
+  if (w.trip) for (let k = 0; k < STOPS.length; k++) {
+    if (!STOPS[k].warded || w.trip.stops[slot(k, SS.phase)] !== STOP_PHASE.fight) continue;
+    const i = wardedAt(w, k), n = w.trip.stops[slot(k, SS.came)] - 1, { open, rounds: all } = STOPS[k].warded!, t = w.trip.stops[slot(k, SS.next)];
+    if (i < 0 || n < 0 || t < 1 || t >= T(open) || w.bodies.kind.some((_, j) => heldUp(w, k, j) && alive(w, j))) continue;
+    if (seats.some((s) => len(w.bodies.x[s] - w.bodies.x[i], w.bodies.y[s] - w.bodies.y[i]) < d)) return { key: `${STOPS[k].id}/${n}`, who: 'The necromancer', text: all[n].says, body: i, at: [w.bodies.x[i], w.bodies.y[i]] };
+  }
+  return undefined;
 }
 /** So many more than the crew itself come with it, where its own do, while there is room round the stop. */
 function swell(w: World, k: number, c: number, n: number, crowd: number): void {
@@ -558,6 +614,7 @@ function tickStop(w: World, k: number): void {
   }
   tickRunner(w, k);
   tickAgain(w, k);
+  tickWarded(w, k);
   tickBound(w, k);
   if (k === GATED && !st[u]) return;
   if (k === STONES && st[u]) tickThorns(w, midOf(w, k)!, moreCome(w, k) ? undefined : k + 1);
@@ -1101,7 +1158,7 @@ export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
   onSpawn: (w, i) => { if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),
-  spares: (w, i) => w.bodies.kind[i] === KIND.ally,
+  spares: (w, i) => w.bodies.kind[i] === KIND.ally || isWarded(w, i),
   enemies: {
     /** Those who stand with the party go back to their own spot when nobody is near. */
     allyPost: (w, i) => { const freed = freedAt(w, i); if (freed) return freed; const k = w.trip!.stop[i] - WITH, at = k >= 0 && k < STOPS.length ? STOPS[k].with?.[w.trip!.place[i]] : undefined, m = at && markerOf(w.def, at[0]); return m && [m.x, m.y]; },

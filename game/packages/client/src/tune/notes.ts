@@ -44,7 +44,7 @@ add('runes', {
   'max.arcane': { text: 'Max Arcane runes. The opening sets its own.', reach: 'in:pools you +arcane', works: 'runes.regen runes.emptyShare' },
   'max.fire': { text: 'Max Fire runes, for battery defences too. The opening sets its own.', reach: 'in:firepool you +fire', works: 'runes.regen runes.emptyShare' },
   'max.earth': { text: 'Max Earth runes. The opening sets its own.', reach: 'in:pools you +earth', works: 'runes.regen runes.emptyShare' },
-  regen: { text: "Runes regained a second in total, split between pools that aren't full.", reach: 'in:ownregen you', works: 'runes.emptyShare rhythm.upkeep opening.regen perks.wellspring structures.turretShare' },
+  regen: { text: "Runes regained a second in total, split between pools that aren't full. The opening gives more.", reach: 'in:ownregen you', works: 'runes.emptyShare rhythm.upkeep opening.regen perks.wellspring structures.turretShare' },
   emptyShare: { text: 'Regen shares an empty pool takes; the others take one. Total regen stays the same.', reach: 'you', works: 'runes.regen' },
   surviveStart: { text: 'Survive: starting runes per element. Also sets starting Concentration (× Conc per rune).', reach: 'in:survive you', works: 'casting.concPerRune casting.surviveBindings' },
 });

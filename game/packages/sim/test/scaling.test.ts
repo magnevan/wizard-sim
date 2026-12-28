@@ -107,7 +107,7 @@ describe('rune scaling', () => {
         expect(b.maxHp[1], q.join()).toBeCloseTo(100 * (1 + STRUCT.wardLife * n));
         expect(b.hp[1], q.join()).toBeCloseTo(100 + STRUCT.wardLifeHeal * n);
         expect(normalHp(w, 1)).toBeCloseTo(100);
-        queue(['life']); go({ buttons: BTN.force }, 90); // a beam at a friend who would otherwise be full
+        queue(['life']); go({ buttons: BTN.force }, 150); // a beam at a friend who would otherwise be full
         expect(b.hp[1], q.join()).toBeGreaterThan(110 + STRUCT.wardLifeHeal * n);
       }
     });

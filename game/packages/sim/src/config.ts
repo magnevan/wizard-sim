@@ -23,8 +23,10 @@ export const WELL = { step: 0.25, ease: 1, breath: 2.8, shut: 0.6, burst: 1.4, g
  * the first fights from your own hands, with no healing yet, aren't brutal. `sigil`: the Bindings you start the route
  * with (the rest of the game has CASTING.bindings). `life`: the Life you bring from the infirmary (stop 1), a pool of
  * your own from then on. `water`, `cold`: the same of the Water the dry basin's well gives, and of the harbor's Cold.
+ * `openingQuick`: runes come back this many times as fast as RUNES.regen all through the opening, whose fights are tuned for
+ * it (0.8 a second). why: design/2026-12-28-half-a-rune-a-second
  */
-export const CAMPAIGN = { regen: 0.25, hardy: 2, sigil: 1, life: 1, water: 1, cold: 1, lightning: 1, earth: 1, arcane: 1 } as const;
+export const CAMPAIGN = { regen: 0.25, openingQuick: 1.6, hardy: 2, sigil: 1, life: 1, water: 1, cold: 1, lightning: 1, earth: 1, arcane: 1 } as const;
 
 /**
  * Rune pools, about 4 per element. Regen is one shared budget: `regen` runes a second in total, shared equally among
@@ -35,8 +37,8 @@ export const RUNES = {
   // Water and Cold hold 5 so a full queue of Ice fits (an Ice is a Water and a Cold)
   // Shield and Sigil are casting styles, not pools (max 0): CASTING gives their Concentration and Bindings.
   max: { water: 5, life: 4, shield: 0, cold: 5, lightning: 4, arcane: 4, sigil: 0, fire: 5, earth: 4, ice: 0, steam: 0 } as Record<Element, number>,
-  /** R: runes per second in total, shared among the seven element pools that aren't full (placeholder: 1.0 over nine pools, scaled to seven so each pool's rate stays about the same). */
-  regen: 0.8,
+  /** R: runes per second in total, shared among the seven element pools that aren't full. why: design/2026-12-28-half-a-rune-a-second */
+  regen: 0.5,
   /** An empty pool (under a whole rune) takes this many shares of R; every other pool that isn't full takes one (world.ts regenRate). */
   emptyShare: 2,
   /** Survive starts weak: this many runes per element (Concentration: that many times CASTING.concPerRune; Bindings: CASTING.surviveBindings). */
@@ -512,7 +514,7 @@ export const WAR_DRUM = { first: 2.5, again: 3, rests: 14, beats: 5, late: 6, of
 
 /** The toll gate as three fights of different lengths (lengths.ts): a test room. why: design/2026-12-28-three-fight-lengths */
 export const LENGTHS = {
-  /** R there: runes per second. The roads have RUNES.regen. */
+  /** R there: runes per second, whatever RUNES.regen is tuned to. */
   regen: 0.5,
   /** The next group comes with this many left of those before, and one more for each friend. */
   few: 3,

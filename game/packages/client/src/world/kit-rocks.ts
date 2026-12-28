@@ -126,21 +126,29 @@ export function cragWall(pts: number[][], h: number, low: number, inset: boolean
   for (const [i, [a, b]] of runs.entries()) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L;
     const from = i ? -WALL.bend : stop[0] ? WALL.stop : -WALL.past[inset ? 1 : 0], to = L + (i < runs.length - 1 ? WALL.bend : stop[1] ? -WALL.stop : WALL.past[inset ? 1 : 0]);
+    const put = (k: number, w: number, H: number, mid: number, front: number, tier: number, turn: number): void => {
+      const deep = front + WALL.back + 0.35 * tier, out = front - deep / 2;
+      way.makeBasis(v.set(dx, 0, dy).clone(), up, new THREE.Vector3(-dy, 0, dx)).setPosition(a[0] + dx * mid - dy * out, low + tier * rise - WALL.sink, a[1] + dy * mid + dx * out);
+      m.compose(v.set(0, 0, 0), q.setFromAxisAngle(up, (turn - 0.5) * 2 * WALL.turn), new THREE.Vector3(w, H / tops[k], deep / deeps[k])).premultiply(way);
+      nm.getNormalMatrix(m);
+      const o = pos.length / 3, s = all[k];
+      for (const c of s.idx) idx.push(o + c);
+      for (let c = 0; c < s.pos.length; c += 3) { v.fromArray(s.pos, c).applyMatrix4(m); pos.push(v.x, (v.z - a[1]) * dx - (v.x - a[0]) * dy < 0 ? Math.min(v.y, h - WALL.under) : v.y, v.z); v.fromArray(s.nor, c).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); }
+      for (const c of s.uv) uv.push(c);
+    };
     for (let tier = 0; tier < tiers; tier++) {
-      const foot = low + tier * rise;
+      // (where the cliff goes over into a bank its last stone stands upright, on the line's very end: a lying one runs out to nothing and leaves the bare side of the floor behind it)
+      for (const [end, open] of [[0, !i && !stop[0]], [L, i === runs.length - 1 && !stop[1]]] as const) if (open && inset) {
+        const r = (k: number) => hash(a[0] * 2.3 + end * 5.7 + k * 3.1 + tier * 13, a[1] * 1.9 - end - k), H = rise * (1.06 + 0.14 * r(1)) + WALL.sink;
+        put(slim, H / (tops[slim] * lay.tall[1]), H, end + (end ? -0.2 : 0.2), face + lay.front[0] - 0.35 * tier, tier, r(2));
+      }
       for (let t = from, n = 0, had = -1, done = -Infinity; !n || (done < to - 0.4 && n < 200); n++) {
         const r = (k: number) => hash(a[0] * 1.3 + n * 7.1 + k * 3.3 + tier * 17, a[1] * 1.7 + n * 2.9 - k), H = rise * (1 + lay.top[0] + (lay.top[1] - lay.top[0]) * r(1)) + WALL.sink, left = to - t;
         // (a shape that fits what is left of the straight, or the slimmest)
         const wide = tops.map((top) => H / (top * lay.tall[0])), fits = wide.map((_, k) => k).filter((k) => wide[k] * 0.62 <= left && tops[k] < 1 && k !== had), k = fits.length ? fits[Math.floor(r(2) * fits.length)] : had === slim ? broad : slim;
-        const w = Math.min(H / (tops[k] * lay.tall[1]), Math.max(H / (tops[k] * lay.tall[2]), Math.min(wide[k], left))), front = face + lay.front[0] - lay.front[1] * r(3) - 0.35 * tier, deep = front + WALL.back + 0.35 * tier;
-        const mid = w > to - from ? (from + to) / 2 : Math.min(t + w / 2, to - w / 2), out = front - deep / 2;
-        way.makeBasis(v.set(dx, 0, dy).clone(), up, new THREE.Vector3(-dy, 0, dx)).setPosition(a[0] + dx * mid - dy * out, foot - WALL.sink, a[1] + dy * mid + dx * out);
-        m.compose(v.set(0, 0, 0), q.setFromAxisAngle(up, (r(4) - 0.5) * 2 * WALL.turn), new THREE.Vector3(w, H / tops[k], deep / deeps[k])).premultiply(way);
-        nm.getNormalMatrix(m);
-        const o = pos.length / 3, s = all[k];
-        for (const c of s.idx) idx.push(o + c);
-        for (let c = 0; c < s.pos.length; c += 3) { v.fromArray(s.pos, c).applyMatrix4(m); pos.push(v.x, (v.z - a[1]) * dx - (v.x - a[0]) * dy < 0 ? Math.min(v.y, h - WALL.under) : v.y, v.z); v.fromArray(s.nor, c).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); }
-        for (const c of s.uv) uv.push(c);
+        const w = Math.min(H / (tops[k] * lay.tall[1]), Math.max(H / (tops[k] * lay.tall[2]), Math.min(wide[k], left))), front = face + lay.front[0] - lay.front[1] * r(3) - 0.35 * tier;
+        const mid = w > to - from ? (from + to) / 2 : Math.min(t + w / 2, to - w / 2);
+        put(k, w, H, mid, front, tier, r(4));
         had = k; done = Math.max(done, mid + w / 2); t += w * lay.step;
       }
     }

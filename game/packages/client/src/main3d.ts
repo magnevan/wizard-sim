@@ -56,6 +56,7 @@ import { texStats } from './world/tex-ktx2';
 import { prof } from './profiler';
 import { SpikeLog, watchSpikes, cause } from './spike-log';
 import { installRayCount } from './view3d/ray-count';
+import type { About } from './report-send';
 import type { BenchFile, BenchOptions, BenchRecorder } from './bench';
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
 import { meanPm, onInRun, RUN_FRAMES, RUNS, SKIP } from './cost-measure';
@@ -261,7 +262,7 @@ async function boot(): Promise<void> {
     // (each its own profiler scope, under sim/input: the cursor's ground, the gamepads, the ally's bot)
     prof.begin('pads'); pads.poll((seat) => world.seats.active[seat] === 1 || (ally && seat === 1)); prof.end();
     for (let p = 0; p < MAX_SEATS; p++) {
-      if (p === 0) { prof.begin('aim'); out.push(lab?.input(world) ?? keyboard.sample(world, 0)); prof.end(); }
+      if (p === 0) { prof.begin('aim'); out.push(fights?.input() ?? lab?.input(world) ?? keyboard.sample(world, 0)); prof.end(); }
       else if (ally && p === 1) { prof.begin('ally'); out.push(botInput(world, 1, bots[1])); prof.end(); }
       else { prof.begin('pads'); out.push(pads.sample(p) ?? NO_INPUT); prof.end(); }
     }
@@ -289,7 +290,7 @@ async function boot(): Promise<void> {
       log?.beginOnline({ ...at, runes: optOn('runes') }, { match, seat, tunes });
       s.onConfirm = (t, inputs, after) => log?.confirmed(t, inputs, after);
       s.hooks = {
-        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); gm?.step(); shownStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else { gm?.stepAgain(); shownStep(w, true); } },
+        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); gm?.step(); fights?.step(NO_INPUT); shownStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else { gm?.stepAgain(); shownStep(w, true); } },
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w),
       };
     });
@@ -382,21 +383,43 @@ async function boot(): Promise<void> {
     if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting) switchScenario(s);
   });
 
+  /** Something lies over the game: its keys are that thing's. */
+  const overGame = (): boolean => !!menu?.open || !!report?.open || !!mapView?.open || tune.covering || !!view.hud.pack.open;
   /** Asks how hard a pack looks and how hard it was, in the foes room played alone on this page. */
   const judge = headless ? null : new JudgePanel({
-    world, off: () => onlinePlay() || [...world.seats.active].filter(Boolean).length > 1, covered: () => !!menu?.open || !!report?.open || !!mapView?.open || tune.covering || !!view.hud.pack.open,
+    world, off: () => onlinePlay() || [...world.seats.active].filter(Boolean).length > 1, covered: overGame,
     release: () => { keyboard.release(); pads.resync(); },
     note: (told) => log?.note('judged', { ...told }),
   });
 
+  /** The cards of the fights to rate (challenge-panel.ts), loaded in their room. Until they are there the world waits for them, unless they can't be had. */
+  let fights: import('./challenge-panel').ChallengePanel | null = null, fightsAsked = false, fightsLost = false;
+  const fightsHold = (): boolean => world.mode.id === 'challenge' && !fightsLost && (!fights || fights.holds);
+  const fightsFrame = (): void => {
+    if (net?.waiting) return;
+    if (fights) { fights.frame(); return; }
+    if (headless || fightsAsked || world.mode.id !== 'challenge') return;
+    fightsAsked = true;
+    void import('./challenge-panel').then((m) => {
+      fights = new m.ChallengePanel({
+        world, covered: overGame,
+        who: () => { const on = net?.state === 'playing'; return { seat: on ? net!.seat : 0, players: Math.max(on ? 2 : 1, [...world.seats.active].filter(Boolean).length), leads: !on || net!.isHost }; },
+        release: () => { keyboard.release(); pads.resync(); },
+        play: (id) => switchScenario(scenario, id), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
+      });
+    }).catch((err: unknown) => { fightsLost = true; log?.error(err); });
+  };
+
   const settings: Setting[] = [...volumeSettings(audio, setOpt), ...displaySettings(view, display, (on) => { fps.shown = on; })];
+  /** What a report says of where and on what it was played. */
+  const aboutNow = (): About => ({
+    where: { name: scenario.name, id: scenario.id }, at: standingAt(), checkpoint: world.mode.reached?.(world), rows: stats.info().rows,
+    machine: [...aboutLoad().slice(1), `Window: ${innerWidth} x ${innerHeight} at ${devicePixelRatio}, drawn at ${view.canvas.width} x ${view.canvas.height}`],
+    load: stats.info().load?.(),
+  });
   const report = headless ? null : new ReportSlot({
-    about: () => ({
-      where: { name: scenario.name, id: scenario.id }, at: standingAt(), checkpoint: world.mode.reached?.(world), rows: stats.info().rows,
-      machine: [...aboutLoad().slice(1), `Window: ${innerWidth} x ${innerHeight} at ${devicePixelRatio}, drawn at ${view.canvas.width} x ${view.canvas.height}`],
-      load: stats.info().load?.(),
-    }),
-    log: () => log!.file(),
+    about: aboutNow,
+    log: () => log!.file(world.mode.id === 'challenge'), // a report from the fights to rate holds the one fight
     shot: () => shotCanvas(),
     onToggle: () => { keyboard.release(); pads.resync(); },
   });
@@ -524,6 +547,7 @@ async function boot(): Promise<void> {
     log?.afterStep(tools.edited);
     log?.shown();
     judge?.step();
+    fights?.step(inputs[0]);
     gm?.step();
     if (benchRec) { prof.begin('recording'); benchRec.afterStep(world); prof.end(); }
     prof.begin('view'); shownStep(world); prof.end();
@@ -600,11 +624,11 @@ async function boot(): Promise<void> {
     else if (net?.state === 'playing') netSteps(now);
     else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
-    else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || ((mapView?.open || tune.covering) && !onlinePlay()) || judge?.holds) { /* the world stands still */ }
+    else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || ((mapView?.open || tune.covering) && !onlinePlay()) || judge?.holds || fightsHold()) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else {
       acc = Math.min(acc + ((now - last) / 1000) * tools.timeScale, 8 * DT);
-      while (acc >= DT) { acc -= DT; runStep(); if (judge?.holds) acc = 0; }
+      while (acc >= DT) { acc -= DT; runStep(); if (judge?.holds || fightsHold()) acc = 0; }
     }
     } catch (err) { failed('game', err); }
     prof.end();
@@ -614,6 +638,7 @@ async function boot(): Promise<void> {
     prof.begin('panels');
     waitPanel?.frame();
     judge?.frame();
+    fightsFrame();
     stats.frame(now);
     tune.frame(now);
     inspect.frame();

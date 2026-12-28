@@ -344,10 +344,10 @@ export class MatchLog {
     s.since = now; s.frames = s.worst = 0; this.rewinds = [];
   }
 
-  /** Everything held, as it is now. */
-  async file(): Promise<MatchLogFile> {
+  /** Everything held, as it is now; `last`: only the room or match that is on. */
+  async file(last = false): Promise<MatchLogFile> {
     const tick = this.world.clock[0], now = packSnap(snapshot(this.world));
-    const legs = this.legs.map((l) => l.file());
+    const legs = this.legs.slice(last ? -1 : 0).map((l) => l.file());
     return { v: 1, legs: await Promise.all(legs), now: { tick, snap: await now } };
   }
 }

@@ -320,7 +320,7 @@ export class Standins {
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
       // a charged rock wall glows Arcane as it fills with the magic that hit it (it bursts with it when it goes)
       const fill = ty === WALL.rock ? chargeOf(w, k) : 0;
-      if ((ty === WALL.rock || ty === WALL.ice) && wl.owner[k] !== TERRAIN && !this.standin.shield) {
+      if ((ty === WALL.rock || ty === WALL.ice) && (wl.owner[k] !== TERRAIN || w.mode.id === 'challenge') && !this.standin.shield) {
         const ice = ty === WALL.ice;
         const extra = leadOf(wl.els, k, EL.shield, ice ? EL.ice : EL.earth);
         const steam = has(wl.els, k, EL.water) && has(wl.els, k, EL.fire);

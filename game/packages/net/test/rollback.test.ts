@@ -93,6 +93,42 @@ describe('rollback', () => {
     expect(a.waitedTicks).toBe(0);
   });
 
+  it('a friend on a line that is always slow is guessed to walk on, as long as their inputs keep coming', () => {
+    const hub = new LoopbackHub(2, { latency: 25 });
+    const [a, b] = [0, 1].map((s) => new RollbackSession(createWorld(1, 2), hub.endpoint(s), [0, 1], 1, false, 60));
+    const east = quantize({ ...NO_INPUT, moveX: 60, aimX: 32 });
+    const run = (x: RollbackSession, input: typeof east) => { x.poll(); x.pushLocal(input); x.flush(); x.advance(1); };
+    let was = 0;
+    for (let k = 0; k < 120; k++) { run(a, NO_INPUT); run(b, east); hub.tick(); if (k === 60) was = a.replayed; }
+    expect(a.replayed).toBe(was); // every guess right
+  });
+
+  it('old inputs that come after a long silence do not send a friend walking', () => {
+    const hub = new LoopbackHub(2, { latency: 1 });
+    const [a, b] = [0, 1].map((s) => new RollbackSession(createWorld(1, 2, { room: 'sanctum', dummies: false }), hub.endpoint(s), [0, 1], 1, false, 150));
+    const east = quantize({ ...NO_INPUT, moveX: 20, aimX: 32 });
+    const run = (x: RollbackSession, input: typeof east) => { x.poll(); x.pushLocal(input); x.flush(); x.advance(1); };
+    for (let k = 0; k < 30; k++) { run(a, NO_INPUT); run(b, east); hub.tick(); }
+    for (let k = 0; k < 20; k++) b.pushLocal(east); // b made these, but the line holds them
+    for (let k = 0; k < 110; k++) { a.poll(); a.pushLocal(NO_INPUT); a.advance(1); }
+    const stood = a.world.bodies.x[1];
+    b.flush(); hub.tick(); hub.tick(); a.poll(); a.pushLocal(NO_INPUT); a.advance(1);
+    const step = a.world.bodies.x[1] - stood;
+    expect(step).toBeGreaterThan(0);
+    expect(step).toBeLessThan(1.1); // the 20 ticks, and what a late line is allowed; not all the way to now
+    a.poll(); a.pushLocal(NO_INPUT); a.advance(1);
+    expect(a.world.bodies.x[1] - stood).toBeCloseTo(step, 3); // and there they stand
+  });
+
+  it('a changed input is news until it is sent', () => {
+    const a = new RollbackSession(createWorld(1, 2), new LoopbackHub(2).endpoint(0), [0, 1], 1, false);
+    const east = quantize({ ...NO_INPUT, moveX: 60, aimX: 32 }), told: boolean[] = [];
+    for (const x of [NO_INPUT, east, east, NO_INPUT]) { a.pushLocal(x); told.push(a.news); a.flush(); expect(a.news).toBe(false); }
+    expect(told).toEqual([false, true, false, true]);
+    a.pushLocal(east); a.pushLocal(east);
+    expect(a.news).toBe(true); // (a frame of two ticks)
+  });
+
   it.each([[true, 0, 150], [false, 90, 60]])('a link silent for 150 ticks, quiet: %s, stands still for %i of them and runs %i ahead, and the past is made right', (calm, stood, ahead) => {
     const hub = new LoopbackHub(2, { latency: 1, seed: 5 });
     const pages = [0, 1].map((s) => new RollbackSession(createWorld(3, 2, { room: 'sanctum', dummies: false }), hub.endpoint(s), [0, 1], 2, false, 60, 180));

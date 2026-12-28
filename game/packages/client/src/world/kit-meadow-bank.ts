@@ -3,7 +3,7 @@
  * meadow below, the slab's plain side is covered by a bank: the lawn hangs over its brim, under it the earth is bare and
  * lumpy where it has slipped, and grass runs out at its foot, its line wandering. Only drawn: the edge stops bodies as
  * before, so the steep part stays within a body's breadth of it. why: code/2026-12-26-grassy-banks,
- * code/2026-12-27-where-the-way-ends
+ * code/2026-12-27-where-the-way-ends, code/2026-12-28-long-grass-over-low-steps
  */
 import * as THREE from 'three';
 import type { Scree } from './kit-ground';
@@ -33,7 +33,7 @@ const BRIM = { every: 0.4, share: 1, ends: 1.6, size: [0.8, 1.7] as const, /** a
 const UPM = 1 / 0.6;
 /** What the earth lets go of. Roots hang out of it under the brim, a few together: u between two places for some, the share that have them where they are thickest, the least drop they need (m), how thick one is where it comes out (u). Loose earth and stones lie at its foot, in heaps: u between two, how far out from the brim (u), and their size (u). */
 const LOOSE = { roots: { every: 1.7, share: 0.75, drop: 0.7, thick: 0.075 }, stones: { every: 0.38, share: 1, out: [0.4, 1.7] as const, size: [0.15, 0.42] as const },
-  /** Grass that hangs over the brim: u between two bunches, blades in one, how long and how wide a blade is (u) */ fringe: { every: 0.36, blades: 5, long: [0.15, 0.95] as const, wide: 0.22 }, /** the way out points at least this much down the picture, or none of it is seen */ facing: -0.25 };
+  /** Grass that hangs over the brim: u between two bunches, blades in one, how long a blade is (u), at the most (of the drop), how wide (u), and the share left out */ fringe: { every: 0.3, blades: 5, long: [0.45, 1.7] as const, most: 0.72, wide: 0.22, bare: 0.2 }, /** the way out points at least this much down the picture, or none of it is seen */ facing: -0.25 };
 /** Their colours over the earth's picture, read at one middling spot of it. */
 const TINT = { root: [1.5, 1.35, 1.2], stone: [1.15, 1.3, 1.5], clod: [0.95, 0.9, 0.85], at: [0.31, 0.45] } as const;
 
@@ -182,10 +182,10 @@ function root(to: Part, x: number, y: number, z: number, ox: number, oy: number,
   }
 }
 
-/** One blade that hangs over the brim: rooted `back` u behind its line at (x, y, z), out over it and down by `long`, its tip `side` u along, on a brim that climbs by `tilt`. In the meadow's own material, which colours it by where it is. */
+/** One blade that hangs over the brim: rooted `back` u behind its line at (x, y, z), out over it and down by `long`, its tip `side` u along, on a brim that climbs by `tilt`. Never further out than a body at the foot stands. In the meadow's own material, which colours it by where it is. */
 function blade(to: Part, x: number, y: number, z: number, ox: number, oy: number, long: number, side: number, wide: number, lean: number, tilt: number): void {
   const b = to.pos.length / 3;
-  for (const [out, down, w, s] of [[-0.12, -0.03, 1, 0], [0.1 + long * 0.1, -0.02 + long * 0.14, 0.85, 0.35], [0.1 + long * 0.16, long, 0, 1]] as const) for (const e of w ? [-1, 1] : [0]) {
+  for (const [out, down, w, s] of [[-0.12, -0.03, 1, 0], [0.1 + Math.min(0.07, long * 0.1), -0.02 + long * 0.14, 0.85, 0.35], [0.1 + Math.min(0.1, long * 0.16), long, 0, 1]] as const) for (const e of w ? [-1, 1] : [0]) {
     const f = side * s + e * w * wide * 0.5, t = lean * s, l = Math.hypot(t, 0.25, 1);   // (lit as the turf where it's rooted, or its root is a dark square on it)
     to.pos.push(x + ox * out - oy * f, z - down + f * tilt, y + oy * out + ox * f); to.nor.push((ox * 0.25 - oy * t) / l, 1 / l, (oy * 0.25 + ox * t) / l);
   }
@@ -193,7 +193,7 @@ function blade(to: Part, x: number, y: number, z: number, ox: number, oy: number
 }
 
 /** What makes a run's bank look grown and slipped: grass hanging over its brim, roots under it, stones and loose earth at its foot, into the tiles they lie in. */
-function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => number, tileAt: (x: number, y: number) => Tile, open: (x: number, y: number, h: number) => boolean, hung: boolean, fallen?: Scree[]): void {
+function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => number, tileAt: (x: number, y: number) => Tile, open: (x: number, y: number, h: number) => boolean, hung: boolean | ((x: number, y: number) => boolean), fallen?: Scree[]): void {
   const { roots: R, stones: S, fringe: G } = LOOSE;
   let next = R.every, fall = S.every, hang = 0, far = 0;
   for (let i = 0; i + 1 < pts.length; i++) {
@@ -219,17 +219,19 @@ function loosened({ pts, h: flat }: BankRun, noise: (x: number, y: number) => nu
     }
     for (; hung && hang < far + l; hang += G.every) {
       const [x, y, h, drop] = on((hang - far) / l), thick = Math.min(1, Math.max(0, noise(x * 0.4 + 31, y * 0.4) * 2.2 - 0.6)), over = LIP.out + LIP.wander * noise(x * 0.4 + 9, y * 0.4), to = tileAt(x, y).grass;
+      if (hung !== true && !(hung(x - a.ox * 0.3, y - a.oy * 0.3) && hung(x + a.ox * 0.5, y + a.oy * 0.5))) continue;
       for (let q = 0; q < G.blades; q++) {
         const s = hash(x + q * 5.1, y), v = hash(y, x + q * 2.3), at = (q / (G.blades - 1) - 0.5) * 0.42;
-        blade(to, x + a.ox * over * 0.6 - a.oy * at, y + a.oy * over * 0.6 + a.ox * at, h * UPM + 0.02 + at * tilt, a.ox, a.oy, Math.min(drop * UPM * 0.45, (G.long[0] + (G.long[1] - G.long[0]) * thick * s) * (0.75 + 0.5 * v)), at * 1.1 + (v - 0.5) * 0.25, G.wide * (0.7 + 0.6 * v), (v - 0.5) * 1.3, tilt);
+        if (v < G.bare) continue;
+        blade(to, x + a.ox * over * 0.6 - a.oy * at, y + a.oy * over * 0.6 + a.ox * at, h * UPM + 0.02 + at * tilt, a.ox, a.oy, Math.min(drop * UPM * G.most * (0.7 + 0.3 * v), (G.long[0] + (G.long[1] - G.long[0]) * (0.35 + 0.65 * thick) * s) * (0.75 + 0.5 * v)), at * 1.1 + (v - 0.5) * 0.25, G.wide * (0.7 + 0.6 * v), (v - 0.5) * 1.3, tilt);
       }
     }
     far += l;
   }
 }
 
-/** The banks' meshes, a tile of the map each: the grass over the brim and at the foot in `mat` (the meadow's), the bare earth between in `earth`, which reads a uv and a colour a point. `noise` is smooth, 0 to 1; `open` says whether a meadow lies at a place, at that height (m), for a stone to lie on; `hung`: with grass hanging over the brim; `fallen` takes the stones at the foot instead of having them drawn in earth. */
-export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, earth: THREE.Material, open: (x: number, y: number, h: number) => boolean = () => true, hung = true, fallen?: Scree[]): THREE.Mesh[] {
+/** The banks' meshes, a tile of the map each: the grass over the brim and at the foot in `mat` (the meadow's), the bare earth between in `earth`, which reads a uv and a colour a point. `noise` is smooth, 0 to 1; `open` says whether a meadow lies at a place, at that height (m), for a stone to lie on; `hung`: with grass hanging over the brim, or where along it (asked at a blade's root and its tip); `fallen` takes the stones at the foot instead of having them drawn in earth. */
+export function bankMeshes(runs: readonly BankRun[], mat: THREE.Material, noise: (x: number, y: number) => number, earth: THREE.Material, open: (x: number, y: number, h: number) => boolean = () => true, hung: boolean | ((x: number, y: number) => boolean) = true, fallen?: Scree[]): THREE.Mesh[] {
   const tiles = new Map<string, Tile>();
   for (const run of runs) {
     // the way out, smoothed along the run, so the corners of the slab's cells come out as bends
@@ -442,6 +444,8 @@ export function outcrops(runs: readonly BankRun[], along: readonly [number, numb
 
 /** Chalk along a step: where the noise is over `from` it shows (the rest is healed over with turf), u of step to a piece of wall, how far out (of the bank's reach) it stands, how its stones lie (kit-rocks.ts WALL: small, of uneven height, most under the turf that hangs over them) and a cliff's, how far a step may face away from the camera (seen from behind, its rock is a kerb round the lawn), how far apart its fallen blocks lie (u) and how big they are (u), and the same for the lone stones on the brim of a step that does face away: without any, nothing told it from a path. */
 export const CHALK = { from: 0.4, fine: 0.17, piece: [1.6, 6], face: 0.25, lay: { top: [-0.5, 0.02], tall: [1.7, 1.2, 2.6], step: 0.74, front: [0.35, 0.5] }, cliff: { top: [-0.05, 0.17], tall: [1.4, 1.1, 1.9], step: 0.6, front: [0.4, 0.45] }, away: -0.4, every: [0.35, 1.5], block: [0.16, 0.62], brim: { every: [0.9, 3], size: [0.28, 0.72] } };
+/** The green country's crags in its low steps, small ones, in a few short stretches (kit-rocks.ts cragWall), how much rarer than chalk they show, and the size of their fallen blocks against its. */
+export const CROPS = { rarer: 0.16, block: 0.75, lay: { top: [-0.45, -0.08], tall: [1.3, 1, 1.8], step: 0.7, front: [0.4, 0.3] } };
 /** Where the chalk hills' steps show their rock: low walls of it (kit-rocks.ts cragWall, in u) in broken stretches, and the blocks fallen from them. `noise` is smooth, 0 to 1. */
 export function chalkSteps(runs: readonly BankRun[], noise: (x: number, y: number) => number, yOf: (m: number) => number): { walls: { pts: number[][]; h: number; low: number; face: number }[]; broken: Scree[] } {
   const walls: { pts: number[][]; h: number; low: number; face: number }[] = [], broken: Scree[] = [];

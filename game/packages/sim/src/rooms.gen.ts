@@ -34,6 +34,7 @@ export const ROOM_META = {
   wilds: { w: 158, h: 142, hash: 0x4923b9d9 },
   drum: { w: 54, h: 40, hash: 0x43926a88 },
   lengths: { w: 630, h: 506, hash: 0x091dc10a },
+  challenge: { w: 64, h: 44, hash: 0x670480ce },
 } as const;
 
 /** The rooms the sim needs at load, already in the entry chunk. */

@@ -54,6 +54,7 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
 
   // ---- a village with few roads has a lane or two of its own from the green, where there is most room, and people live along those
   arms = [...arms];
+  const own = [], doors = [];
   while (arms.length < 3) {
     let best = null;
     for (let a = 0; a < Math.PI * 2; a += Math.PI / 24) {
@@ -65,9 +66,8 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
       if (pts.length > 15 && (!best || score > best.score)) best = { score, pts };
     }
     if (!best) break;
-    trodden(best.pts.filter((_, i) => i % 3 === 0), 3.4, "the village's own lane");
     for (const [i, q] of best.pts.entries()) if (i > 3) shut(...q, 2.2);
-    arms.push(best.pts); got.lanes++;
+    arms.push(best.pts); own.push(best.pts); got.lanes++;
   }
 
   // ---- the shared field, on the largest stretch of open ground behind the plots, its furrows along the road it belongs to
@@ -84,25 +84,26 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
       best = { score, m, u, p, side, off };
     }
     if (!best) continue;
-    const { m, u, p, side } = best;
+    // (which crop lies nearest the lane is every village's own)
+    const { m, u, p, side } = best, n = Math.floor(Math.abs(c[0] * 7 + c[1] * 13)), first = CROPS[n % 3], rest = CROPS.filter((q) => q !== first), crops = [first, ...(n % 2 ? rest : rest.reverse())];
     for (let t = 0; t < wide; t++) for (let s = 0; s < long; s++) {
       const [x, y] = from(m, u, (s + 0.5) * STRIP[0] - a, (t + 0.5) * STRIP[1] - b);
-      objects.push({ id: `field-${hub.id}-${t}-${s}`, kind: 'setpiece', piece: CROPS[(hub.i ?? 0) % 2 ? (wide - 1 - t) % 3 : t % 3], at: at(x, y), turn: Math.round(bearing([-u[1], u[0]])) % 360, name: "a strip of the village's field" });
+      objects.push({ id: `field-${hub.id}-${t}-${s}`, kind: 'setpiece', piece: crops[t % 3], at: at(x, y), turn: Math.round(bearing([-u[1], u[0]])) % 360, name: "a strip of the village's field" });
       got.strips++;
     }
     fill(m, u, a + 2, b + 2);
-    // the lane to it, and a wall round the sides away from the lane, open at the corners
+    // the lane to it, and a wall round the other three sides, open at the back
     const gate = from(m, u, 0, -side * (b + 1));
     path(p, gate, 2.6, 'the lane to the field');
     const w = 2.2;
-    fence('field-wall', [from(m, u, -a - w, -side * b * 0.4), from(m, u, -a - w, side * (b + w)), from(m, u, -a * 0.2, side * (b + w))], "the wall of the village's field", 0.9, 'field');
-    fence('field-wall', [from(m, u, a * 0.2, side * (b + w)), from(m, u, a + w, side * (b + w)), from(m, u, a + w, -side * b * 0.4)], "the wall of the village's field", 0.9, 'field');
+    fence('field-wall', [from(m, u, -a - w, -side * (b + 0.6)), from(m, u, -a - w, side * (b + w)), from(m, u, -a * 0.2, side * (b + w))], "the wall of the village's field", 0.9, 'field');
+    fence('field-wall', [from(m, u, a * 0.2, side * (b + w)), from(m, u, a + w, side * (b + w)), from(m, u, a + w, -side * (b + 0.6))], "the wall of the village's field", 0.9, 'field');
     // the barn stands by its gate
     barn: for (const s of [9, -9, 13, -13]) for (const t of [6.5, 9, 12]) if (put('house.barn', ...from(gate, u, s, -side * t), 6, { turn: bearing([-u[0] * Math.sign(s), -u[1] * Math.sign(s)]), look: builders, name: "the village's barn" })) { got.plots++; break barn; }
-    if (!got.plots) short.push('a barn');
     break field;
   }
   if (!got.strips) short.push('a field');
+  if (!got.plots) short.push('a barn'); // (no house stands yet)
 
   const slots = roads.map((q) => ({ ...q, d: dist(q.p, c) })).filter((q) => q.d > GREEN && q.d < hub.r - 4).sort((a, b) => a.d - b.d);
   // ---- the graves, together at the edge, their wall open towards the road
@@ -157,7 +158,7 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
       if (dist(house, c) < GREEN + hd || !open(house, u, hw + GAP / 2, hd, 0.8)) continue;
       const yard = yards.find(({ over }) => over.every((q) => free(...on(q), 0.6)));
       if ((!yard && !bare) || !put(`house.${building}`, ...house, hd, { turn: bearing(f), look: builders, name: building === 'inn' ? "the village's inn" : building === 'smithy' ? "the village's smithy" : 'a village house' })) continue;
-      trodden([[house[0] + f[0] * hd, house[1] + f[1] * hd], p], 1.7, 'the way to a door');
+      trodden([[house[0] + f[0] * hd, house[1] + f[1] * hd], p], 1.7, 'the way to a door'); doors.push(p);
       if (yard) { back(yard, house, f, u, hw, hd, k); got.yards++; }
       // (nothing else stands across its front)
       for (let q = hd + 1; q < set - 3; q += 2) shut(house[0] + f[0] * q, house[1] + f[1] * q, 1.4);
@@ -169,6 +170,13 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
   const left = kinds.filter((k) => !plot(k, false));
   for (const k of left) if ((got.plots >= 8 && !['inn', 'smithy'].includes(k)) || !plot(k, true)) if (k === 'inn' || k === 'smithy') short.push(`a ${k}`);
   if (got.plots < 6) short.push(`houses (${got.plots})`);
+
+  // ---- a lane of the village's own goes as far as the last door on it, and from there somebody's steps go a little further
+  for (const pts of own) {
+    const last = Math.max(8, ...doors.map((p) => pts.indexOf(p))), end = Math.min(pts.length - 1, last + 2);
+    trodden(pts.filter((_, i) => i <= end && (i % 3 === 0 || i === end)), 3.4, "the village's own lane");
+    if (end + 3 < pts.length) trodden(pts.slice(end, end + 7), 1.2, 'steps beyond the lane');
+  }
 
   return { ...got, short };
 }

@@ -19,15 +19,15 @@ const SIZES = JSON.parse(readFileSync(new URL('../kit/kit.json', import.meta.url
 
 export const YARDS = {
   greens: { size: [0.4, 1], groups: [
-    { by: 'back', things: [['dress.cabbage-bed', 0, 2.4]] }, { by: 'far', things: [['dress.cabbage-bed', 2.8, 2.4]] }, { by: 'near', things: [['dress.cabbage-bed', 2.8, 2.4]] }, { by: 'house', things: [['dress.herb-pots', -2.4, 1.1, 180]] }] },
+    { by: 'back', things: [['dress.cabbage-bed', 0, 2.8]] }, { by: 'far', things: [['dress.cabbage-bed', 3.2, 2.8]] }, { by: 'near', things: [['dress.cabbage-bed', 3.2, 2.8]] }, { by: 'house', things: [['dress.herb-pots', -2.4, 1.1, 180]] }] },
   widow: { size: [0, 0.35], groups: [
-    { by: 'far', things: [['dress.cabbage-bed', 2.8, 2.3]] }, { by: 'house', things: [['dress.herb-pots', -2, 1, 180]] }] },
+    { by: 'far', things: [['dress.cabbage-bed', 3, 2.6]] }, { by: 'house', things: [['dress.herb-pots', -2, 1, 180]] }] },
   washing: { size: [0.1, 0.7], groups: [
-    { by: 'back', things: [['dress.washing-line', 0, 1.5]], worn: [[2.2, [-1.4, 2.6], [1.4, 2.6]]] }, { by: 'house', things: [['dress.wash-tub', -2.4, 1.5]] }, { by: 'near', things: [['dress.baskets', 1.6, 1.5]] }, { by: 'side', things: [['dress.cabbage-bed', 0, 2.4]] }] },
+    { by: 'back', things: [['dress.washing-line', 0, 1.5]], worn: [[2.2, [-1.4, 2.6], [1.4, 2.6]]] }, { by: 'house', things: [['dress.wash-tub', -2.4, 1.5]] }, { by: 'near', things: [['dress.baskets', 1.6, 1.5]] }, { by: 'side', things: [['dress.cabbage-bed', 0, 2.8]] }] },
   wood: { size: [0.35, 1], groups: [
-    { by: 'back', things: [['dress.firewood', -1.4, 1.7, 8], ['dress.chopping-block', 1.6, 2.6]], worn: [[3, [0, 3.2], [2, 3.2]]] }, { by: 'far', things: [['dress.firewood', 1.9, 1.7, 190]] }, { by: 'side', things: [['dress.sawhorse', 0, 1.8, 90]] }, { by: 'near', things: [['dress.cabbage-bed', 2.8, 2.4]] }] },
+    { by: 'back', things: [['dress.firewood', -1.4, 1.7, 8], ['dress.chopping-block', 1.6, 2.6]], worn: [[3, [0, 3.2], [2, 3.2]]] }, { by: 'far', things: [['dress.firewood', 1.9, 1.7, 190]] }, { by: 'side', things: [['dress.sawhorse', 0, 1.8, 90]] }, { by: 'near', things: [['dress.cabbage-bed', 3.2, 2.8]] }] },
   bees: { size: [0.3, 0.9], groups: [
-    { by: 'far', things: [['dress.straw-hives', 2, 1.4]] }, { by: 'back', things: [['dress.straw-hives', 1.4, 1.4, 6]] }, { by: 'near', things: [['dress.cabbage-bed', 2.8, 2.4]] }] },
+    { by: 'far', things: [['dress.straw-hives', 2, 1.4]] }, { by: 'back', things: [['dress.straw-hives', 1.4, 1.4, 6]] }, { by: 'near', things: [['dress.cabbage-bed', 3.2, 2.8]] }] },
   turf: { size: [0.15, 0.8], groups: [
     { by: 'far', things: [['dress.turf-stack', 1.9, 1.5, 6]] }, { by: 'near', things: [['dress.handcart', 2.4, 2.2, 70]], worn: [[2.2, [1.6, 3.6], [2.6, 3.6]]] }, { by: 'house', things: [['dress.baskets', -2.4, 1.1]] }] },
 };

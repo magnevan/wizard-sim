@@ -152,10 +152,8 @@ it('balance report', () => {
     archetype: a.name, hp: a.hp,
     spells: spellRows.filter((s) => s.damage > 0 && s.cast === 'force').map((s) => {
       const castsToKill = a.hp / Math.max(1, s.damage);
-      // the shared budget: with only this spell's pools draining, they get the floor's share plus all the rest
-      const all = Object.values(RUNES.max).reduce((x, y) => x + y, 0);
-      const used = [...new Set(s.queue.split('+'))].reduce((x, e) => x + (RUNES.max as Record<string, number>)[e], 0);
-      const regenSeconds = s.runes / (RUNES.regen * (RUNES.floor * used / all + 1 - RUNES.floor));
+      // with only this spell's pools draining, they share the whole budget (world.ts regenRate)
+      const regenSeconds = s.runes / RUNES.regen;
       return { spell: s.title, burst: Math.round((castsToKill * s.seconds) * 10) / 10, sustained: Math.round(castsToKill * Math.max(s.seconds, regenSeconds) * 10) / 10 };
     }),
   }));
@@ -174,7 +172,7 @@ it('balance report', () => {
   const waves = variants.map(([name, t]) => ({ name, ...waveRuns(t) }));
   resetTuning();
   const survive = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => surviveSolo(seed));
-  const report = { generated: 'npm run balance', regen: RUNES.regen, floor: RUNES.floor, max: RUNES.max, surviveStart: RUNES.surviveStart, spells: spellRows, ttk, threat, waves, survive };
+  const report = { generated: 'npm run balance', regen: RUNES.regen, max: RUNES.max, surviveStart: RUNES.surviveStart, spells: spellRows, ttk, threat, waves, survive };
   writeFileSync(join(__dirname, 'balance-report.json'), JSON.stringify(report, null, 1));
   console.table(spellRows.map((s) => ({ spell: s.title, cast: s.cast, runes: s.runes, sec: s.seconds, dmg: s.damage, crowd: s.crowd, dps: s.dps, perRune: s.perRune, heal: s.heal })));
   console.table(waves);

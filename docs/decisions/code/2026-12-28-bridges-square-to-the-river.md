@@ -13,6 +13,8 @@ The current runs under it because the room names its bridges (`spans`, read by `
 
 - A road's bridge is 8 u wide and a track's 6; both were 10, wider than the road they carry.
 - Two roads that cross within 9 u of each other take one bridge.
+- Between two bridges on one road, each point of the road goes by the nearer one, and only the stretch on a bridge is held in place.
+- A road beside water leaves the water its bed: only the corners under its very middle are filled. A land with a crossroads right beside a bridge is thrown out, since its road would run back along the bridge's side and dam the river.
 
 **Why.** Turning the bridge changes only what is near it. The bridge no longer has to fit the grid, so its length is what the water needs.
 
@@ -21,4 +23,4 @@ The current runs under it because the room names its bridges (`spans`, read by `
 - Steps of 45 degrees in the grid: the edges would be staircases of half cells, and most rivers still lie between two steps.
 - Finding a turned bridge from its rails, as `flow.ts` does along x and y: rails open where another road comes in, and house walls lie at any angle too.
 
-**Consequences.** Lands dealt before this keep their old bridges until they are dealt again. Roads through one land (`trip-scene.mjs`) and hand-made maps are unchanged.
+**Consequences.** Lands dealt before this keep their old bridges until they are dealt again. Roads through one land (`trip-scene.mjs`) and hand-made maps keep their bridges as they were, but for the tones of single boards on bridges that run up the map.

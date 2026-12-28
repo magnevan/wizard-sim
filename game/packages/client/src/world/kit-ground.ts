@@ -179,7 +179,7 @@ const segDist = (px: number, py: number, a: readonly number[], b: readonly numbe
 const smooth = (e0: number, e1: number, x: number) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 
 /** A fallen stone at a cliff's foot (u; h the ground's height, m): kit-render.ts lays them as one mesh. */
-export type Scree = { x: number; y: number; h: number; r: number; seed: number; /** the height (m) of the water it lies in */ wet?: number };
+export type Scree = { x: number; y: number; h: number; r: number; seed: number; /** the height (m) of the water it lies in */ wet?: number; /** a field's own stone, not a piece of the cliff over it */ field?: true };
 let SCREE: Scree[] = [];
 /** The ground map's cells a fallen stone stands on (marginGrass roots no tuft there). */
 let SCREE_CELLS = new Uint8Array(0);
@@ -290,7 +290,7 @@ function cliffFoot(instances: GInst[], blocks: readonly number[][][], settled: b
     const near = smooth(4.5, 1.5, dWear[q]) , low = top[q]; if (hs(0) > 0.05 + 1.1 * near * vnoise(bx * 0.07 + 5, by * 0.07)) continue;
     for (let k = 0, n = 1 + Math.floor(hs(3) * 3); k < n; k++) {
       const r = k ? 0.2 + 0.2 * hs(5 + k) : 0.42 + 0.45 * hs(4) ** 2, a = hs(9 + k) * 6.283, sx = bx + (k ? Math.cos(a) * (0.7 + 0.5 * hs(13 + k)) : 0), sy = by + (k ? Math.sin(a) * (0.7 + 0.5 * hs(13 + k)) : 0);
-      if (clear(sx, sy, r, low, 0.15)) SCREE.push({ x: sx, y: sy, h: low - 0.2 * r, r, seed: hs(17 + k) });
+      if (clear(sx, sy, r, low, 0.15)) SCREE.push({ x: sx, y: sy, h: low - 0.2 * r, r, seed: hs(17 + k), field: true });
     }
   }
   // each stone sits in the ground: shade and damp earth tight round its foot, a little long grass grown up round it

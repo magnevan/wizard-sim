@@ -11,6 +11,7 @@ import { lightCards } from './card-light';
 import { GROUND_U, groundFields, inMasonry, PUSH_GLSL, softNoise } from './kit-ground';
 import { landName } from './land-look';
 import { moodLit } from './mood';
+import type { Stood } from './kit-rocks';
 import { settledLand } from './settled';
 
 const COLS = 8, ROWS = 4, TILE = 32;   // the sheet's cells, and u: the squares of land drawn or left out as one
@@ -123,10 +124,22 @@ function material(): THREE.MeshLambertMaterial {
   return (mat = m);
 }
 
-/** The scene's wild plants, or null where there are none: on level ground only a settled land has them. */
-export function wildPlants(): THREE.Group | null {
+/** Ferns, clover and moss in the lee of a stone somebody stood up: where the scythe and the goats don't get. */
+const LEE = { cells: [4, 5, 4, 29, 31], h: [0.9, 1.7] };
+function leeSpots(feet: readonly Stood[], to: { roots: number[]; fans: number[] }): void {
+  for (const f of feet) for (let i = 0, n = 4 + Math.floor(4 * hash(f.x, f.y)); i < n; i++) {
+    const k = hash(f.x + i, f.y + 7), t = hash(f.y, f.x) * 6.28 + i * (0.5 + 0.5 * k) + (i > 2 ? 2.4 : 0), h = LEE.h[0] + (LEE.h[1] - LEE.h[0]) * k, c = Math.cos(f.rot), s = Math.sin(f.rot), u = Math.cos(t) * (f.a + 0.35 + 0.4 * k), v = Math.sin(t) * (f.b + 0.35 + 0.4 * k);
+    if (f.open && Math.abs(u) < f.a * 0.8) continue;   // (none in a doorway)
+    to.roots.push(f.x + u * c - v * s, f.h / 0.6, f.y + u * s + v * c);
+    to.fans.push(h * 1.05, h, k < 0.5 ? LEE.cells[i % LEE.cells.length] : -LEE.cells[i % LEE.cells.length] - 1);
+  }
+}
+
+/** The scene's wild plants (`feet`: what is stood up there, kit-rocks.ts PACKED), or null where there are none: on level ground only a settled land has them. */
+export function wildPlants(feet: readonly Stood[] = []): THREE.Group | null {
   if (!url || !optOn('wildplants') || !settledLand() || landName() === 'pass') return null;   // (the pass is too high and dry for these)
-  const { roots, fans } = wildPlantSpots(), n = roots.length / 3;
+  const spots = wildPlantSpots(); leeSpots(feet, spots);
+  const { roots, fans } = spots, n = roots.length / 3;
   if (!n) return null;
   const tiles = new Map<string, number[]>();
   for (let i = 0; i < n; i++) {

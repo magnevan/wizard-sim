@@ -1,6 +1,10 @@
 /** The slopes that join a generated land's shelves (world/slopes.ts), by the same rule as the land's compiler (its half: tools/kit/test_slopes.py). */
 import { afterEach, describe, expect, it } from 'vitest';
-import { joinedAt, lieOver, setSlopes } from '../src/world/slopes';
+import * as THREE from 'three';
+import { bend, footOf } from '../src/world/relief';
+import { holdRelief, reliefAt, setRelief } from '../src/world/relief-map';
+import { runAll } from '../src/slices';
+import { faceAt, joinedAt, lieOver, setSlopes } from '../src/world/slopes';
 
 const M = 1 / 0.6, G = 2;
 /** Heights in metres, a row of corners at a time; `wet`: corners under water. */
@@ -32,4 +36,28 @@ describe('slopes between shelves', () => {
   });
   it('joins nothing to water', () => { land([[0.5, 1], [0.5, 1]], [1, 3]); expect(joinedAt(0.5, 1, 1.5, 1, 0, 1.5)).toBe(false); expect(lieOver(1.9, 1, 1.5 * M)).toBe(0); });
   it('holds two corners on one shelf together, however far apart they are', () => { land([[0.76, 2.2], [0.76, 2.2]]); expect(height(1, 1.5)).toBeCloseTo(1.48, 5); });
+  it('gives a cliff the ground above it for a top and the ground below it for a foot, also a little past its edge', () => {
+    land([[3.4, 3.4, 0.3, 0.3], [3.4, 3.4, 0.3, 0.3]]); const at: [number, number] = [0, 0];
+    for (const x of [1.6, 3, 4.4]) { faceAt(x, 1, 3 * M, 0, at); expect(at[0] / M).toBeCloseTo(3.4, 2); expect(at[1] / M).toBeCloseTo(0.3, 2); }
+  });
+  it('keeps the scene that is up on its own ground while the next one is built', () => {
+    land([[0.5, 1], [0.5, 1]]); setRelief({ nx: 8, ny: 8, x0: 0, y0: 0, cell: 0.5, h: new Float32Array(64), top: new Float32Array(64) });
+    const was = reliefAt(1, 1, 0), held = holdRelief(); setSlopes(undefined); setRelief(null);
+    expect(was).toBeGreaterThan(1); expect(reliefAt(1, 1, 0)).toBe(0); expect(held(1, 1, 0)).toBe(was); expect(reliefAt(1, 1, 0)).toBe(0);
+  });
+});
+
+describe('a fence on a slope', () => {
+  afterEach(() => { setSlopes(undefined); setRelief(null); });
+  it('finds the ground it stands on from its own spans', () => {
+    const foot = footOf([[0, 0, 0, 4, 0, 0], [4, 0, 1.5, 8, 0, 3]]);
+    expect(foot(1, 0.2)).toBe(0); expect(foot(6, 0)).toBeCloseTo(2.25 * M, 5); expect(foot(20, 0)).toBeCloseTo(3 * M, 5);
+  });
+  it('is raised with the ground, and keeps its height where it is as high as the next shelf', () => {
+    land([[0.6, 0.6], [0.6, 0.6]]); setRelief({ nx: 8, ny: 8, x0: 0, y0: 0, cell: 0.5, h: new Float32Array(64), top: new Float32Array(64) });
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.2, 0.3).translate(1, 1.1, 1)); wall.updateMatrixWorld(true);
+    runAll(bend(wall, false, false, false, footOf([[0, 1, 0, 2, 1, 0]])));
+    wall.geometry.computeBoundingBox(); const { min, max } = wall.geometry.boundingBox!;
+    expect(min.y).toBeCloseTo(0.6 * M, 5); expect(max.y - min.y).toBeCloseTo(2.2, 5);
+  });
 });

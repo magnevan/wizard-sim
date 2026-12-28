@@ -5,14 +5,14 @@
  * userData.inst (its index in compiled.instances) and each floor userData.floor, so a click can find its source.
  * Coordinates: three's x is the scene's x (u), z its y (u), y is height (u; metres * M).
  */
-import { setSlopes, type SlopesDoc } from './slopes';
+import { hasSlopes, setSlopes, type SlopesDoc } from './slopes';
 import { tallTrunk } from './tall-trunk';
 import { optOn } from '../dev-options';
 import { loadPainted } from './tex-ktx2';
 import { msLand } from './mapsynth';
 import TEX_STATS from '../../../../content/generated/textures/ktx2-stats.json';
 import { CLIFF, CLIFF_FOOT, CLIFF_MAP, cliffCopies, cliffDepthMap, cliffFront, cliffOut, cliffScale, cliffStops, cliffViews, rockAlong, type RockView } from './kit-cliff';
-import { BEDS, packing, PACKED, type Stood, cliffMat, cragGeometry, cragWall, loadRocks, looseMat, setCountry, rockGeometry, rockMat, turfOver, WOOD_CLIFF } from './kit-rocks';
+import { BEDS, packing, PACKED, type Stood, cliffMat, cragGeometry, cragWall, loadRocks, looseMat, setCountry, rockGeometry, rockMat, turfOver, WALL, WOOD_CLIFF } from './kit-rocks';
 import { screeGeometry } from './kit-scree';
 import { KERB, kerbs } from './kit-kerb';
 import { turfStones } from './turf-stones';
@@ -1713,7 +1713,7 @@ function workedFace(it: { pts: number[][]; h: number; low: number; cut: CutWork 
  * On the generated lands it is a wall of crags instead (kit-rocks.ts cragWall).
  */
 function cliffFace(pts: number[][], h: number, low: number, inset = false, sink = CLIFF.sink, stop?: [boolean, boolean], gully = false, out = cliffOut(inset)): THREE.Group | null {
-  const own = cliffMat(), wall = own && cragWall(pts, yOf(h), yOf(low), inset, out + CLIFF.depth / 2, stop, landName() === 'chalk' ? CHALK.cliff : landRock() ? undefined : WOOD_CLIFF);
+  const own = cliffMat(), wall = own && cragWall(pts, yOf(h), yOf(low), inset, out + CLIFF.depth / 2, stop, hasSlopes() ? { ...(landName() === 'chalk' ? CHALK.cliff : landRock() ? WALL : WOOD_CLIFF), open: inset } : landName() === 'chalk' ? CHALK.cliff : landRock() ? undefined : WOOD_CLIFF);
   if (own && wall) {
     const m = new THREE.Mesh(wall, gully ? inGully(own, yOf(h), yOf(low)) : own), one = new THREE.Group();
     m.receiveShadow = true; m.castShadow = !gully;

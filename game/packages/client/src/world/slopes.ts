@@ -17,7 +17,13 @@ export function setSlopes(doc: SlopesDoc | undefined, G = 2, size: readonly [num
   for (let k = 0; k < n; k++) { const m = v.getInt16(k * 2, true) / 100; h[k] = m * UPM; shelf[k] = Math.round(m / doc.step) * doc.step * UPM; wet[k] = (bits[k >> 3] >> (k & 7)) & 1; }
   L = { nx, ny, G, steep: (doc.steep + 0.006) * UPM, rise: doc.step * UPM, h, shelf, wet };
 }
+/** The slopes now drawn, to be given back to `withSlopes`. */
+export const slopesNow = (): unknown => L;
+/** `f` as if those slopes were the ones drawn: a scene still up while the next one is being built. */
+export function withSlopes<T>(was: unknown, f: () => T): T { const now = L; L = was as Lie | null; try { return f(); } finally { L = now; } }
 export const hasSlopes = (): boolean => !!L;
+/** m between two shelves of a land with slopes, whose own edges are all rock (tools/kit/compile.py cliffs); 0 for another. */
+export const shelfRise = (): number => (L ? L.rise / UPM : 0);
 
 const ring = new Int32Array(4), part = new Int32Array(4), weigh = new Float64Array(4);
 /** Which of a cell's corners hang together, into `part`; and the four corners, round it, into `ring`. */
@@ -48,7 +54,24 @@ function brink(l: Lie, x: number, z: number, y: number, h: number): number {
     const k = b * l.nx + a; if (l.wet[k] || Math.abs(l.shelf[k] - y) > l.rise / 2) continue;
     const w = 1 / (0.01 + (a * l.G - x) ** 2 + (b * l.G - z) ** 2) ** 2; sum += l.h[k] * w; all += w; close = Math.min(close, Math.abs(l.h[k] - h));
   }
-  return close !== Infinity && close > l.steep * 1.2 ? sum / all : h;
+  if (close === Infinity) return y < h - l.rise * 1.6 ? y : h;   // (the foot of a floor's side, deep down behind the rock, stays there)
+  return close > l.steep * 1.2 ? sum / all : h;
+}
+/**
+ * A cliff's own top and foot at (x, z), u: the ground above it and the ground below it there, or where there is none (out over the drop, or in
+ * behind the face) at the nearest corners that have it. `h`, `low`: the two shelves it stands between. Into `out`.
+ */
+export function faceAt(x: number, z: number, h: number, low: number, out: [number, number]): void {
+  out[0] = h; out[1] = low; const l = L; if (!l) return;
+  cellOf(l, x, z);
+  const half = (h + low) / 2, i = Math.floor(x / l.G), j = Math.floor(z / l.G);
+  for (const side of [0, 1] as const) {
+    const on = (k: number): boolean => !l.wet[k] && l.h[k] > half === !side && Math.abs(l.h[k] - (side ? low : h)) < l.rise * 1.6;
+    let sum = 0, all = 0;
+    for (let c = 0; c < 4; c++) if (on(ring[c])) { sum += l.h[ring[c]] * weigh[c]; all += weigh[c]; }
+    if (all < 1e-3) { sum = all = 0; for (let b = Math.max(0, j - 2); b <= Math.min(l.ny - 1, j + 3); b++) for (let a = Math.max(0, i - 2); a <= Math.min(l.nx - 1, i + 3); a++) { const k = b * l.nx + a; if (on(k)) { const w = 1 / (0.01 + (a * l.G - x) ** 2 + (b * l.G - z) ** 2) ** 2; sum += l.h[k] * w; all += w; } } }
+    if (all > 0) out[side] = sum / all;
+  }
 }
 /** Does the ground run from the shelf at `a` to the one at `b` (m) near (x, z) and (x2, z2) without a cliff? */
 export function joinedAt(x: number, z: number, x2: number, z2: number, a: number, b: number): boolean {

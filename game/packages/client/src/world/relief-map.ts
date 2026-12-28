@@ -1,10 +1,12 @@
 /** The drawn ground's height over its level floors, as relief.ts last worked it out; apart from it so the ground's own code can read it. */
 /** `near`: 0 out in the meadow, 1 near where people walk (cut to SLACK_ROAD), 2 well inside that, where every floor's corners are. */
-import { hasSlopes, lieOver } from './slopes';
+import { hasSlopes, lieOver, slopesNow, withSlopes } from './slopes';
 export interface ReliefMap { /** each cell's floor, m (the ground map's) */ top?: Float32Array; nx: number; ny: number; x0: number; y0: number; cell: number; h: Float32Array; near?: Uint8Array }
 let R: ReliefMap | null = null;
 export const setRelief = (r: ReliefMap | null): void => { R = r; };
 export const reliefNow = (): ReliefMap | null => R;
+/** reliefAt as it is now, for a scene that stays up while the next one is being built over these. */
+export function holdRelief(): typeof reliefAt { const r = R, l = slopesNow(); return (x, z, y) => { const now = R; R = r; try { return withSlopes(l, () => reliefAt(x, z, y)); } finally { R = now; } }; }
 /** The level floor's height at (x, z), u. */
 const floorAt = (r: ReliefMap, x: number, z: number): number => { const i = Math.floor((x - r.x0) / r.cell), j = Math.floor((z - r.y0) / r.cell); return i >= 0 && j >= 0 && i < r.nx && j < r.ny ? r.top![j * r.nx + i] / 0.6 : NaN; };
 /** How far the drawn ground lies over its level floor at (x, z), u. Where shelves meet in a slope, over the floor nearest to the height `y`; without it, over the floor at that spot. */

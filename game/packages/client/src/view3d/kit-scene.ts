@@ -18,7 +18,7 @@ import { rayTag } from '@wizard-sim/sim';
 import kitJson from '../../../../../tools/kit/kit.json';
 import { loadStones } from '../world/kit-stones';
 import { layOnReliefSteps } from '../world/relief';
-import { reliefAt } from '../world/relief-map';
+import { holdRelief, reliefAt } from '../world/relief-map';
 import { loadSettled } from '../world/settled';
 import { onFlight, type FlightRun } from './flight-foot';
 import { loadRiverArt } from '../world/kit-river';
@@ -191,6 +191,9 @@ export class KitScene {
    */
   ready = true;
 
+  /** The rise of the ground of the scene that is up: held as it was while the next one is worked out. */
+  private lies = reliefAt;
+
   private async loadNow(name: string, art: boolean, told: Told, on?: LoadHooks): Promise<void> {
     const t0 = performance.now();
     if (!hasScene(name)) throw new Error(`no compiled scene ${name}`);
@@ -211,6 +214,7 @@ export class KitScene {
     // the old scene stays up while the new one builds; from the swap until it's batched, nothing of the kit is drawn
     // (unbatched, its first frames would compile and draw every piece on its own)
     told.enter('build', 'paths and the ground\'s map');
+    this.lies = holdRelief();
     const kit = await runSliced(buildKitSteps(data, on?.floorsUp), says(told));
     await runSliced(layOnReliefSteps(kit, data.instances), says(told));
     told.detail('what blocks the view and what is walked on');
@@ -218,7 +222,7 @@ export class KitScene {
     this.ready = false;
     this.root.visible = false;
     try {
-      this.clear();
+      this.clear(); this.lies = reliefAt;
       this.name = name;
       this.data = data;
       this.root.add(tag(groundPlane(this.data), 'ground'), kit);
@@ -301,7 +305,7 @@ export class KitScene {
    */
   heightAt(x: number, z: number): number {
     const h = this.levelAt(x, z);
-    return h + reliefAt(x, z, h);   // (NaN stays NaN; a scene without a bake is never bent)
+    return h + this.lies(x, z, h);   // (NaN stays NaN; a scene without a bake is never bent)
   }
   /** The same without the drawn ground's rise and fall: the height the sim's floors have. */
   levelAt(x: number, z: number): number {
@@ -317,7 +321,7 @@ export class KitScene {
     if (h === undefined) {
       this.ray.set(new THREE.Vector3(X, 500, Z), new THREE.Vector3(0, -1, 0));
       const was = rayTag('height');
-      try { h = (this.ray.intersectObjects(near ?? this.walkable, true)[0]?.point.y ?? NaN); h -= reliefAt(X, Z, h); } finally { rayTag(was); }
+      try { h = (this.ray.intersectObjects(near ?? this.walkable, true)[0]?.point.y ?? NaN); h -= this.lies(X, Z, h); } finally { rayTag(was); }
       if (near && !(h >= floor)) h = floor;   // the floor over the piece there, or no piece under the ray
       if (this.heights.size > 200_000) this.heights.clear();
       this.heights.set(k, h);

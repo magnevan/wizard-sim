@@ -10,7 +10,7 @@ import { GROUND_U, groundFields } from './kit-ground';
 import { SLACK, SLACK_ROAD, clearOf, nearAt, reliefAt, riseFrom, setRelief } from './relief-map';
 import { runAll } from '../slices';
 import { settledLand } from './settled';
-import { hasSlopes, joinedAt } from './slopes';
+import { faceAt, hasSlopes, joinedAt } from './slopes';
 import { optOn } from '../dev-options';
 
 const CELL = 0.5;       // u: the ground map's cell (kit-ground.ts)
@@ -150,14 +150,15 @@ const BREAK = 0.45;   // u over 0.4 u
 /** Straight up (`n`), tilted with the ground. */
 const tilt = (n: THREE.Vector3, x: number, z: number, y: number) => n.add(v.set(fall(x, z, y, 0.4, 0) * LIT / 0.8, 0, fall(x, z, y, 0, 0.4) * LIT / 0.8)).normalize();
 /** Bend a mesh along the ground, a corner at a time. `film`: the soft shade at things' feet, held clear of the ground. A sloped road's top is lit as if its slope were level (kit-render.ts, the floors' normal), and so is `turf` that isn't cut up: the banks. */
-function* bend(m: THREE.Mesh, floor: boolean, turf = floor, film = false, base?: number): Generator<{ text?: string }> {
+export function* bend(m: THREE.Mesh, floor: boolean, turf = floor, film = false, base?: number | ((x: number, z: number) => number)): Generator<{ text?: string }> {
+  const floorY = (y: number, x: number, z: number): number => (base === undefined ? y : typeof base === 'number' ? base : base(x, z));
   let g = m.geometry as THREE.BufferGeometry; const p0 = g.getAttribute('position'); if (!p0) return;
-  let any = false; for (let i = 0; i < p0.count && !any; i++) { v.fromBufferAttribute(p0, i).applyMatrix4(m.matrixWorld); any = reliefAt(v.x, v.z, base ?? v.y) !== 0; }
+  let any = false; for (let i = 0; i < p0.count && !any; i++) { v.fromBufferAttribute(p0, i).applyMatrix4(m.matrixWorld); any = reliefAt(v.x, v.z, floorY(v.y, v.x, v.z)) !== 0; }
   if (!any && !turf) return;
   g = floor ? yield* cutUpSteps(g, m.matrixWorld) : g.clone();
   const p = g.getAttribute('position') as THREE.BufferAttribute, n = g.getAttribute('normal') as THREE.BufferAttribute; inv.copy(m.matrixWorld).invert();
   for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const x = v.x, z = v.z, y = base ?? v.y;
+    v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); const x = v.x, z = v.z, y = floorY(v.y, x, z);
     v.y += reliefAt(x, z, y) + (film ? clearOf(x, z) : 0); v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z);
     if (turf && n && up.fromBufferAttribute(n, i).transformDirection(m.matrixWorld).y > 0.9) { tilt(up.set(0, 1, 0), x, z, y).transformDirection(inv); n.setXYZ(i, up.x, up.y, up.z); }
   }
@@ -166,8 +167,26 @@ function* bend(m: THREE.Mesh, floor: boolean, turf = floor, film = false, base?:
   if (floor) drawInRows(m);
 }
 
+/** Stretch a cliff's rock between the ground above it and the ground below it, a corner at a time: its back stays under the turf where the land falls away behind. `h`, `low`: its shelves, u. */
+function stretch(m: THREE.Mesh, h: number, low: number): void {
+  const p0 = m.geometry.getAttribute('position'); if (!p0) return;
+  const g = m.geometry.clone(), p = g.getAttribute('position') as THREE.BufferAttribute, at: [number, number] = [h, low]; inv.copy(m.matrixWorld).invert();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); faceAt(v.x, v.z, h, low, at);
+    const t = Math.min(1, Math.max(0, (v.y - low) / (h - low))); v.y += (at[0] - h) * t + (at[1] - low) * (1 - t);
+    v.applyMatrix4(inv); p.setXYZ(i, v.x, v.y, v.z);
+  }
+  g.boundingBox = null; g.boundingSphere = null; m.geometry = g;
+}
+
+/** The height (u) a run of fence stands on near (x, z): its nearest span's. Its own corners don't say, since the top of a wall is as high as the next shelf. */
+export const footOf = (spans: readonly (readonly number[])[]) => (x: number, z: number): number => {
+  let best = Infinity, h = 0;
+  for (const [ax, az, ah, bx, bz, bh] of spans) { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), d = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2; if (d < best) { best = d; h = ah + (bh - ah) * t; } }
+  return h / 0.6;
+};
 /** Lay a built scene over the land's relief, a floor at a time; with the switch off, or on a land that hasn't settled, it stays level. */
-export function* layOnReliefSteps(kit: THREE.Object3D, inst: readonly { p?: string; h?: number; x: number; y: number; pts?: unknown; x2?: number }[]): Generator<{ text?: string }> {
+export function* layOnReliefSteps(kit: THREE.Object3D, inst: readonly { p?: string; h?: number; low?: number; x: number; y: number; pts?: unknown; x2?: number; spans?: readonly (readonly number[])[] }[]): Generator<{ text?: string }> {
   setRelief(null); GROUND_U.grBent.value = 0;
   if (!hasSlopes() && (!optOn('bentground') || !settledLand())) return;
   yield { text: 'the ground\'s rise and fall' };
@@ -175,26 +194,28 @@ export function* layOnReliefSteps(kit: THREE.Object3D, inst: readonly { p?: stri
   GROUND_U.grBent.value = 1;
   kit.updateMatrixWorld(true);
   const done = new Set<THREE.Object3D>();
-  function* go(o: THREE.Object3D): Generator<{ text?: string }> {
+  function* go(o: THREE.Object3D, foot?: (x: number, z: number) => number): Generator<{ text?: string }> {
     if (done.has(o)) return; done.add(o);
     const it = typeof o.userData.inst === 'number' ? inst[o.userData.inst] : undefined;
     // (rock that grows out of the ground follows it: moved whole, a wide one hung over a road's dip with its other end buried in the bank)
     if (it?.p && ROCK.test(it.p)) { const all: THREE.Mesh[] = []; o.traverse((c) => { if ((c as THREE.Mesh).isMesh) all.push(c as THREE.Mesh); }); for (const c of all) { const was = c.geometry; yield* bend(c, false, false, false, (it.h ?? 0) / 0.6); if (c.geometry !== was) c.geometry.computeVertexNormals(); } return; }
+    if (it?.p === 'cliff.face' && it.low !== undefined && hasSlopes()) { const all: THREE.Mesh[] = []; o.traverse((c) => { if ((c as THREE.Mesh).isMesh && !(c as THREE.InstancedMesh).isInstancedMesh) all.push(c as THREE.Mesh); }); for (const c of all) { stretch(c, it.h! / 0.6, it.low / 0.6); done.add(c); } }
     if (it && !it.pts && it.x2 === undefined) { o.position.y += reliefAt(it.x, it.y, it.h === undefined ? undefined : it.h / 0.6); return; }
+    if (it?.spans?.length) foot = footOf(it.spans);
     const m = o as THREE.Mesh;
     if (m.isMesh) {
       const root = m.geometry.getAttribute('aRoot') as THREE.InstancedBufferAttribute | undefined, im = m as unknown as THREE.InstancedMesh, floor = m.userData.floor;
       if (root) { for (let i = 0; i < root.count; i++) root.setY(i, root.getY(i) + reliefAt(root.getX(i), root.getZ(i), root.getY(i))); root.needsUpdate = true; }
-      else if (im.isInstancedMesh) { for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, mt); v.setFromMatrixPosition(mt).applyMatrix4(m.matrixWorld); mt.elements[13] += reliefAt(v.x, v.z, v.y); im.setMatrixAt(i, mt); } im.instanceMatrix.needsUpdate = true; }
+      else if (im.isInstancedMesh) { for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, mt); v.setFromMatrixPosition(mt).applyMatrix4(m.matrixWorld); mt.elements[13] += reliefAt(v.x, v.z, foot?.(v.x, v.z) ?? v.y); im.setMatrixAt(i, mt); } im.instanceMatrix.needsUpdate = true; }
       else {
         const kids = [...m.children];
         const cut = !!m.userData.slab || (!!floor && floor.mat !== 'water');
-        yield* bend(m, cut, cut || !!m.userData.turf, !!m.userData.film, floor ? floor.h / 0.6 : undefined);
+        yield* bend(m, cut, cut || !!m.userData.turf, !!m.userData.film, floor ? floor.h / 0.6 : foot);
         for (const c of kids) if ((c as THREE.Mesh).geometry === m.geometry) done.add(c);
         if (floor) yield {};
       }
     }
-    for (const c of [...o.children]) yield* go(c);
+    for (const c of [...o.children]) yield* go(c, foot);
   }
   for (const c of [...kit.children]) yield* go(c);
   kit.updateMatrixWorld(true);

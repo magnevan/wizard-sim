@@ -139,7 +139,7 @@ for (const camp of TRACKS) {
 }
 measure();
 
-// ---- how high everything lies: the land, smoothed and cut into shelves; each road goes from shelf to shelf by its ramps
+// ---- how high everything lies: the land, smoothed and cut into shelves; each road climbs from shelf to shelf over a stretch of its own
 const all = edges.flatMap((e) => (e.out ? e.pts.slice(0, -30) : e.pts)), RIM = FIELD + WOOD + 16, snap = (v) => Math.round(v / G) * G;
 const x0 = snap(Math.max(20, Math.min(...all.map((p) => p[0])) - RIM)), y0 = snap(Math.max(20, Math.min(...all.map((p) => p[1])) - RIM)), W = Math.ceil((Math.min(L.SIZE * 1 - 20, Math.max(...all.map((p) => p[0])) + RIM) - x0) / G), H = Math.ceil((Math.min(L.SIZE - 20, Math.max(...all.map((p) => p[1])) + RIM) - y0) / G), N = (W + 1) * (H + 1);
 const COARSE = 8, cw = Math.ceil((W * G) / COARSE) + 2, ch = Math.ceil((H * G) / COARSE) + 2;
@@ -213,7 +213,7 @@ const spots = [], spotOn = (id, e, i, more = {}) => {
 // the villages, each at the end of the way there from the start
 const HUBS = ['village', 'taken', 'besieged'], hubs = nodes.filter((n) => village.has(n.place) && ends(n).some((q) => !q.track)).sort((a, b) => (b === big) - (a === big) || a.far - b.far).slice(0, 3).map((n, k) => {
   const e = ends(n).filter((q) => !q.track).sort((a, b) => (b.b === n) - (a.b === n) || b.pts.length - a.pts.length)[0];
-  if (e.b !== n) { [e.a, e.b] = [e.b, e.a]; e.pts.reverse(); e.level.reverse(); for (const r of e.ramps) { r.i = e.pts.length - 1 - r.i; [r.from, r.to] = [r.to, r.from]; r.s = -r.s; } for (const d of decks) if (d.e === e) { d.i = e.pts.length - 1 - d.i; d.s = -d.s; } }
+  if (e.b !== n) { [e.a, e.b] = [e.b, e.a]; e.pts.reverse(); e.level.reverse(); e.lie.reverse(); for (const r of e.ramps) { r.i = e.pts.length - 1 - r.i; [r.from, r.to] = [r.to, r.from]; r.s = -r.s; } for (const d of decks) if (d.e === e) { d.i = e.pts.length - 1 - d.i; d.s = -d.s; } }
   return { ...spotOn(HUBS[k], e, e.pts.length - 1), node: n, own: village.get(n.place) };
 });
 spots.push(...hubs);
@@ -420,7 +420,7 @@ const joined = (a, b) => level[a] === level[b] || sloped(a, b);
 const sided = new Uint8Array(N);
 for (let k = 0; k < N; k++) if (roadD[k] > 6 && !inSpot(X(k), Y(k), 4) && behindBank({ walk, level, W }, k) && !sloped(k, k + W + 1)) sided[k] = 3;
 for (let k = 0; k < N; k++) if (sided[k] === 3) walk[k] = 0;
-// what the party can't get to is not open ground: from the start, over level ground and the ramps
+// what the party can't get to is not open ground: from the start, over the slopes, but no cliff
 {
   const seen = new Uint8Array(N), first = edges.find((e) => e.a === start) ?? edges.find((e) => e.b === start), at0 = id(...cell(...first.pts.at(first.a === start ? 4 : -5))), stack = [at0];
   for (const d of decks) d.on = true;

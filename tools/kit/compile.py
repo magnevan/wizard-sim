@@ -1671,7 +1671,8 @@ def compile_scene(sc):
         groups, out = {}, []
         for s in allsegs:
             up, lg = T[s[2]], lowt(s); lo = T.get(lg, {})
-            if s[4] != 'open' or up.get('mat') == 'water' or not lo or lo.get('mat') == 'roof' or up['h'] - lo['h'] < (CUT_MIN if lo.get('worked') else CLIFF_MIN): continue
+            if s[4] != 'open' or up.get('mat') == 'water' or not lo or lo.get('mat') == 'roof' or up['h'] - lo['h'] < (CUT_MIN if lo.get('worked') else lie.step - 0.1 if lie and lo.get('mat') != 'water' else CLIFF_MIN): continue   # (where shelves run into one another, an edge that is left is a cliff, however low)
+            if lie and lie.joined((s[0][0] + s[1][0]) / 2, (s[0][1] + s[1][1]) / 2, up['h'], lo['h']): continue
             groups.setdefault((s[2], lg), []).append(s)
         for (ter, lg), ss in groups.items():
             start = {k4(s[0]): s for s in ss}; ends = {k4(s[1]) for s in ss}; used = set()

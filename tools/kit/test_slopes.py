@@ -56,6 +56,11 @@ class Land(unittest.TestCase):
         r = land([0, 0, 0, 0, 3.0, 3.0, 3.0, 3.0, 3.0])
         self.assertTrue(self.cliffs(r)); self.assertTrue(self.lost(r))
 
+    def test_a_drop_of_one_shelf_is_a_cliff_too(self):
+        low = [0, 0, 0, 0, 1.5, 1.5, 1.5, 1.5, 1.5]
+        self.assertTrue(self.cliffs(land(low))); self.assertTrue(self.lost(land(low)))
+        self.assertFalse(self.cliffs(land(low, slopes=False)))   # (elsewhere it is a bank)
+
 
 if __name__ == '__main__':
     unittest.main()

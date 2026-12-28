@@ -50,6 +50,7 @@ export function rockGeometry(stones: readonly Scree[], kind: RockKind, yOf: (m: 
   const n = picks.reduce((k, r) => k + r.pos.length / 3, 0), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3).fill(1), idx: number[] = [];
   const m = new THREE.Matrix4(), e = new THREE.Euler(), q = new THREE.Quaternion(), at = new THREE.Vector3(), v = new THREE.Vector3(), by = new THREE.Vector3();
   const block = here() ? LAY.block : LAY.round;
+  const each: number[] = [];   // (relief.ts moves a stone whole: where the next one's corners begin, and the spot it lies on)
   let o = 0;
   stones.forEach((s, i) => {
     const r = picks[i], h = (k: number) => hash(s.seed * 91.7 + k * 1.618, s.x * 0.13 + s.y * 0.07 + k * 1.3), size = s.r * (LAY.long[0] + (LAY.long[1] - LAY.long[0]) * h(0));
@@ -67,11 +68,12 @@ export function rockGeometry(stones: readonly Scree[], kind: RockKind, yOf: (m: 
       }
       uv[o * 2] = r.uv[(k / 3) * 2]; uv[o * 2 + 1] = r.uv[(k / 3) * 2 + 1];
     }
+    each.push(o, s.x, yOf(s.h), s.y);
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   if (!here()) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setIndex(idx);
+  g.setIndex(idx); g.userData.each = each;
   g.computeBoundingSphere();
   return g;
 }
@@ -116,24 +118,27 @@ export function cragGeometry(seed: number, w: number, d: number, H: number): THR
 }
 
 /** A cliff of crags: how far a stone is in the ground (u), how much its top goes over the turf's (share of the drop), how tall it is drawn against its shape (the usual, least and most), how much of a stone is clear of the next, how far it may stand out past the face's own front, and how much a stone varies in that (u), how far its back goes in under the turf, and how deep (u), how far it is turned (rad), how high one tier may be (u), and how far a run goes on past a bend, past the face's end (an inset one, beside stairs and ramps, less), and stops short of a deeper face (u). */
-const WALL = { sink: 0.6, top: [0.1, 0.26], tall: [1.15, 0.95, 1.6], step: 0.56, front: [0.15, 0.5], back: 1, under: 0.15, turn: 0.16, tier: 7, bend: 1.2, past: [1.6, 1.2], stop: 0.5 };
+export const WALL = { sink: 0.6, top: [0.1, 0.26], tall: [1.15, 0.95, 1.6], step: 0.56, front: [0.15, 0.5], back: 1, under: 0.15, turn: 0.16, tier: 7, bend: 1.2, past: [1.6, 1.2], stop: 0.5 };
 /** The green country's: their tops about as high as the turf that rolls over them (kit-lip.ts LIP_OVER), more of each stone clear of the next, and what is less than `brow` u out held under the turf, or thin shards of it stick up through the grass. */
 export const WOOD_CLIFF = { ...WALL, top: [-0.02, 0.14], step: 0.62, front: [0.45, 0.5], brow: 0.7, stop: -0.4 };
 /**
  * A cliff face: crags shoulder to shoulder along the line's straights (kit-cliff.ts cliffStretches), each whole and closed, so a bend is one
  * stone beside another and nothing is cut, squeezed or folded. `h`, `low`: its top and foot (u); `face`: how far its front is from the line (u); `lay`: how its stones lie, as WALL says. why: docs/decisions/code/2026-12-27-cliff-in-beds.md
  */
-export function cragWall(pts: number[][], h: number, low: number, inset: boolean, face: number, stop: readonly [boolean, boolean] = [false, false], lay: { top: readonly number[]; tall: readonly number[]; step: number; front: readonly number[]; brow?: number; stop?: number } = WALL): THREE.BufferGeometry | null {
+export function cragWall(pts: number[][], h: number, low: number, inset: boolean, face: number, stop: readonly [boolean, boolean] = [false, false], lay: { top: readonly number[]; tall: readonly number[]; step: number; front: readonly number[]; brow?: number; stop?: number; /** out in the open on a slope: a second row stands in the gaps of the first, and a stone past each open end, where the ground falls from the brink to the foot within a step or two */ open?: boolean } = WALL): THREE.BufferGeometry | null {
   const all = cliffs()?.sets.crag;
   if (!all?.length) return null;
   const tops = all.map((r) => r.pos.reduce((a, v, i) => (i % 3 === 1 ? Math.max(a, v) : a), 0)), deeps = all.map((r) => 2 * r.pos.reduce((a, v, i) => (i % 3 === 2 ? Math.max(a, v) : a), 0));
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], m = new THREE.Matrix4(), way = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   const short = lay.stop ?? WALL.stop, slim = tops.indexOf(Math.max(...tops)), broad = tops.reduce((a, t, i) => (i !== slim && (a < 0 || t > tops[a]) ? i : a), -1);   // (the two that take the least room)
   const tiers = Math.max(1, Math.round((h - low) / WALL.tier)), rise = (h - low) / tiers, runs = cliffStretches(pts, inset);
+  if (!runs.length && lay.open && pts.length > 3) runs.push(...cliffStretches(pts.slice(0, -1), inset));   // (a ring)
   for (const [i, [a, b]] of runs.entries()) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L;
     const from = i ? -WALL.bend : stop[0] ? short : -WALL.past[inset ? 1 : 0], to = L + (i < runs.length - 1 ? WALL.bend : stop[1] ? -short : WALL.past[inset ? 1 : 0]);
     const put = (k: number, w: number, H: number, mid: number, front: number, tier: number, turn: number): void => {
+      // (the straight cuts the line's corners: where one sticks out, the floor's own side would show in front of the stone)
+      if (lay.open) { let poke = 0; for (const [x, y] of pts) { const u = (x - a[0]) * dx + (y - a[1]) * dy, d = (y - a[1]) * dx - (x - a[0]) * dy; if (Math.abs(u - mid) < w / 2 + 0.6 && u > -1 && u < L + 1 && d < 1.5) poke = Math.max(poke, d); } front += poke; }
       const deep = front + WALL.back + 0.35 * tier, out = front - deep / 2;
       way.makeBasis(v.set(dx, 0, dy).clone(), up, new THREE.Vector3(-dy, 0, dx)).setPosition(a[0] + dx * mid - dy * out, low + tier * rise - WALL.sink, a[1] + dy * mid + dx * out);
       m.compose(v.set(0, 0, 0), q.setFromAxisAngle(up, (turn - 0.5) * 2 * WALL.turn), new THREE.Vector3(w, H / tops[k], deep / deeps[k])).premultiply(way);
@@ -148,7 +153,10 @@ export function cragWall(pts: number[][], h: number, low: number, inset: boolean
       for (const [end, open] of [[0, !i && !stop[0]], [L, i === runs.length - 1 && !stop[1]]] as const) if (open && inset) {
         const r = (k: number) => hash(a[0] * 2.3 + end * 5.7 + k * 3.1 + tier * 13, a[1] * 1.9 - end - k), H = rise * (1.06 + 0.14 * r(1)) + WALL.sink;
         put(slim, H / (tops[slim] * lay.tall[1]), H, end + (end ? 0.55 : -0.55), face + lay.front[0] - 0.35 * tier, tier, r(2));
+        if (lay.open) put(broad, H / (tops[broad] * lay.tall[1]), H * 0.9, end + (end ? 1.7 : -1.7), face + 0.2, tier, r(6));
       }
+      // (at a bend, and where another face goes on, of another height: a stone over the joint)
+      if (lay.open) for (const [end, on] of [[0, !i && stop[0]], [L, i < runs.length - 1 || stop[1]]] as const) if (on) put(broad, (rise + WALL.sink) / (tops[broad] * lay.tall[1]), (rise + WALL.sink) * 1.02, end, face + 0.3, tier, hash(a[0] + end, a[1] - tier));
       for (let t = from, n = 0, had = -1, done = -Infinity; !n || (done < to - 0.4 && n < 200); n++) {
         const r = (k: number) => hash(a[0] * 1.3 + n * 7.1 + k * 3.3 + tier * 17, a[1] * 1.7 + n * 2.9 - k), H = rise * (1 + lay.top[0] + (lay.top[1] - lay.top[0]) * r(1)) + WALL.sink, left = to - t;
         // (a shape that fits what is left of the straight, or the slimmest)
@@ -156,6 +164,7 @@ export function cragWall(pts: number[][], h: number, low: number, inset: boolean
         const w = Math.min(H / (tops[k] * lay.tall[1]), Math.max(H / (tops[k] * lay.tall[2]), Math.min(wide[k], left))), front = face + lay.front[0] - lay.front[1] * r(3) - 0.35 * tier;
         const mid = w > to - from ? (from + to) / 2 : Math.min(t + w / 2, to - w / 2);
         put(k, w, H, mid, front, tier, r(4));
+        if (lay.open && mid + w * lay.step / 2 < to) put(broad, H / (tops[broad] * lay.tall[1]), H * 0.98, mid + w * lay.step / 2, face + 0.12, tier, r(5));
         had = k; done = Math.max(done, mid + w / 2); t += w * lay.step;
       }
     }

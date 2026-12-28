@@ -29,8 +29,8 @@ export function layRoadside({ roads, villages, forks, watched, free, dir, put, t
     const at = first('dress.wayside-shrine', out, SHRINE);
     if (at) trodden([at.q.p, [at.p[0] - at.n[0] * 3, at.p[1] - at.n[1] * 3], [at.p[0] - at.n[0] * 1.6, at.p[1] - at.n[1] * 1.6]], 1.8, 'the way to the shrine');
   }
-  // a signpost where a road splits: whoever comes there has to choose
-  for (const [x, y] of forks) for (let a = 0.6; a < 7; a += 0.7) if (put('dress.signpost', x + Math.cos(a) * 6, y + Math.sin(a) * 6, 1.3, { keep: 2 })) break;
+  // a signpost where a road splits: whoever comes there has to choose (on the grass, clear of the wheels)
+  for (const [x, y] of forks) turns: for (const out of [6, 7.5, 9]) for (let a = 0.6; a < 7; a += 0.7) if (put('dress.signpost', x + Math.cos(a) * out, y + Math.sin(a) * out, 1.3, { keep: 3.4 })) break turns;
   // a watchtower's ruin over a bridge or the top of a climb
   let ruins = 0;
   for (const w of watched) {

@@ -36,6 +36,12 @@ export const FOE_STAGE = { row: 1, cult: 2, dead: 3, horn: 4, wheel: 5, pots: 6,
 const isPack = (s: number): boolean => s >= FOE_STAGE.line;
 /** Whether the wizards of the foes room have the roads' runes (a whole pack is on), and not the room's plenty. */
 export const roadRunes = (w: World): boolean => isPack(w.enc.state[1]);
+/** The checkpoint id of the whole pack that is on in the foes room, if one is, and the ticks since its last enemy fell (0: some still stand). */
+export function packOn(w: World): { id: string; name: string; won: number } | null {
+  if (w.mode.id !== 'foes' || !isPack(w.enc.state[1])) return null;
+  const id = Object.entries(FOE_STAGE).find(([, s]) => s === w.enc.state[1])![0];
+  return { id, name: FOES_MODE.checkpoints!.find((c) => c.id === id)!.name, won: w.enc.state[2] };
+}
 /** The stage after each: the dead and the cult go round among themselves, the goblins with a job among themselves, and so do the packs, and those that show what it does where the same enemies stand. */
 const after = (s: number): number => (s === FOE_STAGE.swarm ? FOE_STAGE.ahead : s === FOE_STAGE.pincer ? FOE_STAGE.line : s === FOE_STAGE.dead ? FOE_STAGE.row : s === FOE_STAGE.bolt ? FOE_STAGE.rider : s === FOE_STAGE.bees ? FOE_STAGE.band : s === FOE_STAGE.band ? FOE_STAGE.horn : s + 1);
 

@@ -31,6 +31,7 @@
  *                          the only block that stops beams and sprays; lowered with charge, it fires the Lance
  *   Leaf aegis (S+Li)      heals allies around you / burst heal   Seed step     Regrowth: slow healing
  */
+import { indoorsClip, walledOff } from './indoors';
 import { thornsClip } from './thorns';
 import { ARCHETYPES } from './archetypes';
 import { ARMS, GUARD_STOPS, STATUS, T } from './config';
@@ -333,7 +334,7 @@ function one(id: number): Payload {
 function cone(w: World, i: number, range: number, half: number, fn: (j: number, ux: number, uy: number) => void): void {
   const b = w.bodies, f = b.face[i];
   for (let j = 0; j < b.kind.length; j++) {
-    if (j === i || !alive(w, j) || !inCone(b.x[i], b.y[i], f, half, range, b.x[j], b.y[j], b.r[j])) continue;
+    if (j === i || !alive(w, j) || !inCone(b.x[i], b.y[i], f, half, range, b.x[j], b.y[j], b.r[j]) || walledOff(w, b.x[i], b.y[i], b.x[j], b.y[j])) continue;
     const dx = b.x[j] - b.x[i], dy = b.y[j] - b.y[i], d = len(dx, dy) || 1;
     fn(j, dx / d, dy / d);
   }
@@ -388,7 +389,7 @@ function healAround(w: World, i: number, amount: number, event: boolean, self = 
   const b = w.bodies;
   for (let j = 0; j < MAX_SEATS; j++) {
     if ((j === i && !self) || b.kind[j] !== KIND.wizard || !mendable(w, j) || b.team[j] !== b.team[i]) continue;
-    if (j !== i && len(b.x[j] - cx, b.y[j] - cy) > ARMS.leafRange) continue;
+    if (j !== i && (len(b.x[j] - cx, b.y[j] - cy) > ARMS.leafRange || walledOff(w, cx, cy, b.x[j], b.y[j]))) continue;
     b.hp[j] = Math.min(b.maxHp[j], b.hp[j] + amount);
     if (event) w.events.push({ tick: w.clock[0], kind: 'heal', who: j, src: i, x: b.x[j], y: b.y[j], amount, look: EL.life });
   }
@@ -535,7 +536,7 @@ export function guardRetreat(w: World, i: number, face: number): void {
       return;
     }
     case GUARD.spark: {
-      const far = ARMS.blink * k * thornsClip(w, x, y, x + bx * (ARMS.blink * k), y + by * (ARMS.blink * k)); // (not over a ring of thorns)
+      const to = ARMS.blink * k, far = to * Math.min(thornsClip(w, x, y, x + bx * to, y + by * to), indoorsClip(w, x, y, x + bx * to, y + by * to)); // (not over a ring of thorns)
       let nx = x + bx * far, ny = y + by * far;
       for (let n = 0; n < 16 && !free(w, i, nx, ny); n++) { nx -= bx * (far / 16); ny -= by * (far / 16); }
       if (!free(w, i, nx, ny)) { nx = x; ny = y; }

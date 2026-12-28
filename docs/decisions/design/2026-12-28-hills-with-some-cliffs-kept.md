@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-28
-topic: World
+topic: World, map and story
 ---
 # The wide lands are hills, with some cliffs kept
 

@@ -680,7 +680,7 @@ add('hunt', {
   'run.brute': { text: 'Top speed (u/s) of brutes when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:brute', works: 'hunt.from hunt.full enemy.brute.speed body.walkSpeed' },
   'run.dead-knight': { text: 'Top speed (u/s) of dead knights when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:dead-knight', works: 'hunt.from hunt.full enemy.dead-knight.speed body.walkSpeed' },
   'run.carrier': { text: 'Top speed (u/s) of brutes with a rider when you get away from them. At or under their walk speed = they never run.', reach: 'in:hunts enemy:carrier', works: 'hunt.from hunt.full enemy.carrier.speed body.walkSpeed' },
-  'run.caster': { text: 'Top speed (u/s) of archers when you are out of their range. They back off at their walk speed. At or under that = they never run.', reach: 'in:hunts enemy:caster', works: 'enemy.caster.speed enemy.caster.reach body.walkSpeed' },
+  'run.caster': { text: 'Top speed (u/s) of archers when you get away from them. Near you, and to back off, they go at their walk speed. At or under it = they never run.', reach: 'in:hunts enemy:caster', works: 'enemy.caster.speed enemy.caster.reach enemy.caster.bolt.keepAway body.walkSpeed' },
   from: { text: 'How far off (u) enemies break into a run. If you walk away they run sooner.', reach: 'in:hunts enemy', works: 'hunt.full' },
   full: { text: 'How far off (u) they are at top speed.', reach: 'in:hunts enemy', works: 'hunt.from' },
   cut: { text: 'Share of runners who head for where you are going instead of where you are. 0 = all chase.', reach: 'in:hunts enemy', works: 'hunt.ahead' },
@@ -690,7 +690,7 @@ add('hunt', {
   after: { text: 'How fast an enemy goes on after you once it has swung, as a share of its run, when you are out of its reach. 0.3 = it falls behind with every swing.', reach: 'in:hunts enemy', works: 'hunt.lunge body.walkSpeed' },
   lead: { text: 'How far ahead of a walking wizard archers and priests aim, grabbers dash and others charge. 0 = at where you stand, 1 = a hit unless you turn.', reach: 'in:hunts enemy', works: 'body.walkSpeed enemy.caster.bolt.speed' },
   apart: { text: 'How far (u) archers, priests and fire pots stand from each other. 0 = they bunch up behind one shield.', reach: 'in:hunts enemy', works: 'enemy.caster.reach' },
-  abreast: { text: 'How far (u) apart they aim to be while they chase you from out of range. 0 = they come in one bunch.', reach: 'in:hunts enemy', works: 'hunt.apart hunt.run.caster' },
+  abreast: { text: 'How far (u) apart they aim to be while they come after you from further off (less when they are many). 0 = they come in one bunch.', reach: 'in:hunts enemy', works: 'hunt.apart hunt.run.caster' },
   hold: { text: 'How well enemies block your way. 0 = you shoulder them aside, 1 = you have to go round.', reach: 'in:hunts enemy' },
 });
 

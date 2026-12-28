@@ -500,8 +500,8 @@ export const FAN = { gap: 40, from: 14, turn: 65, eager: 1.3, straight: 2, look:
  * at most `ahead` s of your walk on, instead of for you. A blow follows you until it lands, at `lunge` of a pace that is
  * at least `step` u/s, big ones too; after it whoever is out of reach goes on after you at `after` of its pace. Who shoots
  * aims `lead` of the way ahead of a walker. `hold`: how far a body you walk into stands its ground (0: the two of you give way alike, 1: you go round it).
- * `apart`: how far those who shoot stand from each other, u, and `abreast` the same while they are out of range and come after you.
- * Who shoots runs only to get back in range, never to back off.
+ * `apart`: how far those who shoot stand from each other, u, and `abreast` the same while they come after you from further off.
+ * Who shoots runs only to come nearer, never to back off.
  * why: design/2026-12-26-running-is-not-winning, design/2026-12-27-enemies-that-stop-a-runner, design/2026-12-27-archers-stand-apart, design/2026-12-28-archers-run-abreast
  */
 export const HUNT = {

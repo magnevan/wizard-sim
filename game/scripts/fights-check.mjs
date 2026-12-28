@@ -89,7 +89,11 @@ async function alone() {
   if (await tick() !== held) fail('the world ran on under the question');
   await still('looks');
   await p.keyboard.press('4');
-  await p.waitForFunction((t) => window.wizardSim.world.clock[0] > t + 60, { timeout: 120000, polling: 100 }, held);
+  // they wait a moment, then walk: the replay begins at the walk
+  await p.waitForFunction((t) => window.wizardSim.world.clock[0] > t + 180, { timeout: 120000, polling: 100 }, held);
+  const walked = await tick();
+  await p.mouse.move(640, 200); await p.mouse.down(); await new Promise((r) => setTimeout(r, 1200)); await p.mouse.up();
+  await p.waitForFunction((t) => window.wizardSim.world.clock[0] > t + 420, { timeout: 240000, polling: 100 }, walked);
   await still('on');
   await press('List');
   await until('Back to the fight');
@@ -101,16 +105,29 @@ async function alone() {
   if (/guess/i.test(await text())) fail('the guess is told before the rating');
   const room = await p.evaluate(() => location.hash);
   await p.keyboard.press('3'); await p.keyboard.press('4');
-  await p.click('.cf input');
-  await p.keyboard.type('Dash for 1 of the bows, or wait');
+  await p.click('.cf textarea');
+  const said = `Dash for 1 of the bows, or wait\n${'They walked after me and never spread out. '.repeat(40)}\nThe end`;
+  await p.keyboard.type('Dash for 1 of the bows, or wait'); await p.keyboard.press('Enter');
+  await p.evaluate((rest) => document.execCommand('insertText', false, rest), said.slice(said.indexOf('\n') + 1));
   await still('rate');
   if (await p.evaluate(() => location.hash) !== room) fail('a number led to another room');
-  await p.keyboard.press('Enter');
+  await p.keyboard.down('Control'); await p.keyboard.press('Enter'); await p.keyboard.up('Control');
   await until('Did you face that choice?');
   await press('Partly');
   await still('guess');
   await press('Watch it back');
   await p.waitForFunction(() => document.querySelector('.cf-sign span')?.textContent.startsWith('Watching'), { timeout: 20000, polling: 50 });
+  // it runs ahead to the walk by itself, in far less than the 3 s they stood there
+  const began = Date.now();
+  await p.waitForFunction((t) => window.wizardSim.world.clock[0] >= t - 65, { timeout: 60000, polling: 20 }, walked);
+  if (!draw && Date.now() - began > 2000) fail(`the replay took ${Date.now() - began} ms to come to the first thing they did`);
+  if (!/^0:0[0-2] /.test(await p.evaluate(() => document.querySelector('.cf-replay .time').textContent))) fail('the replay does not count from the first thing they did');
+  const from = await tick();
+  await press('Skip');
+  await p.waitForFunction((t) => window.wizardSim.world.clock[0] >= t + 290, { timeout: 20000, polling: 20 }, from).catch(() => fail('the replay did not skip ahead'));
+  await still('replay');
+  await p.keyboard.press('ArrowLeft');
+  await p.waitForFunction((t) => window.wizardSim.world.clock[0] < t + 200, { timeout: 20000, polling: 20 }, from).catch(() => fail('the replay did not go back'));
   await press('Stop');
   await until('Did you face that choice?');
   if (posted.length) fail('the rating went out before its card was left');
@@ -125,7 +142,7 @@ async function alone() {
   await still('list-after');
   const r = JSON.parse(gunzipSync(Buffer.from(posted.at(-1).log, 'base64')).toString('utf8'));
   if (posted.length !== 2 || posted[0].id !== posted[1].id) fail(`${posted.length} posts, not the same report twice`);
-  const want = { id, looks: 4, hard: 3, fun: 4, met: 'partly', knew: false, end: 'won', words: 'Dash for 1 of the bows, or wait' };
+  const want = { id, looks: 4, hard: 3, fun: 4, met: 'partly', knew: false, end: 'won', words: said };
   for (const [k, v] of Object.entries(want)) if (r.rated?.[k] !== v) fail(`the report's ${k} is ${r.rated?.[k]}, not ${v}`);
   if (r.log?.legs.length !== 1 || r.log.legs[0].checkpoint !== id && r.about.checkpoint !== id) fail('the report does not hold that one fight');
   if (!posted.at(-1).picture) fail('no picture went with it');

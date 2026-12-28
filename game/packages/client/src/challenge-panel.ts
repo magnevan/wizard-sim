@@ -3,17 +3,21 @@
  * sign with the fight's name while it is on. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
  */
 import { CHALLENGES, ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type PlayerInput, type World } from '@wizard-sim/sim';
-import { ChallengeRun, FUN, guessesOff, knows, ratingText, standing, wentText, type FightRating, type Met, type Who } from './challenge-run';
+import { ChallengeRun, FUN, WORDS_MAX, guessesOff, knows, ratingText, standing, wentText, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, ratings, saveRating } from './challenge-post';
 import { HARD } from './judge';
 import { h } from './panel-bar';
 import { makeReport, newReportId, type About, type ReportFile } from './report-send';
 import type { MatchLogFile } from './match-log';
 
+/** s a replay goes back or on by with a key or the button. */
+const SKIP = 5;
+const clockText = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
 const CSS = `
 .cf { position: fixed; left: 50%; transform: translateX(-50%); z-index: 28; box-sizing: border-box; border-radius: 10px; background: #1a1726; border: 1px solid #c98b3c; color: #f3e6cc; font: 15px/1.4 'Palatino Linotype', Palatino, Georgia, serif; }
 .cf[hidden], .cf-sign[hidden], .cf-sign button[hidden] { display: none; }
-.cf.card { bottom: 2.5vh; width: max-content; max-width: min(620px, 94vw); padding: 12px 18px 11px; text-align: center; }
+.cf.card { bottom: 2.5vh; width: max-content; max-width: min(620px, 94vw); max-height: 95vh; overflow-y: auto; padding: 12px 18px 11px; text-align: center; }
 .cf.list { top: 6vh; bottom: 6vh; width: min(760px, 94vw); padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
 .cf h2 { margin: 0; font-size: 21px; color: #ffe2a0; font-weight: 700; }
 .cf h3 { margin: 12px 0 4px; font-size: 14px; color: #cdb9a0; font-weight: 400; }
@@ -29,7 +33,7 @@ const CSS = `
 .cf .five { display: flex; gap: 7px; justify-content: center; margin: 3px 0 9px; }
 .cf .five button { min-width: 74px; padding: 4px 6px; }
 .cf .five i { display: block; font-style: normal; font-weight: 700; font-size: 18px; line-height: 1.2; }
-.cf input { width: 100%; box-sizing: border-box; font: inherit; color: #fff; background: #0f0d18; border: 1px solid #6b5638; border-radius: 6px; padding: 5px 8px; }
+.cf textarea { display: block; width: 100%; min-width: min(560px, 86vw); box-sizing: border-box; min-height: 7.2em; max-height: 38vh; field-sizing: content; resize: vertical; font: inherit; color: #fff; background: #0f0d18; border: 1px solid #6b5638; border-radius: 6px; padding: 6px 9px; text-align: left; }
 .cf .scroll { overflow-y: auto; flex: 1; min-height: 0; padding-right: 6px; }
 .cf .fight { display: flex; width: 100%; justify-content: space-between; gap: 14px; text-align: left; background: #241f33; border-color: #4a4266; margin-bottom: 5px; padding: 6px 12px; }
 .cf .fight span:last-child { color: #cdb9a0; font-size: 14px; white-space: nowrap; }
@@ -37,8 +41,13 @@ const CSS = `
 .cf td, .cf th { padding: 2px 14px; font-weight: 400; }
 .cf th { color: #cdb9a0; font-size: 14px; }
 .cf td:first-child { text-align: right; color: #cdb9a0; }
-.cf-sign { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 20; display: flex; gap: 10px; align-items: center; padding: 4px 14px; border-radius: 8px; background: #1a1726cc; color: #f3e6cc; font: 14px/1.4 'Palatino Linotype', Palatino, Georgia, serif; pointer-events: none; }
-.cf-sign button { pointer-events: auto; padding: 1px 10px; }
+.cf-sign { position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 20; box-sizing: border-box; width: max-content; max-width: 96vw; display: flex; gap: 10px; align-items: center; padding: 4px 14px; border-radius: 8px; background: #1a1726cc; color: #f3e6cc; font: 14px/1.4 'Palatino Linotype', Palatino, Georgia, serif; pointer-events: none; }
+.cf-sign button { pointer-events: auto; padding: 1px 10px; white-space: nowrap; }
+.cf-replay { display: flex; gap: 10px; align-items: center; }
+.cf-replay[hidden] { display: none; }
+.cf-replay .bar { width: min(220px, 24vw); padding: 9px 0; cursor: pointer; pointer-events: auto; touch-action: none; }
+.cf-replay .bar i { display: block; height: 6px; border-radius: 3px; background: linear-gradient(#ffd860 0 0) 0 / var(--at, 0%) 100% no-repeat #4a4266; }
+.cf-replay .time { min-width: 5.6em; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 520px) { .cf.card { padding: 9px 8px; } .cf .five { gap: 4px; } .cf .five button { min-width: 54px; padding: 4px 1px; font-size: 13px; } .cf .fight { flex-direction: column; gap: 0; } .cf .fight span:last-child { white-space: normal; } }
 `;
 
@@ -65,6 +74,10 @@ export class ChallengePanel {
   private sign = h('div', 'cf-sign');
   private signText = h('span');
   private signButton: HTMLButtonElement;
+  /** How far a replay is; a click on its bar goes there. */
+  private replay = h('div', 'cf-replay');
+  private bar = h('div', 'bar');
+  private time = h('span', 'time');
   private shown = '';
   /** The answers of the rating card so far. */
   private hard = 0;
@@ -82,7 +95,10 @@ export class ChallengePanel {
     this.card.hidden = this.sign.hidden = true;
     this.card.setAttribute('role', 'dialog');
     this.signButton = this.button('List', () => { if (this.run.watching) this.watchEnd(); else this.run.ask = 'list'; });
-    this.sign.append(this.signText, this.signButton);
+    this.bar.append(h('i'));
+    this.bar.addEventListener('click', (e) => { const r = this.bar.getBoundingClientRect(); this.seek(((e.clientX - r.left) / r.width) * this.run.length); });
+    this.replay.append(this.bar, this.time, this.button(`Skip ${SKIP} s (→)`, () => this.seek(this.run.at + SKIP)));
+    this.sign.append(this.signText, this.replay, this.signButton);
     for (const el of [this.card, this.sign]) for (const kind of ['pointerdown', 'mousedown', 'contextmenu'] as const) el.addEventListener(kind, (e) => e.stopPropagation());
     document.body.append(css, this.card, this.sign);
     addEventListener('keydown', (e) => this.key(e), true);
@@ -97,6 +113,9 @@ export class ChallengePanel {
 
   /** Seat 0's moves while the last go is shown again. */
   input(): PlayerInput | null { return this.run.input(this.host.world); }
+
+  /** The replay is to run ahead: steps are taken without waiting for their time. */
+  get ahead(): boolean { return this.run.ahead; }
 
   step(played: PlayerInput): void {
     const before = this.run.ask;
@@ -117,6 +136,12 @@ export class ChallengePanel {
         : run.fight.name, act = run.watching ? 'Stop' : 'List';
       // (over a card it would only lead away from the answers)
       this.signButton.hidden = ask !== null;
+      this.replay.hidden = !run.watching;
+      if (run.watching) {
+        const told = `${clockText(run.at)} / ${clockText(run.length)}`;
+        if (this.time.textContent !== told) this.time.textContent = told;
+        this.bar.style.setProperty('--at', `${(100 * run.at / run.length).toFixed(1)}%`);
+      }
       if (this.signText.textContent !== text) this.signText.textContent = text;
       if (this.signButton.textContent !== act) this.signButton.textContent = act;
     }
@@ -152,6 +177,7 @@ export class ChallengePanel {
   private begin(f: Challenge): void { this.host.play(f.id); if (challengeNow(this.host.world)?.fight === f && this.host.world.clock[0] === 0) this.run.check(this.host.world, this.host.who(), true); }
   /** The keys held while the world stood still are let go of; with friends it never stood still. */
   private letGo(): void { if (this.host.who().players === 1) this.host.release(); }
+  private seek(secs: number): void { if (this.run.watching && this.run.seek(secs)) this.begin(this.run.fight!); }
   private watchEnd(): void { this.run.stopWatching(); this.letGo(); }
   private toList(): void { this.leave(); this.run.ask = 'list'; }
 
@@ -193,10 +219,10 @@ export class ChallengePanel {
   private looked(n: number): void { this.run.looked(n); this.letGo(); }
 
   private rate(): Node[] {
-    const who = this.host.who(), f = this.run.fight!, went = this.run.went!, row = h('div', 'row'), words = h('input');
-    words.maxLength = 300; words.value = this.words; words.placeholder = 'What did you have to decide? (if you like)';
+    const who = this.host.who(), f = this.run.fight!, went = this.run.went!, row = h('div', 'row'), words = h('textarea');
+    words.maxLength = WORDS_MAX; words.value = this.words; words.placeholder = 'How did it go, and what did you have to decide? As much as you like, or nothing.';
     words.addEventListener('input', () => { this.words = words.value; });
-    const save = this.button('Save (Enter)', () => this.save(), 'main');
+    const save = this.button('Save (Ctrl+Enter)', () => this.save(), 'main');
     const mark = (): void => { save.disabled = !this.hard || !this.fun; };
     mark();
     row.append(save, ...(who.leads ? [this.button('Fight again first', () => this.play(f))] : []), ...(who.players === 1 ? [this.button('Watch it back', () => this.watch())] : []), this.button('Don\'t rate', () => this.toList()));
@@ -269,16 +295,19 @@ export class ChallengePanel {
   }
 
   private key(e: KeyboardEvent): void {
-    if (this.host.world.mode.id !== 'challenge' || this.host.covered() || e.ctrlKey || e.metaKey || e.altKey) return;
-    const ask = this.run.ask, typing = e.target instanceof HTMLInputElement && this.card.contains(e.target);
+    if (this.host.world.mode.id !== 'challenge' || this.host.covered()) return;
+    const ask = this.run.ask, typing = e.target instanceof HTMLTextAreaElement && this.card.contains(e.target);
+    if (ask === 'rate' && e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); this.save(); return; }
     const n = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
     if (typing) {
       // (its keys are neither the game's nor the menu's)
       e.stopImmediatePropagation();
       if (e.key === 'Escape') (e.target as HTMLElement).blur();
-      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); this.save(); }
       return;
     }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const skip = e.code === 'ArrowRight' ? SKIP : e.code === 'ArrowLeft' ? -SKIP : 0;
+    if (skip && this.run.watching) { e.preventDefault(); e.stopImmediatePropagation(); this.seek(this.run.at + skip); return; }
     // a number, here, never leads to another room
     if (n !== undefined) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ask) this.digit(Number(n)); return; }
     if (e.repeat) return;

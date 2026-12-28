@@ -410,6 +410,17 @@ async function boot(): Promise<void> {
     }).catch((err: unknown) => { fightsLost = true; log?.error(err); });
   };
 
+  /** A replay runs ahead for this long in each frame (ms), drawn as it goes and without its sounds. */
+  const AHEAD_MS = 14;
+  const unheard = (): boolean => false;
+  let heardBefore: typeof unheard | null | undefined;
+  const hush = (on: boolean): void => {
+    const s = view.sound;
+    if (!s || on === (heardBefore !== undefined)) return;
+    if (on) { heardBefore = s.hear as typeof unheard | null; s.hear = unheard; } else { s.hear = heardBefore!; heardBefore = undefined; }
+  };
+  const runAhead = (now: number): void => { do runStep(); while (fights!.ahead && performance.now() - now < AHEAD_MS); acc = 0; };
+
   const settings: Setting[] = [...volumeSettings(audio, setOpt), ...displaySettings(view, display, (on) => { fps.shown = on; })];
   /** What a report says of where and on what it was played. */
   const aboutNow = (): About => ({
@@ -620,12 +631,14 @@ async function boot(): Promise<void> {
     loading?.frame(now, busy, () => scenario.name);
     prof.begin('sim');
     try {
+    hush(!!fights?.ahead);
     if (headless) { /* a shot: everyone stands still */ }
     else if (net?.state === 'playing') netSteps(now);
     else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
     else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || ((mapView?.open || tune.covering) && !onlinePlay()) || judge?.holds || fightsHold()) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
+    else if (fights?.ahead) runAhead(performance.now());
     else {
       acc = Math.min(acc + ((now - last) / 1000) * tools.timeScale, 8 * DT);
       while (acc >= DT) { acc -= DT; runStep(); if (judge?.holds || fightsHold()) acc = 0; }

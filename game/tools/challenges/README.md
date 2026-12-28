@@ -29,4 +29,8 @@ Saving a rating sends an ordinary report ([reports inbox](../../../tools/reports
 - the same with `--save` to add them to `ratings.json`, and commit that,
 - `npm run report -- <file>` to play one again and see who did the harm.
 
+A rating told to an agent in words goes in this list, because `ratings.json` holds only what came in a report:
+
+- `two-stones` (guessed looks 3, hard 4, fun 3), 2026-12-28, with the archers as they were before they ran and spread out in a chase (PR 1118), so keep it apart from later ratings; the user: "quite a bit harder than I expected. Somewhere between 3 and 4". They were "kind of destroyed in the beginning until I got some distance", and "If I had less room to run away it would be a lot harder". The archers backing up and spreading out made it hard. When they gave chase they came close together, with less reach than the player's beams, and that is how they were beaten.
+
 The ratings of a player who knew the guess already (`knew`) count only where there is no other. Those made with a cheat on don't count, and `tuned` says how many knobs of the Tune panel were changed: the recording holds which.

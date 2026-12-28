@@ -14,7 +14,8 @@ const files = args.filter((a) => !a.startsWith('--')).flatMap((p) => (statSync(p
 
 const whole = (n, lo, hi) => Number.isInteger(n) && n >= lo && n <= hi;
 const num = (n) => (Number.isFinite(n) ? n : 0);
-const words = (s) => String(s ?? '').replace(/[\p{Cc}\p{Cf}]/gu, ' ').slice(0, 300);
+/** Text without control characters but its line ends; a comment is up to WORDS_MAX long (challenge-run.ts). */
+const words = (s) => String(s ?? '').replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n]|\p{Cf}/gu, ' ').slice(0, 20000);
 /** Reports come from anyone: only the known fields are taken, each of the right kind. */
 function ratingIn(path) {
   let b = readFileSync(path);
@@ -45,7 +46,7 @@ try {
     if (!mine.length) continue;
     const g = f.guess, now = run.setupOf(f);
     console.log(`${f.id}: guessed looks ${g.looks}, hard ${g.hard}, fun ${g.fun}`);
-    for (const r of mine) console.log(`  looks ${r.looks || '?'}, hard ${r.hard}, fun ${r.fun}; ${run.wentText(r)}; met the choice: ${r.met ?? 'not said'}${r.players > 1 ? `; ${r.players} played` : ''}${r.knew ? '; knew the guess' : ''}${r.cheats ? '; WITH CHEATS' : ''}${r.tuned ? `; ${r.tuned} knobs tuned` : ''}${r.setup === now ? '' : '; the fight has changed since'}  ${r.report}${r.words ? `\n    "${r.words}"` : ''}`);
+    for (const r of mine) console.log(`  looks ${r.looks || '?'}, hard ${r.hard}, fun ${r.fun}; ${run.wentText(r)}; met the choice: ${r.met ?? 'not said'}${r.players > 1 ? `; ${r.players} played` : ''}${r.knew ? '; knew the guess' : ''}${r.cheats ? '; WITH CHEATS' : ''}${r.tuned ? `; ${r.tuned} knobs tuned` : ''}${r.setup === now ? '' : '; the fight has changed since'}  ${r.report}${r.words ? `\n    "${r.words.replace(/\n/g, '\n     ')}"` : ''}`);
   }
   const off = run.guessesOff(list, sim.CHALLENGES);
   console.log(off ? `\nFought alone and rated blind where there is such a rating: ${off.n} of ${sim.CHALLENGES.length} fights. The guesses are off by ${off.hard.toFixed(1)} on hard (${off.harder >= 0 ? '+' : ''}${off.harder.toFixed(1)}: above 0 they were harder than guessed) and ${off.fun.toFixed(1)} on fun.` : '\nNo fight rated alone yet.');

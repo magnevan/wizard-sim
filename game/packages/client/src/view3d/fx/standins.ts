@@ -34,7 +34,7 @@ import * as THREE from 'three';
 import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
-  heldPlace, heldQueue, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
+  aimSpot, heldPlace, heldQueue, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
   thornsGone, workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
@@ -652,7 +652,7 @@ export class Standins {
     const held = !!(s.prevButtons[i] & BTN.area), aiming = !held && !!(s.prevButtons[i] & BTN.force);
     if (!held && !aiming) return;
     const [bx, by] = at(i), dd = Math.hypot(s.aimX[i], s.aimY[i]);
-    const [cx, cy] = possessed(w, i) ? w.mode.possession!.target(w, i) : [w.bodies.x[i] + s.aimX[i], w.bodies.y[i] + s.aimY[i]];
+    const [cx, cy] = aimSpot(w, i);
     if (aiming) {
       let spec: SpellSpec;
       try { spec = compile(queueOf(w, i), 'force'); } catch { return; }

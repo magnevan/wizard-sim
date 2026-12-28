@@ -31,6 +31,7 @@
  *                          the only block that stops beams and sprays; lowered with charge, it fires the Lance
  *   Leaf aegis (S+Li)      heals allies around you / burst heal   Seed step     Regrowth: slow healing
  */
+import { indoorsClip } from './indoors';
 import { thornsClip } from './thorns';
 import { ARCHETYPES } from './archetypes';
 import { ARMS, STATUS, T } from './config';
@@ -538,7 +539,7 @@ export function guardRetreat(w: World, i: number, face: number): void {
       return;
     }
     case GUARD.spark: {
-      const far = ARMS.blink * k * thornsClip(w, x, y, x + bx * (ARMS.blink * k), y + by * (ARMS.blink * k)); // (not over a ring of thorns)
+      const to = ARMS.blink * k, far = to * Math.min(thornsClip(w, x, y, x + bx * to, y + by * to), indoorsClip(w, x, y, x + bx * to, y + by * to)); // (not over a ring of thorns)
       let nx = x + bx * far, ny = y + by * far;
       for (let n = 0; n < 16 && !free(w, i, nx, ny); n++) { nx -= bx * (far / 16); ny -= by * (far / 16); }
       if (!free(w, i, nx, ny)) { nx = x; ny = y; }

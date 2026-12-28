@@ -238,6 +238,8 @@ const SHOTS = [
   // a travelling merchant's wagon, on a road that has one (--only merchant-22,merchant-12)
   { name: 'merchant-22', q: 'shot=merchant&cam=22&local=0' },
   { name: 'merchant-12', q: 'shot=merchant&cam=12&local=0' },
+  // the barrow in plain blocks (--only barrow-chamber,barrow-gallery,barrow-tomb,barrow-hall; sim barrow.ts)
+  { name: 'barrow-chamber', q: 'shot=barrow' }, { name: 'barrow-gallery', q: 'shot=barrow-gallery&at=gallery&shotTicks=40' }, { name: 'barrow-tomb', q: 'shot=barrow-tomb&at=gallery&shotTicks=30' }, { name: 'barrow-hall', q: 'shot=barrow-hall&at=hall&shotTicks=60' },
   // the toll gate in three lengths (--only lengths-short,lengths-standard,lengths-long; -on begun, by s)
   ...['short', 'standard', 'long'].flatMap((m) => [{ name: `lengths-${m}`, q: `shot=lengths&at=${m}` }, ...[1, 4].map((t) => ({ name: `lengths-${m}-on-${t}`, q: `shot=lengths-on&at=${m}&shotTicks=${t * 60}` }))]),
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },

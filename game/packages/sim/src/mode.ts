@@ -11,7 +11,7 @@ import type { PlayerInput } from './input';
 import type { RoomDef } from './room';
 import type { CheatState, PartyState, Room, World } from './world';
 
-export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'lengths' | 'wilds' | 'trip' | 'road' | 'opening';
+export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'lengths' | 'barrow' | 'wilds' | 'trip' | 'road' | 'opening';
 
 export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */
@@ -133,6 +133,8 @@ export interface Mode {
   zoneReaches?(w: World, z: number, i: number): boolean;
   /** Enemies find their way over the whole room, not just the window round each wizard (config NAV): they come from its edges. */
   readonly navRoom?: boolean;
+  /** Under a roof: the place's walls and shut doors stop all magic, a blink too (indoors.ts). */
+  readonly indoors?: boolean;
   /** The mode's rules for enemies. */
   readonly enemies?: EnemyRules;
   /** Enemies here run after whoever gets away, cut them off and stand their ground (hunt.ts). */

@@ -2,6 +2,7 @@
  * Spell shapes in the world: what each Shape does when it fires (fireSpell), and each tick of a channel (channelTick).
  * The cast state machine (cast.ts) decides when. Missiles, zones, surfaces and blows have their own files.
  */
+import { walledOff } from './indoors';
 import { thornsClip } from './thorns';
 import { possessed, possession } from './possess';
 import type { SpellSpec } from './compile';
@@ -67,7 +68,7 @@ function surge(w: World, x: number, y: number, p: Payload, src: number): void {
   w.events.push({ tick: w.clock[0], kind: 'surge', who: src, x, y });
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i)) continue;
-    if (len(b.x[i] - x, b.y[i] - y) < 6 && surfAt(w, b.x[i], b.y[i]) === SURF.water) hit(w, i, p, hitOpts(p, src, 0.6));
+    if (len(b.x[i] - x, b.y[i] - y) < 6 && surfAt(w, b.x[i], b.y[i]) === SURF.water && !walledOff(w, x, y, b.x[i], b.y[i])) hit(w, i, p, hitOpts(p, src, 0.6));
   }
 }
 
@@ -84,7 +85,7 @@ export function disc(w: World, p: Payload, src: number, x: number, y: number, r:
   for (let i = 0; i < b.kind.length; i++) {
     if (!alive(w, i) || i === skip || (northOf !== undefined && b.y[i] > northOf)) continue;
     const dx = b.x[i] - x, dy = b.y[i] - y, d = len(dx, dy);
-    if (d > r + b.r[i]) continue;
+    if (d > r + b.r[i] || walledOff(w, x, y, b.x[i], b.y[i])) continue;
     const o = hitOpts(p, src, scale, d > 1e-6 ? dx / d : 1, d > 1e-6 ? dy / d : 0);
     o.push *= push; o.wave = wave;
     hit(w, i, p, o);
@@ -164,7 +165,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
       return along >= -r && along <= reach + r && side <= imbueLineHalf(spec.power) + r;
     };
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || i === src || !reaches(b.x[i], b.y[i], b.r[i])) continue;
+      if (!alive(w, i) || i === src || !reaches(b.x[i], b.y[i], b.r[i]) || walledOff(w, x, y, b.x[i], b.y[i])) continue;
       const power = spec.heal ? 1 : closePower(spec, true, share), ho = hitOpts(p, src, k * power, dx, dy);
       ho.push *= power; ho.wave = spec.form !== EL.earth; // (a Stone burst comes up out of the ground)
       hit(w, i, p, ho);
@@ -280,7 +281,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     case 'discharge':
       castOnFloes(w, spec.counts, 0, (px, py) => len(px - x, py - y) <= ringRadius(w, src, spec));
       for (let i = 0; i < b.kind.length; i++) {
-        if (alive(w, i) && i !== src && len(b.x[i] - x, b.y[i] - y) <= ringRadius(w, src, spec) && coverFor(w, i, src, b.x[i] - x, b.y[i] - y) < 0) zap(w, src, i, p, SHAPES.ringPower * k, src, true);
+        if (alive(w, i) && i !== src && len(b.x[i] - x, b.y[i] - y) <= ringRadius(w, src, spec) && coverFor(w, i, src, b.x[i] - x, b.y[i] - y) < 0 && !walledOff(w, x, y, b.x[i], b.y[i])) zap(w, src, i, p, SHAPES.ringPower * k, src, true);
       }
       break;
     case 'patch': {
@@ -350,7 +351,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       // aimed further out it stretches, as the other bursts do. The event marks its middle: `amount` half its reach, `half` its half-angle
       const st = stretchOf(w, src), reach = palmReach(spec, st), half = palmHalf(st, spec.power);
       for (let i = 0; i < b.kind.length; i++) {
-        if (alive(w, i) && i !== src && inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i])) hit(w, i, p, { ...hitOpts(p, src, SHAPES.palmPower * k, dx, dy), wave: true });
+        if (alive(w, i) && i !== src && inCone(x, y, face, half, reach, b.x[i], b.y[i], b.r[i]) && !walledOff(w, x, y, b.x[i], b.y[i])) hit(w, i, p, { ...hitOpts(p, src, SHAPES.palmPower * k, dx, dy), wave: true });
       }
       w.events.push({ tick: w.clock[0], kind: 'burst', who: src, x: x + dx * reach / 2, y: y + dy * reach / 2, amount: reach / 2, half, look: EL.life });
       break;
@@ -482,7 +483,7 @@ export function jumpTarget(w: World, x: number, y: number, r: number, skip: read
     const d = len(b.x[i] - x, b.y[i] - y) - b.r[i];
     if (d >= r) continue;
     const wet = team && side === 0 ? 0 : soakOf(w, i) >= SHAPES.arcWetPick ? 1 : 0; // Chain heal goes by distance alone
-    if ((wet > bw || (wet === bw && d < bd)) && (sight === undefined || clearTo(w, x, y, i, sight))) { best = i; bw = wet; bd = d; }
+    if ((wet > bw || (wet === bw && d < bd)) && (sight === undefined ? !walledOff(w, x, y, b.x[i], b.y[i]) : clearTo(w, x, y, i, sight))) { best = i; bw = wet; bd = d; }
   }
   return best;
 }

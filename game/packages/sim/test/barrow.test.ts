@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import {
+  ARCH, BARROW_DOORS, BARROW_ROOMS, BTN, EL, KIND, MAX_SEATS, NO_INPUT, T, barrowNow, compile, createWorld, doorShut, goodsTaken, nicheOpen, roomSeen, spawnEnemy, startBarrow, step, walledOff, type World,
+} from '../src';
+import { fireSpell } from '../src/effects';
+
+const none = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
+const run = (w: World, s: number): void => { for (let k = 0; k < T(s); k++) step(w, none); };
+const foes = (w: World, arch = 0): number[] => [...w.bodies.kind.keys()].filter((i) => w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 && (!arch || w.bodies.arch[i] === arch));
+const put = (w: World, x: number, y: number, s = 0): void => { w.bodies.x[s] = x; w.bodies.y[s] = y; };
+const kill = (w: World): void => { for (const i of foes(w)) w.bodies.hp[i] = 0; run(w, 0.1); };
+const empty = (w: World): void => { for (const i of foes(w)) w.bodies.kind[i] = KIND.none; };
+const make = (players = 1): World => createWorld(5, players, { room: 'barrow' });
+
+describe('walls indoors', () => {
+  /** What a spell cast at (x, y) does to a skeleton at (fx, fy). */
+  const harm = (els: Parameters<typeof compile>[0], cast: Parameters<typeof compile>[1], [x, y]: number[], [fx, fy]: number[], face: number): number => {
+    const w = make(); empty(w); put(w, x, y);
+    const i = spawnEnemy(w, ARCH.deadKnight, fx, fy), hp = w.bodies.hp[i];
+    fireSpell(w, 0, compile(els, cast), face, fx, fy, 1);
+    return hp - w.bodies.hp[i];
+  };
+  it('stop rings, bursts and lightning, which an open floor lets through', () => {
+    // the first chamber's east wall is x -15 to -11
+    for (const [els, cast] of [[['fire', 'fire'], 'area'], [['lightning'], 'area'], [['fire', 'fire'], 'conjure']] as const) {
+      expect(harm([...els], cast, [-15.8, 5.5], [-10.2, 6.8], 0)).toBe(0);
+      expect(harm([...els], cast, [-20, 10], [-17, 10], 0)).toBeGreaterThan(0);
+    }
+  });
+  it('stop a blink and a placed spell short, but a pillar does not', () => {
+    const go = (x: number, y: number, tx: number, ty: number): [number, number] => {
+      const w = make(); empty(w); startBarrow(w, 'hall'); empty(w); put(w, x, y);
+      const aim = { ...NO_INPUT, aimX: Math.round((tx - x) * 32), aimY: Math.round((ty - y) * 32) };
+      step(w, [{ ...aim, press0: EL.shield }, ...none.slice(1)]);
+      for (let k = 0; k < 20; k++) step(w, [{ ...aim, buttons: k > 2 && k < 8 ? BTN.force : 0 }, ...none.slice(1)]);
+      return [w.bodies.x[0], w.bodies.y[0]];
+    };
+    expect(go(-5, 10, -5, 1)[1]).toBeGreaterThan(5.5);   // from the gallery towards the hall
+    expect(go(-3, -9, 4, -9)[0]).toBeGreaterThan(2);     // past the hall's pillar
+  });
+  it('are only walls indoors', () => {
+    const w = createWorld(5, 1, { room: 'foes' });
+    expect(walledOff(w, 0, 0, 100, 0)).toBe(false);
+    expect(walledOff(make(), -20, 10, -5, 5)).toBe(true);
+  });
+});
+
+describe('the barrow', () => {
+  it('leaves the dead of the first chamber standing until somebody is near', () => {
+    const w = make(), at = foes(w).map((i) => [w.bodies.x[i], w.bodies.y[i]]);
+    expect(at.length).toBe(3);
+    run(w, 3);
+    expect(foes(w).map((i) => [w.bodies.x[i], w.bodies.y[i]])).toEqual(at);
+    put(w, -24, 9); run(w, 3);
+    expect(w.bodies.hp[0]).toBeLessThan(w.bodies.maxHp[0]);
+  });
+  it('has nobody in a room before you, and the dead climb out behind you in the gallery', () => {
+    const w = make(); empty(w);
+    expect(roomSeen(w, 'gallery')).toBe(false);
+    put(w, -9, 10); run(w, 0.1);
+    expect(foes(w).length).toBe(2);
+    expect(nicheOpen(w, 0)).toBe(false);
+    kill(w); put(w, 9, 12); run(w, 0.1);
+    expect(nicheOpen(w, 0)).toBe(true);
+    expect(foes(w).filter((i) => w.bodies.x[i] < 9).length).toBe(2);
+    expect(foes(w).length).toBe(3);
+  });
+  it('shuts the hall only once everybody is in, and opens it when all of them are beaten', () => {
+    const w = make(2); startBarrow(w, 'hall');
+    expect(doorShut(w, 'west')).toBe(true); expect(doorShut(w, 'south')).toBe(false);
+    put(w, 16, -2.5); put(w, 15.2, 5.5, 1); run(w, 0.1);
+    expect(foes(w, ARCH.necromancer).length).toBe(1);
+    expect(doorShut(w, 'south')).toBe(false); expect(barrowNow(w)).toBe('waits');
+    put(w, 14.5, -2.5, 1); run(w, 0.1);
+    expect(doorShut(w, 'south')).toBe(true);
+    put(w, 16, -1); for (let k = 0; k < 60; k++) { w.bodies.hp[0] = w.bodies.hp[1] = 100; step(w, none.map((n, s) => (s ? n : { ...n, moveY: 127 }))); }
+    expect(w.bodies.y[0]).toBeLessThan(1.2);   // the door holds
+    for (let n = 0; n < 2; n++) { kill(w); w.bodies.hp[0] = w.bodies.hp[1] = 100; run(w, 1.2); expect(foes(w).length).toBeGreaterThan(2); expect(doorShut(w, 'south')).toBe(true); }
+    kill(w); run(w, 0.1);
+    expect(doorShut(w, 'south')).toBe(false); expect(doorShut(w, 'west')).toBe(false);
+    expect([...w.walls.type].some(Boolean)).toBe(false);
+    put(w, -20, -8); run(w, 0.1);
+    expect(barrowNow(w)).toBe('out');
+    put(w, -24, -8); run(w, 2);
+    expect(roomSeen(w, 'hall')).toBe(false);   // up the stairs it starts over
+  });
+  it('lets those in the hall wait until it shuts, somebody comes near or one is hurt', () => {
+    const w = make(2); startBarrow(w, 'hall'); put(w, 16, -2.5); put(w, 15.2, 5.5, 1); run(w, 0.1);
+    const at = foes(w).map((i) => w.bodies.x[i]); run(w, 2);
+    foes(w).forEach((i, k) => expect(Math.abs(w.bodies.x[i] - at[k])).toBeLessThan(0.3));
+    w.bodies.hp[foes(w, ARCH.skeleton)[0]] -= 1; run(w, 2);
+    expect(foes(w).some((i, k) => Math.abs(w.bodies.x[i] - at[k]) > 1)).toBe(true);
+  });
+  it('opens the hall though one of the dead stands outside the fallen door', () => {
+    const w = make(); startBarrow(w, 'hall'); put(w, 10, -3); run(w, 0.1);
+    expect(doorShut(w, 'south')).toBe(true);
+    for (let n = 0; n < 2; n++) { kill(w); w.bodies.hp[0] = 100; run(w, 1.2); }
+    const [one, ...rest] = foes(w); for (const i of rest) w.bodies.hp[i] = 0;
+    w.bodies.x[one] = 16; w.bodies.y[one] = 3; run(w, 0.1);
+    expect(doorShut(w, 'south')).toBe(false);
+  });
+  it('keeps a niche closed until its dead climb out', () => {
+    const w = make(); startBarrow(w, 'hall'); put(w, 18, -5);
+    for (let k = 0; k < 30; k++) { w.bodies.hp[0] = 100; step(w, none.map((n, s) => (s ? n : { ...n, moveX: 127 }))); }
+    expect(w.bodies.x[0]).toBeLessThan(19.2);
+  });
+  it('gets up whoever sank too deep once the fight is over', () => {
+    const w = make(2); empty(w); w.bodies.hp[1] = 0; run(w, 0.1);
+    w.wilds!.out[1] = 1; w.wilds!.lain[1] = 5; run(w, 0.1);
+    expect(w.bodies.downed[1]).toBe(0);
+  });
+  it('starts the hall over, shut in with nobody, when everybody has fallen in it', () => {
+    const w = make(); startBarrow(w, 'hall'); put(w, 10, -3); run(w, 0.2);
+    expect(doorShut(w, 'south')).toBe(true);
+    for (let k = 0; k < T(20) && roomSeen(w, 'hall'); k++) { w.bodies.hp[0] = Math.min(w.bodies.hp[0], 0); step(w, none); }
+    expect(roomSeen(w, 'hall')).toBe(false); expect(doorShut(w, 'south')).toBe(false);
+    expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]); expect(w.bodies.y[0]).toBeGreaterThan(BARROW_DOORS.south[1]);
+  });
+  it('keeps its find behind the knight', () => {
+    const w = make(); empty(w); w.bodies.hp[0] = 40;
+    put(w, 23, 10); run(w, 0.1);
+    expect(foes(w, ARCH.deadKnight).length).toBe(1);
+    put(w, 31, 10.5); step(w, none); expect(goodsTaken(w)).toBe(false);
+    kill(w); put(w, 31, 10); step(w, none);
+    expect(goodsTaken(w)).toBe(true); expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
+  });
+  it('has every room inside its map', () => {
+    const w = make();
+    for (const [x0, y0, x1, y1] of Object.values(BARROW_ROOMS)) for (const [x, y] of [[x0 + 1.5, y0 + 1.5], [x1 - 1.5, y1 - 1.5], [(x0 + x1) / 2, (y0 + y1) / 2]]) expect(w.def.terrain[Math.floor((y + w.def.h / 2) / 0.5)][Math.floor((x + w.def.w / 2) / 0.5)]).toBe('.');
+  });
+});

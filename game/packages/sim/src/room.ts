@@ -62,6 +62,8 @@ export interface HeightDef {
   readonly rows: readonly string[];
   /** [upper, lower] tier for each cliff wall, in the order they end `rock`. */
   readonly cliffs: readonly (readonly [number, number])[];
+  /** Tiers beside each other run into one another as open slopes, but where a cliff wall parts them (generated wide lands). */
+  readonly slopes?: boolean;
 }
 
 /** The index in `def.rock` of the first cliff wall (rock.length if the room is flat). */

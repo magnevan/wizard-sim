@@ -53,7 +53,7 @@ export function sceneRoom({ file, doc }, scenes = KIT_SCENES) {
     regions: r.regions ?? [],
   };
   if (r.low?.length) room.low = r.low;
-  if (r.height) room.height = { metres: r.height.metres, rows: r.height.rows, cliffs: r.height.cliffs };
+  if (r.height) room.height = { metres: r.height.metres, rows: r.height.rows, cliffs: r.height.cliffs, ...(r.height.slopes ? { slopes: true } : {}) };
   return { room, errors };
 }
 

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { HOUR, MAX_SEATS } from '@wizard-sim/sim';
 import { tag } from '../census';
 import type { Mood } from '../world/mood';
-import { clearOf, reliefAt } from '../world/relief-map';
+import { clearOf, reliefAt, riseBetween } from '../world/relief-map';
 
 /** How strongly the sun comes through at each hour, 0 to 1; between two of them, between their two. */
 const THROUGH: readonly (readonly [number, number])[] = [[HOUR.dark, 0], [HOUR.sunrise, 0.7], [HOUR.gold, 1], [HOUR.gold + 0.4, 1], [HOUR.storm, 0], [HOUR.clear, 1], [HOUR.sunset, 0.6], [HOUR.dusk, 0]];
@@ -154,7 +154,7 @@ function poolSheets(list: readonly { at: [number, number, number]; wide: number;
     const r = wide * 1.25, half = r * LONG, n = Math.ceil(half * 2 / STEP), first = pos.length / 3, mid = reliefAt(x, z);
     for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
       const px = x + (i / n * 2 - 1) * half, pz = z + (j / n * 2 - 1) * half;
-      pos.push(px, y + reliefAt(px, pz) - mid + Math.max(0.12, clearOf(px, pz)), pz); foot.push(x, z, r); dice.push(d);
+      pos.push(px, y + riseBetween(px, pz, x, z) - mid + Math.max(0.12, clearOf(px, pz)), pz); foot.push(x, z, r); dice.push(d);
       if (i < n && j < n) { const q = first + j * (n + 1) + i; tris.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2); }
     }
   }

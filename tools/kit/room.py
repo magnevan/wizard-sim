@@ -59,6 +59,7 @@ from shapely.geometry import Polygon
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import compile as kit  # noqa: E402
+from slopes import Slopes  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..'))
 OUT_DIR = os.path.join(ROOT, 'game', 'content', 'generated', 'rooms')
@@ -346,6 +347,7 @@ def export(name, r=None):
     cell_h = np.where(is_fl, fl_h, h_t[surf])
 
     # ---- edges between neighbouring cells ----
+    lie = Slopes(sc['slopes'], len(sc['corners'][0]), len(sc['corners'])) if sc.get('slopes') else None   # (slopes.py)
     def edge(a, b, off):
         """The edge from cell a to cell b (off = b - a): (kind, passable) or None where nothing parts them."""
         fa, fb = fl[a], fl[b]
@@ -360,6 +362,7 @@ def export(name, r=None):
         A, B = terr[ta], terr[tb]
         up, lo = (A, B) if (A['h'], A['glyph']) > (B['h'], B['glyph']) else (B, A)
         k = treat(up, lo)
+        if lie and k == 'drop' and walk[a] and walk[b] and lie.joined((a[1] + b[1] + 1) / 2 * CELL / G, (a[0] + b[0] + 1) / 2 * CELL / G, A['h'], B['h']): return 'seam', True
         return k, bool(k in PASSABLE and walk[a] and walk[b])
 
     def low_cliff(a, b, kind):
@@ -503,7 +506,7 @@ def export(name, r=None):
     room = dict(id=name, w=snap(W), h=snap(H), terrain=terrain, rock=rock + [c[0] for c in cliffs], starts=[s for s in starts if s],
                 dummies=dummies, portals=portals, altars=altars, props=[], propRock=prop_rock, markers=markers, regions=regions,
                 **(dict(low=low_rock) if low_rock else {}),
-                height=dict(metres=[snap(h) if abs(h * 100 - round(h * 100)) < 1e-6 else h for h in used], rows=rows, cliffs=[c[1] for c in cliffs]))
+                height=dict(metres=[snap(h) if abs(h * 100 - round(h * 100)) < 1e-6 else h for h in used], rows=rows, cliffs=[c[1] for c in cliffs], **(dict(slopes=True) if lie else {})))
 
     # ---- the height-ready data (height3d): surfaces per cell, and every height edge ----
     surfaces = [dict(id=t['id'], kind='terrace', h=t['h']) for t in terr] + \

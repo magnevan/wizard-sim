@@ -1,6 +1,6 @@
 /** A flat sheet laid on a land's drawn ground, which rises and falls over its level floors: a pool of light that would otherwise end in a torn line where the ground comes up through it. why: code/2026-12-27-foot-shade-on-bent-ground */
 import * as THREE from 'three';
-import { clearOf, reliefAt, reliefNow } from '../world/relief-map';
+import { clearOf, reliefAt, reliefNow, riseBetween } from '../world/relief-map';
 
 /** u between its corners. */
 const STEP = 0.75;
@@ -17,7 +17,7 @@ export function layOver(g: THREE.PlaneGeometry, at: THREE.Vector3): void {
   if (was?.at.equals(at) && was.on === reliefNow()) return;
   g.userData.lies = { at: at.clone(), on: reliefNow() };
   const p = g.getAttribute('position'), mid = reliefAt(at.x, at.z);
-  for (let i = 0; i < p.count; i++) { const x = at.x + p.getX(i), z = at.z + p.getZ(i); p.setY(i, reliefAt(x, z) - mid + clearOf(x, z)); }
+  for (let i = 0; i < p.count; i++) { const x = at.x + p.getX(i), z = at.z + p.getZ(i); p.setY(i, riseBetween(x, z, at.x, at.z) - mid + clearOf(x, z)); }
   p.needsUpdate = true;
   g.computeBoundingSphere();
 }

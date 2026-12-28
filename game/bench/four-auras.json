@@ -1,0 +1,18 @@
+{
+  "kind": "wizard-sim-bench",
+  "v": 1,
+  "name": "four-auras",
+  "note": "The court's plaza: four wizards who each wear a Fire aura and spray Fire at 12 goblins held round one spot. Each aura burns in a box of air of its own for as long as it lasts: the worst case for those.",
+  "room": "court",
+  "players": 4,
+  "runes": true,
+  "ticks": 900,
+  "setup": ["place 0 88 92", "place 1 92 96", "place 2 98 96", "place 3 102 92", "hold", "spawn swarmer 12 95 88 6"],
+  "each": ["god", "keep swarmer 12 95 88 6"],
+  "casts": [
+    "sigil+fire+fire+fire/self;fire+fire+fire/force@95,88",
+    "sigil+fire+fire+fire/self;fire+fire+fire/force@95,88",
+    "sigil+fire+fire+fire/self;fire+fire+fire/force@95,88",
+    "sigil+fire+fire+fire/self;fire+fire+fire/force@95,88"
+  ]
+}

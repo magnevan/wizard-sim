@@ -1,3 +1,5 @@
+import type { Ground } from './fluid';
+import { fireAura } from './fire-aura';
 import { HasteEchoes } from './haste-echo';
 import { BODY, DT, STRUCT, EL, MAX_SEATS, OPENING, auraHolder, auraReach, auraRunes, aurasOn, hasted, isHaste, type World } from '@wizard-sim/sim';
 import { bodySigilKnobs as K } from './knobs3d';
@@ -64,10 +66,11 @@ export class HasteTrail {
 }
 
 export class BodySigils {
+  readonly fire = new Map<number, Ground>();
   readonly echoes = new HasteEchoes();
   private readonly trails: HasteTrail[] = [];
 
-  reset() { this.trails.length = 0; }
+  reset() { this.fire.clear(); this.trails.length = 0; }
 
   afterStep(w: World) {
     const b = w.bodies;
@@ -88,6 +91,7 @@ export class BodySigils {
     pal: (id: number) => Pal,
     wardMesh: StandinFrame['wardMesh'],
   ): void {
+    this.fire.clear();
     this.echoes.begin();
     const s = w.seats,
       b = w.bodies;
@@ -112,13 +116,18 @@ export class BodySigils {
       if (open) opening(B, x, z, t, power * open, pal(EL.arcane));
       const beat = (e: number): number => (s.aura[elements.get(e)!] % 30) / 30, far = (e: number): number => auraReach(w, elements.get(e)!);
       const reach = [...elements.keys()].filter((e) => REACHES.includes(e)).sort((a, c) => far(c) - far(a))[0];
-      if (reach) {
+      if (reach && reach !== EL.fire) {
         const r = far(reach), color = pal(reach).mid;
         const alpha = K.uKAura.v * (0.27 + 0.09 * Math.cos(tau * beat(reach)));
         B.ring(B.tintBuf, x, z, r - 0.25, r, color, 0, color, alpha * 0.55);
         B.circle(B.tintBuf, x, z, r, 0.042, color, alpha);
       }
-      for (const [e, k] of elements) aura(B, x, z, t, (e === EL.life ? Math.max(power, LIFE_LEAST * K.uKAura.v) : power) / Math.sqrt(mixed.get(k) ?? 1), pal(e), e, beat(e), b.vx[i], b.vy[i], far(e) / STRUCT.auraRadius);
+      for (const [e, k] of elements) {
+        const strength = (e === EL.life ? Math.max(power, LIFE_LEAST * K.uKAura.v) : power) / Math.sqrt(mixed.get(k) ?? 1);
+        if (e === EL.fire) {
+          if (strength > 0) this.fire.set(i, fireAura(B, x, z, far(e), strength, beat(e), t));
+        } else aura(B, x, z, t, strength, pal(e), e, beat(e), b.vx[i], b.vy[i], far(e) / STRUCT.auraRadius);
+      }
     }
   }
 
@@ -211,8 +220,6 @@ function aura(B: Batch, x: number, z: number, t: number, power: number, pal: Pal
   if (id === EL.earth) return tremor(B, x, z, t, k, pal, vx, vz);
   if (id === EL.lightning) return; // Lightning draws the body arcs with the enemy bolts.
   if (id === EL.cold || id === EL.ice || id === EL.water) return vapour(B, x, g, z, t, k, pal, id !== EL.water, wide);
-
-  if (id === EL.fire) { flames(B, x, g, z, t, k); licks(B, x, z, t, k, wide); }
 }
 
 /**
@@ -284,53 +291,6 @@ function opening(B: Batch, x: number, z: number, t: number, k: number, pal: Pal)
       B.ribbon(B.veilBuf, nose, w * wide, c, a * strength * wake, c, a * strength, w * 0.3);
     }
     B.blob(B.glowBuf, ...path(tip), 0.07, pal.light, strength);
-  }
-}
-
-/** A Fire aura's reach past the body, from two runes: small tongues that leap from the floor all through it, and embers off them. */
-function licks(B: Batch, x: number, z: number, t: number, k: number, wide: number) {
-  const red: RGB = [0.94, 0.032, 0.002], orange: RGB = [1.5, 0.24, 0.005], gold: RGB = [3, 1.36, 0.09];
-  for (let i = 0; i < Math.round(9 * (wide * wide - 1)); i++) {
-    const phase = t * (0.55 + 0.45 * hash(i + 211)) + hash(i + 223), f = phase % 1, seed = i * 3 + 61 * Math.floor(phase);
-    const a = tau * hash(seed + 5), r = 1.25 + (STRUCT.auraRadius * wide - 1.5) * Math.sqrt(hash(seed + 9)), cx = x + r * Math.cos(a), cz = z + r * Math.sin(a);
-    const up = Math.sin(Math.PI * f) ** 0.6, tall = 0.6 + 0.7 * hash(seed + 13), g = B.ground(cx, cz) + 0.03;
-    // three tongues off one spot, the middle one tallest
-    for (let q = -1; q <= 1; q++) {
-      const px = cx + 0.08 * q, pz = cz + 0.03 * q * q, h = up * tall * (q ? 0.6 : 1), sway = 9 * t + seed + q;
-      const path = Array.from({ length: 8 }, (_, j): V3 => { const u = j / 7; return [px + 0.13 * q * Math.sin(2.4 * u) + 0.1 * u * Math.sin(3.5 * u - sway), g + h * u, pz]; });
-      B.ribbon(B.tintBuf, path, 0.36, red, 0.9 * k * up, red, 0.6 * k * up, 0);
-      B.ribbon(B.glowBuf, path, 0.24, orange, k * up, orange, 0.5 * k * up, 0);
-      B.ribbon(B.glowBuf, path.slice(0, 5), 0.13, gold, k * up, orange, 0.8 * k * up, 0);
-    }
-    B.blob(B.glowBuf, cx, g + 0.15, cz, 0.75, orange, 0.28 * k * up);
-    B.blob(B.glowBuf, cx + 0.3 * Math.sin(seed + 3 * f), g + 0.5 + 1.4 * f, cz, 0.05, gold, k * up, 0.6);
-  }
-}
-
-function flames(B: Batch, x: number, g: number, z: number, t: number, k: number) {
-  const red: RGB = [0.94, 0.032, 0.002], orange: RGB = [1.5, 0.24, 0.005], gold: RGB = [3, 1.36, 0.09];
-  for (let i = 0; i < 17; i++) {
-    const a = tau * i / 17, phase = t * (0.74 + hash(i) * 0.51) + hash(i + 19);
-    const f = phase % 1, seed = i + 73 * Math.floor(phase);
-    // The base stays lit. The tongue pinches back into it before the next rise.
-    const envelope = Math.min(1, f * 5, (1 - f) * 3);
-    const height = (0.42 + envelope * (0.79 + hash(seed) * 1.22)) *
-      (1 - 0.65 * Math.max(0, Math.sin(a))) * (1 + 0.12 * Math.sin(15 * t + i));
-    const width = 0.25 + 0.29 * envelope;
-    const path = Array.from({ length: 13 }, (_, j) => {
-      const u = j / 12;
-      const curl = Math.sin(8 * u - 11 * t + i) + 0.37 * Math.sin(14 * u - 18 * t + i);
-      return polar(x, g + 0.06 + height * u, z, 0.67 + 0.24 * Math.sin(Math.PI * u) + 0.1 * u * curl,
-        a + u * (0.23 * curl + 0.17));
-    });
-    B.ribbon(B.tintBuf, path, width, red, k, red, 0.83 * k, 0);
-    B.ribbon(B.glowBuf, path, width * 1.75, orange, 0.25 * k, red, 0, 0);
-    B.ribbon(B.glowBuf, path.slice(0, 11), width * 0.75, orange, k, orange, k * 0.62, 0);
-    B.ribbon(B.glowBuf, path.slice(0, 7), width * 0.41, gold, k, orange, k, 0);
-    const ember = polar(x, g + 0.48 + f * (1.6 + hash(seed + 4)), z, 0.83 + 0.41 * f, a + 0.23 * Math.sin(i + f * 5));
-    const light = k * Math.sin(Math.PI * f);
-    B.blob(B.glowBuf, ...ember, 0.16, orange, light);
-    B.blob(B.glowBuf, ...ember, 0.043, gold, light, 0.6);
   }
 }
 

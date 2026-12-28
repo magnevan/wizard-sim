@@ -25,3 +25,5 @@ supersedes: [design/2026-12-22-downed-in-the-battery]
 **Rejected.** Standing beside the body for a few seconds (the placeholder, and Survive's Rally): it uses no magic. A friend's Sigil that lifts you and holds one of their Bindings, and going down on your knees for a few seconds first: offered as options, not picked. A shortest time to revive whatever the healing: it works against the amount.
 
 **Record.** Three options and the numbers: [How reviving works](https://claude.ai/artifact/HXLLXPVoeBDN9Sy7QWzGNY); Magne chose "Build it" on 2026-12-22. It answers [#440](https://github.com/magnevan/wizard-sim/issues/440). Used by the battery's fight and the flame's grey test (`#flame`). Survive keeps [Rally](../log.md#2026-11-05-survive-review-answers-round-1), the yard and the infirmary keep their rule that nobody stays down. Numbers: `SINK` in `game/packages/sim/src/config.ts`, live in Tune › Going down; they are first guesses, to change after playing. Code: [negative health](../code/2026-12-22-negative-health.md).
+
+**Since then** [a wizard who is down lies still](2026-12-27-the-fallen-lie-still.md): no crawl.

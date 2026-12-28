@@ -43,8 +43,9 @@ const roadPrompt = (w: World, i: number): YardPrompt | undefined => askPrompt(w,
 export function lengthsPrompt(w: World, i: number): YardPrompt | undefined {
   const now = lengthsNow(w, i), won = now?.won;
   if (!now) return undefined;
-  const next = `The ${now.next} fight waits at the gate`;
-  return { head: won ? `The ${won.name} fight: ${Math.round(won.secs)} s, ${Math.round(won.lost)} health lost, ${won.runes.toFixed(1)} runes at the lowest` : next, keys: [] };
+  const how = won && `${Math.round(won.secs)} s, ${Math.round(won.lost)} health lost, ${won.runes.toFixed(1)} runes at the lowest`;
+  if (how && !now.ready) return { head: `The ${won.name} fight: ${how}`, keys: [] };
+  return { head: how ? `The ${now.next} fight is next. The ${won.name} one: ${how}` : `The ${now.next} fight waits at the gate`, keys: [] };
 }
 
 export interface RoomView {

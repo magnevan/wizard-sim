@@ -61,7 +61,7 @@ const MORE = [swarmer, caster, swarmer, grabber];
 
 /** w.lengths.state: which fight, how many of its groups have come, the ticks since it began (0: nobody has noticed), those since it was won or everybody fell. */
 const LS = { fight: 0, came: 1, t: 2, rest: 3 } as const;
-/** w.lengths.seats, for each: health as it was last tick, health lost and the fewest runes in this fight; then the last two of the fight before. */
+/** w.lengths.seats, for each: health as it was last tick, health lost and the fewest runes in this fight; then the last two of the fight before. All -1 where nobody sits, so that who joins is counted from then on. */
 const PER = 5;
 export const newLengths = (): Lengths => ({ state: new Int32Array(4), last: new Int32Array(2).fill(-1), seats: new Float64Array(MAX_SEATS * PER) });
 
@@ -71,6 +71,11 @@ function near(w: World, x: number, y: number): number {
   let d = Infinity;
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && !w.bodies.downed[s]) d = Math.min(d, len(w.bodies.x[s] - x, w.bodies.y[s] - y));
   return d;
+}
+/** Would a group that comes at a point be on a standing wizard's screen? */
+function onScreen(w: World, x: number, y: number): boolean {
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && !w.bodies.downed[s] && Math.abs(w.bodies.x[s] - x) < LENGTHS.unseen[0] && Math.abs(w.bodies.y[s] - y) < LENGTHS.unseen[1]) return true;
+  return false;
 }
 /** Those still to beat. A drum is none. */
 function left(w: World): number {
@@ -89,8 +94,8 @@ export function groupFor(g: Group, n: number): Group['who'] {
 /** Group `k` of the fight comes, or is laid at the gate. */
 function bring(w: World, k: number): void {
   const g = FIGHTS[w.lengths!.state[LS.fight]].groups[k], who = groupFor(g, party(w)), at = g.from;
-  // out of sight, and where nowhere is, at the farthest
-  const far = (f: From): number => near(w, FROM[f][0], FROM[f][1]), hidden = at?.filter((f) => far(f) > LENGTHS.unseen) ?? [], sides = at && (hidden.length ? hidden : [[...at].sort((p, q) => far(q) - far(p))[0]]);
+  // off every wizard's screen, and where nowhere is, at the farthest
+  const far = (f: From): number => near(w, FROM[f][0], FROM[f][1]), hidden = at?.filter((f) => !onScreen(w, FROM[f][0], FROM[f][1])) ?? [], sides = at && (hidden.length ? hidden : [[...at].sort((p, q) => far(q) - far(p))[0]]);
   who.forEach(([arch, id], n) => {
     if (!sides) {
       const m = markerOf(w.def, id)!, extra = n < g.who.length ? 0 : 1.3 * (1 + Math.floor((n - g.who.length) / g.who.length)), mid = markerOf(w.def, 'toll')!;
@@ -137,7 +142,8 @@ function director(w: World): void {
   if (allDown(w)) { if (++st[LS.rest] >= T(LENGTHS.again)) { l.last[0] = -1; startFight(w, st[LS.fight]); } return; }
   for (let i = 0; i < MAX_SEATS; i++) {
     const p = i * PER;
-    if (!w.seats.active[i] || !st[LS.t]) { begin(w, i); continue; }
+    if (!w.seats.active[i]) { l.seats.fill(-1, p, p + PER); continue; }
+    if (!st[LS.t] || l.seats[p] < 0) { begin(w, i); continue; }
     if (st[LS.came] < groups.length || left(w)) { l.seats[p + 1] += Math.max(0, l.seats[p] - Math.max(0, b.hp[i])); l.seats[p + 2] = Math.min(l.seats[p + 2], runesNow(w, i)); }
     l.seats[p] = Math.max(0, b.hp[i]);
   }
@@ -155,12 +161,12 @@ function director(w: World): void {
   if (st[LS.rest] >= T(LENGTHS.rest)) startFight(w, (st[LS.fight] + 1) % FIGHTS.length);
 }
 
-/** What there is to tell between two fights: the one that waits, and how seat i did in the one just won. Undefined while one is on. */
-export function lengthsNow(w: World, i: number): { next: string; won?: { name: string; secs: number; lost: number; runes: number } } | undefined {
+/** What there is to tell between two fights: the next one and whether it stands ready, and how seat i did in the one last won, if they were in it. Undefined while one is on. */
+export function lengthsNow(w: World, i: number): { next: string; ready: boolean; won?: { name: string; secs: number; lost: number; runes: number } } | undefined {
   const l = w.lengths;
   if (!l || (l.state[LS.t] && !l.state[LS.rest])) return undefined;
   const p = i * PER, k = l.last[0], over = l.state[LS.t] && !allDown(w) ? 1 : 0;
-  return { next: FIGHTS[(l.state[LS.fight] + over) % FIGHTS.length].name, won: k < 0 ? undefined : { name: FIGHTS[k].name, secs: l.last[1] / T(1), lost: l.seats[p + 3], runes: l.seats[p + 4] } };
+  return { next: FIGHTS[(l.state[LS.fight] + over) % FIGHTS.length].name, ready: !over, won: k < 0 || l.seats[p + 4] < 0 ? undefined : { name: FIGHTS[k].name, secs: l.last[1] / T(1), lost: l.seats[p + 3], runes: l.seats[p + 4] } };
 }
 
 /** Before anybody has noticed, each keeps to where they are. */

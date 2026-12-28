@@ -70,9 +70,9 @@ export class Cries {
     return came < 0 ? out : this.charge(w, came);
   }
 
-  /** Goblins on a road through the wilds (and in the test room for enemies) shout as they see somebody to go for, those that a drum calls in too; heard from (x, y). After `step`. */
+  /** Goblins on a road through the wilds (and in the test rooms for enemies and for lengths of fight) shout as they see somebody to go for, those that a drum calls in too; heard from (x, y). After `step`. */
   onRoad(w: World, dt: number, x: number, y: number): Cry[] {
-    if (!w.trip && w.mode?.id !== 'foes') { this.idle = null; return []; }
+    if (!w.trip && w.mode?.id !== 'foes' && !w.lengths) { this.idle = null; return []; }
     const b = w.bodies, first = !this.idle, idle = this.idle ??= new Float64Array(b.kind.length).fill(CRY.forgets);
     // (whoever beats a drum is after nobody just then, but he hasn't forgotten)
     for (let d = MAX_SEATS; d < b.kind.length; d++) if (b.kind[d] === KIND.enemy && b.arch[d] === ARCH.wardrum && b.ai[d] === AI.windup) idle[b.slamY[d]] = 0;

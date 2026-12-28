@@ -32,7 +32,7 @@ describe('one fight in three lengths', () => {
     const was = foes(w).map((i) => [w.bodies.x[i], w.bodies.y[i]]);
     run(w, 5);
     expect(foes(w).map((i) => [w.bodies.x[i], w.bodies.y[i]])).toEqual(was);
-    expect(lengthsNow(w, 0)).toEqual({ next: 'short', won: undefined });
+    expect(lengthsNow(w, 0)).toEqual({ next: 'short', ready: true, won: undefined });
     byGate(w); run(w, 0.5);
     expect(living(w)).toHaveLength(6);
     expect(lengthsNow(w, 0)).toBeUndefined();
@@ -67,7 +67,16 @@ describe('one fight in three lengths', () => {
     expect(w.lengths!.state[0]).toBe(1);
     expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
     for (let e = 1; e <= KEYED_EL; e++) expect(w.seats.runes[e - 1]).toBe(runeMax(w, 0, e));
-    expect(lengthsNow(w, 0)!.won!.name).toBe('short');
+    expect(lengthsNow(w, 0)).toMatchObject({ next: 'standard', ready: true, won: { name: 'short' } });
+  });
+
+  it('counts a friend from when they join, and tells nothing to one who comes after', () => {
+    byGate(w); run(w, 0.5);
+    joinSeat(w, 1); byGate(w); run(w, 0.3);
+    fell(w); run(w, 0.2);
+    expect(lengthsNow(w, 1)!.won!.runes).toBeGreaterThan(5);
+    joinSeat(w, 2); run(w, 0.2);
+    expect(lengthsNow(w, 2)!.won).toBeUndefined();
   });
 
   it('starts the same one over when everybody is down', () => {

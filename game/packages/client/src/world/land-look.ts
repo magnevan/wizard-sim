@@ -31,8 +31,8 @@ export function setLand(land?: string, top?: [number, number]): void {
 export const landName = (): string => LANDS[LAND_U.grLand.value];
 /**
  * The land's painted ground stands in for the country's earth tile (kit-ground.ts grEarth: these shaders have no texture unit to spare):
- * textures/land-<name>.png, three tiles one under the other, 512 px each with 32 px of itself above and below. Chalk: short turf, combed
- * grass (not drawn any more: over open ground its long streaks read as water), chalk. The pass: bare earth, snow, straw-coloured winter turf. Needs lwN, lwH2 and the ground point's derivatives grDx, grDy (kit-ground.ts).
+ * textures/land-<name>.png, three tiles one under the other, 512 px each with 32 px of itself above and below. Chalk: short turf, dry
+ * thin turf with crumbs of chalk in it, chalk. The pass: bare earth, snow, straw-coloured winter turf. Needs lwN, lwH2 and the ground point's derivatives grDx, grDy (kit-ground.ts).
  */
 export const LAND_TILES_GLSL = /* glsl */ `
 uniform float grLand;
@@ -104,7 +104,12 @@ vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
   }
   // turf the sheep keep short, in broad calm swells of light and dark; pale and dry where it grows long
   float drift = smoothstep(0.25, 0.8, lg + (lwN(p * vec2(0.7, 1.6)) - 0.5) * 0.5), swell = lwN(p * vec2(0.045, 0.10) + 13.0) * 0.7 + lwN(p * vec2(0.13, 0.27) + 37.0) * 0.3;
-  vec3 g = landT(0.0, p, 6.0) * mix(vec3(0.46, 0.60, 0.42), vec3(1.10, 0.98, 0.66), smoothstep(0.28, 0.76, swell)) * mix(vec3(1.0), vec3(1.16, 1.04, 0.84), drift);
+  // on the rises the dry turf, which ends where its own light blades do
+  float rise = smoothstep(0.40, 0.72, swell) + 0.35 * drift - 0.25;
+  vec3 g = vec3(0.0);
+  float t = 0.0;
+  if (rise > 0.02) { vec3 dry = landT(1.0, p, 10.0); t = smoothstep(-0.10, 0.10, rise - 0.5 + (dot(dry, vec3(0.3, 0.59, 0.11)) - 0.30) * 1.6); g = dry * vec3(0.70, 0.79, 0.67) * t; }
+  if (t < 0.99) g += landT(0.0, p, 10.0) * mix(vec3(0.72, 0.86, 0.80), vec3(1.02, 1.10, 0.96), smoothstep(0.25, 0.70, swell)) * mix(vec3(1.0), vec3(1.12, 1.03, 0.86), drift) * (1.0 - t);
   return mix(g * mix(1.0, grTuftOn > 0.5 ? grTuftK : 1.0, 0.45), c, bare);
   #endif
 }

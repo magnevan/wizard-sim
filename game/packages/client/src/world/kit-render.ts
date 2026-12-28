@@ -47,7 +47,7 @@ import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
 import { cliffLips, LIP, LIP_OVER, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import type { FootTuft } from './kit-steps';
-import { boards } from './kit-planks';
+import { boards, footings, logs } from './kit-planks';
 import { bankMeshes, bankRuns, bankTufts, CHALK, chalkSteps, CROPS, outcrops, rampTufts, scarpBlocks, scarpMeshes, type BankRamp } from './kit-meadow-bank';
 import { sourceOvergrowth, clearOvergrowth, overgrowthSlot, pathOvergrowth, stepOvergrowth, type OvergrowthSpec } from './overgrowth';
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
@@ -3292,6 +3292,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   if (looseMat()) lying.push(...packing(stood), ...fallen.filter((s) => s.field));
   const tops = lipPlan(data);
   if (turfOver()) for (const c of tops.runs) scree.push(...rimStones(c.pts, c.h, !!c.inset, (x, y) => !!tops.ok(x, y, c.h) && openTurf(x, y, c.h)));
+  if (looseMat()) for (const f of data.floors) if (f.mat === 'deck') for (const [outline] of f.polys) scree.push(...footings(outline, f.h, (x, y) => openTurf(x, y, f.h)));
   // (unpainted stones are all one mesh a tile, a cliff's scree and a shore's together)
   const small = (s: Scree) => s.r < 0.32, bare = !looseMat() && !landRock();
   for (const [stones, painted, kind] of bare ? [[[...scree, ...lying], null, 'broken'] as const] : [[scree, landRock() ?? looseMat(), 'broken'], [lying.filter((s) => !small(s)), looseMat(), 'broken'], [lying.filter(small), looseMat(), 'pebble']] as const) {
@@ -3320,7 +3321,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   const waters = data.floors.filter((f) => f.mat === 'water');
   for (const f of data.floors) if (f.mat === 'deck') {
     const country = !!GROUND_U.grCountry.value, q = quay(f, waters.filter((w) => w.h < f.h), bottom, country); if (q) root.add(tag(q, 'walls'));
-    if (country) for (const [outline] of f.polys) { const g = boards(outline, yOf(f.h)); if (g) { const m = new THREE.Mesh(g, BOARDS()); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.noFade = true; root.add(tag(m, 'ground')); } }
+    if (country) for (const [outline] of f.polys) for (const g of [boards(outline, yOf(f.h)), logs(outline, yOf(f.h))]) if (g) { const m = new THREE.Mesh(g, BOARDS()); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.userData.noFade = true; root.add(tag(m, 'ground')); }
   }
   const shapeOf = ([outer, ...holes]: number[][][]) => {
     const s = new THREE.Shape(outer.map(([x, y]) => new THREE.Vector2(x, -y)));

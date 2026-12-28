@@ -28,6 +28,19 @@ export function yardMarks(things: readonly { p: string; x: number; y: number; r:
   }
   return out;
 }
+/** A dark town's street, laid in courses along the road: u from its middle to its edge, how far from a town's house it goes on, and after how many u along the road its stones come round again. */
+export const STREET = { half: 3.1, from: 26, round: 24, far: 4.5 };
+/** How much of a street is paved at (x, y), 0 to 1, where a dark town's houses stand near; null on a land with none. */
+export function townStreet(things: readonly { p: string; x: number; y: number }[], vnoise: Noise): ((x: number, y: number) => number) | null {
+  const at = things.filter((t) => t.p.startsWith('building.') && (t as { look?: string }).look === 'dark-town');
+  if (!at.length) return null;
+  return (x, y) => { let d = Infinity; for (const t of at) d = Math.min(d, Math.hypot(t.x - x, t.y - y)); return Math.max(0, Math.min(1, (STREET.from - d + (vnoise(x * 0.3, y * 0.3 + 40) - 0.5) * 8) / 7)); };
+}
+/** Three bytes that blend truly from cell to cell: how far along the road (a turn of a circle each STREET.round u), as long as it is paved, and how far across. */
+export function streetByte(to: Uint8Array, o: number, along: number, across: number, paved: number): void {
+  const a = (along / STREET.round) * Math.PI * 2;
+  to[o] = Math.round(128 + 127 * paved * Math.cos(a)); to[o + 1] = Math.round(128 + 127 * paved * Math.sin(a)); to[o + 2] = Math.round(128 + 127 * Math.max(-1, Math.min(1, across / STREET.far)));
+}
 /**
  * GLSL. ydMid: how far p is from the middle of the nearest country road, 1 on its wheel ruts (0 its middle; 3 none near).
  * yardGround: the earth and grass c at p with the marks on it. bare: how much of it is earth; rut: how deep in one the
@@ -50,8 +63,34 @@ vec2 ydStraw(vec2 p, float dens) {
   }
   return acc;
 }
-vec3 yardGround(vec3 c, vec2 p, vec4 yd, float straw, float bare, float rut, float dn, float bend) {
-  float mid = ydMid(yd), line = ydRut(mid, rut, p) * bare, fray = lwN(p * 1.7 + 12.0) * 0.6 + lwN(p * 5.1 + 2.0) * 0.4;
+// a street's stones at p, w its bytes (streetByte): rgb their colour, a how much of p they cover
+vec4 ydSetts(vec2 p, vec4 w, float mid) {
+  vec2 v = (w.gb * 255.0 - 128.0) / 127.0; float k = length(v);
+  if (k < 0.06) return vec4(0.0);
+  float t = (w.a * 255.0 - 128.0) / 127.0 * ${STREET.far.toFixed(1)} + (lwN(p * 0.9 + 3.0) - 0.5) * 0.24, s = atan(v.y, v.x) * ${(STREET.round / Math.PI / 2).toFixed(4)} + (lwN(p * 1.1 + 13.0) - 0.5) * 0.2;
+  const float H = 0.9, LONG = 1.5, N = ${(STREET.round / 1.5).toFixed(1)};
+  float row = floor(t / H), y = t - row * H, x = s / LONG + 0.5 * mod(row, 2.0), i = floor(x);
+  #define YD_JOINT(n) ((n) + 0.6 * (lwH(vec2(mod(n, N), row) + 5.3) - 0.5))
+  if (x < YD_JOINT(i)) i -= 1.0; else if (x > YD_JOINT(i + 1.0)) i += 1.0;
+  vec2 id = vec2(mod(i, N), row) + 0.5, h = lwH2(id + 31.0);
+  vec2 d = vec2(LONG * min(x - YD_JOINT(i), YD_JOINT(i + 1.0) - x), min(y, H - y)) - 0.03 - 0.05 * h.x * h.x;
+  float e = 0.13 - length(max(0.13 - d, 0.0)) + 0.05 * (lwN(p * 6.0 + 9.0) - 0.5);   // (u in from its rounded edge)
+  // gone: many along the street's edges, whole patches in the middle, and all where the wheels run
+  float gone = 0.03 + 0.6 * smoothstep(2.4, ${STREET.half.toFixed(1)}, abs(t)) + 0.5 * smoothstep(0.62, 0.78, lwN(p * 0.33 + 61.0)) + 1.2 * (1.0 - smoothstep(0.3, 0.9, k));
+  if (lwH(id + 71.0) < gone || abs(t) > ${(STREET.half + 0.3).toFixed(1)}) return vec4(0.0);
+  float wheel = smoothstep(0.17, 0.3, abs(mid - 1.0) + 0.1 * (lwN(p * 2.3 + 81.0) - 0.5)), on = smoothstep(0.0, 0.05, e);
+  float an = lwH(id + 17.0) * 3.0; vec2 q = mat2(cos(an), -sin(an), sin(an), cos(an)) * p;
+  float cut = step(0.5, lwN(q * vec2(1.6, 4.5) + id * 3.0)) * 0.5 + 0.5 * lwN(q * vec2(3.0, 9.0) + id);   // (broad flat strokes)
+  vec3 c = mix(vec3(0.04, 0.041, 0.048), vec3(0.092, 0.089, 0.09), h.y * h.y) * (0.7 + 0.6 * cut);
+  c *= mix(1.6, 1.0, smoothstep(0.03, 0.1, e)) * mix(0.35, 1.0, smoothstep(0.0, 0.045, e));   // (a worn light edge over a dark joint)
+  float crack = abs(lwN(p * 2.6 + id * 7.0) - 0.5); if (lwH(id + 93.0) < 0.22) c *= mix(0.4, 1.0, smoothstep(0.0, 0.03, crack));
+  float mud = smoothstep(0.62, 0.8, lwN(p * 0.8 + 21.0) * 0.6 + lwN(p * 3.1 + 4.0) * 0.4 + 0.1 * (1.0 - wheel));
+  return vec4(mix(vec3(0.022, 0.016, 0.012), c, on), wheel * mix(0.75, 1.0 - 0.6 * mud, on));   // (dark earth in the joints)
+}
+vec3 yardGround(vec3 c, vec2 p, vec4 yd, vec4 five, float bare, float rut, float dn, float bend) {
+  float mid = ydMid(yd), line = ydRut(mid, rut, p) * bare, fray = lwN(p * 1.7 + 12.0) * 0.6 + lwN(p * 5.1 + 2.0) * 0.4, straw = five.r;
+  float town = smoothstep(0.3, 0.9, length(five.gb * 2.0 - 1.0)); vec4 sett = ydSetts(p, five, mid);
+  c *= 1.0 - (0.3 + 0.25 * (1.0 - smoothstep(0.2, 0.4, abs(mid - 1.0)))) * town * bare * (1.0 - smoothstep(2.0, 2.6, mid));   // (a town's street is dark, damp earth)
   // a wheel's track: pressed dark, its far lip catching the light
   float run = 0.45 + 0.55 * smoothstep(0.25, 0.6, lwN(p * 0.21 + 53.0));
   c *= mix(vec3(1.0), vec3(0.5, 0.46, 0.43), line * run);
@@ -65,8 +104,9 @@ vec3 yardGround(vec3 c, vec2 p, vec4 yd, float straw, float bare, float rut, flo
   float pool = smoothstep(0.8, 0.86, low) * smoothstep(0.35, 0.7, bare), rim = smoothstep(0.62, 0.8, low) * bare;
   c = mix(c, c * vec3(0.42, 0.38, 0.36), rim);
   float sky = lwN(p * vec2(0.5, 1.9) + 23.0) * 0.65 + lwN(p * vec2(1.4, 4.4)) * 0.35;
-  c = mix(c, mix(vec3(0.022, 0.028, 0.034), vec3(0.085, 0.115, 0.14), smoothstep(0.32, 0.72, sky)), pool);
+  c = mix(c, mix(vec3(0.022, 0.028, 0.034), vec3(0.085, 0.115, 0.14), smoothstep(0.32, 0.72, sky)) * mix(vec3(1.0), vec3(0.62, 0.62, 0.6), town), pool);
   c = mix(c, vec3(0.11, 0.14, 0.165), 0.3 * pool * (1.0 - smoothstep(0.86, 0.9, low)));   // (the bright line of its edge)
+  c = mix(c, sett.rgb, sett.a * (1.0 - pool));
   // ash and cinders round a fire
   float ash = smoothstep(0.12, 0.6, yd.a + (fray - 0.5) * 0.45);
   if (ash > 0.01) {

@@ -1,0 +1,14 @@
+---
+status: accepted
+date: 2026-12-28
+topic: Content pipeline
+---
+# The street's stones are laid by the shader, from how far along the road a cell is
+
+**Decision.** The [dark town's paving](../design/2026-12-28-the-dark-towns-street.md) is GLSL in the meadow's shader (`ydSetts` in `world/yard-ground.ts`), like the [yards' marks](2026-12-27-yards-in-the-ground-map.md). The ground map tells each cell how far along the road it is and how far across, in three bytes that lay unused. No texture, mesh or draw call.
+
+**Not the kit's paving.** The compiler's laid stones are a floor of their own, made when a scene is compiled. A generated land's road is a line on the lawn, worn in and sunk by the client, so a floor on it would need its own edge against the grass and its own bend.
+
+**Along the road is an angle.** A byte that counts up the length of a road has to jump back to 0 somewhere, and the filtered map would smear every stone at the jump. So it is stored as the cosine and sine of a turn that comes round each 24 u (`STREET.round`), which blend truly everywhere. How long the pair is says how much is paved, so the stones end without another byte. The pattern repeats each 24 u, and the gaps, patches of mud and wear, which go by the place itself, hide that.
+
+**Limits.** 24 u has to be a whole number of stones, or a cut one shows at each turn. The stones follow the road that is nearest, so where two roads meet inside a town their courses meet at a seam.

@@ -550,7 +550,7 @@ async function boot(): Promise<void> {
     const s = net!.session;
     if (!s || net!.waiting) { acc = 0; net!.flush(now); return; }
     const tick = () => {
-      while (s.nextScheduled <= world.clock[0] + s.delay) s.pushLocal(tools.withCheat(keyboard.sample(world, net!.seat), net!.seat));
+      while (s.nextScheduled <= world.clock[0] + s.delay) s.pushLocal(net!.withPlace(tools.withCheat(keyboard.sample(world, net!.seat), net!.seat)));
       return s.advance(1) > 0;
     };
     const dt = (now - last) / 1000;
@@ -616,7 +616,7 @@ async function boot(): Promise<void> {
     inspect.frame();
     prof.end();
     try {
-      prof.begin('draw'); view.draw(world, acc / DT, now); prof.end();
+      prof.begin('draw'); view.waitAt = net?.returnsTo ?? null; view.draw(world, acc / DT, now); prof.end();
       mapView?.frame();
       guideFrame();
       prof.begin('help'); help?.frame(now); prof.end();

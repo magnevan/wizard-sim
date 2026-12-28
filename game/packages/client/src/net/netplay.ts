@@ -14,11 +14,12 @@
  *   bye     {f}                          a page leaving on purpose (Leave, closing the tab)
  *   lost    {f, e, seat, have, tail}     seat went quiet for 2.5 s (or said bye): we stopped listening,
  *                                        we hold its inputs up to `have`, and here are the last ones
- *   drop    {f, e, seat, end, tail, side}  the coordinator's call, once every live seat reported (or
+ *   drop    {f, e, seat, end, tail, side, empty}  the coordinator's call, once every live seat reported (or
  *                                        after a second): seat is gone from `end`, the highest tick
- *                                        anyone held, so nobody needs to forget an input
+ *                                        anyone held, so nobody needs to forget an input; `empty`: since when
+ *                                        each seat is empty for the coordinator, -1 for one that plays
  *   rejoin  {peer, to, n, version, maps, tuning}  a page asks `to` (whose call it heard) for an empty seat; n counts its tries at coming back
- *   resume  {f, e, seat, at, since, peer}  the coordinator gives it: that seat plays again from `at`
+ *   resume  {f, e, seat, at, since, left, peer}  the coordinator gives it: that seat, empty since `left`, plays again from `at`
  *   welcome {to, seat, at, players, room, delay, tick, snap, inputs, gone}   the world for the newcomer
  * The coordinator is the lowest seat still playing, so it changes by itself when the host leaves.
  *
@@ -40,7 +41,7 @@
  */
 import { RollbackSession, type AimPrediction, type Handover, type Transport } from '@wizard-sim/net';
 import { SIM_BUILD } from '../build-id';
-import { CONTENT_HASH, N_EL, cheatsOf, createWorld, loadRoom, onwardSeats, partyOf, roomLoaded, overrides, replaceWorld, snapshot, tuningHash, type CheatState, type PartyState, type World } from '@wizard-sim/sim';
+import { CONTENT_HASH, N_EL, cheatInput, cheatsOf, createWorld, keepsGround, loadRoom, onwardSeats, partyOf, quiet, roomLoaded, overrides, replaceWorld, snapshot, tuningHash, type CheatState, type PartyState, type PlayerInput, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import { fromB64, toB64, type Bus } from './bus';
@@ -56,11 +57,15 @@ export const NET_VERSION = 5;
 export const NET_DELAY = 2;
 /** How far rollback may rewind (1 s): past that, a peer waits for the slowest. */
 const ROLLBACK_WINDOW = 60;
+/** And how far (3 s) while nothing goes on (sim quiet.ts): past the 2.5 s after which a silent seat is dropped, so nobody stands still. why: code/2026-12-28-quiet-stretches-play-on */
+const ROLLBACK_FAR = 180;
 /**
  * How many of a lost seat's last inputs each page reports. Another page can be behind on that seat by the whole window and both
- * pages' input delay: one tick short, and it waits for that input for ever. (rollback.ts keeps the last 130 confirmed.)
+ * pages' input delay: one tick short, and it waits for that input for ever. (rollback.ts keeps ROLLBACK_FAR + 70 ticks behind the last confirmed.)
  */
-const TAIL = 128;
+const TAIL = 240;
+/** u: a place further off than this doesn't fit an input's aim. */
+const PLACE_REACH = 1000;
 /** How often each peer sends (the room allows about 40 messages a second per sender; pings share it). */
 const FLUSH_MS = 33;
 const PING_MS = 1000;
@@ -205,6 +210,8 @@ export class NetPlay {
   private heard: number[] = [];
   /** The clock of the previous pump (0 before the first). */
   private lastPump = 0;
+  /** Seats given back: seat -> the coordinator who said so. */
+  private backBy = new Map<number, number>();
   /** Drops being agreed: seat -> reports by reporting seat, and when the first came in. */
   private reports = new Map<number, { first: number; by: Map<number, { have: number; tail: string }> }>();
   private lastReport = 0;
@@ -213,6 +220,10 @@ export class NetPlay {
   private transport: (SeatTransport) | null = null;
   /** The tick this page's seat plays from (0, or where it rejoined): what others said about it before that is old news. */
   private seatFrom = 0;
+  /** Where our wizard stood in the world we were dropped from, if we may keep that ground (sim quiet.ts). */
+  private stood: { match: string; room: string; x: number; y: number } | null = null;
+  /** We are back, and the first input of ours the match plays, at `seatFrom`, asks for that place (withPlace). */
+  private place: { x: number; y: number; asked: boolean } | null = null;
   /** The match we were last dropped from. */
   private droppedFrom = '';
   /** Seats given back: from which tick, for which try (n), the welcome sent (null while it is being packed), and whether the page came in with it. */
@@ -600,11 +611,12 @@ export class NetPlay {
     const seats = m.players.map((_, i) => i);
     this.transport = this.newTransport(m.match);
     this.transport.self = this.seat;
-    this.session = new RollbackSession(this.world, this.transport, seats, m.delay, false, ROLLBACK_WINDOW);
+    this.session = new RollbackSession(this.world, this.transport, seats, m.delay, false, ROLLBACK_WINDOW, ROLLBACK_FAR);
+    this.session.quiet = () => quiet(this.world);
     this.session.delay = this.inputDelay;
     this.session.aimPrediction = this.aimPrediction;
     this.session.clock = () => performance.now();
-    this.seatFrom = 0; this.reached = null;
+    this.seatFrom = 0; this.reached = null; this.place = this.stood = null;
     if (this.holdStarts) this.startMsg = m;
     this.heldNow = this.holdStarts; this.heldMs = 0; this.heldDrops = []; this.readySeats.clear(); this.played.clear(); this.readyUntil = Infinity;
     this.playing(`Playing as seat ${this.seat + 1} of ${this.players}. ${this.seat === 0 ? 'Your tuning changes go to everyone.' : 'The host sets the tuning.'}`);
@@ -612,7 +624,7 @@ export class NetPlay {
 
   private playing(message: string): void {
     this.state = 'playing';
-    this.heard = []; this.moved = { tick: -1, at: 0 }; this.holdup = { since: 0, last: 0, seats: [] }; this.saidSide = ''; this.others.by.clear(); this.admitted.clear();
+    this.heard = []; this.moved = { tick: -1, at: 0 }; this.holdup = { since: 0, last: 0, seats: [] }; this.saidSide = ''; this.others.by.clear(); this.admitted.clear(); this.backBy.clear();
     this.message = message;
     // Hand the keyboard back to the game: focus left on a panel button would swallow every key.
     if (document.activeElement && this.el.contains?.(document.activeElement)) (document.activeElement as HTMLElement).blur();
@@ -674,8 +686,12 @@ export class NetPlay {
     } else if (m.t === 'drop') {
       if (!m.side.live.includes(this.seat)) { this.apart(m); return; }
       // Ours to follow only from a page that plays with us, and once: not already applied, nor from before the seat was given back.
-      if (!this.withUs(m) || m.seat === this.seat || m.end < (s.goneSeats()[m.seat]?.until ?? 0)) return;
+      const g = s.goneSeats()[m.seat];
+      if (!this.withUs(m) || m.seat === this.seat) return;
+      if (g?.until === Infinity && m.end > g.from) { this.dropped(); return; } // it was back and left again, and we never heard
+      if (m.end < (g?.until ?? 0)) return;
       if (!s.canChange(m.end)) { this.dropped(); return; } // we played on past it: their world is the match's
+      if (!this.agreed(m)) { this.dropped(); return; }
       if (this.heldNow) this.heldDrops.push(m);
       s.dropSeat(m.seat, m.end, fromB64(m.tail));
       this.reports.delete(m.seat);
@@ -687,9 +703,10 @@ export class NetPlay {
       if (!this.withUs(m)) return;
       // (it is sent three times: a later copy would throw away the inputs the seat has sent since, which it won't send again)
       if (m.seat === this.seat || s.goneSeats()[m.seat]?.until === m.at) return;
-      if (!s.canChange(m.at)) { this.dropped(); return; }
+      if (!s.canChange(m.at) || !s.leftAt(m.seat, m.left)) { this.dropped(); return; }
       this.heldDrops = this.heldDrops.filter((d) => d.seat !== m.seat);
       s.resumeSeat(m.seat, m.at, m.since);
+      this.backBy.set(m.seat, m.f);
       this.joinedPlayers[m.seat] = m.peer;
       this.played.add(m.seat); // (a page asks for a seat once it has loaded)
       this.heard[m.seat] = this.now + 3000; // the newcomer needs a moment to load
@@ -700,6 +717,22 @@ export class NetPlay {
       if (m.to !== this.bus.self || this.coordinator() !== this.seat || m.version !== NET_VERSION || m.build !== SIM_BUILD || m.maps !== CONTENT_HASH) return;
       await this.admit(m.peer, m.n);
     }
+  }
+
+  /**
+   * The coordinator itself is dropped, so the page that says so coordinates from now on, and the seats it has empty are the
+   * empty ones: the old one may have told only some of us otherwise, as its links went one by one. False: our past can't be made the same.
+   */
+  private agreed(m: Control & { t: 'drop' }): boolean {
+    const s = this.session!, gone = s.goneSeats();
+    if (m.seat > m.f) return true;
+    return m.empty.every((left, p) => {
+      if (p === m.seat || p === this.seat || p >= this.players) return true;
+      const here = gone[p]?.until === Infinity ? gone[p].from : -1;
+      if (here === left) return true;
+      // (it gave the seat back itself after this left it: the return is the later word)
+      return here < 0 && ((gone[p]?.from === left && this.backBy.get(p) === m.f) || s.leftAt(p, left));
+    });
   }
 
   /** The seats this page still plays with, its own included, and how far its world is. */
@@ -753,7 +786,7 @@ export class NetPlay {
       if (!live.every((q) => r.by.has(q)) && now - r.first < DECIDE_MS) continue;
       let best = { have: -1, tail: '' };
       for (const x of r.by.values()) if (x.have > best.have) best = x;
-      const msg = { t: 'drop', m: this.match, ...this.me, seat: p, end: best.have, tail: best.tail, side: this.side() } satisfies Control;
+      const msg = { t: 'drop', m: this.match, ...this.me, seat: p, end: best.have, tail: best.tail, side: this.side(), empty: s.goneSeats().map((g) => (g?.until === Infinity ? g.from : -1)) } satisfies Control;
       for (const ms of [0, 300, 800]) setTimeout(() => { if (this.session === s) this.bus.emit('nc', msg); }, ms); // (not once we've stepped down)
       if (this.heldNow) this.heldDrops.push(msg);
       s.dropSeat(p, best.have, fromB64(best.tail));
@@ -765,6 +798,11 @@ export class NetPlay {
 
   /** We were dropped (our link went quiet too long): back to the lobby, where Rejoin waits. */
   private dropped(): void {
+    const b = this.world.bodies, me = this.seat;
+    // (dropped again before the match played our first input: that place still stands)
+    const at = this.place && this.world.clock[0] <= this.seatFrom ? this.place : keepsGround(this.world, me) ? { x: b.x[me], y: b.y[me] } : null;
+    this.stood = at && !this.heldNow ? { match: this.match, room: this.room, x: at.x, y: at.y } : null;
+    this.place = null;
     clearInterval(this.hostTimer);
     const checkpoint = this.world.mode.reached?.(this.world);
     if (checkpoint) this.reached = { room: this.room, checkpoint, party: partyOf(this.world) };
@@ -810,7 +848,7 @@ export class NetPlay {
     if (seat >= 0 && seat !== this.seat && gone[seat]?.until !== Infinity) { if (!s.isOut(seat)) this.lose(seat); return; }
     if (seat < 0) seat = gone.findIndex((g) => g?.until === Infinity);
     if (seat < 0) return;
-    const at = s.tick + RESUME_AHEAD;
+    const at = s.tick + RESUME_AHEAD, left = gone[seat]!.from;
     s.resumeSeat(seat, at, s.tick);
     const h: Handover = s.handover();
     s.resumeSeat(seat, at, h.tick);
@@ -820,7 +858,7 @@ export class NetPlay {
     this.heard[seat] = this.now + 3000;
     const entry: { at: number; n: number; welcome: Welcome | null; used: boolean } = { at, n, welcome: null, used: false };
     this.admitted.set(seat, entry);
-    const resume = { t: 'resume', m: this.match, ...this.me, seat, at, since: h.tick, peer } satisfies Control;
+    const resume = { t: 'resume', m: this.match, ...this.me, seat, at, since: h.tick, left, peer } satisfies Control;
     for (const ms of [0, 300, 800]) setTimeout(() => this.bus.emit('nc', resume), ms);
     const snap = await packSnap(h.snap);
     if (this.session !== s) return; // left (or moved the match) while the snapshot packed: that match isn't ours to hand out
@@ -856,9 +894,12 @@ export class NetPlay {
     this.transport = r.transport;
     this.tunes = m.tunes.slice(); this.tuneOn = -1;
     replaceWorld(this.world, fresh);
-    this.session = new RollbackSession(this.world, r.transport, seats, m.delay, false, ROLLBACK_WINDOW);
+    this.session = new RollbackSession(this.world, r.transport, seats, m.delay, false, ROLLBACK_WINDOW, ROLLBACK_FAR);
+    this.session.quiet = () => quiet(this.world);
     this.session.startMidway({ tick: m.tick, snap, inputs, gone: m.gone }, m.at);
     this.seatFrom = m.at; this.reached = null;
+    this.place = this.stood?.match === m.m && this.stood.room === m.room ? { x: this.stood.x, y: this.stood.y, asked: false } : null;
+    this.stood = null;
     this.played = new Set(seats.filter((p) => !this.session!.isOut(p)));
     this.applyTuning(m.tick);
     this.session.delay = this.inputDelay;
@@ -866,6 +907,19 @@ export class NetPlay {
     this.session.clock = () => performance.now();
     this.playing(`Rejoined as seat ${this.seat + 1} of ${this.players}.`);
   }
+
+  /** Our next input, asking for the place we had walked to when it is the first since we came back. The match decides (sim quiet.ts comeBack). */
+  withPlace(input: PlayerInput): PlayerInput {
+    const p = this.place, s = this.session;
+    if (!p || p.asked || !s) return input;
+    p.asked = true;
+    const b = this.world.bodies;
+    if (Math.max(Math.abs(p.x - b.x[this.seat]), Math.abs(p.y - b.y[this.seat])) > PLACE_REACH) return input;
+    return cheatInput(this.world, this.seat, input, { do: 'back', who: this.seat, x: p.x, y: p.y });
+  }
+
+  /** Just back: where our wizard will stand if the match agrees. The view waits there, so it needn't slide over from where they were left. */
+  get returnsTo(): { x: number; y: number } | null { return this.place && this.world.clock[0] <= this.seatFrom ? this.place : null; }
 
   /** Send the others our inputs, at most ~30 times a second. */
   flush(now: number): void {

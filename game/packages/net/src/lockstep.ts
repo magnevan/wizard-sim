@@ -6,7 +6,7 @@
  * is felt as little as possible.
  *
  * Over an unreliable transport: each packet carries every input the receiver hasn't acknowledged
- * yet (up to 120), plus our acknowledgement of theirs, so lost packets cost nothing but time.
+ * yet (up to MAX_RESEND), plus our acknowledgement of theirs, so lost packets cost nothing but time.
  * Every 30 ticks peers exchange a hash of the world; a mismatch is a desync, reported with the tick.
  *
  * RollbackSession (rollback.ts) runs on the same input pipeline and packets.
@@ -17,8 +17,8 @@ import type { Transport } from './transport';
 const MSG_INPUTS = 1;
 /** One packet for all peers: our inputs plus an ack for each of them (broadcast transports). */
 const MSG_ALL = 2;
-/** At most this many inputs per packet: enough to fill a rejoining peer's gap of up to 2 s. */
-const MAX_RESEND = 120;
+/** At most this many inputs per packet (its count is a byte): as far back as a page may run ahead of a silent peer (rollback's `far`), and the way there and back. */
+const MAX_RESEND = 240;
 export const HASH_EVERY = 30;
 
 export interface Desync { tick: number; mine: number; theirs: number; peer: number }
@@ -74,11 +74,15 @@ export class LockstepSession {
   /** Seat p has left (rollback's drop-out): ignore its packets and don't send for it. */
   protected out(_p: number): boolean { return false; }
 
-  /** The oldest of our inputs still to send, from `need`, skipping any no longer kept. Returns [first, count]. */
+  /**
+   * The oldest of our inputs still to send, from `need`, skipping any no longer kept. Returns [first, count]. Back in a match
+   * we were dropped from, there is a gap in ours: those from before it came to everyone with the drop, so only the run after it goes.
+   */
   private range(need: number): [number, number] {
     const me = this.me();
-    let first = Math.max(need, this.scheduled - MAX_RESEND);
-    while (first < this.scheduled && !this.inputs.get(first)?.[me]) first++;
+    const oldest = Math.max(need, this.scheduled - MAX_RESEND);
+    let first = this.scheduled;
+    while (first > oldest && this.inputs.get(first - 1)?.[me]) first--;
     return [first, Math.min(this.scheduled - first, MAX_RESEND)];
   }
 

@@ -160,6 +160,8 @@ export class Standins {
 
   /** standins-notes.ts selfAge. */
   selfAge(who: number, now: number, el: number): number { return this.notes.selfAge(who, now, el); }
+  /** standins-notes.ts backGlow. */
+  backGlow(who: number, now: number): number { return this.notes.backGlow(who, now); }
 
   /** A rewind dropped the steps after `tick`: their records go (the replay makes them again). */
   rewind(tick: number): void { this.notes.rewind(tick); this.sigil.rewind(tick); this.wards.rewind(tick); this.armour.rewind(tick); this.hedges.rewind(tick); }
@@ -779,6 +781,7 @@ export class Standins {
           f.lights?.add(r.x, g + 2, r.y, new THREE.Color(...Q.mid), 10 * fade, 10);
           break;
         }
+        case 'back': this.blink.back(B, r, age); break;
         case 'blink': {
           if (this.drawnElsewhere(r)) break;   // the Spark guard's Retreat (guards.ts sparkGround)
           if (!this.standin.shield) { this.blink.draw(B, r, age); break; }

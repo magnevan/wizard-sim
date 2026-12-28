@@ -294,6 +294,26 @@ export function wayTo(w: World, i: number, x: number, y: number): [number, numbe
   return [centreX(w, c), centreY(w, c)];
 }
 
+/** Is there a way on foot from a to b, however long, round the room's rock, the walls that stop a wizard now, and the lines `shut` [x1, y1, x2, y2]? It may look over the whole room: not for every tick. */
+export function onFoot(w: World, ax: number, ay: number, bx: number, by: number, shut: readonly (readonly [number, number, number, number])[] = []): boolean {
+  const d = w.dims, nb = terrainRock(w).slice(), wl = w.walls;
+  for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k]) || isEnemyGlass(w, k)) markRock(w, nb, 0, 0, 0, d.gw, d.gh, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+  for (const [x1, y1, x2, y2] of shut) markRock(w, nb, 0, 0, 0, d.gw, d.gh, x1, y1, x2, y2);
+  const from = gridY(w, ay) * d.gw + gridX(w, ax), gx = gridX(w, bx), gy = gridY(w, by), todo = new Int32Array(d.gw * d.gh);
+  let end = 1;
+  todo[0] = from; nb[from] = ROCK; // (a cell seen is marked like rock)
+  for (let at = 0; at < end; at++) {
+    const c = todo[at], cx = c % d.gw, cy = (c - cx) / d.gw;
+    if (Math.abs(cx - gx) <= 1 && Math.abs(cy - gy) <= 1) return true; // (somebody close to a wall stands on a cell marked as the wall's)
+    for (let q = 0; q < 4; q++) {
+      const nx = cx + NBX[q], ny = cy + NBY[q], n = ny * d.gw + nx;
+      if (nx < 0 || ny < 0 || nx >= d.gw || ny >= d.gh || nb[n] === ROCK) continue;
+      nb[n] = ROCK; todo[end++] = n;
+    }
+  }
+  return false;
+}
+
 /** Enemy `i`'s cell in seat `seat`'s window, or -1 when it stands outside the window. */
 function winCell(w: World, i: number, seat: number): number {
   const n = w.nav, lx = gridX(w, w.bodies.x[i]) - n.origin[seat * 2], ly = gridY(w, w.bodies.y[i]) - n.origin[seat * 2 + 1];

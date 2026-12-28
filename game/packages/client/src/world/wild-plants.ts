@@ -58,7 +58,10 @@ export function wildPlantSpots(F = groundFields()): { roots: number[]; fans: num
     const near = 1 - smooth(0.12, 0.5, Math.hypot(dx, dz));
     if (hash(gx + 7, gy + 13) > 2.1 * near * (step * step) / (kind.gap * kind.gap)) continue;
     if (inMasonry(x, z, 2) || byHouse(q)) continue;
-    const h = kind.h * (0.45 + 0.4 * near + 0.5 * hash(gx + 3, gy + 5)), c = kind.cells[Math.floor(hash(gx + 23, gy) * kind.cells.length)];
+    const h = kind.h * (0.45 + 0.4 * near + 0.5 * hash(gx + 3, gy + 5));
+    // (a tall one just down the screen from a path would stand in the picture of it, as if it grew on it)
+    if (h > 1 && [2, 3, 4].some((k) => k * cell <= h && F.dWear[q - k * F.nx] < -0.3)) continue;
+    const c = kind.cells[Math.floor(hash(gx + 23, gy) * kind.cells.length)];
     roots.push(x, F.top[q] / 0.6, z);   // (the map's heights are metres)
     fans.push(h * (0.85 + 0.3 * hash(gx + 31, gy + 17)), h, hash(gx, gy + 47) < 0.5 ? c : -c - 1);
   }

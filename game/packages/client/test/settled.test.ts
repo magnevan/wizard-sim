@@ -33,6 +33,17 @@ describe('settled land', () => {
     expect(worn(25, 19)).toBe(255);
     expect(worn(85, 66)).toBeLessThan(40);
   });
+  it('wears no way through a fence, nor another beside a path that was laid', () => {
+    // a well between the houses and the road's far side, a fence before the first house's door with its way out to the left
+    const fence = { p: 'fence.run', src: 'fence-1', x: 0, y: 0, rot: 0, spans: [[18, 28, 0, 44, 28, 0]] }, laid = { p: 'ground.wear', src: 'worn-1', w: 2, x: 0, y: 0, rot: 0, pts: [[55, 24], [62, 28], [55, 35]] };
+    const with_ = (...more: unknown[]): ((x: number, y: number) => number) => { const v = village('road-village') as { instances: unknown[] }; v.instances.push(...more); const s = settle(v, 'v'); return (x, y) => s.planes[0][Math.floor((y + 2) * 2) * s.nx + Math.floor((x + 2) * 2)]; };
+    const across = (worn: (x: number, y: number) => number): number => Math.max(...Array.from({ length: 48 }, (_, i) => worn(19 + i / 2, 28)));
+    expect(across(with_())).toBeGreaterThan(120);
+    expect(across(with_(fence))).toBeLessThan(80);
+    const kept = with_(laid);
+    expect(kept(61, 28)).toBeGreaterThan(120);
+    expect(kept(55, 29)).toBeLessThan(120);
+  });
   it('weathers a dark town wetter, more open and less trodden than a village on a road', () => {
     const dark = settle(village('dark-town'), 'v'), road = settle(village('road-village'), 'v');
     expect(sum(dark.planes[6])).toBeGreaterThan(sum(road.planes[6]) * 1.3);

@@ -21,14 +21,14 @@ function lay(lake: boolean, room = 200) {
   const taken: [number, number, number][] = [], road = (sx: number): Pt[] => Array.from({ length: 34 }, (_, i) => [sx * i * 2, 0]);
   const wet = (_x: number, y: number) => lake && y > 70, near = (x: number, y: number) => (Math.abs(x) > 66 ? Math.hypot(Math.abs(x) - 66, y) : Math.abs(y));
   const free = (x: number, y: number, r: number) => Math.hypot(x, y) < room && !wet(x, y + r) && near(x, y) > r + 3.4 && taken.every(([a, b, q]) => Math.hypot(a - x, b - y) > q + r);
-  const objects: { id?: string; kind: string; piece?: string; at: Pt; turn?: number; scale?: number }[] = [], ways: string[] = [], fences: Pt[][] = [];
+  const objects: { id?: string; kind: string; piece?: string; at: Pt; turn?: number; scale?: number }[] = [], ways: string[] = [], lines: { what: string; pts: Pt[]; w: number }[] = [], fences: Pt[][] = [];
   let n = 0;
   const got = village.layVillage({
     hub: { id: 'village', x: 0, y: 0, r: 58, i: 0 }, arms: [road(1), road(-1)], kinds: ['inn', 'farmhouse', 'croft', 'smithy', 'farmhouse', 'corner', 'hut', 'farmhouse', 'croft', 'shed'], rnd: () => (n = (n * 7 + 3) % 11) / 11, builders: {},
     halfOf: () => [5, 4], put: (piece: string, x: number, y: number, r: number) => { taken.push([x, y, r]); objects.push({ kind: 'put', piece, at: [x, y] }); return true; },
-    shut: (x: number, y: number, r: number) => taken.push([x, y, r]), free, wet, roadNear: near, trackNear: () => 1e9, trodden: (_: Pt[], _w: number, what: string) => ways.push(what), fence: (what: string, pts: Pt[]) => { if (what === 'yard') fences.push(pts); }, objects, at: (x: number, y: number) => [x, y] as Pt,
+    shut: (x: number, y: number, r: number) => taken.push([x, y, r]), free, wet, roadNear: near, trackNear: () => 1e9, trodden: (pts: Pt[], w: number, what: string) => { ways.push(what); lines.push({ what, pts, w }); }, fence: (what: string, pts: Pt[]) => { if (what === 'yard') fences.push(pts); }, objects, at: (x: number, y: number) => [x, y] as Pt,
   });
-  return { got, objects, ways, fences };
+  return { got, objects, ways, lines, near, fences };
 }
 
 describe('a village of a wide land', () => {
@@ -60,6 +60,21 @@ describe('a village of a wide land', () => {
       for (const it of objects.filter((o) => o.id?.startsWith(`yard-village-${i}-`))) expect(crosses(a, ground(it as Thing).map((c, q, all): [Pt, Pt] => [c, all[(q + 1) % 4]])), `${it.piece} through the fence of yard ${i}`).toBe(false);
       for (const b of edges.slice(i + 1)) expect(crosses(a, b)).toBe(false);
     }
+  });
+  /** u from a point to a line. */
+  const off = ([x, y]: Pt, pts: Pt[]): number => Math.min(...pts.slice(1).map(([bx, by], i) => { const [ax, ay] = pts[i], q = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1))); return Math.hypot(x - ax - (bx - ax) * q, y - ay - (by - ay) * q); }));
+  for (const lake of [false, true]) it(`has no path that joins nothing${lake ? ', by a lake' : ''}`, () => {
+    const { lines, near } = lay(lake);
+    expect(lines.map((l) => l.what)).toContain('the way into the barn');
+    // (spread from the roads and the green over every path that touches one already reached; ground worn round a thing in a yard is no path)
+    const paths = lines.filter((l) => l.pts.length > 2 || l.what !== 'worn ground in a yard'), reached = new Set(paths.filter((l) => l.pts.some(([x, y]) => near(x, y) < 3 || Math.hypot(x, y) < 11)));
+    for (let more = true; more;) { more = false; for (const a of paths) if (!reached.has(a) && [...reached].some((b) => a.pts.some((q) => off(q, b.pts) < (a.w + b.w) / 2) || b.pts.some((q) => off(q, a.pts) < (a.w + b.w) / 2))) { reached.add(a); more = true; } }
+    expect(paths.filter((l) => !reached.has(l)).map((l) => l.what)).toEqual([]);
+  });
+  it("has no lane of its own beside the way to the water", () => {
+    const { lines } = lay(true), down = lines.find((l) => l.what === 'the way down to the water')!, lanes = lines.filter((l) => l.what === "the village's own lane");
+    expect(lanes.length).toBeGreaterThan(0);
+    for (const l of lanes) for (const p of l.pts) if (Math.hypot(...p) > 22) expect(off(p, down.pts)).toBeGreaterThan(8);
   });
   it('says what there was no room for', () => {
     expect(lay(false, 14).got.short.length).toBeGreaterThan(0);

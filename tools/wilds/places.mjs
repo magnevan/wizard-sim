@@ -4,11 +4,12 @@
  * come from the low side), o u up the screen from the road. One on the track is laid round its middle.
  */
 import { dist } from './route.mjs';
+import { layVillage } from './village.mjs';
 
 const TURN = 2 * Math.PI;
 
 /** Lays every stop of a road. Returns what to say of it on the console. */
-export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, roadOf, dir, roadNear, trackNear = () => Infinity, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor }) {
+export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, roadOf, dir, roadNear, trackNear = () => Infinity, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor, wide = null }) {
   let fences = 0, fires = 0;
   const fence = (id, pts, name, h = 1.7, style = 'stakes') => { if (pts.length > 1) objects.push({ id: `${id}-${fences++}`, kind: 'fence', name, style, h, pts: pts.map((p) => at(...p)) }); };
   /** What is left of a farmer's dry stone wall, through points of the road's own measure. */
@@ -420,22 +421,28 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     // (the first keeps the names the roads have; in a land with more of them each has its own: trip-stops.ts castFor)
     const { own } = hub, of = hub === hubs[0] ? '' : `${hub.id}-`;
     mark(hub.id, hub.x, hub.y);
-    put('dress.draw-well', ...beside(hub, -8, 8), 2);
+    if (!put('dress.draw-well', ...beside(hub, -8, 8), 2) && wide && !nearby('draw-well', beside(hub, -6, 7), 2, {}, 15)) throw new Error('a village with no room for its well');
     for (const [q, [d, o]] of [[-6, 4.5], [-12, -5], [-20, 4.5], [5, 4], [14, -4.5], [2, -5.5], [21, 4], [-27, -4]].entries()) mark(`${of}villager-${q}`, ...beside(hub, d, o), 0.8);
     // the goblins who have come down on it: three at the first houses, the rest in the square
     for (const [q, [d, o]] of [[-38, 1.5], [-36, -2], [-33, 3], [-11, 1.5], [-9, -3], [-13, -1], [-3, 4], [-4, 0], [-1, -4]].entries()) mark(`${of}raid-${q}`, ...beside(hub, d, o), 0.8);
     if (hub.id === 'village') drum(hub, beside(hub, -12, 6), beside(hub, 2, 8), beside(hub, -14, -7));
     let inVillage = 0;
-    for (const l of own.lots) { const b = { inn: 'inn', chapel: 'corner', smithy: 'smithy', barn: 'barn' }[l.kind] ?? ['farmhouse', 'croft', 'farmhouse', 'corner'][inVillage % 4]; if (put(`house.${b}`, l.x, l.y, 5, { look: builders, turn: (180 - l.f * 180 / Math.PI + 360) % 360, name: `the village's ${l.kind}` })) inVillage++; }
-    inVillage += houses(hub, 10, HOUSES, 11, { name: 'a village house', look: builders });
-    // two huts of wood among them, where there is room
-    for (let a = 0.7, got = 0; a < 60 && got < 2; a += 1.1) if (put('house.hut', ...ring(hub, a, 16 + Math.floor(a / 6.3) * 3), 4.6, { turn: 'S', look: builders, name: 'a hut of the village' })) { got++; a += 2.2; }
-    for (const f of own.fields) put(['setpiece.field-wheat', 'setpiece.field-greens', 'setpiece.field-beans'][f.crop], f.x, f.y, 9, { level: 8.6, turn: Math.abs(Math.sin(f.f)) > 0.7 ? 'S' : 'E' });
+    if (wide) {
+      const { short, ...got } = layVillage({ ...wide, hub, arms: wide.arms(hub), kinds: ['inn', 'farmhouse', 'croft', 'smithy', 'farmhouse', 'corner', 'hut', 'farmhouse', 'croft', 'shed', 'farmhouse', 'hut', 'corner', 'croft'], builders, halfOf, put, fence, objects, at, roadNear, trackNear, trodden, rnd: wide.dice(hub.id) });
+      inVillage = got.plots;
+      say.push(`${hub.id}: ${JSON.stringify(got)}${short.length ? ` NO ROOM for ${short.join(', ')}` : ''}`);
+    } else {
+      for (const l of own.lots) { const b = { inn: 'inn', chapel: 'corner', smithy: 'smithy', barn: 'barn' }[l.kind] ?? ['farmhouse', 'croft', 'farmhouse', 'corner'][inVillage % 4]; if (put(`house.${b}`, l.x, l.y, 5, { look: builders, turn: (180 - l.f * 180 / Math.PI + 360) % 360, name: `the village's ${l.kind}` })) inVillage++; }
+      inVillage += houses(hub, 10, HOUSES, 11, { name: 'a village house', look: builders });
+      // two huts of wood among them, where there is room
+      for (let a = 0.7, got = 0; a < 60 && got < 2; a += 1.1) if (put('house.hut', ...ring(hub, a, 16 + Math.floor(a / 6.3) * 3), 4.6, { turn: 'S', look: builders, name: 'a hut of the village' })) { got++; a += 2.2; }
+      for (const f of own.fields) put(['setpiece.field-wheat', 'setpiece.field-greens', 'setpiece.field-beans'][f.crop], f.x, f.y, 9, { level: 8.6, turn: Math.abs(Math.sin(f.f)) > 0.7 ? 'S' : 'E' });
+    }
     for (const d of [-26, -14, 0]) put('dress.lamp-post', ...beside(hub, d, 4.2), 0.6, { keep: 1 });
     for (let d = -44, got = 0; d < 0 && got < 3; d += 2) if (put('dress.lamp-post', ...beside(hub, d, -5.4), 0.8, { keep: 1 })) { got++; d += 8; }
     for (const [piece, d, o, r] of [['signpost', -30, 5, 1.3], ['feast-table', 3, 9, 2.6], ['feast-table', -20, 9.6, 2.6]]) nearby(piece, beside(hub, d, o), r);
     // what they grow, fenced towards the road, beside the farmhouses
-    for (const [d, o] of [[-18, 13], [-30, -13], [14, 13], [-24, 21], [22, -14]]) if (put('dress.cabbage-bed', ...beside(hub, d, o), 2.4, { keep: 1, turn: 'S' })) for (const [x, y] of [[-2.3, 3.4], [2.3, 3.4]]) { const [px, py] = beside(hub, d, o); put('dress.rail-fence', px + x, py + y * Math.sign(o), 0.5, { keep: 0, turn: 'S' }); }
+    if (!wide) for (const [d, o] of [[-18, 13], [-30, -13], [14, 13], [-24, 21], [22, -14]]) if (put('dress.cabbage-bed', ...beside(hub, d, o), 2.4, { keep: 1, turn: 'S' })) for (const [x, y] of [[-2.3, 3.4], [2.3, 3.4]]) { const [px, py] = beside(hub, d, o); put('dress.rail-fence', px + x, py + y * Math.sign(o), 0.5, { keep: 0, turn: 'S' }); }
     // whoever comes later comes from outside, by the ways there are
     let from = 0;
     for (let a = 0.4; a < 40 && from < 3; a += 2.1) { const p = ring(hub, a, hub.r - 8 - (Math.floor(a / 6.3) % 6) * 5); if (clear(...p, 1.4) && even(...p, 1.4)) mark(`${of}raid-from-${from++}`, ...p); }

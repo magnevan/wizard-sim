@@ -1,0 +1,160 @@
+/**
+ * How a village of a wide land lies on its ground: by what its people do all day, so that everything in it is there for somebody.
+ * The well stands on a green where the roads meet, with the inn beside it; plots lie shoulder to shoulder along the roads, a house at
+ * the front of each and its fenced yard behind; past the yards is one shared field in long strips with a lane of its own; a path goes
+ * down to the water if there is any; and the dead lie together at the edge. What there is no room for is told, not left out quietly.
+ * why: design/2026-12-28-every-place-has-a-reason
+ */
+import { dist } from './route.mjs';
+import { DEEP as YARD, YARDS } from './yards.mjs';
+
+/** u from one strip of field to the next, along its furrows and across them: a little less than its soil (setpiece.field-*), so that they lie as one field. */
+const STRIP = [14.9, 9.3];
+/** u from the green's middle to its edge, and between two plots. */
+const GREEN = 11, GAP = 1.6;
+const CROPS = ['setpiece.field-wheat', 'setpiece.field-greens', 'setpiece.field-beans'];
+
+/**
+ * `arms`: every road out of the village, as points from its middle outward. `at(x, y)`: is this open, level, dry ground? `wet(x, y)`: is there
+ * water? `shut(x, y, r)`: nothing else may stand here. Returns what was laid and `short`: what there was no room for.
+ */
+export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut, free, wet, roadNear, trackNear, trodden, fence, objects, at }) {
+  const c = [hub.x, hub.y], dealt = {}, got = { plots: 0, lanes: 0, yards: 0, strips: 0, water: false, graves: 0 }, short = [];
+  const along = (pts, i) => { const a = pts[Math.max(0, i - 3)], b = pts[Math.min(pts.length - 1, i + 3)], l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
+  /** A place from its middle: `s` u along `u`, `t` u across it. */
+  const from = ([x, y], [ux, uy], s, t) => [x + ux * s - uy * t, y + uy * s + ux * t];
+  /** Is a rectangle round [x, y], `a` and `b` u to its sides, all free ground? */
+  const open = (m, u, a, b, r = 1) => { for (let s = -a; ; s = Math.min(a, s + 2.4)) { for (let t = -b; ; t = Math.min(b, t + 2.4)) { if (!free(...from(m, u, s, t), r)) return false; if (t >= b) break; } if (s >= a) return true; } };
+  const fill = (m, u, a, b) => { for (let s = -a + 1; s < a + 1; s += 2.4) for (let t = -b + 1; t < b + 1; t += 2.4) shut(...from(m, u, Math.min(s, a - 0.6), Math.min(t, b - 0.6)), 1.5); };
+  const line = (a, b, step = 2) => { const n = Math.max(1, Math.ceil(dist(a, b) / step)); return Array.from({ length: n + 1 }, (_, q) => [a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n]); };
+  /** A way people have worn, a little crooked, kept free of anything else. */
+  const path = (a, b, w, what) => { const l = dist(a, b) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l, pts = line(a, b, 3).map(([x, y], q, all) => { const o = Math.sin((q / (all.length - 1)) * Math.PI * 2) * Math.min(1.2, l / 24); return [x + nx * o, y + ny * o]; }); trodden(pts, w, what); for (const p of pts) shut(...p, w / 2 + 0.6); };
+  /** The compass bearing of a direction: 0 is up the screen, 90 to the right. */
+  const bearing = ([x, y]) => (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360;
+
+  // ---- the way down to the water, first of all: it is why the village is here. From the green, past everything else
+  {
+    let best = null;
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 36) for (let d = 30; d < 104; d += 2) {
+      const p = [c[0] + Math.cos(a) * d, c[1] + Math.sin(a) * d];
+      if (!wet(...p)) continue;
+      const end = [c[0] + Math.cos(a) * (d - 3), c[1] + Math.sin(a) * (d - 3)], head = [c[0] + Math.cos(a) * GREEN * 0.7, c[1] + Math.sin(a) * GREEN * 0.7], way = line(head, end).slice(4);
+      // (not along a road, which goes there already)
+      if (way.every((q) => free(...q, 0.8)) && way.filter((q) => roadNear(...q) < 9).length < way.length * 0.4 && (!best || d < best.d)) best = { d, a, head, end };
+      break;
+    }
+    if (best) {
+      const { head, end, a } = best, u = [Math.cos(a), Math.sin(a)];
+      path(head, end, 2.2, 'the way down to the water'); got.water = true;
+      for (const [piece, s, t, r] of [['dress.old-boat', -4.6, 4.6, 2.2], ['dress.old-boat', -4.6, -4.6, 2.2]]) if (put(piece, ...from(end, u, s, t), r, { turn: bearing([-u[1], u[0]]), name: "a boat of the village's" })) break;
+      put('dress.wash-tub', ...from(end, u, -9, 2.8), 1.1, { turn: 'S', keep: 0, name: 'where they wash' });
+    }
+  }
+
+  // ---- a village with few roads has a lane or two of its own from the green, where there is most room, and people live along those
+  arms = [...arms];
+  while (arms.length < 3) {
+    let best = null;
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 24) {
+      const turn = Math.min(...arms.map((pts) => { const [x, y] = pts[Math.min(pts.length - 1, 12)], q = Math.atan2(y - c[1], x - c[0]) - a; return Math.abs(Math.atan2(Math.sin(q), Math.cos(q))); }));
+      if (turn < 1.05) continue;
+      const pts = [];
+      for (let d = 0; d < hub.r - 8; d += 2) { const b = a + 0.22 * Math.sin((d / hub.r) * Math.PI * 1.4), q = [c[0] + Math.cos(b) * d, c[1] + Math.sin(b) * d]; if (d > GREEN + 4 && !free(...q, 2)) break; pts.push(q); }
+      const score = pts.length + turn * 4;
+      if (pts.length > 15 && (!best || score > best.score)) best = { score, pts };
+    }
+    if (!best) break;
+    trodden(best.pts.filter((_, i) => i % 3 === 0), 3.4, "the village's own lane");
+    for (const [i, q] of best.pts.entries()) if (i > 3) shut(...q, 2.2);
+    arms.push(best.pts); got.lanes++;
+  }
+
+  // ---- the shared field, on the largest stretch of open ground behind the plots, its furrows along the road it belongs to
+  const roads = arms.flatMap((pts, n) => pts.map((p, i) => ({ p, n, i, u: along(pts, i) })));
+  // (behind a row of plots if it can be, however small; right by the road only where there is no such place)
+  field: for (const [long, wide, near] of [[3, 3], [3, 2], [2, 3], [2, 2], [3, 1], [3, 2, true], [2, 2, true], [2, 1, true]]) {
+    const a = (long * STRIP[0]) / 2, b = (wide * STRIP[1]) / 2;
+    let best = null;
+    for (const { p, u, i } of roads) if (i % 2 === 0) for (const side of [1, -1]) for (const off of near ? [16, 12, 8] : [26, 29, 32, 36, 40]) {
+      const m = from(p, u, 0, side * (off + b)), d = dist(m, c);
+      if (d > hub.r + 18 || roads.some((q) => { const x = q.p[0] - m[0], y = q.p[1] - m[1]; return Math.hypot(Math.max(0, Math.abs(x * u[0] + y * u[1]) - a), Math.max(0, Math.abs(-x * u[1] + y * u[0]) - b)) < off - 5; })) continue;
+      const score = Math.abs(d - 46) + off;
+      if (best && score >= best.score || !open(m, u, a + 1.6, b + 1.6)) continue;
+      best = { score, m, u, p, side, off };
+    }
+    if (!best) continue;
+    const { m, u, p, side } = best;
+    for (let t = 0; t < wide; t++) for (let s = 0; s < long; s++) {
+      const [x, y] = from(m, u, (s + 0.5) * STRIP[0] - a, (t + 0.5) * STRIP[1] - b);
+      objects.push({ id: `field-${hub.id}-${t}-${s}`, kind: 'setpiece', piece: CROPS[(hub.i ?? 0) % 2 ? (wide - 1 - t) % 3 : t % 3], at: at(x, y), turn: Math.round(bearing([-u[1], u[0]])) % 360, name: "a strip of the village's field" });
+      got.strips++;
+    }
+    fill(m, u, a, b);
+    // the lane to it, and a wall round the sides away from the lane, open at the corners
+    const gate = from(m, u, 0, -side * (b + 1));
+    path(p, gate, 2.6, 'the lane to the field');
+    const w = 2.2;
+    fence('field-wall', [from(m, u, -a - w, -side * b * 0.4), from(m, u, -a - w, side * (b + w)), from(m, u, -a * 0.2, side * (b + w))], "the wall of the village's field", 0.9, 'field');
+    fence('field-wall', [from(m, u, a * 0.2, side * (b + w)), from(m, u, a + w, side * (b + w)), from(m, u, a + w, -side * b * 0.4)], "the wall of the village's field", 0.9, 'field');
+    // the barn stands by its gate
+    barn: for (const s of [9, -9, 13, -13]) for (const t of [6.5, 9, 12]) if (put('house.barn', ...from(gate, u, s, -side * t), 6, { turn: bearing([-u[0] * Math.sign(s), -u[1] * Math.sign(s)]), look: builders, name: "the village's barn" })) { got.plots++; break barn; }
+    break field;
+  }
+  if (!got.strips) short.push('a field');
+
+  const slots = roads.map((q) => ({ ...q, d: dist(q.p, c) })).filter((q) => q.d > GREEN && q.d < hub.r - 4).sort((a, b) => a.d - b.d);
+  // ---- the graves, together at the edge, their wall open towards the road
+  grave: for (const want of [hub.r * 0.8, hub.r * 0.6, hub.r * 0.95]) for (const { p, u, d } of slots) for (const side of [1, -1]) {
+    if (Math.abs(d - want) > 6) continue;
+    const n = [-u[1] * side, u[0] * side], m = [p[0] + n[0] * 13, p[1] + n[1] * 13];
+    if (!open(m, u, 8.4, 6, 1)) continue;
+    const spot = (s, t) => from(m, u, s, t * side);
+    for (const [q, h] of ['round', 'cross', 'round', 'broken', 'cross', 'round', 'round'].entries()) { const [x, y] = spot(-5 + (q % 4) * 3.3, q < 4 ? 2.6 : -0.8); if (put(`dress.headstone-${h}`, x, y, 0.6, { turn: Math.round(bearing([-n[0], -n[1]]) + ((q * 37) % 11) - 5 + 360) % 360, keep: -9, level: 1, name: 'a headstone' })) got.graves++; }
+    put('setpiece.tree-oak', ...spot(5.6, 4), 1.4, { keep: -9, scale: 0.8 });
+    fence('grave-wall', [spot(-1.8, -6), spot(-8, -6), spot(-8, 6), spot(8, 6), spot(8, -6), spot(1.8, -6)], "the wall round the village's graves", 0.8, 'field');
+    path(p, spot(0, -4), 1.6, 'the way to the graves'); fill(m, u, 8, 6);
+    break grave;
+  }
+  if (!got.graves) short.push('graves');
+  // ---- plots: a house to the road with a yard behind it, the nearest to the green first
+  const yardAt = (house, f, hd) => [house[0] - f[0] * (hd + YARD / 2 + 0.4), house[1] - f[1] * (hd + YARD / 2 + 0.4)];
+  const back = (building, house, f, u, hw, hd, n) => {
+    const post = (s, t) => [house[0] + u[0] * s - f[0] * (hd + t), house[1] + u[1] * s - f[1] * (hd + t)], k = n % 2 ? 1 : -1;
+    // (a way in at one corner of the house)
+    fence('yard', [post(-k * hw, 0.6), post(-k * hw, YARD), post(k * hw, YARD), post(k * hw, 3.6)], "the fence of a yard", 1.1, 'rail');
+    // whose yard it is: each kind once before any comes again
+    const kindsOf = Object.keys(YARDS).filter((q) => YARDS[q].wide <= 2 * hw && (!YARDS[q].for || YARDS[q].for.includes(building))), fewest = Math.min(...kindsOf.map((q) => dealt[q] ?? 0)), yard = kindsOf.filter((q) => (dealt[q] ?? 0) === fewest)[Math.floor(rnd() * kindsOf.filter((q) => (dealt[q] ?? 0) === fewest).length)];
+    if (yard) {
+      dealt[yard] = (dealt[yard] ?? 0) + 1;
+      // (by hand, for they stand closer than things by a road do)
+      for (const [q, [piece, s, t, turn = 0, scale]] of YARDS[yard].things.entries()) objects.push({ id: `yard-${hub.id}-${n}-${q}`, kind: 'vignette', piece, at: at(...post(k * s, t)), turn: Math.round(bearing(f) + k * turn + 360) % 360, ...(scale ? { scale } : {}), name: `in a yard (${yard})` });
+      for (const [w, ...pts] of YARDS[yard].worn) trodden(pts.map(([s, t]) => post(k * s, t)), w, 'worn ground in a yard');
+    }
+    trodden([post(k * hw * 0.86, 0), post(k * hw * 0.8, 2.6), post(0, 3.6)], 1.5, 'worn ground in a yard');
+    fill(yardAt(house, f, hd), u, hw, YARD / 2);
+  };
+  /** Stands one house at the first place with room for it: with its yard if there is any, else (`bare`) without. */
+  const plot = (building, bare) => {
+    const [hw, hd] = halfOf(building);
+    for (const { p, u, d } of slots) for (const side of [1, -1]) {
+      // (the inn is on the green; a smithy keeps to the edge, for its fire)
+      if (building === 'smithy' ? d < hub.r * 0.45 : building === 'inn' && d > GREEN + 14) continue;
+      const n = [-u[1] * side, u[0] * side], f = [-n[0], -n[1]];
+      // (south of the road a house stands further off: a roof hides as much ground behind it as it is high)
+      const set = 4.6 + hd + Math.max(0, 5 * n[1]), house = [p[0] + n[0] * set, p[1] + n[1] * set], yard = open(yardAt(house, f, hd), u, hw, YARD / 2, 0.6);
+      if ((!yard && !bare) || dist(house, c) < GREEN + hd || !open(house, u, hw + GAP / 2, hd, 0.8) || !put(`house.${building}`, ...house, hd, { turn: bearing(f), look: builders, name: building === 'inn' ? "the village's inn" : building === 'smithy' ? "the village's smithy" : 'a village house' })) continue;
+      trodden([[house[0] + f[0] * hd, house[1] + f[1] * hd], p], 1.7, 'the way to a door');
+      if (yard) { back(building, house, f, u, hw + 0.4, hd, got.plots); got.yards++; }
+      // (nothing else stands across its front)
+      for (let q = hd + 1; q < set - 3; q += 2) shut(house[0] + f[0] * q, house[1] + f[1] * q, 1.4);
+      got.plots++;
+      return true;
+    }
+    return false;
+  };
+  const left = kinds.filter((k) => !plot(k, false));
+  for (const k of left) if (got.plots < 8) plot(k, true);
+  if (got.plots < 6) short.push(`houses (${got.plots})`);
+
+  return { ...got, short };
+}

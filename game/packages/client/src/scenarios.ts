@@ -13,10 +13,10 @@
  * This will be redesigned closer to a beta (a campaign map, not a list); for now it is how you move
  * between the sandbox and the chapters.
  */
-import { SCENARIOS, KINDS, OFFERED, isLand, rolls, scenarioNamed, type Scenario } from './scenario-list';
+import { SCENARIOS, GROUPS, OFFERED, isLand, rolls, scenarioNamed, type Scenario } from './scenario-list';
 import { MAX_SEATS, ROOM_DIMS, cheatsOf, createWorld, joinSeat, modeOf, type Checkpoint, type PartyState, type Room, type World } from '@wizard-sim/sim';
 
-export { SCENARIOS, KINDS, OFFERED, type Scenario };
+export { SCENARIOS, GROUPS, OFFERED, type Scenario };
 
 /** Where the game starts when the URL names nothing (or something it doesn't offer). */
 const DEFAULT_ID = 'opening';

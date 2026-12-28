@@ -5,7 +5,7 @@
  * Esc clears the queue if it holds runes, and otherwise opens the menu; Esc in the menu closes it
  * (menu-nav.ts escAction). Start (Options) on any gamepad opens and closes it too. In the menu:
  * arrows or WASD, Enter or Space, Backspace back; the mouse hovers and clicks; a pad moves with the
- * D-pad or left stick, A selects, B goes back. A section too tall for the panel scrolls: the wheel, or
+ * D-pad or left stick, A selects, B goes back. A scenario's checkpoints are folded away: right, or its + button, lists them. A section too tall for the panel scrolls: the wheel, or
  * moving the selection (up and down past the first or last item scrolls on).
  *
  * Offline the menu pauses the sim (main3d.ts asks `pausing`). Online the match keeps running and the
@@ -14,7 +14,7 @@
  * The Multiplayer section drives the same lobby as the Co-op panel (net/netplay.ts), through its
  * lobbyView() and its host / join / start / leave calls; nothing about the netcode lives here.
  */
-import { KINDS, OFFERED, checkpointsOf, isPlayable, scenarioById, type Scenario } from './scenarios';
+import { GROUPS, checkpointsOf, isPlayable, scenarioById, type Scenario } from './scenarios';
 import { loadSave } from './saves';
 import type { PartyState } from '@wizard-sim/sim';
 import { escAction, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavKey, type NavState } from './menu-nav';
@@ -111,6 +111,8 @@ interface Item extends NavItem {
   blurb?: string;
   act?: () => void;
   adjust?: (by: -1 | 1) => void;
+  /** Its button for the parts under it (right, left, or a click), drawn at the right edge. */
+  fold?: { label: string; act: () => void };
   /** The room-code field: letters typed go into it. */
   field?: boolean;
 }
@@ -138,9 +140,11 @@ export class EscMenu {
   private copiedAt = -Infinity;
   private pads: (PadState | null)[] = [null, null, null, null];
   /** Hit boxes from the last draw, in art pixels. */
-  private hits: { x: number; y: number; w: number; h: number; tab?: number; item?: number }[] = [];
+  private hits: { x: number; y: number; w: number; h: number; tab?: number; item?: number; fold?: boolean }[] = [];
   private panel = { x: 0, y: 0, w: 0, h: 0 };
   private items: Item[] = [];
+  /** The scenarios whose checkpoints are listed (they start folded away). */
+  private unfolded = new Set<string>();
   /** The paused screen for swapping runes between keys (rebind-screen.ts), opened from Controls. */
   private rebind: RebindScreen;
 
@@ -252,7 +256,8 @@ export class EscMenu {
     else if (r.kind === 'tab') { if (SECTIONS[this.nav.section] === 'Resume') this.hide(); }
     else if (r.kind === 'activate') this.items[r.item]?.act?.();
     else if (r.kind === 'adjust') this.items[r.item]?.adjust?.(r.by);
-    if (r.kind !== 'close') this.host.uiSound?.(r.kind === 'activate' ? 'select' : r.kind === 'adjust' ? 'adjust' : 'move');
+    else if (r.kind === 'fold') this.items[r.item]?.fold?.act();
+    if (r.kind !== 'close') this.host.uiSound?.(r.kind === 'activate' ? 'select' : r.kind === 'adjust' || r.kind === 'fold' ? 'adjust' : 'move');
     this.dirty = true;
   }
 
@@ -273,7 +278,7 @@ export class EscMenu {
       const it = this.items[hit.item];
       if (!it?.enabled) return;
       if (this.nav.focus !== 'items' || this.nav.item !== hit.item) { this.nav.focus = 'items'; this.nav.item = hit.item; this.dirty = true; }
-      if (click) { if (it.adjust) it.adjust(e.button === 2 ? -1 : 1); else it.act?.(); this.dirty = true; }
+      if (click) { if (hit.fold) it.fold?.act(); else if (it.adjust) it.adjust(e.button === 2 ? -1 : 1); else it.act?.(); this.dirty = true; }
     }
   }
 
@@ -324,25 +329,25 @@ export class EscMenu {
           },
         });
       }
-      for (const { kind, title } of KINDS) {
-        const group = OFFERED.filter((s) => s.kind === kind);
-        if (!group.length) continue;
+      for (const { title, scenarios } of GROUPS) {
         out.push({ text: title.toUpperCase(), col: COL.gold });
-        for (const s of group) {
+        for (const s of scenarios) {
           const ready = isPlayable(s), current = ready && s.id === here.id;
+          // the chapter jump: start a chapter part-way (its first checkpoint is its beginning, the scenario's own row)
+          const parts = checkpointsOf(s).slice(1), open = this.unfolded.has(s.id);
           out.push({
             item: {
               label: s.name + (s.key && ready ? `  (${s.key})` : ''), blurb: s.blurb, enabled: ready && !blocked,
               tag: !ready ? 'COMING SOON' : current ? 'HERE - RESTART' : blocked ? 'HOST ONLY' : '',
               tagCol: !ready ? COL.off : current ? COL.good : COL.dim,
               act: () => { this.host.switchScenario(s); this.hide(); },
+              ...(parts.length ? { unfolded: open, fold: { label: `${open ? '-' : '+'} ${parts.length} starts`, act: () => { if (open) this.unfolded.delete(s.id); else this.unfolded.add(s.id); } } } : {}),
             },
           });
-          // the chapter jump: start a chapter part-way (its first checkpoint is its beginning, the entry above)
-          for (const c of checkpointsOf(s).slice(1)) {
+          for (const c of open ? parts : []) {
             out.push({
               item: {
-                label: `   > ${c.name}`, blurb: `Start ${s.name} here.`, enabled: ready && !blocked, tag: blocked ? 'HOST ONLY' : '', tagCol: COL.dim,
+                label: `   > ${c.name}`, enabled: ready && !blocked, tag: blocked ? 'HOST ONLY' : '', tagCol: COL.dim,
                 act: () => { this.host.switchScenario(s, c.id); this.hide(); },
               },
             });
@@ -493,10 +498,13 @@ export class EscMenu {
         let label = clean(it.label);
         if (it.field && caret) label = label.replace(/_/, '#');
         X.text(c, label, cx0 + 3, y + 3, !it.enabled ? COL.off : focus ? COL.bright : COL.text);
-        if (it.tag) { const tg = clean(it.tag); X.text(c, tg, cx0 + cw - (tg.length * 4 - 1) - 1, y + 3, it.tagCol ?? COL.dim); }
+        const foldW = it.fold ? clean(it.fold.label).length * 4 + 5 : 0, foldX = cx0 + cw + 1 - foldW;
+        if (it.fold) { X.rect(c, foldX, y + 1, foldW, 9, COL.line); X.text(c, clean(it.fold.label), foldX + 3, y + 3, it.enabled ? COL.gold : COL.off); }
+        if (it.tag) { const tg = clean(it.tag); X.text(c, tg, cx0 + cw - (tg.length * 4 - 1) - 1 - (foldW && foldW + 4), y + 3, it.tagCol ?? COL.dim); }
         blurb.forEach((line, j) => X.text(c, line, cx0 + 7, y + 11 + j * 7, it.enabled ? COL.sub : COL.off));
         // only the part in view can be pointed at
         const hy = Math.max(y, cy0 - 2), hh = Math.min(y + h, cyMax) - hy;
+        if (it.fold && hh >= 4) this.hits.push({ x: foldX - 2, y: hy, w: foldW + 4, h: Math.min(hh, y + 12 - hy), item: idx, fold: true }); // (before its row: the first hit counts)
         if (hh >= 4) this.hits.push({ x: cx0 - 2, y: hy, w: cw + 4, h: hh, item: idx });
         end = y + h;
         y += h + 3;
@@ -520,7 +528,7 @@ export class EscMenu {
 
     // the footer: how to move
     X.rect(c, px0, py0 + ph - 12, pw, 1, COL.line);
-    const hint = W < 330 ? 'ARROWS MOVE - ENTER SELECT - ESC CLOSE' : 'ARROWS / WASD MOVE - ENTER SELECT - BACKSPACE BACK - ESC CLOSE - PAD: D-PAD, A, B, START';
+    const hint = W < 330 ? 'ARROWS MOVE - ENTER SELECT - ESC CLOSE' : section === 'Scenarios' ? 'ARROWS / WASD MOVE - ENTER SELECT - RIGHT / LEFT: SHOW / HIDE STARTS - ESC CLOSE' : 'ARROWS / WASD MOVE - ENTER SELECT - BACKSPACE BACK - ESC CLOSE - PAD: D-PAD, A, B, START';
     X.text(c, clean(hint), px0 + 6, py0 + ph - 8, COL.dim);
   }
 

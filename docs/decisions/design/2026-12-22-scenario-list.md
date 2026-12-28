@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: [design/2026-12-28-a-shorter-scenario-list]
 date: 2026-12-22
 topic: Process and repo
 ---

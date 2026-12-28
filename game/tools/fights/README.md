@@ -1,0 +1,10 @@
+# Fight storyboards
+
+A fight as a row of simple drawings, one from each spell to the next, with a timeline and totals. For comparing two fights: a player's and the scripted wizard's, or the same enemies standing differently. The current page: https://claude.ai/artifact/Jar6dg6buTcAFSFH6HdfFE.
+
+1. **Film.** `film.ts` watches a world and writes who was where ten times a second, every spell and every loss of health.
+   - A player's fight from an F9 report, and scripted wizards from the same moment: `node tools/fights/film-report.mjs <report.json.gz> <lands folder> <leg> <from s> <to s> <out folder> bursts`, in a checkout of the report's build with this folder and `tools/packs/` copied in. It prints how many hashes matched; with one wrong, the fight isn't what the player saw.
+   - Bench fights: `PART=film npx vitest run --config vitest.probe.config.ts tools/packs/places.probe.ts` writes six to `shots/tmp/`.
+2. **Draw.** `node tools/fights/board.mjs <groups.json> <out.html>` puts them on one page, two by two. The groups file and films behind the current page are in the project's shared folder, `fight-storyboards/`.
+
+A frame ends where the next spell begins, so it shows what its spell led to. Red and its thickness are the harm done to the wizard in that frame. A scripted wizard can't fall: its health is put back, and the timeline marks where it would have died.

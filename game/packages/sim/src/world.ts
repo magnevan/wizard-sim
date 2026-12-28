@@ -448,6 +448,7 @@ export interface Walls {
 }
 
 /** Shield + Force: a front that sweeps forward and hits each body once. */
+export const FRONT_KIND = { ordinary: 1, crescent: 2 } as const;
 export interface Waves {
   alive: Uint8Array;
   x: Float64Array; y: Float64Array; dx: Float64Array; dy: Float64Array;
@@ -1240,6 +1241,9 @@ export const hopSafe = (w: World, i: number): boolean => i < MAX_SEATS && w.seat
 export const alive = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none && !isApart(w, i);
 /** Is body slot i in use at all: what bodies bump into and a blade meets. */
 export const inWay = (w: World, i: number): boolean => w.bodies.kind[i] !== KIND.none;
+
+export const trialSword = (w: World, i: number): boolean =>
+  !!w.mode.swordTrial && w.seats.weapon[i] === EL.fire && w.seats.weaponUses[i] > 0;
 
 /** Does seat i shape its spells: it holds the plain blade conjured with spell shaping unlocked (Mode.shaping)? */
 export const shapes = (w: World, i: number): boolean => w.seats.wand[i] === 1 && w.seats.weapon[i] === EL.sigil && w.seats.weaponUses[i] > 0;

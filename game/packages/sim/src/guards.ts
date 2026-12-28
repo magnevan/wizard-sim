@@ -45,7 +45,7 @@ import { addChill, addKnock, applyHit, ignite, thawsSoon } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { siphonTarget } from './held';
 import { isRockHit, payloadDamage, wallAt, wardResist } from './walls';
-import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, PF, ZONE, alive, hopSafe, inWay, mendable, type World } from './world';
+import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, PF, ZONE, alive, hopSafe, inWay, mendable, trialSword, type World } from './world';
 
 /** Resistance columns. */
 export const RES = { physical: 0, fire: 1, cold: 2, lightning: 3, arcane: 4 } as const;
@@ -252,7 +252,7 @@ export const blocking = (w: World, i: number): boolean => guardOf(w, i) !== 0 &&
  */
 export function walkMult(w: World, i: number): number {
   const s = w.seats;
-  let k = s.weapon[i] && s.weaponUses[i] > 0 ? ARMS.carryWalk : 1;
+  let k = !trialSword(w, i) && s.weapon[i] && s.weaponUses[i] > 0 ? ARMS.carryWalk : 1;
   if (s.specT[i] > 0) k *= s.weapon[i] === EL.arcane && siphonTarget(w, i) < 0 ? 0 : ARMS.auraWalk; // Siphon on nothing roots you, on a target slows you; Mend slows you
   const g = guardOf(w, i);
   if (!g) return k;

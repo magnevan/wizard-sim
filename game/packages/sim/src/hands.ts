@@ -23,8 +23,9 @@
  */
 import { ARMS, KNOCK_DECAY, RHYTHM, SIPHON, STATUS, STRUCT, T } from './config';
 import { EL, N_EL, blowKey, weaponKey } from './elements';
-import { blowOf, heldBlow } from './blows';
-import { hit, hitOpts, weaponPayload } from './payload';
+import type { SpellSpec } from './compile';
+import { blowOf, heldBlow, weaponBlow } from './blows';
+import { hit, hitOpts, spellPayload, weaponPayload } from './payload';
 import { jumpTarget, zap } from './effects';
 import { spawnMissile } from './missiles';
 import { spawnZone } from './zones';
@@ -36,7 +37,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { passesTear } from './enemy-magic';
 import { clipRay } from './walls';
 import { siphon, siphonTarget } from './held';
-import { DT, KIND, MAX_SEATS, PF, ZONE, alive, loseWeapon, mendable, regenRate, runeMax, type World } from './world';
+import { DT, KIND, MAX_SEATS, PF, ZONE, alive, loseWeapon, mendable, regenRate, runeMax, FRONT_KIND, trialSword, type World } from './world';
 
 /** Ticks a press may last and still be a tap (Strike rather than Heavy). */
 export const TAP = T(0.25);
@@ -46,6 +47,7 @@ const held = (w: World, i: number): number => (w.seats.weapon[i] && w.seats.weap
 
 function spend(w: World, i: number, uses: number): void {
   const s = w.seats;
+  if (trialSword(w, i)) return;
   s.weaponUses[i] -= uses;
   if (s.weaponUses[i] <= 0) loseWeapon(w, i);
 }
@@ -64,6 +66,25 @@ function blow(w: World, i: number, face: number, move: string, o: { half?: numbe
 
 /** Does a blow of seat i's weapon that meets nobody cost it nothing? The plain blade's: it is what you learn to hit with. why: design/2026-12-22-a-miss-shows */
 const freeMiss = (w: World, i: number): boolean => held(w, i) === EL.sigil;
+
+/** Flame sword trial. Only a paid Heavy sends the crescent away from the wizard. */
+export function swordBlow(w: World, i: number, face: number, charge: number | null, spell: SpellSpec | null): void {
+  const blade = blowOf('fire'), heavy = charge !== null;
+  if (spell && heavy) {
+    const range = ARMS.fireRange + 2 * charge + Math.sqrt(spell.power) - 1;
+    spawnFront(w, i, spell.counts, face, ARMS.fireHalf, 1.3 + charge, range, FRONT_KIND.crescent);
+    move(w, i, 'firewave', EL.fire, w.bodies.x[i] + cosTurns(face) * range, w.bodies.y[i] + sinTurns(face) * range);
+    return;
+  }
+  weaponBlow(w, i, face, {
+    move: 'strike', look: EL.fire, heavy, dmg: 7, knock: heavy ? 9 : 4,
+    half: heavy ? 0.22 : blade.half, swing: ARMS.swingHalf.fire,
+    reach: blade.reach * (heavy ? ARMS.heavyReach : 1) + (spell ? Math.sqrt(spell.power) : 0),
+    scale: heavy ? 1.4 + charge : 1,
+    p: spell ? spellPayload(spell) : weaponPayload(w.seats.weaponEls, i),
+    interrupt: true,
+  });
+}
 
 export function strike(w: World, i: number, face: number): void {
   if (held(w, i) === EL.arcane) { bolt(w, i, face, ARMS.boltScale, false); move(w, i, 'bolt', EL.arcane); spend(w, i, 1); return; } // the wand: a light bolt (the move plays its cast: #7)
@@ -333,6 +354,7 @@ export function retreat(w: World, i: number, face: number): void {
  */
 export function strikeRecovery(w: World, i: number): number {
   const el = held(w, i), t = ARMS.strikeRecovery as Record<string, number>;
+  if (trialSword(w, i)) return 0.62;
   return t[el ? blowKey(el) : 'staff'] ?? RHYTHM.recovery;
 }
 

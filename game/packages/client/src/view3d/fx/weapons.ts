@@ -2,6 +2,7 @@ import { Color, SkinnedMesh, Vector3 } from 'three';
 import { simX, simY } from '../scene-map';
 import {
   ARMS,
+  FRONT_KIND,
   CELL,
   SURF,
   SURFACE,
@@ -955,6 +956,7 @@ function swing(b: WeaponSurface, r: Trace, g: number, k: number, t: number, sock
   otherSwing(b, r, k, t, point, arc, socket);
 }
 function frontElement(w: World, j: number) {
+  if (w.waves.alive[j] === FRONT_KIND.crescent) return EL.fire;
   const range = w.waves.range[j];
   return range === ARMS.quakeRange ? EL.earth : range === ARMS.tideRange ? EL.water : EL.fire;
 }

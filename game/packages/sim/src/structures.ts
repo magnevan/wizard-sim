@@ -36,7 +36,7 @@ import { dropWard, holdsMagic } from './held';
 import { auraHolder, auraReach, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
 import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
 import { conjureGuard, wardPoints } from './guards';
-import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, type World } from './world';
+import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, FRONT_KIND, trialSword, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -125,11 +125,11 @@ function drawnWall(w: World, src: number, spec: SpellSpec, x1: number, y1: numbe
 }
 
 /** A front sweeping forward from `src` (a Shield wave, or a weapon's wave: the trident slash, the fire wave, the fissure). */
-export function spawnFront(w: World, src: number, els: Uint8Array, face: number, half: number, scale: number, range: number): void {
+export function spawnFront(w: World, src: number, els: Uint8Array, face: number, half: number, scale: number, range: number, kind: number = FRONT_KIND.ordinary): void {
   const v = w.waves, b = w.bodies;
   for (let k = 0; k < MAX_WAVES; k++) {
     if (v.alive[k]) continue;
-    v.alive[k] = 1; v.owner[k] = src; v.dx[k] = cosTurns(face); v.dy[k] = sinTurns(face);
+    v.alive[k] = kind; v.owner[k] = src; v.dx[k] = cosTurns(face); v.dy[k] = sinTurns(face);
     v.x[k] = b.x[src] + v.dx[k] * 0.8; v.y[k] = b.y[src] + v.dy[k] * 0.8;
     v.half[k] = half; v.travelled[k] = 0; v.scale[k] = scale; v.range[k] = range;
     v.els.set(els.subarray(0, N_EL), k * N_EL);
@@ -272,6 +272,7 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
       // Ice conjures the Ice bow (hands.ts); Sigil alone the plain blade, which shapes your spells once the technique is unlocked
       s.wand[src] = spec.sub === EL.sigil && w.mode.shaping ? 1 : 0; s.weapon[src] = spec.sub; s.wandBorn[src] = w.clock[0];
       s.weaponEls.set(restCounts(spec), src * N_EL); s.weaponUses[src] = STRUCT.weaponUses;
+      if (trialSword(w, src)) s.weaponEls[src * N_EL + EL.fire - 1] = 1;
       break;
     }
     case 'aura':
@@ -308,7 +309,7 @@ export function needsBinding(w: World, seat: number, spec: SpellSpec, on = seat)
     case 'glyph': case 'lineglyph': return true;
     case 'orbitals': for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] === DEVICE.orbital && dv.owner[k] === seat) return false; return true;
     case 'motes': return s.motes[seat] <= 0;
-    case 'weapon': return !s.weapon[seat] && !s.wand[seat];
+    case 'weapon': return w.mode.swordTrial && spec.sub === EL.fire ? false : trialSword(w, seat) || (!s.weapon[seat] && !s.wand[seat]);
     case 'ring': case 'arcwall': case 'drawnwall': return spec.wall === WALL.rock || spec.wall === WALL.ice; // a wall of stuff holds one while it stands
     case 'ward': return !!spec.counts[EL.earth - 1] && s.ward[wardFrom(w, on, seat)] !== WARD.stone; // stone armour
     case 'guard': return !s.guard[seat]; // a new guard replaces the one held
@@ -322,7 +323,7 @@ export function weaponSwing(w: World, src: number, face: number): boolean {
   const s = w.seats;
   if (!s.weapon[src] || s.weaponUses[src] <= 0) return false;
   heldBlow(w, src, face, 'strike');
-  if (--s.weaponUses[src] <= 0) loseWeapon(w, src);
+  if (!trialSword(w, src) && --s.weaponUses[src] <= 0) loseWeapon(w, src);
   return true;
 }
 
@@ -630,7 +631,9 @@ export function tickStructures(w: World): void {
       const along = rx * v.dx[k] + ry * v.dy[k], side = -rx * v.dy[k] + ry * v.dx[k];
       if (Math.abs(along) > 0.5 + b.r[i] || Math.abs(side) > v.half[k] + b.r[i]) continue;
       v.hit[k * MAX_BODIES + i] = 1;
-      const p = stored(v.els, k, PF.arm | (life ? PF.heal : 0), water ? 1 : 0, earth ? EL.earth : water ? EL.water : EL.shield);
+      const crescent = v.alive[k] === FRONT_KIND.crescent;
+      const p = crescent ? stored(v.els, k, PF.spell, 0, EL.fire)
+        : stored(v.els, k, PF.arm | (life ? PF.heal : 0), water ? 1 : 0, earth ? EL.earth : water ? EL.water : EL.shield);
       setHitKind(HIT_KIND.wave);
       hit(w, i, p, hitOpts(p, v.owner[k], v.scale[k], v.dx[k], v.dy[k]));
       if (onlyShield || water) addKnock(w, i, v.dx[k], v.dy[k], onlyShield ? STRUCT.shove : 4);
@@ -865,7 +868,7 @@ export function bindingsHeld(w: World, seat: number): Held[] {
   }
   for (let j = 0; j < MAX_SEATS; j++) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push({ kind: BIND.aura, at: k });
   if (s.motes[seat] > 0) out.push({ kind: BIND.motes, at: seat });
-  if (s.weapon[seat]) out.push({ kind: BIND.weapon, at: seat });
+  if (s.weapon[seat] && !trialSword(w, seat)) out.push({ kind: BIND.weapon, at: seat });
   else if (s.wand[seat]) out.push({ kind: BIND.wand, at: seat });
   for (let j = 0; j < MAX_SEATS; j++) for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) out.push({ kind: BIND.stone, at: k });
   if (s.guard[seat]) out.push({ kind: BIND.guard, at: seat });

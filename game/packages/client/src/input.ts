@@ -31,6 +31,7 @@ export class KeyboardMouse {
   /** Esc went down since the last sample: a tap shorter than a tick still clears the queue. */
   private tapClear = false;
   private walking = false;
+  private backing = false;
   /** Mouse buttons down that started on the game (PointerEvent.buttons bits: 1 LMB, 2 RMB). */
   private mouse = 0;
   /** Runes were queued as of the last sample. */
@@ -55,6 +56,7 @@ export class KeyboardMouse {
 
   constructor(target: HTMLElement, private camera: ViewCamera) {
     addEventListener('keydown', (e) => {
+      if (e.code === 'AltLeft') this.backing = true;
       if (e.repeat) return;
       // the rune on this key (rune-keys.ts: the player may have swapped them)
       const el = /^Key[A-Z]$/.test(e.code) ? runeKeys.elementAt(e.code.slice(3)) : undefined;
@@ -65,6 +67,7 @@ export class KeyboardMouse {
       if (e.code === 'KeyC') this.hudClicks.push([CAMP_PRESS, -1]);
     });
     addEventListener('keyup', (e) => {
+      if (e.code === 'AltLeft') this.backing = false;
       if (e.code === 'Escape') this.held &= ~BTN.clear;
       if (e.code === 'Space') this.held &= ~BTN.self;
       if (e.code === 'KeyX') this.held &= ~BTN.use;
@@ -77,11 +80,11 @@ export class KeyboardMouse {
     addEventListener('pointermove', (e) => { if (this.mouse) this.sync(e); });
     addEventListener('pointerup', (e) => this.sync(e));
     // (a cord half drawn is let go of, not set)
-    addEventListener('blur', () => { if (this.placing && this.mouse) this.tapClear = true; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; });
+    addEventListener('blur', () => { this.backing = false; if (this.placing && this.mouse) this.tapClear = true; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; });
   }
 
   /** Let go of everything (the menu opened over the game): no button stays held, no walk, no queued press. */
-  release(): void { this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.hudClicks.length = 0; this.tapClear = false; this.tapUse = false; }
+  release(): void { this.backing = false; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.hudClicks.length = 0; this.tapClear = false; this.tapUse = false; }
 
   /** A ward, a buff, a Binding or a merchant's ware on the HUD was clicked: it goes out with the next tick, ahead of any runes pressed. */
   clickHud(kind: number, n: number): void { this.hudClicks.push([kind, n]); }
@@ -122,14 +125,15 @@ export class KeyboardMouse {
     const p = this.camera.screenToWorld(this.sx, this.sy, liftAtWorld(w.def, w.bodies.x[seat], w.bodies.y[seat]));
     const dx = p.x - w.bodies.x[seat], dy = p.y - w.bodies.y[seat];
     const len = Math.hypot(dx, dy);
-    const walk = this.walking && len > 0.3, aim = this.aimPoint(w, seat, p);
+    const stride = w.mode.swordTrial && this.backing ? -102 : this.walking ? 127 : 0;
+    const walk = stride && len > 0.3, aim = this.aimPoint(w, seat, p);
     const click = this.hudClicks.shift();
     const input = quantize({
       buttons: this.held | (this.tapClear ? BTN.clear : 0) | (this.tapUse ? BTN.use : 0),
       press0: click ? click[0] : this.presses.shift() ?? 0,
       press1: click ? click[1] + 1 : this.presses.shift() ?? 0,
-      moveX: walk ? (dx / len) * 127 : 0,
-      moveY: walk ? (dy / len) * 127 : 0,
+      moveX: walk ? (dx / len) * stride : 0,
+      moveY: walk ? (dy / len) * stride : 0,
       aimX: (aim.x - w.bodies.x[seat]) / AIM_UNIT,
       aimY: (aim.y - w.bodies.y[seat]) / AIM_UNIT,
     });

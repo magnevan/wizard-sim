@@ -18,7 +18,7 @@
 import { DOWN_LEAD } from './view3d/walk-look';
 import { TEAMS } from './art/px';
 import {
-  BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  TAP, queueOf, swordMatches, trialSword, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
   NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, onwardSays,
 } from '@wizard-sim/sim';
@@ -478,16 +478,31 @@ async function boot(): Promise<void> {
 
   /** The effects take note of a step. A mistake in one must not end the frame loop, nor leave a match between two steps. */
   function shownStep(w: World, again = false): void { try { if (again) view.replayStep(w); else view.afterStep(w); } catch (err) { failed('effects', err); } }
+  const swordHint = optOn('sword') ? document.body.appendChild(document.createElement('div')) : null;
+  if (swordHint) swordHint.style.cssText = 'position:fixed;top:8%;left:50%;transform:translateX(-50%);color:#ffe0a6;background:#20150de0;border-radius:6px;padding:6px 12px;font:14px system-ui;pointer-events:none';
   const runStep = () => {
     prof.begin('input');
     const inputs = inputsFor().map(plainInput); // what a replay of the log will run
     recorder.record(inputs);
     grantRunes();
+    if (swordHint && !world.mode.swordTrial) {
+      const mode = world.mode;
+      world.mode = { ...mode, swordTrial: true };
+      if (mode === runesMode) runesMode = world.mode;
+    }
     prof.end();
     if (benchRec) { prof.begin('recording'); benchRec.beforeStep(world, inputs); prof.end(); }
     view.beforeStep(world);
     log?.beforeStep(inputs, tools.edited);
     prof.begin('step'); step(world, inputs); prof.end();
+    if (swordHint) {
+      const q = queueOf(world, 0), hold = world.seats.handT[0];
+      const hint = !trialSword(world, 0) ? 'Flame sword trial · D + F then Shift + RMB'
+        : hold && world.seats.castLen[0] ? (hold > TAP ? 'Release · Crescent' : 'Release · Empowered Strike')
+        : !q.length ? 'RMB · Strike / Heavy    ·    F to empower    ·    Alt to backpedal'
+        : swordMatches(q) ? 'RMB · Empowered Strike / Crescent' : 'RMB · Force';
+      if (swordHint.textContent !== hint) swordHint.textContent = hint;
+    }
     log?.afterStep(tools.edited);
     log?.shown();
     gm?.step();

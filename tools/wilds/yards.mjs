@@ -5,6 +5,7 @@
  * A yard's own coordinates are in u from the middle of the house's back wall: [s along the wall, t away from it]. The way in is by the
  * house's corner where s is above 0. Half the yards are laid mirrored (s and turns change sign).
  *   `size`: how big a yard they have, from 0 (5 u deep, no wider than the house) to 1 (13 u deep, 4 u wider on both sides), [least, most].
+ *   `not`: the lands (lands.mjs `builders`) that have no such household.
  *   `groups`: things that belong together, the most telling first. The first is always there, or the house gets another household; of the
  *     others, each is laid whole if there is room for it, else left out. `things`: [piece, s, t, turn = 0, scale = 1], turns clockwise in
  *     degrees; `worn`: ground trodden bare, [width in u, ...points [s, t]]. Both are measured from what the group is `by`:
@@ -18,18 +19,35 @@ import { readFileSync } from 'node:fs';
 const SIZES = JSON.parse(readFileSync(new URL('../kit/kit.json', import.meta.url), 'utf8')).pieces;
 
 export const YARDS = {
+  // the plain households
   greens: { size: [0.4, 1], groups: [
-    { by: 'back', things: [['dress.cabbage-bed', 0, 2.8]] }, { by: 'far', things: [['dress.cabbage-bed', 3.2, 2.8]] }, { by: 'near', things: [['dress.cabbage-bed', 3.2, 2.8]] }, { by: 'house', things: [['dress.herb-pots', -2.4, 1.1, 180]] }] },
+    { by: 'back', things: [['dress.woven-bed', 0, 2]] }, { by: 'far', things: [['dress.cabbage-bed', 3.2, 2.8]] }, { by: 'near', things: [['dress.bean-poles', 2.4, 1.9]] }, { by: 'house', things: [['dress.herb-pots', -2.4, 1.1, 180]] }] },
   widow: { size: [0, 0.35], groups: [
-    { by: 'far', things: [['dress.cabbage-bed', 3, 2.6]] }, { by: 'house', things: [['dress.herb-pots', -2, 1, 180]] }] },
+    { by: 'far', things: [['dress.fallen-bed', 2.2, 1.9, 6]] }, { by: 'house', things: [['dress.leaning-bench', -2, 1, 180]] }, { by: 'near', things: [['dress.old-plough', 2.4, 2.1, -20]] }, { by: 'side', things: [['dress.bean-poles', 0.4, 1.8, 90]] }] },
+  orchard: { size: [0.3, 0.9], not: ['mountain-pass'], groups: [
+    { by: 'far', things: [['dress.apple-tree', 3, 2.6]] }, { by: 'house', things: [['dress.leaning-bench', -2, 1, 180], ['dress.herb-pots', -4.3, 1.2, 180]] }, { by: 'near', things: [['dress.fallen-bed', 2.4, 1.9]] }] },
   washing: { size: [0.1, 0.7], groups: [
-    { by: 'back', things: [['dress.washing-line', 0, 1.5]], worn: [[2.2, [-1.4, 2.6], [1.4, 2.6]]] }, { by: 'house', things: [['dress.wash-tub', -2.4, 1.5]] }, { by: 'near', things: [['dress.baskets', 1.6, 1.5]] }, { by: 'side', things: [['dress.cabbage-bed', 0, 2.8]] }] },
-  wood: { size: [0.35, 1], groups: [
-    { by: 'back', things: [['dress.firewood', -1.4, 1.7, 8], ['dress.chopping-block', 1.6, 2.6]], worn: [[3, [0, 3.2], [2, 3.2]]] }, { by: 'far', things: [['dress.firewood', 1.9, 1.7, 190]] }, { by: 'side', things: [['dress.sawhorse', 0, 1.8, 90]] }, { by: 'near', things: [['dress.cabbage-bed', 3.2, 2.8]] }] },
-  bees: { size: [0.3, 0.9], groups: [
-    { by: 'far', things: [['dress.straw-hives', 2, 1.4]] }, { by: 'back', things: [['dress.straw-hives', 1.4, 1.4, 6]] }, { by: 'near', things: [['dress.cabbage-bed', 3.2, 2.8]] }] },
+    { by: 'back', things: [['dress.washing-line', 0, 1.5]], worn: [[2.2, [-1.4, 2.6], [1.4, 2.6]]] }, { by: 'house', things: [['dress.wash-tub', -2.4, 1.5]] }, { by: 'near', things: [['dress.baskets', 1.6, 1.5]] }, { by: 'side', things: [['dress.woven-bed', 0, 1.8, 90]] }] },
+  hens: { size: [0.15, 0.7], groups: [
+    { by: 'far', things: [['dress.hen-house', 2, 2, 12], ['dress.white-hen', 2.6, 4.2, 60], ['dress.brown-hen', 3.9, 3.4, 200]], worn: [[3, [2.2, 4], [4, 4.6]]] },
+    { by: 'back', things: [['dress.white-hen', -0.6, 3.2, 40], ['dress.cock', 0.4, 2.2, 110]] }, { by: 'near', things: [['dress.dust-hollow', 1.8, 1.8], ['dress.white-hen', 3.4, 2.4, 300]] }, { by: 'house', things: [['dress.baskets', -2.4, 1.1]] }] },
+  goat: { size: [0.25, 0.8], groups: [
+    { by: 'far', things: [['dress.goat-shelter', 2.2, 1.7, 8], ['dress.goat', 2.6, 4, 60]], worn: [[2.6, [2.2, 3.2], [3.4, 4.4]]] }, { by: 'near', things: [['dress.swing', 2.4, 1.6]], worn: [[1.3, [2.4, 1.2], [2.4, 2.8]]] }, { by: 'house', things: [['dress.mud-pies', -2, 0.8, 180]] }, { by: 'side', things: [['dress.woven-bed', 0, 1.8, 90]] }] },
   turf: { size: [0.15, 0.8], groups: [
     { by: 'far', things: [['dress.turf-stack', 1.9, 1.5, 6]] }, { by: 'near', things: [['dress.handcart', 2.4, 2.2, 70]], worn: [[2.2, [1.6, 3.6], [2.6, 3.6]]] }, { by: 'house', things: [['dress.baskets', -2.4, 1.1]] }] },
+  // those who live by a trade
+  wood: { size: [0.35, 1], groups: [
+    { by: 'back', things: [['dress.log-shed', -1.6, 1.6], ['dress.axe-stump', 1.8, 2.8]], worn: [[3, [0, 3.4], [2.2, 3.4]]] }, { by: 'back', things: [['dress.chips', 1.6, 4.4, 30]] }, { by: 'far', things: [['dress.trunks', 2.4, 2.4, 20]] }, { by: 'side', things: [['dress.sawhorse', 0, 1.8, 90]] }, { by: 'near', things: [['dress.firewood', 1.9, 1.5]] }] },
+  bees: { size: [0.3, 0.9], not: ['mountain-pass'], groups: [
+    { by: 'back', things: [['dress.hive-shelter', 0, 1.5]] }, { by: 'far', things: [['dress.lavender-bed', 2, 2]] }, { by: 'near', things: [['dress.tansy-bed', 2, 2]] }, { by: 'house', things: [['dress.honey-press', -2.4, 1.2, 180]] }, { by: 'side', things: [['dress.sage-bed', 0, 1.8, 90]] }] },
+  fish: { size: [0.05, 0.6], groups: [
+    { by: 'back', things: [['dress.fish-rack', 0, 1.6]], worn: [[2, [-1.4, 2.8], [1.4, 2.8]]] }, { by: 'house', things: [['dress.gutting-table', -2.2, 1.4, 180]] }, { by: 'far', things: [['dress.fish-barrels', 2, 1.4, 8]] }, { by: 'near', things: [['dress.fish-rack', 2.4, 1.6, -12]] }] },
+  potter: { size: [0.5, 1], groups: [
+    { by: 'far', things: [['dress.kiln', 2.3, 2.3, 200]], worn: [[3, [2.6, 4.6], [4.4, 5]]] }, { by: 'house', things: [['dress.pot-trestle', -2.2, 1.1, 180]] }, { by: 'near', things: [['dress.kick-wheel', 2.4, 2, 10]] }, { by: 'side', things: [['dress.clay-pit', 0, 2.2]] }, { by: 'back', things: [['dress.shard-heap', 0, 1.3, 20]] }] },
+  dyer: { size: [0.35, 1], groups: [
+    { by: 'back', things: [['dress.dyed-cloth', 0, 1.4]] }, { by: 'house', things: [['dress.vat-blue', -2.8, 1.7]], worn: [[2.4, [-3.4, 2.8], [0, 3]]] }, { by: 'side', things: [['dress.vat-red', 0.2, 1.7], ['dress.vat-yellow', -2.6, 1.8, 90]] }, { by: 'near', things: [['dress.baskets', 1.6, 1.4]] }] },
+  wheels: { size: [0.5, 1], groups: [
+    { by: 'back', things: [['dress.cart-on-block', 0, 2.2, 14]], worn: [[3.2, [-2, 3.8], [2, 3.8]]] }, { by: 'far', things: [['dress.wheels-on-post', 1.7, 1.4]] }, { by: 'house', things: [['dress.wheelwright-bench', -2.3, 1.2, 180]] }, { by: 'near', things: [['dress.planks-under-hide', 2.4, 1.8]] }, { by: 'side', things: [['dress.tyre-stone', 0, 1.8]] }] },
 };
 
 /**

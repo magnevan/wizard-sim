@@ -2,7 +2,7 @@
  * The shadow town's lamps (sim trip.ts): an iron street lamp, dark or burning, and the pool of light no shade comes into. The pool is
  * drawn as wide as the rule is, with a clear edge, so where it ends is where they stop. A dark one keeps an ember in its glass, so
  * it looks like something that would take a flame; Fire on it spreads light at its foot as it catches, and it bursts alight.
- * Read from the world each frame. why: design/2026-12-27-the-dark-town-tells-you
+ * Read from the world each frame. why: design/2026-12-27-the-dark-town-tells-you, code/2026-12-28-chalk-turf-and-lamplight
  */
 import * as THREE from 'three';
 import { MAX_LAMPS, TRIP, townLamp, townLampHeat, townLampLit, type World } from '@wizard-sim/sim';
@@ -14,6 +14,12 @@ import { kitModel } from '../world/kit-render';
 /** s a lamp takes to come up to its full light. */
 const RISES = 0.7;
 const WARM = 0xffb45a;
+/**
+ * The pool on the ground: paler than the glass, since by day an orange veil over pale ground reads as a brown stain. Strong and pale at the lamp's
+ * foot, nearly gone further out, and at its very end a thin golden thread, uneven round the ring, so the end is found without a flat disc.
+ * thread: its middle and half its width, as a share of the pool's radius; px across the picture.
+ */
+const POOL = { foot: [255, 220, 150], end: [255, 168, 58], px: 512, strong: 0.8, fall: 2.4, veil: 0.075, thread: [0.965, 0.013], bright: 1 };
 /** u wide the glow round a burning lantern is. */
 const HALO = 3.4;
 /** A dark lamp's ember: u wide, how bright at its least and by how much more, and rad/s of its breath. */
@@ -27,6 +33,25 @@ function glow(stops: readonly (readonly [number, number])[]): THREE.CanvasTextur
   for (const [at, a] of stops) r.addColorStop(at, `rgba(255,255,255,${a})`);
   g.fillStyle = r; g.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(c);
+}
+
+let art: THREE.CanvasTexture | null = null;
+/** The pool's picture, painted once; each lamp has a texture of its own on it, because its light spreads by itself. */
+function poolArt(): THREE.Texture {
+  if (art) { const own = art.clone(); own.needsUpdate = true; return own; }
+  const n = POOL.px, c = document.createElement('canvas'); c.width = c.height = n;
+  const g = c.getContext('2d')!, d = g.createImageData(n, n), [mid, half] = POOL.thread;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = (i + 0.5) / (n / 2) - 1, y = (j + 0.5) / (n / 2) - 1, r = Math.hypot(x, y), a = Math.atan2(y, x), q = 4 * (j * n + i);
+    const uneven = 0.55 + 0.25 * Math.sin(a * 5 + 1.3) + 0.2 * Math.sin(a * 11 + 4.1), off = (r - mid - 0.006 * Math.sin(a * 7) - 0.004 * Math.sin(a * 17 + 2)) / half;
+    const lit = r < mid ? POOL.strong * (1 - r / mid) ** POOL.fall + POOL.veil * (1 + 1.2 * r * r) : 0;
+    const out = Math.min(1, Math.max(0, (r - 0.86) / 0.08));
+    for (let k = 0; k < 3; k++) d.data[q + k] = POOL.foot[k] + (POOL.end[k] - POOL.foot[k]) * out;
+    d.data[q + 3] = 255 * Math.min(1, lit + POOL.bright * uneven * Math.exp(-off * off) + 0.13 * Math.exp(-(((r - mid) / 0.05) ** 2)) * (r < 0.995 ? 1 : 0));
+  }
+  g.putImageData(d, 0, 0);
+  art = new THREE.CanvasTexture(c); art.colorSpace = THREE.SRGBColorSpace;
+  return poolArt();
 }
 
 interface Lamp { stand: THREE.Group; pool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; halo: THREE.Sprite; k: number; lit: boolean; burst: number }
@@ -44,7 +69,7 @@ export class TownLamps {
     if (!model) return null;
     const stand = new THREE.Group(), light = { color: WARM, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     stand.add(model);
-    const pool = new THREE.Mesh(groundSheet(TRIP.town.light * 2), new THREE.MeshBasicMaterial({ ...light, map: glow([[0, 0.85], [0.35, 0.52], [0.7, 0.3], [0.88, 0.2], [0.94, 0.24], [0.985, 0.07], [1, 0]]) }));
+    const pool = new THREE.Mesh(groundSheet(TRIP.town.light * 2), new THREE.MeshBasicMaterial({ ...light, color: 0xffffff, map: poolArt() }));
     pool.position.y = 0.02; pool.material.map!.center.set(0.5, 0.5);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ ...light, map: glow([[0, 1], [0.22, 0.9], [0.5, 0.25], [1, 0]]) }));
     halo.position.set(...LANTERN['dress.iron-street-lamp']); 
@@ -74,7 +99,7 @@ export class TownLamps {
       const glows = Math.max(l.k, heat, ember);
       l.pool.visible = l.k > 0 || heat > 0; l.halo.visible = true;
       // (the sheet lies still on the ground and the light spreads over it)
-      l.pool.material.map!.repeat.setScalar(63 / 64 / Math.max(0.02, out, CATCH.wide * heat));
+      l.pool.material.map!.repeat.setScalar(1 / Math.max(0.02, out, CATCH.wide * heat));
       l.pool.material.opacity = 0.62 * Math.max(l.k, CATCH.light * heat) * flick;
       l.halo.scale.setScalar((EMBER.wide + (HALO - EMBER.wide) * Math.max(l.k, heat)) * (1 + (CATCH.burst - 1) * l.burst * l.burst));
       l.halo.material.opacity = glows * flick;

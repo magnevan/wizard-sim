@@ -11,8 +11,6 @@ topic: Content pipeline
 
 **Travel.** `tools/wilds/traffic.mjs` makes a net of the land's roads, tracks and glade paths and sends people between its villages and camps, and in from where a road leaves the land. Each takes the shortest way; a longer journey is made by fewer. `settle.mjs` treads each stretch by its share, the busiest most, and cuts the corners people turn at. So the road between two villages is bare, and a dead end keeps grass down its middle.
 
-**Boards.** A country bridge's boards are paler where wheels roll, and carry dry earth at both ends (`kit-planks.ts`). Every bridge has it alike: the client doesn't know the traffic.
-
 **Rejected.** Turning the roads' own lines so that they meet in a curve: it would change where the road can be walked and what stands beside it, for a fault that is only in the drawing.
 
-**Limits.** Dealt lands carry the traffic in their weather file, so one that is already out keeps its old one until it is dealt or settled again; the curves and boards show at once. Stone bridges show no wear.
+**Limits.** Dealt lands carry the traffic in their weather file, so one that is already out keeps its old one until it is dealt or settled again; the curves show at once. Every plank bridge is worn alike (`kit-planks.ts`), since the client doesn't know the traffic, and stone bridges show no wear.

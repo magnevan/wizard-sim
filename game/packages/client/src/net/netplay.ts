@@ -65,7 +65,7 @@ const ROLLBACK_WINDOW = 60;
 const ROLLBACK_FAR = 320;
 /**
  * How many of a lost seat's last inputs each page reports. Another page can be behind on that seat by SILENT_MS, the window and both
- * pages' input delay: one tick short, and it waits for that input for ever. (rollback.ts keeps ROLLBACK_FAR + 70 ticks behind the last confirmed.)
+ * pages' input delay: one tick short, and it waits for that input for ever. (Too few for a page that never hears a seat that has just come back, which it drops only after 5.5 s: it must step down.) (rollback.ts keeps ROLLBACK_FAR + 70 ticks behind the last confirmed.)
  */
 const TAIL = 240;
 /** u: a place further off than this doesn't fit an input's aim. */

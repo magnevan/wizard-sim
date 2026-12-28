@@ -34,6 +34,7 @@ import type { Face, Pt, V3 } from './building/model';
 import { glyphMaterial, glyphPick, glyphScene, stepGlyphs, type GlyphRun } from './kit-glyph';
 import { waterMesh } from './kit-water';
 import { archWall, bridgeWall, isBridge, wetSpans } from './kit-bridge';
+import { still } from './relief-map';
 import type { Current } from '@wizard-sim/sim';
 import { easeShores, riverBanks, riverGravel, riverDress, riverMesh, riverSystem, setCurrent, shoresOf, waterPlants } from './kit-river';
 import { ravine, ravineTiles, type Bank as RavineBank } from './kit-ravine';
@@ -3387,7 +3388,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   }
   yield { text: 'water and walls' };
   data.floors.forEach((f, fi) => f.mat === 'water' && f.polys.forEach(([outer, ...holes], pi) => {
-    const sd = sides([outer, ...holes], yOf(f.h), bottom); if (sd) root.add(tag(sd, 'water'));
+    const sd = sides([outer, ...holes], yOf(f.h), bottom); if (sd) root.add(still(tag(sd, 'water')));
     const m = floorMesh(f, [shapeOf([outer, ...holes])]);
     // water: stylised and moving, all in code (kit-water.ts); the flat floor stays, hidden, for picking and painting
     if (f.mat === 'water') {
@@ -3402,14 +3403,14 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
       m.visible = false;
       if (river) {
         const q = river.waters.find((o) => o.n === fi && o.poly === f.polys[pi])!;
-        root.add(tag(riverMesh(river.runs, fi, q.poly, q.shores, yOf(f.h), TP_TIME), 'water'));
+        root.add(still(tag(riverMesh(river.runs, fi, q.poly, q.shores, yOf(f.h), TP_TIME), 'water')));
         for (const b of riverBanks(river.runs, q.shores, f.h, floorMat('meadow'))) { splitBaked(b); root.add(tag(b, 'ground')); }
         if (looseMat()) for (const g of riverGravel(river.runs, q.shores, f.h, RAW[landRock() ? `gravel-${landName()}` : 'river-gravel'])) root.add(tag(g, 'ground'));
         for (const m of waterPlants(q.dress.plants)) root.add(tag(m, 'foliage'));
         return;
       }
       const baked = data.bake?.shore[`${fi}:${pi}`];
-      root.add(tag(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked), gorge ? [...gorge.feet, ...gorge.stones] : undefined), 'water'));
+      root.add(still(tag(waterMesh([outer, ...holes], yOf(f.h), data.size, TP_TIME, 8, onArchFace, flow[0] || flow[1] ? [flow[0], flow[1]] : undefined, lip, baked && shoreFromBake(baked), gorge ? [...gorge.feet, ...gorge.stones] : undefined), 'water')));
     }
   }));
   console.info(`[kit-lip] ${lip.stations} stations on ${tops.runs.length} cliff tops, ${lip.tris} triangles in ${lip.geos.size} lawns' floors, ${lip.tufts.length} tufts, in ${Math.round(performance.now() - tLip)} ms`);

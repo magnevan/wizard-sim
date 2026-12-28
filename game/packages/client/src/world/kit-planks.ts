@@ -14,7 +14,7 @@ const TONE = { from: 0xfff0dc, to: 0xc8bfb4, stray: 0.14 };
 /** Where a cart's wheels go, from the way's middle, and half a track's width (u); how much paler the wood is worn there, and how dark it stays along the edges; the dust carried on to it at either end: how much it lights the picture up, and how far it reaches (u). */
 const WORN = { at: 1.35, half: 0.45, pale: 1.75, edge: 0.8, dust: [2.5, 2.15, 1.65] as const, reach: 3.4 };
 /** The log along either side: its radius, how far its middle lies out past the boards, and under their top, how far it runs on past the last board (u), and how much lighter and warmer than the picture it is. It lies on the bank like a kerb, and hangs over the water. */
-export const LOG = { r: 0.46, out: 0.24, down: -0.08, on: 0.7, most: 13, sides: 9, tone: [2.1, 1.55, 1.05] };
+export const LOG = { r: 0.46, out: 0.24, down: -0.08, on: 0.7, most: 13, sides: 9, tone: [1.75, 1.3, 0.9] };
 /** The stones under a log's end: how many, their size, and how far they lie from it (u). */
 const FOOT = { n: 4, r: [0.22, 0.42] as const, off: 0.55 };
 
@@ -76,8 +76,10 @@ export function logs(outline: readonly number[][], top: number): THREE.BufferGeo
   const tri = (a: number, b: number, c: number) => idx.push(...(alongX ? [a, c, b] : [a, b, c]));
   for (const [w, out] of [[c0, -1], [c1, 1]]) {
     const from = s0 - LOG.on, L = s1 - s0 + 2 * LOG.on, n = Math.ceil(L / LOG.most);
+    // (the joints lie off the middle, which is over the water)
+    const cut = (i: number): number => from + L * (i <= 0 ? 0 : i >= n ? 1 : (i + (hash(w, s0) < 0.5 ? -0.3 : 0.3)) / n);
     for (let i = 0; i < n; i++) {
-      const seed = hash(s0 + i * 5.3, w), a = from + (L * i) / n + (i ? 0.03 : -0.4 * seed), b = from + (L * (i + 1)) / n - (i < n - 1 ? 0.03 : -0.4 * seed), thick = seed < 0.5 ? [1.08, 0.88] : [0.88, 1.08];
+      const seed = hash(s0 + i * 5.3, w), a = cut(i) + (i ? 0.03 : -0.4 * seed), b = cut(i + 1) - (i < n - 1 ? 0.03 : -0.4 * seed), thick = seed < 0.5 ? [1.08, 0.88] : [0.88, 1.08];
       const steps = Math.max(4, Math.round((b - a) / 1.6)), row = Math.floor(seed * BOARD.rows), rings: number[][] = [];
       for (let k = 0; k <= steps; k++) {
         const t = k / steps, r = LOG.r * (thick[0] + (thick[1] - thick[0]) * t) * (0.96 + 0.08 * hash(k, seed * 9)), bow = Math.sin(t * Math.PI) * (seed - 0.5) * 0.24, cw = w + out * LOG.out + bow, cy = top - LOG.down;
@@ -102,7 +104,8 @@ export function footings(outline: readonly number[][], h: number, open: (x: numb
   const { alongX, s0, s1, c0, c1 } = way, all: Scree[] = [];
   for (const [w, out] of [[c0, -1], [c1, 1]]) for (const [s, end] of [[s0, -1], [s1, 1]]) for (let i = 0; i < FOOT.n; i++) {
     const seed = hash(s + i * 3.7, w), q = s + end * (LOG.on - 0.2 - i * 0.62) + (seed - 0.5) * 0.3, z = w + out * (FOOT.off + 0.3 * hash(i, s)), [x, y] = alongX ? [q, z] : [z, q];
-    if (alongX ? open(q, w + out * 2) : open(w + out * 2, q)) all.push({ x, y, h, r: FOOT.r[0] + (FOOT.r[1] - FOOT.r[0]) * hash(seed * 31, i), seed });
+    // (right beside the deck the ground never counts as open: asked a step out, and a step on past the deck's end)
+    if ([[q, w + out * 2], [q + end, w + out * 1.4]].every(([along, over]) => (alongX ? open(along, over) : open(over, along)))) all.push({ x, y, h, r: FOOT.r[0] + (FOOT.r[1] - FOOT.r[0]) * hash(seed * 31, i), seed });
   }
   return all;
 }

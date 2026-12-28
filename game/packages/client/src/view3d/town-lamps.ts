@@ -19,7 +19,7 @@ const WARM = 0xffb45a;
  * foot, nearly gone further out, and at its very end a thin golden thread, uneven round the ring, so the end is found without a flat disc.
  * thread: its middle and half its width, as a share of the pool's radius; px across the picture.
  */
-const POOL = { foot: [255, 220, 150], end: [255, 168, 58], px: 512, strong: 0.8, fall: 2.4, veil: 0.075, thread: [0.965, 0.013], bright: 0.85 };
+const POOL = { foot: [255, 220, 150], end: [255, 168, 58], px: 512, strong: 0.8, fall: 2.4, veil: 0.075, thread: [0.965, 0.013], bright: 1 };
 /** u wide the glow round a burning lantern is. */
 const HALO = 3.4;
 /** A dark lamp's ember: u wide, how bright at its least and by how much more, and rad/s of its breath. */
@@ -35,8 +35,10 @@ function glow(stops: readonly (readonly [number, number])[]): THREE.CanvasTextur
   return new THREE.CanvasTexture(c);
 }
 
-/** The pool's picture, made for each lamp, whose light spreads over it by itself. */
-function poolArt(): THREE.CanvasTexture {
+let art: THREE.CanvasTexture | null = null;
+/** The pool's picture, painted once; each lamp has a texture of its own on it, because its light spreads by itself. */
+function poolArt(): THREE.Texture {
+  if (art) { const own = art.clone(); own.needsUpdate = true; return own; }
   const n = POOL.px, c = document.createElement('canvas'); c.width = c.height = n;
   const g = c.getContext('2d')!, d = g.createImageData(n, n), [mid, half] = POOL.thread;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -48,8 +50,8 @@ function poolArt(): THREE.CanvasTexture {
     d.data[q + 3] = 255 * Math.min(1, lit + POOL.bright * uneven * Math.exp(-off * off) + 0.13 * Math.exp(-(((r - mid) / 0.05) ** 2)) * (r < 0.995 ? 1 : 0));
   }
   g.putImageData(d, 0, 0);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  art = new THREE.CanvasTexture(c); art.colorSpace = THREE.SRGBColorSpace;
+  return poolArt();
 }
 
 interface Lamp { stand: THREE.Group; pool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; halo: THREE.Sprite; k: number; lit: boolean; burst: number }

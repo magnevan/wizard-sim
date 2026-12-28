@@ -932,7 +932,7 @@ export class NetPlay {
   }
 
   /**
-   * Call every frame while playing: read packets, send ours ~30 times a second, ping once a second. A loop that samples
+   * Call every frame while playing: read packets, send ours (flush), ping once a second. A loop that samples
    * this frame's inputs after it passes `send` false and calls flush() once they're in: on a slow page a frame is a long wait.
    */
   pump(now: number, send = true): void {

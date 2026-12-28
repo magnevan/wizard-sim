@@ -1,6 +1,6 @@
 // What a lossy line does to match packets on a WebRTC data channel, with the browser re-sending lost ones (what PeerJS
 // opens) and without, and with packets skipped while the channel is backed up (what webrtc.ts does). Chrome talks to itself through a relay here that delays and drops UDP.
-// Both ends send as the game does: 30 packets a second, each with every input the other hasn't acknowledged. Counted is
+// Both ends send 30 packets a second (the game does while nothing changes; a changed input goes out at once), each with every input the other hasn't acknowledged. Counted is
 // how long an input takes to be there, from the tick it was made. No build, no internet needed.
 // Usage: node scripts/net-loss.mjs [--secs 40]        why: code/2026-12-28-match-packets-skip-a-full-line
 import { createSocket } from 'node:dgram';

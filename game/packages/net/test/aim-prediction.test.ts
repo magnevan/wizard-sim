@@ -80,6 +80,19 @@ describe('aim prediction', () => {
     expect(hashWorld(before[0].world)).toBe(hashWorld(after[1].world));
   });
 
+  it('an aim at a walking body goes with it', () => {
+    // seat 1 walks, seat 0 stands with the cursor on them (and sees them a little off after each turn, so not every aim is on them)
+    const chaser: Pilot = (w, seat, t) => {
+      if (seat) return quantize({ ...NO_INPUT, moveX: (Math.floor(t / 90) + 1) % 4 < 2 ? 127 : -127, aimX: 96 });
+      return quantize({ ...NO_INPUT, aimX: (w.bodies.x[1] - w.bodies.x[0]) / AIM_UNIT, aimY: (w.bodies.y[1] - w.bodies.y[0]) / AIM_UNIT });
+    };
+    const off = (s: RollbackSession[]) => s[1].guesses.aimErr / s[1].guesses.checked;
+    const before = play(['relative', 'relative'], 900, chaser, { latency: 6, jitter: 3 }), after = play(['world', 'world'], 900, chaser, { latency: 6, jitter: 3 });
+    console.log(`aim at a walker, 100 ms: mean aim error ${(off(before) * AIM_UNIT).toFixed(3)} -> ${(off(after) * AIM_UNIT).toFixed(3)} world units`);
+    expect(off(after)).toBeLessThan(off(before) * 0.5);
+    expect(hashWorld(before[0].world)).toBe(hashWorld(after[1].world));
+  });
+
   it('aim held relative to the wizard (a gamepad stick) is still guessed right while walking', () => {
     const stick: Pilot = (_w, seat, t) => {
       const [mx, my] = DIRS[(Math.floor(t / 90) + seat) % DIRS.length];

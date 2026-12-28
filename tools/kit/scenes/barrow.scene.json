@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "name": "barrow",
+  "G": 2,
+  "notes": "A barrow in plain blocks, to try fights indoors (sim barrow.ts, ?room=barrow). Q is floor; the walls are drawn from the sim's rock by view3d/barrow.ts. Sim x, y = the scene's u less (36, 21); a room of n corners is 2n u wide.",
+  "terraces": [
+    {"id": "t-out", "glyph": "X", "name": "outside", "h": -1.2, "mat": "rock", "edge": "open", "walk": false},
+    {"id": "t-floor", "glyph": "Q", "name": "the floor", "h": 0, "mat": "flags", "edge": "open"}
+  ],
+  "corners": [
+    "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+    "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+    "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+    "XXXXXXXXXXXXXXXQQQQQQQQQQQQQXXXXXXXXX",
+    "XXXXXXXXXXXXXXQQQQQQQQQQQQQQXXXXXXXXX",
+    "XXXXXQQQQQQXXXXQQQQQQQQQQQQQQXXXXXXXX",
+    "XXXXXQQQQQQXXXXQQQXQQQQQXQQQXXXXXXXXX",
+    "XXXXXQQQQQQQQQQQQQQQQQQQQQQQXXXXXXXXX",
+    "XXXXXQQQQQQQQQQQQQQQQQQQQQQQQXXXXXXXX",
+    "XXXXXXXXXXXXXXXQQQQQQQQQQQQQXXXXXXXXX",
+    "XXXXXXXXXXXXXXXQQQQQQQQQQQQQXXXXXXXXX",
+    "XXXXXXXXXXXXXXXXXXXXXXXXXQQQXXXXXXXXX",
+    "XXXXXXXXXXXXXXXXXXXXXXXXXQQQXXXXXXXXX",
+    "XXQQQQQQQQQXXXXXQXXXQXXXQQQQXXXXXXXXX",
+    "XXQQQQQQQQQXXQQQQQQQQQQQQQQQXQQQQQQXX",
+    "XXQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQXX",
+    "XXQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQXX",
+    "XXQQQQQQQQQXXQQQQQQQQQQQQQQQXQQQQQQXX",
+    "XXQQQQQQQQQXXXXXXXXXXXXXXXXXXXXXXXXXX",
+    "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+    "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+    "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+  ],
+  "objects": [
+    {"id": "start-0", "kind": "marker", "at": [5.5, 17.5]},
+    {"id": "start-1", "kind": "marker", "at": [6.5, 17.5]},
+    {"id": "start-2", "kind": "marker", "at": [4.5, 17.5]},
+    {"id": "start-3", "kind": "marker", "at": [7.5, 17.5]},
+    {"id": "pillar-0", "kind": "marker", "at": [18, 6]},
+    {"id": "pillar-1", "kind": "marker", "at": [24, 6]}
+  ]
+}

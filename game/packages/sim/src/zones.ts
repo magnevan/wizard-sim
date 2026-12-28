@@ -11,6 +11,7 @@ import { flagsOf, hit, hitOpts, modId, type Payload, spellPayload, stored } from
 import { burstEvent, disc } from './effects';
 import { FLASH, kindle } from './blazes';
 import { castOnCore } from './ice';
+import { walledOff } from './indoors';
 import { floorDisc, quenchRing } from './surfaces';
 import { isTear } from './enemy-magic';
 import { segLen } from './walls';
@@ -63,6 +64,9 @@ export function coolSteamAlong(w: World, ox: number, oy: number, dx: number, dy:
   }
 }
 
+/** Does body i touch the zone in slot k, with no wall between? */
+const inZone = (w: World, k: number, i: number): boolean => len(w.bodies.x[i] - w.zones.x[k], w.bodies.y[i] - w.zones.y[k]) <= w.zones.r[k] + w.bodies.r[i] && !walledOff(w, w.zones.x[k], w.zones.y[k], w.bodies.x[i], w.bodies.y[i]);
+
 export function tickZones(w: World): void {
   const z = w.zones, b = w.bodies;
   workAdd('zone slots', MAX_ZONES);
@@ -92,7 +96,7 @@ export function tickZones(w: World): void {
       // Rain soaks through and douses whoever is under it every tick, without damage (the spell's other elements and
       // Water's own hit land once, when it falls), finishes a freeze on the chilled, and keeps the puddle topped up.
       for (let i = 0; i < b.kind.length; i++) {
-        if (!alive(w, i) || isTear(w, i) || len(b.x[i] - z.x[k], b.y[i] - z.y[k]) > z.r[k] + b.r[i]) continue;
+        if (!alive(w, i) || isTear(w, i) || !inZone(w, k, i)) continue;
         douse(w, i); drench(w, i); tryFreeze(w, i);
       }
       if (z.life[k] % 30 === 0) floorDisc(w, z.x[k], z.y[k], z.r[k], EL.water);
@@ -102,7 +106,7 @@ export function tickZones(w: World): void {
     // Caltrops stab whoever walks through them, by how far they walked (every 0.1 s, from their walking speed).
     if (z.type[k] === ZONE.caltrops) {
       if (z.life[k] % 6 === 0) for (let i = 0; i < b.kind.length; i++) {
-        if (!alive(w, i) || len(b.x[i] - z.x[k], b.y[i] - z.y[k]) > z.r[k] + b.r[i]) continue;
+        if (!alive(w, i) || !inZone(w, k, i)) continue;
         const walked = len(b.vx[i], b.vy[i]) * 0.1;
         if (walked > 0.02) hit(w, i, p, hitOpts(p, z.owner[k], SHAPES.caltropPerU * walked));
       }
@@ -112,7 +116,7 @@ export function tickZones(w: World): void {
     // Lingering zones (springs, frost fog) work every half second. A steam cloud only hides (veil.ts).
     if (z.type[k] !== ZONE.steam && z.life[k] % 30 === 0) {
       for (let i = 0; i < b.kind.length; i++) {
-        if (!alive(w, i) || (len(b.x[i] - z.x[k], b.y[i] - z.y[k]) > z.r[k] + b.r[i] && !w.mode.zoneReaches?.(w, k, i))) continue;
+        if (!alive(w, i) || (!inZone(w, k, i) && !w.mode.zoneReaches?.(w, k, i))) continue;
         hit(w, i, p, hitOpts(p, z.owner[k], z.type[k] === ZONE.spring ? 0.35 : 0.25));
       }
     }

@@ -59,7 +59,7 @@ const MOST=4;
 const cuts=f=>{const o=[{a:0,cast:[]}];for(const cast of f.casts){const c=[Math.max(0,cast[0]-.005),...cast.slice(1)],l=o.at(-1);if(c[0]-(l.cast.at(-1)?.[0]??l.a)<(l.cast.length?1:.7)&&c[0]-l.a<MOST)l.cast.push(c);else o.push({a:c[0],cast:[c]})}
  const out=[];o.forEach((q,i)=>{const end=o[i+1]?.a??f.secs,n=Math.max(1,Math.ceil((end-q.a)/MOST));for(let k=0;k<n;k++){const a=k?Math.min(end,q.a+(end-q.a)*k/n):q.a,b=q.a+(end-q.a)*(k+1)/n;out.push({a,b,cast:q.cast.filter(c=>c[0]>=a&&c[0]<b)})}});
  return views(f,out)};
-const W=40,H=30,EDGE=4;
+const W=40,H=30,EDGE=3;
 // the view stays where it is for as many frames as the wizard keeps off its edge; when it moves, it goes where it can stay longest, leaning towards the enemies
 const views=(f,cs)=>{for(let i=0;i<cs.length;){let box,j=i;for(;j<cs.length;j++){const p=f.you.at.filter(q=>q[0]>=cs[j].a-.05&&q[0]<=cs[j].b+.05),n=p.reduce((o,q)=>[Math.min(o[0],q[1]),Math.min(o[1],q[2]),Math.max(o[2],q[1]),Math.max(o[3],q[2])],box??[1e9,1e9,-1e9,-1e9]);if(box&&(n[2]-n[0]>W-2*EDGE||n[3]-n[1]>H-2*EDGE))break;box=n}
   const near=f.units.flatMap(u=>u.at.filter((q,k)=>k%5===0&&q[0]>=cs[i].a&&q[0]<=cs[j-1].b&&q[1]>box[0]-22&&q[1]<box[2]+22&&q[2]>box[1]-18&&q[2]<box[3]+18)),mid=(k,d)=>near.length?near.reduce((a,q)=>a+q[k],0)/near.length:d,fit=(want,lo,hi,size,end)=>hi-lo>size-2*EDGE?end-size/2:Math.min(lo-EDGE,Math.max(hi+EDGE-size,want-size/2));

@@ -17,7 +17,7 @@ import { modelLoader } from './gltf';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inset, joinRuns, post as railPost, postPoints, railRun, simplify, spans, type RailPt, type RailSeg } from './kit-rail';
-import { fallMesh } from './kit-fall';
+import { fallMesh, setFalls } from './kit-fall';
 import { trampleMesh, type TrampleRun } from './kit-trample';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
@@ -3190,6 +3190,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   findBays(data.instances); shadeRadii(data.instances);
   ARCH_FACES.push(...archFacesOf(data.instances));   // an arch's two faces, before the floors and water are built
   FALL_LIPS.push(...fallLipsOf(data.instances)); RIVERS = rivered;
+  setFalls(data.instances.flatMap((it) => (it.p.startsWith('fall.') && it.pts && it.low != null ? [{ pts: it.pts, drop: yOf(it.h) - yOf(it.low) }] : [])));
   setDecal(data.instances.find((i) => isDecal(i.p)));
   setLand(landOf(data.land), data.landTop);
   const painted = RAW[`land-${landName()}`];

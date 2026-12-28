@@ -6,6 +6,8 @@ import { CRY, Cries } from '../src/audio/cries';
 import { JobSounds } from '../src/audio/job-sounds';
 import { LAND, LandLife } from '../src/audio/land-life';
 import { LandWater } from '../src/audio/land-water';
+import { FALLS, type FallSpot, WaterFalls } from '../src/audio/water-falls';
+import { fallNear, setFalls } from '../src/world/kit-fall';
 import { RoadLife } from '../src/audio/road-life';
 import { at, foes, room } from '../../sim/test/trip-walk';
 import { buildGround, underfootAt } from '../src/world/kit-ground';
@@ -184,6 +186,39 @@ describe('the water of a land', () => {
     expect(new Set(once)).toEqual(new Set(['shore:lap', 'shore:plop']));
   });
   it('far from both it is quiet', () => { expect(beside((x) => x > 20, 0.85)).toEqual({ once: [], river: 0 }); });
+});
+
+describe('waterfalls', () => {
+  /** What is heard of a fall `away` u east of you after a second, whose water drops `drop` u. */
+  const from = (away: number, drop = 18, falls = new WaterFalls(seeded(5))) => {
+    const w = world(), x = w.bodies.x[0] + away, y = w.bodies.y[0];
+    for (let t = 0; t < T(1); t++) falls.step(w, DT, 0, (): FallSpot => ({ x, y, which: 0, drop }));
+    return falls.hums();
+  };
+  it('one is heard from afar, louder the nearer you are, and out of reach not at all', () => {
+    expect(from(FALLS.heard + 1)).toEqual([]);
+    const [far] = from(FALLS.heard - 4), [near] = from(8);
+    expect(far.gain).toBeGreaterThan(0);
+    expect(far.gain).toBeLessThan(near.gain);
+    expect(near.gain).toBe(1);
+  });
+  it('a high one and a low one are two sounds', () => {
+    expect(from(8)[0].plan().name).toBe('fall:high');
+    expect(from(8, 3)[0].plan().name).toBe('fall:low');
+  });
+  it('a scene without one is silent, and so is the next scene after one', () => {
+    const falls = new WaterFalls(seeded(5));
+    expect(from(8, 18, falls)).toHaveLength(1);
+    for (let t = 0; t < T(1); t++) falls.step(world(), DT, 0, () => null);
+    expect(falls.hums()).toEqual([]);
+  });
+  it('the nearest spot of the nearest lip is where it is heard from', () => {
+    setFalls([{ pts: [[0, 0], [10, 0], [10, 10]], drop: 18 }, { pts: [[50, 0], [60, 0]], drop: 3 }]);
+    expect(fallNear(4, 3)).toEqual({ x: 4, z: 0, which: 0, drop: 18 });
+    expect(fallNear(70, 4)).toEqual({ x: 60, z: 0, which: 1, drop: 3 });
+    setFalls([]);
+    expect(fallNear(4, 3)).toBeNull();
+  });
 });
 
 describe('along the road', () => {

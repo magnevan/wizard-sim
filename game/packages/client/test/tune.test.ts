@@ -82,11 +82,11 @@ describe('tuning import and storage', () => {
 
   it('replaces the tuning, reports unknown ids, and round-trips through export', () => {
     findTunable('rhythm.recovery')!.set(9);
-    const unknown = replaceTuning({ 'runes.regen': 0.5, 'no.such': 1 });
+    const unknown = replaceTuning({ 'runes.regen': 0.8, 'no.such': 1 });
     expect(unknown).toEqual(['no.such']);
-    expect(overrides()).toEqual({ 'runes.regen': 0.5 }); // the old recovery change is gone
+    expect(overrides()).toEqual({ 'runes.regen': 0.8 }); // the old recovery change is gone
     const p = parseOverrides(exportText());
-    expect(p.ok && p.map).toEqual({ 'runes.regen': 0.5 });
+    expect(p.ok && p.map).toEqual({ 'runes.regen': 0.8 });
     expect(tuningHash()).not.toBe(0);
   });
 

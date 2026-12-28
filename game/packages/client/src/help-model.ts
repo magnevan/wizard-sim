@@ -8,7 +8,7 @@
  */
 import { rules, type Cast, type Element } from '@wizard-sim/rules';
 import {
-  ARMS, COMBAT, DAMAGE, GEAR, GUARD_NAME, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
+  ARMS, COMBAT, DAMAGE, GEAR, GUARD_NAME, GUARD_STOPS, QUEUE_MAX, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURFACE,
   WALL, chillSlowOf, compile, chargeSec, closePower, elementName, formCurve, grown, imbueReach, palmReach, placeReach, ringReach, sprayShape, twoHanded, type SpellSpec, blowKey, EL, deepest, weaponRunes,
   spreadOver,
 } from '@wizard-sim/sim';
@@ -463,6 +463,12 @@ export const GUARDS: Record<string, GuardInfo> = {
   leaf: { name: 'Leaf aegis', el: 'life', defend: 'Blocks shots, and heals the friends around you while you hold it up. A parry heals them a lot.', retreatName: 'Seed step', retreat: 'You step back and heal yourself and friends where you land.', dist: ARMS.seedStep },
 };
 
+/** What a guard does about blows and shots just by being carried. */
+function carried(g: string): Stat[] {
+  const stops = (GUARD_STOPS as Record<string, { physical?: number }>)[g]?.physical;
+  return stops ? [['Blows while carried', `${stops > 0 ? '−' : '+'}${Math.round(Math.abs(stops) * 100)}%`]] : [];
+}
+
 const ARMS_KEY = (weapon: number): string => (weapon ? elementName(weapon) : 'staff');
 
 /** What a Strike's blow does before its elements; the wand and the bow only shoot (hands.ts strike). */
@@ -506,7 +512,7 @@ export function handsRows(h: HandsState): HelpRow[] {
       ? hand({ slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: `You can't block. The ${W.name.toLowerCase()} takes both hands.`, more: `The ${G.name.toLowerCase()} is on your back. You keep its Retreat.`, look: G.el, stats: [], demo: no, idle: true })
       : G
       ? hand({ slot: 'defend', keys: K(null, false, 'HOLD', 'RB', true), title: 'Defend', text: G.defend, more: `Hold to block. Tap just as a hit lands to parry.${gName === 'bulwark' || gName === 'spike' ? '' : ' A blow up close gets through a block, but not a parry.'}`, look: G.el,
-        stats: [['Time to parry', `${gName === 'mirror' ? ARMS.parryMirror : ARMS.parry} s`]], demo: { els: [], cast: 'block' } })
+        stats: [['Time to parry', `${gName === 'mirror' ? ARMS.parryMirror : ARMS.parry} s`], ...carried(gName)], demo: { els: [], cast: 'block' } })
       : hand({ slot: 'defend', keys: K(null, false, '', 'RB', true), title: 'Defend', text: 'You have no shield to block with.', more: 'To make one, queue Shield, alone or with an element, and press Shift + right click.', look: null, stats: [], demo: no, idle: true }),
     G
       ? hand({ slot: 'retreat', keys: K('R', true, '', 'LB+RT'), title: G.retreatName, text: G.retreat, look: G.el,

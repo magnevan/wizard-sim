@@ -9,10 +9,11 @@ import {
   ARCH, ARCHETYPES, ARMS, BTN, EL, GUARD, KIND, NO_INPUT, SHAPES, STATUS, SURF, TEAM, ZONE, createWorld, elementId, quantize, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
-import { anchored, damageGuard, guardBeam, resist, RES, taken, walkMult } from '../src/guards';
+import { anchored, bless, damageGuard, guardBeam, guardMelee, resist, RES, taken, walkMult } from '../src/guards';
 import { N_EL } from '../src/elements';
 import { cellAt } from '../src/surfaces';
 import { GEAR } from '../src/config';
+import { applyOverrides, resetTuning } from '../src/tuning';
 import { compile } from '../src/compile';
 import { flagsOf, hit, hitOpts, stored, weaponPayload } from '../src/payload';
 import { PF } from '../src/world';
@@ -81,17 +82,38 @@ describe('guards: one per lead element', () => {
     const { w, d } = arena();
     d.conjure('shield', 'fire', 'fire', 'earth');
     expect(w.seats.guard[0]).toBe(GUARD.bulwark);
-    expect(resist(w, 0, RES.physical)).toBe(1); // the Bulwark's own: takes half
-    expect(resist(w, 0, RES.fire)).toBeCloseTo(1 / 3 + 3); // own + all of the Ember's (2 runes: the full row)
-    expect(taken(w, 0, RES.fire)).toBeCloseTo(0.23); // hyperbolic: never immune
-    expect(resist(w, 0, RES.cold)).toBeCloseTo(1 / 3 + 1);
+    expect(resist(w, 0, RES.physical)).toBeCloseTo(1 / 3); // the Bulwark's own: a quarter less
+    expect(resist(w, 0, RES.fire)).toBeCloseTo(3); // all of the Ember's (2 runes: the full row)
+    expect(taken(w, 0, RES.fire)).toBeCloseTo(0.25); // hyperbolic: never immune
+    expect(resist(w, 0, RES.cold)).toBeCloseTo(1);
     expect(anchored(w, 0)).toBe(true);
+  });
+
+  it('a Bulwark on the arm takes a quarter off a blow from any side, its raised block all of one from the front, and the Tune panel sets the share', () => {
+    const { w, d } = arena();
+    d.conjure('shield', 'earth');
+    expect(guardMelee(w, 0, -1, 10, 1, 0)).toBeCloseTo(0.75);
+    expect(guardMelee(w, 0, -1, 10, -1, 0)).toBeCloseTo(0.75);
+    w.seats.guardT[0] = 60; w.bodies.face[0] = 0;
+    expect(guardMelee(w, 0, -1, 10, -1, 0)).toBe(0);
+    expect(guardMelee(w, 0, -1, 10, 1, 0)).toBeCloseTo(0.75);
+    applyOverrides({ 'guardStops.bulwark.physical': 0.5 });
+    try { expect(taken(w, 0, RES.physical)).toBeCloseTo(0.5); } finally { resetTuning(); }
+  });
+
+  it('Earth in a heal still lends blows first, and Fire and Cold a third as much', () => {
+    const { w } = arena(), els = new Uint8Array(N_EL);
+    els[EL.life - 1] = 1; els[EL.earth - 1] = 1;
+    bless(w, 0, els, 0);
+    expect(w.bodies.bless[RES.physical]).toBeCloseTo(ARMS.blessRate);
+    expect(w.bodies.bless[RES.fire]).toBeCloseTo(ARMS.blessRate / 3);
+    expect(w.bodies.bless[RES.cold]).toBeCloseTo(ARMS.blessRate / 3);
   });
 
   it('every mixed-in element counts, and one rune brings half its row', () => {
     const { w, d } = arena();
     d.conjure('shield', 'earth', 'fire', 'water'); // Bulwark + Fire + Water
-    expect(resist(w, 0, RES.fire)).toBeCloseTo(1 / 3 + 1.5 + 0.5); // own + half the Ember's + half the Tide's
+    expect(resist(w, 0, RES.fire)).toBeCloseTo(1.5 + 0.5); // half the Ember's + half the Tide's
     expect(resist(w, 0, RES.lightning)).toBe(-0.25); // the Tide's weakness comes too
     expect(taken(w, 0, RES.lightning)).toBe(1.25);
   });

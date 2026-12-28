@@ -249,7 +249,7 @@ const module = { exports: {} };
   const GUARD = {
     // D: the plain guard, to learn the guard with (the user, 2026-11-28). Turning a shot back is the parry's timing skill.
     none: ['Mirror buckler', 'A plain conjured shield. Hold Space to block a narrow arc, and tap it as a shot lands to parry and send the shot back. Its Retreat is a quick backstep, and you block at full speed.'],
-    earth: ['Bulwark', 'A conjured tower shield that blocks a wide arc, melee too, and a parry bashes the attacker down. Its Retreat is a shove step. Nothing knocks you back while you carry it, but you walk slower.'],
+    earth: ['Bulwark', 'A conjured tower shield that blocks a wide arc, melee too, and a parry bashes the attacker down. Its Retreat is a shove step. Carried, it takes the edge off blows from any side and nothing knocks you back, but you walk slower.'],
     fire: ['Ember targe', 'A burning shield. Blocking burns melee attackers, and a parry sends a burst of flame. Its Retreat is a flame step that leaves a line of fire. You can\'t be chilled, frozen or set alight while you carry it.'],
     cold: ['Rime kite', 'A shield of ice. Blocking chills melee attackers, and a parry freezes them. Its Retreat is an ice slide, and you never slip on ice while you carry it.'],
     lightning: ['Spark ring', 'A ring of sparks, the weakest block. A parry discharges into the enemies near you. Its Retreat is a blink that leaves a spark, and chain lightning skips you while you carry it.'],

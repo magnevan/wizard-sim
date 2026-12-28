@@ -13,7 +13,7 @@ const elName = (id: number) => rules.ELEMENTS[elementName(id) as Element].name;
 /** Each guard: its name, Defend (block / parry), Retreat, and passive (docs/explorations/2026-11-05-guards.md). */
 const GUARD_TEXT: Record<string, [string, string, string, string]> = {
   mirror: ['Mirror buckler', 'narrow block, parry reflects a shot', 'Backstep', 'Light: full speed blocking, widest parry'],
-  bulwark: ['Bulwark', 'wide block that stops melee, parry bashes down', 'Shove step (a step back; knocks back what is in front)', 'Anchored: no knockback; 15 % slower'],
+  bulwark: ['Bulwark', 'wide block that stops melee, parry bashes down', 'Shove step (a step back; knocks back what is in front)', 'Anchored: no knockback; 15 % slower; takes 3/4 of blows'],
   ember: ['Ember targe', 'parry blows flame', 'Flame step (leaves fire)', 'Warm + Searing: biters catch fire; no chill, freeze or burning; takes 1/4 fire'],
   spike: ['Spike kite', 'block stops melee and stabs, parry bursts spikes + caltrops', 'Spike step (leaves caltrops)', 'Bristling: biters are stabbed'],
   rime: ['Rime kite', 'chills biters, parry freezes them', 'Ice slide (leaves ice)', 'Sure-footed: never slips; takes 1/4 cold'],

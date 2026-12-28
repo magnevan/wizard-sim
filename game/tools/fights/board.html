@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fight storyboards</title>
+<meta name="claude:search" content="Storyboards of fights from a spellcasting game, drawn with simple shapes. Each frame runs from one spell to the next and shows who moved where, who died, how much health everybody has left and who did the damage, with totals beside a timeline. Used to compare a real player with a scripted one, and the same enemies standing differently.">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400;100,600;112,800&display=swap');
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--field:light-dark(#f3f3f1,#1a1a1a);--ink:light-dark(#111,#f1f1f1);--soft:light-dark(#5c5c5c,#a9a9a9);--line:light-dark(#d5d5d2,#363636);--foe:light-dark(#6d6d6d,#a5a5a5);--foefill:light-dark(#b9b9b6,#5d5d5d);--you:light-dark(#1f6fd0,#4b9bf2);--hurt:light-dark(#dc2626,#ff5a4f);--rock:light-dark(#a89f92,#6f675b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,Helvetica,Arial,sans-serif;overflow-x:clip}
+main{max-width:1500px;margin:auto;padding:0 max(16px,2.5vw) 64px}
+header{border-top:10px solid var(--ink);padding:18px 0 6px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 10px;text-wrap:balance}
+h2{font-size:24px;line-height:1.15;font-weight:800;font-stretch:112%;margin:0}
+p{max-width:70ch;margin:0 0 10px}.soft{color:var(--soft)}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 22px}
+nav a{display:flex;align-items:center;min-height:44px;padding:0 16px;border:2px solid var(--ink);color:var(--ink);text-decoration:none;font-weight:600}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg)}:focus-visible{outline:3px solid var(--you);outline-offset:2px}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:14px;color:var(--soft);margin:10px 0 26px}.key span{display:flex;align-items:center;gap:7px}.key svg{width:30px;height:26px;flex:none}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:34px 36px;align-items:start}
+.fight{border-top:4px solid var(--ink);padding-top:12px}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px;margin:12px 0 6px}.nums b{display:block;font-size:25px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}.nums span{font-size:13px;color:var(--soft);line-height:1.25;display:block}
+.line{width:100%;display:block;height:190px}
+.who{font-size:14px;margin:4px 0 14px}
+.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:18px 14px}
+figure{margin:0}figure svg{display:block;width:100%;background:var(--field)}
+figure:target svg{outline:3px solid var(--you)}
+figcaption{font-size:13.5px;line-height:1.35;padding-top:6px}figcaption b{display:block;font-size:15px}
+.t{font-variant-numeric:tabular-nums;color:var(--soft);float:right}
+text{font-family:Archivo,Helvetica,Arial,sans-serif}
+@media(max-width:560px){.nums{grid-template-columns:repeat(2,minmax(0,1fr))}.frames{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px}.frames figcaption{font-size:13px}}
+@media(max-width:400px){.frames{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><main>
+<header><h1 id="head"></h1><p id="lead"></p></header>
+<nav id="tabs" aria-label="Fights"></nav>
+<div class="key" id="key"></div>
+<div class="pair" id="pair"></div>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>{
+const G=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const NAMES={swarmer:'goblin',caster:'archer',wheeler:'wheel bearer',grabber:'grabber',shieldbearer:'shieldbearer',brute:'brute',carrier:'brute with rider',shaman:'shaman',firepot:'fire pot',drummer:'drummer',boltcart:'ballista',beekeeper:'beekeeper',bees:'bees',skeleton:'skeleton','dead-knight':'dead knight',ground:'burning, ground and own spells'},nm=k=>NAMES[k]??k;
+const many=(k,n)=>`${n} ${n===1?nm(k):k==='swarmer'?'goblins':nm(k)+(/s$/.test(nm(k))?'':'s')}`;
+// one shape per job: small and plain, pointing, a wall, claws, big
+const S={swarmer:.62,caster:.75,wheeler:.95,grabber:.8,brute:1.3,carrier:1.4},size=k=>S[k]??.8;
+const pts={caster:[[0,-1.15],[1,0],[0,1.15],[-1,0]],wheeler:[[-1,-1],[1,-1],[1,1],[-1,1]],shieldbearer:[[-1,-.6],[1,-.6],[1,.6],[-1,.6]],grabber:[[-1.1,-.9],[1.1,-.9],[0,1.1]],brute:[[-.5,-1],[.5,-1],[1,0],[.5,1],[-.5,1],[-1,0]]};pts.carrier=pts.brute;
+const shape=(k,x,y,a)=>{const r=size(k),p=pts[k];return p?`<polygon points="${p.map(q=>`${(x+q[0]*r).toFixed(2)},${(y+q[1]*r).toFixed(2)}`).join(' ')}" ${a}/>`:`<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r}" ${a}/>`};
+let uid=0;
+// filled from the bottom by its share of health
+const body=(k,x,y,share,stroke,wide,fill,tip)=>{const r=size(k)*1.15,id='c'+uid++;return `<g><title>${esc(tip)}</title>${shape(k,x,y,'fill="var(--bg)"')}<clipPath id="${id}"><rect x="${x-r}" y="${y+r-2*r*share}" width="${2*r}" height="${2*r*share+.1}"/></clipPath>${shape(k,x,y,`fill="${fill}" clip-path="url(#${id})"`)}${shape(k,x,y,`fill="none" stroke="${stroke}" stroke-width="${wide}" stroke-linejoin="round"`)}</g>`};
+const cross=(x,y,r=.55)=>`<path d="M${x-r} ${y-r}L${x+r} ${y+r}M${x+r} ${y-r}L${x-r} ${y+r}" stroke="var(--foe)" stroke-width=".28" stroke-linecap="round" fill="none"/>`;
+const trail=(p,c)=>p.length>1?`<polyline points="${p.map(q=>`${q[1]},${q[2]}`).join(' ')}" fill="none" stroke="${c}" stroke-width=".2" stroke-dasharray=".08 .5" stroke-linecap="round"/>`:'';
+const sum=(l,f)=>l.reduce((a,q)=>a+f(q),0),within=(l,a,b)=>l.filter(q=>q[0]>a&&q[0]<=b),at=(l,t)=>{let r=l[0];for(const q of l){if(q[0]>t+.051)break;r=q}return r};
+// a frame runs from one spell to the next; spells close together share one, and a long wait is cut
+const cuts=f=>{const o=[{a:0,says:'Before the first spell'}];for(const c of f.casts){const l=o.at(-1);if(l.cast&&c[0]-l.last<1){l.says+=', '+c[1];l.last=c[0]}else if(!l.cast&&c[0]-l.a<.7){l.says=c[1];l.cast=1;l.last=c[0]}else o.push({a:c[0],last:c[0],says:c[1],cast:1})}
+ const out=[];o.forEach((q,i)=>{const end=o[i+1]?.a??f.secs,n=Math.max(1,Math.round((end-q.a)/7));for(let k=0;k<n;k++)out.push({a:q.a+(end-q.a)*k/n,b:q.a+(end-q.a)*(k+1)/n,says:k?'No new spell':q.says,cast:!k&&q.cast})});return out};
+const W=30,H=22;
+const frame=(f,c,i,id)=>{const {a,b}=c,you=at(f.you.at,b),was=at(f.you.at,a),cx=(you[1]*2+was[1])/3,cy=(you[2]*2+was[2])/3,vx=cx-W/2,vy=cy-H/2;let u='',dots='',marks='';
+ for(let x=Math.ceil(vx/4)*4;x<vx+W;x+=4)for(let y=Math.ceil(vy/4)*4;y<vy+H;y+=4)dots+=`<circle cx="${x}" cy="${y}" r=".1"/>`;
+ const rock=f.rock.filter(q=>Math.max(q[0],q[2])>vx&&Math.min(q[0],q[2])<vx+W&&Math.max(q[1],q[3])>vy&&Math.min(q[1],q[3])<vy+H).map(q=>`M${q[0]} ${q[1]}L${q[2]} ${q[3]}`).join('');
+ const hurt=within(f.hurt,a,b),dealt=within(f.dealt,a,b),healed=sum(within(f.healed,a,b),q=>q[1]);let dead=0,out=0;
+ for(const e of f.units){if(e.at[0][0]>b||(e.died&&e.died[0]<=a))continue;const p=e.at.filter(q=>q[0]>=a-.05&&q[0]<=b+.05),harm=sum(hurt.filter(q=>q[1]===e.id),q=>q[2]),took=sum(dealt.filter(q=>q[1]===e.id),q=>q[2]);
+  const tip=`${nm(e.kind)}: took ${took.toFixed(0)}, hurt the wizard for ${harm.toFixed(0)}`;u+=trail(p,'var(--foe)');
+  if(e.died&&e.died[0]<=b){dead++;u+=`<g><title>${esc(tip+', died')}</title>${cross(e.died[1],e.died[2])}</g>`;continue}
+  const q=at(e.at,b),x=q[1],y=q[2];if(x<vx+.8||x>vx+W-.8||y<vy+.8||y>vy+H-.8){out++;const ex=Math.min(vx+W-.7,Math.max(vx+.7,x)),ey=Math.min(vy+H-.7,Math.max(vy+.7,y));marks+=`<circle cx="${ex}" cy="${ey}" r=".4" fill="${harm?'var(--hurt)':'var(--foe)'}"><title>${esc(tip+', further off')}</title></circle>`;continue}
+  marks+=body(e.kind,x,y,q[3]/e.max,harm?'var(--hurt)':'var(--foe)',harm?Math.min(.85,.25+harm/30):.18,'var(--foefill)',tip)}
+ const pain=sum(hurt,q=>q[2]),d=sum(dealt,q=>q[2]),share=Math.max(0,Math.min(1,you[3]/f.you.max));
+ const yo=`${trail(f.you.at.filter(q=>q[0]>=a-.05&&q[0]<=b+.05),'var(--you)')}${(()=>{uid++;const r=1,id='y'+uid;return `<g><title>${esc(`the wizard: ${you[3].toFixed(0)} health, ${you[4]} runes`)}</title><circle cx="${you[1]}" cy="${you[2]}" r="${r}" fill="var(--bg)"/><clipPath id="${id}"><rect x="${you[1]-r}" y="${you[2]+r-2*r*share}" width="2" height="${2*r*share}"/></clipPath><circle cx="${you[1]}" cy="${you[2]}" r="${r}" fill="var(--you)" clip-path="url(#${id})"/><circle cx="${you[1]}" cy="${you[2]}" r="${r}" fill="none" stroke="var(--you)" stroke-width=".3"/></g>`})()}`;
+ const say=[d>=1?`dealt ${d.toFixed(0)}`:'',dead?`${dead} killed`:'',pain>=1?`lost ${pain.toFixed(0)}`:'',healed>=1?`healed ${healed.toFixed(0)}`:''].filter(Boolean).join(', ')||'nothing hit';
+ return `<figure id="${id}-${i}"><svg viewBox="${vx} ${vy} ${W} ${H}" role="img" aria-label="${esc(`${c.says}, ${a.toFixed(0)} to ${b.toFixed(0)} seconds: ${say}`)}"><g fill="var(--line)">${dots}</g><path d="${rock}" stroke="var(--rock)" stroke-width=".45" stroke-linecap="round" fill="none"/>${u}${yo}${marks}</svg><figcaption><span class="t">${a.toFixed(0)}–${b.toFixed(0)} s</span><b>${esc(c.says)}</b>${say} <span class="soft">· ${you[3].toFixed(0)} health, ${you[4].toFixed(0)} runes left</span></figcaption></figure>`};
+// above: what is left of everybody's health; below the axis: harm to the wizard
+const chart=(f,max,id,cs)=>{const w=wide,h=190,l=6,r=6,top=16,base=128,X=t=>l+t/max*(w-l-r),all=sum(f.units,u=>u.max),steps=[];for(let t=0;t<=f.secs;t+=.5)steps.push([t,sum(f.units,u=>u.died&&u.died[0]<=t?0:u.at[0][0]>t?0:at(u.at,t)[3])/Math.max(all,1)]);steps.push([f.secs,0]);
+ const Y=s=>base-s*(base-top),you=f.you.at.filter((_,i)=>i%3===0).map(q=>`${X(q[0]).toFixed(1)},${Y(q[3]/f.you.max).toFixed(1)}`).join(' ');let bars='';
+ for(let t=0;t<f.secs;t+=1){const p=sum(f.hurt.filter(q=>q[0]>t&&q[0]<=t+1),q=>q[2]);if(p)bars+=`<rect x="${X(t)}" y="${base+3}" width="${Math.max(2,X(1)-X(0)-1.5)}" height="${Math.min(34,p*1.1)}" fill="var(--hurt)"><title>${t} to ${t+1} s: lost ${p.toFixed(0)}</title></rect>`}
+ const ticks=cs.map((c,i)=>c.cast?`<a href="#${id}-${i}" aria-label="Go to ${esc(c.says)}"><line x1="${X(c.a)}" x2="${X(c.a)}" y1="${top-8}" y2="${base}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="1 4"/><circle cx="${X(c.a)}" cy="${top-9}" r="4" fill="var(--ink)"><title>${esc(c.says)}, ${c.a.toFixed(1)} s</title></circle></a>`:'').join('');
+ let sec='';for(let t=0;t<=max;t+=10)sec+=`<text x="${X(t)}" y="186" font-size="13" fill="var(--soft)" text-anchor="${t?'middle':'start'}">${t}${t?'':' s'}</text>`;
+ return `<svg class="line" viewBox="0 0 ${w} ${h}" role="img" aria-label="Health left over the fight"><polygon points="${X(0)},${base} ${steps.map(q=>`${X(q[0]).toFixed(1)},${Y(q[1]).toFixed(1)}`).join(' ')} ${X(f.secs)},${base}" fill="var(--foefill)" opacity=".55"/><line x1="${l}" x2="${w-r}" y1="${base}" y2="${base}" stroke="var(--ink)"/>${ticks}<polyline points="${you}" fill="none" stroke="var(--you)" stroke-width="2.5"/>${bars}${f.falls.map(t=>`<path d="M${X(t)-5} ${base-16}l10 10m0-10l-10 10" stroke="var(--hurt)" stroke-width="3"><title>would have fallen</title></path>`).join('')}${sec}</svg>`};
+const num=(b,s)=>`<div><b>${b}</b><span>${s}</span></div>`;
+const fight=(q,max,id)=>{const f=q.film,cs=cuts(f),d=sum(f.dealt,x=>x[2]),lost=sum(f.hurt,x=>x[2]),heal=sum(f.healed,x=>x[1]);let walk=0,gap=0,n=0;f.you.at.forEach((p,i)=>{if(i)walk+=Math.hypot(p[1]-f.you.at[i-1][1],p[2]-f.you.at[i-1][2]);let near=99;for(const u of f.units){if(u.at[0][0]>p[0]||(u.died&&u.died[0]<=p[0]))continue;const e=u.at[Math.round((p[0]-u.at[0][0])*10)];if(e)near=Math.min(near,Math.hypot(e[1]-p[1],e[2]-p[2]))}if(near<99){gap+=Math.min(near,20);n++}});
+ const by={};for(const h of f.hurt){const k=f.units.find(u=>u.id===h[1])?.kind??'ground';by[k]=(by[k]??0)+h[2]}const pack={};f.units.forEach(u=>pack[u.kind]=(pack[u.kind]??0)+1);
+ return `<section class="fight"><h2>${esc(q.name)}</h2><p class="soft">${esc(q.note)}</p><div class="nums">${num(f.secs.toFixed(0)+' s','long')}${num((d/f.secs).toFixed(0),`damage a second, ${d.toFixed(0)} in all`)}${num(lost.toFixed(0),`health lost${heal?`, ${heal.toFixed(0)} healed`:''}`)}${num(f.casts.length,`spells, one every ${(f.secs/Math.max(1,f.casts.length)).toFixed(1)} s`)}${num(Math.min(...f.you.at.map(p=>p[4])).toFixed(1),'runes at the lowest')}${num(walk.toFixed(0)+' u',`walked, ${(walk/f.secs).toFixed(1)} u a second`)}${num((gap/Math.max(1,n)).toFixed(1)+' u','to the nearest enemy, on average')}${num(f.falls.length,f.falls.length===1?'fall':'falls')}</div>${chart(f,max,id,cs)}<p class="who">Against ${Object.entries(pack).map(([k,n])=>esc(many(k,n))).join(', ')}.${lost>=1?` Hurt by: ${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${esc(nm(k))} ${v.toFixed(0)}`).join(', ')}.`:''}</p><div class="frames">${cs.map((c,i)=>frame(f,c,i,id)).join('')}</div></section>`};
+$('key').innerHTML=[['wizard',`<circle cx="0" cy="0" r="1" fill="var(--you)"/>`],...['swarmer','caster','wheeler','shieldbearer','grabber','brute'].map(k=>[nm(k),shape(k,0,0,'fill="var(--foefill)" stroke="var(--foe)" stroke-width=".18"')]),['half its health',body('wheeler',0,0,.5,'var(--foe)',.18,'var(--foefill)','')],['hurt the wizard, thicker for more',body('caster',0,0,1,'var(--hurt)',.6,'var(--foefill)','')],['died in this frame',cross(0,0)],['the way it came',`<line x1="-1.6" x2="1.6" y1="0" y2="0" stroke="var(--foe)" stroke-width=".25" stroke-dasharray=".08 .5" stroke-linecap="round"/>`]].map(([t,s])=>`<span><svg viewBox="-1.8 -1.6 3.6 3.2" aria-hidden="true">${s}</svg>${esc(t)}</span>`).join('');
+$('tabs').innerHTML=G.map(g=>`<a href="#${g.id}">${esc(g.tab)}</a>`).join('');
+let shown='',wide=560;const show=()=>{const box=$('pair').clientWidth,now=Math.round(box>=1076?(box-36)/2:box);if(now!==wide){wide=now;shown=''}const h=location.hash.slice(1),g=G.find(q=>h===q.id||h.startsWith(q.id+'_'))??G[0];if(g.id===shown)return;shown=g.id;$('head').textContent=g.title;$('lead').textContent=g.lead;[...$('tabs').children].forEach((a,i)=>G[i]===g?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));const max=Math.max(...g.fights.map(q=>q.film.secs));$('pair').innerHTML=g.fights.map((q,i)=>fight(q,max,`${g.id}_${i}`)).join('');if(h.includes('_'))document.getElementById(h)?.scrollIntoView()};
+addEventListener('hashchange',show);addEventListener('resize',show);show();
+}</script></body></html>

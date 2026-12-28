@@ -4,7 +4,7 @@
  * hopeless one are on one scale. It says how packs differ from each other, never how hard one is for a person.
  */
 import {
-  ARCH, ARCHETYPES, BTN, CASTING, EL, FOES_MODE, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, createWorldWith, giveElement, quantize, spawnEnemy, step, withEnemyMagic,
+  ARCH, ARCHETYPES, BTN, CASTING, EL, FOES_MODE, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, TERRAIN, WALL, createWorldWith, giveElement, quantize, spawnEnemy, step, withEnemyMagic,
   type Mode, type PlayerInput, type World,
 } from '../../packages/sim/src';
 import { wayTo } from '../../packages/sim/src/nav';
@@ -18,8 +18,10 @@ export interface Pilot {
   last?: number;
   /** What it does with no rune left: strike with the staff, or walk off until `rests` runes are back. */
   dry: 'strike' | 'leave';
-  /** Moves: stands where it is, walks a circle and never casts, or keeps its distance. */
-  feet: 'stand' | 'circle' | 'keep';
+  /** Moves: stands where it is, walks a circle and never casts, keeps its distance, or first gets out past those on its right, then keeps its distance. */
+  feet: 'stand' | 'circle' | 'keep' | 'push';
+  /** Drops a burst on two or more who stand close together (aimed where they will be when it goes off). */
+  bursts?: boolean;
   casts: boolean;
   /** Ticks between one spell and the next choice (8 if left out), and the most elements it mixes: the two that make it as slow as a person. */
   pace?: number;
@@ -32,10 +34,16 @@ export const PILOTS = {
   back: { aim: 'back', dry: 'strike', feet: 'keep', casts: true },
   /** As Magne plays, fitted to six fights replayed from his own reports (human.probe.ts). */
   human: { aim: 'nearest', dry: 'leave', feet: 'keep', casts: true, pace: 120, mix: 3 },
+  /** The same, and it drops bursts on groups; `holds` stands its ground and `pushes` breaks out to one side. */
+  bursts: { aim: 'nearest', dry: 'leave', feet: 'keep', casts: true, pace: 120, mix: 3, bursts: true },
+  holds: { aim: 'nearest', dry: 'strike', feet: 'stand', casts: true, pace: 120, mix: 3, bursts: true },
+  pushes: { aim: 'nearest', dry: 'leave', feet: 'push', casts: true, pace: 120, mix: 3, bursts: true },
+  /** Drops its bursts on those at the back first. */
+  snipes: { aim: 'back', dry: 'leave', feet: 'keep', casts: true, pace: 120, mix: 3, bursts: true },
   leaves: { aim: 'nearest', dry: 'leave', feet: 'keep', casts: true },
 } as const satisfies Record<string, Pilot>;
 
-/** Runes a second: what Magne set on his roads. The game's own is 0.8. */
+/** Runes a second. */
 const REGEN = Number(process.env.REGEN ?? 0.5);
 const MODE: Mode = withEnemyMagic({ ...FOES_MODE, setup: () => {}, director: () => {}, regen: () => REGEN, runeMax: (_w, _i, id) => (id === EL.shield ? 4 : id === EL.sigil ? CASTING.bindings : 1) });
 /** Those who fight from behind the others. */
@@ -47,29 +55,42 @@ const RINGS = [[cold, arcane, water], [fire, arcane], [fire, earth], [fire], [ar
 const FAR = [[fire, lightning, arcane], [cold, arcane, water], [fire, arcane], [cold, earth, water], [fire, earth], [arcane], [cold, earth], [earth], [cold, water]];
 const NEAR = [...FAR.slice(0, 5), [fire, lightning], [cold, lightning], [fire], [arcane], [earth], [lightning], [cold]];
 
-export interface Fight { secs: number; won: boolean; lost: number; by: Record<string, number>; held: number; runes: number; walked: number; near: number; kills: [string, number][] }
+/** Bursts dropped at a spot: how far they reach, how long they take to go off, and how far off the wizard drops one (u, s, u). */
+const DROP = { r: 2.4, late: 0.75, far: 13 };
+const DROPS = [[fire, arcane, earth], [cold, earth, water], [fire, arcane], [fire, earth], [cold, arcane, earth], [cold, earth], [earth, water], [earth], [arcane], [cold]];
 
-export function fight(pack: readonly Who[], p: Pilot, seed: number, cap = 75, behind: readonly Who[] = []): Fight {
+/** Where everybody stands: who by who from the wizard in the middle, and rock walls that are there from the start. */
+export interface Ground { spots: (n: number, of: number, back: boolean, rnd: () => number) => readonly [number, number]; walls?: readonly (readonly [number, number, number, number])[] }
+
+export interface Fight { secs: number; won: boolean; lost: number; by: Record<string, number>; held: number; runes: number; walked: number; near: number; kills: [string, number][]; most: number }
+
+export function fight(pack: readonly Who[], p: Pilot, seed: number, cap = 75, behind: readonly Who[] = [], ground?: Ground, camera?: (w: World) => { tick: (w: World, aim: readonly [number, number], lost: number) => void }): Fight {
   const w = createWorldWith(MODE, seed, 1, { room: 'foes', dummies: false }), b = w.bodies, s = w.seats;
   let r = (seed * 2654435761) >>> 0; const rnd = () => { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; return r / 2 ** 32; };
   b.x[0] = (rnd() - 0.5) * 3; b.y[0] = 4 + (rnd() - 0.5) * 2;
   // those in front 9 to 11 u off, the others 4 u behind them, jittered by the seed: without that every seed gives the same fight
   // (`behind`: on the wizard's other side, as far off as those in front)
   const rows = [pack.filter((q) => !BACK.has(typeof q === 'number' ? q : q[0])), pack.filter((q) => BACK.has(typeof q === 'number' ? q : q[0])), behind];
-  rows.forEach((row, k) => row.forEach((q, n) => {
+  if (ground) {
+    b.x[0] = (rnd() - 0.5); b.y[0] = (rnd() - 0.5); w.enc.state[1] = 2;
+    pack.forEach((q, n) => { const arch = typeof q === 'number' ? q : q[0], [x, y] = ground.spots(n, pack.length, BACK.has(arch), rnd), i = spawnEnemy(w, arch, x, y, { face: Math.atan2(-y, -x) / 2 / Math.PI }); if (typeof q !== 'number') giveElement(w, i, q[1], 1 + rnd()); });
+    ground.walls?.forEach((s, k) => { const wl = w.walls; wl.type[k] = WALL.rock; [wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]] = s; wl.hp[k] = wl.maxHp[k] = 1; wl.owner[k] = TERRAIN; });
+  } else rows.forEach((row, k) => row.forEach((q, n) => {
     const arch = typeof q === 'number' ? q : q[0], i = spawnEnemy(w, arch, (n - (row.length - 1) / 2) * 2 + (rnd() - 0.5) * 1.5, (k === 2 ? 14 : -6 - k * 4) + (rnd() - 0.5) * 2, { face: k === 2 ? 0.75 : 0.25 });
     if (typeof q !== 'number') giveElement(w, i, q[1], 1 + rnd());
   }));
-  const f: Fight = { secs: cap, won: false, lost: 0, by: {}, held: 0, runes: 0, walked: 0, near: 0, kills: [] };
-  const mem = { plan: [] as number[], button: 0, hold: 0, rest: 20, ring: false, leaving: false, side: rnd() < 0.5 ? 1 : -1 };
+  const f: Fight = { secs: cap, won: false, lost: 0, by: {}, held: 0, runes: 0, walked: 0, near: 0, kills: [], most: 0 };
+  const mem = newMem(rnd() < 0.5 ? 1 : -1);
+  const cam = camera?.(w);
   let t = 0;
   for (; t < cap * 60; t++) {
     const foes: number[] = [];
     for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) foes.push(i);
     if (!foes.length) { f.won = true; break; }
     const before = b.hp[0], pools = s.runes.slice(0, N_EL);
-    step(w, [pilot(w, p, foes, mem), ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]);
-    f.lost += Math.max(0, before - b.hp[0]); b.hp[0] = b.maxHp[0];
+    const input = pilot(w, p, foes, mem);
+    step(w, [input, ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]);
+    const lost = Math.max(0, before - b.hp[0]); f.lost += lost; b.hp[0] = b.maxHp[0]; cam?.tick(w, [input.aimX, input.aimY], lost);
     for (let e = 0; e < N_EL; e++) if (pools[e] - s.runes[e] > 0.5) f.runes++;
     for (const e of w.events) {
       if (e.kind === 'hit' && e.who === 0 && e.amount) { const by = e.by ?? e.src ?? -1, k = by >= MAX_SEATS ? ARCHETYPES[b.arch[by]].id : by === 0 ? 'own' : 'ground'; f.by[k] = (f.by[k] ?? 0) + e.amount / 100; }
@@ -79,12 +100,21 @@ export function fight(pack: readonly Who[], p: Pilot, seed: number, cap = 75, be
     f.walked += Math.hypot(b.vx[0], b.vy[0]) / 60;
     for (const i of foes) if (Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]) < 4) f.near += 1 / 60;
   }
+  f.most = Math.max(0, ...f.kills.map(([, a]) => f.kills.filter(([, c]) => c >= a && c <= a + 0.3).length));
   f.secs = t / 60; f.lost /= 100;
   return f;
 }
 
-type Mem = { plan: number[]; button: number; hold: number; rest: number; ring: boolean; leaving: boolean; side: number };
-function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
+export type Mem = { plan: number[]; button: number; hold: number; rest: number; ring: boolean; leaving: boolean; side: number; drop: boolean; out: boolean };
+export const newMem = (side: 1 | -1 = 1): Mem => ({ plan: [], button: 0, hold: 0, rest: 20, ring: false, leaving: false, side, drop: false, out: false });
+/** The spot where a burst takes most of them in, and how many. */
+function crowd(w: World, foes: number[]): [n: number, x: number, y: number] {
+  const b = w.bodies, at = foes.map((i) => [b.x[i] + b.vx[i] * DROP.late, b.y[i] + b.vy[i] * DROP.late]); let best: [number, number, number] = [0, 0, 0];
+  for (const c of at) { const inn = at.filter((q) => Math.hypot(q[0] - c[0], q[1] - c[1]) < DROP.r); if (inn.length > best[0] && Math.hypot(c[0] - b.x[0], c[1] - b.y[0]) < DROP.far) best = [inn.length, inn.reduce((a, q) => a + q[0], 0) / inn.length, inn.reduce((a, q) => a + q[1], 0) / inn.length]; }
+  return best;
+}
+/** Its next input. `mem` is its own, from newMem. */
+export function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
   const b = w.bodies, s = w.seats, x = b.x[0], y = b.y[0], off = (i: number) => Math.hypot(b.x[i] - x, b.y[i] - y);
   const near = foes.reduce((a, i) => (off(i) < off(a) ? i : a), foes[0]), close = foes.filter((i) => off(i) < 3.2).length;
   const pick = (of: number[]) => of.reduce((a, i) => (off(i) < off(a) ? i : a), of[0]);
@@ -93,10 +123,13 @@ function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
   const t = wanted.length ? pick(wanted) : pick(others.length ? others : foes), d = off(t), has = (e: number) => s.runes[e - 1] >= 1;
   const free = [EL.fire, EL.cold, EL.lightning, EL.arcane, EL.earth, EL.water].filter(has);
   if (p.dry === 'leave' && !m.plan.length && !m.hold) m.leaving = m.leaving ? free.length < 5 : free.length === 0;
+  // whom a burst is for: those at the back while two of them stand together, or anybody
+  const group = wanted.length > 1 && crowd(w, wanted)[0] >= 2 ? wanted : foes;
   let mx = 0, my = 0, aimAt = t;
   const hugs = wanted.length > 0 || p.dry === 'strike', gap = m.leaving ? 99 : free.length ? 5.5 : hugs ? 1.2 : 5;
   if (p.feet === 'circle') { const a = Math.atan2(y, x) + 0.35 * m.side, k = 9; mx = Math.cos(a) * k - x; my = Math.sin(a) * k - y; }
-  else if (p.feet === 'keep') {
+  else if (p.feet === 'push' && !m.out) { mx = 1; my = -y * 0.3; m.out = !foes.some((i) => b.x[i] > x - 1); }
+  else if (p.feet === 'keep' || p.feet === 'push') {
     if (d > gap + 1) { const [gx, gy] = wayTo(w, 0, b.x[t], b.y[t]); mx = (gx - x) / d; my = (gy - y) / d; } else if (d < gap - 1) { mx = (x - b.x[t]) / d; my = (y - b.y[t]) / d; } else { mx = (-(b.y[t] - y) / d) * 0.6 * m.side; my = ((b.x[t] - x) / d) * 0.6 * m.side; }
     for (const i of foes) { const e = off(i); if (i !== t && e < 4) { mx += ((x - b.x[i]) / e) * (4 - e) * 0.4; my += ((y - b.y[i]) / e) * (4 - e) * 0.4; } }
     // off the room's edge: round, not into it
@@ -110,25 +143,27 @@ function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
     else if (m.hold > 0) { buttons = m.button; if (!--m.hold) { m.rest = p.pace ?? 8; } }
     else if (s.phase[0] === PHASE.idle) {
       const n = Math.min(d, off(near));
-      m.ring = false;
+      m.ring = m.drop = false;
       if (b.heldBy[0] >= 0) aimAt = b.heldBy[0];
       const best = (list: readonly (readonly number[])[]) => list.find((q) => q.length <= (p.mix ?? 3) && q.every(has));
       const cast = (q: readonly number[], ring: boolean) => { m.plan = [...q]; m.button = ring ? BTN.weapon : BTN.force; m.hold = ring ? 40 : q.includes(EL.earth) ? 40 : 165; m.ring = ring; };
       // a crowd round it: a ring. One in reach: what reaches it. None left: the staff
       const ring = close >= 3 ? best(RINGS) : undefined, long = d < LONG ? best(d < 5 ? NEAR : FAR) : undefined;
-      if (ring) cast(ring, true); else if (long) cast(long, false);
+      const drop = p.bursts && !(close >= 3) && crowd(w, group)[0] >= 2 ? best(DROPS) : undefined;
+      if (ring) cast(ring, true); else if (drop) { m.plan = [...drop]; m.button = BTN.area; m.hold = 3; m.drop = true; } else if (long) cast(long, false);
       else if (n < 2) { m.plan = []; m.button = BTN.force; m.hold = 2; }
     }
   }
   if (!free.length && off(near) < 2 && p.last === undefined) aimAt = near;
   const l = Math.hypot(mx, my) || 1, ring = m.ring && (buttons || m.hold > 0);
-  return quantize({ ...NO_INPUT, buttons, press0, moveX: Math.abs(mx) + Math.abs(my) > 0.05 ? (mx / l) * 127 : 0, moveY: Math.abs(mx) + Math.abs(my) > 0.05 ? (my / l) * 127 : 0, aimX: ring ? 0 : (b.x[aimAt] - x) * 32, aimY: ring ? 0 : (b.y[aimAt] - y) * 32 });
+  const spot = m.drop && (m.plan.length || m.hold > 0) ? crowd(w, group) : undefined;
+  return quantize({ ...NO_INPUT, buttons, press0, moveX: Math.abs(mx) + Math.abs(my) > 0.05 ? (mx / l) * 127 : 0, moveY: Math.abs(mx) + Math.abs(my) > 0.05 ? (my / l) * 127 : 0, aimX: ring ? 0 : ((spot?.[0] ? spot[1] : b.x[aimAt]) - x) * 32, aimY: ring ? 0 : ((spot?.[0] ? spot[2] : b.y[aimAt]) - y) * 32 });
 }
 
 /** The mean of several fights that differ in where everybody starts. */
-export function many(pack: readonly Who[], p: Pilot, n: number, cap?: number, behind?: readonly Who[]) {
-  const all = Array.from({ length: n }, (_, k) => fight(pack, p, 11 + k * 7, cap, behind)), mean = (g: (f: Fight) => number) => all.reduce((a, f) => a + g(f), 0) / n;
+export function many(pack: readonly Who[], p: Pilot, n: number, cap?: number, behind?: readonly Who[], ground?: Ground) {
+  const all = Array.from({ length: n }, (_, k) => fight(pack, p, 11 + k * 7, cap, behind, ground)), mean = (g: (f: Fight) => number) => all.reduce((a, f) => a + g(f), 0) / n;
   const by: Record<string, number> = {}; for (const f of all) for (const [k, v] of Object.entries(f.by)) by[k] = (by[k] ?? 0) + v / n;
   const lost = mean((f) => f.lost);
-  return { lost, sd: Math.sqrt(mean((f) => (f.lost - lost) ** 2)), secs: mean((f) => f.secs), won: mean((f) => +f.won), held: mean((f) => f.held), runes: mean((f) => f.runes), walked: mean((f) => f.walked), near: mean((f) => f.near), by };
+  return { lost, sd: Math.sqrt(mean((f) => (f.lost - lost) ** 2)), secs: mean((f) => f.secs), won: mean((f) => +f.won), held: mean((f) => f.held), runes: mean((f) => f.runes), walked: mean((f) => f.walked), near: mean((f) => f.near), most: mean((f) => f.most), by };
 }

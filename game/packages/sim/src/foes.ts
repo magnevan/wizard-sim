@@ -1,7 +1,8 @@
 /**
  * The test room for new enemies (?room=foes): the dead and the sun cult, all six in a row to look at, then the cult, then the
  * dead; from its `horn` checkpoint on, the goblins with a job (jobs.ts), each with a few others, then all together; and, from
- * `line` on, whole packs, each fought from the middle, in full health and with the runes a wizard has on the roads. In the row each keeps to its place until a wizard comes near or hurts it, and then fights to the end. The next stage comes when nobody is
+ * `line` on, whole packs, each fought from the middle, in full health and with the runes a wizard has on the roads; and, from
+ * `ahead` on, the same enemies standing differently. In the row each keeps to its place until a wizard comes near or hurts it, and then fights to the end. The next stage comes when nobody is
  * left standing, and after the last it starts over. No encounter runs (enc.state[0] stays 0), so a wizard who falls gets
  * straight up.
  */
@@ -16,6 +17,7 @@ import type { Mode } from './mode';
 import { getUp } from './rally';
 import { ROUTE } from './route';
 import { spawnEnemy } from './spawn';
+import { cosTurns, sinTurns } from './trig';
 import { KIND, MAX_SEATS, alive, fillSeat, fullRunes, type World } from './world';
 
 export const FOE_ROOM = {
@@ -29,17 +31,19 @@ export const FOE_ROOM = {
   stand: 4, apart: 1.6,
 } as const;
 /** The stages, in enc.state[1]; [2] counts the rest between them, [3] has a bit for each of the row who has woken. */
-export const FOE_STAGE = { row: 1, cult: 2, dead: 3, horn: 4, wheel: 5, pots: 6, drum: 7, bolt: 8, band: 9, rider: 10, bees: 11, line: 12, camp: 13, mender: 14, chase: 15, pincer: 16 } as const;
+export const FOE_STAGE = { row: 1, cult: 2, dead: 3, horn: 4, wheel: 5, pots: 6, drum: 7, bolt: 8, band: 9, rider: 10, bees: 11, line: 12, camp: 13, mender: 14, chase: 15, pincer: 16, ahead: 17, round: 18, bunch: 19, apart: 20, swarm: 21 } as const;
 /** Whether stage `s` is a whole pack (why: explorations/2026-12-28-what-each-role-brings). */
 const isPack = (s: number): boolean => s >= FOE_STAGE.line;
 /** Whether the wizards of the foes room have the roads' runes (a whole pack is on), and not the room's plenty. */
 export const roadRunes = (w: World): boolean => isPack(w.enc.state[1]);
-/** The stage after each: the dead and the cult go round among themselves, the goblins with a job among themselves, and so do the packs. */
-const after = (s: number): number => (s === FOE_STAGE.pincer ? FOE_STAGE.line : s === FOE_STAGE.dead ? FOE_STAGE.row : s === FOE_STAGE.bolt ? FOE_STAGE.rider : s === FOE_STAGE.bees ? FOE_STAGE.band : s === FOE_STAGE.band ? FOE_STAGE.horn : s + 1);
+/** The stage after each: the dead and the cult go round among themselves, the goblins with a job among themselves, and so do the packs, and those that show what it does where the same enemies stand. */
+const after = (s: number): number => (s === FOE_STAGE.swarm ? FOE_STAGE.ahead : s === FOE_STAGE.pincer ? FOE_STAGE.line : s === FOE_STAGE.dead ? FOE_STAGE.row : s === FOE_STAGE.bolt ? FOE_STAGE.rider : s === FOE_STAGE.bees ? FOE_STAGE.band : s === FOE_STAGE.band ? FOE_STAGE.horn : s + 1);
 
 type Spot = readonly [arch: number, x: number, y: number, el?: number];
 /** `n` ordinary goblins side by side, in front. */
 const goblins = (n: number): Spot[] => Array.from({ length: n }, (_, k) => [ARCH.swarmer, (k - (n - 1) / 2) * 1.6, -6]);
+/** `who` on an arc round the middle, the first of the wizards' places, `far` u off and `turn` of a full turn from one to the next. */
+const ring = (who: readonly number[], far: number, turn: number): Spot[] => who.map((a, k) => { const at = (k - (who.length - 1) / 2) * turn; return [a, sinTurns(at) * far, FOE_ROOM.stand - cosTurns(at) * far]; });
 const STAGES: Readonly<Record<number, readonly Spot[]>> = {
   [FOE_STAGE.row]: [ARCH.cultist, ARCH.cultBruiser, ARCH.cultPriest, ARCH.necromancer, ARCH.deadKnight, ARCH.skeleton].map((a, k) => [a, (k - 2.5) * 3, FOE_ROOM.row]),
   [FOE_STAGE.cult]: [[ARCH.cultPriest, 0, -12], [ARCH.cultBruiser, 0, -8], [ARCH.cultist, -4, -8], [ARCH.cultist, -2, -9], [ARCH.cultist, 2, -9], [ARCH.cultist, 4, -8]],
@@ -58,6 +62,12 @@ const STAGES: Readonly<Record<number, readonly Spot[]>> = {
   [FOE_STAGE.mender]: [[ARCH.brute, 0, -8], [ARCH.shaman, 0, -14, EL.life], [ARCH.caster, -4, -12], [ARCH.caster, 4, -12], ...goblins(2)],
   [FOE_STAGE.chase]: [[ARCH.drummer, 0, -13], [ARCH.grabber, -4, -8], [ARCH.grabber, 0, -9], [ARCH.grabber, 4, -8], ...goblins(4)],
   [FOE_STAGE.pincer]: [[ARCH.caster, -4.5, -12], [ARCH.caster, -1.5, -13], [ARCH.caster, 1.5, -13], [ARCH.caster, 4.5, -12], ...goblins(2), [ARCH.grabber, -3, 14], [ARCH.grabber, 3, 14]],
+  // where they stand: the same ten from one side and from all round, the same six archers together and apart, and a crowd to drop at a stroke
+  [FOE_STAGE.ahead]: [...ring([ARCH.caster, ARCH.caster, ARCH.caster, ARCH.caster], 12, 0.02), ...goblins(6)],
+  [FOE_STAGE.round]: ring([ARCH.caster, ARCH.swarmer, ARCH.swarmer, ARCH.caster, ARCH.swarmer, ARCH.caster, ARCH.swarmer, ARCH.swarmer, ARCH.caster, ARCH.swarmer], 10, 0.1),
+  [FOE_STAGE.bunch]: [-1, 0, 1].flatMap((x) => [[ARCH.caster, x, -7], [ARCH.caster, x, -8]] as Spot[]),
+  [FOE_STAGE.apart]: ring(Array<number>(6).fill(ARCH.caster), 11, 0.065),
+  [FOE_STAGE.swarm]: [-1, 1].flatMap((side) => Array.from({ length: 12 }, (_, k): Spot => [ARCH.swarmer, side * (10 + Math.floor(k / 4) * 1.3), FOE_ROOM.stand + ((k % 4) - 1.5) * 1.3])),
   [FOE_STAGE.band]: [[ARCH.wheeler, 0, -8], [ARCH.boltcart, 0, -12], [ARCH.wardrum, -4, -13], [ARCH.drummer, 4, -13], [ARCH.firepot, 7, -11], ...goblins(4)],
 };
 
@@ -138,5 +148,10 @@ export const FOES_MODE: Mode = withEnemyMagic({
     { id: 'mender', name: 'A pack: the brute they keep on his feet', apply: (w) => startFoes(w, FOE_STAGE.mender) },
     { id: 'chase', name: 'A pack: the drummer and the grabbers', apply: (w) => startFoes(w, FOE_STAGE.chase) },
     { id: 'pincer', name: 'A pack: archers ahead, grabbers behind', apply: (w) => startFoes(w, FOE_STAGE.pincer) },
+    { id: 'ahead', name: 'Ten enemies, all from one side', apply: (w) => startFoes(w, FOE_STAGE.ahead) },
+    { id: 'round', name: 'The same ten, all round you', apply: (w) => startFoes(w, FOE_STAGE.round) },
+    { id: 'bunch', name: 'Six archers, close together', apply: (w) => startFoes(w, FOE_STAGE.bunch) },
+    { id: 'apart', name: 'The same six, spread out', apply: (w) => startFoes(w, FOE_STAGE.apart) },
+    { id: 'swarm', name: 'Two dozen goblins, half from each side', apply: (w) => startFoes(w, FOE_STAGE.swarm) },
   ],
 });

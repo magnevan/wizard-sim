@@ -1,6 +1,6 @@
 # 2026-12-28: What each role brings to a pack
 
-The user asked to "think more (and test) how packs of enemies will challenge the player, and what each role brings". This follows the compositions table in [encounter-level AI](2026-11-14-encounter-level-ai.md), which was written before the roles existed. Nothing on the roads has changed: the proposals at the end wait for the user to play the packs. How long fights last, and their waves, are looked at separately.
+The user asked to "think more (and test) how packs of enemies will challenge the player, and what each role brings". This follows the compositions table in [encounter-level AI](2026-11-14-encounter-level-ai.md), which was written before the roles existed. Where they stand matters as much, and has [its own page](2026-12-28-where-they-stand.md). Nothing on the roads has changed: the proposals at the end wait for the user to play the packs. How long fights last, and their waves, are looked at separately.
 
 **To play them:** `?room=foes&at=line`, or "New enemies" on the start page from "A pack: archers behind wheels". Five packs, one after the other. An F9 report afterwards can be measured the same way as below.
 

@@ -43,6 +43,6 @@ const PACKS: [string, Who[], Who[]?][] = [
 it('mixes', async () => {
   await loadRoom('foes'); const out = `shots/tmp/mixes-${k}.jsonl`; writeFileSync(out, '');
   let i = 0;
-  for (const [name, pack, behind] of PACKS.filter((q) => ONLY.test(q[0]))) for (const way of ['human', 'back', 'circles'] as const) if (i++ % n === k)
+  for (const [name, pack, behind] of PACKS.filter((q) => ONLY.test(q[0]))) for (const way of (process.env.WAYS ?? 'bursts,human,back,circles').split(',') as ('bursts' | 'human' | 'back' | 'circles')[]) if (i++ % n === k)
     appendFileSync(out, `${JSON.stringify({ name, way, ...many(pack, way === 'back' ? { ...PILOTS.human, pace: PACE, mix: MIX, aim: 'back' } : way === 'human' ? { ...PILOTS.human, pace: PACE, mix: MIX } : PILOTS[way], N, way === 'circles' ? 25 : 75, behind) })}\n`);
 }, 900_000);

@@ -5,7 +5,7 @@ topic: Balance and tuning
 ---
 # One fight in three lengths, to feel how runes run out
 
-**Decision.** A test room, "One fight, three lengths" (`#lengths`), plays the goblins' toll gate as a short, a standard and a long fight, with rune regen at 0.5 a second. The fights on the roads are unchanged. (The regen everywhere else became [0.5 as well](2026-12-28-half-a-rune-a-second.md) later the same day.) What the room proposes, for the user to judge by playing it:
+**Decision.** A test room, "One fight, three lengths" (`#lengths`), plays the goblins' toll gate as a short, a standard and a long fight, with rune regen at 0.5 a second. The fights on the roads are unchanged. (The regen everywhere but in the opening became [0.5 as well](2026-12-28-half-a-rune-a-second.md) later the same day.) What the room proposes, for the user to judge by playing it:
 
 - A fight's size is counted in full sets of runes. A wizard on the roads starts with seven, one of each element. The short fight is about one set, the standard two to three, the long four to five.
 - Longer fights are hard through **overlap**: the next group comes when three of the one before are left. A pause long enough to refill (about 14 s at 0.5) makes each group a short fight of its own.

@@ -1,7 +1,7 @@
 // Scores the netcode on recorded matches: what a friend's page would have shown over a slow link, and how fast a tick runs.
 // How it works, what the numbers mean and what they can't see: tools/net-score/README.md. Usage (from game/):
 //   node scripts/net-score.mjs pack <report.json.gz> --lands <dir> --out <dir> [--tree <checkout>]    once per report, with a checkout of the report's build
-//   node scripts/net-score.mjs score <pack or dir>... --lands <dir> [--tree <checkout>] [--builds <dir>] [--hands sent|headings] [--links a,b] [--window 60] [--every 1] [--jobs 4] [--json out.json]
+//   node scripts/net-score.mjs score <pack or dir>... --lands <dir> [--tree <checkout>] [--builds <dir>] [--hands sent|headings] [--links a,b] [--window 60] [--every 1] [--quick old.json] [--jobs 4] [--json out.json]
 //   node scripts/net-score.mjs compare <old.json> <new.json>    two of those --json files: the change, and how sure it is
 //   node scripts/net-score.mjs speed <pack or dir>... --lands <dir> --old <checkout> --new <checkout> [--every 8] [--rounds 6] [--json out.json]
 import { fork } from 'node:child_process';
@@ -13,7 +13,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 
 const GAME = resolve(dirname(fileURLToPath(import.meta.url)), '..'), TOOL = join(GAME, 'tools/net-score');
 const [cmd, ...args] = process.argv.slice(2);
-const FLAGS = ['--lands', '--out', '--tree', '--hands', '--links', '--every', '--jobs', '--json', '--old', '--new', '--rounds', '--builds', '--window'];
+const FLAGS = ['--lands', '--out', '--tree', '--hands', '--links', '--every', '--jobs', '--json', '--old', '--new', '--rounds', '--builds', '--window', '--quick'];
 const opt = (name, or) => { const i = args.indexOf(name); return i < 0 ? or : args[i + 1]; };
 const files = args.filter((a, i) => !a.startsWith('--') && !FLAGS.includes(args[i - 1]));
 
@@ -89,12 +89,19 @@ function pick(every) {
   const all = packsIn(files).flatMap((f) => readPack(f).stretches.map((_, i) => [f, i]));
   return all.filter((_, k) => k % every === 0);
 }
+/** For a quick look: of the stretches scored in `file` (an old version's --json), the fifth in which a friend's page was corrected the most. */
+function telling(file) {
+  const { by, total } = JSON.parse(readFileSync(file, 'utf8')), counts = ['friendMoved', 'othersMoved', 'hitsUndone', 'damageUndone'];
+  const much = (at) => Object.entries(by[at]).reduce((a, [link, c]) => a + counts.reduce((b, n) => b + c[n] / (total[link].count[n] || 1), 0), 0);
+  const top = new Set(Object.keys(by).map((at) => [at, much(at)]).sort((a, b) => b[1] - a[1]).slice(0, Math.ceil(Object.keys(by).length / 5)).map(([at]) => at));
+  return packsIn(files).flatMap((f) => { const p = readPack(f); return p.stretches.flatMap((x, i) => (top.has(`${p.name} ${x.tick}`) ? [[f, i]] : [])); });
+}
 const lands = () => resolve(opt('--lands', join(GAME, 'packages/client/public/lands')));
 const per = (n, minutes, digits = 1) => (n / minutes).toFixed(digits);
 
 async function score() {
   const tree = resolve(opt('--tree', GAME)), hands = opt('--hands', 'sent'), jobs = Number(opt('--jobs', availableParallelism())), tmp = mkdtempSync(join(tmpdir(), 'net-score-'));
-  const names = opt('--links'), work = pick(Number(opt('--every', 1)));
+  const names = opt('--links'), work = opt('--quick') ? telling(opt('--quick')) : pick(Number(opt('--every', 1)));
   try {
     const made = new Map(), of = new Map(packsIn(files).map((f) => [f, rulesFor(readPack(f).commit, tree)]));
     for (const rules of new Set(of.values())) { const at = join(tmp, `${made.size}`); made.set(rules, { at: join(at, 'main.mjs'), m: await bundle('score.ts', tree, at, rules) }); }

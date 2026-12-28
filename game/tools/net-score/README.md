@@ -10,12 +10,14 @@ The recordings are somebody's own play: keep them, and the packs made of them, o
 git worktree add <builds>/build-<commit> <commit>        # the build a report names, with game/node_modules linked in
 node scripts/net-score.mjs pack <report.json.gz> --lands <lands> --out <packs> --tree <builds>/build-<commit>
 node scripts/net-score.mjs score <packs> --lands <lands> --builds <builds> [--tree <checkout>] [--hands headings] [--every 5]
+node scripts/net-score.mjs score <packs> ... --quick <old.json> [--links overseas,awful] --json <new.json>   # a quick look
 node scripts/net-score.mjs compare <old.json> <new.json>                  # two scores saved with --json
 node scripts/net-score.mjs speed <packs> --lands <lands> --old <checkout> --new <checkout>
 ```
 
 - `pack` replays the report on its own build, checks it against the hashes the player's page saved, and cuts it into stretches of up to 10 s in which somebody does something. Stretches where no input changes for a second are left out. That also drops a spell held steadily on one spot, which is as easy to guess as standing. Each stretch keeps the recorded world it starts from, so a rule that moves a wizard a little can't add up over a match.
 - `score` prints a table, a minute of play each. `--tree` is the checkout whose session (`packages/net`) is judged. The page's own loop around it (how often it sends, how it catches up; `netSteps` in main3d.ts, `flush` in netplay.ts) is a copy in `score.ts`: a version that changes that needs the copy changed too. `--builds` holds the recordings' own builds, whose rules the worlds are played by. `--every 5` takes every fifth stretch, for a quick look. `--window` is how far a page may rewind (ticks).
+- `--quick` plays only the fifth of the stretches in which the old version's score had the most to correct: most of the play has next to nothing to undo, so those hold about nine tenths of the undone hits. Compare the result with the old version's full score; only the stretches both have count. It is for trying things out. Fights replay less for nothing than walks do, so `replayed ticks` moves less in it than in the full score, and a version that makes quiet play worse goes unseen: the full score decides.
 - `compare` gives the change between two saved scores, with the bounds it lies between if the stretches are drawn again at random. A change whose bounds include 0 may be luck.
 - `speed` times two checkouts on the same stretches, each round in a process of its own with the two taking turns. Run it with the old checkout as both first: that is the noise. Nothing else may run on the machine meanwhile.
 

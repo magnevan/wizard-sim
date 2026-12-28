@@ -135,11 +135,10 @@ function leeSpots(feet: readonly Stood[], to: { roots: number[]; fans: number[] 
   }
 }
 
-/** The same plants at a cliff's foot (x, y in u, the ground's height in m), where that is turf. */
-function footSpots(at: readonly number[][], to: { roots: number[]; fans: number[] }, F = groundFields()): void {
-  if (F) for (const [x, y, low] of at) {
-    const q = Math.floor((y - F.y0) / 0.5) * F.nx + Math.floor((x - F.x0) / 0.5), k = hash(x, y), h = LEE.h[0] + (LEE.h[1] - LEE.h[0]) * k, c = LEE.cells[Math.floor(hash(y, x) * LEE.cells.length)];
-    if (!F.lawn[q] || F.walled[q] || Math.abs(F.top[q] - low) > 0.05) continue;
+/** The same plants at a cliff's foot (x, y in u, the ground's height in m). */
+function footSpots(at: readonly number[][], to: { roots: number[]; fans: number[] }): void {
+  for (const [x, y, low] of at) {
+    const k = hash(x, y), h = LEE.h[0] + (LEE.h[1] - LEE.h[0]) * k, c = LEE.cells[Math.floor(hash(y, x) * LEE.cells.length)];
     to.roots.push(x, low / 0.6, y); to.fans.push(h * 1.05, h, k < 0.5 ? c : -c - 1);
   }
 }

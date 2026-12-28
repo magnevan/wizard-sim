@@ -15,21 +15,27 @@ const cards = (g: THREE.Group) => { const out: THREE.Vector3[] = []; g.updateMat
 
 describe('what grows on the green cliffs', () => {
   it('hangs ivy from the brink down the face, in front of the stones', () => {
-    const rock = wall(line(), 6), at = cards(cliffIvy(rock, line(), 6, 0, false)!), mesh = new THREE.Mesh(rock, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const rock = wall(line(), 6), at = cards(cliffIvy(rock, line(), 6, 0, false, () => true)!), mesh = new THREE.Mesh(rock, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
     mesh.updateMatrixWorld();
     expect(at.length).toBeGreaterThan(300); expect(Math.min(...at.map((p) => p.y))).toBeGreaterThan(-0.3); expect(Math.max(...at.map((p) => p.y))).toBeLessThan(6.4); expect(at.some((p) => p.y < 3)).toBe(true);
     const low = at.filter((p) => p.y < 5.5), buried = low.filter((p) => { const hit = new THREE.Raycaster(new THREE.Vector3(p.x, p.y, 60), new THREE.Vector3(0, 0, -1)).intersectObject(mesh)[0]; return hit && hit.point.z > p.z + 0.15; });
     expect(buried.length / low.length).toBeLessThan(0.08);
   });
   it('leaves a low step and a face turned from the camera bare', () => {
-    expect(cliffIvy(wall(line(), 1.5), line(), 1.5, 0, false)).toBeNull();
-    expect(cliffIvy(wall(line(true), 6), line(true), 6, 0, false)).toBeNull();
+    expect(cliffIvy(wall(line(), 1.5), line(), 1.5, 0, false, () => true)).toBeNull();
+    expect(cliffIvy(wall(line(true), 6), line(true), 6, 0, false, () => true)).toBeNull();
+    expect(cliffIvy(wall(line(), 6), line(), 6, 0, false, () => false)).toBeNull();
   });
   it('sinks boulders in open turf only, behind the edge', () => {
     const all = rimStones(line(), 3, false, () => true);
     expect(all.length).toBeGreaterThan(4);
     for (const s of all) expect(s.y).toBeLessThan(40.2);
+    expect(rimStones(line(), 3, false, (_, y) => y < 40.6).length).toBe(all.length);   // (asked about the turf behind the edge, never out over the drop)
     expect(rimStones(line(), 3, false, () => false)).toEqual([]);
+  });
+  it('hangs none past the stone at a face\'s end', () => {
+    const all = cards(cliffIvy(wall(line(), 6), line(), 6, 0, false, () => true)!);
+    for (const p of all) { expect(p.x).toBeGreaterThan(-3); expect(p.x).toBeLessThan(63); }
   });
   it('stands its plants out past the foot of the stones', () => {
     const at = footPlants(line(), false);

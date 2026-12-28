@@ -6,12 +6,12 @@
 import * as THREE from 'three';
 import { Foliage, LEAF_BROAD, LEAF_DROOP, rng, type Pal } from './foliage';
 import { cliffFront, cliffStretches } from './kit-cliff';
-import type { Scree } from './kit-ground';
+import { groundFields, type Scree } from './kit-ground';
 import { rasterMax } from './vine-hang';
 
 const M = 1 / 0.6;   // u per metre
-/** Ivy: a try every so many u and its odds, the least drop with any (u), how wide (u) and how much of the drop it covers, its longest (u); `turn`: how far a face may turn from the camera and still have some. */
-const IVY = { every: 2.7, odds: 0.72, least: 1.8, w: [1, 2.6], part: [0.5, 1], long: 6.5, turn: -0.35, strand: 0.26, step: 0.24, fall: 0.5, lift: 0.1 };
+/** Ivy: a try every so many u and its odds, the least drop with any (u), how wide (u) and how much of the drop it covers, its longest (u); `turn`: how far a face may turn from the camera and still have some; `back`: how far onto the turf it reaches (u); `bare`: the share of leaves left out. */
+const IVY = { every: 2.7, odds: 0.72, least: 1.8, w: [1, 2.6], part: [0.5, 1], long: 6.5, turn: -0.35, strand: 0.26, step: 0.24, fall: 0.5, lift: 0.16, back: 0.75, bare: 0.14 };
 /** Boulders in the turf: a try every so many u and its odds, how far back from the edge (u), and their size (u): nobody is stopped by them, so they stay small and by the brink, where nobody walks. */
 const RIM = { every: 5, odds: 0.62, back: [-0.15, 0.3], r: [0.34, 0.62] };
 /** Plants at the foot: a clump every so many u and its odds, how many and how far out from the stones (u). */
@@ -31,14 +31,21 @@ function tries(pts: number[][], inset: boolean, every: number, odds: number, sal
   });
 }
 
+/** Whether there is open turf at a point of the floor at `h` (m): no road, yard, house or built edge. */
+export function openTurf(x: number, y: number, h: number, F = groundFields()): boolean {
+  if (!F) return false;
+  const i = Math.floor((x - F.x0) / 0.5), j = Math.floor((y - F.y0) / 0.5), q = j * F.nx + i;
+  return i >= 0 && j >= 0 && i < F.nx && j < F.ny && !!F.lawn[q] && !F.walled[q] && F.top[q] === Math.fround(h) && F.soil[q] <= 0.05 && F.dHard[q] > 0.8 && F.dWear[q] > 0.8 && !F.houses[q];
+}
+
 /**
  * Ivy over a wall of crags (`rock`, in the scene's u; its top `h` and foot `low`): out of the turf at the brink and down the nearest gap
- * between two stones, its strands lying on the stone, and swinging free where the stone falls back faster than they do.
+ * between two stones, its strands lying on the stone, and swinging free where the stone falls back faster than they do. `lawn`: whether there is open turf at a point on top.
  */
-export function cliffIvy(rock: THREE.BufferGeometry, pts: number[][], h: number, low: number, inset: boolean): THREE.Group | null {
+export function cliffIvy(rock: THREE.BufferGeometry, pts: number[][], h: number, low: number, inset: boolean, lawn: (x: number, y: number) => boolean): THREE.Group | null {
   const drop = h - low;
   if (drop < IVY.least) return null;
-  const spots = tries(pts, inset, IVY.every, IVY.odds, 1).filter(({ d }) => d[0] > IVY.turn);   // (the drop's side is (-dy, dx))
+  const spots = tries(pts, inset, IVY.every, IVY.odds, 1).filter(({ p, d }) => d[0] > IVY.turn && lawn(p[0] + d[1] * 0.7, p[1] - d[0] * 0.7));   // (the drop's side is (-dy, dx))
   if (!spots.length) return null;
   const at = rock.getAttribute('position').array, idx = rock.index!.array, all = new THREE.Group();
   for (const { p, d: [dx, dy], seed } of spots) {
@@ -51,27 +58,33 @@ export function cliffIvy(rock: THREE.BufferGeometry, pts: number[][], h: number,
       if (Math.abs(tris[tris.length - 1]) > 6) tris.length -= 9;   // (another straight's, round the bend)
     }
     const cell = 0.2, us = Array.from({ length: 27 }, (_, i) => (i - 13) * cell), ys = Array.from({ length: Math.ceil(drop / cell) }, (_, j) => h - (j + 0.5) * cell);
-    const face = rasterMax(tris, tris.length / 9, 0, 1, 2, us, ys, 6, 0), out = (u: number, j: number) => face[Math.max(0, Math.min(us.length - 1, Math.round(u / cell) + 13)) * ys.length + Math.min(ys.length - 1, j)];
-    // the gap: where the upper half of the face stands least far out
-    const deep = (u: number) => { let s = 0; const n = Math.max(1, ys.length >> 1); for (let j = 0; j < n; j++) s += out(u, j); return s / n; };
+    const face = rasterMax(tris, tris.length / 9, 0, 1, 2, us, ys, 6, 0), one = (i: number, j: number) => face[Math.max(0, Math.min(us.length - 1, i)) * ys.length + Math.max(0, Math.min(ys.length - 1, j))];
+    // (how far out the stone stands over a leaf's breadth, 0 where there is none)
+    const out = (u: number, j: number) => { const i = Math.round(u / cell) + 13; return one(i, j) && Math.max(one(i, j), one(i - 1, j), one(i + 1, j), one(i, j - 1), one(i, j + 1)); };
+    // the gap: where the upper half of the face stands least far out, and there is stone behind it all
+    const deep = (u: number) => { let s = 0; const n = Math.max(1, ys.length >> 1); for (let j = 1; j < n; j++) s += out(u, j) || 9; return s / n; };
     let mid = 0; for (let u = -1.4; u <= 1.41; u += cell) if (deep(u) < deep(mid) - 0.02) mid = u;
+    if (deep(mid) > 4) continue;
     const r = rng(Math.floor(seed * 1e6)), F = new Foliage(r), w = mix(IVY.w, r()), len = Math.min(IVY.long, drop * mix(IVY.part, r())), pals: Pal[] = r() < 0.7 ? ['lawn', 'sage'] : ['sage', 'lawn'];
     const leaf = (u: number, y: number, z: number, size: number, ao: number, k: number) => F.card([u / M, y / M, z / M], [(r() - 0.5) * 0.7, 0.6, 1], (size * (0.8 + r() * 0.4)) / M,
       pick(r, r() < 0.92 ? LEAF_BROAD : LEAF_DROOP), pals[r() < 0.8 ? 0 : 1], ao + (r() - 0.5) * 0.2, { roll: (r() - 0.5) * 1.1, sway: 0.3 + k, flip: r() < 0.5, lift: 0.4 });
     for (let u = mid - w / 2; u <= mid + w / 2; u += IVY.strand * (0.7 + 0.6 * r())) {
       const side = Math.abs(u - mid) / (w / 2), L = len * (1 - 0.75 * side * side) * (0.55 + 0.45 * r());
       let x = u, z = Math.max(0.75, out(u, 1)) + IVY.lift, sway = (r() - 0.5) * 0.1;
-      for (let back = 0.2; back < 1.1 * (1 - 0.5 * side); back += IVY.step) leaf(x + (r() - 0.5) * 0.2, h + 0.12, z - back, 0.23, 0.72, 0);   // (over the turf it comes out of)
+      for (let back = 0.2; back < IVY.back * (1 - 0.5 * side); back += IVY.step) leaf(x + (r() - 0.5) * 0.2, h + 0.12, z - back, 0.21, 0.5, 0);   // (over the turf it comes out of)
       for (let y = 0; y < L; y += IVY.step * (0.7 + 0.5 * r())) {
         const k = y / L; x += sway + (mid - u) * 0.02 + (r() - 0.5) * 0.08; sway *= 0.9;
-        z = Math.max(out(x, Math.floor(y / cell)) + IVY.lift, z - IVY.step * IVY.fall);
+        const stone = out(x, Math.floor(y / cell));
+        if (!stone && y > cell) break;   // (past the face's end)
+        z = Math.max(stone + IVY.lift, z - IVY.step * IVY.fall);
+        if (r() < IVY.bare) continue;
         leaf(x, h - y, z, 0.26 - 0.1 * k, 0.78 - 0.4 * k, k);
       }
     }
     const g = F.build(); g.scale.setScalar(M); g.position.set(p[0], 0, p[1]); g.rotation.y = -Math.atan2(dy, dx);
     all.add(g);
   }
-  return all;
+  return all.children.length ? all : null;
 }
 const pick = <T>(r: () => number, xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math.floor(r() * xs.length))];
 

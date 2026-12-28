@@ -1,0 +1,72 @@
+{
+ "slug": "lamplighter",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1.0333,
+   "stride": 1.2112
+  },
+  "run": {
+   "source": "run",
+   "duration": 0.6333,
+   "stride": 2.5589
+  },
+  "idle": {
+   "source": "idle",
+   "duration": 5.9667
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [
+  {
+   "node": "hand-lantern carrier",
+   "axis": "hand-lantern carrier axis",
+   "k": 0.1,
+   "firm": []
+  }
+ ],
+ "height": 2.3166,
+ "props": [
+  {
+   "node": "hand-lantern carrier",
+   "name": "hand-lantern",
+   "bone": "LeftHand",
+   "drop": true
+  }
+ ],
+ "tris": 4999,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHand_End",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHand_End",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "LeftToe_end",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "RightToe_end"
+ ]
+}

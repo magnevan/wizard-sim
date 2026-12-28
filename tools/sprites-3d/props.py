@@ -486,4 +486,38 @@ ENEMY_ARMS = {
     'grave-lantern': lambda: in_hand('necromancer', 'grave-lantern', 0.85 / 3.6, 0.93, 0),
     'chipped-sword': lambda: in_hand('dead-knight', 'chipped-sword', 2.9 / 3.6, 0.13, UPRIGHT - 0.3, UPRIGHT),
 }
-PROPS = {'lantern': lantern, 'lantern-cap': lambda: lantern('cap'), 'knife': knife, 'hooked-blade': hooked_blade, 'shortsword': shortsword, 'practice-sword': practice_sword, 'wrench': wrench, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff, **ENEMY_ARMS}
+
+
+def hangs(prop, slug, name, length, grip, tilt=0, turn=0, stout=1):
+    """in_hand, straight up and down in the closed fist (`tilt` pi: head down) and kept so (`~k`) however the hand turns; `stout` times as thick."""
+    made = in_hand(slug, name, length, grip, tilt, turn)
+    for o in made: o.data.transform(Matrix.Diagonal((stout, stout, 1, 1)))
+    PROP_AXIS[prop] = tuple((FRAME.to_3x3().inverted() @ Vector((0, 0, 1))).normalized())
+    return made
+
+
+def warm_glass(objs):
+    """The necromancer's pale green panes as lamplight: the picture's bright texels, which are only the panes, turned gold and lit from inside."""
+    import numpy as np
+    for o in objs:
+        for n in o.data.materials[0].node_tree.nodes:
+            if n.type != 'TEX_IMAGE' or n.image.colorspace_settings.name == 'Non-Color': continue
+            px = np.empty(len(n.image.pixels), np.float32); n.image.pixels.foreach_get(px); px = px.reshape(-1, 4)
+            lum = px[:, :3].max(1, keepdims=True); glass = np.clip((lum - 0.55) / 0.15, 0, 1)
+            px[:, :3] = px[:, :3] * (1 - glass) + glass * lum ** 2 * np.array([1.05, 0.74, 0.26], np.float32)
+            n.image.pixels.foreach_set(px.ravel()); n.image.update(); n.image.pack()
+            glow = bpy.data.images.new(n.image.name + ' glow', *n.image.size); px[:, :3] *= glass
+            glow.pixels.foreach_set(px.ravel()); glow.update(); glow.pack()
+            tree = o.data.materials[0].node_tree; t = tree.nodes.new('ShaderNodeTexImage'); t.image = glow
+            bsdf = next(q for q in tree.nodes if q.type == 'BSDF_PRINCIPLED')
+            tree.links.new(t.outputs['Color'], bsdf.inputs['Emission Color']); bsdf.inputs['Emission Strength'].default_value = 1.0
+            break
+    return objs
+
+
+# the shadow town's gravedigger leans on the necromancer's shovel, and its lamplighter holds up his lantern (2026-12-28)
+TOWN_THINGS = {
+    'spade': lambda: hangs('spade', 'necromancer', 'shovel', 0.47, 0.05, math.pi, 0.6, 1.9),
+    'hand-lantern': lambda: warm_glass(hangs('hand-lantern', 'necromancer', 'grave-lantern', 0.4, 0.93)),
+}
+PROPS = {'lantern': lantern, 'lantern-cap': lambda: lantern('cap'), 'knife': knife, 'hooked-blade': hooked_blade, 'shortsword': shortsword, 'practice-sword': practice_sword, 'wrench': wrench, 'hilt': hilt, 'hilt-left': lambda: hilt(-1), 'list-board': list_board, 'bow': bow, 'spear': spear, 'shield': shield, 'soldier-shield': soldier_shield, 'soldier-bow': soldier_bow, 'hook': hook, 'maul': maul, 'sergeant-maul': sergeant_maul, 'staff': staff, **ENEMY_ARMS, **TOWN_THINGS}

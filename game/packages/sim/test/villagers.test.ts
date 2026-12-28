@@ -125,6 +125,11 @@ describe('the couple in the house by the road', () => {
 });
 
 describe('the people of the shadow town', () => {
+  it('are the town\'s own people too when you start past the town', () => {
+    const w = room(1, 'village'), at = w.trip!.place, who = [...w.bodies.kind.keys()].filter((i) => at[i] >= TOWNSFOLK.from);
+    expect(who.length).toBeGreaterThan(2);
+  });
+
   it('call you into the light, say what lights a lamp, count the lamps with you and thank you', () => {
     const w = room(1), m = markerOf(w.def, 'town')!, said: string[] = [];
     const wait = (secs: number): void => { for (let t = 0; t < secs * 60; t++) { w.bodies.hp[0] = w.bodies.maxHp[0]; w.bodies.x[0] = m.x; w.bodies.y[0] = m.y; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); const l = folkLine(w, [0]); if (l && said[said.length - 1] !== l.text) said.push(l.text); } };

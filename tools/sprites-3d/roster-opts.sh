@@ -26,6 +26,8 @@ declare -A OPTS=(
   [nurse]="--height=1.2" [guard]="--height=1.3 --fists=Right:1.2 --prop=$P:shortsword@RightHand" [groundskeeper]="--height=1.2" 
   [farmwife]="--height=1.17" [farmhand]="--height=1.2" [oldwoman]="--height=1.05"   # the country people (export.sh only)
   [smith]="--height=1.32" [reeve]="--height=1.29" [innkeeper]="--height=1.13" [miller]="--height=1.07" [shepherd]="--height=1.07" [child]="--height=0.8"   # and those who have a trade in a village
+  # the four who wait by the shadow town's last lamp (export.sh only)
+  [lamplighter]="--height=1.17 --fists=Left:1.2 --prop=$P:hand-lantern~0.1@LeftHand" [gravedigger]="--height=1.3 --fists=Left:1.2 --prop=$P:spade~0.1@LeftHand" [town-nurse]="--height=1.2" [mayor]="--height=1.2"
   [horse]="--height=1.6 --hips=hips --track=head"   # the travelling merchant's (export.sh only)
   # (two of them bring what they fought with to the freed well; hidden unless the game asks, view3d/patients.ts)
   [wounded]="--height=1.28 --prop=$P:soldier-bow@Spine02 --show=none" [wounded2]="--height=1.22 --prop=$P:soldier-shield@LeftForeArm --show=none"

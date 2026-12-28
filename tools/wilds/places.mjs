@@ -405,7 +405,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       const town = spot.town;
       mark('town', town.x, town.y);
       [[0, 8.5], [-15, -3.4], [15, 3.4], [-28, 3.4], [29, -3.4]].forEach(([d, o], i) => { const [x, y] = beside(town, d, o); mark(`lamp-${i}`, x, y, 1); if (!i) objects.push({ id: 'town-lamp', kind: 'loose', piece: 'dress.iron-street-lamp', at: at(x, y), h: floor(x, y), live: true }); }); // (before the houses, which keep off them: a lamp nobody can walk up to can't be lit)
-      for (const [q, [d, o]] of [[-3, 9.5], [3, 10], [12, 7]].entries()) mark(`folk-${q}`, ...beside(town, d, o), 0.6);
+      for (const [q, [d, o]] of [[-3.4, 6.6], [3.4, 6.6], [3, 10.2], [-3, 10.2]].entries()) mark(`folk-${q}`, ...beside(town, d, o), 0.6);
       const inTown = houses(town, 12, TOWN, 11, { name: 'a house of the shadow town', look: 'dark-town' });
       // the shades come out from between the houses, wherever there is room for one
       for (let q = 0, a = 0.3; q < 12 && a < 20; a += 0.37) { const p = ring(town, a, town.r - 3 - (q % 3) * 3); if (clear(...p, 1.2) && even(...p, 1)) mark(`shade-${q++}`, ...p, 0.8); }

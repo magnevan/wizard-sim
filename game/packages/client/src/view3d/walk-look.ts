@@ -71,8 +71,8 @@ export class WalkLook {
       this.vx += (dx / dt - this.vx) * k; this.vy += (dy / dt - this.vy) * k;
       if (far > 0) this.way += (dy / far - this.way) * (1 - Math.exp(-far / TRAIL));
     }
-    const walks = Math.hypot(this.vx, this.vy) > WALKS;
-    if (!walks) this.way *= Math.exp(-s / FORGET);
+    const speed = Math.hypot(this.vx, this.vy), walks = speed > WALKS;
+    if (!walks) this.way *= Math.exp(-s / FORGET * (1 - speed / WALKS));
     const scale = viewH / VIEW_H, most = Math.max(0, Math.min(this.lead * scale, NORTH_ROOM * scale - halfY)), comes = foe && this.way >= BACK;
     if (this.way < BACK) this.want = 0;
     else if (walks) this.want = Math.max(this.want, Math.min(1, (this.way - SLANT) / (STRAIGHT - SLANT)));

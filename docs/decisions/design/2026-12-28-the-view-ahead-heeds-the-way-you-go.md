@@ -9,7 +9,7 @@ supersedes: [design/2026-12-27-the-view-slides-ahead-walking-down]
 **Decision.** The camera slides up to 6 u ahead of you as you walk down the screen, so the rune panel doesn't cover the way. Two things call for it:
 
 - **You walk down.** It goes by your last few steps (about 3 u), not by the moment. Less than about 40 degrees below sideways it stays where it is; from 60 degrees it slides all the way. It goes back once you clearly walk up (more than 30 degrees).
-- **An enemy the red arrows point to is where the panel lies**, and isn't after somebody else. One who only waits or works gets no arrow, so the camera doesn't give them away either. This also works while you stand, but not while you back off up the screen, stops of a second or so included. Once they are in sight, or gone, the view stays where it got to.
+- **An enemy the red arrows point to is where the panel lies**, and isn't after somebody else. One who only waits or works gets no arrow, so the camera doesn't give them away either. This also works while you stand, but not while you back off up the screen, short stops included (about a second if you go straight up, less on a slant). Once they are in sight, or gone, the view stays where it got to.
 
 It never slides while you cast or place something, so the ground under your aim stays put. The panels are unchanged, and it stays out of the way where a place already leads the view (the battery's turrets, the last fight's portals, a camp's fire).
 

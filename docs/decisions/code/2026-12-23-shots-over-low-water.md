@@ -13,4 +13,6 @@ topic: Sim and determinism
 
 **Nobody stands on it.** The banks no longer seal the water, so a blink asks the cell too: without that a wizard could blink onto the river and fight from where nobody reaches.
 
+**Since 2026-12-28** the generated lands' banks stop nobody and their water takes ice ([record](2026-12-28-water-depth-from-the-room.md)); Survive's river is as it was.
+
 **Known gap.** Enemies find their way as before and don't pick a spot to shoot over the water on purpose.

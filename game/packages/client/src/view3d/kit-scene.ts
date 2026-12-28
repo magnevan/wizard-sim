@@ -21,7 +21,7 @@ import { layOnReliefSteps } from '../world/relief';
 import { holdRelief, reliefAt } from '../world/relief-map';
 import { loadSettled } from '../world/settled';
 import { onFlight, type FlightRun } from './flight-foot';
-import { loadRiverArt } from '../world/kit-river';
+import { bankAt, loadRiverArt } from '../world/kit-river';
 import { buildKitSteps, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
 import { heightGrid, heightIn } from '../world/kit-bake';
 import type { Lamp } from '../world/lamp-bake';
@@ -61,7 +61,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   portals: () => import('../world/kit-portals.json'),
   foes: () => import('../world/kit-foes.json'),
   barrow: () => import('../world/kit-barrow.json'),
-  challenge: () => import('../world/kit-foes.json'), // the field where fights are rated (content's DERIVED_ROOMS)
+  challenge: () => import('../world/kit-trip.json'), // the places along the first road where fights are rated (content's DERIVED_ROOMS)
   lengths: () => import('../world/kit-trip4.json'), // the fourth road's toll gate (content's DERIVED_ROOMS)
   wilds: () => import('../world/kit-wilds.json'),
   trip: () => import('../world/kit-trip.json'),
@@ -304,8 +304,8 @@ export class KitScene {
    * (cached), and a flight only on its paving, not on its side walls. Without a bake, everything walkable is raycast.
    */
   heightAt(x: number, z: number): number {
-    const h = this.levelAt(x, z);
-    return h + this.lies(x, z, h);   // (NaN stays NaN; a scene without a bake is never bent)
+    const at = this.levelAt(x, z), h = at + this.lies(x, z, at), bank = bankAt(x, z);   // (NaN stays NaN; a scene without a bake is never bent)
+    return bank > h ? bank : h;
   }
   /** The same without the drawn ground's rise and fall: the height the sim's floors have. */
   levelAt(x: number, z: number): number {

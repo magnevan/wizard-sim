@@ -22,6 +22,7 @@ import { tickDirector } from './director';
 import { tickNav } from './nav';
 import { hasteOf, tickStructures } from './structures';
 import { tiredWalk } from './tired';
+import { holdInWater, wadePace } from './wade';
 import { HIT_KIND, chillSlowOf, setHitKind, tickStatuses } from './hit';
 import { sureFooted, tickGuards, walkMult } from './guards';
 import { BTN, type PlayerInput } from './input';
@@ -49,7 +50,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
     let mx = inp.moveX / 127, my = inp.moveY / 127;
     const m = Math.sqrt(mx * mx + my * my);
     if (m > 1) { mx /= m; my /= m; }
-    let speed = BODY.walkSpeed * (1 - chillSlowOf(b.chill[i])) * hasteOf(w, i) * walkMult(w, i) * tiredWalk(w, i); // carrying a guard or weapon, blocking, the Bulwark, a held Special
+    let speed = BODY.walkSpeed * (1 - chillSlowOf(b.chill[i])) * hasteOf(w, i) * walkMult(w, i) * tiredWalk(w, i) * wadePace(w, i); // carrying a guard or weapon, blocking, the Bulwark, a held Special
     const ph = s.phase[i];
     if (ph === PHASE.channel || ph === PHASE.charge || s.handT[i] > TAP || s.chargeT[i] > 0) speed *= BODY.castWalk; // a Heavy charges like a spell
     if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk
@@ -73,7 +74,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
     if (b.frozen[i]) { b.kx[i] = b.ky[i] = 0; continue; }
     const rooted = fixedBody(w, i); // dummies, brambles and vine knots
     const pinned = b.root[i] > 0; // pinned by the spear's javelin: no walking, but blows still move it
-    if (!rooted) { b.x[i] += ((pinned ? 0 : b.vx[i]) + b.kx[i]) * DT; b.y[i] += ((pinned ? 0 : b.vy[i]) + b.ky[i]) * DT; }
+    if (!rooted) { const ox = b.x[i], oy = b.y[i]; b.x[i] += ((pinned ? 0 : b.vx[i]) + b.kx[i]) * DT; b.y[i] += ((pinned ? 0 : b.vy[i]) + b.ky[i]) * DT; holdInWater(w, i, ox, oy); }
     const decay = onIce(w, i) && sureFooted(w, i) ? 0.985 : KNOCK_DECAY; // only the Rime kite skates on ice (its Ice slide)
     b.kx[i] *= decay; b.ky[i] *= decay;
     if (Math.abs(b.kx[i]) < 1e-3) b.kx[i] = 0;

@@ -1163,7 +1163,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
   const room = opts.room ?? 'sanctum', def = ROOMS[room], dims = ROOM_DIMS[room], cells = dims.gw * dims.gh;
   const [ww, wh, snap] = navWindow(dims), win = mode.navRoom ? [dims.gw, dims.gh, snap] : [ww, wh, snap], winCells = win[0] * win[1];
   const w: World = {
-    dims, def, terrain: createTerrain(def), mode, starts: def.starts,
+    dims, def, terrain: createTerrain(def, mode.wades), mode, starts: def.starts,
     clock: new Uint32Array([0, seed >>> 0]), rng: createRng(seed),
     bodies: bodies(MAX_BODIES), seats: seats(MAX_SEATS), missiles: missiles(MAX_MISSILES), zones: zones(MAX_ZONES),
     surf: { kind: u8(cells), life: i32(cells), heat: u8(cells) }, live: liveCells(cells),

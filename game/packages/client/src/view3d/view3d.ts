@@ -45,6 +45,7 @@ import { DrumView } from './drum';
 import { BasinView } from './basin';
 import { FlameView, flameBodyFx } from './flame';
 import { IceView, iceBodyFx } from './ice';
+import { WadeView } from './wade';
 import { EnemyMagicView } from './enemy-magic';
 import { HarborView } from './harbor';
 import { HarborLook } from './harbor-look';
@@ -165,6 +166,9 @@ const PICK_REACH = 3.2;
 const CLOTH = 0.2;
 const PICK_FOOT = new THREE.Vector3(), PICK_MID = new THREE.Vector3(), PICK_A = new THREE.Vector3(), PICK_B = new THREE.Vector3();
 
+/** u the view is from the wizard when it jumps there instead of gliding. */
+const JUMPS = 25;
+
 export class View3D implements GameView {
   readonly renderer: THREE.WebGLRenderer;
   /** The 2D canvas over the 3D one, for the HUD (transparent, takes no pointer events). */
@@ -200,6 +204,7 @@ export class View3D implements GameView {
   private flame: FlameView | null = null;
   /** The grey ice room's bay, made with the room (view3d/ice.ts). */
   private ice: IceView | null = null;
+  private wade: WadeView | null = null;
   /** Goblins' glass and portals (view3d/enemy-magic.ts), made with a world that can have them. */
   private magic: EnemyMagicView | null = null;
   /** The dry basin's well, cart and water (view3d/basin.ts), made with a world that has it. */
@@ -848,6 +853,8 @@ export class View3D implements GameView {
       // and ahead on the way down the screen, clear of the rune panel, or toward an enemy coming from under it, when nothing above has the view (walk-look.ts)
       const taken = !this.hud.paint.rect.shown || this.camera.pull !== 1 || Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) > 0.05;
       const ahead = this.walkLook.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => (p !== PHASE.idle || (w.seats.prevButtons[s] & BTN.area) !== 0) && this.isLocal(s)), taken, !taken && foeBelow(w, (x0 + x1) / 2, (y0 + y1) / 2, this.camera.viewH, this.isLocal));
+      // (the next fight to rate is at another place of the same room)
+      if (w.mode.id === 'challenge' && Math.hypot(sceneX(x) - this.camera.target.x, sceneZ(y) - this.camera.target.z) > JUMPS) this.camera.reset();
       this.camera.follow([{ x, y: y + ahead }], dt);
     }
     prof.end();
@@ -866,6 +873,9 @@ export class View3D implements GameView {
     const [lx, ly] = this.drawnAt(w, Math.max(0, this.localSeat), alpha);
     this.hud.caption = this.spells.infusion.demo && this.spells.infusion.bodyFx(Math.max(0, this.localSeat), infT, lx, ly) && lastInfusionTakes() ? `TAKES: ${lastInfusionTakes().toUpperCase()}` : null;
     // a beam's target shows its new statuses as the beam's line reaches it, on the body as in the effects (fx/status-hold.ts)
+    const wades = w.terrain.depth.length > 0;
+    if (wades) (this.wade ??= new WadeView(this.scene, (x, y) => { const h = this.kit.levelAt(sceneX(x), sceneZ(y)); return Number.isNaN(h) ? this.camera.target.y : h; })).begin(w, alpha, this.kit.loadedAt); else this.wade?.hide();
+    this.bodies.sinks = wades ? (i, x, y, h) => this.wade!.sinks(w, i, x, y, h) : null;
     prof.begin('bodies'); this.bodies.update(this.spells.statusView(w, w.clock[0] / 60), alpha, now, (x, y) => ground(x, y), this.smooth); prof.end();
     prof.begin('spells');
     // the effects clock is sim time, as the FX lab runs it
@@ -977,6 +987,7 @@ export class View3D implements GameView {
       if (patientsHere(w)) (this.patients ??= new PatientsView(this.scene)).sync(w, alpha, now / 1000, (i) => this.drawnAt(w, i, alpha), ground, this.kit.data);
       else this.patients?.hide();
       prof.end();
+      if (wades) this.wade!.sync(w, simX(this.camera.target.x), simY(this.camera.target.z), (i) => this.drawnAt(w, i, alpha));
       if (sinkOf(w)) (this.sunk ??= new SunkRings(this.scene)).sync(w, now, (i) => this.drawnAt(w, i, alpha), ground, this.kit.loadedAt); else this.sunk?.hide();
       if (w.run) (this.survive ??= new SurviveView(this.scene)).sync(w, now, ground); else this.survive?.hide();
       const fight = flameOn(w) ? flameSite(w.def) : undefined;
@@ -1019,16 +1030,17 @@ export class View3D implements GameView {
       if (w.harbor && yardFireCalled(w)) loadHarborFolk();
       if (w.yardFire && yardFireLaid(w) && yardNear(w)) this.yardFire!.sync(w, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.yardFire?.hide();
       prof.end();
-      if (w.mode.id === 'wilds' || w.trip) (this.campfire ??= new CampfireView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.campfire?.hide();
-      if (w.trip && optOn('woodmist') && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.woodMist ??= new WoodMist(this.scene)).sync(this.kit.data, (x, z) => this.kit.heightAt(x, z), (w.clock[0] + alpha) / 60, this.hour ?? HOUR.gold, this.mood); else this.woodMist?.hide();
-      if (w.trip && optOn('woodlight') && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.woodLight ??= new WoodLight(this.scene)).sync(this.kit.data, (x, z) => this.kit.heightAt(x, z), (w.clock[0] + alpha) / 60, this.hour ?? HOUR.gold, this.mood, this.wizardsAt(w, alpha)); else this.woodLight?.hide();
+      const onRoad = !!w.trip || w.mode.id === 'challenge'; // (the fights to rate are on the first road)
+      if (w.mode.id === 'wilds' || onRoad) (this.campfire ??= new CampfireView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.campfire?.hide();
+      if (onRoad && optOn('woodmist') && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.woodMist ??= new WoodMist(this.scene)).sync(this.kit.data, (x, z) => this.kit.heightAt(x, z), (w.clock[0] + alpha) / 60, this.hour ?? HOUR.gold, this.mood); else this.woodMist?.hide();
+      if (onRoad && optOn('woodlight') && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.woodLight ??= new WoodLight(this.scene)).sync(this.kit.data, (x, z) => this.kit.heightAt(x, z), (w.clock[0] + alpha) / 60, this.hour ?? HOUR.gold, this.mood, this.wizardsAt(w, alpha)); else this.woodLight?.hide();
       if (w.night) (this.nightCamp ??= new NightCampView(this.scene)).draw(w, (w.clock[0] + alpha) / 60, dt, (s) => this.isLocal(s), ground); else this.nightCamp?.hide();
       if (w.folk) (this.villagerDoors ??= new VillagerDoors(this.scene)).update(w, dt, ground); else this.villagerDoors?.hide();
       if (w.folk) (this.villagerGift ??= new VillagerGift(this.scene)).update(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.villagerGift?.hide();
       if (w.folk) (this.villagerThings ??= new VillagerThings(this.scene)).update(w, this.camera.target, ground, (i, bones) => this.bodies.skinAt(i, bones)); else this.villagerThings?.hide();
-      if (w.trip) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
+      if (onRoad) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
-      if (w.trip || w.mode.id === 'foes' || w.mode.id === 'challenge' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
+      if (onRoad || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       if (sledgeNow(w)) (this.carried ??= new CarriedView(this.scene)).sync(w, (i) => this.drawnAt(w, i, alpha), ground); else this.carried?.hide();
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();

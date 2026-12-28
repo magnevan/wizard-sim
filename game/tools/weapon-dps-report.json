@@ -1,5 +1,23 @@
 {
  "generated": "npm run balance:weapons",
+ "runes": {
+  "max": {
+   "water": 5,
+   "life": 4,
+   "shield": 0,
+   "cold": 5,
+   "lightning": 4,
+   "arcane": 4,
+   "sigil": 0,
+   "fire": 5,
+   "earth": 4,
+   "ice": 0,
+   "steam": 0
+  },
+  "regen": 0.5,
+  "emptyShare": 2,
+  "surviveStart": 2
+ },
  "rows": [
   {
    "row": "staff strike",
@@ -188,10 +206,10 @@
   {
    "row": "Arcane beam x2",
    "dps10": 33.3,
-   "dps30": 32.8,
-   "runes30": 12,
-   "perRune30": 82,
-   "dmg30": 984
+   "dps30": 25.9,
+   "runes30": 10,
+   "perRune30": 77.6,
+   "dmg30": 776
   },
   {
    "row": "Fire spray",
@@ -204,26 +222,26 @@
   {
    "row": "Fire spray x2",
    "dps10": 30.9,
-   "dps30": 35.9,
-   "runes30": 22,
-   "perRune30": 48.9,
-   "dmg30": 1077
+   "dps30": 33.9,
+   "runes30": 20,
+   "perRune30": 50.8,
+   "dmg30": 1016
   },
   {
    "row": "Earth rock",
    "dps10": 23.9,
-   "dps30": 23.5,
-   "runes30": 22,
+   "dps30": 19.2,
+   "runes30": 18,
    "perRune30": 32,
-   "dmg30": 704
+   "dmg30": 576
   },
   {
    "row": "Earth rock x2",
-   "dps10": 35.2,
-   "dps30": 30.5,
-   "runes30": 26,
+   "dps10": 28.2,
+   "dps30": 21.1,
+   "runes30": 18,
    "perRune30": 35.2,
-   "dmg30": 915
+   "dmg30": 634
   },
   {
    "row": "Ice shards",

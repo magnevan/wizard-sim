@@ -14,7 +14,7 @@ const HOT = 3;
 
 export function waveLines(w: World, seat: number): WaveLines | null {
   const st = w.enc.state, e = w.enc, r = w.run, secs = Math.ceil(st[2] / 60);
-  if (st[0] === PHASE_ENC.off) return null;
+  if (st[0] === PHASE_ENC.off || w.mode.id === 'challenge') return null; // (the fights to rate have a sign of their own: challenge-panel.ts)
   let line = '', hot = false;
   const sub: string[] = [];
   if (st[0] === PHASE_ENC.lull) {

@@ -1,0 +1,101 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { CHALLENGE, CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, ROUNDS, TERRAIN, T, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
+
+const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
+const run = (w: World, secs: number): void => { for (let t = 0; t < T(secs); t++) step(w, still); };
+const foes = (w: World): number[] => { const out: number[] = []; for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) out.push(i); return out; };
+const beat = (w: World): void => { for (const i of foes(w)) w.bodies.hp[i] = 0; };
+const fight = (id: string, players = 1): World => createWorld(7, players, { room: 'challenge', checkpoint: id });
+
+beforeAll(async () => { await loadRoom('challenge'); });
+
+describe('the fights to rate', () => {
+  it('are each whole: their own id, a guess in words, and everybody on the field and off the rocks', () => {
+    const wrong: string[] = [], ids = new Set<string>();
+    for (const f of CHALLENGES) {
+      const say = (what: string): void => { wrong.push(`${f.id}: ${what}`); };
+      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.id) || ids.has(f.id)) say('its id is taken, or not words with dashes');
+      ids.add(f.id);
+      const g = f.guess;
+      for (const n of [g.looks, g.hard, g.fun]) if (!Number.isInteger(n) || n < 1 || n > 5) say(`a guess of ${n}`);
+      if (!g.choice.trim() || !g.why.trim()) say('no choice, or no reason for the guess');
+      if (!f.groups.length || f.groups.length > 20 || f.groups[0].left !== undefined || f.groups[0].at !== undefined) say('its groups');
+      if ((f.rocks?.length ?? 0) > MAX_WALLS / 4) say('more rock than leaves room for the wizards\' walls');
+      const spots = [['start', ...(f.start ?? [0, 0])] as const, ...f.groups.flatMap((q) => q.who.map(([who, x, y]) => [who, x, y] as const))];
+      if (spots.length > (MAX_BODIES - MAX_SEATS) / 2) say('too many');
+      for (const [who, x, y] of spots) {
+        if (Math.abs(x) > 31 || Math.abs(y) > 21) say(`${who} at ${x}, ${y} is off the field`);
+        for (const [x1, y1, x2, y2] of f.rocks ?? []) {
+          const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2, k = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / l2));
+          if (Math.hypot(x - x1 - k * (x2 - x1), y - y1 - k * (y2 - y1)) < 0.9) say(`${who} at ${x}, ${y} stands in rock`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(ROUNDS.map((r) => r.made)).toEqual(ROUNDS.map((r) => r.made).sort().reverse());
+  });
+
+  it('begin with the first group only, and the next comes when few are left or its time is up', () => {
+    const w = fight('three-calls'), f = CHALLENGES.find((c) => c.id === 'three-calls')!;
+    expect(foes(w)).toHaveLength(f.groups[0].who.length);
+    beat(w); run(w, 0.1);
+    expect(foes(w).filter((i) => w.bodies.hp[i] > 0)).toHaveLength(f.groups[1].who.length);
+    expect(challengeNow(w)!.over).toBeUndefined();
+    const late = fight('two-stones');
+    late.bodies.hp[0] = late.bodies.maxHp[0] = 1e5;
+    run(late, 8.8);
+    expect(foes(late)).toHaveLength(7);
+    run(late, 0.4);
+    expect(foes(late)).toHaveLength(9);
+  });
+
+  it('leave a camp in peace until a wizard is near or hurts somebody', () => {
+    const w = fight('quiet-camp');
+    run(w, 5);
+    expect(challengeNow(w)!.secs).toBe(0);
+    expect(w.bodies.hp[0]).toBe(w.bodies.maxHp[0]);
+    w.bodies.hp[foes(w)[0]] -= 1; run(w, 1);
+    expect(challengeNow(w)!.secs).toBeGreaterThan(0.9);
+  });
+
+  it('are over with the last one down, or with every wizard down, and nothing more comes', () => {
+    const w = fight('two-brutes');
+    beat(w); run(w, 0.1);
+    expect(challengeNow(w)!.over).toBe('won');
+    run(w, 5);
+    expect(challengeNow(w)).toMatchObject({ over: 'won', fight: { id: 'two-brutes' } });
+    expect(foes(w)).toHaveLength(0);
+    const l = fight('two-brutes');
+    for (let t = 0; t < T(30) && !challengeNow(l)!.over; t++) { l.bodies.hp[0] = Math.min(l.bodies.hp[0], 1); step(l, still); }
+    expect(challengeNow(l)!.over).toBe('lost');
+  });
+
+  it('leave the field empty until one is named', () => {
+    const w = createWorld(7, 1, { room: 'challenge' });
+    run(w, 1);
+    expect([challengeNow(w), w.mode.reached!(w), foes(w).length]).toEqual([null, undefined, 0]);
+  });
+
+  it('give friends a moment to look: nobody moves until it is up, or a wizard starts it', () => {
+    const w = fight('two-brutes', 2), at = foes(w).map((i) => [w.bodies.x[i], w.bodies.y[i]]);
+    run(w, CHALLENGE.look - 0.2);
+    expect(challengeNow(w)!.comes).toBeGreaterThan(0);
+    foes(w).forEach((i, k) => expect(Math.hypot(w.bodies.x[i] - at[k][0], w.bodies.y[i] - at[k][1])).toBeLessThan(0.3));
+    run(w, 1);
+    expect(challengeNow(w)!.secs).toBeGreaterThan(0.5);
+    expect(challengeNow(w)!.comes).toBeUndefined();
+    const s = fight('two-brutes', 2);
+    run(s, 1); s.bodies.hp[foes(s)[0]] -= 1; run(s, 0.5);
+    expect(challengeNow(s)!.secs).toBeGreaterThan(0);
+  });
+
+  it('go on the same from a snapshot, rocks, groups and all', () => {
+    const w = fight('two-stones', 2);
+    run(w, 5);
+    const snap = snapshot(w), other = fight('two-stones', 2);
+    restore(other, snap);
+    run(w, 6); run(other, 6);
+    expect(hashWorld(other)).toBe(hashWorld(w));
+    expect([...w.walls.owner].filter((o) => o === TERRAIN).length).toBeGreaterThanOrEqual(2);
+  });
+});

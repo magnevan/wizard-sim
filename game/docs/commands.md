@@ -20,6 +20,9 @@ npm run check:menu     # build, then the Esc menu in headless Chrome: Esc opens 
                        # switching the scenario from the keyboard; screenshots in shots/ (--out dir)
 npm run check:report   # build, then the report box in headless Chrome (in the infirmary): it pauses, typing stays in it (from the first key, while it loads), Enter closes it and sends what it
                        # showed while play goes on (slow, refused, tried again) and the match log in it replays, the GitHub button opens the issue
+npm run check:fights   # build, then the fights to rate in headless Chrome: alone (list, questions, rating, watching back, a report that fails and goes on the
+                       # next visit), then two pages in one match; -- --draw takes the pictures with the art (scripts/fights-check.mjs)
+npm run fight-ratings -- [reports]  # the ratings of made fights beside their builders' guesses (tools/challenges/README.md); --save adds them to the record
 npm run report -- <report.json.gz>  # a report from the game (tools/reports-inbox/): prints it, replays its match, says where the replay parts from the player's world
 node scripts/net-score.mjs score <packs> # the netcode scored on recorded matches: what a friend's page showed and took back, replays, waiting; `speed`: a tick, old against new (tools/net-score/README.md)
 npm run servers        # the local game servers across all worktrees: port, worktree, clients; kill and start; f: play with a friend (tools/servers/)

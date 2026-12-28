@@ -17,22 +17,23 @@ export class Outbox {
 
   constructor() { document.body.appendChild(this.root); }
 
-  /** Sends a report; never rejects, the notice says how it went. `making` holds the match log, so it may take a moment. */
-  async send(making: Promise<ReportFile>, picture: string | null): Promise<void> {
+  /** Sends a report; never rejects, the notice says how it went. `making` holds the match log, so it may take a moment. `what`: the notice's word for it. */
+  async send(making: Promise<ReportFile>, picture: string | null, what: 'report' | 'rating' = 'report', onSent: () => void = () => {}): Promise<void> {
     const row = el('div', 'background:rgba(26,23,38,.94);border:1px solid #3c3552;padding:6px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;');
     row.className = 'report-notice'; // lazy-panels.ts and report-check.mjs know it by this
     row.setAttribute('role', 'status');
     this.root.append(row);
     const go = async (): Promise<void> => {
-      row.replaceChildren('Sending your report…');
+      row.replaceChildren(`Sending your ${what}…`);
       try {
         const r = await making;
         await sendReport(r, picture);
-        row.replaceChildren(`Report sent, thank you. It is ${r.id}.`);
+        onSent();
+        row.replaceChildren(what === 'rating' ? 'Rating sent, thank you.' : `Report sent, thank you. It is ${r.id}.`);
         setTimeout(() => row.remove(), SENT_MS);
       } catch (err) {
         console.error('report not sent', err);
-        row.replaceChildren(`Report not sent: ${(err as Error).message}.`,
+        row.replaceChildren(`${what === 'rating' ? 'Rating' : 'Report'} not sent: ${(err as Error).message}.`,
           this.button('Try again', () => void go()),
           this.button('Save a copy', () => void making.then(saveReport)),
           this.button('Close', () => row.remove()));

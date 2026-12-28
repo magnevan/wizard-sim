@@ -1,0 +1,49 @@
+/**
+ * What a rated fight is (challenge.ts plays it, the client's challenge-panel.ts asks about it): plain data, so that making one
+ * needs no other code. How to make one, and what a guess is for: tools/challenges/README.md.
+ * why: design/2026-12-28-fights-to-rate
+ */
+
+/** The enemies a fight can have, by the names players use. */
+export type Foe = 'goblin' | 'archer' | 'brute' | 'shieldbearer' | 'grabber' | 'shaman' | 'wheel bearer' | 'fire pots' | 'drummer' | 'war drum' | 'ballista' | 'brute with rider' | 'beekeeper'
+  | 'skeleton' | 'dead knight' | 'necromancer' | 'cultist' | 'cult bruiser' | 'cult priest';
+/** Who, and where they stand or come in: u from the field's middle, x to the right and y down the screen. A shaman without an element holds glass and looses bolts; a necromancer casts cold. */
+export type Foes = readonly [who: Foe, x: number, y: number, element?: 'fire' | 'cold' | 'life' | 'shield'];
+
+export interface Group {
+  readonly who: readonly Foes[];
+  /** They come when at most this many of those before still stand, or this many s after the fight began, whichever is first. With neither they come once all are beaten; the first group has neither. */
+  readonly left?: number;
+  readonly at?: number;
+}
+
+/** How a fight looks, plays and why, on the scales the player answers on (1 to 5). */
+export interface Guess {
+  /** How hard it looks before it starts, and how hard it turns out: 1 trivial, 2 easy, 3 fair, 4 hard, 5 deadly. */
+  readonly looks: number;
+  readonly hard: number;
+  /** 1 dull, 2 so-so, 3 fine, 4 fun, 5 great. */
+  readonly fun: number;
+  /** The choice it should force on the player, in a sentence or two, said to them. */
+  readonly choice: string;
+  /** What the guess rests on: other fights they rated, what the scripted wizards did. */
+  readonly why: string;
+}
+
+export interface Challenge {
+  /** Lower-case words with dashes, never used again for another fight. */
+  readonly id: string;
+  /** What the player reads before the fight, so it gives nothing of the guess away. */
+  readonly name: string;
+  /** Where the wizards begin (default: the middle). */
+  readonly start?: readonly [x: number, y: number];
+  /** Rock walls, each a line from one point to the other: they stop feet and shots, and nothing breaks them. A Blink goes past them. */
+  readonly rocks?: readonly (readonly [x1: number, y1: number, x2: number, y2: number])[];
+  /** Those of the first group keep their places until a wizard is this near one of them, u, or hurts one. Without it they come at once. */
+  readonly sees?: number;
+  readonly groups: readonly Group[];
+  readonly guess: Guess;
+}
+
+/** The fights of one round of building, and the day they were made. */
+export interface Round { readonly made: string; readonly by: string; readonly fights: readonly Challenge[] }

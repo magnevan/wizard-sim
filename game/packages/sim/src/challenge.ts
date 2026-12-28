@@ -1,0 +1,136 @@
+/**
+ * The field where fights are rated (?room=challenge&at=<fight id>): one fight of challenges/ in each world, begun whole, with the
+ * runes, regen and falls of the roads. With no fight named the field is empty, and once one is over nothing more comes: the client
+ * asks about it and begins the next (challenge-panel.ts). Its enemies are the same however many play.
+ *
+ * All of its state is in enc.state: [1] which fight (NONE: none), and a bit from 8 up for each group that has come, [2] ticks since
+ * it began (0: nobody has moved yet), [3] ticks since it was over, below 0 when it was lost. [0] stays 1: the downed stay down (sink.ts).
+ * why: design/2026-12-28-fights-to-rate
+ */
+import { ARCH, standsBy } from './archetypes';
+import { clearHands } from './battery';
+import { giveElement } from './casters';
+import { CHALLENGES, type Challenge, type Foe } from './challenges';
+import { WALL } from './compile';
+import { T } from './config';
+import { EL, elementName, N_EL } from './elements';
+import { withEnemyMagic } from './enemy-magic';
+import { len } from './geom';
+import type { Mode, Rest } from './mode';
+import { getUp } from './rally';
+import { ROUTE } from './route';
+import { allDown, forgetFalls, tickSink } from './sink';
+import { spawnEnemy } from './spawn';
+import { atan2Turns } from './trig';
+import { KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type World } from './world';
+
+export const CHALLENGE = {
+  /** u between the wizards where they begin. */
+  apart: 1.6,
+  /** With friends the world can't wait while each says how hard it looks, so the enemies do: s, or until a wizard is `near` one of them (u) or hurts one. */
+  look: 7,
+  near: 5,
+} as const;
+
+export const FOE_ARCH: Readonly<Record<Foe, number>> = {
+  goblin: ARCH.swarmer, archer: ARCH.caster, brute: ARCH.brute, shieldbearer: ARCH.shieldbearer, grabber: ARCH.grabber, shaman: ARCH.shaman, 'wheel bearer': ARCH.wheeler,
+  'fire pots': ARCH.firepot, drummer: ARCH.drummer, 'war drum': ARCH.wardrum, ballista: ARCH.boltcart, 'brute with rider': ARCH.carrier, beekeeper: ARCH.beekeeper,
+  skeleton: ARCH.skeleton, 'dead knight': ARCH.deadKnight, necromancer: ARCH.necromancer, cultist: ARCH.cultist, 'cult bruiser': ARCH.cultBruiser, 'cult priest': ARCH.cultPriest,
+};
+
+/** Where groups that have come start in enc.state[1]. */
+const CAME = 8;
+const NONE = (1 << CAME) - 1;
+/** None on an empty field. */
+const fightOf = (w: World): Challenge | undefined => CHALLENGES[w.enc.state[1] & NONE];
+const together = (w: World): boolean => { let n = 0; for (let s = 0; s < MAX_SEATS; s++) n += w.seats.active[s]; return n > 1; };
+const cameOf = (w: World): number => w.enc.state[1] >> CAME;
+
+/** Those still to beat (a war drum is none). */
+function left(w: World): number {
+  const b = w.bodies;
+  let n = 0;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && b.hp[i] > 0 && !standsBy(b.arch[i])) n++;
+  return n;
+}
+
+/** Group k comes, each looking at where the wizards began. */
+function bring(w: World, k: number): void {
+  const f = fightOf(w)!, [sx, sy] = f.start ?? [0, 0];
+  for (const [who, x, y, el] of f.groups[k].who) {
+    const i = spawnEnemy(w, FOE_ARCH[who], x, y, { face: atan2Turns(sy - y, sx - x) });
+    if (i >= 0 && el) giveElement(w, i, EL[el]);
+  }
+}
+
+/** Sets out fight `n` on the empty field. */
+function setOut(w: World, n: number): void {
+  const b = w.bodies, wl = w.walls, f = CHALLENGES[n], [sx, sy] = f.start ?? [0, 0];
+  // (from the last slot down, clear of those the wizards raise)
+  f.rocks?.forEach(([x1, y1, x2, y2], r) => {
+    const k = MAX_WALLS - 1 - r;
+    wl.type[k] = WALL.rock; wl.owner[k] = TERRAIN; wl.born[k] = w.clock[0]; wl.hp[k] = wl.maxHp[k] = 1; wl.x1[k] = x1; wl.y1[k] = y1; wl.x2[k] = x2; wl.y2[k] = y2;
+    wl.els.fill(0, k * N_EL, (k + 1) * N_EL);
+  });
+  w.enc.state.set([1, n | (1 << CAME), 0, 0]);
+  w.starts = Array.from({ length: MAX_SEATS }, (_, i): [number, number] => [sx + (i ? (i % 2 ? 1 : -1) * Math.ceil(i / 2) : 0) * CHALLENGE.apart, sy]);
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (!w.seats.active[i] || b.kind[i] !== KIND.wizard) continue;
+    getUp(w, i, 1); clearHands(w, i); fillSeat(w, i);
+    [b.x[i], b.y[i]] = w.starts[i]; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
+  }
+  forgetFalls(w);
+  bring(w, 0);
+}
+
+/** Has a wizard been noticed: is one near somebody of the first group, or one of them hurt? */
+function noticed(w: World, sees: number): boolean {
+  const b = w.bodies;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) {
+    if (b.kind[i] !== KIND.enemy) continue;
+    if (b.hp[i] < b.maxHp[i]) return true;
+    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && !b.downed[s] && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < sees) return true;
+  }
+  return left(w) === 0;
+}
+
+function director(w: World): void {
+  const st = w.enc.state, f = fightOf(w);
+  st[0] = 1;
+  tickSink(w);
+  if (!f) return;
+  if (st[3]) { st[3] += Math.sign(st[3]); return; }
+  if (allDown(w)) { st[3] = -1; return; }
+  if (!st[2]) { if (f.sees ? noticed(w, f.sees) : !together(w) || w.clock[0] >= T(CHALLENGE.look) || noticed(w, CHALLENGE.near)) st[2] = 1; return; }
+  st[2]++;
+  const came = cameOf(w), k = f.groups.findIndex((_, q) => !(came & (1 << q))), still = left(w);
+  if (k < 0) { if (!still) st[3] = 1; return; }
+  const g = f.groups[k];
+  if (still <= (g.left ?? 0) || (g.at !== undefined && st[2] >= T(g.at))) { bring(w, k); st[1] |= 1 << (CAME + k); }
+}
+
+/** The fight that is on, or null on the empty field: how long it has lasted (s), whether it is over, and the s since; `comes`: with friends, the s until its enemies move. */
+export function challengeNow(w: World): { fight: Challenge; secs: number; over?: 'won' | 'lost'; since: number; comes?: number } | null {
+  const f = w.mode.id === 'challenge' ? fightOf(w) : undefined;
+  if (!f) return null;
+  const st = w.enc.state;
+  return { comes: !st[2] && !f.sees && together(w) ? Math.max(0, CHALLENGE.look - w.clock[0] / T(1)) : undefined, fight: f, secs: st[2] / T(1), over: st[3] > 0 ? 'won' : st[3] < 0 ? 'lost' : undefined, since: Math.abs(st[3]) / T(1) };
+}
+
+/** Before anybody has noticed the wizards, each keeps to where they are. */
+const waits = (w: World, i: number): Rest | undefined => (w.enc.state[2] ? undefined : [w.bodies.x[i], w.bodies.y[i]]);
+
+export const CHALLENGE_MODE: Mode = withEnemyMagic({
+  id: 'challenge',
+  shaping: true,
+  hunts: true,
+  navRoom: true,
+  state: (w) => { w.wilds = newSinks(); },
+  // (the fights are no checkpoints: the start page lists those, and these grow with every round)
+  setup: (w, opts) => { const n = CHALLENGES.findIndex((f) => f.id === opts.checkpoint); if (n < 0) w.enc.state.set([1, NONE, 0, 0]); else setOut(w, n); },
+  director,
+  runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
+  pools: (w) => [w.wilds!],
+  enemies: { restAt: waits },
+  reached: (w) => fightOf(w)?.id,
+});

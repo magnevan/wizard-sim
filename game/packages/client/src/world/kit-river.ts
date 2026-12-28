@@ -476,19 +476,25 @@ export function riverBanks(w: Rivers, shores: readonly Shore[][], low: number, m
 /** Where along a shore its stones gather, 0 to 1. */
 const heapAt = (p: { x: number; y: number }) => soft(p.x * 0.13 + 11, p.y * 0.13 + 5);
 /** How thick the gravel lies on each point of the bank's CUT from the third on, and how wet it is there; and from which heaps on (HEAP) a shore has any. */
-const GRAVEL = [[0, 0], [0.75, 0], [1, 0.25], [1, 0.8], [0.9, 1], [0, 1]] as const, GRAVEL_TILE = 9, HEAP = [0.27, 0.5];
+const GRAVEL = [[0, 0], [0.75, 0], [1, 0.25], [1, 0.8], [0.9, 1], [0, 1]] as const;
+/** On the pass it begins lower, or it lies on the snow; and its slate chips are all of one grey, so the sheet is cut between its own darkest and lightest. */
+const SLATE = { much: [0, 0.22, 0.7, 1, 0.9, 0], cut: [0.17, 0.6] }, GRAVEL_CUT = { value: new THREE.Vector2() };
+const GRAVEL_TILE = 9, HEAP = [0.27, 0.5];
 let gravelMat: THREE.MeshStandardMaterial | null = null;
-/** The gravel bars: painted pebbles on the bank's own shape, a tile of the map each, thinning out a pebble at a time (alphaTest on the sheet's light and dark). `sheet` is textures/river-gravel.png. */
+/** The gravel bars: painted pebbles on the bank's own shape, a tile of the map each, thinning out a pebble at a time (alphaTest on the sheet's light and dark). `sheet` is textures/river-gravel.png, or the land's own (gravel-pass, gravel-chalk). */
 export function riverGravel(w: Rivers, shores: readonly Shore[][], low: number, sheet: THREE.Texture | undefined): THREE.Mesh[] {
   if (!sheet) return [];
   if (!gravelMat) {
     gravelMat = new THREE.MeshStandardMaterial({ map: sheet, vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     gravelMat.customProgramCacheKey = () => 'river-gravel';   // (by default it goes by the text of the wrappers put on every material, and the earth steps were drawn with this shader)
     gravelMat.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float gvL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); if (vColor.g < 1.0 - 1.15 * gvL) discard; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.52, 0.55), vColor.r);')
-        .replace('#include <color_fragment>', '');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float gvL = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); if (vColor.g < 1.0 - (gvL - gvCut.x) / (gvCut.y - gvCut.x)) discard; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.52, 0.55), vColor.r);')
+        .replace('#include <color_fragment>', '').replace('void main() {', 'uniform vec2 gvCut;\nvoid main() {');
+      sh.uniforms.gvCut = GRAVEL_CUT;
     };
   }
+  gravelMat.map = sheet;   // (one land at a time is drawn)
+  const slate = landName() === 'pass', [dark, light] = slate ? SLATE.cut : [0, 0.87]; GRAVEL_CUT.value.set(dark, light);
   const tiles = new Map<string, { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[] }>(), R = GRAVEL.length;
   for (const ring of shores) if (ring.length) for (const run of walkShore(w, ring)) {
     let along = 0;
@@ -502,7 +508,8 @@ export function riverGravel(w: Rivers, shores: readonly Shore[][], low: number, 
       for (const j of [i, i + 1]) {
         const p = run[j], room = Math.max(0.1, halfAt(w, p.x, p.y) - p.reach);
         let down = 0, was: number[] | null = null;
-        GRAVEL.forEach(([much, wet], c) => {
+        GRAVEL.forEach(([most, wet], c) => {
+          const much = slate ? SLATE.much[c] : most;
           const [x, y, z] = cutAt(p, low, room, c + 2), l = Math.hypot(0.3, 1);
           if (was) down += Math.hypot(x - was[0], y - was[1], z - was[2]);
           was = [x, y, z];

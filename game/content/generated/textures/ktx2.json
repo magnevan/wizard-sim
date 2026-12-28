@@ -171,5 +171,21 @@
   "river-gravel": {
     "mode": "etc1s",
     "src": "b75958ef494c667e60adc34fdd1ace2d855e9193"
+  },
+  "bridge-side": {
+    "mode": "etc1s",
+    "src": "274c9c32f66fa8db8119370a6437e7b52980344e"
+  },
+  "country-paving": {
+    "mode": "etc1s",
+    "src": "7296e93dcfdadef9c161703d4036caf6776eccd4"
+  },
+  "gravel-pass": {
+    "mode": "etc1s",
+    "src": "34c3ba2de0c6acfd24e32efac1dc8f14a822c53c"
+  },
+  "gravel-chalk": {
+    "mode": "etc1s",
+    "src": "71f7a6167a8c0ac3f9af94123dce911856ca067a"
   }
 }

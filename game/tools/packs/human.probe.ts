@@ -1,4 +1,4 @@
-/** Fits the bench's wizard to a person: six packs that Magne fought on the roads (replayed from his reports), with what each cost him, against pilots of several paces. Rows go to shots/tmp/human-<k>.jsonl. */
+/** Fits the bench's wizard to a person: six packs that Magne fought on the roads (replayed from his reports), with what each cost him, against pilots of several paces (PILOT=person PACES=90 for the nearest to him). Rows go to shots/tmp/human-<k>.jsonl. */
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { ARCH, loadRoom } from '../../packages/sim/src';

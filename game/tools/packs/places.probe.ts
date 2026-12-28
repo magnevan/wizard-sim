@@ -1,6 +1,6 @@
 /**
  * The same enemies standing differently: PART=sides (one side, two, all round; open ground and a way 6 u wide), spread (archers close
- * together or apart), count (more and more goblins) or film (six of these fights for the storyboard). SHARD=k/n, npx vitest run --config vitest.probe.config.ts tools/packs/places.probe.ts.
+ * together or apart), count (more and more goblins) or film (six of these fights for the storyboard). WAYS=person for other pilots in `sides`. SHARD=k/n, npx vitest run --config vitest.probe.config.ts tools/packs/places.probe.ts.
  * Rows go to shots/tmp/places-<PART>-<k>.jsonl; places.py prints them.
  */
 import { appendFileSync, writeFileSync } from 'node:fs';
@@ -35,7 +35,7 @@ it('places', async () => {
   // one fight of each, filmed for the storyboard (tools/fights/board.mjs): the one that cost nearest to the mean of N
   const film = (name: string, pack: Who[], way: Way, ground: Ground) => { const all = Array.from({ length: N }, (_, q) => fight(pack, PILOTS[way], 11 + q * 7, 75, [], ground).lost), mean = all.reduce((a, q) => a + q, 0) / N, best = all.indexOf(all.reduce((a, q) => (Math.abs(q - mean) < Math.abs(a - mean) ? q : a))); let cam!: Camera, at!: World; fight(pack, PILOTS[way], 11 + best * 7, 75, [], ground, (w) => (at = w, cam = new Camera(w, undefined, true))); writeFileSync(`shots/tmp/film-${name}.json`, JSON.stringify(cam.ground(at))); };
   const row = (what: object, pack: Who[], way: Way, ground: Ground) => { if (i++ % n === k) appendFileSync(out, `${JSON.stringify({ ...what, way, ...many(pack, PILOTS[way], N, way === 'circles' ? 25 : 75, [], ground) })}\n`); };
-  if (PART === 'sides') for (const [name, pack] of PACKS) for (const side of ['one', 'two', 'round']) for (const narrow of (side === 'round' ? [false] : [false, true]).filter((q) => !process.env.NARROW || q)) for (const way of (narrow ? ['bursts', 'holds', 'pushes'] : ['bursts', 'holds', 'circles']) as Way[])
+  if (PART === 'sides') for (const [name, pack] of PACKS) for (const side of ['one', 'two', 'round']) for (const narrow of (side === 'round' ? [false] : [false, true]).filter((q) => !process.env.NARROW || q)) for (const way of (process.env.WAYS?.split(',') ?? (narrow ? ['bursts', 'holds', 'pushes'] : ['bursts', 'holds', 'circles'])) as Way[])
     row({ name, side, narrow }, pack, way, { spots: SIDES[side], walls: narrow ? WAY : undefined });
   if (PART === 'film') {
     const mix = of([A.caster, 4], [A.swarmer, 6]), arc = (gap: number): Ground => ({ spots: (j, m, _b, rnd) => { const a = ((j - (m - 1) / 2) * gap) / 11; return [Math.cos(a) * 11 + (rnd() - 0.5) * 0.4, Math.sin(a) * 11 + (rnd() - 0.5) * 0.4]; } });

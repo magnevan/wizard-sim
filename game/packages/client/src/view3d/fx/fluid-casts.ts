@@ -24,6 +24,8 @@ const LOTUS = 1.45;
 const KEEP = 20;
 /** Boxes at once: past that a new cast takes over the air that has been fading longest; and if none is, a wizard's takes a turret's or a goblin's, which then has only its light. */
 const BOXES = 2 * MAX_SEATS;
+/** The part an aura burns in. Those come on top of BOXES: they last, and would keep a goblin's fire from being drawn. */
+const WORN = 'aura';
 
 /** Boxes one caster's splashes of an element share: a second one landing elsewhere leaves the first its smoke. */
 const APART = 2;
@@ -38,8 +40,8 @@ const KIND_OF: Record<SprayKind, Kind> = { fire: 'fire', cold: 'frost', scald: '
 /** A nova (`ring`) or burst, as its own effect tracks it. */
 export interface WaveIn { rec: RingRec; face: number; half: number; ring: boolean; splash?: boolean; wall?: boolean }
 
-/** One caster's casts of one element, the box they burn in, and what to feed it at the next render. `slot`: the seat, or a turret's or goblin's slot (foe-casts.ts). */
-interface Cast { slot: number; apart: boolean; x: number; kind: Kind; flame: FluidFlame | null; spray: JetIn | null; aura: Ground | null; hand: [number, number, number] | null; bodies: Body[]; floor: number; z: number; wave: WaveIn | null; lit: number; last: number }
+/** One caster's casts of one element, the box they burn in, and what to feed it at the next render. `slot`: the seat, or a turret's or goblin's slot (foe-casts.ts); `worn`: an aura's, also while it dies down. */
+interface Cast { slot: number; worn: boolean; apart: boolean; x: number; kind: Kind; flame: FluidFlame | null; spray: JetIn | null; aura: Ground | null; hand: [number, number, number] | null; bodies: Body[]; floor: number; z: number; wave: WaveIn | null; lit: number; last: number }
 
 export class FluidCasts {
   private readonly casts = new Map<string, Cast>();
@@ -105,7 +107,7 @@ export class FluidCasts {
   private cast(slot: number, kind: Kind, part = ''): Cast {
     const key = slot + kind + part;
     let s = this.casts.get(key);
-    if (!s) this.casts.set(key, s = { slot, kind, apart: false, flame: null, spray: null, aura: null, hand: null, bodies: [], floor: 0, x: 0, z: 0, wave: null, lit: -100, last: 0 });
+    if (!s) this.casts.set(key, s = { slot, kind, worn: part === WORN, apart: false, flame: null, spray: null, aura: null, hand: null, bodies: [], floor: 0, x: 0, z: 0, wave: null, lit: -100, last: 0 });
     return s;
   }
 
@@ -114,8 +116,8 @@ export class FluidCasts {
     const spare = this.free.pop();
     if (spare) return spare.flame;
     const held = [...this.casts.values()].filter((o) => o.flame);
-    if (held.length < BOXES) return this.make();
-    const old = held.filter((o) => !o.spray && !o.wave && !o.aura).sort((a, b) => a.last - b.last)[0] ?? (c.slot < MAX_SEATS ? held.find((o) => o.slot >= MAX_SEATS) : undefined);
+    if (c.worn || held.filter((o) => !o.worn).length < BOXES) return this.make();
+    const old = held.filter((o) => !o.worn && !o.spray && !o.wave).sort((a, b) => a.last - b.last)[0] ?? (c.slot < MAX_SEATS ? held.find((o) => o.slot >= MAX_SEATS) : undefined);
     if (!old) return c.slot < MAX_SEATS ? this.make() : null;
     const f = old.flame!; old.flame = null; f.forget(); return f;
   }
@@ -135,7 +137,7 @@ export class FluidCasts {
     const b = w.bodies;
     for (const c of this.casts.values()) { c.spray = null; c.aura = null; }
     // An aura follows the wearer even as the spray's box moves ahead of the hand.
-    if (auras) for (const [seat, source] of auras) this.cast(seat, 'fire', 'aura').aura = source;
+    if (auras) for (const [seat, source] of auras) this.cast(seat, 'fire', WORN).aura = source;
     for (const p of all) this.cast(p.seat, KIND_OF[p.kind]).spray = p.fed === undefined ? p : { ...p, ...thinned(p), half: thinned(p).half * LOTUS, reach: Math.min(p.reach, thinned(p).range) };
     for (const s of this.casts.values()) {
       if (!s.spray && !s.wave && !s.aura) { if (!s.flame) continue; if (!s.flame.busy) { this.release(s); continue; } } else s.last = t;
@@ -178,7 +180,7 @@ export class FluidCasts {
     // each is laid over the frame whole, so the ones further from the camera (north) go first
     lit.sort((p, q) => p.z - q.z).forEach((s, k) => { s.flame!.layer = 3 + k * 0.1; });
     // where several burn close together their smoke lies in layers, and would hide the wizards: each makes less (an aura has next to none)
-    const thick = lit.filter((s) => !s.aura && (s.spray || s.wave || s.flame!.busy)).map((s) => [s.x, s.z]);
+    const thick = lit.filter((s) => !s.worn && (s.spray || s.wave || s.flame!.busy)).map((s) => [s.x, s.z]);
     for (const s of lit) {
       const f = s.flame!, g = f.group;
       f.plain = s.slot >= MAX_SEATS;

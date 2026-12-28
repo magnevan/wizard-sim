@@ -635,6 +635,8 @@ export class FluidFlame {
   private blast: Blast | null = null;
   private blastAge = 0;
   private sinceCast = 9;
+  /** How long the flames of a floor's fire last while nothing has been cast since; 0: something has. */
+  private low = 0;
   /** Set a nova or burst off; step() then runs it. */
   start(r: THREE.WebGLRenderer, b: Blast): void {
     const S = this.S, nova = b.half > 3, cell = nova ? Math.max(CELL, ((b.r * 1.15 + 0.8) * 2) / WIND.n.x) : CELL;
@@ -672,7 +674,7 @@ export class FluidFlame {
     if (b && (this.blastAge += dt) > run) b = this.blast = null;
     if (KINDS[S.uKind.value] !== kind) { const keepB = b, age = this.blastAge; this.clear(r); this.blast = keepB; this.blastAge = age; S.uKind.value = KINDS.indexOf(kind); }
     const alight = kind === 'fire' && bodies.some((x) => x.burn), seeping = !!ground && (!!ground.at || alight || !!ground.emits?.length), fine = ground?.cell ?? CELL;
-    if (seeping && !spray && !b && (this.idle >= this.rest || (this.idle >= 1 && S.uCell.value !== fine))) { this.clear(r); S.uCell.value = fine; }
+    if (seeping && !spray && !b && (this.idle >= this.rest || (this.idle >= 1 && S.uCell.value !== fine) || fine > S.uCell.value + 1e-6)) { this.clear(r); S.uCell.value = fine; }
     this.idle = spray || b || seeping ? 0 : this.idle + dt;
     this.group.visible = this.idle < this.rest;
     if (!this.group.visible) { this.placed = false; return; }
@@ -758,7 +760,9 @@ export class FluidFlame {
     if (!S.uJet.value) { S.uLife.value *= LOOK.blastLife; S.uSmoke.value *= LOOK.blastSmoke; S.uTwist.value *= 1.3; }
     S.uLiftS.value = 4.5;
     // a floor or a body burns low and steadily: shorter flames, and hardly any smoke or it would hide them
-    if (kind === 'fire' && !spray && seeping && this.sinceCast > 1) { S.uSmoke.value = LOOK.smoke * 0.25; S.uLife.value = LOOK.life * (ground?.life ?? 0.75); }
+    // (also as it goes out, or its last flames would puff up like a blast's)
+    if (spray || b) this.low = 0; else if (seeping) this.low = ground?.life ?? 0.75;
+    if (kind === 'fire' && this.low && this.sinceCast > 1) { S.uSmoke.value = LOOK.smoke * 0.25; S.uLife.value = LOOK.life * this.low; }
     // frost falls and creeps outward; steam swells, rises and hangs
     if (kind === 'frost') { S.uLift.value = -9; S.uLiftS.value = -5; S.uSwell.value = 0; S.uLife.value = 0.7; S.uSmoke.value = 0.9; }
     if (kind === 'steam') { S.uLift.value = 7; S.uLiftS.value = 3; S.uSwell.value = LOOK.swell * 1.2; S.uLife.value = 0.55; S.uSmoke.value = 0.6; }

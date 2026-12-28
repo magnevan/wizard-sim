@@ -1,10 +1,14 @@
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
+import { MAX_SEATS } from '@wizard-sim/sim';
+import { FluidCasts } from '../src/view3d/fx/fluid-casts';
 import { FluidFlame, type Ground } from '../src/view3d/fx/fluid';
 
 /** A renderer that draws nothing: only where the box stands is asked for. */
 const blind = new Proxy({}, { get: (_, k) => (k === 'domElement' ? { width: 1, height: 1 } : k === 'getClearColor' ? (c: THREE.Color) => c : () => 0) }) as THREE.WebGLRenderer;
-const at = (x: number): Ground => ({ at: () => 1, x, z: 0, emits: [], cell: 0.18 });
+const at = (x: number, cell = 0.18): Ground => ({ at: () => 1, x, z: 0, emits: [], cell, life: 0.64 });
+type S = Record<'uCell' | 'uSmoke' | 'uLife', { value: number }>;
+const air = (f: FluidFlame): S => (f as unknown as { S: S }).S;
 const boxX = (f: FluidFlame): number => (f as unknown as { box: THREE.Vector3 }).box.x;
 
 it('an aura\'s box is with a wearer who blinked at once, and glides after one who walks', () => {
@@ -13,4 +17,29 @@ it('an aura\'s box is with a wearer who blinked at once, and glides after one wh
   expect(step(0.2) - start).toBeLessThan(0.1);
   expect(step(10) - start).toBeCloseTo(10);
   f.dispose();
+});
+
+it('a wider aura cast over a small one gets the coarser air it needs to fit', () => {
+  const f = new FluidFlame();
+  for (const cell of [0.18, 0.24]) f.step(blind, 1 / 60, null, null, [], 0, 'fire', at(0, cell));
+  expect(air(f).uCell.value).toBeCloseTo(0.24);
+  f.dispose();
+});
+
+it('an aura goes out as quietly as it burned', () => {
+  const f = new FluidFlame();
+  f.step(blind, 1 / 60, null, null, [], 0, 'fire', at(0));
+  const { uSmoke: { value: smoke }, uLife: { value: life } } = air(f);
+  f.step(blind, 1 / 60, null, null, [], 0, 'fire');
+  expect([air(f).uSmoke.value, air(f).uLife.value]).toEqual([smoke, life]);
+  f.dispose();
+});
+
+it('auras leave a goblin\'s fire its box, and their wearer\'s spray its smoke, also as they die down', () => {
+  const f = new FluidCasts(new THREE.Scene(), () => 0) as unknown as { cast(slot: number, kind: string, part?: string): Held; box(c: Held): unknown };
+  type Held = { flame: unknown; wave: unknown; worn: boolean };
+  const fake = { forget: () => {}, dispose: () => {} };
+  for (let i = 0; i < MAX_SEATS; i++) for (const part of ['', 'aura']) { const c = f.cast(i, 'fire', part); c.flame = fake; c.wave = part ? null : {}; expect(c.worn).toBe(!!part); }
+  expect(f.box(f.cast(MAX_SEATS + 3, 'fire'))).not.toBeNull();
+  for (let i = 0; i < MAX_SEATS; i++) expect(f.cast(i, 'fire', 'aura').flame).toBe(fake);
 });

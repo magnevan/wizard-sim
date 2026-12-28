@@ -40,8 +40,12 @@ export interface Online { match: string; seat: number; tunes: readonly { at: num
 
 export interface Note { tick: number; kind: string; [k: string]: string | number | boolean | undefined }
 
-/** [tick, frames a second, longest frame ms, round trip ms, ticks replayed, ticks waited, ticks behind]; offline the last four are 0. */
-export type Times = [number, number, number, number, number, number, number];
+/**
+ * [tick, frames a second, longest frame ms, round trip ms, ticks replayed, ticks waited, ticks behind, then of the
+ * rewinds since the last row: ticks gone back, median and most, and ms taken, median and most]. Offline all from the
+ * round trip on are 0. Older reports end at `ticks behind`.
+ */
+export type Times = [number, number, number, number, number, number, number, number?, number?, number?, number?];
 
 export interface LegFile extends Place {
   /** Where wizards who join stand (World.starts): the way in sets it, and no snapshot holds it. */
@@ -86,6 +90,12 @@ export function legInputs(f: LegFile): (tick: number) => PlayerInput[] {
   const inputs = xorRows(fromB64(f.inputs), f.seats * INPUT_BYTES, true);
   const replay = { format: 1 as const, seed: 0, players: f.seats, ticks: f.ticks, inputs };
   return (tick) => inputsAt(replay, tick - f.first);
+}
+
+/** The median and the largest, to a tenth; 0 and 0 of none. */
+function middleAndMost(of: number[]): [number, number] {
+  const v = of.sort((a, b) => a - b), tenth = (x: number) => Math.round(x * 10) / 10;
+  return v.length ? [tenth(v[v.length >> 1]), tenth(v[v.length - 1])] : [0, 0];
 }
 
 interface Keyframe { tick: number; snap: Promise<string>; edited?: boolean }
@@ -172,6 +182,8 @@ export interface NetNow {
   seats: readonly string[];
   replayed: number; waited: number; lag: number;
   desyncs: readonly { tick: number; mine: number; theirs: number; peer: number }[];
+  /** Since the last frame. */
+  rewinds: readonly { ticks: number; ms: number }[];
 }
 
 export class MatchLog {
@@ -192,6 +204,7 @@ export class MatchLog {
   private replayedWas = 0;
   private waitedWas = 0;
   private sample = { since: 0, last: 0, frames: 0, worst: 0 };
+  private rewinds: { ticks: number; ms: number }[] = [];
 
   /** `place`: the world as it is now, for an offline leg. */
   constructor(private world: World, private place: () => Place) {}
@@ -305,6 +318,7 @@ export class MatchLog {
   /** Once a frame. `net` while in a match. */
   frame(now: number, net: NetNow | null): void {
     const s = this.sample, leg = this.legs.at(-1);
+    if (net) this.rewinds.push(...net.rewinds);
     if (net && leg?.online) {
       if (net.seats.length !== this.seatsWere.length || net.seats.some((x, i) => x !== this.seatsWere[i])) {
         net.seats.forEach((x, i) => { if (x !== (this.seatsWere[i] ?? 'here')) this.note('seat', { seat: i, is: x }); });
@@ -315,7 +329,7 @@ export class MatchLog {
         if (this.desyncsSeen < 10) this.note('desync', { at: d.tick, mine: d.mine, theirs: d.theirs, seat: d.peer });
       }
     }
-    if (!s.since) { s.since = s.last = now; s.frames = s.worst = 0; return; }
+    if (!s.since) { s.since = s.last = now; s.frames = s.worst = 0; this.rewinds = []; return; }
     const ms = now - s.last;
     s.last = now; s.frames++; s.worst = Math.max(s.worst, ms);
     if (ms >= HITCH_MS) this.note('long frame', { ms: Math.round(ms) });
@@ -324,9 +338,10 @@ export class MatchLog {
     if (leg.times.at(-1)?.[0] !== this.world.clock[0]) leg.times.push([
       this.world.clock[0], Math.round((s.frames * 1000) / (now - s.since)), Math.round(s.worst), Math.round(net?.rtt ?? 0),
       (net?.replayed ?? 0) - this.replayedWas, (net?.waited ?? 0) - this.waitedWas, net?.lag ?? 0,
+      ...middleAndMost(this.rewinds.map((r) => r.ticks)), ...middleAndMost(this.rewinds.map((r) => r.ms)),
     ]);
     this.replayedWas = net?.replayed ?? 0; this.waitedWas = net?.waited ?? 0;
-    s.since = now; s.frames = s.worst = 0;
+    s.since = now; s.frames = s.worst = 0; this.rewinds = [];
   }
 
   /** Everything held, as it is now. */

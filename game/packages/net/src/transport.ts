@@ -1,8 +1,9 @@
 /**
- * The thin transport the lockstep session runs on: unreliable, unordered datagrams between
- * peers (seats). WebRTC data channels ({ordered: false, maxRetransmits: 0}) for browser links,
- * Steam Networking Messages for the Steam build, and the loopback below for local play and tests
- * all fit it. Reliability is the session's job (it resends inputs until they're acknowledged).
+ * The thin transport the lockstep session runs on: datagrams between peers (seats) that may be lost
+ * or arrive in any order. WebRTC data channels (unordered) for browser links, Steam Networking
+ * Messages for the Steam build, and the loopback below for local play and tests all fit it.
+ * Reliability is the session's job (it resends inputs until they're acknowledged), so a transport
+ * whose line is backed up should drop a packet rather than queue it.
  */
 export interface Transport {
   /** This peer's seat. */

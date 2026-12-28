@@ -1,6 +1,7 @@
 /**
  * Over the game while a match waits for someone's page to load: who is ready, and the host's way to start without them.
  * Once it's under way without somebody who is still coming, a line at the top says so, and the game goes on below it.
+ * The same line says whom the match waits for when it stops for a friend whose inputs are late.
  */
 import type { NetPlay } from './net/netplay';
 
@@ -12,6 +13,8 @@ const CSS = `
 .wp b { display: block; font-size: 19px; color: #ffe2a0; margin-bottom: 6px; } .wp div { display: flex; justify-content: space-between; gap: 30px; }
 .wp div span { color: #cdb9a0; } .wp button { margin-top: 12px; font: inherit; color: #ffe2a0; background: #351a3a; border: 1px solid #c98b3c; border-radius: 7px; padding: 5px 14px; cursor: pointer; }
 `;
+
+const listed = (names: string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 export class WaitPanel {
   private el = document.createElement('div');
@@ -57,8 +60,10 @@ export class WaitPanel {
   }
 
   private sayLate(): void {
+    const slow = this.net.waitingFor();
     const lines = this.net.absent().map((p) => (p.lost ? `${p.name} lost the connection. Their wizard stands still until they're back.`
       : `${p.name} is still loading. Their wizard stands still until they're in.`));
+    if (slow) lines.unshift(slow.all ? 'Waiting for everyone else… Your connection may be down.' : `Waiting for ${listed(slow.names)}…`);
     const key = lines.join('\n');
     if (key === this.lateWas) return;
     this.lateWas = key;

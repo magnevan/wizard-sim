@@ -57,6 +57,12 @@ const WALK_ON = 15;
  */
 export type AimPrediction = 'world' | 'relative';
 
+/** Seats whose inputs end within this many ticks of each other went quiet together (0.25 s). */
+const TOGETHER = 15;
+
+/** Rewinds held for a reader that never comes (a page without a match log). */
+const MAX_REWINDS = 1000;
+
 /** A seat is gone for ticks from..until-1 (until is Infinity while nobody has taken it back). */
 export interface Gone { from: number; until: number }
 
@@ -120,6 +126,10 @@ export class RollbackSession extends LockstepSession {
    * change heard after it: unconfirm).
    */
   onConfirm: ((t: number, inputs: readonly PlayerInput[], after: () => Snapshot | null) => void) | null = null;
+  /** The page's clock (ms), to time rewinds by; the sim never reads it. */
+  clock: () => number = () => 0;
+  /** Rewinds since the last take: how many ticks each went back, and how long it took (ms). */
+  private rewinds: { ticks: number; ms: number }[] = [];
   /** Set while replaying, so the client can skip effects it already showed. */
   replaying = false;
   /** How remote aim is guessed (only predictions change: confirmed ticks always run the real inputs). */
@@ -371,6 +381,20 @@ export class RollbackSession extends LockstepSession {
     return [clampAim((mx - this.posX[q]) / U), clampAim((my - this.posY[q]) / U)];
   }
 
+  /** The rewinds since this was last asked (for the match log). */
+  takeRewinds(): { ticks: number; ms: number }[] { return this.rewinds.splice(0); }
+
+  /**
+   * Whose inputs hold us up: we have run as far as we may past the last tick all are in for, and theirs aren't. Seats
+   * that fell silent together stop a few ticks apart, so whoever is nearly as far behind counts too.
+   */
+  holdingUp(): number[] {
+    const c = this.confirmed;
+    if (this.tick - c < this.window) return [];
+    const seats = this.seats.map((_, p) => p).filter((p) => p !== this.me() && !this.isGone(c, p));
+    return seats.some((p) => this.weNeed[p] <= c) ? seats.filter((p) => this.weNeed[p] <= c + TOGETHER) : [];
+  }
+
   /** Every seat's input for tick t is real (or the seat is gone then). */
   private known(t: number): boolean {
     const s = this.inputs.get(t);
@@ -402,12 +426,14 @@ export class RollbackSession extends LockstepSession {
       this.rewindTo = Infinity;
       const snap = this.snaps[from % this.snaps.length];
       if (snap && now - from <= this.window) {
+        const began = this.clock();
         this.hooks.preRewind?.(this.world); // the client notes where things were drawn, to ease the correction
         restore(this.world, snap);
         this.replaying = true;
         while (this.tick < now) { this.runTick(); this.replayed++; }
         this.replaying = false;
         this.hooks.postRewind?.(this.world);
+        if (this.rewinds.length < MAX_REWINDS) this.rewinds.push({ ticks: now - from, ms: this.clock() - began });
       }
     }
     // 2. Move the confirmed frontier, and hash confirmed ticks.

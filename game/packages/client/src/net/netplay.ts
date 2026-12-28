@@ -89,6 +89,8 @@ const RESUME_AHEAD = 45;
 const JUDGE_MS = 400;
 /** A page asking for a seat turns to another page's call once the one it asks has been silent this long. */
 const ASK_OTHER_MS = 4000;
+/** The match must have waited for a friend this long before the screen says so, and goes on saying it this long after (ms), so it doesn't flicker. */
+const HOLDUP_MS = 200, HOLDUP_LINGER_MS = 400;
 
 /** A transport whose seat is set once it's known (a rejoining page learns it from the welcome). */
 type SeatTransport = Omit<Transport, 'self'> & { self: number; since: number };
@@ -220,6 +222,8 @@ export class NetPlay {
   private others = { since: 0, by: new Map<number, Sender & { side: Side }>() };
   /** The tick last seen, and when it last moved, on pump()'s clock. */
   private moved = { tick: -1, at: 0 };
+  /** The seats the match is waiting for, since when, and when it last was. */
+  private holdup = { since: 0, last: 0, seats: [] as number[] };
   /** How far our own world was when we stepped down: where to start if the match we meant to rejoin is gone too. */
   private reached: { room: string; checkpoint: string; party: PartyState | undefined } | null = null;
   private lastAnnounce = 0;
@@ -329,6 +333,16 @@ export class NetPlay {
       if (p < 0 && spare-- <= 0) return [];
       return [{ name: m.name || 'A wizard', lost: p >= 0 && this.played.has(p) }];
     });
+  }
+
+  /** The match stands still, or crawls, until these players' inputs come (null: it runs). `all`: every other player, of two or more, so it is likely our own link. */
+  waitingFor(): { names: string[]; all: boolean } | null {
+    const s = this.session, h = this.holdup;
+    if (!s || this.state !== 'playing' || !h.since || this.now - h.since < HOLDUP_MS) return null;
+    const seats = h.seats.filter((p) => s.goneSeats()[p]?.until !== Infinity);
+    if (!seats.length) return null;
+    const others = Array.from({ length: this.players }, (_, p) => p).filter((p) => p !== this.seat && s.goneSeats()[p]?.until !== Infinity);
+    return { names: seats.map((p) => this.who(p)), all: others.length > 1 && seats.length === others.length };
   }
 
   /** Only the room's host may start without someone, once its own page has loaded. */
@@ -587,6 +601,7 @@ export class NetPlay {
     this.session = new RollbackSession(this.world, this.transport, seats, m.delay, false, ROLLBACK_WINDOW);
     this.session.delay = this.inputDelay;
     this.session.aimPrediction = this.aimPrediction;
+    this.session.clock = () => performance.now();
     this.seatFrom = 0; this.reached = null;
     if (this.holdStarts) this.startMsg = m;
     this.heldNow = this.holdStarts; this.heldMs = 0; this.heldDrops = []; this.readySeats.clear(); this.played.clear(); this.readyUntil = Infinity;
@@ -595,7 +610,7 @@ export class NetPlay {
 
   private playing(message: string): void {
     this.state = 'playing';
-    this.heard = []; this.moved = { tick: -1, at: 0 }; this.saidSide = ''; this.others.by.clear(); this.admitted.clear();
+    this.heard = []; this.moved = { tick: -1, at: 0 }; this.holdup = { since: 0, last: 0, seats: [] }; this.saidSide = ''; this.others.by.clear(); this.admitted.clear();
     this.message = message;
     // Hand the keyboard back to the game: focus left on a panel button would swallow every key.
     if (document.activeElement && this.el.contains?.(document.activeElement)) (document.activeElement as HTMLElement).blur();
@@ -846,6 +861,7 @@ export class NetPlay {
     this.applyTuning(m.tick);
     this.session.delay = this.inputDelay;
     this.session.aimPrediction = this.aimPrediction;
+    this.session.clock = () => performance.now();
     this.playing(`Rejoined as seat ${this.seat + 1} of ${this.players}.`);
   }
 
@@ -871,6 +887,9 @@ export class NetPlay {
     // The lowest seat of all is always its own coordinator, so somebody always stays.
     if (now - this.moved.at > STUCK_MS && this.coordinator() !== this.seat) { this.dropped(); return; }
     s.poll();
+    const slow = s.holdingUp();
+    if (slow.length) this.holdup = { since: this.holdup.since || now, last: now, seats: slow };
+    else if (now - this.holdup.last > HOLDUP_LINGER_MS) this.holdup.since = 0;
     if (this.readySeats.has(this.seat) && now < this.readyUntil && now - this.lastReady > 300) { this.lastReady = now; this.bus.emit('nc', { t: 'ready', m: this.match, f: this.seat } satisfies Control); }
     if (send) this.flush(now);
     // The host repeats the start for ~10 s, in case a joiner missed it (it starts a joiner still waiting, nobody else).
@@ -957,12 +976,12 @@ export class NetPlay {
     this.rtt = this.rtt ? this.rtt * 0.8 + ms * 0.2 : ms;
   }
 
-  /** The network as the match log samples it (match-log.ts), once a frame. */
+  /** The network as the match log samples it (match-log.ts), once a frame: the rewinds are handed over, so nobody else may ask. */
   sample(): NetNow | null {
     const s = this.session;
     if (!s) return null;
     const seats = Array.from({ length: this.players }, (_, p) => (s.isGone(s.tick, p) ? 'gone' : s.isOut(p) ? 'quiet' : 'here'));
-    return { rtt: this.rtt, seats, replayed: s.replayed, waited: s.waitedTicks, lag: s.lag, desyncs: s.desyncs };
+    return { rtt: this.rtt, seats, replayed: s.replayed, waited: s.waitedTicks, lag: s.lag, desyncs: s.desyncs, rewinds: s.takeRewinds() };
   }
 
   /** The debug line's network part. */

@@ -42,7 +42,7 @@ import { clearInlays, flowInlays, inlayInto, type InlaySpec } from './kit-inlay'
 import { FOLIAGE_TIME, grow, groundShade, type Recipe } from './foliage';
 import { woodTree } from './wood-trees';
 import { wildPlants } from './wild-plants';
-import { cliffIvy, footPlants, openTurf, rimStones } from './cliff-dress';
+import { cliffIvy, endRubble, footPlants, openTurf, rimStones } from './cliff-dress';
 import { buildingTufts, clearFeet, contactFilm, feetOf, groundPlan, type Foot } from './kit-contact';
 import { rootOutlines } from './root-feet';
 import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
@@ -3295,6 +3295,10 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   if (looseMat()) lying.push(...packing(stood), ...fallen.filter((s) => s.field));
   const tops = lipPlan(data);
   if (turfOver()) for (const c of tops.runs) scree.push(...rimStones(c.pts, c.h, !!c.inset, (x, y) => !!tops.ok(x, y, c.h) && openTurf(x, y, c.h)));
+  const faces = data.instances.flatMap((it) => (it.p === 'cliff.face' && it.pts ? [it.pts] : []));
+  const ended = hasSlopes() ? data.instances.flatMap((it) => (it.p === 'cliff.face' && it.pts && it.low != null && it.inset ? [endRubble(it.pts, CLIFF_STOPS.get(it) ?? [false, false], (x, y) => [it.low!, it.h].find((h) => openTurf(x, y, h)) ?? null, faces)] : [])) : [];
+  const chunk = (s: Scree) => s.r > 0.42 && !!cliffMat(), chunks = ended.flatMap((e) => e.stones.filter(chunk));   // (broken off the face itself, of its own rock)
+  scree.push(...ended.flatMap((e) => e.stones.filter((s) => !chunk(s))));
   if (looseMat()) for (const f of data.floors) if (f.mat === 'deck') for (const [outline] of f.polys) scree.push(...footings(outline, f.h, (x, y) => openTurf(x, y, f.h)));
   // (unpainted stones are all one mesh a tile, a cliff's scree and a shore's together)
   const small = (s: Scree) => s.r < 0.32, bare = !looseMat() && !landRock();
@@ -3304,6 +3308,10 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
       const blocks = painted && rockGeometry(list, kind, yOf), m = painted && blocks ? new THREE.Mesh(blocks, painted) : new THREE.Mesh(screeGeometry(list, yOf), SCREE_MAT()!);
       m.name = 'cliff-scree'; m.castShadow = m.receiveShadow = true; m.raycast = () => undefined; root.add(tag(m, 'ground'));
     }
+  }
+  for (const list of tiled(chunks)) {
+    const g = rockGeometry(list, 'crag', yOf); if (!g) continue;
+    const m = new THREE.Mesh(g, cliffMat()!); m.name = 'cliff-scree'; m.castShadow = m.receiveShadow = true; m.raycast = () => undefined; root.add(tag(m, 'ground'));
   }
   // a ravine's banks, all of them at once (each leaves the river room against the others), in tiles like the scree
   const banks = data.instances.filter((it) => it.p === 'cliff.face' && it.ravine && it.pts && it.low != null) as (Inst & RavineBank)[];
@@ -3507,7 +3515,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   setMasonryFeet(WALL_FEET.map((f) => f.pts.map(([x, y]): [number, number] => [x * M, y * M])));   // (no grass card rooted in a plinth)
   for (const m of low.meshes) root.add(tag(m, 'ground'));
   const margin = marginGrass(); if (margin) root.add(margin);   // raised grass at the lawn's edges (kit-ground.ts)
-  const wild = wildPlants(stood, turfOver() ? [...DRY_CLIFFS].flatMap((it) => footPlants(it.pts!, !!it.inset).filter(([x, y]) => openTurf(x, y, it.low!)).map(([x, y]) => [x, y, it.low!])) : []); if (wild) root.add(wild);
+  const wild = wildPlants(stood, turfOver() ? [...DRY_CLIFFS].flatMap((it) => footPlants(it.pts!, !!it.inset).filter(([x, y]) => openTurf(x, y, it.low!)).map(([x, y]) => [x, y, it.low!])).concat(ended.flatMap((e) => e.plants)) : []); if (wild) root.add(wild);
   yield { text: 'grass and building stone' };
   if (GROUND_U.grOn.value) root.add(footGrass());   // and round walkers' feet (filled each frame by setGrassPushers)
   inBuildingStone(root);   // blind arches, bridges and cheeks: re-laid in the walls' stone

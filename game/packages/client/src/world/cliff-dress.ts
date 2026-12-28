@@ -16,9 +16,16 @@ const IVY = { every: 2.7, odds: 0.72, least: 1.8, w: [1, 2.6], part: [0.5, 1], l
 const RIM = { every: 5, odds: 0.62, back: [-0.15, 0.3], r: [0.34, 0.62] };
 /** Plants at the foot: a clump every so many u and its odds, how many and how far out from the stones (u). */
 const FOOT = { every: 4, odds: 0.75, n: 5, out: [0.75, 1.5] };
+/** Where a rock face ends in a grass slope: how many stones have come off that end, how far past it they lie and how far to its foot's side and back (u), their size there and at the far end (u), and how many plants stand among them; another face within `near` of a point so far `ahead` of the end goes on from there, and nothing lies between the two (u). */
+const END = { n: [8, 13], past: [1.2, 7.5], foot: [-1.6, 3], r: [0.72, 0.18], plants: 9, ahead: [2.6, 4.6], near: 2.2 };
 
 const hash = (a: number, b: number): number => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
 const mix = (r: readonly number[], t: number) => r[0] + (r[1] - r[0]) * t;
+
+const toSeg = (x: number, y: number, a: number[], b: number[]): number => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t);
+};
 
 /** Points along a face's straights about `every` u apart, a share of them left out: where, the way along, and a number of its own. */
 function tries(pts: number[][], inset: boolean, every: number, odds: number, salt: number): { p: number[]; d: number[]; seed: number }[] {
@@ -104,4 +111,28 @@ export function footPlants(pts: number[][], inset: boolean): number[][] {
     const t = (hash(seed * 31, i) - 0.5) * 2.6, k = cliffFront(inset) + mix(FOOT.out, hash(i, seed * 53));
     return [p[0] + dx * t - dy * k, p[1] + dy * t + dx * k];
   }));
+}
+
+/**
+ * What has come off a rock face's open ends, where it runs down into a slope: stones, large by the face and fewer and smaller away from it,
+ * and the points where ferns stand among them (u). `top`: the floor's height (m) at a point of open turf, null on any other ground; `faces`: the lines of all the land's faces.
+ */
+export function endRubble(pts: number[][], stop: readonly [boolean, boolean], top: (x: number, y: number) => number | null, faces: readonly number[][][] = []): { stones: Scree[]; plants: number[][] } {
+  const runs = cliffStretches(pts, true), stones: Scree[] = [], plants: number[][] = [];
+  for (const [on, at, from] of runs.length ? ([[stop[0], runs[0][0], runs[0][1]], [stop[1], runs[runs.length - 1][1], runs[runs.length - 1][0]]] as const) : []) {
+    if (on) continue;
+    const L = Math.hypot(at[0] - from[0], at[1] - from[1]), dx = (at[0] - from[0]) / L, dy = (at[1] - from[1]) / L, side = at === runs[0][0] ? -1 : 1, r = rng(Math.floor(hash(at[0], at[1]) * 1e6));
+    if (END.ahead.some((u) => faces.some((f) => f.some((q, i) => i > 0 && toSeg(at[0] + dx * u, at[1] + dy * u, f[i - 1], q) < END.near)))) continue;
+    const put = (t: number): [number, number, number] | null => {
+      const u = mix(END.past, t), v = mix(END.foot, r()) * (0.6 + 0.6 * t) * side, x = at[0] + dx * u - dy * v, y = at[1] + dy * u + dx * v, h = top(x, y);
+      return h === null ? null : [x, y, h];
+    };
+    for (let i = 0, n = Math.round(mix(END.n, r())); i < n; i++) {
+      const t = ((i + 0.8 * r()) / n) ** 1.3, p = put(t), size = mix(END.r, t) * (0.7 + 0.5 * r()), seed = r(); if (!p) continue;
+      if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => top(p[0] + a * size * 1.2, p[1] + b * size * 1.2) === null)) continue;   // (all of it on turf)
+      stones.push({ x: p[0], y: p[1], h: p[2], r: size, seed });
+    }
+    for (let i = 0; i < END.plants; i++) { const p = put(0.75 * r()); if (p) plants.push(p); }
+  }
+  return { stones, plants };
 }

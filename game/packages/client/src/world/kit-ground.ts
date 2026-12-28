@@ -15,7 +15,7 @@
 import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landDrifts, landScarps, ringLong, troddenOut, turfStrip } from './land-look';
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
-import { SETTLED_FEET, settledLand } from './settled';
+import { SETTLED_FEET, SETTLED_LOOKS, settledLand } from './settled';
 import { YARD_GLSL, yardMarks } from './yard-ground';
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
@@ -2328,7 +2328,7 @@ export function cloudify(root: THREE.Object3D) {
         // on a settled land (settled.ts), what stands on the ground takes its colour at the foot; the floors themselves (they read the cache already) don't
         if (feet && !clear && !sh.fragmentShader.includes('grBkTex')) {
           Object.assign(sh.uniforms, CACHE_U, { grFeet: GROUND_U.grFeet });
-          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float grFeet;\n${CACHE_GLSL}`)
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float grFeet;\n${CACHE_GLSL}${SETTLED_LOOKS}`)
             .replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SETTLED_FEET}\n$&`);
         }
         // the sun's shadow softens with its caster's height (clShadow); a lawn has its own (softLawnShadow) and keeps it

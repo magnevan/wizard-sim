@@ -537,8 +537,6 @@ export const SINK = {
   held: 0.6,
   /** The health you stand up with. */
   upHp: 0.2,
-  /** Downed, you crawl at this share of walking speed. */
-  crawl: 0.25,
   /** Playing alone, once a step: s until you get up by yourself, with what health, and how far round and how hard (u/s) enemies are thrown back. */
   aloneAfter: 2.5, aloneHp: 0.3, shoveRange: 3, shove: 18,
   /** s without a button or any aim after which nobody is taken to be playing a seat. */

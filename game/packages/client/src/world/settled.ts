@@ -39,6 +39,9 @@ export async function loadSettled(scene: string): Promise<void> {
   } catch (e) { console.warn(`[kit-settled] ${scene}: ${(e as Error).message}`); }
 }
 
+/** GLSL before main: where SETTLED_FEET looks besides the point itself (u), at uneven distances so that no two cross a step together. */
+export const SETTLED_LOOKS = `const vec2 FT_LOOK[4] = vec2[4](vec2(0.42, 0.13), vec2(-0.17, 0.36), vec2(-0.5, -0.22), vec2(0.21, -0.55));\n`;
+
 /**
  * GLSL for what stands on a settled land (kit-ground.ts cloudify): its lowest half unit takes the colour of the ground it
  * stands on, from the ground cache, and turns to the light as the ground does, along a ragged edge. Only where the cache holds a floor at
@@ -50,8 +53,21 @@ export const SETTLED_FEET = /* glsl */ `if (grFeet > 0.5) {
   if (ftUv.x >= 0.0) {
     vec4 ftC = grBkColAt(ftUv);
     float ftH = (fract(ftW.y / 64.0 + 0.5 - ftC.a + 0.5) - 0.5) * 64.0;   // how far over that floor
+    // (the cache knows heights in steps of 0.25 u: over bent ground the fade broke off along every such step, so near the ground it is the mean of five looks round the point)
+    if (ftH > -0.3 && ftH < 1.2) {
+      float ftS = 0.0, ftM = 1.0;
+      for (int i = 0; i < 4; i++) {
+        vec2 u = grBkUv(ftW.xz + FT_LOOK[i]);
+        if (u.x < 0.0) continue;
+        float d = (fract(grBkColAt(u).a - ftC.a + 0.5) - 0.5) * 64.0;
+        if (abs(d) < 0.6) { ftS += d; ftM += 1.0; }   // (not another floor)
+      }
+      ftH -= ftS / ftM;
+    }
     float ftN = clN(ftW.xz * 1.7 + ftW.y * 0.6) * 0.6 + clN(ftW.xz * 5.3 + ftW.y * 3.1) * 0.4;
-    float ftK = step(-0.15, ftH) * (1.0 - smoothstep(0.0, 0.18 + 0.75 * ftN * ftN, ftH));
+    float ftE = 0.09 + 0.55 * ftN * ftN;   // (a ragged edge and not a long fade: half ground, half stone, a low rock looked like glass)
+    ftE *= 1.0 - 0.75 * smoothstep(0.3, 0.8, dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));   // (what faces up keeps its own colour: a pebble or a slab's end was all ground, and only its outline showed)
+    float ftK = step(-0.15, ftH) * (1.0 - smoothstep(0.45 * ftE, ftE, ftH));
     diffuseColor.rgb = mix(diffuseColor.rgb, ftC.rgb * (0.82 + 0.3 * ftN), 0.92 * ftK);
     normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.7 * ftK));
   }

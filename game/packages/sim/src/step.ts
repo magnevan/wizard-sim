@@ -9,7 +9,7 @@
 import { noteUsed } from './used';
 import { canAct, tickSeat } from './cast';
 import { holdCheats, takeCheats } from './cheats';
-import { BODY, SINK, KNOCK_DECAY } from './config';
+import { BODY, KNOCK_DECAY } from './config';
 import { TAP } from './hands';
 import { collide, fixedBody, tickHealth } from './body-ticks';
 import { onIce, tickSurfaces } from './surfaces';
@@ -26,7 +26,7 @@ import { HIT_KIND, chillSlowOf, setHitKind, tickStatuses } from './hit';
 import { sureFooted, tickGuards, walkMult } from './guards';
 import { BTN, type PlayerInput } from './input';
 import { possessed } from './possess';
-import { DT, KIND, MAX_SEATS, PHASE, joinSeat, sinking, type World } from './world';
+import { DT, KIND, MAX_SEATS, PHASE, joinSeat, type World } from './world';
 
 export { elementId, elementName } from './elements';
 
@@ -52,8 +52,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
     let speed = BODY.walkSpeed * (1 - chillSlowOf(b.chill[i])) * hasteOf(w, i) * walkMult(w, i) * tiredWalk(w, i); // carrying a guard or weapon, blocking, the Bulwark, a held Special
     const ph = s.phase[i];
     if (ph === PHASE.channel || ph === PHASE.charge || s.handT[i] > TAP || s.chargeT[i] > 0) speed *= BODY.castWalk; // a Heavy charges like a spell
-    if (sinking(w, i) && !b.stun[i] && !b.frozen[i] && !b.down[i]) speed *= SINK.crawl; // below zero: a slow crawl, to cover or a friend
-    else if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk
+    if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk
     if (s.hopT[i] > 0) { speed = 0; b.vx[i] = b.vy[i] = 0; } // a hop goes where it goes: walking can't cancel it
     const grip = BODY.friction; // nobody slips on ice (sliding isn't a helpful mechanic)
     b.vx[i] += (mx * speed - b.vx[i]) * grip;
@@ -69,6 +68,8 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   // Everyone moves: own velocity plus knockback (which decays). Frozen bodies are held in place.
   for (let i = 0; i < b.kind.length; i++) {
     if (b.kind[i] === KIND.none) continue;
+    // Stop a fallen wizard immediately, even without fresh input. Hits still move them via knockback.
+    if (b.kind[i] === KIND.wizard && (b.down[i] || b.downed[i])) b.vx[i] = b.vy[i] = 0;
     if (b.frozen[i]) { b.kx[i] = b.ky[i] = 0; continue; }
     const rooted = fixedBody(w, i); // dummies, brambles and vine knots
     const pinned = b.root[i] > 0; // pinned by the spear's javelin: no walking, but blows still move it

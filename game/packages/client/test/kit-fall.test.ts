@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { FALL, fallMesh } from '../src/world/kit-fall';
+import { FALL, fallMesh, fallStones } from '../src/world/kit-fall';
 import { U_PER_M } from '../src/world/kit-water';
 import { cullOnceDrawn } from '../src/world/seen-once';
 
@@ -40,6 +40,27 @@ describe('a fall\'s bounds', () => {
       m.getMatrixAt(i, M); o.setFromMatrixColumn(M, 0).normalize();
       return [p.addScaledVector(o, a.getZ(i) * k).setY(p.y + rise * k), a.getY(i) * (0.6 + 1.1 * k) * Math.SQRT1_2];
     })).toBe(0);
+  });
+});
+
+describe('a river\'s fall', () => {
+  // (the lower water on the right of the way it is listed: here to the south)
+  const lip = [[16, 22], [18, 22], [20, 22], [22, 22], [24, 22], [26, 20], [28, 20], [30, 20]], curtain = (river: boolean) => (fallMesh(lip, 2.5, 0, { value: 0 }, river).children[0] as THREE.Mesh).geometry;
+  const edge = (x: number) => (x >= 26 ? 20 : x <= 24 ? 22 : 20 + (26 - x));
+
+  it('juts out unevenly past the edge it was dealt, and never stops short of it', () => {
+    const p = curtain(true).attributes.position, brink = new Map<number, number>();
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 2.5) { const x = Math.round(p.getX(i)); brink.set(x, Math.max(brink.get(x) ?? -9, p.getZ(i) - edge(p.getX(i)))); }
+    const out = [...brink].filter(([x]) => x > 18 && x < 28).map(([, d]) => d);
+    expect(Math.min(...out)).toBeGreaterThan(0);
+    expect(Math.max(...out) - Math.min(...out)).toBeGreaterThan(0.4);
+  });
+
+  it('has rocks in it, all of them by the water and none over the brink by more than itself', () => {
+    const stones = fallStones(lip, 1.5, 0);
+    expect(stones.length).toBeGreaterThan(8);
+    expect(stones.filter((s) => s.y - edge(s.x) < -2 || s.y - edge(s.x) > 9 || s.x < 13 || s.x > 33 || s.h * U_PER_M > 2.5 + s.r)).toEqual([]);
+    expect(fallStones(lip, 0.2, 0)).toEqual([]);
   });
 });
 

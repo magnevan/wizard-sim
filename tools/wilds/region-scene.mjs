@@ -288,15 +288,61 @@ for (let k = 0; k < N; k++) {
   level[k] = near ? near.level : Math.round(own * (1 - t) + z * t);
 }
 for (let pass = 0; pass < 3; pass++) { const was = level.slice(); for (let k = 0; k < N; k++) if (inner(k) && roadD[k] > VERGE && !inSpot(X(k), Y(k), 7)) { const n = {}; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const v = was[k + a + b * (W + 1)]; n[v] = (n[v] || 0) + 1; } level[k] = +Object.entries(n).sort((a, b) => b[1] - a[1])[0][0]; } }
-// a lake or a spring's pool lies level: all of one, and the ground close round it, on one shelf (a road's by it, or else about the lowest there), or a fall runs through its middle. Only within VERGE of a road the ground stays the road's
+/** Is this corner in a lake or the sea? */
+const still = (k) => Math.min(L.lerpAt(L.lakeD, X(k), Y(k)), L.lerpAt(L.seaD, X(k), Y(k))) < 0.6;
+// a lake, the sea or a spring's pool lies level: all of one, and the ground close round it, on one shelf (a bridge's over it, a road's by it, or else about the lowest there), or a fall runs through its middle. Within VERGE of a road the ground stays the road's, but not the water
 {
-  const springs = L.streams.map((s) => s.spring).filter(Boolean), lake = (k) => wet[k] && (L.lerpAt(L.lakeD, X(k), Y(k)) < 0.6 || springs.some((p) => dist([p.x, p.y], [X(k), Y(k)]) < p.r + G)), seen = new Uint8Array(N), w = W + 1, round = [1, -1, w, -w, w + 1, w - 1, 1 - w, -w - 1];
+  const springs = L.streams.map((s) => s.spring).filter(Boolean), lake = (k) => wet[k] && (still(k) || springs.some((p) => dist([p.x, p.y], [X(k), Y(k)]) < p.r + G)), seen = new Uint8Array(N), w = W + 1, round = [1, -1, w, -w, w + 1, w - 1, 1 - w, -w - 1], on = (k, d) => k + d >= 0 && k + d < N && Math.abs(((k + d) % w) - (k % w)) < 2;
   for (let k0 = 0; k0 < N; k0++) if (inner(k0) && !seen[k0] && lake(k0)) {
     const all = [k0]; seen[k0] = 1;
-    for (let q = 0; q < all.length; q++) for (const d of round) { const o = all[q] + d; if (inner(o) && !seen[o] && lake(o)) { seen[o] = 1; all.push(o); } }
-    const held = all.filter((k) => roadD[k] <= VERGE), sorted = (held.length ? held : all).map((k) => level[k]).sort((a, b) => a - b), flat = sorted[Math.floor(sorted.length * (held.length ? 0.5 : 0.1))], ring = new Set(all);
-    for (let q = 0, edge = all; q < 3; q++) { const next = []; for (const k of edge) for (const d of round) if (inner(k + d) && !ring.has(k + d)) { ring.add(k + d); next.push(k + d); } edge = next; }
-    for (const k of ring) if (roadD[k] > VERGE && !inSpot(X(k), Y(k), 7)) level[k] = flat;
+    for (let q = 0; q < all.length; q++) for (const d of round) { const o = all[q] + d; if (on(all[q], d) && !seen[o] && lake(o)) { seen[o] = 1; all.push(o); } }
+    const over = decks.filter((d) => all.includes(id(...cell(d.x, d.y)))), held = over.length ? over.map((d) => id(...cell(d.x, d.y))) : all.filter((k) => roadD[k] <= VERGE), sorted = (held.length ? held : all).map((k, i) => over[i]?.e.level[over[i].i] ?? level[k]).sort((a, b) => a - b), flat = sorted[Math.floor(sorted.length * (held.length ? 0.5 : 0.1))], ring = new Set(all);
+    for (let q = 0, edge = all; q < 3; q++) { const next = []; for (const k of edge) for (const d of round) if (on(k, d) && !ring.has(k + d) && !lake(k + d)) { ring.add(k + d); next.push(k + d); } edge = next; }
+    for (const k of ring) if ((roadD[k] > VERGE || wet[k]) && !inSpot(X(k), Y(k), 7)) level[k] = flat;
+  }
+}
+// a river only ever runs downhill: its water keeps one height at every bridge and through every lake, and steps down between them in few places, well apart, where it falls. The ground beside it goes with it. why: code/2026-12-28-a-rivers-levels-from-its-mouth-up
+const river = new Float32Array(N).fill(1e9); // u from every corner to the nearest river's water
+{
+  /** u of level water to either side of a bridge; u along a river within which two steps become one fall; the most shelves one fall drops; u from the water over which the ground goes back to its own height. */
+  const CALM = 26, APART = 34, TALL = 2, EASE = 34;
+  const lines = L.streams.map((s) => s.pts.map(([x, y], i) => { const [a, b] = bent([x, y]); return { x: a, y: b, w: s.wide[i], inside: a > x0 && b > y0 && a < x0 + W * G && b < y0 + H * G }; }));
+  const runs = [];
+  for (const line of lines) {
+    // (from its mouth up, as the land lists it; `held`: the height a bridge or a lake keeps it at)
+    const all = line.filter((p) => p.inside);
+    if (all.length < 2) continue;
+    for (const p of all) {
+      const k = id(...cell(p.x, p.y)), d = decks.find((o) => Math.abs(o.alongX ? p.x - o.x : p.y - o.y) <= o.half * 2 + 8 && Math.abs(o.alongX ? p.y - o.y : p.x - o.x) <= CALM);
+      p.held = d ? d.e.level[d.i] : still(k) ? level[k] : null; p.own = Math.round(zAt(p.x, p.y));
+    }
+    // it joins another river no lower than that one lies there
+    const join = runs.flat().filter((q) => dist([q.x, q.y], [all[0].x, all[0].y]) < 8).sort((a, b) => dist([a.x, a.y], [all[0].x, all[0].y]) - dist([b.x, b.y], [all[0].x, all[0].y]))[0];
+    let low = join ? join.at : -99, high = 99;
+    for (const p of all) { if (p.held !== null) { if (p.held < low) throw new Error(`a river would run uphill at ${Math.round(p.x)}, ${Math.round(p.y)}`); low = p.held; } p.low = low; }
+    for (let i = all.length - 1; i >= 0; i--) { if (all[i].held !== null) high = all[i].held; all[i].high = high; }
+    let up = -99, down = 99;
+    for (const p of all) p.up = up = Math.max(up, p.own);
+    for (let i = all.length - 1; i >= 0; i--) all[i].down = down = Math.min(down, all[i].own);
+    let at = -99;
+    for (const p of all) p.at = at = Math.max(at, clamp(Math.round((p.up + p.down) / 2), p.low, p.high));
+    // steps that lie close together are one fall, halfway between them
+    let u = 0; const far = all.map((p, i) => (u += i ? dist([p.x, p.y], [all[i - 1].x, all[i - 1].y]) : 0)), steps = [];
+    for (let i = 1; i < all.length; i++) if (all[i].at > all[i - 1].at) steps.push(i);
+    const tall = (a, b) => all[steps[b]].at - all[steps[a] - 1].at;
+    for (let a = 0; a < steps.length;) {
+      let b = a; while (b + 1 < steps.length && tall(a, b + 1) <= TALL && far[steps[b + 1]] - far[steps[a]] < APART && all.slice(steps[a], steps[b + 1]).every((p) => p.held === null)) b++;
+      const mid = far.findIndex((v) => v >= (far[steps[a]] + far[steps[b]]) / 2), under = all[steps[a] - 1].at;
+      for (let i = steps[a]; i < steps[b]; i++) all[i].at = i < mid ? under : all[steps[b]].at;
+      a = b + 1;
+    }
+    runs.push(all);
+  }
+  const near = river, to = new Int8Array(N);
+  for (const p of runs.flat()) { const R = Math.ceil((p.w + EASE) / G), [a, b] = cell(p.x, p.y); for (let j = Math.max(0, b - R); j <= Math.min(H, b + R); j++) for (let i = Math.max(0, a - R); i <= Math.min(W, a + R); i++) { const k = id(i, j), d = dist([p.x, p.y], [X(k), Y(k)]) - p.w; if (d < near[k]) { near[k] = d; to[k] = p.at; } } }
+  for (let k = 0; k < N; k++) if (near[k] < EASE && !still(k) && !inSpot(X(k), Y(k), 7)) {
+    const beside = near[k] < 6 && (wet[k] || roadD[k] > VERGE), far = clamp((near[k] - 6) / (EASE - 6), 0, 1), road = clamp((roadD[k] - VERGE) / 24, 0, 1);
+    level[k] = beside ? to[k] : Math.round(level[k] + (to[k] - level[k]) * (1 - far) * road);
   }
 }
 const walk = new Uint8Array(N);
@@ -316,7 +362,7 @@ function flight(r, n, what) {
     const k = id(i, j), u = ((r.alongX ? X(k) : Y(k)) - edge) * down, across = r.alongX ? Y(k) - r.y : X(k) - r.x, v = Math.abs(across), top = Math.max(r.from, r.to), low = Math.min(r.from, r.to);
     const bend = clamp((v - 9) / 7, 0, 1) * (5 * Math.sin(across * 0.24 + n * 2.1) + 2 * Math.sin(across * 0.61 + n));
     const mid = Math.abs(u - LEN / 2) / (LEN / 2 + 10), hem = (0.13 * Math.sin(u * 0.33 + n * 1.7) + 0.1 * Math.sin(across * 0.37 + n)) * clamp((v - 9) / 6, 0, 1);
-    if (v > 9 && mid ** 3 + (v / 25) ** 3 < 1 + hem && (roadD[k] > 6 || (road && roadE[k] === edges.indexOf(r.e))) && (level[k] === r.from || level[k] === r.to) && !inSpot(X(k), Y(k))) level[k] = u <= bend ? top : low;
+    if (v > 9 && mid ** 3 + (v / 25) ** 3 < 1 + hem && (roadD[k] > 6 || (road && roadE[k] === edges.indexOf(r.e))) && (level[k] === r.from || level[k] === r.to) && !inSpot(X(k), Y(k)) && river[k] > 4 && !wet[k]) level[k] = u <= bend ? top : low;
     if (v > 9 || u < -10 || u > LEN + 10) continue;
     level[k] = u <= 0 ? top : low; wet[k] = 0; fields[k] = 1;
     if (v > 7) continue; // (past the ramp's own sides the ground is open or closed as it was)
@@ -396,12 +442,14 @@ for (let q = flights.length - 1; q >= ramps.length; q--) {
     flights.splice(q, 1);
   }
 }
-// ---- streams: none starts or stops in open country, and no two run side by side
+// ---- streams: none starts or stops in open country or runs uphill, and no two run side by side
 /** u from open ground within which that shows; u of a stream that may be missing (a ramp's foot, a ford); u of a stream by its spring, or beside the one it runs into, that are left alone. */
 const SHOWS = 18, DRY = 8, ENDS = 40;
 {
-  const lines = L.streams.map((s) => evenly(evenly(s.pts, 2).map(bent), 2).map(([x, y]) => { const [i, j] = cell(x, y), k = id(i, j); return { x, y, shows: inner(k) && x > x0 && y > y0 && x < x0 + W * G && y < y0 + H * G && openD[k] < SHOWS, water: [k, k - 1, k + 1, k - W - 1, k + W + 1].some((q) => kind[q] === 'W' || kind[q] === 'D') }; }));
+  const lines = L.streams.map((s) => evenly(evenly(s.pts, 2).map(bent), 2).map(([x, y]) => { const [i, j] = cell(x, y), k = id(i, j); return { x, y, at: inner(k) && 'WD'.includes(kind[k]) ? level[k] : null, shows: inner(k) && x > x0 && y > y0 && x < x0 + W * G && y < y0 + H * G && openD[k] < SHOWS, water: [k, k - 1, k + 1, k - W - 1, k + W + 1].some((q) => kind[q] === 'W' || kind[q] === 'D') }; }));
   for (const [n, line] of lines.entries()) {
+    // (listed from its mouth up)
+    for (let i = 1; i < line.length; i++) if (line[i].at !== null && line[i - 1].at !== null && line[i].at < line[i - 1].at) throw new Error(`a river runs uphill at ${Math.round(line[i].x)}, ${Math.round(line[i].y)}`);
     const born = L.streams[n].spring && line[line.length - 1].water ? ENDS / 2 : 0;
     for (let i = 0, dry = 0; i < line.length - born; i++) { dry = line[i].shows && !line[i].water ? dry + 1 : 0; if (dry * 2 > DRY) throw new Error(`a stream stops in the open at ${Math.round(line[i].x)}, ${Math.round(line[i].y)}`); }
     for (const [m, other] of lines.entries()) if (m < n) { const beside = line.filter((p) => p.shows && p.water && other.some((q) => q.water && dist([p.x, p.y], [q.x, q.y]) < 14)); if (beside.length * 2 > ENDS) throw new Error(`two streams side by side at ${Math.round(beside[0].x)}, ${Math.round(beside[0].y)}`); }

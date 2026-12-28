@@ -59,17 +59,23 @@ void main() {
   float slope = length(vec2(ix * py.y - iy * px.y, iy * px.x - ix * py.x)) / max(abs(det), 1e-9);
   float ragged = smoothstep(0.2, 0.8, tn(vP * 0.42 + nth * 3.7)) * 0.50 + smoothstep(0.25, 0.75, tn(vP * 1.1 + nth * 1.7)) * 0.40;
   inside = inside / clamp(slope, 0.3, 4.0) + ragged * smoothstep(0.0, 1.0, front);
-  float on = smoothstep(0.0, 0.06, inside), thick = smoothstep(0.0, 0.7, inside);   // (it thins out to torn foam)
-  vec2 q = vP - wGo * (front * 0.8);                                            // the foam rides with the water
+  // it runs in as a front; it drains by thinning out where it lies, so its edge going back is soft (left: 0 as it runs in, 1 once it drains)
+  float left = smoothstep(0.0, 0.2, ebb), on = smoothstep(0.0, mix(0.06, 1.5, left), inside), thick = smoothstep(0.0, mix(0.7, 2.8, left), inside);   // (it thins out to torn foam)
+  // the foam rides in with the water, and stays where that leaves it but for a slow slide back, here more and there less, that draws it out into strings
+  vec2 q = vP - wGo * R * (0.8 * run - 0.28 * ebb * ebb * (0.3 + 1.4 * tn(vP * 0.13)));
   float s = dot(q, wGo), t = dot(q, vec2(-wGo.y, wGo.x)), lump = tn(vec2(t * 0.8, s * 1.1) + nth * 2.3);
   vec2 bub = textureLod(wFoam, (vec2(t * 0.80, s * 1.15) + 0.9 * (tn2(q * 0.35) - 0.5)) / 8.0, wFoamLod).rg;
   // how much foam: a thick torn front, 0.5 to 1 u deep, milky water behind it that thins as it drains, and the burst where it came over
-  float deep = mix(0.5, 1.0, lump), lead = (1.0 - smoothstep(0.35 * deep, deep, inside)) * mix(1.0, 0.25, ebb);
+  float deep = mix(0.5, 1.0, lump), lead = (1.0 - smoothstep(0.35 * deep, deep, inside)) * (1.0 - left);
   float trail = exp(-max(inside - deep, 0.0) / 1.7) * (0.35 + 0.45 * lump), burst = (1.0 - smoothstep(0.0, 0.7, age)) * (1.0 - smoothstep(0.4, 2.8, vIn.x + 1.6 * tn(vP * 1.4)));
   float much = clamp(max(max(lead, burst), max(trail, 0.22 + 0.30 * lump) * (1.0 - 0.75 * ebb)), 0.0, 0.97) * mix(0.62, 1.0, thick), foam = smoothstep(0.93 - much, 1.13 - much, bub.x) * on;
+  // what the draining water leaves behind: foam that lies still and goes out bubble by bubble, from when the edge has passed
+  float since = age - wRun.x * vIn.z - wRun.y - wRun.z * sqrt(clamp(1.0 - vIn.x / max(R * run, 0.01), 0.0, 1.0)), rest = (0.24 + 0.32 * lump) * left * exp(-max(since, 0.0) / 0.8) * smoothstep(0.0, 0.5, R * run - vIn.x + ragged);
+  foam = max(foam, smoothstep(0.93 - rest, 1.13 - rest, bub.x) * smoothstep(0.02, 0.12, rest));
   // where it has been, the stone stays dark and wet a while
   float dry = wWave.y / wPace, wet = smoothstep(0.0, 0.35, R * run - vIn.x) * (1.0 - smoothstep(min(3.4, dry - 1.0), dry, age));
   float body = 1.0 - smoothstep(0.0, max(R, 0.01), vIn.x), milk = clamp(lead + trail, 0.0, 1.0), alpha = on * thick * mix(mix(0.42, 0.80, body), 0.82, milk) * mix(1.0, 0.22, ebb);
+  alpha *= 1.0 - 0.75 * left * (1.0 - smoothstep(0.3, 0.62, tn(vec2(t * 1.5, s * 0.22) + 5.0)));   // (the last of it runs off in strands)
   vec3 col = mix(mix(vec3(0.20, 0.52, 0.74), vec3(0.04, 0.36, 0.60), body), vec3(0.52, 0.72, 0.90), 0.75 * milk);
   float dark = 0.40 * wet * (1.0 - alpha);
   col = mix(col, vec3(0.05, 0.05, 0.12), dark / max(dark + alpha, 0.001)); alpha += dark;

@@ -19,7 +19,7 @@ import { modelLoader } from './gltf';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inset, joinRuns, post as railPost, postPoints, railRun, simplify, spans, type RailPt, type RailSeg } from './kit-rail';
-import { type FallLine, fallMesh, setFalls } from './kit-fall';
+import { type FallLine, fallMesh, fallStones, setFalls } from './kit-fall';
 import { trampleMesh, type TrampleRun } from './kit-trample';
 import { pipeMesh, type PipeMats, type PipeRun } from './kit-pipe';
 import { fenceMesh, type FenceArt, type FenceRun } from './kit-fence';
@@ -3258,7 +3258,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   })() : null;
   setCurrent(river?.runs ?? null);
   // (on the green country a cliff's scree is its own cliff tile's rock, and what lies on shores and under the earth steps is painted)
-  const fallen = cliffScree(), scree = looseMat() ? fallen.filter((s) => !s.field) : fallen, lying = [...(river ? river.waters.flatMap((q) => q.dress.stones) : bankStones(data.floors, lawnMat))];
+  const fallen = cliffScree(), scree = looseMat() ? fallen.filter((s) => !s.field) : fallen, lying = [...(river ? [...river.waters.flatMap((q) => q.dress.stones), ...data.instances.flatMap((it) => (it.p === 'fall.curtain' && it.pts && it.low != null ? fallStones(it.pts, it.h, it.low) : []))] : bankStones(data.floors, lawnMat))];
   const stood: Stood[] = country ? data.instances.flatMap((it) => { if (!PACKED.what.test(it.p)) return []; const [w, d] = kitPiece(it.p)?.footprint ?? [2, 2], k = it.scale ?? 1; return [{ x: it.x, y: it.y, h: it.h, a: (w * k) / 2, b: (d * k) / 2, rot: it.rot - Math.PI / 2, open: it.p === 'dress.stone-doorway' }]; }) : [];   // (rot faces the way it looks; its width lies across that)
   if (looseMat()) lying.push(...packing(stood), ...fallen.filter((s) => s.field));
   // (unpainted stones are all one mesh a tile, a cliff's scree and a shore's together)

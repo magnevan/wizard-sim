@@ -3,7 +3,7 @@
  * the base URL costs no game load. Temporary, for development; it imports only plain data (scenario-list.ts), never the sim.
  * A scenario link is a #anchor and a reload: the same address the game writes back, so a reload there stays in the game.
  */
-import { CHECKPOINT_NAMES, KINDS, OFFERED } from './scenario-list';
+import { CHECKPOINT_NAMES, GROUPS } from './scenario-list';
 import { cleanCode } from './net/room-msg';
 
 interface Tool { href: string; name: string; blurb: string }
@@ -48,6 +48,17 @@ function go(scenario: string, at?: string): HTMLElement {
   return a;
 }
 
+/** The places to start `scenario` part-way: folded away in a row of their own in `ul`, and the button that unfolds it. */
+function unfold(scenario: string, cps: readonly { id: string; name: string }[], ul: HTMLElement): HTMLElement {
+  const li = el('li', { class: 'parts', id: `parts-${scenario}` }), list = el('ul');
+  const b = el('button', { type: 'button', class: 'fold', 'data-parts': scenario, 'aria-controls': li.id });
+  const show = (open: boolean): void => { li.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.textContent = `${open ? '−' : '+'} ${cps.length} starts`; };
+  for (const c of cps) list.append(row(c.name, '', go(scenario, c.id)));
+  b.addEventListener('click', () => show(!!li.hidden));
+  li.append(list); ul.append(li); show(false);
+  return b;
+}
+
 /** Play with friends: a new room, or a friend's code (the lobby, lobby-page.ts). */
 function together(): HTMLElement {
   const form = el('form', { class: 'together' }) as HTMLFormElement;
@@ -72,7 +83,9 @@ function render(): void {
     p.note { margin: 0; color: #8d93a6; font-size: 13px; }
     ul { list-style: none; margin: 0; padding: 0; } li { display: flex; gap: 12px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid #2a2e39; }
     a { color: #8ec5ff; text-decoration: none; min-width: 230px; } a:hover { text-decoration: underline; }
-    li.cp { padding-left: 18px; } li.cp a { min-width: 280px; font-size: 14px; }
+    li.parts { display: block; padding: 0 0 0 18px; } li.parts[hidden] { display: none; } li.parts a { font-size: 14px; } li.parts li:last-child { border: 0; }
+    button.fold { font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; color: #d6d9e2; background: #262a34; border: 1px solid #454b5c; border-radius: 12px; padding: 2px 10px; }
+    @media (max-width: 560px) { li { flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; } li > a, li > .off { min-width: 0; } li > .blurb { order: 1; flex-basis: 100%; } }
     .together { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .together .blurb { flex: none; }
     .together a, .together input, .together button { font: inherit; min-width: 0; padding: 7px 14px; border-radius: 6px; border: 1px solid #454b5c; background: #262a34; color: #d6d9e2; }
     .together .host { background: #ffd860; border-color: #ffd860; color: #23180a; font-weight: 700; } .together input { width: 5em; letter-spacing: .15em; } .together button { cursor: pointer; }
@@ -84,16 +97,14 @@ function render(): void {
 
   app.append(el('h2', {}, 'Play together'), together());
 
-  for (const { kind, title } of KINDS) {
+  for (const { title, scenarios } of GROUPS) {
     app.append(el('h2', {}, title));
     const ul = el('ul');
-    for (const s of OFFERED.filter((x) => x.kind === kind)) {
-      ul.append(row(s.name, s.blurb, go(s.id), s.key ? `key ${s.key}` : ''));
-      for (const c of CHECKPOINT_NAMES[s.id] ?? []) {
-        const li = row(`> ${c.name}`, `Start ${s.name} here.`, go(s.id, c.id));
-        li.classList.add('cp');
-        ul.append(li);
-      }
+    for (const s of scenarios) {
+      const li = row(s.name, s.blurb, go(s.id), s.key ? `key ${s.key}` : '');
+      ul.append(li);
+      const cps = CHECKPOINT_NAMES[s.id] ?? [];
+      if (cps.length) li.append(unfold(s.id, cps, ul));
     }
     app.append(ul);
   }

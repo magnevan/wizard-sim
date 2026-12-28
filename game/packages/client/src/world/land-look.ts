@@ -2,6 +2,7 @@
  * The ground of a kind of land (a kit scene's `land`; tools/wilds/lands.mjs says what stands on it), laid over the country meadow
  * of kit-ground.ts: the colour of its bare earth and of its grass. One uniform, read by every material that draws the lawn.
  */
+import { hasSlopes, joinedAt } from './slopes';
 import type * as THREE from 'three';
 import { opt } from '../dev-options';
 
@@ -31,21 +32,21 @@ export function setLand(land?: string, top?: [number, number]): void {
 export const landName = (): string => LANDS[LAND_U.grLand.value];
 /**
  * The land's painted ground stands in for the country's earth tile (kit-ground.ts grEarth: these shaders have no texture unit to spare):
- * textures/land-<name>.png, three tiles one under the other, 512 px each with 32 px of itself above and below. Chalk: short turf, dry
- * thin turf with crumbs of chalk in it, chalk. The pass: bare earth, snow, straw-coloured winter turf. Needs lwN, lwH2 and the ground point's derivatives grDx, grDy (kit-ground.ts).
+ * textures/land-<name>.png, its tiles one under the other, 512 px each with 32 px of itself above and below. Chalk: short turf, dry
+ * thin turf with crumbs of chalk in it, chalk. The pass: bare earth, snow, straw-coloured winter turf, its roads' grit. Needs lwN, lwH2 and the ground point's derivatives grDx, grDy (kit-ground.ts).
  */
 export const LAND_TILES_GLSL = /* glsl */ `
 uniform float grLand;
 // layer n of the painting at p, a tile of it u across, laid in patches so its repeat doesn't show
 vec3 landT(float n, vec2 p, float u) {
-  const vec2 K = vec2(1.0, -512.0 / 1728.0);
+  float high = float(textureSize(grEarth, 0).y) / float(textureSize(grEarth, 0).x) * 512.0; vec2 K = vec2(1.0, -512.0 / high);
   vec2 uv = p / u, gx = grDx / u * K, gy = grDy / u * K, wa = 0.35 * vec2(lwN(p * 0.31), lwN(p * 0.31 + 40.0)), q = uv * 1.3 + wa, b = floor(q), f = smoothstep(0.25, 0.75, fract(q));
   vec3 c = vec3(0.0);
   for (int k = 0; k < 4; k++) {
     vec2 o = vec2(float(k & 1), float(k >> 1)), m = mix(1.0 - f, f, o); float w = m.x * m.y;
     if (w < 0.01) continue;
     vec2 at = uv + lwH2(b + o + n * 17.0);
-    c += w * textureGrad(grEarth, vec2(at.x, 1.0 - (n * 576.0 + 32.0 + fract(at.y) * 512.0) / 1728.0), gx, gy).rgb;
+    c += w * textureGrad(grEarth, vec2(at.x, 1.0 - (n * 576.0 + 32.0 + fract(at.y) * 512.0) / high), gx, gy).rgb;
   }
   return c;
 }
@@ -55,17 +56,22 @@ vec3 landT(float n, vec2 p, float u) {
 export const LAND_GLSL = /* glsl */ `
 // the mountain's ground: cold dark earth with slate in it, and mats of straw turf on it, longer along the wind. A mat ends where its blades do (the painting's light ones reach furthest), and its edge shades the earth
 // (the slate drawn small and quiet, and greyer than it is painted: the sun warms it)
-vec3 passEarth(vec2 p) { vec3 c = landT(0.0, p, 5.6) * vec3(1.12, 1.22, 1.27); return mix(vec3(0.105, 0.098, 0.098), c, 0.74); }
-// where the mats lie: a slow noise, longer along the wind
+vec3 passEarth(vec2 p) { vec3 c = landT(0.0, p, 5.6) * vec3(1.12, 1.22, 1.27); return mix(vec3(0.118, 0.108, 0.104), c, 0.55); }
+// u from the nearest road's middle (set by groundLawn before it asks for the ground)
+float lwRoad = 9.0;
+// what feet and wheels leave of that earth: pale, fine grit with chips of the slate pressed flat in it
+vec3 passGrit(vec2 p) { return landT(3.0, p, 5.0) * vec3(1.02, 1.09, 1.18) * (0.90 + 0.20 * lwN(p * 0.5 + 33.0)); }
+// where the mats lie: a slow noise, longer along the wind; whole slopes are thick with them and others nearly bare
 float passMats(vec2 p) {
   vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93)));
-  return lwN(w * vec2(0.045, 0.085) + 71.0) * 0.55 + lwN(w * vec2(0.13, 0.27) + 11.0) * 0.45;
+  return lwN(w * vec2(0.045, 0.085) + 71.0) * 0.55 + lwN(w * vec2(0.13, 0.27) + 11.0) * 0.45 + 0.34 * (lwN(p * 0.014 + 19.0) - 0.42);
 }
 // worn: how trodden it is; the mats draw back from it, and are gone before it is all bare
 vec3 passGround(vec2 p, float worn) {
   // e: u inside the mat's edge. Measured as a length, so blades are as long at a slow edge as at a steep one (a plain threshold left islands like mould where the field runs flat). No dFdx: this text is in the grass cards' vertex shader too
   float f = passMats(p), slope = length(vec2(passMats(p + vec2(0.2, 0.0)), passMats(p + vec2(0.0, 0.2))) - f) / 0.2;
-  float e = min((f - 0.45) / max(slope, 0.014), 2.0) - 3.4 * smoothstep(0.25, 0.85, worn);
+  f += 0.16 * (1.0 - smoothstep(0.6, 2.4, lwRoad - 2.2));   // (thickest beside a road, where it's damp and the carts don't go)
+  float e = min((f - 0.42) / max(slope, 0.014), 2.0) - 3.4 * smoothstep(0.25, 0.85, worn);
   vec3 c = vec3(0.0), turf = vec3(0.0);
   float t = 0.0;
   if (e > -0.75) {
@@ -73,16 +79,32 @@ vec3 passGround(vec2 p, float worn) {
     t = smoothstep(-0.06, 0.06, e + (dot(turf, vec3(0.3, 0.59, 0.11)) - 0.36) * 3.0);
     turf *= mix(vec3(0.66, 0.64, 0.52), vec3(1.04, 0.92, 0.70), smoothstep(0.30, 0.68, lwN(vec2(dot(p, vec2(0.093, 0.037)), dot(p, vec2(-0.0962, 0.2418))) + 29.0))) * mix(0.80, 1.0, smoothstep(0.0, 1.4, e));
   }
-  if (t < 0.99) c = passEarth(p) * (0.88 + 0.30 * lwN(p * vec2(0.16, 0.34) + 17.0)) * (1.0 - 0.42 * smoothstep(-1.0, -0.2, e));
+  if (t < 0.99) c = (worn > 0.0 ? mix(passEarth(p), passGrit(p) * 0.8, 0.7 * smoothstep(0.0, 0.5, worn)) : passEarth(p)) * (0.88 + 0.30 * lwN(p * vec2(0.16, 0.34) + 17.0)) * (1.0 - mix(0.42, 0.22, worn) * smoothstep(-1.0, -0.2, e));
   return mix(c, turf, t);
 }
 // bare earth at p. e: as the country has it; rut: how deep in a wheel's rut; edge: 1 at the grass, 0 out on the open earth
 vec3 landEarth(vec3 e, vec2 p, float rut, float edge) {
   if (grLand < 0.5) return e;
-  if (grLand > 1.5) return passEarth(p) * mix(vec3(0.90), vec3(1.42, 1.34, 1.26), smoothstep(0.95, 0.35, edge)) * mix(1.0, 0.70, rut * 0.8);
+  if (grLand > 1.5) return (edge < 0.95 ? mix(passEarth(p) * 0.95, passGrit(p) * 0.9, 0.7 * (1.0 - smoothstep(0.35, 0.95, edge))) : passEarth(p) * 0.95) * mix(1.0, 0.70, rut * 0.8);
   // chalk, greyer than it is painted; crumbled darker toward the turf, dust in the ruts
   vec3 c = landT(2.0, p, 4.5); c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.40) * mix(0.90, 0.62, edge);
   return c * mix(vec3(1.0), vec3(0.78, 0.76, 0.74), rut * 0.7);
+}
+// the pass's road over the ground c: one unbroken way of pale grit, whatever lies beside it, with straw hanging in over its edges and standing in a broken strip between the wheels
+vec3 passWay(vec3 c, vec2 p, float rut, float worn) {
+  float d = lwRoad - 2.4 - 0.7 * (lwN(p * 0.42 + 51.0) - 0.5) - 0.4 * (lwN(p * 1.7 + 3.0) - 0.5);
+  if (d > 1.1) return c;
+  vec3 straw = landT(2.0, p, 6.0); float blade = (dot(straw, vec3(0.3, 0.59, 0.11)) - 0.36) * 2.4;
+  straw *= vec3(1.0, 0.90, 0.68);
+  // (the straw at its edges comes and goes, and grows on the bare slate too, but not where the road runs out into a trodden yard)
+  float hem = smoothstep(-0.07, 0.07, 0.55 * (1.0 - 1.6 * smoothstep(0.45, 0.75, worn)) * smoothstep(0.30, 0.60, lwN(p * 0.33 + 5.0)) - abs(d - 0.25) + blade * 0.7);
+  float on = 1.0 - smoothstep(-0.07, 0.07, d + blade * 0.5);
+  if (on > 0.0) {
+    vec3 g = passGrit(p) * mix(1.0, 0.86, rut) * mix(1.0, 0.66, min(1.0, rut * 2.0) * (1.0 - smoothstep(0.10, 0.42, abs(lwRoad - 1.25)))) * mix(0.74, 1.0, max(worn, 1.0 - smoothstep(-0.55, 0.1, d)));
+    float mid = smoothstep(-0.07, 0.07, 0.42 * smoothstep(0.24, 0.56, lwN(p * 0.8 + 77.0)) - 0.04 - lwRoad + blade * 0.55);
+    c = mix(c, mix(g, straw * 0.95, mid), on);
+  } else c *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.5, d)) * (1.0 - worn);
+  return mix(c, straw, hem);
 }
 // grass at p. c: as the country has it; bare: how much of it is earth; lg: how long it has grown
 vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
@@ -98,7 +120,7 @@ vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
     // snow lies where the wind lets it (lg), swept into long tongues; the ground shows between
     vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93)));
     float comb = lwN(w * vec2(0.32, 1.7) + 5.0) * 0.6 + lwN(w * vec2(0.8, 4.2) + 23.0) * 0.4;
-    float s = smoothstep(0.42, 0.58, lg + (comb - 0.5) * 0.75 + (lwN(p * 3.7) - 0.5) * 0.30 + (lwN(p * 11.0) - 0.5) * 0.22);
+    float s = smoothstep(0.42, 0.58, lg * smoothstep(1.6, 3.4, lwRoad) + (comb - 0.5) * 0.75 + (lwN(p * 3.7) - 0.5) * 0.30 + (lwN(p * 11.0) - 0.5) * 0.22);
     vec3 g = s < 0.99 ? passGround(p, bare) * (1.0 - 0.45 * smoothstep(0.0, 0.5, s)) : vec3(0.0), snow = s > 0.01 ? landT(1.0, p, 9.0) * 0.98 : vec3(0.0);
     return mix(mix(g, snow, s), c, smoothstep(0.85, 1.0, bare) * (1.0 - s * smoothstep(0.3, 0.6, lg)));   // (where snow has drifted it lies on trodden earth too, whole)
   }
@@ -143,6 +165,7 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
   };
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const q = j * nx + i, t = top[q], by = [i ? top[q - 1] : NaN, i < nx - 1 ? top[q + 1] : NaN, j ? top[q - nx] : NaN, j < ny - 1 ? top[q + nx] : NaN];
+    if (hasSlopes() && [[-1, 0], [1, 0], [0, -1], [0, 1]].every(([a, b], n) => !(Math.abs(by[n] - t) > 0.02) || joinedAt(x0 + (i + 0.5) * cell, y0 + (j + 0.5) * cell, x0 + (i + a + 0.5) * cell, y0 + (j + b + 0.5) * cell, t, by[n]))) continue;
     if (by.some((o) => o < t - 0.02)) reach(up, SCARP.down, i, j, (o, mine) => mine > o + 0.3);
     if (by.some((o) => o > t + 0.02)) reach(down, snowy ? BRIM : SCARP.back, i, j, (o, mine) => mine < o - 0.3);
   }
@@ -157,7 +180,7 @@ export function landScarps({ nx, ny, x0, y0, cell, top, lawn, patch, long, worn,
     // (the plain country's bare spots, only beside a way: out on the open hill the turf is whole)
     if (!worn) patch[q] *= Math.min(1, Math.max(0, (4 - dWear[q]) / 2.5));
     // (behind a step that rises toward the camera its foot is hidden, and the map would only smear that snow over the brim in a thin white line)
-    if (snowy && HIDDEN.some(([di, dj]) => top[(j + dj) * nx + i + di] > top[q] + 0.3)) { long[q] = 0; continue; }
+    if (snowy && HIDDEN.some(([di, dj]) => { const o = top[(j + dj) * nx + i + di]; return o > top[q] + 0.3 && !joinedAt(x, y, x + di * cell, y + dj * cell, top[q], o); })) { long[q] = 0; continue; }
     if (snowy && up[q] < 3) long[q] = Math.max(long[q], Math.min(1, Math.max(0, (1.5 * noise(x * 0.16 + 5, y * 0.16) + 1.6 * snowAt(x, y) - 0.9 - 0.5 * up[q]) * 1.4)) * Math.min(1, Math.max(0, (dWear[q] - 1.2) / 1.2)));   // (drifted against a step's foot)
     const near = snowy ? up[q] / SCARP.down : Math.min(up[q] / SCARP.down, down[q] / SCARP.back);
     if (near >= 1) continue;

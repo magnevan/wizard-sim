@@ -7,6 +7,7 @@
  * A drop's place is kept from the box's low corner: half floats are too coarse for the map's own coordinates.
  */
 import * as THREE from 'three';
+import { leaned } from './lean';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { DEPTH } from './glsl';
 import { premulMaterial } from './particles';
@@ -189,7 +190,7 @@ export class WaterDrops {
       const keep = r.getRenderTarget(), auto = r.autoClear, col = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(), W = keep?.width ?? r.domElement.width, H = keep?.height ?? r.domElement.height;
       this.pic.setSize(Math.max(1, Math.round(W * res())), Math.max(1, Math.round(H * res()))); texel.value.set(1 / this.pic.width, 1 / this.pic.height);
       const px = FX_U.uRes.value, was = px.clone(); px.set(this.pic.width, this.pic.height);
-      r.setRenderTarget(this.pic); r.setClearColor(0, 0); r.autoClear = false; r.clear(true, false, false); r.render(this.scene, cam);
+      r.setRenderTarget(this.pic); r.setClearColor(0, 0); r.autoClear = false; r.clear(true, false, false); r.render(this.scene, leaned(cam, S.uLean.value));
       px.copy(was); r.setRenderTarget(keep); r.setClearColor(col, a); r.autoClear = auto;
     };
   }

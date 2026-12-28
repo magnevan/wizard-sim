@@ -87,6 +87,7 @@ export * from './homecoming';
 export { glassBetween, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
 export * from './foes';
+export { FIGHTS, groupFor, lengthsNow, startFight, type Fight } from './lengths';
 export * from './wilds';
 export { THORNS, thornPieces, thornsGone, thornsUp } from './thorns';
 export { GATE, gateNow, gateOpen } from './hold';

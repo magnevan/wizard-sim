@@ -33,4 +33,5 @@ export const ROOM_LOADERS: Readonly<Record<keyof typeof ROOM_META, () => Promise
   trip6: () => import('./trip6.gen').then((m) => m.ROOM),
   wilds: () => import('./wilds.gen').then((m) => m.ROOM),
   drum: () => import('./drum.gen').then((m) => m.ROOM),
+  lengths: () => import('./lengths.gen').then((m) => m.ROOM),
 };

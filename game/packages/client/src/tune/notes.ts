@@ -661,6 +661,12 @@ add('hunt', {
   hold: { text: 'How well enemies block your way. 0 = you shoulder them aside, 1 = you have to go round.', reach: 'in:hunts enemy' },
 });
 
+add('lengths', {
+  regen: { text: 'Runes per second in this room, shared by the pools that aren\'t full. Higher = you refill sooner.', reach: 'in:lengths you' },
+  few: { text: 'How many enemies are left when the next group comes. Higher = the groups overlap more.', reach: 'in:lengths enemy' },
+  perFriend: { text: 'How much bigger each friend makes a group (0.6 = 60% of a solo one). Counts from the next group.', reach: 'in:lengths enemy' },
+});
+
 // ---- Going down ----
 add('tired', {
   travel: { text: 'How far (u) a party walks on before that alone wears it out completely. Higher = you tire more slowly.', reach: 'in:tired you', works: 'tired.ring tired.casts tired.from tired.exhausted' },

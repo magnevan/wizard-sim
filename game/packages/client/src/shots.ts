@@ -251,6 +251,9 @@ const SHOTS: Record<string, Shot> = {
   ...Object.fromEntries((['road', 'passage', 'court', 'lantern', 'letter'] as const).map((home) => [`home-${home}`, { room: 'opening', wiz: [], gob: [], home, ticks: 0 }])),
   // the dead and the sun cult (sim foes.ts): the row, or &at=cult and &at=dead; nobody does anything, &shotTicks= runs it on
   foes: { room: 'foes', wiz: [[31, 20.5], [33, 20.5]], gob: [], face: 0.75, stand: true, ticks: 20 },
+  // the toll gate in three lengths (sim lengths.ts): coming up to it, or &at=standard and &at=long; `lengths-on` near enough to be seen, so it begins
+  lengths: { room: 'lengths', wiz: [[465.5, 286]], gob: [], face: 0.25, stand: true, ticks: 20 },
+  'lengths-on': { room: 'lengths', wiz: [[466, 295], [463, 294]], gob: [], face: 0.25, stand: true, ticks: 20 },
   // goblins that hold magic (sim portals.ts), played by stageMagic; &shotTicks= runs it on, or window.__advance
   // a night camp on a generated road (stageNight): as one asks the other; just set up; everything set and supper on, about to sleep; woken with
   // the bells set, on watch behind a snare, and with nothing set; and the morning after

@@ -15,7 +15,7 @@ The way-finding field gives water a cost and floods dry ground first, so bodies 
 
 **Rejected.**
 - Depth from the room's file: every kept and dealt land would need laying again, and it says nothing the outline doesn't.
-- Falls as one-way edges: on that land 29,341 cells of water one could get into had no way back to dry ground. With the climb there are none.
+- Falls as one-way edges: on that land 29,341 cells of water one could get into had no way back to dry ground. With the climb there are none that one can walk into. A Blink can land in a pool shut in by cliffs (that land has one 4 u from the path, 15 cells), and only another Blink leads out.
 
 **Consequences.** A land laid later with ground that closes a pool off from every shore would trap people. `test/wade.test.ts` checks a made room only.
 

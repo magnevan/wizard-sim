@@ -11,6 +11,8 @@ import { sceneX, sceneZ } from './scene-map';
 
 /** u a wizard and a goblin sink where it is deepest; how much they bob; and how fast a body goes up or down in it, u/s (over a fall, up a bank). */
 const SINK = { wizard: 1.15, foe: 0.75 }, BOB = 0.05, RISES = 6;
+/** u in a frame that is no step but a blink. */
+const JUMP = 1.5;
 /** The farthest from a fall's lip, u, that its sheet meets the lower water. */
 const POUR = 4.5;
 /** The ice drawn: cells along a side of the square round the camera, u it lies over the water, and s it takes to form and to go. */
@@ -27,14 +29,17 @@ const ICE_COLOUR = /* glsl */`
 vec2 ip = vAt + wander(vAt); vec2 cl = cellsAt(ip);
 float icy = cl.r, south = cellsAt(ip + vec2(0., .2)).r;
 if (icy < .42) discard;
-vec2 bend = (vec2(vnoise(vAt * 1.3 + 5.), vnoise(vAt * 1.3 + 60.)) - .5) * .9;
+vec2 bend = (vec2(vnoise(vAt * 1.3 + 5.), vnoise(vAt * 1.3 + 60.)) - .5) * .45;
 float going = 1. - cl.g / max(cl.r, .01), line = cracks((vAt + bend) * .62 + 3.), far = vnoise(mat2(.8, .6, -.6, .8) * vAt * .4) * .5 + vnoise(mat2(.28, -.96, .96, .28) * vAt * .9 + 20.) * .35 + vnoise(mat2(.6, .8, -.8, .6) * vAt * 3.7) * .15;
 // (far bluer than it is to look, as the harbor's floes are: golden light turns white to cream)
-vec3 ic = mix(vec3(.02, .17, .42), vec3(.13, .37, .74), smoothstep(.25, .75, far));
-ic = mix(ic, vec3(.42, .70, 1.10), (1. - smoothstep(.0, .03, cracks((vAt + bend * 1.6) * .27 + 9.))) * .35 * smoothstep(.35, .6, vnoise(vAt * .6 + 30.)));
-ic = mix(ic, vec3(.50, .72, 1.06), smoothstep(.5, .85, vnoise(mat2(.8, .6, -.6, .8) * vAt * .75 + 9.) * .6 + vnoise(mat2(.28, -.96, .96, .28) * vAt * 2.3) * .25 + vnoise(vAt * 6.) * .15) * .7);   // rime
-ic = mix(ic, vec3(.55, .78, 1.10), (1. - smoothstep(.44, .60, icy)) * .8);        // a pale rim
-ic = mix(ic, vec3(.02, .16, .34), 1. - smoothstep(.40, .46, south));             // its side, towards the camera
+vec2 fa = mat2(.8, .6, -.6, .8) * vAt + bend * .7, fb = mat2(.28, -.96, .96, .28) * vAt + bend.yx * .7;
+vec3 ic = mix(vec3(.05, .29, .74), vec3(.13, .43, .98), smoothstep(.25, .75, far));
+// frost: fine feathers lying two ways, thick in places and gathered at the rim
+float way = smoothstep(.4, .6, vnoise(vAt * .45 + 50.)), feather = mix(vnoise(fa * vec2(1.1, 9.)) * .6 + vnoise(fa * vec2(2.6, 21.)) * .4, vnoise(fb * vec2(1.1, 9.)) * .6 + vnoise(fb * vec2(2.6, 21.)) * .4, way);
+ic = mix(ic, vec3(.27, .64, 1.45), smoothstep(.44, .66, feather + .5 * (vnoise(vAt * .7 + 9.) - .5) + .3 * (1. - smoothstep(.5, .95, icy))) * .62);
+ic = mix(ic, vec3(.32, .72, 1.6), (1. - smoothstep(.0, .025, cracks((vAt + bend * 1.6) * .27 + 9.))) * .5 * smoothstep(.35, .6, vnoise(vAt * .6 + 30.)));
+ic = mix(ic, vec3(.36, .78, 1.7), (1. - smoothstep(.44, .60, icy)) * .85);        // a pale rim
+ic = mix(ic, mix(vec3(.01, .09, .26), vec3(.03, .22, .52), smoothstep(.0, .42, south)), 1. - smoothstep(.40, .46, south));             // its side, towards the camera
 ic = mix(ic, vec3(.01, .10, .20), (1. - smoothstep(going * .02, going * .07 + .001, line * (.6 + .8 * vnoise(vAt * 2.1 + 8.)))) * step(.03, going) * .85);
 diffuseColor.rgb = ic;`;
 
@@ -54,6 +59,8 @@ export class WadeView {
   /** The height each body was last drawn at, NaN out of the water. */
   private readonly height = new Float64Array(MAX_BODIES).fill(NaN);
   private readonly wet = new Float32Array(MAX_BODIES);
+  /** Where each body was last drawn, and whether it was this frame: one that is gone, or has blinked, starts afresh. */
+  private readonly lastX = new Float64Array(MAX_BODIES); private readonly lastY = new Float64Array(MAX_BODIES); private readonly here = new Uint8Array(MAX_BODIES);
   private dt = 0;
   private loaded = NaN;
   private was = 0;
@@ -97,11 +104,14 @@ void main() {
     const t = (w.clock[0] + alpha) / 60;
     this.dt = Math.max(0, Math.min(0.1, t - this.was)); this.was = this.time.value = t;
     this.wet.fill(0);
+    for (let i = 0; i < MAX_BODIES; i++) if (!this.here[i]) this.height[i] = NaN;
+    this.here.fill(0);
   }
 
   /** Where body `i`, over ground `h` high at sim (x, y), is drawn. */
   sinks(w: World, i: number, x: number, y: number, h: number): number {
-    const deep = wadeAt(w, x, y), b = w.bodies, was = this.height[i];
+    const deep = wadeAt(w, x, y), b = w.bodies, was = Math.hypot(x - this.lastX[i], y - this.lastY[i]) > JUMP ? NaN : this.height[i];
+    this.lastX[i] = x; this.lastY[i] = y; this.here[i] = 1;
     if (!deep) {
       // (up out of the water it comes over the bank, or onto the ice; then it stands on the ground as ever)
       const c = cellAt(w, x, y), on = c >= 0 && w.surf.kind[c] === SURF.floe ? Math.max(h, this.levelOf(w, c) + OVER) : h, to = was === was ? Math.min(on, was + RISES * this.dt) : on;
@@ -140,7 +150,7 @@ void main() {
     let n = 0;
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!this.wet[i] || !alive(w, i)) continue;
-      const [x, y] = drawnAt(i), size = 2.2 + w.bodies.r[i] * 2.6;
+      const [x, y] = drawnAt(i), size = (2.2 + w.bodies.r[i] * 2.6) * (0.45 + 0.55 * this.wet[i]);
       m.makeScale(size, 1, size).setPosition(sceneX(x), this.surface[i] + 0.035, sceneZ(y));
       this.rings.setMatrixAt(n, m); this.ringAt.setXY(n, this.wet[i], (i * 0.37) % 1); n++;
     }
@@ -168,6 +178,7 @@ void main() {
       }
     }
     this.win.value.set(sceneX(x0 * CELL - d.w / 2), sceneZ(y0 * CELL - d.h / 2), SPAN * CELL, SPAN * CELL);
+    this.ice.instanceMatrix.clearUpdateRanges(); this.ice.instanceMatrix.addUpdateRange(0, count * 16);
     this.tex.needsUpdate = true; this.ice.instanceMatrix.needsUpdate = true; this.ice.count = count; this.ice.visible = count > 0;
   }
 

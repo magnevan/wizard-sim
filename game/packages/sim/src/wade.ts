@@ -38,10 +38,10 @@ export function dryLine(w: World, ax: number, ay: number, bx: number, by: number
   return true;
 }
 
-/** Near the map's edge the water carries body `i`, which has just moved from (ox, oy), out less and less, and in the end not at all. */
+/** Near the map's edge the water, frozen or not, lets body `i`, which has just moved from (ox, oy), out less and less, and in the end not at all. */
 export function holdInWater(w: World, i: number, ox: number, oy: number): void {
-  const b = w.bodies;
-  if (!wading(w, i)) return;
+  const b = w.bodies, t = w.terrain;
+  if (!t.depth.length || !t.depth[cellAt(w, b.x[i], b.y[i])]) return;
   const held = (now: number, was: number, half: number): number => {
     const left = half - Math.abs(now);
     return left >= WADE.rim || Math.abs(now) <= Math.abs(was) ? now : was + (now - was) * Math.max(0, (left - WADE.least) / (WADE.rim - WADE.least));

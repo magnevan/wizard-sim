@@ -43,6 +43,11 @@ describe('wading', () => {
     const over = (from: number, to: number): number => { const w = world(0, from); let n = 0; for (; n < 900 && w.bodies.y[0] > to; n++) go(w, 1, { moveY: -127 }); return n; };
     expect(over(-8.5, -10)).toBeGreaterThan(2.5 * over(-6.5, -8)); expect(over(-8.5, -10)).toBeLessThan(240);
   });
+  it('carries nobody over the edge of the map on its ice either', () => {
+    const w = world(0, 10 - WADE.rim);
+    for (let k = 0; k < 900; k++) { freeze(w, w.bodies.x[0], w.bodies.y[0], 4); go(w, 1, { moveX: 0, moveY: 127 }); }
+    expect(20 - w.bodies.y[0]).toBeGreaterThan(WADE.least - 0.1);
+  });
   it('carries nobody over the edge of the map', () => {
     const w = world(0, 12);
     w.bodies.y[0] = 14;

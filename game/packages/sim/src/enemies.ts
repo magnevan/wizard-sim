@@ -397,7 +397,7 @@ function holdWall(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy]:
     if (b.ai[i] !== AI.approach) setAi(w, i, AI.approach);
     b.target[i] = -1; // it is after nobody (it has no place in anyone's fan)
     turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]));
-    move(w, i, [sx, sy], -1, a.speed * b.speedMult[i] * chillPace(b.chill[i]));
+    move(w, i, [sx, sy], -1, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * wadePace(w, i));
     return;
   }
   turnToward(w, i, face); // facing south, the wall or the stakes, unless the mode says otherwise
@@ -421,7 +421,7 @@ function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy, s
   b.target[i] = -1;
   if (len(sx - b.x[i], sy - b.y[i]) <= 0.4) return;
   turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]));
-  move(w, i, [sx, sy], seat, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * pace);
+  move(w, i, [sx, sy], seat, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * wadePace(w, i) * pace);
 }
 
 /** u within which a body counts as at its flame's ring; u it keeps from the next one there, and the most of a turn it makes for at a time to get them. */

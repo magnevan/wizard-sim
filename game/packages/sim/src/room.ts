@@ -47,6 +47,8 @@ export interface RoomDef {
   readonly regions: readonly RegionDef[];
   /** Which of `rock` (indices, ascending) are the banks of low water: they stop bodies, and shots fly over them. */
   readonly low?: readonly number[];
+  /** Bridges laid over the ground at any angle (tools/kit/compile.py `deck`): [x, y, the way over it as a unit vector x, y, u along it from its middle to its end, u to its side]. */
+  readonly spans?: readonly (readonly number[])[];
   /** The room's tiers (LDtk Height layer). A flat room has none, and its hash is what it was before tiers. */
   readonly height?: HeightDef;
 }

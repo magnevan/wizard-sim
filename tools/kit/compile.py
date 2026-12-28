@@ -1208,6 +1208,19 @@ def compile_scene(sc):
                     if k2 in polys: p = p.difference(polys[k2])
                 if not p.is_empty: floors[order[k]].append(p)
 
+    # ---- decks: a bridge's floor laid over the grid's own at any angle ({kind: deck, terrace, at: [x, y] corners, way: the
+    # unit vector over the water, half: [u along it, u to its side]}); what lies under it is taken out. why: code/2026-12-28-bridges-square-to-the-river ----
+    spans = []
+    for d in kind('deck'):
+        tg = glyph_of.get(d['terrace'], d['terrace'])
+        if tg not in T: err('deck', f"{label(d)}: there is no terrace {d['terrace']!r}", d['at'], [d['id']]); continue
+        (x, y), (ux, uy), (hl, hw) = d['at'], d['way'], (v / G for v in d['half'])
+        deck = Polygon([(x + ux * hl * a - uy * hw * b, y + uy * hl * a + ux * hw * b) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        for ch in floors: floors[ch] = [q for q in (p.difference(deck) if p.intersects(deck) else p for p in floors[ch]) if not q.is_empty]
+        inner_ = deck.buffer(1e-6)
+        segs = [s for s in segs if not inner_.contains(LineString([s[0], s[1]]))]
+        floors[tg].append(deck); spans.append([x * G, y * G, ux, uy, *d['half']])
+
     on_seg = lambda pt, a, b: LineString([a, b]).distance(Point(pt)) < 1e-6
     ends_at = []     # vertices where a run must end in a newel
 
@@ -2655,7 +2668,7 @@ def compile_scene(sc):
         if butts < 2:
             err('lone-gateway', f"{i['p']} at [{i['x'] / G:.1f}, {i['y'] / G:.1f}] ({i.get('src')}): a gateway with {butts} wall runs "
                 f"ending at it: run a wall (kind fence) to each flank", (i['x'] / G, i['y'] / G), [i.get('src')], 'warning')
-    return result(floors=out_floors, instances=inst, pieces=counts, **({'buildings': b_geo} if b_geo else {}), **({'portals': portals} if portals else {}), **({'friezes': friezes} if friezes else {}), **({'roundels': rounds} if rounds else {}), **({'ribbons': ribs} if ribs else {}),
+    return result(floors=out_floors, instances=inst, pieces=counts, **({'spans': spans} if spans else {}), **({'buildings': b_geo} if b_geo else {}), **({'portals': portals} if portals else {}), **({'friezes': friezes} if friezes else {}), **({'roundels': rounds} if rounds else {}), **({'ribbons': ribs} if ribs else {}),
                   **({'gateways': [[[round(x, 3), round(y, 3)] for x, y in g_.exterior.coords] for z in gates for g_ in getattr(z, 'geoms', [z]) if g_.geom_type == 'Polygon']} if gates else {}))
 
 

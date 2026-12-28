@@ -136,7 +136,7 @@ const DECK = 12, RAIL = 2, LONG = 6;
 const TIERS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 /** The last room's, kept: the sim and the drawn water ask for the same one. */
 let last: { def: object; current: Current } | null = null;
-export function currentOf(def: Pick<RoomDef, 'propRock'> & Partial<Pick<RoomDef, 'terrain' | 'height'>>): Current {
+export function currentOf(def: Pick<RoomDef, 'propRock'> & Partial<Pick<RoomDef, 'terrain' | 'height' | 'spans'>>): Current {
   if (last?.def === def) return last.current;
   const rows = def.terrain!, gw = rows[0].length, gh = rows.length, nx = Math.ceil(gw / 2), ny = Math.ceil(gh / 2), body = new Int16Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
@@ -164,6 +164,13 @@ export function currentOf(def: Pick<RoomDef, 'propRock'> & Partial<Pick<RoomDef,
     // (its banks run on under the deck, from where they meet the one rail to where they meet the other)
     for (let v = rails[p][1] - RAIL; v <= rails[q][1] + RAIL; v++) { const k = Math.max(0, Math.min(1, (v - rails[p][1]) / wide)), a = near[0] + (far[0] - near[0]) * k, b = near[1] + (far[1] - near[1]) * k; for (let u = from + 0.5; u < to; u++) if (u > a - 0.6 && u < b + 0.6) { const c = cell(flat, u, v); if (c >= 0 && !body[c]) under[c] = 1; } }
   } }
+  // (and one laid at an angle, which the room names: its banks run on under it the same way)
+  for (const [x, y, ux, uy, long, wide] of def.spans ?? []) {
+    const cellAt = (u: number, v: number): number => { const i = Math.floor(x + ux * u - uy * v + gw / 4), j = Math.floor(y + uy * u + ux * v + gh / 4); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i; };
+    const beside = (side: number): [number, number] | null => { let a = Infinity, b = -Infinity; for (let u = -long; u <= long; u += 0.5) if (body[cellAt(u, side * (wide + 1))] > 0) { a = Math.min(a, u); b = Math.max(b, u); } return b < a ? null : [a, b]; };
+    const near = beside(-1), far = beside(1); if (!near || !far) continue;
+    for (let v = -wide - 1; v <= wide + 1; v += 0.5) { const k = (v + wide + 1) / (2 * wide + 2), a = near[0] + (far[0] - near[0]) * k, b = near[1] + (far[1] - near[1]) * k; for (let u = -long; u <= long; u += 0.5) if (u > a - 0.6 && u < b + 0.6) { const c = cellAt(u, v); if (c >= 0 && !body[c]) under[c] = 1; } }
+  }
   for (let c = 0; c < under.length; c++) if (under[c]) body[c] = -1;
   const f = flowOf(nx, ny, body, (b) => def.height?.metres[b - 1] ?? 0), x = new Float32Array(nx * ny), y = new Float32Array(nx * ny), mid = new Float32Array(nx * ny);
   for (let c = 0; c < f.cells.length; c++) { x[f.cells[c]] = (f.flux(c, 0) - f.flux(c, 2)) / 2; y[f.cells[c]] = (f.flux(c, 1) - f.flux(c, 3)) / 2; mid[f.cells[c]] = Math.min(1, f.far[f.cells[c]] / Math.max(1, f.half[f.cells[c]])); }

@@ -20,14 +20,14 @@ export const ROUND_1: Round = {
       guess: { looks: 4, hard: 4, fun: 3, choice: 'Break out past the brute, or through the shield towards the bows. Standing in the middle gives you both.', why: 'The careful script won 4 of 6. The ones without a ward nearly always lost, within half a minute.' },
     },
     {
-      id: 'on-his-feet', name: 'The brute and his friends', place: 'verge', start: [0, 7],
-      rocks: [[-4, -9, 4, -9]],
-      groups: [{ who: [['brute', 0, -4], ['shieldbearer', -4, -5], ['shieldbearer', 4, -5], ['shaman', 0, -12, 'life'], ['goblin', -7, -5], ['goblin', 7, -5]] }],
-      guess: { looks: 3, hard: 2, fun: 3, choice: 'Fight the brute while somebody keeps mending him, or go round the rock for the one who does it.', why: 'Meant to be hard, but a careful script never fell and lost a quarter of a health bar. The mender keeps away behind the rock, so the end may drag.' },
+      id: 'on-his-feet', name: 'The brute and his friends', place: 'verge', start: [0, 5.5], sees: 7,
+      rocks: [[-4, -8, 4, -8]],
+      groups: [{ who: [['brute', 0, -4], ['shieldbearer', -4, -5], ['shieldbearer', 4, -5], ['shaman', 0, -10.5, 'life'], ['goblin', -7, -5], ['goblin', 7, -5]] }],
+      guess: { looks: 3, hard: 3, fun: 3, choice: 'Fight the brute while somebody keeps mending him, or go round the rock for the one who does it.', why: 'The careful script lost 2 of 6 and won none within two minutes, because it never goes for the mender. A player who does should have an easier time.' },
     },
     {
       id: 'far-drum', name: 'A drum in the village', place: 'village', start: [-10, 6],
-      groups: [{ who: [['war drum', 10, -9], ['goblin', 7, -8], ['goblin', 8.5, -6], ['goblin', -2, -1], ['goblin', -1, 1], ['goblin', 0, 3], ['goblin', -3, -3], ['wheel bearer', 2, 1], ['archer', 6, -2], ['archer', 7, 3]] }],
+      groups: [{ who: [['war drum', 7, -7], ['goblin', 4, -6], ['goblin', 5.5, -4.5], ['goblin', -2, -1], ['goblin', -1, 1], ['goblin', 0, 3], ['goblin', -3, -3], ['wheel bearer', 2, 1], ['archer', 6, -2], ['archer', 7, 3]] }],
       guess: { looks: 2, hard: 2, fun: 4, choice: 'Run through them to silence the drum, or fight where you are and take on whoever it calls.', why: 'The careful script won every time for a fifth of a health bar; one that keeps no ward up lost a third of its tries. The fun is a guess: it has a goal other than the nearest enemy.' },
     },
     {

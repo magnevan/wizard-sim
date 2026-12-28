@@ -40,7 +40,7 @@ export { HIT_KIND, chillSlowOf, deepest, hitKindNow, setHitKind, soakOf, weaponR
 export { GUARD_EL, guardCoatLook, guardSize, twoHanded } from './guards';
 export { BIND, arcShape, spreadOver, bindingComing, bindingSlots, bindingsHeld, type Held, freeBindings, fullMask, poolCap, queuedOf, glyphFull, glyphRadiusOf, hasted, hasteOf, orbitAngle } from './structures';
 export { chargeCap, chargeOf, clipRay, walkOf } from './walls';
-export { clearWay, hasWay } from './nav';
+export { canStand, clearWay, hasWay } from './nav';
 export { keepsGround, quiet } from './quiet';
 export { step } from './step';
 export { baskingIn, charging, windupOf, looseArrow, lostInSteam, slamRolling } from './enemies';

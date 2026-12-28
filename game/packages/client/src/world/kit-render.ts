@@ -181,6 +181,8 @@ export type KitPiece = { class?: string; shape?: string; footprint?: [number, nu
   grime?: boolean;
   /** it stands clear of the ground on wheels or legs, or its top is wide over a thin post (a signpost, a lantern on its arm): its cast shadow is all the shade under it (view3d.ts setMood leaves it out of the contact shade, which would lay its whole outline there with a hard edge) */
   raised?: boolean;
+  /** An animal that walks about where it is set, by its model (view3d/animals.ts draws it, not the kit). */
+  animal?: string;
   /** a mill's water wheel, made in code (world/kit-wheel.ts) */
   wheel?: WheelSpec };
 const KIT_PIECES: Record<string, KitPiece> = {};
@@ -347,12 +349,14 @@ export async function loadKitArt(): Promise<void> {
   onSheet();
   await Promise.all([loadRocks('pass', RAW.rocks), loadRocks('chalk', RAW['rocks-chalk']), loadRocks('river', RAW['rocks-river']), loadRocks('wood', RAW['rocks-wood'])]).catch((err) => console.warn('no painted rocks', err));   // (the steps are drawn bare without them)
 }
-/** The finds' one material: the small things of the wilds have their colours together on one sheet, so all of them share it. why: code/2026-12-27-finds-on-one-sheet */
-let findsMat: THREE.MeshStandardMaterial | null = null;
+/** The finds' one material, and one for what stands in the yards: the small things of the wilds have their colours together on a sheet, so all on it share one. why: code/2026-12-27-finds-on-one-sheet */
+const sheetMats: Record<string, THREE.MeshStandardMaterial> = {};
 function onSheet() {
-  if (!RAW.finds) return;
-  findsMat ??= new THREE.MeshStandardMaterial({ name: 'finds', map: RAW.finds, roughness: 0.9, metalness: 0 });
-  for (const a of Object.values(ART)) a.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === 'finds') m.material = findsMat!; });
+  for (const name of ['finds', 'yards']) {
+    if (!RAW[name]) continue;
+    const mat = (sheetMats[name] ??= new THREE.MeshStandardMaterial({ name, map: RAW[name], roughness: 0.9, metalness: 0 }));
+    for (const a of Object.values(ART)) a.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === name) m.material = mat; });
+  }
 }
 /**
  * A low cliff face is the same rock run scaled down, so its 30,000 triangles stand far closer together than anybody sees:
@@ -415,7 +419,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|rocks|rocks-.*|river-gravel|gravel-.*|bridge-side|country-paving|bank-chalk|wild-plants)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|yards|rocks|rocks-.*|river-gravel|gravel-.*|bridge-side|country-paving|bank-chalk|wild-plants)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -1182,6 +1186,7 @@ function piece(it: Inst): THREE.Group | null {
     if (g) { g.position.set(it.x, yOf(it.h + (it.up ?? 0)), it.y); g.rotation.y = Math.atan2(Math.cos(it.rot), Math.sin(it.rot)); }
     return g;
   }
+  if (KIT_PIECES[it.p]?.animal) return null;
   if (isDecal(it.p)) return null;   // a decal draws as a picture on the ground (setDecal), not as a piece
   if (it.p === 'ground.trample') return new THREE.Group().add(trampleMesh(it as Inst & TrampleRun, yOf));   // crushed flowers and prints (kit-trample.ts)
   if (cls === 'steps') return null;   // drawn with the steps runs (kit-steps.ts roundSteps)

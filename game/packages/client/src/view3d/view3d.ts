@@ -16,6 +16,7 @@ import { proxyMat } from '../world/foliage';
 import { TRUNK_U } from '../world/tall-trunk';
 import { kitPiece, setupStage, spinKit, looseSpin } from '../world/kit-render';
 import { GROUND_U, setGrassPushers, underfootAt } from '../world/kit-ground';
+import { fallNear } from '../world/kit-fall';
 import { currentAt } from '../world/kit-river';
 import { snowLies } from '../world/snow';
 import { GroundCache } from '../world/ground-cache';
@@ -101,7 +102,7 @@ import { Fader } from './fade';
 import { KitScene, sceneOf } from './kit-scene';
 import { isLand } from '../scenario-list';
 import { freeze } from './kit-batch';
-import { sceneX, sceneZ, setSceneOrigin } from './scene-map';
+import { sceneX, sceneZ, setSceneOrigin, simX, simY } from './scene-map';
 import { Bodies3D } from './bodies';
 import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
@@ -289,6 +290,7 @@ export class View3D implements GameView {
   set sound(s: SoundDirector | null) {
     this.heard = s;
     if (s) s.current = (x, y) => currentAt(sceneX(x), sceneZ(y));
+    if (s) s.fall = (x, y) => { const f = fallNear(sceneX(x), sceneZ(y)); return f && { x: simX(f.x), y: simY(f.z), which: f.which, drop: f.drop }; };
     if (s) s.country = (x, y) => (this.kit.ready && inOldWood(this.kit.data, sceneX(x), sceneZ(y)) ? 'old wood' : landName() === 'pass' ? 'pass' : undefined);
     if (s) s.underfoot = (x, y) => { const X = sceneX(x), Z = sceneZ(y); return snowLies(X, Z) ? 'snow' : underfootAt(X, Z, this.kit.levelAt(X, Z)); };
   }

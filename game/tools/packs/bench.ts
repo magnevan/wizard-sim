@@ -20,6 +20,8 @@ export interface Pilot {
   dry: 'strike' | 'leave';
   /** Moves: stands where it is, walks a circle and never casts, keeps its distance, or first gets out past those on its right, then keeps its distance. */
   feet: 'stand' | 'circle' | 'keep' | 'push';
+  /** How far it keeps from the one it goes for, u (5.5 if left out). */
+  gap?: number;
   /** Drops a burst on two or more who stand close together (aimed where they will be when it goes off). */
   bursts?: boolean;
   casts: boolean;
@@ -32,6 +34,7 @@ export interface Pilot {
   /** Can fall: its health isn't put back, and the fight ends with it. */
   falls?: boolean;
 }
+const PERSON = { aim: 'nearest', dry: 'leave', feet: 'keep', casts: true, pace: 90, mix: 3, bursts: true, wards: 0.6, heals: 0.6, falls: true } as const satisfies Pilot;
 export const PILOTS = {
   stands: { aim: 'nearest', dry: 'strike', feet: 'stand', casts: true },
   circles: { aim: 'nearest', dry: 'strike', feet: 'circle', casts: false },
@@ -40,9 +43,15 @@ export const PILOTS = {
   /** Only attacks, at Magne's pace, fitted to six fights replayed from his own reports (human.probe.ts). */
   human: { aim: 'nearest', dry: 'leave', feet: 'keep', casts: true, pace: 120, mix: 3 },
   /** The nearest to Magne: habits read from his replayed fights (docs/explorations/2026-12-28-a-script-closer-to-the-user.md). */
-  person: { aim: 'nearest', dry: 'leave', feet: 'keep', casts: true, pace: 90, mix: 3, bursts: true, wards: 0.6, heals: 0.6, falls: true },
+  person: PERSON,
   /** The same without the ward, to see what that alone does. */
   bare: { aim: 'nearest', dry: 'leave', feet: 'keep', casts: true, pace: 90, mix: 3, bursts: true, heals: 0.6, falls: true },
+  /** `person` with another plan (plans.probe.ts): stands its ground, keeps far off, goes for those at the back from afar or close up, runs through to one side. */
+  stand: { ...PERSON, feet: 'stand' },
+  kite: { ...PERSON, gap: 9 },
+  snipe: { ...PERSON, aim: 'back' },
+  dive: { ...PERSON, aim: 'back', gap: 2.5 },
+  breakout: { ...PERSON, feet: 'push' },
   /** `human`, and it drops bursts on groups; `holds` stands its ground and `pushes` breaks out to one side. */
   bursts: { aim: 'nearest', dry: 'leave', feet: 'keep', casts: true, pace: 120, mix: 3, bursts: true },
   holds: { aim: 'nearest', dry: 'strike', feet: 'stand', casts: true, pace: 120, mix: 3, bursts: true },
@@ -143,7 +152,7 @@ export function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
   // whom a burst is for: those at the back while two of them stand together, or anybody
   const group = wanted.length > 1 && crowd(w, wanted)[0] >= 2 ? wanted : foes;
   let mx = 0, my = 0, aimAt = t;
-  const hugs = wanted.length > 0 || p.dry === 'strike', gap = m.leaving ? 99 : free.length ? 5.5 : hugs ? 1.2 : 5;
+  const hugs = wanted.length > 0 || p.dry === 'strike', gap = m.leaving ? 99 : free.length ? p.gap ?? 5.5 : hugs ? 1.2 : 5;
   if (p.feet === 'circle') { const a = Math.atan2(y, x) + 0.35 * m.side, k = 9; mx = Math.cos(a) * k - x; my = Math.sin(a) * k - y; }
   else if (p.feet === 'push' && !m.out) { mx = 1; my = -y * 0.3; m.out = !foes.some((i) => b.x[i] > x - 1); }
   else if (p.feet === 'keep' || p.feet === 'push') {

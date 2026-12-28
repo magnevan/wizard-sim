@@ -1553,7 +1553,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   if (grCountry > 0.5) earth *= mix(vec3(1.0), vec3(0.66, 0.6, 0.5), canopy);   // (in a wood, damp and dark with old leaves)
   earth = landEarth(earth, p, rut.x, 1.0 - smoothstep(0.55, 1.0, wn));
   c = mix(c, earth, bare);   // (a grass card standing on bare ground stays grass: a tuft holding on)
-  if (grTuftOn > 0.5 && pathy > 0.01) {
+  if (grTuftOn > 0.5 && pathy > 0.01 && grLand < 1.5) {   // (on the pass the mats' own blades make the edge)
     float edgeBand = pathy * (1.0 - (chalk ? smoothstep(0.42, 0.56, wn) : smoothstep(0.5, 0.9, wn)));   // (no tufts out on a chalk yard: they made it noisy)
     vec2 bt = grBomb(p, 0.42, 3.0, 1.0, 0.62, edgeBand * 0.85, 29.0, pu);
     c = mix(c, grassC * mix(0.78, 1.32, bt.x), bt.y);
@@ -1610,7 +1610,7 @@ vec3 groundLawn(sampler2D t, float tile, vec2 p) {
   #ifdef GR_CARD
   c = landGrass(c, p, 0.0, lg);
   #else
-  c = landGrass(c, p, bare, lg);
+  c = landGrass(c, p, grLand > 1.5 ? smoothstep(0.80, 1.0, wn) : bare, lg);   // (the pass's straw mats lie on trodden yards too, not on what is walked every day)
   if (chalk) { vec4 yd = grBand(p, 4.0); yd.g = grBand(rutP, 4.0).g; c = chalkYard(c, p, yd, bare, rut.x, wn, s.r); }
   if (grLand > 0.5 && grBn > 3.5) {
     // (a land of its own has no mud, moss or fallen leaves to speak of: of how it settled it shows the rise and fall, and the lip where the turf breaks off)

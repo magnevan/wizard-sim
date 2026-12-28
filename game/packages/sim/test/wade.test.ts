@@ -1,11 +1,11 @@
 /** Rivers and lakes on the generated lands: walked into, soaking and slowing, frozen over, and slow to climb where it falls. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, BODY, BTN, EL, NO_INPUT, ROOMS, SURF, WADE, createWorld, elementId, loadRoom, registerRoom, spawnEnemy, step, type PlayerInput, type Room, type RoomDef, type World } from '../src';
+import { ARCH, ARCHETYPES, BODY, BTN, EL, NO_INPUT, ROOMS, SURF, WADE, createWorld, elementId, loadRoom, registerRoom, spawnEnemy, step, type PlayerInput, type Room, type RoomDef, type World } from '../src';
 import { clearWay, onFoot, wayTo } from '../src/nav';
 import { cellAt, floorDisc } from '../src/surfaces';
-import { currentAt, raftAt } from '../src/rafts';
+import { carried, currentAt, raftAt } from '../src/rafts';
 import { hashWorld, restore, snapshot } from '../src/state';
-import { iceFor, wadeAt, wading } from '../src/wade';
+import { iceFor, touchWater, wadeAt, wadePace, wading } from '../src/wade';
 
 /**
  * A field of 60 x 40 u with a river 10 u wide down its middle (x -5 to 5), a bridge over it at y 10 (2 u wide, a rail on
@@ -156,8 +156,8 @@ describe('the current', () => {
   });
   it('takes along whoever stands on a loose piece, dry, frozen ones too', () => {
     const w = world(0, -4), g = spawnEnemy(w, ARCH.swarmer, 3, -4);
-    floorDisc(w, 0, -4, 1.4, EL.cold, 3); w.bodies.frozen[g] = 200;
-    go(w, 110, {});
+    floorDisc(w, 0, -4, 1.4, EL.cold, 3); w.bodies.frozen[g] = 250;
+    go(w, 160, {});
     expect(raftAt(w, w.bodies.x[0], w.bodies.y[0])).toBeGreaterThanOrEqual(0);
     expect(w.bodies.y[0]).toBeGreaterThan(-3); expect(wading(w, 0)).toBe(0); expect(w.bodies.y[g]).toBeGreaterThan(-3.6);
   });
@@ -165,6 +165,24 @@ describe('the current', () => {
     const w = world(); floorDisc(w, 0, -13, 1.4, EL.cold, 4);
     let far = -99; for (let t = 0; t < 900; t++) { go(w, 1, {}); for (const k of rafts(w)) far = Math.max(far, w.rafts!.y[k]); }
     expect(far).toBeGreaterThan(-12); expect(far).toBeLessThan(-9);
+  });
+  it('lets ice in mid-river grow while Cold falls on it, and only then takes it', () => {
+    const w = world();
+    for (let t = 0; t < 180; t++) { if (t % 10 === 0) floorDisc(w, 0, -3, 1.4, EL.cold); go(w, 1, {}); }
+    expect(rafts(w)).toEqual([]); expect(w.surf.kind[cellAt(w, 0, -3)]).toBe(SURF.floe);
+    go(w, 60, {});
+    expect(rafts(w).length).toBe(1);
+  });
+  it('is never stronger than the slowest wader', () => {
+    const w = world(), g = spawnEnemy(w, ARCH.boltcart, 0, 5), [, v] = carried(w, g);
+    expect(v).toBeGreaterThan(0.2); expect(v).toBeLessThan(ARCHETYPES[ARCH.boltcart].speed * wadePace(w, g));
+  });
+  it('is the same after a snapshot taken when Fire has just opened thick ice', () => {
+    const w = world(), c = cellAt(w, 0, 0);
+    touchWater(w, c, EL.cold, 5); touchWater(w, c, EL.fire, 1);
+    const s = snapshot(w), o = world(); restore(o, s);
+    for (const at of [w, o]) touchWater(at, c, EL.cold, 1);
+    expect(w.surf.heat[c]).toBe(o.surf.heat[c]); expect(hashWorld(o)).toBe(hashWorld(w));
   });
   it('gives the same pieces after a rollback', () => {
     const w = world(0, -1); span(w); go(w, 200, {});

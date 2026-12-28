@@ -4,7 +4,7 @@
  * out; on a river it cracks along its plates and goes to pieces that drift (sim rafts.ts). The ice is read from the floor's live cells, so a rollback needs nothing undone, and only the cells near the camera are drawn.
  */
 import * as THREE from 'three';
-import { CELL, KIND, MAX_BODIES, SURF, T, WADE, alive, cellAt, raftCorner, raftLeft, wadeAt, workAdd, type World } from '@wizard-sim/sim';
+import { CELL, KIND, MAX_BODIES, RAFT_FINE, SURF, T, WADE, alive, cellAt, raftLeft, wadeAt, workAdd, type Rafts, type World } from '@wizard-sim/sim';
 import { moodLit } from '../world/mood';
 import { CRACKS } from './ice';
 import { sceneX, sceneZ } from './scene-map';
@@ -20,8 +20,8 @@ const SPAN = 144, OVER = 0.09, FORMS = 0.25;
 /** Of the ice's time, the last s in which it cracks. */
 const FAILS = 4;
 
-/** The drifting pieces: u of ice over and under the water, and the most corners drawn. */
-const SLAB = { over: 0.13, under: 0.3 }, CORNERS = 40 * 12;
+/** The drifting pieces: u of ice over and under the water, the sides each is drawn with, how far the water washes round it, and the most sides in all. */
+const SLAB = { over: 0.13, under: 0.3 }, SIDES = 44, WASH = 0.42, CORNERS = 40 * SIDES;
 
 const ICE_HEAD = /* glsl */`
 uniform sampler2D uCells; uniform vec4 uWin; uniform vec2 uCorner; varying vec2 vAt;
@@ -57,10 +57,10 @@ float icy = cl.r, south = cellsAt(ip + vec2(0., .2)).r, going = 1. - cl.g / max(
 if (icy < .42) discard;`, `ic = mix(ic, mix(vec3(.01, .09, .26), vec3(.03, .22, .52), smoothstep(.0, .42, south)), 1. - smoothstep(.40, .46, south));             // its side, towards the camera
 ic = mix(ic, vec3(.01, .10, .20), (1. - smoothstep(going * .02, going * .07 + .001, line * (.6 + .8 * vnoise(vAt * 2.1 + 8.)))) * step(.03, going) * .85);
 float wear = cl.b; for (int k = 0; k < 4; k++) wear = max(wear, cellsAt(vAt + .7 * vec2(k < 2 ? 1. : -1., k % 2 == 0 ? 1. : -1.)).b);
-float worn = smoothstep(.25, 1., wear), gap = plateEdge(vAt - uCorner + bend * .25);
+float worn = smoothstep(.25, 1., wear), gap = plateEdge(vAt - uCorner + bend * .4) / (.45 + 1.1 * vnoise(vAt * 1.1 + 70.));
 ic = mix(ic, vec3(.01, .10, .20), (1. - smoothstep(.02 + .07 * worn, .05 + .10 * worn, gap)) * step(.01, worn) * (.5 + .5 * worn));`);
-/** A drifting piece: `vRim` runs from 1 in its middle to 0 at its edge, and under 0 down its side. */
-const PIECE = ICE_COLOUR('float icy = .42 + .5 * smoothstep(0., .30, vRim);', 'ic = mix(ic, mix(vec3(.05, .30, .62), vec3(.01, .09, .26), clamp(-vRim, 0., 1.)), step(vRim, -.001));');
+/** A drifting piece: `vRim` runs from 1 in its middle to 0 at its edge, and under 0 down its side; `vWet` is 0 where no water is drawn, under a bridge. */
+const PIECE = ICE_COLOUR('if (vWet < .5) discard; float icy = .42 + .5 * smoothstep(0., .08 + .42 * vnoise(vAt * 2.3 + 11.), vRim + .16 * (vnoise(vAt * 6.) - .5));', 'ic = mix(ic, mix(vec3(.05, .30, .62), vec3(.01, .09, .26), clamp(-vRim, 0., 1.)), step(vRim, -.001));');
 
 export class WadeView {
   private readonly px = new Uint8Array(SPAN * SPAN * 4);
@@ -69,6 +69,8 @@ export class WadeView {
   private readonly win = { value: new THREE.Vector4(0, 0, SPAN * CELL, SPAN * CELL) };
   private readonly ice: THREE.InstancedMesh;
   private readonly pieces: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+  private readonly wash: THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+  private readonly raw = new Float64Array(SIDES); private readonly rim = new Float64Array(SIDES);
   private readonly corner = { value: new THREE.Vector2() };
   private readonly rings: THREE.InstancedMesh;
   private readonly ringAt: THREE.InstancedBufferAttribute;
@@ -82,8 +84,8 @@ export class WadeView {
   private readonly wet = new Float32Array(MAX_BODIES);
   /** Where each body was last drawn, and whether it was this frame: one that is gone, or has blinked, starts afresh. */
   private readonly lastX = new Float64Array(MAX_BODIES); private readonly lastY = new Float64Array(MAX_BODIES); private readonly here = new Uint8Array(MAX_BODIES);
-  /** The water's height at each drifting piece: under a bridge the floor's is the deck's. */
-  private readonly afloat = new Float64Array(CORNERS / 12);
+  /** The water's height at each drifting piece. */
+  private readonly afloat = new Float64Array(CORNERS / SIDES);
   private dt = 0;
   private loaded = NaN;
   private was = 0;
@@ -104,15 +106,31 @@ export class WadeView {
     const slab = new THREE.MeshStandardMaterial({ roughness: 0.38 }), geo = new THREE.BufferGeometry();
     slab.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, shared);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aIce; varying vec2 vAt; varying float vRim;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = aIce.xy; vRim = aIce.z;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vRim;\n${ICE_HEAD}`).replace('#include <color_fragment>', `#include <color_fragment>\n${PIECE}`);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aIce; attribute float aWet; varying vec2 vAt; varying float vRim, vWet;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = aIce.xy; vRim = aIce.z; vWet = aWet;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vRim, vWet;\n${ICE_HEAD}`).replace('#include <color_fragment>', `#include <color_fragment>\n${PIECE}`);
     };
     slab.customProgramCacheKey = () => 'wade-piece';
     moodLit(slab);
     // (per edge of a piece: its share of the top, and the side below it)
     for (const name of ['position', 'normal', 'aIce']) geo.setAttribute(name, new THREE.BufferAttribute(new Float32Array(CORNERS * 27), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('aWet', new THREE.BufferAttribute(new Float32Array(CORNERS * 9), 1).setUsage(THREE.DynamicDrawUsage));
     this.pieces = new THREE.Mesh(geo, slab);
     this.pieces.receiveShadow = true;
+    const lapped = new THREE.BufferGeometry();
+    for (const name of ['position', 'aWash']) lapped.setAttribute(name, new THREE.BufferAttribute(new Float32Array(CORNERS * 18), 3).setUsage(THREE.DynamicDrawUsage));
+    // (dark right at the ice, then a broken line of foam)
+    this.wash = new THREE.Mesh(lapped, new THREE.ShaderMaterial({
+      uniforms: { uTime: this.time }, transparent: true, depthWrite: false,
+      vertexShader: 'attribute vec3 aWash; varying vec3 vW; varying vec2 vAt; void main() { vW = aWash; vAt = position.xz; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform float uTime; varying vec3 vW; varying vec2 vAt;\n${CRACKS}
+void main() {
+  float t = vW.x + (vnoise(vAt * 3.1 + vW.z + uTime * .5) - .5) * .5, broken = smoothstep(.42, .7, vnoise(vAt * 2.2 + vW.z - uTime * .35));
+  float foam = (1. - smoothstep(.07, .2, abs(t - .3))) * broken * .65, dark = (1. - smoothstep(.0, .75, vW.x)) * .5;
+  float a = (foam + dark * (1. - foam)) * vW.y * (1. - smoothstep(.8, 1., vW.x));
+  gl_FragColor = vec4(mix(vec3(.02, .16, .2), vec3(.86, .95, .97), foam / max(foam + dark * (1. - foam), .001)), a);
+}`,
+    }));
+    this.wash.renderOrder = 2;
     const ring = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.ringAt = new THREE.InstancedBufferAttribute(new Float32Array(MAX_BODIES * 2), 2);
     ring.setAttribute('aRing', this.ringAt);
@@ -131,7 +149,7 @@ void main() {
     }), MAX_BODIES);
     this.rings.renderOrder = 2;
     for (const m of [this.ice, this.rings]) { m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
-    for (const m of [this.ice, this.rings, this.pieces]) { m.frustumCulled = false; scene.add(m); }
+    for (const m of [this.ice, this.rings, this.pieces, this.wash]) { m.frustumCulled = false; scene.add(m); }
   }
 
   /** Before the bodies are placed. `loaded`: which scene stands there. */
@@ -180,6 +198,13 @@ void main() {
     return h;
   }
 
+  /** The water's height at cell `c`, or by it: under a bridge the floor's own is the deck's. */
+  private waterBy(w: World, c: number): number {
+    const { gw, gh } = w.dims, i = c % gw, j = Math.floor(c / gw);
+    for (let r = 0; r < 24; r++) for (const [u, v] of [[0, r], [0, -r], [r, 0], [-r, 0]]) if (i + u >= 0 && i + u < gw && j + v >= 0 && j + v < gh && w.terrain.water[(j + v) * gw + i + u]) return this.levelOf(w, (j + v) * gw + i + u);
+    return this.levelOf(w, c);
+  }
+
   /** After the bodies are placed. (cx, cy): the sim point in view. */
   sync(w: World, cx: number, cy: number, drawnAt: (i: number) => readonly [number, number]): void {
     const d = w.dims, m = new THREE.Matrix4(), s = w.surf;
@@ -193,7 +218,7 @@ void main() {
     // (and where a piece of ice has just come loose)
     const r = w.rafts;
     if (r) for (let k = 0; k < r.lasts.length && n < MAX_BODIES; k++) {
-      const c = r.lasts[k] && r.t[k] < T(0.9) ? cellAt(w, r.x[k], r.y[k]) : -1; if (c < 0 || !w.terrain.water[c]) continue;
+      const c = r.lasts[k] && r.t[k] < T(0.9) ? cellAt(w, r.x[k], r.y[k]) : -1; if (c < 0 || !w.terrain.water[c] || this.wetAt(w, r.x[k], r.y[k] - r.reach[k] * 1.5) < 1 || this.wetAt(w, r.x[k], r.y[k] + r.reach[k] * 1.5) < 1) continue;
       const u = r.t[k] / T(0.9), size = r.reach[k] * (2.4 + 1.4 * u);
       m.makeScale(size, 1, size).setPosition(sceneX(r.x[k]), this.levelOf(w, c) + 0.03, sceneZ(r.y[k]));
       this.rings.setMatrixAt(n, m); this.ringAt.setXY(n, 1 - u, (k * 0.37) % 1); n++;
@@ -231,30 +256,66 @@ void main() {
 
   /** The pieces of river ice adrift, as slabs whose pattern goes with them. */
   private drawPieces(w: World, cx: number, cy: number): void {
-    const r = w.rafts, geo = this.pieces.geometry, pos = geo.attributes.position.array as Float32Array, nor = geo.attributes.normal.array as Float32Array, ice = geo.attributes.aIce.array as Float32Array;
-    let v = 0;
-    const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, t: number, rim: number): void => { pos[v] = x; pos[v + 1] = y; pos[v + 2] = z; nor[v] = nx; nor[v + 1] = ny; nor[v + 2] = nz; ice[v] = u; ice[v + 1] = t; ice[v + 2] = rim; v += 3; };
+    const r = w.rafts, geo = this.pieces.geometry, pos = geo.attributes.position.array as Float32Array, nor = geo.attributes.normal.array as Float32Array, ice = geo.attributes.aIce.array as Float32Array, wet = geo.attributes.aWet.array as Float32Array;
+    const lapped = this.wash.geometry, wash = lapped.attributes.position.array as Float32Array, how = lapped.attributes.aWash.array as Float32Array;
+    let v = 0, f = 0; const ox0 = sceneX(0), oz0 = sceneZ(0);
+    const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, t: number, rim: number): void => { pos[v] = x; pos[v + 1] = y; pos[v + 2] = z; nor[v] = nx; nor[v + 1] = ny; nor[v + 2] = nz; ice[v] = u; ice[v + 1] = t; ice[v + 2] = rim; wet[v / 3] = this.wetAt(w, x - ox0, z - oz0); v += 3; };
     if (r) for (let k = 0; k < r.lasts.length; k++) {
       const c = r.lasts[k] ? cellAt(w, r.x[k], r.y[k]) : -1;
       if (c < 0 || Math.abs(r.x[k] - cx) > SPAN * CELL / 2 || Math.abs(r.y[k] - cy) > SPAN * CELL / 2) continue;
-      if (w.terrain.water[c]) this.afloat[k] = this.levelOf(w, c);
+      this.afloat[k] = this.waterBy(w, c);
       // (it settles into the water as it comes loose, bobs, and sinks a little as it melts)
-      const fresh = Math.min(1, r.t[k] / T(0.5)), left = raftLeft(r, k), top = this.afloat[k] + SLAB.over * (0.4 + 0.6 * left) - 0.1 * Math.sin(fresh * Math.PI) + 0.02 * Math.sin(this.time.value * 2.3 + k), x = sceneX(r.x[k]), z = sceneZ(r.y[k]), own = k * 7.3;
-      const at = Array.from({ length: r.n[k] }, (_, q) => raftCorner(r, k, q));
-      const turn = -2 * Math.PI * r.a[k], cos = Math.cos(turn), sin = Math.sin(turn), uv = ([a, b]: readonly [number, number]): [number, number] => [(a * cos - b * sin) / left + own, (a * sin + b * cos) / left + own];
-      for (let q = 0; q < at.length; q++) {
-        const p = at[q], o = at[(q + 1) % at.length], [pu, pt] = uv(p), [ou, ot] = uv(o), l = Math.hypot(o[0] - p[0], o[1] - p[1]) || 1, nx = (o[1] - p[1]) / l, nz = (p[0] - o[0]) / l, low = top - SLAB.over - SLAB.under;
-        put(x, top, z, 0, 1, 0, own, own, 1); put(x + o[0], top, z + o[1], 0, 1, 0, ou, ot, 0); put(x + p[0], top, z + p[1], 0, 1, 0, pu, pt, 0);
-        put(x + p[0], top, z + p[1], nx, 0, nz, pu, pt, -0.01); put(x + o[0], top, z + o[1], nx, 0, nz, ou, ot, -0.01); put(x + o[0], low, z + o[1], nx, 0, nz, ou, ot, -1);
-        put(x + p[0], top, z + p[1], nx, 0, nz, pu, pt, -0.01); put(x + o[0], low, z + o[1], nx, 0, nz, ou, ot, -1); put(x + p[0], low, z + p[1], nx, 0, nz, pu, pt, -1);
+      const fresh = Math.min(1, r.t[k] / T(0.5)), left = raftLeft(r, k), top = this.afloat[k] + SLAB.over * (0.4 + 0.6 * left) - 0.1 * Math.sin(fresh * Math.PI) + 0.02 * Math.sin(this.time.value * 2.3 + k) + 0.012 * (k % 4), x = sceneX(r.x[k]), z = sceneZ(r.y[k]), own = k * 7.3;
+      const turn = 2 * Math.PI * r.a[k], cos = Math.cos(turn), sin = Math.sin(turn), rim = this.outline(r, k, left), foam = this.afloat[k] + 0.025;
+      for (let q = 0; q < SIDES; q++) {
+        const at = (e: number): readonly [number, number] => { const a = (2 * Math.PI * (q + e)) / SIDES, d = rim[(q + e) % SIDES]; return [Math.cos(a) * d, Math.sin(a) * d]; };
+        const [pu, pt] = at(0), [ou, ot] = at(1), px = (pu * cos - pt * sin) * left, pz = (pu * sin + pt * cos) * left, ox = (ou * cos - ot * sin) * left, oz = (ou * sin + ot * cos) * left;
+        const l = Math.hypot(ox - px, oz - pz) || 1, nx = (oz - pz) / l, nz = (px - ox) / l, low = top - SLAB.over - SLAB.under;
+        put(x, top, z, 0, 1, 0, own, own, 1); put(x + ox, top, z + oz, 0, 1, 0, ou + own, ot + own, 0); put(x + px, top, z + pz, 0, 1, 0, pu + own, pt + own, 0);
+        put(x + px, top, z + pz, nx, 0, nz, pu + own, pt + own, -0.01); put(x + ox, top, z + oz, nx, 0, nz, ou + own, ot + own, -0.01); put(x + ox, low, z + oz, nx, 0, nz, ou + own, ot + own, -1);
+        put(x + px, top, z + pz, nx, 0, nz, pu + own, pt + own, -0.01); put(x + ox, low, z + oz, nx, 0, nz, ou + own, ot + own, -1); put(x + px, low, z + pz, nx, 0, nz, pu + own, pt + own, -1);
+        // (the water that washes round it)
+        const pd = 1 + WASH / (Math.hypot(px, pz) || 1), od = 1 + WASH / (Math.hypot(ox, oz) || 1), lap = (a: number, b: number, t: number): void => { wash[f] = a; wash[f + 1] = foam; wash[f + 2] = b; how[f] = t; how[f + 1] = Math.min(1, (1 - r.t[k] / r.lasts[k]) * 4) * this.wetAt(w, a - ox0, b - oz0); how[f + 2] = own; f += 3; };
+        lap(x + px, z + pz, 0); lap(x + ox * od, z + oz * od, 1); lap(x + px * pd, z + pz * pd, 1); lap(x + px, z + pz, 0); lap(x + ox, z + oz, 0); lap(x + ox * od, z + oz * od, 1);
       }
     }
+    this.wash.visible = f > 0;
     this.pieces.visible = v > 0;
     if (!v) return;
     geo.setDrawRange(0, v / 3);
     for (const name of ['position', 'normal', 'aIce']) { const a = geo.attributes[name] as THREE.BufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, v); a.needsUpdate = true; }
+    { const a = geo.attributes.aWet as THREE.BufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, v / 3); a.needsUpdate = true; }
+    lapped.setDrawRange(0, f / 3);
+    for (const name of ['position', 'aWash']) { const a = lapped.attributes[name] as THREE.BufferAttribute; a.clearUpdateRanges(); a.addUpdateRange(0, f); a.needsUpdate = true; }
   }
 
-  hide(): void { this.ice.visible = this.rings.visible = this.pieces.visible = false; this.stands.clear(); this.levels.clear(); this.height.fill(NaN); }
-  dispose(): void { for (const m of [this.ice, this.rings, this.pieces]) { this.scene.remove(m); m.geometry.dispose(); (m.material as THREE.Material).dispose(); if (m !== this.pieces) (m as THREE.InstancedMesh).dispose(); } this.tex.dispose(); }
+  /** 1 over open water, 0 over anything else, and between the two across half a cell. */
+  private wetAt(w: World, x: number, y: number): number {
+    const { gw, gh } = w.dims, u = (x + w.dims.w / 2) / CELL - 0.5, v = (y + w.dims.h / 2) / CELL - 0.5, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
+    const at = (p: number, q: number): number => (p >= 0 && q >= 0 && p < gw && q < gh && w.terrain.water[q * gw + p] ? 1 : 0);
+    return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
+  }
+
+  /** How far piece `k`'s edge lies from its middle, in SIDES directions, unturned and as large as when it broke off: its plate's shape with the corners knocked off, the rounder the more has melted, and chipped along the sides. */
+  private outline(r: Rafts, k: number, left: number): Float64Array {
+    const n = r.n[k], at = r.hull.length / r.n.length * k, raw = this.raw, out = this.rim;
+    for (let q = 0; q < SIDES; q++) {
+      const a = (2 * Math.PI * q) / SIDES, cx = Math.cos(a), cy = Math.sin(a);
+      let far = r.reach[k];
+      for (let e = 0; e < n; e++) {
+        const i = at + e * 2, o = at + ((e + 1) % n) * 2, ex = r.hull[o] - r.hull[i], ey = r.hull[o + 1] - r.hull[i + 1], away = cx * ey - cy * ex;
+        if (away > 1e-6) far = Math.min(far, Math.max(0.05, (r.hull[i] * ey - r.hull[i + 1] * ex) / away / RAFT_FINE));
+      }
+      raw[q] = far;
+    }
+    const even = 0.75 * (1 - left);
+    for (let q = 0; q < SIDES; q++) {
+      const near = (raw[(q + SIDES - 1) % SIDES] + 2 * raw[q] + raw[(q + 1) % SIDES]) / 4, wide = (raw[(q + SIDES - 3) % SIDES] + raw[(q + SIDES - 2) % SIDES] + raw[(q + 2) % SIDES] + raw[(q + 3) % SIDES] + 2 * near) / 6, a = (2 * Math.PI * q) / SIDES, chip = Math.sin(q * 127.1 + r.reach[k] * 311.7) * 43758.5453;
+      out[q] = near + (wide - near) * (0.35 + even) + 0.06 * Math.sin(3 * a + k * 1.7) + 0.05 * Math.sin(8 * a + k * 2.9) + 0.09 * (chip - Math.floor(chip) - 0.5);
+    }
+    return out;
+  }
+
+  hide(): void { this.ice.visible = this.rings.visible = this.pieces.visible = this.wash.visible = false; this.stands.clear(); this.levels.clear(); this.height.fill(NaN); }
+  dispose(): void { for (const m of [this.ice, this.rings, this.pieces, this.wash]) { this.scene.remove(m); m.geometry.dispose(); (m.material as THREE.Material).dispose(); if (m instanceof THREE.InstancedMesh) m.dispose(); } this.tex.dispose(); }
 }

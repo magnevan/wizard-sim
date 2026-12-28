@@ -303,8 +303,7 @@ export const SURF = { none: 0, water: 1, ice: 2, fire: 3, floe: 4, hole: 5 } as 
 export interface Surfaces {
   kind: Uint8Array;
   life: Int32Array;
-  /** A fire floor's heat: the Fire runes in what lit it (its touch and its burn while you stand in it scale by it). 0 elsewhere. */
-  /** (ice on wadable water: how thick it was laid, 16 for one rune's) */
+  /** A fire floor's heat: the Fire runes in what lit it (its touch and its burn while you stand in it scale by it). On wadable water's ice: how thick it was laid, 16 for one rune's. 0 elsewhere. */
   heat: Uint8Array;
   /** How far a river has worn its ice (rafts.ts); empty where no water is waded. */
   wear: Uint16Array;

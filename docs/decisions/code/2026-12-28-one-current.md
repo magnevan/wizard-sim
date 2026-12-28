@@ -17,6 +17,6 @@ The ice is worked on every sixth tick, over the live ice cells only, sorted firs
 - The current in the room's file: every kept and dealt land would need laying again.
 - The pieces as floor cells that move a cell at a time: they jerk, can't turn, and carry nobody smoothly.
 
-**Consequences.** Working out the current adds up to 0.7 s to the first load of the largest kept land (596 x 1010 u), once. Change the plates' hash in `rafts.ts` and in `view3d/wade.ts` together.
+**Consequences.** A sheet that touches no bank waits 0.8 s after the last Cold on it, counted in the same wear: cut at once, a held spray made ten crumbs a second and never a floor. Fire clears a cell's thickness and wear with its ice, because a snapshot keeps nothing of an empty cell and a restored peer would differ. When all 40 slots are taken, a piece somebody stands on is the last to be given up. Working out the current adds up to 0.7 s to the first load of the largest kept land (596 x 1010 u), once. Change the plates' hash in `rafts.ts` and in `view3d/wade.ts` together.
 
 **Record.** [design/2026-12-28-wade-and-freeze](../design/2026-12-28-wade-and-freeze.md).

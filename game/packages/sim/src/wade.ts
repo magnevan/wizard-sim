@@ -53,7 +53,7 @@ export function holdInWater(w: World, i: number, ox: number, oy: number): void {
 /** What an element does to water one can wade: Cold freezes it over, Fire opens the ice again. `mult`: how much longer than a one-rune cast's the ice lasts. */
 export function touchWater(w: World, c: number, el: number, mult: number): void {
   const s = w.surf;
-  if (el === EL.fire && s.kind[c]) { s.kind[c] = SURF.none; s.life[c] = 0; }
+  if (el === EL.fire && s.kind[c]) { s.kind[c] = SURF.none; s.life[c] = 0; s.heat[c] = 0; if (s.wear.length) s.wear[c] = 0; }   // (a snapshot keeps nothing of an empty cell)
   if (el === EL.fire && w.rafts) thawRaft(w, ((c % w.dims.gw) + 0.5) * CELL - w.dims.w / 2, (Math.floor(c / w.dims.gw) + 0.5) * CELL - w.dims.h / 2);
   if (el !== EL.cold) return;
   if (!s.kind[c]) liveAdd(w, c);

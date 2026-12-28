@@ -152,12 +152,18 @@ export function currentOf(def: Pick<RoomDef, 'propRock'> & Partial<Pick<RoomDef,
   for (const r of rails) { const l = n ? rails[n - 1] : r; if (n && l[0] === r[0] && l[1] === r[1] && r[2] <= l[3] + 0.3) l[3] = Math.max(l[3], r[3]); else rails[n++] = [...r]; }
   rails.length = n;
   const cell = (flat: boolean, u: number, v: number): number => { const i = Math.floor((flat ? u : v) + gw / 4), j = Math.floor((flat ? v : u) + gh / 4); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i; };
-  const wetBy = (r: readonly [boolean, number, number, number], side: number): boolean => { for (let u = r[2] + 0.5; u < r[3]; u++) for (let v = 0; v <= RAIL; v++) if (body[cell(r[0], u, r[1] + side * v)] > 0) return true; return false; };
-  for (let p = 0; p < n; p++) if (rails[p][3] - rails[p][2] >= LONG && wetBy(rails[p], -1)) for (let q = p + 1; q < n && rails[q][0] === rails[p][0] && rails[q][1] - rails[p][1] <= DECK; q++) {
-    const from = Math.max(rails[p][2], rails[q][2]), to = Math.min(rails[p][3], rails[q][3]), flat = rails[p][0];
-    if (to - from < LONG || rails[q][1] - rails[p][1] < RAIL || !wetBy(rails[q], 1)) continue;
-    for (let u = from + 0.5; u < to; u++) for (let v = rails[p][1] - RAIL; v <= rails[q][1] + RAIL; v++) { const c = cell(flat, u, v); if (c >= 0 && !body[c]) under[c] = 1; }
-  }
+  /** From where to where along rail `r` there is water on that `side` of it. */
+  const wetBy = (r: readonly [boolean, number, number, number], side: number): [number, number] | null => {
+    let a = Infinity, b = -Infinity;
+    for (let u = r[2] + 0.5; u < r[3]; u++) for (let v = 0; v <= RAIL; v++) if (body[cell(r[0], u, r[1] + side * v)] > 0) { a = Math.min(a, u); b = Math.max(b, u); }
+    return b < a ? null : [a, b];
+  };
+  for (let p = 0; p < n; p++) { const near = rails[p][3] - rails[p][2] >= LONG ? wetBy(rails[p], -1) : null; if (near) for (let q = p + 1; q < n && rails[q][0] === rails[p][0] && rails[q][1] - rails[p][1] <= DECK; q++) {
+    const from = Math.max(rails[p][2], rails[q][2]), to = Math.min(rails[p][3], rails[q][3]), flat = rails[p][0], far = wetBy(rails[q], 1), wide = rails[q][1] - rails[p][1];
+    if (to - from < LONG || wide < RAIL || !far) continue;
+    // (its banks run on under the deck, from where they meet the one rail to where they meet the other)
+    for (let v = rails[p][1] - RAIL; v <= rails[q][1] + RAIL; v++) { const k = Math.max(0, Math.min(1, (v - rails[p][1]) / wide)), a = near[0] + (far[0] - near[0]) * k, b = near[1] + (far[1] - near[1]) * k; for (let u = from + 0.5; u < to; u++) if (u > a - 0.6 && u < b + 0.6) { const c = cell(flat, u, v); if (c >= 0 && !body[c]) under[c] = 1; } }
+  } }
   for (let c = 0; c < under.length; c++) if (under[c]) body[c] = -1;
   const f = flowOf(nx, ny, body, (b) => def.height?.metres[b - 1] ?? 0), x = new Float32Array(nx * ny), y = new Float32Array(nx * ny), mid = new Float32Array(nx * ny);
   for (let c = 0; c < f.cells.length; c++) { x[f.cells[c]] = (f.flux(c, 0) - f.flux(c, 2)) / 2; y[f.cells[c]] = (f.flux(c, 1) - f.flux(c, 3)) / 2; mid[f.cells[c]] = Math.min(1, f.far[f.cells[c]] / Math.max(1, f.half[f.cells[c]])); }

@@ -3,23 +3,27 @@
  * is made of plates. The current works at every plate whose downstream side lies open, hardest where it runs hardest, so the
  * first to give is mid-river at the downstream edge, and what clings to the banks goes last. A plate that gives floats off as
  * a raft that melts from its rim, carries whoever stands on it, and is smashed at a fall. Ice that touches no bank floats off
- * at once. Water that hardly runs, a lake's, leaves its ice in peace.
+ * a moment after the last Cold on it. Water that hardly runs, a lake's, leaves its ice in peace.
  *
  * How worn each cell is lies with the floor's live cells (surf-state.ts); the rafts are a pool of the mode's (w.rafts).
  * why: design/2026-12-28-wade-and-freeze, code/2026-12-28-one-current
  */
-import { CELL, T, WADE } from './config';
+import { ARCHETYPES } from './archetypes';
+import { BODY, CELL, T, WADE } from './config';
 import { DT } from './world';
 import { len } from './geom';
 import { cosTurns, sinTurns } from './trig';
 import { cellAt } from './surfaces';
-import { SURF, type Rafts, type World } from './world';
+import { KIND, MAX_BODIES, SURF, alive, type Rafts, type World } from './world';
 import { workAdd } from './work';
 
 /** Rafts at once, and corners each has at the most; a corner is kept in 1/16 u from the raft's middle. */
-const RAFTS = 40, CORNERS = 12, FINE = 16;
+const RAFTS = 40, CORNERS = 12;
+export const RAFT_FINE = 16;
 /** Ticks between two looks at the ice; and the wear at which a plate gives. */
 const LOOK = 6, WORN = 60000;
+/** s that ice touching no bank stays put after the last Cold on it; the mean pull it takes to move it (a lake's current, 0.4 at the most, never does); and the most of its own wading pace the water pushes a body with. */
+const LETS_GO = 0.8, MOVES = 0.3, AGAINST = 0.6;
 /** Of 255, how deep water has to be for a raft: its banks slope out under it. */
 const SHALLOW = 55;
 
@@ -50,7 +54,7 @@ export function raftAt(w: World, x: number, y: number): number {
   for (let k = 0; k < RAFTS; k++) {
     const dx = x - r.x[k], dy = y - r.y[k], far = r.reach[k];
     if (!r.lasts[k] || dx > far || dy > far || dx < -far || dy < -far) continue;
-    const s = FINE / raftLeft(r, k), c = cosTurns(r.a[k]), n = sinTurns(r.a[k]), px = (dx * c + dy * n) * s, py = (dy * c - dx * n) * s, h = k * CORNERS * 2, m = r.n[k];
+    const s = RAFT_FINE / raftLeft(r, k), c = cosTurns(r.a[k]), n = sinTurns(r.a[k]), px = (dx * c + dy * n) * s, py = (dy * c - dx * n) * s, h = k * CORNERS * 2, m = r.n[k];
     let on = true;
     for (let q = 0; on && q < m; q++) { const i = h + q * 2, o = h + ((q + 1) % m) * 2; on = (r.hull[o] - r.hull[i]) * (py - r.hull[i + 1]) - (r.hull[o + 1] - r.hull[i + 1]) * (px - r.hull[i]) >= 0; }
     if (on) return k;
@@ -59,7 +63,7 @@ export function raftAt(w: World, x: number, y: number): number {
 }
 /** Raft k's corner q as it lies now: [x, y] from its middle. */
 export function raftCorner(r: Rafts, k: number, q: number): [number, number] {
-  const s = raftLeft(r, k) / FINE, c = cosTurns(r.a[k]), n = sinTurns(r.a[k]), x = r.hull[(k * CORNERS + q) * 2] * s, y = r.hull[(k * CORNERS + q) * 2 + 1] * s;
+  const s = raftLeft(r, k) / RAFT_FINE, c = cosTurns(r.a[k]), n = sinTurns(r.a[k]), x = r.hull[(k * CORNERS + q) * 2] * s, y = r.hull[(k * CORNERS + q) * 2 + 1] * s;
   return [x * c - y * n, x * n + y * c];
 }
 
@@ -74,14 +78,14 @@ const STILL = [0, 0] as const;
 /** How near mid-stream (x, y) lies, 0 at the bank to 1: the current drags along its banks, so it works at the ice there the least. */
 function midway(w: World, x: number, y: number): number { const f = w.terrain.current!, i = Math.floor(x + w.dims.w / 2), j = Math.floor(y + w.dims.h / 2); return i < 0 || j < 0 || i >= f.nx || j >= f.ny ? 0 : f.mid[j * f.nx + i]; }
 
-/** What moves body `i` along though it doesn't walk, u/s: the raft it stands on, or the water it stands in (the deeper the more; none in the churn under a fall, or nobody could climb one). */
+/** What moves body `i` along though it doesn't walk, u/s: the raft it stands on, or the water it stands in (the deeper the more, but never as fast as it wades itself; none in the churn under a fall, or nobody could climb one, and none for a wizard who is down, whom a friend has to reach). */
 export function carried(w: World, i: number): readonly [number, number] {
   const r = w.rafts, b = w.bodies, x = b.x[i], y = b.y[i], c = cellAt(w, x, y);
   if (!r || c < 0 || !w.terrain.depth[c] || w.surf.kind[c] === SURF.floe) return STILL;
   const k = raftAt(w, x, y);
   if (k >= 0) return [r.vx[k], r.vy[k]];
-  if (w.terrain.churn[c]) return STILL;
-  const [vx, vy] = currentAt(w, x, y), v = len(vx, vy), by = v ? (Math.min(v, 1.5) / v) * WADE.push * WADE.current * (w.terrain.depth[c] / 255) : 0;
+  if (w.terrain.churn[c] || b.down[i] || b.downed[i]) return STILL;
+  const [vx, vy] = currentAt(w, x, y), v = len(vx, vy), deep = w.terrain.depth[c] / 255, own = (b.kind[i] === KIND.wizard ? BODY.walkSpeed : ARCHETYPES[b.arch[i]].speed) * (1 - WADE.slow * deep), by = v ? Math.min(Math.min(v, 1.5) * WADE.push * WADE.current * deep, AGAINST * own) / v : 0;
   return [vx * by, vy * by];
 }
 
@@ -115,17 +119,20 @@ function drift(w: World, r: Rafts): void {
     const wide = r.size[k] * raftLeft(r, k), v = len(a, b);
     // round what stands in its way, and off the banks
     let px = 0, py = 0, stuck = false;
-    for (let q = 0; q < 8; q++) { const dx = cosTurns(q / 8), dy = sinTurns(q / 8); if (!floats(w, x + dx * (wide + 0.2), y + dy * (wide + 0.2), SHALLOW)) { px -= dx; py -= dy; if (v && (dx * a + dy * b) / v > 0.6) stuck = true; } }
+    for (let q = 0; q < r.n[k]; q++) {
+      const [ox, oy] = raftCorner(r, k, q), d = len(ox, oy) || 1, dx = ox / d, dy = oy / d, far = d + 0.2, at = cellAt(w, x + dx * far, y + dy * far), dry = !floats(w, x + dx * far, y + dy * far, SHALLOW);
+      if (dry || (at >= 0 && w.surf.kind[at] === SURF.floe)) { px -= dx; py -= dy; if (dry && v && (dx * a + dy * b) / v > 0.6) stuck = true; }
+    }
     const p = len(px, py);
     if (p > 1e-6) {
       if (stuck) { const side = -px * b + py * a < 0 ? 1 : -1, s = side * 1.2; const sa = (-b / v) * s, sb = (a / v) * s; a = a * 0.35 + sa; b = b * 0.35 + sb; }
-      a += (px / p) * 1.1; b += (py / p) * 1.1;
+      a += (px / p) * 1.6; b += (py / p) * 1.6;
     }
     const l = len(a, b);
     if (l) { const ahead = cellAt(w, x + (a / l) * (wide + 0.25), y + (b / l) * (wide + 0.25)); if (ahead >= 0 && w.surf.kind[ahead] === SURF.floe) a = b = 0; }
     for (let o = 0; o < RAFTS; o++) if (o !== k && r.lasts[o]) {
-      const dx = r.x[o] - x, dy = r.y[o] - y, d = len(dx, dy), e = wide + r.size[o] * raftLeft(r, o) - d;
-      if (e > 0 && d > 1e-6) { a -= (dx / d) * e * 2; b -= (dy / d) * e * 2; }
+      const dx = r.x[o] - x, dy = r.y[o] - y, d = len(dx, dy), e = (wide + r.size[o] * raftLeft(r, o)) * 1.1 - d;
+      if (e > 0 && d > 1e-6) { a -= (dx / d) * e * 4; b -= (dy / d) * e * 4; }
     }
     const grip = DT * 2.2;
     r.vx[k] += (a - r.vx[k]) * grip; r.vy[k] += (b - r.vy[k]) * grip;
@@ -153,6 +160,7 @@ const areaOf = (h: readonly number[]): number => { let a = 0; for (let i = 0; i 
 function cut(w: World, at: readonly number[]): void {
   const s = w.surf, r = w.rafts!, gw = w.dims.gw;
   for (const c of at) { s.kind[c] = SURF.none; s.life[c] = 0; s.heat[c] = 0; s.wear[c] = 0; }
+  at = at.filter((c) => w.terrain.depth[c] >= SHALLOW);   // (what lies on the bank's slope just goes)
   if (at.length < 4) return;
   let h = hullOf(at, gw), x = 0, y = 0;
   // (the corners that say least go, down to as many as a raft keeps)
@@ -163,13 +171,15 @@ function cut(w: World, at: readonly number[]): void {
   }
   for (const c of at) { x += (c % gw) + 0.5; y += Math.floor(c / gw) + 0.5; }
   x /= at.length; y /= at.length;
-  // a free place, or that of the raft with the least left
+  // a free place, or that of the raft with the least left, one that carries somebody last of all
+  const ridden = new Uint8Array(RAFTS);
+  if (r.lasts.every((l) => l > 0)) for (let i = 0; i < MAX_BODIES; i++) if (alive(w, i)) { const on = raftAt(w, w.bodies.x[i], w.bodies.y[i]); if (on >= 0) ridden[on] = 1; }
   let k = 0, left = Infinity;
-  for (let q = 0; q < RAFTS && left >= 0; q++) { const l = r.lasts[q] ? r.lasts[q] - r.t[q] : -1; if (l < left) { left = l; k = q; } }
+  for (let q = 0; q < RAFTS && left >= 0; q++) { const l = r.lasts[q] ? r.lasts[q] - r.t[q] + ridden[q] * 1e6 : -1; if (l < left) { left = l; k = q; } }
   const size = Math.sqrt((at.length * CELL * CELL) / 3.14159);
   let reach = 0;
-  for (let q = 0; q < h.length; q += 2) for (const [o, m] of [[0, x], [1, y]] as const) r.hull[k * CORNERS * 2 + q + o] = Math.max(-127, Math.min(127, Math.round((h[q + o] - m) * CELL * FINE * 0.97)));
-  for (let q = 0; q < h.length; q += 2) reach = Math.max(reach, len(r.hull[k * CORNERS * 2 + q], r.hull[k * CORNERS * 2 + q + 1]) / FINE);
+  for (let q = 0; q < h.length; q += 2) for (const [o, m] of [[0, x], [1, y]] as const) r.hull[k * CORNERS * 2 + q + o] = Math.max(-127, Math.min(127, Math.round((h[q + o] - m) * CELL * RAFT_FINE * 0.97)));
+  for (let q = 0; q < h.length; q += 2) reach = Math.max(reach, len(r.hull[k * CORNERS * 2 + q], r.hull[k * CORNERS * 2 + q + 1]) / RAFT_FINE);
   r.n[k] = h.length / 2; r.x[k] = x * CELL - w.dims.w / 2; r.y[k] = y * CELL - w.dims.h / 2; r.vx[k] = r.vy[k] = r.a[k] = 0;
   r.spin[k] = ((hash(at[0], at.length) % 7) - 3) * 0.008; r.size[k] = size; r.reach[k] = reach; r.t[k] = 0; r.lasts[k] = T(4.5 + 1.6 * size);
 }
@@ -203,11 +213,17 @@ function breakUp(w: World): void {
         if (p >= 0 && sheet[p] < 0) { sheet[p] = id; list.push(p); }
       }
     }
-    held.push(hold || runs / list.length < 0.05); sheets.push(list);
+    held.push(hold || runs / list.length < MOVES); sheets.push(list);
   }
-  const gone = new Uint8Array(n);
+  // (a loose sheet waits till no Cold has fallen on it for a moment, or a spray would make a stream of crumbs and never a floor)
+  const gone = new Uint8Array(n), waits: boolean[] = [];
   sheets.forEach((list, id) => {
-    if (held[id] || list.length >= 170) return;
+    waits.push(false);
+    if (held[id]) return;
+    let least = WORN;
+    for (const q of list) { const c = ice[q]; s.wear[c] = Math.min(65535, s.wear[c] + Math.round((WORN * LOOK * DT) / LETS_GO)); least = Math.min(least, s.wear[c]); }
+    if (least < WORN) { waits[id] = true; return; }
+    if (list.length >= 170) return;
     const at = list.map((q) => ice[q]), h = hullOf(at, gw);
     let far = 0; for (let i = 0; i < h.length; i += 2) far = Math.max(far, Math.abs(h[i] - h[0]), Math.abs(h[i + 1] - h[1]));
     if (at.length <= 0.8 * areaOf(h) || far * CELL > 7.5) return;
@@ -217,7 +233,7 @@ function breakUp(w: World): void {
 
   // the plates
   const plate = new Float64Array(n), order: number[] = [];
-  for (let q = 0; q < n; q++) { if (gone[q]) continue; plate[q] = plateOf(ice[q] % gw, Math.floor(ice[q] / gw)); order.push(q); }
+  for (let q = 0; q < n; q++) { if (gone[q] || waits[sheet[q]]) continue; plate[q] = plateOf(ice[q] % gw, Math.floor(ice[q] / gw)); order.push(q); }
   order.sort((a, b) => plate[a] - plate[b] || sheet[a] - sheet[b] || a - b);
   for (let from = 0; from < order.length;) {
     let to = from; const key = plate[order[from]], id = sheet[order[from]];

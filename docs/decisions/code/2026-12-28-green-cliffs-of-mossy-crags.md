@@ -19,3 +19,5 @@ topic: 3D view
 **Instead of.** Recolouring the cliff kit's run: the colour was half the fault, but the brick shapes and the flat top would have stayed. Using the pass's crags with another tone: they are bare slate beds, all leaning one way, with no moss.
 
 **Drawing only.** Nothing changes in where one can walk.
+
+Where a face ends in a grass slope (hills, `endRubble` in cliff-dress.ts), the larger pieces past its end are the cliff's own crags laid flat and half sunk. The river stones that lie elsewhere are round, and beside an angular face they read as eggs; the crags at their full height stood in stacks like little figures.

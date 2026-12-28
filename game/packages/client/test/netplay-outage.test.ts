@@ -165,3 +165,46 @@ it('a page slow to fetch the next room is waited for, and nobody is dropped', as
   expect(m.pages.map((p) => p.lobbyView().seats.map((x) => x.status))).toEqual([['you', 'here'], ['here', 'you']]);
   expect(m.pages[1].session!.tick).toBeGreaterThan(40);
 }, 30_000);
+
+it('says whom the match waits for while it stands still, and stops once they are back or dropped', async () => {
+  const m = await party(2, 5), [a, b] = m.pages;
+  await m.play(1500);
+  m.sever([[0, 1]]);
+  await m.play(900);
+  expect(a.waitingFor()).toBeNull(); // still playing on
+  await m.play(700);
+  const at = a.session!.tick;
+  expect([a.waitingFor(), b.waitingFor()]).toEqual([{ names: ['bbbb'], all: false }, { names: ['aaaa'], all: false }]);
+  await m.play(300);
+  expect(a.session!.tick).toBe(at);
+  m.heal([[0, 1]]);
+  await m.play(700);
+  expect([a.waitingFor(), b.waitingFor()]).toEqual([null, null]);
+  m.sever([[0, 1]]);
+  await m.play(3300);
+  expect([a.waitingFor(), a.session!.isOut(1)]).toEqual([null, true]);
+}, 30_000);
+
+it('tells a player cut off from everyone that it may be their own link, and the others the one name', async () => {
+  const m = await party(3, 6);
+  await m.play(1500);
+  m.sever([[0, 2], [1, 2]]);
+  await m.play(1700);
+  expect(m.pages.map((p) => p.waitingFor())).toEqual([{ names: ['cccc'], all: false }, { names: ['cccc'], all: false }, { names: ['aaaa', 'bbbb'], all: true }]);
+}, 30_000);
+
+it('does not blame a player\'s own link when two others stand still for each other', async () => {
+  const m = await party(3, 7);
+  await m.play(1500);
+  m.sever([[0, 2]]);
+  for (let k = 0; k < 26; k++) { await m.play(100); expect(m.pages[1].waitingFor()?.all ?? false).toBe(false); }
+}, 30_000);
+
+it('a wait of one slow frame is not worth a word', async () => {
+  const m = await party(2, 8), a = m.pages[0];
+  await m.play(1500);
+  m.sever([[0, 1]]);
+  await m.play(1070);
+  m.heal([[0, 1]]);
+  for (let k = 0; k < 30; k++) { await m.play(20); expect(a.waitingFor()).toBeNull(); }
+}, 30_000);

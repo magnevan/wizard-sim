@@ -63,16 +63,26 @@ function noteText(n: Note): string {
   }
 }
 
+/** How deep the rewinds went and what they took: the usual row, and the longest rewind with the longest frame of its five seconds beside it. */
+function rewindText(times: LegFile['times']): string[] {
+  const rows = times.filter((r) => r[8]);
+  if (!rows.length) return []; // offline, none, or a report that doesn't hold them
+  const usual = (k: 7 | 9) => { const v = rows.map((r) => r[k]!).sort((a, b) => a - b); return v[v.length >> 1]; };
+  const most = (k: 8 | 10) => Math.max(...rows.map((r) => r[k]!)), [at, , frame] = rows.find((r) => r[10] === most(10))!;
+  return [`Rewinds: usually ${usual(7)} ticks in ${usual(9)} ms; the longest took ${most(10)} ms (${clock(at)}, longest frame then ${frame} ms), the deepest went back ${most(8)} ticks`];
+}
+
 function legText(l: LegFile): string[] {
   const head = l.match ? `Online match ${l.match}, this page played seat ${l.seat! + 1} of ${l.players}` : 'Offline';
   const t = l.times;
-  const mean = (k: number) => Math.round(t.reduce((n, r) => n + r[k], 0) / t.length), most = (k: number) => Math.max(...t.map((r) => r[k]));
+  const mean = (k: 1 | 3) => Math.round(t.reduce((n, r) => n + r[k], 0) / t.length), most = (k: 2 | 3) => Math.max(...t.map((r) => r[k]));
   return [
     `## ${l.room}: ${head}`,
     `Ticks ${l.first} to ${l.first + l.ticks} (${clock(l.first)} to ${clock(l.first + l.ticks)})${l.runes ? ', all runes (?runes=1)' : ''}${l.sword ? ', the Flame sword trial (?sword=1)' : ''}${l.keyframes.some((k) => k.edited) ? ', changed by hand in the Tools panel' : ''}`,
     ...l.tunes.filter((x) => Object.keys(x.map).length).map((x) => `Tuning from tick ${x.at}: ${JSON.stringify(x.map)}`),
     ...(t.length ? [`Frames: ${mean(1)} a second on average, ${Math.min(...t.map((r) => r[1]))} at worst; longest frame ${most(2)} ms`] : []),
     ...(t.length && l.match ? [`Network: round trip ${mean(3)} ms on average, ${most(3)} at worst; ${t.reduce((n, r) => n + r[4], 0)} ticks replayed, ${t.reduce((n, r) => n + r[5], 0)} waited`] : []),
+    ...rewindText(t),
     ...l.notes.map((n) => `${clock(n.tick)}  (tick ${n.tick})  ${noteText(n)}`),
   ];
 }

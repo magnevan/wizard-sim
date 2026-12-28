@@ -56,20 +56,22 @@ export const LAND_GLSL = /* glsl */ `
 // the mountain's ground: cold dark earth with slate in it, and mats of straw turf on it, longer along the wind. A mat ends where its blades do (the painting's light ones reach furthest), and its edge shades the earth
 // (the slate drawn small and quiet, and greyer than it is painted: the sun warms it)
 vec3 passEarth(vec2 p) { vec3 c = landT(0.0, p, 5.6) * vec3(1.12, 1.22, 1.27); return mix(vec3(0.105, 0.098, 0.098), c, 0.74); }
-// worn: how trodden it is; the mats draw back from it
-vec3 passGround(vec2 p, float worn) {
+// where the mats lie: a slow noise, longer along the wind
+float passMats(vec2 p) {
   vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93)));
-  float f = lwN(w * vec2(0.045, 0.085) + 71.0) * 0.55 + lwN(w * vec2(0.13, 0.27) + 11.0) * 0.45;
-  // e: u inside the mat's edge. Measured as a length, so blades are as long at a slow edge as at a steep one (a plain threshold left islands like mould where the field runs flat)
-  vec2 df = vec2(dFdx(f), dFdy(f)); float det = grDx.x * grDy.y - grDx.y * grDy.x;
-  float slope = length(vec2(df.x * grDy.y - df.y * grDx.y, df.y * grDx.x - df.x * grDy.x)) / max(abs(det), 1e-9);
-  float e = (f - 0.45 - 0.08 * smoothstep(0.05, 0.9, worn)) / max(slope, 0.014);
+  return lwN(w * vec2(0.045, 0.085) + 71.0) * 0.55 + lwN(w * vec2(0.13, 0.27) + 11.0) * 0.45;
+}
+// worn: how trodden it is; the mats draw back from it, and are gone before it is all bare
+vec3 passGround(vec2 p, float worn) {
+  // e: u inside the mat's edge. Measured as a length, so blades are as long at a slow edge as at a steep one (a plain threshold left islands like mould where the field runs flat). No dFdx: this text is in the grass cards' vertex shader too
+  float f = passMats(p), slope = length(vec2(passMats(p + vec2(0.2, 0.0)), passMats(p + vec2(0.0, 0.2))) - f) / 0.2;
+  float e = min((f - 0.45) / max(slope, 0.014), 2.0) - 3.4 * smoothstep(0.25, 0.85, worn);
   vec3 c = vec3(0.0), turf = vec3(0.0);
   float t = 0.0;
   if (e > -0.75) {
     turf = landT(2.0, p, 8.5);
     t = smoothstep(-0.06, 0.06, e + (dot(turf, vec3(0.3, 0.59, 0.11)) - 0.36) * 3.0);
-    turf *= mix(vec3(0.66, 0.64, 0.52), vec3(1.04, 0.92, 0.70), smoothstep(0.30, 0.68, lwN(w * vec2(0.10, 0.26) + 29.0))) * mix(0.80, 1.0, smoothstep(0.0, 1.4, e));
+    turf *= mix(vec3(0.66, 0.64, 0.52), vec3(1.04, 0.92, 0.70), smoothstep(0.30, 0.68, lwN(vec2(dot(p, vec2(0.093, 0.037)), dot(p, vec2(-0.0962, 0.2418))) + 29.0))) * mix(0.80, 1.0, smoothstep(0.0, 1.4, e));
   }
   if (t < 0.99) c = passEarth(p) * (0.88 + 0.30 * lwN(p * vec2(0.16, 0.34) + 17.0)) * (1.0 - 0.42 * smoothstep(-1.0, -0.2, e));
   return mix(c, turf, t);
@@ -86,7 +88,7 @@ vec3 landEarth(vec3 e, vec2 p, float rut, float edge) {
 vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
   if (grLand < 0.5) return c;
   float l = dot(c, vec3(0.3, 0.59, 0.11));
-  if (grLand > 1.5) c = mix(c, l * vec3(1.18, 0.95, 0.55), smoothstep(-0.05, 0.0, c.g - c.r));   // (the tufts on a way and beside it are dry too)
+  if (grLand > 1.5) c = mix(c, l * vec3(1.10, 0.99, 0.97), smoothstep(-0.05, 0.0, c.g - c.r));   // (what is left of the country's green on trodden earth would stain it olive)
   if (bare > 0.995 && (grLand < 1.5 || lg < 0.3)) return c;
   #ifdef GR_CARD
   // (a blade takes one colour: on the pass dry, in the shelter of a stone; on chalk the turf's)

@@ -81,7 +81,8 @@ describe('the room of the dead and the sun cult', () => {
       expect(w.seats.runes[EL.fire - 1]).toBe(1);
       const own = foes(w);
       expect(own.length).toBeGreaterThan(5);
-      b.hp[0] = 5; w.seats.runes[EL.fire - 1] = 0;
+      expect(w.seats.queueLen[0]).toBe(0);
+      b.hp[0] = 5; w.seats.runes[EL.fire - 1] = 0; w.seats.queue[0] = EL.cold; w.seats.queueLen[0] = 1;
       for (const i of own) b.hp[i] = 0;
       run(w, FOE_ROOM.rest + 0.1);
     }

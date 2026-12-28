@@ -3,7 +3,7 @@ import { appendFileSync, writeFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { ARCH, EL, loadRoom } from '../../packages/sim/src';
 import { PILOTS, many, type Who } from './bench';
-const A = ARCH, of = (...q: [Who, number][]): Who[] => q.flatMap(([a, n]) => Array<Who>(n).fill(a)), [k, n] = (process.env.SHARD ?? '0/1').split('/').map(Number), N = Number(process.env.N ?? 6);
+const A = ARCH, of = (...q: [Who, number][]): Who[] => q.flatMap(([a, n]) => Array<Who>(n).fill(a)), [k, n] = (process.env.SHARD ?? '0/1').split('/').map(Number), N = Number(process.env.N ?? 8);
 const ONLY = new RegExp(process.env.ONLY ?? '.'), PACE = Number(process.env.PACE ?? PILOTS.human.pace), MIX = Number(process.env.MIX ?? PILOTS.human.mix);
 const mends: Who = [A.shaman, EL.life], burns: Who = [A.shaman, EL.fire];
 /** Its name, those in front, those behind. */

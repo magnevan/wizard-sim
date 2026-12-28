@@ -6,6 +6,7 @@
  * straight up.
  */
 import { ARCH, standsBy } from './archetypes';
+import { clearHands } from './battery';
 import { giveElement } from './casters';
 import { T } from './config';
 import { EL, elementName } from './elements';
@@ -31,6 +32,8 @@ export const FOE_ROOM = {
 export const FOE_STAGE = { row: 1, cult: 2, dead: 3, horn: 4, wheel: 5, pots: 6, drum: 7, bolt: 8, band: 9, rider: 10, bees: 11, line: 12, camp: 13, mender: 14, chase: 15, pincer: 16 } as const;
 /** Whether stage `s` is a whole pack (why: explorations/2026-12-28-what-each-role-brings). */
 const isPack = (s: number): boolean => s >= FOE_STAGE.line;
+/** Whether the wizards of the foes room have the roads' runes (a whole pack is on), and not the room's plenty. */
+export const roadRunes = (w: World): boolean => isPack(w.enc.state[1]);
 /** The stage after each: the dead and the cult go round among themselves, the goblins with a job among themselves, and so do the packs. */
 const after = (s: number): number => (s === FOE_STAGE.pincer ? FOE_STAGE.line : s === FOE_STAGE.dead ? FOE_STAGE.row : s === FOE_STAGE.bolt ? FOE_STAGE.rider : s === FOE_STAGE.bees ? FOE_STAGE.band : s === FOE_STAGE.band ? FOE_STAGE.horn : s + 1);
 
@@ -70,11 +73,12 @@ export function startFoes(w: World, s: number): void {
   if (isPack(s)) whole(w);
 }
 
-/** Every wizard back at the middle, up, with all their health and runes: so a pack is the same fight each time. */
+/** Every wizard back at the middle, up, with all their health and runes and nothing queued: so each pack begins alike. */
 function whole(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!w.seats.active[i] || w.bodies.kind[i] !== KIND.wizard) continue;
     getUp(w, i, 1);
+    clearHands(w, i);
     fillSeat(w, i);
     w.bodies.x[i] = (i ? (i % 2 ? 1 : -1) * Math.ceil(i / 2) : 0) * FOE_ROOM.apart; w.bodies.y[i] = FOE_ROOM.stand;
   }
@@ -115,7 +119,7 @@ export const FOES_MODE: Mode = withEnemyMagic({
   setup: (w) => startFoes(w, FOE_STAGE.row),
   director: tickFoes,
   /** (In a pack, what the roads give; elsewhere the room's plenty.) */
-  runeMax: (w, _i, id) => (isPack(w.enc.state[1]) ? ROUTE[elementName(id) as keyof typeof ROUTE] : w.party?.pools[id - 1] ?? fullRunes(id)),
+  runeMax: (w, _i, id) => (roadRunes(w) ? ROUTE[elementName(id) as keyof typeof ROUTE] : w.party?.pools[id - 1] ?? fullRunes(id)),
   enemies: { restAt: inRow },
   checkpoints: [
     { id: 'row', name: 'All six in a row', apply: () => {} },

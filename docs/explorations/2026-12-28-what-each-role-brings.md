@@ -33,7 +33,7 @@ Only the first came near killing him. Its last three archers fell at 27, 45 and 
 
 ## The bench
 
-`game/tools/packs/`: one pack against one scripted wizard with the roads' numbers (one rune of each element, regen 0.5). The wizard can't fall; what a pack takes is counted in **healths** (1.0 is a whole health bar, no healing). Its pace was fitted to the six fights above (`human.probe.ts`).
+`game/tools/packs/`: one pack against one scripted wizard with one rune of each element, as on the roads, and 0.5 runes a second, as the user had set for those fights (the game's own is 0.8). The wizard can't fall; what a pack takes is counted in **healths** (1.0 is a whole health bar, no healing). Its pace was fitted to the six fights above (`human.probe.ts`).
 
 **How far to trust it.** It agrees with the user that the archers' pack is by far the worst. It is clumsier than he is against crowds (1.35 healths from the knight's skeletons, where he lost 0.18), and it never wards, blinks or heals. So it ranks packs against each other, and doesn't say how hard one is. Between runs a pack varies by about 0.4, and those with a brute by up to 1.
 
@@ -63,7 +63,7 @@ Of 78 pairs, few are worth more than their parts. These stood out:
 
 - **A mender behind something big.** Brute and mender take 2.57 healths, against 1.21 for the two apart. Rider and mender take 4.70 against 2.19. Some of those fights weren't won within a minute.
 - **Two that are big.** A brute and a rider: 4.98 against 3.38.
-- **A screen before one archer:** 0.42 against 0.19. With four archers it becomes the best small pack there is (next table).
+- **A shieldbearer before one archer:** 0.42 against 0.19. A wheel bearer did nothing for a single archer (0.11), and needs more of them behind him (next table).
 - **Held, then hit** ("pin and punish" in the old table) didn't show up: grabbers with a brute were no worse than the brute. The grabbers run ahead and die first.
 
 ### Whole packs
@@ -85,24 +85,27 @@ Of 78 pairs, few are worth more than their parts. These stood out:
 | necromancer, 6 skeletons | 0.21 | 1.83 | 16 |
 | 10 goblins | 0.13 | 1.79 | 9 |
 
-The five in bold are the ones to play, with a few goblins more or less. A quicker wizard who mixes only two elements moves the numbers, but the archers behind a screen stay on top.
+The five in bold are the ones to play, with a few goblins more or less. A quicker wizard who mixes only two elements moves the numbers, but the archers behind a screen stay near the top.
+
+**With the game's own 0.8 runes a second** fights are about half as long and the order shifts. Archers behind shields or wheels lead with 1.46 and 1.40, against 0.77 beside goblins. Rider and mender fall to 0.96, brute, mender and archers to 0.88, and a brute or his mender among plain goblins to nothing. So archers behind a screen work at either setting, while whoever wins by outlasting you needs slow runes. To play the packs as measured, set Regen to 0.5 in the Tune panel (F2).
 
 1. **The screen doubles the archers.** The same four archers take 0.94 healths beside goblins and about 2 behind wheels or shields.
 2. **More bodies isn't more challenge.** Sixteen goblins take a fifth of what four archers, two wheels and two goblins do.
 3. **Grabbers and drummers work on whoever runs.** That fits the user's "it was because grabbers made it hard to run away". On somebody who stands and fights they are nearly free kills.
-4. **Hardly anyone is worth killing first.** Going for those at the back paid mostly where a mender or a screen of shields was there (the shaman who calls: 0.32 instead of 1.10). Elsewhere the wizard lost as much or more by it. So today's helpers seldom ask "who first?".
+4. **Hardly anyone is worth killing first.** Going for those at the back paid mostly where a mender or a screen of shields was there (the road's shaman who calls, with 2 shields, a grabber and a goblin: 0.32 instead of 1.10). Elsewhere the wizard lost as much or more by it. So today's helpers seldom ask "who first?".
 5. **Today's groups are mixed thin.** Most stops on the roads have one or two archers and one of several helpers, and land in the lower half.
 
 ## Proposals, for after the user has played
 
 1. **Build each group round somebody who hurts,** in numbers: three or four archers, a ballista, or something big. Then add one kind that buys time. Leave the rest as goblins. *Trade-off:* fewer kinds in one fight, so variety has to come from one group to the next.
-2. **Give every group one answer to running:** two grabbers, best coming from behind, or a drummer among grabbers.
+2. **Give every group one answer to running:** two grabbers, or a drummer among grabbers. Having them come from behind made no difference to the bench's wizard who fights, and helped the one who runs; whether it feels like being surrounded is for the user to say.
 3. **Put the mender only beside something big or a screen.** With goblins he does nothing; with a rider he may be too much.
 4. **Rework or regroup the helpers who don't matter:** fire pots, the Fire shaman and a lone beekeeper. Their first act comes after the goblins are dead. Either they act sooner, or they stand behind a screen that lasts.
 5. **The dead knight needs a second threat.** He came alone in front, and died without a blow. Two archers' worth of harm behind him would make him the screen.
 
 ## Open
 
+- On the roads a mender left alone turns to Fire; in the test room and on the bench he just stands there.
 - How the packs feel, which no bench can say.
 - Two or more wizards: the bench has one. A screen is easier to go round for two.
 - The indoor rooms: a screen in a doorway is likely much stronger than on open ground.

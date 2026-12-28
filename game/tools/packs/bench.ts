@@ -35,7 +35,9 @@ export const PILOTS = {
   leaves: { aim: 'nearest', dry: 'leave', feet: 'keep', casts: true },
 } as const satisfies Record<string, Pilot>;
 
-const MODE: Mode = withEnemyMagic({ ...FOES_MODE, setup: () => {}, director: () => {}, regen: () => 0.5, runeMax: (_w, _i, id) => (id === EL.shield ? 4 : id === EL.sigil ? CASTING.bindings : 1) });
+/** Runes a second: what Magne set on his roads. The game's own is 0.8. */
+const REGEN = Number(process.env.REGEN ?? 0.5);
+const MODE: Mode = withEnemyMagic({ ...FOES_MODE, setup: () => {}, director: () => {}, regen: () => REGEN, runeMax: (_w, _i, id) => (id === EL.shield ? 4 : id === EL.sigil ? CASTING.bindings : 1) });
 /** Those who fight from behind the others. */
 const BACK = new Set<number>([ARCH.caster, ARCH.shaman, ARCH.firepot, ARCH.drummer, ARCH.boltcart, ARCH.beekeeper, ARCH.cultPriest, ARCH.necromancer]);
 const LONG = 11;
@@ -51,7 +53,7 @@ export function fight(pack: readonly Who[], p: Pilot, seed: number, cap = 75, be
   const w = createWorldWith(MODE, seed, 1, { room: 'foes', dummies: false }), b = w.bodies, s = w.seats;
   let r = (seed * 2654435761) >>> 0; const rnd = () => { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; return r / 2 ** 32; };
   b.x[0] = (rnd() - 0.5) * 3; b.y[0] = 4 + (rnd() - 0.5) * 2;
-  // those in front 9 to 11 u off, the others 4 u behind them, all jittered: the same places give the same fight whatever the seed
+  // those in front 9 to 11 u off, the others 4 u behind them, jittered by the seed: without that every seed gives the same fight
   // (`behind`: on the wizard's other side, as far off as those in front)
   const rows = [pack.filter((q) => !BACK.has(typeof q === 'number' ? q : q[0])), pack.filter((q) => BACK.has(typeof q === 'number' ? q : q[0])), behind];
   rows.forEach((row, k) => row.forEach((q, n) => {

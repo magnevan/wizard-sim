@@ -1,7 +1,8 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-28
 topic: 3D view
+superseded-by: [code/2026-12-28-wood-ground]
 ---
 # The Mapsynth ground is a trial behind an option
 

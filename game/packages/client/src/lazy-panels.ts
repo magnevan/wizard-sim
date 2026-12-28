@@ -180,7 +180,7 @@ export class ProfileSlot extends PanelSlot<ProfilePanel> {
   /** `always` (?prof=1): open at boot, and the profiler kept on while the panel is shut. */
   constructor(private host: ProfileHost, private always: boolean) {
     super('left', 'F7', 'Profile', 'Frame profiler', 4);
-    if (always) { prof.on = prof.wanted = true; this.toggle(); }
+    if (always) { prof.on = true; this.toggle(); }
   }
   protected async make(): Promise<ProfilePanel> {
     const p = new (await import('./profile-panel')).ProfilePanel(this.button, this.host);

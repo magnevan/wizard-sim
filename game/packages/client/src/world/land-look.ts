@@ -37,19 +37,20 @@ export const landName = (): string => LANDS[LAND_U.grLand.value];
  */
 export const LAND_TILES_GLSL = /* glsl */ `
 uniform float grLand;
-// layer n of the painting at p, a tile of it u across, laid in patches so its repeat doesn't show
-vec3 landT(float n, vec2 p, float u) {
+// layer n of the painting at p, a tile of it u across, laid in patches so its repeat doesn't show: many patches to a tile (dens), and they blend over their middle from e to 1 - e
+vec4 landAt(float n, vec2 p, float u, float dens, float e) {
   float high = float(textureSize(grEarth, 0).y) / float(textureSize(grEarth, 0).x) * 512.0; vec2 K = vec2(1.0, -512.0 / high);
-  vec2 uv = p / u, gx = grDx / u * K, gy = grDy / u * K, wa = 0.35 * vec2(lwN(p * 0.31), lwN(p * 0.31 + 40.0)), q = uv * 1.3 + wa, b = floor(q), f = smoothstep(0.25, 0.75, fract(q));
-  vec3 c = vec3(0.0);
+  vec2 uv = p / u, gx = grDx / u * K, gy = grDy / u * K, wa = 0.35 * vec2(lwN(p * 0.31), lwN(p * 0.31 + 40.0)), q = uv * dens + wa, b = floor(q), f = smoothstep(e, 1.0 - e, fract(q));
+  vec4 c = vec4(0.0);
   for (int k = 0; k < 4; k++) {
     vec2 o = vec2(float(k & 1), float(k >> 1)), m = mix(1.0 - f, f, o); float w = m.x * m.y;
     if (w < 0.01) continue;
     vec2 at = uv + lwH2(b + o + n * 17.0);
-    c += w * textureGrad(grEarth, vec2(at.x, 1.0 - (n * 576.0 + 32.0 + fract(at.y) * 512.0) / high), gx, gy).rgb;
+    c += w * textureGrad(grEarth, vec2(at.x, 1.0 - (n * 576.0 + 32.0 + fract(at.y) * 512.0) / high), gx, gy);
   }
   return c;
 }
+vec3 landT(float n, vec2 p, float u) { return landAt(n, p, u, 1.3, 0.25).rgb; }
 `;
 
 /** Needs LAND_TILES_GLSL. */

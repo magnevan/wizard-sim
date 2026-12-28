@@ -1,7 +1,7 @@
 // What stands by a generated road has a reason to: node --test tools/wilds/roadside.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { layRoadside } from './roadside.mjs';
+import { armsAlong, layRoadside } from './roadside.mjs';
 
 const road = Array.from({ length: 301 }, (_, i) => [i * 2, 0]), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** Lays the roadside of a straight road with a village at each end and returns what was put and the paths trodden. */
@@ -28,3 +28,10 @@ test('a signpost stands at a fork and one ruin at a bridge', () => {
   assert.ok(Math.abs(Math.abs(of('meadow-ruin')[0][1] - 200) - 22) < 10);
 });
 test('villages that nearly touch get no boundary stone', () => assert.equal(lay({ villages: [{ x: 0, y: 0, r: 26 }, { x: 120, y: 0, r: 26 }] }).of('standing-stone').length, 0));
+test("a signpost's arms lie along the road that goes on, its face to the camera", () => {
+  const way = (deg) => (deg * Math.PI) / 180;
+  assert.equal(armsAlong([way(0), way(180), way(90)]), 0);
+  assert.equal(armsAlong([way(60), way(-120), way(150)]), 60);
+  assert.equal(armsAlong([way(130), way(-50), way(20)]), 310);
+  assert.equal(armsAlong([way(0), way(90)]), null, 'a corner is no road going on');
+});

@@ -1,12 +1,13 @@
 /**
  * Off-screen marks, for an arena the camera pans over: a dart on the edge of the view for enemies outside it (red;
- * bigger for a pack), one in the seat's colour with their number for each wizard outside it (pulsing while downed), a
+ * bigger for a pack), one in the seat's colour with their number, in a ring of their health, for each wizard outside it (pulsing while downed), a
  * violet flame for each open portal, a gold star for the altars and a bound figure for somebody goblins are carrying off, each pointing the way. Enemies close together share
  * one mark, so a wave coming in reads as a few marks, not a fringe of them. `edgeMarks` says what is marked and where;
  * `paintMarks` draws them on a canvas of their own (view3d/hud3d.ts), smooth, in the painted HUD's dress.
  */
-import { ARCH, HAUL_PHASE, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, standsBy, hasWay, idles, atWork, lurks, makesOff, sledgeNow, type World, isTorchbearer } from '@wizard-sim/sim';
+import { ARCH, HAUL_PHASE, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, standsBy, hasWay, idles, atWork, lurks, makesOff, sledgeNow, type World, isTorchbearer, normalHp, sinkOf, SINK } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
+import { DEBT, MENDED, healedNow } from './view3d/sunk-ring';
 
 /** px at a view 1080 high: how far in from the edge a mark stands, and how near along the edge enemies' marks merge. */
 const INSET = 44, BUCKET = 48;
@@ -23,10 +24,25 @@ export interface EdgeMark {
   n: number;
   /** a wizard's seat, and whether they are down */
   seat?: number; down?: boolean;
+  health?: MarkHealth;
 }
 
+/** A wizard's health for the ring round their mark, as shares of a full one: what they have, a Life ward's extra laid over it, and,
+ * where the downed sink (sim sink.ts), how far below zero they are, whether they are out, and whether somebody is healing them. */
+export interface MarkHealth { has: number; more: number; debt: number; out: boolean; mending: boolean }
+const share = (x: number): number => Math.max(0, Math.min(1, x));
+export function markHealth(w: World, i: number): MarkHealth {
+  const b = w.bodies, own = normalHp(w, i), extra = b.maxHp[i] - own, sunk = b.downed[i] ? sinkOf(w) : null;
+  return {
+    has: b.downed[i] ? 0 : share(b.hp[i] / own), more: extra > 0 && !b.downed[i] ? share((b.hp[i] - own) / extra) : 0,
+    debt: sunk ? share(-b.hp[i] / (SINK.floor * b.maxHp[i])) : 0, out: !!sunk?.out[i], mending: !!sunk && healedNow(w, i),
+  };
+}
+/** A friend's health as it falls, over their head (view3d/hud-marks.ts) and round their mark. */
+export const healthCol = (has: number): string => (has > 0.5 ? '#5fe07a' : has > 0.25 ? '#e6c84a' : '#e05a5a');
+
 /** Same px: the least there is between two marks, and between a mark's middle and a panel. */
-const GAP = 46, CLEAR = 48;
+const GAP = 50, CLEAR = 48;
 
 type Side = 'left' | 'right' | 'top' | 'bottom';
 /** A place `s` px along a side of the view, and the way to what is marked there. */
@@ -99,7 +115,7 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   // the wizards first, so theirs keep their places: each screen follows its own
   for (let s = 0; s < MAX_SEATS; s++) {
     const q = b.kind[s] === KIND.wizard ? place(...at(s)) : null;
-    if (q) add({ kind: 'wizard', n: 1, seat: s, down: !!b.downed[s] }, q);
+    if (q) add({ kind: 'wizard', n: 1, seat: s, down: !!b.downed[s], health: markHealth(w, s) }, q);
   }
   // somebody goblins are dragging off: which way they went
   const sledge = sledgeNow(w), gone = sledge?.phase === HAUL_PHASE.off ? place(...at(sledge.who)) : null;
@@ -130,6 +146,20 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
 }
 
 const RIM = '#170c14', GOLD = '#ffd98a';
+/** The ring's middle and width, px of the mark's own. */
+const RING_R = 18, RING_W = 5.4;
+/** The ring of a wizard's health, round their medallion: it empties back to the top as they are hurt. Below zero what they owe
+ * fills it the other way round, in the colours of the bar over the downed, with that bar's green frame while they are healed. */
+function healthRing(c: CanvasRenderingContext2D, h: MarkHealth): void {
+  const TOP = -Math.PI / 2, TAU = Math.PI * 2;
+  c.fillStyle = h.mending ? MENDED : RIM; c.beginPath(); c.arc(0, 0, RING_R + RING_W / 2 + (h.mending ? 2 : 1.4), 0, TAU); c.fill();
+  c.shadowBlur = 0; c.lineWidth = RING_W;
+  /** `x` of the way round from the top; `back`: the other way */
+  const arc = (x: number, colour: string, back = false): void => { if (x <= 0) return; c.strokeStyle = colour; c.beginPath(); c.arc(0, 0, RING_R, TOP, TOP + (back ? -x : x) * TAU, back); c.stroke(); };
+  arc(1, '#3a1420');
+  arc(h.has, healthCol(h.has)); arc(h.more, '#ffd048');
+  arc(h.debt, h.out ? '#6d6878' : DEBT, true);
+}
 /** Draws the marks; `t` seconds, for their pulse. */
 export function paintMarks(c: CanvasRenderingContext2D, marks: readonly EdgeMark[], k: number, t: number): void {
   const beat = 0.5 + 0.5 * Math.sin(t * 6.5);
@@ -158,7 +188,9 @@ export function paintMarks(c: CanvasRenderingContext2D, marks: readonly EdgeMark
     } else if (m.kind === 'wizard') {
       const pal = TEAMS[m.seat! % TEAMS.length];
       if (m.down) c.globalAlpha = 0.55 + 0.45 * beat;
-      dart(12, 17, 10, pal.light, pal.main, RIM); disc(14, pal.light, pal.main, m.down ? '#ff6a5a' : GOLD);
+      dart(18, 16, 11, pal.light, pal.main, RIM);
+      if (m.health) healthRing(c, m.health);
+      disc(12.5, pal.light, pal.main, m.down ? '#ff6a5a' : GOLD);
       c.fillStyle = '#fff'; c.strokeStyle = RIM; c.lineWidth = 3; c.font = "700 16px 'Palatino Linotype', Georgia, serif"; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.strokeText(String(m.seat! + 1), 0, 1); c.fillText(String(m.seat! + 1), 0, 1);
     } else if (m.kind === 'portal') {

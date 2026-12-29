@@ -69,11 +69,21 @@ export const GRADE = {
   gCut: { value: 0 },
 };
 
+/**
+ * How worn out the wizard at this screen looks to be: 0 not at all, 1 tired, 2 exhausted (view3d/weary-look.ts). The edges of the
+ * frame lose their colour and go dark, last of all in the grade's pass, over the effects too; the middle stays as it was.
+ */
+export const WEARY = { value: 0 };
+/** Is the last pass the grade's: for the mood's grade, or for the tired edges alone? */
+const passes = (): boolean => GRADE.gA.value.x > 0 || WEARY.value > 0;
+
 /** Draw a cut-out frame (gCut) with a grade of its own, and give the page's grade back: another view may be setting itself up meanwhile. */
 export function drawGraded(preset: number, draw: () => void): void {
   const all = Object.values(GRADE).map((u) => u.value), was = all.map((v) => (typeof v === 'number' ? v : v.toArray()));
-  setGrade(preset); GRADE.gCut.value = 1;
+  const weary = WEARY.value;
+  setGrade(preset); GRADE.gCut.value = 1; WEARY.value = 0;
   draw();
+  WEARY.value = weary;
   all.forEach((v, i) => { if (typeof v !== 'number') v.fromArray(was[i] as number[]); }); GRADE.gCut.value = 0;
 }
 /** Grade presets for `?grade=` (Tune › URL options › Colour grade): 0 off, 2 round 2 (greener lawns, cooler shade),
@@ -108,10 +118,10 @@ export function setGrade(preset: number): void {
   g.gGreen.value.set(1, 9, 0.12);
 }
 const GRADE_MAT = new THREE.ShaderMaterial({
-  uniforms: { tOut: { value: null }, tFin: { value: null }, tMask: { value: null }, ...GRADE },
+  uniforms: { tOut: { value: null }, tFin: { value: null }, tMask: { value: null }, gWeary: WEARY, ...GRADE },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tOut, tFin, tMask; uniform vec4 gA; uniform vec3 gWarm, gCool, gGreen, gLift; uniform vec4 gSplit, gTone; uniform vec2 gLawn; uniform vec3 gStoneCool, gStoneLift; uniform float gDebug, gCut; varying vec2 vUv;
+    uniform sampler2D tOut, tFin, tMask; uniform vec4 gA; uniform vec3 gWarm, gCool, gGreen, gLift; uniform vec4 gSplit, gTone; uniform vec2 gLawn; uniform vec3 gStoneCool, gStoneLift; uniform float gDebug, gCut, gWeary; varying vec2 vUv;
     vec3 rgb2hsv(vec3 c) {
       vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
       vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -122,6 +132,15 @@ const GRADE_MAT = new THREE.ShaderMaterial({
     vec3 hsv2rgb(vec3 c) {
       vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
       return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+    }
+    // the tired edges: how far out a place is, in ellipses as wide and high as the view, their middle a little over its middle
+    vec3 weary(vec3 c) {
+      float on = min(gWeary, 1.0), ex = clamp(gWeary - 1.0, 0.0, 1.0); vec2 q = vUv - vec2(0.5, 0.55);
+      float grey = on * clamp((length(q / mix(vec2(0.68, 0.74), vec2(0.58, 0.62), ex)) - mix(0.34, 0.28, ex)) / mix(0.62, 0.64, ex), 0.0, 1.0);
+      c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))) * mix(0.85, 0.72, ex), grey);
+      float d = length(q / mix(vec2(0.66, 0.74), vec2(0.6, 0.66), ex)); vec3 at = mix(vec3(0.5, 0.84, 1.18), vec3(0.38, 0.76, 1.12), ex);
+      float dark = mix(0.38, 0.44, ex) * clamp((d - at.x) / (at.y - at.x), 0.0, 1.0) + mix(0.37, 0.41, ex) * clamp((d - at.y) / (at.z - at.y), 0.0, 1.0);
+      return mix(c, vec3(0.043, 0.024, 0.063), on * dark);
     }
     void main() {
       vec4 src = texture2D(tOut, vUv); float cut = mix(1.0, src.a, gCut);
@@ -172,6 +191,7 @@ const GRADE_MAT = new THREE.ShaderMaterial({
       // the effect itself makes the colour, nor under a dark one that covers (smoke). why: code/2026-12-23-faint-glow-keeps-the-lift
       float faint = (1.0 - smoothstep(0.06, 0.4, hi)) * smoothstep(0.3, 0.8, hi / max(m.a, 1e-5));
       vec3 o = mix(c, mix(g, mix(c, max(c, g), faint), fx), gA.x);
+      if (gWeary > 0.0) o = weary(clamp(o, 0.0, 1.0));
       gl_FragColor = vec4(gDebug > 1.5 ? abs(o - c) * 8.0 : gDebug > 0.5 ? vec3(fx) : o, 1.0) * cut;
     }`,
   depthTest: false, depthWrite: false,
@@ -494,7 +514,7 @@ export class FxStage {
       prof.gpuEnd(); prof.end();
     }
     this.stats.calls = renderer.info.render.calls - c0; this.stats.triangles = renderer.info.render.triangles - t0;
-    if (fx && GRADE.gA.value.x > 0) this.drawMask(renderer, size, mag, fxCamera);
+    if (fx && passes()) this.drawMask(renderer, size, mag, fxCamera);
     else this.freeGrade();
     let src = this.rt;
     if (fx && this.distort.children.some((c) => c.visible && c.children.some((m) => m.visible))) {
@@ -579,7 +599,7 @@ export class FxStage {
   }
 
   private output(renderer: THREE.WebGLRenderer, src: THREE.WebGLRenderTarget, box?: { x: number; y: number; w: number; h: number }): void {
-    const grading = GRADE.gA.value.x > 0 && this.rtOut && this.rtMask && this.rtOut.width === src.width && this.rtOut.height === src.height;
+    const grading = passes() && this.rtOut && this.rtMask && this.rtOut.width === src.width && this.rtOut.height === src.height;
     if (grading) this.out.render(renderer, this.rtOut!, src, 0, false);
     renderer.setRenderTarget(null);
     if (box) { renderer.setViewport(box.x, box.y, box.w, box.h); renderer.setScissor(box.x, box.y, box.w, box.h); renderer.setScissorTest(true); }

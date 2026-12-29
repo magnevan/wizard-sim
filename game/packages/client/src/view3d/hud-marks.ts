@@ -9,6 +9,7 @@
  * why: code/2026-12-14-beam-status-wait
  */
 import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, goesUnder, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
+import { healthCol } from '../edge-marks-core';
 import { DEBT, MENDED, healedNow } from './sunk-ring';
 import { optOn } from '../dev-options';
 import { arcOf, growthOf } from './fx/ward-arc';
@@ -115,7 +116,7 @@ export class HudMarks {
       }
       X.rect(c, x - 1, y - 1, wd + 2, cold ? 5 : 4, '#120e1a'); X.rect(c, x, y, wd, 2, '#3a1420');
       const fill = Math.max(1, Math.round(wd * sound));
-      X.rect(c, x, y, fill, 2, b.team[i] === 1 ? (sound > 0.5 ? '#5fe07a' : sound > 0.25 ? '#e6c84a' : '#e05a5a') : '#e05a5a');
+      X.rect(c, x, y, fill, 2, b.team[i] === 1 ? healthCol(sound) : '#e05a5a');
       // the health this burn will still take, if nothing puts it out
       if (burning > 0) { const left = Math.round(wd * Math.max(0, Math.min(1, (b.hp[i] - burning) / own))); if (left < fill) X.rect(c, x + left, y, fill - left, 2, '#ff9a2a'); }
       // and its extra health is gold laid over the (then full) bar

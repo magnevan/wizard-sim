@@ -5,7 +5,7 @@ import { isArcaneBurst, isArcaneNova, isColdBurst, isColdNova, isFireBurst, isFi
 
 const mask = (s: SpellSpec): number => { let m = 0; for (let e = 1; e <= N_EL; e++) if (s.counts[e - 1]) m |= 1 << e; return m; };
 const mixes: Element[][] = [['arcane'], ['arcane', 'fire'], ['arcane', 'cold'], ['arcane', 'water'], ['arcane', 'lightning'], ['arcane', 'steam'],
-  ['arcane', 'arcane', 'fire'], ['lightning', 'arcane', 'fire'], ['cold', 'lightning', 'arcane'], ['lightning', 'arcane', 'arcane', 'fire']];
+  ['arcane', 'arcane', 'fire'], ['lightning', 'arcane', 'fire'], ['cold', 'lightning', 'arcane'], ['lightning', 'arcane', 'steam'], ['lightning', 'arcane', 'arcane', 'fire']];
 
 test.each(mixes.map((m) => [m.join(' + '), m] as const))('%s: the arc draws the blast its ring draws', (_name, m) => {
   const ring = compile(m, 'area'), arc = compile(m, 'conjure'), e = { text: 'imbue', els: mask(arc) };

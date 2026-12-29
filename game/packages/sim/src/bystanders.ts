@@ -175,7 +175,7 @@ export const CROWDS: readonly Crowd[] = [
     words: ["I'm staying with the cart. He'd never find it again on his own.", 'Seven sacks. I keep counting them.', "He's called Jory. Tall. Talks a lot."],
   },
   {
-    id: 'barrow', caught: [0, 1, 2, 3], tied: [0, 1], leaves: true, cast: [0, 8, 2, 5], names: ['Jory', 'Solvei', 'Idunn', 'Halla'], brought: 3,
+    id: 'barrow', caught: [0, 1, 2, 3], tied: [0, 1], leaves: true, cast: [0, 8, 5, 2], names: ['Jory', 'Solvei', 'Idunn', 'Halla'], brought: 3,
     hush: ['Did Hanna send you? Keep your voice down. My feet are killing me.', "Nothing touches him while his dead are standing. I've had three days to watch.", 'They got my goat as well. Have you seen a goat?', "They brought me on the sledge. He's only got as far as my first name."],
     first: [[{ by: A, text: 'He asked my name and wrote it down. Is Hanna all right?', secs: 4 }, { by: O, text: "Two more names and the page was full. He kept saying so.", secs: 3.6 }]],
     tells: [], else: VILLAGE_ELSE, gift: [],

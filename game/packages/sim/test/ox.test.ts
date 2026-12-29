@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARCH, BTN, CARRY, EL, FURROW, FURROW_PHASE, KIND, MAX_SEATS, NO_INPUT, OX, OX_DOES, STRUCT, T, TEAM, THING, WALL, createWorld, furrowLength, furrowMark, furrowPhase, hashWorld, hookAt, isOx,
-  logFences, markerOf, oxNow, quantize, restore, snapshot, step, thingOf, type PlayerInput, type World,
+  logFences, markerOf, oxNow, quantize, restore, snapshot, spawnEnemy, step, thingOf, type PlayerInput, type World,
 } from '../src';
 import { wayTo } from '../src/nav';
 import { segLen, wallAt } from '../src/walls';
@@ -222,6 +222,15 @@ describe('the ox who follows a bell', () => {
     expect(down).toBeGreaterThan(0);
     expect(v.wrong).toEqual([]);
     expect(b.arch.some((a, i) => a === ARCH.ox && b.kind[i] === KIND.ally)).toBe(true);
+  });
+
+  it('is no trouble to what stands fast: a war drum stays where it is', () => {
+    const w = room(), b = w.bodies;
+    take(w);
+    const d = spawnEnemy(w, ARCH.wardrum, oxNow(w)!.middle[0], oxNow(w)!.middle[1] + 1), x = b.x[d], y = b.y[d];
+    expect(d).toBeGreaterThan(0);
+    for (let n = 0; n < 60; n++) tick(w, []);
+    expect([b.x[d], b.y[d]]).toEqual([x, y]);
   });
 
   it('leaves a furrow that knows when he came by, and plays the same again from a snapshot', () => {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, DOORS, DOOR_IS, EL, FORM, KIND, NO_INPUT, OATH, OATH_PHASE, OATH_ROOM, ROW_PHASE, STRUCT, T, WALL, createWorld, devRefillRunes, doorNow, doorsNow, doorsUp, formNow, hashWorld, moment, oathNow, oathSite, quantize, restore, rowPhase,
+  ARCH, BTN, DOORS, DOOR_IS, EL, FORM, KIND, NO_INPUT, OATH, OATH_PHASE, OATH_ROOM, ROW_PHASE, STRUCT, T, WALL, createWorld, devRefillRunes, doorNow, doorsNow, doorsUp, formNow, hashWorld, hornNow, moment, oathLine, oathNow, oathSite, quantize, restore, rowPhase,
   snapshot, step, type World,
 } from '../src';
 import { hitsDoor } from '../src/doors';
-import { oathOnce, party } from './oath-party';
+import { oathOnce, party, type Way } from './oath-party';
 import { walkAbout } from './oath-walk';
 
 const room = (checkpoint: string, players = 1, seed = 11): World => createWorld(seed, players, { room: 'oath', checkpoint });
@@ -14,7 +14,14 @@ const put = (w: World, x: number, y: number, s = 0): void => { w.bodies.x[s] = x
 function walking(players = 1): World { const w = room('king', players); run(w, T(OATH.forms) + 2, () => { for (let s = 0; s < players; s++) put(w, s, oathSite(w).mid.y + 20, s); }); expect(oathNow(w)!.phase).toBe(OATH_PHASE.walks); return w; }
 const square = (w: World) => doorsNow(w).filter((d) => d.form === FORM.square);
 const half = (w: World, k: number): number => { const d = doorNow(w, k)!; return [...w.bodies.kind.keys()].find((i) => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.door && Math.hypot(w.bodies.x[i] - d.x, w.bodies.y[i] - d.y) < DOORS.half + 0.1)!; };
-const hits = (w: World, k: number, fire: number, water = 0, earth = 0): void => { hitsDoor(w, half(w, k), 0, fire, water, earth); };
+const hits = (w: World, k: number, fire: number, water = 0, earth = 0, cold = 0, ice = 0, spark = 0): void => { hitsDoor(w, half(w, k), 0, fire, water, earth, cold, ice, spark); };
+/** The round is won, with seat 0 wherever `at` says. */
+function wins(w: World, at: () => [number, number]): void {
+  const far = (): void => put(w, ...at());
+  for (const d of square(w).slice(0, 2)) hits(w, d.k, 1);
+  run(w, T(DOORS.burns) + 4, far); expect(oathNow(w)!.phase).toBe(OATH_PHASE.open);
+  w.bodies.hp[oathNow(w)!.king] = 1; run(w, 2, far); expect(oathNow(w)!.phase).toBe(OATH_PHASE.won);
+}
 const wall = (w: World, x1: number, y1: number, x2: number, y2: number): number => {
   const wl = w.walls, k = wl.type.indexOf(WALL.none);
   wl.type[k] = WALL.rock; wl.owner[k] = 0; wl.x1[k] = x1; wl.y1[k] = y1; wl.x2[k] = x2; wl.y2[k] = y2; wl.hp[k] = wl.maxHp[k] = STRUCT.rockHp; wl.born[k] = w.clock[0]; wl.charge[k] = 0;
@@ -44,6 +51,23 @@ describe('doors the dead carry', () => {
     expect(doorNow(w, a.k)!.is).toBe(DOOR_IS.flat);
     w.bodies.hp[b.who] = 0; run(w, 3); expect(doorNow(w, b.k)!.is).toBe(DOOR_IS.ash);
     run(w, T(DOORS.flat)); expect(doorNow(w, a.k)!.is).toBe(DOOR_IS.up);
+  });
+  it('let Lightning through once soaked, into whoever carries them and on along the row, and not while dry', () => {
+    const w = walking(3), [a, b, c] = square(w), hp = (who: number): number => w.bodies.hp[who];
+    hits(w, a.k, 0, 0, 0, 0, 0, 1); run(w, 2); expect(hp(a.who)).toBe(w.bodies.maxHp[a.who]);
+    hits(w, a.k, 0, 1); hits(w, b.k, 0, 1); run(w, 2); hits(w, a.k, 0, 0, 0, 0, 0, 1); run(w, 1);
+    expect(hp(a.who)).toBeLessThan(hp(b.who)); expect(hp(b.who)).toBeLessThan(w.bodies.maxHp[b.who]); expect(hp(c.who)).toBe(w.bodies.maxHp[c.who]);
+    for (let n = 0; n < 12; n++) { hits(w, a.k, 0, 0, 0, 0, 0, 1); run(w, 1); }
+    run(w, 3); expect(doorNow(w, a.k)!.is).toBe(DOOR_IS.ash);
+  });
+  it('freeze from Cold once soaked, are dragged, break for good from a rock, and thaw from Fire', () => {
+    const w = walking(), [a, b] = square(w), step1 = (): number => { const y = formNow(w, FORM.square)!.y; run(w, 1); return formNow(w, FORM.square)!.y - y; }, pace = step1();
+    hits(w, a.k, 0, 0, 0, 1); run(w, 2); expect(doorNow(w, a.k)!.frozen).toBe(false);
+    for (const d of [a, b]) hits(w, d.k, 0, 1);
+    run(w, 2); for (const d of [a, b]) hits(w, d.k, 0, 0, 0, 1);
+    run(w, 2); expect(doorNow(w, a.k)!.frozen).toBe(true); expect(step1()).toBeCloseTo(pace * (1 - DOORS.drags / 2), 5);
+    hits(w, a.k, 0, 0, 1); hits(w, b.k, 1); run(w, 2);
+    expect(doorNow(w, a.k)!.is).toBe(DOOR_IS.ash); expect(doorNow(w, b.k)).toMatchObject({ is: DOOR_IS.up, frozen: false, burnt: 0 });
   });
   it('take real spells: a rock knocks one flat, a spray of Fire lights one, a bolt of Arcane does nothing and hurts nobody behind it', () => {
     const cast = (runes: number[], hold: number): World => {
@@ -126,6 +150,35 @@ describe("the king's square", () => {
     run(w, T(OATH.away) + 5, () => put(w, 0, 48));
     expect(oathNow(w)!.phase).toBe(OATH_PHASE.waits); expect(oathNow(w)!.hp).toBeCloseTo(0.8, 5); expect(square(w)).toEqual([]);
   });
+  it('stands still for the horn however far Yrsa is, and in a match that has seen it he says it all the same', () => {
+    const w = walking(), away = (): [number, number] => { const f = formNow(w, FORM.square); return [f?.x ?? 0, oathSite(w).mid.y - oathSite(w).r + 1]; };
+    // (the wizard behind the square, further from her than a moment allows)
+    wins(w, away); const o = oathNow(w)!, b = w.bodies;
+    expect(Math.hypot(b.x[0] - b.x[o.yrsa], b.y[0] - b.y[o.yrsa])).toBeGreaterThan(34); expect(moment(w)?.name).toBe('horn');
+    const again = walking(); again.moment!.n[4] |= 1 << 5; wins(again, () => [0, oathSite(again).mid.y]);
+    expect(moment(again)).toBeUndefined(); expect(hornNow(again)).toBeGreaterThanOrEqual(0);
+    const said = new Set<string>(); run(again, T(7), () => { const l = oathLine(again); if (l) said.add(`${l.who}: ${l.text}`); });
+    expect([...said]).toEqual(['King Sverre: You swore to me first.', 'Yrsa: We did. Then we got to know you.', 'Yrsa: Three hundred years. You took your time.']);
+  });
+  it('gets a friend who is out back on their feet as the king comes, and when the round starts over', () => {
+    const w = room('king', 2), out = (): void => { w.bodies.downed[1] = 1; w.bodies.hp[1] = -50; const k = w.wilds!; k.lain[1] = 400; k.depth[1] = -1e4; k.falls[1] = 3; };
+    put(w, 0, 44); out(); run(w, T(1), () => put(w, 0, 44)); expect(oathNow(w)!.phase).toBe(OATH_PHASE.waits); expect(w.bodies.downed[1]).toBe(1);
+    run(w, 3, () => put(w, 0, oathSite(w).mid.y + 20)); expect(w.bodies.downed[1]).toBe(0); expect(w.wilds!.falls[1]).toBe(0);
+    out(); run(w, T(OATH.away) + 5, () => put(w, 0, 48)); expect(oathNow(w)!.phase).toBe(OATH_PHASE.waits); expect(w.bodies.downed[1]).toBe(0); expect(w.wilds!.falls[1]).toBe(0);
+  });
+  it('costs one of them their breath with each shove, Yrsa last, and then he walks out and the round starts over', () => {
+    const w = walking(), kneel: number[] = [], stay = (): void => put(w, 0, oathSite(w).mid.y - 20); w.oath!.at[0] *= 0.8;
+    for (let n = 0; n < T(90) && oathNow(w)!.phase === OATH_PHASE.walks; n++) { run(w, 1, stay); const k = oathNow(w)!.kneels.filter(Boolean).length; if (k !== (kneel.at(-1) ?? 0)) kneel.push(k); if (k === 2) expect(oathNow(w)!.kneels[0]).toBe(false); }
+    expect(kneel).toEqual([1, 2, 3]); expect(oathNow(w)!.phase).toBe(OATH_PHASE.through);
+    run(w, T(OATH.through.takes) - 5, stay); expect(formNow(w, FORM.square)!.y).toBeGreaterThan(oathSite(w).mid.y + oathSite(w).r);
+    run(w, T(OATH.forms) + 20, stay); expect(oathNow(w)).toMatchObject({ phase: OATH_PHASE.walks, doors: 4, hp: 0.8, kneels: [false, false, false] });
+  });
+  it('gives them their breath back when it falls open', () => {
+    const w = walking(), stay = (): void => put(w, 0, oathSite(w).mid.y - 20);
+    while (!oathNow(w)!.kneels.some(Boolean)) run(w, 1, stay);
+    for (const d of square(w).slice(0, 2)) hits(w, d.k, 1);
+    run(w, T(DOORS.burns) + 4, stay); expect(oathNow(w)!.phase).toBe(OATH_PHASE.open); expect(oathNow(w)!.kneels.some(Boolean)).toBe(false);
+  });
   it('never catches: random parties and random walls hold it no longer than it takes to heave one over', () => {
     // (fifty longer ones: npm run probe -- tools/oath-walk.probe.ts)
     const all = [3, 5, 8, 10].map((seed) => walkAbout(seed, 12));
@@ -143,6 +196,11 @@ describe('the oath, played', () => {
     expect(oathNow(w)!.phase).toBe(OATH_PHASE.won); expect(oathNow(w)!.hp).toBeCloseTo(2 / 3, 5); expect(n / 60).toBeGreaterThan(40);
     // and the room starts over
     run(w, T(OATH.won) + T(5)); expect(oathNow(w)!.phase).toBe(OATH_PHASE.waits); expect(rowPhase(w)).not.toBe(ROW_PHASE.over);
+  }, 60000);
+  it('is won alone with any one answer to the doors, none much slower than Fire (eight seeds each: npm run probe -- tools/oath-ways.probe.ts)', () => {
+    const takes = (way: Way): number => { const w = room('king', 1, 3), p = party(way); while (w.clock[0] < T(150) && oathNow(w)!.phase !== OATH_PHASE.won) oathOnce(w, p); return w.clock[0] / 60; };
+    const fire = takes('fire'); expect(fire).toBeLessThan(60);
+    for (const way of ['earth', 'frost', 'spark'] as const) { const s = takes(way); expect(s, way).toBeGreaterThan(28); expect(s / fire, way).toBeLessThan(1.6); }
   }, 60000);
   // (three seeds each: npm run probe -- tools/oath-walk.probe.ts)
   it('is the same again from a snapshot, at any time', () => {

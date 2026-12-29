@@ -4,8 +4,10 @@ import {
 } from '../src';
 import { markerOf } from '../src/room';
 
-export interface Party { minds: BotMemory[]; /** Health each has lost. */ lost: number[]; falls: number; aims: (readonly [number, number, number])[]; /** They only use this on the doors. */ only?: number; mends: number[] }
-export const party = (only?: number): Party => ({ minds: Array.from({ length: MAX_SEATS }, newBotMemory), lost: [0, 0, 0, 0], falls: 0, aims: Array.from({ length: MAX_SEATS }, () => [0, 0, -1] as const), mends: [-1, -1, -1, -1], only });
+/** Fire; a rock, and then whoever stands bare; soaked, frozen and smashed; or soaked, and Lightning. */
+export type Way = 'fire' | 'earth' | 'frost' | 'spark';
+export interface Party { minds: BotMemory[]; /** Health each has lost. */ lost: number[]; falls: number; aims: (readonly [number, number, number])[]; /** How they take the doors, if not as they like. */ way?: Way; mends: number[] }
+export const party = (way?: Way): Party => ({ minds: Array.from({ length: MAX_SEATS }, newBotMemory), lost: [0, 0, 0, 0], falls: 0, aims: Array.from({ length: MAX_SEATS }, () => [0, 0, -1] as const), mends: [-1, -1, -1, -1], way });
 const far = (ax: number, ay: number, bx: number, by: number): number => Math.hypot(ax - bx, ay - by);
 type Spell = [number[], number, number];
 
@@ -18,7 +20,7 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
   /** The walk to a spot, round the square, and with it whatever is being cast. */
   const go = (x: number, y: number): { moveX: number; moveY: number } => {
     let tx = x, ty = y;
-    if (sq && now.phase === OATH_PHASE.walks) {
+    if (sq && (now.phase === OATH_PHASE.walks || now.phase === OATH_PHASE.through)) {
       // round it: along a circle clear of its corners while the straight way goes through it
       const dx = x - me[0], dy = y - me[1], l = Math.hypot(dx, dy) || 1, t = Math.max(0, Math.min(l, ((sq.x - me[0]) * dx + (sq.y - me[1]) * dy) / l)), room = 5.2;
       if (far(me[0] + (dx / l) * t, me[1] + (dy / l) * t, sq.x, sq.y) < room - 0.4) {
@@ -42,7 +44,7 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
   else if (bare >= 0 && now.phase !== OATH_PHASE.open && far(...me, b.x[bare], b.y[bare]) < 7) { at = [b.x[bare], b.y[bare], bare]; cast = harm(far(...me, b.x[bare], b.y[bare]), true); }
   else if (f && now.phase !== OATH_PHASE.open) {
     // a side its forks don't point to, and the first of them before them, to keep them there
-    const doors = doorsNow(w).filter((d) => d.form === f.form && d.is === DOOR_IS.up && !d.burnt && !d.soaked), active = [0, 1, 2, 3].filter((i) => w.seats.active[i]).length;
+    const doors = doorsNow(w).filter((d) => d.form === f.form && d.is === DOOR_IS.up && !d.burnt && (!d.soaked || p.way === 'frost' || p.way === 'spark')), active = [0, 1, 2, 3].filter((i) => w.seats.active[i]).length;
     const lure = f.form === FORM.row || (active > 1 && s === [0, 1, 2, 3].find((i) => w.seats.active[i] && !b.downed[i])), front = f.front * 2 * Math.PI, side = lure ? front : front + (s % 2 ? 1 : -1) * (active > 1 ? 2.4 : 1.9), away = f.form === FORM.row ? 5.5 : lure ? 6.6 : 5.6;
     let gx = f.x + Math.cos(side) * away, gy = f.y + Math.sin(side) * away;
     if (f.form === FORM.row) { gx = f.x + (s - 1.5) * 2.2; gy = f.y + away; }
@@ -51,9 +53,12 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
     // (up to the last doors of a row, wherever in it they stand)
     if (f.form === FORM.row && door && Math.abs(door.x - gx) > 3) gx = door.x + (s - 1.5) * 0.8;
     move = go(gx, gy);
-    if (door && now.phase !== OATH_PHASE.forms && d < 7 && (p.only || !doorsNow(w).some((o) => o.form === f.form && o.burnt && far(o.x, o.y, door.x, door.y) < 2.8 && active < 2))) {
+    if (door && now.phase !== OATH_PHASE.forms && d < 7 && (p.way && p.way !== 'fire' || !doorsNow(w).some((o) => o.form === f.form && o.burnt && far(o.x, o.y, door.x, door.y) < 2.8 && active < 2))) {
       at = [door.x, door.y, -2];
-      cast = p.only === EL.earth ? (has(EL.earth) ? [[EL.earth], BTN.force, 2] : null) : p.only && p.only !== EL.fire ? (has(p.only) ? [[p.only], BTN.force, 60] : null) : has(EL.fire, EL.earth) && !p.only ? [[EL.fire, EL.earth], BTN.force, 2] : d < 6.5 && has(EL.fire, EL.arcane) ? [[EL.fire, EL.arcane], BTN.force, 60] : has(EL.earth) && !p.only ? [[EL.earth], BTN.force, 2] : null;
+      const one = (el: number, hold: number): Spell | null => (has(el) ? [[el], BTN.force, hold] : null), mixed = !p.way;
+      cast = p.way === 'earth' ? one(EL.earth, 2) : p.way === 'spark' ? (door.soaked ? one(EL.lightning, 60) : one(EL.water, 50))
+        : p.way === 'frost' ? (door.frozen ? (has(EL.water, EL.cold) ? [[EL.water, EL.cold], BTN.force, 2] : one(EL.earth, 2)) : door.soaked ? one(EL.cold, 60) : one(EL.water, 50))
+        : mixed && has(EL.fire, EL.earth) ? [[EL.fire, EL.earth], BTN.force, 2] : d < 6.5 && has(EL.fire, EL.arcane) ? [[EL.fire, EL.arcane], BTN.force, 60] : has(EL.fire) && !mixed ? [[EL.fire], BTN.force, 70] : has(EL.earth) && mixed ? [[EL.earth], BTN.force, 2] : null;
     }
   } else if (now.phase === OATH_PHASE.waits && !row) { const out = markerOf(w.def, 'out-0')!; move = me[1] > out.y + 1 ? go(out.x, out.y) : go(site.mid.x + s - 1.5, site.mid.y + 8); }
   else if (now.phase === OATH_PHASE.open) move = go(site.mid.x, site.mid.y);

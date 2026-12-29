@@ -165,9 +165,9 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (arcane && !o.heal && w.magic?.tear[t] && !(src >= 0 && b.team[src] === b.team[t])) shutRift(w, w.magic.tear[t] - 1);
     return 0;
   }
-  // A door the dead carry (doors.ts): what isn't Fire, Water or Earth stops at the wood.
+  // A door the dead carry (doors.ts) has its own answer to each element; what has none stops at the wood.
   if (arch?.wood) {
-    if (!o.heal && !(src >= 0 && b.team[src] === b.team[t]) && hitsDoor(w, t, src, fire * o.scale, water * o.scale, earth * o.scale) && (tick % 20 === 0 || ss >= 1)) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
+    if (!o.heal && !(src >= 0 && b.team[src] === b.team[t]) && hitsDoor(w, t, src, fire * o.scale, water * o.scale, earth * o.scale, cold * o.scale, ice * o.scale, lightning * o.scale) && (tick % 20 === 0 || ss >= 1)) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
     return 0;
   }
   // The armillary's loose ring: a wizard's Earth moves it, and nothing hurts it (court-ring.ts).

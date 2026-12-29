@@ -472,6 +472,8 @@ function wholeRound(w: World, k: number): void {
   for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (heldUp(w, k, j) && alive(w, j)) { b.hp[j] = b.maxHp[j]; stand++; }
   swell(w, k, crew, own + (n ? each * Math.max(0, rounds(w, k) - TRIP.base) : comers(w, k).length - 1) - stand, 18);
 }
+/** s for the last of his dead to fall, before he looks for them. */
+const LAST_FALLS = 1.2;
 /** The dead round the warded one of stop k take his wounds; with a round of them beaten he is open for a while, and calls the next. */
 function tickWarded(w: World, k: number): void {
   const b = w.bodies, i = wardedAt(w, k), st = w.trip!.stops, kept = slot(k, SS.kept), came = slot(k, SS.came), next = slot(k, SS.next);
@@ -495,7 +497,7 @@ function tickWarded(w: World, k: number): void {
       bring(w, k, crew); swell(w, k, crew, each * Math.max(0, rounds(w, k) - TRIP.base), 18);
     }
   } else if (!st[came]) b.hp[i] = Math.max(b.hp[i], hp); // (the graves haven't opened yet: nobody takes it, and he loses nothing)
-  else if (st[next] < T(open)) { if (!st[next]++) momentNow(w, all[st[came] - 1].moment, i); } // (his last words)
+  else if (st[next] < T(open)) { if (++st[next] === T(LAST_FALLS) && momentNow(w, all[st[came] - 1].moment, i)) st[next] = T(open); } // (his last words)
   else if (!allOff) st[next] = T(open);
   else if (++st[next] >= T(open + every)) { st[next] = 0; wholeRound(w, k); }
   st[kept] = Math.max(1, Math.round(b.hp[i] * 16));

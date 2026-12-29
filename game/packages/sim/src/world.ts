@@ -628,8 +628,8 @@ export interface Night {
 export interface Folk { state: Int32Array; one: Int32Array; cues: Int32Array; crowd: Int32Array }
 /** How tired each wizard is (tired.ts), 0 to 1; where the ring each drags along is; who was here last tick; and whether a fight is on, and the runes cast in it since the last tick. */
 export interface Tired { k: Float64Array; at: Float64Array; here: Uint8Array; fight: Uint8Array; spent: Float64Array }
-/** A moment in a fight (moment.ts): MS slots, and for how many steps each seat has held Self to go on. */
-export interface Moment { n: Int32Array; pass: Uint8Array }
+/** A moment in a fight (moment.ts): MS slots; for how many steps each seat has held Self to go on; and the buttons it pressed meanwhile, which do nothing until they are let go. */
+export interface Moment { n: Int32Array; pass: Uint8Array; mute: Uint16Array }
 /** Its slot for the steps the world has stood still in all. */
 export const HELD = 0;
 /** What the party carries (pack.ts): how many of each of ITEMS. */

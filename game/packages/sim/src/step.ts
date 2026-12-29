@@ -27,7 +27,7 @@ import { holdInWater, wadePace } from './wade';
 import { HIT_KIND, chillSlowOf, setHitKind, tickStatuses } from './hit';
 import { sureFooted, tickGuards, walkMult } from './guards';
 import { BTN, type PlayerInput } from './input';
-import { tickMoment } from './moment';
+import { tickMoment, unmuted } from './moment';
 import { possessed } from './possess';
 import { DT, KIND, MAX_SEATS, PHASE, joinSeat, type World } from './world';
 
@@ -37,8 +37,9 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   w.events.length = 0;
   setHitKind(HIT_KIND.other); // module state isn't in the snapshot: a hit that names no kind must not see last tick's
   const b = w.bodies, s = w.seats, mode = w.mode;
-  if (tickMoment(w, given)) return;
-  const inputs = takeCheats(w, given);
+  const asked = takeCheats(w, given);
+  if (tickMoment(w, asked)) return;
+  const inputs = unmuted(w, asked);
   mode.press?.(w, inputs);
 
   for (let i = 0; i < MAX_SEATS; i++) {

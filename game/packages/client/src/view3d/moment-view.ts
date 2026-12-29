@@ -11,8 +11,12 @@ const LOOK = { up: 1.4, into: 0.9, back: 0.55, early: 0.65 };
 const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5 };
 /** Each bar's share of the height, and s after which the line shows. */
 const BAR = 0.09, SAYS = 0.9;
+/** s before the end that the runes and marks come back, the bars nearly gone. */
+const HUD = 0.3;
 /** s to turn to the camera, and back. */
 const TURNS = 0.3;
+/** How far past the camera he turns (radians), where his shovel would else reach into the book's stand. */
+const PAST: Partial<Record<MomentName, number>> = { alone: 0.7 };
 const SOUTH = Math.PI / 2, TAU = Math.PI * 2;
 const smooth = (k: number): number => k * k * (3 - 2 * k);
 const clamp = (k: number): number => Math.max(0, Math.min(1, k));
@@ -23,9 +27,10 @@ const CSS = `.moment { position: absolute; inset: 0; pointer-events: none; overf
 .moment div { position: absolute; inset: 0; background: radial-gradient(ellipse 62% 66% at 50% 48%, transparent 45%, rgba(8, 4, 16, 0.62) 100%); }
 .moment p { position: absolute; right: 2.2%; bottom: 0; height: ${BAR * 100}%; margin: 0; display: flex; align-items: center; gap: 0.6em; font: 500 clamp(12px, 1.9vh, 22px) Georgia, serif; color: #d9cba8; opacity: 0; }
 .moment p b { display: inline-block; position: relative; overflow: hidden; padding: 0.1em 0.6em; border: 1px solid #a8926a; border-radius: 4px; font-weight: 500; }
-.in-moment > :not(.moment, .speech, .world) { opacity: 0 !important; transition: opacity 0.35s; }
-.in-moment > .speech-say { left: 50%; top: auto; bottom: 0; height: ${BAR * 100}%; max-width: 62%; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: translateX(-50%) !important; background: none; border: 0; box-shadow: none; padding: 0; font-size: clamp(15px, 2.5vh, 30px); }
-.in-moment > .speech-say svg { display: none; }
+.moment-on > :not(.moment, .speech, .world) { transition: opacity 0.35s; }
+.in-moment > :not(.moment, .speech, .world) { opacity: 0 !important; }
+.moment-on > .speech-say { opacity: var(--moment); transition: none; left: 50%; top: auto; bottom: 0; height: ${BAR * 100}%; max-width: 62%; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: translateX(-50%) !important; background: none; border: 0; box-shadow: none; padding: 0; font-size: clamp(15px, 2.5vh, 30px); }
+.moment-on > .speech-say svg { display: none; }
 .moment p b u { position: absolute; inset: 0; background: #d9cba8; opacity: 0.45; transform-origin: left; transform: scaleX(0); }`;
 
 export class MomentView {
@@ -51,7 +56,9 @@ export class MomentView {
     this.k = clamp(this.k + (goes ? dt / LOOK.into : -dt / LOOK.back));
     const k = smooth(this.k), shown = k > 0;
     this.root.style.opacity = shown ? '1' : '0';
-    this.host.classList.toggle('in-moment', !!m);
+    // (what it hides comes back as the bars leave, and his line comes and goes with its bar)
+    this.host.classList.toggle('moment-on', !!m); this.host.classList.toggle('in-moment', !!m && m.t < m.s - HUD);
+    if (m) this.host.style.setProperty('--moment', String(clamp(k * 2 - 1)));
     if (shown) {
       this.bars[0].style.transform = `translateY(${(k - 1) * 100}%)`; this.bars[1].style.transform = `translateY(${(1 - k) * 100}%)`;
       (this.root.children[1] as HTMLElement).style.opacity = String(k);
@@ -70,6 +77,6 @@ export class MomentView {
 export function momentBodyFx(w: World, i: number, more: number): BodyFx | null {
   const m = moment(w);
   if (m?.by !== i) return null;
-  const t = m.t + more / SIM_HZ, far = ((SOUTH - w.bodies.face[i] * TAU) % TAU + TAU * 1.5) % TAU - TAU / 2;
+  const t = m.t + more / SIM_HZ, far = ((SOUTH + (PAST[m.name] ?? 0) - w.bodies.face[i] * TAU) % TAU + TAU * 1.5) % TAU - TAU / 2;
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: m.clip, t, turn: far * smooth(Math.min(clamp(t / TURNS), clamp((m.s - t) / TURNS))) };
 }

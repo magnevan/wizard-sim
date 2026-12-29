@@ -7,10 +7,11 @@ topic: Enemies
 
 **Decision.** When the necromancer at the old stones calls his next dead, and when nobody comes any more, the fight stops for about three seconds. Players, enemies and spells in the air stand as they are, the camera goes in close on him, dark bars close in above and below, and he acts and says his line. Then the view goes back and the fight goes on exactly where it was.
 
-- **Nothing is lost by it.** The world's time stops, so wards, burns, runes, the wounded and his own open spell don't run on. Buttons pressed meanwhile cast nothing afterwards.
+- **Nothing is lost by it.** The world's time stops, so wards, burns, runes, the wounded and his own open spell don't run on. Buttons pressed meanwhile cast nothing afterwards, held or let go.
 - **Everybody together.** Online it is one pause for the whole match, begun and ended on the same step for all.
-- **You can go on sooner.** Hold Space for half a second; it goes on once every wizard has, and the corner says how many have. A match shows each moment once, so a round fought again after a fall isn't stopped again.
+- **You can go on sooner.** Press Space and hold it for half a second (one held since before doesn't count, since Space also blocks); it goes on once everybody at the keys has, and the corner says how many have. Whoever dropped out holds nobody up. A match shows each moment once, so a round fought again after a fall isn't stopped again.
 - **Not while a friend is far off.** If a wizard is more than 34 u away on an errand of their own, the round changes without the pause.
+- **The dead fall first.** The last moment begins about a second after the last of them is beaten, so he looks for them among their bones.
 - **Any big fight can have them**: a line in `MOMENTS` with the move and its length, and one call when the round changes.
 
 The camera stops at about a third of its usual distance, and at half for the last one, where his hat would hide his face and the lantern he searches with tells it. Seen in full HD, the necromancer, his book and the stones hold up there; the grass, whose faults showed at the camp fire, is only at the picture's edge.

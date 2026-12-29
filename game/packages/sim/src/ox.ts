@@ -30,14 +30,14 @@ import { EV, KIND, MAX_SEATS, MAX_WALLS, alive, isApart, type World } from './wo
 import { solidWall } from './compile';
 
 export const OX = {
-  /** Half his width, and from his chest's middle back to his hind part's, u. He is 4 m high; 1 u is 0.6 m. */
-  r: 2, long: 6,
+  /** Half his width, and from his chest's middle back to his hind part's, u. He is 3.4 m high; 1 u is 0.6 m. */
+  r: 2, long: 4,
   /** u/s with the bell just ahead of him, and with it as far off as he still goes after it; how fast he gathers speed (u/s a second), and what share of it he backs at. */
   slow: 2.2, fast: 3.8, gathers: 3, backs: 0.55,
   /** u from his chest to the bell: where he stops, where he sets off again, where he gives up and bellows, and from where he comes again. */
-  keeps: 6.4, goes: 7.6, loses: 30, hears: 26,
+  keeps: 5.6, goes: 6.8, loses: 30, hears: 26,
   /** Turns a second his chest turns, and the tightest curve he walks where there is room, u. */
-  turns: 0.19, curve: 2.6,
+  turns: 0.12, curve: 3.2,
   /** s between two looks for the way, and u beside him he likes to leave free for whoever walks there. */
   looks: 0.2, berth: 1.1,
   /** s he stands shaking his head at a blow, and s before the next one troubles him. */

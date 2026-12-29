@@ -34,6 +34,8 @@ export const BYSTANDERS = {
   near: 2.5, beside: 1.7, deeper: 0.9, speaks: 30, tires: 9,
   /** u from the one who speaks that a line begins, and that it is read at; s between two. */
   begins: 12, reads: 22, gap: 0.35, hands: 1.7,
+  /** u at which they speak to a wizard with something between the two, such as the post of a gate. */
+  across: 6,
   /** Shares of their run: up to you, and about their day. */
   comes: 0.6, pace: 0.38,
   /** Turns per s they turn, and u at which they go round a wizard. */
@@ -110,6 +112,7 @@ export const CROWDS: readonly Crowd[] = [
   { id: 'calm', forks: true, ...CALM }, { id: 'calm2', forks: true, ...CALM },
   {
     id: 'village', forks: true, caught: [0, 1, 3],
+    hush: ['Get down! There are more of them.', "It isn't over. I can still hear them.", '', "Don't stand there! They haven't gone."],
     first: [
       [{ by: A, text: 'Are there more of them? No? Then get up, everybody!', secs: 3.4 }, { by: O, text: 'They wanted the grain. All of it.', secs: 3 }],
       [{ by: A, text: "They came in with the drum going, as if they'd bought the place.", secs: 3.8 }, { by: O, text: 'My cellar door is gone. They took the door!', secs: 3.2 }],
@@ -353,7 +356,9 @@ export function crowdLine(w: World, seats: readonly number[], within: number): F
   return best;
 }
 /** The stops crowds have told the party of. */
-export const crowdTold = (w: World): number[] => LIST.flatMap((_, g) => { const f = w.folk!.crowd, k = f[at(g, S.told)] - 1, on = f[at(g, S.said)] + (f[at(g, S.line)] ? 1 : 0); return k >= 0 && on > script(w, g).findIndex((q) => q.does === D.points) ? [k] : []; });
+export const crowdTold = (w: World): number[] => LIST.flatMap((_, g) => { const f = w.folk!.crowd, k = f[at(g, S.told)] - 1, on = f[at(g, S.said)] + (f[at(g, S.line)] ? 1 : 0); const points = script(w, g).findIndex((q) => q.does === D.points); return k >= 0 && points >= 0 && on > points ? [k] : []; });
+/** Who begins to tell this land's story, by their number in STOPS, as long as they have something of it to tell that the party hasn't heard; else -1. */
+export const opensNow = (w: World): number => { const t = taleOf(w); return t && taleStage(w) < 2 && !crowdHears(w, t.opens) ? STOPS.findIndex((s) => s.id === t.opens) : -1; };
 
 /** Where the one who speaks stands with a wizard, and where the other does. */
 function besideOf(w: World, g: number, second: boolean, i: number): Post | undefined {
@@ -456,7 +461,7 @@ function talksNear(w: World, g: number, q: number): boolean {
 function speakers(w: World, g: number, d: number): boolean {
   const f = w.folk!.crowd, b = w.bodies, by: [number, number][] = [], { cast } = LIST[g].c, speaks = (n: number): boolean => works(w, g, n) && (!!cast || !isGlad(lookOf(w, g, n)));
   if (LIST.some((_, q) => q !== g && talksNear(w, g, q))) return false; // (one thing told at a time)
-  each(w, g, (n, i) => { const [seat, e] = nearest(w, b.x[i], b.y[i]); if (seat >= 0 && speaks(n) && clearWay(w, b.x[i], b.y[i], b.x[seat], b.y[seat])) by.push([e, n]); });
+  each(w, g, (n, i) => { const [seat, e] = nearest(w, b.x[i], b.y[i]); if (seat >= 0 && speaks(n) && (e < B.across || clearWay(w, b.x[i], b.y[i], b.x[seat], b.y[seat]))) by.push([e, n]); });
   by.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   if (cast) { const near = by[0]?.[0]; by.sort((p, q) => p[1] - q[1]); if (by.length) by[0][0] = near; } // (each has their own words)
   if (!by.length || by[0][0] > d) return false;

@@ -142,5 +142,5 @@ export { leadersBeaten, neighbourAt, NEIGHBOURS } from './neighbours';
 export { CHAIR, CHAIR_PHASE, chairNow, chairPhase, chairTold, chiefOf, type ChairNow } from './chair';
 export { FOLK_DOES, taleEnded, taleStage, type FolkLine } from './folk';
 export { HOMES, HOME_PHASE, VILLAGERS, folkDoes, folkDoors, folkLine, toldOf } from './villagers';
-export { BYSTANDERS, CROWDS, CROWD_PHASE, FOLK, crowdLooks, crowdThings, isCrowded, type CrowdThing } from './bystanders';
+export { BYSTANDERS, CROWDS, CROWD_PHASE, FOLK, crowdLooks, crowdThings, isCrowded, opensNow, type CrowdThing } from './bystanders';
 export { TOWNSFOLK } from './townsfolk';

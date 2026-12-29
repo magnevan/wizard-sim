@@ -1,6 +1,6 @@
 /** The gang's story (land-tales.ts `chief`): Morten's gate, the three with names, what changes once one of them is beaten, and how it ends. On the first road, with the story's markers put on it. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, folkLine, KIND, markerOf, MAX_SEATS, NO_INPUT, packHas, step, stopLine, STOP_PHASE, stopPhase, STOPS, TALES, type Room, type World } from '../src';
+import { ARCH, folkLine, KIND, markerOf, MAX_SEATS, NO_INPUT, opensNow, packHas, step, stopLine, STOP_PHASE, stopPhase, STOPS, TALES, toldOf, type Room, type World } from '../src';
 import { registerRoom, ROOMS } from '../src/world';
 import { STOP_SLOTS } from '../src/trip-stops';
 import { packGive } from '../src/pack';
@@ -42,6 +42,14 @@ describe('the gang', () => {
     expect(w.trip!.stop[bees]).toBe(k('village') + 1); expect(w.bodies.maxHp[bees]).toBeCloseTo(55 * 2.5, 5);
     expect(hold(w, v, 3)).toContain(`Bees: ${T.leads!.village.says[0]}`);
   });
+  it('has the map point to Morten until he has begun, and to nobody a crowd has said nothing about', () => {
+    const w = land(), m = mid(w, 'calm-gate'); expect(opensNow(w)).toBe(k('calm-gate'));
+    hold(w, { x: m.x - 42, y: m.y }, 3); expect(toldOf(w)).toEqual([]); expect(opensNow(w)).toBe(k('calm-gate'));
+    gate(w); expect(opensNow(w)).toBe(-1);
+    // (and again once one of the three is beaten, as he has something to own up to)
+    win(w, 'village'); hold(w, { x: m.x, y: m.y - 42 }, 1); expect(opensNow(w)).toBe(k('calm-gate')); gate(w); expect(opensNow(w)).toBe(-1);
+    win(w, 'camp'); expect(opensNow(w)).toBe(-1);
+  });
   it('has Morten take two coins at his gate, if you have them, with two goblins who do nothing', () => {
     const w = land(); packGive(w, 'coin', 5); const had = packHas(w, 'coin');
     expect(gate(w)[0]).toBe('Morten: Good morning! Two coins. One for the road, and one so nothing happens to you.');
@@ -81,6 +89,12 @@ describe('the gang', () => {
     expect(said).toContain("Morten: It was me. I told them where people hid things. They said they'd leave me alone.");
     expect(said.join('\n')).toMatch(/He's in the camp, [a-z-]+ of here/); expect(packHas(w, 'coin')).toBe(had);
     expect(gate(w, 30).join('\n')).not.toMatch(/It was me/);
+  });
+  it('has Morten speak to a wizard close by, also with a post of his gate between them', () => {
+    const { def } = land(), m = markerOf(def, 'morten-0')!, id = 'landb1000009' as Room;
+    registerRoom(id, { ...def, id, propRock: [...def.propRock, [m.x + 2, m.y - 0.6, m.x + 2, m.y + 0.6]] });
+    const w = room(1, undefined, 3, id); gate(w); win(w, 'village'); hold(w, { x: m.x, y: m.y - 42 }, 3);
+    expect(hold(w, { x: m.x + 4, y: m.y }, 20).join('\n')).toMatch(/It was me/);
   });
   it('ends with the camp: the roads are empty, the two are home, and one goblin still keeps the gate', () => {
     const w = land(), v = mid(w, 'village'); gate(w); win(w, 'camp');

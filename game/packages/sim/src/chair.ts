@@ -90,7 +90,7 @@ export const chairOpen = (w: World): boolean => his(w) && w.trip!.chair[S.phase]
 /** Is he at stop k, so that its fight isn't over? */
 export const chairAt = (w: World, k: number): boolean => { const p = chairPhase(w); return p !== P.off && p !== P.flees && p !== P.sulks && !w.trip!.chair[S.road] && w.trip!.chair[S.at] === k + 1; };
 /** Has he sat down to sulk at stop k? Then whoever is left there runs. */
-export const chairLeft = (w: World, k: number): boolean => chairPhase(w) === P.sulks && w.trip!.chair[S.body] > 0 && w.trip!.chair[S.at] === k + 1;
+export const chairLeft = (w: World, k: number): boolean => chairPhase(w) === P.sulks && w.trip!.chair[S.body] > 0 && !w.trip!.chair[S.road] && w.trip!.chair[S.at] === k + 1;
 /** Has he sat there so long that whoever hasn't got away from stop k by now (one too wide for the gap he is in) holds nothing up? They are strays from here on, still running. */
 export function chairLets(w: World, k: number): boolean {
   if (w.trip!.chair[S.t] < T(CHAIR.lets)) return false;
@@ -170,7 +170,8 @@ function appears(w: World, k: number, road: ChairRoad): void {
   const b = w.bodies, walks = c[S.falls] >= CHAIR.floors.length;
   b.maxHp[i] *= 1 + CHAIR.friend * (w.seats.active.reduce((n, on) => n + (on ? 1 : 0), 0) - 1); b.hp[i] = b.maxHp[i];
   c[S.body] = i + 1; c[S.x] = c[S.hx] = x; c[S.y] = c[S.hy] = y; c[S.up] = c[S.road] = 0; c[S.throwT] = T(CHAIR.every / 2); c[S.threw] = T(CHAIR.every);
-  if (c[S.hp]) b.hp[i] = Math.min(b.maxHp[i], c[S.hp]); else c[S.hp] = b.hp[i];
+  if (c[S.hp]) b.hp[i] = Math.min(b.maxHp[i], c[S.hp]);
+  c[S.hp] = b.hp[i];
   b.face[i] = c[S.face];
   clears(c);
   goes(c, walks ? P.afoot : P.borne);
@@ -191,7 +192,7 @@ export function chairForgets(w: World, k: number): void { if (chairAt(w, k)) van
 export function chairRuns(w: World): number[] {
   const c = w.trip!.chair, t = w.trip!, out: number[] = [];
   if (chairPhase(w) !== P.sulks || !c[S.body]) return out;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && alive(w, i) && (t.stop[i] ? t.stop[i] === c[S.at] : t.place[i] === STRAY)) out.push(i);
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && alive(w, i) && (t.stop[i] ? !c[S.road] && t.stop[i] === c[S.at] : t.place[i] === STRAY)) out.push(i);
   return out;
 }
 /** Body i is one of his, of no stop. */

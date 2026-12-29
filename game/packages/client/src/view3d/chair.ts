@@ -17,7 +17,9 @@ import { smooth } from './patients';
 
 export const CHIEF_MODEL = 'goblin-chief';
 /** u: how high the chair is carried, stood on its poles; and how thick they are. */
-const HIGH = 0.9, POLE = 0.09;
+const HIGH = 1.15, POLE = 0.09;
+/** u from the chair's middle to each pole, outside those who carry it so that both are seen; and how much longer they are than the model. */
+const POLES = { off: 1.45, long: 1.2 };
 /** u from the chair's middle to the edge it falls over by. */
 const EDGE = 1.5;
 /** Turns/s of the sway as they walk, and how far it goes, rad and u. */
@@ -78,7 +80,7 @@ export class ChairView {
       scene.traverse((o) => { const m = o as THREE.Mesh; o.raycast = () => {}; if (m.isMesh) { m.castShadow = m.receiveShadow = true; moodLit(m.material as THREE.Material); } });
       // (made facing +z: here all of it lies along +x, the way he faces)
       const one = scene; one.rotation.y = Math.PI / 2; into.add(one);
-      if (into === this.poles) { const other = one.clone(); one.position.z = -CHAIR.corners[1][1]; other.position.z = CHAIR.corners[1][1]; into.add(other); }
+      if (into === this.poles) { const other = one.clone(); one.position.z = -POLES.off; other.position.z = POLES.off; into.scale.x = POLES.long; into.add(other); }
     }).catch((e) => console.warn('no armchair', e));
     this.group.add(this.chair, this.broken, this.poles, this.ham);
   }

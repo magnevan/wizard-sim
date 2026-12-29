@@ -95,7 +95,8 @@ export function tickRick(w: World, road: RickRoad): void {
     go(w, P.burns);
     return;
   }
-  if (nearest(w, m.x, m.y)[1] > RICK.gone) { if (road.won(w)) go(w, P.lost); else r.fill(0); return; }
+  // (with him beaten it goes on without them, one way or the other)
+  if (nearest(w, m.x, m.y)[1] > RICK.gone && road.pots(w) >= 0) { r.fill(0); return; }
   if (r[S.barn] && ++r[S.barn] > T(RICK.holds)) { go(w, P.lost); says(w, LINE.lost); return; }
   if (r[S.burnt] < T(RICK.burns)) r[S.burnt]++;
   if (w.clock[0] % T(RICK.feed)) return;

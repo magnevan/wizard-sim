@@ -6,6 +6,8 @@ import { STOP_SLOTS } from '../src/trip-stops';
 import { room } from './trip-walk';
 
 const ID = 'landb1000008' as Room;
+/** Where trip.ts keeps how often a stop has beaten the party (SS.fell). */
+const FELL = 10;
 let made = false;
 const land = (seats = 1): World => {
   room(1, undefined, 3, 'trip');
@@ -95,6 +97,12 @@ describe('the chief in his chair', () => {
     hold(w, { x: at.x - 160, y: at.y - 160 }, 5); expect(folk()).toBe(0); expect(taleEnded(w)).toBe(false);
     at = met(w); expect(chairNow(w)!.phase).toBe(P.borne); last(); expect(folk()).toBe(NEIGHBOURS.who.length);
     hold(w, at, 45, () => taleEnded(w)); expect(chairNow(w)!.phase).toBe(P.sulks); expect(b.kind[chairNow(w)!.chief]).toBe(KIND.ally);
+  });
+  it('is as much weaker as the rest of a camp that has beaten the party again and again, and still sits there unbothered', () => {
+    const w = land(), b = w.bodies, c = mid(w, 'camp'), far = { x: c.x, y: c.y - 60 }, off = { x: c.x - 160, y: c.y - 160 }; met(w); const full = b.maxHp[chairNow(w)!.chief];
+    hold(w, off, 20); w.trip!.stops[k('camp') * STOP_SLOTS + FELL] = 4;
+    hold(w, far, 2); const n = chairNow(w)!;
+    expect(b.maxHp[n.chief]).toBeLessThan(full); expect(b.hp[n.chief]).toBe(b.maxHp[n.chief]); expect(n.roused).toBe(false); expect(n.bearers.every((i) => b.hp[i] === b.maxHp[i])).toBe(true);
   });
   it('isn\'t there at all on another land', () => { const w = room(1, undefined, 3, 'trip'), c = mid(w, 'camp'); hold(w, { x: c.x, y: c.y - 60 }, 2); expect(chairNow(w)).toBeUndefined(); });
 });

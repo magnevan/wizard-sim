@@ -1,13 +1,12 @@
 /**
  * The Bindings on the HUD, a ring each, at the start of the row over the keys: what it holds (an aura's ring empties with its time), its cooldown sweeping round.
- * One on a friend is ringed in their colour. A free one has no ring: the Sigil key counts them; stone armour is a shield among the wards (ward-chips.ts). A click on one that holds something ends that thing, wherever it is.
+ * One on a friend is ringed in their colour, one on a soldier in steel. A free one has no ring: the Sigil key counts them; stone armour is a shield among the wards (ward-chips.ts). A click on one that holds something ends that thing, wherever it is.
  * why: design/2026-12-26-buffs-and-bindings-on-the-hud
  */
-import { BIND, CASTING, MAX_SEATS, STRUCT, T, bindingSlots, bindingsHeld, elementName, isHaste, type Held, type World } from '@wizard-sim/sim';
-import * as X from './art/px';
+import { AURA_SLOTS, BIND, CASTING, STRUCT, T, bindingSlots, bindingsHeld, elementName, isHaste, wearerAt, type Held, type World } from '@wizard-sim/sim';
 import { CLICK_REST, el as mk, hudUrl, img } from './hud-style';
 import { orderSlots } from './slot-order';
-import { CHIP, PITCH, auraEls, auraTitle } from './ward-chips';
+import { CHIP, PITCH, auraEls, auraTitle, wearerLight, wearerName } from './ward-chips';
 
 /** What each kind of Binding holds, as its icon. */
 const ICON: Record<number, string> = { [BIND.turret]: 'b-turret', [BIND.glyph]: 'b-glyph', [BIND.orbital]: 'b-orbital', [BIND.aura]: 'b-aura', [BIND.motes]: 'b-orbital', [BIND.weapon]: 'b-weapon', [BIND.wand]: 'b-weapon', [BIND.wall]: 'b-rockwall', [BIND.guard]: 'shield' };
@@ -15,13 +14,13 @@ const NAME: Record<number, string> = { [BIND.turret]: 'turret', [BIND.glyph]: 'g
 
 /** What the ring of `h` says under the pointer; `you`: whose Bindings they are. */
 export function bindingTip(w: World, h: Held, you: number): string {
-  const on = h.kind === BIND.aura ? h.at % MAX_SEATS : you;
+  const on = h.kind === BIND.aura ? wearerAt(w, h.at, AURA_SLOTS) : you;
   const name = h.kind === BIND.aura ? auraTitle(w, h.at) : NAME[h.kind];
-  return `Your ${name}${on === you ? '' : ` on ${X.TEAMS[on % X.TEAMS.length].name}`} · click to end ${h.kind === BIND.orbital || h.kind === BIND.motes ? 'them' : 'it'}`;
+  return `Your ${name}${on === you ? '' : ` on ${wearerName(w, on)}`} · click to end ${h.kind === BIND.orbital || h.kind === BIND.motes ? 'them' : 'it'}`;
 }
 
 /** What tells one held thing from another between a press and its release: an aura's index moves when an older one ends, so its place and words do. */
-const same = (w: World, h: Held, you: number): string => `${h.kind}:${h.kind === BIND.aura ? `${h.at % MAX_SEATS}:${auraTitle(w, h.at)}` : h.kind === BIND.turret || h.kind === BIND.glyph ? `${h.at}:${w.devices.born[h.at]}` : h.at}:${you}`;
+const same = (w: World, h: Held, you: number): string => `${h.kind}:${h.kind === BIND.aura ? `${wearerAt(w, h.at, AURA_SLOTS)}:${auraTitle(w, h.at)}` : h.kind === BIND.turret || h.kind === BIND.glyph ? `${h.at}:${w.devices.born[h.at]}` : h.at}:${you}`;
 
 /** What gets a ring of what seat i's Bindings hold, each with its place among all of it (BIND_CLICK). */
 export const ringsHeld = (w: World, i: number): { h: Held; place: number }[] => bindingsHeld(w, i).map((h, place) => ({ h, place })).filter((r) => r.h.kind !== BIND.stone);
@@ -63,7 +62,7 @@ export class BindingRings {
       const uses = kind === BIND.weapon ? w.seats.weaponUses[i] : 0;
       const el = kind === BIND.aura ? auraEls(w, h.at)[0] : 0;
       const icon = kind === BIND.cooling ? 'sigil' : !held ? '' : kind === BIND.aura && isHaste(w, h.at) ? 'b-haste' : el ? elementName(el) : ICON[kind] ?? 'b-glyph';
-      const on = kind === BIND.aura ? h.at % MAX_SEATS : i, tint = on === i ? '' : X.TEAMS[on % X.TEAMS.length].light;
+      const on = kind === BIND.aura ? wearerAt(w, h.at, AURA_SLOTS) : i, tint = on === i ? '' : wearerLight(on);
       const key = `${kind}:${prog}:${uses}:${icon}:${tint}`;
       if (key === sl.key) return;
       sl.key = key;

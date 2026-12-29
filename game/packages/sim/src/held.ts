@@ -14,7 +14,7 @@ import { len } from './geom';
 import { auraHolder, aurasOn, opened, packAuras } from './auras';
 import { disruptEnemy, enemyHolds, riftHeldBy } from './enemy-magic';
 import { disruptWards, dropWards, endWard, wardsOn } from './wards';
-import { DEVICE, DISPELLED, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, loseWeapon, runeMax, type World } from './world';
+import { DEVICE, DISPELLED, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, WARD, loseWeapon, runeMax, wearers, type World } from './world';
 import { WALL } from './compile';
 
 /** What a caster can hold that Arcane can disrupt (matter is not here). `portal`: an enemy's alone (enemy-magic.ts), its slot the rift. */
@@ -28,13 +28,13 @@ export const HELD = { field: 1, ward: 2, turret: 3, glyph: 4, orbital: 5, weapon
 export function heldMagic(w: World, seat: number): [number, number][] {
   const s = w.seats, dv = w.devices, wl = w.walls, out: [number, number][] = [];
   for (let k = 0; k < MAX_WALLS; k++) if (wl.owner[k] === seat && (wl.type[k] === WALL.barrier || wl.type[k] === WALL.curtain)) out.push([HELD.field, k]);
-  for (let j = 0; j < MAX_SEATS; j++) for (const k of wardsOn(w, j, WARD.ward)) if (s.wardBy[k] === seat) out.push([HELD.ward, j]);
+  for (const j of wearers(w)) for (const k of wardsOn(w, j, WARD.ward)) if (s.wardBy[k] === seat) out.push([HELD.ward, j]);
   for (let k = 0; k < MAX_DEVICES; k++) {
     if (!dv.type[k] || dv.owner[k] !== seat) continue;
     out.push([dv.type[k] === DEVICE.turret ? HELD.turret : dv.type[k] === DEVICE.orbital ? HELD.orbital : HELD.glyph, k]);
   }
   if (s.weapon[seat] && s.weaponUses[seat] > 0) out.push([HELD.weapon, 0]);
-  for (let j = 0; j < MAX_SEATS; j++) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push([HELD.aura, j]);
+  for (const j of wearers(w)) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push([HELD.aura, j]);
   if (s.motes[seat] > 0) out.push([HELD.motes, 0]);
   if (w.bodies.blessT[seat] > 0) out.push([HELD.imbue, 0]);
   if (riftHeldBy(w, seat) >= 0) out.push([HELD.portal, riftHeldBy(w, seat)]);
@@ -47,17 +47,17 @@ export function heldMagic(w: World, seat: number): [number, number][] {
  * why: code/2026-12-21-arcane-gear
  */
 export function holdsMagic(w: World, i: number): boolean {
-  if (i >= MAX_SEATS) return enemyHolds(w, i);
+  if (i >= MAX_SEATS) return strippable(w, i);
   if (i < 0 || !w.seats.active[i]) return false;
   if (strippable(w, i)) return true;
   for (const [kind] of heldMagic(w, i)) if (kind !== HELD.turret && kind !== HELD.glyph) return true;
   return false;
 }
 
-/** Does body t hold something Siphon strips through `disruptSeat`: a ward, an aura or Haste, a conjured weapon, an imbue; an enemy, glass or a portal? */
+/** Does body t hold something Siphon strips through `disruptSeat`: a ward, an aura or Haste, a conjured weapon, an imbue; an ally, a ward or a buff; an enemy, glass or a portal? */
 export function strippable(w: World, t: number): boolean {
   const s = w.seats;
-  if (t >= MAX_SEATS) return enemyHolds(w, t);
+  if (t >= MAX_SEATS) return w.bodies.kind[t] === KIND.ally ? wardsOn(w, t, WARD.ward).length > 0 || aurasOn(w, t).length > 0 : enemyHolds(w, t);
   return t >= 0 && s.active[t] === 1 && (wardsOn(w, t, WARD.ward).length > 0 || s.aura[t] > 0 || (s.weapon[t] > 0 && s.weaponUses[t] > 0) || w.bodies.blessT[t] > 0);
 }
 
@@ -95,7 +95,7 @@ export const dropWard = (w: World, t: number): void => dropWards(w, t);
  * why: code/2026-12-21-arcane-casts
  */
 export function dispel(w: World, t: number, runes: number, src = t): void {
-  if (t < 0 || t >= MAX_SEATS || runes <= 0) return;
+  if (t < 0 || (t >= MAX_SEATS && w.bodies.kind[t] !== KIND.ally) || runes <= 0) return;
   const s = w.seats, b = w.bodies, d = DISPEL.perRune * runes * (opened(w, t) ? OPENING.disrupt : 1);
   // stone armour goes whole or not at all: too few runes take nothing from it
   const fall = wardsOn(w, t).slice(0, Math.floor(d / STRUCT.wardHp)), drops = fall.length > 0, glass = fall.some((k) => s.ward[k] === WARD.ward), held = drops || strippable(w, t), el = heldLead(w, t, fall);
@@ -112,7 +112,8 @@ function heldLead(w: World, t: number, fall: number[]): number {
   const glass = fall.find((k) => s.ward[k] === WARD.ward) ?? (fall.length ? undefined : wardsOn(w, t, WARD.ward)[0]);
   if (glass !== undefined) return lead(s.wardEls, glass * N_EL, N_EL) || EL.shield;
   if (fall.length) return EL.earth;
-  if (s.aura[t] > 0) return lead(s.auraEls, t * N_EL, N_EL) || EL.sigil;
+  const aura = aurasOn(w, t)[0];
+  if (aura !== undefined) return lead(s.auraEls, aura * N_EL, N_EL) || EL.sigil;
   if (s.weapon[t] && s.weaponUses[t] > 0) return s.weapon[t];
   return w.bodies.blessT[t] > 0 ? EL.life : 0;
 }
@@ -124,7 +125,7 @@ function heldLead(w: World, t: number, fall: number[]): number {
  * holding nothing of the kind), which Siphon turns into regen. `spent`: the part of it that already took wards (a dispel's), which the rest don't pay again.
  */
 export function disruptSeat(w: World, t: number, d: number, spent = 0): number {
-  if (t >= MAX_SEATS) return disruptEnemy(w, t, d);
+  if (t >= MAX_SEATS && w.bodies.kind[t] !== KIND.ally) return disruptEnemy(w, t, d);
   if (d <= 0 || t < 0) return 0;
   const s = w.seats, b = w.bodies, strips = strippable(w, t);
   if (opened(w, t)) d *= OPENING.disrupt;

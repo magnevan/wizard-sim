@@ -119,6 +119,7 @@ const CSS = `
 .wchip .x { position: absolute; inset: 2px 4px; border-radius: 8px 8px 20px 20px; background: #7e1a2ad0; color: #fff; font: 700 26px/38px Georgia, serif; text-align: center; opacity: 0; }
 .wchip.buff .face { inset: 0; width: auto; height: auto; border-radius: 50%; background: #1d0f28; box-shadow: 0 0 0 1.5px #1a0d18, 0 2px 5px #000a; filter: none; }
 .wchip.buff .time { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--rim, var(--team, #d08cff)) var(--p, 100%), #3a2a44 var(--p, 100%)); -webkit-mask-image: radial-gradient(circle, transparent 17px, #000 18px); mask-image: radial-gradient(circle, transparent 17px, #000 18px); }
+.wchip .helmet { position: absolute; right: -6px; bottom: -7px; width: 26px; height: 26px; filter: drop-shadow(0 1px 1px #000); }
 .wchip.buff img { top: 9px; }
 .wchip.buff.two img { top: 12px; }
 .wchip.buff img[src*='b-haste'] { filter: brightness(1.5); }

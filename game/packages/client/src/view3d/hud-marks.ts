@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, goesUnder, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, goesUnder, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
 import { healthCol } from '../edge-marks-core';
 import { DEBT, MENDED, healedNow } from './sunk-ring';
 import { optOn } from '../dev-options';
@@ -50,7 +50,7 @@ const barred = (w: World, i: number): boolean => {
   if (sleeperOf(w, i) >= 0 && !wellFree(w)) return false; // nor before anyone has Life to heal them with
   if (w.bodies.arch[i] === ARCH.drum && drumStopped(w)) return false; // a wreck has no health to show
   if (goesUnder(w, i)) return false; // it would hang in the air where they stood
-  if (i < MAX_SEATS && w.seats.lifeHp[i] > 0) return true; // a Life ward's extra shows for as long as it is worn
+  if (lifeHpOf(w, i) > 0) return true; // a Life ward's extra shows for as long as it is worn
   return b.hp[i] < b.maxHp[i] || b.chill[i] > 0.02 || (b.burn[i] > 0 && b.burnPool[i] > 0);
 };
 
@@ -173,7 +173,7 @@ export class HudMarks {
       const p = f.placed ? v.toHud(f.hx, f.hy, bodyHeight(w, f.who) * growthOf(w, f.who)) : v.toHud(f.x, f.y, 2);
       if (Number.isNaN(p.x)) continue;
       // clear of the bars, which stand higher over an arc or in a Life ward's rim
-      const lift = f.placed ? archLift(w, f.who) + (f.who < MAX_SEATS ? (w.seats.lifeHp[f.who] > 0 && f.who !== this.own ? 4 : 0) + this.over(f.who) : 0) : 0;
+      const lift = f.placed ? archLift(w, f.who) + (lifeHpOf(w, f.who) > 0 && f.who !== this.own ? 4 : 0) + (f.who < MAX_SEATS ? this.over(f.who) : 0) : 0;
       const q = Math.max(0, e) / POP_LIFE, px2 = p.x + (rand(f.seed, 1) - 0.5) * 8, py2 = p.y - 14 - lift - easeOut(Math.min(1, q * 1.6)) * 8;
       if (q > 0.7 && X.bay(Math.round(px2), Math.round(py2 + e * 60)) < (q - 0.7) / 0.3) continue;
       const str = f.text ? f.text : (f.heal ? '+' : '') + f.n;

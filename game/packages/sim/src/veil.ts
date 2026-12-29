@@ -6,27 +6,27 @@
  * field between it and the enemy. Per enemy there is only a memory: who it last saw (`seenT`) and where (`seenX/Y`).
  * why: code/2026-12-21-water-states
  */
-import { auraReach, auraRunes, aurasOn } from './auras';
+import { auraReach, auraRunes, aurasOn, wearsAura } from './auras';
 import { STATUS, STRUCT } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { rayHitsSeg } from './walls';
 import { WALL } from './compile';
-import { KIND, MAX_SEATS, MAX_WALLS, MAX_ZONES, ZONE, type World } from './world';
+import { KIND, MAX_WALLS, MAX_ZONES, ZONE, wearers, type World } from './world';
 import { workAdd } from './work';
 
-/** Does seat t wear the Steam veil (an aura of Water and Fire runes)? */
+/** Does body t wear the Steam veil (an aura of Water and Fire runes)? */
 export const steamVeil = (w: World, t: number): boolean => veilLeft(w, t) > 0;
 
-/** Ticks left of the longest Steam veil seat t wears; 0 for none. A veil is one cast: Mist and Fire from two are not steam. */
+/** Ticks left of the longest Steam veil body t wears; 0 for none. A veil is one cast: Mist and Fire from two are not steam. */
 export function veilLeft(w: World, t: number): number {
   let left = 0;
-  if (t < 0 || t >= MAX_SEATS || w.seats.aura[t] <= 0) return left; // asked for every enemy and wizard: most wear none
+  if (!wearsAura(w, t)) return left; // asked for every enemy and wizard: most wear none
   for (const k of aurasOn(w, t)) if (w.seats.aura[k] > left && auraRunes(w, k, EL.water) && auraRunes(w, k, EL.fire)) left = w.seats.aura[k];
   return left;
 }
 
-/** How far the cloud of seat t's Steam veil reaches (u): it scalds that far, but an enemy has to come within the one-rune reach to see its wearer. */
+/** How far the cloud of body t's Steam veil reaches (u): it scalds that far, but an enemy has to come within the one-rune reach to see its wearer. */
 export function veilReach(w: World, t: number): number {
   let r = 0;
   for (const k of aurasOn(w, t)) if (auraRunes(w, k, EL.water) && auraRunes(w, k, EL.fire)) r = Math.max(r, auraReach(w, k));
@@ -39,7 +39,7 @@ const steamField = (w: World, k: number): boolean =>
 
 /** Is there any steam to hide in: a cloud, a worn Steam veil or a Steam-coated field? A view asks once a frame, before it asks about each enemy. */
 export function steamAbout(w: World): boolean {
-  for (let s = 0; s < MAX_SEATS; s++) if (steamVeil(w, s)) return true;
+  for (const s of wearers(w)) if (steamVeil(w, s)) return true;
   for (let k = 0; k < MAX_ZONES; k++) if (w.zones.type[k] === ZONE.steam) return true;
   for (let k = 0; k < MAX_WALLS; k++) if (steamField(w, k)) return true;
   return false;

@@ -24,7 +24,7 @@ import { socketHeight, turretZap } from './turret';
  * never moves once fired (a pure function of its seed and ends); only its brightness fades. Records are kept per tick and cut back on a rewind.
  */
 import * as THREE from 'three';
-import { auraReach, aurasOn, auraRunes, EL, EV, MAX_SEATS, specOf, STRUCT, type World } from '@wizard-sim/sim';
+import { auraReach, aurasOn, auraRunes, EL, EV, MAX_SEATS, specOf, STRUCT, wearersAbout, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
@@ -780,9 +780,8 @@ export class LightningFx {
       }
     }
     // Stagger the local channels and leave the brightest flash for the actual hit.
-    if (!this.auraStandin()) for (let i = 0; i < MAX_SEATS; i++) {
+    if (!this.auraStandin()) for (const i of wearersAbout(w)) {
       const s = w.seats;
-      if (!s.active[i] || !w.bodies.kind[i] || !s.aura[i]) continue;
       const shock = aurasOn(w, i).find((k) => auraRunes(w, k, EL.lightning)); // a second one beats with it: the arcs that hit are drawn apart
       if (shock === undefined) continue;
       const [x, z] = bodyAt(i), y = g(x, z), strength = auraStrength(w, i), wide = auraReach(w, shock) / STRUCT.auraRadius, arcs = Math.round(5 * wide);

@@ -21,7 +21,7 @@ import { auraHolder, aurasOn } from './auras';
 import { HEX, hitGlass } from './enemy-magic';
 import { lifeUpkeep, wardLife, wardsOn, wearerOf } from './wards';
 import { wears } from './worn';
-import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, alive, freeDevice, normalHp, type Bodies, trialSword, type World } from './world';
+import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, alive, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialSword, type World } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
 export const TERRAIN_HIT = MAX_WALLS;
@@ -359,7 +359,7 @@ export function stoneCasts(w: World, seat: number): number[] {
 }
 
 /** Whose Binding holds the stone armour at index k (wards.ts): its caster's, or the wearer's own when nobody cast it. */
-export const wardHolder = (w: World, k: number): number => (w.seats.wardBy[k] >= 0 ? w.seats.wardBy[k] : wearerOf(k));
+export const wardHolder = (w: World, k: number): number => (w.seats.wardBy[k] >= 0 ? w.seats.wardBy[k] : wearerOf(w, k));
 
 /** How many Bindings a seat holds right now: devices, auras, motes, conjured weapons, rock and ice walls, stone armour and guards (Clockwork's turrets hold none). */
 export function heldBindings(w: World, seat: number): number {
@@ -371,7 +371,7 @@ export function heldBindings(w: World, seat: number): number {
   if (s.motes[seat] > 0) n++;
   if ((s.weapon[seat] || s.wand[seat]) && !trialSword(w, seat)) n++;
   // an aura and stone armour are held by whoever cast them, on themselves or on an ally
-  for (let j = 0; j < MAX_SEATS; j++) {
+  for (const j of wearers(w)) {
     for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) n++;
     for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) n++;
   }
@@ -381,14 +381,15 @@ export function heldBindings(w: World, seat: number): number {
 }
 
 /**
- * Brings seat i's max health in line with its wards, and with what its mode adds (Mode.extraLife): wardLife of its normal max a Life rune while it stands up. What is added
+ * Brings body i's max health in line with its wards, and with what its mode adds (Mode.extraLife): wardLife of its normal max a Life rune while it stands up. What is added
  * starts empty (casting the ward heals a little, structures.ts putWard), and only health above the new max is lost when it goes. why: design/2026-12-23-life-ward-raises-max-health
  */
 export function settleWardLife(w: World, i: number): void {
-  const b = w.bodies, s = w.seats, normal = normalHp(w, i);
-  const extra = s.active[i] && !b.downed[i] ? normal * (STRUCT.wardLife * wardLife(w, i) + (w.mode.extraLife?.(w, i) ?? 0)) : 0;
-  if (Math.abs(extra - s.lifeHp[i]) < 1e-6) return;
-  b.maxHp[i] = normal + extra; s.lifeHp[i] = extra;
+  const b = w.bodies, s = w.seats, normal = normalHp(w, i), at = wearPlace(w, i), seat = i < MAX_SEATS;
+  if (at < 0) return;
+  const extra = (seat ? s.active[i] : b.kind[i]) && !b.downed[i] ? normal * (STRUCT.wardLife * wardLife(w, i) + (seat ? w.mode.extraLife?.(w, i) ?? 0 : 0)) : 0;
+  if (Math.abs(extra - s.lifeHp[at]) < 1e-6) return;
+  b.maxHp[i] = normal + extra; s.lifeHp[at] = extra;
   b.hp[i] = Math.min(b.hp[i], b.maxHp[i]);
 }
 

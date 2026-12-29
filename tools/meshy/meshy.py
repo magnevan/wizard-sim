@@ -6,7 +6,7 @@ requests to api.meshy.ai. Elsewhere, set MESHY_API_KEY.
 
   meshy.py balance
   meshy.py image <picture.png> <out-dir> --of "<what it is>" [--smart [--polycount N] [--pose t-pose|a-pose]]
-  meshy.py rig <image-task-id> <out-dir> [--quadruped] [--height M]
+  meshy.py rig <image-task-id | model.glb> <out-dir> [--quadruped] [--height M]
   meshy.py animate <rig-task-id> <out-dir> <action-id>[,<action-id>...]
   meshy.py motion <rig-task-id> <out-dir> <seconds> <prompt>
   meshy.py actions [quadruped|biped]
@@ -180,11 +180,14 @@ def main(a):
         body["image_url"] = data_uri(pic)
         finish("image-to-3d", call("POST", "/v2/image-to-3d", body), outdir, given)
     elif cmd == "rig":
-        body = {"input_task_id": a[1]}
+        local = a[1].endswith(".glb")    # a thinned model from this machine: Meshy won't rig above 300,000 faces
+        body = {} if local else {"input_task_id": a[1]}
         if "--quadruped" in a: body["animation_type"] = "quadruped"
         else: body["skeleton_template"] = "meshyrig"
         if opt(a, "--height"): body["height_meters"] = float(opt(a, "--height"))
-        finish("rigging", call("POST", "/v2/rigging", body), a[2], body)
+        given = dict(body, model=a[1]) if local else body
+        if local: body = dict(body, model_url="data:model/gltf-binary;base64," + base64.b64encode(open(a[1], "rb").read()).decode())
+        finish("rigging", call("POST", "/v2/rigging", body), a[2], given)
     elif cmd == "animate":
         ids = [int(x) for x in a[3].split(",")]
         body = {"rig_task_id": a[1]}

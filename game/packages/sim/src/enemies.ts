@@ -36,7 +36,7 @@ import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBloc
 import { wardsOn } from './wards';
 import { cutSpot, huntPace, keepApart, leadOf, lungeOf, runOf, taken } from './hunt';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
-import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
+import { atBarrier, clearWay, cutOff, enemyWall, steer, wayNear } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
@@ -155,7 +155,7 @@ function orderSpot(w: World, i: number, g: number): [number, number] {
 function setAi(w: World, i: number, state: number): void { const b = w.bodies; b.ai[i] = state; b.aiT[i] = 0; if (ARCHETYPES[b.arch[i]].charge) b.grabHp[i] = 0; }
 
 /** Plain damage from an enemy to a body, plus knockback. Stone armour's coat bites back. */
-function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn?: readonly [number, number]): void {
+export function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn?: readonly [number, number]): void {
   const b = w.bodies, s = w.seats;
   if (possessed(w, t) || hopSafe(w, t) || w.mode.unhurt?.(w, t)) return; // a blow at a fixture (possess.ts), or at a wizard mid-hop: nothing lands
   let d = dmg;
@@ -239,7 +239,7 @@ export function tickEnemies(w: World): void {
 
     // its group's order (director.ts): keep busy at a spot, or flee to one
     if (order === ORDER.busy) { holdWall(w, i, a, orderSpot(w, i, g), w.dir.face[g]); continue; }
-    if (order === ORDER.flee) { standAt(w, i, a, orderSpot(w, i, g)); continue; }
+    if (order === ORDER.flee) { standAt(w, i, a, wayNear(w, i, ...orderSpot(w, i, g))); continue; }
     const drum = drumFor(i);
     if (drum >= 0) { const { at, face } = drumPlace(w, drum, i); holdWall(w, i, a, at, face); continue; }
     // the mode may have it hold a spot instead (the battery's lanes: harmless, they batter a wall)

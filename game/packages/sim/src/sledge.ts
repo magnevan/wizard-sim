@@ -81,6 +81,8 @@ export const SLEDGE = {
   half: 0.5,
   /** u before the gate that a wizard steps out for it to begin; u from the slope's middle that is away, and s of that, and with everybody down, for the round to start over; s after it is won until the room does. */
   begins: 7, leaves: 48, away: 6, down: 2.5, won: 16,
+  /** It begins for whoever is on the slope: u from its middle line to either side, and u past the wagon at its top. u from the wagon that somebody of his can be, and the fewest shields in a line. */
+  field: 26, sees: 18, least: 3,
 } as const;
 export const SLEDGE_PHASE = { waits: 0, lines: 1, wagon: 2, foot: 3, won: 4 } as const;
 /** What the sledge does. `wreck`: it has fallen to pieces. */
@@ -96,19 +98,29 @@ export interface SledgeSite {
   /** Holes in the ice. */ readonly holes: readonly Spot[];
   /** Where his people come from: two at the top, two at the sides. */ readonly ways: readonly Spot[];
   /** Inside the fort, and half the width of its gate. */ readonly behind: Spot; readonly gateHalf: number;
+  /** On a land (war.ts), where the party comes and goes: the gate stands open until the fight begins, a round they left waits for them, the party gets up as the road has it, and nothing starts over once it is won. What is left of his army is asked as each lot of it comes. */
+  readonly army?: (w: World) => Army;
 }
+/** What of the warlord's army comes, against a room's: shields in a wave and archers, more or fewer; throwers of fire pots among the archers; bolt carts; goblins in a lot from the sides, more or fewer, and × the s between two lots; × the goblins with buckets; and soldiers who stand with the party. */
+export interface Army { readonly line: number; readonly archers: number; readonly pots: number; readonly carts: number; readonly lot: number; readonly rest: number; readonly buckets: number; readonly friends: number }
+const ROOM_ARMY: Army = { line: 0, archers: 0, pots: 0, carts: 0, lot: 0, rest: 1, buckets: 1, friends: 0 };
+const armyOf = (w: World, site: SledgeSite): Army => site.army?.(w) ?? ROOM_ARMY;
 const MAX_LINE = 12, MAX_HAUL = 4;
 const S = {
   phase: 0, t: 1, does: 2, dt: 3, party: 4, lord: 5, reader: 6, gate: 7, wave: 8, waveT: 9, lineN: 10, marching: 11, beat: 12, hit: 13, brutesT: 14, bucketsT: 15, sidesT: 16, away: 17, down: 18,
   act: 19, actT: 20, daze: 21, line: 22, lineAt: 23, gateN: 24, won: 25, rammed: 26,
   struck: 27,
-  open: 28, broken: 32, brittle: 36, member: 40, brute: 40 + MAX_LINE, piece: 40 + MAX_LINE + MAX_HAUL, said: 40 + MAX_LINE + MAX_HAUL + N_PIECES, size: 40 + MAX_LINE + MAX_HAUL + N_PIECES + 24,
+  open: 28, broken: 32, brittle: 36, member: 40, brute: 40 + MAX_LINE, piece: 40 + MAX_LINE + MAX_HAUL, said: 40 + MAX_LINE + MAX_HAUL + N_PIECES,
+  /** The gate stands open; the round the party left; and nobody is near, so nobody is laid out. */
+  ajar: 64 + MAX_LINE + MAX_HAUL + N_PIECES, left: 65 + MAX_LINE + MAX_HAUL + N_PIECES, asleep: 66 + MAX_LINE + MAX_HAUL + N_PIECES, /** The tarn where they drill is frozen (tarn.ts). */ tarn: 67 + MAX_LINE + MAX_HAUL + N_PIECES, size: 68 + MAX_LINE + MAX_HAUL + N_PIECES,
 } as const;
 /** acc: per piece and for his coat, this tick's melting, breaking and Water, and Cold. */
 const A = { x: 0, y: 1, v: 2, hp: 3, max: 4, ice: 5, lineY: 9, face: 10, wx: 11, wy: 12, cold: 13, acc: 17, size: 17 + (N_PIECES + 1) * 4 } as const;
 /** What he does: nothing, reaches out or draws back for a swing, rests after it. */
 const ACT = { none: 0, winds: 1, rests: 2 } as const;
 export interface Sledge { state: Int32Array; at: Float64Array }
+export const tarnFrozen = (w: World): boolean => !!w.sledge!.state[S.tarn];
+export const setTarnFrozen = (w: World, on: boolean): void => { w.sledge!.state[S.tarn] = +on; };
 export const newSledge = (): Sledge => ({ state: new Int32Array(S.size), at: new Float64Array(A.size) });
 
 /** Who says what, and when: `who` 0 the reader, 1 the warlord. */
@@ -134,7 +146,7 @@ export interface WarNow {
   /** West, east, front, and the ice he wears on foot. */ ice: readonly IceNow[];
   lord: number; reader: number; hp: number; /** Blows the gate still stands. */ gate: number;
   /** He draws back: 0 to 1, or 0; and just after it, 1 to 2. */ swing: number; face: number; /** s he has stood dazed, or -1. */ dazed: number; /** s into his blow, the draw back included, or -1. */ blow: number;
-  /** Those at the ropes. */ haulers: readonly number[]; /** Shields still in step. */ marching: number; shakes: boolean;
+  /** Those at the ropes. */ haulers: readonly number[]; /** Shields still in step. */ marching: number; shakes: boolean; /** The gate stands open. */ ajar: boolean;
 }
 export function warNow(w: World): WarNow | null {
   const q = w.sledge;
@@ -147,7 +159,7 @@ export function warNow(w: World): WarNow | null {
     swing: act === ACT.winds ? st[S.actT] / T(winds) : act === ACT.rests && st[S.struck] && st[S.actT] < 15 ? 1 + st[S.actT] / 15 : 0, face: at[A.face], dazed: st[S.daze] ? SLEDGE.swing.daze - st[S.daze] / 60 : -1,
     blow: act === ACT.none || !st[S.struck] ? -1 : st[S.actT] / 60 + (act === ACT.rests ? winds : 0),
     haulers: Array.from({ length: MAX_HAUL }, (_, k) => st[S.brute + k] - 1).filter((i) => i >= 0 && atRope(w, i)), marching: st[S.marching] ? members(w).length : 0,
-    shakes: st[S.phase] === SLEDGE_PHASE.wagon && st[S.does] === SLEDGE_DOES.top && st[S.dt] > T(SLEDGE.waits - SLEDGE.shakes),
+    ajar: !!st[S.ajar], shakes: st[S.phase] === SLEDGE_PHASE.wagon && st[S.does] === SLEDGE_DOES.top && st[S.dt] > T(SLEDGE.waits - SLEDGE.shakes),
   };
 }
 export const sledgeOn = (w: World): boolean => !!w.sledge && w.sledge.state[S.phase] !== SLEDGE_PHASE.waits && w.sledge.state[S.phase] !== SLEDGE_PHASE.won;
@@ -276,7 +288,7 @@ function carry(w: World): void {
     let i = st[S.piece + n] - 1;
     if (!up) { clear(w, i, ARCH.iceWall); st[S.piece + n] = 0; continue; }
     const x = at[A.x] + PIECES[n][0] * (SLEDGE.wide - 0.35), y = at[A.y] + (k === SIDE.front ? SLEDGE.long - 0.35 : PIECES[n][1]);
-    if (i < 0) { i = spawnEnemy(w, ARCH.iceWall, x, y); st[S.piece + n] = i + 1; if (i < 0) continue; }
+    if (i < 0) { i = calls(w, ARCH.iceWall, x, y); st[S.piece + n] = i + 1; if (i < 0) continue; }
     b.x[i] = x; b.y[i] = y; b.hp[i] = b.maxHp[i]; b.burn[i] = b.burnPool[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.wet[i] = b.chill[i] = 0;
   }
   if (!on) return;
@@ -303,6 +315,7 @@ function nearest(w: World, x: number, y: number): [number, number] {
 }
 /** Where the goblins with buckets pour: at the wall that has the least ice, and in the last round on him. */
 const job = (w: World, site: SledgeSite): BucketJob => ({
+  mine: ours,
   wells: site.holes,
   to: (_w, i) => {
     const { state: st, at } = w.sledge!, b = w.bodies;
@@ -329,6 +342,7 @@ export function sledgeRest(w: World, site: SledgeSite, i: number): Rest | undefi
   const st = w.sledge?.state, b = w.bodies;
   if (!st || st[S.phase] === SLEDGE_PHASE.waits) return undefined;
   if (st[S.phase] === SLEDGE_PHASE.won) {
+    if (!ours(w, i)) return undefined;
     // home, the way they came
     if (isLord(w, i)) return [b.x[i], b.y[i]];
     let to = site.ways[0], d = Infinity;
@@ -336,7 +350,7 @@ export function sledgeRest(w: World, site: SledgeSite, i: number): Rest | undefi
     return [to.x, to.y, 0.8];
   }
   if (isLord(w, i)) return aboard(w) || st[S.act] !== ACT.none || st[S.daze] ? [b.x[i], b.y[i]] : undefined;
-  if (isBucketer(w, i)) return bucketRest(w, i, job(w, site));
+  if (isBucketer(w, i) && ours(w, i)) return bucketRest(w, i, job(w, site));
   if (st[S.marching]) for (let k = 0; k < MAX_LINE; k++) if (st[S.member + k] === i + 1) { const [x, y] = linePlace(w, site, k, st[S.lineN]); return b.y[i] < y - 0.8 || Math.abs(b.x[i] - x) > 0.5 ? [x, y + 0.45, 1] : [x, y + 0.45, 0.85]; }
   const k = isBrute(w, i);
   if (k < 0 || !aboard(w)) return undefined;
@@ -347,9 +361,16 @@ export function sledgeRest(w: World, site: SledgeSite, i: number): Rest | undefi
 
 // ---- the fight ----
 
+/** Whoever belongs to this fight on a land, where others are about too: he has no stop (w.trip.stop), and this for his place there. */
+const WAR_TAG = 97;
+const tagged = (w: World, i: number): number => { if (i >= 0 && w.trip) w.trip.place[i] = WAR_TAG; return i; };
+const calls = (...a: Parameters<typeof spawnEnemy>): number => tagged(a[0], spawnEnemy(...a));
+const joins = (...a: Parameters<typeof spawnAlly>): number => tagged(a[0], spawnAlly(...a));
+/** Is enemy or friend i of this fight? */
+const ours = (w: World, i: number): boolean => !w.trip || (!w.trip.stop[i] && w.trip.place[i] === WAR_TAG);
 function wipe(w: World): void {
   const st = w.sledge!.state, b = w.bodies;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) b.kind[i] = KIND.none;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if ((b.kind[i] === KIND.enemy || isFriend(w, i)) && ours(w, i)) b.kind[i] = KIND.none;
   clear(w, st[S.reader] - 1, ARCH.reader);
 }
 const goTo = (w: World, phase: number): void => { const st = w.sledge!.state; st[S.phase] = phase; st[S.t] = 0; };
@@ -366,34 +387,51 @@ function recount(w: World): void {
 }
 /** Everything as phase `p` begins with. */
 export function setSledge(w: World, site: SledgeSite, p: number): void {
-  const { state: st, at } = w.sledge!;
-  wipe(w);
+  const { state: st, at } = w.sledge!, left = st[S.left];
+  if (at[A.x] || at[A.y]) wipe(w);
   st.fill(0); at.fill(0);
+  if (site.army) { st[S.ajar] = p === SLEDGE_PHASE.waits ? 1 : 0; st[S.left] = p === SLEDGE_PHASE.waits ? left : 0; }
   st[S.party] = partyNow(w); st[S.gate] = SLEDGE.gate;
   at[A.x] = site.top.x; at[A.y] = site.top.y; at[A.face] = 0.25;
   at[A.max] = SLEDGE.hp * by(SLEDGE.party, w); at[A.hp] = at[A.max] * (p === SLEDGE_PHASE.foot ? SLEDGE.half : 1);
   for (let k = 0; k < SIDES; k++) at[A.ice + k] = p === SLEDGE_PHASE.wagon ? 1 : SLEDGE.ice;
-  st[S.lord] = spawnEnemy(w, ARCH.warlord, at[A.x], at[A.y], { hp: at[A.max], face: 0.25 }) + 1;
-  st[S.reader] = spawnAlly(w, ARCH.reader, at[A.x], at[A.y] - 3, { face: 0.25 }) + 1;
+  st[S.lord] = calls(w, ARCH.warlord, at[A.x], at[A.y], { hp: at[A.max], face: 0.25 }) + 1;
+  st[S.reader] = joins(w, ARCH.reader, at[A.x], at[A.y] - 3, { face: 0.25 }) + 1;
   goTo(w, p);
-  if (p === SLEDGE_PHASE.waits) momentAgain(w, LETTERS);
+  if (p === SLEDGE_PHASE.waits) momentAgain(w, LETTERS); else friends(w, site);
   if (p === SLEDGE_PHASE.foot) falls(w, site);
   carry(w); tickGate(w, site);
 }
+/** Nobody is near: nobody of his is laid out, and a round that was on waits for whoever comes back. */
+export function sledgeSleeps(w: World, site: SledgeSite): void {
+  const { state: st } = w.sledge!, p = st[S.phase];
+  if (st[S.asleep]) return;
+  if (p !== SLEDGE_PHASE.won) { setSledge(w, site, SLEDGE_PHASE.waits); if (p !== SLEDGE_PHASE.waits) st[S.left] = p; }
+  wipe(w);
+  st[S.lord] = st[S.reader] = 0; st.fill(0, S.member, S.said); st[S.ajar] = st[S.asleep] = 1;
+}
+/** Everybody was down: the round begins again. */
+export function sledgeAgain(w: World, site: SledgeSite): void { const p = w.sledge!.state[S.phase]; if (p !== SLEDGE_PHASE.waits && p !== SLEDGE_PHASE.won) setSledge(w, site, p); }
 /** Everything stops for the reader, if it can; if not he says it all the same. */
 function reads(w: World, name: MomentName, line: number): void {
   let from = -1;
   for (let s = 0; s < MAX_SEATS; s++) if (from < 0 && stands(w, s)) from = s;
   if (from < 0 || !momentNow(w, name, w.sledge!.state[S.reader] - 1, from)) say(w, line, true);
 }
-const enemies = (w: World, arch: number): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === arch && w.bodies.hp[i] > 0) n++; return n; };
+/** A soldier who stands with the party here (Army.friends). */
+const isFriend = (w: World, i: number): boolean => !!w.trip && !w.trip.stop[i] && w.bodies.kind[i] === KIND.ally && w.bodies.arch[i] === ARCH.soldier;
+/** Where he keeps to while nobody comes at him. */
+export const friendPost = (w: World, site: SledgeSite, i: number): [number, number] | undefined => (w.sledge && isFriend(w, i) && ours(w, i) ? [site.gate.x + (i % 2 ? 9 : -9), site.gate.y - 1] : undefined);
+const friends = (w: World, site: SledgeSite): void => { for (let k = 0, m = armyOf(w, site).friends; k < m; k++) joins(w, ARCH.soldier, site.gate.x + (k % 2 ? 9 : -9) + (k >> 1) * 1.6, site.gate.y - 1, { face: 0.75 }); };
+const enemies = (w: World, arch: number): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === arch && w.bodies.hp[i] > 0 && ours(w, i)) n++; return n; };
 
 function wave(w: World, site: SledgeSite): void {
-  const { state: st, at } = w.sledge!, n = by(SLEDGE.line, w);
+  const { state: st, at } = w.sledge!, a = armyOf(w, site), n = Math.max(SLEDGE.least, by(SLEDGE.line, w) + a.line);
   st[S.wave]++; st[S.waveT] = 0; st[S.marching] = 1; st[S.lineN] = n; st[S.beat] = 0;
   at[A.lineY] = site.top.y + SLEDGE.long + 3.5;
-  for (let k = 0; k < MAX_LINE; k++) { st[S.member + k] = 0; if (k < n) { const [x, y] = linePlace(w, site, k, n); st[S.member + k] = spawnEnemy(w, ARCH.shieldbearer, x + (x < at[A.x] ? -4 : 4), y - 9, { face: 0.25, hpMult: SLEDGE.frail, dmg: SLEDGE.tame }) + 1; } }
-  for (let k = 0, m = by(SLEDGE.archers, w); k < m; k++) { const p = site.ways[k % 2]; spawnEnemy(w, ARCH.caster, p.x + (k >> 1) * 1.4, p.y - 1, { face: 0.25 }); }
+  for (let k = 0; k < MAX_LINE; k++) { st[S.member + k] = 0; if (k < n) { const [x, y] = linePlace(w, site, k, n); st[S.member + k] = calls(w, ARCH.shieldbearer, x + (x < at[A.x] ? -4 : 4), y - 9, { face: 0.25, hpMult: SLEDGE.frail, dmg: SLEDGE.tame }) + 1; } }
+  if (st[S.wave] === 1) for (let k = 0; k < a.carts; k++) { const p = site.ways[2 + (k % 2)]; calls(w, ARCH.boltcart, p.x, p.y - 6, { face: 0.25 }); }
+  for (let k = 0, m = Math.max(0, by(SLEDGE.archers, w) + a.archers) + a.pots; k < m; k++) { const p = site.ways[k % 2]; calls(w, k < a.pots ? ARCH.firepot : ARCH.caster, p.x + (k >> 1) * 1.4, p.y - 1, { face: 0.25 }); }
 }
 /** The line: on in step, until it has lost too many or somebody is in among them. */
 function marches(w: World, site: SledgeSite): void {
@@ -420,7 +458,7 @@ function lines(w: World, site: SledgeSite): void {
   if (st[S.t] === 1) { reads(w, 'letterLines', SAYS.lines); wave(w, site); }
   st[S.waveT]++;
   marches(w, site);
-  const left = enemies(w, ARCH.shieldbearer) + enemies(w, ARCH.caster) + enemies(w, ARCH.swarmer);
+  const left = enemies(w, ARCH.shieldbearer) + enemies(w, ARCH.caster) + enemies(w, ARCH.firepot) + enemies(w, ARCH.swarmer);
   if (st[S.wave] < by(SLEDGE.waves, w)) { if (left <= 1 || st[S.waveT] > T(SLEDGE.next)) wave(w, site); return; }
   if (left) return;
   recount(w); goTo(w, SLEDGE_PHASE.wagon); does(w, SLEDGE_DOES.top); st[S.gate] = SLEDGE.gate; st[S.rammed] = 0;
@@ -438,11 +476,11 @@ function rammed(w: World, site: SledgeSite): void {
   if (st[S.gate]) return;
   tickGate(w, site);
   // (never more of them than the last round has: those who stand back would drown in them)
-  for (let k = 0, m = Math.min(SLEDGE.through + by(SLEDGE.lot, w) - 2, by(SLEDGE.most, w) - enemies(w, ARCH.swarmer)); k < m; k++) spawnEnemy(w, ARCH.swarmer, site.behind.x + ((k % 4) - 1.5) * 1.3, site.behind.y + (k >> 2), { face: 0.75 });
+  for (let k = 0, m = Math.min(SLEDGE.through + by(SLEDGE.lot, w) - 2, by(SLEDGE.most, w) - enemies(w, ARCH.swarmer)); k < m; k++) calls(w, ARCH.swarmer, site.behind.x + ((k % 4) - 1.5) * 1.3, site.behind.y + (k >> 2), { face: 0.75 });
 }
 /** The gate is a wall of the place's own until it breaks. */
 function tickGate(w: World, site: SledgeSite): void {
-  const wl = w.walls, y = site.gate.y + SLEDGE.long + SLEDGE.ram, x1 = site.gate.x - site.gateHalf, x2 = site.gate.x + site.gateHalf, up = w.sledge!.state[S.gate] > 0;
+  const wl = w.walls, y = site.gate.y + SLEDGE.long + SLEDGE.ram, x1 = site.gate.x - site.gateHalf, x2 = site.gate.x + site.gateHalf, up = w.sledge!.state[S.gate] > 0 && !w.sledge!.state[S.ajar];
   let have = -1, free = -1;
   for (let k = MAX_WALLS - 1; k >= 0; k--) { if (wl.type[k] === WALL.rock && wl.owner[k] === TERRAIN && wl.x1[k] === x1 && wl.y1[k] === y) have = k; else if (free < 0 && !wl.type[k] && !(wl.charge[k] > 0)) free = k; }
   if (up === have >= 0) return;
@@ -450,6 +488,13 @@ function tickGate(w: World, site: SledgeSite): void {
   if (free < 0) return;
   wl.type[free] = WALL.rock; wl.owner[free] = TERRAIN; wl.born[free] = w.clock[0]; wl.hp[free] = wl.maxHp[free] = 1; wl.x1[free] = x1; wl.x2[free] = x2; wl.y1[free] = wl.y2[free] = y;
   wl.els.fill(0, free * N_EL, (free + 1) * N_EL);
+}
+
+/** On a land the gate shuts behind whoever went out first. The soldiers let the others out after them: whoever comes up to it from the yard is through. */
+function letOut(w: World, site: SledgeSite): void {
+  const b = w.bodies, y = site.gate.y + SLEDGE.long + SLEDGE.ram;
+  if (!site.army || !w.sledge!.state[S.gate] || w.sledge!.state[S.ajar]) return;
+  for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && b.y[s] > y && b.y[s] < y + b.r[s] + 1.2 && Math.abs(b.x[s] - site.gate.x) < site.gateHalf) b.y[s] = y - b.r[s] - 0.4;
 }
 
 /** Down the slope: over whoever is in the way, through walls that somebody raised, and into the gate. */
@@ -474,7 +519,7 @@ function slides(w: World, site: SledgeSite): void {
     if (Math.abs(dx) > SLEDGE.wide + b.r[i] || dy < 0 || dy > SLEDGE.long + SLEDGE.ram + b.r[i]) continue;
     const s = dx >= 0 ? 1 : -1, k = Math.min(1, at[A.v] / SLEDGE.rams);
     if (i < MAX_SEATS) { st[S.hit] |= 1 << i; strike(w, st[S.lord] - 1, i, SLEDGE.hurts * k, SLEDGE.throws, s * 0.93, 0.37); }
-    else { if (b.kx[i] * s < 3) { b.hp[i] -= SLEDGE.hurts * SLEDGE.own * k; b.lastHit[i] = w.clock[0]; b.lastDX[i] = s; b.lastDY[i] = 0.3; b.lastEl[i] = EL.earth; } addKnock(w, i, s, 0.3, 6); }
+    else { if (b.kx[i] * s < 3 && b.kind[i] === KIND.enemy) { b.hp[i] -= SLEDGE.hurts * SLEDGE.own * k; b.lastHit[i] = w.clock[0]; b.lastDX[i] = s; b.lastDY[i] = 0.3; b.lastEl[i] = EL.earth; } addKnock(w, i, s, 0.3, 6); }
   }
   at[A.y] += Math.max(0, step);
   if (at[A.y] < site.gate.y - 1e-6) return;
@@ -485,7 +530,7 @@ function slides(w: World, site: SledgeSite): void {
 /** New brutes for the ropes, from the top. */
 function fetchBrutes(w: World, site: SledgeSite): void {
   const st = w.sledge!.state;
-  for (let k = 0; k < by(SLEDGE.brutes, w); k++) if (!st[S.brute + k]) { const p = site.ways[k % 2]; st[S.brute + k] = spawnEnemy(w, ARCH.brute, p.x, p.y + (k >> 1) * 2, { face: 0.25, hpMult: 0.7 }) + 1; }
+  for (let k = 0; k < by(SLEDGE.brutes, w); k++) if (!st[S.brute + k]) { const p = site.ways[k % 2]; st[S.brute + k] = calls(w, ARCH.brute, p.x, p.y + (k >> 1) * 2, { face: 0.25, hpMult: 0.7 }) + 1; }
 }
 function fetchBuckets(w: World, site: SledgeSite, most: number): void {
   const st = w.sledge!.state;
@@ -493,7 +538,7 @@ function fetchBuckets(w: World, site: SledgeSite, most: number): void {
   if (++st[S.bucketsT] < T(SLEDGE.bucketAfter) && st[S.t] > 60) return;
   st[S.bucketsT] = 0;
   const p = site.holes[(st[S.t] >> 4) % site.holes.length], way = site.ways[p.x < site.top.x ? 0 : 1];
-  spawnEnemy(w, ARCH.bucketer, way.x, way.y, { face: 0.25 });
+  calls(w, ARCH.bucketer, way.x, way.y, { face: 0.25 });
 }
 
 function wagon(w: World, site: SledgeSite): void {
@@ -513,7 +558,7 @@ function wagon(w: World, site: SledgeSite): void {
     if (up && st[S.does] === SLEDGE_DOES.stuck && st[S.dt] > T(2.5)) { does(w, SLEDGE_DOES.hauled); say(w, SAYS.pull); }
     if (st[S.does] === SLEDGE_DOES.hauled) { at[A.v] = -up * 60; at[A.y] = Math.max(site.top.y, at[A.y] - up); if (at[A.y] <= site.top.y) { at[A.v] = 0; does(w, SLEDGE_DOES.top); } }
   }
-  fetchBuckets(w, site, by(SLEDGE.buckets, w));
+  fetchBuckets(w, site, Math.ceil(by(SLEDGE.buckets, w) * armyOf(w, site).buckets));
   reachesOut(w);
   const i = st[S.lord] - 1;
   if (i >= 0) at[A.hp] = Math.max(at[A.max] * SLEDGE.half, Math.min(at[A.hp], b.hp[i]));
@@ -561,12 +606,13 @@ function foot(w: World, site: SledgeSite): void {
   const { state: st, at } = w.sledge!, b = w.bodies, i = st[S.lord] - 1, g = SLEDGE.swing;
   if (st[S.t] === 1) reads(w, 'letterNot', SAYS.not);
   st[S.dt]++;
-  if (++st[S.sidesT] >= T(SLEDGE.sides) || st[S.t] === T(2)) {
+  const a = armyOf(w, site);
+  if (++st[S.sidesT] >= T(SLEDGE.sides * a.rest) || st[S.t] === T(2)) {
     st[S.sidesT] = 0;
-    const n = Math.min(by(SLEDGE.lot, w), by(SLEDGE.most, w) - enemies(w, ARCH.swarmer));
-    for (let k = 0; k < n; k++) { const p = site.ways[2 + (k % 2)] ?? site.ways[k % 2]; spawnEnemy(w, ARCH.swarmer, p.x, p.y + (k >> 1) * 1.3, { face: 0.25 }); }
+    const n = Math.min(Math.max(1, by(SLEDGE.lot, w) + a.lot), by(SLEDGE.most, w) - enemies(w, ARCH.swarmer));
+    for (let k = 0; k < n; k++) { const p = site.ways[2 + (k % 2)] ?? site.ways[k % 2]; calls(w, ARCH.swarmer, p.x, p.y + (k >> 1) * 1.3, { face: 0.25 }); }
   }
-  fetchBuckets(w, site, Math.ceil(by(SLEDGE.buckets, w) / 3));
+  fetchBuckets(w, site, Math.ceil((by(SLEDGE.buckets, w) * a.buckets) / 3));
   if (i < 0) return;
   at[A.hp] = Math.max(0, Math.min(at[A.hp], b.hp[i] - 1));
   if (at[A.hp] <= 0) { won(w); return; }
@@ -595,7 +641,7 @@ function won(w: World): void {
   goTo(w, SLEDGE_PHASE.won); st[S.act] = ACT.none; st[S.daze] = 0; st[S.open + SIDE.coat] = 1; at[A.ice + SIDE.coat] = 0;
   b.hp[i] = b.maxHp[i]; b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = 0; b.kx[i] = b.ky[i] = 0;
   if (r >= 0) { const s = b.x[i] > at[A.x] ? -1 : 1; b.x[r] = b.x[i] + s * 2.4; b.y[r] = b.y[i] + 0.4; b.face[r] = s > 0 ? 0.5 : 0; }
-  for (let q = MAX_SEATS; q < MAX_BODIES; q++) if (b.kind[q] === KIND.enemy) b.burn[q] = 0;
+  for (let q = MAX_SEATS; q < MAX_BODIES; q++) if (b.kind[q] === KIND.enemy && ours(w, q)) b.burn[q] = 0;
   raise(w); forgetFalls(w);
   reads(w, 'letterHome', SAYS.home);
 }
@@ -617,6 +663,7 @@ function makesRoom(w: World): void {
 /** Once a tick. True on the tick the room should begin again. */
 export function tickSledge(w: World, site: SledgeSite): boolean {
   const { state: st, at } = w.sledge!, b = w.bodies;
+  if (st[S.asleep]) { if (st[S.phase] === SLEDGE_PHASE.won) st[S.asleep] = 0; else setSledge(w, site, SLEDGE_PHASE.waits); }
   st[S.t]++;
   tickIce(w); makesRoom(w); tickGate(w, site);
   if (st[S.phase] !== SLEDGE_PHASE.won) tickBuckets(w, job(w, site));
@@ -626,19 +673,27 @@ export function tickSledge(w: World, site: SledgeSite): boolean {
   for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && (!played || here(w, s))) {
     up = true;
     if (len(b.x[s] - site.top.x, b.y[s] - (site.top.y + site.gate.y) / 2) < SLEDGE.leaves) near = true;
-    if (near && b.y[s] < site.gate.y - SLEDGE.begins) out = true;
+    if (near && b.y[s] < site.gate.y - SLEDGE.begins && b.y[s] > site.top.y - SLEDGE.sees && Math.abs(b.x[s] - site.top.x) < SLEDGE.field) out = true;
   }
-  if (st[S.phase] === SLEDGE_PHASE.waits) { carry(w); if (out) { recount(w); goTo(w, SLEDGE_PHASE.lines); } return false; }
+  if (st[S.phase] === SLEDGE_PHASE.waits) {
+    carry(w);
+    if (!out) return false;
+    if (st[S.left] > SLEDGE_PHASE.lines) setSledge(w, site, st[S.left]); else { recount(w); goTo(w, SLEDGE_PHASE.lines); st[S.ajar] = st[S.left] = 0; friends(w, site); }
+    return false;
+  }
   if (st[S.phase] === SLEDGE_PHASE.won) {
     if (st[S.t] === T(5)) say(w, SAYS.pot);
-    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && !isLord(w, i) && (st[S.t] > T(12) || site.ways.some((p) => len(p.x - b.x[i], p.y - b.y[i]) < 1.6))) b.kind[i] = KIND.none;
-    return st[S.t] > T(SLEDGE.won);
+    if (site.army) st[S.ajar] = 1;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && ours(w, i) && !isLord(w, i) && (st[S.t] > T(12) || site.ways.some((p) => len(p.x - b.x[i], p.y - b.y[i]) < 1.6))) b.kind[i] = KIND.none;
+    return !site.army && st[S.t] > T(SLEDGE.won);
   }
   st[S.away] = near || !up ? 0 : st[S.away] + 1; st[S.down] = allDown(w) || (!up && !rises) ? st[S.down] + 1 : 0;
-  if (st[S.down] > T(SLEDGE.down) || st[S.away] > T(SLEDGE.away)) {
+  if (site.army && st[S.away] > T(SLEDGE.away)) { const p = st[S.phase]; setSledge(w, site, SLEDGE_PHASE.waits); st[S.left] = p; return false; }
+  if (!site.army && (st[S.down] > T(SLEDGE.down) || st[S.away] > T(SLEDGE.away))) {
     raise(w); forgetFalls(w); setSledge(w, site, st[S.phase]);
     return false;
   }
+  letOut(w, site);
   if (st[S.phase] === SLEDGE_PHASE.lines) { lines(w, site); fetchBuckets(w, site, 1); } else if (st[S.phase] === SLEDGE_PHASE.wagon) wagon(w, site); else foot(w, site);
   const i = st[S.lord] - 1;
   if (i >= 0 && st[S.phase] !== SLEDGE_PHASE.won) { b.maxHp[i] = at[A.max]; b.hp[i] = Math.max(1, at[A.hp]) + (aboard(w) ? 0 : 1); if (aboard(w)) b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = 0; }

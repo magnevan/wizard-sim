@@ -153,6 +153,8 @@ export interface Mode {
   readonly hunts?: boolean;
   /** Its low water can be walked into and frozen over (wade.ts). */
   readonly wades?: boolean;
+  /** Does a rock break the ice on this cell of its water? (By itself only Fire opens ice.) */
+  brittle?(w: World, cell: number): boolean;
   /** A campaign area: its world has a party (world.ts Party), carried in from the last area and out to the next. */
   readonly campaign?: boolean;
   /**

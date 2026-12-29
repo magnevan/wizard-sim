@@ -8,8 +8,9 @@
  * same correction (Bodies3D.update's nudge), so a body and what follows it stay together.
  */
 import * as THREE from 'three';
+import { folkSay } from '../captions';
 import '../world/dark-lights';
-import { ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, stopLine, gateNow, inBarrow, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkLine, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, gateNow, inBarrow, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -446,7 +447,7 @@ export class View3D implements GameView {
 
   /** Whoever says the line this screen shows, as the fader takes a wizard; undefined while they are far off the view. */
   private speaker(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): { x: number; y: number; z: number; h: number } | undefined {
-    const folk = this.localSeat >= 0 ? folkLine(w, [this.localSeat]) ?? stopLine(w, [this.localSeat]) : undefined;
+    const folk = this.localSeat >= 0 ? folkSay(w, [this.localSeat]) : undefined;
     if (folk) return folk.body >= 0 ? this.inView(this.drawnAt(w, folk.body, alpha), ground) : undefined;
     const by = w.talk && this.localSeat >= 0 ? captionNow(w, [this.localSeat])?.by : undefined;
     if (!by) return undefined;

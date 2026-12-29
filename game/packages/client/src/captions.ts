@@ -4,8 +4,11 @@
  * far-off sound told in words has nobody to stand over, so it is a line at the top; a place's name stands there large, with no box. Their look follows the painted HUD
  * (hud-style.ts). They take no input.
  */
-import { MAX_SEATS, captionNow, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, stopLine, wellDry, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, captionNow, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, stopLine, wardedLine, wellDry, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
 import { placeSpeech, type Rect, type Side } from './speech-place';
+
+/** What somebody out there says to these seats: he who calls the dead before the people round him, and those before goblins at their packing. */
+export const folkSay = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? folkLine(w, seats) ?? stopLine(w, seats);
 
 const CSS = `
 .speech { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; user-select: none; opacity: 0; transition: opacity .15s;
@@ -92,7 +95,7 @@ export class Captions {
     seats.length = 0;
     if (seat >= 0) seats.push(seat); else for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) seats.push(i);
     // (villagers keep their own lines: sim villagers.ts)
-    const folk = stopLine(w, seats) ?? folkLine(w, seats), line = folk ? undefined : captionNow(w, seats), by = line?.by, fresh = this.say.show(folk ?? (line && words(w, line)));
+    const folk = folkSay(w, seats), line = folk ? undefined : captionNow(w, seats), by = line?.by, fresh = this.say.show(folk ?? (line && words(w, line)));
     if (!by && !folk) return; // an ending line keeps its place as it fades
     const body = folk ? folk.body : speakerBody(w, by!), spot = body >= 0 ? v.at(body) : folk ? folk.at : speakerAt(w, by!, Math.max(0, speakingFor(w, by!)));
     if (!spot) return;

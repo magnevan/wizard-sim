@@ -345,6 +345,8 @@ async function boot(): Promise<void> {
     queueMicrotask(() => switchScenario(next, at, next.kind === 'campaign' ? undefined : partyOf(world))); // a chapter entered from a test room starts fresh
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
+  /** Did the party come here with what it had, from the land before or another spot on this one? */
+  let broughtOn = false;
   const switchScenario = (s: Scenario, checkpoint?: string, party?: PartyState) => {
     if (rolls(s.id)) { const seq = ++switchSeq; void rollLand(s.id).then((l) => { if (seq === switchSeq) switchScenario(l, checkpoint, party); }); return; }
     // a room's layout is its own chunk: fetched on first visit, then the switch goes ahead at once
@@ -357,7 +359,7 @@ async function boot(): Promise<void> {
       return;
     }
     switchSeq++;
-    leaving = false;
+    leaving = false; broughtOn = !!party;
     mapView?.hide();
     // a recording is of one room: leaving it saves what there is
     const rec = stopRecording();
@@ -376,7 +378,7 @@ async function boot(): Promise<void> {
   };
 
   /** On a road or a land, half a minute in: nothing saves one, so leaving it takes more than a stray key. */
-  const onJourney = (): boolean => !!world.trip && world.clock[0] > 30 * 60;
+  const onJourney = (): boolean => !!world.trip && (broughtOn || world.clock[0] > 30 * 60);
   // The number keys switch scenarios (scenarios.ts, this page's: 1 the practice ground); not online,
   // where one stray key would move everyone and the host uses the menu.
   if (!headless) addEventListener('keydown', (e) => {

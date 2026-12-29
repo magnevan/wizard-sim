@@ -136,6 +136,8 @@ export class EscMenu {
   private dirty = true;
   /** When there was last a rune in the queue (ms), and the row that has been pressed once and would end a journey. */
   private queuedAt = -Infinity;
+  /** Esc has let go of the queue that is there: the next one opens the menu at once. */
+  private cleared = false;
   private asked: string | undefined;
   private lastDraw = 0;
   /** How far the open section is scrolled, in art pixels, and the section it belongs to. */
@@ -195,9 +197,11 @@ export class EscMenu {
     this.host.onToggle(false);
   }
 
+  /** What stands at the right of a row that leads away: `tag`, or that it ends the journey once it was pressed. */
+  private asks(pick: string, tag = ''): { tag: string; tagCol: string } { return this.asked === pick ? { tag: SURE, tagCol: COL.bad } : { tag, tagCol: COL.dim }; }
   /** Off to another scenario; where that throws a journey away, the first press only says so on the row. */
-  private leave(pick: string, go: () => void): void {
-    if (goesAhead(this.host.losing(), pick, this.asked)) { go(); this.hide(); return; }
+  private leave(pick: string, go: () => void, shut = true): void {
+    if (goesAhead(this.host.losing(), pick, this.asked)) { this.asked = undefined; go(); if (shut) this.hide(); return; }
     this.asked = pick; this.dirty = true;
   }
 
@@ -205,7 +209,7 @@ export class EscMenu {
 
   /** Every frame: gamepads, and a redraw when something changed (and a few times a second for the lobby). */
   frame(now: number): void {
-    if (this.host.queued()) this.queuedAt = performance.now();
+    if (!this.host.queued()) this.cleared = false; else if (!this.cleared) this.queuedAt = performance.now();
     for (let i = 0; i < 4; i++) {
       const cur = this.readPads(i);
       if (!cur) { this.pads[i] = null; continue; }
@@ -234,7 +238,7 @@ export class EscMenu {
     if (e.code === 'Escape') {
       if (e.repeat) { if (this.open) stop(); return; }
       const a = escAction(this.open, this.host.queued(), performance.now() - this.queuedAt);
-      if (a === 'clear') return; // the game's own Esc (input.ts): refund the queue
+      if (a === 'clear') { this.cleared = true; this.queuedAt = -Infinity; return; } // the game's own Esc (input.ts): refund the queue
       stop();
       if (a === 'open') this.show(); else this.hide();
       return;
@@ -255,7 +259,7 @@ export class EscMenu {
     const sc = menuScenarioKey(e.code, !!it?.field, this.online);
     if (sc && !e.repeat) { this.leave(sc.id, () => this.host.switchScenario(sc)); return; }
     const key = keyToNav(e.code);
-    if (key) this.press(key);
+    if (key && !(e.repeat && key === 'select')) this.press(key); // (held down, it would answer its own question)
   }
 
   private focused(): Item | undefined { return this.nav.focus === 'items' ? this.items[this.nav.item] : undefined; }
@@ -405,12 +409,12 @@ export class EscMenu {
       if (v.waiting.length) say(`${v.waiting.join(', ')} ${v.waiting.length > 1 ? 'are' : 'is'} waiting to come in. ${v.isHost ? 'Pick a scenario (or restart this one) to bring them.' : 'The host brings them in by picking a scenario.'}`, COL.warn);
     };
     const matches = () => {
-      for (const m of v.matches) item({ label: `${m.rejoin ? 'Rejoin' : 'Join'} ${m.name}`, tag: `${m.players}/4 ${m.room}`, tagCol: COL.dim, act: () => net.join(m.match) });
+      for (const m of v.matches) item({ label: `${m.rejoin ? 'Rejoin' : 'Join'} ${m.name}`, ...this.asks(`match/${m.match}`, `${m.players}/4 ${m.room}`), act: () => this.leave(`match/${m.match}`, () => net.join(m.match), false) });
     };
     if (v.state === 'off' && v.kind === 'webrtc') {
       say('Up to four wizards, each in their own browser.');
-      item({ label: 'Open a room', blurb: 'Goes to the lobby, with a link to send your friends.', act: () => location.assign('./?join=new') });
-      item({ label: `Join by code: ${(this.code + '____').slice(0, 4)}`, blurb: 'Type the code, then Enter.', field: true, act: () => { if (this.code.length === 4) location.assign(`./?join=${this.code}`); } });
+      item({ label: 'Open a room', blurb: 'Goes to the lobby, with a link to send your friends.', ...this.asks('room'), act: () => this.leave('room', () => location.assign('./?join=new'), false) });
+      item({ label: `Join by code: ${(this.code + '____').slice(0, 4)}`, blurb: 'Type the code, then Enter.', field: true, ...this.asks('code'), act: () => { if (this.code.length === 4) this.leave('code', () => location.assign(`./?join=${this.code}`), false); } });
     } else if (v.state === 'off') {
       say(v.kind === 'room' ? 'Play with everyone who has this page open.' : 'Play with other tabs on this machine.');
       item({ label: 'Host a match', blurb: 'Others see it in their list and join.', act: () => net.host() });

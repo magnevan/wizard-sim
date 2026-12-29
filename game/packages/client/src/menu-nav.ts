@@ -10,7 +10,8 @@ export type EscAction = 'clear' | 'open' | 'close';
 /**
  * Esc: an open menu closes; runes in the queue are cleared (refunded), as Esc always did; with an
  * empty queue it opens the menu. So a player mid-spell never loses the spell to a menu, and two
- * presses from anywhere reach the menu.
+ * presses from anywhere reach the menu. `sinceQueue`: ms since a cast took the last rune; the press
+ * just after that was meant for the queue too.
  */
 export function escAction(menuOpen: boolean, queued: number, sinceQueue = Infinity): EscAction {
   if (menuOpen) return 'close';

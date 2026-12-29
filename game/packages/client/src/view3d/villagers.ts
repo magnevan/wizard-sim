@@ -3,7 +3,7 @@
  * and out through the doorway, and the door itself standing open. All of it is read from the world, so everybody sees the same.
  */
 import * as THREE from 'three';
-import { ARCH, FOLK, FOLK_DOES, KIND, MAX_SEATS, TOWNSFOLK, VILLAGERS, carterPulls, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, taleEnded, taleStage, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
+import { ARCH, FOLK, HUNTER, markerOf, FOLK_DOES, KIND, MAX_SEATS, TOWNSFOLK, VILLAGERS, carterPulls, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, taleEnded, taleStage, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
 import basketUrl from '../../../../content/generated/meshy/gifts/basket.glb?url';
 import loafUrl from '../../../../content/generated/meshy/gifts/loaf.glb?url';
 import pouchUrl from '../../../../content/generated/meshy/gifts/pouch.glb?url';
@@ -93,8 +93,22 @@ const SHAFTS = [1, 1, -1.35, 0.3] as const;
 
 /** The pose of one of them (bodies.ts fx); null for anybody else. */
 export function villagerBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
-  const f = folkDoes(w, i);
-  if (!f) return null;
+  const up = upTree(w, i), fx = fxOf(w, i, alpha, up > 0);
+  return fx && up ? { ...fx, lift: fx.lift + up } : fx;
+}
+let treeOf: { def: RoomDef; at: ReturnType<typeof markerOf> } | undefined;
+/** u up in his tree that body `i` is (sim hunter-tree.ts), if it is Egil's. */
+export function upTree(w: World, i: number): number {
+  if (!w.trip || w.bodies.arch[i] !== ARCH.bystander) return 0;
+  if (treeOf?.def !== w.def) treeOf = { def: w.def, at: markerOf(w.def, 'egil') };
+  const m = treeOf.at;
+  return m && Math.hypot(w.bodies.x[i] - m.x, w.bodies.y[i] - m.y) < HUNTER.r ? HUNTER.up : 0;
+}
+function fxOf(w: World, i: number, alpha: number, treed: boolean): BodyFx | null {
+  const told = folkDoes(w, i);
+  if (!told) return null;
+  // (up there he can't do much but talk, point and look out for it)
+  const f = !treed || told.does === D.speaks || told.does === D.points ? told : { ...told, does: D.looks };
   const s = (f.t + alpha) / 60, now = (w.clock[0] + alpha) / 60, pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
   if (FOLK.goblins.some((q) => q === f.who)) return { ...pose, ...(f.does !== D.goes && { glance: LOOKS.by * 0.6 * Math.sin((now / LOOKS.s + i) * Math.PI * 2) }) }; // (a goblin has no clips of a villager's: it stands as goblins do)
   if (f.who === MORTEN) return mortenPose(w, f.does, s, now, pose, glance(w, i) * 0.6);

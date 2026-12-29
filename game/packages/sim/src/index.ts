@@ -125,6 +125,7 @@ export * from './stag';
 export { HERD_WALK, walkDue, walking } from './stag-walk';
 export { CARTER, CARTER_PHASE, carterLight, carterNow, carterPhase, carterPulls } from './carter-state';
 export { carterDeer } from './carter';
+export { WOLF_PHASE, WOLVES, holdsFire, isGreyWolf, wolfPhase, wolvesNow, type WolfNow } from './wolves';
 export { DEER, DEER_COUNT, ROAD_DEER, roadDeerNow, type RoadDeerNow } from './road-deer';
 export { LAMPS, antlered, byStones, herdOut, inLamps, shadowless } from './lamps';
 export { MAX_FERNS, MAX_ROOTS, ROOT_IS, YOKE, YOKE_PHASE, YOKE_SAYS, YOKE_TALK, rootFrom, rootSide, rootsCut, yokeLine, yokeNow, yokeOn, yokeOpen, yokeSite, yokeWantsHook, type YokeFern, type YokeNow, type YokeRoot, type YokeSite } from './furrow-yard';

@@ -92,8 +92,13 @@ export function payWards(w: World, bills: Bill[]): void {
   }
 }
 
-/** Have the casters of the general wards that answered enough Concentration left for the whole bill? */
-export const canPay = (w: World, { a, held }: Bill): boolean => a.by.every((by) => by < 0 || w.seats.conc[by] >= (mirrored(w, by) * CASTING.wardGeneral * held) / a.by.length);
+/** Which of the general wards' casters `by` can pay `held` points between them, whole and in equal shares: all of them, else without the poorest, and so on; none if nobody can. */
+export function whoCanPay(w: World, by: readonly number[], held: number): number[] {
+  const share = (q: number, n: number): number => (q < 0 ? 0 : (mirrored(w, q) * CASTING.wardGeneral * held) / n), left = (q: number): number => (q < 0 ? Infinity : w.seats.conc[q]);
+  const all = [...by].sort((p, q) => left(q) - left(p) || p - q);
+  while (all.length && all.some((q) => left(q) < share(q, all.length))) all.pop();
+  return all;
+}
 
 /** Arcane's disruption `d` on seat t's glass wards: those with an Arcane coat answer it, less the strongest coat's share, else all of them do; they split it. One that nobody holds has no Concentration to lose, so it takes no part. */
 export function disruptWards(w: World, t: number, d: number): void {

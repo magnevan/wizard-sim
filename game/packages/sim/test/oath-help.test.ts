@@ -4,6 +4,7 @@ import {
   type PlayerInput, type World,
 } from '../src';
 import { setOath } from '../src/oath-king';
+import { whoCanPay } from '../src/wards';
 
 beforeAll(async () => { await loadRoom('oath'); });
 
@@ -78,6 +79,15 @@ describe('he digs in', () => {
     const w = walking(2); self(w, EL.shield); expect(shove(w)).toBe(true); expect(kneeling(w)).toBe(0);
     const n = oathNow(w)!.shoved; while (oathNow(w)!.shoved === n || oathNow(w)!.shoves) { w.seats.conc[0] = 30; by(w); }
     expect(kneeling(w)).toBe(1); expect(wardsOn(w, her(w)).length).toBe(1); expect(w.seats.conc[0]).toBeGreaterThan(25);
+  });
+});
+
+describe('several wards on Yrsa', () => {
+  it('leave out the caster who has too little for a share', () => {
+    const w = createWorld(1, 3, { room: 'oath', checkpoint: 'king' }), c = w.seats.conc;
+    c[0] = 100; c[1] = 20; c[2] = 30;
+    expect(whoCanPay(w, [0, 1], 50)).toEqual([0]); expect(whoCanPay(w, [0, 1, 2], 50)).toEqual([0, 2, 1]);
+    c[0] = 40; expect(whoCanPay(w, [0, 1, 2], 90)).toEqual([]); expect(whoCanPay(w, [], 50)).toEqual([]);
   });
 });
 

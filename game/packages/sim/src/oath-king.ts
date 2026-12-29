@@ -27,7 +27,7 @@ import { getUp } from './rally';
 import { allDown, forgetFalls, here } from './sink';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { atan2Turns } from './trig';
-import { canPay, payWards, wardsOn } from './wards';
+import { payWards, wardsOn, whoCanPay } from './wards';
 import { EV, KIND, MAX_SEATS, TERRAIN, WARD, type World } from './world';
 
 export const OATH = {
@@ -194,12 +194,12 @@ function fallsOpen(w: World, site: OathSite): void {
 function stand(w: World): number { const st = w.oath!.state; let n = 0; for (let k = 1; k <= st[S.knights]; k++) if (!st[S.kneel + k]) n++; return n; }
 /** Who of them kneels next: the outermost knight, and Yrsa last; -1 if nobody stands. */
 function tires(w: World): number { const st = w.oath!.state; for (let k = st[S.knights]; k >= 0; k--) if (!st[S.kneel + k]) return k; return -1; }
-/** The wards on Yrsa take a shove, so that nobody loses their breath for it: their casters pay between them. False with none on her, or if they can't pay it whole. */
+/** The wards on Yrsa take a shove, so that nobody loses their breath for it: those of their casters who can pay it whole between them do. False if none can. */
 function wardTakes(w: World): boolean {
-  const i = w.oath!.state[S.allies] - 1, by = i < 0 ? [] : wardsOn(w, i, WARD.ward).map((k) => w.seats.wardBy[k]);
-  const bill = { on: i, a: { points: 0, by }, held: OATH.warded + OATH.digs.dearer * w.oath!.state[S.helped], got: 0 };
-  if (!by.length || !canPay(w, bill)) return false;
-  payWards(w, [bill]); w.oath!.state[S.helped]++;
+  const i = w.oath!.state[S.allies] - 1, held = OATH.warded + OATH.digs.dearer * w.oath!.state[S.helped];
+  const by = i < 0 ? [] : whoCanPay(w, wardsOn(w, i, WARD.ward).map((k) => w.seats.wardBy[k]), held);
+  if (!by.length) return false;
+  payWards(w, [{ on: i, a: { points: 0, by }, held, got: 0 }]); w.oath!.state[S.helped]++;
   w.bodies.lastHit[i] = w.clock[0]; // (it flashes, as at a blow)
   return true;
 }

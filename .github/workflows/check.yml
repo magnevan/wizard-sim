@@ -11,7 +11,7 @@ on:
 # The jobs run side by side: what `npm run check` does here is `check` plus the shares of `tests`.
 # The event name in a group keeps a run called by pages.yml (push) apart from a PR's or a manual one.
 jobs:
-  # (each job has its own concurrency, not the workflow: a push that only adds pictures must not stop the run it waits for)
+  # (each job has its own concurrency, not the workflow: a push that only adds pictures must not stop the jobs it waits for)
   same:
     uses: ./.github/workflows/same-code.yml
     concurrency:

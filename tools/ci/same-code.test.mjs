@@ -1,7 +1,7 @@
 // node --test tools/ci/same-code.test.mjs
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { sameTree, verdict } from './same-code.mjs';
+import { checked, sameTree, verdict } from './same-code.mjs';
 
 const chain = (...rows) => new Map(rows.map(([sha, tree, parent]) => [sha, { tree, parent }]));
 
@@ -12,6 +12,14 @@ test('pictures added and taken out again lead back to the code they were pushed 
 });
 
 test('a head that isn\'t in the list has no earlier code', () => assert.deepEqual(sameTree('x', chain()), []));
+
+test('a run that only took another\'s result, or never got past looking, checked nothing', () => {
+  const look = { name: 'same / look', conclusion: 'success' };
+  assert.equal(checked([look, { name: 'check', conclusion: 'skipped' }]), false);
+  assert.equal(checked([{ ...look, conclusion: 'failure' }]), false);
+  assert.equal(checked([look, { name: 'check', conclusion: null }]), true);
+  assert.equal(checked([look, { name: 'check', conclusion: 'failure' }]), true);
+});
 
 test('only a fresh run that finished by itself says anything', () => {
   const now = Date.parse('2026-12-29T12:00:00Z'), run = (status, conclusion, created_at = '2026-12-29T11:00:00Z') => verdict({ status, conclusion, created_at }, now);

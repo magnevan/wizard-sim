@@ -3,7 +3,7 @@
 // tools/pr-pictures/add.mjs pushes two commits that leave the files as they were, which starts every check again. So this
 // looks back from the PR's head for a commit with the same tree whose own run of this workflow counts, waits for that
 // run if it is still going, and writes `same=true` if it passed. If it failed, this fails too, with the link. With no
-// such run it writes `same=false` and the check runs in full, as it does when somebody re-runs this one by hand.
+// such run, or one still going after 40 minutes, it writes `same=false` and the check runs in full, as it does when somebody re-runs this one by hand.
 // why: code/2026-12-29-checks-in-parts
 import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -18,6 +18,9 @@ export function sameTree(head, commits) {
   for (let sha = commits.get(head)?.parent, i = 0; tree && sha && i < BACK; i++, sha = commits.get(sha)?.parent) if (commits.get(sha)?.tree === tree) out.push(sha);
   return out;
 }
+
+/** Whether a run checked anything itself: one that only took another's result has skipped all but the look back. */
+export const checked = (jobs) => jobs.some((j) => !/^same\b/.test(j.name) && j.conclusion !== 'skipped');
 
 /** What an earlier run says about this one: 'passed', 'failed', 'wait' or 'nothing' (cancelled, or too old). */
 export function verdict(run, now = Date.now()) {
@@ -43,7 +46,7 @@ async function main() {
     for (const sha of sameTree(me.head_sha, commits)) {
       const runs = (await api(`actions/workflows/${me.workflow_id}/runs?head_sha=${sha}&event=pull_request&per_page=20`)).workflow_runs;
       let run = runs.find((r) => r.head_branch === me.head_branch && r.id !== me.id);
-      if (!run) continue;
+      if (!run || !checked((await api(`actions/runs/${run.id}/jobs?per_page=100`)).jobs)) continue;
       let v = verdict(run);
       if (v === 'wait') console.log(`the same code is being checked in ${run.html_url}: waiting for it`);
       for (const end = Date.now() + WAIT_MS; v === 'wait' && Date.now() < end;) {
@@ -51,10 +54,11 @@ async function main() {
         run = await api(`actions/runs/${run.id}`);
         v = verdict(run);
       }
+      if (v === 'wait') break;
       if (v === 'passed') return say(true, `the same code passed in ${run.html_url}`);
       if (v === 'failed') { console.log(`::error::the same code failed in ${run.html_url} (re-running this check runs it in full)`); process.exitCode = 1; return; }
     }
-    say(false, 'no earlier run has checked this code: checking in full');
+    say(false, 'no earlier run says how this code does: checking in full');
   } catch (e) { say(false, `couldn't look for an earlier run (${e.message}): checking in full`); }
 }
 

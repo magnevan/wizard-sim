@@ -10,22 +10,14 @@ on:
   workflow_dispatch:
   workflow_call:
 
-jobs:
-  # (each job has its own concurrency, not the workflow: a push that only adds pictures must not stop the run it waits for)
-  same:
-    uses: ./.github/workflows/same-code.yml
-    concurrency:
-      group: net-check-same-${{ github.event_name }}-${{ github.ref }}
-      cancel-in-progress: true
+concurrency:
+  group: net-check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
+jobs:
   net-check:
-    needs: same
-    if: needs.same.outputs.same != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    concurrency:
-      group: net-check-${{ github.event_name }}-${{ github.ref }}
-      cancel-in-progress: true
     defaults:
       run:
         working-directory: game

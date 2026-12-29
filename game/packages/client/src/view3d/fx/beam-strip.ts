@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { DEPTH, HASH, NOISE, RAMPS } from './glsl';
 import { premulMaterial } from './particles';
 import { OFF_GROUND, type HeightAt } from './decal';
+import { lies } from './lean';
 import { FX_U } from './stage';
 
 export interface StripSpec {
@@ -141,7 +142,7 @@ export class GroundStrip {
       idx.push(a, d, b, b, d, e);
     }
     g.setIndex(idx);
-    this.mesh = new THREE.Mesh(g, this.material);
+    this.mesh = lies(new THREE.Mesh(g, this.material));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = spec.order ?? -1;
   }

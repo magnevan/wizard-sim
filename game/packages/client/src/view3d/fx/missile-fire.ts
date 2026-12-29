@@ -24,12 +24,13 @@
 import * as THREE from 'three';
 import { EL } from '@wizard-sim/sim';
 import { AirPaths } from './air-path';
+import { slopeRound } from './lean';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import { HitWaves, carries } from './missile-hit';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { knobUniforms } from './knobs3d';
-import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
+import { add, disposeMesh, leanBall, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { DEPTH, HASH, JET_GAS_RAMP, MARCH, NOISE, RAMPS } from './glsl';
 import { FX_U } from './stage';
@@ -403,8 +404,12 @@ export class Fireball implements MissileLook {
       else if (mode === 1) this.sheetBall(b, true);
       else if (mode === 3) { if (vi < MAX_VOL) this.gasBall(this.vols[vi++], b, td); this.sheetBall(b, false); }
       else this.strandBall(b, td);
-      if (imp >= 0) this.aftermath(b, mode);
-      if (imp >= 0 && K.k.uKRings.v > 0.5) this.ringLines(b);
+      if (imp >= 0) {
+        this.B.lean.set(...slopeRound(this.heightAt, head[0], head[2], Math.max(...b.rg, 1)), head[0], head[2]);
+        this.aftermath(b, mode);
+        if (K.k.uKRings.v > 0.5) this.ringLines(b);
+        this.B.lean.set(0, 0, 0, 0);
+      }
       // warm light riding with the ball, and a flash on the hit
       const Lk = K.k.uKLight.v;
       if (imp < 0) lights?.add(head[0], head[1], head[2], 0xff7a2a, (2 + 3 * n) * Lk, 3 + 0.9 * n);
@@ -451,6 +456,7 @@ export class Fireball implements MissileLook {
     else { const k = smooth(0, 0.07, b.tau); u.uHS.value.set(0.8 + 0.15 * k, 0.8 + 0.9 * k, 1.18 - 0.3 * k); }
     u.uFlown.value = b.fl * b.sp;
     u.uP.value.set(head[0], head[1], head[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(side[0], 0, side[2]);
+    leanBall(u.uLean.value, b, (s) => this.at(r, s), this.heightAt);
     u.uR.value = R; u.uTail.value = Math.max(0.05, b.tail * tailK); u.uImp.value = imp; u.uChg.value = -1; u.uClock.value = td; u.uWash.value = wash;
     u.uSalt.value = (r.seed % 97) * 0.37; u.uSeed.value = r.seed % 997;
     const fy = this.heightAt(head[0], head[2]);
@@ -469,6 +475,7 @@ export class Fireball implements MissileLook {
   private gasCharge(v: GasBall, p: V3, dir: V3, R: number, c: ChargeRec, td: number): void {
     const u = v.u;
     u.uP.value.set(p[0], p[1], p[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(-dir[2], 0, dir[0]);
+    u.uLean.value.set(0, 0, 0, 0);
     u.uR.value = R; u.uTail.value = 0.05; u.uImp.value = -1; u.uChg.value = c.k; u.uClock.value = td; u.uSalt.value = c.seat * 3.1;
     u.uSpl.value = 0; u.uHS.value.set(1, 1, 1);
     const fy = this.heightAt(p[0], p[2]);

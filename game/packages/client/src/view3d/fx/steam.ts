@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { FAN_K } from './glsl';
 import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
+import { OnHill } from './lean';
 import { GeyserWatch } from './geyser';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
@@ -153,6 +154,7 @@ class Slot {
   readonly F = { uFace: { value: 0 }, uHalf: { value: Math.PI } };
   readonly P = { uMode: { value: 0 }, uAge: { value: 0 }, uR: { value: 3 }, uT: { value: S.throw }, uDrag: { value: S.drag }, uLife: { value: S.life }, uC: { value: new THREE.Vector3() }, uSheet: { value: FIRE_TEX.smokeburn }, ...this.F };
   readonly D = { uC: { value: new THREE.Vector2() }, uR: { value: 1 }, uWet: { value: 0 }, ...this.F };
+  readonly hill: OnHill;
   private covered = '';
 
   constructor(seed: number, heightAt: HeightAt) {
@@ -161,6 +163,7 @@ class Slot {
     this.damp = new GroundDecal({ look: DAMP, uniforms: this.D, order: -1, step: 0.2 }, heightAt);
     this.puffs.mesh.name = 'steam.puffs'; this.damp.mesh.name = 'steam.damp';
     this.group.add(this.damp.mesh, this.puffs.mesh);
+    this.hill = new OnHill(this.group);
   }
 
   cover(key: string, x: number, z: number, r: number): void {
@@ -244,6 +247,7 @@ export class SteamFx {
     const T = S.throw * Math.max(0.8, Math.sqrt(R / 3));
     s.P.uMode.value = self ? 1 : 0; s.P.uAge.value = a; s.P.uR.value = R; s.P.uT.value = T; s.P.uLife.value = self ? 1.2 : S.life;
     s.P.uC.value.set(cx, g, cy);
+    s.hill.lay(this.heightAt, cx, cy, R);
     s.puffs.mesh.visible = a < T * 1.1 + S.life + 0.1 && !(!self && this.fluid?.({ rec: r.rec, face: r.face, half: r.half, ring: r.kind === 'ring' }, a));
     // the damp floor behind the front (none under Scald: the steam leaves the caster, not the floor)
     const front = Math.min(1, (1 - Math.exp(-S.drag * a)) / (1 - Math.exp(-S.drag * T)));

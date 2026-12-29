@@ -11,7 +11,7 @@ import { FluidFlame, type Body, type Ground, type JetIn, type Kind } from './flu
 import { nozzle } from './foe-casts';
 import { thinned, type SprayIn, type SprayKind } from './from-sim';
 import { runesOf, type RingRec } from './ring-shape';
-import { hasSlopes } from '../../world/slopes';
+import { rise } from './lean';
 
 /** The most time one drawn frame moves the air (s): a slow device's fire runs late rather than costing more steps. */
 const MOST = 0.05;
@@ -191,7 +191,7 @@ export class FluidCasts {
     const waits = new Set(rehearsal ? [] : worn.sort((p, q) => q.owed - p.owed).slice(TURNS));
     for (const s of lit) {
       const f = s.flame!, g = f.group;
-      if (hasSlopes()) this.lay(f, s); else f.lean.set(0, 0, 0, 0);
+      this.lay(f, s);
       f.plain = s.slot >= MAX_SEATS;
       f.haze = Math.max(s.kind === 'fire' ? 0 : THINNEST, 1 / Math.max(1, thick.filter(([x, z]) => Math.hypot(x - s.x, z - s.z) < NEAR / 2).length)); s.wave = null;
       // (nothing moves while the game stands still)
@@ -205,9 +205,9 @@ export class FluidCasts {
   /** Lays a cast's box along the hillside: as steep as the ground is on the whole from the caster to where the spray ends, or round a wave's middle. */
   private lay(f: FluidFlame, s: Cast): void {
     const h = this.heightAt, a = s.spray?.ang ?? 0, cs = Math.cos(a), sn = Math.sin(a), far = s.spray ? Math.max(2, s.spray.reach) : 4;
-    const on = s.spray ? (h(s.x + cs * far, s.z + sn * far) - h(s.x, s.z)) / far : (h(s.x + far, s.z) - h(s.x - far, s.z)) / (2 * far);
-    const over = (h(s.x - sn * 2, s.z + cs * 2) - h(s.x + sn * 2, s.z - cs * 2)) / 4, k = f.busy ? 0.15 : 1, steep = (v: number): number => (Math.abs(v) > 0.9 ? 0 : v);   // (over a cliff it goes straight on)
-    const gx = steep(on) * cs - steep(over) * sn, gz = steep(on) * sn + steep(over) * cs;
+    const on = s.spray ? rise(h, s.x, s.z, cs, sn, far) : (rise(h, s.x, s.z, 1, 0, far) - rise(h, s.x, s.z, -1, 0, far)) / 2;
+    const side = s.spray ? 2 : far, over = (rise(h, s.x, s.z, -sn, cs, side) - rise(h, s.x, s.z, sn, -cs, side)) / 2, k = f.busy ? 0.15 : 1;
+    const gx = on * cs - over * sn, gz = on * sn + over * cs;
     f.lean.set(f.lean.x + (gx - f.lean.x) * k, f.lean.y + (gz - f.lean.y) * k, s.x, s.z);
   }
 

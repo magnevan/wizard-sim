@@ -33,6 +33,7 @@ import { EL, MAX_SEATS, PHASE, SHAPES, specOf, type SpellSpec, type World } from
 import type { Offsets } from '../corrections';
 import { AimTrail } from './aim-trail';
 import { BeamStrip, GroundStrip } from './beam-strip';
+import { leanAt, leanShaders, leanTo, rise } from './lean';
 import type { HeightAt } from './decal';
 import { ParticleBatch, streamMotion } from './particles';
 import { ARCANE_PAL, BEAM_EL, LINE_HEAD, PART_HEAD as HEAD, beamGirth, v3, type BeamFrame, type BeamParts } from './beam-core';
@@ -352,10 +353,14 @@ export class ArcaneBeam {
     uFl0: { value: v3(ARCANE_PAL.fl[0]) }, uFl1: { value: v3(ARCANE_PAL.fl[1]) }, uFl2: { value: v3(ARCANE_PAL.fl[2]) }, uFl3: { value: v3(ARCANE_PAL.fl[3]) }, uFlG: { value: v3(ARCANE_PAL.fl[4]) },
   };
   private pal = ARCANE_PAL;
+  /** The beam last leant (its start) and when. */
+  private leant = NaN; private leantAt = 0;
+  /** How the whole beam lies along the hillside (lean.ts): the rest of this file works over level ground. */
+  private readonly lean = { value: new THREE.Vector4() };
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();
 
-  constructor(seed: number, heightAt: HeightAt, private turret = false) {
+  constructor(seed: number, private readonly heightAt: HeightAt, private turret = false) {
     this.line = new BeamStrip({ look: LINE, uniforms: this.L, order: 3 });
     this.haze = new BeamStrip({ look: HAZE, uniforms: this.H, soft: 0.4 });
     this.haze.mesh.visible = false;
@@ -367,7 +372,7 @@ export class ArcaneBeam {
     this.shed = new ParticleBatch({ motion: SHED, look: LOOK_SPARK, cap: Math.ceil(shedCap) + 2, order: 4, soft: 0.1, uniforms: { ...this.U, ...this.P, uRate: { value: 1 }, uLife: { value: 1 } } });
     this.shed.u.uSeed.value = seed + 2;
     this.group.add(this.floor.mesh, this.line.mesh, this.sparks.mesh, this.shed.mesh, this.flare.mesh);
-    this.frame = { t: 0, age: 0, n: 1, hit: false, hitOn: 0, on: 0, grow: 0, after: 0, len: 0, a: this.a, b: this.b, groundY: 0, lights: null, U: this.U, L: this.L, el2: -1, n2: 0, share2: 0, mix: 0 };
+    this.frame = { t: 0, age: 0, n: 1, hit: false, hitOn: 0, on: 0, grow: 0, after: 0, len: 0, a: this.a, b: this.b, groundY: 0, lights: null, lift: (x, z) => leanAt(this.lean.value, x, z), U: this.U, L: this.L, el2: -1, n2: 0, share2: 0, mix: 0 };
     this.mixParts = new MixParts(seed + 90);
     this.mixParts.group.visible = false;
     this.group.add(this.mixParts.group);
@@ -380,6 +385,7 @@ export class ArcaneBeam {
       if (parts) { parts.group.name = `arcane.${def.name}`; parts.group.visible = false; this.group.add(parts.group); }
       this.looks.set(Number(el), { line, parts });
     }
+    leanShaders(this.group, this.lean); leanShaders(this.haze.mesh, this.lean);
     this.group.visible = false;
   }
 
@@ -409,6 +415,9 @@ export class ArcaneBeam {
     const cs = Math.cos(now.ang), sn = Math.sin(now.ang), len = Math.max(0, reach - forward) * grow;
     this.a.set(now.x + cs * forward, gy + height, now.z + sn * forward);
     this.b.set(this.a.x + cs * len, this.a.y, this.a.z + sn * len);
+    const up = rise(this.heightAt, now.x, now.z, cs, sn, Math.max(1, reach)), lean = this.lean.value;
+    leanTo(lean, up * cs, up * sn, now.x, now.z, r.t0 === this.leant ? t - this.leantAt : Infinity);
+    this.leant = r.t0; this.leantAt = t;
     // the line
     const W = widthOf(n), S = surgeOf(n);
     this.L.uClock.value = t; this.L.uBody.value = W.body; this.L.uCore.value = W.core; this.L.uHalo.value = W.halo; this.L.uHaloK.value = W.haloK;
@@ -448,8 +457,8 @@ export class ArcaneBeam {
     // light: small, at the staff and where it lands
     if (lights && wide > 0) {
       const flick = 0.85 + 0.15 * Math.sin(t * 31) * Math.sin(t * 11.7);
-      lights.add(this.a.x, this.a.y, this.a.z, this.pal.light[0], (0.9 + 0.25 * n) * wide * flick, 3);
-      if (hitOn > 0) lights.add(this.b.x, this.b.y, this.b.z, this.pal.light[1], (imp ? 2.4 + 0.8 * n : 1.4 + 0.4 * n) * beamGirth(n) * hitOn * flick, (imp ? 4 + 0.4 * n : 3 + 0.2 * n) * beamGirth(n));
+      lights.add(this.a.x, this.a.y + leanAt(lean, this.a.x, this.a.z), this.a.z, this.pal.light[0], (0.9 + 0.25 * n) * wide * flick, 3);
+      if (hitOn > 0) lights.add(this.b.x, this.b.y + leanAt(lean, this.b.x, this.b.z), this.b.z, this.pal.light[1], (imp ? 2.4 + 0.8 * n : 1.4 + 0.4 * n) * beamGirth(n) * hitOn * flick, (imp ? 4 + 0.4 * n : 3 + 0.2 * n) * beamGirth(n));
     }
   }
 

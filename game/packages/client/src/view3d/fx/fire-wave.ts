@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, possessed, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
+import { OnHill } from './lean';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import type { SpellLights } from './lights';
 import { BOX_VERT, DEPTH, HASH, MARCH, NOISE } from './glsl';
@@ -461,6 +462,7 @@ class Slot {
   };
   /** The sheet's uniforms: the wave's (P) and its own. */
   readonly S: Record<string, THREE.IUniform>;
+  private readonly hill: OnHill;
   wave: Wave | null = null;
   private covered = '';
 
@@ -475,6 +477,7 @@ class Slot {
     this.sparks = batch(SPARKS, LOOK_SPARK, SPARK_CAP, 4, {}, false, 0.2);
     this.embers = batch(EMBERS, LOOK_EMBERS, EMBER_CAP, 4, {}, false, 0.2);
     this.group.add(this.ground.mesh, this.smoke.mesh, this.sheet, this.flash.mesh, this.sparks.mesh, this.embers.mesh);
+    this.hill = new OnHill(this.group);
     // ?fxoff= (view3d/fx-off.ts)
     this.ground.mesh.name = 'wave.ground'; this.smoke.mesh.name = 'wave.smoke'; this.sheet.name = 'wave.gas'; this.flash.mesh.name = 'wave.flash'; this.sparks.mesh.name = 'wave.sparks'; this.embers.mesh.name = 'wave.embers';
   }
@@ -487,6 +490,7 @@ class Slot {
     const n = w.wall ? 5 : r.n ?? (w.ring ? runesOf(r.r) : 1), tall = w.wall ? 1 : 1 + 0.25 * (n - 1), deep = w.wall ? 1 : 1 + 0.2 * (n - 1);
     const Tr = FIRE_WAVE.reach * stretchOf(r.r), q = age / Tr;
     const gy = heightAt(r.x, r.y);
+    this.hill.lay(heightAt, r.x, r.y, r.r);
     const gas = w.wall ? FIRE_WAVE.wall : FIRE_WAVE;
     this.S.uSteps.value = Math.min(VOL_MOST, Math.round(VOL_STEPS * tall)); this.S.uWidth.value = gas.width * deep; this.S.uLift.value = gas.lift * tall; this.S.uRoll.value = gas.roll; this.S.uFill.value = gas.fill;
     for (const b of [this.smoke, this.flash, this.sparks, this.embers, this.ground]) b.u.uSeed.value = r.seed;

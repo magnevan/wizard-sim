@@ -132,7 +132,7 @@ vec3 beamPt(vec4 A, float d) { vec2 dir = vec2(cos(A.z), sin(A.z)), g = A.xy + d
 /** The uniforms arcane.ts shares with a look's parts: the particle clock and trail (U) and the line's (L). */
 export interface BeamUniforms { [k: string]: { value: unknown } }
 
-/** What a look's parts get when they are built, once per beam slot. */
+/** What a look's parts get when they are built, once per beam slot. Everything they draw is sheared to the hillside (lean.ts) but the ground strips and decals, so a part works over level ground at `groundY`. */
 export interface BeamPartsCtx {
   /** The particle layers' shared uniforms: uTime (s since the beam started), uEnd, uN, uImp, uLev, uAim (the trail). Spread them into a ParticleBatch's uniforms; streamMotion layers then use PART_HEAD's aimAt / beamPt. */
   U: BeamUniforms;
@@ -154,6 +154,8 @@ export interface BeamFrame {
   /** The line: from the staff (a) to its end (b), len u long; the floor under the caster. */
   len: number; a: THREE.Vector3; b: THREE.Vector3; groundY: number;
   lights: SpellLights | null;
+  /** How far the hillside lifts what is drawn at (x, z), for a light, which no shader shears. */
+  lift(x: number, z: number): number;
   U: BeamUniforms; L: BeamUniforms;
   /** The lesser carried element (BEAM_EL, -1 for none) and its runes: the second extra, which doesn't set the look (beam-mix.ts). */
   el2: number; n2: number;

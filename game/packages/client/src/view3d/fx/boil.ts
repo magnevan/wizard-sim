@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { EV, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
+import { OnHill } from './lean';
 import type { SpellLights } from './lights';
 import { ParticleBatch } from './particles';
 import { SlotPool } from './ring-shape';
@@ -155,6 +156,7 @@ class Slot {
   private readonly film: GroundDecal;
   private readonly standing: ParticleBatch;
   private readonly bits: ParticleBatch;
+  private readonly hill: OnHill;
   private covered = '';
 
   constructor(seed: number) {
@@ -164,12 +166,14 @@ class Slot {
     this.standing.u.uSeed.value = seed; this.bits.u.uSeed.value = seed + 3;
     this.film.mesh.name = 'boil.water'; this.standing.mesh.name = 'boil.rim'; this.bits.mesh.name = 'boil.bits';
     this.group.add(this.film.mesh, this.standing.mesh, this.bits.mesh);
+    this.hill = new OnHill(this.group);
   }
 
   draw(b: Boil, age: number, heightAt: HeightAt): void {
     const key = `${b.tick}:${b.x}:${b.y}`, p = b.r * 1.2 + 0.4;
     this.group.visible = true;
     this.U.uAge.value = age; this.U.uR.value = b.r; this.U.uFrom.value = b.from; this.U.uC.value.set(b.x, heightAt(b.x, b.y), b.y);
+    this.hill.lay(heightAt, b.x, b.y, b.r);
     if (this.covered !== key) { this.covered = key; this.film.heightAt = heightAt; this.film.cover({ x0: b.x - p, z0: b.y - p, x1: b.x + p, z1: b.y + p }); }
   }
 

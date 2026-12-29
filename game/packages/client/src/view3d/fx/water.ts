@@ -21,6 +21,7 @@ import * as THREE from 'three';
 import { FAN_K } from './glsl';
 import { EL, MAX_SEATS, N_EL, ZONE, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
+import { OnHill } from './lean';
 import { GeyserWatch } from './geyser';
 import type { WaveIn } from './fluid-casts';
 import type { SpellLights } from './lights';
@@ -147,6 +148,7 @@ export class Slot {
   readonly S = { uFade: { value: 0 }, uClock: { value: 0 }, ...this.F };
   readonly D = { uC: { value: new THREE.Vector2() }, uR: { value: 1 }, uWet: { value: 0 }, uClock: { value: 0 }, ...WET_LOOK_U, ...this.F };
   readonly P = { uMode: { value: 0 }, uAge: { value: 0 }, uR: { value: 1 }, uN: { value: 3 }, uH: { value: 3 }, uC: { value: new THREE.Vector3() }, ...this.F };
+  readonly hill: OnHill;
   private covered = '';
 
   constructor(seed: number, heightAt: HeightAt) {
@@ -156,6 +158,7 @@ export class Slot {
     this.drops.u.uSeed.value = seed; this.drops.count = N_DROPS;
     this.foam.mesh.name = 'water.foam'; this.wet.mesh.name = 'water.wet'; this.drops.mesh.name = 'water.drops';
     this.group.add(this.foam.mesh, this.wet.mesh, this.drops.mesh);
+    this.hill = new OnHill(this.group);
   }
 
   cover(key: string, x: number, z: number, r: number): void {
@@ -198,6 +201,7 @@ export function drawWaterSplash(s: Slot, p: SplashIn, heightAt: HeightAt, lights
   s.drops.mesh.visible = b >= 0 && b < 1;
   s.P.uMode.value = douse ? 1 : 0; s.P.uAge.value = Math.max(0, b); s.P.uR.value = R; s.P.uN.value = Math.min(5, Math.max(1, R - 1));
   s.P.uC.value.set(p.beadX, heightAt(p.beadX, p.beadY), p.beadY);
+  s.hill.lay(heightAt, p.beadX, p.beadY, R);
   // the wet floor behind the front, drying from its edge
   const wet = b < 0 ? 0 : Math.min(1, front / Math.max(R, 0.1)) * (1 - Math.max(0, Math.min(1, (b - W.wetHold) / W.wetDry)));
   s.cover(p.key, p.coverX ?? p.wetX, p.coverY ?? p.wetY, R);
@@ -313,6 +317,7 @@ export class WaterFx {
       s.F.uFace.value = 0; s.F.uHalf.value = Math.PI;
       s.drops.mesh.visible = true; s.drops.count = Math.ceil(N_DROPS * fade);   // (it thins out as it ends)
       s.P.uMode.value = 2; s.P.uAge.value = t; s.P.uR.value = r; s.P.uH.value = 3.2; s.P.uC.value.set(x, g, y);
+      s.hill.lay(this.heightAt, x, y, r);
     }
     this.rain.hideFrom(n);
   }

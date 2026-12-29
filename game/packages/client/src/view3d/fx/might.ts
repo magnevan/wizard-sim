@@ -140,6 +140,7 @@ export class Might {
       if (!b) return;
       const g = this.heightAt(b.x, b.z);
       (d.u.uC.value as THREE.Vector3).set(b.x, g, b.z);
+      d.hill.lay(this.heightAt, b.x, b.z, b.r);
       d.u.uR.value = b.r; d.u.uT.value = Math.max(0, da); d.u.uTube.value = 0.12 + 0.13 * b.n; d.u.uFace.value = b.face; d.u.uHalf.value = b.half;
       d.u.uSeed.value = b.seed % 997; d.u.uSalt.value = (b.seed % 61) * 1.7; d.u.uClock.value = a;
       const mid = b.half < 3 ? b.r * 0.5 : 0;

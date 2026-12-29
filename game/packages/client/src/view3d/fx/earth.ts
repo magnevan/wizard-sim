@@ -29,6 +29,7 @@ import { EL, MAX_MISSILES, MAX_SEATS, N_EL, PHASE, SHAPES, specOf, splashRadius,
 import { AirPaths } from './air-path';
 import type { HeightAt } from './decal';
 import { DustMesh, paramGrid } from './dust-mesh';
+import { leanTo, rise } from './lean';
 import { EarthGround } from './earth-ground';
 import { missileRunes, rockRadius, rockShare } from './earth-sheets';
 import { EarthImpacts } from './earth-impact';
@@ -279,8 +280,10 @@ export class EarthFx {
     if (!wk.mesh.visible) return;
     const [x, y, z] = this.rockPosition(r, tt), u = wk.u;
     (u.uHead.value as THREE.Vector3).set(x, y, z); (u.uDir.value as THREE.Vector2).set(r.vx / sp, r.vz / sp);
-    // a short trail of dust behind the rock, not a tube back to the staff
-    u.uLen.value = Math.min(sp * tt, 1.6 + 0.5 * r.n); u.uR.value = r.r * (0.9 + 0.08 * r.n); u.uSpeed.value = sp; u.uSince.value = since; u.uLife.value = life;
+    // a short trail of dust behind the rock, not a tube back to the staff, along the slope it flew over
+    const len = u.uLen.value = Math.min(sp * tt, 1.6 + 0.5 * r.n), dx = r.vx / sp, dz = r.vz / sp, down = rise(this.heightAt, x, z, -dx, -dz, len);
+    leanTo(wk.hill.lean.value, -down * dx, -down * dz, x, z);
+    u.uR.value = r.r * (0.9 + 0.08 * r.n); u.uSpeed.value = sp; u.uSince.value = since; u.uLife.value = life;
     u.uSeed.value = r.seed % 997; u.uSalt.value = (r.seed % 53) * 2.3; u.uClock.value = td - r.t0;
   }
 

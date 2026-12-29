@@ -333,7 +333,7 @@ class LightningParts implements BeamParts {
         if (k >= 1) B.dot(q, 0.04, 1.1 * ho);
       }
       B.dot([C[0], gy + BODY.h * 0.55, C[2]], -0.55, 0.3 * ho);
-      if (f.lights && stroke + (t % 0.25 < 0.05 ? 1 : 0) > 0) f.lights.add(E[0], E[1], E[2], 0xc8b8ff, 3 * ho, 4);
+      if (f.lights && stroke + (t % 0.25 < 0.05 ? 1 : 0) > 0) f.lights.add(E[0], E[1] + f.lift(E[0], E[2]), E[2], 0xc8b8ff, 3 * ho, 4);
     }
     B.end();
   }
@@ -357,7 +357,8 @@ class LightningParts implements BeamParts {
       const fp = channel(p, add(p, dir, fl), h, 3 + Math.floor(hash(h + 5) * 2), 0.12 * fl, 1);
       for (let m = 0; m < fp.length - 1; m++) B.seg(fp[m], fp[m + 1], half * 0.5 * (1 - m / fp.length) + 0.006, 0.65 * k);
     }
-    if (k >= 1 && f.lights) f.lights.add((A[0] + pts[pts.length - 1][0]) / 2, A[1], (A[2] + pts[pts.length - 1][2]) / 2, 0x9078ff, 2.5, 4);
+    const mx = (A[0] + pts[pts.length - 1][0]) / 2, mz = (A[2] + pts[pts.length - 1][2]) / 2;
+    if (k >= 1 && f.lights) f.lights.add(mx, A[1] + f.lift(mx, mz), mz, 0x9078ff, 2.5, 4);
   }
 
   /** The sheath: filaments running lengthwise through the sheath (still frames, re-struck), and a fork or two leaving it. */

@@ -571,14 +571,12 @@ class ColdParts implements BeamParts {
   private grown = new Array(N_HIT).fill(-1);
   private lastP = Array.from({ length: N_HIT }, () => new THREE.Vector3()); private lastAx = Array.from({ length: N_HIT }, () => new THREE.Vector3()); private lastS = Array.from({ length: N_HIT }, () => new THREE.Vector3());
   private endAge = Infinity; private hitT0 = -1; private hitEnd = Infinity; private hitSeen = false; private hitN = 0; private lastAge = 0;
-  private heightAt: (x: number, z: number) => number;
   // scratch
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private s = new THREE.Vector3();
   private p = new THREE.Vector3(); private ax = new THREE.Vector3(); private dir = new THREE.Vector3();
   private up = new THREE.Vector3(0, 1, 0); private tmp = new THREE.Vector3();
 
   constructor(ctx: BeamPartsCtx) {
-    this.heightAt = ctx.heightAt;
     const sheet = { uSheet: { value: FIRE_TEX.smokeburn } };
     const batch = (motion: string, look: string, rate: number, life: number, order: number, sd: number, extra: Record<string, { value: unknown }> = {}) => {
       const b = new ParticleBatch({ motion, look, cap: Math.ceil(rate * life) + 2, order, soft: 0.3, uniforms: { ...ctx.U, ...this.CU, uRate: { value: rate }, uLife: { value: life }, ...extra } as Record<string, THREE.IUniform> });
@@ -647,7 +645,7 @@ class ColdParts implements BeamParts {
     this.tmp.set(hash(i, c, 11) * 2 - 1, hash(i, c, 12) * 1.6 - 0.5, hash(i, c, 13) * 2 - 1).normalize();
     const rr = 0.6 + 0.4 * hash(i, c, 14);
     this.p.set(f.b.x + this.tmp.x * 0.4 * rr, f.b.y + this.tmp.y * 0.58 * rr - 0.28, f.b.z + this.tmp.z * 0.4 * rr);
-    this.p.y = Math.max(this.p.y, this.heightAt(this.p.x, this.p.z) + 0.25);
+    this.p.y = Math.max(this.p.y, f.groundY + 0.25);
     this.ax.copy(this.tmp).addScaledVector(this.dir, -0.9).normalize();
     this.s.setScalar((0.2 + 0.12 * hash(i, c, 16)) * sz);
     return true;
@@ -681,7 +679,7 @@ class ColdParts implements BeamParts {
           if (b && b.c === c) {
             const tf = age - tBreak;
             this.p.copy(b.pos).addScaledVector(b.vel, tf); this.p.y -= 4.9 * tf * tf;
-            const fl = this.heightAt(this.p.x, this.p.z) + 0.03;
+            const fl = f.groundY + 0.03;
             let land = 1;
             if (this.p.y <= fl) {
               const tl = Math.sqrt(Math.max(0, (b.pos.y - fl) / 4.9));

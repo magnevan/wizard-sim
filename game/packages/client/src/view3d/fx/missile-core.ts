@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { premulMaterial } from './particles';
 import { type V3 } from './math';
+import type { HeightAt } from './decal';
+import { leanAt, leanShaders, slopeRound } from './lean';
 
 /** smoothstep, in TS: 0 below e0, 1 above e1. */
 export const smooth = (e0: number, e1: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
@@ -19,7 +21,16 @@ export const add = (p: V3, d: V3, s: number): V3 => [p[0] + d[0] * s, p[1] + d[1
 export const volFrame = () => ({
   uP: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) }, uSide: { value: new THREE.Vector3(0, 0, 1) },
   uLo: { value: new THREE.Vector3() }, uHi: { value: new THREE.Vector3() },
+  uLean: { value: new THREE.Vector4() },
 });
+
+/** Leans a ball's volume: its tail lies back along the flight while it flies, and its blast lies as the ground does round where it hit. `at`: the ball's centre s seconds into its flight. */
+export function leanBall(lean: THREE.Vector4, b: { head: V3; dir: V3; sp: number; fl: number; imp: number; tail: number; rg: [number, number, number] }, at: (s: number) => V3, heightAt: HeightAt): void {
+  const { head, dir } = b;
+  if (b.imp >= 0) { lean.set(...slopeRound(heightAt, head[0], head[2], Math.max(...b.rg, 1)), head[0], head[2]); return; }
+  const back = Math.min(b.tail, b.sp * b.fl), up = back > 0.1 ? (head[1] - at(b.fl - back / b.sp)[1]) / back : 0;
+  lean.set(up * dir[0], up * dir[2], head[0], head[2]);
+}
 
 /** The volume's box: a unit cube stretched over uLo..uHi in the ball's frame. vWorld is the box's surface point. */
 export const VOL_VERT = /* glsl */ `
@@ -33,12 +44,13 @@ void main() {
 }`;
 
 /** The volume's mesh: its back faces ray-march `frag` through the box, over everything (no depth test), hidden until drawn. */
-export function volMesh(u: Record<string, THREE.IUniform>, frag: string, name: string, renderOrder = 3): THREE.Mesh {
+export function volMesh(u: Record<string, THREE.IUniform> & { uLean: { value: THREE.Vector4 } }, frag: string, name: string, renderOrder = 3): THREE.Mesh {
   const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: u, vertexShader: VOL_VERT, fragmentShader: frag, side: THREE.BackSide }));
   m.depthTest = false;
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), m);
   mesh.frustumCulled = false; mesh.renderOrder = renderOrder; mesh.visible = false;
   mesh.name = name;
+  leanShaders(mesh, u.uLean);
   return mesh;
 }
 
@@ -71,6 +83,8 @@ export interface SegBatchOpts {
  * end(); a look wraps put() in its own seg() with its own fields.
  */
 export class SegBatch {
+  /** How the pieces put from now on lie on a hillside (level by default): a look that lays a blast out over level ground sets it, and clears it after. */
+  readonly lean = new THREE.Vector4();
   readonly mesh: THREE.Mesh;
   private readonly cap: number;
   private readonly minHalf: number;
@@ -120,7 +134,7 @@ export class SegBatch {
   put(layer: number, p: V3, q: V3, half: number, k: number, w2: number, seed: number, kind: number, age: number, x2: number, x3: number): void {
     const n = this.cnt[layer];
     if (n >= this.cap || k <= 0.003 || half <= this.minHalf) return;
-    this.lay[layer].set([p[0], p[1], p[2], q[0], q[1], q[2], half, k, w2, seed % 1000, kind, age, x2, x3], n * FLOATS);
+    this.lay[layer].set([p[0], p[1] + leanAt(this.lean, p[0], p[2]), p[2], q[0], q[1] + leanAt(this.lean, q[0], q[2]), q[2], half, k, w2, seed % 1000, kind, age, x2, x3], n * FLOATS);
     this.cnt[layer] = n + 1;
   }
 

@@ -688,6 +688,7 @@ export class LifeFx {
       s.A.uFade.value = fade; s.A.uClock.value = a;
       s.air.mesh.visible = fade > 0 && front > 0.2 && !flows;
       if (s.air.mesh.visible) s.air.place(cx, cy, front, (1.0 + 0.12 * Rr) * KR.k.uKHeight.v * (0.6 + 0.4 * fade), 0.35 * (1 - fade), this.heightAt);
+      s.hill.lay(this.heightAt, cx, cy, Rr);
       s.P.uC.value.set(cx, gy, cy); s.P.uFront.value = front; s.P.uFade.value = Math.min(1, fade * 1.3); s.P.uAge.value = a;
       s.P.uN.value = Math.min(5, Math.max(1, Rr - 2)); s.P.uLife.value = L;
       s.ride.mesh.visible = a < L;
@@ -711,6 +712,7 @@ export class LifeFx {
       const s = this.springSlots.at(n++), x = z.x[k], y = z.y[k], r = z.r[k], gy = this.heightAt(x, y);
       const grow = Math.max(0, (t - born / 60) / 0.8), fade = Math.min(1, z.life[k] / 45);
       s.group.visible = true;
+      s.hill.lay(this.heightAt, x, y, r);
       s.P.uC.value.set(x, gy, y); s.P.uR.value = r; s.P.uGrow.value = Math.min(1, grow); s.P.uFade.value = fade; s.P.uTime.value = t;
       s.P.uN.value = Math.min(N_GRASS, Math.round(Math.PI * r * r * 28 * KS.k.uKDensity.v));
       setExtras(s.P, (e) => z.els[k * N_EL + e - 1]);

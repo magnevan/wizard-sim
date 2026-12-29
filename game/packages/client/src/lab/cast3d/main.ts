@@ -49,6 +49,9 @@
  *                            grey, dark or light
  *   &puddle=1,0,1.6           water already standing on the floor: x, y, radius (to boil, freeze or wade in)
  *   &ice=1,0,1.6              the same, frozen
+ *   &hill=0.4,0              the floor on a hillside: how much it rises for each u east (away from the caster, uphill)
+ *                            and south; &hill=crest:1.5:8 a round hilltop that high and that wide (u) between the caster and
+ *                            the goblins, a hollow with a minus. The caster always stands at height 0
  *   &mood=night              the light: day (default), dusk or night (the lab only)
  *   &loop=9                  live: the loop's length (s; default 4), for a long run of inputs (?spell=sigil+fire/weapon;pilot)
  *   &hold=2 | forever        (the Studio) a held cast's button down that long, or never let go (no loop end)
@@ -114,6 +117,16 @@ const wallScaled = new Set<string>();
 /** Each seat's concentration as ?wallhp= last left it: it may fall, never rise, while a field stands. */
 const heldPool = new Map<number, number>();
 const CLIP = q.get('clip') === '1';
+/** ?hill=: the floor's height (u) at a sim point, 0 where the caster stands; level without it. */
+const hillAt: (x: number, y: number) => number = (() => {
+  const src = q.get('hill') ?? '';
+  if (src.startsWith('crest')) {
+    const [, high, wide] = src.split(':').map(Number), at = (x: number, y: number) => high * Math.exp(-(((x + 1) ** 2 + y * y) * 4) / (wide * wide)), own = at(-4, 0);
+    return (x, y) => at(x, y) - own;
+  }
+  const [east, south] = src.split(',').map((v) => Number(v) || 0);
+  return (x, y) => east * (x + 4) + (south || 0) * y;
+})();
 /** ?studio=1: the VFX Studio's panel beside the live cast (studio.ts). */
 const STUDIO = q.get('studio') === '1';
 /**
@@ -238,7 +251,8 @@ const FLAT: Record<string, number> = { grey: 0x7a7a7a, dark: 0x262626, light: 0x
 /** The floors to choose from: the game's grounds, then the flat tones. */
 export const FLOORS = [...['paving', 'cobble', 'plaza', 'road', 'lawn', 'dirt', 'sand', 'rock', 'deck'].filter((n) => TEX_URLS[`../../../../../content/generated/textures/${n}.png`]), ...Object.keys(FLAT)];
 const floorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 });
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorMat);
+const floor = new THREE.Mesh(q.has('hill') ? new THREE.PlaneGeometry(80, 80, 320, 320) : new THREE.PlaneGeometry(80, 80), floorMat);
+if (q.has('hill')) { const p = floor.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, hillAt(p.getX(i), -p.getY(i))); floor.geometry.computeVertexNormals(); }
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
 scene.add(floor);
 const floorTex = new Map<string, Promise<THREE.Texture | null>>();
@@ -284,10 +298,10 @@ const pending: Promise<unknown>[] = [setFloor(q.get('floor') ?? 'paving')];
 // every character model, so no body stands as a placeholder capsule in a frozen frame
 pending.push(...liveSlugs().map((s) => liveModel(s).catch(() => null)));
 
-// the effects: the game's own, on a flat floor whose sim origin is the scene's
+// the effects: the game's own, on a floor whose sim origin is the scene's
 setSceneOrigin({ w: 0, h: 0 });
 await fxTexReady();   // (the effects read their painted textures as they're made)
-const spells = new Spells3D(scene, () => 0);
+const spells = new Spells3D(scene, hillAt);
 for (const f of FAMILIES) spells.standins.standin[f] = ALL_STANDINS;
 spells.arcane.impact = IMPACT;
 pending.push(spells.load());
@@ -496,6 +510,7 @@ function drawHits(run: Run): void {
   const z = w.zones;
   for (let k = 0; k < z.type.length; k++) if (z.type[k]) circle(z.x[k], z.y[k], z.r[k]);
   for (const b of run.bursts) if (w.clock[0] - b.tick <= 30) circle(b.x, b.y, b.r);
+  for (let k = 0; k < pts.length; k += 3) pts[k + 1] += hillAt(pts[k], pts[k + 2]);
   hitPts.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
 }
 
@@ -503,6 +518,7 @@ function drawHits(run: Run): void {
 const cam = new THREE.PerspectiveCamera(FOV, W / H, 0.5, 500);
 const LOOK = (q.get('look') ?? '').split(',').map(Number);
 const look = LOOK.length === 2 && LOOK.every(Number.isFinite) ? new THREE.Vector3(LOOK[0], 0.8, LOOK[1]) : new THREE.Vector3(-0.5, 0.8, 0.3);
+look.y += hillAt(look.x, look.z);
 function place(aspect: number): void {
   cam.aspect = aspect; cam.updateProjectionMatrix();
   const dist = (VIEW_H * Math.sin(PITCH)) / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
@@ -516,7 +532,7 @@ const stats = { glow: 0, tint: 0, solid: 0 };
 
 /** The bodies and the effects as they are now, the bodies' poses eased `settle` times. */
 function pose(run: Run, settle: number): void {
-  for (let k = settle; k > 0; k--) run.bodies.update(spells.statusView(run.w, run.w.clock[0] / 60), 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, 0, y));
+  for (let k = settle; k > 0; k--) run.bodies.update(spells.statusView(run.w, run.w.clock[0] / 60), 0, FROZEN || SHEET || STUDIO ? (run.w.clock[0] * 1000) / 60 : performance.now(), (x, y) => new THREE.Vector3(x, hillAt(x, y), y));
   spells.frame(run.w, run.w.clock[0] / 60, { alpha: 0, localSeat: 0, cam,
     bearersOf: i => run.bodies.bearersOf(i),
     weaponAt: i => run.bodies.weaponAt(i),

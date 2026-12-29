@@ -13,6 +13,7 @@
  */
 import * as THREE from 'three';
 import { DEPTH, HASH, NOISE } from './glsl';
+import { OnHill } from './lean';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -95,6 +96,8 @@ export function paramGrid(nu: number, nv: number): THREE.BufferGeometry {
 export class DustMesh {
   readonly mesh: THREE.Mesh;
   readonly u: Record<string, THREE.IUniform>;
+  /** How it lies on a hillside (level until laid). */
+  readonly hill: OnHill;
 
   constructor(shape: string, geometry: THREE.BufferGeometry, uniforms: Record<string, THREE.IUniform>, o: { dark?: number; freq?: number; body?: number; soft?: number; order?: number; side?: THREE.Side } = {}) {
     const t = dustTones(o.dark ?? 0);
@@ -108,6 +111,7 @@ export class DustMesh {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = o.order ?? 1;
     this.mesh.visible = false;
+    this.hill = new OnHill(this.mesh);
   }
 
   dispose(): void { (this.mesh.material as THREE.Material).dispose(); }

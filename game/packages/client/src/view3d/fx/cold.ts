@@ -34,6 +34,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, type World, specOf } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
+import { OnHill } from './lean';
 import { GeyserWatch } from './geyser';
 import type { SpellLights } from './lights';
 import { NovaRing } from './nova-ring';
@@ -374,6 +375,7 @@ class Slot {
   readonly D = { uM: { value: new THREE.Vector2() }, uC: { value: new THREE.Vector2() }, uRn: { value: 0 }, uRf: { value: 3 }, uMelt: { value: 0 }, uN: { value: 1 }, uFront: { value: 0 }, uFace: this.P.uFace, uHalf: this.P.uHalf };
   readonly B = { uClock: { value: 0 }, uFade: { value: 0 }, uGrow: { value: 0 }, uFace: this.P.uFace, uHalf: this.P.uHalf };
   readonly M = { uMist: { value: 0 }, uClock: { value: 0 }, uFace: this.P.uFace, uHalf: this.P.uHalf };
+  private readonly hill: OnHill;
   rec: RingRec | null = null;
   private covered = '';
 
@@ -387,6 +389,7 @@ class Slot {
     this.flakes = new ParticleBatch({ motion: FLAKES, look: LOOK_FLAKE, cap: FLAKE_CAP, order: 5, soft: 0.05, uniforms: { ...this.P, uFlakes: { value: 0 } } });
     this.flash = new ParticleBatch({ motion: FLASH, look: LOOK_FLASH, cap: 1, order: 6, soft: 0.6, uniforms: this.P });
     this.group.add(this.rime.mesh, this.front.mesh, this.shards.mesh, this.mist.mesh, this.blast.mesh, this.puffs.mesh, this.flakes.mesh, this.flash.mesh);
+    this.hill = new OnHill(this.group);
   }
 
   /** Draw ring `r` at age `age` s; `heightAt` reads the floor (sim x, y). Returns the spell light's strength (0: none). */
@@ -398,6 +401,7 @@ class Slot {
     const Rn = frontR(r.r, q);
     const [cx, cy] = centerAt(r, age);
     const gy = heightAt(r.x, r.y);
+    this.hill.lay(heightAt, r.x, r.y, r.r);
     const seed = r.seed;
     for (const u of [this.front.u, this.shards.u, this.mist.u, this.rime.u, this.blast.u, this.puffs.u, this.flakes.u, this.flash.u]) u.uSeed.value = seed;
     fillPath(this.P.uPath.value, r);

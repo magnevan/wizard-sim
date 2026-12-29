@@ -381,10 +381,10 @@ async function boot(): Promise<void> {
   /** On a road or a land, half a minute in: nothing saves one, so leaving it takes more than a stray key. */
   const onJourney = (): boolean => !!world.trip && (broughtOn || world.clock[0] > 30 * 60);
   // The number keys switch scenarios (scenarios.ts, this page's: 1 the practice ground); not online,
-  // where one stray key would move everyone and the host uses the menu.
+  // where one stray key would move everyone and the host uses the menu, nor on the roads, where they use what you carry (belt.ts).
   if (!headless) addEventListener('keydown', (e) => {
     const s = scenarioForKey(e.code);
-    if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting && !onJourney()) switchScenario(s);
+    if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting && !world.items && !onJourney()) switchScenario(s);
   });
 
   /** Something lies over the game: its keys are that thing's. */
@@ -524,6 +524,7 @@ async function boot(): Promise<void> {
   });
   view.hud.paint.field = view.hud.rest.field = view.hud.wait.field = view.canvas;
   keyboard.hud = view.hud.paint.chipPress;
+  keyboard.number = (n) => view.hud.paint.worn.number(n);
   view.hud.paint.wards.onDrop = (kind, n) => keyboard.clickHud(kind, n);
   view.hud.paint.bindings.onDrop = (p) => keyboard.clickHud(BIND_CLICK, p);
   view.hud.paint.onRebind = () => menu!.rebindRunes();

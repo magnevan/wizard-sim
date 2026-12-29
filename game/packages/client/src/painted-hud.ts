@@ -268,6 +268,7 @@ export class PaintedHud {
   private hover(e: PointerEvent): void {
     const [chip, ring] = e.buttons === 0 ? this.overChips(e) : [-1, -1];
     this.wards.hover(chip); this.bindings.hover(ring);
+    this.worn.hover(e.buttons === 0 && this.shown && !this.blocked?.() && e.target === this.field ? this.worn.thingAt(e.clientX, e.clientY) : 0);
     const on = e.buttons === 0 && this.overKeys(e) && this.quiet();
     if (on !== this.hintOn) { this.hintOn = on; this.hint.classList.toggle('on', on); }
   }

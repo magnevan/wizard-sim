@@ -4,7 +4,7 @@
  *
  * Bindings follow the skeleton and the Atlas: hold LMB to walk toward the cursor; RMB Force (hold to
  * channel or charge); Shift+LMB Place (drag to draw); Space Self; Shift+RMB Weapon (the burst on release, the ring aimed
- * at yourself); X Use; C make camp. A Place drag stays a Place until its button is released, whatever Shift does meanwhile, and pressing the
+ * at yourself); X Use; C make camp; 1 to 5 use what you carry to use once (belt.ts). A Place drag stays a Place until its button is released, whatever Shift does meanwhile, and pressing the
  * other button before letting go changes a Place to a Weapon cast or back;
  * element keys from rune-keys.ts (Q W E R / A S D F G by default, swappable in the menu); Esc clears the queue. With an empty queue Esc
  * opens the menu instead: menu.ts catches that press before it gets here (menu-nav.ts escAction).
@@ -14,7 +14,8 @@
  * the cursor anywhere on your own wizard as drawn is on yourself, and so are a Place (never a wall) and a Self cast.
  * While you only walk or stand, nothing uses the aim but the way you face, and it is just that way (heading), which a friend's page can guess.
  */
-import { aimWord, AIM_UNIT, BTN, CAST_ID, EL, CAMP_PRESS, PHASE, SHAPES, compile, elementId, possessed, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
+import { aimWord, AIM_UNIT, BTN, CAST_ID, EL, CAMP_PRESS, CAMP_SAY, PHASE, POCKET_WORD, SHAPES, compile, elementId, possessed, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
+import { belt, numberKey } from './belt';
 import type { ViewCamera } from './game-view';
 import { liftAtWorld } from './art/heights';
 import { runeKeys } from './rune-keys';
@@ -54,6 +55,8 @@ export class KeyboardMouse {
   private onHud = false;
   /** When the HUD took that press (event time, ms). */
   private hudSince = 0;
+  /** A number key while the pointer is on something you carry: it goes on that key, and nothing is used. */
+  number: ((n: number) => boolean) | null = null;
   /** Clicks on the HUD not sent yet: [WARD_CLICK kind, the other wizard's seat], [BUFF_CLICK, its place on you], [BIND_CLICK, its place among what you hold] or [MERCHANT_CLICK, the ware]; and the camp key, [CAMP_PRESS, -1]. A third number is 32 bits that go in the aim's place (sim night-camp.ts aimWord). */
   private hudClicks: [number, number, number?][] = [];
   private sx = 0;
@@ -81,6 +84,9 @@ export class KeyboardMouse {
       if (e.code === 'Space') this.held |= BTN.self;
       if (e.code === 'KeyX') { this.held |= BTN.use; this.tapUse = true; }
       if (e.code === 'KeyC') this.hudClicks.push([CAMP_PRESS, -1]);
+      // (a number typed into a panel's box, or a browser's own shortcut, uses nothing)
+      const typed = e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && e.target.matches('input, textarea, select')), n = typed ? 0 : numberKey(e.code), thing = belt.at(n);
+      if (n && !this.number?.(n) && thing) this.hudClicks.push([CAMP_PRESS, CAMP_SAY.wear - 1, POCKET_WORD + thing]);
     });
     addEventListener('keyup', (e) => {
       if (BACK_KEYS.includes(e.code)) this.backing = false;

@@ -10,7 +10,7 @@
  */
 import { perkOf } from './art/perks';
 import {
-  ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, OWNS, WEARS, seatHas, WEAR_SLOTS, N_PU, PU, wears, type Cheat, type World, TIRED,
+  ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, OWNS, POCKET, POCKETS, WEARS, WEAR_POCKET, carries, seatHas, WEAR_SLOTS, N_PU, PU, wears, type Cheat, type World, TIRED,
 } from '@wizard-sim/sim';
 import { EL as RAMP } from './art/px';
 import type { ViewCamera } from './game-view';
@@ -281,6 +281,15 @@ export class ToolsPanel extends DebugPanel {
         name.style.color = on.some((s) => wears(w, s, item.id)) ? '#ffd860' : '';
       });
     });
+    const line = h('div', 'tune-line'), name = h('span', '', 'To use once'); name.style.flex = '1';
+    const all = (k: number): boolean => { const on = this.seats(); return on.length > 0 && on.every((s) => carries(this.world, s, k)); };
+    const things = [POCKET.flask, POCKET.salts], buttons = things.map((k) => {
+      const b = h('button', '', POCKETS[k]!.name.replace(/^A /, '')); b.title = POCKETS[k]!.says; b.dataset.cheat = `once-${k}`;
+      b.addEventListener('click', () => { this.cheat({ do: 'wear', who: this.who, arg: WEAR_POCKET * 4 + things.reduce((bits, q) => bits | (all(q) !== (q === k) ? q : 0), 0) }); this.sync(); });
+      return b;
+    });
+    line.append(name, ...buttons); body.appendChild(line);
+    this.syncs.push(() => buttons.forEach((b, n) => { b.disabled = !this.world.items; b.classList.toggle('on', all(things[n])); }));
   }
 
   private placeSection(x: { label: string; fill: (body: HTMLElement) => void }): void {

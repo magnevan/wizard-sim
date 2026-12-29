@@ -4,9 +4,10 @@
  * little longer than the moment, so that there is time to read it. DOM in the painted HUD's frame, laid out for a view of 1920 x 1080.
  * why: design/2026-12-29-items-from-stories
  */
-import { GOT, OWNS, PRIZE, WEAR, WEARS, WEAR_SLOTS, moment, seatHas, wearNo, wears, wornIn, type World } from '@wizard-sim/sim';
+import { GOT, OWNS, POCKETS, PRIZE, WEAR, WEARS, WEAR_SLOTS, moment, seatHas, wearNo, wears, wornIn, type World } from '@wizard-sim/sim';
+import { belt } from './belt';
 import { el as mk, ensureHudStyle, hudUrl } from './hud-style';
-import { ensureItemStyle, itemImg, saysOf } from './items-look';
+import { ensureItemStyle, itemImg, pocketImg, saysOf } from './items-look';
 
 /** Ticks into a new land that it is there to be seen; how many at once mean that a match's own world has come in place of the one this page showed; s into the moment that it shows; s it stays after it, and with no moment at all; and u over their feet that the thing hangs. */
 const SETTLED = 60, JUMP = 300, COMES = 0.7, STAYS = 3.5, ALONE = 7, OVER = 4.1;
@@ -75,16 +76,17 @@ export class GiftCard {
   }
 
   private fill(w: World, seat: number): void {
-    const it = w.items!, k = it.got[GOT.item], item = WEARS[k], prize = it.prize[seat], other = prize === PRIZE.other, all = k === wearNo('ladle');
+    const it = w.items!, k = it.got[GOT.item], item = WEARS[k], prize = it.prize[seat], thing = prize >= PRIZE.flask ? prize - PRIZE.flask + 1 : 0, once = POCKETS[thing], other = prize === PRIZE.other || !!once, all = k === wearNo('ladle');
     const level = prize === PRIZE.perfect || (other && seatHas(w, seat, k) === OWNS.perfect) ? OWNS.perfect : OWNS.plain, shines = prize === PRIZE.perfect;
     const slot = Array.from({ length: WEAR_SLOTS }, (_, n) => wornIn(w, seat, n)).indexOf(k), from = `From ${item.from}`;
     for (const e of [this.card, this.up]) e.classList.toggle('perfect', shines);
     const small = Array.from({ length: WEAR_SLOTS }, (_, n) => { const q = wornIn(w, seat, n), e = mk('div', `wi${n === slot ? ' lit' : ''}${q < 0 ? ' dn' : ''}`); if (q >= 0) { const l = wears(w, seat, WEARS[q].id); if (l > 1) e.classList.add('pf'); e.append(itemImg(q, l)); } return e; });
-    const said = other ? ['You own this already', `So the pack gets ${WEAR.coins} coins`] : all ? ['You don’t need to wear it', 'It works for whoever cooks'] : slot >= 0 ? ['You put it on', 'Change it at camp'] : ['Both your places are taken', 'Change what you wear at camp'];
+    const said = once ? [`You own ${item.name.replace(/^The /, 'the ')} already`, `Press ${belt.keyOf(thing)} to use this, once`] : other ? ['You own this already', `So the pack gets ${WEAR.coins} coins`] : all ? ['You don’t need to wear it', 'It works for whoever cooks'] : slot >= 0 ? ['You put it on', 'Change it at camp'] : ['Both your places are taken', 'Change what you wear at camp'];
+    const look = (): HTMLImageElement => (once ? pocketImg(thing) : itemImg(k, level));
     this.card.replaceChildren(
-      mk('div', 'from', shines ? 'Perfect' : from), mk('div', 'big', mk('div', 'ray'), itemImg(k, level)), mk('div', 'nm', item.name),
-      mk('div', 'do', shines ? item.says[0] : saysOf(k, level)), mk('div', 'plus', `✦ ${item.plus}`),
+      mk('div', 'from', shines ? 'Perfect' : from), mk('div', 'big', mk('div', 'ray'), look()), mk('div', 'nm', once ? once.name : item.name),
+      mk('div', 'do', once ? once.says : shines ? item.says[0] : saysOf(k, level)), mk('div', 'plus', `✦ ${item.plus}`),
       mk('div', 'slots', ...(all || other ? [] : small), mk('div', '', mk('b', '', said[0]), mk('br'), said[1])));
-    this.up.replaceChildren(mk('div', 'ray'), itemImg(k, level));
+    this.up.replaceChildren(mk('div', 'ray'), look());
   }
 }

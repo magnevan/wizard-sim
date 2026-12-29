@@ -9,7 +9,7 @@
  * off his neck and its stones shine. why: design/2026-12-29-the-fight-for-the-yoke, code/2026-12-29-a-root-is-a-rope
  */
 import * as THREE from 'three';
-import { ARCH, MAX_ROOTS, ROOT_IS, T, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_TALK, bellTaken, moment, oxNow, rootFrom, rootSide, rootsCut, yokeNow, yokeOn, yokeSite, type OxNow, type World, type YokeNow, type YokeSite } from '@wizard-sim/sim';
+import { ARCH, MAX_ROOTS, ROOT_IS, T, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_TALK, bellTaken, moment, oxNow, rootFrom, rootSide, rootsCut, yokeNow, yokeOn, yokeSite, workAdd, type OxNow, type World, type YokeNow, type YokeSite } from '@wizard-sim/sim';
 import brokenUrl from '../../../../content/assets/furrow/yoke-broken.glb?url';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { tag } from '../census';
@@ -340,6 +340,7 @@ export class FurrowYardView {
       for (let q = 0; q < 5; q++) { const a = (q / 5) * TAU + f.k; put(f.x + Math.cos(a) * 0.35, f.y + Math.sin(a) * 0.35, 0, 0.95, 1.5 + 0.35 * Math.sin(t * 9 + q), a, stir, tip); }
       if (f.on) for (let q = 0; q < 3; q++) put(f.x, f.y, 0.9 + q * 0.75, 0.8, 0.85, q * 2.2, stir, tip);
     }
+    workAdd('yoke ferns', n);
     this.ferns.count = n; this.ferns.instanceMatrix.needsUpdate = this.ferns.instanceColor!.needsUpdate = true;
   }
 
@@ -382,7 +383,7 @@ export class YardLook {
   /** How far he draws it off the yard's middle, eased. */
   private readonly ox = { x: 0, y: 0 };
   frame(w: World, cx: number, cy: number, dt: number): { x: number; y: number; pull: number } {
-    const q = yokeNow(w), on = !!q && q.phase !== YOKE_PHASE.waits && (q.phase !== YOKE_PHASE.sleeps || q.t < T(STAYS)), mid = on ? yokeSite(w)!.mid : null, near = mid && Math.hypot(cx - mid.x, cy - mid.y) < 30 ? 1 : 0;
+    const q = yokeNow(w), on = !!q && q.phase !== YOKE_PHASE.waits && (q.phase !== YOKE_PHASE.sleeps || q.t < T(STAYS)), mid = q ? yokeSite(w)!.mid : null, near = on && mid && Math.hypot(cx - mid.x, cy - mid.y) < 30 ? 1 : 0;
     this.k += (near - this.k) * (1 - Math.exp(-clamp(dt, 0, 0.1) * 1.4));
     if (!mid || this.k < 1e-3) { if (!mid) this.k = 0; return { x: 0, y: 0, pull: 1 }; }
     const ox = oxNow(w), e = 1 - Math.exp(-clamp(dt, 0, 0.1) * 1.4), tx = ox ? (clamp(ox.chest[0], mid.x - 20, mid.x + 20) - mid.x) * HIS : 0, ty = ox ? (clamp(ox.chest[1], mid.y - 20, mid.y + 20) - mid.y) * HIS : 0;

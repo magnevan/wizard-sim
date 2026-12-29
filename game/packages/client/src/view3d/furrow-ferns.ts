@@ -5,7 +5,7 @@
  * why: design/2026-12-29-lead-the-ox-by-his-bell
  */
 import * as THREE from 'three';
-import { TRAIL_KEPT, furrowLength, furrowMark, type World } from '@wizard-sim/sim';
+import { TRAIL_KEPT, furrowLength, furrowMark, workAdd, type World } from '@wizard-sim/sim';
 import { kitModel } from '../world/kit-render';
 import { hash } from './fx/math';
 
@@ -106,6 +106,7 @@ export class FernsView {
       }
     }
     const g = this.earth.geometry; g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true;
+    workAdd('ox ferns', TRAIL_KEPT + count);
     if (this.ferns) { this.ferns.count = count; this.ferns.instanceMatrix.needsUpdate = true; if (this.ferns.instanceColor) this.ferns.instanceColor.needsUpdate = true; }
   }
 }

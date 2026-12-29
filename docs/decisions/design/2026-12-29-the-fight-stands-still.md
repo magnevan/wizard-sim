@@ -12,6 +12,7 @@ topic: Enemies
 - **You can go on sooner.** Press Space and hold it for half a second (one held since before doesn't count, since Space also blocks); it goes on once everybody at the keys has, and the corner says how many have. Whoever dropped out holds nobody up. A match shows each moment once, so a round fought again after a fall isn't stopped again.
 - **Not while a friend is far off.** If a wizard is more than 34 u away on an errand of their own, the round changes without the pause.
 - **The dead fall first.** The last moment begins about a second after the last of them is beaten, so he looks for them among their bones.
+- **You see what he casts.** As he calls, his shovel splits the ground and it glows green in the cracks, souls stream out of the graves into his lantern, and as he brings it down a wave runs out and every grave it passes flares up; then the dead stand there. With nobody left, a few thin souls rise and go out grey, and the lantern sinks with them before it burns up once more. The user, on the first version, which had none of it: "the moment is good, but its missing some spell sfx to really show what hes doing" (chat, 2026-12-29).
 - **Any big fight can have them**: a line in `MOMENTS` with the move and its length, and one call when the round changes.
 
 The camera stops at about a third of its usual distance, and at half for the last one, where his hat would hide his face and the lantern he searches with tells it. Seen in full HD, the necromancer, his book and the stones hold up there; the grass, whose faults showed at the camp fire, is only at the picture's edge.
@@ -26,4 +27,4 @@ The camera stops at about a third of its usual distance, and at half for the las
 
 **Changes** how he "says so" in [the fight in three rounds](2026-12-28-the-necromancer-in-three-rounds.md).
 
-**Record.** `game/packages/sim/src/moment.ts`, `game/packages/client/src/view3d/moment-view.ts`. Tests: `game/packages/sim/test/moment.test.ts`.
+**Record.** `game/packages/sim/src/moment.ts`, `game/packages/client/src/view3d/moment-view.ts`, `game/packages/client/src/view3d/grave-magic.ts`. Tests: `game/packages/sim/test/moment.test.ts`.

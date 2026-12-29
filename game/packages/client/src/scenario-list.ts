@@ -75,7 +75,7 @@ export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; na
   lengths: [{ id: 'standard', name: 'The standard fight' }, { id: 'long', name: 'The long fight' }],
   furrow: [{ id: 'gate', name: 'The narrow place' }, { id: 'yard', name: 'The log fence and the yard' }, { id: 'yoke', name: 'The yoke: pull him loose' }, { id: 'yoke-2', name: 'The yoke: keep him walking' }, { id: 'yoke-3', name: 'The yoke: hang up the bell' }],
   stag: [{ id: 'wolves', name: 'The wolves' }, { id: 'broken', name: 'The broken stones' }],
-  oath: [{ id: 'king', name: 'The king, two knights' }, { id: 'king-5', name: 'The king, all five knights' }],
+  oath: [{ id: 'king', name: 'The king, two knights' }, { id: 'king-5', name: 'The king, all five knights' }, { id: 'king-2', name: 'His army marches' }, { id: 'king-3', name: 'He tears off his door' }],
   trip: [{ id: 'cutters', name: 'The woodcutters' }, { id: 'camp', name: 'The camp in the woods' }, { id: 'ambush', name: 'The cart on the road' }, { id: 'town', name: 'The shadow town' }, { id: 'village', name: 'The last of the road' }],
   opening: [
     { id: 'courtyard', name: 'The courtyard' }, { id: 'yard', name: 'The drill yard' }, { id: 'infirmary', name: 'The infirmary' },

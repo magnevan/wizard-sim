@@ -48,6 +48,38 @@
    "source": "stagger",
    "duration": 1.4
   },
+  "leap": {
+   "source": "leap",
+   "duration": 1.5
+  },
+  "push": {
+   "source": "push",
+   "duration": 1.1
+  },
+  "hurl": {
+   "source": "hurl",
+   "duration": 1.7
+  },
+  "tears": {
+   "source": "tears",
+   "duration": 5.2
+  },
+  "doorstand": {
+   "source": "doorstand",
+   "duration": 3
+  },
+  "doorrush": {
+   "source": "doorrush",
+   "duration": 1
+  },
+  "hammer": {
+   "source": "hammer",
+   "duration": 1.7
+  },
+  "doorswing": {
+   "source": "doorswing",
+   "duration": 1.4
+  },
   "death": {
    "source": "fall",
    "duration": 2.5
@@ -87,6 +119,41 @@
    "first": 0,
    "hit": 0.85,
    "last": 1.65,
+   "cut": null
+  },
+  {
+   "clip": "leap",
+   "first": 0,
+   "hit": 0.95,
+   "last": 1.5,
+   "cut": null
+  },
+  {
+   "clip": "push",
+   "first": 0,
+   "hit": 0.5,
+   "last": 1.1,
+   "cut": null
+  },
+  {
+   "clip": "hurl",
+   "first": 0,
+   "hit": 0.9,
+   "last": 1.7,
+   "cut": null
+  },
+  {
+   "clip": "hammer",
+   "first": 0,
+   "hit": 0.95,
+   "last": 1.7,
+   "cut": null
+  },
+  {
+   "clip": "doorswing",
+   "first": 0,
+   "hit": 0.8,
+   "last": 1.4,
    "cut": null
   }
  ],

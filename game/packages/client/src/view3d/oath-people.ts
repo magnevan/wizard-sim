@@ -3,10 +3,11 @@
  * the levy move by oathBodyFx too. why: design/2026-12-29-doors-the-dead-carry
  */
 import * as THREE from 'three';
-import { ARCH, DOOR_IS, HANDS, MAX_DOORS, MOVE, OATH, OATH_PHASE, carriesDoor, doorNow, hornNow, kingNow, oathNow, type World } from '@wizard-sim/sim';
+import { ARCH, DOOR_IS, HANDS, MARCH, MAX_DOORS, MOVE, OATH, OATH_PHASE, SLAB_MOVE, carriesDoor, doorNow, hornNow, kingNow, marchNow, marches, moment, oathNow, slabNow, type OathNow, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 import { hash } from './fx/math';
 import { toCamera } from './moment-view';
+import { LOWERED, PERCH } from './oath-army';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 type At = readonly [number, number];
@@ -33,7 +34,7 @@ const RAISED = 0.3;
 /** The horn (s since he raised it, hornNow): it is at his mouth from `up` to `out`; when she sinks to one knee, when she gets up, and how long it all is. `short`: the blast that brings the hands. */
 const HORN = { up: 0.62, out: 2.3, sinks: 1.9, stands: 3.1, all: 5, short: { up: 0.38, out: 0.82 } } as const;
 /** s of their one-shot clips. */
-const LASTS = { stagger: 1.4, horncall: 3, brace: 1, shove: 1.2, kneeldown: 1, kneelup: 1.3 } as const;
+const LASTS = { stagger: 1.4, horncall: 3, horn: 1.25, leap: 1.5, push: 1.1, hurl: 1.7, death: 2.5, brace: 1, shove: 1.2, kneeldown: 1, kneelup: 1.3 } as const;
 /** How far (radians) her cloak swings out behind as she shoves. */
 const CLOAK = 0.5;
 /** s before they shove that her lunge starts, so that her shield meets the doors as they go. */
@@ -41,10 +42,81 @@ const LUNGE = 0.45;
 /** The knights' `kneelup` clip, which they also go down by: s at which they are down, and stand, and how long going down takes. */
 const KNEEL = { down: 0.4, up: 1.45, takes: 0.7 } as const;
 
+/** s into the moment he tears his door off (the king's clip `tears`): the horn leaves his hand, his sword goes into the ground, he turns to the door and back to the hollow, and it breaks loose and comes down on its foot. */
+export const TEARS = { flung: 1.1, sword: 1.42, turns: [1.45, 1.95], torn: 3.02, back: [3.3, 3.9], down: 4.12 } as const;
+/** s into it, `alpha` of a step past the last one, or -1: while everything stands still for it, or in the midst of play where it can't. */
+export function tearsAt(w: World, alpha: number): number {
+  const on = moment(w), now = oathNow(w);
+  return on?.name === 'tears' ? on.t + alpha / 60 : now?.phase === OATH_PHASE.tears && now.stage === 2 ? (now.t + alpha) / 60 : -1;
+}
+/** Up onto his barrow from behind it: s before he blows that he comes, s it takes, u from behind, and u over the top that he comes down from. */
+const UP = { early: 0.5, takes: 0.45, behind: 2.6, over: 0.9 } as const;
+/** What he has about him: all of it, no sword while his hands are full, and nothing once the horn is gone too. */
+const ALL = undefined, NO_SWORD = ['horn'], NOTHING: string[] = [];
+const eased = (x: number): number => { const k = clamp(x); return k * k * (3 - 2 * k); };
+
+/** The king in his second and third rounds. `more`: steps past the last one. */
+function later(w: World, now: OathNow, more: number): BodyFx {
+  const still = { lift: 0, lean: 0, away: [1, 0] as [number, number], flash: 0 }, clock = (w.clock[0] + more) / 60, t = (now.t + more) / 60, P = OATH_PHASE;
+  const idle: BodyFx = { ...still, move: 'idle', t: clock % 5, loop: true, walk: 'whole', soft: SETTLES };
+  if (now.phase === P.climbs && now.stage === 1) {
+    const u = (t - OATH.climbs.within + UP.early) / UP.takes;
+    if (u <= 0) return { ...idle, lift: -12 };
+    const k = clamp(u);
+    return { ...still, move: 'leap', t: 0.34 + 0.61 * k, soft: 0.02, off: [0, -UP.behind * (1 - k)], lift: PERCH + (1 - k) * -2.4 + 4 * UP.over * k * (1 - k) };
+  }
+  if (now.phase === P.climbs && now.stage === 2) return { ...still, move: 'horn', t, lift: PERCH };
+  if (now.phase === P.march) {
+    // (a stone he has let go says how long ago that was)
+    const m = marchNow(w), last = Math.min(9, ...(m?.stones ?? []).map((q) => q.k)) * MARCH.stones.flies, s = m && m.throws >= 0 ? m.throws + more / 60 : MARCH.stones.winds + last + more / 60;
+    return s < LASTS.hurl ? { ...still, move: 'hurl', t: s, lift: PERCH, props: NO_SWORD } : { ...idle, lift: PERCH, props: NO_SWORD };
+  }
+  if (now.phase === P.down) {
+    const k = clamp(t / OATH.comes.leaps), does = kingNow(w)!;
+    if (now.stage === 0) return { ...still, move: 'leap', t, soft: 0.05, lift: PERCH * (1 - k * k) + 4 * 1.1 * k * (1 - k) };
+    if (now.shoving >= 0) return { ...still, move: 'push', t: now.shoving + more / 60 };
+    if (BLOWS[does.move]) return { ...still, sidles: true, move: BLOWS[does.move], t: does.t + more / 60, walk: 'legs' };
+    if (now.stage === 1 && OATH.comes.leaps + t < LASTS.leap) return { ...still, move: 'leap', t: OATH.comes.leaps + t, walk: 'legs' };
+    return idle;
+  }
+  if (now.phase === P.tears) {
+    const s = tearsAt(w, more);
+    if (s < 0) return idle;
+    const turn = Math.PI * (eased((s - TEARS.turns[0]) / (TEARS.turns[1] - TEARS.turns[0])) + eased((s - TEARS.back[0]) / (TEARS.back[1] - TEARS.back[0])));
+    return { ...still, move: 'tears', t: s, turn, props: s < TEARS.flung ? ALL : s < TEARS.sword ? ['king-sword'] : NOTHING };
+  }
+  if (now.phase === P.ended) return { ...still, move: 'death', t: Math.min(LASTS.death, t), props: NOTHING };
+  const does = slabNow(w);
+  if (!does) return idle;
+  const s = does.t + more / 60, base = { ...still, props: NOTHING, soft: 0.06 };
+  if (does.rushes) return { ...base, move: 'doorrush', t: clock % 1, loop: true, walk: 'legs' };
+  if (does.move === SLAB_MOVE.hammer) return { ...base, move: 'hammer', t: s, walk: 'legs' };
+  if (does.move === SLAB_MOVE.swing) return { ...base, move: 'doorswing', t: s, walk: 'legs' };
+  return { ...base, move: 'doorstand', t: clock % 3, loop: true, walk: 'legs', soft: 0.12 };
+}
+/** One of the levy on the march: both hands on the fork, down with it as the block comes on. */
+function carries(i: number): Pick<BodyFx, 'hold' | 'twist'> {
+  const l = LOWERED[i];
+  return { twist: 10 + 28 * l, hold: { right: [0.12 - 0.26 * l, 1.04 - 0.04 * l, 0.5 - 0.12 * l], left: [0.3 + 0.3 * l, 0.95 + 0.12 * l, 0.12 + 0.12 * l] } };
+}
+/** A drummer: his hands go up and come down by turns, high enough to be seen from the other end of the hollow. `beat`: s since he last struck; `odd`: which hand's turn it is. */
+function drums(beat: number, odd: boolean, on: boolean): Pick<BodyFx, 'hold' | 'stoop'> {
+  const u = clamp(beat / MARCH.drums.beat), up = (k: number): number => (k < 0.12 ? 0 : k < 0.62 ? eased((k - 0.12) / 0.5) : k < 0.8 ? 1 : 1 - ((k - 0.8) / 0.2) ** 2);
+  const hand = (goes: boolean, side: number): [number, number, number] => { const h = on ? (goes ? up(u) : 0.12 * (1 - u)) : 0; return [0.62 - 0.4 * h, 1.12 + 1.05 * h, side * (0.24 + 0.16 * h)]; };
+  return { stoop: on ? 0.14 + 0.1 * Math.exp(-beat * 8) : 0.3, hold: { right: hand(odd, 1), left: hand(!odd, -1) } };
+}
+
 /** What the king, his captain, her knights and the levy do beyond standing and walking. `more`: steps past the last one. */
 export function oathBodyFx(w: World, i: number, more: number): BodyFx | null {
   if (!w.oath) return null;
   const arch = w.bodies.arch[i], still = { lift: 0, lean: 0, away: [1, 0] as [number, number], flash: 0 };
+  if (arch === ARCH.deadDrummer && w.bodies.down[i] <= 0) {
+    const m = marchNow(w), k = m?.blocks.findIndex((q) => q.drummer === i) ?? -1;
+    if (!m || k < 0) return null;
+    const q = m.blocks[k], on = m.on && !q.halted, tick = w.clock[0] - Math.round(q.beat * 60);
+    return { ...still, props: [], soft: 0.05, ...drums(q.beat + (on ? more / 60 : 0), Math.floor(tick / Math.round(MARCH.drums.beat * 60)) % 2 === 0, on) };
+  }
+  if (arch === ARCH.skeleton && marches(w, i)) return w.bodies.down[i] > 0 ? null : { ...still, props: [], ...carries(i) };
   if (arch === ARCH.skeleton) {
     // his shield and his fork; both arms over his head on the way in, and under it when it lies flat
     const k = carriesDoor(w, i), d = k < 0 ? null : doorNow(w, k);
@@ -57,6 +129,7 @@ export function oathBodyFx(w: World, i: number, more: number): BodyFx | null {
   if (!now) return null;
   const clock = (w.clock[0] + more) / 60, loops = (move: string, s: number): BodyFx => ({ ...still, move, t: clock % s, loop: true, walk: 'whole', soft: SETTLES });
   if (i === now.king) {
+    if (now.round > 1) return later(w, now, more);
     const k = kingNow(w)!, s = k.t + more / 60;
     if (t >= 0 && t < LASTS.horncall) return { ...still, move: 'horncall', t };
     if (t < 0 && k.move === MOVE.hands) return { ...still, sidles: true, move: 'horn', t: s, walk: 'legs' };
@@ -71,6 +144,11 @@ export function oathBodyFx(w: World, i: number, more: number): BodyFx | null {
   const k = now.allies.indexOf(i);
   if (i === now.yrsa) {
     const down = (s: number): BodyFx => (s < LASTS.kneeldown ? { ...still, move: 'kneeldown', t: s } : loops('kneel', 4));
+    const on = moment(w);
+    if (on?.name === 'dismissed') return { ...still, move: 'dismiss', t: on.t + more / 60, turn: toCamera(w, i, on.t + more / 60, on.s), props: ['shield'] };
+    if (now.phase === OATH_PHASE.ended && now.stage > 0) return { ...loops('keeps', 4), props: ['shield'] };
+    // (behind her shield, with him hammering at it)
+    if (now.phase === OATH_PHASE.door && now.knelt[k] < 0) return { ...loops('bracehold', 2), walk: 'whole' };
     if (t >= 0) {
       const turn = toCamera(w, i, t, HORN.all), up = t - HORN.stands;
       return { ...(t < HORN.sinks || up >= LASTS.kneelup ? loops('idle', 4) : up < 0 ? down(t - HORN.sinks) : { ...still, move: 'kneelup', t: up, soft: SETTLES }), turn };

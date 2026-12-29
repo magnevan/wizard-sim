@@ -110,7 +110,7 @@ export const TORCHBEARER = { model: 'torchbearer', size: 0.78 } as const;
 export const SHAMAN = { model: 'shaman', size: 1.15 } as const;
 /** The dead and the sun cult (sim foes.ts): their models, and how far a killing blow throws the big ones against a goblin. */
 export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
-  [ARCH.skeleton]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight', [ARCH.king]: LOOKS.king, [ARCH.yrsa]: LOOKS.yrsa, [ARCH.oathKnight]: 'dead-knight',
+  [ARCH.skeleton]: 'skeleton', [ARCH.deadDrummer]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight', [ARCH.king]: LOOKS.king, [ARCH.yrsa]: LOOKS.yrsa, [ARCH.oathKnight]: 'dead-knight',
   [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
   [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
 };

@@ -135,7 +135,7 @@ const elOf = (id: number | undefined): ElementName | null => (id !== undefined &
 
 const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
-  [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight', [ARCH.king]: 'deadKnight',
+  [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.deadDrummer]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight', [ARCH.king]: 'deadKnight',
   [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'wheeler', [ARCH.firepot]: 'firepot', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'boltcart', [ARCH.carrier]: 'brute', [ARCH.chief]: 'brute', [ARCH.beekeeper]: 'beekeeper',
   [ARCH.rootwalker]: 'rootwalker', [ARCH.rootling]: 'rootling', [ARCH.shade]: 'shade', [ARCH.boar]: 'brute', [ARCH.greatBoar]: 'brute', // (stand-ins: a boar has no voice of its own yet)
 };

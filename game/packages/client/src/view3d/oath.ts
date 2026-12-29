@@ -18,6 +18,10 @@ import { hash } from './fx/math';
 import { MAX } from './fx/statuses';
 import { OathMarks } from './oath-marks';
 import { LEVELS, OathPeople, inColour } from './oath-people';
+import { OathArmy } from './oath-army';
+import { Thuds } from './oath-dust';
+import { forkShape, stoneShape } from './oath-props';
+import { OathSlab } from './oath-slab';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 type At = readonly [number, number];
@@ -28,8 +32,8 @@ const SHOULDER = 1.3, FRAME = 0.17;
 /** Paint, worn down to the wood: each door comes from somebody's house. */
 const PAINTS = ['#94453a', '#4c7683', '#6d8a4c', '#4f6794', '#a5493c', '#5c8068', '#b08a4a'].map((c) => new THREE.Color(c));
 const CHAR = new THREE.Color('#1d1512'), WET = new THREE.Color('#3b4650'), ICED = new THREE.Color('#cfe4ec'), STONE = '#b9b4a6', FIRE = '#ff8a30';
-/** A fork: u long; and u from its butt that it is held, outwards and inwards. */
-const LONG = 3.5, HELD = [1, 1.3] as const;
+/** u from a fork's butt that it is held, outwards and inwards. */
+const HELD = [1, 1.3] as const;
 /** s the doors of a broken ring lie there, the last of them sinking into the ground. */
 const LIES = 9, SINKS = 1.5;
 const TAU = Math.PI * 2;
@@ -77,22 +81,6 @@ function iceShape(): THREE.BufferGeometry {
   parts.push(inColour(new THREE.BoxGeometry(0.34, 0.16, WIDE * 1.02).translate(0.02, LIFT + HIGH + 0.03, 0), '#eef8fb'));
   return mergeGeometries(parts)!;
 }
-/** A fork along +x, its butt in the origin. */
-function forkShape(): THREE.BufferGeometry {
-  const pole = new THREE.CylinderGeometry(0.05, 0.06, LONG - 0.7, 6).rotateZ(-Math.PI / 2).translate((LONG - 0.7) / 2, 0, 0).toNonIndexed(), parts: THREE.BufferGeometry[] = [pole];
-  parts.push(new THREE.BoxGeometry(0.09, 0.09, 0.62).translate(LONG - 0.7, 0, 0).toNonIndexed());
-  for (const z of [-0.27, 0, 0.27]) parts.push(new THREE.ConeGeometry(0.05, 0.8, 5).rotateZ(-Math.PI / 2).translate(LONG - 0.3, 0, z).toNonIndexed());
-  const wood = new THREE.Color('#7a5a3a'), iron = new THREE.Color('#5c6068');
-  parts.forEach((g, i) => { const c = i ? iron : wood; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, q) => [c.r, c.g, c.b][q % 3]), 3)); });
-  return mergeGeometries(parts)!;
-}
-/** A gravestone, round at the top, its foot in the origin and its face to +x. */
-function stoneShape(): THREE.BufferGeometry {
-  const s = new THREE.Shape(), w = 0.72, h = 1.75;
-  s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w, h); s.absarc(0, h, w, 0, Math.PI, false); s.lineTo(-w, 0);
-  return new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1, curveSegments: 8 }).translate(0, 0, -0.12).rotateY(Math.PI / 2);
-}
-
 interface Pose { x: number; y: number; face: number }
 
 export class OathView {
@@ -113,6 +101,9 @@ export class OathView {
   private tick = -1;
   private readonly people = new OathPeople();
   private readonly marks = new OathMarks();
+  private readonly thuds = new Thuds();
+  private readonly army = new OathArmy(this.thuds);
+  private readonly slab = new OathSlab(this.thuds);
   /** When LEVELS were last eased. */
   private levelled = 0;
 
@@ -127,12 +118,12 @@ export class OathView {
     this.ice = many(iceShape(), lit({ vertexColors: true, roughness: 0.3, emissive: '#24424e', emissiveIntensity: 0.6 }), MAX_DOORS);
     this.dark = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.1), new THREE.MeshBasicMaterial({ color: '#0b0709' }));
     this.dark.raycast = () => {};
-    this.group.add(this.doors, this.trims, this.forks, this.stones, this.ice, this.dark, this.people.group, this.marks.group); fx.add(this.burn.mesh);
+    this.group.add(this.doors, this.trims, this.forks, this.stones, this.ice, this.dark, this.people.group, this.marks.group, this.thuds.group, this.army.group, this.slab.group); fx.add(this.burn.mesh);
   }
   hide(): void { this.group.removeFromParent(); this.burn.count = 0; }
 
   /** `palm`: the middle of body i's right hand as it is posed, and `held`: a thing it holds, if they are known. */
-  sync(w: World, alpha: number, drawnAt: (i: number) => At, ground: Ground, palm: (i: number) => THREE.Vector3 | null, held: (i: number, name: string) => THREE.Object3D | null): void {
+  sync(w: World, alpha: number, drawnAt: (i: number) => At, ground: Ground, palm: (i: number, left?: boolean) => THREE.Vector3 | null, held: (i: number, name: string) => THREE.Object3D | null): void {
     if (!this.group.parent) this.parent.add(this.group);
     const all = doorsNow(w), t = (w.clock[0] + alpha) / 60, now = oathNow(w)!, o = this.o;
     if (this.tick !== w.clock[0]) { this.was = this.tick === w.clock[0] - 1 ? this.is : new Map(); this.is = new Map(all.map((d) => [d.k, { x: d.x, y: d.y, face: d.face }])); this.tick = w.clock[0]; }
@@ -185,6 +176,7 @@ export class OathView {
     if (lights) { light.divideScalar(lights); light.y += 3.4; this.glow(light, FIRE, (9 + 3 * lights) * (0.9 + 0.1 * Math.sin(t * 19)), 15, 1.5); }
 
     this.people.sync(w, alpha, drawnAt, ground); this.marks.sync(w, alpha, drawnAt, ground, held);
+    this.army.sync(w, alpha, drawnAt, ground, palm, now.king >= 0 && now.phase === OATH_PHASE.march ? held(now.king, 'slab') : null); this.slab.sync(w, alpha, drawnAt, ground, held); this.thuds.sync(t);
     let s = 0;
     for (const i of now.allies) {
       if (i === now.yrsa) continue;
@@ -197,27 +189,36 @@ export class OathView {
   }
 }
 
-/** The view while the round is fought: pulled out so that the ring and the way it goes are both in it, and leant to between the hollow's middle and the king. */
+/** Where the view leans in each round: the share of the way there, how far out it pulls, and u north of the hollow's middle that it aims. The first goes `follows` of the king's own way from the middle. */
+const VIEWS = {
+  ring: { leans: 0.5, pull: 1.28, follows: 0.8 },
+  // both blocks in it, and the drummers at the barrow's foot
+  army: { leans: 0.62, pull: 1.42, north: 3.5 },
+  // him and whoever he hammers at
+  door: { leans: 0.45, pull: 1.2 },
+} as const;
+/** Once a round is won, or all of them: the share of the way to Yrsa, and u south of her that it aims, so that she stands clear of the rune bar. */
+const HERS = { leans: 0.9, south: 2 } as const;
+/** u from the king that the third round has the view, wherever he goes. */
+const NEAR = 22;
+
+/** The view while the king is fought: pulled out and leant so that what matters in the round is in it. */
 export class OathLook {
   private k = 0;
-  private readonly at = { x: 0, y: 0 };
-  /** 0 to 1: the round is won, and she speaks: over to her. */
-  private hers = 0;
-  private readonly her = { x: 0, y: 0 };
+  private readonly at = { x: 0, y: 0, leans: 0, pull: 1 };
   frame(w: World, cx: number, cy: number, dt: number): { x: number; y: number; pull: number } {
-    const now = oathNow(w), e = 1 - Math.exp(-clamp(dt, 0, 0.1) * 1.4);
+    const now = oathNow(w), e = 1 - Math.exp(-clamp(dt, 0, 0.1) * 1.4), a = this.at;
     if (!now) { this.k = 0; return { x: 0, y: 0, pull: 1 }; }
-    const { mid, r } = oathSite(w), f = formNow(w, FORM.ring), on = now.phase !== OATH_PHASE.waits && Math.hypot(cx - mid.x, cy - mid.y) < r + 6;
+    const { mid, r } = oathSite(w), f = formNow(w, FORM.ring), b = w.bodies, P = OATH_PHASE, king = now.king, late = now.round === 3 && king >= 0;
+    const on = now.phase !== P.waits && (late ? Math.hypot(cx - b.x[king], cy - b.y[king]) < NEAR : Math.hypot(cx - mid.x, cy - mid.y) < r + 6);
+    const hers = (now.phase === P.won || now.phase === P.ended) && now.yrsa >= 0;
+    const to = hers ? { x: b.x[now.yrsa], y: b.y[now.yrsa] + HERS.south, leans: HERS.leans, pull: VIEWS.ring.pull }
+      : late ? { x: b.x[king], y: b.y[king], ...VIEWS.door }
+      : now.round === 2 ? { x: mid.x, y: mid.y - VIEWS.army.north, ...VIEWS.army }
+      : { x: mid.x + (f ? f.x - mid.x : 0) * VIEWS.ring.follows, y: mid.y + (f ? f.y - mid.y : 0) * VIEWS.ring.follows, ...VIEWS.ring };
+    if (this.k < 0.01) Object.assign(a, { x: to.x, y: to.y, leans: to.leans, pull: to.pull });
+    a.x += (to.x - a.x) * e; a.y += (to.y - a.y) * e; a.leans += (to.leans - a.leans) * e; a.pull += (to.pull - a.pull) * e;
     this.k += ((on ? 1 : 0) - this.k) * e;
-    this.at.x += ((f ? f.x - mid.x : 0) - this.at.x) * e; this.at.y += ((f ? f.y - mid.y : 0) - this.at.y) * e;
-    const yrsa = now.phase === OATH_PHASE.won && now.yrsa >= 0 ? now.yrsa : -1;
-    this.hers += ((yrsa >= 0 ? 1 : 0) - this.hers) * (1 - (1 - e) ** 2);
-    if (yrsa >= 0) { this.her.x = w.bodies.x[yrsa]; this.her.y = w.bodies.y[yrsa]; }
-    const x = mid.x + this.at.x * GOES, y = mid.y + this.at.y * GOES, lean = LEANS + (HERS.leans - LEANS) * this.hers;
-    return { x: (x + (this.her.x - x) * this.hers - cx) * lean * this.k, y: (y + (this.her.y + HERS.south - y) * this.hers - cy) * lean * this.k, pull: 1 + (PULLS - 1) * this.k };
+    return { x: (a.x - cx) * a.leans * this.k, y: (a.y - cy) * a.leans * this.k, pull: 1 + (a.pull - 1) * this.k };
   }
 }
-/** Once the round is won: the share of the way to Yrsa, and u south of her that it aims, so that she stands clear of the rune bar. */
-const HERS = { leans: 0.9, south: 2 } as const;
-/** The share of the way there that the view leans, how far out it pulls, and how much of the king's way from the middle it goes with him. */
-const LEANS = 0.5, PULLS = 1.28, GOES = 0.8;

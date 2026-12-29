@@ -3,7 +3,7 @@
  * great crossbow winched back, the rider's bow, the chief's chair, and the bees round you. Pure, like the set pieces: it reads the sim's state
  * against the last shown step. why: design/2026-12-26-the-road-has-sounds, design/2026-12-29-the-land-stories-are-heard
  */
-import { AI, ARCH, CHAIR_PHASE, chairNow, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, T, type World } from '@wizard-sim/sim';
+import { AI, ARCH, CHAIR_PHASE, chairNow, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, T, marchNow, type World } from '@wizard-sim/sim';
 import { sinceBeat } from '../view3d/war-beat';
 import { composeBees, composeChair, composeDrumBeat, composeReload, composeStrike } from './recipes';
 import type { Beat, Hum } from './set-pieces';
@@ -23,6 +23,8 @@ export class JobSounds {
   /** The phase the chief's chair was in, and s since he had thrown. */
   private chair = 0;
   private threw = 0;
+  /** Per block of the dead king's army, s since its drum was struck. */
+  private army: number[] = [];
 
   constructor(private rand: Rand) {}
 
@@ -40,6 +42,9 @@ export class JobSounds {
       if (s >= T(WINCHES) && wound[i] < T(WINCHES) && wound[i] > 0) out.push({ x: b.x[i], y: b.y[i], group: 'attack', make: () => composeReload(r) });
       wound[i] = s;
     }
+    // the dead army's drums, by the blow the picture shows (sim oath-march.ts)
+    const army = marchNow(w);
+    this.army = army?.blocks.map((q, k) => { if (army.on && !q.halted && q.drummer >= 0 && q.beat < this.army[k] && !first) out.push({ x: b.x[q.drummer], y: b.y[q.drummer], make: () => composeDrumBeat(r) }); return q.beat; }) ?? [];
     // the chief: his chair comes down with a crash and is heaved up again, he grunts as he throws, and in the end he sits down and sulks
     const c = chairNow(w), chair = c?.phase ?? 0;
     if (c && chair === CHAIR_PHASE.down && this.chair !== chair && !first) out.push({ x: c.x, y: c.y, make: () => composeChair('falls', r) });

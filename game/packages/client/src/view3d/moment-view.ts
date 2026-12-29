@@ -10,7 +10,7 @@ const LOOK = { up: 1.4, into: 0.9, back: 0.55, early: 0.65 };
 /** The ox is as big as a cottage, and the roots tear out of the ground all round him. */
 const OX_PULL = 0.85;
 /** The share of the usual ground shown at the closest, and that share where a moment isn't best seen that close: his hat hides his face as he looks for his dead, and the lantern tells it. */
-const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55 };
+const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, tears: 0.62, dismissed: 0.42, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55 };
 /** s into the horn's moment that the view leaves the king for Yrsa, and s it takes. */
 const OVER = { from: 1.9, takes: 0.6 };
 /** Each bar's share of the height, and s after which the line shows. */
@@ -59,6 +59,8 @@ export class MomentView {
     // (the king speaks first, and it goes over to his captain for her answer)
     const king = m?.name === 'horn' ? oathNow(w)?.king ?? -1 : -1;
     if (m && king >= 0) { const to = smooth(clamp((m.t - OVER.from) / OVER.takes)); this.at.x += (b.x[king] - b.x[m.by]) * (1 - to); this.at.y += (b.y[king] - 0.8 - b.y[m.by]) * (1 - to); }
+    // (he and the door beside him, all of both)
+    if (m?.name === 'tears') this.at.y -= 1.2;
     const goes = !!m && m.t < m.s - LOOK.early;
     this.k = clamp(this.k + (goes ? dt / LOOK.into : -dt / LOOK.back));
     const k = smooth(this.k), shown = k > 0;

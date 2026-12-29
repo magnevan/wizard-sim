@@ -798,7 +798,7 @@ export class View3D implements GameView {
     if (w.trip) for (const e of w.events) if (e.kind === 'hit' && e.src !== undefined && e.src >= MAX_SEATS && e.who >= MAX_SEATS && b.arch[e.src] === ARCH.necromancer && !this.wounds.has(e.who)) this.wounds.set(e.who, { by: e.src, tick: e.tick });
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && this.prevKind[i] !== b.kind[i]) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
-    if (w.trip) (this.deadRise ??= new DeadRise(this.spells.stage.scene, (m) => this.spells.pieces.later(m))).afterStep(w);
+    if (w.trip || w.oath) (this.deadRise ??= new DeadRise(this.spells.stage.scene, (m) => this.spells.pieces.later(m))).afterStep(w);
     prof.begin('bodies'); this.bodies.afterStep(w); this.torchbearers?.afterStep(w); if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w); prof.end();
     prof.begin('spells'); this.spells.afterStep(w); prof.end();
     this.arms?.afterStep(w);
@@ -1136,7 +1136,7 @@ export class View3D implements GameView {
       if (w.carter && this.kit.ready) (this.hunterTree ??= new HunterTree(this.scene)).sync(w, ground); else this.hunterTree?.hide();
       if (w.stag && w.trip && this.kit.ready) (this.echoes ??= new NightEchoes(this.scene)).sync(w, alpha, ground, { x: simX(this.camera.target.x), y: simY(this.camera.target.z) }); else this.echoes?.hide();
       if (w.yoke && this.furrow && this.kit.ready) (this.furrowYard ??= new FurrowYardView(this.scene, this.furrow!.ox, this.spells.lights.glow)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground); else this.furrowYard?.hide();
-      if (w.oath && this.kit.ready) (this.oath ??= new OathView(this.scene, this.spells.stage.scene, this.spells.lights.glow)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.palm(i), (i, name) => this.bodies.held(i, name)); else this.oath?.hide();
+      if (w.oath && this.kit.ready) (this.oath ??= new OathView(this.scene, this.spells.stage.scene, this.spells.lights.glow)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i, left) => this.bodies.palm(i, left), (i, name) => this.bodies.held(i, name)); else this.oath?.hide();
       if (w.trip && Math.abs(w.clock[0] - this.foesAsked) > 60) { this.foesAsked = w.clock[0]; for (const s of stopsNow(w)) if (s.phase === STOP_PHASE.laid || s.phase === STOP_PHASE.fight) for (const { arch } of foesAt(w, s.k)) if (FOE_MODEL[arch]) model(FOE_MODEL[arch]); } // (whoever still comes there is fetched before they stand there)
       for (const [j, { by, tick }] of this.wounds) if (w.clock[0] - tick > 40 || w.clock[0] < tick) this.wounds.delete(j); else if (w.bodies.hp[j] <= 0 && w.bodies.hp[by] > 0) held.push([by, j]); // (the last one it took is seen to arrive)
       if (held.length) (this.bonds ??= new BondsView(this.scene)).sync(held, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (j) => (w.clock[0] + alpha - (this.wounds.get(j)?.tick ?? -1e6)) / 60); else this.bonds?.hide();

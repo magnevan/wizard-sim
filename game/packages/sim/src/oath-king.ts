@@ -65,7 +65,7 @@ export const OATH = {
   /** Down to the levy: s his leap takes, u before the barrow that he lands, what that does to whoever is there, s he is down by wizards, u near him that he fights somebody rather than shove, u/s he goes to them, and s of his shove, of which it lands after `hits`, and s that they stumble on. */
   comes: { leaps: 0.95, lands: 5.2, r: 2.6, hurts: 18, throws: 10, stays: [8.5, 7, 6.5, 6.5] as readonly number[], near: 5, goes: 4.2, shoves: 1.1, hits: 0.5, lurches: 1.1 },
   /** At Yrsa's line with the door: u/s there, u before her that he stands, u that the line gives way in all, and u/s from there down to the small barrows. */
-  door: { goes: 5.5, before: 3.1, gives: 5, walks: 1.15 },
+  door: { goes: 5.5, before: 3.8, gives: 5, walks: 1.15 },
   /** The last levy, by wizards: at once, in all, and s between them. */
   levy: { most: [2, 3, 4, 5], all: [6, 9, 12, 14], every: [6.5, 5.5, 5, 4.5] },
 } as const;
@@ -89,7 +89,7 @@ export const OATH_SAYS = [
 ] as const;
 const SAYS = { out: 1, wood: 2, open: 3, back: 4, end: 5, through: 6, he: 7, she: 8, inside: 9, drums: 10, silent: 11, march: 12, behind: 13, breaks: 14, wakes: 15, up: 16, home: 17 } as const;
 /** Which of them the king says. */
-const HIS: ReadonlySet<number> = new Set([SAYS.he, SAYS.march, SAYS.wakes, SAYS.up]);
+const HIS: readonly number[] = [SAYS.he, SAYS.march, SAYS.wakes, SAYS.up];
 /** s into the last moment that she says it. */
 const HOME = 4.2;
 /** The horn: s into it that she answers him, if everything stands still for it; and if nothing does, s for each of the two lines. */
@@ -135,7 +135,7 @@ export function oathLine(w: World): FolkLine | undefined {
   }
   if (on?.name === 'dismissed' && on.t >= HOME) { const i = st[S.allies] - 1; return { key: 'oath-home', who: 'Yrsa', text: OATH_SAYS[SAYS.home], body: i, at: [w.bodies.x[i], w.bodies.y[i]] }; }
   if (!st[S.line] || w.clock[0] - st[S.lineAt] >= T(STANDS) || !st[S.allies]) return undefined;
-  const he = HIS.has(st[S.line]), i = (he ? st[S.king] : st[S.allies]) - 1;
+  const he = HIS.includes(st[S.line]), i = (he ? st[S.king] : st[S.allies]) - 1;
   if (i < 0) return undefined;
   return { key: `oath-${st[S.line]}-${st[S.lineAt]}`, who: he ? 'King Sverre' : 'Yrsa', text: OATH_SAYS[st[S.line]], body: i, at: [w.bodies.x[i], w.bodies.y[i]] };
 }
@@ -143,9 +143,9 @@ export const oathOn = (w: World): boolean => { const p = w.oath?.state[S.phase];
 /** He goes about on his own feet, with nothing before him. */
 const kingOpen = (w: World): boolean => { const p = w.oath!.state[S.phase]; return p === OATH_PHASE.open || p === OATH_PHASE.down; };
 const atDoor = (p: number): boolean => p === OATH_PHASE.door || p === OATH_PHASE.goes || p === OATH_PHASE.graves;
-const REACHED: ReadonlySet<number> = new Set([OATH_PHASE.walks, OATH_PHASE.open, OATH_PHASE.through, OATH_PHASE.down, OATH_PHASE.door, OATH_PHASE.goes, OATH_PHASE.graves]);
+const REACHED: readonly number[] = [OATH_PHASE.walks, OATH_PHASE.open, OATH_PHASE.through, OATH_PHASE.down, OATH_PHASE.door, OATH_PHASE.goes, OATH_PHASE.graves];
 /** Nothing hurts the king between his rounds, on his way out of the barrow or on top of it. */
-export const kingShut = (w: World, i: number): boolean => isKing(w, i) && !REACHED.has(w.oath!.state[S.phase]);
+export const kingShut = (w: World, i: number): boolean => isKing(w, i) && !REACHED.includes(w.oath!.state[S.phase]);
 /** The share of what `src` does to him that body i takes, if it is the king: in his ring, or with whoever did it before his door. */
 export function kingTakes(w: World, i: number, src: number): number {
   if (!isKing(w, i) || kingOpen(w)) return 1;
@@ -165,8 +165,10 @@ const wayOut = (site: OathSite): readonly [number, number] => { const dx = site.
 
 // ---- the round ----
 
-/** u from the barrow's stones to where he stands in its doorway, and u towards the hill from them that he stands on top. */
-const DOORWAY = 1.9, TOP = 0.3;
+/** u from the barrow's stones to where he stands before its doorway, u from there that he is out of sight in it, and u towards the hill from them that he stands on top. */
+const DOORWAY = 1.9, INSIDE = -0.8, TOP = 1.4;
+/** u from the barrow that he stands to tear its door off: it leans on the stone beside the doorway. */
+export const DOOR_AT = { x: 2.9, y: 2.1 } as const;
 function to(w: World, phase: number): void { const st = w.oath!.state; st[S.phase] = phase; st[S.t] = st[S.stage] = 0; }
 /** Nothing of `round` has begun: Yrsa at his door in the first, else at the way out with `knights` of them. `fresh`: he has no more wounds than the rounds before it cost him. */
 export function setOath(w: World, site: OathSite, knights: number, fresh: boolean, round = 1): void {
@@ -384,7 +386,7 @@ export function tickOath(w: World, site: OathSite): boolean {
 }
 // ---- the second round ----
 
-const door = (site: OathSite): readonly [number, number] => [site.barrow.x, site.barrow.y + DOORWAY];
+const door = (site: OathSite): readonly [number, number] => [site.barrow.x, site.barrow.y + INSIDE];
 /** He runs for (x, y). True once he is there. */
 function runs(w: World, king: number, x: number, y: number, pace: number): boolean {
   const b = w.bodies, dx = x - b.x[king], dy = y - b.y[king], d = len(dx, dy), u = Math.min(d, pace / 60);
@@ -464,7 +466,7 @@ function third(w: World, site: OathSite, king: number): void {
   const st = w.oath!.state, b = w.bodies, phase = st[S.phase], o = OATH.door, party = by(OATH.party, w);
   if (phase === OATH_PHASE.tears) {
     b.burn[king] = b.frozen[king] = b.stun[king] = b.down[king] = 0;
-    if (!st[S.stage]) { if (runs(w, king, ...door(site), OATH.climbs.runs)) { nextStage(w); b.face[king] = 0.25; if (!momentNow(w, 'tears', king)) nextStage(w); } }
+    if (!st[S.stage]) { if (runs(w, king, site.barrow.x + DOOR_AT.x, site.barrow.y + DOOR_AT.y, OATH.climbs.runs)) { nextStage(w); b.face[king] = 0.25; if (!momentNow(w, 'tears', king)) nextStage(w); } }
     else if (st[S.stage] === 1 || st[S.t] > T(MOMENTS.tears.s)) { to(w, OATH_PHASE.door); slabOn(w, king); st[S.levyT] = T(3); say(w, SAYS.behind); }
     return;
   }

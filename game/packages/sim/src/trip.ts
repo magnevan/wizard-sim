@@ -431,7 +431,13 @@ function bring(w: World, k: number, c: number, most = Infinity): void {
   const at = from && farFrom(w, [...from.slice(turn), ...from.slice(0, turn)]);
   const missing = comers(w, k, 2, c).filter(({ n }) => !w.bodies.kind.some((kind, i) => kind === KIND.enemy && t.stop[i] === k + 1 && t.place[i] === n && alive(w, i))).slice(0, most);
   if (at) { fetch(w, k, at, missing); return; }
-  for (const { n, at: id, arch } of missing) { const m = markerOf(w.def, id)!, i = foe(w, arch, m.x, m.y, 0, k); if (i >= 0) { joins(w, i, k, n); const [x, y] = spot(w, i); w.bodies.x[i] = x; w.bodies.y[i] = y; w.bodies.face[i] = workFrom(w, k, x, y) ?? 0; } }
+  for (const [q, { n, at: id, arch }] of missing.entries()) { const m = markerOf(w.def, id)!, i = foe(w, arch, m.x, m.y, 0, k); if (i >= 0) { joins(w, i, k, n); climbs(w, k, c, i, q); const [x, y] = spot(w, i); w.bodies.x[i] = x; w.bodies.y[i] = y; w.bodies.face[i] = workFrom(w, k, x, y) ?? 0; } }
+}
+/** s that one of the dead takes to climb out of the ground, in which it does nothing yet, and s between one and the next. */
+const CLIMBS = { s: 1.5, apart: 0.16 } as const;
+/** Body i of stop k, the q-th of crew c to come: up out of the ground, if that is how they come (Crew.rises). why: design/2026-12-29-the-dead-climb-out */
+function climbs(w: World, k: number, c: number, i: number, q: number): void {
+  if (i >= 0 && stopOf(w, k).crews[c].rises && !isShade(w, i)) w.bodies.down[i] = T(CLIMBS.s + CLIMBS.apart * (q % 5));
 }
 /** Is there still somebody at stop k to bring the crew that comes again, or do they need nobody? */
 function brought(w: World, k: number, a: Pick<NonNullable<Crew['again']>, 'by'>): boolean {
@@ -605,8 +611,9 @@ function swell(w: World, k: number, c: number, n: number, crowd: number): void {
   const s = stopOf(w, k), own = s.who.filter((p) => p[2] === c), from = s.crews[c].comes, room = crowd + friends(w) - left(w, k), t = w.trip!;
   const at = from && farFrom(w, from.map((id) => markerOf(w.def, id)!));
   for (let q = 0; q < Math.min(n, room); q++) {
-    const [id, arch] = own[(q * 2 + t.stops[slot(k, SS.came)]) % own.length], m = at ?? markerOf(w.def, id)!, a = (q * 0.382) % 1, r = at ? 2.4 + 0.3 * q : 1.3;
-    called(w, k, foe(w, arch, ...(at ? besides(w, m, a, r) : [m.x + cosTurns(a) * r, m.y + sinTurns(a) * r] as const), 0, k));
+    const [id, arch] = own[(q * 2 + t.stops[slot(k, SS.came)]) % own.length], m = at ?? markerOf(w.def, id)!, a = (q * 0.382) % 1, r = at ? 2.4 + 0.3 * q : Math.max(1.3, 2.2 * ARCHETYPES[arch].radius);
+    const i = foe(w, arch, ...(at ? besides(w, m, a, r) : [m.x + cosTurns(a) * r, m.y + sinTurns(a) * r] as const), 0, k);
+    called(w, k, i); climbs(w, k, c, i, own.length + q);
   }
 }
 /** The crew of stop k that comes again does, while there is somebody to bring it. */

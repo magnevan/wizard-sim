@@ -19,7 +19,7 @@ import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isOx, charging, heaving, wi
 import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
-import { DEATH_EASE, deathFrom, livePose, statusTint } from '../art/live-pose';
+import { DEATH_EASE, deathFrom, deathRising, livePose, statusTint } from '../art/live-pose';
 import type { InlaySpec } from '../art/inlay';
 import { shiverOf } from '../art/thaw';
 import { FALLS, FALL_EASE, FALL_TURN, fallAt, type FallPlan } from '../art/death-falls';
@@ -55,7 +55,10 @@ const WARDROBE = ['wizard', 'raider-hooded'];
 
 /** One body as drawn: its holder (placed on the ground at the body's spot), and either a posed model or a stand-in. */
 interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null; /** How much bigger than itself it is drawn, and when that was last eased (s). */ grow?: number; grownAt?: number; /** How far an enemy has settled where it stands, 0 to 1 (STANDS), and when that was last eased (s). */ stood?: number; stoodAt?: number; /** How high a leap still has it off the ground, u (LEAPS), and when that was last eased (s). */ air?: number; airAt?: number }
-interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: number; last: LivePose; shown: Shown }
+/** s in which one killed as it climbs out of the ground comes up to lie on it. */
+const LOW_EASE = 0.35;
+/** (`low`: u below the ground that it died at, still climbing out: dead-rise.ts) */
+interface Fall extends Fallen { slug: string; t0: number; from: number; rise?: number; low?: number; last: LivePose; shown: Shown }
 
 /**
  * How white a hit flashes a body (bodies-track.ts sets the level): a fresh hit 16 then 9 over its first 0.1 s, a hit
@@ -538,7 +541,7 @@ export class Bodies3D {
     this.showRisen(inst, f.who, f.arch, f.tick, 0);
     const holder = new THREE.Group(); holder.add(inst.root); this.group.add(holder);
     // killed in a knockdown: it stays down, or sinks back from the get-up
-    const k = deathFrom(slug, f.s, f.who);
+    const climbs = this.lastFx[f.who]?.climbs ? this.lastFx[f.who]! : null, k = climbs ? { ...deathRising(this.frozenPose.get(f.who)?.t ?? climbs.t ?? 0, f.s.faceT), low: climbs.lift } : deathFrom(slug, f.s, f.who);
     const fx = f.arch === ARCH.torchbearer ? this.lastFx[f.who] : null, held = fx ? { stoop: fx.stoop, reach: fx.reach && [...fx.reach] as [number, number, number, number?], ears: fx.ears, props: fx.props } : {};
     const last = this.frozenPose.get(f.who) ?? { ...livePose(slug, f.s, f.who), ...held };   // (a frozen body dies in the pose it froze in)
     this.falls.push({ ...f, ...(k ?? { from: 0 }), slug, t0: NaN, last, shown: { holder, slug, inst, stand: null } });
@@ -555,7 +558,8 @@ export class Bodies3D {
       const sink = Math.max(0, td - play - DEATH_HOLD) / DEATH_SINK;
       const w2 = d.rise === undefined ? 0 : 1 - (td - d.from) / DEATH_EASE, ease = w2 > 0 ? { move2: 'rise', t2: d.rise, w2 } : {};
       const at = toScene(d.x, d.y);
-      d.shown.holder.position.set(at.x, at.y - sink * sink * 1.2 * this.scale, at.z);
+      const low = d.low ? d.low * Math.max(0, 1 - (td - d.from) / LOW_EASE) ** 2 : 0;
+      d.shown.holder.position.set(at.x, at.y + low - sink * sink * 1.2 * this.scale, at.z);
       d.shown.holder.updateMatrixWorld(true);
       this.poseInst(d.shown, m, { move: 'death', t: Math.min(td, play), face: d.face, flash: false, props: d.last.props, ...ease }, scopedKey('3d|fall|' + d.who), statusTint(d.s), 0xffffff, 0, d.s.frozen > 0 ? 0 : d.s.wet, d.s.frozen > 0 ? 1 : 0, d.s.size, d.s.thaw);
     }

@@ -242,11 +242,15 @@ const smooth01 = (x: number) => { const k = Math.min(1, Math.max(0, x)); return 
  * why: code/2026-12-22-knockdown-get-up
  */
 const FALL = { land: 0.3, path: [[0, 0.2], [0.3, 1.0], [0.75, 1.75]], stumble: 0.4 } as const;
-const RISE = { from: 0.1, knee: 0.8, up: 1.35, before: 0.55, tail: 0.35, revive: 0.7, hl: 0.06 } as const;
+export const RISE = { from: 0.1, knee: 0.8, up: 1.35, before: 0.55, tail: 0.35, revive: 0.7, hl: 0.06 } as const;
 /** How much of the clip's throw above standing a knocked-down body keeps (LivePose.knock): the brute is heavy. */
 const THROW = { brute: 0.15, other: 0.4 };
 /** Seconds before it can act again that a body knocked down for `total` s starts getting up. */
 export const riseLead = (total: number): number => (total < FALL.stumble ? total : Math.min(RISE.before, total - FALL.land));
+/** s into the death clip that one sinks back from, `t` s into the get-up. */
+const sinksFrom = (t: number): number => FALL.path[1][1] + (FALL.path[0][1] - FALL.path[1][1]) * Math.min(1, Math.max(0, (t - RISE.from) / (RISE.up - RISE.from)));
+/** Where the death starts (deathFrom) of one who is shown getting up by something else (view3d/dead-rise.ts), `t` s into the clip. */
+export const deathRising = (t: number, face: number): { from: number; face: number; rise: number } => ({ from: sinksFrom(t), face, rise: t });
 /**
  * Where the death of a body killed in a knockdown starts: `from` s into the death clip, facing `face`. Lying, it stays
  * down as it lies. Getting up (`rise`, its clip s then), it sinks back from there: the further up it was, the more of the
@@ -257,8 +261,7 @@ export function deathFrom(slug: string, s: RigState, who: number): { from: numbe
   const p = livePose(slug, s, who);
   if (p.move === 'death') return { from: p.t, face: p.face };
   if (p.move !== 'rise') return null;
-  const up = Math.min(1, Math.max(0, (p.t - RISE.from) / (RISE.up - RISE.from)));
-  return { from: FALL.path[1][1] + (FALL.path[0][1] - FALL.path[1][1]) * up, face: p.face, rise: p.t };
+  return deathRising(p.t, p.face);
 }
 /** How long (s) a body killed getting up takes to ease from that pose into its fall. */
 export const DEATH_EASE = 0.15;

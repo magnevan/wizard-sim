@@ -157,3 +157,5 @@ export { FOLK_DOES, taleEnded, taleStage, type FolkLine } from './folk';
 export { HOMES, HOME_PHASE, VILLAGERS, folkDoes, folkDoors, folkLine, toldOf } from './villagers';
 export { BYSTANDERS, CROWDS, CROWD_PHASE, FOLK, crowdLooks, crowdThings, isCrowded, opensNow, type CrowdThing } from './bystanders';
 export { TOWNSFOLK } from './townsfolk';
+export { ECHO } from './night-road';
+export { echoWays, echoesNow, type Echo, type EchoWays, type EchoWho } from './night-echoes';

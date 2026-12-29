@@ -8,15 +8,24 @@ on:
   workflow_dispatch:
   workflow_call:
 
-# The event name keeps a run called by pages.yml (push) apart from a PR's or a manual one.
-concurrency:
-  group: check-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
-
+# The jobs run side by side: what `npm run check` does here is `check` plus the shares of `tests`.
+# The event name in a group keeps a run called by pages.yml (push) apart from a PR's or a manual one.
 jobs:
+  # (each job has its own concurrency, not the workflow: a push that only adds pictures must not stop the run it waits for)
+  same:
+    uses: ./.github/workflows/same-code.yml
+    concurrency:
+      group: check-same-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
+
   check:
+    needs: same
+    if: needs.same.outputs.same != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30   # (the tests alone took 11 to 19 on 2026-12-29)
+    timeout-minutes: 15
+    concurrency:
+      group: check-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
     defaults:
       run:
         working-directory: game
@@ -29,7 +38,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: game/package-lock.json
-      # the Python-backed tests (building parity, the room exporter, the opening's compose) need tools/kit's Python
+      # tools/kit's Python
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -47,4 +56,36 @@ jobs:
       # one set of rules for agents: AGENTS.md only points to the CLAUDE.md files
       - run: node ../tools/docs-check/agent-files.mjs ..
       - run: npm ci
-      - run: npm run check
+      - run: npm run typecheck
+      - run: npm run check:comments
+      - run: npm run check:textures
+
+  tests:
+    needs: same
+    if: needs.same.outputs.same != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    concurrency:
+      group: tests-${{ github.event_name }}-${{ github.ref }}-${{ matrix.part }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      # the Python-backed tests (building parity, the room exporter, the opening's compose) need tools/kit's Python
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install shapely==2.2.0 numpy==2.5.3 scipy==1.18.1
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.part }}/3

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OWNS, WEARS, wearNo, type World } from '@wizard-sim/sim';
+import { OWNS, POCKET, WEARS, wearNo, type World } from '@wizard-sim/sim';
 import { lend, own, tellOwns } from '../../sim/src/worn';
 import { room } from '../../sim/test/trip-walk';
 import { ItemsStore } from '../src/items-store';
@@ -52,6 +52,14 @@ describe('the items a player owns', () => {
     own(v, 0, wearNo('stone'), OWNS.perfect); a.frame(v, 0, 100); a.frame(v, 0, 3000);
     own(w, 0, wearNo('boots'), OWNS.plain); b.frame(w, 0, 100); b.frame(w, 0, 3000);
     expect(kept()).toEqual({ stone: OWNS.perfect, boots: OWNS.plain });
+  });
+  it('and what they carry to use once is kept as it is now, also once it is used', () => {
+    const p = page(), w = road(), once = (): unknown => (JSON.parse([...disk.values()][0]) as { once: unknown }).once;
+    p.frame(w, 0, 0); p.frame(w, 0, 16); own(w, 0, wearNo('stone'), OWNS.plain); w.items!.once[0] = POCKET.flask | POCKET.salts;
+    p.frame(w, 0, 100); p.frame(w, 0, 3000); expect(once()).toEqual(['flask', 'salts']);
+    w.items!.once[0] = POCKET.salts; p.frame(w, 0, 3100); p.frame(w, 0, 6000); expect(once()).toEqual(['salts']);
+    const next = road(), q = page(); for (let t = 0; t < 4; t++) q.frame(next, 1, t * 16);
+    expect(next.items!.once[1]).toBe(POCKET.salts);
   });
   it('are told in no room without items, and from no seat', () => {
     const p = page(), bare = road(); bare.items = null;

@@ -1,7 +1,7 @@
 import type { Ground } from './fluid';
 import { fireAura } from './fire-aura';
 import { HasteEchoes } from './haste-echo';
-import { BODY, DT, STRUCT, EL, MAX_SEATS, OPENING, auraHolder, auraReach, auraRunes, aurasOn, hasted, isHaste, type World } from '@wizard-sim/sim';
+import { BODY, DT, STRUCT, EL, OPENING, auraHolder, auraReach, auraRunes, aurasOn, hasted, isHaste, wearersAbout, type World } from '@wizard-sim/sim';
 import { bodySigilKnobs as K } from './knobs3d';
 import { BUFF_MUTE, onOption, optNum } from '../../dev-options';
 import { hash, type V3 } from './math';
@@ -74,12 +74,9 @@ export class BodySigils {
 
   afterStep(w: World) {
     const b = w.bodies;
-    for (let i = 0; i < MAX_SEATS; i++) {
-      const active = !!(w.seats.active[i] && b.kind[i] && hasted(w, i));
-      if (active || this.trails[i]) {
-        (this.trails[i] ??= new HasteTrail()).step(w.clock[0], b.x[i], b.y[i], active);
-      }
-    }
+    const hasty = wearersAbout(w).filter((i) => hasted(w, i));
+    for (const i of hasty) this.trails[i] ??= new HasteTrail();
+    this.trails.forEach((trail, i) => trail.step(w.clock[0], b.x[i], b.y[i], hasty.includes(i)));
   }
 
   draw(
@@ -95,9 +92,10 @@ export class BodySigils {
     this.echoes.begin();
     const s = w.seats,
       b = w.bodies;
-    for (let i = 0; i < MAX_SEATS; i++) {
-      if (!s.active[i] || !b.kind[i] || flags.aura || !s.aura[i]) continue;
-      const [x, z] = at(i), power = auraStrength(w, i), all = aurasOn(w, i);
+    if (!flags.aura) for (const i of wearersAbout(w)) {
+      const all = aurasOn(w, i);
+      if (!all.length) continue;
+      const [x, z] = at(i), power = auraStrength(w, i);
       if (all.some((k) => isHaste(w, k))) this.haste(w, B, i, x, z, t, power, wardMesh);
       // Every aura's elements together, each drawn once and beating with the first aura that has it.
       // Fire and Water that made Steam in one cast are the Steam veil's cloud (zone-fog.ts); only what is left over burns or soaks.
@@ -161,7 +159,7 @@ const readMute = (): void => { mute = optNum('buffmute', BUFF_MUTE); };
 readMute(); onOption('buffmute', readMute);
 
 /**
- * How strongly each buff on seat i is drawn: whole on its own, and fainter the more kinds are on together, so they all still show
+ * How strongly each buff on body i is drawn: whole on its own, and fainter the more kinds are on together, so they all still show
  * without burying the wizard. A kind is one cast's elements, so a mix is one and the same buff twice is one. One about to end lets
  * the others back up as it goes. Plain Steam is no kind: its cloud (zone-fog.ts) hides you, and stays as thick.
  * why: design/2026-12-23-several-buffs-each-fainter

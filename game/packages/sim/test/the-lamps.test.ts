@@ -1,8 +1,8 @@
 /** The lamps' story (land-tales.ts `lamps`, lamps.ts, stag.ts): the town by day and by night, the shaman who wears the antlers, the stag that turns on nobody without them, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import {
-  ARCH, BTN, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, shadowless, snapshot,
-  stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, type PlayerInput, type Room, type World,
+import { FOLK_DOES, folkDoes,
+  ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, shadowless, snapshot,
+  stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
 } from '../src';
 import { startStag } from '../src/stag';
 import { stonesFight } from '../src/trip';
@@ -107,10 +107,56 @@ describe('the lamps', () => {
     gives(w); expect(stagPhase(w)).toBe(STAG_PHASE.over); expect(taleEnded(w)).toBe(true); expect(herdOut(w)).toBe(true);
     for (const id of TALES.lamps.over) if (markerOf(w.def, STOPS.find((s) => s.id === id)!.at)) expect(stopPhase(w, id), id).toBe(STOP_PHASE.won);
     hold(w, { x: m.x, y: m.y + 95 }, 1); expect(herdOut(w)).toBe(false);
-    const said = comes(w, t, 25).join('\n'); expect(said).toMatch(/Halvard: One night a year. I've had it put on a sign./); expect(count(w, ARCH.shade)).toBe(0); expect([0, 1, 2, 3, 4].every((n) => w.trip!.lamps[n] > 0)).toBe(true);
+    // the animals walk through the dark street, past whoever stands in it: nobody says a word, and shadows and lamps come back one after the other
+    const lit = (): number => [0, 1, 2, 3, 4].filter((n) => w.trip!.lamps[n]).length, none = (): number => { let n = 0; for (let i = 0; i < MAX_BODIES; i++) if (shadowless(w, i)) n++; return n; };
+    expect(comes(w, t, 0.5)).toEqual([]); expect([walking(w), herdOut(w), lit()]).toEqual([true, true, 0]); expect(none()).toBeGreaterThanOrEqual(4);
+    const from = deerNow(w, 0), hp = w.bodies.hp[0], all = none(); let least = Infinity, some = false, few = false; expect(Math.hypot(from.x - t.x, from.y - t.y)).toBeGreaterThan(35);
+    for (let q = 0; q < 33; q++) { expect(hold(w, t, 1)).toEqual([]); for (let n = 0; n < STAG.herd; n++) { const g = deerNow(w, n); least = Math.min(least, Math.hypot(g.x - t.x, g.y - t.y)); } some ||= lit() > 0 && lit() < 5; few ||= none() > 0 && none() < all; }
+    expect([some, few, none(), w.bodies.hp[0]]).toEqual([true, true, 0, hp]); expect(least).toBeGreaterThan(1.9); expect(least).toBeLessThan(3.5);
+    const said = hold(w, t, 25).join('\n'); expect(said).toMatch(/Halvard: One night a year. I've had it put on a sign.[^]*Signe: Take my can/); expect(w.items!.prize[0]).toBeGreaterThan(0); expect(count(w, ARCH.shade)).toBe(0); expect([0, 1, 2, 3, 4].every((n) => w.trip!.lamps[n] > 0)).toBe(true);
     for (let i = 0; i < MAX_BODIES; i++) expect(shadowless(w, i)).toBe(false);
+    hold(w, { x: t.x, y: t.y + 95 }, 1); expect(herdOut(w)).toBe(false); comes(w, t, 1); expect(walking(w)).toBe(false); expect(lit()).toBe(5);
     expect(hold(w, { x: inn.x, y: inn.y + 2 }, 25).join('\n')).toMatch(/hooks are for coats/);
     hold(w, { x: m.x, y: m.y + 5 }, 1); expect(herdOut(w)).toBe(false); expect(stagPhase(w)).toBe(STAG_PHASE.over);
+  });
+  it('has the animals gone by already for a party that comes to the town by day, and hurries nobody who leaves', () => {
+    const over = (): World => { const w = land(), m = mid(w, 'oldstones'); antlers(w); night(w); beats(w); gives(w); hold(w, { x: m.x, y: m.y + 95 }, 1); return w; };
+    const w = over(), t = mid(w, 'town'); w.trip!.far[0] = 0; w.day!.pos[0] = HOUR.clear;
+    expect(comes(w, t, 25).join('\n')).toMatch(/It walked right down the middle/); expect([walking(w), herdOut(w), w.trip!.lamps[0]]).toEqual([false, false, 1]);
+    const u = over(); comes(u, t, 3); expect(walking(u)).toBe(true); const s = snapshot(u), go = (): string => { hold(u, t, 5); return JSON.stringify([u.stag, u.trip, u.folk]); }, one = go(); restore(u, s); expect(go()).toBe(one);
+    hold(u, { x: t.x, y: t.y + 120 }, 0.2); expect([walking(u), herdOut(u), u.trip!.lamps[0]]).toEqual([false, false, 1]);
+  });
+  it('walks through the town for whoever comes there, also with a friend still at the old stones', () => {
+    const w = land(), m = mid(w, 'oldstones'), t = mid(w, 'town'), b = w.bodies; antlers(w); night(w); beats(w); gives(w);
+    w.seats.active[1] = 1; b.kind[1] = KIND.wizard; b.hp[1] = b.maxHp[1] = 100; let lit = -1, said = 0;
+    const both = (at: { x: number; y: number }, secs: number): void => { for (let q = 0; q < secs * 60; q++) { b.x[1] = m.x + 6; b.y[1] = m.y; b.hp[1] = 100; said += hold(w, at, 1 / 60).length; } };
+    both({ x: t.x, y: t.y + 45 }, 2.5); both(t, 1); lit = w.trip!.lamps.filter((v) => v > 0).length; expect([walking(w), lit, said]).toEqual([true, 0, 0]);
+    both(t, 55); expect([w.trip!.lamps[0], said > 0]).toEqual([1, true]);
+  });
+  it('has deer beside the roads that watch you by day, charge as smoke after dark and leave off, and run from you once it is over', () => {
+    const w = land(), b = w.bodies, d = w.deer!, away = (): number => DEER_COUNT - [...Array(DEER_COUNT).keys()].filter((n) => d.state[20 + n * 4] !== ROAD_DEER.away).length;
+    expect(d.state[0]).toBeGreaterThanOrEqual(3);
+    const home = { x: d.at[7], y: d.at[8] }, by = { x: home.x + 5, y: home.y + 4 };
+    hold(w, by, 6); expect(b.hp[0]).toBe(b.maxHp[0]); let now = roadDeerNow(w); expect(now.length).toBe(3); expect(now.every((n) => n.does === ROAD_DEER.stands && !n.smoke && n.watched)).toBe(true);
+    // after dark whoever stands there is run down, a few times, and then they are gone
+    night(w); let hurt = 0, runs = 0, was = -1; const seen = new Set<number>();
+    for (let t = 0; t < T(20); t++) { b.hp[0] = b.maxHp[0]; b.x[0] = by.x; b.y[0] = by.y; b.kx[0] = b.ky[0] = 0; step(w, inputs()); if (b.hp[0] < b.maxHp[0]) hurt++; for (const n of roadDeerNow(w)) seen.add(n.does); const c = [0, 1, 2].findIndex((n) => d.state[20 + n * 4] === ROAD_DEER.charges); if (c >= 0 && was !== c) runs++; was = c; }
+    expect(runs).toBe(DEER.runs); expect(hurt).toBeGreaterThanOrEqual(3); expect(seen.has(ROAD_DEER.starts) && seen.has(ROAD_DEER.flees)).toBe(true); expect(away()).toBe(3); expect(count(w, ARCH.herd, KIND.ally, 400)).toBe(0);
+    // whoever steps aside as one starts to run isn't touched
+    hold(w, { x: home.x, y: home.y + 70 }, 1); expect(away()).toBe(0); let [x, y] = [by.x, by.y]; b.hp[0] = b.maxHp[0];
+    for (let t = 0; t < T(14); t++) {
+      const c = roadDeerNow(w).find((n) => n.does === ROAD_DEER.charges || (n.does === ROAD_DEER.starts && n.t > T(DEER.starts * DEER.tracks))), l = c && Math.hypot(x - c.x, y - c.y);
+      if (c && l) { x -= ((y - c.y) / l) * 0.09; y += ((x - c.x) / l) * 0.09; } else { x += Math.max(-0.05, Math.min(0.05, by.x - x)); y += Math.max(-0.05, Math.min(0.05, by.y - y)); }
+      b.x[0] = x; b.y[0] = y; step(w, inputs());
+    }
+    expect(b.hp[0]).toBe(b.maxHp[0]); expect(away()).toBe(3);
+    // with everybody down they stay where they are, and are off without another run
+    hold(w, { x: home.x, y: home.y + 70 }, 1); hold(w, by, 3); b.downed[0] = 1; b.hp[0] = -50; let jump = 0;
+    for (let t = 0, old = roadDeerNow(w); t < T(2); t++) { b.x[0] = by.x; b.y[0] = by.y; step(w, inputs()); const next = roadDeerNow(w); for (const n of next) { const o = old.find((q) => q.n === n.n); if (o) jump = Math.max(jump, Math.hypot(o.x - n.x, o.y - n.y)); } old = next; }
+    expect(jump).toBeLessThan(0.5); b.downed[0] = 0; b.hp[0] = b.maxHp[0];
+    // over: they run before anybody is near
+    w.trip!.stops[k('oldstones')] = STOP_PHASE.won; hold(w, { x: home.x, y: home.y + 70 }, 1); b.hp[0] = b.maxHp[0]; hold(w, { x: home.x, y: home.y + 6 }, 0.5); now = roadDeerNow(w); expect(now.some((n) => n.does === ROAD_DEER.flees)).toBe(true); expect(now.every((n) => !n.smoke)).toBe(true);
+    const s = snapshot(w), go = (): string => { hold(w, { x: home.x, y: home.y + 6 }, 4); return JSON.stringify([w.deer, [...b.x]]); }, one = go(); restore(w, s); expect(go()).toBe(one);
   });
   it('gets dark on the way there', () => {
     const w = land(), hours: number[] = []; for (const far of [0, 0.3, 0.45, 0.6, 1]) { w.trip!.far[0] = far; hold(w, { x: w.bodies.x[0], y: w.bodies.y[0] }, 130); hours.push(w.day!.pos[0]); }
@@ -131,5 +177,55 @@ describe('the lamps', () => {
     const w = land(), t = mid(w, 'town'); night(w); comes(w, t, 2); expect(stopPhase(w, 'town')).toBe(STOP_PHASE.fight);
     hold(w, { x: t.x + 130, y: t.y }, 1); expect([stopPhase(w, 'town'), count(w, ARCH.shade, KIND.enemy, 400), w.enc.state[1]]).toEqual([STOP_PHASE.ahead, 0, 0]);
     const u = land(); comes(u, t, 2.5); u.trip!.far[0] = 0.8; u.day!.pos[0] = HOUR.late; hold(u, t, 40); expect(stopPhase(u, 'town')).toBe(STOP_PHASE.fight);
+  });
+
+  /** Bo has told seat 0 all he has to, by night, and they are about to go. */
+  const withBo = (): { w: World; said: string[] } => { const w = land(); night(w); return { w, said: comes(w, markerOf(w.def, 'bo-0')!, 24) }; };
+  /** Seat 0 at the cart's side, u off it and u ahead, for so many s or until `till`. */
+  const beside = (w: World, secs: number, off = 3, on = 0, till = (): boolean => false): void => { for (let t = 0; t < T(secs) && !till(); t++) { const c = carterNow(w); if (!c) return; const a = c.face * Math.PI * 2; place(w, c.x + Math.cos(a) * on - Math.sin(a) * off, c.y + Math.sin(a) * on + Math.cos(a) * off); step(w, inputs()); } };
+
+  it('has Bo by the road after dark, who goes on only with somebody in his light, and gets there', () => {
+    const day = land(); comes(day, markerOf(day.def, 'bo-0')!, 3); expect(carterPhase(day)).toBe(CARTER_PHASE.none);
+    const { w, said } = withBo(), from = carterNow(w)!;
+    expect(said[0]).toMatch(/^Bo: Quick, in here/); expect(carterPhase(w)).toBe(CARTER_PHASE.walks);
+    hold(w, { x: from.x + 16, y: from.y }, 2); const at = carterNow(w)!; hold(w, { x: at.x + 16, y: at.y }, 3);
+    expect(Math.hypot(carterNow(w)!.x - at.x, carterNow(w)!.y - at.y)).toBeLessThan(0.1);
+    // (whoever stands in their way meets the deer first)
+    let shades = 0, inside = 0, deer = 0;
+    for (let t = 0; t < T(100) && carterPhase(w) === CARTER_PHASE.walks; t++) {
+      const c = carterNow(w)!, q = carterDeer(w), d = q ? Math.hypot(q.x - c.x, q.y - c.y) : 1; place(w, c.x + (q ? ((q.x - c.x) / d) * 3.4 : 3.4), c.y + (q ? ((q.y - c.y) / d) * 3.4 : 0)); step(w, inputs());
+      const l = carterLight(w), b = w.bodies; deer += carterDeer(w)?.t === 1 ? 1 : 0;
+      for (let i = MAX_SEATS; l && i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.shade && b.hp[i] > 0) { shades++; if (Math.hypot(b.x[i] - l.x, b.y[i] - l.y) < l.r - 1) inside++; }
+    }
+    expect(carterPhase(w)).toBe(CARTER_PHASE.there); expect(deer).toBeGreaterThan(4); expect(shades).toBeGreaterThan(100); expect(inside / shades).toBeLessThan(0.03);
+    const end = carterNow(w)!;
+    expect(hold(w, { x: end.x, y: end.y + 3 }, 14).join(' ')).toMatch(/Some turnips/);
+    hold(w, { x: end.x, y: end.y + 70 }, 1); expect(carterPhase(w)).toBe(CARTER_PHASE.gone);
+  });
+
+  it("loses his lamp to the deer when nobody is in their way, and has it back by Fire", () => {
+    const { w } = withBo(); beside(w, 60, 3, -3, () => !carterLight(w));
+    expect(carterLight(w)).toBeUndefined(); expect(folkLine(w, [0])?.text).toMatch(/out! Fire!/);
+    const at = carterNow(w)!; beside(w, 2); expect(Math.hypot(carterNow(w)!.x - at.x, carterNow(w)!.y - at.y)).toBe(0);
+    const b = w.bodies; let i = -1; for (let q = MAX_SEATS; q < MAX_BODIES; q++) if (b.kind[q] === KIND.enemy && b.arch[q] === ARCH.lamp && Math.hypot(b.x[q] - at.x, b.y[q] - at.y) < 0.1) i = q;
+    expect(i).toBeGreaterThan(0);
+    for (let t = 0; t < T(CARTER.catches) + 2; t++) { b.burn[i] = 5; place(w, at.x + 3, at.y); step(w, inputs()); }
+    expect(carterLight(w)?.r).toBe(CARTER.light);
+    // everybody gone: he is where he was
+    const m = markerOf(w.def, 'bo')!; hold(w, { x: m.x, y: m.y + 120 }, 1); expect(carterPhase(w)).toBe(CARTER_PHASE.none);
+  });
+
+  it('stops where he is when it gets light, and stands still far from where he began', () => {
+    const { w } = withBo(), b = w.bodies, far = (): number => { const m = markerOf(w.def, 'bo')!, c = carterNow(w)!; return Math.hypot(c.x - m.x, c.y - m.y); };
+    for (let t = 0; t < T(100) && carterPhase(w) === CARTER_PHASE.walks && far() < 74; t++) { const c = carterNow(w)!, q = carterDeer(w), d = q ? Math.hypot(q.x - c.x, q.y - c.y) : 1; place(w, c.x + (q ? ((q.x - c.x) / d) * 3.4 : 3.4), c.y + (q ? ((q.y - c.y) / d) * 3.4 : 0)); step(w, inputs()); }
+    const c = carterNow(w)!, i = b.arch.findIndex((q, k) => q === ARCH.bystander && b.kind[k] === KIND.ally && Math.hypot(b.x[k] - c.x, b.y[k] - c.y) < 3);
+    expect(folkDoes(w, i)?.does).toBe(FOLK_DOES.goes);
+    hold(w, { x: c.x + 16, y: c.y }, 1); expect(folkDoes(w, i)?.does).not.toBe(FOLK_DOES.goes);
+    w.day!.pos[0] = HOUR.clear; beside(w, 3); expect(carterPhase(w)).toBe(CARTER_PHASE.none); expect(carterDeer(w)).toBeUndefined();
+    for (let k = MAX_SEATS; k < MAX_BODIES; k++) expect(b.kind[k] === KIND.enemy && b.arch[k] === ARCH.shade && b.hp[k] > 0 && !w.trip!.stop[k]).toBe(false);
+  });
+
+  it('is the same after a rollback on the way', () => {
+    const { w } = withBo(); beside(w, 9); const snap = snapshot(w); beside(w, 8); const a = JSON.stringify([carterNow(w), carterDeer(w)]); restore(w, snap); beside(w, 8); expect(JSON.stringify([carterNow(w), carterDeer(w)])).toBe(a);
   });
 });

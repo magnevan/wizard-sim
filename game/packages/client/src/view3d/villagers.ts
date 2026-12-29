@@ -3,7 +3,7 @@
  * and out through the doorway, and the door itself standing open. All of it is read from the world, so everybody sees the same.
  */
 import * as THREE from 'three';
-import { ARCH, FOLK, FOLK_DOES, KIND, MAX_SEATS, TOWNSFOLK, VILLAGERS, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, taleEnded, taleStage, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
+import { ARCH, FOLK, FOLK_DOES, KIND, MAX_SEATS, TOWNSFOLK, VILLAGERS, carterPulls, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, taleEnded, taleStage, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
 import basketUrl from '../../../../content/generated/meshy/gifts/basket.glb?url';
 import loafUrl from '../../../../content/generated/meshy/gifts/loaf.glb?url';
 import pouchUrl from '../../../../content/generated/meshy/gifts/pouch.glb?url';
@@ -88,6 +88,9 @@ function mortenPose(w: World, does: number, s: number, now: number, pose: BodyFx
   return { ...pose, move: 'idle', t: now % HIS.stand, glance: does === D.looks ? LOOKS.by * Math.sin((s / LOOKS.s) * Math.PI * 2) : glances };
 }
 
+/** Bo's hands on the shafts of his cart (carter-cart.ts): both down at his sides. */
+const SHAFTS = [1, 1, -1.35, 0.3] as const;
+
 /** The pose of one of them (bodies.ts fx); null for anybody else. */
 export function villagerBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const f = folkDoes(w, i);
@@ -96,6 +99,7 @@ export function villagerBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   if (FOLK.goblins.some((q) => q === f.who)) return { ...pose, ...(f.does !== D.goes && { glance: LOOKS.by * 0.6 * Math.sin((now / LOOKS.s + i) * Math.PI * 2) }) }; // (a goblin has no clips of a villager's: it stands as goblins do)
   if (f.who === MORTEN) return mortenPose(w, f.does, s, now, pose, glance(w, i) * 0.6);
   if (f.who >= TOWNSFOLK.from) return townPose(f.who - TOWNSFOLK.from, f, s, now, pose);
+  if (carterPulls(w, i)) return { ...pose, ...(f.does !== D.goes && { move: 'idle', t: now % STANDS }), reach: SHAFTS, glance: glance(w, i) * 0.6 };
   // (its butt on the ground beside them, and a hand on it)
   if (holdsFork(f)) return { ...pose, ...(f.does !== D.goes && { move: 'idle', t: (now + f.who * 1.7) % STANDS }), reach: [f.does === D.speaks ? Math.min(1, s / 0.3) : 0, 1, -0.55, 0.9], glance: f.does === D.looks ? LOOKS.by * Math.sin((s / LOOKS.s) * Math.PI * 2) : glance(w, i) * 0.6 };
   switch (f.does) {

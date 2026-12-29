@@ -4,7 +4,7 @@
  *
  * Bindings follow the skeleton and the Atlas: hold LMB to walk toward the cursor; RMB Force (hold to
  * channel or charge); Shift+LMB Place (drag to draw); Space Self; Shift+RMB Weapon (the burst on release, the ring aimed
- * at yourself); X Use; C make camp. A Place drag stays a Place until its button is released, whatever Shift does meanwhile, and pressing the
+ * at yourself); X Use; C make camp; 1 to 5 use what you carry to use once (belt.ts). A Place drag stays a Place until its button is released, whatever Shift does meanwhile, and pressing the
  * other button before letting go changes a Place to a Weapon cast or back;
  * element keys from rune-keys.ts (Q W E R / A S D F G by default, swappable in the menu); Esc clears the queue. With an empty queue Esc
  * opens the menu instead: menu.ts catches that press before it gets here (menu-nav.ts escAction).
@@ -14,7 +14,8 @@
  * the cursor anywhere on your own wizard as drawn is on yourself, and so are a Place (never a wall) and a Self cast.
  * While you only walk or stand, nothing uses the aim but the way you face, and it is just that way (heading), which a friend's page can guess.
  */
-import { aimWord, AIM_UNIT, BTN, CAST_ID, EL, CAMP_PRESS, PHASE, SHAPES, compile, elementId, possessed, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
+import { aimWord, carries, AIM_UNIT, BTN, CAST_ID, EL, CAMP_PRESS, CAMP_SAY, PHASE, POCKET_WORD, SHAPES, compile, elementId, possessed, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
+import { belt, numberKey } from './belt';
 import type { ViewCamera } from './game-view';
 import { liftAtWorld } from './art/heights';
 import { runeKeys } from './rune-keys';
@@ -54,6 +55,10 @@ export class KeyboardMouse {
   private onHud = false;
   /** When the HUD took that press (event time, ms). */
   private hudSince = 0;
+  /** A number key while the pointer is on something you carry: it goes on that key, and nothing is used. */
+  number: ((n: number) => boolean) | null = null;
+  /** The thing to use once whose key was pressed since the last tick (0: none). Said only by who carries it: the word takes the aim's place, which rooms without items don't know. */
+  private thing = 0;
   /** Clicks on the HUD not sent yet: [WARD_CLICK kind, the other wizard's seat], [BUFF_CLICK, its place on you], [BIND_CLICK, its place among what you hold] or [MERCHANT_CLICK, the ware]; and the camp key, [CAMP_PRESS, -1]. A third number is 32 bits that go in the aim's place (sim night-camp.ts aimWord). */
   private hudClicks: [number, number, number?][] = [];
   private sx = 0;
@@ -81,6 +86,9 @@ export class KeyboardMouse {
       if (e.code === 'Space') this.held |= BTN.self;
       if (e.code === 'KeyX') { this.held |= BTN.use; this.tapUse = true; }
       if (e.code === 'KeyC') this.hudClicks.push([CAMP_PRESS, -1]);
+      // (a number typed into a panel's box, or a browser's own shortcut, uses nothing)
+      const typed = e.ctrlKey || e.metaKey || e.altKey || !!(e.target as Partial<HTMLElement> | null)?.matches?.('input, textarea, select'), n = typed ? 0 : numberKey(e.code);
+      if (n && !this.number?.(n)) this.thing = belt.at(n);
     });
     addEventListener('keyup', (e) => {
       if (BACK_KEYS.includes(e.code)) this.backing = false;
@@ -113,7 +121,7 @@ export class KeyboardMouse {
   private onOver(e: PointerEvent): boolean { return !!this.over?.contains(e.target as Node); }
 
   /** Let go of everything (the menu opened over the game): no button stays held, no walk, no queued press. */
-  release(): void { this.backing = false; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.hudClicks.length = 0; this.tapClear = false; this.tapUse = false; }
+  release(): void { this.backing = false; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.hudClicks.length = 0; this.thing = 0; this.tapClear = false; this.tapUse = false; }
 
   /** A ward, a buff, a Binding or a merchant's ware on the HUD was clicked: it goes out with the next tick, ahead of any runes pressed. */
   clickHud(kind: number, n: number, word?: number): void { this.hudClicks.push([kind, n, word]); }
@@ -159,6 +167,8 @@ export class KeyboardMouse {
     const len = Math.hypot(dx, dy);
     const stride = w.mode.swordTrial && this.backing ? -102 : this.walking ? 127 : 0;
     const walk = stride && len > 0.3, aim = this.aimPoint(w, seat, p);
+    if (this.thing && carries(w, seat, this.thing)) this.clickHud(CAMP_PRESS, CAMP_SAY.wear - 1, POCKET_WORD + this.thing);
+    this.thing = 0;
     const click = this.hudClicks.shift();
     const buttons = this.held | (this.tapClear ? BTN.clear : 0) | (this.tapUse ? BTN.use : 0);
     // (a click may take something in hand to place, which shows in the world as late as a cast does)

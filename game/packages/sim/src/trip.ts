@@ -33,7 +33,9 @@ import { withEnemyMagic } from './enemy-magic';
 import { onScreen, wayIn } from './jobs';
 import { elementName, N_EL } from './elements';
 import { len } from './geom';
+import { carterLight } from './carter-state';
 import { byStones, inLamps, LAMPS, withLamps } from './lamps';
+import { walkDark } from './stag-walk';
 import { taken } from './hunt';
 import { workAdd } from './work';
 import type { Checkpoint, Mode, Post, Rest } from './mode';
@@ -784,11 +786,15 @@ export const lampAt = (w: World, n: number): Spot | undefined => run(w, 'lamp')[
 /** How near a lamp is to burning, 0 to 1. */
 export const lampHeat = (w: World, n: number): number => (!w.trip ? 0 : w.trip.lamps[n] ? 1 : Math.min(1, w.trip.heat[n * 2] / T(TRIP.town.catches)));
 export const lampLit = (w: World, n: number): boolean => !!w.trip && w.trip.lamps[n] === 1;
-/** Is this point in a lit lamp's light, with `more` u added to it? */
-export function inLight(w: World, x: number, y: number, more = 0): boolean {
-  for (let n = 0; n < MAX_LAMPS; n++) { const m = lampLit(w, n) ? lampAt(w, n) : undefined; if (m && len(m.x - x, m.y - y) < TRIP.town.light + more) return true; }
-  return false;
+/** Every light that keeps the shades out: the town's lit lamps, and the one on Bo's cart (carter.ts). */
+function lightsNow(w: World): { x: number; y: number; r: number }[] {
+  const all: { x: number; y: number; r: number }[] = [], c = carterLight(w);
+  for (let n = 0; n < MAX_LAMPS; n++) { const m = lampLit(w, n) ? lampAt(w, n) : undefined; if (m) all.push({ x: m.x, y: m.y, r: TRIP.town.light }); }
+  if (c) all.push(c);
+  return all;
 }
+/** Is this point in a lit lamp's light, with `more` u added to it? */
+export const inLight = (w: World, x: number, y: number, more = 0): boolean => lightsNow(w).some((m) => len(m.x - x, m.y - y) < m.r + more);
 const isShade = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.shade;
 
 /** People at the markers `<name>-0`, `<name>-1` and on, each once; `tag` tells one place's from another's, and `from` is the first one's `place`. */
@@ -873,10 +879,10 @@ function shadeTarget(w: World, i: number): number {
 }
 /** A lit lamp whose light lies on shade i's straight way to a point: the next spot along that light's edge, on the shorter way round. */
 function roundLight(w: World, i: number, x: number, y: number): Post | undefined {
-  const b = w.bodies, ax = b.x[i], ay = b.y[i], dx = x - ax, dy = y - ay, l2 = dx * dx + dy * dy || 1, r = TRIP.town.light;
-  for (let n = 0; n < MAX_LAMPS; n++) {
-    const m = lampLit(w, n) ? lampAt(w, n) : undefined;
-    if (!m || len(m.x - ax, m.y - ay) > r + 2.5) continue; // (far from it, straight on)
+  const b = w.bodies, ax = b.x[i], ay = b.y[i], dx = x - ax, dy = y - ay, l2 = dx * dx + dy * dy || 1;
+  for (const m of lightsNow(w)) {
+    const { r } = m;
+    if (len(m.x - ax, m.y - ay) > r + 2.5) continue; // (far from it, straight on)
     const k = Math.min(1, Math.max(0, ((m.x - ax) * dx + (m.y - ay) * dy) / l2));
     if (len(ax + dx * k - m.x, ay + dy * k - m.y) >= r + 0.1) continue;
     const from = atan2Turns(ay - m.y, ax - m.x), way = atan2Turns(y - m.y, x - m.x) - from, side = way - Math.round(way), a = from + Math.sign(side || 1) * Math.min(0.07, Math.abs(side));
@@ -891,24 +897,26 @@ function shadeWaits(w: World, i: number): Post | undefined {
   if (to >= 0) return roundLight(w, i, b.x[to], b.y[to]);
   const own = lampOf(w, i), m = own >= 0 ? lampAt(w, own) : undefined;
   if (m) { const a = (len(m.x - b.x[i], m.y - b.y[i]) > 1e-6 ? atan2Turns(b.y[i] - m.y, b.x[i] - m.x) : 0) + TRIP.circles.ahead; return [m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND, TRIP.circles.pace]; }
-  let best: { x: number; y: number } | undefined, d = Infinity;
-  for (let n = 0; n < MAX_LAMPS; n++) { const m = lampLit(w, n) ? lampAt(w, n) : undefined, e = m ? len(m.x - b.x[i], m.y - b.y[i]) : Infinity; if (e < d) { d = e; best = m; } }
+  let best: { x: number; y: number; r: number } | undefined, d = Infinity;
+  for (const m of lightsNow(w)) { const e = len(m.x - b.x[i], m.y - b.y[i]); if (e < d) { d = e; best = m; } }
   if (!best) return undefined;
-  const a = d > 1e-6 ? atan2Turns(b.y[i] - best.y, b.x[i] - best.x) : (i % 8) / 8, r = TRIP.town.light + 0.8;
+  const a = d > 1e-6 ? atan2Turns(b.y[i] - best.y, b.x[i] - best.x) : (i % 8) / 8, r = best.r + 0.8;
   return [best.x + cosTurns(a) * r, best.y + sinTurns(a) * r];
 }
 
-/** The lamps' land (lamps.ts): everything of the town's night is gone, and every lamp is dark, or, once the story is over, burns for good. */
+/** The lamps' land (lamps.ts): everything of the town's night is gone, and every lamp is dark. */
 function dawn(w: World): void {
   const t = w.trip!;
   anew(w, TOWN, t.stops[slot(TOWN, SS.by)]); townHushed(w);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.ally && t.stop[i] === TOWN + 1) { w.bodies.kind[i] = KIND.none; t.stop[i] = 0; }
-  if (taleEnded(w)) { t.lamps.fill(1); t.stops[slot(TOWN, SS.phase)] = STOP_PHASE.won; }
+  if (taleEnded(w)) t.stops[slot(TOWN, SS.phase)] = STOP_PHASE.won;
 }
+/** Its lamps once the story is over: out until the animals have walked by (stag-walk.ts), and then alight for good. */
+function burns(w: World): void { for (let n = 0; n < MAX_LAMPS; n++) { const m = lampAt(w, n); if (m) w.trip!.lamps[n] = walkDark(w, m.x, m.y) ? 0 : 1; } }
 /** By day the lamps' town has only its people, and at night, until the story is over, its shades. True: nothing more of it this tick. */
 function townByDay(w: World): boolean {
   const t = w.trip!, p = t.stops[slot(TOWN, SS.phase)], m = midOf(w, TOWN)!;
-  if (taleEnded(w)) { if ((p !== STOP_PHASE.won || !t.lamps[0] || w.bodies.kind.some((q, i) => q === KIND.ally && t.stop[i] === TOWN + 1)) && wizardFallen(w, m) > MOVES.unseen) dawn(w); return p !== STOP_PHASE.fight; }
+  if (taleEnded(w)) { if ((p !== STOP_PHASE.won || w.bodies.kind.some((q, i) => q === KIND.ally && t.stop[i] === TOWN + 1)) && wizardFallen(w, m) > MOVES.unseen) dawn(w); burns(w); return p !== STOP_PHASE.fight; }
   if (!isDark(w)) { if (p !== STOP_PHASE.ahead) dawn(w); return true; }
   if (p === STOP_PHASE.fight && wizardFallen(w, m) > TRIP.lay * TRIP.leaves) { dawn(w); return true; } // (its shades hunt nobody who has gone on without them)
   // (those who stand there by day are the same who wait by the lamp at night: they have to be gone first)

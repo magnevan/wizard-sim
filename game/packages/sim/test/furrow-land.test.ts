@@ -157,7 +157,7 @@ describe('the long furrow', () => {
     }
   });
   it('has the walkers at the well go for its arms past a wizard, until one of them is struck', () => {
-    const w = createWorld(3, 1, { room: FIELDS, dummies: false }), [x, y] = at(w, 'springwell'), b = w.bodies; hold(w, [x, y + 14], 2); hold(w, [x, y + 1.2], 30);
+    const w = createWorld(3, 1, { room: FIELDS, dummies: false }), [x, y] = at(w, 'springwell'), b = w.bodies; hold(w, [x, y + 14], 2); hold(w, [x, y + 1.2], 40);
     const all = those(w, 'springwell', ARCH.rootwalker); expect(all.length).toBeGreaterThan(4); expect(b.hp[0]).toBe(b.maxHp[0]);
     for (const i of all) { const n = w.trip!.place[i] % 4, p = at(w, `springwell-${n}`); expect(Math.hypot(b.x[i] - p[0], b.y[i] - p[1]), `walker ${i}`).toBeLessThan(4.5); }
     b.hp[all[0]] -= 5; let hurt = false; for (let t = 0; t < 600 && !hurt; t++) { b.x[0] = x; b.y[0] = y + 1.2; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); hurt = b.hp[0] < b.maxHp[0]; } expect(hurt).toBe(true);

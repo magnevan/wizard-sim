@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, goesUnder, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, goesUnder, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
 import { healthCol } from '../edge-marks-core';
 import { DEBT, MENDED, healedNow } from './sunk-ring';
 import { optOn } from '../dev-options';
@@ -50,7 +50,7 @@ const barred = (w: World, i: number): boolean => {
   if (sleeperOf(w, i) >= 0 && !wellFree(w)) return false; // nor before anyone has Life to heal them with
   if (w.bodies.arch[i] === ARCH.drum && drumStopped(w)) return false; // a wreck has no health to show
   if (goesUnder(w, i)) return false; // it would hang in the air where they stood
-  if (i < MAX_SEATS && w.seats.lifeHp[i] > 0) return true; // a Life ward's extra shows for as long as it is worn
+  if (lifeHpOf(w, i) > 0) return true; // a Life ward's extra shows for as long as it is worn
   return b.hp[i] < b.maxHp[i] || b.chill[i] > 0.02 || (b.burn[i] > 0 && b.burnPool[i] > 0);
 };
 
@@ -63,9 +63,17 @@ export function overBar(w: World, i: number, v: MarkView): { x: number; y: numbe
   return { x: Math.round(p.x), y: Math.round(p.y) - 9 - archLift(w, i) - (i < MAX_SEATS && w.seats.lifeHp[i] > 0 ? 3 : 0) };
 }
 
+/** Just over body i's head, or over the arc of their ward (HUD px; NaN behind the camera). */
+export function overHead(w: World, i: number, v: MarkView): { x: number; y: number } {
+  const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i) * growthOf(w, i));
+  return { x: p.x, y: p.y - archLift(w, i) };
+}
+
 export class HudMarks {
-  /** Room taken over a seat's health bar (HUD px; friend-runes.ts): the numbers rise from above it. */
+  /** Room taken over a seat's health bar (HUD px; friend-runes.ts, self-marks.ts): the numbers rise from above it. */
   over: (seat: number) => number = () => 0;
+  /** The seat whose health is told by the bars over your own wizard (self-marks.ts), or -1: none is drawn here for it. */
+  own = -1;
   private pops: Pop[] = [];
 
   /** A sim event (t: sim seconds): hits and heals become numbers. */
@@ -109,7 +117,7 @@ export class HudMarks {
     const b = w.bodies;
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i] || b.downed[i]) continue;
-      if (!barred(w, i)) continue;
+      if (i === this.own || !barred(w, i)) continue;
       const chill = b.chill[i], burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
       const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i) * growthOf(w, i));
       if (Number.isNaN(p.x)) continue;
@@ -165,7 +173,7 @@ export class HudMarks {
       const p = f.placed ? v.toHud(f.hx, f.hy, bodyHeight(w, f.who) * growthOf(w, f.who)) : v.toHud(f.x, f.y, 2);
       if (Number.isNaN(p.x)) continue;
       // clear of the bars, which stand higher over an arc or in a Life ward's rim
-      const lift = f.placed ? archLift(w, f.who) + (f.who < MAX_SEATS ? (w.seats.lifeHp[f.who] > 0 ? 4 : 0) + this.over(f.who) : 0) : 0;
+      const lift = f.placed ? archLift(w, f.who) + (lifeHpOf(w, f.who) > 0 && f.who !== this.own ? 4 : 0) + (f.who < MAX_SEATS ? this.over(f.who) : 0) : 0;
       const q = Math.max(0, e) / POP_LIFE, px2 = p.x + (rand(f.seed, 1) - 0.5) * 8, py2 = p.y - 14 - lift - easeOut(Math.min(1, q * 1.6)) * 8;
       if (q > 0.7 && X.bay(Math.round(px2), Math.round(py2 + e * 60)) < (q - 0.7) / 0.3) continue;
       const str = f.text ? f.text : (f.heal ? '+' : '') + f.n;

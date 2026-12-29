@@ -496,6 +496,9 @@ export const STOPS: readonly Stop[] = [
   { id: 'calm-inn', at: 'inn', name: 'the inn', out: 'inn', crews: [], who: [], more: [] },
   { id: 'calm-lit', at: 'signe-home', name: 'the town', out: 'townsman', crews: [], who: [], more: [] },
   { id: 'oldstones', at: 'stag', name: 'the old stones', offRoad: true, crews: [], who: [], more: [] },
+  // (and Bo with his cart, where he is stuck and where he gets to: carter.ts)
+  { id: 'calm-bo', at: 'bo', name: 'the carter', out: 'bo', crews: [], who: [], more: [] },
+  { id: 'calm-bo-there', at: 'bo-there', name: 'the carter', out: 'bo-there', crews: [], who: [], more: [] },
   // ---- the long furrow's (furrow-tale.ts)
   ...furrowStops(ROUND_YOU, WORKS),
 ];

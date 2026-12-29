@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BUFF_CLICK, EL, MAX_SEATS, N_EL, NO_INPUT, STRUCT, T, WARD, WARD_CLICK, aurasOn, bindingsHeld, createWorld, step, wardClickOn, wardsOn, type World } from '@wizard-sim/sim';
-import { bindingTip } from '../src/binding-rings';
-import { buffChips, wardChips, wardTip } from '../src/ward-chips';
+import { ARCH, BIND, WARD_SLOTS, allyClick, spawnAlly, takePlace, wearPlace, wornAt, BUFF_CLICK, EL, MAX_SEATS, N_EL, NO_INPUT, STRUCT, T, WARD, WARD_CLICK, aurasOn, bindingsHeld, createWorld, step, wardClickOn, wardsOn, type World } from '@wizard-sim/sim';
+import { bindingTip, ringsHeld } from '../src/binding-rings';
+import { buffChips, rowChips, wardChips, wardTip } from '../src/ward-chips';
 
 /** Puts a ward of `els` on seat `on`, held by `by`. */
 function put(w: World, on: number, by: number, ...els: number[]): void {
@@ -27,6 +27,20 @@ describe("the HUD's buffs", () => {
     expect(buffChips(w, 0).slice(0, 2).map((c) => wardTip(c, 0))).toEqual(['Regeneration on you · click to end it', 'Haste on you from Blue · click to end it']);
   });
 
+  it('the row leaves your own buffs to their Bindings', () => {
+    const w = createWorld(1, 3, { dummies: false });
+    buff(w, 0, 0, 1, EL.life); buff(w, 0, 1, 0.5); buff(w, 1, 0, 1, EL.arcane); put(w, 0, 0, EL.fire); put(w, 1, 0);
+    expect(rowChips(w, 0).map((c) => [c.click, c.seat])).toEqual([[WARD_CLICK.held, 0], [WARD_CLICK.held, 1], [BUFF_CLICK, 1]]);
+  });
+
+  it('your stone armour is a shield in the row, and not a ring of the Bindings too', () => {
+    const w = createWorld(1, 3, { dummies: false });
+    put(w, 1, 0, EL.earth); w.seats.guard[0] = 1;
+    expect(bindingsHeld(w, 0).map((h) => h.kind)).toEqual([BIND.stone, BIND.guard]);
+    expect(rowChips(w, 0).map((c) => [c.click, c.seat])).toEqual([[WARD_CLICK.held, 1]]);
+    expect(ringsHeld(w, 0).map((r) => [r.h.kind, r.place])).toEqual([[BIND.guard, 1]]);
+  });
+
   it("a Binding's ring says what it holds, and on whom", () => {
     const w = createWorld(1, 3, { dummies: false });
     buff(w, 0, 0, 1); buff(w, 1, 0, 1, EL.arcane);
@@ -42,6 +56,19 @@ describe("the HUD's wards", () => {
     expect(wardChips(w, 1).map((c) => wardTip(c, 1))).toEqual([
       'Your Plain ward on yourself · click to end it', 'Your stone armour on Red · click to end it',
       'Cold and Fire ward on you from Red · click to end it', 'Fire ward on you from Gold · click to end it']);
+  });
+
+  it('lists the ones on soldiers after yours on wizards, and a click ends that one', () => {
+    const w = createWorld(1, 2, { dummies: false }), him = spawnAlly(w, ARCH.soldier, 3, 0), s = w.seats;
+    takePlace(w, him);
+    const k = wornAt(wearPlace(w, him), 0, WARD_SLOTS);
+    s.ward[k] = WARD.ward; s.wardHp[k] = 60; s.wardBy[k] = 0; s.wardEls[k * N_EL + EL.fire - 1] = 1;
+    put(w, 1, 0);
+    expect(wardChips(w, 0).map((c) => wardTip(c, 0))).toEqual(['Your Plain ward on Blue · click to end it', 'Your Fire ward on the soldier · click to end it']);
+    expect(wardChips(w, 1).length).toBe(1);
+    const [kind, on] = allyClick(wardChips(w, 0)[1].seat, false);
+    click(w, 0, kind, on);
+    expect([wardsOn(w, him).length, wardsOn(w, 1).length]).toEqual([0, 1]);
   });
 
   it('leaves out a ward nobody holds, which no click ends', () => {

@@ -43,6 +43,11 @@ const SHOTS = [
   // an ally soldier on the plaza, set on by goblins and healed by a Life beam (--only ally-20,ally-12)
   { name: 'ally-20', q: 'shot=ally&cam=20&local=0' },
   { name: 'ally-12', q: 'shot=ally&cam=12&local=0' },
+  // whom a queued ward or buff would land on, and soldiers wearing them (--only mark-soldier,mark-friend,ally-worn,ally-haste)
+  { name: 'mark-soldier', q: 'shot=mark-soldier&cam=20&local=0' },
+  { name: 'mark-friend', q: 'shot=mark-friend&cam=20&local=0' },
+  { name: 'ally-worn', q: 'shot=ally-worn&cam=16&local=0' },
+  { name: 'ally-haste', q: 'shot=ally-haste&cam=16&local=0' },
   // twelve goblins crowding a wizard (--only pack-20,pack-12)
   { name: 'pack-20', q: 'shot=pack&cam=20&local=0' },
   { name: 'pack-12', q: 'shot=pack&cam=12&local=0' },

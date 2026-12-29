@@ -14,7 +14,7 @@
  * the same; a zone found after a gap (the view's first frame, a jump) is drawn already rolled in.
  */
 import * as THREE from 'three';
-import { veilLeft, veilReach, DT, MAX_SEATS, MAX_ZONES, STRUCT, ZONE, steamVeil, type World } from '@wizard-sim/sim';
+import { veilLeft, veilReach, DT, MAX_ZONES, STRUCT, ZONE, steamVeil, WEARERS, wearersAbout, type World } from '@wizard-sim/sim';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { GroundDecal, type HeightAt } from './decal';
 import { slopeRound } from './lean';
@@ -22,8 +22,8 @@ import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 import type { SpellLights } from './lights';
 
-/** Zones' fogs drawn at once, and with every seat's Steam veil. */
-const MAX_FOGS = 8, MAX = MAX_FOGS + MAX_SEATS;
+/** Zones' fogs drawn at once, and with everybody's Steam veil. */
+const MAX_FOGS = 8, MAX = MAX_FOGS + WEARERS;
 /** March steps through each fog's box. */
 const STEPS = 18;
 /** Seconds a fog takes to roll in. */
@@ -196,8 +196,8 @@ export class ZoneFogs {
   private readonly rime: GroundDecal;
   /** Sim time each zone slot was first seen holding its current fog (keyed by slot, with where it is). */
   private seen = new Map<number, { t0: number; x: number; y: number }>();
-  /** Sim time each seat's Steam veil was first seen worn; NaN: not worn. */
-  private readonly worn = new Array<number>(MAX_SEATS).fill(NaN);
+  /** Sim time each body's Steam veil was first seen worn. */
+  private readonly worn = new Map<number, number>();
   private lastT = -Infinity;
 
   /** `steam`: the Steam cloud (ZONE.steam) instead of Freezing fog (ZONE.frost). */
@@ -217,7 +217,7 @@ export class ZoneFogs {
   }
 
   /** Forget when each fog appeared (a lab drawing another world). */
-  reset(): void { this.seen.clear(); this.worn.fill(NaN); this.lastT = -Infinity; }
+  reset(): void { this.seen.clear(); this.worn.clear(); this.lastT = -Infinity; }
 
   /** One frame at sim time t. `startAt`: when a cloud that waits (a boiled puddle's: boil.ts) starts to roll in, or null. */
   update(w: World, t: number, heightAt: HeightAt, lights: SpellLights | null, at?: (i: number) => [number, number], startAt?: (x: number, y: number) => number | null): void {
@@ -242,11 +242,14 @@ export class ZoneFogs {
     }
     const zones = n;
     // the Steam veil: the same cloud, carried round its wearer, as wide as it scalds. A veil cast again while worn stays as thick.
-    if (this.steam && at) for (let s = 0; s < MAX_SEATS; s++) {
-      if (!steamVeil(w, s)) { this.worn[s] = NaN; continue; }
-      if (!(this.worn[s] <= t)) this.worn[s] = watching ? t : t - 9;
-      const [x, y] = at(s), age = t - this.worn[s];
-      put(x, y, veilReach(w, s), Math.min(1, veilLeft(w, s) * DT * 2) * Math.min(1, age / 0.2 + 0.2), 5.3 + s * 4.1, age, COVER.veil * (STRUCT.auraRadius / veilReach(w, s)) ** 0.35);
+    if (this.steam && at) {
+      for (const s of this.worn.keys()) if (!steamVeil(w, s)) this.worn.delete(s);
+      for (const s of wearersAbout(w)) {
+        if (!steamVeil(w, s)) continue;
+        if (!((this.worn.get(s) ?? NaN) <= t)) this.worn.set(s, watching ? t : t - 9);
+        const [x, y] = at(s), age = t - this.worn.get(s)!;
+        put(x, y, veilReach(w, s), Math.min(1, veilLeft(w, s) * DT * 2) * Math.min(1, age / 0.2 + 0.2), 5.3 + s * 4.1, age, COVER.veil * (STRUCT.auraRadius / veilReach(w, s)) ** 0.35);
+      }
     }
     this.damp.value = zones; this.U.uClock.value = t;
     this.geo.instanceCount = n;

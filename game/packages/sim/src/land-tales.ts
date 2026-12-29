@@ -173,6 +173,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
   lamps: {
     opens: 'calm-signe',
     ends: 'oldstones',
+    gives: 'oil',
     hours: [[0, HOUR.clear], [0.28, HOUR.clear + 0.45], [0.4, HOUR.sunset], [0.5, HOUR.dusk], [0.58, HOUR.late], [1, HOUR.late]],
     others: {},
     leads: { camp: { n: 4, name: 'The shaman', health: 1.6, says: ["They're mine! They were on a wall! Nobody was using them!", "Mind the antlers! MIND THE ANTLERS!"] } },

@@ -67,14 +67,16 @@ export const STAG = {
 export const STAG_PHASE = { quiet: 0, fight: 1, kneels: 2, over: 3 } as const;
 /** What one of them is at. `lies` and `rises` are the stag's alone. */
 export const DEER_DOES = { runs: 0, paws: 1, charges: 2, lies: 3, rises: 4, kneels: 5 } as const;
+/** Their walk through a town's street (stag-walk.ts): not yet, on it one way or the other, or over. */
+export const STAG_WALK = { ahead: 0, there: 1, back: 2, been: 3 } as const;
 export const MAX_STONES = 12, MAX_GLOWS = 6;
 
 /** state: the fight's own slots, then per lamp whether it is out, its heat and how long the Fire lasts, then per animal D.size. */
-const S = { phase: 0, t: 1, round: 2, next: 3, turn: 4, seat: 5, body: 6, herd: 7, broken: 8, last: 9, wall: 10, snuff: 11, wolf: 12, gone: 13, came: 14, fell: 15, dark: 16, heat: 16 + MAX_GLOWS, fire: 16 + MAX_GLOWS * 2, deer: 16 + MAX_GLOWS * 3 } as const;
+const S = { phase: 0, t: 1, round: 2, next: 3, turn: 4, seat: 5, body: 6, herd: 7, broken: 8, last: 9, wall: 10, snuff: 11, wolf: 12, gone: 13, came: 14, fell: 15, walk: 16, dark: 17, heat: 17 + MAX_GLOWS, fire: 17 + MAX_GLOWS * 2, deer: 17 + MAX_GLOWS * 3 } as const;
 /** `for`: s it does it for (ticks), `at`: the seat it means, `hit`: seats it has hit on this run, a bit each. */
 const D = { does: 0, t: 1, at: 2, hit: 3, size: 4 } as const;
-/** at: how far round the ring they are (turns), the share of its health the stag has left; then per animal x, y, face (turns), and where its run ends. */
-const A = { base: 0, share: 1, deer: 2 } as const;
+/** at: how far round the ring they are (turns), the share of its health the stag has left, how far they have come along a street (stag-walk.ts); then per animal x, y, face (turns), and where its run ends. */
+const A = { base: 0, share: 1, walked: 2, deer: 3 } as const;
 const P = { x: 0, y: 1, face: 2, toX: 3, toY: 4, size: 5 } as const;
 export interface Stag { state: Int32Array; at: Float64Array }
 export const newStag = (): Stag => ({ state: new Int32Array(S.deer + STAG.herd * D.size), at: new Float64Array(A.deer + STAG.herd * P.size) });
@@ -94,6 +96,12 @@ export const stagShare = (w: World): number => w.stag!.at[A.share];
 export interface DeerNow { x: number; y: number; face: number; does: number; t: number; /** The seat it means, while it paws and charges. */ seat: number }
 /** Animal k of the herd (0 is the stag), for whoever draws it. */
 export const deerNow = (w: World, k: number): DeerNow => ({ x: at(w, k, P.x), y: at(w, k, P.y), face: at(w, k, P.face), does: of(w, k, D.does), t: of(w, k, D.t) - (!k && of(w, k, D.does) === DEER_DOES.lies ? w.stag!.state[S.fell] : 0), seat: of(w, k, D.at) });
+/** What their walk is at (STAG_WALK) and how many u they have come; with `now`, from here on, and then nothing of them is left at the stones. */
+export function walkState(w: World, now?: number, come = 0): readonly [number, number] { const { state, at: to } = w.stag!; if (now !== undefined) { state[S.walk] = now; to[A.walked] = come; state[S.gone] = 1; } return [state[S.walk], to[A.walked]]; }
+/** Puts animal k somewhere, looking along (dx, dy), and has it do this. */
+export function animalSet(w: World, k: number, x: number, y: number, dx: number, dy: number, what: number): void { setP(w, k, P.x, x); setP(w, k, P.y, y); setP(w, k, P.face, atan2Turns(dy, dx)); does(w, k, what); }
+/** Animal k a tick on its way to a point, `speed` u/s at the most. */
+export const animalGoes = (w: World, k: number, x: number, y: number, speed: number): boolean => goes(w, k, x, y, speed);
 /** Is this body the stag as it lies there? */
 export const isStag = (w: World, i: number): boolean => !!w.stag && i >= MAX_SEATS && w.stag.state[S.body] === i + 1 && w.bodies.arch[i] === ARCH.stag;
 
@@ -248,9 +256,22 @@ function falls(w: World, ux: number, uy: number, stone: boolean): void {
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.crash, who: i, x: x + ux * STAG.nose, y: y + uy * STAG.nose });
 }
 
+/** A running animal's step of `step` u from (x, y) along (ux, uy): hurts and throws aside whoever it meets, by the body `src`, but nobody of `hit` (seats, a bit each). Returns `hit` with those it met. */
+export function runsOver(w: World, src: number, x: number, y: number, ux: number, uy: number, step: number, hit: number, hurts: number, throws: number): number {
+  const b = w.bodies, nx = x + ux * step, ny = y + uy * step;
+  for (let s = 0; s < MAX_BODIES; s++) {
+    if ((s < MAX_SEATS ? !standing(w, s) : b.kind[s] !== KIND.ally || !alive(w, s)) || (s < 31 && hit & (1 << s))) continue;
+    if (segDist(b.x[s], b.y[s], x, y, nx + ux * (STAG.nose - STAG.wide), ny + uy * (STAG.nose - STAG.wide))[0] > STAG.wide + b.r[s]) continue;
+    if (s < 31) hit |= 1 << s;
+    const side = (b.x[s] - nx) * -uy + (b.y[s] - ny) * ux >= 0 ? 1 : -1, kx = ux * 0.6 - uy * side, ky = uy * 0.6 + ux * side, l = len(kx, ky);
+    if (src >= 0) { b.x[src] = x; b.y[src] = y; b.kind[src] = KIND.enemy; strike(w, src, s, hurts, throws, kx / l, ky / l); b.kind[src] = KIND.ally; } // (an enemy's blow, for as long as it lands)
+  }
+  return hit;
+}
+
 /** A tick of animal k's run: through whoever is on its line, and the stag into what is hard. */
 function charge(w: World, k: number): void {
-  const st = w.stag!.state, b = w.bodies, x = at(w, k, P.x), y = at(w, k, P.y), dx = at(w, k, P.toX) - x, dy = at(w, k, P.toY) - y, d = len(dx, dy), step = STAG.speed / 60;
+  const st = w.stag!.state, x = at(w, k, P.x), y = at(w, k, P.y), dx = at(w, k, P.toX) - x, dy = at(w, k, P.toY) - y, d = len(dx, dy), step = STAG.speed / 60;
   if (d <= step) { does(w, k, DEER_DOES.runs); return; }
   const ux = dx / d, uy = dy / d;
   // a wall somebody raised: the others are only smoke, and end there
@@ -276,14 +297,7 @@ function charge(w: World, k: number): void {
   }
   const nx = x + ux * step, ny = y + uy * step;
   setP(w, k, P.x, nx); setP(w, k, P.y, ny);
-  const src = st[S.herd] - 1;
-  for (let s = 0; s < MAX_BODIES; s++) {
-    if ((s < MAX_SEATS ? !standing(w, s) : b.kind[s] !== KIND.ally || !alive(w, s)) || (s < 31 && of(w, k, D.hit) & (1 << s))) continue;
-    if (segDist(b.x[s], b.y[s], x, y, nx + ux * (STAG.nose - STAG.wide), ny + uy * (STAG.nose - STAG.wide))[0] > STAG.wide + b.r[s]) continue;
-    if (s < 31) setD(w, k, D.hit, of(w, k, D.hit) | (1 << s));
-    const side = (b.x[s] - nx) * -uy + (b.y[s] - ny) * ux >= 0 ? 1 : -1, kx = ux * 0.6 - uy * side, ky = uy * 0.6 + ux * side, l = len(kx, ky);
-    if (src >= 0) { b.x[src] = x; b.y[src] = y; b.kind[src] = KIND.enemy; strike(w, src, s, STAG.hurts, STAG.throws, kx / l, ky / l); b.kind[src] = KIND.ally; } // (an enemy's blow, for as long as it lands)
-  }
+  setD(w, k, D.hit, runsOver(w, st[S.herd] - 1, x, y, ux, uy, step, of(w, k, D.hit), STAG.hurts, STAG.throws));
 }
 
 /** The stag while the smoke is off it. */
@@ -385,7 +399,7 @@ function tickStag(w: World, land: StagLand): void {
   st[S.t]++;
   fixtures(w); tickStones(w);
   if (st[S.phase] >= STAG_PHASE.kneels) { const b = w.bodies; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.wolf && len(b.x[i] - m.x, b.y[i] - m.y) > STAG.prowls) b.kind[i] = KIND.none; }
-  if (st[S.phase] >= STAG_PHASE.kneels) makesRoom(w);
+  if (st[S.phase] >= STAG_PHASE.kneels && !stagGone(w)) makesRoom(w);
   if (st[S.phase] === STAG_PHASE.over) return;
   if (st[S.phase] === STAG_PHASE.quiet) {
     if (!land.out(w)) return;

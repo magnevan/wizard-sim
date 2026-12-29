@@ -8,6 +8,7 @@
  */
 import { ARCH, standsBy } from './archetypes';
 import { clearHands } from './battery';
+import { clearBoarThorns } from './boars';
 import { giveElement } from './casters';
 import { T } from './config';
 import { EL, elementName } from './elements';
@@ -15,6 +16,7 @@ import { withEnemyMagic } from './enemy-magic';
 import { len } from './geom';
 import type { Mode } from './mode';
 import { getUp } from './rally';
+import { PODS } from './roots';
 import { ROUTE } from './route';
 import { spawnEnemy } from './spawn';
 import { cosTurns, sinTurns } from './trig';
@@ -31,7 +33,7 @@ export const FOE_ROOM = {
   stand: 4, apart: 1.6,
 } as const;
 /** The stages, in enc.state[1]; [2] counts the rest between them, [3] has a bit for each of the row who has woken. */
-export const FOE_STAGE = { row: 1, cult: 2, dead: 3, horn: 4, wheel: 5, pots: 6, drum: 7, bolt: 8, band: 9, rider: 10, bees: 11, line: 12, camp: 13, mender: 14, chase: 15, pincer: 16, ahead: 17, round: 18, bunch: 19, apart: 20, swarm: 21 } as const;
+export const FOE_STAGE = { row: 1, cult: 2, dead: 3, horn: 4, wheel: 5, pots: 6, drum: 7, bolt: 8, band: 9, rider: 10, bees: 11, line: 12, camp: 13, mender: 14, chase: 15, pincer: 16, ahead: 17, round: 18, bunch: 19, apart: 20, swarm: 21, roots: 22, boars: 23, wallow: 24 } as const;
 /** Whether stage `s` is a whole pack (why: explorations/2026-12-28-what-each-role-brings). */
 const isPack = (s: number): boolean => s >= FOE_STAGE.line;
 /** Whether the wizards of the foes room have the roads' runes (a whole pack is on), and not the room's plenty. */
@@ -42,8 +44,8 @@ export function packOn(w: World): { id: string; name: string; won: number } | nu
   const id = Object.entries(FOE_STAGE).find(([, s]) => s === w.enc.state[1])![0];
   return { id, name: FOES_MODE.checkpoints!.find((c) => c.id === id)!.name, won: w.enc.state[2] };
 }
-/** The stage after each: the dead and the cult go round among themselves, the goblins with a job among themselves, and so do the packs, and those that show what it does where the same enemies stand. */
-const after = (s: number): number => (s === FOE_STAGE.swarm ? FOE_STAGE.ahead : s === FOE_STAGE.pincer ? FOE_STAGE.line : s === FOE_STAGE.dead ? FOE_STAGE.row : s === FOE_STAGE.bolt ? FOE_STAGE.rider : s === FOE_STAGE.bees ? FOE_STAGE.band : s === FOE_STAGE.band ? FOE_STAGE.horn : s + 1);
+/** The stage after each: the dead and the cult go round among themselves, the goblins with a job among themselves, and so do the packs, and those that show what it does where the same enemies stand, and what the furrow woke. */
+const after = (s: number): number => (s === FOE_STAGE.wallow ? FOE_STAGE.roots : s === FOE_STAGE.swarm ? FOE_STAGE.ahead : s === FOE_STAGE.pincer ? FOE_STAGE.line : s === FOE_STAGE.dead ? FOE_STAGE.row : s === FOE_STAGE.bolt ? FOE_STAGE.rider : s === FOE_STAGE.bees ? FOE_STAGE.band : s === FOE_STAGE.band ? FOE_STAGE.horn : s + 1);
 
 type Spot = readonly [arch: number, x: number, y: number, el?: number];
 /** `n` ordinary goblins side by side, in front. */
@@ -74,6 +76,10 @@ const STAGES: Readonly<Record<number, readonly Spot[]>> = {
   [FOE_STAGE.bunch]: [-1, 0, 1].flatMap((x) => [[ARCH.caster, x, -7], [ARCH.caster, x, -8]] as Spot[]),
   [FOE_STAGE.apart]: ring(Array<number>(6).fill(ARCH.caster), 11, 0.065),
   [FOE_STAGE.swarm]: [-1, 1].flatMap((side) => Array.from({ length: 12 }, (_, k): Spot => [ARCH.swarmer, side * (10 + Math.floor(k / 4) * 1.3), FOE_ROOM.stand + ((k % 4) - 1.5) * 1.3])),
+  // what the furrow woke
+  [FOE_STAGE.roots]: [[ARCH.rootwalker, -4.5, -9], [ARCH.rootwalker, -1.5, -10], [ARCH.rootwalker, 1.5, -10], [ARCH.rootwalker, 4.5, -9]],
+  [FOE_STAGE.boars]: [[ARCH.boar, -5, -8], [ARCH.boar, 0, -10], [ARCH.boar, 5, -8]],
+  [FOE_STAGE.wallow]: [[ARCH.greatBoar, 0, -11], [ARCH.boar, -5, -8], [ARCH.boar, 5, -8], [ARCH.boar, 0, -7]],
   [FOE_STAGE.band]: [[ARCH.wheeler, 0, -8], [ARCH.boltcart, 0, -12], [ARCH.wardrum, -4, -13], [ARCH.drummer, 4, -13], [ARCH.firepot, 7, -11], ...goblins(4)],
 };
 
@@ -81,9 +87,10 @@ const STAGES: Readonly<Record<number, readonly Spot[]>> = {
 export function startFoes(w: World, s: number): void {
   const b = w.bodies;
   for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) b.kind[i] = KIND.none;
+  clearBoarThorns(w);
   w.enc.state[1] = s; w.enc.state[2] = 0; w.enc.state[3] = 0;
   for (const [arch, x, y, el] of STAGES[s]) {
-    const i = spawnEnemy(w, arch, x, y, { face: y > 0 ? FOE_ROOM.face + 0.5 : FOE_ROOM.face });
+    const i = spawnEnemy(w, arch, x, y, { face: y > 0 ? FOE_ROOM.face + 0.5 : FOE_ROOM.face, pods: PODS.each });
     if (el) giveElement(w, i, el);
   }
   if (isPack(s)) whole(w);
@@ -159,5 +166,8 @@ export const FOES_MODE: Mode = withEnemyMagic({
     { id: 'bunch', name: 'Six archers, close together', apply: (w) => startFoes(w, FOE_STAGE.bunch) },
     { id: 'apart', name: 'The same six, spread out', apply: (w) => startFoes(w, FOE_STAGE.apart) },
     { id: 'swarm', name: 'Two dozen goblins, half from each side', apply: (w) => startFoes(w, FOE_STAGE.swarm) },
+    { id: 'roots', name: 'Four rootwalkers with pods', apply: (w) => startFoes(w, FOE_STAGE.roots) },
+    { id: 'boars', name: 'Three hedge boars', apply: (w) => startFoes(w, FOE_STAGE.boars) },
+    { id: 'wallow', name: 'The big boar and three more', apply: (w) => startFoes(w, FOE_STAGE.wallow) },
   ],
 });

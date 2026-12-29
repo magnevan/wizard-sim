@@ -14,7 +14,7 @@
    "ice": 0,
    "steam": 0
   },
-  "regen": 0.5,
+  "regen": 0.6,
   "emptyShare": 2,
   "surviveStart": 2
  },
@@ -393,7 +393,7 @@
     {
      "spell": "Flamethrower",
      "burst": 0.8,
-     "sustained": 1.1
+     "sustained": 0.9
     },
     {
      "spell": "Arcane beam",
@@ -403,12 +403,12 @@
     {
      "spell": "Arcane beam",
      "burst": 0.9,
-     "sustained": 1.4
+     "sustained": 1.1
     },
     {
      "spell": "Fire beam",
      "burst": 0.8,
-     "sustained": 1.1
+     "sustained": 0.9
     },
     {
      "spell": "Lightning arc",
@@ -418,7 +418,7 @@
     {
      "spell": "Lightning arc",
      "burst": 1,
-     "sustained": 1.3
+     "sustained": 1.1
     },
     {
      "spell": "Frost spray",
@@ -428,7 +428,7 @@
     {
      "spell": "Frost spray",
      "burst": 2.5,
-     "sustained": 3.5
+     "sustained": 2.9
     },
     {
      "spell": "Water spray",
@@ -438,37 +438,37 @@
     {
      "spell": "Rock",
      "burst": 1.3,
-     "sustained": 1.9
+     "sustained": 1.6
     },
     {
      "spell": "Rock",
      "burst": 0.6,
-     "sustained": 1.7
+     "sustained": 1.4
     },
     {
      "spell": "Fireball",
      "burst": 0.5,
-     "sustained": 1.4
+     "sustained": 1.2
     },
     {
      "spell": "Rock",
      "burst": 0.4,
-     "sustained": 1.7
+     "sustained": 1.4
     },
     {
      "spell": "Water spray",
      "burst": 0.9,
-     "sustained": 1.2
+     "sustained": 1
     },
     {
      "spell": "Arcane boulder",
      "burst": 0.7,
-     "sustained": 2
+     "sustained": 1.6
     },
     {
      "spell": "Frost boulder",
      "burst": 0.9,
-     "sustained": 2.5
+     "sustained": 2.1
     }
    ]
   },
@@ -484,7 +484,7 @@
     {
      "spell": "Flamethrower",
      "burst": 8.8,
-     "sustained": 12.2
+     "sustained": 10.2
     },
     {
      "spell": "Arcane beam",
@@ -494,12 +494,12 @@
     {
      "spell": "Arcane beam",
      "burst": 10.5,
-     "sustained": 15.5
+     "sustained": 12.9
     },
     {
      "spell": "Fire beam",
      "burst": 8.7,
-     "sustained": 12.1
+     "sustained": 10.1
     },
     {
      "spell": "Lightning arc",
@@ -509,7 +509,7 @@
     {
      "spell": "Lightning arc",
      "burst": 11,
-     "sustained": 15.2
+     "sustained": 12.7
     },
     {
      "spell": "Frost spray",
@@ -519,7 +519,7 @@
     {
      "spell": "Frost spray",
      "burst": 28.9,
-     "sustained": 40
+     "sustained": 33.4
     },
     {
      "spell": "Water spray",
@@ -529,37 +529,37 @@
     {
      "spell": "Rock",
      "burst": 14.9,
-     "sustained": 21.6
+     "sustained": 18
     },
     {
      "spell": "Rock",
      "burst": 6.9,
-     "sustained": 19.7
+     "sustained": 16.4
     },
     {
      "spell": "Fireball",
      "burst": 5.7,
-     "sustained": 16.4
+     "sustained": 13.7
     },
     {
      "spell": "Rock",
      "burst": 4.5,
-     "sustained": 19
+     "sustained": 15.8
     },
     {
      "spell": "Water spray",
      "burst": 10.2,
-     "sustained": 14.2
+     "sustained": 11.8
     },
     {
      "spell": "Arcane boulder",
      "burst": 7.9,
-     "sustained": 22.6
+     "sustained": 18.9
     },
     {
      "spell": "Frost boulder",
      "burst": 10.1,
-     "sustained": 28.8
+     "sustained": 24
     }
    ]
   },
@@ -575,7 +575,7 @@
     {
      "spell": "Flamethrower",
      "burst": 3.4,
-     "sustained": 4.8
+     "sustained": 4
     },
     {
      "spell": "Arcane beam",
@@ -585,12 +585,12 @@
     {
      "spell": "Arcane beam",
      "burst": 4.1,
-     "sustained": 6.1
+     "sustained": 5.1
     },
     {
      "spell": "Fire beam",
      "burst": 3.4,
-     "sustained": 4.7
+     "sustained": 3.9
     },
     {
      "spell": "Lightning arc",
@@ -600,7 +600,7 @@
     {
      "spell": "Lightning arc",
      "burst": 4.3,
-     "sustained": 6
+     "sustained": 5
     },
     {
      "spell": "Frost spray",
@@ -610,7 +610,7 @@
     {
      "spell": "Frost spray",
      "burst": 11.3,
-     "sustained": 15.7
+     "sustained": 13.1
     },
     {
      "spell": "Water spray",
@@ -620,37 +620,37 @@
     {
      "spell": "Rock",
      "burst": 5.8,
-     "sustained": 8.4
+     "sustained": 7
     },
     {
      "spell": "Rock",
      "burst": 2.7,
-     "sustained": 7.7
+     "sustained": 6.4
     },
     {
      "spell": "Fireball",
      "burst": 2.3,
-     "sustained": 6.4
+     "sustained": 5.4
     },
     {
      "spell": "Rock",
      "burst": 1.8,
-     "sustained": 7.4
+     "sustained": 6.2
     },
     {
      "spell": "Water spray",
      "burst": 4,
-     "sustained": 5.6
+     "sustained": 4.6
     },
     {
      "spell": "Arcane boulder",
      "burst": 3.1,
-     "sustained": 8.9
+     "sustained": 7.4
     },
     {
      "spell": "Frost boulder",
      "burst": 3.9,
-     "sustained": 11.3
+     "sustained": 9.4
     }
    ]
   },
@@ -666,7 +666,7 @@
     {
      "spell": "Flamethrower",
      "burst": 1.7,
-     "sustained": 2.4
+     "sustained": 2
     },
     {
      "spell": "Arcane beam",
@@ -676,12 +676,12 @@
     {
      "spell": "Arcane beam",
      "burst": 2.1,
-     "sustained": 3.1
+     "sustained": 2.6
     },
     {
      "spell": "Fire beam",
      "burst": 1.7,
-     "sustained": 2.4
+     "sustained": 2
     },
     {
      "spell": "Lightning arc",
@@ -691,7 +691,7 @@
     {
      "spell": "Lightning arc",
      "burst": 2.2,
-     "sustained": 3
+     "sustained": 2.5
     },
     {
      "spell": "Frost spray",
@@ -701,7 +701,7 @@
     {
      "spell": "Frost spray",
      "burst": 5.7,
-     "sustained": 7.9
+     "sustained": 6.6
     },
     {
      "spell": "Water spray",
@@ -711,37 +711,37 @@
     {
      "spell": "Rock",
      "burst": 2.9,
-     "sustained": 4.3
+     "sustained": 3.5
     },
     {
      "spell": "Rock",
      "burst": 1.4,
-     "sustained": 3.9
+     "sustained": 3.2
     },
     {
      "spell": "Fireball",
      "burst": 1.1,
-     "sustained": 3.2
+     "sustained": 2.7
     },
     {
      "spell": "Rock",
      "burst": 0.9,
-     "sustained": 3.7
+     "sustained": 3.1
     },
     {
      "spell": "Water spray",
      "burst": 2,
-     "sustained": 2.8
+     "sustained": 2.3
     },
     {
      "spell": "Arcane boulder",
      "burst": 1.6,
-     "sustained": 4.5
+     "sustained": 3.7
     },
     {
      "spell": "Frost boulder",
      "burst": 2,
-     "sustained": 5.7
+     "sustained": 4.7
     }
    ]
   },
@@ -757,7 +757,7 @@
     {
      "spell": "Flamethrower",
      "burst": 2.3,
-     "sustained": 3.2
+     "sustained": 2.6
     },
     {
      "spell": "Arcane beam",
@@ -767,12 +767,12 @@
     {
      "spell": "Arcane beam",
      "burst": 2.7,
-     "sustained": 4.1
+     "sustained": 3.4
     },
     {
      "spell": "Fire beam",
      "burst": 2.3,
-     "sustained": 3.1
+     "sustained": 2.6
     },
     {
      "spell": "Lightning arc",
@@ -782,7 +782,7 @@
     {
      "spell": "Lightning arc",
      "burst": 2.9,
-     "sustained": 4
+     "sustained": 3.3
     },
     {
      "spell": "Frost spray",
@@ -792,7 +792,7 @@
     {
      "spell": "Frost spray",
      "burst": 7.5,
-     "sustained": 10.4
+     "sustained": 8.7
     },
     {
      "spell": "Water spray",
@@ -802,37 +802,37 @@
     {
      "spell": "Rock",
      "burst": 3.9,
-     "sustained": 5.6
+     "sustained": 4.7
     },
     {
      "spell": "Rock",
      "burst": 1.8,
-     "sustained": 5.1
+     "sustained": 4.3
     },
     {
      "spell": "Fireball",
      "burst": 1.5,
-     "sustained": 4.3
+     "sustained": 3.6
     },
     {
      "spell": "Rock",
      "burst": 1.2,
-     "sustained": 5
+     "sustained": 4.1
     },
     {
      "spell": "Water spray",
      "burst": 2.7,
-     "sustained": 3.7
+     "sustained": 3.1
     },
     {
      "spell": "Arcane boulder",
      "burst": 2.1,
-     "sustained": 5.9
+     "sustained": 4.9
     },
     {
      "spell": "Frost boulder",
      "burst": 2.6,
-     "sustained": 7.5
+     "sustained": 6.3
     }
    ]
   },
@@ -848,7 +848,7 @@
     {
      "spell": "Flamethrower",
      "burst": 1.5,
-     "sustained": 2.1
+     "sustained": 1.8
     },
     {
      "spell": "Arcane beam",
@@ -858,12 +858,12 @@
     {
      "spell": "Arcane beam",
      "burst": 1.8,
-     "sustained": 2.7
+     "sustained": 2.3
     },
     {
      "spell": "Fire beam",
      "burst": 1.5,
-     "sustained": 2.1
+     "sustained": 1.8
     },
     {
      "spell": "Lightning arc",
@@ -873,7 +873,7 @@
     {
      "spell": "Lightning arc",
      "burst": 1.9,
-     "sustained": 2.6
+     "sustained": 2.2
     },
     {
      "spell": "Frost spray",
@@ -883,7 +883,7 @@
     {
      "spell": "Frost spray",
      "burst": 5,
-     "sustained": 7
+     "sustained": 5.8
     },
     {
      "spell": "Water spray",
@@ -893,37 +893,37 @@
     {
      "spell": "Rock",
      "burst": 2.6,
-     "sustained": 3.8
+     "sustained": 3.1
     },
     {
      "spell": "Rock",
      "burst": 1.2,
-     "sustained": 3.4
+     "sustained": 2.9
     },
     {
      "spell": "Fireball",
      "burst": 1,
-     "sustained": 2.9
+     "sustained": 2.4
     },
     {
      "spell": "Rock",
      "burst": 0.8,
-     "sustained": 3.3
+     "sustained": 2.8
     },
     {
      "spell": "Water spray",
      "burst": 1.8,
-     "sustained": 2.5
+     "sustained": 2.1
     },
     {
      "spell": "Arcane boulder",
      "burst": 1.4,
-     "sustained": 3.9
+     "sustained": 3.3
     },
     {
      "spell": "Frost boulder",
      "burst": 1.8,
-     "sustained": 5
+     "sustained": 4.2
     }
    ]
   },
@@ -939,7 +939,7 @@
     {
      "spell": "Flamethrower",
      "burst": 0.3,
-     "sustained": 0.4
+     "sustained": 0.3
     },
     {
      "spell": "Arcane beam",
@@ -949,12 +949,12 @@
     {
      "spell": "Arcane beam",
      "burst": 0.3,
-     "sustained": 0.5
+     "sustained": 0.4
     },
     {
      "spell": "Fire beam",
      "burst": 0.3,
-     "sustained": 0.4
+     "sustained": 0.3
     },
     {
      "spell": "Lightning arc",
@@ -974,7 +974,7 @@
     {
      "spell": "Frost spray",
      "burst": 0.8,
-     "sustained": 1.2
+     "sustained": 1
     },
     {
      "spell": "Water spray",
@@ -984,37 +984,37 @@
     {
      "spell": "Rock",
      "burst": 0.4,
-     "sustained": 0.6
-    },
-    {
-     "spell": "Rock",
-     "burst": 0.2,
-     "sustained": 0.6
-    },
-    {
-     "spell": "Fireball",
-     "burst": 0.2,
      "sustained": 0.5
     },
     {
      "spell": "Rock",
+     "burst": 0.2,
+     "sustained": 0.5
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.2,
+     "sustained": 0.4
+    },
+    {
+     "spell": "Rock",
      "burst": 0.1,
-     "sustained": 0.6
+     "sustained": 0.5
     },
     {
      "spell": "Water spray",
      "burst": 0.3,
-     "sustained": 0.4
+     "sustained": 0.3
     },
     {
      "spell": "Arcane boulder",
      "burst": 0.2,
-     "sustained": 0.7
+     "sustained": 0.5
     },
     {
      "spell": "Frost boulder",
      "burst": 0.3,
-     "sustained": 0.8
+     "sustained": 0.7
     }
    ]
   },
@@ -1055,7 +1055,7 @@
     {
      "spell": "Lightning arc",
      "burst": 0.4,
-     "sustained": 0.5
+     "sustained": 0.4
     },
     {
      "spell": "Frost spray",
@@ -1065,7 +1065,7 @@
     {
      "spell": "Frost spray",
      "burst": 1,
-     "sustained": 1.4
+     "sustained": 1.2
     },
     {
      "spell": "Water spray",
@@ -1075,37 +1075,37 @@
     {
      "spell": "Rock",
      "burst": 0.5,
-     "sustained": 0.8
-    },
-    {
-     "spell": "Rock",
-     "burst": 0.2,
-     "sustained": 0.7
-    },
-    {
-     "spell": "Fireball",
-     "burst": 0.2,
      "sustained": 0.6
     },
     {
      "spell": "Rock",
      "burst": 0.2,
-     "sustained": 0.7
+     "sustained": 0.6
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.2,
+     "sustained": 0.5
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.2,
+     "sustained": 0.6
     },
     {
      "spell": "Water spray",
      "burst": 0.4,
-     "sustained": 0.5
+     "sustained": 0.4
     },
     {
      "spell": "Arcane boulder",
      "burst": 0.3,
-     "sustained": 0.8
+     "sustained": 0.7
     },
     {
      "spell": "Frost boulder",
      "burst": 0.4,
-     "sustained": 1
+     "sustained": 0.8
     }
    ]
   },
@@ -1146,7 +1146,7 @@
     {
      "spell": "Lightning arc",
      "burst": 0.4,
-     "sustained": 0.5
+     "sustained": 0.4
     },
     {
      "spell": "Frost spray",
@@ -1156,7 +1156,7 @@
     {
      "spell": "Frost spray",
      "burst": 1,
-     "sustained": 1.4
+     "sustained": 1.2
     },
     {
      "spell": "Water spray",
@@ -1166,37 +1166,37 @@
     {
      "spell": "Rock",
      "burst": 0.5,
-     "sustained": 0.8
-    },
-    {
-     "spell": "Rock",
-     "burst": 0.2,
-     "sustained": 0.7
-    },
-    {
-     "spell": "Fireball",
-     "burst": 0.2,
      "sustained": 0.6
     },
     {
      "spell": "Rock",
      "burst": 0.2,
-     "sustained": 0.7
+     "sustained": 0.6
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.2,
+     "sustained": 0.5
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.2,
+     "sustained": 0.6
     },
     {
      "spell": "Water spray",
      "burst": 0.4,
-     "sustained": 0.5
+     "sustained": 0.4
     },
     {
      "spell": "Arcane boulder",
      "burst": 0.3,
-     "sustained": 0.8
+     "sustained": 0.7
     },
     {
      "spell": "Frost boulder",
      "burst": 0.4,
-     "sustained": 1
+     "sustained": 0.8
     }
    ]
   },
@@ -1212,7 +1212,7 @@
     {
      "spell": "Flamethrower",
      "burst": 3.1,
-     "sustained": 4.2
+     "sustained": 3.5
     },
     {
      "spell": "Arcane beam",
@@ -1222,12 +1222,12 @@
     {
      "spell": "Arcane beam",
      "burst": 3.6,
-     "sustained": 5.4
+     "sustained": 4.5
     },
     {
      "spell": "Fire beam",
      "burst": 3,
-     "sustained": 4.2
+     "sustained": 3.5
     },
     {
      "spell": "Lightning arc",
@@ -1237,7 +1237,7 @@
     {
      "spell": "Lightning arc",
      "burst": 3.8,
-     "sustained": 5.3
+     "sustained": 4.4
     },
     {
      "spell": "Frost spray",
@@ -1247,7 +1247,7 @@
     {
      "spell": "Frost spray",
      "burst": 10,
-     "sustained": 13.9
+     "sustained": 11.6
     },
     {
      "spell": "Water spray",
@@ -1257,37 +1257,37 @@
     {
      "spell": "Rock",
      "burst": 5.2,
-     "sustained": 7.5
+     "sustained": 6.3
     },
     {
      "spell": "Rock",
      "burst": 2.4,
-     "sustained": 6.9
+     "sustained": 5.7
     },
     {
      "spell": "Fireball",
      "burst": 2,
-     "sustained": 5.7
+     "sustained": 4.8
     },
     {
      "spell": "Rock",
      "burst": 1.6,
-     "sustained": 6.6
+     "sustained": 5.5
     },
     {
      "spell": "Water spray",
      "burst": 3.6,
-     "sustained": 4.9
+     "sustained": 4.1
     },
     {
      "spell": "Arcane boulder",
      "burst": 2.8,
-     "sustained": 7.9
+     "sustained": 6.6
     },
     {
      "spell": "Frost boulder",
      "burst": 3.5,
-     "sustained": 10
+     "sustained": 8.3
     }
    ]
   },
@@ -1303,7 +1303,7 @@
     {
      "spell": "Flamethrower",
      "burst": 25.5,
-     "sustained": 35.3
+     "sustained": 29.4
     },
     {
      "spell": "Arcane beam",
@@ -1313,12 +1313,12 @@
     {
      "spell": "Arcane beam",
      "burst": 30.3,
-     "sustained": 45
+     "sustained": 37.5
     },
     {
      "spell": "Fire beam",
      "burst": 25.2,
-     "sustained": 35
+     "sustained": 29.1
     },
     {
      "spell": "Lightning arc",
@@ -1328,7 +1328,7 @@
     {
      "spell": "Lightning arc",
      "burst": 31.8,
-     "sustained": 44.1
+     "sustained": 36.7
     },
     {
      "spell": "Frost spray",
@@ -1338,7 +1338,7 @@
     {
      "spell": "Frost spray",
      "burst": 83.6,
-     "sustained": 115.9
+     "sustained": 96.6
     },
     {
      "spell": "Water spray",
@@ -1348,37 +1348,37 @@
     {
      "spell": "Rock",
      "burst": 43.1,
-     "sustained": 62.4
+     "sustained": 52
     },
     {
      "spell": "Rock",
      "burst": 20,
-     "sustained": 57.1
+     "sustained": 47.6
     },
     {
      "spell": "Fireball",
      "burst": 16.7,
-     "sustained": 47.6
+     "sustained": 39.6
     },
     {
      "spell": "Rock",
      "burst": 13,
-     "sustained": 55
+     "sustained": 45.8
     },
     {
      "spell": "Water spray",
      "burst": 29.6,
-     "sustained": 41.2
+     "sustained": 34.3
     },
     {
      "spell": "Arcane boulder",
      "burst": 22.9,
-     "sustained": 65.5
+     "sustained": 54.6
     },
     {
      "spell": "Frost boulder",
      "burst": 29.1,
-     "sustained": 83.3
+     "sustained": 69.4
     }
    ]
   },
@@ -1419,7 +1419,7 @@
     {
      "spell": "Lightning arc",
      "burst": 0.1,
-     "sustained": 0.2
+     "sustained": 0.1
     },
     {
      "spell": "Frost spray",
@@ -1429,7 +1429,7 @@
     {
      "spell": "Frost spray",
      "burst": 0.3,
-     "sustained": 0.5
+     "sustained": 0.4
     },
     {
      "spell": "Water spray",
@@ -1439,7 +1439,7 @@
     {
      "spell": "Rock",
      "burst": 0.2,
-     "sustained": 0.3
+     "sustained": 0.2
     },
     {
      "spell": "Rock",
@@ -1459,12 +1459,12 @@
     {
      "spell": "Water spray",
      "burst": 0.1,
-     "sustained": 0.2
+     "sustained": 0.1
     },
     {
      "spell": "Arcane boulder",
      "burst": 0.1,
-     "sustained": 0.3
+     "sustained": 0.2
     },
     {
      "spell": "Frost boulder",
@@ -1485,7 +1485,7 @@
     {
      "spell": "Flamethrower",
      "burst": 3.1,
-     "sustained": 4.2
+     "sustained": 3.5
     },
     {
      "spell": "Arcane beam",
@@ -1495,12 +1495,12 @@
     {
      "spell": "Arcane beam",
      "burst": 3.6,
-     "sustained": 5.4
+     "sustained": 4.5
     },
     {
      "spell": "Fire beam",
      "burst": 3,
-     "sustained": 4.2
+     "sustained": 3.5
     },
     {
      "spell": "Lightning arc",
@@ -1510,7 +1510,7 @@
     {
      "spell": "Lightning arc",
      "burst": 3.8,
-     "sustained": 5.3
+     "sustained": 4.4
     },
     {
      "spell": "Frost spray",
@@ -1520,7 +1520,7 @@
     {
      "spell": "Frost spray",
      "burst": 10,
-     "sustained": 13.9
+     "sustained": 11.6
     },
     {
      "spell": "Water spray",
@@ -1530,37 +1530,37 @@
     {
      "spell": "Rock",
      "burst": 5.2,
-     "sustained": 7.5
+     "sustained": 6.3
     },
     {
      "spell": "Rock",
      "burst": 2.4,
-     "sustained": 6.9
+     "sustained": 5.7
     },
     {
      "spell": "Fireball",
      "burst": 2,
-     "sustained": 5.7
+     "sustained": 4.8
     },
     {
      "spell": "Rock",
      "burst": 1.6,
-     "sustained": 6.6
+     "sustained": 5.5
     },
     {
      "spell": "Water spray",
      "burst": 3.6,
-     "sustained": 4.9
+     "sustained": 4.1
     },
     {
      "spell": "Arcane boulder",
      "burst": 2.8,
-     "sustained": 7.9
+     "sustained": 6.6
     },
     {
      "spell": "Frost boulder",
      "burst": 3.5,
-     "sustained": 10
+     "sustained": 8.3
     }
    ]
   },
@@ -1576,7 +1576,7 @@
     {
      "spell": "Flamethrower",
      "burst": 3.1,
-     "sustained": 4.2
+     "sustained": 3.5
     },
     {
      "spell": "Arcane beam",
@@ -1586,12 +1586,12 @@
     {
      "spell": "Arcane beam",
      "burst": 3.6,
-     "sustained": 5.4
+     "sustained": 4.5
     },
     {
      "spell": "Fire beam",
      "burst": 3,
-     "sustained": 4.2
+     "sustained": 3.5
     },
     {
      "spell": "Lightning arc",
@@ -1601,7 +1601,7 @@
     {
      "spell": "Lightning arc",
      "burst": 3.8,
-     "sustained": 5.3
+     "sustained": 4.4
     },
     {
      "spell": "Frost spray",
@@ -1611,7 +1611,7 @@
     {
      "spell": "Frost spray",
      "burst": 10,
-     "sustained": 13.9
+     "sustained": 11.6
     },
     {
      "spell": "Water spray",
@@ -1621,37 +1621,37 @@
     {
      "spell": "Rock",
      "burst": 5.2,
-     "sustained": 7.5
+     "sustained": 6.3
     },
     {
      "spell": "Rock",
      "burst": 2.4,
-     "sustained": 6.9
+     "sustained": 5.7
     },
     {
      "spell": "Fireball",
      "burst": 2,
-     "sustained": 5.7
+     "sustained": 4.8
     },
     {
      "spell": "Rock",
      "burst": 1.6,
-     "sustained": 6.6
+     "sustained": 5.5
     },
     {
      "spell": "Water spray",
      "burst": 3.6,
-     "sustained": 4.9
+     "sustained": 4.1
     },
     {
      "spell": "Arcane boulder",
      "burst": 2.8,
-     "sustained": 7.9
+     "sustained": 6.6
     },
     {
      "spell": "Frost boulder",
      "burst": 3.5,
-     "sustained": 10
+     "sustained": 8.3
     }
    ]
   },
@@ -1667,7 +1667,7 @@
     {
      "spell": "Flamethrower",
      "burst": 25.5,
-     "sustained": 35.3
+     "sustained": 29.4
     },
     {
      "spell": "Arcane beam",
@@ -1677,12 +1677,12 @@
     {
      "spell": "Arcane beam",
      "burst": 30.3,
-     "sustained": 45
+     "sustained": 37.5
     },
     {
      "spell": "Fire beam",
      "burst": 25.2,
-     "sustained": 35
+     "sustained": 29.1
     },
     {
      "spell": "Lightning arc",
@@ -1692,7 +1692,7 @@
     {
      "spell": "Lightning arc",
      "burst": 31.8,
-     "sustained": 44.1
+     "sustained": 36.7
     },
     {
      "spell": "Frost spray",
@@ -1702,7 +1702,7 @@
     {
      "spell": "Frost spray",
      "burst": 83.6,
-     "sustained": 115.9
+     "sustained": 96.6
     },
     {
      "spell": "Water spray",
@@ -1712,37 +1712,37 @@
     {
      "spell": "Rock",
      "burst": 43.1,
-     "sustained": 62.4
+     "sustained": 52
     },
     {
      "spell": "Rock",
      "burst": 20,
-     "sustained": 57.1
+     "sustained": 47.6
     },
     {
      "spell": "Fireball",
      "burst": 16.7,
-     "sustained": 47.6
+     "sustained": 39.6
     },
     {
      "spell": "Rock",
      "burst": 13,
-     "sustained": 55
+     "sustained": 45.8
     },
     {
      "spell": "Water spray",
      "burst": 29.6,
-     "sustained": 41.2
+     "sustained": 34.3
     },
     {
      "spell": "Arcane boulder",
      "burst": 22.9,
-     "sustained": 65.5
+     "sustained": 54.6
     },
     {
      "spell": "Frost boulder",
      "burst": 29.1,
-     "sustained": 83.3
+     "sustained": 69.4
     }
    ]
   },
@@ -1758,7 +1758,7 @@
     {
      "spell": "Flamethrower",
      "burst": 25.5,
-     "sustained": 35.3
+     "sustained": 29.4
     },
     {
      "spell": "Arcane beam",
@@ -1768,12 +1768,12 @@
     {
      "spell": "Arcane beam",
      "burst": 30.3,
-     "sustained": 45
+     "sustained": 37.5
     },
     {
      "spell": "Fire beam",
      "burst": 25.2,
-     "sustained": 35
+     "sustained": 29.1
     },
     {
      "spell": "Lightning arc",
@@ -1783,7 +1783,7 @@
     {
      "spell": "Lightning arc",
      "burst": 31.8,
-     "sustained": 44.1
+     "sustained": 36.7
     },
     {
      "spell": "Frost spray",
@@ -1793,7 +1793,7 @@
     {
      "spell": "Frost spray",
      "burst": 83.6,
-     "sustained": 115.9
+     "sustained": 96.6
     },
     {
      "spell": "Water spray",
@@ -1803,37 +1803,37 @@
     {
      "spell": "Rock",
      "burst": 43.1,
-     "sustained": 62.4
+     "sustained": 52
     },
     {
      "spell": "Rock",
      "burst": 20,
-     "sustained": 57.1
+     "sustained": 47.6
     },
     {
      "spell": "Fireball",
      "burst": 16.7,
-     "sustained": 47.6
+     "sustained": 39.6
     },
     {
      "spell": "Rock",
      "burst": 13,
-     "sustained": 55
+     "sustained": 45.8
     },
     {
      "spell": "Water spray",
      "burst": 29.6,
-     "sustained": 41.2
+     "sustained": 34.3
     },
     {
      "spell": "Arcane boulder",
      "burst": 22.9,
-     "sustained": 65.5
+     "sustained": 54.6
     },
     {
      "spell": "Frost boulder",
      "burst": 29.1,
-     "sustained": 83.3
+     "sustained": 69.4
     }
    ]
   },
@@ -1849,7 +1849,7 @@
     {
      "spell": "Flamethrower",
      "burst": 0.5,
-     "sustained": 0.6
+     "sustained": 0.5
     },
     {
      "spell": "Arcane beam",
@@ -1859,12 +1859,12 @@
     {
      "spell": "Arcane beam",
      "burst": 0.5,
-     "sustained": 0.8
+     "sustained": 0.7
     },
     {
      "spell": "Fire beam",
      "burst": 0.5,
-     "sustained": 0.6
+     "sustained": 0.5
     },
     {
      "spell": "Lightning arc",
@@ -1874,7 +1874,7 @@
     {
      "spell": "Lightning arc",
      "burst": 0.6,
-     "sustained": 0.8
+     "sustained": 0.7
     },
     {
      "spell": "Frost spray",
@@ -1884,7 +1884,7 @@
     {
      "spell": "Frost spray",
      "burst": 1.5,
-     "sustained": 2.1
+     "sustained": 1.7
     },
     {
      "spell": "Water spray",
@@ -1894,37 +1894,37 @@
     {
      "spell": "Rock",
      "burst": 0.8,
-     "sustained": 1.1
-    },
-    {
-     "spell": "Rock",
-     "burst": 0.4,
-     "sustained": 1
-    },
-    {
-     "spell": "Fireball",
-     "burst": 0.3,
      "sustained": 0.9
     },
     {
      "spell": "Rock",
+     "burst": 0.4,
+     "sustained": 0.9
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.3,
+     "sustained": 0.7
+    },
+    {
+     "spell": "Rock",
      "burst": 0.2,
-     "sustained": 1
+     "sustained": 0.8
     },
     {
      "spell": "Water spray",
      "burst": 0.5,
-     "sustained": 0.7
+     "sustained": 0.6
     },
     {
      "spell": "Arcane boulder",
      "burst": 0.4,
-     "sustained": 1.2
+     "sustained": 1
     },
     {
      "spell": "Frost boulder",
      "burst": 0.5,
-     "sustained": 1.5
+     "sustained": 1.3
     }
    ]
   },
@@ -1940,7 +1940,7 @@
     {
      "spell": "Flamethrower",
      "burst": 25.5,
-     "sustained": 35.3
+     "sustained": 29.4
     },
     {
      "spell": "Arcane beam",
@@ -1950,12 +1950,12 @@
     {
      "spell": "Arcane beam",
      "burst": 30.3,
-     "sustained": 45
+     "sustained": 37.5
     },
     {
      "spell": "Fire beam",
      "burst": 25.2,
-     "sustained": 35
+     "sustained": 29.1
     },
     {
      "spell": "Lightning arc",
@@ -1965,7 +1965,7 @@
     {
      "spell": "Lightning arc",
      "burst": 31.8,
-     "sustained": 44.1
+     "sustained": 36.7
     },
     {
      "spell": "Frost spray",
@@ -1975,7 +1975,7 @@
     {
      "spell": "Frost spray",
      "burst": 83.6,
-     "sustained": 115.9
+     "sustained": 96.6
     },
     {
      "spell": "Water spray",
@@ -1985,37 +1985,37 @@
     {
      "spell": "Rock",
      "burst": 43.1,
-     "sustained": 62.4
+     "sustained": 52
     },
     {
      "spell": "Rock",
      "burst": 20,
-     "sustained": 57.1
+     "sustained": 47.6
     },
     {
      "spell": "Fireball",
      "burst": 16.7,
-     "sustained": 47.6
+     "sustained": 39.6
     },
     {
      "spell": "Rock",
      "burst": 13,
-     "sustained": 55
+     "sustained": 45.8
     },
     {
      "spell": "Water spray",
      "burst": 29.6,
-     "sustained": 41.2
+     "sustained": 34.3
     },
     {
      "spell": "Arcane boulder",
      "burst": 22.9,
-     "sustained": 65.5
+     "sustained": 54.6
     },
     {
      "spell": "Frost boulder",
      "burst": 29.1,
-     "sustained": 83.3
+     "sustained": 69.4
     }
    ]
   },
@@ -2031,7 +2031,7 @@
     {
      "spell": "Flamethrower",
      "burst": 1.5,
-     "sustained": 2.1
+     "sustained": 1.8
     },
     {
      "spell": "Arcane beam",
@@ -2041,12 +2041,12 @@
     {
      "spell": "Arcane beam",
      "burst": 1.8,
-     "sustained": 2.7
+     "sustained": 2.3
     },
     {
      "spell": "Fire beam",
      "burst": 1.5,
-     "sustained": 2.1
+     "sustained": 1.8
     },
     {
      "spell": "Lightning arc",
@@ -2056,7 +2056,7 @@
     {
      "spell": "Lightning arc",
      "burst": 1.9,
-     "sustained": 2.6
+     "sustained": 2.2
     },
     {
      "spell": "Frost spray",
@@ -2066,7 +2066,7 @@
     {
      "spell": "Frost spray",
      "burst": 5,
-     "sustained": 7
+     "sustained": 5.8
     },
     {
      "spell": "Water spray",
@@ -2076,37 +2076,37 @@
     {
      "spell": "Rock",
      "burst": 2.6,
-     "sustained": 3.8
+     "sustained": 3.1
     },
     {
      "spell": "Rock",
      "burst": 1.2,
-     "sustained": 3.4
+     "sustained": 2.9
     },
     {
      "spell": "Fireball",
      "burst": 1,
-     "sustained": 2.9
+     "sustained": 2.4
     },
     {
      "spell": "Rock",
      "burst": 0.8,
-     "sustained": 3.3
+     "sustained": 2.8
     },
     {
      "spell": "Water spray",
      "burst": 1.8,
-     "sustained": 2.5
+     "sustained": 2.1
     },
     {
      "spell": "Arcane boulder",
      "burst": 1.4,
-     "sustained": 3.9
+     "sustained": 3.3
     },
     {
      "spell": "Frost boulder",
      "burst": 1.8,
-     "sustained": 5
+     "sustained": 4.2
     }
    ]
   },
@@ -2122,7 +2122,7 @@
     {
      "spell": "Flamethrower",
      "burst": 25.5,
-     "sustained": 35.3
+     "sustained": 29.4
     },
     {
      "spell": "Arcane beam",
@@ -2132,12 +2132,12 @@
     {
      "spell": "Arcane beam",
      "burst": 30.3,
-     "sustained": 45
+     "sustained": 37.5
     },
     {
      "spell": "Fire beam",
      "burst": 25.2,
-     "sustained": 35
+     "sustained": 29.1
     },
     {
      "spell": "Lightning arc",
@@ -2147,7 +2147,7 @@
     {
      "spell": "Lightning arc",
      "burst": 31.8,
-     "sustained": 44.1
+     "sustained": 36.7
     },
     {
      "spell": "Frost spray",
@@ -2157,7 +2157,7 @@
     {
      "spell": "Frost spray",
      "burst": 83.6,
-     "sustained": 115.9
+     "sustained": 96.6
     },
     {
      "spell": "Water spray",
@@ -2167,37 +2167,37 @@
     {
      "spell": "Rock",
      "burst": 43.1,
-     "sustained": 62.4
+     "sustained": 52
     },
     {
      "spell": "Rock",
      "burst": 20,
-     "sustained": 57.1
+     "sustained": 47.6
     },
     {
      "spell": "Fireball",
      "burst": 16.7,
-     "sustained": 47.6
+     "sustained": 39.6
     },
     {
      "spell": "Rock",
      "burst": 13,
-     "sustained": 55
+     "sustained": 45.8
     },
     {
      "spell": "Water spray",
      "burst": 29.6,
-     "sustained": 41.2
+     "sustained": 34.3
     },
     {
      "spell": "Arcane boulder",
      "burst": 22.9,
-     "sustained": 65.5
+     "sustained": 54.6
     },
     {
      "spell": "Frost boulder",
      "burst": 29.1,
-     "sustained": 83.3
+     "sustained": 69.4
     }
    ]
   },
@@ -2213,7 +2213,7 @@
     {
      "spell": "Flamethrower",
      "burst": 25.5,
-     "sustained": 35.3
+     "sustained": 29.4
     },
     {
      "spell": "Arcane beam",
@@ -2223,12 +2223,12 @@
     {
      "spell": "Arcane beam",
      "burst": 30.3,
-     "sustained": 45
+     "sustained": 37.5
     },
     {
      "spell": "Fire beam",
      "burst": 25.2,
-     "sustained": 35
+     "sustained": 29.1
     },
     {
      "spell": "Lightning arc",
@@ -2238,7 +2238,7 @@
     {
      "spell": "Lightning arc",
      "burst": 31.8,
-     "sustained": 44.1
+     "sustained": 36.7
     },
     {
      "spell": "Frost spray",
@@ -2248,7 +2248,7 @@
     {
      "spell": "Frost spray",
      "burst": 83.6,
-     "sustained": 115.9
+     "sustained": 96.6
     },
     {
      "spell": "Water spray",
@@ -2258,37 +2258,37 @@
     {
      "spell": "Rock",
      "burst": 43.1,
-     "sustained": 62.4
+     "sustained": 52
     },
     {
      "spell": "Rock",
      "burst": 20,
-     "sustained": 57.1
+     "sustained": 47.6
     },
     {
      "spell": "Fireball",
      "burst": 16.7,
-     "sustained": 47.6
+     "sustained": 39.6
     },
     {
      "spell": "Rock",
      "burst": 13,
-     "sustained": 55
+     "sustained": 45.8
     },
     {
      "spell": "Water spray",
      "burst": 29.6,
-     "sustained": 41.2
+     "sustained": 34.3
     },
     {
      "spell": "Arcane boulder",
      "burst": 22.9,
-     "sustained": 65.5
+     "sustained": 54.6
     },
     {
      "spell": "Frost boulder",
      "burst": 29.1,
-     "sustained": 83.3
+     "sustained": 69.4
     }
    ]
   },
@@ -2304,7 +2304,7 @@
     {
      "spell": "Flamethrower",
      "burst": 1.1,
-     "sustained": 1.6
+     "sustained": 1.3
     },
     {
      "spell": "Arcane beam",
@@ -2314,12 +2314,12 @@
     {
      "spell": "Arcane beam",
      "burst": 1.4,
-     "sustained": 2
+     "sustained": 1.7
     },
     {
      "spell": "Fire beam",
      "burst": 1.1,
-     "sustained": 1.6
+     "sustained": 1.3
     },
     {
      "spell": "Lightning arc",
@@ -2329,7 +2329,7 @@
     {
      "spell": "Lightning arc",
      "burst": 1.4,
-     "sustained": 2
+     "sustained": 1.7
     },
     {
      "spell": "Frost spray",
@@ -2339,7 +2339,7 @@
     {
      "spell": "Frost spray",
      "burst": 3.8,
-     "sustained": 5.2
+     "sustained": 4.4
     },
     {
      "spell": "Water spray",
@@ -2349,37 +2349,37 @@
     {
      "spell": "Rock",
      "burst": 1.9,
-     "sustained": 2.8
+     "sustained": 2.3
     },
     {
      "spell": "Rock",
      "burst": 0.9,
-     "sustained": 2.6
+     "sustained": 2.1
     },
     {
      "spell": "Fireball",
      "burst": 0.7,
-     "sustained": 2.1
+     "sustained": 1.8
     },
     {
      "spell": "Rock",
      "burst": 0.6,
-     "sustained": 2.5
+     "sustained": 2.1
     },
     {
      "spell": "Water spray",
      "burst": 1.3,
-     "sustained": 1.9
+     "sustained": 1.5
     },
     {
      "spell": "Arcane boulder",
      "burst": 1,
-     "sustained": 3
+     "sustained": 2.5
     },
     {
      "spell": "Frost boulder",
      "burst": 1.3,
-     "sustained": 3.8
+     "sustained": 3.1
     }
    ]
   },
@@ -2395,7 +2395,7 @@
     {
      "spell": "Flamethrower",
      "burst": 25.5,
-     "sustained": 35.3
+     "sustained": 29.4
     },
     {
      "spell": "Arcane beam",
@@ -2405,12 +2405,12 @@
     {
      "spell": "Arcane beam",
      "burst": 30.3,
-     "sustained": 45
+     "sustained": 37.5
     },
     {
      "spell": "Fire beam",
      "burst": 25.2,
-     "sustained": 35
+     "sustained": 29.1
     },
     {
      "spell": "Lightning arc",
@@ -2420,7 +2420,7 @@
     {
      "spell": "Lightning arc",
      "burst": 31.8,
-     "sustained": 44.1
+     "sustained": 36.7
     },
     {
      "spell": "Frost spray",
@@ -2430,7 +2430,7 @@
     {
      "spell": "Frost spray",
      "burst": 83.6,
-     "sustained": 115.9
+     "sustained": 96.6
     },
     {
      "spell": "Water spray",
@@ -2440,37 +2440,37 @@
     {
      "spell": "Rock",
      "burst": 43.1,
-     "sustained": 62.4
+     "sustained": 52
     },
     {
      "spell": "Rock",
      "burst": 20,
-     "sustained": 57.1
+     "sustained": 47.6
     },
     {
      "spell": "Fireball",
      "burst": 16.7,
-     "sustained": 47.6
+     "sustained": 39.6
     },
     {
      "spell": "Rock",
      "burst": 13,
-     "sustained": 55
+     "sustained": 45.8
     },
     {
      "spell": "Water spray",
      "burst": 29.6,
-     "sustained": 41.2
+     "sustained": 34.3
     },
     {
      "spell": "Arcane boulder",
      "burst": 22.9,
-     "sustained": 65.5
+     "sustained": 54.6
     },
     {
      "spell": "Frost boulder",
      "burst": 29.1,
-     "sustained": 83.3
+     "sustained": 69.4
     }
    ]
   },
@@ -2486,7 +2486,7 @@
     {
      "spell": "Flamethrower",
      "burst": 0.6,
-     "sustained": 0.8
+     "sustained": 0.7
     },
     {
      "spell": "Arcane beam",
@@ -2496,12 +2496,12 @@
     {
      "spell": "Arcane beam",
      "burst": 0.7,
-     "sustained": 1.1
+     "sustained": 0.9
     },
     {
      "spell": "Fire beam",
      "burst": 0.6,
-     "sustained": 0.8
+     "sustained": 0.7
     },
     {
      "spell": "Lightning arc",
@@ -2511,7 +2511,7 @@
     {
      "spell": "Lightning arc",
      "burst": 0.8,
-     "sustained": 1.1
+     "sustained": 0.9
     },
     {
      "spell": "Frost spray",
@@ -2521,7 +2521,7 @@
     {
      "spell": "Frost spray",
      "burst": 2,
-     "sustained": 2.8
+     "sustained": 2.3
     },
     {
      "spell": "Water spray",
@@ -2531,37 +2531,37 @@
     {
      "spell": "Rock",
      "burst": 1,
-     "sustained": 1.5
+     "sustained": 1.3
     },
     {
      "spell": "Rock",
      "burst": 0.5,
-     "sustained": 1.4
+     "sustained": 1.1
     },
     {
      "spell": "Fireball",
      "burst": 0.4,
-     "sustained": 1.1
+     "sustained": 1
     },
     {
      "spell": "Rock",
      "burst": 0.3,
-     "sustained": 1.3
+     "sustained": 1.1
     },
     {
      "spell": "Water spray",
      "burst": 0.7,
-     "sustained": 1
+     "sustained": 0.8
     },
     {
      "spell": "Arcane boulder",
      "burst": 0.6,
-     "sustained": 1.6
+     "sustained": 1.3
     },
     {
      "spell": "Frost boulder",
      "burst": 0.7,
-     "sustained": 2
+     "sustained": 1.7
     }
    ]
   },
@@ -2577,7 +2577,7 @@
     {
      "spell": "Flamethrower",
      "burst": 1.1,
-     "sustained": 1.6
+     "sustained": 1.3
     },
     {
      "spell": "Arcane beam",
@@ -2587,12 +2587,12 @@
     {
      "spell": "Arcane beam",
      "burst": 1.4,
-     "sustained": 2
+     "sustained": 1.7
     },
     {
      "spell": "Fire beam",
      "burst": 1.1,
-     "sustained": 1.6
+     "sustained": 1.3
     },
     {
      "spell": "Lightning arc",
@@ -2602,7 +2602,7 @@
     {
      "spell": "Lightning arc",
      "burst": 1.4,
-     "sustained": 2
+     "sustained": 1.7
     },
     {
      "spell": "Frost spray",
@@ -2612,7 +2612,7 @@
     {
      "spell": "Frost spray",
      "burst": 3.8,
-     "sustained": 5.2
+     "sustained": 4.4
     },
     {
      "spell": "Water spray",
@@ -2622,37 +2622,37 @@
     {
      "spell": "Rock",
      "burst": 1.9,
-     "sustained": 2.8
+     "sustained": 2.3
     },
     {
      "spell": "Rock",
      "burst": 0.9,
-     "sustained": 2.6
+     "sustained": 2.1
     },
     {
      "spell": "Fireball",
      "burst": 0.7,
-     "sustained": 2.1
+     "sustained": 1.8
     },
     {
      "spell": "Rock",
      "burst": 0.6,
-     "sustained": 2.5
+     "sustained": 2.1
     },
     {
      "spell": "Water spray",
      "burst": 1.3,
-     "sustained": 1.9
+     "sustained": 1.5
     },
     {
      "spell": "Arcane boulder",
      "burst": 1,
-     "sustained": 3
+     "sustained": 2.5
     },
     {
      "spell": "Frost boulder",
      "burst": 1.3,
-     "sustained": 3.8
+     "sustained": 3.1
     }
    ]
   },
@@ -2668,7 +2668,7 @@
     {
      "spell": "Flamethrower",
      "burst": 3.3,
-     "sustained": 4.6
+     "sustained": 3.8
     },
     {
      "spell": "Arcane beam",
@@ -2678,12 +2678,12 @@
     {
      "spell": "Arcane beam",
      "burst": 3.9,
-     "sustained": 5.9
+     "sustained": 4.9
     },
     {
      "spell": "Fire beam",
      "burst": 3.3,
-     "sustained": 4.5
+     "sustained": 3.8
     },
     {
      "spell": "Lightning arc",
@@ -2693,7 +2693,7 @@
     {
      "spell": "Lightning arc",
      "burst": 4.1,
-     "sustained": 5.7
+     "sustained": 4.8
     },
     {
      "spell": "Frost spray",
@@ -2703,7 +2703,7 @@
     {
      "spell": "Frost spray",
      "burst": 10.9,
-     "sustained": 15.1
+     "sustained": 12.6
     },
     {
      "spell": "Water spray",
@@ -2713,37 +2713,37 @@
     {
      "spell": "Rock",
      "burst": 5.6,
-     "sustained": 8.1
+     "sustained": 6.8
     },
     {
      "spell": "Rock",
      "burst": 2.6,
-     "sustained": 7.4
+     "sustained": 6.2
     },
     {
      "spell": "Fireball",
      "burst": 2.2,
-     "sustained": 6.2
+     "sustained": 5.2
     },
     {
      "spell": "Rock",
      "burst": 1.7,
-     "sustained": 7.2
+     "sustained": 6
     },
     {
      "spell": "Water spray",
      "burst": 3.8,
-     "sustained": 5.4
+     "sustained": 4.5
     },
     {
      "spell": "Arcane boulder",
      "burst": 3,
-     "sustained": 8.5
+     "sustained": 7.1
     },
     {
      "spell": "Frost boulder",
      "burst": 3.8,
-     "sustained": 10.8
+     "sustained": 9
     }
    ]
   },
@@ -2759,7 +2759,7 @@
     {
      "spell": "Flamethrower",
      "burst": 2,
-     "sustained": 2.8
+     "sustained": 2.4
     },
     {
      "spell": "Arcane beam",
@@ -2769,12 +2769,12 @@
     {
      "spell": "Arcane beam",
      "burst": 2.4,
-     "sustained": 3.6
+     "sustained": 3
     },
     {
      "spell": "Fire beam",
      "burst": 2,
-     "sustained": 2.8
+     "sustained": 2.3
     },
     {
      "spell": "Lightning arc",
@@ -2784,7 +2784,7 @@
     {
      "spell": "Lightning arc",
      "burst": 2.5,
-     "sustained": 3.5
+     "sustained": 2.9
     },
     {
      "spell": "Frost spray",
@@ -2794,7 +2794,7 @@
     {
      "spell": "Frost spray",
      "burst": 6.7,
-     "sustained": 9.3
+     "sustained": 7.7
     },
     {
      "spell": "Water spray",
@@ -2804,37 +2804,37 @@
     {
      "spell": "Rock",
      "burst": 3.5,
-     "sustained": 5
+     "sustained": 4.2
     },
     {
      "spell": "Rock",
      "burst": 1.6,
-     "sustained": 4.6
+     "sustained": 3.8
     },
     {
      "spell": "Fireball",
      "burst": 1.3,
-     "sustained": 3.8
+     "sustained": 3.2
     },
     {
      "spell": "Rock",
      "burst": 1,
-     "sustained": 4.4
+     "sustained": 3.7
     },
     {
      "spell": "Water spray",
      "burst": 2.4,
-     "sustained": 3.3
+     "sustained": 2.7
     },
     {
      "spell": "Arcane boulder",
      "burst": 1.8,
-     "sustained": 5.2
+     "sustained": 4.4
     },
     {
      "spell": "Frost boulder",
      "burst": 2.3,
-     "sustained": 6.7
+     "sustained": 5.6
     }
    ]
   },
@@ -2850,7 +2850,7 @@
     {
      "spell": "Flamethrower",
      "burst": 5.6,
-     "sustained": 7.8
+     "sustained": 6.5
     },
     {
      "spell": "Arcane beam",
@@ -2860,12 +2860,12 @@
     {
      "spell": "Arcane beam",
      "burst": 6.7,
-     "sustained": 9.9
+     "sustained": 8.3
     },
     {
      "spell": "Fire beam",
      "burst": 5.6,
-     "sustained": 7.7
+     "sustained": 6.4
     },
     {
      "spell": "Lightning arc",
@@ -2875,7 +2875,7 @@
     {
      "spell": "Lightning arc",
      "burst": 7,
-     "sustained": 9.7
+     "sustained": 8.1
     },
     {
      "spell": "Frost spray",
@@ -2885,7 +2885,7 @@
     {
      "spell": "Frost spray",
      "burst": 18.4,
-     "sustained": 25.5
+     "sustained": 21.3
     },
     {
      "spell": "Water spray",
@@ -2895,37 +2895,37 @@
     {
      "spell": "Rock",
      "burst": 9.5,
-     "sustained": 13.8
+     "sustained": 11.5
     },
     {
      "spell": "Rock",
      "burst": 4.4,
-     "sustained": 12.6
+     "sustained": 10.5
     },
     {
      "spell": "Fireball",
      "burst": 3.7,
-     "sustained": 10.5
+     "sustained": 8.7
     },
     {
      "spell": "Rock",
      "burst": 2.9,
-     "sustained": 12.1
+     "sustained": 10.1
     },
     {
      "spell": "Water spray",
      "burst": 6.5,
-     "sustained": 9.1
+     "sustained": 7.6
     },
     {
      "spell": "Arcane boulder",
      "burst": 5,
-     "sustained": 14.4
+     "sustained": 12
     },
     {
      "spell": "Frost boulder",
      "burst": 6.4,
-     "sustained": 18.3
+     "sustained": 15.3
     }
    ]
   },
@@ -2941,7 +2941,7 @@
     {
      "spell": "Flamethrower",
      "burst": 8.8,
-     "sustained": 12.2
+     "sustained": 10.2
     },
     {
      "spell": "Arcane beam",
@@ -2951,12 +2951,12 @@
     {
      "spell": "Arcane beam",
      "burst": 10.5,
-     "sustained": 15.5
+     "sustained": 12.9
     },
     {
      "spell": "Fire beam",
      "burst": 8.7,
-     "sustained": 12.1
+     "sustained": 10.1
     },
     {
      "spell": "Lightning arc",
@@ -2966,7 +2966,7 @@
     {
      "spell": "Lightning arc",
      "burst": 11,
-     "sustained": 15.2
+     "sustained": 12.7
     },
     {
      "spell": "Frost spray",
@@ -2976,7 +2976,7 @@
     {
      "spell": "Frost spray",
      "burst": 28.9,
-     "sustained": 40
+     "sustained": 33.4
     },
     {
      "spell": "Water spray",
@@ -2986,37 +2986,37 @@
     {
      "spell": "Rock",
      "burst": 14.9,
-     "sustained": 21.6
+     "sustained": 18
     },
     {
      "spell": "Rock",
      "burst": 6.9,
-     "sustained": 19.7
+     "sustained": 16.4
     },
     {
      "spell": "Fireball",
      "burst": 5.7,
-     "sustained": 16.4
+     "sustained": 13.7
     },
     {
      "spell": "Rock",
      "burst": 4.5,
-     "sustained": 19
+     "sustained": 15.8
     },
     {
      "spell": "Water spray",
      "burst": 10.2,
-     "sustained": 14.2
+     "sustained": 11.8
     },
     {
      "spell": "Arcane boulder",
      "burst": 7.9,
-     "sustained": 22.6
+     "sustained": 18.9
     },
     {
      "spell": "Frost boulder",
      "burst": 10.1,
-     "sustained": 28.8
+     "sustained": 24
     }
    ]
   },
@@ -3032,7 +3032,7 @@
     {
      "spell": "Flamethrower",
      "burst": 1.1,
-     "sustained": 1.6
+     "sustained": 1.3
     },
     {
      "spell": "Arcane beam",
@@ -3042,12 +3042,12 @@
     {
      "spell": "Arcane beam",
      "burst": 1.4,
-     "sustained": 2
+     "sustained": 1.7
     },
     {
      "spell": "Fire beam",
      "burst": 1.1,
-     "sustained": 1.6
+     "sustained": 1.3
     },
     {
      "spell": "Lightning arc",
@@ -3057,7 +3057,7 @@
     {
      "spell": "Lightning arc",
      "burst": 1.4,
-     "sustained": 2
+     "sustained": 1.7
     },
     {
      "spell": "Frost spray",
@@ -3067,7 +3067,7 @@
     {
      "spell": "Frost spray",
      "burst": 3.8,
-     "sustained": 5.2
+     "sustained": 4.4
     },
     {
      "spell": "Water spray",
@@ -3077,37 +3077,37 @@
     {
      "spell": "Rock",
      "burst": 1.9,
-     "sustained": 2.8
+     "sustained": 2.3
     },
     {
      "spell": "Rock",
      "burst": 0.9,
-     "sustained": 2.6
+     "sustained": 2.1
     },
     {
      "spell": "Fireball",
      "burst": 0.7,
-     "sustained": 2.1
+     "sustained": 1.8
     },
     {
      "spell": "Rock",
      "burst": 0.6,
-     "sustained": 2.5
+     "sustained": 2.1
     },
     {
      "spell": "Water spray",
      "burst": 1.3,
-     "sustained": 1.9
+     "sustained": 1.5
     },
     {
      "spell": "Arcane boulder",
      "burst": 1,
-     "sustained": 3
+     "sustained": 2.5
     },
     {
      "spell": "Frost boulder",
      "burst": 1.3,
-     "sustained": 3.8
+     "sustained": 3.1
     }
    ]
   },
@@ -3123,7 +3123,7 @@
     {
      "spell": "Flamethrower",
      "burst": 3.6,
-     "sustained": 4.9
+     "sustained": 4.1
     },
     {
      "spell": "Arcane beam",
@@ -3133,12 +3133,12 @@
     {
      "spell": "Arcane beam",
      "burst": 4.2,
-     "sustained": 6.3
+     "sustained": 5.3
     },
     {
      "spell": "Fire beam",
      "burst": 3.5,
-     "sustained": 4.9
+     "sustained": 4.1
     },
     {
      "spell": "Lightning arc",
@@ -3148,7 +3148,7 @@
     {
      "spell": "Lightning arc",
      "burst": 4.5,
-     "sustained": 6.2
+     "sustained": 5.1
     },
     {
      "spell": "Frost spray",
@@ -3158,7 +3158,7 @@
     {
      "spell": "Frost spray",
      "burst": 11.7,
-     "sustained": 16.2
+     "sustained": 13.5
     },
     {
      "spell": "Water spray",
@@ -3168,37 +3168,37 @@
     {
      "spell": "Rock",
      "burst": 6,
-     "sustained": 8.8
+     "sustained": 7.3
     },
     {
      "spell": "Rock",
      "burst": 2.8,
-     "sustained": 8
+     "sustained": 6.7
     },
     {
      "spell": "Fireball",
      "burst": 2.3,
-     "sustained": 6.7
+     "sustained": 5.6
     },
     {
      "spell": "Rock",
      "burst": 1.8,
-     "sustained": 7.7
+     "sustained": 6.4
     },
     {
      "spell": "Water spray",
      "burst": 4.1,
-     "sustained": 5.8
+     "sustained": 4.8
     },
     {
      "spell": "Arcane boulder",
      "burst": 3.2,
-     "sustained": 9.2
+     "sustained": 7.7
     },
     {
      "spell": "Frost boulder",
      "burst": 4.1,
-     "sustained": 11.7
+     "sustained": 9.7
     }
    ]
   },
@@ -3214,7 +3214,7 @@
     {
      "spell": "Flamethrower",
      "burst": 1,
-     "sustained": 1.4
+     "sustained": 1.2
     },
     {
      "spell": "Arcane beam",
@@ -3224,12 +3224,12 @@
     {
      "spell": "Arcane beam",
      "burst": 1.2,
-     "sustained": 1.8
+     "sustained": 1.5
     },
     {
      "spell": "Fire beam",
      "burst": 1,
-     "sustained": 1.4
+     "sustained": 1.2
     },
     {
      "spell": "Lightning arc",
@@ -3239,7 +3239,7 @@
     {
      "spell": "Lightning arc",
      "burst": 1.3,
-     "sustained": 1.8
+     "sustained": 1.5
     },
     {
      "spell": "Frost spray",
@@ -3249,7 +3249,7 @@
     {
      "spell": "Frost spray",
      "burst": 3.3,
-     "sustained": 4.6
+     "sustained": 3.9
     },
     {
      "spell": "Water spray",
@@ -3259,37 +3259,37 @@
     {
      "spell": "Rock",
      "burst": 1.7,
-     "sustained": 2.5
+     "sustained": 2.1
     },
     {
      "spell": "Rock",
      "burst": 0.8,
-     "sustained": 2.3
+     "sustained": 1.9
     },
     {
      "spell": "Fireball",
      "burst": 0.7,
-     "sustained": 1.9
+     "sustained": 1.6
     },
     {
      "spell": "Rock",
      "burst": 0.5,
-     "sustained": 2.2
+     "sustained": 1.8
     },
     {
      "spell": "Water spray",
      "burst": 1.2,
-     "sustained": 1.6
+     "sustained": 1.4
     },
     {
      "spell": "Arcane boulder",
      "burst": 0.9,
-     "sustained": 2.6
+     "sustained": 2.2
     },
     {
      "spell": "Frost boulder",
      "burst": 1.2,
-     "sustained": 3.3
+     "sustained": 2.8
     }
    ]
   },
@@ -3305,7 +3305,7 @@
     {
      "spell": "Flamethrower",
      "burst": 1.5,
-     "sustained": 2.1
+     "sustained": 1.8
     },
     {
      "spell": "Arcane beam",
@@ -3315,12 +3315,12 @@
     {
      "spell": "Arcane beam",
      "burst": 1.8,
-     "sustained": 2.7
+     "sustained": 2.3
     },
     {
      "spell": "Fire beam",
      "burst": 1.5,
-     "sustained": 2.1
+     "sustained": 1.8
     },
     {
      "spell": "Lightning arc",
@@ -3330,7 +3330,7 @@
     {
      "spell": "Lightning arc",
      "burst": 1.9,
-     "sustained": 2.6
+     "sustained": 2.2
     },
     {
      "spell": "Frost spray",
@@ -3340,7 +3340,7 @@
     {
      "spell": "Frost spray",
      "burst": 5,
-     "sustained": 7
+     "sustained": 5.8
     },
     {
      "spell": "Water spray",
@@ -3350,37 +3350,37 @@
     {
      "spell": "Rock",
      "burst": 2.6,
-     "sustained": 3.8
+     "sustained": 3.1
     },
     {
      "spell": "Rock",
      "burst": 1.2,
-     "sustained": 3.4
+     "sustained": 2.9
     },
     {
      "spell": "Fireball",
      "burst": 1,
-     "sustained": 2.9
+     "sustained": 2.4
     },
     {
      "spell": "Rock",
      "burst": 0.8,
-     "sustained": 3.3
+     "sustained": 2.8
     },
     {
      "spell": "Water spray",
      "burst": 1.8,
-     "sustained": 2.5
+     "sustained": 2.1
     },
     {
      "spell": "Arcane boulder",
      "burst": 1.4,
-     "sustained": 3.9
+     "sustained": 3.3
     },
     {
      "spell": "Frost boulder",
      "burst": 1.8,
-     "sustained": 5
+     "sustained": 4.2
     }
    ]
   },
@@ -3396,7 +3396,7 @@
     {
      "spell": "Flamethrower",
      "burst": 2.3,
-     "sustained": 3.2
+     "sustained": 2.6
     },
     {
      "spell": "Arcane beam",
@@ -3406,12 +3406,12 @@
     {
      "spell": "Arcane beam",
      "burst": 2.7,
-     "sustained": 4.1
+     "sustained": 3.4
     },
     {
      "spell": "Fire beam",
      "burst": 2.3,
-     "sustained": 3.1
+     "sustained": 2.6
     },
     {
      "spell": "Lightning arc",
@@ -3421,7 +3421,7 @@
     {
      "spell": "Lightning arc",
      "burst": 2.9,
-     "sustained": 4
+     "sustained": 3.3
     },
     {
      "spell": "Frost spray",
@@ -3431,7 +3431,7 @@
     {
      "spell": "Frost spray",
      "burst": 7.5,
-     "sustained": 10.4
+     "sustained": 8.7
     },
     {
      "spell": "Water spray",
@@ -3441,37 +3441,37 @@
     {
      "spell": "Rock",
      "burst": 3.9,
-     "sustained": 5.6
+     "sustained": 4.7
     },
     {
      "spell": "Rock",
      "burst": 1.8,
-     "sustained": 5.1
+     "sustained": 4.3
     },
     {
      "spell": "Fireball",
      "burst": 1.5,
-     "sustained": 4.3
+     "sustained": 3.6
     },
     {
      "spell": "Rock",
      "burst": 1.2,
-     "sustained": 5
+     "sustained": 4.1
     },
     {
      "spell": "Water spray",
      "burst": 2.7,
-     "sustained": 3.7
+     "sustained": 3.1
     },
     {
      "spell": "Arcane boulder",
      "burst": 2.1,
-     "sustained": 5.9
+     "sustained": 4.9
     },
     {
      "spell": "Frost boulder",
      "burst": 2.6,
-     "sustained": 7.5
+     "sustained": 6.3
     }
    ]
   },
@@ -3487,7 +3487,7 @@
     {
      "spell": "Flamethrower",
      "burst": 8.8,
-     "sustained": 12.2
+     "sustained": 10.2
     },
     {
      "spell": "Arcane beam",
@@ -3497,12 +3497,12 @@
     {
      "spell": "Arcane beam",
      "burst": 10.5,
-     "sustained": 15.5
+     "sustained": 12.9
     },
     {
      "spell": "Fire beam",
      "burst": 8.7,
-     "sustained": 12.1
+     "sustained": 10.1
     },
     {
      "spell": "Lightning arc",
@@ -3512,7 +3512,7 @@
     {
      "spell": "Lightning arc",
      "burst": 11,
-     "sustained": 15.2
+     "sustained": 12.7
     },
     {
      "spell": "Frost spray",
@@ -3522,7 +3522,7 @@
     {
      "spell": "Frost spray",
      "burst": 28.9,
-     "sustained": 40
+     "sustained": 33.4
     },
     {
      "spell": "Water spray",
@@ -3532,37 +3532,37 @@
     {
      "spell": "Rock",
      "burst": 14.9,
-     "sustained": 21.6
+     "sustained": 18
     },
     {
      "spell": "Rock",
      "burst": 6.9,
-     "sustained": 19.7
+     "sustained": 16.4
     },
     {
      "spell": "Fireball",
      "burst": 5.7,
-     "sustained": 16.4
+     "sustained": 13.7
     },
     {
      "spell": "Rock",
      "burst": 4.5,
-     "sustained": 19
+     "sustained": 15.8
     },
     {
      "spell": "Water spray",
      "burst": 10.2,
-     "sustained": 14.2
+     "sustained": 11.8
     },
     {
      "spell": "Arcane boulder",
      "burst": 7.9,
-     "sustained": 22.6
+     "sustained": 18.9
     },
     {
      "spell": "Frost boulder",
      "burst": 10.1,
-     "sustained": 28.8
+     "sustained": 24
     }
    ]
   },
@@ -3578,7 +3578,7 @@
     {
      "spell": "Flamethrower",
      "burst": 1.4,
-     "sustained": 1.9
+     "sustained": 1.6
     },
     {
      "spell": "Arcane beam",
@@ -3588,12 +3588,12 @@
     {
      "spell": "Arcane beam",
      "burst": 1.7,
-     "sustained": 2.5
+     "sustained": 2.1
     },
     {
      "spell": "Fire beam",
      "burst": 1.4,
-     "sustained": 1.9
+     "sustained": 1.6
     },
     {
      "spell": "Lightning arc",
@@ -3603,7 +3603,7 @@
     {
      "spell": "Lightning arc",
      "burst": 1.8,
-     "sustained": 2.4
+     "sustained": 2
     },
     {
      "spell": "Frost spray",
@@ -3613,7 +3613,7 @@
     {
      "spell": "Frost spray",
      "burst": 4.6,
-     "sustained": 6.4
+     "sustained": 5.3
     },
     {
      "spell": "Water spray",
@@ -3623,37 +3623,37 @@
     {
      "spell": "Rock",
      "burst": 2.4,
-     "sustained": 3.4
+     "sustained": 2.9
     },
     {
      "spell": "Rock",
      "burst": 1.1,
-     "sustained": 3.1
+     "sustained": 2.6
     },
     {
      "spell": "Fireball",
      "burst": 0.9,
-     "sustained": 2.6
+     "sustained": 2.2
     },
     {
      "spell": "Rock",
      "burst": 0.7,
-     "sustained": 3
+     "sustained": 2.5
     },
     {
      "spell": "Water spray",
      "burst": 1.6,
-     "sustained": 2.3
+     "sustained": 1.9
     },
     {
      "spell": "Arcane boulder",
      "burst": 1.3,
-     "sustained": 3.6
+     "sustained": 3
     },
     {
      "spell": "Frost boulder",
      "burst": 1.6,
-     "sustained": 4.6
+     "sustained": 3.8
     }
    ]
   },
@@ -3694,7 +3694,7 @@
     {
      "spell": "Lightning arc",
      "burst": 0.4,
-     "sustained": 0.5
+     "sustained": 0.4
     },
     {
      "spell": "Frost spray",
@@ -3704,7 +3704,7 @@
     {
      "spell": "Frost spray",
      "burst": 1,
-     "sustained": 1.4
+     "sustained": 1.2
     },
     {
      "spell": "Water spray",
@@ -3714,37 +3714,37 @@
     {
      "spell": "Rock",
      "burst": 0.5,
-     "sustained": 0.8
-    },
-    {
-     "spell": "Rock",
-     "burst": 0.2,
-     "sustained": 0.7
-    },
-    {
-     "spell": "Fireball",
-     "burst": 0.2,
      "sustained": 0.6
     },
     {
      "spell": "Rock",
      "burst": 0.2,
-     "sustained": 0.7
+     "sustained": 0.6
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.2,
+     "sustained": 0.5
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.2,
+     "sustained": 0.6
     },
     {
      "spell": "Water spray",
      "burst": 0.4,
-     "sustained": 0.5
+     "sustained": 0.4
     },
     {
      "spell": "Arcane boulder",
      "burst": 0.3,
-     "sustained": 0.8
+     "sustained": 0.7
     },
     {
      "spell": "Frost boulder",
      "burst": 0.4,
-     "sustained": 1
+     "sustained": 0.8
     }
    ]
   },
@@ -3760,7 +3760,7 @@
     {
      "spell": "Flamethrower",
      "burst": 2.3,
-     "sustained": 3.2
+     "sustained": 2.6
     },
     {
      "spell": "Arcane beam",
@@ -3770,12 +3770,12 @@
     {
      "spell": "Arcane beam",
      "burst": 2.7,
-     "sustained": 4.1
+     "sustained": 3.4
     },
     {
      "spell": "Fire beam",
      "burst": 2.3,
-     "sustained": 3.1
+     "sustained": 2.6
     },
     {
      "spell": "Lightning arc",
@@ -3785,7 +3785,7 @@
     {
      "spell": "Lightning arc",
      "burst": 2.9,
-     "sustained": 4
+     "sustained": 3.3
     },
     {
      "spell": "Frost spray",
@@ -3795,7 +3795,7 @@
     {
      "spell": "Frost spray",
      "burst": 7.5,
-     "sustained": 10.4
+     "sustained": 8.7
     },
     {
      "spell": "Water spray",
@@ -3805,37 +3805,37 @@
     {
      "spell": "Rock",
      "burst": 3.9,
-     "sustained": 5.6
+     "sustained": 4.7
     },
     {
      "spell": "Rock",
      "burst": 1.8,
-     "sustained": 5.1
+     "sustained": 4.3
     },
     {
      "spell": "Fireball",
      "burst": 1.5,
-     "sustained": 4.3
+     "sustained": 3.6
     },
     {
      "spell": "Rock",
      "burst": 1.2,
-     "sustained": 5
+     "sustained": 4.1
     },
     {
      "spell": "Water spray",
      "burst": 2.7,
-     "sustained": 3.7
+     "sustained": 3.1
     },
     {
      "spell": "Arcane boulder",
      "burst": 2.1,
-     "sustained": 5.9
+     "sustained": 4.9
     },
     {
      "spell": "Frost boulder",
      "burst": 2.6,
-     "sustained": 7.5
+     "sustained": 6.3
     }
    ]
   },
@@ -3851,7 +3851,7 @@
     {
      "spell": "Flamethrower",
      "burst": 13.2,
-     "sustained": 18.4
+     "sustained": 15.3
     },
     {
      "spell": "Arcane beam",
@@ -3861,12 +3861,12 @@
     {
      "spell": "Arcane beam",
      "burst": 15.8,
-     "sustained": 23.4
+     "sustained": 19.5
     },
     {
      "spell": "Fire beam",
      "burst": 13.1,
-     "sustained": 18.2
+     "sustained": 15.2
     },
     {
      "spell": "Lightning arc",
@@ -3876,7 +3876,7 @@
     {
      "spell": "Lightning arc",
      "burst": 16.6,
-     "sustained": 22.9
+     "sustained": 19.1
     },
     {
      "spell": "Frost spray",
@@ -3886,7 +3886,7 @@
     {
      "spell": "Frost spray",
      "burst": 43.5,
-     "sustained": 60.3
+     "sustained": 50.3
     },
     {
      "spell": "Water spray",
@@ -3896,37 +3896,492 @@
     {
      "spell": "Rock",
      "burst": 22.4,
-     "sustained": 32.5
+     "sustained": 27.1
     },
     {
      "spell": "Rock",
      "burst": 10.4,
-     "sustained": 29.7
+     "sustained": 24.8
     },
     {
      "spell": "Fireball",
      "burst": 8.7,
-     "sustained": 24.8
+     "sustained": 20.6
     },
     {
      "spell": "Rock",
      "burst": 6.8,
-     "sustained": 28.6
+     "sustained": 23.9
     },
     {
      "spell": "Water spray",
      "burst": 15.4,
-     "sustained": 21.4
+     "sustained": 17.9
     },
     {
      "spell": "Arcane boulder",
      "burst": 11.9,
-     "sustained": 34.1
+     "sustained": 28.4
     },
     {
      "spell": "Frost boulder",
      "burst": 15.2,
-     "sustained": 43.3
+     "sustained": 36.1
+    }
+   ]
+  },
+  {
+   "archetype": "Rootwalker",
+   "hp": 115,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 6.3,
+     "sustained": 6.3
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 2.9,
+     "sustained": 3.4
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 8.2,
+     "sustained": 8.2
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 3.5,
+     "sustained": 4.3
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 2.9,
+     "sustained": 3.4
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 8,
+     "sustained": 8
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 3.7,
+     "sustained": 4.2
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 21,
+     "sustained": 21
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 9.6,
+     "sustained": 11.1
+    },
+    {
+     "spell": "Water spray",
+     "burst": 37.3,
+     "sustained": 37.3
+    },
+    {
+     "spell": "Rock",
+     "burst": 5,
+     "sustained": 6
+    },
+    {
+     "spell": "Rock",
+     "burst": 2.3,
+     "sustained": 5.5
+    },
+    {
+     "spell": "Fireball",
+     "burst": 1.9,
+     "sustained": 4.6
+    },
+    {
+     "spell": "Rock",
+     "burst": 1.5,
+     "sustained": 5.3
+    },
+    {
+     "spell": "Water spray",
+     "burst": 3.4,
+     "sustained": 3.9
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 2.6,
+     "sustained": 6.3
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 3.4,
+     "sustained": 8
+    }
+   ]
+  },
+  {
+   "archetype": "Seed pod",
+   "hp": 5,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 0.3,
+     "sustained": 0.3
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 0.1,
+     "sustained": 0.1
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 0.4,
+     "sustained": 0.4
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 0.2,
+     "sustained": 0.2
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 0.1,
+     "sustained": 0.1
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 0.3,
+     "sustained": 0.3
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 0.2,
+     "sustained": 0.2
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 0.9,
+     "sustained": 0.9
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 0.4,
+     "sustained": 0.5
+    },
+    {
+     "spell": "Water spray",
+     "burst": 1.6,
+     "sustained": 1.6
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.2,
+     "sustained": 0.3
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.1,
+     "sustained": 0.2
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.1,
+     "sustained": 0.2
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.1,
+     "sustained": 0.2
+    },
+    {
+     "spell": "Water spray",
+     "burst": 0.1,
+     "sustained": 0.2
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 0.1,
+     "sustained": 0.3
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 0.1,
+     "sustained": 0.3
+    }
+   ]
+  },
+  {
+   "archetype": "Small rootwalker",
+   "hp": 30,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 1.7,
+     "sustained": 1.7
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 0.8,
+     "sustained": 0.9
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 2.1,
+     "sustained": 2.1
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 0.9,
+     "sustained": 1.1
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 0.8,
+     "sustained": 0.9
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 2.1,
+     "sustained": 2.1
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 1,
+     "sustained": 1.1
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 5.5,
+     "sustained": 5.5
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 2.5,
+     "sustained": 2.9
+    },
+    {
+     "spell": "Water spray",
+     "burst": 9.7,
+     "sustained": 9.7
+    },
+    {
+     "spell": "Rock",
+     "burst": 1.3,
+     "sustained": 1.6
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.6,
+     "sustained": 1.4
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.5,
+     "sustained": 1.2
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.4,
+     "sustained": 1.4
+    },
+    {
+     "spell": "Water spray",
+     "burst": 0.9,
+     "sustained": 1
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 0.7,
+     "sustained": 1.6
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 0.9,
+     "sustained": 2.1
+    }
+   ]
+  },
+  {
+   "archetype": "Hedge boar",
+   "hp": 155,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 8.5,
+     "sustained": 8.5
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 3.9,
+     "sustained": 4.6
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 11,
+     "sustained": 11
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 4.7,
+     "sustained": 5.8
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 3.9,
+     "sustained": 4.5
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 10.8,
+     "sustained": 10.8
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 4.9,
+     "sustained": 5.7
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 28.3,
+     "sustained": 28.3
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 13,
+     "sustained": 15
+    },
+    {
+     "spell": "Water spray",
+     "burst": 50.3,
+     "sustained": 50.3
+    },
+    {
+     "spell": "Rock",
+     "burst": 6.7,
+     "sustained": 8.1
+    },
+    {
+     "spell": "Rock",
+     "burst": 3.1,
+     "sustained": 7.4
+    },
+    {
+     "spell": "Fireball",
+     "burst": 2.6,
+     "sustained": 6.2
+    },
+    {
+     "spell": "Rock",
+     "burst": 2,
+     "sustained": 7.1
+    },
+    {
+     "spell": "Water spray",
+     "burst": 4.6,
+     "sustained": 5.3
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 3.6,
+     "sustained": 8.5
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 4.5,
+     "sustained": 10.8
+    }
+   ]
+  },
+  {
+   "archetype": "Great hedge boar",
+   "hp": 290,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 16,
+     "sustained": 16
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 7.4,
+     "sustained": 8.5
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 20.7,
+     "sustained": 20.7
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 8.8,
+     "sustained": 10.9
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 7.3,
+     "sustained": 8.5
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 20.2,
+     "sustained": 20.2
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 9.2,
+     "sustained": 10.7
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 52.9,
+     "sustained": 52.9
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 24.3,
+     "sustained": 28
+    },
+    {
+     "spell": "Water spray",
+     "burst": 94.1,
+     "sustained": 94.1
+    },
+    {
+     "spell": "Rock",
+     "burst": 12.5,
+     "sustained": 15.1
+    },
+    {
+     "spell": "Rock",
+     "burst": 5.8,
+     "sustained": 13.8
+    },
+    {
+     "spell": "Fireball",
+     "burst": 4.8,
+     "sustained": 11.5
+    },
+    {
+     "spell": "Rock",
+     "burst": 3.8,
+     "sustained": 13.3
+    },
+    {
+     "spell": "Water spray",
+     "burst": 8.6,
+     "sustained": 10
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 6.7,
+     "sustained": 15.8
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 8.5,
+     "sustained": 20.1
     }
    ]
   }
@@ -3958,10 +4413,10 @@
   },
   {
    "archetype": "Archer",
-   "damage": 20,
+   "damage": 16,
    "cycle": 3.4,
-   "dps": 5.9,
-   "secondsToKillWizard": 17,
+   "dps": 4.7,
+   "secondsToKillWizard": 21.3,
    "speed": 2.4
   },
   {
@@ -4243,108 +4698,148 @@
    "dps": 12.5,
    "secondsToKillWizard": 8,
    "speed": 2.7
+  },
+  {
+   "archetype": "Rootwalker",
+   "damage": 19,
+   "cycle": 3,
+   "dps": 6.3,
+   "secondsToKillWizard": 15.8,
+   "speed": 1.9
+  },
+  {
+   "archetype": "Seed pod",
+   "damage": 0,
+   "cycle": 2,
+   "dps": 0,
+   "secondsToKillWizard": null,
+   "speed": 0
+  },
+  {
+   "archetype": "Small rootwalker",
+   "damage": 6,
+   "cycle": 1.7,
+   "dps": 3.5,
+   "secondsToKillWizard": 28.3,
+   "speed": 3.1
+  },
+  {
+   "archetype": "Hedge boar",
+   "damage": 10,
+   "cycle": 1.5,
+   "dps": 6.7,
+   "secondsToKillWizard": 15,
+   "speed": 3.6
+  },
+  {
+   "archetype": "Great hedge boar",
+   "damage": 20,
+   "cycle": 2.1,
+   "dps": 9.5,
+   "secondsToKillWizard": 10.5,
+   "speed": 3
   }
  ],
  "waves": [
   {
    "name": "current",
-   "cleared": 4.8,
-   "clearedMin": 2,
+   "cleared": 5.5,
+   "clearedMin": 3,
    "clearedMax": 7,
-   "downs": 7.5,
-   "wipes": 2.8,
-   "kills": 33,
-   "damageTaken": 2540,
+   "downs": 6.8,
+   "wipes": 2.5,
+   "kills": 42.3,
+   "damageTaken": 1847.3,
    "clearSeconds": [
     10.4,
-    30.4,
-    4.3,
-    26.6,
-    26.5,
-    25.2,
-    17.9
+    18.9,
+    7.7,
+    22.3,
+    16.6,
+    36.7,
+    15.5
    ]
   },
   {
    "name": "slower regen (R 0.35)",
-   "cleared": 3.8,
+   "cleared": 4.5,
    "clearedMin": 3,
-   "clearedMax": 4,
-   "downs": 10.3,
-   "wipes": 4.3,
-   "kills": 37.3,
-   "damageTaken": 1623.3,
+   "clearedMax": 5,
+   "downs": 8.3,
+   "wipes": 3,
+   "kills": 36.8,
+   "damageTaken": 1585.8,
    "clearSeconds": [
     10.4,
     16.9,
     9.2,
-    41.6
+    51.9,
+    17.4
    ]
   },
   {
    "name": "faster regen (R 0.8)",
-   "cleared": 5.3,
+   "cleared": 5.5,
    "clearedMin": 3,
    "clearedMax": 7,
-   "downs": 7.8,
-   "wipes": 2.8,
-   "kills": 42,
-   "damageTaken": 2090.8,
+   "downs": 6.3,
+   "wipes": 2,
+   "kills": 42.8,
+   "damageTaken": 2078.5,
    "clearSeconds": [
     10.4,
     24,
     4.4,
-    22.9,
-    17.7,
-    27.2
+    21.5,
+    18.1,
+    32.3,
+    14.3
    ]
   },
   {
    "name": "enemies hit 1.5x harder",
-   "cleared": 3.5,
+   "cleared": 3.8,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 13,
-   "wipes": 5.5,
-   "kills": 41.5,
-   "damageTaken": 1895.5,
+   "downs": 11.8,
+   "wipes": 5,
+   "kills": 39.3,
+   "damageTaken": 1959.8,
    "clearSeconds": [
     10.4,
-    20.2,
-    7.2
+    17.2,
+    7.8
    ]
   },
   {
    "name": "enemies 1.5x tougher",
    "cleared": 3.5,
    "clearedMin": 3,
-   "clearedMax": 4,
-   "downs": 10.3,
-   "wipes": 4.5,
-   "kills": 34,
-   "damageTaken": 2019.3,
+   "clearedMax": 5,
+   "downs": 9,
+   "wipes": 3.8,
+   "kills": 35.5,
+   "damageTaken": 2121.5,
    "clearSeconds": [
     14.7,
-    21.1,
-    9.2,
-    49.3
+    17.6,
+    15.2
    ]
   },
   {
    "name": "heavier casts (windup x2)",
-   "cleared": 4.5,
+   "cleared": 4.3,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 10,
-   "wipes": 4.3,
-   "kills": 35.8,
-   "damageTaken": 1936,
+   "downs": 7.8,
+   "wipes": 3.3,
+   "kills": 35,
+   "damageTaken": 2164.3,
    "clearSeconds": [
     14.4,
-    16.5,
-    7.8,
-    34.5,
-    26.4
+    13.8,
+    8.8,
+    18.3
    ]
   }
  ],
@@ -4353,7 +4848,7 @@
    "seed": 1,
    "cleared": 3,
    "fell": true,
-   "clearSeconds": "12.5 15.3 22.1",
+   "clearSeconds": "12.5 15.3 23.9",
    "minHp": 0
   },
   {
@@ -4381,14 +4876,14 @@
    "seed": 5,
    "cleared": 3,
    "fell": true,
-   "clearSeconds": "12.3 16.3 19",
+   "clearSeconds": "12.3 16.3 17.5",
    "minHp": 0
   },
   {
    "seed": 6,
    "cleared": 3,
    "fell": true,
-   "clearSeconds": "14 23.5 24.8",
+   "clearSeconds": "14 23.5 24.9",
    "minHp": 0
   },
   {
@@ -4402,7 +4897,7 @@
    "seed": 8,
    "cleared": 3,
    "fell": true,
-   "clearSeconds": "15.3 26.6 23.7",
+   "clearSeconds": "15.3 26.6 20.9",
    "minHp": 0
   }
  ]

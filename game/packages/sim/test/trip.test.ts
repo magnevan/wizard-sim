@@ -1,6 +1,6 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
-import { applyCheat, ARCH, ARCHETYPES, EL, doused, floorDisc, MAX_ADDED, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
+import { applyCheat, ARCH, ARCHETYPES, EL, doused, floorDisc, MAX_ADDED, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, SCREEN, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
 import { castFor } from '../src/trip-stops';
 import { joinSeat, registerRoom } from '../src/world';
@@ -144,7 +144,7 @@ describe('the trip', () => {
       let near = Infinity, first = Infinity;
       hold(w, 40, () => { for (const i of come(w)) { const d = Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0]); if (first === Infinity) first = d; near = Math.min(near, d); } });
       if (stop) { expect(come(w).length, id).toBe(0); expect(now().runner, id).toBe('stopped'); continue; }
-      expect(come(w).length, id).toBe(6); expect(first, id).toBeGreaterThan(TRIP.arrives - 3); expect(near, id).toBeLessThan(3);
+      expect(come(w).length, id).toBe(6); expect(first, id).toBeGreaterThan(SCREEN.halfH); expect(near, id).toBeLessThan(3);
       // (walk off, and they come after you like the rest)
       if (id === 'ambush') { const [ox, oy] = at(w, 'way-9'); put(w, [ox, oy]); near = Infinity; hold(w, 30, () => { for (const i of come(w)) near = Math.min(near, Math.hypot(w.bodies.x[i] - ox, w.bodies.y[i] - oy)); }); expect(near).toBeLessThan(3); }
       const snap = snapshot(w); still(w, 100); const h = hashWorld(w); restore(w, snap); still(w, 100); expect(hashWorld(w)).toBe(h);
@@ -237,7 +237,7 @@ describe('the trip', () => {
     const late = (): number[] => of(w, 'cutters').filter((i) => w.trip!.place[i] >= first && w.trip!.place[i] < 200);
     let off = 0;
     hold(w, TRIP.closes.secs + 1, () => { if (!off && late().length) off = Math.min(...late().map((i) => Math.hypot(w.bodies.x[i] - w.bodies.x[0], w.bodies.y[i] - w.bodies.y[0]))); });
-    expect(off).toBeGreaterThan(TRIP.closes.off - 3);
+    expect(off).toBeGreaterThan(SCREEN.halfH);
     expect(late().length).toBeGreaterThan(0);
     for (let n = 0; n < 2; n++) { w.bodies.hp[0] = -200; still(w, 60 * (TRIP.again + 1)); } // (one alone gets up by themselves the first time)
     expect(late().length).toBe(0);

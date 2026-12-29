@@ -9,7 +9,7 @@ import { TALES, type Lead, type Tale } from './land-tales';
 import type { MomentName } from './moment';
 
 /** How a stop stands, the first of its STOP_SLOTS slots in w.trip.stops (trip.ts SS): nobody laid there yet, laid, fighting, beaten. */
-export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const, STOP_SLOTS = 13;
+export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const, STOP_SLOTS = 14;
 /** What wakes a crew: a wizard this near one of them, or one of them hurt. */
 export interface Crew {
   readonly sees: number;
@@ -17,7 +17,7 @@ export interface Crew {
   readonly near?: number;
   /** Or another crew that has been up for so many s; `heard`: only if one of that crew still stands. */
   readonly follows?: { readonly crew: number; readonly secs: number; readonly heard?: boolean };
-  /** They aren't there at first. They come when something wakes them (`follows`), or else when the runner fetches them: at the first of these markers that no wizard is near (TRIP.arrives). */
+  /** They aren't there at first. They come when something wakes them (`follows`), or else when the runner fetches them: at the first of these markers that is on nobody's screen (trip.ts farFrom). */
   readonly comes?: readonly string[];
   /** They aren't there at first, and come up out of the ground at their own places when something wakes them. */
   readonly rises?: boolean;

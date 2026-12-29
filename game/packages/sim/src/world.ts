@@ -630,7 +630,7 @@ export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; m
  */
 export interface Night {
   state: Int32Array; act: Uint8Array; el: Uint8Array; sit: Uint8Array; ready: Uint8Array; still: Uint8Array; hold: Uint8Array; aim: Float64Array; was: Uint16Array; mute: Uint8Array; drag: Uint8Array; from: Float64Array;
-  trap: Uint8Array; trapAt: Float64Array; trapHalf: Float64Array; sprung: Uint8Array; fed: Uint8Array; gift: Uint8Array; dark: Float64Array; yes: Uint8Array; at: Float64Array; since: Float64Array;
+  trap: Uint8Array; trapAt: Float64Array; trapHalf: Float64Array; sprung: Uint8Array; fed: Uint8Array; gift: Uint8Array; had: Uint8Array; dark: Float64Array; yes: Uint8Array; at: Float64Array; since: Float64Array;
 }
 /** The people of the road's houses (villagers.ts): per home how far it has got and what is being said, per person their body and what they do, what the dark town's people are saying (townsfolk.ts), and the people of a village or a cage, alike (bystanders.ts). */
 export interface Folk { state: Int32Array; one: Int32Array; cues: Int32Array; crowd: Int32Array }

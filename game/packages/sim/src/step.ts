@@ -8,6 +8,7 @@
  */
 import { noteUsed } from './used';
 import { canAct, tickSeat } from './cast';
+import { quiet } from './quiet';
 import { holdCheats, takeCheats } from './cheats';
 import { BODY, KNOCK_DECAY } from './config';
 import { TAP } from './hands';
@@ -29,7 +30,7 @@ import { sureFooted, tickGuards, walkMult } from './guards';
 import { BTN, type PlayerInput } from './input';
 import { tickMoment, unmuted } from './moment';
 import { possessed } from './possess';
-import { DT, KIND, MAX_SEATS, PHASE, joinSeat, type World } from './world';
+import { DT, KIND, MAX_SEATS, PHASE, concMax, joinSeat, type World } from './world';
 
 export { elementId, elementName } from './elements';
 
@@ -42,13 +43,14 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   const inputs = unmuted(w, asked);
   mode.press?.(w, inputs);
 
+  const calm = inputs.some((_, i) => w.seats.active[i] && w.seats.conc[i] < concMax(w, i)) && quiet(w); // (asked only while somebody has Concentration to get back)
   for (let i = 0; i < MAX_SEATS; i++) {
     const given = inputs[i];
     if (!given) continue;
     const inp = mode.hands?.(w, i, given) ?? given;
     if (!s.active[i] && inp.buttons & BTN.join) joinSeat(w, i);
     if (!s.active[i] || b.kind[i] !== KIND.wizard) continue;
-    tickSeat(w, i, inp);
+    tickSeat(w, i, inp, calm);
 
     // Walking: toward the stick, slowed by chill, by casting, and not at all while stunned, frozen or down.
     let mx = inp.moveX / 127, my = inp.moveY / 127;

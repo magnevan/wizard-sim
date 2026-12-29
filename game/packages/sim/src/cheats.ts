@@ -11,7 +11,7 @@ import { AIM_UNIT, BTN, HELD_BUTTONS, quantize, type PlayerInput } from './input
 import { grant } from './survive';
 import { comeBack } from './quiet';
 import { setTired } from './tired';
-import { FOE_STATS, MOVES, STOPS, STOP_PHASE, TUNE_STEPS, moves, stopsNow } from './trip';
+import { FOE_STATS, MOVES, STOPS, TUNE_STEPS, moves, placeAt } from './trip';
 import { CHEAT, KIND, MAX_SEATS, N_PU, PU, TEAM, concMax, runeCap, runesOf, runeMax, type World } from './world';
 
 /** What a cheat can do. Their order is their number on the wire. */
@@ -24,17 +24,21 @@ export interface Cheat {
   do: (typeof CHEATS)[number];
   /** The seat it is for; missing, every seat (one still empty too, so a player who joins later has it). */
   who?: number;
-  /** The game master's (gm...): GM_ARG. give, take: the element; spawn: the enemy (ARCH); wave: its number; powerUp: PU; tire: how tired, percent. 0 to 255. */
+  /** The game master's (gm...): GM_ARG. give, take: the element; spawn: the enemy (ARCH); wave: its number; powerUp: PU; tire: how tired, percent. 0 to 255, but for the game master's. */
   arg?: number;
   /** spawn, ally, dummy: where; back: where they had walked to (world u). */
   x?: number;
   y?: number;
 }
 
-/** What a game master's move says in its one byte. gmReset, gmSkip: the stop's place in STOPS. */
+/** Is it a game master's move? Those are for no seat in particular. */
+const isGm = (what: Cheat['do']): boolean => what.startsWith('gm');
+/** What a game master's move says: a byte, and what is past it goes where the seat would (cheatInput). gmReset, gmSkip: the stop's place in STOPS, or `spot`. */
 export const GM_ARG = {
   /** gmScale, gmReplay: the stop, and how big it should stand. */
   stop: (stop: number, by: number): number => (stop << 3) | (Math.max(MOVES.least, Math.min(MOVES.most, by)) - MOVES.least),
+  /** gmReset, gmSkip: the crew added at a spot. */
+  spot: (spot: number): number => 128 | spot,
   /** gmAdd: the crew (trip.ts CREWS), and the spot by the road (addSpots). */
   add: (crew: number, spot: number): number => (crew << 5) | spot,
   /** gmHelp: the stop, gmHelpAt: the spot an added crew waits at; and what a runner fetches (trip.ts HELP). */
@@ -44,16 +48,16 @@ export const GM_ARG = {
 } as const;
 /** Makes the game master's move in a cheat (trip.ts moves). False: it can't be made now, and nothing changed. */
 function gmMove(w: World, what: Cheat['do'], arg: number): boolean {
-  const id = STOPS[what === 'gmReset' || what === 'gmSkip' ? arg : arg >> 3]?.id ?? '', by = (arg & 7) + MOVES.least;
+  const one = what === 'gmReset' || what === 'gmSkip', at = one && arg & 128 ? arg & 31 : undefined, id = STOPS[one ? arg : arg >> 3]?.id ?? '', by = (arg & 7) + MOVES.least;
   switch (what) {
-    case 'gmReset': return moves.reset(w, id);
-    case 'gmSkip': return moves.skip(w, id);
+    case 'gmReset': return moves.reset(w, at ?? id);
+    case 'gmSkip': return moves.skip(w, at ?? id);
     case 'gmScale': return moves.scale(w, id, by);
     case 'gmReplay': return moves.replay(w, id, by);
     case 'gmAdd': return moves.add(w, arg >> 5, arg & 31);
     case 'gmTune': { const steps = 2 * TUNE_STEPS + 1, k = Math.floor(arg / steps); return moves.tune(w, Math.floor(k / FOE_STATS.length), k % FOE_STATS.length, (arg % steps) - TUNE_STEPS); }
     case 'gmHelp': return arg >> 3 < STOPS.length && moves.help(w, arg >> 3, arg & 7);
-    case 'gmHelpAt': return moves.help(w, stopsNow(w).find((s) => s.spot === arg >> 3 && s.phase !== STOP_PHASE.won)?.k ?? -1, arg & 7);
+    case 'gmHelpAt': return moves.help(w, placeAt(w, arg >> 3), arg & 7);
     default: return false;
   }
 }
@@ -63,7 +67,7 @@ export function cheatInput(w: World, seat: number, input: PlayerInput, c: Cheat)
   const arg = c.arg ?? 0, at = c.x !== undefined && c.y !== undefined;
   return quantize({
     ...input,
-    buttons: (input.buttons & HELD_BUTTONS) | BTN.cheat | (CHEATS.indexOf(c.do) << 8) | ((c.who === undefined ? 0 : c.who + 1) << 13),
+    buttons: (input.buttons & HELD_BUTTONS) | BTN.cheat | (CHEATS.indexOf(c.do) << 8) | ((isGm(c.do) ? arg >> 8 : c.who === undefined ? 0 : c.who + 1) << 13),
     press0: arg & 15, press1: (arg >> 4) & 15,
     ...(at ? { aimX: (c.x! - w.bodies.x[seat]) / AIM_UNIT, aimY: (c.y! - w.bodies.y[seat]) / AIM_UNIT } : {}),
   });
@@ -73,8 +77,9 @@ export function cheatInput(w: World, seat: number, input: PlayerInput, c: Cheat)
 function cheatIn(w: World, seat: number, i: PlayerInput): Cheat | null {
   const what = CHEATS[(i.buttons >> 8) & 31], who = (i.buttons >> 13) & 7;
   if (!what || who > MAX_SEATS) return null;
+  const gm = isGm(what);
   return {
-    do: what, who: who ? who - 1 : undefined, arg: i.press0 | (i.press1 << 4),
+    do: what, who: who && !gm ? who - 1 : undefined, arg: i.press0 | (i.press1 << 4) | (gm ? who << 8 : 0),
     x: w.bodies.x[seat] + i.aimX * AIM_UNIT, y: w.bodies.y[seat] + i.aimY * AIM_UNIT,
   };
 }

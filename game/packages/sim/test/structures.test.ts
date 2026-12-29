@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, step,
+  ARCH, BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, heldPlace, QUIET, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, spawnEnemy, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
@@ -466,6 +466,17 @@ describe('casting styles: Concentration and Bindings', () => {
     expect(w.seats.conc[0]).toBeGreaterThan(concMax(w, 0) - CASTING.blinkCost + CASTING.concRegen - 1);
   });
 
+  it('Concentration comes back at its fight rate for everybody while an enemy is near one of them, and fast in the quiet', () => {
+    const { w } = arena(2), b = w.bodies, s = w.seats;
+    b.x[0] = 0; b.y[0] = 0; b.x[1] = 8; b.y[1] = 0;
+    const back = (): number[] => { s.conc[0] = s.conc[1] = 20; for (let t = 0; t < 60; t++) step(w, [NO_INPUT, NO_INPUT]); return [s.conc[0] - 20, s.conc[1] - 20].map((v) => Math.round(v)); };
+    expect(back()).toEqual([CASTING.concQuiet, CASTING.concQuiet]);
+    b.burn[1] = T(5); expect(back()).toEqual([CASTING.concRegen, CASTING.concRegen]); b.burn[1] = 0;
+    for (let t = 0; t < T(QUIET.unhurt) + 1; t++) step(w, [NO_INPUT, NO_INPUT]);
+    const e = spawnEnemy(w, ARCH.swarmer, 8 + QUIET.near - 5, 0); b.stun[e] = T(10);
+    expect(back()).toEqual([CASTING.concRegen, CASTING.concRegen]);
+  });
+
   it('with every Binding held or cooling, a Sigil cast fails and leaves the queue', () => {
     const { w, d } = arena();
     for (let k = 0; k < CASTING.bindings; k++) d.aimAt(3, -3 + k * 1.5).queue('sigil', 'fire').cast(BTN.area, 30, 20);
@@ -502,7 +513,7 @@ describe('casting styles: what each thing costs', () => {
     w.seats.conc[0] = c0 - 30; // room to regenerate
     d.aimAt(4, 0).queue('shield').cast(BTN.area, 20, 20);
     expect(walls(w, WALL.barrier)).toBe(STRUCT.arcSegs);
-    expect(w.seats.conc[0]).toBeLessThan(c0 - 30 + CASTING.concRegen * 0.7 - CASTING.barrierLump + 1); // regen over the cast, less the lump
+    expect(w.seats.conc[0]).toBeLessThan(c0 - 30 + CASTING.concQuiet * 0.7 - CASTING.barrierLump + 1); // regen over the cast, less the lump (nobody is about)
     expect(freeBindings(w, 0)).toBe(CASTING.bindings);
     const k = Array.from(w.walls.type).findIndex((t) => t === WALL.barrier), before = w.seats.conc[0];
     damageWall(w, k, 40);

@@ -6,6 +6,7 @@ requests to api.meshy.ai. Elsewhere, set MESHY_API_KEY.
 
   meshy.py balance
   meshy.py image <picture.png> <out-dir> --of "<what it is>" [--smart [--polycount N] [--pose t-pose|a-pose]]
+  meshy.py images <front.png> <back.png>[ <more>...] <out-dir> --of "<what it is>"    2 to 4 views of one thing, the front first
   meshy.py rig <image-task-id | model.glb> <out-dir> [--quadruped] [--height M]
   meshy.py animate <rig-task-id> <out-dir> <action-id>[,<action-id>...]
   meshy.py motion <rig-task-id> <out-dir> <seconds> <prompt>
@@ -14,7 +15,7 @@ requests to api.meshy.ai. Elsewhere, set MESHY_API_KEY.
   meshy.py get <task-id>
   meshy.py fetch <task-id> <out-dir> [--rig|--move]    --rig, --move: made on the agent page, which `list` leaves out
 
-`image` refuses buildings: those are made with the building system (tools/kit/big_models.py).
+`image` and `images` refuse buildings: those are made with the building system (tools/kit/big_models.py).
 
 Every create waits for the task (at most WAIT_S seconds), appends a line to
 <out-dir>/ledger.jsonl (task id, kind, input, credits) and then downloads its
@@ -179,6 +180,16 @@ def main(a):
         given = dict(body, image=pic, of=what)
         body["image_url"] = data_uri(pic)
         finish("image-to-3d", call("POST", "/v2/image-to-3d", body), outdir, given)
+    elif cmd == "images":    # 30 credits, as one picture; the fists in the pictures stay closed, since no pose is asked for
+        what = opt(a, "--of")
+        *pics, outdir = a[1:a.index("--of")] if what else [None]
+        if not what: sys.exit('say what the pictures show: --of "a goblin". Buildings are not made in Meshy. ' + big_models().HOW)
+        if not 2 <= len(pics) <= 4: sys.exit("give 2 to 4 pictures, the front first, then the out-dir")
+        word = next(filter(None, (big_models().refused(x) for x in (what, *map(os.path.basename, pics)))), None)
+        if word: sys.exit(f'"{word}" is a building, so nothing was sent and nothing was spent. {big_models().HOW} {big_models().EXCEPTION}')
+        body = {"ai_model": "meshy-7.1", "texture_model": "meshy-7", "target_formats": ["glb"]}
+        given = dict(body, images=pics, of=what)
+        finish("multi-image-to-3d", call("POST", "/v2/multi-image-to-3d", dict(body, image_urls=[data_uri(p) for p in pics])), outdir, given)
     elif cmd == "rig":
         local = a[1].endswith(".glb")    # a thinned model from this machine: Meshy won't rig above 300,000 faces
         body = {} if local else {"input_task_id": a[1]}

@@ -160,7 +160,7 @@ add('status', {
 // ---- Spell shapes ----
 add('shapes', {
   beamRange: { text: 'Beam range (u). Past the screen edge by default.', reach: 'arcane/force life/force', works: 'shapes.beamWidth' },
-  beamWidth: { text: 'Beam width (u). It still stops at the first target.', reach: 'arcane/force life/force', works: 'shapes.beamRange' },
+  beamWidth: { text: 'Beam width (u). It still stops at the first target; the Life beam at the first friend.', reach: 'arcane/force life/force', works: 'shapes.beamRange' },
   sprayRange: { text: 'Spray range (u) with one rune.', reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'shapes.sprayPerRune shapes.sprayBulb' },
   sprayPerRune: { text: 'Spray range (u) per extra rune of the main element. In healing sprays, the one mixed with Life.', reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'shapes.sprayRange shapes.sprayBulbPerRune' },
   sprayBulb: { text: "Width of a spray's far end, as a share of its range.", reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'shapes.sprayRange shapes.sprayBulbPerRune' },

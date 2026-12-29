@@ -1,7 +1,7 @@
 {
   "when": "npm run audit",
   "pairs": 1400,
-  "inert": 212,
+  "inert": 203,
   "summary": [
     {
       "addition": "arcane on self",
@@ -93,36 +93,6 @@
       ]
     },
     {
-      "addition": "cold on weapon",
-      "count": 9,
-      "queues": [
-        "life+life",
-        "life+cold",
-        "life+lightning",
-        "life+sigil",
-        "life+earth",
-        "cold+sigil",
-        "lightning+sigil",
-        "arcane+sigil",
-        "sigil+earth"
-      ]
-    },
-    {
-      "addition": "fire on weapon",
-      "count": 9,
-      "queues": [
-        "life+life",
-        "life+lightning",
-        "life+sigil",
-        "life+fire",
-        "life+earth",
-        "lightning+sigil",
-        "arcane+sigil",
-        "sigil+fire",
-        "sigil+earth"
-      ]
-    },
-    {
       "addition": "earth on place",
       "count": 8,
       "queues": [
@@ -151,24 +121,39 @@
       ]
     },
     {
-      "addition": "water on place",
-      "count": 7,
+      "addition": "cold on weapon",
+      "count": 8,
       "queues": [
-        "water+life",
-        "life",
         "life+life",
+        "life+cold",
+        "life+lightning",
         "life+sigil",
-        "life+earth",
+        "cold+sigil",
+        "lightning+sigil",
         "arcane+sigil",
         "sigil+earth"
       ]
     },
     {
-      "addition": "water on weapon",
+      "addition": "fire on weapon",
+      "count": 8,
+      "queues": [
+        "life+life",
+        "life+lightning",
+        "life+sigil",
+        "life+fire",
+        "lightning+sigil",
+        "arcane+sigil",
+        "sigil+fire",
+        "sigil+earth"
+      ]
+    },
+    {
+      "addition": "water on place",
       "count": 7,
       "queues": [
         "water+life",
-        "water+sigil",
+        "life",
         "life+life",
         "life+sigil",
         "life+earth",
@@ -213,6 +198,18 @@
         "life+fire",
         "lightning+sigil",
         "arcane+sigil"
+      ]
+    },
+    {
+      "addition": "water on weapon",
+      "count": 6,
+      "queues": [
+        "water+life",
+        "water+sigil",
+        "life+life",
+        "life+sigil",
+        "arcane+sigil",
+        "sigil+earth"
       ]
     },
     {
@@ -321,21 +318,11 @@
     },
     {
       "addition": "cold on force",
-      "count": 4,
-      "queues": [
-        "life+shield",
-        "life+lightning",
-        "life+earth",
-        "sigil+earth"
-      ]
-    },
-    {
-      "addition": "water on force",
       "count": 3,
       "queues": [
         "life+shield",
-        "life+earth",
-        "sigil+earth"
+        "life+lightning",
+        "life+earth"
       ]
     },
     {
@@ -348,21 +335,11 @@
       ]
     },
     {
-      "addition": "fire on force",
-      "count": 3,
+      "addition": "water on force",
+      "count": 2,
       "queues": [
-        "life+lightning",
-        "life+earth",
-        "sigil+earth"
-      ]
-    },
-    {
-      "addition": "earth on weapon",
-      "count": 3,
-      "queues": [
-        "life+sigil",
-        "life+earth",
-        "sigil+earth"
+        "life+shield",
+        "life+earth"
       ]
     },
     {
@@ -374,11 +351,11 @@
       ]
     },
     {
-      "addition": "earth on force",
+      "addition": "fire on force",
       "count": 2,
       "queues": [
-        "life+shield",
-        "sigil+earth"
+        "life+lightning",
+        "life+earth"
       ]
     },
     {
@@ -387,6 +364,14 @@
       "queues": [
         "life+sigil",
         "life+fire"
+      ]
+    },
+    {
+      "addition": "earth on weapon",
+      "count": 2,
+      "queues": [
+        "life+sigil",
+        "sigil+earth"
       ]
     },
     {
@@ -405,6 +390,13 @@
       ]
     },
     {
+      "addition": "earth on force",
+      "count": 1,
+      "queues": [
+        "life+shield"
+      ]
+    },
+    {
       "addition": "life on force",
       "count": 1,
       "queues": [
@@ -416,13 +408,6 @@
       "count": 1,
       "queues": [
         "life+sigil"
-      ]
-    },
-    {
-      "addition": "arcane on force",
-      "count": 1,
-      "queues": [
-        "sigil+earth"
       ]
     }
   ]

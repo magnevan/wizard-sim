@@ -7,7 +7,7 @@
 import { ATTUNES, CAMPING, OWNS, WEARS, WEAR_SLOTS, ladled, partyHas, rodAt, rodFor, wearNo, wears, wornIn, CAMP_ACT, CAMP_SAY, HOLD, MAX_SEATS, NIGHT, NIGHT_PHASE, TIRED_STATE, cook, elementName, nightFire, nightPhase, nightRunes, nightTrouble, packHas, partySize, runeMax, settled, tiredState, type World } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 import { el as mk, ensureHudStyle, hudUrl } from './hud-style';
-import { ensureItemStyle, itemImg, saysOf, shortName } from './items-look';
+import { DOES, ensureItemStyle, itemImg, saysOf, shortName } from './items-look';
 import { ICONS } from './pack-panel';
 
 const POT = '<path d="M10 28h44c0 20-6 30-22 30S10 48 10 28z" fill="#3b3a46" stroke="#17151d" stroke-width="2.5"/><ellipse cx="32" cy="28" rx="24" ry="7" fill="#17151d"/><ellipse cx="32" cy="28.5" rx="19" ry="4.6" fill="#c8762c"/><circle cx="25" cy="28" r="3" fill="#f0b050"/><circle cx="37" cy="29.5" r="2.4" fill="#7fae4a"/><path d="M15 38c2 9 6 13 10 15" stroke="#8d8ca0" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M24 18c-4-5 4-7 0-13M34 17c-4-5 4-7 0-13M44 18c-4-5 4-7 0-13" stroke="#f3e6cc" stroke-width="3" fill="none" stroke-linecap="round" opacity=".85"/>';
@@ -45,12 +45,12 @@ const CSS = `
 .cp.gear .party { margin-top: 8px; padding-top: 8px; } .cp.gear .who { font-size: 18px; grid-template-columns: 38px 74px 1fr auto; } .cp.gear .who svg { width: 30px; height: 30px; } .cp.gear .sleep { margin-top: 10px; padding: 7px 0; font-size: 22px; }
 .cp .worn { border-top: 1px solid #a8743a88; margin-top: 10px; } .cp .worn.no { opacity: .55; }
 .cp .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .cp .one { display: flex; gap: 10px; align-items: center; min-width: 0; border-radius: 12px; cursor: pointer; } .cp .one.none { cursor: default; color: #a8987f; } .cp .one:hover:not(.none) { background: #ffb85222; }
-.cp .one .wi { width: 86px; height: 81px; } .cp .one b { font-size: 18px; line-height: 1.15; }
+.cp .one .wi { width: 86px; height: 81px; } .cp .one b { font-size: 18px; line-height: 1.15; } .cp .one p { font-size: 15px; line-height: 1.2; margin: 2px 0 0; color: #d9c7a6; }
 .cp .rods { display: flex; gap: 3px; margin-top: 3px; } .cp .rods .el { width: 34px; height: 33px; } .cp .rods .el img { left: 9px; top: 5px; width: 16px; height: 16px; }
-.cp .shelf { display: flex; gap: 2px; margin-top: 8px; } .cp .shelf .wi { flex: 0 1 58px; min-width: 0; aspect-ratio: 58 / 55; cursor: pointer; --star: 15px; } .cp .shelf .wi:hover { filter: brightness(1.2); } .cp .shelf .wi.all { cursor: default; }
+.cp .shelf { display: flex; gap: 2px; margin-top: 8px; } .cp .shelf .wi { flex: 0 1 58px; min-width: 0; aspect-ratio: 58 / 55; cursor: pointer; --star: 15px; } .cp .shelf .pf::after { left: 6%; right: auto; } .cp .shelf .wi:hover { filter: brightness(1.2); } .cp .shelf .wi.all { cursor: default; }
 .cp .shelf .hats { position: absolute; right: -3px; top: -7px; } .cp .shelf .hats svg { width: 22px; height: 22px; } .cp .shelf .hats svg + svg { margin-left: -10px; }
 .cp .tell { font-size: 17px; line-height: 1.3; margin-top: 5px; min-height: 44px; color: #e9d9bd; } .cp .tell i { font-style: normal; color: #ffe2a0; }
-.cp .who img { position: static; display: inline-block; height: 26px; width: 26px; object-fit: contain; vertical-align: -7px; margin-left: 5px; }
+.cp .who img { position: static; display: inline-block; height: 26px; width: 26px; object-fit: contain; vertical-align: -7px; margin-left: 5px; } .cp .who img:first-of-type { margin-left: 14px; }
 .cp-set { padding: 0 14px 2px; border-width: 24px 40px; border-image-width: 24px 40px; }
 .cp-set .it { cursor: pointer; } .cp-set .it.out { cursor: default; } .cp-set .it:hover:not(.out) .pic { background-image: url(${hudUrl('cap-lit')}); }
 `;
@@ -129,7 +129,7 @@ export class CampPanel {
     const picks = (e: HTMLElement, k: number): HTMLElement => { e.onpointerenter = () => say(k); return k === ladle ? e : this.pick(e, CAMP_SAY.wear, k); };
     const two = mk('div', 'two', ...on.map((k) => {
       if (k < 0) return mk('div', 'one none', mk('div', 'wi dn'), mk('div', '', 'Nothing yet'));
-      const text = mk('div', '', mk('b', '', shortName(k)));
+      const does = DOES[WEARS[k].id], text = mk('div', '', mk('b', '', shortName(k)), ...(does ? [mk('p', '', does)] : []));
       if (WEARS[k].id === 'rod') text.append(mk('div', 'rods', ...rodFor(w, seat).map((el) => { const i = mk('img'), e = mk('div', `el${rodAt(w, seat) === el ? ' mine' : ''}`, i); i.src = hudUrl(elementName(el) as string); e.title = `One more ${name(el)} rune`; e.onclick = (v) => { v.stopPropagation(); this.onPick?.(CAMP_SAY.wear, el << 16); }; return e; })));
       return picks(mk('div', 'one', picture(k, ' lit'), text), k);
     }));

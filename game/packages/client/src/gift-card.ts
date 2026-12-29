@@ -8,8 +8,8 @@ import { GOT, OWNS, PRIZE, WEAR, WEARS, WEAR_SLOTS, moment, seatHas, wearNo, wea
 import { el as mk, ensureHudStyle, hudUrl } from './hud-style';
 import { ensureItemStyle, itemImg, saysOf } from './items-look';
 
-/** Ticks into a new land that it is there to be seen; s into the moment that it shows; s it stays after it, and with no moment at all; and u over their feet that the thing hangs. */
-const SETTLED = 60, COMES = 0.7, STAYS = 3.5, ALONE = 7, OVER = 3.5;
+/** Ticks into a new land that it is there to be seen; how many at once mean that a match's own world has come in place of the one this page showed; s into the moment that it shows; s it stays after it, and with no moment at all; and u over their feet that the thing hangs. */
+const SETTLED = 60, JUMP = 300, COMES = 0.7, STAYS = 3.5, ALONE = 7, OVER = 4.1;
 
 const CSS = `
 .gift { position: absolute; right: 0; top: 0; width: 690px; transform-origin: 100% 0; pointer-events: none; z-index: 6; text-align: center; border: 34px solid transparent; border-left-width: 56px; border-right-width: 56px; border-image: url(${hudUrl('frame')}) 60 100 fill / 34px 56px; padding: 4px 24px 14px; opacity: 0; transition: opacity .35s; }
@@ -22,7 +22,9 @@ const CSS = `
 .gift.perfect .plus { display: inline-block; }
 .gift.perfect .from { color: #ffdf8a; text-shadow: 0 0 14px #ffb52a; font-size: 30px; font-weight: 700; letter-spacing: 5px; }
 .gift.perfect .nm { background: linear-gradient(#fff3c4, #f0ab36); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 2px #000); }
-.gift .ray, .gift-up .ray { display: none; position: absolute; inset: -30%; background: repeating-conic-gradient(#ffd97a55 0 7deg, transparent 7deg 20deg); -webkit-mask-image: radial-gradient(circle, #000 25%, transparent 66%); mask-image: radial-gradient(circle, #000 25%, transparent 66%); animation: gift-turn 40s linear infinite; }
+.gift .ray, .gift-up .ray { display: none; position: absolute; inset: -30%; background: repeating-conic-gradient(transparent 0, #ffd97a88 6deg 8deg, transparent 14deg 20deg); -webkit-mask-image: radial-gradient(circle, #000 25%, transparent 66%); mask-image: radial-gradient(circle, #000 25%, transparent 66%); animation: gift-turn 40s linear infinite; }
+/* (the warm light behind it) */
+.gift.perfect .big::before { content: ''; position: absolute; inset: -14%; border-radius: 50%; background: radial-gradient(circle, #ffd06a88, #ffb8402e 48%, transparent 70%); }
 .gift.perfect .ray, .gift-up.perfect .ray { display: block; }
 @keyframes gift-turn { to { transform: rotate(360deg); } }
 .gift-up { position: absolute; left: 0; top: 0; width: 132px; height: 132px; margin: -66px 0 0 -66px; pointer-events: none; z-index: 4; opacity: 0; transition: opacity .3s; }
@@ -36,6 +38,8 @@ export class GiftCard {
   private readonly up = mk('div', 'gift-up world');
   private count = 0;
   private land = '';
+  private seat = -1;
+  private tick = 0;
   /** Which one is shown, and when it goes (s of `now`); -1: none. */
   private until = -1;
   private carried = false;
@@ -55,6 +59,9 @@ export class GiftCard {
     // (a page that comes in later, or back, isn't shown what was given before)
     // (one that came as they left goes on in the next land, once that is there to be seen)
     if (w.def.id !== this.land) { this.land = w.def.id; this.count = n; this.carried = this.until >= 0; }
+    // (a page that joins or comes back has shown its own copy of the land till now)
+    else if (seat !== this.seat || Math.abs(w.clock[0] - this.tick) > JUMP) this.count = n;
+    this.seat = seat; this.tick = w.clock[0];
     if (this.carried) { this.until = now + ALONE; if (w.clock[0] > SETTLED) this.carried = false; }
     if (n < this.count) this.until = -1;
     if (n > this.count && it && seat >= 0 && it.prize[seat]) { this.fill(w, seat); this.until = now + ALONE; }

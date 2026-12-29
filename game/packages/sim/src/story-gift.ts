@@ -13,7 +13,7 @@ import { MAX_SEATS, type World } from './world';
 import { GOT, OWNS, PRIZE, own, trulyHas, wearNo } from './worn';
 
 /** 0 to 1, by the land. */
-const luck = (w: World): number => dealt(w.def.id, 'perfect') / 2 ** 32;
+const luck = (w: World): number => dealt(w.def.id, 'perfect') / 4294967296;
 /** Is the story over, and its item still to be given? */
 export const giftWaits = (w: World): boolean => !!w.items && !w.items.got[GOT.given] && !!taleOf(w)?.gives && taleEnded(w);
 

@@ -375,11 +375,13 @@ async function boot(): Promise<void> {
     try { history.replaceState(null, '', location.pathname + location.search + hashFor(s, ally)); } catch { /* sandboxed */ }
   };
 
+  /** On a road or a land, half a minute in: nothing saves one, so leaving it takes more than a stray key. */
+  const onJourney = (): boolean => !!world.trip && world.clock[0] > 30 * 60;
   // The number keys switch scenarios (scenarios.ts, this page's: 1 the practice ground); not online,
   // where one stray key would move everyone and the host uses the menu.
   if (!headless) addEventListener('keydown', (e) => {
     const s = scenarioForKey(e.code);
-    if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting) switchScenario(s);
+    if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting && !onJourney()) switchScenario(s);
   });
 
   /** Something lies over the game: its keys are that thing's. */
@@ -510,6 +512,7 @@ async function boot(): Promise<void> {
     hasRune: (el) => view.hud.paint.has(el),
     net,
     scenario: () => scenario,
+    losing: onJourney,
     switchScenario,
     settings,
     onToggle: (open) => { keyboard.release(); pads.resync(); audio?.director.ui(open ? 'open' : 'close'); },

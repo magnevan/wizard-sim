@@ -40,6 +40,8 @@ export const BYSTANDERS = {
   waves: 14, waved: 2.8,
   /** u at which one stops for a wizard, s they stay so, s before the same one has a word again. */
   stops: 2.6, stays: 5, word: 25,
+  /** u from one who sits tied that they whisper to a wizard, s after they came that close, and s the line stays. */
+  hush: 6, hushes: 0.4, hushed: 4.5,
   /** s at a job, and s of talk between two. */
   works: 12, chats: 11,
   /** u from a spot to its basket, and from a basket to whoever bends over it. */
@@ -66,6 +68,8 @@ interface Crowd {
   readonly when?: 'before' | 'after';
   /** The number of the one who is only here if the goblins got away with whoever lay on their sledge (carried.ts). */
   readonly brought?: number;
+  /** What each of those who sit there says under their breath to a wizard who comes close while it still lasts, by place. */
+  readonly hush?: readonly string[];
   /** What the two say, dealt by the land: `by` 0 is the one who came first. */
   readonly first: readonly (readonly Saying[])[];
   readonly tells: readonly { readonly stop: string; readonly say: Saying }[];
@@ -167,6 +171,7 @@ export const CROWDS: readonly Crowd[] = [
   },
   {
     id: 'barrow', caught: [0, 1, 2, 3], tied: [0, 1], leaves: true, cast: [0, 8, 2, 5], names: ['Jory', 'Solvei', 'Idunn', 'Halla'], brought: 3,
+    hush: ['Did Hanna send you? Keep your voice down. My feet are killing me.', "Nothing touches him while his dead are standing. I've had three days to watch.", 'They got my goat as well. Have you seen a goat?', "They brought me on the sledge. He's only got as far as my first name."],
     first: [[{ by: A, text: 'He asked my name and wrote it down. Is Hanna all right?', secs: 4 }, { by: O, text: "Two more names and the page was full. He kept saying so.", secs: 3.6 }]],
     tells: [], else: VILLAGE_ELSE, gift: [],
     words: ["I'm going home. Is it a long way?", "Don't read it. Whatever you do, don't read it out.", 'I had a goat with me. Did you see a goat?'],
@@ -288,8 +293,10 @@ export function crowdLine(w: World, seats: readonly number[], within: number): F
   let best: FolkLine | undefined, d = within;
   const hear = (i: number, line: () => FolkLine): void => { for (const q of seats) { const e = len(w.bodies.x[q] - w.bodies.x[i], w.bodies.y[q] - w.bodies.y[i]); if (e < Math.min(d, B.reads)) { d = e; best = line(); } } };
   for (let g = 0; g < LIST.length; g++) {
+    const { c, k } = LIST[g];
+    if (f[at(g, S.phase)] === P.caught && c.hush) each(w, g, (n, i) => { if (f[of(g, n, Q.says)]) hear(i, () => ({ key: `${c.id}/hush/${n}`, who: nameOf(w, g, n), text: c.hush![n], body: i, at: [w.bodies.x[i], w.bodies.y[i]] })); });
     if (f[at(g, S.phase)] < P.talks) continue;
-    const { c, k } = LIST[g], s = f[at(g, S.line)] ? script(w, g)[f[at(g, S.said)]] : undefined;
+    const s = f[at(g, S.line)] ? script(w, g)[f[at(g, S.said)]] : undefined;
     if (s) {
       const n = sayer(w, g, s.by), i = bodyOf(w, g, n), told = STOPS[f[at(g, S.told)] - 1];
       if (i >= 0) hear(i, () => ({ key: `${c.id}/${f[at(g, S.said)]}`, who: nameOf(w, g, n), text: s.text.replace('{way}', wayTo(w, STOPS[k].at, told)).replace('{place}', told?.name ?? ''), body: i, at: [w.bodies.x[i], w.bodies.y[i]] }));
@@ -473,6 +480,21 @@ function lives(w: World, g: number, n: number, i: number): void {
   does(w, g, n, there && Math.floor(w.clock[0] / T(2.4)) % 2 === (n & 1) ? D.speaks : D.stands);
 }
 
+/** Those who sit tied: a word under their breath to a wizard close by, one of them at a time and the nearest first. */
+function hushes(w: World, g: number): void {
+  const f = w.folk!.crowd, b = w.bodies; let who = -1, d: number = B.hush, busy = false;
+  each(w, g, (n, i) => {
+    const o = of(g, n, 0), e = nearest(w, b.x[i], b.y[i])[1];
+    if (f[o + Q.word] > 0) f[o + Q.word]--;
+    if (f[o + Q.says] && ++f[o + Q.there] > T(B.hushed)) f[o + Q.says] = f[o + Q.there] = 0;
+    busy ||= f[o + Q.says] > 0;
+    if (!f[o + Q.says]) f[o + Q.there] = e < B.hush ? f[o + Q.there] + 1 : 0;
+    if (e < d && !f[o + Q.word] && LIST[g].c.hush![n]) { d = e; who = n; }
+  });
+  if (busy || who < 0 || f[of(g, who, Q.there)] < T(B.hushes)) return;
+  f[of(g, who, Q.says)] = 1; f[of(g, who, Q.there)] = 0; f[of(g, who, Q.word)] = T(B.word + B.hushed);
+}
+
 export function tickCrowds(w: World, road: Road): void {
   const f = w.folk!.crowd, b = w.bodies;
   for (let g = 0; g < LIST.length; g++) {
@@ -486,6 +508,7 @@ export function tickCrowds(w: World, road: Road): void {
       if (f[at(g, S.phase)] !== P.caught) phase(w, g, P.caught);
       if (w.clock[0] % T(1) === 0) for (const n of c.caught) if (n < spots(w, g).length && bodyOf(w, g, n) < 0 && (n !== c.brought || haulPhase(w) === HAUL_PHASE.gone)) appears(w, g, n, crouches(g, n), road.tag);
       each(w, g, (n) => { f[of(g, n, Q.t)]++; });
+      if (c.hush) hushes(w, g);
       continue;
     }
     // (captives on their way home are seen to wherever they have got to)
@@ -496,6 +519,7 @@ export function tickCrowds(w: World, road: Road): void {
     f[at(g, S.t)]++;
     each(w, g, (n) => { f[of(g, n, Q.t)]++; });
     if (ph <= P.caught) {
+      each(w, g, (n) => { f[of(g, n, Q.says)] = f[of(g, n, Q.word)] = f[of(g, n, Q.there)] = 0; });
       f[at(g, S.told)] = trouble(w, k, crowdNow(w, g).tells, road);
       if (c.calm) { f[at(g, S.owes)] = 1; phase(w, g, P.lives); } else if (!road.met(w, k)) { if (taleEnded(w)) f[at(g, S.owes)] = 1; phase(w, g, P.lives); } else { f[at(g, S.owes)] = 1; phase(w, g, P.rises); each(w, g, (n) => does(w, g, n, c.tied?.includes(n) ? D.frees : D.rises)); }
       continue;

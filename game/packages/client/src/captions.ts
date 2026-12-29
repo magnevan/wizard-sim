@@ -92,7 +92,7 @@ export class Captions {
     seats.length = 0;
     if (seat >= 0) seats.push(seat); else for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) seats.push(i);
     // (villagers keep their own lines: sim villagers.ts)
-    const folk = folkLine(w, seats) ?? stopLine(w, seats), line = folk ? undefined : captionNow(w, seats), by = line?.by, fresh = this.say.show(folk ?? (line && words(w, line)));
+    const folk = stopLine(w, seats) ?? folkLine(w, seats), line = folk ? undefined : captionNow(w, seats), by = line?.by, fresh = this.say.show(folk ?? (line && words(w, line)));
     if (!by && !folk) return; // an ending line keeps its place as it fades
     const body = folk ? folk.body : speakerBody(w, by!), spot = body >= 0 ? v.at(body) : folk ? folk.at : speakerAt(w, by!, Math.max(0, speakingFor(w, by!)));
     if (!spot) return;

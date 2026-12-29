@@ -1,6 +1,6 @@
 /** A land's story (land-tales.ts): who is met on the way, what they and the villages say before it ends and after, and who has left by then. On the second road, with the story's markers put on it. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, HAUL_PHASE, folkDoes, folkLine, KIND, markerOf, MAX_SEATS, NO_INPUT, step, stopLine, STOP_PHASE, stopPhase, STOPS, TALES, GOT, OWNS, PRIZE, WEAR, giftWaits, giveStory, moment, packHas, restore, snapshot, wearNo, wears, type Room, type World } from '../src';
+import { ARCH, HAUL_PHASE, folkDoes, folkLine, KIND, markerOf, MAX_SEATS, NO_INPUT, step, stopLine, STOP_PHASE, stopPhase, STOPS, TALES, GOT, OWNS, POCKET, PRIZE, WEAR, giftWaits, giveStory, moment, packHas, restore, snapshot, wearNo, wears, type Room, type World } from '../src';
 import { joinSeat, registerRoom, ROOMS } from '../src/world';
 import { VILLAGER } from '../src/carried';
 import { dealt, STOP_SLOTS } from '../src/trip-stops';
@@ -137,19 +137,22 @@ describe('the story a land tells', () => {
       joinSeat(w, 1); expect(giftWaits(w)).toBe(true); giveStory(w);
       expect([wears(w, 0, 'page') > 0, wears(w, 1, 'page') > 0, wears(w, 2, 'page') > 0, moment(w)]).toEqual([true, true, false, undefined]);
     });
-    it('perfect by the luck of the land, better for who has an ordinary one; who gets nothing better gets coins, once', () => {
+    it('perfect by the luck of the land, better for who has an ordinary one; who gets nothing better gets a thing to use once, and coins if they carry both', () => {
       const was = [WEAR.chance, WEAR.again], coins = (w: World) => packHas(w, 'coin');
-      const after = (had: number, chance: number, again: number): unknown[] => {
+      const kind = dealt(land().def.id, 'once') % 2 ? POCKET.salts : POCKET.flask, both = POCKET.flask | POCKET.salts, prizeOf = (k: number) => (k === POCKET.salts ? PRIZE.salts : PRIZE.flask);
+      const after = (had: number, chance: number, again: number, once = 0): unknown[] => {
         [WEAR.chance, WEAR.again] = [chance, again];
-        const w = store(had), n = coins(w); w.trip!.stops[STOPS.findIndex((s) => s.id === 'barrow') * STOP_SLOTS] = STOP_PHASE.won; giveStory(w);
-        return [w.items!.own[page], w.items!.prize[0], coins(w) - n];
+        const w = store(had), n = coins(w); w.items!.once[0] = once; w.trip!.stops[STOPS.findIndex((s) => s.id === 'barrow') * STOP_SLOTS] = STOP_PHASE.won; giveStory(w);
+        return [w.items!.own[page], w.items!.prize[0], coins(w) - n, ...(w.items!.once[0] ? [w.items!.once[0]] : [])];
       };
       try {
         expect(after(OWNS.none, 0, 1)).toEqual([OWNS.plain, PRIZE.plain, 0]);
         expect(after(OWNS.none, 1, 0)).toEqual([OWNS.perfect, PRIZE.perfect, 0]);
         expect(after(OWNS.plain, 0, 1)).toEqual([OWNS.perfect, PRIZE.perfect, 0]);
-        expect(after(OWNS.plain, 1, 0)).toEqual([OWNS.plain, PRIZE.other, WEAR.coins]);
-        expect(after(OWNS.perfect, 1, 1)).toEqual([OWNS.perfect, PRIZE.other, WEAR.coins]);
+        expect(after(OWNS.plain, 1, 0)).toEqual([OWNS.plain, prizeOf(kind), 0, kind]);
+        expect(after(OWNS.perfect, 1, 1, both - kind)).toEqual([OWNS.perfect, prizeOf(kind), 0, both]);
+        expect(after(OWNS.perfect, 1, 1, kind)).toEqual([OWNS.perfect, prizeOf(both - kind), 0, both]);
+        expect(after(OWNS.perfect, 1, 1, both)).toEqual([OWNS.perfect, PRIZE.other, WEAR.coins, both]);
         expect(after(OWNS.perfect * OWNS.lent, 0, 1)).toEqual([OWNS.plain | (OWNS.perfect * OWNS.lent), PRIZE.plain, 0]);
       } finally { [WEAR.chance, WEAR.again] = was; }
     });

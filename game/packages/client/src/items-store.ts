@@ -1,9 +1,9 @@
 /**
  * The items a player owns, in this browser: they outlive the land they came from (sim worn.ts keptOf). It tells the world as the
- * player comes in (`say`, in their own input, so that every page of a match knows), and keeps what they get. An item once kept is never lost again here.
+ * player comes in (`say`, in their own input, so that every page of a match knows), and keeps what they get. An item once kept is never lost again here; what is used once is gone.
  * why: code/2026-12-29-items-are-a-pool-of-their-own
  */
-import { OWNS, WEARS, keptOf, ownsWord, type Kept, type World } from '@wizard-sim/sim';
+import { OWNS, POCKETS, WEARS, keptOf, ownsWord, type Kept, type World } from '@wizard-sim/sim';
 
 const KEY = 'wizard-sim-items-v1';
 /** ms that what they have must stand unchanged before it is kept: a step of a match that is taken back is gone by then. */
@@ -11,17 +11,17 @@ const STEADY = 800;
 /** Ticks until it says so again, if a world still hasn't heard. */
 const AGAIN = 60;
 /** Kept by the items' names, so that a page of another version still reads it. */
-interface Saved { own: Record<string, number>; worn: string[]; rod: number }
+interface Saved { own: Record<string, number>; worn: string[]; rod: number; once?: string[] }
 
 const none: Saved = { own: {}, worn: [], rod: 0 };
 function read(): Saved {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Saved> | null;
-    return v && typeof v === 'object' ? { own: { ...v.own }, worn: Array.isArray(v.worn) ? v.worn.map(String) : [], rod: Number(v.rod) || 0 } : none;
+    return v && typeof v === 'object' ? { own: { ...v.own }, worn: Array.isArray(v.worn) ? v.worn.map(String) : [], rod: Number(v.rod) || 0, once: Array.isArray(v.once) ? v.once.map(String) : [] } : none;
   } catch { return none; }
 }
 const numberOf = (id: string): number => WEARS.findIndex((x) => x.id === id) + 1;
-const asKept = (s: Saved): Kept => ({ own: WEARS.map((x) => Math.min(OWNS.perfect, Math.max(0, Number(s.own[x.id]) || 0))), worn: [0, 1].map((n) => numberOf(s.worn[n] ?? '')), rod: s.rod & 3 });
+const asKept = (s: Saved): Kept => ({ own: WEARS.map((x) => Math.min(OWNS.perfect, Math.max(0, Number(s.own[x.id]) || 0))), worn: [0, 1].map((n) => numberOf(s.worn[n] ?? '')), rod: s.rod & 3, once: POCKETS.reduce((all, x, k) => (x && s.once?.includes(x.id) ? all | k : all), 0) });
 
 export class ItemsStore {
   private seen = '';
@@ -59,7 +59,7 @@ export class ItemsStore {
 function keep(k: Kept): void {
   const was = read(), own = { ...was.own };
   WEARS.forEach((x, q) => { if (k.own[q]) own[x.id] = Math.max(own[x.id] ?? 0, k.own[q]); });
-  const next: Saved = { own, worn: k.worn.map((n) => WEARS[n - 1]?.id ?? ''), rod: k.rod };
+  const next: Saved = { own, worn: k.worn.map((n) => WEARS[n - 1]?.id ?? ''), rod: k.rod, once: POCKETS.flatMap((x, q) => (x && (k.once ?? 0) & q ? [x.id] : [])) };
   if (!Object.keys(own).length || JSON.stringify(next) === JSON.stringify(was)) return;
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* storage blocked: they have it for this evening */ }
 }

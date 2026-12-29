@@ -49,6 +49,6 @@ How doors work in "The oath", and the first of three rounds against King Sverre,
 - A door knocked flat counts as gone: Earth alone broke the formation at once and the round was over in 24 s.
 - He reaches the way out and the round is simply lost: Yrsa's shove is the story's own answer, and it shows what the knights a party has won are worth.
 
-**Stand-ins.** The king and Yrsa are dead knights with things hung on them until their own models come (`LOOKS` in `game/packages/client/src/view3d/oath-people.ts` is the one place to change).
+**Their bodies.** The king and Yrsa have models of their own, and each blow's clip lands on the second the fight has it land ([how they are made](../code/2026-12-29-the-oaths-bodies-are-posed-by-script.md)). Which clip plays when is in `game/packages/client/src/view3d/oath-people.ts`.
 
 **Not built.** Rounds 2 and 3, and the rest of the story.

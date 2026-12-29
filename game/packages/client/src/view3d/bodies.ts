@@ -19,7 +19,7 @@ import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isOx, charging, heaving, sh
 import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
-import { DEATH_EASE, deathFrom, deathRising, livePose, statusTint } from '../art/live-pose';
+import { legsUnder, DEATH_EASE, deathFrom, deathRising, livePose, statusTint } from '../art/live-pose';
 import type { InlaySpec } from '../art/inlay';
 import { shiverOf } from '../art/thaw';
 import { FALLS, FALL_EASE, FALL_TURN, fallAt, type FallPlan } from '../art/death-falls';
@@ -238,9 +238,10 @@ export class Bodies3D {
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
         if (fx?.move && m.clips.has(fx.move) && !(fx.walk === 'whole' && s.spd > 0)) {
-          const under = fx.walk === 'legs' && s.spd > 0 ? { legs: p.move, tl: p.t } : {};
-          p = { move: fx.move, t: fx.t ?? 0, face: p.face + (fx.turn ?? 0), flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12, ...under };
+          const under = fx.walk === 'legs' && s.spd > 0 ? legsUnder(slug, s) : {};
+          p = { move: fx.move, t: fx.t ?? 0, face: p.face + (fx.turn ?? 0), flash: p.flash, seat: p.seat, hl: fx.soft ?? p.hl ?? 0.12, loop: fx.loop, ...under };
         } else if (fx?.move) p.hl ??= 0.12;   // out of the clip as softly as into it
+        if (fx?.sidles && s.spd > 0) p.sidle = this.track.side[i];
         if (fx?.glance) p.glance = fx.glance;
         if (fx?.stoop) p.stoop = fx.stoop;
         if (fx?.reach) p.reach = fx.reach;
@@ -407,13 +408,6 @@ export class Bodies3D {
     sh.inst!.root.updateWorldMatrix(true, true);
     const [l, r] = hands.map((h) => { const end = h.children.find((o) => /Hand_End$/.test(o.name)); return h.getWorldPosition(new THREE.Vector3()).lerp((end ?? h).getWorldPosition(new THREE.Vector3()), 0.6); });
     return [l, r];
-  }
-  /** The top of body i's head (scene u), as posed this frame, or null if it isn't drawn as a model. */
-  headAt(i: number): THREE.Vector3 | null {
-    const sh = this.shown[i], root = sh?.holder.visible ? sh.inst?.root : undefined, head = root?.getObjectByName('head_end') ?? root?.getObjectByName('Head');
-    if (!root || !head) return null;
-    root.updateWorldMatrix(true, true);
-    return head.getWorldPosition(new THREE.Vector3());
   }
   /** The middle of the thing `name` that body i holds (scene u), as posed this frame, or null if it isn't drawn as a model or has none. */
   heldAt(i: number, name: string): THREE.Vector3 | null {

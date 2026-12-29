@@ -113,8 +113,7 @@ export class OathView {
   }
   hide(): void { this.group.removeFromParent(); this.burn.count = 0; }
 
-  /** `headAt`: the top of body i's head as it is posed (bodies.ts). */
-  sync(w: World, alpha: number, drawnAt: (i: number) => At, headAt: (i: number) => THREE.Vector3 | null, ground: Ground): void {
+  sync(w: World, alpha: number, drawnAt: (i: number) => At, ground: Ground): void {
     if (!this.group.parent) this.parent.add(this.group);
     const all = doorsNow(w), t = (w.clock[0] + alpha) / 60, now = oathNow(w)!, o = this.o;
     if (this.tick !== w.clock[0]) { this.was = this.tick === w.clock[0] - 1 ? this.is : new Map(); this.is = new Map(all.map((d) => [d.k, { x: d.x, y: d.y, face: d.face }])); this.tick = w.clock[0]; }
@@ -161,7 +160,7 @@ export class OathView {
     this.gas.uClock.value = t; this.burn.count = burns;
     if (lights) { light.divideScalar(lights); light.y += 3.4; this.glow(light, FIRE, (9 + 3 * lights) * (0.9 + 0.1 * Math.sin(t * 19)), 15, 1.5); }
 
-    this.people.sync(w, alpha, drawnAt, headAt, ground); this.marks.sync(w, alpha, drawnAt, ground);
+    this.people.sync(w, alpha, drawnAt, ground); this.marks.sync(w, alpha, drawnAt, ground);
     let s = 0;
     for (const i of now.allies) {
       if (i === now.yrsa) continue;

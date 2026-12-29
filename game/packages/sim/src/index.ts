@@ -159,3 +159,4 @@ export { BYSTANDERS, CROWDS, CROWD_PHASE, FOLK, crowdLooks, crowdThings, isCrowd
 export { TOWNSFOLK } from './townsfolk';
 export { ECHO } from './night-road';
 export { echoWays, echoesNow, type Echo, type EchoWays, type EchoWho } from './night-echoes';
+export { HUNTER } from './hunter-tree';

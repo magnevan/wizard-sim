@@ -87,10 +87,14 @@ function spread(w: World): void {
   }
 }
 
+/** Where everyone stood before this tick's pushing (`collide`). */
+const stoodX = new Float64Array(MAX_BODIES), stoodY = new Float64Array(MAX_BODIES);
+
 /** Bodies push apart (enemies stop at a stone-armoured wizard's slabs), and everyone stays in the arena. Dummies are rooted. */
 export function collide(w: World): void {
-  spread(w);
   const b = w.bodies;
+  stoodX.set(b.x); stoodY.set(b.y);
+  spread(w);
   for (let i = 0; i < b.kind.length; i++) {
     if (!inWay(w, i) || hung(w, i)) continue;
     for (let j = i + 1; j < b.kind.length; j++) {
@@ -111,7 +115,7 @@ export function collide(w: World): void {
       b.x[j] += (ux * push * wj) / tot; b.y[j] += (uy * push * wj) / tot;
     }
   }
-  collideWalls(w);
+  collideWalls(w, stoodX, stoodY);
   for (let i = 0; i < b.kind.length; i++) {
     b.x[i] = Math.max(-w.dims.w / 2 + b.r[i], Math.min(w.dims.w / 2 - b.r[i], b.x[i]));
     b.y[i] = Math.max(-w.dims.h / 2 + b.r[i], Math.min(w.dims.h / 2 - b.r[i], b.y[i]));

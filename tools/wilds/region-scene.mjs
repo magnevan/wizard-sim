@@ -327,7 +327,7 @@ const nearestTo = (ids, want, slack, ok = () => true) => {
 // the stop that makes it this trouble, before any other. With no room for it the land has another that comes from the same place, or else goes without
 trouble = [trouble, ...dealt.filter((t) => t.name !== trouble.name && t.cause === trouble.cause && `${t.tracks}` === `${trouble.tracks}`)].find((t) => !t.must || nearestTo([t.must], REACH / 3, (REACH * 2) / 3 + 0.06)) ?? trouble;
 // the village nearest to it has it worst, the others are at peace
-[...hubs].sort((a, b) => share(a.x, a.y) - share(b.x, b.y)).forEach((h, k) => { h.id = [trouble.hub, 'calm', 'calm2'][k]; });
+[...hubs].sort((a, b) => share(a.x, a.y) - share(b.x, b.y)).forEach((h, k) => { h.id = [trouble.hub, 'calm', 'calm2'][k]; h.robbed = !k && TOLD.has(trouble.name); });
 /** The fight on a bridge (`bridge`): a road's own bridge, the longest that has level road and nobody else's stop at
  * either end. One across the screen if there is any, where both ends show; whoever comes up from below comes out from under the runes' panel. */
 if (trouble.roads.includes('bridge')) for (const d of [...decks].sort((a, b) => Math.round(Math.abs(b.ux)) - Math.round(Math.abs(a.ux)) || b.far - a.far)) {
@@ -360,6 +360,7 @@ for (const id of us.filter((q) => PLACES[q].on === 'slope')) nearestTo([id], REA
 }
 // and one old thing in the quiet part that has nothing to do with it
 const odd = [ODD_FROM, REACH - 0.1].flatMap((least) => shuffled((trouble.odd ?? ODD).filter((q) => !trouble.roads.includes(q))).map((q) => [q, least])).find(([q, least]) => nearestTo([q], 1, 1 - least))?.[0] ?? null;
+if (TOLD.has(trouble.name)) for (const s of spots) if (s.id === 'camp') s.told = true;
 const spot = Object.fromEntries(spots.map((s) => [s.id, s])), missing = trouble.roads.filter((q) => !used.has(q));
 
 // ---- the ground: which level and what kind each corner is
@@ -711,6 +712,7 @@ const amongOld = (x, y) => { if (!wood) return false; for (let i = wood.a; i <= 
 // the people whose story this land tells (sim land-tales.ts): who waits by the road near the start, who is tied up where it ends, and where they are together after that
 if (TOLD.has(trouble.name)) {
   mark(`tale-${trouble.name}`, cause.x, cause.y);
+  if (!put('dress.name-book', cause.x - 2.7, cause.y - 3.9, 0.8, { keep: -1, level: 1, turn: 'S', live: true, name: 'the book of names' })) throw new Error('no place for his book');
   /** Where the party gets up again on either side of such a place (as `before-` and `behind-` above). */
   const sides = (stop, pts, i) => { mark(`before-${stop}`, ...pts[clamp(i - 13, 3, pts.length - 4)]); mark(`behind-${stop}`, ...pts[clamp(i + 13, 3, pts.length - 4)]); };
   const first = edges.find((e) => e.a === start), near = edges.filter((e) => !e.track && !e.out).flatMap((e) => e.pts.map((p, i) => ({ e, i, p, far: e.a.far + i * 2 }))).filter((q) => q.i > 4 && q.i < q.e.pts.length - 4 && q.far > TALE.from && q.far < TALE.to && !inSpot(...q.p, 14) && !amongOld(...q.p));
@@ -718,9 +720,11 @@ if (TOLD.has(trouble.name)) {
   // (the cart stands up the screen from the road, where it shows, and its owner between the two)
   if (!order.some(({ e, i, p }) => {
     const [ux, uy] = dir(i, e.pts), up = ux > 0 ? 1 : -1, off = (o, d = 0) => [p[0] + uy * up * o + ux * d, p[1] - ux * up * o + uy * d];
-    if (Math.abs(ux) < 0.6 || !clear(...off(5, -2.6), 1) || !clear(...off(5.6, 2.7), 1.2) || !even(...off(5.6, 2.7), 3) || !put('dress.cart', ...off(8.2), 2.4, { keep: 2.6, level: 3, turn: Math.round((Math.atan2(uy, ux) * 180) / Math.PI + 380) % 360 })) return false;
-    // (and to one side of it, so that what is said doesn't hide it; the flour lies on her other side)
-    mark('hanna', ...p); mark('hanna-0', ...off(5, -2.6), 0.8); put('dress.stolen-sacks', ...off(5.6, 2.7), 1.2, { keep: 1.2, level: 3 }); sides('calm-cart', e.pts, i); return true;
+    if (Math.abs(ux) < 0.6 || !clear(...off(5, -1.8), 1) || !put('dress.flour-cart', ...off(6.8, 3.7), 2.2, { keep: 1.6, level: 3, turn: 'N', name: "the miller's cart" })) return false; // (the sack that burst lies on this side of it)
+    // (worn where it was dragged off the road and where it stands: wild plants keep 1.4 u from worn ground, so none hides the flour spilled on the grass before it)
+    trodden([off(1.4, 1.6), off(3.2, 2.4), off(4, 4.6)], 1.2, 'where the cart was dragged off the road'); trodden([off(7.4, 2.6), off(7.4, 4.8)], 1.6, 'under the cart');
+    // (and to one side of it, so that what is said doesn't hide it)
+    mark('hanna', ...p); mark('hanna-0', ...off(5, -1.8), 0.8); sides('calm-cart', e.pts, i); return true;
   })) throw new Error('no place by the road for whoever waits there');
   // (outside the ring, by its doorway: seen from inside it, and out of the fight)
   [[-0.21, 17.6], [-0.3, 16.9], [-0.27, 18.9], [-0.37, 18.3]].forEach(([a, d], q) => mark(`barrow-tied-${q}`, ...ring(cause, (cause.door ?? -Math.PI / 2) - a, d), 0.7));

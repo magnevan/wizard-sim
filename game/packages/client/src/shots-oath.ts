@@ -37,7 +37,7 @@ export function stageOath(world: World, view: View3D, part: string, ticks: numbe
     if (part === 'holds') return now.winds > 0.5; // (before she speaks, so that no words hang over her)
     if (part === 'burns') { if (f && f.y > mid.y - 9) burn(1); return doorsNow(world).filter((d) => d.burnt > 0.1).length > 1; }
     if (f && f.y > mid.y - 7) burn(Math.ceil(f.n / 2));
-    if (part === 'horn' && now.phase === OATH_PHASE.open) b.hp[now.king] = 1;
+    if (part === 'horn' && now.phase === OATH_PHASE.open && now.t > 150) b.hp[now.king] = 1; // (as in play: the doors have long come down)
     return part === 'horn' ? !!moment(world) : now.phase === OATH_PHASE.open;
   };
   for (let k = 0; k < 5400 && !reached(); k++) next();

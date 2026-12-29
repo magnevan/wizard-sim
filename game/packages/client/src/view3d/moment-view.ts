@@ -12,7 +12,7 @@ const OX_PULL = 0.85;
 /** The share of the usual ground shown at the closest, and that share where a moment isn't best seen that close: his hat hides his face as he looks for his dead, and the lantern tells it. */
 const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, stirs: OX_PULL, uproots: OX_PULL };
 /** s into the horn's moment that the view leaves the king for Yrsa, and s it takes. */
-const OVER = { from: 1.5, takes: 0.7 };
+const OVER = { from: 1.9, takes: 0.6 };
 /** Each bar's share of the height, and s after which the line shows. */
 const BAR = 0.09, SAYS = 0.9;
 /** s before the end that the runes and marks come back, the bars nearly gone. */
@@ -80,10 +80,13 @@ export class MomentView {
   }
 }
 
+/** How far body i has turned from the way it faces to the camera (radians), `t` s into something of `s` s. */
+export const toCamera = (w: World, i: number, t: number, s: number, past = 0): number => (((SOUTH + past - w.bodies.face[i] * TAU) % TAU + TAU * 1.5) % TAU - TAU / 2) * smooth(Math.min(clamp(t / TURNS), clamp((s - t) / TURNS)));
+
 /** Body i as it acts, `more` steps past the last one; null for everybody else. */
 export function momentBodyFx(w: World, i: number, more: number): BodyFx | null {
   const m = moment(w);
   if (m?.by !== i) return null;
-  const t = m.t + more / SIM_HZ, far = ((SOUTH + (PAST[m.name] ?? 0) - w.bodies.face[i] * TAU) % TAU + TAU * 1.5) % TAU - TAU / 2;
-  return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: m.clip, t, turn: far * smooth(Math.min(clamp(t / TURNS), clamp((m.s - t) / TURNS))) };
+  const t = m.t + more / SIM_HZ;
+  return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: m.clip, t, turn: toCamera(w, i, t, m.s, PAST[m.name]) };
 }

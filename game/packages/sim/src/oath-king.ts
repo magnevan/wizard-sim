@@ -42,8 +42,8 @@ export const OATH = {
   open: 6,
   /** At the way out: s they brace, s they shove, u they shove it (and more for each knight beside Yrsa), and s it stands dazed. */
   shove: { winds: 1, takes: 1.6, far: 7, each: 1.6, daze: 0.8 },
-  /** s that a shove leaves one of them on one knee, unless the square falls open first; and s he walks, × faster, once nobody holds him, before the round starts over. */
-  kneels: 75, through: { takes: 5, faster: 1.5 },
+  /** s that a shove leaves one of them on one knee, unless the square falls open first; and s he walks, × faster, once nobody holds him, before the round starts over, the first `parts` s of which they get out of his way. */
+  kneels: 75, through: { takes: 5, faster: 1.5, parts: 1.6 },
   /** s until he is out of the barrow with his doors round him, u/s that Yrsa and the knights run, and the most of them. */
   forms: 3, runs: 7, knights: 5,
   /** The share of his health a round takes. */
@@ -66,7 +66,7 @@ export const OATH_SAYS = [
 ] as const;
 const SAYS = { out: 1, wood: 2, open: 3, back: 4, end: 5, through: 6, he: 7, she: 8 } as const;
 /** The horn: s into it that she answers him, if everything stands still for it; and if nothing does, s for each of the two lines. */
-const HORN = { at: 2.2, spoken: 2.8 } as const;
+const HORN = { at: 3, spoken: 3 } as const;
 const STANDS = 4;
 
 const by = (list: readonly number[], w: World): number => list[Math.max(0, Math.min(3, w.oath!.state[S.party] - 1))];
@@ -76,13 +76,13 @@ function say(w: World, line: number, again = false): void { const st = w.oath!.s
 export interface OathNow {
   phase: number; t: number; king: number; yrsa: number; allies: readonly number[]; hp: number; doors: number;
   /** They brace, or shove: 0 to 1, 0 when they don't. */ winds: number; shoves: number; turns: boolean; dazed: boolean; opened: number; shoved: number;
-  /** Which of `allies` are on one knee. */ kneels: readonly boolean[];
+  /** Which of `allies` are out of breath, and s that each has been down on one knee for it (-1: on their feet, or on the way back). */ kneels: readonly boolean[]; knelt: readonly number[];
 }
 export function oathNow(w: World): OathNow | null {
   const q = w.oath;
   if (!q) return null;
-  const st = q.state, allies = Array.from({ length: 6 }, (_, k) => st[S.allies + k] - 1).filter((i) => i >= 0);
-  return { phase: st[S.phase], t: st[S.t], king: st[S.king] - 1, yrsa: st[S.allies] - 1, allies, hp: q.at[A.max] ? q.at[A.hp] / q.at[A.max] : 1, doors: doorsUp(w, FORM.square), winds: st[S.wind] / T(OATH.shove.winds), shoves: st[S.shove] / T(OATH.shove.takes), turns: st[S.turn] > 0, dazed: st[S.daze] > 0, opened: st[S.opened], shoved: st[S.shoves], kneels: Array.from({ length: 6 }, (_, k) => k).filter((k) => st[S.allies + k]).map((k) => st[S.kneel + k] > 0) };
+  const st = q.state, at6 = Array.from({ length: 6 }, (_, k) => k).filter((k) => st[S.allies + k]), allies = at6.map((k) => st[S.allies + k] - 1);
+  return { phase: st[S.phase], t: st[S.t], king: st[S.king] - 1, yrsa: st[S.allies] - 1, allies, hp: q.at[A.max] ? q.at[A.hp] / q.at[A.max] : 1, doors: doorsUp(w, FORM.square), winds: st[S.wind] / T(OATH.shove.winds), shoves: st[S.shove] / T(OATH.shove.takes), turns: st[S.turn] > 0, dazed: st[S.daze] > 0, opened: st[S.opened], shoved: st[S.shoves], kneels: at6.map((k) => st[S.kneel + k] > 0), knelt: at6.map((k) => (st[S.kneel + k] && st[S.kneel + k] <= T(OATH.kneels) && !(st[S.phase] === OATH_PHASE.through && st[S.t] < T(OATH.through.parts)) ? T(OATH.kneels) - st[S.kneel + k] : -60) / 60) };
 }
 /** The doors that came down as the square last fell open: its pose then, how many it had, which of them were wood still (as bits), and ticks since. */
 export function fellNow(w: World): { x: number; y: number; a: number; n: number; mask: number; t: number } | null {
@@ -203,7 +203,7 @@ function walks(w: World, site: OathSite): void {
     // thrown back, slower towards the end; never into the rock
     const all = T(o.takes), left = all - st[S.shove] + 1, u = ((o.far + o.each * stand(w)) * 2 * left) / (all * (all + 1));
     moveForm(w, FORM.square, ...within(site, far, f.x - dx * u, f.y - dy * u), f.a, true);
-    if (++st[S.shove] > all) { st[S.shove] = 0; st[S.daze] = T(o.daze); const k = tires(w); if (k >= 0) st[S.kneel + k] = T(OATH.kneels); }
+    if (++st[S.shove] > all) { st[S.shove] = 0; st[S.daze] = T(o.daze); const k = tires(w); if (k >= 0) st[S.kneel + k] = T(OATH.kneels) + 1; } // (+ 1: until they are back in their place)
     return;
   }
   if (st[S.daze]) { st[S.daze]--; return; }
@@ -243,7 +243,9 @@ function tickAllies(w: World, site: OathSite): void {
     b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = 0;
     if (!k && phase === OATH_PHASE.waits) continue;
     let [x, y] = post(w, site, k), pace: number = OATH.runs;
-    if (st[S.kneel + k] && !st[S.wind] && !st[S.shove]) st[S.kneel + k]--; // (nobody gets up in the midst of a shove)
+    const down = st[S.kneel + k] > 0 && st[S.kneel + k] <= T(OATH.kneels);
+    if (down && !st[S.wind] && !st[S.shove]) st[S.kneel + k]--; // (nobody gets up in the midst of a shove)
+    if (down && phase !== OATH_PHASE.through) { b.face[i] = atan2Turns(-dy, -dx); continue; }
     if (f && phase === OATH_PHASE.through) {
       // they give way to either side of it
       const side = k % 2 ? 1 : -1, off = -(b.x[i] - f.x) * dy + (b.y[i] - f.y) * dx, room = squareReach(f.n) + 0.6;
@@ -256,6 +258,7 @@ function tickAllies(w: World, site: OathSite): void {
     }
     const ex = x - b.x[i], ey = y - b.y[i], d = len(ex, ey), u = Math.min(d, pace / 60), runs = d > 2.5 && !st[S.shove];
     if (d > 1e-6) { b.x[i] += (ex / d) * u; b.y[i] += (ey / d) * u; }
+    if (st[S.kneel + k] > T(OATH.kneels) && d < 0.3) st[S.kneel + k]--;
     b.face[i] = runs ? atan2Turns(ey, ex) : atan2Turns(-dy, -dx);
   }
 }

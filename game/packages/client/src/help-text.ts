@@ -104,7 +104,7 @@ const BEND_ROCK: Partial<Record<Element, string>> = { cold: 'It bursts into fros
 /** Life with another element: the other shapes the heal. */
 const HEAL: Record<'force' | 'area' | 'place' | 'conjure', Partial<Record<Element | 'plain', Say>>> = {
   force: {
-    plain: ['A beam that heals whoever it touches, enemies too.'],
+    plain: ['A beam that heals the first friend in its way.', 'It passes through enemies without healing them.'],
     lightning: ['A heal that jumps from one hurt friend to the next.'],
     ice: ['Hold to pour healing shards at the cursor, even from far away.', 'More Ice sends more of them.'],
     cold: ['A cool mist that heals everyone in front of you.', 'Puts out burning friends.'],

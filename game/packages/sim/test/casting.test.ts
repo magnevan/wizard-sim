@@ -672,6 +672,23 @@ describe('Life (support)', () => {
     expect(crowd.map((g) => b.hp[g])).toEqual([20, 20, 20]);
   });
 
+  it('a wall or an enemy barrier still stops the Life beam', () => {
+    for (const els of [['earth'], ['shield']] as Element[][]) {
+      const healed = [false, true].map((walled) => {
+        const { w, d } = range(20, 2), b = w.bodies;
+        b.x[1] = 6; b.y[1] = 0;
+        if (walled) {
+          d.aimAt(3, 0).queue('shield', ...els.filter((e) => e !== 'shield')).cast(BTN.area, 1);
+          for (let k = 0; k < w.walls.type.length; k++) if (w.walls.type[k]) w.walls.owner[k] = 4; // the dummy's
+        }
+        b.hp[1] = 40;
+        d.aimAt(6, 0).queue('life').cast(BTN.force, 30);
+        return b.hp[1] > 40;
+      });
+      expect(healed, els.join('+')).toEqual([true, false]);
+    }
+  });
+
   it('the Life beam still stops at the first friend', () => {
     const { w, d } = range(20, 3), b = w.bodies;
     b.x[1] = 3; b.y[1] = 0; b.x[2] = 5; b.y[2] = 0; b.hp[1] = b.hp[2] = 40;

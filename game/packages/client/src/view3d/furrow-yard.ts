@@ -17,6 +17,7 @@ import { modelLoader } from '../world/gltf';
 import { kitModel } from '../world/kit-render';
 import { moodLit } from '../world/mood';
 import { BODY_SCALE } from './bodies';
+import type { Glow } from './fx/lights';
 import { hash } from './fx/math';
 import { YOKE_AT, type OxModel } from './ox-model';
 import { simX, simY } from './scene-map';
@@ -102,7 +103,7 @@ export class FurrowYardView {
   private readonly coils = new THREE.Group();
   private readonly halves = new THREE.Group();
   private readonly shine: THREE.Sprite;
-  private readonly light = new THREE.PointLight(0x7dff8a, 0, 14, 1.6);
+  private readonly over = new THREE.Vector3();
   private readonly splinters: THREE.InstancedMesh;
   private readonly mounds: THREE.InstancedMesh;
   private readonly bits: THREE.InstancedMesh;
@@ -114,7 +115,7 @@ export class FurrowYardView {
   private open = 0; private hp = 1; private hit = 9; private last = -1;
   private readonly o = new THREE.Object3D();
 
-  constructor(private readonly parent: THREE.Object3D, private readonly ox: OxModel) {
+  constructor(private readonly parent: THREE.Object3D, private readonly ox: OxModel, private readonly glow: Glow) {
     this.group.name = 'furrow-yard';
     const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), plain = (color: THREE.ColorRepresentation): THREE.MeshStandardMaterial => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95 }); moodLit(m); return m; };
     moodLit(wood);
@@ -132,8 +133,8 @@ export class FurrowYardView {
     const dot = document.createElement('canvas'); dot.width = dot.height = 64;
     const g = dot.getContext('2d')!, fade = g.createRadialGradient(32, 32, 0, 32, 32, 32); fade.addColorStop(0, '#ffffff'); fade.addColorStop(0.4, '#ffffff55'); fade.addColorStop(1, '#ffffff00'); g.fillStyle = fade; g.fillRect(0, 0, 64, 64);
     this.shine = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(dot), color: SHINE, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
-    this.shine.position.y = 1.6; this.shine.raycast = () => {}; this.light.position.y = 3;
-    this.neck.add(this.coils, this.shine, this.light); tag(this.neck, 'props');
+    this.shine.position.y = 1.6; this.shine.raycast = () => {};
+    this.neck.add(this.coils, this.shine); tag(this.neck, 'props');
     this.folk.scale.setScalar(BODY_SCALE);
     this.halves.visible = false;
     this.group.add(...this.ropes.map((r) => r.mesh), this.halves, this.splinters, this.mounds, this.bits);
@@ -258,7 +259,7 @@ export class FurrowYardView {
       const flash = this.hit < 0.1 ? 1.2 : 0;
       for (const m of this.ox.yokeMats) { m.color.setScalar(0.42 + 0.68 * k); m.emissive.set(flash ? '#ffffff' : '#3fae4a'); m.emissiveIntensity = flash || k * (0.07 + 0.08 * beat); }
       this.shine.material.opacity = k * (0.26 + 0.14 * beat); this.shine.scale.setScalar(6 + beat * 0.8);
-      this.light.intensity = k * 7;
+      this.glow(this.neck.localToWorld(this.over.set(0, 3, 0)), SHINE, k * 7, 14, 1.6);
       return;
     }
     // the two halves fall to either side of where he stood, and he walks out from between them

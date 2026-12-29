@@ -3,11 +3,10 @@
  * nothing. A click on one that holds something ends that thing, wherever it is.
  * why: design/2026-12-26-buffs-and-bindings-on-the-hud
  */
-import { BIND, CASTING, MAX_SEATS, STRUCT, T, bindingSlots, bindingsHeld, isHaste, type Held, type World } from '@wizard-sim/sim';
-import * as X from './art/px';
+import { AURA_SLOTS, BIND, CASTING, STRUCT, T, WARD_SLOTS, bindingSlots, bindingsHeld, isHaste, wearerAt, type Held, type World } from '@wizard-sim/sim';
 import { CLICK_REST, el as mk, hudUrl, img } from './hud-style';
 import { orderSlots } from './slot-order';
-import { auraTitle } from './ward-chips';
+import { auraTitle, wearerName } from './ward-chips';
 
 /** What each kind of Binding holds, as its icon. */
 const ICON: Record<number, string> = { [BIND.turret]: 'b-turret', [BIND.glyph]: 'b-glyph', [BIND.orbital]: 'b-orbital', [BIND.aura]: 'b-aura', [BIND.motes]: 'b-orbital', [BIND.weapon]: 'b-weapon', [BIND.wand]: 'b-weapon', [BIND.wall]: 'b-rockwall', [BIND.stone]: 'b-rockwall', [BIND.guard]: 'shield' };
@@ -15,13 +14,13 @@ const NAME: Record<number, string> = { [BIND.turret]: 'turret', [BIND.glyph]: 'g
 
 /** What the ring of `h` says under the pointer; `you`: whose Bindings they are. */
 export function bindingTip(w: World, h: Held, you: number): string {
-  const on = h.kind === BIND.aura || h.kind === BIND.stone ? h.at % MAX_SEATS : you;
+  const on = h.kind === BIND.aura ? wearerAt(w, h.at, AURA_SLOTS) : h.kind === BIND.stone ? wearerAt(w, h.at, WARD_SLOTS) : you;
   const name = h.kind === BIND.aura ? auraTitle(w, h.at) : NAME[h.kind];
-  return `Your ${name}${on === you ? '' : ` on ${X.TEAMS[on % X.TEAMS.length].name}`} · click to end ${h.kind === BIND.orbital || h.kind === BIND.motes ? 'them' : 'it'}`;
+  return `Your ${name}${on === you ? '' : ` on ${wearerName(w, on)}`} · click to end ${h.kind === BIND.orbital || h.kind === BIND.motes ? 'them' : 'it'}`;
 }
 
 /** What tells one held thing from another between a press and its release: an aura's index moves when an older one ends, so its place and words do. */
-const same = (w: World, h: Held, you: number): string => `${h.kind}:${h.kind === BIND.aura ? `${h.at % MAX_SEATS}:${auraTitle(w, h.at)}` : h.kind === BIND.turret || h.kind === BIND.glyph ? `${h.at}:${w.devices.born[h.at]}` : h.at}:${you}`;
+const same = (w: World, h: Held, you: number): string => `${h.kind}:${h.kind === BIND.aura ? `${wearerAt(w, h.at, AURA_SLOTS)}:${auraTitle(w, h.at)}` : h.kind === BIND.turret || h.kind === BIND.glyph ? `${h.at}:${w.devices.born[h.at]}` : h.at}:${you}`;
 
 const GAP = 8, SIDES = 56, LARGEST = 62;
 interface Slot { root: HTMLElement; what: HTMLImageElement; uses: HTMLElement; key: string; icon: string }

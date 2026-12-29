@@ -195,6 +195,8 @@ export interface Seats {
   // ---- Shield and Sigil on yourself ----
   /** Wards, WARD_SLOTS a seat (wards.ts has the order): WARD kind, what it resists (9 counts each), how much it can still absorb. */
   ward: Uint8Array; wardEls: Uint8Array; wardHp: Float64Array;
+  /** The bodies of the allied fighters who wear wards or buffs, by place (ALLY_WEARERS; -1: free). Their part of the ward, aura and lifeHp arrays comes after the seats'. */
+  wearer: Int16Array;
   /** Stone armour's HP when cast: STRUCT.slabs slabs of a third of it each. */
   wardMax: Float64Array;
   /** Who keeps that ward up (it drains their Concentration; a ward cast on an ally is still yours), -1 nobody. */
@@ -260,6 +262,10 @@ export const WARD = { none: 0, ward: 1, stone: 2 } as const;
 export const WARD_SLOTS = 2 * MAX_SEATS;
 /** Auras a wizard can wear at once: one for every Binding there can be (auras.ts). */
 export const AURA_SLOTS = MAX_SEATS * MAX_BIND;
+/** Allied fighters who can wear wards and buffs at once, each in a place of its own after the seats' (Seats.wearer). why: code/2026-12-29-allies-wear-wards-in-places */
+export const ALLY_WEARERS = 7;
+/** Everybody who can wear a ward or a buff at once: the seats, then the allied fighters' places. */
+export const WEARERS = MAX_SEATS + ALLY_WEARERS;
 
 /** What a missile is: `rock` is Earth's (charged), `healStone` bursts where it lands, `arrow` is an archer's, whoever a Mirror makes its owner; `pot` bursts where it lands (tx, ty) and `great` is the great crossbow's (jobs.ts). */
 export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4, pot: 5, great: 6, ham: 7 } as const;
@@ -1043,7 +1049,7 @@ function seats(n: number): Seats {
     active: u8(n), runes: f64(n * N_EL), queue: u8(n * QUEUE_MAX), queueLen: u8(n), prevButtons: new Uint16Array(n),
     aimX: f64(n), aimY: f64(n), phase: u8(n), timer: i32(n), castId: u8(n), castQueue: u8(n * QUEUE_MAX), castLen: u8(n),
     areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), chargeT: i32(n), castCharge: f64(n), bufCharge: f64(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
-    ward: u8(n * WARD_SLOTS), wardEls: u8(n * WARD_SLOTS * N_EL), wardHp: f64(n * WARD_SLOTS), wardMax: f64(n * WARD_SLOTS), wardBy: new Int16Array(n * WARD_SLOTS).fill(-1), lifeHp: f64(n), auraEls: u8(n * AURA_SLOTS * N_EL), aura: i32(n * AURA_SLOTS), auraBy: new Int16Array(n * AURA_SLOTS).fill(-1), wand: u8(n),
+    ward: u8(WEARERS * WARD_SLOTS), wardEls: u8(WEARERS * WARD_SLOTS * N_EL), wardHp: f64(WEARERS * WARD_SLOTS), wardMax: f64(WEARERS * WARD_SLOTS), wardBy: new Int16Array(WEARERS * WARD_SLOTS).fill(-1), lifeHp: f64(WEARERS), wearer: new Int16Array(ALLY_WEARERS).fill(-1), auraEls: u8(WEARERS * AURA_SLOTS * N_EL), aura: i32(WEARERS * AURA_SLOTS), auraBy: new Int16Array(WEARERS * AURA_SLOTS).fill(-1), wand: u8(n),
     weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), useDebt: f64(n), owe: u8(n * QUEUE_MAX),
     guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
@@ -1080,7 +1086,53 @@ export const sinking = (w: World, i: number): boolean => w.bodies.downed[i] === 
 export const mendable = (w: World, i: number): boolean => !w.bodies.downed[i] || sinking(w, i);
 
 /** Body i's max health without what a Life ward adds: what stuns, chill and "badly hurt" are measured against. */
-export const normalHp = (w: World, i: number): number => w.bodies.maxHp[i] - (i < MAX_SEATS ? w.seats.lifeHp[i] : 0);
+export const normalHp = (w: World, i: number): number => w.bodies.maxHp[i] - lifeHpOf(w, i);
+/** The health the Life in body i's wards adds to its max. */
+export const lifeHpOf = (w: World, i: number): number => { const at = wearPlace(w, i); return at < 0 ? 0 : w.seats.lifeHp[at]; };
+
+/** Where body i's wards and buffs are kept: its seat, or MAX_SEATS on for an allied fighter who wears any; -1 for everybody else. */
+export function wearPlace(w: World, i: number): number {
+  if (i < MAX_SEATS) return i;
+  const at = w.seats.wearer.indexOf(i);
+  return at < 0 ? -1 : MAX_SEATS + at;
+}
+/** The index of the `p`th of `per` things worn at a place: a seat's at `place + p * MAX_SEATS`, and all the allies' after all the seats'. */
+export const wornAt = (place: number, p: number, per: number): number =>
+  place < MAX_SEATS ? place + p * MAX_SEATS : MAX_SEATS * per + place - MAX_SEATS + p * ALLY_WEARERS;
+/** The body that wears the thing at index `k` (-1: an ally's place that is free). */
+export const wearerAt = (w: World, k: number, per: number): number =>
+  k < MAX_SEATS * per ? k % MAX_SEATS : w.seats.wearer[(k - MAX_SEATS * per) % ALLY_WEARERS];
+/** The bodies that may wear something: every seat, then the allied fighters who do. */
+export function wearers(w: World): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < MAX_SEATS; i++) out.push(i);
+  for (const i of w.seats.wearer) if (i >= 0) out.push(i);
+  return out;
+}
+/** Those of them who are in the match just now, for whoever draws or sounds what they wear. */
+export const wearersAbout = (w: World): number[] => wearers(w).filter((i) => w.bodies.kind[i] && (i >= MAX_SEATS || w.seats.active[i]));
+/** Is body i an allied fighter, who can be warded and buffed: one who strikes, and can be hurt? Whoever only stands, lies or walks along is not. why: design/2026-12-29-ward-the-soldiers-beside-you */
+export function fightsBeside(w: World, i: number): boolean {
+  if (w.bodies.kind[i] !== KIND.ally || w.bodies.hp[i] <= 0) return false;
+  const a = ARCHETYPES[w.bodies.arch[i]];
+  return a.damage > 0 && !a.passive && !a.apart && !a.shrugs;
+}
+/** Gives an allied fighter a place for what it wears; its own if it has one. False: they are all taken. */
+export function takePlace(w: World, i: number): boolean {
+  if (wearPlace(w, i) >= 0) return true;
+  const at = w.seats.wearer.indexOf(-1);
+  if (at >= 0) w.seats.wearer[at] = i;
+  return at >= 0;
+}
+/** Frees an ally's place and ends all that is worn there. */
+export function leavePlace(w: World, i: number): void {
+  const s = w.seats, at = i < MAX_SEATS ? -1 : wearPlace(w, i);
+  if (at < 0) return;
+  for (let p = 0; p < WARD_SLOTS; p++) s.ward[wornAt(at, p, WARD_SLOTS)] = WARD.none;
+  for (let p = 0; p < AURA_SLOTS; p++) s.aura[wornAt(at, p, AURA_SLOTS)] = 0;
+  w.bodies.maxHp[i] -= s.lifeHp[at]; s.lifeHp[at] = 0;
+  s.wearer[at - MAX_SEATS] = -1;
+}
 
 /** Survive's state for a new world (modes.ts). */
 export function newRun(): Run {
@@ -1269,6 +1321,7 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
   let i = slot;
   if (i < 0) { for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (b.kind[j] === KIND.none) { i = j; break; } }
   if (i < 0) return -1;
+  leavePlace(w, i); // (whoever had the slot before)
   b.kind[i] = kind; b.team[i] = team; b.x[i] = x; b.y[i] = y; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
   b.r[i] = r; b.hp[i] = b.maxHp[i] = hp; b.face[i] = 0;
   if (i < MAX_SEATS) w.seats.lifeHp[i] = 0; // (a ward still on them adds its share again at the next tick)

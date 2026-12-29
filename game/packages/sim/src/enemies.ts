@@ -22,6 +22,7 @@
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
 import { bulldozes, openPrice } from './auras';
+import { hasteOf } from './structures';
 import { DIRECTOR, FAN, HUNT, JOBS, STATUS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
@@ -86,6 +87,12 @@ function chillHolds(w: World, i: number): boolean {
   if (ai === AI.cooldown && ARCHETYPES[b.arch[i]].attack === ATTACK.slam && b.aiT[i] < T(0.8)) return false;
   const pace = chillPace(chill), c = w.clock[0];
   return Math.floor(c * pace) === Math.floor((c - 1) * pace);
+}
+
+/** The ticks Haste adds to this one for an ally: it winds up and recovers as much faster as it walks. */
+function hastens(w: World, i: number): number {
+  const pace = hasteOf(w, i), c = w.clock[0];
+  return pace > 1 ? Math.floor(c * pace) - Math.floor((c - 1) * pace) - 1 : 0;
 }
 
 const canAct = (w: World, i: number) => !w.bodies.stun[i] && !w.bodies.frozen[i] && !w.bodies.down[i];
@@ -239,6 +246,7 @@ export function tickEnemies(w: World): void {
     }
     const driven = drivenNow(w, i);
     if (!chillHolds(w, i)) b.aiT[i]++;
+    if (ally) b.aiT[i] += hastens(w, i);
     if (driven && b.ai[i] === AI.cooldown && a.attack !== ATTACK.slam && w.clock[0] % JOBS.drumRest === 0) b.aiT[i]++; // (a shockwave's age is aiT)
     if (b.ai[i] === AI.cooldown && a.attack === ATTACK.slam) slamWave(w, i);
     if (b.ai[i] === AI.dash && a.charge?.thorns) { if (runBoar(w, i, strike)) setAi(w, i, AI.cooldown); continue; }
@@ -286,7 +294,7 @@ export function tickEnemies(w: World): void {
     const [sx, sy, live] = spot!;
     if (a.leans && b.ai[i] === AI.approach && t === leansTo(w, i) && turning(w, i)) { turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]), turnRate); continue; }
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
-    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * huntPace(w, i, t, gap);
+    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * huntPace(w, i, t, gap) * (ally ? hasteOf(w, i) : 1);
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target
@@ -431,7 +439,7 @@ function standAt(w: World, i: number, a: (typeof ARCHETYPES)[number], [sx, sy, s
   b.target[i] = -1;
   if (len(sx - b.x[i], sy - b.y[i]) <= 0.4) return;
   turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]));
-  move(w, i, [sx, sy], seat, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * wadePace(w, i) * pace);
+  move(w, i, [sx, sy], seat, a.speed * b.speedMult[i] * chillPace(b.chill[i]) * wadePace(w, i) * pace * (b.kind[i] === KIND.ally ? hasteOf(w, i) : 1));
 }
 
 /** u within which a body counts as at its flame's ring; u it keeps from the next one there, and the most of a turn it makes for at a time to get them. */

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ARMS, DISPELLED, EV, MAX_SEATS, WARD, type World } from '@wizard-sim/sim';
+import { ARMS, DISPELLED, EV, MAX_SEATS, WARD, wardsOn, type World } from '@wizard-sim/sim';
 import { bodyHeight } from '../hud-marks';
 import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
@@ -79,7 +79,7 @@ export class WardFx {
       tick = w.clock[0];
     for (let i = 0; i < b.kind.length; i++) {
       // the glass wards from every caster are drawn as one (one of Life alone shows no glass)
-      const worn = i < MAX_SEATS && b.kind[i] && s.active[i] && s.ward[i] ? skinOf(w, i) : undefined, glass = !!worn?.ks.length;
+      const worn = b.kind[i] && (i >= MAX_SEATS || s.active[i]) && wardsOn(w, i).length ? skinOf(w, i) : undefined, glass = !!worn?.ks.length;
       if (glass || this.log.has(2 * i)) this.record(w, i, false, glass ? WARD.ward : 0, glass ? glassCoats(worn!.els, 0)[0] : 0, worn?.hp ?? 0, worn?.ks.length ?? 0);
       if (b.kind[i] && b.blessT[i]) {
         let best = 0;

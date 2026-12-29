@@ -4,12 +4,12 @@
  * the buffs you wear. A chip shows its elements; a ward you keep on a friend has their hat at its foot, and what a friend gave you
  * wears theirs. Round a buff runs a ring that empties with its time. A click ends that ward or buff.
  */
-import { BUFF_CLICK, EL, MAX_SEATS, N_EL, STRUCT, T, WARD, WARD_CLICK, auraHolder, aurasOn, compile, elementName, isHaste, queueFromCounts, wardClickOn, wardsOn, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BUFF_CLICK, EL, MAX_SEATS, N_EL, STRUCT, T, WARD, WARD_CLICK, allyClick, auraHolder, aurasOn, compile, elementName, isHaste, queueFromCounts, wardClickOn, wardsOn, type World } from '@wizard-sim/sim';
 import * as X from './art/px';
 import { CLICK_REST, el as mk, img } from './hud-style';
 
-/** One ward on the row: which click ends it, the other wizard (yourself for your own ward), and its elements, most runes first. */
-export interface WardChip { click: number; seat: number; stone: boolean; els: number[] }
+/** One ward on the row: which click ends it, the other wizard (yourself for your own ward) or a soldier's place (world.ts wearPlace) and what to call him, and its elements, most runes first. */
+export interface WardChip { click: number; seat: number; stone: boolean; els: number[]; soldier?: string }
 
 /**
  * One buff you wear: which of them it is (its place on you, as BUFF_CLICK counts), whose, its spell's name, its elements (none:
@@ -25,7 +25,10 @@ const SIZE = 44, GAP = 8, APART = 14;
 /** The widest the row grows (base px, up to the rune keyboard's frame): more chips than fit are drawn smaller. */
 export const WARD_ROOM = 262;
 
-/** The wards seat i holds (its own first), then those it wears from friends. */
+/** What the HUD calls a body that wears your ward or buff: a wizard's colour, or "the soldier". */
+export const wearerName = (w: World, i: number): string => (i < MAX_SEATS ? team(i).name : `the ${ARCHETYPES[w.bodies.arch[i]].name.toLowerCase()}`);
+
+/** The wards seat i holds (its own first, those on soldiers last), then those it wears from friends. */
 export function wardChips(w: World, i: number): WardChip[] {
   const s = w.seats, held: WardChip[] = [], worn: WardChip[] = [];
   for (let n = 0; n < MAX_SEATS; n++) {
@@ -37,6 +40,9 @@ export function wardChips(w: World, i: number): WardChip[] {
       (by === i ? held : worn).push({ click: by === i ? WARD_CLICK.held : WARD_CLICK.worn, seat: by === i ? on : by, stone: s.ward[k] === WARD.stone, els: elsAt(s.wardEls, k) });
     }
   }
+  s.wearer.forEach((on, n) => {
+    for (const k of wardsOn(w, on)) if (s.wardBy[k] === i) held.push({ click: WARD_CLICK.held, seat: MAX_SEATS + n, stone: s.ward[k] === WARD.stone, els: elsAt(s.wardEls, k), soldier: wearerName(w, on) });
+  });
   return [...held, ...worn];
 }
 
@@ -73,13 +79,20 @@ export function wardTip(c: Chip, you: number): string {
   if (isBuff(c)) return `${c.title} on you${c.seat === you ? '' : ` from ${team(c.seat).name}`} · click to end it`;
   const n = named(c);
   if (c.click === WARD_CLICK.worn) return `${n} on you from ${team(c.seat).name} · click to end it`;
-  return `Your ${c.stone ? n[0].toLowerCase() + n.slice(1) : n} on ${c.seat === you ? 'yourself' : team(c.seat).name} · click to end it`;
+  return `Your ${c.stone ? n[0].toLowerCase() + n.slice(1) : n} on ${c.soldier ?? (c.seat === you ? 'yourself' : team(c.seat).name)} · click to end it`;
 }
 
 /** A small wizard's hat in a team's colour. */
 function hat(seat: number): HTMLElement {
   const { main, trim, deep } = team(seat), e = mk('div', 'hat');
   e.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20"><path d="M12 1 L15.5 13 L5 13 Z" fill="${main}" stroke="${deep}"/><path d="M5.6 11 L15 11 L15.5 13.6 L5 13.6 Z" fill="${trim}"/><ellipse cx="10.2" cy="15" rx="8.6" ry="2.8" fill="${main}" stroke="${deep}"/></svg>`;
+  return e;
+}
+
+/** A small steel helmet, for a soldier. */
+function helmet(): HTMLElement {
+  const e = mk('div', 'hat');
+  e.innerHTML = '<svg viewBox="0 0 20 20" width="20" height="20"><path d="M4 12 C4 5 7 2.5 10 2.5 C13 2.5 16 5 16 12 Z" fill="#aab4c0" stroke="#2c323c"/><path d="M10 2.5 L10 12" stroke="#e4ebf2" stroke-width="1.6"/><rect x="2" y="11.5" width="16" height="3.4" rx="1.6" fill="#8893a1" stroke="#2c323c"/></svg>';
   return e;
 }
 
@@ -115,7 +128,8 @@ export class WardChips {
       const e = mk('div', `wchip${isBuff(c) ? ' buff' : c.click === WARD_CLICK.worn ? ' worn' : ''}${c.els.length > 1 ? ' two' : ''}`, mk('div', 'face'));
       if (isBuff(c)) e.append(mk('div', 'time'));
       for (const icon of c.els.length ? c.els.slice(0, 2).map(elementName) : [isBuff(c) ? 'b-haste' : 'shield']) e.append(img(icon));
-      if (c.seat !== i) { e.style.setProperty('--team', team(c.seat).light); e.style.setProperty('--fill', team(c.seat).dark); e.append(hat(c.seat)); }
+      if (c.seat >= MAX_SEATS) e.append(helmet());
+      else if (c.seat !== i) { e.style.setProperty('--team', team(c.seat).light); e.style.setProperty('--fill', team(c.seat).dark); e.append(hat(c.seat)); }
       e.append(mk('div', 'x', '✕'));
       e.style.left = `${x}px`;
       const at = { c, x, e };
@@ -176,6 +190,7 @@ export class WardChips {
     const c = this.chips[n]?.c;
     if (!p || !c || same(p) !== same(c)) return;
     this.clicked = performance.now();
-    this.onDrop?.(c.click, isBuff(c) ? c.n : wardClickOn(c.seat, c.stone));
+    if (!isBuff(c) && c.seat >= MAX_SEATS) this.onDrop?.(...allyClick(c.seat, c.stone));
+    else this.onDrop?.(c.click, isBuff(c) ? c.n : wardClickOn(c.seat, c.stone));
   }
 }

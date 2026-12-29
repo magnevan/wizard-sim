@@ -1,5 +1,5 @@
 /** Orbiting stone tablets track incoming blows and share the sim's slab count. */
-import { AI, ARCHETYPES, ATTACK, EL, EV, KIND, PF, PHASE, SHAPES, sprayShape, MAX_SEATS, N_EL, STRUCT, WARD, selfTarget, specOf, wardsOn, windupOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { AI, ARCHETYPES, ATTACK, EL, EV, KIND, PF, PHASE, SHAPES, sprayShape, MAX_SEATS, N_EL, STRUCT, WARD, selfTarget, specOf, wardsOn, wearersAbout, windupOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { glassCoats } from './force-field';
 import type { Batch, RGB } from './standins-batch';
 import { hash, type V3 } from './math';
@@ -173,20 +173,21 @@ function impacts(w: World, i: number, prev: State, incoming: Threat[]): number[]
 
 export class StoneArmour {
   // Movement advances once per simulation tick. Drawing never changes a pose.
-  private history: State[][] = Array.from({ length: MAX_SEATS }, () => []);
+  private history = new Map<number, State[]>();
 
   rewind(tick: number): void {
-    for (const log of this.history) while (log.length && log[log.length - 1].tick > tick) log.pop();
+    for (const log of this.history.values()) while (log.length && log[log.length - 1].tick > tick) log.pop();
   }
 
   afterStep(w: World): void {
     const tick = w.clock[0], s = w.seats, b = w.bodies;
     this.rewind(tick - 1);
-    for (let i = 0; i < MAX_SEATS; i++) {
-      const log = this.history[i];
+    for (const i of new Set([...this.history.keys(), ...wearersAbout(w)])) {
+      let log = this.history.get(i);
+      if (!log) this.history.set(i, log = []);
       while (log.length > 1 && log[1].tick < tick - 1800) log.shift();
       const prev = log[log.length - 1];
-      const own = wardsOn(w, i, WARD.stone)[0] ?? -1, ended = own < 0 || !s.active[i] || !b.kind[i]; // the armour being worn down
+      const own = wardsOn(w, i, WARD.stone)[0] ?? -1, ended = own < 0 || (i < MAX_SEATS && !s.active[i]) || !b.kind[i]; // the armour being worn down
       if (ended && (!prev || prev.ended)) continue;
       const x = b.x[i], z = b.y[i], face = b.face[i] * tau, hp = ended ? 0 : s.wardHp[own];
       const cast = !prev || prev.ended || hp > prev.hp || (!ended && s.wardBy[own] !== prev.by) || (!ended && w.events.some(e =>
@@ -234,8 +235,8 @@ export class StoneArmour {
   }
 
   draw(B: Batch, w: World, t: number, at: (i: number) => [number, number]): void {
-    for (let i = 0; i < MAX_SEATS; i++) {
-      const log = this.history[i], state = log[log.length - 1];
+    for (const [i, log] of this.history) {
+      const state = log[log.length - 1];
       if (!state) continue;
       for (const hit of state.debris) scatter(B, hit, t - hit.hit / 60, state.coat);
       if (state.ended || !wardsOn(w, i, WARD.stone).length) continue;

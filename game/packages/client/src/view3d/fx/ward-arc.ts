@@ -4,7 +4,7 @@
  * why: design/2026-12-23-ward-arc-over-the-head
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, N_EL, normalHp, wornGlass, type World } from '@wizard-sim/sim';
+import { EL, N_EL, lifeHpOf, normalHp, wornGlass, type World } from '@wizard-sim/sim';
 import { glassCoats } from './force-field';
 import type { Batch, RGB } from './standins-batch';
 
@@ -28,7 +28,6 @@ const light = dyes.map((c, id): RGB => (id === 2 ? [0.25, 0.62, 1] : id === 3 ? 
 
 /** The coat ids whose colours stand over body i's head, the strongest first, all the wards they wear taken together; none for plain or Life wards. */
 export function arcOf(w: World, i: number): number[] {
-  if (i >= MAX_SEATS) return [];
   return coloursOf(wornGlass(w, i).els);
 }
 
@@ -54,7 +53,7 @@ export function coloursOf(els: Parameters<typeof glassCoats>[0]): number[] {
 
 /** How much bigger than itself body i is drawn: a Life ward's extra health, one rune 9 %, never past 20 %. */
 export function growthOf(w: World, i: number): number {
-  const extra = i < MAX_SEATS && w.bodies.hp[i] > 0 ? w.seats.lifeHp[i] : 0;
+  const extra = w.bodies.hp[i] > 0 ? lifeHpOf(w, i) : 0;
   return extra > 0 ? 1 + 0.2 * (1 - Math.exp((-1.2 * extra) / Math.max(1, normalHp(w, i)))) : 1;
 }
 

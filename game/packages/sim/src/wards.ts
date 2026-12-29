@@ -1,6 +1,7 @@
 /**
- * The wards a wizard wears. Each caster can keep a glass one and stone armour on you, so you wear up to WARD_SLOTS, oldest first, with no gaps: ward p
- * of seat i is at index `i + p * MAX_SEATS` of Seats.ward, wardEls, wardHp, wardMax and wardBy (so index i is the oldest).
+ * The wards a wizard wears, or a soldier who fights beside you. Each caster can keep a glass one and stone armour on you, so you wear up to WARD_SLOTS,
+ * oldest first, with no gaps: ward p of seat i is at index `i + p * MAX_SEATS` of Seats.ward, wardEls, wardHp, wardMax and wardBy (so index i is the
+ * oldest), and an ally's come after all the seats' (world.ts wornAt). Everything here takes the wearer's body, or a ward's index `k`.
  *
  * Wards never multiply. The best one answers each element of a hit, those of the same kind split what it costs, and a general
  * ward answers what no elemental one does. why: design/2026-12-23-wards-from-several-casters, design/2026-12-29-stone-armour-beside-a-ward
@@ -10,19 +11,19 @@ import { EL, N_EL } from './elements';
 import { wardGeneral, wardPoints } from './guards';
 import { drainShield, wardResist } from './walls';
 import { mirrored } from './worn';
-import { MAX_SEATS, WARD, WARD_SLOTS, type World } from './world';
+import { WARD, WARD_SLOTS, wearPlace, wornAt, wearerAt, type World } from './world';
 
 /** The Seats.wardBy of a ward lent by the ground you stand on (old-stone.ts): no seat's, and not -1 either, any other ward nobody keeps up. */
 export const LENT = -2;
 
-/** The seat wearing the ward at index `k`. */
-export const wearerOf = (k: number): number => k % MAX_SEATS;
+/** The body wearing the ward at index `k`. */
+export const wearerOf = (w: World, k: number): number => wearerAt(w, k, WARD_SLOTS);
 
-/** Every ward seat i wears (indices, oldest first); `kind` for only the glass ones (WARD.ward) or the stone. */
+/** Every ward body i wears (indices, oldest first); `kind` for only the glass ones (WARD.ward) or the stone. */
 export function wardsOn(w: World, i: number, kind = 0): number[] {
-  const out: number[] = [];
-  if (i < 0 || i >= MAX_SEATS) return out;
-  for (let p = 0, k = i; p < WARD_SLOTS && w.seats.ward[k]; p++, k += MAX_SEATS) if (!kind || w.seats.ward[k] === kind) out.push(k);
+  const out: number[] = [], at = i < 0 ? -1 : wearPlace(w, i);
+  if (at < 0) return out;
+  for (let p = 0, k = at; p < WARD_SLOTS && w.seats.ward[k = wornAt(at, p, WARD_SLOTS)]; p++) if (!kind || w.seats.ward[k] === kind) out.push(k);
   return out;
 }
 
@@ -36,16 +37,18 @@ export function wardFrom(w: World, i: number, by: number, kind: number): number 
 export function wardPlace(w: World, i: number, by: number, kind: number): number {
   const k = wardFrom(w, i, by, kind), worn = wardsOn(w, i);
   if (k >= 0) return k;
-  return worn.length < WARD_SLOTS ? i + worn.length * MAX_SEATS : worn.find((j) => w.seats.wardBy[j] < 0) ?? worn[0];
+  return worn.length < WARD_SLOTS ? wornAt(wearPlace(w, i), worn.length, WARD_SLOTS) : worn.find((j) => w.seats.wardBy[j] < 0) ?? worn[0];
 }
 
 /** Ends the ward at index `k`; the wearer's later ones move up, so indices past it are stale. */
 export function endWard(w: World, k: number): void {
-  const s = w.seats, end = WARD_SLOTS * MAX_SEATS;
+  const s = w.seats;
   let to = k;
-  for (let from = k + MAX_SEATS; from < end && s.ward[from]; to = from, from += MAX_SEATS) {
+  for (const from of wardsOn(w, wearerOf(w, k))) {
+    if (from <= k) continue;
     s.ward[to] = s.ward[from]; s.wardHp[to] = s.wardHp[from]; s.wardMax[to] = s.wardMax[from]; s.wardBy[to] = s.wardBy[from];
     s.wardEls.copyWithin(to * N_EL, from * N_EL, (from + 1) * N_EL);
+    to = from;
   }
   s.ward[to] = WARD.none;
 }
@@ -103,7 +106,7 @@ export const wardLife = (w: World, i: number): number => Math.max(0, ...wardsOn(
 
 /** The Life runes the ward at `k` is kept up for: its own, or its part of the strongest one's where several casters give Life. */
 export function lifeUpkeep(w: World, k: number): number {
-  const own = lifeOf(w, k), i = wearerOf(k);
+  const own = lifeOf(w, k), i = wearerOf(w, k);
   if (!own) return 0;
   let all = 0;
   for (const j of wardsOn(w, i)) all += lifeOf(w, j);

@@ -61,7 +61,7 @@ export function strewFinds({ objects, seed, G, x0, y0, W, H, near, take, even, h
   /** The rest of a group, close round its first, which stands at x, y. */
   const round = (group, x, y) => group.slice(1).forEach((what, q) => { for (let b = 0.4 + q * 2.4, n = 0; n < 6; n++, b += 1) { const g = size(group[0]) + size(what) + 0.5; if (lay(what, x + Math.cos(b) * g, y + Math.sin(b) * g, spin(), { open: true })) break; } });
   const spin = () => rnd() * 360, facing = () => 180 + (rnd() - 0.5) * 80;
-  const all = [...objects], houses = all.filter((o) => o.kind === 'building'), dark = all.filter((o) => /iron-street-lamp|dead-lanterns/.test(o.piece ?? '')).map(here);
+  const all = [...objects], houses = all.filter((o) => o.kind === 'building' && o.building.startsWith('village-')), dark = all.filter((o) => /iron-street-lamp|dead-lanterns/.test(o.piece ?? '')).map(here);
 
   /** Every house as it stands: its middle, half its width and depth, and which way its front and its side look. */
   const walls = houses.map((o) => { const [w, d] = halfOf(o.building.replace(/^village-/, '')), a = ((BEARING[o.turn] ?? o.turn ?? BEARING[o.front] ?? 180) * Math.PI) / 180, f = [Math.sin(a), -Math.cos(a)]; return { p: here(o), w, d, a, f, s: [-f[1], f[0]] }; });

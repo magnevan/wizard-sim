@@ -60,7 +60,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
   let met = 0;
   const b = w.bodies, x = o.ox ?? b.x[src], y = o.oy ?? b.y[src], dx = cosTurns(face), dy = sinTurns(face), full = o.half >= 0.5, tick = w.clock[0];
   const heal = !!o.p?.heal, heart = 1 + PERKS.glassDmg * stackOf(w, src, PU.glass), strikes = !heal && o.dmg > 0;
-  const physical = (i: number) => o.dmg * o.scale * heart * taken(w, i, RES.physical);
+  const physical = (i: number) => o.dmg * o.scale * heart * taken(w, i, RES.physical) * (w.mode.share?.(w, i, src) ?? 1);
   setHitKind(HIT_KIND.melee);
   const passed = o.swing ? passedOver(w, src, x, y, face, o, o.swing) : -1;
   const panes = strikes && w.magic && b.team[src] === TEAM.players ? glassInReach(w, x, y, face, o) : [];

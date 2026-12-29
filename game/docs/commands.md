@@ -57,6 +57,8 @@ npm run fx-serve       # keep its lab server up (port 5199, HMR off), so each fx
 npm run probe -- tools/example.probe.ts   # a quick sim probe with console.log shown (any *.probe.ts; vitest.probe.config.ts)
 npm run check:tune     # the Tune panel in headless Chrome, with stills (-- --draw for the game behind it, slower)
 npm run probe -- tools/tune-reach.probe.ts   # after changing which spells a config number touches: what the Tune panel's reach notes leave out (SHARD=0/4 to 3/4 side by side: about 80 s)
+npm run probe -- tools/oath-walk.probe.ts   # after touching the doors of The oath (sim doors.ts, oath-king.ts): 50 random runs round the ring, then parties of 1, 2 and 4 (about 3 min)
+npm run probe -- tools/oath-ways.probe.ts   # after tuning The oath: how long the round takes with one answer to the doors at a time, and for somebody who blinks in, lives inside or stands still; what hurt them (SEEDS, PLAYERS, ONLY=fire,dash; about 3 min)
 npm run edit-replace -- edits.json        # exact old -> new edits from a JSON list, all or none (scripts/edit-replace.mjs)
 npm run move-decls -- a.ts b.ts X,Y       # move top-level declarations between modules, fixing every import (scripts/move-decls.mjs)
 npm run fps:lab -- 10  # a lab page's frame rate on the real GPU, headed Chrome (--page, --query); the page must animate and walk on WASD
@@ -65,6 +67,7 @@ npm run artifact       # build + package artifact/ for a claude.ai link
 npm run sync-rules     # after a rules change in tools/spell-atlas/rules-d.js
 npm run content:build  # after editing the maps (content/maps, LDtk): compile them into packages/sim/src/rooms.gen.ts and rooms/*.gen.ts
 npm run deal:lands -- --count 6   # new lands for "A road nobody has walked" (about 20 s each, needs Python; `--wide 2` for wide lands, 80 s each); the publish deals its own
+npm run deal:lands -- --count 0 --wide 2 --story lamps   # wide lands that tell one story, by its trouble in tools/wilds/land-story.mjs; how a finished story gets into the menu and the random lands: docs/decisions/design/2026-12-29-stories-are-easy-to-find.md
 npm run fetch:lands    # the public game's lands into this copy, so a dev server or a preview has the same ones
 npm run content:check  # the maps: LDtk schema, references, spawns clear of rock and reachable, rooms.gen.ts up to date
                        # (npm run check runs it too, as a test)
@@ -96,6 +99,7 @@ npm run frame-cost -- district opening   # what a frame costs at fixed spots of 
                        # --skip A-07,... leaves some out, --cost-at S-06,... measures --cost at only those
 npm run fade-cost -- --soft --out a.json   # the camera fader's own ms a frame at the opening's pins (scripts/fade-cost.mjs, needs
                        # npm run build) and what it fades there: run before and after a fader change, compare the files
+node scripts/snow-cost.mjs 5199   # times the mountain pass's snow on a running dev server: frames, new ground baked, tracks (needs a land: its header)
 npm run profile -- court-horde --warm   # play a benchmark (bench/) on the real GPU, profiled: where each frame's ms go
                        # -> shots/profile/<bench>/<label>.json + .html; --cpuprof, --trace, --compare a.json b.json (Profiling, below)
 ```

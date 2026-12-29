@@ -19,8 +19,8 @@ export const TROUBLES = {
   lamps: { cause: 'town', tracks: ['camp', 'oldstones'], hub: 'village', people: 'goblins', often: 3, roads: ['ambush', 'cutters', 'toll', 'overlook', 'bridge', 'callers', 'crossfire', 'carried', 'brawl'], odd: ['vigil', 'hold', 'doorkeepers', 'apiary'] },
   // a goblin gang helps itself to everything round its camp, and always knows where people have hidden it. (No toll gate of theirs: the gate here is Morten's, whom region-scene.mjs stands by the road)
   chief: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'potmakers', roads: ['potmakers', 'bridge', 'brawl', 'cutters', 'overlook', 'carried', 'callers', 'drill', 'ambush', 'patrol'] },
-  // the goblins are getting ready for a war, and try themselves on the soldiers who still walk these roads
-  war: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'drill', roads: ['drill', 'potmakers', 'patrol', 'crossfire', 'bridge', 'overlook', 'toll', 'callers', 'ambush', 'cutters'] },
+  // a captain made up a goblin army in his letters. A fox dropped one in the snow, the goblins read it out, and are doing as it says: so they are at his gate with a wagon of ice (only high up, where there is snow for it)
+  war: { cause: 'fort', tracks: ['fort'], hub: 'village', people: 'goblins', land: 'pass', must: 'drill', often: 6, roads: ['drill', 'straw', 'waterhole', 'potmakers', 'overlook', 'bridge', 'callers', 'patrol', 'crossfire', 'ambush', 'cutters'] },
   // goblins have settled where nobody claimed the land, keep bees and fell trees, and want no neighbours
   settlers: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'apiary', roads: ['apiary', 'cutters', 'potmakers', 'brawl', 'toll', 'bridge', 'callers', 'patrol', 'overlook', 'drill'] },
   // an old gate opens only for whoever stays by its stone, and the goblins who couldn't open it want what is behind it
@@ -53,9 +53,9 @@ export const SIGNS = {
   cult: [['dress.sun-banner', 1, 5], ['dress.candle-crate', 1, 4.8], ['dress.quarry-block-pair', 1.8, 5.6], ['dress.sun-banner', 1, 5.4], ['dress.hand-lanterns', 0.8, 4.6], ['dress.quarry-block-cube', 1.4, 5.4]],
 };
 
-/** The troubles in the order this land would have them: the first that its ground has room for is its own. */
-export function dealTroubles(rnd) {
-  return Object.entries(TROUBLES).map(([name, t]) => ({ name, ...t, by: rnd() ** (1 / (t.often ?? 1)) })).sort((a, b) => b.by - a.by);
+/** The troubles in the order a land of this kind (lands.mjs) would have them: the first that its ground has room for is its own. */
+export function dealTroubles(rnd, land) {
+  return Object.entries(TROUBLES).map(([name, t]) => ({ name, ...t, by: rnd() ** (1 / (t.often ?? 1)) })).filter((t) => !t.land || t.land === land).sort((a, b) => b.by - a.by);
 }
 
 /** Shares of the way from the cause to the farthest point of any road: where the trouble ends, and where the odd find can lie. */

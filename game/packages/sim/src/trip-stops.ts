@@ -504,6 +504,30 @@ export const STOPS: readonly Stop[] = [
   { id: 'calm-egil-still', at: 'egil', name: 'the man in the tree', out: 'egil', crews: [], who: [], more: [] },
   // ---- the long furrow's (furrow-tale.ts)
   ...furrowStops(ROUND_YOU, WORKS),
+  // (the people of the war, and the slope before the fort, whose fight is war.ts's)
+  { id: 'calm-tormod', at: 'tormod', name: 'the post carrier', out: 'tormod', crews: [], who: [], more: [] },
+  { id: 'calm-borghild', at: 'borghild', name: 'the captain\'s aunt', out: 'borghild', crews: [], who: [], more: [] },
+  { id: 'calm-eskil', at: 'eskil', name: 'the captain', out: 'eskil', crews: [], who: [], more: [] },
+  { id: 'calm-tormod-there', at: 'tormod-there', name: 'the post carrier', out: 'tormod-there', crews: [], who: [], more: [] },
+  { id: 'fort', at: 'sledge-top', name: 'the fort', offRoad: true, crews: [], who: [], more: [] },
+  {
+    // a field of straw soldiers with snow on their heads, and goblins who stand still among them. Those have none on theirs
+    id: 'straw', at: 'straw', name: 'the straw army',
+    crews: [{ sees: 4.5, hides: true }, { sees: 4.5, hides: true, follows: { crew: 0, secs: 11 } }, { sees: 4.5, hides: true, follows: { crew: 1, secs: 11 } }, { sees: 4.5, hides: true, follows: { crew: 2, secs: 9 } }],
+    who: [
+      ['straw-0', ARCH.swarmer, 0], ['straw-1', ARCH.swarmer, 0], ['straw-2', ARCH.caster, 0], ['straw-3', ARCH.swarmer, 1], ['straw-4', ARCH.shieldbearer, 1], ['straw-5', ARCH.grabber, 1, ROUND_YOU],
+      ['straw-6', ARCH.swarmer, 2], ['straw-7', ARCH.caster, 2], ['straw-8', ARCH.swarmer, 2, ROUND_YOU], ['straw-9', ARCH.brute, 3], ['straw-10', ARCH.swarmer, 3],
+    ],
+    more: [['straw-1', ARCH.swarmer, 0], ['straw-5', ARCH.shieldbearer, 1], ['straw-8', ARCH.grabber, 2]],
+  },
+  {
+    // goblins who fetch the water for the wagon's ice, out of holes in it: they soak you (buckets.ts, war.ts), and then the shaman's Cold freezes you
+    id: 'waterhole', at: 'waterhole', name: 'the water hole', crews: [{ sees: 10 }, { sees: 9, follows: { crew: 0, secs: 6 } }],
+    who: [
+      ['waterhole-0', ARCH.bucketer, 0], ['waterhole-1', ARCH.bucketer, 0], ['waterhole-2', ARCH.bucketer, 0], ['waterhole-3', ARCH.shaman, 0, 0, EL.cold], ['waterhole-4', ARCH.swarmer, 1], ['waterhole-5', ARCH.shieldbearer, 1], ['waterhole-6', ARCH.swarmer, 1, ROUND_YOU],
+    ],
+    more: [['waterhole-0', ARCH.bucketer, 0], ['waterhole-4', ARCH.caster, 1], ['waterhole-1', ARCH.bucketer, 0]],
+  },
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */
@@ -526,7 +550,7 @@ export function castFor(room: string, has: (marker: string) => boolean = () => f
       return n ? { ...s, who: s.who.map((p, q): Place => { const o = s.or![n - 1].find((x) => x[0] === q); return o ? [p[0], o[1], p[2], p[3], o[2]] : p; }) } : s;
     }).map((s) => {
       const tale = Object.keys(TALES).find((q) => has(`tale-${q}`)), { others, leads: all } = tale ? TALES[tale] : { others: {} as Tale['others'], leads: undefined }, other = others[s.id], leads = all?.[s.id];
-      return other || leads ? { ...s, who: s.who.map((p, n): Place => (other?.who[n] ? [p[0], other.who[n], p[2], p[3]] : p)), ...(other?.all && { more: s.more.map((p): Place => [p[0], other.all!, p[2], p[3]]) }), ...(other?.faces && { faces: other.faces }), ...(other?.crews && { crews: other.crews }), ...(leads && { leads }), ...(other?.once ? { crews: s.crews.map(({ again, ...c }) => c) } : {}) } : s;
+      return other || leads ? { ...s, who: s.who.map((p, n): Place => (other?.who[n] ? [p[0], other.who[n], p[2], p[3]] : p)), ...(other?.all && { more: s.more.map((p): Place => [p[0], other.all!, p[2], p[3]]) }), ...(other?.faces && { faces: other.faces }), ...(other?.crews && { crews: other.crews }), ...(leads && { leads }), ...(other?.with && { with: other.with }), ...(other?.once ? { crews: s.crews.map(({ again, ...c }) => c) } : {}) } : s;
     }).map((s) => (has(`${s.id}-raid-0`) ? ofItsOwn(s) : s));
     casts[room] = all;
   }

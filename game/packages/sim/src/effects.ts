@@ -175,6 +175,7 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
     if (!spec.heal) disruptPanes(w, src, disruptOf(p.counts, p.at, k * closePower(spec, true, share), p.spell), struck, (px, py) => inCone(x, y, face, half, reach, px, py));
     castOnBay(w, spec.counts, 0, x, y, reach, (px, py) => inCone(x, y, face, half, reach, px, py));
     if (quenches(spec)) quenchRing(w, src, x, y, reach, (px, py) => reaches(px, py, 0));
+    sweeps(w, spec, (px, py) => reaches(px, py, 0));
   }
   if (flames(spec)) kindle(w, x + dx * reach * 0.6, y + dy * reach * 0.6, 1, FLASH);
   let mask = 0;
@@ -187,6 +188,10 @@ const flames = (spec: SpellSpec): boolean => spec.counts[EL.fire - 1] > 0 && !sp
 
 /** Does this spell put out burning floor it passes over: Water in it, and no steam? */
 const quenches = (spec: SpellSpec): boolean => spec.counts[EL.water - 1] > 0 && !spec.scald;
+/** Tells the mode of Water or Fire that has gone over the ground. */
+function sweeps(w: World, spec: SpellSpec, reaches: (x: number, y: number) => boolean): void {
+  if (w.mode.swept && !spec.heal && !spec.scald) for (const el of [EL.water, EL.fire]) if (spec.counts[el - 1]) w.mode.swept(w, el, reaches);
+}
 
 /** A rock's hit scale at `charge` (0..1). */
 const rockScale = (charge: number): number => SHAPES.rockTap + (SHAPES.rockFull - SHAPES.rockTap) * charge;
@@ -274,6 +279,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       if (struck) carryOnHit(w, p, src, struck);
       castOnBay(w, spec.counts, 0, x, y, r, (px, py) => len(px - x, py - y) <= r);
       if (quenches(spec)) quenchRing(w, src, x, y, r, fixed && !possession(w).open ? (_, py) => py <= y : undefined);
+      sweeps(w, spec, (px, py) => len(px - x, py - y) <= r);
       if (flames(spec)) kindle(w, x, y, 1, FLASH);
       burstEvent(w, src, x, y, r, spec.look);
       break;
@@ -662,6 +668,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
     // Sprays lay nothing on the floor (walking forward into your own spray's puddle or fire is awkward): floors come from
     // Place patches. Water's puts out what burns there; Steam's (a scald) does not. why: design/2026-12-24-water-spray-puts-out-fire
     if (quenches(spec)) quenchDrop(w, src, x, y, dx, dy, range, rb, wallD);
+    sweeps(w, spec, (px, py) => (px - x) * dx + (py - y) * dy <= wallD && inDrop(x, y, dx, dy, range, rb, px, py));
     return;
   }
   if (spec.shape === 'stream') {

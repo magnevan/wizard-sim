@@ -22,11 +22,11 @@ import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T } from './con
 import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
 import { channelTick, chargeShare, fireSpell, type FireExtra } from './effects';
 import { openReach, openers } from './auras';
-import { STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, queuedOf, recallOldest, spendMote, weaponSwing } from './structures';
+import { ALLY_PICK, STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, queuedOf, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { indoorsClip } from './indoors';
-import { JEWELS, blinkOff, dimmed, dimming, jewelled, settledConc, standing, wears } from './worn';
+import { JEWELS, blinkOff, dimmed, dimming, fromJar, jarOpen, jarSpent, jewelled, settledConc, standing, wears } from './worn';
 import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, wardClickKind, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { castTires } from './tired';
@@ -34,7 +34,7 @@ import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, 
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { onFixture, possessed, possession } from './possess';
-import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, concMax, fightsBeside, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
+import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
 
 /** Only literal Fire after combinations. Life lends resistance, Shield and Sigil keep their casts. */
 export const swordMatches = (q: readonly Element[]): boolean =>
@@ -50,7 +50,7 @@ export function queueOf(w: World, i: number, cast = false): Element[] {
   return out;
 }
 
-function setQueue(w: World, i: number, q: readonly Element[]): void {
+export function setQueue(w: World, i: number, q: readonly Element[]): void {
   const s = w.seats;
   s.queue.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
   for (let k = 0; k < q.length; k++) s.queue[i * QUEUE_MAX + k] = rules.ALL.indexOf(q[k]) + 1;
@@ -79,7 +79,21 @@ const isStyle = (id: number): boolean => id === EL.shield || id === EL.sigil;
 
 const oweAt = (w: World, i: number, k: number): number => w.seats.owe[i * QUEUE_MAX + k];
 
+/** Seat `i`'s bottle is shut again: what it holds leaves the queue, and none of it is spent. */
+export function shutJar(w: World, i: number): void { setQueue(w, i, []); w.seats.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX); w.items!.open[i] = 0; }
+
+/** The queue's places `gone` leave it, with the runes that paid for them (they went into the bottle). */
+export function leaveQueue(w: World, i: number, gone: readonly number[]): void {
+  const counts = Array.from({ length: N_EL }, () => 0);
+  queueOf(w, i).forEach((el, k) => { if (gone.includes(k)) counts[EL[el] - 1]++; });
+  const left = queueOf(w, i).map((el, k) => ({ el, owe: oweAt(w, i, k) })).filter((_, k) => !gone.includes(k));
+  setQueue(w, i, left.map((x) => x.el));
+  for (let k = 0; k < QUEUE_MAX; k++) w.seats.owe[i * QUEUE_MAX + k] = left[k]?.owe ?? 0;
+  spendJewels(w, i, { counts: Uint8Array.from(counts) });
+}
+
 function refundQueue(w: World, i: number): void {
+  if (jarOpen(w, i)) { shutJar(w, i); return; }
   for (let k = 0; k < w.seats.queueLen[i]; k++) refund(w, i, elementName(w.seats.queue[i * QUEUE_MAX + k]), oweAt(w, i, k));
   setQueue(w, i, []);
   w.seats.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
@@ -108,6 +122,7 @@ function ghostable(w: World, i: number, id: number): boolean {
 
 function pressElement(w: World, i: number, id: number): void {
   if (id < 1 || id > KEYED_EL) return; // only keyed elements are pressed (Ice is made in the queue)
+  if (jarOpen(w, i)) shutJar(w, i); // (a spell of your own runes instead)
   const s = w.seats, b = w.bodies, tick = w.clock[0];
   const before = queueOf(w, i), owes = before.map((_, k) => oweAt(w, i, k));
   const { queue, event, kind } = rules.addElement(before, elementName(id));
@@ -304,7 +319,7 @@ export function heldPlace(w: World, i: number): { spec: SpellSpec; short: boolea
  */
 function stylePays(w: World, i: number, spec: SpellSpec): boolean {
   if (spec.form === EL.shield) {
-    const on = spec.shape === 'ward' ? selfTarget(w, i) : i;
+    const on = landsOn(w, i, spec);
     return w.seats.conc[i] > concNeed(w, i, spec) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
   }
   // with every Binding used, a queued Sigil is only good for swapping the weapon you hold
@@ -335,7 +350,7 @@ export function selfWorks(w: World, i: number): boolean {
  * The crown's jewels (worn.ts): `spec` has just been paid, or kept up, and left less than one whole rune of a jewel's element
  * (runes in the queue aren't spent). The jewel goes dark when the cast is over, unless a whole rune came back (refundUnspent).
  */
-function spendJewels(w: World, i: number, spec: SpellSpec): void {
+function spendJewels(w: World, i: number, spec: Pick<SpellSpec, 'counts'>): void {
   if (!wears(w, i, 'crown') || possessed(w, i) || w.cheats.flags[i] & CHEAT.infinite) return;
   for (const el of JEWELS) if (jewelled(w, i, el) && poolCost(spec.counts, 0, el) && w.seats.runes[rune(w, i, el)] + queuedOf(w, i, el) < 1) dimming(w, i, el, true);
 }
@@ -360,7 +375,7 @@ function payCast(w: World, i: number, castId: number, q: readonly Element[]): Sp
   s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? Math.min(1, s.bufCharge[i] / chargeTicks(spec)) : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up
   s.bufCharge[i] = 0;
   s.conc[i] -= lumpOf(w, i, spec);
-  spendJewels(w, i, spec);
+  if (!jarSpent(w, i)) spendJewels(w, i, spec);
   return spec;
 }
 
@@ -419,6 +434,7 @@ export function heldShare(w: World, i: number): number {
 
 /** Gives back the runes a cast did not spend (a charge or a channel let go early): all but `share` of each pool's cost. */
 function refundUnspent(w: World, i: number, spec: SpellSpec, share: number): void {
+  if (fromJar(w, i)) return; // (a bottle's runes don't come back)
   const grew = (regenOf(w, i) * openedRegen(w, i) * w.seats.chanTicks[i]) / 60; // (what regen can have added since it was paid doesn't save a jewel)
   for (let id = 1; id <= KEYED_EL; id++) {
     if (isStyle(id)) continue;
@@ -440,8 +456,6 @@ export function target(w: World, i: number): [number, number] {
   return [x + w.seats.aimX[i] * k, y + w.seats.aimY[i] * k];
 }
 
-/** How far off a soldier's body the cursor may be to mean him, u: less than for a friend, since soldiers stand where you aim. */
-const ALLY_PICK = 0.5;
 
 /**
  * Who a Self cast lands on: the ally wizard the cursor is on (near enough to their body), else a soldier fighting beside you with
@@ -458,7 +472,7 @@ export function selfTarget(w: World, i: number): number {
   }
   if (best !== i || len(s.aimX[i], s.aimY[i]) < b.r[i] + SHAPES.selfAim) return best;
   for (let j = MAX_SEATS; j < b.kind.length; j++) {
-    if (!fightsBeside(w, j) || b.team[j] !== b.team[i] || (wearPlace(w, j) < 0 && !s.wearer.includes(-1))) continue;
+    if (!(fightsBeside(w, j) || holdsKing(w, j)) || b.team[j] !== b.team[i] || (wearPlace(w, j) < 0 && !s.wearer.includes(-1))) continue;
     const d = len(b.x[j] - cx, b.y[j] - cy);
     if (d < b.r[j] + ALLY_PICK && d < bd) { bd = d; best = j; }
   }
@@ -515,11 +529,15 @@ function sizesArc(w: World, i: number): boolean {
 /** Arcane alone on yourself: the dispel, which may land on the ally under the cursor. */
 const dispelOnly = (spec: SpellSpec): boolean => spec.shape === 'self' && spec.counts[EL.arcane - 1] > 0 && spec.counts.every((c, k) => c === 0 || k === EL.arcane - 1);
 
+/** What helps Yrsa hold the king: a ward (not of stone, which stops blows), and Haste. */
+const helpsHold = (spec: SpellSpec): boolean => (spec.shape === 'ward' ? !spec.counts[EL.earth - 1] : spec.counts.every((c, k) => c === 0 || k === EL.sigil - 1));
+
 /** Whom `spec`, cast on Self, lands on: a Shield ward, a Sigil aura (Haste included) and a dispel go to whoever the cursor is on. Plain elements stay on you. */
-function landsOn(w: World, i: number, spec: SpellSpec): number {
+export function landsOn(w: World, i: number, spec: SpellSpec): number {
   const dispels = dispelOnly(spec);
   if (spec.shape !== 'ward' && spec.shape !== 'aura' && !dispels) return i;
   const on = selfTarget(w, i);
+  if (on >= MAX_SEATS && !dispels && holdsKing(w, on) && !helpsHold(spec)) return i;
   // a soldier who wears nothing has nothing to dispel, and one who comes under the cursor after the press is never opened
   return on >= MAX_SEATS && (dispels ? wearPlace(w, on) < 0 : noRunesToOpen(w, i, spec)) ? i : on;
 }

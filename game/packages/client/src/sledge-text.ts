@@ -1,0 +1,15 @@
+/** What the slope before the fort asks of the party (sim sledge.ts), in the few seconds in which it helps. */
+import { SLEDGE_PHASE, moment, warNow, type World } from '@wizard-sim/sim';
+import type { YardPrompt } from './yard-text';
+
+/** s each stands. */
+const STANDS = 9;
+const UP: YardPrompt = { head: 'Walk up the slope', keys: [] }, ICE: YardPrompt = { head: 'He is behind his ice. Make a hole in it', keys: [] }, COAT: YardPrompt = { head: 'He wears what is left of the ice', keys: [] };
+
+export function sledgePrompt(w: World): YardPrompt | undefined {
+  const q = warNow(w);
+  if (!q || moment(w)) return undefined;
+  if (q.phase === SLEDGE_PHASE.waits) return w.trip ? undefined : UP; // (on a land the captain says it)
+  if (q.t > STANDS * 60) return undefined;
+  return q.phase === SLEDGE_PHASE.wagon ? ICE : q.phase === SLEDGE_PHASE.foot ? COAT : undefined;
+}

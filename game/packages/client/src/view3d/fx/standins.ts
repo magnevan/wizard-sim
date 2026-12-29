@@ -34,7 +34,7 @@ import * as THREE from 'three';
 import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
-  aimSpot, heldPlace, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
+  aimSpot, heldPlace, holdsKing, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
   surfAt, thornsGone, wading, workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
@@ -329,7 +329,7 @@ export class Standins {
         else solidSegment(B, ax, ay, bx, by, ice, hpK, t - wl.born[k] / 60, k * 311 + wl.born[k], tint, fill);
         continue;
       }
-      if (ty === WALL.rock && (w.trip || ((w.mode.indoors || w.stag) && wl.owner[k] === TERRAIN))) continue; // (the old gate's doors, the barrow's and the old stones: view3d/old-gate.ts, barrow.ts, stag.ts)
+      if (ty === WALL.rock && (w.trip || ((w.mode.indoors || w.stag || w.sledge) && wl.owner[k] === TERRAIN))) continue; // (the old gate's doors, the barrow's, the old stones and the fort's: view3d/old-gate.ts, barrow.ts, stag.ts, war-wagon.ts)
       if (ty === WALL.rock) { B.slab(ax, ay, bx, by, 0.55, h, scale(ROCK_COL, 0.7 + 0.3 * hpK), ROCK_TOP); continue; }
       if (ty === WALL.ice) { B.slab(ax, ay, bx, by, 0.45, h, ICE_COL, ICE_TOP); B.sheet(B.glowBuf, ax, ay, bx, by, h, palOf(EL.ice).light, 0.0, palOf(EL.ice).light, 0.25); continue; }
       if ((ty === WALL.barrier || (ty === WALL.curtain && wl.owner[k] >= 0)) && !this.standin.shield) continue;   // force-field.ts
@@ -630,9 +630,9 @@ export class Standins {
     if (i < 0 || i >= MAX_SEATS || !s.active[i] || s.phase[i] !== PHASE.idle || s.prevButtons[i] & (BTN.area | BTN.force | BTN.weapon)) return;
     const to = selfReaches(w, i);
     if (!to) return;
-    // (a ward or a buff shows what it is made with, not only that it is one)
-    const [x, y] = at(to.on), form = to.spec.form;
-    markDisc(this.batch, x, y, w.bodies.r[to.on] + 0.6, leadOf(Uint8Array.from(to.spec.counts), 0, form) || form);
+    // (a ward or a buff shows what it is made with, not only that it is one; Yrsa's cloak hangs wide of her feet)
+    const [x, y] = at(to.on), form = to.spec.form, holds = holdsKing(w, to.on);
+    markDisc(this.batch, x, y, w.bodies.r[to.on] + (holds ? 1.15 : 0.6), leadOf(Uint8Array.from(to.spec.counts), 0, form) || form, holds ? 1.8 : 1);
   }
 
   private previews(w: World, f: StandinFrame, at: (i: number) => [number, number]): void {

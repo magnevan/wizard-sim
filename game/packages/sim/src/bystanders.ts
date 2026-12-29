@@ -106,6 +106,8 @@ export interface Crowd {
 const A = 0, O = 1;
 /** Who people are drawn as (client TRIP_FOLK), by what suits them: `grave`: fit to be caught, and to tell of it; `glad`: painted laughing, so never either; `idle`: no work, crouch or wave of their own; `sits`: sit well tied up, and `beside`: whoever is taken along with those; `couple`: at home in the lonely house; `child`; `goblins`: only where a story has them, and they only stand about. */
 export const FOLK = { grave: [0, 1, 2, 5, 8, 9], glad: [6, 7, 10], idle: [3, 4], sits: [0, 1, 8], beside: [2, 5, 9], couple: [0, 1], child: 10, goblins: [15, 16] } as const;
+/** Captain Eskil's number in TRIP_FOLK. */
+export const ESKIL = 18;
 const CHILD_SAYS = ['Is that a real staff?', "This is my helmet. It's a good one.", 'I was under the bed the whole time.'] as const;
 const VILLAGE_ELSE: Saying = { by: A, text: "If you're going {way}, look out for {place}.", secs: 4, does: D.points };
 const CALM: Omit<Crowd, 'id'> = {
@@ -259,7 +261,7 @@ export const CROWDS: readonly Crowd[] = [
   {
     id: 'calm-inn', caught: [], calm: true, stays: true, rooted: true, cast: [7], names: ['Rosa'], when: 'day', also: true,
     first: [[]], tells: [{ stop: 'camp', say: { by: A, text: "Goblins had them off my wall. They went {way}. Good riddance!", secs: 4.2, does: D.points } }], gift: [],
-    words: ["The goblins took them. Good riddance. Don't bring them back here!", 'They hung there one night, dripping. On my door!', "Out after dark? Put Fire in whatever you're holding. Wolves can't stand it."],
+    words: ["The goblins took them. Good riddance. Don't bring them back here!", 'They hung there one night, dripping. On my door!', "Out after dark? Put Fire in whatever you're holding. Wolves can't stand it.", "They're no braver than us, those goblins. They keep fires all round their camp at night. Pour water on one, I say, and see who comes to visit."],
   },
   {
     id: 'calm-lit', caught: [], calm: true, stays: true, rooted: true, cast: [13, 1, 12, 11], names: ['Halvard', 'Signe', 'Edda', 'Per'], when: 'after',
@@ -293,6 +295,32 @@ export const CROWDS: readonly Crowd[] = [
     words: ['Are you quite sure, though?', "I'll give it one more day.", 'It walked right past down there. It looked up. It KNOWS.'],
   },
   ...FURROW_CROWDS,
+  // ---- the people of land-tales.ts `war`
+  {
+    id: 'calm-tormod', caught: [], calm: true, stays: true, cast: [0], names: ['Tormod'], when: 'before',
+    first: [[{ by: A, text: "Goblins! They took the post, and my boots. I've carried the fort's letters for nine years and nobody ever wanted one.", secs: 5.8 }, { by: A, text: "They asked if it was Friday yet. I said yes, it's Friday. They were ever so pleased.", secs: 5 }]],
+    tells: [{ stop: 'fort', say: { by: A, text: "My sister's at the fort, {way} of here. There's only the eleven of them. Please hurry!", secs: 5, does: D.points } }],
+    else: { by: A, text: 'Mind {place}, {way} of here.', secs: 3, does: D.points }, gift: [],
+    words: ["One of them can read. He read the captain's letter out loud, and they all sat down and listened.", "It's a long way in socks.", "They folded the letters up again. Very neatly. They took my boots, but they folded the letters."],
+  },
+  {
+    id: 'calm-borghild', caught: [], calm: true, stays: true, rooted: true, cast: [2], names: ['Borghild'], when: 'before',
+    first: [[{ by: A, text: "They shout my name on the road. All of them at once. I've never even met a goblin.", secs: 5 }]],
+    tells: [{ stop: 'fort', say: { by: A, text: "My nephew's captain of the fort, {way} of here. Ask him. He's gone very quiet.", secs: 4.8, does: D.points } }], gift: [],
+    words: ["Borghild! Borghild! At six in the morning.", "He used to make things up as a boy, too.", "I went out and told them to wipe their feet. They did."],
+  },
+  {
+    id: 'calm-eskil', caught: [], calm: true, stays: true, rooted: true, cast: [ESKIL], names: ['Captain Eskil'],
+    first: [[{ by: A, text: "The city wanted my soldiers. So I wrote that there were goblins. I'd seen four.", secs: 4.8 }, { by: A, text: "They wanted to know more, so I made it up. Four hundred of them, a warlord, and a shining wagon that nothing can stop.", secs: 6 }, { by: A, text: "Then they robbed the post, and read it. And now they're doing it. All of it. They've even got the wagon.", secs: 5.4 }, { by: A, text: 'I wrote that the fort falls on Friday. I never wrote what time. They keep asking.', secs: 4.8 }]],
+    tells: [], gift: [],
+    words: ["Lay your traps first. They won't start before you walk out there.", "Fire melts it, and rocks break it. But they've got buckets.", "Whoever you send home along the road can't stand in that line.", "I called him after my aunt. It was the most frightening name I could think of."],
+  },
+  {
+    id: 'calm-tormod-there', caught: [], calm: true, stays: true, rooted: true, cast: [0], names: ['Tormod'], when: 'after',
+    first: [[{ by: A, text: 'Nobody robbed me today. I waited a bit, in case.', secs: 3.8 }]],
+    tells: [], hands: { by: A, text: "They gave me my boots back. They'd polished them! You have them. You'll be walking further than me.", secs: 5.2, does: D.gives, item: true }, gift: [],
+    words: ["My sister says I'm to have soup, and sit down.", "There's a letter for the captain. From the city. I'm not going to read it."],
+  },
 ];
 /** What the goblins say who stand by somebody else's gate: his words are his. */
 const GOBLIN_SAYS = ['He does the talking. We do the standing.', 'We\'re not here to do anything. We\'re here in case.', 'I like your hat. Do you wear it at night?'] as const;

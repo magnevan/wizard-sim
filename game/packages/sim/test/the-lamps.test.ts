@@ -1,8 +1,8 @@
 /** The lamps' story (land-tales.ts `lamps`, lamps.ts, stag.ts): the town by day and by night, the shaman who wears the antlers, the stag that turns on nobody without them, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import { EL, N_EL, WOLF_PHASE, WOLVES, isGreyWolf, wolfPhase, wolvesNow, ECHO, HUNTER, echoWays, echoesNow, FOLK_DOES, folkDoes,
+import { EL, N_EL, WATCH, watchFires, watchShade, WOLF_PHASE, WOLVES, isGreyWolf, wolfPhase, wolvesNow, ECHO, HUNTER, echoWays, echoesNow, FOLK_DOES, folkDoes,
   ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, shadowless, snapshot,
-  stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
+  elementId, quantize, stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
 } from '../src';
 import { tickWolves } from '../src/wolves';
 import { startStag } from '../src/stag';
@@ -241,6 +241,10 @@ describe('the lamps', () => {
     expect(echoesNow(w, ways, 409).filter((e) => far(e, town) < ECHO.town)).toEqual([]); expect(at(409)).toContain('keeper');
     w.trip!.stops[STOPS.findIndex((s) => s.id === 'town') * STOP_SLOTS] = STOP_PHASE.won;
     expect(at(409)).toEqual(expect.arrayContaining(['stag', 'hunter'])); expect(at(422)).toEqual(expect.arrayContaining(['goblin', 'other', 'keeper'])); expect(at(422)).not.toContain('stag');
+    // when it is over, one is left, and walks off the land
+    for (let k = 0; k < STOPS.length; k++) w.trip!.stops[k * STOP_SLOTS] = STOP_PHASE.won;
+    expect(at(40)).toEqual(['last']); expect(far(ways.last[0], town)).toBeLessThan(20);
+    expect(Math.min(...w.def.markers.filter((m) => /^onward-\d+$/.test(m.id)).map((m) => far(m, ways.last[ways.last.length - 1])))).toBeLessThan(12);
   });
 
   it('has Egil up a tree beside the road, who says what the stag has to be before anybody can give it anything, and is still up there after', () => {
@@ -300,5 +304,44 @@ describe('the lamps', () => {
     hold(w, m, 0.5); expect(wolfPhase(w)).toBe(WOLF_PHASE.leaves); hold(w, m, 8); expect(wolvesNow(w)).toHaveLength(0); expect(count(w, ARCH.greyWolf)).toBe(0);
     const done = land(); night(done); for (let q = 0; q < STOPS.length; q++) done.trip!.stops[q * STOP_SLOTS] = STOP_PHASE.won;
     hold(done, m, WOLVES.first + 14); expect(count(done, ARCH.greyWolf)).toBe(0); expect(wolfPhase(done)).toBe(WOLF_PHASE.follows);
+  });
+
+  describe("the goblins' camp after dark", () => {
+    const up = (w: World): number => w.trip!.stops[k('camp') + 1], lit = (w: World): number => watchFires(w).filter((f) => f.lit).length;
+    /** Those of the camp's list with these numbers, by body. */
+    const who = (w: World, ns: readonly number[]): number[] => ns.map((n) => w.bodies.kind.findIndex((q, i) => q === KIND.enemy && w.trip!.stop[i] === k('camp') / STOP_SLOTS + 1 && w.trip!.place[i] === n));
+    const shades = (w: World): number[] => Array.from({ length: MAX_BODIES }, (_, i) => i).filter((i) => watchShade(w, i) && w.bodies.hp[i] > 0);
+    const from = (w: World, i: number, m: { x: number; y: number }): number => Math.hypot(w.bodies.x[i] - m.x, w.bodies.y[i] - m.y);
+
+    it('has fires round it that burn only at night, some of its goblins out by them, and shades that stay outside', () => {
+      const w = land(), f = mid(w, 'camp'), off = { x: f.x, y: f.y + 45 };
+      expect(watchFires(w)).toHaveLength(WATCH.fires); hold(w, off, 6); expect(lit(w)).toBe(0); expect(shades(w)).toHaveLength(0);
+      const n = land(); night(n); hold(n, off, 20); expect(lit(n)).toBe(WATCH.fires); expect(shades(n)).toHaveLength(WATCH.shades);
+      const out = who(n, WATCH.feeders); for (const i of out) expect(Math.min(...watchFires(n).map((m) => from(n, i, m)))).toBeLessThan(9);
+      let least = Infinity; for (let t = 0; t < 40; t++) { hold(n, off, 0.5); for (const i of shades(n)) least = Math.min(least, ...watchFires(n).map((m) => from(n, i, m))); }
+      expect(least).toBeGreaterThan(WATCH.light); for (const i of out) expect(n.bodies.hp[i]).toBe(n.bodies.maxHp[i]);
+      n.day!.pos[0] = HOUR.clear; n.trip!.far[0] = 0.2; hold(n, off, 1); expect(lit(n)).toBe(0); expect(shades(n)).toHaveLength(0);
+    });
+    it('lets you meet one by a fire without the others, who come in one after another once the camp is awake', () => {
+      const w = land(), f = mid(w, 'camp'); night(w); hold(w, { x: f.x, y: f.y + 45 }, 3);
+      const [i] = who(w, [WATCH.feeders[2]]), b = w.bodies, d = from(w, i, f); hold(w, { x: b.x[i] + ((b.x[i] - f.x) / d) * 8, y: b.y[i] + ((b.y[i] - f.y) / d) * 8 }, 0.1);
+      expect(up(w) & (1 << 25)).toBeTruthy(); expect(up(w) & (2 | (1 << 23) | (1 << 24) | (1 << 26))).toBe(0); expect(stopPhase(w, 'camp')).toBe(STOP_PHASE.fight);
+      const all = land(); night(all); hold(all, { x: f.x, y: f.y + 45 }, 3); all.trip!.stops[k('camp') + 1] = 1; const joined = (): number => WATCH.feeders.filter((_, q) => up(all) & (1 << (23 + q))).length;
+      hold(all, { x: f.x, y: f.y + 45 }, WATCH.joins - 1); expect(joined()).toBe(0); hold(all, { x: f.x, y: f.y + 45 }, 2); expect(joined()).toBe(1); hold(all, { x: f.x, y: f.y + 45 }, WATCH.apart * 3); expect(joined()).toBe(4);
+    });
+    it('lets the shades in at a fire that Water has put out, who are at the goblins without waking them, until Fire or a goblin lights it', () => {
+      const w = land(), f = mid(w, 'camp'), off = { x: f.x, y: f.y + 45 }, b = w.bodies; night(w); hold(w, off, 12);
+      const calm = snapshot(w), [one] = watchFires(w), b0 = (over: Partial<PlayerInput>, n: number): void => { for (let q = 0; q < n; q++) step(w, [quantize({ ...NO_INPUT, aimX: (one.x - b.x[0]) * 32, aimY: (one.y - b.y[0]) * 32, ...over }), ...inputs().slice(1)]); };
+      const sprays = (el: 'water' | 'fire'): void => { place(w, one.x + 4, one.y + 1); b0({ press0: elementId(el) }, 1); b0({ buttons: BTN.force }, 40); b0({}, 2); };
+      sprays('water'); expect(lit(w)).toBe(WATCH.fires - 1); sprays('fire'); expect(lit(w)).toBe(WATCH.fires); restore(w, calm);
+      const snap = snapshot(w), camp = Array.from({ length: 8 }, (_, n) => n), health = (): number => who(w, camp).reduce((s, i) => s + (i < 0 ? 0 : Math.max(0, b.hp[i])), 0), was = health();
+      for (let t = 0; t < 60; t++) { w.watch!.out.fill(1, 1, 3); hold(w, off, 0.5); }
+      expect(health()).toBeLessThan(was); expect(up(w)).toBe(0);
+      const bitten = snapshot(w); w.day!.pos[0] = HOUR.clear; w.trip!.far[0] = 0.2; hold(w, off, 1.5); expect(isDark(w)).toBe(false); expect(up(w)).toBe(0); restore(w, bitten); const at = JSON.stringify([...b.x, ...b.hp]);
+      restore(w, snap); for (let t = 0; t < 60; t++) { w.watch!.out.fill(1, 1, 3); hold(w, off, 0.5); } expect(JSON.stringify([...b.x, ...b.hp])).toBe(at);
+      // (left alone, whoever feeds it lights it again)
+      restore(w, snap); w.watch!.out[1] = 1; let most = 0; for (let t = 0; t < 25; t++) { hold(w, off, 1); most = Math.max(most, lit(w)); } expect(most).toBe(WATCH.fires);
+      w.trip!.stops[k('camp')] = STOP_PHASE.won; hold(w, off, 1); expect(shades(w)).toHaveLength(0);
+    });
   });
 });

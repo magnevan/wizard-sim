@@ -20,5 +20,11 @@
   "morten": {"welcome": {"kind": "act", "means": "spreads his arms for whoever comes to his gate"}, "whisper": {"means": "leans in and talks behind his hand"}, "shrug": {"kind": "act", "means": "shrugs"}, "carry": {"means": "walks with a sack on his back"}},
   "goblin-wheeler": {"attack0": {"kind": "push"}},
   "goblin-drummer": {"drum": {"means": "beats the drum on the belly with a stick in each fist, the sticks landing on the skin"}},
-  "old-soldier": {"strike": {"kind": "blow", "hit": 0.62}}
+  "old-soldier": {"strike": {"kind": "blow", "hit": 0.62}},
+  "oath-king": {"chop": {"kind": "blow", "hit": 0.95, "means": "draws his sword back over his crown and brings it down before him over a chest-high door"}, "sweep": {"kind": "blow", "hit": 0.85, "means": "turns back to his right and swings level all the way round before him to his left, at the height of a wizard's chest"},
+    "cut": {"kind": "blow", "hit": 0.6, "means": "the first of two: down from his right shoulder across to his left hip"}, "back": {"kind": "blow", "hit": 0.5, "means": "the second: back up from the left to the right, starting where the first ends"}, "cleave": {"kind": "blow", "hit": 0.85, "means": "a step and a heavy blow over his head down to the ground"},
+    "horn": {"kind": "act", "means": "takes the horn from his left hip, blows one short blast with its mouthpiece at his teeth, and hangs it back"}, "horncall": {"kind": "act", "means": "the same, long: leans back and blows up into the sky with his sword held out"},
+    "stagger": {"kind": "act", "means": "is knocked back a step with his arms flung out, folds over, and comes upright"}, "death": {"means": "is thrown back, drops to his knees, sways, and falls on his face with the cloak over him"}},
+  "oath-yrsa": {"brace": {"kind": "act", "means": "steps wide and gets her weight behind the shield"}, "bracehold": {"kind": "act", "means": "holds that against something heavy"}, "shove": {"kind": "push", "hit": 0.45, "means": "drives the shield forward with a lunge"},
+    "strike": {"kind": "blow", "hit": 0.45, "means": "opens the shield and cuts down from her right shoulder"}, "kneeldown": {"kind": "act", "means": "sinks onto her right knee, leaning on her sword, the shield's foot on the ground"}, "kneel": {"kind": "act", "means": "stays there"}, "kneelup": {"kind": "act", "means": "pushes herself up off the sword"}, "bow": {"kind": "act", "means": "bows her head to somebody"}}
 }

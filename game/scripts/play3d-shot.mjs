@@ -1,4 +1,5 @@
 // usage: node scripts/play3d-shot.mjs [out-dir] [--gpu] [--only name,name]   (npm run shot:3d)
+// or with --also "<name>=<query>" --only <name> for a still that isn't on the list, as a fight on a dealt land: shot=landb166bef1:war-line&local=0
 // The 3D page's step 0 shots (index.html, docs/explorations/2026-11-25-port-3d-plan.md): the court at several camera
 // distances with two wizards and six goblins standing on the plaza, and a wizard behind the great hall with fading on
 // and off, at 1920 x 1080 (or the shot's `size`), as <name>.png in out-dir (default shots/port-3d/view). Then a perf note: frame and render
@@ -13,7 +14,7 @@ import { startLab, takeOpt } from './lab-page.mjs';
 const args = process.argv.slice(2);
 const gpu = args.includes('--gpu');
 if (gpu) args.splice(args.indexOf('--gpu'), 1);
-const only = takeOpt(args, 'only', ''), land = takeOpt(args, 'land', ''), near = takeOpt(args, 'near', '');
+const also = takeOpt(args, 'also', ''), only = takeOpt(args, 'only', ''), land = takeOpt(args, 'land', ''), near = takeOpt(args, 'near', '');
 const out = resolve(args.shift() ?? 'shots/port-3d/view');
 mkdirSync(out, { recursive: true });
 
@@ -254,12 +255,16 @@ const SHOTS = [
   { name: 'merchant-12', q: 'shot=merchant&cam=12&local=0' },
   // the barrow in plain blocks (--only barrow-chamber,barrow-gallery,barrow-tomb,barrow-hall; sim barrow.ts)
   { name: 'barrow-chamber', q: 'shot=barrow' }, { name: 'barrow-gallery', q: 'shot=barrow-gallery&at=gallery&shotTicks=40' }, { name: 'barrow-tomb', q: 'shot=barrow-tomb&at=gallery&shotTicks=30' }, { name: 'barrow-hall', q: 'shot=barrow-hall&at=hall&shotTicks=60' },
+  // the warlord's wagon of ice before the fort (--only war-place,war-letter,...; -close zoomed in; sim sledge.ts)
+  ...['place', 'letter', 'line', 'top', 'worn', 'slides', 'rams', 'hauled', 'open', 'wreck', 'foot', 'swing', 'coat', 'pours', 'throws', 'home', 'pot'].flatMap((m) => { const at = ['place', 'letter', 'line'].includes(m) ? '' : `&at=${['foot', 'swing', 'coat', 'home', 'pot'].includes(m) ? 'foot' : 'wagon'}`; return [{ name: `war-${m}`, q: `shot=war-${m}&local=0${at}` }, { name: `war-${m}-close`, q: `shot=war-${m}&local=0${at}&cam=16` }]; }),
   // the white stag at the old stones (--only stag-waits,stag-runs,stag-paws,stag-charges,stag-lies,stag-dark,stag-wolves,stag-broken,stag-kneels,stag-home; -close zoomed in; sim stag.ts)
   ...['waits', 'runs', 'paws', 'charges', 'lies', 'dark', 'wolves', 'broken', 'kneels', 'home'].flatMap((m) => [{ name: `stag-${m}`, q: `shot=stag-${m}&local=${m === 'waits' ? 0 : 1}` }, { name: `stag-${m}-close`, q: `shot=stag-${m}&cam=16&local=0` }]),
   // the ox who follows a bell (--only furrow-start,furrow-bend,furrow-gate,furrow-yard,furrow-behind,furrow-beside; -close zoomed in; sim ox.ts)
   ...['start', 'bend', 'gate', 'yard'].flatMap((m) => [{ name: `furrow-${m}`, q: `shot=furrow-${m}&local=0` }, { name: `furrow-${m}-close`, q: `shot=furrow-${m}&cam=16&local=0` }]), { name: 'furrow-behind', q: 'shot=furrow-yard&local=1' }, { name: 'furrow-beside', q: 'shot=furrow-beside&local=2' },   // as the one who walks behind him sees it, and one he would hide
   // a dealt land of the long furrow (--land <id> --only long-furrow-start,long-furrow-knee,...; sim furrow-land.ts)
   ...(land ? ['start', 'knee', 'tall', 'camp', 'shifts', 'loading', 'fire', 'burnt', 'field', 'well', 'wallow', 'charge', 'runner', 'road', 'farm', 'round-1', 'round-2', 'round-3', 'end', 'stone', 'gift', 'after'].map((m) => ({ name: `long-furrow-${m}`, q: `shot=long-furrow-${m}&land=${land}&local=0${near ? `&kitnear=${near}` : ''}` })) : []),
+  // the oath: the row on the bridge and the king's ring of doors (--only oath-row,oath-walks,oath-sword,oath-inside,oath-hands,oath-burns,oath-open,oath-holds,oath-yrsa,oath-mark,oath-ward,oath-horn,oath-four; -close zoomed in; sim oath.ts)
+  ...[['row', 'start'], ['walks', 'king'], ['sword', 'king'], ['inside', 'king'], ['hands', 'king'], ['burns', 'king'], ['open', 'king'], ['holds', 'king-5'], ['yrsa', 'king'], ['mark', 'king'], ['ward', 'king'], ['horn', 'king'], ['four', 'king']].flatMap(([m, at]) => [{ name: `oath-${m}`, q: `shot=oath-${m}&at=${at}&local=0` }, { name: `oath-${m}-close`, q: `shot=oath-${m}&at=${at}&cam=17&local=0` }]),
   // the fight for the yoke in the ox's yard (--only yoke-slack,yoke-taut,yoke-open,yoke-2-taut,yoke-2-open,yoke-3-ferns,yoke-3-hung,yoke-3-end; -close zoomed in; sim furrow-yard.ts)
   ...[['yoke', 'slack'], ['yoke', 'taut'], ['yoke', 'open'], ['yoke-2', 'taut'], ['yoke-2', 'open'], ['yoke-3', 'ferns'], ['yoke-3', 'hung'], ['yoke-3', 'end']].flatMap(([at, part]) => [['', ''], ['-close', '&cam=17']].map(([more, cam]) => ({ name: `${at}-${part}${more}`, q: `shot=yoke-${part}&at=${at}${cam}&mood=golden&local=0` }))),
   // and between its rounds, the roots torn out (--only yoke-tears-45,...; by ticks)
@@ -267,7 +272,7 @@ const SHOTS = [
   // the toll gate in three lengths (--only lengths-short,lengths-standard,lengths-long; -on begun, by s)
   ...['short', 'standard', 'long'].flatMap((m) => [{ name: `lengths-${m}`, q: `shot=lengths&at=${m}` }, ...[1, 4].map((t) => ({ name: `lengths-${m}-on-${t}`, q: `shot=lengths-on&at=${m}&shotTicks=${t * 60}` }))]),
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
-].filter((s) => !only || only.split(',').includes(s.name));
+].concat(also ? [{ name: also.split('=')[0], q: also.slice(also.indexOf('=') + 1) }] : []).filter((s) => !only || only.split(',').includes(s.name));
 
 const ext = process.env.DEV_URL;
 const lab = ext ? { url: (qs) => `${ext}/index.html?${qs}`, stop: () => {} } : await startLab('index', 5293, 'DEV_URL');

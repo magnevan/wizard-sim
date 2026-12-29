@@ -187,8 +187,8 @@ export function drawLand(def: RoomDef, scene: LandScene): HTMLCanvasElement {
   return c;
 }
 
-/** People of a land's story who are only there before its end or after it: the map says nothing of them. */
-const UNTOLD: readonly string[] = CROWDS.filter((c) => c.when).map((c) => c.id);
+/** People of a land's story who are only there before its end or after it, and the captain in his fort, which is on the map itself: it says nothing of them. */
+const UNTOLD: readonly string[] = [...CROWDS.filter((c) => c.when).map((c) => c.id), 'calm-eskil'];
 /** Something marked on the map, sim u. `is`: people who will fight you (ahead, at it now, beaten), or a place. */
 export interface PlaceOn { key: string; x: number; y: number; name: string; is: 'ahead' | 'fight' | 'won' | 'start' | 'merchant' | 'camp' | 'find' | 'home' | 'ox' | 'bell'; told?: boolean }
 const upper = (s: string): string => s[0].toUpperCase() + s.slice(1);

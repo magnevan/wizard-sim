@@ -15,7 +15,7 @@ import { BODY_SCALE } from './bodies';
 /** The veil: its colour where it is seen flat on and at its edges, how much it covers there, and u above the ground from which all of it is there (as one lies on it, too). */
 const VEIL = { flat: 0x7884c4, edge: 0xccd6fb, thin: 0.6, thick: 0.88, feet: 0.9, lying: 0.12 };
 /** Who is whose body. */
-const BODY: Readonly<Record<Exclude<EchoWho, 'stag'>, string>> = { hunter: 'old-soldier', goblin: 'raider-hooded', other: 'raider-goggles', keeper: 'innkeeper' };
+const BODY: Readonly<Record<Exclude<EchoWho, 'stag'>, string>> = { hunter: 'old-soldier', goblin: 'raider-hooded', other: 'raider-goggles', keeper: 'innkeeper', last: 'farmhand' };
 /** s in which one that is suddenly there comes up. */
 const COMES_UP = 0.4;
 /** u from what the camera looks at that they are drawn within. */
@@ -145,8 +145,8 @@ export class NightEchoes {
     g.u.uFeet.value = VEIL.feet + (VEIL.lying - VEIL.feet) * over;
   }
   private person(g: Ghost, e: Echo, yaw: number, t: number): void {
-    const m = model(BODY[e.who as Exclude<EchoWho, 'stag'>])!, runs = e.does === 'runs', up = e.does === 'aims' ? Math.max(0, Math.min(1, e.t / BOW.s, (ECHO.comes - ECHO.aims + BOW.after - e.t) / BOW.s + 1)) : 0, clip = m.meta.clips.run;
-    const p: LivePose = runs ? { move: 'run', t: ((e.t * ECHO.runs) / ((clip.stride ?? 2.4) * BODY_SCALE) % 1) * clip.duration, face: yaw, flash: false } : { move: 'idle', t: t % m.meta.clips.idle.duration, face: yaw, flash: false };
+    const m = model(BODY[e.who as Exclude<EchoWho, 'stag'>])!, runs = e.does === 'runs', walks = e.does === 'walks', up = e.does === 'aims' ? Math.max(0, Math.min(1, e.t / BOW.s, (ECHO.comes - ECHO.aims + BOW.after - e.t) / BOW.s + 1)) : 0, clip = walks ? m.meta.clips.walk : m.meta.clips.run;
+    const p: LivePose = walks ? { move: 'walk', t: ((e.t * ECHO.last) / ((clip.stride ?? 1.75) * BODY_SCALE) % 1) * clip.duration, face: yaw, flash: false } : runs ? { move: 'run', t: ((e.t * ECHO.runs) / ((clip.stride ?? 2.4) * BODY_SCALE) % 1) * clip.duration, face: yaw, flash: false } : { move: 'idle', t: t % m.meta.clips.idle.duration, face: yaw, flash: false };
     if (e.who === 'goblin') p.reach = [1, 1, 1.25, 0.35];
     if (e.who === 'keeper') p.reach = [0, 1, 0.5 + 0.35 * Math.sin(t * 11), 0.3];
     if (e.who === 'hunter') p.reach = [0.4 + 0.6 * up, 0.4 + 0.6 * up, -0.9 + 0.9 * up, 0.15];

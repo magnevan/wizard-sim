@@ -13,7 +13,7 @@ import type { OxRules } from './ox';
 import type { RoomDef } from './room';
 import type { CheatState, PartyState, Room, World } from './world';
 
-export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'lengths' | 'challenge' | 'barrow' | 'furrow' | 'stag' | 'wilds' | 'trip' | 'road' | 'opening';
+export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'lengths' | 'challenge' | 'barrow' | 'furrow' | 'stag' | 'sledge' | 'oath' | 'wilds' | 'trip' | 'road' | 'opening';
 
 export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */
@@ -174,6 +174,8 @@ export interface Mode {
   late?(w: World): void;
   /** Nothing hurts, moves or seizes wizard i now (the battery's crystal bursting, till everyone has landed). */
   unhurt?(w: World, i: number): boolean;
+  /** The share of a spell or blow by body `src` that body i takes (King Sverre behind his doors, by where the caster stands). Default: all of it. */
+  share?(w: World, i: number, src: number): number;
   /** Wizard i can't stay down here even while an encounter runs, and gets straight back up (the yard, in the one world; the battery between its fight and the glass coming back). */
   sheltered?(w: World, i: number): boolean;
   /** Seat i's most runes of element id (never Ice, which has no pool). Default: the config's. */

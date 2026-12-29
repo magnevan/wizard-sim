@@ -7,6 +7,10 @@
  * it (the march stops at the scene's depth), so the flames wrap the side the camera sees. A weak burn (a nearly spent
  * pool) burns lower and thinner.
  *
+ * A big body (from a brute up, all of it on a boss: `bigOf`) isn't wrapped to the head, or the fire would hide what it is
+ * doing: before it the flames stay round its legs, and they climb its sides and its back, no higher than its shoulders. Only
+ * bodies are treated so; a campfire or a burning door is as tall as it is. why: code/2026-12-29-flames-leave-a-big-bodys-chest-clear
+ *
  * Its inputs are BodyStatuses' uniform arrays (where each body is drawn, its height, radius, burn and seed), so it is a
  * pure function of them and the clock: frozen frames and rollback draw it exactly.
  */
@@ -26,6 +30,8 @@ uniform vec4 uP[${max}];   // x, ground, z, drawn height
 uniform vec4 uS[${max}];   // burn 0..1, ...
 uniform vec4 uS2[${max}];  // -, radius, seed, flare 0..1 (the caster's Burn going off)
 uniform float uClock;
+uniform float uBodies;    // 1: these are bodies, 0: things on fire
+float bigOf(int i) { return uBodies * smoothstep(2.9, 4.6, uP[i].w); }
 // how tall the flames reach on body i, and its box (centre, half size)
 // (uS2.w: Burn's flare above 0; below 0 it is Chill's, body-frost.ts)
 float topOf(int i) { return uP[i].w * (1.05 + 0.35 * uS[i].x) * (1.0 + 0.3 * max(uS2[i].w, 0.0)); }
@@ -70,6 +76,14 @@ vec2 gas(vec3 p, int i) {
   if (sheath > 0.0) {
     vec2 way = r > 0.0 ? o / r : vec2(1.0, 0.0);
     float lt = top * (0.45 + 0.85 * vnoise3(vec3(way.x * 1.6 + seed, way.y * 1.6, uClock * 2.2)));
+    float big = bigOf(i);
+    if (big > 0.0) {
+      // (1 toward the camera, -1 behind: the front is the way it is seen, whichever way it faces)
+      vec2 cam = normalize(cameraPosition.xz - P.xz); float front = dot(way, cam), n = lt / top;
+      float side = 1.0 - smoothstep(-0.05, 0.55, front);
+      lt = mix(lt, P.w * mix(0.14 + 0.26 * n, 0.3 + 0.52 * n, side), big);
+      sheath *= mix(1.0, smoothstep(rad * 0.45, rad * 0.8, r) * mix(1.0, 0.75, smoothstep(0.3, 0.7, y / P.w)), big);
+    }
     float rise = 1.0 - y / max(lt, 0.1);
     body = sheath * (0.45 + 0.6 * rise) * smoothstep(-0.1, 0.25, rise) * mix(0.75, 1.1, k) - 0.42 + 0.12 * fl;
   }
@@ -112,10 +126,11 @@ export class BodyBurn {
   readonly mesh: THREE.Mesh;
   private geo: THREE.InstancedBufferGeometry;
 
-  constructor(max: number, uniforms: Record<string, THREE.IUniform>) {
+  /** `bodies`: what burns are bodies, and the big ones among them keep their chest and head clear. */
+  constructor(max: number, uniforms: Record<string, THREE.IUniform>, bodies = false) {
     this.geo = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(2, 2, 2) as unknown as THREE.InstancedBufferGeometry);
     this.geo.instanceCount = 0;
-    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...uniforms, ...FX_U, ...NOISE_U }, vertexShader: VERT(max), fragmentShader: FRAG(max), side: THREE.BackSide }));
+    const m = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uBodies: { value: bodies ? 1 : 0 }, ...FX_U, ...NOISE_U }, vertexShader: VERT(max), fragmentShader: FRAG(max), side: THREE.BackSide }));
     m.depthTest = false;   // the march stops at the world's depth itself
     this.mesh = new THREE.Mesh(this.geo, m);
     this.mesh.frustumCulled = false;

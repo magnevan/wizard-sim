@@ -107,5 +107,14 @@
   "RightLeg",
   "RightFoot",
   "RightToeBase"
- ]
+ ],
+ "looks": {
+  "bucket": {
+   "shapes": [],
+   "build": [
+    1,
+    1
+   ]
+  }
+ }
 }

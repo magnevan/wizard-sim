@@ -86,9 +86,14 @@ import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
 import { FurrowView } from './furrow';
 import { StagView } from './stag';
+import { WarWagonView } from './war-wagon';
+import { warBodyFx } from './war-people';
+import { OathLook, OathView } from './oath';
+import { oathBodyFx } from './oath-people';
 import { CarterCart } from './carter-cart';
 import { HunterTree } from './hunter-tree';
 import { NightEchoes } from './night-echoes';
+import { StagMarks } from './stag-marks';
 import { OldGateView } from './old-gate';
 import { WoodLight } from './wood-light';
 import { WoodMist, inOldWood } from './wood-mist';
@@ -257,6 +262,8 @@ export class View3D implements GameView {
   private warDrums: WarDrums | null = null;
   private furrowYard: FurrowYardView | null = null;
   private readonly yardLook = new YardLook();
+  private readonly oathLook = new OathLook();
+  private oath: OathView | null = null;
   private furrowFoes: FurrowFoes | null = null;
   private carried: CarriedView | null = null;
   private chair: ChairView | null = null;
@@ -269,9 +276,11 @@ export class View3D implements GameView {
   private barrow: BarrowView | null = null;
   private furrow: FurrowView | null = null;
   private stag: StagView | null = null;
+  private war: WarWagonView | null = null;
   private carterCart: CarterCart | null = null;
   private hunterTree: HunterTree | null = null;
   private echoes: NightEchoes | null = null;
+  private stagMarks: StagMarks | null = null;
   /** The mist between the trunks of an old wood on the trip (view3d/wood-mist.ts). */
   private woodMist: WoodMist | null = null;
   /** The sun through its crowns (view3d/wood-light.ts). */
@@ -916,14 +925,16 @@ export class View3D implements GameView {
       const rifts = this.fightLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       // and over the whole yard while the yoke is fought (furrow-yard.ts)
       const yoked = this.yardLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, dt);
+      // and over the king's hollow (oath.ts)
+      const sworn = this.oathLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, dt);
       // and up the cut to the bend above the quarry (bend-look.ts)
       const bend = this.bendLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       // and close in on a camp's fire while everybody here sits by it (camp-look.ts)
       const cosy = this.campLook.frame(w, up.length > 0 && !down.length && w.night?.sit.every((v, s) => v === SIT.sits || !w.seats.active[s] || !this.isLocal(s)) === true, dt, this.camera.viewH * look.pull, this.camera.cam.aspect, (x0 + x1) / 2, (y0 + y1) / 2);
-      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull, home.pull, yoked.pull) * cosy.pull; this.camera.pitch = cosy.pitch;
+      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull, home.pull, yoked.pull, sworn.pull) * cosy.pull; this.camera.pitch = cosy.pitch;
       // and in on whoever acts while everybody else stands still
       const near = (this.momentView ??= new MomentView(this.host)).frame(w, dt, this.localSeat);
-      const x = cosy.x + look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x + yoked.x, y = cosy.y + look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y + yoked.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt);
+      const x = cosy.x + look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x + yoked.x + sworn.x, y = cosy.y + look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y + yoked.y + sworn.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt);
       // and ahead on the way down the screen, clear of the rune panel, or toward an enemy coming from under it, when nothing above has the view (walk-look.ts)
       const taken = !this.hud.paint.rect.shown || this.camera.pull !== 1 || Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) > 0.05;
       const ahead = this.walkLook.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => (p !== PHASE.idle || (w.seats.prevButtons[s] & BTN.area) !== 0) && this.isLocal(s)), taken, !taken && foeBelow(w, (x0 + x1) / 2, (y0 + y1) / 2, this.camera.viewH, this.isLocal), !taken && oxBelow(w, (x0 + x1) / 2, (y0 + y1) / 2, this.camera.viewH, this.isLocal));
@@ -940,7 +951,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => momentBodyFx(w, i, more) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? villagerBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => warBodyFx(w, i, more) ?? oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? villagerBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     const inside = (wideFists(w, alpha)?.out ?? 1) < 0.12 ? courtBrute(w, true) : -1;   // (his fists are all there is of him: portal.ts)
     this.bodies.standAt = (i) => (i === inside || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
     this.bodies.glow = (i) => (i < MAX_SEATS ? this.spells.standins.backGlow(i, w.clock[0] + alpha) : 0);
@@ -1131,12 +1142,15 @@ export class View3D implements GameView {
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
       if (w.ox && this.kit.ready) (this.furrow ??= new FurrowView(this.scene)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground, this.camera); else this.furrow?.hide();
       if (w.stag && this.kit.ready) (this.stag ??= new StagView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.camera.target); else this.stag?.hide();
+      if (w.sledge && this.kit.ready) (this.war ??= new WarWagonView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.bodies); else this.war?.hide();
       // (after the stag's lamps, which say how many lights there are)
       if (w.watch && this.kit.ready) (this.watchFires ??= new WatchFiresView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.watchFires?.hide();
       if (w.carter && this.kit.ready) (this.carterCart ??= new CarterCart(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.carterCart?.hide();
       if (w.carter && this.kit.ready) (this.hunterTree ??= new HunterTree(this.scene)).sync(w, ground); else this.hunterTree?.hide();
       if (w.stag && w.trip && this.kit.ready) (this.echoes ??= new NightEchoes(this.scene)).sync(w, alpha, ground, { x: simX(this.camera.target.x), y: simY(this.camera.target.z) }); else this.echoes?.hide();
+      if (w.stag && w.trip && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.stagMarks ??= new StagMarks(this.scene)).sync(w, this.kit.data, ground); else this.stagMarks?.hide();
       if (w.yoke && this.furrow && this.kit.ready) (this.furrowYard ??= new FurrowYardView(this.scene, this.furrow!.ox, this.spells.lights.glow)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground); else this.furrowYard?.hide();
+      if (w.oath && this.kit.ready) (this.oath ??= new OathView(this.scene, this.spells.stage.scene, this.spells.lights.glow)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.palm(i), (i, name) => this.bodies.held(i, name)); else this.oath?.hide();
       if (w.trip && Math.abs(w.clock[0] - this.foesAsked) > 60) { this.foesAsked = w.clock[0]; for (const s of stopsNow(w)) if (s.phase === STOP_PHASE.laid || s.phase === STOP_PHASE.fight) for (const { arch } of foesAt(w, s.k)) if (FOE_MODEL[arch]) model(FOE_MODEL[arch]); } // (whoever still comes there is fetched before they stand there)
       for (const [j, { by, tick }] of this.wounds) if (w.clock[0] - tick > 40 || w.clock[0] < tick) this.wounds.delete(j); else if (w.bodies.hp[j] <= 0 && w.bodies.hp[by] > 0) held.push([by, j]); // (the last one it took is seen to arrive)
       if (held.length) (this.bonds ??= new BondsView(this.scene)).sync(held, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (j) => (w.clock[0] + alpha - (this.wounds.get(j)?.tick ?? -1e6)) / 60); else this.bonds?.hide();

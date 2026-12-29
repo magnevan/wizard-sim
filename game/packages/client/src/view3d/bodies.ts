@@ -19,7 +19,7 @@ import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isOx, charging, heaving, sh
 import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
-import { DEATH_EASE, deathFrom, deathRising, livePose, statusTint } from '../art/live-pose';
+import { legsUnder, DEATH_EASE, deathFrom, deathRising, livePose, statusTint } from '../art/live-pose';
 import type { InlaySpec } from '../art/inlay';
 import { shiverOf } from '../art/thaw';
 import { FALLS, FALL_EASE, FALL_TURN, fallAt, type FallPlan } from '../art/death-falls';
@@ -31,6 +31,7 @@ import type { Limb } from './body-pick';
 import { isRootFoe } from './furrow-foes';
 import { isStagFoe } from './stag-foes';
 import { isYokePart } from './furrow-yard';
+import { isDoor } from './oath';
 
 /**
  * World units per model unit: the pixel game's proportions (17 art px a model unit against 16 a world unit), so a body
@@ -198,8 +199,8 @@ export class Bodies3D {
       this.lastFx[i] = null;
       // the infirmary's vine knots have no body: the vines over the well and its lines are what you see (and cut).
       // (rootwalkers and their pods: view3d/furrow-foes.ts; the yoke, its roots and its ferns: view3d/furrow-yard.ts)
-      // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts, straw bales by view3d/yard-fire.ts, a portal by view3d/enemy-magic.ts, the armillary's loose ring by view3d/court-ring.ts, bees by view3d/fx/goblin-jobs.ts, a war drum by view3d/war-drums.ts, the ox by view3d/ox.ts, the white stag and the wolves by view3d/stag.ts.
-      if (!b.kind[i] || isOx(real, i) || isStagFoe(b.arch[i]) || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale || b.arch[i] === ARCH.tear || b.arch[i] === ARCH.ring || b.arch[i] === ARCH.lamp || b.arch[i] === ARCH.bees || b.arch[i] === ARCH.wardrum || isRootFoe(b.arch[i]) || isYokePart(b.arch[i])))) { this.release(i); continue; }
+      // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts, straw bales by view3d/yard-fire.ts, a portal by view3d/enemy-magic.ts, the armillary's loose ring by view3d/court-ring.ts, bees by view3d/fx/goblin-jobs.ts, a war drum by view3d/war-drums.ts, the ox by view3d/ox.ts, the white stag and the wolves by view3d/stag.ts, the wagon's ice by view3d/war-wagon.ts.
+      if (!b.kind[i] || isOx(real, i) || isStagFoe(b.arch[i]) || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale || b.arch[i] === ARCH.tear || b.arch[i] === ARCH.ring || b.arch[i] === ARCH.lamp || b.arch[i] === ARCH.bees || b.arch[i] === ARCH.wardrum || b.arch[i] === ARCH.iceWall || isRootFoe(b.arch[i]) || isDoor(b.arch[i]) || isYokePart(b.arch[i])))) { this.release(i); continue; }
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
@@ -237,12 +238,16 @@ export class Bodies3D {
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
         if (fx?.move && m.clips.has(fx.move) && !(fx.walk === 'whole' && s.spd > 0)) {
-          const under = fx.walk === 'legs' && s.spd > 0 ? { legs: p.move, tl: p.t } : {};
-          p = { move: fx.move, t: fx.t ?? 0, face: p.face + (fx.turn ?? 0), flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12, ...under };
+          const under = fx.walk === 'legs' && s.spd > 0 ? legsUnder(slug, s) : {};
+          p = { move: fx.move, t: fx.t ?? 0, face: p.face + (fx.turn ?? 0), flash: p.flash, seat: p.seat, hl: fx.soft ?? p.hl ?? 0.12, loop: fx.loop, ...under };
         } else if (fx?.move) p.hl ??= 0.12;   // out of the clip as softly as into it
+        if (fx?.sidles && s.spd > 0) p.sidle = this.track.side[i];
         if (fx?.glance) p.glance = fx.glance;
         if (fx?.stoop) p.stoop = fx.stoop;
         if (fx?.reach) p.reach = fx.reach;
+        if (fx?.hold) p.hold = fx.hold;
+        if (fx?.cloak) p.cloak = fx.cloak;
+        if (fx?.twist) p.turn = fx.twist;
         if (fx?.seated) p.seated = fx.seated;
         if (fx?.ears) p.ears = fx.ears;
         if (fx?.props) p.props = fx.props;
@@ -407,12 +412,32 @@ export class Bodies3D {
     const [l, r] = hands.map((h) => { const end = h.children.find((o) => /Hand_End$/.test(o.name)); return h.getWorldPosition(new THREE.Vector3()).lerp((end ?? h).getWorldPosition(new THREE.Vector3()), 0.6); });
     return [l, r];
   }
+  /** The middle of body i's right palm (scene u), of one whose hands have fingers, as posed this frame, or null if it isn't drawn as a model. */
+  palm(i: number): THREE.Vector3 | null {
+    const sh = this.shown[i], hand = sh?.inst?.hands?.[1], knuckle = hand?.children.find((o) => /Middle1$/.test(o.name));
+    if (!hand || !knuckle || !sh!.holder.visible) return null;
+    sh!.inst!.root.updateWorldMatrix(true, true);
+    return hand.getWorldPosition(new THREE.Vector3()).lerp(knuckle.getWorldPosition(new THREE.Vector3()), 0.8);
+  }
+  /** The thing `name` that body i holds, as posed this frame, or null if it isn't drawn as a model or has none. */
+  held(i: number, name: string): THREE.Object3D | null {
+    const sh = this.shown[i], o = sh?.holder.visible ? sh.inst?.root.getObjectByName(name) : undefined;
+    if (!o) return null;
+    sh!.inst!.root.updateWorldMatrix(true, true);
+    return o;
+  }
   /** The middle of the thing `name` that body i holds (scene u), as posed this frame, or null if it isn't drawn as a model or has none. */
   heldAt(i: number, name: string): THREE.Vector3 | null {
     const sh = this.shown[i], o = sh?.holder.visible ? sh.inst?.root.getObjectByName(name) : undefined;
     if (!sh || !o) return null;
     sh.inst!.root.updateWorldMatrix(true, true);
     return new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+  }
+  /** The bone `name` of body i as posed this frame, or null if it isn't drawn as a model or has none. */
+  boneAt(i: number, name: string): THREE.Object3D | null {
+    const sh = this.shown[i], o = sh?.holder.visible ? sh.inst?.root.getObjectByName(name) : undefined;
+    o?.updateWorldMatrix(true, false);
+    return o ?? null;
   }
   /** Where the skin that hangs on the bones of a name is (scene u), of body i as posed this frame, or null if it isn't drawn as a model. Every vertex is posed here: for once, not for each frame. */
   skinAt(i: number, bones: RegExp): THREE.Vector3[] | null {

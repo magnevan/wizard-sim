@@ -241,6 +241,10 @@ describe('the lamps', () => {
     expect(echoesNow(w, ways, 409).filter((e) => far(e, town) < ECHO.town)).toEqual([]); expect(at(409)).toContain('keeper');
     w.trip!.stops[STOPS.findIndex((s) => s.id === 'town') * STOP_SLOTS] = STOP_PHASE.won;
     expect(at(409)).toEqual(expect.arrayContaining(['stag', 'hunter'])); expect(at(422)).toEqual(expect.arrayContaining(['goblin', 'other', 'keeper'])); expect(at(422)).not.toContain('stag');
+    // when it is over, one is left, and walks off the land
+    for (let k = 0; k < STOPS.length; k++) w.trip!.stops[k * STOP_SLOTS] = STOP_PHASE.won;
+    expect(at(40)).toEqual(['last']); expect(far(ways.last[0], town)).toBeLessThan(20);
+    expect(Math.min(...w.def.markers.filter((m) => /^onward-\d+$/.test(m.id)).map((m) => far(m, ways.last[ways.last.length - 1])))).toBeLessThan(12);
   });
 
   it('has Egil up a tree beside the road, who says what the stag has to be before anybody can give it anything, and is still up there after', () => {

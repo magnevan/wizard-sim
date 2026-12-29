@@ -16,7 +16,9 @@ import { courtPrompt } from './court-text';
 import { harborPrompt } from './harbor-text';
 import { quarryPrompt } from './quarry-text';
 import { furrowPrompt } from './furrow-text';
+import { sledgePrompt } from './sledge-text';
 import { antlersPrompt, stagPrompt } from './stag-text';
+import { oathPrompt } from './oath-text';
 import { askPrompt, nightPrompt } from './night-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
@@ -72,6 +74,8 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   barrow: { banner: (k, w, t) => k.prompt(barrowPrompt(w), t) },
   furrow: { banner: (k, w, t) => k.prompt(furrowPrompt(w, k.seat()), t) },
   stag: { banner: (k, w, t) => k.prompt(stagPrompt(w, k.seat()), t) },
+  sledge: { banner: (k, w, t) => k.prompt(sledgePrompt(w), t) },
+  oath: { banner: (k, w, t) => k.prompt(oathPrompt(w), t) },
   lengths: { banner: (k, w, t) => k.prompt(lengthsPrompt(w, k.seat()), t) },
   wilds: { banner: () => { /* no waves, and nothing to say: you see what they are at */ } },
   flame: { banner: (k, w, t) => k.prompt(atWork(flamePrompt(w, k.seat()), w, k.seat()), t) },

@@ -26,7 +26,7 @@ export interface MarkView {
 /** The orders view's colour per group. */
 const GROUP_COL = ['#ffd36b', '#7fd0ff', '#ff8a7a', '#9cf09a', '#d8a0ff', '#ffb060', '#80f0e0', '#f0f0f0'];
 
-const FOE_H: Readonly<Partial<Record<number, number>>> = { [ARCH.skeleton]: 2.3, [ARCH.cultist]: 2.4, [ARCH.cultBruiser]: 2.8, [ARCH.cultPriest]: 2.8, [ARCH.necromancer]: 3.8, [ARCH.deadKnight]: 3.8, [ARCH.carrier]: 4, [ARCH.hornblower]: 2.4, [ARCH.shade]: 2.6, [ARCH.yoke]: 7.6, [ARCH.yokeRoot]: 2, [ARCH.fern]: 1.9, [ARCH.rootwalker]: 2.6, [ARCH.pod]: 1, [ARCH.rootling]: 1.3, [ARCH.boar]: 1.8, [ARCH.greatBoar]: 2.9, [ARCH.stag]: 4.6, [ARCH.wolf]: 2.6, [ARCH.greyWolf]: 2.6 };
+const FOE_H: Readonly<Partial<Record<number, number>>> = { [ARCH.skeleton]: 2.3, [ARCH.cultist]: 2.4, [ARCH.cultBruiser]: 2.8, [ARCH.cultPriest]: 2.8, [ARCH.necromancer]: 3.8, [ARCH.deadKnight]: 3.8, [ARCH.warlord]: 5, [ARCH.iceWall]: 3, [ARCH.king]: 5.6, [ARCH.yrsa]: 4.2, [ARCH.oathKnight]: 3.8, [ARCH.door]: 3, [ARCH.carrier]: 4, [ARCH.hornblower]: 2.4, [ARCH.shade]: 2.6, [ARCH.yoke]: 7.6, [ARCH.yokeRoot]: 2, [ARCH.fern]: 1.9, [ARCH.rootwalker]: 2.6, [ARCH.pod]: 1, [ARCH.rootling]: 1.3, [ARCH.boar]: 1.8, [ARCH.greatBoar]: 2.9, [ARCH.stag]: 4.6, [ARCH.wolf]: 2.6, [ARCH.greyWolf]: 2.6 };
 /** A body's drawn height (u, to the top of its head or hat): the models' (view3d/bodies.ts: the wizard 2.7, a goblin 2.1). */
 export function bodyHeight(w: World, i: number): number {
   const k = w.bodies.kind[i];
@@ -37,6 +37,17 @@ export function bodyHeight(w: World, i: number): number {
   if (sleeperOf(w, i) >= 0) return 2.4;
   const a = w.bodies.arch[i];
   return a === ARCH.brute || a === ARCH.chief ? 3.4 : a === ARCH.bramble ? 1.6 : a === ARCH.torchbearer ? 1.5 : FOE_H[a] ?? 1.8;
+}
+
+/** u to a boss at which a wizard's bars start on their way down from over the hat to under the feet, and at which they are there; and u down that is. */
+const UNDER = { from: 5.6, at: 4.4, down: -0.9 } as const;
+/** How far up (u) body i's bars and numbers stand: over its head; for a wizard with a boss right behind, as the camera looks, under the feet, so that they don't lie across him. */
+export function barHeight(w: World, i: number): number {
+  const b = w.bodies, top = bodyHeight(w, i) * growthOf(w, i);
+  if (b.kind[i] !== KIND.wizard || !w.oath) return top;
+  let k = 0;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (b.kind[j] === KIND.enemy && b.arch[j] === ARCH.king) { const dy = b.y[i] - b.y[j], d = Math.hypot(b.x[i] - b.x[j], dy); k = Math.max(k, clamp((UNDER.from - d) / (UNDER.from - UNDER.at), 0, 1) * clamp(dy + 0.5, 0, 1)); }
+  return top + (UNDER.down - top) * k * k * (3 - 2 * k);
 }
 
 /** One rising number: who it's on, where it was hit, its amount (or text), whether it's a heal, when it started. */
@@ -59,13 +70,13 @@ const archLift = (w: World, i: number): number => (arcOf(w, i).length ? 7 : 0);
 
 /** Just over where body i's health bar is or would be, clear of what a Life ward adds to it (HUD px; NaN behind the camera). */
 export function overBar(w: World, i: number, v: MarkView): { x: number; y: number } {
-  const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i) * growthOf(w, i));
+  const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i));
   return { x: Math.round(p.x), y: Math.round(p.y) - 9 - archLift(w, i) - (i < MAX_SEATS && w.seats.lifeHp[i] > 0 ? 3 : 0) };
 }
 
 /** Just over body i's head, or over the arc of their ward (HUD px; NaN behind the camera). */
 export function overHead(w: World, i: number, v: MarkView): { x: number; y: number } {
-  const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i) * growthOf(w, i));
+  const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i));
   return { x: p.x, y: p.y - archLift(w, i) };
 }
 
@@ -119,7 +130,7 @@ export class HudMarks {
       if (!b.kind[i] || b.downed[i]) continue;
       if (i === this.own || !barred(w, i)) continue;
       const chill = b.chill[i], burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
-      const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i) * growthOf(w, i));
+      const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i));
       if (Number.isNaN(p.x)) continue;
       const own = normalHp(w, i), more = b.maxHp[i] - own, has = Math.max(0, Math.min(own, b.hp[i])), sound = has / own;
       const wd = (b.arch[i] === ARCH.brute || b.arch[i] === ARCH.carrier || b.arch[i] === ARCH.chief) && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
@@ -170,7 +181,7 @@ export class HudMarks {
       const f = this.pops[k], e = t - f.t0;
       if (e > POP_LIFE || e < -0.1) { this.pops.splice(k, 1); continue; }
       if (b.kind[f.who]) { const [x, y] = v.at(f.who); f.hx = x; f.hy = y; f.placed = true; }
-      const p = f.placed ? v.toHud(f.hx, f.hy, bodyHeight(w, f.who) * growthOf(w, f.who)) : v.toHud(f.x, f.y, 2);
+      const p = f.placed ? v.toHud(f.hx, f.hy, barHeight(w, f.who)) : v.toHud(f.x, f.y, 2);
       if (Number.isNaN(p.x)) continue;
       // clear of the bars, which stand higher over an arc or in a Life ward's rim
       const lift = f.placed ? archLift(w, f.who) + (lifeHpOf(w, f.who) > 0 && f.who !== this.own ? 4 : 0) + (f.who < MAX_SEATS ? this.over(f.who) : 0) : 0;

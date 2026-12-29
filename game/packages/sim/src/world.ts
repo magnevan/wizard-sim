@@ -21,9 +21,13 @@ import { liveCells, type LiveCells } from './surf-state';
 import { newDirector, type Director } from './director';
 import { newBlazes, type Blazes } from './blazes';
 import type { Carry } from './carry';
+import type { Doors } from './doors';
 import type { Yoke } from './furrow-yard';
+import type { Oath } from './oath-king';
 import type { Ox } from './ox';
 import type { Stag } from './stag';
+import type { Sledge } from './sledge';
+import type { Buckets } from './buckets';
 import type { Carter } from './carter-state';
 import { withCarter } from './carter-road';
 import { withHunter } from './hunter-tree';
@@ -417,6 +421,13 @@ export const EV = {
   rootHolds: 63, rootSnaps: 64, yokeCracks: 65,
   /** Notes from the old stones (stag.ts): the lamp at (x, y) caught (`amount` 1) or went out (0); the stag got up from (x, y) for round `amount`. */
   glow: 66, stagRound: 67,
+  /**
+   * Notes from the war (sledge.ts, buckets.ts), at (x, y): a bucket is thrown, or poured out (`amount` 1); side `amount` of the ice cracks, is
+   * gone, stands again; the wagon starts down; the gate is rammed (`amount`: what it still stands, -1: too slow to count); the wagon falls to pieces; the warlord swings.
+   */
+  bucket: 76, iceCracks: 77, iceOpens: 78, iceCloses: 79, sledgeGoes: 80, gateRammed: 81, sledgeBreaks: 82, lordSwings: 83,
+  // doors.ts: one catches fire, burns out, falls; forks thrust. oath-king.ts: the ring opens, is shoved back, and the king's horn; oath-sword.ts: he blows it for the hands
+  doorCatches: 68, doorAsh: 69, doorFalls: 70, forks: 71, ringOpens: 72, shoved: 73, kingHorn: 74, kingCalls: 75,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -664,9 +675,10 @@ export const HELD = 0;
 /**
  * What the wizards wear (worn.ts). Per seat: how good a one it owns of each of WEARS (OWNS), the numbers + 1 of those it wears, what its rod is turned to, how often each of its
  * crown's jewels has been used up, and whether its player has said what they own; the jewels a cast now under way has spent (a bit each), the ticks it hasn't walked for, who healed
- * it last while it was down, + 1, and what the story's end brought it (PRIZE). For all: whose supper is on the fire by the ladle, + 1; and GOT slots.
+ * it last while it was down, + 1, what it carries to use once, whether the chalk is on it, what its bottle holds (JAR elements), whether that is open, and whether the last cast's runes were the
+ * bottle's; and what the story's end brought it (PRIZE). For all: whose supper is on the fire by the ladle, + 1; and GOT slots.
  */
-export interface Items { own: Uint8Array; worn: Uint8Array; rod: Uint8Array; spent: Uint8Array; told: Uint8Array; owing: Uint8Array; still: Int32Array; helper: Uint8Array; pot: Uint8Array; once: Uint8Array; prize: Uint8Array; got: Int32Array }
+export interface Items { own: Uint8Array; worn: Uint8Array; rod: Uint8Array; spent: Uint8Array; told: Uint8Array; owing: Uint8Array; still: Int32Array; helper: Uint8Array; pot: Uint8Array; once: Uint8Array; chalked: Uint8Array; jar: Uint8Array; open: Uint8Array; jarred: Uint8Array; prize: Uint8Array; got: Int32Array }
 /** What the party carries (pack.ts): how many of each of ITEMS. */
 export interface Pack { n: Uint16Array }
 /** The hour (day.ts): DP slots. */
@@ -1004,6 +1016,9 @@ export interface World {
   ox: Ox | null;
   /** The stag and its herd (stag.ts). */
   stag: Stag | null;
+  /** The warlord's wagon of ice (sledge.ts), and goblins with buckets (buckets.ts). */
+  sledge: Sledge | null;
+  buckets: Buckets | null;
   /** The deer beside the roads of the lamps' land (road-deer.ts). */
   deer: RoadDeer | null;
   /** The wolves on its open roads (wolves.ts). */
@@ -1014,6 +1029,9 @@ export interface World {
   carter: Carter | null;
   /** The fight for the yoke on his neck (furrow-yard.ts): only worlds with that fight. */
   yoke: Yoke | null;
+  /** Doors the dead carry (doors.ts), and the king's fight behind them (oath-king.ts): only worlds with them. */
+  doors: Doors | null;
+  oath: Oath | null;
   /** The haul road's wagons, and the bend above the quarry. */
   wagons: Wagons | null;
   bend: Bend | null;
@@ -1301,7 +1319,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, deer: null, wolves: null, watch: null, carter: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, sledge: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

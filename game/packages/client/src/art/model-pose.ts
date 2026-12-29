@@ -99,10 +99,16 @@ export interface LivePose {
   turn?: number;
   /** Looking this far (radians, + to its right) to a side of where it is going, whatever it does: the head goes most of it and the chest comes round after. */
   glance?: number;
+  /** The hips and legs turned this far (radians, + to its right) under a chest that keeps its way. */
+  sidle?: number;
   /** Bent forward at the back this far (radians), the head held up. */
   stoop?: number;
   /** The arms held out ahead over whatever the clip does with them: how much of the way the left and the right go (0..1), and how high they point (radians, 0 level, a quarter turn straight up); and how far out to the sides (0.6 where unset, a share of how far ahead). */
   reach?: readonly [left: number, right: number, up: number, wide?: number];
+  /** Where the palms are, whatever the clip does with the arms: ahead of the body's middle, over the ground and to its right (model units, by the way the body faces). As far towards it as the arm goes. */
+  hold?: { left?: readonly [number, number, number]; right?: readonly [number, number, number] };
+  /** A cloak with bones of its own swung out behind from the shoulders this far (radians), clear of the heels. */
+  cloak?: number;
   /** Sitting (0..1): the thighs swung up level ahead and the shins hanging, the feet a little apart. How low the body sits is its caller's. */
   seated?: number;
   /** Ears with bones of their own (tools/sprites-3d/ears.py): how far they hang, and how far they are swept back (radians). */
@@ -359,7 +365,7 @@ const LOWER = /^(Hips|(Left|Right)(UpLeg|Leg|Foot|ToeBase))\./;
 export interface Seat { on: { value: number }; main: { value: THREE.Vector3 }; trim: { value: THREE.Vector3 } }
 interface Soft { node: THREE.Object3D; axis: THREE.Object3D; k: number; rest: THREE.Quaternion; restPos: THREE.Vector3; firm: string[] }
 /** A held prop that falls when its holder dies: its carrier, the carrier's own local matrix, and its shape (carrier space). */
-interface Drop { node: THREE.Object3D; rest: THREE.Matrix4; box: THREE.Box3; slide: boolean;
+interface Drop { node: THREE.Object3D; rest: THREE.Matrix4; /** Where the clips last had it: the mixer writes only what has changed since, so a pose starts from there. */ at: THREE.Vector3; turned: THREE.Quaternion; box: THREE.Box3; slide: boolean;
   /** Where a guard shed in a fall lies (the body's frame), until it is lifted back (liftGuard). */ lay?: THREE.Matrix4 }
 /**
  * A prop by name: its carrier, and in the carrier's frame its far end along its main axis (a soft prop's: the weapon's
@@ -566,7 +572,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
       box.union(g.boundingBox!.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)));
     });
     if (box.isEmpty()) continue;
-    if (pr.drop || !/Hand$/.test(pr.bone)) drops.push({ node: n, rest: n.matrix.clone(), box, slide: !/Hand$/.test(pr.bone) });   // a guard lets go in the death as a weapon does
+    if (pr.drop || !/Hand$/.test(pr.bone)) drops.push({ node: n, rest: n.matrix.clone(), at: n.position.clone(), turned: n.quaternion.clone(), box, slide: !/Hand$/.test(pr.bone) });   // a guard lets go in the death as a weapon does
     // the far end along a soft prop's axis (its marker is a child of the carrier, along the axis)
     const sp = m.meta.soft?.find((x) => x.node === pr.node), ax = sp ? node(body, sp.axis) : undefined;
     let tip: THREE.Vector3 | null = null;
@@ -726,6 +732,35 @@ function reach(inst: Inst, left: number, right: number, up: number, wide = 0.6):
     }
   }
 }
+/** u from a wrist to the middle of its palm. */
+const PALM = 0.09;
+/** Puts the palms where LivePose.hold has them: the elbow bends down, and out from the other shoulder. */
+function hold(inst: Inst, by: NonNullable<LivePose['hold']>): void {
+  inst.body.updateWorldMatrix(true, true);
+  const at = (o: THREE.Object3D): THREE.Vector3 => o.getWorldPosition(new THREE.Vector3()), size = inst.body.getWorldScale(new THREE.Vector3()).y;
+  const shoulders = ['Left', 'Right'].map((s) => inst.root.getObjectByName(s + 'Arm'));
+  if (!shoulders[0] || !shoulders[1]) return;
+  const out = at(shoulders[0]).sub(at(shoulders[1])).setY(0).normalize();
+  for (const [side, to, way] of [['Left', by.left, 1], ['Right', by.right, -1]] as const) {
+    const joints = ['Arm', 'ForeArm', 'Hand'].map((n) => inst.root.getObjectByName(side + n));
+    if (!to || !joints[0] || !joints[1] || !joints[2]) continue;
+    const [arm, fore, hand] = joints as THREE.Object3D[], s = at(arm), a = s.distanceTo(at(fore)), b = at(fore).distanceTo(at(hand)) + PALM * size;
+    const goal = new THREE.Vector3(-to[2], to[1], to[0]).applyMatrix4(inst.body.matrixWorld), line = goal.clone().sub(s), d = Math.min(line.length(), (a + b) * 0.995);
+    line.normalize();
+    const bend = new THREE.Vector3(0, -1, 0).addScaledVector(out, way * 0.6); bend.addScaledVector(line, -bend.dot(line)).normalize();
+    const along = (a * a - b * b + d * d) / (2 * d || 1), off = Math.sqrt(Math.max(0, a * a - along * along)), elbow = s.clone().addScaledVector(line, along).addScaledVector(bend, off);
+    turnBone(arm, new THREE.Quaternion().setFromUnitVectors(at(fore).sub(s).normalize(), elbow.clone().sub(s).normalize()));
+    fore.updateWorldMatrix(true, true);
+    const e = at(fore);
+    turnBone(fore, new THREE.Quaternion().setFromUnitVectors(at(hand).sub(e).normalize(), s.clone().addScaledVector(line, d).sub(e).normalize()));
+  }
+}
+/** Swings the cloak's two sides out behind (LivePose.cloak). */
+function cloak(inst: Inst, by: number): void {
+  inst.body.updateWorldMatrix(true, true);
+  const side = new THREE.Vector3(1, 0, 0).transformDirection(inst.body.matrixWorld);
+  for (const n of ['LeftCloak1', 'RightCloak1']) { const bone = inst.root.getObjectByName(n); if (bone?.parent) turnBone(bone, new THREE.Quaternion().setFromAxisAngle(side, by)); }
+}
 /** Sits it down (LivePose.seated): each thigh forward, each shin back down. */
 function seat(inst: Inst, k: number): void {
   inst.body.updateWorldMatrix(true, true);
@@ -752,6 +787,16 @@ function ears(inst: Inst, hang: number, back: number): void {
   }
 }
 const STOOP = [['Spine02', 0.4], ['Spine01', 0.35], ['Spine', 0.25], ['Head', -0.85]] as const;
+/** Turns the hips about the vertical, and the spine on them back as far. */
+function sidle(inst: Inst, by: number): void {
+  const spine = inst.hips?.children.find((o) => /^Spine/.test(o.name));
+  if (!inst.hips?.parent || !spine) return;
+  inst.root.updateMatrixWorld(true);
+  turnBone(inst.hips, bq2.setFromAxisAngle(v1.set(0, 1, 0), -by).clone());
+  inst.hips.updateMatrixWorld(true);
+  turnBone(spine, bq2.setFromAxisAngle(v1.set(0, 1, 0), by).clone());
+}
+
 /** Turns the chest, neck and head about the vertical, each its share of `by`. */
 function glance(inst: Inst, by: number): void {
   for (const [name, share] of GLANCE) {
@@ -819,9 +864,12 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
     bq2.setFromAxisAngle(v1, (-p.turn * Math.PI) / 180);
     inst.hips.quaternion.premultiply(bq2); inst.hips.position.applyQuaternion(bq2);
   }
+  if (p.sidle) sidle(inst, p.sidle);
   if (p.glance) glance(inst, p.glance);
   if (p.stoop) stoop(inst, p.stoop);
   if (p.reach) reach(inst, ...p.reach);
+  if (p.hold) hold(inst, p.hold);
+  if (p.cloak) cloak(inst, p.cloak);
   if (p.seated) seat(inst, p.seated);
   if (p.ears) ears(inst, ...p.ears);
   const looping = !!p.loop || !!m.meta.clips[clipName]?.stride;   // walk and run wrap round: their time going back is no cut
@@ -845,7 +893,9 @@ function play(inst: Inst, on: readonly (readonly [string, number, number])[]): v
     a.setEffectiveWeight(c[1]);
     a.time = Math.min(Math.max(0, c[2]), a.getClip().duration - 1e-4);
   }
+  for (const d of inst.drops) { d.node.position.copy(d.at); d.node.quaternion.copy(d.turned); }
   inst.mixer.update(0);
+  for (const d of inst.drops) { d.at.copy(d.node.position); d.turned.copy(d.node.quaternion); }
 }
 
 /** The body's turn, its facing, the hips held over the feet, its flash and seat colours (after the clips are applied). */

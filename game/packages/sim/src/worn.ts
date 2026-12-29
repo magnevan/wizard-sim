@@ -38,10 +38,14 @@ export const OWNS = { none: 0, plain: 1, perfect: 2, lent: 4 } as const;
 export const trulyHas = (w: World, i: number, k: number): number => (w.items?.own[i * N + k] ?? 0) & 3;
 export const seatHas = (w: World, i: number, k: number): number => (w.items?.own[i * N + k] ?? 0) >> 2 || trulyHas(w, i, k);
 /** What a story's end brought a seat (w.items.prize): nothing yet; the item; a perfect one; or, for who had it already, coins, or something to use once (story-gift.ts). */
-export const PRIZE = { none: 0, plain: 1, perfect: 2, other: 3, flask: 4, salts: 5 } as const;
-/** The things to use once (pocket.ts), a bit each. In w.items.once, what is theirs, and over it (times `lent`) what the Tools panel lends them, which is used first. */
-export const POCKET = { flask: 1, salts: 2 } as const;
-export const carries = (w: World, i: number, k: number): boolean => { const v = w.items?.once[i] ?? 0; return ((v | (v >> 2)) & k) !== 0; };
+export const PRIZE = { none: 0, plain: 1, perfect: 2, other: 3, flask: 4, salts: 5, chalk: 6, bottle: 7 } as const;
+/** The things to use once (pocket.ts), by number. In w.items.once each is a bit (pocketBit): what is theirs in the low four, and over it (ONCE_LENT) what the Tools panel lends them, which is used first. */
+export const POCKET = { flask: 1, salts: 2, chalk: 3, bottle: 4 } as const;
+/** The runes a bottle holds: as many as a queue (QUEUE_MAX, which can't be read as this file loads). */
+export const JAR = 5;
+export const pocketBit = (k: number): number => (1 << k) >> 1;
+export const ONCE_ALL = 15, ONCE_LENT = 4;
+export const carries = (w: World, i: number, k: number): boolean => { const v = w.items?.once[i] ?? 0; return ((v | (v >> ONCE_LENT)) & pocketBit(k)) !== 0; };
 /** w.items.got slots: the story of this land has given its item; how many items have been given in all; and the number of the last one. */
 export const GOT = { given: 0, count: 1, item: 2 } as const;
 /** The crown's jewels, the last in a perfect one only, and what the rod can be turned to, likewise. */
@@ -51,7 +55,8 @@ export const ROD = [EL.water, EL.cold, EL.earth, EL.lightning] as const;
 /** `seats`: MAX_SEATS (world.ts imports this file, so it can't be read from there as this one loads). */
 export const newItems = (seats: number): Items => ({
   own: new Uint8Array(seats * N), worn: new Uint8Array(seats * WEAR_SLOTS), rod: new Uint8Array(seats), spent: new Uint8Array(seats * JEWELS.length), told: new Uint8Array(seats),
-  owing: new Uint8Array(seats), still: new Int32Array(seats), helper: new Uint8Array(seats), pot: new Uint8Array(1), once: new Uint8Array(seats), prize: new Uint8Array(seats), got: new Int32Array(3),
+  owing: new Uint8Array(seats), still: new Int32Array(seats), helper: new Uint8Array(seats), pot: new Uint8Array(1), once: new Uint8Array(seats), chalked: new Uint8Array(seats),
+  jar: new Uint8Array(seats * JAR), open: new Uint8Array(seats), jarred: new Uint8Array(seats), prize: new Uint8Array(seats), got: new Int32Array(3),
 });
 
 /** How good a one the party has of item `k`, whoever of them owns it: OWNS none, plain or perfect. */
@@ -115,18 +120,18 @@ export function lend(w: World, i: number, k: number, level: number): void {
   changing(w, i, () => { it.own[i * N + k] &= 3; if (!it.own[i * N + k]) for (let q = 0; q < WEAR_SLOTS; q++) if (it.worn[i * WEAR_SLOTS + q] === k + 1) it.worn[i * WEAR_SLOTS + q] = 0; });
 }
 
-/** The Tools panel: seat `i` carries these (POCKET bits) as well as its own, for this game. */
-export function lendPocket(w: World, i: number, bits: number): void { if (w.items) w.items.once[i] = (w.items.once[i] & 3) | ((bits & 3) << 2); }
+/** The Tools panel: seat `i` carries these (pocketBits) as well as its own, for this game. */
+export function lendPocket(w: World, i: number, bits: number): void { if (w.items) w.items.once[i] = (w.items.once[i] & ONCE_ALL) | ((bits & ONCE_ALL) << ONCE_LENT); if (w.items && !carries(w, i, POCKET.bottle)) emptied(w, i); }
 
-/** What a page keeps of its player's items, in one word of 32 bits: two bits an item, then what is worn (four bits a place), the rod, and what is carried to use once. */
+/** What a page keeps of its player's items. All but `once`, what is carried to use once, goes in one word of 32 bits: two bits an item, then what is worn (four bits a place) and the rod. */
 export interface Kept { readonly own: readonly number[]; readonly worn: readonly number[]; readonly rod: number; readonly once?: number }
-const WORN_AT = 20, ROD_AT = 28, ONCE_AT = 30;
-export const ownsWord = (k: Kept): number => WEARS.reduce((n, _, q) => n | ((k.own[q] ?? 0) & 3) << (q * 2), 0) | (((k.worn[0] ?? 0) & 15) << WORN_AT) | (((k.worn[1] ?? 0) & 15) << (WORN_AT + 4)) | ((k.rod & 3) << ROD_AT) | (((k.once ?? 0) & 3) << ONCE_AT);
+const WORN_AT = 20, ROD_AT = 28;
+export const ownsWord = (k: Kept): number => WEARS.reduce((n, _, q) => n | ((k.own[q] ?? 0) & 3) << (q * 2), 0) | (((k.worn[0] ?? 0) & 15) << WORN_AT) | (((k.worn[1] ?? 0) & 15) << (WORN_AT + 4)) | ((k.rod & 3) << ROD_AT);
 /** What seat `i` really owns and wears, for its page to keep: nothing the Tools panel lent. */
 export function keptOf(w: World, i: number): Kept {
   const it = w.items!;
   const real = (k: number): boolean => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && trulyHas(w, s, k)) return true; return false; };
-  return { own: WEARS.map((_, k) => trulyHas(w, i, k)), worn: Array.from(it.worn.subarray(i * WEAR_SLOTS, (i + 1) * WEAR_SLOTS), (v) => (v && real(v - 1) ? v : 0)), rod: it.rod[i], once: it.once[i] & 3 };
+  return { own: WEARS.map((_, k) => trulyHas(w, i, k)), worn: Array.from(it.worn.subarray(i * WEAR_SLOTS, (i + 1) * WEAR_SLOTS), (v) => (v && real(v - 1) ? v : 0)), rod: it.rod[i], once: it.once[i] & ONCE_ALL };
 }
 /**
  * Seat `i`'s player says what they own, once, as they come in: from then on that is theirs, in place of what whoever sat there before had. What the
@@ -139,10 +144,34 @@ export function tellOwns(w: World, i: number, word: number): void {
   changing(w, i, () => {
     for (let k = 0; k < N; k++) { const v = (word >>> (k * 2)) & 3, at = i * N + k; it.own[at] = (it.own[at] & ~3) | (v <= OWNS.perfect ? v : 0); }
     const [a, b] = [WORN_AT, WORN_AT + 4].map((s) => (word >>> s) & 15).map((v) => (v > 0 && v <= N && !forAll(v - 1) ? v : 0)), at = i * WEAR_SLOTS;
-    it.worn[at] = a; it.worn[at + 1] = b === a ? 0 : b; it.rod[i] = (word >>> ROD_AT) & 3; it.once[i] = (it.once[i] & ~3) | ((word >>> ONCE_AT) & 3);
+    it.worn[at] = a; it.worn[at + 1] = b === a ? 0 : b; it.rod[i] = (word >>> ROD_AT) & 3;
     relight(w, i);
   });
 }
+
+/** Seat `i`'s player says what they carry to use once (pocketBit), just before what they own (tellOwns). */
+export function tellCarries(w: World, i: number, bits: number): void { if (w.items) w.items.once[i] = (w.items.once[i] & ~ONCE_ALL) | (bits & ONCE_ALL); if (w.items && !carries(w, i, POCKET.bottle)) emptied(w, i); }
+
+/** The elements in seat `i`'s bottle (w.items.jar), in the order they went in: a queue's, Ice included. */
+export const jarOf = (w: World, i: number): number[] => (w.items ? Array.from(w.items.jar.subarray(i * JAR, (i + 1) * JAR)).filter((el) => el > 0) : []);
+export function setJar(w: World, i: number, els: readonly number[]): void { for (let k = 0; k < JAR; k++) w.items!.jar[i * JAR + k] = els[k] ?? 0; }
+/** Is seat `i`'s bottle open: is its queue what the bottle holds, and none of its own runes? */
+export const jarOpen = (w: World, i: number): boolean => !!w.items?.open[i];
+/** Nothing is in seat `i`'s bottle, nor of it in the queue. */
+function emptied(w: World, i: number): void { if (jarOpen(w, i)) w.seats.queueLen[i] = 0; setJar(w, i, []); w.items!.open[i] = 0; }
+/** Seat `i` casts what is in its queue: with its bottle open that is the bottle's, which is used up. Were the runes the bottle's? */
+export function jarSpent(w: World, i: number): boolean {
+  const it = w.items;
+  if (!it) return false;
+  it.jarred[i] = it.open[i];
+  if (!it.open[i]) return false;
+  it.open[i] = 0; setJar(w, i, []); usedUp(w, i, POCKET.bottle);
+  return true;
+}
+/** Were the runes of seat `i`'s last cast its bottle's? */
+export const fromJar = (w: World, i: number): boolean => !!w.items?.jarred[i];
+/** Thing `k` of seat `i` is gone: the one lent by the Tools panel first. */
+export function usedUp(w: World, i: number, k: number): void { const o = w.items!.once, bit = pocketBit(k), lent = bit << ONCE_LENT; o[i] &= ~(o[i] & lent ? lent : bit); }
 
 /** The crown's jewel of element `id` on seat `i`: lit, dim (used, with one use left), dark, or none there. */
 export function jewelOf(w: World, i: number, id: number): 'lit' | 'dim' | 'dark' | null {
@@ -155,9 +184,10 @@ export function jewelOf(w: World, i: number, id: number): 'lit' | 'dim' | 'dark'
 }
 /** Has seat `i` a jewel of element `id` that still gives its rune? */
 export const jewelled = (w: World, i: number, id: number): boolean => { const j = jewelOf(w, i, id); return j === 'lit' || j === 'dim'; };
-/** Runes of element `id` that seat `i`'s items add. */
+/** Runes of element `id` that seat `i`'s items add, or Bindings for Sigil. */
 export function itemRunes(w: World, i: number, id: number): number {
   if (!w.items) return 0;
+  if (id === EL.sigil) return w.items.chalked[i] ? WEAR.chalk : 0;
   return (id === EL.life && wears(w, i, 'stone') ? 1 : 0) + (id === EL.water && wears(w, i, 'finger') ? 1 : 0) + (jewelled(w, i, id) ? 1 : 0) + (wears(w, i, 'rod') && rodAt(w, i) === id ? 1 : 0);
 }
 /** How many times as fast seat `i`'s runes of element `id` come back for what it wears. */
@@ -179,6 +209,8 @@ export const settledConc = (w: World, i: number): number => { const s = by(w, i,
 
 /** Every jewel of seat `i`'s crown is lit again: it slept. */
 export function relight(w: World, i: number): void { if (w.items) { w.items.spent.fill(0, i * JEWELS.length, (i + 1) * JEWELS.length); w.items.owing[i] = 0; } }
+/** The chalk on seat `i` is rubbed off: it is morning. (It stays through a reload, and so also for who takes a seat somebody left.) */
+export function rubbedOff(w: World, i: number): void { if (w.items) w.items.chalked[i] = 0; }
 /** The cast under way has spent (or given back) the last rune of element `id`: its jewel is used once more when the cast is over. */
 export function dimming(w: World, i: number, id: number, on: boolean): void {
   const k = (JEWELS as readonly number[]).indexOf(id), o = w.items?.owing;
@@ -193,11 +225,11 @@ export function dimmed(w: World, i: number): void {
 }
 
 /** What of it goes along to the next land, a list for each seat; and that list for somebody new. */
-const EACH = N + WEAR_SLOTS + 1 + JEWELS.length + 2;
+const EACH = N + WEAR_SLOTS + 1 + JEWELS.length + 3 + JAR;
 export const itemsNone: readonly number[] = Array.from({ length: EACH }, () => 0);
 export function itemsCarry(w: World): number[] {
   const it = w.items, out: number[] = [];
-  if (it) for (let i = 0; i < MAX_SEATS; i++) out.push(...it.own.subarray(i * N, (i + 1) * N), ...it.worn.subarray(i * WEAR_SLOTS, (i + 1) * WEAR_SLOTS), it.rod[i], ...it.spent.subarray(i * JEWELS.length, (i + 1) * JEWELS.length), it.once[i], it.told[i]);
+  if (it) for (let i = 0; i < MAX_SEATS; i++) out.push(...it.own.subarray(i * N, (i + 1) * N), ...it.worn.subarray(i * WEAR_SLOTS, (i + 1) * WEAR_SLOTS), it.rod[i], ...it.spent.subarray(i * JEWELS.length, (i + 1) * JEWELS.length), it.once[i], it.chalked[i], it.told[i], ...it.jar.subarray(i * JAR, (i + 1) * JAR));
   return out;
 }
 /** Puts what itemsCarry gave into a new world. It can come from another player: anything that isn't such a list is left out. */
@@ -209,8 +241,10 @@ export function itemsBring(w: World, from: readonly number[]): void {
     it.own.set(l.slice(0, N).map((v) => (v > 0 && (v & 3) <= OWNS.perfect && v >> 2 <= OWNS.perfect ? v : 0)), i * N);
     it.worn.set(worn[0] === worn[1] ? [worn[0], 0] : worn, i * WEAR_SLOTS);
     it.rod[i] = l[N + WEAR_SLOTS] & 3;
-    it.spent.set(l.slice(N + WEAR_SLOTS + 1, EACH - 2).map((v) => Math.min(9, v)), i * JEWELS.length);
-    it.once[i] = l[EACH - 2] & 15;
-    it.told[i] = l[EACH - 1] & 255;
+    it.spent.set(l.slice(N + WEAR_SLOTS + 1, EACH - JAR - 3).map((v) => Math.min(9, v)), i * JEWELS.length);
+    it.once[i] = l[EACH - JAR - 3] & 255;
+    it.chalked[i] = l[EACH - JAR - 2] ? 1 : 0;
+    it.told[i] = l[EACH - JAR - 1] & 255;
+    setJar(w, i, l.slice(EACH - JAR).filter((v) => v > 0 && v <= EL.steam));
   }
 }

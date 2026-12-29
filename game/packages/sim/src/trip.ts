@@ -34,6 +34,7 @@ import { onScreen, wayIn } from './jobs';
 import { elementName, N_EL } from './elements';
 import { len } from './geom';
 import { byStones, inLamps, LAMPS, withLamps } from './lamps';
+import { walkDark } from './stag-walk';
 import { taken } from './hunt';
 import { workAdd } from './work';
 import type { Checkpoint, Mode, Post, Rest } from './mode';
@@ -889,17 +890,19 @@ function shadeWaits(w: World, i: number): Post | undefined {
   return [best.x + cosTurns(a) * r, best.y + sinTurns(a) * r];
 }
 
-/** The lamps' land (lamps.ts): everything of the town's night is gone, and every lamp is dark, or, once the story is over, burns for good. */
+/** The lamps' land (lamps.ts): everything of the town's night is gone, and every lamp is dark. */
 function dawn(w: World): void {
   const t = w.trip!;
   anew(w, TOWN, t.stops[slot(TOWN, SS.by)]); townHushed(w);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.ally && t.stop[i] === TOWN + 1) { w.bodies.kind[i] = KIND.none; t.stop[i] = 0; }
-  if (taleEnded(w)) { t.lamps.fill(1); t.stops[slot(TOWN, SS.phase)] = STOP_PHASE.won; }
+  if (taleEnded(w)) t.stops[slot(TOWN, SS.phase)] = STOP_PHASE.won;
 }
+/** Its lamps once the story is over: out until the animals have walked by (stag-walk.ts), and then alight for good. */
+function burns(w: World): void { for (let n = 0; n < MAX_LAMPS; n++) { const m = lampAt(w, n); if (m) w.trip!.lamps[n] = walkDark(w, m.x, m.y) ? 0 : 1; } }
 /** By day the lamps' town has only its people, and at night, until the story is over, its shades. True: nothing more of it this tick. */
 function townByDay(w: World): boolean {
   const t = w.trip!, p = t.stops[slot(TOWN, SS.phase)], m = midOf(w, TOWN)!;
-  if (taleEnded(w)) { if ((p !== STOP_PHASE.won || !t.lamps[0] || w.bodies.kind.some((q, i) => q === KIND.ally && t.stop[i] === TOWN + 1)) && wizardFallen(w, m) > MOVES.unseen) dawn(w); return p !== STOP_PHASE.fight; }
+  if (taleEnded(w)) { if ((p !== STOP_PHASE.won || w.bodies.kind.some((q, i) => q === KIND.ally && t.stop[i] === TOWN + 1)) && wizardFallen(w, m) > MOVES.unseen) dawn(w); burns(w); return p !== STOP_PHASE.fight; }
   if (!isDark(w)) { if (p !== STOP_PHASE.ahead) dawn(w); return true; }
   if (p === STOP_PHASE.fight && wizardFallen(w, m) > TRIP.lay * TRIP.leaves) { dawn(w); return true; } // (its shades hunt nobody who has gone on without them)
   // (those who stand there by day are the same who wait by the lamp at night: they have to be gone first)

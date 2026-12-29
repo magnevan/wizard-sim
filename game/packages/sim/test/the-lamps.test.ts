@@ -1,8 +1,8 @@
 /** The lamps' story (land-tales.ts `lamps`, lamps.ts, stag.ts): the town by day and by night, the shaman who wears the antlers, the stag that turns on nobody without them, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, shadowless, snapshot,
-  stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, type PlayerInput, type Room, type World,
+  ARCH, BTN, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, shadowless, snapshot,
+  stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
 } from '../src';
 import { startStag } from '../src/stag';
 import { stonesFight } from '../src/trip';
@@ -107,10 +107,31 @@ describe('the lamps', () => {
     gives(w); expect(stagPhase(w)).toBe(STAG_PHASE.over); expect(taleEnded(w)).toBe(true); expect(herdOut(w)).toBe(true);
     for (const id of TALES.lamps.over) if (markerOf(w.def, STOPS.find((s) => s.id === id)!.at)) expect(stopPhase(w, id), id).toBe(STOP_PHASE.won);
     hold(w, { x: m.x, y: m.y + 95 }, 1); expect(herdOut(w)).toBe(false);
-    const said = comes(w, t, 25).join('\n'); expect(said).toMatch(/Halvard: One night a year. I've had it put on a sign./); expect(count(w, ARCH.shade)).toBe(0); expect([0, 1, 2, 3, 4].every((n) => w.trip!.lamps[n] > 0)).toBe(true);
+    // the animals walk through the dark street, past whoever stands in it: nobody says a word, and shadows and lamps come back one after the other
+    const lit = (): number => [0, 1, 2, 3, 4].filter((n) => w.trip!.lamps[n]).length, none = (): number => { let n = 0; for (let i = 0; i < MAX_BODIES; i++) if (shadowless(w, i)) n++; return n; };
+    expect(comes(w, t, 0.5)).toEqual([]); expect([walking(w), herdOut(w), lit()]).toEqual([true, true, 0]); expect(none()).toBeGreaterThanOrEqual(4);
+    const from = deerNow(w, 0), hp = w.bodies.hp[0], all = none(); let least = Infinity, some = false, few = false; expect(Math.hypot(from.x - t.x, from.y - t.y)).toBeGreaterThan(35);
+    for (let q = 0; q < 33; q++) { expect(hold(w, t, 1)).toEqual([]); for (let n = 0; n < STAG.herd; n++) { const g = deerNow(w, n); least = Math.min(least, Math.hypot(g.x - t.x, g.y - t.y)); } some ||= lit() > 0 && lit() < 5; few ||= none() > 0 && none() < all; }
+    expect([some, few, none(), w.bodies.hp[0]]).toEqual([true, true, 0, hp]); expect(least).toBeGreaterThan(1.9); expect(least).toBeLessThan(3.5);
+    const said = hold(w, t, 25).join('\n'); expect(said).toMatch(/Halvard: One night a year. I've had it put on a sign.[^]*Signe: Take my can/); expect(w.items!.prize[0]).toBeGreaterThan(0); expect(count(w, ARCH.shade)).toBe(0); expect([0, 1, 2, 3, 4].every((n) => w.trip!.lamps[n] > 0)).toBe(true);
     for (let i = 0; i < MAX_BODIES; i++) expect(shadowless(w, i)).toBe(false);
+    hold(w, { x: t.x, y: t.y + 95 }, 1); expect(herdOut(w)).toBe(false); comes(w, t, 1); expect(walking(w)).toBe(false); expect(lit()).toBe(5);
     expect(hold(w, { x: inn.x, y: inn.y + 2 }, 25).join('\n')).toMatch(/hooks are for coats/);
     hold(w, { x: m.x, y: m.y + 5 }, 1); expect(herdOut(w)).toBe(false); expect(stagPhase(w)).toBe(STAG_PHASE.over);
+  });
+  it('has the animals gone by already for a party that comes to the town by day, and hurries nobody who leaves', () => {
+    const over = (): World => { const w = land(), m = mid(w, 'oldstones'); antlers(w); night(w); beats(w); gives(w); hold(w, { x: m.x, y: m.y + 95 }, 1); return w; };
+    const w = over(), t = mid(w, 'town'); w.trip!.far[0] = 0; w.day!.pos[0] = HOUR.clear;
+    expect(comes(w, t, 25).join('\n')).toMatch(/It walked right down the middle/); expect([walking(w), herdOut(w), w.trip!.lamps[0]]).toEqual([false, false, 1]);
+    const u = over(); comes(u, t, 3); expect(walking(u)).toBe(true); const s = snapshot(u), go = (): string => { hold(u, t, 5); return JSON.stringify([u.stag, u.trip, u.folk]); }, one = go(); restore(u, s); expect(go()).toBe(one);
+    hold(u, { x: t.x, y: t.y + 120 }, 0.2); expect([walking(u), herdOut(u), u.trip!.lamps[0]]).toEqual([false, false, 1]);
+  });
+  it('walks through the town for whoever comes there, also with a friend still at the old stones', () => {
+    const w = land(), m = mid(w, 'oldstones'), t = mid(w, 'town'), b = w.bodies; antlers(w); night(w); beats(w); gives(w);
+    w.seats.active[1] = 1; b.kind[1] = KIND.wizard; b.hp[1] = b.maxHp[1] = 100; let lit = -1, said = 0;
+    const both = (at: { x: number; y: number }, secs: number): void => { for (let q = 0; q < secs * 60; q++) { b.x[1] = m.x + 6; b.y[1] = m.y; b.hp[1] = 100; said += hold(w, at, 1 / 60).length; } };
+    both({ x: t.x, y: t.y + 45 }, 2.5); both(t, 1); lit = w.trip!.lamps.filter((v) => v > 0).length; expect([walking(w), lit, said]).toEqual([true, 0, 0]);
+    both(t, 55); expect([w.trip!.lamps[0], said > 0]).toEqual([1, true]);
   });
   it('gets dark on the way there', () => {
     const w = land(), hours: number[] = []; for (const far of [0, 0.3, 0.45, 0.6, 1]) { w.trip!.far[0] = far; hold(w, { x: w.bodies.x[0], y: w.bodies.y[0] }, 130); hours.push(w.day!.pos[0]); }

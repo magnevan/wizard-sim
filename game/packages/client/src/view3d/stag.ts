@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { AI, ARCH, DEER_DOES, antlered, herdOut, inLamps, isDark, markerOf, KIND, MAX_BODIES, STAG, STAG_PHASE, THING, deerNow, glowsNow, stagPhase, stagRound, stagShare, stagT, stonesNow, thingOf, windupOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, DEER_DOES, antlered, herdOut, inLamps, isDark, markerOf, KIND, MAX_BODIES, STAG, STAG_PHASE, THING, deerNow, glowsNow, stagPhase, stagRound, stagShare, stagT, stonesNow, thingOf, walking, windupOf, type World } from '@wizard-sim/sim';
 import antlersUrl from '../../../../content/assets/animals/antlers.glb?url';
 import brownUrl from '../../../../content/assets/animals/brown-stag.glb?url';
 import whiteUrl from '../../../../content/assets/animals/white-stag.glb?url';
@@ -22,10 +22,14 @@ import { TownLamps } from './town-lamps';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** m of ground under one round of a gait, at the model's own size (tools/kit/fit_wild.py's moves). */
-const STEP: Readonly<Record<string, Record<string, number>>> = { white: { walk: 2.36, run: 6.52, charge: 6.99 }, brown: { run: 4.332, charge: 4.562 }, wolf: { prowl: 1.166, run: 3.011 } };
+const STEP: Readonly<Record<string, Record<string, number>>> = { white: { walk: 2.36, run: 6.52, charge: 6.99 }, brown: { walk: 1.83, run: 4.332, charge: 4.562 }, wolf: { prowl: 1.166, run: 3.011 } };
 /** How large each is drawn against its own size in metres made u. */
 const SIZE: Readonly<Record<string, number>> = { white: 0.85, brown: 0.9, wolf: 1 };
 /** s one move takes to go into the next, and the smoke to come off the stag, back on, and off the herd at the end. */
+/** Their walk at its full swing is a parade: how much of it a slow one has, the rest of it standing, and so how much of its step. */
+const AMBLE = 0.62;
+/** How much larger or smaller one of the herd is than the next, at the most. */
+const VARIES = 0.07;
 const BLEND = 0.15, OFF = 0.3, ON = 1.1, CLEARS = 2.5;
 /** How silver the white one's smoke is: it is known by that among the others. */
 const SILVER = 0.45;
@@ -56,11 +60,12 @@ class Beast {
   readonly pelt: Pelt;
   private readonly mixer: THREE.AnimationMixer;
   private on: THREE.AnimationAction | null = null;
+  private still: THREE.AnimationAction | null = null;
   move = '';
   /** Of its own size, u a metre. */
   readonly scale: number;
-  constructor(private readonly m: Model, private readonly kind: string) {
-    this.root = SkeletonUtils.clone(m.scene); this.scale = m.scale * SIZE[kind]; this.root.scale.setScalar(this.scale);
+  constructor(private readonly m: Model, private readonly kind: string, size = 1) {
+    this.root = SkeletonUtils.clone(m.scene); this.scale = m.scale * SIZE[kind] * size; this.root.scale.setScalar(this.scale);
     this.root.traverse((o) => { o.raycast = () => {}; });
     this.mixer = new THREE.AnimationMixer(this.root);
     this.pelt = new Pelt(this.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh, m.pelt!, kind === 'white' ? SILVER : 0);
@@ -73,9 +78,12 @@ class Beast {
       if (secs) { next.setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = true; }
       else { next.setLoop(THREE.LoopRepeat, Infinity); if (this.on) next.time = Math.random() * next.getClip().duration; }
       if (this.on && this.on !== next) next.crossFadeFrom(this.on, over, false);
-      this.on = next.play(); this.move = move;
+      this.on = next.setEffectiveWeight(move === 'walk' ? AMBLE : 1).play(); this.move = move;
+      if (this.still && this.still !== next) this.still.stop();
+      this.still = null;
+      if (move === 'walk') { this.still = this.mixer.clipAction(this.m.clips.stand).reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1 - AMBLE).play(); this.still.time = next.time; }
     }
-    this.on!.timeScale = secs ? this.long(move) / secs : speed ? (speed * this.long(move)) / (STEP[this.kind][move] * this.scale) : 1;
+    this.on!.timeScale = secs ? this.long(move) / secs : speed ? (speed * this.long(move)) / (STEP[this.kind][move] * (move === 'walk' ? AMBLE : 1) * this.scale) : 1;
   }
   get done(): boolean { return !!this.on && this.on.loop === THREE.LoopOnce && this.on.time >= this.on.getClip().duration - 1e-3; }
   /** `side`: how far it has rolled over, 0 on its feet to 1 (or -1, to the other side). */
@@ -149,8 +157,9 @@ export class StagView {
     const mid = markerOf(w.def, 'stag');
     const far = eye && mid && inLamps(w) ? ground(mid.x, mid.y).clone().sub(eye).setY(0).length() : 0;
     if (far > FAR) {
-      if (this.stones.length || this.deer.length) { this.forget(); this.t = t; }
+      if (this.stones.length || (this.deer.length && !walking(w))) { this.forget(); this.t = t; }
       this.lamps.hide(); MOOD_U.mdGlows.value = 0;
+      if (walking(w) && this.models.has('white') && this.models.has('brown')) this.herd(w, alpha, dt, ground);
       this.hang(w, t, drawnAt, ground);
       return;
     }
@@ -177,7 +186,7 @@ export class StagView {
       const n = deerNow(w, k);
       let d = this.deer[k], made = false;
       if (!d) {
-        d = this.deer[k] = { b: new Beast(this.models.get(k ? 'brown' : 'white')!, k ? 'brown' : 'white'), x: n.x, y: n.y, vx: 0, vy: 0, does: -1, smoke: 1, share: 1, hurt: 0, side: 0, way: 1 };
+        d = this.deer[k] = { b: new Beast(this.models.get(k ? 'brown' : 'white')!, k ? 'brown' : 'white', k ? 1 + VARIES * (2 * hash(k * 7.3) - 1) : 1), x: n.x, y: n.y, vx: 0, vy: 0, does: -1, smoke: 1, share: 1, hurt: 0, side: 0, way: 1 };
         this.beasts.add(d.b.root); made = true;
       }
       if (ticks) {
@@ -199,8 +208,8 @@ export class StagView {
       else if (n.does === DEER_DOES.kneels) {
         const up = phase === STAG_PHASE.over ? stagT(w) / 60 - KNEELS : -1;
         if (up > 0) { b.play('stand', { over: GETS_UP }); } else b.play('bow', { secs: b.long('bow'), again: fresh });
-      } else if (speed > 1.2) b.play('run', { speed }); else b.play('stand');
-      const clear = k ? phase === STAG_PHASE.over : n.does === DEER_DOES.lies || n.does === DEER_DOES.kneels;
+      } else if (speed > (walking(w) ? 6 : 1.2)) b.play('run', { speed }); else if (speed > 0.4) b.play('walk', { speed }); else b.play('stand');
+      const clear = walking(w) || (k ? phase === STAG_PHASE.over : n.does === DEER_DOES.lies || n.does === DEER_DOES.kneels);
       // (its belly and legs to the camera, whichever way it ran)
       const over = n.does === DEER_DOES.lies && (n.t + alpha) / 60 > SIDE.after ? 1 : 0;
       if (over && (made || d.side === 0)) d.way = Math.cos(n.face * Math.PI * 2) < 0 ? 1 : -1;

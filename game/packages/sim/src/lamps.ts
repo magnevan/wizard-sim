@@ -14,6 +14,7 @@ import type { Mode } from './mode';
 import { NIGHT, NIGHT_PHASE, nightFire, nightPhase } from './night-camp';
 import { markerOf } from './room';
 import { STAG_PHASE, giveAntlers, stagGone, stagPhase, withStag } from './stag';
+import { tickWalk, walkShadowless, walking } from './stag-walk';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
@@ -27,10 +28,10 @@ const CAMP = STOPS.findIndex((s) => s.id === 'camp'), TOWN = STOPS.findIndex((s)
 
 /** Is this the lamps' land? */
 export const inLamps = (w: World): boolean => !!w.stag && !!w.trip && !!marker(w, 'tale-lamps');
-/** Is the herd at the old stones to be seen? After dark, and once it is over until everybody has turned their back on it. */
+/** Is the herd at the old stones to be seen? After dark, once it is over until everybody has turned their back on it, and as they walk through the town. */
 export const herdOut = (w: World): boolean => {
   const p = stagPhase(w);
-  return !!w.stag && (!inLamps(w) || (p === STAG_PHASE.over ? !stagGone(w) : p !== STAG_PHASE.quiet || (isDark(w) && !taleEnded(w))));
+  return !!w.stag && (!inLamps(w) || (p === STAG_PHASE.over ? !stagGone(w) || walking(w) : p !== STAG_PHASE.quiet || (isDark(w) && !taleEnded(w))));
 };
 /** Is somebody near enough to the old stones for what stands there to matter, within `d` u? */
 export function byStones(w: World, d: number = LAMPS.near): boolean {
@@ -44,11 +45,11 @@ function broughtBack(w: World): boolean {
   return !!t && !t.fixed && len(t.x - m.x, t.y - m.y) < LAMPS.sees;
 }
 
-/** Those from the town, whose shadows the stag took: they throw none until it has its antlers back. */
-const ROBBED: readonly string[] = ['calm-signe', 'calm-town', 'calm-inn'];
+/** Those from the town, whose shadows the stag took: they throw none until it has its antlers back and has walked past them. */
+const ROBBED: readonly string[] = ['calm-signe', 'calm-town', 'calm-inn', 'calm-lit'];
 export function shadowless(w: World, i: number): boolean {
   const b = w.bodies;
-  if (b.kind[i] !== KIND.ally || !inLamps(w) || taleEnded(w)) return false;
+  if (b.kind[i] !== KIND.ally || !inLamps(w) || (taleEnded(w) && !walkShadowless(w, b.x[i], b.y[i]))) return false;
   return b.arch[i] === ARCH.patient ? w.trip!.stop[i] === TOWN + 1 : b.arch[i] === ARCH.bystander && ROBBED.includes(crowdOf(w, i) ?? '');
 }
 /** The body of the shaman who wears the antlers, or -1. */
@@ -79,7 +80,7 @@ export function withLamps(m: Mode): Mode {
   return withCarry(withStag({
     ...m,
     state: (w, opts) => { m.state?.(w, opts); const f = here(w) && markerOf(w.def, 'fire'); if (f) moveThing(w, layThing(w, THING.antlers, f.x, f.y), f.x, f.y, true); },
-    director: (w) => { m.director(w); if (inLamps(w)) tickAntlers(w); },
+    director: (w) => { m.director(w); if (inLamps(w)) { tickAntlers(w); if (taleEnded(w)) tickWalk(w); } },
   }, { has: here, near: (w) => byStones(w), out: isDark, begins: (w) => !taleEnded(w) && broughtBack(w) }), (w, inputs) => atFire(w) | giveAntlers(w, inputs), here);
 }
 

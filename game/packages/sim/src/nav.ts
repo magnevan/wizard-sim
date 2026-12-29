@@ -309,6 +309,66 @@ export function wayTo(w: World, i: number, x: number, y: number): [number, numbe
   return [centreX(w, c), centreY(w, c)];
 }
 
+/** u from a spot that a way to it is looked for in, the nearest first: what lies further off costs nothing. why: code/2026-12-29-a-way-is-looked-for-nearby-first */
+const NEAR_WAYS = [45, 80, 130, 190, 260] as const;
+/** u of room round the two of them for the way to go round things. */
+const NEAR_ROOM = 30;
+const nearWays: { terrain: Terrain; dims: Dims; goal: number; r: number; x0: number; y0: number; n: number; steps: Int32Array }[] = [];
+/** Steps to `goal` from every cell of the square of `r` u about it, round the room's own rock and into water only where there is no dry way; like stepsTo it follows from the terrain and the spot alone. */
+function stepsIn(w: World, goal: number, r: number): (typeof nearWays)[number] {
+  const d = w.dims, seen = nearWays.find((q) => q.terrain === w.terrain && q.dims === d && q.goal === goal && q.r === r);
+  if (seen) return seen;
+  const cells = Math.ceil(r / CELL), gx = goal % d.gw, gy = (goal - gx) / d.gw, n = cells * 2 + 1, x0 = gx - cells, y0 = gy - cells, rock = terrainRock(w), steps = new Int32Array(n * n).fill(INF), todo = new Int32Array(n * n);
+  let end = 1;
+  const first = cells * n + cells, shore: number[] = [], of = (c: number): number => { const x = c % n; return ((c - x) / n + y0) * d.gw + x + x0; };
+  steps[first] = 0; todo[0] = first;
+  for (let at = 0; at < end || shore.length; at++) {
+    if (at === end) { for (const c of shore.splice(0)) if (steps[c] === INF) { steps[c] = end; todo[end++] = c; } if (at === end) break; }
+    const c = todo[at], cx = c % n, cy = (c - cx) / n, here = rock[of(c)];
+    for (let q = 0; q < 4; q++) {
+      const nx = cx + NBX[q], ny = cy + NBY[q], k = ny * n + nx;
+      if (nx < 0 || ny < 0 || nx >= n || ny >= n || nx + x0 < 0 || ny + y0 < 0 || nx + x0 >= d.gw || ny + y0 >= d.gh || steps[k] < INF) continue;
+      const is = rock[of(k)];
+      if (is === ROCK) continue;
+      if (is >= WET && here < WET) { shore.push(k); continue; }
+      steps[k] = steps[c] + 1; todo[end++] = k;
+    }
+  }
+  workAdd('ways', end);
+  const made = { terrain: w.terrain, dims: d, goal, r, x0, y0, n, steps };
+  if (nearWays.length >= WAYS_KEPT) nearWays.shift();
+  nearWays.push(made);
+  return made;
+}
+/** The smallest of those squares about (x, y) with a way from (ax, ay) in it, and the cell of it that is; undefined with none. */
+function nearSteps(w: World, ax: number, ay: number, x: number, y: number): [(typeof nearWays)[number], number] | undefined {
+  const goal = gridY(w, y) * w.dims.gw + gridX(w, x), far = Math.max(Math.abs(ax - x), Math.abs(ay - y)) + NEAR_ROOM;
+  for (const r of NEAR_WAYS) {
+    if (far > r) continue;
+    const s = stepsIn(w, goal, r), c = (gridY(w, ay) - s.y0) * s.n + gridX(w, ax) - s.x0;
+    // (somebody close to a wall stands on a cell marked as the wall's)
+    if (s.steps[c] < INF || NBX.some((dx, q) => s.steps[c + NBY[q] * s.n + dx] < INF)) return [s, c];
+  }
+  return undefined;
+}
+/** Is there a way on foot from a to b round the room's own rock that keeps near them (some tens of u)? */
+export const footNear = (w: World, ax: number, ay: number, bx: number, by: number): boolean => !!nearSteps(w, ax, ay, bx, by);
+/** wayTo for a spot some tens of u off, which looks no further than it must: over the whole room only with no way nearby. */
+export function wayNear(w: World, i: number, x: number, y: number): [number, number] {
+  const b = w.bodies;
+  if (clearWay(w, b.x[i], b.y[i], x, y)) return [x, y];
+  const found = nearSteps(w, b.x[i], b.y[i], x, y);
+  if (!found) return wayTo(w, i, x, y);
+  const [s, from] = found;
+  let c = from;
+  for (let k = 0; k < 3; k++) {
+    let best = c;
+    for (let q = 0; q < 8; q++) { const nx = (c % s.n) + NBX[q], ny = Math.floor(c / s.n) + NBY[q], at = ny * s.n + nx; if (nx >= 0 && ny >= 0 && nx < s.n && ny < s.n && s.steps[at] < s.steps[best]) best = at; }
+    c = best;
+  }
+  return [centreX(w, (Math.floor(c / s.n) + s.y0) * w.dims.gw + (c % s.n) + s.x0), centreY(w, (Math.floor(c / s.n) + s.y0) * w.dims.gw + (c % s.n) + s.x0)];
+}
+
 /** Is there a way on foot from a to b, however long, round the room's rock, the walls that stop a wizard now, and the lines `shut` [x1, y1, x2, y2]? It may look over the whole room: not for every tick. */
 export function onFoot(w: World, ax: number, ay: number, bx: number, by: number, shut: readonly (readonly [number, number, number, number])[] = []): boolean {
   const d = w.dims, nb = terrainRock(w).slice(), wl = w.walls;

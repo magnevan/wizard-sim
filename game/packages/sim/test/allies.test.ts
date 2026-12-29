@@ -25,6 +25,15 @@ describe('allies', () => {
     expect(spawnAlly(w, ARCH.swarmer, 4, 0)).toBe(-1);
   });
 
+  it('goblins go for the sergeant too, who never fights, but not for the ox, whom nothing hurts', () => {
+    for (const [arch, wanted] of [[ARCH.sergeant, true], [ARCH.ox, false]] as const) {
+      const w = arena(-17, 0), b = w.bodies;
+      const s = spawnAlly(w, arch, 6, 0), g = spawnEnemy(w, ARCH.swarmer, 0, 0);
+      for (let n = 0; n < 30; n++) run(w, 1);
+      expect([arch, b.target[g] === s]).toEqual([arch, wanted]);
+    }
+  });
+
   it('a goblin goes for the soldier when he is nearer than any wizard, and he fights it off', () => {
     const w = arena(-20, 0);
     const s = spawnAlly(w, ARCH.soldier, 0, 0), g = spawnEnemy(w, ARCH.swarmer, 3, 0);

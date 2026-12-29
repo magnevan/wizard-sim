@@ -21,7 +21,7 @@ await MeshoptSimplifier.ready;
 const FLY = { 'firepot-pot': ['pot', 'goblin-firepot'], 'cart-bolt': ['bolt', 'goblin-boltcart'], 'rider-arrow': ['arrow', 'goblin-carrier'] };
 const TRIS = 7000, COLOUR = 1024, REST = 512;
 const FALLS = { death: 'fall', rise: 'rise' };
-/** file: the finished model's name. tall: standing height, model units (a goblin 1.98, the wizard in his hat 2.53). moves: the game's name, then the file's. attack: when the wind-up starts, the blow lands and the recovery ends, in seconds. */
+/** file: the finished model's name. tall: standing height, model units (a goblin 1.98, the wizard in his hat 2.53). moves: the game's name, then the file's. own: his skin is painted as it should be, and he has no fall (FALLS). runs: the move he runs with, where the file has none. attack: when the wind-up starts, the blow lands and the recovery ends, in seconds. */
 const WHO = {
   'goblin-wheeler': { file: 'wheeler', tall: 1.95, moves: { idle: 'look around', attack0: 'shove with the wheel' }, attack: [0, 0.65, 1.5] },
   'goblin-beekeeper': { file: 'beekeeper', tall: 1.95, moves: { idle: 'look around', stir: 'stir up the bees' } },
@@ -30,6 +30,9 @@ const WHO = {
   'goblin-drummer': { file: 'drummer', tall: 1.9, moves: { idle: 'look around', drum: 'drum', drummarch: 'drum on the march' } },
   'goblin-boltcart': { file: 'boltcart', tall: 1.9, moves: { idle: 'aim', aim: 'aim', aimleft: 'aim left', aimright: 'aim right', reload: 'reload', reloadleft: 'reload left', reloadright: 'reload right', attack0: 'shoot', shootleft: 'shoot left', shootright: 'shoot right', heaveleft: 'heave left', heaveright: 'heave right' }, attack: [0, 0.1, 0.8] },
   'goblin-shaman': { file: 'shaman', tall: 2.07, moves: { idle: 'look around', attack0: 'cast' }, attack: [0, 1.25, 2.6] },
+  // (his own skin and no fall of a goblin's: he is never killed, and lies kicking beside his chair. He sits in tools' armchair.glb, so whatever draws the two makes both as much larger, client view3d/chair.ts)
+  'goblin-chief': { file: 'chief', tall: 3.45, own: true, moves: { idle: 'stand', attack0: 'slam', ...Object.fromEntries(['sit', 'sit-throw', 'sit-order', 'tip', 'kick', 'picked-up', 'get-up', 'sulk-down', 'sulk'].map((m) => [m, m])) }, attack: [0, 0.7, 1.5] },
+  morten: { file: 'morten', tall: 2.4, own: true, moves: { idle: 'stand', ...Object.fromEntries(['welcome', 'talk', 'whisper', 'shrug', 'carry'].map((m) => [m, m])) }, runs: 'walk' },
   'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.55, 1.3] },
 };
 
@@ -122,13 +125,13 @@ async function make(folder, slug) {
   for (let i = 0; i < doc.images.length; i++) {
     const side = colour.has(i) ? COLOUR : REST;
     const { data, info } = await sharp(image(i)).resize(side, side, { fit: 'inside', withoutEnlargement: true }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    if (i === skin) tintSkin(data);
+    if (i === skin && !who.own) tintSkin(data);
     const jpg = await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } }).jpeg({ quality: 88, chromaSubsampling: '4:4:4' }).toBuffer();
     images.push({ bufferView: pack.view(jpg), mimeType: 'image/jpeg' });
   }
 
   const clips = {}, times = new Map(), rest = doc.animations.find((x) => x.name === who.moves.idle);
-  const names = { walk: 'walk', run: 'run', ...who.moves, ...FALLS };
+  const names = { walk: 'walk', run: who.runs ?? 'run', ...who.moves, ...(who.own ? {} : FALLS) };
   const animations = Object.entries(names).map(([name, from]) => {
     const a = doc.animations.find((x) => x.name === from);
     if (!a) throw new Error(`${slug}: no move called "${from}" in ${doc.animations.map((x) => x.name)}`);

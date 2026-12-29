@@ -8,6 +8,7 @@ import { len } from './geom';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { HIT_KIND, addKnock, setHitKind } from './hit';
 import { friendShare } from './friendly';
+import { hamLands } from './chair';
 import { burstPot } from './jobs';
 import { walledOff } from './indoors';
 import { disruptOf, magicOf, fieldAt, wallAt, wallDamage } from './walls';
@@ -67,6 +68,7 @@ export function tickMissiles(w: World): void {
       if (--m.life[j] <= 0 || out) { m.alive[j] = 0; disc(w, p, m.owner[j], m.x[j], m.y[j], r, m.scale[j], -1); burstEvent(w, m.owner[j], m.x[j], m.y[j], r, m.look[j]); }
       continue;
     }
+    if (m.type[j] === MISSILE.ham) { if (--m.life[j] <= 0 || out) { m.alive[j] = 0; hamLands(w, m.owner[j], m.x[j], m.y[j], m.scale[j]); } continue; }
     if (m.type[j] === MISSILE.pot) { // over everything, to where it lands
       if (--m.life[j] <= 0 || out) { m.alive[j] = 0; burstPot(w, m.owner[j], m.x[j], m.y[j], ARCHETYPES[ARCH.firepot].lob!.radius, m.scale[j]); }
       continue;

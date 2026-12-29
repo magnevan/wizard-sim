@@ -3838,6 +3838,552 @@
      "sustained": 6.3
     }
    ]
+  },
+  {
+   "archetype": "The chief",
+   "hp": 520,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 28.6,
+     "sustained": 28.6
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 13.2,
+     "sustained": 15.3
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 37,
+     "sustained": 37
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 15.8,
+     "sustained": 19.5
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 13.1,
+     "sustained": 15.2
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 36.2,
+     "sustained": 36.2
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 16.6,
+     "sustained": 19.1
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 94.9,
+     "sustained": 94.9
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 43.5,
+     "sustained": 50.3
+    },
+    {
+     "spell": "Water spray",
+     "burst": 168.7,
+     "sustained": 168.7
+    },
+    {
+     "spell": "Rock",
+     "burst": 22.4,
+     "sustained": 27.1
+    },
+    {
+     "spell": "Rock",
+     "burst": 10.4,
+     "sustained": 24.8
+    },
+    {
+     "spell": "Fireball",
+     "burst": 8.7,
+     "sustained": 20.6
+    },
+    {
+     "spell": "Rock",
+     "burst": 6.8,
+     "sustained": 23.9
+    },
+    {
+     "spell": "Water spray",
+     "burst": 15.4,
+     "sustained": 17.9
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 11.9,
+     "sustained": 28.4
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 15.2,
+     "sustained": 36.1
+    }
+   ]
+  },
+  {
+   "archetype": "Rootwalker",
+   "hp": 115,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 6.3,
+     "sustained": 6.3
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 2.9,
+     "sustained": 3.4
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 8.2,
+     "sustained": 8.2
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 3.5,
+     "sustained": 4.3
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 2.9,
+     "sustained": 3.4
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 8,
+     "sustained": 8
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 3.7,
+     "sustained": 4.2
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 21,
+     "sustained": 21
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 9.6,
+     "sustained": 11.1
+    },
+    {
+     "spell": "Water spray",
+     "burst": 37.3,
+     "sustained": 37.3
+    },
+    {
+     "spell": "Rock",
+     "burst": 5,
+     "sustained": 6
+    },
+    {
+     "spell": "Rock",
+     "burst": 2.3,
+     "sustained": 5.5
+    },
+    {
+     "spell": "Fireball",
+     "burst": 1.9,
+     "sustained": 4.6
+    },
+    {
+     "spell": "Rock",
+     "burst": 1.5,
+     "sustained": 5.3
+    },
+    {
+     "spell": "Water spray",
+     "burst": 3.4,
+     "sustained": 3.9
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 2.6,
+     "sustained": 6.3
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 3.4,
+     "sustained": 8
+    }
+   ]
+  },
+  {
+   "archetype": "Seed pod",
+   "hp": 5,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 0.3,
+     "sustained": 0.3
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 0.1,
+     "sustained": 0.1
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 0.4,
+     "sustained": 0.4
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 0.2,
+     "sustained": 0.2
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 0.1,
+     "sustained": 0.1
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 0.3,
+     "sustained": 0.3
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 0.2,
+     "sustained": 0.2
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 0.9,
+     "sustained": 0.9
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 0.4,
+     "sustained": 0.5
+    },
+    {
+     "spell": "Water spray",
+     "burst": 1.6,
+     "sustained": 1.6
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.2,
+     "sustained": 0.3
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.1,
+     "sustained": 0.2
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.1,
+     "sustained": 0.2
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.1,
+     "sustained": 0.2
+    },
+    {
+     "spell": "Water spray",
+     "burst": 0.1,
+     "sustained": 0.2
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 0.1,
+     "sustained": 0.3
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 0.1,
+     "sustained": 0.3
+    }
+   ]
+  },
+  {
+   "archetype": "Small rootwalker",
+   "hp": 30,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 1.7,
+     "sustained": 1.7
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 0.8,
+     "sustained": 0.9
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 2.1,
+     "sustained": 2.1
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 0.9,
+     "sustained": 1.1
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 0.8,
+     "sustained": 0.9
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 2.1,
+     "sustained": 2.1
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 1,
+     "sustained": 1.1
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 5.5,
+     "sustained": 5.5
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 2.5,
+     "sustained": 2.9
+    },
+    {
+     "spell": "Water spray",
+     "burst": 9.7,
+     "sustained": 9.7
+    },
+    {
+     "spell": "Rock",
+     "burst": 1.3,
+     "sustained": 1.6
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.6,
+     "sustained": 1.4
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.5,
+     "sustained": 1.2
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.4,
+     "sustained": 1.4
+    },
+    {
+     "spell": "Water spray",
+     "burst": 0.9,
+     "sustained": 1
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 0.7,
+     "sustained": 1.6
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 0.9,
+     "sustained": 2.1
+    }
+   ]
+  },
+  {
+   "archetype": "Hedge boar",
+   "hp": 155,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 8.5,
+     "sustained": 8.5
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 3.9,
+     "sustained": 4.6
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 11,
+     "sustained": 11
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 4.7,
+     "sustained": 5.8
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 3.9,
+     "sustained": 4.5
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 10.8,
+     "sustained": 10.8
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 4.9,
+     "sustained": 5.7
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 28.3,
+     "sustained": 28.3
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 13,
+     "sustained": 15
+    },
+    {
+     "spell": "Water spray",
+     "burst": 50.3,
+     "sustained": 50.3
+    },
+    {
+     "spell": "Rock",
+     "burst": 6.7,
+     "sustained": 8.1
+    },
+    {
+     "spell": "Rock",
+     "burst": 3.1,
+     "sustained": 7.4
+    },
+    {
+     "spell": "Fireball",
+     "burst": 2.6,
+     "sustained": 6.2
+    },
+    {
+     "spell": "Rock",
+     "burst": 2,
+     "sustained": 7.1
+    },
+    {
+     "spell": "Water spray",
+     "burst": 4.6,
+     "sustained": 5.3
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 3.6,
+     "sustained": 8.5
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 4.5,
+     "sustained": 10.8
+    }
+   ]
+  },
+  {
+   "archetype": "Great hedge boar",
+   "hp": 290,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 16,
+     "sustained": 16
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 7.4,
+     "sustained": 8.5
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 20.7,
+     "sustained": 20.7
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 8.8,
+     "sustained": 10.9
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 7.3,
+     "sustained": 8.5
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 20.2,
+     "sustained": 20.2
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 9.2,
+     "sustained": 10.7
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 52.9,
+     "sustained": 52.9
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 24.3,
+     "sustained": 28
+    },
+    {
+     "spell": "Water spray",
+     "burst": 94.1,
+     "sustained": 94.1
+    },
+    {
+     "spell": "Rock",
+     "burst": 12.5,
+     "sustained": 15.1
+    },
+    {
+     "spell": "Rock",
+     "burst": 5.8,
+     "sustained": 13.8
+    },
+    {
+     "spell": "Fireball",
+     "burst": 4.8,
+     "sustained": 11.5
+    },
+    {
+     "spell": "Rock",
+     "burst": 3.8,
+     "sustained": 13.3
+    },
+    {
+     "spell": "Water spray",
+     "burst": 8.6,
+     "sustained": 10
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 6.7,
+     "sustained": 15.8
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 8.5,
+     "sustained": 20.1
+    }
+   ]
   }
  ],
  "threat": [
@@ -4144,6 +4690,54 @@
    "dps": 0,
    "secondsToKillWizard": null,
    "speed": 0
+  },
+  {
+   "archetype": "The chief",
+   "damage": 30,
+   "cycle": 2.4,
+   "dps": 12.5,
+   "secondsToKillWizard": 8,
+   "speed": 2.7
+  },
+  {
+   "archetype": "Rootwalker",
+   "damage": 19,
+   "cycle": 3,
+   "dps": 6.3,
+   "secondsToKillWizard": 15.8,
+   "speed": 1.9
+  },
+  {
+   "archetype": "Seed pod",
+   "damage": 0,
+   "cycle": 2,
+   "dps": 0,
+   "secondsToKillWizard": null,
+   "speed": 0
+  },
+  {
+   "archetype": "Small rootwalker",
+   "damage": 6,
+   "cycle": 1.7,
+   "dps": 3.5,
+   "secondsToKillWizard": 28.3,
+   "speed": 3.1
+  },
+  {
+   "archetype": "Hedge boar",
+   "damage": 10,
+   "cycle": 1.5,
+   "dps": 6.7,
+   "secondsToKillWizard": 15,
+   "speed": 3.6
+  },
+  {
+   "archetype": "Great hedge boar",
+   "damage": 20,
+   "cycle": 2.1,
+   "dps": 9.5,
+   "secondsToKillWizard": 10.5,
+   "speed": 3
   }
  ],
  "waves": [
@@ -4152,18 +4746,18 @@
    "cleared": 5.5,
    "clearedMin": 3,
    "clearedMax": 7,
-   "downs": 7,
-   "wipes": 2.8,
-   "kills": 41,
-   "damageTaken": 1876,
+   "downs": 6.8,
+   "wipes": 2.5,
+   "kills": 42.3,
+   "damageTaken": 1847.3,
    "clearSeconds": [
     10.4,
     18.9,
     7.7,
     22.3,
     16.6,
-    26.9,
-    15.2
+    36.7,
+    15.5
    ]
   },
   {
@@ -4224,8 +4818,8 @@
    "clearedMax": 5,
    "downs": 9,
    "wipes": 3.8,
-   "kills": 35.3,
-   "damageTaken": 2136.3,
+   "kills": 35.5,
+   "damageTaken": 2121.5,
    "clearSeconds": [
     14.7,
     17.6,

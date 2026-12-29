@@ -111,3 +111,24 @@ The five in bold are the ones to play, with a few goblins more or less. A quicke
 - How the packs feel, which no bench can say.
 - Two or more wizards: the bench has one. A screen is easier to go round for two.
 - The indoor rooms: a screen in a doorway is likely much stronger than on open ground.
+
+## Added 2026-12-29: rootwalkers and hedge boars
+
+The [rootwalker](../decisions/design/2026-12-29-rootwalkers-lean-to-life.md) and the [hedge boar](../decisions/design/2026-12-29-a-boar-that-draws-a-line.md), twelve fights each, beside packs whose strength is known. Healths one wizard loses, mean and spread: one who only attacks, one who also wards and heals, and one who only runs in circles for 25 s.
+
+| Pack | Attacks | Wards and heals | Runs | s to win |
+|---|---|---|---|---|
+| **big boar, 3 boars** | 1.55 ± 0.5 | 0.66 (falls in 2 of 12) | 1.78 | 36 |
+| 4 archers, 4 goblins | 1.35 ± 0.4 | 0.46 | 1.66 | 18 |
+| **big boar, 2 boars** | 0.87 ± 0.4 | 0.23 | 1.53 | 30 |
+| a road's camp | 0.78 ± 0.5 | 0.30 | 1.84 | 29 |
+| **3 boars** | 0.78 ± 0.4 | 0.31 (falls in 2 of 12) | 1.72 | 23 |
+| **4 rootwalkers with pods** | 0.54 ± 0.3 | 0.13 | 0.47 | 30 |
+| 2 bruisers, priest, 4 cultists | 0.50 ± 0.3 | 0.30 | 1.10 | 18 |
+| 4 rootwalkers without pods | 0.40 ± 0.1 | 0.01 | | 16 |
+
+- **The pods nearly double the fight's length,** and add a third to what it costs. (The row without pods is from the same evening, before the walkers' bodies were made a little wider.)
+- **Boars answer running,** as the packs above lacked: whoever only runs loses more than whoever fights them, in all three packs.
+- **The big boar's pack is a hard fight, not a middling one.** It was 2.15 ± 1.6 before the big one's health and blow were cut; cutting them further changed nothing, since most of the harm comes from the three small ones charging in turn. For one wizard, give the big boar two others, not three.
+
+**What a player does that the bench's wizard doesn't.** Fells the walkers side by side and sweeps the pods with one wide spell. Steps off a boar's line in the second it shows, or stands in front of a rock or a friend's wall so that it stuns itself. Soaks the ground, or burns a way out, before the thorns shut them in. Chooses who casts Life. The first two should make both fights easier than the table, small ground harder.

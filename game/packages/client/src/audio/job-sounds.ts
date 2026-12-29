@@ -1,11 +1,11 @@
 /**
  * What the goblins with a job sound like beyond their blows (enemy-voices.ts has those): the war drum struck and broken, the
- * great crossbow winched back, the rider's bow, and the bees round you. Pure, like the set pieces: it reads the sim's state
+ * great crossbow winched back, the rider's bow, the chief's chair coming down, and the bees round you. Pure, like the set pieces: it reads the sim's state
  * against the last shown step. why: design/2026-12-26-the-road-has-sounds
  */
-import { AI, ARCH, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, T, type World } from '@wizard-sim/sim';
+import { AI, ARCH, CHAIR_PHASE, chairNow, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, T, type World } from '@wizard-sim/sim';
 import { sinceBeat } from '../view3d/war-beat';
-import { composeBees, composeDrumBeat, composeReload, composeStrike } from './recipes';
+import { composeBees, composeDrumBeat, composeDrumBreak, composeReload, composeStrike } from './recipes';
 import type { Beat, Hum } from './set-pieces';
 import type { Listener, Rand } from './variation';
 
@@ -20,6 +20,9 @@ export class JobSounds {
   private wound: Int32Array | null = null;
   private swarms: number[] = [];
   private flew = new Uint8Array(MAX_MISSILES);
+  /** The phase the chief's chair was in, and s since he had thrown. */
+  private chair = 0;
+  private threw = 0;
 
   constructor(private rand: Rand) {}
 
@@ -37,6 +40,11 @@ export class JobSounds {
       if (s >= T(WINCHES) && wound[i] < T(WINCHES) && wound[i] > 0) out.push({ x: b.x[i], y: b.y[i], group: 'attack', make: () => composeReload(r) });
       wound[i] = s;
     }
+    // the chief: his chair comes down with a crack, and he grunts as he throws
+    const c = chairNow(w), chair = c?.phase ?? 0;
+    if (c && chair === CHAIR_PHASE.down && this.chair !== chair && !first) out.push({ x: c.x, y: c.y, make: () => composeDrumBreak(r) });
+    if (c && c.threw < this.threw && !first) out.push({ x: c.x, y: c.y, group: 'attack', make: () => composeStrike('brute', r) });
+    this.chair = chair; this.threw = c?.threw ?? 0;
     for (let j = 0; j < MAX_MISSILES; j++) {
       const flies = m.alive[j] && m.type[j] === MISSILE.arrow ? 1 : 0, o = m.owner[j];
       if (flies && !this.flew[j] && !first && o >= MAX_SEATS && b.arch[o] === ARCH.carrier) out.push({ x: m.x[j], y: m.y[j], group: 'attack', make: () => composeStrike('caster', r) });

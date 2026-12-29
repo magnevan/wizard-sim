@@ -101,6 +101,12 @@ const SHOTS = [
   // the goblins with a job, each at his work (--only jobs-wardrum,jobs-called,jobs-wheel,jobs-pots,jobs-land,jobs-drum,jobs-bolt,jobs-band,jobs-fist,jobs-rider,jobs-stir,jobs-bees; sim jobs.ts)
   ...[['wardrum', 'horn', 520], ['called', 'horn', 632], ['wheel', 'wheel', 240], ['pots', 'pots', 58], ['land', 'pots', 100], ['drum', 'drum', 110], ['bolt', 'bolt', 72], ['band', 'band', 100], ['fist', 'rider', 112], ['rider', 'rider', 118], ['stir', 'bees', 95], ['bees', 'bees', 240]]
     .map(([name, at, ticks]) => ({ name: `jobs-${name}`, q: `shot=foes&at=${at}&shotTicks=${ticks}&cam=${at === 'horn' ? 32 : 22}&mood=golden&local=0` })),
+  // rootwalkers and hedge boars (--only furrow-roots-170 and so on; sim roots.ts, boars.ts)
+  ...[['roots', 60], ['roots', 170], ['roots', 260], ['boars', 60], ['boars', 100], ['boars', 170], ['wallow', 110], ['wallow', 200]].map(([at, ticks]) => ({ name: `furrow-${at}-${ticks}`, q: `shot=foes&at=${at}&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
+  // the same, felled: what they leave behind; and somebody casting Life beside the walkers (--only furrow-fall-100,furrow-life-150)
+  ...[['roots', 62], ['roots', 100], ['roots', 390], ['roots', 520], ['boars', 60], ['boars', 100]].map(([at, ticks]) => ({ name: `furrow-fall-${at}-${ticks}`, q: `shot=foes-fall&at=${at}&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
+  ...[145, 165, 190].map((ticks) => ({ name: `furrow-wall-${ticks}`, q: `shot=foes-wall&at=boars&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
+  ...[70, 95, 150].map((ticks) => ({ name: `furrow-life-${ticks}`, q: `shot=foes-life&at=roots&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
   // whole packs a moment after they come (--only packs-line,packs-round and so on; sim foes.ts)
   ...['line', 'camp', 'mender', 'chase', 'pincer', 'ahead', 'round', 'bunch', 'apart', 'swarm'].map((at) => ({ name: `packs-${at}`, q: `shot=foes&at=${at}&shotTicks=45&cam=30&mood=golden&local=0` })),
   { name: 'foes-dead', q: 'shot=foes&at=dead&shotTicks=170&cam=20&mood=golden&local=0' },
@@ -243,6 +249,8 @@ const SHOTS = [
   { name: 'merchant-12', q: 'shot=merchant&cam=12&local=0' },
   // the barrow in plain blocks (--only barrow-chamber,barrow-gallery,barrow-tomb,barrow-hall; sim barrow.ts)
   { name: 'barrow-chamber', q: 'shot=barrow' }, { name: 'barrow-gallery', q: 'shot=barrow-gallery&at=gallery&shotTicks=40' }, { name: 'barrow-tomb', q: 'shot=barrow-tomb&at=gallery&shotTicks=30' }, { name: 'barrow-hall', q: 'shot=barrow-hall&at=hall&shotTicks=60' },
+  // the ox who follows a bell (--only furrow-start,furrow-bend,furrow-gate,furrow-yard,furrow-behind,furrow-beside; -close zoomed in; sim ox.ts)
+  ...['start', 'bend', 'gate', 'yard'].flatMap((m) => [{ name: `furrow-${m}`, q: `shot=furrow-${m}&local=0` }, { name: `furrow-${m}-close`, q: `shot=furrow-${m}&cam=16&local=0` }]), { name: 'furrow-behind', q: 'shot=furrow-yard&local=1' }, { name: 'furrow-beside', q: 'shot=furrow-beside&local=2' },   // as the one who walks behind him sees it, and one he would hide
   // the toll gate in three lengths (--only lengths-short,lengths-standard,lengths-long; -on begun, by s)
   ...['short', 'standard', 'long'].flatMap((m) => [{ name: `lengths-${m}`, q: `shot=lengths&at=${m}` }, ...[1, 4].map((t) => ({ name: `lengths-${m}-on-${t}`, q: `shot=lengths-on&at=${m}&shotTicks=${t * 60}` }))]),
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },

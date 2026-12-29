@@ -245,6 +245,27 @@ describe('enemies', () => {
     expect(w.bodies.heldBy[0]).toBe(-1);
   });
 
+  it.each([['shield'], ['shield', 'fire']] as Element[][])('a Blink out of a grabber\'s claws (%s) stays out: he lets go, and does not drag you back', (...runes) => {
+    const { w, d, e } = pit(ARCH.grabber, 4), b = w.bodies;
+    for (let t = 0; t < 200 && b.heldBy[0] < 0; t++) d.tick();
+    expect(b.heldBy[0]).toBe(e);
+    const at = [b.x[0] - 5, b.y[0]];
+    d.aimAt(at[0], at[1]).queue(...runes).cast(BTN.force, 2, 0);
+    expect(b.heldBy[0]).toBe(-1);
+    for (let t = 0; t < 30; t++) d.tick();
+    expect(b.holding[e]).toBe(-1);
+    expect(b.ai[e]).toBe(AI.cooldown);
+    expect(Math.hypot(b.x[0] - at[0], b.y[0] - at[1])).toBeLessThan(0.5);
+  });
+
+  it('a grabber who lost you does not free you from the one who has you now', () => {
+    const { w, d, e } = pit(ARCH.grabber, 4), b = w.bodies;
+    b.ai[e] = AI.grab; b.holding[e] = 0; b.grabHp[e] = b.hp[e]; b.heldBy[0] = e + 1;
+    d.tick();
+    expect(b.holding[e]).toBe(-1);
+    expect(b.heldBy[0]).toBe(e + 1);
+  });
+
   it('a grabber dragging you to the north or south edge throws you straight at it, not off to the side', () => {
     const { w, d, e } = pit(ARCH.grabber, 0, 5); // nearer the south edge (y = 8) than the east one
     const b = w.bodies, g = ARCHETYPES[ARCH.grabber].grab!;

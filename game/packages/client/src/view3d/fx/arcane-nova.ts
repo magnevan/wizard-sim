@@ -917,7 +917,7 @@ export class ArcaneNovas {
       // stays so in the air, also when a rune comes back mid-hold and the charge has more to fill: the gauge shows that.
       let c = this.pressed.get(i);
       if (!c || ticks < c.full || c.start > tick - ticks) this.pressed.set(i, c = { start: tick - ticks, full });
-      const aim = Math.hypot(w.seats.aimX[i], w.seats.aimY[i]), onMe = aim <= SHAPES.selfAim, face = Math.atan2(w.seats.aimY[i], w.seats.aimX[i]);
+      const aim = Math.hypot(w.seats.aimX[i], w.seats.aimY[i]), onMe = aim <= SHAPES.selfBurst, face = Math.atan2(w.seats.aimY[i], w.seats.aimX[i]);
       const r = onMe ? ringRadius(w, i, compile(heldQueue(w, i, 'area'), 'area')) : imbueReach(sp, imbueStretch(aim));
       this.charging.push({ who: i, ...c, gauge: ticks >= c.full ? ticks / full : undefined, x: w.bodies.x[i], y: w.bodies.y[i], r, face, ring: onMe });
     }

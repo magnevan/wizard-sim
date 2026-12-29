@@ -682,6 +682,7 @@ function dash(w: World, i: number): void {
 function grab(w: World, i: number): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], g = a.grab!, t = b.holding[i];
   if (t < 0 || b.kind[t] !== KIND.wizard || b.downed[t]) { release(w, i); return; }
+  if (b.heldBy[t] !== i) { release(w, i, 'Broke free!'); return; } // slipped its claws (a Blink), and another grabber may have them by now
   // Broken free by damage, or shoved out of its claws (a big knock on the victim).
   if (b.hp[i] <= b.grabHp[i] - g.breakDamage || len(b.kx[t], b.ky[t]) > 6) { release(w, i, 'Broke free!'); return; }
   // Drag toward the nearest edge.
@@ -703,7 +704,7 @@ function grab(w: World, i: number): void {
 function release(w: World, i: number, why?: string): void {
   const b = w.bodies, t = b.holding[i];
   if (t >= 0) {
-    b.heldBy[t] = -1;
+    if (b.heldBy[t] === i) b.heldBy[t] = -1;
     if (why) w.events.push({ tick: w.clock[0], kind: 'hit', who: t, x: b.x[t], y: b.y[t], amount: 0, text: why });
   }
   b.holding[i] = -1;

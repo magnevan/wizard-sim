@@ -154,7 +154,7 @@ it('aims a Strike at the body, though a turret let go just before is still windi
 });
 
 describe('on yourself', () => {
-  const near = (r: ReturnType<typeof rig>): boolean => Math.hypot(...(r.aim().slice(0, 2) as [number, number])) <= SHAPES.selfAim;
+  const near = (r: ReturnType<typeof rig>): boolean => Math.hypot(...(r.aim().slice(0, 2) as [number, number])) <= SHAPES.selfBurst;
 
   it('is a burst with the cursor anywhere on your figure, whoever it is on, and the floor beside it', () => {
     const r = rig();

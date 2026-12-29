@@ -127,6 +127,9 @@ const SHOTS: Record<string, Shot> = {
   // the practice ground (54 x 40 u; its dummies stand at 18,21 / 27,19 / 36,21): two wizards in the middle of the yard
   // two wards on one wizard, their own Fire ward and a friend's Cold ward (sim wards.ts)
   'two-wards': { room: 'practice', wiz: [[25.5, 24], [28.5, 24]], gob: [], face: 0.75, casts: [{ spell: 'shield+fire/self', at: [25.5, 24] }, { spell: 'shield+cold/self', at: [25.5, 24], lag: 60 }], ticks: 170 },
+  // your own stone armour and Fire ward together (sim wards.ts); a Fire burst held with the cursor 1.6 u off your feet (SHAPES.selfBurst)
+  'ward-and-stone': { room: 'practice', wiz: [[25.5, 24]], gob: [], face: 0.75, casts: [{ spell: 'shield+earth+earth/self;shield+fire/self;x/wait', at: [25.5, 24] }], ticks: 230 },
+  'burst-near': { room: 'practice', wiz: [[25.5, 24]], gob: [[27.6, 24.3], [23.6, 23], [25, 26.2], [26.8, 21.9]], face: 0, casts: [{ spell: 'fire/burstheld', at: [27.1, 24] }], ticks: 100, hold: true },
   // a wizard opened by a friend, the link between them, with a third's Fire aura on the same wizard (sim auras.ts)
   'friend-opened': { room: 'practice', wiz: [[25.5, 24], [32, 27], [21, 28]], gob: [], face: 0.75, casts: [{ spell: 'sigil+life/self', at: [25.5, 24] }, { spell: 'sigil+arcane/self', at: [25.5, 24], lag: 20 }, { spell: 'sigil+fire/self', at: [25.5, 24], lag: 40 }], ticks: 190 },
   practice: { room: 'practice', wiz: [[23, 23.5], [31, 23.5]], gob: [], face: 0.75 },

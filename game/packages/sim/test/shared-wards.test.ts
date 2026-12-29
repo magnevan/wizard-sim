@@ -39,8 +39,8 @@ describe('wards from several casters', () => {
     expect(wardsOn(w, 1).map((k) => w.seats.wardBy[k])).toEqual([1, 0]);
     ward(w, 0, 1, 'cold');
     expect(wardsOn(w, 1).length).toBe(2);
-    expect(w.seats.wardEls[wardFrom(w, 1, 0) * N_EL + EL.cold - 1]).toBe(1);
-    expect(w.seats.wardEls[wardFrom(w, 1, 1) * N_EL + EL.fire - 1]).toBe(1);
+    expect(w.seats.wardEls[wardFrom(w, 1, 0, WARD.ward) * N_EL + EL.cold - 1]).toBe(1);
+    expect(w.seats.wardEls[wardFrom(w, 1, 1, WARD.ward) * N_EL + EL.fire - 1]).toBe(1);
   });
 
   it('two plain Shields stop what one does and split the cost', () => {
@@ -117,6 +117,45 @@ describe('wards from several casters', () => {
     expect(b.hp).toBeGreaterThan(0);
     expect(a.hp).toBeCloseTo(b.hp * (1 - STRUCT.wardSoftens));
     expect(a.paid[0]).toBeCloseTo(CASTING.wardGeneral * b.hp * STRUCT.wardSoftens);
+  });
+
+  it('your stone armour and your ward stand together, whichever comes first, and a new one replaces only its like', () => {
+    for (const order of [[['earth'], ['fire']], [['fire'], ['earth']]] as Element[][][]) {
+      const w = world(), kinds = (): number[] => wardsOn(w, 1).map((k) => w.seats.ward[k]).sort();
+      for (const e of order) ward(w, 1, 1, ...e);
+      expect(kinds()).toEqual([WARD.ward, WARD.stone]);
+      expect(heldBindings(w, 1)).toBe(1);
+      ward(w, 1, 1, 'cold'); ward(w, 1, 1, 'earth', 'earth');
+      expect(kinds()).toEqual([WARD.ward, WARD.stone]);
+      expect(w.seats.wardEls[wardFrom(w, 1, 1, WARD.ward) * N_EL + EL.cold - 1]).toBe(1);
+      expect(w.seats.wardEls[wardFrom(w, 1, 1, WARD.stone) * N_EL + EL.earth - 1]).toBe(2);
+      expect(heldBindings(w, 1)).toBe(1);
+    }
+  });
+
+  it('out of Concentration, your ward goes and your stone stays', () => {
+    const w = world();
+    ward(w, 1, 1, 'earth', 'life'); ward(w, 1, 1);
+    w.seats.conc[1] = 0;
+    act(w, 3, 3, {}, 2);
+    expect(wardsOn(w, 1).map((k) => w.seats.ward[k])).toEqual([WARD.stone]);
+    expect(w.seats.wardEls[1 * N_EL + EL.life - 1]).toBe(0);
+  });
+
+  it('a double tap of Shield takes back both, from you or from a friend', () => {
+    for (const on of [1, 2]) {
+      const w = world();
+      ward(w, 1, on, 'earth'); ward(w, 1, on); ward(w, 0, on);
+      expect(wardsOn(w, on).length).toBe(3);
+      for (let n = 0; n < 2; n++) { act(w, 1, on, { press0: EL.shield }); act(w, 1, on, {}); }
+      expect(wardsOn(w, on).map((k) => w.seats.wardBy[k])).toEqual([0]);
+    }
+  });
+
+  it('there is room for both kinds from all four, and nobody loses theirs', () => {
+    const w = world();
+    for (const by of [0, 1, 2, 3]) { ward(w, by, 1, 'earth'); ward(w, by, 1); }
+    expect(wardsOn(w, 1).length).toBe(8);
   });
 
   it("each caster's stone armour holds their own Binding", () => {

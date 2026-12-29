@@ -559,8 +559,8 @@ const module = { exports: {} };
         const life = coats.includes('life') ? ` It raises ${ally ? 'their' : 'your'} max health while it holds, by half for each Life. The new health starts empty, and any healing fills it. Each Life costs the caster Concentration as long as it holds. Going down ends it, and so does running out of Concentration, but the stone stays.` : '';
         out.title = (coats.length ? `Stone armour coated in ${list(coats.map(lo))}` : 'Stone armour') + (ally ? ' (tossed)' : '');
         out.text = bites.length
-          ? `Stone armour around ${w}, coated in ${list(coats.map(lo))}. It stops every kind of hit except Arcane, and anyone who hits ${w} in melee gets the coating.${life} The other elements coat it instead of adding resistances of their own. It breaks as it takes damage, and it holds a Binding.`
-          : `Stone armour around ${w} that stops every kind of hit except Arcane, and breaks as it takes damage.${life} It holds a Binding.${life ? '' : ' Add elements to coat it.'}`;
+          ? `Stone armour around ${w}, coated in ${list(coats.map(lo))}. It stops every kind of hit except Arcane, and anyone who hits ${w} in melee gets the coating.${life} The other elements coat it instead of adding resistances of their own. It breaks as it takes damage, and it holds a Binding. It stands beside any other ward.`
+          : `Stone armour around ${w} that stops every kind of hit except Arcane, and breaks as it takes damage.${life} It holds a Binding, and stands beside any other ward.${life ? '' : ' Add elements to coat it.'}`;
         out.payload = rest.map((e) => e === 'earth'
           ? { el: e, n: count(queue, e), trait: 'Stone', text: 'Stops every kind of hit except Arcane.' }
           : e === 'life' ? { el: e, n: count(queue, e), trait: 'Vigour', text: `Raises ${ally ? 'their' : 'your'} max health by half for each Life. It starts empty until healed.` }

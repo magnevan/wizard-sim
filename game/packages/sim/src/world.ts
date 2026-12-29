@@ -249,8 +249,8 @@ export const GUARD = { none: 0, bulwark: 1, mirror: 2, buckler: 2, ember: 3, rim
 export const GUARD_NAME: readonly string[] = ['none', 'bulwark', 'mirror', 'ember', 'rime', 'spark', 'tide', 'prism', 'leaf', 'spike'];
 
 export const WARD = { none: 0, ward: 1, stone: 2 } as const;
-/** Wards a wizard can wear: one from each caster. */
-export const WARD_SLOTS = 4;
+/** Wards a wizard can wear: a glass one and stone armour from each caster. */
+export const WARD_SLOTS = 2 * MAX_SEATS;
 /** Auras a wizard can wear at once: one for every Binding there can be (auras.ts). */
 export const AURA_SLOTS = MAX_SEATS * MAX_BIND;
 

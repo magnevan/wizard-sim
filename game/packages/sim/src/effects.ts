@@ -372,6 +372,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       }
       w.events.push({ tick: w.clock[0], kind: 'blink', who: src, x, y, x2: nx, y2: ny });
       b.x[src] = nx; b.y[src] = ny;
+      b.heldBy[src] = -1; // out of a grabber's claws, however short the way (enemies.ts grab)
       if (w.ice) w.ice.wetT[src] = 0; // out of the water, unless you land in it
       // Shield + elements: the parting gift, the elements' own Area spell on the spot you left, for whoever chased you there.
       // Cast after you've gone, so it never catches you. Life lands with you instead: a rescue blink,

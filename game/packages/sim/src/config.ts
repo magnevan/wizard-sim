@@ -456,12 +456,13 @@ export const SHAPES = {
   forkRange: 4, forkTargets: 3, forkJump: 0.6,
   /**
    * The ring is the burst aimed at yourself: a Weapon cast released with the
-   * cursor within selfAim (u) of you is the element's ring, and a Place there lands on you (Shield's ring, Sigil's orbitals
-   * and motes). Further out the cone stretches: from stretchFrom to stretchTo (u of aim) its reach grows to farReach times
+   * cursor within selfBurst (u) of you is the element's ring, and a Place within selfAim lands on you (Shield's ring, Sigil's orbitals
+   * and motes). why: design/2026-12-29-a-wider-zone-for-the-ring
+   * Further out the cone stretches: from stretchFrom to stretchTo (u of aim) its reach grows to farReach times
    * and its half-angle shrinks to farHalf times, smoothly. Power per target stays. farReach 3.2 (was 2) lets a far-aimed burst reach about
    * 8 u, past the self-ring's 4.2 u nova reach; a close one is unchanged. No burst that harms reaches past reachMax, however many its runes. why: code/2026-12-21-self-ring-and-burst-reach
    */
-  selfAim: 1, imbueStretchFrom: 2.5, imbueStretchTo: 9, imbueFarReach: 3.2, imbueFarHalf: 0.3, imbueReachMax: 8,
+  selfAim: 1, selfBurst: 2, imbueStretchFrom: 2.5, imbueStretchTo: 9, imbueFarReach: 3.2, imbueFarHalf: 0.3, imbueReachMax: 8,
   push: 6, // u/s added per water rune (Push)
   burstRadius: 1.4,
   /** A beam carrying Arcane bursts (burstRadius) round its target; carrying Lightning, it jumps on to the nearest other body within arcJump. Once every beamModEvery s, at beamModPower of a one-shot hit. */

@@ -3,10 +3,11 @@
  * ground or on its hook, and the log fences whole and broken. All of it is read from the world, so a rollback and a late joiner see the same.
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, THING, isOx, logFences, markerOf, oxNow, thingOf, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, THING, bellHungAt, isFurrowLand, isOx, logFences, markerOf, oxNow, thingOf, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import type { Camera3D } from './camera3d';
-import { FernsView } from './furrow-ferns';
+import { FernsView, smooth } from './furrow-ferns';
+import { OldFurrow } from './old-furrow';
 import { hash } from './fx/math';
 import { OxModel } from './ox-model';
 
@@ -17,6 +18,8 @@ const BELT = 1.0, HOOK = 2.5, BEHIND = 0.62;
 const THICK = 2.1, CHEST = 1.4, HIS_BACK = 3.9;
 /** s a broken fence takes to fall. */
 const FALLS = 0.5;
+/** s that all the ferns of a land take to go brown and sink once the bell hangs. */
+const SINK = 14;
 
 interface Fence { rails: THREE.Mesh[]; posts: THREE.Mesh[] }
 
@@ -24,6 +27,8 @@ export class FurrowView {
   private readonly group = tag(new THREE.Group(), 'props');
   private readonly ox = new OxModel();
   private readonly ferns = new FernsView();
+  /** The furrow from before the party came, on a land that has one. */
+  private old: OldFurrow | null = null;
   private readonly bell = new THREE.Group();
   private readonly hook = new THREE.Group();
   private readonly fences: Fence[] = [];
@@ -64,7 +69,9 @@ export class FurrowView {
     if (bell && bell.by < 0) keep.push([bell.x, bell.y, 0.4]);
     // (and nothing grows through him)
     for (const [x, y] of back) keep.push([x, y, 1.2]);
-    this.ferns.sync(w, alpha, dt, [camera.target.x - at[0].x + back[0][0], camera.target.z - at[0].z + back[0][1]], keep, ground);
+    const mid = [camera.target.x - at[0].x + back[0][0], camera.target.z - at[0].z + back[0][1]] as const, hung = bellHungAt(w), sunk = hung < 0 ? 0 : smooth(0, SINK, t - hung / 60);
+    this.ferns.sync(w, alpha, dt, mid, keep, ground, sunk);
+    if (isFurrowLand(w)) { if (this.old?.def !== w.def) { this.old?.dispose(); this.old = new OldFurrow(w, this.group, ground); } this.old.sync(w, dt, mid, keep, sunk); } else if (this.old) { this.old.dispose(); this.old = null; }
     this.fence(w, t, ground);
     const h = markerOf(w.def, 'hook-0');
     this.hook.visible = !!h;

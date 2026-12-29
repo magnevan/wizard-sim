@@ -1,5 +1,5 @@
-/** What the room of the ox and his bell asks of a seat (sim furrow.ts): take the bell, that it can be put down, hang it up. */
-import { FURROW_PHASE, OX_DOES, THING, byHook, carriedBy, furrowPhase, furrowT, inReach, oxNow, type World } from '@wizard-sim/sim';
+/** What the ox's bell asks of a seat, in its room (sim furrow.ts) and on its land (furrow-land.ts): take the bell, that it can be put down, hang it up. */
+import { FURROW_PHASE, OX_DOES, THING, bellTakenAt, byFarmHook, byHook, carriedBy, furrowPhase, furrowT, inReach, isFurrowLand, oxNow, type World } from '@wizard-sim/sim';
 import type { YardPrompt } from './yard-text';
 
 const X = [{ key: 'x' }] as const;
@@ -13,5 +13,13 @@ export function furrowPrompt(w: World, i: number): YardPrompt | undefined {
   if (furrowPhase(w) === FURROW_PHASE.home) return HOME;
   if (byHook(w, i)) return HANG;
   if (carriedBy(w, i)?.kind === THING.bell) return oxNow(w)?.does === OX_DOES.bellows ? FAR : furrowPhase(w) === FURROW_PHASE.leads && furrowT(w) < TOLD ? DOWN : undefined;
+  return inReach(w, i)?.kind === THING.bell ? TAKE : undefined;
+}
+
+/** On the land of the long furrow: the same bell, and nothing said once it hangs. */
+export function furrowLandPrompt(w: World, i: number): YardPrompt | undefined {
+  if (i < 0 || !w.furrow || !w.seats.active[i] || !isFurrowLand(w)) return undefined;
+  if (byFarmHook(w, i)) return HANG;
+  if (carriedBy(w, i)?.kind === THING.bell) return oxNow(w)?.does === OX_DOES.bellows ? FAR : w.clock[0] - bellTakenAt(w) < TOLD ? DOWN : undefined;
   return inReach(w, i)?.kind === THING.bell ? TAKE : undefined;
 }

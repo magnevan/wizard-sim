@@ -13,7 +13,7 @@ import { startLab, takeOpt } from './lab-page.mjs';
 const args = process.argv.slice(2);
 const gpu = args.includes('--gpu');
 if (gpu) args.splice(args.indexOf('--gpu'), 1);
-const only = takeOpt(args, 'only', '');
+const only = takeOpt(args, 'only', ''), land = takeOpt(args, 'land', ''), near = takeOpt(args, 'near', '');
 const out = resolve(args.shift() ?? 'shots/port-3d/view');
 mkdirSync(out, { recursive: true });
 
@@ -245,6 +245,8 @@ const SHOTS = [
   { name: 'barrow-chamber', q: 'shot=barrow' }, { name: 'barrow-gallery', q: 'shot=barrow-gallery&at=gallery&shotTicks=40' }, { name: 'barrow-tomb', q: 'shot=barrow-tomb&at=gallery&shotTicks=30' }, { name: 'barrow-hall', q: 'shot=barrow-hall&at=hall&shotTicks=60' },
   // the ox who follows a bell (--only furrow-start,furrow-bend,furrow-gate,furrow-yard,furrow-behind,furrow-beside; -close zoomed in; sim ox.ts)
   ...['start', 'bend', 'gate', 'yard'].flatMap((m) => [{ name: `furrow-${m}`, q: `shot=furrow-${m}&local=0` }, { name: `furrow-${m}-close`, q: `shot=furrow-${m}&cam=16&local=0` }]), { name: 'furrow-behind', q: 'shot=furrow-yard&local=1' }, { name: 'furrow-beside', q: 'shot=furrow-beside&local=2' },   // as the one who walks behind him sees it, and one he would hide
+  // a dealt land of the long furrow (--land <id> --only long-furrow-start,long-furrow-knee,...; sim furrow-land.ts)
+  ...(land ? ['start', 'knee', 'tall', 'camp', 'loading', 'runner', 'road', 'farm', 'after'].map((m) => ({ name: `long-furrow-${m}`, q: `shot=long-furrow-${m}&land=${land}&local=0${near ? `&kitnear=${near}` : ''}` })) : []),
   // the toll gate in three lengths (--only lengths-short,lengths-standard,lengths-long; -on begun, by s)
   ...['short', 'standard', 'long'].flatMap((m) => [{ name: `lengths-${m}`, q: `shot=lengths&at=${m}` }, ...[1, 4].map((t) => ({ name: `lengths-${m}-on-${t}`, q: `shot=lengths-on&at=${m}&shotTicks=${t * 60}` }))]),
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },

@@ -15,7 +15,7 @@ import { icePrompt } from './ice-text';
 import { courtPrompt } from './court-text';
 import { harborPrompt } from './harbor-text';
 import { quarryPrompt } from './quarry-text';
-import { furrowPrompt } from './furrow-text';
+import { furrowLandPrompt, furrowPrompt } from './furrow-text';
 import { askPrompt, nightPrompt } from './night-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
@@ -38,7 +38,7 @@ const TRADE: YardPrompt = { head: 'See the wares', keys: [{ key: 'x' }] };
 /** Beside a merchant (sim merchant.ts). */
 const tradePrompt = (w: World, i: number): YardPrompt | undefined => (byMerchant(w, i) ? TRADE : undefined);
 /** On the roads through the wilds: a camp somebody asks for, then the merchant, then the camp itself. */
-const roadPrompt = (w: World, i: number): YardPrompt | undefined => askPrompt(w, i) ?? tradePrompt(w, i) ?? nightPrompt(w, i);
+const roadPrompt = (w: World, i: number): YardPrompt | undefined => askPrompt(w, i) ?? furrowLandPrompt(w, i) ?? tradePrompt(w, i) ?? nightPrompt(w, i);
 
 /** Between two of the three fights at the toll gate (sim lengths.ts): what comes, and how the last one went. */
 export function lengthsPrompt(w: World, i: number): YardPrompt | undefined {

@@ -68,8 +68,8 @@ test('a ward of Life alone wears no glass skin, any other does', () => {
   fx.afterStep(w);
   expect(fx['log'].get(0)!.at(-1)!.count).toBe(1);
   // your own of Life going and coming beside it breaks nothing
-  s.ward[0] = WARD.none; w.clock[0]++; fx.afterStep(w);
-  put(0, EL.shield, EL.life); w.clock[0]++; fx.afterStep(w);
+  put(0, EL.shield); s.ward[MAX_SEATS] = WARD.none; w.clock[0]++; fx.afterStep(w); // (the later ones move up: sim wards.ts endWard)
+  put(MAX_SEATS, EL.shield, EL.life); w.clock[0]++; fx.afterStep(w);
   expect(fx['log'].get(0)!.length).toBe(1);
   expect(fx['ends']).toEqual([]);
   fx.dispose();

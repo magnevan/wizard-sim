@@ -43,7 +43,7 @@ import { clearWay, ROUTE as WAY, route, wayTo } from './nav';
 import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, nightStartled, NIGHT_VISITOR, ownDay, pressNight, tickNight } from './night-camp';
 import { leftLand, onwardBring, tickOnward } from './onward';
 import { taleEnded, taleOf, type FolkLine } from './folk';
-import { yokeOn } from './furrow-yard';
+import { yokeHolds } from './furrow-yard';
 import { bellLine, bellPost, bellTaken, bellTarget, furrowMid, furrowSpot, furrowStop, givesUp, onLoad, podsAt, wellArm, withFurrow } from './furrow-land';
 import { ORDER, joinGroup, setOrder } from './director';
 import type { Packs } from './land-tales';
@@ -1068,7 +1068,7 @@ function director(w: World): void {
   tickSink(w);
   tickFires(w);
   tickHour(w);
-  const yoked = yokeOn(w);
+  const yoked = yokeHolds(w);
   if (allDown(w) && !yoked) { holdHaul(w); if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
   t.down[0] = 0;
   if (tickNight(w)) { w.enc.state[0] = w.enc.state[1] = 1; tickTired(w, nightPhase(w) === NIGHT_PHASE.fight); return; } // (the road's own fights wait for the morning)

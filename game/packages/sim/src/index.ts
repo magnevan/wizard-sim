@@ -129,7 +129,7 @@ export { WOLF_PHASE, WOLVES, holdsFire, isGreyWolf, wolfPhase, wolvesNow, type W
 export { DEER, DEER_COUNT, ROAD_DEER, roadDeerNow, type RoadDeerNow } from './road-deer';
 export { LAMPS, antlered, byStones, herdOut, inLamps, shadowless } from './lamps';
 export { LONG_FURROW, bellLine, bellTaken, bellTakenAt, farmSite, hooks, isFurrowLand, loadBurnt, onLoad, oxByHook, oxHome, oxHomeAt } from './furrow-land';
-export { MAX_FERNS, MAX_ROOTS, ROOT_IS, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, YOKE_TALK, rootFrom, rootSide, rootsCut, startYoke, yokeHome, yokeLine, yokeNow, yokeOn, yokeOpen, yokeSite, yokeWantsHook, type YokeFern, type YokeNow, type YokeRoot, type YokeSite } from './furrow-yard';
+export { MAX_FERNS, MAX_ROOTS, ROOT_IS, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, YOKE_TALK, rootFrom, rootSide, rootsCut, startYoke, yokeHolds, yokeHome, yokeLine, yokeNow, yokeOn, yokeOpen, yokeSite, yokeWantsHook, type YokeFern, type YokeNow, type YokeRoot, type YokeSite } from './furrow-yard';
 export { FURROW, FURROW_PHASE, byHook, furrowPhase, furrowSite, furrowT, hookAt } from './furrow';
 export * from './bend';
 export * from './runners';

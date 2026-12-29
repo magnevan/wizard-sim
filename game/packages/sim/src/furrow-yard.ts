@@ -155,6 +155,12 @@ export function yokeLine(w: World): FolkLine | undefined {
 export const yokeHome = (w: World): boolean => !!w.yoke && w.yoke.state[S.phase] === YOKE_PHASE.sleeps;
 /** Is a round of it being fought (or the moment between two)? */
 export const yokeOn = (w: World): boolean => !!w.yoke && w.yoke.state[S.phase] >= YOKE_PHASE.gathers && w.yoke.state[S.phase] <= YOKE_PHASE.lull;
+/** Is it, with somebody there, standing or fallen? With everybody gone it waits in the yard, and the rules round about are the mode's own again. */
+export function yokeHolds(w: World): boolean {
+  const at = yokeOn(w) ? yokeSite(w) : undefined;
+  if (at) for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && len(w.bodies.x[s] - at.mid.x, w.bodies.y[s] - at.mid.y) < at.r + YOKE.leaves) return true;
+  return false;
+}
 /** Can the yoke be hurt? */
 export function yokeOpen(w: World): boolean {
   const st = w.yoke!.state;
@@ -497,9 +503,9 @@ function director(w: World, site: YokeSite, { ready, asked, gives }: YokeRules):
     }
     return;
   }
-  // walked away, or all fallen: the round starts over
+  // walked away, or all fallen there: the round starts over
   st[S.away] = playedNear(w, site.mid, site.r + YOKE.leaves) ? 0 : st[S.away] + 1;
-  st[S.down] = allDown(w) || !anyPlayedUp(w) ? st[S.down] + 1 : 0;
+  st[S.down] = yokeHolds(w) && (allDown(w) || !anyPlayedUp(w)) ? st[S.down] + 1 : 0;
   if (st[S.down] > T(YOKE.down)) { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.downed[s]) getUp(w, s, 1); forgetFalls(w); startsOver(w, site); return; }
   if (st[S.away] === T(YOKE.away)) { startsOver(w, site); st[S.away] = T(YOKE.away); return; }
   // the yoke's own body: always where his neck is, and with no more health lost than it was open for

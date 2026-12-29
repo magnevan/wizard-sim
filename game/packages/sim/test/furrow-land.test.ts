@@ -1,6 +1,6 @@
 /** The land of the long furrow (furrow-land.ts, furrow-tale.ts): the bell goes from goblin to goblin with the ox after it, whoever takes it leads him home, his yoke is fought for in the yard there, and the land's story ends as he sleeps at his door. On the road of the ox's own room, with the story's markers put on it. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, KIND, LONG_FURROW, MAX_ADDED, MAX_SEATS, NO_INPUT, OX, STOPS, STOP_PHASE, THING, GOT, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, giftWaits, moment, seatHas, wearNo, wears, bellTaken, byMerchant, carriedBy, createWorld, floorDisc, farmSite, folkLine, hashWorld, hooks, layOx, loadBurnt, moveThing, markerOf, onLoad, oxByHook, oxHome, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, yokeLine, yokeNow, yokeOn, yokeSite, type Room, type World } from '../src';
+import { ARCH, BTN, EL, KIND, LONG_FURROW, MAX_ADDED, MAX_SEATS, NO_INPUT, OX, STOPS, STOP_PHASE, THING, GOT, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, giftWaits, moment, seatHas, wearNo, wears, bellTaken, byMerchant, carriedBy, createWorld, floorDisc, farmSite, folkLine, hashWorld, hooks, layOx, loadBurnt, moveThing, markerOf, onLoad, oxByHook, oxHome, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, yokeLine, yokeHolds, yokeNow, yokeOn, yokeSite, type Room, type World } from '../src';
 import { ROOMS, SURF, registerRoom } from '../src/world';
 import { startYoke } from '../src/furrow-yard';
 import { spawnEnemy } from '../src/spawn';
@@ -30,7 +30,7 @@ beforeAll(() => {
     ...by('oatfield', road[3], [[-3, 0], [-1, 0], [1, 0], [3, 0]]), ...by('springwell', road[4], [[-3, -1], [3, -1], [-2, 2], [2, 2]]), put('springwell-from-0', road[4], -30), put('springwell-from-1', road[4], 30), ...by('eivind', road[4], [[0, 0]]), ...by('wallow', road[2], [[0, 0], [-3, 1], [3, 1], [-5, 0]]),
   ] });
 });
-const land = (seats = 1): World => createWorld(3, seats, { room: ID, dummies: false });
+const land = (seats = 1, room = ID): World => createWorld(3, seats, { room, dummies: false });
 /** The party stands there; what it hears. */
 function hold(w: World, [x, y]: Pt, secs: number, each = (): void => {}): string[] {
   const said: string[] = [];
@@ -66,8 +66,8 @@ describe('the long furrow', () => {
     let next = -1; hold(w, [x, y + 36], 25, () => { if (next < 0 && holder(w) >= 0) next = holder(w); }); expect(next).toBeGreaterThanOrEqual(MAX_SEATS); expect(next).not.toBe(h);
   });
   /** The yoke's round with the ox in the yard and the party beside him, the bell in seat 0's hands. */
-  const inYard = (seats: number, round: number): World => {
-    const w = land(seats), y = farmSite(w); take(w); layOx(w, y.mid.x, y.mid.y, 0.75); for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.kind[i] = KIND.none;
+  const inYard = (seats: number, round: number, room = ID): World => {
+    const w = land(seats, room), y = farmSite(w); take(w); layOx(w, y.mid.x, y.mid.y, 0.75); for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.kind[i] = KIND.none;
     for (let s = 0; s < seats; s++) { w.bodies.x[s] = y.mid.x + 6 + s; w.bodies.y[s] = y.mid.y + 4; } startYoke(w, y, round); return w;
   };
   it('goes from the fight for the bell through the log fence to the yard, for two', () => { // (what comes after it: below, and furrow-yard.test.ts; all of it, on dealt lands: scripts/deal-lands.mjs)
@@ -102,6 +102,18 @@ describe('the long furrow', () => {
     const nothing = Array.from({ length: MAX_SEATS }, () => NO_INPUT); for (let s = 0; s < 2; s++) { w.bodies.hp[s] = 0; w.bodies.x[s] = y.mid.x + 8; w.bodies.y[s] = y.mid.y + 6 + s; }
     let lay = false; for (let t = 0; t < 60 * 6; t++) { step(w, nothing); lay ||= w.bodies.downed[0] > 0 && w.bodies.downed[1] > 0; }
     expect(lay).toBe(true); expect([w.bodies.downed[0], w.bodies.downed[1]]).toEqual([0, 0]); expect(yokeNow(w)!.round).toBe(1); expect(yokeOn(w)).toBe(true); expect(Math.hypot(w.bodies.x[0] - y.mid.x, w.bodies.y[0] - y.mid.y)).toBeLessThan(y.r + 4);
+  });
+  it('gives the road its own rules back once everybody has walked away from the yoke', () => {
+    const w = inYard(2, 1, FIELDS), y = farmSite(w), b = w.bodies, idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT), fight = (): number => w.enc.state[1];
+    const both = (x: number, y: number): void => { for (let s = 0; s < 2; s++) { b.x[s] = x + s; b.y[s] = y; } };
+    hold(w, [y.mid.x + 6, y.mid.y + 4], 3); expect([yokeHolds(w), fight()]).toEqual([true, 1]);
+    // off to a corner where nobody is, and then to a stop where somebody is
+    for (let t = 0; t < 60 * 8; t++) { both(y.mid.x > 0 ? 3 - w.dims.w / 2 : w.dims.w / 2 - 3, y.mid.y > 0 ? 3 - w.dims.h / 2 : w.dims.h / 2 - 3); tick(w, NO_INPUT); }
+    expect([yokeNow(w)!.phase, yokeOn(w), yokeHolds(w), fight()]).toEqual([YOKE_PHASE.gathers, true, false, 0]);
+    const k = STOPS.findIndex((s) => s.id === 'oatfield'), m = at(w, 'oatfield'); both(m[0], m[1] + 3); for (let t = 0; t < 600 && stopPhase(w, 'oatfield') !== STOP_PHASE.fight; t++) tick(w, NO_INPUT);
+    expect(stopPhase(w, 'oatfield')).toBe(STOP_PHASE.fight); expect(w.trip!.stop.includes(k + 1)).toBe(true);
+    b.hp[0] = b.hp[1] = 0; let lay = 0; for (let t = 0; t < 60 * 12 && (t < 60 || b.downed[0]); t++) { step(w, idle); if (b.downed[0] && b.downed[1]) lay++; }
+    expect(lay).toBeGreaterThan(60 * YOKE.down + 5); expect([b.downed[0], b.downed[1]]).toEqual([0, 0]); expect(stopPhase(w, 'oatfield')).toBe(STOP_PHASE.laid); expect(yokeNow(w)!.round).toBe(1);
   });
   it('is not over at the hook without the ox: the bell stays in hand until he comes', () => {
     const w = land(), h = at(w, 'hook-0'); take(w); expect(bellTaken(w)).toBe(true); const [x, y] = [h[0], h[1] + 1.2];

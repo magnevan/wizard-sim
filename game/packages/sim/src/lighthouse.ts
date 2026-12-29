@@ -11,6 +11,7 @@
  * Nothing is blocked: any way of staying dry, or of going round, counts. Every place is counted from the store's crystal, as
  * in harbor.ts. why: design/2026-12-23-wet-it-throws-you
  */
+import { bulldozes } from './auras';
 import { canWork, handsAt, handsOn, tellMended, type Work } from './mending';
 import { GEAR, T } from './config';
 import { EL, N_EL } from './elements';
@@ -146,7 +147,7 @@ function throwOff(w: World, i: number, k: number): void {
   }
   b.vx[i] = b.vy[i] = 0;
   addKnock(w, i, bx, by, (LAMP.throws * k * Math.min(best, LAMP.far)) / LAMP.far);
-  b.down[i] = Math.max(b.down[i], T(LAMP.floors * k));
+  if (!bulldozes(w, i)) b.down[i] = Math.max(b.down[i], T(LAMP.floors * k));
 }
 /** Its lightning on body i: `throws` whoever it is, else only the wet. True if they were thrown. */
 function shock(w: World, i: number, throws: boolean): boolean {

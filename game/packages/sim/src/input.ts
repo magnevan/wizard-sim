@@ -1,3 +1,5 @@
+import { MAX_SEATS, WARD } from './world';
+
 /**
  * One player's input for one tick. This record is the only thing that reaches the sim from
  * outside, and the only thing lockstep netcode will send. Every field is an integer, so it
@@ -31,10 +33,15 @@ export const BTN = {
   cheat: 1 << 7,
 } as const;
 /**
- * A click on one of your wards on the HUD, in place of two runes: press0 is one of these and press1 the other wizard's seat + 1.
+ * A click on one of your wards on the HUD, in place of two runes: press0 is one of these and press1 the other wizard's seat + 1,
+ * and MAX_SEATS more for stone armour (wardClickOn).
  * `held`: the ward you keep up on them (or on yourself); `worn`: the one they keep up on you.
  */
 export const WARD_CLICK = { held: 14, worn: 15 } as const;
+/** What a WARD_CLICK's press1 - 1 says: the other wizard's seat, and whether it is their stone armour. */
+export const wardClickOn = (seat: number, stone: boolean): number => seat + (stone ? MAX_SEATS : 0);
+/** The kind of ward a WARD_CLICK means. */
+export const wardClickKind = (i: PlayerInput): number => (i.press1 > MAX_SEATS ? WARD.stone : WARD.ward);
 /** A click on one of your Bindings' rings on the HUD: press0 is this and press1 its place among the things they hold + 1 (structures.ts bindingsHeld). */
 export const BIND_CLICK = 10;
 /** A click on a buff you wear, yours or a friend's: press0 is this and press1 its place on you + 1 (auras.ts aurasOn). */

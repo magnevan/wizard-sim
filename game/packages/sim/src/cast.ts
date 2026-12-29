@@ -26,14 +26,14 @@ import { STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt,
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { indoorsClip } from './indoors';
-import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, type PlayerInput } from './input';
+import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, wardClickKind, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { castTires } from './tired';
 import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, special, specialTick, stagedCharge, swordBlow, strike, strikeRecovery, strikeStartup, sweepEnd, sweepSlice, sweepSpin } from './hands';
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { onFixture, possessed, possession } from './possess';
-import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, EV, KIND, PHASE, QUEUE_MAX, concMax, mendable, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
+import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, concMax, mendable, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
 
 /** Only literal Fire after combinations. Life lends resistance, Shield and Sigil keep their casts. */
 export const swordMatches = (q: readonly Element[]): boolean =>
@@ -443,13 +443,13 @@ function burstArms(w: World, i: number): boolean {
 }
 
 /**
- * A cast released with the cursor on yourself (within SHAPES.selfAim): an element's Weapon cast is its ring (the Area cast,
- * which no button makes any more), and Shield's or Sigil's undragged Place is theirs: the closed ring, the orbitals, the
- * motes. Possessed fixtures keep their own shapes.
+ * A cast released with the cursor on yourself: an element's Weapon cast is its ring (the Area cast, which no button makes any
+ * more; within SHAPES.selfBurst), and Shield's or Sigil's undragged Place is theirs: the closed ring, the orbitals, the
+ * motes (within SHAPES.selfAim). Possessed fixtures keep their own shapes.
  */
 function onYou(w: World, i: number, c: number): number {
   if (c === CAST_ID.conjure && onFixture(w, i)) return CAST_ID.area;
-  if (!aimOnYou(w, i)) return c;
+  if (!aimOnYou(w, i, c === CAST_ID.conjure ? SHAPES.selfBurst : SHAPES.selfAim)) return c;
   const made = madeOnYou(w, i);
   if (c === CAST_ID.conjure) return made ? c : CAST_ID.area;
   return made && w.seats.dragged[i] !== DRAG.line ? CAST_ID.area : c; // a Shield line stays a line, even on you
@@ -458,7 +458,7 @@ function onYou(w: World, i: number, c: number): number {
 /** What a held Place has become (seats.dragged). Readers that only ask "is it drawn?" compare with DRAG.line (1). */
 const DRAG = { none: 0, line: 1, arc: 2 } as const;
 
-const aimOnYou = (w: World, i: number): boolean => !possessed(w, i) && w.seats.queueLen[i] > 0 && len(w.seats.aimX[i], w.seats.aimY[i]) <= SHAPES.selfAim;
+const aimOnYou = (w: World, i: number, within: number = SHAPES.selfAim): boolean => !possessed(w, i) && w.seats.queueLen[i] > 0 && len(w.seats.aimX[i], w.seats.aimY[i]) <= within;
 const madeOnYou = (w: World, i: number): boolean => { const f = compile(queueOf(w, i), 'area').form; return f === EL.shield || f === EL.sigil; };
 
 /**
@@ -616,8 +616,8 @@ export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): v
 
   if (pressed & BTN.clear) refundQueue(w, i);
   // Survive's +1 to three: while choosing, the element keys pick elements instead of queueing runes.
-  if (inp.press0 === WARD_CLICK.held) dismissWard(w, i, inp.press1 - 1, i);
-  else if (inp.press0 === WARD_CLICK.worn) dismissWard(w, i, i, inp.press1 - 1);
+  if (inp.press0 === WARD_CLICK.held) dismissWard(w, i, (inp.press1 - 1) % MAX_SEATS, i, wardClickKind(inp));
+  else if (inp.press0 === WARD_CLICK.worn) dismissWard(w, i, i, (inp.press1 - 1) % MAX_SEATS, wardClickKind(inp));
   else if (inp.press0 === BIND_CLICK) dismissBinding(w, i, inp.press1 - 1);
   else if (inp.press0 === BUFF_CLICK) dismissBuff(w, i, inp.press1 - 1);
   else if (inp.press0 === MERCHANT_CLICK) tickBuying(w, i, inp);

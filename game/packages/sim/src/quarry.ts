@@ -14,6 +14,7 @@
  * counted from the map's own markers (tools/opening-paper-map/greybox.py quarry()).
  * why: design/2026-12-24-the-quarry-on-the-haul-road, design/2026-12-24-the-quarrys-hammer
  */
+import { bulldozes } from './auras';
 import { canWork, handsAt, handsOn, tellMended, type Work } from './mending';
 import { ARCH } from './archetypes';
 import { GEAR, STATUS, T } from './config';
@@ -192,7 +193,7 @@ function blow(w: World): void {
       w.events.push({ tick: w.clock[0], kind: 'hit', who: i, src: -1, x: b.x[i], y: b.y[i], amount: hurt, look: EL.earth });
       addKnock(w, i, ux, uy, QUARRY.throws);
     } else if (d > QUARRY.ring + b.r[i] && !(i < MAX_SEATS && len(b.x[i] - well.x, b.y[i] - well.y) <= QUARRY.reach)) continue;
-    if (!b.frozen[i]) b.down[i] = Math.max(b.down[i], T(foe ? QUARRY.floorsFoe : QUARRY.floors));
+    if (!b.frozen[i] && !bulldozes(w, i)) b.down[i] = Math.max(b.down[i], T(foe ? QUARRY.floorsFoe : QUARRY.floors));
   }
   setHitKind(HIT_KIND.other);
 }

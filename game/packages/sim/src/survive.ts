@@ -29,6 +29,7 @@ import { nextInt } from './rng';
 import { snapshot } from './state';
 import { decodeSurf } from './surf-state';
 import { poolCap } from './structures';
+import { wardPlace, wardsOn } from './wards';
 import { atan2Turns } from './trig';
 import {
   cheatsOf,
@@ -306,11 +307,12 @@ function tickPerks(w: World): void {
   const r = w.run!, s = w.seats, b = w.bodies;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!stackOf(w, i, PU.charm) || b.kind[i] !== KIND.wizard) continue;
-    if (s.ward[i] !== WARD.none) { r.charm[i] = T(SURVIVE_TIMES.charm); continue; }
+    if (wardsOn(w, i, WARD.ward).length) { r.charm[i] = T(SURVIVE_TIMES.charm); continue; }
     if (b.downed[i] || --r.charm[i] > 0) continue;
     // A general ward of its own: nobody keeps it up, so it drains no Concentration and wears out on its own cushion (hit.ts).
-    s.ward[i] = WARD.ward; s.wardHp[i] = STRUCT.wardHp; s.wardBy[i] = -1;
-    s.wardEls.fill(0, i * N_EL, (i + 1) * N_EL);
+    const k = wardPlace(w, i, -1, WARD.ward);
+    s.ward[k] = WARD.ward; s.wardHp[k] = s.wardMax[k] = STRUCT.wardHp; s.wardBy[k] = -1;
+    s.wardEls.fill(0, k * N_EL, (k + 1) * N_EL);
     w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: b.x[i], y: b.y[i], amount: 0.8, look: EL.shield, text: 'Charm' });
   }
 }

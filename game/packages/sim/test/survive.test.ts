@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
   ARCH, ARCHETYPES, ARENA, BTN, CELL, DEVICE, EL, KIND, N_EL, createTerrain, N_PU, PERKS, PHASE, ZONE, SURF, SURVIVE_ARENA, SURVIVE_GATES, T, scriptedInput, NO_INPUT, PHASE_ENC, PU, RUNES, STRUCT, SURVIVE_ROCK, SURVIVE_TIMES, TEAM, TERRAIN, WALL, WARD,
-  botInput, buffers, CASTING, bindMax, concMax, freeBindings, createWorld, elementId, grant, hashWorld, raiseAltars, newBotMemory, quantize, replaceWorld, restore, runeMax, snapshot, spawnBody, step,
+  MAX_SEATS, botInput, buffers, CASTING, bindMax, concMax, freeBindings, createWorld, elementId, grant, hashWorld, raiseAltars, newBotMemory, quantize, replaceWorld, restore, runeMax, snapshot, spawnBody, step,
   type PlayerInput, type World,
 } from '../src';
 import { cellAt, floorDisc } from '../src/surfaces';
@@ -486,6 +486,15 @@ describe('survive: power-ups', () => {
     expect(w.seats.ward[0]).toBe(WARD.none);
     d.tick({}, 60 * (SURVIVE_TIMES.charm - 5));
     expect(w.seats.ward[0]).toBe(WARD.ward);
+  });
+
+  it('Charm: its ward stands beside stone armour, and the armour alone does not keep it away', () => {
+    const { w, d } = quiet();
+    w.seats.ward[0] = WARD.stone; w.seats.wardHp[0] = w.seats.wardMax[0] = 40; w.seats.wardBy[0] = 0;
+    grant(w, 0, PU.charm);
+    d.tick({}, 70);
+    expect([w.seats.ward[0], w.seats.ward[MAX_SEATS]]).toEqual([WARD.stone, WARD.ward]);
+    expect(w.seats.wardBy[MAX_SEATS]).toBe(-1);
   });
 
   it('Glass heart: more damage dealt, less max health, per stack (two at most)', () => {

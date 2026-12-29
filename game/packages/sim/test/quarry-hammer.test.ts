@@ -1,6 +1,6 @@
 // The quarry's hammer (quarry.ts): its beat, what it does to whoever is under it, the fight round it, and Earth, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, FL, FLOE_PHASE, KIND, MAX_SEATS, QS, QUARRY, QUARRY_PHASE, T, atEarthWell, bySlab, createWorld, hammerLift, hammerStopped, hashWorld, liftAt, markerOf, freeRoad, quarryPhase, restore, roadShut, runeMax, snapshot, spawnEnemy, step, type World } from '../src';
+import { ARCH, BTN, EL, FL, FLOE_PHASE, KIND, MAX_SEATS, N_EL, QS, QUARRY, QUARRY_PHASE, T, atEarthWell, bySlab, createWorld, hammerLift, hammerStopped, hashWorld, liftAt, markerOf, freeRoad, quarryPhase, restore, roadShut, runeMax, snapshot, spawnEnemy, step, type World } from '../src';
 import { aimAt, begin, casting, hands, inputs, put } from './ice-play';
 import { aliveFoes, atMouth, clearQuarry, fromSlab, mendInput, s, toBlow } from './quarry-play';
 
@@ -83,6 +83,16 @@ describe('the quarry\'s hammer', () => {
     expect(b.hp[1]).toBe(hp[1]); expect(b.down[1]).toBeGreaterThan(0);
     expect(b.down[i]).toBeGreaterThan(0);
     expect(b.down[2]).toBe(0);
+  });
+
+  it('hurts one under Bulldoze as much, and floors them not at all', () => {
+    const w = pounding(2), b = w.bodies;
+    const hold = (): void => { at(w, 0, 1.9, 0); at(w, 1, -1.9, 0); };
+    while (toBlow(w) > 0.02) { step(w, inputs({})); hold(); }
+    w.seats.aura[0] = 6000; w.seats.auraBy[0] = 0; w.seats.auraEls[0 * N_EL + EL.earth - 1] = 1;
+    const hp = [...b.hp];
+    untilBlow(w);
+    expect(hp[0] - b.hp[0]).toBeGreaterThan(45); expect(b.down[0]).toBe(0); expect(b.down[1]).toBeGreaterThan(0);
   });
 
   it('spares a frozen wizard in full health too', () => {

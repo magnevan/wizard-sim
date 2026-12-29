@@ -9,8 +9,8 @@ export function walkAbout(seed: number, seconds: number): Walk {
   const players = 1 + (seed % 4), w = createWorld(seed, players, { room: 'oath', checkpoint: seed % 3 ? 'king' : 'king-5' }), b = w.bodies, wl = w.walls, site = oathSite(w);
   const out: Walk = { stuck: 0, walked: 0, ins: 0, within: 0, shoves: 0, opened: 0, walls: 0, odd: [] }, odd = (what: string): void => { if (out.odd.length < 5) out.odd.push(`seed ${seed} at ${(w.clock[0] / 60).toFixed(1)} s: ${what}`); };
   const goes = Array.from({ length: MAX_SEATS }, () => ({ a: rnd() * 6.28, u: 5, runes: [0, 0, 0], b: 0, t: 0 }));
-  /** Ticks each has been in there on end, held, and in each door. */
-  const inside = [0, 0, 0, 0], held = [0, 0, 0, 0], wood = new Int32Array(64);
+  /** Ticks each has been in there on end, held, in the king, and in each door. */
+  const inside = [0, 0, 0, 0], held = [0, 0, 0, 0], in_ = [0, 0, 0, 0], wood = new Int32Array(64);
   let still = 0, was = formNow(w, FORM.ring);
   for (let n = 0; n < seconds * 60; n++) {
     const f = formNow(w, FORM.ring), now = oathNow(w)!;
@@ -50,7 +50,9 @@ export function walkAbout(seed: number, seconds: number): Walk {
       if (!insideRing(w, s)) { inside[s] = 0; continue; }
       if (!inside[s]) out.ins++;
       out.within = Math.max(out.within, ++inside[s] / 60);
-      if (inside[s] > 20 && Math.hypot(b.x[s] - b.x[k], b.y[s] - b.y[k]) < b.r[k]) odd(`wizard ${s} stands in the king`);
+      // (the Prism's Phase drifts through anybody, for less than that)
+      in_[s] = Math.hypot(b.x[s] - b.x[k], b.y[s] - b.y[k]) < b.r[k] ? in_[s] + 1 : 0;
+      if (in_[s] === 45) odd(`wizard ${s} stands in the king`);
     }
     for (const d of doorsNow(w)) if (d.form === FORM.ring && d.is === DOOR_IS.up) for (let s = 0; s < players; s++) {
       const dx = b.x[s] - d.x, dy = b.y[s] - d.y, c = Math.cos(d.face * 2 * Math.PI), si = Math.sin(d.face * 2 * Math.PI), stuck = Math.abs(dx * c + dy * si) < 0.3 && Math.abs(dy * c - dx * si) < 1.1;

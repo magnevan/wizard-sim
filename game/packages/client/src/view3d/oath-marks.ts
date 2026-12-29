@@ -7,22 +7,23 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { HANDS, MAX_SEATS, kingNow, oathNow, type World } from '@wizard-sim/sim';
 import { moodLit } from '../world/mood';
+import { clearOf } from '../world/relief-map';
 import { hash } from './fx/math';
 import { inColour } from './oath-people';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 const TAU = Math.PI * 2, clamp = (x: number, a = 0, b = 1): number => Math.max(a, Math.min(b, x));
 /** Points across a blow's mark and out along it, and how dark its whole ground is, and what the blow has come to. */
-const ACROSS = 28, ALONG = 7, FAINT = 0.42, COMES = 0.5;
+const ACROSS = 28, ALONG = 7, FAINT = 0.5, COMES = 0.5;
 /** Arms to a spot. */
 const ARMS = 6;
 
-/** Scuffed ground: soft at every edge, streaked outwards. u: across, v: out from him. */
+/** Scuffed ground: streaked outwards, darkest where it ends. u: across, v: out from him. */
 function scuffMap(): THREE.DataTexture {
   const w = 128, h = 64, px = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const u = x / (w - 1), v = y / (h - 1), n = 0.6 + 0.4 * (0.6 * hash(Math.floor(u * 40) * 1.7) + 0.4 * hash(Math.floor(u * 90) * 3.1 + Math.floor(v * 9)));
-    const a = clamp(u / 0.07) * clamp((1 - u) / 0.07) * clamp((1 - v) / 0.09) * clamp((v - 0.12) / 0.2) * n * (0.6 + 0.4 * clamp((v - 0.78) / 0.08) + 0.3 * clamp((0.16 - Math.min(u, 1 - u)) / 0.05)), o = (y * w + x) * 4;
+    const a = clamp(u / 0.07) * clamp((1 - u) / 0.07) * clamp((1 - v) / 0.09) * clamp((v - 0.12) / 0.2) * n * (0.5 + 0.7 * clamp((v - 0.76) / 0.06) + 0.35 * clamp((0.16 - Math.min(u, 1 - u)) / 0.05)), o = (y * w + x) * 4;
     px[o] = px[o + 1] = px[o + 2] = 255; px[o + 3] = Math.round(255 * clamp(a));
   }
   const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -81,7 +82,7 @@ export class OathMarks {
       const [x, y] = drawnAt(king), face = w.bodies.face[king] * TAU, u = clamp(t / how.winds), gone = clamp((how.winds + 0.18 - t) / 0.18);
       this.blows.forEach((m, n) => {
         const far = (how.reach + 0.25) * (n ? 0.25 + 0.75 * u * u : 1), at = m.geometry.attributes.position as THREE.BufferAttribute;
-        for (let j = 0, q = 0; j <= ALONG; j++) for (let i = 0; i <= ACROSS; i++, q++) { const a = face + (i / ACROSS - 0.5) * 2 * how.half * TAU, r = (far * j) / ALONG, g = ground(x + Math.cos(a) * r, y + Math.sin(a) * r); at.setXYZ(q, g.x, g.y + 0.11, g.z); }
+        for (let j = 0, q = 0; j <= ALONG; j++) for (let i = 0; i <= ACROSS; i++, q++) { const a = face + (i / ACROSS - 0.5) * 2 * how.half * TAU, r = (far * j) / ALONG, g = ground(x + Math.cos(a) * r, y + Math.sin(a) * r); at.setXYZ(q, g.x, g.y + clearOf(g.x, g.z) + 0.05, g.z); }
         at.needsUpdate = true; (m.material as THREE.MeshBasicMaterial).opacity = (n ? COMES * u + 0.25 * clamp((t - how.winds) / 0.03) : FAINT * clamp(t / 0.15)) * gone;
       });
     }
@@ -91,12 +92,12 @@ export class OathMarks {
       m.visible = !!h;
       if (!h) continue;
       const g = ground(h.x, h.y).clone(), up = age - HANDS.bursts, sinks = clamp((HANDS.stays - up) / 0.35);
-      m.position.set(g.x, g.y + 0.12, g.z); m.scale.setScalar(HANDS.r * 1.35 * (0.25 + 0.75 * Math.min(1, age / HANDS.bursts) ** 0.6)); (m.material as THREE.MeshBasicMaterial).opacity = 0.8 * Math.min(1, age * 6) * sinks;
+      m.position.set(g.x, g.y + clearOf(g.x, g.z) + 0.06, g.z); m.scale.setScalar(HANDS.r * 1.35 * (0.25 + 0.75 * Math.min(1, age / HANDS.bursts) ** 0.6)); (m.material as THREE.MeshBasicMaterial).opacity = 0.8 * Math.min(1, age * 6) * sinks;
       if (up < -0.12) continue;
       for (let j = 0; j < ARMS; j++) {
         // (up round whoever is there, in on them, and down again)
-        const a = ((j + 0.3 * hash(j * 3.1 + s)) / ARMS) * TAU, rise = clamp((up + 0.12 - hash(j * 7.7) * 0.05) / 0.14), out = HANDS.r * (j % 2 ? 0.8 : 0.58), hold = clamp(up / 0.25), tall = (0.95 + 0.4 * hash(j * 2.9 + s)) * (h.holds ? 1.1 : 1);
-        this.o.position.set(g.x + Math.cos(a) * out, g.y - 1.5 * (1 - rise * sinks), g.z + Math.sin(a) * out); this.o.rotation.set(0, Math.PI - a, -0.12 - 0.42 * hold + 0.07 * Math.sin(age * 13 + j * 2), 'YXZ'); this.o.scale.setScalar(tall); this.o.updateMatrix(); this.arms.setMatrixAt(n++, this.o.matrix);
+        const a = ((j + 0.3 * hash(j * 3.1 + s)) / ARMS) * TAU, rise = clamp((up + 0.12 - hash(j * 7.7) * 0.05) / 0.14), out = HANDS.r * (j % 2 ? 1 : 0.8), hold = clamp(up / 0.25), tall = (0.95 + 0.4 * hash(j * 2.9 + s)) * (h.holds ? 1.1 : 1);
+        this.o.position.set(g.x + Math.cos(a) * out, g.y - 1.5 * (1 - rise * sinks), g.z + Math.sin(a) * out); this.o.rotation.set(0, Math.PI - a, 0.12 - 0.36 * hold + 0.07 * Math.sin(age * 13 + j * 2), 'YXZ'); this.o.scale.setScalar(tall); this.o.updateMatrix(); this.arms.setMatrixAt(n++, this.o.matrix);
       }
     }
     this.arms.count = n; this.arms.instanceMatrix.needsUpdate = true;

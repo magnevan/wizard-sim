@@ -507,7 +507,7 @@ async function loadTextures() {
 }
 /**
  * GLSL, opening a cached floor's colour: from the ground cache when its tile is baked at this floor's height and nobody
- * is parting the grass here (then the rest is skipped), else the floor's own code runs (closed by cacheWrite). The aux
+ * is parting the grass here (never on the pass, whose ground shows no parting; then the rest is skipped), else the floor's own code runs (closed by cacheWrite). The aux
  * picture brings a laid stone's bevel, the lawn's sheen (live, over the baked colour) and wet sand (to sand only: beside a
  * meadow, a tile's edge blends in the meadow's 1).
  */

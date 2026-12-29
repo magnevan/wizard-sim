@@ -27,4 +27,4 @@ GRAPHICS_CARD
 - A raised mesh, lifted in the vertex shader on a 0.1 u grid: 5 to 12 times the frame in software, and saw teeth at its edges.
 - The tracks inside the ground's own shader: it has no texture unit to spare, and the ground would have to be baked again under every step.
 
-**Consequences.** Thickness is only right for this camera's angle. Feet don't sink in; the prints are light and shade. Tracks aren't saved, and two friends may see slightly different ones, since nothing in the sim knows of them.
+**Consequences.** Thickness is only right for this camera's angle, and is worked out as if the ground were level: a narrow ledge with snow on it can come out all in the snow's shade, and a low step's dark lip is mostly covered. Feet don't sink in; the prints are light and shade. Tracks aren't saved, and two friends may see slightly different ones, since nothing in the sim knows of them.

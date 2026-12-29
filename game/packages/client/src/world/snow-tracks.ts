@@ -7,11 +7,14 @@
 import * as THREE from 'three';
 import { GROUND_GLSL, GROUND_U, GROUND_VER } from './kit-ground';
 import { LAND_U } from './land-look';
+import { workAdd } from '@wizard-sim/sim';
 
 /** The picture: texels to a u, u across; and how many squares, a u each, that is. */
 const TK = 12, SIDE = 64, TN = TK * SIDE;
 /** How far (u) the layer is held off the ground's true height: the drawn floor misses that by up to 0.18 (relief-map.ts). Each point shows the track that the camera sees behind it. */
-const LIFT = 0.2;
+const LIFT = 0.2, SEEN = LIFT * 0.95;
+/** A square whose corners differ by this much (u) lies over a step, and isn't drawn: it would hang there as a ramp. */
+const STEEP = 1;
 /** Quads along a square's side, and its points. */
 const Q = 2, V = (Q + 1) * (Q + 1);
 
@@ -22,7 +25,7 @@ const material = (tex: THREE.Texture): THREE.ShaderMaterial => {
     uniforms: { ...GROUND_U, stTex: { value: tex } } as Record<string, THREE.IUniform>,
     // (what lies under it times twice this: the snow keeps its own light and shadow, and can come out brighter)
     transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-    vertexShader: `varying vec2 vAt; void main() { vAt = position.xz - vec2(0.0, ${(LIFT * 0.95).toFixed(3)}); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    vertexShader: `varying vec2 vAt; void main() { vAt = position.xz - vec2(0.0, ${SEEN.toFixed(3)}); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: /* glsl */ `
 #include <common>
 varying vec2 vAt; uniform sampler2D stTex;
@@ -33,7 +36,7 @@ void main() {
   vec2 t = pressed(vAt);
   if (max(t.x, t.y) < 0.01) discard;
   // (is it snow that the camera sees here? asked where its look meets the snow's middling height)
-  float o = 0.06, on = smoothstep(0.02, 0.14, snowF(vAt + vec2(0.0, 0.3)).x);
+  float o = 0.06, on = smoothstep(0.02, 0.14, snowF(vAt + vec2(0.0, 0.3)).x) * smoothstep(2.7, 3.1, snowRoad(vAt));   // (a road's grit lies over the snow)
   vec3 n = normalize(vec3((dip(vAt - vec2(o, 0.0)) - dip(vAt + vec2(o, 0.0))) / (2.0 * o), 1.0, (dip(vAt - vec2(0.0, o)) - dip(vAt + vec2(0.0, o))) / (2.0 * o)));
   float lit = clamp(dot(n, snToSun) / snToSun.y, 0.0, 1.35);
   vec3 c = mix(vec3(1.0), vec3(0.66, 0.76, 0.93), t.x) * mix(vec3(0.40, 0.55, 0.84), vec3(1.0), min(lit, 1.0)) * (1.0 + 0.5 * max(lit - 1.0, 0.0));
@@ -87,6 +90,8 @@ export class SnowTracks {
     if (this.holds[s] !== Math.floor(x) || this.holds[s + 1] !== Math.floor(z)) return 0;
     return this.px[(wrap(Math.floor(z * TK), TN) * TN + wrap(Math.floor(x * TK), TN)) * 2] / 255;
   }
+  /** Whether the layer covers the ground at a scene point. */
+  covers(x: number, z: number): boolean { const s = (wrap(Math.floor(z), SIDE) * SIDE + wrap(Math.floor(x), SIDE)) * 2; return this.holds[s] === Math.floor(x) && this.holds[s + 1] === Math.floor(z); }
   /** Squares drawn. */
   get squares(): number { return this.count; }
 
@@ -98,10 +103,10 @@ export class SnowTracks {
     const X = wrap(cx, SIDE) * TK, Z = wrap(cz, SIDE) * TK;
     if (was === was) for (let j = 0; j < TK; j++) this.px.fill(0, ((Z + j) * TN + X) * 2, ((Z + j) * TN + X + TK) * 2);
     this.holds[n * 2] = cx; this.holds[n * 2 + 1] = cz;
-    for (let j = 0; j <= Q; j++) for (let i = 0; i <= Q; i++) {
-      const x = cx + i / Q, z = cz + j / Q, h = this.height(x, z);
-      this.pos.setXYZ(n * V + j * (Q + 1) + i, x, (h === h ? h : -1000) + LIFT, z);
-    }
+    const h: number[] = [];
+    for (let j = 0; j <= Q; j++) for (let i = 0; i <= Q; i++) h.push(this.height(cx + i / Q, cz + j / Q));
+    const flat = Math.max(...h) - Math.min(...h) < STEEP;   // (false with a NaN in it: off the ground)
+    for (let k = 0; k < V; k++) this.pos.setXYZ(n * V + k, cx + (k % (Q + 1)) / Q, flat ? h[k] + LIFT : -1000, cz + Math.floor(k / (Q + 1)) / Q);
     this.pos.addUpdateRange(n * V * 3, V * 3); this.pos.needsUpdate = true;
     if (was === was) return;
     // (points are 16 bits, so the squares past 7281 would need more: there are 4096)
@@ -117,8 +122,9 @@ export class SnowTracks {
   /** Press the snow at (x, z), r u to each side, `deep` 0 to 1, its wall `soft` u wide; what is pressed out stands up round it, `rim` 0 to 1. A foot's print is `long` times as long along (ux, uz) as it is wide. */
   press(x: number, z: number, r: number, deep: number, soft = 0.34, rim = 0.5, long = 1, ux = 1, uz = 0): void {
     const n = Math.ceil((r * long + 0.4) * TK), cx = Math.round(x * TK), cz = Math.round(z * TK);
-    for (let j = Math.floor((cz - n) / TK); j <= Math.floor((cz + n) / TK); j++) for (let i = Math.floor((cx - n) / TK); i <= Math.floor((cx + n) / TK); i++) this.take(i, j);
+    for (let j = Math.floor((cz - n) / TK); j <= Math.floor((cz + n) / TK + SEEN); j++) for (let i = Math.floor((cx - n) / TK); i <= Math.floor((cx + n) / TK); i++) this.take(i, j);
     const at = r + soft / 2, out = r + 0.4, lie = r * (long - 1), low = r - soft / 2;   // (no hypot here: in a crowd this runs for tens of thousands of texels a frame)
+    workAdd('snow pressed', (2 * n + 1) ** 2);
     for (let b = -n; b <= n; b++) {
       const dz = (cz + b) / TK - z, row = wrap(cz + b, TN) * TN;
       for (let a = -n; a <= n; a++) {

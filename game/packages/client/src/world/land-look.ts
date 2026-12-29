@@ -17,6 +17,8 @@ const ROCK_TILE: Record<string, number> = { chalk: 13, pass: 9 };
 export function setLandRock(t?: THREE.Texture, earth?: THREE.Texture): void { ROCK_U.landEarthMap.value = earth ?? null; ROCK_U.landRockMap.value = t ?? null; ROCK_U.landRockS.value = t ? 1 / (ROCK_TILE[landName()] ?? 10) : 0; }
 /** u from the land's top to where the snow starts to thin out, and to where there is little of it. */
 const CLIMB = [45, 190];
+/** How far from a road's middle (u) the ground map measures, on the pass. */
+export const ROAD_FAR = 4.5;
 /** How much snow lies at (x, y). */
 const snowAt = (x: number, y: number): number => { const [low, high] = LAND_U.grSnow.value, [a, b] = LAND_U.grTop.value, t = Math.min(1, Math.max(0, (CLIMB[1] - Math.hypot(x - a, y - b)) / (CLIMB[1] - CLIMB[0]))); return low + (high - low) * t * t * (3 - 2 * t); };
 /** The land a scene is drawn as: its own, or the one ?land= asks for. */
@@ -141,10 +143,12 @@ vec3 passWay(vec3 c, vec2 p, float rut, float worn) {
   return mix(c, straw, hem);
 }
 // ---- the pass's snow, which lies thick. why: code/2026-12-29-thick-snow
-// x: how surely snow lies at p, over 0 it does; y: how deep in the drift, 0 to 1. The same field as the flat snow's in landGrass, without its finest grain: snow's edge is soft
+// u from the nearest road's middle, which wanders as groundLawn's does (rutP and lwRoad there: kit-ground.ts)
+float snowRoad(vec2 p) { return grBand(p + (grBn > 3.5 ? 2.2 * (vec2(lwN(p * 0.11 + 81.0), lwN(p * 0.11 + 27.0)) - 0.5) + 0.7 * (vec2(lwN(p * 0.4 + 14.0), lwN(p * 0.4 + 62.0)) - 0.5) : vec2(0.0)), 2.0).a * ${ROAD_FAR.toFixed(1)}; }
+// x: how surely snow lies at p, over 0 it does; y: how deep in the drift, 0 to 1. It lies in the lee of things and where the grass grows long (the ground map's G), swept into tongues along the wind, and thins toward a road
 vec2 snowF(vec2 p) {
   vec4 s = grBand(p, 0.0);
-  float road = grBand(p + (grBn > 3.5 ? 2.2 * (vec2(lwN(p * 0.11 + 81.0), lwN(p * 0.11 + 27.0)) - 0.5) + 0.7 * (vec2(lwN(p * 0.4 + 14.0), lwN(p * 0.4 + 62.0)) - 0.5) : vec2(0.0)), 2.0).a * 4.5;
+  float road = snowRoad(p);
   float lg = smoothstep(0.15, 0.85, s.g + (lwN(p * 0.45 + 4.0) - 0.5) * 0.6 * s.g) * smoothstep(1.6, 3.4, road);
   vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93)));
   float comb = lwN(w * vec2(0.32, 1.3) + 5.0) * 0.75 + lwN(w * vec2(0.8, 2.6) + 23.0) * 0.25;
@@ -184,9 +188,11 @@ vec3 snowOn(vec2 p, vec3 g) {
     else if (k == 17) hi = t;
     else sun = min(sun, 1.0 - smoothstep(-0.02, 0.10, t - m));
   }
-  if (!on) return g * mix(0.62, 1.0, smoothstep(0.0, 0.45, -foot)) * mix(vec3(0.42, 0.47, 0.62), vec3(1.0), sun);
+  g *= mix(0.62, 1.0, smoothstep(0.0, 0.45, -foot)) * mix(vec3(0.42, 0.47, 0.62), vec3(1.0), sun);
+  if (!on) return g;
   vec3 n = normalize(vec3((t0 - tx) / 0.07, 1.0, (t0 - hi) / 0.07)); float lit = clamp(dot(n, snToSun) / snToSun.y, 0.0, 1.35) * sun;
-  return landT(1.0, q, 9.0) * 0.98 * mix(vec3(0.46, 0.60, 0.86), vec3(1.0), min(lit, 1.0)) * mix(vec3(0.60, 0.73, 0.96), vec3(1.0), smoothstep(0.45, 0.97, n.y)) * (1.0 + 0.25 * max(lit - 1.0, 0.0));
+  vec3 c = landT(1.0, q, 9.0) * 0.98 * mix(vec3(0.46, 0.60, 0.86), vec3(1.0), min(lit, 1.0)) * mix(vec3(0.60, 0.73, 0.96), vec3(1.0), smoothstep(0.45, 0.97, n.y)) * (1.0 + 0.25 * max(lit - 1.0, 0.0));
+  return mix(g, c, smoothstep(0.0, 0.05, lo));   // (soft over a texel or two of the bake, or its edge is a stair)
 }
 #endif
 // set while the ground's second baked picture is drawn (kit-render.ts cacheRead): it holds no colour, so the dearest part can be left out

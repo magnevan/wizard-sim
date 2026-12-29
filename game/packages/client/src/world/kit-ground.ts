@@ -12,7 +12,7 @@
  *  - wind sheen: long grass brightens in combed bands as the foliage's gusts cross it (the same wind field);
  *  - cloud shadows over the whole level, on every lit material (cloudify), so ground, plants and roofs darken together.
  */
-import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landDrifts, landScarps, ringLong, troddenOut, turfStrip } from './land-look';
+import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, ROAD_FAR, landDrifts, landScarps, ringLong, troddenOut, turfStrip } from './land-look';
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { type Pt, roadJoin, roadTurns } from './road-turns';
@@ -912,7 +912,6 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
 /** u: how far apart a wagon's two ruts lie, and how far from one the ground map measures (groundQuarry). */
 export const RUT = { gauge: 2.5, reach: 2 };
 /** u from a country road's middle to where its map ends. */
-const ROAD_FAR = 4.5;
 /** A wagon's two ruts along a road's middle line (u), `gauge` u apart, the line's corners rounded first. */
 export function rutLines(pts: number[][], gauge: number): [number, number][][] {
   // (corners cut three times, Chaikin: a wagon can't turn on the spot)

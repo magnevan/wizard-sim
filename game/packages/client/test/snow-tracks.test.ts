@@ -1,3 +1,4 @@
+import type { WebGLRenderer } from 'three';
 import { expect, test } from 'vitest';
 import { SnowTracks } from '../src/world/snow-tracks';
 
@@ -42,4 +43,23 @@ test('another land starts without tracks', () => {
   const t = new SnowTracks(() => 0);
   walk(t, 10, 14, 5.5); t.clear();
   expect(t.squares).toBe(0); expect(t.at(12, 5.5)).toBe(0);
+});
+
+test('the layer reaches as far as the camera sees each print through it', () => {
+  // (a point of the layer shows the ground 0.19 u behind it, so the last of a rim is drawn 0.19 u nearer the camera)
+  for (let z = 5; z < 6; z += 0.05) {
+    const t = new SnowTracks(() => 0);
+    t.press(10.5, z, 0.42, 0.5);
+    expect(t.covers(10.5, z + 0.42 + 0.35 + 0.19)).toBe(true);
+  }
+});
+
+test('only the squares that changed go to the graphics card, and each once', () => {
+  const t = new SnowTracks(() => 0), sent: number[] = [];
+  const card = { copyTextureToTexture: () => sent.push(1) } as unknown as WebGLRenderer;
+  t.press(10.5, 5.5, 0.15, 1);
+  for (let i = 0; i < 3; i++) t.upload(card);
+  expect(sent.length).toBe(t.squares);
+  for (let i = 0; i < 6; i++) t.upload(card);
+  expect(sent.length).toBe(t.squares);
 });

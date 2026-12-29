@@ -1,4 +1,6 @@
-// usage: node scripts/snow-cost.mjs <port of a running dev server> [--soft]
+// usage: node scripts/snow-cost.mjs <port of a running dev server> [--soft]   (--soft: the software renderer, small)
+// It uses the dealt land landb1594692, which isn't in the repo: put https://magnevan.github.io/wizard-sim/lands/landb1594692.json and .bin
+// in packages/client/public/lands (git-ignored), with an index.json {"lands":["landb1594692"]}. Another pass land needs its own spots below.
 // Times a mountain pass land's snow: whole frames with the GPU waited on, the ground baked anew, the tracks shown and hidden. One JSON line a spot.
 import { launchChrome } from './serve.mjs';
 import { glArgs } from './render-server.mjs';

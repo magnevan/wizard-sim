@@ -184,6 +184,8 @@ export type KitPiece = { class?: string; shape?: string; footprint?: [number, nu
   raised?: boolean;
   /** An animal that walks about where it is set, by its model (view3d/animals.ts draws it, not the kit). */
   animal?: string;
+  /** That animal is smoke from dusk to sunrise. */
+  cursed?: boolean;
   /** a mill's water wheel, made in code (world/kit-wheel.ts) */
   wheel?: WheelSpec };
 const KIT_PIECES: Record<string, KitPiece> = {};

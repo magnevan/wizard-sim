@@ -68,22 +68,22 @@ FEET = {'apple-tree': [1.8, 1.6]}
 
 
 
-def animals(src, kit):
-    """Their models with a lighter picture, metres made the kit's u, and their lines in kit.json."""
+def animals(src, kit, which=ANIMALS, made_by=BY, small=2, more=None):
+    """Their models with a lighter picture (its size cut by `small`), metres made the kit's u, and their lines in kit.json. `more`: what else the client reads from a model."""
     os.makedirs(MODELS, exist_ok=True)
-    for name, (by, note) in ANIMALS.items():
+    for name, (by, note) in which.items():
         j, bn = ff.fw.read(os.path.join(src, name + '.glb'))
         bn, k = bytes(bn), j['images'][0]['bufferView']
         cut = [bn[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']] for v in j['bufferViews']]
         im, to = Image.open(io.BytesIO(cut[k])).convert('RGB'), io.BytesIO()
-        im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(to, 'JPEG', quality=90)
+        im.resize((im.width // small, im.height // small), Image.LANCZOS).save(to, 'JPEG', quality=90)
         cut[k], j['images'][0]['mimeType'], out = to.getvalue(), 'image/jpeg', b''
         for v, q in zip(j['bufferViews'], cut): v.update(byteOffset=len(out), byteLength=len(q)); out += q + b'\0' * (-len(q) % 4)
         j['buffers'][0]['byteLength'] = len(out)
         j['materials'][0].update(name=name, doubleSided=False)
-        j['asset']['extras'] = {'scale': round(by / 0.6, 4)}
+        j['asset']['extras'] = {'scale': round(by / 0.6, 4), **(more or {}).get(name, {})}
         ff.fw.write(os.path.join(MODELS, name + '.glb'), j, out)
-        kit['pieces']['dress.' + name] = {'grime': False, 'class': 'dress', 'shape': 'round', 'footprint': [0.8, 0.8], 'height': 0.6, 'scuff': False, 'walked': True, 'animal': name, 'note': f'{note}, which walks about where it is set ({BY})'}
+        kit['pieces']['dress.' + name] = {'grime': False, 'class': 'dress', 'shape': 'round', 'footprint': [0.8, 0.8], 'height': 0.6, 'scuff': False, 'walked': True, 'animal': name, 'note': f'{note}, which walks about where it is set ({made_by})'}
 
 
 if __name__ == '__main__':

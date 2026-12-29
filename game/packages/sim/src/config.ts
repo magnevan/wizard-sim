@@ -628,14 +628,14 @@ export const CELL = 0.5;
  */
 export const QUIET = { near: 30, unhurt: 3, stays: 1.5, beside: 1.2 };
 
+/** The most that any player's screen shows round their wizard, u to either side and up or down: the 16:9 view 30 u tall, whose far edge is wider, and the way it slides ahead of them (client view3d/camera3d.ts, walk-look.ts). Whoever comes into a fight does so past it. why: design/2026-12-29-nobody-pops-into-a-fight */
+export const SCREEN = { halfW: 26, halfH: 20 } as const;
+
 /**
  * Enemy nav (nav.ts): each wizard's distance field covers a window round them, windowW x windowH u (at most the room),
  * its corner snapped to windowSnap u steps. Enemies outside a wizard's window walk straight at them. Sized when a room
  * is made, so a change applies at the next room load. why: code/2026-12-10-nav-window
  */
-/** The most that any player's screen shows round their wizard, u to either side and up or down: the 16:9 view 30 u tall, whose far edge is wider, and the way it slides ahead of them (client view3d/camera3d.ts, walk-look.ts). Whoever comes into a fight does so past it. why: design/2026-12-29-nobody-pops-into-a-fight */
-export const SCREEN = { halfW: 26, halfH: 20 } as const;
-
 export const NAV = { windowW: 64, windowH: 48, windowSnap: 4 };
 
 /**

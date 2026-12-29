@@ -147,6 +147,10 @@ const helpAt = (w: World, k: number): (typeof CREWS)[number] | undefined => CREW
 /** The number of the road marker nearest the middle of stop k. */
 function wayAt(w: World, k: number): number {
   if (k >= STOPS.length) return w.trip!.added[(k - STOPS.length) * 2] - 1;
+  if (nexts?.def !== w.def) nexts = { def: w.def, of: [], at: [] };
+  return (nexts.at[k] ??= wayBy(w, k));
+}
+function wayBy(w: World, k: number): number {
   const ways = run(w, 'way'), m = midOf(w, k)!;
   let best = 0;
   for (let n = 1; n < ways.length; n++) if (len(ways[n].x - m.x, ways[n].y - m.y) < len(ways[best].x - m.x, ways[best].y - m.y)) best = n;
@@ -154,11 +158,11 @@ function wayAt(w: World, k: number): number {
 }
 /** Is this a wide land (tools/wilds/region-scene.mjs)? It has several roads to wander between, and its `way-<n>` lie along all of them, by how far each is from the start. */
 export const isWide = (w: World): boolean => !!markerOf(w.def, 'road-0-0');
-/** nextWays' answers for the room last asked about (as `runs`: no game state). */
-let nexts: { def: World['def']; of: number[][] } | null = null;
+/** nextWays' and wayAt's answers for the room last asked about (as `runs`: no game state). */
+let nexts: { def: World['def']; of: number[][]; at: number[] } | null = null;
 /** The road markers next to `way-<n>`, where help is fetched from: further up the road, then back down it; on a wide land the nearest at least `HELPERS.away` u off. */
 function nextWays(w: World, n: number): readonly number[] {
-  if (nexts?.def !== w.def) nexts = { def: w.def, of: [] };
+  if (nexts?.def !== w.def) nexts = { def: w.def, of: [], at: [] };
   return (nexts.of[n] ??= waysBy(w, n));
 }
 function waysBy(w: World, n: number): number[] {
@@ -246,8 +250,8 @@ function onWalk(w: World, name: string): Spot {
   }
   return pts[pts.length - 1];
 }
-/** Is crew c the one that the runner of stop k has fetched? From then on it belongs there: with that fight lost it waits by where he ran from, and wakes with him. */
-const stayed = (w: World, k: number, c: number): boolean => k < STOPS.length && w.trip!.stops[slot(k, SS.ran)] === RAN.there && runnerOf(w, k)?.wakes === c;
+/** Is crew c the one that the runner of stop k has fetched, and not only woken where it lives? From then on it belongs there: with that fight lost it waits by where he ran from, and wakes with him. */
+const stayed = (w: World, k: number, c: number): boolean => k < STOPS.length && w.trip!.stops[slot(k, SS.ran)] === RAN.there && runnerOf(w, k)?.wakes === c && arrival(stopOf(w, k).crews[c]) === 1;
 /** Where body i's place is: whoever comes with a friend stands a step to the side. */
 function spot(w: World, i: number): [number, number] {
   const k = w.trip!.stop[i] - 1, s = stopOf(w, k), n = w.trip!.place[i];
@@ -339,7 +343,7 @@ function comers(w: World, k: number, how = 0, only = -1, late = false): { n: num
 /** Nobody at stop k has noticed anything. Whoever its runner fetched has come. */
 function settle(w: World, k: number): void {
   const st = w.trip!.stops, p = slot(k, SS.ran);
-  st[slot(k, SS.phase)] = STOP_PHASE.laid; st[slot(k, SS.up)] = st[slot(k, SS.t)] = st[slot(k, SS.heard)] = st[slot(k, SS.came)] = st[slot(k, SS.next)] = st[slot(k, SS.late)] = st[slot(k, SS.kept)] = st[slot(k, SS.hard)] = 0;
+  st[slot(k, SS.phase)] = STOP_PHASE.laid; st[slot(k, SS.up)] = st[slot(k, SS.t)] = st[slot(k, SS.heard)] = st[slot(k, SS.came)] = st[slot(k, SS.next)] = st[slot(k, SS.late)] = st[slot(k, SS.kept)] = 0;
   if (st[p] === RAN.off) st[p] = RAN.no;
 }
 /** Is the crew a runner wakes beaten where it lives? */
@@ -602,10 +606,10 @@ function runsWhere(w: World, k: number, to: string): Spot {
   const m = markerOf(w.def, to)!, mid = midOf(w, k)!, next = len(m.x - mid.x, m.y - mid.y) > TRIP.arrives.most ? nextWays(w, wayAt(w, k))[0] : undefined;
   return next === undefined ? m : run(w, 'way')[next];
 }
-/** `r` u from m, `a` turns round it; or m itself, if that would put them on somebody's screen. */
+/** `r` u from m, `a` turns round it; or m itself, if that would put them on somebody's screen, or in a rock or behind one. */
 function besides(w: World, m: Spot, a: number, r: number): [number, number] {
   const x = m.x + cosTurns(a) * r, y = m.y + sinTurns(a) * r;
-  return onScreen(w, x, y) ? [m.x, m.y] : [x, y];
+  return onScreen(w, x, y) || !clearWay(w, m.x, m.y, x, y) ? [m.x, m.y] : [x, y];
 }
 /** Those who weren't there come in round a point. */
 function fetch(w: World, k: number, m: Spot, who: readonly { n: number; arch: number }[]): void {
@@ -686,7 +690,7 @@ function tickStop(w: World, k: number): void {
     if (f && !(s.crews[c].again?.binds && unbound(w, k)) && st[u] & (1 << f.crew) && !(st[u] & (1 << c)) && (!f.heard || left(w, k, f.crew)) && ++st[slot(k, SS.heard)] >= T(f.secs)) { st[u] |= 1 << c; st[slot(k, SS.heard)] = 0; if (arrival(s.crews[c]) === 2) { st[slot(k, SS.came)] = 1; bring(w, k, c); } }
   }
   const r = runnerOf(w, k);
-  if (r && st[slot(k, SS.ran)] === RAN.there && r.wakes >= 0 && st[u] & (1 << s.who[r.n][2])) st[u] |= 1 << r.wakes;
+  if (r && r.wakes >= 0 && stayed(w, k, r.wakes) && st[u] & (1 << s.who[r.n][2])) st[u] |= 1 << r.wakes;
   if (packs && st[u]) runOff(w, k, packs);
   tickRunner(w, k);
   tickAgain(w, k);
@@ -968,7 +972,7 @@ function director(w: World): void {
     if (t.stops[p] === STOP_PHASE.ahead) { if (wizardNear(w, m.x, m.y) < TRIP.lay) layStop(w, k); continue; }
     if (t.stops[p] === STOP_PHASE.fight) feltAt(w, k);
     if (k === TOWN) tickTown(w); else tickStop(w, k);
-    if (t.stops[p] === STOP_PHASE.fight && k !== TOWN && w.clock[0] % T(1) === 0 && shakenOff(w, k, m)) { if (k === GATED && gateOpen(w)) { won(w, k); continue; } const fell = t.stops[slot(k, SS.fell)]; anew(w, k, t.stops[slot(k, SS.by)], t.stops[slot(k, SS.help)], haulPhase(w) === HAUL_PHASE.gone); t.stops[slot(k, SS.fell)] = fell; continue; }
+    if (t.stops[p] === STOP_PHASE.fight && k !== TOWN && w.clock[0] % T(1) === 0 && shakenOff(w, k, m)) { if (k === GATED && gateOpen(w)) { won(w, k); continue; } const fell = t.stops[slot(k, SS.fell)], hard = t.stops[slot(k, SS.hard)]; anew(w, k, t.stops[slot(k, SS.by)], t.stops[slot(k, SS.help)], haulPhase(w) === HAUL_PHASE.gone); t.stops[slot(k, SS.fell)] = fell; t.stops[slot(k, SS.hard)] = hard; continue; }
     if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close ||= wizardNear(w, m.x, m.y) < TRIP.lay; }
     // (one they went past, never fought, is laid again when they come back: a wide land has more people than there is room for at once)
     else if (k !== TOWN && t.stops[p] === STOP_PHASE.laid && !t.stops[slot(k, SS.met)] && wizardFallen(w, m) > TRIP.lay * TRIP.leaves) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; }

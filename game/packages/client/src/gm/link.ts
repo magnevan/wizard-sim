@@ -93,7 +93,9 @@ export class GmLink {
 
   /** Another land has begun: what was on its way to the last one is not made on this one (lazy-panels.ts dropWaiting). */
   private dropped(): void {
-    for (const p of [this.sent, this.turning]) if (p) this.answer(p.d.n, false, 'It did not happen: they have come to another land. Look again.');
+    if (this.sent) this.answer(this.sent.d.n, false, 'It did not happen: they have come to another land. Look again.');
+    // (a value is the match's, not the land's: it may still take)
+    if (this.turning) this.answer(this.turning.d.n, false, 'They have come to another land before it was in force. It may still take: look again.');
   }
 
   private answer(n: number, ok: boolean, text: string, says?: string, met?: boolean): void { this.send('gm:answer', { n, ok, text, says, met }); }

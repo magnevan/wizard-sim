@@ -10,7 +10,7 @@ topic: Sim and determinism
 **Decision.**
 - `tools/wilds/region-scene.mjs` never writes a road marker twice, and `test/road-check.ts` fails a land whose runner or newcomers have a place further than `TRIP.arrives.most` from the stop.
 - For lands already dealt, a runner with a place that far runs to the next road marker (`runsWhere` in `trip.ts`), and newcomers skip such a place (`farFrom`).
-- Whoever has been fetched belongs at the stop from then on: after a lost try they wait where the runner stood, and wake with his crew (`stayed`, `sendHome`).
+- Whoever has been fetched belongs at the stop from then on: after a lost try they wait where the runner stood, and wake with his crew. A crew that lives at the stop, and that he only wakes, keeps its own places (`stayed`, `sendHome`).
 - Somebody in a fight with rock between them and a wizard who is outside that field walks to the road at the stop first (`roundRock`). The way there is one search over the land for each stop, kept, as for a runner.
 - An archer takes shelter behind a brute or a shield only within 16 u (`COVER_FROM` in `enemies.ts`). Without a limit one of them left a fight for a brute asleep at the next stop, 50 u off.
 

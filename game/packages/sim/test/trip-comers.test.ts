@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { AI, ARCH, GM_ARG, KIND, MAX_SEATS, NO_INPUT, SCREEN, STOPS, STOP_PHASE, TRIP, cheatInput, createWorld, lurks, markerOf, placeAt, step, stopPhase, stopsNow, tripMoves, tripSpots, type Room, type World } from '../src';
 import { clearWay, onFoot } from '../src/nav';
-import { onScreen } from '../src/jobs';
+import { onScreen, wayIn } from '../src/jobs';
 import { spawnEnemy } from '../src/spawn';
 import { registerRoom } from '../src/world';
 import { at, foes, room as roomOf } from './trip-walk';
@@ -63,6 +63,25 @@ describe('who comes into a fight on the trip', () => {
     for (const i of fetched(w)) expect(lurks(w, i)).toBe(false);
   });
 
+  it('a crew the runner only wakes stays where it lives after a lost try', () => {
+    const w = room(), b = w.bodies, k = stopOf('village'), r = STOPS[k].runner!, [x, y] = at(w, STOPS[k].who[r.n][0]);
+    put(w, [x + 4, y + 3]); go(w, 3); expect(stopPhase(w, 'village')).toBe(STOP_PHASE.fight);
+    const crew = (): number[] => of(w, 'village').filter((i) => STOPS[k].who[w.trip!.place[i]]?.[2] === r.wakes), where = (): string[] => crew().map((i) => `${w.trip!.place[i]}: ${Math.round(b.x[i])}, ${Math.round(b.y[i])}`).sort();
+    const drum = (): number[] => crew().filter((i) => b.arch[i] === ARCH.wardrum).flatMap((i) => [b.x[i], b.y[i]]), had = drum();
+    expect(had).toHaveLength(2);
+    hold(w, 15); expect(stopsNow(w).find((s) => s.id === 'village')!.runner).toBe('there');
+    for (let n = 0; n < 2; n++) { b.hp[0] = -200; go(w, 60 * (TRIP.again + 1)); }
+    expect(drum()).toEqual(had);
+    for (const i of crew()) { const [px, py] = at(w, STOPS[k].who[w.trip!.place[i]][0]); expect(Math.hypot(b.x[i] - px, b.y[i] - py), where().join('; ')).toBeLessThan(TRIP.strays); }
+  });
+
+  it('nobody comes in round a friend who is far away', () => {
+    const w = room(2), b = w.bodies, [x, y] = byCutters(w);
+    put(w, [x, y]); put(w, at(w, 'way-0'), 1); go(w, 2);
+    expect(Math.hypot(b.x[1] - x, b.y[1] - y)).toBeGreaterThan(80);
+    for (let a = 0; a < 16; a++) { const m = wayIn(w, x + Math.cos(a * 0.39) * 6, y + Math.sin(a * 0.39) * 6, 0); if (m) expect(Math.hypot(m[0] - x, m[1] - y)).toBeLessThan(50); }
+  });
+
   it('whoever has rock between them and a wizard far off goes round it', () => {
     const w = room(), b = w.bodies, [x, y] = byCutters(w), k = stopOf('cutters');
     put(w, [x, y]); go(w, 3); hold(w, 10);
@@ -111,6 +130,18 @@ describe('the stops ahead', () => {
     expect(size(fight((w) => { w.bodies.hp[1] = w.bodies.maxHp[1] * (TRIP.easy - 0.05); go(w, 1); whole(w); }), 'camp')).toBe(0);
     expect(size(fight((w) => { w.bodies.hp[1] = -5; go(w, 3); whole(w); }), 'camp')).toBe(0);
     expect(size(fight((w) => { w.bodies.hp[1] = w.bodies.maxHp[1] * (TRIP.easy + 0.1); go(w, 1); whole(w); }), 'camp')).toBe(1);
+  });
+
+  it('don\'t grow after a fight they were nearly down in, walked away from and came back to whole', () => {
+    const w = fight((v) => {
+      v.bodies.hp[1] = v.bodies.maxHp[1] * 0.1; go(v, 1);
+      hold(v, 0); for (const s of [0, 1]) put(v, at(v, 'way-0'), s);
+      for (let n = 0; n < 10 && stopPhase(v, 'cutters') === STOP_PHASE.fight; n++) { whole(v); go(v, 60); }
+      expect(stopPhase(v, 'cutters')).not.toBe(STOP_PHASE.fight);
+      whole(v); put(v, byCutters(v)); put(v, byCutters(v), 1); go(v, 30);
+      expect(stopPhase(v, 'cutters')).toBe(STOP_PHASE.fight);
+    });
+    expect(size(w, 'camp')).toBe(0);
   });
 
   it('don\'t grow after a fight that was lost before it was won', () => {

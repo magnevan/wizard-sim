@@ -57,7 +57,15 @@ const barred = (w: World, i: number): boolean => {
 /** How far (px) the health bar over them stands up to clear their ward's arc. */
 const archLift = (w: World, i: number): number => (arcOf(w, i).length ? 7 : 0);
 
+/** Just over where body i's health bar is or would be, clear of what a Life ward adds to it (HUD px; NaN behind the camera). */
+export function overBar(w: World, i: number, v: MarkView): { x: number; y: number } {
+  const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i) * growthOf(w, i));
+  return { x: Math.round(p.x), y: Math.round(p.y) - 9 - archLift(w, i) - (i < MAX_SEATS && w.seats.lifeHp[i] > 0 ? 3 : 0) };
+}
+
 export class HudMarks {
+  /** Room taken over a seat's health bar (HUD px; friend-runes.ts): the numbers rise from above it. */
+  over: (seat: number) => number = () => 0;
   private pops: Pop[] = [];
 
   /** A sim event (t: sim seconds): hits and heals become numbers. */
@@ -157,7 +165,7 @@ export class HudMarks {
       const p = f.placed ? v.toHud(f.hx, f.hy, bodyHeight(w, f.who) * growthOf(w, f.who)) : v.toHud(f.x, f.y, 2);
       if (Number.isNaN(p.x)) continue;
       // clear of the bars, which stand higher over an arc or in a Life ward's rim
-      const lift = f.placed ? archLift(w, f.who) + (f.who < MAX_SEATS && w.seats.lifeHp[f.who] > 0 ? 4 : 0) : 0;
+      const lift = f.placed ? archLift(w, f.who) + (f.who < MAX_SEATS ? (w.seats.lifeHp[f.who] > 0 ? 4 : 0) + this.over(f.who) : 0) : 0;
       const q = Math.max(0, e) / POP_LIFE, px2 = p.x + (rand(f.seed, 1) - 0.5) * 8, py2 = p.y - 14 - lift - easeOut(Math.min(1, q * 1.6)) * 8;
       if (q > 0.7 && X.bay(Math.round(px2), Math.round(py2 + e * 60)) < (q - 0.7) / 0.3) continue;
       const str = f.text ? f.text : (f.heal ? '+' : '') + f.n;

@@ -26,7 +26,8 @@ import { WaitRing } from '../wait-ring';
 import { WavePanel } from '../wave-panel';
 import { roomView } from '../room-views';
 import { edgeMarks, paintMarks, type EdgeCamera, type EdgeMark } from '../edge-marks-core';
-import { HudMarks } from './hud-marks';
+import { HudMarks, overBar } from './hud-marks';
+import { FriendRunes } from '../friend-runes';
 import type { Camera3D } from './camera3d';
 import type { RuneFlight } from './fx/infusion';
 
@@ -56,6 +57,8 @@ export class Hud3D {
   readonly rest: RestBar;
   /** How long a queued spell still waits, round the cursor (DOM). */
   readonly wait: WaitRing;
+  /** What each friend has queued, over their health bar (DOM). */
+  private readonly friends: FriendRunes;
   /** What there is to do at a camp in the evening (DOM). */
   readonly camp: CampPanel;
   /** What the people of a story give you (DOM). */
@@ -100,6 +103,8 @@ export class Hud3D {
     this.night.className = 'world'; // (moment-view.ts leaves it be)
     canvas.after(this.edge);
     canvas.before(this.night);
+    this.friends = new FriendRunes(canvas.parentElement!); // (under the panels)
+    this.marks.over = (s) => this.friends.room[s] / this.base;
     this.paint = new PaintedHud(canvas.parentElement!);
     this.device = new DevicePanel(canvas.parentElement!);
     this.asks = new PromptPanel(canvas.parentElement!);
@@ -129,7 +134,7 @@ export class Hud3D {
     this.art.c.width = this.hudW; this.art.c.height = this.hudH;
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
     this.paintBox = this.paint.resize(screenW, screenH); this.asks.resize(this.paintBox); this.device.resize(screenW, screenH, this.paintBox);
-    this.wait.resize(screenH); this.rest.place(this.paintBox); this.spoken.resize(); this.waves.resize(screenH); this.pack.resize(screenW, screenH); this.camp.resize(screenW, screenH); this.gift.resize(screenW, screenH);
+    this.wait.resize(screenH); this.friends.resize(screenH); this.rest.place(this.paintBox); this.spoken.resize(); this.waves.resize(screenH); this.pack.resize(screenW, screenH); this.camp.resize(screenW, screenH); this.gift.resize(screenW, screenH);
   }
 
   /** What the bottom of the view is taken by, for whatever keeps clear of it (CSS px): the driven defence's bar, or the painted HUD (its place, shown or not). */
@@ -166,6 +171,10 @@ export class Hud3D {
       const g = ground(x, y), p = this.project(cam, g.x, g.y + h, g.z, false);
       return { x: p.x / k, y: p.y / k };
     };
+    this.friends.update(w, this.seat, t, (s) => {
+      const [sx, sy] = at(s), g = ground(sx, sy), m = this.project(cam, g.x, g.y + AIM_H, g.z, false), p = overBar(w, s, { at, toHud });
+      return m.x > 0 && m.x < this.sw && m.y > 0 && m.y < this.sh ? { x: p.x * k, y: p.y * k } : null; // (NaN is off the view too)
+    });
     this.marks.draw(c, w, { at, toHud }, t, ct);
     const play = { x0: 0, y0: 0, x1: this.sw, y1: this.sh - this.barRect().h };
     const bar = this.paint.rect.shown ? this.paintBox : undefined;

@@ -70,6 +70,11 @@ const CSS = `
 .cap .pip img + img { filter: var(--lit); }
 .cap .free { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font: 700 13px/14px 'Palatino Linotype', Georgia, serif; color: #e2c4ff; text-shadow: 0 1px 2px #000, 0 0 6px #7a2cff; }
 .cap:not(.sigil) .free { color: #fff0d2; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+/* (a jewel of the crown on the cap's top left; the key's letter has the right) */
+.cap .gem { position: absolute; left: 7px; top: -2px; width: 11px; height: 11px; display: none; transform: rotate(45deg); border: 1.5px solid #e6b45c; border-radius: 2px; box-shadow: 0 1px 2px #000; }
+.cap .gem.lit { display: block; background: linear-gradient(135deg, #fff 8%, var(--fill) 45%); box-shadow: 0 0 6px var(--fill), 0 1px 2px #000; }
+.cap .gem.dark { display: block; background: #17101a; border-color: #7a6a5c; }
+.cap.locked .gem { display: none; }
 .cap.down .face { transform: translateY(2px); }
 .cap.down .c-n { opacity: 0; } .cap.down .c-d { opacity: 1; }
 .cap.lit .c-n { opacity: 0; } .cap.lit .c-l { opacity: 1; }

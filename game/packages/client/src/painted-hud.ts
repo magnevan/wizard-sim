@@ -8,7 +8,7 @@
  * why: code/2026-12-21-painted-hud-dom
  */
 import type { Cover } from './edge-marks-core';
-import { ARCHETYPES, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, concMax, elementId, flameFought, flameOn, freeBindings, fullMask, leadPhase, normalHp, opened, poolCap, runeFeed, runeRate, runesOwed, sigilReady, sinkOf, wallShut, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, MAX_SEATS, N_EL, SINK, STRUCT, T, WEST_LEAD, bindMax, concMax, elementId, flameFought, flameOn, freeBindings, fullMask, jewelOf, leadPhase, normalHp, opened, poolCap, runeFeed, runeRate, runesOwed, sigilReady, sinkOf, wallShut, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
@@ -398,6 +398,7 @@ export class PaintedHud {
         }
       }
       cap.state(cls.trim());
+      cap.jewel(jewelOf(w, i, id));
       if (locked) this.lacks.add(element); else this.lacks.delete(element);
       if (locked) continue;
       runes++;

@@ -10,6 +10,7 @@ import { ARCHETYPES } from './archetypes';
 import { PATIENTS } from './patients-roster';
 import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T } from './config';
 import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
+import { itemRunes } from './worn';
 import { createRng, type RngState } from './rng';
 import { type Pt, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
@@ -841,7 +842,7 @@ export function unlock(w: World, id: number, max: number): void {
   for (let k = id - 1; k < c.length; k += N_EL) c[k] = Math.max(0, had + c[k] - pools[id - 1]);
 }
 
-/** What the Tools panel has changed and keeps changed (cheats.ts): per seat CHEAT bits, and per element how many runes it added to (or took from) what the game gives. */
+/** What the Tools panel has changed and keeps changed (cheats.ts): per seat CHEAT bits and the items worn (worn.ts), and per element how many runes it added to (or took from) what the game gives. */
 export interface Cheats { flags: Uint8Array; runes: Int8Array }
 export const CHEAT = { infinite: 1, god: 2 } as const;
 /** Cheats as plain data: what crosses to the next room. A save never holds them. */
@@ -1109,13 +1110,14 @@ export const fullRunes = (id: number): number =>
   id === EL.shield ? CASTING.concMax / CASTING.concPerRune : id === EL.sigil ? CASTING.bindings : RUNES.max[elementName(id)];
 /**
  * What seat `i` has of element `id` (1..KEYED_EL; in fullRunes' units, 0 = locked): the mode's (Survive's weak start and
- * power-ups, a defence's Fire), else the party's, else the config's; then what a cheat gave or took, up to runeCap.
+ * power-ups, a defence's Fire), else the party's, else the config's; then what a cheat gave or took, up to runeCap, and what an item worn adds.
  * `usual`: without the cheat.
  */
 export function runesOf(w: World, i: number, id: number, usual = false): number {
   const base = w.mode.runeMax ? w.mode.runeMax(w, i, id) : w.party ? w.party.pools[id - 1] : fullRunes(id);
-  const cheat = w.cheats.runes[i * N_EL + id - 1], more = w.mode.runeGift?.(w, i, id) ?? 0;
-  if (!cheat || usual || (w.battery && w.battery.drive[i] >= 0)) return base + more; // a driver holds the defence's runes, not their own
+  const driving = !!w.battery && w.battery.drive[i] >= 0; // a driver holds the defence's runes, not their own
+  const cheat = w.cheats.runes[i * N_EL + id - 1], more = (w.mode.runeGift?.(w, i, id) ?? 0) + (driving ? 0 : itemRunes(w, i, id));
+  if (!cheat || usual || driving) return base + more;
   return Math.max(0, Math.min(Math.max(base, fullRunes(id)), base + cheat)) + more;
 }
 /** The most a cheat can give seat `i` of element `id`: its full size, or what the game gives when that is more. */

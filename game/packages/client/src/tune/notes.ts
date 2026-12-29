@@ -271,7 +271,7 @@ add('casting', {
   concRegen: { text: 'Concentration regained a second in a fight.', reach: 'shield/*', works: 'casting.concQuiet structures.idleDrain structures.wardDrainMult casting.concMax' },
   concQuiet: { text: 'Concentration regained a second out of combat: no enemy near anybody, nobody down, burning or hurt for 3 s, no fight under way.', reach: 'shield/*', works: 'casting.concRegen casting.concMax casting.blinkCost' },
   concPerRune: { text: 'Survive: Concentration per Shield step, at the start and from power-ups.', reach: 'in:survive shield/*', works: 'runes.surviveStart' },
-  blinkCost: { text: 'Concentration per Blink.', reach: 'shield/force', works: 'casting.concMax casting.concRegen' },
+  blinkCost: { text: 'Concentration per Blink, 10 less in the Blink boots.', reach: 'shield/force', works: 'casting.concMax casting.concRegen' },
   wardGeneral: { text: 'Concentration a plain ward (Shield alone) loses per point of damage it blocks.', reach: 'shield/self', works: 'structures.wardSoftens casting.concMax casting.concRegen' },
   wardSpecific: { text: 'Concentration an elemental ward loses per point of its elements that gets through: at 1, half of what is left goes to Concentration, half to health.', reach: 'shield/self', works: 'structures.wardSoftens casting.concMax casting.concRegen' },
   wardRune: { text: 'What a Cold or Water rune costs a ward, as damage. They deal less, but the ward stops their effect too.', reach: 'shield/self', works: 'casting.wardGeneral casting.wardSpecific damage.cold damage.water' },

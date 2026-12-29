@@ -10,7 +10,7 @@
  */
 import { perkOf } from './art/perks';
 import {
-  ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, N_PU, PU, type Cheat, type World, TIRED,
+  ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, WEARS, WEAR_OFF, WEAR_SLOTS, N_PU, PU, wears, wornBy, type Cheat, type World, TIRED,
 } from '@wizard-sim/sim';
 import { EL as RAMP } from './art/px';
 import type { ViewCamera } from './game-view';
@@ -125,6 +125,8 @@ export class ToolsPanel extends DebugPanel {
     const forWho = (label: string, what: Cheat['do'], tip = '') => act(label, () => ({ do: what, who: this.who }), tip);
     this.fillCheats(panelSection('Cheats', true, root), forWho);
     this.fillRunes(panelSection('Runes', true, root), forWho);
+
+    this.fillItems(panelSection('Items (a trial)', true, root));
 
     const timeB = panelSection('Time', true, root);
     const time = h('div', 'tune-line');
@@ -257,6 +259,24 @@ export class ToolsPanel extends DebugPanel {
     line.append(forWho('All runes', 'allRunes', 'Every element at its full size'), forWho('No runes', 'noRunes'),
       forWho('Reset', 'usualRunes', 'What the level itself has given so far'));
     body.append(grid, line);
+  }
+
+  /** What whoever is picked wears, two at a time. */
+  private fillItems(body: HTMLElement): void {
+    const hint = h('div', 'tune-hint', `Wear up to ${WEAR_SLOTS}. Taking the crown off and on lights its jewels again.`);
+    WEARS.forEach((item, k) => {
+      const line = h('div', 'tune-line'), lab = h('label', 'tune-check'), box = h('input');
+      box.type = 'checkbox'; box.dataset.cheat = `item-${item.id}`; lab.title = item.says;
+      box.addEventListener('change', () => this.cheat({ do: 'wear', who: this.who, arg: k + (box.checked ? 0 : WEAR_OFF) }));
+      lab.append(box, document.createTextNode(`${item.name}: ${item.short}`));
+      line.appendChild(lab); body.appendChild(line);
+      this.syncs.push(() => {
+        const w = this.world, on = this.seats(), n = on.filter((s) => wears(w, s, item.id)).length;
+        box.checked = n > 0 && n === on.length; box.indeterminate = n > 0 && n < on.length;
+        box.disabled = !box.checked && on.every((s) => wears(w, s, item.id) || wornBy(w, s) >= WEAR_SLOTS);
+      });
+    });
+    body.appendChild(hint);
   }
 
   private placeSection(x: { label: string; fill: (body: HTMLElement) => void }): void {

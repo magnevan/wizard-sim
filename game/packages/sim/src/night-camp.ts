@@ -13,6 +13,7 @@ import { HOUR } from './day';
 import { SINK, TIRED } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
+import { relight } from './worn';
 import { AIM_UNIT, BTN, CAMP_PRESS, NO_INPUT, type PlayerInput } from './input';
 import { canStand, clearWay, wayFrom } from './nav';
 import { packGive, packHas, packTake } from './pack';
@@ -574,6 +575,7 @@ function deepNight(w: World): void {
     stand(w, i, n.act[i] === CAMP_ACT.watch ? nightSeat(w, i) : nightBed(w, i));
     b.down[i] = sat && n.act[i] !== CAMP_ACT.watch ? T(0.4) : 0;
   }
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) relight(w, i); // (a crown's jewels: before the runes come back, theirs too)
   rested(w, nothing ? NIGHT.caughtOut : 1);
   w.day!.pos[0] = HOUR.night;
   const all = visitors(w);

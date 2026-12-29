@@ -35,7 +35,7 @@ export const STAG = {
   /** u they keep from a wizard they run past. */
   berth: 2.7,
   /** u from the middle that a wizard has to come for it to begin, and s until the first of them turns in. */
-  begins: 9, first: 3.5,
+  begins: 12, first: 3.5,
   /** s from one that turns in to the next, by the round; and every how many it is the stag. */
   every: [3.2, 3.6, 3.2], turn: 3,
   /** u further from who it means than they are from the middle that the stag is as it turns in: it comes from across the ring, so a stone behind them lies on its way. */
@@ -44,12 +44,12 @@ export const STAG = {
   paws: 1.15, tracks: 0.7, speed: 17, past: 7.5,
   /** u from its middle that it hits, what that does, and u/s aside. */
   wide: 0.85, hurts: 16, throws: 9,
-  /** u from a stone's middle to where it stops, half as wide as the stone's walls. */
-  stone: 1.45, stoneR: 0.95,
+  /** u from its middle to its nose, which is what hits; half as wide as a stone's walls. */
+  nose: 2.1, stoneR: 0.95,
   /** s it lies there, before a stone and before a wall; s in which it goes through a second wall; × what it does that a wall takes; s it takes to get up. */
   lies: 5.5, liesWall: 2.75, wise: 12, breaks: 6, rises: 1.2,
   /** Its health, and the share of that each friend adds. */
-  hp: 540, perFriend: 0.6,
+  hp: 780, perFriend: 0.6,
   /** u that nobody may be from the middle for `gone` s for the round to start over; s with everybody down before it does. */
   leaves: 26, gone: 3, again: 2.5,
   /** u from it that the antlers can be put back. */
@@ -185,13 +185,19 @@ function place(w: World, k: number): [number, number] {
   return [m.x + ux * r, m.y + uy * r];
 }
 
+/** Turns animal k a little toward a point. */
+function turns(w: World, k: number, x: number, y: number): void {
+  const turn = angleDiff(atan2Turns(y - at(w, k, P.y), x - at(w, k, P.x)), at(w, k, P.face));
+  setP(w, k, P.face, (at(w, k, P.face) + Math.max(-0.02, Math.min(0.02, turn)) + 1) % 1);
+}
+
 /** Steps animal k toward a point. True once it is there. */
 function goes(w: World, k: number, x: number, y: number, speed: number): boolean {
   const dx = x - at(w, k, P.x), dy = y - at(w, k, P.y), d = len(dx, dy), step = speed / 60;
   if (d > 1e-6) {
-    const u = Math.min(1, step / d), turn = angleDiff(atan2Turns(dy, dx), at(w, k, P.face));
+    const u = Math.min(1, step / d);
+    if (d > step * 0.5) turns(w, k, x, y);
     setP(w, k, P.x, at(w, k, P.x) + dx * u); setP(w, k, P.y, at(w, k, P.y) + dy * u);
-    if (d > step * 0.5) setP(w, k, P.face, (at(w, k, P.face) + Math.max(-0.02, Math.min(0.02, turn)) + 1) % 1);
   }
   return d <= step;
 }
@@ -218,7 +224,7 @@ function mark(w: World, k: number): void {
 
 /** The stag has run into something as hard as it is: the smoke is off it, and it lies there. */
 function falls(w: World, ux: number, uy: number, stone: boolean): void {
-  const st = w.stag!.state, x = at(w, 0, P.x) - ux * 0.5, y = at(w, 0, P.y) - uy * 0.5, all = health(w);
+  const st = w.stag!.state, x = at(w, 0, P.x), y = at(w, 0, P.y), all = health(w);
   setP(w, 0, P.x, x); setP(w, 0, P.y, y);
   does(w, 0, DEER_DOES.lies);
   // (how long is kept as ticks already gone)
@@ -226,7 +232,7 @@ function falls(w: World, ux: number, uy: number, stone: boolean): void {
   const i = spawnEnemy(w, ARCH.stag, x, y, { face: at(w, 0, P.face) });
   st[S.body] = i + 1;
   if (i >= 0) { w.bodies.maxHp[i] = all; w.bodies.hp[i] = all * w.stag!.at[A.share]; }
-  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.crash, who: i, x: x + ux, y: y + uy });
+  w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.crash, who: i, x: x + ux * STAG.nose, y: y + uy * STAG.nose });
 }
 
 /** A tick of animal k's run: through whoever is on its line, and the stag into what is hard. */
@@ -235,8 +241,8 @@ function charge(w: World, k: number): void {
   if (d <= step) { does(w, k, DEER_DOES.runs); return; }
   const ux = dx / d, uy = dy / d;
   // a wall somebody raised: the others are only smoke, and end there
-  const [free, wall] = clipRay(w, x, y, ux, uy, STAG.wide + step, TEAM.enemies, true);
-  if (wall >= 0 && wall < MAX_WALLS && free < STAG.wide + step && w.walls.owner[wall] !== TERRAIN) {
+  const [free, wall] = clipRay(w, x, y, ux, uy, STAG.nose + step, TEAM.enemies, true);
+  if (wall >= 0 && wall < MAX_WALLS && free < STAG.nose + step && w.walls.owner[wall] !== TERRAIN) {
     damageWall(w, wall, STAG.hurts * STAG.breaks * (k ? 0.5 : 1), 0, x, y);
     if (k) { does(w, k, DEER_DOES.runs); return; }
     if (w.clock[0] - st[S.wall] >= T(STAG.wise)) { st[S.wall] = w.clock[0]; falls(w, ux, uy, false); return; }
@@ -248,7 +254,7 @@ function charge(w: World, k: number): void {
       const m = stones[n];
       if (st[S.broken] & (1 << n) || (third && st[S.last] === n + 1)) continue;
       const ahead = (m.x - x) * ux + (m.y - y) * uy, off = Math.abs((m.x - x) * uy - (m.y - y) * ux);
-      if (ahead <= 0 || off > STAG.stoneR + 0.35 || len(m.x - x, m.y - y) > STAG.stone + step) continue;
+      if (ahead <= 0 || off > STAG.stoneR + STAG.wide || len(m.x - x, m.y - y) > STAG.stoneR + STAG.nose + step) continue;
       st[S.last] = n + 1;
       if (third && n > 1) { st[S.broken] |= 1 << n; w.events.push({ tick: w.clock[0], kind: 'burst', who: TERRAIN, x: m.x, y: m.y, amount: 1.2, look: EL.earth, ev: EV.wallBreak }); tickStones(w); }
       falls(w, ux, uy, true);
@@ -260,7 +266,7 @@ function charge(w: World, k: number): void {
   const src = st[S.herd] - 1;
   for (let s = 0; s < MAX_BODIES; s++) {
     if ((s < MAX_SEATS ? !standing(w, s) : b.kind[s] !== KIND.ally || !alive(w, s)) || (s < 31 && of(w, k, D.hit) & (1 << s))) continue;
-    if (segDist(b.x[s], b.y[s], x, y, nx, ny)[0] > STAG.wide + b.r[s]) continue;
+    if (segDist(b.x[s], b.y[s], x, y, nx + ux * (STAG.nose - STAG.wide), ny + uy * (STAG.nose - STAG.wide))[0] > STAG.wide + b.r[s]) continue;
     if (s < 31) setD(w, k, D.hit, of(w, k, D.hit) | (1 << s));
     const side = (b.x[s] - nx) * -uy + (b.y[s] - ny) * ux >= 0 ? 1 : -1, kx = ux * 0.6 - uy * side, ky = uy * 0.6 + ux * side, l = len(kx, ky);
     if (src >= 0) { b.x[src] = x; b.y[src] = y; strike(w, src, s, STAG.hurts, STAG.throws, kx / l, ky / l); }
@@ -326,6 +332,8 @@ function wolfTarget(w: World, i: number): number {
 export function wolfRest(w: World, i: number): Rest | undefined {
   if (!w.stag || w.bodies.arch[i] !== ARCH.wolf || w.bodies.kind[i] !== KIND.enemy) return undefined;
   const b = w.bodies, m = mid(w), x = b.x[i] - m.x, y = b.y[i] - m.y, r = len(x, y), a = atan2Turns(y, x), t = wolfTarget(w, i), R = STAG.prowls;
+  // (beaten, the stag calls them off: away into the wood, and gone)
+  if (w.stag.state[S.phase] >= STAG_PHASE.kneels) return [m.x + cosTurns(a) * (R + 3), m.y + sinTurns(a) * (R + 3), 1.6];
   const out = (to: number, pace: number): Rest => [m.x + cosTurns(to) * R, m.y + sinTurns(to) * R, pace];
   const inside = r < places(w).glows.reduce((d, g) => Math.max(d, len(g.x - m.x, g.y - m.y)), 0) + 1;
   if (inGlow(w, b.x[i], b.y[i])) return inside && t >= 0 ? undefined : out(a, 1.3); // (it is caught in the light: off, or on if somebody is just there)
@@ -342,11 +350,14 @@ function tickStag(w: World): void {
   const st = w.stag!.state, m = mid(w);
   st[S.t]++;
   fixtures(w); tickStones(w);
+  if (st[S.phase] >= STAG_PHASE.kneels) { const b = w.bodies; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.wolf && len(b.x[i] - m.x, b.y[i] - m.y) > STAG.prowls) b.kind[i] = KIND.none; }
   if (st[S.phase] === STAG_PHASE.over) return;
   if (st[S.phase] === STAG_PHASE.quiet) { if (near(w, m.x, m.y) < STAG.begins) startStag(w, 0); return; }
-  w.stag!.at[A.base] = (w.stag!.at[A.base] + STAG.runs / 60 / (2 * Math.PI * STAG.ring)) % 1;
+  // (once the stag kneels, the others stand round it and look on)
+  const runs = st[S.phase] === STAG_PHASE.fight;
+  if (runs) w.stag!.at[A.base] = (w.stag!.at[A.base] + STAG.runs / 60 / (2 * Math.PI * STAG.ring)) % 1;
   workAdd('stag', STAG.herd);
-  if (st[S.phase] === STAG_PHASE.fight) {
+  if (runs) {
     st[S.gone] = near(w, m.x, m.y) > STAG.leaves ? st[S.gone] + 1 : 0;
     if (st[S.gone] > T(STAG.gone)) { startStag(w, st[S.round], st[S.round] ? STAG_PHASE.fight : STAG_PHASE.quiet); st[S.gone] = T(STAG.gone); return; }
     if (of(w, 0, D.does) !== DEER_DOES.lies && ++st[S.came] >= st[S.next]) {
@@ -359,7 +370,7 @@ function tickStag(w: World): void {
   for (let k = 0; k < STAG.herd; k++) {
     const what = of(w, k, D.does), t = of(w, k, D.t) + 1;
     setD(w, k, D.t, t);
-    if (what === DEER_DOES.runs) { const [x, y] = place(w, k); goes(w, k, x, y, STAG.back); }
+    if (what === DEER_DOES.runs) { const [x, y] = place(w, k); if (goes(w, k, x, y, STAG.back) && !runs) turns(w, k, m.x, m.y); }
     else if (what === DEER_DOES.paws) {
       if (!standing(w, of(w, k, D.at))) { does(w, k, DEER_DOES.runs); continue; }
       if (t < T(STAG.paws * STAG.tracks)) mark(w, k);

@@ -249,6 +249,8 @@ const SHOTS = [
   { name: 'merchant-12', q: 'shot=merchant&cam=12&local=0' },
   // the barrow in plain blocks (--only barrow-chamber,barrow-gallery,barrow-tomb,barrow-hall; sim barrow.ts)
   { name: 'barrow-chamber', q: 'shot=barrow' }, { name: 'barrow-gallery', q: 'shot=barrow-gallery&at=gallery&shotTicks=40' }, { name: 'barrow-tomb', q: 'shot=barrow-tomb&at=gallery&shotTicks=30' }, { name: 'barrow-hall', q: 'shot=barrow-hall&at=hall&shotTicks=60' },
+  // the white stag at the old stones (--only stag-waits,stag-runs,stag-paws,stag-charges,stag-lies,stag-dark,stag-wolves,stag-broken,stag-kneels,stag-home; -close zoomed in; sim stag.ts)
+  ...['waits', 'runs', 'paws', 'charges', 'lies', 'dark', 'wolves', 'broken', 'kneels', 'home'].flatMap((m) => [{ name: `stag-${m}`, q: `shot=stag-${m}&local=${m === 'waits' ? 0 : 1}` }, { name: `stag-${m}-close`, q: `shot=stag-${m}&cam=16&local=0` }]),
   // the ox who follows a bell (--only furrow-start,furrow-bend,furrow-gate,furrow-yard,furrow-behind,furrow-beside; -close zoomed in; sim ox.ts)
   ...['start', 'bend', 'gate', 'yard'].flatMap((m) => [{ name: `furrow-${m}`, q: `shot=furrow-${m}&local=0` }, { name: `furrow-${m}-close`, q: `shot=furrow-${m}&cam=16&local=0` }]), { name: 'furrow-behind', q: 'shot=furrow-yard&local=1' }, { name: 'furrow-beside', q: 'shot=furrow-beside&local=2' },   // as the one who walks behind him sees it, and one he would hide
   // the toll gate in three lengths (--only lengths-short,lengths-standard,lengths-long; -on begun, by s)

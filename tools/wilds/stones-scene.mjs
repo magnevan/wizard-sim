@@ -37,6 +37,8 @@ const put = (piece, [x, y], more = {}) => objects.push({ id: `${piece.split('.')
 const loose = (piece, [x, y], bearing = spin()) => objects.push({ id: `${piece.split('.')[1]}-${n++}`, kind: 'loose', piece, at: [round(x / G), round(y / G)], h: 0, bearing });
 // old trees round the clearing, none where it would stand between the camera and the stones
 for (let k = 0; k < 15; k++) { const a = 0.36 + (k / 15) * 0.78, p = at(a, 28.5 + (k % 2) * 3.5); if (p[0] > 5 && p[1] > 5 && p[0] < N * G - 5 && p[1] < N * G - 5) put(k % 3 ? 'setpiece.tree-old' : 'setpiece.tree-old-split', p); }
+// one more lamp beside the way in, and a stone that stands apart (the game has both models for the ring from these)
+put('dress.lantern-post', [M + 7.5, M + 18.5]); put('dress.standing-stone', [M - 8.5, M + 18]);
 for (let k = 0; k < 26; k++) loose('dress.fern', at(k / 26 + rnd() * 0.02, 20.5 + rnd() * 3.4));
 
 const scene = {

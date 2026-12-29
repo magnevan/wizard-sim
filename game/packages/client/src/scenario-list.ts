@@ -33,6 +33,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'barrow', name: 'A barrow, in plain blocks', blurb: 'Fighting indoors: close rooms, the dead in the walls, a hall that shuts.', room: 'barrow', kind: 'test' },
   { id: 'lengths', name: 'One fight, three lengths', blurb: 'The goblins\' toll gate as a short, a standard and a long fight.', room: 'lengths', kind: 'test' },
   { id: 'furrow', name: 'The ox and his bell', blurb: 'Carry a bell and a beast as big as a cottage follows, all the way to a barn.', room: 'furrow', kind: 'test' },
+  { id: 'stag', name: 'The white stag', blurb: 'A herd of smoke runs round the old stones at night. Get the stag to hit one.', room: 'stag', kind: 'test' },
   { id: 'portals', name: 'Glass and portals', blurb: 'Magic that goblins hold: glass, portals, and casters of each element.', room: 'portals', kind: 'test' },
   { id: 'trip', name: 'A trip through the wilds', blurb: 'The first road, always the same: a camp, a dark town, a village.', room: 'trip', kind: 'test' },
   // off the list: the opening has what these tried, or the lands nobody has walked do. why: design/2026-12-28-a-shorter-scenario-list
@@ -72,6 +73,7 @@ export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; na
   barrow: [{ id: 'gallery', name: 'The gallery' }, { id: 'hall', name: 'The hall that shuts' }],
   lengths: [{ id: 'standard', name: 'The standard fight' }, { id: 'long', name: 'The long fight' }],
   furrow: [{ id: 'gate', name: 'The narrow place' }, { id: 'yard', name: 'The log fence and the yard' }],
+  stag: [{ id: 'wolves', name: 'The wolves' }, { id: 'broken', name: 'The broken stones' }],
   trip: [{ id: 'cutters', name: 'The woodcutters' }, { id: 'camp', name: 'The camp in the woods' }, { id: 'ambush', name: 'The cart on the road' }, { id: 'town', name: 'The shadow town' }, { id: 'village', name: 'The last of the road' }],
   opening: [
     { id: 'courtyard', name: 'The courtyard' }, { id: 'yard', name: 'The drill yard' }, { id: 'infirmary', name: 'The infirmary' },

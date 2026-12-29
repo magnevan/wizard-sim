@@ -62,6 +62,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   foes: () => import('../world/kit-foes.json'),
   barrow: () => import('../world/kit-barrow.json'),
   furrow: () => import('../world/kit-furrow.json'),
+  stag: () => import('../world/kit-stag.json'),
   challenge: () => import('../world/kit-trip.json'), // the places along the first road where fights are rated (content's DERIVED_ROOMS)
   lengths: () => import('../world/kit-trip4.json'), // the fourth road's toll gate (content's DERIVED_ROOMS)
   wilds: () => import('../world/kit-wilds.json'),

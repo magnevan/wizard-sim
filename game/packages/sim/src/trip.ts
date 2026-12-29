@@ -17,6 +17,11 @@
  * and goblins beaten. All of it lives in w.trip and runs inside step().
  */
 import { newRafts } from './rafts';
+import { barnAgain, barnBeaten, barnFights, barnLine, barnLurks, barnPost, BARN_SLOTS, tickBarn } from './barn';
+import { STAND_SLOTS, tickNeighbours } from './neighbours';
+import { sackLine } from './sack';
+import { rickAgain, rickLine, rickThrows, RICK_SLOTS, tickRick, type RickRoad } from './rick';
+import { chairAt, chairFights, chairForgets, chairLeft, chairLets, chairLine, chairLurks, chairPost, chairRuns, CHAIR_SLOTS, chairTakes, chiefOf, isChief, tickChair, type ChairRoad } from './chair';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { T } from './config';
 import { HOUR, newDay } from './day';
@@ -197,7 +202,7 @@ function tickFires(w: World): void {
   });
 }
 export const newTrip = (): Trip => ({
-  stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), made: new Int32Array(1), onward: new Int32Array(2), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), fires: new Uint8Array(MAX_FIRES), haul: new Float64Array(HAUL_SLOTS), thorns: new Int32Array(THORN_SLOTS), hold: new Int32Array(GATE_SLOTS), down: new Int32Array(1), far: new Float64Array(1),
+  stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), made: new Int32Array(1), onward: new Int32Array(2), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), fires: new Uint8Array(MAX_FIRES), haul: new Float64Array(HAUL_SLOTS), chair: new Float64Array(CHAIR_SLOTS), barn: new Int32Array(BARN_SLOTS), stand: new Float64Array(STAND_SLOTS), rick: new Int32Array(RICK_SLOTS), thorns: new Int32Array(THORN_SLOTS), hold: new Int32Array(GATE_SLOTS), down: new Int32Array(1), far: new Float64Array(1),
   stop: new Uint8Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES),
   here: new Uint8Array(MAX_SEATS),
 });
@@ -255,6 +260,7 @@ function spot(w: World, i: number): [number, number] {
 }
 /** Is body i of a crew that hasn't noticed anybody? (No arrow at the screen's edge gives it away.) */
 export function lurks(w: World, i: number): boolean {
+  if (chairLurks(w, i) || barnLurks(w, i)) return true;
   if (!w.trip || w.bodies.kind[i] !== KIND.enemy || !w.trip.stop[i]) return false;
   if (isShade(w, i)) return lampOf(w, i) >= 0 && shadeTarget(w, i) < 0;
   const p = placeOf(w, i);
@@ -323,14 +329,18 @@ const arrival = (c: Crew): number => (c.rises || (c.comes && (c.follows || c.nea
 const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.grabber, ARCH.skeleton, ARCH.cultist];
 /** Who is left at stop k once the land's story has ended, if anybody packs up there (land-tales.ts); a stop that has been laid stays as it is. */
 const packing = (w: World, k: number): Packs | undefined => (k < STOPS.length && taleEnded(w) ? taleOf(w)!.packs[STOPS[k].id] : undefined);
+/** Who of the camp isn't there any more, once those who went for the silver have fallen (barn.ts): every other one, and whoever is more than usual. */
+const THINNED = (n: number): boolean => n % 2 === 1 || n > 8;
 /** Who comes to stop k as it is laid now, or, by `how` (arrival), later: their numbers in its list, last first. Of a smaller stop the last of the LIGHT stay at home, never its leaders. */
 function comers(w: World, k: number, how = 0, only = -1, late = false): { n: number; at: string; arch: number }[] {
   const s = stopOf(w, k), more = rounds(w, k), out = [], left = packing(w, k);
   if (left) return how || late ? [] : left.who.map((n) => ({ n, at: s.who[n][0], arch: s.who[n][1] })).filter(({ n }) => only < 0 || s.who[n][2] === only);
+  const thinned = s.id === 'camp' && barnBeaten(w);
   let spare = Math.max(0, -more) * 2;
   for (let n = s.who.length + Math.max(0, more) * s.more.length - 1; n >= 0; n--) {
     const [at, arch, crew] = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length];
-    if (at === 'chief' && n >= s.who.length + s.more.length) continue; // (a camp has one)
+    if (at === 'chief' && (n >= s.who.length + s.more.length || markerOf(w.def, 'tale-chief'))) continue; // (a camp has one, and in the gang's he is in his chair: chair.ts)
+    if (thinned && THINNED(n)) continue;
     if (closes(w, k, n) !== late) continue;
     if (spare && n && LIGHT.includes(arch)) { spare--; continue; }
     if (late) { out.push({ n, at, arch: arch === ARCH.swarmer && n % 2 ? ARCH.caster : arch }); continue; }
@@ -499,7 +509,7 @@ function tickWarded(w: World, k: number): void {
   st[kept] = Math.max(1, Math.round(b.hp[i] * 16));
 }
 /** Those who pack up: u at which one of them has had enough of you, and u at which they say something; the group they run off in, how fast (shares of their own run), and u from every wizard at which they are gone. */
-const PACKS = { sees: 2.6, says: 11, group: 7, gone: 30, pace: 1.6 } as const;
+const PACKS = { sees: 2.6, says: 11, group: 7, his: 6, camps: 5, gone: 30, pace: 1.6 } as const;
 /** Does somebody still stand at stop k, laid before the story ended, who has left by now? (A camp near the end of it is laid while the party is there.) */
 function staysOn(w: World, k: number): boolean {
   if (k >= STOPS.length || !taleEnded(w)) return false;
@@ -509,15 +519,28 @@ function staysOn(w: World, k: number): boolean {
 }
 /** With half of them fallen, or fewer left than that, the rest leave everything and run. */
 function runOff(w: World, k: number, packs: Packs): void {
-  const b = w.bodies, mid = midOf(w, k)!, all: number[] = [];
+  const b = w.bodies, all: number[] = [];
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && b.kind[i] === KIND.enemy && alive(w, i)) all.push(i);
-  if (!all.length || all.length * 2 > packs.who.length) return;
-  if (w.dir.order[PACKS.group] !== ORDER.flee || w.clock[0] % T(1) === 0) {
+  if (all.length * 2 <= packs.who.length) runFrom(w, all, midOf(w, k)!);
+}
+/** They all run, together, to where the road is furthest from the party; and are gone once nobody sees them. */
+function runFrom(w: World, all: readonly number[], mid: Spot, g: number = PACKS.group): void {
+  const b = w.bodies;
+  if (!all.length) return;
+  if (w.dir.order[g] !== ORDER.flee || w.clock[0] % T(1) === 0) {
     let to = mid, best = -Infinity;
     for (const m of run(w, 'way')) { const d = len(m.x - mid.x, m.y - mid.y); if (d < 25 || d > 110) continue; const e = wizardNear(w, m.x, m.y) - d * 0.3; if (e > best) { best = e; to = m; } }
-    setOrder(w, PACKS.group, ORDER.flee, { at: [to.x, to.y] });
+    setOrder(w, g, ORDER.flee, { at: [to.x, to.y] });
   }
-  for (const i of all) { joinGroup(w, i, PACKS.group); b.speedMult[i] = PACKS.pace * tuned(w, b.arch[i])[2]; if (wizardNear(w, b.x[i], b.y[i]) > PACKS.gone) { b.kind[i] = KIND.none; w.trip!.stop[i] = 0; } }
+  for (const i of all) { joinGroup(w, i, g); b.speedMult[i] = PACKS.pace * tuned(w, b.arch[i])[2]; if (wizardNear(w, b.x[i], b.y[i]) > PACKS.gone) { b.kind[i] = KIND.none; w.trip!.stop[i] = 0; } }
+}
+/** The chief has given up: those by him run from there, and those of his camp, if that is elsewhere, from the camp. */
+function hisRun(w: World): void {
+  const all = chairRuns(w), i = chiefOf(w), b = w.bodies, camp = midOf(w, named('camp'));
+  if (!all.length || i < 0) return;
+  const at = { x: b.x[i], y: b.y[i] }, by = all.filter((j) => !camp || len(b.x[j] - at.x, b.y[j] - at.y) <= len(b.x[j] - camp.x, b.y[j] - camp.y) || len(at.x - camp.x, at.y - camp.y) < PACKS.gone);
+  runFrom(w, by, at, PACKS.his);
+  if (camp) runFrom(w, all.filter((j) => !by.includes(j)), camp, PACKS.camps);
 }
 /** What those who pack up at a stop say to whoever comes by, and as they run. */
 function packersLine(w: World, seats: readonly number[]): FolkLine | undefined {
@@ -536,7 +559,7 @@ function packersLine(w: World, seats: readonly number[]): FolkLine | undefined {
   return undefined;
 }
 /** What somebody at a stop says for these screens (villagers have folkLine). */
-export const stopLine = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? leadLine(w, seats) ?? packersLine(w, seats);
+export const stopLine = (w: World, seats: readonly number[]): FolkLine | undefined => chairLine(w, seats) ?? barnLine(w, seats) ?? rickLine(w, seats, RICK_ROAD) ?? wardedLine(w, seats) ?? leadLine(w, seats) ?? packersLine(w, seats) ?? sackLine(w, seats, stopPhase(w, 'camp') === STOP_PHASE.won);
 /** s that somebody with a name has for a line, and u within which it is heard. */
 const LEADS = { secs: 4, d: 26 } as const;
 /** What somebody with a name in the story says as he, or another crew of his after him, notices the party. */
@@ -629,6 +652,7 @@ function called(w: World, k: number, i: number): void {
 }
 /** Takes away everybody of stop k. */
 function clearStop(w: World, k: number): void {
+  chairForgets(w, k);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy) { w.bodies.kind[i] = KIND.none; w.trip!.stop[i] = 0; }
 }
 /** How many of stop k are left, of one crew or of all. */
@@ -686,6 +710,8 @@ function tickStop(w: World, k: number): void {
     if (f && !(s.crews[c].again?.binds && unbound(w, k)) && st[u] & (1 << f.crew) && !(st[u] & (1 << c)) && (!f.heard || left(w, k, f.crew)) && ++st[slot(k, SS.heard)] >= T(f.secs)) { st[u] |= 1 << c; st[slot(k, SS.heard)] = 0; if (arrival(s.crews[c]) === 2) { st[slot(k, SS.came)] = 1; bring(w, k, c); } }
   }
   if (packs && st[u]) runOff(w, k, packs);
+  // (their chief has given up: whoever is left runs (chairRuns, in director), and nobody else comes)
+  if (chairLeft(w, k)) { if (!left(w, k) || chairLets(w, k)) won(w, k); return; }
   tickRunner(w, k);
   tickAgain(w, k);
   tickWarded(w, k);
@@ -695,7 +721,7 @@ function tickStop(w: World, k: number): void {
   if (k === CARRIED) tickHaul(w, !!st[u], (i) => w.trip!.stop[i] === k + 1 && !lurks(w, i));
   if (st[u]) { st[slot(k, SS.phase)] = STOP_PHASE.fight; st[slot(k, SS.met)] = 1; st[slot(k, SS.t)] = st[u] === was ? st[slot(k, SS.t)] + 1 : 0; }
   if (st[u] && tickLate(w, k, !left(w, k))) return;
-  if (!left(w, k) && !moreCome(w, k)) won(w, k);
+  if (!left(w, k) && !moreCome(w, k) && !chairAt(w, k)) won(w, k);
 }
 
 // ---- the shadow town
@@ -916,6 +942,8 @@ function again(w: World): void {
   // (a stop with a far side has them get up on the side they fell nearer to)
   const far = k >= 0 && k < STOPS.length ? markerOf(w.def, `behind-${STOPS[k].id}`) : undefined, side = far && wizardFallen(w, far) < wizardFallen(w, markerOf(w.def, `before-${STOPS[k].id}`)!) ? 'behind' : 'before';
   wholeAgain(w);
+  rickAgain(w, RICK_ROAD);
+  if (barnAgain(w) && k < 0) { standAt(w, 'before-calm-barn'); forgetFalls(w); return; }
   if (k >= 0) standAt(w, k < STOPS.length ? `${side}-${STOPS[k].id}` : `way-${isWide(w) ? nextWays(w, wayAt(w, k))[0] : Math.max(0, wayAt(w, k) - 1)}`); // (on quiet road they get up where they lie)
   forgetFalls(w);
 }
@@ -960,10 +988,37 @@ function director(w: World): void {
     else if (k !== TOWN && t.stops[p] === STOP_PHASE.laid && !t.stops[slot(k, SS.met)] && wizardFallen(w, m) > TRIP.lay * TRIP.leaves) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; }
   }
   w.enc.state[0] = 1; // the downed stay down until a friend heals them (sink.ts)
+  tickChair(w, CHAIR_ROAD);
+  hisRun(w);
+  tickNeighbours(w, taleEnded(w));
+  if (tickBarn(w, () => run(w, 'way'), (arch, x, y) => foe(w, arch, x, y))) { const k = named('camp'), p = slot(k, SS.phase); if (t.stops[p] === STOP_PHASE.laid && unseen(w, k)) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; } } // (the camp has fewer in it now)
+  tickRick(w, RICK_ROAD);
+  if (chairFights(w) || barnFights(w)) { fight = 1; close = true; }
   w.enc.state[1] = fight;
   wander(w, tickTired(w, close)); // (a fight left behind doesn't count)
 }
 
+/** What the hay (rick.ts) needs of the road: Pots as he stands there. */
+const RICK_ROAD: RickRoad = {
+  pots: (w) => { const k = named('potmakers'), n = stopOf(w, k).leads?.n ?? -1; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.trip!.place[i] === n && w.bodies.kind[i] === KIND.enemy && alive(w, i)) return i; return -1; },
+  won: (w) => w.trip!.stops[slot(named('potmakers'), SS.phase)] === STOP_PHASE.won,
+};
+/** What the chief's chair (chair.ts) needs of the road. */
+const CHAIR_ROAD: ChairRoad = {
+  middle: midOf, fights: (w, k) => w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.fight, laid: (w, k) => { const p = w.trip!.stops[slot(k, SS.phase)]; return p === STOP_PHASE.laid || p === STOP_PHASE.fight; },
+  won: (w, k) => w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won, met: (w, k) => !!w.trip!.stops[slot(k, SS.met)],
+  foe: (w, arch, x, y, k) => foe(w, arch, x, y, 0, k),
+  extra: (w, i, k, quiet) => { const u = slot(k, SS.up), was = w.trip!.stops[u]; called(w, k, i); if (quiet) w.trip!.stops[u] = was; },
+  rouse: (w, k) => { w.trip!.stops[slot(k, SS.up)] |= (1 << HELPERS.crew) | (1 << HELPERS.here); },
+  win: (w, k) => {
+    const p = slot(k, SS.phase), on = w.trip!.stops[p] === STOP_PHASE.fight;
+    if (w.trip!.stops[p] === STOP_PHASE.won) return;
+    if (unseen(w, k)) clearStop(w, k);
+    else for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy) chairTakes(w, i);
+    if (on) won(w, k); else w.trip!.stops[p] = STOP_PHASE.won;
+  },
+  ways: (w) => run(w, 'way'),
+};
 /** Can stop k still be changed: no fight is on there, and no wizard is near enough to see it happen. */
 function unseen(w: World, k: number): boolean {
   const m = w.trip && k >= 0 ? midOf(w, k) : undefined;
@@ -1180,6 +1235,10 @@ function idles(w: World, i: number, x: number, y: number): Rest {
 /** Where an enemy goes that isn't after a wizard: on its errand; or, if it hasn't noticed anybody, at its place, or somewhere on a guard's round. */
 function post(w: World, i: number): Rest | undefined {
   if (isShade(w, i)) return shadeWaits(w, i);
+  const carried = chairPost(w, i);
+  if (carried) return carried;
+  const silver = barnPost(w, i);
+  if (silver) return silver;
   if (w.night && w.trip!.stop[i] === NIGHT_VISITOR) return nightStartled(w, i);
   if (running(w, i)) return runsTo(w, i, markerOf(w.def, runnerOf(w, w.trip!.stop[i] - 1)!.to)!);
   if (!lurks(w, i) && w.trip!.stop[i] && w.trip!.place[i] >= HELPERS.from) return cameFor(w, i);
@@ -1237,11 +1296,11 @@ export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
   onSpawn: (w, i) => { if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),
-  spares: (w, i) => w.bodies.kind[i] === KIND.ally || isWarded(w, i),
+  spares: (w, i) => w.bodies.kind[i] === KIND.ally || isChief(w, i) || isWarded(w, i),
   enemies: {
     /** Those who stand with the party go back to their own spot when nobody is near. */
     allyPost: (w, i) => { const freed = freedAt(w, i); if (freed) return freed; const k = w.trip!.stop[i] - WITH, at = k >= 0 && k < STOPS.length ? STOPS[k].with?.[w.trip!.place[i]] : undefined, m = at && markerOf(w.def, at[0]); return m && [m.x, m.y]; },
-    holdAt: log, holdFace: (w, i) => workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, fetch: heard, staysAt: (w, i) => (holdsUp(w, i) ? spot(w, i) : undefined), standoff: (w, i, t) => nightStand(w, i) ?? ownGround(w, i, t), target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
+    holdAt: (w, i) => (rickThrows(w, i, RICK_ROAD) !== undefined ? spot(w, i) : log(w, i)), holdFace: (w, i) => rickThrows(w, i, RICK_ROAD) ?? workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, fetch: heard, staysAt: (w, i) => (holdsUp(w, i) ? spot(w, i) : undefined), standoff: (w, i, t) => nightStand(w, i) ?? ownGround(w, i, t), target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
   checkpoints: [
     { id: 'start', name: 'The road into the wilds', apply: () => {} },
     from('cutters', 'The woodcutters', 0, 0.1), from('camp', 'The camp in the woods', 1, 0.08), from('ambush', 'The cart on the road', 2, 0.36), from('town', 'The shadow town', 3, 0.62), from('village', 'The last of the road', 4, 0.85),

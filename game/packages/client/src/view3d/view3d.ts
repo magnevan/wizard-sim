@@ -72,6 +72,7 @@ import { NightCampView } from './night-camp';
 import { ShadesView, hasShades } from './shades';
 import { TownLamps } from './town-lamps';
 import { WarDrums, hasDrum } from './war-drums';
+import { FurrowFoes, hasFurrowFoe } from './furrow-foes';
 import { CarriedView, carriedBodyFx } from './carried';
 import { BondsView } from './bonds';
 import { BarrowView } from './barrow';
@@ -238,6 +239,7 @@ export class View3D implements GameView {
   private storyThings: StoryThings | null = null;
   private shades: ShadesView | null = null;
   private warDrums: WarDrums | null = null;
+  private furrowFoes: FurrowFoes | null = null;
   private carried: CarriedView | null = null;
   private bonds: BondsView | null = null;
   /** When each of the dead last took a wound for the one who holds it up, in ticks. */
@@ -1077,6 +1079,7 @@ export class View3D implements GameView {
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.storyThings ??= new StoryThings(this.scene)).sync(w, this.kit.data, this.camera.target, ground, this.kit.occluders); else this.storyThings?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
       if (onRoad || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
+      if (this.furrowFoes || w.mode.id === 'foes' || hasFurrowFoe(w)) (this.furrowFoes ??= new FurrowFoes(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground); // (once made it stays: the last one's fall is still to be seen)
       if (sledgeNow(w)) (this.carried ??= new CarriedView(this.scene)).sync(w, (i) => this.drawnAt(w, i, alpha), ground); else this.carried?.hide();
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();

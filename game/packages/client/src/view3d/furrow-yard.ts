@@ -9,9 +9,8 @@
  * off his neck and its stones shine. why: design/2026-12-29-the-fight-for-the-yoke, code/2026-12-29-a-root-is-a-rope
  */
 import * as THREE from 'three';
-import { ARCH, MAX_ROOTS, ROOT_IS, T, YOKE, YOKE_PHASE, YOKE_TALK, oxNow, rootFrom, yokeNow, yokeOn, yokeSite, type OxNow, type World, type YokeNow, type YokeSite } from '@wizard-sim/sim';
+import { ARCH, MAX_ROOTS, ROOT_IS, T, YOKE, YOKE_PHASE, YOKE_TALK, oxNow, rootFrom, rootSide, yokeNow, yokeOn, yokeSite, type OxNow, type World, type YokeNow, type YokeSite } from '@wizard-sim/sim';
 import brokenUrl from '../../../../content/assets/furrow/yoke-broken.glb?url';
-import yokeUrl from '../../../../content/assets/furrow/yoke.glb?url';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { tag } from '../census';
 import { modelLoader } from '../world/gltf';
@@ -19,32 +18,31 @@ import { kitModel } from '../world/kit-render';
 import { moodLit } from '../world/mood';
 import { BODY_SCALE } from './bodies';
 import { hash } from './fx/math';
+import { YOKE_AT, type OxModel } from './ox-model';
 import { simX, simY } from './scene-map';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
-/** Where the yoke sits on him: u before his chest's middle and over the ground, and its size. */
-const NECK = { fore: 1.7, up: 4.55, size: 1.1 } as const;
-/** A root's rings and the points round each; u thick slack and taut, at its foot; u over the ground that a taut one runs; u it climbs his shoulder in. */
-const RINGS = 40, ROUND = 7, SLACK = 0.27, TAUT = 0.46, LIFTED = 1.05, CLIMBS = 2.4;
+/** The yoke's halves as they fall: u before his chest's middle and over the ground, and their size. */
+const NECK = { fore: 1.7, up: 3.6, size: 1.15 } as const;
+/** Where the roots leave the yoke: the ends of its beam, in its own units (aside, up). */
+const ENDS = [1.95, 0.75] as const;
+/** A root's rings and the points round each; u thick slack and taut, at its foot; u over the ground that a taut one runs where it is clear of him; u a slack one takes to hang down to the ground. */
+const RINGS = 48, ROUND = 7, SLACK = 0.25, TAUT = 0.46, LIFTED = 1.5, HANGS = 2.6;
+/** How quickly a root's way round him follows him (1/s). */
+const FOLLOWS = 9;
 /** s for a root to tighten or go slack in the picture, and for the ends of a cut one to fly back. */
 const TIGHTENS = 0.14, FLIES = 0.7;
 /** Splinters on end on each root, bits in the air at once, and fern leaves over all. */
 const SPLINTERS = 14, BITS = 160, LEAVES = 96;
-/** u the ox sinks as he lies down, and s it takes. */
-const LIES = { sinks: 2.3, takes: 2.2 } as const;
 const BARK = new THREE.Color('#2b1b12'), PALE = new THREE.Color('#f0cf8a'), SOIL = new THREE.Color('#4a301e'), HIT = new THREE.Color('#ffffff'), SHINE = new THREE.Color('#7dff8a');
+/** A fern on its way, paler than those of his furrow, and one that has got hold of a leg. */
+const CREEPS = new THREE.Color(5, 3.4, 0.7), GRIPS = new THREE.Color(11, 6.2, 0.6);
 const TAU = Math.PI * 2;
 const clamp = (x: number, a = 0, b = 1): number => Math.max(a, Math.min(b, x));
 const smooth = (x: number): number => { const c = clamp(x); return c * c * (3 - 2 * c); };
 
-/** How far the ox has gone down on his side, 0 to 1: the ox's own view lowers him by it. */
-export function oxLies(w: World, alpha: number): number {
-  const y = yokeNow(w);
-  return y?.phase === YOKE_PHASE.sleeps ? smooth((y.t + alpha) / 60 / LIES.takes) : 0;
-}
 /** The yoke, a root that can be cut and a fern: bodies to the sim, drawn here. */
 export const isYokePart = (arch: number): boolean => arch === ARCH.yoke || arch === ARCH.yokeRoot || arch === ARCH.fern;
-export const OX_SINKS = LIES.sinks;
 
 /** One root as a bent tube, its points written anew each frame. */
 class Rope {
@@ -56,6 +54,8 @@ class Rope {
   /** The last look at it, for the ends that fly back once it is cut. */
   was: { from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   gone = 9;
+  /** Which end of the beam it hangs from, and where it is clear of him, from his chest: both ease over. */
+  side = 0; round: THREE.Vector3 | null = null;
 
   constructor(mat: THREE.Material) {
     const g = new THREE.BufferGeometry(), index: number[] = [];
@@ -103,7 +103,6 @@ export class FurrowYardView {
   private readonly halves = new THREE.Group();
   private readonly shine: THREE.Sprite;
   private readonly light = new THREE.PointLight(0x7dff8a, 0, 14, 1.6);
-  private readonly stones: THREE.MeshStandardMaterial[] = [];
   private readonly splinters: THREE.InstancedMesh;
   private readonly mounds: THREE.InstancedMesh;
   private readonly bits: THREE.InstancedMesh;
@@ -115,7 +114,7 @@ export class FurrowYardView {
   private open = 0; private hp = 1; private hit = 9; private last = -1;
   private readonly o = new THREE.Object3D();
 
-  constructor(private readonly parent: THREE.Object3D) {
+  constructor(private readonly parent: THREE.Object3D, private readonly ox: OxModel) {
     this.group.name = 'furrow-yard';
     const wood = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), plain = (color: THREE.ColorRepresentation): THREE.MeshStandardMaterial => { const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95 }); moodLit(m); return m; };
     moodLit(wood);
@@ -134,30 +133,28 @@ export class FurrowYardView {
     const g = dot.getContext('2d')!, fade = g.createRadialGradient(32, 32, 0, 32, 32, 32); fade.addColorStop(0, '#ffffff'); fade.addColorStop(0.4, '#ffffff55'); fade.addColorStop(1, '#ffffff00'); g.fillStyle = fade; g.fillRect(0, 0, 64, 64);
     this.shine = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(dot), color: SHINE, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
     this.shine.position.y = 1.6; this.shine.raycast = () => {}; this.light.position.y = 3;
-    this.neck.add(this.coils, this.shine, this.light); this.neck.scale.setScalar(NECK.size); this.neck.rotation.order = 'YXZ';
+    this.neck.add(this.coils, this.shine, this.light); tag(this.neck, 'props');
     this.folk.scale.setScalar(BODY_SCALE);
     this.halves.visible = false;
-    this.group.add(...this.ropes.map((r) => r.mesh), this.neck, this.halves, this.splinters, this.mounds, this.bits);
-    const load = (url: string, to: THREE.Group, own: boolean): void => {
-      void modelLoader().loadAsync(url).then(({ scene }) => {
+    this.group.add(...this.ropes.map((r) => r.mesh), this.halves, this.splinters, this.mounds, this.bits);
+    this.ox.yokeAt.add(this.neck);
+    void modelLoader().loadAsync(brokenUrl).then(({ scene }) => {
         scene.traverse((o) => {
           const m = o as THREE.Mesh;
           if (!m.isMesh) return;
           m.castShadow = m.receiveShadow = true; m.raycast = () => {};
-          const mat = m.material as THREE.MeshStandardMaterial; moodLit(mat); if (own) this.stones.push(mat);
+          moodLit(m.material as THREE.Material);
         });
         const parts = ['yoke-broken-left', 'yoke-broken-right'].flatMap((n) => scene.getObjectByName(n) ?? []);
-        to.add(...(parts.length ? parts : scene.children));
-      }).catch((e) => console.warn('no yoke to draw', e));
-    };
-    load(yokeUrl, this.neck, true); load(brokenUrl, this.halves, false);
+        this.halves.add(...parts);
+      }).catch((e) => console.warn('no broken yoke to draw', e));
   }
 
   hide(): void { this.group.removeFromParent(); this.folk.removeFromParent(); }
 
   sync(w: World, alpha: number, dt: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
     const y = yokeNow(w), ox = oxNow(w), site = yokeSite(w);
-    if (!y || !ox || !site) { this.hide(); return; }
+    if (!y || !ox || !site) { this.ox.wear(false); this.hide(); return; }
     if (!this.group.parent) this.parent.add(this.group, this.folk);
     const t = (w.clock[0] + alpha) / 60;
     dt = clamp(dt, 0, 0.1);
@@ -172,11 +169,8 @@ export class FurrowYardView {
     this.turid(w, y, site, t, drawnAt, ground);
   }
 
-  private yokeAt(ox: OxNow, chest: readonly [number, number], ground: Ground): THREE.Vector3 {
-    const a = ox.face * TAU, p = ground(chest[0], chest[1]).clone();
-    p.x += Math.cos(a) * NECK.fore; p.z += Math.sin(a) * NECK.fore; p.y += NECK.up;
-    return p;
-  }
+  /** A point of the yoke, in its own units, where it is drawn now. */
+  private onYoke(aside: number, up: number): THREE.Vector3 { return this.ox.yokeAt.localToWorld(new THREE.Vector3(aside, up, 0)); }
 
   private throwBit(p: THREE.Vector3, up: number, out: number, pale: boolean, size = 1): void {
     if (this.air.length >= BITS) return;
@@ -185,8 +179,8 @@ export class FurrowYardView {
   }
 
   private roots(y: YokeNow, ox: OxNow, chest: readonly [number, number], t: number, dt: number, ground: Ground): void {
-    const a = ox.face * TAU, from = ground(chest[0], chest[1]).clone(), o = this.o;
-    from.x += Math.cos(a) * 0.9; from.z += Math.sin(a) * 0.9; from.y += 2.3;
+    this.ox.yokeAt.updateWorldMatrix(true, false);
+    const o = this.o, ends = [this.onYoke(-ENDS[0], ENDS[1]), this.onYoke(ENDS[0], ENDS[1])], mid = this.onYoke(0, ENDS[1]), c0 = ground(chest[0], chest[1]).clone();
     let spl = 0, mou = 0;
     this.owed = Math.min(1, this.owed + dt * 22);
     const spray = this.owed >= 1; if (spray) this.owed = 0;
@@ -196,29 +190,33 @@ export class FurrowYardView {
       if (!r) { this.cutEnds(rope, dt, seed); return; }
       if (r.hp < rope.hp - 1e-3) { rope.hit = 0; const mid = ground((chest[0] + r.x) / 2, (chest[1] + r.y) / 2).clone(); mid.y += LIFTED; for (let q = 0; q < 6; q++) this.throwBit(mid, 6, 5, true); }
       rope.hp = r.hp; rope.gone = 0;
-      const to = ground(r.x, r.y).clone(), [fx, fy] = rootFrom(ox, r.x, r.y), foot = ground(fx, fy).clone();
+      const to = ground(r.x, r.y).clone(), [fx, fy] = rootFrom(ox, k, r.x, r.y), clear = ground(fx, fy).clone().sub(c0), side0 = -rootSide(ox, k, r.x, r.y), ease = 1 - Math.exp(-dt * FOLLOWS);
       const bars = r.is === ROOT_IS.bars, grown = r.is === ROOT_IS.grows ? smooth(r.t / T(YOKE.grows)) : 1;
+      if (!rope.round) { rope.round = clear.clone(); rope.side = side0; } else { rope.round.lerp(clear, ease); rope.side += (side0 - rope.side) * ease; }
       rope.taut += clamp((r.taut ? 1 : 0) - rope.taut, -dt / (TIGHTENS * 3), dt / TIGHTENS);
-      const k1 = smooth(rope.taut), spare = Math.max(0, r.long - Math.hypot(r.x - chest[0], r.y - chest[1])), bend = bars ? 0.35 : Math.min(3.2, 0.5 + Math.sqrt(spare) * 1.15) * (1 - k1);
-      const run = to.clone().sub(foot), long = Math.max(0.1, run.length()), side = new THREE.Vector3(-run.z, 0, run.x).normalize(), climb = clamp(CLIMBS / (long + CLIMBS), 0.1, 0.45);
-      const lifted = bars ? 0.45 : 0.16 + (LIFTED - 0.16) * k1, tremble = k1 * 0.07;
-      // from the yoke's bow under his chest, out between his legs, then over the ground to where it is fast
+      const k1 = smooth(rope.taut), spare = Math.max(0, r.long - Math.hypot(r.x - chest[0], r.y - chest[1])), bend = bars ? 0.35 : Math.min(2.6, 0.5 + Math.sqrt(spare)) * (1 - k1);
+      // from the beam's end past his flank (a bend there only when it goes back along him), then to where it is fast
+      const from = rope.side < 0 ? mid.clone().lerp(ends[0], -rope.side) : mid.clone().lerp(ends[1], rope.side), foot = rope.round.clone().add(c0), run = to.clone().sub(foot), long1 = Math.max(0.1, Math.hypot(foot.x - from.x, foot.z - from.z)), long2 = Math.max(0.1, Math.hypot(run.x, run.z)), long = long1 + long2;
+      const side = new THREE.Vector3(-run.z, 0, run.x).normalize(), tremble = k1 * 0.07, hangs = Math.min(0.5, HANGS / long);
+      const along = (c: number, out: THREE.Vector3): THREE.Vector3 => { const d = clamp(c) * long; return d < long1 ? out.lerpVectors(from, foot, d / long1) : out.lerpVectors(foot, to, (d - long1) / long2); };
+      const p1 = new THREE.Vector3();
       const at = (u0: number, out: THREE.Vector3): THREE.Vector3 => {
-        const u = u0 * grown;
-        if (u < climb) { const c = u / climb, e = smooth(c); out.lerpVectors(from, foot, c); out.y = from.y + (foot.y + lifted - from.y) * e; return out; }
-        const c = (u - climb) / (1 - climb), wave = Math.sin(c * Math.PI * 3 + seed) * bend * Math.sin(Math.min(1, c * 1.15) * Math.PI);
-        out.lerpVectors(foot, to, c).addScaledVector(side, wave + Math.sin(t * 71 + c * 9 + seed) * tremble);
-        const down = smooth((c - 0.86) / 0.14);
-        // (a slack one follows the ground, a taut one stands clear of it)
-        if (k1 < 1) out.y += (ground(simX(out.x), simY(out.z)).y - out.y) * (1 - k1);
-        out.y += lifted * (1 - down) - 0.25 * down + Math.sin(t * 83 + c * 13) * tremble;
+        const c = u0 * grown, soft = Math.min(0.05, c, 1 - c);
+        along(c - soft, out); along(c + soft, p1); out.lerp(p1, 0.5);
+        const wave = Math.sin(clamp((c - hangs) / (1 - hangs)) * Math.PI * 3 + seed) * bend * Math.sin(clamp((c - hangs) / (1 - hangs)) * Math.PI);
+        out.addScaledVector(side, wave + Math.sin(t * 71 + c * 9 + seed) * tremble * Math.min(1, c * 6));
+        const lies = ground(simX(out.x), simY(out.z)).y, down = smooth((c - 0.9) / 0.1), drops = smooth(c / hangs);
+        // (a slack one hangs down to the ground and follows it; a taut one runs straight from the beam to where it is fast, clear of the ground)
+        const slack = from.y + (lies + (bars ? 0.3 : 0.14) - from.y) * drops, d = c * long, tight = d < long1 ? from.y + (foot.y + LIFTED - from.y) * (d / long1) : foot.y + LIFTED + (to.y + 0.35 - foot.y - LIFTED) * ((d - long1) / long2);
+        out.y = slack + (tight - slack) * k1 - 0.3 * down + Math.sin(t * 83 + c * 13) * tremble * Math.min(1, c * 6);
         return out;
       };
+      const climb = long1 / long;
       const thick = (u: number): number => ((SLACK + (TAUT - SLACK) * k1) * (bars ? 1.1 : 1)) * (0.8 + 0.5 * u);
       rope.lay(at, thick, () => k1, seed, rope.hit < 0.12 ? 0.8 : 0);
-      rope.was = { from: foot.clone().setY(foot.y + lifted), to: to.clone().setY(to.y + 0.1) };
+      rope.was = { from: foot.clone().setY(foot.y + (k1 > 0.3 ? LIFTED : 0.2)), to: to.clone().setY(to.y + 0.1) };
       if (k1 > 0.05) for (let q = 0; q < SPLINTERS; q++) {
-        const u = climb + (1 - climb) * (0.06 + 0.84 * ((q + hash(seed + q)) / SPLINTERS)), a = (hash(seed + q * 3.1) - 0.5) * 2.6;
+        const u = climb + (1 - climb) * (0.02 + 0.88 * ((q + hash(seed + q)) / SPLINTERS)), a = (hash(seed + q * 3.1) - 0.5) * 2.6;
         at(u, o.position); o.rotation.set(0, Math.atan2(-run.z, run.x), 0, 'YXZ'); o.rotateX(a); o.rotateZ((hash(q + seed) - 0.5) * 1.3); o.scale.setScalar(k1 * (0.7 + 0.7 * hash(seed + q * 5.3)));
         o.updateMatrix(); this.splinters.setMatrixAt(spl++, o.matrix);
       }
@@ -234,6 +232,7 @@ export class FurrowYardView {
   /** A cut root's far end whips back into the ground. */
   private cutEnds(rope: Rope, dt: number, seed: number): void {
     const was = rope.was;
+    rope.round = null;
     if (!was || rope.taut < 0.3 && rope.gone === 0) { rope.mesh.visible = false; rope.was = null; rope.taut = 0; rope.hp = 1; return; }
     if (rope.gone === 0) for (let q = 0; q < 26; q++) this.throwBit(was.from.clone().lerp(was.to, 0.25 + 0.5 * hash(q + seed)), 8, 6, true, 1.4);
     rope.gone += dt; rope.hp = 1;
@@ -244,23 +243,21 @@ export class FurrowYardView {
   }
 
   private yoke(y: YokeNow, ox: OxNow, chest: readonly [number, number], site: YokeSite, alpha: number, t: number, dt: number, ground: Ground): void {
-    const broke = y.phase >= YOKE_PHASE.home;
-    this.neck.visible = !broke; this.halves.visible = broke;
+    const broke = y.phase >= YOKE_PHASE.home, hangs = this.ox.yokeAt;
+    this.ox.wear(!broke); this.neck.visible = !broke; this.halves.visible = broke;
     this.hit += dt;
-    if (y.hp < this.hp - 1e-4) { this.hit = 0; const p = this.yokeAt(ox, chest, ground); p.y += 1.4; for (let q = 0; q < 3; q++) this.throwBit(p, 5, 5, true); }
+    if (y.hp < this.hp - 1e-4) { this.hit = 0; const p = this.onYoke(0, 1.6); for (let q = 0; q < 3; q++) this.throwBit(p, 5, 5, true); }
     this.hp = y.hp;
     this.open += clamp((y.open ? 1 : 0) - this.open, -dt * 5, dt * 4);
     const k = smooth(this.open), beat = 0.5 + 0.5 * Math.sin(t * 5);
+    // (its beam lies across his neck, and stands off it and cants when it is open)
+    hangs.position.set(YOKE_AT[0], YOKE_AT[1] + k * (0.55 + 0.12 * Math.sin(t * 9)), YOKE_AT[2]);
+    hangs.scale.set(1 + 0.16 * k, 1, 1); hangs.rotation.z = k * 0.1 * Math.sin(t * 6) + (this.hit < 0.25 ? Math.sin(this.hit * 50) * 0.14 : 0);
     if (!broke) {
-      const p = this.yokeAt(ox, chest, ground);
-      this.neck.position.copy(p); this.neck.position.y += k * (0.5 + 0.12 * Math.sin(t * 9));
-      this.neck.scale.set(NECK.size * (1 + 0.16 * k), NECK.size, NECK.size);
-      // (its beam lies across his neck, and cants when it is open)
-      this.neck.rotation.set(0, -ox.face * TAU + Math.PI / 2, k * 0.1 * Math.sin(t * 6) + (this.hit < 0.25 ? Math.sin(this.hit * 50) * 0.14 : 0));
-      this.coils.children.forEach((c, q) => { c.scale.setScalar(1 + k * 0.5); c.position.y = 1.42 - k * 0.5; c.rotation.x = k * (hash(q + 3) - 0.5) * 1.6; c.visible = k < 0.85; });
+      this.coils.children.forEach((c, q) => { c.scale.setScalar(1.28 + k * 0.3); c.position.y = 1.3 - k * 0.6; c.rotation.x = k * (hash(q + 3) - 0.5) * 1.6; c.visible = k < 0.85; });
       const flash = this.hit < 0.1 ? 1.2 : 0;
-      for (const m of this.stones) { m.color.setScalar(0.42 + 0.68 * k); m.emissive.set(flash ? '#ffffff' : '#3fae4a'); m.emissiveIntensity = flash || k * (0.07 + 0.08 * beat); }
-      this.shine.material.opacity = k * (0.26 + 0.14 * beat); this.shine.scale.setScalar(6.5 + beat * 0.8);
+      for (const m of this.ox.yokeMats) { m.color.setScalar(0.42 + 0.68 * k); m.emissive.set(flash ? '#ffffff' : '#3fae4a'); m.emissiveIntensity = flash || k * (0.07 + 0.08 * beat); }
+      this.shine.material.opacity = k * (0.26 + 0.14 * beat); this.shine.scale.setScalar(6 + beat * 0.8);
       this.light.intensity = k * 7;
       return;
     }
@@ -281,23 +278,22 @@ export class FurrowYardView {
       if (!own) return;   // (asked again next frame)
       const { geometry, material } = own as THREE.Mesh;
       this.ferns = new THREE.InstancedMesh(geometry, material, LEAVES); this.ferns.castShadow = this.ferns.receiveShadow = true; this.ferns.frustumCulled = false; this.ferns.raycast = () => {};
-      // (paler than those of his furrow: these are the yoke's)
-      for (let q = 0; q < LEAVES; q++) this.ferns.setColorAt(q, new THREE.Color(5, 3.4, 0.7));
+      for (let q = 0; q < LEAVES; q++) this.ferns.setColorAt(q, CREEPS);
       this.group.add(this.ferns);
     }
     const o = this.o;
     let n = 0;
-    const put = (x: number, z: number, up: number, wide: number, tall: number, turn: number, lean: number): void => {
+    const put = (x: number, z: number, up: number, wide: number, tall: number, turn: number, lean: number, colour = CREEPS): void => {
       if (n >= LEAVES) return;
-      o.position.copy(ground(x, z)); o.position.y += up; o.rotation.set(lean, turn, 0, 'YXZ'); o.scale.set(wide, tall, wide); o.updateMatrix(); this.ferns!.setMatrixAt(n++, o.matrix);
+      o.position.copy(ground(x, z)); o.position.y += up; o.rotation.set(lean, turn, 0, 'YXZ'); o.scale.set(wide, tall, wide); o.updateMatrix(); this.ferns!.setColorAt(n, colour); this.ferns!.setMatrixAt(n++, o.matrix);
     };
     for (const f of y.ferns) {
-      const dx = f.x - f.fromX, dy = f.y - f.fromY, d = Math.hypot(dx, dy) || 1, stir = Math.sin(t * 7 + f.k * 2) * 0.12;
+      const dx = f.x - f.fromX, dy = f.y - f.fromY, d = Math.hypot(dx, dy) || 1, stir = Math.sin(t * 7 + f.k * 2) * 0.12, tip = f.on ? GRIPS : CREEPS;
       for (let u = 0, q = 0; u < d; u += 1.15, q++) { const k = clamp((d - u) / 7), s = (hash(f.k * 5.1 + q) - 0.5) * 0.7; put(f.fromX + (dx * u) / d - (dy / d) * s, f.fromY + (dy * u) / d + (dx / d) * s, 0, 0.75 - 0.25 * k, 0.95 - 0.35 * k, q * 2.1, 0); }
-      for (let q = 0; q < 5; q++) { const a = (q / 5) * TAU + f.k; put(f.x + Math.cos(a) * 0.35, f.y + Math.sin(a) * 0.35, 0, 0.95, 1.5 + 0.35 * Math.sin(t * 9 + q), a, stir); }
-      if (f.on) for (let q = 0; q < 3; q++) put(f.x, f.y, 0.9 + q * 0.75, 0.8, 0.85, q * 2.2, stir);
+      for (let q = 0; q < 5; q++) { const a = (q / 5) * TAU + f.k; put(f.x + Math.cos(a) * 0.35, f.y + Math.sin(a) * 0.35, 0, 0.95, 1.5 + 0.35 * Math.sin(t * 9 + q), a, stir, tip); }
+      if (f.on) for (let q = 0; q < 3; q++) put(f.x, f.y, 0.9 + q * 0.75, 0.8, 0.85, q * 2.2, stir, tip);
     }
-    this.ferns.count = n; this.ferns.instanceMatrix.needsUpdate = true;
+    this.ferns.count = n; this.ferns.instanceMatrix.needsUpdate = this.ferns.instanceColor!.needsUpdate = true;
   }
 
   private fly(dt: number): void {

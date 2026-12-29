@@ -33,7 +33,7 @@ import type { Mode, Rest } from './mode';
 
 export const YOKE = {
   /** The yoke's health for one wizard, a root's, a fern's; and × each for one, two, three and four of them. */
-  hp: 300, root: 30, fern: 18, party: [1, 1.8, 2.5, 3.2] as readonly number[],
+  hp: 420, root: 30, fern: 18, party: [1, 1.85, 2.4, 2.95] as readonly number[],
   /** The share of its health the yoke heals a second while a root holds, never past where its round began. */
   heals: 0.002,
   /** How many roots hold him in the first round, by wizards. */
@@ -43,7 +43,7 @@ export const YOKE = {
   /** One that takes hold again: u behind him that it goes down, the least it is from the yard's middle (nearer, no spot in the yard is far enough from it to pull him tight), and the least it is long. */
   back: 8, out: 9, short: 12,
   /** s after the last one is cut that none takes hold: in round 1 one does then, in round 2 once he has stood `stands` s as well. */
-  again: 8, stands: 3,
+  again: 11, stands: 5,
   /** u from the bell that he stops at in the fight: nearer than on the road, so that he pulls wherever in the yard it lies. */
   keeps: 4.4,
   /** u of its length at which it is taut, and s that it stays so once he stops pulling. */
@@ -52,8 +52,8 @@ export const YOKE = {
   grows: 0.9,
   /** Stumbling ahead as one snaps: damage and u/s to whoever stands there. */
   lurch: { hurts: 13, throws: 9 },
-  /** Round 3: roots that go down before the door, u from there to where he can get, and u that he still has to go. */
-  last: 6, short3: 8, reach: 0.5,
+  /** Round 3: roots that go down to either side of him, u from there to where he can get, and u that he still has to go. */
+  last: 4, short3: 8.5, reach: 0.5,
   /** Ferns, by wizards: how many at most, s between two and u/s; u from him that they start; and how many shut the yoke. */
   ferns: { most: [4, 5, 6, 6] as readonly number[], every: [5.5, 3.8, 2.6, 2] as readonly number[], pace: [2, 2.6, 2.9, 3.2] as readonly number[], from: 15, shut: 3 },
   /** s between two rounds. */
@@ -71,8 +71,8 @@ export const ROOT_IS = { none: 0, grows: 1, holds: 2, bars: 3 } as const;
 
 /** Who keeps coming in each round, for one to four wizards: how many at a time, and s between two arrivals; together, or one by one. */
 const COMES: readonly (readonly { arch: number; most: readonly number[]; every: readonly number[]; singly?: boolean }[])[] = [
-  [{ arch: ARCH.swarmer, most: [2, 3, 4, 5], every: [16, 16, 16, 16] }, { arch: ARCH.caster, most: [0, 0, 1, 1], every: [30, 30, 30, 30] }],
-  [{ arch: ARCH.boar, most: [2, 3, 4, 5], every: [16, 9, 7, 6], singly: true }, { arch: ARCH.swarmer, most: [0, 0, 2, 3], every: [18, 18, 18, 18] }],
+  [{ arch: ARCH.swarmer, most: [2, 3, 4, 4], every: [16, 16, 16, 16] }, { arch: ARCH.caster, most: [0, 0, 1, 1], every: [30, 30, 30, 30] }],
+  [{ arch: ARCH.boar, most: [2, 3, 4, 4], every: [16, 9, 7, 7], singly: true }, { arch: ARCH.swarmer, most: [0, 0, 2, 3], every: [18, 18, 18, 18] }],
   [{ arch: ARCH.swarmer, most: [1, 2, 3, 4], every: [16, 16, 16, 16] }, { arch: ARCH.rootwalker, most: [0, 1, 1, 2], every: [40, 40, 40, 40] }],
 ];
 
@@ -200,9 +200,16 @@ function regrow(w: World, site: YokeSite, ox: OxNow): void {
   else { x = site.mid.x - cosTurns(ox.face) * far; y = site.mid.y - sinTurns(ox.face) * far; }
   takesHold(w, 0, x, y, Math.max(YOKE.short, len(x - ox.chest[0], y - ox.chest[1]) + 3));
 }
-/** Where root k comes out from under him on its way to the ground. */
-export function rootFrom(ox: OxNow, x: number, y: number): [number, number] {
-  const [cx, cy] = ox.chest, d = len(x - cx, y - cy);
+/** By which end of the yoke's beam root k goes to (x, y): the nearer one (1 his right, -1 his left), and straight behind him along the flank that faces the view, where it is seen. */
+export function rootSide(ox: OxNow, k: number, x: number, y: number): 1 | -1 {
+  const aside = (x - ox.chest[0]) * -sinTurns(ox.face) + (y - ox.chest[1]) * cosTurns(ox.face);
+  return Math.abs(aside) > 2.5 ? (aside > 0 ? 1 : -1) : Math.abs(cosTurns(ox.face)) > 0.25 ? (cosTurns(ox.face) > 0 ? 1 : -1) : k % 2 ? -1 : 1;
+}
+/** Where root k, on its way from the yoke's beam to the ground at (x, y), is clear of him: past his hip when it goes back along his flank. */
+export function rootFrom(ox: OxNow, k: number, x: number, y: number): [number, number] {
+  const side = rootSide(ox, k, x, y), cx = ox.chest[0] + cosTurns(ox.face) - sinTurns(ox.face) * side * OX.r, cy = ox.chest[1] + sinTurns(ox.face) + cosTurns(ox.face) * side * OX.r, d = len(x - cx, y - cy);
+  const bx = ox.middle[0] - ox.hind[0], by = ox.middle[1] - ox.hind[1], l = len(bx, by) || 1, hx = ox.hind[0] - (by / l) * side * (OX.r + 0.35), hy = ox.hind[1] + (bx / l) * side * (OX.r + 0.35);
+  for (let u = 3; u < d; u += 0.5) if (segLen(cx + ((x - cx) * u) / d, cy + ((y - cy) * u) / d, ox.middle[0], ox.middle[1], ox.hind[0], ox.hind[1]) < OX.r + 0.1) return len(x - hx, y - hy) > 2 ? [hx, hy] : [x, y];
   for (let u = 0; u < d; u += 0.25) {
     const px = cx + ((x - cx) * u) / d, py = cy + ((y - cy) * u) / d;
     if (Math.min(segLen(px, py, cx, cy, ox.middle[0], ox.middle[1]), segLen(px, py, ox.middle[0], ox.middle[1], ox.hind[0], ox.hind[1])) > OX.r + 0.2) return [px, py];
@@ -227,7 +234,7 @@ function tickRoots(w: World, ox: OxNow): void {
     if (left <= 0) { snaps(w, k, ox); continue; }
     if (!st[s + R.taut]) { for (let q = 0; q < ROOT_BODIES; q++) { gone(w, st[s + R.body + q] - 1, ARCH.yokeRoot); st[s + R.body + q] = 0; } continue; }
     say(w, SAYS.tight);
-    const [fx, fy] = rootFrom(ox, at[a], at[a + 1]);
+    const [fx, fy] = rootFrom(ox, k, at[a], at[a + 1]);
     for (let q = 0; q < ROOT_BODIES; q++) {
       const u = (q + 0.5) / ROOT_BODIES, x = fx + (at[a] - fx) * u, y = fy + (at[a + 1] - fy) * u;
       let i = st[s + R.body + q] - 1;
@@ -240,7 +247,7 @@ function tickRoots(w: World, ox: OxNow): void {
 function still(w: World, i: number): void { const b = w.bodies; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; b.frozen[i] = b.stun[i] = b.down[i] = 0; }
 /** Root k is cut through: he stumbles ahead, over whoever stands there. */
 function snaps(w: World, k: number, ox: OxNow): void {
-  const { state: st, at } = w.yoke!, [x, y] = rootFrom(ox, at[A.roots + k * 4], at[A.roots + k * 4 + 1]);
+  const { state: st, at } = w.yoke!, [x, y] = rootFrom(ox, k, at[A.roots + k * 4], at[A.roots + k * 4 + 1]);
   clearRoot(w, k);
   st[S.cut]++; st[S.cuts]++; st[S.open] = 0; st[S.still] = 0;
   note(w, EV.rootSnaps, x, y, 1.3);
@@ -262,13 +269,14 @@ function tramples(w: World, ox: OxNow): void {
 
 // ---- ferns ----
 
-/** Which leg each fern makes for: how far back on him (0 his middle, 1 his hind part), and the side. */
-const LEGS = [[0.9, 1], [0.9, -1], [0, 1], [0, -1], [0.45, 1], [0.45, -1]] as const;
-/** The spot at his legs that fern k makes for, and which way is out from there. */
+/** Which leg each fern makes for: how far back on him (0 his middle, 1 his hind part), the side, and from how far behind that side it comes (turns): the last roots lie before them. */
+const LEGS = [[1, 1, 0.1], [1, -1, 0.1], [0.3, 1, 0.03], [0.3, -1, 0.03], [1.2, 1, 0.19], [1.2, -1, 0.19]] as const;
+/** The spot at his legs that fern k makes for, and which way it comes from. */
 function legAt(ox: OxNow, k: number): [number, number, number, number] {
-  const [back, side] = LEGS[k], px = ox.middle[0] + (ox.hind[0] - ox.middle[0]) * back, py = ox.middle[1] + (ox.hind[1] - ox.middle[1]) * back;
+  const [back, side, behind] = LEGS[k], px = ox.middle[0] + (ox.hind[0] - ox.middle[0]) * back, py = ox.middle[1] + (ox.hind[1] - ox.middle[1]) * back;
   const dx = ox.chest[0] - ox.hind[0], dy = ox.chest[1] - ox.hind[1], l = len(dx, dy) || 1, ux = (-dy / l) * side, uy = (dx / l) * side;
-  return [px + ux * (OX.r + 0.35), py + uy * (OX.r + 0.35), ux, uy];
+  const c = cosTurns(behind), s = sinTurns(behind);
+  return [px + ux * (OX.r + 0.35), py + uy * (OX.r + 0.35), ux * c - (dx / l) * s, uy * c - (dy / l) * s];
 }
 /** Where fern k comes out of the ground: away from him, as far as the yard goes. */
 function fernFrom(ox: OxNow, site: YokeSite, k: number): [number, number] {
@@ -378,9 +386,9 @@ function begins(w: World, site: YokeSite): void {
     say(w, SAYS.bell);
   } else if (st[S.round] === 1) say(w, SAYS.walk);
   else {
-    // in a bow before the door, facing the yard
+    // to either side of where they hold him, so that nothing lies between him and the yard
     const out = atan2Turns(site.mid.y - site.held.y, site.mid.x - site.held.x);
-    for (let k = 0; k < YOKE.last; k++) { const a = out + (k - (YOKE.last - 1) / 2) * 0.06; takesHold(w, k, site.held.x + cosTurns(a) * (YOKE.short3 + (k % 2) * 1.5), site.held.y + sinTurns(a) * (YOKE.short3 + (k % 2) * 1.5), 0, ROOT_IS.bars); }
+    for (let k = 0; k < YOKE.last; k++) { const a = out + (k % 2 ? 1 : -1) * (k < 2 ? 0.24 : 0.17), u = YOKE.short3 + (k < 2 ? 0 : 1.5); takesHold(w, k, site.held.x + cosTurns(a) * u, site.held.y + sinTurns(a) * u, 0, ROOT_IS.bars); }
     say(w, SAYS.hook);
   }
 }

@@ -11,7 +11,6 @@ import { moodLit } from '../world/mood';
 import type { Camera3D } from './camera3d';
 import { FernsView } from './furrow-ferns';
 import { hash } from './fx/math';
-import { OX_SINKS, oxLies } from './furrow-yard';
 import { OxModel } from './ox-model';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
@@ -19,8 +18,8 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 const BELT = 1.0, HOOK = 2.5, BEHIND = 0.45, ASIDE = 0.5, CARRIED = 0.7;
 /** u from the bell's rim up to where it hangs, and how much it shines of itself, so that it is found in the grass. */
 const RIM = 0.88, SHINES = 0.35;
-/** How thick he is to a line of sight, and how high over the ground a wizard is looked for, u. */
-const THICK = 2.1, CHEST = 1.4, HIS_BACK = 3.4;
+/** How thick he is to a line of sight, how high over the ground a wizard is looked for (waist and hat: while either shows he stays solid), and his back's middle, u. */
+const THICK = 1.7, SEEN = [1.2, 2.6] as const, HIS_BACK = 3.2;
 /** s a broken fence takes to fall. */
 const FALLS = 0.5;
 /** How high his own ferns get, u, once the yoke is fought: those that creep after his legs are to be told from them, and with the yoke gone they are done. And their most on the road. */
@@ -30,9 +29,7 @@ interface Fence { rails: THREE.Mesh[]; posts: THREE.Mesh[] }
 
 export class FurrowView {
   private readonly group = tag(new THREE.Group(), 'props');
-  private readonly ox = new OxModel();
-  /** What he lies down in: it sinks, whatever his model does with his place. */
-  private readonly lair = new THREE.Group();
+  readonly ox = new OxModel();
   private readonly ferns = new FernsView();
   private most = GROWN;
   private readonly bell = new THREE.Group();
@@ -52,8 +49,7 @@ export class FurrowView {
     const beam = (l: number, r: number, x: number, y: number, lies = false): void => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, l, 8), this.wood); m.position.set(x, y, 0); if (lies) m.rotation.z = Math.PI / 2; this.hook.add(m); };
     beam(3.4, 0.17, 1.3, 1.7); beam(1.7, 0.12, 0.6, 3.1, true); beam(0.5, 0.05, 0, 2.85);
     this.hook.traverse((m) => { m.castShadow = m.receiveShadow = true; m.raycast = () => {}; });
-    this.lair.add(this.ox.group);
-    this.group.add(this.lair, this.ferns.group, this.bell, this.hook);
+    this.group.add(this.ox.group, this.ferns.group, this.bell, this.hook);
   }
 
   sync(w: World, alpha: number, dt: number, drawnAt: (i: number) => readonly [number, number], ground: Ground, camera: Camera3D): void {
@@ -69,7 +65,6 @@ export class FurrowView {
       if (b.kind[i] === KIND.wizard) hidden ||= this.hides(at, ground(x, y).clone(), camera.cam.position);
     }
     this.ox.pose(o, at, alpha, t, dt, hidden);
-    this.lair.position.y = -OX_SINKS * oxLies(w, alpha);
     const bell = thingOf(w, THING.bell);
     this.bell.visible = !!bell;
     if (bell) this.hang(w, bell, t, drawnAt, ground);
@@ -84,11 +79,11 @@ export class FurrowView {
     if (h) this.hook.position.copy(ground(h.x, h.y));
   }
 
-  /** Does he stand between the camera and a wizard's chest? */
+  /** Does he stand between the camera and all of a wizard? */
   private hides(at: readonly THREE.Vector3[], feet: THREE.Vector3, eye: THREE.Vector3): boolean {
-    this.line.start.copy(feet); this.line.start.y += CHEST; this.line.end.copy(eye);
+    this.line.end.copy(eye);
     const p = new THREE.Vector3(), q = new THREE.Vector3();
-    return at.some((c, k) => { p.copy(c).lerp(at[Math.min(k + 1, at.length - 1)], 0.5); return [c, p].some((s) => { q.copy(s); q.y += HIS_BACK; const u = this.line.closestPointToPointParameter(q, true); return u > 0 && this.line.at(u, new THREE.Vector3()).distanceTo(q) < THICK; }); });
+    return SEEN.every((up) => { this.line.start.copy(feet); this.line.start.y += up; return at.some((c, k) => { p.copy(c).lerp(at[Math.min(k + 1, at.length - 1)], 0.5); return [c, p].some((s) => { q.copy(s); q.y += HIS_BACK; const u = this.line.closestPointToPointParameter(q, true); return u > 0 && this.line.at(u, new THREE.Vector3()).distanceTo(q) < THICK; }); }); });
   }
 
   private hang(w: World, bell: { x: number; y: number; by: number; fixed: boolean }, t: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {

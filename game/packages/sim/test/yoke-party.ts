@@ -1,12 +1,12 @@
 /** A scripted party that fights the yoke the intended way (furrow-yard.ts): the bell down across the yard, and strike while he pulls. For its tests and for measuring it. */
 import {
-  AI, ARCH, BTN, EL, KIND, MAX_SEATS, N_EL, NO_INPUT, OX_DOES, THING, YOKE_PHASE, carriedBy, furrowSite, inReach, newBotMemory, oxNow, quantize, rootFrom, standsBy, step, thingOf, yokeNow, type BotMemory, type PlayerInput, type World,
+  AI, ARCH, BTN, EL, KIND, MAX_SEATS, N_EL, NO_INPUT, OX, OX_DOES, THING, YOKE_PHASE, carriedBy, furrowSite, inReach, newBotMemory, oxNow, quantize, rootFrom, standsBy, step, thingOf, yokeNow, type BotMemory, type PlayerInput, type World,
 } from '../src';
 import { wayTo } from '../src/nav';
 import { segLen } from '../src/walls';
 
-export interface Party { minds: BotMemory[]; /** They never touch the bell. */ deaf?: boolean; /** Health each has lost. */ lost: number[]; falls: number; /** Which way round him each is going. */ side: number[]; /** Whom each is mending, or -1. */ mends: number[] }
-export const party = (o: { deaf?: boolean } = {}): Party => ({ minds: Array.from({ length: MAX_SEATS }, newBotMemory), lost: [0, 0, 0, 0], falls: 0, side: [0, 0, 0, 0], mends: [-1, -1, -1, -1], ...o });
+export interface Party { minds: BotMemory[]; /** They never touch the bell. */ deaf?: boolean; /** Health each has lost. */ lost: number[]; falls: number; /** Which way round him each is going. */ side: number[]; /** Whom each is mending, or -1. */ mends: number[]; /** What each began a spell at, or -1. */ aims: number[] }
+export const party = (o: { deaf?: boolean } = {}): Party => ({ minds: Array.from({ length: MAX_SEATS }, newBotMemory), lost: [0, 0, 0, 0], falls: 0, side: [0, 0, 0, 0], mends: [-1, -1, -1, -1], aims: [-1, -1, -1, -1], ...o });
 const far = (ax: number, ay: number, bx: number, by: number): number => Math.hypot(ax - bx, ay - by);
 
 /** What a wizard with these runes throws at somebody `d` u away: runes, the button and how long it is held. */
@@ -32,7 +32,7 @@ function fights(w: World, s: number, p: Party, i: number): PlayerInput {
   const past = [0, 1, 2, 3].some((k) => k !== s && k !== i && w.seats.active[k] && segLen(b.x[k], b.y[k], b.x[s], b.y[s], x, y) < 1.1);
   if (past && d < 8) return quantize({ ...NO_INPUT, ...aim, moveX: (-aim.aimY / 32 / (c || 1)) * (s % 2 ? 127 : -127), moveY: (aim.aimX / 32 / (c || 1)) * (s % 2 ? 127 : -127) });
   const spell = d < 7 && open ? choose(w, s, d) : null;
-  if (spell) { [m.plan, m.button, m.hold] = [[...spell[0]], spell[1], spell[2]]; m.rest = 12; return quantize({ ...NO_INPUT, ...aim }); }
+  if (spell) { [m.plan, m.button, m.hold] = [[...spell[0]], spell[1], spell[2]]; m.rest = 12; p.aims[s] = i; return quantize({ ...NO_INPUT, ...aim }); }
   return quantize({ ...NO_INPUT, ...aim, ...(d > 3 || !open ? walk(w, s, p, x, y) : {}) });
 }
 /** Does the straight way from a to b go clear of the ox? */
@@ -47,12 +47,13 @@ function walk(w: World, s: number, p: Party, x: number, y: number): { moveX: num
   const b = w.bodies, me = [b.x[s], b.y[s]] as const, o = oxNow(w)!;
   let to: readonly [number, number] = [x, y];
   if (!clear(w, ...me, x, y)) {
-    const ux = Math.cos(o.face * 2 * Math.PI), uy = Math.sin(o.face * 2 * Math.PI), vx = (o.chest[0] - o.hind[0]) / 6, vy = (o.chest[1] - o.hind[1]) / 6;
+    const ux = Math.cos(o.face * 2 * Math.PI), uy = Math.sin(o.face * 2 * Math.PI), vx = (o.chest[0] - o.hind[0]) / OX.long, vy = (o.chest[1] - o.hind[1]) / OX.long;
     // six posts round him, and the shorter way along them
     const posts: [number, number][] = [[o.chest[0] + ux * 4, o.chest[1] + uy * 4], [o.chest[0] - uy * 4, o.chest[1] + ux * 4], [o.hind[0] - vy * 4, o.hind[1] + vx * 4], [o.hind[0] - vx * 4, o.hind[1] - vy * 4], [o.hind[0] + vy * 4, o.hind[1] - vx * 4], [o.chest[0] + uy * 4, o.chest[1] - ux * 4]];
     const near = (q: readonly [number, number]): number => posts.reduce((a, c, i) => (far(...c, ...q) < far(...posts[a], ...q) ? i : a), 0), from = near(me), end = near([x, y]);
     const on = (end - from + 6) % 6, back = 6 - on;
-    if (!on) to = posts[from];
+    // (what lies close by him is gone for straight from the post it is nearest to)
+    if (!on) to = far(...me, ...posts[from]) < 1.2 ? [x, y] : posts[from];
     else { if (!p.side[s] || on < back - 1 || back < on - 1) p.side[s] = on <= back ? 1 : -1; to = posts[(from + p.side[s] + 6) % 6]; }
   } else p.side[s] = 0;
   const [px, py] = wayTo(w, s, ...to), dx = px - me[0], dy = py - me[1], n = Math.hypot(dx, dy) || 1;
@@ -79,11 +80,13 @@ function bellGoal(w: World): readonly [number, number] | null {
 export function inputsOf(w: World, p: Party): PlayerInput[] {
   const q = yokeNow(w)!, b = w.bodies, o = oxNow(w)!, bell = thingOf(w, THING.bell)!, all: number[] = [];
   for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) all.push(i);
-  const foes = all.filter((i) => !standsBy(b.arch[i])), use = quantize({ ...NO_INPUT, buttons: w.clock[0] % 2 ? BTN.use : 0 });
+  // (who is still on the way in is left alone: nobody goes out of the yard after them)
+  const site = furrowSite(w), foes = all.filter((i) => !standsBy(b.arch[i]) && far(b.x[i], b.y[i], site.mid.x, site.mid.y) < site.r + 1), use = quantize({ ...NO_INPUT, buttons: w.clock[0] % 2 ? BTN.use : 0 });
   return Array.from({ length: MAX_SEATS }, (_, s) => {
     if (!w.seats.active[s] || b.downed[s]) return NO_INPUT;
     const me = [b.x[s], b.y[s]] as const, near = (list: number[]): number => list.reduce((a, i) => (a < 0 || far(...me, b.x[i], b.y[i]) < far(...me, b.x[a], b.y[a]) ? i : a), -1);
     const go = (x: number, y: number): PlayerInput => (far(...me, x, y) > 0.8 ? quantize({ ...NO_INPUT, ...walk(w, s, p, x, y) }) : NO_INPUT);
+    if (far(...me, site.mid.x, site.mid.y) > site.r + 1) return go(site.mid.x, site.mid.y);
     // a friend who fell, and Life to spare
     const lies = [0, 1, 2, 3].find((i) => i !== s && w.seats.active[i] && b.downed[i]);
     if (lies !== undefined && w.seats.runes[s * N_EL + EL.life - 1] >= 1 && !p.minds[s].plan.length && p.minds[s].hold <= 0 && !p.minds[s].rest) {
@@ -92,28 +95,31 @@ export function inputsOf(w: World, p: Party): PlayerInput[] {
     }
     if (p.mends[s] >= 0 && (p.minds[s].plan.length || p.minds[s].hold > 0)) return fights(w, s, p, p.mends[s]);
     p.mends[s] = -1;
+    // (a spell begun is ended at what it was begun at, also on the move)
+    const m = p.minds[s], busy = (): boolean => m.plan.length > 0 || m.hold > 0, target = (): number => (p.aims[s] >= 0 && all.includes(p.aims[s]) ? p.aims[s] : near(all));
     // off a boar's line
     for (const i of foes) if (b.arch[i] === ARCH.boar && ((b.ai[i] === AI.windup && b.grabHp[i] === 1) || b.ai[i] === AI.dash)) {
       const dx = b.lockX[i] - b.x[i], dy = b.lockY[i] - b.y[i], l = Math.hypot(dx, dy);
       if (l < 3) continue;
       const along = ((me[0] - b.x[i]) * dx + (me[1] - b.y[i]) * dy) / l, side = ((me[0] - b.x[i]) * -dy + (me[1] - b.y[i]) * dx) / l;
-      if (along > -1 && along < l + 2 && Math.abs(side) < 1.9) { const k = side >= 0 ? 1 : -1; return quantize({ ...NO_INPUT, moveX: ((-dy * k) / l) * 127, moveY: ((dx * k) / l) * 127 }); }
+      if (along > -1 && along < l + 2 && Math.abs(side) < 1.9) { const k = side >= 0 ? 1 : -1; const off = { moveX: ((-dy * k) / l) * 127, moveY: ((dx * k) / l) * 127 }; return quantize({ ...(busy() ? fights(w, s, p, target()) : NO_INPUT), ...off }); }
     }
-    const m = p.minds[s], foe = near(foes), fd = foe < 0 ? 99 : far(...me, b.x[foe], b.y[foe]);
-    if (m.plan.length || m.hold > 0) return fights(w, s, p, near(all));
+    const foe = near(foes), fd = foe < 0 ? 99 : far(...me, b.x[foe], b.y[foe]);
+    if (busy()) return fights(w, s, p, target());
     // (whoever has the bell, he pulls: strike)
     const roots = all.filter((i) => b.arch[i] === ARCH.yokeRoot), seen = near(roots.filter((i) => clear(w, ...me, b.x[i] + ((me[0] - b.x[i]) / (far(...me, b.x[i], b.y[i]) || 1)) * 1.2, b.y[i] + ((me[1] - b.y[i]) / (far(...me, b.x[i], b.y[i]) || 1)) * 1.2, 2.1)));
     const taut = seen >= 0 ? seen : roots.reduce((a, i) => (a < 0 || far(b.x[i], b.y[i], ...o.chest) > far(b.x[a], b.y[a], ...o.chest) ? i : a), -1);
     if (taut >= 0 && fd > 3 && !carriedBy(w, s)) return fights(w, s, p, taut);
-    // the first of them who stands sees to the bell
-    const first = [0, 1, 2, 3].find((i) => w.seats.active[i] && !b.downed[i]);
+    // whoever has the bell, or else the first of them who stands, sees to it
+    const first = [0, 1, 2, 3].find((i) => w.seats.active[i] && !b.downed[i] && (bell.by < 0 || bell.by >= MAX_SEATS || bell.by === i));
     const full = [EL.fire, EL.arcane, EL.lightning, EL.earth].filter((el) => w.seats.runes[s * N_EL + el - 1] >= 1).length;
     if (q.open && q.round < 2 && fd > 2 && (q.round === 0 || full >= 2) && !carriedBy(w, s)) return fights(w, s, p, q.body);
     if (!p.deaf && s === first && !bell.fixed && q.phase === YOKE_PHASE.fights && b.hp[s] > 40) {
       if (bell.by >= MAX_SEATS) return fights(w, s, p, bell.by);
       const goal = bellGoal(w);
       if (carriedBy(w, s)) return !goal || far(...me, ...goal) < 1.5 ? use : go(...goal);
-      if (goal && bell.by < 0 && (fd > 3 || q.round === 2)) return inReach(w, s) ? use : go(bell.x, bell.y);
+      // (a boar is only stepped out of the way of, or the bell would never move)
+      if (goal && bell.by < 0 && (fd > 3 || q.round === 2 || b.arch[foe] === ARCH.boar)) return inReach(w, s) ? use : go(bell.x, bell.y);
     }
     if (foe >= 0 && fd < (s === first ? 5 : 8)) return fights(w, s, p, foe);
     const fern = near(all.filter((i) => b.arch[i] === ARCH.fern)), on = q.ferns.filter((f) => f.on).length;
@@ -121,7 +127,7 @@ export function inputsOf(w: World, p: Party): PlayerInput[] {
     if (q.open) return fights(w, s, p, q.body);
     if (foe >= 0) return fights(w, s, p, foe);
     if (b.hp[s] < 45) return fights(w, s, p, near(all));
-    if (q.round < 2 && q.roots.length) { const r = q.roots[0], [fx, fy] = rootFrom(o, r.x, r.y); return go((fx + r.x) / 2, (fy + r.y) / 2 + 3); }
+    if (q.round < 2 && q.roots.length) { const r = q.roots[0], [fx, fy] = rootFrom(o, r.k, r.x, r.y); return go((fx + r.x) / 2, (fy + r.y) / 2 + 3); }
     return NO_INPUT;
   });
 }

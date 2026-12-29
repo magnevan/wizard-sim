@@ -720,7 +720,8 @@ if (TOLD.has(trouble.name)) {
   // (the cart stands up the screen from the road, where it shows, and its owner between the two)
   if (!order.some(({ e, i, p }) => {
     const [ux, uy] = dir(i, e.pts), up = ux > 0 ? 1 : -1, off = (o, d = 0) => [p[0] + uy * up * o + ux * d, p[1] - ux * up * o + uy * d];
-    if (Math.abs(ux) < 0.6 || !clear(...off(5, -1.8), 1) || !put('dress.flour-cart', ...off(6.8, 2.6), 2.2, { keep: 1.6, level: 3, turn: 'S', name: "the miller's cart" })) return false;
+    if (Math.abs(ux) < 0.6 || !clear(...off(5, -1.8), 1) || !put('dress.flour-cart', ...off(6.8, 3.7), 2.2, { keep: 1.6, level: 3, turn: 'N', name: "the miller's cart" })) return false; // (the sack that burst lies on this side of it)
+    trodden([off(7.4, 2.6), off(7.4, 4.8)], 2, "where the miller's cart was left"); // (so no bush grows up through it; the flour lies on grass, where it shows)
     // (and to one side of it, so that what is said doesn't hide it)
     mark('hanna', ...p); mark('hanna-0', ...off(5, -1.8), 0.8); sides('calm-cart', e.pts, i); return true;
   })) throw new Error('no place by the road for whoever waits there');

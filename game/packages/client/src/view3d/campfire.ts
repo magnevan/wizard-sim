@@ -4,7 +4,7 @@
  * further apart than a screen. The sim knows only which of them Water has put out (doused): those smoke on.
  */
 import * as THREE from 'three';
-import { cook, doused, fireOut, markerOf, nightFire, type World } from '@wizard-sim/sim';
+import { cook, doused, fireOut, markerOf, nightFire, taleEnded, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { moodLitAll } from '../world/mood';
 import { smokeMesh, tintSmoke } from '../world/kit-smoke';
@@ -131,7 +131,7 @@ export class CampfireView {
       if (!f && n >= 0) break;
       if (!f) continue;
       const p = ground(f.x, f.y), far = p.distanceTo(mid);
-      if (far < near) { near = far; m = f; at = p.clone(); out = n > -2 && doused(w, n); }
+      if (far < near) { near = far; m = f; at = p.clone(); out = n > -2 && (doused(w, n) || (n < 0 && taleEnded(w))); } // (the goblins' camp is left cold once the land's story is over)
     }
     if (!m) { this.hide(); return; }
     this.group.visible = true;

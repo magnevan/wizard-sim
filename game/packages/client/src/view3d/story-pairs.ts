@@ -1,9 +1,15 @@
-/** What becomes of the things of a story's people once it is over, by piece; only those a scene marks `live` change. No imports: the build reads it too (kit-art-for.ts). */
-export const AFTERWARDS: Readonly<Record<string, string>> = {
-  'dress.name-book': 'dress.name-book-burnt',
-  ...Object.fromEntries(['tent', 'tent-hides', 'tent-branch', 'tent-boat', 'tent-boot', 'awning'].map((q) => [`dress.goblin-${q}`, 'dress.tent-half-down'])),
-  'dress.loot-cart': 'dress.cart-piled', 'dress.weapon-rack': 'dress.hook-rack', 'dress.barrel': 'dress.hide-rolls', 'dress.straw-bales': 'dress.coin-chest',
-  'dress.grave-burst': 'dress.grave-weighted',
+/** The way that faces the camera. */
+const SOUTH = Math.PI / 2;
+/** What becomes of the things of a story's people once it is over, by piece; only those a scene marks `live` change. Without a `p` it is gone; `rot` turns one that has a front to the camera. No imports: the build reads it too (kit-art-for.ts). */
+export const AFTERWARDS: Readonly<Record<string, { readonly p?: string; readonly rot?: number }>> = {
+  'dress.name-book': { p: 'dress.name-book-burnt' },
+  ...Object.fromEntries(['tent', 'tent-hides', 'tent-branch', 'tent-boat', 'tent-boot', 'awning'].map((q) => [`dress.goblin-${q}`, { p: 'dress.tent-half-down', rot: SOUTH }])),
+  'dress.loot-cart': { p: 'dress.cart-piled' }, 'dress.weapon-rack': { p: 'dress.hook-rack' }, 'dress.barrel': { p: 'dress.hide-rolls' }, 'dress.straw-bales': { p: 'dress.coin-chest', rot: SOUTH },
+  'dress.grave-burst': { p: 'dress.grave-weighted' }, 'dress.coffin-lid': {},
 };
 /** The ones that change before your eyes; the rest are seen to while nobody looks. */
 export const AT_ONCE: readonly string[] = ['dress.name-book'];
+/** u from the picture's middle past which nobody sees one change, on a wide screen too. */
+export const UNSEEN = 42;
+/** Is thing `p`, `d` u from the picture's middle, the later one of its pair now? Back at once when the story is told again (a new match, a rewind). */
+export const changed = (was: boolean, ended: boolean, d: number, p: string): boolean => ended && (was || d > UNSEEN || AT_ONCE.includes(p));

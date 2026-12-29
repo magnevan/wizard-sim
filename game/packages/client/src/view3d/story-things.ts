@@ -1,18 +1,22 @@
 /**
  * Things on a land that its story's end changes (sim land-tales.ts): the necromancer's book burns as he falls, the goblins' camp is
  * half packed when you come back to it, and the graves are filled in again. The scene marks such a piece `live`, so the kit leaves it
- * to this; it is solid all the same, with the ground of the first of the two. why: design/2026-12-28-the-taken
+ * to this. Feet are stopped by what the first of the two stood on, before and after. why: design/2026-12-28-the-taken
  */
 import * as THREE from 'three';
 import { taleEnded, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { cloudify } from '../world/kit-ground';
 import { pieceAlone, type Inst, type KitData } from '../world/kit-render';
-import { AFTERWARDS, AT_ONCE } from './story-pairs';
+import type { Occluder } from './kit-scene';
+import { AFTERWARDS, changed } from './story-pairs';
 
-/** u from the picture's middle past which nobody sees one change, and within which they are drawn. */
-const UNSEEN = 38, NEAR = 70;
+/** u from the picture's middle within which they are drawn. */
+const NEAR = 70;
 
-interface Thing { it: Inst; at: THREE.Vector3; over: boolean; bodies: [THREE.Object3D | null, THREE.Object3D | null] }
+/** One of a pair as it stands: what is drawn (null: nothing) and what the fader opens before a wizard, its box empty while it isn't drawn. */
+interface Body { g: THREE.Group; box: THREE.Box3; hides: Occluder }
+interface Thing { it: Inst; at: THREE.Vector3; over: boolean; bodies: [Body | null | undefined, Body | null | undefined] }
 
 export class StoryThings {
   private group = tag(new THREE.Group(), 'props');
@@ -21,23 +25,34 @@ export class StoryThings {
   constructor(private parent: THREE.Object3D) { this.group.name = 'story things'; }
   hide(): void { this.group.removeFromParent(); }
 
-  sync(w: World, data: KitData, eye: THREE.Vector3, ground: (x: number, y: number) => THREE.Vector3): void {
-    const ended = taleEnded(w), fresh = this.of !== data;
-    if (fresh) {
+  /** `occluders`: the kit's list of what the fader opens, which takes these too. */
+  sync(w: World, data: KitData, eye: THREE.Vector3, ground: (x: number, y: number) => THREE.Vector3, occluders: Occluder[]): void {
+    const ended = taleEnded(w);
+    if (this.of !== data) {
       this.of = data; this.group.clear();
-      this.all = data.instances.filter((it) => it.live && AFTERWARDS[it.p]).map((it) => ({ it, at: ground(it.x - w.dims.w / 2, it.y - w.dims.h / 2).clone(), over: ended, bodies: [null, null] }));
+      this.all = data.instances.filter((it) => it.live && AFTERWARDS[it.p]).map((it) => ({ it, at: ground(it.x - w.dims.w / 2, it.y - w.dims.h / 2).clone(), over: ended, bodies: [undefined, undefined] }));
     }
     if (!this.all.length) return;
     if (!this.group.parent) this.parent.add(this.group);
     for (const t of this.all) {
       const d = Math.hypot(t.at.x - eye.x, t.at.z - eye.z);
-      if (t.over !== ended && (!ended || d > UNSEEN || AT_ONCE.includes(t.it.p))) t.over = ended;
+      t.over = changed(t.over, ended, d, t.it.p);
       const now = t.over ? 1 : 0;
-      if (d < NEAR && !t.bodies[now]) {
-        const g = pieceAlone(now ? { ...t.it, p: AFTERWARDS[t.it.p] } : t.it);
-        if (g) { g.position.y = t.at.y; g.traverse((o) => { o.raycast = () => {}; }); this.group.add(g); t.bodies[now] = g; }
+      if (d < NEAR && t.bodies[now] === undefined) t.bodies[now] = this.body(t, now);
+      for (const q of [0, 1]) {
+        const b = t.bodies[q]; if (!b) continue;
+        const shown = q === now && d < NEAR;
+        if (shown !== b.g.visible) { b.g.visible = shown; if (shown) b.hides.box.copy(b.box); else b.hides.box.makeEmpty(); }
+        if (shown && !occluders.includes(b.hides)) occluders.push(b.hides); // (a land built again starts a new list)
       }
-      for (const q of [0, 1]) { const g = t.bodies[q]; if (g) g.visible = q === now && d < NEAR; }
     }
+  }
+
+  private body(t: Thing, now: 0 | 1): Body | null {
+    const to = AFTERWARDS[t.it.p], g = !now ? pieceAlone(t.it) : to.p ? pieceAlone({ ...t.it, p: to.p, rot: to.rot ?? t.it.rot }) : null;
+    if (!g) return null;
+    g.position.y = t.at.y; cloudify(g); this.group.add(g);
+    const box = new THREE.Box3().setFromObject(g);
+    return { g, box, hides: { obj: g, box: box.clone() } };
   }
 }

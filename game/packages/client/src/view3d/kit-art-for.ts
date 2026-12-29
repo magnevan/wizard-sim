@@ -43,7 +43,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   // a dry basin is drawn from the paving's tile (kit-ground.ts groundBasin)
   if (data.floors.some((f) => f.mat === 'basin')) textures.add('paving');
   // (a thing that a story's end changes into another: view3d/story-things.ts)
-  for (const it of [...data.instances, ...data.instances.flatMap((q) => (q.live && AFTERWARDS[q.p] ? [{ ...q, p: AFTERWARDS[q.p]! }] : []))]) {
+  for (const it of [...data.instances, ...data.instances.flatMap((q) => (q.live && AFTERWARDS[q.p]?.p ? [{ ...q, p: AFTERWARDS[q.p].p! }] : []))]) {
     const [cls, kind] = it.p.split('.');
     const k = pieces[it.p] as (KitPiece & { texture?: string; sheet?: string; atlas?: string; channels?: { texture?: string } }) | undefined;
     if (k?.class === 'inlay') { textures.add(k.channels?.texture ?? 'magic-flow'); textures.add('plaza'); }

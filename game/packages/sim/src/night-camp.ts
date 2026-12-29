@@ -413,7 +413,8 @@ export function pressNight(w: World, inputs: readonly PlayerInput[]): void {
     if (n.mute[i] && !(inp.buttons & (BTN.force | BTN.clear | BTN.use))) n.mute[i] = 0;
     if (held && (b.downed[i] || sinkOf(w)!.idle[i] > T(NIGHT.drops) || (held !== HOLD.camp && !evening(w, i)))) n.hold[i] = HOLD.none;
     if (!n.hold[i]) n.drag[i] = 0;
-    if (n.hold[i]) { n.aim[i * 2] = inp.aimX * AIM_UNIT; n.aim[i * 2 + 1] = inp.aimY * AIM_UNIT; n.mute[i] = 1; }
+    const word = inp.press0 === CAMP_PRESS && (inp.press1 === CAMP_SAY.wear || inp.press1 === CAMP_SAY.owns); // (its aim is no aim)
+    if (n.hold[i] && !word) { n.aim[i * 2] = inp.aimX * AIM_UNIT; n.aim[i * 2 + 1] = inp.aimY * AIM_UNIT; n.mute[i] = 1; }
     if (inp.press0 === CAMP_PRESS) {
       if (inp.press1 === CAMP_SAY.owns) tellOwns(w, i, (inp.aimX & 0xffff) | (inp.aimY << 16));
       else if (inp.press1 === CAMP_SAY.wear && inp.aimX > POCKET_WORD) { if (!n.sit[i]) usePocket(w, i, inp.aimX - POCKET_WORD); }

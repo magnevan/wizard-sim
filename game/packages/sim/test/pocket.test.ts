@@ -1,6 +1,6 @@
 /** Things to use once (pocket.ts): what the flask and the salts do, when they stay, and how they are kept. */
 import { describe, expect, it } from 'vitest';
-import { CAMP_PRESS, CAMP_SAY, EL, KEYED_EL, MAX_SEATS, NO_INPUT, N_EL, OWNS, POCKET, POCKET_WORD, WEAR, WEARS, WEAR_POCKET, aimWord, applyCheat, carries, concMax, createWorld, hashWorld, keptOf, onwardCarry, onwardSeats, ownsWord, pocketWorks, restore, runeMax, saltsFor, snapshot, step, type PlayerInput, type World } from '../src';
+import { CAMP_PRESS, CAMP_SAY, EL, KEYED_EL, SINK, T, MAX_SEATS, NO_INPUT, N_EL, OWNS, POCKET, POCKET_WORD, WEAR, WEARS, WEAR_POCKET, aimWord, applyCheat, carries, concMax, createWorld, hashWorld, keptOf, onwardCarry, onwardSeats, ownsWord, pocketWorks, restore, runeMax, saltsFor, snapshot, step, type PlayerInput, type World } from '../src';
 import { sinkOf } from '../src/world';
 import { tellOwns } from '../src/worn';
 import { room } from './trip-walk';
@@ -45,6 +45,10 @@ describe('the smelling salts', () => {
   it('stay when nobody in reach is down', () => {
     const w = arena(2); use(w, POCKET.salts); falls(w, 1); beside(w, 1, WEAR.saltsReach + 2); use(w, POCKET.salts);
     expect([w.items!.once[0], w.bodies.downed[1]]).toEqual([BOTH, 1]);
+  });
+  it('pass over a fallen friend whose player has left', () => {
+    const w = arena(3), k = sinkOf(w)!; falls(w, 1); falls(w, 2); beside(w, 1, 2); beside(w, 2, 4);
+    k.idle[1] = T(SINK.awayAfter); k.idle[2] = 0; expect(saltsFor(w, 0)).toBe(2);
   });
   it('get you up yourself only when nobody else is left standing', () => {
     const w = arena(2); falls(w, 0); use(w, POCKET.salts); expect(w.bodies.downed[0]).toBe(1);

@@ -40,7 +40,7 @@ const CSS = `
 .sk img { position: absolute; inset: 6px; width: ${SOCKET - 12}px; height: ${SOCKET - 12}px; object-fit: contain; filter: drop-shadow(0 2px 2px #000); }
 .sk.once { border-radius: 12px; } .sk .key { position: absolute; right: -9px; bottom: -8px; min-width: 22px; height: 22px; border-radius: 6px; background: #2a1420; box-shadow: 0 0 0 2px #c98b3c, 0 2px 3px #000a; color: #ffe2a0; font: 700 15px/22px Georgia, serif; text-align: center; }
 .sk.hot .key { color: #fff; box-shadow: 0 0 0 2px #ffe2a0; }
-.sk ~ .tip { left: auto; right: -270px; bottom: 16px; line-height: 1.4; font-size: 15px; text-align: right; }
+.sk ~ .tip { left: auto; right: -270px; bottom: 16px; width: max-content; line-height: 1.4; font-size: 15px; text-align: right; }
 .sk.hot { box-shadow: 0 0 0 3px #ffe2a0, 0 0 0 5px #7c4312, 0 0 20px 6px #ffb84a; }
 .sk.new { animation: sk-new .7s ease-out; } @keyframes sk-new { from { transform: scale(1.9); filter: brightness(2.4); } }
 `;

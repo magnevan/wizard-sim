@@ -524,7 +524,7 @@ async function boot(): Promise<void> {
   });
   view.hud.paint.field = view.hud.rest.field = view.hud.wait.field = view.canvas;
   keyboard.hud = view.hud.paint.chipPress;
-  keyboard.number = (n) => view.hud.paint.worn.number(n);
+  keyboard.number = (n) => view.hud.paint.number(n);
   view.hud.paint.wards.onDrop = (kind, n) => keyboard.clickHud(kind, n);
   view.hud.paint.bindings.onDrop = (p) => keyboard.clickHud(BIND_CLICK, p);
   view.hud.paint.onRebind = () => menu!.rebindRunes();

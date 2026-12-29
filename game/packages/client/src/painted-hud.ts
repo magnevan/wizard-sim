@@ -138,6 +138,8 @@ export class PaintedHud {
   readonly bindings = new BindingRings(RINGS.w, RINGS.h);
   /** What you wear, over the right panel. */
   readonly worn = new WornChips();
+  /** Where the pointer lies on the view with no button down (CSS px in the window). */
+  private pointer: [number, number] | null = null;
   private chip = mk('div', 'chip'); private chipFill = mk('s'); private chipIcon = img('shield');
   private shown = false; private bannerKey = ''; private ghosts: number[] = []; private chipQ = -1; private chipOn = false; private chipBeside = false; private bannerOn = false; private chanQ = -1;
   private keysVer = -1; private hpQ = ''; private concQ = ''; private seatTag = '';
@@ -222,6 +224,7 @@ export class PaintedHud {
     place(this.hint, MAIN.x + 150, MAIN.y - 24); place(this.toast, MAIN.x + 90, -34);
     host.append(r);
     addEventListener('pointermove', (e) => this.hover(e), { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => { this.pointer = null; this.worn.hover(0); });
     // the press goes on to the game (it walks): only its quick release opens the screen
     addEventListener('pointerdown', (e) => this.down(e), true);
     addEventListener('pointerup', (e) => this.up(e), true);
@@ -265,10 +268,15 @@ export class PaintedHud {
     return [this.wards.at(px - WARDS.x, py - WARDS.y), this.bindings.at(px - RINGS.x, py - RINGS.y)];
   }
 
+  /** Shows and gives the thing to use once under the pointer, 0 for none. */
+  private overThing(): number { const p = this.pointer, k = p && this.shown && !this.blocked?.() ? this.worn.thingAt(p[0], p[1]) : 0; this.worn.hover(k); return k; }
+  /** A number key: a thing under the pointer is on it from now on. */
+  number(n: number): boolean { return this.overThing() > 0 && this.worn.number(n); }
+
   private hover(e: PointerEvent): void {
     const [chip, ring] = e.buttons === 0 ? this.overChips(e) : [-1, -1];
     this.wards.hover(chip); this.bindings.hover(ring);
-    this.worn.hover(e.buttons === 0 && this.shown && !this.blocked?.() && e.target === this.field ? this.worn.thingAt(e.clientX, e.clientY) : 0);
+    this.pointer = e.buttons === 0 && e.target === this.field ? [e.clientX, e.clientY] : null; this.overThing();
     const on = e.buttons === 0 && this.overKeys(e) && this.quiet();
     if (on !== this.hintOn) { this.hintOn = on; this.hint.classList.toggle('on', on); }
   }

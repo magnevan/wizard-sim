@@ -35,8 +35,9 @@ export function saltsFor(w: World, i: number): number {
   const b = w.bodies;
   let best = -1, near = WEAR.saltsReach, up = false;
   for (let d = 0; d < MAX_SEATS; d++) {
-    if (d === i || !w.seats.active[d] || b.kind[d] !== KIND.wizard) continue;
-    if (!b.downed[d]) { up ||= here(w, d); continue; }
+    if (d === i) continue;
+    if (!here(w, d)) continue; // (nobody at them: nothing wasted on who has left)
+    if (!b.downed[d]) { up = true; continue; }
     const far = len(b.x[d] - b.x[i], b.y[d] - b.y[i]);
     if (far < near) { near = far; best = d; }
   }

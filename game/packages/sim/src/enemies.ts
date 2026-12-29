@@ -90,7 +90,7 @@ const canAct = (w: World, i: number) => !w.bodies.stun[i] && !w.bodies.frozen[i]
 function isPrey(w: World, i: number, t: number): boolean {
   const b = w.bodies, k = b.kind[t];
   if (b.kind[i] === KIND.ally) return k === KIND.enemy && b.hp[t] > 0 && !ARCHETYPES[b.arch[t]].passive;
-  return (k === KIND.wizard && !b.downed[t]) || (k === KIND.ally && b.hp[t] > 0 && !isApart(w, t) && !(b.down[t] && w.mode.spares?.(w, t)));
+  return (k === KIND.wizard && !b.downed[t]) || (k === KIND.ally && b.hp[t] > 0 && !isApart(w, t) && !ARCHETYPES[b.arch[t]].shrugs && !(b.down[t] && w.mode.spares?.(w, t)));
 }
 
 /** The nearest body i can fight (isPrey); an ally looks only as far as its sight, and its mode's leave (allyMinds). -1: none. */

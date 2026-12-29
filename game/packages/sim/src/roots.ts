@@ -4,7 +4,7 @@
  * the one it goes for, wherever everybody else stands, and it stops to turn round to them first (LEANS.turns), so that you see it.
  *
  * One that was given pods (EnemyOpts.pods, givePods) drops them where it falls. A pod lies there, and gets up as a small walker
- * unless somebody hits it in time. The small ones drop none. Water on a pod makes it sprout twice as fast, and cold holds it back.
+ * unless somebody hits it in time. The small ones drop none. Water on a pod makes it sprout twice as fast; the chill of a cold place slows it, and a blow of Cold breaks it like any other.
  *
  * What an encounter wants of them besides uses the mode's own hooks: `holdAt` has one run to a spot and tear at what is there,
  * whoever stands about, and `fetch` says whose body a pod and what comes out of it are.

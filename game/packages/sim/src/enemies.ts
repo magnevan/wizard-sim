@@ -45,7 +45,7 @@ import { wadePace } from './wade';
 import { TERRAIN_HIT, damageWall, glassBetween, isField, segDist, walkOf } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, type World } from './world';
+import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
@@ -634,10 +634,10 @@ function slamWave(w: World, i: number): void {
   const dmg = a.damage * b.dmgMult[i];
   for (let s = 0; s < b.kind.length; s++) {
     if (b.team[s] !== TEAM.players || !alive(w, s) || b.downed[s]) continue;
-    if (b.slamBy[s] === i && b.slamAt[s] === at) continue;
+    if (sweptBy(w, s, i, at)) continue;
     const ox2 = b.x[s] - lx, oy2 = b.y[s] - ly, od = len(ox2, oy2);
     if (od - b.r[s] > r || len(b.x[s] - ox, b.y[s] - oy) - b.r[s] > front) continue;
-    b.slamBy[s] = i; b.slamAt[s] = at;
+    sweep(w, s, i, at);
     strike(w, i, s, dmg, a.knockback, od > 0.05 ? ox2 / od : cosTurns(b.face[i]), od > 0.05 ? oy2 / od : sinTurns(b.face[i]));
   }
   if (prev < dc && front >= dc) {
@@ -650,7 +650,7 @@ function slamWave(w: World, i: number): void {
   }
   if (front >= dc + r) {
     let hit = 0;
-    for (let s = 0; s < b.kind.length; s++) if (b.slamBy[s] === i && b.slamAt[s] === at) hit = 1;
+    for (let s = 0; s < b.kind.length; s++) if (sweptBy(w, s, i, at)) hit = 1;
     w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.slamDone, who: i, x: lx, y: ly, amount: hit });
   }
 }

@@ -4,7 +4,7 @@
  * and its crown bends in the vertex shader, by where a vertex sits on the model, and all of them are a single draw. Read from the
  * world each frame; only strides and the fallen run on the view's clock. The boars themselves are bodies like any other (boar-moves.ts).
  *
- * A walker says whom it goes for with its whole crown: it bends over towards them, far as it turns, and green motes fly to it
+ * A walker says whom it goes for with its whole crown: it bends over towards them, far as it turns, and golden motes, the colour of Life, fly to it
  * from them. why: design/2026-12-29-rootwalkers-lean-to-life, code/2026-12-29-rootwalkers-bent-in-the-shader
  */
 import * as THREE from 'three';
@@ -17,7 +17,7 @@ import { moodLit } from '../world/mood';
 import { PAWS, crashedFor, isBoar, pawAt } from './boar-moves';
 
 /** Of a kind drawn at once, clods, roots; and s the fallen lie before they sink (soon: their crowns would hide the pods). */
-const MOST = 24, CLODS = 240, ROOTS = 48, LIES = 1.1, SINKS = 0.9;
+const MOST = MAX_BODIES, CLODS = 240, ROOTS = 48, LIES = 1.1, SINKS = 0.9;
 /** Drawn size: u to a model's metre. */
 const SIZE: Readonly<Record<number, number>> = { [ARCH.rootwalker]: 1.4, [ARCH.rootling]: 0.6 };
 /** u it covers in one whole stride, at size 1. */
@@ -88,7 +88,7 @@ interface Seen { arch: number; x: number; y: number; face: number; stride: numbe
 interface Fallen extends Seen { at: number; seed: number }
 
 const ICE: Over = [0.55, 0.85, 1.15, 0.75], HURT: Over = [1.6, 1.35, 1.1, 0], CHAR: Over = [0.12, 0.08, 0.06, 0.5];
-const SOIL = new THREE.Color('#5b3d26'), DUST = new THREE.Color('#cfa877'), HUSK = new THREE.Color('#a8763c'), MOTE = new THREE.Color(0.12, 1.1, 0.1);
+const SOIL = new THREE.Color('#5b3d26'), DUST = new THREE.Color('#cfa877'), HUSK = new THREE.Color('#a8763c'), MOTE = new THREE.Color(1.7, 1.3, 0.3);
 
 /** A seed pod as big as a cabbage: a ribbed husk on three stub roots, a pale tip. */
 function podGeometry(): THREE.BufferGeometry {
@@ -207,7 +207,7 @@ export class FurrowFoes {
     this.stride(w, i, s, x, y, dt, STRIDE * size);
     const f = b.ai[i] === AI.windup ? clamp(b.aiT[i] / (windupOf(w, i) * 60)) : 0, struck = b.ai[i] === AI.cooldown ? b.aiT[i] / 60 : 9;
     // the crown bends to whoever it leans to: far over as it turns, then a steady stoop; else a little the way it goes
-    const to = leansTo(w, i), since = to >= 0 ? leansFor(w, i) / 60 : 9, bend = to >= 0 ? 0.46 + 0.6 * Math.exp(-since * 1.6) : 0.12 * s.swing;
+    const to = leansTo(w, i), since = to >= 0 ? leansFor(w, i) / 60 : 9, bend = to >= 0 ? 0.62 + 0.6 * Math.exp(-since * 1.6) : 0.12 * s.swing;
     let ang = s.face;
     if (to >= 0) { const [tx, ty] = at(to); ang = Math.atan2(ty - y, tx - x); }
     // (over the ground, then into the model's own x and z, as place() turns it)

@@ -25,7 +25,7 @@ import { wadePace } from './wade';
 import { batterWall } from './wallblow';
 import { terrainAlong } from './terrain';
 import { clipRay, damageWall, isField, rayHitsSeg, segDist } from './walls';
-import { EV, KIND, MAX_WALLS, SURF, TEAM, WILD, alive, isApart, type World } from './world';
+import { EV, KIND, MAX_WALLS, SLAMS, SURF, TEAM, WILD, alive, isApart, sweep, sweptBy, type World } from './world';
 
 export const BOAR = {
   /** A stretch of thorns: u long, what it can take (Fire counts STRUCT.hedgeBurn times), s it stands, and u from its line that a body keeps it from coming up. */
@@ -100,6 +100,7 @@ function crash(w: World, i: number, ux: number, uy: number, on: number): true {
   const b = w.bodies, hurt = b.maxHp[i] * BOAR.hurts;
   addKnock(w, i, -ux, -uy, BOAR.back);
   b.stun[i] = Math.max(b.stun[i], T(BOAR.dazed));
+  b.slamBy[i * SLAMS] = i; b.slamAt[i * SLAMS] = w.clock[0];
   b.hp[i] -= hurt; b.lastHit[i] = w.clock[0]; b.lastEl[i] = EL.earth; b.lastMix[i] = 0; b.lastKind[i] = HIT_KIND.melee; b.lastDX[i] = -ux; b.lastDY[i] = -uy;
   w.events.push({ tick: w.clock[0], kind: 'hit', who: i, x: b.x[i], y: b.y[i], amount: hurt, look: EL.earth });
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.crash, who: i, src: on, x: b.x[i] + ux * b.r[i], y: b.y[i] + uy * b.r[i] });
@@ -125,11 +126,11 @@ export function runBoar(w: World, i: number, strike: Strike): boolean {
   b.x[i] += ux * step; b.y[i] += uy * step;
   const began = w.clock[0] - b.aiT[i];
   for (let s = 0; s < b.kind.length; s++) {
-    if (b.team[s] !== TEAM.players || !alive(w, s) || b.downed[s] || isApart(w, s) || (b.slamBy[s] === i && b.slamAt[s] === began)) continue;
+    if (b.team[s] !== TEAM.players || !alive(w, s) || b.downed[s] || isApart(w, s) || sweptBy(w, s, i, began)) continue;
     const ox = b.x[s] - b.x[i], oy = b.y[s] - b.y[i];
     if (len(ox, oy) > b.r[i] + keepOut(w, s) + 0.2) continue;
     if (bulldozes(w, s)) return crash(w, i, ux, uy, s);
-    b.slamBy[s] = i; b.slamAt[s] = began;
+    sweep(w, s, i, began);
     // thrown out of the way, to the side they stood on
     const side = ox * -uy + oy * ux >= 0 ? 1 : -1, kx = ux * 0.5 - uy * side, ky = uy * 0.5 + ux * side, kl = len(kx, ky);
     strike(w, i, s, c.damage * b.dmgMult[i], a.knockback, kx / kl, ky / kl);

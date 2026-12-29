@@ -34,7 +34,7 @@ import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, 
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { onFixture, possessed, possession } from './possess';
-import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, concMax, fightsBeside, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
+import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, concMax, fightsBeside, holdsKing, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
 
 /** Only literal Fire after combinations. Life lends resistance, Shield and Sigil keep their casts. */
 export const swordMatches = (q: readonly Element[]): boolean =>
@@ -474,7 +474,7 @@ export function selfTarget(w: World, i: number): number {
   }
   if (best !== i || len(s.aimX[i], s.aimY[i]) < b.r[i] + SHAPES.selfAim) return best;
   for (let j = MAX_SEATS; j < b.kind.length; j++) {
-    if (!fightsBeside(w, j) || b.team[j] !== b.team[i] || (wearPlace(w, j) < 0 && !s.wearer.includes(-1))) continue;
+    if (!(fightsBeside(w, j) || holdsKing(w, j)) || b.team[j] !== b.team[i] || (wearPlace(w, j) < 0 && !s.wearer.includes(-1))) continue;
     const d = len(b.x[j] - cx, b.y[j] - cy);
     if (d < b.r[j] + ALLY_PICK && d < bd) { bd = d; best = j; }
   }
@@ -531,11 +531,15 @@ function sizesArc(w: World, i: number): boolean {
 /** Arcane alone on yourself: the dispel, which may land on the ally under the cursor. */
 const dispelOnly = (spec: SpellSpec): boolean => spec.shape === 'self' && spec.counts[EL.arcane - 1] > 0 && spec.counts.every((c, k) => c === 0 || k === EL.arcane - 1);
 
+/** What helps Yrsa hold the king: a ward (not of stone, which stops blows), and Haste. */
+const helpsHold = (spec: SpellSpec): boolean => (spec.shape === 'ward' ? !spec.counts[EL.earth - 1] : spec.counts.every((c, k) => c === 0 || k === EL.sigil - 1));
+
 /** Whom `spec`, cast on Self, lands on: a Shield ward, a Sigil aura (Haste included) and a dispel go to whoever the cursor is on. Plain elements stay on you. */
 function landsOn(w: World, i: number, spec: SpellSpec): number {
   const dispels = dispelOnly(spec);
   if (spec.shape !== 'ward' && spec.shape !== 'aura' && !dispels) return i;
   const on = selfTarget(w, i);
+  if (on >= MAX_SEATS && !dispels && holdsKing(w, on) && !helpsHold(spec)) return i;
   // a soldier who wears nothing has nothing to dispel, and one who comes under the cursor after the press is never opened
   return on >= MAX_SEATS && (dispels ? wearPlace(w, on) < 0 : noRunesToOpen(w, i, spec)) ? i : on;
 }

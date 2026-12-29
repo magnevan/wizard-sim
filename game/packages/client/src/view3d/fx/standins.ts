@@ -34,7 +34,7 @@ import * as THREE from 'three';
 import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
-  aimSpot, heldPlace, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
+  aimSpot, heldPlace, holdsKing, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
   thornsGone, wading, workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
@@ -629,9 +629,9 @@ export class Standins {
     if (i < 0 || i >= MAX_SEATS || !s.active[i] || s.phase[i] !== PHASE.idle || s.prevButtons[i] & (BTN.area | BTN.force | BTN.weapon)) return;
     const to = selfReaches(w, i);
     if (!to) return;
-    // (a ward or a buff shows what it is made with, not only that it is one)
+    // (a ward or a buff shows what it is made with, not only that it is one; Yrsa's cloak hangs wide of her feet)
     const [x, y] = at(to.on), form = to.spec.form;
-    markDisc(this.batch, x, y, w.bodies.r[to.on] + 0.6, leadOf(Uint8Array.from(to.spec.counts), 0, form) || form);
+    markDisc(this.batch, x, y, w.bodies.r[to.on] + (holdsKing(w, to.on) ? 1.4 : 0.6), leadOf(Uint8Array.from(to.spec.counts), 0, form) || form);
   }
 
   private previews(w: World, f: StandinFrame, at: (i: number) => [number, number]): void {

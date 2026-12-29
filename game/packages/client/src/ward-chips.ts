@@ -5,7 +5,7 @@
  * colour, one on a soldier in steel with a small helmet at its foot. (A buff of your own is among your Bindings, binding-rings.ts.) A click ends that ward or buff.
  * why: design/2026-12-29-the-screen-round-your-wizard
  */
-import { ARCHETYPES, BUFF_CLICK, EL, MAX_SEATS, N_EL, STRUCT, T, WARD, WARD_CLICK, allyClick, auraHolder, aurasOn, compile, elementName, isHaste, queueFromCounts, wardClickOn, wardsOn, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BUFF_CLICK, EL, MAX_SEATS, N_EL, STRUCT, T, WARD, WARD_CLICK, allyClick, auraHolder, aurasOn, compile, elementName, holdsKing, isHaste, queueFromCounts, wardClickOn, wardsOn, type World } from '@wizard-sim/sim';
 import * as X from './art/px';
 import { CLICK_REST, el as mk, img } from './hud-style';
 
@@ -26,8 +26,8 @@ const LAST = 3;
 export const CHIP = 44, PITCH = 54;
 const APART = 30;
 
-/** What the HUD calls a body that wears your ward or buff: a wizard's colour, or "the soldier". */
-export const wearerName = (w: World, i: number): string => (i < MAX_SEATS ? team(i).name : `the ${ARCHETYPES[w.bodies.arch[i]].name.toLowerCase()}`);
+/** What the HUD calls a body that wears your ward or buff: a wizard's colour, "the soldier", or Yrsa. */
+export const wearerName = (w: World, i: number): string => (i < MAX_SEATS ? team(i).name : holdsKing(w, i) ? ARCHETYPES[w.bodies.arch[i]].name : `the ${ARCHETYPES[w.bodies.arch[i]].name.toLowerCase()}`);
 /** The line round what stands on wizard `i`, in their colour; from MAX_SEATS on it is a soldier's, in steel. */
 export const wearerLight = (i: number): string => (i < MAX_SEATS ? team(i).light : '#aebccb');
 

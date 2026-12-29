@@ -1,7 +1,7 @@
 import { test, expect } from 'vitest';
-import { EL, WARD, createWorld } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, WARD, createWorld } from '@wizard-sim/sim';
 import { WardFx } from '../src/view3d/fx/ward';
-import { arcOf, dyes, flow, growthOf } from '../src/view3d/fx/ward-arc';
+import { arcOf, dyes, flow, growthOf, skinOf } from '../src/view3d/fx/ward-arc';
 
 test('a ward flashes on contact and a stronger imbue changes colour independently', () => {
   const w = createWorld(7, 1, { room: 'sanctum', dummies: false }), fx = new WardFx();
@@ -48,4 +48,29 @@ test("a mixed ward's colours flow into each other without a jump, round and roun
   expect(flow([1, 6], 0)).toEqual(dyes[1]);
   flow([3, 6], -0.4).forEach((c, k) => expect(c).toBeCloseTo(flow([3, 6], 0.6)[k]));
   for (let p = 0; p < 1; p += 0.01) flow([1, 4, 6], p).forEach((c, k) => expect(Math.abs(c - flow([1, 4, 6], p + 0.01)[k])).toBeLessThan(0.15));
+});
+
+test('a ward of Life alone wears no glass skin, any other does', () => {
+  const w = createWorld(7, 2, { room: 'sanctum', dummies: false }), s = w.seats, fx = new WardFx();
+  const put = (k: number, ...els: number[]) => { s.ward[k] = WARD.ward; s.wardHp[k] = 60; s.wardEls.fill(0, k * N_EL, (k + 1) * N_EL); for (const e of els) s.wardEls[k * N_EL + e - 1]++; };
+  put(0, EL.shield, EL.life);
+  s.lifeHp[0] = 50; w.bodies.maxHp[0] += 50;
+  expect(skinOf(w, 0).ks).toEqual([]);
+  fx.afterStep(w);
+  expect(fx['log'].has(0)).toBe(false);
+  put(0, EL.shield, EL.life, EL.fire);
+  expect(skinOf(w, 0).ks).toEqual([0]);
+  put(0, EL.shield);
+  expect(skinOf(w, 0).ks).toEqual([0]);
+  // a friend's plain ward beside your own of Life
+  put(0, EL.shield, EL.life); put(MAX_SEATS, EL.shield);
+  expect(skinOf(w, 0)).toMatchObject({ ks: [MAX_SEATS], hp: 60 });
+  fx.afterStep(w);
+  expect(fx['log'].get(0)!.at(-1)!.count).toBe(1);
+  // your own of Life going and coming beside it breaks nothing
+  put(0, EL.shield); s.ward[MAX_SEATS] = WARD.none; w.clock[0]++; fx.afterStep(w); // (the later ones move up: sim wards.ts endWard)
+  put(MAX_SEATS, EL.shield, EL.life); w.clock[0]++; fx.afterStep(w);
+  expect(fx['log'].get(0)!.length).toBe(1);
+  expect(fx['ends']).toEqual([]);
+  fx.dispose();
 });

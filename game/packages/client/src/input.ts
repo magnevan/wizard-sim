@@ -207,8 +207,8 @@ export class KeyboardMouse {
   private aimPoint(w: World, seat: number, ground: { x: number; y: number }): { x: number; y: number } {
     if (this.placing) return ground; // (a cord drawn past somebody doesn't jump to them)
     const s = w.seats, b = w.bodies, runes = s.queueLen[seat] > 0, me = { x: b.x[seat], y: b.y[seat] }, mine = !possessed(w, seat);
-    /** u round where you stand that the sim counts as on yourself; none in a wall's defence, which has one blast. */
-    const round = mine ? SHAPES.selfAim : w.mode.possession?.open?.at;
+    /** u round where you stand that the sim counts as on yourself for a burst; none in a wall's defence, which has one blast. */
+    const round = mine ? SHAPES.selfBurst : w.mode.possession?.open?.at;
     const shaping = !runes ? 0 : this.held & BTN.weapon ? BTN.weapon : this.held & BTN.force && compile(queueOf(w, seat), 'force').shape === 'turret' ? BTN.force : 0;
     if (shaping) this.onFloor = shaping;
     else if (this.onFloor && !castGoing(w, seat, this.onFloor)) this.onFloor = 0;

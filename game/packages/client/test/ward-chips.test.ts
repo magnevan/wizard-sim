@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUFF_CLICK, EL, MAX_SEATS, N_EL, NO_INPUT, STRUCT, T, WARD, WARD_CLICK, aurasOn, bindingsHeld, createWorld, step, wardsOn, type World } from '@wizard-sim/sim';
+import { BUFF_CLICK, EL, MAX_SEATS, N_EL, NO_INPUT, STRUCT, T, WARD, WARD_CLICK, aurasOn, bindingsHeld, createWorld, step, wardClickOn, wardsOn, type World } from '@wizard-sim/sim';
 import { bindingTip } from '../src/binding-rings';
 import { buffChips, wardChips, wardTip } from '../src/ward-chips';
 
@@ -59,6 +59,10 @@ describe("the HUD's wards", () => {
     click(w, 0, WARD_CLICK.worn, 2);
     expect(wardsOn(w, 0).map((k) => w.seats.wardBy[k])).toEqual([0]);
     expect(w.seats.queueLen[0]).toBe(0);
+    // of your ward and your stone armour on one wizard, the one clicked
+    put(w, 0, 0, EL.earth);
+    click(w, 0, WARD_CLICK.held, wardClickOn(0, true));
+    expect(wardsOn(w, 0).map((k) => w.seats.ward[k])).toEqual([WARD.ward]);
     // somebody else's ward on a friend is not yours to end
     click(w, 0, WARD_CLICK.held, 1);
     expect(wardsOn(w, 1).length).toBe(1);

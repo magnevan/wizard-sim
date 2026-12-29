@@ -881,60 +881,60 @@
      "n": 1,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 8.6,
-     "crowd": 43.1,
+     "value": 8.4,
+     "crowd": 42.2,
      "runes": 1,
      "seconds": 0.4,
-     "perRune": 8.6,
-     "perSecond": 21.6,
+     "perRune": 8.4,
+     "perSecond": 21.1,
      "gain": null
     },
     {
      "n": 2,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 18.6,
-     "crowd": 93.2,
+     "value": 18.3,
+     "crowd": 91.7,
      "runes": 2,
      "seconds": 0.43,
-     "perRune": 9.3,
-     "perSecond": 43,
-     "gain": 2.16
+     "perRune": 9.2,
+     "perSecond": 42.3,
+     "gain": 2.17
     },
     {
      "n": 3,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 28.6,
-     "crowd": 142.9,
+     "value": 28.2,
+     "crowd": 141,
      "runes": 3,
      "seconds": 0.48,
-     "perRune": 9.5,
-     "perSecond": 59.1,
-     "gain": 1.53
+     "perRune": 9.4,
+     "perSecond": 58.4,
+     "gain": 1.54
     },
     {
      "n": 4,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 38.5,
-     "crowd": 192.3,
+     "value": 38,
+     "crowd": 190.2,
      "runes": 4,
      "seconds": 0.53,
-     "perRune": 9.6,
-     "perSecond": 72.1,
+     "perRune": 9.5,
+     "perSecond": 71.3,
      "gain": 1.35
     },
     {
      "n": 5,
      "title": "Arcane nova",
      "shape": "nova",
-     "value": 38.5,
-     "crowd": 192.3,
+     "value": 38,
+     "crowd": 190.2,
      "runes": 5,
      "seconds": 0.55,
-     "perRune": 7.7,
-     "perSecond": 69.9,
+     "perRune": 7.6,
+     "perSecond": 69.2,
      "gain": 1
     }
    ]
@@ -1715,48 +1715,48 @@
    "form": "arcane",
    "cast": "area",
    "heals": false,
-   "base": 8.6,
-   "baseCrowd": 43.1,
+   "base": 8.4,
+   "baseCrowd": 42.2,
    "rows": [
     {
      "add": "water",
      "title": "Water nova",
-     "value": 12.2,
-     "crowd": 61.2,
-     "gain": 1.42,
-     "crowdGain": 1.42
+     "value": 12,
+     "crowd": 60.2,
+     "gain": 1.43,
+     "crowdGain": 1.43
     },
     {
      "add": "cold",
      "title": "Frost nova",
-     "value": 13.2,
-     "crowd": 65.9,
-     "gain": 1.53,
-     "crowdGain": 1.53
+     "value": 13,
+     "crowd": 64.9,
+     "gain": 1.54,
+     "crowdGain": 1.54
     },
     {
      "add": "lightning",
      "title": "Lightning nova",
-     "value": 17.9,
-     "crowd": 89.4,
-     "gain": 2.07,
-     "crowdGain": 2.07
+     "value": 17.6,
+     "crowd": 88,
+     "gain": 2.09,
+     "crowdGain": 2.09
     },
     {
      "add": "arcane",
      "title": "Arcane nova",
-     "value": 18.6,
-     "crowd": 93.2,
-     "gain": 2.16,
-     "crowdGain": 2.16
+     "value": 18.3,
+     "crowd": 91.7,
+     "gain": 2.17,
+     "crowdGain": 2.17
     },
     {
      "add": "fire",
      "title": "Fire nova",
-     "value": 24,
-     "crowd": 120,
-     "gain": 2.78,
-     "crowdGain": 2.78
+     "value": 23.6,
+     "crowd": 118.1,
+     "gain": 2.8,
+     "crowdGain": 2.8
     }
    ]
   },

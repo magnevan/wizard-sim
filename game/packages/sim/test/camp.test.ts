@@ -110,7 +110,8 @@ describe('one Life finishes one job', () => {
     put(w, 0, -15, 6);
     run(w, T(6));
     const one = w.inf!.campSlot[group(CROWD)[0]];
-    cast(w, 0, BTN.weapon, spot(w, one), 0.5);
+    const [ox, oy] = spot(w, one), [mx, my] = spot(w, 0), far = 2.8 / Math.hypot(ox - mx, oy - my);
+    cast(w, 0, BTN.weapon, [mx + (ox - mx) * far, my + (oy - my) * far], 0.5); // (aimed nearer than SHAPES.selfBurst it is the ring)
     expect(ringMissed(w, 0)).toBe(true);
     expect(w.inf!.taught[0] & TAUGHT.ring).toBeFalsy();
     expect(castHint(w, 0)).toBe('ring');

@@ -11,6 +11,7 @@
  * Standing or wrecked it is solid; rolling, it hits. Its lane leaves a wizard room on either side. Everything is counted from
  * the marker quarry-mouth, x down the road. why: design/2026-12-24-the-wagons-and-the-bend
  */
+import { bulldozes } from './auras';
 import { ARCH } from './archetypes';
 import { T } from './config';
 import { canAct } from './cast';
@@ -119,7 +120,7 @@ function runOver(w: World, i: number, laneY: number): void {
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.knock, who: i, src: -1, x: b.x[i], y: b.y[i] });
   // (0.6, 0.8): forward with it, and more aside
   addKnock(w, i, 0.6, b.y[i] < laneY ? -0.8 : 0.8, WAGON.throws);
-  b.down[i] = Math.max(b.down[i], T(WAGON.floors));
+  if (!bulldozes(w, i)) b.down[i] = Math.max(b.down[i], T(WAGON.floors));
 }
 
 /** What its front meets: the rock, a wall or glass of anybody's (its slot), or -1. */

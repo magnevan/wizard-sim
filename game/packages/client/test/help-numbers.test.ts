@@ -5,6 +5,7 @@ import { BTN, EL, KIND, STRUCT, NO_INPUT, N_EL, STATUS, T, createWorld, elementI
 import { spellNumbers, strikeDamage, strikeHeal } from '../src/help-model';
 
 const TARGET = 6;
+// (a burst is aimed 3 u out: within SHAPES.selfBurst of your feet it is the ring)
 /** Seat 0 at the middle, and somebody 2 u east who can neither die nor be moved: a hurt friend, or a foe. */
 function stage(friend: boolean): World {
   const w = createWorld(1, 1, { dummies: false }), b = w.bodies;
@@ -19,7 +20,7 @@ function cast(q: Element[], buttons: number, hold: number, friend: boolean, from
   const tick = (over: Partial<PlayerInput>) => {
     b.hp[TARGET] = 5e4; b.x[TARGET] = 2; b.y[TARGET] = 0; b.kx[TARGET] = b.ky[TARGET] = b.burn[TARGET] = b.burnPool[TARGET] = b.wet[TARGET] = b.chill[TARGET] = b.frozen[TARGET] = 0;
     for (let e = 0; e < N_EL; e++) w.seats.runes[e] = 5;
-    step(w, [quantize({ ...NO_INPUT, aimX: 2 * 32, ...over }), NO_INPUT, NO_INPUT, NO_INPUT]);
+    step(w, [quantize({ ...NO_INPUT, aimX: (buttons === BTN.weapon ? 3 : 2) * 32, ...over }), NO_INPUT, NO_INPUT, NO_INPUT]);
     const d = Math.abs(b.hp[TARGET] - 5e4);
     if (d < 1e4) sum += d; // more is a dummy, unhurt for a while, standing itself up whole again
     if (pools) sum += b.burnPool[TARGET];
@@ -41,9 +42,9 @@ it("the panel's BURN is what a Fire hit leaves burning", () => {
   STATUS.burnShareFire = burn;
   try {
     const w = stage(false);
-    for (const e of ['fire', 'fire'] as Element[]) step(w, [quantize({ ...NO_INPUT, press0: elementId(e), aimX: 64 })]);
+    for (const e of ['fire', 'fire'] as Element[]) step(w, [quantize({ ...NO_INPUT, press0: elementId(e), aimX: 96 })]);
     let peak = 0;
-    for (let t = 0; t < 60; t++) { step(w, [quantize({ ...NO_INPUT, aimX: 64, buttons: t < 8 ? BTN.weapon : 0 })]); peak = Math.max(peak, w.bodies.burnPool[TARGET]); }
+    for (let t = 0; t < 60; t++) { step(w, [quantize({ ...NO_INPUT, aimX: 96, buttons: t < 8 ? BTN.weapon : 0 })]); peak = Math.max(peak, w.bodies.burnPool[TARGET]); }
     const b = spellNumbers(['fire', 'fire'], 'conjure').metrics.find((m) => m.key === 'burn')!;
     expect(peak / b.v).toBeCloseTo(1, 1);
   } finally { STATUS.burnShareFire = 0; }
@@ -91,7 +92,7 @@ describe('the numbers on the F1 panel are the sim\'s', () => {
     let sum = 0;
     for (let t = 0; t < 40; t++) {
       b.hp[TARGET] = 5e4; b.x[TARGET] = 1.8; b.y[TARGET] = 0; b.burn[TARGET] = b.burnPool[TARGET] = 0;
-      step(w, [quantize({ ...NO_INPUT, aimX: 64, buttons: t < 2 ? BTN.force : 0 }), NO_INPUT, NO_INPUT, NO_INPUT]);
+      step(w, [quantize({ ...NO_INPUT, aimX: 96, buttons: t < 2 ? BTN.force : 0 }), NO_INPUT, NO_INPUT, NO_INPUT]);
       sum += Math.abs(5e4 - b.hp[TARGET]);
     }
     expect(sum / (id === EL.life ? strikeHeal(1) : strikeDamage(id, undefined))).toBeCloseTo(1, 1);

@@ -241,11 +241,11 @@
    "cast": "area",
    "runes": 1,
    "seconds": 0.38,
-   "damage": 9,
+   "damage": 8,
    "heal": 0,
-   "crowd": 43,
-   "dps": 23,
-   "perRune": 9
+   "crowd": 42,
+   "dps": 22,
+   "perRune": 8
   },
   {
    "title": "Earthquake",

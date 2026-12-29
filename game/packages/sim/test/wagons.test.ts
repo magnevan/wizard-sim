@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BTN, EL, KIND, MAX_SEATS, WAGON, WAGON_END, WAGON_PHASE, createWorld, heaving, markerOf, snapshot, restore, step, wagonOf, type World } from '../src';
+import { BTN, EL, KIND, MAX_SEATS, N_EL, WAGON, WAGON_END, WAGON_PHASE, createWorld, heaving, markerOf, snapshot, restore, step, wagonOf, type World } from '../src';
 import { cast, goTo, inputs } from './ice-play';
 
 const start = (players = 1, seed = 5): World => createWorld(seed, players, { room: 'opening', checkpoint: 'quarry' });
@@ -33,6 +33,14 @@ describe('the haul road\'s runaway wagons', () => {
       expect(b.hp[0]).toBeGreaterThan(40); expect(b.hp[0]).toBeLessThan(70);
       expect(b.down[0]).toBeGreaterThan(0); expect(b.downed[0]).toBe(0);
     }
+  });
+
+  it('hurts one under Bulldoze, and leaves them on their feet', () => {
+    const w = start(), b = w.bodies;
+    run(w, 1); put(w, 33, WAGON.at[0][1]);
+    w.seats.aura[0] = 6000; w.seats.auraBy[0] = 0; w.seats.auraEls[0 * N_EL + EL.earth - 1] = 1;
+    expect(run(w, 12, undefined, () => w.events.some((e) => e.kind === 'hit' && e.who === 0 && e.src === -1))).toBe(true);
+    expect(b.hp[0]).toBeLessThan(70); expect(b.down[0]).toBe(0);
   });
 
   it('goes past whoever steps to either side', () => {

@@ -1,6 +1,6 @@
 // The lighthouse (lighthouse.ts): waves that soak, lightning that throws the wet and stings the dry, and dousing and mending its well, with real inputs.
 import { describe, expect, it } from 'vitest';
-import { BAY, BTN, EL, EV, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, MAX_SEATS, STORM, KEYED_EL, T, atLamp, byStore, freezeRound, grantRoute, harborStorm, hashWorld, inBox, inLampReach, iceSite, isWet, lampAt, lampPhase, openWater, restore, snapshot, step, thinFrom, underWave, workOf, type World } from '../src';
+import { BAY, BTN, EL, EV, ICE_PHASE, IS, LAMP, LAMP_PHASE, LS, MAX_SEATS, N_EL, STORM, KEYED_EL, T, atLamp, byStore, freezeRound, grantRoute, harborStorm, hashWorld, inBox, inLampReach, iceSite, isWet, lampAt, lampPhase, openWater, restore, snapshot, step, thinFrom, underWave, workOf, type World } from '../src';
 import { cellAt } from '../src/surfaces';
 import { aimAt, cast, goTo, inputs, put, rune } from './ice-play';
 import { BY_LAMP, climb, from, gap, harbor } from './harbor-play';
@@ -192,6 +192,18 @@ describe('the well', () => {
     expect(w.bodies.y[0] - y).toBeGreaterThan(3);
     expect(w.bodies.hp[0]).toBeLessThan(100);
     expect(rune(w, 0, EL.lightning)).toBe(0);
+  });
+
+  it('throws one under Bulldoze without knocking them down', () => {
+    const floored = (worn: boolean): boolean => {
+      const w = atWell(), b = w.bodies;
+      if (worn) { w.seats.aura[0] = 6000; w.seats.auraBy[0] = 0; w.seats.auraEls[0 * N_EL + EL.earth - 1] = 1; }
+      b.hp[0] = 100; b.stun[0] = b.down[0] = 0; w.lamp!.hitT[0] = -1e6;
+      useX(w);
+      expect(w.lamp!.hitT[0]).toBeGreaterThan(0);
+      return b.down[0] > 0;
+    };
+    expect(floored(false)).toBe(true); expect(floored(true)).toBe(false);
   });
 
   it('throws nobody off it into the sea', () => {

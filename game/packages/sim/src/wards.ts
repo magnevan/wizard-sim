@@ -1,9 +1,9 @@
 /**
- * The wards a wizard wears. Each caster can keep one on you, so you wear up to WARD_SLOTS, oldest first, with no gaps: ward p
+ * The wards a wizard wears. Each caster can keep a glass one and stone armour on you, so you wear up to WARD_SLOTS, oldest first, with no gaps: ward p
  * of seat i is at index `i + p * MAX_SEATS` of Seats.ward, wardEls, wardHp, wardMax and wardBy (so index i is the oldest).
  *
  * Wards never multiply. The best one answers each element of a hit, those of the same kind split what it costs, and a general
- * ward answers what no elemental one does. why: design/2026-12-23-wards-from-several-casters
+ * ward answers what no elemental one does. why: design/2026-12-23-wards-from-several-casters, design/2026-12-29-stone-armour-beside-a-ward
  */
 import { CASTING, DISRUPT, STRUCT } from './config';
 import { EL, N_EL } from './elements';
@@ -25,15 +25,15 @@ export function wardsOn(w: World, i: number, kind = 0): number[] {
   return out;
 }
 
-/** The ward seat `by` keeps on seat i, or -1. Your own takes in one that nobody holds (Charm's). */
-export function wardFrom(w: World, i: number, by: number): number {
-  for (const k of wardsOn(w, i)) if (w.seats.wardBy[k] === by || (by === i && w.seats.wardBy[k] === -1)) return k;
+/** The ward of this `kind` (WARD.ward or WARD.stone) seat `by` keeps on seat i, or -1. Your own takes in one that nobody holds (Charm's). */
+export function wardFrom(w: World, i: number, by: number, kind: number): number {
+  for (const k of wardsOn(w, i, kind)) if (w.seats.wardBy[k] === by || (by === i && w.seats.wardBy[k] === -1)) return k;
   return -1;
 }
 
-/** Where a ward cast on seat i by `by` goes: in place of the one they already keep there, else after the last; with no room, in place of the one nobody holds. */
-export function wardPlace(w: World, i: number, by: number): number {
-  const k = wardFrom(w, i, by), worn = wardsOn(w, i);
+/** Where a ward of this `kind` cast on seat i by `by` goes: in place of the one like it they already keep there, else after the last; with no room, in place of the one nobody holds. */
+export function wardPlace(w: World, i: number, by: number, kind: number): number {
+  const k = wardFrom(w, i, by, kind), worn = wardsOn(w, i);
   if (k >= 0) return k;
   return worn.length < WARD_SLOTS ? i + worn.length * MAX_SEATS : worn.find((j) => w.seats.wardBy[j] < 0) ?? worn[0];
 }

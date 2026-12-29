@@ -5,9 +5,8 @@
  * why: design/2026-12-26-running-is-not-winning
  */
 import { ARCHETYPES } from './archetypes';
-import { auraRunes, aurasOn } from './auras';
+import { bulldozes } from './auras';
 import { BODY, HUNT } from './config';
-import { EL } from './elements';
 import { angleDiff, len } from './geom';
 import { clearWay } from './nav';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -66,9 +65,6 @@ function closing(w: World, s: number, e: number): [mine: number, its: number] {
   const mine = (b.vx[s] * dx + b.vy[s] * dy) / d, its = -(b.vx[e] * dx + b.vy[e] * dy) / d;
   return [mine > STANDS ? mine : 0, its > STANDS ? its : 0];
 }
-
-/** Does wizard s wear Bulldoze, their own or a friend's (an aura with Earth in it)? Nobody holds them up: walking into enemies shoves them aside. */
-const bulldozes = (w: World, s: number): boolean => w.seats.aura[s] > 0 && aurasOn(w, s).some((k) => auraRunes(w, k, EL.earth) > 0);
 
 /**
  * How wide enemy e is in the way of wizard s who walks into it, u from its middle: as wide as it is drawn (Archetype.space), but never

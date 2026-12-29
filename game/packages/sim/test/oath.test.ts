@@ -299,11 +299,11 @@ describe('the king, once his ring is broken', () => {
   });
 });
 
-describe('the oath, and what is cast on Yrsa and her knights', () => {
-  it('a ward or a Haste meant for one of them stays on the wizard: nothing hurts them, so they are no soldiers who fight beside you', () => {
+describe('the oath, and what is cast on her knights', () => {
+  it('a ward or a Haste meant for one of them stays on the wizard: nothing hurts them, so they are no soldiers who fight beside you (Yrsa: oath-help.test.ts)', () => {
     for (const [name, second] of [['ward', 0], ['haste', EL.life]] as const) {
       const w = walking(), b = w.bodies, now = oathNow(w)!;
-      for (const i of now.allies) {
+      for (const i of now.allies.slice(1)) {
         const by = (over = {}): void => { put(w, b.x[i] + 4, b.y[i] + 4); step(w, [quantize({ ...NO_INPUT, aimX: (b.x[i] - b.x[0]) * 32, aimY: (b.y[i] - b.y[0]) * 32, ...over }), NO_INPUT, NO_INPUT, NO_INPUT]); };
         expect(fightsBeside(w, i)).toBe(false); by(); expect(selfTarget(w, 0)).toBe(0);
         by({ press0: name === 'ward' ? EL.shield : EL.sigil }); if (second) by({ press0: second }); by({ buttons: BTN.self }); for (let n = 0; n < 40; n++) by();

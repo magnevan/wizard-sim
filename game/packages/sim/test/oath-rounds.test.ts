@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, ARCHETYPES, BTN, EL, KIND, MARCH, MAX_SEATS, MOMENTS, NO_INPUT, OATH, OATH_PHASE, SLAB, SLAB_MOVE, STRUCT, T, WALL, createWorld, drumBeats, hashWorld, holds, marchNow, moment, oathLine, oathNow, oathSite, quantize, restore, slabNow, snapshot, step, type World,
+  ARCH, ARCHETYPES, BTN, EL, KIND, MARCH, MAX_SEATS, MOMENTS, NO_INPUT, OATH, OATH_PHASE, SLAB, SLAB_MOVE, STRUCT, T, WALL, aurasOn, createWorld, drumBeats, hashWorld, holds, marchNow, moment, oathLine, oathNow, oathSite, quantize, restore, slabNow, snapshot, step, wardsOn, type World,
 } from '../src';
 import { oathOnce, party } from './oath-party';
 
@@ -162,5 +162,24 @@ describe('the later rounds, played', () => {
         restore(w, back); expect(on(), from).toBe(first); restore(w, back);
       }
     }
+  });
+});
+
+describe('what helps Yrsa helps her line against the door', () => {
+  /** Blows of the door until her line breaks, a wizard behind her with these runes on her as soon as they are gone. */
+  const lasts = (rune: number): number => {
+    const w = room('king-3'), b = w.bodies, { mid } = oathSite(w); let n = 0;
+    while (n++ < T(80) && phase(w) <= OATH_PHASE.door) {
+      const i = oathNow(w)!.yrsa, on = phase(w) === OATH_PHASE.door, c = w.clock[0] % 30, loaded = w.seats.queueLen[0] > 0;
+      if (on) put(w, b.x[i], b.y[i] + 6); else put(w, mid.x, mid.y - 6);
+      for (let e = MAX_SEATS; e < b.kind.length; e++) if (b.kind[e] === KIND.enemy && b.arch[e] === ARCH.skeleton) b.hp[e] = 0;
+      const wears = wardsOn(w, i).length + aurasOn(w, i).length > 0;
+      step(w, [quantize({ ...NO_INPUT, aimX: (b.x[i] - b.x[0]) * 32, aimY: (b.y[i] - b.y[0]) * 32, press0: rune && on && !wears && !loaded && c === 0 ? rune : 0, buttons: on && loaded && c === 10 ? BTN.self : 0 }), NO_INPUT, NO_INPUT, NO_INPUT]);
+    }
+    expect(phase(w)).toBeGreaterThan(OATH_PHASE.door); return n;
+  };
+  it('a ward takes blows and Haste gives them back, and he gets through in the end all the same', () => {
+    const bare = lasts(0), ward = lasts(EL.shield), haste = lasts(EL.sigil);
+    expect(ward).toBeGreaterThan(bare + T(5)); expect(haste).toBeGreaterThan(bare + T(2));
   });
 });

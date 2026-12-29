@@ -85,6 +85,8 @@ import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
 import { FurrowView } from './furrow';
 import { StagView } from './stag';
+import { WarWagonView } from './war-wagon';
+import { warBodyFx } from './war-people';
 import { OathLook, OathView } from './oath';
 import { oathBodyFx } from './oath-people';
 import { CarterCart } from './carter-cart';
@@ -272,6 +274,7 @@ export class View3D implements GameView {
   private barrow: BarrowView | null = null;
   private furrow: FurrowView | null = null;
   private stag: StagView | null = null;
+  private war: WarWagonView | null = null;
   private carterCart: CarterCart | null = null;
   private hunterTree: HunterTree | null = null;
   private echoes: NightEchoes | null = null;
@@ -943,7 +946,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? villagerBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => warBodyFx(w, i, more) ?? oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? villagerBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     const inside = (wideFists(w, alpha)?.out ?? 1) < 0.12 ? courtBrute(w, true) : -1;   // (his fists are all there is of him: portal.ts)
     this.bodies.standAt = (i) => (i === inside || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
     this.bodies.glow = (i) => (i < MAX_SEATS ? this.spells.standins.backGlow(i, w.clock[0] + alpha) : 0);
@@ -1132,6 +1135,7 @@ export class View3D implements GameView {
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
       if (w.ox && this.kit.ready) (this.furrow ??= new FurrowView(this.scene)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground, this.camera); else this.furrow?.hide();
       if (w.stag && this.kit.ready) (this.stag ??= new StagView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.camera.target); else this.stag?.hide();
+      if (w.sledge && this.kit.ready) (this.war ??= new WarWagonView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.bodies); else this.war?.hide();
       // (after the stag's lamps, which say how many lights there are)
       if (w.watch && this.kit.ready) (this.watchFires ??= new WatchFiresView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.watchFires?.hide();
       if (w.carter && this.kit.ready) (this.carterCart ??= new CarterCart(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.carterCart?.hide();

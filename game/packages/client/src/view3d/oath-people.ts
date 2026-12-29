@@ -51,6 +51,8 @@ export function tearsAt(w: World, alpha: number): number {
 }
 /** Up onto his barrow from behind it: s before he blows that he comes, s it takes, u from behind, and u over the top that he comes down from. */
 const UP = { early: 0.5, takes: 0.45, behind: 2.6, over: 0.9 } as const;
+/** Into his doorway: s it takes, and u from and to, against where he stands on top. */
+const IN = { takes: 0.36, from: 3.3, to: -0.2 } as const;
 /** What he has about him: all of it, no sword while his hands are full, and nothing once the horn is gone too. */
 const ALL = undefined, NO_SWORD = ['horn'], NOTHING: string[] = [];
 const eased = (x: number): number => { const k = clamp(x); return k * k * (3 - 2 * k); };
@@ -61,6 +63,8 @@ function later(w: World, now: OathNow, more: number): BodyFx {
   const idle: BodyFx = { ...still, move: 'idle', t: clock % 5, loop: true, walk: 'whole', soft: SETTLES };
   if (now.phase === P.climbs && now.stage === 1) {
     const u = (t - OATH.climbs.within + UP.early) / UP.takes;
+    // (through his doorway into the dark, from where he ran to)
+    if (t < IN.takes) return { ...still, move: 'run', t: clock % 0.63, loop: true, turn: Math.PI, off: [0, IN.from - (IN.from + IN.to) * (t / IN.takes)] };
     if (u <= 0) return { ...idle, lift: -12 };
     const k = clamp(u);
     return { ...still, move: 'leap', t: 0.34 + 0.61 * k, soft: 0.02, off: [0, -UP.behind * (1 - k)], lift: PERCH + (1 - k) * -2.4 + 4 * UP.over * k * (1 - k) };

@@ -21,11 +21,11 @@ const CLIMB = [45, 190];
 const snowAt = (x: number, y: number): number => { const [low, high] = LAND_U.grSnow.value, [a, b] = LAND_U.grTop.value, t = Math.min(1, Math.max(0, (CLIMB[1] - Math.hypot(x - a, y - b)) / (CLIMB[1] - CLIMB[0]))); return low + (high - low) * t * t * (3 - 2 * t); };
 /** The land a scene is drawn as: its own, or the one ?land= asks for. */
 export const landOf = (own?: string): string | undefined => opt('land') ?? own;
-/** Draw this land's ground from now on (none: the plain country). `pass-high` is the pass near its top, deep in snow. */
+/** Draw this land's ground from now on (none: the plain country). `pass-high` is the pass near its top, deep in snow, and `pass-white` where little else shows. */
 export function setLand(land?: string, top?: [number, number]): void {
   const [name, where] = (land ?? '').split('-');
   LAND_U.grLand.value = Math.max(0, (LANDS as readonly string[]).indexOf(name)); LAND_U.grTop.value = top ?? [0, 0];
-  LAND_U.grSnow.value = name === 'pass' ? [where ? 0.75 : 0.3, where || top ? 0.75 : 0.3] : [0, 0];
+  LAND_U.grSnow.value = name === 'pass' ? where === 'white' ? [0.93, 0.93] : [where ? 0.75 : 0.3, where || top ? 0.75 : 0.3] : [0, 0];
 }
 
 /** The land being drawn, without its part (`pass-high` is the pass). */

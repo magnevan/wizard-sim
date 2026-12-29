@@ -6,6 +6,8 @@
  *    doors come round. What is cast from outside hurts him a little if it finds a gap, more from inside, and wholly once the ring is
  *    broken: then he comes for the wizards himself, until new doors have come. At the way out Yrsa and the knights shove it back. Each
  *    shove costs one of them their breath, Yrsa last, and with nobody left he walks out and the round starts over.
+ *    A ward on her takes a shove for them, out of its caster's Concentration, and Haste has her up again before he is back; he digs in
+ *    against either, so that it can't go on for ever.
  * 2. His army (oath-march.ts). He stands on his barrow out of reach and throws gravestones, while two blocks of levy march. With both
  *    drums silent they stop dead, and he leaps down to shove them on himself, and is open for `comes.stays` s.
  * 3. His door (oath-door.ts). He hammers at Yrsa's line with it, his back to the hollow. Each of them takes so many blows (`holds`).
@@ -16,6 +18,7 @@
  * why: design/2026-12-29-doors-the-dead-carry, design/2026-12-29-the-army-marches, design/2026-12-29-nobody-comes-out
  */
 import { ARCH, ARCHETYPES } from './archetypes';
+import { aurasOn, isHaste } from './auras';
 import { T } from './config';
 import { DOOR_IS, FORM, carriesDoor, clearForm, doorsLeft, doorsNow, doorsUp, dropForm, formNow, layForm, insideRing, moveForm, dragged, ringR, ringEdge } from './doors';
 import { EL } from './elements';
@@ -31,7 +34,8 @@ import { allDown, forgetFalls, here } from './sink';
 import { strike } from './enemies';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { EV, KIND, MAX_SEATS, TERRAIN, type World } from './world';
+import { payWards, wardsOn, whoCanPay } from './wards';
+import { EV, KIND, MAX_SEATS, TERRAIN, WARD, type World } from './world';
 
 export const OATH = {
   /** Doors by how many wizards there are. */
@@ -53,7 +57,14 @@ export const OATH = {
   /** At the way out: s they brace, s they shove, u they shove it (and more for each knight beside Yrsa), and s it stands dazed. */
   shove: { winds: 1, takes: 1.6, far: 7, each: 1.6, daze: 0.8 },
   /** s that a shove leaves one of them on one knee, unless the ring is broken first; and s he walks, × faster, once nobody holds him, before the round starts over, the first `parts` s of which they get out of his way. */
-  kneels: 75, through: { takes: 5, faster: 1.5, parts: 1.6 },
+  kneels: 75,
+  /** Points of a blow that a shove is to the wards on Yrsa; and with Haste on her, s after she has knelt that she goes on to her last s of kneeling. */
+  warded: 50, hasted: { after: 1.2, last: 2.4 },
+  /** He digs in for each shove that a ward or Haste has won, until the ring opens or the round starts over: it throws him `each` u less far (`least` at the least), and is `dearer` points more to the wards. */
+  digs: { each: 1, least: 1, dearer: 10 },
+  /** The same against the stone door: points that one of its blows is to the wards on her, and more for each that they have taken; and with Haste on her, s until her line gets its breath back for one, and s more for each time it has. */
+  helps: { warded: 15, dearer: 4, breath: 1.5, slower: 0.6 },
+  through: { takes: 5, faster: 1.5, parts: 1.6 },
   /** s until he is out of the barrow with his doors round him, u/s that Yrsa and the knights run, and the most of them. */
   forms: 3, runs: 7, knights: 5,
   /** The share of his health a round takes. */
@@ -75,8 +86,8 @@ export const OATH_PHASE = { waits: 0, forms: 1, walks: 2, open: 3, won: 4, throu
 export interface OathSite { readonly mid: { x: number; y: number }; /** u from there to the wall. */ readonly r: number; readonly barrow: { x: number; y: number }; readonly out: { x: number; y: number }; /** Where he stands before the small barrows, facing them (east). */ readonly graves: { x: number; y: number } }
 
 const LINES = 24;
-/** `round`: 1 to 3. `stage`: how far a phase of several parts is. `shv`: ticks into shoving a block, and `shvK` which. `took`: per ally, blows of the door they have taken. `levyN`: how many of the last levy have come. */
-const S = { phase: 0, t: 1, wind: 5, shove: 6, daze: 7, king: 8, knights: 9, line: 10, lineAt: 11, party: 12, away: 13, down: 14, opened: 15, shoves: 16, fellMask: 17, fellN: 18, fellAt: 19, allies: 20, kneel: 26, spoke: 32, round: 33, stage: 34, shv: 35, shvK: 36, took: 37, levyT: 43, levyN: 44, leg: 45, said: 46, size: 46 + LINES } as const;
+/** `round`: 1 to 3. `stage`: how far a phase of several parts is. `shv`: ticks into shoving a block, and `shvK` which. `took`: per ally, blows of the door they have taken. `levyN`: how many of the last levy have come. `helped`: what wards and Haste on Yrsa have won in this round, and `breath` ticks until Haste gives her line a blow back. */
+const S = { phase: 0, t: 1, wind: 5, shove: 6, daze: 7, king: 8, knights: 9, line: 10, lineAt: 11, party: 12, away: 13, down: 14, opened: 15, shoves: 16, fellMask: 17, fellN: 18, fellAt: 19, allies: 20, kneel: 26, spoke: 32, round: 33, stage: 34, shv: 35, shvK: 36, took: 37, levyT: 43, levyN: 44, leg: 45, helped: 46, breath: 47, said: 48, size: 48 + LINES } as const;
 const A = { hp: 0, max: 1, fellX: 2, fellY: 3, fellA: 4, size: 5 } as const;
 /** `state` and `at`: the slots above. `row`: the test room's own, for its bridge (oath.ts). */
 export interface Oath extends Sword, March, Slab { state: Int32Array; at: Float64Array; row: Int32Array }
@@ -85,9 +96,9 @@ export const newOath = (): Oath => ({ state: new Int32Array(S.size), at: new Flo
 export const OATH_SAYS = [
   '', "Don't go in. He's coming out.", 'His doors are wood. Burn them, or knock them flat!', 'Now! There he is!', 'Back, my king. Back inside.', 'Three hundred years. You took your time.',
   "We can't hold him!", 'You swore to me first.', 'We did. Then we got to know you.', 'Not in there with him! Get out!',
-  'The drums! Stop the drums!', "They've stopped. Here he comes!", 'March, I said!', 'Behind him! He has no door on his back!', "I can't hold him!", 'Up! Your king is here!', 'Up!', 'Dismissed. Go home.',
+  'The drums! Stop the drums!', "They've stopped. Here he comes!", 'March, I said!', 'Behind him! He has no door on his back!', "I can't hold him!", 'Up! Your king is here!', 'Up!', 'Dismissed. Go home.', 'There go our knees. Has anyone a ward to put on me?',
 ] as const;
-const SAYS = { out: 1, wood: 2, open: 3, back: 4, end: 5, through: 6, he: 7, she: 8, inside: 9, drums: 10, silent: 11, march: 12, behind: 13, breaks: 14, wakes: 15, up: 16, home: 17 } as const;
+const SAYS = { out: 1, wood: 2, open: 3, back: 4, end: 5, through: 6, he: 7, she: 8, inside: 9, drums: 10, silent: 11, march: 12, behind: 13, breaks: 14, wakes: 15, up: 16, home: 17, ward: 18 } as const;
 /** Which of them the king says. */
 const HIS: readonly number[] = [SAYS.he, SAYS.march, SAYS.wakes, SAYS.up];
 /** s into the last moment that she says it. */
@@ -165,8 +176,8 @@ const wayOut = (site: OathSite): readonly [number, number] => { const dx = site.
 
 // ---- the round ----
 
-/** u from the barrow's stones to where he stands before its doorway, u from there that he is out of sight in it, and u towards the hill from them that he stands on top. */
-const DOORWAY = 1.9, INSIDE = -0.8, TOP = 1.4;
+/** u from the barrow's stones to where he stands before its doorway, and u towards the hill from them that he stands on top. */
+const DOORWAY = 1.9, TOP = 1.4;
 /** u from the barrow that he stands to tear its door off: it leans on the stone beside the doorway. */
 export const DOOR_AT = { x: 2.9, y: 2.1 } as const;
 function to(w: World, phase: number): void { const st = w.oath!.state; st[S.phase] = phase; st[S.t] = st[S.stage] = 0; }
@@ -175,7 +186,8 @@ export function setOath(w: World, site: OathSite, knights: number, fresh: boolea
   const { state: st, at } = w.oath!, b = w.bodies, [dx, dy] = wayOut(site);
   for (const i of [st[S.king] - 1, ...Array.from({ length: 6 }, (_, k) => st[S.allies + k] - 1)]) if (i >= MAX_SEATS) b.kind[i] = KIND.none;
   const share = !fresh && at[A.max] ? at[A.hp] / at[A.max] : 1 - OATH.share * (round - 1);
-  st.fill(0); clearForm(w, FORM.ring); marchDone(w); slabOff(w); st[S.round] = round;
+  const told = st[S.said + SAYS.ward];
+  st.fill(0); st[S.said + SAYS.ward] = told; clearForm(w, FORM.ring); marchDone(w); slabOff(w); st[S.round] = round;
   kingDone(w);
   let party = 0, seats = 0;
   for (let s = 0; s < MAX_SEATS; s++) { if (here(w, s)) party++; if (w.seats.active[s]) seats++; }
@@ -219,7 +231,7 @@ function fallsOpen(w: World, site: OathSite): void {
   dropForm(w, FORM.ring, Math.max(0, by(OATH.loose, w) - loose));
   layForm(w, FORM.ring, f.n, f.x, f.y, f.a, site.barrow, T(OATH.open));
   kingStops(w, st[S.king] - 1, 0.5);
-  st[S.wind] = st[S.shove] = st[S.daze] = 0; st[S.opened]++; st.fill(0, S.kneel, S.kneel + 6);
+  st[S.wind] = st[S.shove] = st[S.daze] = 0; st[S.helped] = 0; st[S.opened]++; st.fill(0, S.kneel, S.kneel + 6);
   to(w, OATH_PHASE.open); say(w, SAYS.open);
   w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: f.x, y: f.y, ev: EV.ringOpens });
   w.events.push({ tick: w.clock[0], kind: 'burst', who: TERRAIN, x: f.x, y: f.y, amount: 2.6, look: EL.earth });
@@ -229,16 +241,37 @@ function fallsOpen(w: World, site: OathSite): void {
 function stand(w: World): number { const st = w.oath!.state; let n = 0; for (let k = 1; k <= st[S.knights]; k++) if (!st[S.kneel + k]) n++; return n; }
 /** Who of them kneels next: the outermost knight, and Yrsa last; -1 if nobody stands. */
 function tires(w: World): number { const st = w.oath!.state; for (let k = st[S.knights]; k >= 0; k--) if (!st[S.kneel + k]) return k; return -1; }
+/** The wards on Yrsa take a shove, or a blow of the door, so that nobody loses their breath for it: those of their casters who can pay it whole between them do. False if none can. */
+function wardTakes(w: World, points: number, dearer: number): boolean {
+  const i = w.oath!.state[S.allies] - 1, held = points + dearer * w.oath!.state[S.helped];
+  const by = i < 0 ? [] : whoCanPay(w, wardsOn(w, i, WARD.ward).map((k) => w.seats.wardBy[k]), held);
+  if (!by.length) return false;
+  payWards(w, [{ on: i, a: { points: 0, by }, held, got: 0 }]); w.oath!.state[S.helped]++;
+  w.bodies.lastHit[i] = w.clock[0]; // (it flashes, as at a blow)
+  return true;
+}
+/** Haste on Yrsa cuts her kneeling short; in the third round it gives her line its breath back, a blow at a time. */
+function hastens(w: World): void {
+  const st = w.oath!.state, i = st[S.allies] - 1, { after, last } = OATH.hasted;
+  if (st[S.round] === 3) {
+    if (i < 0 || st[S.phase] !== OATH_PHASE.door || !aurasOn(w, i).some((k) => isHaste(w, k))) { st[S.breath] = 0; return; }
+    const k = tires(w), { breath, slower } = OATH.helps;
+    if (k >= 0 && st[S.took + k] > 0 && ++st[S.breath] > T(breath + slower * st[S.helped])) { st[S.took + k]--; st[S.helped]++; st[S.breath] = 0; }
+    return;
+  }
+  if (i >= 0 && st[S.kneel] > T(last) && st[S.kneel] <= T(OATH.kneels - after) && aurasOn(w, i).some((k) => isHaste(w, k))) { st[S.kneel] = T(last); st[S.helped]++; }
+}
 function walks(w: World, site: OathSite): void {
   const { state: st } = w.oath!, f = formNow(w, FORM.ring)!, [dx, dy] = wayOut(site), far = roams(w, site), o = OATH.shove;
   if (st[S.shove]) {
     // thrown back, slower towards the end; never into the rock
-    const all = T(o.takes), left = all - st[S.shove] + 1, u = ((o.far + o.each * stand(w)) * 2 * left) / (all * (all + 1));
+    const all = T(o.takes), left = all - st[S.shove] + 1, throws = Math.max(OATH.digs.least, o.far + o.each * stand(w) - OATH.digs.each * st[S.helped]), u = (throws * 2 * left) / (all * (all + 1));
     moveForm(w, FORM.ring, ...within(site, far, f.x - dx * u, f.y - dy * u), f.a, true);
-    if (++st[S.shove] > all) { st[S.shove] = 0; st[S.daze] = T(o.daze); const k = tires(w); if (k >= 0) st[S.kneel + k] = T(OATH.kneels) + 1; } // (+ 1: until they are back in their place)
+    if (++st[S.shove] > all) { st[S.shove] = 0; st[S.daze] = T(o.daze); const k = wardTakes(w, OATH.warded, OATH.digs.dearer) ? -1 : tires(w); if (k >= 0) st[S.kneel + k] = T(OATH.kneels) + 1; } // (+ 1: until they are back in their place)
     return;
   }
   if (st[S.daze]) { st[S.daze]--; return; }
+  if (!st[S.said + SAYS.ward] && w.clock[0] - st[S.lineAt] >= T(STANDS) && Array.from(st.subarray(S.kneel, S.kneel + 6)).some((v) => v > 0)) say(w, SAYS.ward);
   if (st[S.wind]) {
     if (++st[S.wind] > T(o.winds)) { st[S.wind] = 0; st[S.shove] = 1; st[S.shoves]++; say(w, SAYS.back); w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: f.x + dx * ringEdge(f.n), y: f.y + dy * ringEdge(f.n), ev: EV.shoved }); }
     return;
@@ -264,7 +297,7 @@ function walksOut(w: World, site: OathSite): boolean {
 
 /**
  * Blows of the stone door that ally k (0: Yrsa) takes before they are down on one knee. All that holds the king at the way out is here
- * and in who is there to take them: about ten seconds of Yrsa alone.
+ * and in who is there to take them: about ten seconds of Yrsa alone. A ward on her takes blows for all of them, and Haste gives them back (`helps`).
  */
 export const holds = (_w: World, k: number): number => (k ? 4 : 6);
 /** How much of all they can take is gone, 0 to 1. */
@@ -275,6 +308,7 @@ function lineAt(w: World, site: OathSite): readonly [number, number] { const [dx
 function takesBlow(w: World): boolean {
   const st = w.oath!.state, k = tires(w);
   if (k < 0) return true;
+  if (wardTakes(w, OATH.helps.warded, OATH.helps.dearer)) return false;
   if (++st[S.took + k] >= holds(w, k)) st[S.kneel + k] = T(OATH.kneels);
   return tires(w) < 0;
 }
@@ -331,7 +365,7 @@ function tickAllies(w: World, site: OathSite): void {
 export function tickOath(w: World, site: OathSite): boolean {
   const { state: st, at } = w.oath!, b = w.bodies;
   st[S.t]++;
-  tickAllies(w, site);
+  hastens(w); tickAllies(w, site);
   let inside = false, up = false, played = false;
   for (let s = 0; s < MAX_SEATS; s++) played ||= here(w, s);
   // (whoever has left doesn't count, unless nobody is at the keys at all)
@@ -386,7 +420,7 @@ export function tickOath(w: World, site: OathSite): boolean {
 }
 // ---- the second round ----
 
-const door = (site: OathSite): readonly [number, number] => [site.barrow.x, site.barrow.y + INSIDE];
+const door = (site: OathSite): readonly [number, number] => [site.barrow.x, site.barrow.y + DOORWAY];
 /** He runs for (x, y). True once he is there. */
 function runs(w: World, king: number, x: number, y: number, pace: number): boolean {
   const b = w.bodies, dx = x - b.x[king], dy = y - b.y[king], d = len(dx, dy), u = Math.min(d, pace / 60);
@@ -457,7 +491,7 @@ function beaten(w: World, king: number): void {
   const st = w.oath!.state;
   w.bodies.hp[king] = w.oath!.at[A.hp]; st[S.shv] = 0;
   kingDone(w); marchDone(w, true); raise(w, 1); forgetFalls(w);
-  st[S.round] = 3; to(w, OATH_PHASE.tears);
+  st[S.round] = 3; st[S.helped] = 0; to(w, OATH_PHASE.tears);
 }
 
 // ---- the third round ----

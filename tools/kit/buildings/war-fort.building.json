@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "name": "war-fort",
+  "cell": 1,
+  "notes": "The wall of the small fort in the mountain pass (The war): a low stone wall with a gate 4.8 m wide between two posts. Its leaves break, so the game draws them (view3d/sledge.ts). Paintings: astra/2026-12-29/the-war/ in the project's files.",
+  "volumes": [
+    {"id": "v1", "name": "wall, west", "poly": [[-17.4, -0.7], [-3.4, -0.7], [-3.4, 0.7], [-17.4, 0.7]], "base": 0, "top": 2.1, "roof": {"kind": "flat", "pitch": 45, "axis": "x", "edge": 0, "eave": 0, "verge": 0, "thick": 0}},
+    {"id": "v2", "name": "wall, east", "poly": [[3.4, -0.7], [17.4, -0.7], [17.4, 0.7], [3.4, 0.7]], "base": 0, "top": 2.1, "roof": {"kind": "flat", "pitch": 45, "axis": "x", "edge": 0, "eave": 0, "verge": 0, "thick": 0}},
+    {"id": "v3", "name": "gate post, west", "poly": [[-3.5, -0.95], [-2.4, -0.95], [-2.4, 0.95], [-3.5, 0.95]], "base": 0, "top": 3.1, "roof": {"kind": "flat", "pitch": 45, "axis": "x", "edge": 0, "eave": 0, "verge": 0, "thick": 0}},
+    {"id": "v4", "name": "gate post, east", "poly": [[2.4, -0.95], [3.5, -0.95], [3.5, 0.95], [2.4, 0.95]], "base": 0, "top": 3.1, "roof": {"kind": "flat", "pitch": 45, "axis": "x", "edge": 0, "eave": 0, "verge": 0, "thick": 0}}
+  ],
+  "look": "mountain-pass"
+}

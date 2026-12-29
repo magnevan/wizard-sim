@@ -1,5 +1,5 @@
 /** Orbiting stone tablets track incoming blows and share the sim's slab count. */
-import { AI, ARCHETYPES, ATTACK, EL, EV, KIND, PF, PHASE, SHAPES, sprayShape, MAX_SEATS, N_EL, STRUCT, WARD, selfTarget, specOf, wardsOn, wearersAbout, windupOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { AI, ARCHETYPES, ATTACK, EL, EV, KIND, PF, PHASE, SHAPES, sprayShape, MAX_SEATS, N_EL, STRUCT, WARD, landsOn, specOf, wardsOn, wearersAbout, windupOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { glassCoats } from './force-field';
 import type { Batch, RGB } from './standins-batch';
 import { hash, type V3 } from './math';
@@ -191,7 +191,7 @@ export class StoneArmour {
       if (ended && (!prev || prev.ended)) continue;
       const x = b.x[i], z = b.y[i], face = b.face[i] * tau, hp = ended ? 0 : s.wardHp[own];
       const cast = !prev || prev.ended || hp > prev.hp || (!ended && s.wardBy[own] !== prev.by) || (!ended && w.events.some(e =>
-        e.kind === 'cast' && e.who === s.wardBy[own] && e.look === EL.shield && selfTarget(w, e.who) === i && isArmour(specOf(w, e.who))));
+        e.kind === 'cast' && e.who === s.wardBy[own] && e.look === EL.shield && landsOn(w, e.who, specOf(w, e.who)) === i && isArmour(specOf(w, e.who))));
       const unit = cast ? (s.wardMax[own] || hp || STRUCT.armourHp) / STRUCT.slabs : prev.unit;
       const count = Math.ceil(hp / unit - 1e-9), wear = sat(count - hp / unit);
       const coat = cast ? glassCoats(s.wardEls, own * N_EL) : prev.coat;

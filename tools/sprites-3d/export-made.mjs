@@ -21,7 +21,7 @@ await MeshoptSimplifier.ready;
 const FLY = { 'firepot-pot': ['pot', 'goblin-firepot'], 'cart-bolt': ['bolt', 'goblin-boltcart'], 'rider-arrow': ['arrow', 'goblin-carrier'] };
 const TRIS = 7000, COLOUR = 1024, REST = 512;
 const FALLS = { death: 'fall', rise: 'rise' };
-/** file: the finished model's name. tall: standing height, model units (a goblin 1.98, the wizard in his hat 2.53). moves: the game's name, then the file's. own: his skin is painted as it should be, and he has no fall (FALLS). runs: the move he runs with, where the file has none. attack: when the wind-up starts, the blow lands and the recovery ends, in seconds. attacks: the same for each of several, by the game's name. tris: what the body may keep, for one who is looked at more. props: what they hold, by name: its bone, and whether it falls from the hand when they do. */
+/** file: the finished model's name. tall: standing height, model units (a goblin 1.98, the wizard in his hat 2.53). moves: the game's name, then the file's. own: his skin is painted as it should be, and he has no fall (FALLS). runs: the move he runs with, where the file has none. tris: what the body may keep, for one who is looked at more. attack: when the wind-up starts, the blow lands and the recovery ends, in seconds. attacks: the same for each of several, by the game's name. tris: what the body may keep, for one who is looked at more. props: what they hold, by name: its bone, and whether it falls from the hand when they do. */
 const same = (...moves) => Object.fromEntries(moves.map((m) => [m, m]));
 const WHO = {
   'goblin-wheeler': { file: 'wheeler', tall: 1.95, moves: { idle: 'look around', attack0: 'shove with the wheel' }, attack: [0, 0.65, 1.5] },
@@ -35,6 +35,9 @@ const WHO = {
   'goblin-chief': { file: 'chief', tall: 3.45, own: true, moves: { idle: 'stand', attack0: 'slam', ...Object.fromEntries(['sit', 'sit-throw', 'sit-order', 'tip', 'kick', 'picked-up', 'get-up', 'sulk-down', 'sulk'].map((m) => [m, m])) }, attack: [0, 0.7, 1.5] },
   morten: { file: 'morten', tall: 2.4, own: true, moves: { idle: 'stand', ...Object.fromEntries(['welcome', 'talk', 'whisper', 'shrug', 'carry'].map((m) => [m, m])) }, runs: 'walk' },
   'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.55, 1.3] },
+  // (the war's two, client view3d/war-people.ts: the general in his wagon and the one who reads the letters)
+  'war-lord': { file: 'warlord', tall: 4, own: true, tris: 12000, moves: { idle: 'idle' } },
+  'war-reader': { file: 'reader', tall: 1.8, own: true, tris: 9000, moves: { idle: 'idle' } },
   // (the oath's king and his captain: oath_moves.py makes them, with the blows when the fight has them land, sim oath-sword.ts)
   'oath-king': { file: 'oath-king', tall: 4.9, own: true, tris: 17000, moves: { ...same('idle', 'chop', 'sweep', 'cut', 'back', 'cleave', 'horn', 'horncall', 'stagger', 'leap', 'push', 'hurl', 'tears', 'doorstand', 'doorrush', 'hammer', 'doorswing'), death: 'fall' },
     attacks: { chop: [0, 0.95, 1.55], sweep: [0, 0.85, 1.55], cut: [0, 0.6, 0.85], back: [0, 0.5, 0.8], cleave: [0, 0.85, 1.65], leap: [0, 0.95, 1.5], push: [0, 0.5, 1.1], hurl: [0, 0.9, 1.7], hammer: [0, 0.95, 1.7], doorswing: [0, 0.8, 1.4] }, props: { 'king-sword': ['RightHand', true], horn: ['Hips', false] } },

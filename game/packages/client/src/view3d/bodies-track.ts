@@ -8,7 +8,7 @@
  */
 import { harborModel } from './harbor-folk';
 import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend, soldierFallen, fireBram, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, LEAD_GUARD, newsBody, WEST_LEAD, leadWho, gardenBody, gateWho, type GateWho,
-  heaving, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, drumming, riderSees, riderWaits, ARCHETYPES, heavyCharge, strikeStartup, sweepSpin,
+  heaving, isBucketer, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, drumming, riderSees, riderWaits, ARCHETYPES, heavyCharge, strikeStartup, sweepSpin,
   type SimEvent, type World, blowKey,
   JOBS, formOf,
   chiefOf, folkDoes,
@@ -30,6 +30,7 @@ import { flames } from './burning';
 import { isRootFoe } from './furrow-foes';
 import { isStagFoe } from './stag-foes';
 import { isYokePart } from './furrow-yard';
+import { WAR_MODELS } from './war-people';
 import { isDoor } from './oath';
 import { LOOKS } from './oath-people';
 import { BOAR, boarMove, isBoar } from './boar-moves';
@@ -110,7 +111,7 @@ export const TORCHBEARER = { model: 'torchbearer', size: 0.78 } as const;
 export const SHAMAN = { model: 'shaman', size: 1.15 } as const;
 /** The dead and the sun cult (sim foes.ts): their models, and how far a killing blow throws the big ones against a goblin. */
 export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
-  [ARCH.skeleton]: 'skeleton', [ARCH.deadDrummer]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight', [ARCH.king]: LOOKS.king, [ARCH.yrsa]: LOOKS.yrsa, [ARCH.oathKnight]: 'dead-knight',
+  [ARCH.skeleton]: 'skeleton', [ARCH.deadDrummer]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight', [ARCH.warlord]: WAR_MODELS.lord, [ARCH.reader]: WAR_MODELS.reader, [ARCH.bucketer]: 'raider-hooded~bucket', [ARCH.king]: LOOKS.king, [ARCH.yrsa]: LOOKS.yrsa, [ARCH.oathKnight]: 'dead-knight',
   [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
   [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
 };
@@ -411,7 +412,7 @@ export class BodyTrack {
   private fall(w: World, e: SimEvent, t: number): void {
     const i = e.who, a = w.bodies.arch[i];
     // a cut vine or thorn knot draws back with its vines; the drum draws its own straw; a soaked torchbearer runs off (torchbearers.ts)
-    if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung || a === ARCH.bale || a === ARCH.bees || a === ARCH.wardrum || isRootFoe(a) || isStagFoe(a) || isYokePart(a) || isDoor(a) || (a === ARCH.torchbearer && e.el === EL.water)) return;
+    if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung || a === ARCH.bale || a === ARCH.bees || a === ARCH.wardrum || a === ARCH.iceWall || isRootFoe(a) || isStagFoe(a) || isYokePart(a) || isDoor(a) || (a === ARCH.torchbearer && e.el === EL.water)) return;
     // the sim's clock for the real one too: the corpse keeps this pose's flicker phases (burn, shock), and a wall-clock
     // phase would make a frozen lab frame depend on when the step ran
     const s = this.rigState(w, i, t, t);
@@ -503,7 +504,7 @@ export class BodyTrack {
     if (s.toUp < -riseTail(s.revived > 0)) s.fell = NaN;
     s.burn = flames(w, i);
     s.burnF = s.burn ? Math.floor(ct * 16) % 4 : 0;
-    s.wet = b.wet[i] > 0 ? Math.max(0.35, b.soak[i] > 0 ? b.soak[i] : 1) : 0;   // drying as the soak drains (sim hit.ts soakOf)
+    s.wet = b.wet[i] > 0 ? (isBucketer(w, i) ? 0.3 : Math.max(0.35, b.soak[i] > 0 ? b.soak[i] : 1)) : 0;   // drying as the soak drains (sim hit.ts soakOf)
     s.frozen = b.frozen[i] > 0 ? 1 : 0;
     s.thaw = thawOf(b.frozen[i], Math.max(this.iceLen[i], b.frozen[i]));
     s.chill = Math.round(b.chill[i] * 4) / 4;

@@ -1,107 +1,161 @@
 /**
- * A stand-in for the ox (sim ox.ts), put together from round shapes: he is hinged in the middle, his fore part over his chest and his
- * hind part over his hips, each turned the way it goes, and his legs step by how far he has walked. Sizes are in sim u (0.6 m).
- * HACK(until his real model is made): round shapes in place of a sculpted ox.
+ * The ox (sim ox.ts), drawn with his own model and moves (tools/kit/fit_ox.py). His front hooves stand under his chest's point of the trail and
+ * his hind ones under his hind part's; his back bends between them by turning two bones, `middle` and `chest`, about the world's up after the
+ * move has posed them. Which move, and where in it, is read from the sim, so everybody sees him take the same step.
+ * why: code/2026-12-29-the-ox-gets-his-body
  */
 import * as THREE from 'three';
 import { OX, OX_DOES, T, type OxNow } from '@wizard-sim/sim';
+import oxUrl from '../../../../content/assets/ox/ox.glb?url';
+import yokeUrl from '../../../../content/assets/ox/yoke.glb?url';
+import { modelLoader } from '../world/gltf';
+import { moodLit } from '../world/mood';
 
-/** u over the ground: the middle of his barrel and his hips' height; u to each side a leg stands, and how thick it is; u he walks in one round of steps. */
-const BACK = 4.05, HIP = 3.3, WIDE = 1.15, LEG = 0.46, STRIDE = 4.4;
-/** How far a leg swings (radians), and u a foot is lifted. */
-const SWING = 0.34, LIFT = 0.55;
-/** His neck's root, before his chest and over the ground, and how low his head hangs as he walks and as he bellows (radians). */
-const NECK = [1.7, 4.7] as const, HANGS = -0.22, CALLS = 0.42;
-const HIDE = 0x603a2a, DARK = 0x33201a, PALE = 0xd8bd97, HORN = 0xe9dcc0, WOOD = 0x9a6b3c;
-const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
+/** Where the middle of his hind hooves is as he stands, in his model's own units (+z is his nose); his front ones are OX.long before it. */
+const HOOVES = -2.69;
+/** The most either joint of his back turns (radians: past this his coat creases), how much more than the trail's own bend each takes, and how quickly it follows it (1/s). */
+const BENDS = 0.44, TAKES = 1.35, FOLLOWS = 7;
+/** The most his neck turns toward where he is going (radians), and how quickly (1/s). */
+const LOOKS = 0.5, TURNS_HEAD = 2.5;
+/** s one move takes to go over into the next, and into a shake of the head, which can't wait. */
+const BLEND = 0.35, QUICK = 0.12;
+/** How solid he is while somebody he would hide is behind him. */
+const THIN = 0.6;
+/** Where the yoke hangs from the bone of its name: its beam lies on his neck. */
+const YOKE_AT = [0, -1.55, -0.45] as const;
+const UP = new THREE.Vector3(0, 1, 0);
 
-interface Leg { hip: THREE.Object3D; at: number }
+type Move = 'walk' | 'back' | 'stand' | 'shake' | 'bellow';
+const MOVES: readonly Move[] = ['walk', 'back', 'stand', 'shake', 'bellow'];
+
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const clamp = (a: number, most: number): number => Math.max(-most, Math.min(most, a));
+
+/**
+ * How his back lies over three points of the ground, chest first (x east, y down the screen): the way his hips point (radians about the scene's
+ * up), and how far each joint before them turns. Never more than BENDS each, so in a trail bent sharper than he can bend he cuts the corner.
+ */
+export function backOver(chest: readonly [number, number], middle: readonly [number, number], hind: readonly [number, number]): { hips: number; middle: number; chest: number } {
+  const turn = (a: readonly [number, number], b: readonly [number, number]): number => Math.atan2(a[0] - b[0], a[1] - b[1]);
+  const along = turn(chest, hind), each = clamp((wrap(turn(chest, middle) - turn(middle, hind)) / 2) * TAKES, BENDS);
+  return { hips: along - each, middle: each, chest: each };
+}
+
+/** The move the sim has him in, and s into it. `since`: how much of a tick the picture is behind the sim's newest. */
+export function oxMove(o: OxNow, since: number, scale: number, strides: Record<string, number>, lengths: Record<string, number>, t: number): [Move, number] {
+  const loop = (s: number, m: Move): number => { const l = lengths[m]; return ((s % l) + l) % l; };
+  if (o.shakes) return ['shake', Math.min(lengths.shake, (T(OX.shakes) - o.shakes + 1 - since) / 60)];
+  if (o.does === OX_DOES.walks || o.does === OX_DOES.backs) {
+    const m = o.does === OX_DOES.walks ? 'walk' : 'back';
+    return [m, loop(((o.went - (o.speed / 60) * since) / (strides[m] * scale)) * lengths[m], m)];
+  }
+  const called = (o.t % T(OX.bellows)) / 60;
+  if (o.does === OX_DOES.bellows && called < lengths.bellow) return ['bellow', called];
+  return ['stand', loop(t, 'stand')];
+}
 
 export class OxModel {
   readonly group = new THREE.Group();
-  private readonly fore = new THREE.Group();
-  private readonly hind = new THREE.Group();
-  private readonly belly: THREE.Mesh;
-  private readonly head = new THREE.Group();
-  private readonly tail = new THREE.Group();
-  private readonly legs: Leg[] = [];
-  private readonly mats: THREE.MeshStandardMaterial[] = [];
-  /** How low his head hangs now, and how solid he is drawn. */
-  private nod = HANGS;
+  private mixer: THREE.AnimationMixer | null = null;
+  private readonly actions = new Map<Move, THREE.AnimationAction>();
+  private readonly lengths: Record<string, number> = {};
+  private strides: Record<string, number> = {};
+  private scale = 1;
+  /** The bones the code turns, and how the move itself left each: the mixer only writes what has changed since its last write. */
+  private bones: Record<'hind' | 'middle' | 'chest' | 'neck', THREE.Object3D> | null = null;
+  private readonly posed = { middle: new THREE.Quaternion(), chest: new THREE.Quaternion(), neck: new THREE.Quaternion() };
+  private yokeBone: THREE.Object3D | null = null;
+  private yoke: Promise<THREE.Object3D> | null = null;
+  private yoked = false;
+  private readonly mats: THREE.Material[] = [];
+  private readonly q = new THREE.Quaternion();
+  private readonly r = new THREE.Quaternion();
+  private readonly v = new THREE.Vector3();
+  /** Joints and neck as drawn now; null until he is first drawn. */
+  private now: { bend: number; look: number } | null = null;
   private solid = 1;
 
   constructor() {
-    const mat = (color: number, roughness = 0.95): THREE.MeshStandardMaterial => { const m = new THREE.MeshStandardMaterial({ color, roughness }); this.mats.push(m); return m; };
-    const hide = mat(HIDE), dark = mat(DARK), pale = mat(PALE), horn = mat(HORN, 0.5), wood = mat(WOOD);
-    const ball = new THREE.SphereGeometry(1, 20, 14);
-    const put = (to: THREE.Object3D, g: THREE.BufferGeometry, m: THREE.Material, at: readonly [number, number, number], size: readonly [number, number, number] = [1, 1, 1]): THREE.Mesh => {
-      const o = new THREE.Mesh(g, m); o.position.set(...at); o.scale.set(...size); o.castShadow = o.receiveShadow = true; o.raycast = () => {}; to.add(o); return o;
-    };
-    put(this.fore, ball, hide, [0.1, BACK + 0.1, 0], [2.35, 2.05, 1.8]);
-    put(this.fore, ball, hide, [-0.1, BACK + 1.35, 0], [1.5, 1.0, 1.05]);
-    put(this.fore, ball, hide, [1.6, BACK + 0.35, 0], [1.6, 1.35, 1.1]);
-    put(this.fore, ball, pale, [1.9, BACK - 0.7, 0], [0.8, 1.15, 0.4]);
-    put(this.hind, ball, hide, [0.1, BACK, 0], [2.2, 1.95, 1.75]);
-    put(this.hind, ball, hide, [-0.9, BACK + 0.5, 0], [1.1, 1.1, 1.3]);
-    this.belly = put(this.group, ball, hide, [0, BACK - 0.05, 0], [2.7, 1.9, 1.72]);
-    // the yoke he wears: a beam over his neck and a bow under it
-    put(this.fore, new THREE.CylinderGeometry(0.24, 0.24, 3.5, 10).rotateX(Math.PI / 2), wood, [1.75, BACK + 1.75, 0]);
-    put(this.fore, new THREE.TorusGeometry(1.25, 0.11, 8, 24).rotateY(Math.PI / 2), wood, [1.75, BACK + 0.5, 0], [1, 1.1, 1]);
-    // his head, from the neck's root on; his nose is +x
-    this.head.position.set(NECK[0] + 0.9, NECK[1], 0);
-    put(this.head, ball, hide, [0.75, 0, 0], [1.1, 0.88, 0.82]);
-    put(this.head, ball, hide, [1.65, -0.3, 0], [0.85, 0.6, 0.6]);
-    put(this.head, ball, pale, [2.2, -0.42, 0], [0.5, 0.5, 0.58]);
-    put(this.head, ball, dark, [0.35, 0.75, 0], [0.6, 0.4, 0.55]);
-    for (const side of [1, -1]) {
-      put(this.head, ball, dark, [2.6, -0.32, side * 0.24], [0.1, 0.1, 0.1]);
-      put(this.head, ball, dark, [1.3, 0.22, side * 0.62], [0.13, 0.15, 0.1]);
-      put(this.head, ball, hide, [0.3, 0.2, side * 1.25], [0.2, 0.26, 0.6]);
-      const curve = new THREE.CatmullRomCurve3([[0.5, 0.55, 0.5], [0.45, 0.7, 1.3], [0.7, 1.0, 2.0], [1.05, 1.6, 2.2]].map(([x, y, z]) => new THREE.Vector3(x, y, z * side)));
-      const g = new THREE.TubeGeometry(curve, 14, 0.2, 8), p = g.attributes.position, c = new THREE.Vector3();
-      // (thinner to its tip)
-      for (let q = 0; q <= 14; q++) { curve.getPointAt(q / 14, c); for (let e = 0; e <= 8; e++) { const n = q * 9 + e, k = 1 - 0.85 * (q / 14) ** 1.5; p.setXYZ(n, lerp(c.x, p.getX(n), k), lerp(c.y, p.getY(n), k), lerp(c.z, p.getZ(n), k)); } }
-      g.computeVertexNormals();
-      put(this.head, g, horn, [0, 0, 0]);
-    }
-    this.fore.add(this.head);
-    for (const [part, x, first] of [[this.fore, 0.2, 0], [this.hind, -0.5, 0.75]] as const) for (const side of [1, -1]) {
-      const hip = new THREE.Group(); hip.position.set(x, HIP, side * WIDE);
-      put(hip, ball, hide, [0, -0.2, 0], [0.8, 1.25, 0.6]);
-      put(hip, new THREE.CylinderGeometry(LEG, LEG * 0.72, HIP - 0.6, 10), hide, [0, -(HIP - 0.6) / 2 - 0.3, 0]);
-      put(hip, new THREE.CylinderGeometry(LEG * 0.85, LEG * 1.1, 0.5, 10), dark, [0.06, -HIP + 0.25, 0]);
-      part.add(hip);
-      this.legs.push({ hip, at: first + (side > 0 ? 0 : 0.5) });
-    }
-    this.tail.position.set(-1.95, BACK + 0.8, 0);
-    put(this.tail, new THREE.CylinderGeometry(0.12, 0.08, 2.2, 6), hide, [0, -1.1, 0]); put(this.tail, ball, dark, [0, -2.3, 0], [0.22, 0.5, 0.22]);
-    this.hind.add(this.tail);
-    this.group.add(this.fore, this.hind);
+    void modelLoader().loadAsync(oxUrl).then((g) => {
+      const { scale, strides } = g.asset.extras as { scale: number; strides: Record<string, number> };
+      this.scale = scale; this.strides = strides;
+      this.dress(g.scene);
+      const bone = (n: string): THREE.Object3D => g.scene.getObjectByName(n)!;
+      this.bones = { hind: bone('hind'), middle: bone('middle'), chest: bone('chest'), neck: bone('neck') };
+      for (const k of ['middle', 'chest', 'neck'] as const) this.posed[k].copy(this.bones[k].quaternion);
+      this.yokeBone = bone('yoke');
+      this.mixer = new THREE.AnimationMixer(g.scene);
+      for (const m of MOVES) {
+        const a = this.mixer.clipAction(g.animations.find((c) => c.name === m)!);
+        a.setEffectiveTimeScale(0).setEffectiveWeight(m === 'stand' ? 1 : 0).play();
+        this.actions.set(m, a); this.lengths[m] = a.getClip().duration;
+      }
+      g.scene.scale.setScalar(scale);
+      this.group.add(g.scene);
+    }).catch((e) => console.warn('no ox to draw', e));
   }
 
-  /** Stands him over the three scene points along his back. `t`: s; `seen`: somebody he would hide is behind him, so he is drawn thin. */
-  pose(o: OxNow, at: readonly THREE.Vector3[], t: number, dt: number, seen: boolean): void {
-    const [c, m, h] = at, turn = (a: THREE.Vector3, b: THREE.Vector3): number => Math.atan2(-(a.z - b.z), a.x - b.x);
-    const foreTurn = turn(c, m), hindTurn = turn(m, h);
-    this.fore.position.copy(c); this.fore.rotation.y = foreTurn;
-    this.hind.position.copy(h); this.hind.rotation.y = hindTurn;
-    this.belly.position.set(m.x, m.y + BACK - 0.05, m.z); this.belly.rotation.y = turn(c, h);
-    this.belly.scale.x = Math.min(2.7, c.distanceTo(h) / 2);
-    const round = o.went / STRIDE, going = o.does === OX_DOES.walks || o.does === OX_DOES.backs ? 1 : 0;
-    for (const l of this.legs) {
-      const p = (round + l.at) * Math.PI * 2, moves = Math.min(1, Math.abs(o.speed) / 1.2) * going;
-      l.hip.rotation.z = Math.sin(p) * SWING * moves; l.hip.position.y = HIP + Math.max(0, Math.cos(p)) * LIFT * moves;
-    }
-    const sway = Math.sin(round * Math.PI * 4) * 0.05 * going;
-    this.fore.position.y += sway; this.hind.position.y -= sway;
-    const calls = o.does === OX_DOES.bellows && (o.t / 60) % OX.bellows < 1.6, shakes = o.shakes ? Math.sin(((T(OX.shakes) - o.shakes) / 60) * 26) * 0.42 * Math.min(1, o.shakes / 20) : 0;
-    this.nod += ((calls ? CALLS : HANGS) - this.nod) * (1 - Math.exp(-dt * 7));
-    // his head turns ahead of his chest, the way he is going
-    const ahead = Math.atan2(Math.sin(-o.face * Math.PI * 2 - foreTurn), Math.cos(-o.face * Math.PI * 2 - foreTurn));
-    this.head.rotation.set(shakes * 0.5, Math.max(-0.6, Math.min(0.6, ahead)) + shakes, this.nod + sway + Math.sin(t * 1.3) * 0.03, 'YZX');
-    this.tail.rotation.set(Math.sin(t * 1.9) * 0.3, 0, -0.18);
-    this.solid += ((seen ? 0.6 : 1) - this.solid) * (1 - Math.exp(-dt * 9));
-    const thin = this.solid < 0.985;
-    for (const x of this.mats) { if (x.transparent !== thin) { x.transparent = thin; x.needsUpdate = true; } x.opacity = thin ? this.solid : 1; }
+  private dress(o: THREE.Object3D): void {
+    o.traverse((x) => {
+      const m = x as THREE.SkinnedMesh;
+      if (!m.isMesh) return;
+      m.castShadow = m.receiveShadow = true; m.raycast = () => {};
+      if (m.isSkinnedMesh) m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2.4, 0), 6.5); // (holds every move and bend)
+      const mat = m.material as THREE.Material; moodLit(mat);
+      if (!this.mats.includes(mat)) this.mats.push(mat);
+    });
   }
+
+  /** Puts his yoke on him, or takes it off. It is fetched when he first wears it. */
+  wear(yoke: boolean): void {
+    this.yoked = yoke;
+    if (yoke) this.yoke ??= modelLoader().loadAsync(yokeUrl).then(({ scene }) => { this.dress(scene); scene.position.set(...YOKE_AT); return scene; });
+    void this.yoke?.then((y) => { if (this.yoked && this.yokeBone) this.yokeBone.add(y); else y.removeFromParent(); }).catch((e) => { this.yoke = null; console.warn('no yoke to draw', e); });
+  }
+
+  /** Stands him over the three scene points along his back, chest first. `alpha`: how far the picture is from the sim's last tick to its newest; `t`: s; `seen`: somebody he would hide is behind him, so he is drawn thin. */
+  pose(o: OxNow, at: readonly THREE.Vector3[], alpha: number, t: number, dt: number, seen: boolean): void {
+    if (!this.bones || !this.mixer) return;
+    dt = Math.max(0, Math.min(0.1, dt)); // (the clock can jump, also back)
+    const [c, m, h] = at, b = this.bones, fresh = !this.now, ease = (rate: number): number => (fresh ? 1 : 1 - Math.exp(-dt * rate));
+    const [move, s] = oxMove(o, 1 - alpha, this.scale, this.strides, this.lengths, t);
+    const step = fresh ? 1 : dt / (move === 'shake' ? QUICK : BLEND);
+    let all = 0;
+    for (const [k, a] of this.actions) { const to = k === move ? 1 : 0; a.weight += clamp(to - a.weight, step); all += a.weight; }
+    for (const [k, a] of this.actions) { if (k === move) a.time = s; a.setEffectiveWeight(a.weight / all); }
+    for (const k of ['middle', 'chest', 'neck'] as const) b[k].quaternion.copy(this.posed[k]);
+    this.mixer.update(0);
+    for (const k of ['middle', 'chest', 'neck'] as const) this.posed[k].copy(b[k].quaternion);
+
+    const lies = backOver([c.x, c.z], [m.x, m.z], [h.x, h.z]);
+    this.now ??= { bend: 0, look: 0 };
+    this.now.bend += (lies.middle - this.now.bend) * ease(FOLLOWS);
+    const bend = this.now.bend, hips = lies.hips + lies.middle - bend, face = Math.PI / 2 - o.face * Math.PI * 2;
+    // (standing he keeps his head as the move has it)
+    const goes = o.does === OX_DOES.walks || o.does === OX_DOES.backs;
+    this.now.look += ((goes ? clamp(wrap(face - hips - bend * 2), LOOKS) : 0) - this.now.look) * ease(TURNS_HEAD);
+    this.q.copy(b.hind.quaternion);
+    this.turn(b.middle, bend); this.turn(b.chest, bend); this.turn(b.neck, this.now.look);
+
+    // hips first, then the whole of him moved along so that what his bent back falls short by is shared between his front and hind hooves
+    const g = this.group, k = this.scale, joint = (z: number): number => (z - HOOVES) * k;
+    const parts = [[hips, joint(-1.58)], [hips + bend, 1.4 * k], [hips + bend * 2, OX.long - joint(-0.18)]] as const;
+    let x = 0, z = 0;
+    for (const [a, l] of parts) { x += Math.sin(a) * l; z += Math.cos(a) * l; }
+    const sx = (c.x - h.x - x) / 2, sz = (c.z - h.z - z) / 2, far = Math.hypot(c.x - h.x, c.z - h.z) || 1;
+    g.rotation.set(-Math.atan2(c.y - h.y, far), hips, 0, 'YXZ');
+    g.position.set(h.x + sx, h.y, h.z + sz).sub(this.v.set(0, 0, HOOVES * k).applyEuler(g.rotation));
+
+    this.solid += ((seen ? THIN : 1) - this.solid) * ease(9);
+    const thin = this.solid < 0.985;
+    for (const mat of this.mats) { if (mat.transparent !== thin) { mat.transparent = thin; mat.needsUpdate = true; } mat.opacity = thin ? this.solid : 1; }
+  }
+
+  /** Turns a bone `a` radians about the model's up; `q` is how its parent lies in the model, and then how it does. */
+  private turn(bone: THREE.Object3D, a: number): void {
+    this.r.copy(this.q).invert().multiply(this.v4.setFromAxisAngle(UP, a)).multiply(this.q);
+    bone.quaternion.premultiply(this.r);
+    this.q.multiply(bone.quaternion);
+  }
+  private readonly v4 = new THREE.Quaternion();
 }

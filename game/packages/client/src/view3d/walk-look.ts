@@ -2,12 +2,12 @@
  * The camera on the way down the screen: the rune panel covers the foot of the view, so a wizard in its middle sees 20 u ahead walking up and 7
  * walking down. Walking down, the view slides ahead until both are about even, and it goes back as they walk up; going mostly sideways leaves it
  * where it is. The way they go is judged over the last few units walked, not by the moment. An enemy coming at them from under the panel calls for
- * it too, unless they walk away up the screen. It only slides while they walk or such an enemy comes, and stands still while a wizard it follows
+ * it too, unless they walk away up the screen; and whoever leads the ox by his bell (sim ox.ts) sees a little of him behind them, whichever way they walk. It only slides while they walk or such an enemy comes, and stands still while a wizard it follows
  * casts or places something, so the ground under their aim stays put. It leaves the view to any other look that wants it. Drawn only: the sim
  * doesn't know, and the mouse aims through the same camera.
  * why: design/2026-12-28-the-view-ahead-heeds-the-way-you-go
  */
-import { KIND, MAX_SEATS, PHASE_ENC, type RoomDef, type World } from '@wizard-sim/sim';
+import { KIND, MAX_SEATS, PHASE_ENC, THING, oxNow, thingOf, type RoomDef, type World } from '@wizard-sim/sim';
 import { coming } from '../edge-marks-core';
 import { VIEW_H } from './camera3d';
 
@@ -29,6 +29,9 @@ const SLANT = 0.64, STRAIGHT = 0.87, BACK = -0.5;
 const FORGET = 2;
 /** u, at the default view height: where the panel hides who comes, below the middle of the view (from, to) and to either side of it. */
 const HIDES = [7, 20, 12] as const;
+/** u, at the default view height: how far the view goes back to an ox who comes up behind his bell, and where he is then: his chest below the middle of the view (from, to), and to either side of it. */
+export const OX_LEAD = 4;
+const FOLLOWS = [4, 18, 9] as const;
 /** u in a frame: set down somewhere else altogether, where the view starts anew. */
 const AWAY = 25;
 
@@ -43,6 +46,14 @@ export function foeBelow(w: World, cx: number, cy: number, viewH: number, mine: 
     if (down > HIDES[0] * scale && down < HIDES[1] * scale && Math.abs(b.x[i] - cx) < HIDES[2] * scale && coming(w, i, mine)) return true;
   }
   return false;
+}
+
+/** Does the ox come after a bell that one of `mine` carries, from where the panel lies? */
+export function oxBelow(w: World, cx: number, cy: number, viewH: number, mine: (seat: number) => boolean): boolean {
+  const o = oxNow(w), by = o ? thingOf(w, THING.bell)?.by ?? -1 : -1, scale = viewH / VIEW_H;
+  if (!o || by < 0 || !mine(by)) return false;
+  const down = o.chest[1] - cy;
+  return down > FOLLOWS[0] * scale && down < FOLLOWS[1] * scale && Math.abs(o.chest[0] - cx) < FOLLOWS[2] * scale;
 }
 
 export class WalkLook {
@@ -60,9 +71,9 @@ export class WalkLook {
   /**
    * How far (sim u) to aim south of the followed wizards' middle (cx, cy), who reach halfY either way of it; dt in real seconds, viewH the ground
    * the camera shows top to bottom; `still`: one of them is casting or placing; `taken`: another look has the view, or there is no panel;
-   * `foe`: an enemy comes from under the panel (foeBelow).
+   * `foe`: an enemy comes from under the panel (foeBelow); `ox`: so does the ox they lead (oxBelow).
    */
-  frame(def: RoomDef, cx: number, cy: number, halfY: number, dt: number, viewH: number, still = false, taken = false, foe = false): number {
+  frame(def: RoomDef, cx: number, cy: number, halfY: number, dt: number, viewH: number, still = false, taken = false, foe = false, ox = false): number {
     const dx = cx - this.x, dy = cy - this.y, far = Math.hypot(dx, dy), s = Math.min(0.1, Math.max(0, dt));
     this.x = cx; this.y = cy;
     if (def !== this.def || far > AWAY) { this.def = def; this.reset(); return 0; }
@@ -76,8 +87,8 @@ export class WalkLook {
     const scale = viewH / VIEW_H, most = Math.max(0, Math.min(this.lead * scale, NORTH_ROOM * scale - halfY)), comes = foe && this.way >= BACK;
     if (this.way < BACK) this.want = 0;
     else if (walks) this.want = Math.max(this.want, Math.min(1, (this.way - SLANT) / (STRAIGHT - SLANT)));
-    if (still || !(walks || taken || comes)) return this.south;
-    const to = taken ? 0 : comes ? most : Math.min(this.lead * this.want * scale, most);
+    if (still || !(walks || taken || comes || ox)) return this.south;
+    const to = taken ? 0 : comes ? most : Math.min(Math.max(this.lead * this.want, ox ? Math.min(OX_LEAD, this.lead) : 0) * scale, most);
     this.south += (to - this.south) * (1 - Math.exp(-s * EASE));
     // the view stays as far as an enemy brought it once they are in sight or gone, and goes no further for them
     if (comes && !taken && this.lead > 0) this.want = Math.max(this.want, Math.min(1, this.south / (this.lead * scale)));

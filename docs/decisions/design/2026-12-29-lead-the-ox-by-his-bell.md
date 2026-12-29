@@ -17,7 +17,7 @@ The first step of the story of the long furrow, in one test room (`#furrow`): is
 
 **Why.** One carries and the others clear the road, and any of them can swap: a job for each in a party, and still a walk for one alone. The fight comes to the road he is on, so where you put the bell down is a choice.
 
-**What it costs.** One more meaning for X, and an ox who takes up a third of the screen. Whoever leads him walks ahead, so they see little of the furrow, and on a stretch that goes north the ox is mostly under the rune bar for them.
+**What it costs.** One more meaning for X, and an ox who takes up a third of the screen. Whoever leads him walks ahead, so they see little of the furrow. On a stretch that goes north the view goes back a little to him, so his head and shoulders show above the rune bar.
 
 **Rejected.**
 - The bell taken out of a friend's hands: two pressing X at once would snatch it back and forth.

@@ -252,7 +252,7 @@ function gameFiles(): Plugin {
       const weather = (file: string): string[] => (existsSync(join(here, 'public', file)) ? [file] : []);
       const rooms: Record<string, string[]> = Object.fromEntries([...sceneArt()].map(([room, { scene, art: paths, looks }]) => {
         const own = owned(paths);
-        return [room, [...new Set([...code(`src/world/kit-${scene}.json`), ...code(`rooms/${room}.gen.ts`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p)) || p === `generated/layouts/${room}-stones.json`), ...weather(`settled/${scene}.bin`)])].filter((f) => !all.has(f))];
+        return [room, [...new Set([...code(`src/world/kit-${scene}.json`), ...code(`rooms/${room}.gen.ts`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p)) || p === `generated/layouts/${room}-stones.json` || (room === 'furrow' && /^assets\/ox\/(ox|bell)\.glb$/.test(p))), ...weather(`settled/${scene}.bin`)])].filter((f) => !all.has(f))];
       }));
       for (const { id, art: paths, looks } of landArt()) { const own = owned(paths); rooms[id] = [`lands/${id}.json`, ...weather(`lands/${id}.bin`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p))).filter((f) => !all.has(f))]; }
       this.emitFile({ type: 'asset', fileName: 'game-files.json', source: JSON.stringify({ all: [...all], rooms }) });

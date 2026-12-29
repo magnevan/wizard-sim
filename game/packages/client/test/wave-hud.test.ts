@@ -51,17 +51,19 @@ describe('marks at the edge', () => {
     w.enc.total[0] = w.enc.left[0] = 3; w.enc.px[0] = 0; w.enc.py[0] = -80;
     expect(marks().map((q) => q.kind)).toEqual(['portal', 'wizard']);
   });
-  it('leaves a foe unmarked that stands in sight beside the panel at the bottom, and marks one behind it', () => {
+  it('leaves a foe unmarked that stands in sight beside the panel at the bottom, and marks one behind it, clear of it', () => {
     fresh();
     w.enc.state[0] = PHASE_ENC.wave; w.enc.total.fill(0); w.enc.left.fill(0);
     for (const s of [0, 1]) { w.bodies.x[s] = 0; w.bodies.y[s] = 0; }
-    w.bodies.kind[10] = KIND.enemy; w.bodies.target[10] = 0; w.bodies.x[10] = 40; w.bodies.y[10] = 33;
-    const beside = (x: number, y: number) => y > 600 && y < 700 && (x < 300 || x > 700), foes = () => edgeMarks(w, { ...cam, beside }, 1, (i) => [w.bodies.x[i], w.bodies.y[i]]);
+    w.bodies.kind[10] = KIND.enemy; w.bodies.target[10] = 0; w.bodies.x[10] = 40; w.bodies.y[10] = 25;
+    const block = { x0: 300, y0: 500, x1: 700, y1: 600 }, hidden = (x: number, y: number) => x > block.x0 && x < block.x1 && y > block.y0;
+    const foes = () => edgeMarks(w, { ...cam, hidden }, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [block]);
     expect(foes()).toEqual([]);
     w.bodies.x[10] = 0;
     expect(foes()).toHaveLength(1);
-    w.bodies.x[10] = 20.5; w.bodies.y[10] = 40;
-    expect(foes()).toHaveLength(1);
+    expect(foes()[0].y).toBeLessThan(block.y0 - 40);
+    w.bodies.x[10] = 28; w.bodies.y[10] = 31;
+    expect(foes()[0].y).toBeGreaterThan(block.y0);
   });
   it("carries a friend's health on their mark", () => {
     fresh();

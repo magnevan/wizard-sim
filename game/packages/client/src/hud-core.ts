@@ -13,15 +13,16 @@ import { roomView, type BannerKit } from './room-views';
 /** What element `id` has to give: runes for most, Concentration for Shield (E), Bindings for Sigil (D); 0 means locked. */
 export const styleCap = (w: World, i: number, id: number): number => (id === elementId('shield') ? concMax(w, i) : id === elementId('sigil') ? bindMax(w, i) : runeMax(w, i, id));
 
+/** How far (HUD px) a prompt keeps from the keys, and how much of the painted HUD's height is under its line. */
+const ASK_GAP = 5, ASK_FOOT = 0.16;
 /**
- * Where a lesson's prompt `wd` x `h` goes (its top left, in the units of `paint`): over the health panel, left of the rune keyboard, so
- * it covers neither the ground at the wizard's feet nor the queue's banner. `paint` is where the painted HUD lies, shown
- * or not; the shares are its keyboard's left edge, a line above the guard's chip and the keyboard's frame, and the
- * banner's left edge: a long prompt in a narrow window that would reach it goes above the whole painted HUD instead.
+ * Where a lesson's prompt `wd` x `h` goes (its top left, HUD px): left of the rune keyboard, on a line with its foot, so it covers neither
+ * the ground at the wizard's feet nor the runes queued there. `paint` is where the painted HUD lies, shown or not. A prompt too long for
+ * the room there goes above the whole painted HUD instead.
  */
 export const promptAt = (paint: { x: number; y: number; w: number; h: number }, wd: number, h: number): { x: number; y: number } => {
-  const x = Math.max(3, Math.round(paint.x + paint.w * 0.239 - wd)), clear = x + wd <= paint.x + paint.w * 0.327;
-  return { x, y: Math.max(3, Math.floor(paint.y + (clear ? paint.h * 0.2 : 0)) - h) };
+  const x = Math.round(paint.x - ASK_GAP - wd), clear = x >= 3;
+  return { x: Math.max(3, x), y: Math.max(3, Math.floor(paint.y + (clear ? paint.h * (1 - ASK_FOOT) : -2)) - h) };
 };
 
 /** The element ids of seat i's loaded runes. */

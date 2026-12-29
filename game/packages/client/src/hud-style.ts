@@ -35,23 +35,8 @@ const CSS = `
 .ph .a { position: absolute; }
 .ph .lab { position: absolute; font-size: 15px; font-weight: 700; letter-spacing: 2.4px; color: #f0dcc0; text-shadow: 0 1px 2px #000, 0 0 6px #000; white-space: nowrap; }
 .ph .num { position: absolute; font-size: 15px; font-weight: 700; color: #e9d9bd; text-shadow: 0 1px 2px #000; text-align: right; font-variant-numeric: tabular-nums; }
-.ph .bar { position: absolute; width: 206px; height: 26px; }
-.ph .bar .fill { left: 4px; top: 4px; width: 198px; height: 18px; }
-.ph .bar.debt .fill { filter: hue-rotate(-38deg) saturate(.8) brightness(.8); }
-.ph .bar.debt.out .fill { filter: grayscale(1) brightness(.85); }
-.ph .bar .tick { position: absolute; top: 3px; width: 2px; height: 20px; background: #fff3c4; opacity: .85; box-shadow: 0 0 3px #000; }
-.ph .bar.rimmed { transform: translateX(1.6px) scaleX(.94); }
-.ph .rim-life { filter: drop-shadow(0 0 4px #ffb52a88); transition: opacity .5s, filter .5s; }
-.ph .rim-life.spent { opacity: .4; filter: saturate(.45) brightness(.75); }
-.ph .rim-life.new { animation: ph-rim .6s ease-out; }
-@keyframes ph-rim { from { filter: drop-shadow(0 0 14px #ffe9a0) brightness(2.2); } }
-.ph .bar .want { position: absolute; top: 4px; height: 18px; background: #ff3040; opacity: 0; pointer-events: none; }
-.ph .bar .want.on { animation: ph-want .5s ease-out; }
-@keyframes ph-want { 0%, 55% { opacity: .85; } }
-.ph .bar .chunk { filter: brightness(1.9) saturate(.45); opacity: .9; }
-.ph .bar .lead { filter: brightness(1.8) saturate(.8) drop-shadow(0 0 3px #fff); }
-.ph .bar .glow { position: absolute; left: 4px; top: 4px; width: 198px; height: 18px; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
-.ph .low .fill:not(.chunk):not(.lead) { filter: saturate(.55) brightness(.8); }
+/* (soft dark behind the block, so it reads on sunlit ground) */
+.ph .dim { position: absolute; border-radius: 40px; background: radial-gradient(closest-side, #0d0610b0, #0d061066 70%, #0d061000); }
 /* a cap: three stacked faces (raised, pressed, lit), its icon, key plate and pips */
 .cap { position: absolute; width: 76px; height: 72px; }
 .cap img { position: absolute; }
@@ -125,57 +110,29 @@ const CSS = `
 .slot.timed .lit { -webkit-mask-image: conic-gradient(#000 var(--p, 0%), #0003 var(--p, 0%)); mask-image: conic-gradient(#000 var(--p, 0%), #0003 var(--p, 0%)); }
 .slot .x { position: absolute; inset: 12%; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #7e1a2ad0; color: #fff; font: 700 26px/1 Georgia, serif; opacity: 0; }
 .slot.over .x { opacity: 1; }
-/* the wards you hold and wear, and the buffs on you (ward-chips.ts) */
+/* the wards you hold and wear, and the buffs on you (ward-chips.ts): a ward is a shield, a buff a disc whose rim runs out */
 .wards { position: absolute; height: 44px; transform-origin: 0 100%; }
 .wchip { position: absolute; top: 0; width: 44px; height: 44px; }
-.wchip .face { position: absolute; inset: 0; border-radius: 12px 12px 22px 22px; background: linear-gradient(#3a2432, #1a0d18); border: 2px solid var(--team, #c98b3c); box-shadow: 0 2px 5px #000a; }
-.wchip img { width: 26px; height: 26px; left: 9px; top: 7px; }
-.wchip.two img:nth-of-type(1) { width: 21px; height: 21px; left: 4px; top: 10px; }
-.wchip.two img:nth-of-type(2) { width: 21px; height: 21px; left: 19px; top: 10px; }
-.wchip .hat { position: absolute; right: -5px; bottom: -4px; width: 20px; height: 20px; filter: drop-shadow(0 1px 1px #000); }
-.wchip .x { position: absolute; inset: 2px; border-radius: 10px 10px 20px 20px; background: #7e1a2ad0; color: #fff; font: 700 26px/38px Georgia, serif; text-align: center; opacity: 0; }
-.wchip.worn .face { border-radius: 50%; background: var(--fill); }
-.wchip.worn .x { border-radius: 50%; }
-.wchip.worn .hat { right: 12px; bottom: 33px; }
-.wchip.buff .face { inset: 0; border-radius: 50%; border: 0; box-shadow: 0 0 0 1.5px #1a0d18, 0 0 7px 1px #a04cffb0, 0 2px 6px #000c; background: radial-gradient(circle at 50% 35%, #4a2c5e, #1d0f28); }
-.wchip.buff .time { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--rim, #d08cff) var(--p, 100%), #5a4070 var(--p, 100%)); -webkit-mask-image: radial-gradient(circle, transparent 17.5px, #000 18.5px); mask-image: radial-gradient(circle, transparent 17.5px, #000 18.5px); }
+.wchip .face { position: absolute; left: 1px; top: -3px; width: 42px; height: 49px; filter: drop-shadow(0 2px 3px #000a); }
+.wchip .face svg { display: block; width: 100%; height: 100%; }
+.wchip img { width: 25px; height: 25px; left: 9.5px; top: 6px; }
+.wchip.two img:nth-of-type(1) { width: 20px; height: 20px; left: 4px; top: 9px; }
+.wchip.two img:nth-of-type(2) { width: 20px; height: 20px; left: 20px; top: 9px; }
+.wchip .x { position: absolute; inset: 2px 4px; border-radius: 8px 8px 20px 20px; background: #7e1a2ad0; color: #fff; font: 700 26px/38px Georgia, serif; text-align: center; opacity: 0; }
+.wchip.buff .face { inset: 0; width: auto; height: auto; border-radius: 50%; background: #1d0f28; box-shadow: 0 0 0 1.5px #1a0d18, 0 2px 5px #000a; filter: none; }
+.wchip.buff .time { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--rim, var(--team, #d08cff)) var(--p, 100%), #3a2a44 var(--p, 100%)); -webkit-mask-image: radial-gradient(circle, transparent 17px, #000 18px); mask-image: radial-gradient(circle, transparent 17px, #000 18px); }
 .wchip.buff img { top: 9px; }
+.wchip.buff.two img { top: 12px; }
 .wchip.buff img[src*='b-haste'] { filter: brightness(1.5); }
 .wchip.buff .x { inset: 4px; border-radius: 50%; line-height: 35px; }
-/* (at its foot: the last seconds run round the top) */
-.wchip.buff .hat { right: 27px; bottom: -5px; transform: scale(1.2); filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000); }
-.wchip.buff.last { --rim: #ffd27a; }
+.wchip.buff.last { --rim: #fff0c0; }
 .wchip.buff.last .time { animation: ph-last .5s ease-in-out infinite alternate; }
 @keyframes ph-last { to { filter: brightness(1.5) drop-shadow(0 0 5px #d9a8ff); } }
+.wline { position: absolute; top: -4px; width: 1.5px; height: 52px; background: linear-gradient(#c98b3c00, #c98b3caa 25%, #c98b3caa 75%, #c98b3c00); }
 .wchip.over .x { opacity: 1; }
-.ph .tip { position: absolute; left: 0; bottom: 50px; padding: 4px 12px; border-radius: 8px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 14px; letter-spacing: .4px; white-space: nowrap; transform-origin: 0 100%; display: none; }
-.slot ~ .tip { left: auto; right: 24px; bottom: 122px; }
+.ph .tip { position: absolute; left: 0; bottom: 54px; z-index: 2; padding: 4px 12px; border-radius: 8px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 14px; letter-spacing: .4px; white-space: nowrap; transform-origin: 0 100%; display: none; }
+.slot ~ .tip { bottom: auto; top: -52px; }
 .ph .tip.on { display: block; }
-/* the banner and the guard chip */
-.banner { position: absolute; width: 380px; height: 61px; transition: opacity .15s; }
-.banner .ttl { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 56px 0 52px; white-space: nowrap; }
-.banner .ttl b { font-size: 20px; letter-spacing: 1.8px; font-weight: 700; text-shadow: 0 1px 2px #000; overflow: hidden; text-overflow: ellipsis; }
-.banner .ttl i { position: relative; flex: none; width: 24px; height: 24px; }
-.banner .ttl i img { left: 0; top: 0; width: 100%; height: 100%; }
-.banner .ttl i.ghost img { filter: grayscale(1) brightness(.6); }
-/* a cast that did nothing: the runes shake once, dull */
-.banner .ttl.no > i, .banner .ttl.no > b { animation: ph-no .55s ease-out; }
-@keyframes ph-no { 0%, 100% { transform: none; filter: none; } 8%, 40%, 72% { transform: translateX(-6px); } 24%, 56% { transform: translateX(6px); } 8%, 75% { filter: grayscale(.9) brightness(.55); } }
-/* and Space's cap beside them, where that would have worked */
-.banner .ttl em { flex: none; height: 26px; margin: 0 -1px 0 2px; }
-.banner .ttl em svg { display: block; height: 26px; width: 14px; }
-.banner .ttl .word { position: relative; flex: none; animation: ph-cap .16s ease-out; }
-.banner .ttl .word .f { position: relative; height: 38px; min-width: 40px; padding: 0 14px; font-size: 16px; line-height: 36px; font-weight: 700; letter-spacing: .6px; color: #fff3d0; text-shadow: 0 1px 2px #000; }
-.banner .ttl .word .up { position: absolute; inset: 0; width: auto; height: auto; border: 12px solid transparent; border-image: url(${hudUrl('cap-lit')}) 34 fill; }
-.banner .ttl .word .dn { display: none; }
-.banner .ttl .word span { position: relative; }
-@keyframes ph-cap { 0% { transform: scale(.7); opacity: 0; } }
-.banner .chan { position: absolute; right: 52px; top: 26px; width: 44px; height: 9px; border-radius: 5px; background: #1a0e18; border: 1px solid #5a3a2a; overflow: hidden; }
-.banner .chan s { display: block; height: 100%; background: linear-gradient(#e4b5ff, #9a4ce0); }
-.chip { position: absolute; width: 130px; height: 24px; border-radius: 9px; background: linear-gradient(#2a1a2a, #1a0d18); border: 2px solid #b87a34; box-shadow: 0 2px 4px #0008; }
-.chip img { position: absolute; left: 3px; top: 1px; width: 17px; height: 17px; }
-.chip .g { position: absolute; left: 26px; right: 8px; top: 6px; height: 8px; border-radius: 4px; background: #120a12; overflow: hidden; }
-.chip .g s { display: block; height: 100%; }
 /* the rebind screen */
 .rb { position: fixed; inset: 0; z-index: 40; background: rgba(12, 6, 16, .72); backdrop-filter: blur(5px); display: none; touch-action: none; user-select: none; }
 .rb .stage { position: absolute; left: 50%; top: 50%; width: 900px; height: 520px; transform-origin: 50% 50%; }

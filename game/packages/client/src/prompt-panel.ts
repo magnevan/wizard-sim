@@ -12,8 +12,6 @@ import { circleBeat, groupsOf, pressAt, type Key, type Token } from './key-caps'
 import { runeKeys } from './rune-keys';
 import type { YardPrompt } from './yard-text';
 
-/** The painted HUD's width in base px, which sets the scale (painted-hud.ts ROOT_W). */
-const HUD_W = 1130;
 
 const CSS = (): string => `
 .ask { position: absolute; left: 0; top: 0; transform-origin: 0 0; pointer-events: none; user-select: none; width: max-content; transition: opacity .15s; text-align: center; border: solid transparent; border-image: url(${hudUrl('banner')}) 30 62 fill / 20px 41px; border-width: 20px 41px; }
@@ -91,7 +89,7 @@ export class PromptPanel {
   private beatQ = -1;
   private glass = false;
   private showing = '';
-  private paint = { x: 0, y: 0, w: HUD_W, h: 1 };
+  private paint = { x: 0, y: 0, w: 1, h: 1, k: 1 };
   /** Where the prompt now showing lies on the view (CSS px), or undefined for none. */
   lies: Cover | undefined;
 
@@ -103,7 +101,7 @@ export class PromptPanel {
   }
 
   /** `paint`: where the painted HUD lies, shown or not (CSS px). */
-  resize(paint: { x: number; y: number; w: number; h: number }): void { this.paint = paint; if (this.showing) this.put(); }
+  resize(paint: { x: number; y: number; w: number; h: number; k: number }): void { this.paint = paint; if (this.showing) this.put(); }
 
   /** One frame, at t (sim s). */
   update(p: YardPrompt | undefined, t: number): void {
@@ -152,7 +150,7 @@ export class PromptPanel {
 
   /** Puts it in its place: measured only here, as it changes. */
   private put(): void {
-    const k = this.paint.w / HUD_W, w = this.root.offsetWidth * k, h = this.root.offsetHeight * k, at = promptAt(this.paint, w, h);
+    const k = this.paint.k, w = this.root.offsetWidth * k, h = this.root.offsetHeight * k, at = promptAt(this.paint, w, h);
     this.root.style.transform = `translate(${at.x}px, ${at.y}px) scale(${k})`;
     this.lies = { x0: at.x, y0: at.y, x1: at.x + w, y1: at.y + h };
   }

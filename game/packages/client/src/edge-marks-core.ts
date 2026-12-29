@@ -54,8 +54,8 @@ export interface EdgeCamera {
   playRect(): { x0: number; y0: number; x1: number; y1: number };
   /** A world point -> screen px. */
   viewToScreen(x: number, y: number): { x: number; y: number };
-  /** Is this place on screen (px) in plain sight outside the play area, beside a panel along the bottom? */
-  beside?(x: number, y: number): boolean;
+  /** Does a panel hide this place in the play area (px)? */
+  hidden?(x: number, y: number): boolean;
 }
 
 /** A panel lying over the view, screen px. */
@@ -89,7 +89,7 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   /** The way to a world point off screen, and where along the view's edge it is marked; null when it is in view. */
   const place = (x: number, y: number): Spot | null => {
     const p = cam.viewToScreen(x, y);
-    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || (p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1) || cam.beside?.(p.x, p.y)) return null;
+    if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || (p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1 && !cam.hidden?.(p.x, p.y))) return null;
     const dx = p.x - mx, dy = p.y - my, l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
     const tx = dx ? ((dx > 0 ? X1 : X0) - mx) / dx : Infinity, ty = dy ? ((dy > 0 ? Y1 : Y0) - my) / dy : Infinity;
     return tx < ty ? { side: dx > 0 ? 'right' : 'left', s: my + dy * tx, ux, uy } : { side: dy > 0 ? 'bottom' : 'top', s: mx + dx * ty, ux, uy };
@@ -97,9 +97,14 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   /** Where a mark `s` along a side stands: on the edge, or just past a panel that lies there. */
   const stand = (side: Side, s: number): { x: number; y: number } => {
     const x = side === 'left' ? X0 : side === 'right' ? X1 : s, at = side === 'top' ? Y0 : side === 'bottom' ? Y1 : s;
-    let y = at;
-    for (const c of covers) if (x > c.x0 - clear && x < c.x1 + clear && at > c.y0 - clear && at < c.y1 + clear) y = c.y0 + c.y1 < r.y0 + r.y1 ? Math.max(y, c.y1 + clear) : Math.min(y, c.y0 - clear);
-    return { x, y };
+    let y = at, over = x;
+    for (const c of covers) if (x > c.x0 - clear && x < c.x1 + clear && at > c.y0 - clear && at < c.y1 + clear) {
+      // (at the bottom it steps aside where that is nearer than over it)
+      const aside = x > (c.x0 + c.x1) / 2 ? c.x1 + clear : c.x0 - clear;
+      if (side === 'bottom' && c.y1 >= r.y1 && aside >= X0 && aside <= X1 && Math.abs(aside - x) < at - c.y0 + clear) { over = aside; continue; }
+      y = c.y0 + c.y1 < r.y0 + r.y1 ? Math.max(y, c.y1 + clear) : Math.min(y, c.y0 - clear);
+    }
+    return { x: over, y };
   };
   /** Adds a mark, at the free spot nearest its own along the edge: foes chase a friend off screen, so theirs is the same way. */
   const add = (m: Omit<EdgeMark, 'x' | 'y' | 'ux' | 'uy'>, q: Spot): void => {

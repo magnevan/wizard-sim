@@ -25,8 +25,6 @@ export interface DeviceInfo {
   spent: boolean;
 }
 
-/** The painted HUD's width in base px, which sets the scale (painted-hud.ts ROOT_W). */
-const HUD_W = 1130;
 /** A cap's size and the row's widest (base px): more runes than fit make every cap smaller. */
 const CAP_W = 76, CAP_H = 72, GAP = 6, ROW_W = 5 * CAP_W + 4 * GAP;
 /** The source's bar: its trough's inside (base px). */
@@ -87,8 +85,8 @@ export class DevicePanel {
     host.append(this.root);
   }
 
-  /** The view's size, and where the painted HUD lies on it, shown or not (CSS px). */
-  resize(w: number, h: number, paint: { w: number }): void { this.view = { x: w / 2, h, k: paint.w / HUD_W }; this.put(); }
+  /** The view's size, and what its pieces are drawn at (painted-hud.ts HudBox). */
+  resize(w: number, h: number, k: number): void { this.view = { x: w / 2, h, k }; this.put(); }
 
   update(d: DeviceInfo | null): void {
     if (!d) { if (!this.root.hidden) { this.root.hidden = true; this.lies = null; } return; }

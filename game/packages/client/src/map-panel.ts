@@ -1,11 +1,12 @@
 /**
- * M: the map, laid over the game, fully open, with the party's wizards on it. M or Esc closes it. Offline the world stands still
- * while it is open. Online the match runs on under it: each player opens their own, and it only shows.
+ * M: the map, laid over the game, fully open, with the party's wizards on it. M or Esc closes it. The game goes on under it, and a
+ * held left button walks as without it (KeyboardMouse.walkOver); while you move, the map fades so the ground shows through.
+ * Online each player opens their own. why: design/2026-12-29-walk-with-the-map-open
  *
  * Two kinds of picture, both covering the room exactly, centred on the sim's origin, so a click maps to sim u from the room's size:
  * a prepared one (public/maps/<room id>.webp, tools/kit/map_image.py), or, on the roads through generated land, one drawn here from
- * the land itself (land-map.ts), with the stops marked and named. Offline a click sends the party there (a restart at a point,
- * sim arrive.ts hereCheckpoint, a testing aid). On a road that would undo the walk so far, so there it takes Shift.
+ * the land itself (land-map.ts), with the stops marked and named. Offline Shift + click sends the party there (a restart at a point,
+ * sim arrive.ts hereCheckpoint, a testing aid).
  * Fog of war is a later step (#338).
  */
 import type { World } from '@wizard-sim/sim';
@@ -13,7 +14,7 @@ import { TEAMS } from './art/px';
 import { crossingsOf, drawLand, hasRoad, housesOf, layNames, placesOn, type LandScene, type PlaceOn } from './land-map';
 
 /** One wizard on the map (sim u); `face` in turns, 0 along x. */
-export interface MapWizard { seat: number; x: number; y: number; face: number; down: boolean; you: boolean }
+export interface MapWizard { seat: number; x: number; y: number; face: number; down: boolean; you: boolean; /** Played on this page. */ here: boolean }
 /** What the map needs from the game. */
 export interface MapHost {
   world(): World;
@@ -27,10 +28,18 @@ export interface MapHost {
   go(x: number, y: number): void;
 }
 
+/** A wizard of this page that gets this far (u) from where it last was is on the move, and still is for this long (ms) after. */
+const STIR = 0.15, STIR_MS = 350;
+/** Between two frames this far apart (u) it was set down elsewhere, not walking. */
+const LEAP = 12;
+
 const mapUrl = (id: string): string => `${import.meta.env.BASE_URL}maps/${id}.webp`;
 const MARK: Record<PlaceOn['is'], string> = { ahead: '⚔', fight: '⚔', won: '✓', start: '⚑', merchant: '⚖', camp: '▲', find: '', home: '⌂' };
 const CSS = `
 .mp { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(8,6,14,.82); font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; user-select: none; -webkit-user-select: none; }
+.mp { transition: background-color .4s; }
+.mp .pic, .mp .mark, .mp .nm, .mp .tip { transition: opacity .4s; }
+.mp .frame { transition: border-color .4s, box-shadow .4s; }
 .mp .frame { position: relative; line-height: 0; border: 2px solid #3c3552; box-shadow: 0 0 0 2px #0a0810; }
 .mp.land .frame { border: 3px solid #a8743a; box-shadow: 0 0 0 3px #1c0f12, 0 10px 50px #000; }
 .mp .pic { display: block; max-width: 92vw; max-height: 84vh; }
@@ -53,6 +62,10 @@ const CSS = `
 .mp .mark.find { width: 13px; height: 13px; margin: -7px 0 0 -7px; background: #f6e7bd; border-color: #6d5030; }
 .mp .nm { position: absolute; font-size: 15px; font-weight: 700; line-height: 18px; white-space: nowrap; padding: 0 4px; color: #2e1a0c; pointer-events: none; z-index: 2; text-shadow: 0 0 3px #f6e7bd, 0 0 3px #f6e7bd, 0 0 5px #f6e7bd, 0 0 8px #f6e7bd; }
 .mp .nm.won { opacity: .7; }
+.mp.going { background-color: transparent; transition-duration: .15s; }
+.mp.going .pic { opacity: .4; transition-duration: .15s; }
+.mp.going .mark, .mp.going .nm, .mp.going .tip { opacity: .6; transition-duration: .15s; }
+.mp.land.going .frame, .mp.going .frame { border-color: transparent; box-shadow: none; transition-duration: .15s; }
 `;
 const mk = (cls: string, tag = 'div'): HTMLElement => { const e = document.createElement(tag); e.className = cls; return e; };
 
@@ -74,8 +87,13 @@ export class MapPanel {
   private shownFor = '';
   private loadedFor = '';
   private failed = false;
+  /** Where each of this page's wizards last was when it moved, by seat, and when one last did (ms). */
+  private was: ({ x: number; y: number } | undefined)[] = [];
+  private stirred = -Infinity;
+  /** The press now down began with Shift held: only that one is a click on the map, the others walk. */
+  private shifted = false;
 
-  constructor(private host: MapHost) {
+  constructor(private host: MapHost, walkOver: (el: HTMLElement) => void) {
     const style = document.createElement('style'), img = document.createElement('img');
     style.textContent = CSS;
     img.draggable = false; img.className = 'pic';
@@ -87,8 +105,10 @@ export class MapPanel {
     img.addEventListener('error', () => { this.failed = true; this.loadedFor = ''; this.sync(); });
     img.addEventListener('load', () => { this.failed = false; this.sync(); });
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+    walkOver(this.root);
+    this.root.addEventListener('pointerdown', (e) => { this.shifted = e.shiftKey; });
     this.frameEl.addEventListener('click', (e) => {
-      if (!this.host.canGo() || (this.land && !e.shiftKey)) return;
+      if (!this.host.canGo() || !this.shifted) return;
       const p = this.simAt(e.clientX, e.clientY);
       if (p) { this.hide(); this.host.go(p[0], p[1]); }
     });
@@ -110,8 +130,7 @@ export class MapPanel {
   private sync(at = ''): void {
     const go = this.host.canGo(), land = this.land;
     this.tip.textContent = this.failed && !land ? `No map picture for ${this.def.id} yet. M or Esc to close.`
-      : land ? `Pale dots: something to find · ${go ? `Shift + click starts the road again from there${at} · ` : ''}M or Esc to close`
-        : `${go ? 'Click to go there' : 'Online: look only'}${at} · M or Esc to close`;
+      : `${land ? 'Pale dots: something to find · ' : ''}Hold the left button to walk · ${go ? `Shift + click ${land ? 'starts the road again from there' : 'to start there'}${at} · ` : ''}M or Esc to close`;
   }
 
   /** Put up the picture of the room that is on now. */
@@ -141,17 +160,18 @@ export class MapPanel {
     this.root.style.display = 'flex';
     this.picture();
     this.sync();
-    this.frame();
+    this.frame(performance.now());
   }
   hide(): void { this.open = false; this.root.style.display = 'none'; }
 
   /** Keeps what moves or changes in its place, once a frame. */
-  frame(): void {
+  frame(now: number): void {
+    const all = this.host.wizards();
+    this.stir(all, now);
     if (!this.open) return;
     const { w, h } = this.def, land = this.land;
     if (this.shownFor !== this.def.id || (land && this.drawnFor !== this.host.scene())) { this.picture(); this.sync(); } // (a friend's game can go to another room under an open map)
     const put = (e: HTMLElement, x: number, y: number): void => { e.style.left = `${(x / w + 0.5) * 100}%`; e.style.top = `${(y / h + 0.5) * 100}%`; };
-    const all = this.host.wizards();
     this.places(land && this.drawnFor ? placesOn(this.host.world()) : [], put);
     // the party begins at the start: its flag makes way for whoever stands on it
     for (const m of this.marks) if (m.at.is === 'start') { const hid = all.some((p) => Math.hypot((p.x - m.at.x) / w * this.pic.clientWidth, (p.y - m.at.y) / h * this.pic.clientHeight) < 45); m.el.style.display = hid ? 'none' : ''; m.name!.style.display = hid ? 'none' : ''; }
@@ -166,6 +186,18 @@ export class MapPanel {
       way.style.transform = `rotate(${p.face}turn)`;
       put(e, p.x, p.y);
     });
+  }
+
+  /** Fades the map while a wizard played here is on the move. Kept up with the map shut too, so that one opened on the walk is faint at once. */
+  private stir(all: MapWizard[], now: number): void {
+    for (const p of all) {
+      if (!p.here) continue;
+      const at = this.was[p.seat], d = at ? Math.hypot(p.x - at.x, p.y - at.y) : Infinity;
+      if (d < STIR) continue;
+      if (d < LEAP) this.stirred = now;
+      this.was[p.seat] = { x: p.x, y: p.y };
+    }
+    this.root.classList.toggle('going', now - this.stirred < STIR_MS);
   }
 
   /** The marks and their names, laid again only when one changed or the picture has another size. */

@@ -99,6 +99,20 @@ export class KeyboardMouse {
     addEventListener('blur', () => { this.backing = false; if (this.placing && this.mouse) this.tapClear = true; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; });
   }
 
+  /** What lies over the game and lets you walk all the same (the map). */
+  private over: HTMLElement | null = null;
+
+  /** Over `el`, which covers the game, a held left button walks as it does on the game itself; no other press there is taken. */
+  walkOver(el: HTMLElement): void {
+    this.over = el;
+    el.addEventListener('pointermove', (e) => { this.sx = e.clientX; this.sy = e.clientY; });
+    el.addEventListener('pointerdown', (e) => {
+      this.sx = e.clientX; this.sy = e.clientY;
+      if ((e.buttons & 3) !== 1 || e.shiftKey || this.placing) return;
+      this.mouse = 1; this.walking = true;
+    });
+  }
+
   /** Let go of everything (the menu opened over the game): no button stays held, no walk, no queued press. */
   release(): void { this.backing = false; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.hudClicks.length = 0; this.tapClear = false; this.tapUse = false; }
 
@@ -107,7 +121,7 @@ export class KeyboardMouse {
 
   /** Mouse buttons that went down or up since the last event. */
   private sync(e: PointerEvent): void {
-    const now = e.buttons & 3, down = now & ~this.mouse, up = this.mouse & ~now;
+    const now = e.buttons & (this.over?.contains(e.target as Node) ? this.mouse : 3), down = now & ~this.mouse, up = this.mouse & ~now;
     this.mouse = now;
     if (down) { this.pressX = e.clientX; this.pressY = e.clientY; }
     // With runes queued and one of Shift's two casts still held, pressing the other button changes to its cast. The first

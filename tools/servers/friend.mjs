@@ -4,7 +4,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createSocket } from 'node:dgram';
-import { cpSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -60,45 +60,68 @@ export function pairs(rows, worktrees) {
 }
 
 const FETCHED = join(HOME, 'fetched-lands.json');
-const REPLACED = join(HOME, 'replaced-lands');
 const hash = (file) => { try { return createHash('sha1').update(readFileSync(file)).digest('hex'); } catch { return null; } };
 const fetched = () => { try { return JSON.parse(readFileSync(FETCHED, 'utf8')); } catch { return {}; } };
 const PUBLIC = 'https://magnevan.github.io/wizard-sim/';
-/** Whether the public game was built from the same game as this checkout's commit. False when that can't be told. */
-async function samePublic(path) {
+const git = (path, ...args) => promisify(execFile)('git', args, { cwd: path, windowsHide: true });
+/** The commit the public game was built from, or null when that can't be told. */
+async function publicCommit() {
   try {
     const { commit } = await (await fetch(`${PUBLIC}build-info.json`, { cache: 'no-store', signal: AbortSignal.timeout(5000) })).json();
-    if (!/^[0-9a-f]{40}$/.test(commit)) return false;
-    await promisify(execFile)('git', ['diff', '--quiet', commit, 'HEAD', '--', 'game', 'tools/kit'], { cwd: path, windowsHide: true });
-    return true;
-  } catch { return false; }   // (another version, a commit this checkout doesn't know, or no network)
+    return /^[0-9a-f]{40}$/.test(commit) ? commit : null;
+  } catch { return null; }
 }
+/** Is that the same game as this checkout's commit? False for a commit this checkout doesn't know. */
+const sameGame = (path, commit) => !commit ? Promise.resolve(false) : git(path, 'diff', '--quiet', commit, 'HEAD', '--', 'game', 'tools/kit').then(() => true, () => false);
 /**
  * Whether to take the public game's lands. `have`: the checkout has some; `dealtHere`: they aren't ones this tool fetched;
- * `same`: the public game is this version; `old`: the ones here were made before the last change to what makes them. The public
- * game moves on with every merge, so lands from another version don't replace the ones here, unless those are old or missing.
- * why: code/2026-12-29-old-lands-are-replaced
+ * `same`: the public game is this version; `old`: the ones here were made before the last change to what makes them, and the
+ * public ones weren't. The public game moves on with every merge, so lands from another version don't replace the ones here,
+ * unless those are old or missing. why: code/2026-12-29-old-lands-are-replaced
  */
 export const takeLands = ({ have, dealtHere, same, old = false }) => !have || old || (!dealtHere && same);
 /** What makes a land, from the repo's root. */
-const MAKERS = ['tools/wilds', 'tools/kit/compile.py', 'tools/kit/room.py', 'tools/kit/slopes.py', 'game/scripts/deal-lands.mjs', 'game/scripts/land-looks.mjs'];
-/** Were lands written at `dealt` (ms) made before the generator last changed (`changed`: git's %ct in s, '' when it can't tell)? */
+const MAKERS = ['tools/wilds', 'tools/kit/*.py', 'tools/kit/kit.json', 'game/scripts/deal-lands.mjs', 'game/scripts/land-looks.mjs', 'game/packages/content/src/scene-room.mjs'];
+/** Were lands dealt at `dealt` (ms) made before the generator last changed (`changed`: git's %ct in s, '' when it can't tell)? */
 export const outOfDate = (dealt, changed) => Number(changed) * 1000 > dealt;
-async function areOld(path, index) {
-  try { return outOfDate(statSync(index).mtimeMs, (await promisify(execFile)('git', ['log', '-1', '--format=%ct', '--', ...MAKERS], { cwd: path, windowsHide: true })).stdout.trim()); } catch { return false; }
+/** Has `commit` the change `change`? One this checkout doesn't know is newer than it, so yes. */
+export const hasChange = (path, commit, change) => git(path, 'merge-base', '--is-ancestor', change, commit).then(() => true, (e) => e.code !== 1);
+/** Are the lands here older than the last change to what makes them, and the public game's not? `made`: the commit of the public game they were fetched from, if they were. */
+async function areOld(path, index, made, now) {
+  try {
+    const [change, at] = (await git(path, 'log', '-1', '--format=%H %ct', '--', ...MAKERS)).stdout.trim().split(' ');
+    if (!change || !now || !await hasChange(path, now, change)) return false;
+    return made ? !await hasChange(path, made, change) : outOfDate(statSync(index).mtimeMs, at);
+  } catch { return false; }
+}
+/** Copies the lands here aside, in place of the last such copy of this checkout; `own`: ones dealt by hand, which can't be fetched again. */
+function keepCopy(path, own) {
+  const to = join(HOME, 'replaced-lands', createHash('sha1').update(path).digest('hex').slice(0, 8) + (own ? '' : '-fetched')), next = `${to}-new`;
+  rmSync(next, { recursive: true, force: true });
+  cpSync(join(path, LANDS), next, { recursive: true });
+  rmSync(to, { recursive: true, force: true });
+  renameSync(next, to);
+  return to;
 }
 
 /** The public game's random lands into the checkout, so both copies have the same ones: the friend's has only what it was built with. Returns a warning, or null. */
-async function getLands(w) {
+export async function getLands(w) {
   if (!existsSync(join(w.path, 'game/scripts/deal-lands.mjs'))) return null;
-  const index = join(w.path, LANDS, 'index.json'), have = hash(index), known = fetched(), same = await samePublic(w.path);
-  const old = !!have && await areOld(w.path, index), dealtHere = have !== known[w.path];
+  const index = join(w.path, LANDS, 'index.json'), have = hash(index), known = fetched(), now = await publicCommit(), same = await sameGame(w.path, now);
+  const was = typeof known[w.path] === 'string' ? { hash: known[w.path] } : known[w.path] ?? {}, dealtHere = have !== was.hash;
+  const old = !!have && await areOld(w.path, index, dealtHere ? null : was.made, now);
   if (!takeLands({ have: !!have, dealtHere, same, old })) return null;
-  // (lands somebody dealt themselves can't be fetched again: the last ones replaced are kept)
-  if (have && dealtHere) { rmSync(REPLACED, { recursive: true, force: true }); cpSync(join(w.path, LANDS), REPLACED, { recursive: true }); }
+  let kept = null;
+  try { if (have) kept = keepCopy(w.path, dealtHere); } catch { return 'Ready, but the random lands here are old and could not be replaced (is the disk full, or a file open?), so they are used as they are.'; }
   const { code } = await runScript(w, 'lands', ['scripts/deal-lands.mjs', '--fetch']);
-  if (code !== 0) return have ? 'Ready, but the newest random lands could not be fetched, so the ones already here are used.' : 'Ready, but no random lands could be fetched: pick a prepared road, not "A road nobody has walked".';
-  writeFileSync(FETCHED, JSON.stringify({ ...known, [w.path]: hash(index) }));
+  if (code !== 0) {
+    if (!have) return 'Ready, but no random lands could be fetched: pick a prepared road, not "A road nobody has walked".';
+    // (it may have stopped halfway)
+    try { if (hash(index) !== have) cpSync(kept, join(w.path, LANDS), { recursive: true }); } catch { return `Ready, but the random lands could not be fetched, and the ones that were here are in ${kept}: pick a prepared road.`; }
+    return 'Ready, but the newest random lands could not be fetched, so the ones already here are used.';
+  }
+  if (kept && !dealtHere) rmSync(kept, { recursive: true, force: true });
+  writeFileSync(FETCHED, JSON.stringify({ ...known, [w.path]: { hash: hash(index), made: now } }));
   return same ? null : 'Ready. The random lands may come from another version of the game: if one looks wrong, pick a prepared road.';
 }
 

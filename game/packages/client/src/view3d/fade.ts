@@ -79,8 +79,8 @@ const NEAR: readonly [number, number][] = [[0, 4], [-5, 3], [5, 3], [0, 8], [-9,
 const FOE_RAYS = [0.3, 0.8] as const;
 /** At most this many enemies are shown through what hides them; the caller picks which. */
 export const MAX_FOES = 8;
-/** At most this many holes: one per seat, whoever speaks, a group come to a wizard, and the enemies. */
-const MAX_CUTS = 6 + MAX_FOES;
+/** At most this many holes: one per seat, whoever speaks, whoever leads the way, a group come to a wizard, and the enemies. */
+const MAX_CUTS = 7 + MAX_FOES;
 /** u round everybody shown that a frame's rays stay within (NEAR reaches furthest). */
 const AROUND = 10;
 /** A building's volumes past this many don't fade on their own: the circle cuts them instead. */
@@ -92,6 +92,8 @@ export interface Shown { x: number; y: number; z: number; h: number }
 /** Shared by every cut material: each hole's centre (device px), radius (px) and the wizard's depth (0..1); the ghost knob. */
 const CUT = {
   cutN: { value: 0 },
+  /** how many of them, the first ones, aren't an enemy's: the only ones a tall building opens for */
+  cutW: { value: 0 },
   cutP: { value: Array.from({ length: MAX_CUTS }, () => new THREE.Vector4()) },
   cutGhost: { value: 0 },
 };
@@ -99,7 +101,7 @@ const CUT = {
 const STUB_LOW = { value: 0 };
 
 const CUT_DECL = `
-uniform int cutN; uniform vec4 cutP[${MAX_CUTS}]; uniform float cutK;
+uniform int cutN; uniform int cutW; uniform int cutFoes; uniform vec4 cutP[${MAX_CUTS}]; uniform float cutK;
 const float BAYER[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);`;
 const CUT_FRAG = `
   {
@@ -113,7 +115,7 @@ const CUT_FRAG = `
 const HOLE_FRAG = `
   for (int i = 0; i < ${MAX_CUTS}; i++) {
     if (cutK < 0.02) break;
-    if (i >= cutN) break;
+    if (i >= (cutFoes == 1 ? cutN : cutW)) break;
     vec4 c = cutP[i];
     if (gl_FragCoord.z >= c.w) continue;            // behind the wizard: whole
     float r = length(gl_FragCoord.xy - c.xy) / max(1.0, c.z * cutK);
@@ -304,8 +306,8 @@ function throughPrism(o: THREE.Vector3, d: THREE.Vector3, far: number, v: Vol): 
   return true;
 }
 
-/** The uniforms of a building's fading volumes, shared by its cut materials and their shadows. */
-interface VolUniforms { cutVol: { value: number[] }; cutGate: { value: number[] } }
+/** The uniforms of a building's fading volumes, shared by its cut materials and their shadows; cutFoes: 1 where an enemy's circle cuts too. */
+interface VolUniforms { cutVol: { value: number[] }; cutGate: { value: number[] }; cutFoes: { value: 0 | 1 } }
 
 const volVertex = (sh: { vertexShader: string }) => {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fadeVol; varying float vFadeVol;')
@@ -314,7 +316,9 @@ const volVertex = (sh: { vertexShader: string }) => {
 
 const none = () => ({ value: new Array<number>(MAX_VOLS).fill(0) });
 /** What a mesh of no volume is cut with. */
-const NO_VOLS: VolUniforms = { cutVol: none(), cutGate: none() };
+const NO_VOLS: VolUniforms = { cutVol: none(), cutGate: none(), cutFoes: { value: 1 } };
+/** The same on a building that has volumes elsewhere. */
+const WHOLE: VolUniforms = { ...NO_VOLS, cutFoes: { value: 0 } };
 
 /**
  * A copy of a piece's material that the circle (`k`) cuts and its building's volumes (`vol`) fade. A mesh of no volume
@@ -541,6 +545,7 @@ export class Fader {
         }
         this.hole(cam, t, size);
       }
+      CUT.cutW.value = CUT.cutN.value;
       for (const t of foes.slice(0, MAX_FOES)) {
         for (const up of FOE_RAYS) {
           this.to.set(t.x, t.y + up * t.h, t.z);
@@ -634,7 +639,7 @@ export class Fader {
     const mats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>(), k = { value: 0 };
     const vs = this.vols.get(o.obj)?.vols ?? null;
     const vol = vs ? { value: new Array<number>(MAX_VOLS).fill(0) } : null, gate = { value: new Array<number>(MAX_VOLS).fill(0) };
-    const volU = vol ? { cutVol: vol, cutGate: gate } : null;
+    const volU: VolUniforms | null = vol ? { cutVol: vol, cutGate: gate, cutFoes: WHOLE.cutFoes } : null, flat = vol ? WHOLE : NO_VOLS;
     const depth = new Map<THREE.Mesh, THREE.Material | undefined>();
     const marks: THREE.Mesh[] = [];
     o.obj.traverse((x) => {
@@ -642,9 +647,9 @@ export class Fader {
       if (!m.isMesh) return;
       const byVol = !!vol && !!m.geometry.getAttribute('fadeVol');   // a low building (hole) has no volumes, whatever its meshes carry
       mats.set(m, m.material);
-      const mark = depthMesh(m, m.geometry, k, byVol ? volU! : NO_VOLS);
+      const mark = depthMesh(m, m.geometry, k, byVol ? volU! : flat);
       if (mark) { mark.userData.of = m; marks.push(mark); }
-      const cut = (t: THREE.Material) => (cutsByDepth(t) ? keptOnly(t) : cutMaterial(t, k, byVol ? volU! : NO_VOLS));
+      const cut = (t: THREE.Material) => (cutsByDepth(t) ? keptOnly(t) : cutMaterial(t, k, byVol ? volU! : flat));
       m.material = Array.isArray(m.material) ? m.material.map(cut) : cut(m.material);
       if (byVol && m.castShadow) { depth.set(m, m.customDepthMaterial); m.customDepthMaterial = cutShadow(volU!); }
     });

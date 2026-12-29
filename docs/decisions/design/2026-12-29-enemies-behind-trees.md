@@ -5,7 +5,7 @@ topic: Visuals and deaths
 ---
 # Enemies who are after you show through trees
 
-**Decision.** The see-through circle that keeps your wizard in sight behind a tree now opens for enemies too: for the eight nearest the middle of the view who are after somebody or on their way. It opens through trees, rocks, cliffs and small props. A tall building stays whole for them, so a goblin behind a house is still behind a house. Enemies who lie in wait or haven't noticed anybody stay hidden.
+**Decision.** The see-through circle that keeps your wizard in sight behind a tree now opens for enemies too: for the eight nearest the middle of the view who are after somebody or on their way. It opens through trees, rocks, cliffs, small props and buildings no taller than 5 u. A tall building stays whole for them, so a goblin behind a house is still behind a house. Enemies who lie in wait or haven't noticed anybody stay hidden.
 
 **Why.** After the second co-op evening on the wide lands: "cant see enemies behind trees" (F9 report, 2026-12-29). Those lands have woods where fights happen, and being hit by somebody you can't see isn't a challenge you can answer.
 

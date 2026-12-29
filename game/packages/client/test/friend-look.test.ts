@@ -33,4 +33,11 @@ describe('the view while you are out', () => {
     w.bodies.downed[1] = 0; w.bodies.downed[0] = 0;
     expect(look.frame(w, mine, 0.1)).toBe(-1);
   });
+  it('passes over a friend whose player left while another stands', () => {
+    const w = party(true);
+    sinkOf(w)!.idle[2] = 1e6;
+    expect(after(new FriendLook(), w, 2)).toBe(1);
+    w.bodies.downed[1] = 1;
+    expect(after(new FriendLook(), w, 2)).toBe(2);
+  });
 });

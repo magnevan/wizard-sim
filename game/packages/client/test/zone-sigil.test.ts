@@ -26,6 +26,7 @@ test('the stones come up one after another over the fuse, are thrown, and are go
   const counts: number[] = [];
   let snap = snapshot(w);
   for (let k = 0; fused() && k < 120; k++) { counts.push(stones()); if (k === 15) snap = snapshot(w); tick(); }
+  const went = w.clock[0];
   expect(counts.length).toBeGreaterThanOrEqual(T(SHAPES.delayedBlast) - 1);
   expect([...counts].sort((a, b) => a - b)).toEqual(counts);
   expect(new Set(counts).size).toBeGreaterThan(5);
@@ -37,5 +38,10 @@ test('the stones come up one after another over the fuse, are thrown, and are go
   expect(fx.stonesUp).toBe(false);
   restore(w, snap); fx.rewind(w.clock[0]); fx.afterStep(w);
   expect(stones()).toBe(counts[15]);
+  // replayed through the blast: thrown again, once; forgotten on a new match
+  while (w.clock[0] < went + 3) tick();
+  expect(stones()).toBe(all);
+  fx.reset();
+  expect(stones()).toBe(0);
   fx.dispose();
 });

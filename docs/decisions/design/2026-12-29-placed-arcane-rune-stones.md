@@ -5,7 +5,7 @@ topic: Visuals and deaths
 ---
 # Placed Arcane is a ring of low rune stones
 
-**Decision.** While a placed Arcane blast waits to go off, small violet stones come up out of the floor round its edge, one after another, clockwise from the top of the screen. Each lights a rune in its top. The ring closing is the countdown, and at the last moment all of them lean in and brighten. The blast throws them outward and they are gone. A thin, faint line shows the whole edge from the start.
+**Decision.** While a placed Arcane blast waits to go off, small violet stones come up out of the floor round its edge, one after another, clockwise from the top of the screen. Each lights a rune in its top. The ring closing is the countdown, and at the last moment all of them brighten and tip slightly outward. The blast throws them outward and they are gone. A thin, faint line shows the whole edge from the start.
 - **The floor inside stays clear**, so whoever stands there stays easy to see.
 - **It is quiet.** The stones stay below a goblin's knee, nothing glows across the floor, and the blast itself is as before.
 - An Arcane geyser has the same ring round Earth's bulge. An Arcane earthquake keeps its magenta crest.

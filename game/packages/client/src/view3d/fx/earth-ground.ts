@@ -549,8 +549,8 @@ export class EarthGround {
       const sd = r.seed + i * 17, ang = h01(sd, 44) * 6.28, rr = r.r * 0.45 * Math.sqrt(h01(sd, 45)), sp = 0.8 + 2.2 * h01(sd, 46);
       this.chip(k, r.x + Math.cos(ang) * rr, this.heightAt(r.x + Math.cos(ang) * rr, r.z + Math.sin(ang) * rr) + 0.2, r.z + Math.sin(ang) * rr, Math.cos(ang) * sp, (8 + 5 * h01(sd, 47)) * (0.92 + 0.08 * r.n), Math.sin(ang) * sp, 0.08 + 0.1 * h01(sd, 48) + 0.02 * r.n, since - 0.05 * h01(sd, 49), sd);
     }
-    // its cracks on the bulging tiles (tileMaterial), spreading as the fuse runs; an Arcane geyser's sigil charging on
-    // them too, on the same fuse (zone-sigil.ts draws it on the floor round the rim)
+    // its cracks on the bulging tiles (tileMaterial), spreading as the fuse runs; the line round an
+    // Arcane geyser lies on them too, on the same fuse (zone-sigil.ts draws it on the floor, and the stones)
     if (since < 0 && k.glyph < this.glyphs.length) {
       if (r.extra === EL.arcane) this.sigils[k.glyph].set(r.x, r.z, r.r, f);
       this.glyphs[k.glyph++].set(r.x, r.z, r.r, r.r * (0.15 + 0.85 * f));

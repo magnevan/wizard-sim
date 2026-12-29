@@ -10,7 +10,7 @@
  * draw the same.
  */
 import * as THREE from 'three';
-import { EL, MAX_ZONES, SHAPES, T, type World } from '@wizard-sim/sim';
+import { EL, MAX_ZONES, SHAPES, T, ZONE, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import { isArcaneBlast } from './from-sim';
@@ -21,6 +21,8 @@ import { TickList } from './tick-list';
 const MAX = 8;
 /** The stones: u between them round the rim, how few and how many, their height and half-width (u), and how many shapes. */
 const STONE = { gap: 1, least: 6, most: 20, h: 0.17, w: 0.25, shapes: 3 };
+/** How far outside the edge (u) a geyser's stones stand: on it, its rising paving buries them. */
+const CLEAR = 0.2;
 /** The fuse's shares: the last stone starts up at `last`, each takes `rise`; from `ready` on all brighten. */
 const FUSE = { last: 0.68, rise: 0.16, ready: 0.8 };
 /** Thrown off by the blast: for how long (s), how far out and up (u). */
@@ -40,7 +42,7 @@ float sigilCover(vec2 d, float R, float k) {
   float turn = fract(atan(d.x, -d.y) / 6.2831853), up = smoothstep(0.0, 0.05, k / ${(FUSE.last + FUSE.rise * 0.5).toFixed(3)} - turn);
   float line = 1.0 - smoothstep(0.018, 0.05, abs(e + 0.02));
   float ready = smoothstep(${FUSE.ready.toFixed(2)}, 1.0, k);
-  float glow = exp(-pow(e / (e < 0.0 ? 0.34 : 0.12), 2.0));
+  float g = e / (e < 0.0 ? 0.34 : 0.12), glow = exp(-g * g);
   return min(0.8, line * (0.3 + 0.35 * up) + glow * (0.1 * up + 0.2 * ready)) * smoothstep(0.0, 0.08, k);
 }`;
 
@@ -73,6 +75,7 @@ function stoneGeometry(seed: number): THREE.BufferGeometry {
     v.copy(side).multiplyScalar(0.85 + rnd() * 0.3);
     tri(v, a0, a1, b0); tri(v, b0, a1, b1);
     tri(top, [0, 1, 0], b1, a1);
+    tri(v, [0, -0.4, 0], a0, b0);   // seen as it tumbles
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -100,7 +103,7 @@ function runeGeometry(strokes: [number, number, number, number][]): THREE.Buffer
 }
 
 /** A blast that went off, whose stones are being thrown. */
-interface Gone { tick: number; x: number; y: number; r: number }
+interface Gone { tick: number; x: number; y: number; r: number; clear: number }
 
 export class ZoneSigils {
   readonly group = new THREE.Group();
@@ -135,7 +138,7 @@ export class ZoneSigils {
   afterStep(w: World): void {
     const tick = w.clock[0];
     for (const g of this.watch.afterStep(w)) {
-      if ((g.blast || g.extra === EL.arcane) && !this.gone.some((o) => o.tick === tick && o.x === g.x && o.y === g.y)) this.gone.push({ tick, x: g.x, y: g.y, r: g.r });
+      if ((g.blast || g.extra === EL.arcane) && !this.gone.some((o) => o.tick === tick && o.x === g.x && o.y === g.y)) this.gone.push({ tick, x: g.x, y: g.y, r: g.r, clear: g.blast ? 0 : CLEAR });
     }
     this.gone.prune(tick);
   }
@@ -147,7 +150,7 @@ export class ZoneSigils {
   reset(): void { this.watch.reset(); this.gone.reset(); }
 
   /** Lay the stones of one ring: `k` the share of the fuse gone, or, once it went off, `a` s ago, thrown. */
-  private lay(x: number, y: number, R: number, k: number, a: number, heightAt: HeightAt): void {
+  private lay(x: number, y: number, R: number, clear: number, k: number, a: number, heightAt: HeightAt): void {
     const N = Math.max(STONE.least, Math.min(STONE.most, Math.round((Math.PI * 2 * R) / STONE.gap)));
     const ready = Math.min(1, Math.max(0, (k - FUSE.ready) / (1 - FUSE.ready))), fly = Math.min(1, a / THROW.s), out = 1 - (1 - fly) ** 2;
     for (let i = 0; i < N; i++) {
@@ -157,9 +160,9 @@ export class ZoneSigils {
       if (u <= 0) continue;
       // up a little past its height, then settling
       const up = 1 - (1 - u) ** 3 + 0.35 * Math.sin(u * Math.PI) * u, turn = (i / N) * Math.PI * 2, size = (0.78 + 0.4 * ((i * 7) % 5) / 4) * (1 - fly * fly);
-      const dx = Math.sin(turn), dz = -Math.cos(turn), d = R - 0.04 + out * THROW.out, px = x + dx * d, pz = y + dz * d;
+      const dx = Math.sin(turn), dz = -Math.cos(turn), d = R + clear - 0.04 + out * THROW.out, px = x + dx * d, pz = y + dz * d;
       this.p.set(px, heightAt(px, pz) - STONE.h * (1 - up) + Math.sin(fly * Math.PI) * THROW.up * (0.6 + 0.1 * ((i * 3) % 5)), pz);
-      // leaning in over the edge as it is about to go off, tumbling outward when thrown
+      // its top tipping outward as the blast is about to go; kicked out from below when thrown, so it rolls back as it flies
       this.q.setFromAxisAngle(this.ax.set(0, 1, 0), (((i * 13) % 7) - 3) * 0.09);
       this.q2.setFromAxisAngle(this.ax.set(dz, 0, -dx), 0.16 * ready * (fly > 0 ? 0 : 1) - fly * (2 + (i % 3)));
       this.m.compose(this.p, this.q.premultiply(this.q2), this.s.set(STONE.w * size, STONE.h * size, STONE.w * size));
@@ -183,11 +186,11 @@ export class ZoneSigils {
       const x = z.x[k], y = z.y[k], r = z.r[k], charge = 1 - z.timer[k] / fuse;
       this.B[n].set(x, y, r, charge);
       x0 = Math.min(x0, x - r - 0.5); x1 = Math.max(x1, x + r + 0.5); z0 = Math.min(z0, y - r - 0.5); z1 = Math.max(z1, y + r + 0.5);
-      this.lay(x, y, r, charge, 0, heightAt);
+      this.lay(x, y, r, z.type[k] === ZONE.geyser ? CLEAR : 0, charge, 0, heightAt);
       if (lights) lights.add(x, heightAt(x, y) + 0.5, y, 0xe070ff, 0.5 * charge, r + 1);
       n++;
     }
-    for (const g of this.gone.items) { const a = t - g.tick / 60; if (a >= 0 && a < THROW.s) this.lay(g.x, g.y, g.r, 1, Math.max(1e-3, a), heightAt); }
+    for (const g of this.gone.items) { const a = t - g.tick / 60; if (a >= 0 && a < THROW.s) this.lay(g.x, g.y, g.r, g.clear, 1, Math.max(1e-3, a), heightAt); }
     for (const m of [...this.stones, ...this.runes]) if (m.count) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     this.U.uN.value = n;
     this.group.visible = n > 0;

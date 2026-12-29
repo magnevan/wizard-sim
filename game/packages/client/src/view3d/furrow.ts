@@ -8,12 +8,16 @@ import { tag } from '../census';
 import type { Camera3D } from './camera3d';
 import { FernsView, smooth } from './furrow-ferns';
 import { OldFurrow } from './old-furrow';
+import { modelLoader } from '../world/gltf';
+import bellUrl from '../../../../content/assets/furrow/bell.glb?url';
 import { hash } from './fx/math';
 import { OxModel } from './ox-model';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** u over the ground that the bell hangs on a wizard's back and on its hook, u behind a wizard's middle and to their left, and its size there. */
 const BELT = 1.0, HOOK = 2.5, BEHIND = 0.45, ASIDE = 0.5, CARRIED = 0.7;
+/** The bell's model is 0.6 u high at its own size; this many times that. */
+const BELL = 1.9;
 /** How thick he is to a line of sight, and how high over the ground a wizard is looked for, u. */
 const THICK = 2.1, CHEST = 1.4, HIS_BACK = 3.9;
 /** s a broken fence takes to fall. */
@@ -38,12 +42,8 @@ export class FurrowView {
   constructor(private readonly parent: THREE.Object3D) {
     this.group.name = 'furrow';
     tag(this.ox.group, 'bodies'); tag(this.ferns.group, 'foliage');
-    const brass = new THREE.MeshStandardMaterial({ color: 0xe0a83a, roughness: 0.35, metalness: 0.55, emissive: 0x6b3f08, emissiveIntensity: 0.5, side: THREE.DoubleSide });
-    // (a cow bell writ large; its top is at 0)
-    const cup = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.2, -0.02], [0.3, -0.14], [0.35, -0.5], [0.43, -0.78], [0.54, -0.9]].map(([x, y]) => new THREE.Vector2(x, y)), 20), brass);
-    const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), this.wood); tongue.position.y = -0.92;
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.04, 6, 14), brass); ring.position.y = 0.1;
-    this.bell.add(cup, tongue, ring);
+    // (its own top is hung at 0; its clapper is a node of its own)
+    void modelLoader().loadAsync(bellUrl).then(({ scene }) => { scene.traverse((o) => { o.castShadow = o.receiveShadow = true; o.raycast = () => {}; }); scene.scale.setScalar(BELL); scene.position.y = -0.6 * BELL + 0.16; this.bell.add(scene); }).catch((e) => console.error('the bell', e));
     const beam = (l: number, r: number, x: number, y: number, lies = false): void => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, l, 8), this.wood); m.position.set(x, y, 0); if (lies) m.rotation.z = Math.PI / 2; this.hook.add(m); };
     beam(3.4, 0.17, 1.3, 1.7); beam(1.7, 0.12, 0.6, 3.1, true); beam(0.5, 0.05, 0, 2.85);
     for (const o of [this.bell, this.hook]) o.traverse((m) => { m.castShadow = m.receiveShadow = true; m.raycast = () => {}; });

@@ -197,7 +197,7 @@ export function furrowLay({ put, mark, beside, marks, things, fence, bare, trodd
     springwell(s) {
       // the vein's own well, its ring empty: whoever keeps it folds its arms, and what has got up in the fields runs to pull them open
       mark('springwell', s.x, s.y);
-      if (!laid(put, 'dress.well-head', beside(s, 0, 12), 1.8, { keep: -9, turn: 'S', name: 'the well with an empty ring' })) throw new Error('no room for the well');
+      if (!laid(put, 'dress.vein-well', beside(s, 0, 12), 1.8, { keep: -9, turn: 'S', name: 'the well with an empty ring' })) throw new Error('no room for the well');
       marks(s, 'springwell', [[-4, 14.4], [4, 14.4], [-3, 8.6], [3, 8.6]]); marks(s, 'eivind', [[0, 8.8]]); marks(s, 'springwell-at', [[0, 12]], 0); marks(s, 'springwell-from', [[-32, 2], [32, 2]], 0);
       for (const [d, o] of [[-9.4, 13], [9.6, 12]]) put('dress.standing-stone', ...beside(s, d, o), 0.9, { keep: -9 });
       bare(s, 9, [-2, 11], [2, 11]);

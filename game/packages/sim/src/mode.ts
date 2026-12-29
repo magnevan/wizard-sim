@@ -121,6 +121,8 @@ export interface Mode {
    * what it was for (straw felled, the brass cracked) and the mode shows it. 'nudge': no damage, a small push. Undefined: the blow lands as usual.
    */
   struck?(w: World, src: number, t: number, o: Blow): 'skip' | 'took' | 'nudge' | undefined;
+  /** Water or Fire (EL) has gone over the ground in a spray, a ring or a burst, wherever `reaches` says. */
+  swept?(w: World, el: number, reaches: (x: number, y: number) => boolean): void;
   /** u past its reach that a blow still meets body t (the drum's straw). */
   slack?(w: World, t: number, o: Blow): number;
   /** Does something body t holds up stop what reaches it going (dirX, dirY)? */

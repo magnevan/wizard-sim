@@ -18,6 +18,7 @@ import { newCarter } from './carter-state';
 import { tickCarter } from './carter';
 import { newWolves, tickWolves, wolfRules } from './wolves';
 import { newRoadDeer, settleDeer, tickRoadDeer } from './road-deer';
+import { newWatch, tickWatch } from './watch-fires';
 import { tickWalk, walkShadowless, walking } from './stag-walk';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
@@ -83,10 +84,10 @@ export function withLamps(m: Mode): Mode {
   };
   return withCarry(withStag({
     ...m,
-    state: (w, opts) => { m.state?.(w, opts); if (here(w)) { w.deer = newRoadDeer(); settleDeer(w); w.wolves = newWolves(); w.carter = newCarter(); } const f = here(w) && markerOf(w.def, 'fire'); if (f) moveThing(w, layThing(w, THING.antlers, f.x, f.y), f.x, f.y, true); },
-    director: (w) => { m.director(w); if (inLamps(w)) { tickAntlers(w); tickRoadDeer(w); tickWolves(w); tickCarter(w); if (taleEnded(w)) tickWalk(w); } },
+    state: (w, opts) => { m.state?.(w, opts); if (here(w)) { w.deer = newRoadDeer(); settleDeer(w); w.wolves = newWolves(); w.watch = newWatch(w); w.carter = newCarter(); } const f = here(w) && markerOf(w.def, 'fire'); if (f) moveThing(w, layThing(w, THING.antlers, f.x, f.y), f.x, f.y, true); },
+    director: (w) => { m.director(w); if (inLamps(w)) { tickAntlers(w); tickRoadDeer(w); tickWolves(w); tickWatch(w); tickCarter(w); if (taleEnded(w)) tickWalk(w); } },
     enemies: wolfRules(m),
-    pools: (w) => [...(m.pools?.(w) ?? []), ...(w.deer ? [w.deer] : []), ...(w.wolves ? [w.wolves] : []), ...(w.carter ? [w.carter] : [])],
+    pools: (w) => [...(m.pools?.(w) ?? []), ...(w.deer ? [w.deer] : []), ...(w.wolves ? [w.wolves] : []), ...(w.watch ? [w.watch] : []), ...(w.carter ? [w.carter] : [])],
   }, { has: here, near: (w) => byStones(w), out: isDark, begins: (w) => !taleEnded(w) && broughtBack(w) }), (w, inputs) => atFire(w) | giveAntlers(w, inputs), here);
 }
 

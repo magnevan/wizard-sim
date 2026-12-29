@@ -140,7 +140,7 @@ const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
 };
 
 /** Bodies whose steps are heard, and who fall with a brute's weight. */
-const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight, ARCH.carrier, ARCH.chief, ARCH.greatBoar]);
+const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight, ARCH.warlord, ARCH.carrier, ARCH.chief, ARCH.greatBoar]);
 const big = (w: World, i: number): boolean => i >= MAX_SEATS && HEAVY.has(w.bodies.arch[i]);
 
 /** The weapons that are swords, by the look their blows carry: the plain blade and the flame sword. */

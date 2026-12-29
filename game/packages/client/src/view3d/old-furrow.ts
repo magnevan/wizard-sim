@@ -19,6 +19,8 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 const ANKLE = 0.4, KNEE = 1.05, FULL = 3.8, FARM = 5.4, BOWED = 0.55;
 /** By how much of the way from the bell to the farm: the first green, to the knee, tall from, and full. */
 const GROWS = { first: 0.05, knee: 0.3, on: 0.38, full: 0.72 } as const;
+/** How much has grown over the furrow by the start: he came by there long ago too, so it is tall there and gets shorter to where it meets the rest. */
+const START = 0.78;
 /** u between two places along it, ferns at each, and half its width (four metres in all). */
 const STEP = 1.5, EACH = 6, HALF = 3.4;
 /** u from the picture's middle that they are drawn, and at the most how many. */
@@ -57,7 +59,7 @@ export class OldFurrow {
     const main = finely(line(w, 'furrow')), spur = finely(line(w, 'furrow-spur')), joins = spur.length ? main.reduce((b, p, n) => (Math.hypot(p[0] - spur[0][0], p[1] - spur[0][1]) < Math.hypot(main[b][0] - spur[0][0], main[b][1] - spur[0][1]) ? n : b), 0) : 0;
     const fights = stopsNow(w).filter((s) => s.id !== 'farm' && !s.id.startsWith('calm')).map((s): Pt => [s.x, s.y]), ways = [...main, ...spur], last = Math.max(1, main.length - 1);
     this.lay(main, (n) => 1 - n / last, ways, fights, ground, 0);
-    if (spur.length > 1) this.lay(spur, () => 1 - joins / last, ways, fights, ground, 5000);
+    if (spur.length > 1) this.lay(spur, (n) => { const from = 1 - joins / last; return from + Math.max(0, START - from) * (n / (spur.length - 1)); }, ways, fights, ground, 5000);
   }
 
   /** `back`: how much has grown over point n (oldFern). */

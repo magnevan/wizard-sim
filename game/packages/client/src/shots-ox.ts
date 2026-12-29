@@ -61,9 +61,9 @@ export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMome
   else if (what === 'camp') place('fire', 11, 0.6);
   else if (what === 'loading') place('loading', 8, 0.6);
   else if (what === 'runner') { const m = bell(); go(240, m.x, m.y + 32); const n = bell(); go(12, n.x - 3, n.y + 6.5); }
-  else if (what === 'road') { const n = nearest(at('roadhome')) + 3; leads(n); const p = at(`furrow-${n - 1}`); go(110, p.x, p.y); }
+  else if (what === 'road') { const n = nearest(at('roadhome')) + 2; leads(n); const p = at(`furrow-${n - 1}`); go(110, p.x, p.y); }
   else {
-    leads(4); const p = at(`furrow-1`), h = at('hook-0'); go(200, p.x, p.y); go(200, h.x, h.y + 2.6);
+    leads(1); const p = at('furrow-0'), f = at('farm'), h = at('hook-0'); go(360, p.x, p.y); go(300, f.x, f.y); go(260, h.x, h.y + 2.6);
     if (what === 'after') { step(world, [quantize({ ...NO_INPUT, buttons: BTN.use }), ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]); go(1200, h.x - 1, h.y + 4); }
     if (what === 'asleep') { step(world, [quantize({ ...NO_INPUT, buttons: BTN.use }), ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]); place('sleeper-0', 2.5, 3); }
   }

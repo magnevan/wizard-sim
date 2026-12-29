@@ -46,8 +46,10 @@ describe('the gang', () => {
     const w = land(), m = mid(w, 'calm-gate'); expect(opensNow(w)).toBe(k('calm-gate'));
     hold(w, { x: m.x - 42, y: m.y }, 3); expect(toldOf(w)).toEqual([]); expect(opensNow(w)).toBe(k('calm-gate'));
     gate(w); expect(opensNow(w)).toBe(-1);
+    const { def } = w, id = 'landb1000010' as Room, by = markerOf(def, 'morten')!; registerRoom(id, { ...def, id, markers: [...def.markers!, { id: 'silver', x: by.x - 40, y: by.y }, { id: 'silver-0', x: by.x - 40, y: by.y - 3 }, { id: 'silver-door', x: by.x - 40, y: by.y - 6 }] });
+    const u = room(1, undefined, 3, id); hold(u, { x: by.x - 60, y: by.y }, 3); expect(u.bodies.kind.some((q, i) => i >= MAX_SEATS && q === KIND.ally)).toBe(true); expect(toldOf(u)).toEqual([]);
     // (and again once one of the three is beaten, as he has something to own up to)
-    win(w, 'village'); hold(w, { x: m.x, y: m.y - 42 }, 1); expect(opensNow(w)).toBe(k('calm-gate')); gate(w); expect(opensNow(w)).toBe(-1);
+    win(w, 'village'); hold(w, { x: m.x, y: m.y - 42 }, 1); expect(opensNow(w)).toBe(k('calm-gate')); gate(w, 30); expect(opensNow(w)).toBe(-1);
     win(w, 'camp'); expect(opensNow(w)).toBe(-1);
   });
   it('has Morten take two coins at his gate, if you have them, with two goblins who do nothing', () => {

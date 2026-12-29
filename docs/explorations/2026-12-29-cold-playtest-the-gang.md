@@ -12,7 +12,7 @@
 
 1. **The map sent the player away from the story.** People who had not spoken yet already counted as having told of a place. Fixed, and the map now [lights up whoever begins a story](../decisions/design/2026-12-29-the-map-lights-up-who-begins-a-story.md).
 2. **Morten said nothing after Pots was beaten**, with the player waiting eight seconds beside him: "the biggest let-down in the story". A post of his own gate stood between them, and he only spoke with a clear way to the wizard. Fixed: within 6 u people speak anyway. It hid the way to the barn as well.
-3. **The villagers stayed silent while goblins were left**, so the player thought it was broken. Fixed: they whisper that there are more.
+3. **The villagers stayed silent while goblins were left**, so the player thought it was broken. Fixed: with no goblin near them, they whisper that it isn't over.
 4. **Losing the carried villager looks like saving them.** [#1161](https://github.com/magnevan/wizard-sim/issues/1161)
 5. **A fight you back away from starts over with the dead in it.** [#1162](https://github.com/magnevan/wizard-sim/issues/1162)
 6. **The night raid.** Both players. [#1165](https://github.com/magnevan/wizard-sim/issues/1165)

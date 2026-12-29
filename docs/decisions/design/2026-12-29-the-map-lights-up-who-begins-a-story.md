@@ -5,7 +5,7 @@ topic: World, map and story
 ---
 # The map lights up whoever begins a land's story
 
-**Decision.** On a land with a story of its own, the map (M) shows the one who begins it, lit up like a place somebody has told you of: Morten's gate, or Hanna's cart. The mark goes once they have spoken. Morten's comes back when one of the three leaders is beaten, because he then has something to own up to.
+**Decision.** On a land with a story of its own, the map (M) shows the one who begins it, lit up like a place somebody has told you of: Morten's gate, or Hanna's cart. The mark goes once they have said all they had to. Morten's comes back when one of the three leaders is beaten, because he then has something to own up to.
 
 **Why.** A fresh player of [the gang](2026-12-29-the-gang.md) took the other road at the first fork, met nobody and fought four camps with no reason to ([playtest](../../explorations/2026-12-29-cold-playtest-the-gang.md)). They had opened the map first and went where it glowed. With the gate lit up, the next player followed the story to its boss.
 

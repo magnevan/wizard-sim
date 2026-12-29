@@ -10,7 +10,7 @@
  */
 import { perkOf } from './art/perks';
 import {
-  ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, OWNS, WEARS, WEAR_SLOTS, N_PU, PU, wears, type Cheat, type World, TIRED,
+  ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, OWNS, WEARS, seatHas, WEAR_SLOTS, N_PU, PU, wears, type Cheat, type World, TIRED,
 } from '@wizard-sim/sim';
 import { EL as RAMP } from './art/px';
 import type { ViewCamera } from './game-view';
@@ -269,14 +269,14 @@ export class ToolsPanel extends DebugPanel {
     WEARS.forEach((item, k) => {
       const line = h('div', 'tune-line'), name = h('span', '', item.name);
       name.style.flex = '1'; name.title = item.says[0];
-      const buttons = ([['Off', OWNS.none, 'Take it away'], ['Ordinary', OWNS.plain, item.says[0]], ['Perfect', OWNS.perfect, item.says[1]]] as const).map(([label, level, tip]) => {
+      const buttons = ([['Off', OWNS.none, 'Only what they really own'], ['Ordinary', OWNS.plain, item.says[0]], ['Perfect', OWNS.perfect, item.says[1]]] as const).map(([label, level, tip]) => {
         const b = h('button', '', label); b.title = tip; b.dataset.cheat = `item-${item.id}-${level}`;
         b.addEventListener('click', () => { this.cheat({ do: 'wear', who: this.who, arg: k * 4 + level }); this.sync(); });
         return { b, level };
       });
       line.append(name, ...buttons.map((x) => x.b)); body.appendChild(line);
       this.syncs.push(() => {
-        const w = this.world, on = this.seats(), has = (s: number): number => (w.items ? w.items.own[s * WEARS.length + k] & 3 : 0);
+        const w = this.world, on = this.seats(), has = (s: number): number => seatHas(w, s, k);
         for (const { b, level } of buttons) { b.disabled = !w.items; b.classList.toggle('on', on.length > 0 && on.every((s) => has(s) === level)); }
         name.style.color = on.some((s) => wears(w, s, item.id)) ? '#ffd860' : '';
       });

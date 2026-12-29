@@ -28,9 +28,9 @@ const LEFT = { x: 0, y: 74, w: 310, h: 165 }, MAIN = { x: 270, y: 51, w: 580, h:
 const BANNER = { x: 370, y: 0 };
 /** The wards' row, over the health panel and under the line a prompt ends on (hud-core.ts promptAt). why: code/2026-12-24-a-held-press-is-a-walk */
 const WARDS = { x: LEFT.x + 22, y: LEFT.y - 20 };
-/** The Bindings' rings, in the right panel. */
 /** The two sockets of what you wear, on the right panel's top edge. */
 const WORN = { x: RIGHT.x + (RIGHT.w - 2 * SOCKET - SOCKET_GAP) / 2, y: RIGHT.y - 26 };
+/** The Bindings' rings, in the right panel. */
 const RINGS = { x: RIGHT.x, y: RIGHT.y + 46, w: RIGHT.w, h: 70 };
 /** The guard's chip: its place alone, and beside the wards, which then have only the room before it. */
 const GUARD = { x: LEFT.x + 26, y: LEFT.y - 22, beside: { x: LEFT.x + 136, y: LEFT.y - 10 } };

@@ -50,7 +50,7 @@ const CSS = `
 .cp .shelf { display: flex; gap: 2px; margin-top: 8px; } .cp .shelf .wi { flex: 0 1 58px; min-width: 0; aspect-ratio: 58 / 55; cursor: pointer; --star: 15px; } .cp .shelf .wi:hover { filter: brightness(1.2); } .cp .shelf .wi.all { cursor: default; }
 .cp .shelf .hats { position: absolute; right: -3px; top: -7px; } .cp .shelf .hats svg { width: 22px; height: 22px; } .cp .shelf .hats svg + svg { margin-left: -10px; }
 .cp .tell { font-size: 17px; line-height: 1.3; margin-top: 5px; min-height: 44px; color: #e9d9bd; } .cp .tell i { font-style: normal; color: #ffe2a0; }
-.cp .who img { position: static; height: 26px; width: 26px; object-fit: contain; vertical-align: -7px; margin-left: 5px; }
+.cp .who img { position: static; display: inline-block; height: 26px; width: 26px; object-fit: contain; vertical-align: -7px; margin-left: 5px; }
 .cp-set { padding: 0 14px 2px; border-width: 24px 40px; border-image-width: 24px 40px; }
 .cp-set .it { cursor: pointer; } .cp-set .it.out { cursor: default; } .cp-set .it:hover:not(.out) .pic { background-image: url(${hudUrl('cap-lit')}); }
 `;

@@ -595,7 +595,7 @@ export function tickCrowds(w: World, road: Road): void {
     each(w, g, (_, i) => { bad ||= danger(w, i, road); });
     if (bad) {
       const s = f[at(g, S.line)] && f[at(g, S.lineT)] >= T(B.hands) ? script(w, g)[f[at(g, S.said)]] : undefined;
-      if (s?.gives || s?.takes) f[at(g, S.said)]++; // (what was handed over isn't given again)
+      if (s?.gives || s?.takes || s?.item) f[at(g, S.said)]++; // (what was handed over isn't given again)
       f[at(g, S.line)] = f[at(g, S.lineT)] = 0; f[at(g, S.quiet)] = 1;
       each(w, g, (n) => { f[of(g, n, Q.says)] = 0; does(w, g, n, works(w, g, n) ? D.cowers : D.looks); });
       continue;

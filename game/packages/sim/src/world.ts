@@ -854,7 +854,7 @@ export function unlock(w: World, id: number, max: number): void {
   for (let k = id - 1; k < c.length; k += N_EL) c[k] = Math.max(0, had + c[k] - pools[id - 1]);
 }
 
-/** What the Tools panel has changed and keeps changed (cheats.ts): per seat CHEAT bits and the items worn (worn.ts), and per element how many runes it added to (or took from) what the game gives. */
+/** What the Tools panel has changed and keeps changed (cheats.ts): per seat CHEAT bits, and per element how many runes it added to (or took from) what the game gives. */
 export interface Cheats { flags: Uint8Array; runes: Int8Array }
 export const CHEAT = { infinite: 1, god: 2 } as const;
 /** Cheats as plain data: what crosses to the next room. A save never holds them. */

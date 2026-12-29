@@ -4,12 +4,12 @@
  * little longer than the moment, so that there is time to read it. DOM in the painted HUD's frame, laid out for a view of 1920 x 1080.
  * why: design/2026-12-29-items-from-stories
  */
-import { GOT, OWNS, PRIZE, WEAR, WEARS, WEAR_SLOTS, moment, wearNo, wears, wornIn, type World } from '@wizard-sim/sim';
+import { GOT, OWNS, PRIZE, WEAR, WEARS, WEAR_SLOTS, moment, seatHas, wearNo, wears, wornIn, type World } from '@wizard-sim/sim';
 import { el as mk, ensureHudStyle, hudUrl } from './hud-style';
 import { ensureItemStyle, itemImg, saysOf } from './items-look';
 
-/** s into the moment that it shows; s it stays after it, and with no moment at all; and u over their feet that the thing hangs. */
-const COMES = 0.7, STAYS = 3.5, ALONE = 7, OVER = 3.5;
+/** Ticks into a new land that it is there to be seen; s into the moment that it shows; s it stays after it, and with no moment at all; and u over their feet that the thing hangs. */
+const SETTLED = 60, COMES = 0.7, STAYS = 3.5, ALONE = 7, OVER = 3.5;
 
 const CSS = `
 .gift { position: absolute; right: 0; top: 0; width: 690px; transform-origin: 100% 0; pointer-events: none; z-index: 6; text-align: center; border: 34px solid transparent; border-left-width: 56px; border-right-width: 56px; border-image: url(${hudUrl('frame')}) 60 100 fill / 34px 56px; padding: 4px 24px 14px; opacity: 0; transition: opacity .35s; }
@@ -38,6 +38,7 @@ export class GiftCard {
   private land = '';
   /** Which one is shown, and when it goes (s of `now`); -1: none. */
   private until = -1;
+  private carried = false;
   private k = 1;
 
   constructor(host: HTMLElement) {
@@ -52,7 +53,9 @@ export class GiftCard {
   update(w: World, seat: number, now: number, at: (i: number, h: number) => { x: number; y: number }): void {
     const it = w.items, n = it?.got[GOT.count] ?? 0;
     // (a page that comes in later, or back, isn't shown what was given before)
-    if (w.def.id !== this.land) { this.land = w.def.id; this.count = n; this.until = -1; }
+    // (one that came as they left goes on in the next land, once that is there to be seen)
+    if (w.def.id !== this.land) { this.land = w.def.id; this.count = n; this.carried = this.until >= 0; }
+    if (this.carried) { this.until = now + ALONE; if (w.clock[0] > SETTLED) this.carried = false; }
     if (n < this.count) this.until = -1;
     if (n > this.count && it && seat >= 0 && it.prize[seat]) { this.fill(w, seat); this.until = now + ALONE; }
     this.count = n;
@@ -66,7 +69,7 @@ export class GiftCard {
 
   private fill(w: World, seat: number): void {
     const it = w.items!, k = it.got[GOT.item], item = WEARS[k], prize = it.prize[seat], other = prize === PRIZE.other, all = k === wearNo('ladle');
-    const level = prize === PRIZE.perfect || (other && (it.own[seat * WEARS.length + k] & 3) === OWNS.perfect) ? OWNS.perfect : OWNS.plain, shines = prize === PRIZE.perfect;
+    const level = prize === PRIZE.perfect || (other && seatHas(w, seat, k) === OWNS.perfect) ? OWNS.perfect : OWNS.plain, shines = prize === PRIZE.perfect;
     const slot = Array.from({ length: WEAR_SLOTS }, (_, n) => wornIn(w, seat, n)).indexOf(k), from = `From ${item.from}`;
     for (const e of [this.card, this.up]) e.classList.toggle('perfect', shines);
     const small = Array.from({ length: WEAR_SLOTS }, (_, n) => { const q = wornIn(w, seat, n), e = mk('div', `wi${n === slot ? ' lit' : ''}${q < 0 ? ' dn' : ''}`); if (q >= 0) { const l = wears(w, seat, WEARS[q].id); if (l > 1) e.classList.add('pf'); e.append(itemImg(q, l)); } return e; });

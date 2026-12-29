@@ -655,7 +655,7 @@ async function boot(): Promise<void> {
     waitPanel?.frame();
     judge?.frame();
     fightsFrame();
-    if (!headless) items.frame(world, net ? (net.state === 'playing' ? net.seat : -1) : 0, now);
+    if (!headless) items.frame(world, net?.state === 'playing' ? net.seat : net?.waiting ? -1 : 0, net?.state === 'playing', now);
     stats.frame(now);
     tune.frame(now);
     inspect.frame();

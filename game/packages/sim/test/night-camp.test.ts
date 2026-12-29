@@ -6,6 +6,7 @@ import { AIM_UNIT, ARCH, BTN, CAMPING, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, 
 import { aurasOn, putAura } from '../src/auras';
 import { wayTo } from '../src/nav';
 import { BIND, bindingSlots } from '../src/structures';
+import { nightLost } from '../src/night-camp';
 import { TRIP } from '../src/trip';
 import { dealt } from '../src/trip-stops';
 import { foes as everybody, room as roomOf } from './trip-walk';
@@ -351,6 +352,18 @@ describe('the night', () => {
       const falls = (): number => { w.bodies.downed[0] = 1; go(w, 3); w.bodies.downed[0] = 0; w.bodies.hp[0] = 30; go(w, 3); return w.night!.fed[0]; };
       expect([falls() > 0, falls() > 0]).toEqual([level === 2, false]);
     }
+  });
+  it('gives supper back once, wherever it was put on, when the ladle goes or the cook of a lost night is exhausted', () => {
+    const ladle = WEARS.findIndex((x) => x.id === 'ladle');
+    const w = camp(2), food = packHas(w, 'provisions');
+    does(w, 1, CAMP_SAY.cook); w.items!.own[ladle] = 1; // (cooking as their evening when the ladle comes)
+    say(w, 1, CAMP_SAY.cook); expect([cook(w), packHas(w, 'provisions')]).toEqual([-1, food]);
+    say(w, 1, CAMP_SAY.cook); w.items!.own[ladle] = 0; // (in the pot when it goes)
+    say(w, 1, CAMP_SAY.cook); expect([cook(w), packHas(w, 'provisions')]).toEqual([-1, food]);
+    w.items!.own[ladle] = 1; say(w, 1, CAMP_SAY.cook); sleep(w);
+    expect(nightPhase(w)).toBe(NIGHT_PHASE.fight);
+    w.items!.pot[0] = 2; w.tired!.k[1] = 1; const had = packHas(w, 'provisions'); nightLost(w);
+    expect([cook(w), packHas(w, 'provisions') - had]).toEqual([-1, 1]);
   });
   it('ends the last attunement for somebody who does something else with their evening', () => {
     const w = camp(1), had = runeMax(w, 0, EL.fire);

@@ -187,7 +187,7 @@ function choose(w: World, i: number, say: number): void {
   const n = w.night!, act = n.act[i];
   if (say === CAMP_SAY.sleep) { n.ready[i] ^= 1; return; }
   if (tiredState(w, i) === TIRED_STATE.exhausted) return;
-  if (say === CAMP_SAY.cook && ladled(w)) { stir(w, i); n.ready[i] = 0; }
+  if (say === CAMP_SAY.cook && (w.items?.pot[0] === i + 1 || (ladled(w) && act !== CAMP_ACT.cook))) { stir(w, i); n.ready[i] = 0; }
   else if (say === CAMP_SAY.cook) {
     if (act === CAMP_ACT.cook) takeUp(w, i, CAMP_ACT.none);
     else if (cook(w) < 0 && packTake(w, 'provisions')) takeUp(w, i, CAMP_ACT.cook);
@@ -660,7 +660,7 @@ export function nightLost(w: World): boolean {
     // (an attunement comes with the night they sleep through: until then they have what the last one gave, unless they are exhausted, and then only sleep is left to them)
     const worn = tiredState(w, i) === TIRED_STATE.exhausted;
     for (let e = i * N_EL; e < (i + 1) * N_EL; e++) n.gift[e] = worn ? 0 : n.had[e];
-    if (worn) takeUp(w, i, CAMP_ACT.none);
+    if (worn) { takeUp(w, i, CAMP_ACT.none); if (w.items?.pot[0] === i + 1) stir(w, i); }
   }
   n.state[NS.lost]++; n.state[NS.later] = 0; n.fed.fill(0); n.sit.fill(0); n.ready.fill(0); n.sprung.fill(0); n.dark[0] = 1;
   enter(w, NIGHT_PHASE.lit);

@@ -150,7 +150,7 @@ describe('the story a land tells', () => {
         expect(after(OWNS.plain, 0, 1)).toEqual([OWNS.perfect, PRIZE.perfect, 0]);
         expect(after(OWNS.plain, 1, 0)).toEqual([OWNS.plain, PRIZE.other, WEAR.coins]);
         expect(after(OWNS.perfect, 1, 1)).toEqual([OWNS.perfect, PRIZE.other, WEAR.coins]);
-        expect(after(OWNS.perfect | OWNS.lent, 0, 1)).toEqual([OWNS.plain, PRIZE.plain, 0]);
+        expect(after(OWNS.perfect * OWNS.lent, 0, 1)).toEqual([OWNS.plain | (OWNS.perfect * OWNS.lent), PRIZE.plain, 0]);
       } finally { [WEAR.chance, WEAR.again] = was; }
     });
     it('is perfect in about a tenth of all lands, and in a quarter for who has one', () => {

@@ -32,8 +32,11 @@ const N = WEARS.length, NUMBER = Object.fromEntries(WEARS.map((x, k) => [x.id, k
 export const wearNo = (id: WearId): number => NUMBER[id];
 const forAll = (k: number): boolean => 'all' in WEARS[k];
 
-/** How good a seat's own one is. `lent` on top: from the Tools panel, for this game only, and no page keeps it. */
+/** How good an item is that a seat owns. In w.items.own it is what is really theirs, and over it (times `lent`) what the Tools panel lends them for this game, which counts first and which no page keeps. */
 export const OWNS = { none: 0, plain: 1, perfect: 2, lent: 4 } as const;
+/** What seat `i` really owns of item `k`, and what it has the use of: that, or what is lent. */
+export const trulyHas = (w: World, i: number, k: number): number => (w.items?.own[i * N + k] ?? 0) & 3;
+export const seatHas = (w: World, i: number, k: number): number => (w.items?.own[i * N + k] ?? 0) >> 2 || trulyHas(w, i, k);
 /** What a story's end brought a seat (w.items.prize): nothing yet; the item; a perfect one; or, for who had it already, something else (story-gift.ts). */
 export const PRIZE = { none: 0, plain: 1, perfect: 2, other: 3 } as const;
 /** w.items.got slots: the story of this land has given its item; how many items have been given in all; and the number of the last one. */
@@ -51,7 +54,7 @@ export const newItems = (seats: number): Items => ({
 /** How good a one the party has of item `k`, whoever of them owns it: OWNS none, plain or perfect. */
 export function partyHas(w: World, k: number): number {
   let best = 0;
-  if (w.items) for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) best = Math.max(best, w.items.own[s * N + k] & 3);
+  if (w.items) for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) best = Math.max(best, seatHas(w, s, k));
   return best;
 }
 /** The item in seat `i`'s place `n`, by its number, or -1: none, or one that only somebody who isn't here owns. */
@@ -98,15 +101,15 @@ export function turnRod(w: World, i: number, el: number): void { const k = rodFo
 /** Seat `i` gets item `k`, this good, and puts it on if it has a free place. */
 export function own(w: World, i: number, k: number, level: number, lent = false): void {
   if (!w.items) return;
-  changing(w, i, () => { w.items!.own[i * N + k] = level | (lent ? OWNS.lent : 0); if (w.seats.active[i]) putOn(w, i, k, false); });
+  changing(w, i, () => { const own = w.items!.own, at = i * N + k; own[at] = lent ? (own[at] & 3) | (level * OWNS.lent) : (own[at] & ~3) | level; if (w.seats.active[i]) putOn(w, i, k, false); });
 }
-/** The Tools panel: seat `i` has item `k` this good, for this game (OWNS.none: no longer, unless it is really theirs). A crown from there is lit anew. */
+/** The Tools panel: seat `i` has item `k` this good, for this game (OWNS.none: what it really owns, or nothing). A crown from there is lit anew. */
 export function lend(w: World, i: number, k: number, level: number): void {
   const it = w.items;
   if (!it || !WEARS[k] || level > OWNS.perfect) return;
   if (k === NUMBER.crown) relight(w, i);
   if (level) { own(w, i, k, level, true); return; }
-  changing(w, i, () => { it.own[i * N + k] = 0; for (let q = 0; q < WEAR_SLOTS; q++) if (it.worn[i * WEAR_SLOTS + q] === k + 1) it.worn[i * WEAR_SLOTS + q] = 0; });
+  changing(w, i, () => { it.own[i * N + k] &= 3; if (!it.own[i * N + k]) for (let q = 0; q < WEAR_SLOTS; q++) if (it.worn[i * WEAR_SLOTS + q] === k + 1) it.worn[i * WEAR_SLOTS + q] = 0; });
 }
 
 /** What a page keeps of its player's items, in one word of 32 bits: two bits an item, then what is worn (four bits a place), then the rod. */
@@ -116,17 +119,22 @@ export const ownsWord = (k: Kept): number => WEARS.reduce((n, _, q) => n | ((k.o
 /** What seat `i` really owns and wears, for its page to keep: nothing the Tools panel lent. */
 export function keptOf(w: World, i: number): Kept {
   const it = w.items!;
-  return { own: WEARS.map((_, k) => { const v = it.own[i * N + k]; return v & OWNS.lent ? 0 : v; }), worn: Array.from(it.worn.subarray(i * WEAR_SLOTS, (i + 1) * WEAR_SLOTS)), rod: it.rod[i] };
+  const real = (k: number): boolean => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && trulyHas(w, s, k)) return true; return false; };
+  return { own: WEARS.map((_, k) => trulyHas(w, i, k)), worn: Array.from(it.worn.subarray(i * WEAR_SLOTS, (i + 1) * WEAR_SLOTS), (v) => (v && real(v - 1) ? v : 0)), rod: it.rod[i] };
 }
-/** Seat `i`'s player says what they own, once: as they come in with nothing told of them yet. */
+/**
+ * Seat `i`'s player says what they own, once, as they come in: from then on that is theirs, in place of what whoever sat there before had. What the
+ * Tools panel lent the seat stays. `told` counts these, so that a page sees its word was taken.
+ */
 export function tellOwns(w: World, i: number, word: number): void {
   const it = w.items;
-  if (!it || it.told[i]) return;
-  it.told[i] = 1;
+  if (!it) return;
+  it.told[i] = (it.told[i] % 255) + 1;
   changing(w, i, () => {
-    for (let k = 0; k < N; k++) { const v = (word >>> (k * 2)) & 3, at = i * N + k; if (v && v <= OWNS.perfect && v > (it.own[at] & 3)) it.own[at] = v; }
+    for (let k = 0; k < N; k++) { const v = (word >>> (k * 2)) & 3, at = i * N + k; it.own[at] = (it.own[at] & ~3) | (v <= OWNS.perfect ? v : 0); }
     const [a, b] = [WORN_AT, WORN_AT + 4].map((s) => (word >>> s) & 15).map((v) => (v > 0 && v <= N && !forAll(v - 1) ? v : 0)), at = i * WEAR_SLOTS;
-    if (!it.worn[at] && !it.worn[at + 1]) { it.worn[at] = a; it.worn[at + 1] = b === a ? 0 : b; it.rod[i] = (word >>> ROD_AT) & 3; }
+    it.worn[at] = a; it.worn[at + 1] = b === a ? 0 : b; it.rod[i] = (word >>> ROD_AT) & 3;
+    relight(w, i);
   });
 }
 
@@ -192,10 +200,10 @@ export function itemsBring(w: World, from: readonly number[]): void {
   if (!it || from.length !== EACH * MAX_SEATS) return;
   for (let i = 0; i < MAX_SEATS; i++) {
     const l = from.slice(i * EACH, (i + 1) * EACH), worn = l.slice(N, N + WEAR_SLOTS).map((v) => (v > 0 && v <= N && !forAll(v - 1) ? v : 0));
-    it.own.set(l.slice(0, N).map((v) => ((v & 3) <= OWNS.perfect && v < 8 && v & 3 ? v : 0)), i * N);
+    it.own.set(l.slice(0, N).map((v) => (v > 0 && (v & 3) <= OWNS.perfect && v >> 2 <= OWNS.perfect ? v : 0)), i * N);
     it.worn.set(worn[0] === worn[1] ? [worn[0], 0] : worn, i * WEAR_SLOTS);
     it.rod[i] = l[N + WEAR_SLOTS] & 3;
     it.spent.set(l.slice(N + WEAR_SLOTS + 1, EACH - 1).map((v) => Math.min(9, v)), i * JEWELS.length);
-    it.told[i] = l[EACH - 1] ? 1 : 0;
+    it.told[i] = l[EACH - 1] & 255;
   }
 }

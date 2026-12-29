@@ -10,7 +10,7 @@ import { momentNow } from './moment';
 import { packGive } from './pack';
 import { dealt } from './trip-stops';
 import { MAX_SEATS, type World } from './world';
-import { GOT, OWNS, PRIZE, WEARS, own, wearNo } from './worn';
+import { GOT, OWNS, PRIZE, own, trulyHas, wearNo } from './worn';
 
 /** 0 to 1, by the land. */
 const luck = (w: World): number => dealt(w.def.id, 'perfect') / 2 ** 32;
@@ -26,7 +26,7 @@ export function giveStory(w: World, to = -1): void {
   let again = false;
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!w.seats.active[s]) { it.prize[s] = PRIZE.none; continue; }
-    const v = it.own[s * WEARS.length + k], had = v & OWNS.lent ? OWNS.none : v, level = at < (had ? WEAR.again : WEAR.chance) ? OWNS.perfect : OWNS.plain;
+    const had = trulyHas(w, s, k), level = at < (had ? WEAR.again : WEAR.chance) ? OWNS.perfect : OWNS.plain;
     it.prize[s] = level <= had ? PRIZE.other : level === OWNS.perfect ? PRIZE.perfect : PRIZE.plain;
     if (level > had) own(w, s, k, level); else again = true;
   }

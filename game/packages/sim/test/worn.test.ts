@@ -208,13 +208,25 @@ describe('owning items', () => {
   const tell = (w: World, s: number, word: number): void => step(w, Array.from({ length: MAX_SEATS }, (_, q) => (q === s ? { ...NO_INPUT, press0: CAMP_PRESS, press1: CAMP_SAY.owns, ...aimWord(word) } : NO_INPUT)));
   const word = (own: Partial<Record<WearId, number>>, worn: WearId[] = [], rod = 0): number => ownsWord({ own: WEARS.map((x) => own[x.id] ?? 0), worn: worn.map((id) => wearNo(id) + 1), rod });
 
-  it('a player says once what they own and wear, whatever it is, and their aim stays where it was', () => {
+  it('a player says what they own and wear, whatever it is, and their aim stays where it was', () => {
     const w = arena(2), aim = w.seats.aimX[1];
     tell(w, 1, word({ mirror: 2, stone: 1, rod: 2 }, ['mirror', 'rod'], 3));
     expect([wears(w, 1, 'mirror'), wears(w, 1, 'rod'), rodAt(w, 1), wears(w, 1, 'stone'), w.seats.aimX[1]]).toEqual([2, 2, EL.lightning, 0, aim]);
     expect(ownsWord(keptOf(w, 1))).toBe(word({ mirror: 2, stone: 1, rod: 2 }, ['mirror', 'rod'], 3));
-    tell(w, 1, word({ crown: 2 }));
-    expect(partyHas(w, wearNo('crown'))).toBe(0);
+  });
+  it('somebody new in a seat has what they say, not what whoever sat there owned; what the Tools panel lent the seat stays', () => {
+    const w = arena(2), told = w.items!.told;
+    tell(w, 1, word({ stone: 2 }, ['stone'])); on(w, 'oil', 1); w.items!.spent[4] = 1;
+    expect(told[1]).toBe(1);
+    tell(w, 1, word({ crown: 1 }, ['crown']));
+    expect([told[1], partyHas(w, wearNo('stone')), wears(w, 1, 'crown'), jewelOf(w, 1, EL.fire), partyHas(w, wearNo('oil'))]).toEqual([2, 0, 1, 'lit', 1]);
+  });
+  it('what the Tools panel lends lies over what is really theirs, and leaves it when it goes', () => {
+    const w = arena();
+    own(w, 0, wearNo('stone'), OWNS.plain); on(w, 'stone', 0, OWNS.perfect); on(w, 'oil', 0);
+    expect([wears(w, 0, 'stone'), keptOf(w, 0).own[wearNo('stone')], keptOf(w, 0).worn]).toEqual([OWNS.perfect, OWNS.plain, [wearNo('stone') + 1, 0]]);
+    off(w, 'stone', 0); off(w, 'oil', 0);
+    expect([wears(w, 0, 'stone'), wears(w, 0, 'oil')]).toEqual([OWNS.plain, 0]);
   });
   it('a friend may wear what one of the party owns, for as long as they are together', () => {
     const w = arena(2);

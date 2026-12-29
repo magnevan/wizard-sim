@@ -54,6 +54,7 @@ export function holdInWater(w: World, i: number, ox: number, oy: number): void {
 export function touchWater(w: World, c: number, el: number, mult: number): void {
   const s = w.surf;
   if (el === EL.fire && s.kind[c]) { s.kind[c] = SURF.none; s.life[c] = 0; s.heat[c] = 0; if (s.wear.length) s.wear[c] = 0; }   // (a snapshot keeps nothing of an empty cell)
+  if (el === EL.earth && s.kind[c] === SURF.floe && w.mode.brittle?.(w, c)) { s.kind[c] = SURF.none; s.life[c] = 0; s.heat[c] = 0; if (s.wear.length) s.wear[c] = 0; }
   if (el === EL.fire && w.rafts) thawRaft(w, ((c % w.dims.gw) + 0.5) * CELL - w.dims.w / 2, (Math.floor(c / w.dims.gw) + 0.5) * CELL - w.dims.h / 2);
   if (el !== EL.cold) return;
   if (!s.kind[c]) liveAdd(w, c);
@@ -67,7 +68,7 @@ export const iceFor = (cold: number): number => 1 + WADE.perRune * Math.max(0, c
 
 /** A cast that lays no floor of its own (a ring, a spray, a burst) reaches the water round (x, y) that `inside` holds. */
 export function castOnWater(w: World, counts: Uint8Array, at: number, x: number, y: number, r: number, inside: (px: number, py: number) => boolean): void {
-  const n = (e: number): number => counts[at * N_EL + e - 1], cold = n(EL.cold) + n(EL.ice), el = n(EL.fire) ? (cold || n(EL.water) || n(EL.life) ? 0 : EL.fire) : cold ? EL.cold : 0;
+  const n = (e: number): number => counts[at * N_EL + e - 1], cold = n(EL.cold) + n(EL.ice), el = n(EL.fire) ? (cold || n(EL.water) || n(EL.life) ? 0 : EL.fire) : cold ? EL.cold : n(EL.earth) && cellAt(w, x, y) >= 0 && w.mode.brittle?.(w, cellAt(w, x, y)) ? EL.earth : 0;
   if (!el) return;
   const { gw } = w.dims, across = Math.ceil((2 * r) / CELL);
   workAdd('water cast cells', across * across);

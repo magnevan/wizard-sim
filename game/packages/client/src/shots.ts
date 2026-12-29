@@ -272,6 +272,8 @@ const SHOTS: Record<string, Shot> = {
   'war-straw': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'straw', ticks: 4 }, // (only on a land)
   'war-waterhole': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'waterhole', ticks: 150 }, // (only on a land)
   'war-bridge': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'bridge', ticks: 4 }, // (only on a land)
+  'war-drill': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'drill', ticks: 4 }, // (only on a land)
+  'war-tarn': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'tarn', ticks: 50 }, // (the same, with its ice opened)
   'war-overlook': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'overlook', ticks: 60 }, // (only on a land)
   'war-line': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'line', ticks: 200 },
   'war-top': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'top', ticks: 60 },

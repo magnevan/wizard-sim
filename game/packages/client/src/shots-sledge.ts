@@ -2,12 +2,12 @@
  * The warlord's wagon before the fort, played for a still (shots.ts `war`, sim sledge.ts) until it has come to `to`, then `ticks` on. The
  * party stands beside it, or out of its way as it slides; nobody of them is hurt. The later parts begin at their own checkpoints (&at=).
  */
-import { BUCKET_DOES, MAX_BODIES, MAX_SEATS, bucketNow, isBucketer, NO_INPUT, SIDE, SLEDGE_DOES, SLEDGE_PHASE, markerOf, moment, setIce, setSledge, step, warNow, warSite, type World } from '@wizard-sim/sim';
+import { BUCKET_DOES, EL, MAX_BODIES, MAX_SEATS, bucketNow, floorDisc, isBucketer, NO_INPUT, SIDE, SLEDGE_DOES, SLEDGE_PHASE, markerOf, moment, setIce, setSledge, step, warNow, warSite, type World } from '@wizard-sim/sim';
 import type { View3D } from './view3d/view3d';
 
 /** The places on the way to it that have a still of their own, by their marker. */
-const ROAD = ['straw', 'waterhole', 'overlook', 'bridge', 'drill'];
-export type WarMoment = 'straw' | 'waterhole' | 'overlook' | 'bridge' | 'drill' | 'place' | 'eskil' | 'letter' | 'line' | 'top' | 'worn' | 'slides' | 'rams' | 'hauled' | 'open' | 'wreck' | 'foot' | 'swing' | 'coat' | 'pours' | 'throws' | 'home' | 'pot';
+const ROAD = ['straw', 'waterhole', 'overlook', 'bridge', 'drill', 'tarn'];
+export type WarMoment = 'straw' | 'tarn' | 'waterhole' | 'overlook' | 'bridge' | 'drill' | 'place' | 'eskil' | 'letter' | 'line' | 'top' | 'worn' | 'slides' | 'rams' | 'hauled' | 'open' | 'wreck' | 'foot' | 'swing' | 'coat' | 'pours' | 'throws' | 'home' | 'pot';
 
 export function stageWar(w: World, view: View3D, to: WarMoment, ticks: number): () => void {
   const b = w.bodies, now = () => warNow(w)!, top = markerOf(w.def, 'sledge-top')!, gate = markerOf(w.def, 'sledge-gate')!;
@@ -17,7 +17,7 @@ export function stageWar(w: World, view: View3D, to: WarMoment, ticks: number): 
     const q = now();
     if (to === 'eskil' && eskil) { const far = waited++ < 150 ? 45 : 0; put(0, eskil.x + 3, eskil.y + 1 + far, 0.5); put(1, eskil.x + 1, eskil.y + 3.4 + far, 0.75); }
     // (its people come while nobody is near)
-    else if (there) { const far = waited++ < 150 ? 45 : 0; put(0, there.x, there.y + 9 + far, 0.75); put(1, there.x + 2.4, there.y + 9.6 + far, 0.75); }
+    else if (there) { const far = waited++ < 150 ? 45 : 0; put(0, there.x, there.y + 9 + far, 0.75); put(1, there.x + 2.4, there.y + 9.6 + far, 0.75); if (to === 'tarn' && waited === 168) floorDisc(w, there.x + 1, there.y - 1, 3.4, EL.fire); }
     else if (to !== 'place') {
       if (q.phase === SLEDGE_PHASE.waits) put(0, top.x, gate.y - 12, 0.75);
       else if (q.phase === SLEDGE_PHASE.lines) { put(0, top.x - 3, gate.y - 1, 0.75); put(1, top.x + 3, gate.y - 1, 0.75); }

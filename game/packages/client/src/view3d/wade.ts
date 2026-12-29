@@ -15,8 +15,8 @@ const SINK = { wizard: 1.15, foe: 0.75 }, BOB = 0.05, RISES = 6;
 const JUMP = 1.5;
 /** The farthest from a fall's lip, u, that its sheet meets the lower water. */
 const POUR = 4.5;
-/** The ice drawn: cells along a side of the square round the camera, u it lies over the water, and s it takes to form and to go. */
-const SPAN = 144, OVER = 0.09, FORMS = 0.25;
+/** The ice drawn: u that a bank stands over its water, cells along a side of the square round the camera, u it lies over the water, and s it takes to form and to go. */
+const BANK = 0.9, SPAN = 144, OVER = 0.09, FORMS = 0.25;
 /** Of the ice's time, the last s in which it cracks. */
 const FAILS = 4;
 
@@ -194,7 +194,13 @@ void main() {
   /** The water's own height (u) in cell `c`: the floor's there, which knows no bank. */
   private levelOf(w: World, c: number): number {
     let h = this.levels.get(c);
-    if (h === undefined) this.levels.set(c, (h = this.level(((c % w.dims.gw) + 0.5) * CELL - w.dims.w / 2, (Math.floor(c / w.dims.gw) + 0.5) * CELL - w.dims.h / 2)));
+    if (h === undefined) {
+      const { gw } = w.dims, deep = w.terrain.depth, at = (o: number): number => this.level(((o % gw) + 0.5) * CELL - w.dims.w / 2, (Math.floor(o / gw) + 0.5) * CELL - w.dims.h / 2);
+      h = at(c);
+      // (right at the shore the scene may still answer with the bank's height: then it lies as the water a little further out does)
+      if (deep[c] && [1, -1, gw, -gw].some((o) => !deep[c + o])) { let q = c; for (const o of [1, -1, gw, -gw, gw + 1, gw - 1, 1 - gw, -gw - 1]) if (deep[c + o * 3] > deep[q]) q = c + o * 3; h = Math.min(h, Math.max(at(q), h - BANK)); }
+      this.levels.set(c, h);
+    }
     return h;
   }
 
@@ -236,7 +242,7 @@ void main() {
     this.px.fill(0); this.laid.fill(0);
     let count = 0;
     for (const [c, had] of this.stands) {
-      const lies = s.kind[c] === SURF.floe, k = Math.max(0, Math.min(1, had + (lies ? 1 : -1) * (this.dt / FORMS)));
+      const lies = s.kind[c] === SURF.floe, k = this.dt ? Math.max(0, Math.min(1, had + (lies ? 1 : -1) * (this.dt / FORMS))) : +lies; // (a still has no time for it to form in)
       if ((!lies && !k) || !near(c)) { this.stands.delete(c); continue; }
       this.stands.set(c, k);
       const i = (c % d.gw) - x0, j = Math.floor(c / d.gw) - y0, x = ((c % d.gw) + 0.5) * CELL - d.w / 2, y = (Math.floor(c / d.gw) + 0.5) * CELL - d.h / 2, q = (j * SPAN + i) * 4;

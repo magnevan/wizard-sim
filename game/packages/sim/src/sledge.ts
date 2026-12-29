@@ -112,13 +112,15 @@ const S = {
   struck: 27,
   open: 28, broken: 32, brittle: 36, member: 40, brute: 40 + MAX_LINE, piece: 40 + MAX_LINE + MAX_HAUL, said: 40 + MAX_LINE + MAX_HAUL + N_PIECES,
   /** The gate stands open; the round the party left; and nobody is near, so nobody is laid out. */
-  ajar: 64 + MAX_LINE + MAX_HAUL + N_PIECES, left: 65 + MAX_LINE + MAX_HAUL + N_PIECES, asleep: 66 + MAX_LINE + MAX_HAUL + N_PIECES, size: 67 + MAX_LINE + MAX_HAUL + N_PIECES,
+  ajar: 64 + MAX_LINE + MAX_HAUL + N_PIECES, left: 65 + MAX_LINE + MAX_HAUL + N_PIECES, asleep: 66 + MAX_LINE + MAX_HAUL + N_PIECES, /** The tarn where they drill is frozen (tarn.ts). */ tarn: 67 + MAX_LINE + MAX_HAUL + N_PIECES, size: 68 + MAX_LINE + MAX_HAUL + N_PIECES,
 } as const;
 /** acc: per piece and for his coat, this tick's melting, breaking and Water, and Cold. */
 const A = { x: 0, y: 1, v: 2, hp: 3, max: 4, ice: 5, lineY: 9, face: 10, wx: 11, wy: 12, cold: 13, acc: 17, size: 17 + (N_PIECES + 1) * 4 } as const;
 /** What he does: nothing, reaches out or draws back for a swing, rests after it. */
 const ACT = { none: 0, winds: 1, rests: 2 } as const;
 export interface Sledge { state: Int32Array; at: Float64Array }
+export const tarnFrozen = (w: World): boolean => !!w.sledge!.state[S.tarn];
+export const setTarnFrozen = (w: World, on: boolean): void => { w.sledge!.state[S.tarn] = +on; };
 export const newSledge = (): Sledge => ({ state: new Int32Array(S.size), at: new Float64Array(A.size) });
 
 /** Who says what, and when: `who` 0 the reader, 1 the warlord. */

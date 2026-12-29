@@ -239,6 +239,16 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     },
     drill(s) {
       mark('drill', s.x, s.y);
+      if (wide?.trouble === 'war') {
+        // (the war's: on a frozen tarn. A row of shields across it, he who shouts behind them, and archers on the far shore)
+        mark('tarn', s.x, s.y, 11);
+        marks(s, 'drill', [[-5.6, 9.4], [-1.9, 8.6], [1.9, 8.6], [5.6, 9.4], [0, 5.6], [0, 13.4], [-5, 22.2]]);
+        const men = [[-9, 21], [9.4, 20.6]]; work(s, 'drill', [[-5.6, 4], [-1.9, 3.6], [1.9, 3.6], [5.6, 4]]);
+        men.forEach(([d, o]) => put('dress.straw-soldier', ...beside(s, d, o), 0.8, { keep: -9, level: 1, turn: 'S', name: 'a straw soldier' }));
+        things(s, [['chair-throne', 2.4, 23, 1.5, { turn: 'S', name: 'the seat of the one who shouts' }], ['weapon-rack', -11.6, 16.4, 1], ['goblin-tent', 8, 26, 2.6, { turn: 'S' }], ['skull-pole', -11.2, 6.4, 0.6], ['skull-pole', 11.2, 6.4, 0.6]]);
+        fire(s, -1.6, 24.6);
+        return;
+      }
       // a row of straw men, as many goblins hitting them, and the one who shouts
       const row = [[-7, 12], [-2.4, 12.6], [2.4, 12.6], [7, 12]];
       bare(s, 12, [-6, 10.4], [6, 10.4]);

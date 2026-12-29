@@ -1,6 +1,9 @@
 /** The war (land-tales.ts `war`, war.ts): the last fight on its land before the fort, who is missing from the army, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, SLEDGE_PHASE, STOPS, STOP_PHASE, armyNow, bucketNow, folkLine, hashWorld, inWar, isBucketer, markerOf, moment, nearWar, restore, snapshot, step, stopLine, stopPhase, taleEnded, warNow, warSite, type PlayerInput, type Room, type World } from '../src';
+import { ARCH, BTN, EL, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, N_EL, SURF, SLEDGE_PHASE, STOPS, STOP_PHASE, armyNow, bucketNow, folkLine, hashWorld, inWar, isBucketer, markerOf, moment, nearWar, restore, snapshot, step, stopLine, stopPhase, taleEnded, warNow, warSite, type PlayerInput, type Room, type World } from '../src';
+import { castOnBay } from '../src/ice';
+import { cellAt } from '../src/surfaces';
+import { wadeAt } from '../src/wade';
 import { stonesFight } from '../src/trip';
 import { STOP_SLOTS } from '../src/trip-stops';
 import { setSledge } from '../src/sledge';
@@ -85,6 +88,16 @@ describe('the war on its land', () => {
     for (let t = 0; t < 60 * 12 && b.y[1] > g.y; t++) { b.hp.fill(b.maxHp[0], 0, 2); b.x[0] = field(w).x; b.y[0] = field(w).y; step(w, walks); }
     expect(b.y[1]).toBeLessThan(g.y + 4); expect(now(w).gate).toBeGreaterThan(0);
     b.x[1] = m(w, 'tormod').x; b.y[1] = m(w, 'tormod').y; expect(nearWar(w, [1])).toBe(false); expect(nearWar(w, [0])).toBe(true);
+  });
+  it('has the drill on ice that a rock or Fire opens under whoever stands there, that Cold closes, and that is whole again when you come back', () => {
+    const w = land(), t = m(w, 'tarn'), all = of(w, 'drill'), cast = (el: number, r = 3): void => { const n = new Uint8Array(N_EL); n[el - 1] = 1; castOnBay(w, n, 0, t.x, t.y, r, (x, y) => Math.hypot(x - t.x, y - t.y) <= r); };
+    const on = (): boolean => w.surf.kind[cellAt(w, t.x, t.y)] === SURF.floe;
+    expect(on()).toBe(false); hold(w, { x: t.x, y: t.y + 45 }, 2.5); expect(on()).toBe(true); expect(all().length).toBeGreaterThan(5);
+    expect(wadeAt(w, t.x, t.y)).toBe(0); cast(EL.water); expect(on()).toBe(true); cast(EL.earth); expect(on()).toBe(false); expect(wadeAt(w, t.x, t.y)).toBeGreaterThan(0.5);
+    const i = all()[0]; w.bodies.x[i] = t.x; w.bodies.y[i] = t.y; w.bodies.soak[i] = 0; hold(w, { x: t.x, y: t.y + 45 }, 0.3); expect(w.bodies.soak[i]).toBeGreaterThan(0);
+    hold(w, { x: t.x, y: t.y + 45 }, 12); expect(on()).toBe(false); cast(EL.cold); expect(on()).toBe(true); cast(EL.fire); expect(on()).toBe(false);
+    hold(w, m(w, 'fort-yard'), 1); const far = Math.hypot(m(w, 'fort-yard').x - t.x, m(w, 'fort-yard').y - t.y); expect(far).toBeGreaterThan(60); expect(on()).toBe(false);
+    hold(w, { x: t.x, y: t.y + 45 }, 1); expect(on()).toBe(true);
   });
   it('starts the round again when everybody is down', () => {
     const w = begun(land()); setSledge(w, warSite(w), SLEDGE_PHASE.wagon); hold(w, field(w), 2);

@@ -125,6 +125,7 @@ export * from './stag';
 export * from './sledge';
 export { SLEDGE_ROOM } from './sledge-room';
 export { WAR, armyNow, fortFight, inWar, nearWar, warSite } from './war';
+export { TARN } from './tarn';
 export { BUCKET, BUCKET_DOES, bucketNow, isBucketer, type BucketNow } from './buckets';
 export { HERD_WALK, walkDue, walking } from './stag-walk';
 export { CARTER, CARTER_PHASE, carterLight, carterNow, carterPhase, carterPulls } from './carter-state';

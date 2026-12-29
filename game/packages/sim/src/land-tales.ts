@@ -220,9 +220,11 @@ export const TALES: Readonly<Record<string, Tale>> = {
     opens: 'calm-tormod',
     ends: 'fort',
     gives: 'boots',
-    // (two bolt carts where the road climbs, and soldiers held on the bridge from both ends)
+    // (two bolt carts where the road climbs, a drill on a frozen tarn, and soldiers held on the bridge from both ends)
     others: {
       overlook: { who: { 0: ARCH.boltcart, 1: ARCH.boltcart } },
+      // (a row of shields on the ice, the big one behind it and an archer on the shore)
+      drill: { who: { 0: ARCH.shieldbearer, 1: ARCH.shieldbearer, 2: ARCH.shieldbearer, 3: ARCH.shieldbearer } },
       bridge: { who: {}, with: [0, 1, 2, 3].map((k) => [`bridge-held-${k}`, ARCH.soldier] as const) },
     },
     leads: {

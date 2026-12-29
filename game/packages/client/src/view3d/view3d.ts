@@ -102,7 +102,10 @@ import { Camera3D } from './camera3d';
 import { Lookout } from './lookout';
 import { BatteryLead, leadTo } from './battery-lead';
 import { FlameLead } from './flame-lead';
-import { Fader } from './fade';
+import { Fader, MAX_FOES, type Shown } from './fade';
+import { FriendLook } from './friend-look';
+import { bodyHeight } from './hud-marks';
+import { coming } from '../edge-marks-core';
 import { KitScene, sceneOf } from './kit-scene';
 import { isLand } from '../scenario-list';
 import { freeze } from './kit-batch';
@@ -191,6 +194,7 @@ export class View3D implements GameView {
   private fightLook = new FightLook();
   private readonly courtLook = new CourtLook();
   readonly walkLook = new WalkLook();
+  readonly friendLook = new FriendLook();
   private readonly homeLook = new HomeLook();
   /** The way back to the graduation court (view3d/homecoming.ts). */
   private home: HomeView | null = null;
@@ -470,6 +474,19 @@ export class View3D implements GameView {
     const x = at.reduce((n, p) => n + p[0], 0) / at.length, y = at.reduce((n, p) => n + p[1], 0) / at.length;
     const t = this.inView([x, y], ground);
     return t && { ...t, h: HEAD + Math.max(...at.map((p) => Math.hypot(p[0] - x, p[1] - y))) };
+  }
+
+  /** The enemies in view who are after somebody, as the fader takes them: the nearest to the view's middle, MAX_FOES at most. Those who lie in wait stay hidden. */
+  private hiddenFoes(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): Shown[] {
+    const out: { d: number; t: Shown }[] = [], c = this.camera.target;
+    for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) {
+      if (w.bodies.kind[i] !== KIND.enemy || w.bodies.hp[i] <= 0) continue;
+      const at = this.drawnAt(w, i, alpha), d = Math.hypot(sceneX(at[0]) - c.x, sceneZ(at[1]) - c.z);
+      if (d > this.camera.span() || !coming(w, i, () => true)) continue;
+      const p = ground(at[0], at[1]);
+      out.push({ d, t: { x: p.x, y: p.y, z: p.z, h: bodyHeight(w, i) } });
+    }
+    return out.sort((a, b) => a.d - b.d).slice(0, MAX_FOES).map((f) => f.t);
   }
 
   /** A person at sim (x, y) as the fader takes a wizard, or undefined far off the view. */
@@ -830,7 +847,8 @@ export class View3D implements GameView {
       all.push(p);
       if (this.isLocal(s)) (b.downed[s] ? down : up).push(p);
     }
-    const spots = this.waitAt ? [this.waitAt] : up.length ? up : down.length ? down : all;
+    const friend = this.friendLook.frame(w, this.isLocal, dt);   // (out until the fight ends: they watch a friend, friend-look.ts)
+    const spots = this.waitAt ? [this.waitAt] : friend >= 0 ? [this.drawnAt(w, friend, alpha)].map(([x, y]) => ({ x, y })) : up.length ? up : down.length ? down : all;
     if (spots.length) {
       // the followed spots' middle (as follow takes it), moved and pulled out at a lookout (lookout.ts, on trial)
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -862,8 +880,9 @@ export class View3D implements GameView {
       // and ahead on the way down the screen, clear of the rune panel, or toward an enemy coming from under it, when nothing above has the view (walk-look.ts)
       const taken = !this.hud.paint.rect.shown || this.camera.pull !== 1 || Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) > 0.05;
       const ahead = this.walkLook.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => (p !== PHASE.idle || (w.seats.prevButtons[s] & BTN.area) !== 0) && this.isLocal(s)), taken, !taken && foeBelow(w, (x0 + x1) / 2, (y0 + y1) / 2, this.camera.viewH, this.isLocal));
-      // (the next fight to rate is at another place of the same room)
-      if (w.mode.id === 'challenge' && Math.hypot(sceneX(x) - this.camera.target.x, sceneZ(y) - this.camera.target.z) > JUMPS) this.camera.reset();
+      // (the next fight to rate is at another place of the same room,
+      // and a friend watched, or the way back from one, can be far off)
+      if ((w.mode.id === 'challenge' || this.friendLook.turned) && Math.hypot(sceneX(x) - this.camera.target.x, sceneZ(y) - this.camera.target.z) > JUMPS) this.camera.reset();
       this.camera.follow([{ x, y: y + ahead }], dt);
     }
     prof.end();
@@ -921,7 +940,7 @@ export class View3D implements GameView {
     if (lead && !(said && said.x === lead.x && said.z === lead.z)) targets.push(lead);
     const crowd = this.crowd(w, alpha, ground);   // and the infirmary's walking hurt, as one
     if (crowd) targets.push(crowd);
-    this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize));
+    this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize), this.hiddenFoes(w, alpha, ground));
     prof.end();
     prof.begin('grass pushers');
     // the sun and its shadow box ride along with the view

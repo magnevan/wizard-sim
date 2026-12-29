@@ -4,7 +4,7 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createSocket } from 'node:dgram';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -60,6 +60,7 @@ export function pairs(rows, worktrees) {
 }
 
 const FETCHED = join(HOME, 'fetched-lands.json');
+const REPLACED = join(HOME, 'replaced-lands');
 const hash = (file) => { try { return createHash('sha1').update(readFileSync(file)).digest('hex'); } catch { return null; } };
 const fetched = () => { try { return JSON.parse(readFileSync(FETCHED, 'utf8')); } catch { return {}; } };
 const PUBLIC = 'https://magnevan.github.io/wizard-sim/';
@@ -74,16 +75,27 @@ async function samePublic(path) {
 }
 /**
  * Whether to take the public game's lands. `have`: the checkout has some; `dealtHere`: they aren't ones this tool fetched;
- * `same`: the public game is this version. The public game moves on with every merge, so lands from another version never
- * replace the ones here; with none here they are better than nothing.
+ * `same`: the public game is this version; `old`: the ones here were made before the last change to what makes them. The public
+ * game moves on with every merge, so lands from another version don't replace the ones here, unless those are old or missing.
+ * why: code/2026-12-29-old-lands-are-replaced
  */
-export const takeLands = ({ have, dealtHere, same }) => !have || (!dealtHere && same);
+export const takeLands = ({ have, dealtHere, same, old = false }) => !have || old || (!dealtHere && same);
+/** What makes a land, from the repo's root. */
+const MAKERS = ['tools/wilds', 'tools/kit/compile.py', 'tools/kit/room.py', 'tools/kit/slopes.py', 'game/scripts/deal-lands.mjs', 'game/scripts/land-looks.mjs'];
+/** Were lands written at `dealt` (ms) made before the generator last changed (`changed`: git's %ct in s, '' when it can't tell)? */
+export const outOfDate = (dealt, changed) => Number(changed) * 1000 > dealt;
+async function areOld(path, index) {
+  try { return outOfDate(statSync(index).mtimeMs, (await promisify(execFile)('git', ['log', '-1', '--format=%ct', '--', ...MAKERS], { cwd: path, windowsHide: true })).stdout.trim()); } catch { return false; }
+}
 
 /** The public game's random lands into the checkout, so both copies have the same ones: the friend's has only what it was built with. Returns a warning, or null. */
 async function getLands(w) {
   if (!existsSync(join(w.path, 'game/scripts/deal-lands.mjs'))) return null;
   const index = join(w.path, LANDS, 'index.json'), have = hash(index), known = fetched(), same = await samePublic(w.path);
-  if (!takeLands({ have: !!have, dealtHere: have !== known[w.path], same })) return null;
+  const old = !!have && await areOld(w.path, index), dealtHere = have !== known[w.path];
+  if (!takeLands({ have: !!have, dealtHere, same, old })) return null;
+  // (lands somebody dealt themselves can't be fetched again: the last ones replaced are kept)
+  if (have && dealtHere) { rmSync(REPLACED, { recursive: true, force: true }); cpSync(join(w.path, LANDS), REPLACED, { recursive: true }); }
   const { code } = await runScript(w, 'lands', ['scripts/deal-lands.mjs', '--fetch']);
   if (code !== 0) return have ? 'Ready, but the newest random lands could not be fetched, so the ones already here are used.' : 'Ready, but no random lands could be fetched: pick a prepared road, not "A road nobody has walked".';
   writeFileSync(FETCHED, JSON.stringify({ ...known, [w.path]: hash(index) }));

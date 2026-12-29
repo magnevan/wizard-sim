@@ -24,7 +24,9 @@
  * it keeps, in one small shader for all, then itself, with the program it always has, only where the depth is its own.
  * Glass, cut-out leaves, what moves its vertices and anything else out of the ordinary (cutsByDepth) gets the cut in a
  * copy of its shader instead.
- * why: code/2026-12-15-building-volume-fade, design/2026-12-21-faded-building-walls, code/2026-12-25-cut-by-depth
+ *
+ * An enemy who is after the wizards gets the same circle through a tree or anything else but a tall building, which stays whole for them.
+ * why: code/2026-12-15-building-volume-fade, design/2026-12-21-faded-building-walls, code/2026-12-25-cut-by-depth, design/2026-12-29-enemies-behind-trees
  */
 import * as THREE from 'three';
 import { rayTag } from '@wizard-sim/sim';
@@ -73,10 +75,19 @@ const RAYS: readonly [number, number, number][] = [[0, 0.07, 0], [0, 0.5, 0], [0
  * why: code/2026-12-18-camera-side-ground
  */
 const NEAR: readonly [number, number][] = [[0, 4], [-5, 3], [5, 3], [0, 8], [-9, 6], [9, 6]];
-/** At most this many holes: one per seat, whoever speaks, and a group come to a wizard. */
-const MAX_CUTS = 6;
+/** Where the rays to an enemy go, up its body (its heights): fewer than a wizard's, since there can be many. */
+const FOE_RAYS = [0.3, 0.8] as const;
+/** At most this many enemies are shown through what hides them; the caller picks which. */
+export const MAX_FOES = 8;
+/** At most this many holes: one per seat, whoever speaks, a group come to a wizard, and the enemies. */
+const MAX_CUTS = 6 + MAX_FOES;
+/** u round everybody shown that a frame's rays stay within (NEAR reaches furthest). */
+const AROUND = 10;
 /** A building's volumes past this many don't fade on their own: the circle cuts them instead. */
 const MAX_VOLS = 32;
+
+/** Somebody to be shown through what hides them: their feet (scene u) and height. */
+export interface Shown { x: number; y: number; z: number; h: number }
 
 /** Shared by every cut material: each hole's centre (device px), radius (px) and the wizard's depth (0..1); the ghost knob. */
 const CUT = {
@@ -433,6 +444,8 @@ export class Fader {
     const d = this.world.copy(p).applyMatrix4(this.hitMesh!.matrixWorld).distanceTo(this.rc.ray.origin);
     return d >= this.rc.near && d <= this.rc.far;
   };
+  /** What this frame's rays stay within. */
+  private reach = new THREE.Box3();
   /** Pieces cut last frame (for the Stats panel). */
   count = 0;
 
@@ -442,14 +455,24 @@ export class Fader {
 
   /**
    * Once a frame, before rendering: `targets` are the wizards' feet (scene u) and heights; `size` the drawing buffer in
-   * device px.
+   * device px; `foes` the enemies to show, at most MAX_FOES of them.
    */
-  update(cam: THREE.Camera, targets: readonly { x: number; y: number; z: number; h: number }[], dt: number, size: THREE.Vector2): void {
+  update(cam: THREE.Camera, targets: readonly Shown[], dt: number, size: THREE.Vector2, foes: readonly Shown[] = []): void {
     const was = rayTag('fader');
-    try { this.updateRays(cam, targets, dt, size); } finally { rayTag(was); }
+    try { this.updateRays(cam, targets, dt, size, foes); } finally { rayTag(was); }
   }
 
-  private updateRays(cam: THREE.Camera, targets: readonly { x: number; y: number; z: number; h: number }[], dt: number, size: THREE.Vector2): void {
+  /** The hole round somebody: about their middle, sized by their height on screen, cutting only what's nearer than their front. */
+  private hole(cam: THREE.Camera, t: Shown, size: THREE.Vector2): void {
+    if (CUT.cutN.value >= MAX_CUTS) return;
+    this.a.set(t.x, t.y, t.z).project(cam); this.b.set(t.x, t.y + t.h, t.z).project(cam);
+    const px = (v: THREE.Vector3) => [(v.x + 1) / 2 * size.x, (v.y + 1) / 2 * size.y];
+    const [fx, fy] = px(this.a), [hx, hy] = px(this.b), tall = Math.hypot(hx - fx, hy - fy);
+    this.a.set(t.x, t.y + t.h * 0.5, t.z + 0.6).project(cam);   // depth of their front
+    CUT.cutP.value[CUT.cutN.value++].set((fx + hx) / 2, (fy + hy) / 2, tall * FADE.hole, this.a.z * 0.5 + 0.5);
+  }
+
+  private updateRays(cam: THREE.Camera, targets: readonly Shown[], dt: number, size: THREE.Vector2, foes: readonly Shown[]): void {
     // each covering piece: the building volumes the rays went through, and whether it needs the circle
     const covering = new Map<Occluder, { vols: Set<number>; hole: boolean }>();
     const cover = (o: Occluder) => { let c = covering.get(o); if (!c) covering.set(o, (c = { vols: new Set(), hole: false })); return c; };
@@ -459,6 +482,11 @@ export class Fader {
     STUB_LOW.value = FADE.low;
     if (this.enabled) {
       const right = new THREE.Vector3(1, 0, 0);
+      // only what stands between the camera and somebody shown: a wide land has over a thousand pieces
+      this.reach.makeEmpty();
+      for (const t of [...targets, ...foes]) this.reach.expandByPoint(this.to.set(t.x, t.y, t.z)).expandByPoint(this.to.setY(t.y + t.h));
+      this.reach.expandByScalar(AROUND).expandByPoint(this.from);
+      const near = this.occluders.filter((o) => o.box.intersectsBox(this.reach));
       for (const t of targets) {
         // the wizard's feet, middle, head and sides, and the ground just in front of it (a range whose ridge hides only
         // their feet still hides where they stand)
@@ -468,7 +496,7 @@ export class Fader {
           const far = this.dir.subVectors(this.to, this.from).length() - 0.3;
           this.dir.normalize();
           this.rc.set(this.from, this.dir); this.rc.far = far;
-          for (const o of this.occluders) {
+          for (const o of near) {
             if (!this.onPath(o.box, far)) continue;
             const vs = this.vols.get(o.obj);
             if (vs) {
@@ -496,7 +524,7 @@ export class Fader {
           const far = this.dir.subVectors(this.to, this.from).length() - 0.3;
           this.dir.normalize();
           this.rc.set(this.from, this.dir); this.rc.far = far;
-          for (const o of this.occluders) {
+          for (const o of near) {
             const vs = this.vols.get(o.obj);
             if (!vs || !this.onPath(o.box, far)) continue;
             for (let i = 0; i < vs.vols.length; i++) {
@@ -511,13 +539,17 @@ export class Fader {
             }
           }
         }
-        // the hole: round the wizard's middle, sized by its height on screen, cutting only what's nearer than its front
-        if (CUT.cutN.value >= MAX_CUTS) continue;
-        this.a.set(t.x, t.y, t.z).project(cam); this.b.set(t.x, t.y + t.h, t.z).project(cam);
-        const px = (v: THREE.Vector3) => [(v.x + 1) / 2 * size.x, (v.y + 1) / 2 * size.y];
-        const [fx, fy] = px(this.a), [hx, hy] = px(this.b), tall = Math.hypot(hx - fx, hy - fy);
-        this.a.set(t.x, t.y + t.h * 0.5, t.z + 0.6).project(cam);   // depth of the wizard's front
-        CUT.cutP.value[CUT.cutN.value++].set((fx + hx) / 2, (fy + hy) / 2, tall * FADE.hole, this.a.z * 0.5 + 0.5);
+        this.hole(cam, t, size);
+      }
+      for (const t of foes.slice(0, MAX_FOES)) {
+        for (const up of FOE_RAYS) {
+          this.to.set(t.x, t.y + up * t.h, t.z);
+          const far = this.dir.subVectors(this.to, this.from).length() - 0.3;
+          this.dir.normalize();
+          this.rc.set(this.from, this.dir); this.rc.far = far;
+          for (const o of near) if (!this.vols.get(o.obj) && !covering.has(o) && this.onPath(o.box, far) && this.pieceMeets(o.obj, far)) cover(o);
+        }
+        this.hole(cam, t, size);
       }
     }
     const k = Math.min(1, dt * FADE.rate), kin = Math.min(1, dt / Math.max(0.01, FADE.in)), kout = Math.min(1, dt / Math.max(0.01, FADE.out));

@@ -18,6 +18,7 @@ import { currentOf, rayTag, type RoomDef } from '@wizard-sim/sim';
 import kitJson from '../../../../../tools/kit/kit.json';
 import { loadStones } from '../world/kit-stones';
 import { layOnReliefSteps } from '../world/relief';
+import { snowSheet } from '../world/snow-sheet';
 import { holdRelief, reliefAt } from '../world/relief-map';
 import { loadSettled } from '../world/settled';
 import { onFlight, type FlightRun } from './flight-foot';
@@ -220,6 +221,7 @@ export class KitScene {
     if (this.lies === reliefAt) this.lies = holdRelief();   // (still held where the load before this one failed)
     const kit = await runSliced(buildKitSteps(data, on?.floorsUp, land ? () => currentOf(land.room as RoomDef) : undefined), says(told));
     await runSliced(layOnReliefSteps(kit, data.instances), says(told));
+    const near = opt('kitnear')?.split(',').map(Number), snow = await runSliced(snowSheet(near && [near[0] + data.size[0] / 2, near[1] + data.size[1] / 2, near[2] + data.size[0] / 2, near[3] + data.size[1] / 2]), says(told));
     told.detail('what blocks the view and what is walked on');
     tagKit(kit, data.instances);
     this.ready = false;
@@ -233,6 +235,7 @@ export class KitScene {
       told.detail('the buildings\' surfaces');
       await buildingsDrawn(data);
       await this.batchUp(kit, told);
+      if (snow) { this.root.add(tag(snow, 'ground')); snow.updateMatrixWorld(true); }
     } finally { this.root.visible = true; this.ready = true; }
     this.loadedAt = performance.now();
     this.loadMs = this.loadedAt - t0;

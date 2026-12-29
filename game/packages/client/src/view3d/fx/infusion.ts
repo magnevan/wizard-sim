@@ -305,6 +305,8 @@ interface Rec { key: string; tick: number; x: number; y: number; look: number; s
 export interface BodyFx {
   /** Raised off the floor (u). */
   lift: number;
+  /** Coming up out of the ground (view3d/dead-rise.ts): one killed so sinks back from there. */
+  climbs?: boolean;
   /** Drawn this far (sim u) from where the body is: on a bench it stands beside. */
   off?: readonly [number, number];
   /** Leaning back from the source (radians) and the direction it pushes (sim, unit). */

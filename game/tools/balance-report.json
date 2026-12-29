@@ -4384,6 +4384,97 @@
      "sustained": 20.1
     }
    ]
+  },
+  {
+   "archetype": "Smoke wolf",
+   "hp": 48,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 2.6,
+     "sustained": 2.6
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 1.2,
+     "sustained": 1.4
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 3.4,
+     "sustained": 3.4
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 1.5,
+     "sustained": 1.8
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 1.2,
+     "sustained": 1.4
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 3.3,
+     "sustained": 3.3
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 1.5,
+     "sustained": 1.8
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 8.8,
+     "sustained": 8.8
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 4,
+     "sustained": 4.6
+    },
+    {
+     "spell": "Water spray",
+     "burst": 15.6,
+     "sustained": 15.6
+    },
+    {
+     "spell": "Rock",
+     "burst": 2.1,
+     "sustained": 2.5
+    },
+    {
+     "spell": "Rock",
+     "burst": 1,
+     "sustained": 2.3
+    },
+    {
+     "spell": "Fireball",
+     "burst": 0.8,
+     "sustained": 1.9
+    },
+    {
+     "spell": "Rock",
+     "burst": 0.6,
+     "sustained": 2.2
+    },
+    {
+     "spell": "Water spray",
+     "burst": 1.4,
+     "sustained": 1.6
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 1.1,
+     "sustained": 2.6
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 1.4,
+     "sustained": 3.3
+    }
+   ]
   }
  ],
  "threat": [
@@ -4738,6 +4829,14 @@
    "dps": 9.5,
    "secondsToKillWizard": 10.5,
    "speed": 3
+  },
+  {
+   "archetype": "Smoke wolf",
+   "damage": 9,
+   "cycle": 1.75,
+   "dps": 5.1,
+   "secondsToKillWizard": 19.4,
+   "speed": 4.6
   }
  ],
  "waves": [

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CHALLENGE, CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
+import { ARCHETYPES, CHALLENGE, CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
 import { wallAt } from '../src/walls';
 
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -94,6 +94,12 @@ describe('the fights to rate', () => {
     const l = fight('two-brutes'); l.bodies.hp[foes(l)[0]] -= 1;
     for (let t = 0; t < T(30) && !challengeNow(l)!.over; t++) { l.bodies.hp[0] = Math.min(l.bodies.hp[0], 1); step(l, still); }
     expect(challengeNow(l)!.over).toBe('lost');
+  });
+
+  it('have sturdier enemies where the fight says so', () => {
+    const f = CHALLENGES.find((c) => c.tough)!, w = fight(f.id, 2), i = foes(w)[0];
+    expect(w.bodies.maxHp[i]).toBeCloseTo(ARCHETYPES[w.bodies.arch[i]].hp * f.tough!, 3);
+    expect(w.bodies.hp[i]).toBe(w.bodies.maxHp[i]);
   });
 
   it('leave the field empty until one is named', () => {

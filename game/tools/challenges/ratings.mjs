@@ -45,9 +45,11 @@ try {
     const mine = list.filter((r) => r.id === f.id);
     if (!mine.length) continue;
     const g = f.guess, now = run.setupOf(f);
-    console.log(`${f.id}: guessed looks ${g.looks}, hard ${g.hard}, fun ${g.fun}`);
+    console.log(`${f.id}${run.madeFor(f) === 2 ? ' (for two)' : ''}: guessed looks ${g.looks}, hard ${g.hard}, fun ${g.fun}`);
     for (const r of mine) console.log(`  looks ${r.looks || '?'}, hard ${r.hard}, fun ${r.fun}; ${run.wentText(r)}; met the choice: ${r.met ?? 'not said'}${r.players > 1 ? `; ${r.players} played` : ''}${r.knew ? '; knew the guess' : ''}${r.cheats ? '; WITH CHEATS' : ''}${r.tuned ? `; ${r.tuned} knobs tuned` : ''}${r.setup === now ? '' : '; the fight has changed since'}  ${r.report}${r.words ? `\n    "${r.words.replace(/\n/g, '\n     ')}"` : ''}`);
   }
-  const off = run.guessesOff(list, sim.CHALLENGES);
-  console.log(off ? `\nFought alone and rated blind where there is such a rating: ${off.n} of ${sim.CHALLENGES.length} fights. The guesses are off by ${off.hard.toFixed(1)} on hard (${off.harder >= 0 ? '+' : ''}${off.harder.toFixed(1)}: above 0 they were harder than guessed) and ${off.fun.toFixed(1)} on fun.` : '\nNo fight rated alone yet.');
+  for (const n of [1, 2]) {
+    const off = run.guessesOff(list, sim.CHALLENGES, n), who = n === 1 ? 'one' : 'two', all = sim.CHALLENGES.filter((f) => run.madeFor(f) === n).length;
+    console.log(off ? `\nMade for ${who} and fought by ${who}, rated blind where there is such a rating: ${off.n} of ${all} fights. The guesses are off by ${off.hard.toFixed(1)} on hard (${off.harder >= 0 ? '+' : ''}${off.harder.toFixed(1)}: above 0 they were harder than guessed) and ${off.fun.toFixed(1)} on fun.` : `\nNo fight made for ${who} rated by ${who} yet.`);
+  }
 } finally { await server.close(); }

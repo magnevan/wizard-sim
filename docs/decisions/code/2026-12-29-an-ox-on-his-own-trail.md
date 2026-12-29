@@ -10,7 +10,7 @@ topic: Sim and determinism
 **Decision.** `sim/src/ox.ts` keeps him apart from the enemies.
 - **One circle walks: his chest** (2 u). It finds its way over a patch of 77 x 77 cells of 1 u about itself, for a body that wide, five times a second.
 - **The rest is drawn along the chest's own trail**, 2 and 4 u behind. A place his chest has stood is a place all of him fits, so his hind part needs no check of its own.
-- **Where he can't turn, he backs out along the trail.** He looks for room to come about before he begins, and a turn begun is ended.
+- **Where he can't turn, he backs out along the trail.** He looks for room to come about before he begins, and a turn begun is ended. He comes about in a wide curve only when the place he makes for lies outside that curve; inside it he turns tighter, or he would walk round it for good.
 - **Whoever is shut in between him and a wall, he backs off from** after half a second, as from the bell at his head. Without it he stood at a bend with the wizard he followed wedged behind his shoulder, and neither moved again.
 - **He is not in the push between bodies** (`mode.passes`). He moves others aside after everybody has walked, to the nearest spot that isn't rock. Who has no such spot stays, and he passes over them.
 - **What spells meet** is three allied bodies laid along him, whole again each tick. `shrugs` on their archetype makes a hit count for nothing but the shake of his head.

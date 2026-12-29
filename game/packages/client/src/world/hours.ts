@@ -56,7 +56,9 @@ export const LOOKS: readonly Look[] = [
     grade: plain({ gA: [1, 0.82, 0.15, 1], gWarm: [1.05, 0.98, 0.95], gCool: [0.98, 0.95, 1.06], gLift: [0.06, 0.05, 0.085], gSplit: [0.15, 0.6, 0, 10] }) },
 ];
 /** The scenes whose hours go by, over the golden mood. */
-export const SCENE_HOURS: ReadonlySet<string> = new Set(['opening', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6']);
+export const SCENE_HOURS: ReadonlySet<string> = new Set(['opening', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'stag']);
+/** The hour in a scene of those whose world has no day of its own (sim day.ts). */
+export const SCENE_HOUR: Readonly<Record<string, number>> = { stag: HOUR.night };
 /** The way to the morning's sun, for the leaf shade baked for it. */
 export const DAWN_SUN = LOOKS[1].mood.sunAt;
 /** Is it the morning's sun that shines at `hour`? */

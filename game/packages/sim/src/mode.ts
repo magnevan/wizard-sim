@@ -8,10 +8,12 @@
 import type { Blow } from './blows';
 import type { IceSite } from './ice';
 import type { PlayerInput } from './input';
+import type { YokeSite } from './furrow-yard';
+import type { OxRules } from './ox';
 import type { RoomDef } from './room';
 import type { CheatState, PartyState, Room, World } from './world';
 
-export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'lengths' | 'challenge' | 'barrow' | 'furrow' | 'wilds' | 'trip' | 'road' | 'opening';
+export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'lengths' | 'challenge' | 'barrow' | 'furrow' | 'stag' | 'wilds' | 'trip' | 'road' | 'opening';
 
 export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */
@@ -139,6 +141,12 @@ export interface Mode {
   readonly indoors?: boolean;
   /** The mode's rules for enemies. */
   readonly enemies?: EnemyRules;
+  /** What a fight about the ox tells him (ox.ts). */
+  readonly ox?: OxRules;
+  /** Where the fight for the yoke is (furrow-yard.ts). */
+  readonly yokeAt?: (w: World) => YokeSite;
+  /** May a boar's thorns come up between these two points? Undefined: wherever they can grow (boars.ts). */
+  readonly thornsMay?: (w: World, x1: number, y1: number, x2: number, y2: number) => boolean;
   /** Enemies here run after whoever gets away, cut them off and stand their ground (hunt.ts). */
   readonly hunts?: boolean;
   /** Its low water can be walked into and frozen over (wade.ts). */

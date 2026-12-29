@@ -932,4 +932,7 @@ export const BANK: readonly BankClip[] = [
   {"id":"arc-hop-1","loop":false,"secs":0.085,"src":"made"},
   {"id":"arc-hop-2","loop":false,"secs":0.089,"src":"made"},
   {"id":"arc-hop-3","loop":false,"secs":0.088,"src":"made"},
+  {"id":"grave-call","loop":false,"secs":2.856,"src":"made"},
+  {"id":"grave-wave","loop":false,"secs":1.053,"src":"made"},
+  {"id":"grave-alone","loop":false,"secs":2.617,"src":"made"},
 ];

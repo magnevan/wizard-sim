@@ -1,7 +1,7 @@
 /**
  * The room where fights are rated (?room=challenge&at=<fight id>): one fight of challenges/ in each world, begun whole, with the
  * runes, regen and falls of the roads. Each is at one of the PLACES along the first road through the wilds. With no fight named nobody is about, and once one is over nothing more comes: the client
- * asks about it and begins the next (challenge-panel.ts). Its enemies are the same however many play.
+ * asks about it and begins the next (challenge-panel.ts). Its enemies are the same however many play: a fight made for two is one of its own.
  *
  * All of its state is in enc.state: [1] which fight (NONE: none), and a bit from 8 up for each group that has come, [2] ticks since
  * it began (0: its enemies keep their places), [3] ticks since it was over, below 0 when it was lost. [0] stays 1: the downed stay down (sink.ts).
@@ -57,7 +57,9 @@ function bring(w: World, k: number): void {
   const f = fightOf(w)!, [sx, sy] = f.start ?? [0, 0], [px, py] = PLACES[f.place];
   for (const [who, x, y, el] of f.groups[k].who) {
     const i = spawnEnemy(w, FOE_ARCH[who], px + x, py + y, { face: atan2Turns(sy - y, sx - x) });
-    if (i >= 0 && el) giveElement(w, i, EL[el]);
+    if (i < 0) continue;
+    if (el) giveElement(w, i, EL[el]);
+    if (f.tough) w.bodies.hp[i] = w.bodies.maxHp[i] = w.bodies.maxHp[i] * f.tough;
   }
 }
 

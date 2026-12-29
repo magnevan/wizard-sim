@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARCH, HAUL_PHASE, folkDoes, folkLine, KIND, markerOf, MAX_SEATS, NO_INPUT, step, stopLine, STOP_PHASE, stopPhase, STOPS, TALES, type Room, type World } from '../src';
 import { registerRoom, ROOMS } from '../src/world';
+import { VILLAGER } from '../src/carried';
 import { STOP_SLOTS } from '../src/trip-stops';
 import { TROUBLES } from '../../../../tools/wilds/land-story.mjs';
 import { room } from './trip-walk';
@@ -53,6 +54,9 @@ describe('the story a land tells', () => {
   it('has whoever the goblins got away with on their sledge tied up there too', () => {
     const w = land(), m = mid(w, 'barrow'); w.trip!.haul[0] = HAUL_PHASE.gone; hold(w, m, 3);
     expect(people(w)).toHaveLength(4);
+    // (the same person as on the sledge, and nobody else there looks like her)
+    expect(people(w).filter((i) => folkDoes(w, i)!.who === VILLAGER)).toHaveLength(1);
+    const kept = land(); hold(kept, m, 3); expect(people(kept).filter((i) => folkDoes(kept, i)!.who === VILLAGER)).toHaveLength(0);
   });
   it('has them whisper to a wizard who comes close before the fight is won, one at a time, and whoever was on the sledge says so', () => {
     const w = land(), m = mid(w, 'barrow'); w.trip!.haul[0] = HAUL_PHASE.gone; hold(w, m, 3);

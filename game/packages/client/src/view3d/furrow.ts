@@ -11,8 +11,8 @@ import { hash } from './fx/math';
 import { OxModel } from './ox-model';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
-/** u over the ground that the bell hangs on a wizard's back and on its hook, and u behind a wizard's middle. */
-const BELT = 1.0, HOOK = 2.5, BEHIND = 0.62;
+/** u over the ground that the bell hangs on a wizard's back and on its hook, u behind a wizard's middle and to their left, and its size there. */
+const BELT = 1.0, HOOK = 2.5, BEHIND = 0.45, ASIDE = 0.5, CARRIED = 0.7;
 /** How thick he is to a line of sight, and how high over the ground a wizard is looked for, u. */
 const THICK = 2.1, CHEST = 1.4, HIS_BACK = 3.9;
 /** s a broken fence takes to fall. */
@@ -79,9 +79,10 @@ export class FurrowView {
   }
 
   private hang(w: World, bell: { x: number; y: number; by: number; fixed: boolean }, t: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
+    this.bell.scale.setScalar(bell.by >= 0 ? CARRIED : 1);
     if (bell.by >= 0) {
       const [x, y] = drawnAt(bell.by), a = w.bodies.face[bell.by] * Math.PI * 2, walks = Math.hypot(w.bodies.vx[bell.by], w.bodies.vy[bell.by]) > 0.5;
-      this.bell.position.copy(ground(x - Math.cos(a) * BEHIND, y - Math.sin(a) * BEHIND)); this.bell.position.y += BELT + 0.95;
+      this.bell.position.copy(ground(x - Math.cos(a) * BEHIND + Math.sin(a) * ASIDE, y - Math.sin(a) * BEHIND - Math.cos(a) * ASIDE)); this.bell.position.y += BELT + 0.6;
       this.bell.rotation.set(0, -a, Math.sin(t * (walks ? 11 : 2)) * (walks ? 0.3 : 0.05), 'YXZ');
     } else if (bell.fixed) { this.bell.position.copy(ground(bell.x, bell.y)); this.bell.position.y += HOOK; this.bell.rotation.set(0, 0, Math.sin(t * 3) * 0.12); }
     // (on the ground it stands on its rim, a little askew)

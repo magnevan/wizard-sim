@@ -125,8 +125,8 @@ export class PaintedHud {
   private health = new Bar('fill-red');
   /** Health below zero (sim sink.ts), over the health bar's trough. */
   private debt = new Bar('fill-red', true); private out = false;
-  /** The health a Life ward adds: a thick gold rim round the health bar while the ward is worn, and gold laid over the red as it fills. */
-  private more = new Bar('fill-life', false, true); private rim = img('rim-life', 'rim-life'); private moreOn = false; private openOn = false;
+  /** The health a Life ward adds: a thick gold rim round the health bar while the ward is worn (faded once the extra is spent), and gold laid over the red as it fills. */
+  private more = new Bar('fill-life', false, true); private rim = img('rim-life', 'rim-life'); private moreOn = false; private spent = false; private openOn = false;
   private conc = new Bar('fill-gold');
   private hpNum = mk('div', 'num'); private concNum = mk('div', 'num'); private tag = mk('div', 'lab');
   private banner = mk('div', 'banner');
@@ -360,6 +360,8 @@ export class PaintedHud {
       this.more.root.style.display = this.rim.style.display = worn ? '' : 'none';
       for (const bar of [this.health, this.more]) bar.root.classList.toggle('rimmed', worn);
     }
+    const spent = worn && hp <= own + 0.5;
+    if (spent !== this.spent) { this.spent = spent; this.rim.classList.toggle('spent', spent); }
     if (worn) this.more.set((hp - own) / extra, false, dt);
     this.debt.set(mhp > 0 ? -hp / (SINK.floor * mhp) : 0, false, dt);
     const out = sinkOf(w)?.out[i] === 1;

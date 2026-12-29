@@ -184,9 +184,9 @@ export const CROWDS: readonly Crowd[] = [
   {
     id: 'barrow', caught: [0, 1, 2, 3], tied: [0, 1], leaves: true, cast: [0, 8, 5, 2], names: ['Jory', 'Solvei', 'Idunn', 'Halla'], brought: 3,
     hush: ['Did Hanna send you? Keep your voice down. My feet are killing me.', "Nothing touches him while his dead are standing. I've had three days to watch.", 'They got my goat as well. Have you seen a goat?', "They brought me on the sledge. He's only got as far as my first name."],
-    first: [[{ by: A, text: 'He asked my name and wrote it down. Is Hanna all right?', secs: 4 }, { by: O, text: "Two more names and the page was full. He kept saying so.", secs: 3.6 }]],
+    first: [[{ by: A, text: 'He asked my name and wrote it down. Is Hanna all right?', secs: 4 }, { by: O, text: "He said each name is a death he won't have to die. His hands shook as he wrote.", secs: 4.8 }]],
     tells: [], else: VILLAGE_ELSE, gift: [],
-    words: ["I'm going home. Is it a long way?", "Don't read it. Whatever you do, don't read it out.", 'I had a goat with me. Did you see a goat?'],
+    words: ["I'm going home. Is it a long way?", "Don't read it. Whatever you do, don't read it out.", "Two more names and the page was full. He kept saying so.", 'I had a goat with me. Did you see a goat?'],
   },
   {
     id: 'calm-home', caught: [], calm: true, cast: [1, 0], names: ['Hanna', 'Jory'], when: 'after',

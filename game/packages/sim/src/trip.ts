@@ -39,7 +39,7 @@ import { clearWay, wayTo } from './nav';
 import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, nightStartled, NIGHT_VISITOR, ownDay, pressNight, tickNight } from './night-camp';
 import { leftLand, onwardBring, tickOnward } from './onward';
 import { taleEnded, taleOf, type FolkLine } from './folk';
-import { bellLine, bellPost, bellTarget, furrowMid, furrowSpot, furrowStop, givesUp, onLoad, withFurrow } from './furrow-land';
+import { bellLine, bellPost, bellTarget, furrowMid, furrowSpot, furrowStop, givesUp, onLoad, podsAt, wellArm, withFurrow } from './furrow-land';
 import { ORDER, joinGroup, setOrder } from './director';
 import type { Packs } from './land-tales';
 import { FIGHT_COINS, newPack, packGive } from './pack';
@@ -294,7 +294,7 @@ function tuned(w: World, arch: number): readonly [number, number, number] {
 const eased = (w: World, k: number): number => { const n = k === TOWN ? 0 : w.trip!.stops[slot(k, SS.fell)] - TRIP.eases + 1; let s = 1; for (let q = 0; q < n; q++) s *= TRIP.weaker; return Math.max(TRIP.weakest, s); };
 function foe(w: World, arch: number, x: number, y: number, face = 0, k = TOWN): number {
   const [own, dmg, speed] = tuned(w, arch), hpMult = own * eased(w, k);
-  return spawnEnemy(w, arch, x, y, { hpMult, dmg, speed, face });
+  return spawnEnemy(w, arch, x, y, { hpMult, dmg, speed, face, pods: podsAt(w, k) });
 }
 /** Number n of stop k has this many times his kind's own health: one with the dead round him, or with a name. */
 const stout = (w: World, k: number, n: number): number => { if (k === TOWN) return 1; const s = stopOf(w, k); return s.warded?.by === n ? s.warded.health : s.leads?.n === n ? s.leads.health : 1; };
@@ -329,7 +329,7 @@ function tickLate(w: World, k: number, now: boolean): boolean {
 /** How a crew gets there: 0 it is there from the start, 1 the runner fetches it, 2 something wakes it (Crew.follows). */
 const arrival = (c: Crew): number => (c.rises || (c.comes && (c.follows || c.near)) ? 2 : c.comes ? 1 : 0);
 /** Who stays at home when a stop is made smaller. */
-const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.grabber, ARCH.skeleton, ARCH.cultist];
+const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.grabber, ARCH.skeleton, ARCH.cultist, ARCH.rootling, ARCH.boar];
 /** Who is left at stop k once the land's story has ended, if anybody packs up there (land-tales.ts); a stop that has been laid stays as it is. */
 const packing = (w: World, k: number): Packs | undefined => (k < STOPS.length && taleEnded(w) ? taleOf(w)!.packs[STOPS[k].id] : undefined);
 /** Who of the camp isn't there any more, once those who went for the silver have fallen (barn.ts): every other one, and whoever is more than usual. */
@@ -1313,7 +1313,7 @@ export const TRIP_MODE: Mode = withFurrow(withEnemyMagic(withVillagers({
   enemies: {
     /** Those who stand with the party go back to their own spot when nobody is near. */
     allyPost: (w, i) => { const freed = freedAt(w, i); if (freed) return freed; const k = w.trip!.stop[i] - WITH, at = k >= 0 && k < STOPS.length ? STOPS[k].with?.[w.trip!.place[i]] : undefined, m = at && markerOf(w.def, at[0]); return m && [m.x, m.y]; },
-    holdAt: (w, i) => (rickThrows(w, i, RICK_ROAD) !== undefined ? spot(w, i) : log(w, i)), holdFace: (w, i) => rickThrows(w, i, RICK_ROAD) ?? workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, fetch: heard, staysAt: (w, i) => (holdsUp(w, i) || onLoad(w, i) ? spot(w, i) : undefined), standoff: (w, i, t) => nightStand(w, i) ?? ownGround(w, i, t), target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : bellTarget(w, i)) },
+    holdAt: (w, i) => (rickThrows(w, i, RICK_ROAD) !== undefined ? spot(w, i) : log(w, i) ?? wellArm(w, i)), holdFace: (w, i) => rickThrows(w, i, RICK_ROAD) ?? workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, fetch: heard, staysAt: (w, i) => (holdsUp(w, i) || onLoad(w, i) ? spot(w, i) : undefined), standoff: (w, i, t) => nightStand(w, i) ?? ownGround(w, i, t), target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : bellTarget(w, i)) },
   checkpoints: [
     { id: 'start', name: 'The road into the wilds', apply: () => {} },
     from('cutters', 'The woodcutters', 0, 0.1), from('camp', 'The camp in the woods', 1, 0.08), from('ambush', 'The cart on the road', 2, 0.36), from('town', 'The shadow town', 3, 0.62), from('village', 'The last of the road', 4, 0.85),

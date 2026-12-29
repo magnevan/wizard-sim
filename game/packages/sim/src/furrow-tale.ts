@@ -9,8 +9,9 @@ import type { Tale } from './land-tales';
 import type { Crew, Place, Stop } from './trip-stops';
 
 const A = 0;
-/** Who stands in for the two enemies that are still to be made: goblins' land has nothing nearer. */
-const WALKER = ARCH.skeleton, BOAR = ARCH.grabber, BIG_BOAR = ARCH.brute;
+const WALKER = ARCH.rootwalker, SMALL = ARCH.rootling, BOAR = ARCH.boar, BIG_BOAR = ARCH.greatBoar;
+/** Where a rootwalker that falls drops its pods: among a field's crop, and not at the well. */
+export const PODDED: readonly string[] = ['oatfield', 'village'];
 
 const CAMP_CREWS: readonly Crew[] = [{ sees: 5.5 }, { sees: 5.5, follows: { crew: 0, secs: 4, heard: true } }];
 export const FURROW_TALE: Tale = {
@@ -18,7 +19,8 @@ export const FURROW_TALE: Tale = {
   others: {
     // (all with their backs to whoever comes from anywhere but the furrow; whoever is struck first has a few seconds before the drum turns the others round)
     camp: { who: { 0: ARCH.swarmer, 1: ARCH.wheeler, 2: ARCH.firepot, 4: ARCH.drummer, 6: ARCH.firepot }, crews: CAMP_CREWS, faces: 'camp-view' },
-    village: { who: { 0: WALKER, 1: WALKER, 2: WALKER, 3: WALKER, 4: WALKER, 5: WALKER, 6: WALKER, 7: WALKER }, all: WALKER }, // ROOTWALKERS (5): the village's harvest, here
+    // (out of three fields: as many small ones, whose pods nobody got to, as big ones)
+    village: { who: { 0: WALKER, 1: SMALL, 2: WALKER, 3: SMALL, 4: WALKER, 5: SMALL, 6: WALKER, 7: SMALL }, all: SMALL },
   },
   // (1 and 5 are fields again, and nobody carries a bell or wants one)
   over: ['oatfield', 'village', 'bell', 'roadhome'],
@@ -45,13 +47,13 @@ export function furrowStops(goesRound: number, works: number): readonly Stop[] {
     {
       // yesterday's field near the start: they stand in the rows with their faces along the furrow
       id: 'oatfield', at: 'oatfield', name: "yesterday's field", crews: [{ sees: 8 }], faces: 'oatfield-view',
-      who: at('oatfield', WALKER, 4), // ROOTWALKERS (1): four in the rows, here
-      more: [['oatfield-1', WALKER, 0]],
+      who: at('oatfield', WALKER, 3),
+      more: [['oatfield-3', WALKER, 0]],
     },
     {
       id: 'cabbages', at: 'cabbages', name: 'the cabbage farm', out: 'loft', crews: [{ sees: 9 }],
-      who: at('cabbages', BOAR, 3), // HEDGE BOARS (2): three among the beds, here
-      more: [['cabbages-1', BOAR, 0]],
+      who: at('cabbages', BOAR, 2),
+      more: [['cabbages-2', BOAR, 0]],
     },
     {
       // goblins carry a field off by the cart. Two throw from up on the load, till it burns under them (furrow-land.ts)
@@ -72,16 +74,16 @@ export function furrowStops(goesRound: number, works: number): readonly Stop[] {
       more: [['roadhome-6', ARCH.caster, 0]],
     },
     {
-      // Eivind at his empty well. They mind its arms and not you, until you are at them
+      // Eivind at his empty well. They run for its arms and not for you, till you strike them or cast Life (furrow-land.ts)
       id: 'springwell', at: 'springwell', name: 'the well with an empty ring', out: 'eivind',
       crews: [{ sees: 2.5 }, { sees: 2.5, comes: ['springwell-from-0', 'springwell-from-1'], follows: { crew: 0, secs: 7 } }],
-      who: [...at('springwell', WALKER, 4, 0, works), ['springwell-0', WALKER, 1], ['springwell-1', WALKER, 1], ['springwell-2', WALKER, 1]], // ROOTWALKERS (7): four at the arms and three more, here
-      more: [['springwell-3', WALKER, 1]],
+      who: [...at('springwell', WALKER, 4, 0, works), ['springwell-0', WALKER, 1], ['springwell-1', WALKER, 1]],
+      more: [['springwell-2', WALKER, 1]],
     },
     {
-      id: 'wallow', at: 'wallow', name: 'the wallow', crews: [{ sees: 8 }],
-      who: [['wallow-0', BIG_BOAR, 0], ['wallow-1', BOAR, 0], ['wallow-2', BOAR, 0], ['wallow-3', BOAR, 0]], // HEDGE BOARS (6): one very big and three more, here
-      more: [['wallow-1', BOAR, 0]],
+      id: 'wallow', at: 'wallow', name: 'the wallow', crews: [{ sees: 8 }], // (it is wet, and no thorns grow there: furrow-land.ts)
+      who: [['wallow-0', BIG_BOAR, 0], ['wallow-1', BOAR, 0]],
+      more: [['wallow-2', BOAR, 0]],
     },
     // a quiet yard with a hook. It is over when the bell hangs there (furrow-land.ts); THE LAST FIGHT, the yoke, goes here
     { id: 'farm', at: 'farm', name: "Turid's farm", crews: [], who: [], more: [] },

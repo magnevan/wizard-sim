@@ -101,6 +101,12 @@ const SHOTS = [
   // the goblins with a job, each at his work (--only jobs-wardrum,jobs-called,jobs-wheel,jobs-pots,jobs-land,jobs-drum,jobs-bolt,jobs-band,jobs-fist,jobs-rider,jobs-stir,jobs-bees; sim jobs.ts)
   ...[['wardrum', 'horn', 520], ['called', 'horn', 632], ['wheel', 'wheel', 240], ['pots', 'pots', 58], ['land', 'pots', 100], ['drum', 'drum', 110], ['bolt', 'bolt', 72], ['band', 'band', 100], ['fist', 'rider', 112], ['rider', 'rider', 118], ['stir', 'bees', 95], ['bees', 'bees', 240]]
     .map(([name, at, ticks]) => ({ name: `jobs-${name}`, q: `shot=foes&at=${at}&shotTicks=${ticks}&cam=${at === 'horn' ? 32 : 22}&mood=golden&local=0` })),
+  // rootwalkers and hedge boars (--only furrow-roots-170 and so on; sim roots.ts, boars.ts)
+  ...[['roots', 60], ['roots', 170], ['roots', 260], ['boars', 60], ['boars', 100], ['boars', 170], ['wallow', 110], ['wallow', 200]].map(([at, ticks]) => ({ name: `furrow-${at}-${ticks}`, q: `shot=foes&at=${at}&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
+  // the same, felled: what they leave behind; and somebody casting Life beside the walkers (--only furrow-fall-100,furrow-life-150)
+  ...[['roots', 62], ['roots', 100], ['roots', 390], ['roots', 520], ['boars', 60], ['boars', 100]].map(([at, ticks]) => ({ name: `furrow-fall-${at}-${ticks}`, q: `shot=foes-fall&at=${at}&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
+  ...[145, 165, 190].map((ticks) => ({ name: `furrow-wall-${ticks}`, q: `shot=foes-wall&at=boars&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
+  ...[70, 95, 150].map((ticks) => ({ name: `furrow-life-${ticks}`, q: `shot=foes-life&at=roots&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
   // whole packs a moment after they come (--only packs-line,packs-round and so on; sim foes.ts)
   ...['line', 'camp', 'mender', 'chase', 'pincer', 'ahead', 'round', 'bunch', 'apart', 'swarm'].map((at) => ({ name: `packs-${at}`, q: `shot=foes&at=${at}&shotTicks=45&cam=30&mood=golden&local=0` })),
   { name: 'foes-dead', q: 'shot=foes&at=dead&shotTicks=170&cam=20&mood=golden&local=0' },

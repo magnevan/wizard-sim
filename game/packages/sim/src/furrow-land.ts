@@ -7,20 +7,22 @@
  * It sits on the trip (trip.ts), which asks furrowStop, bellPost and the like for the stops that aren't like other stops. Its state is
  * w.furrow, and only a land with the marker `tale-furrow` has it, or an ox, or anything to carry.
  */
-import { ARCHETYPES } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import { THING, carriedBy, moveThing, layThing, thingOf, withCarry, giveThing, type Thing } from './carry';
-import { T } from './config';
+import { CELL, T } from './config';
+import { EL } from './elements';
 import type { FolkLine } from './folk';
-import { RUNNERS } from './furrow-tale';
+import { PODDED, RUNNERS } from './furrow-tale';
 import { len } from './geom';
 import { BTN, type PlayerInput } from './input';
 import type { Mode, Rest } from './mode';
 import { nightPhase, NIGHT_PHASE } from './night-camp';
 import { OX, OX_DOES, hasOx, layOx, oxNow, shoulder, withOx } from './ox';
 import { markerOf } from './room';
-import { surfAt } from './surfaces';
+import { leansTo, PODS } from './roots';
+import { cellAt, surfAt, touchFloor } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { STOPS } from './trip-stops';
+import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, SURF, alive, type World } from './world';
 
 export const LONG_FURROW = {
@@ -36,6 +38,8 @@ export const LONG_FURROW = {
   said: 4,
   /** The load: u round it that Fire on the ground reaches it, s till it burns, and what the fall costs whoever stands on it (health, s on the ground). */
   load: 2.6, catches: 0.6, falls: 14, floors: 1.6,
+  /** The wallow: how wide it is, u from its middle, and how often it fills again, s. */
+  wallow: 4.2, fills: 2,
   /** With the bell within reach and near a road, the ox hasn't got `moves` u further in `stuck` s: he shoulders his way back to the road, whatever stands there. */
   stuck: 8, moves: 1.2, road: 11,
 } as const;
@@ -56,7 +60,7 @@ function run(w: World, name: string): readonly Spot[] {
   if (!of[name]) { const got: Spot[] = []; for (let m = markerOf(w.def, `${name}-0`); m; m = markerOf(w.def, `${name}-${got.length}`)) got.push(m); of[name] = got; }
   return of[name];
 }
-const BELL = STOPS.findIndex((s) => s.id === 'bell'), HOME = STOPS.findIndex((s) => s.id === 'roadhome'), FARM = STOPS.findIndex((s) => s.id === 'farm'), LOADING = STOPS.findIndex((s) => s.id === 'loading');
+const BELL = STOPS.findIndex((s) => s.id === 'bell'), HOME = STOPS.findIndex((s) => s.id === 'roadhome'), FARM = STOPS.findIndex((s) => s.id === 'farm'), LOADING = STOPS.findIndex((s) => s.id === 'loading'), WELL = STOPS.findIndex((s) => s.id === 'springwell'), WALLOW = STOPS.findIndex((s) => s.id === 'wallow');
 const bell = (w: World): Thing => thingOf(w, THING.bell)!;
 
 /** Has a wizard had the bell, and does it hang on its hook? */
@@ -92,6 +96,25 @@ export function furrowSpot(w: World, k: number, n: number): [number, number] | u
 export function bellTarget(w: World, i: number): number {
   const by = w.furrow && w.trip!.stop[i] === HOME + 1 ? bell(w).by : -1;
   return by >= 0 && by < MAX_SEATS && alive(w, by) ? by : -1;
+}
+
+/** How many pods somebody of stop k has. */
+export const podsAt = (w: World, k: number): number => (w.furrow && PODDED.includes(STOPS[k]?.id) ? PODS.each : 0);
+/** Walker i at the well runs to the arm it pulls at, whoever stands about, till it is hurt or somebody's Life draws it. */
+export function wellArm(w: World, i: number): [number, number] | undefined {
+  const b = w.bodies;
+  if (!w.furrow || w.trip!.stop[i] !== WELL + 1 || b.arch[i] !== ARCH.rootwalker || b.hp[i] < b.maxHp[i] || leansTo(w, i) >= 0) return undefined;
+  const m = markerOf(w.def, `springwell-${w.trip!.place[i] % 4}`);
+  return m && [m.x, m.y];
+}
+/** Water stands in the wallow while the boars have it. What is frozen or burns there stays so. */
+function tickWallow(w: World): void {
+  const m = markerOf(w.def, 'wallow-0'), p = w.trip!.stops[WALLOW * STOP_SLOTS], r = LONG_FURROW.wallow;
+  if (!m || w.clock[0] % T(LONG_FURROW.fills) || (p !== STOP_PHASE.laid && p !== STOP_PHASE.fight)) return;
+  for (let y = -r; y <= r; y += CELL) for (let x = -r; x <= r; x += CELL) {
+    const c = x * x + y * y > r * r ? -1 : cellAt(w, m.x + x, m.y + y);
+    if (c >= 0 && (w.surf.kind[c] === SURF.none || w.surf.kind[c] === SURF.water)) touchFloor(w, c, EL.water);
+  }
 }
 
 /** A runner of the bell's stop who still stands. */
@@ -231,7 +254,7 @@ export function withFurrow(m: Mode): Mode {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); w.furrow = isFurrowLand(w) ? { state: new Int32Array(F.size), at: new Float64Array(2) } : null; },
     setup: (w, opts) => { m.setup(w, opts); if (w.furrow) start(w); },
-    director: (w) => { if (w.furrow && hasOx(w)) { tickBell(w); tickLoad(w); tickStuck(w); } m.director(w); },
+    director: (w) => { if (w.furrow && hasOx(w)) { tickBell(w); tickLoad(w); tickWallow(w); tickStuck(w); } m.director(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.furrow ? [w.furrow] : [])],
   };
   return withCarry(withOx(inner, isFurrowLand), uses, isFurrowLand);

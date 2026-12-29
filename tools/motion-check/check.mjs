@@ -14,6 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { isFall, isLoop, measure } from './measure.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), REPO = join(HERE, '../..'), MODELS = join(REPO, 'game/content/assets/models');
+/** Models that aren't on Meshy's skeleton of a person, which every measure here goes by (hands, head, hips): `--all` names them, and their moves are judged by eye. */
+const UNMEASURED = { wizard: 'a kit of bodies and staffs, posed by the game', boar: 'four legs' };
 const KINDS = ['blow', 'push', 'throw', 'shot', 'act'];
 const TYPES = { js: 'text/javascript', html: 'text/html' };
 
@@ -81,8 +83,7 @@ export function aboutModel(slug, file = join(MODELS, `${slug}.glb`)) {
 /** Every model in the game against known.json: what is new, and what known.json lists though nothing flags it any more. */
 async function checkAll(checker) {
   const known = JSON.parse(readFileSync(join(HERE, 'known.json'), 'utf8')), fresh = [], met = new Set(); let moves = 0;
-  // wizard.glb is a kit of bodies and staffs, posed by the game
-  const queue = readdirSync(MODELS).filter((f) => f.endsWith('.glb') && f !== 'wizard.glb').map((f) => f.slice(0, -4));
+  const queue = readdirSync(MODELS).filter((f) => f.endsWith('.glb') && !UNMEASURED[f.slice(0, -4)]).map((f) => f.slice(0, -4));
   await Promise.all([1, 2, 3].map(async () => {
     while (queue.length) {
       const slug = queue.shift(), r = await checker.look(join(MODELS, `${slug}.glb`), { pictures: false, about: aboutModel(slug) }); moves += r.moves.length;
@@ -99,6 +100,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const checker = await openChecker();
     try {
       const r = await checkAll(checker);
+      for (const [m, why] of Object.entries(UNMEASURED)) console.log(`NOT MEASURED ${m}: ${why}.`);
       for (const f of r.fresh) console.log(`NEW ${f}`);
       for (const k of r.gone) console.log(`GONE ${k}: nothing flags it now; take it out of known.json.`);
       console.log(`${r.moves} moves measured, ${r.known} known findings, ${r.fresh.length} new, ${r.gone.length} gone.`);

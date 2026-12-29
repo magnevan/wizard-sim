@@ -1,11 +1,12 @@
 /** The land of the long furrow (furrow-land.ts, furrow-tale.ts): the bell goes from goblin to goblin with the ox after it, whoever takes it leads him home, and the land's story ends at the farm's hook. On the road of the ox's own room, with the story's markers put on it. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ARCH, BTN, EL, KIND, LONG_FURROW, MAX_ADDED, MAX_SEATS, NO_INPUT, OX, STOPS, STOP_PHASE, THING, bellHung, bellTaken, carriedBy, createWorld, floorDisc, folkLine, hashWorld, loadBurnt, markerOf, onLoad, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, type Room, type World } from '../src';
-import { ROOMS, registerRoom } from '../src/world';
+import { ROOMS, SURF, registerRoom } from '../src/world';
+import { surfAt } from '../src/surfaces';
 import { bellAt, leadHome, takeBell, tick } from './furrow-walk';
 
 type Pt = [number, number];
-const ID = 'landb1000009' as Room;
+const ID = 'landb1000009' as Room, FIELDS = 'landb1000008' as Room;
 const at = (w: World, id: string): Pt => { const m = markerOf(w.def, id)!; return [m.x, m.y]; };
 beforeAll(() => {
   const def = ROOMS['furrow' as Room], m = (id: string): Pt => { const q = def.markers.find((k) => k.id === id)!; return [q.x, q.y]; };
@@ -19,6 +20,11 @@ beforeAll(() => {
     put('farm', road[5], -3), put('roadhome', logs, 0, 3), ...Array.from({ length: 7 }, (_, n) => put(`roadhome-${n}`, logs, 7 + (n % 3) * 1.6, 1 + (n % 4) * 1.3)),
     put('turid', road[2]), put('turid-0', road[2], 2), put('turid-home', road[5], -6), put('turid-home-0', road[5], -6, 3), put('sleeper', end), put('sleeper-0', end, 0, 3.4),
     put('loading', walk[1], 0, 2), put('loading-load', walk[1], 0, -2), ...Array.from({ length: 7 }, (_, n) => put(`loading-${n}`, walk[1], (n - 3) * 1.4, n < 2 ? -2 : 3)),
+  ] });
+  // the same with a field, a well and a wallow each on a stretch of its own
+  const land = ROOMS[ID], by = (id: string, p: Pt, spots: Pt[]) => [put(id, p), ...spots.map(([x, y], n) => put(`${id}-${n}`, p, x, y))];
+  registerRoom(FIELDS, { ...land, id: FIELDS, markers: [...land.markers.filter((q) => !/^(loading|bell-end|roadhome)/.test(q.id) || q.id.startsWith('bell-end')),
+    ...by('oatfield', road[3], [[-3, 0], [-1, 0], [1, 0], [3, 0]]), ...by('springwell', road[4], [[-3, -1], [3, -1], [-2, 2], [2, 2]]), put('springwell-from-0', road[4], -30), put('springwell-from-1', road[4], 30), ...by('eivind', road[4], [[0, 0]]), ...by('wallow', road[2], [[0, 0], [-3, 1], [3, 1], [-5, 0]]),
   ] });
 });
 const land = (seats = 1): World => createWorld(3, seats, { room: ID, dummies: false });
@@ -75,6 +81,25 @@ describe('the long furrow', () => {
     const up = [...w.bodies.kind.keys()].filter((i) => onLoad(w, i)); expect(up.length).toBe(2); expect(loadBurnt(w)).toBe(-1);
     const hp = up.map((i) => w.bodies.hp[i]); floorDisc(w, m[0], m[1], 2.6, EL.fire, 2, 0); hold(w, [m[0], m[1] + 14], LONG_FURROW.catches + 0.4);
     expect(loadBurnt(w)).toBeGreaterThan(0); up.forEach((i, n) => expect(w.bodies.hp[i]).toBeLessThan(hp[n])); expect(up.some((i) => onLoad(w, i))).toBe(false);
+  });
+  /** Those of a stop who stand, by kind. */
+  const those = (w: World, stop: string, arch: number): number[] => [...w.bodies.kind.keys()].filter((i) => w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 && w.bodies.arch[i] === arch && STOPS[w.trip!.stop[i] - 1]?.id === stop);
+  it('has a rootwalker that falls in a field leave pods, which count until they are beaten, and one at the well none', () => {
+    const w = createWorld(3, 1, { room: FIELDS, dummies: false });
+    for (const [stop, pods] of [['oatfield', 3], ['springwell', 0]] as const) {
+      const [x, y] = at(w, stop); hold(w, [x, y + 9], 3); const all = those(w, stop, ARCH.rootwalker); expect(all.length).toBeGreaterThanOrEqual(4);
+      w.bodies.hp[all[0]] = 0; hold(w, [x, y + 12], 0.5); expect(those(w, stop, ARCH.pod).length, stop).toBe(pods);
+    }
+  });
+  it('has the walkers at the well go for its arms past a wizard, until one of them is struck', () => {
+    const w = createWorld(3, 1, { room: FIELDS, dummies: false }), [x, y] = at(w, 'springwell'), b = w.bodies; hold(w, [x, y + 14], 2); hold(w, [x, y + 1.2], 30);
+    const all = those(w, 'springwell', ARCH.rootwalker); expect(all.length).toBeGreaterThan(4); expect(b.hp[0]).toBe(b.maxHp[0]);
+    for (const i of all) { const n = w.trip!.place[i] % 4, p = at(w, `springwell-${n}`); expect(Math.hypot(b.x[i] - p[0], b.y[i] - p[1]), `walker ${i}`).toBeLessThan(4.5); }
+    b.hp[all[0]] -= 5; let hurt = false; for (let t = 0; t < 600 && !hurt; t++) { b.x[0] = x; b.y[0] = y + 1.2; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); hurt = b.hp[0] < b.maxHp[0]; } expect(hurt).toBe(true);
+  });
+  it('has one great boar and two others in a wet wallow for one wizard', () => {
+    const w = createWorld(3, 1, { room: FIELDS, dummies: false }), p = at(w, 'wallow-0'); hold(w, [p[0], p[1] + 14], 3);
+    expect([those(w, 'wallow', ARCH.greatBoar).length, those(w, 'wallow', ARCH.boar).length]).toEqual([1, 2]); expect(surfAt(w, p[0] + 1, p[1])).toBe(SURF.water);
   });
   it('runs the same again from a kept moment', () => {
     const w = land(); hold(w, bellAt(w), 2); const kept = snapshot(w), on = (): number => { for (let q = 0; q < 240; q++) step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); return hashWorld(w); };

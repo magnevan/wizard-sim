@@ -37,6 +37,10 @@ const PACKS: [string, Who[], Who[]?][] = [
   ['one of each', of([A.shieldbearer, 1], [A.grabber, 1], [A.caster, 1], [A.firepot, 1], [A.drummer, 1], [mends, 1], [A.swarmer, 2])],
   ['knight, 6 skeletons', of([A.deadKnight, 1], [A.skeleton, 6])],
   ['necromancer, 6 skeletons', of([A.necromancer, 1], [A.skeleton, 6])],
+  ['4 rootwalkers', of([A.rootwalker, 4])],
+  ['3 boars', of([A.boar, 3])],
+  ['big boar, 3 boars', of([A.greatBoar, 1], [A.boar, 3])],
+  ['big boar, 2 boars', of([A.greatBoar, 1], [A.boar, 2])],
   ['2 bruisers, 4 cultists', of([A.cultBruiser, 2], [A.cultist, 4])],
   ['2 bruisers, priest, 4 cultists', of([A.cultBruiser, 2], [A.cultPriest, 1], [A.cultist, 4])],
 ];

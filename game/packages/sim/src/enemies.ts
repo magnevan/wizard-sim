@@ -45,10 +45,12 @@ import { wadePace } from './wade';
 import { TERRAIN_HIT, damageWall, glassBetween, isField, segDist, walkOf } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, type World } from './world';
+import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
+import { boarsWay, runBoar, tickBoarThorns } from './boars';
+import { drawnTo, dropPods, leansTo, planRoots, tickPod, turnRate, turning } from './roots';
 
 const TRACK_SHARE = 0.55;
 /** Is body i winding up a charge, not a blow? (`grabHp`, which only a grabber has a use for, says so from markCharge until its next state: setAi.) */
@@ -216,6 +218,8 @@ export function tickEnemies(w: World): void {
   planFan(w);
   planDrums(w);
   planWarDrums(w);
+  planRoots(w);
+  tickBoarThorns(w);
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) continue;
     const a = ARCHETYPES[b.arch[i]], ally = b.kind[i] === KIND.ally, g = b.grp[i], order = g >= 0 ? w.dir.order[g] : ORDER.none;
@@ -224,6 +228,7 @@ export function tickEnemies(w: World): void {
     const heaves = a.attack === ATTACK.great ? b.slamY[i] : 0, waited = b.aiT[i];
     if (a.attack === ATTACK.great) b.slamY[i] = 0; // he goes on with it only where manBow says so
     if (a.passive) continue; // straw targets, brambles, vine knots
+    if (b.arch[i] === ARCH.pod) { tickPod(w, i); continue; }
     if (!canAct(w, i)) {
       if (b.ai[i] === AI.grab) release(w, i);
       if (a.calls && b.ai[i] === AI.windup) breakCall(w, i);
@@ -234,6 +239,7 @@ export function tickEnemies(w: World): void {
     if (!chillHolds(w, i)) b.aiT[i]++;
     if (driven && b.ai[i] === AI.cooldown && a.attack !== ATTACK.slam && w.clock[0] % JOBS.drumRest === 0) b.aiT[i]++; // (a shockwave's age is aiT)
     if (b.ai[i] === AI.cooldown && a.attack === ATTACK.slam) slamWave(w, i);
+    if (b.ai[i] === AI.dash && a.charge?.thorns) { if (runBoar(w, i, strike)) setAi(w, i, AI.cooldown); continue; }
     if (b.ai[i] === AI.dash) { (a.charge ? runDown : dash)(w, i); continue; }
     if (b.ai[i] === AI.grab) { grab(w, i); continue; }
 
@@ -259,6 +265,7 @@ export function tickEnemies(w: World): void {
     if (t < 0 || !isPrey(w, i, t)) {
       if (b.ai[i] === AI.windup) setAi(w, i, AI.approach);
       t = order ? orderTarget(w, i, g, order) : rules?.target?.(w, i) ?? -1; // the order's pick, or the mode's (the battery: your own lane's defence)
+      if (t < 0 && a.leans) { t = drawnTo(w, i); if (t >= 0 && !isPrey(w, i, t)) t = -1; }
       if (t < 0) t = nearestPrey(w, i);
     }
     if (order === ORDER.jab && t >= 0 && t === w.dir.body[g] && jab(w, i, a, t, g)) continue;
@@ -275,6 +282,7 @@ export function tickEnemies(w: World): void {
       continue;
     }
     const [sx, sy, live] = spot!;
+    if (a.leans && b.ai[i] === AI.approach && t === leansTo(w, i) && turning(w, i)) { turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]), turnRate); continue; }
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
     const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * huntPace(w, i, t, gap);
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
@@ -285,7 +293,7 @@ export function tickEnemies(w: World): void {
 
     if (b.ai[i] === AI.approach) {
       const c = a.charge;
-      if (c && live && !b.root[i] && d >= c.from && d <= c.to && (!c.leaps || w.mode.hunts) && b.aiT[i] > T(c.rest * (c.leaps ? 1 + ((i * 0.618034) % 1) : 1)) && clearWay(w, b.x[i], b.y[i], sx, sy)) { setAi(w, i, AI.windup); markCharge(w, i, sx, sy); continue; }
+      if (c && live && !b.root[i] && d >= c.from && d <= c.to && (!c.leaps || w.mode.hunts) && b.aiT[i] > T(c.rest * (c.leaps ? 1 + ((i * 0.618034) % 1) : 1)) && (c.thorns ? boarsWay(w, i, b.x[i], b.y[i], sx, sy) : clearWay(w, b.x[i], b.y[i], sx, sy))) { setAi(w, i, AI.windup); markCharge(w, i, sx, sy); continue; }
       if (live && waiting(i) && clearWay(w, b.x[i], b.y[i], sx, sy)) { // no room at its target; with a wall or a barrier between, they all come on
         const wait = prowl(w, i, sx, sy, walked);
         if (wait.spot) { lookFrom(w, i, faced, prowlFace(w, i, wait.spot, sx, sy)); move(w, i, wait.spot, t, speed * prowlPace(i, d)); }
@@ -309,8 +317,8 @@ export function tickEnemies(w: World): void {
         if (a.attack === ATTACK.slam && gap > a.reach && wallInReach(w, i, a.reach + 0.45) >= 0) { b.lockX[i] = wallSpot[0]; b.lockY[i] = wallSpot[1]; }
       }
     } else if (b.ai[i] === AI.windup) {
-      if ((a.attack === ATTACK.bolt || a.attack === ATTACK.grab) && b.aiT[i] < T(a.windup * TRACK_SHARE)) {
-        const flies = a.bolt?.speed ?? a.grab?.dashSpeed ?? 0, [ax, ay] = live && flies ? leadOf(w, i, t, a.windup - b.aiT[i] / T(1), flies) : [0, 0];
+      if ((a.attack === ATTACK.bolt || a.attack === ATTACK.grab || a.burrows) && b.aiT[i] < T(a.windup * TRACK_SHARE)) {
+        const flies = a.bolt?.speed ?? a.grab?.dashSpeed ?? (a.burrows ? a.slamSpeed! : 0), [ax, ay] = live && flies ? leadOf(w, i, t, a.windup - b.aiT[i] / T(1), flies) : [0, 0];
         b.lockX[i] = sx + ax; b.lockY[i] = sy + ay;
       }
       if (a.attack === ATTACK.lob && b.aiT[i] < T(a.windup * TRACK_SHARE)) { // ahead of who walks, by some of what they'll have walked
@@ -626,10 +634,10 @@ function slamWave(w: World, i: number): void {
   const dmg = a.damage * b.dmgMult[i];
   for (let s = 0; s < b.kind.length; s++) {
     if (b.team[s] !== TEAM.players || !alive(w, s) || b.downed[s]) continue;
-    if (b.slamBy[s] === i && b.slamAt[s] === at) continue;
+    if (sweptBy(w, s, i, at)) continue;
     const ox2 = b.x[s] - lx, oy2 = b.y[s] - ly, od = len(ox2, oy2);
     if (od - b.r[s] > r || len(b.x[s] - ox, b.y[s] - oy) - b.r[s] > front) continue;
-    b.slamBy[s] = i; b.slamAt[s] = at;
+    sweep(w, s, i, at);
     strike(w, i, s, dmg, a.knockback, od > 0.05 ? ox2 / od : cosTurns(b.face[i]), od > 0.05 ? oy2 / od : sinTurns(b.face[i]));
   }
   if (prev < dc && front >= dc) {
@@ -642,7 +650,7 @@ function slamWave(w: World, i: number): void {
   }
   if (front >= dc + r) {
     let hit = 0;
-    for (let s = 0; s < b.kind.length; s++) if (b.slamBy[s] === i && b.slamAt[s] === at) hit = 1;
+    for (let s = 0; s < b.kind.length; s++) if (sweptBy(w, s, i, at)) hit = 1;
     w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.slamDone, who: i, x: lx, y: ly, amount: hit });
   }
 }
@@ -729,6 +737,7 @@ export function tickDeaths(w: World): void {
     const status = (b.frozen[i] ? STATUS_BIT.frozen : 0) | (b.wet[i] ? STATUS_BIT.wet : 0) | (b.burn[i] ? STATUS_BIT.burning : 0) | (b.stun[i] ? STATUS_BIT.stunned : 0) | (b.chill[i] > 0.17 ? STATUS_BIT.chilled : 0);
     // look = archetype; el, status and the blow's direction (x2, y2) let the view pick a death that fits.
     w.events.push({ tick: w.clock[0], kind: 'fizzle', who: i, x: b.x[i], y: b.y[i], ev: EV.death, text: 'dies', look: b.arch[i], el: b.lastEl[i], mix: b.lastMix[i], shape: b.lastKind[i], status, x2: b.lastDX[i], y2: b.lastDY[i], amount: -b.hp[i] });
+    if (b.arch[i] === ARCH.rootwalker) dropPods(w, i); // (while its slot is still its own: the mode knows whose they are by it)
     b.kind[i] = KIND.none;
     // a fire pot goblin killed by fire: his pots go off at his feet
     if (ARCHETYPES[b.arch[i]].lob && (b.burn[i] > 0 || b.lastEl[i] === EL.fire)) burstPot(w, b.burnSrc[i], b.x[i], b.y[i], JOBS.potsBurst, JOBS.potsHarm);

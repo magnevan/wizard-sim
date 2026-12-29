@@ -26,7 +26,7 @@ import { STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt,
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { indoorsClip } from './indoors';
-import { JEWELS, blinkOff, darken, jewelOf, wears } from './worn';
+import { JEWELS, blinkOff, dimmed, dimming, jewelOf, wears } from './worn';
 import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, wardClickKind, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { castTires } from './tired';
@@ -327,10 +327,13 @@ export function selfWorks(w: World, i: number): boolean {
   return spec.shape !== 'none' && stylePays(w, i, spec);
 }
 
-/** The crown's jewels (worn.ts): one goes dark once `spec` has spent the last rune of its element. Runes in the queue aren't spent. */
+/**
+ * The crown's jewels (worn.ts): `spec` has just been paid, or kept up, and left less than one whole rune of a jewel's element
+ * (runes in the queue aren't spent). The jewel goes dark when the cast is over, unless a whole rune came back (refundUnspent).
+ */
 function spendJewels(w: World, i: number, spec: SpellSpec): void {
   if (!wears(w, i, 'crown') || possessed(w, i) || w.cheats.flags[i] & CHEAT.infinite) return;
-  for (const { el } of JEWELS) if (jewelOf(w, i, el) === 'lit' && poolCost(spec.counts, 0, el) && w.seats.runes[rune(w, i, el)] + queuedOf(w, i, el) < 1) darken(w, i, el);
+  for (const { el } of JEWELS) if (jewelOf(w, i, el) === 'lit' && poolCost(spec.counts, 0, el) && w.seats.runes[rune(w, i, el)] + queuedOf(w, i, el) < 1) dimming(w, i, el, true);
 }
 
 /** Pays for the queue's runes in `q` (loaded): what is paid beyond them goes back to its pool, and what is still owed is let go. */
@@ -353,7 +356,7 @@ function payCast(w: World, i: number, castId: number, q: readonly Element[]): Sp
   s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? Math.min(1, s.bufCharge[i] / chargeTicks(spec)) : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up
   s.bufCharge[i] = 0;
   s.conc[i] -= lumpOf(w, i, spec);
-  if (!spec.channel) spendJewels(w, i, spec); // (a channel's runes may still come back: when it starts to flow)
+  spendJewels(w, i, spec);
   return spec;
 }
 
@@ -415,6 +418,7 @@ function refundUnspent(w: World, i: number, spec: SpellSpec, share: number): voi
   for (let id = 1; id <= KEYED_EL; id++) {
     if (isStyle(id)) continue;
     const back = poolCost(spec.counts, 0, id) * (1 - share);
+    if (back >= 1) dimming(w, i, id, false);
     if (back > 0) w.seats.runes[rune(w, i, id)] = Math.min(poolCap(w, i, id), w.seats.runes[rune(w, i, id)] + back);
   }
 }
@@ -576,7 +580,7 @@ function toRecovery(w: World, i: number, seconds = RHYTHM.recovery, cancels = fa
 
 function windupTick(w: World, i: number, held: number, act: boolean): void {
   const s = w.seats, b = w.bodies;
-  if (!act) { spendJewels(w, i, specOf(w, i)); toRecovery(w, i); return; } // a stun breaks the cast; its runes are spent
+  if (!act) { toRecovery(w, i); return; } // a stun breaks the cast; its runes are spent
   if (s.timer[i] > 0) { s.timer[i]--; return; }
   const spec = specOf(w, i);
   if (spec.charge && held & BTN.force && !possessed(w, i)) { s.phase[i] = PHASE.charge; s.chanTicks[i] = 0; return; }
@@ -602,6 +606,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): v
   s.aimY[i] = inp.aimY * AIM_UNIT;
   if (s.aimX[i] !== 0 || s.aimY[i] !== 0) b.face[i] = aimFace(w, i);
 
+  if (s.phase[i] === PHASE.idle || s.phase[i] === PHASE.recover) dimmed(w, i);
   if (s.hopT[i] > 0) s.hopT[i]--;
   if (s.hopCd[i] > 0) s.hopCd[i]--;
 
@@ -792,7 +797,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): v
     }
     case PHASE.channel: {
       const spec = specOf(w, i);
-      if (!act) { spendJewels(w, i, spec); toRecovery(w, i); break; } // a stun breaks it; its runes are spent
+      if (!act) { toRecovery(w, i); break; } // a stun breaks it; its runes are spent
       if (!(held & BTN.force)) {
         // Let go inside the free time: what is left of it comes back in runes (RHYTHM.channelLeast), and all of it when nothing left your hands. A fixture's stream is paid in full.
         if (!possessed(w, i)) refundUnspent(w, i, spec, s.chanTicks[i] ? Math.min(1, Math.max(RHYTHM.channelLeast, s.chanTicks[i] / T(RHYTHM.naturalChannel))) : 0);
@@ -809,10 +814,10 @@ export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): v
           s.runes[k] -= (RHYTHM.upkeep * c) / 60;
           if (s.runes[k] <= 0) { s.runes[k] = 0; dry = true; }
         }
-        if (dry) { spendJewels(w, i, spec); toRecovery(w, i); break; }
+        spendJewels(w, i, spec);
+        if (dry) { toRecovery(w, i); break; }
       }
       channelTick(w, i, spec, aimFace(w, i));
-      if (!s.chanTicks[i] || s.chanTicks[i] >= T(RHYTHM.naturalChannel)) spendJewels(w, i, spec);
       echoChannel(w, i, spec, aimFace(w, i)); // Survive's Echo: a free copy trailing your aim
       s.chanTicks[i]++;
       break;

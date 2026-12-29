@@ -1120,8 +1120,8 @@ export function runesOf(w: World, i: number, id: number, usual = false): number 
   if (!cheat || usual || driving) return base + more;
   return Math.max(0, Math.min(Math.max(base, fullRunes(id)), base + cheat)) + more;
 }
-/** The most a cheat can give seat `i` of element `id`: its full size, or what the game gives when that is more. */
-export const runeCap = (w: World, i: number, id: number): number => Math.max(fullRunes(id), runesOf(w, i, id, true));
+/** The most a cheat can give seat `i` of element `id`: its full size and what an item adds, or what the game gives when that is more. */
+export const runeCap = (w: World, i: number, id: number): number => Math.max(fullRunes(id) + itemRunes(w, i, id), runesOf(w, i, id, true));
 /** Max runes of element `id` for seat `i`. */
 export const runeMax = (w: World, i: number, id: number): number =>
   id > KEYED_EL || id === EL.shield || id === EL.sigil ? 0 : runesOf(w, i, id); // Ice has no pool (made from Water's and Cold's); Shield and Sigil are styles (concMax, bindMax)

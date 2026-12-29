@@ -3,7 +3,7 @@
  * and which of the crown's jewels are dark, are bits of that seat's cheat flags, so they cross to the next room and to
  * every peer with the other cheats. why: code/2026-12-29-trial-items-are-cheat-flags
  */
-import { EL } from './elements';
+import { EL, N_EL } from './elements';
 import type { World } from './world';
 
 /** How many a wizard wears at once. */
@@ -52,6 +52,18 @@ export function wear(w: World, i: number, k: number, on: boolean): boolean {
   return true;
 }
 /** Every jewel of seat `i`'s crown is lit again: it slept. */
-export const relight = (w: World, i: number): void => { w.cheats.flags[i] &= ~DARK; };
-/** Seat `i`'s jewel of element `id` goes dark. */
-export const darken = (w: World, i: number, id: number): void => { for (const j of JEWELS) if (j.el === id) w.cheats.flags[i] |= j.dark; };
+export const relight = (w: World, i: number): void => { w.cheats.flags[i] &= ~DARK; w.cheats.runes[owing(i)] = 0; };
+/** Where Cheats.runes keeps which of seat `i`'s jewels a cast now under way has spent (a bit each, in JEWELS' order): Ice's place, which has no runes to give or take. */
+const owing = (i: number): number => i * N_EL + EL.ice - 1;
+/** The cast under way has spent (or given back) the last rune of element `id`: its jewel goes dark when the cast is over. */
+export function dimming(w: World, i: number, id: number, on: boolean): void {
+  const r = w.cheats.runes, k = owing(i);
+  JEWELS.forEach((j, q) => { if (j.el === id) r[k] = on ? r[k] | (1 << q) : r[k] & ~(1 << q); });
+}
+/** Seat `i`'s cast is over: the jewels it spent go dark. */
+export function dimmed(w: World, i: number): void {
+  const k = owing(i), now = w.cheats.runes[k];
+  if (!now) return;
+  JEWELS.forEach((j, q) => { if (now & (1 << q)) w.cheats.flags[i] |= j.dark; });
+  w.cheats.runes[k] = 0;
+}

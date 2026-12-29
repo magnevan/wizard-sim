@@ -267,13 +267,15 @@ export class ToolsPanel extends DebugPanel {
     WEARS.forEach((item, k) => {
       const line = h('div', 'tune-line'), lab = h('label', 'tune-check'), box = h('input');
       box.type = 'checkbox'; box.dataset.cheat = `item-${item.id}`; lab.title = item.says;
-      box.addEventListener('change', () => this.cheat({ do: 'wear', who: this.who, arg: k + (box.checked ? 0 : WEAR_OFF) }));
+      const room = (s: number): boolean => !wears(this.world, s, item.id) && wornBy(this.world, s) < WEAR_SLOTS;
+      // on for everybody picked who has a slot for it; nobody does: off
+      box.addEventListener('change', () => { this.cheat({ do: 'wear', who: this.who, arg: k + (this.seats().some(room) ? 0 : WEAR_OFF) }); this.sync(); });
       lab.append(box, document.createTextNode(`${item.name}: ${item.short}`));
       line.appendChild(lab); body.appendChild(line);
       this.syncs.push(() => {
         const w = this.world, on = this.seats(), n = on.filter((s) => wears(w, s, item.id)).length;
         box.checked = n > 0 && n === on.length; box.indeterminate = n > 0 && n < on.length;
-        box.disabled = !box.checked && on.every((s) => wears(w, s, item.id) || wornBy(w, s) >= WEAR_SLOTS);
+        box.disabled = n === 0 && !on.some(room);
       });
     });
     body.appendChild(hint);

@@ -1,6 +1,6 @@
 /** Items worn (worn.ts): two slots, the Life stone, the Blink boots and the crown. */
 import { describe, expect, it } from 'vitest';
-import { BTN, CASTING, EL, MAX_SEATS, NO_INPUT, N_EL, WEARS, WEAR_OFF, applyCheat, blinkCost, cheatInput, cheatsOf, concMax, createWorld, hashWorld, jewelOf, restore, runeMax, runesOf, snapshot, step, wears, wornBy, type PlayerInput, type WearId, type World } from '../src';
+import { BTN, CASTING, EL, MAX_SEATS, NO_INPUT, N_EL, WEARS, WEAR_OFF, applyCheat, blinkCost, cheatInput, cheatsOf, concMax, createWorld, hashWorld, jewelOf, restore, runeCap, runeMax, runesOf, snapshot, step, wears, wornBy, type PlayerInput, type WearId, type World } from '../src';
 
 const at = (id: WearId): number => WEARS.findIndex((x) => x.id === id);
 const on = (w: World, id: WearId, who?: number): boolean => applyCheat(w, { do: 'wear', who, arg: at(id) });
@@ -15,7 +15,7 @@ const go = (w: World, input: Partial<PlayerInput> = {}, ticks = 1): void => { fo
 /** Queues `els` and casts them with Force, held for `hold` ticks. */
 function cast(w: World, els: number[], hold: number, buttons: number = BTN.force): void {
   for (const e of els) { go(w, { press0: e }); go(w); }
-  go(w, { buttons }, hold); go(w, {}, 3);
+  go(w, { buttons }, hold); go(w, {}, 40); // (wound up, cast and over)
 }
 const held = (w: World, id: number): number => w.seats.runes[id - 1];
 const pool = (w: World, id: number): [number, number] => [Math.floor(held(w, id)), runeMax(w, 0, id)];
@@ -88,7 +88,7 @@ describe('worn items', () => {
   it('a beam spends its runes once it flows, however much came back while it did', () => {
     const w = arena();
     on(w, 'crown', 0);
-    cast(w, [EL.fire, EL.fire], 60);
+    cast(w, [EL.fire, EL.fire], 100);
     expect(jewelOf(w, 0, EL.fire)).toBe('dark');
     const v = arena();
     on(v, 'crown', 0);
@@ -96,7 +96,28 @@ describe('worn items', () => {
     expect(jewelOf(v, 0, EL.fire)).toBe('lit');
     go(v, { buttons: BTN.force }, 300); v.seats.runes[EL.fire - 1] = 1; // (held past its natural end, upkeep eats into the other one)
     v.seats.runes[EL.cold - 1] = v.seats.runes[EL.life - 1] = 0; go(v, { buttons: BTN.force }, 5);
+    expect(jewelOf(v, 0, EL.fire)).toBe('lit'); // (while it flows)
+    go(v, {}, 3);
     expect(jewelOf(v, 0, EL.fire)).toBe('dark');
+  });
+
+  it('a spell let go early gives its rune back, and the jewel with it', () => {
+    const w = arena();
+    on(w, 'crown', 0);
+    cast(w, [EL.fire, EL.fire], 20);
+    expect([jewelOf(w, 0, EL.fire), runeMax(w, 0, EL.fire), held(w, EL.fire) > 1.5]).toEqual(['lit', 2, true]);
+    const v = arena();
+    on(v, 'crown', 0);
+    cast(v, [EL.arcane, EL.fire, EL.fire], 1, BTN.weapon); // (a burst, not charged)
+    expect([jewelOf(v, 0, EL.fire), held(v, EL.fire) >= 1]).toEqual(['lit', true]);
+  });
+
+  it('All runes gives an item its rune on top of the full size', () => {
+    const w = arena(), most = runeCap(w, 0, EL.life);
+    on(w, 'stone', 0); applyCheat(w, { do: 'allRunes', who: 0 });
+    expect(runeMax(w, 0, EL.life)).toBe(most + 1);
+    off(w, 'stone', 0);
+    expect(runeMax(w, 0, EL.life)).toBe(most);
   });
 
   it('infinite runes keep every jewel lit', () => {

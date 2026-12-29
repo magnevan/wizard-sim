@@ -56,8 +56,8 @@ describe("a land's trouble", () => {
 
   it('villages at peace have nobody to fight', () => {
     const calm = STOPS.filter(isCalm);
-    expect(calm.map((s) => s.id)).toEqual(['calm', 'calm2', 'calm-cart', 'calm-home']);
-    // (the last two are people of a story, stood by region-scene.mjs beside a road and in a village, not places of their own)
+    expect(calm.map((s) => s.id)).toEqual(['calm', 'calm2', 'calm-cart', 'calm-home', 'calm-gate', 'calm-leaving', 'calm-gate-left', 'calm-back']);
+    // (all but the first two are people of a story, stood by region-scene.mjs beside a road and in a village, not places of their own)
     for (const s of calm) { expect(s.who.length + s.more.length + s.crews.length).toBe(0); if (s.id === 'calm' || s.id === 'calm2') expect(places[s.id].on).toBe('end'); }
   });
 });

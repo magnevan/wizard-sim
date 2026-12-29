@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STOP_PHASE, createWorld, loadRooms, stopsNow, tripMoves, type World } from '@wizard-sim/sim';
+import { HAUL_PHASE, STOPS, ROOMS, STOP_PHASE, createWorld, loadRooms, registerRoom, stopsNow, tripMoves, type Room, type World } from '@wizard-sim/sim';
 import { crossingsOf, hasRoad, layNames, linesOf, placesOn } from '../src/land-map';
 
 const ROADS = ['trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6'] as const;
@@ -31,6 +31,12 @@ describe('the map of a road through generated land', () => {
     tripMoves.skip(w, s.id);
     expect(stopsNow(w)[0].phase).toBe(STOP_PHASE.won);
     expect(placesOn(w).find((p) => p.key === `stop${s.k}`)!.is).toBe('won');
+  });
+  it('gives no tick for the villager the goblins got away with, and says so', () => {
+    const def = ROOMS.trip2; registerRoom('off-with-him' as Room, { ...def, id: 'off-with-him' as Room, markers: [...def.markers, { ...def.markers.find((m) => m.id === 'way-1')!, id: 'carried' }] });
+    const w = createWorld(1, 1, { room: 'off-with-him' as Room }), k = STOPS.findIndex((q) => q.id === 'carried');
+    tripMoves.skip(w, 'carried'); w.trip!.haul[0] = HAUL_PHASE.gone;
+    expect(placesOn(w).find((p) => p.key === `stop${k}`)).toMatchObject({ is: 'find', name: 'They got away with the villager' });
   });
   it('knows a bridge by its planks or its stone, and no other floor', () => {
     const { def } = createWorld(1, 1, { room: 'trip3' }), floor = (mat: string, x: number) => ({ mat, polys: [[[[x, 10], [x + 4, 10], [x + 4, 14], [x, 14]]]] });

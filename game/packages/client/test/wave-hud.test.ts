@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { KIND, PHASE_ENC, NO_INPUT, PU, createWorld, loadRoom, step, type World } from '@wizard-sim/sim';
 import { PERKS, perkOf } from '../src/art/perks';
-import { edgeMarks } from '../src/edge-marks-core';
+import { edgeMarks, markHealth } from '../src/edge-marks-core';
 import { waveLines } from '../src/wave-text';
 
 let w: World;
@@ -62,6 +62,17 @@ describe('marks at the edge', () => {
     expect(foes()).toHaveLength(1);
     w.bodies.x[10] = 20.5; w.bodies.y[10] = 40;
     expect(foes()).toHaveLength(1);
+  });
+  it("carries a friend's health on their mark", () => {
+    fresh();
+    w.enc.state[0] = PHASE_ENC.lull; w.enc.total.fill(0); w.enc.left.fill(0);
+    w.bodies.x[0] = w.bodies.y[0] = 0; w.bodies.x[1] = 100; w.bodies.hp[1] = w.bodies.maxHp[1] * 0.4;
+    expect(marks()[0].health).toMatchObject({ has: 0.4, more: 0, debt: 0 });
+    // a Life ward's extra lies over a full ring
+    w.seats.lifeHp[1] = 50; w.bodies.maxHp[1] += 50; w.bodies.hp[1] = w.bodies.maxHp[1] - 25;
+    expect(markHealth(w, 1)).toMatchObject({ has: 1, more: 0.5 });
+    w.bodies.downed[1] = 1; w.bodies.hp[1] = 0;
+    expect(markHealth(w, 1)).toMatchObject({ has: 0, more: 0 });
   });
   it('keeps clear of a panel at the top of the view', () => {
     fresh();

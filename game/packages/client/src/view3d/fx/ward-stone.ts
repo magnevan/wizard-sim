@@ -1,5 +1,5 @@
 /** Orbiting stone tablets track incoming blows and share the sim's slab count. */
-import { AI, ARCHETYPES, ATTACK, EL, EV, KIND, PF, PHASE, SHAPES, sprayShape, MAX_SEATS, N_EL, STRUCT, WARD, selfTarget, specOf, wardsOn, windupOf, type World } from '@wizard-sim/sim';
+import { AI, ARCHETYPES, ATTACK, EL, EV, KIND, PF, PHASE, SHAPES, sprayShape, MAX_SEATS, N_EL, STRUCT, WARD, selfTarget, specOf, wardsOn, windupOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { glassCoats } from './force-field';
 import type { Batch, RGB } from './standins-batch';
 import { hash, type V3 } from './math';
@@ -15,6 +15,8 @@ const faceRadius = Math.sqrt(STRUCT.slabRing ** 2 - 0.53 ** 2);
 const gap = 1.36;
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const positive = (a: number) => ((a % tau) + tau) % tau;
+/** Is this cast the armour, and not a glass ward beside it? */
+const isArmour = (spec: SpellSpec): boolean => spec.shape === 'ward' && spec.counts[EL.earth - 1] > 0;
 interface Threat { angle: number; ticks: number; attacker?: number }
 interface Plate { angle: number; hit: number; impact: number; bite?: boolean }
 interface Impact extends Plate { x: number; z: number; broken: boolean }
@@ -188,7 +190,7 @@ export class StoneArmour {
       if (ended && (!prev || prev.ended)) continue;
       const x = b.x[i], z = b.y[i], face = b.face[i] * tau, hp = ended ? 0 : s.wardHp[own];
       const cast = !prev || prev.ended || hp > prev.hp || (!ended && s.wardBy[own] !== prev.by) || (!ended && w.events.some(e =>
-        e.kind === 'cast' && e.who === s.wardBy[own] && e.look === EL.shield && selfTarget(w, e.who) === i && specOf(w, e.who).shape === 'ward'));
+        e.kind === 'cast' && e.who === s.wardBy[own] && e.look === EL.shield && selfTarget(w, e.who) === i && isArmour(specOf(w, e.who))));
       const unit = cast ? (s.wardMax[own] || hp || STRUCT.armourHp) / STRUCT.slabs : prev.unit;
       const count = Math.ceil(hp / unit - 1e-9), wear = sat(count - hp / unit);
       const coat = cast ? glassCoats(s.wardEls, own * N_EL) : prev.coat;

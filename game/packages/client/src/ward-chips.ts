@@ -4,7 +4,7 @@
  * the buffs you wear. A chip shows its elements; a ward you keep on a friend has their hat at its foot, and what a friend gave you
  * wears theirs. Round a buff runs a ring that empties with its time. A click ends that ward or buff.
  */
-import { BUFF_CLICK, EL, MAX_SEATS, N_EL, STRUCT, T, WARD, WARD_CLICK, auraHolder, aurasOn, compile, elementName, isHaste, queueFromCounts, wardsOn, type World } from '@wizard-sim/sim';
+import { BUFF_CLICK, EL, MAX_SEATS, N_EL, STRUCT, T, WARD, WARD_CLICK, auraHolder, aurasOn, compile, elementName, isHaste, queueFromCounts, wardClickOn, wardsOn, type World } from '@wizard-sim/sim';
 import * as X from './art/px';
 import { CLICK_REST, el as mk, img } from './hud-style';
 
@@ -88,7 +88,7 @@ const same = (c: Chip): string => `${c.click}:${c.seat}:${isBuff(c) ? c.title : 
 
 export class WardChips {
   readonly root = mk('div', 'wards');
-  /** A chip was clicked: the WARD_CLICK and the other wizard's seat, or BUFF_CLICK and the buff's place on you. */
+  /** A chip was clicked: the WARD_CLICK and which ward it is (wardClickOn), or BUFF_CLICK and the buff's place on you. */
   onDrop: ((kind: number, seat: number) => void) | null = null;
   private readonly tip = mk('div', 'tip');
   private chips: { c: Chip; x: number; e: HTMLElement }[] = [];
@@ -176,6 +176,6 @@ export class WardChips {
     const c = this.chips[n]?.c;
     if (!p || !c || same(p) !== same(c)) return;
     this.clicked = performance.now();
-    this.onDrop?.(c.click, isBuff(c) ? c.n : c.seat);
+    this.onDrop?.(c.click, isBuff(c) ? c.n : wardClickOn(c.seat, c.stone));
   }
 }

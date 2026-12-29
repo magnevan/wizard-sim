@@ -353,8 +353,8 @@ export const SHAPES = {
   rockTap: 1.4, rockFull: 3.2,
   /** Rings (the Discharge and the Earthquake too), bursts, the Lightning strike, and the delayed Arcane blast and Geyser. */
   ringPower: 2, burstPower: 1.6, strikePower: 1.6, blastPower: 1.8,
-  /** A charged Arcane ring, tapped (for half its runes) and full; its burst is arcaneBurst of that. */
-  arcaneTap: 0.9, arcaneFull: 3, arcaneBurst: 0.8,
+  /** A charged Arcane ring, tapped (for half its runes) and full; its burst is arcaneBurst of that. Full stays close to the uncharged ring and burst, and the burst under blastPower. why: design/2026-12-29-arcane-bursts-near-the-others */
+  arcaneTap: 0.9, arcaneFull: 2.25, arcaneBurst: 0.75,
   /** Heals, judged by effective healing: the Life beam (hard to aim at allies, blockable); the Healing ring; the Healing palm (strictly close, so above the self-heal); each Chain heal zap (the easy, auto-aimed version, kept low). */
   lifeBeamPower: 1.5, healRingPower: 1.8, palmPower: 2.1, palmRange: 3, palmHalf: 0.08, chainHealPower: 0.25, healStrikePower: 2,
   arcRange: 6, arcJump: 3.5, arcInterval: 0.2, arcJumps: 2, // jumps, plus one per extra lightning rune (Chain)
@@ -456,12 +456,13 @@ export const SHAPES = {
   forkRange: 4, forkTargets: 3, forkJump: 0.6,
   /**
    * The ring is the burst aimed at yourself: a Weapon cast released with the
-   * cursor within selfAim (u) of you is the element's ring, and a Place there lands on you (Shield's ring, Sigil's orbitals
-   * and motes). Further out the cone stretches: from stretchFrom to stretchTo (u of aim) its reach grows to farReach times
+   * cursor within selfBurst (u) of you is the element's ring, and a Place within selfAim lands on you (Shield's ring, Sigil's orbitals
+   * and motes). why: design/2026-12-29-a-wider-zone-for-the-ring
+   * Further out the cone stretches: from stretchFrom to stretchTo (u of aim) its reach grows to farReach times
    * and its half-angle shrinks to farHalf times, smoothly. Power per target stays. farReach 3.2 (was 2) lets a far-aimed burst reach about
    * 8 u, past the self-ring's 4.2 u nova reach; a close one is unchanged. No burst that harms reaches past reachMax, however many its runes. why: code/2026-12-21-self-ring-and-burst-reach
    */
-  selfAim: 1, imbueStretchFrom: 2.5, imbueStretchTo: 9, imbueFarReach: 3.2, imbueFarHalf: 0.3, imbueReachMax: 8,
+  selfAim: 1, selfBurst: 2, imbueStretchFrom: 2.5, imbueStretchTo: 9, imbueFarReach: 3.2, imbueFarHalf: 0.3, imbueReachMax: 8,
   push: 6, // u/s added per water rune (Push)
   burstRadius: 1.4,
   /** A beam carrying Arcane bursts (burstRadius) round its target; carrying Lightning, it jumps on to the nearest other body within arcJump. Once every beamModEvery s, at beamModPower of a one-shot hit. */

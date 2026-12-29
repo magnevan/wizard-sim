@@ -54,6 +54,12 @@ describe('the story a land tells', () => {
     const w = land(), m = mid(w, 'barrow'); w.trip!.haul[0] = HAUL_PHASE.gone; hold(w, m, 3);
     expect(people(w)).toHaveLength(4);
   });
+  it('has them whisper to a wizard who comes close before the fight is won, one at a time, and whoever was on the sledge says so', () => {
+    const w = land(), m = mid(w, 'barrow'); w.trip!.haul[0] = HAUL_PHASE.gone; hold(w, m, 3);
+    const said = hold(w, { x: m.x + 1, y: m.y - 5 }, 30); expect(stopPhase(w, 'barrow')).not.toBe(STOP_PHASE.won);
+    for (const who of ['Jory: Did Hanna send you?', 'Solvei: Nothing touches him', 'Halla: They brought me on the sledge.']) expect(said.filter((s) => s.startsWith(who)), who).toHaveLength(1);
+    const far = land(); expect(hold(far, { x: m.x, y: m.y + 12 }, 6).filter((s) => /^(Jory|Solvei|Idunn|Halla)/.test(s))).toEqual([]);
+  });
   it('has one who calls the dead, at the stones: a knight leads them in the village, and goblins who signed get up in the last round', () => {
     const w = land(), v = mid(w, 'besieged'), who = (id: string) => w.bodies.arch.filter((_, i) => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && w.trip!.stop[i] === STOPS.findIndex((s) => s.id === id) + 1);
     hold(w, { x: v.x, y: v.y + 14 }, 4);

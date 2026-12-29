@@ -51,6 +51,17 @@ describe('healing', () => {
     }
   });
 
+  it('a Life turret beams through an enemy to the friend it heals', () => {
+    const { w, h } = stage(2), b = w.bodies;
+    h.at(3, 0).queue('sigil', 'life').cast(BTN.force);
+    b.kind[4] = KIND.dummy; b.team[4] = 2; b.x[4] = 4.5; b.y[4] = 0; b.r[4] = 0.5; b.maxHp[4] = 400; b.hp[4] = 100;
+    hurt(w, 1, 6, 0);
+    const was = b.hp[1];
+    h.tick({}, T(1.5));
+    expect(b.hp[1]).toBeGreaterThan(was + 5);
+    expect(b.hp[4]).toBe(100);
+  });
+
   it('Life + Lightning placed heals where it lands and leaps on to the next hurt friend', () => {
     const { w, h } = stage(3);
     hurt(w, 1, 6, 0); hurt(w, 2, 8, 1);

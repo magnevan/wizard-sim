@@ -67,6 +67,9 @@ const SHOTS = [
   { name: 'practice-fire', q: 'shot=practice-fire&cam=26&local=0' },
   // two casters' wards on one wizard (--only two-wards)
   { name: 'two-wards', q: 'shot=two-wards&cam=12' },
+  // your own ward and stone armour, and a burst held close to your feet (--only ward-and-stone,burst-near)
+  { name: 'ward-and-stone', q: 'shot=ward-and-stone&cam=12' },
+  { name: 'burst-near', q: 'shot=burst-near&cam=16&local=0' },
   // one wizard with three casters' buffs, one of them Opening (--only friend-opened)
   { name: 'friend-opened', q: 'shot=friend-opened&cam=18' },
   // the infirmary's lawn (--only infirmary-20,infirmary-12,infirmary-feet): the natural ground in the game, not only in kit3d.html

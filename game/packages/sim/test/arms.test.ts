@@ -101,6 +101,18 @@ describe('guards: one per lead element', () => {
     try { expect(taken(w, 0, RES.physical)).toBeCloseTo(0.5); } finally { resetTuning(); }
   });
 
+  it('a Bulwark parry floors a friend who struck it, but not one under Bulldoze', () => {
+    const down = (worn: boolean): number => {
+      const { w, d } = arena(2), b = w.bodies;
+      d.conjure('shield', 'earth');
+      b.x[1] = b.x[0] + 1.5; b.y[1] = b.y[0]; b.face[0] = 0; w.seats.guardT[0] = 1; // just raised: parrying
+      if (worn) { w.seats.aura[1] = 6000; w.seats.auraBy[1] = 1; w.seats.auraEls[1 * N_EL + EL.earth - 1] = 1; }
+      guardMelee(w, 0, 1, 10, -1, 0);
+      return b.down[1];
+    };
+    expect(down(false)).toBeGreaterThan(0); expect(down(true)).toBe(0);
+  });
+
   it('Earth in a heal still lends blows first, and Fire and Cold a third as much', () => {
     const { w } = arena(), els = new Uint8Array(N_EL);
     els[EL.life - 1] = 1; els[EL.earth - 1] = 1;

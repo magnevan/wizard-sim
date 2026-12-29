@@ -170,15 +170,15 @@ function clearWarded(w: World, i: number, k: number, by: number): void {
 }
 
 /**
- * A ward on `i`, kept up by `by` (yourself, or an ally the cursor was on). Each caster keeps one ward on
- * a wizard (their new one replaces their old, never anybody else's: wards.ts); a caster may keep up as many as their
+ * A ward on `i`, kept up by `by` (yourself, or an ally the cursor was on). Each caster keeps one glass ward and one stone armour on
+ * a wizard (their new one replaces their old of its kind, never anybody else's: wards.ts); a caster may keep up as many as their
  * Concentration can carry (every ward drains it), so a support player can ward the whole team and themselves.
  */
 function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
   const s = w.seats, c = spec.counts;
-  const k = wardPlace(w, i, by);
+  const kind = c[EL.earth - 1] ? WARD.stone : WARD.ward, k = wardPlace(w, i, by, kind); // (no elements: a general ward)
   s.wardBy[k] = by;
-  s.ward[k] = c[EL.earth - 1] ? WARD.stone : WARD.ward; // no elements: a general ward
+  s.ward[k] = kind;
   s.wardEls.set(restCounts(spec), k * N_EL);
   s.wardHp[k] = s.wardMax[k] = s.ward[k] === WARD.stone ? STRUCT.armourHp + STRUCT.armourHpPerRune * (spec.power - 1) : STRUCT.wardHp;
   if (s.ward[k] === WARD.ward) clearWarded(w, i, k, by); // stone armour stops matter, not elements
@@ -325,7 +325,7 @@ export function needsBinding(w: World, seat: number, spec: SpellSpec, on = seat)
     case 'motes': return s.motes[seat] <= 0;
     case 'weapon': return w.mode.swordTrial && spec.sub === EL.fire ? false : trialSword(w, seat) || (!s.weapon[seat] && !s.wand[seat]);
     case 'ring': case 'arcwall': case 'drawnwall': return spec.wall === WALL.rock || spec.wall === WALL.ice; // a wall of stuff holds one while it stands
-    case 'ward': return !!spec.counts[EL.earth - 1] && s.ward[wardFrom(w, on, seat)] !== WARD.stone; // stone armour
+    case 'ward': return !!spec.counts[EL.earth - 1] && wardFrom(w, on, seat, WARD.stone) < 0; // stone armour
     case 'guard': return !s.guard[seat]; // a new guard replaces the one held
     case 'aura': return true; // the same buff twice is two of them
     default: return false;
@@ -396,20 +396,25 @@ export function dismissAt(w: World, seat: number, x: number, y: number): boolean
   return true;
 }
 
-/** Seat `seat` ends the ward `by` keeps on `on` (one of the two is `seat`: WARD_CLICK). True if there was one. */
-export function dismissWard(w: World, seat: number, on: number, by: number): boolean {
+/** Seat `seat` ends what `by` keeps on `on` (one of the two is `seat`: WARD_CLICK): the ward of that `kind` (WARD.ward or WARD.stone), or without one both. True if there was any. */
+export function dismissWard(w: World, seat: number, on: number, by: number, kind = 0): boolean {
   const b = w.bodies;
   if (on < 0 || on >= MAX_SEATS || by < 0 || by >= MAX_SEATS || !w.seats.active[on]) return false;
-  const k = wardFrom(w, on, by);
-  if (k < 0) return false;
-  endWard(w, k);
+  if (!endFrom(w, on, by, kind)) return false;
   w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[on], y: b.y[on], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
   return true;
 }
 
+/** Ends the wards `by` keeps on seat `on`, or the one of that `kind`. True if there was any. */
+function endFrom(w: World, on: number, by: number, kind = 0): boolean {
+  let any = false;
+  for (const kd of kind ? [kind] : [WARD.ward, WARD.stone]) { const k = wardFrom(w, on, by, kd); if (k >= 0) { endWard(w, k); any = true; } }
+  return any;
+}
+
 /**
  * Shield-Shield cancel with the cursor at (x, y): your wall there comes down, the whole cast at once
- * (every segment raised on the same tick), or, with the cursor on you, your own ward (with none of your own, the ones friends gave you) and conjured guard, or, on a friend, the ward you gave them.
+ * (every segment raised on the same tick), or, with the cursor on you, your own ward and stone armour (with none of your own, the ones friends gave you) and conjured guard, or, on a friend, the ones you gave them.
  * Energy walls stop draining your Concentration; rock was paid once and gives nothing back. True if something went.
  */
 export function dismissShieldAt(w: World, seat: number, x: number, y: number): boolean {
@@ -421,8 +426,7 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
     if (d < bd) { bd = d; best = k; }
   }
   if ((s.guard[seat] || wardsOn(w, seat).some((k) => s.wardBy[k] !== LENT)) && len(x - b.x[seat], y - b.y[seat]) < bd) {
-    const own = wardFrom(w, seat, seat);
-    if (own >= 0) endWard(w, own); else if (!s.guard[seat]) dropWard(w, seat);
+    if (!endFrom(w, seat, seat) && !s.guard[seat]) dropWard(w, seat);
     s.guard[seat] = 0;
     w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[seat], y: b.y[seat], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
     return true;
@@ -583,9 +587,9 @@ export function tickStructures(w: World): void {
           wl.type[k] = WALL.none;
         }
       } else for (let j = 0; j < MAX_SEATS; j++) {
-        const k = wardFrom(w, j, i);
-        if (k < 0 || s.wardBy[k] !== i) continue;
-        if (s.ward[k] === WARD.stone) endLife(w, k); else endWard(w, k);
+        const stone = wardFrom(w, j, i, WARD.stone), glass = wardFrom(w, j, i, WARD.ward);
+        if (stone >= 0) endLife(w, stone); // (the stone itself is matter, and stays)
+        if (glass >= 0 && s.wardBy[glass] === i) endWard(w, glass);
       }
     }
   }

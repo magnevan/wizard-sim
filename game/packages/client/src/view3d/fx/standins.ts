@@ -628,7 +628,7 @@ export class Standins {
       if (!s.active[i] || !s.weaponArm[i] || !(s.prevButtons[i] & BTN.weapon) || !s.queueLen[i] || s.phase[i] !== PHASE.idle) continue;
       // (a fixture in a wall: its half-ring over the field, wherever you aim)
       const walled = possessed(w, i) && !w.mode.possession!.open;
-      const d = Math.hypot(s.aimX[i], s.aimY[i]), onMe = walled || (possessed(w, i) ? onFixture(w, i) : d <= SHAPES.selfAim);
+      const d = Math.hypot(s.aimX[i], s.aimY[i]), onMe = walled || (possessed(w, i) ? onFixture(w, i) : d <= SHAPES.selfBurst);
       let spec: SpellSpec;
       try { const cast = onMe ? 'area' : 'conjure'; spec = compile(heldQueue(w, i, cast), cast); } catch { continue; }
       if (spec.shape === 'todo') continue;

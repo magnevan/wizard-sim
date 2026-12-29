@@ -345,6 +345,8 @@ async function boot(): Promise<void> {
     queueMicrotask(() => switchScenario(next, at, next.kind === 'campaign' ? undefined : partyOf(world))); // a chapter entered from a test room starts fresh
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
+  /** Did the party come here with what it had, from the land before or another spot on this one? */
+  let broughtOn = false;
   const switchScenario = (s: Scenario, checkpoint?: string, party?: PartyState) => {
     if (rolls(s.id)) { const seq = ++switchSeq; void rollLand(s.id).then((l) => { if (seq === switchSeq) switchScenario(l, checkpoint, party); }); return; }
     // a room's layout is its own chunk: fetched on first visit, then the switch goes ahead at once
@@ -357,7 +359,7 @@ async function boot(): Promise<void> {
       return;
     }
     switchSeq++;
-    leaving = false;
+    leaving = false; broughtOn = !!party;
     mapView?.hide();
     // a recording is of one room: leaving it saves what there is
     const rec = stopRecording();
@@ -375,11 +377,13 @@ async function boot(): Promise<void> {
     try { history.replaceState(null, '', location.pathname + location.search + hashFor(s, ally)); } catch { /* sandboxed */ }
   };
 
+  /** On a road or a land, half a minute in: nothing saves one, so leaving it takes more than a stray key. */
+  const onJourney = (): boolean => !!world.trip && (broughtOn || world.clock[0] > 30 * 60);
   // The number keys switch scenarios (scenarios.ts, this page's: 1 the practice ground); not online,
   // where one stray key would move everyone and the host uses the menu.
   if (!headless) addEventListener('keydown', (e) => {
     const s = scenarioForKey(e.code);
-    if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting) switchScenario(s);
+    if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting && !onJourney()) switchScenario(s);
   });
 
   /** Something lies over the game: its keys are that thing's. */
@@ -461,7 +465,7 @@ async function boot(): Promise<void> {
     scene: () => (view.kit.name === world.def.id && view.kit.data) || null,
     wizards: () => {
       const b = world.bodies, me = net?.state === 'playing' ? net.seat : 0, out: MapWizard[] = [];
-      for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && b.kind[s] === KIND.wizard) out.push({ seat: s, x: b.x[s], y: b.y[s], face: b.face[s], down: !!b.downed[s] || b.hp[s] <= 0, you: s === me });
+      for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && b.kind[s] === KIND.wizard) out.push({ seat: s, x: b.x[s], y: b.y[s], face: b.face[s], down: !!b.downed[s] || b.hp[s] <= 0, you: s === me, here: view.isLocal(s) });
       return out;
     },
     canGo: () => !onlinePlay(),
@@ -470,15 +474,14 @@ async function boot(): Promise<void> {
       // the sim stands the party on the nearest open floor within a few u, else at the start
       if (!onlinePlay() && Math.hypot(world.bodies.x[0] - x, world.bodies.y[0] - y) > 8) flashNote('No open floor there: back at the start');
     },
-  });
+  }, (el) => keyboard.walkOver(el));
   if (mapView) addEventListener('keydown', (e) => {
     const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'KeyM' || (e.code === 'Escape' && mapView.open)) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.repeat) return;
-      if (mapView.open) mapView.hide(); else if (!menu?.open) mapView.show();
-      keyboard.release(); pads.resync();
+      if (mapView.open) mapView.hide(); else if (!menu?.open) mapView.show(); // (what you hold stays held: you walk on)
     }
   }, true);
   // I: the party's pack; X beside a merchant: his wares (pack-panel.ts). Before the menu, so Esc shuts them first
@@ -510,6 +513,7 @@ async function boot(): Promise<void> {
     hasRune: (el) => view.hud.paint.has(el),
     net,
     scenario: () => scenario,
+    losing: onJourney,
     switchScenario,
     settings,
     onToggle: (open) => { keyboard.release(); pads.resync(); audio?.director.ui(open ? 'open' : 'close'); },
@@ -633,7 +637,7 @@ async function boot(): Promise<void> {
     else if (net?.state === 'playing') netSteps(now);
     else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
-    else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || ((mapView?.open || tune.covering) && !onlinePlay()) || judge?.holds || fightsHold()) { /* the world stands still */ }
+    else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || (tune.covering && !onlinePlay()) || judge?.holds || fightsHold()) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else if (fights?.ahead) runAhead(performance.now());
     else {
@@ -655,7 +659,7 @@ async function boot(): Promise<void> {
     prof.end();
     try {
       prof.begin('draw'); view.waitAt = net?.returnsTo ?? null; view.draw(world, acc / DT, now); prof.end();
-      mapView?.frame();
+      mapView?.frame(now);
       guideFrame();
       prof.begin('help'); help?.frame(now); prof.end();
       if (prof.on) {

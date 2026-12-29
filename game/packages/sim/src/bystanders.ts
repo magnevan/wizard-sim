@@ -9,11 +9,11 @@
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { T } from './config';
 import { turnToward } from './enemies';
-import { FOLK_DOES, faceTo, marker, nearest, pointTo, taleEnded, taleOf, trouble, wayTo, type FolkLine, type Road, type Saying } from './folk';
+import { FOLK_DOES, faceTo, marker, nearest, pointTo, taleEnded, taleOf, taleStage, trouble, wayTo, type FolkLine, type Road, type Saying } from './folk';
 import { len } from './geom';
 import type { Post } from './mode';
 import { clearWay, steer, steerRound } from './nav';
-import { packGive } from './pack';
+import { packGive, packTake } from './pack';
 import type { RoomDef } from './room';
 import { HAUL_PHASE, haulPhase } from './carried';
 import { spawnAlly } from './spawn';
@@ -40,6 +40,8 @@ export const BYSTANDERS = {
   waves: 14, waved: 2.8,
   /** u at which one stops for a wizard, s they stay so, s before the same one has a word again. */
   stops: 2.6, stays: 5, word: 25,
+  /** u from one who sits tied that they whisper to a wizard, s after they came that close, and s the line stays. */
+  hush: 6, hushes: 0.4, hushed: 4.5,
   /** s at a job, and s of talk between two. */
   works: 12, chats: 11,
   /** u from a spot to its basket, and from a basket to whoever bends over it. */
@@ -60,12 +62,16 @@ interface Crowd {
   readonly leaves?: boolean;
   /** Nobody ever took the place: they go about their day from the start, and say what they have to say when the party first comes. */
   readonly calm?: boolean;
+  /** They keep to their own spots, looking out over the road: no work, and no walks to one another. */
+  readonly stays?: boolean;
   /** Who they are (TRIP_FOLK) and what they are called, by place, where the story has settled it; the first one speaks first. */
   readonly cast?: readonly number[]; readonly names?: readonly string[];
   /** Only there until the land's story has ended (land-tales.ts), or only from then on. */
   readonly when?: 'before' | 'after';
   /** The number of the one who is only here if the goblins got away with whoever lay on their sledge (carried.ts). */
   readonly brought?: number;
+  /** What each of those who sit there says under their breath to a wizard who comes close while it still lasts, by place. */
+  readonly hush?: readonly string[];
   /** What the two say, dealt by the land: `by` 0 is the one who came first. */
   readonly first: readonly (readonly Saying[])[];
   readonly tells: readonly { readonly stop: string; readonly say: Saying }[];
@@ -75,8 +81,8 @@ interface Crowd {
   readonly words: readonly string[]; readonly glad?: readonly number[];
 }
 const A = 0, O = 1;
-/** Who people are drawn as (client TRIP_FOLK), by what suits them: `grave`: fit to be caught, and to tell of it; `glad`: painted laughing, so never either; `idle`: no work, crouch or wave of their own; `sits`: sit well tied up, and `beside`: whoever is taken along with those; `couple`: at home in the lonely house; `child`. */
-export const FOLK = { grave: [0, 1, 2, 5, 8, 9], glad: [6, 7, 10], idle: [3, 4], sits: [0, 1, 8], beside: [2, 5, 9], couple: [0, 1], child: 10 } as const;
+/** Who people are drawn as (client TRIP_FOLK), by what suits them: `grave`: fit to be caught, and to tell of it; `glad`: painted laughing, so never either; `idle`: no work, crouch or wave of their own; `sits`: sit well tied up, and `beside`: whoever is taken along with those; `couple`: at home in the lonely house; `child`; `goblins`: only where a story has them, and they only stand about. */
+export const FOLK = { grave: [0, 1, 2, 5, 8, 9], glad: [6, 7, 10], idle: [3, 4], sits: [0, 1, 8], beside: [2, 5, 9], couple: [0, 1], child: 10, goblins: [15, 16] } as const;
 const CHILD_SAYS = ['Is that a real staff?', "This is my helmet. It's a good one.", 'I was under the bed the whole time.'] as const;
 const VILLAGE_ELSE: Saying = { by: A, text: "If you're going {way}, look out for {place}.", secs: 4, does: D.points };
 const CALM: Omit<Crowd, 'id'> = {
@@ -167,6 +173,7 @@ export const CROWDS: readonly Crowd[] = [
   },
   {
     id: 'barrow', caught: [0, 1, 2, 3], tied: [0, 1], leaves: true, cast: [0, 8, 2, 5], names: ['Jory', 'Solvei', 'Idunn', 'Halla'], brought: 3,
+    hush: ['Did Hanna send you? Keep your voice down. My feet are killing me.', "Nothing touches him while his dead are standing. I've had three days to watch.", 'They got my goat as well. Have you seen a goat?', "They brought me on the sledge. He's only got as far as my first name."],
     first: [[{ by: A, text: 'He asked my name and wrote it down. Is Hanna all right?', secs: 4 }, { by: O, text: "Two more names and the page was full. He kept saying so.", secs: 3.6 }]],
     tells: [], else: VILLAGE_ELSE, gift: [],
     words: ["I'm going home. Is it a long way?", "Don't read it. Whatever you do, don't read it out.", 'I had a goat with me. Did you see a goat?'],
@@ -178,15 +185,43 @@ export const CROWDS: readonly Crowd[] = [
     gift: [{ by: A, text: "All seven sacks went into the oven. Here. No, take it.", secs: 3.6, does: D.gives, gives: [['provisions', 3]] }],
     words: ["He hasn't stopped talking. I don't mind.", 'She counts me now. Like the sacks.'],
   },
+  // ---- the people of land-tales.ts `chief`
+  {
+    id: 'calm-gate', caught: [], calm: true, stays: true, cast: [6, 15, 16], names: ['Morten', 'Goblin', 'Goblin'], when: 'before',
+    first: [[{ by: A, text: 'Good morning! Two coins. One for the road, and one so nothing happens to you.', secs: 4.8, takes: ['coin', 2] }]],
+    tells: [], else: { by: A, text: "It's quite safe {way}. Only don't stop for {place}.", secs: 4, does: D.points }, gift: [],
+    words: ["Somebody's telling them where things are? Who'd do a thing like that?", "If you've anything worth hiding, put it under the hay. And then tell me, so I can keep an eye on it.", "They've never laid a hand on me. I'm careful about that."],
+  },
+  {
+    id: 'calm-leaving', caught: [], calm: true, stays: true, cast: [1], names: ['Sissel'], when: 'before',
+    first: [[{ by: A, text: "They took the goat. There's nothing left to take, so I'm going too.", secs: 4.4 }]],
+    tells: [{ stop: 'village', say: { by: A, text: "Our village is {way} of here. Whatever you hide there, they find it. The first time.", secs: 5, does: D.points } }],
+    else: { by: A, text: "It's {way} you want to look out. {place}.", secs: 3.4, does: D.points }, gift: [],
+    words: ['Morten said to put her in the cellar. A goat, in a cellar. And they went straight to the cellar.', "She's brown. She bites. You'd know her.", "I'll go when I've got my breath back."],
+  },
+  {
+    id: 'calm-gate-left', caught: [], calm: true, stays: true, cast: [15], names: ['Goblin'], when: 'after',
+    first: [[]], tells: [], else: VILLAGE_ELSE, gift: [],
+    words: ['Two coins? No. No coins. You just go through.', 'I like the gate. I open it. I shut it.', "I'm not asleep. I'm never asleep."],
+  },
+  {
+    id: 'calm-back', caught: [], calm: true, cast: [1, 6], names: ['Sissel', 'Morten'], when: 'after',
+    first: [[{ by: A, text: "She walked home by herself. She'd eaten most of a hat.", secs: 3.8 }, { by: O, text: "That's your kettle. And your spoons. I'm so sorry about the spoons.", secs: 4 }]],
+    tells: [], else: VILLAGE_ELSE,
+    gift: [{ by: O, text: 'And your two coins. And two of mine. I kept a list.', secs: 3.6, does: D.gives, gives: [['coin', 4]], paid: true }, { by: O, text: "Two coins. I've a list of who I owe. You're not on it, but take them.", secs: 4, does: D.gives, gives: [['coin', 2]], paid: false }],
+    words: ["Every door in the village. He's done them all, and now he's starting again.", "Mind the goat. She's had a long week."],
+  },
 ];
+/** What the goblins say who stand by somebody else's gate: his words are his. */
+const GOBLIN_SAYS = ['He does the talking. We do the standing.', 'We\'re not here to do anything. We\'re here in case.', 'I like your hat. Do you wear it at night?'] as const;
 const LIST = CROWDS.map((c) => ({ c, k: STOPS.findIndex((s) => s.id === c.id) }));
 
 /** How far a crowd has got: nobody there; crouching while it lasts; getting up; two of them with the party; about their day (or on their way home). */
 export const CROWD_PHASE = { none: 0, caught: 1, rises: 2, talks: 3, lives: 4 } as const;
 const P = CROWD_PHASE;
-/** Slots of a crowd: `one` and `two` are the places of those who speak, + 1; `told` the stop they spoke of, + 1; `quiet` ticks since they last had to crouch, 0 while they needn't; `owes`: they have something to say to the party yet; `side`: where the second one stands from the first, 1 left or 2 right. */
-const S = { phase: 0, t: 1, said: 2, line: 3, lineT: 4, told: 5, one: 6, two: 7, idle: 8, quiet: 9, seat: 10, owes: 11, side: 12 } as const;
-const SLOTS = 13;
+/** Slots of a crowd: `one` and `two` are the places of those who speak, + 1; `told` the stop they spoke of, + 1; `quiet` ticks since they last had to crouch, 0 while they needn't; `owes`: they have something to say to the party yet; `side`: where the second one stands from the first, 1 left or 2 right; `stage`: how far the land's story had got (taleStage) when they last had something new to say, + 1; `again`: they have told the party all they had to say before; `paid`: somebody here has had the party's coins (Saying.takes). */
+const S = { phase: 0, t: 1, said: 2, line: 3, lineT: 4, told: 5, one: 6, two: 7, idle: 8, quiet: 9, seat: 10, owes: 11, side: 12, stage: 13, again: 14, paid: 15 } as const;
+const SLOTS = 16;
 /** Slots of a person: their body + 1, what they do, ticks of it, how many things they have done since, ticks at this one, ticks until they have a word again, the word being said + 1, and whether they have waved. */
 const Q = { body: 0, does: 1, t: 2, turn: 3, there: 4, word: 5, says: 6, waved: 7 } as const;
 const ONE = 8, PER = SLOTS + B.most * ONE;
@@ -198,10 +233,10 @@ let last: { def: RoomDef; spots: { x: number; y: number }[][]; looks: number[][]
 /** The spots of a crowd's people, by place: a marker on top of an earlier one is nobody's. */
 function spots(w: World, g: number): readonly { x: number; y: number }[] {
   if (last?.def === w.def) return last.spots[g];
-  const found = LIST.map(({ k }) => {
+  const found = LIST.map(({ c, k }) => {
     const all: { x: number; y: number }[] = [];
     const { out } = castFor(w.def.id, (id) => !!marker(w, id))[k]; // (each village of a land with several has markers of its own)
-    for (let n = 0, m = marker(w, `${out}-0`); m && all.length < B.most; m = marker(w, `${out}-${++n}`)) { const { x, y } = m; if (all.every((q) => len(q.x - x, q.y - y) > B.spread)) all.push({ x, y }); }
+    for (let n = 0, m = marker(w, `${out}-0`); m && all.length < (c.cast?.length ?? B.most); m = marker(w, `${out}-${++n}`)) { const { x, y } = m; if (all.every((q) => len(q.x - x, q.y - y) > B.spread)) all.push({ x, y }); }
     return all;
   });
   const many = found.map((q, n) => (marker(w, STOPS[LIST[n].k].at) ? q.length : 0)), looks = castOf(w, many);
@@ -262,16 +297,16 @@ function goes(w: World, g: number, n: number): void {
 }
 const each = (w: World, g: number, f: (n: number, i: number) => void): void => { for (let n = 0; n < B.most; n++) { const i = bodyOf(w, g, n); if (i >= 0) f(n, i); } };
 
-/** Crowd g as this land has it now: with its story's words, before the end of it or after. */
-function crowdNow(w: World, g: number): Crowd {
+/** Crowd g as this land has it now: with its story's words for how far it has got (`stage`: taleStage). */
+function crowdNow(w: World, g: number, stage = w.folk!.crowd[at(g, S.stage)] - 1): Crowd {
   const { c } = LIST[g], tale = taleOf(w);
   if (!tale) return c;
-  const told = (taleEnded(w) ? tale.after : tale.before)[c.id];
+  const told = stage === 2 ? tale.after[c.id] : (stage === 1 && tale.turns?.told[c.id]) || tale.before[c.id];
   return told ? { ...c, ...told, ...(told.tells && { tells: told.tells.map((t) => ({ ...t, say: { ...t.say, does: D.points } })) }), ...(told.words && { glad: undefined }) } : c;
 }
 function script(w: World, g: number): readonly Saying[] {
   const c = crowdNow(w, g), told = w.folk!.crowd[at(g, S.told)] - 1;
-  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else] : []), ...c.gift];
+  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else] : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]);
 }
 const sayer = (w: World, g: number, by: number): number => w.folk!.crowd[at(g, by === O && w.folk!.crowd[at(g, S.two)] ? S.two : S.one)] - 1;
 const NAMES = [['Kell', 'Arne', 'Tarn', 'Pim'], ['Gudrun', 'Ilse', 'Mette', 'Sanne'], ['Old Runa', 'Old Berit', 'Old Tilda', 'Old Aud'], ['Gorm', 'Halvard', 'Osk', 'Rolf'], ['Hagen', 'Stig', 'Torvald', 'Ulf'],
@@ -279,7 +314,8 @@ const NAMES = [['Kell', 'Arne', 'Tarn', 'Pim'], ['Gudrun', 'Ilse', 'Mette', 'San
 /** What a person is called: by who they are drawn as (client TRIP_FOLK), and the land. */
 const nameOf = (w: World, g: number, n: number): string => { const own = LIST[g].c.names?.[n]; if (own) return own; const all = NAMES[lookOf(w, g, n)]; return all[dealt(w.def.id, `${LIST[g].c.id}-names`) % all.length]; };
 /** What person n has to say in passing. */
-const wordsOf = (w: World, g: number, n: number): readonly string[] => { const c = crowdNow(w, g), look = lookOf(w, g, n); return look === FOLK.child ? CHILD_SAYS : c.glad && isGlad(look) ? c.glad.map((q) => c.words[q]) : c.words; };
+const wordsOf = (w: World, g: number, n: number): readonly string[] => { const c = crowdNow(w, g), look = lookOf(w, g, n); return isGoblin(look) && !isGoblin(lookOf(w, g, 0)) ? GOBLIN_SAYS : look === FOLK.child ? CHILD_SAYS : c.glad && isGlad(look) ? c.glad.map((q) => c.words[q]) : c.words; };
+const isGoblin = (look: number): boolean => FOLK.goblins.some((q) => q === look);
 const isGlad = (look: number): boolean => FOLK.glad.some((q) => q === look);
 
 /** What somebody of a crowd says that one of these seats can hear, the nearest within `d` u. */
@@ -288,8 +324,10 @@ export function crowdLine(w: World, seats: readonly number[], within: number): F
   let best: FolkLine | undefined, d = within;
   const hear = (i: number, line: () => FolkLine): void => { for (const q of seats) { const e = len(w.bodies.x[q] - w.bodies.x[i], w.bodies.y[q] - w.bodies.y[i]); if (e < Math.min(d, B.reads)) { d = e; best = line(); } } };
   for (let g = 0; g < LIST.length; g++) {
+    const { c, k } = LIST[g];
+    if (f[at(g, S.phase)] === P.caught && c.hush) each(w, g, (n, i) => { if (f[of(g, n, Q.says)]) hear(i, () => ({ key: `${c.id}/hush/${n}`, who: nameOf(w, g, n), text: c.hush![n], body: i, at: [w.bodies.x[i], w.bodies.y[i]] })); });
     if (f[at(g, S.phase)] < P.talks) continue;
-    const { c, k } = LIST[g], s = f[at(g, S.line)] ? script(w, g)[f[at(g, S.said)]] : undefined;
+    const s = f[at(g, S.line)] ? script(w, g)[f[at(g, S.said)]] : undefined;
     if (s) {
       const n = sayer(w, g, s.by), i = bodyOf(w, g, n), told = STOPS[f[at(g, S.told)] - 1];
       if (i >= 0) hear(i, () => ({ key: `${c.id}/${f[at(g, S.said)]}`, who: nameOf(w, g, n), text: s.text.replace('{way}', wayTo(w, STOPS[k].at, told)).replace('{place}', told?.name ?? ''), body: i, at: [w.bodies.x[i], w.bodies.y[i]] }));
@@ -314,10 +352,11 @@ function besideOf(w: World, g: number, second: boolean, i: number): Post | undef
   const by = side * (B.beside + B.deeper * Math.abs(ux));
   return [b.x[seat] + ux * B.near - uy * by, b.y[seat] + uy * B.near + ux * by];
 }
-const works = (w: World, g: number, n: number): boolean => !FOLK.idle.some((q) => q === lookOf(w, g, n));
+const works = (w: World, g: number, n: number): boolean => ![...FOLK.idle, ...FOLK.goblins].some((q) => q === lookOf(w, g, n));
 /** What person n does with their day at its `turn`th thing, and where: work, a look round, or a talk with the one beside them in the list, which both come to at the same turn of the day; one pair's turns fall between another's. */
 function dayOf(w: World, g: number, n: number): { x: number; y: number; does: number; pair: number } {
   const all = spots(w, g), day = Math.floor(w.clock[0] / T(B.works + B.chats) + (n >> 1) * 0.29), turn = day + n;
+  if (LIST[g].c.stays) return { ...all[n], does: D.looks, pair: -1 };
   const pair = n ^ 1, chats = pair < all.length && (day + (n >> 1)) % 3 === 0;
   if (chats) { const m = all[((n >> 1) * 2 + day) % all.length]; return { x: m.x + (n & 1 ? 0.8 : -0.8), y: m.y + 0.4, does: D.stands, pair }; }
   const m = all[(n * 3 + day * 5) % all.length];
@@ -332,6 +371,7 @@ export interface CrowdThing { readonly x: number; readonly y: number; readonly w
 export function crowdThings(w: World): CrowdThing[] {
   return LIST.flatMap(({ c, k }, g) => {
     if (!marker(w, STOPS[k].at)) return []; // (a land's one village has its spots for whichever stop it is)
+    if (c.stays) return [];
     const all = spots(w, g);
     return c.tied ? c.tied.filter((n) => n < all.length).map((n): CrowdThing => ({ ...all[n], what: 'post' })) : all.filter((_, n) => !(n & 1)).map((m): CrowdThing => ({ ...basketBy(m), what: 'basket' }));
   });
@@ -388,21 +428,21 @@ const danger = (w: World, i: number, road: Road): boolean => {
 };
 const crouches = (g: number, n: number): number => (LIST[g].c.tied?.includes(n) ? D.tied : D.cowers);
 
-/** Is crowd q with the party where crowd g is? */
+/** Is crowd q with the party where crowd g is? Not once everybody has left them standing. */
 function talksNear(w: World, g: number, q: number): boolean {
   if (w.folk!.crowd[at(q, S.phase)] !== P.talks) return false;
   const m = marker(w, STOPS[LIST[g].k].at), i = bodyOf(w, q, sayer(w, q, A));
-  return !!m && i >= 0 && len(w.bodies.x[i] - m.x, w.bodies.y[i] - m.y) < B.unseen + B.speaks;
+  return !!m && i >= 0 && len(w.bodies.x[i] - m.x, w.bodies.y[i] - m.y) < B.unseen + B.speaks && nearest(w, w.bodies.x[i], w.bodies.y[i])[1] < B.reads;
 }
 /** The two nearest the party who can see it have the word, if the first is within `d` u; were there any? */
 function speakers(w: World, g: number, d: number): boolean {
-  const f = w.folk!.crowd, b = w.bodies, by: [number, number][] = [];
+  const f = w.folk!.crowd, b = w.bodies, by: [number, number][] = [], { cast } = LIST[g].c, speaks = (n: number): boolean => works(w, g, n) && (!!cast || !isGlad(lookOf(w, g, n)));
   if (LIST.some((_, q) => q !== g && talksNear(w, g, q))) return false; // (one thing told at a time)
-  each(w, g, (n, i) => { const [seat, e] = nearest(w, b.x[i], b.y[i]); if (seat >= 0 && works(w, g, n) && !isGlad(lookOf(w, g, n)) && clearWay(w, b.x[i], b.y[i], b.x[seat], b.y[seat])) by.push([e, n]); });
+  each(w, g, (n, i) => { const [seat, e] = nearest(w, b.x[i], b.y[i]); if (seat >= 0 && speaks(n) && clearWay(w, b.x[i], b.y[i], b.x[seat], b.y[seat])) by.push([e, n]); });
   by.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
-  if (LIST[g].c.cast) { const near = by[0]?.[0]; by.sort((p, q) => p[1] - q[1]); if (by.length) by[0][0] = near; } // (each has their own words)
+  if (cast) { const near = by[0]?.[0]; by.sort((p, q) => p[1] - q[1]); if (by.length) by[0][0] = near; } // (each has their own words)
   if (!by.length || by[0][0] > d) return false;
-  if (LIST[g].c.cast && (by[0][1] !== 0 || (by.length < 2 && LIST[g].c.cast!.length > 1))) return false; // (nobody says another's words)
+  if (cast && (by[0][1] !== 0 || by.length < cast.filter((_, n) => n < 2 && speaks(n)).length)) return false; // (nobody says another's words)
   f[at(g, S.one)] = by[0][1] + 1; f[at(g, S.two)] = (by[1]?.[1] ?? -1) + 1;
   each(w, g, (n) => { f[of(g, n, Q.says)] = 0; });
   f[at(g, S.side)] = 0;
@@ -434,7 +474,7 @@ function talks(w: World, g: number, road: Road): void {
   if (!s) { f[at(g, S.owes)] = 0; phase(w, g, P.lives); return; }
   f[at(g, S.lineT)]++;
   if (f[at(g, S.line)]) {
-    if (f[at(g, S.lineT)] === T(B.hands)) for (const [item, n] of s.gives ?? []) packGive(w, item, n);
+    if (f[at(g, S.lineT)] === T(B.hands)) { for (const [item, n] of s.gives ?? []) packGive(w, item, n); if (s.takes && packTake(w, ...s.takes)) LIST.forEach((_, q) => { f[at(q, S.paid)] = 1; }); }
     if (f[at(g, S.lineT)] >= T(s.secs)) { f[at(g, S.line)] = f[at(g, S.lineT)] = 0; f[at(g, S.said)]++; }
     return;
   }
@@ -466,11 +506,26 @@ function lives(w: World, g: number, n: number, i: number): void {
     else if (now === D.goes || f[o + Q.t] > T(2)) does(w, g, n, D.goes);
     return;
   }
-  if (to.pair < 0) { if (to.does === D.tends) faceTo(w, i, b.x[i] + (n % 2 ? -1 : 1), b.y[i]); does(w, g, n, to.does); return; }
+  if (to.pair < 0) { if (to.does === D.tends) faceTo(w, i, b.x[i] + (n % 2 ? -1 : 1), b.y[i]); else if (c.stays) faceTo(w, i, b.x[i], b.y[i] + 1); does(w, g, n, to.does); return; }
   // two who talk: each has the word for a while, and they look at each other
   const other = bodyOf(w, g, to.pair), there = other >= 0 && len(b.x[other] - b.x[i], b.y[other] - b.y[i]) < 2.4;
   if (there) faceTo(w, i, b.x[other], b.y[other]);
   does(w, g, n, there && Math.floor(w.clock[0] / T(2.4)) % 2 === (n & 1) ? D.speaks : D.stands);
+}
+
+/** Those who sit tied: a word under their breath to a wizard close by, one of them at a time and the nearest first. */
+function hushes(w: World, g: number): void {
+  const f = w.folk!.crowd, b = w.bodies; let who = -1, d: number = B.hush, busy = false;
+  each(w, g, (n, i) => {
+    const o = of(g, n, 0), e = nearest(w, b.x[i], b.y[i])[1];
+    if (f[o + Q.word] > 0) f[o + Q.word]--;
+    if (f[o + Q.says] && ++f[o + Q.there] > T(B.hushed)) f[o + Q.says] = f[o + Q.there] = 0;
+    busy ||= f[o + Q.says] > 0;
+    if (!f[o + Q.says]) f[o + Q.there] = e < B.hush ? f[o + Q.there] + 1 : 0;
+    if (e < d && !f[o + Q.word] && LIST[g].c.hush![n]) { d = e; who = n; }
+  });
+  if (busy || who < 0 || f[of(g, who, Q.there)] < T(B.hushes)) return;
+  f[of(g, who, Q.says)] = 1; f[of(g, who, Q.there)] = 0; f[of(g, who, Q.word)] = T(B.word + B.hushed);
 }
 
 export function tickCrowds(w: World, road: Road): void {
@@ -486,6 +541,7 @@ export function tickCrowds(w: World, road: Road): void {
       if (f[at(g, S.phase)] !== P.caught) phase(w, g, P.caught);
       if (w.clock[0] % T(1) === 0) for (const n of c.caught) if (n < spots(w, g).length && bodyOf(w, g, n) < 0 && (n !== c.brought || haulPhase(w) === HAUL_PHASE.gone)) appears(w, g, n, crouches(g, n), road.tag);
       each(w, g, (n) => { f[of(g, n, Q.t)]++; });
+      if (c.hush) hushes(w, g);
       continue;
     }
     // (captives on their way home are seen to wherever they have got to)
@@ -495,7 +551,15 @@ export function tickCrowds(w: World, road: Road): void {
     workAdd('bystanders', MAX_BODIES * some);
     f[at(g, S.t)]++;
     each(w, g, (n) => { f[of(g, n, Q.t)]++; });
+    const stage = taleStage(w) + 1;
+    if (ph <= P.caught) f[at(g, S.stage)] = stage;
+    else if (ph === P.lives && f[at(g, S.stage)] !== stage) { // (the story has moved on: if that gives them something new to say, they say it)
+      const was = crowdNow(w, g).first, now = crowdNow(w, g, stage - 1).first;
+      f[at(g, S.stage)] = stage;
+      if (now !== c.first && now !== was) { if (!f[at(g, S.owes)]) f[at(g, S.again)] = 1; f[at(g, S.owes)] = 1; f[at(g, S.said)] = 0; f[at(g, S.told)] = trouble(w, k, crowdNow(w, g).tells, road); }
+    }
     if (ph <= P.caught) {
+      each(w, g, (n) => { f[of(g, n, Q.says)] = f[of(g, n, Q.word)] = f[of(g, n, Q.there)] = 0; });
       f[at(g, S.told)] = trouble(w, k, crowdNow(w, g).tells, road);
       if (c.calm) { f[at(g, S.owes)] = 1; phase(w, g, P.lives); } else if (!road.met(w, k)) { if (taleEnded(w)) f[at(g, S.owes)] = 1; phase(w, g, P.lives); } else { f[at(g, S.owes)] = 1; phase(w, g, P.rises); each(w, g, (n) => does(w, g, n, c.tied?.includes(n) ? D.frees : D.rises)); }
       continue;
@@ -504,7 +568,8 @@ export function tickCrowds(w: World, road: Road): void {
     let bad = false;
     each(w, g, (_, i) => { bad ||= danger(w, i, road); });
     if (bad) {
-      if (f[at(g, S.line)] && f[at(g, S.lineT)] >= T(B.hands) && script(w, g)[f[at(g, S.said)]]?.gives) f[at(g, S.said)]++; // (what was handed over isn't given again)
+      const s = f[at(g, S.line)] && f[at(g, S.lineT)] >= T(B.hands) ? script(w, g)[f[at(g, S.said)]] : undefined;
+      if (s?.gives || s?.takes) f[at(g, S.said)]++; // (what was handed over isn't given again)
       f[at(g, S.line)] = f[at(g, S.lineT)] = 0; f[at(g, S.quiet)] = 1;
       each(w, g, (n) => { f[of(g, n, Q.says)] = 0; does(w, g, n, works(w, g, n) ? D.cowers : D.looks); });
       continue;

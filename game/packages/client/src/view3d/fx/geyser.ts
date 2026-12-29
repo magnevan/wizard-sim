@@ -1,7 +1,7 @@
 /**
  * The Places that go off carrying an element: the geysers (Earth's Place with an extra: the sim's ZONE.geyser) and the
  * Arcane blasts (Arcane's Place with an extra: ZONE.blast). Earth's own warning (the bulge, the rumble, the cracks:
- * earth-ground.ts) plays for every geyser, Arcane's sigil (zone-sigil.ts) for every blast; when one goes off, the
+ * earth-ground.ts) plays for every geyser, Arcane's rune stones (zone-sigil.ts) for every blast; when one goes off, the
  * extra's own effect bursts out of it as a whole ring standing where it was placed: Fire's wave, Frost's ring, Water's,
  * Steam's, Ice's spikes, the Arcane wave, Lightning's strands crawling over the floor. Plain Earth keeps its dust column.
  *

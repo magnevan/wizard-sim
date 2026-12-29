@@ -11,7 +11,7 @@
  *
  * The scene: the caster (hurt and wet, so self casts show) at the origin aiming at an enemy dummy
  * 2.7 u ahead (close enough to touch an arc wall), one in melee reach, one beyond, and a hurt ally
- * a little behind. Everyone is hurt, so healing shows. Runes are kept full, so cost never decides
+ * a little behind; another hurt ally stands in the line of fire beyond the enemies, whom a Life beam reaches through them. Everyone is hurt, so healing shows. Runes are kept full, so cost never decides
  * the outcome. Dummies reset after 3 quiet seconds: the run stops before that.
  */
 import { writeFileSync } from 'node:fs';
@@ -26,10 +26,11 @@ const CASTS: Cast[] = ['force', 'area', 'place', 'self', 'weapon'];
 const ELS = rules.BASE as Element[];
 
 function scene(): World {
-  const w = createWorld(1, 2, { dummies: false });
+  const w = createWorld(1, 3, { dummies: false });
   const b = w.bodies;
   b.x[0] = 0; b.y[0] = 0; b.hp[0] = 60; b.wet[0] = 600;
   b.x[1] = -1.5; b.y[1] = 1.2; b.hp[1] = 50; // a hurt ally
+  b.x[2] = 7; b.y[2] = 0; b.hp[2] = 20; // and one beyond the target, for the Life beam
   for (const [slot, x, y] of [[8, 2.7, 0], [9, 3.6, 1.1], [10, 1.1, -0.8]] as const) {
     b.kind[slot] = KIND.dummy; b.team[slot] = 2; b.x[slot] = x; b.y[slot] = y; b.r[slot] = 0.5; b.maxHp[slot] = 1000; b.hp[slot] = 600;
   }

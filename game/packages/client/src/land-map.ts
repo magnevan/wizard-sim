@@ -5,7 +5,7 @@
  * why: code/2026-12-26-a-land-draws-its-own-map
  */
 import { TIER_CHARS } from './art/heights';
-import { CROWDS, toldOf, STOPS, STOP_PHASE, TRIP_CREWS, firstCliff, isCalm, markerOf, nightFire, stopsNow, type RoomDef, type World } from '@wizard-sim/sim';
+import { CROWDS, HAUL_PHASE, haulPhase, taleEnded, toldOf, STOPS, STOP_PHASE, TRIP_CREWS, firstCliff, isCalm, markerOf, nightFire, stopsNow, type RoomDef, type World } from '@wizard-sim/sim';
 
 /** What the map reads of a compiled scene (KitData), in scene u: the sim's 0, 0 is the middle of `size`. */
 export interface LandScene { size: readonly number[]; floors?: readonly { mat: string; polys: readonly (readonly (readonly (readonly number[])[])[])[] }[]; instances: readonly { p: string; x: number; y: number; rot?: number; look?: string; pts?: readonly (readonly number[])[] }[] }
@@ -198,6 +198,9 @@ export function placesOn(w: World): PlaceOn[] {
   out.push({ key: 'start', x, y, name: 'Start', is: 'start' });
   const told = toldOf(w);
   for (const s of stopsNow(w)) if (!UNTOLD.includes(s.id)) out.push({ key: `stop${s.k}`, told: s.phase !== STOP_PHASE.won && told.includes(s.k), x: s.x, y: s.y, name: upper((s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id), is: s.spot < 0 && STOPS.some((q) => q.id === s.id && isCalm(q)) ? 'home' : s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });
+  // (a villager they got away with isn't a thing done: no tick, until whoever has them is beaten)
+  const lost = haulPhase(w) === HAUL_PHASE.gone ? out.find((p) => p.key === `stop${STOPS.findIndex((q) => q.id === 'carried')}`) : undefined;
+  if (lost && !taleEnded(w)) { lost.name = 'They got away with the villager'; lost.is = 'find'; }
   if (shop) out.push({ key: 'merchant', x: shop.x, y: shop.y, name: 'Merchant', is: 'merchant' });
   if (fire) out.push({ key: 'camp', x: fire.x, y: fire.y, name: 'Your camp', is: 'camp' });
   run(w.def, 'glade').forEach(([gx, gy], n) => { if (!shop || Math.hypot(shop.x - gx, shop.y - gy) > 15) out.push({ key: `glade${n}`, x: gx, y: gy, name: '', is: 'find' }); });

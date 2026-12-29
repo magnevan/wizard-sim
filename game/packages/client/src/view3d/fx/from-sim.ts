@@ -296,8 +296,18 @@ export const isColdNova = (s: SpellSpec | null | undefined): boolean =>
 export const isColdFog = (s: SpellSpec | null | undefined): boolean =>
   !!s && s.cast === 'place' && s.shape !== 'blast' && s.shape !== 'geyser' && (s.look || s.form) === EL.cold && !s.heal && !s.scald && !s.freeze;
 
-/** Is this imbue event (a `move` with text 'imbue') a pure Frost burst? Its element mask holds Cold alone. */
-export const isColdBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.cold;
+/**
+ * The element whose own blast a burst draws, from its mask: the one it holds, Arcane aside. Arcane carrying Lightning too
+ * shows the other one, as its ring does (`carriedOf`): Lightning alone has no blast to draw. 0 for anything mixed further.
+ * why: code/2026-12-29-arc-and-ring-carry-the-same-blast
+ */
+const burstBlast = (els: number): number => {
+  const rest = els & ~(1 << EL.arcane), c = els === rest ? rest : rest & ~(1 << EL.lightning);
+  return [EL.fire, EL.cold, EL.water].find((id) => c === 1 << id) ?? 0;
+};
+
+/** Is this imbue event (a `move` with text 'imbue') a Frost burst: Cold alone, or carried by Arcane? */
+export const isColdBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstBlast(e.els ?? 0) === EL.cold;
 
 /** Steam's ring (Fire + Water, Area). */
 export const isSteamNova = (s: SpellSpec | null | undefined): boolean => !!s && novaOrQuake(s) && s.scald && !s.heal;
@@ -318,8 +328,8 @@ export const isFireNova = (s: SpellSpec | null | undefined): boolean =>
 export const isFirePatch = (s: SpellSpec | null | undefined): boolean =>
   !!s && s.shape === 'patch' && (s.look || s.form) === EL.fire && !s.heal && !s.scald && !s.freeze;
 
-/** Is this imbue event (a `move` with text 'imbue') a pure Fire burst? Its element mask holds Fire alone. */
-export const isFireBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && ((e.els ?? 0) & ~(1 << EL.arcane)) === 1 << EL.fire;
+/** Is this imbue event (a `move` with text 'imbue') a Fire burst: Fire alone, or carried by Arcane? */
+export const isFireBurst = (e: { text?: string; els?: number }): boolean => e.text === 'imbue' && burstBlast(e.els ?? 0) === EL.fire;
 
 /** Is this burst event a placed blast going off (away from its caster), not the caster's own ring? */
 export const isZoneBlast = (w: World, e: { who: number; x: number; y: number }): boolean =>

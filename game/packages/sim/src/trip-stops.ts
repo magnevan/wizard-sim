@@ -5,7 +5,7 @@
  */
 import { ARCH } from './archetypes';
 import { EL } from './elements';
-import { TALES } from './land-tales';
+import { TALES, type Lead, type Tale } from './land-tales';
 
 /** How a stop stands, the first of its STOP_SLOTS slots in w.trip.stops (trip.ts SS): nobody laid there yet, laid, fighting, beaten. */
 export const STOP_PHASE = { ahead: 0, laid: 1, fight: 2, won: 3 } as const, STOP_SLOTS = 13;
@@ -62,6 +62,8 @@ export interface Stop {
   readonly offRoad?: boolean;
   /** The one in `who` whose wounds the dead round him take, and how that ends. */
   readonly warded?: Warded;
+  /** The one in `who` who has a name in this land's story. */
+  readonly leads?: Lead;
 }
 /**
  * While any of the dead of his stop stands, what would hurt him hurts the nearest of them. With a round of them beaten he is open for
@@ -477,6 +479,11 @@ export const STOPS: readonly Stop[] = [
   // ---- people of a land's story (land-tales.ts), where the generator put them: Hanna by her cart, and she and her brother afterwards
   { id: 'calm-cart', at: 'hanna', name: 'the cart by the road', out: 'hanna', crews: [], who: [], more: [] },
   { id: 'calm-home', at: 'hanna-home', name: 'Hanna and Jory', out: 'hanna-home', crews: [], who: [], more: [] },
+  // (the gang's: Morten at his gate and Sissel leaving, whichever goblin kept the gate, and the two of them in the village afterwards)
+  { id: 'calm-gate', at: 'morten', name: 'Morten\'s gate', out: 'morten', crews: [], who: [], more: [] },
+  { id: 'calm-leaving', at: 'sissel', name: 'the woman with the handcart', out: 'sissel', crews: [], who: [], more: [] },
+  { id: 'calm-gate-left', at: 'morten', name: 'the gate', out: 'morten', crews: [], who: [], more: [] },
+  { id: 'calm-back', at: 'sissel-home', name: 'Sissel and Morten', out: 'sissel-home', crews: [], who: [], more: [] },
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */
@@ -498,8 +505,8 @@ export function castFor(room: string, has: (marker: string) => boolean = () => f
       const n = !s.or || room === 'trip' ? 0 : /^trip\d$/.test(room) ? 1 : dealt(room, s.id) % (s.or.length + 1);
       return n ? { ...s, who: s.who.map((p, q): Place => { const o = s.or![n - 1].find((x) => x[0] === q); return o ? [p[0], o[1], p[2], p[3], o[2]] : p; }) } : s;
     }).map((s) => {
-      const tale = Object.keys(TALES).find((q) => has(`tale-${q}`)), other = tale && TALES[tale].others[s.id];
-      return other ? { ...s, who: s.who.map((p, n): Place => (other.who[n] ? [p[0], other.who[n], p[2], p[3]] : p)), ...(other.once ? { crews: s.crews.map(({ again, ...c }) => c) } : {}) } : s;
+      const tale = Object.keys(TALES).find((q) => has(`tale-${q}`)), { others, leads: all } = tale ? TALES[tale] : { others: {} as Tale['others'], leads: undefined }, other = others[s.id], leads = all?.[s.id];
+      return other || leads ? { ...s, who: s.who.map((p, n): Place => (other?.who[n] ? [p[0], other.who[n], p[2], p[3]] : p)), ...(leads && { leads }), ...(other?.once ? { crews: s.crews.map(({ again, ...c }) => c) } : {}) } : s;
     }).map((s) => (has(`${s.id}-raid-0`) ? ofItsOwn(s) : s));
     casts[room] = all;
   }

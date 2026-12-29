@@ -103,7 +103,7 @@
     // D: Expose is gone (a switch). Arcane is damage plus disruption, as Fire is damage plus burn.
     arcane: { trait: 'Disrupt', hit: 'takes raw damage, and the magic it holds is disrupted: its wards and fields drain faster, its devices lose strength or charges, its buffs and imbues weaken. Stone, ice and flesh take only the damage', why: 'Raw magic overloads shaped magic, by amounts: more Arcane runes, more disruption. It can\'t touch what\'s been released into the world (burning, wet, stone).' },
     earth: { trait: 'Weight', hit: 'is hit harder and often knocked down', why: 'Earth is really the body: it outranks every form but Shield, Sigil and Life, so with them it becomes the material.' },
-    life: { trait: 'Mend', hit: 'is healed', why: 'Life heals whatever it touches, friend or foe, as in Magicka. It leads every spell it is in except Shield and Sigil ones: in those it makes healing zones and healing devices.' },
+    life: { trait: 'Mend', hit: 'is healed', why: 'Life heals whatever it touches, friend or foe, as in Magicka; only the Life beam passes enemies by. It leads every spell it is in except Shield and Sigil ones: in those it makes healing zones and healing devices.' },
     shield: { trait: 'Barrier', hit: '', why: 'Shield always takes the form, so it is never a payload.' },
     sigil: { trait: 'Device', hit: '', why: 'Sigil always takes the form, so it is never a payload.' },
     ice: { trait: 'Spike', hit: 'is pierced by ice, a physical hit, and chilled a little, and put out if burning; it is frozen if it was already wet. The water is frozen into the spell, so it never soaks. A frozen target shatters from a heavy hit', why: 'Ice is Water\'s solid state, two runes pressed into one sharp one: matter like stone, but harder-hitting and more frail, and it pierces where stone knocks back. A shield refuses its chill and takes its impact in full; Arcane can\'t disrupt it; Fire melts it. It carries no wet, so it sits beside Lightning, and one ice spell can\'t set up its own freeze: soak them first.' },
@@ -184,7 +184,7 @@
     cold: ['Frost aura', 'cold around {w} slows enemies close by'],
     water: ['Mist aura', 'a mist around {w} soaks enemies close by, ready for lightning, and puts out burning allies'],
     life: ['Regeneration', 'health slowly comes back to {w}, and only to {w}'],
-    earth: ['Bulldoze', 'walking into enemies shoves them aside'],
+    earth: ['Bulldoze', 'walking into enemies shoves them aside, and nothing can grab {w} or knock {w} down'],
     // D (the spell pass): Haste moves to pure Sigil on yourself; Sigil + Lightning is a Lightning aura.
     lightning: ['Lightning aura', 'about every half second an arc jumps from {w} to the wettest enemy close by, or the nearest, and another to a friend right beside {w}'],
     // D: opening yourself replaces the glass cannon (the user, 2026-11-28).
@@ -365,7 +365,7 @@
         if (L === 'earth') return ['Heal-stone', 'Hold to charge, let go to lob a stone that bursts where it lands and heals everyone around it. It flies over walls to your front line.'];
         if (L === 'steam') return ['Healing mist', 'A cone of warm mist that heals everyone in it.'];
         if (L === 'fire') return ['Healing spray', 'A cone of warm light that heals everyone in it, and dries and thaws them.'];
-        return ['Life beam', 'A beam that heals whatever it touches, for as long as you hold.'];
+        return ['Life beam', 'A beam that heals the first friend in its line, for as long as you hold. It passes through enemies without healing them.'];
       },
       area: () => ['Healing ring', 'Heals everyone around you, enemies included. Spell shaping, once unlocked, spares them.'],
       place: (p, o = {}) => o.lend === 'lightning' ? ['Healing bolt', 'A bolt of healing lightning strikes at the cursor, then leaps on to hurt allies nearby. Each extra Lightning adds a leap.'] : ['Healing spring', 'A lingering patch at the cursor that heals whoever stands in it. Each extra Life makes it wider and heal more. Spell shaping, once unlocked, spares enemies.'],
@@ -556,8 +556,8 @@
         const life = coats.includes('life') ? ` It raises ${ally ? 'their' : 'your'} max health while it holds, by half for each Life. The new health starts empty, and any healing fills it. Each Life costs the caster Concentration as long as it holds. Going down ends it, and so does running out of Concentration, but the stone stays.` : '';
         out.title = (coats.length ? `Stone armour coated in ${list(coats.map(lo))}` : 'Stone armour') + (ally ? ' (tossed)' : '');
         out.text = bites.length
-          ? `Stone armour around ${w}, coated in ${list(coats.map(lo))}. It stops every kind of hit except Arcane, and anyone who hits ${w} in melee gets the coating.${life} The other elements coat it instead of adding resistances of their own. It breaks as it takes damage, and it holds a Binding.`
-          : `Stone armour around ${w} that stops every kind of hit except Arcane, and breaks as it takes damage.${life} It holds a Binding.${life ? '' : ' Add elements to coat it.'}`;
+          ? `Stone armour around ${w}, coated in ${list(coats.map(lo))}. It stops every kind of hit except Arcane, and anyone who hits ${w} in melee gets the coating.${life} The other elements coat it instead of adding resistances of their own. It breaks as it takes damage, and it holds a Binding. It stands beside any other ward.`
+          : `Stone armour around ${w} that stops every kind of hit except Arcane, and breaks as it takes damage.${life} It holds a Binding, and stands beside any other ward.${life ? '' : ' Add elements to coat it.'}`;
         out.payload = rest.map((e) => e === 'earth'
           ? { el: e, n: count(queue, e), trait: 'Stone', text: 'Stops every kind of hit except Arcane.' }
           : e === 'life' ? { el: e, n: count(queue, e), trait: 'Vigour', text: `Raises ${ally ? 'their' : 'your'} max health by half for each Life. It starts empty until healed.` }

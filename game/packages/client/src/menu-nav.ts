@@ -10,12 +10,18 @@ export type EscAction = 'clear' | 'open' | 'close';
 /**
  * Esc: an open menu closes; runes in the queue are cleared (refunded), as Esc always did; with an
  * empty queue it opens the menu. So a player mid-spell never loses the spell to a menu, and two
- * presses from anywhere reach the menu.
+ * presses from anywhere reach the menu. `sinceQueue`: ms since a cast took the last rune; the press
+ * just after that was meant for the queue too.
  */
-export function escAction(menuOpen: boolean, queued: number): EscAction {
+export function escAction(menuOpen: boolean, queued: number, sinceQueue = Infinity): EscAction {
   if (menuOpen) return 'close';
-  return queued > 0 ? 'clear' : 'open';
+  return queued > 0 || sinceQueue < ESC_LATE ? 'clear' : 'open';
 }
+/** ms after the queue has gone in which an Esc was still meant for it: a held cast can take the last rune just before the press. */
+const ESC_LATE = 500;
+
+/** Pure: does choosing `pick` go ahead? What would throw a journey away takes a second press on the same row: `asked` is the row pressed last. */
+export const goesAhead = (losing: boolean, pick: string, asked: string | undefined): boolean => !losing || pick === asked;
 
 export type NavKey = 'up' | 'down' | 'left' | 'right' | 'select' | 'back';
 

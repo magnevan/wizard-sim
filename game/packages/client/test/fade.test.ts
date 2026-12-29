@@ -360,3 +360,19 @@ describe('fade knobs', () => {
     expect(Object.keys(FADE).sort()).toEqual(Object.keys(FADE_DEFAULTS).sort());
   });
 });
+
+describe('enemies behind things', () => {
+  /** A few frames with a wizard far to the side and an enemy at the origin: how many pieces are cut. */
+  const behind = (o: ReturnType<typeof range> & { hole?: boolean }): number => {
+    const fader = new Fader([o]), cam = camera(), size = new THREE.Vector2(1920, 1080);
+    for (let f = 0; f < 4; f++) fader.update(cam, [{ x: 30, y: 0, z: 0, h: 2.7 }], 0.1, size, [{ x: 0, y: 0, z: 0, h: 1.8 }]);
+    const n = fader.count;
+    fader.dispose();
+    return n;
+  };
+  it('are seen through a tree, and not one standing behind them', () => {
+    expect(behind({ ...range('S', 1), hole: true })).toBe(1);
+    expect(behind({ ...range('N', 1), hole: true })).toBe(0);
+  });
+  it('leave a building whole', () => { expect(behind(range('S', 1))).toBe(0); });
+});

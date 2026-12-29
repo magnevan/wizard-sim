@@ -541,7 +541,7 @@ export class Bodies3D {
     this.showRisen(inst, f.who, f.arch, f.tick, 0);
     const holder = new THREE.Group(); holder.add(inst.root); this.group.add(holder);
     // killed in a knockdown: it stays down, or sinks back from the get-up
-    const climbs = this.lastFx[f.who]?.climbs ? this.lastFx[f.who]! : null, k = climbs ? { ...deathRising(climbs.t ?? 0, f.s.faceT), low: climbs.lift } : deathFrom(slug, f.s, f.who);
+    const climbs = this.lastFx[f.who]?.climbs ? this.lastFx[f.who]! : null, k = climbs ? { ...deathRising(this.frozenPose.get(f.who)?.t ?? climbs.t ?? 0, f.s.faceT), low: climbs.lift } : deathFrom(slug, f.s, f.who);
     const fx = f.arch === ARCH.torchbearer ? this.lastFx[f.who] : null, held = fx ? { stoop: fx.stoop, reach: fx.reach && [...fx.reach] as [number, number, number, number?], ears: fx.ears, props: fx.props } : {};
     const last = this.frozenPose.get(f.who) ?? { ...livePose(slug, f.s, f.who), ...held };   // (a frozen body dies in the pose it froze in)
     this.falls.push({ ...f, ...(k ?? { from: 0 }), slug, t0: NaN, last, shown: { holder, slug, inst, stand: null } });

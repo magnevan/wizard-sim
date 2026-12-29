@@ -239,6 +239,21 @@ describe('the fight for the yoke', () => {
     expect(stuck).toEqual([]);
   }, 60000);
 
+  it('lets him back off the edge of the yard, so that a bell led out past it and home again never pins him there', () => {
+    const pinned: string[] = [];
+    for (const [x, y] of [[-32, -4], [-32, 4], [-30, -10], [-30, 10], [-28, 0], [-34, -8], [32, -4], [32, 6], [-22, 20], [22, 20]]) {
+      const w = begun(0), s = furrowSite(w), cuts = (v: World): void => { quiet(v); if (yokeNow(v)!.roots.some((q) => q.taut)) cut(v); };
+      for (let n = 0; n < T(60) && yokeNow(w)!.roots.length; n++) { const r = yokeNow(w)!.roots[0]; put(w, r.x > s.mid.x ? -17 : 17, 0); stand(w, 1, cuts); }
+      put(w, x, y); stand(w, T(14), cuts);
+      put(w, 0, 0);
+      const short = (): number => Math.hypot(oxNow(w)!.chest[0] - s.mid.x, oxNow(w)!.chest[1] - s.mid.y);
+      let n = 0;
+      for (; n < T(40) && short() > 8; n++) stand(w, 1, cuts);
+      if (short() > 8) pinned.push(`${x},${y}: ${short().toFixed(1)} u short`);
+    }
+    expect(pinned).toEqual([]);
+  }, 60000);
+
   it('pins nobody against the barn, nor hurts the ox', () => {
     const w = begun(0, 4), b = w.bodies, s = furrowSite(w), spots = [[66.5, -39], [70, -39], [74, -39], [77.5, -39]];
     for (let n = 0; n < T(30) && yokeNow(w)!.roots.length; n++) { put(w, [-17, 17][Math.floor(n / T(6)) % 2], n % T(12) < T(6) ? -10 : 10); stand(w, 1, quiet); cut(w); }

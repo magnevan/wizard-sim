@@ -50,6 +50,8 @@ export const OX = {
   shoves: 14,
   /** s between two bellows. */
   bellows: 4,
+  /** u a step back may lie outside what holds him. */
+  hair: 0.005,
   /** What held him gives way: u he stumbles ahead, and in how many s. */
   lurch: { u: 3.5, s: 0.6 },
 } as const;
@@ -376,7 +378,11 @@ function back(w: World): boolean {
   while (left > 0) {
     if (st[S.n] * TRAIL_STEP <= OX.long + 1.5) { a[A.v] = 0; return false; }
     const k = mark(o, 0), dx = o.trail[k * 2] - a[A.x], dy = o.trail[k * 2 + 1] - a[A.y], l = len(dx, dy);
-    if (l && w.mode.ox?.held?.(w, a[A.x], a[A.y], a[A.x] + (dx / l) * Math.min(l, left), a[A.y] + (dy / l) * Math.min(l, left))) { a[A.v] = 0; return false; } // (what holds him holds him backwards too)
+    if (l) {
+      const go = Math.min(l, left) / l, nx = a[A.x] + dx * go, ny = a[A.y] + dy * go, to = w.mode.ox?.held?.(w, a[A.x], a[A.y], nx, ny);
+      // (what holds him holds him backwards too, but a hair is let by: along the edge his own trail lies that much further out)
+      if (to && len(to[0] - nx, to[1] - ny) > OX.hair) { a[A.v] = 0; return false; }
+    }
     if (l > left) { a[A.x] += (dx / l) * left; a[A.y] += (dy / l) * left; break; }
     a[A.x] += dx; a[A.y] += dy; left -= l;
     st[S.head] = mark(o, 1); st[S.n]--;

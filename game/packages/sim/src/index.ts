@@ -12,7 +12,7 @@ export { MOMENT, MOMENTS, moment, momentNow, momentWaits, newMoment, type Moment
 export { TIRED_STATE, castTires, newTired, restTired, setTired, tiredBring, tiredCarry, tiredRegen, tiredState, tiredWalk, tiredness } from './tired';
 export { FIGHT_COINS, ITEMS, newPack, packGive, packHas, packSet, packTake, type ItemId } from './pack';
 export { ONWARD, ROAD_MOST, nearOnward, onwardCarry, onwardDark, onwardSays, onwardSeats } from './onward';
-export { ATTUNES, aimWord, ladled, CAMP_ACT, CAMP_NO, CAMP_SAY, HOLD, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, NS, SIT, TRAPS, asked, campAhead, campAsker, campHolder, cook, fireOut, heldLaid, holdAt, nightBed, nightBring, nightCarry, nightRunes, partySize, nightFire, nightLeave, nightLets, nightPhase, nightSeat, nightTrouble, setsHere, settled, stillUp, trapAt, trapBy, yetToSay, type Laid } from './night-camp';
+export { ATTUNES, aimWord, ladled, CAMP_ACT, CAMP_NO, CAMP_SAY, HOLD, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, NS, SIT, TRAPS, asked, campAhead, campAsker, campHolder, cook, fireOut, heldLaid, holdAt, nightBed, nightBring, nightCarry, nightRunes, partySize, nightFire, nightLeave, nightLets, nightPhase, nightSeat, nightTrouble, setsHere, settled, stillUp, trapAt, trapBy, yetToSay, staysUp, type Laid } from './night-camp';
 export { archAt, goStep, groupNow, inFight, openAtMarkers, partyIn, remaining, runScript, type Group, type Script, type Step } from './encounter';
 export { BATTERY, drivePlace, driving, pedestalNear, siteOf, sprayReach, type BatterySite } from './battery';
 export { GLASS, RAID, glassBack, glassFront, glassEndAt, glassRunning, panesOf } from './battery-glass';
@@ -121,6 +121,7 @@ export * from './wagons';
 export * from './carry';
 export * from './ox';
 export * from './stag';
+export { LAMPS, antlered, byStones, herdOut, inLamps, shadowless } from './lamps';
 export { MAX_FERNS, MAX_ROOTS, ROOT_IS, YOKE, YOKE_PHASE, YOKE_SAYS, YOKE_TALK, rootFrom, rootSide, rootsCut, yokeLine, yokeNow, yokeOn, yokeOpen, yokeSite, yokeWantsHook, type YokeFern, type YokeNow, type YokeRoot, type YokeSite } from './furrow-yard';
 export { FURROW, FURROW_PHASE, byHook, furrowPhase, furrowSite, furrowT, hookAt } from './furrow';
 export * from './bend';

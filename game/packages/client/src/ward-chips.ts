@@ -99,8 +99,9 @@ export class WardChips {
   private you = 0;
   /** When a chip was last clicked (ms). */
   private clicked = -Infinity;
-  /** What the row is drawn at. */
+  /** What the row is drawn at, and how wide it is then (base px). */
   private scale = 1;
+  width = 0;
 
   /** `room`: how wide the row may be: more chips than fit are drawn smaller. `after`: something of yours stands before it. */
   update(w: World, i: number, room: number, after: boolean): void {
@@ -115,7 +116,7 @@ export class WardChips {
       const e = mk('div', `wchip${isBuff(c) ? ' buff' : c.click === WARD_CLICK.worn ? ' worn' : ''}${c.els.length > 1 ? ' two' : ''}`, face);
       if (isBuff(c)) e.append(mk('div', 'time'));
       for (const icon of c.els.length ? c.els.slice(0, 2).map(elementName) : [isBuff(c) ? 'b-haste' : 'shield']) e.append(img(icon));
-      if (c.seat !== i) { e.style.setProperty('--team', team(c.seat).light); e.style.setProperty('--fill', team(c.seat).dark); }
+      if (c.seat !== i) e.style.setProperty('--team', team(c.seat).light);
       e.append(mk('div', 'x', '✕'));
       e.style.left = `${x + (PITCH - CHIP) / 2}px`;
       const at = { c, x, e };
@@ -123,6 +124,7 @@ export class WardChips {
       return at;
     });
     this.scale = Math.min(1, room / Math.max(1, x));
+    this.width = x * this.scale;
     this.root.style.transform = this.scale < 1 ? `scale(${this.scale})` : '';
     this.tip.style.transform = this.scale < 1 ? `scale(${1 / this.scale})` : ''; // its words stay readable
     const extra: HTMLElement[] = [];

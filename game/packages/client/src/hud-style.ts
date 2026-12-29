@@ -33,8 +33,6 @@ const CSS = `
 .ph { font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; color: #f3e6cc; }
 .ph img { position: absolute; display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 .ph .a { position: absolute; }
-.ph .lab { position: absolute; font-size: 15px; font-weight: 700; letter-spacing: 2.4px; color: #f0dcc0; text-shadow: 0 1px 2px #000, 0 0 6px #000; white-space: nowrap; }
-.ph .num { position: absolute; font-size: 15px; font-weight: 700; color: #e9d9bd; text-shadow: 0 1px 2px #000; text-align: right; font-variant-numeric: tabular-nums; }
 /* (soft dark behind the block, so it reads on sunlit ground) */
 .ph .dim { position: absolute; border-radius: 40px; background: radial-gradient(closest-side, #0d0610b0, #0d061066 70%, #0d061000); }
 /* a cap: three stacked faces (raised, pressed, lit), its icon, key plate and pips */
@@ -108,6 +106,7 @@ const CSS = `
 .slot .uses { position: absolute; right: 2px; bottom: 0; font: 700 14px/14px Georgia, serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 5px #7a2cff; }
 .slot.cool .base { filter: brightness(.8); }
 .slot.timed .lit { -webkit-mask-image: conic-gradient(#000 var(--p, 0%), #0003 var(--p, 0%)); mask-image: conic-gradient(#000 var(--p, 0%), #0003 var(--p, 0%)); }
+.slot.friend::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2.5px solid var(--team); }
 .slot .x { position: absolute; inset: 12%; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #7e1a2ad0; color: #fff; font: 700 26px/1 Georgia, serif; opacity: 0; }
 .slot.over .x { opacity: 1; }
 /* the wards you hold and wear, and the buffs on you (ward-chips.ts): a ward is a shield, a buff a disc whose rim runs out */

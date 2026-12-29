@@ -97,14 +97,15 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   /** Where a mark `s` along a side stands: on the edge, or just past a panel that lies there. */
   const stand = (side: Side, s: number): { x: number; y: number } => {
     const x = side === 'left' ? X0 : side === 'right' ? X1 : s, at = side === 'top' ? Y0 : side === 'bottom' ? Y1 : s;
-    let y = at, over = x;
-    for (const c of covers) if (x > c.x0 - clear && x < c.x1 + clear && at > c.y0 - clear && at < c.y1 + clear) {
-      // (at the bottom it steps aside where that is nearer than over it)
+    let y = at;
+    const under = (c: Cover, mx: number): boolean => mx > c.x0 - clear && mx < c.x1 + clear && at > c.y0 - clear && at < c.y1 + clear;
+    for (const c of covers) if (under(c, x)) {
+      // (at the bottom it steps aside where that is nearer than over it, and free)
       const aside = x > (c.x0 + c.x1) / 2 ? c.x1 + clear : c.x0 - clear;
-      if (side === 'bottom' && c.y1 >= r.y1 && aside >= X0 && aside <= X1 && Math.abs(aside - x) < at - c.y0 + clear) { over = aside; continue; }
+      if (side === 'bottom' && c.y1 >= r.y1 && aside >= X0 && aside <= X1 && Math.abs(aside - x) < at - c.y0 + clear && !covers.some((o) => o !== c && under(o, aside))) return { x: aside, y: at };
       y = c.y0 + c.y1 < r.y0 + r.y1 ? Math.max(y, c.y1 + clear) : Math.min(y, c.y0 - clear);
     }
-    return { x: over, y };
+    return { x, y };
   };
   /** Adds a mark, at the free spot nearest its own along the edge: foes chase a friend off screen, so theirs is the same way. */
   const add = (m: Omit<EdgeMark, 'x' | 'y' | 'ux' | 'uy'>, q: Spot): void => {

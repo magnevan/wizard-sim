@@ -16,6 +16,11 @@ const now = (st: ReturnType<typeof stage>) => [st.sun.intensity, st.sun.color.ge
   ...Object.values(GRADE).flatMap((u) => (typeof u.value === 'number' ? [u.value] : u.value.toArray()))];
 
 describe('the hours', () => {
+  it('goes on into the late hour without a jump', () => {
+    expect(HOUR.late).toBeGreaterThan(HOUR.dusk);
+    for (let h = HOUR.dusk; h < HOUR.late; h += 0.01) { const a = moodAt(h), b = moodAt(h + 0.01); expect(Math.abs(a.exposure - b.exposure) + Math.abs(a.sun - b.sun) + Math.abs(a.hemi - b.hemi), `light at ${h}`).toBeLessThan(0.05); }
+  });
+
   it('leaves the golden light as it was at its own hours, whatever came before', () => {
     const st = stage();
     applyMood('golden', st); setGrade(3);

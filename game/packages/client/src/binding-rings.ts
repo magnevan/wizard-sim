@@ -1,6 +1,6 @@
 /**
  * The Bindings on the HUD, a ring each, at the start of the row over the keys: what it holds (an aura's ring empties with its time), its cooldown sweeping round.
- * A free one has no ring: the Sigil key counts them. A click on one that holds something ends that thing, wherever it is.
+ * One on a friend is ringed in their colour. A free one has no ring: the Sigil key counts them; stone armour is a shield among the wards (ward-chips.ts). A click on one that holds something ends that thing, wherever it is.
  * why: design/2026-12-26-buffs-and-bindings-on-the-hud
  */
 import { BIND, CASTING, MAX_SEATS, STRUCT, T, bindingSlots, bindingsHeld, elementName, isHaste, type Held, type World } from '@wizard-sim/sim';
@@ -10,12 +10,12 @@ import { orderSlots } from './slot-order';
 import { CHIP, PITCH, auraEls, auraTitle } from './ward-chips';
 
 /** What each kind of Binding holds, as its icon. */
-const ICON: Record<number, string> = { [BIND.turret]: 'b-turret', [BIND.glyph]: 'b-glyph', [BIND.orbital]: 'b-orbital', [BIND.aura]: 'b-aura', [BIND.motes]: 'b-orbital', [BIND.weapon]: 'b-weapon', [BIND.wand]: 'b-weapon', [BIND.wall]: 'b-rockwall', [BIND.stone]: 'b-rockwall', [BIND.guard]: 'shield' };
-const NAME: Record<number, string> = { [BIND.turret]: 'turret', [BIND.glyph]: 'glyph', [BIND.orbital]: 'orbitals', [BIND.motes]: 'rune motes', [BIND.weapon]: 'conjured weapon', [BIND.wand]: 'conjured blade', [BIND.wall]: 'wall', [BIND.stone]: 'stone armour', [BIND.guard]: 'guard' };
+const ICON: Record<number, string> = { [BIND.turret]: 'b-turret', [BIND.glyph]: 'b-glyph', [BIND.orbital]: 'b-orbital', [BIND.aura]: 'b-aura', [BIND.motes]: 'b-orbital', [BIND.weapon]: 'b-weapon', [BIND.wand]: 'b-weapon', [BIND.wall]: 'b-rockwall', [BIND.guard]: 'shield' };
+const NAME: Record<number, string> = { [BIND.turret]: 'turret', [BIND.glyph]: 'glyph', [BIND.orbital]: 'orbitals', [BIND.motes]: 'rune motes', [BIND.weapon]: 'conjured weapon', [BIND.wand]: 'conjured blade', [BIND.wall]: 'wall', [BIND.guard]: 'guard' };
 
 /** What the ring of `h` says under the pointer; `you`: whose Bindings they are. */
 export function bindingTip(w: World, h: Held, you: number): string {
-  const on = h.kind === BIND.aura || h.kind === BIND.stone ? h.at % MAX_SEATS : you;
+  const on = h.kind === BIND.aura ? h.at % MAX_SEATS : you;
   const name = h.kind === BIND.aura ? auraTitle(w, h.at) : NAME[h.kind];
   return `Your ${name}${on === you ? '' : ` on ${X.TEAMS[on % X.TEAMS.length].name}`} · click to end ${h.kind === BIND.orbital || h.kind === BIND.motes ? 'them' : 'it'}`;
 }
@@ -25,12 +25,14 @@ const same = (w: World, h: Held, you: number): string => `${h.kind}:${h.kind ===
 
 /** A ring's size (base px): its painted rim stands a little past a chip's. */
 const RING = 47;
-interface Slot { root: HTMLElement; what: HTMLImageElement; uses: HTMLElement; key: string; icon: string }
+interface Slot { root: HTMLElement; tint: string; what: HTMLImageElement; uses: HTMLElement; key: string; icon: string }
 
 export class BindingRings {
   readonly root = mk('div', 'a');
   /** A ring was clicked: its place among the things the Bindings hold (BIND_CLICK). */
   onDrop: ((p: number) => void) | null = null;
+  /** That place, for each ring that holds something. */
+  private places: number[] = [];
   private readonly tip = mk('div', 'tip');
   private slots: Slot[] = [];
   private count = -1;
@@ -46,8 +48,9 @@ export class BindingRings {
   /** Seat i's Bindings. */
   update(w: World, i: number): void {
     this.world = w; this.you = i;
-    this.held = bindingsHeld(w, i);
-    const list = orderSlots(bindingSlots(w, i)).filter(([kind]) => kind !== BIND.free); // (held ones first, in bindingsHeld's order)
+    const all = bindingsHeld(w, i);
+    this.places = [...all.keys()].filter((n) => all[n].kind !== BIND.stone); this.held = this.places.map((n) => all[n]);
+    const list = orderSlots(bindingSlots(w, i)).filter(([kind]) => kind !== BIND.free && kind !== BIND.stone); // (held ones first, in bindingsHeld's order)
     if (list.length !== this.count) this.lay(list.length);
     this.slots.forEach((sl, p) => {
       const [kind, left] = list[p], h = this.held[p];
@@ -57,10 +60,12 @@ export class BindingRings {
       const uses = kind === BIND.weapon ? w.seats.weaponUses[i] : 0;
       const el = kind === BIND.aura ? auraEls(w, h.at)[0] : 0;
       const icon = !held ? '' : kind === BIND.aura && isHaste(w, h.at) ? 'b-haste' : el ? elementName(el) : ICON[kind] ?? 'b-glyph';
-      const key = `${kind}:${prog}:${uses}:${icon}`;
+      const on = kind === BIND.aura ? h.at % MAX_SEATS : i, tint = on === i ? '' : X.TEAMS[on % X.TEAMS.length].light;
+      const key = `${kind}:${prog}:${uses}:${icon}:${tint}`;
       if (key === sl.key) return;
       sl.key = key;
       for (const [cls, on] of [['held', held], ['cool', kind === BIND.cooling], ['timed', kind === BIND.aura]] as const) sl.root.classList.toggle(cls, on);
+      if (tint !== sl.tint) { sl.tint = tint; sl.root.classList.toggle('friend', !!tint); sl.root.style.setProperty('--team', tint); }
       if (prog >= 0) sl.root.style.setProperty('--p', `${prog}%`);
       if (icon && icon !== sl.icon) { sl.icon = icon; sl.what.src = hudUrl(icon); }
       sl.uses.textContent = uses > 0 ? String(uses) : '';
@@ -74,7 +79,7 @@ export class BindingRings {
     this.slots = Array.from({ length: n }, (_, p) => {
       const what = img('b-weapon', 'what'), uses = mk('div', 'uses'), root = mk('div', 'slot', img('ring', 'base'), img('ring-lit', 'lit'), what, uses, mk('div', 'x', '✕'));
       root.style.cssText = `left:${p * PITCH + (PITCH - RING) / 2}px;top:${(CHIP - RING) / 2}px;width:${RING}px;height:${RING}px;`;
-      return { root, what, uses, key: '', icon: 'b-weapon' };
+      return { root, what, uses, key: '', icon: 'b-weapon', tint: '' };
     });
     this.root.replaceChildren(...this.slots.map((s) => s.root), this.tip);
   }
@@ -117,6 +122,6 @@ export class BindingRings {
     this.pressed = '';
     if (!was || p < 0 || same(this.world!, this.held[p], this.you) !== was) return;
     this.clicked = performance.now();
-    this.onDrop?.(p);
+    this.onDrop?.(this.places[p]);
   }
 }

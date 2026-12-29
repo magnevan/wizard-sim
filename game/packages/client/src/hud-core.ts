@@ -13,10 +13,10 @@ import { roomView, type BannerKit } from './room-views';
 /** What element `id` has to give: runes for most, Concentration for Shield (E), Bindings for Sigil (D); 0 means locked. */
 export const styleCap = (w: World, i: number, id: number): number => (id === elementId('shield') ? concMax(w, i) : id === elementId('sigil') ? bindMax(w, i) : runeMax(w, i, id));
 
-/** How far (HUD px) a prompt keeps from the keys, and how much of the painted HUD's height is under its line. */
+/** How far (px) a prompt keeps from the keys, and how much of the painted HUD's height is under its line. */
 const ASK_GAP = 5, ASK_FOOT = 0.16;
 /**
- * Where a lesson's prompt `wd` x `h` goes (its top left, HUD px): left of the rune keyboard, on a line with its foot, so it covers neither
+ * Where a lesson's prompt `wd` x `h` goes (its top left, in the px of `paint`): left of the rune keyboard, on a line with its foot, so it covers neither
  * the ground at the wizard's feet nor the runes queued there. `paint` is where the painted HUD lies, shown or not. A prompt too long for
  * the room there goes above the whole painted HUD instead.
  */
@@ -35,10 +35,10 @@ const SPACE_S = 2;
 export interface PaintInfo {
   /** The bar shows: a rune is given and the wizard is not driving a defence. */
   show: boolean;
-  /** The banner: the spell being cast, its title fading after, the queue being built, or nothing. */
+  /** What stands under the wizard's feet: the spell being cast, its title fading after, the queue being built, or nothing. */
   mode: 'none' | 'cast' | 'fade' | 'queue';
   title: string;
-  /** The runes on the banner (element ids), and which of the queue's are ghosts (queued before they were paid). */
+  /** The runes there (element ids), and which of the queue's are ghosts (queued before they were paid). */
   els: number[];
   ghosts: boolean[];
   /** A channelled spell and how much of its free time is left, 0..1. */
@@ -49,7 +49,7 @@ export interface PaintInfo {
   upkeep: number;
   /** The guard in your hands, its colour element and its health left, 0..1. */
   guard: { el: string; k: number } | null;
-  /** How many casts have done nothing so far: one more shakes the banner once. */
+  /** How many casts have done nothing so far: one more shakes the runes once. */
   refused: number;
   /** One just did nothing, and the same runes work with Space: its cap stands beside them. */
   space: boolean;
@@ -177,7 +177,7 @@ export class HudCore {
     };
   }
 
-  /** What the painted HUD needs besides the world: whether it shows, its banner (the queue or the spell), the guard. */
+  /** What the painted HUD needs besides the world: whether it shows, the queue or the spell, the guard. */
   private paintInfo(w: World, i: number, t: number, show: boolean, spec: ReturnType<typeof specOf> | null, channel: boolean, upkeep: number): PaintInfo {
     const s = w.seats, queue = queueIds(w, i);
     const out: PaintInfo = { show, mode: 'none', title: '', els: [], ghosts: [], channel: false, chanLeft: 0, queue, upkeep, guard: null, refused: this.refusals, space: false };
@@ -193,7 +193,7 @@ export class HudCore {
       if (channel && spec) { out.channel = true; out.chanLeft = Math.max(0, 1 - s.chanTicks[i] / T(RHYTHM.naturalChannel)); }
     } else if (queue.length) {
       out.mode = 'queue'; out.title = 'Queued'; out.space = t - this.spaceAt < SPACE_S && t >= this.spaceAt && queue.join() === this.spaceFor && !this.promptsSpace();
-      queue.forEach((id, k) => { out.els.push(id); out.ghosts.push(s.owe[i * QUEUE_MAX + k] > 0 || (id === EL.sigil && sigilWaits(w, i))); }); // grey on the banner until its rune is paid, or a Sigil's Binding is back
+      queue.forEach((id, k) => { out.els.push(id); out.ghosts.push(s.owe[i * QUEUE_MAX + k] > 0 || (id === EL.sigil && sigilWaits(w, i))); }); // grey until its rune is paid, or a Sigil's Binding is back
     }
     return out;
   }

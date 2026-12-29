@@ -9,6 +9,7 @@ import { STATUS, STRUCT, concMax, elementName, normalHp, type World } from '@wiz
 import * as X from './art/px';
 import { BarDelta } from './bar-delta';
 import type { PaintInfo } from './hud-core';
+import type { Cover } from './edge-marks-core';
 import { pop } from './hud-cap';
 import { ensureHudStyle, el as mk, img } from './hud-style';
 import { THEN, word } from './prompt-panel';
@@ -180,6 +181,8 @@ export class SelfMarks {
 
   /** How far the bars reach over the wizard's head (CSS px): the numbers rise from above them. 0 while they are away. */
   room = 0;
+  /** Where the bars and the runes lie while they show (CSS px): nobody's words go over them. */
+  lies: Cover[] = [];
 
   private put(what: string, value: string, write: (v: string) => void): void { if (this.drawn[what] !== value) write(this.drawn[what] = value); }
   private show(what: string, e: HTMLElement, on: boolean): void { this.put(what, on ? '' : 'none', (v) => { e.style.display = v; }); }
@@ -196,6 +199,7 @@ export class SelfMarks {
    */
   update(w: World, i: number, t: number, info: PaintInfo, at: SelfSpot | null, rest: { x: number; y: number }, room: { x1: number; y1: number }): void {
     const shown = info.show;
+    this.lies.length = 0;
     this.show('bars', this.bars, shown); this.show('queue', this.queue, shown);
     if (!shown || i !== this.seat) { this.seat = i; if (this.lastT >= 0) { this.lastT = -1; for (const b of [this.health, this.more, this.conc]) b.reset(); this.rim.classList.remove('new'); } if (!shown) { this.room = 0; this.busyT = -9; return; } }
     const dt = this.lastT < 0 ? 0 : t - this.lastT; this.lastT = t;
@@ -205,10 +209,14 @@ export class SelfMarks {
     this.barsShown.set(on);
     const top = info.guard ? 0 : HEALTH_Y - 4;
     this.room = on ? OVER * k + (BOX_H - top) * SIZE * k : 0;
-    if (at) this.put('barsAt', `translate(${Math.round(at.head.x - (BAR_W / 2) * SIZE * k)}px, ${Math.round(Math.max(2 - top * SIZE * k, at.head.y - OVER * k - BOX_H * SIZE * k))}px) scale(${SIZE * k})`, (v) => { this.bars.style.transform = v; });
+    const wide = (BAR_W / 2) * SIZE * k, barsY = at ? Math.max(2 - top * SIZE * k, at.head.y - OVER * k - BOX_H * SIZE * k) : 0;
+    if (on) this.lies.push({ x0: at.head.x - wide, y0: barsY + top * SIZE * k, x1: at.head.x + wide, y1: barsY + BOX_H * SIZE * k });
+    if (at) this.put('barsAt', `translate(${Math.round(at.head.x - wide)}px, ${Math.round(barsY)}px) scale(${SIZE * k})`, (v) => { this.bars.style.transform = v; });
     this.queued(info);
     const p = at ? { x: at.feet.x, y: at.feet.y + UNDER * k } : rest, half = 90 * k;
-    this.put('queueAt', `translate(${Math.round(Math.max(half, Math.min(room.x1 - half, p.x)))}px, ${Math.round(Math.min(room.y1 - ROW_H * k, p.y))}px) translateX(-50%) scale(${k})`, (v) => { this.queue.style.transform = v; });
+    const qx = Math.max(half, Math.min(room.x1 - half, p.x)), qy = Math.min(room.y1 - ROW_H * k, p.y);
+    if (info.mode !== 'none') this.lies.push({ x0: qx - half, y0: qy, x1: qx + half, y1: qy + ROW_H * k });
+    this.put('queueAt', `translate(${Math.round(qx)}px, ${Math.round(qy)}px) translateX(-50%) scale(${k})`, (v) => { this.queue.style.transform = v; });
   }
 
   private vitals(w: World, i: number, info: PaintInfo, dt: number): void {

@@ -97,21 +97,16 @@ def main():
     kit = load('kit.png')
     # the sheet's pieces, by their boxes in kit.png (x0, x1, y0, y1)
     box = {
-        'frame': (44, 976, 19, 333), 'panel-left': (23, 481, 362, 612), 'panel-right': (537, 1047, 362, 612), 'banner': (1073, 1654, 435, 534),
+        'frame': (44, 976, 19, 333), 'banner': (1073, 1654, 435, 534),
         'cap': (59, 259, 633, 822), 'cap-down': (320, 521, 632, 822), 'cap-lit': (582, 784, 633, 822),
         'ring': (854, 1060, 622, 831), 'ring-lit': (1122, 1330, 622, 831),
         'trough': (59, 525, 856, 919), 'fill-red': (581, 955, 858, 917), 'fill-gold': (1004, 1366, 858, 917),
         'pip-lit': (1427, 1489, 842, 930), 'pip-off': (1532, 1593, 842, 930),
     }
     pad = 8
-    # the side panels carry three baked troughs / rings: paint those over, the HUD lays out its own
-    k2 = kit.copy()
-    fill_rect(k2, 60, 452, 408, 574)      # left panel: three bars
-    fill_rect(k2, 566, 1018, 410, 574)    # right panel: three rings
     cut = {}
     for name, (x0, x1, y0, y1) in box.items():
-        src = k2 if name.startswith('panel') else kit
-        cut[name] = trim(key_magenta(src[max(0, y0 - pad):y1 + pad, max(0, x0 - pad):x1 + pad]))
+        cut[name] = trim(key_magenta(kit[max(0, y0 - pad):y1 + pad, max(0, x0 - pad):x1 + pad]))
     # a lit ring without its sword: the empty ring's inside under the lit ring's rim
     e, l = cut['ring'], cut['ring-lit']
     h, w = min(e.shape[0], l.shape[0]), min(e.shape[1], l.shape[1])
@@ -121,7 +116,7 @@ def main():
     lit[inner] = e[:h, :w][inner]
     cut['ring-lit'] = lit
     sizes = {  # file: output px (1.5x the CSS px of PIECES in painted-hud.ts)
-        'frame': (870, 288), 'panel-left': (465, 248), 'panel-right': (480, 232), 'banner': (570, 90),
+        'frame': (870, 288), 'banner': (570, 90),
         'cap': (120, 113), 'cap-down': (120, 113), 'cap-lit': (120, 113), 'ring': (96, 96), 'ring-lit': (96, 96),
         'trough': (330, 40), 'fill-red': (300, 38), 'fill-gold': (300, 38), 'pip-lit': (20, 28), 'pip-off': (20, 28),
     }

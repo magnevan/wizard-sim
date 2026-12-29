@@ -12,6 +12,7 @@ import { CAMPING, T } from './config';
 import { HOUR } from './day';
 import { SINK, TIRED } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
+import { taleOf } from './folk';
 import { len } from './geom';
 import { OWNS, partyHas, pickWear, relight, tellOwns, turnRod, wearNo } from './worn';
 import { AIM_UNIT, BTN, CAMP_PRESS, NO_INPUT, type PlayerInput } from './input';
@@ -25,7 +26,7 @@ import { spawnEnemy } from './spawn';
 import { letAllGo } from './structures';
 import { restTired, TIRED_STATE, tiredState } from './tired';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { stopFights } from './trip'; // (each imports the other: what one takes from the other at load time has to be a function declaration)
+import { stonesFight, stopFights } from './trip'; // (each imports the other: what one takes from the other at load time has to be a function declaration)
 import { settleWardLife } from './walls';
 import { alive, concMax, DEVICE, KIND, MAX_BODIES, MAX_SEATS, runeMax, sinkOf, type Night, type World } from './world';
 
@@ -156,6 +157,7 @@ export const fireOut = (w: World): boolean => nightPhase(w) === NIGHT_PHASE.morn
 export function nightTrouble(w: World): boolean {
   const f = nightFire(w), b = w.bodies, t = w.trip!;
   if (!f) return false;
+  if (stonesFight(w, f.x, f.y)) return true;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && !standsBy(b.arch[i]) && len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.trouble && stopFights(w, t.stop[i])) return true;
   return false;
 }
@@ -304,6 +306,7 @@ const VILLAGES = ['village', 'besieged', 'taken', 'town', 'calm', 'calm2'];
 function campNo(w: World, x: number, y: number): number {
   const b = w.bodies, t = w.trip!;
   if (nightPhase(w) !== NIGHT_PHASE.cold) return nightPhase(w) === NIGHT_PHASE.morning ? CAMP_NO.slept : CAMP_NO.camp;
+  if (stonesFight(w, x, y)) return CAMP_NO.fight;
   let near: number = CAMP_NO.yes;
   for (let k = MAX_SEATS; k < MAX_BODIES; k++) if (b.kind[k] === KIND.enemy && alive(w, k) && !standsBy(b.arch[k]) && len(b.x[k] - x, b.y[k] - y) < NIGHT.alone) { if (stopFights(w, t.stop[k])) return CAMP_NO.fight; near = CAMP_NO.near; }
   if (near) return near;
@@ -675,6 +678,8 @@ export const ownDay = (w: World): boolean => !!w.night?.since[DS.own];
 export const nightHasHour = (w: World): boolean => { const p = nightPhase(w); return (p >= NIGHT_PHASE.lit && p <= NIGHT_PHASE.turns) || (ownDay(w) && w.day!.pos[0] < HOUR.clear); };
 /** The share of the road since the last morning, from the share of all of it: each day has its own hours. */
 export const daysShare = (w: World, far: number): number => { const s = w.night?.since[DS.far] ?? 0; return s < 1 ? Math.max(0, far - s) / (1 - s) : 1; };
+/** Can the party walk about in the night here, and so leave a camp to stay up? Where a story has something for them to do in it. */
+export const staysUp = (w: World): boolean => !!taleOf(w)?.hours?.some(([, h]) => h >= HOUR.late);
 /** The hour of day that the party came into this land with, until they have slept: the light is never earlier than that. */
 export const cameAt = (w: World): number => w.night?.since[DS.came] ?? 0;
 /** The hour moves on toward `to`, at so many s an hour. From the morning's gold it goes straight to the clear afternoon, which looks the same: the storm between them is the opening's. */
@@ -702,7 +707,8 @@ export function tickNight(w: World): boolean {
     if (b.downed[i]) n.fed[i] = n.fed[i] >= FED.falls ? FED.falls : 0; else if (n.fed[i] === FED.falls) n.fed[i] = FED.once;
     if (f && asked(w, i)) { anybody = true; if (len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.leaves) near = true; }
   }
-  if (f && anybody && !near && (p === NIGHT_PHASE.lit || p === NIGHT_PHASE.morning)) { packUp(w); return false; }
+  // (whoever leaves a camp unslept in where there is a night to walk in has stayed up: it is that night now)
+  if (f && anybody && !near && (p === NIGHT_PHASE.lit || p === NIGHT_PHASE.morning)) { if (p === NIGHT_PHASE.lit && staysUp(w)) n.since[DS.came] = HOUR.late; packUp(w); return false; }
   // (nobody stands in the flames)
   if (f && !fireOut(w)) for (let i = 0; i < MAX_BODIES; i++) {
     const dx = b.x[i] - f.x, dy = b.y[i] - f.y, d = len(dx, dy);

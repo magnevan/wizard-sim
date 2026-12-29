@@ -1,5 +1,5 @@
 /**
- * A lesson's prompt (hud-core.ts `prompt`), over the health panel: one line and under it the keys as pictures, in the painted
+ * A lesson's prompt (hud-core.ts `prompt`), left of the rune keys: one line and under it the keys as pictures, in the painted
  * HUD's own frame, lettering and caps (hud-style.ts). DOM like the rest of it: laid out in the same base px, scaled as a whole,
  * and written to only when what it shows changed. The top of the view stays clear: enemies come from there.
  * why: design/2026-12-21-battery-prompt-and-camera, design/2026-12-24-a-power-is-named-at-once

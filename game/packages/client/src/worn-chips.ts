@@ -1,5 +1,5 @@
 /**
- * What you wear, by day: two brass sockets on the top edge of the HUD's right panel, on the roads where there are items (sim worn.ts).
+ * What you wear, by day: two brass sockets beside the rune keys, on the roads where there are items (sim worn.ts).
  * One lights up while it helps you. They are only looked at: changing them is for a camp's fire (camp-panel.ts).
  */
 import { EL, WARD_CLICK, WEARS, WEAR_SLOTS, concMax, jewelled, rodAt, settledConc, wears, wornIn, type WearId, type World } from '@wizard-sim/sim';
@@ -42,7 +42,8 @@ export class WornChips {
   readonly root = mk('div');
   private readonly at = Array.from({ length: WEAR_SLOTS }, (_, n) => { const e = mk('div', 'sk none'); e.style.left = `${n * (SOCKET + SOCKET_GAP)}px`; e.onanimationend = () => e.classList.remove('new'); this.root.append(e); return e; });
   private readonly shown = this.at.map(() => '');
-  private on = false;
+  /** Whether anything is worn, and so shown. */
+  on = false;
   private blinkAt = -9;
 
   constructor() {

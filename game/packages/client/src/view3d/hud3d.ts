@@ -183,7 +183,7 @@ export class Hud3D {
     this.marks.own = seen && this.paint.rect.shown ? me : -1;
     this.marks.draw(c, w, { at, toHud }, t, ct);
     const play = { x0: 0, y0: 0, x1: this.sw, y1: this.sh - this.barRect().h };
-    const bar = this.device.lies ?? (this.paint.rect.shown ? this.paintBox : undefined), block = bar && { x0: bar.x, y0: bar.y, x1: bar.x + bar.w, y1: bar.y + bar.h };
+    const bar = this.device.lies, block = bar ? { x0: bar.x, y0: bar.y, x1: bar.x + bar.w, y1: bar.y + bar.h } : this.paint.rect.shown ? this.paint.covers : undefined;
     const edgeCam: EdgeCamera = {
       playRect: () => ({ x0: 0, y0: 0, x1: this.sw, y1: this.sh }),
       hidden: (x, y) => !!block && x > block.x0 && x < block.x1 && y > block.y0,
@@ -203,7 +203,7 @@ export class Hud3D {
     this.letter.update(w, this.isLocal);
     const m = Math.round(this.sh * SPEECH_M);
     this.spoken.update(w, this.seat, {
-      view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: this.asks.lies,
+      view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: this.asks.lies, own: this.self.lies,
       others: [...graduateSpots(w), ...waitingSpots(w)], at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
     });
     this.asks.makeRoom(this.spoken.speaks);

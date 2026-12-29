@@ -18,10 +18,11 @@ import { WornChips } from './worn-chips';
 import type { HudCore, PaintInfo } from './hud-core';
 import { styleCap } from './hud-core';
 
-/** The box the HUD is laid out in (base px) and where its parts sit in it. */
+/** A rune key's size (base px), the air between two, and how far the lower row is shifted. */
 const CAP_W = 76, CAP_H = 72, GAP = 6, STAG = Math.round(CAP_W / 3);
 /** The rune keyboard: its corner, what its caps are drawn at, and its size as drawn. */
 const KEYS = { x: 14, y: 64, k: 0.95 }, KEYS_W = (5 * CAP_W + 4 * GAP + STAG) * KEYS.k, KEYS_H = (2 * CAP_H + GAP) * KEYS.k;
+/** The box the HUD is laid out in (base px). */
 const ROOT_W = 584, ROOT_H = Math.round(KEYS.y + KEYS_H + 16);
 /** The row over the keys (its chips' top), and what it may take of the width. */
 const ROW = { x: KEYS.x - 4, y: 8, w: ROOT_W - 2 * KEYS.x };
@@ -213,6 +214,12 @@ export class PaintedHud {
 
   /** Where the HUD lies on the window (CSS px) and whether it shows. */
   get rect(): HudBox & { shown: boolean } { return { ...this.box, shown: this.shown }; }
+
+  /** What the HUD covers now (CSS px): the keys, and the row over them and what you wear while there are any. */
+  get covers(): Cover {
+    const { x, y, w, h } = this.box, k = w / ROOT_W, row = this.bindings.width + this.wards.width;
+    return { x0: x, y0: y + (row ? 0 : KEYS.y - ROW.y) * k, x1: x + (this.worn.on ? ROOT_W : Math.max(KEYS.x + KEYS_W, ROW.x + row) + KEYS.x) * k, y1: y + h };
+  }
 
   /** The middle of element `id`'s cap on the window (CSS px), or null while the HUD is hidden. */
   capCentre(id: number): { x: number; y: number } | null {

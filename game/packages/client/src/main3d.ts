@@ -18,7 +18,7 @@
 import { DOWN_LEAD } from './view3d/walk-look';
 import { TEAMS } from './art/px';
 import {
-  TAP, queueOf, swordMatches, trialSword, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
+  TAP, queueOf, swordMatches, trialSword, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
   NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, onwardSays,
 } from '@wizard-sim/sim';
@@ -490,7 +490,7 @@ async function boot(): Promise<void> {
   packs.onBuy = (k) => keyboard.clickHud(MERCHANT_CLICK, k);
   // the camp's choices (camp-panel.ts); Esc puts away what you were about to put down there, and gets you up from its fire
   view.hud.camp.onPick = (say, word) => keyboard.clickHud(CAMP_PRESS, say - 1, word);
-  const items = new ItemsStore((word) => keyboard.clickHud(CAMP_PRESS, CAMP_SAY.owns - 1, word));
+  const items = new ItemsStore((kept) => { keyboard.clickHud(CAMP_PRESS, CAMP_SAY.wear - 1, CARRY_WORD | ((kept.once ?? 0) << 16)); keyboard.clickHud(CAMP_PRESS, CAMP_SAY.owns - 1, ownsWord(kept)); });
   const campBusy = (): boolean => { const n = world.night, s = net?.state === 'playing' ? net.seat : 0; return !!n && (n.hold[s] > 0 || (n.sit[s] > 0 && nightPhase(world) === NIGHT_PHASE.lit)); };
   if (!headless) addEventListener('keydown', (e) => {
     const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));

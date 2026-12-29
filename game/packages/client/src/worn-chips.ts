@@ -4,10 +4,10 @@
  * number key (belt.ts), what you carry to use once (sim pocket.ts), lit when now would be a good time. Pointed at, one says what it does, and a
  * number pressed then becomes its key.
  */
-import { EL, POCKET, POCKETS, WARD_CLICK, WEARS, WEAR_SLOTS, concMax, jewelled, lacks, carries, pocketWorks, rodAt, settledConc, wears, wornIn, type WearId, type World } from '@wizard-sim/sim';
+import { EL, POCKET, POCKETS, elementName, freeBindings, jarOf, jarOpen, pocketBit, WARD_CLICK, WEARS, WEAR_SLOTS, concMax, jewelled, lacks, carries, pocketWorks, rodAt, settledConc, wears, wornIn, type WearId, type World } from '@wizard-sim/sim';
 import { belt } from './belt';
 import { queueIds } from './hud-core';
-import { el as mk } from './hud-style';
+import { el as mk, img } from './hud-style';
 import { ensureItemStyle, itemImg, pocketImg } from './items-look';
 import { wardChips } from './ward-chips';
 
@@ -17,14 +17,17 @@ const FLASH = 0.9;
 /** The flask calls for you when so much of your runes or Concentration is gone. */
 const LOW = 0.6;
 
+/** Is now a good time for thing `k`, which would do something? The chalk's is when every Sigil you have is taken, and the bottle is lit while it is open. */
+const calls = (w: World, i: number, k: number): boolean => k === POCKET.salts || (k === POCKET.bottle ? jarOpen(w, i) : k === POCKET.chalk ? !freeBindings(w, i) : lacks(w, i) > LOW);
+
 /** Does item `id` do something for seat `i` right now? `blinked`: s since its last Blink. */
 export function helping(w: World, i: number, id: WearId, blinked: number): boolean {
-  const s = w.seats, b = w.bodies, up = !b.downed[i], next = (el: number): boolean => queueIds(w, i).includes(el);
+  const s = w.seats, b = w.bodies, up = !b.downed[i], mine = jarOpen(w, i) ? [] : queueIds(w, i), next = (el: number): boolean => mine.includes(el);
   switch (id) {
     case 'stone': return next(EL.life);
     case 'finger': return next(EL.water);
     case 'rod': return next(rodAt(w, i));
-    case 'crown': return queueIds(w, i).some((el) => jewelled(w, i, el));
+    case 'crown': return mine.some((el) => jewelled(w, i, el));
     case 'boots': return blinked < FLASH;
     case 'page': return w.items!.helper.some((h, d) => h === i + 1 && b.downed[d] === 1);
     case 'cushion': return up && s.conc[i] < concMax(w, i) && settledConc(w, i) > 1;
@@ -39,6 +42,7 @@ const CSS = `
 .sk.none { opacity: .45; } .sk.pf { --star: 15px; }
 .sk img { position: absolute; inset: 6px; width: ${SOCKET - 12}px; height: ${SOCKET - 12}px; object-fit: contain; filter: drop-shadow(0 2px 2px #000); }
 .sk.once { border-radius: 12px; } .sk .key { position: absolute; right: -3px; bottom: -8px; min-width: 22px; height: 22px; border-radius: 6px; background: #2a1420; box-shadow: 0 0 0 2px #c98b3c, 0 2px 3px #000a; color: #ffe2a0; font: 700 15px/22px Georgia, serif; text-align: center; }
+.sk .in { position: absolute; left: -8px; right: -8px; top: -11px; display: flex; justify-content: center; } .sk .in img { position: static; width: 17px; height: 17px; margin: 0 -1px; }
 .sk.hot .key { color: #fff; box-shadow: 0 0 0 2px #ffe2a0; }
 .ph .sk ~ .tip { left: -176px; right: auto; bottom: 16px; width: 320px; box-sizing: border-box; white-space: normal; line-height: 1.4; font-size: 15px; }
 .sk.hot { box-shadow: 0 0 0 3px #ffe2a0, 0 0 0 5px #7c4312, 0 0 20px 6px #ffb84a; }
@@ -54,6 +58,8 @@ export class WornChips {
   private readonly things = POCKETS.slice(1).map(() => { const e = mk('div', 'sk once'); e.style.display = 'none'; e.onanimationend = () => e.classList.remove('new'); this.belt.append(e); return e; });
   private readonly tip = mk('div', 'tip');
   private carried = 0;
+  /** What the bottle shows: nothing while it is open, for then it is all in the queue. */
+  private jar = '';
   /** The thing the pointer is on; 0: none. */
   private over = 0;
   private readonly shown = this.at.map(() => '');
@@ -73,10 +79,12 @@ export class WornChips {
   blinked(t: number): void { this.blinkAt = t; }
 
   update(w: World, i: number, t: number): void {
-    const worn = this.at.map((_, n) => wornIn(w, i, n)), has = POCKETS.reduce((all, x, k) => (x && carries(w, i, k) ? all | k : all), 0), on = worn.some((k) => k >= 0);
+    const worn = this.at.map((_, n) => wornIn(w, i, n)), has = POCKETS.reduce((all, x, k) => (x && carries(w, i, k) ? all | pocketBit(k) : all), 0), on = worn.some((k) => k >= 0);
     if (on !== this.on) { this.on = on; this.root.style.display = on ? '' : 'none'; if (!on) this.shown.fill(''); }
+    const jar = has & pocketBit(POCKET.bottle) && !jarOpen(w, i) ? jarOf(w, i).map((id) => elementName(id)).join() : '';
+    if (jar !== this.jar) { this.jar = jar; this.lay(0); }
     if (has !== this.carried) { const was = this.carried; this.carried = has; this.lay(has & ~was); }
-    if (has) this.things.forEach((e, n) => e.classList.toggle('hot', pocketWorks(w, i, n + 1) && (n + 1 === POCKET.salts || lacks(w, i) > LOW)));
+    if (has) this.things.forEach((e, n) => e.classList.toggle('hot', pocketWorks(w, i, n + 1) && calls(w, i, n + 1)));
     this.at.forEach((e, n) => {
       const k = worn[n], level = k < 0 ? 0 : wears(w, i, WEARS[k].id), key = `${k}.${level}`;
       if (key !== this.shown[n]) {
@@ -94,16 +102,17 @@ export class WornChips {
     this.belt.style.display = this.carried ? '' : 'none';
     this.things.forEach((e, n) => {
       const k = n + 1;
-      e.style.display = this.carried & k ? '' : 'none';
-      e.style.left = `${row.indexOf(k) * (SOCKET + SOCKET_GAP)}px`; e.classList.toggle('new', !!(fresh & k));
-      e.replaceChildren(pocketImg(k), mk('div', 'key', String(belt.keyOf(k))));
+      e.style.display = this.carried & pocketBit(k) ? '' : 'none';
+      e.style.left = `${row.indexOf(k) * (SOCKET + SOCKET_GAP)}px`; e.classList.toggle('new', !!(fresh & pocketBit(k)));
+      const full = k === POCKET.bottle && this.jar;
+      e.replaceChildren(pocketImg(k, !!full), mk('div', 'key', String(belt.keyOf(k))), ...(full ? [mk('div', 'in', ...this.jar.split(',').map((x) => img(x)))] : []));
     });
-    this.hover(this.carried & this.over ? this.over : 0);
+    this.hover(this.carried & pocketBit(this.over) ? this.over : 0);
   }
 
   /** The thing under the pointer (CSS px in the window), 0 for none. */
   thingAt(x: number, y: number): number {
-    return this.carried ? this.things.findIndex((e, n) => { if (!(this.carried & (n + 1))) return false; const r = e.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }) + 1 : 0;
+    return this.carried ? this.things.findIndex((e, n) => { if (!(this.carried & pocketBit(n + 1))) return false; const r = e.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }) + 1 : 0;
   }
 
   hover(k: number): void {

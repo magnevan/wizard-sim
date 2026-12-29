@@ -487,6 +487,12 @@ export const STOPS: readonly Stop[] = [
   { id: 'calm-back', at: 'sissel-home', name: 'Sissel and Morten', out: 'sissel-home', crews: [], who: [], more: [] },
   // (and the barn that Morten told them of: barn.ts)
   { id: 'calm-barn', at: 'silver', name: 'the barn with no silver in it', out: 'silver', crews: [], who: [], more: [] },
+  // (the lamps': Signe on the road, those in the town by day, the innkeeper at his door, and the town once it is over; and where it ends, whose fight is stag.ts's)
+  { id: 'calm-signe', at: 'signe', name: 'the lamplighter\'s apprentice', out: 'signe', crews: [], who: [], more: [] },
+  { id: 'calm-town', at: 'halvard', name: 'the town', out: 'townsman', crews: [], who: [], more: [] },
+  { id: 'calm-inn', at: 'inn', name: 'the inn', out: 'inn', crews: [], who: [], more: [] },
+  { id: 'calm-lit', at: 'signe-home', name: 'the town', out: 'townsman', crews: [], who: [], more: [] },
+  { id: 'oldstones', at: 'stag', name: 'the old stones', offRoad: true, crews: [], who: [], more: [] },
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */

@@ -3,7 +3,7 @@
  * ground or on its hook, and the log fences whole and broken. All of it is read from the world, so a rollback and a late joiner see the same.
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, THING, isOx, logFences, markerOf, oxNow, thingOf, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, THING, isOx, logFences, markerOf, oxNow, thingOf, YOKE_PHASE, yokeNow, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import type { Camera3D } from './camera3d';
 import { FernsView } from './furrow-ferns';
@@ -18,6 +18,8 @@ const BELT = 1.0, HOOK = 2.5, BEHIND = 0.45, ASIDE = 0.5, CARRIED = 0.7;
 const THICK = 2.1, CHEST = 1.4, HIS_BACK = 3.9;
 /** s a broken fence takes to fall. */
 const FALLS = 0.5;
+/** How high his own ferns get, u, once the yoke is fought: those that creep after his legs are to be told from them, and with the yoke gone they are done. And their most on the road. */
+const TRODDEN = 0.4, GROWN = 5;
 
 interface Fence { rails: THREE.Mesh[]; posts: THREE.Mesh[] }
 
@@ -27,6 +29,7 @@ export class FurrowView {
   /** What he lies down in: it sinks, whatever his model does with his place. */
   private readonly lair = new THREE.Group();
   private readonly ferns = new FernsView();
+  private most = GROWN;
   private readonly bell = new THREE.Group();
   private readonly hook = new THREE.Group();
   private readonly fences: Fence[] = [];
@@ -67,9 +70,10 @@ export class FurrowView {
     this.bell.visible = !!bell;
     if (bell) this.hang(w, bell, t, drawnAt, ground);
     if (bell && bell.by < 0) keep.push([bell.x, bell.y, 0.4]);
+    this.most += Math.max(-dt * 2.5, ((yokeNow(w)?.phase ?? YOKE_PHASE.waits) === YOKE_PHASE.waits ? GROWN : TRODDEN) - this.most);
     // (and nothing grows through him)
     for (const [x, y] of back) keep.push([x, y, 1.2]);
-    this.ferns.sync(w, alpha, dt, [camera.target.x - at[0].x + back[0][0], camera.target.z - at[0].z + back[0][1]], keep, ground);
+    this.ferns.sync(w, alpha, dt, [camera.target.x - at[0].x + back[0][0], camera.target.z - at[0].z + back[0][1]], keep, ground, this.most);
     this.fence(w, t, ground);
     const h = markerOf(w.def, 'hook-0');
     this.hook.visible = !!h;

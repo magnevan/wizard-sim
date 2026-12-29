@@ -49,15 +49,13 @@ export const furrowT = (w: World): number => w.enc.state[E.t];
 /** The hook by the barn door. */
 export const hookAt = (w: World): { x: number; y: number } => markerOf(w.def, 'hook-0')!;
 /** The yard, where the yoke is fought: the scene's own markers. */
-const SITES = new WeakMap<object, YokeSite>();
+let site: { readonly def: unknown; readonly at: YokeSite } | null = null;
 export function furrowSite(w: World): YokeSite {
-  let s = SITES.get(w.def);
-  if (!s) {
+  if (site?.def !== w.def) {
     const m = (id: string): { x: number; y: number } => markerOf(w.def, id)!, hook = m('hook-0');
-    s = { mid: m('yard-0'), r: 20, hook, door: { x: hook.x, y: hook.y - 1 }, held: { x: hook.x, y: hook.y + 6.5 }, ways: [0, 1].map((k) => ({ from: m(`from-${k}`), to: m(`to-${k}`) })), turid: m('turid-0') };
-    SITES.set(w.def, s);
+    site = { def: w.def, at: { mid: m('yard-0'), r: 20, hook, door: { x: hook.x, y: hook.y - 1 }, held: { x: hook.x, y: hook.y + 6.5 }, ways: [0, 1].map((k) => ({ from: m(`from-${k}`), to: m(`to-${k}`) })), turid: m('turid-0') } };
   }
-  return s;
+  return site.at;
 }
 /** Could seat i hang up the bell from where they stand? */
 export const byHook = (w: World, i: number): boolean => byYokeHook(w, furrowSite(w), i);

@@ -146,7 +146,8 @@ export class FurrowYardView {
           m.castShadow = m.receiveShadow = true; m.raycast = () => {};
           const mat = m.material as THREE.MeshStandardMaterial; moodLit(mat); if (own) this.stones.push(mat);
         });
-        to.add(...scene.children);
+        const parts = ['yoke-broken-left', 'yoke-broken-right'].flatMap((n) => scene.getObjectByName(n) ?? []);
+        to.add(...(parts.length ? parts : scene.children));
       }).catch((e) => console.warn('no yoke to draw', e));
     };
     load(yokeUrl, this.neck, true); load(brokenUrl, this.halves, false);
@@ -184,7 +185,8 @@ export class FurrowYardView {
   }
 
   private roots(y: YokeNow, ox: OxNow, chest: readonly [number, number], t: number, dt: number, ground: Ground): void {
-    const from = this.yokeAt(ox, chest, ground).add(new THREE.Vector3(0, 0.5, 0)), o = this.o;
+    const a = ox.face * TAU, from = ground(chest[0], chest[1]).clone(), o = this.o;
+    from.x += Math.cos(a) * 0.9; from.z += Math.sin(a) * 0.9; from.y += 2.3;
     let spl = 0, mou = 0;
     this.owed = Math.min(1, this.owed + dt * 22);
     const spray = this.owed >= 1; if (spray) this.owed = 0;
@@ -200,7 +202,7 @@ export class FurrowYardView {
       const k1 = smooth(rope.taut), spare = Math.max(0, r.long - Math.hypot(r.x - chest[0], r.y - chest[1])), bend = bars ? 0.35 : Math.min(3.2, 0.5 + Math.sqrt(spare) * 1.15) * (1 - k1);
       const run = to.clone().sub(foot), long = Math.max(0.1, run.length()), side = new THREE.Vector3(-run.z, 0, run.x).normalize(), climb = clamp(CLIMBS / (long + CLIMBS), 0.1, 0.45);
       const lifted = bars ? 0.45 : 0.16 + (LIFTED - 0.16) * k1, tremble = k1 * 0.07;
-      // from the yoke down his side, then over the ground to where it is fast
+      // from the yoke's bow under his chest, out between his legs, then over the ground to where it is fast
       const at = (u0: number, out: THREE.Vector3): THREE.Vector3 => {
         const u = u0 * grown;
         if (u < climb) { const c = u / climb, e = smooth(c); out.lerpVectors(from, foot, c); out.y = from.y + (foot.y + lifted - from.y) * e; return out; }
@@ -212,7 +214,7 @@ export class FurrowYardView {
         out.y += lifted * (1 - down) - 0.25 * down + Math.sin(t * 83 + c * 13) * tremble;
         return out;
       };
-      const thick = (u: number): number => ((SLACK + (TAUT - SLACK) * k1) * (bars ? 1.35 : 1)) * (0.8 + 0.5 * u);
+      const thick = (u: number): number => ((SLACK + (TAUT - SLACK) * k1) * (bars ? 1.1 : 1)) * (0.8 + 0.5 * u);
       rope.lay(at, thick, () => k1, seed, rope.hit < 0.12 ? 0.8 : 0);
       rope.was = { from: foot.clone().setY(foot.y + lifted), to: to.clone().setY(to.y + 0.1) };
       if (k1 > 0.05) for (let q = 0; q < SPLINTERS; q++) {
@@ -252,20 +254,21 @@ export class FurrowYardView {
     if (!broke) {
       const p = this.yokeAt(ox, chest, ground);
       this.neck.position.copy(p); this.neck.position.y += k * (0.5 + 0.12 * Math.sin(t * 9));
+      this.neck.scale.set(NECK.size * (1 + 0.16 * k), NECK.size, NECK.size);
       // (its beam lies across his neck, and cants when it is open)
       this.neck.rotation.set(0, -ox.face * TAU + Math.PI / 2, k * 0.1 * Math.sin(t * 6) + (this.hit < 0.25 ? Math.sin(this.hit * 50) * 0.14 : 0));
       this.coils.children.forEach((c, q) => { c.scale.setScalar(1 + k * 0.5); c.position.y = 1.42 - k * 0.5; c.rotation.x = k * (hash(q + 3) - 0.5) * 1.6; c.visible = k < 0.85; });
       const flash = this.hit < 0.1 ? 1.2 : 0;
-      for (const m of this.stones) { m.color.setScalar(0.42 + 0.75 * k); m.emissive.set(flash ? '#ffffff' : '#3fae4a'); m.emissiveIntensity = flash || k * (0.22 + 0.16 * beat); }
-      this.shine.material.opacity = k * (0.32 + 0.16 * beat); this.shine.scale.setScalar(6.5 + beat * 0.8);
-      this.light.intensity = k * 26;
+      for (const m of this.stones) { m.color.setScalar(0.42 + 0.68 * k); m.emissive.set(flash ? '#ffffff' : '#3fae4a'); m.emissiveIntensity = flash || k * (0.07 + 0.08 * beat); }
+      this.shine.material.opacity = k * (0.26 + 0.14 * beat); this.shine.scale.setScalar(6.5 + beat * 0.8);
+      this.light.intensity = k * 7;
       return;
     }
     // the two halves fall to either side of where he stood, and he walks out from between them
     const s = y.phase === YOKE_PHASE.home ? (y.t + alpha) / 60 : 9, fall = Math.min(1, s / 0.55) ** 2;
     this.halves.position.set(0, 0, 0);
     this.halves.children.forEach((h, q) => {
-      const side = q ? 1 : -1, g = ground(site.held.x + side * (1.2 + 2.4 * fall), site.held.y - NECK.fore);
+      const side = q ? 1 : -1, g = ground(site.held.x + side * (1.2 + 3.1 * fall), site.held.y - NECK.fore);
       h.position.copy(g); h.position.y += (1 - fall) * NECK.up + 0.1 * fall; h.rotation.set(0.12 * fall, side * 0.5 * fall, -side * 0.35 * fall); h.scale.setScalar(NECK.size);
     });
   }
@@ -278,6 +281,8 @@ export class FurrowYardView {
       if (!own) return;   // (asked again next frame)
       const { geometry, material } = own as THREE.Mesh;
       this.ferns = new THREE.InstancedMesh(geometry, material, LEAVES); this.ferns.castShadow = this.ferns.receiveShadow = true; this.ferns.frustumCulled = false; this.ferns.raycast = () => {};
+      // (paler than those of his furrow: these are the yoke's)
+      for (let q = 0; q < LEAVES; q++) this.ferns.setColorAt(q, new THREE.Color(2.3, 1.9, 0.75));
       this.group.add(this.ferns);
     }
     const o = this.o;

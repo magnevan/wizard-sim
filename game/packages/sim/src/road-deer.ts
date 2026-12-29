@@ -58,7 +58,7 @@ const goHome = (w: World, n: number): void => { setP(w, n, P.x, at(w, n, P.homeX
 
 /** Finds their places, along the roads and well away from whatever else waits there. */
 export function settleDeer(w: World): void {
-  const stops = [...STOPS.map((s) => s.at), 'signe'].map((id) => marker(w, id)).filter((m) => !!m), st = w.deer!.state, all: { x: number; y: number; ux: number; uy: number; side: number }[] = [], got: typeof all = [];
+  const stops = [...STOPS.map((s) => s.at), 'signe', ...Array.from({ length: 12 }, (_, n) => `bo-way-${n}`)].map((id) => marker(w, id)).filter((m) => !!m), st = w.deer!.state, all: { x: number; y: number; ux: number; uy: number; side: number }[] = [], got: typeof all = [];
   for (let r = 0; marker(w, `road-${r}-0`); r++) for (let n = 1, m = marker(w, `road-${r}-1`), last = marker(w, `road-${r}-0`)!; m; last = m, m = marker(w, `road-${r}-${++n}`)) {
     if (stops.some((q) => len(q!.x - m!.x, q!.y - m!.y) < DEER.clear)) continue;
     const d = len(m.x - last.x, m.y - last.y) || 1, ux = (m.x - last.x) / d, uy = (m.y - last.y) / d;

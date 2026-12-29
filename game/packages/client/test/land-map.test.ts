@@ -32,6 +32,13 @@ describe('the map of a road through generated land', () => {
     expect(stopsNow(w)[0].phase).toBe(STOP_PHASE.won);
     expect(placesOn(w).find((p) => p.key === `stop${s.k}`)!.is).toBe('won');
   });
+  it('lights up whoever begins the land\'s story, before anybody has spoken', () => {
+    const def = ROOMS.trip2, by = def.markers.find((m) => m.id === 'way-1')!; registerRoom('has-a-gate' as Room, { ...def, id: 'has-a-gate' as Room, markers: [...def.markers, { ...by, id: 'tale-chief' }, { ...by, id: 'morten' }, { ...by, id: 'sissel' }] });
+    const w = createWorld(1, 1, { room: 'has-a-gate' as Room }); w.trip!.stops[STOPS.findIndex((q) => q.id === 'calm-gate') * (w.trip!.stops.length / STOPS.length)] = STOP_PHASE.won; // (as quiet places are from the first tick)
+    const on = placesOn(w);
+    expect(on.filter((p) => p.told).map((p) => p.name)).toEqual(["Morten's gate"]);
+    expect(on.some((p) => /handcart/.test(p.name))).toBe(false);
+  });
   it('gives no tick for the villager the goblins got away with, and says so', () => {
     const def = ROOMS.trip2; registerRoom('off-with-him' as Room, { ...def, id: 'off-with-him' as Room, markers: [...def.markers, { ...def.markers.find((m) => m.id === 'way-1')!, id: 'carried' }] });
     const w = createWorld(1, 1, { room: 'off-with-him' as Room }), k = STOPS.findIndex((q) => q.id === 'carried');

@@ -46,7 +46,7 @@ export const faceTo = (w: World, i: number, x: number, y: number): void => { con
 
 /** The first of these stops that is still to be beaten, of the one people live at (`own`), + 1; -1 when the first of them has been beaten; else the nearest other that waits; 0 none. */
 export function trouble(w: World, own: number, tells: readonly { readonly stop: string }[], road: Road): number {
-  const left = (k: number): boolean => k >= 0 && k !== own && !!road.middle(w, k) && !road.won(w, k), id = (stop: string): number => STOPS.findIndex((s) => s.id === stop);
+  const ended = taleEnded(w), left = (k: number): boolean => k >= 0 && k !== own && !!road.middle(w, k) && !road.won(w, k) && !(ended && taleOf(w)!.packs[STOPS[k].id]), id = (stop: string): number => STOPS.findIndex((s) => s.id === stop);
   for (const t of tells) if (left(id(t.stop))) return id(t.stop) + 1;
   if (tells.length && road.middle(w, id(tells[0].stop))) return -1; // (it is there, and beaten)
   const m = road.middle(w, own)!;

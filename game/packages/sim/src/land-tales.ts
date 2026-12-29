@@ -9,7 +9,7 @@ import { ARCH } from './archetypes';
 import type { Saying } from './folk';
 
 /** What a crowd says instead of its own; what is left out stays as it was. */
-export interface Told { readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[] }
+export interface Told { readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`tells`: they point the way as they say it)
 /** Who of a stop is still there, by their numbers in its list, what the first of them says as you come near, and what the last ones say as they run. */
 export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; readonly runs: readonly string[] }
 /** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time. */
@@ -35,7 +35,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
       barrow: { who: { 15: ARCH.swarmer, 18: ARCH.swarmer, 20: ARCH.grabber } },
     },
     // (the ones in the woods and at the bridge work for themselves by now, and haven't heard)
-    over: ['besieged', 'march', 'hut', 'barricade', 'brawl', 'carried'],
+    over: ['besieged', 'march', 'barricade', 'brawl', 'carried'],
     packs: {
       camp: { who: [2, 3, 7], says: ["We're not here. We left this morning.", "He paid up to Friday. It's Saturday.", "Don't look at me. I only signed."], runs: ['Leave the tent!', "It isn't worth it! It isn't even my tent!"] },
       cutters: { who: [0, 1], says: ["We're not cutting. We're packing.", 'Are you the ones who shut the book? Good.'], runs: ['Keep the axe!'] },
@@ -51,19 +51,23 @@ export const TALES: Readonly<Record<string, Tale>> = {
       },
       besieged: {
         first: [[{ by: A, text: 'That one by the well is my grandfather. We buried him in the spring.', secs: 4.4 }, { by: O, text: "He came for my brother by name. He had it in a book.", secs: 4 }]],
+        tells: [{ stop: 'barrow', say: { by: A, text: "He's at the old stones with it, {way} of here. The dead only do as they're told.", secs: 5 } }],
       },
     },
     after: {
       calm: {
         first: [[{ by: A, text: "Oren's back. He says the market was closed.", secs: 3.6 }, { by: O, text: 'He walked in with the goose under his arm and asked what was for supper.', secs: 4.2 }]],
+        tells: [],
         words: ["Oren's back. He says the market was closed.", 'I went to the well by myself this morning. Twice.', "There's some in the woods who haven't heard he's gone. Mind yourself.", "Goblins went by with a wardrobe. They said good day.", "Mind the beans. They're just coming up."],
       },
       calm2: {
         first: [[{ by: A, text: 'They came down the road this morning, all of them, on their own feet.', secs: 4 }, { by: O, text: "The goblins? They're leaving. One of them paid me for the hen.", secs: 4 }]],
+        tells: [],
         words: ["We've had no trouble here. Touch wood.", 'The road sounds like a road again.', "Mind the beans. They're just coming up.", "One of them paid me for the hen. A goblin!"],
       },
       besieged: {
         first: [[{ by: A, text: 'They lay down. In the middle of the street, all of them at once.', secs: 4 }, { by: O, text: "Grandfather's back where he belongs. We've put a heavier stone on.", secs: 4.2 }]],
+        tells: [],
         words: ["Grandfather's back where he belongs. We've put a heavier stone on.", "We'll bury them properly this time.", 'I still count them at night. It comes out right now.', 'Thank you. I mean it.'],
       },
     },

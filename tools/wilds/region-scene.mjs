@@ -359,7 +359,7 @@ for (const id of us.filter((q) => PLACES[q].on === 'slope')) nearestTo([id], REA
   for (const q of rest) if (!used.has(q)) nearestTo([q], REACH / 2, REACH / 2 + 0.06);
 }
 // and one old thing in the quiet part that has nothing to do with it
-const odd = [ODD_FROM, REACH - 0.1].flatMap((least) => shuffled(ODD.filter((q) => !trouble.roads.includes(q))).map((q) => [q, least])).find(([q, least]) => nearestTo([q], 1, 1 - least))?.[0] ?? null;
+const odd = [ODD_FROM, REACH - 0.1].flatMap((least) => shuffled((trouble.odd ?? ODD).filter((q) => !trouble.roads.includes(q))).map((q) => [q, least])).find(([q, least]) => nearestTo([q], 1, 1 - least))?.[0] ?? null;
 const spot = Object.fromEntries(spots.map((s) => [s.id, s])), missing = trouble.roads.filter((q) => !used.has(q));
 
 // ---- the ground: which level and what kind each corner is

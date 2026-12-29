@@ -267,7 +267,7 @@ function crowdNow(w: World, g: number): Crowd {
   const { c } = LIST[g], tale = taleOf(w);
   if (!tale) return c;
   const told = (taleEnded(w) ? tale.after : tale.before)[c.id];
-  return told ? { ...c, ...told, ...(told.words && { glad: undefined }) } : c;
+  return told ? { ...c, ...told, ...(told.tells && { tells: told.tells.map((t) => ({ ...t, say: { ...t.say, does: D.points } })) }), ...(told.words && { glad: undefined }) } : c;
 }
 function script(w: World, g: number): readonly Saying[] {
   const c = crowdNow(w, g), told = w.folk!.crowd[at(g, S.told)] - 1;
@@ -388,13 +388,21 @@ const danger = (w: World, i: number, road: Road): boolean => {
 };
 const crouches = (g: number, n: number): number => (LIST[g].c.tied?.includes(n) ? D.tied : D.cowers);
 
+/** Is crowd q with the party where crowd g is? */
+function talksNear(w: World, g: number, q: number): boolean {
+  if (w.folk!.crowd[at(q, S.phase)] !== P.talks) return false;
+  const m = marker(w, STOPS[LIST[g].k].at), i = bodyOf(w, q, sayer(w, q, A));
+  return !!m && i >= 0 && len(w.bodies.x[i] - m.x, w.bodies.y[i] - m.y) < B.unseen + B.speaks;
+}
 /** The two nearest the party who can see it have the word, if the first is within `d` u; were there any? */
 function speakers(w: World, g: number, d: number): boolean {
   const f = w.folk!.crowd, b = w.bodies, by: [number, number][] = [];
+  if (LIST.some((_, q) => q !== g && talksNear(w, g, q))) return false; // (one thing told at a time)
   each(w, g, (n, i) => { const [seat, e] = nearest(w, b.x[i], b.y[i]); if (seat >= 0 && works(w, g, n) && !isGlad(lookOf(w, g, n)) && clearWay(w, b.x[i], b.y[i], b.x[seat], b.y[seat])) by.push([e, n]); });
   by.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   if (LIST[g].c.cast) { const near = by[0]?.[0]; by.sort((p, q) => p[1] - q[1]); if (by.length) by[0][0] = near; } // (each has their own words)
   if (!by.length || by[0][0] > d) return false;
+  if (LIST[g].c.cast && (by[0][1] !== 0 || (by.length < 2 && LIST[g].c.cast!.length > 1))) return false; // (nobody says another's words)
   f[at(g, S.one)] = by[0][1] + 1; f[at(g, S.two)] = (by[1]?.[1] ?? -1) + 1;
   each(w, g, (n) => { f[of(g, n, Q.says)] = 0; });
   f[at(g, S.side)] = 0;
@@ -431,7 +439,7 @@ function talks(w: World, g: number, road: Road): void {
     return;
   }
   if (f[at(g, S.lineT)] < T(B.gap)) return;
-  if (told && s.does === D.points && road.won(w, f[at(g, S.told)] - 1)) { f[at(g, S.told)] = trouble(w, LIST[g].k, LIST[g].c.tells, road); return; }
+  if (told && s.does === D.points && road.won(w, f[at(g, S.told)] - 1)) { f[at(g, S.told)] = trouble(w, LIST[g].k, crowdNow(w, g).tells, road); return; }
   const i = bodyOf(w, g, sayer(w, g, s.by));
   if (ready && i >= 0 && nearest(w, b.x[i], b.y[i])[1] < B.begins) { f[at(g, S.line)] = 1; f[at(g, S.lineT)] = 0; f[at(g, S.idle)] = 0; }
   else if (!walking && ++f[at(g, S.idle)] > T(B.tires)) phase(w, g, P.lives); // (the party went on its way: so do these, till it is back)
@@ -445,7 +453,7 @@ function lives(w: World, g: number, n: number, i: number): void {
   if (seat >= 0 && d < B.stops && (now === D.stands || now === D.speaks ? f[o + Q.there] < T(B.stays) : !f[o + Q.word])) {
     if (now !== D.stands && now !== D.speaks) f[o + Q.there] = 0;
     f[o + Q.there]++; faceTo(w, i, b.x[seat], b.y[seat]);
-    if (!f[o + Q.says] && !f[o + Q.word] && f[at(g, S.phase)] === P.lives && f[o + Q.there] > T(0.5)) { f[o + Q.says] = 1 + (n + dealt(w.def.id, `${c.id}-words`)) % wordsOf(w, g, n).length; f[o + Q.word] = T(B.word); }
+    if (!f[o + Q.says] && !f[o + Q.word] && f[at(g, S.phase)] === P.lives && f[o + Q.there] > T(0.5) && !LIST.some((_, q) => q !== g && talksNear(w, g, q))) { f[o + Q.says] = 1 + (n + dealt(w.def.id, `${c.id}-words`)) % wordsOf(w, g, n).length; f[o + Q.word] = T(B.word); }
     if (f[o + Q.says] && f[o + Q.there] > T(3.6)) f[o + Q.says] = 0;
     does(w, g, n, f[o + Q.says] ? D.speaks : D.stands);
     return;
@@ -470,7 +478,7 @@ export function tickCrowds(w: World, road: Road): void {
   for (let g = 0; g < LIST.length; g++) {
     const { c, k } = LIST[g], ph = f[at(g, S.phase)], mid = road.middle(w, k);
     if (!mid) continue;
-    if (c.when && (c.when === 'after') !== taleEnded(w)) { if (ph) { let left = 0; each(w, g, (n, i) => { if (nearest(w, b.x[i], b.y[i])[1] > B.unseen) goes(w, g, n); else left++; }); if (!left) f.fill(0, at(g, 0), at(g + 1, 0)); } continue; }
+    if (c.when && (c.when === 'after') !== taleEnded(w)) { if (ph) { let left = 0; f[at(g, S.line)] = 0; each(w, g, (n, i) => { if (nearest(w, b.x[i], b.y[i])[1] > B.unseen) goes(w, g, n); else { left++; f[of(g, n, Q.says)] = 0; f[of(g, n, Q.t)]++; does(w, g, n, D.stands); } }); if (!left) f.fill(0, at(g, 0), at(g + 1, 0)); } continue; }
     const won = road.won(w, k);
     if (!won) {
       if (!road.laid(w, k)) { if (ph) { for (let n = 0; n < B.most; n++) goes(w, g, n); f.fill(0, at(g, 0), at(g + 1, 0)); } continue; }
@@ -488,7 +496,7 @@ export function tickCrowds(w: World, road: Road): void {
     f[at(g, S.t)]++;
     each(w, g, (n) => { f[of(g, n, Q.t)]++; });
     if (ph <= P.caught) {
-      f[at(g, S.told)] = trouble(w, k, c.tells, road);
+      f[at(g, S.told)] = trouble(w, k, crowdNow(w, g).tells, road);
       if (c.calm) { f[at(g, S.owes)] = 1; phase(w, g, P.lives); } else if (!road.met(w, k)) { if (taleEnded(w)) f[at(g, S.owes)] = 1; phase(w, g, P.lives); } else { f[at(g, S.owes)] = 1; phase(w, g, P.rises); each(w, g, (n) => does(w, g, n, c.tied?.includes(n) ? D.frees : D.rises)); }
       continue;
     }

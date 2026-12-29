@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { ARCH, HAUL_PHASE, folkDoes, folkLine, KIND, markerOf, MAX_SEATS, NO_INPUT, step, stopLine, STOP_PHASE, stopPhase, STOPS, TALES, type Room, type World } from '../src';
 import { registerRoom, ROOMS } from '../src/world';
+import { STOP_SLOTS } from '../src/trip-stops';
 import { TROUBLES } from '../../../../tools/wilds/land-story.mjs';
 import { room } from './trip-walk';
 
@@ -86,6 +87,23 @@ describe('the story a land tells', () => {
     const far = (): number => Math.hypot(w.bodies.x[one] - near.x, w.bodies.y[one] - near.y), from = far(), cry = hold(w, near, 5);
     expect(cry).toContain('Goblin: Fill it in yourself, then!'); expect(far()).toBeGreaterThan(from + 5);
     hold(w, near, 25); expect(left()).toEqual([]); expect(stopPhase(w, 'diggers')).toBe(STOP_PHASE.won);
+  });
+  it('is over for a fight that was lost before the end, too', () => {
+    const w = land(), v = mid(w, 'besieged'), m = mid(w, 'barrow'), k = STOPS.findIndex((s) => s.id === 'besieged') + 1;
+    hold(w, { x: v.x, y: v.y + 9 }, 3); expect(stopPhase(w, 'besieged')).toBe(STOP_PHASE.fight);
+    for (let t = 0; t < 3600 && stopPhase(w, 'besieged') !== STOP_PHASE.laid; t++) { w.bodies.hp[0] = 0; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); }
+    expect(stopPhase(w, 'besieged')).toBe(STOP_PHASE.laid);
+    hold(w, m, 2); hold(w, { x: m.x + 1, y: m.y - 4 }, 60, () => { if (stopPhase(w, 'barrow') !== STOP_PHASE.won) beat(w, 'barrow'); });
+    hold(w, { x: v.x, y: v.y + 45 }, 2); expect(stopPhase(w, 'besieged')).toBe(STOP_PHASE.won);
+    expect(w.bodies.kind.some((kind, i) => i >= MAX_SEATS && kind === KIND.enemy && w.trip!.stop[i] === k)).toBe(false);
+  });
+  it('has nobody say another\'s words, and falls silent if he falls while she talks', () => {
+    const w = land(), c = mid(w, 'calm-cart'); hold(w, { x: c.x, y: c.y + 45 }, 3); const said = hold(w, c, 3); expect(said.join()).toMatch(/Hanna: They took my brother/);
+    w.trip!.stops[STOPS.findIndex((s) => s.id === 'barrow') * STOP_SLOTS] = STOP_PHASE.won;
+    hold(w, c, 0.1); expect(hold(w, c, 6).join()).not.toMatch(/Hanna/);
+    const { w: u } = ended(), v = mid(u, 'besieged'); hold(u, { x: v.x, y: v.y + 45 }, 3); const all = hold(u, { x: v.x, y: v.y + 3 }, 90);
+    expect(all.filter((t) => /^Hanna: I was tied|^Jory: Look who/.test(t))).toEqual([]);
+    expect(all.join('\n')).toMatch(/They lay down/); expect(all.join('\n')).toMatch(/Look who came/); expect(all.join('\n')).not.toMatch(/camp/);
   });
   it('leaves other lands as they were', () => {
     const w = room(1, undefined, 3, 'trip2'), m = mid(w, 'barrow'); hold(w, m, 2);

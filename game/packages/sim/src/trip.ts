@@ -927,11 +927,11 @@ function director(w: World): void {
     const p = slot(k, SS.phase), m = midOf(w, k);
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
     if (k < STOPS.length && isCalm(STOPS[k])) { t.stops[p] = STOP_PHASE.won; continue; }
-    if (t.stops[p] === STOP_PHASE.laid && !t.stops[slot(k, SS.met)] && staysOn(w, k) && unseen(w, k)) {
+    if (t.stops[p] === STOP_PHASE.laid && staysOn(w, k) && unseen(w, k)) {
       clearStop(w, k); t.stops[p] = STOP_PHASE.ahead;
       if (k === CARRIED) { for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.ally && t.stop[i] === WITH + k) { w.bodies.kind[i] = KIND.none; t.stop[i] = 0; } t.haul.fill(0); } // (let off the sledge, and home)
     }
-    if (t.stops[p] === STOP_PHASE.ahead && !t.stops[slot(k, SS.met)] && k < STOPS.length && taleEnded(w) && taleOf(w)!.over.includes(STOPS[k].id)) { t.stops[p] = STOP_PHASE.won; continue; } // (they left when he fell)
+    if (t.stops[p] === STOP_PHASE.ahead && k < STOPS.length && taleEnded(w) && taleOf(w)!.over.includes(STOPS[k].id)) { t.stops[p] = STOP_PHASE.won; continue; } // (they left when he fell)
     if (t.stops[p] === STOP_PHASE.ahead) { if (wizardNear(w, m.x, m.y) < TRIP.lay) layStop(w, k); continue; }
     if (k === TOWN) tickTown(w); else tickStop(w, k);
     if (t.stops[p] === STOP_PHASE.fight && k !== TOWN && w.clock[0] % T(1) === 0 && shakenOff(w, k, m)) { if (k === GATED && gateOpen(w)) { won(w, k); continue; } const fell = t.stops[slot(k, SS.fell)]; anew(w, k, t.stops[slot(k, SS.by)], t.stops[slot(k, SS.help)], haulPhase(w) === HAUL_PHASE.gone); t.stops[slot(k, SS.fell)] = fell; continue; }

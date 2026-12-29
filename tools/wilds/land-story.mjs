@@ -10,7 +10,7 @@
 /**
  * `cause`: the place it comes from; `tracks`: the stops off the roads, the cause first if it is one; `hub`: what the village nearest to it is;
  * `must`: the stop without which it isn't this trouble: laid first, and a land with no room for it has another trouble of the same people;
- * `roads`: who else is about, the ones that tell the most first; `people`: whose signs lie by the roads; `often`: how much oftener than the others it is dealt.
+ * `odd`: what the odd find can be here, if not any; `roads`: who else is about, the ones that tell the most first; `people`: whose signs lie by the roads; `often`: how much oftener than the others it is dealt.
  */
 export const TROUBLES = {
   // the town's lamps went out, the wagons go another way, and goblins pick over what is left
@@ -29,8 +29,8 @@ export const TROUBLES = {
   flight: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', must: 'runaways', roads: ['runaways', 'laststand', 'hut', 'march', 'barricade', 'diggers', 'vigil', 'stones', 'doorkeepers'] },
   // knights were buried along the roads to keep them, and have begun to keep them again, against everybody
   oath: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', must: 'vigil', roads: ['vigil', 'doorkeepers', 'march', 'stones', 'diggers', 'hut', 'barricade', 'laststand', 'runaways'] },
-  // goblins carry off whoever travels here, for a man at the old stones who needs bodies to raise
-  taking: { cause: 'barrow', tracks: ['barrow', 'camp'], hub: 'besieged', people: 'dead', must: 'carried', roads: ['carried', 'diggers', 'brawl', 'march', 'cutters', 'hut', 'bridge', 'barricade', 'ambush'] },
+  // goblins carry off whoever travels here, for a man at the old stones who needs bodies to raise. (No other dead here than his, and no lonely house: the two in it look like two of the story's people)
+  taking: { cause: 'barrow', tracks: ['barrow', 'camp'], hub: 'besieged', people: 'dead', must: 'carried', roads: ['carried', 'diggers', 'brawl', 'march', 'cutters', 'bridge', 'barricade', 'ambush'], odd: ['hold', 'apiary'] },
   // the sun cult has found a power source in the woods. They dig, and take whoever comes by to help
   cult: { cause: 'dig', tracks: ['dig'], hub: 'taken', people: 'cult', must: 'captives', often: 2, roads: ['captives', 'haulers', 'pickets', 'procession', 'circle', 'pyre'] },
   // goblins catch people on the roads and sell them to the sun cult, who need hands

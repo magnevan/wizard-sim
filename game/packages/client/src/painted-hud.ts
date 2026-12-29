@@ -26,8 +26,8 @@ const KEYS = { x: 14, y: 64, k: 0.95 }, KEYS_W = (5 * CAP_W + 4 * GAP + STAG) * 
 const ROOT_W = 584, ROOT_H = Math.round(KEYS.y + KEYS_H + 16);
 /** The row over the keys (its chips' top), and what it may take of the width. */
 const ROW = { x: KEYS.x - 4, y: 8, w: ROOT_W - 2 * KEYS.x };
-/** The two sockets of what you wear, right of the keys. */
-const WORN = { x: KEYS.x + KEYS_W + 36, y: KEYS.y + 8 };
+/** Right of the keys: the sockets of what you wear, and under them those of what you carry to use once. They keep their places, whatever you have. */
+const WORN = { x: KEYS.x + KEYS_W + 36, y: KEYS.y + 6 }, BELT = { x: WORN.x, y: WORN.y + 72 };
 /** The width of the HUD's wide pieces' own px (a prompt's, a device's bar) and what those are drawn at on a 1080p screen. */
 const WIDE = 1130, KIT = 1080 * 0.25 / 243;
 /** The box's share of the window: `KIT` px for each of a 1080p screen's, the wide pieces at most this share of its width, and never below the least. */
@@ -67,6 +67,8 @@ export class PaintedHud {
   readonly worn = new WornChips();
   private shown = false; private openOn = false;
   private keysVer = -1;
+  /** Where the pointer lies on the view with no button down (CSS px in the window). */
+  private pointer: [number, number] | null = null;
   /** The box on the window (CSS px), as last placed. */
   private box: HudBox = { x: 0, y: 0, w: 0, h: 0, k: 1 };
   /** Where the wards' row starts (base px): after the Bindings. */
@@ -108,12 +110,13 @@ export class PaintedHud {
         board.append(c.root);
       });
     });
-    place(this.bindings.root, ROW.x, ROW.y); place(this.wards.root, ROW.x, ROW.y); place(this.worn.root, WORN.x, WORN.y);
-    r.append(this.bindings.root, this.wards.root, this.worn.root);
+    place(this.bindings.root, ROW.x, ROW.y); place(this.wards.root, ROW.x, ROW.y); place(this.worn.root, WORN.x, WORN.y); place(this.worn.belt, BELT.x, BELT.y);
+    r.append(this.bindings.root, this.wards.root, this.worn.root, this.worn.belt);
     r.append(this.hint, this.toast);
     for (const e of [this.hint, this.toast]) { place(e, KEYS.x + KEYS_W / 2, ROW.y - 40); e.style.transform = 'translateX(-50%)'; }
     host.append(r);
     addEventListener('pointermove', (e) => this.hover(e), { passive: true });
+    document.documentElement.addEventListener('pointerleave', () => { this.pointer = null; this.worn.hover(0); });
     // the press goes on to the game (it walks): only its quick release opens the screen
     addEventListener('pointerdown', (e) => this.down(e), true);
     addEventListener('pointerup', (e) => this.up(e), true);
@@ -160,9 +163,15 @@ export class PaintedHud {
     return [this.wards.at(px - this.wardsX, py - ROW.y), this.bindings.at(px - ROW.x, py - ROW.y)];
   }
 
+  /** Shows and gives the thing to use once under the pointer, 0 for none. */
+  private overThing(): number { const p = this.pointer, k = p && this.shown && !this.blocked?.() ? this.worn.thingAt(p[0], p[1]) : 0; this.worn.hover(k); return k; }
+  /** A number key: a thing under the pointer is on it from now on. */
+  number(n: number): boolean { return this.overThing() > 0 && this.worn.number(n); }
+
   private hover(e: PointerEvent): void {
     const [chip, ring] = e.buttons === 0 ? this.overChips(e) : [-1, -1];
     this.wards.hover(chip); this.bindings.hover(ring);
+    this.pointer = e.buttons === 0 && e.target === this.field ? [e.clientX, e.clientY] : null; this.overThing();
     const on = e.buttons === 0 && this.overKeys(e) && this.quiet();
     if (on !== this.hintOn) { this.hintOn = on; this.hint.classList.toggle('on', on); }
   }
@@ -215,10 +224,10 @@ export class PaintedHud {
   /** Where the HUD lies on the window (CSS px) and whether it shows. */
   get rect(): HudBox & { shown: boolean } { return { ...this.box, shown: this.shown }; }
 
-  /** What the HUD covers now (CSS px): the keys, and the row over them and what you wear while there are any. */
+  /** What the HUD covers now (CSS px): the keys, and the row over them and what you wear and carry while there are any. */
   get covers(): Cover {
     const { x, y, w, h } = this.box, k = w / ROOT_W, row = this.bindings.width + this.wards.width;
-    return { x0: x, y0: y + (row ? 0 : KEYS.y - ROW.y) * k, x1: x + (this.worn.on ? ROOT_W : Math.max(KEYS.x + KEYS_W, ROW.x + row) + KEYS.x) * k, y1: y + h };
+    return { x0: x, y0: y + (row ? 0 : KEYS.y - ROW.y) * k, x1: x + (this.worn.any ? ROOT_W : Math.max(KEYS.x + KEYS_W, ROW.x + row) + KEYS.x) * k, y1: y + h };
   }
 
   /** The middle of element `id`'s cap on the window (CSS px), or null while the HUD is hidden. */

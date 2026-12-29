@@ -86,13 +86,6 @@ def save(rgba, name, size=None, q=88):
     return im.size
 
 
-def fill_rect(rgb, x0, x1, y0, y1):
-    """Paints a rectangle over with the panel's plum (its inside is flat, 40 20 38, with a little grain)."""
-    rng = np.random.default_rng(3)
-    patch = np.array([40, 20, 37], np.float32) + rng.normal(0, 2.2, (y1 - y0, x1 - x0, 1))
-    rgb[y0:y1, x0:x1] = ndi.gaussian_filter(patch, (0.9, 0.9, 0))
-
-
 def main():
     kit = load('kit.png')
     # the sheet's pieces, by their boxes in kit.png (x0, x1, y0, y1)

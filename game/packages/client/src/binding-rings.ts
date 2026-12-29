@@ -23,6 +23,9 @@ export function bindingTip(w: World, h: Held, you: number): string {
 /** What tells one held thing from another between a press and its release: an aura's index moves when an older one ends, so its place and words do. */
 const same = (w: World, h: Held, you: number): string => `${h.kind}:${h.kind === BIND.aura ? `${h.at % MAX_SEATS}:${auraTitle(w, h.at)}` : h.kind === BIND.turret || h.kind === BIND.glyph ? `${h.at}:${w.devices.born[h.at]}` : h.at}:${you}`;
 
+/** What gets a ring of what seat i's Bindings hold, each with its place among all of it (BIND_CLICK). */
+export const ringsHeld = (w: World, i: number): { h: Held; place: number }[] => bindingsHeld(w, i).map((h, place) => ({ h, place })).filter((r) => r.h.kind !== BIND.stone);
+
 /** A ring's size (base px): its painted rim stands a little past a chip's. */
 const RING = 47;
 interface Slot { root: HTMLElement; tint: string; what: HTMLImageElement; uses: HTMLElement; key: string; icon: string }
@@ -48,8 +51,8 @@ export class BindingRings {
   /** Seat i's Bindings. */
   update(w: World, i: number): void {
     this.world = w; this.you = i;
-    const all = bindingsHeld(w, i);
-    this.places = [...all.keys()].filter((n) => all[n].kind !== BIND.stone); this.held = this.places.map((n) => all[n]);
+    const rings = ringsHeld(w, i);
+    this.held = rings.map((r) => r.h); this.places = rings.map((r) => r.place);
     const list = orderSlots(bindingSlots(w, i)).filter(([kind]) => kind !== BIND.free && kind !== BIND.stone); // (held ones first, in bindingsHeld's order)
     if (list.length !== this.count) this.lay(list.length);
     this.slots.forEach((sl, p) => {

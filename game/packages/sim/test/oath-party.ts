@@ -47,8 +47,10 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
     let gx = f.x + Math.cos(side) * away, gy = f.y + Math.sin(side) * away;
     if (f.form === FORM.row) { gx = f.x + (s - 1.5) * 2.2; gy = f.y + away; }
     const dm = far(gx, gy, site.mid.x, site.mid.y); if (f.form === FORM.square && dm > site.r - 1.2) { gx = site.mid.x + ((gx - site.mid.x) / dm) * (site.r - 1.2); gy = site.mid.y + ((gy - site.mid.y) / dm) * (site.r - 1.2); }
-    move = go(gx, gy);
     const door = doors.sort((a, c) => far(...me, a.x, a.y) - far(...me, c.x, c.y))[0], d = door ? far(...me, door.x, door.y) : 99;
+    // (up to the last doors of a row, wherever in it they stand)
+    if (f.form === FORM.row && door && Math.abs(door.x - gx) > 3) gx = door.x + (s - 1.5) * 0.8;
+    move = go(gx, gy);
     if (door && now.phase !== OATH_PHASE.forms && d < 7 && (p.only || !doorsNow(w).some((o) => o.form === f.form && o.burnt && far(o.x, o.y, door.x, door.y) < 2.8 && active < 2))) {
       at = [door.x, door.y, -2];
       cast = p.only === EL.earth ? (has(EL.earth) ? [[EL.earth], BTN.force, 2] : null) : p.only && p.only !== EL.fire ? (has(p.only) ? [[p.only], BTN.force, 60] : null) : has(EL.fire, EL.earth) && !p.only ? [[EL.fire, EL.earth], BTN.force, 2] : d < 6.5 && has(EL.fire, EL.arcane) ? [[EL.fire, EL.arcane], BTN.force, 60] : has(EL.earth) && !p.only ? [[EL.earth], BTN.force, 2] : null;

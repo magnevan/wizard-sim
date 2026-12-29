@@ -34,9 +34,9 @@ export function stageOath(world: World, view: View3D, part: string, ticks: numbe
     if (part === 'row') return (formNow(world, FORM.row)?.y ?? 99) > 28;
     if (now.phase !== OATH_PHASE.walks && now.phase !== OATH_PHASE.open && now.phase !== OATH_PHASE.won) return false;
     if (part === 'walks') return !!f && f.y > mid.y - 9;
-    if (part === 'holds') return now.shoves > 0.1;
+    if (part === 'holds') return now.winds > 0.5; // (before she speaks, so that no words hang over her)
     if (part === 'burns') { if (f && f.y > mid.y - 9) burn(1); return doorsNow(world).filter((d) => d.burnt > 0.1).length > 1; }
-    if (f && f.y > mid.y - 7) burn(9);
+    if (f && f.y > mid.y - 7) burn(Math.ceil(f.n / 2));
     if (part === 'horn' && now.phase === OATH_PHASE.open) b.hp[now.king] = 1;
     return part === 'horn' ? !!moment(world) : now.phase === OATH_PHASE.open;
   };

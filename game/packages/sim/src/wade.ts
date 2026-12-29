@@ -68,7 +68,7 @@ export const iceFor = (cold: number): number => 1 + WADE.perRune * Math.max(0, c
 
 /** A cast that lays no floor of its own (a ring, a spray, a burst) reaches the water round (x, y) that `inside` holds. */
 export function castOnWater(w: World, counts: Uint8Array, at: number, x: number, y: number, r: number, inside: (px: number, py: number) => boolean): void {
-  const n = (e: number): number => counts[at * N_EL + e - 1], cold = n(EL.cold) + n(EL.ice), el = n(EL.fire) ? (cold || n(EL.water) || n(EL.life) ? 0 : EL.fire) : cold ? EL.cold : n(EL.earth) && cellAt(w, x, y) >= 0 && w.mode.brittle?.(w, cellAt(w, x, y)) ? EL.earth : 0;
+  const n = (e: number): number => counts[at * N_EL + e - 1], cold = n(EL.cold) + n(EL.ice), el = n(EL.fire) ? (cold || n(EL.water) || n(EL.life) ? 0 : EL.fire) : cold ? EL.cold : n(EL.earth) && w.mode.brittle ? EL.earth : 0;
   if (!el) return;
   const { gw } = w.dims, across = Math.ceil((2 * r) / CELL);
   workAdd('water cast cells', across * across);

@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import { CELL, KIND, MAX_BODIES, RAFT_FINE, RAFT_WORN, SURF, T, WADE, alive, cellAt, raftLeft, wadeAt, workAdd, type Rafts, type World } from '@wizard-sim/sim';
+import { currentAt } from '../world/kit-river';
 import { moodLit } from '../world/mood';
 import { CRACKS } from './ice';
 import { sceneX, sceneZ } from './scene-map';
@@ -197,8 +198,8 @@ void main() {
     if (h === undefined) {
       const { gw } = w.dims, deep = w.terrain.depth, at = (o: number): number => this.level(((o % gw) + 0.5) * CELL - w.dims.w / 2, (Math.floor(o / gw) + 0.5) * CELL - w.dims.h / 2);
       h = at(c);
-      // (right at the shore the scene may still answer with the bank's height: then it lies as the water a little further out does)
-      if (deep[c] && [1, -1, gw, -gw].some((o) => !deep[c + o])) { let q = c; for (const o of [1, -1, gw, -gw, gw + 1, gw - 1, 1 - gw, -gw - 1]) if (deep[c + o * 3] > deep[q]) q = c + o * 3; h = Math.min(h, Math.max(at(q), h - BANK)); }
+      // (right at the shore of water that doesn't run the scene may still answer with the bank's height: then it lies as the water a little further out does)
+      if (deep[c] && !currentAt(sceneX(((c % gw) + 0.5) * CELL - w.dims.w / 2), sceneZ((Math.floor(c / gw) + 0.5) * CELL - w.dims.h / 2)) && [1, -1, gw, -gw].some((o) => !deep[c + o])) { let q = c; for (const o of [1, -1, gw, -gw, gw + 1, gw - 1, 1 - gw, -gw - 1]) if (deep[c + o * 3] > deep[q]) q = c + o * 3; h = Math.min(h, Math.max(at(q), h - BANK)); }
       this.levels.set(c, h);
     }
     return h;

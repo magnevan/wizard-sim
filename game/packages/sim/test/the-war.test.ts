@@ -96,6 +96,7 @@ describe('the war on its land', () => {
     expect(wadeAt(w, t.x, t.y)).toBe(0); cast(EL.water); expect(on()).toBe(true); cast(EL.earth); expect(on()).toBe(false); expect(wadeAt(w, t.x, t.y)).toBeGreaterThan(0.5);
     const i = all()[0]; w.bodies.x[i] = t.x; w.bodies.y[i] = t.y; w.bodies.soak[i] = 0; hold(w, { x: t.x, y: t.y + 45 }, 0.3); expect(w.bodies.soak[i]).toBeGreaterThan(0);
     hold(w, { x: t.x, y: t.y + 45 }, 12); expect(on()).toBe(false); cast(EL.cold); expect(on()).toBe(true); cast(EL.fire); expect(on()).toBe(false);
+    cast(EL.cold); const rocks = new Uint8Array(N_EL); rocks[EL.earth - 1] = 1; castOnBay(w, rocks, 0, t.x, t.y + 14, 15, (x, y) => Math.hypot(x - t.x, y - t.y - 14) <= 15); expect(on()).toBe(false);   // (a spray from the shore)
     hold(w, m(w, 'fort-yard'), 1); const far = Math.hypot(m(w, 'fort-yard').x - t.x, m(w, 'fort-yard').y - t.y); expect(far).toBeGreaterThan(60); expect(on()).toBe(false);
     hold(w, { x: t.x, y: t.y + 45 }, 1); expect(on()).toBe(true);
   });

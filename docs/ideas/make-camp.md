@@ -27,7 +27,7 @@ In the rules below, points marked *(Claude)* are proposals the user hasn't answe
 
 **At the fire**
 - Making camp uses up some supplies. No time limit. First you walk about and put traps where you think they will come; then you sit down by the fire and pick a camp action from a menu that shows what the others picked. Once all are asleep or on watch the screen fades to black, then to morning or to a fight.
-- **Attune:** one extra rune of any element but Shield and Sigil, however many you have. *(Claude)* It stays for the rest of the road. **Cook:** more health for everybody until they first go down. **Watch:** a better start and a smaller chance of a visit, for less rest, which two watchers could share.
+- **Attune:** one extra rune of any element but Shield and Sigil, however many you have. *(Claude)* It lasts until the next night, one at a time (the user, 2026-12-28). **Cook:** more health for everybody until they first go down. **Watch:** a better start and a smaller chance of a visit, for less rest, which two watchers could share.
 - The exhausted can set traps but get no action. Items can add actions, small ones for free: found in the world or given for quests.
 - Sigil traps and bought traps both work, so more Sigil means buying less. Perhaps shields and turrets stand through the night only if whoever made them is on watch. *(Claude)* Glyphs stay while you sleep, as a rule of the camp: like a turret they hold a Binding, but they are carved in the ground.
 - Supplies are different things, found or bought from merchants, each with a cap. *(Claude)* To start: provisions, bells (they tell the side), snares (they hold the first one in).

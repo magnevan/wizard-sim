@@ -1,7 +1,7 @@
 /** Making camp in the wilds (night-camp.ts): a place picked for it, agreed to, prepared, and slept in. */
 import { describe, expect, it } from 'vitest';
-import { AIM_UNIT, ARCH, BTN, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, EL, fireOut, hashWorld, HOLD, HOUR, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, stopFights, T, TIRED, trapAt, TRAPS, WARD, type PlayerInput, type Room, type World } from '../src';
-import { putAura } from '../src/auras';
+import { AIM_UNIT, ARCH, BTN, CAMPING, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, DEVICE, EL, fireOut, hashWorld, HOLD, HOUR, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, stopFights, T, TIRED, trapAt, TRAPS, WARD, type PlayerInput, type Room, type World } from '../src';
+import { aurasOn, putAura } from '../src/auras';
 import { wayTo } from '../src/nav';
 import { BIND, bindingSlots } from '../src/structures';
 import { TRIP } from '../src/trip';
@@ -305,13 +305,40 @@ describe('the night', () => {
     expect(b.maxHp[0]).toBeCloseTo(whole);
   });
 
-  it('adds a rune however many you have', () => {
+  it('adds a rune however many you have, in place of the one from the last night; a night lost gives that one back', () => {
     const w = camp(1); w.cheats.runes[EL.fire - 1] = 9;
-    const had = runeMax(w, 0, EL.fire);
-    w.night!.gift[EL.fire - 1] = 6;
-    expect(runeMax(w, 0, EL.fire)).toBe(had + 6);
+    const most = (): number[] => [EL.fire, EL.cold].map((e) => runeMax(w, 0, e)), [fire, cold] = most();
+    w.night!.gift[EL.cold - 1] = 1;
+    expect(most()).toEqual([fire, cold + 1]);
     does(w, 0, CAMP_SAY.attune + EL.fire); sleep(w, 1);
-    expect(runeMax(w, 0, EL.fire)).toBe(had + 7);
+    expect(most()).toEqual([fire + 1, cold]);
+    for (let q = 0; q < 600 && nightPhase(w) !== NIGHT_PHASE.lit; q++) { w.bodies.hp[0] = -200; go(w, 5); }
+    expect(nightPhase(w)).toBe(NIGHT_PHASE.lit);
+    expect(most()).toEqual([fire, cold + 1]);
+  });
+
+  it('ends the last attunement for somebody who does something else with their evening', () => {
+    const w = camp(1), had = runeMax(w, 0, EL.fire);
+    w.night!.gift[EL.fire - 1] = 1;
+    does(w, 0, CAMP_SAY.cook); sleep(w, 1);
+    expect(runeMax(w, 0, EL.fire)).toBe(had);
+  });
+
+  it('ends the magic of sleepers in a party of three, not of two, and never that of whoever keeps watch', () => {
+    const left = (seats: number): boolean[] => {
+      const w = camp(seats), s = w.seats, f = nightFire(w)!;
+      does(w, 0, CAMP_SAY.watch);
+      for (let i = 0; i < seats; i++) {
+        putAura(w, i, i, new Uint8Array(N_EL).fill(1, 7, 8), T(90)); s.ward[i] = WARD.ward; s.wardHp[i] = 50; s.wardBy[i] = i;
+        const dv = w.devices; dv.type[i] = DEVICE.glyph; dv.owner[i] = i; dv.x[i] = f.x + 6; dv.y[i] = f.y + i * 2; dv.timer[i] = T(90);
+      }
+      sleep(w, seats);
+      expect(nightPhase(w)).toBe(NIGHT_PHASE.fight);
+      return Array.from({ length: seats }, (_, i) => [s.ward[i] === WARD.ward, aurasOn(w, i).length > 0, w.devices.type[i] !== DEVICE.none]).map((had) => { expect(had).toEqual(Array(3).fill(had[0])); return had[0]; });
+    };
+    expect(left(2)).toEqual([true, true]);
+    expect(left(3)).toEqual([true, false, false]);
+    CAMPING.keeps = 4; try { expect(left(3)).toEqual([true, true, true]); } finally { CAMPING.keeps = 2; }
   });
 
   it('lost, is the same evening again, as it was left, with fewer of them, and no rune yet', () => {

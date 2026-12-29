@@ -572,6 +572,9 @@ export const TIRED = {
   watch: 0.5,
 };
 
+/** Making camp (night-camp.ts), what is worth turning while playing: a party of up to `keeps` sleeps with its wards, buffs, turrets, glyphs and walls up; in a larger one a sleeper's end, and only whoever keeps watch has theirs. why: design/2026-12-29-one-attunement-and-sleep-lets-go */
+export const CAMPING = { keeps: 2 };
+
 /**
  * Going down where friends heal you back up (sink.ts). Healths are shares of max health: you fall to -start, sink to
  * -floor, and stand up once healed to zero. why: design/2026-12-22-healed-back-from-below-zero

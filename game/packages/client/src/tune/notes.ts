@@ -716,6 +716,10 @@ add('tired', {
   watch: { text: 'How much of your tiredness a night takes away if you kept watch (0 to 1); the others sleep all of it off.', reach: 'in:tired you', works: 'tired.from tired.exhausted' },
 });
 
+add('camp', {
+  keeps: { text: 'The largest party that sleeps with its wards, buffs, turrets and glyphs up. In a larger one they end as you fall asleep, except for whoever keeps watch. 0 = always, 4 = never.', reach: 'in:tired you' },
+});
+
 add('sink', {
   start: { text: 'How far below zero the first fall takes you (share of max HP).', reach: 'in:sink you', works: 'sink.deeper sink.floor body.wizardHp' },
   deeper: { text: 'Extra depth for each later fall in the same part of the fight (share of max HP).', reach: 'in:sink you', works: 'sink.start' },

@@ -1,12 +1,12 @@
 /** The land of the long furrow (furrow-land.ts, furrow-tale.ts): the bell goes from goblin to goblin with the ox after it, whoever takes it leads him home, his yoke is fought for in the yard there, and the land's story ends as he sleeps at his door. On the road of the ox's own room, with the story's markers put on it. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, KIND, LONG_FURROW, MAX_ADDED, MAX_SEATS, NO_INPUT, OX, STOPS, STOP_PHASE, THING, GOT, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, giftWaits, moment, seatHas, wearNo, wears, bellTaken, byMerchant, carriedBy, createWorld, floorDisc, farmSite, folkLine, hashWorld, hooks, layOx, loadBurnt, moveThing, markerOf, onLoad, oxByHook, oxHome, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, yokeLine, yokeHolds, yokeNow, yokeOn, yokeSite, type Room, type World } from '../src';
+import { ARCH, BTN, EL, KIND, LONG_FURROW, MAX_ADDED, MAX_SEATS, NO_INPUT, OX, STOPS, STOP_PHASE, THING, GOT, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, giftWaits, moment, seatHas, wearNo, wears, bellTaken, byMerchant, carriedBy, createWorld, floorDisc, farmSite, folkLine, hashWorld, hooks, layOx, loadBurnt, moveThing, logFences, markerOf, onLoad, oxByHook, oxHome, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, yokeLine, yokeHolds, yokeNow, yokeOn, yokeSite, type Room, type World } from '../src';
 import { ROOMS, SURF, registerRoom } from '../src/world';
 import { startYoke } from '../src/furrow-yard';
 import { spawnEnemy } from '../src/spawn';
 import { surfAt } from '../src/surfaces';
 import { wayAt } from '../src/trip';
-import { bellAt, breakYoke, leadHome, takeBell, tick } from './furrow-walk';
+import { bellAt, breakYoke, leadHome, tick } from './furrow-walk';
 
 type Pt = [number, number];
 const ID = 'landb1000009' as Room, FIELDS = 'landb1000008' as Room;
@@ -70,13 +70,15 @@ describe('the long furrow', () => {
     const w = land(seats, room), y = farmSite(w); take(w); layOx(w, y.mid.x, y.mid.y, 0.75); for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.kind[i] = KIND.none;
     for (let s = 0; s < seats; s++) { w.bodies.x[s] = y.mid.x + 6 + s; w.bodies.y[s] = y.mid.y + 4; } startYoke(w, y, round); return w;
   };
-  it('goes from the fight for the bell through the log fence to the yard, for two', () => { // (what comes after it: below, and furrow-yard.test.ts; all of it, on dealt lands: scripts/deal-lands.mjs)
-    const w = land(2); expect(stopPhase(w, 'roadhome')).toBe(STOP_PHASE.ahead);
-    expect(takeBell(w)).toBeGreaterThan(-1); expect(bellTaken(w)).toBe(true); expect(taleEnded(w)).toBe(false);
-    let met = false; const led = leadHome(w, 300, (u) => { met ||= [...u.bodies.arch.keys()].some((i) => u.bodies.kind[i] === KIND.enemy && u.bodies.arch[i] === ARCH.boltcart); });
+  it('goes through the log fence with him to the yard, for two', () => { // (the fight for the bell and the long way there, on dealt lands: scripts/deal-lands.mjs; what comes after: below, and furrow-yard.test.ts)
+    const w = land(2), b = w.bodies; expect(stopPhase(w, 'roadhome')).toBe(STOP_PHASE.ahead); take(w); expect(bellTaken(w)).toBe(true); expect(taleEnded(w)).toBe(false);
+    // some way before the fence, on the bell's side of it, the ox behind them
+    const m = at(w, 'roadhome'), from = at(w, 'bell'), d = Math.hypot(from[0] - m[0], from[1] - m[1]), ux = (from[0] - m[0]) / d, uy = (from[1] - m[1]) / d;
+    for (let s = 0; s < 2; s++) { b.x[s] = m[0] + ux * 16 + uy * s * 2; b.y[s] = m[1] + uy * 16 - ux * s * 2; } layOx(w, m[0] + ux * 26, m[1] + uy * 26, Math.atan2(-uy, -ux) / (Math.PI * 2));
+    let met = false; const led = leadHome(w, 240, (u) => { met ||= [...u.bodies.arch.keys()].some((i) => u.bodies.kind[i] === KIND.enemy && u.bodies.arch[i] === ARCH.boltcart); });
     expect(led.why).toBe(''); expect(met, 'the bolt cart').toBe(true); expect(led.shoves).toBe(0); expect(taleEnded(w)).toBe(false); expect(stopPhase(w, 'farm')).not.toBe(STOP_PHASE.won);
-    expect(yokeOn(w)).toBe(true);
-  }, 180000);
+    expect(logFences(w)[0].broke).toBeGreaterThan(0); expect(yokeOn(w)).toBe(true);
+  }, 60000);
   it('is over when he sleeps at his door', () => {
     const w = inYard(1, 2); expect(taleEnded(w)).toBe(false); expect(breakYoke(w).why).toBe('');
     for (let q = 0; q < 5; q++) tick(w, NO_INPUT);
@@ -153,11 +155,14 @@ describe('the long furrow', () => {
     // (and not again, whoever comes back)
     stand(3, [y.turid.x + 24, y.turid.y + 14]); expect(stand(20, by).filter((q) => q === YOKE_SAYS[YOKE_GIFT] || q.startsWith('gift'))).toEqual([]); expect(given()).toBe(1);
   }, 60000);
-  it('brings two archers down off the load when it burns under them', () => {
+  it('brings two archers down off the load when it burns under them, and they run', () => {
     const w = land(), m = at(w, 'loading-load'); hold(w, [m[0], m[1] + 14], 3);
     const up = [...w.bodies.kind.keys()].filter((i) => onLoad(w, i)); expect(up.length).toBe(2); expect(loadBurnt(w)).toBe(-1);
     const hp = up.map((i) => w.bodies.hp[i]); floorDisc(w, m[0], m[1], 2.6, EL.fire, 2, 0); hold(w, [m[0], m[1] + 14], LONG_FURROW.catches + 0.4);
     expect(loadBurnt(w)).toBeGreaterThan(0); up.forEach((i, n) => expect(w.bodies.hp[i]).toBeLessThan(hp[n])); expect(up.some((i) => onLoad(w, i))).toBe(false);
+    // and then they run for it, till nobody sees them: nobody has to go after them for the fight to end
+    const from = up.map((i) => w.bodies.y[i]); hold(w, [m[0], m[1] + 14], 3); up.forEach((i, n) => { if (w.bodies.kind[i] === KIND.enemy) expect(Math.hypot(w.bodies.x[i] - m[0], w.bodies.y[i] - from[n])).toBeGreaterThan(4); });
+    hold(w, [m[0], m[1] + 14], 20); expect(up.filter((i) => w.bodies.kind[i] === KIND.enemy && STOPS[w.trip!.stop[i] - 1]?.id === 'loading')).toEqual([]);
   });
   /** Those of a stop who stand, by kind. */
   const those = (w: World, stop: string, arch: number): number[] => [...w.bodies.kind.keys()].filter((i) => w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 && w.bodies.arch[i] === arch && STOPS[w.trip!.stop[i] - 1]?.id === stop);

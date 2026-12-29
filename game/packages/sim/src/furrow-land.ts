@@ -40,8 +40,8 @@ export const LONG_FURROW = {
   beside: [1.5, 4.2],
   /** s that the one who had it is heard after he has fallen. */
   said: 4,
-  /** The load: u round it that Fire on the ground reaches it, s till it burns, and what the fall costs whoever stands on it (health, s on the ground). */
-  load: 2.6, catches: 0.6, falls: 14, floors: 1.6,
+  /** The load: u round it that Fire on the ground reaches it, s till it burns, and what the jump down costs whoever stands on it (health, s till he is on his feet and runs). */
+  load: 2.6, catches: 0.6, falls: 14, floors: 0.8,
   /** The wallow: how wide it is, u from its middle, and how often it fills again, s. */
   wallow: 4.2, fills: 2,
   /** u from the middle of Turid's yard to its edge: the fight's numbers are made for this (furrow-yard.ts). */
@@ -79,8 +79,11 @@ export const oxHomeAt = (w: World): number => (w.furrow?.state[F.home] ?? 0) - 1
 export const oxHome = (w: World): boolean => !!w.furrow && w.furrow.state[F.home] > 0;
 /** The tick the load went up in flames, or -1. */
 export const loadBurnt = (w: World): number => (w.furrow?.state[F.burnt] ?? 0) - 1;
-/** Does somebody stand up on the load at that place of its stop? */
+/** Is body i up on the load, to throw from there? It stands close in front of the cart, and is drawn up on it (client view3d/furrow-things.ts). */
 export const onLoad = (w: World, i: number): boolean => !!w.furrow && !w.furrow.state[F.burnt] && w.trip!.stop[i] === LOADING + 1 && w.trip!.place[i] < 2 && w.bodies.kind[i] === KIND.enemy;
+
+/** Has body i come down off the load as it burnt? He has no more to throw from, and runs. */
+export const offLoad = (w: World, i: number): boolean => !!w.furrow && w.furrow.state[F.burnt] > 0 && w.trip!.stop[i] === LOADING + 1 && w.trip!.place[i] < 2;
 
 /** A stop of trip.ts that goes by rules of its own: `waits` while there is nobody at it, `over` as it ends; undefined for any other. */
 export function furrowStop(w: World, k: number): 'waits' | 'over' | undefined {

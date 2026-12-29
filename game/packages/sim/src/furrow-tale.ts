@@ -33,7 +33,7 @@ export const FURROW_TALE: Tale = {
   // (whoever has met the power source's keeper knows about the stone, and she can be asked)
   turns: { on: ['springwell'], told: { 'calm-turid': { first: [[{ by: A, text: "One day, I said. He's never been late before.", secs: 4 }]], words: ["One day, I said. He's never been late before."] } } },
   after: {
-    springwell: { first: [[{ by: A, text: "It's shut. I sleep beside it now.", secs: 3.6 }]], words: ["It's shut. I sleep beside it now."] },
+    springwell: { first: [[{ by: A, text: "It's gone quiet. I sleep beside it now.", secs: 3.6 }]], words: ["It's gone quiet. I sleep beside it now."] },
     'calm-jostein': { first: [[{ by: A, text: "I sat down today. I'd forgotten how.", secs: 3.6 }]], words: ["I sat down today. I'd forgotten how."] },
     'calm-asta': { first: [[{ by: A, text: 'Now they want to sell them back.', secs: 3.2 }]], words: ['Now they want to sell them back.'] },
     village: { first: [[{ by: A, text: 'They all lay down in the rows. Every one.', secs: 3.4 }]], tells: [], words: ['Nobody planted this.'] },
@@ -58,7 +58,7 @@ export function furrowStops(goesRound: number, works: number): readonly Stop[] {
       more: [['cabbages-2', BOAR, 0]],
     },
     {
-      // goblins carry a field off by the cart. Two throw from up on the load, till it burns under them (furrow-land.ts)
+      // goblins carry a field off by the cart. Two throw from up on the load, till it burns under them: then they jump off and run (furrow-land.ts)
       id: 'loading', at: 'loading', name: 'the field being loaded', crews: [{ sees: 10 }],
       who: [['loading-0', ARCH.caster, 0], ['loading-1', ARCH.caster, 0], ['loading-2', ARCH.swarmer, 0, works], ['loading-3', ARCH.grabber, 0, works], ['loading-4', ARCH.swarmer, 0, goesRound], ['loading-5', ARCH.shieldbearer, 0]],
       more: [['loading-6', ARCH.swarmer, 0]],

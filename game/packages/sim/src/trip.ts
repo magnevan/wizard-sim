@@ -44,7 +44,7 @@ import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nig
 import { leftLand, onwardBring, tickOnward } from './onward';
 import { taleEnded, taleOf, type FolkLine } from './folk';
 import { yokeHolds } from './furrow-yard';
-import { bellLine, bellPost, bellTaken, bellTarget, furrowMid, furrowSpot, furrowStop, givesUp, onLoad, podsAt, wellArm, withFurrow } from './furrow-land';
+import { bellLine, bellPost, bellTaken, bellTarget, furrowMid, furrowSpot, furrowStop, givesUp, offLoad, onLoad, podsAt, wellArm, withFurrow } from './furrow-land';
 import { ORDER, joinGroup, setOrder } from './director';
 import type { Packs } from './land-tales';
 import { FIGHT_COINS, newPack, packGive } from './pack';
@@ -553,6 +553,8 @@ function runOff(w: World, k: number, packs: Packs): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && b.kind[i] === KIND.enemy && alive(w, i)) all.push(i);
   if (all.length * 2 <= packs.who.length) runFrom(w, all, midOf(w, k)!);
 }
+/** Scratch: who runs from a stop on the long furrow this tick. */
+const RUNS: number[] = [];
 /** They all run, together, to where the road is furthest from the party; and are gone once nobody sees them. */
 function runFrom(w: World, all: readonly number[], mid: Spot, g: number = PACKS.group): void {
   const b = w.bodies;
@@ -765,7 +767,12 @@ function tickStop(w: World, k: number): void {
   const r = runnerOf(w, k);
   if (r && r.wakes >= 0 && stayed(w, k, r.wakes) && st[u] & (1 << s.who[r.n][2])) st[u] |= 1 << r.wakes;
   if (packs && st[u]) runOff(w, k, packs);
-  if (w.furrow && givesUp(w, k)) runFrom(w, [...w.bodies.kind.keys()].filter((i) => i >= MAX_SEATS && w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy && alive(w, i)), midOf(w, k)!);
+  if (w.furrow) {
+    const all = givesUp(w, k); let n = 0;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && (all || offLoad(w, i)) && w.bodies.kind[i] === KIND.enemy && alive(w, i)) RUNS[n++] = i;
+    RUNS.length = n;
+    runFrom(w, RUNS, midOf(w, k)!);
+  }
   // (their chief has given up: whoever is left runs (chairRuns, in director), and nobody else comes)
   if (chairLeft(w, k)) { if (!left(w, k) || chairLets(w, k)) won(w, k); return; }
   tickRunner(w, k);

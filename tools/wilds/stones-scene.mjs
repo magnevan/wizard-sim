@@ -47,5 +47,6 @@ const scene = {
   corners,
   objects: [...objects, { id: 'trees-t-wood', kind: 'scatter', name: 'the old wood', terrace: 't-wood', pieces: ['setpiece.tree-tall', 'setpiece.tree-tall', 'setpiece.tree-birch'], spacing: 6.4, margin: 1.2, seed: 7 }],
 };
-const { corners: c, objects: o, terraces, ...head } = scene, lines = (l) => l.map((v) => `    ${JSON.stringify(v)}`).join(',\n');
+const { corners: c, objects: o, terraces, ...head } = scene, // (a line an object, spaced as the map editor writes it)
+  spaced = (v) => (Array.isArray(v) ? `[${v.map(spaced).join(', ')}]` : v && typeof v === 'object' ? `{${Object.entries(v).map(([k, q]) => `"${k}": ${spaced(q)}`).join(', ')}}` : JSON.stringify(v)), lines = (l) => l.map((v) => `    ${spaced(v)}`).join(',\n');
 writeFileSync(fileURLToPath(new URL('../kit/scenes/stag.scene.json', import.meta.url)), `{\n${Object.entries(head).map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`).join('\n')}\n  "terraces": [\n${lines(terraces)}\n  ],\n  "corners": [\n${lines(c)}\n  ],\n  "objects": [\n${lines(o)}\n  ]\n}\n`);

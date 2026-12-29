@@ -34,4 +34,4 @@ In a sharp turn planted hooves slide, since the legs hang from the bones that tu
 | shake | he flings his head to throw a goblin or a blow off | reads from the game's height; starts and ends in the stand's pose |
 | bellow | he lifts his muzzle and calls after a bell gone too far | the muzzle goes up and the mouth opens; starts and ends in the stand's pose |
 
-As a walk begins the blend lets a hoof dip 0.1 u into the ground for half a second. `back` plays when the bell is pressed on him, but it was not filmed. `sleep`, `get-up` and `lie-down` are in the model; the sim has no ox who sleeps, so nothing plays them yet.
+As a walk begins the blend lets a hoof dip 0.1 u into the ground for half a second. `back` plays when the bell is pressed on him, but it was not filmed. In [the fight for the yoke](2026-12-29-a-root-is-a-rope.md) he plays `lie-down` once and then `sleep` over and over, by the tick he lay down at; straining against a root he treads on the spot, slower than he walks. `get-up` is in the model and nothing plays it yet.

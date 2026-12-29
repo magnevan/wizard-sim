@@ -65,7 +65,7 @@ export function boarsWay(w: World, i: number, ax: number, ay: number, bx: number
 /** Thorns between two points, unless something keeps them from growing there. */
 function growThorns(w: World, x1: number, y1: number, x2: number, y2: number): void {
   const b = w.bodies, wl = w.walls, mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-  if (barren(w, x1, y1) || barren(w, mx, my) || barren(w, x2, y2)) return;
+  if (barren(w, x1, y1) || barren(w, mx, my) || barren(w, x2, y2) || w.mode.thornsMay?.(w, x1, y1, x2, y2) === false) return;
   for (let i = 0; i < b.kind.length; i++) if (b.kind[i] !== KIND.none && alive(w, i) && segDist(b.x[i], b.y[i], x1, y1, x2, y2)[0] < b.r[i] + BOAR.room / 2) return;
   let free = -1, n = 0, oldest = -1;
   for (let k = 0; k < MAX_WALLS; k++) {
@@ -86,6 +86,14 @@ export function tickBoarThorns(w: World): void {
     w.events.push({ tick: c, kind: 'burst', who: WILD, x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.5, look: EL.earth, ev: EV.wallExpired });
     wl.type[k] = WALL.none;
   }
+}
+
+/** How many stretches stand now. */
+export function countThorns(w: World): number { let n = 0; for (let k = 0; k < MAX_WALLS; k++) if (boarThorns(w, k)) n++; return n; }
+/** Those that `goes` picks wither at once. */
+export function witherThorns(w: World, goes: (x1: number, y1: number, x2: number, y2: number) => boolean): void {
+  const wl = w.walls;
+  for (let k = 0; k < MAX_WALLS; k++) if (boarThorns(w, k) && goes(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])) wl.bit[k] = Math.min(wl.bit[k], w.clock[0] + 1);
 }
 
 /** All of them at once, without a sound: a fight is set out afresh. */

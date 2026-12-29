@@ -33,7 +33,7 @@ export function stageOx(world: World, view: View3D, to: string, ticks: number): 
 }
 
 /** What there is to see on a land of the long furrow: the start; the furrow to the knee and over their heads; the camp, the field being loaded; the bell carried with the ox after it; the road home, and the farm before and after the bell hangs, and the runner asleep. */
-export type FurrowLandMoment = 'start' | 'knee' | 'tall' | 'camp' | 'loading' | 'runner' | 'road' | 'farm' | 'after' | 'asleep';
+export type FurrowLandMoment = 'start' | 'knee' | 'tall' | 'camp' | 'loading' | 'field' | 'well' | 'wallow' | 'runner' | 'road' | 'farm' | 'after' | 'asleep';
 
 /** Two wizards set down there, on whatever land it is (sim furrow-land.ts), then `ticks` on. */
 export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMoment, ticks: number): () => void {
@@ -60,6 +60,9 @@ export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMome
   else if (what === 'knee' || what === 'tall') { const m = at(`furrow-${Math.round(last * (what === 'knee' ? 0.68 : 0.22))}`); go(40, m.x, m.y); }
   else if (what === 'camp') place('fire', 11, 0.6);
   else if (what === 'loading') place('loading', 8, 0.6);
+  else if (what === 'field') place('oatfield-0', 9, 0.8);
+  else if (what === 'well') place('eivind-0', 4, 5);
+  else if (what === 'wallow') place('wallow-0', 8, 0.8);
   else if (what === 'runner') { const m = bell(); go(240, m.x, m.y + 32); const n = bell(); go(12, n.x - 3, n.y + 6.5); }
   else if (what === 'road') { const n = nearest(at('roadhome')) + 2; leads(n); const p = at(`furrow-${n - 1}`); go(110, p.x, p.y); }
   else {

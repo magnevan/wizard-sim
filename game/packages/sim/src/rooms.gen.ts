@@ -27,6 +27,7 @@ export const ROOM_META = {
   opening: { w: 746, h: 466, hash: 0xba1e8b7e },
   portals: { w: 64, h: 44, hash: 0x0a7ede04 },
   practice: { w: 54, h: 40, hash: 0x44c98cef },
+  sledge: { w: 92, h: 96, hash: 0x511ff3d6 },
   stag: { w: 80, h: 80, hash: 0x5104c95a },
   trip: { w: 728, h: 268, hash: 0x915f2d6a },
   trip2: { w: 606, h: 460, hash: 0xf15155cd },

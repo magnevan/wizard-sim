@@ -270,6 +270,7 @@ const SHOTS: Record<string, Shot> = {
   'yoke-slack': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], yoke: 'slack', ticks: 100 },
   'yoke-taut': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], yoke: 'taut', ticks: 40 },
   'yoke-open': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], yoke: 'open', ticks: 60 },
+  'yoke-tears': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], yoke: 'tears', ticks: 45 },
   'yoke-ferns': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], yoke: 'ferns', ticks: 20 },
   'yoke-hung': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], yoke: 'hung', ticks: 100 },
   'yoke-end': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], yoke: 'end', ticks: 260 },

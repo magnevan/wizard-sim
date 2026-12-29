@@ -3,7 +3,7 @@
  * ground or on its hook, and the log fences whole and broken. All of it is read from the world, so a rollback and a late joiner see the same.
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, THING, isOx, logFences, markerOf, oxNow, thingOf, YOKE_PHASE, yokeNow, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, THING, isOx, moment, logFences, markerOf, oxNow, thingOf, YOKE_PHASE, yokeNow, type World } from '@wizard-sim/sim';
 import bellUrl from '../../../../content/assets/ox/bell.glb?url';
 import { tag } from '../census';
 import { modelLoader } from '../world/gltf';
@@ -64,7 +64,8 @@ export class FurrowView {
       const [x, y] = drawnAt(i); keep.push([x, y, b.r[i]]);
       if (b.kind[i] === KIND.wizard) hidden ||= this.hides(at, ground(x, y).clone(), camera.cam.position);
     }
-    this.ox.pose(o, at, alpha, t, dt, hidden);
+    const acts = moment(w);
+    this.ox.pose(o, at, alpha, t, dt, hidden, acts && acts.by === o.bodies[0] ? acts.t : undefined);
     const bell = thingOf(w, THING.bell);
     this.bell.visible = !!bell;
     if (bell) this.hang(w, bell, t, drawnAt, ground);

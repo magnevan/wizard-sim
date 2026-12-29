@@ -26,4 +26,6 @@ The camera stops at about a third of its usual distance, and at half for the las
 
 **Changes** how he "says so" in [the fight in three rounds](2026-12-28-the-necromancer-in-three-rounds.md).
 
+**Also in** [the fight for the yoke](2026-12-29-the-fight-for-the-yoke.md), proposed, where magic is seen at work in it.
+
 **Record.** `game/packages/sim/src/moment.ts`, `game/packages/client/src/view3d/moment-view.ts`. Tests: `game/packages/sim/test/moment.test.ts`.

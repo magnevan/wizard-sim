@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, CARRY, FURROW, FURROW_PHASE, KIND, MAX_SEATS, MAX_WALLS, NO_INPUT, OX, OX_DOES, STRUCT, T, TEAM, THING, YOKE, boarThorns, YOKE_PHASE, createWorld, furrowPhase, furrowSite, hashWorld, isOx, moveThing, oxNow, quantize, restore,
+  ARCH, BTN, CARRY, FURROW, FURROW_PHASE, KIND, MAX_SEATS, MAX_WALLS, NO_INPUT, OX, OX_DOES, STRUCT, T, TEAM, THING, YOKE, boarThorns, YOKE_PHASE, createWorld, furrowPhase, furrowSite, hashWorld, isOx, moment, MOMENTS, moveThing, oxNow, quantize, restore, rootsCut,
   snapshot, spawnEnemy, step, thingOf, yokeNow, yokeOpen, type PlayerInput, type World,
 } from '../src';
 import { segLen, wallAt } from '../src/walls';
@@ -167,6 +167,22 @@ describe('the fight for the yoke', () => {
     }
     expect(tight).toBeGreaterThan(0); expect(most).toBeGreaterThan(0); expect(most).toBeLessThanOrEqual(YOKE.thorns.most); expect(hidden).toEqual([]);
   }, 60000);
+
+  it('stands still between two rounds while he bellows, each once, and not with a wizard far off', () => {
+    const wins = (w: World): void => { for (let n = 0; n < T(60) && yokeNow(w)!.phase === YOKE_PHASE.fights; n++) { if (yokeNow(w)!.round === 0) for (const r of yokeNow(w)!.roots) if (r.taut) cut(w); if (yokeOpen(w)) w.bodies.hp[yokeNow(w)!.body] = 0; else put(w, n % T(16) < T(8) ? -17 : 17, 0); stand(w, 1, quiet); } };
+    for (const round of [0, 1] as const) {
+      const w = begun(round); wins(w);
+      expect([moment(w)?.name, moment(w)?.by, yokeNow(w)!.line]).toEqual([round ? 'uproots' : 'stirs', oxNow(w)!.bodies[0], 0]);
+      if (!round) expect(rootsCut(w).length).toBe(2); // (they are there to be torn out)
+      const time = w.clock[0], snap = snapshot(w), rest = Math.round(MOMENTS.stirs.s * 60);
+      stand(w, rest - 1); expect([w.clock[0], !!moment(w)]).toEqual([time, true]);
+      stand(w, 90); const after = hashWorld(w); restore(w, snap); stand(w, rest - 1 + 90); expect(hashWorld(w)).toBe(after);
+      stand(w, T(YOKE.lull)); expect([moment(w), yokeNow(w)!.phase, yokeNow(w)!.round]).toEqual([undefined, YOKE_PHASE.fights, round + 1]);
+    }
+    const w = begun(1, 2), s = furrowSite(w); w.bodies.x[1] = s.mid.x - 60; wins(w);
+    expect([moment(w), yokeNow(w)!.phase]).toEqual([undefined, YOKE_PHASE.lull]);
+    stand(w, T(YOKE.lull) + 2); expect(yokeNow(w)!.round).toBe(2);
+  });
 
   it('comes back the same after a rollback, in every round', () => {
     for (const round of [0, 1, 2] as const) {

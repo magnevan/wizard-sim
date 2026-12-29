@@ -17,6 +17,7 @@ import { byYokeHook, hangBell, resetYoke, startYoke, withYoke, yokeNow, yokeOn, 
 import { len } from './geom';
 import { BTN, type PlayerInput } from './input';
 import type { Mode } from './mode';
+import { newMoment } from './moment';
 import { breakLogs, layOx, oxNow, withOx } from './ox';
 import { getUp } from './rally';
 import { markerOf } from './room';
@@ -139,13 +140,13 @@ export const FURROW_MODE: Mode = withEnemyMagic(withCarry(withOx(withYoke({
   id: 'furrow',
   shaping: true,
   hunts: true,
-  state: (w) => { w.wilds = newSinks(); },
+  state: (w) => { w.wilds = newSinks(); w.moment = newMoment(MAX_SEATS); },
   setup: (w) => start(w),
   director: tickFurrow,
   // (the road's runes and their pace while the yoke is fought, whole ones on the way there)
   runeMax: (w, _i, id) => (w.yoke && yokeOn(w) ? ROUTE[elementName(id) as keyof typeof ROUTE] : fullRunes(id)),
   regen: (w) => (w.yoke && yokeOn(w) ? FURROW.regen : undefined),
-  pools: (w) => [w.wilds!],
+  pools: (w) => [w.wilds!, w.moment!],
   enemies: { restAt: waitsAt },
   checkpoints: [
     { id: 'start', name: 'The road', apply: () => {} },

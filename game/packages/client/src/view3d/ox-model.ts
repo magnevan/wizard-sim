@@ -123,12 +123,12 @@ export class OxModel {
     void this.yoke?.then((y) => { if (this.yoked) this.yokeAt.add(y); else y.removeFromParent(); }).catch((e) => { this.yoke = null; console.warn('no yoke to draw', e); });
   }
 
-  /** Stands him over the three scene points along his back, chest first. `alpha`: how far the picture is from the sim's last tick to its newest; `t`: s; `seen`: somebody he would hide is behind him, so he is drawn thin. */
-  pose(o: OxNow, at: readonly THREE.Vector3[], alpha: number, t: number, dt: number, seen: boolean): void {
+  /** Stands him over the three scene points along his back, chest first. `alpha`: how far the picture is from the sim's last tick to its newest; `t`: s; `seen`: somebody he would hide is behind him, so he is drawn thin. `bellows`: s into the bellow he gives while the world stands still (sim moment.ts), whatever else he is at. */
+  pose(o: OxNow, at: readonly THREE.Vector3[], alpha: number, t: number, dt: number, seen: boolean, bellows?: number): void {
     if (!this.bones || !this.mixer) return;
     dt = Math.max(0, Math.min(0.1, dt)); // (the clock can jump, also back)
     const [c, m, h] = at, b = this.bones, fresh = !this.now, ease = (rate: number): number => (fresh ? 1 : 1 - Math.exp(-dt * rate));
-    const [move, s] = oxMove(o, 1 - alpha, this.scale, this.strides, this.lengths, t);
+    const [move, s]: [Move, number] = bellows === undefined ? oxMove(o, 1 - alpha, this.scale, this.strides, this.lengths, t) : ['bellow', Math.min(bellows, this.lengths.bellow - 1e-3)];
     const step = fresh ? 1 : dt / (move === 'shake' ? QUICK : BLEND);
     let all = 0;
     for (const [k, a] of this.actions) { const to = k === move ? 1 : 0; a.weight += clamp(to - a.weight, step); all += a.weight; }

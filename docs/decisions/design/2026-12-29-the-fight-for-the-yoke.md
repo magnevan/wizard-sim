@@ -14,6 +14,7 @@ The last fight of the story of the long furrow, in the yard of its test room (`#
   2. *Keep him walking.* The yoke is open. When he has stood for 5 s a root takes hold. Boars come for him and he stops at their thorns.
   3. *Hang up the bell* on its hook by the barn. Then he pulls for home and the yoke stands open, while ferns creep to his legs from behind and from the sides; three on him shut it until one is cut. The last roots go down to either side of him, two and two, so nothing lies between him and the wizards.
 - **Taut is told by shape before colour.** Slack: thin, dark, in bends, flat in the earth. Taut: dead straight, thick, lifted and trembling, bark burst over pale wood, splinters on end, the earth jumping where it is fast. The yoke shut is wound round with dark roots; open, it stands off his neck and shines. The roots leave the ends of its beam and go along his flanks, never past his mouth.
+- **Between two rounds [the fight stands still](2026-12-29-the-fight-stands-still.md)** for 2 s: he bellows, and the cut roots tear out of the ground, cracked with green light, and fly into the yoke, which shines as it takes them. Each once a match; seen already, or with a wizard more than 34 u away, he shakes himself for 3 s instead.
 - **Goblins run for the bell** when it lies on the ground, and carry it to the yard's edge. He goes after it.
 - **A cut root makes him lurch** over whoever stands ahead of him.
 - **He doesn't leave the yard while it is fought.** At its edge he strains toward the bell, so carrying it off gains nothing. Boars' thorns never bury the root or him.
@@ -34,7 +35,6 @@ The last fight of the story of the long furrow, in the yard of its test room (`#
 - In round 2 the yoke is open whenever no root holds, also for the 5 s he may stand.
 - The bell can't be hung before round 3.
 - He goes in head first, so what the yard sees of him asleep is his back. With his face out he would have to turn round or back in, and the barn is no wider than he is long.
-- Between rounds he shakes himself for 3 s and nothing can take hold. The pause with the camera going in is still to be decided; `roundTurns` in `sim/src/furrow-yard.ts` is where it goes.
 
 **Rejected.**
 - A root that can be cut slack, only slower: then the bell doesn't matter, and it is a health bar on the ground.

@@ -1,13 +1,13 @@
 /**
  * The fight for the yoke, played for a still (shots.ts `yoke`, sim furrow-yard.ts). Seat 0 takes the bell to where he should pull to and puts it
  * down; the others stand by. Which part: `slack` (the start of a round), `taut` (he pulls at a root), `open` (no root holds him), `hung`
- * (round 3 with the bell on its hook), `ferns` (three of them on his legs), `end` (he lies at his door).
+ * (round 3 with the bell on its hook), `ferns` (three of them on his legs), `tears` (the round is won, and the world stands still), `end` (he lies at his door).
  */
-import { BTN, KIND, MAX_SEATS, NO_INPUT, OX_DOES, THING, markerOf, oxNow, quantize, step, thingOf, yokeNow, yokeSite, type World } from '@wizard-sim/sim';
+import { BTN, KIND, MAX_SEATS, NO_INPUT, OX_DOES, THING, markerOf, moment, oxNow, quantize, step, thingOf, yokeNow, yokeSite, type World } from '@wizard-sim/sim';
 import type { View3D } from './view3d/view3d';
 
 export function stageYoke(world: World, view: View3D, part: string, ticks: number): () => void {
-  const b = world.bodies, site = yokeSite(world)!, hook = markerOf(world.def, 'hook-0')!, hangs = part !== 'slack' && part !== 'taut' && part !== 'open';
+  const b = world.bodies, site = yokeSite(world)!, hook = markerOf(world.def, 'hook-0')!, hangs = part !== 'slack' && part !== 'taut' && part !== 'open' && part !== 'tears';
   let used = 0, since = 0;
   for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s]) { b.x[s] = site.mid.x - 10 - s; b.y[s] = site.mid.y + 5 + s * 1.5; }
   const next = (): void => {
@@ -38,6 +38,7 @@ export function stageYoke(world: World, view: View3D, part: string, ticks: numbe
     if (part === 'taut') return y.roots.some((r) => r.taut);
     if (part === 'ferns') return y.ferns.filter((f) => f.on).length > 2;
     if (part === 'open') { cut(); return y.open; }
+    if (part === 'tears') { cut(); if (y.open && y.body >= 0) b.hp[y.body] = 0; return !!moment(world); }
     if (part === 'hung') return y.open;
     if (y.open && y.body >= 0) b.hp[y.body] = 0;
     return o.t > 20 && y.phase === 5;

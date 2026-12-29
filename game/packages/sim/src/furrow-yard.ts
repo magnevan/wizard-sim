@@ -20,6 +20,7 @@ import { T } from './config';
 import { EL } from './elements';
 import { strike } from './enemies';
 import { len } from './geom';
+import { momentNow } from './moment';
 import { getUp } from './rally';
 import { givePods } from './roots';
 import { OX, OX_DOES, hasOx, lurchOx, oxLurches, oxNow, shakeOx, type OxNow } from './ox';
@@ -387,6 +388,7 @@ function setOut(w: World, round: number, fresh: boolean): void {
   const share = at[A.max] ? at[A.hp] / at[A.max] : 1;
   st[S.party] = Math.max(1, party); at[A.max] = YOKE.hp * by(YOKE.party, w); at[A.hp] = fresh ? cap(w, round) : Math.min(cap(w, round), share * at[A.max]);
   for (let k = 0; k < MAX_ROOTS; k++) clearRoot(w, k);
+  at.fill(0, A.roots, A.ferns);
   for (let k = 0; k < MAX_FERNS; k++) { gone(w, st[fernSlot(k) + F.body] - 1, ARCH.fern); st.fill(0, fernSlot(k), fernSlot(k) + F.size); }
   if (fresh) { for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (tag[i]) { if (w.bodies.kind[i] === KIND.enemy) w.bodies.kind[i] = KIND.none; tag[i] = TAG.none; } clearBoarThorns(w); }
   st[S.round] = round; st[S.cuts] = st[S.open] = st[S.still] = st[S.away] = st[S.down] = st[S.ferns] = 0;
@@ -418,12 +420,23 @@ function begins(w: World, site: YokeSite): void {
 }
 
 /**
- * Between two rounds: everything stops and the camera goes in on him, shaking himself. The pause itself (the moment that the
- * land's stories are to share) goes here, once it is on main; until then the round simply waits YOKE.lull while he shakes.
+ * Between two rounds: the world stands still while he bellows and the cut roots tear out of the ground (moment.ts), and as it goes on
+ * he shakes himself once. Seen already, or with a wizard far off, the round waits YOKE.lull instead while he shakes.
+ * why: design/2026-12-29-the-fight-stands-still
  */
 function roundTurns(w: World): void {
+  const stood = momentNow(w, w.yoke!.state[S.round] ? 'uproots' : 'stirs', oxNow(w)!.bodies[0]);
+  if (stood) { const [x, y] = oxNow(w)!.chest; w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x, y, ev: EV.bellow }); }
   to(w, YOKE_PHASE.lull);
-  shakeOx(w, YOKE.lull);
+  w.yoke!.state[S.line] = 0; // (what she called was for the round that is over)
+  if (stood) w.yoke!.state[S.t] = T(YOKE.lull - OX.shakes);
+  shakeOx(w, stood ? OX.shakes : YOKE.lull);
+}
+/** Where the roots of the round just won went down: they lie cut in the ground until the next begins. */
+export function rootsCut(w: World): Spot[] {
+  const at = w.yoke!.at, cut: Spot[] = [];
+  for (let k = 0; k < MAX_ROOTS; k++) { const a = A.roots + k * 4; if (at[a + 2] > 0) cut.push({ x: at[a], y: at[a + 1] }); }
+  return cut;
 }
 
 /** The bell is hung on its hook by seat i, if they have it, stand there and the fight wants it. */

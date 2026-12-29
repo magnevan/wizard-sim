@@ -118,7 +118,7 @@ export * from './floes';
 export * from './wagons';
 export * from './carry';
 export * from './ox';
-export { MAX_FERNS, MAX_ROOTS, ROOT_IS, YOKE, YOKE_PHASE, YOKE_SAYS, YOKE_TALK, rootFrom, rootSide, yokeLine, yokeNow, yokeOn, yokeOpen, yokeSite, yokeWantsHook, type YokeFern, type YokeNow, type YokeRoot, type YokeSite } from './furrow-yard';
+export { MAX_FERNS, MAX_ROOTS, ROOT_IS, YOKE, YOKE_PHASE, YOKE_SAYS, YOKE_TALK, rootFrom, rootSide, rootsCut, yokeLine, yokeNow, yokeOn, yokeOpen, yokeSite, yokeWantsHook, type YokeFern, type YokeNow, type YokeRoot, type YokeSite } from './furrow-yard';
 export { FURROW, FURROW_PHASE, byHook, furrowPhase, furrowSite, furrowT, hookAt } from './furrow';
 export * from './bend';
 export * from './runners';

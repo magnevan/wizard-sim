@@ -27,5 +27,6 @@ topic: Sim and determinism
 - Bodies that are there all the time and can't be hurt while slack: they catch lock-on, beams and goblins' paths, and show a health bar for something that can't be hit.
 
 **Consequences.**
+The roots that tear out between two rounds are those that were cut, whose places stay in `w.yoke` until the next round is set out (`rootsCut`); the view adds some round him where fewer than six were.
 The whole yoke is `ox/yoke.glb`, fetched when he first wears it; `furrow/yoke-broken.glb` is its two halves.
-The numbers in `YOKE` were set with a scripted party (`sim/test/yoke-party.ts`), three seeds each: one wizard 108 to 145 s and 44 to 106 health lost, two 87 to 113 s, four 89 to 109 s with one fall at most. The runs swing: a change of a tenth in one number moves a single seed by a minute, so read the three together. A party that never touches the bell is still at full yoke after 150 s.
+The numbers in `YOKE` were set with a scripted party (`sim/test/yoke-party.ts`), three seeds each: one wizard 119 to 147 s and 5 to 77 health lost, two 96 to 110 s, four 95 to 140 s with one fall at most. The runs swing: a change of a tenth in one number moves a single seed by a minute, so read the three together. A party that never touches the bell is still at full yoke after 150 s.

@@ -22,6 +22,8 @@ export const MOMENTS = {
   knights: { id: 0, clip: 'call', s: 3.2 }, everybody: { id: 1, clip: 'call', s: 3.2 },
   /** The last of them has fallen, and nobody comes. */
   alone: { id: 2, clip: 'alone', s: 3 },
+  /** The ox bellows, and the yoke pulls its cut roots out of the ground: before the second round, and the third (furrow-yard.ts). */
+  stirs: { id: 3, clip: 'bellow', s: 2 }, uproots: { id: 4, clip: 'bellow', s: 2 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES = Object.keys(MOMENTS) as MomentName[];

@@ -23,7 +23,7 @@ export const CARRY = {
   away: 20,
 } as const;
 /** What a thing is, for its story and for whoever draws it. A new one goes at the end. */
-export const THING = { none: 0, bell: 1 } as const;
+export const THING = { none: 0, bell: 1, antlers: 2 } as const;
 /** How many things there are room for. */
 export const MAX_THINGS = 4;
 /** Slots per thing: what it is; who has it, plus one; ticks before it can be taken; and whether it is fixed where it is (hung on its hook). */

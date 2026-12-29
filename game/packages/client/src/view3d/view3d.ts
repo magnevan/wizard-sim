@@ -24,7 +24,7 @@ import { GroundCache } from '../world/ground-cache';
 import { WEATHER } from '../world/weather';
 import { setWaterColours } from '../world/kit-water';
 import { Newcomers } from './newcomers';
-import { DAWN_SUN, SCENE_HOURS, isDawn, setHour } from '../world/hours';
+import { DAWN_SUN, SCENE_HOUR, SCENE_HOURS, isDawn, setHour } from '../world/hours';
 import { applyMood, hazeAt, setHours, sweepHaze, LAMP_COLOR, MOOD, MOOD_U, MOODS, SCENE_MOOD, sunAt, type Mood } from '../world/mood';
 import { bakeContact, bakeLamps, primeBakes, useContact, type Crown } from '../world/lamp-bake';
 import { LifeSource, syncInfirmary, wellArrow } from './infirmary';
@@ -71,7 +71,7 @@ import { CampfireView } from './campfire';
 import { CampLook } from './camp-look';
 import { NightCampView } from './night-camp';
 import { ShadesView, hasShades } from './shades';
-import { TownLamps } from './town-lamps';
+import { TownLamps, townLamps } from './town-lamps';
 import { WarDrums, hasDrum } from './war-drums';
 import { FurrowYardView, YardLook } from './furrow-yard';
 import { FurrowFoes, hasFurrowFoe } from './furrow-foes';
@@ -83,6 +83,7 @@ import { DeadRise } from './dead-rise';
 import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
 import { FurrowView } from './furrow';
+import { StagView } from './stag';
 import { OldGateView } from './old-gate';
 import { WoodLight } from './wood-light';
 import { WoodMist, inOldWood } from './wood-mist';
@@ -260,6 +261,7 @@ export class View3D implements GameView {
   private oldGate: OldGateView | null = null;
   private barrow: BarrowView | null = null;
   private furrow: FurrowView | null = null;
+  private stag: StagView | null = null;
   /** The mist between the trunks of an old wood on the trip (view3d/wood-mist.ts). */
   private woodMist: WoodMist | null = null;
   /** The sun through its crowns (view3d/wood-light.ts). */
@@ -642,7 +644,7 @@ export class View3D implements GameView {
 
   /** The light of the hour the world is at (sim day.ts), or of ?hour=, in the scene whose hours go by. */
   private follow(w: World): void {
-    const at = MOOD.hours && this.kit.name === sceneOf(w.def.id) ? optNum('hour', dayHour(w) ?? HOUR.gold) : undefined;
+    const at = MOOD.hours && this.kit.name === sceneOf(w.def.id) ? optNum('hour', dayHour(w) ?? SCENE_HOUR[this.kit.name] ?? HOUR.gold) : undefined;
     if (at === undefined || at === this.hour) return;
     this.hour = at;
     this.mood = setHour(at, { renderer: this.renderer, scene: this.scene, sun: this.sun }, opt('grade') === null);
@@ -1100,7 +1102,7 @@ export class View3D implements GameView {
       if (w.folk) (this.villagerDoors ??= new VillagerDoors(this.scene)).update(w, dt, ground); else this.villagerDoors?.hide();
       if (w.folk) (this.villagerGift ??= new VillagerGift(this.scene)).update(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.villagerGift?.hide();
       if (w.folk) (this.villagerThings ??= new VillagerThings(this.scene)).update(w, this.camera.target, ground, (i, bones) => this.bodies.skinAt(i, bones)); else this.villagerThings?.hide();
-      if (onRoad) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
+      if (onRoad) (this.townLamps ??= new TownLamps(this.scene)).sync(townLamps(w), (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.animals ??= new AnimalsView(this.scene)).sync(w, this.kit.data, dt, this.camera.target, this.hour ?? HOUR.gold, ground); else this.animals?.hide();
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.storyThings ??= new StoryThings(this.scene)).sync(w, this.kit.data, this.camera.target, ground, this.kit.occluders); else this.storyThings?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
@@ -1113,6 +1115,7 @@ export class View3D implements GameView {
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
       if (w.ox && this.kit.ready) (this.furrow ??= new FurrowView(this.scene)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground, this.camera); else this.furrow?.hide();
+      if (w.stag && this.kit.ready) (this.stag ??= new StagView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground); else this.stag?.hide();
       if (w.yoke && this.furrow && this.kit.ready) (this.furrowYard ??= new FurrowYardView(this.scene, this.furrow!.ox, this.spells.lights.glow)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground); else this.furrowYard?.hide();
       if (w.trip && Math.abs(w.clock[0] - this.foesAsked) > 60) { this.foesAsked = w.clock[0]; for (const s of stopsNow(w)) if (s.phase === STOP_PHASE.laid || s.phase === STOP_PHASE.fight) for (const { arch } of foesAt(w, s.k)) if (FOE_MODEL[arch]) model(FOE_MODEL[arch]); } // (whoever still comes there is fetched before they stand there)
       for (const [j, { by, tick }] of this.wounds) if (w.clock[0] - tick > 40 || w.clock[0] < tick) this.wounds.delete(j); else if (w.bodies.hp[j] <= 0 && w.bodies.hp[by] > 0) held.push([by, j]); // (the last one it took is seen to arrive)

@@ -138,12 +138,12 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 const SMOKE_FRAG = /* glsl */ `
-uniform float uSmoke; varying float vH, vEdge; varying vec3 vP, vRest;
+uniform float uSmoke, uPale; varying float vH, vEdge; varying vec3 vP, vRest;
 ${NOISE}
 void main() {
   float n = 0.65 * vnoise3(vP * 7.0) + 0.35 * vnoise3(vP * 17.0), thin = mix(0.12, 0.62, vH);
   float a = smoothstep(0.12, -0.06, toGo(vRest)) * smoothstep(thin, thin + 0.3, n) * mix(0.62, 0.19, sqrt(vH)) * smoothstep(0.0, 0.55, vEdge);
-  gl_FragColor = vec4(mix(vec3(0.0009, 0.0008, 0.0016), vec3(0.015, 0.013, 0.027), vH * vH * vH), 1.0);
+  gl_FragColor = vec4(mix(vec3(0.0009, 0.0008, 0.0016), vec3(0.015, 0.013, 0.027), vH * vH * vH) + uPale * vec3(0.42, 0.46, 0.6) * (0.35 + 0.65 * vH) * smoothstep(0.2, 0.85, n), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   gl_FragColor = vec4(gl_FragColor.rgb * a, a);
@@ -158,7 +158,8 @@ export class Pelt {
   private readonly eyes: THREE.Sprite[] = [];
   private readonly made: THREE.Material[] = [];
 
-  constructor(private readonly body: THREE.SkinnedMesh, spec: PeltSpec) {
+  /** `pale`: how silver the outside of its smoke is, 0 (all black) to 1. */
+  constructor(private readonly body: THREE.SkinnedMesh, spec: PeltSpec, pale = 0) {
     const { hair, puffs, high } = shapesOf(body.geometry, spec.mane), map = (body.material as THREE.MeshStandardMaterial).map;
     const u = this.u = { uT: { value: Math.random() * 50 }, uGo: { value: 0 }, uSmoke: { value: 0 }, uHigh: { value: high } };
     const round = new THREE.Sphere(new THREE.Vector3(0, high / 2, 0), high * 1.4);   // (holds every move and the smoke's tail)
@@ -170,7 +171,7 @@ export class Pelt {
     const loose = patch(new THREE.MeshStandardMaterial({ map, roughness: 0.95 }), u, 'pelt-hair', HAIR_VERT, HAIR_MOVE, HAIR_FRAG, HAIR_MAP);
     moodLit(loose); this.hair = over(hair, loose); this.hair.receiveShadow = true;
     this.core = over(body.geometry, patch(new THREE.MeshBasicMaterial({ color: 0x010103 }), u, 'pelt-core', '', 'vec3 transformed = position - normal * uHigh * 0.012;', '', 'if (toGo(vRest) > 0.0) discard;'));
-    this.puffs = over(puffs, new THREE.ShaderMaterial({ uniforms: { ...u, ...NOISE_U }, vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
+    this.puffs = over(puffs, new THREE.ShaderMaterial({ uniforms: { ...u, ...NOISE_U, uPale: { value: pale } }, vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
     this.puffs.renderOrder = 2;
     const skull = body.skeleton.bones.find((b) => b.name === spec.skull), light = new THREE.SpriteMaterial({ map: eyeDot(), color: 0xfff3cf, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     this.made.push(light);

@@ -63,6 +63,15 @@ describe("the old wood's ground", () => {
   });
 });
 
+describe("a land's painted ground", () => {
+  it('has a tile for every layer its shader asks for, and the loose stones their height', () => {
+    for (const [land, tiles] of [['chalk', 4], ['pass', 5]] as const) {
+      const png = readFileSync(at(`game/content/generated/textures/land-${land}.png`));
+      expect([land, png.readUInt32BE(16), png.readUInt32BE(20), png[25]]).toEqual([land, 512, tiles * 576, 6]);   // (6: with alpha)
+    }
+  });
+});
+
 describe("a land's rock", () => {
   /** A shader's text as three gives it to a material, its includes still in it. */
   const assembled = (m: THREE.MeshStandardMaterial) => {

@@ -4,7 +4,7 @@
  * far-off sound told in words has nobody to stand over, so it is a line at the top; a place's name stands there large, with no box. Their look follows the painted HUD
  * (hud-style.ts). They take no input.
  */
-import { MAX_SEATS, captionNow, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, wellDry, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, captionNow, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, wardedLine, wellDry, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
 import { placeSpeech, type Rect, type Side } from './speech-place';
 
 const CSS = `
@@ -92,7 +92,7 @@ export class Captions {
     seats.length = 0;
     if (seat >= 0) seats.push(seat); else for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) seats.push(i);
     // (villagers keep their own lines: sim villagers.ts)
-    const folk = folkLine(w, seats), line = folk ? undefined : captionNow(w, seats), by = line?.by, fresh = this.say.show(folk ?? (line && words(w, line)));
+    const folk = folkLine(w, seats) ?? wardedLine(w, seats), line = folk ? undefined : captionNow(w, seats), by = line?.by, fresh = this.say.show(folk ?? (line && words(w, line)));
     if (!by && !folk) return; // an ending line keeps its place as it fades
     const body = folk ? folk.body : speakerBody(w, by!), spot = body >= 0 ? v.at(body) : folk ? folk.at : speakerAt(w, by!, Math.max(0, speakingFor(w, by!)));
     if (!spot) return;

@@ -97,11 +97,14 @@ def on_segs(lst, ax, ay, bx, by):
 
 
 def _dist(PX, PY, lst):
-    d = np.full(PX.shape, float(MAX_D))
+    d = np.full(PX.shape, float(MAX_D)); X, Y = PX[0], PY[:, 0]
     for ax, ay, bx, by in lst:
+        # (only the cells near enough to count: over a whole river, all of them for every bit of shore took minutes)
+        i0, i1 = np.searchsorted(X, (min(ax, bx) - MAX_D - CELL, max(ax, bx) + MAX_D + CELL)); j0, j1 = np.searchsorted(Y, (min(ay, by) - MAX_D - CELL, max(ay, by) + MAX_D + CELL))
+        near = np.s_[j0:j1, i0:i1]; qx, qy = PX[near], PY[near]
         dx, dy = bx - ax, by - ay; L = dx * dx + dy * dy
-        t = np.clip(((PX - ax) * dx + (PY - ay) * dy) / L, 0, 1) if L else np.zeros(PX.shape)
-        d = np.minimum(d, np.hypot(PX - ax - t * dx, PY - ay - t * dy))
+        t = np.clip(((qx - ax) * dx + (qy - ay) * dy) / L, 0, 1) if L else np.zeros(qx.shape)
+        d[near] = np.minimum(d[near], np.hypot(qx - ax - t * dx, qy - ay - t * dy))
     return d
 
 
@@ -122,9 +125,8 @@ def shore_field(rings, size, opens_at, lips_at):
     PX, PY = np.meshgrid(x0 + np.arange(W) * CELL, y0 + np.arange(H) * CELL)
     inside = np.zeros(PX.shape, dtype=bool)
     for ax, ay, bx, by in alls:
-        c = (ay > PY) != (by > PY)
-        with np.errstate(divide='ignore', invalid='ignore'):
-            inside ^= c & (PX < (bx - ax) * (PY - ay) / (by - ay) + ax)
+        rows = np.flatnonzero((ay > PY[:, 0]) != (by > PY[:, 0]))
+        if len(rows): inside[rows] ^= PX[rows] < (bx - ax) * (PY[rows] - ay) / (by - ay) + ax
     d = _dist(PX, PY, segs)
     cut = np.zeros(PX.shape)
     if lips:

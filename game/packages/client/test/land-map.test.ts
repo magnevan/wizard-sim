@@ -34,7 +34,7 @@ describe('the map of a road through generated land', () => {
   });
   it('knows a bridge by its planks or its stone, and no other floor', () => {
     const { def } = createWorld(1, 1, { room: 'trip3' }), floor = (mat: string, x: number) => ({ mat, polys: [[[[x, 10], [x + 4, 10], [x + 4, 14], [x, 14]]]] });
-    const at = crossingsOf(def, { size: [100, 100], instances: [], floors: [floor('deck', 10), floor('cobble', 60), floor('meadow', 30)] });
+    const at = crossingsOf(def, { size: [100, 100], instances: [], floors: [floor('deck', 10), floor('paving', 60), floor('meadow', 30)] });
     expect(at.slice(0, 2)).toEqual([[-38, -38], [12, -38]]);
     expect(at.length).toBe(4); // (and the road's two ends)
   });

@@ -1,7 +1,7 @@
 /** The view on the way down the screen (view3d/walk-look.ts): ahead walking down, back walking up, and never in the way of an aim or another look. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, KIND, MAX_SEATS, createWorld, type RoomDef } from '@wizard-sim/sim';
-import { DOWN_LEAD, NORTH_ROOM, WalkLook, foeBelow } from '../src/view3d/walk-look';
+import { ARCH, BTN, KIND, MAX_SEATS, NO_INPUT, THING, createWorld, oxNow, step, thingOf, type RoomDef } from '@wizard-sim/sim';
+import { DOWN_LEAD, NORTH_ROOM, OX_LEAD, WalkLook, foeBelow, oxBelow } from '../src/view3d/walk-look';
 
 const ROOM = {} as RoomDef, FPS = 60, SPEED = 5.5;
 
@@ -10,9 +10,9 @@ function walker(fps = FPS) {
   const look = new WalkLook();
   let x = 100, y = 50;
   look.frame(ROOM, x, y, 0, 1 / fps, 30);
-  const go = (dx: number, dy: number, s: number, o: { half?: number; still?: boolean; taken?: boolean; foe?: boolean; viewH?: number } = {}): number[] => Array.from({ length: Math.round(s * fps) }, () => {
+  const go = (dx: number, dy: number, s: number, o: { half?: number; still?: boolean; taken?: boolean; foe?: boolean; ox?: boolean; viewH?: number } = {}): number[] => Array.from({ length: Math.round(s * fps) }, () => {
     x += dx * SPEED / fps; y += dy * SPEED / fps;
-    return look.frame(ROOM, x, y, o.half ?? 0, 1 / fps, o.viewH ?? 30, o.still, o.taken, o.foe);
+    return look.frame(ROOM, x, y, o.half ?? 0, 1 / fps, o.viewH ?? 30, o.still, o.taken, o.foe, o.ox);
   });
   return { look, go, put: (nx: number, ny: number) => { x = nx; y = ny; } };
 }
@@ -130,5 +130,15 @@ describe('the view on the way down', () => {
     expect(w.go(0, 0, 0.1)[0]).toBe(0);
     w.go(0, 1, 3);
     expect(w.look.frame({} as RoomDef, 0, 0, 0, 1 / FPS, 30)).toBe(0);
+  });
+
+  it('goes back a little to an ox who follows, also as they walk away from him, and not for the one who has no bell', () => {
+    expect(last(walker().go(0, -1, 6, { ox: true }))).toBeCloseTo(OX_LEAD, 1);
+    const w = createWorld(1, 2, { room: 'furrow' }), [x, y] = oxNow(w)!.chest, bell = thingOf(w, THING.bell)!;
+    const sees = (seat: number, up: number): boolean => oxBelow(w, x, y - up, 30, (s) => s === seat);
+    expect(sees(0, 9)).toBe(false);
+    w.bodies.x[0] = bell.x; w.bodies.y[0] = bell.y;
+    step(w, Array.from({ length: MAX_SEATS }, (_, s) => (s ? NO_INPUT : { ...NO_INPUT, buttons: BTN.use })));
+    expect([sees(0, 9), sees(1, 9), sees(0, -9), sees(0, 25)]).toEqual([true, false, false, false]);
   });
 });

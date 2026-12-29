@@ -17,8 +17,10 @@ import { LESSON_PHASE, TS, benchAt } from './teaching';
 import { MAX_SEATS, type Day, type World } from './world';
 import { yardNear } from './yard-gate';
 
-/** The hours by name. The night is a camp's alone (night-camp.ts). Between the storm and the sunset the morning's gold comes back. */
-export const HOUR = { night: -1, dark: 0, sunrise: 1, gold: 2, storm: 3, clear: 4, sunset: 5, dusk: 6 } as const;
+/** The hours by name. `night` is a camp's alone (night-camp.ts); `late` is the night somebody walks about in, where a land's story has one (land-tales.ts Tale.hours). Between the storm and the sunset the morning's gold comes back. */
+export const HOUR = { night: -1, dark: 0, sunrise: 1, gold: 2, storm: 3, clear: 4, sunset: 5, dusk: 6, late: 7 } as const;
+/** Is it so dark that what goes about at night is out? (Not on a land where it is always day.) */
+export const isDark = (w: World): boolean => (w.day?.pos[0] ?? 0) >= HOUR.dusk + 0.6;
 export const DAY = {
   /** s from each hour to the next: to sunrise, the gold, the storm, the clearing, the sunset. */
   takes: [75, 50, 25, 50, 70],

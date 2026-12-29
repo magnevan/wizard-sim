@@ -66,7 +66,7 @@ export function dressLand(own, objects, seed, room) {
     if (o.kind === 'scatter') return [{ ...o, name: 'the open hill', ...own.wood }];
     if (o.kind === 'loose' && o.id?.startsWith('hem-')) return [/bush/.test(o.piece) ? { ...o, piece: own.hem[Math.floor(rnd() * own.hem.length)] } : o];   // (drawn only, so it needs no even ground)
     if (own.others && o.look === own.builders && o.building !== 'village-roundhouse' && rnd() < 0.34) return [{ ...o, look: own.others }];
-    if (own.swap?.[o.piece]) return fit(o, own.swap[o.piece]);
+    if (own.swap?.[o.piece] && o.swap !== false) return fit(o, own.swap[o.piece]);
     if (ROOM[o.piece]) return fit(o, o.piece).flatMap(drift);
     if (!/^setpiece\.tree-(pine|oak|birch)$/.test(o.piece ?? '')) return [o];
     const piece = own.tree(rnd());

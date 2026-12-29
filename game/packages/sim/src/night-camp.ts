@@ -12,11 +12,13 @@ import { CAMPING, T } from './config';
 import { HOUR } from './day';
 import { SINK, TIRED } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
+import { taleOf } from './folk';
 import { len } from './geom';
 import { OWNS, partyHas, pickWear, relight, tellOwns, turnRod, wearNo } from './worn';
 import { AIM_UNIT, BTN, CAMP_PRESS, NO_INPUT, type PlayerInput } from './input';
 import { canStand, clearWay, wayFrom } from './nav';
 import { packGive, packHas, packTake } from './pack';
+import { POCKET_WORD, usePocket } from './pocket';
 import { getUp } from './rally';
 import { nextFloat } from './rng';
 import { markerOf } from './room';
@@ -25,7 +27,7 @@ import { spawnEnemy } from './spawn';
 import { letAllGo } from './structures';
 import { restTired, TIRED_STATE, tiredState } from './tired';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { stopFights } from './trip'; // (each imports the other: what one takes from the other at load time has to be a function declaration)
+import { stonesFight, stopFights } from './trip'; // (each imports the other: what one takes from the other at load time has to be a function declaration)
 import { settleWardLife } from './walls';
 import { alive, concMax, DEVICE, KIND, MAX_BODIES, MAX_SEATS, runeMax, sinkOf, type Night, type World } from './world';
 
@@ -104,7 +106,7 @@ export const HOLD = { none: 0, camp: 1, bell: 2, snare: 3 } as const;
 export const SIT = { up: 0, goes: 1, sits: 2 } as const;
 /**
  * What a CAMP_PRESS says, in press1. `key`: the camp key, which does what comes next. Then the choices on the camp's panel; an attunement is `attune` and its element. In the places of the two that can't be attuned to, what takes the aim's place as well:
- * `wear`: an item by its number (aimX) is put on or off, or the rod is turned to an element (aimY); `owns`: what the player owns (aimWord, worn.ts ownsWord), as they come in.
+ * `wear`: an item by its number (aimX) is put on or off, or the rod is turned to an element (aimY), or something carried to use once is used (POCKET_WORD and its number, anywhere); `owns`: what the player owns (aimWord, worn.ts ownsWord), as they come in.
  */
 export const CAMP_SAY = { key: 0, bell: 1, snare: 2, cook: 3, watch: 4, sleep: 5, attune: 6, wear: 6 + EL.shield, owns: 6 + EL.sigil } as const;
 /** w.night.state slots: the phase; ticks in it; nights lost; those still to come; ticks left for everybody to say yes to a camp, and the seat that asks, plus one; why the camp can't be where it is held, or somebody was told no (CAMP_NO), their seat, plus one, and ticks left to show it. */
@@ -156,6 +158,7 @@ export const fireOut = (w: World): boolean => nightPhase(w) === NIGHT_PHASE.morn
 export function nightTrouble(w: World): boolean {
   const f = nightFire(w), b = w.bodies, t = w.trip!;
   if (!f) return false;
+  if (stonesFight(w, f.x, f.y)) return true;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && !standsBy(b.arch[i]) && len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.trouble && stopFights(w, t.stop[i])) return true;
   return false;
 }
@@ -304,6 +307,7 @@ const VILLAGES = ['village', 'besieged', 'taken', 'town', 'calm', 'calm2'];
 function campNo(w: World, x: number, y: number): number {
   const b = w.bodies, t = w.trip!;
   if (nightPhase(w) !== NIGHT_PHASE.cold) return nightPhase(w) === NIGHT_PHASE.morning ? CAMP_NO.slept : CAMP_NO.camp;
+  if (stonesFight(w, x, y)) return CAMP_NO.fight;
   let near: number = CAMP_NO.yes;
   for (let k = MAX_SEATS; k < MAX_BODIES; k++) if (b.kind[k] === KIND.enemy && alive(w, k) && !standsBy(b.arch[k]) && len(b.x[k] - x, b.y[k] - y) < NIGHT.alone) { if (stopFights(w, t.stop[k])) return CAMP_NO.fight; near = CAMP_NO.near; }
   if (near) return near;
@@ -412,9 +416,11 @@ export function pressNight(w: World, inputs: readonly PlayerInput[]): void {
     if (n.mute[i] && !(inp.buttons & (BTN.force | BTN.clear | BTN.use))) n.mute[i] = 0;
     if (held && (b.downed[i] || sinkOf(w)!.idle[i] > T(NIGHT.drops) || (held !== HOLD.camp && !evening(w, i)))) n.hold[i] = HOLD.none;
     if (!n.hold[i]) n.drag[i] = 0;
-    if (n.hold[i]) { n.aim[i * 2] = inp.aimX * AIM_UNIT; n.aim[i * 2 + 1] = inp.aimY * AIM_UNIT; n.mute[i] = 1; }
+    const word = inp.press0 === CAMP_PRESS && (inp.press1 === CAMP_SAY.wear || inp.press1 === CAMP_SAY.owns); // (its aim is no aim)
+    if (n.hold[i] && !word) { n.aim[i * 2] = inp.aimX * AIM_UNIT; n.aim[i * 2 + 1] = inp.aimY * AIM_UNIT; n.mute[i] = 1; }
     if (inp.press0 === CAMP_PRESS) {
       if (inp.press1 === CAMP_SAY.owns) tellOwns(w, i, (inp.aimX & 0xffff) | (inp.aimY << 16));
+      else if (inp.press1 === CAMP_SAY.wear && inp.aimX > POCKET_WORD) { if (!n.sit[i]) usePocket(w, i, inp.aimX - POCKET_WORD); }
       else if (inp.press1 === CAMP_SAY.key) campKey(w, i);
       else if (!evening(w, i)) continue;
       else if (inp.press1 <= CAMP_SAY.snare) { const what = inp.press1 + 1; n.hold[i] = n.hold[i] === what || !packHas(w, what === HOLD.bell ? 'bell' : 'snare') ? HOLD.none : what; rise(w, i); }
@@ -675,6 +681,8 @@ export const ownDay = (w: World): boolean => !!w.night?.since[DS.own];
 export const nightHasHour = (w: World): boolean => { const p = nightPhase(w); return (p >= NIGHT_PHASE.lit && p <= NIGHT_PHASE.turns) || (ownDay(w) && w.day!.pos[0] < HOUR.clear); };
 /** The share of the road since the last morning, from the share of all of it: each day has its own hours. */
 export const daysShare = (w: World, far: number): number => { const s = w.night?.since[DS.far] ?? 0; return s < 1 ? Math.max(0, far - s) / (1 - s) : 1; };
+/** Can the party walk about in the night here, and so leave a camp to stay up? Where a story has something for them to do in it. */
+export const staysUp = (w: World): boolean => !!taleOf(w)?.hours?.some(([, h]) => h >= HOUR.late);
 /** The hour of day that the party came into this land with, until they have slept: the light is never earlier than that. */
 export const cameAt = (w: World): number => w.night?.since[DS.came] ?? 0;
 /** The hour moves on toward `to`, at so many s an hour. From the morning's gold it goes straight to the clear afternoon, which looks the same: the storm between them is the opening's. */
@@ -702,7 +710,8 @@ export function tickNight(w: World): boolean {
     if (b.downed[i]) n.fed[i] = n.fed[i] >= FED.falls ? FED.falls : 0; else if (n.fed[i] === FED.falls) n.fed[i] = FED.once;
     if (f && asked(w, i)) { anybody = true; if (len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.leaves) near = true; }
   }
-  if (f && anybody && !near && (p === NIGHT_PHASE.lit || p === NIGHT_PHASE.morning)) { packUp(w); return false; }
+  // (whoever leaves a camp unslept in where there is a night to walk in has stayed up: it is that night now)
+  if (f && anybody && !near && (p === NIGHT_PHASE.lit || p === NIGHT_PHASE.morning)) { if (p === NIGHT_PHASE.lit && staysUp(w)) n.since[DS.came] = HOUR.late; packUp(w); return false; }
   // (nobody stands in the flames)
   if (f && !fireOut(w)) for (let i = 0; i < MAX_BODIES; i++) {
     const dx = b.x[i] - f.x, dy = b.y[i] - f.y, d = len(dx, dy);

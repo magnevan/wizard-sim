@@ -220,7 +220,7 @@ export class KitScene {
     // (unbatched, its first frames would compile and draw every piece on its own)
     told.enter('build', 'paths and the ground\'s map');
     if (this.lies === reliefAt) this.lies = holdRelief();   // (still held where the load before this one failed)
-    setPloughed(land ? furrowLines((land.room as RoomDef).markers ?? []) : []);
+    setPloughed(land ? furrowLines(land.room as RoomDef) : []);
     const kit = await runSliced(buildKitSteps(data, on?.floorsUp, land ? () => currentOf(land.room as RoomDef) : undefined), says(told));
     await runSliced(layOnReliefSteps(kit, data.instances), says(told));
     told.detail('what blocks the view and what is walked on');

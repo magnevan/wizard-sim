@@ -39,7 +39,7 @@ export type FurrowLandMoment = 'start' | 'knee' | 'tall' | 'camp' | 'shifts' | '
 /** Two wizards set down there, on whatever land it is (sim furrow-land.ts), then `ticks` on. */
 export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMoment, ticks: number): () => void {
   const b = world.bodies, at = (id: string): { x: number; y: number } => markerOf(world.def, id)!, bell = () => thingOf(world, THING.bell)!;
-  const put = (x: number, y: number): void => { for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s]) { b.x[s] = x + s * 2; b.y[s] = y + s * 0.8; b.vx[s] = b.vy[s] = 0; } };
+  const put = (x: number, y: number): void => { for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s]) { b.x[s] = x + s * 2; b.y[s] = y + s * 0.8; b.vx[s] = b.vy[s] = 0; b.wet[s] = b.soak[s] = b.chill[s] = 0; } }; // (dry, though it be a stream they were put in on the way)
   const go = (n: number, x: number, y: number, still = true): void => {
     for (let k = 0; k < n; k++) {
       if (still || !k) put(x, y);

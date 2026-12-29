@@ -19,6 +19,7 @@ import { PaintedHud } from '../painted-hud';
 import { DevicePanel } from '../device-panel';
 import { PromptPanel } from '../prompt-panel';
 import { CampPanel } from '../camp-panel';
+import { GiftCard } from '../gift-card';
 import { PackPanel } from '../pack-panel';
 import { REST_ROOM, RestBar } from '../rest-bar';
 import { WaitRing } from '../wait-ring';
@@ -57,6 +58,8 @@ export class Hud3D {
   readonly wait: WaitRing;
   /** What there is to do at a camp in the evening (DOM). */
   readonly camp: CampPanel;
+  /** What the people of a story give you (DOM). */
+  private readonly gift: GiftCard;
   /** The waves' banner, the power-ups and the run's last card (DOM). */
   private readonly waves: WavePanel;
   /** What somebody near is saying, by their head (DOM). */
@@ -104,6 +107,7 @@ export class Hud3D {
     this.rest = new RestBar(canvas.parentElement!);
     this.wait = new WaitRing(canvas.parentElement!);
     this.camp = new CampPanel(canvas.parentElement!);
+    this.gift = new GiftCard(canvas.parentElement!);
     this.waves = new WavePanel(canvas.parentElement!);
     this.spoken = new Captions(canvas.parentElement!);
     this.goal = new GoalArrow(canvas.parentElement!);
@@ -125,7 +129,7 @@ export class Hud3D {
     this.art.c.width = this.hudW; this.art.c.height = this.hudH;
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
     this.paintBox = this.paint.resize(screenW, screenH); this.asks.resize(this.paintBox); this.device.resize(screenW, screenH, this.paintBox);
-    this.wait.resize(screenH); this.rest.place(this.paintBox); this.spoken.resize(); this.waves.resize(screenH); this.pack.resize(screenW, screenH); this.camp.resize(screenW, screenH);
+    this.wait.resize(screenH); this.rest.place(this.paintBox); this.spoken.resize(); this.waves.resize(screenH); this.pack.resize(screenW, screenH); this.camp.resize(screenW, screenH); this.gift.resize(screenW, screenH);
   }
 
   /** What the bottom of the view is taken by, for whatever keeps clear of it (CSS px): the driven defence's bar, or the painted HUD (its place, shown or not). */
@@ -142,6 +146,7 @@ export class Hud3D {
       this.core.onEvent(e.kind, e.who, e.look, e.text, t);
       this.marks.onEvent(e.kind, e.who, e.x, e.y, e.amount, e.text, e.tick, t);
       if (e.kind === 'dry' && e.look === EL.shield && e.amount && e.who === this.core.seat) this.paint.shieldShort(w, e.who, e.amount);
+      if (e.kind === 'blink' && e.who === this.core.seat) this.paint.worn.blinked(t);
       if (e.refused && e.who === this.core.seat) this.core.refuse(t, queueIds(w, e.who).join(), selfWorks(w, e.who));
       if (e.kind === 'cast' && e.who === this.core.seat) for (let k = 0; k < s.castLen[e.who]; k++) this.core.spent(s.castQueue[e.who * 5 + k], t);
     }
@@ -178,6 +183,7 @@ export class Hud3D {
     this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner); this.asks.update(this.watched >= 0 ? { head: `Watching player ${this.watched + 1}`, keys: [] } : this.core.prompt, t); this.pack.update(w, this.seat, t); this.camp.update(w, this.seat, this.pack.open !== '');
     this.rest.update(w, this.seat, this.paint.rect.shown);
     this.wait.update(w, this.seat, t, alpha, this.paint.rect.shown);
+    this.gift.update(w, this.seat, ct, (i, h) => { const [x, y] = at(i), g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, false); });
     this.letter.update(w, this.isLocal);
     const m = Math.round(this.sh * SPEECH_M);
     this.spoken.update(w, this.seat, {

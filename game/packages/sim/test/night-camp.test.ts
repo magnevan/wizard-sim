@@ -1,9 +1,12 @@
 /** Making camp in the wilds (night-camp.ts): a place picked for it, agreed to, prepared, and slept in. */
 import { describe, expect, it } from 'vitest';
+import { applyCheat, cook, jewelOf, WEAR, WEARS, wears } from '../src';
+import { dimmed, dimming } from '../src/worn';
 import { AIM_UNIT, ARCH, BTN, CAMPING, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, DEVICE, EL, fireOut, hashWorld, HOLD, HOUR, isDark, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, staysUp, stopFights, T, TIRED, trapAt, TRAPS, WARD, type PlayerInput, type Room, type World } from '../src';
 import { aurasOn, putAura } from '../src/auras';
 import { wayTo } from '../src/nav';
 import { BIND, bindingSlots } from '../src/structures';
+import { nightLost } from '../src/night-camp';
 import { TRIP } from '../src/trip';
 import { dealt } from '../src/trip-stops';
 import { kept } from './kept-land';
@@ -320,6 +323,51 @@ describe('the night', () => {
     expect(most()).toEqual([fire, cold + 1]);
   });
 
+  it("lights a crown's jewels again, and an attuned rune comes on top", () => {
+    const w = camp(1), k = WEARS.findIndex((x) => x.id === 'crown') * 4 + 1, most = runeMax(w, 0, EL.fire);
+    applyCheat(w, { do: 'wear', who: 0, arg: k });
+    for (let k = 0; k < WEAR.jewelUses; k++) { dimming(w, 0, EL.fire, true); dimming(w, 0, EL.cold, true); dimmed(w, 0); }
+    expect([runeMax(w, 0, EL.fire), jewelOf(w, 0, EL.lightning)]).toEqual([most, 'lit']);
+    does(w, 0, CAMP_SAY.attune + EL.fire);
+    expect(jewelOf(w, 0, EL.fire)).toBe('dark');
+    sleep(w, 1);
+    expect([jewelOf(w, 0, EL.fire), jewelOf(w, 0, EL.cold), runeMax(w, 0, EL.fire)]).toEqual(['lit', 'lit', most + 1 + NIGHT.attunes]);
+  });
+
+  it('changes what they wear, and turns the rod, only by the fire', () => {
+    const w = camp(1), k = WEARS.findIndex((x) => x.id === 'rod'), pick = (x: number, y = 0) => go(w, 1, { 0: { press0: CAMP_PRESS, press1: CAMP_SAY.wear, aimX: x, aimY: y } });
+    w.items!.own[k] = 1; pick(k); expect(wears(w, 0, 'rod')).toBe(0);
+    settle(w, 0); pick(k); expect([wears(w, 0, 'rod'), runeMax(w, 0, EL.water)]).toEqual([1, 2]);
+    pick(0, EL.earth); expect([runeMax(w, 0, EL.water), runeMax(w, 0, EL.earth)]).toEqual([1, 2]);
+    pick(0, EL.lightning); expect(runeMax(w, 0, EL.earth)).toBe(2);
+    pick(k); expect(wears(w, 0, 'rod')).toBe(0);
+  });
+  it('with the ladle, the cook has the evening for something else as well, and a perfect one keeps the meal through one fall', () => {
+    const ladle = WEARS.findIndex((x) => x.id === 'ladle');
+    for (const level of [1, 2]) {
+      const w = camp(2), food = packHas(w, 'provisions'), most = w.bodies.maxHp[0];
+      w.items!.own[ladle] = level;
+      does(w, 1, CAMP_SAY.cook); say(w, 1, CAMP_SAY.attune + EL.fire);
+      expect([cook(w), w.night!.act[1], packHas(w, 'provisions')]).toEqual([1, CAMP_ACT.attune, food - 1]);
+      say(w, 1, CAMP_SAY.cook); expect([cook(w), packHas(w, 'provisions')]).toEqual([-1, food]); say(w, 1, CAMP_SAY.cook);
+      sleep(w);
+      expect(w.bodies.maxHp[0]).toBeCloseTo(most * (1 + NIGHT.meal)); expect(w.night!.gift[N_EL + EL.fire - 1]).toBe(NIGHT.attunes);
+      const falls = (): number => { w.bodies.downed[0] = 1; go(w, 3); w.bodies.downed[0] = 0; w.bodies.hp[0] = 30; go(w, 3); return w.night!.fed[0]; };
+      expect([falls() > 0, falls() > 0]).toEqual([level === 2, false]);
+    }
+  });
+  it('gives supper back once, wherever it was put on, when the ladle goes or the cook of a lost night is exhausted', () => {
+    const ladle = WEARS.findIndex((x) => x.id === 'ladle');
+    const w = camp(2), food = packHas(w, 'provisions');
+    does(w, 1, CAMP_SAY.cook); w.items!.own[ladle] = 1; // (cooking as their evening when the ladle comes)
+    say(w, 1, CAMP_SAY.cook); expect([cook(w), packHas(w, 'provisions')]).toEqual([-1, food]);
+    say(w, 1, CAMP_SAY.cook); w.items!.own[ladle] = 0; // (in the pot when it goes)
+    say(w, 1, CAMP_SAY.cook); expect([cook(w), packHas(w, 'provisions')]).toEqual([-1, food]);
+    w.items!.own[ladle] = 1; say(w, 1, CAMP_SAY.cook); sleep(w);
+    expect(nightPhase(w)).toBe(NIGHT_PHASE.fight);
+    w.items!.pot[0] = 2; w.tired!.k[1] = 1; const had = packHas(w, 'provisions'); nightLost(w);
+    expect([cook(w), packHas(w, 'provisions') - had]).toEqual([-1, 1]);
+  });
   it('ends the last attunement for somebody who does something else with their evening', () => {
     const w = camp(1), had = runeMax(w, 0, EL.fire);
     w.night!.gift[EL.fire - 1] = 1;

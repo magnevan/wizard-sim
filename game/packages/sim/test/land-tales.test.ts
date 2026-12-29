@@ -1,9 +1,9 @@
 /** A land's story (land-tales.ts): who is met on the way, what they and the villages say before it ends and after, and who has left by then. On the second road, with the story's markers put on it. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, HAUL_PHASE, folkDoes, folkLine, KIND, markerOf, MAX_SEATS, NO_INPUT, step, stopLine, STOP_PHASE, stopPhase, STOPS, TALES, type Room, type World } from '../src';
-import { registerRoom, ROOMS } from '../src/world';
+import { ARCH, HAUL_PHASE, folkDoes, folkLine, KIND, markerOf, MAX_SEATS, NO_INPUT, step, stopLine, STOP_PHASE, stopPhase, STOPS, TALES, GOT, OWNS, PRIZE, WEAR, giftWaits, giveStory, moment, packHas, restore, snapshot, wearNo, wears, type Room, type World } from '../src';
+import { joinSeat, registerRoom, ROOMS } from '../src/world';
 import { VILLAGER } from '../src/carried';
-import { STOP_SLOTS } from '../src/trip-stops';
+import { dealt, STOP_SLOTS } from '../src/trip-stops';
 import { TROUBLES } from '../../../../tools/wilds/land-story.mjs';
 import { room } from './trip-walk';
 
@@ -120,5 +120,42 @@ describe('the story a land tells', () => {
     expect(people(w)).toEqual([]);
     hold(w, m, 60, () => beat(w, 'barrow')); hold(w, mid(w, 'besieged'), 1);
     expect(stopPhase(w, 'besieged')).not.toBe(STOP_PHASE.won);
+  });
+
+  describe('gives the party its item (story-gift.ts)', () => {
+    const page = wearNo('page'), store = (v: number): World => { const w = land(); w.items!.own[page] = v; return w; };
+    it('from the one it is about, who says so, as the world stands still for it', () => {
+      const w = land(), m = mid(w, 'barrow'); let stood = '';
+      hold(w, m, 2);
+      const said = hold(w, { x: m.x + 1, y: m.y - 4 }, 60, () => { if (stopPhase(w, 'barrow') !== STOP_PHASE.won) beat(w, 'barrow'); stood = moment(w)?.name ?? stood; });
+      expect(said.some((s) => /^Jory: I tore my page out/.test(s))).toBe(true);
+      expect([stood, wears(w, 0, 'page') > 0, w.items!.got[GOT.count], giftWaits(w)]).toEqual(['gift', true, 1, false]);
+      const had = snapshot(w); giveStory(w); expect(w.items!.got[GOT.count]).toBe(1); restore(w, had);
+    });
+    it('also to a party that goes on without being thanked, and to everybody who is there', () => {
+      const w = land(); w.trip!.stops[STOPS.findIndex((s) => s.id === 'barrow') * STOP_SLOTS] = STOP_PHASE.won;
+      joinSeat(w, 1); expect(giftWaits(w)).toBe(true); giveStory(w);
+      expect([wears(w, 0, 'page') > 0, wears(w, 1, 'page') > 0, wears(w, 2, 'page') > 0, moment(w)]).toEqual([true, true, false, undefined]);
+    });
+    it('perfect by the luck of the land, better for who has an ordinary one; who gets nothing better gets coins, once', () => {
+      const was = [WEAR.chance, WEAR.again], coins = (w: World) => packHas(w, 'coin');
+      const after = (had: number, chance: number, again: number): unknown[] => {
+        [WEAR.chance, WEAR.again] = [chance, again];
+        const w = store(had), n = coins(w); w.trip!.stops[STOPS.findIndex((s) => s.id === 'barrow') * STOP_SLOTS] = STOP_PHASE.won; giveStory(w);
+        return [w.items!.own[page], w.items!.prize[0], coins(w) - n];
+      };
+      try {
+        expect(after(OWNS.none, 0, 1)).toEqual([OWNS.plain, PRIZE.plain, 0]);
+        expect(after(OWNS.none, 1, 0)).toEqual([OWNS.perfect, PRIZE.perfect, 0]);
+        expect(after(OWNS.plain, 0, 1)).toEqual([OWNS.perfect, PRIZE.perfect, 0]);
+        expect(after(OWNS.plain, 1, 0)).toEqual([OWNS.plain, PRIZE.other, WEAR.coins]);
+        expect(after(OWNS.perfect, 1, 1)).toEqual([OWNS.perfect, PRIZE.other, WEAR.coins]);
+        expect(after(OWNS.perfect * OWNS.lent, 0, 1)).toEqual([OWNS.plain | (OWNS.perfect * OWNS.lent), PRIZE.plain, 0]);
+      } finally { [WEAR.chance, WEAR.again] = was; }
+    });
+    it('is perfect in about a tenth of all lands, and in a quarter for who has one', () => {
+      const all = Array.from({ length: 4000 }, (_, q) => dealt(`landb${q.toString(16)}`, 'perfect') / 2 ** 32), share = (c: number) => all.filter((v) => v < c).length / all.length;
+      expect(share(WEAR.chance)).toBeCloseTo(0.1, 1); expect(share(WEAR.again)).toBeCloseTo(0.25, 1);
+    });
   });
 });

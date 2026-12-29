@@ -8,9 +8,10 @@
 import { ARCH } from './archetypes';
 import { HOUR } from './day';
 import type { Saying } from './folk';
+import type { WearId } from './worn';
 
 /** What a crowd says instead of its own; what is left out stays as it was. */
-export interface Told { readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`tells`: they point the way as they say it)
+export interface Told { readonly hands?: Saying; readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`hands`: said before what they give else, whatever they gave before; `tells`: they point the way as they say it)
 /** Who of a stop is still there, by their numbers in its list, what the first of them says as you come near, and what the last ones say as they run. */
 export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; readonly runs: readonly string[] }
 /** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time. */
@@ -33,6 +34,8 @@ export interface Tale {
   readonly after: Readonly<Record<string, Told>>;
   /** The land's own hours, as TRIP.hours: [share of the ground covered, hour]. With HOUR.late there is a night to walk about in, which lasts until they sleep, and a camp they leave unslept in brings it on. */
   readonly hours?: readonly (readonly [number, number])[];
+  /** What somebody gives the party once it is over, as they say a line with `item` (worn.ts WEARS). */
+  readonly gives?: WearId;
 }
 
 const A = 0, O = 1;
@@ -41,6 +44,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
   taking: {
     opens: 'calm-cart',
     ends: 'barrow',
+    gives: 'page',
     others: {
       // (one man calls the dead here, and he isn't in the village: a knight leads them there)
       besieged: { who: { 4: ARCH.deadKnight, 5: ARCH.skeleton }, once: true },
@@ -68,6 +72,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
       },
     },
     after: {
+      barrow: { hands: { by: A, text: "I tore my page out. The one with my name on it. You have it. I'm not reading it.", secs: 4.4, item: true } },
       calm: {
         first: [[{ by: A, text: "Oren's back. He says the market was closed.", secs: 3.6 }, { by: O, text: 'He walked in with the goose under his arm and asked what was for supper.', secs: 4.2 }]],
         tells: [],
@@ -89,6 +94,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
   chief: {
     opens: 'calm-gate',
     ends: 'camp',
+    gives: 'cushion',
     others: { bridge: { who: { 8: ARCH.brute } }, village: { who: { 4: ARCH.beekeeper } }, potmakers: { who: { 0: ARCH.firepot } } },
     leads: {
       bridge: { n: 8, name: 'The Big One', health: 1.3, says: ["My bridge! You go under it!", 'Is that one mine as well?'] },
@@ -155,6 +161,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
       village: {
         first: [[{ by: A, text: "Sit down, sit down. Not there. That one's broken.", secs: 3.6 }, { by: O, text: "He's got his armchair back. It's in four pieces. He won't hear a word against it.", secs: 5 }]],
         tells: [],
+        hands: { by: A, text: "The cushion's still good. You have it. You've earned a sit down.", secs: 3.8, item: true },
         words: ["One breakfast. I made one breakfast, and somebody paid for it.", "I've got my trousers back. I'm not sure I want them.", "The bees have stayed. We're having honey."],
       },
     },

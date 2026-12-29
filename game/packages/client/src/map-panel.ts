@@ -64,7 +64,8 @@ const CSS = `
 .mp .nm.won { opacity: .7; }
 .mp.going { background-color: transparent; transition-duration: .15s; }
 .mp.going .pic { opacity: .4; transition-duration: .15s; }
-.mp.going .mark, .mp.going .nm, .mp.going .tip { opacity: .6; transition-duration: .15s; }
+.mp.going .mark, .mp.going .nm { opacity: .6; transition-duration: .15s; }
+.mp.going .tip { opacity: 0; transition-duration: .15s; }
 .mp.land.going .frame, .mp.going .frame { border-color: transparent; box-shadow: none; transition-duration: .15s; }
 `;
 const mk = (cls: string, tag = 'div'): HTMLElement => { const e = document.createElement(tag); e.className = cls; return e; };

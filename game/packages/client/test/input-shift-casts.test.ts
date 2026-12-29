@@ -43,6 +43,17 @@ describe('walking with the map over the game', () => {
     expect([b.st().walking, b.st().held]).toEqual([false, 0]);
     const c = withMap(); c.at('pointerdown', 1); c.at('pointermove', 3);
     expect([c.st().walking, c.st().held]).toEqual([true, 0]);
+    c.move(3, false); // the map was shut with both still down
+    expect([c.st().walking, c.st().held]).toEqual([true, 0]);
+    c.move(1, false); c.move(3, false); // and a new press on the game casts again
+    expect([c.st().walking, c.st().held]).toEqual([true, BTN.force]);
+  });
+
+  it('walks with the right button already down, from the map or from the game', () => {
+    const a = withMap(); a.at('pointerdown', 2); a.at('pointermove', 3);
+    expect([a.st().walking, a.st().held]).toEqual([true, 0]);
+    const b = withMap(); b.down(2, false); b.at('pointermove', 3);
+    expect([b.st().walking, b.st().held]).toEqual([true, BTN.force]);
   });
 });
 

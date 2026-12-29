@@ -8,6 +8,7 @@
  */
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { barnBeaten } from './barn';
+import { carterDoes, carterOut, carterSays, carterWalks } from './carter-state';
 import { T } from './config';
 import { turnToward } from './enemies';
 import { FOLK_DOES, faceTo, marker, nearest, pointTo, taleEnded, taleOf, taleStage, trouble, wayTo, type FolkLine, type Road, type Saying } from './folk';
@@ -80,8 +81,8 @@ interface Crowd {
   readonly cast?: readonly number[]; readonly names?: readonly string[];
   /** They keep to the very spot, also with the party there: who has no walk of their own. */
   readonly rooted?: boolean;
-  /** Only there until the land's story has ended (land-tales.ts), or only from then on; or by day until then, and after it at any hour if `also`. */
-  readonly when?: 'before' | 'after' | 'day';
+  /** Only there until the land's story has ended (land-tales.ts), or only from then on; or by day until then, and after it at any hour if `also`; or as carter.ts has it. */
+  readonly when?: 'before' | 'after' | 'day' | 'carter';
   readonly also?: boolean;
   /** The number of the one who is only here if the goblins got away with whoever lay on their sledge (carried.ts). */
   readonly brought?: number;
@@ -261,6 +262,18 @@ export const CROWDS: readonly Crowd[] = [
     gift: [{ by: O, text: "And this was for the oil. We won't need so much now.", secs: 3.4, does: D.gives, gives: [['coin', 20], ['provisions', 2]] }],
     words: ['Nobody shoots anything on market day. That is on the sign too.', "They're staying lit! It wasn't the oil!", 'You can put your hand on them. Warm as bread.', 'Signe does the ladder now. I hold it.'],
   },
+  {
+    id: 'calm-bo', caught: [], calm: true, stays: true, rooted: true, cast: [0], names: ['Bo'], when: 'carter',
+    first: [[{ by: A, text: "Quick, in here! Into the light! They don't come in where it's light.", secs: 4 }, { by: A, text: "I've one lamp, and it's a long wood. Will you walk with me? As far as the crossroads.", secs: 4.8 }, { by: A, text: "There's deer that run at it. Stand in their way, or put a wall there. And if it goes out, it wants fire.", secs: 5.4 }]],
+    tells: [], gift: [],
+    words: ["I only stopped to look at a wheel. Then it was dark.", "Turnips. It's a cart of turnips. I know.", "We go when it's properly dark. No. That's not what I meant."],
+  },
+  {
+    id: 'calm-bo-there', caught: [], calm: true, stays: true, rooted: true, cast: [0], names: ['Bo'], when: 'carter',
+    first: [[{ by: A, text: "I can see the road from here. I can find it by myself. Don't tell anybody I held your sleeve.", secs: 5 }]],
+    tells: [], gift: [{ by: A, text: 'Take these. No, not the turnips. Well. Some turnips.', secs: 3.8, does: D.gives, gives: [['provisions', 2], ['coin', 8]] }],
+    words: ["I'll sit under my lamp until it's light.", "You didn't hold my sleeve either, if anybody asks."],
+  },
 ];
 /** What the goblins say who stand by somebody else's gate: his words are his. */
 const GOBLIN_SAYS = ['He does the talking. We do the standing.', 'We\'re not here to do anything. We\'re here in case.', 'I like your hat. Do you wear it at night?'] as const;
@@ -368,7 +381,7 @@ function script(w: World, g: number): readonly Saying[] {
 }
 const sayer = (w: World, g: number, by: number): number => w.folk!.crowd[at(g, by === O && w.folk!.crowd[at(g, S.two)] ? S.two : S.one)] - 1;
 const NAMES = [['Kell', 'Arne', 'Tarn', 'Pim'], ['Gudrun', 'Ilse', 'Mette', 'Sanne'], ['Old Runa', 'Old Berit', 'Old Tilda', 'Old Aud'], ['Gorm', 'Halvard', 'Osk', 'Rolf'], ['Hagen', 'Stig', 'Torvald', 'Ulf'],
-  ['Brenna', 'Sigrid', 'Hild', 'Marta'], ['Wendel', 'Otto', 'Bertil', 'Anselm'], ['Rosa', 'Dagny', 'Bettan', 'Lisbet'], ['Tove', 'Wren', 'Eira', 'Linnet'], ['Elder Aldo', 'Elder Ivar', 'Elder Ove', 'Elder Sten'], ['Nils', 'Tuva', 'Bo', 'Saga']] as const;
+  ['Brenna', 'Sigrid', 'Hild', 'Marta'], ['Wendel', 'Otto', 'Bertil', 'Anselm'], ['Rosa', 'Dagny', 'Bettan', 'Lisbet'], ['Tove', 'Wren', 'Eira', 'Linnet'], ['Elder Aldo', 'Elder Ivar', 'Elder Ove', 'Elder Sten'], ['Nils', 'Tuva', 'Ebbe', 'Saga']] as const;
 /** What a person is called: by who they are drawn as (client TRIP_FOLK), and the land. */
 const nameOf = (w: World, g: number, n: number): string => { const own = LIST[g].c.names?.[n]; if (own) return own; const all = NAMES[lookOf(w, g, n)]; return all[dealt(w.def.id, `${LIST[g].c.id}-names`) % all.length]; };
 /** What person n has to say in passing. */
@@ -385,6 +398,8 @@ export function crowdLine(w: World, seats: readonly number[], within: number): F
     const { c, k } = LIST[g];
     if (f[at(g, S.phase)] === P.caught && c.hush) each(w, g, (n, i) => { if (f[of(g, n, Q.says)]) hear(i, () => ({ key: `${c.id}/hush/${n}`, who: nameOf(w, g, n), text: c.hush![n], body: i, at: [w.bodies.x[i], w.bodies.y[i]] })); });
     if (f[at(g, S.phase)] < P.talks) continue;
+    const calls = c.id === 'calm-bo' ? carterSays(w) : undefined;
+    if (calls) each(w, g, (n, i) => hear(i, () => ({ key: `${c.id}/${calls}`, who: nameOf(w, g, n), text: calls, body: i, at: [w.bodies.x[i], w.bodies.y[i]] })));
     const s = f[at(g, S.line)] ? script(w, g)[f[at(g, S.said)]] : undefined;
     if (s) {
       const n = sayer(w, g, s.by), i = bodyOf(w, g, n), told = STOPS[f[at(g, S.told)] - 1];
@@ -484,7 +499,7 @@ function steps(w: World, g: number, n: number, i: number): void {
 }
 
 /** Is crowd c about at this point of the story, and at this hour? */
-const isOut = (w: World, c: Crowd): boolean => !c.when || (taleEnded(w) ? c.when === 'after' || !!c.also : c.when === 'before' || (c.when === 'day' && !isDark(w)));
+const isOut = (w: World, c: Crowd): boolean => c.when === 'carter' ? carterOut(w, c.id) : !c.when || (taleEnded(w) ? c.when === 'after' || !!c.also : c.when === 'before' || (c.when === 'day' && !isDark(w)));
 const danger = (w: World, i: number, road: Road): boolean => {
   const b = w.bodies;
   for (let e = MAX_SEATS; e < MAX_BODIES; e++) if (b.kind[e] === KIND.enemy && alive(w, e) && !standsBy(b.arch[e]) && b.arch[e] !== ARCH.lamp && !road.lurks(w, e) && len(b.x[e] - b.x[i], b.y[e] - b.y[i]) < B.close) return true;
@@ -611,7 +626,7 @@ export function tickCrowds(w: World, road: Road): void {
       continue;
     }
     // (captives on their way home are seen to wherever they have got to)
-    if (nearest(w, mid.x, mid.y)[1] > B.awake && !(c.leaves && ph === P.lives)) continue;
+    if ((c.id === 'calm-bo' && carterWalks(w) ? 0 : nearest(w, mid.x, mid.y)[1]) > B.awake && !(c.leaves && ph === P.lives)) continue;
     let some = 0;
     each(w, g, () => { some++; });
     workAdd('bystanders', MAX_BODIES * some);
@@ -632,7 +647,7 @@ export function tickCrowds(w: World, road: Road): void {
     }
     // danger again: down, wherever they are, until it is quiet
     let bad = false;
-    each(w, g, (_, i) => { bad ||= danger(w, i, road); });
+    if (!(c.id === 'calm-bo' && carterWalks(w))) each(w, g, (_, i) => { bad ||= danger(w, i, road); });
     if (bad) {
       const s = f[at(g, S.line)] && f[at(g, S.lineT)] >= T(B.hands) ? script(w, g)[f[at(g, S.said)]] : undefined;
       if (s?.gives || s?.takes || s?.item) f[at(g, S.said)]++; // (what was handed over isn't given again)
@@ -644,6 +659,7 @@ export function tickCrowds(w: World, road: Road): void {
     let rising = false;
     each(w, g, (n) => { const now = f[of(g, n, Q.does)]; if (now !== D.rises && now !== D.frees) return; if (f[of(g, n, Q.t)] < T(now === D.frees ? B.untied : B.up)) rising = true; else does(w, g, n, D.stands); });
     // the animals walk through the street: everybody only looks
+    if (c.id === 'calm-bo' && carterWalks(w)) { const now = carterDoes(w); each(w, g, (n) => { f[of(g, n, Q.says)] = 0; does(w, g, n, now === 'goes' ? D.goes : now === 'cowers' ? D.cowers : D.looks); }); continue; }
     if (c.calm && walkHush(w)) { const s = walking(w) ? deerNow(w, 0) : undefined; each(w, g, (n, i) => { f[of(g, n, Q.says)] = 0; does(w, g, n, D.stands); if (s) faceTo(w, i, s.x, s.y); }); }
     else if (ph === P.rises) {
       if (rising) continue;
@@ -657,7 +673,7 @@ export function tickCrowds(w: World, road: Road): void {
       lives(w, g, n, i);
     });
     each(w, g, (n, i) => steps(w, g, n, i));
-    // those who were indoors, or hadn't been caught, are about too once nobody looks
-    if (!c.leaves && w.clock[0] % T(1) === 0) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && nearest(w, m.x, m.y)[1] > B.unseen) appears(w, g, n, D.stands, road.tag); });
+    // those who were indoors, or hadn't been caught, are about too once nobody looks (Bo has only just let go of his cart: carter.ts)
+    if (!c.leaves && (w.clock[0] % T(1) === 0 || c.id === 'calm-bo-there')) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && (c.id === 'calm-bo-there' || nearest(w, m.x, m.y)[1] > B.unseen)) appears(w, g, n, D.stands, road.tag); });
   }
 }

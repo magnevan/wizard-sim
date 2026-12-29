@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { AI, ARCH, DEER, DEER_DOES, ROAD_DEER, roadDeerNow, antlered, herdOut, inLamps, isDark, markerOf, KIND, MAX_BODIES, STAG, STAG_PHASE, THING, deerNow, glowsNow, stagPhase, stagRound, stagShare, stagT, stonesNow, thingOf, walking, windupOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, CARTER, DEER, DEER_DOES, ROAD_DEER, carterDeer, carterNow, roadDeerNow, antlered, herdOut, inLamps, isDark, markerOf, KIND, MAX_BODIES, STAG, STAG_PHASE, THING, deerNow, glowsNow, stagPhase, stagRound, stagShare, stagT, stonesNow, thingOf, walking, windupOf, type World } from '@wizard-sim/sim';
 import antlersUrl from '../../../../content/assets/animals/antlers.glb?url';
 import brownUrl from '../../../../content/assets/animals/brown-stag.glb?url';
 import doeUrl from '../../../../content/assets/animals/doe.glb?url';
@@ -124,6 +124,7 @@ export class StagView {
     fragmentShader: 'uniform float k; varying vec2 v; void main() { float a = 1.0 - smoothstep(0.25, 1.0, length(v)); gl_FragColor = vec4(0.0, 0.01, 0.02, a * k); }',
   }));
   private edges = 0;
+  private cart = 0;
   private tick = -1; private t = -1;
 
   constructor(private readonly parent: THREE.Object3D) {
@@ -163,7 +164,7 @@ export class StagView {
     const far = eye && mid && inLamps(w) ? ground(mid.x, mid.y).clone().sub(eye).setY(0).length() : 0;
     if (far > FAR) {
       if (this.stones.length || (this.deer.length && !walking(w))) { this.forget(false); this.t = t; }
-      this.lamps.hide(); MOOD_U.mdGlows.value = 0;
+      this.lamps.hide(); this.cartGlow(w, t, ground);
       if (walking(w) && this.models.has('white') && this.models.has('brown')) this.herd(w, alpha, dt, ground);
       this.hang(w, t, drawnAt, ground);
       return;
@@ -183,6 +184,15 @@ export class StagView {
     if (herdOut(w)) this.herd(w, alpha, dt, ground); else if (this.deer.length) { this.group.add(this.antlers); for (const d of this.deer) d.b.dispose(); this.deer.length = 0; this.under.visible = false; }
     this.pack(w, dt, drawnAt, ground);
     this.hang(w, t, drawnAt, ground);
+  }
+
+  /** Bo's lamp (carter.ts) is far from the stones', and lights what stands round it as theirs do. */
+  private cartGlow(w: World, t: number, ground: Ground): void {
+    const c = isDark(w) ? carterNow(w) : undefined;
+    this.cart = c ? Math.max(0, Math.min(1.2, this.cart + Math.max(-0.05, Math.min(0.05, c.k - this.cart)))) : 0;
+    MOOD_U.mdGlows.value = this.cart > 0.01 ? 1 : 0;
+    if (!c || this.cart <= 0.01) return;
+    const at = ground(c.x, c.y); MOOD_U.mdGlow.value[0].set(at.x, at.y + 3, at.z, POWER * (0.35 + 0.65 * this.cart) * (0.95 + 0.05 * Math.sin(t * 9) * Math.sin(t * 5.3)));
   }
 
   private herd(w: World, alpha: number, dt: number, ground: Ground): void {
@@ -235,7 +245,7 @@ export class StagView {
 
   /** The few beside a road: they graze, look up at whoever is near, and after dark, all smoke, throw up their heads and run. */
   private roadside(w: World, alpha: number, dt: number, ground: Ground): void {
-    const now = roadDeerNow(w), seen = new Set<number>();
+    const his = carterDeer(w), now = his ? [...roadDeerNow(w), his] : roadDeerNow(w), seen = new Set<number>();
     for (const n of now) {
       const kind = n.n % DEER.each ? 'doe' : 'brown', m = this.models.get(kind);
       if (!m) continue;
@@ -243,7 +253,7 @@ export class StagView {
       let o = this.road.get(n.n);
       const made = !o;
       if (!o) { o = { b: new Beast(m, kind, 1 + VARIES * (2 * hash(n.n * 3.7) - 1)), x: n.x, y: n.y, go: 0, does: -1, smoke: +n.smoke, idle: 0 }; this.road.set(n.n, o); this.beasts.add(o.b.root); }
-      const runs = n.does === ROAD_DEER.charges ? DEER.speed : n.does === ROAD_DEER.flees ? DEER.flees : 0, on = alpha * runs / 60, a = n.face * Math.PI * 2, fresh = n.does !== o.does;
+      const runs = n.does === ROAD_DEER.charges ? (n === his ? CARTER.speed : DEER.speed) : n.does === ROAD_DEER.flees ? DEER.flees : 0, on = alpha * runs / 60, a = n.face * Math.PI * 2, fresh = n.does !== o.does;
       o.does = n.does; o.go = runs; o.idle -= dt; o.x = n.x + Math.cos(a) * on; o.y = n.y + Math.sin(a) * on;
       if (runs) o.b.play('run', { speed: runs });
       else if (n.does === ROAD_DEER.starts) o.b.play('alert', { secs: 0.6, again: fresh });

@@ -1,7 +1,7 @@
 /** The lamps' story (land-tales.ts `lamps`, lamps.ts, stag.ts): the town by day and by night, the shaman who wears the antlers, the stag that turns on nobody without them, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import {
-  ARCH, BTN, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, shadowless, snapshot,
+import { FOLK_DOES, folkDoes,
+  ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, shadowless, snapshot,
   stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
 } from '../src';
 import { startStag } from '../src/stag';
@@ -177,5 +177,55 @@ describe('the lamps', () => {
     const w = land(), t = mid(w, 'town'); night(w); comes(w, t, 2); expect(stopPhase(w, 'town')).toBe(STOP_PHASE.fight);
     hold(w, { x: t.x + 130, y: t.y }, 1); expect([stopPhase(w, 'town'), count(w, ARCH.shade, KIND.enemy, 400), w.enc.state[1]]).toEqual([STOP_PHASE.ahead, 0, 0]);
     const u = land(); comes(u, t, 2.5); u.trip!.far[0] = 0.8; u.day!.pos[0] = HOUR.late; hold(u, t, 40); expect(stopPhase(u, 'town')).toBe(STOP_PHASE.fight);
+  });
+
+  /** Bo has told seat 0 all he has to, by night, and they are about to go. */
+  const withBo = (): { w: World; said: string[] } => { const w = land(); night(w); return { w, said: comes(w, markerOf(w.def, 'bo-0')!, 24) }; };
+  /** Seat 0 at the cart's side, u off it and u ahead, for so many s or until `till`. */
+  const beside = (w: World, secs: number, off = 3, on = 0, till = (): boolean => false): void => { for (let t = 0; t < T(secs) && !till(); t++) { const c = carterNow(w); if (!c) return; const a = c.face * Math.PI * 2; place(w, c.x + Math.cos(a) * on - Math.sin(a) * off, c.y + Math.sin(a) * on + Math.cos(a) * off); step(w, inputs()); } };
+
+  it('has Bo by the road after dark, who goes on only with somebody in his light, and gets there', () => {
+    const day = land(); comes(day, markerOf(day.def, 'bo-0')!, 3); expect(carterPhase(day)).toBe(CARTER_PHASE.none);
+    const { w, said } = withBo(), from = carterNow(w)!;
+    expect(said[0]).toMatch(/^Bo: Quick, in here/); expect(carterPhase(w)).toBe(CARTER_PHASE.walks);
+    hold(w, { x: from.x + 16, y: from.y }, 2); const at = carterNow(w)!; hold(w, { x: at.x + 16, y: at.y }, 3);
+    expect(Math.hypot(carterNow(w)!.x - at.x, carterNow(w)!.y - at.y)).toBeLessThan(0.1);
+    // (whoever stands in their way meets the deer first)
+    let shades = 0, inside = 0, deer = 0;
+    for (let t = 0; t < T(100) && carterPhase(w) === CARTER_PHASE.walks; t++) {
+      const c = carterNow(w)!, q = carterDeer(w), d = q ? Math.hypot(q.x - c.x, q.y - c.y) : 1; place(w, c.x + (q ? ((q.x - c.x) / d) * 3.4 : 3.4), c.y + (q ? ((q.y - c.y) / d) * 3.4 : 0)); step(w, inputs());
+      const l = carterLight(w), b = w.bodies; deer += carterDeer(w)?.t === 1 ? 1 : 0;
+      for (let i = MAX_SEATS; l && i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.shade && b.hp[i] > 0) { shades++; if (Math.hypot(b.x[i] - l.x, b.y[i] - l.y) < l.r - 1) inside++; }
+    }
+    expect(carterPhase(w)).toBe(CARTER_PHASE.there); expect(deer).toBeGreaterThan(4); expect(shades).toBeGreaterThan(100); expect(inside / shades).toBeLessThan(0.03);
+    const end = carterNow(w)!;
+    expect(hold(w, { x: end.x, y: end.y + 3 }, 14).join(' ')).toMatch(/Some turnips/);
+    hold(w, { x: end.x, y: end.y + 70 }, 1); expect(carterPhase(w)).toBe(CARTER_PHASE.gone);
+  });
+
+  it("loses his lamp to the deer when nobody is in their way, and has it back by Fire", () => {
+    const { w } = withBo(); beside(w, 60, 3, -3, () => !carterLight(w));
+    expect(carterLight(w)).toBeUndefined(); expect(folkLine(w, [0])?.text).toMatch(/out! Fire!/);
+    const at = carterNow(w)!; beside(w, 2); expect(Math.hypot(carterNow(w)!.x - at.x, carterNow(w)!.y - at.y)).toBe(0);
+    const b = w.bodies; let i = -1; for (let q = MAX_SEATS; q < MAX_BODIES; q++) if (b.kind[q] === KIND.enemy && b.arch[q] === ARCH.lamp && Math.hypot(b.x[q] - at.x, b.y[q] - at.y) < 0.1) i = q;
+    expect(i).toBeGreaterThan(0);
+    for (let t = 0; t < T(CARTER.catches) + 2; t++) { b.burn[i] = 5; place(w, at.x + 3, at.y); step(w, inputs()); }
+    expect(carterLight(w)?.r).toBe(CARTER.light);
+    // everybody gone: he is where he was
+    const m = markerOf(w.def, 'bo')!; hold(w, { x: m.x, y: m.y + 120 }, 1); expect(carterPhase(w)).toBe(CARTER_PHASE.none);
+  });
+
+  it('stops where he is when it gets light, and stands still far from where he began', () => {
+    const { w } = withBo(), b = w.bodies, far = (): number => { const m = markerOf(w.def, 'bo')!, c = carterNow(w)!; return Math.hypot(c.x - m.x, c.y - m.y); };
+    for (let t = 0; t < T(100) && carterPhase(w) === CARTER_PHASE.walks && far() < 74; t++) { const c = carterNow(w)!, q = carterDeer(w), d = q ? Math.hypot(q.x - c.x, q.y - c.y) : 1; place(w, c.x + (q ? ((q.x - c.x) / d) * 3.4 : 3.4), c.y + (q ? ((q.y - c.y) / d) * 3.4 : 0)); step(w, inputs()); }
+    const c = carterNow(w)!, i = b.arch.findIndex((q, k) => q === ARCH.bystander && b.kind[k] === KIND.ally && Math.hypot(b.x[k] - c.x, b.y[k] - c.y) < 3);
+    expect(folkDoes(w, i)?.does).toBe(FOLK_DOES.goes);
+    hold(w, { x: c.x + 16, y: c.y }, 1); expect(folkDoes(w, i)?.does).not.toBe(FOLK_DOES.goes);
+    w.day!.pos[0] = HOUR.clear; beside(w, 3); expect(carterPhase(w)).toBe(CARTER_PHASE.none); expect(carterDeer(w)).toBeUndefined();
+    for (let k = MAX_SEATS; k < MAX_BODIES; k++) expect(b.kind[k] === KIND.enemy && b.arch[k] === ARCH.shade && b.hp[k] > 0 && !w.trip!.stop[k]).toBe(false);
+  });
+
+  it('is the same after a rollback on the way', () => {
+    const { w } = withBo(); beside(w, 9); const snap = snapshot(w); beside(w, 8); const a = JSON.stringify([carterNow(w), carterDeer(w)]); restore(w, snap); beside(w, 8); expect(JSON.stringify([carterNow(w), carterDeer(w)])).toBe(a);
   });
 });

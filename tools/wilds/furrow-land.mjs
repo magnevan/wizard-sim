@@ -21,6 +21,12 @@ export const FURROW_PLACES = {
 const HOME = { least: 230, most: 760, best: 430 }, WALKS = [88, 72, 60], LOGS = { least: 80, most: 190, best: 100 };
 /** u from the road to the middle of Turid's yard. (That the 22 u round it are open ground is checked on every land that is dealt: sim test/road-check.ts.) */
 const YARD = 12;
+/** Turid's yard as ground that is taken, once her own things stand round it: [x, y, r] all over it. */
+export function furrowYard({ put: [farm] }) {
+  const x = farm.on[0] + farm.nx * YARD, y = farm.on[1] + farm.ny * YARD, out = [];
+  for (let a = -20; a <= 20; a += 4) for (let b = -20; b <= 20; b += 4) if (Math.hypot(a, b) < 21) out.push([x + a, y + b, 2.9]);
+  return out;
+}
 /** u from the start along the road that Turid waits, and how near it is best. */
 const TURID = { from: 46, to: 260, best: 90 };
 /** u the farm lies from the start: best at least the first, and never less than the second. And u of yesterday's field from the furrow at the most, where the land has room for it. */
@@ -158,7 +164,7 @@ export function furrowLay({ put, mark, beside, marks, things, fence, bare, trodd
       const sides = [[-21, 32], [-23.5, 29], [21.5, 32], [23.5, 29]], lives = [['farmhouse', 6], ['croft', 6], ['hut', 5]].some(([name, r]) => sides.some(([d, o]) => home(name, d, o, r, { name: "Turid's house" })));
       if (!lives) say.push("no house at Turid's");
       [[23.5, 33], [25, 29], [-23.5, 33], [-25, 29]].some(([d, o]) => home('shed', d, o, 5, { name: "Turid's shed" }));
-      for (const [piece, d, o, r] of [['straw-bales', -8.6, 26, 1.4], ['old-plough', 24.4, 20, 1.4], ['draw-well', -24.4, 18, 1.6], ['hay-rick', 10.6, 34, 1.7], ['yoke-buckets', -8.8, 33, 1], ['baskets', -8.6, 36, 0.9]]) put(`dress.${piece}`, ...own(d, o), r, { keep: -9 });
+      for (const [piece, d, o, r] of [['straw-bales', -12.8, 34.5, 1.4], ['old-plough', 24.4, 20, 1.4], ['draw-well', -24.4, 18, 1.6], ['hay-rick', 11.6, 37, 1.7], ['yoke-buckets', -8.8, 33, 1], ['baskets', -8.6, 36, 0.9]]) put(`dress.${piece}`, ...own(d, o), r, { keep: -9 });
       for (const k of [-1, 1]) fence('farm-rail', [[25.6 * k, 24], [25.8 * k, 14], [23.6 * k, 5.4]].map(([d, o]) => own(d, o)), "the fence of Turid's yard", 1.1, 'rail');
       trodden([own(0, 1), own(0, M + 15)], 9, 'the way to the barn'); trodden([own(-5, M), own(5, M)], 16, "Turid's yard");
     },

@@ -152,9 +152,10 @@ export const HELP = { usual: 0, none: 7 } as const;
 /** The crew he fetches then: its place numbers start at `from`, `crew` is its bit among those that have noticed, and `here` the bit that says one of them has come to where the runner ran from, or this `near` a wizard, u: from then on all of them fight like anybody. `late` is the bit of those who close the way out (TRIP.closes). */
 const HELPERS = { from: 200, called: 30, crew: 20, here: 21, late: 22, sees: 11, near: 20, away: 25 } as const;
 const helpAt = (w: World, k: number): (typeof CREWS)[number] | undefined => CREWS[w.trip!.stops[slot(k, SS.help)] - 1];
-/** The number of the road marker nearest the middle of stop k. */
-function wayAt(w: World, k: number): number {
+/** The number of the road marker nearest the middle of stop k. (Kept for a stop that stays where it is; one that moves, as the bell's does, is looked up each time, or two peers who first asked at different times would each go by their own.) */
+export function wayAt(w: World, k: number): number {
   if (k >= STOPS.length) return w.trip!.added[(k - STOPS.length) * 2] - 1;
+  if (w.furrow && furrowMid(w, k)) return wayBy(w, k);
   if (nexts?.def !== w.def) nexts = { def: w.def, of: [], at: [] };
   return (nexts.at[k] ??= wayBy(w, k));
 }

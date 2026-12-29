@@ -36,17 +36,32 @@ export const bellAt = (w: World): Pt => { const t = thingOf(w, THING.bell)!; ret
 const press = (w: World): void => { tick(w, NO_INPUT); tick(w, quantize({ ...NO_INPUT, buttons: BTN.use })); };
 
 export interface Led { home: boolean; why: string; /** s from the bell to the yard, to get the bell, and s the yoke took, by round. */ secs: number; took: number; rounds: number[]; shoves: number; /** How often one of them fell in the yard, and the round began afresh. */ falls: number; again: number }
+/** Walks to spot after spot. The log fence may lie across the way, and then it goes along it, now one way and now the other, a little further each time. `tries`: how often it has had to since it last got on. */
+class Legs {
+  tries = 0;
+  /** Ticks without coming nearer, or below 0 those it still goes aside. */
+  private still = 0;
+  private best = Infinity;
+  anew(): void { this.tries = this.still = 0; this.best = Infinity; }
+  to(w: World, at: Pt): void {
+    const b = w.bodies, dx = at[0] - b.x[0], dy = at[1] - b.y[0], d = Math.hypot(dx, dy) || 1;
+    if (this.still < 0) { this.still++; const k = this.tries % 2 ? 127 : -127; tick(w, quantize({ ...NO_INPUT, moveX: (-dy / d) * k, moveY: (dx / d) * k })); return; }
+    if (d < this.best - 0.3 || d > this.best + 6) { this.best = d; this.still = 0; } else if (++this.still > 60) { this.still = -80 * ++this.tries; this.best = Infinity; return; }
+    tick(w, toward(w, at));
+  }
+}
 /** u from the bell that it still fights. */
-const LEASH = 50;
+const LEASH = 30;
 /** Fights for the bell till it is theirs. s, or -1. */
-export function takeBell(w: World, secs = 240): number {
-  const mem = newBotMemory(), b = w.bodies;
+export function takeBell(w: World, secs = 240, watch?: (w: World) => void): number {
+  const mem = newBotMemory(), b = w.bodies, legs = new Legs();
   for (let t = 0; t < secs * 60; t++) {
+    watch?.(w);
     if (carriedBy(w, 0)) return Math.round(t / 60);
     if (inReach(w, 0) && t % 6 === 0) { press(w); continue; }
     const me: Pt = [b.x[0], b.y[0]], foe = b.kind.reduce((best, kind, i) => (kind === KIND.enemy && b.hp[i] > 0 && w.trip!.stop[i] && off(me, [b.x[i], b.y[i]]) < (best < 0 ? 11 : off(me, [b.x[best], b.y[best]])) ? i : best), -1), at = bellAt(w), free = thingOf(w, THING.bell)!.by < 0;
     // (it lets no fight draw it far off, to where it finds no way back from)
-    tick(w, free && off(me, at) < 14 ? toward(w, at) : foe >= 0 && off(me, at) < LEASH ? botInput(w, 0, mem) : toward(w, at));
+    if (foe >= 0 && off(me, at) < LEASH && !(free && off(me, at) < 14)) { legs.anew(); tick(w, botInput(w, 0, mem)); } else legs.to(w, at);
   }
   return -1;
 }
@@ -59,19 +74,20 @@ export function leadHome(w: World, secs = 600, watch?: (w: World) => void): { se
   // `still`: ticks without coming nearer to the next point. After a while it walks straight at it, then some other way, and at last to the point after it
   // (whoever holds it up is fought until nobody does, but no longer than FIGHTS s before each point: the test wizard shoots at one behind a log for ever, where a player walks on)
   const mem = newBotMemory(), held = (): boolean => b.kind.some((kind, i) => kind === KIND.enemy && b.hp[i] > 0 && off([b.x[0], b.y[0]], [b.x[i], b.y[i]]) < 7);
-  // (home already: whoever ran after them is seen to first, for the yoke wakes in an empty yard)
-  const inYard = (): boolean => off([b.x[0], b.y[0]], goal) < yard.r && b.kind.some((kind, i) => kind === KIND.enemy && b.hp[i] > 0 && off([b.x[i], b.y[i]], [yard.mid.x, yard.mid.y]) < yard.r + 4);
+  // (home already, and he well inside: whoever ran after them is seen to first, for the yoke wakes in an empty yard)
+  const inYard = (): boolean => off([b.x[0], b.y[0]], goal) < yard.r && off(oxNow(w)!.chest, [yard.mid.x, yard.mid.y]) < yard.r - 6 && b.kind.some((kind, i) => kind === KIND.enemy && b.hp[i] > 0 && off([b.x[i], b.y[i]], [yard.mid.x, yard.mid.y]) < yard.r + 4);
   let shoves = 0, was = 0, n = 0, t = 0, still = 0, best = Infinity, fights = false, fought = 0;
+  const legs = new Legs();
   for (; t < secs * 60; t++) {
     watch?.(w);
     if (yokeOn(w)) return { secs: Math.round(t / 60), shoves, why: '' };
     // (nobody casts with the bell in hand: it is put down for a fight, and taken up again after it)
-    if (!carriedBy(w, 0)) { if (!b.downed[0] && (inYard() || (fought && fought < FIGHTS * 60 && held()))) { fought++; tick(w, botInput(w, 0, mem)); continue; } if (b.downed[0] || !inReach(w, 0)) { tick(w, b.downed[0] ? NO_INPUT : toward(w, bellAt(w))); continue; } press(w); continue; }
+    if (!carriedBy(w, 0)) { if (!b.downed[0] && (inYard() || (fought && fought < FIGHTS * 60 && held()))) { fought++; tick(w, botInput(w, 0, mem)); continue; } if (b.downed[0]) tick(w, NO_INPUT); else if (inReach(w, 0)) { legs.anew(); press(w); } else legs.to(w, bellAt(w)); continue; }
     while (n < way.length - 1 && (off([b.x[0], b.y[0]], way[n]) < 2.5 || still > 300)) { n++; still = fought = 0; best = Infinity; }
     const ox = oxNow(w)!;
     fights = (still > 30 || ox.does === OX_DOES.strains) && held() && fought < FIGHTS * 60;
     const me: Pt = [b.x[0], b.y[0]], behind = off(ox.chest, me), d = off(me, way[n]);
-    if (fights || inYard()) { fought++; press(w); }
+    if (fights || inYard()) { fought++; still = 0; best = Infinity; press(w); }
     // (out of his hearing he only stands and bellows: back to him, then)
     else if (off(me, goal) < 2) tick(w, NO_INPUT);
     else if (behind > 17 && ox.does !== OX_DOES.backs) tick(w, behind > 25 ? toward(w, ox.chest) : NO_INPUT);
@@ -88,34 +104,35 @@ export function leadHome(w: World, secs = 600, watch?: (w: World) => void): { se
   return { secs, shoves, why: `he is at ${ox.chest.map(Math.round)} doing ${ox.does} with the bell at ${bellAt(w).map(Math.round)}, point ${n} of ${way.length}` };
 }
 /** The fight for the yoke, by a party that can fall (yoke-party.ts), till he sleeps at his door. */
-export function breakYoke(w: World, secs = 1500): { why: string; rounds: number[]; falls: number; again: number } {
+export function breakYoke(w: World, secs = 1500, watch?: (w: World) => void): { why: string; rounds: number[]; falls: number; again: number } {
   const p = party(), rounds = [0, 0, 0]; let again = 0, was: number = YOKE_PHASE.gathers;
   for (let t = 0; t < secs * 60; t++) {
     const y = yokeNow(w)!;
     if (y.phase === YOKE_PHASE.sleeps) return { why: '', rounds: rounds.map((n) => Math.round(n / 60)), falls: p.falls, again };
     if (y.phase === YOKE_PHASE.gathers && was !== YOKE_PHASE.gathers) again++;
     was = y.phase; rounds[y.round]++;
+    watch?.(w);
     fightOn(w, p);
   }
   const y = yokeNow(w)!;
   return { why: `the yoke is in phase ${y.phase} of round ${y.round} with ${Math.round(y.hp * 100)}% left, the ox at ${oxNow(w)!.chest.map(Math.round)}`, rounds: rounds.map((n) => Math.round(n / 60)), falls: p.falls, again };
 }
 /** The whole of it, the way a party of `seats` would who had heard nothing: up to the bell by the roads, the fight for it, home, and the yoke. */
-export function bringHome(room: Room, seats = 1, seed = 3, secs = 700): Led {
+export function bringHome(room: Room, seats = 1, seed = 3, secs = 700, watch?: (w: World) => void): Led {
   const w = createWorld(seed, seats, { room, dummies: false }), b = w.bodies, to = bellAt(w), way = byRoad(w, [b.x[0], b.y[0]], to);
-  // (it runs past everybody else on the way there)
-  // (`still`: ticks without coming nearer. The log fence may lie across the road here too, and then it goes along it, now one way and now the other, a little further each time)
-  let n = 0, t = 0, still = 0, best = Infinity, tries = 0;
-  for (; t < 400 * 60 && !bellTaken(w); t++) { while (n < way.length - 1 && off([b.x[0], b.y[0]], way[n]) < 2.5) n++; if (off([b.x[0], b.y[0]], bellAt(w)) < 25) break;
-    const dx = way[n][0] - b.x[0], dy = way[n][1] - b.y[0], d = Math.hypot(dx, dy);
-    if (still < 0) { still++; const k = tries % 2 ? 127 : -127; tick(w, quantize({ ...NO_INPUT, moveX: (-dy / d) * k, moveY: (dx / d) * k })); continue; }
-    if (d < best - 0.3 || d > best + 6) { best = d; still = 0; } else if (++still > 60) { still = -80 * ++tries; best = Infinity; continue; }
-    tick(w, toward(w, way[n]));
+  // (it runs past everybody else on the way there, and fights only those who have shut it in)
+  const mem = newBotMemory(), shut = (): boolean => b.kind.some((kind, i) => kind === KIND.enemy && b.hp[i] > 0 && off([b.x[0], b.y[0]], [b.x[i], b.y[i]]) < 4);
+  const legs = new Legs();
+  let n = 0, t = 0, fights = 0;
+  for (; t < 600 * 60 && !bellTaken(w); t++) { watch?.(w); while (n < way.length - 1 && off([b.x[0], b.y[0]], way[n]) < 2.5) n++; if (off([b.x[0], b.y[0]], bellAt(w)) < 25) break;
+    if (legs.tries > 2 && fights < FIGHTS * 60 && shut()) { fights++; tick(w, botInput(w, 0, mem)); continue; }
+    if (fights) { fights = 0; legs.anew(); }
+    legs.to(w, way[n]);
   }
-  const took = takeBell(w);
+  const took = takeBell(w, 240, watch);
   if (took < 0) return { home: false, why: `nobody got the bell: it is at ${bellAt(w).map(Math.round)}, the wizard at ${[b.x[0], b.y[0]].map(Math.round)}`, secs: 0, took, shoves: 0, rounds: [], falls: 0, again: 0 };
-  const led = leadHome(w, secs);
-  const fight = led.why ? { why: led.why, rounds: [], falls: 0, again: 0 } : breakYoke(w);
+  const led = leadHome(w, secs, watch);
+  const fight = led.why ? { why: led.why, rounds: [], falls: 0, again: 0 } : breakYoke(w, 1500, watch);
   for (let q = 0; q < 5; q++) tick(w, NO_INPUT);
   return { home: oxHome(w) && stopPhase(w, 'farm') === STOP_PHASE.won, ...fight, secs: led.secs, took, shoves: led.shoves };
 }

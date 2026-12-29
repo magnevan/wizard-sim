@@ -5,8 +5,8 @@ import {
 import { wayTo } from '../src/nav';
 import { segLen } from '../src/walls';
 
-export interface Party { minds: BotMemory[]; /** They never touch the bell. */ deaf?: boolean; /** Health each has lost. */ lost: number[]; falls: number; /** Which way round him each is going. */ side: number[]; /** Whom each is mending, or -1. */ mends: number[]; /** What each began a spell at, or -1. */ aims: number[] }
-export const party = (o: { deaf?: boolean } = {}): Party => ({ minds: Array.from({ length: MAX_SEATS }, newBotMemory), lost: [0, 0, 0, 0], falls: 0, side: [0, 0, 0, 0], mends: [-1, -1, -1, -1], aims: [-1, -1, -1, -1], ...o });
+export interface Party { minds: BotMemory[]; /** They never touch the bell. */ deaf?: boolean; /** Health each has lost. */ lost: number[]; falls: number; /** Which way round him each is going. */ side: number[]; /** Whom each is mending, or -1. */ mends: number[]; /** What each began a spell at, or -1. */ aims: number[]; /** The tick the one who is alone last put the bell down to turn round. */ turned: number; /** Per wizard on the way somewhere: where they were, for how many steps they have come no further, and below 0 those for which they keep to one side round him. */ stuck: { x: number; y: number; n: number }[] }
+export const party = (o: { deaf?: boolean } = {}): Party => ({ minds: Array.from({ length: MAX_SEATS }, newBotMemory), lost: [0, 0, 0, 0], falls: 0, side: [0, 0, 0, 0], mends: [-1, -1, -1, -1], aims: [-1, -1, -1, -1], turned: -Infinity, stuck: Array.from({ length: MAX_SEATS }, () => ({ x: 0, y: 0, n: 0 })), ...o });
 const far = (ax: number, ay: number, bx: number, by: number): number => Math.hypot(ax - bx, ay - by);
 
 /** What a wizard with these runes throws at somebody `d` u away: runes, the button and how long it is held. */
@@ -46,14 +46,18 @@ function clear(w: World, ax: number, ay: number, bx: number, by: number, room = 
 function walk(w: World, s: number, p: Party, x: number, y: number): { moveX: number; moveY: number } {
   const b = w.bodies, me = [b.x[s], b.y[s]] as const, o = oxNow(w)!;
   let to: readonly [number, number] = [x, y];
-  if (!clear(w, ...me, x, y)) {
+  // (once on the way round him, straight on only with room to spare, and whoever comes no further for a second goes round by the other side: else they turn back and forth on the spot for ever)
+  const q = p.stuck[s];
+  if (q.n < 0) q.n++; else if (far(...me, q.x, q.y) > 0.6) { q.x = me[0]; q.y = me[1]; q.n = 0; } else if (++q.n > 60) { q.n = -90; p.side[s] = p.side[s] > 0 ? -1 : 1; }
+  if (q.n < 0 || !clear(w, ...me, x, y, p.side[s] ? 3.2 : 2.7)) {
     const ux = Math.cos(o.face * 2 * Math.PI), uy = Math.sin(o.face * 2 * Math.PI), vx = (o.chest[0] - o.hind[0]) / OX.long, vy = (o.chest[1] - o.hind[1]) / OX.long;
     // six posts round him, and the shorter way along them
     const posts: [number, number][] = [[o.chest[0] + ux * 4, o.chest[1] + uy * 4], [o.chest[0] - uy * 4, o.chest[1] + ux * 4], [o.hind[0] - vy * 4, o.hind[1] + vx * 4], [o.hind[0] - vx * 4, o.hind[1] - vy * 4], [o.hind[0] + vy * 4, o.hind[1] - vx * 4], [o.chest[0] + uy * 4, o.chest[1] - ux * 4]];
     const near = (q: readonly [number, number]): number => posts.reduce((a, c, i) => (far(...c, ...q) < far(...posts[a], ...q) ? i : a), 0), from = near(me), end = near([x, y]);
     const on = (end - from + 6) % 6, back = 6 - on;
     // (what lies close by him is gone for straight from the post it is nearest to)
-    if (!on) to = far(...me, ...posts[from]) < 1.2 ? [x, y] : posts[from];
+    if (q.n < 0) to = posts[(from + p.side[s] + 6) % 6];
+    else if (!on) to = far(...me, ...posts[from]) < 1.2 ? [x, y] : posts[from];
     else { if (!p.side[s] || on < back - 1 || back < on - 1) p.side[s] = on <= back ? 1 : -1; to = posts[(from + p.side[s] + 6) % 6]; }
   } else p.side[s] = 0;
   const [px, py] = wayTo(w, s, ...to), dx = px - me[0], dy = py - me[1], n = Math.hypot(dx, dy) || 1;
@@ -86,7 +90,8 @@ export function inputsOf(w: World, p: Party): PlayerInput[] {
     if (!w.seats.active[s] || b.downed[s]) return NO_INPUT;
     const me = [b.x[s], b.y[s]] as const, near = (list: number[]): number => list.reduce((a, i) => (a < 0 || far(...me, b.x[i], b.y[i]) < far(...me, b.x[a], b.y[a]) ? i : a), -1);
     const go = (x: number, y: number): PlayerInput => (far(...me, x, y) > 0.8 ? quantize({ ...NO_INPUT, ...walk(w, s, p, x, y) }) : NO_INPUT);
-    if (far(...me, site.mid.x, site.mid.y) > site.r + 1) return go(site.mid.x, site.mid.y);
+    // (a round that is gathering waits till somebody is well in)
+    if (far(...me, site.mid.x, site.mid.y) > site.r + (q.phase === YOKE_PHASE.gathers ? -2 : 1)) return go(site.mid.x, site.mid.y);
     // a friend who fell, and Life to spare
     const lies = [0, 1, 2, 3].find((i) => i !== s && w.seats.active[i] && b.downed[i]);
     if (lies !== undefined && w.seats.runes[s * N_EL + EL.life - 1] >= 1 && !p.minds[s].plan.length && p.minds[s].hold <= 0 && !p.minds[s].rest) {
@@ -117,8 +122,8 @@ export function inputsOf(w: World, p: Party): PlayerInput[] {
     if (!p.deaf && s === first && !bell.fixed && q.phase === YOKE_PHASE.fights && b.hp[s] > 40) {
       if (bell.by >= MAX_SEATS) return fights(w, s, p, bell.by);
       const goal = bellGoal(w);
-      // (alone, with goblins at their back, they put it down and turn round, for nobody casts with it in hand)
-      if (carriedBy(w, s) && w.seats.active.reduce((n, a) => n + a, 0) === 1 && q.round < 2 && fd < 2 && b.arch[foe] !== ARCH.boar && b.hp[s] < 70) return use;
+      // (alone, with goblins at their back, they put it down and turn round, for nobody casts with it in hand; but not again at once, or hurt as they are they would never get it anywhere)
+      if (carriedBy(w, s) && w.seats.active.reduce((n, a) => n + a, 0) === 1 && q.round < 2 && fd < 2 && b.arch[foe] !== ARCH.boar && b.hp[s] < 70 && (w.clock[0] - p.turned < 4 || w.clock[0] - p.turned > 900)) { if (w.clock[0] - p.turned > 900) p.turned = w.clock[0]; return use; }
       if (carriedBy(w, s)) return !goal || far(...me, ...goal) < 1.5 ? use : go(...goal);
       // (a boar is only stepped out of the way of, or the bell would never move)
       if (goal && bell.by < 0 && (fd > 3 || q.round === 2 || b.arch[foe] === ARCH.boar)) return inReach(w, s) ? use : go(bell.x, bell.y);

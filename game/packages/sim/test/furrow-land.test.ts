@@ -5,6 +5,7 @@ import { ROOMS, SURF, registerRoom } from '../src/world';
 import { startYoke } from '../src/furrow-yard';
 import { spawnEnemy } from '../src/spawn';
 import { surfAt } from '../src/surfaces';
+import { wayAt } from '../src/trip';
 import { bellAt, breakYoke, leadHome, takeBell, tick } from './furrow-walk';
 
 type Pt = [number, number];
@@ -50,6 +51,13 @@ describe('the long furrow', () => {
     expect(who.size).toBeGreaterThanOrEqual(2); expect(far).toBeLessThan(OX.loses); expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(10);
     expect(stopPhase(w, 'bell')).toBe(STOP_PHASE.laid); expect(bellTaken(w)).toBe(false);
     for (const i of who) expect(b.hp[i]).toBe(b.maxHp[i]);
+  });
+  it('looks for the road by the bell where the bell is now, whatever was asked before', () => {
+    const w = land(), k = STOPS.findIndex((s) => s.id === 'bell'), ways: Pt[] = [];
+    for (let m = markerOf(w.def, 'way-0'); m; m = markerOf(w.def, `way-${ways.length}`)) ways.push([m.x, m.y]);
+    const here = wayAt(w, k), far = ways.reduce((a, p, n) => (Math.hypot(p[0] - ways[here][0], p[1] - ways[here][1]) > Math.hypot(ways[a][0] - ways[here][0], ways[a][1] - ways[here][1]) ? n : a), here);
+    moveThing(w, thingOf(w, THING.bell)!.k, ...ways[far]);
+    expect(far).not.toBe(here); expect(Math.hypot(ways[wayAt(w, k)][0] - ways[far][0], ways[wayAt(w, k)][1] - ways[far][1])).toBeLessThan(0.01); // (the road passes a spot twice)
   });
   it('has him drop it when he is beaten, with a word, and the next pick it up', () => {
     const w = land(), [x, y] = bellAt(w); hold(w, [x, y + 30], 3);

@@ -14,7 +14,7 @@ import { lay } from './places.mjs';
 import { strewFinds } from './finds.mjs';
 import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
-import { furrowCamp, planFurrow, tellFurrow } from './furrow-land.mjs';
+import { furrowCamp, furrowYard, planFurrow, tellFurrow } from './furrow-land.mjs';
 import { ODD, ODD_FROM, REACH, SIGNS, TROUBLES, dealTroubles, farFor } from './land-story.mjs';
 import { PLACES } from './roads.mjs';
 import { armsAlong, layRoadside } from './roadside.mjs';
@@ -731,6 +731,7 @@ if (TOLD.has(trouble.name)) {
   if (trouble.name === 'taking' && !put('dress.name-book', cause.x - 2.7, cause.y - 3.9, 0.8, { keep: -1, level: 1, turn: 'S', live: true, name: 'the book of names' })) throw new Error('no place for his book');
   /** Where the party gets up again on either side of such a place (as `before-` and `behind-` above). */
   const sides = (stop, pts, i) => { mark(`before-${stop}`, ...pts[clamp(i - 13, 3, pts.length - 4)]); mark(`behind-${stop}`, ...pts[clamp(i + 13, 3, pts.length - 4)]); };
+  if (furrow) furrowYard(furrow).forEach((q) => taken.push(q)); // (nothing else is strewn over the ground the ox is fought for on)
   if (furrow) console.log(tellFurrow({ plan: furrow, mark, put, clear, even, dir, sides, hubs, roadsOf: (h) => ends(h.node).filter((e) => !e.track), wet: (x, y) => 'WD'.includes(kindAt(x, y)), open: (x, y) => !!walk[id(...cell(x, y))], inSpot: (x, y, more, but) => spots.some((s) => s !== but && dist([s.x, s.y], [x, y]) < s.r + more) }));
   const first = edges.find((e) => e.a === start), near = edges.filter((e) => !e.track && !e.out).flatMap((e) => e.pts.map((p, i) => ({ e, i, p, far: e.a.far + i * 2 }))).filter((q) => q.i > 4 && q.i < q.e.pts.length - 4 && q.far > TALE.from && q.far < TALE.to && !inSpot(...q.p, 14) && !amongOld(...q.p));
   const order = near.sort((a, b) => (a.e !== first) - (b.e !== first) || Math.abs(a.far - TALE.best) - Math.abs(b.far - TALE.best));

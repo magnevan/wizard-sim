@@ -1,8 +1,8 @@
 /** Things to use once (pocket.ts): what the flask and the salts do, when they stay, and how they are kept. */
 import { describe, expect, it } from 'vitest';
-import { CAMP_PRESS, CAMP_SAY, EL, KEYED_EL, SINK, T, MAX_SEATS, NO_INPUT, N_EL, OWNS, POCKET, POCKET_WORD, WEAR, WEARS, WEAR_POCKET, aimWord, applyCheat, carries, concMax, createWorld, hashWorld, keptOf, onwardCarry, onwardSeats, ownsWord, pocketWorks, restore, runeMax, saltsFor, snapshot, step, type PlayerInput, type World } from '../src';
+import { CAMP_PRESS, CAMP_SAY, CARRY_WORD, ONCE_LENT, bindMax, pocketBit, EL, KEYED_EL, SINK, T, MAX_SEATS, NO_INPUT, N_EL, OWNS, POCKET, POCKET_WORD, WEAR, WEARS, WEAR_POCKET, aimWord, applyCheat, carries, concMax, createWorld, hashWorld, keptOf, onwardCarry, onwardSeats, ownsWord, pocketWorks, restore, runeMax, saltsFor, snapshot, step, type PlayerInput, type World } from '../src';
 import { sinkOf } from '../src/world';
-import { tellOwns } from '../src/worn';
+import { rubbedOff, tellOwns } from '../src/worn';
 import { room } from './trip-walk';
 
 const BOTH = POCKET.flask | POCKET.salts;
@@ -61,11 +61,27 @@ describe('the smelling salts', () => {
   });
 });
 
+describe('the stick of chalk', () => {
+  const CHALK = pocketBit(POCKET.chalk);
+  it('gives one more Sigil until they next sleep, and a second stick waits till then', () => {
+    const w = arena(1, CHALK), had = bindMax(w, 0);
+    use(w, POCKET.chalk); expect([bindMax(w, 0), w.items!.once[0]]).toEqual([had + WEAR.chalk, 0]);
+    w.items!.once[0] = CHALK; use(w, POCKET.chalk); expect([bindMax(w, 0), w.items!.once[0]]).toEqual([had + WEAR.chalk, CHALK]);
+    rubbedOff(w, 0); expect(bindMax(w, 0)).toBe(had);
+  });
+  it('is still on them in the next land, on nobody else, and gone for somebody new', () => {
+    const w = arena(2, CHALK); use(w, POCKET.chalk); expect(bindMax(w, 1)).toBe(bindMax(w, 0) - WEAR.chalk);
+    const next = createWorld(5, 2, { room: 'trip4', party: { v: 1, pools: {}, road: onwardSeats(onwardCarry(w), [-1, 0, -1, -1]) } });
+    expect([...next.items!.chalked].slice(0, 2)).toEqual([0, 1]);
+  });
+});
+
 describe('carrying them', () => {
   const none = { own: WEARS.map(() => 0), worn: [0, 0], rod: 0 };
   it('is told as a player comes in, beside what they own, and goes along to the next land', () => {
     const w = arena(2, 0);
-    tellOwns(w, 1, ownsWord({ ...none, once: BOTH })); expect([keptOf(w, 1).once, carries(w, 0, POCKET.flask)]).toEqual([BOTH, false]);
+    step(w, [NO_INPUT, { ...NO_INPUT, press0: CAMP_PRESS, press1: CAMP_SAY.wear, ...aimWord(CARRY_WORD | (BOTH << 16)) }]); tellOwns(w, 1, ownsWord(none));
+    expect([keptOf(w, 1).once, carries(w, 0, POCKET.flask)]).toEqual([BOTH, false]);
     const next = createWorld(5, 2, { room: 'trip4', party: { v: 1, pools: {}, road: onwardSeats(onwardCarry(w), [1, -1, -1, -1]) } });
     expect([...next.items!.once].slice(0, MAX_SEATS)).toEqual([BOTH, 0, 0, 0]);
   });
@@ -73,7 +89,7 @@ describe('carrying them', () => {
     const w = arena(1, POCKET.flask); applyCheat(w, { do: 'wear', who: 0, arg: WEAR_POCKET * 4 + BOTH });
     expect(keptOf(w, 0).once).toBe(POCKET.flask);
     w.seats.conc[0] = 3; use(w, POCKET.flask);
-    expect(w.items!.once[0]).toBe(POCKET.flask | (POCKET.salts * OWNS.lent));
+    expect(w.items!.once[0]).toBe(POCKET.flask | (POCKET.salts << ONCE_LENT));
   });
   it('is the same for every peer, through a rollback, and does nothing off the roads', () => {
     const w = arena(2); w.seats.conc[0] = 3; const was = snapshot(w);

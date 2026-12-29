@@ -137,9 +137,9 @@ describe('the story a land tells', () => {
       joinSeat(w, 1); expect(giftWaits(w)).toBe(true); giveStory(w);
       expect([wears(w, 0, 'page') > 0, wears(w, 1, 'page') > 0, wears(w, 2, 'page') > 0, moment(w)]).toEqual([true, true, false, undefined]);
     });
-    it('perfect by the luck of the land, better for who has an ordinary one; who gets nothing better gets a thing to use once, and coins if they carry both', () => {
+    it('perfect by the luck of the land, better for who has an ordinary one; who gets nothing better gets a thing to use once, and coins if they carry them all', () => {
       const was = [WEAR.chance, WEAR.again], coins = (w: World) => packHas(w, 'coin');
-      const kind = dealt(land().def.id, 'once') % 2 ? POCKET.salts : POCKET.flask, both = POCKET.flask | POCKET.salts, prizeOf = (k: number) => (k === POCKET.salts ? PRIZE.salts : PRIZE.flask);
+      const first = dealt(land().def.id, 'once') % 3, [kind, next, last] = [0, 1, 2].map((q) => ((first + q) % 3) + 1), all = 7, bit = (k: number) => 1 << (k - 1), prizeOf = (k: number) => [PRIZE.flask, PRIZE.salts, PRIZE.chalk][k - 1];
       const after = (had: number, chance: number, again: number, once = 0): unknown[] => {
         [WEAR.chance, WEAR.again] = [chance, again];
         const w = store(had), n = coins(w); w.items!.once[0] = once; w.trip!.stops[STOPS.findIndex((s) => s.id === 'barrow') * STOP_SLOTS] = STOP_PHASE.won; giveStory(w);
@@ -149,10 +149,11 @@ describe('the story a land tells', () => {
         expect(after(OWNS.none, 0, 1)).toEqual([OWNS.plain, PRIZE.plain, 0]);
         expect(after(OWNS.none, 1, 0)).toEqual([OWNS.perfect, PRIZE.perfect, 0]);
         expect(after(OWNS.plain, 0, 1)).toEqual([OWNS.perfect, PRIZE.perfect, 0]);
-        expect(after(OWNS.plain, 1, 0)).toEqual([OWNS.plain, prizeOf(kind), 0, kind]);
-        expect(after(OWNS.perfect, 1, 1, both - kind)).toEqual([OWNS.perfect, prizeOf(kind), 0, both]);
-        expect(after(OWNS.perfect, 1, 1, kind)).toEqual([OWNS.perfect, prizeOf(both - kind), 0, both]);
-        expect(after(OWNS.perfect, 1, 1, both)).toEqual([OWNS.perfect, PRIZE.other, WEAR.coins, both]);
+        expect(after(OWNS.plain, 1, 0)).toEqual([OWNS.plain, prizeOf(kind), 0, bit(kind)]);
+        expect(after(OWNS.perfect, 1, 1, all - bit(kind))).toEqual([OWNS.perfect, prizeOf(kind), 0, all]);
+        expect(after(OWNS.perfect, 1, 1, bit(kind))).toEqual([OWNS.perfect, prizeOf(next), 0, bit(kind) | bit(next)]);
+        expect(after(OWNS.perfect, 1, 1, all - bit(last))).toEqual([OWNS.perfect, prizeOf(last), 0, all]);
+        expect(after(OWNS.perfect, 1, 1, all)).toEqual([OWNS.perfect, PRIZE.other, WEAR.coins, all]);
         expect(after(OWNS.perfect * OWNS.lent, 0, 1)).toEqual([OWNS.plain | (OWNS.perfect * OWNS.lent), PRIZE.plain, 0]);
       } finally { [WEAR.chance, WEAR.again] = was; }
     });

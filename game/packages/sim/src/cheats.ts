@@ -163,7 +163,7 @@ export function applyCheat(w: World, c: Cheat): boolean {
     case 'newRun': devRestartRun(w); break;
     case 'powerUp': if (w.run && arg > 0 && arg < N_PU) here((s) => grant(w, s, arg, arg === PU.deepEl ? EL.fire : 0)); break;
     case 'tire': here((s) => setTired(w, arg / 100, s)); break;
-    case 'wear': here((s) => (arg >> 2 === WEAR_POCKET ? lendPocket(w, s, arg & 3) : lend(w, s, arg >> 2, arg & 3))); break;
+    case 'wear': here((s) => (arg >> 2 >= WEAR_POCKET ? lendPocket(w, s, arg - WEAR_POCKET * 4) : lend(w, s, arg >> 2, arg & 3))); break;
     // (not the panel's: sent by a page that has its seat back after a drop, for that seat, client netplay.ts)
     case 'back': return c.who !== undefined && comeBack(w, c.who, x, y);
     default: if (!gmMove(w, c.do, arg)) return false; w.trip!.made[0]++;

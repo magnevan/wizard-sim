@@ -14,11 +14,11 @@ import { SINK, TIRED } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { taleOf } from './folk';
 import { len } from './geom';
-import { OWNS, partyHas, pickWear, relight, tellOwns, turnRod, wearNo } from './worn';
+import { OWNS, partyHas, pickWear, relight, rubbedOff, tellCarries, tellOwns, turnRod, wearNo } from './worn';
 import { AIM_UNIT, BTN, CAMP_PRESS, NO_INPUT, type PlayerInput } from './input';
 import { canStand, clearWay, wayFrom } from './nav';
 import { packGive, packHas, packTake } from './pack';
-import { POCKET_WORD, usePocket } from './pocket';
+import { CARRY_WORD, POCKET_WORD, usePocket } from './pocket';
 import { getUp } from './rally';
 import { nextFloat } from './rng';
 import { markerOf } from './room';
@@ -106,7 +106,7 @@ export const HOLD = { none: 0, camp: 1, bell: 2, snare: 3 } as const;
 export const SIT = { up: 0, goes: 1, sits: 2 } as const;
 /**
  * What a CAMP_PRESS says, in press1. `key`: the camp key, which does what comes next. Then the choices on the camp's panel; an attunement is `attune` and its element. In the places of the two that can't be attuned to, what takes the aim's place as well:
- * `wear`: an item by its number (aimX) is put on or off, or the rod is turned to an element (aimY), or something carried to use once is used (POCKET_WORD and its number, anywhere); `owns`: what the player owns (aimWord, worn.ts ownsWord), as they come in.
+ * `wear`: an item by its number (aimX) is put on or off, or the rod is turned to an element (aimY), or something carried to use once is used (POCKET_WORD and its number, anywhere), or the player says what of that they carry (CARRY_WORD); `owns`: what the player owns (aimWord, worn.ts ownsWord), as they come in.
  */
 export const CAMP_SAY = { key: 0, bell: 1, snare: 2, cook: 3, watch: 4, sleep: 5, attune: 6, wear: 6 + EL.shield, owns: 6 + EL.sigil } as const;
 /** w.night.state slots: the phase; ticks in it; nights lost; those still to come; ticks left for everybody to say yes to a camp, and the seat that asks, plus one; why the camp can't be where it is held, or somebody was told no (CAMP_NO), their seat, plus one, and ticks left to show it. */
@@ -420,6 +420,7 @@ export function pressNight(w: World, inputs: readonly PlayerInput[]): void {
     if (n.hold[i] && !word) { n.aim[i * 2] = inp.aimX * AIM_UNIT; n.aim[i * 2 + 1] = inp.aimY * AIM_UNIT; n.mute[i] = 1; }
     if (inp.press0 === CAMP_PRESS) {
       if (inp.press1 === CAMP_SAY.owns) tellOwns(w, i, (inp.aimX & 0xffff) | (inp.aimY << 16));
+      else if (inp.press1 === CAMP_SAY.wear && inp.aimX === CARRY_WORD) tellCarries(w, i, inp.aimY);
       else if (inp.press1 === CAMP_SAY.wear && inp.aimX > POCKET_WORD) { if (!n.sit[i]) usePocket(w, i, inp.aimX - POCKET_WORD); }
       else if (inp.press1 === CAMP_SAY.key) campKey(w, i);
       else if (!evening(w, i)) continue;
@@ -605,7 +606,7 @@ function deepNight(w: World): void {
     stand(w, i, n.act[i] === CAMP_ACT.watch ? nightSeat(w, i) : nightBed(w, i));
     b.down[i] = sat && n.act[i] !== CAMP_ACT.watch ? T(0.4) : 0;
   }
-  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) relight(w, i); // (a crown's jewels: before the runes come back, theirs too)
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { relight(w, i); rubbedOff(w, i); } // (a crown's jewels: before the runes come back, theirs too)
   rested(w, nothing ? NIGHT.caughtOut : 1);
   w.day!.pos[0] = HOUR.night;
   const all = visitors(w);

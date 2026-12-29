@@ -4,7 +4,7 @@
  * number key (belt.ts), what you carry to use once (sim pocket.ts), lit when now would be a good time. Pointed at, one says what it does, and a
  * number pressed then becomes its key.
  */
-import { EL, POCKET, POCKETS, WARD_CLICK, WEARS, WEAR_SLOTS, concMax, jewelled, lacks, carries, pocketWorks, rodAt, settledConc, wears, wornIn, type WearId, type World } from '@wizard-sim/sim';
+import { EL, POCKET, POCKETS, freeBindings, pocketBit, WARD_CLICK, WEARS, WEAR_SLOTS, concMax, jewelled, lacks, carries, pocketWorks, rodAt, settledConc, wears, wornIn, type WearId, type World } from '@wizard-sim/sim';
 import { belt } from './belt';
 import { queueIds } from './hud-core';
 import { el as mk } from './hud-style';
@@ -16,6 +16,9 @@ export const SOCKET = 50, SOCKET_GAP = 14;
 const FLASH = 0.9;
 /** The flask calls for you when so much of your runes or Concentration is gone. */
 const LOW = 0.6;
+
+/** Is now a good time for thing `k`, which would do something? The chalk's is when every Sigil you have is taken. */
+const calls = (w: World, i: number, k: number): boolean => k === POCKET.salts || (k === POCKET.chalk ? !freeBindings(w, i) : lacks(w, i) > LOW);
 
 /** Does item `id` do something for seat `i` right now? `blinked`: s since its last Blink. */
 export function helping(w: World, i: number, id: WearId, blinked: number): boolean {
@@ -73,10 +76,10 @@ export class WornChips {
   blinked(t: number): void { this.blinkAt = t; }
 
   update(w: World, i: number, t: number): void {
-    const worn = this.at.map((_, n) => wornIn(w, i, n)), has = POCKETS.reduce((all, x, k) => (x && carries(w, i, k) ? all | k : all), 0), on = worn.some((k) => k >= 0);
+    const worn = this.at.map((_, n) => wornIn(w, i, n)), has = POCKETS.reduce((all, x, k) => (x && carries(w, i, k) ? all | pocketBit(k) : all), 0), on = worn.some((k) => k >= 0);
     if (on !== this.on) { this.on = on; this.root.style.display = on ? '' : 'none'; if (!on) this.shown.fill(''); }
     if (has !== this.carried) { const was = this.carried; this.carried = has; this.lay(has & ~was); }
-    if (has) this.things.forEach((e, n) => e.classList.toggle('hot', pocketWorks(w, i, n + 1) && (n + 1 === POCKET.salts || lacks(w, i) > LOW)));
+    if (has) this.things.forEach((e, n) => e.classList.toggle('hot', pocketWorks(w, i, n + 1) && calls(w, i, n + 1)));
     this.at.forEach((e, n) => {
       const k = worn[n], level = k < 0 ? 0 : wears(w, i, WEARS[k].id), key = `${k}.${level}`;
       if (key !== this.shown[n]) {
@@ -94,16 +97,16 @@ export class WornChips {
     this.belt.style.display = this.carried ? '' : 'none';
     this.things.forEach((e, n) => {
       const k = n + 1;
-      e.style.display = this.carried & k ? '' : 'none';
-      e.style.left = `${row.indexOf(k) * (SOCKET + SOCKET_GAP)}px`; e.classList.toggle('new', !!(fresh & k));
+      e.style.display = this.carried & pocketBit(k) ? '' : 'none';
+      e.style.left = `${row.indexOf(k) * (SOCKET + SOCKET_GAP)}px`; e.classList.toggle('new', !!(fresh & pocketBit(k)));
       e.replaceChildren(pocketImg(k), mk('div', 'key', String(belt.keyOf(k))));
     });
-    this.hover(this.carried & this.over ? this.over : 0);
+    this.hover(this.carried & pocketBit(this.over) ? this.over : 0);
   }
 
   /** The thing under the pointer (CSS px in the window), 0 for none. */
   thingAt(x: number, y: number): number {
-    return this.carried ? this.things.findIndex((e, n) => { if (!(this.carried & (n + 1))) return false; const r = e.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }) + 1 : 0;
+    return this.carried ? this.things.findIndex((e, n) => { if (!(this.carried & pocketBit(n + 1))) return false; const r = e.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }) + 1 : 0;
   }
 
   hover(k: number): void {

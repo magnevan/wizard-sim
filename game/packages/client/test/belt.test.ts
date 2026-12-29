@@ -9,7 +9,7 @@ const store = (at: string | null = null) => ({ at, getItem() { return this.at; }
 describe('the number keys for things to use once', () => {
   it('are 1 for the flask and 2 for the salts until somebody changes them, and that is kept', () => {
     const s = store(), b = new Belt(s);
-    expect([b.at(1), b.at(2), b.at(3), b.at(0)]).toEqual([POCKET.flask, POCKET.salts, 0, 0]);
+    expect([b.at(1), b.at(2), b.at(3), b.at(0)]).toEqual([POCKET.flask, POCKET.salts, POCKET.chalk, 0]);
     b.bind(POCKET.flask, 4); expect([b.at(1), b.at(4)]).toEqual([0, POCKET.flask]);
     b.bind(POCKET.flask, 2); expect([b.at(2), b.at(4)]).toEqual([POCKET.flask, POCKET.salts]);
     const again = new Belt(s); expect([again.keyOf(POCKET.flask), again.keyOf(POCKET.salts)]).toEqual([2, 4]);

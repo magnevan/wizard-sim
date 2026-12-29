@@ -8,6 +8,8 @@ land with one of them loads. why: docs/decisions/design/2026-12-28-the-looks-of-
 import os
 import sys
 
+import numpy as np
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fit_finds as ff  # noqa: E402
 
@@ -33,9 +35,18 @@ RAISED = ('hook-rack', 'tent-half-down')   # a wide top over thin legs, which pr
 TRODDEN = ('name-book', 'name-book-burnt', 'tent-half-down', 'coin-chest', 'grave-burst', 'grave-weighted')   # bare at the foot, so no grass stands up through it
 FEET = {'name-book': [1.6, 1.5], 'name-book-burnt': [1.6, 1.5]}   # u of ground that stops feet, less than what is seen
 
+
+def heaped(p):
+    """The spilled flour stands up from the grass: what lies under 0.2 u takes the ground's own colour in the game, and on a bent lawn the ground under it stands higher than under the wheels."""
+    q, spill = p.copy(), (p[:, 0] < -0.95) & (p[:, 2] < -0.75)
+    edge = np.min([p[:, 0][spill].max() - p[:, 0], p[:, 0] - p[:, 0][spill].min(), p[:, 2] - p[:, 2][spill].min()], 0)
+    q[:, 1] += np.where(spill, 0.3 * np.clip(edge / 0.12, 0, 1) + 0.4 * np.clip(edge / 0.6, 0, 1), 0) * np.clip((-0.75 - p[:, 2]) / 0.2, 0, 1)
+    return q
+
+
 if __name__ == '__main__':
     if len(sys.argv) != 2: sys.exit(__doc__)
-    kit = ff.main(sys.argv[1], TAKEN, 'taken', BY, TONE)
+    kit = ff.main(sys.argv[1], TAKEN, 'taken', BY, TONE, {'flour-cart': heaped})
     for n in RAISED: kit['pieces']['dress.' + n] = {'raised': True, **kit['pieces']['dress.' + n]}
     for n in TRODDEN: kit['pieces']['dress.' + n]['scuff'] = True
     for n, feet in FEET.items(): kit['pieces']['dress.' + n]['footprint'] = feet

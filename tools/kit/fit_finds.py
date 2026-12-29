@@ -135,7 +135,8 @@ def places(finds):
     return {n: out[PICTURE.get(n, n)] for n in finds}, rows
 
 
-def main(src, finds=FINDS, sheet_name='finds', by=BY, tone=1.0):
+def main(src, finds=FINDS, sheet_name='finds', by=BY, tone=1.0, bend=None):
+    """`bend`: by name, what moves a piece's corners (n x 3, u, its middle on the origin and its foot on the ground) before it is written."""
     at, rows = places(finds)
     sheet = Image.new('RGB', (ACROSS * CELL, rows * CELL), (110, 90, 70))
     kit = json.load(open(KIT, encoding='utf-8'))
@@ -156,6 +157,7 @@ def main(src, finds=FINDS, sheet_name='finds', by=BY, tone=1.0):
         p = p * size / (0.6 if measure == 'm' else np.ptp(p[:, 'xyz'.index(measure)]))
         lo, hi = p.min(0), p.max(0)
         p -= [(lo[0] + hi[0]) / 2, lo[1] + {'sunk': 0.36, 'set': 0.16}.get(stands, 0.03) * (hi[1] - lo[1]), (lo[2] + hi[2]) / 2]   # (its foot a little in the ground)
+        if bend and name in bend: p = bend[name](p)
         n /= np.linalg.norm(n, axis=1, keepdims=True)
         # its picture into its square, and where it is read from there
         tex = j['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['index']

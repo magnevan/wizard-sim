@@ -1,0 +1,28 @@
+---
+status: accepted
+date: 2026-12-29
+topic: Enemies
+---
+# Between the rounds of a big fight everybody stands still while the enemy acts
+
+**Decision.** When the necromancer at the old stones calls his next dead, and when nobody comes any more, the fight stops for about three seconds. Players, enemies and spells in the air stand as they are, the camera goes in close on him, dark bars close in above and below, and he acts and says his line. Then the view goes back and the fight goes on exactly where it was.
+
+- **Nothing is lost by it.** The world's time stops, so wards, burns, runes, the wounded and his own open spell don't run on. Buttons pressed meanwhile cast nothing afterwards.
+- **Everybody together.** Online it is one pause for the whole match, begun and ended on the same step for all.
+- **You can go on sooner.** Hold Space for half a second; it goes on once every wizard has, and the corner says how many have. A match shows each moment once, so a round fought again after a fall isn't stopped again.
+- **Not while a friend is far off.** If a wizard is more than 34 u away on an errand of their own, the round changes without the pause.
+- **Any big fight can have them**: a line in `MOMENTS` with the move and its length, and one call when the round changes.
+
+The camera stops at about a third of its usual distance, and at half for the last one, where his hat would hide his face and the lantern he searches with tells it. Seen in full HD, the necromancer, his book and the stones hold up there; the grass, whose faults showed at the camp fire, is only at the picture's edge.
+
+**Why.** The user, after fighting him with a friend: "In big fights like the necromancer we may want to do some stuff to make it a bit more cinematic. For example we could pause all players an enemies while the necromancer plays some animation between phases", and "we can maybe zoom in and stuff too to emphasize it" (chat, 2026-12-29). How long, how to go on and how close are ours.
+
+**What it costs.** Three stops in a fight of a few minutes, which is why each can be cut short and comes once.
+
+**Rejected.**
+- Slow motion in place of a stop: a blow already on its way would still land while nobody can see their own wizard.
+- One player going on for everybody: the first to press would take the moment from a friend who sees it for the first time.
+
+**Changes** how he "says so" in [the fight in three rounds](2026-12-28-the-necromancer-in-three-rounds.md).
+
+**Record.** `game/packages/sim/src/moment.ts`, `game/packages/client/src/view3d/moment-view.ts`. Tests: `game/packages/sim/test/moment.test.ts`.

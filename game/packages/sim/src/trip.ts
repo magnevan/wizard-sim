@@ -43,6 +43,7 @@ import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { surfAt } from './surfaces';
+import { moment, momentNow, momentWaits, newMoment } from './moment';
 import { newTired, setTired, tickTired } from './tired';
 import { TOWNSFOLK } from './townsfolk';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -488,12 +489,13 @@ function tickWarded(w: World, k: number): void {
     const least = Math.min(hp, b.maxHp[i] * all[st[came] - 1].to); // (it never mends him)
     if (b.hp[i] < least) b.hp[i] = least;
     if (++st[next] >= T(open) || b.hp[i] <= least) {
+      if (momentNow(w, all[st[came] - 1].moment, i)) { st[kept] = Math.max(1, Math.round(b.hp[i] * 16)); return; } // (he calls them as it ends)
       const { crew, friends: each } = all[st[came]++];
       st[next] = 0; st[slot(k, SS.up)] |= 1 << crew;
       bring(w, k, crew); swell(w, k, crew, each * Math.max(0, rounds(w, k) - TRIP.base), 18);
     }
   } else if (!st[came]) b.hp[i] = Math.max(b.hp[i], hp); // (the graves haven't opened yet: nobody takes it, and he loses nothing)
-  else if (st[next] < T(open)) st[next]++; // (his last words)
+  else if (st[next] < T(open)) { if (!st[next]++) momentNow(w, all[st[came] - 1].moment, i); } // (his last words)
   else if (!allOff) st[next] = T(open);
   else if (++st[next] >= T(open + every)) { st[next] = 0; wholeRound(w, k); }
   st[kept] = Math.max(1, Math.round(b.hp[i] * 16));
@@ -555,8 +557,12 @@ export function wardedLine(w: World, seats: readonly number[], d = 24): FolkLine
   if (w.trip) for (let k = 0; k < STOPS.length; k++) {
     if (!STOPS[k].warded || w.trip.stops[slot(k, SS.phase)] !== STOP_PHASE.fight) continue;
     const i = wardedAt(w, k), n = w.trip.stops[slot(k, SS.came)] - 1, { open, rounds: all } = STOPS[k].warded!, t = w.trip.stops[slot(k, SS.next)];
-    if (i < 0 || n < 0 || t < 1 || t >= T(open) || w.bodies.kind.some((_, j) => heldUp(w, k, j) && alive(w, j))) continue;
-    if (seats.some((s) => len(w.bodies.x[s] - w.bodies.x[i], w.bodies.y[s] - w.bodies.y[i]) < d)) return { key: `${STOPS[k].id}/${n}`, who: 'The necromancer', text: all[n].says, body: i, at: [w.bodies.x[i], w.bodies.y[i]] };
+    if (i < 0 || n < 0) continue;
+    const said = { key: `${STOPS[k].id}/${n}`, who: 'The necromancer', text: all[n].says, body: i, at: [w.bodies.x[i], w.bodies.y[i]] } as const;
+    // (he says it in the moment made for it; without that, while he is open)
+    if (moment(w)?.by === i) return said;
+    if (momentWaits(w, all[n].moment, i) || t < 1 || t >= T(open) || w.bodies.kind.some((_, j) => heldUp(w, k, j) && alive(w, j))) continue;
+    if (seats.some((s) => len(w.bodies.x[s] - w.bodies.x[i], w.bodies.y[s] - w.bodies.y[i]) < d)) return said;
   }
   return undefined;
 }
@@ -1221,7 +1227,7 @@ export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
   hunts: true,
   wades: true,
   navRoom: false,
-  state: (w) => { w.trip = newTrip(); w.rafts = w.terrain.current ? newRafts() : null; w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.tired = newTired(MAX_SEATS); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
+  state: (w) => { w.trip = newTrip(); w.rafts = w.terrain.current ? newRafts() : null; w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.tired = newTired(MAX_SEATS); w.moment = newMoment(MAX_SEATS); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
   setup: () => {},
   bring: (w, party) => { if (party.road) onwardBring(w, party.road); },
   /** Off by a road that leaves the land, into any other wide one. */
@@ -1233,7 +1239,7 @@ export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
   hands: nightHands,
   extraLife: nightMeal,
   press: pressNight,
-  pools: (w) => [w.trip!, w.pack!, w.night!, w.wilds!, w.day!, w.tired!, ...(w.rafts ? [w.rafts] : [])],
+  pools: (w) => [w.trip!, w.pack!, w.night!, w.wilds!, w.day!, w.tired!, w.moment!, ...(w.rafts ? [w.rafts] : [])],
   onSpawn: (w, i) => { if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),

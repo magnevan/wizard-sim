@@ -628,6 +628,10 @@ export interface Night {
 export interface Folk { state: Int32Array; one: Int32Array; cues: Int32Array; crowd: Int32Array }
 /** How tired each wizard is (tired.ts), 0 to 1; where the ring each drags along is; who was here last tick; and whether a fight is on, and the runes cast in it since the last tick. */
 export interface Tired { k: Float64Array; at: Float64Array; here: Uint8Array; fight: Uint8Array; spent: Float64Array }
+/** A moment in a fight (moment.ts): MS slots, and for how many steps each seat has held Self to go on. */
+export interface Moment { n: Int32Array; pass: Uint8Array }
+/** Its slot for the steps the world has stood still in all. */
+export const HELD = 0;
 /** What the party carries (pack.ts): how many of each of ITEMS. */
 export interface Pack { n: Uint16Array }
 /** The hour (day.ts): DP slots. */
@@ -943,6 +947,8 @@ export interface World {
   night: Night | null;
   /** How tired the wizards are (tired.ts). Only the roads through generated land tire anybody. */
   tired: Tired | null;
+  /** The moments in which the world stands still while one body acts (moment.ts). */
+  moment: Moment | null;
   /** The harbor's ice in grey (ice.ts): its own test room only. */
   ice: Ice | null;
   /** The harbor's lighthouse (lighthouse.ts): the opening's one world only. */
@@ -1194,7 +1200,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, night: null, tired: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };
@@ -1246,7 +1252,8 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
 /** Is terrain segment k a blocking prop's footprint? The client draws the prop there, not a wall. */
 export const isPropWall = (w: World, k: number): boolean => k >= w.def.rock.length && k < w.terrain.n;
 
-export const tickOf = (w: World): number => w.clock[0];
+/** The step the world is at, for whoever counts steps (the netcode): its own time, w.clock[0], stands still in a moment (moment.ts). */
+export const tickOf = (w: World): number => w.clock[0] + (w.moment ? w.moment.n[HELD] : 0);
 /** Is body i no part of any fight (Archetype.apart)? */
 export const isApart = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.ally && !!ARCHETYPES[w.bodies.arch[i]].apart;
 /** Is body i a wizard inside a hop's safe window: no blow, bolt or shove can hit them. */

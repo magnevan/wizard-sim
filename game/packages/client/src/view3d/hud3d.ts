@@ -94,6 +94,7 @@ export class Hud3D {
     this.edge.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
     this.edgeCtx = this.edge.getContext('2d')!;
     this.night.style.cssText = 'position:absolute;inset:0;pointer-events:none;display:none;background:#04040c';
+    this.night.className = 'world'; // (moment-view.ts leaves it be)
     canvas.after(this.edge);
     canvas.before(this.night);
     this.paint = new PaintedHud(canvas.parentElement!);

@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { folkSay } from '../captions';
 import '../world/dark-lights';
-import { ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, gateNow, inBarrow, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, gateNow, inBarrow, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -100,6 +100,7 @@ import { setStreetLamps } from '../world/kit-lights';
 import { WIND } from '../world/weather';
 import { offLimbs, Pick, uprightOf, type Limb } from './body-pick';
 import { Camera3D } from './camera3d';
+import { MomentView, momentBodyFx } from './moment-view';
 import { Lookout } from './lookout';
 import { BatteryLead, leadTo } from './battery-lead';
 import { FlameLead } from './flame-lead';
@@ -334,6 +335,9 @@ export class View3D implements GameView {
   /** The rollback correction still to ease out, per body (sim u): what drawnAt adds, shared with the models. */
   private readonly smooth = new Corrections();
   private lastDraw = 0;
+  /** ms the world has stood still in moments (sim moment.ts), which its clocks here leave out. */
+  private stood = 0;
+  private momentView: MomentView | null = null;
   private def: RoomDef | null = null;
   private bufSize = new THREE.Vector2();
   /** The F7 panel's hide and off switches (cost-switches.ts), in force during render(). */
@@ -342,13 +346,14 @@ export class View3D implements GameView {
   renderMs = 0;
   info = { calls: 0, triangles: 0 };
 
-  constructor(host: HTMLElement, private opts: View3DOptions = {}) {
+  constructor(private readonly host: HTMLElement, private opts: View3DOptions = {}) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: !!opts.preserve, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.info.autoReset = false;   // reset once a frame: the effects stage renders in several passes
     const c = this.renderer.domElement;
     c.style.cssText = 'position:absolute;inset:0;display:block;width:100%;height:100%';
     this.hudCanvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+    c.classList.add('world');
     host.append(c, this.hudCanvas);
     this.scene.matrixAutoUpdate = false;   // it never moves: the kit stays frozen (kit-batch.ts freeze)
     this.sun = setupStage(this.renderer, this.scene);
@@ -823,9 +828,13 @@ export class View3D implements GameView {
     return pick.best;
   }
 
-  draw(w: World, alpha: number, now = performance.now()): void {
-    const dt = this.lastDraw ? (now - this.lastDraw) / 1000 : 0;
-    this.lastDraw = now;
+  draw(w: World, alpha: number, real = performance.now()): void {
+    const dt = this.lastDraw ? (real - this.lastDraw) / 1000 : 0;
+    // in a moment (moment-view.ts) the world's own clocks stand where its last step left them
+    const acts = !!moment(w), more = alpha;
+    if (acts) { alpha = 1; if (this.lastDraw) this.stood += real - this.lastDraw; }
+    const now = real - this.stood;
+    this.lastDraw = real;
     // a new room: the scene origin is its toScene (scene-map.ts), and the camera jumps
     if (w.def !== this.def) {
       this.smooth.reset();
@@ -840,7 +849,7 @@ export class View3D implements GameView {
         });
       }
     }
-    this.smooth.ease(now);
+    this.smooth.ease(real);
     this.follow(w);
     prof.begin('camera');
     const b = w.bodies, up: { x: number; y: number }[] = [], down: { x: number; y: number }[] = [], all: { x: number; y: number }[] = [];
@@ -879,6 +888,8 @@ export class View3D implements GameView {
       // and close in on a camp's fire while everybody here sits by it (camp-look.ts)
       const cosy = this.campLook.frame(w, up.length > 0 && !down.length && w.night?.sit.every((v, s) => v === SIT.sits || !w.seats.active[s] || !this.isLocal(s)) === true, dt, this.camera.viewH * look.pull, this.camera.cam.aspect, (x0 + x1) / 2, (y0 + y1) / 2);
       this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull, home.pull) * cosy.pull; this.camera.pitch = cosy.pitch;
+      // and in on whoever acts while everybody else stands still
+      const near = (this.momentView ??= new MomentView(this.host)).frame(w, dt, this.localSeat);
       const x = cosy.x + look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x, y = cosy.y + look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt);
       // and ahead on the way down the screen, clear of the rune panel, or toward an enemy coming from under it, when nothing above has the view (walk-look.ts)
       const taken = !this.hud.paint.rect.shown || this.camera.pull !== 1 || Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) > 0.05;
@@ -886,7 +897,8 @@ export class View3D implements GameView {
       // (the next fight to rate is at another place of the same room,
       // and a friend watched, or the way back from one, can be far off)
       if ((w.mode.id === 'challenge' || this.friendLook.turned) && Math.hypot(sceneX(x) - this.camera.target.x, sceneZ(y) - this.camera.target.z) > JUMPS) this.camera.reset();
-      this.camera.follow([{ x, y: y + ahead }], dt);
+      this.camera.pull += (near.pull - this.camera.pull) * near.k;
+      this.camera.follow([{ x: x + (near.x - x) * near.over, y: y + ahead + (near.y - y - ahead) * near.over }], dt);
     }
     prof.end();
     const ground = (x: number, y: number, out = new THREE.Vector3()) => {
@@ -895,7 +907,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? villagerBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => momentBodyFx(w, i, more) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? villagerBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     const inside = (wideFists(w, alpha)?.out ?? 1) < 0.12 ? courtBrute(w, true) : -1;   // (his fists are all there is of him: portal.ts)
     this.bodies.standAt = (i) => (i === inside || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
     this.bodies.glow = (i) => (i < MAX_SEATS ? this.spells.standins.backGlow(i, w.clock[0] + alpha) : 0);
@@ -1130,20 +1142,20 @@ export class View3D implements GameView {
       let lights: THREE.Object3D[] | null = null;
       // (what joins while the warm-up runs is looked over once it is done)
       if (stage.due || this.loading !== '') this.newcomers.take(this.scene, this.kit.root);
-      else if (!this.busy) this.newcomers.frame(this.scene, this.kit.root, now, {
+      else if (!this.busy) this.newcomers.frame(this.scene, this.kit.root, real, {
         compile: (m) => stage.compileWorn(this.renderer, this.camera.cam, this.scene, m, (lights ??= this.lightsNow())), upload: (t) => this.renderer.initTexture(t),
       });
     }
     prof.end();
     this.spells.stage.weary = this.weary.update(w, this.localSeat, now);
     prof.begin('render'); if (!baked) this.render(); prof.end();
-    prof.begin('hud'); this.hud.watched = this.friendLook.seat; this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
+    prof.begin('hud'); this.hud.watched = this.friendLook.seat; this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, real, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;
     // the first frame with nothing left to wait for ends the load being timed
     if (!this.busy) { const load = loadTiming.finish(); if (load) setTimeout(() => { console.info(loadLines(load).join('\n')); loadTiming.settle(); }, 300); }   // (the last freeze is reported after its frame)
     const me = this.localSeat;
     prof.begin('sound');
-    this.sound?.frame(w, { cx: t.x - sceneX(0), cy: t.z - sceneZ(0), halfW: this.camera.halfWidth(), earX: b.x[me], earY: b.y[me] }, now / 1000);
+    this.sound?.frame(w, { cx: t.x - sceneX(0), cy: t.z - sceneZ(0), halfW: this.camera.halfWidth(), earX: b.x[me], earY: b.y[me] }, real / 1000);
     prof.end();
     if (prof.on) {
       const ri = this.renderer.info;

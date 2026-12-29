@@ -85,11 +85,11 @@ export function onScreen(w: World, x: number, y: number, past = 0): boolean {
 /**
  * Where somebody comes in who comes from the side of (x, y): past the edge of everybody's screen, `least` u or more from there, on
  * ground with a way on foot to a wizard, on that side of them or as near it as there is any: the wizard nearest to it, or else one who is
- * with them (within a screen's width). In a place too small for that, nearer. Null: there is no such ground.
+ * with them (within a screen's width). In a place too small for that, nearer. Null: there is no such ground, or no wizard within JOBS.comesTo u.
  */
 export function wayIn(w: World, x: number, y: number, least: number): [number, number] | null {
   const b = w.bodies, off = (s: number): number => len(b.x[s] - x, b.y[s] - y);
-  const seats = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => b.kind[s] === KIND.wizard && w.seats.active[s] && !b.downed[s]).sort((p, q) => off(p) - off(q) || p - q).filter((s, _, all) => len(b.x[s] - b.x[all[0]], b.y[s] - b.y[all[0]]) < SCREEN.halfW * 2);
+  const seats = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => b.kind[s] === KIND.wizard && w.seats.active[s] && !b.downed[s]).sort((p, q) => off(p) - off(q) || p - q).filter((s, _, all) => len(b.x[s] - b.x[all[0]], b.y[s] - b.y[all[0]]) < SCREEN.halfW * 2 && off(s) < JOBS.comesTo);
   for (const past of JOBS.comesPast) for (const seat of seats) {
     const face = atan2Turns(y - b.y[seat], x - b.x[seat]);
     for (let k = 0; k < 32; k++) {

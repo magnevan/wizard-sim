@@ -511,8 +511,8 @@ export const HUNT = {
 
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */
 export const JOBS = {
-  /** The horn: nobody more comes while this many enemies are within `crowdIn` u of him; how far past the edge of a wizard's screen (SCREEN) help comes in, u, the first that has ground for it (under 0, in a place no bigger than a screen, it is seen coming); and how far from him at the least. */
-  crowd: 14, crowdIn: 40, comesPast: [3, 2, 1, -5, -8, -12] as readonly number[], comesFrom: 12,
+  /** The horn: nobody more comes while this many enemies are within `crowdIn` u of him; how far past the edge of a wizard's screen (SCREEN) help comes in, u, the first that has ground for it (under 0, in a place no bigger than a screen, it is seen coming); how far from him at the least; and how near him a wizard has to be for them to come. */
+  crowd: 14, crowdIn: 40, comesPast: [3, 2, 1, -5, -8, -12] as readonly number[], comesFrom: 12, comesTo: 84,
   /** Swarms a beekeeper has out at once. */
   swarms: 2,
   /** Any guard an enemy carries, a shield or the wheel: the share of a hit from the front that still reaches him, and s he is on his back once it has stopped as much as it holds (archetypes.ts). */

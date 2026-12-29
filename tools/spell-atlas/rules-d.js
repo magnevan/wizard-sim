@@ -103,7 +103,7 @@
     // D: Expose is gone (a switch). Arcane is damage plus disruption, as Fire is damage plus burn.
     arcane: { trait: 'Disrupt', hit: 'takes raw damage, and the magic it holds is disrupted: its wards and fields drain faster, its devices lose strength or charges, its buffs and imbues weaken. Stone, ice and flesh take only the damage', why: 'Raw magic overloads shaped magic, by amounts: more Arcane runes, more disruption. It can\'t touch what\'s been released into the world (burning, wet, stone).' },
     earth: { trait: 'Weight', hit: 'is hit harder and often knocked down', why: 'Earth is really the body: it outranks every form but Shield, Sigil and Life, so with them it becomes the material.' },
-    life: { trait: 'Mend', hit: 'is healed', why: 'Life heals whatever it touches, friend or foe, as in Magicka. It leads every spell it is in except Shield and Sigil ones: in those it makes healing zones and healing devices.' },
+    life: { trait: 'Mend', hit: 'is healed', why: 'Life heals whatever it touches, friend or foe, as in Magicka; only the Life beam passes enemies by. It leads every spell it is in except Shield and Sigil ones: in those it makes healing zones and healing devices.' },
     shield: { trait: 'Barrier', hit: '', why: 'Shield always takes the form, so it is never a payload.' },
     sigil: { trait: 'Device', hit: '', why: 'Sigil always takes the form, so it is never a payload.' },
     ice: { trait: 'Spike', hit: 'is pierced by ice, a physical hit, and chilled a little, and put out if burning; it is frozen if it was already wet. The water is frozen into the spell, so it never soaks. A frozen target shatters from a heavy hit', why: 'Ice is Water\'s solid state, two runes pressed into one sharp one: matter like stone, but harder-hitting and more frail, and it pierces where stone knocks back. A shield refuses its chill and takes its impact in full; Arcane can\'t disrupt it; Fire melts it. It carries no wet, so it sits beside Lightning, and one ice spell can\'t set up its own freeze: soak them first.' },
@@ -365,7 +365,7 @@
         if (L === 'earth') return ['Heal-stone', 'Hold to charge, let go to lob a stone that bursts where it lands and heals everyone around it. It flies over walls to your front line.'];
         if (L === 'steam') return ['Healing mist', 'A cone of warm mist that heals everyone in it.'];
         if (L === 'fire') return ['Healing spray', 'A cone of warm light that heals everyone in it, and dries and thaws them.'];
-        return ['Life beam', 'A beam that heals whatever it touches, for as long as you hold.'];
+        return ['Life beam', 'A beam that heals the first friend in its line, for as long as you hold. It passes through enemies without healing them.'];
       },
       area: () => ['Healing ring', 'Heals everyone around you, enemies included. Spell shaping, once unlocked, spares them.'],
       place: (p, o = {}) => o.lend === 'lightning' ? ['Healing bolt', 'A bolt of healing lightning strikes at the cursor, then leaps on to hurt allies nearby. Each extra Lightning adds a leap.'] : ['Healing spring', 'A lingering patch at the cursor that heals whoever stands in it. Each extra Life makes it wider and heal more. Spell shaping, once unlocked, spares enemies.'],

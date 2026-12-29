@@ -160,7 +160,7 @@ add('status', {
 // ---- Spell shapes ----
 add('shapes', {
   beamRange: { text: 'Beam range (u). Past the screen edge by default.', reach: 'arcane/force life/force', works: 'shapes.beamWidth' },
-  beamWidth: { text: 'Beam width (u). It still stops at the first target.', reach: 'arcane/force life/force', works: 'shapes.beamRange' },
+  beamWidth: { text: 'Beam width (u). It still stops at the first target; the Life beam at the first friend.', reach: 'arcane/force life/force', works: 'shapes.beamRange' },
   sprayRange: { text: 'Spray range (u) with one rune.', reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'shapes.sprayPerRune shapes.sprayBulb' },
   sprayPerRune: { text: 'Spray range (u) per extra rune of the main element. In healing sprays, the one mixed with Life.', reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'shapes.sprayRange shapes.sprayBulbPerRune' },
   sprayBulb: { text: "Width of a spray's far end, as a share of its range.", reach: 'fire/force water/force cold/force steam/force life/force+water life/force+cold life/force+fire', works: 'shapes.sprayRange shapes.sprayBulbPerRune' },
@@ -790,6 +790,7 @@ add('jobs', {
   guardsAhead: { text: 'How far (u) in front of the ones he guards he stands.', reach: 'enemy:wheeler', works: 'jobs.guardsIn jobs.coverBehind' },
   guardsFrom: { text: 'A wizard nearer to him than this (u) he goes for instead of guarding.', reach: 'enemy:wheeler', works: 'enemy.wheeler.reach' },
   comesFrom: { text: 'How far (u) from the horn or drum the ones it called come in, at the least.', reach: 'enemy:hornblower', works: 'enemy.hornblower.calls.n' },
+  comesTo: { text: 'How far (u) a wizard can be from the horn or drum for those it calls to come in round them. With nobody nearer nobody comes.', reach: 'enemy:hornblower', works: 'jobs.comesFrom' },
   potAir: { text: 'Seconds any pot is in the air, however short the throw.', reach: 'enemy:firepot', works: 'jobs.potSpeed' },
   potSpeed: { text: 'Flight speed (u/s) of a pot, on top of that time.', reach: 'enemy:firepot', works: 'jobs.potAir' },
   potAhead: { text: 'How much of your walk during the flight a pot is aimed ahead. 0 = where you are, 1 = where you will be.', reach: 'enemy:firepot', works: 'jobs.potAir' },

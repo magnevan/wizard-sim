@@ -94,6 +94,9 @@ function turns(w: World, n: number, x: number, y: number, by = 0.02): void {
   setP(w, n, P.face, (at(w, n, P.face) + Math.max(-by, Math.min(by, turn)) + 1) % 1);
 }
 
+/** The middle of each of their places. */
+export const deerPlaces = (w: World): { x: number; y: number }[] => Array.from({ length: w.deer?.state[0] ?? 0 }, (_, g) => ({ x: at(w, g * DEER.each + 1, P.homeX), y: at(w, g * DEER.each + 1, P.homeY) }));
+
 /** Has something of them to be drawn, and where: for the deer near somebody. `smoke`: they are what comes out after dark. */
 export interface RoadDeerNow { n: number; x: number; y: number; face: number; does: number; t: number; watched: boolean; smoke: boolean }
 export function roadDeerNow(w: World): RoadDeerNow[] {

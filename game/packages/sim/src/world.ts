@@ -24,6 +24,7 @@ import type { Carry } from './carry';
 import type { Yoke } from './furrow-yard';
 import type { Ox } from './ox';
 import type { Stag } from './stag';
+import type { RoadDeer } from './road-deer';
 
 export const SIM_HZ = 60;
 export const DT = 1 / SIM_HZ;
@@ -990,6 +991,8 @@ export interface World {
   ox: Ox | null;
   /** The stag and its herd (stag.ts). */
   stag: Stag | null;
+  /** The deer beside the roads of the lamps' land (road-deer.ts). */
+  deer: RoadDeer | null;
   /** The fight for the yoke on his neck (furrow-yard.ts): only worlds with that fight. */
   yoke: Yoke | null;
   /** The haul road's wagons, and the bend above the quarry. */
@@ -1231,7 +1234,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, deer: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

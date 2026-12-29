@@ -256,9 +256,22 @@ function falls(w: World, ux: number, uy: number, stone: boolean): void {
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.crash, who: i, x: x + ux * STAG.nose, y: y + uy * STAG.nose });
 }
 
+/** A running animal's step of `step` u from (x, y) along (ux, uy): hurts and throws aside whoever it meets, by the body `src`, but nobody of `hit` (seats, a bit each). Returns `hit` with those it met. */
+export function runsOver(w: World, src: number, x: number, y: number, ux: number, uy: number, step: number, hit: number, hurts: number, throws: number): number {
+  const b = w.bodies, nx = x + ux * step, ny = y + uy * step;
+  for (let s = 0; s < MAX_BODIES; s++) {
+    if ((s < MAX_SEATS ? !standing(w, s) : b.kind[s] !== KIND.ally || !alive(w, s)) || (s < 31 && hit & (1 << s))) continue;
+    if (segDist(b.x[s], b.y[s], x, y, nx + ux * (STAG.nose - STAG.wide), ny + uy * (STAG.nose - STAG.wide))[0] > STAG.wide + b.r[s]) continue;
+    if (s < 31) hit |= 1 << s;
+    const side = (b.x[s] - nx) * -uy + (b.y[s] - ny) * ux >= 0 ? 1 : -1, kx = ux * 0.6 - uy * side, ky = uy * 0.6 + ux * side, l = len(kx, ky);
+    if (src >= 0) { b.x[src] = x; b.y[src] = y; b.kind[src] = KIND.enemy; strike(w, src, s, hurts, throws, kx / l, ky / l); b.kind[src] = KIND.ally; } // (an enemy's blow, for as long as it lands)
+  }
+  return hit;
+}
+
 /** A tick of animal k's run: through whoever is on its line, and the stag into what is hard. */
 function charge(w: World, k: number): void {
-  const st = w.stag!.state, b = w.bodies, x = at(w, k, P.x), y = at(w, k, P.y), dx = at(w, k, P.toX) - x, dy = at(w, k, P.toY) - y, d = len(dx, dy), step = STAG.speed / 60;
+  const st = w.stag!.state, x = at(w, k, P.x), y = at(w, k, P.y), dx = at(w, k, P.toX) - x, dy = at(w, k, P.toY) - y, d = len(dx, dy), step = STAG.speed / 60;
   if (d <= step) { does(w, k, DEER_DOES.runs); return; }
   const ux = dx / d, uy = dy / d;
   // a wall somebody raised: the others are only smoke, and end there
@@ -284,14 +297,7 @@ function charge(w: World, k: number): void {
   }
   const nx = x + ux * step, ny = y + uy * step;
   setP(w, k, P.x, nx); setP(w, k, P.y, ny);
-  const src = st[S.herd] - 1;
-  for (let s = 0; s < MAX_BODIES; s++) {
-    if ((s < MAX_SEATS ? !standing(w, s) : b.kind[s] !== KIND.ally || !alive(w, s)) || (s < 31 && of(w, k, D.hit) & (1 << s))) continue;
-    if (segDist(b.x[s], b.y[s], x, y, nx + ux * (STAG.nose - STAG.wide), ny + uy * (STAG.nose - STAG.wide))[0] > STAG.wide + b.r[s]) continue;
-    if (s < 31) setD(w, k, D.hit, of(w, k, D.hit) | (1 << s));
-    const side = (b.x[s] - nx) * -uy + (b.y[s] - ny) * ux >= 0 ? 1 : -1, kx = ux * 0.6 - uy * side, ky = uy * 0.6 + ux * side, l = len(kx, ky);
-    if (src >= 0) { b.x[src] = x; b.y[src] = y; b.kind[src] = KIND.enemy; strike(w, src, s, STAG.hurts, STAG.throws, kx / l, ky / l); b.kind[src] = KIND.ally; } // (an enemy's blow, for as long as it lands)
-  }
+  setD(w, k, D.hit, runsOver(w, st[S.herd] - 1, x, y, ux, uy, step, of(w, k, D.hit), STAG.hurts, STAG.throws));
 }
 
 /** The stag while the smoke is off it. */

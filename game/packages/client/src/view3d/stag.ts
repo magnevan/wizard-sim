@@ -6,9 +6,10 @@
  */
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { AI, ARCH, DEER_DOES, antlered, herdOut, inLamps, isDark, markerOf, KIND, MAX_BODIES, STAG, STAG_PHASE, THING, deerNow, glowsNow, stagPhase, stagRound, stagShare, stagT, stonesNow, thingOf, walking, windupOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, DEER, DEER_DOES, ROAD_DEER, roadDeerNow, antlered, herdOut, inLamps, isDark, markerOf, KIND, MAX_BODIES, STAG, STAG_PHASE, THING, deerNow, glowsNow, stagPhase, stagRound, stagShare, stagT, stonesNow, thingOf, walking, windupOf, type World } from '@wizard-sim/sim';
 import antlersUrl from '../../../../content/assets/animals/antlers.glb?url';
 import brownUrl from '../../../../content/assets/animals/brown-stag.glb?url';
+import doeUrl from '../../../../content/assets/animals/doe.glb?url';
 import whiteUrl from '../../../../content/assets/animals/white-stag.glb?url';
 import wolfUrl from '../../../../content/assets/animals/wolf.glb?url';
 import { tag } from '../census';
@@ -22,9 +23,9 @@ import { TownLamps } from './town-lamps';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** m of ground under one round of a gait, at the model's own size (tools/kit/fit_wild.py's moves). */
-const STEP: Readonly<Record<string, Record<string, number>>> = { white: { walk: 2.36, run: 6.52, charge: 6.99 }, brown: { walk: 1.83, run: 4.332, charge: 4.562 }, wolf: { prowl: 1.166, run: 3.011 } };
+const STEP: Readonly<Record<string, Record<string, number>>> = { white: { walk: 2.36, run: 6.52, charge: 6.99 }, brown: { walk: 1.83, run: 4.332, charge: 4.562 }, doe: { walk: 1.51, run: 3.565 }, wolf: { prowl: 1.166, run: 3.011 } };
 /** How large each is drawn against its own size in metres made u. */
-const SIZE: Readonly<Record<string, number>> = { white: 0.85, brown: 0.9, wolf: 1 };
+const SIZE: Readonly<Record<string, number>> = { white: 0.85, brown: 0.9, doe: 0.9, wolf: 1 };
 /** s one move takes to go into the next, and the smoke to come off the stag, back on, and off the herd at the end. */
 /** Their walk at its full swing is a parade: how much of it a slow one has, the rest of it standing, and so how much of its step. */
 const AMBLE = 0.62;
@@ -99,6 +100,8 @@ class Beast {
 }
 
 interface Deer { b: Beast; x: number; y: number; vx: number; vy: number; does: number; smoke: number; share: number; hurt: number; side: number; /** Which side it lies on, 1 or -1. */ way: number }
+/** One of the deer beside the roads (sim road-deer.ts). `idle`: s until it does something else where it stands. */
+interface RoadOne { b: Beast; x: number; y: number; go: number; does: number; smoke: number; idle: number }
 interface Wolf { b: Beast; x: number; y: number; face: number; go: number; hp: number; torn: number }
 interface Stone { whole: THREE.Object3D; bits: THREE.Object3D[]; down: number; light: THREE.MeshStandardMaterial[]; glow: number }
 
@@ -109,6 +112,7 @@ export class StagView {
   private readonly deer: Deer[] = [];
   private readonly wolves = new Map<number, Wolf>();
   private readonly dead: (Wolf & { t: number })[] = [];
+  private readonly road = new Map<number, RoadOne>();
   private readonly stones: Stone[] = [];
   private readonly lamps: TownLamps;
   private readonly antlers = new THREE.Group();
@@ -132,17 +136,17 @@ export class StagView {
       g.scene.traverse((o) => { const m = o as THREE.Mesh; o.raycast = () => {}; if (m.isMesh) { const mat = m.material as THREE.MeshStandardMaterial; mat.emissive.set(0xffffff); mat.emissiveMap = mat.map; mat.emissiveIntensity = SHINES; } });
       this.antlers.add(g.scene);
     }).catch((e) => console.warn(`no ${name} to draw`, e)); };
-    load('white', whiteUrl); load('brown', brownUrl); load('wolf', wolfUrl); load('antlers', antlersUrl);
+    load('white', whiteUrl); load('brown', brownUrl); load('doe', doeUrl); load('wolf', wolfUrl); load('antlers', antlersUrl);
   }
 
   hide(): void { if (this.group.parent) MOOD_U.mdGlows.value = 0; this.group.removeFromParent(); this.forget(); }
 
   /** Everything seen so far is of another game: the animals are made anew, and nobody dies of it. */
-  private forget(): void {
+  private forget(road = true): void {
     if (this.t < 0) return;
     this.group.add(this.antlers); // (off the stag's head, which goes)
-    for (const o of [...this.deer, ...this.wolves.values(), ...this.dead]) o.b.dispose();
-    this.deer.length = this.dead.length = this.light.length = 0; this.wolves.clear(); this.under.visible = false; this.edges = 0; this.t = this.tick = -1;
+    for (const o of [...this.deer, ...this.wolves.values(), ...this.dead, ...(road ? this.road.values() : [])]) o.b.dispose();
+    this.deer.length = this.dead.length = this.light.length = 0; this.wolves.clear(); if (road) this.road.clear(); this.under.visible = false; this.edges = 0; this.t = this.tick = -1;
     for (const o of this.stones) { o.whole.removeFromParent(); for (const m of o.bits) m.removeFromParent(); for (const m of o.light) m.dispose(); }
     this.stones.length = 0;
   }
@@ -154,10 +158,11 @@ export class StagView {
     if ((w.clock[0] + alpha) / 60 < this.t - 1) this.forget();
     const t = (w.clock[0] + alpha) / 60, dt = this.t < 0 || t < this.t ? 0 : Math.min(1, t - this.t);
     this.t = t;
+    this.roadside(w, alpha, dt, ground);
     const mid = markerOf(w.def, 'stag');
     const far = eye && mid && inLamps(w) ? ground(mid.x, mid.y).clone().sub(eye).setY(0).length() : 0;
     if (far > FAR) {
-      if (this.stones.length || (this.deer.length && !walking(w))) { this.forget(); this.t = t; }
+      if (this.stones.length || (this.deer.length && !walking(w))) { this.forget(false); this.t = t; }
       this.lamps.hide(); MOOD_U.mdGlows.value = 0;
       if (walking(w) && this.models.has('white') && this.models.has('brown')) this.herd(w, alpha, dt, ground);
       this.hang(w, t, drawnAt, ground);
@@ -226,6 +231,28 @@ export class StagView {
       b.step(made ? n.t / 60 : dt, Math.min(1, speed / STAG.speed), d.smoke);
     }
     this.tick = w.clock[0];
+  }
+
+  /** The few beside a road: they graze, look up at whoever is near, and after dark, all smoke, throw up their heads and run. */
+  private roadside(w: World, alpha: number, dt: number, ground: Ground): void {
+    const now = roadDeerNow(w), seen = new Set<number>();
+    for (const n of now) {
+      const kind = n.n % DEER.each ? 'doe' : 'brown', m = this.models.get(kind);
+      if (!m) continue;
+      seen.add(n.n);
+      let o = this.road.get(n.n);
+      const made = !o;
+      if (!o) { o = { b: new Beast(m, kind, 1 + VARIES * (2 * hash(n.n * 3.7) - 1)), x: n.x, y: n.y, go: 0, does: -1, smoke: +n.smoke, idle: 0 }; this.road.set(n.n, o); this.beasts.add(o.b.root); }
+      const runs = n.does === ROAD_DEER.charges ? DEER.speed : n.does === ROAD_DEER.flees ? DEER.flees : 0, on = alpha * runs / 60, a = n.face * Math.PI * 2, fresh = n.does !== o.does;
+      o.does = n.does; o.go = runs; o.idle -= dt; o.x = n.x + Math.cos(a) * on; o.y = n.y + Math.sin(a) * on;
+      if (runs) o.b.play('run', { speed: runs });
+      else if (n.does === ROAD_DEER.starts) o.b.play('alert', { secs: 0.6, again: fresh });
+      else if (n.watched || n.smoke) { if (o.b.move !== 'alert' && o.b.move !== 'stand') o.b.play('alert', { secs: o.b.long('alert') }); else if (o.b.move === 'alert' && o.b.done) o.b.play('stand', { over: 0.6 }); o.idle = 2 + 2 * hash(n.n); }
+      else if (o.idle <= 0 || fresh) { o.idle = 5 + 8 * Math.random(); o.b.play(Math.random() < 0.7 ? 'graze' : 'stand', { over: 0.6 }); }
+      o.smoke = made ? +n.smoke : Math.max(0, Math.min(1, o.smoke + (n.smoke ? dt : -dt) / CLEARS));
+      o.b.at(ground(o.x, o.y), n.face); o.b.step(dt, runs / STAG.speed, o.smoke);
+    }
+    for (const [n, o] of this.road) if (!seen.has(n)) { o.b.dispose(); this.road.delete(n); }
   }
 
   private pack(w: World, dt: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {

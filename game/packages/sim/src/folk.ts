@@ -12,8 +12,8 @@ import { alive, KIND, MAX_SEATS, type World } from './world';
 /** What one of them is doing. `out` and `in`: in the doorway, on the way through it. `rises`: up again from crouching; `frees`: up from sitting tied. */
 export const FOLK_DOES = { goes: 0, out: 1, in: 2, looks: 3, stands: 4, speaks: 5, points: 6, gives: 7, tends: 8, fetches: 9, runs: 10, cowers: 11, tied: 12, rises: 13, waves: 14, frees: 15 } as const;
 export type Pt = readonly [number, number];
-/** Something said. `by`: which of them; `does`: what goes with it; `gives`: what the party gets as it is said, `takes`: what it pays, if it has that much. `{way}` is where the place they speak of lies. */
-export interface Saying { readonly by: number; readonly text: string; readonly secs: number; readonly does?: number; readonly gives?: readonly (readonly [ItemId, number])[]; readonly takes?: readonly [ItemId, number] }
+/** Something said. `by`: which of them; `does`: what goes with it; `gives`: what the party gets as it is said, `takes`: what it pays, if it has that much; `paid`: said only to a party that has paid somebody so, or only to one that hasn't. `{way}` is where the place they speak of lies. */
+export interface Saying { readonly by: number; readonly text: string; readonly secs: number; readonly does?: number; readonly gives?: readonly (readonly [ItemId, number])[]; readonly takes?: readonly [ItemId, number]; readonly paid?: boolean }
 /** What the road (trip.ts) tells of itself: how a stop stands, who hasn't noticed anybody, where a stop is, and the tag its people carry. */
 export interface Road {
   /** Beaten; fought at all (a game master can pass one by); somebody there now, busy or fighting. */

@@ -4,6 +4,7 @@ import { ARCH, folkLine, KIND, markerOf, MAX_SEATS, NO_INPUT, packHas, step, sto
 import { registerRoom, ROOMS } from '../src/world';
 import { STOP_SLOTS } from '../src/trip-stops';
 import { packGive } from '../src/pack';
+import { spawnEnemy } from '../src/spawn';
 import { room } from './trip-walk';
 
 const ID = 'landb1000007' as Room, T = TALES.chief;
@@ -52,6 +53,27 @@ describe('the gang', () => {
   });
   it('has Sissel by her cart a little further on', () => {
     const w = land(), s = mid(w, 'calm-leaving'); expect(comes(w, s, 12)).toContain("Sissel: They took the goat. There's nothing left to take, so I'm going too.");
+  });
+  it('has her speak to a party that walked past Morten without stopping, and his goblins keep to words of their own', () => {
+    const w = land(), m = mid(w, 'calm-gate'), s = mid(w, 'calm-leaving'); hold(w, { x: m.x - 42, y: m.y }, 2.5);
+    const said: string[] = []; for (let x = m.x - 42; x < s.x; x += 0.5) said.push(...hold(w, { x, y: m.y }, 0.09));
+    expect(said.some((q) => /^Morten/.test(q))).toBe(true); expect(hold(w, s, 6).join('\n')).toMatch(/They took the goat/);
+    const his = T.turns!.told['calm-gate'].words!, g = markerOf(w.def, 'morten-1')!, u = land(); gate(u, 25);
+    const theirs = hold(u, { x: g.x + 0.5, y: g.y + 0.8 }, 40).filter((q) => /^Goblin/.test(q)); expect(theirs.length).toBeGreaterThan(0);
+    for (const q of theirs) { expect(q).not.toMatch(/hand on me|under the hay|telling them/); expect(his).not.toContain(q.slice(8)); }
+  });
+  it('has Morten take his coins once, also when a fight comes by as he does', () => {
+    const w = land(); packGive(w, 'coin', 9); const had = packHas(w, 'coin'), m = mid(w, 'calm-gate'); hold(w, { x: m.x, y: m.y - 42 }, 2.5);
+    let foe = -1; hold(w, m, 30, () => { if (foe < 0 && packHas(w, 'coin') < had) { foe = w.bodies.kind.findIndex((q, i) => i >= MAX_SEATS && q === 0); spawnEnemy(w, ARCH.swarmer, m.x + 6, m.y); } else if (foe >= 0 && w.clock[0] % 90 === 0) w.bodies.kind[foe] = 0; });
+    expect(foe).toBeGreaterThan(0); expect(packHas(w, 'coin')).toBe(had - 2);
+  });
+  it('gives the coins back only to a party that paid', () => {
+    const w = land(); win(w, 'camp'); const v = mid(w, 'village'); hold(w, { x: v.x, y: v.y + 45 }, 3);
+    const had = packHas(w, 'coin'), said = hold(w, { x: v.x, y: v.y + 3 }, 60).join('\n');
+    expect(said).toMatch(/You're not on it/); expect(said).not.toMatch(/your two coins/);
+    // (and the village's own thanks are not lost if the story moves on before the party has come close enough to hear them)
+    const u = land(); win(u, 'village'); u.trip!.stops[k('village') * STOP_SLOTS + 7] = 1; /* (it was fought over: trip.ts SS.met) */ hold(u, { x: v.x, y: v.y + 45 }, 3); win(u, 'camp'); hold(u, { x: v.x, y: v.y + 45 }, 3);
+    const then = packHas(u, 'coin'); hold(u, { x: v.x, y: v.y + 3 }, 60); expect(packHas(u, 'coin') - then).toBe(packHas(w, 'coin') - had);
   });
   it('has Morten own up once one of the three is beaten, once, and take no more coins', () => {
     const w = land(); packGive(w, 'coin', 9); gate(w); const had = packHas(w, 'coin'); expect(gate(w, 30).join('\n')).not.toMatch(/It was me/);

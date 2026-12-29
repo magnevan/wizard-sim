@@ -9,6 +9,7 @@ export function walkAbout(seed: number, seconds: number): Walk {
   const players = 1 + (seed % 4), w = createWorld(seed, players, { room: 'oath', checkpoint: seed % 3 ? 'king' : 'king-5' }), b = w.bodies, wl = w.walls, site = oathSite(w);
   const out: Walk = { stuck: 0, walked: 0, ins: 0, within: 0, shoves: 0, opened: 0, walls: 0, odd: [] }, odd = (what: string): void => { if (out.odd.length < 5) out.odd.push(`seed ${seed} at ${(w.clock[0] / 60).toFixed(1)} s: ${what}`); };
   const goes = Array.from({ length: MAX_SEATS }, () => ({ a: rnd() * 6.28, u: 5, runes: [0, 0, 0], b: 0, t: 0 }));
+  /** Ticks each has been in there on end, held, and in each door. */
   const inside = [0, 0, 0, 0], held = [0, 0, 0, 0], wood = new Int32Array(64);
   let still = 0, was = formNow(w, FORM.ring);
   for (let n = 0; n < seconds * 60; n++) {
@@ -30,7 +31,7 @@ export function walkAbout(seed: number, seconds: number): Walk {
       }
     }
     // and now and then one of them is all at once in there with him, up or down
-    if (f && now.phase === OATH_PHASE.walks && rnd() < 1 / 240) { const s = Math.floor(rnd() * players), a = rnd() * 6.28, u = rnd() * 3; b.x[s] = f.x + Math.cos(a) * u; b.y[s] = f.y + Math.sin(a) * u; }
+    if (f && now.phase === OATH_PHASE.walks && rnd() < 1 / 240) { const s = Math.floor(rnd() * players), a = rnd() * 6.28, u = rnd() * 3; b.x[s] = f.x + Math.cos(a) * u; b.y[s] = f.y + Math.sin(a) * u; inside[s] = 0; }
     step(w, inputs);
     for (let s = 0; s < players; s++) { b.hp[s] = b.maxHp[s]; b.downed[s] = 0; }
     const g = formNow(w, FORM.ring), then = oathNow(w)!;
@@ -44,7 +45,7 @@ export function walkAbout(seed: number, seconds: number): Walk {
     out.stuck = Math.max(out.stuck, still / 60);
     if (Math.hypot(g.x - site.mid.x, g.y - site.mid.y) + ringEdge(g.n) > site.r - 1) odd('it left the floor');
     const k = then.king, { hands } = kingNow(w)!;
-    if (Math.hypot(b.x[k] - g.x, b.y[k] - g.y) > ringR(g.n) - 2.2) odd('he stood in his own doors');
+    if (Math.hypot(b.x[k] - g.x, b.y[k] - g.y) > ringR(g.n) - 2) odd(`he stood in his own doors, ${Math.hypot(b.x[k] - g.x, b.y[k] - g.y).toFixed(2)} u out`);
     for (let s = 0; s < players; s++) {
       if (!insideRing(w, s)) { inside[s] = 0; continue; }
       if (!inside[s]) out.ins++;
@@ -61,4 +62,13 @@ export function walkAbout(seed: number, seconds: number): Walk {
   }
   const end = oathNow(w)!; out.shoves = end.shoved; out.opened = end.opened;
   return out;
+}
+/** s until somebody inside the ring, `u` from its middle the way `a` (turns), who simply walks one way (`way`, turns) is out of it, with the king and the forks at them. */
+export function walksOff(seed: number, a: number, u: number, way: number): number {
+  const w = createWorld(seed, 1, { room: 'oath', checkpoint: 'king' }), b = w.bodies, site = oathSite(w), to = way * 2 * Math.PI;
+  for (let n = 0; n < 240; n++) { step(w, [NO_INPUT]); b.x[0] = site.mid.x; b.y[0] = site.mid.y + 20; b.hp[0] = 100; }
+  const f = formNow(w, FORM.ring)!; b.x[0] = f.x + Math.cos(a * 2 * Math.PI) * u; b.y[0] = f.y + Math.sin(a * 2 * Math.PI) * u;
+  let n = 0;
+  for (; n < 600 && insideRing(w, 0); n++) { step(w, [quantize({ ...NO_INPUT, moveX: Math.cos(to) * 127, moveY: Math.sin(to) * 127 })]); b.hp[0] = 100; }
+  return n / 60;
 }

@@ -42,7 +42,7 @@ export const DOORS = {
   /** s it stays soaked, and s it lies flat. */
   soaked: 9, flat: 5,
   /** Lightning on a soaked one: the share of its damage that whoever carries it takes, and of that what each soaked door further on passes. */
-  shocks: 0.5, passes: 0.35,
+  shocks: 0.45, passes: 0.35,
   /** Cold (or Ice), in runes, that freezes a soaked one, s it stays frozen, the runes of Earth or Ice that break it then, and the share of a formation's pace that it loses with all of its doors frozen. */
   freezes: 0.45, frozen: 9, breaks: 0.9, drags: 0.8,
   /** Touching a burning one: u from the wood, damage, and s until it burns the same wizard again. */

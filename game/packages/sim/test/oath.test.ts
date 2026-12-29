@@ -5,7 +5,7 @@ import {
 } from '../src';
 import { hitsDoor } from '../src/doors';
 import { oathOnce, party, type Style, type Way } from './oath-party';
-import { walkAbout } from './oath-walk';
+import { walkAbout, walksOff } from './oath-walk';
 
 const room = (checkpoint: string, players = 1, seed = 11): World => createWorld(seed, players, { room: 'oath', checkpoint });
 const run = (w: World, ticks: number, each: () => void = () => {}): void => { for (let n = 0; n < ticks; n++) { step(w, [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT]); each(); } };
@@ -236,6 +236,8 @@ describe('how he fights', () => {
     const w = walking(), b = w.bodies, k = oathNow(w)!.king; w.seats.conc[0] = 100; at(w, 9);
     const f = formNow(w, FORM.ring)!; blinks(w, b.x[k], b.y[k]); expect(insideRing(w, 0)).toBe(true); expect(Math.hypot(b.x[0] - b.x[k], b.y[0] - b.y[k])).toBeGreaterThanOrEqual(b.r[0] + b.r[k] - 0.05);
     run(w, 20); blinks(w, f.x, f.y + 11); expect(insideRing(w, 0)).toBe(false); expect(Math.hypot(b.x[0] - f.x, b.y[0] - f.y)).toBeGreaterThan(6);
+    // whichever way they walk from in there, they come out between two doors before long
+    expect(Math.max(...[0.1, 0.35, 0.6, 0.85].map((way, n) => walksOff(3, n * 0.3, 2.6, way)))).toBeLessThan(6);
     // one who is down is left behind
     const left = walking(2); let n = 0; at(left, 2); const lie = (): void => { left.bodies.downed[0] = 1; left.bodies.hp[0] = -20; put(left, 0, oathSite(left).mid.y + 20, 1); }; lie(); const [x, y] = [left.bodies.x[0], left.bodies.y[0]];
     for (; n < T(8) && Math.hypot(left.bodies.x[0] - formNow(left, FORM.ring)!.x, left.bodies.y[0] - formNow(left, FORM.ring)!.y) < 5.5; n++) run(left, 1, lie);

@@ -287,9 +287,12 @@ const SHOTS: Record<string, Shot> = {
   'yoke-ferns': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], yoke: 'ferns', ticks: 20 },
   'yoke-hung': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], yoke: 'hung', ticks: 100 },
   'yoke-end': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], yoke: 'end', ticks: 260 },
-  // the bridge and the king's square (shots-oath.ts)
+  // the bridge and the king's ring (shots-oath.ts)
   'oath-row': { room: 'oath', wiz: [[42, 108], [46, 108]], gob: [], oath: 'row', ticks: 10 },
   'oath-walks': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'walks', ticks: 30 },
+  'oath-sword': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'sword', ticks: 0 },
+  'oath-inside': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'inside', ticks: 0 },
+  'oath-hands': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'hands', ticks: 42 },
   'oath-burns': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'burns', ticks: 40 },
   'oath-open': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'open', ticks: 70 },
   'oath-holds': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'holds', ticks: 14 },

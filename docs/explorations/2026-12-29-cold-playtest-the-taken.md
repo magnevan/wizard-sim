@@ -29,7 +29,7 @@ A second fresh player began 30 u north of the stones and met the necromancer bef
 
 ![Eight stills, a to h, in the order they came](../reference/playtests/2026-12-29-the-taken-stones-first.jpg)
 
-**It holds.** They went for the necromancer because of the threads: "I guessed one person was holding them all" (a, b). They lost twice, came back with the F1 panel read, a ward and Haste, and won on the third go. Every line of his told them what came next (c, e, f). Afterwards Jory's "He asked my name and wrote it down" (h) landed without anything before it: "Oh, that's chilling: the living were next in the book." Of Hanna, whom they had never met: "I'd guess she's in the village and I should bring him news." So the end sends you back to the beginning.
+**It holds.** They went for the necromancer because of the threads: "I guessed one person was holding them all" (a), and found him (b). They lost twice, came back with the F1 panel read, a ward and Haste, and won on the third go. Every line of his told them what came next (c, e, f). Afterwards Jory's "He asked my name and wrote it down" (h) landed without anything before it: "Oh, that's chilling: the living were next in the book." Of Hanna, whom they had never met: "I'd guess she's in the village and I should bring him news." So the end sends you back to the beginning.
 
 **The whispers weren't heard.** They saw the prisoners from the gap in the stones, but fought on the other side of the ring and never came within 6 u before it was over. Nothing was lost by it, and Solvei's hint about the dead who shield him would have helped: his bar "still looked nearly full" after three hits, "which was disheartening".
 

@@ -1795,8 +1795,8 @@ function quay(f: Floor, waters: Floor[], bottom: number, country: boolean): THRE
     const [ax, ay] = outer[i], [bx, by] = outer[(i + 1) % outer.length], L = Math.hypot(bx - ax, by - ay);
     if (L < 1e-4) continue;
     const mx = (ax + bx) / 2, my = (ay + by) / 2, nx = (by - ay) / L, ny = -(bx - ax) / L, e = 0.3;
-    const out = waters.find((w) => inFloor(mx + nx * e, my + ny * e, w)) ? 1 : waters.find((w) => inFloor(mx - nx * e, my - ny * e, w)) ? -1 : 0;
-    if (!out || inFloor(mx + nx * e * out, my + ny * e * out, f)) continue;
+    const out = [1, -1].find((q) => !inFloor(mx + nx * e * q, my + ny * e * q, f) && waters.some((w) => inFloor(mx + nx * e * q, my + ny * e * q, w)));   // (water may run on under the deck too)
+    if (!out) continue;
     const ox = nx * out * r * 0.2, oy = ny * out * r * 0.2, lo = top - yOf(QUAY.fascia);
     beam.push(ax - ox, top - 0.01, ay - oy, bx - ox, top - 0.01, by - oy, bx + ox, top, by + oy, ax - ox, top - 0.01, ay - oy, bx + ox, top, by + oy, ax + ox, top, ay + oy);   // (its top, in under the planks: no slit between them)
     beam.push(ax + ox, top, ay + oy, bx + ox, top, by + oy, bx + ox, lo, by + oy, ax + ox, top, ay + oy, bx + ox, lo, by + oy, ax + ox, lo, ay + oy);

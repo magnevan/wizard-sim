@@ -31,6 +31,14 @@ describe('a plank bridge', () => {
       for (let k = 0, p = g.getAttribute('position'); k < p.count; k++) { const w = d === deck ? p.getZ(k) : p.getX(k); expect(Math.min(Math.abs(w - 4), Math.abs(w - 14))).toBeLessThan(1); }
     }
   });
+  it('lies at any angle, no wider or longer than its deck', () => {
+    for (const a of [0.4, 1.2, 2.5]) {
+      const [c, n] = [Math.cos(a), Math.sin(a)], d = deck.map(([x, y]) => [x * c - y * n, x * n + y * c]), g = boards(d, 2)!, p = g.getAttribute('position');
+      expect(up(g)).toBeGreaterThan(0.9 * 300);
+      for (let k = 0; k < p.count; k++) { const u = p.getX(k) * c + p.getZ(k) * n, v = p.getZ(k) * c - p.getX(k) * n; expect(u > 9.8 && u < 40.2 && v > 3.6 && v < 14.4).toBe(true); }
+      expect(holds(logs(d, 2)!)).toBeGreaterThan(0);
+    }
+  });
   it('has stones at its four ends, none where the ground is taken', () => {
     const all = footings(deck, 1, () => true);
     expect(new Set(all.map((s) => `${s.x > 25} ${s.y > 9}`)).size).toBe(4);

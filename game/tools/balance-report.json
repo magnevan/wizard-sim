@@ -3838,6 +3838,97 @@
      "sustained": 7.5
     }
    ]
+  },
+  {
+   "archetype": "The chief",
+   "hp": 520,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 28.6,
+     "sustained": 28.6
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 13.2,
+     "sustained": 18.4
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 37,
+     "sustained": 37
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 15.8,
+     "sustained": 23.4
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 13.1,
+     "sustained": 18.2
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 36.2,
+     "sustained": 36.2
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 16.6,
+     "sustained": 22.9
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 94.9,
+     "sustained": 94.9
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 43.5,
+     "sustained": 60.3
+    },
+    {
+     "spell": "Water spray",
+     "burst": 168.7,
+     "sustained": 168.7
+    },
+    {
+     "spell": "Rock",
+     "burst": 22.4,
+     "sustained": 32.5
+    },
+    {
+     "spell": "Rock",
+     "burst": 10.4,
+     "sustained": 29.7
+    },
+    {
+     "spell": "Fireball",
+     "burst": 8.7,
+     "sustained": 24.8
+    },
+    {
+     "spell": "Rock",
+     "burst": 6.8,
+     "sustained": 28.6
+    },
+    {
+     "spell": "Water spray",
+     "burst": 15.4,
+     "sustained": 21.4
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 11.9,
+     "sustained": 34.1
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 15.2,
+     "sustained": 43.3
+    }
+   ]
   }
  ],
  "threat": [
@@ -4144,6 +4235,14 @@
    "dps": 0,
    "secondsToKillWizard": null,
    "speed": 0
+  },
+  {
+   "archetype": "The chief",
+   "damage": 30,
+   "cycle": 2.4,
+   "dps": 12.5,
+   "secondsToKillWizard": 8,
+   "speed": 2.7
   }
  ],
  "waves": [

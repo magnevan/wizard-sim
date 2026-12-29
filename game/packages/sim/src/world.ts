@@ -257,7 +257,7 @@ export const WARD_SLOTS = 2 * MAX_SEATS;
 export const AURA_SLOTS = MAX_SEATS * MAX_BIND;
 
 /** What a missile is: `rock` is Earth's (charged), `healStone` bursts where it lands, `arrow` is an archer's, whoever a Mirror makes its owner; `pot` bursts where it lands (tx, ty) and `great` is the great crossbow's (jobs.ts). */
-export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4, pot: 5, great: 6 } as const;
+export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4, pot: 5, great: 6, ham: 7 } as const;
 
 export interface Missiles {
   alive: Uint8Array;
@@ -617,7 +617,7 @@ export interface CourtFight { state: Int32Array; stares: Int32Array }
 export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; lamps: Int32Array; seat: Int32Array }
 /** A trip (trip.ts): SS slots per stop, the added ones after the road's own; per added one its spot, plus one, and its crew; steps each kind of enemy is tuned by (FOES x FOE_STATS); how many of a game master's moves have been made (cheats.ts); which of the town's lamps burn; ticks with everybody down; how far along the road anybody has been, 0 to 1; and per body its stop, plus one, and its place in that stop's list. */
 /** (`onward`: ticks the party has stood at a way out, and 1 if it came from another land. `fires`: 1 for each of the room's fires on the ground that Water or Cold has put out) */
-export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; onward: Int32Array; lamps: Uint8Array; heat: Int32Array; fires: Uint8Array; haul: Float64Array; thorns: Int32Array; hold: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
+export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; onward: Int32Array; lamps: Uint8Array; heat: Int32Array; fires: Uint8Array; haul: Float64Array; chair: Float64Array; barn: Int32Array; stand: Float64Array; rick: Int32Array; thorns: Int32Array; hold: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
 /**
  * A night camp (night-camp.ts): NS slots; per seat what they do with the evening (CAMP_ACT), the element they attune to, whether they sit by the fire (SIT), are ready to sleep, and have stood still since they sat down (on their way there: the ticks it has taken);
  * per seat what they are about to put down (HOLD), where they point, an x and a y from them each, the buttons of their last tick, and whether their buttons are kept from their wizard until they let go of them;

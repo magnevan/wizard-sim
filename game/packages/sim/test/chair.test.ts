@@ -1,0 +1,100 @@
+/** The gang's chief in his armchair (chair.ts): what hurts whom, how he falls, who picks him up, where he goes, and how it ends. On the first road, with the story's marker put on it. */
+import { describe, expect, it } from 'vitest';
+import { ARCH, CHAIR, CHAIR_PHASE as P, chairNow, chairTold, KIND, markerOf, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MISSILE, neighbourAt, NEIGHBOURS, NO_INPUT, step, stopLine, STOP_PHASE, STOPS, taleEnded, type Room, type World } from '../src';
+import { registerRoom, ROOMS } from '../src/world';
+import { STOP_SLOTS } from '../src/trip-stops';
+import { room } from './trip-walk';
+
+const ID = 'landb1000008' as Room;
+let made = false;
+const land = (seats = 1): World => {
+  room(1, undefined, 3, 'trip');
+  if (!made) { made = true; const def = ROOMS['trip' as Room]; registerRoom(ID, { ...def, id: ID, markers: [...def.markers, { ...def.markers.find((m) => m.id === 'fire')!, id: 'tale-chief' }] }); }
+  return room(seats, undefined, 3, ID);
+};
+const k = (id: string): number => STOPS.findIndex((s) => s.id === id), phase = (w: World, id: string): number => w.trip!.stops[k(id) * STOP_SLOTS];
+const mid = (w: World, id: string) => markerOf(w.def, STOPS[k(id)].at)!;
+interface At { x: number; y: number }
+/** Seat 0 stands at `at` (or goes after him, `stay` u off) and can't be hurt, for so long or until `done`. */
+function hold(w: World, at: At, secs: number, done = (): boolean => false): string[] {
+  const said: string[] = [], b = w.bodies;
+  for (let t = 0; t < secs * 60 && !done(); t++) {
+    b.hp[0] = b.maxHp[0]; b.x[0] = at.x; b.y[0] = at.y; b.stun[0] = b.down[0] = 0; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT));
+    const l = stopLine(w, [0]); if (l?.who === 'The chief' && !said.includes(l.text)) said.push(l.text);
+  }
+  return said;
+}
+/** The party comes to the camp and he has seen them. */
+function met(w: World): At {
+  const c = mid(w, 'camp'); hold(w, { x: c.x, y: c.y - 60 }, 2);
+  const n = chairNow(w)!, at = { x: n.x, y: n.y + 9 }; hold(w, at, 1); return at;
+}
+const drop = (w: World): void => { for (const i of chairNow(w)!.bearers) if (i >= 0) w.bodies.hp[i] = 0; };
+const is = (w: World, p: number) => (): boolean => chairNow(w)?.phase === p;
+
+describe('the chief in his chair', () => {
+  it('sits up there with four who carry him, and nothing touches him: it goes to whoever carries him', () => {
+    const w = land(), at = met(w), c = chairNow(w)!, b = w.bodies;
+    expect(c.phase).toBe(P.borne); expect(c.bearers.filter((i) => i >= 0)).toHaveLength(4); expect(b.arch[c.chief]).toBe(ARCH.chief);
+    const before = c.bearers.reduce((s, i) => s + b.hp[i], 0); b.hp[c.chief] -= 10; hold(w, at, 1 / 60);
+    expect(b.hp[c.chief]).toBe(b.maxHp[c.chief]); expect(c.bearers.reduce((s, i) => s + b.hp[i], 0)).toBeCloseTo(before - 10, 3);
+  });
+  it('throws hams, one at a time, that hurt whoever stands where they come down', () => {
+    const w = land(), at = met(w); let thrown = 0, hurt = 0, last = -1;
+    for (let t = 0; t < 60 * 11; t++) { hold(w, at, 1 / 60); const c = chairNow(w)!; if (c.phase !== P.borne) break;
+      for (let j = 0; j < MAX_MISSILES; j++) if (w.missiles.alive[j] && w.missiles.type[j] === MISSILE.ham && w.missiles.owner[j] === c.chief && c.threw < 2 / 60 && w.clock[0] > last + 30) { thrown++; last = w.clock[0]; }
+      hurt += w.events.filter((e) => e.kind === 'hit' && e.who === 0 && e.by === c.chief).length; }
+    expect(thrown).toBeGreaterThanOrEqual(2); expect(thrown).toBeLessThanOrEqual(4); expect(hurt).toBeGreaterThan(0);
+  });
+  it('falls with fewer than two to hold it, and loses no more than his share before they pick him up and run', () => {
+    const w = land(), at = met(w), b = w.bodies, i = chairNow(w)!.chief, full = b.maxHp[i];
+    const [one] = chairNow(w)!.bearers; b.hp[one] = 0; hold(w, at, 0.2); expect(chairNow(w)!.phase).toBe(P.borne);
+    drop(w); hold(w, at, 0.2); expect(chairNow(w)!.phase).toBe(P.down);
+    for (let q = 0; q < 5; q++) { b.hp[i] -= full * 0.2; hold(w, at, 0.2); }
+    expect(b.hp[i]).toBeCloseTo(full * CHAIR.floors[0], 0);
+    hold(w, at, 40, () => !is(w, P.down)());
+    expect(chairNow(w)!.phase).toBe(P.flees); expect(chairNow(w)!.t).toBeLessThan(1); expect(chairTold(w)).toBeGreaterThanOrEqual(0); expect(chairTold(w)).not.toBe(k('camp'));
+  });
+  it('keeps what he has lost, isn\'t sent back to where he was, and ends on foot, sulking, with the land\'s story over', () => {
+    const w = land(), b = w.bodies; let at = met(w); const been = [k('camp')], said: string[] = [];
+    for (let fall = 1; fall <= 3; fall++) {
+      drop(w); said.push(...hold(w, at, 0.5)); expect(chairNow(w)!.phase, `fall ${fall}`).toBe(P.down);
+      const i = chairNow(w)!.chief; b.hp[i] = 1; hold(w, at, 0.1); const left = b.hp[i] / b.maxHp[i]; expect(left).toBeCloseTo(CHAIR.floors[fall - 1], 2);
+      said.push(...hold(w, at, 40, () => !is(w, P.down)()));
+      if (fall === 3) break;
+      const to = chairTold(w);
+      // (on this road only one of the three is there: the second time he has nowhere left to go, and fights on)
+      if (fall === 2) { expect(chairNow(w)!.phase).toBe(P.borne); expect(to).toBe(been[1]); hold(w, at, 0.3); continue; }
+      expect(been).not.toContain(to); been.push(to); hold(w, at, 45, () => !chairNow(w));
+      const m = mid(w, STOPS[to].id); hold(w, { x: m.x, y: m.y - 80 }, 2); hold(w, { x: m.x, y: m.y - 60 }, 1);
+      const n = chairNow(w)!; expect(n.phase).toBe(P.borne); expect(b.hp[n.chief] / b.maxHp[n.chief]).toBeCloseTo(left, 2);
+      at = { x: n.x, y: n.y + 9 }; said.push(...hold(w, at, 1));
+    }
+    expect(chairNow(w)!.phase).toBe(P.afoot); expect(taleEnded(w)).toBe(false);
+    hold(w, at, CHAIR.stands + 0.5); const i = chairNow(w)!.chief; b.hp[i] = 0; said.push(...hold(w, at, 1));
+    expect(chairNow(w)!.phase).toBe(P.sulks); expect(b.kind[i]).toBe(KIND.ally); expect(taleEnded(w)).toBe(true); expect(phase(w, 'camp')).toBe(STOP_PHASE.won);
+    expect(said).toContain("Up! Up! Not you lot. The chair!"); expect(said).toContain("All right. All right! It wasn't even that comfortable."); expect(new Set(said).size).toBeGreaterThanOrEqual(6);
+  });
+  it('gets up by himself when nobody comes for him', () => {
+    const w = land(), at = met(w), b = w.bodies; drop(w); hold(w, at, 0.5);
+    hold(w, at, 30, () => { for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && i !== chairNow(w)!.chief) b.hp[i] = 0; return !is(w, P.down)(); });
+    expect(chairNow(w)!.phase).toBe(P.afoot);
+  });
+  it('is up there with four again after a party that left, no healthier than they left him', () => {
+    const w = land(), at = met(w), b = w.bodies; drop(w); hold(w, at, 0.5); b.hp[chairNow(w)!.chief] = 1; hold(w, at, 0.5);
+    const left = b.hp[chairNow(w)!.chief]; hold(w, { x: at.x - 160, y: at.y - 160 }, 20);
+    const to = chairTold(w), m = mid(w, STOPS[to].id); hold(w, { x: m.x, y: m.y - 80 }, 2); hold(w, { x: m.x, y: m.y - 55 }, 1);
+    const n = chairNow(w)!; expect(n.phase).toBe(P.borne); expect(n.bearers.filter((i) => i >= 0)).toHaveLength(4); expect(b.hp[n.chief]).toBeCloseTo(left, 0);
+  });
+  it('ends with the village round him once every leader the land has is beaten, and has that fall before him again if the party leaves', () => {
+    const w = land(), b = w.bodies, folk = (): number => Array.from({ length: MAX_BODIES }, (_, i) => i).filter((i) => neighbourAt(w, i) >= 0).length;
+    for (const id of ['bridge', 'village', 'potmakers']) if (markerOf(w.def, STOPS[k(id)].at)) w.trip!.stops[k(id) * STOP_SLOTS] = STOP_PHASE.won;
+    let at = met(w);
+    const last = (): void => { for (let q = 0; q < 3 && !folk(); q++) { hold(w, at, 40, is(w, P.borne)); hold(w, at, 0.3); drop(w); hold(w, at, 0.5); expect(chairNow(w)!.phase).toBe(P.down); if (folk()) break; hold(w, at, 40, () => !is(w, P.down)()); } };
+    last(); expect(folk()).toBe(NEIGHBOURS.who.length);
+    hold(w, { x: at.x - 160, y: at.y - 160 }, 5); expect(folk()).toBe(0); expect(taleEnded(w)).toBe(false);
+    at = met(w); expect(chairNow(w)!.phase).toBe(P.borne); last(); expect(folk()).toBe(NEIGHBOURS.who.length);
+    hold(w, at, 45, () => taleEnded(w)); expect(chairNow(w)!.phase).toBe(P.sulks); expect(b.kind[chairNow(w)!.chief]).toBe(KIND.ally);
+  });
+  it('isn\'t there at all on another land', () => { const w = room(1, undefined, 3, 'trip'), c = mid(w, 'camp'); hold(w, { x: c.x, y: c.y - 60 }, 2); expect(chairNow(w)).toBeUndefined(); });
+});

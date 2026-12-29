@@ -10,6 +10,7 @@
  */
 import { ARCH, standsBy } from './archetypes';
 import { T } from './config';
+import { neighbourDoes } from './neighbours';
 import { crowdDoes, crowdForgets, crowdLine, crowdTold, isCrowded, CROWD_SLOTS, tickCrowds } from './bystanders';
 import { faceTo, FOLK_DOES, marker, nearest, pointTo, trouble, wayTo, type FolkLine, type Pt, type Road, type Saying } from './folk';
 import { len } from './geom';
@@ -134,10 +135,10 @@ function whoIs(w: World, i: number): [number, number] | undefined {
 }
 const spotOf = (w: World, h: number, [dx, dy]: Pt): Pt => { const m = marker(w, HOME_LIST[h].home.from)!; return [m.x + dx, m.y + dy]; };
 /** Which of its home's people body i is, what they do, for how many ticks, and whether they are getting away from something; undefined for anybody else. */
-export function folkDoes(w: World, i: number): { who: number; does: number; t: number; hurries: boolean; gives?: Saying['gives'] } | undefined {
+export function folkDoes(w: World, i: number): { who: number; does: number; t: number; hurries: boolean; gives?: Saying['gives']; fork?: boolean } | undefined {
   const who = whoIs(w, i);
   if (!who && w.folk && w.trip && inTown(w, i)) { const t = townSpeaks(w, i); return { who: w.trip.place[i], does: t >= 0 ? D.speaks : !townFights(w) ? D.stands : townsman(w, i) === TOWNSFOLK.cowers ? D.cowers : D.looks, t: t >= 0 ? t : w.clock[0] + w.trip.place[i] * 97, hurries: false }; }
-  if (!who) return w.folk ? crowdDoes(w, i) : undefined;
+  if (!who) return w.folk ? crowdDoes(w, i) ?? neighbourDoes(w, i) : undefined;
   const [h, p] = who, f = w.folk!;
   return { who: p, does: f.one[of(h, p, O.does)], t: f.one[of(h, p, O.t)], hurries: f.state[at(h, S.phase)] === P.hides, ...(f.one[of(h, p, O.does)] === D.gives && { gives: sayingNow(w, h)?.gives }) };
 }

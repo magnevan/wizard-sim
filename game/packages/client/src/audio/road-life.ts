@@ -14,7 +14,7 @@ const WORK: Readonly<Record<string, WorkSound>> = { cutters: 'axe', diggers: 'di
 /** Who makes himself heard while he waits, and as what. A shade never does. */
 const IDLE: Readonly<Record<number, IdleVoice>> = {
   [ARCH.swarmer]: 'goblin', [ARCH.caster]: 'goblin', [ARCH.shieldbearer]: 'goblin', [ARCH.grabber]: 'goblin', [ARCH.wheeler]: 'goblin', [ARCH.firepot]: 'goblin', [ARCH.boltcart]: 'goblin', [ARCH.beekeeper]: 'goblin',
-  [ARCH.brute]: 'brute', [ARCH.skeleton]: 'bones', [ARCH.deadKnight]: 'bones', [ARCH.cultist]: 'cult', [ARCH.cultPriest]: 'cult',
+  [ARCH.brute]: 'brute', [ARCH.chief]: 'brute', [ARCH.skeleton]: 'bones', [ARCH.deadKnight]: 'bones', [ARCH.cultist]: 'cult', [ARCH.cultPriest]: 'cult',
 };
 const TOWN = STOPS.findIndex((s) => s.id === 'town');
 /** The stops whose crews lie in wait for somebody: they keep quiet. */

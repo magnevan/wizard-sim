@@ -478,7 +478,7 @@ export class Standins {
     const m = w.missiles, B = this.batch, t = f.t;
     for (let j = 0; j < MAX_MISSILES; j++) {
       if (!inFlight(w, j)) continue;
-      if (shotKind(w, j) || isArrow(w, j) || m.type[j] === MISSILE.pot) continue;   // fx/weapons.ts, fx/arrows.ts, fx/goblin-jobs.ts
+      if (shotKind(w, j) || isArrow(w, j) || m.type[j] === MISSILE.pot || m.type[j] === MISSILE.ham) continue;   // fx/weapons.ts, fx/arrows.ts, fx/goblin-jobs.ts
       if (!this.standin.earth && plainRock(w, j)) continue;   // fx/earth.ts
       if (!this.standin.ice && this.iceShard?.(w, j)) continue;   // fx/ice-stream.ts
       if (!this.standin.earth && this.carriedRock?.(w, j)) continue;   // a carried look (missile-look.ts)

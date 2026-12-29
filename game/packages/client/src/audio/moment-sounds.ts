@@ -5,12 +5,13 @@
  * then only the wave is heard, as it is seen. Pure, as the set pieces are.
  * why: design/2026-12-29-the-fight-stands-still
  */
-import { MOMENTS, moment, type World } from '@wizard-sim/sim';
+import { MOMENT, MOMENTS, moment, type World } from '@wizard-sim/sim';
+import { CALL } from '../call-times';
 import { composeGraveWave, composeMoment } from './recipes';
 import type { Beat, Hum } from './set-pieces';
 
-/** s in at which one no longer starts (somebody joined in the middle), before the end from which it counts as seen out, and that the recording rings on after it. */
-const M = { late: 0.4, end: 0.1, rings: 1.2 } as const;
+/** s in at which one no longer starts (somebody joined in the middle), before the end from which it counts as seen out, that the recording rings on after it, and in before which nobody can have gone on. */
+const M = { late: 0.4, end: 0.1, rings: 1.2, foreseen: MOMENT.pass * 0.9 } as const;
 
 export class MomentSounds {
   /** The one that sounds: which of them it is, how far along it is (s), and how long since it was over. */
@@ -30,14 +31,15 @@ export class MomentSounds {
       return [];
     }
     if (!was) return [];
-    const cut = !was.over && was.t < was.s - M.end;
+    // (a call whose wave runs already is heard out; one that was only foreseen, and didn't come, is dropped without a wave)
+    const cut = !was.over && was.t < (was.fail ? was.s - M.end : CALL.down);
     if (cut || (was.over += dt) > M.rings) this.on = null;
-    return cut && !was.fail ? [{ x: was.x, y: was.y, make: composeGraveWave }] : [];
+    return cut && !was.fail && was.t >= M.foreseen ? [{ x: was.x, y: was.y, make: composeGraveWave }] : [];
   }
 
-  /** The recording, for as long as it is wanted. */
+  /** The recording, for as long as it is wanted. It can't be picked up in the middle: once a stalled link has silenced it, the rest is silent. */
   hums(): Hum[] {
     const o = this.on;
-    return o ? [{ id: `moment:${o.n % 4}|${o.fail ? 'alone' : 'call'}`, x: o.x, y: o.y, gain: 1, plan: () => composeMoment(o.fail, o.from) }] : [];
+    return o ? [{ id: `moment:${o.n % 4}|${o.fail ? 'alone' : 'call'}`, x: o.x, y: o.y, gain: 1, plan: () => (o.t - o.from > M.late ? { ...composeMoment(o.fail, 0), layers: [] } : composeMoment(o.fail, o.t)) }] : [];
   }
 }

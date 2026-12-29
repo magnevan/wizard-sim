@@ -35,6 +35,16 @@ describe('the necromancer is heard while the fight stands still', () => {
     expect(once).toEqual([]);
   });
   it('a call cut short stops, and only the wave is heard', () => expect(hear(1, 0, 60)).toMatchObject({ rang: 0, once: ['moment:wave'] }));
+  it('a call cut short as the wave runs already is heard out, and the wave comes once', () => {
+    const { rang, once } = hear(1, 0, Math.round(2.9 * 60));
+    expect(once).toEqual([]); expect(rang * DT).toBeGreaterThan(0.9);
+  });
+  it('one that was only foreseen, and gone before anybody could go on, has no wave', () => expect(hear(1, 0, 20)).toMatchObject({ rang: 0, once: [] }));
+  it('asked for again in the middle, after a stall, it does not begin anew', () => {
+    const s = new MomentSounds();
+    for (let t = 0; t < 120; t++) { s.step(world(1, t), DT); if (t === 5) expect(s.hums()[0].plan().layers).toHaveLength(1); }
+    expect(s.hums()[0].plan().layers).toEqual([]);
+  });
   it('with nobody left, cut short is silent', () => expect(hear(3, 0, 60)).toMatchObject({ ids: new Set(['moment:0|alone']), rang: 0, once: [] }));
   it('whoever joins in the middle hears none of it', () => expect(hear(1, 90, whole)).toMatchObject({ ids: new Set(), once: [] }));
   it('a replay that steps back a little goes on with the same sound', () => {

@@ -38,8 +38,8 @@ export const HAUL_PHASE = { none: 0, tied: 1, off: 2, free: 3, gone: 4 } as cons
 /** w.trip.haul slots: where the sledge is and which way it points (turns); which way it goes (0 back, 1 on) and the marker it goes to next; whoever has the rope or runs for it, plus one; ticks the rope has lain there, or, once they are free, the tick they were freed; and the villager's body, plus one. */
 const H = { phase: 0, x: 1, y: 2, face: 3, side: 4, next: 5, by: 6, lain: 7, who: 8 } as const;
 export const HAUL_SLOTS = 9;
-/** Who of the people along the roads it is, for whoever draws them. */
-const VILLAGER = 2;
+/** Who of the people along the roads it is, for whoever draws them; whoever they got away with is drawn the same at the stones (bystanders.ts `brought`). */
+export const VILLAGER = 2;
 
 /** Who else can pull, besides ordinary goblins. */
 const HANDY: readonly number[] = [ARCH.caster, ARCH.grabber, ARCH.shieldbearer];

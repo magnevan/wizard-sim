@@ -26,6 +26,8 @@ import type { Yoke } from './furrow-yard';
 import type { Oath } from './oath-king';
 import type { Ox } from './ox';
 import type { Stag } from './stag';
+import type { Sledge } from './sledge';
+import type { Buckets } from './buckets';
 import type { Carter } from './carter-state';
 import { withCarter } from './carter-road';
 import { withHunter } from './hunter-tree';
@@ -419,6 +421,11 @@ export const EV = {
   rootHolds: 63, rootSnaps: 64, yokeCracks: 65,
   /** Notes from the old stones (stag.ts): the lamp at (x, y) caught (`amount` 1) or went out (0); the stag got up from (x, y) for round `amount`. */
   glow: 66, stagRound: 67,
+  /**
+   * Notes from the war (sledge.ts, buckets.ts), at (x, y): a bucket is thrown, or poured out (`amount` 1); side `amount` of the ice cracks, is
+   * gone, stands again; the wagon starts down; the gate is rammed (`amount`: what it still stands, -1: too slow to count); the wagon falls to pieces; the warlord swings.
+   */
+  bucket: 76, iceCracks: 77, iceOpens: 78, iceCloses: 79, sledgeGoes: 80, gateRammed: 81, sledgeBreaks: 82, lordSwings: 83,
   // doors.ts: one catches fire, burns out, falls; forks thrust. oath-king.ts: the ring opens, is shoved back, and the king's horn; oath-sword.ts: he blows it for the hands
   doorCatches: 68, doorAsh: 69, doorFalls: 70, forks: 71, ringOpens: 72, shoved: 73, kingHorn: 74, kingCalls: 75,
 } as const;
@@ -1009,6 +1016,9 @@ export interface World {
   ox: Ox | null;
   /** The stag and its herd (stag.ts). */
   stag: Stag | null;
+  /** The warlord's wagon of ice (sledge.ts), and goblins with buckets (buckets.ts). */
+  sledge: Sledge | null;
+  buckets: Buckets | null;
   /** The deer beside the roads of the lamps' land (road-deer.ts). */
   deer: RoadDeer | null;
   /** The wolves on its open roads (wolves.ts). */
@@ -1309,7 +1319,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, sledge: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

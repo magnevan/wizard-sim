@@ -19,7 +19,7 @@ import { PAWS, crashedFor, isBoar, pawAt } from './boar-moves';
 /** Of a kind drawn at once, clods, roots; and s the fallen lie before they sink. */
 const MOST = 24, CLODS = 240, ROOTS = 48, LIES = 3.5, SINKS = 1;
 /** Drawn size: u to a model's metre. */
-const SIZE: Readonly<Record<number, number>> = { [ARCH.rootwalker]: 1.4, [ARCH.rootling]: 0.68 };
+const SIZE: Readonly<Record<number, number>> = { [ARCH.rootwalker]: 1.4, [ARCH.rootling]: 0.6 };
 /** u it covers in one whole stride, at size 1. */
 const STRIDE = 1.15;
 
@@ -88,7 +88,7 @@ interface Seen { arch: number; x: number; y: number; face: number; stride: numbe
 interface Fallen extends Seen { at: number; seed: number }
 
 const ICE: Over = [0.55, 0.85, 1.15, 0.75], HURT: Over = [1.6, 1.35, 1.1, 0], CHAR: Over = [0.12, 0.08, 0.06, 0.5];
-const SOIL = new THREE.Color('#5b3d26'), HUSK = new THREE.Color('#a8763c'), MOTE = new THREE.Color(0.12, 1.1, 0.1);
+const SOIL = new THREE.Color('#5b3d26'), DUST = new THREE.Color('#cfa877'), HUSK = new THREE.Color('#a8763c'), MOTE = new THREE.Color(0.12, 1.1, 0.1);
 
 /** A seed pod as big as a cabbage: a ribbed husk on three stub roots, a pale tip. */
 function podGeometry(): THREE.BufferGeometry {
@@ -258,9 +258,9 @@ export class FurrowFoes {
       PAWS.forEach((from, k) => {
         const u = (at - from) / 0.45, side = (k ? -0.35 : 0.35) * size;
         if (u <= 0 || u >= 1) return;
-        for (let j = 0; j < 11; j++) {
-          const id = i * 41 + k * 17 + j, back = 0.55 * size - (0.4 + 1.5 * hash(id)) * size * u * (2 - u), out = side + (hash(id + 60) - 0.5) * 1.5 * size * u;
-          this.clod(ground(x + cx * back - cy * out, y + cy * back + cx * out), 0.05 + 4 * u * (1 - u) * (0.35 + 0.7 * hash(id + 30)) * size, (0.7 + 0.8 * hash(id + 9)) * (1 - u * u) * size, u * 8 + j, SOIL);
+        for (let j = 0; j < 14; j++) {
+          const id = i * 41 + k * 17 + j, back = 0.55 * size - (0.4 + 2 * hash(id)) * size * u * (2 - u), out = side * 1.6 + (hash(id + 60) - 0.5) * 3 * size * u;
+          this.clod(ground(x + cx * back - cy * out, y + cy * back + cx * out), 0.05 + 4 * u * (1 - u) * (0.35 + 0.7 * hash(id + 30)) * size, (0.8 + 1.1 * hash(id + 9)) * (1 - u * u) * size, u * 8 + j, j % 3 ? DUST : SOIL);
         }
       });
     }

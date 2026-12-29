@@ -105,6 +105,7 @@ const SHOTS = [
   ...[['roots', 60], ['roots', 170], ['roots', 260], ['boars', 60], ['boars', 100], ['boars', 170], ['wallow', 110], ['wallow', 200]].map(([at, ticks]) => ({ name: `furrow-${at}-${ticks}`, q: `shot=foes&at=${at}&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
   // the same, felled: what they leave behind; and somebody casting Life beside the walkers (--only furrow-fall-100,furrow-life-150)
   ...[['roots', 62], ['roots', 100], ['roots', 390], ['roots', 520], ['boars', 60], ['boars', 100]].map(([at, ticks]) => ({ name: `furrow-fall-${at}-${ticks}`, q: `shot=foes-fall&at=${at}&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
+  ...[145, 165, 190].map((ticks) => ({ name: `furrow-wall-${ticks}`, q: `shot=foes-wall&at=boars&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
   ...[70, 95, 150].map((ticks) => ({ name: `furrow-life-${ticks}`, q: `shot=foes-life&at=roots&shotTicks=${ticks}&cam=22&mood=golden&local=0` })),
   // whole packs a moment after they come (--only packs-line,packs-round and so on; sim foes.ts)
   ...['line', 'camp', 'mender', 'chase', 'pincer', 'ahead', 'round', 'bunch', 'apart', 'swarm'].map((at) => ({ name: `packs-${at}`, q: `shot=foes&at=${at}&shotTicks=45&cam=30&mood=golden&local=0` })),

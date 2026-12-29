@@ -2,7 +2,7 @@
  "schema": 1,
  "name": "ox-barn",
  "cell": 1.2,
- "notes": "Turid's barn, in the story of the long furrow: hollow, with a doorway in its gable that an ox as wide as a cart and as high as a house wall walks in at (4 m wide, 4 m high; he is 2.4 m by 3.4 m), its two door leaves folded back against the front, and dark inside. The front is its south side; stand a marker for where he lies down 3 u in from it. It takes its walls and roof from the look it stands in (tools/kit/looks).",
+ "notes": "Turid's barn, in the story of the long furrow: hollow, with a doorway in its gable that an ox as wide as a cart and as high as a house wall walks in at (4 m wide, 4 m high; he is 2.4 m by 3.4 m), its two door leaves folded back against the front, and dark inside. The front is its south side; stand the marker for where his chest lies down 0.7 of a cell (1.4 u) in from it, as furrow.scene.json does: his head is in the dark then and the rest of him out in the yard. It takes its walls and roof from the look it stands in (tools/kit/looks).",
  "volumes": [
   {"id":"v1","name":"barn","poly":[[-3.25,-3.25],[3.25,-3.25],[3.25,3.25],[-3.25,3.25]],"base":0,"top":4.3,"roof":{"kind":"gable","pitch":44,"axis":"y","edge":0,"eave":0.5,"verge":0.4,"thick":0.2},"arcade":{"walls":[2],"bay":6,"pier":1.9,"thick":0.5,"spring":4.0,"head":"flat"}},
   {"id":"v2","name":"west leaf","poly":[[-3.2,3.25],[-1.72,3.25],[-1.72,3.4],[-3.2,3.4]],"base":0.12,"top":3.95,"roof":{"kind":"flat","pitch":44,"axis":"y","edge":0,"eave":0,"verge":0,"thick":0},"openings":[{"id":"o1","name":"leaf","kind":"door","walls":[2],"count":1,"width":1.62,"height":3.7,"sill":0,"head":"flat","depth":0.05,"frame":0.06,"mullions":0}]},

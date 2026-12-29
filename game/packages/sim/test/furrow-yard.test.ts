@@ -45,7 +45,7 @@ describe('the fight for the yoke', () => {
     const w = begun(0);
     put(w, 1, 5); stand(w, T(7), quiet);
     expect(yokeNow(w)!.roots.map((r) => r.taut)).toEqual([false, false]); expect(rootBodies(w)).toEqual([]);
-    put(w, -17, 0); stand(w, T(5), quiet);
+    put(w, -17, 0); stand(w, T(8), quiet);
     const q = yokeNow(w)!;
     expect(q.roots.map((r) => r.taut)).toEqual([true, false]); // (the one in the east)
     expect(oxNow(w)!.does).toBe(OX_DOES.strains); expect(rootBodies(w).length).toBe(3);
@@ -77,6 +77,17 @@ describe('the fight for the yoke', () => {
     stand(w, T(YOKE.lull) + 1, quiet); expect(yokeNow(w)!.round).toBe(1);
   });
 
+  it('holds him backwards as well, when he makes room for somebody shut in beside him', () => {
+    const w = begun(0), s = furrowSite(w), b = w.bodies;
+    put(w, 1, -15); // (he stands with his head towards the barn, and they are put against his flank and its wall over and over)
+    for (let n = 0; n < T(30); n++) {
+      stand(w, 1, quiet);
+      if (n % 60 === 0) { b.x[0] = s.door.x + 5; b.y[0] = -39; b.hp[0] = b.maxHp[0]; }
+      const o = oxNow(w)!;
+      for (const r of yokeNow(w)!.roots) expect(Math.hypot(o.chest[0] - r.x, o.chest[1] - r.y)).toBeLessThan(r.long + 0.1);
+    }
+  });
+
   it('holds him in round 2 only when he stands', () => {
     const w = begun(1), s = furrowSite(w);
     put(w, -16, 4); // (led to and fro he is never held)
@@ -89,7 +100,7 @@ describe('the fight for the yoke', () => {
   it('wants its bell on the hook in round 3, and three ferns on his legs shut it until one is cut', () => {
     const w = begun(2), s = furrowSite(w), b = w.bodies;
     stand(w, T(5), quiet); expect(yokeOpen(w)).toBe(false);
-    b.x[0] = s.hook.x; b.y[0] = s.hook.y + 1.5; put(w, 0, s.hook.y + 1.5 - s.mid.y);
+    b.x[0] = s.hook.x; b.y[0] = s.hook.y + 1.5; put(w, s.hook.x - s.mid.x, s.hook.y + 1.5 - s.mid.y);
     const use = quantize({ ...NO_INPUT, buttons: BTN.use });
     step(w, [use]); step(w, [NO_INPUT]); expect(bell(w).by).toBe(0);
     step(w, [use]); expect(bell(w).fixed).toBe(true);

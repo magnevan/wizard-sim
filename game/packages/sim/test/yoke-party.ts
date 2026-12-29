@@ -117,6 +117,8 @@ export function inputsOf(w: World, p: Party): PlayerInput[] {
     if (!p.deaf && s === first && !bell.fixed && q.phase === YOKE_PHASE.fights && b.hp[s] > 40) {
       if (bell.by >= MAX_SEATS) return fights(w, s, p, bell.by);
       const goal = bellGoal(w);
+      // (alone, with goblins at their back, they put it down and turn round, for nobody casts with it in hand)
+      if (carriedBy(w, s) && w.seats.active.reduce((n, a) => n + a, 0) === 1 && q.round < 2 && fd < 2 && b.arch[foe] !== ARCH.boar && b.hp[s] < 70) return use;
       if (carriedBy(w, s)) return !goal || far(...me, ...goal) < 1.5 ? use : go(...goal);
       // (a boar is only stepped out of the way of, or the bell would never move)
       if (goal && bell.by < 0 && (fd > 3 || q.round === 2 || b.arch[foe] === ARCH.boar)) return inReach(w, s) ? use : go(bell.x, bell.y);

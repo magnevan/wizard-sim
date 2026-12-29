@@ -128,6 +128,7 @@ export { BUCKET, BUCKET_DOES, bucketNow, isBucketer, type BucketNow } from './bu
 export { HERD_WALK, walkDue, walking } from './stag-walk';
 export { CARTER, CARTER_PHASE, carterLight, carterNow, carterPhase, carterPulls } from './carter-state';
 export { carterDeer } from './carter';
+export { WATCH, watchFires, watchOn, watchShade } from './watch-fires';
 export { WOLF_PHASE, WOLVES, holdsFire, isGreyWolf, wolfPhase, wolvesNow, type WolfNow } from './wolves';
 export { DEER, DEER_COUNT, ROAD_DEER, roadDeerNow, type RoadDeerNow } from './road-deer';
 export { LAMPS, antlered, byStones, herdOut, inLamps, shadowless } from './lamps';

@@ -32,13 +32,13 @@ import { friendShare } from './friendly';
 import { raiseAtRing } from './court-ring';
 import { isTear, passesTear } from './enemy-magic';
 import { indoorsClip, walledOff } from './indoors';
-import { damageWall, drainShield, heldBindings, energyLoad, rockShare, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
+import { damageWall, drainShield, heldBindings, energyLoad, energyUpkeep, rockShare, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic } from './held';
 import { auraHolder, auraReach, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
-import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
+import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn, wearerOf } from './wards';
 import { conjureGuard, wardPoints } from './guards';
-import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, FRONT_KIND, trialSword, type World } from './world';
+import { AURA_SLOTS, EV, DEVICE, KIND, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, bindMax, freeDevice, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, leavePlace, takePlace, wearPlace, wearers, wearerAt, FRONT_KIND, trialSword, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -175,6 +175,7 @@ function clearWarded(w: World, i: number, k: number, by: number): void {
  * Concentration can carry (every ward drains it), so a support player can ward the whole team and themselves.
  */
 function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
+  if (!takePlace(w, i)) return;
   const s = w.seats, c = spec.counts;
   const kind = c[EL.earth - 1] ? WARD.stone : WARD.ward, k = wardPlace(w, i, by, kind); // (no elements: a general ward)
   s.wardBy[k] = by;
@@ -290,7 +291,7 @@ export function castStructure(w: World, src: number, spec: SpellSpec, face: numb
       break;
     }
     case 'aura':
-      putAura(w, on, src, restCounts(spec), T(STRUCT.auraTime));
+      if (takePlace(w, on)) putAura(w, on, src, restCounts(spec), T(STRUCT.auraTime));
       break;
     default: break;
   }
@@ -377,8 +378,8 @@ function hovered(w: World, seat: number, x: number, y: number): [number, number]
     if (d < bd) { bd = d; best = [Q.device, k]; }
   }
   // an aura you gave a friend holds your Binding, so it is yours to take back
-  for (let j = 0; j < MAX_SEATS; j++) {
-    if (j === seat || !s.active[j] || !aurasOn(w, j).some((k) => auraHolder(w, k) === seat)) continue;
+  for (const j of wearers(w)) {
+    if (j === seat || (j < MAX_SEATS && !s.active[j]) || !aurasOn(w, j).some((k) => auraHolder(w, k) === seat)) continue;
     const d = len(x - b.x[j], y - b.y[j]);
     if (d < bd) { bd = d; best = [Q.friend, j]; }
   }
@@ -399,7 +400,7 @@ export function dismissAt(w: World, seat: number, x: number, y: number): boolean
 /** Seat `seat` ends what `by` keeps on `on` (one of the two is `seat`: WARD_CLICK): the ward of that `kind` (WARD.ward or WARD.stone), or without one both. True if there was any. */
 export function dismissWard(w: World, seat: number, on: number, by: number, kind = 0): boolean {
   const b = w.bodies;
-  if (on < 0 || on >= MAX_SEATS || by < 0 || by >= MAX_SEATS || !w.seats.active[on]) return false;
+  if (on < 0 || wearPlace(w, on) < 0 || by < 0 || by >= MAX_SEATS || (on < MAX_SEATS && !w.seats.active[on])) return false;
   if (!endFrom(w, on, by, kind)) return false;
   w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[on], y: b.y[on], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
   return true;
@@ -431,7 +432,7 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
     w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[seat], y: b.y[seat], amount: 1, look: EL.shield, ev: EV.dismiss, text: 'dismissed' });
     return true;
   }
-  for (let j = 0; j < MAX_SEATS; j++) {
+  for (const j of wearers(w)) {
     if (j !== seat && len(x - b.x[j], y - b.y[j]) < bd && dismissWard(w, seat, j, seat)) return true;
   }
   if (best < 0) return false;
@@ -452,7 +453,7 @@ function dropWallCast(w: World, seat: number, born: number): void {
 
 /** The aura at index `k` ends, seat `seat` having asked for it. */
 function dropAura(w: World, seat: number, k: number): void {
-  const b = w.bodies, on = k % MAX_SEATS;
+  const b = w.bodies, on = wearerAt(w, k, AURA_SLOTS);
   w.seats.aura[k] = 0;
   packAuras(w, on);
   w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[on], y: b.y[on], amount: 1, look: EL.sigil, ev: EV.dismiss, text: 'dismissed' });
@@ -465,7 +466,7 @@ export function dismissBinding(w: World, seat: number, p: number): boolean {
   if (h.kind === BIND.aura) { dropAura(w, seat, h.at); return true; }
   if (h.kind === BIND.wall) { dropWallCast(w, seat, h.at); return true; }
   let x = b.x[seat], y = b.y[seat], look: number = EL.sigil;
-  if (h.kind === BIND.stone) { x = b.x[h.at % MAX_SEATS]; y = b.y[h.at % MAX_SEATS]; look = EL.shield; endWard(w, h.at); }
+  if (h.kind === BIND.stone) { const on = wearerOf(w, h.at); x = b.x[on]; y = b.y[on]; look = EL.shield; endWard(w, h.at); }
   else if (h.kind === BIND.turret || h.kind === BIND.glyph) { x = dv.x[h.at]; y = dv.y[h.at]; dv.type[h.at] = DEVICE.none; }
   else if (h.kind === BIND.orbital) { for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] === DEVICE.orbital && dv.owner[k] === seat) dv.type[k] = DEVICE.none; }
   else if (h.kind === BIND.motes) s.motes[seat] = 0;
@@ -475,13 +476,19 @@ export function dismissBinding(w: World, seat: number, p: number): boolean {
   return true;
 }
 
-/** Everything seat's magic holds up is gone, and every ward and buff on its wizard: it has slept. No Binding has to come back after it. */
+/** Everything seat's magic holds up is gone, and every ward and buff on its wizard, and those it gave soldiers: it has slept. No Binding has to come back after it. */
 export function letAllGo(w: World, seat: number): void {
   const s = w.seats, dv = w.devices, wl = w.walls;
   for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && dv.owner[k] === seat) dv.type[k] = DEVICE.none;
   for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] && wl.owner[k] === seat) wl.type[k] = WALL.none;
   dropWard(w, seat);
   for (const k of aurasOn(w, seat)) s.aura[k] = 0;
+  for (const i of wearers(w)) { // and what it gave the soldiers beside it (friends sleep the same night)
+    if (i < MAX_SEATS) continue;
+    for (const k of wardsOn(w, i).reverse()) if (s.wardBy[k] === seat) endWard(w, k);
+    for (const k of aurasOn(w, i)) if (auraHolder(w, k) === seat) s.aura[k] = 0;
+    packAuras(w, i);
+  }
   loseWeapon(w, seat); s.motes[seat] = s.guard[seat] = 0;
   w.bodies.blessT[seat] = w.bodies.wet[seat] = 0; w.bodies.bless.fill(0, seat * 5, (seat + 1) * 5);
   s.bindHeld[seat] = 0; s.bindCool.fill(0, seat * MAX_BIND, (seat + 1) * MAX_BIND);
@@ -503,7 +510,7 @@ export function recallOldest(w: World, seat: number): boolean {
   for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && dv.owner[k] === seat && !freeDevice(w, k) && dv.born[k] < born) { born = dv.born[k]; what = Q.device; idx = k; }
   if ((s.wand[seat] || s.weapon[seat]) && !trialSword(w, seat) && s.wandBorn[seat] < born) { born = s.wandBorn[seat]; what = Q.onYou; idx = seat; }
   if (!what) {
-    const on = s.motes[seat] ? seat : Array.from({ length: MAX_SEATS }, (_, d) => (seat + d) % MAX_SEATS).find((j) => aurasOn(w, j).some((k) => auraHolder(w, k) === seat));
+    const on = s.motes[seat] ? seat : [...Array.from({ length: MAX_SEATS }, (_, d) => (seat + d) % MAX_SEATS), ...wearers(w).slice(MAX_SEATS)].find((j) => aurasOn(w, j).some((k) => auraHolder(w, k) === seat));
     if (on === undefined) return false;
     if (s.motes[seat]) s.motes[seat] = 0; else endAuras(w, on, seat);
     w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[on], y: b.y[on], amount: 1, look: EL.sigil, ev: EV.dismiss, text: 'dismissed' });
@@ -558,7 +565,7 @@ export function tickStructures(w: World): void {
     const base = ice
       ? T(STRUCT.iceLife + STRUCT.iceLifePerRune * Math.max(0, wl.els[k * N_EL + EL.ice - 1] - 1))
       : T(STRUCT.rockLife + STRUCT.rockLifePerEarth * Math.max(0, wl.els[k * N_EL + EL.earth - 1] - 1));
-    const life = Math.round((!ice && stackOf(w, wl.owner[k], PU.bedrock) ? base * 2 : base) * lingerLife(w, wl.owner[k]));
+    const life = Math.round((!ice && stackOf(w, wl.owner[k], PU.bedrock) ? base * 2 : base) * (stackOf(w, wl.owner[k], PU.lingering) ? PERKS.lingerLife : 1));
     const left = life - (tick - wl.born[k]);
     if (left <= 0) { w.events.push({ tick, kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.5, look: ice ? EL.ice : EL.earth, ev: EV.wallExpired }); if (wl.charge[k] > 0) chargeBurst(w, k); wl.type[k] = WALL.none; continue; } // a charged wall that crumbles away still lets its magic go
     const crumble = T(ice ? STRUCT.iceMeltAway : STRUCT.rockCrumble);
@@ -574,7 +581,7 @@ export function tickStructures(w: World): void {
     tickBindings(w, i);
     const load = energyLoad(w, i);
     if (!load) continue;
-    drainShield(w, i, (STRUCT.idleDrain * load) / 60);
+    drainShield(w, i, (STRUCT.idleDrain * energyUpkeep(w, i)) / 60);
     if (s.conc[i] <= STRUCT.reserve) {
       let oldest = -1;
       for (let k = 0; k < MAX_WALLS; k++) if ((wl.type[k] === WALL.barrier || wl.type[k] === WALL.curtain) && wl.owner[k] === i && (oldest < 0 || wl.born[k] < wl.born[oldest])) oldest = k;
@@ -586,7 +593,7 @@ export function tickStructures(w: World): void {
           w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.8, look: EL.shield, ev: EV.wallBreak });
           wl.type[k] = WALL.none;
         }
-      } else for (let j = 0; j < MAX_SEATS; j++) {
+      } else for (const j of wearers(w)) {
         const stone = wardFrom(w, j, i, WARD.stone), glass = wardFrom(w, j, i, WARD.ward);
         if (stone >= 0) endLife(w, stone); // (the stone itself is matter, and stays)
         if (glass >= 0 && s.wardBy[glass] === i) endWard(w, glass);
@@ -595,7 +602,11 @@ export function tickStructures(w: World): void {
   }
 
   // After the drains above, so a ward that broke this tick no longer counts.
-  for (let i = 0; i < MAX_SEATS; i++) settleWardLife(w, i);
+  for (const i of wearers(w)) {
+    // an ally who has fallen, or wears nothing any more, leaves its place to another
+    if (i >= MAX_SEATS && (w.bodies.kind[i] !== KIND.ally || (!wardsOn(w, i).length && !aurasOn(w, i).length))) leavePlace(w, i);
+    else settleWardLife(w, i);
+  }
 
   // Curtains pulse their elements on whoever stands in them (a Life curtain is a healing zone);
   // coated rock pulses its coat on whoever touches it (a Life wall heals those sheltering against
@@ -746,8 +757,8 @@ export function tickStructures(w: World): void {
   }
 
   // Auras: every half second, those around you get the aura's elements.
-  for (let i = 0; i < MAX_SEATS; i++) {
-    if (!s.active[i] || s.aura[i] <= 0) continue;
+  for (const i of wearers(w)) {
+    if ((i < MAX_SEATS && !s.active[i]) || !aurasOn(w, i).length) continue;
     tickOpenings(w, i);
     let hastes = 0;
     for (const at of aurasOn(w, i)) {
@@ -834,7 +845,7 @@ function runesIn(els: Uint8Array, k: number): number {
   return n;
 }
 
-/** Is seat `i` under Haste (Sigil alone on themselves: an aura with no elements)? */
+/** Is body `i` under Haste (Sigil alone on themselves: an aura with no elements)? */
 export function hasted(w: World, i: number): boolean {
   return aurasOn(w, i).some((k) => isHaste(w, k));
 }
@@ -845,7 +856,7 @@ export function hasted(w: World, i: number): boolean {
  * (PERKS.quickstep a stack), and the two multiply.
  */
 export const hasteOf = (w: World, i: number): number => {
-  if (i < 0 || i >= MAX_SEATS) return 1;
+  if (i < 0) return 1;
   const aura = hasted(w, i) ? STRUCT.hasteMult : 1;
   const q = stackOf(w, i, PU.quickstep);
   return q ? aura * (1 + PERKS.quickstep * q) : aura;
@@ -891,11 +902,11 @@ export function bindingsHeld(w: World, seat: number): Held[] {
     if (dv.type[k] === DEVICE.orbital) { if (!ring) out.push({ kind: BIND.orbital, at: k }); ring = true; }
     else out.push({ kind: dv.type[k] === DEVICE.turret ? BIND.turret : BIND.glyph, at: k });
   }
-  for (let j = 0; j < MAX_SEATS; j++) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push({ kind: BIND.aura, at: k });
+  for (const j of wearers(w)) for (const k of aurasOn(w, j)) if (auraHolder(w, k) === seat) out.push({ kind: BIND.aura, at: k });
   if (s.motes[seat] > 0) out.push({ kind: BIND.motes, at: seat });
   if (s.weapon[seat] && !trialSword(w, seat)) out.push({ kind: BIND.weapon, at: seat });
   else if (s.wand[seat]) out.push({ kind: BIND.wand, at: seat });
-  for (let j = 0; j < MAX_SEATS; j++) for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) out.push({ kind: BIND.stone, at: k });
+  for (const j of wearers(w)) for (const k of wardsOn(w, j, WARD.stone)) if (wardHolder(w, k) === seat) out.push({ kind: BIND.stone, at: k });
   if (s.guard[seat]) out.push({ kind: BIND.guard, at: seat });
   for (const born of stoneCasts(w, seat)) out.push({ kind: BIND.wall, at: born });
   return out;

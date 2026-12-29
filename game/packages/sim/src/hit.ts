@@ -18,7 +18,8 @@ import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, tak
 import { bulldozes, openPrice } from './auras';
 import { answerTo, endWard, lets, payWards, wardsOn, type Bill, type Answer } from './wards';
 import { nextFloat } from './rng';
-import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, normalHp, shapes, sinkOf, sinking, stackOf, type World } from './world';
+import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, normalHp, shapes, sinkOf, sinking, stackOf, wearPlace, type World } from './world';
+import { helped } from './worn';
 
 export interface HitOpts {
   /** Multiplier on everything (channels pass DT x rate, charge and spread pass their share). */
@@ -125,6 +126,7 @@ export function softenBlow(w: World, seat: number, d: number, wear = 1): number 
 export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: HitOpts): number {
   const b = w.bodies;
   if (b.kind[t] === KIND.none || possessed(w, t) || hopSafe(w, t) || (!o.heal && w.mode.unhurt?.(w, t))) return 0;
+  if (w.mode.share && !o.heal) { const k = w.mode.share(w, t, o.source); if (k !== 1) o = { ...o, scale: o.scale * k }; }
   if (b.downed[t] && sinkOf(w) && !(o.heal && sinking(w, t))) return 0; // below zero nothing makes it worse but time, and once out nothing helps
   if (isApart(w, t)) return 0;
   if (b.kind[t] === KIND.ally && ARCHETYPES[b.arch[t]].shrugs) { if (!o.heal) b.lastHit[t] = w.clock[0]; return 0; }
@@ -165,9 +167,9 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (arcane && !o.heal && w.magic?.tear[t] && !(src >= 0 && b.team[src] === b.team[t])) shutRift(w, w.magic.tear[t] - 1);
     return 0;
   }
-  // A door the dead carry (doors.ts): what isn't Fire, Water or Earth stops at the wood.
+  // A door the dead carry (doors.ts) has its own answer to each element; what has none stops at the wood.
   if (arch?.wood) {
-    if (!o.heal && !(src >= 0 && b.team[src] === b.team[t]) && hitsDoor(w, t, src, fire * o.scale, water * o.scale, earth * o.scale) && (tick % 20 === 0 || ss >= 1)) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
+    if (!o.heal && !(src >= 0 && b.team[src] === b.team[t]) && hitsDoor(w, t, src, fire * o.scale, water * o.scale, earth * o.scale, cold * o.scale, ice * o.scale, lightning * o.scale) && (tick % 20 === 0 || ss >= 1)) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
     return 0;
   }
   // The armillary's loose ring: a wizard's Earth moves it, and nothing hurts it (court-ring.ts).
@@ -188,6 +190,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // Support: Life heals; the lending elements only help (Rescue spray, Healing spray).
     const amount = COMBAT.healPerLife * life * o.scale;
     b.hp[t] = Math.min(b.maxHp[t], b.hp[t] + amount);
+    helped(w, t, src);
     // Water in a heal douses, and its push shoves back only enemies (the Rescue spray clears space); Cold cools the burning
     if (water) { douse(w, t); if (o.source >= 0 && b.team[t] !== b.team[o.source]) addKnock(w, t, o.dirX, o.dirY, o.push * water * ss); }
     if (cold) b.burn[t] = 0;
@@ -203,9 +206,9 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // disrupts with, not a way past a ward or a slab.
   // why: design/2026-12-21-general-ward-softens-blows
   const blowHit = physical || o.blow !== undefined || hitKind === HIT_KIND.melee;
-  const meets = tSeat >= 0 && !o.pastWards && (o.spell || !arcane || physical), stone = meets && wardsOn(w, tSeat, WARD.stone).length > 0;
+  const meets = wearPlace(w, t) >= 0 && !o.pastWards && (o.spell || !arcane || physical), stone = meets && wardsOn(w, t, WARD.stone).length > 0;
   const ff = friendShare(w, src, t), power = o.scale * ff.damage; // wards and armour meet the whole hit, so what they stop of it doesn't hang on ff.damage; what lands and what they pay does
-  const glass = meets ? wardsOn(w, tSeat, WARD.ward) : [], answers: Answer[] = []; // which of them answer each element (wards.ts)
+  const glass = meets ? wardsOn(w, t, WARD.ward) : [], answers: Answer[] = []; // which of them answer each element (wards.ts)
   for (let id = 1; id <= N_EL; id++) answers[id] = answerTo(w, glass, physical && id === EL.arcane ? EL.earth : id, blowHit); // (no ward answers Arcane as magic)
   /** The share of element `id`'s own effect a ward lets through: as much as of its damage. why: design/2026-12-23-wards-stop-effects-too */
   const past = (id: number): number => lets(answers[id]);
@@ -228,7 +231,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       bare += plain;
       // Cold and Water give up damage for their effect, and a ward that stops it pays as for a full rune (Water in steam or ice has none, so there it pays for its damage)
       const price = (id === EL.cold || (id === EL.water && !o.scald && !o.freeze)) ? CASTING.wardRune / per[elementName(id)] : 1;
-      if (a.by.length) bills.push({ on: tSeat, a, held: (plain - d) * price, got: d * price });
+      if (a.by.length) bills.push({ on: t, a, held: (plain - d) * price, got: d * price });
       if (id === EL.fire) fireD = xw ? plain : d; // a specific ward meets the burn as it burns (tickStatuses), not twice
       if (id === EL.arcane) arcD = d;
     }
@@ -248,7 +251,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const arcPart = physical ? 0 : dmg * arcShare; // Arcane's goes through the stone, an arrow doesn't
   if (stone && !(arcane && dmg - arcPart <= 1e-9)) {
     if (o.blow) { o.blow.met = true; whole += o.blow.dmg; }
-    const met = dmg * kept - arcPart + (o.blow?.dmg ?? 0), pass = slabBlock(w, tSeat, met, ff.damage);
+    const met = dmg * kept - arcPart + (o.blow?.dmg ?? 0), pass = slabBlock(w, t, met, ff.damage);
     if (pass <= 0 && arcane && !physical) {
       if (o.blow) o.blow.stopped = true;
       water = fire = cold = ice = lightning = earth = 0; // stopped with their damage
@@ -263,7 +266,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // what breaks through keeps its split: the physical share lands as it is, after the elements' multipliers below
     through = met > 0 ? pass / met : 1;
     const broke = (o.blow?.dmg ?? 0) * through;
-    phys = softenBlow(w, tSeat, broke, ff.damage);
+    phys = softenBlow(w, t, broke, ff.damage);
     if (o.blow && broke > 0) o.blow.past = phys / broke;
     dmg = (dmg - arcPart) * through + arcPart;
   }
@@ -315,7 +318,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       const more = per.lightning * (o.arm ? weaponRunes(lightning, deep === EL.lightning) : lightning) * o.scale * (STATUS.wetShockMult - 1) * soakOf(w, t);
       const a = answers[EL.lightning], met = more * (guard ? taken(w, tSeat, col) : 1);
       const got = a.points ? more * takenPlus(w, t, col, a.points) : met * lets(a);
-      bills.push({ on: tSeat, a, held: met - got, got });
+      bills.push({ on: t, a, held: met - got, got });
       dmg += got; whole += met;
     }
     // Shock is a chance (STATUS.shockRate): more Lightning, a bigger hit and a smaller body all make a stun likelier.
@@ -350,7 +353,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // Arcane's disruption: damage plus, never instead. A spell's is a number of its own (DISRUPT.perRune), resisted as its damage is
   if (arcane && dmg > 0) {
     const d = o.spell ? DISRUPT.perRune * (arcD / DAMAGE.arcane) * power : dmg * disruptShare(els, at);
-    if (tSeat >= 0) disruptSeat(w, tSeat, d);
+    if (wearPlace(w, t) >= 0) disruptSeat(w, t, d);
     else if (w.magic && !(src >= 0 && b.team[src] === b.team[t])) disruptEnemy(w, t, d);
   }
   dmg += phys + price;

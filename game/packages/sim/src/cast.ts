@@ -22,10 +22,11 @@ import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T } from './con
 import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
 import { channelTick, chargeShare, fireSpell, type FireExtra } from './effects';
 import { openReach, openers } from './auras';
-import { STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, recallOldest, spendMote, weaponSwing } from './structures';
+import { STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, queuedOf, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { indoorsClip } from './indoors';
+import { JEWELS, blinkOff, dimmed, dimming, jewelled, settledConc, standing, wears } from './worn';
 import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, wardClickKind, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { castTires } from './tired';
@@ -33,7 +34,7 @@ import { TAP, blowSnap, channelsSpecial, heavy, heavyCharge, holdTick, retreat, 
 import { atan2Turns } from './trig';
 import { chooseElement, echoChannel, echoLater } from './survive';
 import { onFixture, possessed, possession } from './possess';
-import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, concMax, mendable, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
+import { BLOW_SWEEP, BLOW_SWEPT, CAST_ID, CHEAT, EV, KIND, MAX_SEATS, PHASE, QUEUE_MAX, WARD, concMax, fightsBeside, mendable, wearPlace, regenOf, runeFeed, runeMax, runeRate, trialSword, type World } from './world';
 
 /** Only literal Fire after combinations. Life lends resistance, Shield and Sigil keep their casts. */
 export const swordMatches = (q: readonly Element[]): boolean =>
@@ -277,11 +278,14 @@ const short = (w: World, i: number): void => { w.events.push({ tick: w.clock[0],
 /** The queue a cast button held now is shaping, for previews and charging: what would go off, or all of it while it must wait. */
 export const heldQueue = (w: World, i: number, cast: Cast): Element[] => loaded(w, i, cast) ?? queueOf(w, i);
 
+/** What a Blink costs seat i (Concentration). */
+export const blinkCost = (w: World, i: number): number => Math.max(0, CASTING.blinkCost - blinkOff(w, i));
+
 /** The Concentration a Shield cast spends up front: Blink's lump, or a barrier or force field's (a wall of stuff is paid in a Binding instead). */
-const lumpOf = (spec: SpellSpec): number => (spec.shape === 'blink' ? CASTING.blinkCost : (spec.shape === 'ring' || spec.shape === 'arcwall' || spec.shape === 'drawnwall') && (spec.wall === WALL.barrier || spec.wall === WALL.curtain) ? CASTING.barrierLump : 0);
+const lumpOf = (w: World, i: number, spec: SpellSpec): number => (spec.shape === 'blink' ? blinkCost(w, i) : (spec.shape === 'ring' || spec.shape === 'arcwall' || spec.shape === 'drawnwall') && (spec.wall === WALL.barrier || spec.wall === WALL.curtain) ? CASTING.barrierLump : 0);
 
 /** The Concentration a Shield cast must be above: Blink's lump, else the reserve plus the wall's lump. */
-export const concNeed = (spec: SpellSpec): number => (spec.shape === 'blink' ? CASTING.blinkCost : STRUCT.reserve + lumpOf(spec));
+export const concNeed = (w: World, i: number, spec: SpellSpec): number => (spec.shape === 'blink' ? blinkCost(w, i) : STRUCT.reserve + lumpOf(w, i, spec));
 
 /**
  * The Place seat i is holding, as releasing it now would cast it, for the view's preview; `short` when it would be refused for
@@ -291,7 +295,7 @@ export function heldPlace(w: World, i: number): { spec: SpellSpec; short: boolea
   const s = w.seats;
   if (!s.active[i] || !s.queueLen[i] || s.phase[i] !== PHASE.idle || !(s.prevButtons[i] & BTN.area)) return null;
   const cast = CASTS[onYou(w, i, CAST_ID.place)], spec = compile(heldQueue(w, i, cast), cast, { drag: s.dragged[i] === DRAG.line });
-  return { spec, short: spec.form === EL.shield && s.conc[i] <= concNeed(spec) };
+  return { spec, short: spec.form === EL.shield && s.conc[i] <= concNeed(w, i, spec) };
 }
 
 /**
@@ -301,16 +305,20 @@ export function heldPlace(w: World, i: number): { spec: SpellSpec; short: boolea
 function stylePays(w: World, i: number, spec: SpellSpec): boolean {
   if (spec.form === EL.shield) {
     const on = spec.shape === 'ward' ? selfTarget(w, i) : i;
-    return w.seats.conc[i] > concNeed(spec) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
+    return w.seats.conc[i] > concNeed(w, i, spec) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
   }
   // with every Binding used, a queued Sigil is only good for swapping the weapon you hold
   if (spec.form === EL.sigil && spec.shape !== 'weapon' && w.seats.weapon[i] && freeBindings(w, i) < 1) return false;
   if (spec.form === EL.sigil) {
-    if (tooFarToOpen(w, i, spec)) return false;
+    if (noRunesToOpen(w, i, spec) || tooFarToOpen(w, i, spec)) return false;
     return !needsBinding(w, i, spec) || freeBindings(w, i) >= 1;
   }
   return true;
 }
+
+/** Is this an Opening for somebody with no runes to open: a soldier who fights beside you? */
+const noRunesToOpen = (w: World, i: number, spec: SpellSpec): boolean =>
+  spec.form === EL.sigil && spec.shape === 'aura' && spec.counts[EL.arcane - 1] > 0 && selfTarget(w, i) >= MAX_SEATS;
 
 /** Is this an Opening for a friend who stands too far off? */
 const tooFarToOpen = (w: World, i: number, spec: SpellSpec): boolean =>
@@ -321,6 +329,15 @@ export function selfWorks(w: World, i: number): boolean {
   if (!w.seats.queueLen[i]) return false;
   const spec = compile(queueOf(w, i), 'self');
   return spec.shape !== 'none' && stylePays(w, i, spec);
+}
+
+/**
+ * The crown's jewels (worn.ts): `spec` has just been paid, or kept up, and left less than one whole rune of a jewel's element
+ * (runes in the queue aren't spent). The jewel goes dark when the cast is over, unless a whole rune came back (refundUnspent).
+ */
+function spendJewels(w: World, i: number, spec: SpellSpec): void {
+  if (!wears(w, i, 'crown') || possessed(w, i) || w.cheats.flags[i] & CHEAT.infinite) return;
+  for (const el of JEWELS) if (jewelled(w, i, el) && poolCost(spec.counts, 0, el) && w.seats.runes[rune(w, i, el)] + queuedOf(w, i, el) < 1) dimming(w, i, el, true);
 }
 
 /** Pays for the queue's runes in `q` (loaded): what is paid beyond them goes back to its pool, and what is still owed is let go. */
@@ -342,7 +359,8 @@ function payCast(w: World, i: number, castId: number, q: readonly Element[]): Sp
   spendMote(w, i, spec.form);
   s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? Math.min(1, s.bufCharge[i] / chargeTicks(spec)) : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up
   s.bufCharge[i] = 0;
-  s.conc[i] -= lumpOf(spec);
+  s.conc[i] -= lumpOf(w, i, spec);
+  spendJewels(w, i, spec);
   return spec;
 }
 
@@ -401,9 +419,11 @@ export function heldShare(w: World, i: number): number {
 
 /** Gives back the runes a cast did not spend (a charge or a channel let go early): all but `share` of each pool's cost. */
 function refundUnspent(w: World, i: number, spec: SpellSpec, share: number): void {
+  const grew = (regenOf(w, i) * openedRegen(w, i) * w.seats.chanTicks[i]) / 60; // (what regen can have added since it was paid doesn't save a jewel)
   for (let id = 1; id <= KEYED_EL; id++) {
     if (isStyle(id)) continue;
     const back = poolCost(spec.counts, 0, id) * (1 - share);
+    if (back > 0 && w.seats.runes[rune(w, i, id)] + queuedOf(w, i, id) - grew + back >= 1) dimming(w, i, id, false);
     if (back > 0) w.seats.runes[rune(w, i, id)] = Math.min(poolCap(w, i, id), w.seats.runes[rune(w, i, id)] + back);
   }
 }
@@ -420,9 +440,13 @@ export function target(w: World, i: number): [number, number] {
   return [x + w.seats.aimX[i] * k, y + w.seats.aimY[i] * k];
 }
 
+/** How far off a soldier's body the cursor may be to mean him, u: less than for a friend, since soldiers stand where you aim. */
+const ALLY_PICK = 0.5;
+
 /**
- * Who a Self cast lands on: the ally wizard the cursor is on (near enough to their body), else you.
- * A miss lands on you, which is harmless (explorations/2026-11-03-full-tree.md).
+ * Who a Self cast lands on: the ally wizard the cursor is on (near enough to their body), else a soldier fighting beside you with
+ * the cursor on him and not on you too, else you. A miss lands on you, which is harmless (explorations/2026-11-03-full-tree.md).
+ * why: design/2026-12-29-ward-the-soldiers-beside-you
  */
 export function selfTarget(w: World, i: number): number {
   const b = w.bodies, s = w.seats, cx = b.x[i] + s.aimX[i], cy = b.y[i] + s.aimY[i];
@@ -431,6 +455,12 @@ export function selfTarget(w: World, i: number): number {
     if (j === i || !s.active[j] || b.kind[j] !== KIND.wizard || !mendable(w, j) || b.team[j] !== b.team[i]) continue;
     const d = len(b.x[j] - cx, b.y[j] - cy);
     if (d < b.r[j] + 0.9 && d < bd) { bd = d; best = j; } // as generous as the inspect card
+  }
+  if (best !== i || len(s.aimX[i], s.aimY[i]) < b.r[i] + SHAPES.selfAim) return best;
+  for (let j = MAX_SEATS; j < b.kind.length; j++) {
+    if (!fightsBeside(w, j) || b.team[j] !== b.team[i] || (wearPlace(w, j) < 0 && !s.wearer.includes(-1))) continue;
+    const d = len(b.x[j] - cx, b.y[j] - cy);
+    if (d < b.r[j] + ALLY_PICK && d < bd) { bd = d; best = j; }
   }
   return best;
 }
@@ -485,10 +515,24 @@ function sizesArc(w: World, i: number): boolean {
 /** Arcane alone on yourself: the dispel, which may land on the ally under the cursor. */
 const dispelOnly = (spec: SpellSpec): boolean => spec.shape === 'self' && spec.counts[EL.arcane - 1] > 0 && spec.counts.every((c, k) => c === 0 || k === EL.arcane - 1);
 
+/** Whom `spec`, cast on Self, lands on: a Shield ward, a Sigil aura (Haste included) and a dispel go to whoever the cursor is on. Plain elements stay on you. */
+function landsOn(w: World, i: number, spec: SpellSpec): number {
+  const dispels = dispelOnly(spec);
+  if (spec.shape !== 'ward' && spec.shape !== 'aura' && !dispels) return i;
+  const on = selfTarget(w, i);
+  // a soldier who wears nothing has nothing to dispel, and one who comes under the cursor after the press is never opened
+  return on >= MAX_SEATS && (dispels ? wearPlace(w, on) < 0 : noRunesToOpen(w, i, spec)) ? i : on;
+}
+
+/** The friend or soldier seat i's queued spell would land on if cast on Self now, and that spell; null when it stays on yourself, or is an Opening that would be refused. */
+export function selfReaches(w: World, i: number): { on: number; spec: SpellSpec } | null {
+  if (!w.seats.queueLen[i]) return null;
+  const spec = compile(queueOf(w, i), 'self'), on = landsOn(w, i, spec);
+  return on === i || noRunesToOpen(w, i, spec) || tooFarToOpen(w, i, spec) ? null : { on, spec };
+}
+
 function release(w: World, i: number, spec: SpellSpec, charge: number): void {
-  const [tx, ty] = target(w, i);
-  // Self on an ally gives them your Shield ward or Sigil aura (Haste included). Plain elements stay on you.
-  const on = spec.shape === 'ward' || spec.shape === 'aura' || dispelOnly(spec) ? selfTarget(w, i) : i;
+  const [tx, ty] = target(w, i), on = landsOn(w, i, spec);
   if (STRUCTURE_SHAPES.includes(spec.shape)) { castStructure(w, i, spec, aimFace(w, i), tx, ty, w.seats.holdX[i], w.seats.holdY[i], on); return; }
   // An empty Weapon cast swings your conjured weapon, if you hold one.
   if (spec.cast === 'conjure' && spec.power === 0 && weaponSwing(w, i, aimFace(w, i))) return;
@@ -591,6 +635,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): v
   s.aimY[i] = inp.aimY * AIM_UNIT;
   if (s.aimX[i] !== 0 || s.aimY[i] !== 0) b.face[i] = aimFace(w, i);
 
+  if (s.phase[i] === PHASE.idle || s.phase[i] === PHASE.recover) dimmed(w, i);
   if (s.hopT[i] > 0) s.hopT[i]--;
   if (s.hopCd[i] > 0) s.hopCd[i]--;
 
@@ -602,7 +647,8 @@ export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): v
     // Sigil runes bound in devices don't come back while those devices stand.
     s.runes[k] = Math.min(poolCap(w, i, e), s.runes[k] + (runeRate(w, i, e, full) * mult) / 60);
   }
-  s.conc[i] = Math.min(concMax(w, i), s.conc[i] + (calm ? Math.max(CASTING.concRegen, CASTING.concQuiet) : CASTING.concRegen) / 60);
+  standing(w, i, !!(inp.moveX || inp.moveY));
+  s.conc[i] = Math.min(concMax(w, i), s.conc[i] + (settledConc(w, i) * (calm ? Math.max(CASTING.concRegen, CASTING.concQuiet) : CASTING.concRegen)) / 60);
   payGhosts(w, i);
 
   // A conjured guard blocks while Space is held with an empty queue (Defend, grammar v2; guards.ts).
@@ -616,7 +662,8 @@ export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): v
 
   if (pressed & BTN.clear) refundQueue(w, i);
   // Survive's +1 to three: while choosing, the element keys pick elements instead of queueing runes.
-  if (inp.press0 === WARD_CLICK.held) dismissWard(w, i, (inp.press1 - 1) % MAX_SEATS, i, wardClickKind(inp));
+  if (inp.press1 > 2 * MAX_SEATS && (inp.press0 === WARD_CLICK.held || inp.press0 === WARD_CLICK.worn)) dismissWard(w, i, s.wearer[inp.press1 - 1 - 2 * MAX_SEATS], i, inp.press0 === WARD_CLICK.held ? WARD.ward : WARD.stone);
+  else if (inp.press0 === WARD_CLICK.held) dismissWard(w, i, (inp.press1 - 1) % MAX_SEATS, i, wardClickKind(inp));
   else if (inp.press0 === WARD_CLICK.worn) dismissWard(w, i, i, (inp.press1 - 1) % MAX_SEATS, wardClickKind(inp));
   else if (inp.press0 === BIND_CLICK) dismissBinding(w, i, inp.press1 - 1);
   else if (inp.press0 === BUFF_CLICK) dismissBuff(w, i, inp.press1 - 1);
@@ -752,8 +799,8 @@ export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): v
       if (queued.shape === 'none') { s.bufCast[i] = 0; s.bufTicks[i] = 0; w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, text: 'none', refused: 1 }); break; } // no spell (Sigil alone on Force): nothing happens, the runes stay queued
       s.bufCast[i] = 0; s.bufTicks[i] = 0;
       if (!stylePays(w, i, queued)) { // dry: the queue stays, as with no spell. Short of Concentration, the event says how much it needed.
-        const need = queued.form === EL.shield && s.conc[i] <= concNeed(queued) ? concNeed(queued) : undefined;
-        const far = tooFarToOpen(w, i, queued) ? { text: 'far' } : {};
+        const need = queued.form === EL.shield && s.conc[i] <= concNeed(w, i, queued) ? concNeed(w, i, queued) : undefined;
+        const far = noRunesToOpen(w, i, queued) ? { text: 'runeless' } : tooFarToOpen(w, i, queued) ? { text: 'far' } : {};
         w.events.push({ tick: w.clock[0], kind: 'dry', who: i, x: b.x[i], y: b.y[i], look: queued.form, amount: need, refused: 1, ...far }); break;
       }
       if (c === CAST_ID.force && trialSword(w, i) && swordMatches(runes)) {
@@ -798,6 +845,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): v
           s.runes[k] -= (RHYTHM.upkeep * c) / 60;
           if (s.runes[k] <= 0) { s.runes[k] = 0; dry = true; }
         }
+        spendJewels(w, i, spec);
         if (dry) { toRecovery(w, i); break; }
       }
       channelTick(w, i, spec, aimFace(w, i));

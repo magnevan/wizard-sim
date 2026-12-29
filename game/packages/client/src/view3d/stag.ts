@@ -6,9 +6,10 @@
  */
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { AI, ARCH, DEER_DOES, KIND, MAX_BODIES, STAG, STAG_PHASE, THING, deerNow, glowsNow, stagPhase, stagRound, stagShare, stagT, stonesNow, thingOf, windupOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, CARTER, DEER, DEER_DOES, ROAD_DEER, carterDeer, carterNow, roadDeerNow, antlered, herdOut, inLamps, isDark, markerOf, KIND, MAX_BODIES, STAG, STAG_PHASE, THING, deerNow, glowsNow, stagPhase, stagRound, stagShare, stagT, stonesNow, thingOf, walking, windupOf, type World } from '@wizard-sim/sim';
 import antlersUrl from '../../../../content/assets/animals/antlers.glb?url';
 import brownUrl from '../../../../content/assets/animals/brown-stag.glb?url';
+import doeUrl from '../../../../content/assets/animals/doe.glb?url';
 import whiteUrl from '../../../../content/assets/animals/white-stag.glb?url';
 import wolfUrl from '../../../../content/assets/animals/wolf.glb?url';
 import { tag } from '../census';
@@ -17,14 +18,19 @@ import { kitModel } from '../world/kit-render';
 import { MOOD_U, moodLit } from '../world/mood';
 import { hash } from './fx/math';
 import { Pelt, type PeltSpec } from './pelt';
+import { LANTERN as FLAMES } from './kit-scene';
 import { TownLamps } from './town-lamps';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** m of ground under one round of a gait, at the model's own size (tools/kit/fit_wild.py's moves). */
-const STEP: Readonly<Record<string, Record<string, number>>> = { white: { walk: 2.36, run: 6.52, charge: 6.99 }, brown: { run: 4.332, charge: 4.562 }, wolf: { prowl: 1.166, run: 3.011 } };
+const STEP: Readonly<Record<string, Record<string, number>>> = { white: { walk: 2.36, run: 6.52, charge: 6.99 }, brown: { walk: 1.83, run: 4.332, charge: 4.562 }, doe: { walk: 1.51, run: 3.565 }, wolf: { prowl: 1.166, run: 3.011 } };
 /** How large each is drawn against its own size in metres made u. */
-const SIZE: Readonly<Record<string, number>> = { white: 0.85, brown: 0.9, wolf: 1 };
+const SIZE: Readonly<Record<string, number>> = { white: 0.85, brown: 0.9, doe: 0.9, wolf: 1 };
 /** s one move takes to go into the next, and the smoke to come off the stag, back on, and off the herd at the end. */
+/** Their walk at its full swing is a parade: how much of it a slow one has, the rest of it standing, and so how much of its step. */
+const AMBLE = 0.62;
+/** How much larger or smaller one of the herd is than the next, at the most. */
+const VARIES = 0.07;
 const BLEND = 0.15, OFF = 0.3, ON = 1.1, CLEARS = 2.5;
 /** How silver the white one's smoke is: it is known by that among the others. */
 const SILVER = 0.45;
@@ -36,9 +42,13 @@ const SIDE = { roll: 0.2, after: 0.4, takes: 0.45, up: 1.05, lies: 0.28, back: 0
 const RUNS = 3.4, TORN = 0.35, TEARS = 0.5, LIES = 1.3, SINKS = 0.8;
 /** The antlers: how large on somebody's back and how high there (u), and how much they shine of themselves, so they are found in the dark. */
 const CARRIED = 0.75, BACK = 1.95, BEHIND = 0.5, SHINES = 0.3;
+/** On the shaman's head: how large, and u from the ground. */
+const WORN = { wide: 0.62, up: 1.62 } as const;
+/** u from the camera's middle to that of the stones from which none of it is drawn. */
+const FAR = 75;
 /** The stones: × the model's own width and height, for one that breaks and one of the two that never do, and × that height for those nearest the camera, which would hide what lies behind them; s a broken one takes to fall; how much of the carved ones' pale light there is. */
 const STONE = { wide: 1.15, tall: 1.5, old: { wide: 1.4, tall: 1.8 }, near: 0.72, falls: 0.45, light: 0.16 };
-const LANTERN = { model: 'lantern-post', flame: [0.6, 3.4, 0.95], light: STAG.light, pool: 0.13 } as const;
+const LANTERN = { model: 'lantern-post', flame: FLAMES['dress.lantern-post'], light: STAG.light, pool: 0.13, core: 1.1 } as const;
 
 /** s a lamp's light takes to come up, and how strong it is. */
 const LIGHTS = 0.6, POWER = 9;
@@ -51,11 +61,12 @@ class Beast {
   readonly pelt: Pelt;
   private readonly mixer: THREE.AnimationMixer;
   private on: THREE.AnimationAction | null = null;
+  private still: THREE.AnimationAction | null = null;
   move = '';
   /** Of its own size, u a metre. */
   readonly scale: number;
-  constructor(private readonly m: Model, private readonly kind: string) {
-    this.root = SkeletonUtils.clone(m.scene); this.scale = m.scale * SIZE[kind]; this.root.scale.setScalar(this.scale);
+  constructor(private readonly m: Model, private readonly kind: string, size = 1) {
+    this.root = SkeletonUtils.clone(m.scene); this.scale = m.scale * SIZE[kind] * size; this.root.scale.setScalar(this.scale);
     this.root.traverse((o) => { o.raycast = () => {}; });
     this.mixer = new THREE.AnimationMixer(this.root);
     this.pelt = new Pelt(this.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh, m.pelt!, kind === 'white' ? SILVER : 0);
@@ -68,9 +79,12 @@ class Beast {
       if (secs) { next.setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = true; }
       else { next.setLoop(THREE.LoopRepeat, Infinity); if (this.on) next.time = Math.random() * next.getClip().duration; }
       if (this.on && this.on !== next) next.crossFadeFrom(this.on, over, false);
-      this.on = next.play(); this.move = move;
+      this.on = next.setEffectiveWeight(move === 'walk' ? AMBLE : 1).play(); this.move = move;
+      if (this.still && this.still !== next) this.still.stop();
+      this.still = null;
+      if (move === 'walk') { this.still = this.mixer.clipAction(this.m.clips.stand).reset().setLoop(THREE.LoopRepeat, Infinity).setEffectiveWeight(1 - AMBLE).play(); this.still.time = next.time; }
     }
-    this.on!.timeScale = secs ? this.long(move) / secs : speed ? (speed * this.long(move)) / (STEP[this.kind][move] * this.scale) : 1;
+    this.on!.timeScale = secs ? this.long(move) / secs : speed ? (speed * this.long(move)) / (STEP[this.kind][move] * (move === 'walk' ? AMBLE : 1) * this.scale) : 1;
   }
   get done(): boolean { return !!this.on && this.on.loop === THREE.LoopOnce && this.on.time >= this.on.getClip().duration - 1e-3; }
   /** `side`: how far it has rolled over, 0 on its feet to 1 (or -1, to the other side). */
@@ -86,6 +100,8 @@ class Beast {
 }
 
 interface Deer { b: Beast; x: number; y: number; vx: number; vy: number; does: number; smoke: number; share: number; hurt: number; side: number; /** Which side it lies on, 1 or -1. */ way: number }
+/** One of the deer beside the roads (sim road-deer.ts). `idle`: s until it does something else where it stands. */
+interface RoadOne { b: Beast; x: number; y: number; go: number; does: number; smoke: number; idle: number }
 interface Wolf { b: Beast; x: number; y: number; face: number; go: number; hp: number; torn: number }
 interface Stone { whole: THREE.Object3D; bits: THREE.Object3D[]; down: number; light: THREE.MeshStandardMaterial[]; glow: number }
 
@@ -96,6 +112,7 @@ export class StagView {
   private readonly deer: Deer[] = [];
   private readonly wolves = new Map<number, Wolf>();
   private readonly dead: (Wolf & { t: number })[] = [];
+  private readonly road = new Map<number, RoadOne>();
   private readonly stones: Stone[] = [];
   private readonly lamps: TownLamps;
   private readonly antlers = new THREE.Group();
@@ -107,6 +124,7 @@ export class StagView {
     fragmentShader: 'uniform float k; varying vec2 v; void main() { float a = 1.0 - smoothstep(0.25, 1.0, length(v)); gl_FragColor = vec4(0.0, 0.01, 0.02, a * k); }',
   }));
   private edges = 0;
+  private cart = 0;
   private tick = -1; private t = -1;
 
   constructor(private readonly parent: THREE.Object3D) {
@@ -119,40 +137,62 @@ export class StagView {
       g.scene.traverse((o) => { const m = o as THREE.Mesh; o.raycast = () => {}; if (m.isMesh) { const mat = m.material as THREE.MeshStandardMaterial; mat.emissive.set(0xffffff); mat.emissiveMap = mat.map; mat.emissiveIntensity = SHINES; } });
       this.antlers.add(g.scene);
     }).catch((e) => console.warn(`no ${name} to draw`, e)); };
-    load('white', whiteUrl); load('brown', brownUrl); load('wolf', wolfUrl); load('antlers', antlersUrl);
+    load('white', whiteUrl); load('brown', brownUrl); load('doe', doeUrl); load('wolf', wolfUrl); load('antlers', antlersUrl);
   }
 
   hide(): void { if (this.group.parent) MOOD_U.mdGlows.value = 0; this.group.removeFromParent(); this.forget(); }
 
   /** Everything seen so far is of another game: the animals are made anew, and nobody dies of it. */
-  private forget(): void {
+  private forget(road = true): void {
     if (this.t < 0) return;
     this.group.add(this.antlers); // (off the stag's head, which goes)
-    for (const o of [...this.deer, ...this.wolves.values(), ...this.dead]) o.b.dispose();
-    this.deer.length = this.dead.length = this.light.length = 0; this.wolves.clear(); this.under.visible = false; this.edges = 0; this.t = this.tick = -1;
+    for (const o of [...this.deer, ...this.wolves.values(), ...this.dead, ...(road ? this.road.values() : [])]) o.b.dispose();
+    this.deer.length = this.dead.length = this.light.length = 0; this.wolves.clear(); if (road) this.road.clear(); this.under.visible = false; this.edges = 0; this.t = this.tick = -1;
     for (const o of this.stones) { o.whole.removeFromParent(); for (const m of o.bits) m.removeFromParent(); for (const m of o.light) m.dispose(); }
     this.stones.length = 0;
   }
 
-  sync(w: World, alpha: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
+  /** `eye`: where the camera looks. On a land the stones are only one place: from far off nothing of them is drawn but the antlers, wherever those have got to. */
+  sync(w: World, alpha: number, drawnAt: (i: number) => readonly [number, number], ground: Ground, eye?: THREE.Vector3): void {
     if (!this.group.parent) this.parent.add(this.group);
     // (a rollback goes back a few ticks, a new game all the way)
     if ((w.clock[0] + alpha) / 60 < this.t - 1) this.forget();
     const t = (w.clock[0] + alpha) / 60, dt = this.t < 0 || t < this.t ? 0 : Math.min(1, t - this.t);
     this.t = t;
+    this.roadside(w, alpha, dt, ground);
+    const mid = markerOf(w.def, 'stag');
+    const far = eye && mid && inLamps(w) ? ground(mid.x, mid.y).clone().sub(eye).setY(0).length() : 0;
+    if (far > FAR) {
+      if (this.stones.length || (this.deer.length && !walking(w))) { this.forget(false); this.t = t; }
+      this.lamps.hide(); this.cartGlow(w, t, ground);
+      if (walking(w) && this.models.has('white') && this.models.has('brown')) this.herd(w, alpha, dt, ground);
+      this.hang(w, t, drawnAt, ground);
+      return;
+    }
     // (how far a lamp's light goes matters once there are wolves)
     this.edges = Math.max(0, Math.min(1, this.edges + (stagPhase(w) === STAG_PHASE.fight && stagRound(w) > 0 ? dt : -dt)));
-    this.lamps.sync(glowsNow(w).map((g) => ({ ...g, ember: true })), t, ground, this.edges);
-    glowsNow(w).forEach((g, n) => {
+    // (on a land they burn from dusk on, as the herd comes)
+    const burns = !inLamps(w) || isDark(w), glows = glowsNow(w).map((g) => ({ ...g, lit: g.lit && burns, heat: burns ? g.heat : 0, ember: burns }));
+    this.lamps.sync(glows, t, ground, this.edges);
+    glows.forEach((g, n) => {
       const l = (this.light[n] = Math.max(0, Math.min(1, (this.light[n] ?? +g.lit) + (g.lit ? dt : -dt) / LIGHTS))), at = ground(g.x, g.y), [x, y, z] = LANTERN.flame;
       MOOD_U.mdGlow.value[n].set(at.x + x, at.y + y, at.z + z, Math.max(l, 0.25 * g.heat * (g.lit ? 0 : 1)) * POWER * (0.95 + 0.05 * Math.sin(t * 9 + n * 2.1) * Math.sin(t * 5.3 + n)));
     });
     MOOD_U.mdGlows.value = this.light.length;
     this.syncStones(w, t, dt, ground);
     if (!this.models.has('white') || !this.models.has('brown') || !this.models.has('wolf')) return;
-    this.herd(w, alpha, dt, ground);
+    if (herdOut(w)) this.herd(w, alpha, dt, ground); else if (this.deer.length) { this.group.add(this.antlers); for (const d of this.deer) d.b.dispose(); this.deer.length = 0; this.under.visible = false; }
     this.pack(w, dt, drawnAt, ground);
     this.hang(w, t, drawnAt, ground);
+  }
+
+  /** Bo's lamp (carter.ts) is far from the stones', and lights what stands round it as theirs do. */
+  private cartGlow(w: World, t: number, ground: Ground): void {
+    const c = isDark(w) ? carterNow(w) : undefined;
+    this.cart = c ? Math.max(0, Math.min(1.2, this.cart + Math.max(-0.05, Math.min(0.05, c.k - this.cart)))) : 0;
+    MOOD_U.mdGlows.value = this.cart > 0.01 ? 1 : 0;
+    if (!c || this.cart <= 0.01) return;
+    const at = ground(c.x, c.y); MOOD_U.mdGlow.value[0].set(at.x, at.y + 3, at.z, POWER * (0.35 + 0.65 * this.cart) * (0.95 + 0.05 * Math.sin(t * 9) * Math.sin(t * 5.3)));
   }
 
   private herd(w: World, alpha: number, dt: number, ground: Ground): void {
@@ -161,7 +201,7 @@ export class StagView {
       const n = deerNow(w, k);
       let d = this.deer[k], made = false;
       if (!d) {
-        d = this.deer[k] = { b: new Beast(this.models.get(k ? 'brown' : 'white')!, k ? 'brown' : 'white'), x: n.x, y: n.y, vx: 0, vy: 0, does: -1, smoke: 1, share: 1, hurt: 0, side: 0, way: 1 };
+        d = this.deer[k] = { b: new Beast(this.models.get(k ? 'brown' : 'white')!, k ? 'brown' : 'white', k ? 1 + VARIES * (2 * hash(k * 7.3) - 1) : 1), x: n.x, y: n.y, vx: 0, vy: 0, does: -1, smoke: 1, share: 1, hurt: 0, side: 0, way: 1 };
         this.beasts.add(d.b.root); made = true;
       }
       if (ticks) {
@@ -183,8 +223,8 @@ export class StagView {
       else if (n.does === DEER_DOES.kneels) {
         const up = phase === STAG_PHASE.over ? stagT(w) / 60 - KNEELS : -1;
         if (up > 0) { b.play('stand', { over: GETS_UP }); } else b.play('bow', { secs: b.long('bow'), again: fresh });
-      } else if (speed > 1.2) b.play('run', { speed }); else b.play('stand');
-      const clear = k ? phase === STAG_PHASE.over : n.does === DEER_DOES.lies || n.does === DEER_DOES.kneels;
+      } else if (speed > (walking(w) ? 6 : 1.2)) b.play('run', { speed }); else if (speed > 0.4) b.play('walk', { speed }); else b.play('stand');
+      const clear = walking(w) || (k ? phase === STAG_PHASE.over : n.does === DEER_DOES.lies || n.does === DEER_DOES.kneels);
       // (its belly and legs to the camera, whichever way it ran)
       const over = n.does === DEER_DOES.lies && (n.t + alpha) / 60 > SIDE.after ? 1 : 0;
       if (over && (made || d.side === 0)) d.way = Math.cos(n.face * Math.PI * 2) < 0 ? 1 : -1;
@@ -201,6 +241,28 @@ export class StagView {
       b.step(made ? n.t / 60 : dt, Math.min(1, speed / STAG.speed), d.smoke);
     }
     this.tick = w.clock[0];
+  }
+
+  /** The few beside a road: they graze, look up at whoever is near, and after dark, all smoke, throw up their heads and run. */
+  private roadside(w: World, alpha: number, dt: number, ground: Ground): void {
+    const his = carterDeer(w), now = his ? [...roadDeerNow(w), his] : roadDeerNow(w), seen = new Set<number>();
+    for (const n of now) {
+      const kind = n.n % DEER.each ? 'doe' : 'brown', m = this.models.get(kind);
+      if (!m) continue;
+      seen.add(n.n);
+      let o = this.road.get(n.n);
+      const made = !o;
+      if (!o) { o = { b: new Beast(m, kind, 1 + VARIES * (2 * hash(n.n * 3.7) - 1)), x: n.x, y: n.y, go: 0, does: -1, smoke: +n.smoke, idle: 0 }; this.road.set(n.n, o); this.beasts.add(o.b.root); }
+      const runs = n.does === ROAD_DEER.charges ? (n === his ? CARTER.speed : DEER.speed) : n.does === ROAD_DEER.flees ? DEER.flees : 0, on = alpha * runs / 60, a = n.face * Math.PI * 2, fresh = n.does !== o.does;
+      o.does = n.does; o.go = runs; o.idle -= dt; o.x = n.x + Math.cos(a) * on; o.y = n.y + Math.sin(a) * on;
+      if (runs) o.b.play('run', { speed: runs });
+      else if (n.does === ROAD_DEER.starts) o.b.play('alert', { secs: 0.6, again: fresh });
+      else if (n.watched || n.smoke) { if (o.b.move !== 'alert' && o.b.move !== 'stand') o.b.play('alert', { secs: o.b.long('alert') }); else if (o.b.move === 'alert' && o.b.done) o.b.play('stand', { over: 0.6 }); o.idle = 2 + 2 * hash(n.n); }
+      else if (o.idle <= 0 || fresh) { o.idle = 5 + 8 * Math.random(); o.b.play(Math.random() < 0.7 ? 'graze' : 'stand', { over: 0.6 }); }
+      o.smoke = made ? +n.smoke : Math.max(0, Math.min(1, o.smoke + (n.smoke ? dt : -dt) / CLEARS));
+      o.b.at(ground(o.x, o.y), n.face); o.b.step(dt, runs / STAG.speed, o.smoke);
+    }
+    for (const [n, o] of this.road) if (!seen.has(n)) { o.b.dispose(); this.road.delete(n); }
   }
 
   private pack(w: World, dt: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
@@ -232,13 +294,21 @@ export class StagView {
   }
 
   private hang(w: World, t: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
-    const a = this.antlers, th = thingOf(w, THING.antlers), stag = this.deer[0].b;
-    a.visible = !!th;
-    if (!th) return;
+    const a = this.antlers, th = thingOf(w, THING.antlers), stag = this.deer[0]?.b, worn = th?.fixed ? antlered(w) : -1;
+    a.visible = !!th && (!th.fixed || worn >= 0 || (!!stag && stagPhase(w) === STAG_PHASE.over));
+    if (!th || !a.visible) return;
     const scale = this.models.get('antlers')?.scale ?? 1;
+    if (worn >= 0) {
+      // the goblins' shaman, who has tied them on
+      const [x, y] = drawnAt(worn), f = w.bodies.face[worn] * Math.PI * 2;
+      if (a.parent !== this.group) this.group.add(a);
+      a.scale.setScalar(scale * WORN.wide); a.position.copy(ground(x, y)); a.position.y += WORN.up;
+      a.rotation.set(-0.12, Math.PI / 2 - f, Math.sin(t * 2.3) * 0.05, 'YXZ');
+      return;
+    }
     if (th.fixed) {
       // on its head, where they were
-      const bone = stag.root.getObjectByName('antlers');
+      const bone = stag!.root.getObjectByName('antlers');
       if (!bone) return;
       if (a.parent !== bone) { bone.add(a); a.position.set(0, 0, 0); a.rotation.set(Math.PI / 2, 0, 0); a.scale.setScalar(1); }
       return;
@@ -257,7 +327,7 @@ export class StagView {
       if (!o) {
         const whole = kitModel('standing-stone');
         if (!whole) return;
-        const kind = s.old ? STONE.old : STONE, size = { wide: kind.wide, tall: kind.tall * (s.y > 5 ? STONE.near : 1) }, bits = Array.from({ length: 6 }, (_, k) => { const m = kitModel('standing-stone')!, q = k ? 0.32 + 0.22 * hash(n * 7 + k) : 1; m.scale.set(size.wide * q, k ? size.tall * q * 0.7 : size.tall * 0.3, size.wide * q); return m; });
+        const kind = s.old ? STONE.old : STONE, size = { wide: kind.wide, tall: kind.tall * (s.y - (markerOf(w.def, 'stag')?.y ?? 0) > 5 ? STONE.near : 1) }, bits = Array.from({ length: 6 }, (_, k) => { const m = kitModel('standing-stone')!, q = k ? 0.32 + 0.22 * hash(n * 7 + k) : 1; m.scale.set(size.wide * q, k ? size.tall * q * 0.7 : size.tall * 0.3, size.wide * q); return m; });
         whole.scale.set(size.wide, size.tall, size.wide);
         const light: THREE.MeshStandardMaterial[] = [];
         if (s.old) whole.traverse((m) => { const mesh = m as THREE.Mesh; if (mesh.isMesh) { const mat = (mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone()); moodLit(mat); mat.emissive.set(0xbfd4ff); mat.emissiveMap = mat.map; light.push(mat); } });

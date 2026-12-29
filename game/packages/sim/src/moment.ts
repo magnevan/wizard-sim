@@ -24,13 +24,15 @@ export const MOMENTS = {
   alone: { id: 2, clip: 'alone', s: 3 },
   /** The ox bellows, and the yoke pulls its cut roots out of the ground: before the second round, and the third (furrow-yard.ts). */
   stirs: { id: 3, clip: 'bellow', s: 2 }, uproots: { id: 4, clip: 'bellow', s: 2 },
+  /** The people of a story give the party something to wear (story-gift.ts). */
+  gift: { id: 5, clip: 'gather', s: 4.2 },
   /** King Sverre blows his horn, and Yrsa sinks to her knees (oath-king.ts). */
-  horn: { id: 5, clip: 'kneel', s: 4 },
+  horn: { id: 6, clip: 'kneel', s: 5 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES = Object.keys(MOMENTS) as MomentName[];
 
-/** u from the acting body within which every wizard must be, and s that Self is held to go on. */
+/** u from the acting body (or the one it is about) within which every wizard must be, and s that Self is held to go on. */
 export const MOMENT = { near: 34, pass: 0.5 } as const;
 /** w.moment.n slots: steps held in all, which one is on (its id + 1), steps it has gone on, the body that acts, and those this match has seen, as bits. */
 const MS = { held: HELD, on: 1, t: 2, by: 3, seen: 4 } as const;
@@ -42,16 +44,16 @@ export const newMoment = (seats: number): Moment => ({ n: new Int32Array(5), pas
 /** Is somebody at seat s? (Whoever dropped out holds nobody up, where the mode can tell.) */
 const wizard = (w: World, s: number): boolean => (sinkOf(w) ? here(w, s) : w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard);
 
-/** Would `name` begin if body `by` asked for it now? */
-export function momentWaits(w: World, name: MomentName, by: number): boolean {
+/** Would `name` begin if body `by` asked for it now? `from`: the body that everybody must be near, if it isn't the one who acts. */
+export function momentWaits(w: World, name: MomentName, by: number, from = by): boolean {
   const m = w.moment, b = w.bodies;
   if (!m || m.n[MS.on] || m.n[MS.seen] & (1 << MOMENTS[name].id)) return false;
-  for (let s = 0; s < MAX_SEATS; s++) if (wizard(w, s) && len(b.x[s] - b.x[by], b.y[s] - b.y[by]) > MOMENT.near) return false;
+  for (let s = 0; s < MAX_SEATS; s++) if (wizard(w, s) && len(b.x[s] - b.x[from], b.y[s] - b.y[from]) > MOMENT.near) return false;
   return true;
 }
 /** Body `by` acts, from the next step on, and the world stands still meanwhile. False if it doesn't come to that (momentWaits). */
-export function momentNow(w: World, name: MomentName, by: number): boolean {
-  if (!momentWaits(w, name, by)) return false;
+export function momentNow(w: World, name: MomentName, by: number, from = by): boolean {
+  if (!momentWaits(w, name, by, from)) return false;
   const n = w.moment!.n, { id } = MOMENTS[name];
   n[MS.on] = id + 1; n[MS.t] = 0; n[MS.by] = by; n[MS.seen] |= 1 << id;
   for (let s = 0; s < MAX_SEATS; s++) w.moment!.pass[s] = w.seats.prevButtons[s] & BTN.self ? STALE : 0;

@@ -6,12 +6,12 @@
  */
 import { ARCH } from './archetypes';
 import { T } from './config';
-import { FORM, clearForm, doorsLeft, doorsPush, doorsUp, dropForm, formNow, layForm, moveForm, tickDoors, withDoors } from './doors';
+import { FORM, clearForm, doorsLeft, doorsPush, doorsUp, dragged, dropForm, formNow, layForm, moveForm, tickDoors, withDoors } from './doors';
 import { elementName } from './elements';
 import { len } from './geom';
 import type { Mode } from './mode';
 import { newMoment } from './moment';
-import { OATH, OATH_PHASE, isKing, kingShut, newOath, oathForgets, oathNow, setOath, tickOath, type OathSite } from './oath-king';
+import { OATH, OATH_PHASE, isKing, kingShut, kingTakes, newOath, oathForgets, oathNow, oathOn, setOath, tickOath, type OathSite } from './oath-king';
 import { getUp } from './rally';
 import { markerOf } from './room';
 import { ROUTE } from './route';
@@ -27,6 +27,8 @@ export const OATH_ROOM = {
   breaks: 1.2,
   /** More levy from behind: s after the row has set out, s between two lots, how many lots, and how many for one wizard (one more for each other). */
   behind: { first: 4, every: 12, lots: 2, one: 3 },
+  /** The share of their health that the fallen get up with after the row, as in the barrow (BARROW.risen). */
+  risen: 0.5,
   /** R: runes per second, as on the road and in the barrow (BARROW.regen). */
   regen: 0.5,
 } as const;
@@ -50,7 +52,7 @@ const up = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies
 function start(w: World, knights = 2, at?: { x: number; y: number }): void {
   const b = w.bodies, row = w.oath!.row;
   for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) b.kind[i] = KIND.none;
-  row.fill(0); w.enc.state[0] = 1;
+  row.fill(0); w.enc.state[0] = 1; forgetFalls(w);
   clearForm(w, FORM.row);
   setOath(w, oathSite(w), knights, true);
   if (at) row[R.phase] = ROW_PHASE.over; else layRow(w);
@@ -59,6 +61,8 @@ function start(w: World, knights = 2, at?: { x: number; y: number }): void {
     b.x[s] = at ? at.x + (s - 1.5) * 1.6 : w.starts[s][0]; b.y[s] = at ? at.y : w.starts[s][1]; b.face[s] = 0.75;
   }
 }
+/** A fight is over: whoever fell in it is on their feet. */
+function riseAll(w: World): void { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.downed[s]) getUp(w, s, OATH_ROOM.risen); forgetFalls(w); }
 function layRow(w: World): void {
   const from = markerOf(w.def, 'row-0')!, end = markerOf(w.def, 'row-1')!;
   layForm(w, FORM.row, OATH_ROOM.row, from.x, from.y, atan2Turns(end.y - from.y, end.x - from.x));
@@ -87,11 +91,11 @@ function tickRow(w: World): void {
     for (let k = 0; k < n; k++) spawnEnemy(w, ARCH.skeleton, from.x + (k - (n - 1) / 2) * 1.4, from.y + (k % 2), { face: 0.75 });
   }
   if (doorsUp(w, FORM.row)) {
-    const d = end.y - f.y, u = Math.min(Math.abs(d), OATH_ROOM.pace / 60);
+    const d = end.y - f.y, u = Math.min(Math.abs(d), (OATH_ROOM.pace / 60) * dragged(w, FORM.row));
     if (u > 1e-6) moveForm(w, FORM.row, f.x, f.y + (d > 0 ? u : -u), f.a);
     row[R.back] = atBack(w) ? row[R.back] + 1 : 0;
     if (row[R.back] > T(OATH_ROOM.breaks)) dropForm(w, FORM.row, OATH_ROOM.row);
-  } else if (!doorsLeft(w, FORM.row)) { row[R.phase] = ROW_PHASE.over; row[R.t] = 0; }
+  } else if (!doorsLeft(w, FORM.row)) { row[R.phase] = ROW_PHASE.over; row[R.t] = 0; riseAll(w); }
 }
 
 function tickRoom(w: World): void {
@@ -101,12 +105,12 @@ function tickRoom(w: World): void {
     tickRow(w);
     // (everybody down at the bridge: from the start again)
     row[R.down] = allDown(w) ? row[R.down] + 1 : 0;
-    if (row[R.down] > T(OATH.down)) { forgetFalls(w); start(w, knights); }
+    if (row[R.down] > T(OATH.down)) start(w, knights);
   }
   if (tickOath(w, oathSite(w))) { start(w, knights); return; }
   const { phase, dazed, shoves } = oathNow(w)!;
   if (phase !== OATH_PHASE.waits && rowPhase(w) !== ROW_PHASE.over) { clearForm(w, FORM.row, true); row[R.phase] = ROW_PHASE.over; }
-  tickDoors(w, (f) => (f === FORM.square ? phase !== OATH_PHASE.walks || dazed || shoves > 0 : rowPhase(w) !== ROW_PHASE.walks));
+  tickDoors(w, (f) => (f === FORM.ring ? (phase !== OATH_PHASE.walks && phase !== OATH_PHASE.through) || dazed || shoves > 0 : rowPhase(w) !== ROW_PHASE.walks));
 }
 
 const near = (w: World, dy: number): { x: number; y: number } => { const { mid } = oathSite(w); return { x: mid.x, y: mid.y + dy }; };
@@ -118,11 +122,13 @@ export const OATH_MODE: Mode = withDoors({
   state: (w) => { w.wilds = newSinks(); w.moment = newMoment(MAX_SEATS); w.oath = newOath(); },
   setup: (w) => start(w),
   director: tickRoom,
-  late: (w) => { const phase = oathNow(w)!.phase; doorsPush(w, phase === OATH_PHASE.walks); },
+  late: doorsPush,
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
   regen: () => OATH_ROOM.regen,
   pools: (w) => [w.wilds!, w.moment!, w.oath!],
   unhurt: (w, i) => i >= MAX_SEATS && kingShut(w, i),
+  share: kingTakes,
+  passes: (w, i) => i < MAX_SEATS && w.bodies.downed[i] > 0 && oathOn(w), // (he steps over whoever lies there, and doesn't push them along before him)
   spares: (w, i) => isKing(w, i),
   onSpawn: oathForgets,
   checkpoints: [

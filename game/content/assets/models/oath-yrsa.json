@@ -1,0 +1,124 @@
+{
+ "slug": "oath-yrsa",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1.0333,
+   "stride": 2.2593
+  },
+  "run": {
+   "source": "run",
+   "duration": 0.6333,
+   "stride": 4.844
+  },
+  "idle": {
+   "source": "idle",
+   "duration": 4
+  },
+  "brace": {
+   "source": "brace",
+   "duration": 1
+  },
+  "bracehold": {
+   "source": "bracehold",
+   "duration": 2
+  },
+  "shove": {
+   "source": "shove",
+   "duration": 1.2
+  },
+  "strike": {
+   "source": "strike",
+   "duration": 1
+  },
+  "kneeldown": {
+   "source": "kneeldown",
+   "duration": 1
+  },
+  "kneel": {
+   "source": "kneel",
+   "duration": 4
+  },
+  "kneelup": {
+   "source": "kneelup",
+   "duration": 1.3
+  },
+  "bow": {
+   "source": "bow",
+   "duration": 1.7
+  }
+ },
+ "attacks": [
+  {
+   "clip": "strike",
+   "first": 0,
+   "hit": 0.45,
+   "last": 1,
+   "cut": null
+  },
+  {
+   "clip": "shove",
+   "first": 0,
+   "hit": 0.45,
+   "last": 1.2,
+   "cut": null
+  }
+ ],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 4.7,
+ "props": [
+  {
+   "node": "yrsa-sword carrier",
+   "name": "yrsa-sword",
+   "bone": "RightHand",
+   "drop": true
+  },
+  {
+   "node": "shield carrier",
+   "name": "shield",
+   "bone": "LeftHand",
+   "drop": true
+  }
+ ],
+ "tris": 13836,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHand_End",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHand_End",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "LeftToe_end",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "RightToe_end",
+  "LeftCloak1",
+  "LeftCloak2",
+  "LeftCloak3",
+  "RightCloak1",
+  "RightCloak2",
+  "RightCloak3"
+ ]
+}

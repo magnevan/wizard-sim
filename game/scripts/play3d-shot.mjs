@@ -43,6 +43,11 @@ const SHOTS = [
   // an ally soldier on the plaza, set on by goblins and healed by a Life beam (--only ally-20,ally-12)
   { name: 'ally-20', q: 'shot=ally&cam=20&local=0' },
   { name: 'ally-12', q: 'shot=ally&cam=12&local=0' },
+  // whom a queued ward or buff would land on, and soldiers wearing them (--only mark-soldier,mark-friend,ally-worn,ally-haste)
+  { name: 'mark-soldier', q: 'shot=mark-soldier&cam=20&local=0' },
+  { name: 'mark-friend', q: 'shot=mark-friend&cam=20&local=0' },
+  { name: 'ally-worn', q: 'shot=ally-worn&cam=16&local=0' },
+  { name: 'ally-haste', q: 'shot=ally-haste&cam=16&local=0' },
   // twelve goblins crowding a wizard (--only pack-20,pack-12)
   { name: 'pack-20', q: 'shot=pack&cam=20&local=0' },
   { name: 'pack-12', q: 'shot=pack&cam=12&local=0' },
@@ -253,8 +258,8 @@ const SHOTS = [
   ...['waits', 'runs', 'paws', 'charges', 'lies', 'dark', 'wolves', 'broken', 'kneels', 'home'].flatMap((m) => [{ name: `stag-${m}`, q: `shot=stag-${m}&local=${m === 'waits' ? 0 : 1}` }, { name: `stag-${m}-close`, q: `shot=stag-${m}&cam=16&local=0` }]),
   // the ox who follows a bell (--only furrow-start,furrow-bend,furrow-gate,furrow-yard,furrow-behind,furrow-beside; -close zoomed in; sim ox.ts)
   ...['start', 'bend', 'gate', 'yard'].flatMap((m) => [{ name: `furrow-${m}`, q: `shot=furrow-${m}&local=0` }, { name: `furrow-${m}-close`, q: `shot=furrow-${m}&cam=16&local=0` }]), { name: 'furrow-behind', q: 'shot=furrow-yard&local=1' }, { name: 'furrow-beside', q: 'shot=furrow-beside&local=2' },   // as the one who walks behind him sees it, and one he would hide
-  // the oath: the row on the bridge and the king's square of doors (--only oath-row,oath-walks,oath-burns,oath-open,oath-holds,oath-horn,oath-four; -close zoomed in; sim oath.ts)
-  ...[['row', 'start'], ['walks', 'king'], ['burns', 'king'], ['open', 'king'], ['holds', 'king-5'], ['horn', 'king'], ['four', 'king']].flatMap(([m, at]) => [{ name: `oath-${m}`, q: `shot=oath-${m}&at=${at}&mood=golden&local=0` }, { name: `oath-${m}-close`, q: `shot=oath-${m}&at=${at}&cam=17&mood=golden&local=0` }]),
+  // the oath: the row on the bridge and the king's ring of doors (--only oath-row,oath-walks,oath-sword,oath-inside,oath-hands,oath-burns,oath-open,oath-holds,oath-yrsa,oath-horn,oath-four; -close zoomed in; sim oath.ts)
+  ...[['row', 'start'], ['walks', 'king'], ['sword', 'king'], ['inside', 'king'], ['hands', 'king'], ['burns', 'king'], ['open', 'king'], ['holds', 'king-5'], ['yrsa', 'king'], ['horn', 'king'], ['four', 'king']].flatMap(([m, at]) => [{ name: `oath-${m}`, q: `shot=oath-${m}&at=${at}&mood=golden&local=0` }, { name: `oath-${m}-close`, q: `shot=oath-${m}&at=${at}&cam=17&mood=golden&local=0` }]),
   // the fight for the yoke in the ox's yard (--only yoke-slack,yoke-taut,yoke-open,yoke-2-taut,yoke-2-open,yoke-3-ferns,yoke-3-hung,yoke-3-end; -close zoomed in; sim furrow-yard.ts)
   ...[['yoke', 'slack'], ['yoke', 'taut'], ['yoke', 'open'], ['yoke-2', 'taut'], ['yoke-2', 'open'], ['yoke-3', 'ferns'], ['yoke-3', 'hung'], ['yoke-3', 'end']].flatMap(([at, part]) => [['', ''], ['-close', '&cam=17']].map(([more, cam]) => ({ name: `${at}-${part}${more}`, q: `shot=yoke-${part}&at=${at}${cam}&mood=golden&local=0` }))),
   // and between its rounds, the roots torn out (--only yoke-tears-45,...; by ticks)

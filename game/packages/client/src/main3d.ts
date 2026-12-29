@@ -64,6 +64,7 @@ import { loadingScreen } from './loading-screen';
 import { loadReport, loadRows, loadTiming } from './load-timing';
 import { painted } from './slices';
 import { HelpPanel } from './help-panel';
+import { ItemsStore } from './items-store';
 import { fxTexReady } from './view3d/fx/tex-ready';
 
 const start = fromLocation(location.search, location.hash);
@@ -380,10 +381,10 @@ async function boot(): Promise<void> {
   /** On a road or a land, half a minute in: nothing saves one, so leaving it takes more than a stray key. */
   const onJourney = (): boolean => !!world.trip && (broughtOn || world.clock[0] > 30 * 60);
   // The number keys switch scenarios (scenarios.ts, this page's: 1 the practice ground); not online,
-  // where one stray key would move everyone and the host uses the menu.
+  // where one stray key would move everyone and the host uses the menu, nor on the roads, where they use what you carry (belt.ts).
   if (!headless) addEventListener('keydown', (e) => {
     const s = scenarioForKey(e.code);
-    if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting && !onJourney()) switchScenario(s);
+    if (s && !e.repeat && net?.state !== 'playing' && !net?.waiting && !world.items && !onJourney()) switchScenario(s);
   });
 
   /** Something lies over the game: its keys are that thing's. */
@@ -488,7 +489,8 @@ async function boot(): Promise<void> {
   const packs = view.hud.pack;
   packs.onBuy = (k) => keyboard.clickHud(MERCHANT_CLICK, k);
   // the camp's choices (camp-panel.ts); Esc puts away what you were about to put down there, and gets you up from its fire
-  view.hud.camp.onPick = (say) => keyboard.clickHud(CAMP_PRESS, say - 1);
+  view.hud.camp.onPick = (say, word) => keyboard.clickHud(CAMP_PRESS, say - 1, word);
+  const items = new ItemsStore((word) => keyboard.clickHud(CAMP_PRESS, CAMP_SAY.owns - 1, word));
   const campBusy = (): boolean => { const n = world.night, s = net?.state === 'playing' ? net.seat : 0; return !!n && (n.hold[s] > 0 || (n.sit[s] > 0 && nightPhase(world) === NIGHT_PHASE.lit)); };
   if (!headless) addEventListener('keydown', (e) => {
     const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
@@ -522,6 +524,7 @@ async function boot(): Promise<void> {
   });
   view.hud.paint.field = view.hud.rest.field = view.hud.wait.field = view.canvas;
   keyboard.hud = view.hud.paint.chipPress;
+  keyboard.number = (n) => view.hud.paint.number(n);
   view.hud.paint.wards.onDrop = (kind, n) => keyboard.clickHud(kind, n);
   view.hud.paint.bindings.onDrop = (p) => keyboard.clickHud(BIND_CLICK, p);
   view.hud.paint.onRebind = () => menu!.rebindRunes();
@@ -653,6 +656,7 @@ async function boot(): Promise<void> {
     waitPanel?.frame();
     judge?.frame();
     fightsFrame();
+    if (!headless) items.frame(world, net?.state === 'playing' ? net.seat : net?.waiting ? -1 : 0, net?.state === 'playing', now);
     stats.frame(now);
     tune.frame(now);
     inspect.frame();

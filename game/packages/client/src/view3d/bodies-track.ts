@@ -30,7 +30,8 @@ import { flames } from './burning';
 import { isRootFoe } from './furrow-foes';
 import { isStagFoe } from './stag-foes';
 import { isYokePart } from './furrow-yard';
-import { KING_SIZE, isDoor } from './oath';
+import { isDoor } from './oath';
+import { LOOKS } from './oath-people';
 import { BOAR, boarMove, isBoar } from './boar-moves';
 
 const TAU = Math.PI * 2;
@@ -39,6 +40,8 @@ const mod = (a: number, n: number) => ((a % n) + n) % n;
 const DIST_PX = 16;
 /** How far against its facing a body has to move to step backwards, and to go on doing it (cosine). */
 const BACK = { on: 0.4, off: 0.15 };
+/** The most hips turn off the chest (radians), and how fast (share a tick). */
+const SIDE = { most: 1.15, ease: 0.15 };
 /**
  * Legs: standing, walking or running, by the eased speed (1 a run). Each has its own thresholds up and down, and a body
  * has to want another for a few ticks before it changes: one that is pushed about in a crowd, or goes along at just the
@@ -107,7 +110,7 @@ export const TORCHBEARER = { model: 'torchbearer', size: 0.78 } as const;
 export const SHAMAN = { model: 'shaman', size: 1.15 } as const;
 /** The dead and the sun cult (sim foes.ts): their models, and how far a killing blow throws the big ones against a goblin. */
 export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
-  [ARCH.skeleton]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight', [ARCH.king]: 'dead-knight', [ARCH.yrsa]: 'dead-knight', [ARCH.oathKnight]: 'dead-knight',
+  [ARCH.skeleton]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight', [ARCH.king]: LOOKS.king, [ARCH.yrsa]: LOOKS.yrsa, [ARCH.oathKnight]: 'dead-knight',
   [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
   [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
 };
@@ -157,6 +160,8 @@ export class BodyTrack {
   private gait = new Uint8Array(MAX_BODIES); // 0 standing, 1 walking, 2 running (GAIT)
   private gaitWant = new Uint8Array(MAX_BODIES); // ticks it has wanted another
   private back = new Uint8Array(MAX_BODIES); // 1 while its steps go backwards
+  /** The way each goes, off the way it faces or, backing, off the way behind it (radians, eased): for hips that turn with the way (BodyFx.sidles). */
+  readonly side = new Float64Array(MAX_BODIES);
   private backWant = new Uint8Array(MAX_BODIES); // ticks it has wanted them the other way
   private turnPh = new Float64Array(MAX_BODIES);
   private turnOwe = new Float64Array(MAX_BODIES);
@@ -342,6 +347,8 @@ export class BodyTrack {
       if (back === this.back[i]) this.backWant[i] = 0;
       else if (i < MAX_SEATS || !this.gait[i] || ++this.backWant[i] >= GAIT.change) { this.back[i] = back; this.backWant[i] = 0; }
       this.dist[i] += (this.back[i] ? -d : d) * DIST_PX;
+      const off = d <= 0.002 ? 0 : mod((Math.atan2(b.y[i] - this.prevY[i], b.x[i] - this.prevX[i]) / TAU - b.face[i] + this.back[i] / 2) + 0.5, 1) - 0.5;
+      this.side[i] += (Math.max(-SIDE.most, Math.min(SIDE.most, off * TAU)) - this.side[i]) * SIDE.ease;
       const turned = Math.abs(mod(b.face[i] - this.prevFace[i] + 0.5, 1) - 0.5);
       if (b.arch[i] === ARCH.boltcart) {
         const to = b.slamY[i], fresh = this.prevKind[i] !== b.kind[i], was = fresh ? 0 : this.heaves[i];
@@ -447,7 +454,7 @@ export class BodyTrack {
    */
   rigState(w: World, i: number, t: number, ct: number): RigState {
     const b = w.bodies, s = this.rig, kind = rigOf(w, i), arch = b.arch[i], seat = i < MAX_SEATS;
-    s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0; s.size = arch === ARCH.torchbearer ? TORCHBEARER.size : arch === ARCH.shaman ? SHAMAN.size : arch === ARCH.boar ? BOAR.size : arch === ARCH.greatBoar ? BOAR.great : arch === ARCH.king ? KING_SIZE : 1;
+    s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0; s.size = arch === ARCH.torchbearer ? TORCHBEARER.size : arch === ARCH.shaman ? SHAMAN.size : arch === ARCH.boar ? BOAR.size : arch === ARCH.greatBoar ? BOAR.great : 1;
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i), lead = i === newsBody(w) ? LEAD_GUARD : leaderOf(w, i), held = gateWho(w, i), asleep = sleeperOf(w, i);
     s.slug = w.trip && arch === ARCH.bystander ? TRIP_FOLK[folkDoes(w, i)?.who ?? 0] : w.trip && arch === ARCH.patient ? TRIP_FOLK[w.trip.place[i] % TRIP_FOLK.length] : chiefOf(w) === i ? CHIEF_MODEL : arch === ARCH.torchbearer ? TORCHBEARER.model : arch === ARCH.shaman ? SHAMAN.model : FOE_MODEL[arch] ? FOE_MODEL[arch] : fireBram(w) === i || courtBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : friendModel(w, i) ?? harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));

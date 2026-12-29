@@ -151,7 +151,7 @@ function throwOff(w: World, i: number, k: number): void {
 }
 /** Its lightning on body i: `throws` whoever it is, else only the wet. True if they were thrown. */
 function shock(w: World, i: number, throws: boolean): boolean {
-  const b = w.bodies, lamp = w.lamp!, hp = b.hp[i], thrown = throws || isWet(w, i), past = i < MAX_SEATS ? lets(answerTo(w, wardsOn(w, i, WARD.ward), EL.lightning)) : 1;
+  const b = w.bodies, lamp = w.lamp!, hp = b.hp[i], thrown = throws || isWet(w, i), past = lets(answerTo(w, wardsOn(w, i, WARD.ward), EL.lightning));
   lamp.hitT[i] = w.clock[0];
   setHitKind(HIT_KIND.other);
   const d = applyHit(w, i, LIGHTNING, 0, plain(LAMP.dmg / GEAR.lightning));

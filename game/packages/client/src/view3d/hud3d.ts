@@ -15,17 +15,20 @@ import * as X from '../art/px';
 import { Captions, GoalArrow } from '../captions';
 import { LetterPanel } from '../letter';
 import { HudCore, queueIds } from '../hud-core';
-import { PaintedHud } from '../painted-hud';
+import { PaintedHud, type HudBox } from '../painted-hud';
 import { DevicePanel } from '../device-panel';
 import { PromptPanel } from '../prompt-panel';
 import { CampPanel } from '../camp-panel';
+import { GiftCard } from '../gift-card';
 import { PackPanel } from '../pack-panel';
 import { REST_ROOM, RestBar } from '../rest-bar';
 import { WaitRing } from '../wait-ring';
 import { WavePanel } from '../wave-panel';
 import { roomView } from '../room-views';
 import { edgeMarks, paintMarks, type EdgeCamera, type EdgeMark } from '../edge-marks-core';
-import { HudMarks } from './hud-marks';
+import { HudMarks, overBar, overHead } from './hud-marks';
+import { FriendRunes } from '../friend-runes';
+import { SelfMarks } from '../self-marks';
 import type { Camera3D } from './camera3d';
 import type { RuneFlight } from './fx/infusion';
 
@@ -43,7 +46,7 @@ export class Hud3D {
   /** The rune HUD; its seat is the local player's. */
   readonly core = new HudCore(0);
   readonly marks = new HudMarks();
-  /** The painted rune keyboard, health, Concentration and Bindings (DOM over the view). */
+  /** The painted rune keyboard, the Bindings, wards and buffs over it and what you wear (DOM over the view). */
   readonly paint: PaintedHud;
   /** The bar of the defence you drive (DOM). */
   private readonly device: DevicePanel;
@@ -55,8 +58,14 @@ export class Hud3D {
   readonly rest: RestBar;
   /** How long a queued spell still waits, round the cursor (DOM). */
   readonly wait: WaitRing;
+  /** What each friend has queued, over their health bar (DOM). */
+  private readonly friends: FriendRunes;
+  /** Your health, Concentration and queued runes, at your wizard (DOM). */
+  private readonly self: SelfMarks;
   /** What there is to do at a camp in the evening (DOM). */
   readonly camp: CampPanel;
+  /** What the people of a story give you (DOM). */
+  private readonly gift: GiftCard;
   /** The waves' banner, the power-ups and the run's last card (DOM). */
   private readonly waves: WavePanel;
   /** What somebody near is saying, by their head (DOM). */
@@ -69,7 +78,7 @@ export class Hud3D {
   private readonly letter: LetterPanel;
   /** The way to the well's crystal (DOM). */
   private readonly goal: GoalArrow;
-  private paintBox = { x: 0, y: 0, w: 0, h: 0 };
+  private paintBox: HudBox = { x: 0, y: 0, w: 0, h: 0, k: 1 };
   /** The marks at the view's edge: their own canvas, at the screen's full resolution, on the page only while there are any. */
   private readonly edge = document.createElement('canvas');
   private readonly edgeCtx: CanvasRenderingContext2D;
@@ -97,6 +106,9 @@ export class Hud3D {
     this.night.className = 'world'; // (moment-view.ts leaves it be)
     canvas.after(this.edge);
     canvas.before(this.night);
+    this.friends = new FriendRunes(canvas.parentElement!); // (under the panels)
+    this.self = new SelfMarks(canvas.parentElement!);
+    this.marks.over = (s) => (s === this.marks.own ? Math.max(0, this.self.room / this.base - 6) : this.friends.room[s] / this.base);
     this.paint = new PaintedHud(canvas.parentElement!);
     this.device = new DevicePanel(canvas.parentElement!);
     this.asks = new PromptPanel(canvas.parentElement!);
@@ -104,6 +116,7 @@ export class Hud3D {
     this.rest = new RestBar(canvas.parentElement!);
     this.wait = new WaitRing(canvas.parentElement!);
     this.camp = new CampPanel(canvas.parentElement!);
+    this.gift = new GiftCard(canvas.parentElement!);
     this.waves = new WavePanel(canvas.parentElement!);
     this.spoken = new Captions(canvas.parentElement!);
     this.goal = new GoalArrow(canvas.parentElement!);
@@ -124,8 +137,8 @@ export class Hud3D {
     this.edge.width = Math.round(screenW * d); this.edge.height = Math.round(screenH * d);
     this.art.c.width = this.hudW; this.art.c.height = this.hudH;
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
-    this.paintBox = this.paint.resize(screenW, screenH); this.asks.resize(this.paintBox); this.device.resize(screenW, screenH, this.paintBox);
-    this.wait.resize(screenH); this.rest.place(this.paintBox); this.spoken.resize(); this.waves.resize(screenH); this.pack.resize(screenW, screenH); this.camp.resize(screenW, screenH);
+    this.paintBox = this.paint.resize(screenW, screenH); this.asks.resize(this.paintBox); this.device.resize(screenW, screenH, this.paintBox.k); this.self.resize(screenH);
+    this.wait.resize(screenH); this.friends.resize(screenH); this.rest.place(screenW / 2, screenH, this.paintBox.k * 0.9); this.spoken.resize(); this.waves.resize(screenH); this.pack.resize(screenW, screenH); this.camp.resize(screenW, screenH); this.gift.resize(screenW, screenH);
   }
 
   /** What the bottom of the view is taken by, for whatever keeps clear of it (CSS px): the driven defence's bar, or the painted HUD (its place, shown or not). */
@@ -141,7 +154,8 @@ export class Hud3D {
     for (const e of w.events) {
       this.core.onEvent(e.kind, e.who, e.look, e.text, t);
       this.marks.onEvent(e.kind, e.who, e.x, e.y, e.amount, e.text, e.tick, t);
-      if (e.kind === 'dry' && e.look === EL.shield && e.amount && e.who === this.core.seat) this.paint.shieldShort(w, e.who, e.amount);
+      if (e.kind === 'dry' && e.look === EL.shield && e.amount && e.who === this.core.seat) this.self.shieldShort(w, e.who, e.amount);
+      if (e.kind === 'blink' && e.who === this.core.seat) this.paint.worn.blinked(t);
       if (e.refused && e.who === this.core.seat) this.core.refuse(t, queueIds(w, e.who).join(), selfWorks(w, e.who));
       if (e.kind === 'cast' && e.who === this.core.seat) for (let k = 0; k < s.castLen[e.who]; k++) this.core.spent(s.castQueue[e.who * 5 + k], t);
     }
@@ -161,27 +175,35 @@ export class Hud3D {
       const g = ground(x, y), p = this.project(cam, g.x, g.y + h, g.z, false);
       return { x: p.x / k, y: p.y / k };
     };
+    this.friends.update(w, this.seat, t, (s) => {
+      const [sx, sy] = at(s), g = ground(sx, sy), m = this.project(cam, g.x, g.y + AIM_H, g.z, false), p = overBar(w, s, { at, toHud });
+      return m.x > 0 && m.x < this.sw && m.y > 0 && m.y < this.sh ? { x: p.x * k, y: p.y * k } : null; // (NaN is off the view too)
+    });
+    const me = this.seat, [mx, my] = at(me), feet = toHud(mx, my, 0), seen = w.bodies.kind[me] > 0 && feet.x > 0 && feet.x < this.hudW && feet.y > 0 && feet.y < this.hudH, head = overHead(w, me, { at, toHud });
+    this.marks.own = seen && this.paint.rect.shown ? me : -1;
     this.marks.draw(c, w, { at, toHud }, t, ct);
     const play = { x0: 0, y0: 0, x1: this.sw, y1: this.sh - this.barRect().h };
-    const bar = this.paint.rect.shown ? this.paintBox : undefined;
+    const bar = this.device.lies, block = bar ? { x0: bar.x, y0: bar.y, x1: bar.x + bar.w, y1: bar.y + bar.h } : this.paint.rect.shown ? this.paint.covers : undefined;
     const edgeCam: EdgeCamera = {
-      playRect: () => play,
-      beside: (x, y) => !!bar && y > play.y1 && y < this.sh && x > 0 && x < this.sw && (x < bar.x || x > bar.x + bar.w),
+      playRect: () => ({ x0: 0, y0: 0, x1: this.sw, y1: this.sh }),
+      hidden: (x, y) => !!block && x > block.x0 && x < block.x1 && y > block.y0,
       viewToScreen: (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y + AIM_H, g.z, true); },
     };
-    const size = Math.max(0.7, this.sh / 1080), tip = this.paint.tipBox(), covers = this.waves.covers();
+    const size = Math.max(0.7, this.sh / 1080), tip = this.paint.tipBox(), covers = [...this.waves.covers(), ...(block ? [block] : []), ...(this.asks.lies ? [this.asks.lies] : [])];
     this.drawEdge(edgeMarks(w, edgeCam, size, at, tip ? [...covers, tip] : covers, (s) => s === this.watched || this.isLocal(s)), size, ct);
     const away = wellAway(w, this.seat), well = away >= WELL.see && away < Infinity ? siteOf(w.def).well : undefined;
     const onWell = (h: number) => { const g = ground(well![0], well![1]); return this.project(cam, g.x, g.y + h, g.z, true); };
     this.goal.update({ x0: 0, y0: 0, x1: this.sw, y1: play.y1 }, well ? onWell(AIM_H) : undefined, well ? onWell(CRYSTAL_H) : undefined, ct);
     this.core.update(w, t); this.device.update(this.core.device);
+    this.self.update(w, me, t, this.core.info, seen ? { head: { x: head.x * k, y: head.y * k }, feet: { x: feet.x * k, y: feet.y * k } } : null, { x: this.sw / 2, y: play.y1 }, { x1: this.sw, y1: play.y1 });
     this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner); this.asks.update(this.watched >= 0 ? { head: `Watching player ${this.watched + 1}`, keys: [] } : this.core.prompt, t); this.pack.update(w, this.seat, t); this.camp.update(w, this.seat, this.pack.open !== '');
     this.rest.update(w, this.seat, this.paint.rect.shown);
     this.wait.update(w, this.seat, t, alpha, this.paint.rect.shown);
+    this.gift.update(w, this.seat, ct, (i, h) => { const [x, y] = at(i), g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, false); });
     this.letter.update(w, this.isLocal);
     const m = Math.round(this.sh * SPEECH_M);
     this.spoken.update(w, this.seat, {
-      view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: this.asks.lies,
+      view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: this.asks.lies, own: this.self.lies,
       others: [...graduateSpots(w), ...waitingSpots(w)], at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
     });
     this.asks.makeRoom(this.spoken.speaks);

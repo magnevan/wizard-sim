@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { ARMS, DISPELLED, EV, MAX_SEATS, WARD, wornGlass, type World } from '@wizard-sim/sim';
+import { ARMS, DISPELLED, EV, MAX_SEATS, WARD, wardsOn, type World } from '@wizard-sim/sim';
 import { bodyHeight } from '../hud-marks';
 import { glassCoats, holdOf } from './force-field';
 import type { StandinFrame } from './standins';
 import type { Batch } from './standins-batch';
 import { sceneX, sceneZ } from '../scene-map';
-import { arcOf, arcOver, coloursOf, dyes, growthOf } from './ward-arc';
+import { arcOf, arcOver, coloursOf, dyes, growthOf, skinOf } from './ward-arc';
 import { surface } from './ward-glass';
 import { FirstUse } from './first-use';
 
@@ -78,8 +78,8 @@ export class WardFx {
       s = w.seats,
       tick = w.clock[0];
     for (let i = 0; i < b.kind.length; i++) {
-      // the glass wards from every caster are drawn as one
-      const worn = i < MAX_SEATS && b.kind[i] && s.active[i] && s.ward[i] ? wornGlass(w, i) : undefined, glass = !!worn?.ks.length;
+      // the glass wards from every caster are drawn as one (one of Life alone shows no glass)
+      const worn = b.kind[i] && (i >= MAX_SEATS || s.active[i]) && wardsOn(w, i).length ? skinOf(w, i) : undefined, glass = !!worn?.ks.length;
       if (glass || this.log.has(2 * i)) this.record(w, i, false, glass ? WARD.ward : 0, glass ? glassCoats(worn!.els, 0)[0] : 0, worn?.hp ?? 0, worn?.ks.length ?? 0);
       if (b.kind[i] && b.blessT[i]) {
         let best = 0;
@@ -214,7 +214,7 @@ export class WardFx {
         [x, z] = at(i),
         grow = growthOf(w, i),
         h = bodyHeight(w, i) * grow;
-      const glass = wornGlass(w, i);
+      const glass = skinOf(w, i);
       // the imbue takes its element's look (bare until its program is ready), a ward the gold of the plain one
       const dyed = faint && a.dye < 8 && this.firstUse.ready(this.keep(a.dye)) ? a.dye : 0;
       const name = 'ward.' + (dyed || (faint ? 'physical' : 'mirror'));
@@ -240,6 +240,7 @@ export class WardFx {
       U.coat.value.set(0, faint ? 0.65 : 0, 0, 0);
       U.state.value.set(strength, age, faint);
       U.dye.value.fromArray(dyes[faint ? a.dye : 0]);
+      U.busy.value = Number(i >= MAX_SEATS && !faint);
       const len = Math.hypot(a.dx, a.dz) || 1;
       U.strike.value.set(a.dx / len, -0.08, a.dz / len, dt);
       const colours = faint || b.downed[i] ? [] : arcOf(w, i);
@@ -264,6 +265,7 @@ export class WardFx {
       U.coat.value.set(0, 0, 0, 0);
       U.state.value.set(1, STANDING, 0);
       U.dye.value.fromArray(dyes[0]);
+      U.busy.value = 0;
       U.strike.value.set(1, -0.08, 0, STANDING);
       const colours = coloursOf(o.els);
       if (colours.length) arcOver(B, o.x, y - half, o.z, f.t, STANDING, 1, 0, 1, colours);

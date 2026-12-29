@@ -10,6 +10,7 @@ import { len } from './geom';
 import { addKnock } from './hit';
 import { getUp } from './rally';
 import { EV, KIND, MAX_SEATS, alive, sinkOf, type World } from './world';
+import { helped, risesWith } from './worn';
 
 /** Nothing has come from seat s for a while: no button, no aim, as a seat whose player left plays (net rollback.ts). */
 const away = (w: World, s: number): boolean => sinkOf(w)!.idle[s] >= T(SINK.awayAfter);
@@ -48,15 +49,21 @@ function rise(w: World, d: number, share: number): void {
 }
 
 /** Alone, you get back up once, and the enemies round you are thrown back. */
-function riseAlone(w: World, d: number): void {
+function riseAlone(w: World, d: number, share: number = SINK.aloneHp): void {
   const b = w.bodies;
-  rise(w, d, SINK.aloneHp);
+  rise(w, d, risesWith(w, d, share, true));
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (!alive(w, i) || b.team[i] === b.team[d]) continue;
     const dx = b.x[i] - b.x[d], dy = b.y[i] - b.y[d], dist = len(dx, dy);
     if (dist - b.r[i] > SINK.shoveRange) continue;
     addKnock(w, i, dist > 1e-6 ? dx / dist : 1, dist > 1e-6 ? dy / dist : 0, SINK.shove);
   }
+}
+
+/** Seat `by` gets seat `d` up at once, with `share` of its health or more: a friend, or itself. */
+export function standsUp(w: World, d: number, by: number, share: number): void {
+  if (!sinkOf(w)) return;
+  if (d === by) riseAlone(w, d, share); else { helped(w, d, by); rise(w, d, risesWith(w, d, share)); }
 }
 
 /** Once a tick, before anything moves: the fall, the healing since the last tick, the sinking. */
@@ -70,10 +77,11 @@ export function tickSink(w: World): void {
     if (!k.lain[d]++) {
       k.depth[d] = Math.max(floor, -(SINK.start + SINK.deeper * k.falls[d]) * max);
       k.falls[d]++;
+      helped(w, d, -1);
       k.calm[d] = T(SINK.held);
     } else if (!k.out[d] && b.hp[d] > k.depth[d]) { k.depth[d] = b.hp[d]; k.calm[d] = 0; } // (harm since is not kept: hp under the depth goes back to it)
     if (k.out[d]) { b.hp[d] = floor; continue; }
-    if (k.depth[d] >= 0) { rise(w, d, SINK.upHp); continue; }
+    if (k.depth[d] >= 0) { rise(w, d, risesWith(w, d, SINK.upHp)); continue; }
     if (risesAlone(w, d)) {
       if (k.lain[d] >= T(SINK.aloneAfter)) { riseAlone(w, d); continue; }
     } else if (k.calm[d] < T(SINK.held)) k.calm[d]++;

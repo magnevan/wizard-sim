@@ -952,7 +952,7 @@ export class ArcaneNovas {
       }
     }
     // a thrown spark homes on whoever it was thrown at until it strikes
-    for (const b of this.bursts.items) if (b.dispel && tick <= b.rec.tick && w.seats.active[b.rec.who] === 1) { b.rec.x = w.bodies.x[b.rec.who]; b.rec.y = w.bodies.y[b.rec.who]; }
+    for (const b of this.bursts.items) if (b.dispel && tick <= b.rec.tick && (b.rec.who < MAX_SEATS ? w.seats.active[b.rec.who] === 1 : w.bodies.kind[b.rec.who])) { b.rec.x = w.bodies.x[b.rec.who]; b.rec.y = w.bodies.y[b.rec.who]; }
     this.bursts.prune(tick);
     const liveKey = (k: string): boolean => this.rings.recs.some((r) => `${r.tick}:${r.who}` === k) || this.carriedRings.recs.some((r) => `${r.tick}:${r.who}` === k);
     for (const k of this.faces.keys()) if (!liveKey(k)) this.faces.delete(k);

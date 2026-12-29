@@ -99,6 +99,8 @@ export interface LivePose {
   turn?: number;
   /** Looking this far (radians, + to its right) to a side of where it is going, whatever it does: the head goes most of it and the chest comes round after. */
   glance?: number;
+  /** The hips and legs turned this far (radians, + to its right) under a chest that keeps its way. */
+  sidle?: number;
   /** Bent forward at the back this far (radians), the head held up. */
   stoop?: number;
   /** The arms held out ahead over whatever the clip does with them: how much of the way the left and the right go (0..1), and how high they point (radians, 0 level, a quarter turn straight up); and how far out to the sides (0.6 where unset, a share of how far ahead). */
@@ -359,7 +361,7 @@ const LOWER = /^(Hips|(Left|Right)(UpLeg|Leg|Foot|ToeBase))\./;
 export interface Seat { on: { value: number }; main: { value: THREE.Vector3 }; trim: { value: THREE.Vector3 } }
 interface Soft { node: THREE.Object3D; axis: THREE.Object3D; k: number; rest: THREE.Quaternion; restPos: THREE.Vector3; firm: string[] }
 /** A held prop that falls when its holder dies: its carrier, the carrier's own local matrix, and its shape (carrier space). */
-interface Drop { node: THREE.Object3D; rest: THREE.Matrix4; box: THREE.Box3; slide: boolean;
+interface Drop { node: THREE.Object3D; rest: THREE.Matrix4; /** Where the clips last had it: the mixer writes only what has changed since, so a pose starts from there. */ at: THREE.Vector3; turned: THREE.Quaternion; box: THREE.Box3; slide: boolean;
   /** Where a guard shed in a fall lies (the body's frame), until it is lifted back (liftGuard). */ lay?: THREE.Matrix4 }
 /**
  * A prop by name: its carrier, and in the carrier's frame its far end along its main axis (a soft prop's: the weapon's
@@ -566,7 +568,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
       box.union(g.boundingBox!.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)));
     });
     if (box.isEmpty()) continue;
-    if (pr.drop || !/Hand$/.test(pr.bone)) drops.push({ node: n, rest: n.matrix.clone(), box, slide: !/Hand$/.test(pr.bone) });   // a guard lets go in the death as a weapon does
+    if (pr.drop || !/Hand$/.test(pr.bone)) drops.push({ node: n, rest: n.matrix.clone(), at: n.position.clone(), turned: n.quaternion.clone(), box, slide: !/Hand$/.test(pr.bone) });   // a guard lets go in the death as a weapon does
     // the far end along a soft prop's axis (its marker is a child of the carrier, along the axis)
     const sp = m.meta.soft?.find((x) => x.node === pr.node), ax = sp ? node(body, sp.axis) : undefined;
     let tip: THREE.Vector3 | null = null;
@@ -752,6 +754,16 @@ function ears(inst: Inst, hang: number, back: number): void {
   }
 }
 const STOOP = [['Spine02', 0.4], ['Spine01', 0.35], ['Spine', 0.25], ['Head', -0.85]] as const;
+/** Turns the hips about the vertical, and the spine on them back as far. */
+function sidle(inst: Inst, by: number): void {
+  const spine = inst.hips?.children.find((o) => /^Spine/.test(o.name));
+  if (!inst.hips?.parent || !spine) return;
+  inst.root.updateMatrixWorld(true);
+  turnBone(inst.hips, bq2.setFromAxisAngle(v1.set(0, 1, 0), -by).clone());
+  inst.hips.updateMatrixWorld(true);
+  turnBone(spine, bq2.setFromAxisAngle(v1.set(0, 1, 0), by).clone());
+}
+
 /** Turns the chest, neck and head about the vertical, each its share of `by`. */
 function glance(inst: Inst, by: number): void {
   for (const [name, share] of GLANCE) {
@@ -819,6 +831,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
     bq2.setFromAxisAngle(v1, (-p.turn * Math.PI) / 180);
     inst.hips.quaternion.premultiply(bq2); inst.hips.position.applyQuaternion(bq2);
   }
+  if (p.sidle) sidle(inst, p.sidle);
   if (p.glance) glance(inst, p.glance);
   if (p.stoop) stoop(inst, p.stoop);
   if (p.reach) reach(inst, ...p.reach);
@@ -845,7 +858,9 @@ function play(inst: Inst, on: readonly (readonly [string, number, number])[]): v
     a.setEffectiveWeight(c[1]);
     a.time = Math.min(Math.max(0, c[2]), a.getClip().duration - 1e-4);
   }
+  for (const d of inst.drops) { d.node.position.copy(d.at); d.node.quaternion.copy(d.turned); }
   inst.mixer.update(0);
+  for (const d of inst.drops) { d.at.copy(d.node.position); d.turned.copy(d.node.quaternion); }
 }
 
 /** The body's turn, its facing, the hips held over the feet, its flash and seat colours (after the clips are applied). */

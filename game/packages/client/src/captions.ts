@@ -53,6 +53,8 @@ const EASE = 16;
 export interface CaptionView {
   /** The part of the screen the HUD leaves free (CSS px), and a prompt on it that must stay clear. */
   view: Rect; prompt?: Rect;
+  /** What shows at the player's own wizard (self-marks.ts). */
+  own?: readonly Rect[];
   /** Sim spots of the scenery people an arrow to someone off the screen must not land on. */
   others?: readonly (readonly [number, number])[];
   /** Where body i is drawn (sim u). */
@@ -101,7 +103,7 @@ export class Captions {
     if (!by && !folk) return; // an ending line keeps its place as it fades
     const body = folk ? folk.body : speakerBody(w, by!), spot = body >= 0 ? v.at(body) : folk ? folk.at : speakerAt(w, by!, Math.max(0, speakingFor(w, by!)));
     if (!spot) return;
-    const head = v.toScreen(spot[0], spot[1], (by && HEADS[by]) ?? HEAD), feet = v.toScreen(spot[0], spot[1], 0), keep: Rect[] = v.prompt ? [v.prompt] : [];
+    const head = v.toScreen(spot[0], spot[1], (by && HEADS[by]) ?? HEAD), feet = v.toScreen(spot[0], spot[1], 0), keep: Rect[] = [...(v.prompt ? [v.prompt] : []), ...(v.own ?? [])];
     const wide = (feet.y - head.y) * 0.3;
     this.speaks = { x0: head.x - wide, y0: head.y, x1: head.x + wide, y1: feet.y };
     let me: Rect | undefined;

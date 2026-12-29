@@ -271,7 +271,7 @@ add('casting', {
   concRegen: { text: 'Concentration regained a second in a fight.', reach: 'shield/*', works: 'casting.concQuiet structures.idleDrain structures.wardDrainMult casting.concMax' },
   concQuiet: { text: 'Concentration regained a second out of combat: no enemy near anybody, nobody down, burning or hurt for 3 s, no fight under way.', reach: 'shield/*', works: 'casting.concRegen casting.concMax casting.blinkCost' },
   concPerRune: { text: 'Survive: Concentration per Shield step, at the start and from power-ups.', reach: 'in:survive shield/*', works: 'runes.surviveStart' },
-  blinkCost: { text: 'Concentration per Blink.', reach: 'shield/force', works: 'casting.concMax casting.concRegen' },
+  blinkCost: { text: 'Concentration per Blink, less in Tormod’s boots (wear.blink).', reach: 'shield/force', works: 'casting.concMax casting.concRegen' },
   wardGeneral: { text: 'Concentration a plain ward (Shield alone) loses per point of damage it blocks.', reach: 'shield/self', works: 'structures.wardSoftens casting.concMax casting.concRegen' },
   wardSpecific: { text: 'Concentration an elemental ward loses per point of its elements that gets through: at 1, half of what is left goes to Concentration, half to health.', reach: 'shield/self', works: 'structures.wardSoftens casting.concMax casting.concRegen' },
   wardRune: { text: 'What a Cold or Water rune costs a ward, as damage. They deal less, but the ward stops their effect too.', reach: 'shield/self', works: 'casting.wardGeneral casting.wardSpecific damage.cold damage.water' },
@@ -719,6 +719,25 @@ add('tired', {
 
 add('camp', {
   keeps: { text: 'The largest party that sleeps with its wards, buffs, turrets and glyphs up. In a larger one they end as you fall asleep, except for whoever keeps watch. 0 = always, 4 = never.', reach: 'in:tired you' },
+});
+
+add('wear', {
+  regen: { text: 'How many times as fast Life comes back with a perfect ox’s stone, and Water with a perfect brass finger.', reach: 'you', works: 'runes.regen' },
+  jewelUses: { text: 'How often each jewel of the king’s crown can be used up before it stays dark until you sleep.', reach: 'you' },
+  blink: { text: 'What Tormod’s boots take off a Blink (Concentration).', reach: 'shield/force', works: 'casting.blinkCost' },
+  blinkPerfect: { text: 'What perfect boots take off a Blink (Concentration).', reach: 'shield/force', works: 'casting.blinkCost' },
+  rise: { text: 'The share of health a friend stands up with when healed by somebody with Jory’s page (alone: you).', reach: 'you' },
+  risePerfect: { text: 'The same share with a perfect page.', reach: 'you' },
+  sits: { text: 'Seconds to stand still before the armchair’s cushion works.', reach: 'you', works: 'wear.conc' },
+  sitsPerfect: { text: 'Seconds to stand still before a perfect cushion works.', reach: 'you', works: 'wear.conc' },
+  conc: { text: 'How many times as fast Concentration comes back once the cushion works.', reach: 'you', works: 'casting.concRegen casting.concQuiet wear.sits' },
+  lasts: { text: 'How many times as long what your spells leave on the ground lasts with Signe’s oil. Not walls.', reach: 'you' },
+  lastsPerfect: { text: 'The same with perfect oil.', reach: 'you' },
+  blows: { text: 'What blows on your wards cost with a perfect piece of mirror, × the usual.', reach: 'you' },
+  salts: { text: 'The share of health somebody stands up with from the smelling salts.', reach: 'you', works: 'wear.saltsReach' },
+  saltsReach: { text: 'How far off (u) a fallen friend can lie for your smelling salts.', reach: 'you', works: 'wear.salts' },
+  chance: { text: 'The chance that a story gives a perfect item to somebody who doesn’t own it yet. The land decides, not the moment.', reach: 'you', works: 'wear.again' },
+  again: { text: 'The same chance for somebody who owns an ordinary one.', reach: 'you', works: 'wear.chance' },
 });
 
 add('sink', {

@@ -15,11 +15,11 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isOx, charging, heaving, windupOf, soakOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isOx, charging, heaving, shadowless, windupOf, soakOf, type World } from '@wizard-sim/sim';
 import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
-import { DEATH_EASE, deathFrom, deathRising, livePose, statusTint } from '../art/live-pose';
+import { legsUnder, DEATH_EASE, deathFrom, deathRising, livePose, statusTint } from '../art/live-pose';
 import type { InlaySpec } from '../art/inlay';
 import { shiverOf } from '../art/thaw';
 import { FALLS, FALL_EASE, FALL_TURN, fallAt, type FallPlan } from '../art/death-falls';
@@ -31,7 +31,7 @@ import type { Limb } from './body-pick';
 import { isRootFoe } from './furrow-foes';
 import { isStagFoe } from './stag-foes';
 import { isYokePart } from './furrow-yard';
-import { behindDoor, isDoor } from './oath';
+import { isDoor } from './oath';
 
 /**
  * World units per model unit: the pixel game's proportions (17 art px a model unit against 16 a world unit), so a body
@@ -101,6 +101,14 @@ function lookAbout(now: number, i: number): number {
 }
 
 const UP = new THREE.Vector3(0, 1, 0), AXIS = new THREE.Vector3(), LIMB_A = new THREE.Vector3(), LIMB_B = new THREE.Vector3();
+
+/** Has a copy of a model throw a shadow, or none (sim lamps.ts: those whose shadows were taken). A copy may have been somebody else's before. */
+function throws(inst: Inst, yes: boolean): void {
+  const own = inst.root.userData;
+  if ((own.throwsNone ?? false) === !yes) return;
+  own.throwsNone = !yes;
+  inst.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = yes; });
+}
 
 export class Bodies3D {
   /** Everything this draws, under the parent the view gave. */
@@ -192,12 +200,13 @@ export class Bodies3D {
       // the infirmary's vine knots have no body: the vines over the well and its lines are what you see (and cut).
       // (rootwalkers and their pods: view3d/furrow-foes.ts; the yoke, its roots and its ferns: view3d/furrow-yard.ts)
       // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts, straw bales by view3d/yard-fire.ts, a portal by view3d/enemy-magic.ts, the armillary's loose ring by view3d/court-ring.ts, bees by view3d/fx/goblin-jobs.ts, a war drum by view3d/war-drums.ts, the ox by view3d/ox.ts, the white stag and the wolves by view3d/stag.ts.
-      if (!b.kind[i] || isOx(real, i) || isStagFoe(b.arch[i]) || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale || b.arch[i] === ARCH.tear || b.arch[i] === ARCH.ring || b.arch[i] === ARCH.lamp || b.arch[i] === ARCH.bees || b.arch[i] === ARCH.wardrum || isRootFoe(b.arch[i]) || isDoor(b.arch[i]) || behindDoor(real, i) || isYokePart(b.arch[i])))) { this.release(i); continue; }
+      if (!b.kind[i] || isOx(real, i) || isStagFoe(b.arch[i]) || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale || b.arch[i] === ARCH.tear || b.arch[i] === ARCH.ring || b.arch[i] === ARCH.lamp || b.arch[i] === ARCH.bees || b.arch[i] === ARCH.wardrum || isRootFoe(b.arch[i]) || isDoor(b.arch[i]) || isYokePart(b.arch[i])))) { this.release(i); continue; }
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
       const home = this.standAt?.(i) ?? null;
       sh.holder.visible = home !== false;
+      if (sh.inst) throws(sh.inst, !shadowless(real, i));
       const x = home ? home[0] : this.track.prevX[i] + (b.x[i] - this.track.prevX[i]) * alpha + (nudge ? nudge.x[i] : 0);
       const y = home ? home[1] : this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha + (nudge ? nudge.y[i] : 0);
       sh.holder.position.copy(toScene(x, y));
@@ -229,9 +238,10 @@ export class Bodies3D {
       if (sh.inst && m && slug) {
         let p = livePose(slug, s, i);
         if (fx?.move && m.clips.has(fx.move) && !(fx.walk === 'whole' && s.spd > 0)) {
-          const under = fx.walk === 'legs' && s.spd > 0 ? { legs: p.move, tl: p.t } : {};
-          p = { move: fx.move, t: fx.t ?? 0, face: p.face + (fx.turn ?? 0), flash: p.flash, seat: p.seat, hl: p.hl ?? 0.12, ...under };
+          const under = fx.walk === 'legs' && s.spd > 0 ? legsUnder(slug, s) : {};
+          p = { move: fx.move, t: fx.t ?? 0, face: p.face + (fx.turn ?? 0), flash: p.flash, seat: p.seat, hl: fx.soft ?? p.hl ?? 0.12, loop: fx.loop, ...under };
         } else if (fx?.move) p.hl ??= 0.12;   // out of the clip as softly as into it
+        if (fx?.sidles && s.spd > 0) p.sidle = this.track.side[i];
         if (fx?.glance) p.glance = fx.glance;
         if (fx?.stoop) p.stoop = fx.stoop;
         if (fx?.reach) p.reach = fx.reach;
@@ -398,13 +408,6 @@ export class Bodies3D {
     sh.inst!.root.updateWorldMatrix(true, true);
     const [l, r] = hands.map((h) => { const end = h.children.find((o) => /Hand_End$/.test(o.name)); return h.getWorldPosition(new THREE.Vector3()).lerp((end ?? h).getWorldPosition(new THREE.Vector3()), 0.6); });
     return [l, r];
-  }
-  /** The top of body i's head (scene u), as posed this frame, or null if it isn't drawn as a model. */
-  headAt(i: number): THREE.Vector3 | null {
-    const sh = this.shown[i], root = sh?.holder.visible ? sh.inst?.root : undefined, head = root?.getObjectByName('head_end') ?? root?.getObjectByName('Head');
-    if (!root || !head) return null;
-    root.updateWorldMatrix(true, true);
-    return head.getWorldPosition(new THREE.Vector3());
   }
   /** The middle of the thing `name` that body i holds (scene u), as posed this frame, or null if it isn't drawn as a model or has none. */
   heldAt(i: number, name: string): THREE.Vector3 | null {

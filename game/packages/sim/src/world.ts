@@ -10,6 +10,7 @@ import { ARCHETYPES } from './archetypes';
 import { PATIENTS } from './patients-roster';
 import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T } from './config';
 import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
+import { itemRegen, itemRunes, oiled } from './worn';
 import { createRng, type RngState } from './rng';
 import { type Pt, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
@@ -25,6 +26,9 @@ import type { Yoke } from './furrow-yard';
 import type { Oath } from './oath-king';
 import type { Ox } from './ox';
 import type { Stag } from './stag';
+import type { Carter } from './carter-state';
+import { withCarter } from './carter-road';
+import type { RoadDeer } from './road-deer';
 
 export const SIM_HZ = 60;
 export const DT = 1 / SIM_HZ;
@@ -67,7 +71,8 @@ export const ROOMS: Readonly<Record<Room, RoomDef>> = Object.defineProperties({}
   get: (): RoomDef => { const def = loaded[id]; if (!def) throw new Error(`room "${id}" isn't loaded: await loadRoom('${id}') before making a world in it`); return def; },
 }]))) as Record<Room, RoomDef>;
 /** Puts a fetched layout in ROOMS (rooms/load.ts's loadRoom; nothing else calls it). */
-export const registerRoom = (id: Room, def: RoomDef): RoomDef => {
+export const registerRoom = (id: Room, from: RoomDef): RoomDef => {
+  const def = loaded[id] ?? withCarter(from);
   // (a dealt land isn't one of the build's rooms: it is known from here on. why: code/2026-12-26-lands-dealt-at-publish)
   if (!(id in ROOM_DIMS)) { (ROOM_DIMS as Record<string, Dims>)[id] = dimsOf(def.w, def.h); Object.defineProperty(ROOMS, id, { enumerable: false, get: () => def }); }
   return (loaded[id] ??= def);
@@ -196,6 +201,8 @@ export interface Seats {
   // ---- Shield and Sigil on yourself ----
   /** Wards, WARD_SLOTS a seat (wards.ts has the order): WARD kind, what it resists (9 counts each), how much it can still absorb. */
   ward: Uint8Array; wardEls: Uint8Array; wardHp: Float64Array;
+  /** The bodies of the allied fighters who wear wards or buffs, by place (ALLY_WEARERS; -1: free). Their part of the ward, aura and lifeHp arrays comes after the seats'. */
+  wearer: Int16Array;
   /** Stone armour's HP when cast: STRUCT.slabs slabs of a third of it each. */
   wardMax: Float64Array;
   /** Who keeps that ward up (it drains their Concentration; a ward cast on an ally is still yours), -1 nobody. */
@@ -261,6 +268,10 @@ export const WARD = { none: 0, ward: 1, stone: 2 } as const;
 export const WARD_SLOTS = 2 * MAX_SEATS;
 /** Auras a wizard can wear at once: one for every Binding there can be (auras.ts). */
 export const AURA_SLOTS = MAX_SEATS * MAX_BIND;
+/** Allied fighters who can wear wards and buffs at once, each in a place of its own after the seats' (Seats.wearer). why: code/2026-12-29-allies-wear-wards-in-places */
+export const ALLY_WEARERS = 7;
+/** Everybody who can wear a ward or a buff at once: the seats, then the allied fighters' places. */
+export const WEARERS = MAX_SEATS + ALLY_WEARERS;
 
 /** What a missile is: `rock` is Earth's (charged), `healStone` bursts where it lands, `arrow` is an archer's, whoever a Mirror makes its owner; `pot` bursts where it lands (tx, ty) and `great` is the great crossbow's (jobs.ts). */
 export const MISSILE = { bolt: 0, rock: 1, shard: 2, healStone: 3, arrow: 4, pot: 5, great: 6, ham: 7 } as const;
@@ -404,8 +415,8 @@ export const EV = {
   rootHolds: 63, rootSnaps: 64, yokeCracks: 65,
   /** Notes from the old stones (stag.ts): the lamp at (x, y) caught (`amount` 1) or went out (0); the stag got up from (x, y) for round `amount`. */
   glow: 66, stagRound: 67,
-  // doors.ts: one catches fire, burns out, falls; forks thrust. oath-king.ts: the square opens, is shoved back, and the king's horn
-  doorCatches: 68, doorAsh: 69, doorFalls: 70, forks: 71, squareOpens: 72, shoved: 73, kingHorn: 74,
+  // doors.ts: one catches fire, burns out, falls; forks thrust. oath-king.ts: the ring opens, is shoved back, and the king's horn; oath-sword.ts: he blows it for the hands
+  doorCatches: 68, doorAsh: 69, doorFalls: 70, forks: 71, ringOpens: 72, shoved: 73, kingHorn: 74, kingCalls: 75,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -650,6 +661,12 @@ export interface Tired { k: Float64Array; at: Float64Array; here: Uint8Array; fi
 export interface Moment { n: Int32Array; pass: Uint8Array; mute: Uint16Array }
 /** Its slot for the steps the world has stood still in all. */
 export const HELD = 0;
+/**
+ * What the wizards wear (worn.ts). Per seat: how good a one it owns of each of WEARS (OWNS), the numbers + 1 of those it wears, what its rod is turned to, how often each of its
+ * crown's jewels has been used up, and whether its player has said what they own; the jewels a cast now under way has spent (a bit each), the ticks it hasn't walked for, who healed
+ * it last while it was down, + 1, and what the story's end brought it (PRIZE). For all: whose supper is on the fire by the ladle, + 1; and GOT slots.
+ */
+export interface Items { own: Uint8Array; worn: Uint8Array; rod: Uint8Array; spent: Uint8Array; told: Uint8Array; owing: Uint8Array; still: Int32Array; helper: Uint8Array; pot: Uint8Array; once: Uint8Array; prize: Uint8Array; got: Int32Array }
 /** What the party carries (pack.ts): how many of each of ITEMS. */
 export interface Pack { n: Uint16Array }
 /** The hour (day.ts): DP slots. */
@@ -961,6 +978,8 @@ export interface World {
   folk: Folk | null;
   /** What the party carries (pack.ts). Only the roads through generated land have one. */
   pack: Pack | null;
+  /** What the wizards wear (worn.ts). */
+  items: Items | null;
   /** The camp the party can make for the night (night-camp.ts). Only the roads through generated land have one. */
   night: Night | null;
   /** How tired the wizards are (tired.ts). Only the roads through generated land tire anybody. */
@@ -985,6 +1004,10 @@ export interface World {
   ox: Ox | null;
   /** The stag and its herd (stag.ts). */
   stag: Stag | null;
+  /** The deer beside the roads of the lamps' land (road-deer.ts). */
+  deer: RoadDeer | null;
+  /** Bo and his cart on that land (carter.ts). */
+  carter: Carter | null;
   /** The fight for the yoke on his neck (furrow-yard.ts): only worlds with that fight. */
   yoke: Yoke | null;
   /** Doors the dead carry (doors.ts), and the king's fight behind them (oath-king.ts): only worlds with them. */
@@ -1041,7 +1064,7 @@ function seats(n: number): Seats {
     active: u8(n), runes: f64(n * N_EL), queue: u8(n * QUEUE_MAX), queueLen: u8(n), prevButtons: new Uint16Array(n),
     aimX: f64(n), aimY: f64(n), phase: u8(n), timer: i32(n), castId: u8(n), castQueue: u8(n * QUEUE_MAX), castLen: u8(n),
     areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), chargeT: i32(n), castCharge: f64(n), bufCharge: f64(n), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
-    ward: u8(n * WARD_SLOTS), wardEls: u8(n * WARD_SLOTS * N_EL), wardHp: f64(n * WARD_SLOTS), wardMax: f64(n * WARD_SLOTS), wardBy: new Int16Array(n * WARD_SLOTS).fill(-1), lifeHp: f64(n), auraEls: u8(n * AURA_SLOTS * N_EL), aura: i32(n * AURA_SLOTS), auraBy: new Int16Array(n * AURA_SLOTS).fill(-1), wand: u8(n),
+    ward: u8(WEARERS * WARD_SLOTS), wardEls: u8(WEARERS * WARD_SLOTS * N_EL), wardHp: f64(WEARERS * WARD_SLOTS), wardMax: f64(WEARERS * WARD_SLOTS), wardBy: new Int16Array(WEARERS * WARD_SLOTS).fill(-1), lifeHp: f64(WEARERS), wearer: new Int16Array(ALLY_WEARERS).fill(-1), auraEls: u8(WEARERS * AURA_SLOTS * N_EL), aura: i32(WEARERS * AURA_SLOTS), auraBy: new Int16Array(WEARERS * AURA_SLOTS).fill(-1), wand: u8(n),
     weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), useDebt: f64(n), owe: u8(n * QUEUE_MAX),
     guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
@@ -1078,7 +1101,55 @@ export const sinking = (w: World, i: number): boolean => w.bodies.downed[i] === 
 export const mendable = (w: World, i: number): boolean => !w.bodies.downed[i] || sinking(w, i);
 
 /** Body i's max health without what a Life ward adds: what stuns, chill and "badly hurt" are measured against. */
-export const normalHp = (w: World, i: number): number => w.bodies.maxHp[i] - (i < MAX_SEATS ? w.seats.lifeHp[i] : 0);
+export const normalHp = (w: World, i: number): number => w.bodies.maxHp[i] - lifeHpOf(w, i);
+/** The health the Life in body i's wards adds to its max. */
+export const lifeHpOf = (w: World, i: number): number => { const at = wearPlace(w, i); return at < 0 ? 0 : w.seats.lifeHp[at]; };
+
+/** Where body i's wards and buffs are kept: its seat, or MAX_SEATS on for an allied fighter who wears any; -1 for everybody else. */
+export function wearPlace(w: World, i: number): number {
+  if (i < MAX_SEATS) return i;
+  const at = w.seats.wearer; // (asked for every enemy, too, many times a tick)
+  for (let n = 0; n < ALLY_WEARERS; n++) if (at[n] === i) return MAX_SEATS + n;
+  return -1;
+}
+/** The index of the `p`th of `per` things worn at a place: a seat's at `place + p * MAX_SEATS`, and all the allies' after all the seats'. */
+export const wornAt = (place: number, p: number, per: number): number =>
+  place < MAX_SEATS ? place + p * MAX_SEATS : MAX_SEATS * per + place - MAX_SEATS + p * ALLY_WEARERS;
+/** The body that wears the thing at index `k` (-1: an ally's place that is free). */
+export const wearerAt = (w: World, k: number, per: number): number =>
+  k < MAX_SEATS * per ? k % MAX_SEATS : w.seats.wearer[(k - MAX_SEATS * per) % ALLY_WEARERS];
+/** The bodies that may wear something: every seat, then the allied fighters who do. */
+export function wearers(w: World): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < MAX_SEATS; i++) out.push(i);
+  for (const i of w.seats.wearer) if (i >= 0) out.push(i);
+  return out;
+}
+/** Those of them who are in the match just now, for whoever draws or sounds what they wear. */
+export const wearersAbout = (w: World): number[] => wearers(w).filter((i) => w.bodies.kind[i] && (i >= MAX_SEATS || w.seats.active[i]));
+/** Is body i an allied fighter, who can be warded and buffed: one who strikes, and can be hurt? Whoever only stands, lies or walks along is not. why: design/2026-12-29-ward-the-soldiers-beside-you */
+export function fightsBeside(w: World, i: number): boolean {
+  if (w.bodies.kind[i] !== KIND.ally || w.bodies.hp[i] <= 0) return false;
+  const a = ARCHETYPES[w.bodies.arch[i]];
+  return a.damage > 0 && !a.passive && !a.apart && !a.shrugs;
+}
+/** Gives an allied fighter a place for what it wears; its own if it has one. False: they are all taken. */
+export function takePlace(w: World, i: number): boolean {
+  if (wearPlace(w, i) >= 0) return true;
+  const at = w.seats.wearer.indexOf(-1);
+  if (at >= 0) w.seats.wearer[at] = i;
+  return at >= 0;
+}
+/** Frees an ally's place and ends all that is worn there. */
+export function leavePlace(w: World, i: number): void {
+  const s = w.seats, at = i < MAX_SEATS ? -1 : wearPlace(w, i);
+  if (at < 0) return;
+  for (let p = 0; p < WARD_SLOTS; p++) s.ward[wornAt(at, p, WARD_SLOTS)] = WARD.none;
+  for (let p = 0; p < AURA_SLOTS; p++) s.aura[wornAt(at, p, AURA_SLOTS)] = 0;
+  w.bodies.maxHp[i] -= s.lifeHp[at]; s.lifeHp[at] = 0;
+  w.bodies.hp[i] = Math.min(w.bodies.hp[i], w.bodies.maxHp[i]);
+  s.wearer[at - MAX_SEATS] = -1;
+}
 
 /** Survive's state for a new world (modes.ts). */
 export function newRun(): Run {
@@ -1126,17 +1197,18 @@ export const fullRunes = (id: number): number =>
   id === EL.shield ? CASTING.concMax / CASTING.concPerRune : id === EL.sigil ? CASTING.bindings : RUNES.max[elementName(id)];
 /**
  * What seat `i` has of element `id` (1..KEYED_EL; in fullRunes' units, 0 = locked): the mode's (Survive's weak start and
- * power-ups, a defence's Fire), else the party's, else the config's; then what a cheat gave or took, up to runeCap.
+ * power-ups, a defence's Fire), else the party's, else the config's; then what a cheat gave or took, up to runeCap, and what an item worn adds.
  * `usual`: without the cheat.
  */
 export function runesOf(w: World, i: number, id: number, usual = false): number {
   const base = w.mode.runeMax ? w.mode.runeMax(w, i, id) : w.party ? w.party.pools[id - 1] : fullRunes(id);
-  const cheat = w.cheats.runes[i * N_EL + id - 1], more = w.mode.runeGift?.(w, i, id) ?? 0;
-  if (!cheat || usual || (w.battery && w.battery.drive[i] >= 0)) return base + more; // a driver holds the defence's runes, not their own
+  const driving = !!w.battery && w.battery.drive[i] >= 0; // a driver holds the defence's runes, not their own
+  const cheat = w.cheats.runes[i * N_EL + id - 1], more = (w.mode.runeGift?.(w, i, id) ?? 0) + (driving ? 0 : itemRunes(w, i, id));
+  if (!cheat || usual || driving) return base + more;
   return Math.max(0, Math.min(Math.max(base, fullRunes(id)), base + cheat)) + more;
 }
-/** The most a cheat can give seat `i` of element `id`: its full size, or what the game gives when that is more. */
-export const runeCap = (w: World, i: number, id: number): number => Math.max(fullRunes(id), runesOf(w, i, id, true));
+/** The most a cheat can give seat `i` of element `id`: its full size and what an item adds, or what the game gives when that is more. */
+export const runeCap = (w: World, i: number, id: number): number => Math.max(fullRunes(id) + itemRunes(w, i, id), runesOf(w, i, id, true));
 /** Max runes of element `id` for seat `i`. */
 export const runeMax = (w: World, i: number, id: number): number =>
   id > KEYED_EL || id === EL.shield || id === EL.sigil ? 0 : runesOf(w, i, id); // Ice has no pool (made from Water's and Cold's); Shield and Sigil are styles (concMax, bindMax)
@@ -1150,7 +1222,7 @@ export const stackOf = (w: World, i: number, pu: number): number => (w.run && i 
 export const freeDevice = (w: World, k: number): boolean =>
   !!w.run && w.devices.type[k] === DEVICE.turret && stackOf(w, w.devices.owner[k], PU.clockwork) > 0;
 /** Lingering: how many times as long what `src` places or leaves lingering lasts (1 without it; an enemy's spells never). */
-export const lingerLife = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerLife : 1);
+export const lingerLife = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerLife : 1) * oiled(w, src);
 /** Lingering: how many times as wide what `src` places or leaves lingering is. */
 export const lingerSize = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerSize : 1);
 /** Seat `i`'s total regen R, runes per second shared among its pools: the mode's (Survive's Wellspring, a defence's well), else the config's, less for whoever is tired. */
@@ -1192,8 +1264,8 @@ export function runeRate(w: World, i: number, id: number, full: number): number 
   let total = 0;
   for (let e = 1; e <= KEYED_EL; e++) total += runesOwed(w, i, e);
   const fed = full & (1 << id) ? 0 : runeFeed(w, i, id);
-  if (!total) return regenRate(w, i, id, full) + fed;
-  return (id <= KEYED_EL ? (regenOf(w, i) * runesOwed(w, i, id)) / total : 0) + fed;
+  if (!total) return regenRate(w, i, id, full) * itemRegen(w, i, id) + fed;
+  return (id <= KEYED_EL ? (regenOf(w, i) * runesOwed(w, i, id) * itemRegen(w, i, id)) / total : 0) + fed;
 }
 
 /**
@@ -1228,7 +1300,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, deer: null, carter: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };
@@ -1266,6 +1338,7 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
   let i = slot;
   if (i < 0) { for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (b.kind[j] === KIND.none) { i = j; break; } }
   if (i < 0) return -1;
+  leavePlace(w, i); // (whoever had the slot before)
   b.kind[i] = kind; b.team[i] = team; b.x[i] = x; b.y[i] = y; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
   b.r[i] = r; b.hp[i] = b.maxHp[i] = hp; b.face[i] = 0;
   if (i < MAX_SEATS) w.seats.lifeHp[i] = 0; // (a ward still on them adds its share again at the next tick)

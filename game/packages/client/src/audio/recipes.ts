@@ -282,6 +282,8 @@ const one = (name: string, clip: string, gain = 1, rate = 1, wet = 0): Plan => (
 const many = (name: string, wet: number, ...ls: [string, number, number?, number?][]): Plan => ({ name, wet, layers: ls.map(([clip, gain, rate, at]) => ({ clip, gain, rate: rate ?? 1, at: at ?? 0, attack: 0.002, hold: 0, release: 0.06 })) });
 
 /** The academy's horn, two blasts from the wall (the battery's well running dry); they wait for the well's own burst to die. */
+/** A short, low blast of it: King Sverre calls the hands. */
+export const composeHornBlast = (): Plan => ({ name: 'horn-blast', wet: 0.2, layers: [{ clip: 'horn', gain: 0.4, rate: 0.72, at: 0.02, attack: 0.02, hold: 0.55, release: 0.3 }] });
 export const composeHorn = (): Plan => ({ name: 'horn', wet: 0, layers: [{ clip: 'horn', gain: 0.6, rate: 1, at: 0.8, attack: 0.002, hold: 0, release: 0.1 }] });
 
 export const INTERACTIONS = ['cancel', 'douse', 'steam', 'freeze', 'shatter'] as const;

@@ -1,6 +1,6 @@
 /**
  * A mode's own banner, the client's half of the sim's modes (sim mode.ts): what the battery, the yard or the infirmary
- * show in place of the wave count: a prompt over the health panel. The HUD calls this hook and never asks which mode it's in,
+ * show in place of the wave count: a prompt beside the rune keys. The HUD calls this hook and never asks which mode it's in,
  * so a new chapter's banner is a new RoomView here, not another branch in hud-core.ts.
  */
 import { atInfirmary, barrowNow, byMerchant, goingHome, lengthsNow, machineNear, type ModeId, type World } from '@wizard-sim/sim';
@@ -16,7 +16,7 @@ import { courtPrompt } from './court-text';
 import { harborPrompt } from './harbor-text';
 import { quarryPrompt } from './quarry-text';
 import { furrowPrompt } from './furrow-text';
-import { stagPrompt } from './stag-text';
+import { antlersPrompt, stagPrompt } from './stag-text';
 import { oathPrompt } from './oath-text';
 import { askPrompt, nightPrompt } from './night-text';
 
@@ -39,8 +39,8 @@ function atWork(p: YardPrompt | undefined, w: World, i: number): YardPrompt | un
 const TRADE: YardPrompt = { head: 'See the wares', keys: [{ key: 'x' }] };
 /** Beside a merchant (sim merchant.ts). */
 const tradePrompt = (w: World, i: number): YardPrompt | undefined => (byMerchant(w, i) ? TRADE : undefined);
-/** On the roads through the wilds: a camp somebody asks for, then the merchant, then the camp itself. */
-const roadPrompt = (w: World, i: number): YardPrompt | undefined => askPrompt(w, i) ?? tradePrompt(w, i) ?? nightPrompt(w, i);
+/** On the roads through the wilds: a camp somebody asks for, then the stag's antlers, the merchant, then the camp itself. */
+const roadPrompt = (w: World, i: number): YardPrompt | undefined => askPrompt(w, i) ?? antlersPrompt(w, i) ?? tradePrompt(w, i) ?? nightPrompt(w, i) ?? stagPrompt(w, i);
 
 /** Between two of the three fights at the toll gate (sim lengths.ts): what comes, and how the last one went. */
 export function lengthsPrompt(w: World, i: number): YardPrompt | undefined {

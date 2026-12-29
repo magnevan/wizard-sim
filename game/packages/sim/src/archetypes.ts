@@ -175,7 +175,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'wolf', name: 'Smoke wolf', question: 'Are you in the light?', radius: 0.5, space: 0.95, fans: true, hp: 48, speed: 4.6, attack: ATTACK.melee, reach: 0.7, windup: 0.55, cooldown: 1.2, damage: 9, knockback: 6, charge: { from: 3, to: 6.5, windup: 0.5, speed: 13, time: 0.6, damage: 10, rest: 2.4, leaps: true } },
   // The oath (doors.ts, oath-king.ts): half of a door the dead carry, King Sverre, and the knights who keep him in.
   { id: 'door', name: 'Door', question: 'Fire, Water or Earth?', radius: 0.62, hp: 999, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, wood: true },
-  { id: 'king', name: 'King Sverre', question: 'When does his square open?', radius: 1.1, hp: 700, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
+  { id: 'king', name: 'King Sverre', question: 'When does his ring open?', radius: 1.1, hp: 700, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
   { id: 'yrsa', name: 'Yrsa', question: 'Who holds the way out?', radius: 0.85, hp: 345, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, shrugs: true, sight: 0.01 },
   { id: 'oath-knight', name: 'Sworn knight', question: 'Whom have you won?', radius: 0.85, hp: 345, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, shrugs: true, sight: 0.01 },
 ];

@@ -24,7 +24,7 @@ import { rickAgain, rickLine, rickThrows, RICK_SLOTS, tickRick, type RickRoad } 
 import { chairAt, chairFights, chairForgets, chairLeft, chairLets, chairLine, chairLurks, chairPost, chairRuns, CHAIR_SLOTS, chairTakes, chiefOf, isChief, tickChair, type ChairRoad } from './chair';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { T } from './config';
-import { HOUR, newDay } from './day';
+import { HOUR, isDark, newDay } from './day';
 import { darkGate, GATE_SLOTS, gateCalls, gateOpen, newGate, tickGate } from './hold';
 import { dropThorns, THORN_SLOTS, tickThorns } from './thorns';
 import { freedAt, freeHeld, haulPhase, haulPost, HAUL_PHASE, HAUL_SLOTS, held, holdHaul, layHaul, sledgeNow, tickHaul } from './carried';
@@ -33,6 +33,9 @@ import { withEnemyMagic } from './enemy-magic';
 import { onScreen, wayIn } from './jobs';
 import { elementName, N_EL } from './elements';
 import { len } from './geom';
+import { carterLight } from './carter-state';
+import { byStones, inLamps, LAMPS, withLamps } from './lamps';
+import { walkDark } from './stag-walk';
 import { taken } from './hunt';
 import { workAdd } from './work';
 import type { Checkpoint, Mode, Post, Rest } from './mode';
@@ -51,11 +54,14 @@ import { spawnAlly, spawnEnemy } from './spawn';
 import { surfAt } from './surfaces';
 import { moment, momentNow, momentWaits, newMoment } from './moment';
 import { newTired, setTired, tickTired } from './tired';
-import { TOWNSFOLK } from './townsfolk';
+import { restart, STAG_PHASE, stagPhase } from './stag';
+import { townHushed, TOWNSFOLK } from './townsfolk';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { crowdBody } from './bystanders';
 import { withVillagers } from './villagers';
 import { BESIDE, BOUND, CREWS, ROUND_YOU, STOPS, STOP_PHASE, STOP_SLOTS, WORKS, castFor, dealt, isCalm, type Crew, type Place, type Stop } from './trip-stops';
 import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, SURF, type World } from './world';
+import { newItems } from './worn';
 
 export { CREWS, STOPS, STOP_PHASE, isCalm, type Stop } from './trip-stops';
 
@@ -124,7 +130,7 @@ export const TRIP = {
   ], hourTakes: 40, hourBack: 10,
 } as const;
 
-const TOWN = STOPS.findIndex((s) => s.id === 'town'), CARRIED = STOPS.findIndex((s) => s.id === 'carried'), STONES = STOPS.findIndex((s) => s.id === 'stones'), GATED = STOPS.findIndex((s) => s.id === 'hold'), BRIDGE = STOPS.findIndex((s) => s.id === 'bridge');
+const TOWN = STOPS.findIndex((s) => s.id === 'town'), OLDSTONES = STOPS.findIndex((s) => s.id === 'oldstones'), CARRIED = STOPS.findIndex((s) => s.id === 'carried'), STONES = STOPS.findIndex((s) => s.id === 'stones'), GATED = STOPS.findIndex((s) => s.id === 'hold'), BRIDGE = STOPS.findIndex((s) => s.id === 'bridge');
 /** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the last crew to notice did, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN; `help` who a game master has the runner fetch besides (HELP); `met` 1 once it has been fought; `came` how often a crew that comes again has come, and `next` ticks since it last did; `fell` how often everybody has gone down there; `late` ticks since the fight began, or -1 once whoever closes the way out has come (TRIP.closes). At a warded one's stop (Stop.warded) `came` is the round he is at, `next` ticks he has been open, or has had nobody near, and `kept` sixteenths of the health he has that nothing but an opening takes. `hard` is 1 once somebody fell, or got under TRIP.easy, in this try. */
 const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5, help: 6, met: 7, came: 8, next: 9, fell: 10, late: 11, kept: 12, hard: 13 } as const;
 const SLOTS = STOP_SLOTS;
@@ -771,11 +777,15 @@ export const lampAt = (w: World, n: number): Spot | undefined => run(w, 'lamp')[
 /** How near a lamp is to burning, 0 to 1. */
 export const lampHeat = (w: World, n: number): number => (!w.trip ? 0 : w.trip.lamps[n] ? 1 : Math.min(1, w.trip.heat[n * 2] / T(TRIP.town.catches)));
 export const lampLit = (w: World, n: number): boolean => !!w.trip && w.trip.lamps[n] === 1;
-/** Is this point in a lit lamp's light, with `more` u added to it? */
-export function inLight(w: World, x: number, y: number, more = 0): boolean {
-  for (let n = 0; n < MAX_LAMPS; n++) { const m = lampLit(w, n) ? lampAt(w, n) : undefined; if (m && len(m.x - x, m.y - y) < TRIP.town.light + more) return true; }
-  return false;
+/** Every light that keeps the shades out: the town's lit lamps, and the one on Bo's cart (carter.ts). */
+function lightsNow(w: World): { x: number; y: number; r: number }[] {
+  const all: { x: number; y: number; r: number }[] = [], c = carterLight(w);
+  for (let n = 0; n < MAX_LAMPS; n++) { const m = lampLit(w, n) ? lampAt(w, n) : undefined; if (m) all.push({ x: m.x, y: m.y, r: TRIP.town.light }); }
+  if (c) all.push(c);
+  return all;
 }
+/** Is this point in a lit lamp's light, with `more` u added to it? */
+export const inLight = (w: World, x: number, y: number, more = 0): boolean => lightsNow(w).some((m) => len(m.x - x, m.y - y) < m.r + more);
 const isShade = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.shade;
 
 /** People at the markers `<name>-0`, `<name>-1` and on, each once; `tag` tells one place's from another's, and `from` is the first one's `place`. */
@@ -821,7 +831,7 @@ function tickTown(w: World): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy) continue;
     if (b.arch[i] === ARCH.shade && lampOf(w, i) < 0) shades++;
-    if (b.arch[i] !== ARCH.lamp) continue;
+    if (b.arch[i] !== ARCH.lamp || t.stop[i] !== TOWN + 1) continue;
     // (only Fire gets this far, so anything it felt since the last tick is Fire)
     const n = t.place[i], h = n * 2;
     if (b.lastHit[i] > 0 || b.burn[i] > 0) t.heat[h + 1] = T(of.cools);
@@ -860,10 +870,10 @@ function shadeTarget(w: World, i: number): number {
 }
 /** A lit lamp whose light lies on shade i's straight way to a point: the next spot along that light's edge, on the shorter way round. */
 function roundLight(w: World, i: number, x: number, y: number): Post | undefined {
-  const b = w.bodies, ax = b.x[i], ay = b.y[i], dx = x - ax, dy = y - ay, l2 = dx * dx + dy * dy || 1, r = TRIP.town.light;
-  for (let n = 0; n < MAX_LAMPS; n++) {
-    const m = lampLit(w, n) ? lampAt(w, n) : undefined;
-    if (!m || len(m.x - ax, m.y - ay) > r + 2.5) continue; // (far from it, straight on)
+  const b = w.bodies, ax = b.x[i], ay = b.y[i], dx = x - ax, dy = y - ay, l2 = dx * dx + dy * dy || 1;
+  for (const m of lightsNow(w)) {
+    const { r } = m;
+    if (len(m.x - ax, m.y - ay) > r + 2.5) continue; // (far from it, straight on)
     const k = Math.min(1, Math.max(0, ((m.x - ax) * dx + (m.y - ay) * dy) / l2));
     if (len(ax + dx * k - m.x, ay + dy * k - m.y) >= r + 0.1) continue;
     const from = atan2Turns(ay - m.y, ax - m.x), way = atan2Turns(y - m.y, x - m.x) - from, side = way - Math.round(way), a = from + Math.sign(side || 1) * Math.min(0.07, Math.abs(side));
@@ -878,11 +888,42 @@ function shadeWaits(w: World, i: number): Post | undefined {
   if (to >= 0) return roundLight(w, i, b.x[to], b.y[to]);
   const own = lampOf(w, i), m = own >= 0 ? lampAt(w, own) : undefined;
   if (m) { const a = (len(m.x - b.x[i], m.y - b.y[i]) > 1e-6 ? atan2Turns(b.y[i] - m.y, b.x[i] - m.x) : 0) + TRIP.circles.ahead; return [m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND, TRIP.circles.pace]; }
-  let best: { x: number; y: number } | undefined, d = Infinity;
-  for (let n = 0; n < MAX_LAMPS; n++) { const m = lampLit(w, n) ? lampAt(w, n) : undefined, e = m ? len(m.x - b.x[i], m.y - b.y[i]) : Infinity; if (e < d) { d = e; best = m; } }
+  let best: { x: number; y: number; r: number } | undefined, d = Infinity;
+  for (const m of lightsNow(w)) { const e = len(m.x - b.x[i], m.y - b.y[i]); if (e < d) { d = e; best = m; } }
   if (!best) return undefined;
-  const a = d > 1e-6 ? atan2Turns(b.y[i] - best.y, b.x[i] - best.x) : (i % 8) / 8, r = TRIP.town.light + 0.8;
+  const a = d > 1e-6 ? atan2Turns(b.y[i] - best.y, b.x[i] - best.x) : (i % 8) / 8, r = best.r + 0.8;
   return [best.x + cosTurns(a) * r, best.y + sinTurns(a) * r];
+}
+
+/** The lamps' land (lamps.ts): everything of the town's night is gone, and every lamp is dark. */
+function dawn(w: World): void {
+  const t = w.trip!;
+  anew(w, TOWN, t.stops[slot(TOWN, SS.by)]); townHushed(w);
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.ally && t.stop[i] === TOWN + 1) { w.bodies.kind[i] = KIND.none; t.stop[i] = 0; }
+  if (taleEnded(w)) t.stops[slot(TOWN, SS.phase)] = STOP_PHASE.won;
+}
+/** Its lamps once the story is over: out until the animals have walked by (stag-walk.ts), and then alight for good. */
+function burns(w: World): void { for (let n = 0; n < MAX_LAMPS; n++) { const m = lampAt(w, n); if (m) w.trip!.lamps[n] = walkDark(w, m.x, m.y) ? 0 : 1; } }
+/** By day the lamps' town has only its people, and at night, until the story is over, its shades. True: nothing more of it this tick. */
+function townByDay(w: World): boolean {
+  const t = w.trip!, p = t.stops[slot(TOWN, SS.phase)], m = midOf(w, TOWN)!;
+  if (taleEnded(w)) { if ((p !== STOP_PHASE.won || w.bodies.kind.some((q, i) => q === KIND.ally && t.stop[i] === TOWN + 1)) && wizardFallen(w, m) > MOVES.unseen) dawn(w); burns(w); return p !== STOP_PHASE.fight; }
+  if (!isDark(w)) { if (p !== STOP_PHASE.ahead) dawn(w); return true; }
+  if (p === STOP_PHASE.fight && wizardFallen(w, m) > TRIP.lay * TRIP.leaves) { dawn(w); return true; } // (its shades hunt nobody who has gone on without them)
+  // (those who stand there by day are the same who wait by the lamp at night: they have to be gone first)
+  return p === STOP_PHASE.ahead && crowdBody(w, 'calm-town') >= 0;
+}
+/** Would somebody at a point be in the stag's fight? It has no enemies to go by while the herd runs. */
+export function stonesFight(w: World, x: number, y: number): boolean {
+  const m = stagPhase(w) === STAG_PHASE.fight ? midOf(w, OLDSTONES) : undefined;
+  return !!m && len(x - m.x, y - m.y) < LAMPS.near;
+}
+/** The old stones of the lamps' land: the fight is the stag's own (stag.ts), and the stop goes by it. */
+function tickStones(w: World): void {
+  const p = slot(OLDSTONES, SS.phase), now = stagPhase(w), st = w.trip!.stops;
+  if (now === STAG_PHASE.over) { won(w, OLDSTONES); return; }
+  st[p] = now === STAG_PHASE.quiet ? STOP_PHASE.ahead : now !== STAG_PHASE.fight ? STOP_PHASE.laid : byStones(w) ? STOP_PHASE.fight : STOP_PHASE.ahead;
+  if (st[p] === STOP_PHASE.fight) { st[slot(OLDSTONES, SS.met)] = 1; feltAt(w, OLDSTONES); }
 }
 
 // ---- the road
@@ -908,7 +949,7 @@ function along(w: World): number {
   return t.far[0];
 }
 /** The hours of the road `w` is on; a day that didn't begin with the road is a prepared road's, so that it never goes back to a morning. */
-const hoursOf = (w: World): readonly (readonly [number, number])[] => TRIP.hours[ownDay(w) || /^trip\d?$/.test(w.def.id) || markerOf(w.def, 'town') ? 0 : dealt(w.def.id, 'hours') % TRIP.hours.length];
+const hoursOf = (w: World): readonly (readonly [number, number])[] => taleOf(w)?.hours ?? TRIP.hours[ownDay(w) || /^trip\d?$/.test(w.def.id) || markerOf(w.def, 'town') ? 0 : dealt(w.def.id, 'hours') % TRIP.hours.length];
 function tickHour(w: World): void {
   const far = daysShare(w, along(w)), h = hoursOf(w);
   if (nightHasHour(w)) return; // (evening, night and morning of a camp: night-camp.ts)
@@ -989,6 +1030,7 @@ function again(w: World): void {
   let k = -1, d = Infinity;
   for (let n = 0; n < ALL; n++) { const m = midOf(w, n), e = m ? Math.min(wizardFallen(w, m), n === CARRIED && held(w) ? wizardFallen(w, sledgeNow(w)!) : Infinity) : Infinity; if (t.stops[slot(n, SS.phase)] === STOP_PHASE.fight && e < TRIP.lay && e < d) { d = e; k = n; } }
   if (k >= 0 && ++t.stops[slot(k, SS.fell)] >= TRIP.eases) t.stops[slot(k, SS.by)] = Math.max(MOVES.least, t.stops[slot(k, SS.by)] - 1);
+  if (k === OLDSTONES) restart(w);
   if (k >= 0) { resetFight(w, k); ahead(w, -1); if (k === GATED && gateOpen(w)) won(w, k); } // (what the stone opened stays open, and nobody is left there)
   // (a stop with a far side has them get up on the side they fell nearer to)
   const far = k >= 0 && k < STOPS.length ? markerOf(w.def, `behind-${STOPS[k].id}`) : undefined, side = far && wizardFallen(w, far) < wizardFallen(w, markerOf(w.def, `before-${STOPS[k].id}`)!) ? 'behind' : 'before';
@@ -1025,7 +1067,9 @@ function director(w: World): void {
   let fight = 0, close = false;
   for (let k = 0; k < ALL; k++) {
     const p = slot(k, SS.phase), m = midOf(w, k);
+    if (m && k === TOWN && inLamps(w) && townByDay(w)) continue;
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
+    if (k === OLDSTONES) { tickStones(w); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } continue; }
     if (k < STOPS.length && isCalm(STOPS[k])) { t.stops[p] = STOP_PHASE.won; continue; }
     if (t.stops[p] === STOP_PHASE.laid && staysOn(w, k) && unseen(w, k)) {
       clearStop(w, k); t.stops[p] = STOP_PHASE.ahead;
@@ -1349,13 +1393,13 @@ const from = (id: string, name: string, done: number, far: number): Checkpoint =
 });
 
 const ANOTHER = { room: 'wide' } as const;
-export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
+export const TRIP_MODE: Mode = withLamps(withEnemyMagic(withVillagers({
   id: 'trip',
   shaping: true,
   hunts: true,
   wades: true,
   navRoom: false,
-  state: (w) => { w.trip = newTrip(); w.rafts = w.terrain.current ? newRafts() : null; w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.tired = newTired(MAX_SEATS); w.moment = newMoment(MAX_SEATS); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
+  state: (w) => { w.trip = newTrip(); w.rafts = w.terrain.current ? newRafts() : null; w.pack = newPack(); w.items = newItems(MAX_SEATS); w.night = newNight(); w.wilds = newSinks(); w.tired = newTired(MAX_SEATS); w.moment = newMoment(MAX_SEATS); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
   setup: () => {},
   bring: (w, party) => { if (party.road) onwardBring(w, party.road); },
   /** Off by a road that leaves the land, into any other wide one. */
@@ -1367,7 +1411,7 @@ export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
   hands: nightHands,
   extraLife: nightMeal,
   press: pressNight,
-  pools: (w) => [w.trip!, w.pack!, w.night!, w.wilds!, w.day!, w.tired!, w.moment!, ...(w.rafts ? [w.rafts] : [])],
+  pools: (w) => [w.trip!, w.pack!, w.items!, w.night!, w.wilds!, w.day!, w.tired!, w.moment!, ...(w.rafts ? [w.rafts] : [])],
   onSpawn: (w, i) => { if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),
@@ -1384,7 +1428,7 @@ export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
   won: (w, k) => w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won, met: (w, k) => w.trip!.stops[slot(k, SS.met)] === 1, laid: (w, k) => { const p = w.trip!.stops[slot(k, SS.phase)]; return p === STOP_PHASE.laid || p === STOP_PHASE.fight; },
   lurks, middle: midOf, tag: OUT,
   town: { on: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.fight, won: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.won, inLight },
-}));
+})));
 
 /** Every other road: what waits along it is for the party to find, so its starts part-way name none of it. */
 const farAlong = (id: string, name: string, share: number): Checkpoint => ({

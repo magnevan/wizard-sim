@@ -35,6 +35,7 @@ ${glassLayers(id ? [id] : [])}
 uniform vec3 state;
 uniform vec4 strike;
 uniform vec3 dye;
+uniform float busy;
 varying vec3 shell;
 void main(){
   float hold = state.x, age = state.y, lightSkin = state.z;
@@ -67,7 +68,10 @@ void main(){
   // Preserve the seat fabric on broad faces. Concentrate colour in the folds
   // and along the grazing edge, with a moving reflection across the middle.
   float fresnel = pow(1.-clamp(incidence,0.,1.),2.);
-  float border = 1.-smoothstep(.13,.53,incidence);
+  // A soldier's armour is all small folds, so there the glow keeps to the very edge; most of all on his face and pale beard.
+  float border = 1.-smoothstep(mix(.13,.02,busy),mix(.53,.3,busy),incidence);
+  float calm = 1.-busy*mix(.6,.88,smoothstep(.55,.66,h));
+  fresnel *= calm; lip *= calm; border *= mix(1.,calm+.3,busy);
   float film = .18+.64*border+.32*fresnel;
   vec3 col = dye*(.036+border*.92+fresnel*1.4)+vec3(1.,.86,.53)*(shine+lip*.65+.23*sky);
   float a = .04+.46*border+.27*shine;
@@ -90,6 +94,7 @@ export function surface(id: number) {
     strike: { value: new THREE.Vector4() },
     coat: { value: new THREE.Vector4() },
     dye: { value: new THREE.Vector3() },
+    busy: { value: 0 },
     uTime: { value: 0 },
   };
   return premulMaterial(new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader: fragment(id) }));

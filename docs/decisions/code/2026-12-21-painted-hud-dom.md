@@ -5,6 +5,8 @@ topic: Client and UI
 ---
 # The painted HUD is DOM over the view, and rune keys are a client-side map
 
+*Since 2026-12-29 health, Concentration, the guard and the queue are DOM at the wizard (`self-marks.ts`), and the box is a smaller one: [the screen round your wizard](../design/2026-12-29-the-screen-round-your-wizard.md).*
+
 **Area:** `game/packages/client/src/painted-hud.ts`, `hud-cap.ts`, `hud-style.ts`, `rebind-screen.ts`, `rune-keys.ts`; `hud-core.ts` (`PaintInfo`), `view3d/hud3d.ts`, `menu.ts`, `input.ts`; assets `game/packages/client/public/hud/`, cut by `tools/hud-kit/cut.py`; step 1b of the casting styles ([thread](../../threads/spell-rules-d.md), #148; the look is Magne's pick, concept A)
 
 ## What

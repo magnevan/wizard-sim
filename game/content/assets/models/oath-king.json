@@ -1,0 +1,149 @@
+{
+ "slug": "oath-king",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1.0333,
+   "stride": 3.2823
+  },
+  "run": {
+   "source": "run",
+   "duration": 0.6333,
+   "stride": 7.3133
+  },
+  "idle": {
+   "source": "idle",
+   "duration": 5
+  },
+  "chop": {
+   "source": "chop",
+   "duration": 1.5333
+  },
+  "sweep": {
+   "source": "sweep",
+   "duration": 1.5333
+  },
+  "cut": {
+   "source": "cut",
+   "duration": 0.8667
+  },
+  "back": {
+   "source": "back",
+   "duration": 0.8
+  },
+  "cleave": {
+   "source": "cleave",
+   "duration": 1.6667
+  },
+  "horn": {
+   "source": "horn",
+   "duration": 1.2667
+  },
+  "horncall": {
+   "source": "horncall",
+   "duration": 3
+  },
+  "stagger": {
+   "source": "stagger",
+   "duration": 1.4
+  },
+  "death": {
+   "source": "fall",
+   "duration": 2.5
+  }
+ },
+ "attacks": [
+  {
+   "clip": "chop",
+   "first": 0,
+   "hit": 0.95,
+   "last": 1.55,
+   "cut": null
+  },
+  {
+   "clip": "sweep",
+   "first": 0,
+   "hit": 0.85,
+   "last": 1.55,
+   "cut": null
+  },
+  {
+   "clip": "cut",
+   "first": 0,
+   "hit": 0.6,
+   "last": 0.85,
+   "cut": null
+  },
+  {
+   "clip": "back",
+   "first": 0,
+   "hit": 0.5,
+   "last": 0.8,
+   "cut": null
+  },
+  {
+   "clip": "cleave",
+   "first": 0,
+   "hit": 0.85,
+   "last": 1.65,
+   "cut": null
+  }
+ ],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 4.9,
+ "props": [
+  {
+   "node": "king-sword carrier",
+   "name": "king-sword",
+   "bone": "RightHand",
+   "drop": true
+  },
+  {
+   "node": "horn carrier",
+   "name": "horn",
+   "bone": "Hips",
+   "drop": false
+  }
+ ],
+ "tris": 20078,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHand_End",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHand_End",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "LeftToe_end",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "RightToe_end",
+  "LeftCloak1",
+  "LeftCloak2",
+  "LeftCloak3",
+  "RightCloak1",
+  "RightCloak2",
+  "RightCloak3"
+ ]
+}

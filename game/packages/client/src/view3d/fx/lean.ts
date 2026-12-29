@@ -54,7 +54,8 @@ export const leanAt = (l: THREE.Vector4, x: number, z: number): number => l.x * 
 /** Turns `lean` towards a slope of (gx, gz) at (x, z): at once when `dt` is Infinity, else over about a tenth of a second, so a ledge the aim sweeps over doesn't jerk it. */
 export function leanTo(l: THREE.Vector4, gx: number, gz: number, x: number, z: number, dt = Infinity): void {
   const k = 1 - Math.exp(-12 * Math.max(0, dt));
-  l.set(l.x + (gx - l.x) * k, l.y + (gz - l.y) * k, x, z);
+  if (k === 1) l.set(gx, gz, x, z);
+  else l.set(l.x + (gx - l.x) * k, l.y + (gz - l.y) * k, x, z);
 }
 /** The slope round (x, z), out to `r` u. */
 export function slopeRound(h: (x: number, z: number) => number, x: number, z: number, r: number): [gx: number, gz: number] {

@@ -116,6 +116,7 @@ import { FOE_MODEL } from './bodies-track';
 import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
 import { lightsOf, setGrade } from './fx/stage';
+import { WearyLook } from './weary-look';
 import { Hud3D } from './hud3d';
 import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
 import { lastInfusionTakes } from '../audio/recipes';
@@ -749,6 +750,7 @@ export class View3D implements GameView {
   /** Where the view stays for now, whatever stands where: a player is just back in a match (net/netplay.ts returnsTo). */
   waitAt: { x: number; y: number } | null = null;
 
+  private readonly weary = new WearyLook();
   setLocalSeat(seat: number): void { this.smooth.reset(); this.localSeat = seat; this.hud.seat = seat; this.isLocal = (s) => s === seat; }
 
   beforeStep(w: World): void {
@@ -1132,6 +1134,7 @@ export class View3D implements GameView {
       });
     }
     prof.end();
+    this.spells.stage.weary = this.weary.update(w, this.localSeat, now);
     prof.begin('render'); if (!baked) this.render(); prof.end();
     prof.begin('hud'); this.hud.watched = this.friendLook.seat; this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;

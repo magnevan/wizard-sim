@@ -13,11 +13,13 @@ topic: Sim and determinism
 - **`furrow-yard.ts` wraps a mode** (`withYoke(mode, site, ready)`) and asks where through a `YokeSite`: middle, hook, door, ways in, Turid. The view asks the mode for the same site (`Mode.yokeAt`), so another room or land needs markers and no code of its own. `ox.ts` learns only four things from it (`OxRules`): where he is bid, how far he may go, how near the bell he stops, and that he is steady.
 - **All of it is in `w.yoke`**, in the snapshot. The view keeps splinters and the ends of cut roots on its own clock.
 - **Ferns and roots are placed by him, not by the yard**: a root that takes hold again goes down behind him but at least 9 u from the middle, since nearer no spot in the yard is far enough away to pull it tight.
-- **He is lowered by the group round his model** as he lies down (`furrow.ts` `lair`), and the yoke hangs in `view3d/furrow-yard.ts`, so his model can be replaced without touching the fight.
+- **It holds him backwards too.** He backs off when somebody leans on his head or is shut in between him and a wall; a root at its end stops that step.
+- **There is one yoke, on the bone of its name in his model** (`ox-model.ts` `yokeAt`). The fight moves and paints that one and draws the roots from the two ends of its beam (`view3d/furrow-yard.ts`); the sim's `rootSide` says which end, by where the root goes down. One that goes down straight behind him passes the flank that faces the view.
 
 **Rejected.**
 - Roots as walls or springs: a spring needs tuning against his pace, and he creeps.
 - Bodies that are there all the time and can't be hurt while slack: they catch lock-on, beams and goblins' paths, and show a health bar for something that can't be hit.
 
 **Consequences.**
-`yoke.glb` and `yoke-broken.glb` are the delivered models with their picture at 512 px. When the ox's own model wears a yoke, one of the two has to go: call `wear(false)` while `w.yoke` is there, or drop `neck` here.
+The whole yoke is `ox/yoke.glb`, fetched when he first wears it; `furrow/yoke-broken.glb` is its two halves.
+The numbers in `YOKE` were set with a scripted party (`sim/test/yoke-party.ts`), three seeds each: one wizard 108 to 145 s and 44 to 106 health lost, two 87 to 113 s, four 89 to 109 s with one fall at most. The runs swing: a change of a tenth in one number moves a single seed by a minute, so read the three together. A party that never touches the bell is still at full yoke after 150 s.

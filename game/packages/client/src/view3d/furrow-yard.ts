@@ -98,7 +98,7 @@ export class FurrowYardView {
   private readonly folk = tag(new THREE.Group(), 'bodies');
   private readonly ropes: Rope[];
   private readonly neck = new THREE.Group();
-  /** The roots wound round the yoke while it is shut. */
+  /** The roots wound round the yoke while it is shut, crossing one another. */
   private readonly coils = new THREE.Group();
   private readonly halves = new THREE.Group();
   private readonly shine: THREE.Sprite;
@@ -126,7 +126,7 @@ export class FurrowYardView {
     this.bits.setColorAt(0, PALE);
     const dark = plain(BARK);
     for (let k = 0; k < 5; k++) {
-      const c = new THREE.Mesh(new THREE.TorusGeometry(0.78 + 0.08 * (k % 2), 0.17, 6, 16).rotateY(Math.PI / 2 + (hash(k) - 0.5) * 0.9), dark);
+      const c = new THREE.Mesh(new THREE.TorusGeometry(0.78 + 0.08 * (k % 2), 0.2 - 0.035 * (k % 3), 6, 16).rotateY(Math.PI / 2 + (k % 2 ? 0.62 : -0.55) + (hash(k) - 0.5) * 0.3), dark);
       c.position.set((k - 2) * 0.72, 1.42, 0); c.castShadow = true; c.raycast = () => {}; this.coils.add(c);
     }
     const dot = document.createElement('canvas'); dot.width = dot.height = 64;
@@ -254,7 +254,7 @@ export class FurrowYardView {
     hangs.position.set(YOKE_AT[0], YOKE_AT[1] + k * (0.55 + 0.12 * Math.sin(t * 9)), YOKE_AT[2]);
     hangs.scale.set(1 + 0.16 * k, 1, 1); hangs.rotation.z = k * 0.1 * Math.sin(t * 6) + (this.hit < 0.25 ? Math.sin(this.hit * 50) * 0.14 : 0);
     if (!broke) {
-      this.coils.children.forEach((c, q) => { c.scale.setScalar(1.28 + k * 0.3); c.position.y = 1.3 - k * 0.6; c.rotation.x = k * (hash(q + 3) - 0.5) * 1.6; c.visible = k < 0.85; });
+      this.coils.children.forEach((c, q) => { c.scale.setScalar(1.1 + 0.12 * hash(q + 7) + k * 0.3); c.position.y = 1.3 - k * 0.6; c.rotation.set(k * (hash(q + 3) - 0.5) * 1.6, 0, 0); c.visible = k < 0.85; });
       const flash = this.hit < 0.1 ? 1.2 : 0;
       for (const m of this.ox.yokeMats) { m.color.setScalar(0.42 + 0.68 * k); m.emissive.set(flash ? '#ffffff' : '#3fae4a'); m.emissiveIntensity = flash || k * (0.07 + 0.08 * beat); }
       this.shine.material.opacity = k * (0.26 + 0.14 * beat); this.shine.scale.setScalar(6 + beat * 0.8);

@@ -585,7 +585,7 @@ function roofing(v: Volume, doc: Building, look: Look, tops: Face[], rest: Face[
   return [{ mat: 'wood', faces: wood, key: 'r:roof' }, { mat: 'rough', faces: rough, key: 'r:roof' }, { mat: 'turf', faces: moss, key: 'r:roof' }, ...snowcap(v, doc, look, tops, rest, roofLines(v, doc), sag, `${seed}/snow`)].filter((p) => p.faces.length) as DressPart[];
 }
 
-/** The floor of a hollow building with doorways, a barn: dark within, and going over into the yard's earth in each doorway, so that it reads as a deep room from above. */
+/** The floor of a hollow building with doorways, a barn: dark within, and going over into the yard's earth in each doorway, so that it reads as a deep room from above. why: code/2026-12-29-dark-inside-an-open-barn */
 function within(site: Site, bays: Bay[], thick: number, z: number): Face[] {
   const dark = colour('#120d09', 'wood'), earth = colour('#5a3a22', 'wood'), up: V3 = [0, 0, 1], inner = inset(site.walls.map((w): Pt => [w.a[0], w.a[1]]), thick);
   return [{ pts: inner.map((p: Pt): V3 => [p[0], p[1], z + 0.04]), out: up, tint: dark },

@@ -10,14 +10,15 @@ The last fight of the story of the long furrow, in the yard of its test room (`#
 **Decision, to try.**
 - **The bell is the tool.** He pulls towards it wherever it lies, hangs or is carried. The root behind him comes taut and only then can it be cut. No spell hurts him, and the yoke can't be hurt while a root holds.
 - **Three rounds, a third of the yoke each.**
-  1. *Pull him loose.* Two to four roots by party. The last one cut leaves the yoke open; 8 s later one takes hold again.
-  2. *Keep him walking.* The yoke is open. When he has stood for 3 s a root takes hold. Boars come for him and he stops at their thorns.
-  3. *Hang up the bell* on its hook by the barn. Then he pulls for home and the yoke stands open, while ferns creep to his legs; three on him shut it until one is cut.
-- **Taut is told by shape before colour.** Slack: thin, dark, in bends, flat in the earth. Taut: dead straight, thick, lifted and trembling, bark burst over pale wood, splinters on end, the earth jumping where it is fast. The yoke shut is wound round with dark roots; open, it stands off his neck and shines.
+  1. *Pull him loose.* Two to four roots by party. The last one cut leaves the yoke open; 11 s later one takes hold again.
+  2. *Keep him walking.* The yoke is open. When he has stood for 5 s a root takes hold. Boars come for him and he stops at their thorns.
+  3. *Hang up the bell* on its hook by the barn. Then he pulls for home and the yoke stands open, while ferns creep to his legs from behind and from the sides; three on him shut it until one is cut. The last roots go down to either side of him, two and two, so nothing lies between him and the wizards.
+- **Taut is told by shape before colour.** Slack: thin, dark, in bends, flat in the earth. Taut: dead straight, thick, lifted and trembling, bark burst over pale wood, splinters on end, the earth jumping where it is fast. The yoke shut is wound round with dark roots; open, it stands off his neck and shines. The roots leave the ends of its beam and go along his flanks, never past his mouth.
 - **Goblins run for the bell** when it lies on the ground, and carry it to the yard's edge. He goes after it.
 - **A cut root makes him lurch** over whoever stands ahead of him.
 - **Everybody away, or everybody down, starts the round over**, with the yoke as it was when the round began.
-- **He lies down at his door in peace.** The boars and goblins still there leave.
+- **He lies down in his own doorway and sleeps**, head in the dark of the barn, the rest of him out in the yard. The barn is Turid's, built with the building system and big enough for him (`ox-barn`). The boars and goblins still there leave.
+- **He stays solid** as long as a wizard's hat or waist shows past him, and the yoke on him is solid always.
 - **Turid says what to do** from the barn, one short line at a time, when it first matters and again if it goes on.
 - **The view leans to the yard's middle and pulls out a little**, so the whole yard is in it.
 
@@ -28,9 +29,9 @@ The last fight of the story of the long furrow, in the yard of its test room (`#
 **Where it leaves the written story.**
 - He walks to the yard's middle as the fight begins, and doesn't kneel at the door first.
 - Three roots for two wizards. Rootwalkers join round 3 for two or more, goblins join round 2 for three or more, and only three or more are come at from both sides.
-- In round 2 the yoke is open whenever no root holds, also for the 3 s he may stand.
+- In round 2 the yoke is open whenever no root holds, also for the 5 s he may stand.
 - The bell can't be hung before round 3.
-- He lies down at the door, not half inside: the barn is solid.
+- He goes in head first, so what the yard sees of him asleep is his back. With his face out he would have to turn round or back in, and the barn is no wider than he is long.
 - Between rounds he shakes himself for 3 s and nothing can take hold. The pause with the camera going in is still to be decided; `roundTurns` in `sim/src/furrow-yard.ts` is where it goes.
 
 **Rejected.**

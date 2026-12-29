@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { veilLeft, veilReach, DT, MAX_SEATS, MAX_ZONES, STRUCT, ZONE, steamVeil, type World } from '@wizard-sim/sim';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { GroundDecal, type HeightAt } from './decal';
+import { slopeRound } from './lean';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 import type { SpellLights } from './lights';
@@ -36,7 +37,10 @@ ${HASH}
 ${NOISE}
 uniform vec4 uZ[${MAX}];    // x, floor y, z (sim y), radius
 uniform vec4 uZ2[${MAX}];   // how much of it there is (0..1), seed, age (s), the most it covers (steam)
+uniform vec2 uS[${MAX}];    // the slope it lies on, u up a u along x and z
 uniform float uClock;
+// worked out over level ground: how far the slope lifts what is o from fog i's middle
+float hill(int i, vec2 o) { return dot(uS[i], o); }
 #if STEAM
 #define DENSE 5.0
 float topOf(int i) { return 3.1 + 0.2 * uZ[i].w; }
@@ -56,6 +60,7 @@ void main() {
   vec4 Z = uZ[gl_InstanceID];
   vec3 c = vec3(Z.x, Z.y + topOf(gl_InstanceID) * 0.5 + 0.1, Z.z), h = vec3(sideOf(gl_InstanceID), topOf(gl_InstanceID) * 0.5 + 0.3, sideOf(gl_InstanceID));
   vec3 wp = c + position * h;
+  wp.y += hill(gl_InstanceID, wp.xz - Z.xz);
   vWorld = wp;
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`;
@@ -113,8 +118,9 @@ void main() {
   vec4 Z = uZ[vI];
   vec3 c = vec3(Z.x, Z.y + topOf(vI) * 0.5 + 0.1, Z.z), h = vec3(sideOf(vI), topOf(vI) * 0.5 + 0.3, sideOf(vI));
   vec3 ro = cameraPosition, rd = normalize(vWorld - ro);
-  float tIn = boxEntry(ro, rd, c - h, c + h), tOut = length(vWorld - ro);
-  tOut = min(tOut, sceneDist(rd));
+  float tOut = min(length(vWorld - ro), sceneDist(rd));
+  ro.y -= hill(vI, ro.xz - Z.xz); rd.y -= hill(vI, rd.xz);
+  float tIn = boxEntry(ro, rd, c - h, c + h);
   if (tOut <= tIn) discard;
   float dt = (tOut - tIn) / ${STEPS}.0;
   float t = tIn + dt * marchJitter();
@@ -181,7 +187,8 @@ export class ZoneFogs {
   readonly group = new THREE.Group();
   private readonly P = Array.from({ length: MAX }, () => new THREE.Vector4());
   private readonly P2 = Array.from({ length: MAX }, () => new THREE.Vector4());
-  private readonly U = { uZ: { value: this.P }, uZ2: { value: this.P2 }, uClock: { value: 0 } };
+  private readonly S = Array.from({ length: MAX }, () => new THREE.Vector2());
+  private readonly U = { uS: { value: this.S }, uZ: { value: this.P }, uZ2: { value: this.P2 }, uClock: { value: 0 } };
   /** How many of them wet or frost the ground: the zones, not a veil on the move (its decal would be rebuilt every frame). */
   private readonly damp = { value: 0 };
   private geo: THREE.InstancedBufferGeometry;
@@ -219,6 +226,7 @@ export class ZoneFogs {
     let n = 0, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     const put = (x: number, y: number, r: number, amount: number, seed: number, age: number, cover: number): void => {
       this.P[n].set(x, heightAt(x, y), y, r);
+      this.S[n].set(...slopeRound(heightAt, x, y, r));
       this.P2[n].set(amount, seed, age, cover);
       if (lights) lights.add(x, heightAt(x, y) + 0.6, y, this.steam ? 0xffe2c4 : 0xbfe8ff, (this.steam ? 0.35 : 0.7) * amount, r + 1.5);
       n++;

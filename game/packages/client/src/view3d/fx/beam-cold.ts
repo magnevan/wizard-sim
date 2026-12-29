@@ -571,11 +571,11 @@ class ColdParts implements BeamParts {
   private grown = new Array(N_HIT).fill(-1);
   private lastP = Array.from({ length: N_HIT }, () => new THREE.Vector3()); private lastAx = Array.from({ length: N_HIT }, () => new THREE.Vector3()); private lastS = Array.from({ length: N_HIT }, () => new THREE.Vector3());
   private endAge = Infinity; private hitT0 = -1; private hitEnd = Infinity; private hitSeen = false; private hitN = 0; private lastAge = 0;
-  private heightAt: (x: number, z: number) => number;
   // scratch
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private s = new THREE.Vector3();
   private p = new THREE.Vector3(); private ax = new THREE.Vector3(); private dir = new THREE.Vector3();
   private up = new THREE.Vector3(0, 1, 0); private tmp = new THREE.Vector3();
+  private readonly heightAt: (x: number, z: number) => number;
 
   constructor(ctx: BeamPartsCtx) {
     this.heightAt = ctx.heightAt;
@@ -647,7 +647,7 @@ class ColdParts implements BeamParts {
     this.tmp.set(hash(i, c, 11) * 2 - 1, hash(i, c, 12) * 1.6 - 0.5, hash(i, c, 13) * 2 - 1).normalize();
     const rr = 0.6 + 0.4 * hash(i, c, 14);
     this.p.set(f.b.x + this.tmp.x * 0.4 * rr, f.b.y + this.tmp.y * 0.58 * rr - 0.28, f.b.z + this.tmp.z * 0.4 * rr);
-    this.p.y = Math.max(this.p.y, this.heightAt(this.p.x, this.p.z) + 0.25);
+    this.p.y = Math.max(this.p.y, f.groundY + 0.25);
     this.ax.copy(this.tmp).addScaledVector(this.dir, -0.9).normalize();
     this.s.setScalar((0.2 + 0.12 * hash(i, c, 16)) * sz);
     return true;
@@ -676,7 +676,8 @@ class ColdParts implements BeamParts {
           if ((!b || b.c !== c) && this.grown[i] === c) {
             const vel = new THREE.Vector3().copy(this.lastAx[i]).multiplyScalar(0.6 + 0.8 * hash(i, c, 21));
             const spin = new THREE.Vector3(hash(i, c, 22) - 0.5, hash(i, c, 23) - 0.5, hash(i, c, 24) - 0.5).normalize().multiplyScalar(6 + 8 * hash(i, c, 25));
-            b = this.broken[i] = { c, pos: this.lastP[i].clone(), axis: this.lastAx[i].clone(), vel, sc: this.lastS[i].clone(), spin };
+            // (its height in the world: the beam's lean may turn with the aim while it falls)
+            b = this.broken[i] = { c, pos: this.lastP[i].clone().setY(this.lastP[i].y + f.lift(this.lastP[i].x, this.lastP[i].z)), axis: this.lastAx[i].clone(), vel, sc: this.lastS[i].clone(), spin };
           }
           if (b && b.c === c) {
             const tf = age - tBreak;
@@ -688,6 +689,7 @@ class ColdParts implements BeamParts {
               land = 1 - smooth(0, 0.12, tf - tl);
               this.p.y = fl;
             }
+            this.p.y -= f.lift(this.p.x, this.p.z);
             if (land > 0) {
               this.q.setFromUnitVectors(this.up, b.axis);
               const w = b.spin.length() * Math.min(tf, 2);

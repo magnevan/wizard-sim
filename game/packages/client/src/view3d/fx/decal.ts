@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { HASH, NOISE, RAMPS } from './glsl';
+import { lies } from './lean';
 import { premulMaterial } from './particles';
 
 /** The floor's height (three's y, u) at a ground point (three's x, z). */
@@ -68,7 +69,7 @@ export class GroundDecal {
     // empty but with positions: the shader warm-up (FxStage) then compiles the program the filled mesh will use
     const empty = new THREE.BufferGeometry();
     empty.setAttribute('position', new THREE.BufferAttribute(new Float32Array(0), 3));
-    this.mesh = new THREE.Mesh(empty, this.material);
+    this.mesh = lies(new THREE.Mesh(empty, this.material));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = spec.order ?? -1;
     this.mesh.visible = false;

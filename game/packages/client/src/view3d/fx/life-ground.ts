@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { FAN_K } from './glsl';
 import { GroundDecal, type HeightAt } from './decal';
+import { OnHill } from './lean';
 import { NovaRing } from './nova-ring';
 import { ParticleBatch } from './particles';
 import { EXTRAS, extrasUniforms, KR, KS, MOTE } from './life-kit';
@@ -116,6 +117,7 @@ export class RingSlot {
   readonly P = { uC: { value: new THREE.Vector3() }, uFront: { value: 0 }, uFade: { value: 0 }, uAge: { value: 0 }, uN: { value: 3 }, uLife: { value: 1 }, ...extrasUniforms(), ...this.F, ...KR.u };
   readonly G = { uGC: { value: new THREE.Vector2() }, uGR: { value: 1 }, uGF: { value: 0 }, uGFace: { value: 0 }, uGHalf: { value: Math.PI }, ...KR.u };
   readonly ground: GroundDecal;
+  readonly hill: OnHill;
   private covered = '';
   constructor(seed: number, heightAt: HeightAt) {
     this.air = new NovaRing({ look: AIR, uniforms: this.A, columns: 256, soft: 0.15, order: 2 });
@@ -124,6 +126,7 @@ export class RingSlot {
     this.ground = new GroundDecal({ look: RING_GROUND, uniforms: this.G, order: -1, step: 0.25 }, heightAt);
     this.air.mesh.name = 'life.ring'; this.ride.mesh.name = 'life.ring.leaves'; this.ground.mesh.name = 'life.ring.ground';
     this.group.add(this.ground.mesh, this.air.mesh, this.ride.mesh);
+    this.hill = new OnHill(this.group);
   }
   cover(key: string, x: number, z: number, r: number): void {
     if (this.covered === key) return;
@@ -237,6 +240,7 @@ export class SpringSlot {
     ...KS.u,
   };
   readonly D = { uMC: { value: new THREE.Vector2() }, uMR: { value: 1 }, uMFade: { value: 0 }, uMGrow: { value: 0 }, ...KS.u };
+  readonly hill: OnHill;
   private covered = '';
   constructor(seed: number, heightAt: HeightAt) {
     this.grass = new ParticleBatch({ motion: GRASS_MOTION, look: GRASS_LOOK, cap: N_GRASS, uniforms: this.P, upright: true, order: 3, soft: 0.05 });
@@ -246,6 +250,7 @@ export class SpringSlot {
     this.grass.count = N_GRASS; this.motes.count = N_SPRING_MOTES;
     this.grass.mesh.name = 'life.spring'; this.motes.mesh.name = 'life.spring.motes'; this.ground.mesh.name = 'life.spring.ground';
     this.group.add(this.ground.mesh, this.grass.mesh, this.motes.mesh);
+    this.hill = new OnHill(this.group);
   }
   cover(key: string, x: number, z: number, r: number): void {
     if (this.covered === key) return;

@@ -211,6 +211,7 @@ export class EarthImpacts {
       for (const [k, v] of Object.entries(o)) u[k].value = v;
     };
     // the aftermath (docs/explorations/2026-11-26-spell-effects-lessons.md: what's left lingers): the dust hangs and settles slowly, the gravel stays
+    for (const d of [D.ring, D.shock, D.blob]) d.hill.lay(this.heightAt, i.x, i.z, i.splash || R);
     set(D.ring, true, 2.3 + 0.1 * i.n, { uTube: 0.22 + 0.04 * i.n, uRate: 5.5, uR0: 0.2 }, g, i.splash ? 0 : R * 0.15);
     if (i.splash) D.ring.u.uR.value = i.splash / 1.3;   // thrown forward, but no further than about where the splash hurts
     if (i.splash) {
@@ -236,10 +237,12 @@ export class EarthImpacts {
       const size = big ? i.r * (0.42 + 0.14 * h01(sd, 5)) : i.r * (0.13 + 0.17 * h01(sd, 5)) + 0.03;
       const y0 = Math.max(g + size, i.y);
       // flight until it lands (y0 + vy t - G t²/2 = floor + size), then a short skid, then it sinks away
-      const land = (vy + Math.sqrt(vy * vy + 2 * GRAV * (y0 - g - size * 0.6))) / GRAV;
+      const fall = (to: number): number => (vy + Math.sqrt(Math.max(0, vy * vy + 2 * GRAV * (y0 - to - size * 0.6)))) / GRAV;
+      let land = fall(g);
+      for (let j = 0; j < 2; j++) land = fall(this.heightAt(i.x + vx * land, i.z + vz * land));
       const tf = Math.min(age, land), skid = Math.max(0, age - land), slide = (1 - Math.exp(-skid * 6)) / 6 * 0.35;
       const x = i.x + vx * (tf + slide), z = i.z + vz * (tf + slide);
-      const y = age < land ? y0 + vy * tf - 0.5 * GRAV * tf * tf : g + size * 0.6;
+      const y = age < land ? y0 + vy * tf - 0.5 * GRAV * tf * tf : this.heightAt(x, z) + size * 0.6;
       // the gravel lies where it landed a while, then sinks into the floor
       const life = land + (big ? 2.6 : 2.0) + 0.6 * h01(sd, 6);
       if (age > life + 0.6) continue;

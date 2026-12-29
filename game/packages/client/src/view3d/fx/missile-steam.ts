@@ -28,7 +28,7 @@ import { HitWaves, carries } from './missile-hit';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { ringsOf } from './missile-fire';
 import { knobUniforms } from './knobs3d';
-import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
+import { add, disposeMesh, leanBall, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { FX_U } from './stage';
@@ -466,8 +466,9 @@ export class SteamBoulder implements MissileLook {
       else if (mode === 1) this.puffBall(b, td);
       else this.threadBall(b, td);
       this.flightDrops(b);
-      if (imp >= 0) this.blastDrops(b);
-      if (imp >= 0 && K.k.uKRings.v > 0.5) this.ringLines(b);
+      if (imp >= 0) {
+        this.B.onHill(b, this.heightAt, () => { this.blastDrops(b); if (K.k.uKRings.v > 0.5) this.ringLines(b); });
+      }
       const Lk = K.k.uKLight.v;
       if (imp < 0) lights?.add(head[0], head[1], head[2], 0xffc8a0, (1.5 + 1.2 * n) * Lk, 3 + 0.6 * n);
       else if (imp < 0.8) {
@@ -516,6 +517,7 @@ export class SteamBoulder implements MissileLook {
     else { const k = smooth(0, 0.07, b.tau); u.uHS.value.set(0.8 + 0.15 * k, 0.8 + 1.0 * k, 1.15 - 0.27 * k); }
     u.uFlown.value = b.fl * b.sp;
     u.uP.value.set(head[0], head[1], head[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(side[0], 0, side[2]);
+    leanBall(u.uLean.value, b, (s) => this.at(r, s), this.heightAt);
     u.uR.value = R; u.uTail.value = Math.max(0.05, b.tail); u.uImp.value = imp; u.uChg.value = -1; u.uClock.value = td;
     u.uSalt.value = (r.seed % 97) * 0.37;
     u.uFloorY.value = b.fy + 0.02;
@@ -532,6 +534,7 @@ export class SteamBoulder implements MissileLook {
   private volCharge(v: SteamVol, p: V3, dir: V3, R: number, c: ChargeRec, td: number): void {
     const u = v.u;
     u.uP.value.set(p[0], p[1], p[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(-dir[2], 0, dir[0]);
+    u.uLean.value.set(0, 0, 0, 0);
     u.uR.value = R; u.uTail.value = 0.05; u.uImp.value = -1; u.uChg.value = c.k; u.uClock.value = td; u.uSalt.value = c.seat * 3.1;
     u.uFluid.value = 0; u.uR2.value = 0; u.uR3.value = 0; u.uHS.value.set(1, 1, 1); u.uFlown.value = 0;
     const fy = this.heightAt(p[0], p[2]);
@@ -582,7 +585,7 @@ export class SteamBoulder implements MissileLook {
       const fade = (1 - smooth(0.6, 1, q)) * (imp < 0 ? 1 : Math.exp(-imp / 0.25));
       this.B.seg(L_PUFF, add(p, dir, R * 0.3), add(p, dir, -len), half, fade, sd, P.puff, (a * 1.5 + hash(sd + 3)) % 1, 0.3 + 0.6 * q, 0);
     }
-    if (imp >= 0) this.puffBlast(b);
+    if (imp >= 0) this.B.onHill(b, this.heightAt, () => this.puffBlast(b));
   }
 
   /**
@@ -639,7 +642,7 @@ export class SteamBoulder implements MissileLook {
         }
       }
     }
-    if (imp >= 0) this.threadBlast(b);
+    if (imp >= 0) this.B.onHill(b, this.heightAt, () => this.threadBlast(b));
   }
 
   /** Mode 2's blast: threads of steam flung on along the flight out over the splash, over a low haze that rises and thins. */

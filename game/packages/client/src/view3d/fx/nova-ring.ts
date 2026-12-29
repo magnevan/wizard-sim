@@ -13,6 +13,7 @@
  */
 import * as THREE from 'three';
 import { DEPTH, HASH, NOISE, RAMPS } from './glsl';
+import { lies } from './lean';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
 
@@ -90,7 +91,7 @@ export class NovaRing {
       ...spec.uniforms,
     };
     this.material = premulMaterial(new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.u, vertexShader: VERT, fragmentShader: FRAG(spec.look), side: THREE.DoubleSide }));
-    this.mesh = new THREE.Mesh(g, this.material);
+    this.mesh = lies(new THREE.Mesh(g, this.material));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = spec.order ?? 2;
     this.mesh.visible = false;

@@ -24,6 +24,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, N_EL, SHAPES, T, imbueLineHalf, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
+import { leanTo, rise, slopeRound } from './lean';
 import { DustMesh, paramGrid } from './dust-mesh';
 import { EARTH_TEX } from './earth-sheets';
 import { SIGIL_GLSL } from './zone-sigil';
@@ -222,6 +223,9 @@ export class EarthGround {
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
   private ax = new THREE.Vector3(); private q2 = new THREE.Quaternion();
 
+  /** How the ground slopes round the spell whose tiles are being laid (one for all its tiles: asking the ground under each would cost its height five times over). */
+  private slope: [gx: number, gz: number] = [0, 0];
+
   constructor(private heightAt: HeightAt) {
     // a paving tile: the court's own pale warm stone, a square slab lit by the scene
     this.tiles = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.tileMaterial(), TILE_CAP);
@@ -374,6 +378,7 @@ export class EarthGround {
     const d = list[k[key]++], u = d.u;
     d.mesh.visible = true;
     (u.uC.value as THREE.Vector3).set(r.x, y, r.z);
+    d.hill.lay(this.heightAt, r.x, r.z, r.r);
     u.uSeed.value = r.seed % 997; u.uSalt.value = (r.seed % 61) * 1.7; u.uClock.value = a;
     return d;
   }
@@ -387,17 +392,24 @@ export class EarthGround {
     if (spin) this.q.multiply(this.q2.setFromAxisAngle(this.v.set(0, 1, 0), spin));
     this.s.set(size * 0.96, 0.08, size * 0.96);
     this.m.compose(this.v.set(x, g + lift - 0.035, z), this.q, this.s);
+    // it lies as the ground does round the spell: sheared up and down along the slope
+    const e = this.m.elements;
+    for (const c of [0, 4, 8]) e[c + 1] += this.slope[0] * e[c] + this.slope[1] * e[c + 2];
     this.tiles.setMatrixAt(k.tile++, this.m);
   }
 
   /** A chip thrown from (x, y, z) at (vx, vy, vz), `a` s after: flying, landing, lying a moment, sinking. */
   private chip(k: { chip: number }, x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, a: number, sd: number): void {
     if (a < 0 || k.chip >= CHIP_CAP) return;
-    const g = this.heightAt(x, z), land = (vy + Math.sqrt(vy * vy + 2 * GRAV * Math.max(0, y - g - size))) / GRAV;
+    const fall = (to: number): number => (vy + Math.sqrt(Math.max(0, vy * vy + 2 * GRAV * (y - to - size)))) / GRAV;
+    // where it lands on a slope: looked for from where it would on the level
+    const from = this.heightAt(x, z), low = Math.min(0, y - size - from);
+    let land = fall(from + low);
+    for (let i = 0; i < 2; i++) land = fall(this.heightAt(x + vx * land, z + vz * land) + low);
     const tf = Math.min(a, land), life = land + 0.8 + 0.5 * h01(sd, 7);
     if (a > life + 0.4) return;
     const shrink = 1 - Math.min(1, Math.max(0, (a - life) / 0.4));
-    const px = x + vx * tf, pz = z + vz * tf, py = a < land ? y + vy * tf - 0.5 * GRAV * tf * tf : g + size * 0.5;
+    const px = x + vx * tf, pz = z + vz * tf, py = a < land ? y + vy * tf - 0.5 * GRAV * tf * tf : this.heightAt(px, pz) + size * 0.5;
     this.e.set(h01(sd, 8) * 6.28 + tf * 9, h01(sd, 9) * 6.28, tf * 6);
     this.q.setFromEuler(this.e);
     this.s.setScalar(size * shrink);
@@ -411,6 +423,7 @@ export class EarthGround {
    * as it runs past the reach.
    */
   private quake(r: Rec, a: number, g: number, k: Slots): void {
+    this.slope = slopeRound(this.heightAt, r.x, r.z, r.r);
     // the crest dies out as it slows past the reach, by distance and by time, so no ring of tiles is left standing
     const crest = crestAt(r.r, a), amp = Math.exp(-Math.max(0, crest - r.r) / 0.45) * Math.max(0, 1 - Math.max(0, a - Q.front) / 0.3) * (a < 0 ? 0 : 1);
     const H = (0.2 + 0.05 * r.n) * amp, W = Q.crest, reach = r.r + 1.2, S = Q.tile;
@@ -475,6 +488,8 @@ export class EarthGround {
     const d = this.dust(this.ribbons, k, 'rib', r, a, g);
     if (d && a < Q.dustLife + Q.line) {
       (d.u.uU.value as THREE.Vector2).set(r.ux, r.uz);
+      const up = rise(this.heightAt, r.x, r.z, r.ux, r.uz, r.len);
+      leanTo(d.hill.lean.value, up * r.ux, up * r.uz, r.x, r.z);
       d.u.uLen.value = r.len; d.u.uFront.value = Math.max(0.05, front); d.u.uT.value = a; d.u.uLife.value = Q.dustLife; d.u.uTube.value = 0.16 + 0.04 * r.n;
     } else if (d) d.mesh.visible = false;
     this.mark(k, r, 1, front, a);
@@ -482,6 +497,7 @@ export class EarthGround {
 
   /** The Geyser: its paving bulging and trembling over the fuse, pebbles dancing; then flung off, a column of dirt. */
   private geyser(r: Rec, t: number, g: number, k: Slots): void {
+    this.slope = slopeRound(this.heightAt, r.x, r.z, r.r);
     const a = t - r.t, fuse = r.go - r.t, f = Math.min(1, Math.max(0, a / fuse)), since = t - r.go, S = Q.tile;
     const i0 = Math.floor((r.x - r.r) / S), i1 = Math.ceil((r.x + r.r) / S), j0 = Math.floor((r.z - r.r) / S), j1 = Math.ceil((r.z + r.r) / S);
     const Hb = (0.28 + 0.05 * r.n) * Math.pow(f, 1.5);
@@ -508,12 +524,12 @@ export class EarthGround {
       const sd = r.seed + i * 11, period = 0.42 - 0.22 * f, at = a - h01(sd, 40) * period, cyc = Math.floor(at / period);
       if (at < 0) continue;
       const ph = at - cyc * period, ang = h01(sd + cyc, 41) * 6.28, rr = r.r * Math.sqrt(h01(sd + cyc, 42)) * 0.85;
-      this.chip(k, r.x + Math.cos(ang) * rr, g + Hb * (1 - (rr / r.r) ** 2) + 0.05, r.z + Math.sin(ang) * rr, 0, 1 + 2 * f, 0, 0.04 + 0.03 * h01(sd, 43), ph, sd + cyc * 7);
+      this.chip(k, r.x + Math.cos(ang) * rr, this.heightAt(r.x + Math.cos(ang) * rr, r.z + Math.sin(ang) * rr) + Hb * (1 - (rr / r.r) ** 2) + 0.05, r.z + Math.sin(ang) * rr, 0, 1 + 2 * f, 0, 0.04 + 0.03 * h01(sd, 43), ph, sd + cyc * 7);
     }
     // the eruption: rocks blasting up out of the middle and raining round
     for (let i = 0; i < 12 + 8 * r.n && since >= 0; i++) {
       const sd = r.seed + i * 17, ang = h01(sd, 44) * 6.28, rr = r.r * 0.45 * Math.sqrt(h01(sd, 45)), sp = 0.8 + 2.2 * h01(sd, 46);
-      this.chip(k, r.x + Math.cos(ang) * rr, g + 0.2, r.z + Math.sin(ang) * rr, Math.cos(ang) * sp, (8 + 5 * h01(sd, 47)) * (0.92 + 0.08 * r.n), Math.sin(ang) * sp, 0.08 + 0.1 * h01(sd, 48) + 0.02 * r.n, since - 0.05 * h01(sd, 49), sd);
+      this.chip(k, r.x + Math.cos(ang) * rr, this.heightAt(r.x + Math.cos(ang) * rr, r.z + Math.sin(ang) * rr) + 0.2, r.z + Math.sin(ang) * rr, Math.cos(ang) * sp, (8 + 5 * h01(sd, 47)) * (0.92 + 0.08 * r.n), Math.sin(ang) * sp, 0.08 + 0.1 * h01(sd, 48) + 0.02 * r.n, since - 0.05 * h01(sd, 49), sd);
     }
     // its cracks on the bulging tiles (tileMaterial), spreading as the fuse runs; an Arcane geyser's sigil charging on
     // them too, on the same fuse (zone-sigil.ts draws it on the floor round the rim)

@@ -29,7 +29,7 @@ import type { SpellLights } from './lights';
 import { HitWaves, carries } from './missile-hit';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { knobUniforms } from './knobs3d';
-import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
+import { add, disposeMesh, leanBall, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { DEPTH, HASH, JET_GAS_RAMP, MARCH, NOISE, RAMPS } from './glsl';
 import { FX_U } from './stage';
@@ -403,8 +403,9 @@ export class Fireball implements MissileLook {
       else if (mode === 1) this.sheetBall(b, true);
       else if (mode === 3) { if (vi < MAX_VOL) this.gasBall(this.vols[vi++], b, td); this.sheetBall(b, false); }
       else this.strandBall(b, td);
-      if (imp >= 0) this.aftermath(b, mode);
-      if (imp >= 0 && K.k.uKRings.v > 0.5) this.ringLines(b);
+      if (imp >= 0) {
+        this.B.onHill(b, this.heightAt, () => { this.aftermath(b, mode); if (K.k.uKRings.v > 0.5) this.ringLines(b); });
+      }
       // warm light riding with the ball, and a flash on the hit
       const Lk = K.k.uKLight.v;
       if (imp < 0) lights?.add(head[0], head[1], head[2], 0xff7a2a, (2 + 3 * n) * Lk, 3 + 0.9 * n);
@@ -451,6 +452,7 @@ export class Fireball implements MissileLook {
     else { const k = smooth(0, 0.07, b.tau); u.uHS.value.set(0.8 + 0.15 * k, 0.8 + 0.9 * k, 1.18 - 0.3 * k); }
     u.uFlown.value = b.fl * b.sp;
     u.uP.value.set(head[0], head[1], head[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(side[0], 0, side[2]);
+    leanBall(u.uLean.value, b, (s) => this.at(r, s), this.heightAt);
     u.uR.value = R; u.uTail.value = Math.max(0.05, b.tail * tailK); u.uImp.value = imp; u.uChg.value = -1; u.uClock.value = td; u.uWash.value = wash;
     u.uSalt.value = (r.seed % 97) * 0.37; u.uSeed.value = r.seed % 997;
     const fy = this.heightAt(head[0], head[2]);
@@ -469,6 +471,7 @@ export class Fireball implements MissileLook {
   private gasCharge(v: GasBall, p: V3, dir: V3, R: number, c: ChargeRec, td: number): void {
     const u = v.u;
     u.uP.value.set(p[0], p[1], p[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(-dir[2], 0, dir[0]);
+    u.uLean.value.set(0, 0, 0, 0);
     u.uR.value = R; u.uTail.value = 0.05; u.uImp.value = -1; u.uChg.value = c.k; u.uClock.value = td; u.uSalt.value = c.seat * 3.1;
     u.uSpl.value = 0; u.uHS.value.set(1, 1, 1);
     const fy = this.heightAt(p[0], p[2]);
@@ -515,7 +518,7 @@ export class Fireball implements MissileLook {
       this.B.seg(L_CORE, b.head, b.head, R * 0.72 * (imp < 0 ? 1 : 1 + 4 * imp), k, r.seed, P.crust, d * 0.5, imp < 0 ? 0.1 : 0.5, 0);
       this.B.seg(L_SMOKE, add(b.head, dir, R * 0.15), add(b.head, dir, R * 0.15), R * 1.4, 0.6 * k, r.seed, P.glow, 0, 0.3, 0.1);
     }
-    if (imp >= 0) this.washSheets(b, core);
+    if (imp >= 0) this.B.onHill(b, this.heightAt, () => this.washSheets(b, core));
   }
 
   /** The hit: the ball's flames carried on the way it flew, fanning out and slowing, burning out. */
@@ -640,26 +643,30 @@ export class Fireball implements MissileLook {
       }
     }
     this.flightSparks(b, 0.8);
-    if (imp >= 0) {
-      // the hit: strands flung on the way it flew, fanning out and slowing, cooling
-      const wash = (1.0 + 0.2 * n) * K.k.uKWash.v, m2 = 7 + 2 * n;
-      for (let j = 0; j < m2; j++) {
-        const sd = r.seed * 0.53 + j * 17.3, life = 0.35 + 0.2 * hash(sd);
-        if (imp > life) continue;
-        const th = (hash(sd + 1) - 0.5) * 1.6, el = (hash(sd + 2) - 0.35) * 0.8;
-        const vd: V3 = [dir[0] * Math.cos(th) + side[0] * Math.sin(th), el, dir[2] * Math.cos(th) + side[2] * Math.sin(th)];
-        const S = wash * (0.6 + 0.7 * hash(sd + 3)), q = imp / life;
-        let prev: V3 | null = null;
-        for (let i = 0; i <= 6; i++) {
-          const t = Math.max(0, imp - 0.1 * (i / 6));
-          const p = add(add(head, vd, S * (1 - Math.exp(-t / 0.1))), [0, -1, 0], 0.5 * t * t);
-          if (prev) this.B.seg(L_FLAME, prev, p, R * 0.3 * (1 - i / 7) * (1 - 0.5 * q) + 0.02, 1 - smooth(0.6, 1, q), sd, P.strand, 0, Math.min(1, 0.15 + q + i / 12), R * 0.08);
-          prev = p;
-        }
-      }
-      if (imp < 0.3) this.B.seg(L_GLOW, add(head, dir, 0.6 * wash * (1 - Math.exp(-imp / 0.08))), add(head, dir, 0.6 * wash * (1 - Math.exp(-imp / 0.08))), R * (1.8 + 2 * imp), Math.exp(-imp / 0.1), r.seed, P.glow, 0, 0.1, 0.2);
-    }
+    if (imp >= 0) this.B.onHill(b, this.heightAt, () => this.strandWash(b));
     void td;
+  }
+
+  /** Mode 2's hit. */
+  private strandWash(b: Ball): void {
+    const { r, n, R, dir, side, imp, head } = b;
+    // the hit: strands flung on the way it flew, fanning out and slowing, cooling
+    const wash = (1.0 + 0.2 * n) * K.k.uKWash.v, m2 = 7 + 2 * n;
+    for (let j = 0; j < m2; j++) {
+      const sd = r.seed * 0.53 + j * 17.3, life = 0.35 + 0.2 * hash(sd);
+      if (imp > life) continue;
+      const th = (hash(sd + 1) - 0.5) * 1.6, el = (hash(sd + 2) - 0.35) * 0.8;
+      const vd: V3 = [dir[0] * Math.cos(th) + side[0] * Math.sin(th), el, dir[2] * Math.cos(th) + side[2] * Math.sin(th)];
+      const S = wash * (0.6 + 0.7 * hash(sd + 3)), q = imp / life;
+      let prev: V3 | null = null;
+      for (let i = 0; i <= 6; i++) {
+        const t = Math.max(0, imp - 0.1 * (i / 6));
+        const p = add(add(head, vd, S * (1 - Math.exp(-t / 0.1))), [0, -1, 0], 0.5 * t * t);
+        if (prev) this.B.seg(L_FLAME, prev, p, R * 0.3 * (1 - i / 7) * (1 - 0.5 * q) + 0.02, 1 - smooth(0.6, 1, q), sd, P.strand, 0, Math.min(1, 0.15 + q + i / 12), R * 0.08);
+        prev = p;
+      }
+    }
+    if (imp < 0.3) this.B.seg(L_GLOW, add(head, dir, 0.6 * wash * (1 - Math.exp(-imp / 0.08))), add(head, dir, 0.6 * wash * (1 - Math.exp(-imp / 0.08))), R * (1.8 + 2 * imp), Math.exp(-imp / 0.1), r.seed, P.glow, 0, 0.1, 0.2);
   }
 
   // ---- shared ----

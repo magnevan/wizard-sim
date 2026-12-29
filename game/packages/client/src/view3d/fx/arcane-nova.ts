@@ -26,6 +26,7 @@ import * as THREE from 'three';
 import { FAN_K } from './glsl';
 import { DISPELLED, EL, EV, MAX_SEATS, N_EL, SHAPES, chargeTicks, chargingSpec, compile, heldQueue, imbueReach, imbueStretch, ringRadius, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
+import { OnHill, leanAt } from './lean';
 import { GeyserWatch } from './geyser';
 import { caltropPops } from './caltrops-extra';
 import type { SpellLights } from './lights';
@@ -693,6 +694,7 @@ class Slot {
     uC: { value: new THREE.Vector3() }, uHand: { value: new THREE.Vector3() }, uShedCol: { value: new THREE.Vector3(1, 1, 1) }, ...this.F,
     uMag: { value: new THREE.Vector3(...MAGENTA) }, uHot: { value: new THREE.Vector3(...MAG_HOT) },
   };
+  private readonly hill: OnHill;
   private covered = '';
 
   constructor() {
@@ -704,6 +706,7 @@ class Slot {
     this.parts.count = N_PARTS;
     this.circle.mesh.name = 'arcnova.circle'; this.shell.mesh.name = 'arcnova.shell'; this.parts.mesh.name = 'arcnova.parts';   // ?fxoff= (view3d/fx-off.ts)
     this.group.add(this.circle.mesh, this.glyphs.mesh, this.shell.mesh, this.parts.mesh);
+    this.hill = new OnHill(this.group);
     this.circle.mesh.name = 'arcnova.circle'; this.shell.mesh.name = 'arcnova.shell'; this.parts.mesh.name = 'arcnova.parts';
   }
 
@@ -798,7 +801,9 @@ class Slot {
     const P = this.P, fy = heightAt(cx, cy);
     P.uMode.value = mode; P.uAge.value = age; P.uHold.value = hold; P.uL.value = L; P.uOut.value = out; P.uSpin.value = spin;
     P.uC.value.set(cx, fy, cy);
-    if (hand) P.uHand.value.set(hand[0], hand[1], hand[2]);
+    this.hill.lay(heightAt, cx, cy, out);
+    // (the hand stays where it is held, whatever the slope)
+    if (hand) P.uHand.value.set(hand[0], hand[1] - leanAt(this.hill.lean.value, hand[0], hand[2]), hand[2]);
     else { const f = this.F.uFace.value; P.uHand.value.set(cx + Math.cos(f) * HAND.forward, fy + HAND.height, cy + Math.sin(f) * HAND.forward); }
   }
 

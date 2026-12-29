@@ -30,11 +30,12 @@
  */
 import * as THREE from 'three';
 import { AirPaths } from './air-path';
+import { slopeRound } from './lean';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { knobUniforms } from './knobs3d';
-import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
+import { add, disposeMesh, leanBall, FLAT_LEAN, packLean, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { ringsOf } from './missile-fire';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { FX_U } from './stage';
@@ -241,6 +242,7 @@ const PVERT = /* glsl */ `
 in vec3 aA, aB; in vec2 aC; in vec4 aW, aX;
 out float vAlong, vAcross, vLen, vHalf, vViewZ;
 out vec4 vW, vX; out vec3 vWp;
+${FLAT_LEAN}
 void main() {
   vec3 d = aB - aA; float len = length(d); vec3 dir = len > 1e-5 ? d / len : vec3(1.0, 0.0, 0.0);
   float H = aW.x;
@@ -252,6 +254,8 @@ void main() {
   else if (abs(aX.x - 4.0) < 0.5 || abs(aX.x - 7.0) < 0.5) side = normalize(vec3(-dir.z, 0.0, dir.x));
   else { side = cross(dir, normalize(cameraPosition - p)); float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(0.0, 1.0, 0.0); }
   vec3 wp = p + side * aC.y * H;
+  // what lies on the floor lies as the hillside does, all across
+  if (abs(aX.x - 4.0) < 0.5 || abs(aX.x - 7.0) < 0.5) { vec2 g = flatLean(aW.z); wp.y += dot(g, side.xz) * aC.y * H + (len > 1e-3 ? 0.0 : dot(g, dir.xz) * along); }
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vAlong = along; vAcross = aC.y * H; vLen = len; vHalf = H; vViewZ = mv.z; vW = aW; vX = aX; vWp = wp;
   gl_Position = projectionMatrix * mv;
@@ -395,7 +399,7 @@ class Pieces extends SegBatch {
   begin(): void { this.clear(); }
   /** One piece: p to q (a dot if they meet), `half` its half-width, `k` its strength. */
   seg(layer: number, p: V3, q: V3, half: number, k: number, seed: number, kind: number, age: number, heat: number, ex: number): void {
-    this.put(layer, p, q, half, k, 0, seed, kind, age, heat, ex);
+    this.put(layer, p, q, half, k, packLean(this.lean), seed, kind, age, heat, ex);
   }
 }
 
@@ -454,11 +458,13 @@ export class ArcaneBoulder implements MissileLook {
       if (mode === 1) this.ribbons(b);
       else if (mode === 2) this.comet(b);
       if (imp >= 0) {
+        this.B.lean.set(...slopeRound(this.heightAt, head[0], head[2], Math.max(...b.rg, 1)), head[0], head[2]);
         this.blastCommon(b, mode);
         if (mode === 1) this.blades(b);
         else if (mode === 3) this.release(b);
         else if (mode === 2) this.steps(b);
         if (K.k.uKRings.v > 0.5) this.ringLines(b);
+        this.B.lean.set(0, 0, 0, 0);
       }
       const Lk = K.k.uKLight.v;
       if (imp < 0) lights?.add(head[0], head[1], head[2], 0xd050ff, (1 + 1.2 * n) * Lk, 2.5 + 0.6 * n);
@@ -508,6 +514,7 @@ export class ArcaneBoulder implements MissileLook {
     else { const k = smooth(0, 0.07, b.tau); u.uHS.value.set(0.85 + 0.1 * k, 0.85 + 0.85 * k, 1.15 - 0.27 * k); }
     u.uFlown.value = b.fl * b.sp;
     u.uP.value.set(head[0], head[1], head[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(side[0], 0, side[2]);
+    leanBall(u.uLean.value, b, (s) => this.at(r, s), this.heightAt);
     u.uR.value = R; u.uTail.value = Math.max(0.05, b.tail); u.uImp.value = imp; u.uChg.value = -1; u.uClock.value = td;
     u.uSalt.value = (r.seed % 97) * 0.37; u.uSeed.value = r.seed % 997;
     u.uFloorL.value = b.floor + 0.02 - head[1];
@@ -523,6 +530,7 @@ export class ArcaneBoulder implements MissileLook {
   private plasmaCharge(v: PlasmaVol, p: V3, dir: V3, R: number, c: ChargeRec, td: number): void {
     const u = v.u;
     u.uP.value.set(p[0], p[1], p[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(-dir[2], 0, dir[0]);
+    u.uLean.value.set(0, 0, 0, 0);
     u.uR.value = R; u.uTail.value = 0.05; u.uImp.value = -1; u.uChg.value = c.k; u.uClock.value = td; u.uSalt.value = c.seat * 3.1;
     u.uHS.value.set(1, 1, 1); u.uR3.value = 0; u.uHeadOn.value = 1;
     const fy = this.heightAt(p[0], p[2]);

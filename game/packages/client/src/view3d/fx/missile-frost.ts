@@ -33,7 +33,8 @@ import type { SpellLights } from './lights';
 import { HitWaves, carries } from './missile-hit';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { knobUniforms } from './knobs3d';
-import { add, disposeMesh, SegBatch, smooth, volFrame, volMesh } from './missile-core';
+import { leanAt } from './lean';
+import { add, disposeMesh, leanBall, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { ringsOf } from './missile-fire';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
@@ -488,7 +489,7 @@ export class FrostBoulder implements MissileLook {
       // mode 3: the volume draws only the hit's rolling front (the painted puffs are the trail)
       const fluid = mode !== 2 && this.hit.drawn(r, imp, carries(r, EL.cold));
       if (mode !== 2 && !fluid && vi < MAX_VOL) this.snowVol(this.vols[vi++], b, td, mode === 1, mode === 3);
-      if (imp >= 0) { this.chunksOf(b); this.flakes(b); if (K.k.uKRings.v > 0.5) this.ringLines(b); }
+      if (imp >= 0) this.B.onHill(b, this.heightAt, () => { this.chunksOf(b); this.flakes(b); if (K.k.uKRings.v > 0.5) this.ringLines(b); });
       // a white flash on the impact ring, then a pale cold light over the outer ring
       if (imp >= 0 && imp < 1) {
         const [r1, , r3] = rg, c = add(head, dir, 0.3 * Rp);
@@ -557,6 +558,7 @@ export class FrostBoulder implements MissileLook {
     u.uR.value = R; u.uTail.value = Math.max(0.05, b.tail); u.uImp.value = imp; u.uChg.value = -1; u.uClock.value = td; u.uWash.value = wash;
     u.uRp.value = Rp; u.uR1.value = b.rg[0]; u.uR3.value = front ? b.rg[2] : 0; u.uHead.value = headInVol ? 1 : 0; u.uTumble.value = -(b.fl * b.sp) / (R * 5); u.uLife.value = 0.55 + 0.06 * b.n;
     u.uSalt.value = (r.seed % 97) * 0.37; u.uSeed.value = r.seed % 997;
+    leanBall(u.uLean.value, b, (s) => this.at(r, s), this.heightAt);
     u.uFloorL.value = b.floor + 0.02 - head[1];
     let lox = -(Math.min(b.tail * 1.2, b.fl * b.sp) + R * 1.3);
     const hit = imp >= 0;
@@ -571,6 +573,7 @@ export class FrostBoulder implements MissileLook {
 
   private chargeVol(v: SnowVol, p: V3, dir: V3, R: number, c: ChargeRec, td: number, headInVol: boolean): void {
     const u = v.u;
+    u.uLean.value.set(0, 0, 0, 0);
     u.uP.value.set(p[0], p[1], p[2]); u.uDir.value.set(dir[0], 0, dir[2]); u.uSide.value.set(-dir[2], 0, dir[0]);
     u.uR.value = R; u.uTail.value = 0.05; u.uImp.value = -1; u.uChg.value = c.k; u.uClock.value = td; u.uSalt.value = c.seat * 3.1;
     u.uHead.value = headInVol ? 1 : 0; u.uTumble.value = td * 1.5;
@@ -584,7 +587,7 @@ export class FrostBoulder implements MissileLook {
 
   /** Painted mist puffs: shed off the ball as its trail, then washed on as the puff. */
   private sheets(b: Ball, puff: boolean): void {
-    const { r, n, R, Rp, sp, dir, side, tau, fl, imp } = b, up: V3 = [0, 1, 0];
+    const { r, n, R, sp, dir, side, tau, fl, imp } = b, up: V3 = [0, 1, 0];
     // shed off the ball: born on it, keeping a tenth of its speed, sinking, as wide as the ball and shrinking
     // the classic tail: as wide as the ball where it leaves it, narrowing to nothing, and sinking to the floor behind
     const rate = 70 + 16 * n, life = (0.38 + 0.09 * n) * K.k.uKTrail.v;
@@ -603,7 +606,12 @@ export class FrostBoulder implements MissileLook {
       const half = R * (1.25 * Math.pow(1 - q, 3.0) + 0.02) * (0.8 + 0.4 * hash(sd + 2));
       this.B.seg(add(p, dir, half * 0.3), add(p, dir, -half * 0.8), half, (imp < 0 ? 1 : Math.exp(-imp / 0.3)) * Math.pow(1 - q, 0.6), sd, P.sheet, q * 0.8, 0.3 + 0.5 * q);
     }
-    if (imp < 0 || !puff) return;
+    if (imp >= 0 && puff) this.B.onHill(b, this.heightAt, () => this.puff(b));
+  }
+
+  /** Mode 2's hit. */
+  private puff(b: Ball): void {
+    const { r, R, Rp, dir, side, imp } = b;
     // the puff: puffs thrown on down the line, slowing, sinking to the floor and spreading over the disc
     const wash = K.k.uKWash.v, m = 18 + 6 * b.cold;
     for (let j = 0; j < m; j++) {
@@ -648,6 +656,7 @@ export class FrostBoulder implements MissileLook {
       const p: V3 = [head[0] + vx * (tt + sl), Math.max(floor + 0.02, y0 + vy * tt - 0.5 * G * tt * tt), head[2] + vz * (tt + sl)];
       const size = R * (0.2 + 0.32 * hash(sd + 6)) * (1 - smooth(0.45, 1, imp / life));
       if (size < 0.01) continue;
+      p[1] += leanAt(this.B.lean, p[0], p[2]);
       this.place(this.chunks, this.nc++, p, size, imp * 9 * (hash(sd + 7) - 0.3), dir, [1, 1, 1], sd);
     }
   }

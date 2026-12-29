@@ -73,6 +73,7 @@
     "check:frame-cost-crop": "npm run build && node scripts/frame-cost.mjs district opening --soft --check --crop",
     "profile": "node scripts/profile.mjs",
     "fx-sheet": "node scripts/fx-sheet.mjs",
+    "fx-hills": "node scripts/fx-hills.mjs",
     "fx-serve": "node scripts/fx-sheet.mjs --serve",
     "studio": "node scripts/fx-sheet.mjs --serve --open",
     "probe": "vitest run --config vitest.probe.config.ts",

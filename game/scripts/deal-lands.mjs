@@ -119,9 +119,11 @@ async function main() {
   const ids = arg('ids', '').split(',').filter(Boolean), named = ids.length > 0;
   /** Good lands of each story. Some stories suit fewer seeds than others: the one with the fewest is asked for next, so that the batch has all of them, but a story that keeps failing doesn't eat the time. */
   const had = Object.fromEntries(Object.keys(STORIES).map((s) => [s, 0])), tries = { ...had };
+  /** Is another wide land wanted? For a story every dealer keeps at it until there are enough, since most seeds have no room for one. */
+  const wants = () => broad + (told ? 0 : asked) < wide;
   // (the wide ones first, one more asked for each thrown away; they don't count among the roads)
-  const next = () => { if (named) { const [id, story] = ids.shift().split(':'); return { id, story }; } if (broad + asked < wide) { asked++; return { id: freshId(true, told), told }; } const story = Object.keys(had).sort((a, b) => had[a] + tries[a] / 15 - had[b] - tries[b] / 15)[0]; tries[story]++; return { id: freshId(false), story }; };
-  const more = () => (good < count || broad + asked < wide) && Date.now() < until && (!named || ids.length > 0);
+  const next = () => { if (named) { const [id, story] = ids.shift().split(':'); return { id, story }; } if (wants()) { asked++; return { id: freshId(true, told), told }; } const story = Object.keys(had).sort((a, b) => had[a] + tries[a] / 15 - had[b] - tries[b] / 15)[0]; tries[story]++; return { id: freshId(false), story }; };
+  const more = () => (good < count || wants()) && Date.now() < until && (!named || ids.length > 0);
   const work = () => new Promise((done) => {
     let late, met = false, wideOne = false; // (a wide land this one is at work on: given back if it hangs or dies)
     const w = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
@@ -131,7 +133,8 @@ async function main() {
       const big = m.id && isWide(m.id);
       if (wideOne) { asked--; wideOne = false; }
       if (m.id && m.no) { out++; console.log(`  ${m.id}  thrown away: ${m.no}`); }
-      if (big && !m.no) { broad++; console.log(`    ${m.id}  wide: ${m.stops.join(', ')}`); }
+      if (big && !m.no && told && broad >= wide) for (const ext of ['json', 'bin']) rmSync(join(OUT, `${m.id}.${ext}`), { force: true }); // (one more than was asked for)
+      else if (big && !m.no) { broad++; console.log(`    ${m.id}  wide: ${m.stops.join(', ')}`); }
       else if (m.id && !m.no) { good++; if (m.story) had[m.story]++; console.log(`${String(good).padStart(3)} ${m.id}  ${m.story ?? ''}: ${m.stops.join(', ')}: ${m.secs} s, ${m.falls} falls`); }
       clearTimeout(late); late = setTimeout(() => { out++; console.log('  a seed hangs: left there'); w.kill(); }, 2 * HANGS);
       const then = more() ? next() : null;

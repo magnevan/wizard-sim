@@ -192,7 +192,7 @@ let rolled: { of: string; land: string } | undefined;
 const roll = (of: string): void => {
   const before = room.pick;
   rolling = true; draw();
-  void rollLand(of).then((s) => { rolling = false; rolled = { of, land: s.id }; if (room.isHost && !room.go && room.pick === before) room.setPick({ scenario: s.id }); draw(); });
+  void rollLand(of).then((s) => { rolling = false; if (room.isHost && !room.go && room.pick === before) { rolled = { of, land: s.id }; room.setPick({ scenario: s.id }); } draw(); });
 };
 /** The cards that come first, last first: a wide land and a road nobody has walked, then the game's opening. */
 const FIRST = ['opening', ANY_LAND, ANY_WIDE];

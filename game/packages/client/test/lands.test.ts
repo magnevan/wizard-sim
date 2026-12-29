@@ -46,6 +46,8 @@ describe('a road nobody has walked', () => {
     expect(landsFor(ANY_WIDE, dealt, [], undefined, dice(STORY_SHARE))).toEqual(['landb1000005', 'landb1000006']);
     expect(landsFor(ANY_WIDE, dealt, ['landb1000001'], 'landb1000001', dice(0, 0))).toEqual(['landb1000004']);
     expect(landsFor(ANY_WIDE, dealt, ['landb1000004'], undefined, dice(0, 0.99))).toEqual(['landb1000001', 'landb1000002', 'landb1000003']);
+    // (a kept land isn't on the list, and tells its story all the same)
+    expect(landsFor(ANY_WIDE, dealt, [], LAND_STORIES[0].kept, dice(0, 0))).toEqual(['landb1000004']);
     // all of them had: any, the longest ago first (nextLand)
     expect(landsFor(ANY_WIDE, dealt, lands)).toEqual(lands.slice(0, 6));
     // a list that says nothing of stories, and a road
@@ -54,7 +56,7 @@ describe('a road nobody has walked', () => {
   });
   it('is one that tells the story they picked, or the kept one when none was dealt', () => {
     const s = LAND_STORIES[0], of = `story.${s.id}`;
-    expect(landsFor(of, { lands: ['landb1000001', 'landb1000002'], stories: { landb1000001: s.trouble } }, [])).toEqual(['landb1000001', s.kept]);
+    expect(landsFor(of, { lands: ['landb1000001', 'landb1000002'], stories: { landb1000001: s.trouble } }, [])).toEqual(['landb1000001']);
     expect(landsFor(of, { lands: [] }, [])).toEqual([s.kept]);
   });
   it('has for every finished story a trouble the dealer deals and a kept land that tells it', () => {

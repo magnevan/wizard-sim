@@ -53,8 +53,8 @@ export interface Dealt { lands: readonly string[]; stories?: Readonly<Record<str
 export const STORY_SHARE = 2 / 3;
 /** The lands that `of` can be now. A wide land is one of a finished story more often than not, each story as likely as the next however many lands it has, and not the story of the land they come `from`. */
 export function landsFor(of: string, dealt: Dealt, been: readonly string[], from?: string, dice: () => number = Math.random): string[] {
-  const tells = (id: string): string | undefined => dealt.stories?.[id], story = storyNamed(of);
-  if (story) return [...dealt.lands.filter((id) => isWide(id) && tells(id) === story.trouble), story.kept];
+  const tells = (id: string): string | undefined => dealt.stories?.[id] ?? LAND_STORIES.find((s) => s.kept === id)?.trouble, story = storyNamed(of);
+  if (story) { const told = dealt.lands.filter((id) => isWide(id) && tells(id) === story.trouble); return told.length ? told : [story.kept]; }
   const all = dealt.lands.filter((id) => isLand(id) && isWide(id) === (of === ANY_WIDE)), fresh = all.filter((id) => !been.includes(id));
   const told = LAND_STORIES.map((s) => fresh.filter((id) => tells(id) === s.trouble)), others = fresh.filter((id) => !told.some((l) => l.includes(id)));
   const next = told.filter((l) => l.length && !(from && tells(l[0]) === tells(from)));

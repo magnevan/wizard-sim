@@ -175,7 +175,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'grey-wolf', name: 'Wolf', question: 'Who holds the fire?', radius: 0.5, space: 0.95, fans: true, hp: 42, speed: 7, attack: ATTACK.melee, reach: 1.3, windup: 0.55, cooldown: 1.2, damage: 9, knockback: 6, charge: { from: 3, to: 6.5, windup: 0.5, speed: 13, time: 0.6, damage: 10, rest: 2.4, leaps: true } },
   // The war (sledge.ts, buckets.ts): a piece of the wagon's ice, the warlord, the goblin who reads him the letters, and the ones who pour the ice on.
   { id: 'ice-wall', name: 'Ice', question: 'Fire, or a rock?', radius: 1.2, hp: 999, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true },
-  { id: 'warlord', name: 'The warlord', question: 'Where is his ice thin?', radius: 1.05, space: 1.3, heavy: true, hp: 900, speed: 2.7, attack: ATTACK.none, reach: 5, windup: 1, cooldown: 1, damage: 0, knockback: 0, keeps: 3.5 },
+  { id: 'warlord', name: 'The warlord', question: 'Where is his ice thin?', radius: 1.05, space: 1.3, heavy: true, hp: 900, speed: 2.7, attack: ATTACK.none, reach: 5, windup: 1, cooldown: 1, damage: 0, knockback: 0, wadesFire: true, keeps: 3.5 },
   { id: 'reader', name: 'The reader', question: 'What does it say?', radius: 0.4, hp: 999, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, apart: true, sight: 0.01 },
   { id: 'bucketer', name: 'Bucket goblin', question: 'Can you stop him pouring?', radius: 0.35, space: 0.6, hp: 45, speed: 3.6, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0 },
 ];

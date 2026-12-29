@@ -52,6 +52,8 @@ export function momentWaits(w: World, name: MomentName, by: number, from = by): 
   for (let s = 0; s < MAX_SEATS; s++) if (wizard(w, s) && len(b.x[s] - b.x[from], b.y[s] - b.y[from]) > MOMENT.near) return false;
   return true;
 }
+/** The match hasn't seen these yet: a room that starts over tells its story again. */
+export function momentAgain(w: World, names: readonly MomentName[]): void { if (w.moment) for (const name of names) w.moment.n[MS.seen] &= ~(1 << MOMENTS[name].id); }
 /** Body `by` acts, from the next step on, and the world stands still meanwhile. False if it doesn't come to that (momentWaits). */
 export function momentNow(w: World, name: MomentName, by: number, from = by): boolean {
   if (!momentWaits(w, name, by, from)) return false;

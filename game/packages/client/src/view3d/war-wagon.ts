@@ -21,7 +21,7 @@ export interface Hands { fists(i: number): [THREE.Vector3, THREE.Vector3] | null
 /** The ram on the wagon: how far ahead of its middle and how high its own middle lies; the rings of the ropes. */
 const RAM = { ahead: SLEDGE.long + SLEDGE.ram - 2.75, high: 1.15 }, RINGS = { x: 1.15, y: 2, z: -SLEDGE.long } as const;
 /** Buckets at once; u the empty one hangs from his hand. */
-const MOST = 8, SNOW = 60, BEADS = 14;
+const BUCKET_BIG = 1.4, MOST = 8, SNOW = 60, BEADS = 14;
 /** The gate: u high, planks to a leaf, and turns each leaf hangs open by blow taken. */
 const GATE = { high: 4.2, planks: 5, ajar: [0, 0.012, 0.03, 0.21], shakes: 0.5 } as const;
 /** u to either side of its middle that the snow is trodden. */
@@ -60,6 +60,13 @@ class Rope {
   }
 }
 
+/** Water on its way out of a bucket: from the lip at 0 up a little and down, 1 u ahead, wider as it falls. */
+function sheet(): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(1, 1, 1, 8, 12, true), p = g.attributes.position as THREE.BufferAttribute;
+  for (let k = 0; k < p.count; k++) { const u = p.getY(k) + 0.5, a = p.getX(k), c = p.getZ(k), wide = (0.17 + 0.17 * u) * (1 + 0.12 * Math.sin(u * 14 + a * 3)); p.setXYZ(k, a * wide, 0.45 * u - 1.45 * u * u + c * (0.07 + 0.03 * u) * (1 - 0.4 * u), u + c * 0.07 * u); }
+  g.computeVertexNormals();
+  return g;
+}
 /** The planks of one leaf, hinged at x 0 and reaching to x `wide`. */
 function leaf(wide: number, wood: THREE.Material, iron: THREE.Material): { leaf: THREE.Group; planks: THREE.Mesh[] } {
   const g = new THREE.Group(), planks: THREE.Mesh[] = [], each = Math.abs(wide) / GATE.planks, way = Math.sign(wide), put = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number): THREE.Mesh => { const p = new THREE.Mesh(geo, m); p.position.set(x, y, z); p.castShadow = p.receiveShadow = true; p.raycast = () => {}; g.add(p); return p; };
@@ -82,7 +89,7 @@ export class WarWagonView {
   private readonly leaves: { leaf: THREE.Group; planks: THREE.Mesh[] }[];
   private readonly holes = new THREE.Group();
   private readonly buckets: THREE.InstancedMesh[] = [];
-  private readonly beads: THREE.InstancedMesh;
+  private readonly beads: THREE.InstancedMesh; private readonly sheets: THREE.InstancedMesh;
   private readonly snow: THREE.InstancedMesh;
   private readonly worn = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
@@ -128,7 +135,7 @@ export class WarWagonView {
       h.traverse((o) => { o.raycast = () => {}; }); this.holes.add(h);
     }
     const many = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number): THREE.InstancedMesh => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; m.raycast = () => {}; this.group.add(m); return m; };
-    this.beads = many(new THREE.IcosahedronGeometry(1, 1), water, MOST * BEADS); this.snow = many(new THREE.IcosahedronGeometry(1, 0), white, SNOW);
+    this.sheets = many(sheet(), water, MOST); this.beads = many(new THREE.IcosahedronGeometry(1, 1), water, MOST * BEADS); this.snow = many(new THREE.IcosahedronGeometry(1, 0), white, SNOW);
     // the wreck's splinters
     for (let k = 0; k < 14; k++) {
       const plank = k < 8, m = new THREE.Mesh(plank ? new THREE.BoxGeometry(0.34, 0.12, 0.9 + hash(k) * 1.3) : lump(k), plank ? wood : rimmed), a = k * 2.4, d = 2.4 + 1.6 * hash(k * 1.9);
@@ -184,7 +191,7 @@ export class WarWagonView {
 
   /** The ram on its cradle or in his fists, the letters, his pot. */
   private holds(w: World, q: WarNow, alpha: number, dt: number, hands: Hands): void {
-    const wrecked = q.does === SLEDGE_DOES.wreck, does = q.lord >= 0 ? lordDoes(w, alpha) : null, held = q.lord >= 0 ? hands.boneAt(q.lord, 'held') : null, fists = q.lord >= 0 ? hands.fists(q.lord) : null, yaw = Math.PI / 2 - (q.lord >= 0 ? w.bodies.face[q.lord] : 0.25) * Math.PI * 2, m = moment(w);
+    const wrecked = q.does === SLEDGE_DOES.wreck, does = q.lord >= 0 ? lordDoes(w, alpha, q) : null, held = q.lord >= 0 ? hands.boneAt(q.lord, 'held') : null, fists = q.lord >= 0 ? hands.fists(q.lord) : null, yaw = Math.PI / 2 - (q.lord >= 0 ? w.bodies.face[q.lord] : 0.25) * Math.PI * 2, m = moment(w);
     const on = (o: THREE.Object3D, bone: THREE.Object3D): void => { bone.matrixWorld.decompose(o.position, o.quaternion, W); };
     if (!wrecked) { this.ram.position.set(0, RAM.high, RAM.ahead).applyMatrix4(this.wagon.matrixWorld); this.ram.quaternion.copy(this.wagon.quaternion); }
     else if (q.phase === SLEDGE_PHASE.won || does?.move === 'snatch' || !fists) { if (q.phase === SLEDGE_PHASE.won) { this.ram.position.y = Math.max(this.wagon.position.y + 0.4, this.ram.position.y - dt * 4); this.ram.rotation.x = 0; } }
@@ -212,7 +219,7 @@ export class WarWagonView {
       r.mesh.visible = !wrecked && (k < 2 || i !== undefined);
       if (!r.mesh.visible) return;
       const from = V.set(side * RINGS.x, RINGS.y, RINGS.z).applyMatrix4(this.wagon.matrixWorld).clone(), fists = i === undefined ? null : hands.fists(i);
-      if (fists) r.set(from, fists[0].clone().add(fists[1]).multiplyScalar(0.5), 0.12, -99);
+      if (fists) r.set(from, (hands.boneAt(i!, side > 0 ? 'LeftShoulder' : 'RightShoulder')?.getWorldPosition(new THREE.Vector3()) ?? fists[0].clone().add(fists[1]).multiplyScalar(0.5)), 0.12, -99);
       else { const far = ground(q.x + side * 1.9, q.y - SLEDGE.long - 3.4).clone(); far.y += 0.06; r.set(from, far, 0.9, far.y); }
     });
   }
@@ -233,29 +240,32 @@ export class WarWagonView {
   private carries(w: World, alpha: number, ground: Ground, hands: Hands): void {
     if (!this.buckets.length) return;
     const o = this.o;
-    let n = 0, full = 0, beads = 0;
+    let n = 0, full = 0, beads = 0, sheets = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES && n < MOST; i++) {
       if (!isBucketer(w, i) || w.bodies.hp[i] <= 0) continue;
       const f = hands.fists(i);
       if (!f) continue;
       const k = bucketNow(w, i), yaw = Math.PI / 2 - w.bodies.face[i] * Math.PI * 2, tips = k.does === BUCKET_DOES.pours ? smooth(k.t * 2.2) * 1.9 : k.does === BUCKET_DOES.throws ? smooth(k.t * 1.6) * 1.7 : 0, both = k.full || k.does === BUCKET_DOES.fills;
-      if (both) { o.position.copy(f[0]).add(f[1]).multiplyScalar(0.5); o.position.y += 0.22; } else o.position.copy(f[1]);
-      o.quaternion.setFromAxisAngle(UP, yaw).multiply(Q.setFromAxisAngle(V.set(1, 0, 0), tips)); o.scale.setScalar(1); o.updateMatrix();
+      if (both) { o.position.copy(f[0]).add(f[1]).multiplyScalar(0.5); o.position.y += 0.22; o.position.x += Math.sin(yaw) * 0.3; o.position.z += Math.cos(yaw) * 0.3; } else o.position.copy(f[1]);
+      o.quaternion.setFromAxisAngle(UP, yaw).multiply(Q.setFromAxisAngle(V.set(1, 0, 0), tips)); o.scale.setScalar(BUCKET_BIG); o.updateMatrix();
       this.buckets[0].setMatrixAt(n++, o.matrix);
       if (k.full && k.t < 0.75) this.buckets[1].setMatrixAt(full++, o.matrix);
       if (tips < 0.5 || k.t < 0.25) continue;
       // the water on its way
       const mouth = V.set(0, -0.1, 0.35).applyMatrix4(M.copy(o.matrix)).clone(), fx = Math.sin(yaw), fz = Math.cos(yaw), floor = ground(w.bodies.x[i] + fx, w.bodies.y[i] + fz).y, far = k.does === BUCKET_DOES.throws ? 2.4 : 1.25;
+      const come = smooth((k.t - 0.25) / 0.25), goes = 1 - smooth((k.t - 0.8) / 0.2);
+      o.position.copy(mouth); o.quaternion.setFromAxisAngle(UP, yaw); o.scale.set(Math.max(0.05, goes), Math.max(0.05, come * come), Math.max(0.05, far * come)); o.updateMatrix(); this.sheets.setMatrixAt(sheets++, o.matrix);
+      // (and what splashes up where it lands)
       for (let b = 0; b < BEADS; b++) {
-        const s = ((b + 0.5) / BEADS), u = (k.t - 0.25) / 0.75 * 1.7 - s * 0.7;
-        if (u <= 0 || u >= 1) continue;
-        const wide = (hash(b * 2.7 + i) - 0.5) * 0.5 * u;
-        o.position.set(mouth.x + fx * far * u + fz * wide, Math.max(floor + 0.05, mouth.y + 0.5 * u - 1.5 * u * u), mouth.z + fz * far * u - fx * wide); o.quaternion.identity(); o.scale.setScalar(0.09 + 0.13 * Math.sin(Math.PI * (0.25 + 0.6 * u)) * (0.6 + 0.6 * hash(b))); o.updateMatrix(); this.beads.setMatrixAt(beads++, o.matrix);
+        const s = ((b + 0.5) / BEADS), u = 0.86 + 0.3 * hash(b * 5.1 + Math.floor(k.t * 9));
+        if (come < 0.95 || k.t > 0.92) break;
+        const wide = (s - 0.5) * 0.9;
+        o.position.set(mouth.x + fx * far * u + fz * wide, Math.max(floor + 0.05, mouth.y - 0.95 + 0.4 * hash(b * 1.9 + Math.floor(k.t * 9))), mouth.z + fz * far * u - fx * wide); o.quaternion.identity(); o.scale.setScalar(0.04 + 0.07 * hash(b)); o.updateMatrix(); this.beads.setMatrixAt(beads++, o.matrix);
       }
     }
     void alpha;
-    this.buckets[0].count = n; this.buckets[1].count = full; this.beads.count = beads;
-    for (const m of [...this.buckets, this.beads]) m.instanceMatrix.needsUpdate = true;
+    this.buckets[0].count = n; this.buckets[1].count = full; this.beads.count = beads; this.sheets.count = sheets;
+    for (const m of [...this.buckets, this.beads, this.sheets]) m.instanceMatrix.needsUpdate = true;
   }
 
   /** The snow its runners throw up. */

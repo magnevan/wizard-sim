@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  ARCH, EL, KIND, MAX_SEATS, N_EL, NO_INPUT, SIDE, SLEDGE, SLEDGE_DOES, SLEDGE_PHASE, T, WALL, createWorld, hashWorld, lordTakes, loadRoom, markerOf, moment, restore, setIce, snapshot, step, warNow, type World,
+  ARCH, EL, KIND, MAX_SEATS, N_EL, NO_INPUT, SIDE, SLEDGE, SLEDGE_DOES, SLEDGE_PHASE, T, WALL, createWorld, hashWorld, joinSeat, lordTakes, loadRoom, markerOf, moment, restore, setIce, snapshot, step, warNow, type World,
 } from '../src';
 import { applyHit } from '../src/hit';
 import { party, plays } from './sledge-party';
@@ -67,10 +67,10 @@ describe('the war', () => {
     expect(until(w, 20, (v) => now(v).marching > 0 && !moment(v))).toBe(true);
     until(w, 4, () => false);
     expect(now(w).marching).toBe(SLEDGE.line[0]);
-    for (const i of all(w, ARCH.shieldbearer).slice(0, 3)) b.hp[i] = 0;
+    for (const i of all(w, ARCH.shieldbearer).slice(0, 2)) b.hp[i] = 0;
     until(w, 0.1, () => false);
     expect(now(w).marching).toBe(0);
-    expect(all(w, ARCH.shieldbearer)).toHaveLength(SLEDGE.line[0] - 3);
+    expect(all(w, ARCH.shieldbearer)).toHaveLength(SLEDGE.line[0] - 2);
   });
   it('sends the wagon down into the gate, which the third blow breaks, and each blow shakes its ice more', () => {
     const w = at('wagon'), b = w.bodies, lost: number[] = [];
@@ -109,6 +109,19 @@ describe('the war', () => {
       cracked ||= now(w).dazed >= 0;
     });
     expect(cracked).toBe(true); expect(now(w).ice[SIDE.coat].thick).toBeCloseTo(1 - SLEDGE.coat.cracks, 1);
+  });
+  it('counts who is there as it begins, not as the room was made', () => {
+    const w = at('start'), hp = now(w).lord; expect(w.bodies.maxHp[hp]).toBe(SLEDGE.hp);
+    joinSeat(w, 1); w.bodies.y[0] -= 12;
+    expect(until(w, 1, (v) => now(v).phase === SLEDGE_PHASE.lines)).toBe(true);
+    until(w, 0.1, () => false);
+    expect(w.bodies.maxHp[now(w).lord]).toBeCloseTo(SLEDGE.hp * SLEDGE.party[1]);
+  });
+  it('lets no more goblins through a broken gate than the fight can hold', () => {
+    const w = at('start'), b = w.bodies; b.y[0] -= 12; until(w, 1, (v) => now(v).phase === SLEDGE_PHASE.lines);
+    let most = 0;
+    until(w, 90, () => false, () => { b.x[0] = 24; b.y[0] = now(w).y; most = Math.max(most, all(w, ARCH.swarmer).length); });
+    expect(now(w).gate).toBe(0); expect(most).toBeLessThanOrEqual(SLEDGE.most[0]);
   });
   it('starts the round over when everybody is down', () => {
     const w = at('wagon', 2), b = w.bodies; until(w, 6, (v) => !moment(v));

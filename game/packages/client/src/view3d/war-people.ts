@@ -2,7 +2,7 @@
  * The warlord, the goblin who reads the letters, those with the buckets and the brutes at the ropes, as "The war" has them move
  * (sim sledge.ts, buckets.ts). A clip a model hasn't got is left out, and it stands as it would.
  */
-import { ARCH, BUCKET_DOES, SLEDGE_DOES, SLEDGE_PHASE, bucketNow, isBucketer, moment, warNow, type World } from '@wizard-sim/sim';
+import { ARCH, BUCKET_DOES, SLEDGE_DOES, SLEDGE_PHASE, bucketNow, isBucketer, moment, warNow, type WarNow, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
 /** u: how high the wagon's bed is. */
@@ -21,8 +21,8 @@ const still = { lift: 0, lean: 0, away: [1, 0] as [number, number], flash: 0 };
 const south = (w: World, i: number): number => ((SOUTH - w.bodies.face[i] * TAU) % TAU + TAU * 1.5) % TAU - TAU / 2;
 
 /** What he does with his hands, and s into it: the prop on `held` goes by it (war-wagon.ts). */
-export function lordDoes(w: World, more: number): { move: 'swing' | 'reach' | 'daze' | 'snatch' | 'sits' | 'sat' | 'pot' | 'idle'; t: number } {
-  const q = warNow(w)!, m = moment(w), clock = (w.clock[0] + more) / 60;
+export function lordDoes(w: World, more: number, q: WarNow): { move: 'swing' | 'reach' | 'daze' | 'snatch' | 'sits' | 'sat' | 'pot' | 'idle'; t: number } {
+  const m = moment(w), clock = (w.clock[0] + more) / 60;
   if (m?.name === 'letterNot') { const t = m.t + more / 60 - TAKES; return t >= 0 && t < LASTS.snatch ? { move: 'snatch', t } : { move: 'idle', t: clock % 2 }; }
   if (q.phase === SLEDGE_PHASE.won) {
     // (the moment stops the fight's clock, and he sits down in it)
@@ -37,11 +37,12 @@ export function lordDoes(w: World, more: number): { move: 'swing' | 'reach' | 'd
 }
 
 export function warBodyFx(w: World, i: number, more: number): BodyFx | null {
-  const q = warNow(w);
-  if (!q) return null;
+  const a = w.bodies.arch[i];
+  if (!w.sledge || (a !== ARCH.warlord && a !== ARCH.reader && a !== ARCH.bucketer && a !== ARCH.brute)) return null;
+  const q = warNow(w)!;
   const clock = (w.clock[0] + more) / 60, m = moment(w), on = q.does !== SLEDGE_DOES.wreck ? BED : 0;
   if (i === q.lord) {
-    const d = lordDoes(w, more);
+    const d = lordDoes(w, more, q);
     return { ...still, lift: on, move: d.move, t: d.t, ...(d.move === 'idle' && !on ? { walk: 'whole' as const } : {}), ...(q.phase === SLEDGE_PHASE.won || d.move === 'snatch' ? { turn: south(w, i) } : {}) };
   }
   if (i === q.reader) {

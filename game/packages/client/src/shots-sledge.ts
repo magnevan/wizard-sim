@@ -19,8 +19,8 @@ export function stageWar(w: World, view: View3D, to: WarMoment, ticks: number): 
       else if (q.phase === SLEDGE_PHASE.foot) { put(0, b.x[q.lord] - 1.6, b.y[q.lord] + 5, 0.7); put(1, b.x[q.lord] + 6, b.y[q.lord] + 1, 0.5); }
     }
     if (to === 'throws') for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isBucketer(w, i) && bucketNow(w, i).full) put(0, b.x[i] + 1.6, b.y[i] + 0.8, 0.5);
-    if (to === 'worn' || to === 'pours') { setIce(w, SIDE.west, 0.3); setIce(w, SIDE.east, 0.7, { brittle: true }); }
-    if (to === 'open') { setIce(w, SIDE.west, 0, { open: true }); setIce(w, SIDE.east, 0, { open: true, broken: true }); }
+    if (to === 'worn' || to === 'pours') { setIce(w, SIDE.west, 0.3); setIce(w, SIDE.east, 0.9); setIce(w, SIDE.front, 0.6); }
+    if (to === 'open') { setIce(w, SIDE.west, 0.3); setIce(w, SIDE.east, 0, { open: true, broken: true }); setIce(w, SIDE.front, 1); }
     if (to === 'wreck' && q.phase === SLEDGE_PHASE.wagon && q.t > 60) for (const k of [SIDE.west, SIDE.east, SIDE.front]) setIce(w, k, 0, { open: true });
     if (to === 'coat' && q.phase === SLEDGE_PHASE.foot) setIce(w, SIDE.coat, 0.3);
     if ((to === 'home' || to === 'pot') && q.phase === SLEDGE_PHASE.foot && !moment(w) && q.t > 5) { setIce(w, SIDE.coat, 0, { open: true }); b.hp[q.lord] = 1; }

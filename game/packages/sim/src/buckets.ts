@@ -49,13 +49,14 @@ export function bucketNow(w: World, i: number): BucketNow {
 /** Body i's slot has somebody new in it. */
 export function bucketForgets(w: World, i: number): void { w.buckets?.n.fill(0, i * Q.size, (i + 1) * Q.size); }
 
-const wellFor = (w: World, i: number, job: BucketJob): Spot => { let best = job.wells[0], d = Infinity; for (const p of job.wells) { const e = len(p.x - w.bodies.x[i], p.y - w.bodies.y[i]); if (e < d) { d = e; best = p; } } return best; };
+/** His hole in the ice: they share them out, so that they come from more than one side. */
+const wellFor = (w: World, i: number, job: BucketJob): Spot => { let k = 0; for (let q = MAX_SEATS; q < i; q++) if (isBucketer(w, q) && w.bodies.hp[q] > 0) k++; return job.wells[k % job.wells.length]; };
 /** Where goblin i goes now. */
 export function bucketRest(w: World, i: number, job: BucketJob): Rest | undefined {
   if (!w.buckets || !isBucketer(w, i)) return undefined;
   const n = w.buckets.n, s = i * Q.size, b = w.bodies;
   if (n[s + Q.does]) return [b.x[i], b.y[i]];
-  if (!n[s + Q.full]) { const p = wellFor(w, i, job); return [p.x + ((i % 3) - 1) * 0.8, p.y + 0.6]; }
+  if (!n[s + Q.full]) { const p = wellFor(w, i, job); return [p.x + ((i % 3) - 1) * 1, p.y + 0.6]; }
   const to = job.to(w, i);
   return to ? [to.x, to.y, BUCKET.full] : [b.x[i], b.y[i]];
 }

@@ -3,7 +3,7 @@
  * Both are thin layers of the animal's own body, drawn as instances of it and carried by its bones, so they fit every move.
  * A layer of fur is a slice through tufts that narrow toward their tips. The smoke has a black core, a little inside the body,
  * and layers that thin out outward and trail behind when it runs; only the eyes are sharp. Going from one to the other, the
- * body is eaten away in patches and the core shows through them. Look only.
+ * smoke takes the body from the rump forward along a torn, darkening edge. Look only.
  * why: design/2026-12-28-animals-with-loose-fur
  */
 import * as THREE from 'three';
@@ -66,21 +66,23 @@ function shapesOf(geo: THREE.BufferGeometry, mane: number): Shapes {
   return s;
 }
 
-/** A dot with a hard middle and a soft glow round it. */
+/** A narrow eye with a hard middle and a faint glow round it. */
 let dot: THREE.CanvasTexture | null = null;
 function eyeDot(): THREE.CanvasTexture {
   if (dot) return dot;
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
   const x = cv.getContext('2d')!, g = x.createRadialGradient(32, 32, 1, 32, 32, 31);
-  for (const [at, a] of [[0, 1], [0.2, 1], [0.3, 0.5], [1, 0]]) g.addColorStop(at, `rgba(255,250,225,${a})`);
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  for (const [at, a] of [[0, 1], [0.42, 1], [0.52, 0.3], [1, 0]]) g.addColorStop(at, `rgba(255,250,225,${a})`);
+  x.setTransform(1, 0, 0, 0.5, 0, 16); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return (dot = new THREE.CanvasTexture(cv));
 }
 
-/** What part of the body the smoke has taken, by a noise on the body as sculpted. `kept`: whether this is what stays, or what comes in its place. */
-const EATEN = (kept: boolean): string => `if (uSmoke > 0.0 && vnoise3(vRest * 9.0) ${kept ? '<' : '>'} mix(0.15, 0.85, uSmoke)) discard;`;
+/** How far the smoke's edge has still to go to a point `r` of the body as sculpted: under 0 it has been taken. */
+const TO_GO = 'float toGo(vec3 r) { return 0.55 * clamp(r.z + 0.5, 0.0, 1.0) + 0.3 * vnoise3(r * 8.0) + 0.15 * vnoise3(r * 23.0) + 0.02 - uSmoke * 1.04; }';
+/** What the smoke has left of the fur, darker toward its edge. */
+const KEPT = 'if (uSmoke > 0.0) { float go = toGo(vRest); if (go < 0.0) discard; diffuseColor.rgb *= smoothstep(0.0, 0.16, go); }';
 /** The noise's sampler wants a precision in a standard material's shader. */
-const NOISE = `precision highp sampler3D;\n${NOISE_TEX}`;
+const NOISE = `precision highp sampler3D;\n${NOISE_TEX}\n${TO_GO}`;
 
 type Uniforms = Record<'uT' | 'uGo' | 'uSmoke' | 'uHigh', { value: number }>;
 
@@ -105,7 +107,7 @@ const HAIR_FRAG = 'varying vec4 vFur; varying float vH; vec3 hash3(vec3 p) { p =
 // the nearest tuft, measured shorter along the way the fur lies, so that tufts are long that way
 const HAIR_MAP = /* glsl */ `
   if (vFur.w < ${BARE.toFixed(4)}) discard;
-  ${EATEN(true)}
+  ${KEPT}
   vec3 q = vRest * 34.0, c = floor(q - 0.5), on = normalize(vFur.xyz), own = vec3(0.0); float best = 1e3;
   for (int i = 0; i < 8; i++) {
     vec3 k = c + vec3(i & 1, (i >> 1) & 1, (i >> 2) & 1), r = hash3(k + 50.0), d = q - (k + 0.15 + 0.7 * r);
@@ -118,7 +120,7 @@ const HAIR_MAP = /* glsl */ `
 const SMOKE_VERT = /* glsl */ `
 #include <common>
 #include <skinning_pars_vertex>
-uniform float uT, uGo, uHigh; varying float vH, vEdge; varying vec3 vP;
+uniform float uT, uGo, uHigh; varying float vH, vEdge; varying vec3 vP, vRest;
 precision highp sampler3D;
 ${NOISE_TEX}
 void main() {
@@ -126,7 +128,7 @@ void main() {
   #include <beginnormal_vertex>
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
-  vec3 q = position / uHigh; float n = vnoise3(q * 6.0 + vec3(0.0, -uT * 0.9, uT * 0.5));
+  vec3 q = position / uHigh; vRest = q; float n = vnoise3(q * 6.0 + vec3(0.0, -uT * 0.9, uT * 0.5));
   vec3 transformed = position + normal * uHigh * (-0.012 + h * 0.10 * (0.5 + n));
   #include <skinning_vertex>
   transformed += uHigh * vec3(0.05 * h * sin(uT * 2.0 + q.z * 7.0 + q.y * 5.0), h * h * (0.05 + 0.12 * n * (1.0 - uGo)), -h * h * (0.06 + 0.62 * uGo) * (0.25 + 1.3 * n));
@@ -136,12 +138,11 @@ void main() {
   gl_Position = projectionMatrix * mv;
 }`;
 const SMOKE_FRAG = /* glsl */ `
-uniform float uSmoke; varying float vH, vEdge; varying vec3 vP;
-precision highp sampler3D;
-${NOISE_TEX}
+uniform float uSmoke; varying float vH, vEdge; varying vec3 vP, vRest;
+${NOISE}
 void main() {
   float n = 0.65 * vnoise3(vP * 7.0) + 0.35 * vnoise3(vP * 17.0), thin = mix(0.12, 0.62, vH);
-  float a = uSmoke * smoothstep(thin, thin + 0.3, n) * mix(0.62, 0.19, sqrt(vH)) * smoothstep(0.0, 0.55, vEdge);
+  float a = smoothstep(0.12, -0.06, toGo(vRest)) * smoothstep(thin, thin + 0.3, n) * mix(0.62, 0.19, sqrt(vH)) * smoothstep(0.0, 0.55, vEdge);
   gl_FragColor = vec4(mix(vec3(0.0009, 0.0008, 0.0016), vec3(0.015, 0.013, 0.027), vH * vH * vH), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -160,19 +161,20 @@ export class Pelt {
   constructor(private readonly body: THREE.SkinnedMesh, spec: PeltSpec) {
     const { hair, puffs, high } = shapesOf(body.geometry, spec.mane), map = (body.material as THREE.MeshStandardMaterial).map;
     const u = this.u = { uT: { value: Math.random() * 50 }, uGo: { value: 0 }, uSmoke: { value: 0 }, uHigh: { value: high } };
+    const round = new THREE.Sphere(new THREE.Vector3(0, high / 2, 0), high * 1.4);   // (holds every move and the smoke's tail)
     const over = (g: THREE.BufferGeometry, m: THREE.Material): THREE.SkinnedMesh => {
-      const o = new THREE.SkinnedMesh(g, m); o.bind(body.skeleton, body.bindMatrix); o.frustumCulled = false; o.raycast = () => {}; body.parent!.add(o); this.made.push(m); return o;
+      const o = new THREE.SkinnedMesh(g, m); o.bind(body.skeleton, body.bindMatrix); o.boundingSphere = round; o.raycast = () => {}; body.parent!.add(o); this.made.push(m); return o;
     };
-    const skin = patch(new THREE.MeshStandardMaterial({ map, roughness: 0.95 }), u, 'pelt-skin', '', 'vec3 transformed = position;', '', EATEN(true));
-    moodLit(skin); body.material = skin; this.made.push(skin); body.frustumCulled = false;
+    const skin = patch(new THREE.MeshStandardMaterial({ map, roughness: 0.95 }), u, 'pelt-skin', '', 'vec3 transformed = position;', '', KEPT);
+    moodLit(skin); body.material = skin; this.made.push(skin); body.boundingSphere = round;
     const loose = patch(new THREE.MeshStandardMaterial({ map, roughness: 0.95 }), u, 'pelt-hair', HAIR_VERT, HAIR_MOVE, HAIR_FRAG, HAIR_MAP);
     moodLit(loose); this.hair = over(hair, loose); this.hair.receiveShadow = true;
-    this.core = over(body.geometry, patch(new THREE.MeshBasicMaterial({ color: 0x010103 }), u, 'pelt-core', '', 'vec3 transformed = position - normal * uHigh * 0.012;', '', EATEN(false)));
+    this.core = over(body.geometry, patch(new THREE.MeshBasicMaterial({ color: 0x010103 }), u, 'pelt-core', '', 'vec3 transformed = position - normal * uHigh * 0.012;', '', 'if (toGo(vRest) > 0.0) discard;'));
     this.puffs = over(puffs, new THREE.ShaderMaterial({ uniforms: { ...u, ...NOISE_U }, vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
     this.puffs.renderOrder = 2;
     const skull = body.skeleton.bones.find((b) => b.name === spec.skull), light = new THREE.SpriteMaterial({ map: eyeDot(), color: 0xfff3cf, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     this.made.push(light);
-    for (const at of spec.eyes) { const e = new THREE.Sprite(light); e.position.fromArray(at); e.scale.setScalar(spec.eye); e.renderOrder = 3; e.raycast = () => {}; skull?.add(e); this.eyes.push(e); }
+    for (const at of spec.eyes) { const e = new THREE.Sprite(light); e.position.fromArray(at); e.scale.setScalar(spec.eye * 0.8); e.renderOrder = 3; e.raycast = () => {}; skull?.add(e); this.eyes.push(e); }
     this.set(0);
   }
 

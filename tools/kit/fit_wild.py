@@ -16,7 +16,7 @@ WILD = {'doe': (1, 'a doe'), 'brown-stag': (1, 'a brown stag')}
 # view3d/pelt.ts PeltSpec: how much of a mane, the skull's bone, and the eyes and their size there
 PELTS = {
     'doe': {'mane': 0.2, 'skull': 'skull', 'eyes': [[-0.186, 0.117, 0.135], [0.19, 0.117, 0.135]], 'eye': 0.132},
-    'brown-stag': {'mane': 0.4, 'skull': 'skull', 'eyes': [[-0.21, -0.013, 0.222], [0.212, -0.013, 0.222]], 'eye': 0.186},
+    'brown-stag': {'mane': 0.4, 'skull': 'skull', 'eyes': [[-0.196, -0.013, 0.219], [0.198, -0.013, 0.219]], 'eye': 0.186},
 }
 
 if __name__ == '__main__':

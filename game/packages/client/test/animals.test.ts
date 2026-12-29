@@ -39,6 +39,12 @@ describe('the animals of a yard', () => {
     const a = animal('doe', 0, 0, 0), rnd = dice(9), field = (): boolean => true, long = { ...LENGTHS, stand: 5, walk: 1.13, run: 0.63, leap: 0.8, alert: 0.6 };
     for (let i = 0; i < 120; i++) live(a, 1 / 60, [[5, 0]], field, long, 1.67, rnd);
     expect(Math.hypot(a.x - 5, a.y)).toBeGreaterThan(9);
+    // (having got where it was going it stands: it doesn't run on the spot)
+    for (let k = 0; k < 40; k++) {
+      const b = animal('doe', 0, 0, 0); let still = 0, was = [0, 0];
+      for (let i = 0; i < 240; i++) { live(b, 1 / 60, i < 60 ? [[5, 0]] : [], field, long, 1.67, rnd); if (b.move === 'run' && Math.hypot(b.x - was[0], b.y - was[1]) < 0.02) still++; was = [b.x, b.y]; }
+      expect(still).toBeLessThan(12);
+    }
     for (let i = 0; i < 60 * 60; i++) { live(a, 1 / 60, [], field, long, 1.67, rnd); expect(Math.hypot(a.x, a.y)).toBeLessThan(16); }
   });
   it('that are cursed are smoke all night and none of the day', () => {

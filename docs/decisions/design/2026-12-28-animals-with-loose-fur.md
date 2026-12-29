@@ -6,7 +6,7 @@ topic: Visuals and deaths
 # Animals wear loose fur, and cursed ones turn to smoke after dark
 
 **Decision.** The wild animals of the lamps story are sculpted by Meshy from Astra's drawing, and Astra gives them their bones and moves. Over the sculpted body lies a short loose fur that stirs when they run (`view3d/pelt.ts`): ten thin layers of the body itself, each a slice through tufts. It is long on the back and tail, and nearly none on the mane, legs and face, so the big painted clumps still show.
-- **A cursed one is smoke from dusk to sunrise**: black, soft at its outline, with a tail of smoke behind it when it runs, and only its pale eyes sharp. It throws no shadow. At dusk the smoke eats the fur away in patches; at sunrise it goes back.
+- **A cursed one is smoke from dusk to sunrise**: black, soft at its outline, with a tail of smoke behind it when it runs, and only its pale eyes sharp. It throws no shadow. At dusk the smoke takes the body from the rump forward, along a torn, darkening edge; at sunrise it goes back.
 - **A doe and a brown stag are in the game** as pieces a land can place (`dress.doe`, `dress.brown-stag`, and each with `-cursed`). They graze, look up, wander, and bolt when a wizard comes within 8 u. Like [the animals of the yards](2026-12-28-yards-tell-who-lives-there.md) they are only for the eye. No land places them yet.
 - The white stag and the wolf are made too, but wait until there is a fight for them.
 

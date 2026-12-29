@@ -98,7 +98,7 @@ export function live(a: Animal, dt: number, wizards: readonly (readonly [number,
   }
   if (!a.to) return;
   const dx = a.to[0] - a.x, dy = a.to[1] - a.y, d = Math.hypot(dx, dy);
-  if (d < THERE && a.fled <= 0) { a.to = null; a.left = 0; return; }
+  if (d < THERE * (K.far ? 2 : 1) && (a.fled <= 0 || K.far)) { a.to = null; a.left = a.fled > 0 ? 1.5 + rnd() * 2 : 0; if (a.fled > 0) { a.fled = 0; a.move = 'stand'; } return; }
   const off = Math.atan2(Math.sin(Math.atan2(dy, dx) - a.face), Math.cos(Math.atan2(dy, dx) - a.face)), turn = K.turns * (a.fled > 0 ? 2.2 : 1) * dt;
   if (d > THERE) a.face += Math.max(-turn, Math.min(turn, off));
   // (a leap covers ground as the run it goes over into does; a sharp turn is made nearly on the spot)
@@ -129,7 +129,7 @@ export class AnimalsView {
     for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.hp[s] > 0) wizards.push([b.x[s], b.y[s]]);
     const free = (x: number, y: number): boolean => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && canStand(w, x, y, s)) return true; return false; };
     const about: Animal[] = [];
-    for (const d of this.all) { const near = Math.hypot(d.at.x - eye.x, d.at.z - eye.z) < NEAR; if (d.body) d.body.visible = near; if (near) about.push(d.a); }
+    for (const d of this.all) { const p = d.body?.position ?? d.at, near = Math.hypot(p.x - eye.x, p.z - eye.z) < NEAR; if (d.body) d.body.visible = near; if (near) about.push(d.a); }
     if (!about.length) return;
     workAdd('animals', about.length);
     for (const d of this.all) {

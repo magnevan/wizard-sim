@@ -58,7 +58,7 @@ describe('the people of a place somebody has taken', () => {
     expect(met.size).toBeGreaterThan(8);
   });
 
-  for (const { id, first } of CROWDS.filter((c) => !c.calm)) {
+  for (const { id, first } of CROWDS.filter((c) => !c.calm && !c.cast)) {
     const w = reached(id);
     it(`${id}: stands in a land to be tested in`, () => expect(w).toBeDefined());
     if (!w) continue;

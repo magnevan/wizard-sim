@@ -355,7 +355,7 @@
     {"id": "stone-doorway-0", "kind": "vignette", "piece": "dress.stone-doorway", "at": [185.03, 168.89], "front": "S", "name": "the doorway of the old ring"},
     {"id": "standing-stone-1", "kind": "vignette", "piece": "dress.standing-stone", "at": [190.68, 171.16], "front": "W", "scale": 1.85, "name": "a stone of the ring, by the way in"},
     {"id": "standing-stone-2", "kind": "vignette", "piece": "dress.standing-stone", "at": [192.64, 175.27], "front": "W", "scale": 1.5, "name": "a stone of the ring, by the way in"},
-    {"id": "standing-stone-3", "kind": "vignette", "piece": "dress.standing-stone", "at": [179.25, 181.48], "front": "E", "scale": 1.85, "name": "a stone of the ring, by the way in"},
+    {"id": "standing-stone-3", "kind": "vignette", "piece": "dress.standing-stone", "at": [179.25, 181.48], "front": "E", "scale": 0.9, "name": "a stone of the ring, by the way in"},
     {"id": "standing-stone-4", "kind": "vignette", "piece": "dress.standing-stone", "at": [177.38, 177.33], "front": "E", "scale": 1.5, "name": "a stone of the ring, by the way in"},
     {"id": "standing-stone-5", "kind": "vignette", "piece": "dress.standing-stone", "at": [192.34, 178.06], "front": "W", "scale": 1.2, "name": "a stone of the old ring"},
     {"id": "standing-stone-6", "kind": "vignette", "piece": "dress.standing-stone", "at": [190.89, 181.07], "front": "W", "scale": 1.3499999999999999, "name": "a stone of the old ring"},

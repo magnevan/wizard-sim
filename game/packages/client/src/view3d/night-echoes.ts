@@ -109,7 +109,7 @@ export class NightEchoes {
       if (!m || (e.who === 'goblin' && !this.antlers)) return null;
       g.inst = instance(BODY[e.who], m, 'original'); holder.add(g.inst.root); holder.scale.setScalar(BODY_SCALE);
       if (e.who === 'goblin') { const a = this.antlers!.scene.clone(); a.scale.setScalar((this.antlers!.scale * HELD.wide) / BODY_SCALE); a.position.y = HELD.up / BODY_SCALE; const turn = new THREE.Group(); turn.add(a); holder.add(turn); g.bow = turn; }
-      if (e.who === 'hunter') { g.bow = crossbow(); g.bow.scale.setScalar(BOW.size / BODY_SCALE); g.bolt = new THREE.Mesh(new THREE.ConeGeometry(0.035, 1, 5).rotateX(Math.PI / 2).scale(1, 1, BOLT.long / BOW.size)); g.bow.add(g.bolt); holder.add(g.bow); }
+      if (e.who === 'hunter') { g.bow = crossbow(); g.bow.scale.setScalar(BOW.size / BODY_SCALE); g.bolt = new THREE.Mesh(new THREE.ConeGeometry(0.045, 1, 5).rotateX(Math.PI / 2).scale(1, 1, BOLT.long / BOW.size)); g.bow.add(g.bolt); holder.add(g.bow); }
     }
     veiled(holder, u);
     this.group.add(holder); this.ghosts.set(e.key, g);

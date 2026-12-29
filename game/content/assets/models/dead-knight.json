@@ -23,6 +23,14 @@
   "rise": {
    "source": "rise",
    "duration": 1.8333
+  },
+  "kneel": {
+   "source": "kneel",
+   "duration": 4.0
+  },
+  "kneelup": {
+   "source": "kneelup",
+   "duration": 1.6
   }
  },
  "attacks": [

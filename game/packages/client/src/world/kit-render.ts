@@ -350,12 +350,22 @@ export async function loadKitArt(): Promise<void> {
   onSheet();
   await Promise.all([loadRocks('pass', RAW.rocks), loadRocks('chalk', RAW['rocks-chalk']), loadRocks('river', RAW['rocks-river']), loadRocks('wood', RAW['rocks-wood'])]).catch((err) => console.warn('no painted rocks', err));   // (the steps are drawn bare without them)
 }
-/** The finds' one material, and one for what stands in the yards: the small things of the wilds have their colours together on a sheet, so all on it share one. why: code/2026-12-27-finds-on-one-sheet */
+/** The finds' one material, one for what stands in the yards and one for the story of the taken (tools/kit/fit_taken.py): the small things of the wilds have their colours together on a sheet, so all on it share one. why: code/2026-12-27-finds-on-one-sheet */
 const sheetMats: Record<string, THREE.MeshStandardMaterial> = {};
+/** The pages of the necromancer's book shine: on the taken's sheet they alone are a pale green with blue in it. */
+function pagesShine(m: THREE.MeshStandardMaterial): void {
+  m.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float page = smoothstep(0.005, 0.04, diffuseColor.b - diffuseColor.r) * smoothstep(0.03, 0.09, diffuseColor.g - diffuseColor.r);
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.22, 0.85, 0.55), page); totalEmissiveRadiance += vec3(0.04, 1.0, 0.5) * page * diffuseColor.g;`);
+  };
+  m.customProgramCacheKey = () => 'taken-pages';
+}
 function onSheet() {
-  for (const name of ['finds', 'yards']) {
+  for (const name of ['finds', 'yards', 'taken']) {
     if (!RAW[name]) continue;
     const mat = (sheetMats[name] ??= new THREE.MeshStandardMaterial({ name, map: RAW[name], roughness: 0.9, metalness: 0 }));
+    if (name === 'taken') pagesShine(mat);
     for (const a of Object.values(ART)) a.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === name) m.material = mat; });
   }
 }
@@ -420,7 +430,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|yards|rocks|rocks-.*|river-gravel|gravel-.*|bridge-side|country-paving|bank-chalk|wild-plants)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|yards|taken|rocks|rocks-.*|river-gravel|gravel-.*|bridge-side|country-paving|bank-chalk|wild-plants)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.

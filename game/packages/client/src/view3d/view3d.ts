@@ -877,6 +877,7 @@ export class View3D implements GameView {
     const wades = w.terrain.depth.length > 0;
     if (wades) (this.wade ??= new WadeView(this.scene, (x, y) => { const h = this.kit.levelAt(sceneX(x), sceneZ(y)); return Number.isNaN(h) ? this.camera.target.y : h; })).begin(w, alpha, this.kit.loadedAt); else this.wade?.hide();
     this.bodies.sinks = wades ? (i, x, y, h) => this.wade!.sinks(w, i, x, y, h) : null;
+    const held = w.trip ? bonds(w) : [], dead = new Set(held.map(([, i]) => i)); this.bodies.risen = held.length ? (i) => dead.has(i) : null;
     prof.begin('bodies'); this.bodies.update(this.spells.statusView(w, w.clock[0] / 60), alpha, now, (x, y) => ground(x, y), this.smooth); prof.end();
     prof.begin('spells');
     // the effects clock is sim time, as the FX lab runs it
@@ -1046,7 +1047,6 @@ export class View3D implements GameView {
       if (sledgeNow(w)) (this.carried ??= new CarriedView(this.scene)).sync(w, (i) => this.drawnAt(w, i, alpha), ground); else this.carried?.hide();
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
-      const held = w.trip ? bonds(w) : [];
       if (held.length) (this.bonds ??= new BondsView(this.scene)).sync(held, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground); else this.bonds?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();

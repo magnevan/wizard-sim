@@ -311,8 +311,9 @@ function go(w: World, tx: number, ty: number, d: number, was: number): number {
     st[S.about] = roomToTurn(w, x, y, a[A.face], off >= 0 ? 1 : -1);
     if (!st[S.about]) { if (st[S.n] * TRAIL_STEP > OX.long + 2) return OX_DOES.backs; st[S.about] = off >= 0 ? 1 : -1; }
   }
-  // (never a curve so wide that he goes round and round the spot)
-  const v0 = OX.slow + (OX.fast - OX.slow) * Math.max(0, Math.min(1, (d - OX.keeps) / 10)), curve = st[S.about] ? OX.curve : Math.max(0.7, Math.min(OX.curve, far / 2.5));
+  // (never a curve so wide that he goes round and round the spot: also not as he comes about, when it lies inside the circle he would walk)
+  const side = a[A.face] + 0.25 * st[S.about], round = !st[S.about] || len(a[A.toX] - x - cosTurns(side) * OX.curve, a[A.toY] - y - sinTurns(side) * OX.curve) < OX.curve + 0.3;
+  const v0 = OX.slow + (OX.fast - OX.slow) * Math.max(0, Math.min(1, (d - OX.keeps) / 10)), curve = !round ? OX.curve : Math.max(0.7, Math.min(OX.curve, far / 2.5));
   const v1 = wide > 0.02 ? Math.min(v0, curve * OX.turns * 6.2832) : v0, v = a[A.v] = Math.min(v1, a[A.v] + OX.gathers / 60);
   const turn = (v / curve / 6.2832) / 60;
   a[A.face] += st[S.about] ? st[S.about] * turn : Math.max(-turn, Math.min(turn, off));

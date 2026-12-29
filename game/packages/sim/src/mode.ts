@@ -145,6 +145,8 @@ export interface Mode {
   readonly ox?: OxRules;
   /** Where the fight for the yoke is (furrow-yard.ts). */
   readonly yokeAt?: (w: World) => YokeSite;
+  /** May a boar's thorns come up between these two points? Undefined: wherever they can grow (boars.ts). */
+  readonly thornsMay?: (w: World, x1: number, y1: number, x2: number, y2: number) => boolean;
   /** Enemies here run after whoever gets away, cut them off and stand their ground (hunt.ts). */
   readonly hunts?: boolean;
   /** Its low water can be walked into and frozen over (wade.ts). */

@@ -14,8 +14,8 @@
  * why: design/2026-12-29-the-fight-for-the-yoke, code/2026-12-29-a-root-is-a-rope
  */
 import { ARCH, ARCHETYPES } from './archetypes';
-import { clearBoarThorns } from './boars';
-import { THING, carriedBy, giveThing, moveThing, thingOf } from './carry';
+import { clearBoarThorns, countThorns, witherThorns } from './boars';
+import { THING, atKeys, carriedBy, giveThing, moveThing, thingOf } from './carry';
 import { T } from './config';
 import { EL } from './elements';
 import { strike } from './enemies';
@@ -42,6 +42,10 @@ export const YOKE = {
   far: 13, long: 17.5,
   /** One that takes hold again: u behind him that it goes down, the least it is from the yard's middle (nearer, no spot in the yard is far enough from it to pull him tight), and the least it is long. */
   back: 8, out: 9, short: 12,
+  /** u past the yard's edge that the yoke lets him go while it is fought, wherever his bell is: further off no root could tighten. */
+  leash: 2,
+  /** Boars' thorns in this yard: u they keep from him and from a root's line, and how many stretches there are at most, so that what is to be cut is seen. */
+  thorns: { him: 5, root: 2.4, most: 9 },
   /** s after the last one is cut that none takes hold: in round 1 one does then, in round 2 once he has stood `stands` s as well. */
   again: 11, stands: 5,
   /** u from the bell that he stops at in the fight: nearer than on the road, so that he pulls wherever in the yard it lies. */
@@ -167,6 +171,10 @@ export const yokeWantsHook = (w: World): boolean => !!w.yoke && w.yoke.state[S.p
 const stands = (w: World, s: number): boolean => !!w.seats.active[s] && w.bodies.kind[s] === KIND.wizard && alive(w, s) && !w.bodies.downed[s];
 /** Is a wizard on their feet within `d` u of a spot? */
 function anyNear(w: World, p: Spot, d: number): boolean { for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && len(w.bodies.x[s] - p.x, w.bodies.y[s] - p.y) < d) return true; return false; }
+/** Does seat s count for the round? Whoever has left does not, unless nobody is at the keys at all. */
+function counts(w: World, s: number): boolean { if (atKeys(w, s)) return true; for (let q = 0; q < MAX_SEATS; q++) if (atKeys(w, q)) return false; return !!w.seats.active[s]; }
+function playedNear(w: World, p: Spot, d: number): boolean { for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && counts(w, s) && len(w.bodies.x[s] - p.x, w.bodies.y[s] - p.y) < d) return true; return false; }
+function anyPlayedUp(w: World): boolean { for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && counts(w, s)) return true; return false; }
 function say(w: World, line: number): void {
   const st = w.yoke!.state, c = w.clock[0];
   if (st[S.line] === line && c - st[S.lineAt] < T(YOKE_TALK.stands)) return;
@@ -198,7 +206,7 @@ function regrow(w: World, site: YokeSite, ox: OxNow): void {
   const d = len(x - site.mid.x, y - site.mid.y), far = Math.max(YOKE.out, Math.min(site.r - 4, d));
   if (d > 0.5) { x = site.mid.x + ((x - site.mid.x) / d) * far; y = site.mid.y + ((y - site.mid.y) / d) * far; }
   else { x = site.mid.x - cosTurns(ox.face) * far; y = site.mid.y - sinTurns(ox.face) * far; }
-  takesHold(w, 0, x, y, Math.max(YOKE.short, len(x - ox.chest[0], y - ox.chest[1]) + 3));
+  takesHold(w, 0, x, y, Math.min(YOKE.long, Math.max(YOKE.short, len(x - ox.chest[0], y - ox.chest[1]) + 3)));
 }
 /** By which end of the yoke's beam root k goes to (x, y): the nearer one (1 his right, -1 his left), and straight behind him along the flank that faces the view, where it is seen. */
 export function rootSide(ox: OxNow, k: number, x: number, y: number): 1 | -1 {
@@ -224,7 +232,9 @@ function tickRoots(w: World, ox: OxNow): void {
     if (!st[s + R.is]) continue;
     st[s + R.t]++;
     if (st[s + R.is] === ROOT_IS.grows && st[s + R.t] >= T(YOKE.grows)) { st[s + R.is] = ROOT_IS.holds; st[s + R.t] = 0; note(w, EV.rootHolds, at[a], at[a + 1], 0.9); }
-    if (st[s + R.is] !== ROOT_IS.holds || st[S.round] === 2) continue;
+    if (st[S.round] === 2) continue;
+    witherThorns(w, (x1, y1, x2, y2) => nearRoot(at, a, ox, x1, y1, x2, y2));
+    if (st[s + R.is] !== ROOT_IS.holds) continue;
     if (pulls && len(ox.chest[0] - at[a], ox.chest[1] - at[a + 1]) >= at[a + 2] - YOKE.taut) st[s + R.taut] = T(YOKE.slacks);
     else if (st[s + R.taut]) st[s + R.taut]--;
     // (what the last tick did to any of its bodies)
@@ -242,6 +252,20 @@ function tickRoots(w: World, ox: OxNow): void {
       b.x[i] = x; b.y[i] = y; b.hp[i] = left; still(w, i);
     }
   }
+}
+/** Do thorns from (x1, y1) to (x2, y2) hide the root in slot `a`, between him and where it is fast? */
+const nearRoot = (at: Float64Array, a: number, ox: OxNow, x1: number, y1: number, x2: number, y2: number): boolean => segsApart(ox.chest[0], ox.chest[1], at[a], at[a + 1], x1, y1, x2, y2) < YOKE.thorns.root;
+/** u between two short lines, near enough: their ends and middles tried against each other. */
+function segsApart(ax: number, ay: number, bx: number, by: number, x1: number, y1: number, x2: number, y2: number): number {
+  return Math.min(segLen(x1, y1, ax, ay, bx, by), segLen((x1 + x2) / 2, (y1 + y2) / 2, ax, ay, bx, by), segLen(x2, y2, ax, ay, bx, by));
+}
+/** May a boar's thorns come up from (x1, y1) to (x2, y2)? Not on him, not over a root, and never the whole yard full. */
+function thornsMay(w: World, x1: number, y1: number, x2: number, y2: number): boolean {
+  const ox = hasOx(w) ? oxNow(w) : null, { state: st, at } = w.yoke!;
+  if (!ox) return true;
+  if (countThorns(w) >= YOKE.thorns.most || segsApart(...ox.chest, ...ox.hind, x1, y1, x2, y2) < YOKE.thorns.him) return false;
+  for (let k = 0; k < MAX_ROOTS; k++) if (st[rootSlot(k) + R.is] && nearRoot(at, A.roots + k * 4, ox, x1, y1, x2, y2)) return false;
+  return true;
 }
 /** Nothing moves it or freezes it. */
 function still(w: World, i: number): void { const b = w.bodies; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; b.frozen[i] = b.stun[i] = b.down[i] = 0; }
@@ -444,8 +468,8 @@ function director(w: World, site: YokeSite, ready: (w: World) => boolean): void 
     return;
   }
   // walked away, or all fallen: the round starts over
-  st[S.away] = anyNear(w, site.mid, site.r + YOKE.leaves) ? 0 : st[S.away] + 1;
-  st[S.down] = allDown(w) ? st[S.down] + 1 : 0;
+  st[S.away] = playedNear(w, site.mid, site.r + YOKE.leaves) ? 0 : st[S.away] + 1;
+  st[S.down] = allDown(w) || !anyPlayedUp(w) ? st[S.down] + 1 : 0;
   if (st[S.down] > T(YOKE.down)) { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.downed[s]) getUp(w, s, 1); forgetFalls(w); startsOver(w, site); return; }
   if (st[S.away] === T(YOKE.away)) { startsOver(w, site); st[S.away] = T(YOKE.away); return; }
   // the yoke's own body: always where his neck is, and with no more health lost than it was open for
@@ -469,7 +493,7 @@ function fights(w: World, site: YokeSite, ox: OxNow): void {
     st[S.still] = ox.does === OX_DOES.walks || ox.does === OX_DOES.backs ? 0 : st[S.still] + 1;
     if (round === 0 && !held && st[S.open] > T(YOKE.again)) regrow(w, site, ox);
     if (round === 1 && !held && st[S.still] > T(YOKE.stands) && (!st[S.cuts] || st[S.open] > T(YOKE.again))) { regrow(w, site, ox); say(w, SAYS.walk); }
-    if (round === 1 && ox.does === OX_DOES.strains && !held) say(w, SAYS.thorns);
+    if (round === 1 && ox.does === OX_DOES.strains && !held && len(ox.chest[0] - site.mid.x, ox.chest[1] - site.mid.y) < site.r + YOKE.leash - 0.5) say(w, SAYS.thorns);
     // (nobody has got it yet: she says it again)
     if (held && st[S.t] % T(20) === 0 && !anyTaut(w)) say(w, SAYS.bell);
   } else if (!hung(w)) { if (st[S.t] % T(16) === 0) say(w, SAYS.hook); }
@@ -502,8 +526,8 @@ function cracks(w: World): void {
   to(w, YOKE_PHASE.home);
 }
 
-/** Where the roots let his chest go: no further from any than it is long (or than it already is). */
-function heldTo(w: World, x: number, y: number, nx: number, ny: number): readonly [number, number] | undefined {
+/** Where the roots let his chest go: no further from any than it is long, nor out of the yard (or than it already is). */
+function heldTo(w: World, site: YokeSite, x: number, y: number, nx: number, ny: number): readonly [number, number] | undefined {
   const { state: st, at } = w.yoke!;
   let moved = false;
   for (let pass = 0; pass < 3; pass++) for (let k = 0; k < MAX_ROOTS; k++) {
@@ -512,6 +536,8 @@ function heldTo(w: World, x: number, y: number, nx: number, ny: number): readonl
     if (d <= most) continue;
     nx = at[a] + ((nx - at[a]) / d) * most; ny = at[a + 1] + ((ny - at[a + 1]) / d) * most; moved = true;
   }
+  const m = site.mid, most = Math.max(site.r + YOKE.leash, len(x - m.x, y - m.y)), d = len(nx - m.x, ny - m.y);
+  if (d > most) { nx = m.x + ((nx - m.x) / d) * most; ny = m.y + ((ny - m.y) / d) * most; moved = true; }
   return moved ? [nx, ny] : undefined;
 }
 /** What he does instead of following his bell. */
@@ -533,11 +559,12 @@ export function withYoke(m: Mode, site: (w: World) => YokeSite, ready: (w: World
   return {
     ...m,
     yokeAt: site,
+    thornsMay: (w, x1, y1, x2, y2) => !(w.yoke && yokeOn(w)) || thornsMay(w, x1, y1, x2, y2),
     state: (w, opts) => { m.state?.(w, opts); w.yoke = newYoke(); },
     director: (w) => { m.director(w); if (w.yoke) director(w, site(w), ready); },
     late: (w) => { m.late?.(w); if (w.yoke && yokeOn(w) && hasOx(w)) tramples(w, oxNow(w)!); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.yoke ? [w.yoke] : [])],
-    ox: { bids: (w) => (w.yoke ? bids(w, site(w)) : undefined), held: (w, x, y, nx, ny) => (w.yoke && yokeOn(w) ? heldTo(w, x, y, nx, ny) : undefined), keeps: (w) => (w.yoke && yokeOn(w) ? YOKE.keeps : undefined), steady: (w) => !!w.yoke && yokeOn(w) },
+    ox: { bids: (w) => (w.yoke ? bids(w, site(w)) : undefined), held: (w, x, y, nx, ny) => (w.yoke && yokeOn(w) ? heldTo(w, site(w), x, y, nx, ny) : undefined), keeps: (w) => (w.yoke && yokeOn(w) ? YOKE.keeps : undefined), steady: (w) => !!w.yoke && yokeOn(w) },
     enemies: { ...m.enemies, restAt: (w, i) => (w.yoke ? goesTo(w, site(w), i) : undefined) ?? m.enemies?.restAt?.(w, i) },
     unhurt: (w, i) => (!!w.yoke && mine(w, i) && !yokeOpen(w)) || (m.unhurt?.(w, i) ?? false),
     struck: (w, src, t, o) => (w.yoke && mine(w, t) && !yokeOpen(w) ? 'skip' : m.struck?.(w, src, t, o)),

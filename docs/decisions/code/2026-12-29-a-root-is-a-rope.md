@@ -13,10 +13,16 @@ topic: Sim and determinism
 - **`furrow-yard.ts` wraps a mode** (`withYoke(mode, site, ready)`) and asks where through a `YokeSite`: middle, hook, door, ways in, Turid. The view asks the mode for the same site (`Mode.yokeAt`), so another room or land needs markers and no code of its own. `ox.ts` learns only four things from it (`OxRules`): where he is bid, how far he may go, how near the bell he stops, and that he is steady.
 - **All of it is in `w.yoke`**, in the snapshot. The view keeps splinters and the ends of cut roots on its own clock.
 - **Ferns and roots are placed by him, not by the yard**: a root that takes hold again goes down behind him but at least 9 u from the middle, since nearer no spot in the yard is far enough away to pull it tight.
+- **The yard is a rope too.** While the yoke is fought his chest goes no more than 2 u past the yard's edge (`YOKE.leash`), wherever the bell is, and a root that takes hold again is never longer than the first ones (`YOKE.long`). Without both, a bell carried off down the road drew him along, and the next root was as long as the way he had come: it never came taut.
+- **Thorns keep off what is to be cut.** No boar's thorns come up on him or over a root, those already there wither as one goes down across them, and there are nine stretches at most (`Mode.thornsMay`).
+- **Taut it is drawn as one straight line** from the beam's end to the ground. The bodies lie on the sim's line, which starts past his hip.
 - **It holds him backwards too.** He backs off when somebody leans on his head or is shut in between him and a wall; a root at its end stops that step.
 - **There is one yoke, on the bone of its name in his model** (`ox-model.ts` `yokeAt`). The fight moves and paints that one and draws the roots from the two ends of its beam (`view3d/furrow-yard.ts`); the sim's `rootSide` says which end, by where the root goes down. One that goes down straight behind him passes the flank that faces the view.
 
+- **Who has left counts for nothing.** A seat whose keys and aim haven't changed for 20 s (`CARRY.away`) lets a friend take what it carries, and doesn't keep a round from starting over; with nobody at the keys, everybody counts.
+
 **Rejected.**
+- Letting the bell fall from an idle hand: whoever stands still and thinks for 20 s would lose it. A friend taking it costs them nothing until somebody wants it.
 - Roots as walls or springs: a spring needs tuning against his pace, and he creeps.
 - Bodies that are there all the time and can't be hurt while slack: they catch lock-on, beams and goblins' paths, and show a health bar for something that can't be hit.
 

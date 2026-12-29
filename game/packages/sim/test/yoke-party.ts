@@ -123,7 +123,8 @@ export function inputsOf(w: World, p: Party): PlayerInput[] {
       // (a boar is only stepped out of the way of, or the bell would never move)
       if (goal && bell.by < 0 && (fd > 3 || q.round === 2 || b.arch[foe] === ARCH.boar)) return inReach(w, s) ? use : go(bell.x, bell.y);
     }
-    if (foe >= 0 && fd < (s === first ? 5 : 8)) return fights(w, s, p, foe);
+    // (one behind the ox is let be while the yoke stands open)
+    if (foe >= 0 && fd < (s === first ? 5 : 8) && !(q.open && !clear(w, ...me, b.x[foe], b.y[foe], 2.1))) return fights(w, s, p, foe);
     const fern = near(all.filter((i) => b.arch[i] === ARCH.fern)), on = q.ferns.filter((f) => f.on).length;
     if (fern >= 0 && (on >= 2 || (s % 2 === 1 && far(b.x[fern], b.y[fern], ...o.middle) < 9))) return fights(w, s, p, fern);
     if (q.open) return fights(w, s, p, q.body);

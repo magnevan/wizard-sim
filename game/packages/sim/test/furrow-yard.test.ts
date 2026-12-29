@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, FURROW, FURROW_PHASE, KIND, MAX_SEATS, NO_INPUT, OX, OX_DOES, STRUCT, T, TEAM, THING, YOKE, YOKE_PHASE, createWorld, furrowPhase, furrowSite, hashWorld, isOx, moveThing, oxNow, quantize, restore,
+  ARCH, BTN, CARRY, FURROW, FURROW_PHASE, KIND, MAX_SEATS, MAX_WALLS, NO_INPUT, OX, OX_DOES, STRUCT, T, TEAM, THING, YOKE, boarThorns, YOKE_PHASE, createWorld, furrowPhase, furrowSite, hashWorld, isOx, moveThing, oxNow, quantize, restore,
   snapshot, spawnEnemy, step, thingOf, yokeNow, yokeOpen, type PlayerInput, type World,
 } from '../src';
 import { segLen, wallAt } from '../src/walls';
@@ -114,6 +114,59 @@ describe('the fight for the yoke', () => {
     for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.fern && b.x[i] === on.x && b.y[i] === on.y) b.hp[i] = 0;
     stand(w, 2, quiet); expect(yokeOpen(w)).toBe(true);
   });
+
+  it('comes to where the last roots hold him from wherever he was led, and never goes round and round it', () => {
+    const stuck: string[] = [];
+    for (let k = 0; k < 16; k++) for (const [far, secs] of [[16, 9], [9, 7]]) {
+      const w = begun(2), s = furrowSite(w), a = (k / 16) * 2 * Math.PI, x = Math.cos(a) * far, y = Math.sin(a) * far;
+      stand(w, T(secs), (v) => { quiet(v); put(v, x, y); });
+      moveThing(w, bell(w).k, s.hook.x, s.hook.y, true);
+      let n = 0;
+      for (; n < T(45) && !yokeOpen(w); n++) { stand(w, 1, quiet); w.bodies.hp[0] = w.bodies.maxHp[0]; }
+      if (!yokeOpen(w)) stuck.push(`${x.toFixed(0)},${y.toFixed(0)} for ${secs} s`);
+    }
+    expect(stuck).toEqual([]);
+  }, 60000);
+
+  it('lets a friend take the bell from somebody who has left, and starts over without waiting for them', () => {
+    const w = begun(0, 2), s = furrowSite(w), b = w.bodies, use = quantize({ ...NO_INPUT, buttons: BTN.use });
+    const both = (secs: number, mine: (n: number) => PlayerInput): void => { for (let n = 0; n < T(secs); n++) { step(w, [mine(n), NO_INPUT, NO_INPUT, NO_INPUT]); quiet(w); b.hp[1] = b.maxHp[1]; } };
+    const here = (n: number): PlayerInput => quantize({ ...NO_INPUT, aimX: 200 + (n % 2) * 40 });
+    b.x[1] = bell(w).x; b.y[1] = bell(w).y + 0.5; b.x[0] = b.x[1] + 1.2; b.y[0] = b.y[1];
+    step(w, [NO_INPUT, use]); expect(bell(w).by).toBe(1);
+    const beside = (): void => { b.x[0] = b.x[1] + 1.2; b.y[0] = b.y[1]; };
+    // (they only stand still for a while: it is theirs)
+    both(CARRY.away - 5, here); beside(); step(w, [use]); expect(bell(w).by).toBe(1);
+    both(6, here); beside(); step(w, [use]); expect(bell(w).by).toBe(0);
+    // the one who still plays walks away: whoever has left does not keep the round going
+    w.yoke!.at[0] -= 40; b.x[1] = s.mid.x; b.y[1] = s.mid.y + 6;
+    both(YOKE.away + 1, (n) => { b.x[0] = s.mid.x - YOKE.leaves - s.r - 4; b.y[0] = s.mid.y - 3; return here(n); });
+    expect(yokeNow(w)!.phase).toBe(YOKE_PHASE.gathers); expect(yokeNow(w)!.hp).toBe(1);
+  });
+
+  it('keeps him in the yard however far off the bell is led, so that the next root can still come taut', () => {
+    const w = begun(1, 2), s = furrowSite(w);
+    stand(w, T(20), (v) => { quiet(v); put(v, -43, -1); });
+    expect(Math.hypot(oxNow(w)!.chest[0] - s.mid.x, oxNow(w)!.chest[1] - s.mid.y)).toBeLessThan(s.r + YOKE.leash + 0.1);
+    const [r] = yokeNow(w)!.roots; expect(r).toBeDefined(); expect(r.long).toBeLessThanOrEqual(YOKE.long);
+    let taut = false;
+    for (let k = 0; k < 8 && !taut; k++) stand(w, T(4), (v) => { quiet(v); put(v, Math.cos(k * 2.4) * 17, Math.sin(k * 2.4) * 15); taut ||= yokeNow(v)!.roots.some((q) => q.taut); });
+    expect(taut).toBe(true);
+  });
+
+  it('keeps thorns off a root that can be cut, and does not fill the yard with them', () => {
+    const w = yard(1, 2), p = party(), b = w.bodies, hidden: string[] = [];
+    let most = 0, tight = 0;
+    for (let n = 0; n < T(60) && yokeNow(w)!.round === 1; n++) {
+      fightOn(w, p); for (let s = 0; s < 2; s++) b.hp[s] = b.maxHp[s];
+      w.yoke!.at[0] = Math.max(w.yoke!.at[0], w.yoke!.at[1] * 0.5); if (yokeNow(w)!.body >= 0) b.hp[yokeNow(w)!.body] = w.yoke!.at[0];
+      const wl = w.walls, o = oxNow(w)!; let all = 0;
+      const taut = yokeNow(w)!.roots.filter((r) => r.taut); if (taut.length) tight++;
+      for (let k = 0; k < MAX_WALLS; k++) if (boarThorns(w, k)) { all++; for (const r of taut) if (segLen((wl.x1[k] + wl.x2[k]) / 2, (wl.y1[k] + wl.y2[k]) / 2, ...o.chest, r.x, r.y) < YOKE.thorns.root - 0.3) hidden.push(`${n}`); }
+      most = Math.max(most, all);
+    }
+    expect(tight).toBeGreaterThan(0); expect(most).toBeGreaterThan(0); expect(most).toBeLessThanOrEqual(YOKE.thorns.most); expect(hidden).toEqual([]);
+  }, 60000);
 
   it('comes back the same after a rollback, in every round', () => {
     for (const round of [0, 1, 2] as const) {

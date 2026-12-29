@@ -4,7 +4,7 @@
  * far-off sound told in words has nobody to stand over, so it is a line at the top; a place's name stands there large, with no box. Their look follows the painted HUD
  * (hud-style.ts). They take no input.
  */
-import { MAX_SEATS, captionNow, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, stopLine, wardedLine, wellDry, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, OX, captionNow, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, stopLine, wardedLine, wellDry, oxNow, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
 import { placeSpeech, type Rect, type Side } from './speech-place';
 
 /** What somebody out there says to these seats: he who calls the dead before the people round him, and those before goblins at their packing. */
@@ -42,6 +42,8 @@ export const HEAD = 2.8;
 const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3, gateSergeant: 3.3, wellKeeper: 3.8 };
 /** A wizard's hat's tip (u). */
 const HAT = 3.1;
+/** Up to the bar over the yoke on the ox (u). */
+const OX_HIGH = 7;
 /** u: how much of the battery's crystal and its stone the words keep off, once it has burst; and how high its arms stand, where a box at the view's edge would read as the crystal's own words. */
 const CRYSTAL = { high: 4.5, half: 2, arms: 7.5 };
 /** Per s: how fast the box moves over when it changes side. */
@@ -113,6 +115,12 @@ export class Captions {
     if (well) {
       const top = v.toScreen(well[0], well[1], CRYSTAL.high), foot = v.toScreen(well[0], well[1] + CRYSTAL.half, 0), side = v.toScreen(well[0] + CRYSTAL.half, well[1], 0).x - top.x;
       keep.push({ x0: top.x - side, y0: top.y, x1: top.x + side, y1: foot.y });
+    }
+    // (the ox, whose yoke she speaks of, with what health it has left over it)
+    const ox = folk && w.yoke ? oxNow(w) : null;
+    if (ox) {
+      const at = [ox.chest, ox.middle, ox.hind], tops = at.map(([x, y]) => v.toScreen(x, y, OX_HIGH)), feet = at.map(([x, y]) => v.toScreen(x, y, 0)), half = v.toScreen(ox.middle[0] + OX.r, ox.middle[1], 0).x - feet[1].x;
+      keep.push({ x0: Math.min(...feet.map((p) => p.x)) - half, y0: Math.min(...tops.map((p) => p.y)), x1: Math.max(...feet.map((p) => p.x)) + half, y1: Math.max(...feet.map((p) => p.y)) });
     }
     const past: Rect[] = [], arms = well && keep.at(-1)!;
     if (arms) past.push({ ...arms, y0: v.toScreen(well[0], well[1], CRYSTAL.arms).y });

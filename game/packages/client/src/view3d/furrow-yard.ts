@@ -25,6 +25,8 @@ import { simX, simY } from './scene-map';
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** The yoke's halves as they fall: u before his chest's middle and over the ground, and their size. */
 const NECK = { fore: 1.7, up: 3.6, size: 1.15 } as const;
+/** The halves on the ground: u west and south of there, u apart more than they were, u up to the middle of the wood, and how far askew of one another (radians). */
+const LIES = { west: 6.8, south: 2.4, apart: 0.3, up: 1.05, askew: 0.14 } as const;
 /** Where the roots leave the yoke: the ends of its beam, in its own units (aside, up). */
 const ENDS = [1.95, 0.75] as const;
 /** A root's rings and the points round each; u thick slack and taut, at its foot; u over the ground that a taut one runs where it is clear of him; u a slack one takes to hang down to the ground. */
@@ -114,6 +116,8 @@ export class FurrowYardView {
   private owed = 0;
   private open = 0; private hp = 1; private hit = 9; private last = -1;
   private readonly o = new THREE.Object3D();
+  /** Scratch for one root at a time. */
+  private readonly p1 = new THREE.Vector3(); private readonly p2 = new THREE.Vector3(); private readonly p3 = new THREE.Vector3(); private readonly p4 = new THREE.Vector3();
 
   constructor(private readonly parent: THREE.Object3D, private readonly ox: OxModel, private readonly glow: Glow) {
     this.group.name = 'furrow-yard';
@@ -131,7 +135,7 @@ export class FurrowYardView {
       c.position.set((k - 2) * 0.72, 1.42, 0); c.castShadow = true; c.raycast = () => {}; this.coils.add(c);
     }
     const dot = document.createElement('canvas'); dot.width = dot.height = 64;
-    const g = dot.getContext('2d')!, fade = g.createRadialGradient(32, 32, 0, 32, 32, 32); fade.addColorStop(0, '#ffffff'); fade.addColorStop(0.4, '#ffffff55'); fade.addColorStop(1, '#ffffff00'); g.fillStyle = fade; g.fillRect(0, 0, 64, 64);
+    const g = dot.getContext('2d')!, fade = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (let q = 0; q <= 12; q++) fade.addColorStop(q / 12, `rgba(255,255,255,${((1 - (q / 12) ** 2) ** 4).toFixed(4)})`); /* (it dies away so slowly that no rim shows against the dark of the barn) */ g.fillStyle = fade; g.fillRect(0, 0, 64, 64);
     this.shine = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(dot), color: SHINE, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false }));
     this.shine.position.y = 1.6; this.shine.raycast = () => {};
     this.neck.add(this.coils, this.shine); tag(this.neck, 'props');
@@ -198,17 +202,18 @@ export class FurrowYardView {
       const k1 = smooth(rope.taut), spare = Math.max(0, r.long - Math.hypot(r.x - chest[0], r.y - chest[1])), bend = bars ? 0.35 : Math.min(2.6, 0.5 + Math.sqrt(spare)) * (1 - k1);
       // from the beam's end past his flank (a bend there only when it goes back along him), then to where it is fast
       const from = rope.side < 0 ? mid.clone().lerp(ends[0], -rope.side) : mid.clone().lerp(ends[1], rope.side), foot = rope.round.clone().add(c0), run = to.clone().sub(foot), long1 = Math.max(0.1, Math.hypot(foot.x - from.x, foot.z - from.z)), long2 = Math.max(0.1, Math.hypot(run.x, run.z)), long = long1 + long2;
-      const side = new THREE.Vector3(-run.z, 0, run.x).normalize(), tremble = k1 * 0.07, hangs = Math.min(0.5, HANGS / long);
-      const along = (c: number, out: THREE.Vector3): THREE.Vector3 => { const d = clamp(c) * long; return d < long1 ? out.lerpVectors(from, foot, d / long1) : out.lerpVectors(foot, to, (d - long1) / long2); };
-      const p1 = new THREE.Vector3();
+      const side = this.p4.set(-run.z, 0, run.x).normalize(), tremble = k1 * 0.07, hangs = Math.min(0.5, HANGS / long);
+      // (slack it goes round him; taut it is one straight line from the beam's end)
+      const p1 = this.p1, p2 = this.p2;
+      const along = (c: number, out: THREE.Vector3): THREE.Vector3 => { const d = clamp(c) * long; if (d < long1) out.lerpVectors(from, foot, d / long1); else out.lerpVectors(foot, to, (d - long1) / long2); return k1 > 0 ? out.lerp(p2.lerpVectors(from, to, clamp(c)), k1) : out; };
       const at = (u0: number, out: THREE.Vector3): THREE.Vector3 => {
         const c = u0 * grown, soft = Math.min(0.05, c, 1 - c);
         along(c - soft, out); along(c + soft, p1); out.lerp(p1, 0.5);
         const wave = Math.sin(clamp((c - hangs) / (1 - hangs)) * Math.PI * 3 + seed) * bend * Math.sin(clamp((c - hangs) / (1 - hangs)) * Math.PI);
         out.addScaledVector(side, wave + Math.sin(t * 71 + c * 9 + seed) * tremble * Math.min(1, c * 6));
         const lies = ground(simX(out.x), simY(out.z)).y, down = smooth((c - 0.9) / 0.1), drops = smooth(c / hangs);
-        // (a slack one hangs down to the ground and follows it; a taut one runs straight from the beam to where it is fast, clear of the ground)
-        const slack = from.y + (lies + (bars ? 0.3 : 0.14) - from.y) * drops, d = c * long, tight = d < long1 ? from.y + (foot.y + LIFTED - from.y) * (d / long1) : foot.y + LIFTED + (to.y + 0.35 - foot.y - LIFTED) * ((d - long1) / long2);
+        // (a slack one hangs down to the ground and follows it; a taut one runs straight from the beam to where it is fast)
+        const slack = from.y + (lies + (bars ? 0.3 : 0.14) - from.y) * drops, tight = from.y + (to.y + 0.35 - from.y) * c;
         out.y = slack + (tight - slack) * k1 - 0.3 * down + Math.sin(t * 83 + c * 13) * tremble * Math.min(1, c * 6);
         return out;
       };
@@ -216,6 +221,7 @@ export class FurrowYardView {
       const thick = (u: number): number => ((SLACK + (TAUT - SLACK) * k1) * (bars ? 1.1 : 1)) * (0.8 + 0.5 * u);
       rope.lay(at, thick, () => k1, seed, rope.hit < 0.12 ? 0.8 : 0);
       rope.was = { from: foot.clone().setY(foot.y + (k1 > 0.3 ? LIFTED : 0.2)), to: to.clone().setY(to.y + 0.1) };
+      at(0.4, rope.was.from);
       if (k1 > 0.05) for (let q = 0; q < SPLINTERS; q++) {
         const u = climb + (1 - climb) * (0.02 + 0.88 * ((q + hash(seed + q)) / SPLINTERS)), a = (hash(seed + q * 3.1) - 0.5) * 2.6;
         at(u, o.position); o.rotation.set(0, Math.atan2(-run.z, run.x), 0, 'YXZ'); o.rotateX(a); o.rotateZ((hash(q + seed) - 0.5) * 1.3); o.scale.setScalar(k1 * (0.7 + 0.7 * hash(seed + q * 5.3)));
@@ -225,7 +231,7 @@ export class FurrowYardView {
         const a = (q / 6) * TAU + seed, d = q > 5 ? 0.15 : 0.55 + 0.35 * hash(seed + q) + 0.25 * k1, jump = k1 * 0.12 * Math.abs(Math.sin(t * 34 + q * 2.1));
         o.position.set(to.x + Math.cos(a) * d, to.y + 0.05 + jump, to.z + Math.sin(a) * d); o.rotation.set(q, a, seed); o.scale.setScalar((0.6 + 0.5 * hash(q + seed)) * (1 + 0.35 * k1)); o.updateMatrix(); this.mounds.setMatrixAt(mou++, o.matrix);
       }
-      if (spray && k1 > 0.5) { this.throwBit(to, 6, 2.5, false, 1.3); const p = new THREE.Vector3(); at(climb + (1 - climb) * hash(t * 7 + k) * 0.9, p); this.throwBit(p, 3, 2, true); }
+      if (spray && k1 > 0.5) { this.throwBit(to, 6, 2.5, false, 1.3); at(climb + (1 - climb) * hash(t * 7 + k) * 0.9, this.p3); this.throwBit(this.p3, 3, 2, true); }
     });
     this.splinters.count = spl; this.mounds.count = mou; this.splinters.instanceMatrix.needsUpdate = this.mounds.instanceMatrix.needsUpdate = true;
   }
@@ -259,15 +265,15 @@ export class FurrowYardView {
       const flash = this.hit < 0.1 ? 1.2 : 0;
       for (const m of this.ox.yokeMats) { m.color.setScalar(0.42 + 0.68 * k); m.emissive.set(flash ? '#ffffff' : '#3fae4a'); m.emissiveIntensity = flash || k * (0.07 + 0.08 * beat); }
       this.shine.material.opacity = k * (0.26 + 0.14 * beat); this.shine.scale.setScalar(6 + beat * 0.8);
-      this.glow(this.neck.localToWorld(this.over.set(0, 3, 0)), SHINE, k * 7, 14, 1.6);
+      this.glow(this.neck.localToWorld(this.over.set(0, 3, 0)), SHINE, k * 7, 8.5, 1.6);
       return;
     }
-    // the two halves fall to either side of where he stood, and he walks out from between them
-    const s = y.phase === YOKE_PHASE.home ? (y.t + alpha) / 60 : 9, fall = Math.min(1, s / 0.55) ** 2;
+    // the two halves slide off his neck to the west and lie flat, broken end to broken end, so that both are one yoke still
+    const s = y.phase === YOKE_PHASE.home ? (y.t + alpha) / 60 : 9, fall = Math.min(1, s / 0.7) ** 2;
     this.halves.position.set(0, 0, 0);
     this.halves.children.forEach((h, q) => {
-      const side = q ? 1 : -1, g = ground(site.held.x + side * (1.2 + 3.1 * fall), site.held.y - NECK.fore);
-      h.position.copy(g); h.position.y += (1 - fall) * NECK.up + 0.1 * fall; h.rotation.set(0.12 * fall, side * 0.5 * fall, -side * 0.35 * fall); h.scale.setScalar(NECK.size);
+      const side = q ? 1 : -1, g = ground(site.held.x + side * (1.2 + LIES.apart * fall) - LIES.west * fall, site.held.y - NECK.fore + (LIES.south + side * 0.15) * fall);
+      h.position.copy(g); h.position.y += (1 - fall) * NECK.up + LIES.up * fall; h.rotation.set(-1.45 * fall, side * LIES.askew * fall, 0, 'YXZ'); h.scale.setScalar(NECK.size);
     });
   }
 
@@ -328,15 +334,19 @@ export class FurrowYardView {
   }
 }
 
-/** The view while the yoke is fought: pulled out so the whole yard is in it, and leant to its middle. */
+/** The view while the yoke is fought: pulled out so the whole yard is in it, and leant to between its middle and the ox. */
 export class YardLook {
   private k = 0;
+  /** How far he draws it off the yard's middle, eased. */
+  private readonly ox = { x: 0, y: 0 };
   frame(w: World, cx: number, cy: number, dt: number): { x: number; y: number; pull: number } {
     const on = !!w.yoke && yokeNow(w)!.phase !== YOKE_PHASE.waits, mid = on ? yokeSite(w)!.mid : null, near = mid && Math.hypot(cx - mid.x, cy - mid.y) < 30 ? 1 : 0;
     this.k += (near - this.k) * (1 - Math.exp(-clamp(dt, 0, 0.1) * 1.4));
     if (!mid || this.k < 1e-3) { if (!mid) this.k = 0; return { x: 0, y: 0, pull: 1 }; }
-    return { x: (mid.x - cx) * LEANS * this.k, y: (mid.y - cy) * LEANS * this.k, pull: 1 + (PULLS - 1) * this.k };
+    const ox = oxNow(w), e = 1 - Math.exp(-clamp(dt, 0, 0.1) * 1.4), tx = ox ? (clamp(ox.chest[0], mid.x - 20, mid.x + 20) - mid.x) * HIS : 0, ty = ox ? (clamp(ox.chest[1], mid.y - 20, mid.y + 20) - mid.y) * HIS : 0;
+    this.ox.x += (tx - this.ox.x) * e; this.ox.y += (ty - this.ox.y) * e;
+    return { x: (mid.x + this.ox.x - cx) * LEANS * this.k, y: (mid.y + this.ox.y - cy) * LEANS * this.k, pull: 1 + (PULLS - 1) * this.k };
   }
 }
-/** The share of the way to the yard's middle that the view leans, and how far out it pulls. */
-const LEANS = 0.55, PULLS = 1.36;
+/** The share of the way there that the view leans, how far out it pulls, and how much of the ox's way from the yard's middle it goes with him. */
+const LEANS = 0.6, PULLS = 1.36, HIS = 0.5;

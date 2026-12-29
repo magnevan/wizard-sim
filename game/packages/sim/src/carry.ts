@@ -19,6 +19,8 @@ export const CARRY = {
   reach: 1.9, ahead: 0.9,
   /** s after somebody fell with it before anybody can take it: long enough to see it fall. */
   loose: 0.4,
+  /** s without a key, a stick or a move of the aim before a wizard counts as nobody's: a friend may take what they hold, and no fight waits for them. */
+  away: 20,
 } as const;
 /** What a thing is, for its story and for whoever draws it. A new one goes at the end. */
 export const THING = { none: 0, bell: 1 } as const;
@@ -26,10 +28,22 @@ export const THING = { none: 0, bell: 1 } as const;
 export const MAX_THINGS = 4;
 /** Slots per thing: what it is; who has it, plus one; ticks before it can be taken; and whether it is fixed where it is (hung on its hook). */
 const C = { kind: 0, by: 1, loose: 2, fixed: 3, size: 4 } as const;
-/** Things to carry: the slots above for each, and an x and a y each. */
-export interface Carry { state: Int32Array; at: Float64Array }
+/** Things to carry: the slots above for each, and an x and a y each; and per seat the ticks since anything was pressed there, with the aim as last seen (x, y). */
+export interface Carry { state: Int32Array; at: Float64Array; idle: Int32Array }
 
-export const newCarry = (): Carry => ({ state: new Int32Array(MAX_THINGS * C.size), at: new Float64Array(MAX_THINGS * 2) });
+export const newCarry = (): Carry => ({ state: new Int32Array(MAX_THINGS * C.size), at: new Float64Array(MAX_THINGS * 2), idle: new Int32Array(MAX_SEATS * 3) });
+
+/** Is somebody at the keys in seat i? The wizard of a player who has left stays in the world and does nothing. */
+export const atKeys = (w: World, i: number): boolean => !!w.seats.active[i] && !(w.carry && w.carry.idle[i * 3] >= T(CARRY.away));
+function countIdle(w: World, inputs: readonly PlayerInput[]): void {
+  const idle = w.carry!.idle;
+  for (let i = 0; i < MAX_SEATS; i++) {
+    // (a seat that is gone plays NO_INPUT, whose aim is one more move of it at most)
+    const p = inputs[i], n = i * 3, moves = !!p && !!(p.moveX || p.moveY || p.buttons || p.press0 || p.aimX !== idle[n + 1] || p.aimY !== idle[n + 2]);
+    idle[n] = !w.seats.active[i] || moves ? 0 : Math.min(idle[n] + 1, T(CARRY.away));
+    if (p) { idle[n + 1] = p.aimX; idle[n + 2] = p.aimY; }
+  }
+}
 
 export interface Thing { k: number; kind: number; x: number; y: number; /** The seat that has it, or whichever other body, or -1. */ by: number; fixed: boolean }
 /** Thing `k`, or null where there is none. */
@@ -48,13 +62,14 @@ export function carriedBy(w: World, i: number): Thing | null {
   for (let k = 0; k < MAX_THINGS; k++) { const t = thingAt(w, k); if (t && t.by === i) return t; }
   return null;
 }
-/** What seat i could pick up from where they stand, the nearest first, or null. */
+/** What seat i could pick up from where they stand, the nearest first, or null: from the ground, or from a wizard nobody plays any more. */
 export function inReach(w: World, i: number): Thing | null {
   const b = w.bodies;
   let best: Thing | null = null, bd: number = CARRY.reach;
   for (let k = 0; k < MAX_THINGS; k++) {
     const t = thingAt(w, k);
-    if (!t || t.by >= 0 || t.fixed || w.carry!.state[k * C.size + C.loose]) continue;
+    const held = !!t && t.by >= 0 && (t.by >= MAX_SEATS || t.by === i || atKeys(w, t.by));
+    if (!t || held || t.fixed || w.carry!.state[k * C.size + C.loose]) continue;
     const d = len(t.x - b.x[i], t.y - b.y[i]);
     if (d < bd) { bd = d; best = t; }
   }
@@ -117,7 +132,7 @@ export function withCarry(m: Mode, uses?: (w: World, inputs: readonly PlayerInpu
   return {
     ...m,
     state: (w, opts) => { if (when(w)) w.carry = newCarry(); m.state?.(w, opts); },
-    press: (w, inputs) => { m.press?.(w, inputs); if (w.carry) pressCarry(w, inputs, uses?.(w, inputs) ?? 0); },
+    press: (w, inputs) => { m.press?.(w, inputs); if (w.carry) countIdle(w, inputs); if (w.carry) pressCarry(w, inputs, uses?.(w, inputs) ?? 0); },
     late: (w) => { m.late?.(w); if (w.carry) lateCarry(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.carry ? [w.carry] : [])],
   };

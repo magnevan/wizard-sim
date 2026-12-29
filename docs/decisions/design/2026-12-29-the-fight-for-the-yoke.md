@@ -16,11 +16,13 @@ The last fight of the story of the long furrow, in the yard of its test room (`#
 - **Taut is told by shape before colour.** Slack: thin, dark, in bends, flat in the earth. Taut: dead straight, thick, lifted and trembling, bark burst over pale wood, splinters on end, the earth jumping where it is fast. The yoke shut is wound round with dark roots; open, it stands off his neck and shines. The roots leave the ends of its beam and go along his flanks, never past his mouth.
 - **Goblins run for the bell** when it lies on the ground, and carry it to the yard's edge. He goes after it.
 - **A cut root makes him lurch** over whoever stands ahead of him.
+- **He doesn't leave the yard while it is fought.** At its edge he strains toward the bell, so carrying it off gains nothing. Boars' thorns never bury the root or him.
+- **A friend takes the bell from somebody who has left the keys** for 20 s.
 - **Everybody away, or everybody down, starts the round over**, with the yoke as it was when the round began.
 - **He lies down in his own doorway and sleeps**, head in the dark of the barn, the rest of him out in the yard. The barn is Turid's, built with the building system and big enough for him (`ox-barn`). The boars and goblins still there leave.
 - **He stays solid** as long as a wizard's hat or waist shows past him, and the yoke on him is solid always.
 - **Turid says what to do** from the barn, one short line at a time, when it first matters and again if it goes on.
-- **The view leans to the yard's middle and pulls out a little**, so the whole yard is in it.
+- **The view leans to the yard's middle and pulls out a little**, so the whole yard is in it, and goes some of the way with him, so that his head and the taut root aren't at the picture's edge.
 
 **Why.** Four in a party have one job each and swap them as the bell changes hands; alone you put it down across the yard and strike while he walks. The answer to every round is where he pulls, which you can see.
 

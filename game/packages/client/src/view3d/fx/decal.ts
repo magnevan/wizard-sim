@@ -100,5 +100,8 @@ export class GroundDecal {
     this.mesh.geometry = g;
   }
 
+  /** The floor under it is another: the next cover() lays the sheet anew, the same rectangle too. */
+  forget(): void { this.rect = null; }
+
   dispose(): void { this.mesh.geometry.dispose(); this.material.dispose(); }
 }

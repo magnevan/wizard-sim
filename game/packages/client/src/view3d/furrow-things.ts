@@ -8,7 +8,6 @@
 import * as THREE from 'three';
 import { loadBurnt, markerOf, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
-import { grow } from '../world/foliage';
 import { kitMat, kitModel } from '../world/kit-render';
 import { smokeMesh, tintSmoke } from '../world/kit-smoke';
 import { BROWN } from './furrow-ferns';
@@ -27,7 +26,6 @@ const FLAMES = [[0, 0.2, 1.9, 2.6, 1.1], [-1, 0.3, 1.2, 2, 0.9], [1, 0.4, 1.3, 2
 const RING = 3.6, LIFE = 0x6dff7a, THICKET = 150, FROM = 2.6, TO = 9.5;
 /** How many falls of light run over the ring's rim, and how many sparks rise from it. */
 const FALLS = 9, SPARKS = 26;
-const M = 1 / 0.6;
 
 /** Light that falls: ribbons out over the rim and down to the ground, bright at the top. `uv.y` runs along each, for its shader to send waves down. */
 function fallsGeo(): THREE.BufferGeometry {
@@ -53,6 +51,44 @@ void main() {
   gl_FragColor = vec4(mix(uC, vec3(0.9, 1.0, 0.8), 0.45 * (1.0 - v) * (1.0 - x)) * a * uK, 1.0);
 }`;
 
+/** The barley: how many stalks, and how high they stand (u: a wizard's hat is lost among them). */
+const STALKS = 170, HIGH = [2.3, 3.7] as const;
+/** One stalk, 1 high: a stem that bends over under its ear, two long leaves, and the ear with its beard. Every face is seen from both sides. */
+function stalkGeo(): THREE.BufferGeometry {
+  const pos: number[] = [], col: number[] = [], stem = (t: number): [number, number] => [0.2 * t ** 3, t - 0.1 * t ** 6];
+  const face = (c: THREE.Color, ...p: number[][]): void => { for (const [x, y, z] of p) { pos.push(x, y, z); col.push(c.r, c.g, c.b); } };
+  const green = new THREE.Color('#7f9a3c'), ripe = new THREE.Color('#c9ab4a'), beard = new THREE.Color('#e6cf7c'), foot = new THREE.Color('#5d7430');
+  // (crossed, so that it has a width from every side)
+  for (const [ax, az] of [[1, 0], [0, 1]]) for (let k = 0; k < 6; k++) {
+    const [x0, y0] = stem(k / 6 * 0.86), [x1, y1] = stem((k + 1) / 6 * 0.86), w = 0.012, c = foot.clone().lerp(ripe, (k + 0.5) / 6);
+    face(c, [x0 - w * ax, y0, -w * az], [x0 + w * ax, y0, w * az], [x1 + w * ax, y1, w * az], [x0 - w * ax, y0, -w * az], [x1 + w * ax, y1, w * az], [x1 - w * ax, y1, -w * az]);
+  }
+  for (const [at, a] of [[0.22, 0.6], [0.42, 3.5]]) {
+    const [x, y] = stem(at), dx = Math.cos(a), dz = Math.sin(a);
+    face(green, [x - dz * 0.02, y, dx * 0.02], [x + dz * 0.02, y, -dx * 0.02], [x + dx * 0.13, y + 0.16, dz * 0.13], [x + dx * 0.13 - dz * 0.02, y + 0.16, dz * 0.13 + dx * 0.02], [x + dx * 0.13 + dz * 0.02, y + 0.16, dz * 0.13 - dx * 0.02], [x + dx * 0.3, y + 0.06, dz * 0.3]);
+  }
+  // the ear hangs on from the stem's end, thickest a third along
+  const [ex, ey] = stem(0.86), along = (t: number): [number, number] => [ex + 0.2 * t, ey + 0.1 * t - 0.2 * t * t], thick = [0.012, 0.036, 0.032, 0.004];
+  for (let k = 0; k < 3; k++) for (let q = 0; q < 5; q++) {
+    const ring = (n: number, u: number): number[] => { const [x, y] = along(n / 3), a = (u / 5) * Math.PI * 2; return [x + Math.sin(a) * thick[n] * 0.5, y + Math.cos(a) * thick[n], Math.sin(a) * thick[n]]; };
+    face(ripe, ring(k, q), ring(k + 1, q), ring(k + 1, q + 1), ring(k, q), ring(k + 1, q + 1), ring(k, q + 1));
+  }
+  for (let k = 0; k < 7; k++) { const [x, y] = along(0.25 + k * 0.1), z = (k % 2 ? 1 : -1) * (0.02 + 0.006 * k); face(beard, [x, y - 0.006, z * 0.5], [x, y + 0.006, z * 0.5], [x + 0.17, y - 0.02, z * 2.4]); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  return g;
+}
+/** It stands thick behind the burst ground and to its sides, and open towards the camera. */
+function barley(): THREE.InstancedMesh {
+  const all = new THREE.InstancedMesh(stalkGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), STALKS), m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+  for (let k = 0; k < STALKS; k++) {
+    const a = -Math.PI / 2 + (hash(k + 40) * 2 - 1) * 2.15, back = Math.cos((a + Math.PI / 2) / 1.45), r = 1.7 + hash(k + 41) ** 1.3 * (0.7 + 1.4 * back), high = (HIGH[0] + (HIGH[1] - HIGH[0]) * hash(k + 42)) * (0.62 + 0.38 * back);
+    q.setFromEuler(new THREE.Euler((hash(k + 43) - 0.5) * 0.22, hash(k + 44) * Math.PI * 2, (hash(k + 45) - 0.5) * 0.22));
+    all.setMatrixAt(k, m.compose(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r), q, new THREE.Vector3(high, high, high)));
+    all.setColorAt(k, c.setScalar(0.78 + 0.34 * hash(k + 46)));
+  }
+  return all;
+}
 /** Burst ground: tongues of dark earth out from a middle, each wide at its root and split to a point. */
 function burstGeo(): THREE.BufferGeometry {
   const pos: number[] = [], col: number[] = [], n = 11;
@@ -171,14 +207,14 @@ export class FurrowThings {
     this.ferns.instanceMatrix.needsUpdate = true; this.ferns.instanceColor!.needsUpdate = true;
   }
 
-  /** The burst ground, its clods, and the barley: twice as high as a field's. */
+  /** The burst ground, its clods, and the barley. */
   private burst(): void {
     if (this.stone.children.length) return;
     const split = new THREE.Mesh(burstGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); split.receiveShadow = true;
     const clod = new THREE.DodecahedronGeometry(1), earth = new THREE.MeshStandardMaterial({ color: 0x4a3826, roughness: 1, flatShading: true });
     this.stone.add(split);
     for (let k = 0; k < 14; k++) { const a = k * 2.4 + hash(k + 20), r = 0.95 + hash(k + 21) * 0.8, s = 0.13 + hash(k + 22) * 0.24, q = new THREE.Mesh(clod, earth); q.position.set(Math.cos(a) * r, s * 0.4, Math.sin(a) * r); q.rotation.set(k, k * 2, 0); q.scale.set(s, s * 0.75, s * 1.2); this.stone.add(q); }
-    for (const [k, [x, z, w, d, high]] of ([[-0.3, -2.1, 2.2, 1, 3.4], [-2.2, -0.7, 1, 1.2, 2.9], [2.2, -0.9, 1, 1.2, 3], [1.9, 1.5, 0.8, 0.6, 1.9]] as const).entries()) { const b = grow({ kind: 'field', crop: 'wheat', w, d, row: 0.42 }, 91 + k); b.position.set(x, 0, z); b.scale.set(M, M * high, M); this.stone.add(b); }
+    this.stone.add(barley());
     this.stone.traverse((o) => { o.raycast = () => {}; if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
 

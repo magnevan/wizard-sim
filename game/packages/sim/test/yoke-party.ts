@@ -1,6 +1,6 @@
 /** A scripted party that fights the yoke the intended way (furrow-yard.ts): the bell down across the yard, and strike while he pulls. For its tests and for measuring it. */
 import {
-  AI, ARCH, BTN, EL, KIND, MAX_SEATS, N_EL, NO_INPUT, OX, OX_DOES, THING, YOKE_PHASE, carriedBy, inReach, newBotMemory, oxNow, quantize, rootFrom, standsBy, step, thingOf, yokeNow, yokeSite, type BotMemory, type PlayerInput, type World,
+  AI, ARCH, BTN, EL, KIND, MAX_SEATS, N_EL, NO_INPUT, OX_DOES, THING, YOKE_PHASE, carriedBy, inReach, newBotMemory, oxNow, quantize, rootFrom, standsBy, step, thingOf, yokeNow, yokeSite, type BotMemory, type PlayerInput, type World,
 } from '../src';
 import { wayTo } from '../src/nav';
 import { segLen } from '../src/walls';
@@ -42,7 +42,7 @@ export function clear(w: World, ax: number, ay: number, bx: number, by: number, 
   for (let q = 1; q <= n; q++) { const x = ax + ((bx - ax) * q) / n, y = ay + ((by - ay) * q) / n; if (Math.min(segLen(x, y, ...o.chest, ...o.middle), segLen(x, y, ...o.middle, ...o.hind)) < room) return false; }
   return true;
 }
-/** The walk towards (x, y), round the ox where he is in the way: past his head or his tail, and by the side begun with. */
+/** The walk towards (x, y), round the ox where he is in the way, and by the side begun with. */
 export function walk(w: World, s: number, p: Party, x: number, y: number): { moveX: number; moveY: number } {
   const b = w.bodies, me = [b.x[s], b.y[s]] as const, o = oxNow(w)!;
   let to: readonly [number, number] = [x, y];
@@ -50,15 +50,12 @@ export function walk(w: World, s: number, p: Party, x: number, y: number): { mov
   const q = p.stuck[s];
   if (q.n < 0) q.n++; else if (far(...me, q.x, q.y) > 0.6) { q.x = me[0]; q.y = me[1]; q.n = 0; } else if (++q.n > 60) { q.n = -90; p.side[s] = p.side[s] > 0 ? -1 : 1; }
   if (q.n < 0 || !clear(w, ...me, x, y, p.side[s] ? 3.2 : 2.7)) {
-    const ux = Math.cos(o.face * 2 * Math.PI), uy = Math.sin(o.face * 2 * Math.PI), vx = (o.chest[0] - o.hind[0]) / OX.long, vy = (o.chest[1] - o.hind[1]) / OX.long;
-    // six posts round him, and the shorter way along them
-    const posts: [number, number][] = [[o.chest[0] + ux * 4, o.chest[1] + uy * 4], [o.chest[0] - uy * 4, o.chest[1] + ux * 4], [o.hind[0] - vy * 4, o.hind[1] + vx * 4], [o.hind[0] - vx * 4, o.hind[1] - vy * 4], [o.hind[0] + vy * 4, o.hind[1] - vx * 4], [o.chest[0] + uy * 4, o.chest[1] - ux * 4]];
-    const near = (q: readonly [number, number]): number => posts.reduce((a, c, i) => (far(...c, ...q) < far(...posts[a], ...q) ? i : a), 0), from = near(me), end = near([x, y]);
-    const on = (end - from + 6) % 6, back = 6 - on;
-    // (what lies close by him is gone for straight from the post it is nearest to, or from nearer than that)
-    if (q.n < 0) to = posts[(from + p.side[s] + 6) % 6];
-    else if (!on) to = far(...me, ...posts[from]) < 1.2 || far(...me, x, y) < far(...posts[from], x, y) ? [x, y] : posts[from];
-    else { if (!p.side[s] || on < back - 1 || back < on - 1) p.side[s] = on <= back ? 1 : -1; to = posts[(from + p.side[s] + 6) % 6]; }
+    // along a ring round the middle of him, wide enough however he lies, also folded where he turned on the spot
+    const cx = (o.chest[0] + o.hind[0]) / 2, cy = (o.chest[1] + o.hind[1]) / 2, wide = 3.6 + Math.max(far(cx, cy, ...o.chest), far(cx, cy, ...o.middle));
+    const mine = Math.atan2(me[1] - cy, me[0] - cx), d = Math.atan2(y - cy, x - cx) - mine, turn = Math.atan2(Math.sin(d), Math.cos(d));
+    // (the shorter way, kept to till the way is clear)
+    if (!p.side[s]) p.side[s] = turn >= 0 ? 1 : -1;
+    if (q.n < 0 || Math.abs(turn) > 0.45) { const a = mine + p.side[s] * 0.6; to = [cx + Math.cos(a) * wide, cy + Math.sin(a) * wide]; }
   } else p.side[s] = 0;
   const [px, py] = wayTo(w, s, ...to), dx = px - me[0], dy = py - me[1], n = Math.hypot(dx, dy) || 1;
   return { moveX: (dx / n) * 127, moveY: (dy / n) * 127 };

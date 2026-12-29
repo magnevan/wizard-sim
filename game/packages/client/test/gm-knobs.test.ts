@@ -23,9 +23,25 @@ function link(w: World, mine = true, online = false) {
     tuning: { now: () => next ?? overrides(), mine: () => mine, set: (m) => { if (online) next = m; else replaceTuning(m); } },
   }, (e, d) => sent.push([e, d as Record<string, unknown>]));
   const go = (ticks: number): void => { for (let t = 0; t < ticks; t++) { step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); l.step(); } };
-  const ask = (what: 'look' | 'move' | 'knobs', words = ''): void => l.ask({ n: ++n, id: `m${n}`, what, words: words.split(' ').filter(Boolean), why: 'because' });
+  const ask = (what: 'look' | 'move' | 'knobs', words = '', late = 4000): void => l.ask({ n: ++n, id: `m${n}`, what, words: words.split(' ').filter(Boolean), why: 'because', until: Date.now() + late });
   return { go, ask, told, land: () => { replaceTuning(next!); next = null; }, answers: () => sent.filter(([e]) => e === 'gm:answer').map(([, d]) => d), news: () => sent.filter(([e]) => e === 'gm:news').flatMap(([, d]) => (d.news as { text: string }[]).map((x) => x.text)) };
 }
+
+describe('a game master\'s move and the page', () => {
+  it('is not made once whoever asked has been told that nobody answered, and says so', () => {
+    const w = trip(), l = link(w); l.go(2);
+    l.ask('move', 'scale camp 2', -1);
+    expect(l.answers().at(-1)).toMatchObject({ ok: false }); expect(l.answers().at(-1)!.text).toMatch(/too late/);
+    l.ask('look', '', -1); expect(l.answers().at(-1)).toMatchObject({ ok: true });
+  });
+
+  it('is answered for when they come to another land before it was made', () => {
+    const w = trip(), l = link(w); l.go(5);
+    l.ask('move', 'scale camp 2'); expect(l.answers()).toHaveLength(0);
+    replaceWorld(w, trip()); l.go(1);
+    expect(l.answers()).toHaveLength(1); expect(l.answers()[0]).toMatchObject({ ok: false }); expect(l.answers()[0].text).toMatch(/another land/);
+  });
+});
 
 describe('the game master and the game\'s numbers', () => {
   it('lists what is changed, and finds a number by what it is about', () => {

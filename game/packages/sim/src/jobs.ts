@@ -12,7 +12,7 @@
  *   boltcart: pushes a great crossbow that turns slowly and shoots where it points.
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
-import { DIRECTOR, JOBS, T } from './config';
+import { JOBS, SCREEN, T } from './config';
 import { burstEvent, clearLine, disc } from './effects';
 import { EL, N_EL } from './elements';
 import { angleDiff, len } from './geom';
@@ -59,12 +59,12 @@ export function callHelp(w: World, i: number): void {
     if (!b.downed[s] && d < bd) { bd = d; seat = s; }
   }
   if (seat < 0) return;
-  const from: [number, number] | null = c.beside ? [b.x[i], b.y[i]] : wayIn(w, i, seat);
+  const from: [number, number] | null = c.beside ? [b.x[i], b.y[i]] : wayIn(w, b.x[i], b.y[i], JOBS.comesFrom);
   if (!from) return;
   b.slamX[i]++;
   const [x, y] = from, fetch = w.mode.enemies?.fetch;
   for (let n = 0; n < c.n + (c.beside ? 0 : wizards - 1); n++) {
-    const a = c.beside ? b.face[i] + n * 0.2 : (n * 0.382) % 1, r = c.beside ? b.r[i] + 0.5 : 0.9 * Math.sqrt(n), px = x + cosTurns(a) * r, py = y + sinTurns(a) * r, ok = canStand(w, px, py, seat) && (!c.beside || clearLine(w, b.x[i], b.y[i], px, py, b.team[i]));
+    const a = c.beside ? b.face[i] + n * 0.2 : (n * 0.382) % 1, r = c.beside ? b.r[i] + 0.5 : 0.9 * Math.sqrt(n), px = x + cosTurns(a) * r, py = y + sinTurns(a) * r, ok = canStand(w, px, py, seat) && (c.beside || !onScreen(w, px, py)) && (!c.beside || clearLine(w, b.x[i], b.y[i], px, py, b.team[i]));
     const at: [number, number] = ok ? [px, py] : from, j = fetch ? fetch(w, i, c.arch, ...at) : spawnEnemy(w, c.arch, ...at);
     if (c.beside && j >= 0) { b.slamX[j] = w.clock[0]; b.slamY[j] = i + MAX_BODIES * b.slamX[i]; }
   }
@@ -76,17 +76,26 @@ export function hiveOf(w: World, j: number): { keeper: number; nth: number; age:
   return code < MAX_BODIES ? null : { keeper: code % MAX_BODIES, nth: Math.floor(code / MAX_BODIES), age: w.clock[0] - b.slamX[j] };
 }
 
-/** Where help comes in: past the edge of what wizard `seat` sees, on the horn blower's side or as near it as there is ground, never close to him, and not in another's sight; in a room too small for that, nearer. Null: there is no such ground. */
-function wayIn(w: World, i: number, seat: number): [number, number] | null {
-  const b = w.bodies, { viewHalfW: W, viewHalfH: H } = DIRECTOR, face = atan2Turns(b.y[i] - b.y[seat], b.x[i] - b.x[seat]);
-  for (const past of JOBS.comesPast) {
+/** Is (x, y) on the screen of anybody playing, or within `past` u of its edge? The fallen look on too. */
+export function onScreen(w: World, x: number, y: number, past = 0): boolean {
+  const b = w.bodies;
+  for (let s = 0; s < MAX_SEATS; s++) if (b.kind[s] === KIND.wizard && w.seats.active[s] && Math.abs(b.x[s] - x) < SCREEN.halfW + past && Math.abs(b.y[s] - y) < SCREEN.halfH + past) return true;
+  return false;
+}
+/**
+ * Where somebody comes in who comes from the side of (x, y): past the edge of everybody's screen, `least` u or more from there, on
+ * ground with a way on foot to a wizard, on that side of them or as near it as there is any; the wizard nearest to it first. In a place
+ * too small for that, nearer. Null: there is no such ground.
+ */
+export function wayIn(w: World, x: number, y: number, least: number): [number, number] | null {
+  const b = w.bodies, off = (s: number): number => len(b.x[s] - x, b.y[s] - y);
+  const seats = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => b.kind[s] === KIND.wizard && w.seats.active[s] && !b.downed[s]).sort((p, q) => off(p) - off(q) || p - q);
+  for (const past of JOBS.comesPast) for (const seat of seats) {
+    const face = atan2Turns(y - b.y[seat], x - b.x[seat]);
     for (let k = 0; k < 32; k++) {
-      const a = face + (k % 2 ? 1 : -1) * Math.ceil(k / 2) / 32, ux = cosTurns(a), uy = sinTurns(a), far = 1 / Math.max(Math.abs(ux) / (W + past), Math.abs(uy) / (H + past));
-      const x = b.x[seat] + ux * far, y = b.y[seat] + uy * far;
-      if (len(x - b.x[i], y - b.y[i]) < JOBS.comesFrom || !canStand(w, x, y, seat)) continue;
-      let seen = false;
-      for (let s = 0; s < MAX_SEATS; s++) if (s !== seat && b.kind[s] === KIND.wizard && w.seats.active[s] && Math.abs(b.x[s] - x) < W + Math.min(0, past) && Math.abs(b.y[s] - y) < H + Math.min(0, past)) seen = true;
-      if (!seen) return [x, y];
+      const a = face + (k % 2 ? 1 : -1) * Math.ceil(k / 2) / 32, ux = cosTurns(a), uy = sinTurns(a), far = 1 / Math.max(Math.abs(ux) / (SCREEN.halfW + past), Math.abs(uy) / (SCREEN.halfH + past));
+      const px = b.x[seat] + ux * far, py = b.y[seat] + uy * far;
+      if (len(px - x, py - y) >= least && canStand(w, px, py, seat) && !onScreen(w, px, py, past - 1e-6)) return [px, py];
     }
   }
   return null;

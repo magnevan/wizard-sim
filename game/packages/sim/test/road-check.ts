@@ -1,5 +1,5 @@
 /** What is wrong with a generated road, for trip.test.ts and for the lands dealt when the game is published (scripts/deal-lands.mjs). */
-import { STOPS, isCalm, markerOf, stopsNow, type World } from '../src';
+import { STOPS, TRIP, isCalm, markerOf, stopsNow, type World } from '../src';
 import { clearWay, wayTo } from '../src/nav';
 import { castFor } from '../src/trip-stops';
 
@@ -54,5 +54,10 @@ export function landFaults(w: World): string[] {
   if (fights < 7) faults.push(`only ${fights} stops with somebody to fight`);
   const ids = [...run('way'), ...run('glade'), ...run('lamp'), ...run('shade'), ...stops.flatMap((s) => [`before-${s.id}`, s.at, ...[...s.who, ...s.more, ...(s.with ?? [])].map((p) => p[0]), ...s.crews.flatMap((c) => [...(c.comes ?? []), ...(c.walks ? run(c.walks) : [])]), ...(s.runner ? [s.runner.to] : []), ...(s.out ? run(s.out) : [])])];
   for (const id of new Set(ids)) { const m = markerOf(w.def, id); if (!m) faults.push(`no ${id}`); else if (!reached(m.x, m.y) && !stops.some((s) => s.at === id)) faults.push(`no way to ${id}`); }
+  // (somebody fetched from far off comes when the fight is long over, or never)
+  for (const s of stops) for (const id of new Set([...(s.runner ? [s.runner.to] : []), ...s.crews.flatMap((c) => c.comes ?? [])])) {
+    const m = markerOf(w.def, id), mid = markerOf(w.def, s.at)!, d = m ? Math.hypot(m.x - mid.x, m.y - mid.y) : 0;
+    if (d > TRIP.arrives.most) faults.push(`${s.id} fetches somebody from ${id}, ${Math.round(d)} u away`);
+  }
   return faults;
 }

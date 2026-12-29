@@ -511,8 +511,8 @@ export const HUNT = {
 
 /** The goblins with a job (jobs.ts): what isn't one kind's own figure in archetypes.ts. */
 export const JOBS = {
-  /** The horn: nobody more comes while this many enemies are within `crowdIn` u of him; how far past the edge of a wizard's screen (DIRECTOR.viewHalfW, viewHalfH) help comes in, u, the first that has ground for it (under 0, in a place no bigger than a screen, it is seen coming); and how far from him at the least. */
-  crowd: 14, crowdIn: 40, comesPast: [5, 4, 3, -3, -6] as readonly number[], comesFrom: 12,
+  /** The horn: nobody more comes while this many enemies are within `crowdIn` u of him; how far past the edge of a wizard's screen (SCREEN) help comes in, u, the first that has ground for it (under 0, in a place no bigger than a screen, it is seen coming); and how far from him at the least. */
+  crowd: 14, crowdIn: 40, comesPast: [3, 2, 1, -5, -8, -12] as readonly number[], comesFrom: 12,
   /** Swarms a beekeeper has out at once. */
   swarms: 2,
   /** Any guard an enemy carries, a shield or the wheel: the share of a hit from the front that still reaches him, and s he is on his back once it has stopped as much as it holds (archetypes.ts). */
@@ -633,6 +633,9 @@ export const QUIET = { near: 30, unhurt: 3, stays: 1.5, beside: 1.2 };
  * its corner snapped to windowSnap u steps. Enemies outside a wizard's window walk straight at them. Sized when a room
  * is made, so a change applies at the next room load. why: code/2026-12-10-nav-window
  */
+/** The most that any player's screen shows round their wizard, u to either side and up or down: the 16:9 view 30 u tall, whose far edge is wider, and the way it slides ahead of them (client view3d/camera3d.ts, walk-look.ts). Whoever comes into a fight does so past it. why: design/2026-12-29-nobody-pops-into-a-fight */
+export const SCREEN = { halfW: 26, halfH: 20 } as const;
+
 export const NAV = { windowW: 64, windowH: 48, windowSnap: 4 };
 
 /**

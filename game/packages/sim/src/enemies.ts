@@ -61,6 +61,8 @@ function markCharge(w: World, i: number, x: number, y: number): void {
   b.lockX[i] = b.x[i] + dx * k; b.lockY[i] = b.y[i] + dy * k; b.grabHp[i] = 1;
 }
 const COVER_DIST = 2.2;
+/** u from an archer that such a body may stand: they don't leave a fight for the shelter of one far off, who isn't even in it. */
+const COVER_FROM = 16;
 const EDGE_MARGIN = 1.7;
 /** How fast a grabber pulls whoever it has caught to its side, u/s. */
 const PULL = 11;
@@ -515,7 +517,7 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   if (!keep) return [tx, ty];
   const off = w.mode.enemies?.standoff?.(w, i, t); // the mode's (the battery: past a defence's flamethrower, where Place reaches them)
   if (off) return off;
-  let front = -1, fd = Infinity;
+  let front = -1, fd: number = COVER_FROM;
   if (!a.keeps) for (let j = MAX_SEATS; j < b.kind.length; j++) {
     if (b.kind[j] !== KIND.enemy || !inFront(b.arch[j])) continue;
     const d = len(b.x[j] - b.x[i], b.y[j] - b.y[i]);

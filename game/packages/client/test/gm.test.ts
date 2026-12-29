@@ -34,6 +34,26 @@ describe('the game master\'s moves', () => {
     expect(refusal(createWorld(1, 1, { room: 'practice' }), read('reset cutters'))).toMatch(/not on the trip/);
   });
 
+  it('say how a new size compares with the one it had, not with how it was built', () => {
+    const w = trip(), says = (words: string): string => { const m = readMove(words.split(' '), w); return typeof m === 'string' ? m : m.says; };
+    expect(says('scale camp 2')).toMatch(/busier \(\+2, from 0\)/);
+    applyCheat(w, read('scale camp 3').cheat);
+    expect(says('scale camp 1')).toMatch(/emptier \(\+1, from \+3\)/);
+    expect(says('scale camp 0')).toMatch(/emptier \(its usual size, from \+3\)/);
+    expect(says('scale camp 3')).toMatch(/as big as it was/);
+  });
+
+  it('reach a crew that was added, by its spot', () => {
+    const w = trip(), spot = tripSpots(w).at(-1)!, skip = read(`skip ${spot.id}`);
+    expect(refusal(w, skip)).toMatch(/No added crew/);
+    applyCheat(w, read(`add pack ${spot.id}`).cheat);
+    expect(refusal(w, skip)).toBeNull();
+    expect(applyCheat(w, skip.cheat)).toBe(true);
+    expect(met(w, skip, 0)).toBe(false);
+    w.bodies.x[0] = spot.x; w.bodies.y[0] = spot.y; expect(met(w, skip, 0)).toBe(true);
+    w.bodies.x[0] += 100; expect(refusal(w, read(`reset ${spot.id}`))).toBeNull();
+  });
+
   it('are told to the players only once they have come to what changed', () => {
     const w = trip(), spot = tripSpots(w).at(-1)!, all = ['scale ambush 1', 'skip ambush', `add pack ${spot.id}`, 'tune swarmer health 1'].map(read);
     let fought = 0;
@@ -71,6 +91,16 @@ describe('what the game master reads', () => {
     const text = watch.text(w);
     for (const s of stopsNow(w)) expect(text).toContain(`- ${s.id} (`);
     expect(text).not.toMatch(/NaN|undefined|Infinity/);
+  });
+
+  it('keeps a fight that the party is drawn away from, until it gives up', () => {
+    const w = trip(), watch = new TripWatch(w), told: string[] = [];
+    const run = (ticks: number, dx: number): void => { const m = markerOf(w.def, 'cut-0')!; for (let t = 0; t < ticks; t++) { w.bodies.x[0] = m.x + dx; w.bodies.y[0] = m.y; w.bodies.hp[0] = w.bodies.maxHp[0]; step(w, [NO_INPUT]); told.push(...watch.step(w).map((n) => n.text)); } };
+    run(30, 0); expect(told.some((s) => s.startsWith('A fight began'))).toBe(true);
+    told.length = 0;
+    run(120, (TRIP.lay * (1 + TRIP.leaves)) / 2);
+    expect(stopPhase(w, 'cutters')).toBe(STOP_PHASE.fight);
+    expect(told).toEqual([]);
   });
 
   it('counts a fight set up again from its own start', () => {

@@ -26,6 +26,6 @@ export interface FromPage {
 /** Server to page. */
 export interface ToPage {
   'gm:board': GmBoard;
-  /** `look`: the trip as text. `move`: these words, for this reason. The rest are asked about a stop, `knobs` about words to look for, or about nothing in particular. */
-  'gm:ask': { n: number; id: string; what: 'look' | 'move' | Question; words: string[]; why: string };
+  /** `look`: the trip as text. `move`: these words, for this reason. The rest are asked about a stop, `knobs` about words to look for, or about nothing in particular. `until`: when it is too late to make a move, by this machine's clock. */
+  'gm:ask': { n: number; id: string; what: 'look' | 'move' | Question; words: string[]; why: string; until: number };
 }

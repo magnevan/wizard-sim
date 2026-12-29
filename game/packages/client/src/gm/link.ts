@@ -82,13 +82,18 @@ export class GmLink {
     this.greet();
     if (!w.trip) { this.watch = null; this.ahead = []; this.giveBack(); return; }
     // (another trip: a room switch, a match begun, a rejoin)
-    if (!this.watch || t < this.last || t > this.last + 600) { this.watch = new TripWatch(w); this.ahead = []; this.sent = this.turning = null; this.told = null; this.revision = tuningRevision(); this.tellAt = t; this.send('gm:fresh', {}); }
+    if (!this.watch || t < this.last || t > this.last + 600) { this.watch = new TripWatch(w); this.ahead = []; this.dropped(); this.sent = this.turning = null; this.told = null; this.revision = tuningRevision(); this.tellAt = t; this.send('gm:fresh', {}); }
     this.last = t;
     this.arrived();
     this.turned();
     const news: News[] = [...this.watch.step(w), ...this.retuned(t)];
     if (news.length) this.send('gm:news', { news });
     if (t % MET_TICKS === 0) this.ahead = this.ahead.filter((a) => { if (!met(w, a.move, this.watch!.beaten - a.was)) return true; this.send('gm:met', { id: a.id }); return false; });
+  }
+
+  /** Another land has begun: what was on its way to the last one is not made on this one (lazy-panels.ts dropWaiting). */
+  private dropped(): void {
+    for (const p of [this.sent, this.turning]) if (p) this.answer(p.d.n, false, 'It did not happen: they have come to another land. Look again.');
   }
 
   private answer(n: number, ok: boolean, text: string, says?: string, met?: boolean): void { this.send('gm:answer', { n, ok, text, says, met }); }
@@ -163,6 +168,8 @@ export class GmLink {
 
   ask(d: ToPage['gm:ask']): void {
     const w = this.host.world, answer = (ok: boolean, text: string): void => this.answer(d.n, ok, text);
+    // (one that lay waiting while the page built a land: it was asked about the land before, and the hub has given it up)
+    if (d.what === 'move' && Date.now() > d.until) { answer(false, 'It came too late: the game was busy. Look again.'); return; }
     if (d.what === 'look') { answer(true, w.trip ? `${(this.watch ??= new TripWatch(w)).text(w)}\n${changedText(usesOf(w, this.host.seat()))}` : 'The game is not on the trip.'); return; }
     if (d.what === 'move' && d.words[0] === 'set') { this.turn(d); return; }
     if (d.what !== 'move') {
@@ -171,7 +178,7 @@ export class GmLink {
       answer(true, d.what === 'players' ? playersText(w) : d.what === 'knobs' ? knobsText(d.words, usesOf(w, this.host.seat())) : d.what === 'foes' ? foesText(w, id) : (this.watch ??= new TripWatch(w)).fightText(w, id));
       return;
     }
-    const m = readMove(d.words);
+    const m = readMove(d.words, w);
     if (typeof m === 'string') { answer(false, m); return; }
     const no = refusal(w, m);
     if (no) { answer(false, no); return; }

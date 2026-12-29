@@ -734,6 +734,8 @@ add('wear', {
   lasts: { text: 'How many times as long what your spells leave on the ground lasts with Signe’s oil. Not walls.', reach: 'you' },
   lastsPerfect: { text: 'The same with perfect oil.', reach: 'you' },
   blows: { text: 'What blows on your wards cost with a perfect piece of mirror, × the usual.', reach: 'you' },
+  salts: { text: 'The share of health somebody stands up with from the smelling salts.', reach: 'you', works: 'wear.saltsReach' },
+  saltsReach: { text: 'How far off (u) a fallen friend can lie for your smelling salts.', reach: 'you', works: 'wear.salts' },
   chance: { text: 'The chance that a story gives a perfect item to somebody who doesn’t own it yet. The land decides, not the moment.', reach: 'you', works: 'wear.again' },
   again: { text: 'The same chance for somebody who owns an ordinary one.', reach: 'you', works: 'wear.chance' },
 });

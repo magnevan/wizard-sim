@@ -34,7 +34,7 @@ import * as THREE from 'three';
 import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
-  aimSpot, heldPlace, heldQueue, placeRadius, possessed, queueOf, specOf, springFinds, type SpellSpec, type World,
+  aimSpot, heldPlace, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
   thornsGone, wading, workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
@@ -620,6 +620,20 @@ export class Standins {
     for (const r of [r2, r3]) if (r > r1 + 0.01) markDisc(B, m.x + m.dx * r * SHAPES.splashAhead, m.y + m.dy * r * SHAPES.splashAhead, r, el, 0.4 * a);
   }
 
+  /**
+   * Whom a queued ward or buff will land on when that is not yourself: the spell's element round the feet of the friend or the
+   * soldier. No mark: it lands on you. why: design/2026-12-29-ward-the-soldiers-beside-you
+   */
+  private wearerMark(w: World, i: number, at: (i: number) => [number, number]): void {
+    const s = w.seats;
+    if (i < 0 || i >= MAX_SEATS || !s.active[i] || s.phase[i] !== PHASE.idle || s.prevButtons[i] & (BTN.area | BTN.force | BTN.weapon)) return;
+    const to = selfReaches(w, i);
+    if (!to) return;
+    // (a ward or a buff shows what it is made with, not only that it is one)
+    const [x, y] = at(to.on), form = to.spec.form;
+    markDisc(this.batch, x, y, w.bodies.r[to.on] + 0.6, leadOf(Uint8Array.from(to.spec.counts), 0, form) || form);
+  }
+
   private previews(w: World, f: StandinFrame, at: (i: number) => [number, number]): void {
     const s = w.seats, B = this.batch;
     markTime(f.t, hourK(0.4));
@@ -649,6 +663,7 @@ export class Standins {
     }
     for (let i = 0; i < MAX_SEATS; i++) if (s.active[i] && s.phase[i] === PHASE.charge) this.splashMark(w, i, i === f.localSeat);
     aimedAt.clear();
+    this.wearerMark(w, f.localSeat, at);
     // the local seat's Place (Area held) or turret (Force held) preview
     const i = f.localSeat;
     if (i < 0 || i >= MAX_SEATS || !s.active[i] || !s.queueLen[i] || s.phase[i] !== PHASE.idle) return;

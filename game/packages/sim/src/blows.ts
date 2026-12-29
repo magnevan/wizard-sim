@@ -16,7 +16,7 @@ import { passesTear } from './enemy-magic';
 import { clipRay, disruptOf, disruptShare, isEnemyGlass, payloadDamage, rayHitsSeg, segT } from './walls';
 import { batterWall } from './wallblow';
 import { ARCH } from './archetypes';
-import { AI, EV, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, type World } from './world';
+import { AI, EV, MAX_SEATS, MAX_WALLS, PU, TEAM, alive, hopSafe, inWay, shapes, stackOf, wearPlace, type World } from './world';
 import { hit, hitEvent, hitOpts, type Payload, weaponPayload } from './payload';
 
 /** One blow of a weapon, or of the bare staff (p null). */
@@ -92,7 +92,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     // A weapon with Arcane in it disrupts a little with every blow, on top of its payload's own (DISRUPT.blow). why: code/2026-12-21-arcane-gear
     // spell shaping spares allies here as it does in hit()
     const spared = src < MAX_SEATS && shapes(w, src) && b.team[i] === b.team[src];
-    const arcane = o.p && strikes && i < MAX_SEATS && !spared ? disruptShare(o.p.counts, o.p.at) : 0;
+    const arcane = o.p && strikes && wearPlace(w, i) >= 0 && !spared ? disruptShare(o.p.counts, o.p.at) : 0;
     const own = strikes && !blow.met ? openPrice(w, i, physical(i) * ff.damage) : 0; // asked first: the disruption may end the Opening
     if (arcane > 0) disruptSeat(w, i, blow.dmg * ff.damage * arcane * DISRUPT.blow);
     let past = blow.past ?? 1; // the share a general ward lets through, of the shove too

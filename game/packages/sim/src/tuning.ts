@@ -96,7 +96,7 @@ table('sink', 'Going down', T(SINK), Object.keys(SINK).filter((k) => k !== 'rate
 table('sink', 'Going down', T(SINK), ['rate'], [0, 0.2, 0.005]);
 table('tired', 'Tiredness', T(TIRED));
 table('camp', 'Making camp', T(CAMPING), undefined, [0, 4, 1]);
-table('wear', 'Items', T(WEAR), ['regen', 'blink', 'blinkPerfect', 'rise', 'risePerfect', 'sits', 'sitsPerfect', 'conc', 'lasts', 'lastsPerfect', 'blows']);
+table('wear', 'Items', T(WEAR), ['regen', 'blink', 'blinkPerfect', 'rise', 'risePerfect', 'sits', 'sitsPerfect', 'conc', 'lasts', 'lastsPerfect', 'blows', 'salts', 'saltsReach']);
 table('wear', 'Items', T(WEAR), ['jewelUses'], [1, 3, 1]);
 table('wear', 'Items', T(WEAR), ['chance', 'again'], [0, 1, 0.05]);
 table('surface', 'Surfaces', T(SURFACE));

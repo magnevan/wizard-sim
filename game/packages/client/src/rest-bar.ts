@@ -1,5 +1,5 @@
 /**
- * How rested you are (sim tired.ts), a thin bar along the bottom of the view, under the painted HUD, on the roads where wizards
+ * How rested you are (sim tired.ts), a thin bar along the bottom of the view, under the rune keyboard and as wide as it, on the roads where wizards
  * tire: a marker goes from rested, at the right, through the tired stretch into the exhausted sliver at the left. The stretch it
  * stands in is lit. Pointing at a stretch says what it does. In the painted HUD's pieces (public/hud) and at its scale.
  * why: design/2026-12-26-tiredness-on-the-road
@@ -7,10 +7,10 @@
 import { TIRED, TIRED_STATE, tiredState, tiredness, type World } from '@wizard-sim/sim';
 import { ensureHudStyle, hudUrl } from './hud-style';
 
-/** The bar's size in the painted HUD's base px (as wide as it), what its frame takes of each end, and its gap to the view's bottom. */
-const W = 1130, H = 20, END = 13, GAP = 5;
+/** The bar's size (px of a 1080p screen), what its frame takes of each end, and its gap to the view's bottom. */
+const W = 416, H = 13, END = 2, GAP = 16;
 /** What the HUD makes room for under itself (base px). */
-export const REST_ROOM = H + GAP + 4;
+export const REST_ROOM = H + GAP - 4;
 /** How far over it (base px) the pointer still counts as on it. */
 const SLACK = 4;
 
@@ -24,8 +24,8 @@ const SAYS = [
 
 const CSS = `
 .rest { position: absolute; left: 0; bottom: 0; width: ${W}px; height: ${H}px; transform-origin: 0 100%; z-index: 5; pointer-events: none; user-select: none; -webkit-user-select: none; }
-.rest .frame { position: absolute; inset: 0; border: solid transparent; border-width: 0 24px; border-image: url(${hudUrl('banner')}) 0 110 fill / 0 24.5px stretch; filter: drop-shadow(0 1px 3px #000a); }
-.rest .in { position: absolute; left: ${END}px; right: ${END}px; top: 3px; bottom: 3px; border-radius: 7px; overflow: hidden; background: #160a16; }
+.rest .frame { position: absolute; inset: 0; border-radius: 8px; background: linear-gradient(#d9a052, #8a5526); box-shadow: 0 0 0 1px #1a0d18, 0 2px 4px #000a; }
+.rest .in { position: absolute; left: ${END}px; right: ${END}px; top: 2px; bottom: 2px; border-radius: 6px; overflow: hidden; background: #160a16; }
 .rest .s { position: absolute; top: 0; bottom: 0; background-size: 160% 118%; background-position: 50% 50%; }
 .rest .ex { background-image: url(${hudUrl('fill-red')}); filter: saturate(.8) brightness(.5); }
 .rest .ti { background-image: url(${hudUrl('fill-gold')}); filter: hue-rotate(-20deg) saturate(.85) brightness(.44); }
@@ -34,7 +34,7 @@ const CSS = `
 .rest .ex.on { filter: brightness(.92); } .rest .ti.on { filter: hue-rotate(-6deg) saturate(.88) brightness(.84); } .rest .re.on { background: linear-gradient(#7a5880, #503659 55%, #3f284a); }
 .rest .s.over { filter: brightness(1.05); }
 .rest .in::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px #160a16, inset 0 1px 2px #160a16aa; }
-.rest .mark { position: absolute; top: ${H / 2}px; width: 17px; height: 32px; margin: -16px 0 0 -8.5px; filter: drop-shadow(0 0 1px #1a0d18) drop-shadow(0 0 3px #ffe9b8cc) drop-shadow(0 1px 2px #000); }
+.rest .mark { position: absolute; top: ${H / 2}px; width: 14px; height: 26px; margin: -13px 0 0 -7px; filter: drop-shadow(0 0 1px #1a0d18) drop-shadow(0 0 3px #ffe9b8cc) drop-shadow(0 1px 2px #000); }
 .rest .mark svg { display: block; width: 100%; height: 100%; }
 .rest .rest-tip { position: absolute; bottom: ${H + 10}px; padding: 5px 14px 6px; border-radius: 9px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 16px; line-height: 1.35; white-space: nowrap; display: none; }
 .rest .rest-tip.on { display: block; } .rest .rest-tip b { color: #ffdf9a; margin-right: .6em; }
@@ -73,10 +73,10 @@ export class RestBar {
     document.documentElement.addEventListener('pointerleave', () => { this.over = -1; });
   }
 
-  /** `hud`: where the painted HUD lies on the view, this bar's room under it included (CSS px). */
-  place(hud: { x: number; y: number; w: number; h: number }): void {
-    this.x = hud.x; this.k = hud.w / W; this.y = hud.y + hud.h - (GAP + H) * this.k;
-    this.root.style.transform = `translate(${this.x}px, ${-GAP * this.k}px) scale(${this.k})`;
+  /** `mid`: the middle of the rune keyboard, `sh` the view's height (CSS px); `k`: px for each of a 1080p screen's. */
+  place(mid: number, sh: number, k: number): void {
+    this.k = k; this.x = Math.round(mid - (W / 2) * k); this.y = sh - (GAP + H) * k;
+    this.root.style.transform = `translate(${this.x}px, ${-GAP * k}px) scale(${k})`;
   }
 
   /** The stretch under the pointer, or -1. */
@@ -106,9 +106,9 @@ export class RestBar {
     if (this.over >= 0) {
       const s = SAYS[this.over], b = document.createElement('b'); b.textContent = s.name;
       this.tip.replaceChildren(b, s.text());
-      // (over its stretch, and kept within the bar)
+      // (over its stretch, and kept within the bar, or in its middle where it is the wider)
       const at = px((ends[this.over] + ends[this.over + 1]) / 2), half = this.tip.offsetWidth / 2;
-      this.tip.style.left = `${Math.max(0, Math.min(W - 2 * half, at - half))}px`;
+      this.tip.style.left = `${half * 2 > W ? W / 2 - half : Math.max(0, Math.min(W - 2 * half, at - half))}px`;
     }
   }
 }

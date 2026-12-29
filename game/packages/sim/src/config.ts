@@ -592,8 +592,10 @@ export const WEAR = {
   lasts: 1.5, lastsPerfect: 2,
   /** A perfect mirror: what blows on wards cost, times the usual. */
   blows: 0.9,
-  /** The share of lands whose story gives a perfect one: to somebody new to the item, and to who has an ordinary one. Coins for who gets nothing better. */
+  /** The share of lands whose story gives a perfect one: to somebody new to the item, and to who has an ordinary one. Coins for who gets nothing better and already carries both things to use once. */
   chance: 0.1, again: 0.25, coins: 10,
+  /** The smelling salts: the share of health somebody stands up with, and how far off (u) a fallen friend can lie. */
+  salts: 0.5, saltsReach: 6,
 };
 
 /**

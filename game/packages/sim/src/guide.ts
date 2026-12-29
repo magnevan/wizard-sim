@@ -38,7 +38,7 @@ import { framed, lineDone, say, saying } from './talk';
 import { lineId, type LineKey } from './lines';
 import { LESSON, LESSON_PHASE, TS } from './teaching';
 import { atan2Turns } from './trig';
-import { AI, KIND, MAX_SEATS, type Guide, type World } from './world';
+import { AI, KIND, MAX_SEATS, leavePlace, type Guide, type World } from './world';
 import { lessonAwaits } from './yard-lesson';
 
 export const LEAD = {
@@ -267,6 +267,7 @@ function due(w: World, n: number): number | undefined {
 
 /** A soldier becomes someone you follow: their own body, unarmed of its fight. */
 function recruit(w: World, i: number): void {
+  leavePlace(w, i); // (a guide can't be warded)
   const b = w.bodies, a = ARCHETYPES[ARCH.guide];
   b.arch[i] = ARCH.guide; b.hp[i] = b.maxHp[i] = a.hp; b.speedMult[i] = 1; b.target[i] = -1; b.down[i] = 0; b.ai[i] = AI.approach; b.aiT[i] = 0;
 }

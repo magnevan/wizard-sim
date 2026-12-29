@@ -122,9 +122,9 @@ export class Inspect {
       if (a.guard) out.push('· guards its front: hit it from the side or behind');
       if (a.grab) out.push('· grabs and drags: hurt it to break free');
     }
+    for (const j of wardsOn(w, i)) out.push(`· ${s.ward[j] === WARD.stone ? 'stone ward' : elements(s.wardEls, j, [ID('shield')]) ? 'ward' : 'general ward (softens all magic a little)'}${elements(s.wardEls, j, [ID('shield')]) ? `: resists ${elements(s.wardEls, j, [ID('shield'), ID('earth')])}` : ''}`);
+    for (const j of aurasOn(w, i)) out.push(`· ${isHaste(w, j) ? 'Haste' : `aura: ${elements(s.auraEls, j, [ID('sigil')])}`}`);
     if (k === KIND.wizard && i < MAX_SEATS) {
-      for (const j of wardsOn(w, i)) out.push(`· ${s.ward[j] === WARD.stone ? 'stone ward' : elements(s.wardEls, j, [ID('shield')]) ? 'ward' : 'general ward (softens all magic a little)'}${elements(s.wardEls, j, [ID('shield')]) ? `: resists ${elements(s.wardEls, j, [ID('shield'), ID('earth')])}` : ''}`);
-      for (const j of aurasOn(w, i)) out.push(`· ${isHaste(w, j) ? 'Haste' : `aura: ${elements(s.auraEls, j, [ID('sigil')])}`}`);
       if (s.guard[i]) {
         const gd = GUARD_TEXT[GUARD_NAME[s.guard[i]]];
         if (gd) out.push(`· ${gd[0]} (guard ${Math.ceil(s.guardHp[i])}): Space ${gd[1]} · Shift+RMB ${gd[2]} · ${gd[3]}${s.guardT[i] > 0 ? ' · blocking' : ''}`);

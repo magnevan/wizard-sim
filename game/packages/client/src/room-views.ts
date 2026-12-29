@@ -1,6 +1,6 @@
 /**
  * A mode's own banner, the client's half of the sim's modes (sim mode.ts): what the battery, the yard or the infirmary
- * show in place of the wave count: a prompt over the health panel. The HUD calls this hook and never asks which mode it's in,
+ * show in place of the wave count: a prompt beside the rune keys. The HUD calls this hook and never asks which mode it's in,
  * so a new chapter's banner is a new RoomView here, not another branch in hud-core.ts.
  */
 import { atInfirmary, barrowNow, byMerchant, goingHome, lengthsNow, machineNear, type ModeId, type World } from '@wizard-sim/sim';

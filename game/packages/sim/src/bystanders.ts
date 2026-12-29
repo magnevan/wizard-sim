@@ -20,6 +20,8 @@ import { packGive, packTake } from './pack';
 import type { RoomDef } from './room';
 import { HAUL_PHASE, haulPhase } from './carried';
 import { spawnAlly } from './spawn';
+import { deerNow } from './stag';
+import { walkHush, walking } from './stag-walk';
 import { STOPS, castFor, dealt } from './trip-stops';
 import { atan2Turns } from './trig';
 import { workAdd } from './work';
@@ -252,11 +254,12 @@ export const CROWDS: readonly Crowd[] = [
     words: ["The goblins took them. Good riddance. Don't bring them back here!", 'They hung there one night, dripping. On my door!'],
   },
   {
-    id: 'calm-lit', caught: [], calm: true, stays: true, rooted: true, cast: [13, 11, 12, 1], names: ['Halvard', 'Per', 'Edda', 'Signe'], when: 'after',
-    first: [[{ by: A, text: "One night a year. I've had it put on a sign.", secs: 3.4 }, { by: O, text: "It walked right down the middle. Everybody got theirs back. Mine's a bit long.", secs: 4.6 }]],
+    id: 'calm-lit', caught: [], calm: true, stays: true, rooted: true, cast: [13, 1, 12, 11], names: ['Halvard', 'Signe', 'Edda', 'Per'], when: 'after',
+    first: [[{ by: A, text: "One night a year. I've had it put on a sign.", secs: 3.4 }, { by: O, text: "It walked right down the middle. Everybody got theirs back. Per's is a bit long.", secs: 4.6 }]],
     tells: [], else: VILLAGE_ELSE,
-    gift: [{ by: O, text: "This was for oil. We won't need so much now.", secs: 3.4, does: D.gives, gives: [['coin', 20], ['provisions', 2]] }],
-    words: ['Nobody shoots anything on market day. That is on the sign too.', 'Signe does the ladder now. I hold it.', 'You can put your hand on them. Warm as bread.', "They're staying lit! It wasn't the oil!"],
+    hands: { by: O, text: "Take my can. I won't be needing it. I said it wasn't the oil.", secs: 4, does: D.gives, item: true },
+    gift: [{ by: O, text: "And this was for the oil. We won't need so much now.", secs: 3.4, does: D.gives, gives: [['coin', 20], ['provisions', 2]] }],
+    words: ['Nobody shoots anything on market day. That is on the sign too.', "They're staying lit! It wasn't the oil!", 'You can put your hand on them. Warm as bread.', 'Signe does the ladder now. I hold it.'],
   },
 ];
 /** What the goblins say who stand by somebody else's gate: his words are his. */
@@ -640,13 +643,15 @@ export function tickCrowds(w: World, road: Road): void {
     if (f[at(g, S.quiet)]) { if (++f[at(g, S.quiet)] < T(B.quiet)) continue; f[at(g, S.quiet)] = 0; each(w, g, (n) => does(w, g, n, D.rises)); }
     let rising = false;
     each(w, g, (n) => { const now = f[of(g, n, Q.does)]; if (now !== D.rises && now !== D.frees) return; if (f[of(g, n, Q.t)] < T(now === D.frees ? B.untied : B.up)) rising = true; else does(w, g, n, D.stands); });
-    if (ph === P.rises) {
+    // the animals walk through the street: everybody only looks
+    if (c.calm && walkHush(w)) { const s = walking(w) ? deerNow(w, 0) : undefined; each(w, g, (n, i) => { f[of(g, n, Q.says)] = 0; does(w, g, n, D.stands); if (s) faceTo(w, i, s.x, s.y); }); }
+    else if (ph === P.rises) {
       if (rising) continue;
       if (!speakers(w, g, B.speaks) && f[at(g, S.t)] > T(20)) phase(w, g, P.lives);
     } else if (ph === P.lives && f[at(g, S.owes)]) speakers(w, g, B.begins); // (the party is back)
     if (f[at(g, S.phase)] === P.talks) talks(w, g, road);
     const busy = f[at(g, S.phase)] === P.talks;
-    each(w, g, (n, i) => {
+    if (!(c.calm && walkHush(w))) each(w, g, (n, i) => {
       if (f[of(g, n, Q.does)] === D.rises || f[of(g, n, Q.does)] === D.frees || (busy && (n === sayer(w, g, A) || n === sayer(w, g, O)))) return;
       if (busy && c.leaves) { const [seat] = nearest(w, b.x[i], b.y[i]); does(w, g, n, D.stands); if (seat >= 0) faceTo(w, i, b.x[seat], b.y[seat]); return; } // (they go together)
       lives(w, g, n, i);

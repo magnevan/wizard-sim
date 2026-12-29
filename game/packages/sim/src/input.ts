@@ -36,11 +36,14 @@ export const BTN = {
  * A click on one of your wards on the HUD, in place of two runes: press0 is one of these and press1 the other wizard's seat + 1,
  * and MAX_SEATS more for stone armour (wardClickOn).
  * `held`: the ward you keep up on them (or on yourself); `worn`: the one they keep up on you.
+ * Past both, press1 is a soldier's place (world.ts wearPlace), and the click ends what you keep on him: `held` the ward, `worn` the stone armour (allyClick).
  */
 export const WARD_CLICK = { held: 14, worn: 15 } as const;
 /** What a WARD_CLICK's press1 - 1 says: the other wizard's seat, and whether it is their stone armour. */
 export const wardClickOn = (seat: number, stone: boolean): number => seat + (stone ? MAX_SEATS : 0);
-/** The kind of ward a WARD_CLICK means. */
+/** The WARD_CLICK, and its press1 - 1, that ends what you keep on the allied fighter at this place. The four bits of press1 are what holds ALLY_WEARERS to 7. */
+export const allyClick = (place: number, stone: boolean): [kind: number, on: number] => [stone ? WARD_CLICK.worn : WARD_CLICK.held, MAX_SEATS + place];
+/** The kind of ward a WARD_CLICK on a wizard means. */
 export const wardClickKind = (i: PlayerInput): number => (i.press1 > MAX_SEATS ? WARD.stone : WARD.ward);
 /** A click on one of your Bindings' rings on the HUD: press0 is this and press1 its place among the things they hold + 1 (structures.ts bindingsHeld). */
 export const BIND_CLICK = 10;

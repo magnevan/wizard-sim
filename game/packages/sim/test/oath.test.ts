@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, DOORS, DOOR_IS, EL, FORM, HANDS, KIND, MOMENTS, MOVE, NO_INPUT, OATH, OATH_PHASE, OATH_ROOM, ROW_PHASE, STRUCT, SWORD, T, WALL, createWorld, devRefillRunes, doorNow, doorsNow, doorsUp, formNow, hashWorld, hornNow, insideRing, kingNow, moment, oathLine, oathNow, oathSite, quantize, restore, rowPhase,
-  snapshot, step, type World,
+  ARCH, BTN, DOORS, DOOR_IS, EL, FORM, HANDS, KIND, MOMENTS, MOVE, NO_INPUT, OATH, OATH_PHASE, OATH_ROOM, ROW_PHASE, STRUCT, SWORD, T, WALL, aurasOn, createWorld, devRefillRunes, doorNow, doorsNow, doorsUp, formNow, hashWorld, hornNow, insideRing, kingNow, moment, oathLine, oathNow, oathSite, quantize, restore, rowPhase,
+  fightsBeside, selfTarget, snapshot, step, wardsOn, wearPlace, type World,
 } from '../src';
 import { hitsDoor } from '../src/doors';
 import { oathOnce, party, type Style, type Way } from './oath-party';
@@ -246,6 +246,21 @@ describe('how he fights', () => {
     const breaks = walking(), K = oathNow(breaks)!.king; for (const d of ring(breaks).slice(0, 3)) hits(breaks, d.k, 1);
     run(breaks, T(DOORS.burns) + 4, () => at(breaks, 2.6)); expect(oathNow(breaks)!.phase).toBe(OATH_PHASE.open);
     breaks.bodies.hp[K] = 1; run(breaks, 2, () => {}); expect(moment(breaks)?.name).toBe('horn'); run(breaks, T(6)); expect(moment(breaks)).toBeUndefined();
+  });
+});
+
+describe('the oath, and what is cast on Yrsa and her knights', () => {
+  it('a ward or a Haste meant for one of them stays on the wizard: nothing hurts them, so they are no soldiers who fight beside you', () => {
+    for (const [name, second] of [['ward', 0], ['haste', EL.life]] as const) {
+      const w = walking(), b = w.bodies, now = oathNow(w)!;
+      for (const i of now.allies) {
+        const by = (over = {}): void => { put(w, b.x[i] + 4, b.y[i] + 4); step(w, [quantize({ ...NO_INPUT, aimX: (b.x[i] - b.x[0]) * 32, aimY: (b.y[i] - b.y[0]) * 32, ...over }), NO_INPUT, NO_INPUT, NO_INPUT]); };
+        expect(fightsBeside(w, i)).toBe(false); by(); expect(selfTarget(w, 0)).toBe(0);
+        by({ press0: name === 'ward' ? EL.shield : EL.sigil }); if (second) by({ press0: second }); by({ buttons: BTN.self }); for (let n = 0; n < 40; n++) by();
+        expect([wearPlace(w, i), wardsOn(w, i).length, aurasOn(w, i).length]).toEqual([-1, 0, 0]);
+      }
+      expect(wardsOn(w, 0).length + aurasOn(w, 0).length, name).toBeGreaterThan(0);
+    }
   });
 });
 

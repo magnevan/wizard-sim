@@ -22,7 +22,7 @@ In the opening a wizard's own runes keep 0.8 a second until its fights are retun
 
 **Trade-offs.**
 - Out of health you stay as deep as you fell, so a friend has all the time in the world. A later fall in the same step still starts deeper, and the last one is the floor, so falling again and again still puts you out.
-- Freezes are shorter in the opening too, where Cold is taught. The payoff, breaking what is frozen, has less time.
+- Freezes are shorter in the opening too, where Cold is taught. The payoff, breaking what is frozen, has less time: in the harbor's last fight three test wizards with Cold lose about a quarter more health each (158, from 128 on the average of eight runs).
 - An empty set of seven runes takes 12 seconds to come back, 14 before.
 
 **Rejected.** 0.8 on the roads again: long fights stopped mattering there. Softer archers still: they should stay the ones you deal with first.

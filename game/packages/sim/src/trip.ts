@@ -611,7 +611,7 @@ function swell(w: World, k: number, c: number, n: number, crowd: number): void {
   const s = stopOf(w, k), own = s.who.filter((p) => p[2] === c), from = s.crews[c].comes, room = crowd + friends(w) - left(w, k), t = w.trip!;
   const at = from && farFrom(w, from.map((id) => markerOf(w.def, id)!));
   for (let q = 0; q < Math.min(n, room); q++) {
-    const [id, arch] = own[(q * 2 + t.stops[slot(k, SS.came)]) % own.length], m = at ?? markerOf(w.def, id)!, a = (q * 0.382) % 1, r = at ? 2.4 + 0.3 * q : 1.3;
+    const [id, arch] = own[(q * 2 + t.stops[slot(k, SS.came)]) % own.length], m = at ?? markerOf(w.def, id)!, a = (q * 0.382) % 1, r = at ? 2.4 + 0.3 * q : Math.max(1.3, 2.2 * ARCHETYPES[arch].radius);
     const i = foe(w, arch, ...(at ? besides(w, m, a, r) : [m.x + cosTurns(a) * r, m.y + sinTurns(a) * r] as const), 0, k);
     called(w, k, i); climbs(w, k, c, i, own.length + q);
   }

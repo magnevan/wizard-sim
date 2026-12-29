@@ -6,13 +6,17 @@
  */
 import * as THREE from 'three';
 import { KIND, MAX_BODIES, MAX_SEATS, SIM_HZ, alive, type World } from '@wizard-sim/sim';
+import { RISE } from '../art/live-pose';
 import type { BodyFx } from './fx/infusion';
 import { ParticleBatch } from './fx/particles';
 
 /** The most drawn at once; clods and puffs of each; s that the clods lie there before they are gone. */
 const MANY = 16, EACH = 26, LIES = 3.2;
-/** Of its climb: the share before anything is seen of it, and by which it is out; u that it starts below the ground; and the stretch of the get-up it goes through (s of the clip). */
-const UP = { from: 0.16, out: 0.82, deep: 2.1, clip: [0.1, 1.35] } as const;
+/** Of its climb: the share before anything is seen of it, and by which it is out; u that it starts below the ground; and the stretch of the get-up it goes through (s of the clip): to the knee, from where it stands up as whoever was knocked down does (art/live-pose.ts).
+ * `ice`: ticks in which one frozen on the way is brought up to lie on the ground. */
+const UP = { from: 0.16, out: 0.82, deep: 2.1, clip: [RISE.from, RISE.knee], ice: 9 } as const;
+/** Ticks in which one that is gone again was only foreseen, and leaves no clods. */
+const FORESEEN = 12;
 
 const EARTH = /* glsl */ `
 uniform vec4 uAt[${MANY}];   // x, y, z, s since it began (below 0: none)
@@ -48,7 +52,7 @@ export function climbAt(k: number): { below: number; t: number } {
   return { below: UP.deep * (1 - smooth(u)), t: UP.clip[0] + (UP.clip[1] - UP.clip[0]) * smooth((k - UP.from - 0.1) / (0.9 - UP.from)) };
 }
 
-interface Climb { x: number; y: number; from: number; len: number; wide: number }
+interface Climb { x: number; y: number; from: number; len: number; wide: number; /** The tick it was frozen at, if it was. */ ice?: number }
 
 export class DeadRise {
   private readonly was = { kind: new Uint8Array(MAX_BODIES), arch: new Uint8Array(MAX_BODIES), up: new Uint8Array(MAX_BODIES) };
@@ -69,7 +73,11 @@ export class DeadRise {
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
       const here = b.kind[i] === KIND.enemy && alive(w, i);
       if (here && !fresh && b.down[i] > 0 && !(kind[i] === KIND.enemy && up[i] && arch[i] === b.arch[i])) { this.on[i] = { x: b.x[i], y: b.y[i], from: tick, len: b.down[i], wide: Math.max(0.9, b.r[i] / 0.5) }; this.all.push(this.on[i]!); }
-      else if (!here || b.down[i] <= 0) this.on[i] = null;
+      else if (!here || b.down[i] <= 0) {
+        const c = this.on[i];
+        if (c && !here && tick - c.from < FORESEEN) this.all = this.all.filter((a) => a !== c);
+        this.on[i] = null;
+      } else if (this.on[i] && b.frozen[i] > 0) this.on[i]!.ice ??= tick;
       kind[i] = b.kind[i]; arch[i] = b.arch[i]; up[i] = here ? 1 : 0;
     }
     this.tick = tick;
@@ -80,8 +88,8 @@ export class DeadRise {
   bodyFx(w: World, i: number, alpha: number): BodyFx | null {
     const c = this.on[i];
     if (!c) return null;
-    const { below, t } = climbAt((w.clock[0] + alpha - c.from) / c.len);
-    return { lift: -below, lean: 0, away: [1, 0], flash: 0, move: 'rise', t };
+    const now = w.clock[0] + alpha, { below, t } = climbAt((now - c.from) / c.len), out = c.ice === undefined ? 1 : Math.max(0, 1 - (now - c.ice) / UP.ice);
+    return { climbs: true, lift: -below * out, lean: 0, away: [1, 0], flash: 0, move: 'rise', t };
   }
 
   sync(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): void {

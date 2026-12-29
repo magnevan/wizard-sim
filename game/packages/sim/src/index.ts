@@ -121,7 +121,7 @@ export * from './wagons';
 export * from './carry';
 export * from './ox';
 export * from './stag';
-export { WALK, walkDue, walking } from './stag-walk';
+export { HERD_WALK, walkDue, walking } from './stag-walk';
 export { LAMPS, antlered, byStones, herdOut, inLamps, shadowless } from './lamps';
 export { MAX_FERNS, MAX_ROOTS, ROOT_IS, YOKE, YOKE_PHASE, YOKE_SAYS, YOKE_TALK, rootFrom, rootSide, rootsCut, yokeLine, yokeNow, yokeOn, yokeOpen, yokeSite, yokeWantsHook, type YokeFern, type YokeNow, type YokeRoot, type YokeSite } from './furrow-yard';
 export { FURROW, FURROW_PHASE, byHook, furrowPhase, furrowSite, furrowT, hookAt } from './furrow';

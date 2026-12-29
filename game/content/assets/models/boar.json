@@ -1,0 +1,75 @@
+{
+ "slug": "boar",
+ "fps": 24,
+ "clips": {
+  "run": {
+   "source": "run",
+   "duration": 0.4,
+   "stride": 2.0
+  },
+  "paw": {
+   "source": "paw",
+   "duration": 1.0
+  },
+  "stand": {
+   "source": "stand",
+   "duration": 4.0
+  },
+  "stagger": {
+   "source": "stagger",
+   "duration": 2.0
+  },
+  "crash": {
+   "source": "crash",
+   "duration": 0.5
+  },
+  "flinch": {
+   "source": "hurt",
+   "duration": 0.4
+  },
+  "death": {
+   "source": "die",
+   "duration": 1.0
+  },
+  "walk": {
+   "source": "walk",
+   "duration": 0.7,
+   "stride": 0.91
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 1.0,
+ "props": [],
+ "tris": 6000,
+ "bones": [
+  "hips",
+  "spine",
+  "chest",
+  "neck",
+  "head",
+  "ear-r",
+  "ear-l",
+  "tail",
+  "tail-tip",
+  "rear-r-upper",
+  "rear-r-lower",
+  "rear-r-pastern",
+  "rear-r-hoof",
+  "rear-l-upper",
+  "rear-l-lower",
+  "rear-l-pastern",
+  "rear-l-hoof",
+  "front-r-upper",
+  "front-r-lower",
+  "front-r-pastern",
+  "front-r-hoof",
+  "front-l-upper",
+  "front-l-lower",
+  "front-l-pastern",
+  "front-l-hoof"
+ ]
+}

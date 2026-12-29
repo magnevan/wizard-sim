@@ -29,6 +29,8 @@ export const MAX_SEATS = 4;
 /** The most Bindings a seat can have (the array size; the count is bindMax). */
 export const MAX_BIND = 8;
 export const MAX_BODIES = 96;
+/** How many sweeping blows (slams, charges) a body remembers having been hit by. */
+export const SLAMS = 8;
 export const MAX_MISSILES = 256;
 export const MAX_ZONES = 64;
 export const MAX_WALLS = 160; // the walls players cast: four at structures.wallsPerOwner (40) each. A room's terrain isn't here (world.terrain).
@@ -127,7 +129,7 @@ export interface Bodies {
   seenT: Int16Array; seenX: Float64Array; seenY: Float64Array;
   /** Grabber: who it holds, and its hp when it grabbed (enough damage breaks the hold); a horn blower's as he raised the horn. Whoever carries a guard: the damage it has stopped (jobs.ts wearGuard). Victims: who holds them. */
   holding: Int16Array; grabHp: Float64Array; heldBy: Int16Array;
-  /** Brute: where its slam's shockwave starts (its fists). Horn blower, beekeeper: how often he has been heard (slamX). Bolt carrier: how far his bow is turned off the barrow, turns (slamX), and which way he heaves that round, -1, 0 or 1 (slamY). Bees: the tick they were let out and the hive (jobs.ts hiveOf). Victims: the brute and strike tick of the last shockwave that hit them (once each). */
+  /** Brute: where its slam's shockwave starts (its fists). Horn blower, beekeeper: how often he has been heard (slamX). Bolt carrier: how far his bow is turned off the barrow, turns (slamX), and which way he heaves that round, -1, 0 or 1 (slamY). Bees: the tick they were let out and the hive (jobs.ts hiveOf). Victims: whose shockwaves and charges hit them last, and the tick each began (once each: swept). A boar's own first place: itself, and the tick it crashed. */
   slamX: Float64Array; slamY: Float64Array; slamBy: Int16Array; slamAt: Int32Array;
   /** Wave scaling. */
   dmgMult: Float64Array; speedMult: Float64Array;
@@ -392,6 +394,8 @@ export const EV = {
   back: 58,
   /** A note: the ox at (x, y) has lost his bell and calls for it (ox.ts). */
   bellow: 59,
+  /** Notes from what the furrow woke: walker `who` turns to seat `src`, who cast Life; a pod got up as `who` (roots.ts); boar `who` ran into rock at (x, y) (boars.ts). */
+  leans: 60, sprouts: 61, crash: 62,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -1004,7 +1008,7 @@ function bodies(n: number): Bodies {
     burnPool: f64(n), burnRate: f64(n), scald: u8(n), wet: i32(n), burn: i32(n), frozen: i32(n), stun: i32(n), down: i32(n), bless: f64(n * 5), blessT: i32(n), chill: f64(n), soak: f64(n), iced: f64(n), lastHit: i32(n),
     arch: u8(n), ai: u8(n), aiT: i32(n), target: new Int16Array(n), lockX: f64(n), lockY: f64(n), seenT: new Int16Array(n).fill(-1), seenX: f64(n), seenY: f64(n),
     holding: new Int16Array(n).fill(-1), grabHp: f64(n), heldBy: new Int16Array(n).fill(-1),
-    slamX: f64(n), slamY: f64(n), slamBy: new Int16Array(n).fill(-1), slamAt: i32(n),
+    slamX: f64(n), slamY: f64(n), slamBy: new Int16Array(n * SLAMS).fill(-1), slamAt: i32(n * SLAMS),
     dmgMult: f64(n).fill(1), speedMult: f64(n).fill(1), downed: u8(n), burnSrc: new Int16Array(n).fill(-1), lastEl: u8(n), lastDX: f64(n), lastDY: f64(n), lastMix: u8(n), lastKind: u8(n), grp: new Int8Array(n).fill(-1),
     root: i32(n),
   };
@@ -1243,11 +1247,25 @@ export function spawnBody(w: World, slot: number, kind: number, team: number, x:
   b.r[i] = r; b.hp[i] = b.maxHp[i] = hp; b.face[i] = 0;
   if (i < MAX_SEATS) w.seats.lifeHp[i] = 0; // (a ward still on them adds its share again at the next tick)
   b.wet[i] = b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.blessT[i] = 0; b.bless.fill(0, i * 5, i * 5 + 5); b.chill[i] = b.iced[i] = 0; b.lastHit[i] = 0;
-  b.arch[i] = 0; b.ai[i] = 0; b.aiT[i] = 0; b.target[i] = -1; b.seenT[i] = -1; b.holding[i] = -1; b.heldBy[i] = -1; b.grabHp[i] = 0; b.slamBy[i] = -1;
+  b.arch[i] = 0; b.ai[i] = 0; b.aiT[i] = 0; b.target[i] = -1; b.seenT[i] = -1; b.holding[i] = -1; b.heldBy[i] = -1; b.grabHp[i] = 0; b.slamBy.fill(-1, i * SLAMS, (i + 1) * SLAMS); b.slamAt.fill(0, i * SLAMS, (i + 1) * SLAMS);
   b.dmgMult[i] = 1; b.speedMult[i] = 1; b.downed[i] = 0; b.root[i] = 0; b.grp[i] = -1;
   for (let g = 0; g < w.dir.body.length; g++) if (w.dir.body[g] === i) w.dir.body[g] = -1; // a director's order named the slot's last body
   w.mode.onSpawn?.(w, i); // a reused slot drops what the mode knew of its last body (a yard tag, a battery lane)
   return i;
+}
+
+/** Has body `by`'s sweeping blow that began at tick `at` hit body t yet? */
+export function sweptBy(w: World, t: number, by: number, at: number): boolean {
+  const b = w.bodies;
+  for (let k = t * SLAMS; k < (t + 1) * SLAMS; k++) if (b.slamBy[k] === by && b.slamAt[k] === at) return true;
+  return false;
+}
+/** It hits it now, and won't again. Several can sweep over one body at once, so the oldest gives way. */
+export function sweep(w: World, t: number, by: number, at: number): void {
+  const b = w.bodies;
+  let k = t * SLAMS;
+  for (let j = k; j < (t + 1) * SLAMS; j++) if (b.slamBy[j] < 0 || (b.slamBy[k] >= 0 && b.slamAt[j] < b.slamAt[k])) k = j;
+  b.slamBy[k] = by; b.slamAt[k] = at;
 }
 
 /** Is terrain segment k a blocking prop's footprint? The client draws the prop there, not a wall. */

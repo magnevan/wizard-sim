@@ -16,7 +16,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30   # (the tests alone took 11 to 19 on 2026-12-29)
     defaults:
       run:
         working-directory: game

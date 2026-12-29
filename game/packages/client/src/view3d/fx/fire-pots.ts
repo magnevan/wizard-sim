@@ -39,9 +39,9 @@ export class FirePots {
         if (made || !(o instanceof THREE.Mesh)) return;
         made = new THREE.InstancedMesh((o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld), o.material as THREE.Material, most);
         made.frustumCulled = false; made.castShadow = true; made.count = 0; made.visible = false;
-        this.group.add(made);
       });
-      if (url === potUrl) this.pots = made; else this.hams = made;
+      // (the pots stay in the scene, so their shader is made with the others; the hams draw with the same one and come in as one is thrown)
+      if (url === potUrl) { this.pots = made; if (made) this.group.add(made); } else this.hams = made;
     }).catch((e) => console.warn('nothing to throw', e));
   }
 
@@ -58,6 +58,7 @@ export class FirePots {
       pots.setMatrixAt(n++, this.m.compose(this.v.set(x, this.heightAt(x, z) + potHigh(potGone(w, j, alpha)), z), this.q, this.s.setScalar(SIZE)));
     }
     pots.count = n; pots.visible = n > 0;
+    if (n && !pots.parent) this.group.add(pots); else if (!n && pots === this.hams) pots.removeFromParent();
     if (n) pots.instanceMatrix.needsUpdate = true;
   }
 

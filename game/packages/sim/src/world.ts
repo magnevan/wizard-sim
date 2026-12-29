@@ -404,8 +404,8 @@ export const EV = {
   rootHolds: 63, rootSnaps: 64, yokeCracks: 65,
   /** Notes from the old stones (stag.ts): the lamp at (x, y) caught (`amount` 1) or went out (0); the stag got up from (x, y) for round `amount`. */
   glow: 66, stagRound: 67,
-  // doors.ts: one catches fire, burns out, falls; forks thrust. oath-king.ts: the square opens, is shoved back, and the king's horn
-  doorCatches: 68, doorAsh: 69, doorFalls: 70, forks: 71, squareOpens: 72, shoved: 73, kingHorn: 74,
+  // doors.ts: one catches fire, burns out, falls; forks thrust. oath-king.ts: the ring opens, is shoved back, and the king's horn; oath-sword.ts: he blows it for the hands
+  doorCatches: 68, doorAsh: 69, doorFalls: 70, forks: 71, ringOpens: 72, shoved: 73, kingHorn: 74, kingCalls: 75,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

@@ -11,7 +11,7 @@ import { elementName } from './elements';
 import { len } from './geom';
 import type { Mode } from './mode';
 import { newMoment } from './moment';
-import { OATH, OATH_PHASE, isKing, kingShut, newOath, oathForgets, oathNow, setOath, tickOath, type OathSite } from './oath-king';
+import { OATH, OATH_PHASE, isKing, kingShut, kingTakes, newOath, oathForgets, oathNow, oathOn, setOath, tickOath, type OathSite } from './oath-king';
 import { getUp } from './rally';
 import { markerOf } from './room';
 import { ROUTE } from './route';
@@ -110,7 +110,7 @@ function tickRoom(w: World): void {
   if (tickOath(w, oathSite(w))) { start(w, knights); return; }
   const { phase, dazed, shoves } = oathNow(w)!;
   if (phase !== OATH_PHASE.waits && rowPhase(w) !== ROW_PHASE.over) { clearForm(w, FORM.row, true); row[R.phase] = ROW_PHASE.over; }
-  tickDoors(w, (f) => (f === FORM.square ? (phase !== OATH_PHASE.walks && phase !== OATH_PHASE.through) || dazed || shoves > 0 : rowPhase(w) !== ROW_PHASE.walks));
+  tickDoors(w, (f) => (f === FORM.ring ? (phase !== OATH_PHASE.walks && phase !== OATH_PHASE.through) || dazed || shoves > 0 : rowPhase(w) !== ROW_PHASE.walks));
 }
 
 const near = (w: World, dy: number): { x: number; y: number } => { const { mid } = oathSite(w); return { x: mid.x, y: mid.y + dy }; };
@@ -122,11 +122,13 @@ export const OATH_MODE: Mode = withDoors({
   state: (w) => { w.wilds = newSinks(); w.moment = newMoment(MAX_SEATS); w.oath = newOath(); },
   setup: (w) => start(w),
   director: tickRoom,
-  late: (w) => { const phase = oathNow(w)!.phase; doorsPush(w, phase === OATH_PHASE.walks || phase === OATH_PHASE.through); },
+  late: doorsPush,
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
   regen: () => OATH_ROOM.regen,
   pools: (w) => [w.wilds!, w.moment!, w.oath!],
   unhurt: (w, i) => i >= MAX_SEATS && kingShut(w, i),
+  share: kingTakes,
+  passes: (w, i) => i < MAX_SEATS && w.bodies.downed[i] > 0 && oathOn(w), // (he steps over whoever lies there, and doesn't push them along before him)
   spares: (w, i) => isKing(w, i),
   onSpawn: oathForgets,
   checkpoints: [

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { rules, type Element } from '@wizard-sim/rules';
 import {
-  BTN, CHARGE, COMBAT, DAMAGE, DISPEL, DISPELLED, EL, EV, KEYED_EL, KIND, N_EL, NO_INPUT, OPENING, PHASE, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURF, T, WARD, ZONE, compile, createWorld, elementId, fullMask, quantize, regenRate, step, streamLane, streamLaneOf,
+  ARCH, BTN, CHARGE, COMBAT, DAMAGE, DISPEL, DISPELLED, EL, EV, KEYED_EL, KIND, N_EL, NO_INPUT, OPENING, PHASE, RHYTHM, RUNES, SHAPES, STATUS, STRUCT, SURF, T, WARD, ZONE, compile, createWorld, elementId, fullMask, quantize, regenRate, spawnEnemy, step, streamLane, streamLaneOf,
   type PlayerInput, type World,
 } from '../src';
 import { cellAt } from '../src/surfaces';
@@ -660,6 +660,24 @@ describe('Life (support)', () => {
     d.queue('life').cast(BTN.force, 60);
     expect(w.bodies.hp[1]).toBeGreaterThan(40);
     expect(w.bodies.hp[dummy]).toBe(400);
+  });
+
+  it('the Life beam passes through a crowd of enemies to the friend behind, and mends none of them', () => {
+    const { w, d, dummy } = range(2, 2), b = w.bodies;
+    const crowd = [dummy, ...[3, 4].map((x) => { const g = spawnEnemy(w, ARCH.swarmer, x, 0); b.speedMult[g] = 0; b.stun[g] = 600; return g; })];
+    b.x[1] = 5.5; b.y[1] = 0; b.hp[1] = 10;
+    for (const g of crowd) b.hp[g] = 20;
+    d.aimAt(5.5, 0).queue('life').cast(BTN.force, 30);
+    expect(b.hp[1]).toBeGreaterThan(12);
+    expect(crowd.map((g) => b.hp[g])).toEqual([20, 20, 20]);
+  });
+
+  it('the Life beam still stops at the first friend', () => {
+    const { w, d } = range(20, 3), b = w.bodies;
+    b.x[1] = 3; b.y[1] = 0; b.x[2] = 5; b.y[2] = 0; b.hp[1] = b.hp[2] = 40;
+    d.aimAt(5, 0).queue('life').cast(BTN.force, 30);
+    expect(b.hp[1]).toBeGreaterThan(40);
+    expect(b.hp[2]).toBe(40);
   });
 
   it('the Healing ring heals everyone around, enemies too', () => {

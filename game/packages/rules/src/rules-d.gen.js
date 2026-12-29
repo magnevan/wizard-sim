@@ -368,7 +368,7 @@ const module = { exports: {} };
         if (L === 'earth') return ['Heal-stone', 'Hold to charge, let go to lob a stone that bursts where it lands and heals everyone around it. It flies over walls to your front line.'];
         if (L === 'steam') return ['Healing mist', 'A cone of warm mist that heals everyone in it.'];
         if (L === 'fire') return ['Healing spray', 'A cone of warm light that heals everyone in it, and dries and thaws them.'];
-        return ['Life beam', 'A beam that heals whatever it touches, for as long as you hold.'];
+        return ['Life beam', 'A beam that heals the first friend in its line, for as long as you hold. It passes through enemies without healing them.'];
       },
       area: () => ['Healing ring', 'Heals everyone around you, enemies included. Spell shaping, once unlocked, spares them.'],
       place: (p, o = {}) => o.lend === 'lightning' ? ['Healing bolt', 'A bolt of healing lightning strikes at the cursor, then leaps on to hurt allies nearby. Each extra Lightning adds a leap.'] : ['Healing spring', 'A lingering patch at the cursor that heals whoever stands in it. Each extra Life makes it wider and heal more. Spell shaping, once unlocked, spares enemies.'],

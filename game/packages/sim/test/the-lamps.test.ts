@@ -1,6 +1,6 @@
 /** The lamps' story (land-tales.ts `lamps`, lamps.ts, stag.ts): the town by day and by night, the shaman who wears the antlers, the stag that turns on nobody without them, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import { FOLK_DOES, folkDoes,
+import { ECHO, HUNTER, echoWays, echoesNow, FOLK_DOES, folkDoes,
   ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, shadowless, snapshot,
   stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
 } from '../src';
@@ -227,5 +227,32 @@ describe('the lamps', () => {
 
   it('is the same after a rollback on the way', () => {
     const { w } = withBo(); beside(w, 9); const snap = snapshot(w); beside(w, 8); const a = JSON.stringify([carterNow(w), carterDeer(w)]); restore(w, snap); beside(w, 8); expect(JSON.stringify([carterNow(w), carterDeer(w)])).toBe(a);
+  });
+
+  it('has the shadows act out that night after dark, from the inn all the way to the camp, and none of it in the town until its fight is won', () => {
+    const w = land(), ways = echoWays(w)!, inn = markerOf(w.def, 'inn')!, fire = markerOf(w.def, 'fire')!, far = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
+    expect(far(ways.run[0], inn)).toBe(0); expect(far(ways.run[ways.run.length - 1], fire)).toBeLessThan(60);
+    // (no leap across the land)
+    expect(Math.max(...ways.run.slice(1).map((m, n) => far(m, ways.run[n])))).toBeLessThan(30);
+    expect(echoesNow(w, ways, 409)).toEqual([]);
+    w.day!.pos[0] = HOUR.late;
+    const town = markerOf(w.def, 'town')!, at = (t: number): string[] => echoesNow(w, ways, t).map((e) => e.who);
+    expect(echoesNow(w, ways, 409).filter((e) => far(e, town) < ECHO.town)).toEqual([]); expect(at(409)).toContain('keeper');
+    w.trip!.stops[STOPS.findIndex((s) => s.id === 'town') * STOP_SLOTS] = STOP_PHASE.won;
+    expect(at(409)).toEqual(expect.arrayContaining(['stag', 'hunter'])); expect(at(422)).toEqual(expect.arrayContaining(['goblin', 'other', 'keeper'])); expect(at(422)).not.toContain('stag');
+  });
+
+  it('has Egil up a tree beside the road, who says what the stag has to be before anybody can give it anything, and is still up there after', () => {
+    const w = land(), tree = markerOf(w.def, 'egil')!, road = markerOf(w.def, 'before-calm-egil')!, b = w.bodies, off = { x: tree.x, y: tree.y + 50 };
+    hold(w, off, 2); const said = hold(w, road, 32);
+    expect(said.join(' ')).toMatch(/make it solid first/); expect(said.join(' ')).toMatch(/ran into a stone/); expect(said.join(' ')).toMatch(/old stones/);
+    const his = Array.from({ length: MAX_BODIES }, (_, i) => i).filter((i) => b.kind[i] === KIND.ally && b.arch[i] === ARCH.bystander && Math.hypot(b.x[i] - tree.x, b.y[i] - tree.y) < 0.1);
+    expect(his).toHaveLength(1); expect(shadowless(w, his[0])).toBe(true);
+    // (nobody walks through the trunk)
+    b.x[0] = tree.x; b.y[0] = tree.y + 2.5; for (let n = 0; n < 120; n++) step(w, Array.from({ length: MAX_SEATS }, () => ({ ...NO_INPUT, moveY: -127 })));
+    expect(Math.hypot(b.x[0] - tree.x, b.y[0] - tree.y)).toBeGreaterThan(HUNTER.r);
+    for (let k = 0; k < STOPS.length; k++) w.trip!.stops[k * STOP_SLOTS] = STOP_PHASE.won;
+    expect(taleEnded(w)).toBe(true); hold(w, off, 3);
+    expect(hold(w, road, 5)).toContain('Egil: Are you sure?');
   });
 });

@@ -27,6 +27,8 @@ import type { Ox } from './ox';
 import type { Stag } from './stag';
 import type { Carter } from './carter-state';
 import { withCarter } from './carter-road';
+import { withHunter } from './hunter-tree';
+import { withEchoes } from './night-road';
 import type { RoadDeer } from './road-deer';
 
 export const SIM_HZ = 60;
@@ -71,7 +73,7 @@ export const ROOMS: Readonly<Record<Room, RoomDef>> = Object.defineProperties({}
 }]))) as Record<Room, RoomDef>;
 /** Puts a fetched layout in ROOMS (rooms/load.ts's loadRoom; nothing else calls it). */
 export const registerRoom = (id: Room, from: RoomDef): RoomDef => {
-  const def = loaded[id] ?? withCarter(from);
+  const def = loaded[id] ?? withHunter(withEchoes(withCarter(from)));
   // (a dealt land isn't one of the build's rooms: it is known from here on. why: code/2026-12-26-lands-dealt-at-publish)
   if (!(id in ROOM_DIMS)) { (ROOM_DIMS as Record<string, Dims>)[id] = dimsOf(def.w, def.h); Object.defineProperty(ROOMS, id, { enumerable: false, get: () => def }); }
   return (loaded[id] ??= def);

@@ -6,13 +6,14 @@
 import * as THREE from 'three';
 import { markerOf, taleEnded, type RoomDef, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { groundSheet, layOver } from './ground-sheet';
 import { moodLitAll } from '../world/mood';
 import { pieceAlone, type Inst, type KitData } from '../world/kit-render';
 
 /** From the inn's middle, u: to the right as one faces its front, out to its upper wall, and up to the board's middle. */
-const BOARD = { right: -2.65, out: 4.75, up: 4.85, wide: 2.2, high: 0.55 };
+const BOARD = { right: -2.65, out: 4.75, up: 4.72, wide: 2.2, high: 0.55 };
 /** The carved stone, a slab of the kit's: × its own size, how far it is turned, how far from a standing stone, and the least u from the road and from other things. */
-const SLAB = { p: 'dress.kerb-chipped', wide: 1, deep: 1.55, turned: 0.14, from: [4.6, 5.6, 6.8], road: 3.4, clear: 2.6 };
+const SLAB = { p: 'dress.kerb-chipped', wide: 1, deep: 1.55, turned: 0.14, from: [4.6, 5.6, 6.8], road: 3.4, clear: 2.6, sunk: 0.13, shade: 6.6 };
 /** The carving: the u of stone it covers, how fine it is laid on, and u it stands off the stone. */
 const CUT = { wide: 3.3, deep: 2.2, across: 26, along: 18, off: 0.02 };
 
@@ -26,7 +27,7 @@ const stagCut = (): THREE.CanvasTexture => painted(720, 480, (g) => {
   g.scale(2.8, 1.43);
   g.lineCap = g.lineJoin = 'round';
   const line = (p: readonly (readonly [number, number])[], wide: number): void => {
-    for (const [col, off, by] of [['rgba(24,22,30,0.9)', 0, 1], ['rgba(214,206,190,0.85)', 2.5, 0.55]] as const) {
+    for (const [col, off, by] of [['rgba(22,19,27,0.92)', 0, 1], ['rgba(186,174,162,0.6)', 2.6, 0.34]] as const) {
       g.strokeStyle = col; g.lineWidth = wide * by; g.beginPath();
       p.forEach(([x, y], n) => { if (!n) g.moveTo(x + off, y + off); else { const [a, b] = p[n - 1]; g.quadraticCurveTo(a + off, b + off, (a + x) / 2 + off, (b + y) / 2 + off); if (n === p.length - 1) g.lineTo(x + off, y + off); } }); g.stroke();
     }
@@ -38,26 +39,48 @@ const stagCut = (): THREE.CanvasTexture => painted(720, 480, (g) => {
   // what is left of the antlers
   line([[196, 124], [186, 92], [160, 62], [128, 48]], 8); line([[206, 122], [214, 86], [226, 56], [222, 24]], 8); line([[182, 88], [152, 88]], 7); line([[214, 84], [240, 70]], 7); line([[166, 66], [166, 34]], 7);
   let s = 7; const r = (): number => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (let n = 0; n < 46; n++) {
+  for (let n = 0; n < 34; n++) {
     const x = 122 + r() * 116, y = 22 + r() * 88, a = -0.75 + (r() - 0.5) * 0.7 + (n % 5 === 0 ? 1.5 : 0), l = 16 + r() * 34, dx = Math.cos(a) * l, dy = Math.sin(a) * l;
-    g.lineWidth = 2 + r() * 3.4; g.strokeStyle = r() < 0.3 ? 'rgba(40,36,44,0.85)' : `rgba(${206 + r() * 40 | 0},${200 + r() * 36 | 0},${190 + r() * 30 | 0},0.92)`;
+    g.lineWidth = 2 + r() * 3.4; g.strokeStyle = r() < 0.3 ? 'rgba(40,36,44,0.85)' : `rgba(${206 + r() * 40 | 0},${200 + r() * 36 | 0},${190 + r() * 30 | 0},0.9)`;
     g.beginPath(); g.moveTo(x - dx / 2, y - dy / 2); g.lineTo(x + dx / 2, y + dy / 2); g.stroke();
   }
 });
+/** The earth round the slab's foot, trodden and in its shade: an uneven rim that ends in the grass. */
+const footShade = (): THREE.CanvasTexture => painted(128, 128, (g) => {
+  g.translate(64, 64); g.rotate(-SLAB.turned);
+  for (let n = 0; n < 70; n++) {
+    const a = n * 2.4, k = 0.72 + 0.28 * Math.sin(n * 7.3), x = Math.cos(a) * 40 * k, y = Math.sin(a) * 25 * k, q = 7 + (n % 5) * 1.6, f = g.createRadialGradient(x, y, 0, x, y, q);
+    f.addColorStop(0, 'rgba(30,24,18,0.3)'); f.addColorStop(1, 'rgba(30,24,18,0)'); g.fillStyle = f; g.fillRect(x - q, y - q, 2 * q, 2 * q);
+  }
+  g.fillStyle = 'rgba(26,22,20,0.7)'; g.beginPath(); g.ellipse(0, 0, 38, 22, 0, 0, Math.PI * 2); g.fill();
+});
 /** The board's boards, darker with weather but for where the antlers kept the rain off. */
 const boardArt = (): THREE.CanvasTexture => painted(256, 72, (g) => {
-  g.fillStyle = '#8e7050'; g.fillRect(0, 0, 256, 72);
+  g.fillStyle = '#7f6b55'; g.fillRect(0, 0, 256, 72);
   for (let n = 0; n < 60; n++) { g.fillStyle = `rgba(${n % 2 ? '30,20,14' : '150,118,84'},0.16)`; g.fillRect(0, (n * 37) % 72, 256, 1 + (n % 3)); }
   g.fillStyle = 'rgba(20,14,10,0.75)'; g.fillRect(0, 35, 256, 3);
 });
-/** A coat on a hook, u: narrow at the collar and hanging wide in folds. */
+/** A coat on a hook, u, its collar at the top: wide at the shoulders and hanging in folds, darker in each, buttoned down the front. */
 function coat(): THREE.Object3D {
-  const at: [number, number][] = [[0.1, 0], [0.27, -0.13], [0.33, -0.5], [0.37, -0.95], [0.43, -1.35]], geo = new THREE.LatheGeometry(at.map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 26), p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), k = 1 + 0.17 * Math.sin(a * 6) * Math.min(1, -y); p.setXYZ(i, x * k, y, z * k * 0.45); }
-  geo.computeVertexNormals();
-  const g = new THREE.Group(), cloth = new THREE.MeshStandardMaterial({ color: 0x55683c, roughness: 0.95, side: THREE.DoubleSide }), arm = (s: number): THREE.Mesh => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.8, 4, 10), cloth); m.position.set(s * 0.35, -0.62, 0.05); m.rotation.z = s * 0.16; return m; };
-  g.add(new THREE.Mesh(geo, cloth), arm(-1), arm(1));
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.05, 6, 14), new THREE.MeshStandardMaterial({ color: 0xd8c39a, roughness: 1 })); collar.rotation.x = Math.PI / 2; collar.scale.y = 0.6; g.add(collar);
+  const g = new THREE.Group(), cloth = new THREE.MeshStandardMaterial({ color: 0x5d6b40, roughness: 0.95, side: THREE.DoubleSide, vertexColors: true }), trim = new THREE.MeshStandardMaterial({ color: 0x3a3426, roughness: 1 }), brass = new THREE.MeshStandardMaterial({ color: 0xb8914a, roughness: 0.6 });
+  /** Turned round, squeezed flat and laid in `folds` folds that deepen toward its hem. */
+  const hang = (at: readonly (readonly [number, number])[], folds: number, flat: number, deep: number): THREE.Mesh => {
+    const geo = new THREE.LatheGeometry(at.map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 48), p = geo.attributes.position, long = at[at.length - 1][1], col = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), down = y / long, f = Math.sin(a * folds + 0.9 * Math.sin(a * 2 + 1)), k = 1 + deep * f * down * down;
+      p.setXYZ(i, x * k, y, z * k * flat); const c = (0.72 + 0.34 * f * down) * (0.82 + 0.18 * (1 - down)) + 0.12; col.set([c, c, c], i * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+    return new THREE.Mesh(geo, cloth);
+  };
+  g.add(hang([[0.12, 0], [0.24, -0.07], [0.37, -0.17], [0.39, -0.32], [0.33, -0.62], [0.37, -0.95], [0.46, -1.42]], 7, 0.5, 0.2));
+  for (const s of [-1, 1]) {
+    const arm = hang([[0.03, 0.02], [0.1, -0.02], [0.12, -0.14], [0.11, -0.5], [0.14, -0.98]], 4, 0.85, 0.12), cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.12, 12, 1, true), trim);
+    cuff.position.y = -0.94; arm.add(cuff); arm.position.set(s * 0.33, -0.15, 0.04); arm.rotation.set(-0.06, 0, s * 0.13); g.add(arm);
+  }
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.19, 0.13, 14, 1, true, 0.35, Math.PI * 2 - 0.7), trim); (collar.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide; collar.scale.z = 0.7; collar.position.y = 0.02; g.add(collar);
+  const seam = new THREE.Mesh(new THREE.BoxGeometry(0.045, 1.24, 0.03), trim); seam.position.set(0, -0.76, 0.205); seam.rotation.x = -0.02; g.add(seam);
+  for (const y of [-0.3, -0.52, -0.74]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), brass); b.position.set(0.07, y, 0.21); g.add(b); }
   return g;
 }
 
@@ -90,7 +113,7 @@ export class StagMarks {
       const plate = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.4, 0.06), iron), hook = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.1, 0.06], [0, 0.02, 0.28], [0, -0.14, 0.42], [0, -0.05, 0.56], [0, 0.14, 0.56]].map((p) => new THREE.Vector3(...p))), 14, 0.05, 6), iron);
       plate.position.set(s * 0.68, 0, 0.08); hook.position.set(s * 0.68, -0.02, 0.06); g.add(plate, hook);
     }
-    this.worn = coat(); this.worn.position.set(0.68, 0.06, 0.4); g.add(this.worn);
+    this.worn = coat(); this.worn.position.set(0.68, -0.12, 0.6); g.add(this.worn);
     g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); this.group.add(g);
   }
 
@@ -109,7 +132,7 @@ export class StagMarks {
   }
   /** The stag laid on the slab, each point where a ray from above meets it. */
   private carve(slab: THREE.Object3D, at: THREE.Vector3): void {
-    slab.scale.x *= SLAB.wide; slab.scale.z *= SLAB.deep; slab.position.copy(at); slab.rotation.y = SLAB.turned; slab.updateMatrixWorld(true);
+    slab.scale.x *= SLAB.wide; slab.scale.z *= SLAB.deep; slab.position.copy(at); slab.position.y -= SLAB.sunk; slab.rotation.y = SLAB.turned; slab.updateMatrixWorld(true);
     const { across: A, along: L } = CUT, geo = new THREE.PlaneGeometry(1, 1, A, L), p = geo.attributes.position, ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), hit: boolean[] = [], c = Math.cos(SLAB.turned), s = Math.sin(SLAB.turned);
     for (let i = 0; i < p.count; i++) {
       const u = p.getX(i) * CUT.wide, v = -p.getY(i) * CUT.deep;
@@ -121,6 +144,8 @@ export class StagMarks {
     for (let i = 0; i < idx.count; i += 3) { const t = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)]; if (t.every((q) => hit[q])) keep.push(...t); }
     geo.setIndex(keep); geo.computeVertexNormals(); geo.computeBoundingSphere();
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: stagCut(), roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-    m.receiveShadow = true; moodLitAll(m); slab.traverse((q) => { q.userData.kits = true; }); this.group.add(slab, m);
+    const foot = new THREE.Mesh(groundSheet(SLAB.shade), new THREE.MeshStandardMaterial({ map: footShade(), roughness: 1, transparent: true, depthWrite: false }));
+    foot.position.copy(at); layOver(foot.geometry, at); foot.renderOrder = 1; foot.receiveShadow = true; this.group.add(foot); moodLitAll(foot);
+    m.receiveShadow = true; m.renderOrder = 2; moodLitAll(m); slab.traverse((q) => { q.userData.kits = true; }); this.group.add(slab, m);
   }
 }

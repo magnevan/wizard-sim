@@ -15,6 +15,8 @@ export interface EnemyOpts {
   /** Damage and speed multipliers (1: the archetype's own). */
   dmg?: number;
   speed?: number;
+  /** A rootwalker's: pods it drops when it falls (roots.ts; 0 by default). */
+  pods?: number;
   /** Facing in turns (0: east). */
   face?: number;
 }
@@ -45,6 +47,7 @@ function spawnFighter(w: World, kind: number, team: number, arch: number, x: num
   b.speedMult[i] = o.speed ?? 1;
   b.face[i] = o.face ?? 0;
   if (a.calls) b.slamX[i] = 0;
+  if (o.pods && arch === ARCH.rootwalker) b.grabHp[i] = o.pods;
   if (a.attack === ATTACK.great) b.slamX[i] = b.slamY[i] = 0;
   if (arch === ARCH.bees) b.slamY[i] = 0;
   if (arch === ARCH.wardrum) b.aiT[i] = T(WAR_DRUM.first);

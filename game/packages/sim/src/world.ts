@@ -392,6 +392,8 @@ export const EV = {
   back: 58,
   /** A note: the ox at (x, y) has lost his bell and calls for it (ox.ts). */
   bellow: 59,
+  /** Notes from what the furrow woke: walker `who` turns to seat `src`, who cast Life; a pod got up as `who` (roots.ts); boar `who` ran into rock at (x, y) (boars.ts). */
+  leans: 60, sprouts: 61, crash: 62,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

@@ -28,8 +28,9 @@ export function marker(w: World, id: string): MarkerDef | undefined {
   if (last?.def !== w.def) last = { def: w.def, all: Object.fromEntries([...w.def.markers].reverse().map((m) => [m.id, m])) };
   return last.all[id];
 }
+const TOLD = Object.keys(TALES).sort((a, b) => (a < b ? -1 : 1));
 /** The story this land tells (land-tales.ts), if any, and has it ended? */
-export const taleOf = (w: World): Tale | undefined => { for (const id in TALES) if (marker(w, `tale-${id}`)) return TALES[id]; return undefined; };
+export const taleOf = (w: World): Tale | undefined => { const id = TOLD.find((q) => marker(w, `tale-${q}`)); return id ? TALES[id] : undefined; };
 export const taleEnded = (w: World): boolean => { const t = taleOf(w); return !!t && w.trip!.stops[STOPS.findIndex((s) => s.id === t.ends) * STOP_SLOTS] === STOP_PHASE.won; };
 /** Something a villager says now, for a screen: who, the words, and their body, or where a voice from behind the door comes from. */
 export interface FolkLine { key: string; who: string; text: string; body: number; at: Pt }

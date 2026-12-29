@@ -90,6 +90,7 @@ import { oathBodyFx } from './oath-people';
 import { CarterCart } from './carter-cart';
 import { HunterTree } from './hunter-tree';
 import { NightEchoes } from './night-echoes';
+import { StagMarks } from './stag-marks';
 import { OldGateView } from './old-gate';
 import { WoodLight } from './wood-light';
 import { WoodMist, inOldWood } from './wood-mist';
@@ -274,6 +275,7 @@ export class View3D implements GameView {
   private carterCart: CarterCart | null = null;
   private hunterTree: HunterTree | null = null;
   private echoes: NightEchoes | null = null;
+  private stagMarks: StagMarks | null = null;
   /** The mist between the trunks of an old wood on the trip (view3d/wood-mist.ts). */
   private woodMist: WoodMist | null = null;
   /** The sun through its crowns (view3d/wood-light.ts). */
@@ -1135,6 +1137,7 @@ export class View3D implements GameView {
       if (w.carter && this.kit.ready) (this.carterCart ??= new CarterCart(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.carterCart?.hide();
       if (w.carter && this.kit.ready) (this.hunterTree ??= new HunterTree(this.scene)).sync(w, ground); else this.hunterTree?.hide();
       if (w.stag && w.trip && this.kit.ready) (this.echoes ??= new NightEchoes(this.scene)).sync(w, alpha, ground, { x: simX(this.camera.target.x), y: simY(this.camera.target.z) }); else this.echoes?.hide();
+      if (w.stag && w.trip && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.stagMarks ??= new StagMarks(this.scene)).sync(w, this.kit.data, ground); else this.stagMarks?.hide();
       if (w.yoke && this.furrow && this.kit.ready) (this.furrowYard ??= new FurrowYardView(this.scene, this.furrow!.ox, this.spells.lights.glow)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground); else this.furrowYard?.hide();
       if (w.oath && this.kit.ready) (this.oath ??= new OathView(this.scene, this.spells.stage.scene, this.spells.lights.glow)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i, left) => this.bodies.palm(i, left), (i, name) => this.bodies.held(i, name)); else this.oath?.hide();
       if (w.trip && Math.abs(w.clock[0] - this.foesAsked) > 60) { this.foesAsked = w.clock[0]; for (const s of stopsNow(w)) if (s.phase === STOP_PHASE.laid || s.phase === STOP_PHASE.fight) for (const { arch } of foesAt(w, s.k)) if (FOE_MODEL[arch]) model(FOE_MODEL[arch]); } // (whoever still comes there is fetched before they stand there)

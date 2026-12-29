@@ -19,7 +19,7 @@ const THICK = 2.1, CHEST = 1.4, HIS_BACK = 3.9;
 /** s a broken fence takes to fall. */
 const FALLS = 0.5;
 /** How high his own ferns get, u, once the yoke is fought: those that creep after his legs are to be told from them, and with the yoke gone they are done. And their most on the road. */
-const TRODDEN = 0.4, GROWN = 5;
+const TRODDEN = 0.25, GROWN = 5;
 
 interface Fence { rails: THREE.Mesh[]; posts: THREE.Mesh[] }
 

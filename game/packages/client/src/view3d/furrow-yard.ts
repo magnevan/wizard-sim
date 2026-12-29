@@ -25,14 +25,14 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 /** Where the yoke sits on him: u before his chest's middle and over the ground, and its size. */
 const NECK = { fore: 1.7, up: 4.55, size: 1.1 } as const;
 /** A root's rings and the points round each; u thick slack and taut, at its foot; u over the ground that a taut one runs; u it climbs his shoulder in. */
-const RINGS = 40, ROUND = 7, SLACK = 0.33, TAUT = 0.46, LIFTED = 1.05, CLIMBS = 2.4;
+const RINGS = 40, ROUND = 7, SLACK = 0.27, TAUT = 0.46, LIFTED = 1.05, CLIMBS = 2.4;
 /** s for a root to tighten or go slack in the picture, and for the ends of a cut one to fly back. */
 const TIGHTENS = 0.14, FLIES = 0.7;
 /** Splinters on end on each root, bits in the air at once, and fern leaves over all. */
 const SPLINTERS = 14, BITS = 160, LEAVES = 96;
 /** u the ox sinks as he lies down, and s it takes. */
 const LIES = { sinks: 2.3, takes: 2.2 } as const;
-const BARK = new THREE.Color('#2b1b12'), PALE = new THREE.Color('#f6dfa6'), SOIL = new THREE.Color('#4a301e'), HIT = new THREE.Color('#ffffff'), SHINE = new THREE.Color('#7dff8a');
+const BARK = new THREE.Color('#2b1b12'), PALE = new THREE.Color('#f0cf8a'), SOIL = new THREE.Color('#4a301e'), HIT = new THREE.Color('#ffffff'), SHINE = new THREE.Color('#7dff8a');
 const TAU = Math.PI * 2;
 const clamp = (x: number, a = 0, b = 1): number => Math.max(a, Math.min(b, x));
 const smooth = (x: number): number => { const c = clamp(x); return c * c * (3 - 2 * c); };
@@ -81,7 +81,7 @@ class Rope {
         const a = (e / ROUND) * TAU + u * 5, knot = 1 + 0.2 * Math.sin((e % ROUND) * 2.3 + seed) + 0.13 * Math.sin(q * 1.9 + seed * 3 + (e % ROUND)), v = (q * (ROUND + 1) + e) * 3, ca = Math.cos(a) * r * knot, sa = Math.sin(a) * r * knot;
         this.pos[v] = p.x + side.x * ca + up.x * sa; this.pos[v + 1] = p.y + side.y * ca + up.y * sa; this.pos[v + 2] = p.z + side.z * ca + up.z * sa;
         // (its bark is left in strips along it)
-        const strip = (e % ROUND) % 3 === 0 && k > 0 ? 0.55 : 1;
+        const strip = (e % ROUND) % 3 === 0 && k > 0 ? 0.25 : 1;
         c.copy(BARK).lerp(PALE, k * strip).multiplyScalar(0.85 + 0.3 * hash(q * 7.1 + (e % ROUND) + seed)).lerp(HIT, flash); c.toArray(this.col, v);
       }
       at(Math.min(1, u + 1 / RINGS), p);
@@ -121,7 +121,7 @@ export class FurrowYardView {
     moodLit(wood);
     this.ropes = Array.from({ length: MAX_ROOTS }, () => new Rope(wood));
     const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number): THREE.InstancedMesh => { const i = new THREE.InstancedMesh(g, m, n); i.castShadow = i.receiveShadow = true; i.frustumCulled = false; i.raycast = () => {}; i.count = 0; return i; };
-    this.splinters = many(new THREE.ConeGeometry(0.11, 0.85, 4).translate(0, 0.42, 0), plain(PALE), MAX_ROOTS * SPLINTERS);
+    this.splinters = many(new THREE.ConeGeometry(0.13, 1.35, 4).translate(0, 0.67, 0), plain(PALE), MAX_ROOTS * SPLINTERS);
     this.mounds = many(new THREE.DodecahedronGeometry(0.5, 0), plain(SOIL), MAX_ROOTS * 8);
     this.bits = many(new THREE.TetrahedronGeometry(0.2, 0), plain('#ffffff'), BITS);
     this.bits.setColorAt(0, PALE);
@@ -282,7 +282,7 @@ export class FurrowYardView {
       const { geometry, material } = own as THREE.Mesh;
       this.ferns = new THREE.InstancedMesh(geometry, material, LEAVES); this.ferns.castShadow = this.ferns.receiveShadow = true; this.ferns.frustumCulled = false; this.ferns.raycast = () => {};
       // (paler than those of his furrow: these are the yoke's)
-      for (let q = 0; q < LEAVES; q++) this.ferns.setColorAt(q, new THREE.Color(2.3, 1.9, 0.75));
+      for (let q = 0; q < LEAVES; q++) this.ferns.setColorAt(q, new THREE.Color(5, 3.4, 0.7));
       this.group.add(this.ferns);
     }
     const o = this.o;

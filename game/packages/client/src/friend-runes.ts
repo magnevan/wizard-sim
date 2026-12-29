@@ -61,7 +61,8 @@ const CSS = `
 .friend-runes { position: absolute; left: 0; top: 0; height: ${ROW_H}px; display: flex; align-items: center; transform-origin: 0 0; pointer-events: none; will-change: transform; }
 .friend-runes img { display: block; width: ${ICON}px; height: ${ICON}px; filter: drop-shadow(0 1px 2px #000c); }
 .friend-runes img.ghost { filter: grayscale(.7) brightness(.85) drop-shadow(0 1px 2px #000c); }
-.friend-runes.lit img { filter: brightness(1.3) drop-shadow(0 0 1px #5a2d08) drop-shadow(0 0 4px #ffd98a); }
+/* (larger as well: a glow alone is lost on sunlit ground) */
+.friend-runes.lit img { transform: translateY(-3px) scale(1.2); filter: brightness(1.25) drop-shadow(0 0 1px #3a1c08) drop-shadow(0 0 3px #fff3c4); }
 `;
 
 /** The rows on the page, one per seat. */

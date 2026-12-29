@@ -105,6 +105,8 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
       if (side === 'bottom' && c.y1 >= r.y1 && aside >= X0 && aside <= X1 && Math.abs(aside - x) < at - c.y0 + clear && !covers.some((o) => o !== c && under(o, aside))) return { x: aside, y: at };
       y = c.y0 + c.y1 < r.y0 + r.y1 ? Math.max(y, c.y1 + clear) : Math.min(y, c.y0 - clear);
     }
+    // (over one panel it may meet the next: a tip stands on the HUD's own top)
+    if (side === 'bottom' && y < at) for (const c of [...covers].sort((a, b) => b.y1 - a.y1)) if (x > c.x0 - clear && x < c.x1 + clear && y > c.y0 - clear && y < c.y1 + clear) y = c.y0 - clear;
     return { x, y };
   };
   /** Adds a mark, at the free spot nearest its own along the edge: foes chase a friend off screen, so theirs is the same way. */

@@ -24,7 +24,7 @@ const LAST = 3;
 
 /** A chip's size and the room each takes (base px), and between your own and your friends'. */
 export const CHIP = 44, PITCH = 54;
-const APART = 22;
+const APART = 30;
 /** The wards seat i holds (its own first), then those it wears from friends. */
 export function wardChips(w: World, i: number): WardChip[] {
   const s = w.seats, held: WardChip[] = [], worn: WardChip[] = [];
@@ -112,7 +112,7 @@ export class WardChips {
     this.chips = list.map((c, n) => {
       if (!theirs && c.click !== WARD_CLICK.held) { theirs = true; if (after || n) { x += APART; line = x - APART / 2; } }
       const face = mk('div', 'face');
-      if (!isBuff(c)) face.innerHTML = `<svg viewBox="0 0 42 49"><path d="M21 2 39.5 7.500V24C39.500 36 31 43 21 47 11 43 2.500 36 2.500 24V7.500Z" fill="#2b1622" stroke="${c.seat === i ? '#e0a24a' : team(c.seat).light}" stroke-width="3"/></svg>`;
+      if (!isBuff(c)) face.innerHTML = `<svg viewBox="0 0 42 49"><path d="M21 2 39.5 7.500V24C39.500 36 31 43 21 47 11 43 2.500 36 2.500 24V7.500Z" fill="#2b1622" stroke="${c.seat === i ? '#d8c8bc' : team(c.seat).light}" stroke-width="3"/></svg>`;
       const e = mk('div', `wchip${isBuff(c) ? ' buff' : c.click === WARD_CLICK.worn ? ' worn' : ''}${c.els.length > 1 ? ' two' : ''}`, face);
       if (isBuff(c)) e.append(mk('div', 'time'));
       for (const icon of c.els.length ? c.els.slice(0, 2).map(elementName) : [isBuff(c) ? 'b-haste' : 'shield']) e.append(img(icon));

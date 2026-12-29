@@ -38,7 +38,7 @@ const CSS = `
 .sk { position: absolute; top: 0; width: ${SOCKET}px; height: ${SOCKET}px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #4a2c3a, #1a0d18); box-shadow: 0 0 0 3px #c98b3c, 0 0 0 5px #3a1c10, 0 3px 7px #000c; transition: box-shadow .18s; }
 .sk.none { opacity: .45; } .sk.pf { --star: 15px; }
 .sk img { position: absolute; inset: 6px; width: ${SOCKET - 12}px; height: ${SOCKET - 12}px; object-fit: contain; filter: drop-shadow(0 2px 2px #000); }
-.sk.once { border-radius: 12px; } .sk .key { position: absolute; right: -9px; bottom: -8px; min-width: 22px; height: 22px; border-radius: 6px; background: #2a1420; box-shadow: 0 0 0 2px #c98b3c, 0 2px 3px #000a; color: #ffe2a0; font: 700 15px/22px Georgia, serif; text-align: center; }
+.sk.once { border-radius: 12px; } .sk .key { position: absolute; right: -3px; bottom: -8px; min-width: 22px; height: 22px; border-radius: 6px; background: #2a1420; box-shadow: 0 0 0 2px #c98b3c, 0 2px 3px #000a; color: #ffe2a0; font: 700 15px/22px Georgia, serif; text-align: center; }
 .sk.hot .key { color: #fff; box-shadow: 0 0 0 2px #ffe2a0; }
 .ph .sk ~ .tip { left: -176px; right: auto; bottom: 16px; width: 320px; box-sizing: border-box; white-space: normal; line-height: 1.4; font-size: 15px; }
 .sk.hot { box-shadow: 0 0 0 3px #ffe2a0, 0 0 0 5px #7c4312, 0 0 20px 6px #ffb84a; }

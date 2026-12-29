@@ -62,7 +62,7 @@ export class BindingRings {
       const prog = share < 0 ? -1 : Math.round(share * 100);
       const uses = kind === BIND.weapon ? w.seats.weaponUses[i] : 0;
       const el = kind === BIND.aura ? auraEls(w, h.at)[0] : 0;
-      const icon = !held ? '' : kind === BIND.aura && isHaste(w, h.at) ? 'b-haste' : el ? elementName(el) : ICON[kind] ?? 'b-glyph';
+      const icon = kind === BIND.cooling ? 'sigil' : !held ? '' : kind === BIND.aura && isHaste(w, h.at) ? 'b-haste' : el ? elementName(el) : ICON[kind] ?? 'b-glyph';
       const on = kind === BIND.aura ? h.at % MAX_SEATS : i, tint = on === i ? '' : X.TEAMS[on % X.TEAMS.length].light;
       const key = `${kind}:${prog}:${uses}:${icon}:${tint}`;
       if (key === sl.key) return;

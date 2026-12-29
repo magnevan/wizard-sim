@@ -103,6 +103,7 @@ const CSS = `
 .slot.cool .lit { opacity: .95; -webkit-mask-image: conic-gradient(#000 var(--p, 0%), transparent var(--p, 0%)); mask-image: conic-gradient(#000 var(--p, 0%), transparent var(--p, 0%)); }
 .slot .what { left: 17%; top: 17%; width: 66%; height: 66%; opacity: 0; filter: drop-shadow(0 0 4px #b05cff); }
 .slot.held .what { opacity: 1; }
+.slot.cool .what { opacity: .4; filter: grayscale(.5); }
 .slot .uses { position: absolute; right: 2px; bottom: 0; font: 700 14px/14px Georgia, serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 5px #7a2cff; }
 .slot.cool .base { filter: brightness(.8); }
 .slot.timed .lit { -webkit-mask-image: conic-gradient(#000 var(--p, 0%), #0003 var(--p, 0%)); mask-image: conic-gradient(#000 var(--p, 0%), #0003 var(--p, 0%)); }
@@ -127,7 +128,7 @@ const CSS = `
 .wchip.buff.last { --rim: #fff0c0; }
 .wchip.buff.last .time { animation: ph-last .5s ease-in-out infinite alternate; }
 @keyframes ph-last { to { filter: brightness(1.5) drop-shadow(0 0 5px #d9a8ff); } }
-.wline { position: absolute; top: -4px; width: 1.5px; height: 52px; background: linear-gradient(#c98b3c00, #c98b3caa 25%, #c98b3caa 75%, #c98b3c00); }
+.wline { position: absolute; top: -4px; width: 2.5px; height: 52px; border-radius: 2px; background: #f0cf96; box-shadow: 0 0 0 1px #1a0d18, 0 1px 4px #000; }
 .wchip.over .x { opacity: 1; }
 .ph .tip { position: absolute; left: 0; bottom: 54px; z-index: 2; padding: 4px 12px; border-radius: 8px; background: #1a0d18ee; border: 1px solid #c98b3c; font-size: 14px; letter-spacing: .4px; white-space: nowrap; transform-origin: 0 100%; display: none; }
 .slot ~ .tip { bottom: auto; top: -52px; }

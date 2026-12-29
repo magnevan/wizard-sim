@@ -69,6 +69,10 @@ describe('marks at the edge', () => {
     expect(foes()[0].y).toBeGreaterThan(block.y0);
     const prompt = { x0: 60, y0: 470, x1: 295, y1: 590 }, [m] = edgeMarks(w, { ...cam, hidden }, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [block, prompt]);
     expect(m.y).toBeLessThan(prompt.y0);
+    // and with a tip on its top, over that too
+    w.bodies.x[10] = 0;
+    const tip = { x0: 400, y0: 440, x1: 600, y1: 480 };
+    expect(edgeMarks(w, { ...cam, hidden }, 1, (i) => [w.bodies.x[i], w.bodies.y[i]], [block, tip])[0].y).toBeLessThan(tip.y0);
   });
   it("carries a friend's health on their mark", () => {
     fresh();

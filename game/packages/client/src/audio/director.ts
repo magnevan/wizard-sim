@@ -134,11 +134,11 @@ const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
   [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight',
   [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'wheeler', [ARCH.firepot]: 'firepot', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'boltcart', [ARCH.carrier]: 'brute', [ARCH.beekeeper]: 'beekeeper',
-  [ARCH.shade]: 'shade',
+  [ARCH.shade]: 'shade', [ARCH.boar]: 'brute', [ARCH.greatBoar]: 'brute', // (stand-ins: a boar has no voice of its own yet)
 };
 
 /** Bodies whose steps are heard, and who fall with a brute's weight. */
-const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight, ARCH.carrier]);
+const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight, ARCH.carrier, ARCH.greatBoar]);
 const big = (w: World, i: number): boolean => i >= MAX_SEATS && HEAVY.has(w.bodies.arch[i]);
 
 /** The weapons that are swords, by the look their blows carry: the plain blade and the flame sword. */
@@ -175,7 +175,7 @@ const onWheel = (w: World, i: number): boolean => {
 };
 
 /** Thorny growth, cut rather than killed: the road's thorns, a well's vine knots, a bramble. why: design/2026-12-23-vines-sound-like-vines */
-const PLANTS: ReadonlySet<number> = new Set([ARCH.thorns, ARCH.vine, ARCH.bramble]);
+const PLANTS: ReadonlySet<number> = new Set([ARCH.thorns, ARCH.vine, ARCH.bramble, ARCH.rootwalker, ARCH.pod, ARCH.rootling]);
 
 /** What a hit was struck with, or what it struck, where that has a sound of its own: a plant chopped by a blow or only touched by a spell; `held`, a beam's or spray's steady touch, is no blow; `zapped`, the zap is its sound. Asked in the step it happened. */
 type Struck = 'sword' | 'arrow' | 'chop' | 'plant' | 'held' | 'zapped' | null;
@@ -551,7 +551,7 @@ export class SoundDirector {
       if (this.prevWall[k] === 1 && !wl.type[k]) {
         const x = (wl.x1[k] + wl.x2[k]) / 2, y = (wl.y1[k] + wl.y2[k]) / 2;
         // (thorns nobody raised wither all at once, and an old gate's doors open: road-fights.ts; a hedge of thorns burnt or cut through breaks as wood)
-        if (wl.owner[k] >= 0) this.ask('burst', x, y, () => composeRockBreak(this.rand)); else if (wl.owner[k] === WILD && thornsUp(w)) this.ask('burst', x, y, () => composeVineBreak(this.rand));
+        if (wl.owner[k] >= 0) this.ask('burst', x, y, () => composeRockBreak(this.rand)); else if (wl.owner[k] === WILD && (thornsUp(w) || w.walls.bit[k] > 0)) this.ask('burst', x, y, () => composeVineBreak(this.rand));
       }
       this.prevWall[k] = wl.type[k];
     }

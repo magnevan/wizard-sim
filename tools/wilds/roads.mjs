@@ -7,6 +7,8 @@
  * The stories are the generator's own, to make sense of who stands where. None of them is the game's canon (docs/campaign/canon.md).
  */
 
+import { FURROW_PLACES } from './furrow-land.mjs';
+
 /** `on`: the road itself, the verge up the screen from it (`off` u), the head of a slope on it, the track through the country inside its bend, or its end. `r`: u of ground it takes. */
 export const PLACES = {
   cutters: { on: 'verge', r: 15, off: 9 }, diggers: { on: 'verge', r: 17, off: 11 }, captives: { on: 'verge', r: 16, off: 11 }, callers: { on: 'verge', r: 15, off: 10 }, brawl: { on: 'verge', r: 16, off: 11 }, hut: { on: 'verge', r: 17, off: 12 },
@@ -14,6 +16,7 @@ export const PLACES = {
   hold: { on: 'verge', r: 20, off: 13 }, drill: { on: 'verge', r: 17, off: 11 }, potmakers: { on: 'verge', r: 16, off: 11 }, apiary: { on: 'verge', r: 16, off: 11 }, vigil: { on: 'verge', r: 16, off: 11 }, circle: { on: 'verge', r: 17, off: 11 }, pyre: { on: 'verge', r: 16, off: 11 },
   crossfire: { on: 'road', r: 24 }, patrol: { on: 'road', r: 24 }, doorkeepers: { on: 'road', r: 22 },
   bridge: { on: 'bridge', r: 18 }, // (on wide lands only: the roads cross no water)
+  ...FURROW_PLACES, // (the long furrow's, on wide lands only)
   overlook: { on: 'slope', r: 16 }, haulers: { on: 'slope', r: 16 },
   camp: { on: 'track', r: 19 }, barrow: { on: 'track', r: 24 }, dig: { on: 'track', r: 21 },
   village: { on: 'end', r: 58 }, besieged: { on: 'end', r: 58 }, taken: { on: 'end', r: 58 }, calm: { on: 'end', r: 58 }, calm2: { on: 'end', r: 58 }, // (the last two on wide lands only)

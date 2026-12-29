@@ -7,6 +7,8 @@
  * It is a model to build by, not a rule. why: design/2026-12-28-every-place-has-a-reason, code/2026-12-28-a-lands-story-as-data
  */
 
+import { FURROW_TROUBLE } from './furrow-land.mjs';
+
 /**
  * `cause`: the place it comes from; `tracks`: the stops off the roads, the cause first if it is one; `hub`: what the village nearest to it is;
  * `must`: the stop without which it isn't this trouble: laid first, and a land with no room for it has another trouble of the same people;
@@ -21,6 +23,8 @@ export const TROUBLES = {
   war: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'drill', roads: ['drill', 'potmakers', 'patrol', 'crossfire', 'bridge', 'overlook', 'toll', 'callers', 'ambush', 'cutters'] },
   // goblins have settled where nobody claimed the land, keep bees and fell trees, and want no neighbours
   settlers: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'apiary', roads: ['apiary', 'cutters', 'potmakers', 'brawl', 'toll', 'bridge', 'callers', 'patrol', 'overlook', 'drill'] },
+  // an ox follows his stolen bell along the roads, and a forest comes up behind him (furrow-land.mjs)
+  furrow: FURROW_TROUBLE,
   // an old gate opens only for whoever stays by its stone, and the goblins who couldn't open it want what is behind it
   gate: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'hold', roads: ['hold', 'callers', 'crossfire', 'cutters', 'overlook', 'bridge', 'toll', 'drill', 'ambush', 'brawl'] },
   // somebody has opened the old burying ground, and the dead walk out of it down to the village

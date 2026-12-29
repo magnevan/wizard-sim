@@ -1,7 +1,7 @@
 /**
  * A wide piece of a generated land as a kit scene: several of its places, every road between them, open country to cross instead, a
  * river with its bridges, and fights on every way.
- *   node tools/wilds/region-scene.mjs <name> [seed]     # writes tools/kit/scenes/<name>.scene.json and prints what lies where
+ *   node tools/wilds/region-scene.mjs <name> [seed] [trouble]     # writes tools/kit/scenes/<name>.scene.json and prints what lies where; [trouble]: this one (land-story.mjs) or none
  * Then: python3 tools/kit/compile.py <name> --room. region.mjs picks the piece, places.mjs lays the stops, as it does for one road
  * (trip-scene.mjs, where the words for the ground are explained: shelves STEP metres apart). Here one rolling height runs under the shelves and
  * joins them, but at cliffs. why: code/2026-12-28-slopes-between-shelves
@@ -14,6 +14,7 @@ import { lay } from './places.mjs';
 import { strewFinds } from './finds.mjs';
 import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
+import { furrowCamp, planFurrow, tellFurrow } from './furrow-land.mjs';
 import { ODD, ODD_FROM, REACH, SIGNS, TROUBLES, dealTroubles, farFor } from './land-story.mjs';
 import { PLACES } from './roads.mjs';
 import { armsAlong, layRoadside } from './roadside.mjs';
@@ -21,7 +22,7 @@ import { cheapest, smooth } from './ways.mjs';
 import { pieces, villagesOf } from './region.mjs';
 import { Terrain, dist, evenly, land } from './route.mjs';
 
-const HERE = path.dirname(fileURLToPath(import.meta.url)), [name, given] = process.argv.slice(2), seed = given ?? name;
+const HERE = path.dirname(fileURLToPath(import.meta.url)), [name, given, asked] = process.argv.slice(2), seed = given ?? name;
 /** Metres between shelves; the ramps' rise over run; u per kit corner; u per metre; u a ramp takes; the share of the land's own rise that is kept. */
 const STEP = 1.5, GRADE = 0.18, G = 2, U = 1 / 0.6, LEN = (STEP / GRADE) * U, RELIEF = 0.5;
 /** u from a road that is always open; from there to FIELD it is open but for woods and water; u of trees behind ground you walk on; u of ground made at all behind them. */
@@ -29,7 +30,7 @@ const VERGE = 13, FIELD = 64, WOOD = 25, VEIL = 16;
 /** The same for a trunk taller than the camera (trip-scene.mjs). */
 const CAMERA = 34;
 /** The troubles that are told by people of their own (sim land-tales.ts), and u along the way from the start that the first of them waits: no nearer, no further, and at best; `next`: road points from the first to the second of the gang's. */
-const TOLD = new Set(['taking', 'chief']), TALE = { from: 46, to: 260, best: 90, next: [14, 45] };
+const TOLD = new Set(['taking', 'chief', 'furrow']), TALE = { from: 46, to: 260, best: 90, next: [14, 45] };
 /** u between the middles of two stops, at the least. */
 const APART = 78;
 /** m the water lies under its banks. */
@@ -158,7 +159,7 @@ function track(camp) {
   return true;
 }
 /** What this land is about (land-story.mjs): the first of the troubles it is dealt whose cause has room off the roads. Those the cause has working for it elsewhere come if they have room. */
-const dealt = dealTroubles(Terrain.mulberry(Terrain.hashSeed(`${seed}/story`)));
+const dealt = dealTroubles(Terrain.mulberry(Terrain.hashSeed(`${seed}/story`))).filter((t) => !asked || t.name === asked);
 let trouble = dealt.find((t) => t.cause === 'town' || track(t.cause));
 if (!trouble) throw new Error('no room for anything to have gone wrong');
 for (const t of trouble.tracks) if (t !== trouble.cause) track(t);
@@ -295,14 +296,14 @@ spots.push(...hubs);
 for (const e of edges) if (e.track) { const i = (e.pts.length - 1) >> 1, s = spotOn(e.track, e, i, { off: 0 }); s.x = e.pts[i][0]; s.y = e.pts[i][1]; s.track = e.pts; s.campAt = i; s.gates = [-1, 1].map((q) => { const p = e.pts[i + q * Math.round(s.r / 2)]; return Math.atan2(p[1] - s.y, p[0] - s.x); }); spots.push(s); }
 const used = new Set();
 const nodeFree = (p, r) => nodes.every((n) => dist(at2(n), p) > r + 6);
-/** Can stop `id` lie at point i of road e: off the ramps, the water and the crossings, and clear of every other stop and every other road? */
-function room(id, e, i) {
+/** Can stop `id` lie at point i of road e: off the ramps, the water and the crossings, and clear of every other stop (`apart` u between their middles) and every other road? */
+function room(id, e, i, apart = APART) {
   const s = spotOn(id, e, i), c = [s.x, s.y], half = (s.r + 8) / 2;
   if (i - half < 3 || i + half > e.pts.length - 4 || s.far < 60) return null;
   if (id === 'hold' && Math.abs(s.ux) < 0.85) return null; // (its gate looks down the screen, so the road has to run across it)
   if (s.on !== undefined && PLACES[id].on === 'slope') { if (!e.ramps.some((r) => r.to > r.from && Math.abs(r.i + Math.round((s.r + LEN / 2 - 6) / 2) - i) < 3)) return null; } else if (e.ramps.some((r) => Math.abs(r.i - i) * 2 < s.r + LEN / 2 + 6)) return null;
   if (ramps.some((r) => r.e !== e && dist([r.x, r.y], c) < s.r + LEN) || decks.some((d) => dist([d.x, d.y], c) < s.r + d.half * 2 + 2) || !nodeFree(c, s.r)) return null;
-  if (spots.some((o) => dist([o.x, o.y], c) < Math.max(APART, o.r + s.r + 14)) || edges.some((o) => o !== e && o.pts.some((p) => dist(p, c) < s.r + 3))) return null;
+  if (spots.some((o) => dist([o.x, o.y], c) < Math.max(apart, o.r + s.r + (apart < APART ? 6 : 14))) || edges.some((o) => o !== e && o.pts.some((p) => dist(p, c) < s.r + 3))) return null;
   if (wood && wood.e.pts.some((p, k) => k >= wood.a && k <= wood.b && dist(p, c) < s.r + 20)) return null;
   for (let x = -s.r - 8; x <= s.r + 8; x += 2) for (let y = -s.r - 8; y <= s.r + 8; y += 2) if (Math.hypot(x, y) <= s.r + 8 && wetAt(c[0] + x, c[1] + y)) return null; // (a stop's ground is dry: a stream through it would be cut in two)
   return s;
@@ -325,7 +326,10 @@ const nearestTo = (ids, want, slack, ok = () => true) => {
   return false;
 };
 // the stop that makes it this trouble, before any other. With no room for it the land has another that comes from the same place, or else goes without
-trouble = [trouble, ...dealt.filter((t) => t.name !== trouble.name && t.cause === trouble.cause && `${t.tracks}` === `${trouble.tracks}`)].find((t) => !t.must || nearestTo([t.must], REACH / 3, (REACH * 2) / 3 + 0.06)) ?? trouble;
+let furrow = null; // (that one's places are laid all at once, round the way from the bell to the farm)
+const layFurrow = () => (furrow = planFurrow({ edges, decks, slots, start, hubs, village: PLACES.village.r, camp: cause, room, take: (s) => { used.add(s.id); spots.push(s); }, drop: (s) => { used.delete(s.id); spots.splice(spots.indexOf(s), 1); } }));
+trouble = [trouble, ...dealt.filter((t) => t.name !== trouble.name && t.cause === trouble.cause && `${t.tracks}` === `${trouble.tracks}`)].find((t) => (t.name === 'furrow' ? layFurrow() : !t.must || nearestTo([t.must], REACH / 3, (REACH * 2) / 3 + 0.06))) ?? trouble;
+if (trouble.name === 'furrow' && !furrow) throw new Error('no room for the long furrow');
 // the village nearest to it has it worst, the others are at peace
 [...hubs].sort((a, b) => share(a.x, a.y) - share(b.x, b.y)).forEach((h, k) => { h.id = [trouble.hub, 'calm', 'calm2'][k]; h.robbed = !k && trouble.name === 'taking'; });
 /** The fight on a bridge (`bridge`): a road's own bridge, the longest that has level road and nobody else's stop at
@@ -343,7 +347,7 @@ const AROUND = [10, 20, 30].flatMap((r) => Array.from({ length: 12 }, (_, k) => 
 wood = dressed ? null : edges.filter((e) => !e.track && !e.out).flatMap((e) => {
   const busy = [...e.ramps.map((r) => [r.i, LEN / 2 + 10]), ...decks.filter((d) => d.e === e).map((d) => [d.i, d.half * 2 + 10])];
   // (nor beside a stop or a stream, where trunks at your back would box you in, nor where another way runs near, which they'd stand on)
-  e.pts.forEach((p, i) => { if (spots.some((s) => dist([s.x, s.y], p) < s.r + 20) || AROUND.some(([a, b]) => wetAt(p[0] + a, p[1] + b)) || edges.some((o) => o !== e && o.pts.some((q) => dist(p, q) < 34)) || ramps.some((r) => r.e !== e && dist([r.x, r.y], p) < 40)) busy.push([i, 2]); });
+  e.pts.forEach((p, i) => { if (spots.some((s) => dist([s.x, s.y], p) < s.r + 20) || furrow?.line.some((q) => dist(q, p) < 12) || AROUND.some(([a, b]) => wetAt(p[0] + a, p[1] + b)) || edges.some((o) => o !== e && o.pts.some((q) => dist(p, q) < 34)) || ramps.some((r) => r.e !== e && dist([r.x, r.y], p) < 40)) busy.push([i, 2]); });
   const on = oldWood(e.pts.length - 1, busy);
   return on ? [{ e, a: on[0], b: on[1] }] : [];
 }).sort((p, q) => q.b - q.a - (p.b - p.a))[0] ?? null;
@@ -712,10 +716,12 @@ const amongOld = (x, y) => { if (!wood) return false; for (let i = wood.a; i <= 
 // the people whose story this land tells (sim land-tales.ts): who waits by the road near the start, who is tied up where it ends, and where they are together after that; or whoever keeps a gate there, and who leaves by it
 if (TOLD.has(trouble.name)) {
   mark(`tale-${trouble.name}`, cause.x, cause.y);
+  if (furrow && !furrowCamp(cause, { put, ring, mark }, [cause.track[0], cause.track.at(-1)].sort((a, b) => Math.min(...furrow.line.map((q) => dist(a, q))) - Math.min(...furrow.line.map((q) => dist(b, q))))[0])) throw new Error('no place for the list of who has the bell');
   if (trouble.name === 'chief' && !used.has(trouble.must)) throw new Error('no place for Pots');
   if (trouble.name === 'taking' && !put('dress.name-book', cause.x - 2.7, cause.y - 3.9, 0.8, { keep: -1, level: 1, turn: 'S', live: true, name: 'the book of names' })) throw new Error('no place for his book');
   /** Where the party gets up again on either side of such a place (as `before-` and `behind-` above). */
   const sides = (stop, pts, i) => { mark(`before-${stop}`, ...pts[clamp(i - 13, 3, pts.length - 4)]); mark(`behind-${stop}`, ...pts[clamp(i + 13, 3, pts.length - 4)]); };
+  if (furrow) console.log(tellFurrow({ plan: furrow, mark, put, clear, even, dir, sides, hubs, roadsOf: (h) => ends(h.node).filter((e) => !e.track), wet: (x, y) => 'WD'.includes(kindAt(x, y)), open: (x, y) => !!walk[id(...cell(x, y))], inSpot: (x, y, more, but) => spots.some((s) => s !== but && dist([s.x, s.y], [x, y]) < s.r + more) }));
   const first = edges.find((e) => e.a === start), near = edges.filter((e) => !e.track && !e.out).flatMap((e) => e.pts.map((p, i) => ({ e, i, p, far: e.a.far + i * 2 }))).filter((q) => q.i > 4 && q.i < q.e.pts.length - 4 && q.far > TALE.from && q.far < TALE.to && !inSpot(...q.p, 14) && !amongOld(...q.p));
   const order = near.sort((a, b) => (a.e !== first) - (b.e !== first) || Math.abs(a.far - TALE.best) - Math.abs(b.far - TALE.best));
   // (the cart stands up the screen from the road, where it shows, and its owner between the two)
@@ -758,6 +764,7 @@ if (TOLD.has(trouble.name)) {
   }))) throw new Error('no place by the road for the gate');
   // (outside the ring, by its doorway: seen from inside it, and out of the fight)
   if (trouble.name === 'taking') [[-0.21, 17.6], [-0.3, 16.9], [-0.27, 18.9], [-0.37, 18.3]].forEach(([a, d], q) => mark(`barrow-tied-${q}`, ...ring(cause, (cause.door ?? -Math.PI / 2) - a, d), 0.7));
+  if (!furrow) {
   const home = hubs.find((h) => h.id === 'calm') ?? hubs[0], pts = home.e.pts;
   const seat = [...pts.keys()].filter((i) => i > 2 && i < pts.length - 3).sort((a, b) => dist(pts[a], [home.x, home.y]) - dist(pts[b], [home.x, home.y])).slice(0, 24).flatMap((i) => [4.6, -4.6, 5.6, -5.6].map((o) => { const [ux, uy] = dir(i, pts); return [pts[i][0] - uy * o, pts[i][1] + ux * o]; })).find((q) => clear(...q, 2) && even(...q, 2) && roadNear(...q) > 4);
   if (!seat) throw new Error('no place in the village for the two to stand');
@@ -765,6 +772,7 @@ if (TOLD.has(trouble.name)) {
   const two = { taking: ['hanna-home', 'calm-home'], chief: ['sissel-home', 'calm-back'] }[trouble.name];
   mark(two[0], ...seat); mark(`${two[0]}-0`, seat[0] - 1, seat[1], 0.8); mark(`${two[0]}-1`, seat[0] + 1, seat[1], 0.8);
   sides(two[1], pts, pts.reduce((best, q, i) => (dist(q, seat) < dist(pts[best], seat) ? i : best), 0));
+  }
 }
 layRoadside({
   roads: edges.filter((e) => !e.track && !e.out).map((e) => e.pts), out: edges.filter((e) => e.out).map((e) => e.pts), villages: hubs, watched: decks.filter((d) => !d.twin && !d.e.track && !d.e.out).sort((a, b) => b.far - a.far),

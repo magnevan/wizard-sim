@@ -232,6 +232,8 @@ function trapNear(w: World, x: number, y: number, reach: number): number {
   for (let k = 0; k < TRAPS; k++) { const m = trapAt(w, k), e = m ? offLaid(x, y, m) : Infinity; if (e < d) { d = e; best = k; } }
   return best;
 }
+/** Is seat i free to take up a trap, and one near enough to point at? Then their exact aim matters. */
+export const canPointAtTrap = (w: World, i: number): boolean => !!w.night && evening(w, i) && !w.night.sit[i] && !w.night.hold[i] && trapNear(w, w.bodies.x[i], w.bodies.y[i], NIGHT.sets + NIGHT.points) >= 0;
 /** The trap that seat i would take up now: the one they point at, else the one they stand by, or -1. */
 export function trapBy(w: World, i: number): number {
   const n = w.night, b = w.bodies, dx = w.seats.aimX[i], dy = w.seats.aimY[i];

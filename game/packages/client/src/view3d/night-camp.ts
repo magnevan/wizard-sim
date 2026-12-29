@@ -110,7 +110,7 @@ const ring = (r: number): THREE.Mesh => new THREE.Mesh(new THREE.RingGeometry(r 
 /** How what isn't there yet is drawn: pale where it can be, red where it can't. */
 const HELD = 0.5;
 /** How strong it lies over what would be taken up: only a glow, for the cursor is still on what has just been set. */
-const TAKES = 0.12;
+const TAKES = 0.22;
 const GHOST = new THREE.MeshBasicMaterial({ transparent: true, opacity: HELD, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); // (over something that stands there it lies just before it)
 const FITS = new THREE.Color(0xffe9b8), NOT = new THREE.Color(0xff4a3a);
 const ghostly = (g: THREE.Object3D): THREE.Object3D => { g.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = GHOST; o.castShadow = o.receiveShadow = false; } }); return g; };

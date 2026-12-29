@@ -42,13 +42,19 @@ export function takeBell(w: World, secs = 240): number {
 export function leadHome(w: World, secs = 600, watch?: (w: World) => void): { secs: number; shoves: number; why: string } {
   const b = w.bodies, hook = markerOf(w.def, 'hook-0')!, goal: Pt = [hook.x, hook.y + 1.2], way = byRoad(w, [b.x[0], b.y[0]], goal, true), m = markerOf(w.def, 'farm')!;
   way.splice(-1, 0, [m.x, m.y]);
-  let shoves = 0, was = 0, n = 0, t = 0, wedged = 0, last: Pt = [b.x[0], b.y[0]];
+  // `still`: ticks without coming nearer to the next point. After a while it walks straight at it, then some other way, and at last to the point after it
+  let shoves = 0, was = 0, n = 0, t = 0, still = 0, best = Infinity;
   for (; t < secs * 60; t++) {
     if (!carriedBy(w, 0)) { if (thingOf(w, THING.bell)!.fixed) return { secs: Math.round(t / 60), shoves, why: '' }; if (b.downed[0] || !inReach(w, 0)) { tick(w, b.downed[0] ? NO_INPUT : toward(w, bellAt(w))); continue; } press(w); continue; }
-    while (n < way.length - 1 && off([b.x[0], b.y[0]], way[n]) < 2.5) n++;
-    const ox = oxNow(w)!, behind = off(ox.chest, [b.x[0], b.y[0]]), there = off([b.x[0], b.y[0]], goal) < 2;
-    if (there) press(w); else tick(w, behind > 17 && ox.does !== OX_DOES.backs ? NO_INPUT : wedged > 60 ? quantize({ ...NO_INPUT, moveX: Math.round(Math.cos(t / 40) * 127), moveY: Math.round(Math.sin(t / 40) * 127) }) : toward(w, way[n]));
-    if (off(last, [b.x[0], b.y[0]]) > 0.6 || behind > 17) { last = [b.x[0], b.y[0]]; wedged = 0; } else if (++wedged > 100) wedged = 0;
+    while (n < way.length - 1 && (off([b.x[0], b.y[0]], way[n]) < 2.5 || still > 300)) { n++; still = 0; best = Infinity; }
+    const ox = oxNow(w)!, me: Pt = [b.x[0], b.y[0]], behind = off(ox.chest, me), d = off(me, way[n]);
+    if (off(me, goal) < 2) press(w);
+    else if (behind > 17 && ox.does !== OX_DOES.backs) tick(w, NO_INPUT);
+    else {
+      if (d < best - 0.3) { best = d; still = 0; } else still++;
+      const straight = quantize({ ...NO_INPUT, moveX: ((way[n][0] - me[0]) / d) * 127, moveY: ((way[n][1] - me[1]) / d) * 127 });
+      tick(w, still > 180 ? quantize({ ...NO_INPUT, moveX: Math.round(Math.cos(t / 40) * 127), moveY: Math.round(Math.sin(t / 40) * 127) }) : still > 60 ? straight : toward(w, way[n]));
+    }
     const now = w.furrow!.state[8]; if (now && !was) shoves++; was = now;
     watch?.(w);
   }

@@ -34,7 +34,7 @@ import { clearWay, wayTo } from './nav';
 import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, nightStartled, NIGHT_VISITOR, ownDay, pressNight, tickNight } from './night-camp';
 import { leftLand, onwardBring, tickOnward } from './onward';
 import { taleEnded, taleOf, type FolkLine } from './folk';
-import { bellLine, bellPost, bellTarget, furrowMid, furrowSpot, furrowStop, onLoad, withFurrow } from './furrow-land';
+import { bellLine, bellPost, bellTarget, furrowMid, furrowSpot, furrowStop, givesUp, onLoad, withFurrow } from './furrow-land';
 import { ORDER, joinGroup, setOrder } from './director';
 import type { Packs } from './land-tales';
 import { FIGHT_COINS, newPack, packGive } from './pack';
@@ -510,11 +510,11 @@ function staysOn(w: World, k: number): boolean {
   const packs = packing(w, k);
   return !!packs && w.bodies.kind.some((kind, i) => kind === KIND.enemy && w.trip!.stop[i] === k + 1 && !packs.who.includes(w.trip!.place[i]));
 }
-/** With half of them fallen, or fewer left than that, the rest leave everything and run. */
-function runOff(w: World, k: number, packs: Packs): void {
+/** With half of `most` fallen, or fewer left than that, the rest leave everything and run. */
+function runOff(w: World, k: number, most: number): void {
   const b = w.bodies, mid = midOf(w, k)!, all: number[] = [];
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && b.kind[i] === KIND.enemy && alive(w, i)) all.push(i);
-  if (!all.length || all.length * 2 > packs.who.length) return;
+  if (!all.length || all.length * 2 > most) return;
   if (w.dir.order[PACKS.group] !== ORDER.flee || w.clock[0] % T(1) === 0) {
     let to = mid, best = -Infinity;
     for (const m of run(w, 'way')) { const d = len(m.x - mid.x, m.y - mid.y); if (d < 25 || d > 110) continue; const e = wizardNear(w, m.x, m.y) - d * 0.3; if (e > best) { best = e; to = m; } }
@@ -691,7 +691,8 @@ function tickStop(w: World, k: number): void {
     if (f && st[u] & ~was & (1 << c)) st[slot(k, SS.heard)] = 0;
     if (f && !(s.crews[c].again?.binds && unbound(w, k)) && st[u] & (1 << f.crew) && !(st[u] & (1 << c)) && (!f.heard || left(w, k, f.crew)) && ++st[slot(k, SS.heard)] >= T(f.secs)) { st[u] |= 1 << c; st[slot(k, SS.heard)] = 0; if (arrival(s.crews[c]) === 2) { st[slot(k, SS.came)] = 1; bring(w, k, c); } }
   }
-  if (packs && st[u]) runOff(w, k, packs);
+  if (packs && st[u]) runOff(w, k, packs.who.length);
+  if (w.furrow && givesUp(w, k)) runOff(w, k, Infinity);
   tickRunner(w, k);
   tickAgain(w, k);
   tickWarded(w, k);

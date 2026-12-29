@@ -75,6 +75,8 @@ export function furrowStop(w: World, k: number): 'waits' | 'over' | undefined {
   if (k === FARM) return bellHung(w) ? 'over' : 'waits';
   return k === HOME && !bellTaken(w) ? 'waits' : undefined;
 }
+/** Do those of stop k run for it? With the bell on its hook, nobody who fought for it has anything left to fight for. */
+export const givesUp = (w: World, k: number): boolean => bellHung(w) && (k === BELL || k === HOME);
 /** The middle of a stop that moves: the bell, until it is a wizard's. */
 export function furrowMid(w: World, k: number): Spot | undefined {
   return k === BELL && w.carry && !bellTaken(w) ? bell(w) : undefined;

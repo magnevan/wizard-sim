@@ -12,7 +12,7 @@
  *  - wind sheen: long grass brightens in combed bands as the foliage's gusts cross it (the same wind field);
  *  - cloud shadows over the whole level, on every lit material (cloudify), so ground, plants and roofs darken together.
  */
-import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, landDrifts, landScarps, ringLong, troddenOut, turfStrip } from './land-look';
+import { LAND_GLSL, LAND_TILES_GLSL, LAND_U, ROAD_FAR, landDrifts, landScarps, ringLong, troddenOut, turfStrip } from './land-look';
 import { SNOW_ALBEDO, SNOW_CARD, SNOW_GLSL, SNOW_LIGHT, SNOW_U } from './snow';
 import * as THREE from 'three';
 import { type Pt, roadJoin, roadTurns } from './road-turns';
@@ -912,7 +912,6 @@ export function buildGround(floors: GFloor[], instances: GInst[], piece: (p: str
 /** u: how far apart a wagon's two ruts lie, and how far from one the ground map measures (groundQuarry). */
 export const RUT = { gauge: 2.5, reach: 2 };
 /** u from a country road's middle to where its map ends. */
-const ROAD_FAR = 4.5;
 /** A wagon's two ruts along a road's middle line (u), `gauge` u apart, the line's corners rounded first. */
 export function rutLines(pts: number[][], gauge: number): [number, number][][] {
   // (corners cut three times, Chaikin: a wagon can't turn on the spot)
@@ -1800,7 +1799,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         // (the foot grass grows up out of the lawn as it fades in, whole and in proportion: its alpha is nearly all on or
         // off, so fading that pops, and shrinking only its height squashes it into a streak)
         float mgS = 1.0;
-        ${feet ? 'vMgFade = aFade; mgS = aFade; mgH *= mgS; mgB *= mgS;' : 'mgH *= 1.0 - 0.55 * mgP.z; vMgFade = 1.0;'}
+        ${feet ? 'vMgFade = aFade * (grLand > 1.5 && snowF(aRoot.xz).x > -0.1 ? 0.0 : 1.0); mgS = vMgFade; mgH *= mgS; mgB *= mgS;' : 'mgH *= 1.0 - 0.55 * mgP.z; vMgFade = 1.0;'}
         vec3 transformed = aRoot + mgR * (aCorner.x * aFan.x * mgS + mgB) + mgU * mgH + vec3(mgP.x, 0.0, mgP.y) * aCorner.y * aCorner.y * aFan.y * 0.6;
         vMgLie = aRoot.xz + vec2(transformed.x - aRoot.x, -aCorner.y * aFan.y / 0.72);   // the ground the eye would see behind it
         float sp = abs(aFan.z); bool mgBrim = sp > 31.5; if (mgBrim) sp -= 32.0; vMgCol = sp;
@@ -1842,7 +1841,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         vMgL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'mgGround(aRoot.xz)');
   };
-  m.customProgramCacheKey = () => `${feet ? 'foot-grass-7' : 'margin-grass-11'}-bk-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `${feet ? 'foot-grass-8' : 'margin-grass-11'}-bk-${GROUND_VER}`;
   moodLit(m, true);
   return (marginMats[feet ? 1 : 0] = m);
 }

@@ -22,11 +22,14 @@ const BLEND = 0.35, QUICK = 0.12;
 /** How solid he is while somebody he would hide is behind him. */
 const THIN = 0.6;
 /** Where the yoke hangs from the bone of its name: its beam lies on his neck. */
-const YOKE_AT = [0, -1.55, -0.45] as const;
+export const YOKE_AT = [0, -1.55, -0.45] as const;
 const UP = new THREE.Vector3(0, 1, 0);
 
-type Move = 'walk' | 'back' | 'stand' | 'shake' | 'bellow';
-const MOVES: readonly Move[] = ['walk', 'back', 'stand', 'shake', 'bellow'];
+/** How quickly he treads as he strains against what holds him, of the walk's own pace: his hooves slip. */
+const SCRABBLES = 0.7;
+
+type Move = 'walk' | 'back' | 'stand' | 'shake' | 'bellow' | 'lie-down' | 'sleep';
+const MOVES: readonly Move[] = ['walk', 'back', 'stand', 'shake', 'bellow', 'lie-down', 'sleep'];
 
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = (a: number, most: number): number => Math.max(-most, Math.min(most, a));
@@ -44,11 +47,13 @@ export function backOver(chest: readonly [number, number], middle: readonly [num
 /** The move the sim has him in, and s into it. `since`: how much of a tick the picture is behind the sim's newest. */
 export function oxMove(o: OxNow, since: number, scale: number, strides: Record<string, number>, lengths: Record<string, number>, t: number): [Move, number] {
   const loop = (s: number, m: Move): number => { const l = lengths[m]; return ((s % l) + l) % l; };
+  if (o.does === OX_DOES.lies) { const s = Math.max(0, o.t - 1 + since) / 60; return s < lengths['lie-down'] ? ['lie-down', s] : ['sleep', loop(s - lengths['lie-down'], 'sleep')]; }
   if (o.shakes) return ['shake', Math.min(lengths.shake, (T(OX.shakes) - o.shakes + 1 - since) / 60)];
   if (o.does === OX_DOES.walks || o.does === OX_DOES.backs) {
     const m = o.does === OX_DOES.walks ? 'walk' : 'back';
     return [m, loop(((o.went - (o.speed / 60) * since) / (strides[m] * scale)) * lengths[m], m)];
   }
+  if (o.does === OX_DOES.strains) return ['walk', loop(t * SCRABBLES, 'walk')];
   const called = (o.t % T(OX.bellows)) / 60;
   if (o.does === OX_DOES.bellows && called < lengths.bellow) return ['bellow', called];
   return ['stand', loop(t, 'stand')];
@@ -64,7 +69,10 @@ export class OxModel {
   /** The bones the code turns, and how the move itself left each: the mixer only writes what has changed since its last write. */
   private bones: Record<'hind' | 'middle' | 'chest' | 'neck', THREE.Object3D> | null = null;
   private readonly posed = { middle: new THREE.Quaternion(), chest: new THREE.Quaternion(), neck: new THREE.Quaternion() };
-  private yokeBone: THREE.Object3D | null = null;
+  /** What his yoke hangs in, on the bone of its name: the fight for it (furrow-yard.ts) moves it there. */
+  readonly yokeAt = new THREE.Group();
+  /** What the yoke is painted with, once it is there. */
+  readonly yokeMats: THREE.MeshStandardMaterial[] = [];
   private yoke: Promise<THREE.Object3D> | null = null;
   private yoked = false;
   private readonly mats: THREE.Material[] = [];
@@ -76,14 +84,15 @@ export class OxModel {
   private solid = 1;
 
   constructor() {
+    this.yokeAt.position.set(...YOKE_AT);
     void modelLoader().loadAsync(oxUrl).then((g) => {
       const { scale, strides } = g.asset.extras as { scale: number; strides: Record<string, number> };
       this.scale = scale; this.strides = strides;
-      this.dress(g.scene);
+      this.dress(g.scene, this.mats);
       const bone = (n: string): THREE.Object3D => g.scene.getObjectByName(n)!;
       this.bones = { hind: bone('hind'), middle: bone('middle'), chest: bone('chest'), neck: bone('neck') };
       for (const k of ['middle', 'chest', 'neck'] as const) this.posed[k].copy(this.bones[k].quaternion);
-      this.yokeBone = bone('yoke');
+      bone('yoke').add(this.yokeAt);
       this.mixer = new THREE.AnimationMixer(g.scene);
       for (const m of MOVES) {
         const a = this.mixer.clipAction(g.animations.find((c) => c.name === m)!);
@@ -95,30 +104,31 @@ export class OxModel {
     }).catch((e) => console.warn('no ox to draw', e));
   }
 
-  private dress(o: THREE.Object3D): void {
+  /** `to`: the materials that go thin with him. */
+  private dress(o: THREE.Object3D, to: THREE.Material[]): void {
     o.traverse((x) => {
       const m = x as THREE.SkinnedMesh;
       if (!m.isMesh) return;
       m.castShadow = m.receiveShadow = true; m.raycast = () => {};
       if (m.isSkinnedMesh) m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 2.4, 0), 6.5); // (holds every move and bend)
       const mat = m.material as THREE.Material; moodLit(mat);
-      if (!this.mats.includes(mat)) this.mats.push(mat);
+      if (!to.includes(mat)) to.push(mat);
     });
   }
 
-  /** Puts his yoke on him, or takes it off. It is fetched when he first wears it. */
+  /** Puts his yoke on him, or takes it off. It is fetched when he first wears it, and stays solid while he is thin. */
   wear(yoke: boolean): void {
     this.yoked = yoke;
-    if (yoke) this.yoke ??= modelLoader().loadAsync(yokeUrl).then(({ scene }) => { this.dress(scene); scene.position.set(...YOKE_AT); return scene; });
-    void this.yoke?.then((y) => { if (this.yoked && this.yokeBone) this.yokeBone.add(y); else y.removeFromParent(); }).catch((e) => { this.yoke = null; console.warn('no yoke to draw', e); });
+    if (yoke) this.yoke ??= modelLoader().loadAsync(yokeUrl).then(({ scene }) => { this.dress(scene, this.yokeMats); return scene; });
+    void this.yoke?.then((y) => { if (this.yoked) this.yokeAt.add(y); else y.removeFromParent(); }).catch((e) => { this.yoke = null; console.warn('no yoke to draw', e); });
   }
 
-  /** Stands him over the three scene points along his back, chest first. `alpha`: how far the picture is from the sim's last tick to its newest; `t`: s; `seen`: somebody he would hide is behind him, so he is drawn thin. */
-  pose(o: OxNow, at: readonly THREE.Vector3[], alpha: number, t: number, dt: number, seen: boolean): void {
+  /** Stands him over the three scene points along his back, chest first. `alpha`: how far the picture is from the sim's last tick to its newest; `t`: s; `seen`: somebody he would hide is behind him, so he is drawn thin. `bellows`: s into the bellow he gives while the world stands still (sim moment.ts), whatever else he is at. */
+  pose(o: OxNow, at: readonly THREE.Vector3[], alpha: number, t: number, dt: number, seen: boolean, bellows?: number): void {
     if (!this.bones || !this.mixer) return;
     dt = Math.max(0, Math.min(0.1, dt)); // (the clock can jump, also back)
     const [c, m, h] = at, b = this.bones, fresh = !this.now, ease = (rate: number): number => (fresh ? 1 : 1 - Math.exp(-dt * rate));
-    const [move, s] = oxMove(o, 1 - alpha, this.scale, this.strides, this.lengths, t);
+    const [move, s]: [Move, number] = bellows === undefined ? oxMove(o, 1 - alpha, this.scale, this.strides, this.lengths, t) : ['bellow', Math.min(bellows, this.lengths.bellow - 1e-3)];
     const step = fresh ? 1 : dt / (move === 'shake' ? QUICK : BLEND);
     let all = 0;
     for (const [k, a] of this.actions) { const to = k === move ? 1 : 0; a.weight += clamp(to - a.weight, step); all += a.weight; }

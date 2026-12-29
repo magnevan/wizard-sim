@@ -34,10 +34,17 @@ describe('the ox as drawn', () => {
     expect(move({ does: OX_DOES.bellows, t: T(LONG.bellow) + 5 })[0]).toBe('stand');
   });
 
+  it('lies down once and then sleeps, by the tick he lay down at, and treads slower than he walks while he strains', () => {
+    const long = { ...LONG, 'lie-down': 3, sleep: 5 }, lies = (t: number): [string, number] => oxMove(ox({ does: OX_DOES.lies, t: t + 1, went: 7 }), 0, 1.15, STRIDES, long, 1);
+    expect(lies(0)).toEqual(['lie-down', 0]); expect(lies(T(2))).toEqual(['lie-down', 2]);
+    expect(lies(T(3))[0]).toBe('sleep'); expect(lies(T(3))[1]).toBeCloseTo(0); expect(lies(T(9))[1]).toBeCloseTo(1);
+    const [m, s] = move({ does: OX_DOES.strains, went: 7 }); expect(m).toBe('walk'); expect(s).toBeGreaterThan(0); expect(s).toBeLessThan(1);
+  });
+
   it('has the bones and moves in his model that the code asks for', () => {
     const f = readFileSync(new URL('../../../content/assets/ox/ox.glb', import.meta.url)), j = JSON.parse(f.subarray(20, 20 + f.readUInt32LE(12)).toString()) as { nodes: { name: string }[]; animations: { name: string }[]; asset: { extras: { scale: number; strides: object } } };
     expect(j.nodes.map((n) => n.name)).toEqual(expect.arrayContaining(['hind', 'middle', 'chest', 'neck', 'yoke']));
-    expect(j.animations.map((a) => a.name)).toEqual(expect.arrayContaining(Object.keys(LONG)));
+    expect(j.animations.map((a) => a.name)).toEqual(expect.arrayContaining([...Object.keys(LONG), 'lie-down', 'sleep']));
     expect(j.asset.extras).toEqual({ scale: 1.15, strides: STRIDES });
   });
 });

@@ -484,6 +484,8 @@ export const STOPS: readonly Stop[] = [
   { id: 'calm-leaving', at: 'sissel', name: 'the woman with the handcart', out: 'sissel', crews: [], who: [], more: [] },
   { id: 'calm-gate-left', at: 'morten', name: 'the gate', out: 'morten', crews: [], who: [], more: [] },
   { id: 'calm-back', at: 'sissel-home', name: 'Sissel and Morten', out: 'sissel-home', crews: [], who: [], more: [] },
+  // (and the barn that Morten told them of: barn.ts)
+  { id: 'calm-barn', at: 'silver', name: 'the barn with no silver in it', out: 'silver', crews: [], who: [], more: [] },
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */

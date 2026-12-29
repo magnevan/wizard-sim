@@ -189,6 +189,8 @@ vec3 snowOn(vec2 p, vec3 g) {
   return landT(1.0, q, 9.0) * 0.98 * mix(vec3(0.46, 0.60, 0.86), vec3(1.0), min(lit, 1.0)) * mix(vec3(0.60, 0.73, 0.96), vec3(1.0), smoothstep(0.45, 0.97, n.y)) * (1.0 + 0.25 * max(lit - 1.0, 0.0));
 }
 #endif
+// set while the ground's second baked picture is drawn (kit-render.ts cacheRead): it holds no colour, so the dearest part can be left out
+bool landNoColour = false;
 // grass at p. c: as the country has it; bare: how much of it is earth; lg: how long it has grown
 vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
   if (grLand < 0.5) return c;
@@ -200,6 +202,7 @@ vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
   return l * (grLand > 1.5 ? vec3(1.75, 1.40, 0.62) : vec3(0.92, 1.30, 0.44));
   #else
   if (grLand > 1.5) {
+    if (landNoColour) return c;
     return snowOn(p, mix(passGround(p, bare), c, smoothstep(0.85, 1.0, bare)));
   }
   // turf the sheep keep short, in broad calm swells of light and dark; pale and dry where it grows long

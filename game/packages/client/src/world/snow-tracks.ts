@@ -140,7 +140,7 @@ export class SnowTracks {
       if (!l || far > 4) { this.last.set(b.id, l = { x: b.x, z: b.z, run: 0, foot: 1 }); this.press(b.x, b.z, b.r * 0.8, 0.45); continue; }   // (new here, or blinked)
       if (far < 0.18) continue;
       // a shallow furrow the robe drags, and deep prints in it, left and right
-      const ux = (b.x - l.x) / far, uz = (b.z - l.z) / far, n = Math.ceil(far / 0.25), step = far / n;
+      const ux = (b.x - l.x) / far, uz = (b.z - l.z) / far, n = Math.ceil(far / 0.16), step = far / n;
       for (let s = 1; s <= n; s++) {
         const x = l.x + ux * s * step, z = l.z + uz * s * step;
         this.press(x, z, b.r * 0.85 + 0.05 * Math.sin(x * 1.7 + z * 1.1), 0.5); l.run += step;

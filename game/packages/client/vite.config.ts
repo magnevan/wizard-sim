@@ -207,14 +207,14 @@ function sceneArt(): Map<string, { scene: string; art: string[]; looks: boolean 
   return out;
 }
 /** The same for each land beside this build, dealt for it or kept (public/lands, scripts/deal-lands.mjs): its file, and its art. */
-function landArt(): { id: string; art: string[]; looks: boolean }[] {
+function landArt(): { id: string; art: string[]; looks: boolean; ox: boolean }[] {
   const dir = join(here, 'public/lands'), gen = join(here, '../../content/generated');
   if (!existsSync(dir)) return [];
   const pieces = JSON.parse(readFileSync(join(here, '../../../tools/kit/kit.json'), 'utf8')).pieces;
   return readdirSync(dir).filter((f) => /^land[0-9a-f]{8}\.json$/.test(f)).sort().map((f) => {
     const id = f.slice(0, -5);
-    const { kit } = JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8'));
-    return { id, looks: wearsLook(kit), art: [...new Set(kitArtPaths(kitArtFor(kit, pieces, (f) => existsSync(join(gen, f)))))] };
+    const { kit, room } = JSON.parse(readFileSync(join(dir, `${id}.json`), 'utf8'));
+    return { id, ox: room.markers.some((m: { id: string }) => m.id === 'tale-furrow'), looks: wearsLook(kit), art: [...new Set(kitArtPaths(kitArtFor(kit, pieces, (f) => existsSync(join(gen, f)))))] };
   });
 }
 
@@ -252,9 +252,9 @@ function gameFiles(): Plugin {
       const weather = (file: string): string[] => (existsSync(join(here, 'public', file)) ? [file] : []);
       const rooms: Record<string, string[]> = Object.fromEntries([...sceneArt()].map(([room, { scene, art: paths, looks }]) => {
         const own = owned(paths);
-        return [room, [...new Set([...code(`src/world/kit-${scene}.json`), ...code(`rooms/${room}.gen.ts`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p)) || p === `generated/layouts/${room}-stones.json`), ...weather(`settled/${scene}.bin`)])].filter((f) => !all.has(f))];
+        return [room, [...new Set([...code(`src/world/kit-${scene}.json`), ...code(`rooms/${room}.gen.ts`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p)) || p === `generated/layouts/${room}-stones.json` || (room === 'furrow' && /^assets\/ox\/(ox|bell)\.glb$/.test(p))), ...weather(`settled/${scene}.bin`)])].filter((f) => !all.has(f))];
       }));
-      for (const { id, art: paths, looks } of landArt()) { const own = owned(paths); rooms[id] = [`lands/${id}.json`, ...weather(`lands/${id}.bin`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p))).filter((f) => !all.has(f))]; }
+      for (const { id, art: paths, looks, ox } of landArt()) { const own = owned(paths); rooms[id] = [`lands/${id}.json`, ...weather(`lands/${id}.bin`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p)) || (ox && /^assets\/(ox\/(ox|bell)|furrow\/rootwalker)\.glb$/.test(p))).filter((f) => !all.has(f))]; }
       this.emitFile({ type: 'asset', fileName: 'game-files.json', source: JSON.stringify({ all: [...all], rooms }) });
     },
   };

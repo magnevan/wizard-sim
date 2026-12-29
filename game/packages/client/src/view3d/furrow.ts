@@ -4,23 +4,24 @@
  */
 import * as THREE from 'three';
 import { KIND, MAX_BODIES, THING, bellHungAt, bellTaken, isFurrowLand, isOx, logFences, markerOf, oxNow, thingOf, type World } from '@wizard-sim/sim';
+import bellUrl from '../../../../content/assets/ox/bell.glb?url';
 import { tag } from '../census';
+import { modelLoader } from '../world/gltf';
+import { moodLit } from '../world/mood';
 import type { Camera3D } from './camera3d';
 import { FernsView, smooth } from './furrow-ferns';
 import { FurrowBirds } from './furrow-birds';
 import { OldFurrow } from './old-furrow';
-import { modelLoader } from '../world/gltf';
-import bellUrl from '../../../../content/assets/furrow/bell.glb?url';
 import { hash } from './fx/math';
 import { OxModel } from './ox-model';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** u over the ground that the bell hangs on a wizard's back and on its hook, u behind a wizard's middle and to their left, and its size there. */
 const BELT = 1.0, HOOK = 2.5, BEHIND = 0.45, ASIDE = 0.5, CARRIED = 0.7;
-/** The bell's model is 0.6 u high at its own size; this many times that. */
-const BELL = 1.9;
+/** u from the bell's rim up to where it hangs, and how much it shines of itself, so that it is found in the grass. */
+const RIM = 0.88, SHINES = 0.35;
 /** How thick he is to a line of sight, and how high over the ground a wizard is looked for, u. */
-const THICK = 2.1, CHEST = 1.4, HIS_BACK = 3.9;
+const THICK = 2.1, CHEST = 1.4, HIS_BACK = 3.4;
 /** s a broken fence takes to fall. */
 const FALLS = 0.5;
 /** s that all the ferns of a land take to go brown and sink once the bell hangs. */
@@ -44,11 +45,14 @@ export class FurrowView {
   constructor(private readonly parent: THREE.Object3D) {
     this.group.name = 'furrow';
     tag(this.ox.group, 'bodies'); tag(this.ferns.group, 'foliage');
-    // (its own top is hung at 0; its clapper is a node of its own)
-    void modelLoader().loadAsync(bellUrl).then(({ scene }) => { scene.traverse((o) => { o.castShadow = o.receiveShadow = true; o.raycast = () => {}; }); scene.scale.setScalar(BELL); scene.position.y = -0.6 * BELL + 0.16; this.bell.add(scene); }).catch((e) => console.error('the bell', e));
+    void modelLoader().loadAsync(bellUrl).then(({ scene, asset }) => {
+      scene.scale.setScalar((asset.extras as { scale: number }).scale); scene.position.y = -RIM;
+      scene.traverse((m) => { const x = m as THREE.Mesh; x.castShadow = x.receiveShadow = true; x.raycast = () => {}; if (x.isMesh) { const mat = x.material as THREE.MeshStandardMaterial; mat.emissive.set(0xffffff); mat.emissiveMap = mat.map; mat.emissiveIntensity = SHINES; moodLit(mat); } });
+      this.bell.add(scene);
+    }).catch((e) => console.warn('no bell to draw', e));
     const beam = (l: number, r: number, x: number, y: number, lies = false): void => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, l, 8), this.wood); m.position.set(x, y, 0); if (lies) m.rotation.z = Math.PI / 2; this.hook.add(m); };
     beam(3.4, 0.17, 1.3, 1.7); beam(1.7, 0.12, 0.6, 3.1, true); beam(0.5, 0.05, 0, 2.85);
-    for (const o of [this.bell, this.hook]) o.traverse((m) => { m.castShadow = m.receiveShadow = true; m.raycast = () => {}; });
+    this.hook.traverse((m) => { m.castShadow = m.receiveShadow = true; m.raycast = () => {}; });
     this.group.add(this.ox.group, this.ferns.group, this.bell, this.hook);
   }
 
@@ -64,7 +68,7 @@ export class FurrowView {
       const [x, y] = drawnAt(i); keep.push([x, y, b.r[i]]);
       if (b.kind[i] === KIND.wizard) hidden ||= this.hides(at, ground(x, y).clone(), camera.cam.position);
     }
-    this.ox.pose(o, at, t, dt, hidden);
+    this.ox.pose(o, at, alpha, t, dt, hidden);
     const bell = thingOf(w, THING.bell);
     this.bell.visible = !!bell;
     if (bell) this.hang(w, bell, t, drawnAt, ground);
@@ -95,7 +99,7 @@ export class FurrowView {
       this.bell.rotation.set(0, -a, Math.sin(t * (walks ? 11 : 2)) * (walks ? 0.3 : 0.05), 'YXZ');
     } else if (bell.fixed) { this.bell.position.copy(ground(bell.x, bell.y)); this.bell.position.y += HOOK; this.bell.rotation.set(0, 0, Math.sin(t * 3) * 0.12); }
     // (on the ground it stands on its rim, a little askew)
-    else { this.bell.position.copy(ground(bell.x, bell.y)); this.bell.position.y += 0.95; this.bell.rotation.set(0, 0.6, 0.13); }
+    else { this.bell.position.copy(ground(bell.x, bell.y)); this.bell.position.y += RIM + 0.03; this.bell.rotation.set(0, 0.6, 0.13); }
   }
 
   /** Three rails between posts; broken, they lie about where he went through. */

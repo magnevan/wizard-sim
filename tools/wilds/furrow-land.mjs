@@ -140,13 +140,13 @@ export function furrowLay({ put, mark, beside, marks, things, fence, bare, trodd
   const field = (s, crop, d, o) => put(`setpiece.field-${crop}`, ...beside(s, d, o), 5, { keep: -9, level: 5, turn: Math.round(Math.atan2(s.uy, s.ux) * 180 / Math.PI + 360) % 360 });
   return {
     farm(s) {
-      // Turid's: a yard 30 m across with the barn at the top of it, its door and the bell's hook to the road (the last fight will be here)
+      // Turid's: a yard 30 m across with the barn at the top of it, its door and the bell's hook to the road (the last fight will be here: nothing stands within 13 u of its middle, nor where a barn 11 u wide has its front)
       mark('farm', ...beside(s, 0, 15));
       if (!house(s, 'barn', 0, 33, 7, { name: "Turid's barn" })) throw new Error("no room for Turid's barn");
       mark('hook-0', ...beside(s, 3.6, 25.2), 1);
       if (!house(s, 'farmhouse', -18, 26, 6, { name: "Turid's house" }) && !house(s, 'croft', -18, 24, 6, { name: "Turid's house" })) say.push("no house at Turid's");
       house(s, 'shed', 18, 25, 5, { name: "Turid's shed" });
-      things(s, [['old-plough', 13, 15, 1.4], ['draw-well', -13, 13, 1.6], ['hay-rick', 9.6, 26, 1.7], ['yoke-buckets', -10, 19, 1], ['baskets', -5.4, 25, 0.9]]);
+      things(s, [['old-plough', 18.5, 13, 1.4], ['draw-well', -18.6, 13, 1.6], ['hay-rick', 10.4, 27, 1.7], ['yoke-buckets', -13.6, 18.6, 1], ['baskets', -8, 25.4, 0.9]]);
       for (const k of [-1, 1]) fence('farm-rail', [[23 * k, 22], [23.4 * k, 14], [21 * k, 7], [13 * k, 5]].map(([d, o]) => beside(s, d, o)), "the fence of Turid's yard", 1.1, 'rail');
       trodden([beside(s, 0, 1), beside(s, 0, 26)], 9, 'the way to the barn'); trodden([beside(s, -10, 15), beside(s, 10, 15)], 12, "Turid's yard");
     },

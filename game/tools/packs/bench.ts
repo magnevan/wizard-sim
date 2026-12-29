@@ -142,47 +142,49 @@ export function fight(pack: readonly Who[], p: Pilot, seed: number, cap = 75, be
 
 /** Did the wizard fall in this step? */
 export const fell = (w: World): boolean => w.bodies.hp[0] <= 0 || w.events.some((e) => e.who === 0 && e.text === 'downed');
-export type Mem = { plan: number[]; button: number; hold: number; rest: number; ring: boolean; leaving: boolean; side: number; drop: boolean; out: boolean; /** Keeps a ward up. */ warded: boolean; /** The pause it still owed when it cast on itself. */ after: number; /** Another wave is to come. */ more: boolean };
-export const newMem = (side: 1 | -1 = 1): Mem => ({ plan: [], button: 0, hold: 0, rest: 20, ring: false, leaving: false, side, drop: false, out: false, warded: false, after: 0, more: false });
+export type Mem = { plan: number[]; button: number; hold: number; rest: number; ring: boolean; leaving: boolean; side: number; drop: boolean; out: boolean; /** Keeps a ward up. */ warded: boolean; /** The pause it still owed when it cast on itself. */ after: number; /** Another wave is to come. */ more: boolean; /** Which wizard it plays. */ seat: number; /** The fallen friend it is healing, or -1. */ friend: number };
+export const newMem = (side: 1 | -1 = 1, seat = 0): Mem => ({ plan: [], button: 0, hold: 0, rest: 20, ring: false, leaving: false, side, drop: false, out: false, warded: false, after: 0, more: false, seat, friend: -1 });
 /** Between two waves: it heals itself and puts its ward back up, and waits. */
 function between(w: World, p: Pilot, m: Mem): PlayerInput {
-  const s = w.seats, b = w.bodies; let buttons = 0, press0 = 0;
+  const s = w.seats, b = w.bodies, me = m.seat; let buttons = 0, press0 = 0;
   if (m.button !== BTN.self) { m.plan = []; m.hold = 0; m.button = BTN.self; m.ring = m.drop = false; }
   if (m.rest > 0) m.rest--;
   else if (m.plan.length) press0 = m.plan.shift()!;
   else if (m.hold > 0) { buttons = m.button; if (!--m.hold) m.rest = 30; }
-  else if (p.casts && s.phase[0] === PHASE.idle && !s.queueLen[0]) { const own = p.heals && b.hp[0] < 0.9 * b.maxHp[0] && s.runes[EL.life - 1] >= 1 ? EL.life : m.warded && !s.ward[0] && s.conc[0] > 50 ? EL.shield : 0; if (own) { m.plan = [own]; m.hold = 3; } }
+  else if (p.casts && s.phase[me] === PHASE.idle && !s.queueLen[me]) { const own = p.heals && b.hp[me] < 0.9 * b.maxHp[me] && s.runes[me * N_EL + EL.life - 1] >= 1 ? EL.life : m.warded && !s.ward[me] && s.conc[me] > 50 ? EL.shield : 0; if (own) { m.plan = [own]; m.hold = 3; } }
   return quantize({ ...NO_INPUT, buttons, press0 });
 }
 /** The spot where a burst takes most of them in, and how many. */
-function crowd(w: World, foes: number[]): [n: number, x: number, y: number] {
+function crowd(w: World, foes: number[], me: number): [n: number, x: number, y: number] {
   const b = w.bodies, at = foes.map((i) => [b.x[i] + b.vx[i] * DROP.late, b.y[i] + b.vy[i] * DROP.late]); let best: [number, number, number] = [0, 0, 0];
-  for (const c of at) { const inn = at.filter((q) => Math.hypot(q[0] - c[0], q[1] - c[1]) < DROP.r); if (inn.length > best[0] && Math.hypot(c[0] - b.x[0], c[1] - b.y[0]) < DROP.far) best = [inn.length, inn.reduce((a, q) => a + q[0], 0) / inn.length, inn.reduce((a, q) => a + q[1], 0) / inn.length]; }
+  for (const c of at) { const inn = at.filter((q) => Math.hypot(q[0] - c[0], q[1] - c[1]) < DROP.r); if (inn.length > best[0] && Math.hypot(c[0] - b.x[me], c[1] - b.y[me]) < DROP.far) best = [inn.length, inn.reduce((a, q) => a + q[0], 0) / inn.length, inn.reduce((a, q) => a + q[1], 0) / inn.length]; }
   return best;
 }
 /** Its next input. `mem` is its own, from newMem. */
 export function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
-  const b = w.bodies, s = w.seats, x = b.x[0], y = b.y[0], off = (i: number) => Math.hypot(b.x[i] - x, b.y[i] - y);
+  const b = w.bodies, s = w.seats, me = m.seat, x = b.x[me], y = b.y[me], off = (i: number) => Math.hypot(b.x[i] - x, b.y[i] - y);
   const near = foes.reduce((a, i) => (off(i) < off(a) ? i : a), foes[0]), close = foes.filter((i) => off(i) < 3.2).length;
   const pick = (of: number[]) => of.reduce((a, i) => (off(i) < off(a) ? i : a), of[0]);
   const wanted = p.first !== undefined ? foes.filter((i) => b.arch[i] === p.first) : p.aim === 'back' ? foes.filter((i) => BACK.has(b.arch[i])) : [];
   const others = p.last !== undefined ? foes.filter((i) => b.arch[i] !== p.last) : foes;
-  const t = wanted.length ? pick(wanted) : pick(others.length ? others : foes), d = off(t), has = (e: number) => s.runes[e - 1] >= 1;
+  const t = wanted.length ? pick(wanted) : pick(others.length ? others : foes), d = off(t), has = (e: number) => s.runes[me * N_EL + e - 1] >= 1;
   const free = [EL.fire, EL.cold, EL.lightning, EL.arcane, EL.earth, EL.water].filter(has);
   if (p.dry === 'leave' && !m.plan.length && !m.hold) m.leaving = m.leaving ? free.length < 5 : free.length === 0;
   // hurt, it keeps away and casts at nothing but who is on it, so that its next runes are Life
-  const rests = m.more && foes.length <= (p.lingers ?? 0) && (free.length < 6 || b.hp[0] < 0.9 * b.maxHp[0]);
-  const hurt = !!p.heals && b.hp[0] < (rests ? 0.9 : p.heals) * b.maxHp[0];
+  const rests = m.more && foes.length <= (p.lingers ?? 0) && (free.length < 6 || b.hp[me] < 0.9 * b.maxHp[me]);
+  // (its own next Life is a fallen friend's, unless it is about to fall itself)
+  const fallen = p.heals ? [...b.downed.subarray(0, MAX_SEATS)].findIndex((v, i) => v > 0 && i !== me && s.active[i] === 1) : -1;
+  const hurt = !!p.heals && b.hp[me] < (rests ? 0.9 : fallen >= 0 ? 0.35 : p.heals) * b.maxHp[me];
   if (hurt && !m.plan.length && !m.hold) m.leaving = off(near) > 2.5 || !free.length;
   if (rests && !m.plan.length && !m.hold) m.leaving = true;
   // whom a burst is for: those at the back while two of them stand together, or anybody
-  const group = wanted.length > 1 && crowd(w, wanted)[0] >= 2 ? wanted : foes;
+  const group = wanted.length > 1 && crowd(w, wanted, me)[0] >= 2 ? wanted : foes;
   let mx = 0, my = 0, aimAt = t;
   const hugs = wanted.length > 0 || p.dry === 'strike', gap = m.leaving ? 99 : free.length ? p.gap ?? 5.5 : hugs ? 1.2 : 5;
   if (p.feet === 'circle') { const a = Math.atan2(y, x) + 0.35 * m.side, k = 9; mx = Math.cos(a) * k - x; my = Math.sin(a) * k - y; }
   else if (p.feet === 'push' && !m.out) { mx = 1; my = -y * 0.3; m.out = !foes.some((i) => b.x[i] > x - 1); }
   else if (p.feet === 'keep' || p.feet === 'push') {
-    if (d > gap + 1) { const [gx, gy] = wayTo(w, 0, b.x[t], b.y[t]); mx = (gx - x) / d; my = (gy - y) / d; } else if (d < gap - 1) { mx = (x - b.x[t]) / d; my = (y - b.y[t]) / d; } else { mx = (-(b.y[t] - y) / d) * 0.6 * m.side; my = ((b.x[t] - x) / d) * 0.6 * m.side; }
+    if (d > gap + 1) { const [gx, gy] = wayTo(w, me, b.x[t], b.y[t]); mx = (gx - x) / d; my = (gy - y) / d; } else if (d < gap - 1) { mx = (x - b.x[t]) / d; my = (y - b.y[t]) / d; } else { mx = (-(b.y[t] - y) / d) * 0.6 * m.side; my = ((b.x[t] - x) / d) * 0.6 * m.side; }
     for (const i of foes) { const e = off(i); if (i !== t && e < 4) { mx += ((x - b.x[i]) / e) * (4 - e) * 0.4; my += ((y - b.y[i]) / e) * (4 - e) * 0.4; } }
     // off the room's edge: round, not into it
     const ex = w.dims.w / 2 - 6, ey = w.dims.h / 2 - 6;
@@ -190,32 +192,37 @@ export function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
   }
   let buttons = 0, press0 = 0;
   // on itself, also while it keeps away: a heal, or a ward if it wears none
-  if (p.casts && !m.plan.length && !m.hold && s.phase[0] === PHASE.idle && !s.queueLen[0]) {
-    if (p.wards && (s.ward[0] || b.hp[0] < p.wards * b.maxHp[0])) m.warded = true;
-    const own = hurt && has(EL.life) ? EL.life : m.warded && !s.ward[0] && s.conc[0] > 50 ? EL.shield : 0;
+  if (p.casts && !m.plan.length && !m.hold && s.phase[me] === PHASE.idle && !s.queueLen[me]) {
+    if (p.wards && (s.ward[me] || b.hp[me] < p.wards * b.maxHp[me])) m.warded = true;
+    const own = hurt && has(EL.life) ? EL.life : m.warded && !s.ward[me] && s.conc[me] > 50 ? EL.shield : 0;
     if (own) { m.plan = [own]; m.button = BTN.self; m.hold = 3; m.ring = m.drop = false; m.after = m.rest; m.rest = Math.min(m.rest, 10); }
+    else if (fallen >= 0 && has(EL.life)) { m.friend = fallen; m.plan = [EL.life]; m.button = BTN.force; m.hold = 165; m.ring = m.drop = false; m.rest = Math.min(m.rest, 10); }
   }
   const spares = m.more && p.saves !== undefined && !hurt && foes.length <= p.saves, ready = !spares || free.length > 3;
-  if (p.casts && (!m.leaving || m.button === BTN.self && (m.plan.length || m.hold))) {
+  if (m.friend >= 0 && (!b.downed[m.friend] || !m.plan.length && !m.hold)) { m.plan = []; m.hold = 0; m.friend = -1; m.rest = 20; }
+  const heals = m.friend >= 0;
+  if (heals) { const dx = b.x[m.friend] - x, dy = b.y[m.friend] - y, far = Math.hypot(dx, dy); if (far > 7) { mx += (dx / far) * 1.5; my += (dy / far) * 1.5; } }
+  if (p.casts && (heals || !m.leaving || m.button === BTN.self && (m.plan.length || m.hold))) {
     if (m.rest > 0) m.rest--;
     else if (m.plan.length) press0 = m.plan.shift()!;
     else if (m.hold > 0) { buttons = m.button; if (!--m.hold) { m.rest = m.button === BTN.self ? Math.max(30, m.after) : p.pace ?? 8; } }
-    else if (s.phase[0] === PHASE.idle) {
+    else if (s.phase[me] === PHASE.idle) {
       const n = Math.min(d, off(near));
       m.ring = m.drop = false;
-      if (b.heldBy[0] >= 0) aimAt = b.heldBy[0];
+      if (b.heldBy[me] >= 0) aimAt = b.heldBy[me];
       const best = (list: readonly (readonly number[])[]) => (ready ? list.find((q) => q.length <= (spares ? 1 : p.mix ?? 3) && q.every(has)) : undefined);
       const cast = (q: readonly number[], ring: boolean) => { m.plan = [...q]; m.button = ring ? BTN.weapon : BTN.force; m.hold = ring ? 40 : q.includes(EL.earth) ? 40 : 165; m.ring = ring; };
       // a crowd round it: a ring. One in reach: what reaches it. None left: the staff
       const ring = close >= 3 ? best(RINGS) : undefined, long = d < LONG ? best(d < 5 ? NEAR : FAR) : undefined;
-      const drop = p.bursts && !hurt && !(close >= 3) && crowd(w, group)[0] >= 2 ? best(DROPS) : undefined;
+      const drop = p.bursts && !hurt && !(close >= 3) && crowd(w, group, me)[0] >= 2 ? best(DROPS) : undefined;
       if (ring) cast(ring, true); else if (drop) { m.plan = [...drop]; m.button = BTN.area; m.hold = 3; m.drop = true; } else if (long) cast(long, false);
       else if (n < 2) { m.plan = []; m.button = BTN.force; m.hold = 2; }
     }
   }
   if (!free.length && off(near) < 2 && p.last === undefined) aimAt = near;
+  if (heals) aimAt = m.friend;
   const l = Math.hypot(mx, my) || 1, ring = m.ring && (buttons || m.hold > 0);
-  const spot = m.drop && (m.plan.length || m.hold > 0) ? crowd(w, group) : undefined;
+  const spot = m.drop && (m.plan.length || m.hold > 0) ? crowd(w, group, me) : undefined;
   return quantize({ ...NO_INPUT, buttons, press0, moveX: Math.abs(mx) + Math.abs(my) > 0.05 ? (mx / l) * 127 : 0, moveY: Math.abs(mx) + Math.abs(my) > 0.05 ? (my / l) * 127 : 0, aimX: ring || m.button === BTN.self && (buttons || m.hold > 0) ? 0 : ((spot?.[0] ? spot[1] : b.x[aimAt]) - x) * 32, aimY: ring || m.button === BTN.self && (buttons || m.hold > 0) ? 0 : ((spot?.[0] ? spot[2] : b.y[aimAt]) - y) * 32 });
 }
 

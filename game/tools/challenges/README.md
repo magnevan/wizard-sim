@@ -5,7 +5,7 @@ A place in the game (`#challenge`) where a player fights made fights and rates t
 ## Adding a round
 
 1. Read the record first: `npm run fight-ratings`. It sets each rating beside its guess. Look for what your kind of fight was wrong about before.
-2. Copy `packages/sim/src/challenges/round-1.ts` to a new file and put it first in `ROUNDS` (`challenges/index.ts`). A round is four to eight fights by one builder. What each field means is in `challenges/challenge.ts`. `place` is one of the `PLACES` there, spots along the first road through the wilds (the `trip` room) that the fight's x and y count from; y runs down the screen. Pictures of what stands at each: `npm run check:fights -- --looks`. To add a place, find open, level ground in the trip room's picture. The screen shows about 21 u to either side of the wizard, 19 up and 10 down: the whole first group has to be in there, or nobody can say how hard it looks (a test checks). Those who come later walk in from 23 u or more to the side.
+2. Copy `packages/sim/src/challenges/round-1.ts` to a new file and put it first in `ROUNDS` (`challenges/index.ts`). A round is four to eight fights by one builder, all for one wizard or all for two. What each field means is in `challenges/challenge.ts`. `place` is one of the `PLACES` there, spots along the first road through the wilds (the `trip` room) that the fight's x and y count from; y runs down the screen. Pictures of what stands at each: `npm run check:fights -- --looks`. To add a place, find open, level ground in the trip room's picture. The screen shows about 21 u to either side of the wizard, 19 up and 10 down: the whole first group has to be in there, or nobody can say how hard it looks (a test checks). Those who come later walk in from 23 u or more to the side.
    The player walks up to a fight, as in the game: its enemies keep their places until somebody is within 8 u of one or hurts one, so there is time to ward, buff and place things. Guess with that in mind, and keep the start more than 8 u from everybody. `sudden` sends them at once, as at a night's camp, for a fight that is about being surprised.
 3. Give each fight one question of its own. A good one has two answers that are both tempting, and differs from the rest of the round.
 4. Write the guess before you try the fight with a script, then try it and change the guess only for a reason you write in `why`:
@@ -15,7 +15,7 @@ A place in the game (`#challenge`) where a player fights made fights and rates t
 Rules that keep the ratings honest:
 - The name tells what a player can see, never how hard it is or what comes later.
 - Never change a fight that has been rated: ratings are tied to its layout (`setupOf`), and a changed one starts over. Make a new fight with a new id. Never change its guess either.
-- Guess for one wizard. With friends the enemies are the same, and those ratings are kept apart.
+- A round is made and guessed for one wizard, or for two with `players: 2`. The enemies are the same however many play, and only ratings by as many as it was made for count against the guess. What a second wizard is worth: [the measurements](../../../docs/explorations/2026-12-29-what-a-friend-is-worth.md). For a round for two, try it with `ON=2 FIGHTS=your-id npx vitest run --config vitest.probe.config.ts tools/challenges/party.probe.ts`.
 
 ## How far to trust the scripts
 

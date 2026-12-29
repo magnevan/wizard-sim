@@ -166,6 +166,7 @@ export class FurrowYardView {
   sync(w: World, alpha: number, dt: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
     const y = yokeNow(w), ox = oxNow(w), site = yokeSite(w);
     if (!y || !ox || !site) { this.ox.wear(false); this.hide(); return; }
+    if (!this.ox.drawn) { this.hide(); return; }
     if (!this.group.parent) this.parent.add(this.group, this.folk);
     const t = (w.clock[0] + alpha) / 60;
     dt = clamp(dt, 0, 0.1);

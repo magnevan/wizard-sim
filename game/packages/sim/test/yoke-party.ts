@@ -55,9 +55,9 @@ export function walk(w: World, s: number, p: Party, x: number, y: number): { mov
     const posts: [number, number][] = [[o.chest[0] + ux * 4, o.chest[1] + uy * 4], [o.chest[0] - uy * 4, o.chest[1] + ux * 4], [o.hind[0] - vy * 4, o.hind[1] + vx * 4], [o.hind[0] - vx * 4, o.hind[1] - vy * 4], [o.hind[0] + vy * 4, o.hind[1] - vx * 4], [o.chest[0] + uy * 4, o.chest[1] - ux * 4]];
     const near = (q: readonly [number, number]): number => posts.reduce((a, c, i) => (far(...c, ...q) < far(...posts[a], ...q) ? i : a), 0), from = near(me), end = near([x, y]);
     const on = (end - from + 6) % 6, back = 6 - on;
-    // (what lies close by him is gone for straight from the post it is nearest to)
+    // (what lies close by him is gone for straight from the post it is nearest to, or from nearer than that)
     if (q.n < 0) to = posts[(from + p.side[s] + 6) % 6];
-    else if (!on) to = far(...me, ...posts[from]) < 1.2 ? [x, y] : posts[from];
+    else if (!on) to = far(...me, ...posts[from]) < 1.2 || far(...me, x, y) < far(...posts[from], x, y) ? [x, y] : posts[from];
     else { if (!p.side[s] || on < back - 1 || back < on - 1) p.side[s] = on <= back ? 1 : -1; to = posts[(from + p.side[s] + 6) % 6]; }
   } else p.side[s] = 0;
   const [px, py] = wayTo(w, s, ...to), dx = px - me[0], dy = py - me[1], n = Math.hypot(dx, dy) || 1;

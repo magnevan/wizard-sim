@@ -2,7 +2,7 @@
  * The ox who follows a bell, played for a still (shots.ts `ox`, sim ox.ts): seat 0 takes the bell and leads him by the road's markers,
  * seat 1 walks in the furrow behind him and the others beside him, and now and then a goblin near a wizard falls. `to`: the marker seat 0 has come to, then `ticks` on.
  */
-import { AI, ARCHETYPES, BTN, EL, KIND, MAX_SEATS, NO_INPUT, THING, farmSite, floorDisc, layOx, markerOf, moment, moveThing, oxNow, quantize, startYoke, step, thingOf, type World } from '@wizard-sim/sim';
+import { AI, ARCHETYPES, BTN, EL, KIND, MAX_SEATS, NO_INPUT, THING, YOKE_GIFT, farmSite, floorDisc, layOx, markerOf, moveThing, oxNow, quantize, startYoke, step, thingOf, yokeNow, type World } from '@wizard-sim/sim';
 import { stageYoke } from './shots-yoke';
 import type { View3D } from './view3d/view3d';
 
@@ -81,8 +81,8 @@ export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMome
       layOx(world, y.mid.x, y.mid.y, 0.75); startYoke(world, y, round);
       const on = stageYoke(world, view, round < 2 ? 'taut' : what === 'round-3' ? 'hung' : 'end', what === 'after' ? 60 : ticks + (what === 'end' ? 260 : 90));
       if (what !== 'after' && what !== 'gift') return on;
-      // (seconds into her handing the stone over)
-      if (what === 'gift') { for (let n = 0; n < 1800 && moment(world)?.name !== 'gift'; n++) go(1, y.turid.x - 2, y.turid.y + 3); go(130, y.turid.x - 2, y.turid.y + 3); return () => go(1, y.turid.x - 2, y.turid.y + 3, false); }
+      // (as she begins to say it: the card only shows for what is given while the page looks on, so window.__advance(200) runs into it)
+      if (what === 'gift') { for (let n = 0; n < 1800 && yokeNow(world)?.line !== YOKE_GIFT; n++) go(1, y.turid.x - 2, y.turid.y + 3); return () => go(1, y.turid.x - 2, y.turid.y + 3, false); }
       go(1200, y.turid.x - 2, y.turid.y + 3);
     }
   }

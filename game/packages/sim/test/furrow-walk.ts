@@ -1,6 +1,7 @@
 /** A test wizard on the land of the long furrow (furrow-land.ts): takes the bell, leads the ox home and fights for his yoke there, alone or with friends who come along, for furrow-land.test.ts and for the lands dealt when the game is published (scripts/deal-lands.mjs). */
 import { BTN, KIND, MAX_SEATS, NO_INPUT, OX_DOES, STOP_PHASE, THING, YOKE_PHASE, bellTaken, botInput, carriedBy, createWorld, inReach, logFences, markerOf, newBotMemory, oxHome, oxNow, quantize, step, stopPhase, thingOf, yokeNow, yokeOn, yokeSite, type BotMemory, type PlayerInput, type Room, type World } from '../src';
 import { clearWay, wayTo } from '../src/nav';
+import { segLen } from '../src/walls';
 import { clear, fightOn, party, walk } from './yoke-party';
 
 type Pt = readonly [number, number];
@@ -41,10 +42,14 @@ function pastLogs(w: World, me: Pt, at: Pt, other: boolean): Pt {
   const side = (a: Pt, b: Pt, c: Pt): number => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   for (const f of logFences(w)) {
     if (f.broke) continue;
-    const l = Math.hypot(f.x2 - f.x1, f.y2 - f.y1) || 1, ux = (f.x2 - f.x1) / l, uy = (f.y2 - f.y1) / l, end = (u: number): Pt => [f.x1 + ux * u, f.y1 + uy * u], a = end(-1), b = end(l + 1);
-    if (side(a, b, me) * side(a, b, at) >= 0 || side(me, at, a) * side(me, at, b) >= 0) continue;
-    const ways = [end(-1.8), end(l + 1.8)].sort((p, q) => off(me, p) + off(p, at) - off(me, q) - off(q, at));
-    return ways[other ? 1 : 0];
+    const l = Math.hypot(f.x2 - f.x1, f.y2 - f.y1) || 1, ux = (f.x2 - f.x1) / l, uy = (f.y2 - f.y1) / l, a: Pt = [f.x1, f.y1], b: Pt = [f.x2, f.y2], here = side(a, b, me);
+    if (here * side(a, b, at) >= 0) continue;
+    // (a line that only just misses its end still catches on it)
+    if (side(me, at, a) * side(me, at, b) > 0 && Math.min(segLen(...a, ...me, ...at), segLen(...b, ...me, ...at)) > 1.1) continue;
+    // on this side to beyond the end, and from there across
+    const over = here > 0 ? 1 : -1, corner = (u: number, v: number): Pt => [f.x1 + ux * u + uy * over * v, f.y1 + uy * u - ux * over * v];
+    const u = [-2.2, l + 2.2].sort((p, q) => off(me, corner(p, 0)) + off(corner(p, 0), at) - off(me, corner(q, 0)) - off(corner(q, 0), at))[other ? 1 : 0];
+    return off(me, corner(u, -1)) < 1 ? corner(u, 1.5) : corner(u, -1);
   }
   return at;
 }

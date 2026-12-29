@@ -43,12 +43,16 @@ export function leadHome(w: World, secs = 600, watch?: (w: World) => void): { se
   const b = w.bodies, hook = markerOf(w.def, 'hook-0')!, goal: Pt = [hook.x, hook.y + 1.2], way = byRoad(w, [b.x[0], b.y[0]], goal, true), m = markerOf(w.def, 'farm')!;
   way.splice(-1, 0, [m.x, m.y]);
   // `still`: ticks without coming nearer to the next point. After a while it walks straight at it, then some other way, and at last to the point after it
-  let shoves = 0, was = 0, n = 0, t = 0, still = 0, best = Infinity;
+  // (whoever holds it up is fought until nobody does)
+  const mem = newBotMemory(), held = (): boolean => b.kind.some((kind, i) => kind === KIND.enemy && b.hp[i] > 0 && off([b.x[0], b.y[0]], [b.x[i], b.y[i]]) < 7);
+  let shoves = 0, was = 0, n = 0, t = 0, still = 0, best = Infinity, fights = false;
   for (; t < secs * 60; t++) {
     if (!carriedBy(w, 0)) { if (thingOf(w, THING.bell)!.fixed) return { secs: Math.round(t / 60), shoves, why: '' }; if (b.downed[0] || !inReach(w, 0)) { tick(w, b.downed[0] ? NO_INPUT : toward(w, bellAt(w))); continue; } press(w); continue; }
     while (n < way.length - 1 && (off([b.x[0], b.y[0]], way[n]) < 2.5 || still > 300)) { n++; still = 0; best = Infinity; }
+    fights = (fights || still > 30) && held();
     const ox = oxNow(w)!, me: Pt = [b.x[0], b.y[0]], behind = off(ox.chest, me), d = off(me, way[n]);
     if (off(me, goal) < 2) press(w);
+    else if (fights) { still = 0; best = Infinity; tick(w, botInput(w, 0, mem)); }
     else if (behind > 17 && ox.does !== OX_DOES.backs) tick(w, NO_INPUT);
     else {
       if (d < best - 0.3) { best = d; still = 0; } else still++;

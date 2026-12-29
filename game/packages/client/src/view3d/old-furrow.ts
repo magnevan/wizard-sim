@@ -39,7 +39,7 @@ export class OldFurrow {
   readonly def: World['def'];
   private readonly group = tag(new THREE.Group(), 'foliage');
   private readonly all: Fern[] = [];
-  private readonly earth = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -30 });
+  private readonly earth = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 });
   private ferns: THREE.InstancedMesh | null = null;
 
   constructor(w: World, parent: THREE.Object3D, ground: Ground) {
@@ -56,10 +56,10 @@ export class OldFurrow {
     const pos: number[] = [], col: number[] = [], index: number[] = [];
     pts.forEach(([x, y], n) => {
       const a = pts[Math.max(0, n - 2)], b = pts[Math.min(pts.length - 1, n + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, px = -(b[1] - a[1]) / l, py = (b[0] - a[0]) / l, k = back(n), tall = oldFern(k), s0 = seed + n * 11.3;
-      const dark = n === 0 || n === pts.length - 1 ? 0 : 0.94 - 0.34 * smooth(0.1, 0.6, k);
+      const end = Math.min(n, pts.length - 1 - n) / 5, dark = Math.min(1, end) * (0.97 - 0.12 * smooth(0.1, 0.6, k));
       for (let e = 0; e < 4; e++) {
-        const s = [-1, -0.62, 0.62, 1][e] * (HALF - 0.4 + 0.7 * (hash(s0 + e * 7.7) - 0.5)), g = ground(x + px * s, y + py * s), lit = 0.8 + 0.35 * hash(s0 + e * 3.3);
-        pos.push(g.x, g.y + 0.08, g.z); col.push(0.105 * lit, 0.058 * lit, 0.032 * lit, e % 3 ? dark : 0);
+        const s = [-1, -0.62, 0.62, 1][e] * (HALF - 0.6 + 1.5 * (hash(s0 + e * 7.7) - 0.5)) * (0.55 + 0.45 * Math.min(1, end)), g = ground(x + px * s, y + py * s), lit = 0.7 + 0.75 * hash(s0 + e * 3.3);
+        pos.push(g.x, g.y + 0.12, g.z); col.push(0.125 * lit, 0.072 * lit, 0.042 * lit, e % 3 ? dark : 0);
         if (n && e < 3) { const q = n * 4 + e; index.push(q - 4, q, q - 3, q - 3, q, q + 1); }
       }
       for (let f = 0; f < EACH; f++) {
@@ -74,7 +74,7 @@ export class OldFurrow {
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(index);
-    const m = new THREE.Mesh(g, this.earth); m.receiveShadow = true; m.raycast = () => {}; this.group.add(m);
+    const m = new THREE.Mesh(g, this.earth); m.receiveShadow = true; m.renderOrder = 2; m.raycast = () => {}; this.group.add(m);
   }
 
   /** `mid`, `keep`, `sunk`: as FernsView.sync has them. */

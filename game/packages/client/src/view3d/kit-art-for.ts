@@ -55,6 +55,7 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
     if (kind === 'banner') { models.add(String(it.parts?.cloth ?? 'banner-cloth')); files.add(`textures/banner-${it.parts?.emblem ?? ''}.png`); }
     if (cls === 'cliff' && !green && !/^(pass|chalk)/.test(data.land ?? '')) models.add('cliff-run');   // (theirs are crags, world/kit-rocks.ts)
     if (it.p === 'setpiece.defence-tower') { models.add('battery-flame-head'); models.add('spiked-barricade'); }   // drawn by view3d/battery.ts
+    if (it.p === 'dress.vein-well') models.add('fern');   // the ferns of the ox's furrow, on the one land that has this well (view3d/old-furrow.ts)
     if (it.p === 'setpiece.armillary') models.add('hanging-ring');   // drawn by view3d/court-ring.ts
     if (it.p === 'setpiece.battery-tower') textures.add('pipe-band');   // battery-tower.ts
     if (cls === 'glyph') { textures.add('glyph-runes'); textures.add('glyph-medallion'); }   // kit-glyph.ts

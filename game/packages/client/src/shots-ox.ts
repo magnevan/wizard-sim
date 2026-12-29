@@ -32,8 +32,8 @@ export function stageOx(world: World, view: View3D, to: string, ticks: number): 
   return () => next(true);
 }
 
-/** What there is to see on a land of the long furrow: the start; the furrow to the knee and over their heads; the camp, the field being loaded; the bell carried with the ox after it; the road home, and the farm before and after the bell hangs. */
-export type FurrowLandMoment = 'start' | 'knee' | 'tall' | 'camp' | 'loading' | 'runner' | 'road' | 'farm' | 'after';
+/** What there is to see on a land of the long furrow: the start; the furrow to the knee and over their heads; the camp, the field being loaded; the bell carried with the ox after it; the road home, and the farm before and after the bell hangs, and the runner asleep. */
+export type FurrowLandMoment = 'start' | 'knee' | 'tall' | 'camp' | 'loading' | 'runner' | 'road' | 'farm' | 'after' | 'asleep';
 
 /** Two wizards set down there, on whatever land it is (sim furrow-land.ts), then `ticks` on. */
 export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMoment, ticks: number): () => void {
@@ -56,7 +56,7 @@ export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMome
   let last = 0; while (markerOf(world.def, `furrow-${last + 1}`)) last++;
   const nearest = (m: { x: number; y: number }): number => Array.from({ length: last + 1 }, (_, n) => n).reduce((best, n) => (Math.hypot(at(`furrow-${n}`).x - m.x, at(`furrow-${n}`).y - m.y) < Math.hypot(at(`furrow-${best}`).x - m.x, at(`furrow-${best}`).y - m.y) ? n : best), 0);
   const place = (id: string, dy: number, secs: number): void => { const m = at(id); go(100, m.x, m.y + 45); go(Math.round(secs * 60), m.x, m.y + dy); };
-  if (what === 'start') { const m = at('turid-0'); go(150, m.x - 2, m.y + 2.4); }
+  if (what === 'start') place('turid-0', 2.6, 2.2);
   else if (what === 'knee' || what === 'tall') { const m = at(`furrow-${Math.round(last * (what === 'knee' ? 0.68 : 0.22))}`); go(40, m.x, m.y); }
   else if (what === 'camp') place('fire', 11, 0.6);
   else if (what === 'loading') place('loading', 8, 0.6);
@@ -65,6 +65,7 @@ export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMome
   else {
     leads(4); const p = at(`furrow-1`), h = at('hook-0'); go(200, p.x, p.y); go(200, h.x, h.y + 2.6);
     if (what === 'after') { step(world, [quantize({ ...NO_INPUT, buttons: BTN.use }), ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]); go(1200, h.x - 1, h.y + 4); }
+    if (what === 'asleep') { step(world, [quantize({ ...NO_INPUT, buttons: BTN.use }), ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]); place('sleeper-0', 2.5, 3); }
   }
   const x = b.x[0], y = b.y[0];
   go(ticks, x, y);

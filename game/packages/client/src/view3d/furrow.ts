@@ -3,10 +3,11 @@
  * ground or on its hook, and the log fences whole and broken. All of it is read from the world, so a rollback and a late joiner see the same.
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, THING, bellHungAt, isFurrowLand, isOx, logFences, markerOf, oxNow, thingOf, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, THING, bellHungAt, bellTaken, isFurrowLand, isOx, logFences, markerOf, oxNow, thingOf, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import type { Camera3D } from './camera3d';
 import { FernsView, smooth } from './furrow-ferns';
+import { FurrowBirds } from './furrow-birds';
 import { OldFurrow } from './old-furrow';
 import { modelLoader } from '../world/gltf';
 import bellUrl from '../../../../content/assets/furrow/bell.glb?url';
@@ -33,6 +34,7 @@ export class FurrowView {
   private readonly ferns = new FernsView();
   /** The furrow from before the party came, on a land that has one. */
   private old: OldFurrow | null = null;
+  private birds: FurrowBirds | null = null;
   private readonly bell = new THREE.Group();
   private readonly hook = new THREE.Group();
   private readonly fences: Fence[] = [];
@@ -71,7 +73,7 @@ export class FurrowView {
     for (const [x, y] of back) keep.push([x, y, 1.2]);
     const mid = [camera.target.x - at[0].x + back[0][0], camera.target.z - at[0].z + back[0][1]] as const, hung = bellHungAt(w), sunk = hung < 0 ? 0 : smooth(0, SINK, t - hung / 60);
     this.ferns.sync(w, alpha, dt, mid, keep, ground, sunk);
-    if (isFurrowLand(w)) { if (this.old?.def !== w.def) { this.old?.dispose(); this.old = new OldFurrow(w, this.group, ground); } this.old.sync(w, dt, mid, keep, sunk); } else if (this.old) { this.old.dispose(); this.old = null; }
+    if (isFurrowLand(w)) { if (this.old?.def !== w.def) { this.old?.dispose(); this.old = new OldFurrow(w, this.group, ground); } this.old.sync(w, dt, mid, keep, sunk); (this.birds ??= new FurrowBirds(this.group)).sync(t, camera.target, at[0], !bellTaken(w)); } else if (this.old) { this.old.dispose(); this.birds?.dispose(); this.old = this.birds = null; }
     this.fence(w, t, ground);
     const h = markerOf(w.def, 'hook-0');
     this.hook.visible = !!h;

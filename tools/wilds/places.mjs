@@ -197,6 +197,8 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       // nobody is on it. They come from off the screen at both ends once somebody is halfway over (trip-stops.ts); the stakes on the banks say whose bridge it is
       const end = s.over.far, seen = Math.abs(s.ux) > 0.5 ? 25 : 20;
       mark('bridge', s.x, s.y, 0);
+      // (soldiers held on it from both ends, in the war)
+      if (wide?.trouble === 'war') [[-1.2, 1], [1.2, -1], [-3, -1], [3, 1]].forEach(([d, o], n) => mark(`bridge-held-${n}`, s.x + s.ux * d - s.uy * o, s.y + s.uy * d + s.ux * o, 0));
       [-1, 1].forEach((k, n) => { const from = s.e.pts[s.i + k * Math.ceil(Math.max(end + 9, seen) / 2)]; mark(`bridge-from-${n}`, ...from, 0); });
       for (const k of [-1, 1]) for (const o of [-6.2, 6.2]) [3.4, 5.4, 7.4].some((d) => put('dress.leaning-stakes', ...beside(s, k * (end + d), o), 0.6, { keep: -9, turn: Math.abs(s.ux) > 0.5 ? outward(s, k) : 'S' })); // (never end on to the camera)
     },
@@ -244,6 +246,21 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       marks(s, 'drill', [[-7, 9.8], [-2.4, 10.4], [2.4, 10.4], [7, 9.8], [0, 6.6], [0.4, 16.4], [-10.6, 14]]);
       things(s, [['chair-throne', 3.4, 17.6, 1.5, { turn: 'S', name: 'the seat of the one who shouts' }], ['weapon-rack', -6, 16.4, 1], ['weapon-rack', 8, 16, 1], ['goblin-tent', -11.4, 18.6, 2.6, { turn: 'S' }], ['skull-pole', -10.6, 7.4, 0.6], ['skull-pole', 10.6, 7.4, 0.6], ['barrel', 11.4, 13, 0.8]]);
       fire(s, -4, 18.6);
+    },
+    // goblins of straw in rows, and gaps in the rows where real ones stand (trip-stops.ts). The snow lies on those who never move
+    straw(s) {
+      mark('straw', ...beside(s, 0, 12));
+      const cell = (col, row) => [(col - 4) * 3.5 + (row % 2 ? 0.9 : -0.4), 7 + row * 3.7], real = [[1, 0], [3, 0], [2, 1], [6, 0], [5, 1], [7, 1], [1, 2], [3, 2], [2, 3], [6, 3], [5, 2]];
+      marks(s, 'straw', real.map(([c, r]) => cell(c, r)));
+      for (let row = 0; row < 5; row++) for (let col = 0; col < 9; col++) if (!real.some(([c, r]) => c === col && r === row)) { const [d, o] = cell(col, row); put('dress.straw-soldier', ...beside(s, d + 0.5 * Math.sin(col * 7 + row * 3), o + 0.4 * Math.sin(col * 3 + row * 5)), 0.7, { keep: -9, level: 1, turn: (360 + ((col * 37 + row * 23) % 31) - 15) % 360, name: 'a straw soldier' }); }
+    },
+    // two holes in the ice, tubs on a sled for the wagon's water, and whoever fetches it
+    waterhole(s) {
+      mark('waterhole', ...beside(s, 0, 11));
+      marks(s, 'waterhole-dip', [[-4.4, 14], [4.6, 14.6]], 2); marks(s, 'waterhole-tub', [[-9.4, 9.4], [9.6, 9.8]], 1.2);
+      marks(s, 'waterhole', [[-6.6, 11.6], [2.2, 12.4], [7, 12.6], [0, 9.4], [-3, 7.4], [3.4, 7], [-11.6, 12.6]]);
+      things(s, [['ice-barrel', -9.4, 9.4, 1.1, { name: 'a tub for the wagon' }], ['ice-barrel', 9.6, 9.8, 1.1, { name: 'a tub for the wagon' }], ['small-sled', -11.4, 7.6, 1.2], ['snow-shovel', 7.4, 16.8, 0.6], ['yoke-buckets', 0.4, 16.8, 1.1], ['skull-pole', -8, 16.6, 0.6]]);
+      fire(s, 12, 14);
     },
     potmakers(s) {
       mark('potmakers', s.x, s.y);
@@ -389,6 +406,28 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       if (!apart.some(([a, r]) => put('dress.standing-stone', ...ring(s, a, r), 1, { keep: -1, turn: 'S', swap: false, name: 'the stone that stands apart' }))) throw new Error('no place for the stone that stands apart');
       if (!apart.some(([a, r]) => put('dress.lantern-post', ...ring(s, a, r), 1, { keep: -1, turn: 'S', name: 'an old lamp by the way in' }))) throw new Error('no place for the lamp by the stones');
       for (let k = 0; k < 22; k++) { const a = (k / 22) * TURN; if (gates.every((g) => turned(a, g) > 0.3)) put('dress.fern', ...ring(s, a, 20.6 + (k % 3)), 0.5, { keep: -1, turn: (k * 137) % 360 }); }
+    },
+    // the slope before the small fort, laid as the test room has it (sledge-scene.mjs): the wagon waits at its top, the gate is at its foot, and the party is most likely to come out by it
+    fort(s) {
+      const on = (x, y) => [s.x + x, s.y + y], TOP = -20, GATE = 16.6, WALL = 22, FRONT = { turn: 'S' };
+      mark('sledge-top', ...on(0, TOP)); mark('sledge-gate', ...on(0, GATE));
+      [[-17, -23], [17, -23]].forEach((p, k) => mark(`hole-${k}`, ...on(...p), 2));
+      [[-12, -33.5], [12, -33.5], [-23, -10], [23, -10]].forEach((p, k) => mark(`way-in-${k}`, ...on(...p), 1.5));
+      mark('fort-yard', ...on(0, WALL + 9));
+      objects.push({ id: 'fort', kind: 'building', building: 'war-fort', name: 'the wall of the fort', at: at(...on(0, WALL)), front: 'S', look: 'mountain-pass' });
+      for (let x = -29; x <= 29; x += 3) wide.shut(...on(x, WALL), 2.4);
+      // crags and spruces up both sides, as thick as the ground there has room for, and none down the screen, where they would hide it
+      const roll = wide.dice('fort');
+      for (let y = TOP - 14; y < WALL - 5; y += 5.6) for (const k of [-1, 1]) {
+        const x = 26.5 + 1.6 * Math.sin(y * 0.31 + k) + (y > 6 ? 2 : 0);
+        put(roll() < 0.6 ? 'dress.crag' : 'setpiece.tree-snowpine', ...on(k * (x + roll()), y), 2, { keep: 0, level: 2, swap: false, turn: Math.floor(roll() * 360) });
+        put('setpiece.tree-snowpine', ...on(k * (x + 5 + roll() * 2), y + 2.8), 1.8, { keep: 0, level: 2, swap: false, turn: Math.floor(roll() * 360) });
+      }
+      for (const [piece, x, y, room, more] of [['barrel', -11, 5.4, 0.7], ['barrel', -12.8, 6.4, 0.7], ['crates', -15, 5.4, 1.1], ['weapon-rack', 10.4, 5.2, 1], ['straw-bales', 14.6, 6, 1.3], ['cauldron', 9, 11, 0.9], ['bench', 12.4, 11.4, 1], ['planks', -17.4, 9.5, 1.2]]) put(`dress.${piece}`, ...on(x, WALL + y), room, { keep: -9, level: 1.2, ...FRONT, ...more });
+      const f = on(6.4, WALL + 12); put('dress.mossy-log', ...f, 1.2, { turn: 'E', scale: 0.42, live: true, keep: -9, name: 'a fire' }); mark(`fire-${fires++}`, ...f);
+      // (who is in it: the captain by day and night, and the post carrier once it is over)
+      mark('eskil', ...on(-6, WALL + 7)); mark('eskil-0', ...on(-6, WALL + 7), 0.8); mark('tormod-there', ...on(-2.6, WALL + 10)); mark('tormod-there-0', ...on(-3.2, WALL + 11), 0.8);
+      trodden([on(0, GATE + 6.5), on(0, WALL + 14)], 5, 'the way through the gate'); trodden([on(-9, WALL + 8), on(9, WALL + 9)], 8, "the fort's yard");
     },
     barrow(s) {
       /** u from the middle to the stones, and how many there are: four wizards and a dozen of the dead have to find room inside. */

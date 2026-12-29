@@ -1135,7 +1135,7 @@ export class View3D implements GameView {
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
       if (w.ox && this.kit.ready) (this.furrow ??= new FurrowView(this.scene)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground, this.camera); else this.furrow?.hide();
       if (w.stag && this.kit.ready) (this.stag ??= new StagView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.camera.target); else this.stag?.hide();
-      if (w.sledge && this.kit.ready) (this.war ??= new WarWagonView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.bodies); else this.war?.hide();
+      if (w.sledge && this.kit.ready) (this.war ??= new WarWagonView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.bodies, this.camera.target); else this.war?.hide();
       // (after the stag's lamps, which say how many lights there are)
       if (w.watch && this.kit.ready) (this.watchFires ??= new WatchFiresView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.watchFires?.hide();
       if (w.carter && this.kit.ready) (this.carterCart ??= new CarterCart(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.carterCart?.hide();

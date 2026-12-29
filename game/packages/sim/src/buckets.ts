@@ -31,6 +31,8 @@ export const BUCKET_DOES = { walks: 0, fills: 1, pours: 2, throws: 3 } as const;
 interface Spot { readonly x: number; readonly y: number }
 export interface BucketJob {
   readonly wells: readonly Spot[];
+  /** Is goblin i one of this fight's? Another may have some of its own. */
+  mine(w: World, i: number): boolean;
   /** Where goblin i carries his full bucket, and what he turns to there; null: nowhere now, he waits. */
   to(w: World, i: number): { x: number; y: number; fx: number; fy: number } | null;
   poured(w: World, i: number): void;
@@ -50,10 +52,10 @@ export function bucketNow(w: World, i: number): BucketNow {
 export function bucketForgets(w: World, i: number): void { w.buckets?.n.fill(0, i * Q.size, (i + 1) * Q.size); }
 
 /** His hole in the ice: they share them out, so that they come from more than one side. */
-const wellFor = (w: World, i: number, job: BucketJob): Spot => { let k = 0; for (let q = MAX_SEATS; q < i; q++) if (isBucketer(w, q) && w.bodies.hp[q] > 0) k++; return job.wells[k % job.wells.length]; };
+const wellFor = (w: World, i: number, job: BucketJob): Spot => { let k = 0; for (let q = MAX_SEATS; q < i; q++) if (isBucketer(w, q) && w.bodies.hp[q] > 0 && job.mine(w, q)) k++; return job.wells[k % job.wells.length]; };
 /** Where goblin i goes now. */
 export function bucketRest(w: World, i: number, job: BucketJob): Rest | undefined {
-  if (!w.buckets || !isBucketer(w, i)) return undefined;
+  if (!w.buckets || !isBucketer(w, i) || !job.mine(w, i)) return undefined;
   const n = w.buckets.n, s = i * Q.size, b = w.bodies;
   if (n[s + Q.does]) return [b.x[i], b.y[i]];
   if (!n[s + Q.full]) { const p = wellFor(w, i, job); return [p.x + ((i % 3) - 1) * 1, p.y + 0.6]; }
@@ -72,7 +74,7 @@ function closeBy(w: World, i: number, reach: number): number {
 export function tickBuckets(w: World, job: BucketJob): void {
   const n = w.buckets!.n, b = w.bodies;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (!isBucketer(w, i)) continue;
+    if (!isBucketer(w, i) || !job.mine(w, i)) continue;
     const s = i * Q.size;
     if (!b.burn[i]) drench(w, i);
     if (b.hp[i] <= 0) continue;

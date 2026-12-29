@@ -131,6 +131,14 @@
     {"id": "lawn-stone-51", "kind": "vignette", "piece": "dress.lawn-stone", "at": [11.25, 23], "front": "S", "turn": 142},
     {"id": "lawn-stone-52", "kind": "vignette", "piece": "dress.lawn-stone", "at": [34.3, 26.5], "front": "S", "turn": 321},
     {"id": "lawn-stone-53", "kind": "vignette", "piece": "dress.lawn-stone", "at": [12.75, 10], "front": "S", "turn": 116},
-    {"id": "lawn-stone-54", "kind": "vignette", "piece": "dress.lawn-stone", "at": [33, 10.75], "front": "S", "turn": 150}
+    {"id": "lawn-stone-54", "kind": "vignette", "piece": "dress.lawn-stone", "at": [33, 10.75], "front": "S", "turn": 150},
+    {"id": "barrel-55", "kind": "vignette", "piece": "dress.barrel", "at": [17.5, 38.6], "front": "S", "turn": 112},
+    {"id": "barrel-56", "kind": "vignette", "piece": "dress.barrel", "at": [16.7, 39.05], "front": "S", "turn": 287},
+    {"id": "crates-57", "kind": "vignette", "piece": "dress.crates", "at": [15.9, 38.3], "front": "S", "turn": 39},
+    {"id": "weapon-rack-58", "kind": "vignette", "piece": "dress.weapon-rack", "at": [27.8, 38.5], "front": "S", "turn": 131},
+    {"id": "straw-bales-59", "kind": "vignette", "piece": "dress.straw-bales", "at": [29.8, 38.8], "front": "S", "turn": 265},
+    {"id": "cauldron-60", "kind": "vignette", "piece": "dress.cauldron", "at": [26.8, 40.9], "front": "S", "turn": 340},
+    {"id": "bench-61", "kind": "vignette", "piece": "dress.bench", "at": [28.2, 41.3], "front": "S", "turn": 79},
+    {"id": "planks-62", "kind": "vignette", "piece": "dress.planks", "at": [19.1, 40.75], "front": "S", "turn": 159}
   ]
 }

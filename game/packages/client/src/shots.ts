@@ -268,6 +268,11 @@ const SHOTS: Record<string, Shot> = {
   // the warlord's wagon before the fort (shots-sledge.ts), `ticks` on
   'war-place': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'place', ticks: 30 },
   'war-letter': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'letter', ticks: 130 },
+  'war-eskil': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'eskil', ticks: 90 }, // (only on a land)
+  'war-straw': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'straw', ticks: 4 }, // (only on a land)
+  'war-waterhole': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'waterhole', ticks: 150 }, // (only on a land)
+  'war-bridge': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'bridge', ticks: 4 }, // (only on a land)
+  'war-overlook': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'overlook', ticks: 60 }, // (only on a land)
   'war-line': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'line', ticks: 200 },
   'war-top': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'top', ticks: 60 },
   'war-worn': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'worn', ticks: 60 },
@@ -453,7 +458,11 @@ const SHOTS: Record<string, Shot> = {
 
 /** The ?shot= scene asked for, if any (undefined for a name it doesn't know). */
 /** A shot by its name; a dealt land's own id (lands.ts) is that land as it starts. */
-export function shotNamed(name: string): Shot | undefined { return SHOTS[name] ?? (isLand(name) ? { room: name as Shot['room'], wiz: [], gob: [], stand: true } : undefined); }
+export function shotNamed(name: string): Shot | undefined {
+  const [land, on] = name.split(':'); // (landb166bef1:war-line is that still on that land)
+  if (on && isLand(land) && SHOTS[on]) return { ...SHOTS[on], room: land as Shot['room'] };
+  return SHOTS[name] ?? (isLand(name) ? { room: name as Shot['room'], wiz: [], gob: [], stand: true } : undefined);
+}
 
 /**
  * The HUD shot's state after its cast: the goblins back where they stood (scene u, in spawn order), seat 0 done casting,

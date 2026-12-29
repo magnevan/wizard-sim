@@ -1,4 +1,5 @@
 // usage: node scripts/play3d-shot.mjs [out-dir] [--gpu] [--only name,name]   (npm run shot:3d)
+// or with --also "<name>=<query>" --only <name> for a still that isn't on the list, as a fight on a dealt land: shot=landb166bef1:war-line&local=0
 // The 3D page's step 0 shots (index.html, docs/explorations/2026-11-25-port-3d-plan.md): the court at several camera
 // distances with two wizards and six goblins standing on the plaza, and a wizard behind the great hall with fading on
 // and off, at 1920 x 1080 (or the shot's `size`), as <name>.png in out-dir (default shots/port-3d/view). Then a perf note: frame and render
@@ -13,7 +14,7 @@ import { startLab, takeOpt } from './lab-page.mjs';
 const args = process.argv.slice(2);
 const gpu = args.includes('--gpu');
 if (gpu) args.splice(args.indexOf('--gpu'), 1);
-const only = takeOpt(args, 'only', '');
+const also = takeOpt(args, 'also', ''), only = takeOpt(args, 'only', '');
 const out = resolve(args.shift() ?? 'shots/port-3d/view');
 mkdirSync(out, { recursive: true });
 
@@ -269,7 +270,7 @@ const SHOTS = [
   // the toll gate in three lengths (--only lengths-short,lengths-standard,lengths-long; -on begun, by s)
   ...['short', 'standard', 'long'].flatMap((m) => [{ name: `lengths-${m}`, q: `shot=lengths&at=${m}` }, ...[1, 4].map((t) => ({ name: `lengths-${m}-on-${t}`, q: `shot=lengths-on&at=${m}&shotTicks=${t * 60}` }))]),
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
-].filter((s) => !only || only.split(',').includes(s.name));
+].concat(also ? [{ name: also.split('=')[0], q: also.slice(also.indexOf('=') + 1) }] : []).filter((s) => !only || only.split(',').includes(s.name));
 
 const ext = process.env.DEV_URL;
 const lab = ext ? { url: (qs) => `${ext}/index.html?${qs}`, stop: () => {} } : await startLab('index', 5293, 'DEV_URL');

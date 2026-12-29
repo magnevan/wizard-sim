@@ -16,8 +16,8 @@ import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
 import { PAWS, crashedFor, isBoar, pawAt } from './boar-moves';
 
-/** Of a kind drawn at once, clods, roots; and s the fallen lie before they sink. */
-const MOST = 24, CLODS = 240, ROOTS = 48, LIES = 3.5, SINKS = 1;
+/** Of a kind drawn at once, clods, roots; and s the fallen lie before they sink (soon: their crowns would hide the pods). */
+const MOST = 24, CLODS = 240, ROOTS = 48, LIES = 1.1, SINKS = 0.9;
 /** Drawn size: u to a model's metre. */
 const SIZE: Readonly<Record<number, number>> = { [ARCH.rootwalker]: 1.4, [ARCH.rootling]: 0.6 };
 /** u it covers in one whole stride, at size 1. */
@@ -161,8 +161,8 @@ export class FurrowFoes {
       const arch = b.arch[i], ours = b.kind[i] === KIND.enemy && isRootFoe(arch), was = this.seen.get(i);
       if (was && (!ours || b.hp[i] <= 0 || was.arch !== arch)) {
         this.seen.delete(i);
-        // (a pod that got up is no longer there either, with its health left)
-        if (was.arch !== ARCH.pod || b.kind[i] !== KIND.enemy) { if (b.hp[i] <= 0) this.fallen.push({ ...was, pose: { ...was.pose }, at: t, seed: i * 7 + Math.floor(t * 60) }); }
+        // (a felled one's place may be taken in the same tick, by a pod of the next to fall; a pod that got up leaves its health, and no husk)
+        if (b.hp[i] <= 0 || (ours && was.arch !== ARCH.pod && was.arch !== arch)) this.fallen.push({ ...was, pose: { ...was.pose }, at: t, seed: i * 7 + Math.floor(t * 60) });
       }
       if (b.kind[i] !== KIND.enemy || b.hp[i] <= 0) continue;
       if (isBoar(arch)) { const [x, y] = at(i); this.boar(w, i, x, y, t, alpha, ground); }
@@ -290,7 +290,7 @@ export class FurrowFoes {
       if (d.arch === ARCH.pod) { this.burst(ground, d.x, d.y, s / 0.55, 9, 1.4, d.seed, HUSK); continue; }
       const size = SIZE[d.arch], p = d.pose, u = clamp(s / 0.55), fell = u * u;
       p.swing = 0; p.lift = 0; p.over = p.over[3] > 0.7 ? ICE : [0.3, 0.25, 0.2, 0.35 * fell];
-      p.head = fell; this.place(g, d.face, size, p, -sink * size * 0.8, 1 - 0.25 * fell);
+      p.head = fell; this.place(g, d.face, size, p, -sink * size * 0.8, 1 - 0.5 * fell);
       this.burst(ground, d.x, d.y, (s - 0.35) / 0.5, 7, size, d.seed, SOIL);
     }
   }

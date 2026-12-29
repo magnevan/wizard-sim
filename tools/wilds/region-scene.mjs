@@ -610,10 +610,12 @@ const clear = (x, y, r) => { for (const t of taken.near(x, y, r + 9)) if (dist(t
 const TILT = 0.45;
 const even = (x, y, r, same = false, tilt = TILT) => { let low = 99, high = -99; const g = new Set(), steps = Math.ceil((2 * r) / G); for (let p = 0; p <= steps; p++) for (let q = 0; q <= steps; q++) { const k = id(...cell(x + (2 * p / steps - 1) * r, y + (2 * q / steps - 1) * r)); low = Math.min(low, lie[k]); high = Math.max(high, lie[k]); g.add(walk[k] ? (same ? groundOf(k).replace(/-?\d+$/, '') : '') : 'no'); } return g.size === 1 && !g.has('no') && high - low < tilt; };
 let n = 0;
+/** The building file of a house, by its name here: a village's, or the ox's own barn. */
+const fileOf = (name) => (name === 'ox-barn' ? name : `village-${name}`);
 /** u from the middle of a long thing to its sides, and to its front and back (it stands on the middle of its plan). */
 const HALF = { 'barge-hall': [3.8, 1.8] };
-/** The same of a house, from the building file it is (tools/kit/buildings/village-<name>), with a little of its eaves. A house stands in the look of whoever built it (tools/kit/looks). */
-const halfOf = (name) => (HALF[name] ??= (() => { const b = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'kit', 'buildings', `village-${name}.building.json`), 'utf8')), half = (k) => { const v = b.volumes.flatMap((q) => q.poly.map((p) => p[k])); return +((Math.max(...v) - Math.min(...v)) / 2 * b.cell * U + 0.4).toFixed(2); }; return [half(0), half(1)]; })());
+/** The same of a house, from the building file it is (tools/kit/buildings, fileOf), with a little of its eaves. A house stands in the look of whoever built it (tools/kit/looks). */
+const halfOf = (name) => (HALF[name] ??= (() => { const b = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'kit', 'buildings', `${fileOf(name)}.building.json`), 'utf8')), half = (k) => { const v = b.volumes.flatMap((q) => q.poly.map((p) => p[k])); return +((Math.max(...v) - Math.min(...v)) / 2 * b.cell * U + 0.4).toFixed(2); }; return [half(0), half(1)]; })());
 const BEARING = { N: 0, E: 90, S: 180, W: 270 };
 function plan(building, x, y, turn) { const [w, d] = halfOf(building), a = ((BEARING[turn] ?? turn) * Math.PI) / 180, f = [Math.sin(a), -Math.cos(a)], out = []; for (const i of [-1, -0.5, 0, 0.5, 1]) for (const j of [-1, -0.33, 0.33, 1]) out.push([x + f[0] * d * j - f[1] * w * i, y + f[1] * d * j + f[0] * w * i]); return out; }
 function put(piece, x, y, r, { turn = 'S', keep = 3.6, level: flat = clamp(r + 1, 2.4, 4), ...more } = {}) {
@@ -621,7 +623,7 @@ function put(piece, x, y, r, { turn = 'S', keep = 3.6, level: flat = clamp(r + 1
   if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > (house ? 3.8 : 3) && trackNear(...p) > 3) : !clear(x, y, r) || !even(x, y, flat, small) || roadNear(x, y) < r * 0.8 + keep || (keep > 0 && trackNear(x, y) < r * 0.8 + 1.4)) return false;
   if ([[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([p, q]) => kindAt(x + p, y + q) === 'D')) return false; // (nothing on a bridge, nor in its walls)
   for (const p of ground ?? [[x, y]]) taken.push([...p, ground ? 1.6 : r]);
-  const what = house ? { kind: 'building', building: `village-${piece.slice(6)}` } : { kind: piece.startsWith('setpiece') ? 'setpiece' : 'vignette', piece };
+  const what = house ? { kind: 'building', building: fileOf(piece.slice(6)) } : { kind: piece.startsWith('setpiece') ? 'setpiece' : 'vignette', piece };
   // (a building's turn is the bearing its front looks along, a long piece's the other way round)
   objects.push({ id: `${piece.split('.')[1]}-${n++}`, ...what, at: at(x, y), ...(typeof turn === 'number' ? { turn: Math.round(ground && !house ? turn + 180 : turn) % 360 } : { front: turn }), ...more });
   return true;

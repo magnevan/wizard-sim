@@ -40,7 +40,8 @@ import { clearWay, ROUTE as WAY, route, wayTo } from './nav';
 import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, nightStartled, NIGHT_VISITOR, ownDay, pressNight, tickNight } from './night-camp';
 import { leftLand, onwardBring, tickOnward } from './onward';
 import { taleEnded, taleOf, type FolkLine } from './folk';
-import { bellLine, bellPost, bellTarget, furrowMid, furrowSpot, furrowStop, givesUp, onLoad, podsAt, wellArm, withFurrow } from './furrow-land';
+import { yokeOn } from './furrow-yard';
+import { bellLine, bellPost, bellTaken, bellTarget, furrowMid, furrowSpot, furrowStop, givesUp, onLoad, podsAt, wellArm, withFurrow } from './furrow-land';
 import { ORDER, joinGroup, setOrder } from './director';
 import type { Packs } from './land-tales';
 import { FIGHT_COINS, newPack, packGive } from './pack';
@@ -1017,7 +1018,8 @@ function director(w: World): void {
   tickSink(w);
   tickFires(w);
   tickHour(w);
-  if (allDown(w)) { holdHaul(w); if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
+  const yoked = yokeOn(w);
+  if (allDown(w) && !yoked) { holdHaul(w); if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
   t.down[0] = 0;
   if (tickNight(w)) { w.enc.state[0] = w.enc.state[1] = 1; tickTired(w, nightPhase(w) === NIGHT_PHASE.fight); return; } // (the road's own fights wait for the morning)
   tickOnward(w);
@@ -1048,7 +1050,7 @@ function director(w: World): void {
   tickNeighbours(w, taleEnded(w));
   if (tickBarn(w, () => run(w, 'way'), (arch, x, y) => foe(w, arch, x, y))) { const k = named('camp'), p = slot(k, SS.phase); if (t.stops[p] === STOP_PHASE.laid && unseen(w, k)) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; } } // (the camp has fewer in it now)
   tickRick(w, RICK_ROAD);
-  if (chairFights(w) || barnFights(w)) { fight = 1; close = true; }
+  if (chairFights(w) || barnFights(w) || yoked) { fight = 1; close = true; }
   w.enc.state[1] = fight;
   wander(w, tickTired(w, close)); // (a fight left behind doesn't count)
 }
@@ -1388,7 +1390,7 @@ export const TRIP_MODE: Mode = withFurrow(withEnemyMagic(withVillagers({
   ],
 }, {
   won: (w, k) => w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won, met: (w, k) => w.trip!.stops[slot(k, SS.met)] === 1, laid: (w, k) => { const p = w.trip!.stops[slot(k, SS.phase)]; return p === STOP_PHASE.laid || p === STOP_PHASE.fight; },
-  lurks, middle: midOf, tag: OUT,
+  lurks, middle: midOf, tag: OUT, left: (w, id) => id === 'calm-turid' && bellTaken(w), // (she goes home, to wait for him there)
   town: { on: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.fight, won: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.won, inLight },
 })));
 

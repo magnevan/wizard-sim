@@ -86,10 +86,9 @@ export function furrowStops(goesRound: number, works: number): readonly Stop[] {
       who: [['wallow-0', BIG_BOAR, 0], ['wallow-1', BOAR, 0]],
       more: [['wallow-2', BOAR, 0]],
     },
-    // a quiet yard with a hook. It is over when the bell hangs there (furrow-land.ts); THE LAST FIGHT, the yoke, goes here
+    // the yard where the yoke is fought: nobody waits there, and it is over when the ox sleeps at his door (furrow-land.ts, furrow-yard.ts). Turid is there from when the bell is taken
     { id: 'farm', at: 'farm', name: "Turid's farm", crews: [], who: [], more: [] },
     { id: 'calm-turid', at: 'turid', name: 'the woman with the halter', out: 'turid', crews: [], who: [], more: [] },
-    { id: 'calm-turid-home', at: 'turid-home', name: 'Turid', out: 'turid-home', crews: [], who: [], more: [] },
     { id: 'calm-jostein', at: 'jostein', name: 'Jostein', out: 'jostein', crews: [], who: [], more: [] },
     { id: 'calm-asta', at: 'asta', name: 'Asta', out: 'asta', crews: [], who: [], more: [] },
     { id: 'calm-runner', at: 'sleeper', name: 'a goblin asleep', out: 'sleeper', crews: [], who: [], more: [] },
@@ -101,7 +100,6 @@ const NOWHERE = { by: A, text: '', secs: 0 } as const;
 const says = (text: string, secs: number): Pick<Crowd, 'first' | 'words'> => ({ first: [[{ by: A, text, secs }]], words: [text] });
 export const FURROW_CROWDS: readonly Crowd[] = [
   { id: 'calm-turid', caught: [], calm: true, stays: true, cast: [1], names: ['Turid'], when: 'before', ...says('Have you seen an ox? Brown. Quite small.', 3.8), tells: [], else: NOWHERE, gift: [] },
-  { id: 'calm-turid-home', caught: [], calm: true, stays: true, cast: [1], names: ['Turid'], when: 'after', first: [[{ by: A, text: "Well. You're late.", secs: 3 }, { by: A, text: 'He was small when he left.', secs: 3 }]], words: ['He was small when he left.'], tells: [], else: NOWHERE, gift: [] },
   { id: 'calm-jostein', caught: [], calm: true, stays: true, cast: [0], names: ['Jostein'], ...says('We asked for one good harvest. This is the eleventh.', 4), tells: [], else: NOWHERE, gift: [] },
   { id: 'calm-asta', caught: [], calm: true, stays: true, cast: [5], names: ['Asta'], ...says('Goblins came and bought sacks. Empty ones!', 3.6), tells: [], else: NOWHERE, gift: [] },
   { id: 'springwell', caught: [0], stays: true, cast: [6], names: ['Eivind'], ...says('I told her to leave that stone where it came up. Then I held the lamp for her.', 5), tells: [], else: NOWHERE, gift: [] },

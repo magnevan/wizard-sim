@@ -1,5 +1,5 @@
 /** What is wrong with a generated road, for trip.test.ts and for the lands dealt when the game is published (scripts/deal-lands.mjs). */
-import { STOPS, TRIP, isCalm, markerOf, stopsNow, type World } from '../src';
+import { STOPS, TRIP, YOKE, isCalm, markerOf, stopsNow, yokeSite, type World } from '../src';
 import { clearWay, wayTo } from '../src/nav';
 import { castFor } from '../src/trip-stops';
 
@@ -58,6 +58,15 @@ export function landFaults(w: World): string[] {
   for (const s of stops) for (const id of new Set([...(s.runner ? [s.runner.to] : []), ...s.crews.flatMap((c) => c.comes ?? [])])) {
     const m = markerOf(w.def, id), mid = markerOf(w.def, s.at)!, d = m ? Math.hypot(m.x - mid.x, m.y - mid.y) : 0;
     if (d > TRIP.arrives.most) faults.push(`${s.id} fetches somebody from ${id}, ${Math.round(d)} u away`);
+  }
+  // (where the ox is fought for he goes wherever his bell does, as far as the fight lets him: nothing may stand there but his barn)
+  const yard = yokeSite(w);
+  if (yard) {
+    const { mid, door } = yard, most = yard.r + YOKE.leash, deep = Math.hypot(door.x - mid.x, door.y - mid.y), ux = (door.x - mid.x) / deep, uy = (door.y - mid.y) / deep;
+    const blocked: string[] = [];
+    for (let a = -most; a <= most; a++) for (let c = -most; c <= most; c++) if (Math.hypot(a, c) < most && !(a * ux + c * uy > deep - 4 && Math.abs(a * uy - c * ux) < 8) && !clearWay(w, mid.x + a, mid.y + c, mid.x + a + 0.9, mid.y + c)) blocked.push(`${a},${c}`);
+    if (blocked.length) faults.push(`the yard isn't open at ${blocked.length} places: ${blocked.slice(0, 4).join(' ')} from its middle`);
+    for (const [what, q] of Object.entries({ hook: { x: yard.hook.x - ux, y: yard.hook.y - uy }, held: yard.held, turid: yard.turid, west: yard.ways[0].from, east: yard.ways[1].from })) if (!reached(q.x, q.y)) faults.push(`no way to the yard's ${what}`);
   }
   return faults;
 }

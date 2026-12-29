@@ -13,12 +13,14 @@ export const FURROW_TROUBLE = { cause: 'camp', tracks: ['camp'], hub: 'village',
 
 /** What ground its places need (roads.mjs PLACES). */
 export const FURROW_PLACES = {
-  farm: { on: 'verge', r: 27, off: 17 }, bell: { on: 'road', r: 24 }, roadhome: { on: 'road', r: 20 },
+  farm: { on: 'verge', r: 27, off: 16 }, bell: { on: 'road', r: 24 }, roadhome: { on: 'road', r: 20 },
   loading: { on: 'verge', r: 17, off: 11 }, oatfield: { on: 'verge', r: 17, off: 11 }, cabbages: { on: 'verge', r: 19, off: 13 }, springwell: { on: 'verge', r: 16, off: 11 }, wallow: { on: 'verge', r: 16, off: 11 },
 };
 
 /** u of road from the bell to the farm: the least, the most, and best; u of it the bell is carried to and fro on (the first there is room for); u before the farm that the log fence stands. */
 const HOME = { least: 230, most: 760, best: 430 }, WALKS = [88, 72, 60], LOGS = { least: 80, most: 190, best: 100 };
+/** u from the road to the middle of Turid's yard. (That the 22 u round it are open ground is checked on every land that is dealt: sim test/road-check.ts.) */
+const YARD = 12;
 /** u from the start along the road that Turid waits, and how near it is best. */
 const TURID = { from: 46, to: 260, best: 90 };
 /** u the farm lies from the start: best at least the first, and never less than the second. And u of yesterday's field from the furrow at the most, where the land has room for it. */
@@ -146,15 +148,19 @@ export function furrowLay({ put, mark, beside, marks, things, fence, bare, trodd
   const field = (s, crop, d, o) => put(`setpiece.field-${crop}`, ...beside(s, d, o), 5, { keep: -9, level: 5, turn: Math.round(Math.atan2(s.uy, s.ux) * 180 / Math.PI + 360) % 360 });
   return {
     farm(s) {
-      // Turid's: a yard 30 m across with the barn at the top of it, its door and the bell's hook to the road (the last fight will be here: nothing stands within 13 u of its middle, nor where a barn 11 u wide has its front)
-      mark('farm', ...beside(s, 0, 15));
-      if (!house(s, 'barn', 0, 33, 7, { name: "Turid's barn" })) throw new Error("no room for Turid's barn");
-      mark('hook-0', ...beside(s, 3.6, 25.2), 1);
-      if (!house(s, 'farmhouse', -18, 26, 6, { name: "Turid's house" }) && !house(s, 'croft', -18, 24, 6, { name: "Turid's house" })) say.push("no house at Turid's");
-      house(s, 'shed', 18, 25, 5, { name: "Turid's shed" });
-      things(s, [['old-plough', 18.5, 13, 1.4], ['draw-well', -18.6, 13, 1.6], ['hay-rick', 10.4, 27, 1.7], ['yoke-buckets', -13.6, 18.6, 1], ['baskets', -8, 25.4, 0.9]]);
-      for (const k of [-1, 1]) fence('farm-rail', [[23 * k, 22], [23.4 * k, 14], [21 * k, 7], [13 * k, 5]].map(([d, o]) => beside(s, d, o)), "the fence of Turid's yard", 1.1, 'rail');
-      trodden([beside(s, 0, 1), beside(s, 0, 26)], 9, 'the way to the barn'); trodden([beside(s, -10, 15), beside(s, 10, 15)], 12, "Turid's yard");
+      // Turid's yard, where the yoke is fought: laid square to the road and not along its bends, its middle `YARD` u up from it, and nothing on the ground the ox is let go on. The numbers are the fight's (sim furrow-yard.ts), the same as in its own room
+      const own = (d, o) => [s.on[0] + s.ux * d + s.nx * o, s.on[1] + s.uy * d + s.ny * o], M = YARD, pts = s.e.pts;
+      if (!put('house.ox-barn', ...own(0, M + 20.8), 7, { turn: Math.round(toRoad(s)), look: 'road-village', name: "Turid's barn" })) throw new Error("no room for Turid's barn");
+      mark('farm', ...own(0, M)); mark('farm-yard-0', ...own(0, M));
+      mark('farm-door-0', ...own(0, M + 16.5)); mark('farm-held-0', ...own(0, M + 5.5)); mark('hook-0', ...own(5, M + 13.5), 1); mark('farm-turid-0', ...own(9, M + 14), 0.8);
+      [-1, 1].forEach((k, n) => { mark(`farm-from-${n}`, ...pts[s.i + 17 * k]); mark(`farm-to-${n}`, ...own(12.5 * k, 3)); });
+      const home = (name, d, o, r, more) => put(`house.${name}`, ...own(d, o), r, { turn: Math.round(toRoad(s)), look: 'road-village', ...more });
+      const sides = [[-21, 32], [-23.5, 29], [21.5, 32], [23.5, 29]], lives = [['farmhouse', 6], ['croft', 6], ['hut', 5]].some(([name, r]) => sides.some(([d, o]) => home(name, d, o, r, { name: "Turid's house" })));
+      if (!lives) say.push("no house at Turid's");
+      [[23.5, 33], [25, 29], [-23.5, 33], [-25, 29]].some(([d, o]) => home('shed', d, o, 5, { name: "Turid's shed" }));
+      for (const [piece, d, o, r] of [['straw-bales', -8.6, 26, 1.4], ['old-plough', 24.4, 20, 1.4], ['draw-well', -24.4, 18, 1.6], ['hay-rick', 10.6, 34, 1.7], ['yoke-buckets', -8.8, 33, 1], ['baskets', -8.6, 36, 0.9]]) put(`dress.${piece}`, ...own(d, o), r, { keep: -9 });
+      for (const k of [-1, 1]) fence('farm-rail', [[25.6 * k, 24], [25.8 * k, 14], [23.6 * k, 5.4]].map(([d, o]) => own(d, o)), "the fence of Turid's yard", 1.1, 'rail');
+      trodden([own(0, 1), own(0, M + 15)], 9, 'the way to the barn'); trodden([own(-5, M), own(5, M)], 16, "Turid's yard");
     },
     bell(s) {
       // the stretch of road the bell is carried to and fro on, with those who rest at its ends
@@ -257,9 +263,7 @@ export function tellFurrow({ plan, mark, put, clear, even, dir, sides, hubs, roa
     every([turid.off(d, a + 5), turid.off(d, a + 15)], 3).forEach((p, n) => mark(`furrow-back-${n}`, ...p));
     break;
   }
-  // at the farm afterwards
-  const farm = plan.put[0], at = Math.min(farm.e.pts.length - 6, farm.i + 3);
-  if (!stand('turid-home', 'calm-turid-home', farm.e, at, [6.4, 5.4, 7.4, -4.8])) throw new Error('no place for Turid at her farm');
+  const farm = plan.put[0];
   /** The villagers of the story, each by one of the roads into a village, as near its edge as there is room. */
   const edge = (name, stop, h, least) => {
     const at = roadsOf(h).flatMap((e) => e.pts.map((p, i) => ({ e, i, d: dist(p, [h.x, h.y]) })).filter((q) => q.i > 6 && q.i < e.pts.length - 7 && q.d > least && q.d < h.r + 50)).sort((p, q) => Math.abs(p.d - h.r + 6) - Math.abs(q.d - h.r + 6));

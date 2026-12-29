@@ -262,7 +262,7 @@ const SHOTS: Record<string, Shot> = {
   // the toll gate in three lengths (sim lengths.ts): coming up to it, or &at=standard and &at=long; `lengths-on` near enough to be seen, so it begins
   // the barrow in plain blocks (sim barrow.ts): its first chamber, or &at=gallery and &at=hall; each fight as it begins; the view from its middle
   // the ox and his bell (shots-ox.ts): led to a place along the road, then `ticks` of standing
-  ...Object.fromEntries((['start', 'knee', 'tall', 'camp', 'shifts', 'loading', 'fire', 'burnt', 'field', 'well', 'wallow', 'charge', 'runner', 'road', 'farm', 'stone', 'after'] as const).map((m): [string, Shot] => [`long-furrow-${m}`, { wiz: [[0, 0], [2, 1]], gob: [], furrowLand: m }])),
+  ...Object.fromEntries((['start', 'knee', 'tall', 'camp', 'shifts', 'loading', 'fire', 'burnt', 'field', 'well', 'wallow', 'charge', 'runner', 'road', 'farm', 'round-1', 'round-2', 'round-3', 'end', 'stone', 'after'] as const).map((m): [string, Shot] => [`long-furrow-${m}`, { wiz: [[0, 0], [2, 1]], gob: [], furrowLand: m }])),
   'furrow-start': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], stand: true, ticks: 20 },
   'furrow-bend': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], ox: 'way-1' },
   'furrow-beside': { room: 'furrow', wiz: [[27, 84], [24, 87], [24, 81]], gob: [], ox: 'way-0' },

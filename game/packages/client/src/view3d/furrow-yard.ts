@@ -9,7 +9,7 @@
  * off his neck and its stones shine. why: design/2026-12-29-the-fight-for-the-yoke, code/2026-12-29-a-root-is-a-rope
  */
 import * as THREE from 'three';
-import { ARCH, MAX_ROOTS, ROOT_IS, T, YOKE, YOKE_PHASE, YOKE_TALK, moment, oxNow, rootFrom, rootSide, rootsCut, yokeNow, yokeOn, yokeSite, type OxNow, type World, type YokeNow, type YokeSite } from '@wizard-sim/sim';
+import { ARCH, MAX_ROOTS, ROOT_IS, T, YOKE, YOKE_PHASE, YOKE_TALK, bellTaken, moment, oxNow, rootFrom, rootSide, rootsCut, yokeNow, yokeOn, yokeSite, type OxNow, type World, type YokeNow, type YokeSite } from '@wizard-sim/sim';
 import brokenUrl from '../../../../content/assets/furrow/yoke-broken.glb?url';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { tag } from '../census';
@@ -352,7 +352,9 @@ export class FurrowYardView {
 
   private turid(w: World, y: YokeNow, site: YokeSite, t: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
     const m = model('farmwife');
-    if (!m) return;
+    // (on her land she is still by the road, asking after him, till somebody has his bell)
+    this.folk.visible = !w.furrow || bellTaken(w);
+    if (!m || !this.folk.visible) return;
     if (!this.inst) {
       this.inst = instance('farmwife', m, litLook);
       this.inst.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
@@ -376,7 +378,7 @@ export class YardLook {
   /** How far he draws it off the yard's middle, eased. */
   private readonly ox = { x: 0, y: 0 };
   frame(w: World, cx: number, cy: number, dt: number): { x: number; y: number; pull: number } {
-    const on = !!w.yoke && yokeNow(w)!.phase !== YOKE_PHASE.waits, mid = on ? yokeSite(w)!.mid : null, near = mid && Math.hypot(cx - mid.x, cy - mid.y) < 30 ? 1 : 0;
+    const q = yokeNow(w), on = !!q && q.phase !== YOKE_PHASE.waits && (q.phase !== YOKE_PHASE.sleeps || q.t < T(STAYS)), mid = on ? yokeSite(w)!.mid : null, near = mid && Math.hypot(cx - mid.x, cy - mid.y) < 30 ? 1 : 0;
     this.k += (near - this.k) * (1 - Math.exp(-clamp(dt, 0, 0.1) * 1.4));
     if (!mid || this.k < 1e-3) { if (!mid) this.k = 0; return { x: 0, y: 0, pull: 1 }; }
     const ox = oxNow(w), e = 1 - Math.exp(-clamp(dt, 0, 0.1) * 1.4), tx = ox ? (clamp(ox.chest[0], mid.x - 20, mid.x + 20) - mid.x) * HIS : 0, ty = ox ? (clamp(ox.chest[1], mid.y - 20, mid.y + 20) - mid.y) * HIS : 0;
@@ -384,5 +386,7 @@ export class YardLook {
     return { x: (mid.x + this.ox.x - cx) * LEANS * this.k, y: (mid.y + this.ox.y - cy) * LEANS * this.k, pull: 1 + (PULLS - 1) * this.k };
   }
 }
+/** s that the view stays out once he sleeps. */
+const STAYS = 8;
 /** The share of the way there that the view leans, how far out it pulls, and how much of the ox's way from the yard's middle it goes with him. */
 const LEANS = 0.6, PULLS = 1.36, HIS = 0.5;

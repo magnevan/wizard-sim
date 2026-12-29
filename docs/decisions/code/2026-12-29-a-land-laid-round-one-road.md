@@ -13,9 +13,10 @@ topic: Content pipeline
 - **Its trouble is last in the list** (`land-story.mjs` TROUBLES). The seed deals by place in the list: in the middle of it, this one changed the trouble of 63 % of all seeds.
 - **Places keep 78 u apart, and 58 where that fails.** Only the wide distance threw away too many lands.
 - **Nothing is put within 12 u of the line** by the rest of the generator.
-- **The deal walks it.** `scripts/deal-lands.mjs` has a test wizard take the bell and lead him home on every such land, and throws the land away if he doesn't get there.
-- **He frees himself.** If he hasn't come 1.2 u further in 8 s with the bell in reach, he goes to the nearest point of the line, whatever stands there (`furrow-land.ts` `tickStuck`).
-- **The sim's rules sit in one wrapper**, `withFurrow`, round the trip's mode. On any other land `w.furrow`, `w.ox` and `w.carry` are null.
+- **The yard is laid square to its road** and not along its bends, in the measures the fight was made for in its own room: middle 12 u up from the road, the barn's door 16.5 u beyond, the ways in along the road 34 u to either side. The fight finds it by markers of its own (`farm-yard-0`, `farm-held-0` and so on), so it holds whichever way the road runs. `road-check.ts` throws a land away if anything but the barn stands within 22 u of the middle, which is as far as the yoke lets him go.
+- **The deal walks it.** `scripts/deal-lands.mjs` has a test wizard take the bell, lead him home and fight for the yoke on every such land, and throws the land away if he doesn't come to sleep at his door. `bringHome` does the same with two or four.
+- **He frees himself.** If he hasn't come 1.2 u further in 8 s with the bell in reach and no thorns before him, he goes to the nearest point of the line, whatever stands there (`furrow-land.ts` `tickStuck`).
+- **The sim's rules sit in one wrapper**, `withFurrow`, round the trip's mode. On any other land `w.furrow`, `w.ox`, `w.yoke` and `w.carry` are null. While the yoke is fought a fall of the whole party is the fight's to see to (`trip.ts` `director`), not the road's.
 - **Whose people are whose in one byte.** Three runs of 84 stops now, with the night's visitors at 255. Before, stops past the fiftieth shared numbers with the people of the first ones.
 
 **Rejected.**

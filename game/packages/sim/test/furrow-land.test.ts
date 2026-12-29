@@ -1,9 +1,11 @@
-/** The land of the long furrow (furrow-land.ts, furrow-tale.ts): the bell goes from goblin to goblin with the ox after it, whoever takes it leads him home, and the land's story ends at the farm's hook. On the road of the ox's own room, with the story's markers put on it. */
+/** The land of the long furrow (furrow-land.ts, furrow-tale.ts): the bell goes from goblin to goblin with the ox after it, whoever takes it leads him home, his yoke is fought for in the yard there, and the land's story ends as he sleeps at his door. On the road of the ox's own room, with the story's markers put on it. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, KIND, LONG_FURROW, MAX_ADDED, MAX_SEATS, NO_INPUT, OX, STOPS, STOP_PHASE, THING, bellHung, bellTaken, byFarmHook, byMerchant, carriedBy, createWorld, floorDisc, folkLine, hashWorld, loadBurnt, markerOf, onLoad, oxByHook, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, type Room, type World } from '../src';
+import { ARCH, BTN, EL, KIND, LONG_FURROW, MAX_ADDED, MAX_SEATS, NO_INPUT, OX, STOPS, STOP_PHASE, THING, YOKE_PHASE, YOKE_SAYS, bellTaken, byMerchant, carriedBy, createWorld, floorDisc, farmSite, folkLine, hashWorld, hooks, layOx, loadBurnt, moveThing, markerOf, onLoad, oxByHook, oxHome, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, yokeLine, yokeNow, yokeOn, yokeSite, type Room, type World } from '../src';
 import { ROOMS, SURF, registerRoom } from '../src/world';
+import { startYoke } from '../src/furrow-yard';
+import { spawnEnemy } from '../src/spawn';
 import { surfAt } from '../src/surfaces';
-import { bellAt, leadHome, takeBell, tick } from './furrow-walk';
+import { bellAt, breakYoke, leadHome, takeBell, tick } from './furrow-walk';
 
 type Pt = [number, number];
 const ID = 'landb1000009' as Room, FIELDS = 'landb1000008' as Room;
@@ -15,10 +17,10 @@ beforeAll(() => {
   const put = (id: string, [x, y]: Pt, dx = 0, dy = 0) => ({ id, x: x + dx, y: y + dy });
   const walk = along(road.slice(0, 2), 4).slice(4), mid = walk[walk.length >> 1], logs = m('log-0-a'), end = walk[walk.length - 1];
   registerRoom(ID, { ...def, id: ID, markers: [
-    ...def.markers.filter((q) => !/^(wait|way|bell|ox)-/.test(q.id)), put('tale-furrow', mid), ...along(road, 10).map((p, n) => put(`way-${n}`, p)),
+    ...def.markers.filter((q) => !/^(wait|way|bell|ox|yard|door|from|to|turid)-/.test(q.id)), put('tale-furrow', mid), ...along(road, 10).map((p, n) => put(`way-${n}`, p)),
     ...along([...road].reverse(), 6).map((p, n) => put(`furrow-${n}`, p)), ...walk.map((p, n) => put(`bell-walk-${n}`, p)), put('bell', mid), put('bell-end-0', walk[0], 0, 3), put('bell-end-1', end, 0, -3),
     put('farm', road[5], -3), put('roadhome', logs, 0, 3), ...Array.from({ length: 7 }, (_, n) => put(`roadhome-${n}`, logs, 7 + (n % 3) * 1.6, 1 + (n % 4) * 1.3)),
-    put('turid', road[2]), put('turid-0', road[2], 2), put('turid-home', road[5], -6), put('turid-home-0', road[5], -6, 3), put('sleeper', end), put('sleeper-0', end, 0, 3.4),
+    put('turid', road[2]), put('turid-0', road[2], 2), ...([['farm-yard-0', 'yard-0'], ['farm-door-0', 'door-0'], ['farm-from-0', 'from-0'], ['farm-from-1', 'from-1'], ['farm-to-0', 'to-0'], ['farm-to-1', 'to-1'], ['farm-turid-0', 'turid-0']] as const).map(([id, was]) => put(id, m(was))), put('farm-held-0', m('door-0'), 0, 11), put('sleeper', end), put('sleeper-0', end, 0, 3.4),
     put('loading', walk[1], 0, 2), put('loading-load', walk[1], 0, -2), ...Array.from({ length: 7 }, (_, n) => put(`loading-${n}`, walk[1], (n - 3) * 1.4, n < 2 ? -2 : 3)),
   ] });
   // the same with a field, a well and a wallow each on a stretch of its own
@@ -41,7 +43,7 @@ const take = (w: World): void => { for (let q = 0; q < 40 && !carriedBy(w, 0); q
 
 describe('the long furrow', () => {
   it('has room in a byte for every stop there is, with their people', () => { expect(STOPS.length + MAX_ADDED).toBeLessThan(84); });
-  it('has no bell and no ox on any other land', () => { const w = createWorld(3, 1, { room: 'trip' as Room, dummies: false }); expect([w.furrow, w.ox, w.carry].every((q) => !q)).toBe(true); });
+  it('has no bell, no ox and no yoke on any other land', () => { const w = createWorld(3, 1, { room: 'trip' as Room, dummies: false }); expect([w.furrow, w.ox, w.carry, w.yoke].every((q) => !q)).toBe(true); expect(yokeSite(w)).toBeUndefined(); });
   it('has a goblin walk to and fro with the bell and hand it on, the ox after him, and nobody hurt by it', () => {
     const w = land(), b = w.bodies, [x, y] = bellAt(w), who = new Set<number>(); let far = 0, xs: number[] = [];
     hold(w, [x, y + 36], 60, () => { const h = holder(w); if (h >= 0) who.add(h); const o = oxNow(w)!, p = bellAt(w); far = Math.max(far, Math.hypot(o.chest[0] - p[0], o.chest[1] - p[1])); xs.push(o.chest[0]); });
@@ -55,24 +57,46 @@ describe('the long furrow', () => {
     const said = hold(w, [x, y + 24], 1); expect(said).toContain("Goblin: Take it! Don't stop walking!");
     let next = -1; hold(w, [x, y + 36], 25, () => { if (next < 0 && holder(w) >= 0) next = holder(w); }); expect(next).toBeGreaterThanOrEqual(MAX_SEATS); expect(next).not.toBe(h);
   });
-  it('goes from the fight for the bell through the log fence to the hook, and is over there', () => {
-    const w = land(); expect(stopPhase(w, 'roadhome')).toBe(STOP_PHASE.ahead);
+  it('goes from the fight for the bell through the log fence to the yard, and is over when he sleeps at his door, for two', () => { // (for one it is Turid's below)
+    const w = land(2); expect(stopPhase(w, 'roadhome')).toBe(STOP_PHASE.ahead);
     expect(takeBell(w)).toBeGreaterThan(-1); expect(bellTaken(w)).toBe(true); expect(taleEnded(w)).toBe(false);
     let met = false; const led = leadHome(w, 300, (u) => { met ||= [...u.bodies.arch.keys()].some((i) => u.bodies.kind[i] === KIND.enemy && u.bodies.arch[i] === ARCH.boltcart); });
-    expect(led.why).toBe(''); expect(met, 'the bolt cart').toBe(true); expect(led.shoves).toBe(0);
+    expect(led.why).toBe(''); expect(met, 'the bolt cart').toBe(true); expect(led.shoves).toBe(0); expect(taleEnded(w)).toBe(false); expect(stopPhase(w, 'farm')).not.toBe(STOP_PHASE.won);
+    expect(breakYoke(w).why).toBe('');
     for (let q = 0; q < 5; q++) tick(w, NO_INPUT);
-    expect(bellHung(w)).toBe(true); expect(stopPhase(w, 'farm')).toBe(STOP_PHASE.won); expect(taleEnded(w)).toBe(true);
+    expect(oxHome(w)).toBe(true); expect(stopPhase(w, 'farm')).toBe(STOP_PHASE.won); expect(taleEnded(w)).toBe(true);
+    const o = oxNow(w)!, d = farmSite(w).door; expect(Math.hypot(o.chest[0] - d.x, o.chest[1] - d.y)).toBeLessThan(1.5);
+  }, 90000);
+  /** The yoke's round with the ox in the yard and the party beside him, the bell in seat 0's hands. */
+  const inYard = (seats: number, round: number): World => {
+    const w = land(seats), y = farmSite(w); take(w); layOx(w, y.mid.x, y.mid.y, 0.75); for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.kind[i] = KIND.none;
+    for (let s = 0; s < seats; s++) { w.bodies.x[s] = y.mid.x + 6 + s; w.bodies.y[s] = y.mid.y + 4; } startYoke(w, y, round); return w;
+  };
+  it('has the yoke wake only once they have the bell, with him in the yard and nobody else in it', () => {
+    const w = land(), y = farmSite(w); hold(w, [y.mid.x, y.mid.y], 2); expect(yokeNow(w)!.phase).toBe(YOKE_PHASE.waits);
+    layOx(w, y.mid.x, y.mid.y, 0); hold(w, [y.mid.x, y.mid.y + 5], 1); expect(yokeNow(w)!.phase).toBe(YOKE_PHASE.waits);
+    take(w); w.bodies.x[0] = y.mid.x; w.bodies.y[0] = y.mid.y + 5; for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.kind[i] = KIND.none; layOx(w, y.mid.x, y.mid.y, 0);
+    let late = -1; const alone = (): void => { for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && i !== late) w.bodies.kind[i] = KIND.none; }; // (those of the log fence, which is close by in this room)
+    late = spawnEnemy(w, ARCH.swarmer, y.mid.x + 12, y.mid.y); hold(w, [y.mid.x, y.mid.y + 5], 0.3, alone); expect(yokeNow(w)!.phase).toBe(YOKE_PHASE.waits);
+    late = -1; hold(w, [y.mid.x, y.mid.y + 5], 0.3, alone); expect(yokeOn(w)).toBe(true);
+  });
+  it('hangs the bell up in the last round and never before, when the key puts it down there as anywhere', () => {
+    for (const [round, does] of [[0, undefined], [1, undefined], [2, 'hangs']] as const) {
+      const w = inYard(1, round), h = at(w, 'hook-0'); hold(w, [farmSite(w).mid.x + 6, farmSite(w).mid.y + 4], 4); if (!carriedBy(w, 0)) { moveThing(w, thingOf(w, THING.bell)!.k, w.bodies.x[0], w.bodies.y[0]); use(w); }
+      w.bodies.x[0] = h[0]; w.bodies.y[0] = h[1] + 1.2; tick(w, NO_INPUT); expect(hooks(w, 0), `round ${round}`).toBe(does); use(w); expect(thingOf(w, THING.bell)!.fixed).toBe(round === 2); expect(carriedBy(w, 0)).toBeFalsy(); expect(taleEnded(w)).toBe(false);
+    }
+  });
+  it('begins the round again in the yard when all of them fall there, and sends nobody back along the road', () => {
+    const w = inYard(2, 1), y = farmSite(w); hold(w, [y.mid.x + 6, y.mid.y + 4], 3); expect(yokeNow(w)!.phase).toBe(YOKE_PHASE.fights);
+    const nothing = Array.from({ length: MAX_SEATS }, () => NO_INPUT); for (let s = 0; s < 2; s++) { w.bodies.hp[s] = 0; w.bodies.x[s] = y.mid.x + 8; w.bodies.y[s] = y.mid.y + 6 + s; }
+    let lay = false; for (let t = 0; t < 60 * 6; t++) { step(w, nothing); lay ||= w.bodies.downed[0] > 0 && w.bodies.downed[1] > 0; }
+    expect(lay).toBe(true); expect([w.bodies.downed[0], w.bodies.downed[1]]).toEqual([0, 0]); expect(yokeNow(w)!.round).toBe(1); expect(yokeOn(w)).toBe(true); expect(Math.hypot(w.bodies.x[0] - y.mid.x, w.bodies.y[0] - y.mid.y)).toBeLessThan(y.r + 4);
   });
   it('is not over at the hook without the ox: the bell stays in hand until he comes', () => {
     const w = land(), h = at(w, 'hook-0'); take(w); expect(bellTaken(w)).toBe(true); const [x, y] = [h[0], h[1] + 1.2];
     // (straight to the farm, and the bell with him, faster than any ox)
-    w.bodies.x[0] = x; w.bodies.y[0] = y; tick(w, NO_INPUT); expect(byFarmHook(w, 0)).toBe(true); expect(oxByHook(w)).toBe(false);
-    use(w); expect(bellHung(w)).toBe(false); expect(carriedBy(w, 0)?.kind).toBe(THING.bell); expect(taleEnded(w)).toBe(false);
-  });
-  it('has him stop a little off the hook when the bell hangs there, and give way to whoever hung it up', () => {
-    const w = land(), h = at(w, 'hook-0'); take(w); expect(leadHome(w, 300).why).toBe('');
-    const off = (): number => { const o = oxNow(w)!; return Math.hypot(o.chest[0] - h[0], o.chest[1] - h[1]); }; hold(w, [h[0], h[1] + 1.2], 14); const d = off();
-    expect(d).toBeGreaterThan(OX.hung - 1.2); expect(d).toBeLessThan(OX.goes + OX.hung - OX.keeps + 1); hold(w, [h[0], h[1] + 1.2], 5); expect(Math.abs(off() - d)).toBeLessThan(0.5);
+    w.bodies.x[0] = x; w.bodies.y[0] = y; tick(w, NO_INPUT); expect(oxByHook(w)).toBe(false);
+    expect(hooks(w, 0)).toBe('alone'); use(w); expect(carriedBy(w, 0)?.kind).toBe(THING.bell); expect(taleEnded(w)).toBe(false);
   });
   it('keeps the bell in hand by the merchant, where the key is his', () => {
     const w = land(), def = w.def, [x, y] = at(w, 'turid'); take(w); w.def = { ...def, markers: [...def.markers.filter((m) => m.id !== 'merchant'), { id: 'merchant', x, y }] };
@@ -81,17 +105,19 @@ describe('the long furrow', () => {
   });
   it('has nobody at the log fence for a party that comes to the farm first, and nothing to do at the hook', () => {
     const w = land(), h = at(w, 'hook-0'); hold(w, at(w, 'roadhome'), 6); hold(w, [h[0], h[1] + 2], 4); use(w);
-    expect(stopPhase(w, 'roadhome')).toBeLessThan(STOP_PHASE.fight); expect(stopPhase(w, 'farm')).not.toBe(STOP_PHASE.won); expect(bellHung(w)).toBe(false); expect(taleEnded(w)).toBe(false);
+    expect(stopPhase(w, 'roadhome')).toBeLessThan(STOP_PHASE.fight); expect(stopPhase(w, 'farm')).not.toBe(STOP_PHASE.won); expect(yokeOn(w)).toBe(false); expect(taleEnded(w)).toBe(false);
     // (and the bell is still to be had afterwards)
-    take(w); expect(leadHome(w, 300).why).toBe(''); expect(bellHung(w)).toBe(true);
+    take(w); expect(leadHome(w, 300).why).toBe(''); expect(yokeOn(w)).toBe(true);
   });
-  it('has Turid ask at the start, and wait at the farm once he is home', () => {
+  it('has Turid ask by the road until the bell is taken, and speak from the yard after that, one Turid at a time', () => {
     const w = land(), t = at(w, 'turid-0'); hold(w, [t[0] + 45, t[1]], 2.5); expect(hold(w, [t[0], t[1] + 1.5], 8)).toContain('Turid: Have you seen an ox? Brown. Quite small.');
-    take(w); expect(leadHome(w, 300).why).toBe('');
-    const g = at(w, 'turid-home-0'); hold(w, [g[0] - 45, g[1]], 2.5); const said = hold(w, [g[0], g[1] + 1.5], 12);
-    expect(said).toContain("Turid: Well. You're late."); expect(said).toContain('Turid: He was small when he left.');
+    const y = farmSite(w), says = (secs: number, p: Pt): string[] => { const said: string[] = []; hold(w, p, secs, () => { const l = yokeLine(w)?.text; if (l && !said.includes(l)) said.push(l); }); return said; };
+    expect(says(6, [y.turid.x, y.turid.y + 3])).toEqual([]);
+    take(w); hold(w, [y.mid.x, y.mid.y], 1); expect(hold(w, [t[0], t[1] + 1.5], 6).filter((l) => l.startsWith('Turid'))).toEqual([]);
+    expect(leadHome(w, 300).why).toBe(''); expect(breakYoke(w).why).toBe('');
+    const end = says(12, [y.turid.x, y.turid.y + 3]); expect(end).toEqual([YOKE_SAYS[10], YOKE_SAYS[2]]);
     expect(stopsNow(w).some((s) => s.id === 'bell' && s.phase === STOP_PHASE.fight)).toBe(false);
-  });
+  }, 60000);
   it('brings two archers down off the load when it burns under them', () => {
     const w = land(), m = at(w, 'loading-load'); hold(w, [m[0], m[1] + 14], 3);
     const up = [...w.bodies.kind.keys()].filter((i) => onLoad(w, i)); expect(up.length).toBe(2); expect(loadBurnt(w)).toBe(-1);

@@ -2,7 +2,7 @@
  * What is on the land of the long furrow that no model has as it is needed: the cart that goblins
  * pile a field up on, which burns when somebody sets fire to it (sim furrow-land.ts tickLoad); the list in their camp of who
  * carries the bell when: odd planks nailed over a rack, with a row of strokes for each of them. The village's power source overloads: green light
- * pours from its ring, and the ground round it is a thicket, till the bell hangs. And beside the farm the ground has burst where the green
+ * pours from its ring, and the ground round it is a thicket, till the ox is home. And beside the farm the ground has burst where the green
  * stone came up, with barley far too tall about it. why: design/2026-12-29-the-long-furrow
  */
 import * as THREE from 'three';
@@ -182,7 +182,7 @@ export class FurrowThings {
     this.stone.traverse((o) => { o.raycast = () => {}; if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
   }
 
-  /** `sunk`: how far the ferns of the land have gone brown and down since the bell hung, 0 to 1. */
+  /** `sunk`: how far the ferns of the land have gone brown and down since the ox came home, 0 to 1. */
   sync(w: World, t: number, eye: THREE.Vector3, ground: Ground, sunk: number): void {
     this.group.visible = true;
     if (this.def !== w.def) { this.def = w.def; this.wilted = -1; }

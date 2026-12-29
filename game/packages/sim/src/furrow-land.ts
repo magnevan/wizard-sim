@@ -1,18 +1,20 @@
 /**
  * What moves by itself in the land of the long furrow (furrow-tale.ts has its people and stops as data): a goblin carries the bell to
  * and fro along a stretch of road with the ox (ox.ts) after him, and hands it to a rested one at either end. Beaten, he drops it, and
- * it is whoever's picks it up first. Once a wizard has had it, goblins wait at the log fence on the road to the farm, and when it hangs
- * on its hook there, the land's story is over.
+ * it is whoever's picks it up first. Once a wizard has had it, goblins wait at the log fence on the road to the farm. In the yard there
+ * the yoke is fought (furrow-yard.ts), and when he sleeps at his own door, the land's story is over.
  *
  * It sits on the trip (trip.ts), which asks furrowStop, bellPost and the like for the stops that aren't like other stops. Its state is
- * w.furrow, and only a land with the marker `tale-furrow` has it, or an ox, or anything to carry.
+ * w.furrow, and only a land with the marker `tale-furrow` has it, or an ox, a yoke, or anything to carry.
  */
 import { ARCH, ARCHETYPES } from './archetypes';
-import { THING, carriedBy, moveThing, layThing, thingOf, withCarry, giveThing, type Thing } from './carry';
+import { THING, carriedBy, layThing, thingOf, withCarry, giveThing, type Thing } from './carry';
+import { canAct } from './cast';
 import { CELL, T } from './config';
 import { EL } from './elements';
 import type { FolkLine } from './folk';
 import { PODDED, RUNNERS } from './furrow-tale';
+import { YOKE, byYokeHook, hangBell, withYoke, yardClear, yokeHome, yokeNow, YOKE_PHASE, type YokeSite } from './furrow-yard';
 import { len } from './geom';
 import { BTN, type PlayerInput } from './input';
 import { byMerchant } from './merchant';
@@ -27,9 +29,7 @@ import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, SURF, alive, type World } from './world';
 
 export const LONG_FURROW = {
-  /** u from the hook that the bell can be hung up. */
-  hangs: 3.6,
-  /** u from the hook that his chest must be, for it to be hung up. */
+  /** u from the hook that his chest must be, for the bell to be of any use there. */
   home: 16,
   /** u/s the bell is carried at with nobody after it, and in a fight; how far to one side of the road, so that he can come back past the ox; and how far ahead of the ox he waits, u. */
   walks: 2.7, runs: 3.5, aside: 2.4, waits: 15,
@@ -43,12 +43,16 @@ export const LONG_FURROW = {
   load: 2.6, catches: 0.6, falls: 14, floors: 1.6,
   /** The wallow: how wide it is, u from its middle, and how often it fills again, s. */
   wallow: 4.2, fills: 2,
-  /** With the bell within reach and near a road, the ox hasn't got `moves` u further in `stuck` s: he shoulders his way back to the road, whatever stands there. */
+  /** u from the middle of Turid's yard to its edge: the fight's numbers are made for this (furrow-yard.ts). */
+  yard: 20,
+  /** s after which the yoke wakes all the same, though somebody they brought along is still about in the yard, out of sight perhaps. */
+  clear: 25,
+  /** With the bell within reach and near a road, the ox hasn't got `moves` u further in `stuck` s, though no thorns hold him: he shoulders his way back to the road, whatever stands there. */
   stuck: 8, moves: 1.2, road: 11,
 } as const;
 
-/** Slots: the tick a wizard first had the bell, plus one; the end the runner makes for (0 or 1); the body that had the bell last, plus one; the tick one fell with it, plus one; the tick it was hung up, plus one; ticks the load has been on fire, and the tick it went up, plus one; ticks the ox hasn't got on; and whether he is shouldering his way. */
-const F = { had: 0, to: 1, last: 2, fell: 3, hung: 4, heat: 5, burnt: 6, still: 7, shoves: 8, size: 9 } as const;
+/** Slots: the tick a wizard first had the bell, plus one; the end the runner makes for (0 or 1); the body that had the bell last, plus one; the tick one fell with it, plus one; the tick he lay down at his door, plus one; ticks the load has been on fire, and the tick it went up, plus one; ticks the ox hasn't got on; whether he is shouldering his way; and ticks he has stood in the yard with somebody still about there. */
+const F = { had: 0, to: 1, last: 2, fell: 3, home: 4, heat: 5, burnt: 6, still: 7, shoves: 8, waits: 9, size: 10 } as const;
 /** `at`: where the ox was when he last got on. */
 export interface LongFurrow { state: Int32Array; at: Float64Array }
 
@@ -66,12 +70,12 @@ function run(w: World, name: string): readonly Spot[] {
 const BELL = STOPS.findIndex((s) => s.id === 'bell'), HOME = STOPS.findIndex((s) => s.id === 'roadhome'), FARM = STOPS.findIndex((s) => s.id === 'farm'), LOADING = STOPS.findIndex((s) => s.id === 'loading'), WELL = STOPS.findIndex((s) => s.id === 'springwell'), WALLOW = STOPS.findIndex((s) => s.id === 'wallow');
 const bell = (w: World): Thing => thingOf(w, THING.bell)!;
 
-/** Has a wizard had the bell, and does it hang on its hook? */
+/** Has a wizard had the bell? */
 export const bellTaken = (w: World): boolean => !!w.furrow && w.furrow.state[F.had] > 0;
-/** The tick a wizard first had the bell, and the tick it was hung up; -1 before. */
+/** The tick a wizard first had the bell, and the tick the ox lay down at his own door, the yoke off him; -1 before. */
 export const bellTakenAt = (w: World): number => (w.furrow?.state[F.had] ?? 0) - 1;
-export const bellHungAt = (w: World): number => (w.furrow?.state[F.hung] ?? 0) - 1;
-export const bellHung = (w: World): boolean => !!w.furrow && w.furrow.state[F.hung] > 0;
+export const oxHomeAt = (w: World): number => (w.furrow?.state[F.home] ?? 0) - 1;
+export const oxHome = (w: World): boolean => !!w.furrow && w.furrow.state[F.home] > 0;
 /** The tick the load went up in flames, or -1. */
 export const loadBurnt = (w: World): number => (w.furrow?.state[F.burnt] ?? 0) - 1;
 /** Does somebody stand up on the load at that place of its stop? */
@@ -79,11 +83,11 @@ export const onLoad = (w: World, i: number): boolean => !!w.furrow && !w.furrow.
 
 /** A stop of trip.ts that goes by rules of its own: `waits` while there is nobody at it, `over` as it ends; undefined for any other. */
 export function furrowStop(w: World, k: number): 'waits' | 'over' | undefined {
-  if (k === FARM) return bellHung(w) ? 'over' : 'waits';
+  if (k === FARM) return oxHome(w) ? 'over' : 'waits';
   return k === HOME && !bellTaken(w) ? 'waits' : undefined;
 }
-/** Do those of stop k run for it? With the bell on its hook, nobody who fought for it has anything left to fight for. */
-export const givesUp = (w: World, k: number): boolean => bellHung(w) && (k === BELL || k === HOME);
+/** Do those of stop k run for it? With the ox at home, nobody who fought for it has anything left to fight for. */
+export const givesUp = (w: World, k: number): boolean => oxHome(w) && (k === BELL || k === HOME);
 /** The middle of a stop that moves: the bell, until it is a wizard's. */
 export function furrowMid(w: World, k: number): Spot | undefined {
   return k === BELL && w.carry && !bellTaken(w) ? bell(w) : undefined;
@@ -209,13 +213,18 @@ function tickLoad(w: World): void {
 /** A bell he could walk to and doesn't: after a while he shoulders his way to the nearest bit of road, and goes on from there. */
 function tickStuck(w: World): void {
   const f = w.furrow!, ox = oxNow(w), t = bell(w), L = LONG_FURROW;
-  if (!ox || bellHung(w)) return;
+  if (!ox || yokeNow(w)!.phase !== YOKE_PHASE.waits) return; // (in the yard the yoke says where he goes)
   const [x, y] = ox.chest, d = len(t.x - x, t.y - y);
   if (f.state[F.shoves]) { const to = roadBy(w, x, y); if (!to || !shoulder(w, to.x, to.y)) { f.state[F.shoves] = f.state[F.still] = 0; } return; }
-  if (len(x - f.at[0], y - f.at[1]) > L.moves || ox.does === OX_DOES.bellows || d < OX.goes + 0.5 || d > OX.loses) { f.state[F.still] = 0; f.at[0] = x; f.at[1] = y; return; }
+  if (len(x - f.at[0], y - f.at[1]) > L.moves || ox.does === OX_DOES.bellows || ox.does === OX_DOES.strains || d < OX.goes + 0.5 || d > OX.loses) { f.state[F.still] = 0; f.at[0] = x; f.at[1] = y; return; }
   if (++f.state[F.still] < T(L.stuck)) return;
   const near = roadBy(w, t.x, t.y);
   if (near && len(near.x - t.x, near.y - t.y) < L.road) f.state[F.shoves] = 1; else f.state[F.still] = 0;
+}
+/** How long he has been in the yard without the yoke waking. */
+function tickYard(w: World): void {
+  const f = w.furrow!.state, ox = oxNow(w), y = farmSite(w);
+  f[F.waits] = ox && bellTaken(w) && yokeNow(w)!.phase === YOKE_PHASE.waits && len(ox.chest[0] - y.mid.x, ox.chest[1] - y.mid.y) < y.r ? f[F.waits] + 1 : 0;
 }
 /** The point of the road he walked that is nearest to a spot. */
 function roadBy(w: World, x: number, y: number): Spot | undefined {
@@ -232,41 +241,59 @@ export function bellLine(w: World, seats: readonly number[]): FolkLine | undefin
   return seats.some((s) => len(w.bodies.x[s] - t.x, w.bodies.y[s] - t.y) < 30) ? { key: `bell/${at}`, who: 'Goblin', text: "Take it! Don't stop walking!", body: -1, at: [t.x, t.y] } : undefined;
 }
 
-/** Could seat i hang up the bell from where they stand? */
+/** The markers of the yard, which the generator lays round the farm's own middle, whichever way its road runs. */
+let site: { readonly def: unknown; readonly at: YokeSite } | null = null;
+/** Turid's yard, where the yoke is fought. */
+export function farmSite(w: World): YokeSite {
+  if (site?.def !== w.def) {
+    const m = (id: string): Spot => markerOf(w.def, id)!;
+    site = { def: w.def, at: { mid: m('farm-yard-0'), r: LONG_FURROW.yard, hook: m('hook-0'), door: m('farm-door-0'), held: m('farm-held-0'), ways: [0, 1].map((k) => ({ from: m(`farm-from-${k}`), to: m(`farm-to-${k}`) })), turid: m('farm-turid-0') } };
+  }
+  return site.at;
+}
+/** May the yoke wake: the bell has been a wizard's, and nobody who ran after them is still in the yard? */
+const wakes = (w: World): boolean => bellTaken(w) && (yardClear(w, farmSite(w)) || w.furrow!.state[F.waits] > T(LONG_FURROW.clear));
+
+/** Does seat i stand at the hook with the bell? What the key does there is the yoke's to say (`hooks`). */
 export function byFarmHook(w: World, i: number): boolean {
   const h = w.furrow && markerOf(w.def, 'hook-0');
-  return !!h && carriedBy(w, i)?.kind === THING.bell && len(w.bodies.x[i] - h.x, w.bodies.y[i] - h.y) < LONG_FURROW.hangs;
+  return !!h && carriedBy(w, i)?.kind === THING.bell && len(w.bodies.x[i] - h.x, w.bodies.y[i] - h.y) < YOKE.hangs;
+}
+/** Would the key hang the bell up for seat i, or do nothing because the ox is a way behind? Undefined: it puts the bell down, as anywhere. */
+export function hooks(w: World, i: number): 'hangs' | 'alone' | undefined {
+  if (!byFarmHook(w, i)) return undefined;
+  if (byYokeHook(w, farmSite(w), i)) return 'hangs';
+  return yokeNow(w)!.phase === YOKE_PHASE.waits && !oxByHook(w) ? 'alone' : undefined;
 }
 /** Has the ox come along to the hook? The bell is no use there without him. */
 export function oxByHook(w: World): boolean {
   const h = markerOf(w.def, 'hook-0'), ox = oxNow(w);
   return !!h && !!ox && len(ox.chest[0] - h.x, ox.chest[1] - h.y) < LONG_FURROW.home;
 }
-/** The use key in a camp is the camp's, and by the merchant, with the bell in hand, his; by the hook it hangs the bell up, once the ox is there too. */
+/** The use key in a camp is the camp's, and by the merchant, with the bell in hand, his; by the hook it hangs the bell up when the yoke's last round wants it there. */
 function uses(w: World, inputs: readonly PlayerInput[]): number {
   if (nightPhase(w) !== NIGHT_PHASE.cold && nightPhase(w) !== NIGHT_PHASE.morning) return (1 << MAX_SEATS) - 1;
   let used = 0;
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!inputs[i] || !w.seats.active[i] || !(inputs[i].buttons & ~w.seats.prevButtons[i] & BTN.use)) continue;
     if (byMerchant(w, i) && carriedBy(w, i)) { used |= 1 << i; continue; }
-    if (!byFarmHook(w, i)) continue;
+    const does = hooks(w, i);
+    if (!does) continue;
     used |= 1 << i;
-    if (!oxByHook(w)) continue; // (the key does nothing there: he is a way behind, and it isn't put down by mistake)
-    const h = markerOf(w.def, 'hook-0')!;
-    moveThing(w, carriedBy(w, i)!.k, h.x, h.y, true);
-    w.furrow!.state[F.hung] = w.clock[0] + 1;
+    // (with him a way behind it does nothing, so that the bell isn't put down there by mistake)
+    if (does === 'hangs' && canAct(w, i)) hangBell(w, farmSite(w), i);
   }
   return used;
 }
 
-/** The trip, on this land with the bell and the ox in it, and on every other as it was. */
+/** The trip, on this land with the bell, the ox and his yoke in it, and on every other as it was. */
 export function withFurrow(m: Mode): Mode {
   const inner: Mode = {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); w.furrow = isFurrowLand(w) ? { state: new Int32Array(F.size), at: new Float64Array(2) } : null; },
     setup: (w, opts) => { m.setup(w, opts); if (w.furrow) start(w); },
-    director: (w) => { if (w.furrow && hasOx(w)) { tickBell(w); tickLoad(w); tickWallow(w); tickStuck(w); } m.director(w); },
+    director: (w) => { if (w.furrow && hasOx(w)) { tickBell(w); tickLoad(w); tickWallow(w); tickStuck(w); tickYard(w); if (yokeHome(w)) w.furrow.state[F.home] ||= w.clock[0] + 1; } m.director(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.furrow ? [w.furrow] : [])],
   };
-  return withCarry(withOx(inner, isFurrowLand), uses, isFurrowLand);
+  return withCarry(withOx(withYoke(inner, farmSite, { ready: wakes, when: isFurrowLand, asked: true }), isFurrowLand), uses, isFurrowLand);
 }

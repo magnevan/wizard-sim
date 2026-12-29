@@ -7,7 +7,7 @@
  * why: design/2026-12-29-the-long-furrow
  */
 import * as THREE from 'three';
-import { markerOf, stopsNow, type World } from '@wizard-sim/sim';
+import { farmSite, markerOf, stopsNow, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitMat, kitModel } from '../world/kit-render';
 import { hash } from './fx/math';
@@ -53,10 +53,11 @@ export class OldFurrow {
   /** The ferns by square of CELL u, so that only those near the picture are looked at. */
   private readonly cells = new Map<string, Fern[]>();
   private readonly earth = turned();
+  private readonly yard: ReturnType<typeof farmSite>;
   private ferns: THREE.InstancedMesh | null = null;
 
   constructor(w: World, parent: THREE.Object3D, ground: Ground) {
-    this.def = w.def; this.group.name = 'old furrow'; parent.add(this.group);
+    this.def = w.def; this.yard = farmSite(w); this.group.name = 'old furrow'; parent.add(this.group);
     const main = finely(line(w, 'furrow')), spur = finely(line(w, 'furrow-spur')), joins = spur.length ? main.reduce((b, p, n) => (Math.hypot(p[0] - spur[0][0], p[1] - spur[0][1]) < Math.hypot(main[b][0] - spur[0][0], main[b][1] - spur[0][1]) ? n : b), 0) : 0;
     const fights = stopsNow(w).filter((s) => s.id !== 'farm' && !s.id.startsWith('calm')).map((s): Pt => [s.x, s.y]), ways = [...main, ...spur], last = Math.max(1, main.length - 1);
     this.lay(main, (n) => 1 - n / last, ways, fights, ground, 0);
@@ -68,7 +69,7 @@ export class OldFurrow {
   /** `back`: how much has grown over point n (oldFern). */
   private lay(pts: readonly Pt[], back: (n: number) => number, ways: readonly Pt[], fights: readonly Pt[], ground: Ground, seed: number): void {
     if (pts.length < 2) return;
-    const pos: number[] = [], col: number[] = [], uv: number[] = [], index: number[] = [];
+    const yard = this.yard, pos: number[] = [], col: number[] = [], uv: number[] = [], index: number[] = [];
     pts.forEach(([x, y], n) => {
       const a = pts[Math.max(0, n - 2)], b = pts[Math.min(pts.length - 1, n + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, px = -(b[1] - a[1]) / l, py = (b[0] - a[0]) / l, k = back(n), tall = oldFern(k), s0 = seed + n * 11.3;
       const end = Math.min(n, pts.length - 1 - n) / 5, dark = Math.min(1, end) * (0.97 - 0.12 * smooth(0.1, 0.6, k));
@@ -80,6 +81,7 @@ export class OldFurrow {
       for (let f = 0; f < EACH; f++) {
         const s = s0 + f * 5.3, side = ((f + hash(s)) / EACH) * 2 - 1, at = side * HALF * 1.12, along = (hash(s + 1.9) - 0.5) * STEP, fx = x + px * at - py * along, fy = y + py * at + px * along, inner = Math.abs(side) < 0.5;
         let h = inner ? Math.min(tall, ANKLE) : tall;
+        if (Math.hypot(yard.mid.x - fx, yard.mid.y - fy) < yard.r + 3) h = Math.min(h, ANKLE); // (trodden down where the yoke is fought)
         if (h > KNEE && (fights.some((c) => Math.hypot(c[0] - fx, c[1] - fy) < FIGHT && fy > c[1] - 4) || covers(fx, fy, h, ways.filter((q) => Math.abs(q[0] - fx) < 2)))) h = KNEE;
         h *= 0.78 + 0.4 * hash(s + 4.7);
         if (h < 0.08 || (inner && hash(s + 2.2) < 0.5)) continue;

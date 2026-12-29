@@ -1,6 +1,6 @@
 /** A scripted party that fights the yoke the intended way (furrow-yard.ts): the bell down across the yard, and strike while he pulls. For its tests and for measuring it. */
 import {
-  AI, ARCH, BTN, EL, KIND, MAX_SEATS, N_EL, NO_INPUT, OX, OX_DOES, THING, YOKE_PHASE, carriedBy, furrowSite, inReach, newBotMemory, oxNow, quantize, rootFrom, standsBy, step, thingOf, yokeNow, type BotMemory, type PlayerInput, type World,
+  AI, ARCH, BTN, EL, KIND, MAX_SEATS, N_EL, NO_INPUT, OX, OX_DOES, THING, YOKE_PHASE, carriedBy, inReach, newBotMemory, oxNow, quantize, rootFrom, standsBy, step, thingOf, yokeNow, yokeSite, type BotMemory, type PlayerInput, type World,
 } from '../src';
 import { wayTo } from '../src/nav';
 import { segLen } from '../src/walls';
@@ -61,7 +61,7 @@ function walk(w: World, s: number, p: Party, x: number, y: number): { moveX: num
 }
 /** Where the bell should lie now, or null while it lies well. */
 function bellGoal(w: World): readonly [number, number] | null {
-  const q = yokeNow(w)!, s = furrowSite(w), o = oxNow(w)!, bell = thingOf(w, THING.bell)!;
+  const q = yokeNow(w)!, s = yokeSite(w)!, o = oxNow(w)!, bell = thingOf(w, THING.bell)!;
   if (q.round === 2) return [s.hook.x, s.hook.y + 1.5];
   if (q.roots.length) {
     // across the yard from a root, so far that he can't come up to it
@@ -81,7 +81,7 @@ export function inputsOf(w: World, p: Party): PlayerInput[] {
   const q = yokeNow(w)!, b = w.bodies, o = oxNow(w)!, bell = thingOf(w, THING.bell)!, all: number[] = [];
   for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) all.push(i);
   // (who is still on the way in is left alone: nobody goes out of the yard after them)
-  const site = furrowSite(w), foes = all.filter((i) => !standsBy(b.arch[i]) && far(b.x[i], b.y[i], site.mid.x, site.mid.y) < site.r + 1), use = quantize({ ...NO_INPUT, buttons: w.clock[0] % 2 ? BTN.use : 0 });
+  const site = yokeSite(w)!, foes = all.filter((i) => !standsBy(b.arch[i]) && far(b.x[i], b.y[i], site.mid.x, site.mid.y) < site.r + 1), use = quantize({ ...NO_INPUT, buttons: w.clock[0] % 2 ? BTN.use : 0 });
   return Array.from({ length: MAX_SEATS }, (_, s) => {
     if (!w.seats.active[s] || b.downed[s]) return NO_INPUT;
     const me = [b.x[s], b.y[s]] as const, near = (list: number[]): number => list.reduce((a, i) => (a < 0 || far(...me, b.x[i], b.y[i]) < far(...me, b.x[a], b.y[a]) ? i : a), -1);

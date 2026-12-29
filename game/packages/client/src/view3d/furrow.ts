@@ -3,7 +3,7 @@
  * ground or on its hook, and the log fences whole and broken. All of it is read from the world, so a rollback and a late joiner see the same.
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, THING, bellHungAt, bellTaken, isFurrowLand, isOx, moment, logFences, markerOf, oxNow, thingOf, YOKE_PHASE, yokeNow, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, THING, bellTaken, isFurrowLand, isOx, moment, oxHomeAt, logFences, markerOf, oxNow, thingOf, YOKE_PHASE, yokeNow, type World } from '@wizard-sim/sim';
 import bellUrl from '../../../../content/assets/ox/bell.glb?url';
 import { tag } from '../census';
 import { modelLoader } from '../world/gltf';
@@ -26,7 +26,7 @@ const RIM = 0.88, SHINES = 0.35;
 const THICK = 1.7, SEEN = [1.2, 2.6] as const, HIS_BACK = 3.2;
 /** s a broken fence takes to fall. */
 const FALLS = 0.5;
-/** s that all the ferns of a land take to go brown and sink once the bell hangs. */
+/** s that all the ferns of a land take to go brown and sink once the ox is home. */
 const SINK = 14;
 /** How high his own ferns get, u, once the yoke is fought: those that creep after his legs are to be told from them, and with the yoke gone they are done. And their most on the road. */
 const TRODDEN = 0.25, GROWN = 5;
@@ -83,7 +83,7 @@ export class FurrowView {
     this.most += Math.max(-dt * 2.5, ((yokeNow(w)?.phase ?? YOKE_PHASE.waits) === YOKE_PHASE.waits ? GROWN : TRODDEN) - this.most);
     // (and nothing grows through him)
     for (const [x, y] of back) keep.push([x, y, 1.2]);
-    const mid = [camera.target.x - at[0].x + back[0][0], camera.target.z - at[0].z + back[0][1]] as const, hung = bellHungAt(w), sunk = hung < 0 ? 0 : smooth(0, SINK, t - hung / 60);
+    const mid = [camera.target.x - at[0].x + back[0][0], camera.target.z - at[0].z + back[0][1]] as const, home = oxHomeAt(w), sunk = home < 0 ? 0 : smooth(0, SINK, t - home / 60);
     this.ferns.sync(w, alpha, dt, mid, keep, ground, this.most, sunk);
     if (isFurrowLand(w)) { if (this.old?.def !== w.def) { this.old?.dispose(); this.old = new OldFurrow(w, this.group, ground); } this.old.sync(w, dt, mid, keep, sunk); (this.birds ??= new FurrowBirds(this.group)).sync(t, camera.target, at[0], !bellTaken(w)); } else if (this.old) { this.old.dispose(); this.birds?.dispose(); this.old = this.birds = null; }
     if (isFurrowLand(w)) (this.things ??= new FurrowThings(this.group, this.glow)).sync(w, t, camera.target, ground, sunk); else this.things?.hide();

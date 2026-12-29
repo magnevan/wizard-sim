@@ -5,7 +5,7 @@
  * why: code/2026-12-26-a-land-draws-its-own-map
  */
 import { TIER_CHARS } from './art/heights';
-import { barnBeaten, barnTold, bellHung, bellTaken, oxNow, THING, thingOf, chairTold, CROWDS, HAUL_PHASE, haulPhase, taleEnded, toldOf, STOPS, STOP_PHASE, TRIP_CREWS, firstCliff, isCalm, markerOf, nightFire, opensNow, stopsNow, type RoomDef, type World } from '@wizard-sim/sim';
+import { barnBeaten, barnTold, bellTaken, oxHome, oxNow, yokeOn, THING, thingOf, chairTold, CROWDS, HAUL_PHASE, haulPhase, taleEnded, toldOf, STOPS, STOP_PHASE, TRIP_CREWS, firstCliff, isCalm, markerOf, nightFire, opensNow, stopsNow, type RoomDef, type World } from '@wizard-sim/sim';
 
 /** What the map reads of a compiled scene (KitData), in scene u: the sim's 0, 0 is the middle of `size`. */
 export interface LandScene { size: readonly number[]; floors?: readonly { mat: string; polys: readonly (readonly (readonly (readonly number[])[])[])[] }[]; instances: readonly { p: string; x: number; y: number; rot?: number; look?: string; pts?: readonly (readonly number[])[] }[] }
@@ -202,7 +202,7 @@ export function placesOn(w: World): PlaceOn[] {
   for (const s of stopsNow(w)) if ((!UNTOLD.includes(s.id) || s.k === opens) && (s.id !== 'calm-barn' || barn || barnBeaten(w))) out.push({ key: `stop${s.k}`, told: s.id === 'calm-barn' ? barn : s.phase !== STOP_PHASE.won && told.includes(s.k) || s.k === opens, x: s.x, y: s.y, name: upper((s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id), is: s.spot < 0 && STOPS.some((q) => q.id === s.id && isCalm(q)) ? 'home' : s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });
   // (the farm is a home and nobody waits there; with the bell in hand it is ringed)
   const farm = w.furrow && out.find((p) => p.key === `stop${STOPS.findIndex((q) => q.id === 'farm')}`);
-  if (farm && !bellHung(w)) { farm.is = 'home'; farm.told = bellTaken(w); }
+  if (farm && !oxHome(w)) { farm.is = yokeOn(w) ? 'fight' : 'home'; farm.told = bellTaken(w); }
   // (the bell is known of once a wizard has had it, and with it who follows it. To the nearest few u, or the names would be laid again every frame)
   const bell = thingOf(w, THING.bell), ox = oxNow(w), few = (v: number): number => Math.round(v / 4) * 4;
   if (w.furrow && bellTaken(w)) {

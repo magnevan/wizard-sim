@@ -2,7 +2,8 @@
  * The ox who follows a bell, played for a still (shots.ts `ox`, sim ox.ts): seat 0 takes the bell and leads him by the road's markers,
  * seat 1 walks in the furrow behind him and the others beside him, and now and then a goblin near a wizard falls. `to`: the marker seat 0 has come to, then `ticks` on.
  */
-import { AI, ARCHETYPES, BTN, EL, KIND, MAX_SEATS, NO_INPUT, THING, floorDisc, layOx, markerOf, moveThing, oxNow, quantize, step, thingOf, type World } from '@wizard-sim/sim';
+import { AI, ARCHETYPES, BTN, EL, KIND, MAX_SEATS, NO_INPUT, THING, farmSite, floorDisc, layOx, markerOf, moveThing, oxNow, quantize, startYoke, step, thingOf, type World } from '@wizard-sim/sim';
+import { stageYoke } from './shots-yoke';
 import type { View3D } from './view3d/view3d';
 
 /** The way he is led: markers of the room, and the gap beside the log fence (sim u). */
@@ -32,8 +33,8 @@ export function stageOx(world: World, view: View3D, to: string, ticks: number): 
   return () => next(true);
 }
 
-/** What there is to see on a land of the long furrow: the start; the furrow to the knee and over their heads; the camp, the field being loaded; the bell carried with the ox after it; the road home, and the farm before and after the bell hangs. */
-export type FurrowLandMoment = 'start' | 'knee' | 'tall' | 'camp' | 'shifts' | 'loading' | 'fire' | 'burnt' | 'field' | 'well' | 'wallow' | 'charge' | 'runner' | 'road' | 'farm' | 'stone' | 'after';
+/** What there is to see on a land of the long furrow: the start; the furrow to the knee and over their heads; the camp, the field being loaded; the bell carried with the ox after it; the road home, and the farm as he comes there, each round of the fight for his yoke, his sleep at his door, and the land after it. */
+export type FurrowLandMoment = 'start' | 'knee' | 'tall' | 'camp' | 'shifts' | 'loading' | 'fire' | 'burnt' | 'field' | 'well' | 'wallow' | 'charge' | 'runner' | 'road' | 'farm' | 'round-1' | 'round-2' | 'round-3' | 'end' | 'stone' | 'after';
 
 /** Two wizards set down there, on whatever land it is (sim furrow-land.ts), then `ticks` on. */
 export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMoment, ticks: number): () => void {
@@ -73,8 +74,15 @@ export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMome
   else if (what === 'runner') { const m = bell(); go(240, m.x, m.y + 32); const n = bell(); go(12, n.x - 3, n.y + 6.5); }
   else if (what === 'road') { const n = nearest(at('roadhome')) + 2; leads(n); const p = at(`furrow-${n - 1}`); go(110, p.x, p.y); }
   else {
-    leads(1); const p = at('furrow-0'), f = at('farm'), h = at('hook-0'); go(360, p.x, p.y); go(300, f.x, f.y); go(260, h.x, h.y + 2.6);
-    if (what === 'after') { step(world, [quantize({ ...NO_INPUT, buttons: BTN.use }), ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]); go(1200, h.x - 1, h.y + 4); }
+    leads(1); const p = at('furrow-0'), y = farmSite(world);
+    if (what === 'farm') { go(300, p.x, p.y); go(100, y.mid.x + 4, y.mid.y - 2); }
+    else {
+      const round = { 'round-1': 0, 'round-2': 1 }[what as string] ?? 2;
+      layOx(world, y.mid.x, y.mid.y, 0.75); startYoke(world, y, round);
+      const on = stageYoke(world, view, round < 2 ? 'taut' : what === 'round-3' ? 'hung' : 'end', what === 'after' ? 60 : ticks + (what === 'end' ? 260 : 90));
+      if (what !== 'after') return on;
+      go(1200, y.turid.x - 2, y.turid.y + 3);
+    }
   }
   const x = b.x[0], y = b.y[0];
   go(ticks, x, y);

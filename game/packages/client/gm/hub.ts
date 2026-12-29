@@ -17,6 +17,8 @@ export interface PageLine { send(event: string, data: unknown): void; /** On thi
 interface Page { line: PageLine; trip: boolean; seat: number; order: number }
 
 const ANSWER_MS = 8000;
+/** A page that gets to a move later than this doesn't make it: in a match one can take 3 s to be made (link.ts), and it has to be answered for by ANSWER_MS. */
+const MOVE_MS = 4000;
 /** Claude is away when nothing has been heard from it for so long. */
 const AWAY_MS = 4 * 60e3;
 const MAX_TEXT = 600, KEEP = 200, KEEP_ROWS = 60;
@@ -108,7 +110,7 @@ export class GmHub {
     return new Promise((done) => {
       const late = setTimeout(() => { this.asks.delete(n); done({ n, ok: false, text: 'The game did not answer: its tab may be hidden, or still loading.' }); }, ANSWER_MS);
       this.asks.set(n, { of: to.line, done: (a) => { clearTimeout(late); done(a); } });
-      to.line.send('gm:ask', { n, id, what, words, why } satisfies ToPage['gm:ask']);
+      to.line.send('gm:ask', { n, id, what, words, why, until: this.now() + MOVE_MS } satisfies ToPage['gm:ask']);
     });
   }
 

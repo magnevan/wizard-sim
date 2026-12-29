@@ -154,7 +154,7 @@ const BATTERY_MODE: Mode = {
   runeMax: (w, i, id) => (w.battery!.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0)
     : id === EL.life ? CAMPAIGN.life : id === EL.fire && infused(w) ? WELL.own : 0),
   // a defence's pool fills as fast as the well still gives; your own as slowly as the campaign's early going
-  regen: (w, i) => (i < 0 || i >= MAX_SEATS ? undefined : w.battery!.drive[i] >= 0 ? RUNES.regen * w.battery!.flow[0] : CAMPAIGN.regen),
+  regen: (w, i) => (i < 0 || i >= MAX_SEATS ? undefined : w.battery!.drive[i] >= 0 ? CAMPAIGN.guns * w.battery!.flow[0] : CAMPAIGN.regen),
   wizardHp: () => BODY.wizardHp * CAMPAIGN.hardy,
   pools: (w) => [w.battery!],
   onSpawn: (w, i) => { w.battery!.lane[i] = -1; w.battery!.raid[i] = w.battery!.post[i] = 0; }, // no lane until the battery sends it at a defence
@@ -347,7 +347,7 @@ const OPENING_MODE: Mode = {
   blocks: shieldStops,
   // a defence's pool is Fire only, filling as fast as the well still gives; your own are the party's
   runeMax: (w, i, id) => (w.battery && w.battery.drive[i] >= 0 ? (id === EL.fire ? RUNES.max.fire : 0) : w.party!.pools[id - 1]),
-  regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? RUNES.regen * w.battery.flow[0] : RUNES.regen * CAMPAIGN.openingQuick),
+  regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? CAMPAIGN.guns * w.battery.flow[0] : CAMPAIGN.openingRegen),
   pools: (w) => (w.battery ? [w.battery] : []),
   onSpawn: (w, i) => { if (w.battery) { w.battery.lane[i] = -1; w.battery.raid[i] = w.battery.post[i] = 0; } },
   checkpoints: [

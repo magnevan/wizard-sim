@@ -84,7 +84,7 @@ try {
     const skip = new Set(['none', 'wallHit', 'bindingBack', 'chargeFull']);
     let down = [];
     return (w) => {
-      const t = w.clock[0] - 1, out = [];
+      const t = sim.tickOf(w) - 1, out = [];
       for (const e of w.events) {
         const ev = name[e.ev ?? 0];
         if (ev && !skip.has(ev)) out.push(`${ev}${e.who >= 0 ? ` ${who(w, e.who)}` : ''}`);
@@ -106,7 +106,7 @@ try {
   async function bodiesAt(leg, tick) {
     const { world: w } = await replay.replayLeg(leg, undefined, tick);
     const b = w.bodies, hex = sim.hex(sim.hashWorld(w));
-    console.log(`# Tick ${w.clock[0]} (hash ${hex})\n`);
+    console.log(`# Tick ${sim.tickOf(w)} (hash ${hex})\n`);
     for (let i = 0; i < b.kind.length; i++) if (b.kind[i]) {
       const st = ['burn', 'frozen', 'stun', 'wet', 'down', 'root'].filter((k) => b[k][i] > 0).map((k) => `${k} ${b[k][i]}`);
       console.log(`${who(w, i).padEnd(18)} at ${b.x[i].toFixed(2)}, ${b.y[i].toFixed(2)}  moving ${b.vx[i].toFixed(2)}, ${b.vy[i].toFixed(2)}  hp ${b.hp[i].toFixed(1)}/${b.maxHp[i]}${b.downed[i] ? '  DOWNED' : ''}  ${st.join(', ')}`);

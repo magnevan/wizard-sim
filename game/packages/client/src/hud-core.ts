@@ -4,7 +4,7 @@
  * prompt (prompt-panel.ts). view3d/hud3d.ts hands them on.
  */
 import type { Element } from '@wizard-sim/rules';
-import { BSTEP, EL, bindMax, concMax, siteOf, RUNES, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, normalHp, possessed, USED, runeRate, runeMax, sigilWaits, specOf, type World, unasked } from '@wizard-sim/sim';
+import { BSTEP, EL, bindMax, concMax, siteOf, CAMPAIGN, infused, crystalGivesOut, shutDown, ARMS, GUARD_NAME, guardSize, N_EL, PHASE, QUEUE_MAX, RHYTHM, T, elementId, fullMask, normalHp, possessed, USED, runeRate, runeMax, sigilWaits, specOf, type World, unasked } from '@wizard-sim/sim';
 import { HEAL, downPrompt, fireComes, HURT, lessonPrompt } from './battery-text';
 import type { YardPrompt } from './yard-text';
 import type { DeviceInfo } from './device-panel';
@@ -171,7 +171,7 @@ export class HudCore {
     const id = elementId(el);
     return {
       el, name, max: Math.round(runeMax(w, i, id)), held: w.seats.runes[i * N_EL + id - 1],
-      rate: runeRate(w, i, id, fullMask(w, i)) / RUNES.regen, flow: w.battery!.flow[0], drain: upkeep === id,
+      rate: runeRate(w, i, id, fullMask(w, i)) / CAMPAIGN.guns, flow: w.battery!.flow[0], drain: upkeep === id,
       dry: t - this.dryAt[id] < 0.5 && Math.floor(t * 8) % 2 === 0, spent: t - this.spentAt[id] < 0.25,
     };
   }

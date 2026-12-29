@@ -4,7 +4,7 @@
  * whose frame and caps it wears.
  * why: design/2026-12-26-camp-by-hand
  */
-import { ATTUNES, CAMP_ACT, CAMP_SAY, HOLD, MAX_SEATS, NIGHT, NIGHT_PHASE, TIRED_STATE, cook, elementName, nightFire, nightPhase, nightTrouble, packHas, runeMax, settled, tiredState, type World } from '@wizard-sim/sim';
+import { ATTUNES, CAMPING, CAMP_ACT, CAMP_SAY, HOLD, MAX_SEATS, NIGHT, NIGHT_PHASE, TIRED_STATE, cook, elementName, nightFire, nightPhase, nightRunes, nightTrouble, packHas, partySize, runeMax, settled, tiredState, type World } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 import { el as mk, ensureHudStyle, hudUrl } from './hud-style';
 import { ICONS } from './pack-panel';
@@ -107,9 +107,9 @@ export class CampPanel {
       const e = mk('div', `row${n.act[seat] === act ? ' mine' : ''}${can ? '' : ' no'}`, picture(icon), mk('div', '', mk('b', '', title), mk('p', '', line)), hats((s) => n.act[s] === act));
       return can ? this.pick(e, say) : e;
     };
-    const attune = mk('div', `row plain${worn ? ' no' : ''}`, picture(STAR), mk('div', '', mk('b', '', 'Attune'), mk('p', '', 'One more rune')), mk('div'));
+    const attune = mk('div', `row plain${worn ? ' no' : ''}`, picture(STAR), mk('div', '', mk('b', '', 'Attune'), mk('p', '', 'One more rune, until you next sleep')), mk('div'));
     const els = mk('div', 'els', ...ATTUNES.map((id) => {
-      const mine = n.act[seat] === CAMP_ACT.attune && n.el[seat] === id, img = mk('img'), e = mk('div', `el${mine ? ' mine' : ''}${worn ? ' no' : ''}`, img, mk('i', '', String(runeMax(w, seat, id) + (mine ? 1 : 0))), hats((s) => n.act[s] === CAMP_ACT.attune && n.el[s] === id));
+      const mine = n.act[seat] === CAMP_ACT.attune && n.el[seat] === id, img = mk('img'), e = mk('div', `el${mine ? ' mine' : ''}${worn ? ' no' : ''}`, img, mk('i', '', String(runeMax(w, seat, id) - nightRunes(w, seat, id) + (mine ? NIGHT.attunes : 0))), hats((s) => n.act[s] === CAMP_ACT.attune && n.el[s] === id));
       img.src = hudUrl(elementName(id) as string); e.title = name(id);
       return worn ? e : this.pick(e, CAMP_SAY.attune + id);
     }));
@@ -118,7 +118,7 @@ export class CampPanel {
     this.root.replaceChildren(
       mk('h1', '', 'By the fire'), mk('h2', '', worn ? 'Too exhausted for more than sleep' : 'Main action'),
       row(POT, 'Cook', cooks >= 0 && cooks !== seat ? 'Supper is on the fire' : `More health for all. Provisions: ${food}`, CAMP_ACT.cook, CAMP_SAY.cook, cooks === seat || (cooks < 0 && food > 0)),
-      row(EYE, 'Keep watch', 'See them coming, a few at a time', CAMP_ACT.watch, CAMP_SAY.watch),
+      row(EYE, 'Keep watch', partySize(w) > CAMPING.keeps ? 'See them coming, and keep your magic up' : 'See them coming, a few at a time', CAMP_ACT.watch, CAMP_SAY.watch),
       attune, els, party, this.pick(mk('div', `sleep${settled(w, seat) ? ' mine' : ''}`, settled(w, seat) ? 'Ready to sleep' : 'Sleep'), CAMP_SAY.sleep));
   }
 }

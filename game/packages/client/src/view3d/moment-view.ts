@@ -1,0 +1,82 @@
+/**
+ * What a moment of a big fight looks like (sim moment.ts): the camera goes in on whoever acts, dark bars close in from above and
+ * below, the edges of the picture and the runes fade, and everybody but them stands as if time had stopped. A small line says how to go on.
+ */
+import { MAX_SEATS, SIM_HZ, moment, type MomentName, type World } from '@wizard-sim/sim';
+import type { BodyFx } from './fx/infusion';
+
+/** u up the screen from their feet that it looks at, s in and back out, and s before the end that it starts back, so that the view is yours again as time goes on. */
+const LOOK = { up: 1.4, into: 0.9, back: 0.55, early: 0.65 };
+/** The share of the usual ground shown at the closest, and that share where a moment isn't best seen that close: his hat hides his face as he looks for his dead, and the lantern tells it. */
+const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5 };
+/** Each bar's share of the height, and s after which the line shows. */
+const BAR = 0.09, SAYS = 0.9;
+/** s before the end that the runes and marks come back, the bars nearly gone. */
+const HUD = 0.3;
+/** s to turn to the camera, and back. */
+const TURNS = 0.3;
+/** How far past the camera he turns (radians), where his shovel would else reach into the book's stand. */
+const PAST: Partial<Record<MomentName, number>> = { alone: 0.7 };
+const SOUTH = Math.PI / 2, TAU = Math.PI * 2;
+const smooth = (k: number): number => k * k * (3 - 2 * k);
+const clamp = (k: number): number => Math.max(0, Math.min(1, k));
+
+const CSS = `.moment { position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: 0; z-index: 3; }
+.moment i { position: absolute; left: 0; right: 0; height: ${BAR * 100}%; background: #0a070e; }
+.moment i:first-child { top: 0; } .moment i:last-of-type { bottom: 0; }
+.moment div { position: absolute; inset: 0; background: radial-gradient(ellipse 62% 66% at 50% 48%, transparent 45%, rgba(8, 4, 16, 0.62) 100%); }
+.moment p { position: absolute; right: 2.2%; bottom: 0; height: ${BAR * 100}%; margin: 0; display: flex; align-items: center; gap: 0.6em; font: 500 clamp(12px, 1.9vh, 22px) Georgia, serif; color: #d9cba8; opacity: 0; }
+.moment p b { display: inline-block; position: relative; overflow: hidden; padding: 0.1em 0.6em; border: 1px solid #a8926a; border-radius: 4px; font-weight: 500; }
+.moment-on > :not(.moment, .speech, .world) { transition: opacity 0.35s; }
+.in-moment > :not(.moment, .speech, .world) { opacity: 0 !important; }
+.moment-on > .speech-say { opacity: var(--moment); transition: none; left: 50%; top: auto; bottom: 0; height: ${BAR * 100}%; max-width: 62%; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: translateX(-50%) !important; background: none; border: 0; box-shadow: none; padding: 0; font-size: clamp(15px, 2.5vh, 30px); }
+.moment-on > .speech-say svg { display: none; }
+.moment p b u { position: absolute; inset: 0; background: #d9cba8; opacity: 0.45; transform-origin: left; transform: scaleX(0); }`;
+
+export class MomentView {
+  private readonly root = document.createElement('div');
+  private readonly bars: HTMLElement[]; private readonly line: HTMLElement; private readonly fill: HTMLElement; private readonly friends: HTMLElement;
+  private k = 0;
+  private at = { x: 0, y: 0, pull: PULL };
+
+  constructor(private readonly host: HTMLElement) {
+    const style = document.createElement('style');
+    style.textContent = CSS;
+    this.root.className = 'moment';
+    this.root.innerHTML = '<i></i><div></div><i></i><p><b><u></u>Space</b><span>hold to go on</span><span></span></p>';
+    this.bars = [...this.root.querySelectorAll('i')]; this.line = this.root.querySelector('p')!; this.fill = this.root.querySelector('u')!; this.friends = this.root.querySelectorAll('span')[1];
+    host.append(style, this.root);
+  }
+
+  /** Once a frame, `dt` real s: how far in it is (0 to 1), how far over to them (they are in the picture before it is close, and until it has gone back), and where the view goes then. */
+  frame(w: World, dt: number, me: number): { k: number; over: number; x: number; y: number; pull: number } {
+    const m = moment(w), b = w.bodies;
+    if (m) this.at = { x: b.x[m.by], y: b.y[m.by] - LOOK.up, pull: PULLS[m.name] ?? PULL };
+    const goes = !!m && m.t < m.s - LOOK.early;
+    this.k = clamp(this.k + (goes ? dt / LOOK.into : -dt / LOOK.back));
+    const k = smooth(this.k), shown = k > 0;
+    this.root.style.opacity = shown ? '1' : '0';
+    // (what it hides comes back as the bars leave, and his line comes and goes with its bar)
+    this.host.classList.toggle('moment-on', !!m); this.host.classList.toggle('in-moment', !!m && m.t < m.s - HUD);
+    if (m) this.host.style.setProperty('--moment', String(clamp(k * 2 - 1)));
+    if (shown) {
+      this.bars[0].style.transform = `translateY(${(k - 1) * 100}%)`; this.bars[1].style.transform = `translateY(${(1 - k) * 100}%)`;
+      (this.root.children[1] as HTMLElement).style.opacity = String(k);
+      this.line.style.opacity = m ? String(k * clamp((m.t - SAYS) / 0.4) * 0.85) : '0';
+      let all = 0, ready = 0;
+      for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) { all++; if (m && m.pass(s) >= 1) ready++; }
+      this.fill.style.transform = `scaleX(${m && me >= 0 ? m.pass(me) : 0})`;
+      const text = all > 1 ? `${ready} of ${all}` : '';
+      if (this.friends.textContent !== text) this.friends.textContent = text;
+    }
+    return { k, over: smooth(clamp(this.k * 1.7)), ...this.at };
+  }
+}
+
+/** Body i as it acts, `more` steps past the last one; null for everybody else. */
+export function momentBodyFx(w: World, i: number, more: number): BodyFx | null {
+  const m = moment(w);
+  if (m?.by !== i) return null;
+  const t = m.t + more / SIM_HZ, far = ((SOUTH + (PAST[m.name] ?? 0) - w.bodies.face[i] * TAU) % TAU + TAU * 1.5) % TAU - TAU / 2;
+  return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: m.clip, t, turn: far * smooth(Math.min(clamp(t / TURNS), clamp((m.s - t) / TURNS))) };
+}

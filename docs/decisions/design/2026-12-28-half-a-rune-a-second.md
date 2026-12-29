@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: design/2026-12-29-numbers-from-an-evening
 date: 2026-12-28
 topic: Balance and tuning
 ---

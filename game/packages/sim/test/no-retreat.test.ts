@@ -1,10 +1,10 @@
 /** Fights there is no walking away from: the villager goblins drag off (carried.ts), the dead who never run out while their necromancer stands (trip.ts, Crew.again binds), and those who take his wounds (Stop.warded). */
 import { describe, expect, it } from 'vitest';
-import { ARCH, FIGHT_COINS, GATE, HAUL, HAUL_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, THORNS, WALL, bonds, gateNow, hashWorld, haulPhase, markerOf, packHas, restore, sledgeNow, snapshot, step, stopPhase, stopsNow, thornPieces, thornsUp, tripMoves, wardedLine, type World } from '../src/index';
+import { ARCH, FIGHT_COINS, GATE, HAUL, HAUL_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, THORNS, WALL, bonds, gateNow, hashWorld, haulPhase, markerOf, moment, packHas, restore, sledgeNow, snapshot, step, stopPhase, stopsNow, thornPieces, thornsUp, tripMoves, wardedLine, type World } from '../src/index';
 import { BRIDGED, GATED, RING, SLEDGE } from './no-retreat-rooms';
 import { foes, room } from './trip-walk';
 
-const still = (w: World, ticks: number, each = (): void => {}): void => { for (let t = 0; t < ticks; t++) { each(); step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); } };
+const still = (w: World, ticks: number, each = (): void => {}): void => { for (let t = 0; t < ticks; t++) { each(); do step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); while (moment(w)); } }; // (the world's own time: moments, moment.test.ts, pass within a tick)
 const of = (w: World, id: string): number[] => foes(w).filter((i) => w.trip!.stop[i] === STOPS.findIndex((s) => s.id === id) + 1);
 const stand = (w: World, x: number, y: number): void => { w.bodies.x[0] = x; w.bodies.y[0] = y; };
 const whole = (w: World): void => { w.bodies.hp[0] = w.bodies.maxHp[0]; };
@@ -158,7 +158,7 @@ describe('the necromancer at the stones', () => {
   });
   it('calls two knights once those are beaten, then everybody who fell, and then stands alone', () => {
     const { w, him } = met(), kinds = (): number[] => dead(w).map((i) => w.bodies.arch[i]).sort((p, q) => p - q);
-    beaten(w, 3); expect(dead(w)).toEqual([]); expect(wardedLine(w, [0])?.text).toContain('Next page');
+    beaten(w, 3); expect(dead(w)).toEqual([]);
     still(w, 60 * 4, () => whole(w)); expect(kinds()).toEqual([ARCH.deadKnight, ARCH.deadKnight]);
     beaten(w, 7); expect(kinds()).toEqual(Array(8).fill(ARCH.skeleton));
     beaten(w, 30); expect(dead(w)).toEqual([]); expect(wardedLine(w, [0])).toBeUndefined(); expect(him()).toBeGreaterThan(0);

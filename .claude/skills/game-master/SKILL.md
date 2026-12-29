@@ -40,10 +40,10 @@ The news gives totals. When they don't say why, ask (`npm run gm -- ...`); it co
 
 | Move | What it does |
 |---|---|
-| `scale <stop> <-2..3>` | busier or emptier; 0 is as built, +1 what one more friend would bring |
-| `add <crew> <spot>` | a crew waits by the road, at a free spot from the list |
+| `scale <stop> <-2..3>` | a size, not a change: 0 is as built, +1 what one more friend would bring. The answer says whether that is busier or emptier than it was |
+| `add <crew> <spot>` | a crew waits by the road, at a free spot from the list, as big as the stops ahead have grown |
 | `help <stop or an added crew's spot> <crew, none or usual>` | one of them runs for help, and this crew comes besides those he always fetches, unless the players stop him; `none`: nobody runs. Only where the stop has a runner: the game says so if it hasn't |
-| `skip <stop>` / `reset <stop>` | nobody waits there / it is back as built |
+| `skip <stop or spot>` / `reset <stop or spot>` | nobody waits there / it is back as built; the spot of a crew you added works too |
 | `tune <enemy> <health, damage or speed> <-3..3>` | a kind of enemy, in all who come from now on |
 | `set <knob> <value, usual or back>` | one of the game's own numbers, at once and for everybody: `usual` is the game's own, `back` what the players had. Works from the page that hosts the match |
 | `replay <stop> [size]` | they stand at its start, whole, and fight it again. **Only when a player asks** |
@@ -55,7 +55,7 @@ The game refuses to change a stop within 40 u of a player or in a fight, and say
 ## Judgment
 
 - Doing nothing is a good answer. A fight that went well needs no change after it.
-- The game itself makes the stops ahead bigger after easy fights and smaller after everybody falls (`size` in the news), so look at the size before you `scale`.
+- The game itself makes the stops ahead bigger after easy fights (first try, nobody down or under 40% in it) and smaller after everybody falls (`size` in the news), so look at the size before you `scale`.
 - One hard fight is no pattern. Change how strong enemies are after two that point the same way, or when somebody asks; and change the size of one fight before the strength of a kind.
 - Everybody down twice at one stop is a wall: ease what they are fighting. Those who have noticed them can't be changed, but after they fall, the rest go back to not noticing, and `tune` reaches those.
 - Each player's numbers say what kind of hard it was. Lowest health near nothing, no runes left and spent Concentration: stretched to the end. Half the health and runes to spare: comfortable. "Never ran out of runes" with low health: caught out, not outlasted, so fewer enemies help less than a different crew. Much harm from their own or a friend's spells is no reason to weaken the enemies.

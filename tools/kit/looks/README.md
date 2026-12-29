@@ -17,6 +17,8 @@ In the map editor, choose it from the **Style** menu of a placed building, or in
 
 **Open sides:** an arcade no thicker than 0.45 m is drawn in a look as timber posts with a plate and braces, and a wizard walks in between them. A side of 1.5 m or less (with 0.3 m piers and walls) stays a wall. **Pointed roofs:** a hipped roof of 55 degrees or more keeps its own pitch in every look.
 
+**A barn you can go into:** `ox-barn` is hollow, 7.8 m square, with a doorway 4 m wide and high in one gable (at `turn` 0 the front is its north side; `furrow.scene.json` places it with `turn` 180) and its two door leaves folded back. Copy its placement and the `door-0` marker from there. A hollow building with a thick arcade gets a dark floor in every look. [Why](../../../docs/decisions/code/2026-12-29-dark-inside-an-open-barn.md)
+
 **On the generated roads** (`tools/wilds/places.mjs`): `put('house.<shape>', …, { look })`; the room a house needs is read from its building file. A building file can also carry a `look` of its own; the placement's wins.
 
 **At a house's foot** (`yard` in a look): how often firewood is stacked and boards lean on a wall, how often stones lie at its corners and along it, and the colours of moss and mushrooms (leave either out for none). The worn earth round every house and before its door is the ground's, and the same in every look (`kit-ground.ts` `homeYards`). [Why](../../../docs/decisions/code/2026-12-26-a-houses-foot.md)

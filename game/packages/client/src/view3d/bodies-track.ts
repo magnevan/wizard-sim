@@ -28,6 +28,7 @@ import { HitStops } from './hitstop';
 import { beamsArriving } from './fx/arcane';
 import { flames } from './burning';
 import { isRootFoe } from './furrow-foes';
+import { isYokePart } from './furrow-yard';
 import { BOAR, boarMove, isBoar } from './boar-moves';
 
 const TAU = Math.PI * 2;
@@ -401,7 +402,7 @@ export class BodyTrack {
   private fall(w: World, e: SimEvent, t: number): void {
     const i = e.who, a = w.bodies.arch[i];
     // a cut vine or thorn knot draws back with its vines; the drum draws its own straw; a soaked torchbearer runs off (torchbearers.ts)
-    if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung || a === ARCH.bale || a === ARCH.bees || a === ARCH.wardrum || isRootFoe(a) || (a === ARCH.torchbearer && e.el === EL.water)) return;
+    if (!this.onFall || a === ARCH.vine || a === ARCH.thorns || a === ARCH.hung || a === ARCH.bale || a === ARCH.bees || a === ARCH.wardrum || isRootFoe(a) || isYokePart(a) || (a === ARCH.torchbearer && e.el === EL.water)) return;
     // the sim's clock for the real one too: the corpse keeps this pose's flicker phases (burn, shock), and a wall-clock
     // phase would make a frozen lab frame depend on when the step ran
     const s = this.rigState(w, i, t, t);

@@ -1,8 +1,8 @@
 /** Things to use once (pocket.ts): what the flask and the salts do, when they stay, and how they are kept. */
 import { describe, expect, it } from 'vitest';
-import { BTN, QUEUE_MAX, jarOf, jarOpen, queueOf, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ONCE_LENT, bindMax, pocketBit, EL, KEYED_EL, SINK, T, MAX_SEATS, NO_INPUT, N_EL, OWNS, POCKET, POCKET_WORD, WEAR, WEARS, WEAR_POCKET, aimWord, applyCheat, carries, concMax, createWorld, hashWorld, keptOf, onwardCarry, onwardSeats, ownsWord, pocketWorks, restore, runeMax, saltsFor, snapshot, step, type PlayerInput, type World } from '../src';
+import { BTN, PHASE, QUEUE_MAX, jarOf, jarOpen, queueOf, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ONCE_LENT, bindMax, pocketBit, EL, KEYED_EL, SINK, T, MAX_SEATS, NO_INPUT, N_EL, OWNS, POCKET, POCKET_WORD, WEAR, WEARS, WEAR_POCKET, aimWord, applyCheat, carries, concMax, createWorld, hashWorld, keptOf, onwardCarry, onwardSeats, ownsWord, pocketWorks, restore, runeMax, saltsFor, snapshot, step, type PlayerInput, type World } from '../src';
 import { sinkOf } from '../src/world';
-import { rubbedOff, tellOwns } from '../src/worn';
+import { rubbedOff, setJar, tellOwns } from '../src/worn';
 import { room } from './trip-walk';
 
 const BOTH = pocketBit(POCKET.flask) | pocketBit(POCKET.salts);
@@ -81,7 +81,7 @@ describe('the bottle', () => {
   const full = (w: World): void => { w.seats.runes.fill(1, 0, N_EL); };
   /** Five of `el`, poured in one at a time. */
   const filled = (el: number): World => { const w = arena(1, JAR); for (let n = 0; n < 5; n++) { full(w); queue(w, el); use(w, POCKET.bottle); } return w; };
-  const calm = (w: World, n = 60): void => { for (let t = 0; t < n; t++) step(w, []); };
+  const calm = (w: World, n = 60): void => { for (let t = 0; t < n; t++) step(w, [NO_INPUT]); };
   it('takes the queued runes, one at a time up to five, whatever the pool holds', () => {
     const w = filled(EL.fire); expect([runeMax(w, 0, EL.fire), jarOf(w, 0)]).toEqual([1, Array(5).fill(EL.fire)]);
     full(w); queue(w, EL.fire); use(w, POCKET.bottle);
@@ -104,6 +104,11 @@ describe('the bottle', () => {
     step(w, [{ ...NO_INPUT, aimX: 200, buttons: BTN.weapon }]); step(w, [{ ...NO_INPUT, aimX: 200 }]);
     expect(w.seats.castLen[0]).toBe(QUEUE_MAX); calm(w);
     expect([w.items!.once[0], jarOf(w, 0), queueOf(w, 0), w.seats.runes[EL.fire - 1]]).toEqual([0, [], [], 1]);
+  });
+  it('is not cast by a press that was still waiting when it was opened', () => {
+    const w = filled(EL.fire); setJar(w, 0, Array(4).fill(EL.fire)); full(w); queue(w, EL.fire); w.seats.phase[0] = PHASE.recover; w.seats.timer[0] = 30;
+    step(w, [{ ...NO_INPUT, aimX: 200, buttons: BTN.weapon }]); step(w, [{ ...NO_INPUT, aimX: 200 }]); expect(w.seats.bufCast[0]).not.toBe(0);
+    use(w, POCKET.bottle); use(w, POCKET.bottle); calm(w); expect([jarOpen(w, 0), queueOf(w, 0).length]).toEqual([true, 5]);
   });
   it('gives nothing back for a beam let go early', () => {
     const w = filled(EL.fire); w.seats.runes.fill(0, 0, N_EL); use(w, POCKET.bottle);

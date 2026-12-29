@@ -66,7 +66,8 @@ export function pours(w: World, i: number): { jar: number[]; gone: number[] } {
 }
 /** Seat `i`'s bottle: with runes queued they go in, open it is shut again, and else what it holds becomes the queue. why: design/2026-12-29-a-bottle-for-any-five-runes */
 function useBottle(w: World, i: number): void {
-  const b = w.bodies, at = { tick: w.clock[0], who: i, x: b.x[i], y: b.y[i] };
+  const b = w.bodies, s = w.seats, at = { tick: w.clock[0], who: i, x: b.x[i], y: b.y[i] };
+  s.bufCast[i] = 0; s.bufTicks[i] = 0; s.bufCharge[i] = 0; // (a cast pressed before, still waiting, was meant for other runes)
   if (jarOpen(w, i)) { shutJar(w, i); return; }
   if (!w.seats.queueLen[i]) { setQueue(w, i, jarOf(w, i).map((el) => elementName(el))); w.items!.open[i] = 1; w.events.push({ ...at, kind: 'queue', look: jarOf(w, i)[0] }); return; }
   const { jar, gone } = pours(w, i);

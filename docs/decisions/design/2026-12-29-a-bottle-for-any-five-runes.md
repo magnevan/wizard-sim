@@ -15,4 +15,4 @@ What would cancel something in the bottle stays in your queue. A bottle keeps wh
 
 **Rejected.** Eight runes, thrown as one blast: "we haven't really defined spells past 5. I just meant you can do 5 fire if you'd like" (the user). One spell that comes out twice as strong: a strength no other spell has, and nothing to do while it is quiet.
 
-**Trade-off.** Its key does three things, by what is queued. The runes in it show over its picture, and it lights up while it is open. A page that is reloaded with no match around it keeps the bottle but not what was in it.
+**Trade-off.** Its key does three things, by what is queued. The runes in it show over its picture; open, it is empty and lit, and they are in the queue. Pouring your last rune of an element uses up a crown's jewel, as a cast would. A beam held past its free time costs your own runes, so with one Fire rune a five-Fire beam ends soon after that. Somebody who takes a seat that another left finds that player's runes in their own bottle, if they carry one: the sim can't tell them from the same player after a reload. A page that is reloaded with no match around it keeps the bottle but not what was in it.

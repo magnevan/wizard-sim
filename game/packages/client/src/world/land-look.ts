@@ -156,18 +156,24 @@ vec2 snowF(vec2 p) {
 }
 #ifndef GR_CARD
 // x: u inside the snow's edge (under 0 outside it), well inside it as far as it need be; y: how deep in the drift
-vec2 snowIn(vec2 p) { vec2 f = snowF(p); float g = length(vec2(snowF(p + vec2(0.25, 0.0)).x, snowF(p + vec2(0.0, 0.25)).x) - f.x) / 0.25; return vec2(clamp(f.x / max(g, 0.16), -2.0, 1.0) + 0.6 * smoothstep(0.10, 0.28, f.x), f.y); }
+vec2 snowIn(vec2 p) {
+  vec2 f = snowF(p); float deep = 0.6 * smoothstep(0.10, 0.28, f.x);
+  if (f.x > 0.28) return vec2(1.6, f.y);   // (well inside whatever its slope: the two looks below are most of the snow's cost)
+  float g = length(vec2(snowF(p + vec2(0.25, 0.0)).x, snowF(p + vec2(0.0, 0.25)).x) - f.x) / 0.25;
+  return vec2(clamp(f.x / max(g, 0.16), -2.0, 1.0) + deep, f.y);
+}
 // how thick it lies (u), from snowIn: a rounded lip, then deeper into the drift, in soft heaps
 float snowThick(vec2 p, vec2 d) {
   if (d.x <= 0.0) return 0.0;
   float t = 1.0 - min(d.x / 0.75, 1.0);
   return (1.0 - t * t) * (0.24 + 0.24 * d.y + (0.12 + 0.26 * d.y) * (lwN(p * vec2(0.20, 0.33) + 61.0) * 0.7 + lwN(p * vec2(0.5, 0.8) + 9.0) * 0.3 - 0.4));
 }
-// The ground at p with snow on it: g is the bare ground there. The camera never turns, so the near side it sees of the snow can be worked out here and baked
+// The ground at p with snow on it. c, bare: landGrass's, for the bare ground there, which is worked out only where it shows. The camera never turns, so the near side it sees of the snow can be worked out here and baked
 // with the rest: from the top down along its look, the first point under the snow; then the snow's tilt there, and the sun on it past the snow beside it.
 // One loop with one place that asks how thick it lies: written out step by step the same work compiled many times over.
 const vec3 snToSun = vec3(-0.799, 0.545, 0.254);   // (the land's afternoon sun, mood.ts 'mountain': what is baked can't follow the hours)
-vec3 snowOn(vec2 p, vec3 g) {
+vec3 snowGround(vec3 c, vec2 p, float bare) { return mix(passGround(p, bare), c, smoothstep(0.85, 1.0, bare)); }
+vec3 snowOn(vec3 c, vec2 p, float bare) {
   float lo = 0.0, hi = 0.68, m = 0.0, t0 = 0.0, tx = 0.0, sun = 1.0, foot = 1.0; vec2 q = p; bool on = false;
   for (int k = 0; k < 22; k++) {
     // 0, 1: is there any near; 2 to 10: down in steps; 11 to 14: closer, by halves; 15 to 17: its tilt; 18 to 21: toward the sun
@@ -179,7 +185,7 @@ vec3 snowOn(vec2 p, vec3 g) {
     else if (k > 17) { m = lo + 0.11 * float(k - 17); a = q + snToSun.xz / snToSun.y * (m - lo); }
     vec2 d = snowIn(a);
     if (k == 0) { foot = d.x; continue; }
-    if (k == 1) { if (max(foot, d.x) < -1.9) return g; continue; }
+    if (k == 1) { if (max(foot, d.x) < -1.9) break; continue; }
     float t = snowThick(a, d);
     if (k < 11) { if (t >= m) { on = true; lo = m; } else hi = m; }
     else if (k < 15) { if (t >= m) lo = m; else hi = m; }
@@ -188,11 +194,11 @@ vec3 snowOn(vec2 p, vec3 g) {
     else if (k == 17) hi = t;
     else sun = min(sun, 1.0 - smoothstep(-0.02, 0.10, t - m));
   }
-  g *= mix(0.62, 1.0, smoothstep(0.0, 0.45, -foot)) * mix(vec3(0.42, 0.47, 0.62), vec3(1.0), sun);
+  vec3 g = on && lo > 0.05 ? vec3(0.0) : snowGround(c, p, bare) * mix(0.62, 1.0, smoothstep(0.0, 0.45, -foot)) * mix(vec3(0.42, 0.47, 0.62), vec3(1.0), sun);
   if (!on) return g;
   vec3 n = normalize(vec3((t0 - tx) / 0.07, 1.0, (t0 - hi) / 0.07)); float lit = clamp(dot(n, snToSun) / snToSun.y, 0.0, 1.35) * sun;
-  vec3 c = landT(1.0, q, 9.0) * 0.98 * mix(vec3(0.46, 0.60, 0.86), vec3(1.0), min(lit, 1.0)) * mix(vec3(0.60, 0.73, 0.96), vec3(1.0), smoothstep(0.45, 0.97, n.y)) * (1.0 + 0.25 * max(lit - 1.0, 0.0));
-  return mix(g, c, smoothstep(0.0, 0.05, lo));   // (soft over a texel or two of the bake, or its edge is a stair)
+  vec3 s = landT(1.0, q, 9.0) * 0.98 * mix(vec3(0.46, 0.60, 0.86), vec3(1.0), min(lit, 1.0)) * mix(vec3(0.60, 0.73, 0.96), vec3(1.0), smoothstep(0.45, 0.97, n.y)) * (1.0 + 0.25 * max(lit - 1.0, 0.0));
+  return mix(g, s, smoothstep(0.0, 0.05, lo));   // (soft over a texel or two of the bake, or its edge is a stair)
 }
 #endif
 // set while the ground's second baked picture is drawn (kit-render.ts cacheRead): it holds no colour, so the dearest part can be left out
@@ -209,7 +215,7 @@ vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
   #else
   if (grLand > 1.5) {
     if (landNoColour) return c;
-    return snowOn(p, mix(passGround(p, bare), c, smoothstep(0.85, 1.0, bare)));
+    return snowOn(c, p, bare);
   }
   // turf the sheep keep short, in broad calm swells of light and dark; pale and dry where it grows long
   float drift = smoothstep(0.25, 0.8, lg + (lwN(p * vec2(0.7, 1.6)) - 0.5) * 0.5), swell = lwN(p * vec2(0.045, 0.10) + 13.0) * 0.7 + lwN(p * vec2(0.13, 0.27) + 37.0) * 0.3;

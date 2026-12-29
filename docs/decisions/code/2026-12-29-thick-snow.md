@@ -15,13 +15,14 @@ topic: 3D view
 - **Tracks** (`world/snow-tracks.ts`). A picture of the pressed snow, 64 u across, wraps round as the camera moves. It is drawn as flat squares of 1 u, only where somebody has walked, and multiplies what lies under it, so the snow keeps its light and shadows. Only changed squares go to the graphics card, every third frame. Bodies further than 30 u from what the camera looks at leave none, since their squares would replace ones in view.
 - **On the pass the ground stays baked round walkers** (`cacheRead` in `world/kit-render.ts`). Elsewhere it is drawn in full there, to part the painted grass; the pass's ground shows no parting, so that work was wasted.
 
-**Why.** Measured in the software renderer on one land, two spots, against main:
-- a frame with nobody walking: about the same;
-- twelve trails across the whole view: 5 to 16% more of a frame than with none;
-- baking new ground: 14 to 16% more a tile (55 to 58% before the second picture skipped it);
-- pressing the snow, on the processor: 0.04 ms a frame for 4 walkers, about 0.25 ms for 30.
+- **What isn't seen isn't worked out:** well inside the snow its slope isn't asked for, and the bare ground is painted only where it shows.
 
-GRAPHICS_CARD
+**Why.** Measured on a Radeon 780M at 1920x1080 (`game/scripts/snow-cost.mjs`), against main, two runs each at two spots, before the last two savings above:
+- a frame with nobody walking: 21.0 to 22.7 ms and 18.7 to 20.8 ms, against 20.5 to 21.4 and 18.1 to 18.2;
+- twelve trails across the view, or thirty bodies walking: about 1 ms more, at most 1.9;
+- baking new ground: about 1.4 ms a tile against 0.8.
+
+The two savings then brought the baking down to main's in the software renderer (8.8 s against 8.6, and 10.6 against 10.6, for all tiles in view; it was 10.0 and 12.0), with the same picture. The graphics card hasn't timed them. Pressing the snow takes the processor about 0.25 ms a frame for 30 walkers.
 
 **Rejected.**
 - A raised mesh, lifted in the vertex shader on a 0.1 u grid: 5 to 12 times the frame in software, and saw teeth at its edges.

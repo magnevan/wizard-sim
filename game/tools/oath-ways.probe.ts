@@ -1,4 +1,4 @@
-/** The king's first round alone, over and over, with one answer to the doors at a time (npm run probe -- tools/oath-ways.probe.ts): how long each takes from the ring's first step, how often he comes to the way out, and how often he gets through. `SEEDS=8 PLAYERS=1` for more. About a minute. */
+/** The king's first round alone, over and over, with one answer to the doors at a time (npm run probe -- tools/oath-ways.probe.ts): how long each takes from the ring's first step, how often he comes to the way out, and how often he gets through. `SEEDS=8 PLAYERS=1` for more. About three minutes. */
 import { it } from 'vitest';
 import { OATH_PHASE, createWorld, loadRoom, oathNow } from '../packages/sim/src';
 import { harmOf, oathOnce, party, type Style, type Way } from '../packages/sim/test/oath-party';

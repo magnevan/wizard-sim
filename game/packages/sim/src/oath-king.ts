@@ -13,14 +13,14 @@
  * Rounds 2 and 3 aren't built. The place is an OathSite, so the fight stands wherever a story puts a hollow with one way out.
  * why: design/2026-12-29-doors-the-dead-carry
  */
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import { T } from './config';
 import { DOOR_IS, FORM, carriesDoor, clearForm, doorsLeft, doorsNow, doorsUp, dropForm, formNow, layForm, insideRing, moveForm, dragged, ringR, ringEdge } from './doors';
 import { EL } from './elements';
 import type { FolkLine } from './folk';
 import { len } from './geom';
 import { MOMENTS, moment, momentNow } from './moment';
-import { SWORD, kingFights, kingShifts, kingStops, kingWaits, newSword, type Sword } from './oath-sword';
+import { SWORD, kingDone, kingFights, kingShifts, kingStops, kingWaits, newSword, type Sword } from './oath-sword';
 import { getUp } from './rally';
 import { allDown, forgetFalls, here } from './sink';
 import { spawnAlly, spawnEnemy } from './spawn';
@@ -30,8 +30,8 @@ import { EV, KIND, MAX_SEATS, TERRAIN, type World } from './world';
 export const OATH = {
   /** Doors by how many wizards there are. */
   doors: [6, 7, 8, 9] as readonly number[],
-  /** His health for one wizard, and × it for one to four. */
-  hp: 700, party: [1, 1.6, 1.95, 2.3] as readonly number[],
+  /** × his health (ARCHETYPES) for one to four wizards. */
+  party: [1, 1.6, 1.95, 2.3] as readonly number[],
   /** How many of the levy fight on without their doors each time it falls open, by wizards: those whose doors burnt are among them. */
   loose: [1, 2, 2, 3] as readonly number[],
   /** u/s the ring walks, and s it takes to turn once round. */
@@ -42,8 +42,8 @@ export const OATH = {
   clear: 2.2,
   /** u further out from the barrow's stones that it forms up, so that nobody is shut in between. */
   steps: 2,
-  /** s it lies broken: as long as new doors take from the barrow. */
-  open: 7,
+  /** s it lies broken: as long as new doors take from the barrow; and u from the hollow's wall that he comes meanwhile, and s before they close that he is back. */
+  open: 7, home: { rim: 2, early: 0.5 },
   /** At the way out: s they brace, s they shove, u they shove it (and more for each knight beside Yrsa), and s it stands dazed. */
   shove: { winds: 1, takes: 1.6, far: 7, each: 1.6, daze: 0.8 },
   /** s that a shove leaves one of them on one knee, unless the ring is broken first; and s he walks, × faster, once nobody holds him, before the round starts over, the first `parts` s of which they get out of his way. */
@@ -138,10 +138,11 @@ export function setOath(w: World, site: OathSite, knights: number, fresh: boolea
   for (const i of [st[S.king] - 1, ...Array.from({ length: 6 }, (_, k) => st[S.allies + k] - 1)]) if (i >= MAX_SEATS) b.kind[i] = KIND.none;
   const share = !fresh && at[A.max] ? at[A.hp] / at[A.max] : 1;
   st.fill(0); clearForm(w, FORM.ring);
-  let party = 0;
-  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) party++;
-  st[S.party] = Math.max(1, party); st[S.knights] = Math.min(OATH.knights, knights);
-  at.fill(0); at[A.max] = OATH.hp * by(OATH.party, w); at[A.hp] = at[A.max] * share;
+  kingDone(w);
+  let party = 0, seats = 0;
+  for (let s = 0; s < MAX_SEATS; s++) { if (here(w, s)) party++; if (w.seats.active[s]) seats++; }
+  st[S.party] = Math.max(1, party || seats); st[S.knights] = Math.min(OATH.knights, knights);
+  at.fill(0); at[A.max] = ARCHETYPES[ARCH.king].hp * by(OATH.party, w); at[A.hp] = at[A.max] * share;
   for (let k = 0; k <= st[S.knights]; k++) {
     const [x, y] = k ? post(w, site, k) : [site.barrow.x, site.barrow.y + 2.6], i = spawnAlly(w, k ? ARCH.oathKnight : ARCH.yrsa, x, y, { face: k ? atan2Turns(-dy, -dx) : 0.75 });
     st[S.allies + k] = i + 1;
@@ -163,6 +164,8 @@ function begins(w: World, site: OathSite): void {
   say(w, SAYS.out);
 }
 
+/** Half its doors are gone. */
+const broken = (w: World): boolean => { const { n } = formNow(w, FORM.ring)!; return doorsLeft(w, FORM.ring) <= n - Math.ceil(n / 2); };
 function fallsOpen(w: World, site: OathSite): void {
   const { state: st, at } = w.oath!, f = formNow(w, FORM.ring)!;
   let mask = 0;
@@ -274,10 +277,10 @@ export function tickOath(w: World, site: OathSite): boolean {
   else if (st[S.phase] === OATH_PHASE.open) {
     if (st[S.t] > T(OATH.open)) to(w, OATH_PHASE.walks);
   } else if (st[S.phase] === OATH_PHASE.through) {
-    if (walksOut(w, site)) { raise(w, 1); forgetFalls(w); setOath(w, site, st[S.knights], false); return false; }
+    if (broken(w)) fallsOpen(w, site);
+    else if (walksOut(w, site)) { raise(w, 1); forgetFalls(w); setOath(w, site, st[S.knights], false); return false; }
   } else {
-    const f = formNow(w, FORM.ring)!;
-    if (doorsLeft(w, FORM.ring) <= f.n - Math.ceil(f.n / 2)) fallsOpen(w, site); else walks(w, site);
+    if (broken(w)) fallsOpen(w, site); else walks(w, site);
   }
   b.vx[king] = b.vy[king] = b.kx[king] = b.ky[king] = 0; b.maxHp[king] = at[A.max]; b.hp[king] = at[A.hp];
   if (!kingOpen(w)) b.burn[king] = b.frozen[king] = b.stun[king] = b.down[king] = 0;
@@ -288,8 +291,9 @@ export function tickOath(w: World, site: OathSite): boolean {
     b.x[king] = site.barrow.x + (f.x - site.barrow.x) * k; b.y[king] = site.barrow.y + (f.y - site.barrow.y) * k; b.face[king] = atan2Turns(dy, dx);
     return false;
   }
-  const loose = phase === OATH_PHASE.open, far = roams(w, site);
-  kingFights(w, king, { loose, rests: st[S.shove] > 0 || st[S.daze] > 0, calls: phase === OATH_PHASE.walks, mx: site.mid.x, my: site.mid.y, far: far + ringR(f.n) - SWORD.clear });
+  // (out of his ring he goes to the hollow's very rim, and is back in good time for the new doors to close round him)
+  const loose = phase === OATH_PHASE.open, far = roams(w, site), home = far + ringR(f.n) - SWORD.clear, back = (T(OATH.open) - st[S.t]) / 60 - OATH.home.early;
+  kingFights(w, king, { loose, rests: st[S.shove] > 0 || st[S.daze] > 0, calls: phase === OATH_PHASE.walks, mx: site.mid.x, my: site.mid.y, far: Math.max(home, Math.min(site.r - OATH.home.rim, home + SWORD.comes * back)) });
   if (loose) {
     // (the new doors make for wherever he has got to)
     const [x, y] = within(site, far, b.x[king], b.y[king]);
@@ -309,7 +313,7 @@ function raise(w: World, share: number): void { for (let s = 0; s < MAX_SEATS; s
 function won(w: World, king: number): void {
   const st = w.oath!.state, b = w.bodies;
   b.hp[king] = w.oath!.at[A.hp];
-  clearForm(w, FORM.ring); w.oath!.sword.fill(0);
+  clearForm(w, FORM.ring); kingDone(w);
   for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.skeleton) b.hp[i] = 0;
   raise(w, 1); forgetFalls(w);
   to(w, OATH_PHASE.won);

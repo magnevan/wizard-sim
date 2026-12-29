@@ -67,8 +67,10 @@ const up = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies
 function begin(w: World, king: number, move: number): void { const n = w.oath!.sword, b = w.bodies; n[K.move] = move; n[K.t] = 0; b.ai[king] = MOVES[move] ? AI.windup : AI.approach; b.aiT[king] = 0; }
 /** He lets be what he was doing, and rests `s`. */
 export function kingStops(w: World, king: number, s: number): void { const n = w.oath!.sword; if (n[K.move]) begin(w, king, MOVE.none); n[K.rest] = Math.max(n[K.rest], T(s)); }
+/** Nothing is left of his fight: no blow begun, and the hands let go of whoever they hold. */
+export function kingDone(w: World): void { const { sword: n, swordAt: at } = w.oath!; for (let s = 0; s < MAX_SEATS; s++) if (n[K.seat + s * 2 + 1]) w.bodies.root[s] = 0; n.fill(0); at.fill(0); }
 /** He stands in the middle of his ring, looking `face`, with nothing begun. */
-export function kingWaits(w: World, face: number): void { const { sword: n, swordAt: at } = w.oath!; n.fill(0); at.fill(0); at[KA.face] = face; n[K.hands] = T(HANDS.first); }
+export function kingWaits(w: World, face: number): void { const { sword: n, swordAt: at } = w.oath!; kingDone(w); at[KA.face] = face; n[K.hands] = T(HANDS.first); }
 /** His ring closes round him where he is: its middle is `x, y` from where it was. */
 export function kingShifts(w: World, x: number, y: number): void { const at = w.oath!.swordAt; at[KA.x] -= x; at[KA.y] -= y; }
 
@@ -84,14 +86,15 @@ function wallBetween(w: World, x: number, y: number, x2: number, y2: number): nu
   return -1;
 }
 function blow(w: World, king: number, how: Move, face: number): void {
-  const b = w.bodies, x = b.x[king], y = b.y[king], c = cosTurns(face), s = sinTurns(face);
+  const b = w.bodies, x = b.x[king], y = b.y[king], c = cosTurns(face), s = sinTurns(face), met: number[] = [];
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!up(w, i) || !inCone(x, y, face, how.half, how.reach, b.x[i], b.y[i], b.r[i])) continue;
     const k = wallBetween(w, x, y, b.x[i], b.y[i]);
-    if (k >= 0) { heaveOver(w, k); continue; }
+    if (k >= 0) { if (!met.includes(k)) met.push(k); continue; }
     const dx = b.x[i] - x, dy = b.y[i] - y, l = len(dx, dy) || 1;
     strike(w, king, i, how.hurts, how.throws, l > 0.1 ? dx / l : c, l > 0.1 ? dy / l : s);
   }
+  for (const k of met) heaveOver(w, k); // (after them all: a wall takes the blow for everybody behind it)
   w.events.push({ tick: w.clock[0], kind: 'burst', who: TERRAIN, x: x + c * how.reach * 0.7, y: y + s * how.reach * 0.7, amount: 0.7 + how.hurts / 40, look: EL.earth });
 }
 
@@ -119,12 +122,13 @@ function tickHands(w: World, king: number): void {
 }
 
 /**
- * Once a tick, with his ring where it now is. `loose`: it is broken, and he goes where he likes, no further than `far` u from (mx, my).
+ * Once a tick, with his ring where it now is. `loose`: it is broken, and he goes where he likes, no further than `far` u from (mx, my); from further off he goes back there at a run.
  * `rests`: he is thrown about, or walks out for good. `calls`: he may call the hands.
  */
 export function kingFights(w: World, king: number, o: { loose: boolean; rests: boolean; calls: boolean; mx: number; my: number; far: number }): void {
   const { sword: n, swordAt: at } = w.oath!, b = w.bodies, f = formNow(w, FORM.ring)!, held = b.stun[king] > 0 || b.frozen[king] > 0 || b.down[king] > 0;
   tickHands(w, king);
+  if (o.loose) { at[KA.x] = b.x[king] - f.x; at[KA.y] = b.y[king] - f.y; } // (loose, the rock and the barrow stop him like anybody)
   let x = f.x + at[KA.x], y = f.y + at[KA.y], inside = false, who = -1, near = Infinity;
   for (let s = 0; s < MAX_SEATS; s++) inside ||= !o.loose && insideRing(w, s);
   for (let s = 0; s < MAX_SEATS; s++) if (up(w, s) && (!inside || insideRing(w, s))) { const d = len(b.x[s] - x, b.y[s] - y) - b.r[s]; if (d < near) { near = d; who = s; } }
@@ -164,7 +168,7 @@ export function kingFights(w: World, king: number, o: { loose: boolean; rests: b
     if (n[K.t] >= T(HANDS.blast)) { begin(w, king, MOVE.none); n[K.hands] = T(HANDS.rests); n[K.rest] = T(0.4); }
   }
   // where he may be: in his ring, or with it broken on the hollow's floor
-  const [cx, cy, most] = o.loose ? [o.mx, o.my, o.far] : [f.x, f.y, ringR(f.n) - SWORD.clear], dx = x - cx, dy = y - cy, d = len(dx, dy);
+  const [cx, cy, most] = o.loose ? [o.mx, o.my, Math.max(o.far, len(f.x + at[KA.x] - o.mx, f.y + at[KA.y] - o.my) - SWORD.comes / 60)] : [f.x, f.y, ringR(f.n) - SWORD.clear], dx = x - cx, dy = y - cy, d = len(dx, dy);
   if (d > most) { x = cx + (dx / d) * most; y = cy + (dy / d) * most; }
   at[KA.x] = x - f.x; at[KA.y] = y - f.y;
   if (!o.loose) for (let k = 0; k < MAX_WALLS; k++) if ((solidWall(w.walls.type[k]) || isField(w, k)) && segLen(x, y, w.walls.x1[k], w.walls.y1[k], w.walls.x2[k], w.walls.y2[k]) < b.r[king]) heaveOver(w, k); // (his ring takes him along, whatever was raised in it)

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, DOORS, DOOR_IS, EL, FORM, HANDS, KIND, MOMENTS, MOVE, NO_INPUT, OATH, OATH_PHASE, OATH_ROOM, ROW_PHASE, STRUCT, SWORD, T, WALL, aurasOn, createWorld, devRefillRunes, doorNow, doorsNow, doorsUp, formNow, hashWorld, hornNow, insideRing, kingNow, moment, oathLine, oathNow, oathSite, quantize, restore, rowPhase,
+  ARCH, ARCHETYPES, BTN, DOORS, DOOR_IS, EL, FORM, HANDS, KIND, MOMENTS, MOVE, NO_INPUT, OATH, OATH_PHASE, OATH_ROOM, ROW_PHASE, STRUCT, SWORD, T, WALL, aurasOn, createWorld, devRefillRunes, doorNow, doorsNow, doorsUp, formNow, hashWorld, hornNow, insideRing, kingNow, moment, oathLine, oathNow, oathSite, quantize, restore, rowPhase,
   fightsBeside, selfTarget, snapshot, step, wardsOn, wearPlace, type World,
 } from '../src';
 import { hitsDoor } from '../src/doors';
+import { setOath } from '../src/oath-king';
 import { oathOnce, party, type Style, type Way } from './oath-party';
 import { walkAbout, walksOff } from './oath-walk';
 
@@ -135,7 +136,7 @@ describe("the king's ring", () => {
         for (const d of ring(w).slice(0, 3)) hits(w, d.k, 1);
     run(w, T(DOORS.burns) + 4, () => put(w, 0, oathSite(w).mid.y + 24));
     expect(oathNow(w)!.phase).toBe(OATH_PHASE.open);
-    b.hp[king] -= 50; run(w, 2); expect(oathNow(w)!.hp).toBeCloseTo(1 - 50 / OATH.hp, 5);
+    b.hp[king] -= 50; run(w, 2); expect(oathNow(w)!.hp).toBeCloseTo(1 - 50 / ARCHETYPES[ARCH.king].hp, 5);
     run(w, T(OATH.open), () => put(w, 0, oathSite(w).mid.y + 24)); expect(oathNow(w)!.phase).toBe(OATH_PHASE.walks); expect(oathNow(w)!.doors).toBe(6);
     // no more than a third in the round, and then everything stands still for the horn
     for (const d of ring(w).slice(0, 3)) hits(w, d.k, 1);
@@ -246,6 +247,48 @@ describe('how he fights', () => {
     const breaks = walking(), K = oathNow(breaks)!.king; for (const d of ring(breaks).slice(0, 3)) hits(breaks, d.k, 1);
     run(breaks, T(DOORS.burns) + 4, () => at(breaks, 2.6)); expect(oathNow(breaks)!.phase).toBe(OATH_PHASE.open);
     breaks.bodies.hp[K] = 1; run(breaks, 2, () => {}); expect(moment(breaks)?.name).toBe('horn'); run(breaks, T(6)); expect(moment(breaks)).toBeUndefined();
+  });
+});
+
+describe('the king, once his ring is broken', () => {
+  /** It has just broken, with the wizards where `at` has them. */
+  const breaks = (w: World, each: () => void): number => { for (const d of ring(w).slice(0, 4)) hits(w, d.k, 1); for (let n = 0; n < T(DOORS.burns) + 4 && oathNow(w)!.phase !== OATH_PHASE.open; n++) run(w, 1, each); expect(oathNow(w)!.phase).toBe(OATH_PHASE.open); return oathNow(w)!.king; };
+  it('has his blow taken by a wall for both of the two behind it', () => {
+    const w = walking(2), b = w.bodies, far = (): void => { put(w, 0, oathSite(w).mid.y + 20, 0); put(w, 2, oathSite(w).mid.y + 20, 1); }, king = breaks(w, far);
+    let struck = false, k = -1;
+    for (let n = 0; n < T(4) && !struck; n++) {
+      const x = b.x[king], y = b.y[king];
+      for (const s of [0, 1]) put(w, x + (s ? 0.45 : -0.45), y + 2.4, s);
+      if (k >= 0) w.walls.type[k] = WALL.none;
+      k = wall(w, x - 1.5, y + 1.5, x + 1.5, y + 1.5); run(w, 1); struck = kingNow(w)!.struck;
+    }
+    expect(struck).toBe(true); expect([b.hp[0], b.hp[1]]).toEqual([b.maxHp[0], b.maxHp[1]]); expect(w.walls.type[k]).toBe(WALL.none);
+  });
+  it('reaches somebody at the very rim of the hollow, and is back when the new doors close, never at a jump', () => {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0.8, -0.6], [0, -1]]) { // (the last is behind the barrow's wall, which he doesn't go through)
+      const w = walking(), b = w.bodies, { mid, r } = oathSite(w), l = Math.hypot(dx, dy), rim = (): void => put(w, mid.x + (dx / l) * (r - 0.7), mid.y + (dy / l) * (r - 0.7)), king = breaks(w, rim);
+      let hurt = 0, most = 0, x = b.x[king], y = b.y[king];
+      for (let n = 0; n < T(OATH.open) + 4; n++) { rim(); step(w, [NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT]); if (kingNow(w)!.struck && b.hp[0] < b.maxHp[0]) hurt++; most = Math.max(most, Math.hypot(b.x[king] - x, b.y[king] - y)); x = b.x[king]; y = b.y[king]; }
+      if (dx) expect(hurt, `${dx},${dy}`).toBeGreaterThan(0); expect(most * 60).toBeLessThan(SWORD.comes * 2 + 0.1); expect(oathNow(w)!.phase).toBe(OATH_PHASE.walks);
+    }
+  });
+  it('is broken as well on his way out, once he is past Yrsa', () => {
+    const w = walking(), b = w.bodies, far = (): void => put(w, 0, oathSite(w).mid.y + 20);
+    for (const d of ring(w).slice(0, 4)) hits(w, d.k, 1);
+    run(w, T(DOORS.burns) - T(2), far); w.oath!.state[0] = OATH_PHASE.through; w.oath!.state[1] = 0; run(w, T(1), far); expect(oathNow(w)!.phase).toBe(OATH_PHASE.through);
+    run(w, T(1) + 4, far); expect(oathNow(w)!.phase).toBe(OATH_PHASE.open);
+    const king = oathNow(w)!.king; let x = b.x[king], y = b.y[king], most = 0;
+    run(w, T(OATH.open) + 2, () => { far(); most = Math.max(most, Math.hypot(b.x[king] - x, b.y[king] - y)); x = b.x[king]; y = b.y[king]; });
+    expect(most * 60).toBeLessThan(SWORD.comes * 2 + 0.1); expect(oathNow(w)!.phase).toBe(OATH_PHASE.walks);
+  });
+  it('leaves no hands behind when the round starts over, and counts only those who are there', () => {
+    const w = room('king', 3); w.oath!.sword.fill(7); w.oath!.swordAt.fill(3); w.bodies.root[0] = 50; w.wilds!.idle[2] = 1e6;
+    setOath(w, oathSite(w), 2, false);
+    expect(kingNow(w)!.hands).toEqual([]); expect(kingNow(w)!.move).toBe(MOVE.none); expect(w.bodies.root[0]).toBe(0);
+    expect(oathNow(w)!.hp).toBe(1); expect(w.oath!.at[1]).toBeCloseTo(ARCHETYPES[ARCH.king].hp * OATH.party[1]);
+  });
+  it('is not to be had from the Tools panel, nor is a door', () => {
+    expect([ARCH.king, ARCH.door, ARCH.swarmer].map((a) => !!ARCHETYPES[a].staged)).toEqual([true, true, false]);
   });
 });
 

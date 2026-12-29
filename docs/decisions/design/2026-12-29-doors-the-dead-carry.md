@@ -32,7 +32,7 @@ How doors work in "The oath", and the first of three rounds against King Sverre,
 | Close outside | Brings his sword down over the doors | He no longer turns with you in the last 0.3 s |
 | Inside the ring | Drops everything and swings wide round him, the first blow about a second after you land; all forks point inwards | One quick spell and out |
 | Everybody far off | A short blast on his horn; the chalk cracks under each of you, and a second later hands come up and hold on | Moving on, a blink, or Sigil and Earth on yourself |
-| His ring is broken | Comes for the nearest with two cuts and a heavier third | Distance: he is slower than you |
+| His ring is broken | Comes for the nearest with two cuts and a heavier third, out to the hollow's very rim, and is back when the new doors close | Distance: he is slower than you |
 
 - **From inside, spells hurt him without a door broken**: more than through a gap, less than when the ring is broken. Meanwhile the forks threaten nobody outside, so a friend has free hits on the doors.
 - **Whoever falls inside is left behind** as the ring walks on, and can be reached there.

@@ -49,7 +49,7 @@ function broughtBack(w: World): boolean {
 }
 
 /** Those from the town, whose shadows the stag took: they throw none until it has its antlers back and has walked past them. */
-const ROBBED: readonly string[] = ['calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there'];
+const ROBBED: readonly string[] = ['calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there', 'calm-egil', 'calm-egil-still'];
 export function shadowless(w: World, i: number): boolean {
   const b = w.bodies;
   if (b.kind[i] !== KIND.ally || !inLamps(w) || (taleEnded(w) && !walkShadowless(w, b.x[i], b.y[i]))) return false;

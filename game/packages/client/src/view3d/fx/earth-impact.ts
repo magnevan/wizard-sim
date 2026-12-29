@@ -238,7 +238,8 @@ export class EarthImpacts {
       const y0 = Math.max(g + size, i.y);
       // flight until it lands (y0 + vy t - G t²/2 = floor + size), then a short skid, then it sinks away
       const fall = (to: number): number => (vy + Math.sqrt(Math.max(0, vy * vy + 2 * GRAV * (y0 - to - size * 0.6)))) / GRAV;
-      const flat = fall(g), land = fall(this.heightAt(i.x + vx * flat, i.z + vz * flat));
+      let land = fall(g);
+      for (let j = 0; j < 2; j++) land = fall(this.heightAt(i.x + vx * land, i.z + vz * land));
       const tf = Math.min(age, land), skid = Math.max(0, age - land), slide = (1 - Math.exp(-skid * 6)) / 6 * 0.35;
       const x = i.x + vx * (tf + slide), z = i.z + vz * (tf + slide);
       const y = age < land ? y0 + vy * tf - 0.5 * GRAV * tf * tf : this.heightAt(x, z) + size * 0.6;

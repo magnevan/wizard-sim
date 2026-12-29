@@ -575,8 +575,10 @@ class ColdParts implements BeamParts {
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private s = new THREE.Vector3();
   private p = new THREE.Vector3(); private ax = new THREE.Vector3(); private dir = new THREE.Vector3();
   private up = new THREE.Vector3(0, 1, 0); private tmp = new THREE.Vector3();
+  private readonly heightAt: (x: number, z: number) => number;
 
   constructor(ctx: BeamPartsCtx) {
+    this.heightAt = ctx.heightAt;
     const sheet = { uSheet: { value: FIRE_TEX.smokeburn } };
     const batch = (motion: string, look: string, rate: number, life: number, order: number, sd: number, extra: Record<string, { value: unknown }> = {}) => {
       const b = new ParticleBatch({ motion, look, cap: Math.ceil(rate * life) + 2, order, soft: 0.3, uniforms: { ...ctx.U, ...this.CU, uRate: { value: rate }, uLife: { value: life }, ...extra } as Record<string, THREE.IUniform> });
@@ -674,18 +676,20 @@ class ColdParts implements BeamParts {
           if ((!b || b.c !== c) && this.grown[i] === c) {
             const vel = new THREE.Vector3().copy(this.lastAx[i]).multiplyScalar(0.6 + 0.8 * hash(i, c, 21));
             const spin = new THREE.Vector3(hash(i, c, 22) - 0.5, hash(i, c, 23) - 0.5, hash(i, c, 24) - 0.5).normalize().multiplyScalar(6 + 8 * hash(i, c, 25));
-            b = this.broken[i] = { c, pos: this.lastP[i].clone(), axis: this.lastAx[i].clone(), vel, sc: this.lastS[i].clone(), spin };
+            // (its height in the world: the beam's lean may turn with the aim while it falls)
+            b = this.broken[i] = { c, pos: this.lastP[i].clone().setY(this.lastP[i].y + f.lift(this.lastP[i].x, this.lastP[i].z)), axis: this.lastAx[i].clone(), vel, sc: this.lastS[i].clone(), spin };
           }
           if (b && b.c === c) {
             const tf = age - tBreak;
             this.p.copy(b.pos).addScaledVector(b.vel, tf); this.p.y -= 4.9 * tf * tf;
-            const fl = f.groundY + 0.03;
+            const fl = this.heightAt(this.p.x, this.p.z) + 0.03;
             let land = 1;
             if (this.p.y <= fl) {
               const tl = Math.sqrt(Math.max(0, (b.pos.y - fl) / 4.9));
               land = 1 - smooth(0, 0.12, tf - tl);
               this.p.y = fl;
             }
+            this.p.y -= f.lift(this.p.x, this.p.z);
             if (land > 0) {
               this.q.setFromUnitVectors(this.up, b.axis);
               const w = b.spin.length() * Math.min(tf, 2);

@@ -22,7 +22,6 @@
 import * as THREE from 'three';
 import { EL } from '@wizard-sim/sim';
 import { AirPaths } from './air-path';
-import { slopeRound } from './lean';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import { HitWaves, carries } from './missile-hit';
@@ -468,10 +467,7 @@ export class SteamBoulder implements MissileLook {
       else this.threadBall(b, td);
       this.flightDrops(b);
       if (imp >= 0) {
-        this.B.lean.set(...slopeRound(this.heightAt, head[0], head[2], Math.max(...b.rg, 1)), head[0], head[2]);
-        this.blastDrops(b);
-        if (K.k.uKRings.v > 0.5) this.ringLines(b);
-        this.B.lean.set(0, 0, 0, 0);
+        this.B.onHill(b, this.heightAt, () => { this.blastDrops(b); if (K.k.uKRings.v > 0.5) this.ringLines(b); });
       }
       const Lk = K.k.uKLight.v;
       if (imp < 0) lights?.add(head[0], head[1], head[2], 0xffc8a0, (1.5 + 1.2 * n) * Lk, 3 + 0.6 * n);
@@ -589,7 +585,7 @@ export class SteamBoulder implements MissileLook {
       const fade = (1 - smooth(0.6, 1, q)) * (imp < 0 ? 1 : Math.exp(-imp / 0.25));
       this.B.seg(L_PUFF, add(p, dir, R * 0.3), add(p, dir, -len), half, fade, sd, P.puff, (a * 1.5 + hash(sd + 3)) % 1, 0.3 + 0.6 * q, 0);
     }
-    if (imp >= 0) this.puffBlast(b);
+    if (imp >= 0) this.B.onHill(b, this.heightAt, () => this.puffBlast(b));
   }
 
   /**
@@ -646,7 +642,7 @@ export class SteamBoulder implements MissileLook {
         }
       }
     }
-    if (imp >= 0) this.threadBlast(b);
+    if (imp >= 0) this.B.onHill(b, this.heightAt, () => this.threadBlast(b));
   }
 
   /** Mode 2's blast: threads of steam flung on along the flight out over the splash, over a low haze that rises and thins. */

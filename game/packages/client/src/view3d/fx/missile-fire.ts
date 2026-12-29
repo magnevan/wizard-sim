@@ -24,7 +24,6 @@
 import * as THREE from 'three';
 import { EL } from '@wizard-sim/sim';
 import { AirPaths } from './air-path';
-import { slopeRound } from './lean';
 import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import { HitWaves, carries } from './missile-hit';
@@ -405,10 +404,7 @@ export class Fireball implements MissileLook {
       else if (mode === 3) { if (vi < MAX_VOL) this.gasBall(this.vols[vi++], b, td); this.sheetBall(b, false); }
       else this.strandBall(b, td);
       if (imp >= 0) {
-        this.B.lean.set(...slopeRound(this.heightAt, head[0], head[2], Math.max(...b.rg, 1)), head[0], head[2]);
-        this.aftermath(b, mode);
-        if (K.k.uKRings.v > 0.5) this.ringLines(b);
-        this.B.lean.set(0, 0, 0, 0);
+        this.B.onHill(b, this.heightAt, () => { this.aftermath(b, mode); if (K.k.uKRings.v > 0.5) this.ringLines(b); });
       }
       // warm light riding with the ball, and a flash on the hit
       const Lk = K.k.uKLight.v;
@@ -522,7 +518,7 @@ export class Fireball implements MissileLook {
       this.B.seg(L_CORE, b.head, b.head, R * 0.72 * (imp < 0 ? 1 : 1 + 4 * imp), k, r.seed, P.crust, d * 0.5, imp < 0 ? 0.1 : 0.5, 0);
       this.B.seg(L_SMOKE, add(b.head, dir, R * 0.15), add(b.head, dir, R * 0.15), R * 1.4, 0.6 * k, r.seed, P.glow, 0, 0.3, 0.1);
     }
-    if (imp >= 0) this.washSheets(b, core);
+    if (imp >= 0) this.B.onHill(b, this.heightAt, () => this.washSheets(b, core));
   }
 
   /** The hit: the ball's flames carried on the way it flew, fanning out and slowing, burning out. */
@@ -647,26 +643,30 @@ export class Fireball implements MissileLook {
       }
     }
     this.flightSparks(b, 0.8);
-    if (imp >= 0) {
-      // the hit: strands flung on the way it flew, fanning out and slowing, cooling
-      const wash = (1.0 + 0.2 * n) * K.k.uKWash.v, m2 = 7 + 2 * n;
-      for (let j = 0; j < m2; j++) {
-        const sd = r.seed * 0.53 + j * 17.3, life = 0.35 + 0.2 * hash(sd);
-        if (imp > life) continue;
-        const th = (hash(sd + 1) - 0.5) * 1.6, el = (hash(sd + 2) - 0.35) * 0.8;
-        const vd: V3 = [dir[0] * Math.cos(th) + side[0] * Math.sin(th), el, dir[2] * Math.cos(th) + side[2] * Math.sin(th)];
-        const S = wash * (0.6 + 0.7 * hash(sd + 3)), q = imp / life;
-        let prev: V3 | null = null;
-        for (let i = 0; i <= 6; i++) {
-          const t = Math.max(0, imp - 0.1 * (i / 6));
-          const p = add(add(head, vd, S * (1 - Math.exp(-t / 0.1))), [0, -1, 0], 0.5 * t * t);
-          if (prev) this.B.seg(L_FLAME, prev, p, R * 0.3 * (1 - i / 7) * (1 - 0.5 * q) + 0.02, 1 - smooth(0.6, 1, q), sd, P.strand, 0, Math.min(1, 0.15 + q + i / 12), R * 0.08);
-          prev = p;
-        }
-      }
-      if (imp < 0.3) this.B.seg(L_GLOW, add(head, dir, 0.6 * wash * (1 - Math.exp(-imp / 0.08))), add(head, dir, 0.6 * wash * (1 - Math.exp(-imp / 0.08))), R * (1.8 + 2 * imp), Math.exp(-imp / 0.1), r.seed, P.glow, 0, 0.1, 0.2);
-    }
+    if (imp >= 0) this.B.onHill(b, this.heightAt, () => this.strandWash(b));
     void td;
+  }
+
+  /** Mode 2's hit. */
+  private strandWash(b: Ball): void {
+    const { r, n, R, dir, side, imp, head } = b;
+    // the hit: strands flung on the way it flew, fanning out and slowing, cooling
+    const wash = (1.0 + 0.2 * n) * K.k.uKWash.v, m2 = 7 + 2 * n;
+    for (let j = 0; j < m2; j++) {
+      const sd = r.seed * 0.53 + j * 17.3, life = 0.35 + 0.2 * hash(sd);
+      if (imp > life) continue;
+      const th = (hash(sd + 1) - 0.5) * 1.6, el = (hash(sd + 2) - 0.35) * 0.8;
+      const vd: V3 = [dir[0] * Math.cos(th) + side[0] * Math.sin(th), el, dir[2] * Math.cos(th) + side[2] * Math.sin(th)];
+      const S = wash * (0.6 + 0.7 * hash(sd + 3)), q = imp / life;
+      let prev: V3 | null = null;
+      for (let i = 0; i <= 6; i++) {
+        const t = Math.max(0, imp - 0.1 * (i / 6));
+        const p = add(add(head, vd, S * (1 - Math.exp(-t / 0.1))), [0, -1, 0], 0.5 * t * t);
+        if (prev) this.B.seg(L_FLAME, prev, p, R * 0.3 * (1 - i / 7) * (1 - 0.5 * q) + 0.02, 1 - smooth(0.6, 1, q), sd, P.strand, 0, Math.min(1, 0.15 + q + i / 12), R * 0.08);
+        prev = p;
+      }
+    }
+    if (imp < 0.3) this.B.seg(L_GLOW, add(head, dir, 0.6 * wash * (1 - Math.exp(-imp / 0.08))), add(head, dir, 0.6 * wash * (1 - Math.exp(-imp / 0.08))), R * (1.8 + 2 * imp), Math.exp(-imp / 0.1), r.seed, P.glow, 0, 0.1, 0.2);
   }
 
   // ---- shared ----

@@ -24,7 +24,7 @@
 import * as THREE from 'three';
 import { EL, MAX_SEATS, N_EL, SHAPES, T, imbueLineHalf, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
-import { leanTo, rise } from './lean';
+import { leanTo, rise, slopeRound } from './lean';
 import { DustMesh, paramGrid } from './dust-mesh';
 import { EARTH_TEX } from './earth-sheets';
 import { SIGIL_GLSL } from './zone-sigil';
@@ -223,6 +223,9 @@ export class EarthGround {
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private v = new THREE.Vector3(); private s = new THREE.Vector3();
   private ax = new THREE.Vector3(); private q2 = new THREE.Quaternion();
 
+  /** How the ground slopes round the spell whose tiles are being laid (one for all its tiles: asking the ground under each would cost its height five times over). */
+  private slope: [gx: number, gz: number] = [0, 0];
+
   constructor(private heightAt: HeightAt) {
     // a paving tile: the court's own pale warm stone, a square slab lit by the scene
     this.tiles = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.tileMaterial(), TILE_CAP);
@@ -389,9 +392,9 @@ export class EarthGround {
     if (spin) this.q.multiply(this.q2.setFromAxisAngle(this.v.set(0, 1, 0), spin));
     this.s.set(size * 0.96, 0.08, size * 0.96);
     this.m.compose(this.v.set(x, g + lift - 0.035, z), this.q, this.s);
-    // it lies as the ground does under it: sheared up and down along the slope
-    const e = this.m.elements, d = size / 2, gx = rise(this.heightAt, x, z, 1, 0, d), gz = rise(this.heightAt, x, z, 0, 1, d);
-    for (const c of [0, 4, 8]) e[c + 1] += gx * e[c] + gz * e[c + 2];
+    // it lies as the ground does round the spell: sheared up and down along the slope
+    const e = this.m.elements;
+    for (const c of [0, 4, 8]) e[c + 1] += this.slope[0] * e[c] + this.slope[1] * e[c + 2];
     this.tiles.setMatrixAt(k.tile++, this.m);
   }
 
@@ -399,7 +402,10 @@ export class EarthGround {
   private chip(k: { chip: number }, x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, a: number, sd: number): void {
     if (a < 0 || k.chip >= CHIP_CAP) return;
     const fall = (to: number): number => (vy + Math.sqrt(Math.max(0, vy * vy + 2 * GRAV * (y - to - size)))) / GRAV;
-    const flat = fall(Math.min(y - size, this.heightAt(x, z))), land = fall(this.heightAt(x + vx * flat, z + vz * flat));
+    // where it lands on a slope: looked for from where it would on the level
+    const from = this.heightAt(x, z), low = Math.min(0, y - size - from);
+    let land = fall(from + low);
+    for (let i = 0; i < 2; i++) land = fall(this.heightAt(x + vx * land, z + vz * land) + low);
     const tf = Math.min(a, land), life = land + 0.8 + 0.5 * h01(sd, 7);
     if (a > life + 0.4) return;
     const shrink = 1 - Math.min(1, Math.max(0, (a - life) / 0.4));
@@ -417,6 +423,7 @@ export class EarthGround {
    * as it runs past the reach.
    */
   private quake(r: Rec, a: number, g: number, k: Slots): void {
+    this.slope = slopeRound(this.heightAt, r.x, r.z, r.r);
     // the crest dies out as it slows past the reach, by distance and by time, so no ring of tiles is left standing
     const crest = crestAt(r.r, a), amp = Math.exp(-Math.max(0, crest - r.r) / 0.45) * Math.max(0, 1 - Math.max(0, a - Q.front) / 0.3) * (a < 0 ? 0 : 1);
     const H = (0.2 + 0.05 * r.n) * amp, W = Q.crest, reach = r.r + 1.2, S = Q.tile;
@@ -490,6 +497,7 @@ export class EarthGround {
 
   /** The Geyser: its paving bulging and trembling over the fuse, pebbles dancing; then flung off, a column of dirt. */
   private geyser(r: Rec, t: number, g: number, k: Slots): void {
+    this.slope = slopeRound(this.heightAt, r.x, r.z, r.r);
     const a = t - r.t, fuse = r.go - r.t, f = Math.min(1, Math.max(0, a / fuse)), since = t - r.go, S = Q.tile;
     const i0 = Math.floor((r.x - r.r) / S), i1 = Math.ceil((r.x + r.r) / S), j0 = Math.floor((r.z - r.r) / S), j1 = Math.ceil((r.z + r.r) / S);
     const Hb = (0.28 + 0.05 * r.n) * Math.pow(f, 1.5);

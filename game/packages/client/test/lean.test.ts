@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, test } from 'vitest';
+import { packLean, SegBatch } from '../src/view3d/fx/missile-core';
 import { leanAt, leanShaders, leanTo, leaned, lies, OnHill, rise, slopeRound } from '../src/view3d/fx/lean';
 
 const hill = (gx: number, gz: number) => (x: number, z: number): number => 3 + gx * x + gz * z;
@@ -47,5 +48,18 @@ describe('leaning', () => {
     const l = new THREE.Vector4();
     leanTo(l, 0.4, 0, 1, 1, 1 / 60); expect(l.x).toBeGreaterThan(0); expect(l.x).toBeLessThan(0.2);
     leanTo(l, 0.4, 0, 1, 1); expect(l.x).toBeCloseTo(0.4);
+  });
+  test('lifts a hit\'s pieces as they are put, and only then', () => {
+    const b = new SegBatch({ vert: '', frag: '', uniforms: {}, cap: 2, renderOrder: 0, name: 't' });
+    const put = (): void => b.put(0, [3, 1, 0], [3, 1, 0], 1, 1, 0, 0, 0, 0, 0, 0);
+    b.clear(); b.onHill({ head: [1, 1, 0], rg: [0.5, 1, 2] }, hill(0.45, 0.2), put); put(); b.end();
+    const a = b.mesh.geometry.attributes.aA;
+    expect(a.getY(0)).toBeCloseTo(1.9); expect(a.getY(4)).toBeCloseTo(1);
+  });
+  test('packs a slope into one float a shader can take apart', () => {
+    for (const [x, y] of [[0, 0], [0.45, -0.7], [-2, 2]]) {
+      const v = Math.fround(packLean({ x, y })), q = Math.floor(v / 2048);
+      expect(q / 256 - 2).toBeCloseTo(x, 2); expect((v - q * 2048) / 256 - 2).toBeCloseTo(y, 2);
+    }
   });
 });

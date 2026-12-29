@@ -418,6 +418,8 @@ export class ArcaneBeam {
     const up = rise(this.heightAt, now.x, now.z, cs, sn, Math.max(1, reach)), lean = this.lean.value;
     leanTo(lean, up * cs, up * sn, now.x, now.z, r.t0 === this.leant ? t - this.leantAt : Infinity);
     this.leant = r.t0; this.leantAt = t;
+    // (it leaves the staff's own height, a step off the caster's feet)
+    const step = leanAt(lean, this.a.x, this.a.z); this.a.y -= step; this.b.y -= step;
     // the line
     const W = widthOf(n), S = surgeOf(n);
     this.L.uClock.value = t; this.L.uBody.value = W.body; this.L.uCore.value = W.core; this.L.uHalo.value = W.halo; this.L.uHaloK.value = W.haloK;

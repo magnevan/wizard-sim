@@ -35,7 +35,7 @@ import type { HeightAt } from './decal';
 import type { SpellLights } from './lights';
 import type { ChargeRec, MissileLook, MissileRec } from './missile-look';
 import { knobUniforms } from './knobs3d';
-import { add, disposeMesh, leanBall, SegBatch, smooth, volFrame, volMesh } from './missile-core';
+import { add, disposeMesh, leanBall, FLAT_LEAN, packLean, SegBatch, smooth, volFrame, volMesh } from './missile-core';
 import { ringsOf } from './missile-fire';
 import { DEPTH, HASH, MARCH, NOISE } from './glsl';
 import { FX_U } from './stage';
@@ -242,6 +242,7 @@ const PVERT = /* glsl */ `
 in vec3 aA, aB; in vec2 aC; in vec4 aW, aX;
 out float vAlong, vAcross, vLen, vHalf, vViewZ;
 out vec4 vW, vX; out vec3 vWp;
+${FLAT_LEAN}
 void main() {
   vec3 d = aB - aA; float len = length(d); vec3 dir = len > 1e-5 ? d / len : vec3(1.0, 0.0, 0.0);
   float H = aW.x;
@@ -253,6 +254,8 @@ void main() {
   else if (abs(aX.x - 4.0) < 0.5 || abs(aX.x - 7.0) < 0.5) side = normalize(vec3(-dir.z, 0.0, dir.x));
   else { side = cross(dir, normalize(cameraPosition - p)); float sl = length(side); side = sl > 1e-4 ? side / sl : vec3(0.0, 1.0, 0.0); }
   vec3 wp = p + side * aC.y * H;
+  // what lies on the floor lies as the hillside does, all across
+  if (abs(aX.x - 4.0) < 0.5 || abs(aX.x - 7.0) < 0.5) { vec2 g = flatLean(aW.z); wp.y += dot(g, side.xz) * aC.y * H + (len > 1e-3 ? 0.0 : dot(g, dir.xz) * along); }
   vec4 mv = viewMatrix * vec4(wp, 1.0);
   vAlong = along; vAcross = aC.y * H; vLen = len; vHalf = H; vViewZ = mv.z; vW = aW; vX = aX; vWp = wp;
   gl_Position = projectionMatrix * mv;
@@ -396,7 +399,7 @@ class Pieces extends SegBatch {
   begin(): void { this.clear(); }
   /** One piece: p to q (a dot if they meet), `half` its half-width, `k` its strength. */
   seg(layer: number, p: V3, q: V3, half: number, k: number, seed: number, kind: number, age: number, heat: number, ex: number): void {
-    this.put(layer, p, q, half, k, 0, seed, kind, age, heat, ex);
+    this.put(layer, p, q, half, k, packLean(this.lean), seed, kind, age, heat, ex);
   }
 }
 

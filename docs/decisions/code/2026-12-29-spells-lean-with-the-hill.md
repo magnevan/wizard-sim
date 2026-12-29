@@ -9,7 +9,7 @@ topic: 3D view
 
 **Which slope.** What runs along a line (a beam, a spray, a rock's tail) takes the rise along that line over its reach; what is thrown out round a spot takes the slope there out to its radius (`OnHill`). A step of more than 0.6 u in half a u is a ledge, not a slope, and the count stops there. A stair or a ramp counts as a slope. A beam eases to a new slope over about a tenth of a second.
 
-**What doesn't lean.** Decals, ground strips and ring walls read the ground's height point by point, and are marked with `lies`. Lit stone (shards, chips, paving tiles) isn't drawn by these shaders: each piece asks for the height where it lands or lies. Lights are lifted by `leanAt`.
+**What doesn't lean.** Decals, ground strips and ring walls read the ground's height point by point, and are marked with `lies`. Lit stone (shards, chips, paving tiles) isn't drawn by these shaders: each piece asks for the height where it lands or lies, but the paving tiles an earthquake lifts tip by one slope for them all, since asking the ground under each would cost its height five times over. Lights are lifted by `leanAt`.
 
 **Its limit.** One lean is one flat slope. On a crest or in a hollow a wide effect lies along the mean of its two sides, so its rim can stand a little over the ground or under it.
 

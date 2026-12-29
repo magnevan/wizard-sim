@@ -57,6 +57,13 @@ export function volMesh(u: Record<string, THREE.IUniform> & { uLean: { value: TH
 /** Free a mesh's geometry and its one material. */
 export function disposeMesh(mesh: THREE.Mesh): void { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }
 
+/** A lean's slope in one float (each way to 1/256, up to 2 u a u), for a look whose pieces lie flat on the floor and carry it in a spare field; FLAT_LEAN reads it. */
+export const packLean = ({ x, y }: { x: number; y: number }): number => {
+  const q = (v: number): number => Math.round((Math.min(2, Math.max(-2, v)) + 2) * 256);
+  return q(x) * 2048 + q(y);
+};
+export const FLAT_LEAN = /* glsl */ `vec2 flatLean(float v) { float x = floor(v / 2048.0); return vec2(x, v - x * 2048.0) / 256.0 - 2.0; }`;
+
 /** Floats a piece takes in a layer's list: a (3), b (3), w (4), x (4). */
 const FLOATS = 14;
 
@@ -83,7 +90,7 @@ export interface SegBatchOpts {
  * end(); a look wraps put() in its own seg() with its own fields.
  */
 export class SegBatch {
-  /** How the pieces put from now on lie on a hillside (level by default): a look that lays a blast out over level ground sets it, and clears it after. */
+  /** How the pieces put from now on lie on a hillside (level by default): a look that lays a blast out over level ground sets it, and clears it after (`onHill`). */
   readonly lean = new THREE.Vector4();
   readonly mesh: THREE.Mesh;
   private readonly cap: number;
@@ -123,6 +130,13 @@ export class SegBatch {
 
   /** The material's uniforms. */
   get uniforms(): Record<string, THREE.IUniform> { return (this.mesh.material as THREE.ShaderMaterial).uniforms; }
+
+  /** Draws ball b's hit with `draw`, laid out over level ground, so that it lies as the ground does round where it struck. */
+  onHill(b: { head: V3; rg: [number, number, number] }, heightAt: HeightAt, draw: () => void): void {
+    this.lean.set(...slopeRound(heightAt, b.head[0], b.head[2], Math.max(...b.rg, 1)), b.head[0], b.head[2]);
+    draw();
+    this.lean.set(0, 0, 0, 0);
+  }
 
   /** Start a frame: no pieces. */
   clear(): void { this.cnt.fill(0); }

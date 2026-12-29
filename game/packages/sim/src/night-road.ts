@@ -18,6 +18,8 @@ export const ECHO = {
   leave: 18, runs: 5, second: 3.2, keeper: 7.5, ends: 9,
   /** u from the camp's fire at which they are lost to sight. */
   stops: 26,
+  /** The one that is left over once the story has ended: u/s it walks, s from its being gone to its setting out again, u at either end that it fades over. */
+  last: 1.8, rests: 20, thins: 5,
   /** u round the town in which there is none of it until its fight is won; it fades out over `ends` before that. */
   town: 45,
 } as const;
@@ -58,7 +60,7 @@ function part(way: readonly MarkerDef[], l: number): MarkerDef[] {
   }
   return out;
 }
-/** A lamps land with the ways of that night on it: `echo-run-<n>` from the inn's door to the camp, `echo-stag-<n>` into the street. */
+/** A lamps land with the ways of that night on it: `echo-run-<n>` from the inn's door to the camp, `echo-stag-<n>` into the street, `echo-last-<n>` from the town off the land. */
 export function withEchoes(def: RoomDef): RoomDef {
   const by: Readonly<Record<string, MarkerDef | undefined>> = Object.fromEntries(def.markers.map((m) => [m.id, m])), { town, fire, inn } = by;
   if (!by['tale-lamps'] || !town || !fire || !inn || by['echo-run-0']) return def;
@@ -69,6 +71,9 @@ export function withEchoes(def: RoomDef): RoomDef {
   // it came from the other way: whichever end of the street the goblins didn't run to
   const enters = [by['before-town'], by['behind-town']].filter((m) => !!m).map((m) => along(roads, town, m)).filter((p) => p.length > 1 && far(p[p.length - 1], town) > 20);
   const other = enters.sort((a, b) => far(b[b.length - 1], out[Math.min(3, out.length - 1)]) - far(a[a.length - 1], out[Math.min(3, out.length - 1)]))[0];
+  // the way out of the town by which one of them leaves in the end: the shortest to a road off the land
+  const long = (way: readonly MarkerDef[]): number => way.reduce((s, m, k) => s + (k ? far(way[k - 1], m) : 0), 0);
+  const off = def.markers.filter((m) => /^onward-\d+$/.test(m.id)).map((m) => along(roads, town, m)).filter((p) => p.length > 1).sort((a, b) => long(a) - long(b))[0];
   const named = (id: string, way: readonly MarkerDef[]): MarkerDef[] => way.map((m, n) => ({ id: `${id}-${n}`, x: m.x, y: m.y }));
-  return { ...def, markers: [...def.markers, ...named('echo-run', [inn, ...out]), ...(other ? named('echo-stag', part([town, ...other.slice(1)], ECHO.walks * ECHO.comes).reverse()) : [])] };
+  return { ...def, markers: [...def.markers, ...named('echo-run', [inn, ...out]), ...(other ? named('echo-stag', part([town, ...other.slice(1)], ECHO.walks * ECHO.comes).reverse()) : []), ...(off ? named('echo-last', off) : [])] };
 }

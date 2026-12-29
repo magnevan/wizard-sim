@@ -42,7 +42,7 @@ export class CapView {
   private readonly fill = mk('s');
   /** The crown's jewel of this element (sim worn.ts), on the cap's top edge. */
   private readonly gem = mk('div', 'gem');
-  private jewelled: 'lit' | 'dark' | null = null;
+  private jewelled: 'lit' | 'dim' | 'dark' | null = null;
   private on: HTMLImageElement[] = [];
   /** The whole runes shown (-1: none yet, so the first look pops nothing), and the fill in 1/60. */
   private whole = -1; private fillQ = 0;
@@ -133,10 +133,10 @@ export class CapView {
     this.free.textContent = text;
   }
 
-  /** The crown's jewel of this element: lit (its rune is there), dark (spent until a rest) or none. One going dark shows it. */
-  jewel(is: 'lit' | 'dark' | null): void {
+  /** The crown's jewel of this element: lit (its rune is there), dim (used, with one use left), dark (spent until a rest) or none. One that is used shows it. */
+  jewel(is: 'lit' | 'dim' | 'dark' | null): void {
     if (is === this.jewelled) return;
-    if (this.jewelled === 'lit' && is === 'dark') this.gem.animate([{ transform: 'rotate(45deg) scale(2.4)', filter: 'brightness(3)' }, { transform: 'rotate(45deg) scale(1)', filter: 'brightness(1)' }], { duration: 600, easing: 'ease-in' });
+    if (this.jewelled && this.jewelled !== 'dark' && (is === 'dark' || is === 'dim') && is !== this.jewelled) this.gem.animate([{ transform: 'rotate(45deg) scale(2.4)', filter: 'brightness(3)' }, { transform: 'rotate(45deg) scale(1)', filter: 'brightness(1)' }], { duration: 600, easing: 'ease-in' });
     this.jewelled = is;
     this.gem.className = `gem${is ? ' ' + is : ''}`;
   }

@@ -73,6 +73,7 @@ const CSS = `
 /* (a jewel of the crown on the cap's top left; the key's letter has the right) */
 .cap .gem { position: absolute; left: 5px; top: -4px; width: 14px; height: 14px; display: none; transform: rotate(45deg); border: 2px solid #e6b45c; border-radius: 2px; box-shadow: 0 1px 2px #000; }
 .cap .gem.lit { display: block; background: linear-gradient(135deg, #fff 8%, var(--fill) 45%); box-shadow: 0 0 6px var(--fill), 0 1px 2px #000; }
+.cap .gem.dim { display: block; background: linear-gradient(135deg, #fff6 8%, var(--fill) 45%); filter: brightness(.62) saturate(.8); }
 .cap .gem.dark { display: block; background: #0d0a10; border-color: #a08c74; }
 .cap.down .face { transform: translateY(2px); }
 .cap.down .c-n { opacity: 0; } .cap.down .c-d { opacity: 1; }

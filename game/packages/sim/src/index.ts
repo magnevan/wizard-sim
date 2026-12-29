@@ -70,7 +70,7 @@ export { botInput, newBotMemory, type BotMemory } from './bot';
 export { tunables, findTunable, overrides, applyOverrides, resetTuning, tuningHash, tuningRevision, type Tunable } from './tuning';
 export { devSpawnEnemy, devSpawnAlly, devRefillRunes, devHeal, devClearEnemies, devWavesFromStart, devStartWave, devSkipLull, devStopWaves, devRestartRun, devStage, devStageOff, devPuppetAttack, devConjure, DEV_WEAPONS, devGuard, DEV_GUARDS, type DevStage } from './dev';
 export { devDirectorDrill } from './dev';
-export { GOT, JEWELS, OWNS, PRIZE, ROD, WEARS, WEAR_SLOTS, blinkOff, itemsNone, jewelOf, keptOf, newItems, ownsWord, partyHas, pickWear, rodAt, rodFor, settledConc, wearNo, wears, wornBy, wornIn, type Kept, type WearId } from './worn';
+export { GOT, JEWELS, OWNS, PRIZE, ROD, WEARS, WEAR_SLOTS, blinkOff, itemsNone, jewelOf, jewelled, keptOf, newItems, ownsWord, partyHas, pickWear, rodAt, rodFor, settledConc, wearNo, wears, wornBy, wornIn, type Kept, type WearId } from './worn';
 export { giftWaits, giveStory } from './story-gift';
 export { CHEATS, GM_ARG, applyCheat, cheatInput, type Cheat } from './cheats';
 export { MAX_GROUPS, ORDER, ORDER_NAME, groupHit, groupSeen, groupSize, joinGroup, peel, resetDirector, ruleFired, setOrder, tickRules, wizardCount, wizardNear, wizardNearGroup, type Director, type OrderOpts, type Rule } from './director';

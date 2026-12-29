@@ -14,7 +14,7 @@
  * the cursor anywhere on your own wizard as drawn is on yourself, and so are a Place (never a wall) and a Self cast.
  * While you only walk or stand, nothing uses the aim but the way you face, and it is just that way (heading), which a friend's page can guess.
  */
-import { AIM_UNIT, BTN, CAST_ID, EL, CAMP_PRESS, PHASE, SHAPES, compile, elementId, possessed, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
+import { aimWord, AIM_UNIT, BTN, CAST_ID, EL, CAMP_PRESS, PHASE, SHAPES, compile, elementId, possessed, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { ViewCamera } from './game-view';
 import { liftAtWorld } from './art/heights';
 import { runeKeys } from './rune-keys';
@@ -54,8 +54,8 @@ export class KeyboardMouse {
   private onHud = false;
   /** When the HUD took that press (event time, ms). */
   private hudSince = 0;
-  /** Clicks on the HUD not sent yet: [WARD_CLICK kind, the other wizard's seat], [BUFF_CLICK, its place on you], [BIND_CLICK, its place among what you hold] or [MERCHANT_CLICK, the ware]; and the camp key, [CAMP_PRESS, -1]. */
-  private hudClicks: [number, number][] = [];
+  /** Clicks on the HUD not sent yet: [WARD_CLICK kind, the other wizard's seat], [BUFF_CLICK, its place on you], [BIND_CLICK, its place among what you hold] or [MERCHANT_CLICK, the ware]; and the camp key, [CAMP_PRESS, -1]. A third number is 32 bits that go in the aim's place (sim night-camp.ts aimWord). */
+  private hudClicks: [number, number, number?][] = [];
   private sx = 0;
   private sy = 0;
   /** They hold something to put down at a camp: a click puts it down, and the other button lets it go. */
@@ -116,7 +116,7 @@ export class KeyboardMouse {
   release(): void { this.backing = false; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.hudClicks.length = 0; this.tapClear = false; this.tapUse = false; }
 
   /** A ward, a buff, a Binding or a merchant's ware on the HUD was clicked: it goes out with the next tick, ahead of any runes pressed. */
-  clickHud(kind: number, n: number): void { this.hudClicks.push([kind, n]); }
+  clickHud(kind: number, n: number, word?: number): void { this.hudClicks.push([kind, n, word]); }
 
   /** Mouse buttons that went down or up since the last event. */
   private sync(e: PointerEvent): void {
@@ -175,6 +175,7 @@ export class KeyboardMouse {
       moveY: walk ? go.y * stride : 0,
       aimX: only ? look.x * HEADING_AIM : ax / AIM_UNIT,
       aimY: only ? look.y * HEADING_AIM : ay / AIM_UNIT,
+      ...(click?.[2] === undefined ? {} : aimWord(click[2])),
     });
     this.tapClear = false; this.tapUse = false;
     return input;

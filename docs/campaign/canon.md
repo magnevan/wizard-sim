@@ -63,4 +63,4 @@ With the water back, the guards' yard is on fire. Bram, the old soldier you hurt
 - Early swords come from an etched focus. With Sigil queued, Conjure works and the other gestures are locked until the art is learned. A locked gesture gives a cue and spends nothing. (`r3-1-swords`.) [Round 4 feedback](../archive/claude-review-feedback-2026-11-16.md#world-and-progression)
 - Regions bend regen toward their element in three bands, without changing the total. (`q-1-bands`, `q-2-total`.)
 - Practice is the meditation dream, available when no enemy is engaged. (`general`, `r3-3-dream-when`, `r3-4-dream-holds`.)
-- No gear by default. (`q-10-gear`.)
+- The stories give items to wear, two at a time, and each changes how you play rather than how hard you hit. No other gear. ([Decision](../decisions/design/2026-12-29-items-from-stories.md); it replaced `q-10-gear`, "no gear by default".)

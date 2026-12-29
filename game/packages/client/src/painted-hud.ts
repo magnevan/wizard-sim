@@ -17,6 +17,7 @@ import { CapView, capClasses, pop, regenSigns } from './hud-cap';
 import { ensureHudStyle, el as mk, img } from './hud-style';
 import { KEY_ROWS, runeKeys } from './rune-keys';
 import { WARD_ROOM, WardChips } from './ward-chips';
+import { SOCKET, SOCKET_GAP, WornChips } from './worn-chips';
 import type { HudCore, PaintInfo } from './hud-core';
 import { THEN, word } from './prompt-panel';
 import { styleCap } from './hud-core';
@@ -28,6 +29,8 @@ const BANNER = { x: 370, y: 0 };
 /** The wards' row, over the health panel and under the line a prompt ends on (hud-core.ts promptAt). why: code/2026-12-24-a-held-press-is-a-walk */
 const WARDS = { x: LEFT.x + 22, y: LEFT.y - 20 };
 /** The Bindings' rings, in the right panel. */
+/** The two sockets of what you wear, on the right panel's top edge. */
+const WORN = { x: RIGHT.x + (RIGHT.w - 2 * SOCKET - SOCKET_GAP) / 2, y: RIGHT.y - 26 };
 const RINGS = { x: RIGHT.x, y: RIGHT.y + 46, w: RIGHT.w, h: 70 };
 /** The guard's chip: its place alone, and beside the wards, which then have only the room before it. */
 const GUARD = { x: LEFT.x + 26, y: LEFT.y - 22, beside: { x: LEFT.x + 136, y: LEFT.y - 10 } };
@@ -133,6 +136,8 @@ export class PaintedHud {
   readonly wards = new WardChips();
   /** The Bindings' rings, on the right panel. */
   readonly bindings = new BindingRings(RINGS.w, RINGS.h);
+  /** What you wear, over the right panel. */
+  readonly worn = new WornChips();
   private chip = mk('div', 'chip'); private chipFill = mk('s'); private chipIcon = img('shield');
   private shown = false; private bannerKey = ''; private ghosts: number[] = []; private chipQ = -1; private chipOn = false; private chipBeside = false; private bannerOn = false; private chanQ = -1;
   private keysVer = -1; private hpQ = ''; private concQ = ''; private seatTag = '';
@@ -211,7 +216,8 @@ export class PaintedHud {
     this.chan.style.display = 'none';
     this.chip.append(this.chipIcon, mk('div', 'g', this.chipFill));
     place(this.wards.root, WARDS.x, WARDS.y);
-    r.append(this.chip, this.tag, this.wards.root);
+    place(this.worn.root, WORN.x, WORN.y);
+    r.append(this.chip, this.tag, this.wards.root, this.worn.root);
     r.append(this.hint, this.toast);
     place(this.hint, MAIN.x + 150, MAIN.y - 24); place(this.toast, MAIN.x + 90, -34);
     host.append(r);
@@ -406,7 +412,7 @@ export class PaintedHud {
       else if (element === 'sigil') { cap.noPool(); cap.setFree(`${freeB}/${bm}`); }
       else cap.pool(Math.round(max), have, limit);
     }
-    this.bindings.update(w, i, bm);
+    this.bindings.update(w, i, bm); this.worn.update(w, i, t);
     this.wards.update(w, i, info.guard ? GUARD.beside.x - WARDS.x - 8 : WARD_ROOM);
     this.bannerOf(info, t);
     this.mode = info.mode;

@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { MOMENT, bonds, markerOf, moment, SIM_HZ, type World } from '@wizard-sim/sim';
-import { CALL } from '../call-times';
+import { CALL, isHis } from '../call-times';
 import { GroundDecal } from './fx/decal';
 import type { Glow } from './fx/lights';
 import { ParticleBatch } from './fx/particles';
@@ -201,7 +201,7 @@ export class GraveMagic {
 
   /** `dt` real s and `more` steps past the last one; `held`: where a thing in somebody's hands is drawn (scene u); `ground` as the sim's x and y lie in the scene. */
   sync(w: World, dt: number, more: number, held: (i: number, name: string) => THREE.Vector3 | null, ground: (x: number, y: number) => THREE.Vector3, glow: Glow): void {
-    const m = moment(w), u = this.u;
+    const now = moment(w), m = now && isHis(now.name) ? now : undefined, u = this.u;
     if (this.def !== w.def) { this.def = w.def; this.t = -1; this.floor.forget(); }
     if (m) {
       const t = m.t + more / SIM_HZ;

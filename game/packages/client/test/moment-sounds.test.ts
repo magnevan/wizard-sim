@@ -45,6 +45,7 @@ describe('the necromancer is heard while the fight stands still', () => {
     for (let t = 0; t < 120; t++) { s.step(world(1, t), DT); if (t === 5) expect(s.hums()[0].plan().layers).toHaveLength(1); }
     expect(s.hums()[0].plan().layers).toEqual([]);
   });
+  it('a pause for somebody else, such as the ox, has none of his sounds', () => expect(hear(MOMENTS.stirs.id + 1, 0, 60)).toMatchObject({ ids: new Set(), once: [] }));
   it('with nobody left, cut short is silent', () => expect(hear(3, 0, 60)).toMatchObject({ ids: new Set(['moment:0|alone']), rang: 0, once: [] }));
   it('whoever joins in the middle hears none of it', () => expect(hear(1, 90, whole)).toMatchObject({ ids: new Set(), once: [] }));
   it('a replay that steps back a little goes on with the same sound', () => {

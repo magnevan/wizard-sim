@@ -6,7 +6,7 @@
  * why: design/2026-12-29-the-fight-stands-still
  */
 import { MOMENT, MOMENTS, moment, type World } from '@wizard-sim/sim';
-import { CALL } from '../call-times';
+import { CALL, isHis } from '../call-times';
 import { composeGraveWave, composeMoment } from './recipes';
 import type { Beat, Hum } from './set-pieces';
 
@@ -22,7 +22,7 @@ export class MomentSounds {
 
   /** After each shown step, `dt` s after the last one. */
   step(w: World, dt: number): Beat[] {
-    const m = moment(w), was = this.on;
+    const now = moment(w), m = now && isHis(now.name) ? now : undefined, was = this.on;
     if (m) {
       if (was && !was.over && m.t >= was.t) { was.t = m.t; return []; }
       // (a replay that begins it a step or two later goes on with the same sound)

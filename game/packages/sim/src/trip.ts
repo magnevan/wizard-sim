@@ -31,10 +31,11 @@ import { freedAt, freeHeld, haulPhase, haulPost, HAUL_PHASE, HAUL_SLOTS, held, h
 import { elementOf, giveElement } from './casters';
 import { withEnemyMagic } from './enemy-magic';
 import { onScreen, wayIn } from './jobs';
-import { elementName, N_EL } from './elements';
+import { EL, elementName, N_EL } from './elements';
 import { len } from './geom';
 import { carterLight } from './carter-state';
 import { byStones, inLamps, LAMPS, withLamps } from './lamps';
+import { FEEDER_CREW, feederOf, feederSpot, shadeBit, shadePrey, shadeRound, sweptWatch, watchAnew, watchSpawn, WATCH, watchLights, watchShade } from './watch-fires';
 import { walkDark } from './stag-walk';
 import { taken } from './hunt';
 import { workAdd } from './work';
@@ -215,6 +216,11 @@ function tickFires(w: World): void {
     if (on !== SURF.none) w.trip!.fires[n] = on === SURF.fire ? 0 : 1;
   });
 }
+/** So does Water or Fire that a wizard sends over one. */
+function sweptFires(w: World, el: number, reaches: (x: number, y: number) => boolean): void {
+  firesOf(w).forEach((m, n) => { if (m && reaches(m.x, m.y)) w.trip!.fires[n] = +(el !== EL.fire); });
+  sweptWatch(w, el, reaches);
+}
 export const newTrip = (): Trip => ({
   stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), made: new Int32Array(1), onward: new Int32Array(2), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), fires: new Uint8Array(MAX_FIRES), haul: new Float64Array(HAUL_SLOTS), chair: new Float64Array(CHAIR_SLOTS), barn: new Int32Array(BARN_SLOTS), stand: new Float64Array(STAND_SLOTS), rick: new Int32Array(RICK_SLOTS), thorns: new Int32Array(THORN_SLOTS), hold: new Int32Array(GATE_SLOTS), down: new Int32Array(1), far: new Float64Array(1),
   stop: new Uint8Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES),
@@ -245,7 +251,8 @@ const placeOfNumber = (w: World, k: number, n: number): Place | undefined => { c
 function placeOf(w: World, i: number): Place | undefined {
   const k = w.trip!.stop[i] - 1, n = w.trip!.place[i], s = k >= 0 && k < ALL ? stopOf(w, k) : undefined;
   if (s && k !== TOWN && n >= HELPERS.from) return ['', w.bodies.arch[i], HELPERS.crew];
-  const p = s && placeOfNumber(w, k, n);
+  const p = s && placeOfNumber(w, k, n), q = p ? feederOf(w, k, n, w.bodies.arch[i]) : -1;
+  if (p && q >= 0) return [p[0], p[1], FEEDER_CREW + q, p[3], p[4]];
   return p && closes(w, k, n) ? [p[0], p[1], HELPERS.late, p[3], p[4]] : p; // (a crew of their own, so the one they were listed with isn't woken by them)
 }
 /** Where those who walk to and fro along the markers `<name>-<n>` are now. */
@@ -270,6 +277,8 @@ function spot(w: World, i: number): [number, number] {
   if (k >= STOPS.length) { const c = midOf(w, k)!, a = (n * 0.382) % 1, r = Math.min(4.5, 1.35 * Math.sqrt(n)); return [c.x + cosTurns(a) * r, c.y + sinTurns(a) * r]; }
   if (n >= HELPERS.from) { const q = n - HELPERS.from, m = markerOf(w.def, s.who[q % s.who.length][0])!; return [m.x - 1.5 * (1 + Math.floor(q / s.who.length)), m.y]; } // (where the stop's own waited)
   if (stayed(w, k, placeOf(w, i)![2])) { const m = ranFrom(w, k)!, a = (n * 0.382) % 1, r = 1.4 + 0.5 * Math.sqrt(n); return [m.x + cosTurns(a) * r, m.y + sinTurns(a) * r]; }
+  const feeds = feederOf(w, k, n, w.bodies.arch[i]);
+  if (feeds >= 0) return feederSpot(w, feeds);
   const walks = s.crews[placeOf(w, i)![2]]?.walks;
   if (walks) { const m = onWalk(w, walks), a = (n * 0.382) % 1, r = n && 1 + 0.55 * Math.sqrt(n); return [m.x + cosTurns(a) * r, m.y + sinTurns(a) * r]; }
   const m = markerOf(w.def, placeOf(w, i)![0])!;
@@ -745,7 +754,7 @@ function tickStop(w: World, k: number): void {
       continue;
     }
     const crew = own[2];
-    if (b.hp[i] < b.maxHp[i] || wizardNear(w, ...looksFrom(w, i)) < (packs ? PACKS.sees : (s.crews[crew] ?? HELPERS).sees)) st[u] |= 1 << crew;
+    if (b.hp[i] + shadeBit(w, i) < b.maxHp[i] || wizardNear(w, ...looksFrom(w, i)) < (packs ? PACKS.sees : (s.crews[crew] ?? HELPERS).sees)) st[u] |= 1 << crew;
   }
   for (let c = 0; c < s.crews.length; c++) {
     const { near, follows: f } = s.crews[c], m = midOf(w, k)!;
@@ -782,6 +791,7 @@ function lightsNow(w: World): { x: number; y: number; r: number }[] {
   const all: { x: number; y: number; r: number }[] = [], c = carterLight(w);
   for (let n = 0; n < MAX_LAMPS; n++) { const m = lampLit(w, n) ? lampAt(w, n) : undefined; if (m) all.push({ x: m.x, y: m.y, r: TRIP.town.light }); }
   if (c) all.push(c);
+  if (w.watch) all.push(...watchLights(w));
   return all;
 }
 /** Is this point in a lit lamp's light, with `more` u added to it? */
@@ -830,7 +840,7 @@ function tickTown(w: World): void {
   let dark = 0, shades = 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy) continue;
-    if (b.arch[i] === ARCH.shade && lampOf(w, i) < 0) shades++;
+    if (b.arch[i] === ARCH.shade && lampOf(w, i) < 0 && !watchShade(w, i)) shades++;
     if (b.arch[i] !== ARCH.lamp || t.stop[i] !== TOWN + 1) continue;
     // (only Fire gets this far, so anything it felt since the last tick is Fire)
     const n = t.place[i], h = n * 2;
@@ -843,7 +853,7 @@ function tickTown(w: World): void {
   const p = slot(TOWN, SS.phase), c = slot(TOWN, SS.t);
   if (t.stops[p] === STOP_PHASE.laid) { if (near > of.wakes) return; t.stops[p] = STOP_PHASE.fight; t.stops[c] = T(of.every); }
   if (!dark) {
-    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isShade(w, i)) b.hp[i] = 0;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isShade(w, i) && !watchShade(w, i)) b.hp[i] = 0;
     won(w, TOWN);
     return;
   }
@@ -860,7 +870,7 @@ function tickTown(w: World): void {
 /** A shade goes for the nearest wizard who isn't in the light. */
 function shadeTarget(w: World, i: number): number {
   const b = w.bodies;
-  let best = -1, d = lampOf(w, i) >= 0 && b.hp[i] >= b.maxHp[i] ? TRIP.town.sees : Infinity;
+  let best = -1, d = lampOf(w, i) >= 0 && b.hp[i] >= b.maxHp[i] ? TRIP.town.sees : watchShade(w, i) ? WATCH.sees : Infinity;
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!w.seats.active[s] || !alive(w, s) || inLight(w, b.x[s], b.y[s])) continue;
     const e = len(b.x[s] - b.x[i], b.y[s] - b.y[i]);
@@ -885,6 +895,11 @@ function roundLight(w: World, i: number, x: number, y: number): Post | undefined
 function shadeWaits(w: World, i: number): Post | undefined {
   const b = w.bodies;
   const to = shadeTarget(w, i);
+  if (watchShade(w, i)) {
+    const g = shadePrey(w, i, to >= 0 ? len(b.x[to] - b.x[i], b.y[to] - b.y[i]) : Infinity);
+    const at: Post | undefined = g >= 0 ? roundLight(w, i, b.x[g], b.y[g]) ?? [b.x[g], b.y[g]] : to < 0 ? shadeRound(w, i) : undefined;
+    if (at) { const [x, y] = clearWay(w, b.x[i], b.y[i], at[0], at[1]) ? at : wayTo(w, i, at[0], at[1]); return at[2] === undefined ? [x, y] : [x, y, at[2]]; }
+  }
   if (to >= 0) return roundLight(w, i, b.x[to], b.y[to]);
   const own = lampOf(w, i), m = own >= 0 ? lampAt(w, own) : undefined;
   if (m) { const a = (len(m.x - b.x[i], m.y - b.y[i]) > 1e-6 ? atan2Turns(b.y[i] - m.y, b.x[i] - m.x) : 0) + TRIP.circles.ahead; return [m.x + cosTurns(a) * ROUND, m.y + sinTurns(a) * ROUND, TRIP.circles.pace]; }
@@ -975,7 +990,7 @@ function wizardFallen(w: World, m: Spot): number {
 /** Whoever is left at stop k goes back to what they did, whole. */
 function resetFight(w: World, k: number): void {
   const t = w.trip!, b = w.bodies;
-  settle(w, k);
+  settle(w, k); watchAnew(w, k);
   if (k === STONES) dropThorns(w);
   if (k === GATED) darkGate(w);
   if (k === CARRIED) layHaul(w, midOf(w, k)!, WITH + k);
@@ -1412,7 +1427,8 @@ export const TRIP_MODE: Mode = withLamps(withEnemyMagic(withVillagers({
   extraLife: nightMeal,
   press: pressNight,
   pools: (w) => [w.trip!, w.pack!, w.items!, w.night!, w.wilds!, w.day!, w.tired!, w.moment!, ...(w.rafts ? [w.rafts] : [])],
-  onSpawn: (w, i) => { if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
+  onSpawn: (w, i) => { watchSpawn(w, i); if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
+  swept: sweptFires,
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),
   spares: (w, i) => w.bodies.kind[i] === KIND.ally || isChief(w, i) || isWarded(w, i),

@@ -29,6 +29,7 @@ import { withCarter } from './carter-road';
 import { withHunter } from './hunter-tree';
 import { withEchoes } from './night-road';
 import type { RoadDeer } from './road-deer';
+import type { Watch } from './watch-fires';
 import type { Wolves } from './wolves';
 
 export const SIM_HZ = 60;
@@ -1007,6 +1008,8 @@ export interface World {
   deer: RoadDeer | null;
   /** The wolves on its open roads (wolves.ts). */
   wolves: Wolves | null;
+  /** The fires round its goblins' camp after dark (watch-fires.ts). */
+  watch: Watch | null;
   /** Bo and his cart on that land (carter.ts). */
   carter: Carter | null;
   /** The fight for the yoke on his neck (furrow-yard.ts): only worlds with that fight. */
@@ -1298,7 +1301,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, deer: null, wolves: null, carter: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, deer: null, wolves: null, watch: null, carter: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

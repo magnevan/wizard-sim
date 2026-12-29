@@ -13,7 +13,7 @@ import { BodyBurn } from './fx/body-burn';
 import { MAX } from './fx/statuses';
 
 /** Its tongues of flame: u along x, u up, u toward the camera, height, radius. A tall one in the middle, and a low one licking up each log. */
-const TONGUES = [[0, 0.1, 0, 1.4, 0.46], [0.4, 0.08, 0.2, 0.66, 0.3], [-0.26, 0.08, 0.34, 0.56, 0.3], [-0.42, 0.1, -0.1, 0.9, 0.31], [0.08, 0.1, -0.36, 1, 0.32], [0.34, 0.1, -0.24, 0.84, 0.3]] as const;
+export const TONGUES = [[0, 0.1, 0, 1.4, 0.46], [0.4, 0.08, 0.2, 0.66, 0.3], [-0.26, 0.08, 0.34, 0.56, 0.3], [-0.42, 0.1, -0.1, 0.9, 0.31], [0.08, 0.1, -0.36, 1, 0.32], [0.34, 0.1, -0.24, 0.84, 0.3]] as const;
 /** The logs leaning together in it: how many, u from the middle that each stands on the ground, u up that they meet, length and thickness. */
 const LOGS = { n: 6, foot: 0.98, meet: 0.62, long: 1.35, thick: 0.14 };
 /** How far from the picture's middle a fire is still drawn (u). */
@@ -33,7 +33,7 @@ function painted(w: number, h: number, draw: (g: CanvasRenderingContext2D) => vo
 const chance = (n: number): number => { const k = Math.sin(n * 127.1 + 31.7) * 43758.5; return k - Math.floor(k); };
 
 /** Logs leaning together over a bed of coals: bark where they stand on the ground, charred and split with glowing cracks where they meet. */
-function pyre(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[]; spread: THREE.Mesh<THREE.PlaneGeometry> } {
+export function pyre(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[]; spread: THREE.Mesh<THREE.PlaneGeometry> } {
   const g = new THREE.Group();
   const bark = painted(64, 128, (c) => {
     // (the top of the picture is the end in the fire)

@@ -1,10 +1,10 @@
 /**
  * What an elemental ward shows besides the plain gold skin: a half arc of light over the head in its elements' colours,
- * and for Life, which has no colour here, a wizard drawn a little bigger.
+ * and for Life, which has no colour here and no skin when alone, a wizard drawn a little bigger.
  * why: design/2026-12-23-ward-arc-over-the-head
  */
 import * as THREE from 'three';
-import { MAX_SEATS, normalHp, wornGlass, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, normalHp, wornGlass, type World } from '@wizard-sim/sim';
 import { glassCoats } from './force-field';
 import type { Batch, RGB } from './standins-batch';
 
@@ -30,6 +30,18 @@ const light = dyes.map((c, id): RGB => (id === 2 ? [0.25, 0.62, 1] : id === 3 ? 
 export function arcOf(w: World, i: number): number[] {
   if (i >= MAX_SEATS) return [];
   return coloursOf(wornGlass(w, i).els);
+}
+
+/** The wards of body i that show a glass skin, taken together: all but those of Life alone, which block nothing. why: design/2026-12-29-life-ward-without-the-skin */
+export function skinOf(w: World, i: number): ReturnType<typeof wornGlass> {
+  const all = wornGlass(w, i), { wardEls, wardHp } = w.seats;
+  const bare = (k: number): boolean => {
+    let life = false;
+    for (let e = 1; e <= N_EL; e++) if (e !== EL.shield && wardEls[k * N_EL + e - 1]) { if (e !== EL.life) return false; life = true; }
+    return life;
+  };
+  const ks = all.ks.filter((k) => !bare(k));
+  return ks.length === all.ks.length ? all : { ks, els: all.els, hp: ks.reduce((n, k) => n + wardHp[k], 0) };
 }
 
 /** The same for a ward of these runes, by element. */

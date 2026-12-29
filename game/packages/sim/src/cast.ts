@@ -26,7 +26,7 @@ import { STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt,
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { indoorsClip } from './indoors';
-import { JEWELS, blinkOff, dimmed, dimming, jewelled, settledConc, standing, wears } from './worn';
+import { JEWELS, blinkOff, dimmed, dimming, fromJar, jarOpen, jarSpent, jewelled, settledConc, standing, wears } from './worn';
 import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, wardClickKind, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { castTires } from './tired';
@@ -50,7 +50,7 @@ export function queueOf(w: World, i: number, cast = false): Element[] {
   return out;
 }
 
-function setQueue(w: World, i: number, q: readonly Element[]): void {
+export function setQueue(w: World, i: number, q: readonly Element[]): void {
   const s = w.seats;
   s.queue.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
   for (let k = 0; k < q.length; k++) s.queue[i * QUEUE_MAX + k] = rules.ALL.indexOf(q[k]) + 1;
@@ -79,7 +79,21 @@ const isStyle = (id: number): boolean => id === EL.shield || id === EL.sigil;
 
 const oweAt = (w: World, i: number, k: number): number => w.seats.owe[i * QUEUE_MAX + k];
 
+/** Seat `i`'s bottle is shut again: what it holds leaves the queue, and none of it is spent. */
+export function shutJar(w: World, i: number): void { setQueue(w, i, []); w.seats.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX); w.items!.open[i] = 0; }
+
+/** The queue's places `gone` leave it, with the runes that paid for them (they went into the bottle). */
+export function leaveQueue(w: World, i: number, gone: readonly number[]): void {
+  const counts = Array.from({ length: N_EL }, () => 0);
+  queueOf(w, i).forEach((el, k) => { if (gone.includes(k)) counts[EL[el] - 1]++; });
+  const left = queueOf(w, i).map((el, k) => ({ el, owe: oweAt(w, i, k) })).filter((_, k) => !gone.includes(k));
+  setQueue(w, i, left.map((x) => x.el));
+  for (let k = 0; k < QUEUE_MAX; k++) w.seats.owe[i * QUEUE_MAX + k] = left[k]?.owe ?? 0;
+  spendJewels(w, i, { counts: Uint8Array.from(counts) });
+}
+
 function refundQueue(w: World, i: number): void {
+  if (jarOpen(w, i)) { shutJar(w, i); return; }
   for (let k = 0; k < w.seats.queueLen[i]; k++) refund(w, i, elementName(w.seats.queue[i * QUEUE_MAX + k]), oweAt(w, i, k));
   setQueue(w, i, []);
   w.seats.owe.fill(0, i * QUEUE_MAX, (i + 1) * QUEUE_MAX);
@@ -108,6 +122,7 @@ function ghostable(w: World, i: number, id: number): boolean {
 
 function pressElement(w: World, i: number, id: number): void {
   if (id < 1 || id > KEYED_EL) return; // only keyed elements are pressed (Ice is made in the queue)
+  if (jarOpen(w, i)) shutJar(w, i); // (a spell of your own runes instead)
   const s = w.seats, b = w.bodies, tick = w.clock[0];
   const before = queueOf(w, i), owes = before.map((_, k) => oweAt(w, i, k));
   const { queue, event, kind } = rules.addElement(before, elementName(id));
@@ -335,7 +350,7 @@ export function selfWorks(w: World, i: number): boolean {
  * The crown's jewels (worn.ts): `spec` has just been paid, or kept up, and left less than one whole rune of a jewel's element
  * (runes in the queue aren't spent). The jewel goes dark when the cast is over, unless a whole rune came back (refundUnspent).
  */
-function spendJewels(w: World, i: number, spec: SpellSpec): void {
+function spendJewels(w: World, i: number, spec: Pick<SpellSpec, 'counts'>): void {
   if (!wears(w, i, 'crown') || possessed(w, i) || w.cheats.flags[i] & CHEAT.infinite) return;
   for (const el of JEWELS) if (jewelled(w, i, el) && poolCost(spec.counts, 0, el) && w.seats.runes[rune(w, i, el)] + queuedOf(w, i, el) < 1) dimming(w, i, el, true);
 }
@@ -360,7 +375,7 @@ function payCast(w: World, i: number, castId: number, q: readonly Element[]): Sp
   s.castCharge[i] = charges(w, i, spec) && castId !== CAST_ID.force ? Math.min(1, s.bufCharge[i] / chargeTicks(spec)) : 0; // an Arcane cast carries the charge its hold built; a Rock charges after its wind-up
   s.bufCharge[i] = 0;
   s.conc[i] -= lumpOf(w, i, spec);
-  spendJewels(w, i, spec);
+  if (!jarSpent(w, i)) spendJewels(w, i, spec);
   return spec;
 }
 
@@ -419,6 +434,7 @@ export function heldShare(w: World, i: number): number {
 
 /** Gives back the runes a cast did not spend (a charge or a channel let go early): all but `share` of each pool's cost. */
 function refundUnspent(w: World, i: number, spec: SpellSpec, share: number): void {
+  if (fromJar(w, i)) return; // (a bottle's runes don't come back)
   const grew = (regenOf(w, i) * openedRegen(w, i) * w.seats.chanTicks[i]) / 60; // (what regen can have added since it was paid doesn't save a jewel)
   for (let id = 1; id <= KEYED_EL; id++) {
     if (isStyle(id)) continue;

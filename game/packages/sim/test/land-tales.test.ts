@@ -139,7 +139,7 @@ describe('the story a land tells', () => {
     });
     it('perfect by the luck of the land, better for who has an ordinary one; who gets nothing better gets a thing to use once, and coins if they carry them all', () => {
       const was = [WEAR.chance, WEAR.again], coins = (w: World) => packHas(w, 'coin');
-      const first = dealt(land().def.id, 'once') % 3, [kind, next, last] = [0, 1, 2].map((q) => ((first + q) % 3) + 1), all = 7, bit = (k: number) => 1 << (k - 1), prizeOf = (k: number) => [PRIZE.flask, PRIZE.salts, PRIZE.chalk][k - 1];
+      const first = dealt(land().def.id, 'once') % 4, [kind, next, , last] = [0, 1, 2, 3].map((q) => ((first + q) % 4) + 1), all = 15, bit = (k: number) => 1 << (k - 1), prizeOf = (k: number) => [PRIZE.flask, PRIZE.salts, PRIZE.chalk, PRIZE.bottle][k - 1];
       const after = (had: number, chance: number, again: number, once = 0): unknown[] => {
         [WEAR.chance, WEAR.again] = [chance, again];
         const w = store(had), n = coins(w); w.items!.once[0] = once; w.trip!.stops[STOPS.findIndex((s) => s.id === 'barrow') * STOP_SLOTS] = STOP_PHASE.won; giveStory(w);

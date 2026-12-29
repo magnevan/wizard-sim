@@ -606,7 +606,7 @@ function deepNight(w: World): void {
     stand(w, i, n.act[i] === CAMP_ACT.watch ? nightSeat(w, i) : nightBed(w, i));
     b.down[i] = sat && n.act[i] !== CAMP_ACT.watch ? T(0.4) : 0;
   }
-  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { relight(w, i); rubbedOff(w, i); } // (a crown's jewels: before the runes come back, theirs too)
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) relight(w, i); // (a crown's jewels: before the runes come back, theirs too)
   rested(w, nothing ? NIGHT.caughtOut : 1);
   w.day!.pos[0] = HOUR.night;
   const all = visitors(w);
@@ -651,7 +651,7 @@ function morning(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) restTired(w, i, n.act[i] === CAMP_ACT.watch ? TIRED.watch : 1);
   if (w.items) w.items.pot[0] = 0;
   n.act.fill(CAMP_ACT.none); n.el.fill(0); n.sit.fill(0); n.ready.fill(0); n.state[NS.lost] = 0;
-  for (let i = 0; i < MAX_SEATS; i++) letAllGo(w, i);
+  for (let i = 0; i < MAX_SEATS; i++) { letAllGo(w, i); rubbedOff(w, i); } // (not before: a small party's things stand through the night)
   rested(w, 1);
   w.day!.pos[0] = HOUR.sunrise + NIGHT.up;
   n.since[DS.far] = w.trip!.far[0]; n.since[DS.came] = 0; n.since[DS.own] = 1;

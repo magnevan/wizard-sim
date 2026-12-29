@@ -1,11 +1,11 @@
 /** Things to use once (pocket.ts): what the flask and the salts do, when they stay, and how they are kept. */
 import { describe, expect, it } from 'vitest';
-import { CAMP_PRESS, CAMP_SAY, CARRY_WORD, ONCE_LENT, bindMax, pocketBit, EL, KEYED_EL, SINK, T, MAX_SEATS, NO_INPUT, N_EL, OWNS, POCKET, POCKET_WORD, WEAR, WEARS, WEAR_POCKET, aimWord, applyCheat, carries, concMax, createWorld, hashWorld, keptOf, onwardCarry, onwardSeats, ownsWord, pocketWorks, restore, runeMax, saltsFor, snapshot, step, type PlayerInput, type World } from '../src';
+import { BTN, QUEUE_MAX, jarOf, jarOpen, queueOf, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ONCE_LENT, bindMax, pocketBit, EL, KEYED_EL, SINK, T, MAX_SEATS, NO_INPUT, N_EL, OWNS, POCKET, POCKET_WORD, WEAR, WEARS, WEAR_POCKET, aimWord, applyCheat, carries, concMax, createWorld, hashWorld, keptOf, onwardCarry, onwardSeats, ownsWord, pocketWorks, restore, runeMax, saltsFor, snapshot, step, type PlayerInput, type World } from '../src';
 import { sinkOf } from '../src/world';
 import { rubbedOff, tellOwns } from '../src/worn';
 import { room } from './trip-walk';
 
-const BOTH = POCKET.flask | POCKET.salts;
+const BOTH = pocketBit(POCKET.flask) | pocketBit(POCKET.salts);
 function arena(players = 1, once: number = BOTH): World { const w = room(players, undefined, 3, 'trip4'); applyCheat(w, { do: 'clear' }); w.items!.once[0] = once; return w; }
 const uses = (k: number): PlayerInput => ({ ...NO_INPUT, press0: CAMP_PRESS, press1: CAMP_SAY.wear, ...aimWord(POCKET_WORD + k) });
 const use = (w: World, k: number, ...more: PlayerInput[]): void => step(w, [uses(k), ...more]);
@@ -73,6 +73,51 @@ describe('the stick of chalk', () => {
     const w = arena(2, CHALK); use(w, POCKET.chalk); expect(bindMax(w, 1)).toBe(bindMax(w, 0) - WEAR.chalk);
     const next = createWorld(5, 2, { room: 'trip4', party: { v: 1, pools: {}, road: onwardSeats(onwardCarry(w), [-1, 0, -1, -1]) } });
     expect([...next.items!.chalked].slice(0, 2)).toEqual([0, 1]);
+  });
+});
+
+describe('the bottle', () => {
+  const JAR = pocketBit(POCKET.bottle), queue = (w: World, ...els: number[]): void => { for (const el of els) step(w, [{ ...NO_INPUT, press0: el }]); };
+  const full = (w: World): void => { w.seats.runes.fill(1, 0, N_EL); };
+  /** Five of `el`, poured in one at a time. */
+  const filled = (el: number): World => { const w = arena(1, JAR); for (let n = 0; n < 5; n++) { full(w); queue(w, el); use(w, POCKET.bottle); } return w; };
+  const calm = (w: World, n = 60): void => { for (let t = 0; t < n; t++) step(w, []); };
+  it('takes the queued runes, one at a time up to five, whatever the pool holds', () => {
+    const w = filled(EL.fire); expect([runeMax(w, 0, EL.fire), jarOf(w, 0)]).toEqual([1, Array(5).fill(EL.fire)]);
+    full(w); queue(w, EL.fire); use(w, POCKET.bottle);
+    expect([jarOf(w, 0).length, queueOf(w, 0)]).toEqual([5, ['fire']]);
+  });
+  it('mixes Ice in it, and leaves out what would cancel or is not paid', () => {
+    const w = arena(1, JAR); queue(w, EL.water); use(w, POCKET.bottle); queue(w, EL.cold); use(w, POCKET.bottle); expect(jarOf(w, 0)).toEqual([EL.ice]);
+    full(w); queue(w, EL.fire); use(w, POCKET.bottle); expect([jarOf(w, 0), queueOf(w, 0)]).toEqual([[EL.ice], ['fire']]);
+    const v = arena(1, JAR); v.seats.runes.fill(0, 0, N_EL); queue(v, EL.fire); use(v, POCKET.bottle); expect([jarOf(v, 0), queueOf(v, 0)]).toEqual([[], ['fire']]);
+  });
+  it('opened it is the queue, with your own runes untouched, and shut again it keeps all', () => {
+    const w = filled(EL.fire); full(w); use(w, POCKET.bottle); calm(w, 30);
+    expect([queueOf(w, 0).length, jarOpen(w, 0), w.seats.runes[EL.fire - 1]]).toEqual([5, true, 1]);
+    use(w, POCKET.bottle); expect([queueOf(w, 0), jarOf(w, 0).length]).toEqual([[], 5]);
+    use(w, POCKET.bottle); step(w, [{ ...NO_INPUT, buttons: BTN.clear }]); expect([queueOf(w, 0), jarOf(w, 0).length, w.seats.runes[EL.fire - 1]]).toEqual([[], 5, 1]);
+    use(w, POCKET.bottle); queue(w, EL.life); expect([queueOf(w, 0), jarOf(w, 0).length, jarOpen(w, 0)]).toEqual([['life'], 5, false]);
+  });
+  it('is gone once what it holds is cast, and costs no rune', () => {
+    const w = filled(EL.fire); full(w); use(w, POCKET.bottle);
+    step(w, [{ ...NO_INPUT, aimX: 200, buttons: BTN.weapon }]); step(w, [{ ...NO_INPUT, aimX: 200 }]);
+    expect(w.seats.castLen[0]).toBe(QUEUE_MAX); calm(w);
+    expect([w.items!.once[0], jarOf(w, 0), queueOf(w, 0), w.seats.runes[EL.fire - 1]]).toEqual([0, [], [], 1]);
+  });
+  it('gives nothing back for a beam let go early', () => {
+    const w = filled(EL.fire); w.seats.runes.fill(0, 0, N_EL); use(w, POCKET.bottle);
+    for (let t = 0; t < 14; t++) step(w, [{ ...NO_INPUT, aimX: 200, buttons: BTN.force }]);
+    step(w, []); expect([w.items!.once[0], w.seats.runes[EL.fire - 1] < 0.5]).toEqual([0, true]);
+  });
+  it('goes along to the next land shut, with what it holds', () => {
+    const w = filled(EL.fire); use(w, POCKET.bottle);
+    const next = createWorld(5, 1, { room: 'trip4', party: { v: 1, pools: {}, road: onwardSeats(onwardCarry(w), [0, -1, -1, -1]) } });
+    expect([jarOf(next, 0).length, jarOpen(next, 0), queueOf(next, 0)]).toEqual([5, false, []]);
+  });
+  it('is the same through a rollback', () => {
+    const w = filled(EL.fire), was = snapshot(w), run = (): number => { use(w, POCKET.bottle); step(w, [{ ...NO_INPUT, buttons: BTN.self }]); calm(w); return hashWorld(w); };
+    const a = run(); restore(w, was); expect(run()).toBe(a);
   });
 });
 

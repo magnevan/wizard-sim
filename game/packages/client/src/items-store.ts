@@ -30,6 +30,8 @@ export class ItemsStore {
   private heard = false;
   private said = -1;
   private told = 0;
+  /** What to use once it said they carry: the world must have heard that too, or it would be kept as gone. */
+  private once = 0;
   private online = false;
 
   /** `say`: tells the sim (worn.ts tellCarries, then tellOwns). */
@@ -44,8 +46,8 @@ export class ItemsStore {
     if (this.heard && !it.told[seat]) { this.heard = false; this.said = -1; } // (a new game)
     if (!this.heard) {
       const t = w.clock[0];
-      if (this.said >= 0 && it.told[seat] !== this.told) { this.heard = true; this.seen = ''; }
-      else { if (this.said < 0 || t < this.said || t - this.said >= AGAIN) { this.said = t; this.told = it.told[seat]; this.say(asKept(read())); } return; }
+      if (this.said >= 0 && it.told[seat] !== this.told && keptOf(w, seat).once === this.once) { this.heard = true; this.seen = ''; }
+      else { if (this.said < 0 || t < this.said || t - this.said >= AGAIN) { this.said = t; this.told = it.told[seat]; const k = asKept(read()); this.once = k.once ?? 0; this.say(k); } return; }
     }
     const k = keptOf(w, seat), key = JSON.stringify(k);
     if (key !== this.seen) { this.seen = key; this.since = now; return; }

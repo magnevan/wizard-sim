@@ -25,7 +25,7 @@ export interface Cheat {
   do: (typeof CHEATS)[number];
   /** The seat it is for; missing, every seat (one still empty too, so a player who joins later has it). */
   who?: number;
-  /** The game master's (gm...): GM_ARG. give, take: the element; spawn: the enemy (ARCH); wave: its number; powerUp: PU; tire: how tired, percent; wear: an item for this game, its number in WEARS times 4, plus how good a one (worn.ts OWNS; none: take it back), or WEAR_POCKET times 4 plus what to carry (POCKET bits). 0 to 255, but for the game master's. */
+  /** The game master's (gm...): GM_ARG. give, take: the element; spawn: the enemy (ARCH); wave: its number; powerUp: PU; tire: how tired, percent; wear: an item for this game, its number in WEARS times 4, plus how good a one (worn.ts OWNS; none: take it back), or WEAR_POCKET times 4 plus what to carry (pocketBits). 0 to 255, but for the game master's. */
   arg?: number;
   /** spawn, ally, dummy: where; back: where they had walked to (world u). */
   x?: number;

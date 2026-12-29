@@ -71,7 +71,7 @@ export { tunables, findTunable, overrides, applyOverrides, resetTuning, tuningHa
 export { devSpawnEnemy, devSpawnAlly, devRefillRunes, devHeal, devClearEnemies, devWavesFromStart, devStartWave, devSkipLull, devStopWaves, devRestartRun, devStage, devStageOff, devPuppetAttack, devConjure, DEV_WEAPONS, devGuard, DEV_GUARDS, type DevStage } from './dev';
 export { devDirectorDrill } from './dev';
 export { CARRY_WORD, POCKETS, POCKET_WORD, lacks, pocketWorks, saltsFor } from './pocket';
-export { GOT, JEWELS, OWNS, POCKET, PRIZE, ROD, WEARS, WEAR_SLOTS, blinkOff, itemsNone, jewelOf, jewelled, keptOf, newItems, ownsWord, partyHas, carries, pocketBit, ONCE_LENT, pickWear, rodAt, rodFor, seatHas, settledConc, wearNo, wears, wornBy, wornIn, type Kept, type WearId } from './worn';
+export { GOT, JEWELS, OWNS, POCKET, PRIZE, ROD, WEARS, WEAR_SLOTS, blinkOff, itemsNone, jewelOf, jewelled, keptOf, newItems, ownsWord, partyHas, carries, pocketBit, ONCE_LENT, jarOf, jarOpen, pickWear, rodAt, rodFor, seatHas, settledConc, wearNo, wears, wornBy, wornIn, type Kept, type WearId } from './worn';
 export { giftWaits, giveStory } from './story-gift';
 export { CHEATS, GM_ARG, WEAR_POCKET, applyCheat, cheatInput, type Cheat } from './cheats';
 export { MAX_GROUPS, ORDER, ORDER_NAME, groupHit, groupSeen, groupSize, joinGroup, peel, resetDirector, ruleFired, setOrder, tickRules, wizardCount, wizardNear, wizardNearGroup, type Director, type OrderOpts, type Rule } from './director';

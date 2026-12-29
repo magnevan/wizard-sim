@@ -166,10 +166,13 @@ export class FurrowYardView {
   sync(w: World, alpha: number, dt: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
     const y = yokeNow(w), ox = oxNow(w), site = yokeSite(w);
     if (!y || !ox || !site) { this.ox.wear(false); this.hide(); return; }
-    if (!this.ox.drawn) { this.hide(); return; }
     if (!this.group.parent) this.parent.add(this.group, this.folk);
     const t = (w.clock[0] + alpha) / 60;
     dt = clamp(dt, 0, 0.1);
+    this.turid(w, y, site, t, drawnAt, ground);
+    // (the roots end on his neck: none before he is there, but the yoke is sent for at once)
+    this.group.visible = this.ox.drawn;
+    if (!this.ox.drawn) { this.ox.wear(y.phase < YOKE_PHASE.home); return; }
     // (another fight, or the same one from its start)
     if (t < this.last || t > this.last + 2) { this.air = []; for (const r of this.ropes) { r.gone = 9; r.was = null; r.hp = 1; } }
     this.last = t;
@@ -179,7 +182,6 @@ export class FurrowYardView {
     this.yoke(y, ox, chest, site, alpha, t, dt, ground, acts);
     this.fern(y, t, ground);
     this.fly(dt);
-    this.turid(w, y, site, t, drawnAt, ground);
   }
 
   /** A point of the yoke, in its own units, where it is drawn now. */

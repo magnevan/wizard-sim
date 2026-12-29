@@ -23,6 +23,7 @@ import { STOPS, castFor, dealt } from './trip-stops';
 import { atan2Turns } from './trig';
 import { workAdd } from './work';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
+import { giveStory } from './story-gift';
 
 const D = FOLK_DOES;
 export const BYSTANDERS = {
@@ -68,6 +69,8 @@ interface Crowd {
   readonly calm?: boolean;
   /** They keep to their own spots, looking out over the road: no work, and no walks to one another. */
   readonly stays?: boolean;
+  /** What the first of them hands over before the gift (land-tales.ts Told). */
+  readonly hands?: Saying;
   /** A village of a story where the leaders fall one after another: more of them have a pitchfork each time (neighbours.ts). */
   readonly forks?: boolean;
   /** Who they are (TRIP_FOLK) and what they are called, by place, where the story has settled it; the first one speaks first. */
@@ -321,11 +324,11 @@ function crowdNow(w: World, g: number, stage = w.folk!.crowd[at(g, S.stage)] - 1
   if (!tale) return c;
   if (tale.done && c.id === tale.done.id && barnBeaten(w)) return { ...c, ...tale.done.told };
   const told = stage === 2 ? tale.after[c.id] : (stage === 1 && tale.turns?.told[c.id]) || tale.before[c.id];
-  return told ? { ...c, ...told, ...(told.tells && { tells: told.tells.map((t) => ({ ...t, say: { ...t.say, does: D.points } })) }), ...(told.words && { glad: undefined }) } : c;
+  return told ? { ...c, ...told, ...(told.tells && { tells: told.tells.map((t) => ({ ...t, say: { ...t.say, does: D.points } })) }), ...(told.hands && { hands: { ...told.hands, does: D.gives } }), ...(told.words && { glad: undefined }) } : c;
 }
 function script(w: World, g: number): readonly Saying[] {
   const c = crowdNow(w, g), told = w.folk!.crowd[at(g, S.told)] - 1;
-  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else].filter((s) => !!s) : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]);
+  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else].filter((s) => !!s) : []), ...(c.hands ? [c.hands] : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]);
 }
 const sayer = (w: World, g: number, by: number): number => w.folk!.crowd[at(g, by === O && w.folk!.crowd[at(g, S.two)] ? S.two : S.one)] - 1;
 const NAMES = [['Kell', 'Arne', 'Tarn', 'Pim'], ['Gudrun', 'Ilse', 'Mette', 'Sanne'], ['Old Runa', 'Old Berit', 'Old Tilda', 'Old Aud'], ['Gorm', 'Halvard', 'Osk', 'Rolf'], ['Hagen', 'Stig', 'Torvald', 'Ulf'],
@@ -497,7 +500,7 @@ function talks(w: World, g: number, road: Road): void {
   if (!s) { f[at(g, S.owes)] = 0; phase(w, g, P.lives); return; }
   f[at(g, S.lineT)]++;
   if (f[at(g, S.line)]) {
-    if (f[at(g, S.lineT)] === T(B.hands)) { for (const [item, n] of s.gives ?? []) packGive(w, item, n); if (s.takes && packTake(w, ...s.takes)) LIST.forEach((_, q) => { f[at(q, S.paid)] = 1; }); }
+    if (f[at(g, S.lineT)] === T(B.hands)) { if (s.item) giveStory(w, seat); for (const [item, n] of s.gives ?? []) packGive(w, item, n); if (s.takes && packTake(w, ...s.takes)) LIST.forEach((_, q) => { f[at(q, S.paid)] = 1; }); }
     if (f[at(g, S.lineT)] >= T(s.secs)) { f[at(g, S.line)] = f[at(g, S.lineT)] = 0; f[at(g, S.said)]++; }
     return;
   }
@@ -592,7 +595,7 @@ export function tickCrowds(w: World, road: Road): void {
     each(w, g, (_, i) => { bad ||= danger(w, i, road); });
     if (bad) {
       const s = f[at(g, S.line)] && f[at(g, S.lineT)] >= T(B.hands) ? script(w, g)[f[at(g, S.said)]] : undefined;
-      if (s?.gives || s?.takes) f[at(g, S.said)]++; // (what was handed over isn't given again)
+      if (s?.gives || s?.takes || s?.item) f[at(g, S.said)]++; // (what was handed over isn't given again)
       f[at(g, S.line)] = f[at(g, S.lineT)] = 0; f[at(g, S.quiet)] = 1;
       each(w, g, (n) => { f[of(g, n, Q.says)] = 0; does(w, g, n, works(w, g, n) ? D.cowers : D.looks); });
       continue;

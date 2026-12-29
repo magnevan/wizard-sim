@@ -32,13 +32,13 @@ import { friendShare } from './friendly';
 import { raiseAtRing } from './court-ring';
 import { isTear, passesTear } from './enemy-magic';
 import { indoorsClip, walledOff } from './indoors';
-import { damageWall, drainShield, heldBindings, energyLoad, rockShare, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
+import { damageWall, drainShield, heldBindings, energyLoad, energyUpkeep, rockShare, segDist, settleWardLife, stoneCasts, wardHolder } from './walls';
 import { coatBite } from './wallblow';
 import { dropWard, holdsMagic } from './held';
 import { auraHolder, auraReach, aurasOn, endAuras, isHaste, packAuras, putAura, tickOpenings } from './auras';
 import { LENT, endLife, endWard, wardFrom, wardPlace, wardsOn } from './wards';
 import { conjureGuard, wardPoints } from './guards';
-import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, bindMax, freeDevice, lingerLife, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, FRONT_KIND, trialSword, type World } from './world';
+import { EV, DEVICE, MAX_BIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, MAX_WAVES, PF, PU, QUEUE_MAX, WARD, alive, bindMax, freeDevice, lingerSize, loseWeapon, regenOf, runeMax, shapes, stackOf, FRONT_KIND, trialSword, type World } from './world';
 
 /** The spell minus its form element: what a Sigil device carries, or what a Shield structure is coated in. */
 function restCounts(spec: SpellSpec): Uint8Array {
@@ -558,7 +558,7 @@ export function tickStructures(w: World): void {
     const base = ice
       ? T(STRUCT.iceLife + STRUCT.iceLifePerRune * Math.max(0, wl.els[k * N_EL + EL.ice - 1] - 1))
       : T(STRUCT.rockLife + STRUCT.rockLifePerEarth * Math.max(0, wl.els[k * N_EL + EL.earth - 1] - 1));
-    const life = Math.round((!ice && stackOf(w, wl.owner[k], PU.bedrock) ? base * 2 : base) * lingerLife(w, wl.owner[k]));
+    const life = Math.round((!ice && stackOf(w, wl.owner[k], PU.bedrock) ? base * 2 : base) * (stackOf(w, wl.owner[k], PU.lingering) ? PERKS.lingerLife : 1));
     const left = life - (tick - wl.born[k]);
     if (left <= 0) { w.events.push({ tick, kind: 'burst', who: wl.owner[k], x: (wl.x1[k] + wl.x2[k]) / 2, y: (wl.y1[k] + wl.y2[k]) / 2, amount: 0.5, look: ice ? EL.ice : EL.earth, ev: EV.wallExpired }); if (wl.charge[k] > 0) chargeBurst(w, k); wl.type[k] = WALL.none; continue; } // a charged wall that crumbles away still lets its magic go
     const crumble = T(ice ? STRUCT.iceMeltAway : STRUCT.rockCrumble);
@@ -574,7 +574,7 @@ export function tickStructures(w: World): void {
     tickBindings(w, i);
     const load = energyLoad(w, i);
     if (!load) continue;
-    drainShield(w, i, (STRUCT.idleDrain * load) / 60);
+    drainShield(w, i, (STRUCT.idleDrain * energyUpkeep(w, i)) / 60);
     if (s.conc[i] <= STRUCT.reserve) {
       let oldest = -1;
       for (let k = 0; k < MAX_WALLS; k++) if ((wl.type[k] === WALL.barrier || wl.type[k] === WALL.curtain) && wl.owner[k] === i && (oldest < 0 || wl.born[k] < wl.born[oldest])) oldest = k;

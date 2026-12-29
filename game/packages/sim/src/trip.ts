@@ -56,6 +56,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { withVillagers } from './villagers';
 import { BESIDE, BOUND, CREWS, ROUND_YOU, STOPS, STOP_PHASE, STOP_SLOTS, WORKS, castFor, dealt, isCalm, type Crew, type Place, type Stop } from './trip-stops';
 import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, SURF, type World } from './world';
+import { newItems } from './worn';
 
 export { CREWS, STOPS, STOP_PHASE, isCalm, type Stop } from './trip-stops';
 
@@ -1355,7 +1356,7 @@ export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
   hunts: true,
   wades: true,
   navRoom: false,
-  state: (w) => { w.trip = newTrip(); w.rafts = w.terrain.current ? newRafts() : null; w.pack = newPack(); w.night = newNight(); w.wilds = newSinks(); w.tired = newTired(MAX_SEATS); w.moment = newMoment(MAX_SEATS); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
+  state: (w) => { w.trip = newTrip(); w.rafts = w.terrain.current ? newRafts() : null; w.pack = newPack(); w.items = newItems(MAX_SEATS); w.night = newNight(); w.wilds = newSinks(); w.tired = newTired(MAX_SEATS); w.moment = newMoment(MAX_SEATS); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
   setup: () => {},
   bring: (w, party) => { if (party.road) onwardBring(w, party.road); },
   /** Off by a road that leaves the land, into any other wide one. */
@@ -1367,7 +1368,7 @@ export const TRIP_MODE: Mode = withEnemyMagic(withVillagers({
   hands: nightHands,
   extraLife: nightMeal,
   press: pressNight,
-  pools: (w) => [w.trip!, w.pack!, w.night!, w.wilds!, w.day!, w.tired!, w.moment!, ...(w.rafts ? [w.rafts] : [])],
+  pools: (w) => [w.trip!, w.pack!, w.items!, w.night!, w.wilds!, w.day!, w.tired!, w.moment!, ...(w.rafts ? [w.rafts] : [])],
   onSpawn: (w, i) => { if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),

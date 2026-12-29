@@ -11,7 +11,7 @@
  * What each one does and what changes with it is written in the client (client/src/tune/notes.ts), which loads with the panel.
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, BODY, CAMPAIGN, CAMPING, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, FRIENDLY, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIRED } from './config';
+import { ARMS, BODY, CAMPAIGN, CAMPING, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, FRIENDLY, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIRED, WEAR } from './config';
 import { WAVE_TIMES } from './waves';
 
 export interface Tunable {
@@ -96,6 +96,9 @@ table('sink', 'Going down', T(SINK), Object.keys(SINK).filter((k) => k !== 'rate
 table('sink', 'Going down', T(SINK), ['rate'], [0, 0.2, 0.005]);
 table('tired', 'Tiredness', T(TIRED));
 table('camp', 'Making camp', T(CAMPING), undefined, [0, 4, 1]);
+table('wear', 'Items', T(WEAR), ['regen', 'blink', 'blinkPerfect', 'rise', 'risePerfect', 'sits', 'sitsPerfect', 'conc', 'lasts', 'lastsPerfect', 'blows']);
+table('wear', 'Items', T(WEAR), ['jewelUses'], [1, 3, 1]);
+table('wear', 'Items', T(WEAR), ['chance', 'again'], [0, 1, 0.05]);
 table('surface', 'Surfaces', T(SURFACE));
 table('nav', 'Enemy nav', T(NAV));
 table('fan', 'Enemy nav', T(FAN));

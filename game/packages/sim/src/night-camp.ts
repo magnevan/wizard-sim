@@ -13,6 +13,7 @@ import { HOUR } from './day';
 import { SINK, TIRED } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { len } from './geom';
+import { OWNS, partyHas, pickWear, relight, tellOwns, turnRod, wearNo } from './worn';
 import { AIM_UNIT, BTN, CAMP_PRESS, NO_INPUT, type PlayerInput } from './input';
 import { canStand, clearWay, wayFrom } from './nav';
 import { packGive, packHas, packTake } from './pack';
@@ -102,9 +103,10 @@ export const HOLD = { none: 0, camp: 1, bell: 2, snare: 3 } as const;
 /** Sitting by the fire: on their way there, and there. */
 export const SIT = { up: 0, goes: 1, sits: 2 } as const;
 /**
- * What a CAMP_PRESS says, in press1. `key`: the camp key, which does what comes next. Then the choices on the camp's panel; an attunement is `attune` and its element.
+ * What a CAMP_PRESS says, in press1. `key`: the camp key, which does what comes next. Then the choices on the camp's panel; an attunement is `attune` and its element. In the places of the two that can't be attuned to, what takes the aim's place as well:
+ * `wear`: an item by its number (aimX) is put on or off, or the rod is turned to an element (aimY); `owns`: what the player owns (aimWord, worn.ts ownsWord), as they come in.
  */
-export const CAMP_SAY = { key: 0, bell: 1, snare: 2, cook: 3, watch: 4, sleep: 5, attune: 6 } as const;
+export const CAMP_SAY = { key: 0, bell: 1, snare: 2, cook: 3, watch: 4, sleep: 5, attune: 6, wear: 6 + EL.shield, owns: 6 + EL.sigil } as const;
 /** w.night.state slots: the phase; ticks in it; nights lost; those still to come; ticks left for everybody to say yes to a camp, and the seat that asks, plus one; why the camp can't be where it is held, or somebody was told no (CAMP_NO), their seat, plus one, and ticks left to show it. */
 export const NS = { phase: 0, t: 1, lost: 2, later: 3, asks: 4, asker: 5, no: 6, told: 7, says: 8 } as const;
 /** w.night.since slots: the share of the road walked at the last morning; the hour they came into this land with, until they have slept; the hour before the camp turned it to dusk; and 1 once the day is the party's own, and not the one this road begins with. */
@@ -117,6 +119,10 @@ export const TRAPS = 6;
 const AT = { fire: 0, from: 1, bed: 2, seat: 2 + MAX_SEATS } as const;
 /** w.trip.stop of the night's visitors: past every stop's own, so that they are nobody's crew and fight like anybody. */
 export const NIGHT_VISITOR = 210;
+
+/** Those of them that say something in place of an aim, and 32 bits as that aim. */
+const AIMS: readonly number[] = [CAMP_SAY.wear, CAMP_SAY.owns];
+export const aimWord = (word: number): { aimX: number; aimY: number } => ({ aimX: (word << 16) >> 16, aimY: word >> 16 });
 
 export const newNight = (): Night => ({
   state: new Int32Array(9), act: new Uint8Array(MAX_SEATS), el: new Uint8Array(MAX_SEATS), sit: new Uint8Array(MAX_SEATS), ready: new Uint8Array(MAX_SEATS), still: new Uint8Array(MAX_SEATS),
@@ -156,8 +162,17 @@ export function nightTrouble(w: World): boolean {
 
 /** Is there anything for seat i to say or do about the evening now? */
 const evening = (w: World, i: number): boolean => nightPhase(w) === NIGHT_PHASE.lit && w.seats.active[i] === 1 && alive(w, i) && !nightTrouble(w);
+/** Night.fed: last night's meal holds until they go down; or until they go down twice, and they are down the first time. */
+const FED = { once: 1, falls: 2, twice: 3 } as const;
 /** Who cooks tonight, or -1: there is one pot. */
-export const cook = (w: World): number => (w.night ? w.night.act.indexOf(CAMP_ACT.cook) : -1);
+export const cook = (w: World): number => (w.night ? (w.items?.pot[0] ? w.items.pot[0] - 1 : w.night.act.indexOf(CAMP_ACT.cook)) : -1);
+/** Does the party have the troll's ladle, so that whoever cooks can do something else as well? */
+export const ladled = (w: World): boolean => partyHas(w, wearNo('ladle')) > 0;
+/** Seat i's supper goes on the fire by the ladle, or comes off it. */
+function stir(w: World, i: number): void {
+  const pot = w.items!.pot;
+  if (pot[0] === i + 1) { pot[0] = 0; packGive(w, 'provisions', 1); } else if (cook(w) < 0 && packTake(w, 'provisions')) pot[0] = i + 1;
+}
 /** The elements one can attune to: those with runes of their own. */
 export const ATTUNES: readonly number[] = Array.from({ length: KEYED_EL }, (_, k) => k + 1).filter((e) => e !== EL.shield && e !== EL.sigil);
 
@@ -172,7 +187,8 @@ function choose(w: World, i: number, say: number): void {
   const n = w.night!, act = n.act[i];
   if (say === CAMP_SAY.sleep) { n.ready[i] ^= 1; return; }
   if (tiredState(w, i) === TIRED_STATE.exhausted) return;
-  if (say === CAMP_SAY.cook) {
+  if (say === CAMP_SAY.cook && (w.items?.pot[0] === i + 1 || (ladled(w) && act !== CAMP_ACT.cook))) { stir(w, i); n.ready[i] = 0; }
+  else if (say === CAMP_SAY.cook) {
     if (act === CAMP_ACT.cook) takeUp(w, i, CAMP_ACT.none);
     else if (cook(w) < 0 && packTake(w, 'provisions')) takeUp(w, i, CAMP_ACT.cook);
   } else if (say === CAMP_SAY.watch) takeUp(w, i, act === CAMP_ACT.watch ? CAMP_ACT.none : CAMP_ACT.watch);
@@ -184,7 +200,12 @@ function choose(w: World, i: number, say: number): void {
 /** The next choice after the one seat i has made, for a player without a pointer: cook, keep watch, each attunement, nothing. */
 function nextChoice(w: World, i: number): void {
   const n = w.night!, all = [CAMP_SAY.cook, CAMP_SAY.watch, ...ATTUNES.map((e) => CAMP_SAY.attune + e)], now = n.act[i] === CAMP_ACT.cook ? 0 : n.act[i] === CAMP_ACT.watch ? 1 : n.act[i] === CAMP_ACT.attune ? all.indexOf(CAMP_SAY.attune + n.el[i]) : -1;
-  if (now + 1 >= all.length) takeUp(w, i, CAMP_ACT.none);
+  if (ladled(w)) { // (supper goes on first, and stays on while they go through the rest)
+    const mine = w.items!.pot[0] === i + 1;
+    if (now < 0 && !mine && cook(w) < 0 && packHas(w, 'provisions')) choose(w, i, CAMP_SAY.cook);
+    else if (now + 1 >= all.length) { takeUp(w, i, CAMP_ACT.none); if (mine) stir(w, i); }
+    else choose(w, i, all[Math.max(1, now + 1)]);
+  } else if (now + 1 >= all.length) takeUp(w, i, CAMP_ACT.none);
   else if (all[now + 1] === CAMP_SAY.cook && (cook(w) >= 0 || !packHas(w, 'provisions'))) choose(w, i, CAMP_SAY.watch);
   else choose(w, i, all[now + 1]);
 }
@@ -374,7 +395,7 @@ function stand(w: World, i: number, m: Spot): void { const b = w.bodies; b.x[i] 
 function packUp(w: World): void {
   const n = w.night!;
   for (let k = 0; k < TRAPS; k++) gather(w, k);
-  for (let i = 0; i < MAX_SEATS; i++) { takeUp(w, i, CAMP_ACT.none); rise(w, i); }
+  for (let i = 0; i < MAX_SEATS; i++) { takeUp(w, i, CAMP_ACT.none); if (w.items?.pot[0] === i + 1) stir(w, i); rise(w, i); }
   n.hold.fill(0);
   enter(w, NIGHT_PHASE.cold);
 }
@@ -393,9 +414,11 @@ export function pressNight(w: World, inputs: readonly PlayerInput[]): void {
     if (!n.hold[i]) n.drag[i] = 0;
     if (n.hold[i]) { n.aim[i * 2] = inp.aimX * AIM_UNIT; n.aim[i * 2 + 1] = inp.aimY * AIM_UNIT; n.mute[i] = 1; }
     if (inp.press0 === CAMP_PRESS) {
-      if (inp.press1 === CAMP_SAY.key) campKey(w, i);
+      if (inp.press1 === CAMP_SAY.owns) tellOwns(w, i, (inp.aimX & 0xffff) | (inp.aimY << 16));
+      else if (inp.press1 === CAMP_SAY.key) campKey(w, i);
       else if (!evening(w, i)) continue;
       else if (inp.press1 <= CAMP_SAY.snare) { const what = inp.press1 + 1; n.hold[i] = n.hold[i] === what || !packHas(w, what === HOLD.bell ? 'bell' : 'snare') ? HOLD.none : what; rise(w, i); }
+      else if (inp.press1 === CAMP_SAY.wear) { if (n.sit[i] && inp.aimY) turnRod(w, i, inp.aimY); else if (n.sit[i]) pickWear(w, i, inp.aimX); }
       else if (n.sit[i]) choose(w, i, inp.press1);
     } else if (held && n.hold[i]) {
       if (pressed & BTN.clear) n.hold[i] = HOLD.none;
@@ -421,9 +444,11 @@ export function pressNight(w: World, inputs: readonly PlayerInput[]): void {
   if (campAsker(w) >= 0 && !yetToSay(w)) { n.state[NS.asks] = 0; enter(w, NIGHT_PHASE.made); }
 }
 /** What reaches seat i's wizard of their input: nothing but walking while they hold something to put down, and nothing at all while they sit, or go to. */
-export function nightHands(w: World, i: number, inp: PlayerInput): PlayerInput {
+export function nightHands(w: World, i: number, given: PlayerInput): PlayerInput {
   const n = w.night, b = w.bodies;
-  if (!n) return inp;
+  if (!n) return given;
+  // (what the aim said was no aim: they look where they looked)
+  const inp = given.press0 === CAMP_PRESS && AIMS.includes(given.press1) ? { ...given, press0: 0, press1: 0, aimX: Math.round(w.seats.aimX[i] / AIM_UNIT), aimY: Math.round(w.seats.aimY[i] / AIM_UNIT) } : given;
   if (n.sit[i] === SIT.goes) {
     const m = nightSeat(w, i), dx = m.x - b.x[i], dy = m.y - b.y[i], d = len(dx, dy) || 1, go = Math.min(127, 40 + d * 60);
     return { ...NO_INPUT, moveX: Math.round((dx / d) * go), moveY: Math.round((dy / d) * go), aimX: inp.aimX, aimY: inp.aimY };
@@ -563,7 +588,7 @@ function deepNight(w: World): void {
   for (let i = 0; i < MAX_SEATS; i++) {
     if (w.seats.active[i]) n.gift.fill(0, i * N_EL, (i + 1) * N_EL); // (one attunement at a time: this night's, or none; whoever isn't here keeps theirs)
     if (!keeps && n.act[i] !== CAMP_ACT.watch) letAllGo(w, i);
-    n.fed[i] = fed && w.seats.active[i] ? 1 : 0;
+    n.fed[i] = !fed || !w.seats.active[i] ? 0 : partyHas(w, wearNo('ladle')) === OWNS.perfect ? FED.twice : FED.once;
     if (n.act[i] === CAMP_ACT.attune) n.gift[i * N_EL + n.el[i] - 1] = NIGHT.attunes;
     n.hold[i] = HOLD.none;
   }
@@ -574,6 +599,7 @@ function deepNight(w: World): void {
     stand(w, i, n.act[i] === CAMP_ACT.watch ? nightSeat(w, i) : nightBed(w, i));
     b.down[i] = sat && n.act[i] !== CAMP_ACT.watch ? T(0.4) : 0;
   }
+  for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) relight(w, i); // (a crown's jewels: before the runes come back, theirs too)
   rested(w, nothing ? NIGHT.caughtOut : 1);
   w.day!.pos[0] = HOUR.night;
   const all = visitors(w);
@@ -616,6 +642,7 @@ function morning(w: World): void {
   const n = w.night!;
   for (let k = 0; k < TRAPS; k++) gather(w, k);
   for (let i = 0; i < MAX_SEATS; i++) restTired(w, i, n.act[i] === CAMP_ACT.watch ? TIRED.watch : 1);
+  if (w.items) w.items.pot[0] = 0;
   n.act.fill(CAMP_ACT.none); n.el.fill(0); n.sit.fill(0); n.ready.fill(0); n.state[NS.lost] = 0;
   for (let i = 0; i < MAX_SEATS; i++) letAllGo(w, i);
   rested(w, 1);
@@ -633,7 +660,7 @@ export function nightLost(w: World): boolean {
     // (an attunement comes with the night they sleep through: until then they have what the last one gave, unless they are exhausted, and then only sleep is left to them)
     const worn = tiredState(w, i) === TIRED_STATE.exhausted;
     for (let e = i * N_EL; e < (i + 1) * N_EL; e++) n.gift[e] = worn ? 0 : n.had[e];
-    if (worn) takeUp(w, i, CAMP_ACT.none);
+    if (worn) { takeUp(w, i, CAMP_ACT.none); if (w.items?.pot[0] === i + 1) stir(w, i); }
   }
   n.state[NS.lost]++; n.state[NS.later] = 0; n.fed.fill(0); n.sit.fill(0); n.ready.fill(0); n.sprung.fill(0); n.dark[0] = 1;
   enter(w, NIGHT_PHASE.lit);
@@ -671,7 +698,8 @@ export function tickNight(w: World): boolean {
     if (n.sit[i] && (trouble || b.downed[i] || !w.seats.active[i])) rise(w, i);
     if (n.sit[i] === SIT.goes) { const m = nightSeat(w, i); if (len(b.x[i] - m.x, b.y[i] - m.y) < 0.4 || ++n.still[i] >= T(NIGHT.walks)) { n.sit[i] = SIT.sits; n.still[i] = 0; stand(w, i, m); } }
     if (n.sit[i] === SIT.sits) stand(w, i, nightSeat(w, i));
-    if (b.downed[i]) n.fed[i] = 0; // (a meal lasts until you first go down)
+    // (a meal lasts until you first go down, one stirred with a perfect ladle until you do again)
+    if (b.downed[i]) n.fed[i] = n.fed[i] >= FED.falls ? FED.falls : 0; else if (n.fed[i] === FED.falls) n.fed[i] = FED.once;
     if (f && asked(w, i)) { anybody = true; if (len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.leaves) near = true; }
   }
   if (f && anybody && !near && (p === NIGHT_PHASE.lit || p === NIGHT_PHASE.morning)) { packUp(w); return false; }
@@ -733,10 +761,10 @@ export function nightBring(w: World, from: unknown): void {
   w.day!.pos[0] = n.since[DS.came] = Math.min(HOUR.dusk, HOUR.dark + from[0] / HOUR_PARTS);
   for (let i = 0; i < MAX_SEATS; i++) {
     const at = 1 + i * (1 + N_EL);
-    n.fed[i] = from[at] ? 1 : 0;
+    n.fed[i] = Math.min(FED.twice, from[at]);
     for (let e = 0; e < N_EL; e++) n.gift[i * N_EL + e] = Math.min(255, from[at + 1 + e]);
   }
   rested(w, 1);
 }
 /** Everybody is down on the road: the meal is over for all who fell. */
-export function nightSpent(w: World): void { if (w.night) for (let i = 0; i < MAX_SEATS; i++) if (w.bodies.downed[i]) w.night.fed[i] = 0; }
+export function nightSpent(w: World): void { if (w.night) for (let i = 0; i < MAX_SEATS; i++) if (w.bodies.downed[i]) w.night.fed[i] = w.night.fed[i] >= FED.falls ? FED.once : 0; }

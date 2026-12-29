@@ -10,8 +10,10 @@ import { nightBring, nightCarry, nightLeave, nightLets } from './night-camp';
 import { ITEMS, packHas, packSet } from './pack';
 import { markerOf, type RoomDef } from './room';
 import { here } from './sink';
+import { giveStory } from './story-gift';
 import { tiredBring, tiredCarry } from './tired';
 import { KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
+import { itemsBring, itemsCarry, itemsNone } from './worn';
 
 export const ONWARD = {
   /** u from the marker a wizard counts as there; u within which an enemy keeps them. */
@@ -58,7 +60,7 @@ export function tickOnward(w: World): void {
   if (w.clock[0] < T(ONWARD.opens)) return;
   if (t[0] >= most) { if (++t[0] > T(ONWARD.gives)) t[0] = 0; return; } // (off already: the next land is being fetched)
   if (onwardSays(w) !== 'going') { t[0] = Math.max(0, t[0] - 3); return; }
-  if (++t[0] === most) nightLeave(w);
+  if (++t[0] === most) { nightLeave(w); giveStory(w); } // (who never went to be thanked has it all the same)
 }
 /** Are they off? */
 export const leftLand = (w: World): boolean => !!w.trip && w.trip.onward[0] >= T(ONWARD.secs + ONWARD.sure);
@@ -70,25 +72,26 @@ export function onwardDark(w: World): number {
   return Math.max(0, Math.min(1, Math.max(out * out, come)));
 }
 
-/** What goes along, as lists of whole numbers up to 65535: each seat's health and runes, the pack, the camps' (night-camp.ts), and how tired each seat is (tired.ts). */
+/** What goes along, as lists of whole numbers up to 65535: each seat's health and runes, the pack, the camps' (night-camp.ts), how tired each seat is (tired.ts), and what they own and wear (worn.ts). */
 export function onwardCarry(w: World): number[][] {
   const b = w.bodies, own: number[] = [], whole = (v: number): number => Math.max(0, Math.min(65535, Math.round(v * PARTS)));
   for (let i = 0; i < MAX_SEATS; i++) {
     own.push(w.seats.active[i] ? whole(Math.min(1, b.hp[i] / b.maxHp[i])) : PARTS);
     for (let e = 0; e < N_EL; e++) own.push(w.seats.active[i] ? whole(w.seats.runes[i * N_EL + e]) : 65535);
   }
-  return [own, ITEMS.map((t) => packHas(w, t.id)), nightCarry(w), tiredCarry(w)];
+  return [own, ITEMS.map((t) => packHas(w, t.id)), nightCarry(w), tiredCarry(w), itemsCarry(w)];
 }
 /** Those lists for players who sit elsewhere in the next match: `from[i]` is the seat that seat i's player had, or -1 for somebody new. */
 export function onwardSeats(road: readonly (readonly number[])[], from: readonly number[]): number[][] {
-  const [own = [], pack = [], night = [], tired = []] = road, each = 1 + N_EL, seat = (l: readonly number[], at: number, i: number, fresh: readonly number[]): readonly number[] => (from[i] >= 0 ? l.slice(at + from[i] * each, at + (from[i] + 1) * each) : fresh);
+  const [own = [], pack = [], night = [], tired = [], items = []] = road, each = 1 + N_EL, seat = (l: readonly number[], at: number, i: number, fresh: readonly number[]): readonly number[] => (from[i] >= 0 ? l.slice(at + from[i] * each, at + (from[i] + 1) * each) : fresh);
   const nobody = [PARTS, ...Array.from({ length: N_EL }, () => 65535)], none = nobody.map(() => 0), seats = Array.from({ length: MAX_SEATS }, (_, i) => i);
-  return [seats.flatMap((i) => seat(own, 0, i, nobody)), [...pack], night.length ? [night[0], ...seats.flatMap((i) => seat(night, 1, i, none))] : [], tired.length ? seats.map((i) => tired[from[i]] ?? 0) : []];
+  return [seats.flatMap((i) => seat(own, 0, i, nobody)), [...pack], night.length ? [night[0], ...seats.flatMap((i) => seat(night, 1, i, none))] : [], tired.length ? seats.map((i) => tired[from[i]] ?? 0) : [], items.length ? seats.flatMap((i) => (from[i] >= 0 ? items.slice(from[i] * itemsNone.length, (from[i] + 1) * itemsNone.length) : itemsNone)) : []];
 }
 /** Into a world just made, its wizards standing there: the pack, what the camps gave, then health and runes, never more than they can have. */
 export function onwardBring(w: World, road: readonly (readonly number[])[]): void {
   w.trip!.onward[1] = 1;
   ITEMS.forEach((t, k) => { if (road[1]?.[k] !== undefined) packSet(w, t.id, road[1][k]); });
+  itemsBring(w, road[4] ?? []);
   nightBring(w, road[2] ?? []); // (fills everybody's health and runes)
   tiredBring(w, road[3] ?? []);
   const own = road[0] ?? [], b = w.bodies;

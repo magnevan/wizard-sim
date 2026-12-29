@@ -68,6 +68,8 @@ export interface Archetype {
   rooted?: boolean;
   /** No part of any fight: nothing hurts, moves, heals or marks it, and no enemy looks for it (the goblin tied at the gate). */
   apart?: boolean;
+  /** Whatever hits it does nothing to it, but it notices (Bodies.lastHit): the ox (ox.ts). */
+  shrugs?: boolean;
   /** Only fire hurts it (a bramble): every other element, and every blow, does nothing. */
   onlyFire?: boolean;
   /** Only Earth moves it (the armillary's loose ring, court-ring.ts): everything else glances off, and nothing hurts it. */
@@ -147,9 +149,13 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'wardrum', name: 'War drum', question: 'Can you stop them beating it?', radius: 0.7, hp: 90, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, calls: { arch: 1, n: 3, most: 2, breakDamage: 0, retry: 0 } },
   // Whoever is caught where a fight is (bystanders.ts): walks about their day, and no part of any fight.
   { id: 'bystander', name: 'Villager', question: 'Who lives here?', radius: 0.45, hp: 999, speed: 3.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, apart: true, sight: 0.01 },
+  // (43 is another branch's)
+  { id: 'kept-43', name: '', question: '', radius: 0.4, hp: 1, speed: 0, attack: 0, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0 },
+  // A stretch of the ox who follows a bell (ox.ts): what spells and blades meet of him.
+  { id: 'ox', name: 'Ox', question: 'Where is his bell?', radius: 2, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, shrugs: true, sight: 0.01 },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37, carrier: 38, beekeeper: 39, bees: 40, wardrum: 41, bystander: 42 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37, carrier: 38, beekeeper: 39, bees: 40, wardrum: 41, bystander: 42, ox: 44 } as const;
 /** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal, the burning yard's straw, a portal's tears, the armillary's ring and the shadow town's lamps (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts, enemy-magic.ts, court-ring.ts, trip.ts): no part of any fight. */
 /** A thing that stands about among the enemies and isn't one of them to be beaten: a dark lamp, a war drum. */
 export const standsBy = (arch: number): boolean => arch === ARCH.lamp || arch === ARCH.wardrum;

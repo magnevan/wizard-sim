@@ -126,6 +126,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (b.kind[t] === KIND.none || possessed(w, t) || hopSafe(w, t) || (!o.heal && w.mode.unhurt?.(w, t))) return 0;
   if (b.downed[t] && sinkOf(w) && !(o.heal && sinking(w, t))) return 0; // below zero nothing makes it worse but time, and once out nothing helps
   if (isApart(w, t)) return 0;
+  if (b.kind[t] === KIND.ally && ARCHETYPES[b.arch[t]].shrugs) { if (!o.heal) b.lastHit[t] = w.clock[0]; return 0; }
   const ss = o.statusScale ?? 1;
   const tick = w.clock[0];
   let water = c(els, at, EL.water), fire = c(els, at, EL.fire), cold = c(els, at, EL.cold), ice = c(els, at, EL.ice);

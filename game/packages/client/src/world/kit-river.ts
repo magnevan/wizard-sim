@@ -146,12 +146,16 @@ const halfAt = (w: Rivers, x: number, y: number): number => {
 export const reachAt = (w: Rivers, x: number, y: number): number => { const half = halfAt(w, x, y); return Math.min(half * 0.36, Math.max(RIVER.least, Math.min(RIVER.most, half * RIVER.reach)) * (0.45 + 0.75 * soft(x * 0.16 + 3, y * 0.16) + 0.35 * soft(x * 0.55, y * 0.55 + 9))); };
 
 /** One edge of water, and what lies over it: a lawn at `top` (m), or null (a bridge, a cliff, a drop into other water). */
-export type Shore = { ax: number; ay: number; bx: number; by: number; /** the way out over the water */ nx: number; ny: number; top: number | null; lip: boolean };
+export type Shore = { ax: number; ay: number; bx: number; by: number; /** the way out over the water */ nx: number; ny: number; top: number | null; lip: boolean; /** a bridge lies over it */ under?: boolean };
 
+const within = (x: number, y: number, r: Ring): boolean => { let on = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > y !== r[j][1] > y && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) on = !on; return on; };
 /** The shores of each piece of water, ring by ring in order; none along the map's edge. */
 export function shoresOf(floors: readonly RiverFloor[], f: RiverFloor, poly: readonly Ring[], size: readonly number[], lawn: (mat: string) => boolean, lip: (ax: number, ay: number, bx: number, by: number) => boolean): Shore[][] {
   const over = new Map<string, number>();
   for (const g of floors) if (lawn(g.mat) && g.h - f.h > DROP[0] && g.h - f.h < DROP[1]) for (const r of g.polys.flat()) { const q = open(r); q.forEach((p, i) => { const o = q[(i + 1) % q.length]; over.set(`${key(p)}|${key(o)}`, g.h); over.set(`${key(o)}|${key(p)}`, g.h); }); }
+  // (a bridge laid over the water, tools/kit/compile.py `deck`: its banks run on under it, up to its floor)
+  const decks = floors.filter((g) => g.mat !== 'water' && g.mat !== 'hidden' && !lawn(g.mat) && g.h - f.h > DROP[0] && g.h - f.h < DROP[1]);
+  const deckOver = (x: number, y: number) => decks.find((g) => g.polys.some(([r]) => [[-0.05, 0], [0.05, 0], [0, -0.05], [0, 0.05]].every(([a, b]) => within(x + a, y + b, r))));
   return poly.map((ring0) => {
     const ring = open(ring0), out: Shore[] = []; let area = 0;
     ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length]; area += a[0] * b[1] - b[0] * a[1]; });
@@ -159,7 +163,8 @@ export function shoresOf(floors: readonly RiverFloor[], f: RiverFloor, poly: rea
     ring.forEach((a, i) => {
       const b = ring[(i + 1) % ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1e-6) return;
       const edge = [0, 1].some((k) => (a[k] < 0.01 && b[k] < 0.01) || (a[k] > size[k] - 0.01 && b[k] > size[k] - 0.01)); if (edge) return;
-      out.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], nx: (-(b[1] - a[1]) / l) * turn, ny: ((b[0] - a[0]) / l) * turn, top: over.get(`${key(a)}|${key(b)}`) ?? null, lip: lip(a[0], a[1], b[0], b[1]) });
+      const top = over.get(`${key(a)}|${key(b)}`), deck = top === undefined ? deckOver(a[0] + (b[0] - a[0]) / 4, a[1] + (b[1] - a[1]) / 4) ?? deckOver(b[0] + (a[0] - b[0]) / 4, b[1] + (a[1] - b[1]) / 4) : undefined;
+      out.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], nx: (-(b[1] - a[1]) / l) * turn, ny: ((b[0] - a[0]) / l) * turn, top: top ?? deck?.h ?? null, ...(deck ? { under: true } : {}), lip: lip(a[0], a[1], b[0], b[1]) });
     });
     return out;
   });
@@ -332,13 +337,13 @@ export function riverMesh(w: Rivers, n: number, poly: readonly Ring[], shores: r
 const CUT: readonly (readonly [number, number, number, number])[] = [[0, 0, 0, 0], [0.14, 0, 0.1, 0.05], [0.36, 0, 0.4, 0.7], [0.66, 0, 0.76, 1.2], [0.9, 0, 0.94, 2], [1, 0.15, 1.08, 2.7], [1, 0.8, 1.32, 3], [1, 1.8, 1.8, 3]];
 const LAP = 0.4, STEP = 0.7, TILE = 48;
 
-type Spot = { x: number; y: number; nx: number; ny: number; top: number | null; reach: number };
+type Spot = { x: number; y: number; nx: number; ny: number; top: number | null; reach: number; under: boolean };
 /** A ring's shore as points about STEP apart, the way out over the water smoothed along it. */
 function walkShore(w: Rivers, ring: readonly Shore[]): Spot[][] {
   const pts: Spot[] = [];
   for (const [i, s] of ring.entries()) {
     const l = Math.hypot(s.bx - s.ax, s.by - s.ay), n = Math.max(1, Math.round(l / STEP)), last = ring[(i + 1) % ring.length], ends = last.ax !== s.bx || last.ay !== s.by || last.top !== s.top;
-    for (let k = 0; k < n + Number(ends); k++) { const t = k / n; pts.push({ x: s.ax + (s.bx - s.ax) * t, y: s.ay + (s.by - s.ay) * t, nx: s.nx, ny: s.ny, top: s.lip ? null : s.top, reach: 0 }); }
+    for (let k = 0; k < n + Number(ends); k++) { const t = k / n; pts.push({ x: s.ax + (s.bx - s.ax) * t, y: s.ay + (s.by - s.ay) * t, nx: s.nx, ny: s.ny, top: s.lip ? null : s.top, reach: 0, under: !!s.under }); }
   }
   const m = pts.length, way = pts.map((p, i) => { let x = 0, y = 0; for (let k = -4; k <= 4; k++) { const q = pts[(((i + k) % m) + m) % m], v = 5 - Math.abs(k); if (Math.hypot(q.x - p.x, q.y - p.y) > 5) continue; x += q.nx * v; y += q.ny * v; } const l = Math.hypot(x, y) || 1; return [x / l, y / l]; });
   pts.forEach((p, i) => { [p.nx, p.ny] = way[i]; let o = reachAt(w, p.x, p.y); for (let k = 0; k < 3; k++) o = reachAt(w, p.x + p.nx * o, p.y + p.ny * o); p.reach = o; });
@@ -468,6 +473,7 @@ export function riverDress(w: Rivers, shores: readonly Shore[][], low: number): 
   for (const ring of shores) if (ring.length) for (const run of walkShore(w, ring)) for (const p of run) {
     // (clear of where a bridge or a fall ends the bank)
     const first = run[0], last = run[run.length - 1]; if (Math.hypot(first.x - last.x, first.y - last.y) > 0.01 && [first, last].some((e) => Math.hypot(e.x - p.x, e.y - p.y) < 0.9)) continue;
+    if (run.some((e) => e.under && Math.hypot(e.x - p.x, e.y - p.y) < 0.9)) continue;
     const a = hash(p.x, p.y), b = hash(p.y + 3.1, p.x), heap = heapAt(p), out = (o: number) => [p.x + p.nx * o, p.y + p.ny * o], wide = halfAt(w, p.x, p.y);
     const lay = (r: number, o: number, side: number, seed: number) => { const [x, y] = out(o); stones.push({ x: x - p.ny * side, y: y + p.nx * side, h: low - 0.05 - 0.12 * r, r, seed, wet: low }); };
     if (heap > 0.6 && a < 0.55) lay(Math.max(0.16, Math.min(wide * 0.36, 0.25 + 0.8 * b * b)), p.reach * (0.7 + 0.7 * hash(p.x + 7, p.y)), 0, hash(p.x + 1.3, p.y + 9.1));

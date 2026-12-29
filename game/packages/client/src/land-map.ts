@@ -38,8 +38,8 @@ export function linesOf(def: RoomDef): { roads: Pt[][]; tracks: Pt[][] } {
   return { roads: roads.length ? roads : [run(def, 'way')], tracks: runs(def, 'lane') };
 }
 
-/** The floors that are bridges, by their mat, with their colour here: planks, and stone (nothing else in a generated land is paved with `cobble`). */
-const BRIDGES: Record<string, string> = { deck: '#b98a55', cobble: '#b3a998' };
+/** The floors that are bridges, by their mat, with their colour here: planks, and stone (nothing else in a generated land is paved with `paving`). */
+const BRIDGES: Record<string, string> = { deck: '#b98a55', paving: '#b3a998' };
 /** Where names shouldn't lie, sim u: the bridges, and where a road or a track begins or ends, which is where they meet. */
 export function crossingsOf(def: RoomDef, scene: LandScene): Pt[] {
   const { roads, tracks } = linesOf(def), decks = (scene.floors ?? []).filter((f) => f.mat in BRIDGES).flatMap((f) => f.polys.map(([ring]): Pt => {

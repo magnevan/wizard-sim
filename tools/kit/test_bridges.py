@@ -37,6 +37,19 @@ class Bridges(unittest.TestCase):
         self.assertFalse(any(i['p'] == 'arch.through' for i in r['instances']))
         self.assertEqual(len(self.found(r)), 1)
 
+    def test_a_deck_is_laid_at_its_own_angle_over_the_river(self):
+        rows = ['AAAAVVAAAA'] * 10
+        ts = [dict(id='t-a', glyph='A', name='the banks', h=0, mat='meadow', edge='open'), dict(id='t-b', glyph='B', name='a bridge', h=0, mat='deck', edge='open'),
+              dict(id='t-v', glyph='V', name='the river', h=-1, mat='water', edge='open', walk=False)]
+        r = kc.compile_scene(dict(schema=1, name='t', G=2, terraces=ts, corners=rows, objects=[dict(id='deck-0', kind='deck', terrace='t-b', at=[4.5, 4.5], way=[0.8, 0.6], half=[5, 3])]))
+        self.assertEqual(r['errors'], [])
+        area = lambda f: sum(abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(q, q[1:]))) / 2 * (1 if k == 0 else -1) for p in f['polys'] for k, q in enumerate(p))
+        by = {f['id']: area(f) for f in r['floors']}
+        self.assertAlmostEqual(by['t-b'], 60, places=3)
+        self.assertAlmostEqual(by['t-v'], 4 * 18, places=3)   # (the river runs on under it)
+        self.assertLess(by['t-a'] + by['t-v'], 18 * 18 - 5)   # (and the banks don't)
+        self.assertEqual(r['spans'], [[9, 9, 0.8, 0.6, 5, 3]])
+
 
 if __name__ == '__main__':
     unittest.main()

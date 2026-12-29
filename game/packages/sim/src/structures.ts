@@ -350,6 +350,10 @@ export function weaponSwing(w: World, src: number, face: number): boolean {
  *   Press Sigil with no free Binding twice quickly over nothing: your oldest creation goes (recallOldest).
  */
 const HOVER = 1.0;
+/** How far off a soldier's body the cursor may be to mean him, u: less than for a friend, since soldiers stand where you aim. */
+export const ALLY_PICK = 0.5;
+/** How near (x, y) is to body j as a wearer, as a share of HOVER: a big soldier is taken back from as far off as they are picked. */
+const nearWearer = (w: World, j: number, x: number, y: number): number => len(x - w.bodies.x[j], y - w.bodies.y[j]) / (j < MAX_SEATS ? 1 : Math.max(1, (w.bodies.r[j] + ALLY_PICK) / HOVER));
 const Q = { device: 1, onYou: 2, friend: 3 } as const;
 
 /** Does seat have orbitals circling it? */
@@ -381,7 +385,7 @@ function hovered(w: World, seat: number, x: number, y: number): [number, number]
   // an aura you gave a friend holds your Binding, so it is yours to take back
   for (const j of wearers(w)) {
     if (j === seat || (j < MAX_SEATS && !s.active[j]) || !aurasOn(w, j).some((k) => auraHolder(w, k) === seat)) continue;
-    const d = len(x - b.x[j], y - b.y[j]);
+    const d = nearWearer(w, j, x, y);
     if (d < bd) { bd = d; best = [Q.friend, j]; }
   }
   const onYou = s.wand[seat] || s.weapon[seat] || s.aura[seat] > 0 || s.motes[seat] || ringOf(w, seat);
@@ -434,7 +438,7 @@ export function dismissShieldAt(w: World, seat: number, x: number, y: number): b
     return true;
   }
   for (const j of wearers(w)) {
-    if (j !== seat && len(x - b.x[j], y - b.y[j]) < bd && dismissWard(w, seat, j, seat)) return true;
+    if (j !== seat && nearWearer(w, j, x, y) < bd && dismissWard(w, seat, j, seat)) return true;
   }
   if (best < 0) return false;
   dropWallCast(w, seat, wl.born[best]);

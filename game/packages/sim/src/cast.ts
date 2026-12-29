@@ -22,7 +22,7 @@ import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T } from './con
 import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
 import { channelTick, chargeShare, fireSpell, type FireExtra } from './effects';
 import { openReach, openers } from './auras';
-import { STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, queuedOf, recallOldest, spendMote, weaponSwing } from './structures';
+import { ALLY_PICK, STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, queuedOf, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { indoorsClip } from './indoors';
@@ -319,7 +319,7 @@ export function heldPlace(w: World, i: number): { spec: SpellSpec; short: boolea
  */
 function stylePays(w: World, i: number, spec: SpellSpec): boolean {
   if (spec.form === EL.shield) {
-    const on = spec.shape === 'ward' ? selfTarget(w, i) : i;
+    const on = landsOn(w, i, spec);
     return w.seats.conc[i] > concNeed(w, i, spec) && (!needsBinding(w, i, spec, on) || freeBindings(w, i) >= 1);
   }
   // with every Binding used, a queued Sigil is only good for swapping the weapon you hold
@@ -456,8 +456,6 @@ export function target(w: World, i: number): [number, number] {
   return [x + w.seats.aimX[i] * k, y + w.seats.aimY[i] * k];
 }
 
-/** How far off a soldier's body the cursor may be to mean him, u: less than for a friend, since soldiers stand where you aim. */
-const ALLY_PICK = 0.5;
 
 /**
  * Who a Self cast lands on: the ally wizard the cursor is on (near enough to their body), else a soldier fighting beside you with
@@ -535,7 +533,7 @@ const dispelOnly = (spec: SpellSpec): boolean => spec.shape === 'self' && spec.c
 const helpsHold = (spec: SpellSpec): boolean => (spec.shape === 'ward' ? !spec.counts[EL.earth - 1] : spec.counts.every((c, k) => c === 0 || k === EL.sigil - 1));
 
 /** Whom `spec`, cast on Self, lands on: a Shield ward, a Sigil aura (Haste included) and a dispel go to whoever the cursor is on. Plain elements stay on you. */
-function landsOn(w: World, i: number, spec: SpellSpec): number {
+export function landsOn(w: World, i: number, spec: SpellSpec): number {
   const dispels = dispelOnly(spec);
   if (spec.shape !== 'ward' && spec.shape !== 'aura' && !dispels) return i;
   const on = selfTarget(w, i);

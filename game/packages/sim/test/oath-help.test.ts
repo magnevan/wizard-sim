@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  BTN, EL, MAX_SEATS, NO_INPUT, OATH, OATH_PHASE, T, WARD, aurasOn, createWorld, hashWorld, isHaste, loadRoom, oathNow, oathSite, quantize, restore, selfReaches, snapshot, step, wardsOn,
+  ALLY_PICK, BTN, EL, MAX_SEATS, NO_INPUT, OATH, OATH_PHASE, T, WARD, aurasOn, createWorld, dismissShieldAt, hashWorld, isHaste, loadRoom, oathNow, oathSite, quantize, restore, selfReaches, snapshot, step, wardsOn,
   type PlayerInput, type World,
 } from '../src';
 import { setOath } from '../src/oath-king';
@@ -35,7 +35,7 @@ function shove(w: World, most = 40): boolean {
 }
 
 describe('a ward on Yrsa', () => {
-  it('takes a shove for them out of its caster\'s Concentration, so that nobody kneels, until it runs dry', () => {
+  it('takes a shove for them out of its caster\'s Concentration, so that nobody kneels, until they can\'t pay for one', () => {
     const w = walking(2), bare = walking(2);
     self(w, EL.shield); expect(wardsOn(w, her(w), WARD.ward).length).toBe(1); expect(wardsOn(w, 0)).toEqual([]);
     expect([shove(w), shove(bare)]).toEqual([true, true]);
@@ -44,12 +44,40 @@ describe('a ward on Yrsa', () => {
     let held = 1;
     while (held < 9 && shove(w) && !kneeling(w)) held++;
     expect(held).toBeGreaterThan(1); expect(held).toBeLessThan(5);
-    expect(wardsOn(w, her(w)).length).toBe(0); expect(oathNow(w)!.kneels).toEqual([false, false, true]);
+    expect(wardsOn(w, her(w)).length).toBe(1); expect(oathNow(w)!.kneels).toEqual([false, false, true]);
   });
   it('does so whatever its element', () => {
     const w = walking(1); self(w, EL.shield, EL.fire);
     const k = wardsOn(w, her(w))[0]; expect(k).toBeGreaterThanOrEqual(MAX_SEATS);
     expect(shove(w)).toBe(true); expect(kneeling(w)).toBe(0);
+  });
+});
+
+describe('he digs in', () => {
+  /** s until he walks out, `kept` run every tick; 300 if he never does. */
+  const holds = (w: World, kept: () => void): number => { let n = 0; while (n < T(300) && oathNow(w)!.phase === OATH_PHASE.walks) { kept(); by(w); n++; } return n / T(1); };
+  it('so that not even four who keep a ward on her hold him for good', () => {
+    const w = createWorld(11, 4, { room: 'oath', checkpoint: 'king' }), b = w.bodies, site = oathSite(w); setOath(w, site, 2, true);
+    let t = 0, most = 0;
+    for (let n = 0; n < T(300) && oathNow(w)!.phase !== OATH_PHASE.through; n++) {
+      const i = her(w), walk = oathNow(w)!.phase === OATH_PHASE.walks; if (walk) t++;
+      step(w, [0, 1, 2, 3].map((s) => {
+        b.x[s] = b.x[i] - 4.5 + s * 3; b.y[s] = Math.max(b.y[i], site.mid.y + site.r - 6) + 4; b.hp[s] = b.maxHp[s]; b.downed[s] = 0;
+        const has = wardsOn(w, i).some((k) => w.seats.wardBy[k] === s), loaded = w.seats.queueLen[s] > 0, c = w.clock[0] % 30;
+        return quantize({ ...NO_INPUT, aimX: (b.x[i] - b.x[s]) * 32, aimY: (b.y[i] - b.y[s]) * 32, press0: walk && !has && !loaded && c === 0 ? EL.shield : 0, buttons: loaded && c === 10 ? BTN.self : 0 });
+      }));
+      most = Math.max(most, wardsOn(w, i).length);
+    }
+    expect(most).toBe(4); expect(t / T(1)).toBeGreaterThan(75); expect(t / T(1)).toBeLessThan(180);
+  });
+  it('so that not even Haste that never ends does', () => {
+    const w = walking(0); self(w, EL.sigil); const k = aurasOn(w, her(w))[0], s = holds(w, () => { w.seats.aura[k] = T(10); });
+    expect(s).toBeGreaterThan(35); expect(s).toBeLessThan(150);
+  });
+  it('and a ward whose caster can\'t pay the whole of a shove leaves it to them', () => {
+    const w = walking(2); self(w, EL.shield); expect(shove(w)).toBe(true); expect(kneeling(w)).toBe(0);
+    const n = oathNow(w)!.shoved; while (oathNow(w)!.shoved === n || oathNow(w)!.shoves) { w.seats.conc[0] = 30; by(w); }
+    expect(kneeling(w)).toBe(1); expect(wardsOn(w, her(w)).length).toBe(1); expect(w.seats.conc[0]).toBeGreaterThan(25);
   });
 });
 
@@ -76,10 +104,31 @@ describe('what else is meant for Yrsa', () => {
     }
     const w = walking(0); by(w, { press0: EL.shield }); by(w); expect(selfReaches(w, 0)?.on).toBe(her(w));
   });
-  it('goes when the round starts over, and is the same again from a snapshot', () => {
-    const w = walking(1); self(w, EL.shield); self(w, EL.sigil);
-    const s = snapshot(w); for (let n = 0; n < 900; n++) by(w); const h = hashWorld(w);
-    restore(w, s); for (let n = 0; n < 900; n++) by(w); expect(hashWorld(w)).toBe(h);
+  it('leaves your own stone armour refreshed, though its Binding is taken', () => {
+    const w = walking(0), b = w.bodies; for (const press0 of [EL.shield, EL.earth]) { by(w, { press0 }); by(w); }
+    by(w, { buttons: BTN.self }); for (let n = 0; n < 340; n++) by(w); // (till the runes are back)
+    const k = wardsOn(w, 0)[0]; w.seats.wardHp[k] = 5; self(w, EL.shield, EL.earth);
+    expect(w.seats.wardHp[wardsOn(w, 0)[0]]).toBeGreaterThan(5); expect(b.kind[her(w)]).toBeGreaterThan(0);
+  });
+  it('is not Opening, which is refused with its runes kept; and a dispel cuts short what she wears', () => {
+    const w = walking(0); w.seats.conc[0] = 100; self(w, EL.sigil, EL.arcane);
+    expect(w.seats.queueLen[0]).toBe(2); expect(aurasOn(w, her(w)).length + aurasOn(w, 0).length).toBe(0);
+    const left = (cast: boolean): number => { const v = walking(0); self(v, EL.sigil); if (cast) self(v, EL.arcane); else for (let n = 0; n < 43; n++) by(v); return v.seats.aura[aurasOn(v, her(v))[0]] ?? 0; };
+    expect(left(true)).toBeLessThan(left(false) - 30);
+  });
+  it('is taken back from as far off as it is given', () => {
+    const w = walking(0), b = w.bodies, i = her(w); self(w, EL.shield);
+    const off = b.r[i] + ALLY_PICK - 0.05; expect(off).toBeGreaterThan(1);
+    expect(dismissShieldAt(w, 0, b.x[i] + off + 0.1, b.y[i])).toBe(false); expect(dismissShieldAt(w, 0, b.x[i] + off, b.y[i])).toBe(true);
+    expect(wardsOn(w, i).length).toBe(0);
+  });
+  it('goes when the round starts over', () => {
+    const w = walking(1); self(w, EL.shield); self(w, EL.sigil); expect([wardsOn(w, her(w)).length, aurasOn(w, her(w)).length]).toEqual([1, 1]);
     setOath(w, oathSite(w), 1, false); by(w); by(w); expect(wardsOn(w, her(w)).length + aurasOn(w, her(w)).length).toBe(0);
+  });
+  it('is the same again from a snapshot, over a shove the ward takes and one that Haste gets her up from', () => {
+    const w = walking(0); self(w, EL.shield); const s = snapshot(w);
+    const on = (): number => { shove(w); w.seats.conc[0] = 0; shove(w); expect(kneeling(w)).toBe(1); self(w, EL.sigil); expect(shove(w)).toBe(true); return hashWorld(w); };
+    const h = on(); restore(w, s); expect(on()).toBe(h);
   });
 });

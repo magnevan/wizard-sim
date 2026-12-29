@@ -92,6 +92,9 @@ export function payWards(w: World, bills: Bill[]): void {
   }
 }
 
+/** Have the casters of the general wards that answered enough Concentration left for the whole bill? */
+export const canPay = (w: World, { a, held }: Bill): boolean => a.by.every((by) => by < 0 || w.seats.conc[by] >= (mirrored(w, by) * CASTING.wardGeneral * held) / a.by.length);
+
 /** Arcane's disruption `d` on seat t's glass wards: those with an Arcane coat answer it, less the strongest coat's share, else all of them do; they split it. One that nobody holds has no Concentration to lose, so it takes no part. */
 export function disruptWards(w: World, t: number, d: number): void {
   const s = w.seats, ks = wardsOn(w, t, WARD.ward).filter((k) => s.wardBy[k] >= 0), arc = (k: number): number => s.wardEls[k * N_EL + EL.arcane - 1];

@@ -630,8 +630,8 @@ export class Standins {
     const to = selfReaches(w, i);
     if (!to) return;
     // (a ward or a buff shows what it is made with, not only that it is one; Yrsa's cloak hangs wide of her feet)
-    const [x, y] = at(to.on), form = to.spec.form;
-    markDisc(this.batch, x, y, w.bodies.r[to.on] + (holdsKing(w, to.on) ? 1.4 : 0.6), leadOf(Uint8Array.from(to.spec.counts), 0, form) || form);
+    const [x, y] = at(to.on), form = to.spec.form, holds = holdsKing(w, to.on);
+    markDisc(this.batch, x, y, w.bodies.r[to.on] + (holds ? 1.15 : 0.6), leadOf(Uint8Array.from(to.spec.counts), 0, form) || form, holds ? 1.8 : 1);
   }
 
   private previews(w: World, f: StandinFrame, at: (i: number) => [number, number]): void {

@@ -149,6 +149,23 @@ void shape(vec2 q, out vec3 wp, out vec3 nrm, out float age) {
   age = clamp(uT / uLife, 0.0, 1.0);
 }`;
 
+/** Arcane's sigil on the tiles an Arcane quake's crest lifts: radius R, strength k (0..1), clock in s. */
+const QUAKE_SIGIL = /* glsl */ `
+float quakeSigil(vec2 d, float R, float k, float clock) {
+  float r = length(d) / R, th = atan(d.y, d.x);
+  if (r > 1.15) return 0.0;
+  float aa = 0.02;
+  // the outer ring and its glyph ticks, turning; the inner ring turning back
+  float ring1 = smoothstep(aa, 0.0, abs(r - 0.96) - 0.015);
+  float ticks = step(0.5, fract((th + clock * 1.2) * 24.0 / 6.2831853)) * smoothstep(aa, 0.0, abs(r - 0.88) - 0.035);
+  float ring2 = smoothstep(aa, 0.0, abs(r - 0.62) - 0.012);
+  float glyph = step(0.72, fract((th - clock * 1.8) * 8.0 / 6.2831853)) * smoothstep(aa, 0.0, abs(r - 0.7) - 0.05);
+  // the fill: light from the rim inward as it charges
+  float fill = smoothstep(1.0 - k * 1.05, 1.0 - k * 1.05 + 0.12, r) * (1.0 - smoothstep(0.98, 1.02, r));
+  float lines = (ring1 + ticks * 0.8 + ring2 + glyph * 0.8) * smoothstep(0.0, 0.15, k);
+  return min(0.95, min(lines, 1.0) * 0.85 + fill * 0.25 * k);
+}`;
+
 /**
  * The ground's marks (one decal per record), drawn dark: uK.x the kind (0 quake: the earth showing in the seams under the
  * crest, and faint cracks it leaves; 1 line: a thin crack with branches; 2 geyser: a star growing over the fuse, a
@@ -252,7 +269,7 @@ export class EarthGround {
   /** The geysers warning now, for the tiles' cracks: (x, z, radius, how far the cracks have spread); radius 0 unused. */
   private glyphs = Array.from({ length: 4 }, () => new THREE.Vector4());
   /** The Arcane geysers warning now, for the sigil on the tiles: (x, z, radius, charge 0..1); radius 0 unused. */
-  private sigils = Array.from({ length: 4 }, () => new THREE.Vector4());
+  private sigils = Array.from({ length: 4 }, () => new THREE.Vector4());   // w below 0: a quake's
   private sigClock = { value: 0 };
 
   /**
@@ -265,7 +282,7 @@ export class EarthGround {
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = 'varying vec3 vGW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vGW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = `varying vec3 vGW;\nuniform vec4 uGlyph[4]; uniform vec4 uSig[4]; uniform float uSigClock; uniform sampler2D uQuake; uniform float uHasQuake;\n${CRACK_GLSL}\n${SIGIL_GLSL}\n` + sh.fragmentShader.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+      sh.fragmentShader = `varying vec3 vGW;\nuniform vec4 uGlyph[4]; uniform vec4 uSig[4]; uniform float uSigClock; uniform sampler2D uQuake; uniform float uHasQuake;\n${CRACK_GLSL}\n${SIGIL_GLSL}\n${QUAKE_SIGIL}\n` + sh.fragmentShader.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
   for (int i = 0; i < 4; i++) {
     vec4 g = uGlyph[i];
     if (g.z <= 0.0 || uHasQuake < 0.5) continue;
@@ -273,13 +290,14 @@ export class EarthGround {
     float c = crackCell(uQuake, d / g.z, ${GEYSER_CELL.toFixed(1)}) * step(length(d), g.w);
     diffuseColor.rgb *= 1.0 - 0.92 * c;
   }`).replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
-  // an Arcane geyser's sigil burning on the bulge, as zone-sigil.ts draws it on the floor
+  // the line round an Arcane geyser on the bulge, as zone-sigil.ts draws it on the floor
   for (int i = 0; i < 4; i++) {
     vec4 s = uSig[i];
     if (s.z <= 0.0) continue;
-    float cov = sigilCover(vGW.xz - s.xy, s.z, s.w, uSigClock);
+    bool quake = s.w < 0.0;
+    float cov = quake ? quakeSigil(vGW.xz - s.xy, s.z, -s.w, uSigClock) : sigilCover(vGW.xz - s.xy, s.z, s.w);
     diffuseColor.rgb *= 1.0 - 0.6 * cov;
-    totalEmissiveRadiance += vec3(0.95, 0.06, 0.85) * (1.0 + 0.5 * s.w) * cov;
+    totalEmissiveRadiance += (quake ? vec3(0.95, 0.06, 0.85) * (1.0 - 0.5 * s.w) : vec3(0.62, 0.07, 0.68)) * cov;
   }`);
     };
     m.customProgramCacheKey = () => 'earth-tile-glyph';
@@ -427,8 +445,8 @@ export class EarthGround {
     // the crest dies out as it slows past the reach, by distance and by time, so no ring of tiles is left standing
     const crest = crestAt(r.r, a), amp = Math.exp(-Math.max(0, crest - r.r) / 0.45) * Math.max(0, 1 - Math.max(0, a - Q.front) / 0.3) * (a < 0 ? 0 : 1);
     const H = (0.2 + 0.05 * r.n) * amp, W = Q.crest, reach = r.r + 1.2, S = Q.tile;
-    // the Arcane quake: Arcane's sigil burning on the tiles the crest lifts, as on an Arcane geyser's bulge
-    if (r.extra === EL.arcane && amp > 0.02 && k.glyph < this.sigils.length) this.sigils[k.glyph++].set(r.x, r.z, r.r, Math.min(1, a / 0.2) * amp);
+    // the Arcane quake: Arcane's sigil burning on the tiles the crest lifts
+    if (r.extra === EL.arcane && amp > 0.02 && k.glyph < this.sigils.length) this.sigils[k.glyph++].set(r.x, r.z, r.r, -Math.min(1, a / 0.2) * amp);
     if (amp > 0.02) {
       const i0 = Math.floor((r.x - reach) / S), i1 = Math.ceil((r.x + reach) / S), j0 = Math.floor((r.z - reach) / S), j1 = Math.ceil((r.z + reach) / S);
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -531,8 +549,8 @@ export class EarthGround {
       const sd = r.seed + i * 17, ang = h01(sd, 44) * 6.28, rr = r.r * 0.45 * Math.sqrt(h01(sd, 45)), sp = 0.8 + 2.2 * h01(sd, 46);
       this.chip(k, r.x + Math.cos(ang) * rr, this.heightAt(r.x + Math.cos(ang) * rr, r.z + Math.sin(ang) * rr) + 0.2, r.z + Math.sin(ang) * rr, Math.cos(ang) * sp, (8 + 5 * h01(sd, 47)) * (0.92 + 0.08 * r.n), Math.sin(ang) * sp, 0.08 + 0.1 * h01(sd, 48) + 0.02 * r.n, since - 0.05 * h01(sd, 49), sd);
     }
-    // its cracks on the bulging tiles (tileMaterial), spreading as the fuse runs; an Arcane geyser's sigil charging on
-    // them too, on the same fuse (zone-sigil.ts draws it on the floor round the rim)
+    // its cracks on the bulging tiles (tileMaterial), spreading as the fuse runs; the line round an
+    // Arcane geyser lies on them too, on the same fuse (zone-sigil.ts draws it on the floor, and the stones)
     if (since < 0 && k.glyph < this.glyphs.length) {
       if (r.extra === EL.arcane) this.sigils[k.glyph].set(r.x, r.z, r.r, f);
       this.glyphs[k.glyph++].set(r.x, r.z, r.r, r.r * (0.15 + 0.85 * f));

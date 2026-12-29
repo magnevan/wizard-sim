@@ -22,7 +22,7 @@ topic: 3D view
 - twelve trails across the view, or thirty bodies walking: about 1 ms more, at most 1.9;
 - baking new ground: about 1.4 ms a tile against 0.8.
 
-The two savings then brought the baking down to main's in the software renderer (8.8 s against 8.6, and 10.6 against 10.6, for all tiles in view; it was 10.0 and 12.0), with the same picture. The graphics card hasn't timed them. Pressing the snow takes the processor about 0.25 ms a frame for 30 walkers.
+The two savings then brought the baking down to main's in the software renderer (8.8 s against 8.6, and 10.6 against 10.6, for all tiles in view; it was 10.0 and 12.0), with the same picture. On the Radeon, on battery and so slower all round, a tile then took 1.0 to 1.3 ms against main's 0.9 to 1.0: 4 to 25% more, where it had been about 70%. At six tiles a frame at most, that is under 2 ms on the frames that bring new ground in. Pressing the snow takes the processor about 0.25 ms a frame for 30 walkers.
 
 **Rejected.**
 - A raised mesh, lifted in the vertex shader on a 0.1 u grid: 5 to 12 times the frame in software, and saw teeth at its edges.

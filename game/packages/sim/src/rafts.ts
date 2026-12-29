@@ -191,7 +191,7 @@ function cut(w: World, at: readonly number[]): void {
 /** Wears the river's ice for LOOK ticks, and cuts loose what gives. */
 function breakUp(w: World): void {
   const s = w.surf, t = w.terrain, { gw, gh } = w.dims, ice: number[] = [];
-  for (let k = 0; k < w.live.n; k++) { const c = w.live.cells[k]; if (s.kind[c] === SURF.floe && t.depth[c]) ice.push(c); }
+  for (let k = 0; k < w.live.n; k++) { const c = w.live.cells[k]; if (s.kind[c] === SURF.floe && t.depth[c] && !w.mode.brittle?.(w, c)) ice.push(c); }
   const n = ice.length;
   if (!n) return;
   workAdd('river ice cells', n);

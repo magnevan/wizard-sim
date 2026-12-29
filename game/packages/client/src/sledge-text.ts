@@ -9,7 +9,7 @@ const UP: YardPrompt = { head: 'Walk up the slope', keys: [] }, ICE: YardPrompt 
 export function sledgePrompt(w: World): YardPrompt | undefined {
   const q = warNow(w);
   if (!q || moment(w)) return undefined;
-  if (q.phase === SLEDGE_PHASE.waits) return UP;
+  if (q.phase === SLEDGE_PHASE.waits) return w.trip ? undefined : UP; // (on a land the captain says it)
   if (q.t > STANDS * 60) return undefined;
   return q.phase === SLEDGE_PHASE.wagon ? ICE : q.phase === SLEDGE_PHASE.foot ? COAT : undefined;
 }

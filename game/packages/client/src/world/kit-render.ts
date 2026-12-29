@@ -364,7 +364,7 @@ function pagesShine(m: THREE.MeshStandardMaterial): void {
   m.customProgramCacheKey = () => 'taken-pages';
 }
 function onSheet() {
-  for (const name of ['finds', 'yards', 'taken']) {
+  for (const name of ['finds', 'yards', 'taken', 'war']) {
     if (!RAW[name]) continue;
     let mat = sheetMats[name];
     if (!mat) { mat = sheetMats[name] = new THREE.MeshStandardMaterial({ name, map: RAW[name], roughness: 0.9, metalness: 0 }); if (name === 'taken') pagesShine(mat); }   // (once: the light's own changes are laid over it)
@@ -432,7 +432,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|yards|taken|rocks|rocks-.*|river-gravel|gravel-.*|bridge-side|country-paving|bank-chalk|wild-plants)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|yards|taken|war|rocks|rocks-.*|river-gravel|gravel-.*|bridge-side|country-paving|bank-chalk|wild-plants)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.

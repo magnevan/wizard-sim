@@ -12,6 +12,7 @@ import { tag } from '../census';
 import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
 import { hash } from './fx/math';
+import { WarFort } from './war-fort';
 import { IceCoat, IcePane, lump } from './war-ice';
 import { BED, lordDoes } from './war-people';
 
@@ -23,23 +24,26 @@ const RAM = { ahead: SLEDGE.long + SLEDGE.ram - 2.75, high: 1.15 }, RINGS = { x:
 /** Buckets at once; u the empty one hangs from his hand. */
 const BUCKET_BIG = 1.4, MOST = 8, SNOW = 60, BEADS = 14;
 /** The gate: u high, planks to a leaf, and turns each leaf hangs open by blow taken. */
-const GATE = { high: 4.2, planks: 5, ajar: [0, 0.012, 0.03, 0.21], shakes: 0.5 } as const;
+const GATE = { high: 4.2, planks: 5, ajar: [0, 0.012, 0.03, 0.21], wide: 0.23, shakes: 0.5 } as const;
 /** u to either side of its middle that the snow is trodden. */
 const RUTS = 4.6;
 /** Trodden snow: two deep ruts where the runners go, and the feet of those who pull and pour between and beside them. */
 const RUT_FRAG = /* glsl */ `
-varying vec2 v;
+varying vec2 v; varying float vEnd;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float no(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0, 1.0)), f.x), f.y); }
 void main() {
   float x = abs(v.x) + 0.3 * (no(vec2(v.y * 0.45, 3.0 + step(0.0, v.x) * 9.0)) - 0.5) + 0.1 * (no(v * 3.0) - 0.5), n = no(v * vec2(2.6, 1.3)) * 0.6 + no(v * 6.0) * 0.4;
   float rut = 1.0 - smoothstep(0.16, 0.34, abs(x - 1.72)), lip = 1.0 - smoothstep(0.0, 0.14, abs(abs(x - 1.72) - 0.42));
   float trod = (1.0 - smoothstep(1.4, ${RUTS.toFixed(1)}, x + 1.3 * (no(v * 0.5) - 0.5))) * smoothstep(0.38, 0.72, n);
-  float a = max(rut * (0.25 + 0.75 * n), trod * 0.42);
-  vec3 c = mix(vec3(0.52, 0.5, 0.56), vec3(0.33, 0.31, 0.36), rut * 0.8);
-  if (lip > 0.3 && rut < 0.3) { c = vec3(0.93, 0.95, 1.0); a = max(a, lip * 0.45 * smoothstep(0.45, 0.75, n)); }
-  gl_FragColor = vec4(c, a);
+  // (a shade over whatever lies there, so that a track is sunk in snow and only a stain on bare ground)
+  float a = max(rut * (0.2 + 0.28 * n), trod * 0.2);
+  vec3 c = vec3(0.2, 0.18, 0.3);
+  if (lip > 0.3 && rut < 0.3) { c = vec3(0.93, 0.9, 1.0); a = max(a * 0.5, lip * 0.22 * smoothstep(0.45, 0.75, n)); }
+  gl_FragColor = vec4(c, a * vEnd);
 }`;
+/** u from the gate that the picture's middle may be for the fight to be drawn. */
+const SEEN = 110;
 /** s the wreck takes to go down. */
 const FALLS = 0.5;
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4();
@@ -60,6 +64,24 @@ class Rope {
   }
 }
 
+/** A sheet of ice of no exact shape round (x, y), about 5 u across from its middle, laid over the ground there and going over into the snow at its edge. As seen from its own middle. */
+function pool(k: number, x: number, y: number, ground: Ground): THREE.BufferGeometry {
+  const N = 32, rings = [0.24, 0.42, 0.6, 0.78, 1], at: number[] = [], col: number[] = [], index: number[] = [], o = ground(x, y).clone();
+  rings.forEach((q, r) => { for (let n = 0; n < N; n++) {
+    const a = (n / N) * Math.PI * 2, d = q * (5.4 + 0.9 * Math.sin(a * 2 + k) + 0.5 * Math.sin(a * 5 + k * 2)), p = ground(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.8), pale = r / (rings.length - 1);
+    at.push(p.x - o.x, p.y - o.y + 0.07, p.z - o.z); col.push(0.62 + 0.38 * pale, 0.8 + 0.2 * pale, 1, r === rings.length - 1 ? 0 : 1);
+    if (r) { const m = (n + 1) % N, b = (r - 1) * N; index.push(b + n, b + m, b + n + N, b + m, b + m + N, b + n + N); }
+  } });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(index); g.computeVertexNormals(); return g;
+}
+/** Dark water in a hole: a bowl that is black in the middle and catches the sky at its rim. */
+function hollow(): THREE.BufferGeometry {
+  const g = new THREE.RingGeometry(0, 1.25, 28, 3).rotateX(-Math.PI / 2), p = g.getAttribute('position'), col: number[] = [];
+  for (let n = 0; n < p.count; n++) { const d = Math.hypot(p.getX(n), p.getZ(n)) / 1.25, up = Math.max(0, -p.getZ(n) / 1.25), l = 0.35 + 0.35 * d + 0.9 * d * d * up; col.push(l, l, l); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); return g;
+}
+/** The markers of the holes in the ice. */
+const HOLES = ['hole-0', 'hole-1', 'waterhole-dip-0', 'waterhole-dip-1'] as const;
 /** Water on its way out of a bucket: from the lip at 0 up a little and down, 1 u ahead, wider as it falls. */
 function sheet(): THREE.BufferGeometry {
   const g = new THREE.CylinderGeometry(1, 1, 1, 8, 12, true), p = g.attributes.position as THREE.BufferAttribute;
@@ -93,13 +115,13 @@ export class WarWagonView {
   private readonly snow: THREE.InstancedMesh;
   private readonly worn = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
-    vertexShader: 'varying vec2 v; void main() { v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'attribute float end; varying vec2 v; varying float vEnd; void main() { v = uv; vEnd = end; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: RUT_FRAG,
   }));
-  private readonly shards = new THREE.Group();
+  private readonly shards = new THREE.Group(); private readonly fort = new WarFort();
   private readonly flakes: { p: THREE.Vector3; v: THREE.Vector3; t: number; s: number }[] = [];
   private readonly o = new THREE.Object3D();
-  private t = -1; private hitAt = -9; private hits = -1; private lean = 0; private def: World['def'] | null = null;
+  private near = true; private t = -1; private hitAt = -9; private hits = -1; private lean = 0; private open = 0; private def: World['def'] | null = null;
 
   constructor(private readonly parent: THREE.Object3D) {
     this.group.name = 'war-wagon';
@@ -128,10 +150,14 @@ export class WarWagonView {
     this.leaves = [leaf(SLEDGE_ROOM.gateHalf, wood, iron), leaf(-SLEDGE_ROOM.gateHalf, wood, iron)];
     this.leaves[0].leaf.position.x = -SLEDGE_ROOM.gateHalf; this.leaves[1].leaf.position.x = SLEDGE_ROOM.gateHalf;
     this.gate.add(this.leaves[0].leaf, this.leaves[1].leaf);
-    const dark = lit('#12344b', 0.05), rimmed = lit('#d5e8f7', 0.5);
-    for (let k = 0; k < 2; k++) {
-      const h = new THREE.Group(), disc = new THREE.Mesh(new THREE.CircleGeometry(1.25, 28).rotateX(-Math.PI / 2), dark); disc.position.y = 0.05; disc.receiveShadow = true; h.add(disc);
+    const dark = lit('#1f5876', 0.05), rimmed = lit('#d5e8f7', 0.5);
+    // (two by the wagon's slope, and two at the water hole down the road, each in a sheet of ice of its own)
+    dark.vertexColors = true;
+    const frozen = lit('#a9cfe4', 0.12); frozen.transparent = frozen.vertexColors = true; frozen.depthWrite = false;
+    for (let k = 0; k < HOLES.length; k++) {
+      const h = new THREE.Group(), disc = new THREE.Mesh(hollow(), dark); disc.position.y = 0.1; disc.receiveShadow = true; h.add(disc);
       for (let n = 0; n < 13; n++) { const m = new THREE.Mesh(lump(n + k * 20, 0.35), rimmed), a = (n / 13) * Math.PI * 2; m.position.set(Math.cos(a) * 1.35, 0.03, Math.sin(a) * 1.35); m.scale.set(0.42, 0.16 + 0.08 * hash(n), 0.3); m.rotation.y = -a + Math.PI / 2; m.castShadow = m.receiveShadow = true; h.add(m); }
+      if (k > 1) { const ice = new THREE.Mesh(new THREE.BufferGeometry(), frozen); ice.name = 'ice'; ice.renderOrder = -1; ice.receiveShadow = true; h.add(ice); }
       h.traverse((o) => { o.raycast = () => {}; }); this.holes.add(h);
     }
     const many = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number): THREE.InstancedMesh => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 0; m.raycast = () => {}; this.group.add(m); return m; };
@@ -141,33 +167,37 @@ export class WarWagonView {
       const plank = k < 8, m = new THREE.Mesh(plank ? new THREE.BoxGeometry(0.34, 0.12, 0.9 + hash(k) * 1.3) : lump(k), plank ? wood : rimmed), a = k * 2.4, d = 2.4 + 1.6 * hash(k * 1.9);
       m.position.set(Math.cos(a) * d, 0.08, Math.sin(a) * d * 1.4); m.rotation.set(0.15 * hash(k), k * 1.7, 0.2 * hash(k + 3)); if (!plank) m.scale.setScalar(0.25 + 0.2 * hash(k)); m.castShadow = m.receiveShadow = true; m.raycast = () => {}; this.shards.add(m);
     }
-    this.group.add(this.wagon, this.coat.group, this.ram, ...this.letters, this.pot, ...this.ropes.map((r) => r.mesh), this.gate, this.holes, this.shards, this.worn);
+    this.group.add(this.wagon, this.coat.group, this.ram, ...this.letters, this.pot, ...this.ropes.map((r) => r.mesh), this.gate, this.holes, this.shards, this.worn, this.fort.group);
     this.worn.raycast = () => {}; this.worn.renderOrder = -1;
   }
 
   /** The ruts it has worn into the snow, from the top to the gate. */
   private ruts(top: { x: number; y: number }, gate: { x: number; y: number }, ground: Ground): void {
-    const at: number[] = [], uv: number[] = [], index: number[] = [], long = gate.y - top.y + 7, n = Math.ceil(long / 1.2);
-    for (let k = 0; k <= n; k++) for (const s of [-1, 1]) { const y = top.y - 3.5 + (k / n) * long, p = ground(top.x + s * RUTS, y); at.push(p.x, p.y + 0.025, p.z); uv.push(s * RUTS, y); if (k) { if (s > 0) index.push(k * 2 - 2, k * 2, k * 2 - 1, k * 2 - 1, k * 2, k * 2 + 1); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index);
+    const at: number[] = [], uv: number[] = [], end: number[] = [], index: number[] = [], long = gate.y - top.y + 7, n = Math.ceil(long / 1.2);
+    for (let k = 0; k <= n; k++) for (const s of [-1, 1]) { const y = top.y - 3.5 + (k / n) * long, p = ground(top.x + s * RUTS, y); at.push(p.x, p.y + 0.025, p.z); uv.push(s * RUTS, y); end.push(smooth(k / 5) * smooth((n - k) / 4)); if (k) { if (s > 0) index.push(k * 2 - 2, k * 2, k * 2 - 1, k * 2 - 1, k * 2, k * 2 + 1); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('end', new THREE.Float32BufferAttribute(end, 1)); g.setIndex(index);
     this.worn.geometry.dispose(); this.worn.geometry = g;
   }
 
   hide(): void { this.group.removeFromParent(); this.t = -1; }
 
-  sync(w: World, alpha: number, drawnAt: (i: number) => readonly [number, number], ground: Ground, hands: Hands): void {
+  sync(w: World, alpha: number, drawnAt: (i: number) => readonly [number, number], ground: Ground, hands: Hands, eye: THREE.Vector3): void {
     if (!this.group.parent) this.parent.add(this.group);
     const q = warNow(w)!, t = (w.clock[0] + alpha) / 60, dt = this.t < 0 || t < this.t ? 0 : Math.min(0.1, t - this.t), wrecked = q.does === SLEDGE_DOES.wreck;
     this.t = t;
     if (this.def !== w.def) this.place(w, ground);
+    this.carries(w, alpha, ground, hands);
+    // (a land is big: far from the slope nothing of it moves or shows but the goblins' buckets elsewhere)
+    const near = Math.hypot(eye.x - this.gate.position.x, eye.z - this.gate.position.z) < SEEN;
+    if (near !== this.near) { this.near = near; for (const o of this.group.children) if (o !== this.holes && o !== this.beads && o !== this.sheets && !this.buckets.includes(o as THREE.InstancedMesh)) o.visible = near; }
+    if (!near) return;
     const [x, y] = q.lord >= 0 && !wrecked ? [drawnAt(q.lord)[0], drawnAt(q.lord)[1] - 0.5] : [q.x, q.y];
     const m = moment(w);
     this.rides(q, x, y, t, (q.doesT + alpha) / 60 + (m?.name === 'letterNot' ? m.t : 0), ground);
     if (!wrecked) this.panes.forEach((p, k) => { p.group.visible = true; p.sync(q.ice[k], dt); }); else for (const p of this.panes) p.group.visible = false;
     this.holds(w, q, alpha, dt, hands);
     this.pulls(w, q, ground, hands);
-    this.stands(q, t);
-    this.carries(w, alpha, ground, hands);
+    this.stands(q, t, dt); { const g = markerOf(w.def, 'sledge-gate')!; this.fort.sync(w, q, g.x, g.y + SLEDGE.long + SLEDGE.ram, t, ground); }
     this.sprays(q, x, y, dt, ground);
   }
 
@@ -177,14 +207,14 @@ export class WarWagonView {
     const g = markerOf(w.def, 'sledge-gate')!;
     this.gate.position.copy(ground(g.x, g.y + SLEDGE.long + SLEDGE.ram));
     this.ruts(markerOf(w.def, 'sledge-top')!, g, ground);
-    this.holes.children.forEach((h, k) => { const m = markerOf(w.def, `hole-${k}`); h.visible = !!m; if (m) h.position.copy(ground(m.x, m.y)); });
+    this.holes.children.forEach((h, k) => { const m = markerOf(w.def, HOLES[k]); h.visible = !!m; if (!m) return; h.position.copy(ground(m.x, m.y)); const ice = h.getObjectByName('ice') as THREE.Mesh | undefined; if (ice) { ice.geometry.dispose(); ice.geometry = pool(k, m.x, m.y, ground); } });
   }
 
   private rides(q: WarNow, x: number, y: number, t: number, since: number, ground: Ground): void {
-    const here = ground(x, y).clone(), fore = ground(x, y + 3).y, aft = ground(x, y - 3).y, wrecked = q.does === SLEDGE_DOES.wreck, down = wrecked ? smooth(since / FALLS) : 0;
+    const here = ground(x, y).clone(), fore = ground(x, y + 3).y, aft = ground(x, y - 3).y, west = ground(x - 2.2, y).y, east = ground(x + 2.2, y).y, wrecked = q.does === SLEDGE_DOES.wreck, down = wrecked ? smooth(since / FALLS) : 0;
     const wobble = q.shakes ? 0.018 * Math.sin(t * 38) : q.does === SLEDGE_DOES.slides ? 0.008 * Math.sin(t * 31) * Math.min(1, q.v / 8) : 0;
-    this.wagon.position.set(here.x + wobble * 1.5, (fore + aft) / 2 - down * 0.28, here.z);
-    this.wagon.rotation.set(-Math.atan2(fore - aft, 6) + down * 0.12, down * 0.22, wobble + down * 0.17);
+    this.wagon.position.set(here.x + wobble * 1.5, (fore + aft + west + east) / 4 - down * 0.28, here.z);
+    this.wagon.rotation.set(-Math.atan2(fore - aft, 6) + down * 0.12, down * 0.22, Math.atan2(east - west, 4.4) + wobble + down * 0.17);
     this.wagon.updateMatrixWorld(true);
     this.shards.visible = wrecked; if (wrecked) { this.shards.position.copy(here); this.shards.scale.setScalar(0.4 + 0.6 * down); }
   }
@@ -224,13 +254,15 @@ export class WarWagonView {
     });
   }
 
-  private stands(q: WarNow, t: number): void {
+  private stands(q: WarNow, t: number, dt: number): void {
     if (this.hits >= 0 && q.gate < this.hits) this.hitAt = t;
     this.hits = q.gate;
     const took = SLEDGE.gate - q.gate, since = t - this.hitAt, shake = since >= 0 && since < GATE.shakes ? Math.sin(since * 40) * (1 - since / GATE.shakes) * 0.05 : 0, want = GATE.ajar[took];
     this.lean = since >= 0 && since < 1 ? GATE.ajar[Math.max(0, took - 1)] + (want - GATE.ajar[Math.max(0, took - 1)]) * smooth(since / 0.28) : want;
+    // (on a land they stand open until the fight begins, and shut in a second)
+    this.open = q.ajar && took < SLEDGE.gate ? (dt ? Math.min(1, this.open + dt) : 1) : dt ? Math.max(0, this.open - dt) : 0;
     this.leaves.forEach(({ leaf: g, planks }, k) => {
-      g.rotation.y = (k ? 1 : -1) * (this.lean * Math.PI * 2 + shake);
+      g.rotation.y = (k ? 1 : -1) * ((this.lean + (GATE.wide - this.lean) * smooth(this.open)) * Math.PI * 2 + shake);
       g.rotation.z = took === 3 ? (k ? 0.06 : -0.09) : 0;
       // the planks by the middle take it: they splinter, then they are gone
       planks.forEach((p, n) => { const mid = n >= GATE.planks - 2; p.visible = !(took >= 3 && (n === GATE.planks - 1 || (k === 0 && n === GATE.planks - 2))); p.scale.y = mid && took >= 1 ? 1 - 0.13 * took * (0.6 + 0.6 * hash(n + k * 7)) : 1; p.rotation.z = mid && took ? (k ? 1 : -1) * 0.035 * took * (n % 2 ? 1 : -0.6) : 0; });

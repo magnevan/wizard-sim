@@ -14,8 +14,8 @@ import type { WearId } from './worn';
 export interface Told { readonly hands?: Saying; readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`hands`: said before what they give else, whatever they gave before; `tells`: they point the way as they say it)
 /** Who of a stop is still there, by their numbers in its list, what the first of them says as you come near, and what the last ones say as they run. */
 export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; readonly runs: readonly string[] }
-/** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time. */
-export interface Others { readonly who: Readonly<Record<number, number>>; readonly once?: boolean }
+/** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time; `with`: who stands with the party there. */
+export interface Others { readonly who: Readonly<Record<number, number>>; readonly once?: boolean; readonly with?: readonly (readonly [at: string, arch: number])[] }
 /** Somebody at a stop who has a name: their number in its list, times their kind's own health, and what they say as they notice the party and then as each later crew of theirs does. */
 export interface Lead { readonly n: number; readonly name: string; readonly health: number; readonly says: readonly string[] }
 export interface Tale {
@@ -212,6 +212,71 @@ export const TALES: Readonly<Record<string, Tale>> = {
         first: [[{ by: A, text: "My cousin's gone home. He waved, and so did the other one.", secs: 4 }, { by: O, text: "The one on the floor, she means. It's back.", secs: 3.4 }]],
         tells: [],
         words: ["He waved, and so did the other one.", "The deer ran when I came out this morning. Like deer.", "Mind the beans. They're just coming up."],
+      },
+    },
+  },
+  /** A captain made up a goblin army in his letters, so that the city would let him keep his eleven soldiers. Goblins robbed the post, one of them can read, and they are doing as the letter says: it is the army that wins. Whoever the party beats along the roads is missing from it (war.ts). */
+  war: {
+    opens: 'calm-tormod',
+    ends: 'fort',
+    gives: 'boots',
+    // (two bolt carts where the road climbs, a drill on a frozen tarn, and soldiers held on the bridge from both ends)
+    others: {
+      overlook: { who: { 0: ARCH.boltcart, 1: ARCH.boltcart } },
+      // (a row of shields on the ice, the big one behind it and an archer on the shore)
+      drill: { who: { 0: ARCH.shieldbearer, 1: ARCH.shieldbearer, 2: ARCH.shieldbearer, 3: ARCH.shieldbearer } },
+      bridge: { who: {}, with: [0, 1, 2, 3].map((k) => [`bridge-held-${k}`, ARCH.soldier] as const) },
+    },
+    leads: {
+      drill: { n: 5, name: 'The big one', health: 1.2, says: ["It says left foot first! Which one's left?", "That's not in the letter! You're not in the letter!"] },
+    },
+    over: ['drill', 'straw', 'waterhole', 'overlook', 'patrol', 'village', 'callers', 'bridge', 'crossfire', 'ambush'],
+    packs: {
+      potmakers: { who: [1, 3], says: ["Do you want a pot? We've a hundred. Nobody dares carry them.", "Careful. CAREFUL. They're all full."], runs: ["You carry them, then!"] },
+      cutters: { who: [0, 1], says: ["That was for the wagon. There's no wagon.", 'Is it twice a day at home too?'], runs: ["It didn't say anything about this!"] },
+    },
+    before: {
+      calm: {
+        first: [[{ by: A, text: "They went by here in a row. Goblins! In a row!", secs: 3.6 }, { by: O, text: "And shouting 'Borghild'. That's the captain's aunt. She lives just there.", secs: 4.4 }]],
+        tells: [{ stop: 'fort', say: { by: A, text: "They all go to the fort, {way} of here. There's hardly anybody in it.", secs: 4.4 } }],
+        words: ["They had a list. They ticked us off it.", "One of them asked me what 'nigh' means.", "Eleven soldiers, and one of those is the cook.", "Mind the beans. They're just coming up."],
+      },
+      calm2: {
+        first: [[{ by: A, text: "They asked the way to the fort. Very politely. Then they asked what day it was.", secs: 4.8 }, { by: O, text: "It's Friday.", secs: 2 }]],
+      },
+      village: {
+        first: [[{ by: A, text: "They eat twice a day, because a letter says so. That was our winter.", secs: 4.8 }, { by: O, text: "'The horde ate its fill, morning and night.' He read it out to us. While they did it.", secs: 5 }]],
+        tells: [{ stop: 'fort', say: { by: A, text: "The rest of it went to the fort, {way} of here. On sledges.", secs: 4.2 } }],
+        words: ["They laid the table. They'd never seen a table.", "He read it out to us, and then he said sorry.", "They wiped the plates. With the tablecloth, but they wiped them.", "You can sleep here tonight, if you want."],
+      },
+    },
+    turns: {
+      on: ['drill', 'straw', 'waterhole', 'patrol', 'potmakers', 'overlook', 'crossfire', 'callers', 'bridge', 'village', 'cutters'],
+      told: {
+        'calm-eskil': {
+          first: [[{ by: A, text: "I count them every evening. There's fewer today. Is that you?", secs: 4.2 }, { by: A, text: "I made them up, you see. For the city. And they read it, and they're doing all of it, down to the wagon.", secs: 5.8 }, { by: A, text: 'It says the fort falls on Friday. I never wrote what time. They keep asking.', secs: 4.8 }]],
+        },
+        calm: {
+          first: [[{ by: A, text: "Some of them came back this way. Not in a row.", secs: 3.6 }, { by: O, text: "One said it wasn't in the letter, what you did.", secs: 3.6 }]],
+        },
+      },
+    },
+    after: {
+      'calm-eskil': {
+        first: [[{ by: A, text: "I've written that we won. That one's true.", secs: 3.6 }, { by: A, text: "The city's written back, too. 'Yours is the only fort that still writes.' There are five more along that road.", secs: 6 }]],
+        tells: [], words: ["Four hundred? My sergeant counted ninety. And the straw.", "He asked me if I'd write to him.", "The gate? Leave it open. It's nice to have it open.", "I've a new letter to write. I'm going to put in only what's there."],
+      },
+      calm: {
+        first: [[{ by: A, text: "They've gone home! They went by this morning, all anyhow.", secs: 4 }, { by: O, text: "One of them said good morning to Borghild. By name.", secs: 3.6 }]],
+        tells: [], words: ["She says he had to call him something.", "Somebody's left a ladle.", "It's Saturday. I've never been so glad of a Saturday.", "Mind the beans. They're just coming up."],
+      },
+      calm2: {
+        first: [[{ by: A, text: "Goblins went by. They asked if it was twice a day here too.", secs: 4 }, { by: O, text: "Eating, they meant. I said it depends.", secs: 3.2 }]],
+        tells: [],
+      },
+      village: {
+        first: [[{ by: A, text: "They left the sacks. We'll manage till spring.", secs: 3.6 }, { by: O, text: "And a note. 'Sorry about the winter.' It's spelled wrong.", secs: 4.2 }]],
+        tells: [], words: ["They left the sacks. We'll manage till spring.", "We've kept the note. It's over the door.", "Once a day is plenty."],
       },
     },
   },

@@ -1,6 +1,6 @@
 /** The lamps' story (land-tales.ts `lamps`, lamps.ts, stag.ts): the town by day and by night, the shaman who wears the antlers, the stag that turns on nobody without them, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import {
+import { FOLK_DOES, folkDoes,
   ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, shadowless, snapshot,
   stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
 } from '../src';
@@ -213,6 +213,16 @@ describe('the lamps', () => {
     expect(carterLight(w)?.r).toBe(CARTER.light);
     // everybody gone: he is where he was
     const m = markerOf(w.def, 'bo')!; hold(w, { x: m.x, y: m.y + 120 }, 1); expect(carterPhase(w)).toBe(CARTER_PHASE.none);
+  });
+
+  it('stops where he is when it gets light, and stands still far from where he began', () => {
+    const { w } = withBo(), b = w.bodies, far = (): number => { const m = markerOf(w.def, 'bo')!, c = carterNow(w)!; return Math.hypot(c.x - m.x, c.y - m.y); };
+    for (let t = 0; t < T(100) && carterPhase(w) === CARTER_PHASE.walks && far() < 74; t++) { const c = carterNow(w)!, q = carterDeer(w), d = q ? Math.hypot(q.x - c.x, q.y - c.y) : 1; place(w, c.x + (q ? ((q.x - c.x) / d) * 3.4 : 3.4), c.y + (q ? ((q.y - c.y) / d) * 3.4 : 0)); step(w, inputs()); }
+    const c = carterNow(w)!, i = b.arch.findIndex((q, k) => q === ARCH.bystander && b.kind[k] === KIND.ally && Math.hypot(b.x[k] - c.x, b.y[k] - c.y) < 3);
+    expect(folkDoes(w, i)?.does).toBe(FOLK_DOES.goes);
+    hold(w, { x: c.x + 16, y: c.y }, 1); expect(folkDoes(w, i)?.does).not.toBe(FOLK_DOES.goes);
+    w.day!.pos[0] = HOUR.clear; beside(w, 3); expect(carterPhase(w)).toBe(CARTER_PHASE.none); expect(carterDeer(w)).toBeUndefined();
+    for (let k = MAX_SEATS; k < MAX_BODIES; k++) expect(b.kind[k] === KIND.enemy && b.arch[k] === ARCH.shade && b.hp[k] > 0 && !w.trip!.stop[k]).toBe(false);
   });
 
   it('is the same after a rollback on the way', () => {

@@ -112,8 +112,9 @@ export function tickCarter(w: World): void {
   if (ph === P.none) anew(w, P.waits);
   shoves(w);
   if (s[S.phase] === P.waits) { if (crowdDone(w, 'calm-bo') && isDark(w) && nightPhase(w) === 0 && near(w, a[A.x], a[A.y], true) < CARTER.light) s[S.phase] = P.walks; return; }
-  // (everybody has gone on without him, or gone to bed: he is where he was, and somebody may ask him again)
-  if (near(w, a[A.x], a[A.y]) > CARTER.lost || taleEnded(w)) { letGo(w); b.kind[bo] = KIND.none; anew(w, taleEnded(w) ? P.gone : P.none); return; }
+  // (everybody has gone on without him, or slept till morning: he is where he was, and somebody may ask him again)
+  if (near(w, a[A.x], a[A.y]) > CARTER.lost || taleEnded(w) || !isDark(w)) { letGo(w); b.kind[bo] = KIND.none; anew(w, taleEnded(w) ? P.gone : P.none); return; }
+  if (nightPhase(w) !== 0) { s[S.goes] = 0; return; } // (they have made camp: he waits for them)
   tickLamp(w); tickDeer(w); tickShades(w);
   // to the shafts, and on
   const hx = a[A.x] + cosTurns(a[A.face]) * CARTER.pulls, hy = a[A.y] + sinTurns(a[A.face]) * CARTER.pulls, d = len(hx - b.x[bo], hy - b.y[bo]), step = CARTER.pace / 60;

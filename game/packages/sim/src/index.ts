@@ -123,7 +123,7 @@ export * from './carry';
 export * from './ox';
 export * from './stag';
 export { HERD_WALK, walkDue, walking } from './stag-walk';
-export { CARTER, CARTER_PHASE, carterLight, carterNow, carterPhase } from './carter-state';
+export { CARTER, CARTER_PHASE, carterLight, carterNow, carterPhase, carterPulls } from './carter-state';
 export { carterDeer } from './carter';
 export { DEER, DEER_COUNT, ROAD_DEER, roadDeerNow, type RoadDeerNow } from './road-deer';
 export { LAMPS, antlered, byStones, herdOut, inLamps, shadowless } from './lamps';

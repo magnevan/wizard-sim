@@ -626,7 +626,7 @@ export function tickCrowds(w: World, road: Road): void {
       continue;
     }
     // (captives on their way home are seen to wherever they have got to)
-    if (nearest(w, mid.x, mid.y)[1] > B.awake && !(c.leaves && ph === P.lives)) continue;
+    if ((c.id === 'calm-bo' && carterWalks(w) ? 0 : nearest(w, mid.x, mid.y)[1]) > B.awake && !(c.leaves && ph === P.lives)) continue;
     let some = 0;
     each(w, g, () => { some++; });
     workAdd('bystanders', MAX_BODIES * some);

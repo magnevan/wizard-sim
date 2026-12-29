@@ -2,16 +2,18 @@
  * Bo the carter as he stands in the world: how far he has got, his lamp, his cart and what he calls out. Whoever only has to know about him
  * (bystanders.ts, trip.ts) reads it here; what moves him is carter.ts, which needs those two. why: design/2026-12-29-the-lamps
  */
+import { ARCH } from './archetypes';
 import { T } from './config';
 import { HOUR } from './day';
 import { taleEnded } from './folk';
+import { len } from './geom';
 import type { World } from './world';
 
 export const CARTER = {
   /** The hour from which he stands there. */
   from: HOUR.sunset + 0.4,
   /** u/s he goes; u he walks before the middle of his cart, and that he gets to the shafts within. */
-  pace: 2.3, pulls: 1.9, ready: 0.25,
+  pace: 2.3, pulls: 1.55, ready: 0.25,
   /** How many parts the flame has; u of light with all of it, and with each part less; s of Fire until it is whole again, and s after which Fire is forgotten. */
   flame: 3, light: 7.5, less: 1.3, catches: 0.8, cools: 0.5,
   /** u past the light at which he still counts somebody as with him, and u from everybody at which he gives up and it all begins again. */
@@ -37,6 +39,8 @@ export const carterPhase = (w: World): number => (w.carter ? st(w)[CS.phase] : P
 /** Is he on his way, so that nothing else of a crowd's day is his? */
 export const carterWalks = (w: World): boolean => carterPhase(w) === P.walks;
 /** Has he any flame, and does he pull? What his body does goes by it. */
+/** Is `i` him, with the shafts in his hands? */
+export const carterPulls = (w: World, i: number): boolean => carterWalks(w) && st(w)[CS.flame] > 0 && w.bodies.arch[i] === ARCH.bystander && len(w.bodies.x[i] - at(w)[CA.x], w.bodies.y[i] - at(w)[CA.y]) < CARTER.pulls + CARTER.ready;
 export const carterDoes = (w: World): 'goes' | 'waits' | 'cowers' => (!st(w)[CS.flame] ? 'cowers' : st(w)[CS.goes] ? 'goes' : 'waits');
 /** Is his crowd `id` about? */
 export function carterOut(w: World, id: string): boolean {

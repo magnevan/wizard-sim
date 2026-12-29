@@ -241,7 +241,7 @@ export function tickOx(w: World): void {
     const d = len(bell.x - x, bell.y - y), sees = clipRay(w, x, y, (bell.x - x) / (d || 1), (bell.y - y) / (d || 1), d, -1, true)[1] < 0;
     // whoever has the bell comes at his head and leans on it: he gives way
     const ahead = Math.abs(angleDiff(atan2Turns(bell.y - y, bell.x - x), a[A.face])) < 0.2;
-    st[S.pressed] = bell.by >= 0 && d < OX.presses && ahead ? st[S.pressed] + 1 : was === OX_DOES.backs && ahead && d < OX.keeps - 1 ? st[S.pressed] : 0;
+    st[S.pressed] = bell.by >= 0 && bell.by < MAX_SEATS && d < OX.presses && ahead ? st[S.pressed] + 1 : was === OX_DOES.backs && ahead && d < OX.keeps - 1 ? st[S.pressed] : 0;
     if (d > (was === OX_DOES.bellows ? OX.hears : OX.loses)) does = OX_DOES.bellows;
     else if (st[S.pressed] > T(OX.pressed)) does = OX_DOES.backs;
     else if (d > (was === OX_DOES.walks || was === OX_DOES.backs ? OX.keeps : OX.goes) || !sees) does = go(w, bell.x, bell.y, d, was);
@@ -319,6 +319,19 @@ function back(w: World): boolean {
   return true;
 }
 
+/** A step straight towards (x, y) through whatever rock stands there: how he gets out of a place he can't walk out of. False once he is there, or stands on open ground close by. */
+export function shoulder(w: World, x: number, y: number): boolean {
+  const a = w.ox!.at, dx = x - a[A.x], dy = y - a[A.y], d = len(dx, dy);
+  if (d < 1 || (d < 4 && clearAt(w.terrain, a[A.x], a[A.y], OX.r + OX.berth))) return false;
+  const v = Math.min(d, OX.slow / 60), turn = OX.turns / 60;
+  a[A.x] += (dx / d) * v; a[A.y] += (dy / d) * v; a[A.went] += v; a[A.v] = OX.slow;
+  a[A.face] += Math.max(-turn, Math.min(turn, angleDiff(atan2Turns(dy, dx), a[A.face]))); a[A.face] -= Math.floor(a[A.face]);
+  a[A.toX] = a[A.x]; a[A.toY] = a[A.y];
+  const k = mark(w.ox!, 0);
+  if (len(a[A.x] - w.ox!.trail[k * 2], a[A.y] - w.ox!.trail[k * 2 + 1]) >= TRAIL_STEP) tread(w, a[A.x], a[A.y]);
+  return true;
+}
+
 /** What stands in front of his chest and is nothing to him: log fences and cast walls. */
 function breaks(w: World): void {
   const o = w.ox!, wl = w.walls;
@@ -339,7 +352,7 @@ const ASIDE = [0, 0.08, -0.08, 0.16, -0.16, 0.25, -0.25] as const;
 export function lateOx(w: World): void {
   const o = w.ox!, a = o.at, b = w.bodies;
   hold(w);
-  const m = behind(o, OX.long / 2), h = behind(o, OX.long), walks = o.state[S.does] === OX_DOES.walks && a[A.v] > 1;
+  const m = behind(o, OX.long / 2), h = behind(o, OX.long), walks = o.state[S.does] === OX_DOES.walks && a[A.v] > 1, by = thingOf(w, THING.bell)?.by ?? -1;
   const fences = logFences(w);
   for (let i = 0; i < b.kind.length; i++) {
     if (b.kind[i] === KIND.none || isOx(w, i)) continue;
@@ -355,7 +368,8 @@ export function lateOx(w: World): void {
     if (d >= min) continue;
     // which side of him they are on
     const left = cosTurns(a[A.face]) * (b.y[i] - py) - sinTurns(a[A.face]) * (b.x[i] - px) >= 0 ? 0.25 : -0.25;
-    if (walks && fore && b.kind[i] === KIND.enemy && alive(w, i)) trample(w, i, a[A.face] + left * 0.6);
+    // (goblins who have the bell themselves know how to walk with him)
+    if (walks && fore && by < MAX_SEATS && b.kind[i] === KIND.enemy && alive(w, i)) trample(w, i, a[A.face] + left * 0.6);
     const out = d > 0.05 ? atan2Turns(b.y[i] - py, b.x[i] - px) : a[A.face] + left, most = OX.shoves / 60;
     for (const turn of ASIDE) {
       const ux = cosTurns(out + turn), uy = sinTurns(out + turn), gx = px + ux * min, gy = py + uy * min, gd = len(gx - b.x[i], gy - b.y[i]);
@@ -376,11 +390,11 @@ function trample(w: World, i: number, way: number): void {
   addKnock(w, i, cosTurns(way), sinTurns(way), OX.throws);
 }
 
-/** A world with him in it, once its mode has put him down (layOx). It has things to carry too (carry.ts). */
-export function withOx(m: Mode): Mode {
+/** A world with him in it, once its mode has put him down (layOx). It has things to carry too (carry.ts). `when`: only worlds of the mode for which this holds. */
+export function withOx(m: Mode, when: (w: World) => boolean = () => true): Mode {
   return {
     ...m,
-    state: (w, opts) => { m.state?.(w, opts); w.ox = newOx(); },
+    state: (w, opts) => { m.state?.(w, opts); if (when(w)) w.ox = newOx(); },
     director: (w) => { if (hasOx(w)) tickOx(w); m.director(w); },
     late: (w) => { if (hasOx(w)) lateOx(w); m.late?.(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.ox ? [w.ox] : [])],

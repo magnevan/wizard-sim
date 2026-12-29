@@ -6,6 +6,7 @@
  *
  * A CROWD is data. Everything said and done lives in w.folk.crowd and runs inside step(). why: design/2026-12-27-a-village-that-goes-on
  */
+import { FURROW_CROWDS } from './furrow-tale';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { T } from './config';
 import { turnToward } from './enemies';
@@ -55,7 +56,7 @@ export const BYSTANDERS = {
 } as const;
 const B = BYSTANDERS;
 
-interface Crowd {
+export interface Crowd {
   /** The stop; the places (its `out` markers in turn, spots()) of those who are out while it lasts; `tied`: how they sit. */
   readonly id: string; readonly caught: readonly number[]; readonly tied?: readonly number[];
   /** They don't live here: they go down the road once they have said what there is to say. */
@@ -64,6 +65,8 @@ interface Crowd {
   readonly calm?: boolean;
   /** They keep to their own spots, looking out over the road: no work, and no walks to one another. */
   readonly stays?: boolean;
+  /** They lie asleep there. */
+  readonly sleeps?: boolean;
   /** Who they are (TRIP_FOLK) and what they are called, by place, where the story has settled it; the first one speaks first. */
   readonly cast?: readonly number[]; readonly names?: readonly string[];
   /** Only there until the land's story has ended (land-tales.ts), or only from then on. */
@@ -211,6 +214,7 @@ export const CROWDS: readonly Crowd[] = [
     gift: [{ by: O, text: 'And your two coins. And two of mine. I kept a list.', secs: 3.6, does: D.gives, gives: [['coin', 4]], paid: true }, { by: O, text: "Two coins. I've a list of who I owe. You're not on it, but take them.", secs: 4, does: D.gives, gives: [['coin', 2]], paid: false }],
     words: ["Every door in the village. He's done them all, and now he's starting again.", "Mind the goat. She's had a long week."],
   },
+  ...FURROW_CROWDS,
 ];
 /** What the goblins say who stand by somebody else's gate: his words are his. */
 const GOBLIN_SAYS = ['He does the talking. We do the standing.', 'We\'re not here to do anything. We\'re here in case.', 'I like your hat. Do you wear it at night?'] as const;
@@ -306,7 +310,7 @@ function crowdNow(w: World, g: number, stage = w.folk!.crowd[at(g, S.stage)] - 1
 }
 function script(w: World, g: number): readonly Saying[] {
   const c = crowdNow(w, g), told = w.folk!.crowd[at(g, S.told)] - 1;
-  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else] : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]);
+  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else] : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.text && (s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]));
 }
 const sayer = (w: World, g: number, by: number): number => w.folk!.crowd[at(g, by === O && w.folk!.crowd[at(g, S.two)] ? S.two : S.one)] - 1;
 const NAMES = [['Kell', 'Arne', 'Tarn', 'Pim'], ['Gudrun', 'Ilse', 'Mette', 'Sanne'], ['Old Runa', 'Old Berit', 'Old Tilda', 'Old Aud'], ['Gorm', 'Halvard', 'Osk', 'Rolf'], ['Hagen', 'Stig', 'Torvald', 'Ulf'],
@@ -488,6 +492,7 @@ function talks(w: World, g: number, road: Road): void {
 function lives(w: World, g: number, n: number, i: number): void {
   const f = w.folk!.crowd, b = w.bodies, o = of(g, n, 0), [seat, d] = nearest(w, b.x[i], b.y[i]), { c } = LIST[g], now = f[o + Q.does];
   if (f[o + Q.word] > 0) f[o + Q.word]--;
+  if (c.sleeps) { b.down[i] = 2; does(w, g, n, D.stands); return; }
   if (now === D.waves && f[o + Q.t] < T(B.waved)) { if (seat >= 0) faceTo(w, i, b.x[seat], b.y[seat]); return; }
   if (works(w, g, n) && !f[o + Q.waved] && seat >= 0 && d < B.waves && d > B.stops + 1) { f[o + Q.waved] = 1; does(w, g, n, D.waves); return; }
   if (seat >= 0 && d < B.stops && (now === D.stands || now === D.speaks ? f[o + Q.there] < T(B.stays) : !f[o + Q.word])) {

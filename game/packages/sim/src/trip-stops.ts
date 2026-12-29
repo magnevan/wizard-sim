@@ -5,6 +5,7 @@
  */
 import { ARCH } from './archetypes';
 import { EL } from './elements';
+import { furrowStops } from './furrow-tale';
 import { TALES, type Lead, type Tale } from './land-tales';
 
 /** How a stop stands, the first of its STOP_SLOTS slots in w.trip.stops (trip.ts SS): nobody laid there yet, laid, fighting, beaten. */
@@ -62,6 +63,8 @@ export interface Stop {
   readonly offRoad?: boolean;
   /** The one in `who` whose wounds the dead round him take, and how that ends. */
   readonly warded?: Warded;
+  /** Until they notice anybody, they all stand with their faces to this marker. */
+  readonly faces?: string;
   /** The one in `who` who has a name in this land's story. */
   readonly leads?: Lead;
 }
@@ -484,6 +487,8 @@ export const STOPS: readonly Stop[] = [
   { id: 'calm-leaving', at: 'sissel', name: 'the woman with the handcart', out: 'sissel', crews: [], who: [], more: [] },
   { id: 'calm-gate-left', at: 'morten', name: 'the gate', out: 'morten', crews: [], who: [], more: [] },
   { id: 'calm-back', at: 'sissel-home', name: 'Sissel and Morten', out: 'sissel-home', crews: [], who: [], more: [] },
+  // ---- the long furrow's (furrow-tale.ts)
+  ...furrowStops(ROUND_YOU, WORKS),
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */
@@ -506,7 +511,7 @@ export function castFor(room: string, has: (marker: string) => boolean = () => f
       return n ? { ...s, who: s.who.map((p, q): Place => { const o = s.or![n - 1].find((x) => x[0] === q); return o ? [p[0], o[1], p[2], p[3], o[2]] : p; }) } : s;
     }).map((s) => {
       const tale = Object.keys(TALES).find((q) => has(`tale-${q}`)), { others, leads: all } = tale ? TALES[tale] : { others: {} as Tale['others'], leads: undefined }, other = others[s.id], leads = all?.[s.id];
-      return other || leads ? { ...s, who: s.who.map((p, n): Place => (other?.who[n] ? [p[0], other.who[n], p[2], p[3]] : p)), ...(leads && { leads }), ...(other?.once ? { crews: s.crews.map(({ again, ...c }) => c) } : {}) } : s;
+      return other || leads ? { ...s, who: s.who.map((p, n): Place => (other?.who[n] ? [p[0], other.who[n], p[2], p[3]] : p)), ...(other?.all && { more: s.more.map((p): Place => [p[0], other.all!, p[2], p[3]]) }), ...(other?.faces && { faces: other.faces }), ...(other?.crews && { crews: other.crews }), ...(leads && { leads }), ...(other?.once ? { crews: s.crews.map(({ again, ...c }) => c) } : {}) } : s;
     }).map((s) => (has(`${s.id}-raid-0`) ? ofItsOwn(s) : s));
     casts[room] = all;
   }

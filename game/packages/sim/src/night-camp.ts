@@ -116,7 +116,7 @@ export const TRAPS = 6;
 /** What w.night.at holds, an x and a y each: the fire, where they come from, and a bed and a seat by the fire for each of the party. */
 const AT = { fire: 0, from: 1, bed: 2, seat: 2 + MAX_SEATS } as const;
 /** w.trip.stop of the night's visitors: past every stop's own, so that they are nobody's crew and fight like anybody. */
-export const NIGHT_VISITOR = 210;
+export const NIGHT_VISITOR = 255;
 
 export const newNight = (): Night => ({
   state: new Int32Array(9), act: new Uint8Array(MAX_SEATS), el: new Uint8Array(MAX_SEATS), sit: new Uint8Array(MAX_SEATS), ready: new Uint8Array(MAX_SEATS), still: new Uint8Array(MAX_SEATS),

@@ -1,0 +1,69 @@
+/** A test wizard on the land of the long furrow (furrow-land.ts): takes the bell and leads the ox home, for furrow-land.test.ts and for the lands dealt when the game is published (scripts/deal-lands.mjs). */
+import { BTN, KIND, MAX_SEATS, NO_INPUT, OX_DOES, STOP_PHASE, THING, bellHung, bellTaken, botInput, carriedBy, createWorld, inReach, markerOf, newBotMemory, oxNow, quantize, step, stopPhase, thingOf, type PlayerInput, type Room, type World } from '../src';
+import { wayTo } from '../src/nav';
+
+type Pt = readonly [number, number];
+const run = (w: World, name: string): Pt[] => { const out: Pt[] = []; for (let m = markerOf(w.def, `${name}-0`); m; m = markerOf(w.def, `${name}-${out.length}`)) out.push([m.x, m.y]); return out; };
+const off = (a: Pt, b: Pt): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
+/** The points of the roads from one spot to another, the shortest way; `free`: over no bridge, which is what the ox needs. */
+export function byRoad(w: World, from: Pt, to: Pt, free = false): Pt[] {
+  const all: Pt[] = [], next: number[][] = [], join = (a: number, b: number): void => { next[a].push(b); next[b].push(a); };
+  const lines = free ? [run(w, 'furrow'), run(w, 'bell-walk')] : ['road', 'lane'].flatMap((what) => { const got: Pt[][] = []; for (let r = 0; markerOf(w.def, `${what}-${r}-0`); r++) got.push(run(w, `${what}-${r}`)); return got; });
+  for (const line of lines) line.forEach((p, n) => { all.push(p); next.push([]); if (n) join(all.length - 2, all.length - 1); });
+  for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) if (off(all[a], all[b]) < (free ? 5 : 2.5)) join(a, b);
+  const near = (p: Pt): number => all.reduce((best, q, n) => (off(q, p) < off(all[best], p) ? n : best), 0), end = near(from), d = all.map(() => Infinity), back = all.map(() => -1), done = new Set<number>();
+  const start = near(to); d[start] = 0; // (from the far end, so that the way comes out in order)
+  for (;;) { let at = -1; for (let n = 0; n < all.length; n++) if (!done.has(n) && d[n] < Infinity && (at < 0 || d[n] < d[at])) at = n; if (at < 0 || at === end) break; done.add(at); for (const n of next[at]) { const v = d[at] + off(all[at], all[n]); if (v < d[n]) { d[n] = v; back[n] = at; } } }
+  const way: Pt[] = []; for (let n = end; n >= 0; n = back[n]) way.push(all[n]);
+  return [...way, to];
+}
+/** One tick, the first wizard doing `inp` and never worn down: this is about where everybody goes, and not about who wins. */
+export function tick(w: World, inp: PlayerInput): void {
+  step(w, Array.from({ length: MAX_SEATS }, (_, s) => (s ? NO_INPUT : inp)));
+  for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && !w.bodies.downed[s]) w.bodies.hp[s] = w.bodies.maxHp[s];
+}
+export const toward = (w: World, [x, y]: Pt, buttons = 0): PlayerInput => { const [a, b] = wayTo(w, 0, x, y), dx = a - w.bodies.x[0], dy = b - w.bodies.y[0], l = Math.hypot(dx, dy) || 1; return quantize({ ...NO_INPUT, moveX: (dx / l) * 127, moveY: (dy / l) * 127, aimX: 32, buttons }); };
+export const bellAt = (w: World): Pt => { const t = thingOf(w, THING.bell)!; return [t.x, t.y]; };
+const press = (w: World): void => { tick(w, NO_INPUT); tick(w, quantize({ ...NO_INPUT, buttons: BTN.use })); };
+
+export interface Led { home: boolean; why: string; secs: number; took: number; shoves: number; w: World }
+/** Fights for the bell till it is theirs. s, or -1. */
+export function takeBell(w: World, secs = 240): number {
+  const mem = newBotMemory(), b = w.bodies;
+  for (let t = 0; t < secs * 60; t++) {
+    if (carriedBy(w, 0)) return Math.round(t / 60);
+    if (inReach(w, 0) && t % 6 === 0) { press(w); continue; }
+    const me: Pt = [b.x[0], b.y[0]], foe = b.kind.reduce((best, kind, i) => (kind === KIND.enemy && b.hp[i] > 0 && w.trip!.stop[i] && off(me, [b.x[i], b.y[i]]) < (best < 0 ? 11 : off(me, [b.x[best], b.y[best]])) ? i : best), -1), at = bellAt(w), free = thingOf(w, THING.bell)!.by < 0;
+    tick(w, free && off(me, at) < 14 ? toward(w, at) : foe >= 0 ? botInput(w, 0, mem) : toward(w, at));
+  }
+  return -1;
+}
+/** Leads him home along the roads with the bell in hand, waiting whenever he falls behind, and hangs it up. `secs`: at the most. */
+export function leadHome(w: World, secs = 600, watch?: (w: World) => void): { secs: number; shoves: number; why: string } {
+  const b = w.bodies, hook = markerOf(w.def, 'hook-0')!, goal: Pt = [hook.x, hook.y + 1.2], way = byRoad(w, [b.x[0], b.y[0]], goal, true), m = markerOf(w.def, 'farm')!;
+  way.splice(-1, 0, [m.x, m.y]);
+  let shoves = 0, was = 0, n = 0, t = 0, wedged = 0, last: Pt = [b.x[0], b.y[0]];
+  for (; t < secs * 60; t++) {
+    if (!carriedBy(w, 0)) { if (thingOf(w, THING.bell)!.fixed) return { secs: Math.round(t / 60), shoves, why: '' }; if (b.downed[0] || !inReach(w, 0)) { tick(w, b.downed[0] ? NO_INPUT : toward(w, bellAt(w))); continue; } press(w); continue; }
+    while (n < way.length - 1 && off([b.x[0], b.y[0]], way[n]) < 2.5) n++;
+    const ox = oxNow(w)!, behind = off(ox.chest, [b.x[0], b.y[0]]), there = off([b.x[0], b.y[0]], goal) < 2;
+    if (there) press(w); else tick(w, behind > 17 && ox.does !== OX_DOES.backs ? NO_INPUT : wedged > 60 ? quantize({ ...NO_INPUT, moveX: Math.round(Math.cos(t / 40) * 127), moveY: Math.round(Math.sin(t / 40) * 127) }) : toward(w, way[n]));
+    if (off(last, [b.x[0], b.y[0]]) > 0.6 || behind > 17) { last = [b.x[0], b.y[0]]; wedged = 0; } else if (++wedged > 100) wedged = 0;
+    const now = w.furrow!.state[8]; if (now && !was) shoves++; was = now;
+    watch?.(w);
+  }
+  const ox = oxNow(w)!;
+  return { secs, shoves, why: `he is at ${ox.chest.map(Math.round)} doing ${ox.does} with the bell at ${bellAt(w).map(Math.round)}, point ${n} of ${way.length}` };
+}
+/** The whole of it, the way a party would who had heard nothing: up to the bell by the roads, the fight for it, and home. */
+export function bringHome(room: Room, seed = 3, secs = 700): Omit<Led, 'w'> & { w?: undefined } {
+  const w = createWorld(seed, 1, { room, dummies: false }), b = w.bodies, to = bellAt(w), way = byRoad(w, [b.x[0], b.y[0]], to);
+  // (it runs past everybody else on the way there)
+  let n = 0, t = 0;
+  for (; t < 400 * 60 && !bellTaken(w); t++) { while (n < way.length - 1 && off([b.x[0], b.y[0]], way[n]) < 2.5) n++; if (off([b.x[0], b.y[0]], bellAt(w)) < 25) break; tick(w, toward(w, way[n])); }
+  const took = takeBell(w);
+  if (took < 0) return { home: false, why: `nobody got the bell: it is at ${bellAt(w).map(Math.round)}, the wizard at ${[b.x[0], b.y[0]].map(Math.round)}`, secs: 0, took, shoves: 0 };
+  const led = leadHome(w, secs);
+  for (let q = 0; q < 5; q++) tick(w, NO_INPUT);
+  return { home: bellHung(w) && stopPhase(w, 'farm') === STOP_PHASE.won, why: led.why, secs: led.secs, took, shoves: led.shoves };
+}

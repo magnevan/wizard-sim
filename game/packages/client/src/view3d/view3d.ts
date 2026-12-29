@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import '../world/dark-lights';
-import { BTN, bonds, gateNow, inBarrow, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkLine, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
+import { ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, wardedLine, gateNow, inBarrow, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkLine, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -106,7 +106,9 @@ import { KitScene, sceneOf } from './kit-scene';
 import { isLand } from '../scenario-list';
 import { freeze } from './kit-batch';
 import { sceneX, sceneZ, setSceneOrigin, simX, simY } from './scene-map';
+import { model } from '../art/model-pose';
 import { Bodies3D } from './bodies';
+import { FOE_MODEL } from './bodies-track';
 import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
 import { lightsOf, setGrade } from './fx/stage';
@@ -229,6 +231,9 @@ export class View3D implements GameView {
   private warDrums: WarDrums | null = null;
   private carried: CarriedView | null = null;
   private bonds: BondsView | null = null;
+  /** When each of the dead last took a wound for the one who holds it up, in ticks. */
+  private readonly wounds = new Map<number, { by: number; tick: number }>();
+  private foesAsked = -1e6;
   private oldGate: OldGateView | null = null;
   private barrow: BarrowView | null = null;
   /** The mist between the trunks of an old wood on the trip (view3d/wood-mist.ts). */
@@ -438,7 +443,7 @@ export class View3D implements GameView {
 
   /** Whoever says the line this screen shows, as the fader takes a wizard; undefined while they are far off the view. */
   private speaker(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): { x: number; y: number; z: number; h: number } | undefined {
-    const folk = this.localSeat >= 0 ? folkLine(w, [this.localSeat]) : undefined;
+    const folk = this.localSeat >= 0 ? folkLine(w, [this.localSeat]) ?? wardedLine(w, [this.localSeat]) : undefined;
     if (folk) return folk.body >= 0 ? this.inView(this.drawnAt(w, folk.body, alpha), ground) : undefined;
     const by = w.talk && this.localSeat >= 0 ? captionNow(w, [this.localSeat])?.by : undefined;
     if (!by) return undefined;
@@ -734,6 +739,7 @@ export class View3D implements GameView {
 
   afterStep(w: World): void {
     const b = w.bodies;
+    if (w.trip) for (const e of w.events) if (e.kind === 'hit' && e.src !== undefined && e.src >= MAX_SEATS && e.who >= MAX_SEATS && b.arch[e.src] === ARCH.necromancer && !this.wounds.has(e.who)) this.wounds.set(e.who, { by: e.src, tick: e.tick });
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && this.prevKind[i] !== b.kind[i]) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
     prof.begin('bodies'); this.bodies.afterStep(w); this.torchbearers?.afterStep(w); if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w); prof.end();
@@ -1047,7 +1053,9 @@ export class View3D implements GameView {
       if (sledgeNow(w)) (this.carried ??= new CarriedView(this.scene)).sync(w, (i) => this.drawnAt(w, i, alpha), ground); else this.carried?.hide();
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
-      if (held.length) (this.bonds ??= new BondsView(this.scene)).sync(held, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground); else this.bonds?.hide();
+      if (w.trip && Math.abs(w.clock[0] - this.foesAsked) > 60) { this.foesAsked = w.clock[0]; for (const s of stopsNow(w)) if (s.phase === STOP_PHASE.laid || s.phase === STOP_PHASE.fight) for (const { arch } of foesAt(w, s.k)) if (FOE_MODEL[arch]) model(FOE_MODEL[arch]); } // (whoever still comes there is fetched before they stand there)
+      for (const [j, { by, tick }] of this.wounds) if (w.clock[0] - tick > 40 || w.clock[0] < tick) this.wounds.delete(j); else if (w.bodies.hp[j] <= 0 && w.bodies.hp[by] > 0) held.push([by, j]); // (the last one it took is seen to arrive)
+      if (held.length) (this.bonds ??= new BondsView(this.scene)).sync(held, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (j) => (w.clock[0] + alpha - (this.wounds.get(j)?.tick ?? -1e6)) / 60); else this.bonds?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       loadGate(w);

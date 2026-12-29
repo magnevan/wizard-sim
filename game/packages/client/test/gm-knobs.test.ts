@@ -48,7 +48,7 @@ describe('the game master and the game\'s numbers', () => {
     const uses = usesOf(trip(), 0);
     expect(changedText(uses)).toMatch(/all the game's own/);
     applyOverrides({ 'runes.regen': 0.8 });
-    expect(changedText(uses)).toMatch(/- runes\.regen 0\.8 \(usually 0\.5, .*set by the players\): Runes regained/);
+    expect(changedText(uses)).toMatch(/- runes\.regen 0\.8 \(usually 0\.6, .*set by the players\): Runes regained/);
     expect(knobsText([], uses)).toMatch(/Changed:\n- runes\.regen 0\.8[^]*Groups .*Enemy: /);
     expect(knobsText(['brute', 'speed'], uses).split('\n')[0]).toMatch(/^- enemy\.brute\.speed /);
     expect(knobsText(['runes.regen'], uses)).toMatch(/Works with:\n- /);
@@ -58,16 +58,16 @@ describe('the game master and the game\'s numbers', () => {
 
   it('reads a value, and says what is wrong with one', () => {
     const uses = usesOf(trip(), 0);
-    expect(readKnob(['runes.regen', '0.8'], {}, uses)).toEqual({ id: 'runes.regen', value: 0.8, says: 'Runes, regen: 0.5 to 0.8' });
-    expect(readKnob(['runes.regen', 'usual'], { 'runes.regen': 0.8 }, uses)).toMatchObject({ value: 0.5 });
-    for (const [words, no] of [['runes.luck 1', /No knob/], ['runes.regen', /to/], ['runes.regen -1', /to/], ['runes.regen 1e9', /to/], ['runes.regen 99', /to/], ['runes.regen 0.5', /already/], ['runes.regen back', /not changed/], ['campaign.regen 0.8', /does nothing here/]] as const) expect(readKnob(words.split(' '), {}, uses), words).toMatch(no);
+    expect(readKnob(['runes.regen', '0.8'], {}, uses)).toEqual({ id: 'runes.regen', value: 0.8, says: 'Runes, regen: 0.6 to 0.8' });
+    expect(readKnob(['runes.regen', 'usual'], { 'runes.regen': 0.8 }, uses)).toMatchObject({ value: 0.6 });
+    for (const [words, no] of [['runes.luck 1', /No knob/], ['runes.regen', /to/], ['runes.regen -1', /to/], ['runes.regen 1e9', /to/], ['runes.regen 99', /to/], ['runes.regen 0.6', /already/], ['runes.regen back', /not changed/], ['campaign.regen 0.8', /does nothing here/]] as const) expect(readKnob(words.split(' '), {}, uses), words).toMatch(no);
   });
 
   it('sets one at once offline, tells the players, and gives back what they had after the trip', () => {
     const w = trip(), g = link(w);
     applyOverrides({ 'runes.regen': 0.8, 'body.walkSpeed': 6 });
     g.go(1);
-    expect(g.news().join()).toMatch(/not the game's own: .*regen: 0\.5 to 0\.8/);
+    expect(g.news().join()).toMatch(/not the game's own: .*regen: 0\.6 to 0\.8/);
     g.ask('move', 'set runes.regen 0.3');
     expect(g.answers().at(-1)).toMatchObject({ ok: true, met: true, says: 'Runes, regen: 0.8 to 0.3' });
     expect(findTunable('runes.regen')!.get()).toBe(0.3); expect(g.told).toHaveLength(1);
@@ -79,10 +79,10 @@ describe('the game master and the game\'s numbers', () => {
 
   it('tells of what a player turns once it has settled', () => {
     const g = link(trip()); g.go(5);
-    for (const v of [0.7, 0.6, 0.4]) { applyOverrides({ 'runes.regen': v }); g.go(20); }
+    for (const v of [0.8, 0.7, 0.4]) { applyOverrides({ 'runes.regen': v }); g.go(20); }
     expect(g.news().join()).not.toMatch(/regen/);
     g.go(150);
-    expect(g.news().filter((x) => /regen/.test(x))).toEqual(['Values changed (Tune panel): Runes, regen: 0.5 to 0.4']);
+    expect(g.news().filter((x) => /regen/.test(x))).toEqual(['Values changed (Tune panel): Runes, regen: 0.6 to 0.4']);
   });
 
   it('in a match waits for the tick it lands on, and only the host\'s page can', () => {
@@ -110,10 +110,10 @@ describe('the game master and the game\'s numbers', () => {
   });
 
   it('keeps what was lent through a dropped connection: the rejoin puts the match\'s values back', () => {
-    lend('runes.regen', 0.5, 0.3); loadSaved({ getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    lend('runes.regen', 0.6, 0.3); loadSaved({ getItem: () => null, setItem: () => {}, removeItem: () => {} });
     expect(ownTuning()).toEqual({});
     applyOverrides({ 'runes.regen': 0.3 });
-    expect(changedText(usesOf(trip(), 0))).toMatch(/set by you, they had 0\.5/);
+    expect(changedText(usesOf(trip(), 0))).toMatch(/set by you, they had 0\.6/);
     expect(ownTuning()).toEqual({});
   });
 
@@ -133,6 +133,6 @@ describe('the game master and the game\'s numbers', () => {
 
   it('says what changed between two tunings', () => {
     expect(changesText({}, {})).toBeNull();
-    expect(changesText({ 'runes.regen': 0.8 }, { 'body.walkSpeed': 6 })).toMatch(/regen: 0\.8 to 0\.5.*; .*0?.* to 6|to 6; .*regen/);
+    expect(changesText({ 'runes.regen': 0.8 }, { 'body.walkSpeed': 6 })).toMatch(/regen: 0\.8 to 0\.6.*; .*0?.* to 6|to 6; .*regen/);
   });
 });

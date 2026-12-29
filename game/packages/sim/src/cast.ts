@@ -581,8 +581,8 @@ export const canAct = (w: World, i: number): boolean => !w.bodies.stun[i] && !w.
 /** What the Openings on seat i multiply its regen by. */
 const openedRegen = (w: World, i: number): number => 1 + (OPENING.regen - 1) * openers(w, i).length;
 
-/** One tick of seat i: runes, queue, buttons, the cast phases. Movement happens in step.ts. */
-export function tickSeat(w: World, i: number, inp: PlayerInput): void {
+/** One tick of seat i: runes, queue, buttons, the cast phases. `calm`: it is a quiet stretch (quiet.ts). Movement happens in step.ts. */
+export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): void {
   const s = w.seats, b = w.bodies;
   const held = possessed(w, i) ? possession(w).buttons(w, i, inp.buttons) : inp.buttons, released = s.prevButtons[i] & ~held;
   let pressed = held & ~s.prevButtons[i];
@@ -602,7 +602,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput): void {
     // Sigil runes bound in devices don't come back while those devices stand.
     s.runes[k] = Math.min(poolCap(w, i, e), s.runes[k] + (runeRate(w, i, e, full) * mult) / 60);
   }
-  s.conc[i] = Math.min(concMax(w, i), s.conc[i] + CASTING.concRegen / 60);
+  s.conc[i] = Math.min(concMax(w, i), s.conc[i] + (calm ? Math.max(CASTING.concRegen, CASTING.concQuiet) : CASTING.concRegen) / 60);
   payGhosts(w, i);
 
   // A conjured guard blocks while Space is held with an empty queue (Defend, grammar v2; guards.ts).

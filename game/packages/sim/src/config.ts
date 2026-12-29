@@ -23,10 +23,10 @@ export const WELL = { step: 0.25, ease: 1, breath: 2.8, shut: 0.6, burst: 1.4, g
  * the first fights from your own hands, with no healing yet, aren't brutal. `sigil`: the Bindings you start the route
  * with (the rest of the game has CASTING.bindings). `life`: the Life you bring from the infirmary (stop 1), a pool of
  * your own from then on. `water`, `cold`: the same of the Water the dry basin's well gives, and of the harbor's Cold.
- * `openingQuick`: runes come back this many times as fast as RUNES.regen all through the opening, whose fights are tuned for
- * it (0.8 a second). why: design/2026-12-28-half-a-rune-a-second
+ * `openingRegen`: R all through the opening, whose fights are tuned for it, and `guns`: R of a battery defence with a full
+ * well, whatever RUNES.regen is. why: design/2026-12-28-half-a-rune-a-second, design/2026-12-29-numbers-from-an-evening
  */
-export const CAMPAIGN = { regen: 0.25, openingQuick: 1.6, hardy: 2, sigil: 1, life: 1, water: 1, cold: 1, lightning: 1, earth: 1, arcane: 1 } as const;
+export const CAMPAIGN = { regen: 0.25, openingRegen: 0.8, guns: 0.5, hardy: 2, sigil: 1, life: 1, water: 1, cold: 1, lightning: 1, earth: 1, arcane: 1 } as const;
 
 /**
  * Rune pools, about 4 per element. Regen is one shared budget: `regen` runes a second in total, shared equally among
@@ -37,8 +37,8 @@ export const RUNES = {
   // Water and Cold hold 5 so a full queue of Ice fits (an Ice is a Water and a Cold)
   // Shield and Sigil are casting styles, not pools (max 0): CASTING gives their Concentration and Bindings.
   max: { water: 5, life: 4, shield: 0, cold: 5, lightning: 4, arcane: 4, sigil: 0, fire: 5, earth: 4, ice: 0, steam: 0 } as Record<Element, number>,
-  /** R: runes per second in total, shared among the seven element pools that aren't full. why: design/2026-12-28-half-a-rune-a-second */
-  regen: 0.5,
+  /** R: runes per second in total, shared among the seven element pools that aren't full. why: design/2026-12-29-numbers-from-an-evening */
+  regen: 0.6,
   /** An empty pool (under a whole rune) takes this many shares of R; every other pool that isn't full takes one (world.ts regenRate). */
   emptyShare: 2,
   /** Survive starts weak: this many runes per element (Concentration: that many times CASTING.concPerRune; Bindings: CASTING.surviveBindings). */
@@ -97,6 +97,8 @@ export const CASTING = {
   concMax: 100,
   /** Concentration regained a second, its own pool apart from the rune budget (full in 20 s). why: design/2026-12-27-concentration-comes-back-slower */
   concRegen: 5,
+  /** The same in a quiet stretch (quiet.ts): nobody of the party has an enemy near or was hurt a moment ago. why: design/2026-12-29-concentration-comes-back-fast-in-the-quiet */
+  concQuiet: 15,
   /** One old Shield rune is this much Concentration, so the drain rates (STRUCT.idleDrain...) keep their feel. */
   concPerRune: 25,
   /** Blink's lump of Concentration: two in a row from a full pool, then one every 8 s. why: design/2026-12-26-blink-costs-more */
@@ -288,7 +290,7 @@ export const STATUS = {
   /** An Ice rune chills this share of a Cold rune: some chill comes with it, but its identity is damage. */
   iceChill: 0.6, // enough that one Ice on a wet goblin still freezes it (the special case of frost)
   /** Cold on a wet body freezes it from this much chill up: freezeShort s at that chill, up to `freeze` s when full, less up to freezeDry of it the drier it is. why: design/2026-12-24-a-one-rune-freeze-pays-off */
-  freezeMin: 0.3, freezeShort: 6, freeze: 10, freezeDry: 0.25,
+  freezeMin: 0.3, freezeShort: 4.5, freeze: 7.5, freezeDry: 0.25,
   /** The same for wizards and their allies, who can do nothing meanwhile. */
   freezeOwnShort: 1.5, freezeOwn: 4, freezeOwnDry: 0.5,
   /** The longest an enemy's cold holds a wizard, s. */
@@ -577,8 +579,8 @@ export const TIRED = {
 export const SINK = {
   /** How far below zero the first fall of a step takes you, and how much further each one after it. */
   start: 0.6, deeper: 0.2,
-  /** Sunk a second, and how deep you are out until the fight gets you up. */
-  rate: 0.05, floor: 1.2,
+  /** Sunk a second, and how deep you are out until the fight gets you up: only a later fall reaches it while nobody sinks. why: design/2026-12-29-numbers-from-an-evening */
+  rate: 0, floor: 1.2,
   /** s after a tick of healing that you don't sink (a Healing spring pulses each half second). */
   held: 0.6,
   /** The health you stand up with. */
@@ -622,7 +624,7 @@ export const ARENA = { w: 24, h: 16 } as const;
 export const CELL = 0.5;
 
 /**
- * A quiet stretch (quiet.ts): no living enemy within `near` u of any wizard (about three quarters of the screen's width), and
+ * A quiet stretch (quiet.ts; Concentration comes back faster in one, CASTING.concQuiet): no living enemy within `near` u of any wizard (about three quarters of the screen's width), and
  * nobody hurt for `unhurt` s. A returning player less than `stays` u from where they were left isn't moved; one whose spot
  * is taken stands `beside` u from it, or twice that.
  */
@@ -737,7 +739,7 @@ export const STRUCT = {
    */
   auraFriendShare: 0.5,
   /** Regeneration (Sigil + Life on yourself): health each half second a Life rune. */
-  regenAura: 2,
+  regenAura: 5,
   /** Haste (Sigil alone on yourself or an ally): how many times as fast they walk, wind up and recover while it lasts (auraTime). */
   hasteMult: 2,
   /** The Lightning aura: each half second an arc to the enemy in auraRadius (the wettest, then the nearest), at this scale. */

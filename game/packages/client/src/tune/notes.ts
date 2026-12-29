@@ -44,13 +44,15 @@ add('runes', {
   'max.arcane': { text: 'Max Arcane runes. The opening sets its own.', reach: 'in:pools you +arcane', works: 'runes.regen runes.emptyShare' },
   'max.fire': { text: 'Max Fire runes, for battery defences too. The opening sets its own.', reach: 'in:firepool you +fire', works: 'runes.regen runes.emptyShare' },
   'max.earth': { text: 'Max Earth runes. The opening sets its own.', reach: 'in:pools you +earth', works: 'runes.regen runes.emptyShare' },
-  regen: { text: "Runes regained a second in total, split between pools that aren't full. The opening gives more.", reach: 'in:ownregen you', works: 'runes.emptyShare rhythm.upkeep opening.regen perks.wellspring structures.turretShare' },
+  regen: { text: "Runes regained a second in total, split between pools that aren't full. The opening has its own.", reach: 'in:ownregen you', works: 'runes.emptyShare rhythm.upkeep opening.regen perks.wellspring structures.turretShare' },
   emptyShare: { text: 'Regen shares an empty pool takes; the others take one. Total regen stays the same.', reach: 'you', works: 'runes.regen' },
   surviveStart: { text: 'Survive: starting runes per element. Also sets starting Concentration (× Conc per rune).', reach: 'in:survive you', works: 'casting.concPerRune casting.surviveBindings' },
 });
 
 add('campaign', {
   regen: { text: 'Rune regen when you start the infirmary or battery directly, not through the opening.', reach: 'in:campregen you', works: 'opening.regen' },
+  openingRegen: { text: "Runes regained a second in total, in the opening.", reach: 'in:openregen you', works: 'runes.emptyShare opening.regen' },
+  guns: { text: 'Fire a battery defence regains a second while the well gives all it has.', reach: 'in:guns you +fire', works: 'runes.max.fire' },
   hardy: { text: 'Wizard health multiplier when you start the infirmary or battery directly.', reach: 'in:hardy you', works: 'body.wizardHp', when: 'room' },
   sigil: { text: "Bindings the opening starts you with. Applies from its next start.", reach: 'in:ownstyle sigil/* weapon', works: 'casting.bindings casting.bindCooldown' },
 });
@@ -265,7 +267,8 @@ add('shapes', {
 // ---- Concentration & Bindings ----
 add('casting', {
   concMax: { text: "Max Concentration. In the opening, applies when you're next given Shield.", reach: 'in:ownstyle shield/*', works: 'casting.concRegen structures.idleDrain structures.reserve casting.blinkCost casting.barrierLump' },
-  concRegen: { text: 'Concentration regained a second.', reach: 'shield/*', works: 'structures.idleDrain structures.wardDrainMult casting.concMax' },
+  concRegen: { text: 'Concentration regained a second in a fight.', reach: 'shield/*', works: 'casting.concQuiet structures.idleDrain structures.wardDrainMult casting.concMax' },
+  concQuiet: { text: 'Concentration regained a second out of combat: no enemy near anybody, nobody down or hurt for 3 s.', reach: 'shield/*', works: 'casting.concRegen casting.concMax casting.blinkCost' },
   concPerRune: { text: 'Survive: Concentration per Shield step, at the start and from power-ups.', reach: 'in:survive shield/*', works: 'runes.surviveStart' },
   blinkCost: { text: 'Concentration per Blink.', reach: 'shield/force', works: 'casting.concMax casting.concRegen' },
   wardGeneral: { text: 'Concentration a plain ward (Shield alone) loses per point of damage it blocks.', reach: 'shield/self', works: 'structures.wardSoftens casting.concMax casting.concRegen' },

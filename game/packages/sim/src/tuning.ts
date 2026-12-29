@@ -74,7 +74,7 @@ function table(prefix: string, group: string, obj: Record<string, unknown>, keys
 
 const T = (o: object): Record<string, unknown> => o as Record<string, unknown>;
 table('runes', 'Runes', T(RUNES));
-table('campaign', 'Runes', T(CAMPAIGN), ['regen', 'hardy', 'sigil']);
+table('campaign', 'Runes', T(CAMPAIGN), ['regen', 'openingRegen', 'guns', 'hardy', 'sigil']);
 table('rhythm', 'Cast rhythm', T(RHYTHM));
 table('charge', 'Cast rhythm', T(CHARGE));
 table('damage', 'Damage & healing', T(DAMAGE));
@@ -92,7 +92,8 @@ table('siphon', 'Weapons & guards', T(SIPHON));
 table('arms', 'Weapons & guards', T(ARMS));
 table('guardStops', 'Weapons & guards', T(GUARD_STOPS), undefined, [-1, 0.9, 0.05]);
 table('body', 'Bodies', T(BODY));
-table('sink', 'Going down', T(SINK));
+table('sink', 'Going down', T(SINK), Object.keys(SINK).filter((k) => k !== 'rate'));
+table('sink', 'Going down', T(SINK), ['rate'], [0, 0.2, 0.005]);
 table('tired', 'Tiredness', T(TIRED));
 table('surface', 'Surfaces', T(SURFACE));
 table('nav', 'Enemy nav', T(NAV));

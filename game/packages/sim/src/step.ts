@@ -8,6 +8,7 @@
  */
 import { noteUsed } from './used';
 import { canAct, tickSeat } from './cast';
+import { quiet } from './quiet';
 import { holdCheats, takeCheats } from './cheats';
 import { BODY, KNOCK_DECAY } from './config';
 import { TAP } from './hands';
@@ -39,13 +40,14 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   const inputs = takeCheats(w, given);
   mode.press?.(w, inputs);
 
+  const calm = quiet(w);
   for (let i = 0; i < MAX_SEATS; i++) {
     const given = inputs[i];
     if (!given) continue;
     const inp = mode.hands?.(w, i, given) ?? given;
     if (!s.active[i] && inp.buttons & BTN.join) joinSeat(w, i);
     if (!s.active[i] || b.kind[i] !== KIND.wizard) continue;
-    tickSeat(w, i, inp);
+    tickSeat(w, i, inp, calm);
 
     // Walking: toward the stick, slowed by chill, by casting, and not at all while stunned, frozen or down.
     let mx = inp.moveX / 127, my = inp.moveY / 127;

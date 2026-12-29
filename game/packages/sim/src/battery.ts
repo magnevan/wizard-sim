@@ -10,7 +10,7 @@ import { BSTEP } from './battery-waves';
 import { len } from './geom';
 import { markerOf, markersTagged, propsTagged, type Pt, type RoomDef } from './room';
 import { BTN, type PlayerInput } from './input';
-import { RUNES, T, WELL } from './config';
+import { CAMPAIGN, RUNES, T, WELL } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { MAX_SEATS, PHASE, QUEUE_MAX, alive, concMax, infused, runeMax, wellDry, type World } from './world';
@@ -179,7 +179,7 @@ export function stepAway(w: World, i: number): void {
 export function batteryPress(w: World, inputs: readonly PlayerInput[]): void {
   const s = w.seats, d = w.battery!;
   // the well feeds a defence nobody is driving as well, so leaving one and coming back gains nothing
-  for (let k = 0; k < MAX_SEATS; k++) if (!d.drive.includes(k)) d.spent[k] = Math.max(0, d.spent[k] - (RUNES.regen * d.flow[0]) / 60);
+  for (let k = 0; k < MAX_SEATS; k++) if (!d.drive.includes(k)) d.spent[k] = Math.max(0, d.spent[k] - (CAMPAIGN.guns * d.flow[0]) / 60);
   for (let i = 0; i < MAX_SEATS; i++) {
     const inp = inputs[i];
     if (!inp || !s.active[i] || !alive(w, i) || !(inp.buttons & ~s.prevButtons[i] & BTN.use)) continue;

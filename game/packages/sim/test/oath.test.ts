@@ -157,7 +157,7 @@ describe("the king's ring", () => {
     const again = walking(); again.moment!.n[4] |= 1 << MOMENTS.horn.id; wins(again, () => [0, oathSite(again).mid.y + 12]);
     expect(moment(again)).toBeUndefined(); expect(hornNow(again)).toBeGreaterThanOrEqual(0);
     const said = new Set<string>(); run(again, T(7), () => { const l = oathLine(again); if (l) said.add(`${l.who}: ${l.text}`); });
-    expect([...said]).toEqual(['King Sverre: You swore to me first.', 'Yrsa: We did. Then we got to know you.', 'Yrsa: Three hundred years. You took your time.']);
+    expect([...said]).toEqual(['King Sverre: You swore to me first.', 'Yrsa: We did. Then we got to know you.']);
   });
   it('gets a friend who is out back on their feet as the king comes, and when the round starts over', () => {
     const w = room('king', 2), out = (): void => { w.bodies.downed[1] = 1; w.bodies.hp[1] = -50; const k = w.wilds!; k.lain[1] = 400; k.depth[1] = -1e4; k.falls[1] = 3; };
@@ -321,8 +321,8 @@ describe('the oath, played', () => {
     let n = 0;
     for (; n < T(260) && oathNow(w)!.phase !== OATH_PHASE.won; n++) oathOnce(w, p);
     expect(oathNow(w)!.phase).toBe(OATH_PHASE.won); expect(oathNow(w)!.hp).toBeCloseTo(2 / 3, 5); expect(n / 60).toBeGreaterThan(40);
-    // and the room starts over
-    run(w, T(OATH.won + 7)); expect(oathNow(w)!.phase).toBe(OATH_PHASE.waits); expect(rowPhase(w)).not.toBe(ROW_PHASE.over);
+    // and the second follows by itself
+    run(w, T(MOMENTS.horn.s + 8)); expect(oathNow(w)!.round).toBe(2); expect(rowPhase(w)).toBe(ROW_PHASE.over);
   }, 60000);
   it('is won alone with any one answer to the doors, none much slower than Fire (eight seeds each: npm run probe -- tools/oath-ways.probe.ts)', () => {
     const takes = (way: Way): number => [1, 2, 3].reduce((sum, seed) => { const w = room('king', 1, seed), p = party(way); while (w.clock[0] < T(150) && oathNow(w)!.phase !== OATH_PHASE.won) oathOnce(w, p); return sum + w.clock[0] / 60; }, 0) / 3;

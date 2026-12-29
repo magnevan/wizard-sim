@@ -23,7 +23,7 @@ export const ROOM_META = {
   foes: { w: 64, h: 44, hash: 0xa74d3752 },
   furrow: { w: 264, h: 152, hash: 0xb6033737 },
   ice: { w: 96, h: 48, hash: 0x25b39ff1 },
-  oath: { w: 86, h: 118, hash: 0x2477f83f },
+  oath: { w: 86, h: 118, hash: 0x2d3b6ecf },
   opening: { w: 746, h: 466, hash: 0xba1e8b7e },
   portals: { w: 64, h: 44, hash: 0x0a7ede04 },
   practice: { w: 54, h: 40, hash: 0x44c98cef },

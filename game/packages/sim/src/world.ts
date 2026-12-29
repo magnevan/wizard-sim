@@ -421,6 +421,8 @@ export const EV = {
   glow: 66, stagRound: 67,
   // doors.ts: one catches fire, burns out, falls; forks thrust. oath-king.ts: the ring opens, is shoved back, and the king's horn; oath-sword.ts: he blows it for the hands
   doorCatches: 68, doorAsh: 69, doorFalls: 70, forks: 71, ringOpens: 72, shoved: 73, kingHorn: 74, kingCalls: 75,
+  // oath-march.ts: a drummer falls, the king throws a gravestone, and it lands; oath-king.ts: he lands before his barrow, shoves the ranks on, his door comes down on Yrsa's line, and he breaks through it
+  drumFalls: 76, kingThrows: 77, stoneLands: 78, kingLands: 79, ranksShoved: 80, doorHammers: 81, lineBreaks: 82,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

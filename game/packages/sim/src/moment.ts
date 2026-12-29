@@ -28,6 +28,10 @@ export const MOMENTS = {
   gift: { id: 5, clip: 'gather', s: 4.2 },
   /** King Sverre blows his horn, and Yrsa sinks to her knees (oath-king.ts). */
   horn: { id: 6, clip: 'kneel', s: 5 },
+  /** He throws the horn away, and tears the stone door off his barrow. */
+  tears: { id: 7, clip: 'tears', s: 5.2 },
+  /** He is dead. Yrsa takes up the horn, and doesn't blow it. */
+  dismissed: { id: 8, clip: 'dismiss', s: 7 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES = Object.keys(MOMENTS) as MomentName[];

@@ -21,9 +21,9 @@ describe('the scenario registry', () => {
   });
 
   it('offers the game first and then the tests, and keeps outdated rooms reachable by URL only', () => {
-    expect(SCENARIOS.filter((s) => s.hidden).map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'drum', 'flame', 'ice', 'infirmary', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'wilds']);
-    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'wide', 'land', 'survive', 'practice', 'challenge', 'foes', 'barrow', 'lengths', 'furrow', 'stag', 'lake', 'sledge', 'oath', 'portals', 'trip']);
-    expect(GROUPS.map((g) => [g.title, g.scenarios.map((s) => s.id)])).toEqual([['The game', ['opening', 'wide', 'land', 'survive', 'practice']], ['Tests', ['challenge', 'foes', 'barrow', 'lengths', 'furrow', 'stag', 'lake', 'sledge', 'oath', 'portals', 'trip']]]);
+    expect(SCENARIOS.filter((s) => s.hidden).map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'drum', 'flame', 'ice', 'infirmary', 'lake', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'wilds']);
+    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'wide', 'land', 'survive', 'practice', 'challenge', 'foes', 'barrow', 'lengths', 'furrow', 'stag', 'sledge', 'oath', 'portals', 'trip']);
+    expect(GROUPS.map((g) => [g.title, g.scenarios.map((s) => s.id)])).toEqual([['The game', ['opening', 'wide', 'land', 'survive', 'practice']], ['Tests', ['challenge', 'foes', 'barrow', 'lengths', 'furrow', 'stag', 'sledge', 'oath', 'portals', 'trip']]]);
     expect(OFFERED.filter((s) => s.blurb.length > 80).map((s) => s.id)).toEqual([]); // one line each
     expect(OFFERED.filter((s) => s.kind === 'campaign').map((s) => s.id)).toEqual(['opening']);
   });

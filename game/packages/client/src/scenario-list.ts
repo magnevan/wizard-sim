@@ -34,7 +34,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'lengths', name: 'One fight, three lengths', blurb: 'The goblins\' toll gate as a short, a standard and a long fight.', room: 'lengths', kind: 'test' },
   { id: 'furrow', name: 'The ox and his bell', blurb: 'Carry a bell and a beast as big as a cottage follows, all the way to a barn.', room: 'furrow', kind: 'test' },
   { id: 'stag', name: 'The white stag', blurb: 'A herd of smoke runs round the old stones at night. Get the stag to hit one.', room: 'stag', kind: 'test' },
-  { id: 'lake', name: 'The Landlord of the lake', blurb: 'A village under a lake. Turn the brass arm: the water opens where it points.', room: 'lake', kind: 'test' },
+  { id: 'lake', name: 'The Landlord of the lake', blurb: 'A village under a lake. Turn the brass arm: the water opens where it points.', room: 'lake', kind: 'test', hidden: true },
   { id: 'sledge', name: 'The wagon of ice', blurb: 'A goblin warlord slides at the gate behind ice. Open it, and mind the buckets.', room: 'sledge', kind: 'test' },
   { id: 'oath', name: 'The king behind his doors', blurb: 'The dead carry doors for shields, and a king walks for the way out behind them.', room: 'oath', kind: 'test' },
   { id: 'portals', name: 'Glass and portals', blurb: 'Magic that goblins hold: glass, portals, and casters of each element.', room: 'portals', kind: 'test' },

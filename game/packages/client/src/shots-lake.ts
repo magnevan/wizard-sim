@@ -23,7 +23,7 @@ export function stageLake(w: World, view: View3D, to: LakeMoment, ticks: number)
   if (ROUND[to] === 1) for (let s = 0; s < MAX_SEATS; s++) [b.x[s], b.y[s]] = SAFE[s];
   const next = (): void => {
     const now = landlordNow(w), i = now?.body ?? -1, inputs: PlayerInput[] = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
-    if (to === 'shuts' && k > 150) { b.x[0] = mx + 5; b.y[0] = my - 4; }
+    if (to === 'shuts' && k > 150) { b.x[0] = mx + 3; b.y[0] = my + 9; }
     else if (atArm && !w.moment?.n[1]) {
       b.x[0] = mx + 0.4; b.y[0] = my + 1.6; b.vx[0] = b.vy[0] = 0;
       const sweep = 0.12 + 0.0004 * k, tx = to === 'tilt' || to === 'shuts' || i < 0 ? mx + Math.cos(sweep * Math.PI * 2) * 30 : b.x[i], ty = to === 'tilt' || to === 'shuts' || i < 0 ? my + Math.sin(sweep * Math.PI * 2) * 30 : b.y[i];

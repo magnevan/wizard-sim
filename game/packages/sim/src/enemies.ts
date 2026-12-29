@@ -89,6 +89,8 @@ function chillHolds(w: World, i: number): boolean {
   return Math.floor(c * pace) === Math.floor((c - 1) * pace);
 }
 
+/** From how far out body i's reach counts: an ally strikes past his own stone armour, whose slabs keep his foes off him. */
+const ownRoom = (w: World, i: number): number => (w.bodies.kind[i] === KIND.ally ? keepOut(w, i) : w.bodies.r[i]);
 /** The ticks Haste adds to this one for an ally: it winds up and recovers as much faster as it walks. */
 function hastens(w: World, i: number): number {
   const pace = hasteOf(w, i), c = w.clock[0];
@@ -293,7 +295,7 @@ export function tickEnemies(w: World): void {
     }
     const [sx, sy, live] = spot!;
     if (a.leans && b.ai[i] === AI.approach && t === leansTo(w, i) && turning(w, i)) { turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]), turnRate); continue; }
-    const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - b.r[i] - keepOut(w, t); // to the slabs, under stone armour
+    const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - ownRoom(w, i) - keepOut(w, t); // to the slabs, under stone armour
     const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * huntPace(w, i, t, gap) * (ally ? hasteOf(w, i) : 1);
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
@@ -598,7 +600,7 @@ function attack(w: World, i: number, t: number): void {
     const inFront = Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < 0.19;
     const pane = b.kind[i] === KIND.ally ? glassBetween(w, b.x[i], b.y[i], b.x[t], b.y[t]) : -1;
     if (pane >= 0) { if (paneGap(w, i, pane) <= a.reach + 0.45) batterWall(w, pane, dmg, 0, b.x[i], b.y[i], 0, i, 0); }
-    else if (len(dx, dy) - b.r[i] - keepOut(w, t) <= a.reach + 0.45 && inFront) strike(w, i, t, dmg, a.knockback, dx / d, dy / d, a.hitBurn);
+    else if (len(dx, dy) - ownRoom(w, i) - keepOut(w, t) <= a.reach + 0.45 && inFront) strike(w, i, t, dmg, a.knockback, dx / d, dy / d, a.hitBurn);
     else if (cutOff(w, i, t) || atBarrier(w, i, t)) { const k = wallInReach(w, i, a.reach + 0.45); if (k >= 0) batterWall(w, k, dmg, 0, b.x[i], b.y[i], 0, i, 0); }
   } else if (a.attack === ATTACK.slam) {
     // the fists hit the ground just ahead; the shockwave rolls out from there (slamWave, during the cooldown)

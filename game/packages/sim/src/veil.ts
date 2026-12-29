@@ -6,7 +6,7 @@
  * field between it and the enemy. Per enemy there is only a memory: who it last saw (`seenT`) and where (`seenX/Y`).
  * why: code/2026-12-21-water-states
  */
-import { auraReach, auraRunes, aurasOn } from './auras';
+import { auraReach, auraRunes, aurasOn, wearsAura } from './auras';
 import { STATUS, STRUCT } from './config';
 import { EL, N_EL } from './elements';
 import { len } from './geom';
@@ -21,6 +21,7 @@ export const steamVeil = (w: World, t: number): boolean => veilLeft(w, t) > 0;
 /** Ticks left of the longest Steam veil body t wears; 0 for none. A veil is one cast: Mist and Fire from two are not steam. */
 export function veilLeft(w: World, t: number): number {
   let left = 0;
+  if (!wearsAura(w, t)) return left; // asked for every enemy and wizard: most wear none
   for (const k of aurasOn(w, t)) if (w.seats.aura[k] > left && auraRunes(w, k, EL.water) && auraRunes(w, k, EL.fire)) left = w.seats.aura[k];
   return left;
 }

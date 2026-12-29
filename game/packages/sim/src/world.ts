@@ -1093,8 +1093,9 @@ export const lifeHpOf = (w: World, i: number): number => { const at = wearPlace(
 /** Where body i's wards and buffs are kept: its seat, or MAX_SEATS on for an allied fighter who wears any; -1 for everybody else. */
 export function wearPlace(w: World, i: number): number {
   if (i < MAX_SEATS) return i;
-  const at = w.seats.wearer.indexOf(i);
-  return at < 0 ? -1 : MAX_SEATS + at;
+  const at = w.seats.wearer; // (asked for every enemy, too, many times a tick)
+  for (let n = 0; n < ALLY_WEARERS; n++) if (at[n] === i) return MAX_SEATS + n;
+  return -1;
 }
 /** The index of the `p`th of `per` things worn at a place: a seat's at `place + p * MAX_SEATS`, and all the allies' after all the seats'. */
 export const wornAt = (place: number, p: number, per: number): number =>

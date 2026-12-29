@@ -60,6 +60,19 @@ describe('wards on a soldier beside you', () => {
     }
   });
 
+  it('in stone armour he strikes past the slabs that keep his foes off, as well as without', () => {
+    const won = (stone: boolean): number => {
+      const { w, him } = field(), b = w.bodies;
+      if (stone) self(w, 0, him, 'shield', 'earth'); else act(w, 0, him, {}, 42);
+      b.x[0] = -25; b.x[1] = 25;
+      const foe = spawnEnemy(w, ARCH.swarmer, 3, 0);
+      let t = 0;
+      while (b.kind[foe] && t < 1800) { act(w, 0, 0); t++; }
+      return t;
+    };
+    expect(won(true)).toBeLessThan(won(false) * 1.15);
+  });
+
   it('a chip ends the one ward it stands for, and every place fits in a click', () => {
     const { w, him } = field(), other = spawnAlly(w, ARCH.soldier, 0, 4);
     self(w, 0, him, 'shield'); self(w, 0, other, 'shield'); self(w, 1, other, 'shield');

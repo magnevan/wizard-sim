@@ -9,7 +9,10 @@ import { EL, N_EL } from './elements';
 import { len } from './geom';
 import { AURA_SLOTS, EV, KIND, MAX_SEATS, wearPlace, wornAt, wearerAt, type World } from './world';
 
-/** Every aura seat i wears (indices, oldest first). */
+/** Does body i wear any aura? */
+export const wearsAura = (w: World, i: number): boolean => { const at = i < 0 ? -1 : wearPlace(w, i); return at >= 0 && w.seats.aura[wornAt(at, 0, AURA_SLOTS)] > 0; };
+
+/** Every aura body i wears (indices, oldest first). */
 export function aurasOn(w: World, i: number): number[] {
   const out: number[] = [];
   const at = i < 0 ? -1 : wearPlace(w, i);
@@ -28,7 +31,7 @@ export const auraRunes = (w: World, k: number, id: number): number => w.seats.au
  * Does body i wear Bulldoze (Sigil + Earth), its own or a friend's? Walking into enemies shoves them aside, nobody can grab it and
  * nothing knocks it down; a freeze and a stun still stop it. why: design/2026-12-29-bulldoze-stops-grabs-and-knockdowns
  */
-export const bulldozes = (w: World, i: number): boolean => aurasOn(w, i).some((k) => auraRunes(w, k, EL.earth) > 0);
+export const bulldozes = (w: World, i: number): boolean => wearsAura(w, i) && aurasOn(w, i).some((k) => auraRunes(w, k, EL.earth) > 0);
 
 /** How far the aura at `k` reaches (u): it grows with its element runes like any spell. why: design/2026-12-24-more-runes-more-ground */
 export function auraReach(w: World, k: number): number {

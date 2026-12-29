@@ -3,7 +3,7 @@
  * and out through the doorway, and the door itself standing open. All of it is read from the world, so everybody sees the same.
  */
 import * as THREE from 'three';
-import { ARCH, FOLK, HUNTER, markerOf, FOLK_DOES, KIND, MAX_SEATS, TOWNSFOLK, VILLAGERS, carterPulls, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, taleEnded, taleStage, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
+import { ARCH, ESKIL, FOLK, HUNTER, markerOf, FOLK_DOES, KIND, MAX_SEATS, TOWNSFOLK, VILLAGERS, carterPulls, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, taleEnded, taleStage, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
 import basketUrl from '../../../../content/generated/meshy/gifts/basket.glb?url';
 import loafUrl from '../../../../content/generated/meshy/gifts/loaf.glb?url';
 import pouchUrl from '../../../../content/generated/meshy/gifts/pouch.glb?url';
@@ -19,7 +19,7 @@ import { holdsFork } from './pitchforks';
 
 const D = FOLK_DOES;
 /** Who lives along the trip's road, by their place at a stop or by what a crowd calls them (sim trip.ts, bystanders.ts; townsfolk.ts for the four from the lamplighter, who wait by the dark town's last lamp; then two goblins of a story, bystanders.ts FOLK.goblins, and the man who sends them everybody's silver). */
-export const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier', 'smith', 'miller', 'innkeeper', 'shepherd', 'reeve', 'child', 'lamplighter', 'town-nurse', 'mayor', 'gravedigger', 'raider-hooded', 'raider-goggles', 'morten'] as const;
+export const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier', 'smith', 'miller', 'innkeeper', 'shepherd', 'reeve', 'child', 'lamplighter', 'town-nurse', 'mayor', 'gravedigger', 'raider-hooded', 'raider-goggles', 'morten', 'eskil'] as const;
 /** Behind the doorway, where nobody sees them; in it, clear of the dark that is drawn there (part way through it, a nose and a hat would stick out); and the share of the time they are behind it. All u from where a body stands before the door. Then the step on the way: how high, and u from there that it ends. */
 const BEHIND = 2.6, INSIDE = 1.2, UNSEEN = 0.2, STEP = { h: 0.22, at: 0.3 };
 /** u a walk's clip covers in its s, by person. */
@@ -88,6 +88,15 @@ function mortenPose(w: World, does: number, s: number, now: number, pose: BodyFx
   return { ...pose, move: 'idle', t: now % HIS.stand, glance: does === D.looks ? LOOKS.by * Math.sin((s / LOOKS.s) * Math.PI * 2) : glances };
 }
 
+/** Captain Eskil in his fort's yard: a hand going as he talks, a wave, and an eye on the slope. */
+function eskilPose(does: number, s: number, now: number, pose: BodyFx, glances: number): BodyFx {
+  if (does === D.goes || does === D.out || does === D.in) return pose;
+  const stands: BodyFx = { ...pose, move: 'idle', t: now % STANDS, glance: glances };
+  if (does === D.speaks || does === D.points) return { ...stands, reach: [0, Math.min(1, s / 0.3), TALKS.high + TALKS.by * Math.sin((s / TALKS.s) * Math.PI * 2)] };
+  if (does === D.waves) return { ...stands, reach: [0, Math.min(1, s / 0.3), 0.75 + 0.12 * Math.sin(s * 9)] };
+  return does === D.looks ? { ...stands, glance: LOOKS.by * Math.sin((s / LOOKS.s) * Math.PI * 2) } : stands;
+}
+
 /** Bo's hands on the shafts of his cart (carter-cart.ts): both down at his sides. */
 const SHAFTS = [1, 1, -1.35, 0.3] as const;
 
@@ -111,6 +120,7 @@ function fxOf(w: World, i: number, alpha: number, treed: boolean): BodyFx | null
   const f = !treed || told.does === D.speaks || told.does === D.points ? told : { ...told, does: D.looks };
   const s = (f.t + alpha) / 60, now = (w.clock[0] + alpha) / 60, pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
   if (FOLK.goblins.some((q) => q === f.who)) return { ...pose, ...(f.does !== D.goes && { glance: LOOKS.by * 0.6 * Math.sin((now / LOOKS.s + i) * Math.PI * 2) }) }; // (a goblin has no clips of a villager's: it stands as goblins do)
+  if (f.who === ESKIL) return eskilPose(f.does, s, now, pose, glance(w, i) * 0.6);
   if (f.who === MORTEN) return mortenPose(w, f.does, s, now, pose, glance(w, i) * 0.6);
   if (f.who >= TOWNSFOLK.from) return townPose(f.who - TOWNSFOLK.from, f, s, now, pose);
   if (carterPulls(w, i)) return { ...pose, ...(f.does !== D.goes && { move: 'idle', t: now % STANDS }), reach: SHAFTS, glance: glance(w, i) * 0.6 };

@@ -10,7 +10,9 @@ const LOOK = { up: 1.4, into: 0.9, back: 0.55, early: 0.65 };
 /** The ox is as big as a cottage, and the roots tear out of the ground all round him. */
 const OX_PULL = 0.85;
 /** The share of the usual ground shown at the closest, and that share where a moment isn't best seen that close: his hat hides his face as he looks for his dead, and the lantern tells it. */
-const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55, armTorn: 0.5, armSlips: 0.5 };
+const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55, letterNot: 0.55, letterHome: 0.55, armTorn: 0.5, armSlips: 0.5 };
+/** u further up the screen it looks at where somebody tall is in it too: the warlord beside his reader. */
+const HIGHER: Partial<Record<MomentName, number>> = { letterNot: 1.6, letterHome: 1.6 };
 /** s into the horn's moment that the view leaves the king for Yrsa, and s it takes. */
 const OVER = { from: 1.9, takes: 0.6 };
 /** Each bar's share of the height, and s after which the line shows. */
@@ -55,7 +57,7 @@ export class MomentView {
   /** Once a frame, `dt` real s: how far in it is (0 to 1), how far over to them (they are in the picture before it is close, and until it has gone back), and where the view goes then. */
   frame(w: World, dt: number, me: number): { k: number; over: number; x: number; y: number; pull: number } {
     const m = moment(w), b = w.bodies;
-    if (m) this.at = { x: b.x[m.by], y: b.y[m.by] - LOOK.up, pull: PULLS[m.name] ?? PULL };
+    if (m) this.at = { x: b.x[m.by], y: b.y[m.by] - LOOK.up - (HIGHER[m.name] ?? 0), pull: PULLS[m.name] ?? PULL };
     // (the king speaks first, and it goes over to his captain for her answer)
     const king = m?.name === 'horn' ? oathNow(w)?.king ?? -1 : -1;
     if (m && king >= 0) { const to = smooth(clamp((m.t - OVER.from) / OVER.takes)); this.at.x += (b.x[king] - b.x[m.by]) * (1 - to); this.at.y += (b.y[king] - 0.8 - b.y[m.by]) * (1 - to); }

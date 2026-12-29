@@ -1,4 +1,5 @@
 // usage: node scripts/play3d-shot.mjs [out-dir] [--gpu] [--only name,name]   (npm run shot:3d)
+// or with --also "<name>=<query>" --only <name> for a still that isn't on the list, as a fight on a dealt land: shot=landb166bef1:war-line&local=0
 // The 3D page's step 0 shots (index.html, docs/explorations/2026-11-25-port-3d-plan.md): the court at several camera
 // distances with two wizards and six goblins standing on the plaza, and a wizard behind the great hall with fading on
 // and off, at 1920 x 1080 (or the shot's `size`), as <name>.png in out-dir (default shots/port-3d/view). Then a perf note: frame and render
@@ -13,7 +14,7 @@ import { startLab, takeOpt } from './lab-page.mjs';
 const args = process.argv.slice(2);
 const gpu = args.includes('--gpu');
 if (gpu) args.splice(args.indexOf('--gpu'), 1);
-const only = takeOpt(args, 'only', '');
+const also = takeOpt(args, 'also', ''), only = takeOpt(args, 'only', '');
 const out = resolve(args.shift() ?? 'shots/port-3d/view');
 mkdirSync(out, { recursive: true });
 
@@ -262,8 +263,8 @@ const SHOTS = [
   ...['waits', 'runs', 'paws', 'charges', 'lies', 'dark', 'wolves', 'broken', 'kneels', 'home'].flatMap((m) => [{ name: `stag-${m}`, q: `shot=stag-${m}&local=${m === 'waits' ? 0 : 1}` }, { name: `stag-${m}-close`, q: `shot=stag-${m}&cam=16&local=0` }]),
   // the ox who follows a bell (--only furrow-start,furrow-bend,furrow-gate,furrow-yard,furrow-behind,furrow-beside; -close zoomed in; sim ox.ts)
   ...['start', 'bend', 'gate', 'yard'].flatMap((m) => [{ name: `furrow-${m}`, q: `shot=furrow-${m}&local=0` }, { name: `furrow-${m}-close`, q: `shot=furrow-${m}&cam=16&local=0` }]), { name: 'furrow-behind', q: 'shot=furrow-yard&local=1' }, { name: 'furrow-beside', q: 'shot=furrow-beside&local=2' },   // as the one who walks behind him sees it, and one he would hide
-  // the oath: the row on the bridge and the king's ring of doors (--only oath-row,oath-walks,oath-sword,oath-inside,oath-hands,oath-burns,oath-open,oath-holds,oath-yrsa,oath-horn,oath-four; -close zoomed in; sim oath.ts)
-  ...[['row', 'start'], ['walks', 'king'], ['sword', 'king'], ['inside', 'king'], ['hands', 'king'], ['burns', 'king'], ['open', 'king'], ['holds', 'king-5'], ['yrsa', 'king'], ['horn', 'king'], ['four', 'king']].flatMap(([m, at]) => [{ name: `oath-${m}`, q: `shot=oath-${m}&at=${at}&local=0` }, { name: `oath-${m}-close`, q: `shot=oath-${m}&at=${at}&cam=17&local=0` }]),
+  // the oath: the row on the bridge and the king's ring of doors (--only oath-row,oath-walks,oath-sword,oath-inside,oath-hands,oath-burns,oath-open,oath-holds,oath-yrsa,oath-mark,oath-ward,oath-horn,oath-four; -close zoomed in; sim oath.ts)
+  ...[['row', 'start'], ['walks', 'king'], ['sword', 'king'], ['inside', 'king'], ['hands', 'king'], ['burns', 'king'], ['open', 'king'], ['holds', 'king-5'], ['yrsa', 'king'], ['mark', 'king'], ['ward', 'king'], ['horn', 'king'], ['four', 'king']].flatMap(([m, at]) => [{ name: `oath-${m}`, q: `shot=oath-${m}&at=${at}&local=0` }, { name: `oath-${m}-close`, q: `shot=oath-${m}&at=${at}&cam=17&local=0` }]),
   // the fight for the yoke in the ox's yard (--only yoke-slack,yoke-taut,yoke-open,yoke-2-taut,yoke-2-open,yoke-3-ferns,yoke-3-hung,yoke-3-end; -close zoomed in; sim furrow-yard.ts)
   ...[['yoke', 'slack'], ['yoke', 'taut'], ['yoke', 'open'], ['yoke-2', 'taut'], ['yoke-2', 'open'], ['yoke-3', 'ferns'], ['yoke-3', 'hung'], ['yoke-3', 'end']].flatMap(([at, part]) => [['', ''], ['-close', '&cam=17']].map(([more, cam]) => ({ name: `${at}-${part}${more}`, q: `shot=yoke-${part}&at=${at}${cam}&mood=golden&local=0` }))),
   // and between its rounds, the roots torn out (--only yoke-tears-45,...; by ticks)
@@ -271,7 +272,7 @@ const SHOTS = [
   // the toll gate in three lengths (--only lengths-short,lengths-standard,lengths-long; -on begun, by s)
   ...['short', 'standard', 'long'].flatMap((m) => [{ name: `lengths-${m}`, q: `shot=lengths&at=${m}` }, ...[1, 4].map((t) => ({ name: `lengths-${m}-on-${t}`, q: `shot=lengths-on&at=${m}&shotTicks=${t * 60}` }))]),
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
-].filter((s) => !only || only.split(',').includes(s.name));
+].concat(also ? [{ name: also.split('=')[0], q: also.slice(also.indexOf('=') + 1) }] : []).filter((s) => !only || only.split(',').includes(s.name));
 
 const ext = process.env.DEV_URL;
 const lab = ext ? { url: (qs) => `${ext}/index.html?${qs}`, stop: () => {} } : await startLab('index', 5293, 'DEV_URL');

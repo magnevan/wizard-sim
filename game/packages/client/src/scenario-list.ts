@@ -1,5 +1,7 @@
+import FINISHED from './land-stories.json';
+
 /**
- * The scenario list as plain data, with no imports, so the landing page (landing.ts) can show it without loading the
+ * The scenario list as plain data, importing nothing but data, so the landing page (landing.ts) can show it without loading the
  * sim. scenarios.ts adds what needs the sim (which scenarios are playable, the URL, checkpoints) and re-exports these.
  */
 
@@ -11,15 +13,26 @@ export interface Scenario {
   room: string;
   /**
    * Its group in the list (GROUPS). campaign: a chapter (it has checkpoints, and is saved as you pass them); place: the
-   * rest of the game; test: a room made to try one thing. A test goes `hidden` once the game has what it tried.
+   * rest of the game; story: one story, on a wide land that tells it (LAND_STORIES); test: a room made to try one thing. A test goes `hidden` once the game has what it tried.
    */
-  kind: 'campaign' | 'place' | 'test';
+  kind: 'campaign' | 'place' | 'story' | 'test';
   /** The line on its picture card in the lobby (lobby-page.ts; the picture is assets/lobby/<id>.webp). Without one it's under More places. */
   card?: string;
   key?: string;
   /** Reachable by URL (scripts, links, the old courtyard's gates) but not offered in the menu, on the landing page or in the lobby. */
   hidden?: boolean;
 }
+
+/**
+ * The finished stories of the wide lands, from land-stories.json. One line there does everything: the menu, the landing page and the lobby offer
+ * it, each publish deals a few new lands that tell it (.github/workflows/pages.yml), and a random wide land is often one of those (lands.ts).
+ * `trouble` is its name in tools/wilds/land-story.mjs, whose lands carry the marker `tale-<trouble>`; `kept` is a land in game/kept-lands that
+ * tells it, for when no dealt one can be had; `id` is its word in the address (#story.<id>), without a dash. why: design/2026-12-29-stories-are-easy-to-find
+ */
+export interface LandStory { readonly id: string; readonly trouble: string; readonly name: string; readonly blurb: string; readonly kept: string }
+export const LAND_STORIES: readonly LandStory[] = FINISHED;
+const STORY = 'story.';
+export const storyNamed = (id: string | null | undefined): LandStory | undefined => LAND_STORIES.find((s) => STORY + s.id === id);
 
 /** The scenarios the game offers, in menu order. */
 export const SCENARIOS: readonly Scenario[] = [
@@ -28,6 +41,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'land', name: 'A road nobody has walked', blurb: 'One road through a new land each time.', card: 'A new land each time. Nobody knows what is on the road.', room: 'land', kind: 'place' },
   { id: 'survive', name: 'Survive', blurb: 'Endless waves in an empty town split by a river. See how far you get.', room: 'crossing', kind: 'place' },
   { id: 'practice', name: 'The practice ground', blurb: 'Three dummies and every rune, to try things out.', card: 'Three dummies and every rune, to try things out.', room: 'practice', kind: 'place', key: '1' },
+  ...LAND_STORIES.map((s): Scenario => ({ id: STORY + s.id, name: s.name, blurb: s.blurb, room: 'land', kind: 'story' })),
   { id: 'challenge', name: 'Fights to rate', blurb: 'Guess how hard a fight is, win it, rate it, and see its builder\'s guess.', room: 'challenge', kind: 'test' },
   { id: 'foes', name: 'Enemies and packs', blurb: 'The cult, the dead, goblins with a job, and whole packs to fight.', room: 'foes', kind: 'test' },
   { id: 'barrow', name: 'A barrow, in plain blocks', blurb: 'Fighting indoors: close rooms, the dead in the walls, a hall that shuts.', room: 'barrow', kind: 'test' },
@@ -55,9 +69,9 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'district', name: 'The opening: the grey walk', blurb: 'The whole opening district as grey boxes, to walk the hour end to end: every stop at its place and height, joined by roads and flights.', room: 'district', kind: 'test', hidden: true },
 ];
 
-/** The scenarios that are a land nobody has walked, a road or a wide one (lands.ts rolls which), and the ids of the lands themselves: those of the wide ones begin with `landb1`, which the dealer gives no road. */
+/** The scenarios that are a land nobody has walked, a road, a wide one or one that tells a story (lands.ts rolls which), and the ids of the lands themselves: those of the wide ones begin with `landb1`, which the dealer gives no road. */
 export const ANY_LAND = 'land', ANY_WIDE = 'wide';
-export const rolls = (id: string | null | undefined): boolean => id === ANY_LAND || id === ANY_WIDE;
+export const rolls = (id: string | null | undefined): boolean => id === ANY_LAND || id === ANY_WIDE || !!storyNamed(id);
 export const isLand = (id: string | null | undefined): boolean => /^land[0-9a-f]{8}$/.test(id ?? '');
 export const isWide = (id: string | null | undefined): boolean => isLand(id) && id!.startsWith('landb1');
 /** The scenario with this id, or that plays in this room: one of the list, or a dealt land. */
@@ -91,7 +105,7 @@ export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; na
   ],
 };
 
-/** The list's groups, in order: the game itself first, then the rooms that try one thing. */
+/** The list's groups, in order: the game itself first, then its stories one by one, then the rooms that try one thing. */
 export const GROUPS: readonly { title: string; scenarios: readonly Scenario[] }[] = [
-  { title: 'The game', scenarios: OFFERED.filter((s) => s.kind !== 'test') }, { title: 'Tests', scenarios: OFFERED.filter((s) => s.kind === 'test') },
+  { title: 'The game', scenarios: OFFERED.filter((s) => s.kind === 'campaign' || s.kind === 'place') }, { title: 'Stories', scenarios: OFFERED.filter((s) => s.kind === 'story') }, { title: 'Tests', scenarios: OFFERED.filter((s) => s.kind === 'test') },
 ];

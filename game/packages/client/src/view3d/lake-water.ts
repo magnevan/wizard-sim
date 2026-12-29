@@ -11,6 +11,7 @@ import { LAKE, LANDLORD, N_DRY, airAt, dryNow, waveNow, type World } from '@wiza
 import { tag } from '../census';
 import { UNFILM_GLSL } from './storm-wave';
 import { filmIn, filmOut } from './storm-sea';
+import { FX_U } from './fx/stage';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 
@@ -41,7 +42,7 @@ function noise(): THREE.DataTexture {
 }
 
 /** u the walls lean out and in as they are held back; u of rounding at a lane's corners; u/s the water rushes up them; u its lip folds back over the lake. */
-const WOB = 0.45, ROUND = 1.6, RUSH = 9, FOLD = 4.6;
+const WOB = 0.45, ROUND = 1.6, RUSH = 6, FOLD = 4.6;
 const LIB = /* glsl */ `
 // lA: where it starts and the way it goes; lB: 1 a box, 2 a disc; half as wide as it is open; how long; u torn open so far
 // lC: s since it slammed shut (under 0: it hasn't); u/s its walls draw apart (under 0: together); rad/s it is swung round; free
@@ -61,32 +62,70 @@ float dryBut(int me, vec2 p) { float d = -1000.0; for (int k = 0; k < ${N_DRY}; 
 float air(vec2 p) { return dryBut(-1, p); }
 // how far the wall leans into the dry here
 float wob(vec2 p) { return ${WOB.toFixed(2)} * (texture2D(lNoise, p / 23.0 + lTime * vec2(0.031, 0.023)).r - 0.15) + 0.22 * (texture2D(lNoise, p / 9.0 - lTime * vec2(0.09, 0.06)).r - 0.5); }
-// u of water that the eye looks through from P (scene) along V (unit, downward) to the floor, and whether it ends on dry ground there
-vec2 through(vec3 P, vec3 V) {
-  float all = max(0.0, (P.y - lFloor) / max(0.15, -V.y)), wet = 0.0, st = all / 9.0;
-  for (int n = 0; n < 9; n++) { vec2 q = P.xz + V.xz * st * (float(n) + 0.5); wet += 1.0 - smoothstep(-0.1, 0.35, air(q)); }
-  return vec2(wet * st, smoothstep(0.0, 1.2, air(P.xz + V.xz * all)));
-}
 // foam as it is up close: torn patches full of holes
 float froth(vec2 q, float much) { float lump = nz(q * vec2(0.9, 0.55)).g * 0.6 + nz(q * 2.3 + 7.0).g * 0.4, holes = nz(q * 1.7 + 3.0).b; return smoothstep(1.0 - much, 1.18 - much, lump + 0.12 * holes); }
-const vec3 DEEP = vec3(0.012, 0.270, 0.165), MID = vec3(0.040, 0.430, 0.275), PALE = vec3(0.360, 0.770, 0.560), FOAM = vec3(0.930, 0.980, 0.955);
+const vec3 DEEP = vec3(0.010, 0.250, 0.205), MID = vec3(0.030, 0.425, 0.330), PALE = vec3(0.360, 0.770, 0.560), FOAM = vec3(0.930, 0.980, 0.955);
+`;
+/** Water that is looked through: what a pixel of it shows of the picture behind it (fx/stage.ts `through`). For fragment shaders, after LIB. */
+const SEES = /* glsl */ `
+// how much of each colour is left after a u of water, and the light that water throws back by itself, near and deep
+const vec3 DIMS = vec3(0.42, 0.062, 0.098);
+uniform sampler2D uScene, uDepth; uniform vec2 uRes; uniform mat4 lSee, lSeen;
+vec2 onPicture(vec3 p) { vec4 q = lSee * vec4(p, 1.0); return q.xy / q.w * 0.5 + 0.5; }
+vec3 stands(vec2 uv) { vec4 q = lSeen * vec4(vec3(uv, texture2D(uDepth, uv).r) * 2.0 - 1.0, 1.0); return q.xyz / q.w; }
+// the sun's light bent together on the ground under moving water: thin bright lines that wander
+float caustic(vec2 p) {
+  vec2 a = p * 0.55 + lTime * vec2(0.11, 0.07), b = p.yx * 0.47 + lTime * vec2(-0.08, 0.10) + 5.0; a += (nz(b * 0.7).rg - 0.5) * 1.6;
+  float x = nz(a).r - nz(b).r, y = nz(a * 1.7 + 3.0).r - nz(b * 1.6 + 9.0).r;
+  return 0.75 * pow(1.0 - min(1.0, abs(x) * 5.0), 3.0) + 0.45 * pow(1.0 - min(1.0, abs(y) * 5.0), 3.0);
+}
+// What the eye sees from P on the water (scene) along V, bent at a surface that looks along N: the ground and whoever stands on it, dimmer and
+// greener with each u of water that their light comes through, down to them and up to the eye. wet: u of it on the way to the eye; ends: whether it comes out over dry ground.
+vec3 looks(vec3 P, vec3 V, vec3 N, out float wet, out float ends) {
+  vec3 R = refract(V, N, 0.752); if (dot(R, R) < 0.1) R = V; R.y = min(R.y, -0.10); R = normalize(R);
+  float all = (P.y - lFloor) / -R.y, t = all; vec2 uv; vec3 S;
+  for (int n = 0; n < 3; n++) { uv = onPicture(P + R * t); S = stands(uv); t = clamp(dot(S - P, R), 0.05, all); }
+  uv = onPicture(P + R * t); S = stands(uv);
+  // (whoever stands before the water isn't seen through it)
+  if (dot(S - P, V) < 0.0) { uv = gl_FragCoord.xy / uRes; S = stands(uv); t = max(0.05, dot(S - P, V)); }
+  // (the drawn walls lean out over the dry: there the water goes on to them)
+  float lean = max(0.0, air(P.xz) + 0.35);
+  float st = t / 10.0, dry = 0.0, over = 0.0; wet = 0.0; ends = 0.0;
+  for (int n = 0; n < 10; n++) {
+    float d = st * (float(n) + 0.5), w = 1.0 - smoothstep(-0.25, 0.25, air(P.xz + R.xz * d) - lean * exp(-0.35 * d));
+    if (over < 0.5) { if (dry > 0.5 && w > 0.5) { over = 1.0; uv = onPicture(P + R * d); } else { wet += w * st; dry = max(dry, 1.0 - w); } }
+  }
+  ends = dry;
+  vec3 c = texture2D(uScene, clamp(uv, vec2(0.001), vec2(0.999))).rgb;
+  float under = (1.0 - smoothstep(-0.3, 0.1, air(S.xz) - lean * exp(-0.35 * t))) * (1.0 - over), down = max(0.0, lTop - S.y) * under;
+  c *= mix(vec3(1.0), (0.62 + 2.1 * caustic(S.xz + S.y * 0.5) * exp(-0.10 * down) * smoothstep(0.1, 1.0, down)) * exp(-DIMS * 0.85 * down), under);
+  return c * exp(-DIMS * wet);
+}
+// its own light: bright and green in the shallows, dark where it is deep
+vec3 glows(float wet, float broad, float ends) { return painted(mix(vec3(0.10, 0.60, 0.44), vec3(0.015, 0.300, 0.250), smoothstep(1.0, 8.0, wet + 3.0 * (broad - 0.5)))) * (1.0 - exp(-0.155 * wet)) * mix(1.0, 0.55, ends); }
+// the sky in it, and the sun's glints
+vec3 mirrors(vec3 V, vec3 N, float broad) {
+  float f = 0.02 + 0.98 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 5.0); vec3 M = reflect(V, N), sun = normalize(vec3(-0.55, 0.62, -0.56));
+  vec3 sky = painted(mix(vec3(0.98, 0.86, 0.66), vec3(0.45, 0.72, 0.86), smoothstep(0.05, 0.85, M.y + 0.35 * (broad - 0.5))));
+  return sky * f * 1.6 + painted(vec3(1.0, 0.93, 0.74)) * (1.1 * pow(max(0.0, dot(M, sun)), 900.0) + 0.05 * pow(max(0.0, dot(M, sun)), 40.0));
+}
 `;
 /** A shape's outline: aAt.x along one of its parts (0 to 1), aAt.y which part (0 and 1 its sides, 2 and 3 its ends, 4 to 7 its corners), into p, the way in n, and u along it s. */
 const EDGE = /* glsl */ `
 attribute vec3 aAt; uniform int lMe;
 float edge(vec4 a, vec4 b, vec4 c, float x, float part, out vec2 p, out vec2 n) {
   vec2 u = a.zw, v = vec2(-u.y, u.x);
-  if (b.x > 1.5) { float t = x * 6.2831853; n = -vec2(cos(t), sin(t)); p = a.xy - n * b.y; return t * max(b.y, 8.0); }
+  if (b.x > 1.5) { float t = x * 6.2831853 + 1.5707963; n = -vec2(cos(t), sin(t)); p = a.xy - n * b.y; return t * max(b.y, 8.0); }
   float L = min(b.z, b.w), h = max(b.y, c.x >= 0.0 ? 0.06 : 0.0), R = min(${ROUND.toFixed(1)}, min(h, L * 0.5)), far = 0.0, up = 0.0, s; vec2 m;
   if (part < 1.5) { s = part * 2.0 - 1.0; far = mix(R, L - R, x); up = s * h; m = vec2(0.0, -s); s = far + part * 37.0; }
   else if (part < 3.5) { float e = part - 2.0; far = L * e; up = (h - R) * (x * 2.0 - 1.0); m = vec2(1.0 - 2.0 * e, 0.0); s = up; }
-  else { float q = part - 4.0, e = q > 1.5 ? 1.0 : 0.0, w = mod(q, 2.0) * 2.0 - 1.0, t = x * 1.5707963; m = -vec2((e * 2.0 - 1.0) * cos(t), w * sin(t)); far = mix(R, L - R, e) - m.x * R; up = w * (h - R) - m.y * R; s = far + up; }
+  else { float q = part - 4.0, e = q > 1.5 ? 1.0 : 0.0, w = mod(q, 2.0) * 2.0 - 1.0, t = x * 1.5707963; m = -vec2((e * 2.0 - 1.0) * cos(t), w * sin(t)); far = mix(R, L - R, e) - m.x * R; up = w * (h - R) - m.y * R; s = far + up + t * 6.0; }
   up *= tipOf(b, far); p = a.xy + u * far + v * up; n = u * m.x + v * m.y; return s;
 }
 // how wild the water is at a point of the edge: where a lane is being torn open, where its walls fall in, where it is swung into the lake
 float wild(vec4 a, vec4 b, vec4 c, vec2 p, vec2 n) {
   float along = dot(p - a.xy, a.zw), k = b.w < b.z + 12.0 && b.x < 1.5 ? exp(-max(0.0, b.w - along) / 7.0) : 0.0;
-  k += clamp(abs(c.y) * 0.05, 0.0, 0.9);
+  k += clamp(abs(c.y) * 0.09, 0.0, 0.9);
   k += clamp(-dot(vec2(-(p - a.xy).y, (p - a.xy).x) * c.z, n) * 0.12, 0.0, 0.8);
   return k;
 }
@@ -95,66 +134,67 @@ const FACE_VERT = /* glsl */ `
 varying vec3 vP; void main() { vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`;
 const FACE_FRAG = /* glsl */ `
 varying vec3 vP;
-${LIB}${UNFILM_GLSL}
+${UNFILM_GLSL}${LIB}${SEES}
 void main() {
   vec2 p = vP.xz; float a = air(p) - wob(p);
   if (a > 0.0) discard;
   vec3 V = normalize(vP - cameraPosition);
-  vec2 th = through(vP, V); float thick = 1.0 - exp(-0.75 * th.x);
-  vec3 n1 = nz(p * 0.62 + lTime * vec2(0.20, 0.13)), n2 = nz(p.yx * 0.50 + lTime * vec2(-0.17, 0.21) + 3.1), n3 = nz(p * 0.21 + lTime * 0.06);
-  // the net of light, where two of them meet; and long soft patches of darker water
-  float net = min(n1.b, n2.b) * 1.7 + 0.25 * n1.b * n2.b;
-  vec3 col = mix(DEEP, MID, smoothstep(0.30, 0.68, n3.r));
-  col = mix(col, PALE, clamp(net * (0.14 + 0.36 * n3.g), 0.0, 0.6));
+  // small waves over long ones; they tilt what is mirrored in it and bend what lies under it
+  vec2 e = vec2(0.22, 0.0), q1 = p * 0.42 + lTime * vec2(0.17, 0.11), q2 = p.yx * 0.95 + lTime * vec2(-0.21, 0.16) + 3.1; float broad = nz(p * 0.21 + lTime * 0.06).r;
+  vec2 tilt = vec2(nz(q1 - e.xy).r - nz(q1 + e.xy).r, nz(q1 - e.yx).r - nz(q1 + e.yx).r) * 0.55 + vec2(nz(q2 - e.yx).g - nz(q2 + e.yx).g, nz(q2 - e.xy).g - nz(q2 + e.xy).g) * 0.20;
+  vec3 N = normalize(vec3(tilt.x, 1.0, tilt.y)); float wet, ends;
+  vec3 col = looks(vP, V, N, wet, ends);
+  col += glows(wet, broad, ends) + mirrors(V, N, broad);
   // what the edges throw back drifts away from them as torn foam
-  float back = (1.0 - smoothstep(1.0, 8.5, -a)), lace = froth(p * 0.8 + lTime * vec2(0.1, -0.07), 0.62 * back * back);
-  float h = onHigh(p) + 1.4, lump = nz(p * 1.5 + lTime * vec2(0.10, -0.07)).g, ashore = (1.0 - smoothstep(0.05, 0.35 + 0.4 * lump, -h)) * step(-1.6, h);
+  float back = (1.0 - smoothstep(1.0, 8.5, -a)), lace = froth(p * 0.8 + lTime * vec2(0.1, -0.07), 0.52 * back * back);
+  float h = onHigh(p) + 1.0, lump = nz(p * 1.5 + lTime * vec2(0.10, -0.07)).g, ashore = (1.0 - smoothstep(0.1, 0.7 + 0.9 * lump, -h)) * froth(p * 0.9 + lTime * 0.05, 0.44);
   float foam = clamp(max(lace * 0.75 * back, ashore * 0.55), 0.0, 1.0);
-  float alpha = max(mix(0.25, 0.975, thick), net * 0.35);
-  // in front of a dry lane it is clear enough to see who stands there
-  alpha *= mix(1.0, 0.50, th.y); foam *= mix(1.0, 0.6, th.y);
-  col = mix(col, FOAM, foam); alpha = max(alpha, foam * 0.92);
-  gl_FragColor = vec4(painted(col), alpha);
+  // in front of a dry lane there is less of it, to see who stands there
+  foam *= mix(1.0, 0.6, ends);
+  gl_FragColor = vec4(mix(col, painted(FOAM), foam * 0.92), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
 /** The wall (aAt.z 0 to 1, floor to brim) and its lip (1 to 2: up over the brim, back, and down on the lake). */
 const WALL_VERT = /* glsl */ `
-varying vec3 vP; varying vec2 vN; varying float vS, vH, vQ, vWild;
+varying vec3 vP; varying vec2 vN; varying float vS, vH, vQ, vWild, vIn;
 ${LIB}${EDGE}
 void main() {
   vec4 a = lA[lMe], b = lB[lMe], c = lC[lMe]; vec2 p, n; float s = edge(a, b, c, aAt.x, aAt.y, p, n), h = aAt.z, deep = lTop - lFloor;
-  float w = wild(a, b, c, p, n), jet = c.x >= 0.0 && b.y < 0.05 ? smoothstep(0.0, 0.14, c.x) * (1.0 - smoothstep(0.2, 1.05, c.x)) : 0.0;
+  float w = wild(a, b, c, p, n), jet = c.x >= 0.0 && b.y < 0.05 ? smoothstep(0.0, 0.22, c.x) * (1.0 - smoothstep(0.35, 1.5, c.x)) : 0.0;
   vec2 P0 = p; float y;
   p += n * wob(p);
   // surges run along it and up it, one behind the other
-  float surge = texture2D(lNoise, vec2(s / 26.0 + lTime * 0.05, lTime * 0.23)).r, burst = smoothstep(0.50, 0.85, texture2D(lNoise, vec2(s / 11.0 - lTime * 0.09, lTime * 0.41)).g);
-  float crest = 0.5 + 1.3 * surge * surge + 0.9 * burst + 2.6 * w + 4.6 * jet * (0.5 + surge);
+  float surge = texture2D(lNoise, vec2(s / 26.0 + lTime * 0.03, lTime * 0.14)).r, burst = smoothstep(0.50, 0.85, texture2D(lNoise, vec2(s / 11.0 - lTime * 0.05, lTime * 0.24)).g);
+  // (a disc's strip begins and ends at its south, where its two ends must be alike)
+  float seam = b.x > 1.5 ? smoothstep(0.0, 0.02, min(aAt.x, 1.0 - aAt.x)) : 1.0; surge = mix(0.45, surge, seam); burst *= seam;
+  float crest = 0.5 + 1.3 * surge * surge + 0.9 * burst + 2.1 * w + 4.6 * jet * (0.5 + surge);
   if (h <= 1.0) {
     y = lFloor + deep * h;
     // it leans in below and bellies as it climbs; as the walls fall together their brims come first
-    p += n * (0.5 * (1.0 - h) * (1.0 - h) + 0.30 * sin(h * 7.0 - lTime * 7.0 + s * 0.35) * h * (1.0 - h) * 2.0 + clamp(-c.y, 0.0, 14.0) * 0.12 * h * h);
+    p += n * (0.5 * (1.0 - h) * (1.0 - h) + 0.30 * seam * sin(h * 7.0 - lTime * 4.5 + s * 0.35) * h * (1.0 - h) * 2.0 + clamp(-c.y, 0.0, 8.0) * 0.20 * h * h);
     vQ = deep * h;
   } else {
     float k = h - 1.0, fold = ${FOLD.toFixed(1)} * (0.55 + 0.35 * crest / 2.0);
-    p += n * (clamp(-c.y, 0.0, 14.0) * 0.12 + 0.35 * sin(k * 3.14159) * step(k, 0.35)) - n * fold * pow(k, 1.35);
-    y = lTop + 0.03 + crest * 6.75 * k * (1.0 - k) * (1.0 - k);
+    p += n * (clamp(-c.y, 0.0, 8.0) * 0.20 + 0.35 * sin(k * 3.14159) * step(k, 0.35)) - n * fold * pow(k, 1.35);
+    y = lTop + 0.03 * min(1.0, k * 12.0) + crest * 6.75 * k * (1.0 - k) * (1.0 - k);
     vQ = deep + k * (fold + crest);
   }
-  vS = s; vH = h; vN = n; vWild = w + jet * 1.5; vP = vec3(p.x, y, p.y);
+  vIn = max(0.0, dot(p - P0, n)); vS = s; vH = h; vN = n; vWild = w + jet * 1.5; vP = vec3(p.x, y, p.y);
   // (one that isn't there, and the wall of one that has just slammed shut)
   bool gone = (b.y < 0.05 && jet <= 0.0) || (b.x > 1.5 && aAt.y > 0.5);
   gl_Position = gone ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vP, 1.0);
 }`;
 const WALL_FRAG = /* glsl */ `
-uniform int lMe; varying vec3 vP; varying vec2 vN; varying float vS, vH, vQ, vWild;
-${LIB}${UNFILM_GLSL}
+uniform int lMe; varying vec3 vP; varying vec2 vN; varying float vS, vH, vQ, vWild, vIn;
+${UNFILM_GLSL}${LIB}${SEES}
 void main() {
   vec3 V = normalize(vP - cameraPosition); bool lip = vH > 1.0; float shut = lB[lMe].y < 0.05 ? 1.0 : 0.0;
-  if (!lip && (dot(vN, V.xz) > 0.0 || shut > 0.5)) discard;                       // (from behind, it is the face that is seen)
+  if (!lip && (dot(vN, V.xz) > 0.22 || shut > 0.5)) discard;                       // (from behind, it is the face that is seen)
   vec2 back = vP.xz - vN * 0.45;
-  if (dryBut(lMe, lip ? vP.xz : back) > (lip ? 0.25 : 0.40) || onHigh(back) > -0.9) discard;
+  // (where two shapes meet, each wall goes on until the other's, which leans in as far as this one does)
+  if (dryBut(lMe, vP.xz) > vIn + (lip ? 0.25 : 0.12) || onHigh(back) > -0.9) discard;
   float deep = lTop - lFloor, k = max(0.0, vH - 1.0), t = lTime * ${RUSH.toFixed(1)};
   // everything on it runs the way the water goes: up the wall, over the brim and back over the lake
   vec2 q = vec2(vS, vQ - t), q2 = vec2(vS * 1.0 + 4.0, vQ - t * 1.45);
@@ -167,28 +207,38 @@ void main() {
   // white water: threads that are torn upward, thicker the higher they are, a solid brim, and lace where it falls back
   float much = lip ? mix(0.44, 0.34, k) + 0.34 * exp(-pow((k - 0.30) / 0.13, 2.0)) : 0.10 + 0.40 * up * up * up;
   much += 0.22 * clamp(vWild, 0.0, 1.0);
-  float threads = smoothstep(1.02 - much, 1.20 - much, s1 * 0.62 + s2 * 0.50), lump = froth(vec2(q.x * 1.2, q.y * 0.6), much) * (0.45 + 0.75 * nz(vec2(q.x * 4.0, q.y * 1.5)).g);
+  float fine = nz(vec2(q2.x * 6.5, q2.y * 0.75) + 9.0).g, grain = nz(vec2(q.x * 5.0, q.y * 2.4)).g, bub = nz(vec2(q.x * 2.8, q.y * 1.6) + 2.0).b;
+  float threads = smoothstep(1.02 - much, 1.16 - much, s1 * 0.50 + s2 * 0.36 + fine * 0.26) * (1.0 - 0.55 * bub * smoothstep(0.75, 0.35, much)), lump = froth(vec2(q.x * 1.2, q.y * 0.6), much) * (0.45 + 0.75 * nz(vec2(q.x * 4.0, q.y * 1.5)).g);
   float foam = clamp(max(threads, lump * (lip ? 1.0 : 0.65)), 0.0, 1.0);
   foam = max(foam, (1.0 - smoothstep(0.0, 0.55 + 0.6 * s2, vQ)) * 0.75);          // (where it leaves the floor)
-  vec2 th = lip ? vec2(0.0) : through(vP - vec3(vN.x, 0.0, vN.y) * 0.2, V);
-  // thin water with the sun behind it is bright green where it folds
-  if (lip) col = mix(mix(MID, PALE, 0.55 * (1.0 - k)) * (0.85 + 0.5 * s1), DEEP, 0.35 * k) * (1.0 + clamp(lit, -0.4, 0.5));
-  float alpha = lip ? max(foam, (1.0 - k) * 0.86) * (1.0 - smoothstep(0.50, 1.0, k + 0.45 * (s1 - 0.5))) : max(mix(0.84, 0.985, 1.0 - exp(-0.8 * th.x)), foam);
-  col = mix(col, FOAM * (0.90 + 0.35 * lit), foam);
-  if (alpha < 0.02) discard;
-  gl_FragColor = vec4(painted(col), alpha);
+  // (its own grain, and the green of the water in its hollows)
+  float body = clamp(0.62 + 0.75 * (grain - 0.35) + 0.45 * (fine - 0.45) + 0.18 * lit, 0.0, 1.0);
+  vec3 white = painted(mix(mix(PALE, FOAM, 0.35), FOAM, body));
+  if (lip) {
+    // thin water with the sun behind it is bright green where it folds
+    col = mix(mix(MID, PALE, 0.55 * (1.0 - k)) * (0.85 + 0.5 * s1), DEEP, 0.35 * k) * (1.0 + clamp(lit, -0.4, 0.5));
+    float alpha = max(foam, (1.0 - k) * 0.86) * (1.0 - smoothstep(0.50, 1.0, k + 0.45 * (s1 - 0.5)));
+    if (alpha < 0.02) discard;
+    gl_FragColor = vec4(mix(painted(col), white, foam), alpha);
+  } else {
+    // the wall is a window into the lake: what stands in there is bent by every rope of water that runs up it
+    vec3 N = normalize(vec3(vN.x, 0.12, vN.y) + vec3(-vN.y, 0.0, vN.x) * clamp(lit, -0.6, 0.6) * 0.7); float wet, ends;
+    vec3 inside = looks(vP - vec3(vN.x, 0.0, vN.y) * 0.05, V, N, wet, ends) + glows(wet, broad, ends) * (0.45 + 1.0 * up) + mirrors(V, N, broad) * 0.12;
+    float ropes = clamp(smoothstep(0.50, 0.80, s1) * (0.18 + 0.45 * up) + smoothstep(0.55, 0.85, s2) * 0.30 * up, 0.0, 0.85);
+    gl_FragColor = vec4(mix(mix(inside, painted(col), 0.22 + 0.55 * ropes), white, foam), 1.0);
+  }
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
 /** Drops thrown off the brim, back over the lake: how many for each shape. aAt: which part of the outline, and two dice. */
-const DROPS = 420;
+const DROPS = 1400;
 const DROP_VERT = /* glsl */ `
 uniform float lPx; varying float vSee;
 ${LIB}${EDGE}
 float dice(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
-  vec4 a = lA[lMe], b = lB[lMe], c = lC[lMe]; float id = aAt.z * 977.0, life = 0.75 + 0.55 * aAt.x, turn = lTime / life + aAt.z * 7.0, age = fract(turn) * life, go = floor(turn), d1 = dice(vec2(id, go)), d2 = dice(vec2(go, id + 3.0)), d3 = dice(vec2(id + 9.0, go + 5.0));
+  vec4 a = lA[lMe], b = lB[lMe], c = lC[lMe]; float id = aAt.z * 977.0, life = 1.0 + 0.7 * aAt.x, turn = lTime / life + aAt.z * 7.0, age = fract(turn) * life, go = floor(turn), d1 = dice(vec2(id, go)), d2 = dice(vec2(go, id + 3.0)), d3 = dice(vec2(id + 9.0, go + 5.0));
   vec2 p, n; float x = d1, part = b.x > 1.5 ? 0.0 : d2 > 0.5 ? 1.0 : 0.0;
   bool shut = b.y < 0.05;
   // while a lane is torn open most of them fly where the tear is
@@ -196,12 +246,12 @@ void main() {
   edge(a, b, c, x, part, p, n);
   float w = wild(a, b, c, p, n) + (shut ? 1.6 : 0.0), vy = (3.0 + 4.5 * d3) * (1.0 + 0.9 * w), out2 = (1.2 + 3.6 * d2) * (1.0 + 0.6 * w);
   p += -n * out2 * age + vec2(-n.y, n.x) * (d1 - 0.5) * 3.0 * age;
-  float y = lTop + 0.4 + vy * age - 11.0 * age * age;
-  bool gone = (shut && (c.x < 0.0 || c.x > 0.7 || age > c.x + 0.05)) || y < lTop - 0.1 || dryBut(lMe, p) > -0.3 || onHigh(p) > -0.8 || (w < 0.3 && d3 > 0.6);
+  float y = lTop + 0.4 + vy * age - 6.5 * age * age;
+  bool gone = (shut && (c.x < 0.0 || c.x > 1.2 || age > c.x + 0.05)) || y < lTop - 0.1 || dryBut(lMe, p) > -0.3 || onHigh(p) > -0.8 || (w < 0.3 && d3 > 0.6);
   vSee = 1.0 - smoothstep(life * 0.7, life, age);
   vec4 at = viewMatrix * vec4(p.x, y, p.y, 1.0);
   gl_Position = gone ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * at;
-  gl_PointSize = (0.10 + 0.20 * d2 * d2 + 0.12 * w * d1) * lPx * projectionMatrix[1][1] / max(1.0, -at.z);
+  gl_PointSize = (0.035 + 0.085 * d2 * d2 + 0.07 * w * d1 * d1) * lPx * projectionMatrix[1][1] / max(1.0, -at.z);
 }`;
 const DROP_FRAG = /* glsl */ `
 varying float vSee; ${UNFILM_GLSL}
@@ -212,39 +262,44 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** The wave, across (0 to 1) and round its section (0 behind it on the ground, up its back, over the lip and down to its foot). */
-const WAVE_HIGH = 3.1;
+/** The wave, across (0 to 1) and along its section (0 the thin water far behind it, CREST its brim, 1 its foot in front): a long back, a brim thrown forward, a hollow face. */
+const WAVE_HIGH = 4.6, CREST = 0.5;
 const WAVE_VERT = /* glsl */ `
-attribute vec3 aAt; uniform vec4 lWave; uniform vec3 lGo; uniform float lParts[${LANDLORD.wave.parts}]; varying vec3 vP; varying vec3 vW;   // lWave: where it starts and the way it goes; lGo: u it has come, how far it has piled up, half as wide
+attribute vec3 aAt; uniform vec4 lWave; uniform vec3 lGo; uniform float lParts[${LANDLORD.wave.parts}]; varying vec3 vP, vW; varying float vQ;   // lWave: where it starts and the way it goes; lGo: u it has come, how far it has piled up, half as wide
 ${LIB}
 void main() {
-  float x = aAt.x, v = aAt.y, off = (x * 2.0 - 1.0) * lGo.z, part = x * ${LANDLORD.wave.parts.toFixed(1)} - 0.5;
-  float stands = mix(lParts[int(clamp(floor(part), 0.0, ${(LANDLORD.wave.parts - 1).toFixed(1)}))], lParts[int(clamp(floor(part) + 1.0, 0.0, ${(LANDLORD.wave.parts - 1).toFixed(1)}))], smoothstep(0.3, 0.7, fract(part)));
-  float side = 1.0 - pow(abs(x * 2.0 - 1.0), 3.0), l = texture2D(lNoise, vec2(x * 0.5, lTime * 0.25)).r, high = ${WAVE_HIGH.toFixed(1)} * lGo.y * stands * (0.35 + 0.65 * side) * (0.85 + 0.35 * l);
-  // the section: a long back, the crest thrown forward, a hollow face
-  float back = smoothstep(0.0, 0.6, v), face = smoothstep(0.6, 1.0, v);
-  float f = mix(-3.4, 0.75, back) - face * 0.55 - sin(face * 3.14159) * 0.85 + face * 0.35, y = v < 0.6 ? pow(back, 1.6) : 1.0 - pow(face, 1.3);
-  y += 0.10 * sin(back * 3.14159);
-  float lag = (1.0 - side) * 1.6;
-  vec2 u = lWave.zw, n = vec2(-u.y, u.x), p = lWave.xy + u * (lGo.x + f * (0.5 + 0.5 * high / ${WAVE_HIGH.toFixed(1)}) - lag) + n * off;
+  float x = aAt.x, v = aAt.y, off = (x * 2.0 - 1.0) * lGo.z, part = x * ${LANDLORD.wave.parts.toFixed(1)} - 0.5, last = ${(LANDLORD.wave.parts - 1).toFixed(1)};
+  float stands = mix(lParts[int(clamp(floor(part), 0.0, last))], lParts[int(clamp(floor(part) + 1.0, 0.0, last))], smoothstep(0.3, 0.7, fract(part)));
+  float side = 1.0 - pow(abs(x * 2.0 - 1.0), 2.6), l = texture2D(lNoise, vec2(x * 0.8, lTime * 0.35)).r, spikes = smoothstep(0.45, 0.8, texture2D(lNoise, vec2(x * 2.3 + 0.3, lTime * 0.8)).g);
+  float high = ${WAVE_HIGH.toFixed(1)} * lGo.y * stands * (0.30 + 0.70 * side) * (0.80 + 0.40 * l), f, y;
+  if (v < ${CREST.toFixed(2)}) { float k = v / ${CREST.toFixed(2)}; f = -8.5 * (1.0 - k) * (0.35 + 0.65 * lGo.y); y = pow(k, 3.2); vQ = (k - 1.0) * 8.0 + 4.0; }
+  else { float k = (v - ${CREST.toFixed(2)}) / ${(1 - CREST).toFixed(2)}, a = (k - 0.18) / 0.15, b = (k - 0.66) / 0.22; f = (1.35 * exp(-a * a) - 0.75 * exp(-b * b) + 0.8 * k * k * k * k) * (0.3 + 0.7 * lGo.y); y = 1.0 - pow(k, 1.4) + 0.22 * spikes * exp(-k * k * 60.0); vQ = 4.0 + k * 5.0; }
+  float lag = (1.0 - side) * 2.2;
+  vec2 u = lWave.zw, n = vec2(-u.y, u.x), p = lWave.xy + u * (lGo.x + f - lag) + n * off * (1.0 + 0.08 * (1.0 - y));
   vP = vec3(p.x, lFloor + 0.05 + y * high, p.y); vW = vec3(off, v, high);
   gl_Position = lGo.y < 0.01 ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vP, 1.0);
 }`;
 const WAVE_FRAG = /* glsl */ `
-varying vec3 vP; varying vec3 vW; uniform vec3 lGo;
-${LIB}${UNFILM_GLSL}
+varying vec3 vP, vW; varying float vQ; uniform vec3 lGo;
+${UNFILM_GLSL}${LIB}${SEES}
 void main() {
-  float v = vW.y, tall = smoothstep(0.1, 1.2, vW.z), s = v < 0.6 ? v / 0.6 : 1.0 - (v - 0.6) / 0.4;
-  vec2 q = vec2(vW.x, v * 6.0 - lTime * 2.6);
-  float streak = nz(vec2(q.x * 1.6, q.y * 0.35)).g, lump = nz(q * vec2(1.4, 0.6)).g, net = nz(q * vec2(0.8, 0.45)).b;
-  vec3 col = mix(DEEP * 1.1, mix(MID, PALE, 0.35), s * 0.8 + 0.3 * (streak - 0.5));
-  col = mix(col, PALE, smoothstep(0.50, 0.75, streak) * 0.5);
-  float crest = smoothstep(0.26 + 0.25 * lump, 0.04, abs(v - 0.62)), foot = smoothstep(0.80 + 0.12 * lump, 0.99, v), trail = (1.0 - smoothstep(0.05, 0.42, v)) * smoothstep(0.35, 0.62, lump);
-  float foam = clamp(max(max(crest, foot), max(trail * 0.9, net * 0.35)), 0.0, 1.0);
-  float ends = 1.0 - smoothstep(0.80, 1.0, abs(vW.x) / lGo.z + 0.12 * (lump - 0.5));
-  float alpha = mix(0.35, 0.96, max(foam, s * tall)) * smoothstep(0.0, 0.10, v) * tall * ends;
+  float v = vW.y, tall = smoothstep(0.1, 1.2, vW.z), k = (v - ${CREST.toFixed(2)}) / ${(1 - CREST).toFixed(2)}, front = step(0.0, k), b = clamp(v / ${CREST.toFixed(2)}, 0.0, 1.0);
+  // in front the water is drawn up the face to the brim; behind it runs after
+  vec2 q = vec2(vW.x + 20.0, (front > 0.5 ? 9.0 - vQ : vQ) - lTime * 6.0);
+  float s1 = nz(vec2(q.x * 1.7, q.y * 0.22)).g, s2 = nz(vec2(q.x * 3.1 + 4.0, q.y * 0.34)).g, fine = nz(vec2(q.x * 6.5, q.y * 0.8) + 9.0).g, grain = nz(vec2(q.x * 5.0, q.y * 2.4)).g;
+  float up = front > 0.5 ? 1.0 - k : b;
+  vec3 V = normalize(vP - cameraPosition), col = mix(DEEP * 0.9, MID * 1.25, clamp(up * 0.9 + (s1 - 0.5) * 0.8, 0.0, 1.0));
+  col = mix(col, PALE, clamp(smoothstep(0.5, 0.8, s1) * (0.2 + 0.5 * up) + 0.35 * smoothstep(0.55, 0.95, up), 0.0, 0.9));
+  float brim = exp(-pow((k - 0.10) / 0.16, 2.0)), foot = smoothstep(0.80, 0.97, k), much = 0.22 + 0.62 * brim + 0.70 * foot + (front < 0.5 ? 0.16 * b + 0.10 : 0.0);
+  float foam = clamp(max(smoothstep(1.02 - much, 1.18 - much, s1 * 0.50 + s2 * 0.36 + fine * 0.26), froth(vec2(q.x, q.y * 0.6), much * 0.9)), 0.0, 1.0);
+  float ends = 1.0 - smoothstep(0.78, 1.0, abs(vW.x) / lGo.z + 0.25 * (s1 - 0.5));
+  float alpha = max(foam * 0.96, front > 0.5 ? 0.90 : mix(0.0, 0.88, smoothstep(0.25, 0.85, b))) * smoothstep(0.0, 0.25, b + 0.3 * (s1 - 0.5)) * tall * ends;
   if (alpha < 0.02) discard;
-  gl_FragColor = vec4(painted(mix(col, FOAM, foam)), alpha);
+  float body = clamp(0.62 + 0.75 * (grain - 0.35) + 0.45 * (fine - 0.45), 0.0, 1.0);
+  // (it stands on dry ground: what is behind it is seen through a u or two of it, bent by its ropes)
+  vec2 bent = clamp(gl_FragCoord.xy / uRes + vec2(s1 - 0.5, s2 - 0.5) * 0.05, vec2(0.001), vec2(0.999));
+  vec3 inside = texture2D(uScene, bent).rgb * exp(-DIMS * (1.0 + 2.5 * (1.0 - up))) + glows(3.0, s1, 0.0);
+  gl_FragColor = vec4(mix(mix(inside, painted(col), 0.62), painted(mix(mix(PALE, FOAM, 0.35), FOAM, body)), foam), alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
@@ -269,16 +324,19 @@ function bare(at: number[], ix?: number[]): THREE.BufferGeometry {
 }
 
 /** u/s that a square's edge goes at the most. */
-const FILLS = 30;
+const FILLS = 14;
 
-/** Fish: how many, u long, u under the face, u/s, and u of water they want round them. */
-const FISH = { n: 46, long: 0.95, deep: 0.35, speed: 0.9, room: 1.1 };
+/** Fish: how many, u long, the least and the most u under the face, u/s, and u of water they want round them. */
+const FISH = { n: 46, long: 0.95, deep: [0.6, 2.6], speed: 0.9, room: 1.1 };
 
 export class LakeWater {
+  /** What swims in it, drawn with the world; and the water, in two scenes that go on it one after the other (fx/stage.ts `through`): the walls, then what is before them. */
   readonly group = tag(new THREE.Group(), 'ground');
+  readonly through = [0, 1].map(() => { const s = new THREE.Scene(); s.name = 'lake-water'; return s; });
   private readonly u = {
     lA: { value: Array.from({ length: N_DRY }, () => new THREE.Vector4()) }, lB: { value: Array.from({ length: N_DRY }, () => new THREE.Vector4()) }, lC: { value: Array.from({ length: N_DRY }, () => new THREE.Vector4(-1, 0, 0, 0)) }, lPx: { value: 720 }, lHigh: { value: LAKE.high.map(() => new THREE.Vector4()) },
     lMid: { value: new THREE.Vector2() }, lTop: { value: 0 }, lFloor: { value: 0 }, lTime: { value: 0 }, lNoise: { value: noise() }, wExposure: { value: 1 }, wUnfilmA: { value: filmOut }, wUnfilmB: { value: filmIn },
+    uScene: FX_U.uScene, uDepth: FX_U.uDepth, uRes: FX_U.uRes, lSee: { value: new THREE.Matrix4() }, lSeen: { value: new THREE.Matrix4() },
     lWave: { value: new THREE.Vector4() }, lGo: { value: new THREE.Vector3() }, lParts: { value: Array.from({ length: LANDLORD.wave.parts }, () => 0) },
   };
   private readonly face: THREE.Mesh;
@@ -302,18 +360,23 @@ export class LakeWater {
     const [walls, lips] = [0, 1].map((n) => per((k) => { const o = new THREE.Mesh(box[n], wall[k]); o.userData = { box: box[n], disc: ring[n] }; return o; }));
     this.walls = walls; this.lips = lips;
     this.drops = per((k) => new THREE.Points(dice, mat(DROP_VERT, DROP_FRAG, { lMe: { value: k } })));
-    const at: number[] = [], ix: number[] = [], A = 40, R = 26;
+    const at: number[] = [], ix: number[] = [], A = 56, R = 36;
     for (let i = 0; i <= A; i++) for (let r = 0; r <= R; r++) at.push(i / A, r / R, 0);
     for (let i = 0; i < A; i++) for (let r = 0; r < R; r++) { const a = i * (R + 1) + r, b = a + R + 1; ix.push(a, b, a + 1, b, b + 1, a + 1); }
     this.wave = new THREE.Mesh(bare(at, ix), mat(WAVE_VERT, WAVE_FRAG));
     // a small fish seen from above and aside: a slim leaf with a tail
     const leaf = new THREE.Shape(); leaf.moveTo(0.5, 0); leaf.quadraticCurveTo(0.12, 0.17, -0.3, 0.02); leaf.lineTo(-0.5, 0.14); leaf.lineTo(-0.44, 0); leaf.lineTo(-0.5, -0.14); leaf.lineTo(-0.3, -0.02); leaf.quadraticCurveTo(0.12, -0.17, 0.5, 0);
-    this.fish = new THREE.InstancedMesh(new THREE.ShapeGeometry(leaf, 5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xa9d9b8, transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide }), FISH.n);
-    this.face.renderOrder = 2; this.fish.renderOrder = 3; this.wave.renderOrder = 5;
+    this.fish = new THREE.InstancedMesh(new THREE.ShapeGeometry(leaf, 5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xc9d3c0, side: THREE.DoubleSide }), FISH.n);
+    this.face.renderOrder = 2; this.wave.renderOrder = 5;
     for (const o of this.walls) o.renderOrder = 1;
     for (const o of this.lips) o.renderOrder = 4;
     for (const o of this.drops) o.renderOrder = 6;
-    for (const o of [this.face, ...this.walls, ...this.lips, ...this.drops, this.wave, this.fish]) { o.frustumCulled = o === this.face; o.raycast = () => {}; this.group.add(o); }
+    for (const o of [this.face, ...this.walls, ...this.lips, ...this.drops, this.wave, this.fish]) {
+      o.frustumCulled = o === this.face; o.raycast = () => {};
+      if (o === this.fish) { this.group.add(o); continue; }
+      o.onBeforeRender = (_r, _s, eye) => { this.u.lSee.value.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse); this.u.lSeen.value.copy(this.u.lSee.value).invert(); };
+      this.through[this.walls.includes(o as THREE.Mesh) ? 0 : 1].add(o);
+    }
   }
 
   /** Shape k's edge as it is to be drawn: how wide, how fast its walls go, how fast it is swung, and the slap when a lane has shut. */
@@ -328,7 +391,7 @@ export class LakeWater {
       was.rate += ((jumps ? 0 : (half - was.half) / dt) - was.rate) * e; was.spin += ((jumps || was.half < 0.05 ? 0 : turn / dt) - was.spin) * e;
     }
     if (!jumps && was.half >= 0.05 && half < 0.05) was.shut = t; else if (half >= 0.05 || t < was.shut) was.shut = -9;
-    const shut = t - was.shut < 1.1 ? t - was.shut : -1;
+    const shut = t - was.shut < 1.6 ? t - was.shut : -1;
     // (what has slammed shut stays where it was until its spray has fallen)
     if (half >= 0.05 || shut < 0) { A.set(d.x + ox, d.y + oz, d.ux, d.uy); B.set(d.kind, half, d.long, d.run); } else B.y = half;
     C.set(shut, was.rate, was.spin, 0);
@@ -353,7 +416,7 @@ export class LakeWater {
       // each goes round a slow loop of its own, and isn't seen where there is no water
       const a = n * 2.399, r = 0.2 + 0.75 * Math.sqrt((n + 0.5) / FISH.n), way = n % 2 ? 1 : -1, c = t * FISH.speed * (0.7 + 0.5 * ((n * 0.37) % 1)) * way, L = 2 + (n % 5), cx = Math.cos(a) * LAKE.a * r * 0.92, cy = Math.sin(a) * LAKE.b * r * 0.92;
       const x = cx + Math.cos(c / L + a) * L * 1.7, y = cy + Math.sin(c / L + a) * L, dx = -Math.sin(c / L + a) * 1.7 * way, dy = Math.cos(c / L + a) * way, room = -airAt(w, x, y), k = Math.max(0, Math.min(1, (room - 0.3) / FISH.room));
-      this.p.set(x + ox, floor + LAKE.deep - FISH.deep, y + oz); this.q.setFromAxisAngle(this.up, -Math.atan2(dy, dx) + 0.22 * Math.sin(t * 9 + n)); this.s.setScalar(FISH.long * k * (0.75 + 0.5 * ((n * 0.61) % 1)));
+      this.p.set(x + ox, floor + LAKE.deep - FISH.deep[0] - (FISH.deep[1] - FISH.deep[0]) * ((n * 0.71) % 1), y + oz); this.q.setFromAxisAngle(this.up, -Math.atan2(dy, dx) + 0.22 * Math.sin(t * 9 + n)); this.s.setScalar(FISH.long * k * (0.75 + 0.5 * ((n * 0.61) % 1)));
       this.fish.setMatrixAt(n, this.m.compose(this.p, this.q, this.s));
     }
     this.fish.instanceMatrix.needsUpdate = true;

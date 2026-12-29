@@ -35,7 +35,7 @@ export const LAKE = {
   /** The well's arm, tilted: half as wide as its lane, and the share of the square that stays dry meanwhile. */
   well: { half: 3.8, keeps: 0.55 },
   /** s that a shape takes to open and to close. A lane is torn open from its arm outward: s to its full width, u/s that the tear runs, and u behind its tip until it is that wide. */
-  opens: 0.6, closes: 0.8, tears: { wide: 0.2, runs: 48, tip: 9 },
+  opens: 0.6, closes: 1.5, tears: { wide: 0.6, runs: 19, tip: 12 },
   /** u from an arm that whoever turns it stands, and turns a second: the arm on the shore, and the one in the square. */
   at: 1.9, turns: { shore: 0.05, well: 0.022 },
   /** s that somebody must stand at an arm before it moves (so nobody turns it by running past), and s after they leave until it goes home. */

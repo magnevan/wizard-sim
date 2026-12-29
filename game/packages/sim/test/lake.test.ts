@@ -55,7 +55,7 @@ describe('the lake', () => {
   it('opens a lane where somebody points the arm in the square, and closes it when they leave', () => {
     const w = world(1, 'calm');
     put(w, 0, 14, 7.5);
-    run(w, T(2), () => aims(w, 14, 40));
+    run(w, T(3), () => aims(w, 14, 40));
     expect(armNow(w, ARM.well).held).toBe(true);
     expect(airAt(w, 14, 32)).toBeGreaterThan(2);
     expect(dryNow(w, DRY.square).half).toBeCloseTo(LAKE.square.r * LAKE.well.keeps, 5);
@@ -63,7 +63,7 @@ describe('the lake', () => {
     run(w, 60, () => aims(w, 40, 6));
     expect(Math.abs(armNow(w, ARM.well).a - was)).toBeCloseTo(LAKE.turns.well, 3);
     put(w, 0, 14, 2);
-    run(w, T(1.5));
+    run(w, T(2));
     expect(airAt(w, 14, 32)).toBeLessThan(0);
     expect(dryNow(w, DRY.square).half).toBe(LAKE.square.r);
   });

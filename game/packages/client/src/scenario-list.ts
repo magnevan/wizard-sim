@@ -34,7 +34,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'lengths', name: 'One fight, three lengths', blurb: 'The goblins\' toll gate as a short, a standard and a long fight.', room: 'lengths', kind: 'test' },
   { id: 'furrow', name: 'The ox and his bell', blurb: 'Carry a bell and a beast as big as a cottage follows, all the way to a barn.', room: 'furrow', kind: 'test' },
   { id: 'stag', name: 'The white stag', blurb: 'A herd of smoke runs round the old stones at night. Get the stag to hit one.', room: 'stag', kind: 'test' },
-  { id: 'lake', name: 'The Landlord of the lake', blurb: 'A village on the floor of a lake, held dry by brass arms. Turn one to lay its Landlord bare.', room: 'lake', kind: 'test' },
+  { id: 'lake', name: 'The Landlord of the lake', blurb: 'A village under a lake. Turn the brass arm: the water opens where it points.', room: 'lake', kind: 'test' },
   { id: 'portals', name: 'Glass and portals', blurb: 'Magic that goblins hold: glass, portals, and casters of each element.', room: 'portals', kind: 'test' },
   { id: 'trip', name: 'A trip through the wilds', blurb: 'The first road, always the same: a camp, a dark town, a village.', room: 'trip', kind: 'test' },
   // off the list: the opening has what these tried, or the lands nobody has walked do. why: design/2026-12-28-a-shorter-scenario-list

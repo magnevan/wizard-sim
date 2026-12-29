@@ -23,7 +23,7 @@ export class LakeView {
   /** The Landlord's own, in his hands. */
   private readonly carried: THREE.Group;
   private tilt = 0;
-  constructor(private readonly parent: THREE.Object3D) {
+  constructor(private readonly parent: THREE.Object3D, private readonly through: THREE.Scene[]) {
     this.group.name = 'lake'; this.group.add(this.water.group);
     const brass = new THREE.MeshStandardMaterial({ color: 0xb98a34, metalness: 0.55, roughness: 0.42 }), dark = new THREE.MeshStandardMaterial({ color: 0x1c130a, roughness: 1 }), stone = new THREE.MeshStandardMaterial({ color: 0x9a8f7c, roughness: 0.95 }), oak = new THREE.MeshStandardMaterial({ color: 0x5e3d22, roughness: 0.85 });
     for (const m of [brass, dark, stone, oak]) moodLit(m);
@@ -45,11 +45,11 @@ export class LakeView {
     this.group.add(shore, well, this.fallen, this.carried);
   }
 
-  hide(): void { this.group.removeFromParent(); }
+  hide(): void { if (!this.group.parent) return; this.group.removeFromParent(); this.through.length = 0; }
 
   /** `px`: how high the picture is. `bone`: one of a body's bones as it is drawn this frame. */
   sync(w: World, alpha: number, ground: Ground, exposure: number, px: number, bone: (i: number, name: string) => THREE.Object3D | null): void {
-    if (this.group.parent !== this.parent) this.parent.add(this.group);
+    if (this.group.parent !== this.parent) { this.parent.add(this.group); this.through.push(...this.water.through); }
     // (the floor is level, and the square lies on it)
     const floor = ground(LAKE.square.x, LAKE.square.y + 6).y;
     this.water.sync(w, alpha, ground, floor, exposure, px);

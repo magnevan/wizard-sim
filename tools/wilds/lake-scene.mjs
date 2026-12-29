@@ -54,6 +54,8 @@ marker('liv-0', -59, 6.4); marker('reidar-0', 20, -21.6);
 // the road over the lake's floor, both its ramps, and the ways up to the church and the knoll
 objects.push({ id: 'road-0', kind: 'wear', name: 'the road over the lake floor', w: 5.6, pts: [c(-74, 0), c(-30, 0), c(0, 1)] });
 objects.push({ id: 'road-1', kind: 'wear', name: 'the road on to the goblins\' yard', w: 5.6, pts: [c(28, 1), c(52, 0), c(76, 0)] });
+// (a country road's ruts: with them the game draws the shores as its country lands, their banks of painted rock under turf)
+objects.push({ id: 'rut-0', kind: 'rut', lawn: true, pts: [c(-76, 0), c(-54, 0)] }, { id: 'rut-1', kind: 'rut', lawn: true, pts: [c(54, 0), c(76, 0)] });
 const flight = (id, name, head, more) => objects.push({ id, kind: 'flight', name, head, ...more });
 flight('ramp-w', "the road down from Liv's shore", [c(-53, -4), c(-53, 4)], { style: 'ramp', gradient: 0.45, mat: 'meadow', bare: true });
 flight('ramp-e', "the road down from the goblins' yard", [c(53, -4), c(53, 4)], { style: 'ramp', gradient: 0.45, mat: 'meadow', bare: true });

@@ -315,6 +315,10 @@ export interface BodyFx {
   /** A clip to play instead of the sim's (the wizard model's own: gather, self) and its time (s). */
   move?: string;
   t?: number;
+  /** It wraps round: its time going back is no jump. */
+  loop?: boolean;
+  /** How softly it is come into (s, half-life). */
+  soft?: number;
   /** Turned this far (radians) from the way the body faces, with that clip. */
   turn?: number;
   /** Looking this far (radians, + to its right) off the way the body faces, over whatever it does. */
@@ -323,10 +327,16 @@ export interface BodyFx {
   stoop?: number;
   reach?: readonly [number, number, number, number?];
   ears?: readonly [number, number];
+  /** Where its palms are, its cloak swung out behind, and the whole body turned to its right (degrees), over whatever it does (art/model-pose.ts LivePose). */
+  hold?: { left?: readonly [number, number, number]; right?: readonly [number, number, number] };
+  cloak?: number;
+  twist?: number;
   /** Sitting, 0..1 (art/model-pose.ts LivePose). */
   seated?: number;
   /** What walking does to that clip: `legs` walks under it, `whole` replaces it. Unset, it plays as it is. */
   walk?: 'legs' | 'whole';
+  /** Its hips turn the way it goes while its chest keeps the way it faces. */
+  sidles?: boolean;
   /** The model's props to show, by name; unset, the model's own choice. */
   props?: readonly string[];
   /** A white flash (0..1, as the model's flash uniform). */

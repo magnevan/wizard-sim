@@ -10,7 +10,7 @@
  */
 import { perkOf } from './art/perks';
 import {
-  ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, OWNS, POCKET, POCKETS, WEARS, WEAR_POCKET, seatHas, WEAR_SLOTS, N_PU, PU, wears, type Cheat, type World, TIRED,
+  ARCH, ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, ONCE_LENT, OWNS, POCKET, pocketBit, POCKETS, WEARS, WEAR_POCKET, seatHas, WEAR_SLOTS, N_PU, PU, wears, type Cheat, type World, TIRED,
 } from '@wizard-sim/sim';
 import { EL as RAMP } from './art/px';
 import type { ViewCamera } from './game-view';
@@ -152,7 +152,7 @@ export class ToolsPanel extends DebugPanel {
     const enemies = panelSection('Enemies and waves', true, root);
     const sp = h('div', 'tune-line');
     const sel = h('select');
-    ARCHETYPES.forEach((a, i) => { if (i === 0 || a.sight) return; const o = h('option', '', a.name); o.value = String(i); sel.appendChild(o); });
+    ARCHETYPES.forEach((a, i) => { if (i === 0 || a.sight || i === ARCH.iceWall || i === ARCH.warlord || a.staged) return; const o = h('option', '', a.name); o.value = String(i); sel.appendChild(o); });
     const dummy = h('option', '', 'Training dummy (never dies)'); dummy.value = '0'; sel.appendChild(dummy);
     sel.value = String(this.arch);
     sel.addEventListener('change', () => { this.arch = Number(sel.value); });
@@ -282,10 +282,10 @@ export class ToolsPanel extends DebugPanel {
       });
     });
     const line = h('div', 'tune-line'), name = h('span', '', 'To use once'); name.style.flex = '1';
-    const lent = (k: number): boolean => this.seats().some((s) => ((this.world.items?.once[s] ?? 0) >> 2) & k);
-    const things = [POCKET.flask, POCKET.salts], buttons = things.map((k) => {
+    const lent = (k: number): boolean => this.seats().some((s) => ((this.world.items?.once[s] ?? 0) >> ONCE_LENT) & pocketBit(k));
+    const things = Object.values(POCKET), buttons = things.map((k) => {
       const b = h('button', '', POCKETS[k]!.name.replace(/^A /, '')); b.title = `${POCKETS[k]!.says}. One to try, besides what they really carry`; b.dataset.cheat = `once-${k}`;
-      b.addEventListener('click', () => { this.cheat({ do: 'wear', who: this.who, arg: WEAR_POCKET * 4 + things.reduce((bits, q) => bits | (lent(q) !== (q === k) ? q : 0), 0) }); this.sync(); });
+      b.addEventListener('click', () => { this.cheat({ do: 'wear', who: this.who, arg: WEAR_POCKET * 4 + things.reduce((bits, q) => bits | (lent(q) !== (q === k) ? pocketBit(q) : 0), 0) }); this.sync(); });
       return b;
     });
     line.append(name, ...buttons); body.appendChild(line);

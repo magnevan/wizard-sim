@@ -70,6 +70,8 @@ export interface Archetype {
   inStone?: boolean;
   /** Nothing moves it: not blows, not other bodies (brambles, like the Sanctum's dummies). */
   rooted?: boolean;
+  /** Only its own fight moves it: by itself it does nothing, so the Tools panel doesn't offer it. */
+  staged?: boolean;
   /** No part of any fight: nothing hurts, moves, heals or marks it, and no enemy looks for it (the goblin tied at the gate). */
   apart?: boolean;
   /** Whatever hits it does nothing to it, but it notices (Bodies.lastHit): the ox (ox.ts). */
@@ -78,6 +80,8 @@ export interface Archetype {
   onlyFire?: boolean;
   /** Only Earth moves it (the armillary's loose ring, court-ring.ts): everything else glances off, and nothing hurts it. */
   onlyEarth?: boolean;
+  /** Wood: Fire, Water and Earth do to it what doors.ts says, and everything else stops at it. */
+  wood?: boolean;
   /** Only Arcane touches it (a portal's tear, enemy-magic.ts): everything else goes through it, and Arcane does it no damage. */
   onlyArcane?: boolean;
   /**
@@ -171,13 +175,25 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'stag', name: 'The white stag', question: 'What can stop it?', radius: 1.15, hp: 780, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
   { id: 'herd', name: 'The herd', question: 'Where will it run?', radius: 0.4, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, hung: true, apart: true, sight: 0.01 },
   { id: 'wolf', name: 'Smoke wolf', question: 'Are you in the light?', radius: 0.5, space: 0.95, fans: true, hp: 48, speed: 4.6, attack: ATTACK.melee, reach: 0.7, windup: 0.55, cooldown: 1.2, damage: 9, knockback: 6, charge: { from: 3, to: 6.5, windup: 0.5, speed: 13, time: 0.6, damage: 10, rest: 2.4, leaps: true } },
+  // The wolves on the lamps' land's open roads after dark (wolves.ts).
+  { id: 'grey-wolf', name: 'Wolf', question: 'Who holds the fire?', radius: 0.5, space: 0.95, fans: true, hp: 42, speed: 7, attack: ATTACK.melee, reach: 1.3, windup: 0.55, cooldown: 1.2, damage: 9, knockback: 6, charge: { from: 3, to: 6.5, windup: 0.5, speed: 13, time: 0.6, damage: 10, rest: 2.4, leaps: true } },
+  // The oath (doors.ts, oath-king.ts): half of a door the dead carry, King Sverre, and the knights who keep him in.
+  { id: 'door', name: 'Door', question: 'Fire, Water or Earth?', radius: 0.62, hp: 999, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, staged: true, hung: true, wood: true },
+  { id: 'king', name: 'King Sverre', question: 'When does his ring open?', radius: 1.1, hp: 700, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, staged: true },
+  { id: 'yrsa', name: 'Yrsa', question: 'Who holds the way out?', radius: 0.85, hp: 345, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, shrugs: true, sight: 0.01 },
+  { id: 'oath-knight', name: 'Sworn knight', question: 'Whom have you won?', radius: 0.85, hp: 345, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, shrugs: true, sight: 0.01 },
+  // The war (sledge.ts, buckets.ts): a piece of the wagon's ice, the warlord, the goblin who reads him the letters, and the ones who pour the ice on.
+  { id: 'ice-wall', name: 'Ice', question: 'Fire, or a rock?', radius: 1.2, hp: 999, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true },
+  { id: 'warlord', name: 'The warlord', question: 'Where is his ice thin?', radius: 1.05, space: 1.3, heavy: true, hp: 900, speed: 2.7, attack: ATTACK.none, reach: 5, windup: 1, cooldown: 1, damage: 0, knockback: 0, wadesFire: true, keeps: 3.5 },
+  { id: 'reader', name: 'The reader', question: 'What does it say?', radius: 0.4, hp: 999, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, apart: true, sight: 0.01 },
+  { id: 'bucketer', name: 'Bucket goblin', question: 'Can you stop him pouring?', radius: 0.35, space: 0.6, hp: 45, speed: 3.6, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0 },
   // The Landlord of the drowned village (landlord.ts), who moves him.
   { id: 'landlord', name: 'The Landlord', question: 'What lays him bare?', radius: 1.15, hp: 760, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, heavy: true },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37, carrier: 38, beekeeper: 39, bees: 40, wardrum: 41, bystander: 42, chief: 43, ox: 44, rootwalker: 45, pod: 46, rootling: 47, boar: 48, greatBoar: 49, yoke: 50, yokeRoot: 51, fern: 52, stag: 53, herd: 54, wolf: 55, landlord: 56 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37, carrier: 38, beekeeper: 39, bees: 40, wardrum: 41, bystander: 42, chief: 43, ox: 44, rootwalker: 45, pod: 46, rootling: 47, boar: 48, greatBoar: 49, yoke: 50, yokeRoot: 51, fern: 52, stag: 53, herd: 54, wolf: 55, greyWolf: 56, door: 57, king: 58, yrsa: 59, oathKnight: 60, iceWall: 61, warlord: 62, reader: 63, bucketer: 64, landlord: 65 } as const;
 /** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal, the burning yard's straw, a portal's tears, the armillary's ring and the shadow town's lamps (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts, enemy-magic.ts, court-ring.ts, trip.ts): no part of any fight. */
-/** A thing that stands about among the enemies and isn't one of them to be beaten: a dark lamp, a war drum, the yoke with its roots and ferns. */
-export const standsBy = (arch: number): boolean => arch === ARCH.lamp || arch === ARCH.wardrum || arch === ARCH.yoke || arch === ARCH.yokeRoot || arch === ARCH.fern;
+/** A thing that stands about among the enemies and isn't one of them to be beaten: a dark lamp, a war drum, the yoke with its roots and ferns, the wagon's ice, a door. */
+export const standsBy = (arch: number): boolean => arch === ARCH.lamp || arch === ARCH.wardrum || arch === ARCH.yoke || arch === ARCH.yokeRoot || arch === ARCH.fern || arch === ARCH.iceWall || arch === ARCH.door;
 
 export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal || arch === ARCH.bale || arch === ARCH.tear || arch === ARCH.ring || arch === ARCH.lamp;

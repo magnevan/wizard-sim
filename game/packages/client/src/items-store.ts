@@ -3,7 +3,7 @@
  * player comes in (`say`, in their own input, so that every page of a match knows), and keeps what they get. An item once kept is never lost again here; what is used once is gone.
  * why: code/2026-12-29-items-are-a-pool-of-their-own
  */
-import { OWNS, POCKETS, WEARS, keptOf, ownsWord, type Kept, type World } from '@wizard-sim/sim';
+import { OWNS, POCKETS, WEARS, keptOf, pocketBit, type Kept, type World } from '@wizard-sim/sim';
 
 const KEY = 'wizard-sim-items-v1';
 /** ms that what they have must stand unchanged before it is kept: a step of a match that is taken back is gone by then. */
@@ -21,7 +21,7 @@ function read(): Saved {
   } catch { return none; }
 }
 const numberOf = (id: string): number => WEARS.findIndex((x) => x.id === id) + 1;
-const asKept = (s: Saved): Kept => ({ own: WEARS.map((x) => Math.min(OWNS.perfect, Math.max(0, Number(s.own[x.id]) || 0))), worn: [0, 1].map((n) => numberOf(s.worn[n] ?? '')), rod: s.rod & 3, once: POCKETS.reduce((all, x, k) => (x && s.once?.includes(x.id) ? all | k : all), 0) });
+const asKept = (s: Saved): Kept => ({ own: WEARS.map((x) => Math.min(OWNS.perfect, Math.max(0, Number(s.own[x.id]) || 0))), worn: [0, 1].map((n) => numberOf(s.worn[n] ?? '')), rod: s.rod & 3, once: POCKETS.reduce((all, x, k) => (x && s.once?.includes(x.id) ? all | pocketBit(k) : all), 0) });
 
 export class ItemsStore {
   private seen = '';
@@ -30,10 +30,12 @@ export class ItemsStore {
   private heard = false;
   private said = -1;
   private told = 0;
+  /** What to use once it said they carry: the world must have heard that too, or it would be kept as gone. */
+  private once = 0;
   private online = false;
 
-  /** `say`: sends sim CAMP_SAY.owns with this word (ownsWord). */
-  constructor(private readonly say: (word: number) => void) {}
+  /** `say`: tells the sim (worn.ts tellCarries, then tellOwns). */
+  constructor(private readonly say: (kept: Kept) => void) {}
 
   /** Once a frame while the player's wizard is in seat `seat` (-1: in none yet), `online` in a match with others, `now` in ms. */
   frame(w: World, seat: number, online: boolean, now: number): void {
@@ -44,8 +46,8 @@ export class ItemsStore {
     if (this.heard && !it.told[seat]) { this.heard = false; this.said = -1; } // (a new game)
     if (!this.heard) {
       const t = w.clock[0];
-      if (this.said >= 0 && it.told[seat] !== this.told) { this.heard = true; this.seen = ''; }
-      else { if (this.said < 0 || t < this.said || t - this.said >= AGAIN) { this.said = t; this.told = it.told[seat]; this.say(ownsWord(asKept(read()))); } return; }
+      if (this.said >= 0 && it.told[seat] !== this.told && keptOf(w, seat).once === this.once) { this.heard = true; this.seen = ''; }
+      else { if (this.said < 0 || t < this.said || t - this.said >= AGAIN) { this.said = t; this.told = it.told[seat]; const k = asKept(read()); this.once = k.once ?? 0; this.say(k); } return; }
     }
     const k = keptOf(w, seat), key = JSON.stringify(k);
     if (key !== this.seen) { this.seen = key; this.since = now; return; }
@@ -59,7 +61,7 @@ export class ItemsStore {
 function keep(k: Kept): void {
   const was = read(), own = { ...was.own };
   WEARS.forEach((x, q) => { if (k.own[q]) own[x.id] = Math.max(own[x.id] ?? 0, k.own[q]); });
-  const next: Saved = { own, worn: k.worn.map((n) => WEARS[n - 1]?.id ?? ''), rod: k.rod, once: POCKETS.flatMap((x, q) => (x && (k.once ?? 0) & q ? [x.id] : [])) };
+  const next: Saved = { own, worn: k.worn.map((n) => WEARS[n - 1]?.id ?? ''), rod: k.rod, once: POCKETS.flatMap((x, q) => (x && (k.once ?? 0) & pocketBit(q) ? [x.id] : [])) };
   if (!Object.keys(own).length || JSON.stringify(next) === JSON.stringify(was)) return;
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* storage blocked: they have it for this evening */ }
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OWNS, POCKET, WEARS, wearNo, type World } from '@wizard-sim/sim';
-import { lend, own, tellOwns } from '../../sim/src/worn';
+import { OWNS, POCKET, WEARS, ownsWord, wearNo, type Kept, type World } from '@wizard-sim/sim';
+import { lend, own, tellCarries, tellOwns } from '../../sim/src/worn';
 import { room } from '../../sim/test/trip-walk';
 import { ItemsStore } from '../src/items-store';
 
@@ -11,10 +11,10 @@ const road = (): World => room(2, undefined, 3, 'trip4');
 const has = (w: World, s: number, id: 'stone' | 'boots'): number => w.items!.own[s * WEARS.length + wearNo(id)];
 
 /** A page with its player in `seat`: its word reaches the world at the next step, as an input does. */
-function page(): { store: ItemsStore; said: number[]; frame: (w: World, seat: number, now: number, online?: boolean) => void } {
-  const said: number[] = [], store = new ItemsStore((x) => said.push(x));
+function page(): { store: ItemsStore; said: Kept[]; frame: (w: World, seat: number, now: number, online?: boolean) => void } {
+  const said: Kept[] = [], store = new ItemsStore((x) => said.push(x));
   let heard = 0;
-  return { store, said, frame: (w, seat, now, online = false) => { store.frame(w, seat, online, now); while (heard < said.length) tellOwns(w, seat, said[heard++]); } };
+  return { store, said, frame: (w, seat, now, online = false) => { store.frame(w, seat, online, now); while (heard < said.length) { const k = said[heard++]; tellCarries(w, seat, k.once ?? 0); tellOwns(w, seat, ownsWord(k)); } } };
 }
 const kept = (): Record<string, number> => (JSON.parse([...disk.values()][0] ?? '{"own":{}}') as { own: Record<string, number> }).own;
 

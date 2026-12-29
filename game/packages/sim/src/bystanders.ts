@@ -49,6 +49,8 @@ export const BYSTANDERS = {
   waves: 14, waved: 2.8,
   /** u at which one stops for a wizard, s they stay so, s before the same one has a word again. */
   stops: 2.6, stays: 5, word: 25,
+  /** u at which one who is up over everybody has that word with a wizard on the road. */
+  calls: 7,
   /** u from one who sits tied that they whisper to a wizard, s after they came that close, and s the line stays. */
   hush: 6, hushes: 0.4, hushed: 4.5,
   /** s at a job, and s of talk between two. */
@@ -81,6 +83,8 @@ interface Crowd {
   readonly cast?: readonly number[]; readonly names?: readonly string[];
   /** They keep to the very spot, also with the party there: who has no walk of their own. */
   readonly rooted?: boolean;
+  /** They are up over whatever stands between them and a wizard, and call down past it. */
+  readonly high?: boolean;
   /** Only there until the land's story has ended (land-tales.ts), or only from then on; or by day until then, and after it at any hour if `also`; or as carter.ts has it. */
   readonly when?: 'before' | 'after' | 'day' | 'carter';
   readonly also?: boolean;
@@ -252,7 +256,7 @@ export const CROWDS: readonly Crowd[] = [
   {
     id: 'calm-inn', caught: [], calm: true, stays: true, rooted: true, cast: [7], names: ['Rosa'], when: 'day', also: true,
     first: [[]], tells: [{ stop: 'camp', say: { by: A, text: "Goblins had them off my wall. They went {way}. Good riddance!", secs: 4.2, does: D.points } }], gift: [],
-    words: ["The goblins took them. Good riddance. Don't bring them back here!", 'They hung there one night, dripping. On my door!'],
+    words: ["The goblins took them. Good riddance. Don't bring them back here!", 'They hung there one night, dripping. On my door!', "Out after dark? Put Fire in whatever you're holding. Wolves can't stand it.", "They're no braver than us, those goblins. They keep fires all round their camp at night. Pour water on one, I say, and see who comes to visit."],
   },
   {
     id: 'calm-lit', caught: [], calm: true, stays: true, rooted: true, cast: [13, 1, 12, 11], names: ['Halvard', 'Signe', 'Edda', 'Per'], when: 'after',
@@ -273,6 +277,17 @@ export const CROWDS: readonly Crowd[] = [
     first: [[{ by: A, text: "I can see the road from here. I can find it by myself. Don't tell anybody I held your sleeve.", secs: 5 }]],
     tells: [], gift: [{ by: A, text: 'Take these. No, not the turnips. Well. Some turnips.', secs: 3.8, does: D.gives, gives: [['provisions', 2], ['coin', 8]] }],
     words: ["I'll sit under my lamp until it's light.", "You didn't hold my sleeve either, if anybody asks."],
+  },
+  {
+    id: 'calm-egil', caught: [], calm: true, stays: true, rooted: true, high: true, cast: [4], names: ['Egil'], when: 'before',
+    first: [[{ by: A, text: 'Up here! Is it gone? I thought it was just a big one.', secs: 4 }, { by: A, text: "I shot it. Then it got up. I've been in this tree for a week.", secs: 4.4 }, { by: A, text: "You can't give it anything. It's smoke! You'd have to make it solid first.", secs: 4.8 }, { by: A, text: 'It ran into a stone once, and went white all over. Then it looked at me.', secs: 4.6 }]],
+    tells: [{ stop: 'oldstones', say: { by: A, text: "It's at the old stones every night, {way}.", secs: 3.4, does: D.points } }], gift: [],
+    words: ["I can't shoot it again. I've tried. It goes straight through.", "No, I'm not coming down. You come up.", "There's wolves too, after dark. Put Fire in whatever you're holding and they keep off."],
+  },
+  {
+    id: 'calm-egil-still', caught: [], calm: true, stays: true, rooted: true, high: true, cast: [4], names: ['Egil'], when: 'after',
+    first: [[{ by: A, text: 'Are you sure?', secs: 2.4 }]], tells: [], gift: [],
+    words: ['Are you quite sure, though?', "I'll give it one more day.", 'It walked right past down there. It looked up. It KNOWS.'],
   },
 ];
 /** What the goblins say who stand by somebody else's gate: his words are his. */
@@ -515,9 +530,9 @@ function talksNear(w: World, g: number, q: number): boolean {
 }
 /** The two nearest the party who can see it have the word, if the first is within `d` u; were there any? */
 function speakers(w: World, g: number, d: number): boolean {
-  const f = w.folk!.crowd, b = w.bodies, by: [number, number][] = [], { cast } = LIST[g].c, speaks = (n: number): boolean => works(w, g, n) && (!!cast || !isGlad(lookOf(w, g, n)));
+  const f = w.folk!.crowd, b = w.bodies, by: [number, number][] = [], { cast, high } = LIST[g].c, speaks = (n: number): boolean => (high || works(w, g, n)) && (!!cast || !isGlad(lookOf(w, g, n)));
   if (LIST.some((_, q) => q !== g && talksNear(w, g, q))) return false; // (one thing told at a time)
-  each(w, g, (n, i) => { const [seat, e] = nearest(w, b.x[i], b.y[i]); if (seat >= 0 && speaks(n) && (e < B.across || clearWay(w, b.x[i], b.y[i], b.x[seat], b.y[seat]))) by.push([e, n]); });
+  each(w, g, (n, i) => { const [seat, e] = nearest(w, b.x[i], b.y[i]); if (seat >= 0 && speaks(n) && (high || e < B.across || clearWay(w, b.x[i], b.y[i], b.x[seat], b.y[seat]))) by.push([e, n]); });
   by.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   if (cast) { const near = by[0]?.[0]; by.sort((p, q) => p[1] - q[1]); if (by.length) by[0][0] = near; } // (each has their own words)
   if (!by.length || by[0][0] > d) return false;
@@ -569,7 +584,7 @@ function lives(w: World, g: number, n: number, i: number): void {
   if (f[o + Q.word] > 0) f[o + Q.word]--;
   if (now === D.waves && f[o + Q.t] < T(B.waved)) { if (seat >= 0) faceTo(w, i, b.x[seat], b.y[seat]); return; }
   if (works(w, g, n) && !f[o + Q.waved] && seat >= 0 && d < B.waves && d > B.stops + 1) { f[o + Q.waved] = 1; does(w, g, n, D.waves); return; }
-  if (seat >= 0 && d < B.stops && (now === D.stands || now === D.speaks ? f[o + Q.there] < T(B.stays) : !f[o + Q.word])) {
+  if (seat >= 0 && d < (LIST[g].c.high ? B.calls : B.stops) && (now === D.stands || now === D.speaks ? f[o + Q.there] < T(B.stays) : !f[o + Q.word])) {
     if (now !== D.stands && now !== D.speaks) f[o + Q.there] = 0;
     f[o + Q.there]++; faceTo(w, i, b.x[seat], b.y[seat]);
     if (!f[o + Q.says] && !f[o + Q.word] && f[at(g, S.phase)] === P.lives && f[o + Q.there] > T(0.5) && !LIST.some((_, q) => q !== g && talksNear(w, g, q))) { f[o + Q.says] = 1 + (n + dealt(w.def.id, `${c.id}-words`)) % wordsOf(w, g, n).length; f[o + Q.word] = T(B.word); }

@@ -282,6 +282,8 @@ const one = (name: string, clip: string, gain = 1, rate = 1, wet = 0): Plan => (
 const many = (name: string, wet: number, ...ls: [string, number, number?, number?][]): Plan => ({ name, wet, layers: ls.map(([clip, gain, rate, at]) => ({ clip, gain, rate: rate ?? 1, at: at ?? 0, attack: 0.002, hold: 0, release: 0.06 })) });
 
 /** The academy's horn, two blasts from the wall (the battery's well running dry); they wait for the well's own burst to die. */
+/** A short, low blast of it: King Sverre calls the hands. */
+export const composeHornBlast = (): Plan => ({ name: 'horn-blast', wet: 0.2, layers: [{ clip: 'horn', gain: 0.4, rate: 0.72, at: 0.02, attack: 0.02, hold: 0.55, release: 0.3 }] });
 export const composeHorn = (): Plan => ({ name: 'horn', wet: 0, layers: [{ clip: 'horn', gain: 0.6, rate: 1, at: 0.8, attack: 0.002, hold: 0, release: 0.1 }] });
 
 export const INTERACTIONS = ['cancel', 'douse', 'steam', 'freeze', 'shatter'] as const;
@@ -439,6 +441,14 @@ export const composeThorns = (what: 'grow' | 'shut' | 'wither', rand: Rand = Mat
 export const composeSeal = (what: 'wake' | 'tick' | 'slips', rand: Rand = Math.random): Plan => said(`seal:${what}`, what === 'wake' ? ['seal-wake', 2, 0.82] : what === 'tick' ? ['seal-tick', 8, 0.48] : ['seal-slips', 3, 0.53], rand);
 export const composeStoneDoors = (rand: Rand = Math.random): Plan => said('gate:doors', ['stone-doors', 2, 0.66], rand);
 export const composeCoffer = (rand: Rand = Math.random): Plan => said('gate:coffer', ['coffer-open', 3, 0.43], rand);
+/** The long furrow: the roots that hold the ox, the yoke as it splits, and pods. */
+export const composeRoot = (what: 'bite' | 'taut' | 'snap', rand: Rand = Math.random): Plan => said(`root:${what}`, ({ bite: ['root-bite', 3, 0.76], taut: ['root-taut', 1, 1.06], snap: ['root-snap', 3, 0.85] } as const)[what], rand);
+export const composeYokeBreaks = (rand: Rand = Math.random): Plan => said('yoke:breaks', ['yoke-breaks', 1, 0.97], rand);
+export const composePod = (what: 'drop' | 'stir' | 'sprout', rand: Rand = Math.random): Plan => said(`pod:${what}`, ({ drop: ['pod-drop', 3, 0.43], stir: ['pod-stir', 2, 0.82], sprout: ['pod-sprout', 3, 0.94] } as const)[what], rand);
+/** The gang: the chief's chair coming down and heaved up, his hams landing, and him sitting down to sulk; and the antlers falling off the shaman (the lamps). */
+export const composeChair = (what: 'falls' | 'up' | 'sulks', rand: Rand = Math.random): Plan => said(`chair:${what}`, ({ falls: ['chair-falls', 3, 0.83], up: ['chair-up', 1, 0.69], sulks: ['chief-sulks', 1, 0.51] } as const)[what], rand);
+export const composeHamLands = (rand: Rand = Math.random): Plan => said('ham:lands', ['ham-lands', 4, 0.54], rand);
+export const composeAntlersFall = (rand: Rand = Math.random): Plan => said('antlers:fall', ['antlers-off', 2, 0.65], rand);
 /** The necromancer in the pauses of his fight, `t` s in: each clip begins with its first sound, which comes that long after the pause does. */
 export const composeMoment = (alone: boolean, t: number): Plan => {
   const [clip, gain, first] = alone ? ['grave-alone', 0.44, 0.516] as const : ['grave-call', 0.7, 0.785] as const;

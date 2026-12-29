@@ -16,7 +16,9 @@ import { markerOf } from './room';
 import { STAG_PHASE, giveAntlers, stagGone, stagPhase, withStag } from './stag';
 import { newCarter } from './carter-state';
 import { tickCarter } from './carter';
+import { newWolves, tickWolves, wolfRules } from './wolves';
 import { newRoadDeer, settleDeer, tickRoadDeer } from './road-deer';
+import { newWatch, tickWatch } from './watch-fires';
 import { tickWalk, walkShadowless, walking } from './stag-walk';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
@@ -49,7 +51,7 @@ function broughtBack(w: World): boolean {
 }
 
 /** Those from the town, whose shadows the stag took: they throw none until it has its antlers back and has walked past them. */
-const ROBBED: readonly string[] = ['calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there'];
+const ROBBED: readonly string[] = ['calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there', 'calm-egil', 'calm-egil-still'];
 export function shadowless(w: World, i: number): boolean {
   const b = w.bodies;
   if (b.kind[i] !== KIND.ally || !inLamps(w) || (taleEnded(w) && !walkShadowless(w, b.x[i], b.y[i]))) return false;
@@ -82,9 +84,10 @@ export function withLamps(m: Mode): Mode {
   };
   return withCarry(withStag({
     ...m,
-    state: (w, opts) => { m.state?.(w, opts); if (here(w)) { w.deer = newRoadDeer(); settleDeer(w); w.carter = newCarter(); } const f = here(w) && markerOf(w.def, 'fire'); if (f) moveThing(w, layThing(w, THING.antlers, f.x, f.y), f.x, f.y, true); },
-    director: (w) => { m.director(w); if (inLamps(w)) { tickAntlers(w); tickRoadDeer(w); tickCarter(w); if (taleEnded(w)) tickWalk(w); } },
-    pools: (w) => [...(m.pools?.(w) ?? []), ...(w.deer ? [w.deer] : []), ...(w.carter ? [w.carter] : [])],
+    state: (w, opts) => { m.state?.(w, opts); if (here(w)) { w.deer = newRoadDeer(); settleDeer(w); w.wolves = newWolves(); w.watch = newWatch(w); w.carter = newCarter(); } const f = here(w) && markerOf(w.def, 'fire'); if (f) moveThing(w, layThing(w, THING.antlers, f.x, f.y), f.x, f.y, true); },
+    director: (w) => { m.director(w); if (inLamps(w)) { tickAntlers(w); tickRoadDeer(w); tickWolves(w); tickWatch(w); tickCarter(w); if (taleEnded(w)) tickWalk(w); } },
+    enemies: wolfRules(m),
+    pools: (w) => [...(m.pools?.(w) ?? []), ...(w.deer ? [w.deer] : []), ...(w.wolves ? [w.wolves] : []), ...(w.watch ? [w.watch] : []), ...(w.carter ? [w.carter] : [])],
   }, { has: here, near: (w) => byStones(w), out: isDark, begins: (w) => !taleEnded(w) && broughtBack(w) }), (w, inputs) => atFire(w) | giveAntlers(w, inputs), here);
 }
 

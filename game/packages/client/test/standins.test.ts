@@ -5,7 +5,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
-import { ARCH, KEYED_EL, MAX_SEATS, NO_INPUT, QUEUE_MAX, SURF, createWorld, devRefillRunes, devSpawnEnemy, devStage, step } from '@wizard-sim/sim';
+import { ARCH, EL, KEYED_EL, MAX_SEATS, NO_INPUT, QUEUE_MAX, SURF, TERRAIN, createWorld, devRefillRunes, devSpawnEnemy, devStage, step } from '@wizard-sim/sim';
 import { demoInput, parseDemo } from '../src/demo';
 import { Standins } from '../src/view3d/fx/standins';
 import { FAMILIES } from '../src/view3d/fx/standins-notes';
@@ -93,5 +93,18 @@ describe('3D stand-ins', () => {
     expect(recs()).toBe(n);
     s.rewind(burstTick - 1);
     expect(recs()).toBeLessThan(n);
+  });
+
+  test("where the dead carry doors, a burst of the place's own draws no ring; a wizard's still does", () => {
+    const w = createWorld(7, 1, { room: 'oath' }), s = new Standins();
+    const drawn = (who: number) => {
+      w.events = [{ tick: ++w.clock[0], kind: 'burst', who, x: 1, y: 1, amount: 1, look: EL.fire }];
+      const recs = () => (s as unknown as { notes: { recs: unknown[] } }).notes.recs.length, n = recs();
+      s.afterStep(w);
+      return recs() - n;
+    };
+    expect(w.doors).not.toBeNull();
+    expect(drawn(TERRAIN)).toBe(0);
+    expect(drawn(0)).toBe(1);
   });
 });

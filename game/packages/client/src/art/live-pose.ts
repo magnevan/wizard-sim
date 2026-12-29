@@ -279,6 +279,11 @@ function wizardProps(s: RigState): string[] {
   const wp = s.weapon >= 1 && s.weapon <= N_EL ? WEAPON_PROP[elementName(s.weapon)] : undefined, gp = s.guard ? GUARD_NAME[s.guard] : undefined;
   return [...(wp ? [wp] : s.bare ? [] : ['staff']), ...(gp ? [gp] : [])];
 }
+/** The legs of a body on the move, by the way it has gone: the clip and s into it, to go under a move of its upper body. */
+export function legsUnder(slug: string, s: RigState): { legs: string; tl: number } {
+  const legs = s.spd >= 1 ? 'run' : 'walk', c = liveMeta(slug)!.clips[legs], u = s.dist / ((c?.stride ?? 1) * STRIDE_PX);
+  return { legs, tl: (((u % 1) + 1) % 1) * (c?.duration ?? 1) };
+}
 /**
  * What a live model shows for a rig state, as a clip time. An attack runs on the game's clock with its hit on the game's
  * hit; a cut hold is skipped.
@@ -294,7 +299,7 @@ export function livePose(slug: string, s: RigState, who: number): LivePose {
   };
   const legs = s.spd >= 1 ? 'run' : 'walk';
   // a moving body's legs under a move that drives its upper body (the wizard casts while walking)
-  const under = s.spd > 0 ? { legs, tl: step(legs) } : {};
+  const under = s.spd > 0 ? legsUnder(slug, s) : {};
   // standing and turning on the spot: the walk's legs at the turn steps' phase under the standing body (#3)
   const turnSteps = s.spd === 0 && s.turnPh > 0 ? { legs: 'walk', tl: s.turnPh * dur('walk') } : {};
   // after a one-shot's last frame its pose eases into the legs (or the standing pose) over BLEND

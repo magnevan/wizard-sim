@@ -4,11 +4,12 @@
  * far-off sound told in words has nobody to stand over, so it is a line at the top; a place's name stands there large, with no box. Their look follows the painted HUD
  * (hud-style.ts). They take no input.
  */
-import { MAX_SEATS, OX, captionNow, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, stopLine, wardedLine, wellDry, oxNow, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { ARCH, MAX_SEATS, OX, captionNow, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, stopLine, wardedLine, wellDry, oathLine, oathNow, oxNow, sledgeLine, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { upTree } from './view3d/villagers';
 import { placeSpeech, type Rect, type Side } from './speech-place';
 
 /** What somebody out there says to these seats: he who calls the dead before the people round him, and those before goblins at their packing. */
-export const folkSay = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? folkLine(w, seats) ?? stopLine(w, seats) ?? yokeLine(w);
+export const folkSay = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? folkLine(w, seats) ?? stopLine(w, seats) ?? yokeLine(w) ?? sledgeLine(w) ?? oathLine(w);
 
 const CSS = `
 .speech { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; user-select: none; opacity: 0; transition: opacity .15s;
@@ -40,6 +41,8 @@ const TAIL_EM = 0.8, ARROW_EM = 2.8;
 export const HEAD = 2.8;
 /** Those taller; and the Water well's keeper, up to the top of their ward's arc (view3d/fx/ward-arc.ts). */
 const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3, gateSergeant: 3.3, wellKeeper: 3.8 };
+/** The same for bodies taller than most (Yrsa's plume, the king's crown). */
+const TALL: Partial<Record<number, number>> = { [ARCH.yrsa]: 5.7, [ARCH.king]: 5.6 };
 /** A wizard's hat's tip (u). */
 const HAT = 3.1;
 /** Up to the bar over the yoke on the ox (u). */
@@ -92,7 +95,7 @@ export class Captions {
   /** One frame, for the player in `seat` (below 0: a watcher, who hears what any wizard does). */
   update(w: World, seat: number, v: CaptionView): void {
     this.speaks = undefined;
-    if (!w.talk && !w.folk && !w.yoke) { this.say.show(undefined); this.sound.show(undefined); return; }
+    if (!w.talk && !w.folk && !w.yoke && !w.sledge && !w.oath) { this.say.show(undefined); this.sound.show(undefined); return; }
     const heard = soundNow(w);
     this.sound.show(heard && words(w, heard));
     let seats = this.everyone;
@@ -103,7 +106,7 @@ export class Captions {
     if (!by && !folk) return; // an ending line keeps its place as it fades
     const body = folk ? folk.body : speakerBody(w, by!), spot = body >= 0 ? v.at(body) : folk ? folk.at : speakerAt(w, by!, Math.max(0, speakingFor(w, by!)));
     if (!spot) return;
-    const head = v.toScreen(spot[0], spot[1], (by && HEADS[by]) ?? HEAD), feet = v.toScreen(spot[0], spot[1], 0), keep: Rect[] = [...(v.prompt ? [v.prompt] : []), ...(v.own ?? [])];
+    const head = v.toScreen(spot[0], spot[1], ((by && HEADS[by]) ?? TALL[body >= 0 ? w.bodies.arch[body] : 0] ?? HEAD) + (folk && body >= 0 ? upTree(w, body) : 0)), feet = v.toScreen(spot[0], spot[1], 0), keep: Rect[] = [...(v.prompt ? [v.prompt] : []), ...(v.own ?? [])];
     const wide = (feet.y - head.y) * 0.3;
     this.speaks = { x0: head.x - wide, y0: head.y, x1: head.x + wide, y1: feet.y };
     let me: Rect | undefined;
@@ -123,6 +126,12 @@ export class Captions {
     if (ox) {
       const at = [ox.chest, ox.middle, ox.hind], tops = at.map(([x, y]) => v.toScreen(x, y, OX_HIGH)), feet = at.map(([x, y]) => v.toScreen(x, y, 0)), half = v.toScreen(ox.middle[0] + OX.r, ox.middle[1], 0).x - feet[1].x;
       keep.push({ x0: Math.min(...feet.map((p) => p.x)) - half, y0: Math.min(...tops.map((p) => p.y)), x1: Math.max(...feet.map((p) => p.x)) + half, y1: Math.max(...feet.map((p) => p.y)) });
+    }
+    // (the king under the barrow, whose moves have to be seen whoever speaks)
+    const king = w.oath ? oathNow(w)!.king : -1;
+    if (king >= 0 && king !== body) {
+      const x = w.bodies.x[king], y = w.bodies.y[king], top = v.toScreen(x, y, TALL[ARCH.king]!), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;
+      keep.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
     }
     const past: Rect[] = [], arms = well && keep.at(-1)!;
     if (arms) past.push({ ...arms, y0: v.toScreen(well[0], well[1], CRYSTAL.arms).y });

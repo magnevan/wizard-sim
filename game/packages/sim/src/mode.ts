@@ -13,7 +13,7 @@ import type { OxRules } from './ox';
 import type { RoomDef } from './room';
 import type { CheatState, PartyState, Room, World } from './world';
 
-export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'lengths' | 'challenge' | 'barrow' | 'furrow' | 'stag' | 'lake' | 'wilds' | 'trip' | 'road' | 'opening';
+export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'lengths' | 'challenge' | 'barrow' | 'furrow' | 'stag' | 'lake' | 'sledge' | 'oath' | 'wilds' | 'trip' | 'road' | 'opening';
 
 export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */
@@ -121,6 +121,8 @@ export interface Mode {
    * what it was for (straw felled, the brass cracked) and the mode shows it. 'nudge': no damage, a small push. Undefined: the blow lands as usual.
    */
   struck?(w: World, src: number, t: number, o: Blow): 'skip' | 'took' | 'nudge' | undefined;
+  /** Water or Fire (EL) has gone over the ground in a spray, a ring or a burst, wherever `reaches` says. */
+  swept?(w: World, el: number, reaches: (x: number, y: number) => boolean): void;
   /** u past its reach that a blow still meets body t (the drum's straw). */
   slack?(w: World, t: number, o: Blow): number;
   /** Does something body t holds up stop what reaches it going (dirX, dirY)? */
@@ -172,6 +174,8 @@ export interface Mode {
   late?(w: World): void;
   /** Nothing hurts, moves or seizes wizard i now (the battery's crystal bursting, till everyone has landed). */
   unhurt?(w: World, i: number): boolean;
+  /** The share of a spell or blow by body `src` that body i takes (King Sverre behind his doors, by where the caster stands). Default: all of it. */
+  share?(w: World, i: number, src: number): number;
   /** Wizard i can't stay down here even while an encounter runs, and gets straight back up (the yard, in the one world; the battery between its fight and the glass coming back). */
   sheltered?(w: World, i: number): boolean;
   /** Seat i's most runes of element id (never Ice, which has no pool). Default: the config's. */

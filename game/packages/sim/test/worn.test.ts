@@ -106,6 +106,10 @@ describe('worn items', () => {
     on(w, 'crown', 0);
     cast(w, [EL.fire, EL.fire], 20);
     expect([jewelOf(w, 0, EL.fire), runeMax(w, 0, EL.fire), held(w, EL.fire) > 1.5]).toEqual(['lit', 2, true]);
+    const u = arena();
+    on(u, 'crown', 0); u.seats.runes[EL.fire - 1] = 1.6;
+    cast(u, [EL.fire], 20); // (0.6 left, and most of the one paid back)
+    expect([jewelOf(u, 0, EL.fire), held(u, EL.fire) > 1.2]).toEqual(['lit', true]);
     const v = arena();
     on(v, 'crown', 0);
     cast(v, [EL.arcane, EL.fire, EL.fire], 1, BTN.weapon); // (a burst, not charged)

@@ -415,10 +415,11 @@ export function heldShare(w: World, i: number): number {
 
 /** Gives back the runes a cast did not spend (a charge or a channel let go early): all but `share` of each pool's cost. */
 function refundUnspent(w: World, i: number, spec: SpellSpec, share: number): void {
+  const grew = (regenOf(w, i) * openedRegen(w, i) * w.seats.chanTicks[i]) / 60; // (what regen can have added since it was paid doesn't save a jewel)
   for (let id = 1; id <= KEYED_EL; id++) {
     if (isStyle(id)) continue;
     const back = poolCost(spec.counts, 0, id) * (1 - share);
-    if (back >= 1) dimming(w, i, id, false);
+    if (back > 0 && w.seats.runes[rune(w, i, id)] + queuedOf(w, i, id) - grew + back >= 1) dimming(w, i, id, false);
     if (back > 0) w.seats.runes[rune(w, i, id)] = Math.min(poolCap(w, i, id), w.seats.runes[rune(w, i, id)] + back);
   }
 }

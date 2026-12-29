@@ -5,6 +5,7 @@ import type { ItemId } from './pack';
 import type { MarkerDef, RoomDef } from './room';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { TALES, type Tale } from './land-tales';
+import { chairOpen } from './chair';
 import type { Town } from './townsfolk';
 import { atan2Turns } from './trig';
 import { alive, KIND, MAX_SEATS, type World } from './world';
@@ -12,7 +13,7 @@ import { alive, KIND, MAX_SEATS, type World } from './world';
 /** What one of them is doing. `out` and `in`: in the doorway, on the way through it. `rises`: up again from crouching; `frees`: up from sitting tied. */
 export const FOLK_DOES = { goes: 0, out: 1, in: 2, looks: 3, stands: 4, speaks: 5, points: 6, gives: 7, tends: 8, fetches: 9, runs: 10, cowers: 11, tied: 12, rises: 13, waves: 14, frees: 15 } as const;
 export type Pt = readonly [number, number];
-/** Something said. `by`: which of them; `does`: what goes with it; `gives`: what the party gets as it is said, `takes`: what it pays, if it has that much; `paid`: said only to a party that has paid somebody so, or only to one that hasn't. `{way}` is where the place they speak of lies. */
+/** Something said. `by`: which of them; `does`: what goes with it; `gives`: what the party gets as it is said, `takes`: what it pays, if it has that much; `paid`: said only to a party that has paid somebody so, or only to one that hasn't. `{way}` is where the place they speak of lies, `{way:<stop>}` where that stop does. */
 export interface Saying { readonly by: number; readonly text: string; readonly secs: number; readonly does?: number; readonly gives?: readonly (readonly [ItemId, number])[]; readonly takes?: readonly [ItemId, number]; readonly paid?: boolean }
 /** What the road (trip.ts) tells of itself: how a stop stands, who hasn't noticed anybody, where a stop is, and the tag its people carry. */
 export interface Road {
@@ -31,7 +32,7 @@ export function marker(w: World, id: string): MarkerDef | undefined {
 const TOLD = Object.keys(TALES).sort((a, b) => (a < b ? -1 : 1));
 /** The story this land tells (land-tales.ts), if any, and has it ended? */
 export const taleOf = (w: World): Tale | undefined => { const id = TOLD.find((q) => marker(w, `tale-${q}`)); return id ? TALES[id] : undefined; };
-export const taleEnded = (w: World): boolean => { const t = taleOf(w); return !!t && w.trip!.stops[STOPS.findIndex((s) => s.id === t.ends) * STOP_SLOTS] === STOP_PHASE.won; };
+export const taleEnded = (w: World): boolean => { const t = taleOf(w); return !!t && !chairOpen(w) && w.trip!.stops[STOPS.findIndex((s) => s.id === t.ends) * STOP_SLOTS] === STOP_PHASE.won; };
 /** How far it has got: 0 as it was, 1 one of those it turns on (Tale.turns) is beaten, 2 over. */
 export function taleStage(w: World): number {
   const t = taleOf(w);

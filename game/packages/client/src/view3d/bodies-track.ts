@@ -11,8 +11,9 @@ import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend
   heaving, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, drumming, riderSees, riderWaits, ARCHETYPES, heavyCharge, strikeStartup, sweepSpin,
   type SimEvent, type World, blowKey,
   JOBS, formOf,
-  folkDoes,
+  chiefOf, folkDoes,
 } from '@wizard-sim/sim';
+import { CHIEF_MODEL } from './chair';
 import { TRIP_FOLK } from './villagers';
 import type { RigKind, RigState } from '../art/rig-state';
 import { FALLS, planFalls, type FallPlan } from '../art/death-falls';
@@ -69,12 +70,13 @@ export function rigOf(w: World, i: number): RigKind {
   if (k === KIND.dummy) return 'dummy';
   const a = w.bodies.arch[i];
   if (a === ARCH.sergeant) return 'brute'; // in the yard or, on your side, at the battery
+  if (chiefOf(w) === i) return 'brute';
   if (k === KIND.ally || a === ARCH.soldier) return 'soldier'; // an ally, or one that just fell (its kind is none by then)
   if (a === ARCH.bramble || a === ARCH.vine) return 'bramble';
   if (a === ARCH.straw && w.yard?.tag[i] === YTAG.sack) return 'sack';
   const yt = w.yard?.tag[i];
   if (yt === YTAG.mallet || yt === YTAG.bow) return 'soldier';
-  return a === ARCH.brute || a === ARCH.carrier ? 'brute' : a === ARCH.caster ? 'archer' : 'goblin';
+  return a === ARCH.brute || a === ARCH.carrier || a === ARCH.chief ? 'brute' : a === ARCH.caster ? 'archer' : 'goblin';
 }
 
 /**
@@ -102,7 +104,7 @@ export const SHAMAN = { model: 'shaman', size: 1.15 } as const;
 export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
   [ARCH.skeleton]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight',
   [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
-  [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper',
+  [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL,
 };
 /** The bolt carrier's clips: s after his shot he starts to reload (his shoot clip's end), where on that clip it goes off, and how fast his heaving round goes, clip s a turn of the barrow. */
 const SHOT_S = 0.7, SHOT_AT = 0.1, HEAVE_S = 0.7 / (21 / 360);
@@ -443,7 +445,7 @@ export class BodyTrack {
     s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0; s.size = arch === ARCH.torchbearer ? TORCHBEARER.size : arch === ARCH.shaman ? SHAMAN.size : 1;
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i), lead = i === newsBody(w) ? LEAD_GUARD : leaderOf(w, i), held = gateWho(w, i), asleep = sleeperOf(w, i);
-    s.slug = w.trip && arch === ARCH.bystander ? TRIP_FOLK[folkDoes(w, i)?.who ?? 0] : w.trip && arch === ARCH.patient ? TRIP_FOLK[w.trip.place[i] % TRIP_FOLK.length] : arch === ARCH.torchbearer ? TORCHBEARER.model : arch === ARCH.shaman ? SHAMAN.model : FOE_MODEL[arch] ? FOE_MODEL[arch] : fireBram(w) === i || courtBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : friendModel(w, i) ?? harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));
+    s.slug = w.trip && arch === ARCH.bystander ? TRIP_FOLK[folkDoes(w, i)?.who ?? 0] : w.trip && arch === ARCH.patient ? TRIP_FOLK[w.trip.place[i] % TRIP_FOLK.length] : chiefOf(w) === i ? CHIEF_MODEL : arch === ARCH.torchbearer ? TORCHBEARER.model : arch === ARCH.shaman ? SHAMAN.model : FOE_MODEL[arch] ? FOE_MODEL[arch] : fireBram(w) === i || courtBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : friendModel(w, i) ?? harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));
     s.hold = 0; s.hitT = NaN; s.swing = 0; s.shot = 0; s.shotT = 0; s.cast = 0; s.blow = 0; s.combo = 0;
     s.bare = kind === 'wizard' && seat && (w.seats.weapon[i] || w.seats.wand[i]) ? 1 : 0;
     s.weapon = kind === 'wizard' && seat ? w.seats.weapon[i] : 0;

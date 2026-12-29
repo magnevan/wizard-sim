@@ -10,8 +10,8 @@ import { el as mk, hudUrl, img } from './hud-style';
 export const itemUrl = (k: number, level: number): string => hudUrl(`i-${WEARS[k].id}${WEARS[k].id === 'crown' && level === OWNS.perfect ? '2' : ''}`);
 /** Item `k`'s picture as an element. */
 export function itemImg(k: number, level: number): HTMLImageElement { const i = img('cap'); i.src = itemUrl(k, level); return i; }
-/** What is carried to use once (sim pocket.ts). */
-export function pocketImg(k: number): HTMLImageElement { const i = img('cap'); i.src = hudUrl(`i-${POCKETS[k]!.id}`); return i; }
+/** What is carried to use once (sim pocket.ts); `full`: a bottle with something in it. */
+export function pocketImg(k: number, full = false): HTMLImageElement { const i = img('cap'); i.src = hudUrl(`i-${POCKETS[k]!.id}${full ? '-full' : ''}`); return i; }
 /** Its name with no "The" before it, for a narrow place. */
 export const shortName = (k: number): string => { const n = WEARS[k].name.replace(/^The /, ''); return n[0].toUpperCase() + n.slice(1); };
 /** What it does in a few words, under its name in a narrow place. */

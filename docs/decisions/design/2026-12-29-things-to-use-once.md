@@ -5,7 +5,7 @@ topic: Runes and economy
 ---
 # A repeat that brings nothing better gives a thing to use once
 
-**Decision.** When a story's item is no better than the one you have, you get something to use once instead (`pocket.ts`). There are two. **A warm flask** fills all your runes and your Concentration. **Smelling salts** get the nearest fallen friend up at once with half their health, also one who is out; with nobody left standing they get you up. You carry one of each at most, from land to land. The land decides which it gives, and you get the other if you still have that one; with both, the party's pack gets 10 coins.
+**Decision.** When a story's item is no better than the one you have, you get something to use once instead (`pocket.ts`). There were two to begin with, and later came [the chalk](2026-12-29-chalk-gives-a-sigil-for-the-day.md) and [the bottle](2026-12-29-a-bottle-for-any-five-runes.md). **A warm flask** fills all your runes and your Concentration. **Smelling salts** get the nearest fallen friend up at once with half their health, also one who is out; with nobody left standing they get you up. You carry one of each at most, from land to land. The land decides which it gives, and you get the next one if you still have that; with all of them, the party's pack gets 10 coins.
 
 They are used with the number keys, 1 and 2 to begin with: point at one on the HUD and press another number, 1 to 5, to move it there. A key pressed with nothing for the thing to do uses nothing up.
 
@@ -15,4 +15,4 @@ They are used with the number keys, 1 and 2 to begin with: point at one on the H
 
 **Rejected.** Fire crackers: "aren't bad… but just don't feel quite right" (the user). Coffee, which puts tiredness off: "a good idea, but I think there needs to be more reasons to not rest". One thing at a time on one key: number keys make room for a kind each.
 
-**Trade-off.** Up to two more keys and two more sockets on a screen that already shows much. Where they sit is a first version; the whole screen is being looked at anew. A gamepad has no button for them yet (#1181).
+**Trade-off.** Up to four more keys and four more sockets on a screen that already shows much. Where they sit is a first version; the whole screen is being looked at anew. A gamepad has no button for them yet (#1181).

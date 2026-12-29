@@ -664,9 +664,10 @@ export const HELD = 0;
 /**
  * What the wizards wear (worn.ts). Per seat: how good a one it owns of each of WEARS (OWNS), the numbers + 1 of those it wears, what its rod is turned to, how often each of its
  * crown's jewels has been used up, and whether its player has said what they own; the jewels a cast now under way has spent (a bit each), the ticks it hasn't walked for, who healed
- * it last while it was down, + 1, and what the story's end brought it (PRIZE). For all: whose supper is on the fire by the ladle, + 1; and GOT slots.
+ * it last while it was down, + 1, what it carries to use once, whether the chalk is on it, what its bottle holds (JAR elements), whether that is open, and whether the last cast's runes were the
+ * bottle's; and what the story's end brought it (PRIZE). For all: whose supper is on the fire by the ladle, + 1; and GOT slots.
  */
-export interface Items { own: Uint8Array; worn: Uint8Array; rod: Uint8Array; spent: Uint8Array; told: Uint8Array; owing: Uint8Array; still: Int32Array; helper: Uint8Array; pot: Uint8Array; once: Uint8Array; prize: Uint8Array; got: Int32Array }
+export interface Items { own: Uint8Array; worn: Uint8Array; rod: Uint8Array; spent: Uint8Array; told: Uint8Array; owing: Uint8Array; still: Int32Array; helper: Uint8Array; pot: Uint8Array; once: Uint8Array; chalked: Uint8Array; jar: Uint8Array; open: Uint8Array; jarred: Uint8Array; prize: Uint8Array; got: Int32Array }
 /** What the party carries (pack.ts): how many of each of ITEMS. */
 export interface Pack { n: Uint16Array }
 /** The hour (day.ts): DP slots. */

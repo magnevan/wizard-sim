@@ -26,7 +26,7 @@ import { STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt,
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
 import { indoorsClip } from './indoors';
-import { JEWELS, blinkOff, dimmed, dimming, jewelOf, wears } from './worn';
+import { JEWELS, blinkOff, dimmed, dimming, jewelled, settledConc, standing, wears } from './worn';
 import { AIM_UNIT, BIND_CLICK, BTN, BUFF_CLICK, CAMP_PRESS, MERCHANT_CLICK, WARD_CLICK, wardClickKind, type PlayerInput } from './input';
 import { tickBuying } from './merchant';
 import { castTires } from './tired';
@@ -333,7 +333,7 @@ export function selfWorks(w: World, i: number): boolean {
  */
 function spendJewels(w: World, i: number, spec: SpellSpec): void {
   if (!wears(w, i, 'crown') || possessed(w, i) || w.cheats.flags[i] & CHEAT.infinite) return;
-  for (const { el } of JEWELS) if (jewelOf(w, i, el) === 'lit' && poolCost(spec.counts, 0, el) && w.seats.runes[rune(w, i, el)] + queuedOf(w, i, el) < 1) dimming(w, i, el, true);
+  for (const el of JEWELS) if (jewelled(w, i, el) && poolCost(spec.counts, 0, el) && w.seats.runes[rune(w, i, el)] + queuedOf(w, i, el) < 1) dimming(w, i, el, true);
 }
 
 /** Pays for the queue's runes in `q` (loaded): what is paid beyond them goes back to its pool, and what is still owed is let go. */
@@ -619,7 +619,8 @@ export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): v
     // Sigil runes bound in devices don't come back while those devices stand.
     s.runes[k] = Math.min(poolCap(w, i, e), s.runes[k] + (runeRate(w, i, e, full) * mult) / 60);
   }
-  s.conc[i] = Math.min(concMax(w, i), s.conc[i] + (calm ? Math.max(CASTING.concRegen, CASTING.concQuiet) : CASTING.concRegen) / 60);
+  standing(w, i, !!(inp.moveX || inp.moveY));
+  s.conc[i] = Math.min(concMax(w, i), s.conc[i] + (settledConc(w, i) * (calm ? Math.max(CASTING.concRegen, CASTING.concQuiet) : CASTING.concRegen)) / 60);
   payGhosts(w, i);
 
   // A conjured guard blocks while Space is held with an empty queue (Defend, grammar v2; guards.ts).

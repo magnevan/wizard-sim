@@ -9,6 +9,7 @@ import { CASTING, DISRUPT, STRUCT } from './config';
 import { EL, N_EL } from './elements';
 import { wardGeneral, wardPoints } from './guards';
 import { drainShield, wardResist } from './walls';
+import { mirrored } from './worn';
 import { MAX_SEATS, WARD, WARD_SLOTS, type World } from './world';
 
 /** The Seats.wardBy of a ward lent by the ground you stand on (old-stone.ts): no seat's, and not -1 either, any other ward nobody keeps up. */
@@ -81,7 +82,7 @@ export function payWards(w: World, bills: Bill[]): void {
     const n = a.by.length;
     if (!n || (held <= 0 && got <= 0)) continue;
     for (const by of a.by) {
-      if (by >= 0) { drainShield(w, by, (a.points ? CASTING.wardSpecific * got : CASTING.wardGeneral * held) / n); continue; }
+      if (by >= 0) { drainShield(w, by, (mirrored(w, by) * (a.points ? CASTING.wardSpecific * got : CASTING.wardGeneral * held)) / n); continue; }
       const k = wardsOn(w, on).find((j) => s.wardBy[j] < 0) ?? -1;
       if (k >= 0 && (s.wardHp[k] -= held / n) <= 0) endWard(w, k);
     }
@@ -92,7 +93,7 @@ export function payWards(w: World, bills: Bill[]): void {
 export function disruptWards(w: World, t: number, d: number): void {
   const s = w.seats, ks = wardsOn(w, t, WARD.ward).filter((k) => s.wardBy[k] >= 0), arc = (k: number): number => s.wardEls[k * N_EL + EL.arcane - 1];
   const best = Math.max(0, ...ks.map(arc)), pay = best ? ks.filter((k) => arc(k) > 0) : ks;
-  for (const k of pay) drainShield(w, s.wardBy[k], (DISRUPT.shield * d) / (1 + wardResist(best)) / pay.length);
+  for (const k of pay) drainShield(w, s.wardBy[k], (mirrored(w, s.wardBy[k]) * DISRUPT.shield * d) / (1 + wardResist(best)) / pay.length);
 }
 
 const lifeOf = (w: World, k: number): number => (w.seats.ward[k] ? w.seats.wardEls[k * N_EL + EL.life - 1] : 0);

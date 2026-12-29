@@ -576,6 +576,26 @@ export const TIRED = {
 /** Making camp (night-camp.ts), what is worth turning while playing: a party of up to `keeps` sleeps with its wards, buffs, turrets, glyphs and walls up; in a larger one a sleeper's end, and only whoever keeps watch has theirs. why: design/2026-12-29-one-attunement-and-sleep-lets-go */
 export const CAMPING = { keeps: 2 };
 
+/** What items do (worn.ts), ordinary and perfect. why: design/2026-12-29-items-from-stories */
+export const WEAR = {
+  /** Times the usual that Life (the stone) or Water (the finger) comes back at, with a perfect one. */
+  regen: 1.25,
+  /** How often each of the crown's jewels can be used up before it stays dark. */
+  jewelUses: 1,
+  /** What the boots take off a Blink (Concentration). */
+  blink: 10, blinkPerfect: 15,
+  /** The page: the share of health somebody healed back up stands with. */
+  rise: 0.5, risePerfect: 0.75,
+  /** The cushion: s without a step until Concentration comes back `conc` times as fast. */
+  sits: 2, sitsPerfect: 1, conc: 2,
+  /** The oil: times as long that what spells leave on the ground lasts. */
+  lasts: 1.5, lastsPerfect: 2,
+  /** A perfect mirror: what blows on wards cost, times the usual. */
+  blows: 0.9,
+  /** The share of lands whose story gives a perfect one: to somebody new to the item, and to who has an ordinary one. Coins for who gets nothing better. */
+  chance: 0.1, again: 0.25, coins: 10,
+};
+
 /**
  * Going down where friends heal you back up (sink.ts). Healths are shares of max health: you fall to -start, sink to
  * -floor, and stand up once healed to zero. why: design/2026-12-22-healed-back-from-below-zero

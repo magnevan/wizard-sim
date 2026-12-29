@@ -17,7 +17,7 @@
 import { GROUPS, checkpointsOf, isPlayable, scenarioById, type Scenario } from './scenarios';
 import { loadSave } from './saves';
 import type { PartyState } from '@wizard-sim/sim';
-import { escAction, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavKey, type NavState } from './menu-nav';
+import { escAction, goesAhead, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavKey, type NavState } from './menu-nav';
 import { readPad, type PadState } from './gamepad';
 import type { LobbyView, NetPlay } from './net/netplay';
 import * as X from './art/px';
@@ -34,6 +34,8 @@ export interface MenuHost {
   hasRune(el: Element): boolean;
   net: NetPlay | null;
   scenario(): Scenario;
+  /** Whether leaving now throws away a journey that nothing has saved. */
+  losing(): boolean;
   /** Go to scenario `s`, from its checkpoint `checkpoint` when named. */
   switchScenario(s: Scenario, checkpoint?: string, party?: PartyState): void;
   settings: Setting[];
@@ -51,6 +53,8 @@ const SECTIONS = ['Resume', 'Scenarios', 'Multiplayer', 'Controls', 'Settings'] 
 type Section = typeof SECTIONS[number];
 
 const clean = X.fontText;
+/** On a scenario's row after the first press, when a journey would be lost. */
+const SURE = 'ENDS THIS JOURNEY - AGAIN TO GO';
 
 const COL = {
   edge: '#0a0810', fill: '#1a1726', line: '#3c3552', sel: '#2a2440', text: '#cfc9e6', bright: '#ffffff', sub: '#8a8498',
@@ -130,6 +134,11 @@ export class EscMenu {
   private W = 0;
   private H = 0;
   private dirty = true;
+  /** When there was last a rune in the queue (ms), and the row that has been pressed once and would end a journey. */
+  private queuedAt = -Infinity;
+  /** Esc has let go of the queue that is there: the next one opens the menu at once. */
+  private cleared = false;
+  private asked: string | undefined;
   private lastDraw = 0;
   /** How far the open section is scrolled, in art pixels, and the section it belongs to. */
   private scroll = 0;
@@ -182,16 +191,25 @@ export class EscMenu {
 
   hide(): void {
     if (!this.open) return;
-    this.open = false;
+    this.open = false; this.asked = undefined;
     this.rebind.dismiss();
     this.cvs.style.display = 'none';
     this.host.onToggle(false);
+  }
+
+  /** What stands at the right of a row that leads away: `tag`, or that it ends the journey once it was pressed. */
+  private asks(pick: string, tag = ''): { tag: string; tagCol: string } { return this.asked === pick ? { tag: SURE, tagCol: COL.bad } : { tag, tagCol: COL.dim }; }
+  /** Off to another scenario; where that throws a journey away, the first press only says so on the row. */
+  private leave(pick: string, go: () => void, shut = true): void {
+    if (goesAhead(this.host.losing(), pick, this.asked)) { this.asked = undefined; go(); if (shut) this.hide(); return; }
+    this.asked = pick; this.dirty = true;
   }
 
   toggle(): void { if (this.open) this.hide(); else this.show(); }
 
   /** Every frame: gamepads, and a redraw when something changed (and a few times a second for the lobby). */
   frame(now: number): void {
+    if (!this.host.queued()) this.cleared = false; else if (!this.cleared) this.queuedAt = performance.now();
     for (let i = 0; i < 4; i++) {
       const cur = this.readPads(i);
       if (!cur) { this.pads[i] = null; continue; }
@@ -219,8 +237,8 @@ export class EscMenu {
     if (!this.open && e.target instanceof HTMLTextAreaElement) return; // somebody is writing: its panel knows what Esc does
     if (e.code === 'Escape') {
       if (e.repeat) { if (this.open) stop(); return; }
-      const a = escAction(this.open, this.host.queued());
-      if (a === 'clear') return; // the game's own Esc (input.ts): refund the queue
+      const a = escAction(this.open, this.host.queued(), performance.now() - this.queuedAt);
+      if (a === 'clear') { this.cleared = true; this.queuedAt = -Infinity; return; } // the game's own Esc (input.ts): refund the queue
       stop();
       if (a === 'open') this.show(); else this.hide();
       return;
@@ -239,9 +257,9 @@ export class EscMenu {
     }
     // the number keys go where they say in the Scenarios list, as they do in the game
     const sc = menuScenarioKey(e.code, !!it?.field, this.online);
-    if (sc && !e.repeat) { this.host.switchScenario(sc); this.hide(); return; }
+    if (sc && !e.repeat) { this.leave(sc.id, () => this.host.switchScenario(sc)); return; }
     const key = keyToNav(e.code);
-    if (key) this.press(key);
+    if (key && !(e.repeat && key === 'select')) this.press(key); // (held down, it would answer its own question)
   }
 
   private focused(): Item | undefined { return this.nav.focus === 'items' ? this.items[this.nav.item] : undefined; }
@@ -325,8 +343,8 @@ export class EscMenu {
         const cp = checkpointsOf(saved).find((c) => c.id === save.checkpoint);
         out.push({
           item: {
-            label: 'Continue', blurb: `${saved.name}: ${cp?.name ?? 'from the start'}.`, enabled: !blocked, tag: blocked ? 'HOST ONLY' : '', tagCol: COL.dim,
-            act: () => { this.host.switchScenario(saved, save.checkpoint, save.party ?? undefined); this.hide(); },
+            label: 'Continue', blurb: `${saved.name}: ${cp?.name ?? 'from the start'}.`, enabled: !blocked, tag: this.asked === 'continue' ? SURE : blocked ? 'HOST ONLY' : '', tagCol: this.asked === 'continue' ? COL.bad : COL.dim,
+            act: () => this.leave('continue', () => this.host.switchScenario(saved, save.checkpoint, save.party ?? undefined)),
           },
         });
       }
@@ -339,17 +357,17 @@ export class EscMenu {
           out.push({
             item: {
               label: s.name + (s.key && ready ? `  (${s.key})` : ''), blurb: s.blurb, enabled: ready && !blocked,
-              tag: !ready ? 'COMING SOON' : current ? 'HERE - RESTART' : blocked ? 'HOST ONLY' : '',
-              tagCol: !ready ? COL.off : current ? COL.good : COL.dim,
-              act: () => { this.host.switchScenario(s); this.hide(); },
+              tag: !ready ? 'COMING SOON' : this.asked === s.id ? SURE : current ? 'HERE - RESTART' : blocked ? 'HOST ONLY' : '',
+              tagCol: !ready ? COL.off : this.asked === s.id ? COL.bad : current ? COL.good : COL.dim,
+              act: () => this.leave(s.id, () => this.host.switchScenario(s)),
               ...(parts.length ? { unfolded: open, fold: { label: `${open ? '-' : '+'} ${parts.length} starts`, act: () => { if (open) this.unfolded.delete(s.id); else this.unfolded.add(s.id); } } } : {}),
             },
           });
           for (const c of open ? parts : []) {
             out.push({
               item: {
-                label: `   > ${c.name}`, enabled: ready && !blocked, tag: blocked ? 'HOST ONLY' : '', tagCol: COL.dim,
-                act: () => { this.host.switchScenario(s, c.id); this.hide(); },
+                label: `   > ${c.name}`, enabled: ready && !blocked, tag: this.asked === `${s.id}/${c.id}` ? SURE : blocked ? 'HOST ONLY' : '', tagCol: this.asked === `${s.id}/${c.id}` ? COL.bad : COL.dim,
+                act: () => this.leave(`${s.id}/${c.id}`, () => this.host.switchScenario(s, c.id)),
               },
             });
           }
@@ -391,12 +409,12 @@ export class EscMenu {
       if (v.waiting.length) say(`${v.waiting.join(', ')} ${v.waiting.length > 1 ? 'are' : 'is'} waiting to come in. ${v.isHost ? 'Pick a scenario (or restart this one) to bring them.' : 'The host brings them in by picking a scenario.'}`, COL.warn);
     };
     const matches = () => {
-      for (const m of v.matches) item({ label: `${m.rejoin ? 'Rejoin' : 'Join'} ${m.name}`, tag: `${m.players}/4 ${m.room}`, tagCol: COL.dim, act: () => net.join(m.match) });
+      for (const m of v.matches) item({ label: `${m.rejoin ? 'Rejoin' : 'Join'} ${m.name}`, ...this.asks(`match/${m.match}`, `${m.players}/4 ${m.room}`), act: () => this.leave(`match/${m.match}`, () => net.join(m.match), false) });
     };
     if (v.state === 'off' && v.kind === 'webrtc') {
       say('Up to four wizards, each in their own browser.');
-      item({ label: 'Open a room', blurb: 'Goes to the lobby, with a link to send your friends.', act: () => location.assign('./?join=new') });
-      item({ label: `Join by code: ${(this.code + '____').slice(0, 4)}`, blurb: 'Type the code, then Enter.', field: true, act: () => { if (this.code.length === 4) location.assign(`./?join=${this.code}`); } });
+      item({ label: 'Open a room', blurb: 'Goes to the lobby, with a link to send your friends.', ...this.asks('room'), act: () => this.leave('room', () => location.assign('./?join=new'), false) });
+      item({ label: `Join by code: ${(this.code + '____').slice(0, 4)}`, blurb: 'Type the code, then Enter.', field: true, ...this.asks('code'), act: () => { if (this.code.length === 4) this.leave('code', () => location.assign(`./?join=${this.code}`), false); } });
     } else if (v.state === 'off') {
       say(v.kind === 'room' ? 'Play with everyone who has this page open.' : 'Play with other tabs on this machine.');
       item({ label: 'Host a match', blurb: 'Others see it in their list and join.', act: () => net.host() });

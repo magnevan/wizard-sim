@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { freeFrom, pairs, takeLands, toStop } from './friend.mjs';
+import { freeFrom, outOfDate, pairs, takeLands, toStop } from './friend.mjs';
 import { agesBuild, buildRows, findWorktree, formatBehind, launchRoot, ancestors, ownerOf, parseNetstat, parseStatusPaths, parseWorktrees, urlFor } from './core.mjs';
 
 const worktrees = parseWorktrees([
@@ -136,9 +136,15 @@ test('playing with a friend: what stops, which ports, and whether the copies mat
   assert.deepEqual(pairs(rows.slice(2), w(null)), []);
 });
 
-test('random lands: another version of the public game never replaces the ones here', () => {
+test('random lands: another version of the public game replaces only old ones, or none at all', () => {
   assert.equal(takeLands({ have: true, dealtHere: false, same: false }), false);
   assert.equal(takeLands({ have: true, dealtHere: false, same: true }), true);
   assert.equal(takeLands({ have: true, dealtHere: true, same: true }), false);
   assert.equal(takeLands({ have: false, dealtHere: true, same: false }), true);
+  // lands from before the generator was mended go, whoever dealt them and whatever the public game is now
+  assert.equal(takeLands({ have: true, dealtHere: true, same: false, old: true }), true);
+  const dealt = Date.parse('2026-12-26T21:56:37Z');
+  assert.equal(outOfDate(dealt, String(Date.parse('2026-12-28T20:32:31Z') / 1000)), true);
+  assert.equal(outOfDate(dealt, String(Date.parse('2026-12-26T20:00:00Z') / 1000)), false);
+  assert.equal(outOfDate(dealt, ''), false);
 });

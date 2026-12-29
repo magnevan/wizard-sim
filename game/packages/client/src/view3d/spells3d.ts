@@ -333,6 +333,7 @@ export class Spells3D {
     this.quenches = new QuenchFx(this.stage.scene, h);
     this.sigils = new ZoneSigils(h);
     this.show(this.sigils.group);
+    this.lit(this.sigils.meshes, 'sigil.stones');
     this.show(this.fields.group, 'field');
     this.cues = new CastCues(h);
     this.show(this.cues.group, 'cues');
@@ -341,7 +342,7 @@ export class Spells3D {
     this.lightning.orbitalStandin = () => this.standins.standin.orbit;
     this.lightning.beamDevices = () => this.real('sigil');
     this.distort(this.fields.coatHaze, 'coat.haze');
-    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.earth, this.arrows, this.infusion, this.mending, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils, this.quenches, this.might];
+    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.sigils, this.earth, this.arrows, this.infusion, this.mending, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils, this.quenches, this.might];
   }
 
   /**
@@ -356,8 +357,8 @@ export class Spells3D {
   /** Frames drawn since the stage last held the picture back to compile. */
   private drawn = 0;
   /** An effect that is rarely there is in the scene only while it draws, or every frame walks it (check:frame-cost); it stays until its shaders have compiled. */
-  private keep(o: THREE.Object3D, on: boolean): void {
-    if (on && !o.parent) this.stage.scene.add(o); else if (!on && o.parent && this.drawn > 2) o.removeFromParent();
+  private keep(o: THREE.Object3D, on: boolean, home: THREE.Object3D = this.stage.scene): void {
+    if (on && !o.parent) home.add(o); else if (!on && o.parent && this.drawn > 2) o.removeFromParent();
   }
   /** Add an effect's group to the effects' scene; `name` is its ?fxoff= name (view3d/fx-off.ts). */
   private show(o: THREE.Object3D, name?: string): void { if (name) o.name = name; this.stage.scene.add(o); }
@@ -507,6 +508,7 @@ export class Spells3D {
     this.quenches.update(t);
     this.sigils.group.visible = this.real('arcane');
     prof.begin('sigils'); if (this.sigils.group.visible) this.sigils.update(w, t, (x, z) => this.simHeight(x, z), this.lights); prof.end();
+    this.keep(this.sigils.meshes, this.real('arcane') && this.sigils.stonesUp, this.lightRoot);
     prof.begin('fields');
     if (this.real('shield')) this.fields.update(w, t, (x, z) => this.simHeight(x, z), this.lights, o.cam && !this.rehearsal ? this.fxCam : undefined);
     else this.fields.hide();

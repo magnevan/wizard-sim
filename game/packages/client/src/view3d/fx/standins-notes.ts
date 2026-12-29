@@ -7,7 +7,7 @@ import { turretZap } from './turret';
  */
 import { EL, EV, GUARD, MAX_SEATS, N_EL, imbueLine, ringReach, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GeyserWatch, type GeyserGo } from './geyser';
-import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isWaterRain, isShockBurst, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
+import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isWaterRain, isShockBurst, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneCarried, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
 import { TickList } from './tick-list';
 
 const TAU = Math.PI * 2;
@@ -118,7 +118,7 @@ export class StandinNotes {
         add(e.who >= MAX_SEATS ? 'slam' : 'burst', { r: e.amount ?? 1, look: e.look ?? (sp ? sp.look || sp.form : 0), heal: !!sp?.heal, real: owners({
           cold: e.who < MAX_SEATS && (isColdNova(sp) || isColdFog(sp)),   // cold.ts
           fire: e.who < MAX_SEATS && (isFireNova(sp) || isFirePatch(sp)),   // fire-wave.ts
-          arcane: (e.who < MAX_SEATS && isArcaneNova(sp)) || (e.look === EL.arcane && isZoneBlast(w, e)),   // fire-wave.ts (Arcane's colours)
+          arcane: (e.who < MAX_SEATS && (isArcaneNova(sp) || isArcaneCarried(sp))) || (e.look === EL.arcane && isZoneBlast(w, e)),   // arcane-nova.ts (its circle too when it carries an element)
           earth: e.who < MAX_SEATS && (isEarthQuake(sp) || (e.look === EL.earth && isZoneBlast(w, e))),   // earth-ground.ts (the Earthquake); a brute's or the sergeant's slam is the ring here
           water: e.who < MAX_SEATS && (isWaterNova(sp) || isWaterRain(sp)),   // water.ts (the Splash ring, Rain)
           // Steam's ring (steam.ts), and its cloud's landing (the cloud is zone-fog.ts's)

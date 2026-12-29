@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** A small deterministic PRNG (mulberry32) for building meshes. */
-function prng(seed: number): () => number {
+export function prng(seed: number): () => number {
   let a = (seed * 2654435761) >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;

@@ -11,7 +11,7 @@
  *
  * RollbackSession (rollback.ts) runs on the same input pipeline and packets.
  */
-import { INPUT_BYTES, NO_INPUT, decodeInput, encodeInput, hashWorld, quantize, step, type PlayerInput, type World } from '@wizard-sim/sim';
+import { INPUT_BYTES, NO_INPUT, decodeInput, encodeInput, hashWorld, quantize, step, tickOf, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { Transport } from './transport';
 
 const MSG_INPUTS = 1;
@@ -68,7 +68,7 @@ export class LockstepSession {
     for (let t = 0; t < delay; t++) this.inputs.set(t, seats.map(() => NO_INPUT));
   }
 
-  get tick(): number { return this.world.clock[0]; }
+  get tick(): number { return tickOf(this.world); }
   /** The tick the next local input will be scheduled for (a client keeps this about `delay` ahead of `tick`). */
   get nextScheduled(): number { return this.scheduled; }
   protected me(): number { return this.seats.indexOf(this.net.self); }

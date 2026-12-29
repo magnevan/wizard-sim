@@ -1,7 +1,9 @@
 {
   "archer": {"attack0": {"kind": "shot"}},
   "cult-priest": {"attack0": {"kind": "act"}},
-  "necromancer": {"attack0": {"kind": "act"}},
+  "necromancer": {"attack0": {"kind": "act"},
+    "call": {"kind": "act", "means": "He drives the shovel into the ground, raises his lantern as high as he can and looks up as if reading names off the sky, then brings it down sharply."},
+    "alone": {"kind": "act", "means": "He holds the lantern out and looks for his dead to one side, then the other, slumps, then straightens and grips the shovel ready to fight."}},
   "dead-knight": {"kneel": {"means": "asleep on his right knee, bent over his sword, which stands on its point with both hands on it; dead, so he does not breathe"}, "kneelup": {"means": "wakes on his knee: the head jerks up, then he leans on the sword and gets up as he stands to walk"}},
   "shaman": {"attack0": {"kind": "act"}},
   "goblin-shaman": {"attack0": {"kind": "act"}},

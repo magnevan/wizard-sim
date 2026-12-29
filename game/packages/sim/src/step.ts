@@ -2,7 +2,7 @@
  * One fixed step: step(world, inputs) advances the world by DT. It is the whole game as far as
  * netcode is concerned: same world + same inputs => same world, on every machine.
  *
- * Order: cheats (cheats.ts) -> the mode's presses -> seats (runes, queue, casts and channels; walking intent) -> the mode's
+ * In a moment (moment.ts) none of it runs: the world stands still. Else, in order: cheats (cheats.ts) -> the mode's presses -> seats (runes, queue, casts and channels; walking intent) -> the mode's
  * director (its encounter) -> nav -> enemies -> movement -> missiles -> zones -> structures -> surfaces ->
  * guards -> statuses -> collisions -> health -> deaths -> Doubles -> the mode's late checks (mode.ts) -> cheats that stay on.
  */
@@ -27,6 +27,7 @@ import { holdInWater, wadePace } from './wade';
 import { HIT_KIND, chillSlowOf, setHitKind, tickStatuses } from './hit';
 import { sureFooted, tickGuards, walkMult } from './guards';
 import { BTN, type PlayerInput } from './input';
+import { tickMoment, unmuted } from './moment';
 import { possessed } from './possess';
 import { DT, KIND, MAX_SEATS, PHASE, joinSeat, type World } from './world';
 
@@ -36,7 +37,9 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   w.events.length = 0;
   setHitKind(HIT_KIND.other); // module state isn't in the snapshot: a hit that names no kind must not see last tick's
   const b = w.bodies, s = w.seats, mode = w.mode;
-  const inputs = takeCheats(w, given);
+  const asked = takeCheats(w, given);
+  if (tickMoment(w, asked)) return;
+  const inputs = unmuted(w, asked);
   mode.press?.(w, inputs);
 
   for (let i = 0; i < MAX_SEATS; i++) {

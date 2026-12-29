@@ -13,7 +13,7 @@
  * scripts/read-report.mjs reads and replays one. why: code/2026-12-22-match-log
  */
 import {
-  EV, INPUT_BYTES, MAX_SEATS, encodeInput, hashSnapshot, hashWorld, inputsAt, overrides, quantize, snapshot, tuningRevision,
+  EV, INPUT_BYTES, MAX_SEATS, encodeInput, hashSnapshot, hashWorld, inputsAt, overrides, quantize, snapshot, tickOf, tuningRevision,
   type PartyState, type PlayerInput, type Snapshot, type World,
 } from '@wizard-sim/sim';
 import { fromB64, toB64 } from './net/bus';
@@ -213,7 +213,7 @@ export class MatchLog {
   beginOnline(place: Place, online: Online): void { this.begin(place, online, place.players); }
 
   private begin(place: Place, online: Online | null, seats: number): void {
-    const tick = this.world.clock[0], leg = new Leg(place, online, tick, seats, this.world);
+    const tick = tickOf(this.world), leg = new Leg(place, online, tick, seats, this.world);
     leg.notes = this.early; this.early = []; this.errors = 0; this.lastError = null;
     leg.key(tick, snapshot(this.world));
     this.legs.push(leg);
@@ -229,7 +229,7 @@ export class MatchLog {
 
   /** Offline, before a step. `edited`: the Tools panel has changed the world in this session, so check whether it did since the last step. */
   beforeStep(inputs: readonly PlayerInput[], edited: boolean): void {
-    const w = this.world, t = w.clock[0];
+    const w = this.world, t = tickOf(w);
     let leg = this.legs.at(-1);
     // a new room, a match left, a bench: the world isn't the one the last leg would step
     if (!leg || leg.online || leg.end !== t || leg.def !== w.def.id) { this.begin(this.place(), null, MAX_SEATS); leg = this.legs.at(-1)!; }
@@ -249,7 +249,7 @@ export class MatchLog {
 
   /** Offline, after a step. */
   afterStep(edited: boolean): void {
-    const leg = this.legs.at(-1), t = this.world.clock[0];
+    const leg = this.legs.at(-1), t = tickOf(this.world);
     if (!leg) return;
     const second = t % HASH_TICKS === 0, h = second || edited ? hashWorld(this.world) : 0;
     if (second) leg.hash(t, h);
@@ -285,7 +285,7 @@ export class MatchLog {
   note(kind: string, data: Record<string, string | number | boolean> = {}): void {
     const notes = this.legs.at(-1)?.notes ?? this.early;
     if (notes.length >= MAX_NOTES) notes.splice(0, MAX_NOTES / 4);
-    notes.push({ tick: this.world.clock[0], kind, ...data });
+    notes.push({ tick: tickOf(this.world), kind, ...data });
   }
 
   /** An error the page threw: MAX_ERRORS a leg, and one that repeats is counted on its first note. */
@@ -335,8 +335,8 @@ export class MatchLog {
     if (ms >= HITCH_MS) this.note('long frame', { ms: Math.round(ms) });
     if (now - s.since < SAMPLE_MS || !leg) return;
     // (a paused world adds no rows, or a page left on its menu would grow for ever)
-    if (leg.times.at(-1)?.[0] !== this.world.clock[0]) leg.times.push([
-      this.world.clock[0], Math.round((s.frames * 1000) / (now - s.since)), Math.round(s.worst), Math.round(net?.rtt ?? 0),
+    if (leg.times.at(-1)?.[0] !== tickOf(this.world)) leg.times.push([
+      tickOf(this.world), Math.round((s.frames * 1000) / (now - s.since)), Math.round(s.worst), Math.round(net?.rtt ?? 0),
       (net?.replayed ?? 0) - this.replayedWas, (net?.waited ?? 0) - this.waitedWas, net?.lag ?? 0,
       ...middleAndMost(this.rewinds.map((r) => r.ticks)), ...middleAndMost(this.rewinds.map((r) => r.ms)),
     ]);
@@ -346,7 +346,7 @@ export class MatchLog {
 
   /** Everything held, as it is now; `last`: only the room or match that is on. */
   async file(last = false): Promise<MatchLogFile> {
-    const tick = this.world.clock[0], now = packSnap(snapshot(this.world));
+    const tick = tickOf(this.world), now = packSnap(snapshot(this.world));
     const legs = this.legs.slice(last ? -1 : 0).map((l) => l.file());
     return { v: 1, legs: await Promise.all(legs), now: { tick, snap: await now } };
   }

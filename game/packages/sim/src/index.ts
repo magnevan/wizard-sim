@@ -8,6 +8,7 @@ export { spawnEnemy, spawnAlly, type EnemyOpts } from './spawn';
 export { onFixture, possessed, possession } from './possess';
 export { USED } from './used';
 export { MERCHANT_NEAR, WARES, buy, byMerchant, wareStop } from './merchant';
+export { MOMENT, MOMENTS, moment, momentNow, momentWaits, newMoment, type MomentName } from './moment';
 export { TIRED_STATE, castTires, newTired, restTired, setTired, tiredBring, tiredCarry, tiredRegen, tiredState, tiredWalk, tiredness } from './tired';
 export { FIGHT_COINS, ITEMS, newPack, packGive, packHas, packSet, packTake, type ItemId } from './pack';
 export { ONWARD, ROAD_MOST, nearOnward, onwardCarry, onwardDark, onwardSays, onwardSeats } from './onward';

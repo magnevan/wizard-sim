@@ -422,7 +422,7 @@ export class HelpPanel {
     if (toast) {
       const bar = this.view.hud.barRect();
       if (this.toast.textContent !== note) this.toast.textContent = note;
-      Object.assign(this.toast.style, { fontSize: size, left: `${Math.round(bar.x + bar.w / 2)}px`, top: `${Math.round(bar.y - 6)}px`, transform: 'translate(-50%, -100%)' });
+      Object.assign(this.toast.style, { fontSize: size, left: '50%', top: `${Math.round(bar.y - 6)}px`, transform: 'translate(-50%, -100%)' });
     }
   }
 

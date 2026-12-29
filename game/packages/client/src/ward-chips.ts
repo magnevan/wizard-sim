@@ -1,8 +1,9 @@
 /**
- * The wards that concern you and the buffs on you, as a row of chips on the HUD: first the wards you keep up (each costs you
- * Concentration), on yourself and on friends, then the ones friends keep up on you, round and filled in the giver's colour, then
- * the buffs you wear. A chip shows its elements; a ward you keep on a friend has their hat at its foot, and what a friend gave you
- * wears theirs. Round a buff runs a ring that empties with its time. A click ends that ward or buff.
+ * The wards that concern you and the buffs friends gave you, as a row of chips on the HUD with no words (pointing at one says what it is): first the
+ * wards you keep up (each costs you Concentration), on yourself and on friends, then, past a divider, what friends keep up on you. A ward
+ * is always a shield; a buff is always round, with a ring that empties with its time. One on a friend or from one is in that friend's
+ * colour. (A buff of your own is among your Bindings, binding-rings.ts.) A click ends that ward or buff.
+ * why: design/2026-12-29-the-screen-round-your-wizard
  */
 import { BUFF_CLICK, EL, MAX_SEATS, N_EL, STRUCT, T, WARD, WARD_CLICK, auraHolder, aurasOn, compile, elementName, isHaste, queueFromCounts, wardClickOn, wardsOn, type World } from '@wizard-sim/sim';
 import * as X from './art/px';
@@ -21,10 +22,9 @@ const isBuff = (c: Chip): c is BuffChip => c.click === BUFF_CLICK;
 /** The last seconds of a buff, when its chip pulses. */
 const LAST = 3;
 
-const SIZE = 44, GAP = 8, APART = 14;
-/** The widest the row grows (base px, up to the rune keyboard's frame): more chips than fit are drawn smaller. */
-export const WARD_ROOM = 262;
-
+/** A chip's size and the room each takes (base px), and between your own and your friends'. */
+export const CHIP = 44, PITCH = 54;
+const APART = 30;
 /** The wards seat i holds (its own first), then those it wears from friends. */
 export function wardChips(w: World, i: number): WardChip[] {
   const s = w.seats, held: WardChip[] = [], worn: WardChip[] = [];
@@ -48,6 +48,8 @@ export function auraTitle(w: World, k: number): string {
   if (!t) titles.set(key, t = compile(['sigil', ...els], 'self').title);
   return t;
 }
+/** The elements of the aura at index `k`, most runes first. */
+export const auraEls = (w: World, k: number): number[] => elsAt(w.seats.auraEls, k);
 /** The elements of the counts at slot `k`, most runes first. */
 const elsAt = (counts: Uint8Array, k: number): number[] => {
   const runes = counts.subarray(k * N_EL, (k + 1) * N_EL);
@@ -68,19 +70,15 @@ const named = (c: WardChip): string => {
 };
 const team = (seat: number): X.TeamPal => X.TEAMS[seat % X.TEAMS.length];
 
+/** What the row shows of seat i's: its wards, and the buffs friends gave it. */
+export const rowChips = (w: World, i: number): Chip[] => [...wardChips(w, i), ...buffChips(w, i).filter((c) => c.seat !== i)];
+
 /** What the chip says under the pointer. */
 export function wardTip(c: Chip, you: number): string {
   if (isBuff(c)) return `${c.title} on you${c.seat === you ? '' : ` from ${team(c.seat).name}`} · click to end it`;
   const n = named(c);
   if (c.click === WARD_CLICK.worn) return `${n} on you from ${team(c.seat).name} · click to end it`;
   return `Your ${c.stone ? n[0].toLowerCase() + n.slice(1) : n} on ${c.seat === you ? 'yourself' : team(c.seat).name} · click to end it`;
-}
-
-/** A small wizard's hat in a team's colour. */
-function hat(seat: number): HTMLElement {
-  const { main, trim, deep } = team(seat), e = mk('div', 'hat');
-  e.innerHTML = `<svg viewBox="0 0 20 20" width="20" height="20"><path d="M12 1 L15.5 13 L5 13 Z" fill="${main}" stroke="${deep}"/><path d="M5.6 11 L15 11 L15.5 13.6 L5 13.6 Z" fill="${trim}"/><ellipse cx="10.2" cy="15" rx="8.6" ry="2.8" fill="${main}" stroke="${deep}"/></svg>`;
-  return e;
 }
 
 /** What a chip shows, but for a buff's time: two chips alike in this are the same one. */
@@ -101,31 +99,37 @@ export class WardChips {
   private you = 0;
   /** When a chip was last clicked (ms). */
   private clicked = -Infinity;
-  /** What the row is drawn at. */
+  /** What the row is drawn at, and how wide it is then (base px). */
   private scale = 1;
+  width = 0;
 
-  /** `room`: how wide the row may be just now. */
-  update(w: World, i: number, room = WARD_ROOM): void {
-    const list: Chip[] = [...wardChips(w, i), ...buffChips(w, i)], key = `${i}|${room}|${list.map(same).join('|')}`;
+  /** `room`: how wide the row may be: more chips than fit are drawn smaller. `after`: something of yours stands before it. */
+  update(w: World, i: number, room: number, after: boolean): void {
+    const list: Chip[] = rowChips(w, i), key = `${i}|${room}|${after}|${list.map(same).join('|')}`;
     if (key === this.key) { this.times(list); return; }
     this.key = key; this.you = i; this.over = -1; this.tip.classList.remove('on');
-    let x = 0;
+    let x = 0, theirs = false, line = -1;
     this.chips = list.map((c, n) => {
-      if (n && c.click !== WARD_CLICK.held && list[n - 1].click !== c.click) x += APART;
-      const e = mk('div', `wchip${isBuff(c) ? ' buff' : c.click === WARD_CLICK.worn ? ' worn' : ''}${c.els.length > 1 ? ' two' : ''}`, mk('div', 'face'));
+      if (!theirs && c.click !== WARD_CLICK.held) { theirs = true; if (after || n) { x += APART; line = x - APART / 2; } }
+      const face = mk('div', 'face');
+      if (!isBuff(c)) face.innerHTML = `<svg viewBox="0 0 42 49"><path d="M21 2 39.5 7.500V24C39.500 36 31 43 21 47 11 43 2.500 36 2.500 24V7.500Z" fill="#2b1622" stroke="${c.seat === i ? '#d8c8bc' : team(c.seat).light}" stroke-width="3"/></svg>`;
+      const e = mk('div', `wchip${isBuff(c) ? ' buff' : c.click === WARD_CLICK.worn ? ' worn' : ''}${c.els.length > 1 ? ' two' : ''}`, face);
       if (isBuff(c)) e.append(mk('div', 'time'));
       for (const icon of c.els.length ? c.els.slice(0, 2).map(elementName) : [isBuff(c) ? 'b-haste' : 'shield']) e.append(img(icon));
-      if (c.seat !== i) { e.style.setProperty('--team', team(c.seat).light); e.style.setProperty('--fill', team(c.seat).dark); e.append(hat(c.seat)); }
+      if (c.seat !== i) e.style.setProperty('--team', team(c.seat).light);
       e.append(mk('div', 'x', '✕'));
-      e.style.left = `${x}px`;
+      e.style.left = `${x + (PITCH - CHIP) / 2}px`;
       const at = { c, x, e };
-      x += SIZE + GAP;
+      x += PITCH;
       return at;
     });
-    this.scale = Math.min(1, room / Math.max(1, x - GAP));
+    this.scale = Math.min(1, room / Math.max(1, x));
+    this.width = x * this.scale;
     this.root.style.transform = this.scale < 1 ? `scale(${this.scale})` : '';
     this.tip.style.transform = this.scale < 1 ? `scale(${1 / this.scale})` : ''; // its words stay readable
-    this.root.replaceChildren(...this.chips.map((c) => c.e), this.tip);
+    const extra: HTMLElement[] = [];
+    if (line >= 0) { const l = mk('div', 'wline'); l.style.left = `${line}px`; extra.push(l); }
+    this.root.replaceChildren(...extra, ...this.chips.map((c) => c.e), this.tip);
     this.left = [];
     this.times(list);
   }
@@ -143,13 +147,10 @@ export class WardChips {
     });
   }
 
-  /** Whether any chip shows. */
-  get shown(): boolean { return this.chips.length > 0; }
-
   /** The chip at (x, y) base px from the row's corner, or -1. */
   at(x: number, y: number): number {
-    const u = x / this.scale, v = (y - SIZE) / this.scale + SIZE; // (it shrinks toward its lower left corner)
-    return v < 0 || v > SIZE ? -1 : this.chips.findIndex((c) => u >= c.x && u <= c.x + SIZE);
+    const u = x / this.scale, v = (y - CHIP) / this.scale + CHIP; // (it shrinks toward its lower left corner)
+    return v < 0 || v > CHIP ? -1 : this.chips.findIndex((c) => u >= c.x && u < c.x + PITCH);
   }
 
   hover(n: number): void {

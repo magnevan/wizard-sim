@@ -83,7 +83,7 @@ const NO_LEAP = { crouch: 0, up: 0 } as const;
 /** A small one that leaps (archetypes.ts `leaps`): how far its back bends as it gets ready, radians; how high it goes, u; and how fast it comes down when it has hit somebody on its way, u/s. */
 const LEAPS = { crouch: 0.5, high: 1, falls: 5 } as const;
 /** How far body i is bent for its leap now, and how high it is in it. */
-function leaping(w: World, i: number, alpha: number): { crouch: number; up: number } {
+export function leaping(w: World, i: number, alpha: number): { crouch: number; up: number } {
   const b = w.bodies, c = b.kind[i] === KIND.enemy ? ARCHETYPES[b.arch[i]].charge : undefined;
   if (!c?.leaps) return NO_LEAP;
   const age = (b.aiT[i] + alpha) / 60;

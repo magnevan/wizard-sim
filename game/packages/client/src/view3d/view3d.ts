@@ -49,8 +49,7 @@ import { BasinView } from './basin';
 import { FlameView, flameBodyFx } from './flame';
 import { IceView, iceBodyFx } from './ice';
 import { WadeView } from './wade';
-import { SnowTracks, snowDepth } from '../world/snow-sheet';
-import { LAND_U } from '../world/land-look';
+import { SnowTracks, takesTracks, type Walker } from '../world/snow-tracks';
 import { EnemyMagicView } from './enemy-magic';
 import { HarborView } from './harbor';
 import { HarborLook } from './harbor-look';
@@ -127,7 +126,7 @@ import { isLand } from '../scenario-list';
 import { freeze } from './kit-batch';
 import { sceneX, sceneZ, setSceneOrigin, simX, simY } from './scene-map';
 import { model } from '../art/model-pose';
-import { Bodies3D } from './bodies';
+import { Bodies3D, leaping } from './bodies';
 import { FOE_MODEL } from './bodies-track';
 import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
@@ -724,6 +723,9 @@ export class View3D implements GameView {
       this.fader.dispose();
       (this as { fader: Fader }).fader = new Fader(this.kit.occluders);
       this.ground.invalidate();
+      // (made with the land, so that its shader is warmed up with the rest)
+      if (takesTracks()) { this.snowTracks ??= new SnowTracks((x, z) => this.kit.heightAt(x, z)); this.scene.add(this.snowTracks.mesh); }
+      if (this.snowTracks) { this.snowTracks.clear(); this.snowTracks.mesh.visible = takesTracks(); }
       this.fader.enabled = enabled;
       this.bodies.showWardrobe(true);
       if (this.loading !== scene) return;   // (another load has taken over, and warms up at its end)
@@ -1012,16 +1014,15 @@ export class View3D implements GameView {
       if (on) { const [x, y] = this.drawnAt(w, s, alpha), p = ground(x, y); l.position.set(p.x, p.y + WIZ_H + 0.4, p.z); }
     }
     // the grass parts round whoever stands in it: the eight bodies nearest the view's middle (kit-ground.ts)
-    const walkers: { x: number; z: number; r: number; d: number }[] = [], tread: { id: number; x: number; z: number; r: number }[] = [];
+    const walkers: { x: number; z: number; r: number; d: number }[] = [], tread: Walker[] = [];
     for (let i = 0; i < MAX_BODIES; i++) {
       if (!b.kind[i]) continue;
       const [x, y] = this.drawnAt(w, i, alpha), p = ground(x, y);
       if (onKeepersStone(w, b.x[i], b.y[i])) continue;   // (no grass on it for feet to stand in)
-      tread.push({ id: i, x: p.x, z: p.z, r: Math.max(0.3, b.r[i]) });
+      tread.push({ id: i, x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), up: leaping(w, i, alpha).up > 0.1 });
       walkers.push({ x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), d: (p.x - t.x) ** 2 + (p.z - t.z) ** 2 });
     }
-    LAND_U.sdSun.value = [snz.x, snz.y, snz.z];
-    if (snowDepth() > 2) (this.snowTracks ??= new SnowTracks()).sync(tread, t);
+    if (this.snowTracks?.mesh.visible) this.snowTracks.sync(tread);
     setGrassPushers(walkers.sort((a, c) => a.d - c.d).slice(0, 8));
     prof.end();
     prof.begin('kit');

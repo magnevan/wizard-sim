@@ -8,7 +8,7 @@ import { opt } from '../dev-options';
 
 /** The lands by the number the shader knows them by; 0 is the plain country. */
 const LANDS = ['', 'chalk', 'pass'] as const;
-export const LAND_U = { grLand: { value: 0 }, /** how much of the ground snow covers, 0 to 1, low down and at the land's top (the pass) */ grSnow: { value: [0, 0] }, /** the land's top (u): the snow lies deepest there */ grTop: { value: [0, 0] }, /** trial (?snowdepth=): 0 flat snow, 1 its thickness worked into the ground's picture, 2 drawn by snow-sheet.ts, and only its shade lies on the ground */ sdMode: { value: 0 }, /** towards the sun, scene axes */ sdSun: { value: [0.5, 0.7, 0.4] } };
+export const LAND_U = { grLand: { value: 0 }, /** how much of the ground snow covers, 0 to 1, low down and at the land's top (the pass) */ grSnow: { value: [0, 0] }, /** the land's top (u): the snow lies deepest there */ grTop: { value: [0, 0] } };
 /** The land's painted rock (textures/land-rock-<name>.png), laid over every stone in it by where it lies in the world, and tiles of it to the u; 0 while there is no painting. */
 const ROCK_U = { landRockMap: { value: null as THREE.Texture | null }, landRockS: { value: 0 }, /** the steps' own earth (textures/bank-earth), for the earth between a cliff's stones */ landEarthMap: { value: null as THREE.Texture | null } };
 /** u across a tile of each painting. Chalk's holds two seams of flint, so it goes at most twice up the tallest cliff. */
@@ -140,8 +140,7 @@ vec3 passWay(vec3 c, vec2 p, float rut, float worn) {
   } else c *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.5, d)) * (1.0 - worn);
   return mix(c, straw, hem);
 }
-// ---- thick snow (trial, ?snowdepth=). why: snow-sheet.ts
-uniform float sdMode; uniform vec3 sdSun;
+// ---- the pass's snow, which lies thick. why: code/2026-12-29-thick-snow
 // x: how surely snow lies at p, over 0 it does; y: how deep in the drift, 0 to 1. The same field as the flat snow's in landGrass, without its finest grain: snow's edge is soft
 vec2 snowF(vec2 p) {
   vec4 s = grBand(p, 0.0);
@@ -151,6 +150,7 @@ vec2 snowF(vec2 p) {
   float comb = lwN(w * vec2(0.32, 1.3) + 5.0) * 0.75 + lwN(w * vec2(0.8, 2.6) + 23.0) * 0.25;
   return vec2(lg + (comb - 0.5) * 0.75 + (lwN(p * 2.1) - 0.5) * 0.14 - 0.5 - 0.7 * smoothstep(0.6, 1.0, s.r) * (1.0 - lg) + 0.14 * smoothstep(0.75, 1.0, lg), lg);
 }
+#ifndef GR_CARD
 // x: u inside the snow's edge (under 0 outside it), well inside it as far as it need be; y: how deep in the drift
 vec2 snowIn(vec2 p) { vec2 f = snowF(p); float g = length(vec2(snowF(p + vec2(0.25, 0.0)).x, snowF(p + vec2(0.0, 0.25)).x) - f.x) / 0.25; return vec2(clamp(f.x / max(g, 0.16), -2.0, 1.0) + 0.6 * smoothstep(0.10, 0.28, f.x), f.y); }
 // how thick it lies (u), from snowIn: a rounded lip, then deeper into the drift, in soft heaps
@@ -159,12 +159,36 @@ float snowThick(vec2 p, vec2 d) {
   float t = 1.0 - min(d.x / 0.75, 1.0);
   return (1.0 - t * t) * (0.24 + 0.24 * d.y + (0.12 + 0.26 * d.y) * (lwN(p * vec2(0.20, 0.33) + 61.0) * 0.7 + lwN(p * vec2(0.5, 0.8) + 9.0) * 0.3 - 0.4));
 }
-// how much of the sun a point at height y over the ground still has, past the snow beside it
-float snowSun(vec2 p, float y) {
-  float lit = 1.0; vec2 to = sdSun.xz / max(sdSun.y, 0.2);
-  for (int k = 1; k <= 4; k++) { float h = y + 0.11 * float(k); vec2 q = p + to * (h - y); lit = min(lit, 1.0 - smoothstep(-0.02, 0.10, snowThick(q, snowIn(q)) - h)); }
-  return lit;
+// The ground at p with snow on it: g is the bare ground there. The camera never turns, so the near side it sees of the snow can be worked out here and baked
+// with the rest: from the top down along its look, the first point under the snow; then the snow's tilt there, and the sun on it past the snow beside it.
+// One loop with one place that asks how thick it lies: written out step by step the same work compiled many times over.
+const vec3 snToSun = vec3(-0.799, 0.545, 0.254);   // (the land's afternoon sun, mood.ts 'mountain': what is baked can't follow the hours)
+vec3 snowOn(vec2 p, vec3 g) {
+  float lo = 0.0, hi = 0.68, m = 0.0, t0 = 0.0, tx = 0.0, sun = 1.0, foot = 1.0; vec2 q = p; bool on = false;
+  for (int k = 0; k < 22; k++) {
+    // 0, 1: is there any near; 2 to 10: down in steps; 11 to 14: closer, by halves; 15 to 17: its tilt; 18 to 21: toward the sun
+    vec2 a = p;
+    if (k == 1) a.y += 0.5;
+    else if (k > 1 && k < 11) { if (on) continue; m = 0.66 - 0.0825 * float(k - 2); if (m <= 0.0) continue; a.y += m * 0.95; }
+    else if (k > 10 && k < 15) { if (!on) continue; m = 0.5 * (lo + hi); a.y += m * 0.95; }
+    else if (k > 14 && k < 18) { if (!on) continue; q = p + vec2(0.0, lo * 0.95); a = q + (k == 16 ? vec2(0.07, 0.0) : k == 17 ? vec2(0.0, 0.07) : vec2(0.0)); }
+    else if (k > 17) { m = lo + 0.11 * float(k - 17); a = q + snToSun.xz / snToSun.y * (m - lo); }
+    vec2 d = snowIn(a);
+    if (k == 0) { foot = d.x; continue; }
+    if (k == 1) { if (max(foot, d.x) < -1.9) return g; continue; }
+    float t = snowThick(a, d);
+    if (k < 11) { if (t >= m) { on = true; lo = m; } else hi = m; }
+    else if (k < 15) { if (t >= m) lo = m; else hi = m; }
+    else if (k == 15) t0 = t;
+    else if (k == 16) tx = t;
+    else if (k == 17) hi = t;
+    else sun = min(sun, 1.0 - smoothstep(-0.02, 0.10, t - m));
+  }
+  if (!on) return g * mix(0.62, 1.0, smoothstep(0.0, 0.45, -foot)) * mix(vec3(0.42, 0.47, 0.62), vec3(1.0), sun);
+  vec3 n = normalize(vec3((t0 - tx) / 0.07, 1.0, (t0 - hi) / 0.07)); float lit = clamp(dot(n, snToSun) / snToSun.y, 0.0, 1.35) * sun;
+  return landT(1.0, q, 9.0) * 0.98 * mix(vec3(0.46, 0.60, 0.86), vec3(1.0), min(lit, 1.0)) * mix(vec3(0.60, 0.73, 0.96), vec3(1.0), smoothstep(0.45, 0.97, n.y)) * (1.0 + 0.25 * max(lit - 1.0, 0.0));
 }
+#endif
 // grass at p. c: as the country has it; bare: how much of it is earth; lg: how long it has grown
 vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
   if (grLand < 0.5) return c;
@@ -176,26 +200,7 @@ vec3 landGrass(vec3 c, vec2 p, float bare, float lg) {
   return l * (grLand > 1.5 ? vec3(1.75, 1.40, 0.62) : vec3(0.92, 1.30, 0.44));
   #else
   if (grLand > 1.5) {
-if (sdMode > 0.5 && grOn > 0.5) {
-      float near = snowF(p).x; vec2 q = p; float h = 0.0;
-      
-      if (sdMode > 1.5) { if (near > 0.03) return landT(1.0, p, 9.0) * 0.98; vec3 g = mix(passGround(p, bare), c, smoothstep(0.85, 1.0, bare)); return near > -0.9 ? g * mix(0.62, 1.0, smoothstep(0.0, 0.45, -snowIn(p).x)) * mix(vec3(0.42, 0.47, 0.62), vec3(1.0), snowSun(p, 0.0)) : g; }
-      // (the camera never turns, so what it sees of the snow's near side can be worked out once: from the top down along its look, the first point under the snow)
-      if (near < -0.9 && snowF(p + vec2(0.0, 0.5)).x < -0.5) return mix(passGround(p, bare), c, smoothstep(0.85, 1.0, bare));
-      bool on = false; float was = 0.68; 
-      for (int k = 0; k < 9 && !on; k++) { float y = 0.66 - 0.0825 * float(k); vec2 a = p + vec2(0.0, y * 0.95); if (snowThick(a, snowIn(a)) >= y && y > 0.0) { on = true; q = a; h = y; } else was = y; }
-      if (on) { float lo = h, hi = was; for (int k = 0; k < 4; k++) { float m = 0.5 * (lo + hi); vec2 a = p + vec2(0.0, m * 0.95); if (snowThick(a, snowIn(a)) >= m) lo = m; else hi = m; } h = lo; q = p + vec2(0.0, h * 0.95); }
-      if (!on) return mix(passGround(p, bare), c, smoothstep(0.85, 1.0, bare)) * mix(0.62, 1.0, smoothstep(0.0, 0.45, -snowIn(p).x)) * mix(vec3(0.42, 0.47, 0.62), vec3(1.0), snowSun(p, 0.0));
-      float a = snowThick(q, snowIn(q)), dx = snowThick(q + vec2(0.07, 0.0), snowIn(q + vec2(0.07, 0.0))) - a, dz = snowThick(q + vec2(0.0, 0.07), snowIn(q + vec2(0.0, 0.07))) - a;
-      vec3 n = normalize(vec3(-dx / 0.07, 1.0, -dz / 0.07)); float lit = clamp(dot(n, sdSun) / sdSun.y, 0.0, 1.35) * snowSun(q, h);
-      return landT(1.0, q, 9.0) * 0.98 * mix(vec3(0.46, 0.60, 0.86), vec3(1.0), min(lit, 1.0)) * mix(vec3(0.60, 0.73, 0.96), vec3(1.0), smoothstep(0.45, 0.97, n.y)) * (1.0 + 0.25 * max(lit - 1.0, 0.0));
-    }
-    // snow lies where the wind lets it (lg), swept into long tongues; the ground shows between
-    vec2 w = vec2(dot(p, vec2(0.93, 0.37)), dot(p, vec2(-0.37, 0.93)));
-    float comb = lwN(w * vec2(0.32, 1.7) + 5.0) * 0.6 + lwN(w * vec2(0.8, 4.2) + 23.0) * 0.4;
-    float s = smoothstep(0.42, 0.58, lg * smoothstep(1.6, 3.4, lwRoad) + (comb - 0.5) * 0.75 + (lwN(p * 3.7) - 0.5) * 0.30 + (lwN(p * 11.0) - 0.5) * 0.22);
-    vec3 g = s < 0.99 ? passGround(p, bare) * (1.0 - 0.45 * smoothstep(0.0, 0.5, s)) : vec3(0.0), snow = s > 0.01 ? landT(1.0, p, 9.0) * 0.98 : vec3(0.0);
-    return mix(mix(g, snow, s), c, smoothstep(0.85, 1.0, bare) * (1.0 - s * smoothstep(0.3, 0.6, lg)));   // (where snow has drifted it lies on trodden earth too, whole)
+    return snowOn(p, mix(passGround(p, bare), c, smoothstep(0.85, 1.0, bare)));
   }
   // turf the sheep keep short, in broad calm swells of light and dark; pale and dry where it grows long
   float drift = smoothstep(0.25, 0.8, lg + (lwN(p * vec2(0.7, 1.6)) - 0.5) * 0.5), swell = lwN(p * vec2(0.045, 0.10) + 13.0) * 0.7 + lwN(p * vec2(0.13, 0.27) + 37.0) * 0.3;

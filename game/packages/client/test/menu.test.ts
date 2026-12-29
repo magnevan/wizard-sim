@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { KIND, ROOM_DIMS, createWorld, joinSeat } from '@wizard-sim/sim';
-import { CHECKPOINT_NAMES, rolls } from '../src/scenario-list';
+import { CHECKPOINT_NAMES, LAND_STORIES, rolls } from '../src/scenario-list';
 import { GROUPS, OFFERED, SCENARIOS, checkpointsOf, fromLocation, hashFor, isPlayable, roomOf, scenarioById, scenarioForKey, scenarioOfRoom, worldFor } from '../src/scenarios';
 import { escAction, goesAhead, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavState } from '../src/menu-nav';
 import { PAD, type PadState } from '../src/gamepad';
@@ -15,15 +15,16 @@ describe('the scenario registry', () => {
     expect(SCENARIOS.every(isPlayable)).toBe(true);
   });
 
-  it('has only rooms with a kit scene', () => {
-    expect(SCENARIOS.map((s) => s.id).sort()).toEqual(['barrow', 'buildings', 'challenge', 'court', 'district', 'drum', 'flame', 'foes', 'furrow', 'ice', 'infirmary', 'land', 'lengths', 'oath', 'opening', 'portals', 'practice', 'sledge', 'stag', 'survive', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'wide', 'wilds']);
+  it('has only rooms with a kit scene, and the finished stories', () => {
+    expect(SCENARIOS.filter((s) => s.kind !== 'story').map((s) => s.id).sort()).toEqual(['barrow', 'buildings', 'challenge', 'court', 'district', 'drum', 'flame', 'foes', 'furrow', 'ice', 'infirmary', 'land', 'lengths', 'oath', 'opening', 'portals', 'practice', 'sledge', 'stag', 'survive', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'wide', 'wilds']);
     expect(scenarioById('sanctum')).toBeUndefined();
   });
 
   it('offers the game first and then the tests, and keeps outdated rooms reachable by URL only', () => {
     expect(SCENARIOS.filter((s) => s.hidden).map((s) => s.id).sort()).toEqual(['buildings', 'court', 'district', 'drum', 'flame', 'ice', 'infirmary', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'wilds']);
-    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'wide', 'land', 'survive', 'practice', 'challenge', 'foes', 'barrow', 'lengths', 'furrow', 'stag', 'sledge', 'oath', 'portals', 'trip']);
-    expect(GROUPS.map((g) => [g.title, g.scenarios.map((s) => s.id)])).toEqual([['The game', ['opening', 'wide', 'land', 'survive', 'practice']], ['Tests', ['challenge', 'foes', 'barrow', 'lengths', 'furrow', 'stag', 'sledge', 'oath', 'portals', 'trip']]]);
+    const stories = LAND_STORIES.map((s) => `story.${s.id}`);
+    expect(OFFERED.map((s) => s.id)).toEqual(['opening', 'wide', 'land', 'survive', 'practice', ...stories, 'challenge', 'foes', 'barrow', 'lengths', 'furrow', 'stag', 'sledge', 'oath', 'portals', 'trip']);
+    expect(GROUPS.map((g) => [g.title, g.scenarios.map((s) => s.id)])).toEqual([['The game', ['opening', 'wide', 'land', 'survive', 'practice']], ['Stories', stories], ['Tests', ['challenge', 'foes', 'barrow', 'lengths', 'furrow', 'stag', 'sledge', 'oath', 'portals', 'trip']]]);
     expect(OFFERED.filter((s) => s.blurb.length > 80).map((s) => s.id)).toEqual([]); // one line each
     expect(OFFERED.filter((s) => s.kind === 'campaign').map((s) => s.id)).toEqual(['opening']);
   });

@@ -187,10 +187,12 @@ function people(): void {
 let more = false, moreAt = false;
 /** The host picked the card of a land nobody has walked: rolls which one. It counts unless they have picked something else meanwhile. */
 let rolling = false;
+/** What the host picked to come to the land they have, so that a story's own row is lit and not the wide land's. A friend sees a wide land. */
+let rolled: { of: string; land: string } | undefined;
 const roll = (of: string): void => {
   const before = room.pick;
   rolling = true; draw();
-  void rollLand(of).then((s) => { rolling = false; if (room.isHost && !room.go && room.pick === before) room.setPick({ scenario: s.id }); draw(); });
+  void rollLand(of).then((s) => { rolling = false; if (room.isHost && !room.go && room.pick === before) { rolled = { of, land: s.id }; room.setPick({ scenario: s.id }); } draw(); });
 };
 /** The cards that come first, last first: a wide land and a road nobody has walked, then the game's opening. */
 const FIRST = ['opening', ANY_LAND, ANY_WIDE];
@@ -200,7 +202,7 @@ function places(): HTMLElement {
   const boss = room.nameOf(room.host) || 'The host';
   box.append(el('h2', '', 'Where to?'));
   const card = (s: (typeof OFFERED)[number]): void => {
-    const on = room.pick.scenario === s.id || (isLand(room.pick.scenario) && s.id === (isWide(room.pick.scenario) ? ANY_WIDE : ANY_LAND));
+    const on = room.pick.scenario === s.id || (isLand(room.pick.scenario) && s.id === (mine && rolled?.land === room.pick.scenario ? rolled.of : isWide(room.pick.scenario) ? ANY_WIDE : ANY_LAND));
     if (!mine && !on) return;
     const c = el('div', `lb-place${on ? ' on' : ''}`), b = button('', '', () => (rolls(s.id) ? roll(s.id) : room.setPick({ scenario: s.id }))), words = el('span');
     b.dataset.scenario = s.id; b.disabled = !mine;
@@ -227,11 +229,12 @@ function places(): HTMLElement {
     }
     box.append(c);
   };
-  const cards = OFFERED.filter((s) => s.card), rest = OFFERED.filter((s) => !s.card);
+  const cards = OFFERED.filter((s) => s.card), stories = OFFERED.filter((s) => s.kind === 'story'), rest = OFFERED.filter((s) => !s.card && s.kind !== 'story');
   // a prepared road, picked when no dealt land could be had (lands.ts), isn't offered, but whoever is here must see where they're going
   const picked = scenarioNamed(room.pick.scenario);
   if (picked?.hidden) cards.push(picked);
   cards.sort((a, b) => FIRST.indexOf(b.id) - FIRST.indexOf(a.id)).forEach(card);
+  if (mine && stories.length) { box.append(el('h2', '', 'Stories')); stories.forEach(card); }
   if (mine) {
     const open = button('lb-more', more ? 'Fewer places' : 'More places', () => { more = !more; draw(); });
     open.setAttribute('aria-expanded', String(more));

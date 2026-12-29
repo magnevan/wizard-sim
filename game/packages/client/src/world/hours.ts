@@ -31,10 +31,11 @@ const veil: Mood = { ...gold, sun: 0, sunCol: 0xffc090, sky: 0xa8b0d6, ground: 0
 const veilGrade = plain({ gA: [1, 0.92, 0.15, 0.9], gWarm: [1.05, 0.99, 0.95], gCool: [0.95, 0.96, 1.1], gLift: [0.06, 0.05, 0.09] });
 
 /** The hours in order; two at one hour, where it changes from the first to the second in no time. */
+/** The night of a camp: a thin blue moon, dark enough that the fire is what lights the camp, light enough to see who comes. */
+const CAMP: Look = { at: HOUR.night, mood: { ...gold, sun: 1.5, sunCol: 0x8fa8ff, sunAt: [40, 34, -14], sky: 0x5f78b8, ground: 0x303a54, hemi: 0.95, exposure: 1.1, env: 0, lamps: 0.8, dapple: { ...noLeaves, streak: DAWN_STREAK }, glitter: 0.8, softShadow: 1.2, shadowLift: 0.3, clouds: 0, sheen: 0.2, water: { shallow: 0x2a6a80, deep: 0x0c2c44, sky: 0x4a5a8c } },
+    grade: plain({ gA: [1, 0.66, 0.15, 1], gWarm: [1.06, 0.99, 0.92], gCool: [0.94, 0.98, 1.08], gLift: [0.03, 0.035, 0.06], gSplit: [0.15, 0.6, 0, 10] }) };
 export const LOOKS: readonly Look[] = [
-  // the night of a camp: a thin blue moon, dark enough that the fire is what lights the camp, light enough to see who comes
-  { at: HOUR.night, mood: { ...gold, sun: 1.5, sunCol: 0x8fa8ff, sunAt: [40, 34, -14], sky: 0x5f78b8, ground: 0x303a54, hemi: 0.95, exposure: 1.1, env: 0, lamps: 0.8, dapple: { ...noLeaves, streak: DAWN_STREAK }, glitter: 0.8, softShadow: 1.2, shadowLift: 0.3, clouds: 0, sheen: 0.2, water: { shallow: 0x2a6a80, deep: 0x0c2c44, sky: 0x4a5a8c } },
-    grade: plain({ gA: [1, 0.66, 0.15, 1], gWarm: [1.06, 0.99, 0.92], gCool: [0.94, 0.98, 1.08], gLift: [0.03, 0.035, 0.06], gSplit: [0.15, 0.6, 0, 10] }) },
+  CAMP,
   // before sunrise: blue light from the sky alone, soft, with the lamps lit
   { at: HOUR.dark, mood: { ...gold, sun: 1.7, sunCol: 0xb4bfea, sunAt: [40, 34, -14], sky: 0x9aaace, ground: 0x6a6074, hemi: 1.6, exposure: 1.2, env: 0, lamps: 0.6, dapple: { ...noLeaves, streak: DAWN_STREAK }, glitter: 0.6, softShadow: 1.2, shadowLift: 0.35, clouds: 0, sheen: 0.3, water: { shallow: 0x3a86a8, deep: 0x123a5c, sky: 0x6a86c0 } },
     grade: plain({ gA: [1, 0.78, 0.15, 1], gWarm: [1.04, 0.99, 0.95], gCool: [0.95, 0.98, 1.06], gLift: [0.05, 0.055, 0.085], gSplit: [0.15, 0.6, 0, 10] }) },
@@ -54,6 +55,8 @@ export const LOOKS: readonly Look[] = [
   // after it: the afterglow in the west, rose and slate, the lamps full
   { at: HOUR.dusk, mood: { ...gold, sun: 1.7, sunCol: 0xcfa4c0, sunAt: [-44, 28, 14], sky: 0x8290c8, ground: 0x584a60, hemi: 1.25, exposure: 1.1, env: 0, lamps: 0.7, dapple: noLeaves, glitter: 0.6, softShadow: 1.2, shadowLift: 0.3, clouds: 0, sheen: 0.3, water: { shallow: 0x4a7898, deep: 0x1c2c54, sky: 0xa87a98 } },
     grade: plain({ gA: [1, 0.82, 0.15, 1], gWarm: [1.05, 0.98, 0.95], gCool: [0.98, 0.95, 1.06], gLift: [0.06, 0.05, 0.085], gSplit: [0.15, 0.6, 0, 10] }) },
+  // the night somebody walks about in: the camp's moon on the evening's side, a little brighter, since there is no fire to see by
+  { at: HOUR.late, mood: { ...CAMP.mood, sun: 1.65, sunAt: [-42, 32, 14], hemi: 1.02, dapple: noLeaves }, grade: CAMP.grade },
 ];
 /** The scenes whose hours go by, over the golden mood. */
 export const SCENE_HOURS: ReadonlySet<string> = new Set(['opening', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6', 'stag']);

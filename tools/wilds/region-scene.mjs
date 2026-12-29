@@ -29,7 +29,7 @@ const VERGE = 13, FIELD = 64, WOOD = 25, VEIL = 16;
 /** The same for a trunk taller than the camera (trip-scene.mjs). */
 const CAMERA = 34;
 /** The troubles that are told by people of their own (sim land-tales.ts), and u along the way from the start that the first of them waits: no nearer, no further, and at best; `next`: road points from the first to the second of the gang's. */
-const TOLD = new Set(['taking', 'chief']), TALE = { from: 46, to: 260, best: 90, next: [14, 45] };
+const TOLD = new Set(['taking', 'chief', 'lamps']), TALE = { from: 46, to: 260, best: 90, next: [14, 45] };
 /** u between the middles of two stops, at the least. */
 const APART = 78;
 /** m the water lies under its banks. */
@@ -148,7 +148,10 @@ function track(camp) {
     if (Array.from({ length: 16 }, (_, k) => [PLACES[camp].r + 8, (PLACES[camp].r + 8) / 2].map((r) => [mid[0] + r * Math.cos(k * Math.PI / 8), mid[1] + r * Math.sin(k * Math.PI / 8)])).flat().concat([mid]).some((p) => wetAt(...p)) || line.filter((p) => wetAt(...p)).length > 1 || villages.some((n) => line.some((p) => dist(at2(n), p) < 74))) continue;
     const off = near(mid);
     if (off < 46 || [4, 7, 13, 16].some((k) => near(line[k]) < 17)) continue;
-    const score = Math.min(off, 80) - long * 0.12;
+    // (the old stones lie on another side of the land than the camp that has the antlers: that is a walk by itself)
+    const others = camp === 'oldstones' ? edges.filter((e) => e.track).map((e) => dist(e.pts[e.pts.length >> 1], mid)) : [];
+    if (others.some((d) => d < 170)) continue;
+    const score = Math.min(off, 80) - long * 0.12 + others.reduce((s, d) => s + Math.min(d, 420) * 0.2, 0);
     if (!best || score > best.score) best = { score, a, b, line };
   }
   if (!best) return false;
@@ -313,7 +316,8 @@ const slots = edges.filter((e) => !e.track && !e.out).flatMap((e) => e.pts.map((
 for (let k = slots.length - 1; k > 0; k--) { const q = Math.floor(rnd() * (k + 1)); [slots[k], slots[q]] = [slots[q], slots[k]]; }
 const tryAt = (ids) => { for (const { e, i } of slots) for (const id of ids(e, i)) { const s = used.has(id) ? null : room(id, e, i); if (s) { used.add(id); spots.push(s); return true; } } return false; };
 // (the dark town first, which takes most room; a land with none for it has the goblins' chief instead, whose camp is there already)
-if (trouble.cause === 'town' && !tryAt(() => ['town'])) {
+if (trouble.name === 'lamps') { if (!spots.some((s) => s.id === 'oldstones')) throw new Error('no place for the old stones'); if (!tryAt(() => ['town'])) throw new Error('no room for the dark town'); }
+if (trouble.cause === 'town' && !used.has('town')) {
   if (!edges.some((e) => e.track === 'camp')) throw new Error('no room for the dark town, nor for a camp');
   trouble = { name: 'chief', ...TROUBLES.chief };
 }
@@ -739,6 +743,14 @@ if (TOLD.has(trouble.name)) {
     // (and to one side of it, so that what is said doesn't hide it)
     mark('hanna', ...p); mark('hanna-0', ...off(5, -1.8), 0.8); sides('calm-cart', e.pts, i); return true;
   })) throw new Error('no place by the road for whoever waits there');
+  // (Signe has put her ladder down, with its barrel of oil: it stands behind her, up the screen from the road)
+  if (trouble.name === 'lamps' && !order.some(({ e, i, p }) => {
+    const { ux, off } = from(e, i);
+    if (Math.abs(ux) < 0.6 || !clear(...off(4.6, -1.6), 1) || !put('dress.lamplighter-ladder', ...off(6.6, 1.6), 1.5, { keep: 1.4, level: 2, turn: 'S', name: "Signe's ladder" })) return false;
+    mark('signe', ...p); mark('signe-0', ...off(4.6, -1.6), 0.8); trodden([off(5, -1.4), off(5.6, 1.4)], 1.4, 'where the ladder was put down'); sides('calm-signe', e.pts, i); return true;
+  })) throw new Error('no place by the road for whoever waits there');
+  // (those in the town by day, and once it is over: where the town's own stand at night)
+  if (trouble.name === 'lamps') { for (const id of ['halvard', 'signe-home']) mark(id, cause.x, cause.y); for (const id of ['calm-town', 'calm-inn', 'calm-lit']) sides(id, cause.e.pts, cause.i); }
   // (Morten's gate stands open, its bar laid along the verge, so that nobody has to stop for it: he and his two goblins are to one side of the post that is up the screen, which would hide them from behind. Sissel comes out by it, a little further on. Nobody is so near the start that they'd be there only once the party had gone by, nor so near a fight that it comes to them, where the land has room)
   const begins = first?.pts[0] ?? near[0]?.p, late = (q) => dist(q, begins) > 40;
   /** Where Sissel stands, and her cart: u from the road, and along it. */
@@ -809,13 +821,15 @@ if (TOLD.has(trouble.name)) {
   }
   // (outside the ring, by its doorway: seen from inside it, and out of the fight)
   if (trouble.name === 'taking') [[-0.21, 17.6], [-0.3, 16.9], [-0.27, 18.9], [-0.37, 18.3]].forEach(([a, d], q) => mark(`barrow-tied-${q}`, ...ring(cause, (cause.door ?? -Math.PI / 2) - a, d), 0.7));
-  const home = hubs.find((h) => h.id === 'calm') ?? hubs[0], pts = home.e.pts;
-  const seat = [...pts.keys()].filter((i) => i > 2 && i < pts.length - 3).sort((a, b) => dist(pts[a], [home.x, home.y]) - dist(pts[b], [home.x, home.y])).slice(0, 24).flatMap((i) => [4.6, -4.6, 5.6, -5.6].map((o) => { const [ux, uy] = dir(i, pts); return [pts[i][0] - uy * o, pts[i][1] + ux * o]; })).find((q) => clear(...q, 2) && even(...q, 2) && roadNear(...q) > 4);
-  if (!seat) throw new Error('no place in the village for the two to stand');
-  // (the game takes two spots within 1.6 u for one)
-  const two = { taking: ['hanna-home', 'calm-home'], chief: ['sissel-home', 'calm-back'] }[trouble.name];
-  mark(two[0], ...seat); mark(`${two[0]}-0`, seat[0] - 1, seat[1], 0.8); mark(`${two[0]}-1`, seat[0] + 1, seat[1], 0.8);
-  sides(two[1], pts, pts.reduce((best, q, i) => (dist(q, seat) < dist(pts[best], seat) ? i : best), 0));
+  if (trouble.name !== 'lamps') {
+    const home = hubs.find((h) => h.id === 'calm') ?? hubs[0], pts = home.e.pts;
+    const seat = [...pts.keys()].filter((i) => i > 2 && i < pts.length - 3).sort((a, b) => dist(pts[a], [home.x, home.y]) - dist(pts[b], [home.x, home.y])).slice(0, 24).flatMap((i) => [4.6, -4.6, 5.6, -5.6].map((o) => { const [ux, uy] = dir(i, pts); return [pts[i][0] - uy * o, pts[i][1] + ux * o]; })).find((q) => clear(...q, 2) && even(...q, 2) && roadNear(...q) > 4);
+    if (!seat) throw new Error('no place in the village for the two to stand');
+    // (the game takes two spots within 1.6 u for one)
+    const two = { taking: ['hanna-home', 'calm-home'], chief: ['sissel-home', 'calm-back'] }[trouble.name];
+    mark(two[0], ...seat); mark(`${two[0]}-0`, seat[0] - 1, seat[1], 0.8); mark(`${two[0]}-1`, seat[0] + 1, seat[1], 0.8);
+    sides(two[1], pts, pts.reduce((best, q, i) => (dist(q, seat) < dist(pts[best], seat) ? i : best), 0));
+  }
 }
 layRoadside({
   roads: edges.filter((e) => !e.track && !e.out).map((e) => e.pts), out: edges.filter((e) => e.out).map((e) => e.pts), villages: hubs, watched: decks.filter((d) => !d.twin && !d.e.track && !d.e.out).sort((a, b) => b.far - a.far),

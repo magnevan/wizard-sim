@@ -6,7 +6,7 @@
  * Read from the world each frame. why: design/2026-12-27-the-dark-town-tells-you, code/2026-12-28-chalk-turf-and-lamplight
  */
 import * as THREE from 'three';
-import { MAX_LAMPS, TRIP, townLamp, townLampHeat, townLampLit, type World } from '@wizard-sim/sim';
+import { MAX_LAMPS, TRIP, townLamp, townLampHeat, townLampLit, inLamps, isDark, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { groundSheet, layOver } from './ground-sheet';
 import { LANTERN } from './kit-scene';
@@ -60,8 +60,8 @@ export interface LampKind { model: string; flame: readonly [number, number, numb
 const TOWN: LampKind = { model: 'iron-street-lamp', flame: LANTERN['dress.iron-street-lamp'], light: TRIP.town.light, pool: 0.62 };
 /** One lamp now: where (sim u), and how near a dark one is to catching, 0 to 1. `ember`: it keeps one while it is out. */
 export interface LampNow { x: number; y: number; lit: boolean; heat: number; ember: boolean }
-/** The town's; null where there is none. (The fights to rate stand in this street too, where no Fire lights them.) */
-export const townLamps = (w: World): (LampNow | null)[] => Array.from({ length: MAX_LAMPS }, (_, n) => { const m = townLamp(w, n), lit = !!m && townLampLit(w, n); return m ? { x: m.x, y: m.y, lit, heat: lit ? 0 : townLampHeat(w, n), ember: !!w.trip } : null; });
+/** The town's; null where there is none. (The fights to rate stand in this street too, where no Fire lights them; and no Fire does by day in the lamps' town.) */
+export const townLamps = (w: World): (LampNow | null)[] => Array.from({ length: MAX_LAMPS }, (_, n) => { const m = townLamp(w, n), lit = !!m && townLampLit(w, n); return m ? { x: m.x, y: m.y, lit, heat: lit ? 0 : townLampHeat(w, n), ember: !!w.trip && (!inLamps(w) || isDark(w)) } : null; });
 
 interface Lamp { stand: THREE.Group; pool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; halo: THREE.Sprite; k: number; lit: boolean; burst: number }
 

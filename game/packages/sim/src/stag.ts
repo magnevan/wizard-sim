@@ -378,21 +378,28 @@ function makesRoom(w: World): void {
   }
 }
 
-function tickStag(w: World): void {
+function tickStag(w: World, land: StagLand): void {
   const st = w.stag!.state, m = mid(w);
+  if (st[S.phase] === STAG_PHASE.fight && !land.out(w)) startStag(w, 0, STAG_PHASE.quiet); // (it is day: the night they come again it all begins anew)
+  if (land !== ROOM && !st[S.herd] && st[S.phase] === STAG_PHASE.quiet) startStag(w, 0, STAG_PHASE.quiet); // (somebody has come near)
   st[S.t]++;
   fixtures(w); tickStones(w);
   if (st[S.phase] >= STAG_PHASE.kneels) { const b = w.bodies; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.wolf && len(b.x[i] - m.x, b.y[i] - m.y) > STAG.prowls) b.kind[i] = KIND.none; }
   if (st[S.phase] >= STAG_PHASE.kneels) makesRoom(w);
   if (st[S.phase] === STAG_PHASE.over) return;
-  if (st[S.phase] === STAG_PHASE.quiet) { if (near(w, m.x, m.y) < STAG.begins) startStag(w, 0); return; }
+  if (st[S.phase] === STAG_PHASE.quiet) {
+    if (!land.out(w)) return;
+    // (with the antlers here they stand and look, and turn on whoever comes in among the stones; without them they only run round, and round whoever is there)
+    if (land.begins(w)) { if (near(w, m.x, m.y) < STAG.begins) { const was = w.stag!.at.slice(); startStag(w, 0); if (land !== ROOM) { w.stag!.at.set(was); w.stag!.at[A.share] = 1; } } return; }
+    w.stag!.at[A.base] = (w.stag!.at[A.base] + STAG.runs / 60 / (2 * Math.PI * STAG.ring)) % 1;
+  }
   // (once the stag kneels, the others stand round it and look on)
   const runs = st[S.phase] === STAG_PHASE.fight;
   if (runs && of(w, 0, D.does) !== DEER_DOES.lies) w.stag!.at[A.base] = (w.stag!.at[A.base] + STAG.runs / 60 / (2 * Math.PI * STAG.ring)) % 1;
   workAdd('stag', STAG.herd);
   if (runs) {
     st[S.gone] = near(w, m.x, m.y) > STAG.leaves ? st[S.gone] + 1 : 0;
-    if (st[S.gone] > T(STAG.gone)) { startStag(w, st[S.round], st[S.round] ? STAG_PHASE.fight : STAG_PHASE.quiet); st[S.gone] = T(STAG.gone); return; }
+    if (st[S.gone] > T(STAG.gone)) { restart(w); st[S.gone] = T(STAG.gone); return; }
     if (of(w, 0, D.does) !== DEER_DOES.lies && ++st[S.came] >= st[S.next]) {
       // (the stag waits a while for a run long enough, and then lets the next one go)
       if ((st[S.turn] + 1) % STAG.turn === 0 && st[S.came] > st[S.next] + T(STAG.waits)) st[S.turn]++;
@@ -437,12 +444,31 @@ export function giveAntlers(w: World, inputs: readonly PlayerInput[]): number {
   return 0;
 }
 
+/** What a land the stones are only one place of says of them: whether it has them; whether anybody is near enough for their walls and bodies to be laid; whether the herd is out at this hour; and whether it turns on whoever comes. */
+export interface StagLand { readonly has: (w: World) => boolean; readonly near: (w: World) => boolean; readonly out: (w: World) => boolean; readonly begins: (w: World) => boolean }
+const ALWAYS = (): boolean => true;
+const ROOM: StagLand = { has: ALWAYS, near: ALWAYS, out: ALWAYS, begins: ALWAYS };
+/** With everybody gone from the stones nothing of them is left lying in the world: a round under way starts over when they are back, and a herd that has its peace has gone. */
+function asleep(w: World): void {
+  const st = w.stag!.state, b = w.bodies, wl = w.walls, { stones, glows } = places(w);
+  if (!st[S.herd]) return;
+  if (st[S.phase] === STAG_PHASE.fight) restart(w);
+  if (st[S.phase] === STAG_PHASE.over) st[S.gone] = 1;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if ((b.arch[i] === ARCH.herd && b.kind[i] === KIND.ally) || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.wolf || (b.arch[i] === ARCH.lamp && glows.some((g) => g.x === b.x[i] && g.y === b.y[i]))))) b.kind[i] = KIND.none;
+  for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] === WALL.rock && wl.owner[k] === TERRAIN && stones.some((m) => len(wl.x1[k] - m.x, wl.y1[k] - m.y) < STAG.stoneR + 0.1)) wl.type[k] = WALL.none;
+  st[S.herd] = 0;
+}
+/** The round they were at begins again: the first by coming near. */
+export function restart(w: World): void { const r = stagRound(w); startStag(w, r, r ? STAG_PHASE.fight : STAG_PHASE.quiet); }
+/** Over, and everybody has left the stones since. */
+export const stagGone = (w: World): boolean => stagPhase(w) === STAG_PHASE.over && w.stag!.state[S.gone] > 0;
+
 /** A world with the stag in it. Inside withCarry, which has the antlers. */
-export function withStag(m: Mode): Mode {
+export function withStag(m: Mode, land: StagLand = ROOM): Mode {
   return {
     ...m,
-    state: (w, opts) => { m.state?.(w, opts); if (markerOf(w.def, 'stag')) w.stag = newStag(); },
-    director: (w) => { m.director(w); if (w.stag) tickStag(w); },
+    state: (w, opts) => { m.state?.(w, opts); if (markerOf(w.def, 'stag') && land.has(w)) w.stag = newStag(); },
+    director: (w) => { m.director(w); if (w.stag) { if (land.near(w)) tickStag(w, land); else asleep(w); } },
     noFreeze: (w, i) => isStag(w, i) || (m.noFreeze?.(w, i) ?? false),
     spares: (w, i) => isStag(w, i) || (m.spares?.(w, i) ?? false),
     struck: (w, src, t, o) => (w.stag && w.bodies.kind[t] === KIND.enemy && w.bodies.arch[t] === ARCH.lamp ? 'skip' : m.struck?.(w, src, t, o)),

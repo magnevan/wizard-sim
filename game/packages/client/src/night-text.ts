@@ -1,5 +1,5 @@
 /** Making camp (sim night-camp.ts): the few words it takes. What there is to do by the fire is the camp's own panel (camp-panel.ts). */
-import { CAMP_NO, HOLD, HOUR, MAX_SEATS, NIGHT, NIGHT_PHASE, NS, asked, campAsker, nightFire, nightPhase, nightTrouble, packHas, yetToSay, type World } from '@wizard-sim/sim';
+import { CAMP_NO, HOLD, HOUR, MAX_SEATS, NIGHT, NIGHT_PHASE, NS, asked, campAsker, nightFire, nightPhase, nightTrouble, packHas, staysUp, yetToSay, type World } from '@wizard-sim/sim';
 import type { YardPrompt } from './yard-text';
 
 /** Hours from sunset on that the road says you could camp. */
@@ -26,5 +26,5 @@ export function nightPrompt(w: World, i: number): YardPrompt | undefined {
   const f = nightFire(w), hour = w.day?.pos[0] ?? 0;
   if (!f) return nightPhase(w) === NIGHT_PHASE.cold && hour >= HOUR.sunset && hour < HOUR.sunset + GOING && packHas(w, 'provisions') && !w.enc.state[1] ? { head: 'Make camp', keys: [{ key: 'c' }] } : undefined;
   if (nightPhase(w) !== NIGHT_PHASE.lit || n.sit[i] || n.hold[i] || n.dark[0] > 0.3 || nightTrouble(w) || Math.hypot(b.x[i] - f.x, b.y[i] - f.y) > NIGHT.settles) return undefined;
-  return { head: 'Settle by the fire', keys: [{ key: 'c' }] };
+  return { head: staysUp(w) ? 'Settle by the fire, or walk off and stay up' : 'Settle by the fire', keys: [{ key: 'c' }] };
 }

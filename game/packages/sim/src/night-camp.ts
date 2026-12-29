@@ -12,6 +12,7 @@ import { CAMPING, T } from './config';
 import { HOUR } from './day';
 import { SINK, TIRED } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
+import { taleOf } from './folk';
 import { len } from './geom';
 import { AIM_UNIT, BTN, CAMP_PRESS, NO_INPUT, type PlayerInput } from './input';
 import { canStand, clearWay, wayFrom } from './nav';
@@ -648,6 +649,8 @@ export const ownDay = (w: World): boolean => !!w.night?.since[DS.own];
 export const nightHasHour = (w: World): boolean => { const p = nightPhase(w); return (p >= NIGHT_PHASE.lit && p <= NIGHT_PHASE.turns) || (ownDay(w) && w.day!.pos[0] < HOUR.clear); };
 /** The share of the road since the last morning, from the share of all of it: each day has its own hours. */
 export const daysShare = (w: World, far: number): number => { const s = w.night?.since[DS.far] ?? 0; return s < 1 ? Math.max(0, far - s) / (1 - s) : 1; };
+/** Can the party walk about in the night here, and so leave a camp to stay up? Where a story has something for them to do in it. */
+export const staysUp = (w: World): boolean => !!taleOf(w)?.hours?.some(([, h]) => h >= HOUR.late);
 /** The hour of day that the party came into this land with, until they have slept: the light is never earlier than that. */
 export const cameAt = (w: World): number => w.night?.since[DS.came] ?? 0;
 /** The hour moves on toward `to`, at so many s an hour. From the morning's gold it goes straight to the clear afternoon, which looks the same: the storm between them is the opening's. */
@@ -674,7 +677,8 @@ export function tickNight(w: World): boolean {
     if (b.downed[i]) n.fed[i] = 0; // (a meal lasts until you first go down)
     if (f && asked(w, i)) { anybody = true; if (len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.leaves) near = true; }
   }
-  if (f && anybody && !near && (p === NIGHT_PHASE.lit || p === NIGHT_PHASE.morning)) { packUp(w); return false; }
+  // (whoever leaves a camp unslept in where there is a night to walk in has stayed up: it is that night now)
+  if (f && anybody && !near && (p === NIGHT_PHASE.lit || p === NIGHT_PHASE.morning)) { if (p === NIGHT_PHASE.lit && staysUp(w)) n.since[DS.came] = HOUR.late; packUp(w); return false; }
   // (nobody stands in the flames)
   if (f && !fireOut(w)) for (let i = 0; i < MAX_BODIES; i++) {
     const dx = b.x[i] - f.x, dy = b.y[i] - f.y, d = len(dx, dy);

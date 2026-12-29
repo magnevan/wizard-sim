@@ -1,11 +1,12 @@
 /** Making camp in the wilds (night-camp.ts): a place picked for it, agreed to, prepared, and slept in. */
 import { describe, expect, it } from 'vitest';
-import { AIM_UNIT, ARCH, BTN, CAMPING, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, DEVICE, EL, fireOut, hashWorld, HOLD, HOUR, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, stopFights, T, TIRED, trapAt, TRAPS, WARD, type PlayerInput, type Room, type World } from '../src';
+import { AIM_UNIT, ARCH, BTN, CAMPING, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, DEVICE, EL, fireOut, hashWorld, HOLD, HOUR, isDark, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, staysUp, stopFights, T, TIRED, trapAt, TRAPS, WARD, type PlayerInput, type Room, type World } from '../src';
 import { aurasOn, putAura } from '../src/auras';
 import { wayTo } from '../src/nav';
 import { BIND, bindingSlots } from '../src/structures';
 import { TRIP } from '../src/trip';
 import { dealt } from '../src/trip-stops';
+import { kept } from './kept-land';
 import { foes as everybody, room as roomOf } from './trip-walk';
 
 const ROADS: Room[] = ['trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6'];
@@ -23,6 +24,8 @@ function stand(w: World, id: string, seats: number, dx = 0, dy = 0): void {
   const m = markerOf(w.def, id)!;
   for (let t = 0; t < T(0.5); t++) { for (let s = 0; s < seats; s++) { w.bodies.x[s] = m.x + dx + s * 1.5; w.bodies.y[s] = m.y + dy; } go(w, 1); }
 }
+/** A land with a story that needs the dark. */
+const LAMPS_LAND = 'landb18fe3d9' as Room;
 const FADE = T(NIGHT.fades) + 1, LIGHT = T(NIGHT.made + NIGHT.fades) + 2;
 /** Seat 0 puts a camp 4 u up the screen, and everybody agrees. */
 function make(w: World, seats: number, away = -1): boolean {
@@ -502,5 +505,13 @@ describe('on to another land', () => {
     const w = roomOf(1, undefined, 3, 'trip4'), was = hashWorld(w), good = nightCarry(w);
     for (const bad of [[], [1], good.slice(1), good.map(() => -1), good.map(() => 0.5), good.map(() => NaN), new Array(good.length), null, 'x'.repeat(good.length), { length: good.length }]) nightBring(w, bad);
     expect([hashWorld(w), good.length]).toEqual([was, 1 + MAX_SEATS * (1 + N_EL)]);
+  });
+
+  it('is left for the night by a party that walks off, where the land has something for them in it: dark, and nobody comes', () => {
+    kept(LAMPS_LAND); const w = roomOf(1, undefined, 3, LAMPS_LAND); expect(staysUp(w)).toBe(true); expect(staysUp(roomOf(1))).toBe(false);
+    expect(['way-3', 'before-camp', 'signe-0'].some((id) => { stand(w, id, 1); return make(w, 1); })).toBe(true);
+    expect(isDark(w)).toBe(false);
+    const m = markerOf(w.def, 'before-oldstones')!; for (let t = 0; t < T(120) && !isDark(w); t++) { w.bodies.x[0] = m.x; w.bodies.y[0] = m.y; go(w, 1); }
+    expect([nightPhase(w), foes(w).length]).toEqual([NIGHT_PHASE.cold, 0]); expect(isDark(w)).toBe(true);
   });
 });

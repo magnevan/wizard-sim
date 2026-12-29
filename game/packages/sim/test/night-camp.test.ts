@@ -325,19 +325,21 @@ describe('the night', () => {
   });
 
   it('ends the magic of sleepers in a party of three, not of two, and never that of whoever keeps watch', () => {
-    const left = (seats: number): boolean[] => {
+    const left = (seats: number, away = -1): boolean[] => {
       const w = camp(seats), s = w.seats, f = nightFire(w)!;
       does(w, 0, CAMP_SAY.watch);
       for (let i = 0; i < seats; i++) {
         putAura(w, i, i, new Uint8Array(N_EL).fill(1, 7, 8), T(90)); s.ward[i] = WARD.ward; s.wardHp[i] = 50; s.wardBy[i] = i;
         const dv = w.devices; dv.type[i] = DEVICE.glyph; dv.owner[i] = i; dv.x[i] = f.x + 6; dv.y[i] = f.y + i * 2; dv.timer[i] = T(90);
       }
-      sleep(w, seats);
+      if (away < 0) sleep(w, seats);
+      else { for (let i = 0; i < away; i++) { settle(w, i); say(w, i, CAMP_SAY.sleep); } w.wilds!.idle[away] = T(NIGHT.absent); go(w, T(NIGHT.falls + NIGHT.black) + 3, { [away]: { aimX: 0 } }); }
       expect(nightPhase(w)).toBe(NIGHT_PHASE.fight);
       return Array.from({ length: seats }, (_, i) => [s.ward[i] === WARD.ward, aurasOn(w, i).length > 0, w.devices.type[i] !== DEVICE.none]).map((had) => { expect(had).toEqual(Array(3).fill(had[0])); return had[0]; });
     };
     expect(left(2)).toEqual([true, true]);
     expect(left(3)).toEqual([true, false, false]);
+    expect(left(3, 2), 'the third is away').toEqual([true, true, true]);
     CAMPING.keeps = 4; try { expect(left(3)).toEqual([true, true, true]); } finally { CAMPING.keeps = 2; }
   });
 

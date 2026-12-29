@@ -4,7 +4,7 @@
  * whose frame and caps it wears.
  * why: design/2026-12-26-camp-by-hand
  */
-import { ATTUNES, CAMPING, CAMP_ACT, CAMP_SAY, HOLD, MAX_SEATS, NIGHT, NIGHT_PHASE, TIRED_STATE, cook, elementName, nightFire, nightPhase, nightRunes, nightTrouble, packHas, runeMax, settled, tiredState, type World } from '@wizard-sim/sim';
+import { ATTUNES, CAMPING, CAMP_ACT, CAMP_SAY, HOLD, MAX_SEATS, NIGHT, NIGHT_PHASE, TIRED_STATE, cook, elementName, nightFire, nightPhase, nightRunes, nightTrouble, packHas, partySize, runeMax, settled, tiredState, type World } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 import { el as mk, ensureHudStyle, hudUrl } from './hud-style';
 import { ICONS } from './pack-panel';
@@ -118,7 +118,7 @@ export class CampPanel {
     this.root.replaceChildren(
       mk('h1', '', 'By the fire'), mk('h2', '', worn ? 'Too exhausted for more than sleep' : 'Main action'),
       row(POT, 'Cook', cooks >= 0 && cooks !== seat ? 'Supper is on the fire' : `More health for all. Provisions: ${food}`, CAMP_ACT.cook, CAMP_SAY.cook, cooks === seat || (cooks < 0 && food > 0)),
-      row(EYE, 'Keep watch', seats.length > CAMPING.keeps ? 'See them coming, and keep your magic up' : 'See them coming, a few at a time', CAMP_ACT.watch, CAMP_SAY.watch),
+      row(EYE, 'Keep watch', partySize(w) > CAMPING.keeps ? 'See them coming, and keep your magic up' : 'See them coming, a few at a time', CAMP_ACT.watch, CAMP_SAY.watch),
       attune, els, party, this.pick(mk('div', `sleep${settled(w, seat) ? ' mine' : ''}`, settled(w, seat) ? 'Ready to sleep' : 'Sleep'), CAMP_SAY.sleep));
   }
 }

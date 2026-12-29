@@ -519,8 +519,8 @@ export function nightStand(w: World, i: number): [number, number] | undefined {
   return d > NIGHT.strays ? [f.x + (dx / d) * NIGHT.strays * 0.9, f.y + (dy / d) * NIGHT.strays * 0.9] : undefined;
 }
 
-/** How many wizards there are in the party. */
-function partySize(w: World): number { let n = 0; for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i] && w.bodies.kind[i] === KIND.wizard) n++; return n; }
+/** How many play in the party; somebody who has touched nothing for a while isn't counted. */
+export function partySize(w: World): number { let n = 0; for (let i = 0; i < MAX_SEATS; i++) if (asked(w, i)) n++; return n; }
 /** Is anything of the party's own laid out round the camp: a glyph, a turret, a wall that stands? */
 function laidOut(w: World): boolean {
   const d = w.devices, f = nightFire(w)!;
@@ -559,8 +559,9 @@ function sprungBy(w: World, m: Spot): number {
 /** It is dark and everybody sleeps, or watches: what the evening was spent on counts from now, and they come. */
 function deepNight(w: World): void {
   const n = w.night!, st = n.state, b = w.bodies, f = nightFire(w)!, fed = cook(w) >= 0, keeps = partySize(w) <= CAMPING.keeps;
-  n.had.set(n.gift); n.gift.fill(0); // (one attunement at a time: this night's, or none)
+  n.had.set(n.gift);
   for (let i = 0; i < MAX_SEATS; i++) {
+    if (w.seats.active[i]) n.gift.fill(0, i * N_EL, (i + 1) * N_EL); // (one attunement at a time: this night's, or none; whoever isn't here keeps theirs)
     if (!keeps && n.act[i] !== CAMP_ACT.watch) letAllGo(w, i);
     n.fed[i] = fed && w.seats.active[i] ? 1 : 0;
     if (n.act[i] === CAMP_ACT.attune) n.gift[i * N_EL + n.el[i] - 1] = NIGHT.attunes;

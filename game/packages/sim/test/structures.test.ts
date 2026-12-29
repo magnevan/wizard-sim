@@ -471,6 +471,8 @@ describe('casting styles: Concentration and Bindings', () => {
     b.x[0] = 0; b.y[0] = 0; b.x[1] = 8; b.y[1] = 0;
     const back = (): number[] => { s.conc[0] = s.conc[1] = 20; for (let t = 0; t < 60; t++) step(w, [NO_INPUT, NO_INPUT]); return [s.conc[0] - 20, s.conc[1] - 20].map((v) => Math.round(v)); };
     expect(back()).toEqual([CASTING.concQuiet, CASTING.concQuiet]);
+    b.burn[1] = T(5); expect(back()).toEqual([CASTING.concRegen, CASTING.concRegen]); b.burn[1] = 0;
+    for (let t = 0; t < T(QUIET.unhurt) + 1; t++) step(w, [NO_INPUT, NO_INPUT]);
     const e = spawnEnemy(w, ARCH.swarmer, 8 + QUIET.near - 5, 0); b.stun[e] = T(10);
     expect(back()).toEqual([CASTING.concRegen, CASTING.concRegen]);
   });

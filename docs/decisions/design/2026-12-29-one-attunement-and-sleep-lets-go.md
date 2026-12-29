@@ -7,7 +7,8 @@ topic: Maps and content
 
 **Decision.**
 - What you attune to at a camp lasts until the next night. That night's own attunement takes its place, or nothing does if you spend the evening on something else. A night that is lost gives the old one back until you sleep again.
-- In a party of three or more, whoever falls asleep lets go of their wards, buffs, conjured things, turrets, glyphs and walls. Whoever keeps watch keeps theirs through the night, both what they wear and what they have put down. One or two sleep with all of it up.
+- In a party of three or more, (those who are playing; somebody away from their keys isn't counted), whoever falls asleep lets go of their wards, buffs, conjured things, turrets, glyphs and walls. Whoever keeps watch keeps theirs through the night, both what they wear and what they have put down. One or two sleep with all of it up.
+- A lost night doesn't bring back what sleep let go of: before you try again you have all your runes to cast it anew.
 - At dawn the night's magic is gone for everybody, as before.
 
 The size of party is a setting, `camp.keeps` (Tune › Making camp): 2, and 4 to never let go.

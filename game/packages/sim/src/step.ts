@@ -29,7 +29,7 @@ import { HIT_KIND, chillSlowOf, setHitKind, tickStatuses } from './hit';
 import { sureFooted, tickGuards, walkMult } from './guards';
 import { BTN, type PlayerInput } from './input';
 import { possessed } from './possess';
-import { DT, KIND, MAX_SEATS, PHASE, joinSeat, type World } from './world';
+import { DT, KIND, MAX_SEATS, PHASE, concMax, joinSeat, type World } from './world';
 
 export { elementId, elementName } from './elements';
 
@@ -40,7 +40,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   const inputs = takeCheats(w, given);
   mode.press?.(w, inputs);
 
-  const calm = quiet(w);
+  const calm = inputs.some((_, i) => w.seats.active[i] && w.seats.conc[i] < concMax(w, i)) && quiet(w); // (asked only while somebody has Concentration to get back)
   for (let i = 0; i < MAX_SEATS; i++) {
     const given = inputs[i];
     if (!given) continue;

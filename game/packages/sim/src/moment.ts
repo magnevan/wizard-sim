@@ -24,8 +24,10 @@ export const MOMENTS = {
   alone: { id: 2, clip: 'alone', s: 3 },
   /** The ox bellows, and the yoke pulls its cut roots out of the ground: before the second round, and the third (furrow-yard.ts). */
   stirs: { id: 3, clip: 'bellow', s: 2 }, uproots: { id: 4, clip: 'bellow', s: 2 },
+  /** The people of a story give the party something to wear (story-gift.ts). */
+  gift: { id: 5, clip: 'gather', s: 4.2 },
   /** King Sverre blows his horn, and Yrsa sinks to her knees (oath-king.ts). */
-  horn: { id: 5, clip: 'kneel', s: 5 },
+  horn: { id: 6, clip: 'kneel', s: 5 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES = Object.keys(MOMENTS) as MomentName[];

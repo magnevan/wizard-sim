@@ -10,6 +10,7 @@ import { ARCHETYPES } from './archetypes';
 import { PATIENTS } from './patients-roster';
 import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T } from './config';
 import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
+import { itemRegen, itemRunes, oiled } from './worn';
 import { createRng, type RngState } from './rng';
 import { type Pt, type RoomDef, type Seg } from './room';
 import { createTerrain, type Terrain } from './terrain';
@@ -650,6 +651,12 @@ export interface Tired { k: Float64Array; at: Float64Array; here: Uint8Array; fi
 export interface Moment { n: Int32Array; pass: Uint8Array; mute: Uint16Array }
 /** Its slot for the steps the world has stood still in all. */
 export const HELD = 0;
+/**
+ * What the wizards wear (worn.ts). Per seat: how good a one it owns of each of WEARS (OWNS), the numbers + 1 of those it wears, what its rod is turned to, how often each of its
+ * crown's jewels has been used up, and whether its player has said what they own; the jewels a cast now under way has spent (a bit each), the ticks it hasn't walked for, who healed
+ * it last while it was down, + 1, and what the story's end brought it (PRIZE). For all: whose supper is on the fire by the ladle, + 1; and GOT slots.
+ */
+export interface Items { own: Uint8Array; worn: Uint8Array; rod: Uint8Array; spent: Uint8Array; told: Uint8Array; owing: Uint8Array; still: Int32Array; helper: Uint8Array; pot: Uint8Array; prize: Uint8Array; got: Int32Array }
 /** What the party carries (pack.ts): how many of each of ITEMS. */
 export interface Pack { n: Uint16Array }
 /** The hour (day.ts): DP slots. */
@@ -961,6 +968,8 @@ export interface World {
   folk: Folk | null;
   /** What the party carries (pack.ts). Only the roads through generated land have one. */
   pack: Pack | null;
+  /** What the wizards wear (worn.ts). */
+  items: Items | null;
   /** The camp the party can make for the night (night-camp.ts). Only the roads through generated land have one. */
   night: Night | null;
   /** How tired the wizards are (tired.ts). Only the roads through generated land tire anybody. */
@@ -1126,17 +1135,18 @@ export const fullRunes = (id: number): number =>
   id === EL.shield ? CASTING.concMax / CASTING.concPerRune : id === EL.sigil ? CASTING.bindings : RUNES.max[elementName(id)];
 /**
  * What seat `i` has of element `id` (1..KEYED_EL; in fullRunes' units, 0 = locked): the mode's (Survive's weak start and
- * power-ups, a defence's Fire), else the party's, else the config's; then what a cheat gave or took, up to runeCap.
+ * power-ups, a defence's Fire), else the party's, else the config's; then what a cheat gave or took, up to runeCap, and what an item worn adds.
  * `usual`: without the cheat.
  */
 export function runesOf(w: World, i: number, id: number, usual = false): number {
   const base = w.mode.runeMax ? w.mode.runeMax(w, i, id) : w.party ? w.party.pools[id - 1] : fullRunes(id);
-  const cheat = w.cheats.runes[i * N_EL + id - 1], more = w.mode.runeGift?.(w, i, id) ?? 0;
-  if (!cheat || usual || (w.battery && w.battery.drive[i] >= 0)) return base + more; // a driver holds the defence's runes, not their own
+  const driving = !!w.battery && w.battery.drive[i] >= 0; // a driver holds the defence's runes, not their own
+  const cheat = w.cheats.runes[i * N_EL + id - 1], more = (w.mode.runeGift?.(w, i, id) ?? 0) + (driving ? 0 : itemRunes(w, i, id));
+  if (!cheat || usual || driving) return base + more;
   return Math.max(0, Math.min(Math.max(base, fullRunes(id)), base + cheat)) + more;
 }
-/** The most a cheat can give seat `i` of element `id`: its full size, or what the game gives when that is more. */
-export const runeCap = (w: World, i: number, id: number): number => Math.max(fullRunes(id), runesOf(w, i, id, true));
+/** The most a cheat can give seat `i` of element `id`: its full size and what an item adds, or what the game gives when that is more. */
+export const runeCap = (w: World, i: number, id: number): number => Math.max(fullRunes(id) + itemRunes(w, i, id), runesOf(w, i, id, true));
 /** Max runes of element `id` for seat `i`. */
 export const runeMax = (w: World, i: number, id: number): number =>
   id > KEYED_EL || id === EL.shield || id === EL.sigil ? 0 : runesOf(w, i, id); // Ice has no pool (made from Water's and Cold's); Shield and Sigil are styles (concMax, bindMax)
@@ -1150,7 +1160,7 @@ export const stackOf = (w: World, i: number, pu: number): number => (w.run && i 
 export const freeDevice = (w: World, k: number): boolean =>
   !!w.run && w.devices.type[k] === DEVICE.turret && stackOf(w, w.devices.owner[k], PU.clockwork) > 0;
 /** Lingering: how many times as long what `src` places or leaves lingering lasts (1 without it; an enemy's spells never). */
-export const lingerLife = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerLife : 1);
+export const lingerLife = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerLife : 1) * oiled(w, src);
 /** Lingering: how many times as wide what `src` places or leaves lingering is. */
 export const lingerSize = (w: World, src: number): number => (stackOf(w, src, PU.lingering) ? PERKS.lingerSize : 1);
 /** Seat `i`'s total regen R, runes per second shared among its pools: the mode's (Survive's Wellspring, a defence's well), else the config's, less for whoever is tired. */
@@ -1192,8 +1202,8 @@ export function runeRate(w: World, i: number, id: number, full: number): number 
   let total = 0;
   for (let e = 1; e <= KEYED_EL; e++) total += runesOwed(w, i, e);
   const fed = full & (1 << id) ? 0 : runeFeed(w, i, id);
-  if (!total) return regenRate(w, i, id, full) + fed;
-  return (id <= KEYED_EL ? (regenOf(w, i) * runesOwed(w, i, id)) / total : 0) + fed;
+  if (!total) return regenRate(w, i, id, full) * itemRegen(w, i, id) + fed;
+  return (id <= KEYED_EL ? (regenOf(w, i) * runesOwed(w, i, id) * itemRegen(w, i, id)) / total : 0) + fed;
 }
 
 /**
@@ -1228,7 +1238,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

@@ -198,7 +198,7 @@ export const STOPS: readonly Stop[] = [
     id: 'barrow', at: 'barrow', out: 'barrow-tied', name: 'the necromancer at the stones', offRoad: true,
     crews: [{ sees: 11, rounds: true }, { sees: 9, follows: { crew: 0, secs: 4, heard: true } }, { sees: 9, rises: true, follows: { crew: 1, secs: 4 } }, { sees: 12, rises: true }, { sees: 12, rises: true }],
     warded: { by: 2, open: 6, health: 1.5, away: 26, every: 6, rounds: [
-      { crew: 2, to: 0.8, friends: 0, says: 'Next page. Sir Edric. Sir Osmund. Up you get.', moment: 'knights' }, { crew: 3, to: 0.6, friends: 1, says: 'Everybody, then. From the top.', moment: 'everybody' }, { crew: 4, to: 0, friends: 2, says: "No. There's always another page.", moment: 'alone' },
+      { crew: 2, to: 0.8, friends: 0, says: 'Next page. Sir Edric. Sir Osmund. Up you get.', moment: 'knights' }, { crew: 3, to: 0.6, friends: 1, says: 'Everybody, then. From the top.', moment: 'everybody' }, { crew: 4, to: 0, friends: 2, says: "No. There's always a name before mine.", moment: 'alone' },
     ] },
     who: [
       ['barrow-guard-0', ARCH.skeleton, 0], ['barrow-guard-1', ARCH.skeleton, 0],
@@ -487,6 +487,12 @@ export const STOPS: readonly Stop[] = [
   { id: 'calm-back', at: 'sissel-home', name: 'Sissel and Morten', out: 'sissel-home', crews: [], who: [], more: [] },
   // (and the barn that Morten told them of: barn.ts)
   { id: 'calm-barn', at: 'silver', name: 'the barn with no silver in it', out: 'silver', crews: [], who: [], more: [] },
+  // (the lamps': Signe on the road, those in the town by day, the innkeeper at his door, and the town once it is over; and where it ends, whose fight is stag.ts's)
+  { id: 'calm-signe', at: 'signe', name: 'the lamplighter\'s apprentice', out: 'signe', crews: [], who: [], more: [] },
+  { id: 'calm-town', at: 'halvard', name: 'the town', out: 'townsman', crews: [], who: [], more: [] },
+  { id: 'calm-inn', at: 'inn', name: 'the inn', out: 'inn', crews: [], who: [], more: [] },
+  { id: 'calm-lit', at: 'signe-home', name: 'the town', out: 'townsman', crews: [], who: [], more: [] },
+  { id: 'oldstones', at: 'stag', name: 'the old stones', offRoad: true, crews: [], who: [], more: [] },
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */

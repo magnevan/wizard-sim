@@ -49,6 +49,7 @@ import { cosTurns, sinTurns } from './trig';
 import { siphonTarget } from './held';
 import { isRockHit, payloadDamage, wallAt, wardResist } from './walls';
 import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, PF, ZONE, alive, hopSafe, inWay, mendable, trialSword, type World } from './world';
+import { helped } from './worn';
 
 /** Resistance columns. */
 export const RES = { physical: 0, fire: 1, cold: 2, lightning: 3, arcane: 4 } as const;
@@ -392,7 +393,7 @@ function healAround(w: World, i: number, amount: number, event: boolean, self = 
   for (let j = 0; j < MAX_SEATS; j++) {
     if ((j === i && !self) || b.kind[j] !== KIND.wizard || !mendable(w, j) || b.team[j] !== b.team[i]) continue;
     if (j !== i && (len(b.x[j] - cx, b.y[j] - cy) > ARMS.leafRange || walledOff(w, cx, cy, b.x[j], b.y[j]))) continue;
-    b.hp[j] = Math.min(b.maxHp[j], b.hp[j] + amount);
+    b.hp[j] = Math.min(b.maxHp[j], b.hp[j] + amount); helped(w, j, i);
     if (event) w.events.push({ tick: w.clock[0], kind: 'heal', who: j, src: i, x: b.x[j], y: b.y[j], amount, look: EL.life });
   }
 }

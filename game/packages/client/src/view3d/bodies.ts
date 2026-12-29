@@ -15,7 +15,7 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isOx, charging, heaving, windupOf, soakOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isOx, charging, heaving, shadowless, windupOf, soakOf, type World } from '@wizard-sim/sim';
 import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
@@ -101,6 +101,14 @@ function lookAbout(now: number, i: number): number {
 }
 
 const UP = new THREE.Vector3(0, 1, 0), AXIS = new THREE.Vector3(), LIMB_A = new THREE.Vector3(), LIMB_B = new THREE.Vector3();
+
+/** Has a copy of a model throw a shadow, or none (sim lamps.ts: those whose shadows were taken). A copy may have been somebody else's before. */
+function throws(inst: Inst, yes: boolean): void {
+  const own = inst.root.userData;
+  if ((own.throwsNone ?? false) === !yes) return;
+  own.throwsNone = !yes;
+  inst.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = yes; });
+}
 
 export class Bodies3D {
   /** Everything this draws, under the parent the view gave. */
@@ -198,6 +206,7 @@ export class Bodies3D {
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
       const home = this.standAt?.(i) ?? null;
       sh.holder.visible = home !== false;
+      if (sh.inst) throws(sh.inst, !shadowless(real, i));
       const x = home ? home[0] : this.track.prevX[i] + (b.x[i] - this.track.prevX[i]) * alpha + (nudge ? nudge.x[i] : 0);
       const y = home ? home[1] : this.track.prevY[i] + (b.y[i] - this.track.prevY[i]) * alpha + (nudge ? nudge.y[i] : 0);
       sh.holder.position.copy(toScene(x, y));

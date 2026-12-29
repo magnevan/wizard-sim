@@ -10,7 +10,7 @@
  */
 import { perkOf } from './art/perks';
 import {
-  ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, N_PU, PU, type Cheat, type World, TIRED,
+  ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, OWNS, WEARS, seatHas, WEAR_SLOTS, N_PU, PU, wears, type Cheat, type World, TIRED,
 } from '@wizard-sim/sim';
 import { EL as RAMP } from './art/px';
 import type { ViewCamera } from './game-view';
@@ -125,6 +125,8 @@ export class ToolsPanel extends DebugPanel {
     const forWho = (label: string, what: Cheat['do'], tip = '') => act(label, () => ({ do: what, who: this.who }), tip);
     this.fillCheats(panelSection('Cheats', true, root), forWho);
     this.fillRunes(panelSection('Runes', true, root), forWho);
+
+    this.fillItems(panelSection('Items', true, root));
 
     const timeB = panelSection('Time', true, root);
     const time = h('div', 'tune-line');
@@ -257,6 +259,28 @@ export class ToolsPanel extends DebugPanel {
     line.append(forWho('All runes', 'allRunes', 'Every element at its full size'), forWho('No runes', 'noRunes'),
       forWho('Reset', 'usualRunes', 'What the level itself has given so far'));
     body.append(grid, line);
+  }
+
+  /** The items whoever is picked has, on loan from here: ordinary or perfect. */
+  private fillItems(body: HTMLElement): void {
+    const hint = h('div', 'tune-hint');
+    body.appendChild(hint);
+    this.syncs.push(() => { hint.textContent = this.world.items ? `Yours for this game only. You wear the first ${WEAR_SLOTS} at once, the rest you can put on by a camp’s fire. A crown from here has all its jewels.` : 'Only on the roads through the wilds.'; });
+    WEARS.forEach((item, k) => {
+      const line = h('div', 'tune-line'), name = h('span', '', item.name);
+      name.style.flex = '1'; name.title = item.says[0];
+      const buttons = ([['Off', OWNS.none, 'Only what they really own'], ['Ordinary', OWNS.plain, item.says[0]], ['Perfect', OWNS.perfect, item.says[1]]] as const).map(([label, level, tip]) => {
+        const b = h('button', '', label); b.title = tip; b.dataset.cheat = `item-${item.id}-${level}`;
+        b.addEventListener('click', () => { this.cheat({ do: 'wear', who: this.who, arg: k * 4 + level }); this.sync(); });
+        return { b, level };
+      });
+      line.append(name, ...buttons.map((x) => x.b)); body.appendChild(line);
+      this.syncs.push(() => {
+        const w = this.world, on = this.seats(), has = (s: number): number => seatHas(w, s, k);
+        for (const { b, level } of buttons) { b.disabled = !w.items; b.classList.toggle('on', on.length > 0 && on.every((s) => has(s) === level)); }
+        name.style.color = on.some((s) => wears(w, s, item.id)) ? '#ffd860' : '';
+      });
+    });
   }
 
   private placeSection(x: { label: string; fill: (body: HTMLElement) => void }): void {

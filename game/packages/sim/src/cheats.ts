@@ -7,6 +7,7 @@
 import { ARCH, ARCHETYPES } from './archetypes';
 import { devClearEnemies, devHeal, devRefillRunes, devRestartRun, devSkipLull, devSpawnAlly, devSpawnDummy, devSpawnEnemy, devStartWave, devStopWaves } from './dev';
 import { EL, KEYED_EL, N_EL } from './elements';
+import { lend } from './worn';
 import { AIM_UNIT, BTN, HELD_BUTTONS, quantize, type PlayerInput } from './input';
 import { grant } from './survive';
 import { comeBack } from './quiet';
@@ -18,13 +19,13 @@ import { CHEAT, KIND, MAX_SEATS, N_PU, PU, TEAM, concMax, runeCap, runesOf, rune
 export const CHEATS = [
   'spawn', 'ally', 'clear', 'refill', 'heal', 'infinite', 'finite', 'god', 'mortal',
   'give', 'take', 'allRunes', 'noRunes', 'usualRunes', 'wave', 'skipLull', 'stopWaves', 'newRun', 'powerUp', 'dummy',
-  'gmReset', 'gmSkip', 'gmScale', 'gmReplay', 'gmAdd', 'gmTune', 'gmHelp', 'gmHelpAt', 'tire', 'back',
+  'gmReset', 'gmSkip', 'gmScale', 'gmReplay', 'gmAdd', 'gmTune', 'gmHelp', 'gmHelpAt', 'tire', 'back', 'wear',
 ] as const;
 export interface Cheat {
   do: (typeof CHEATS)[number];
   /** The seat it is for; missing, every seat (one still empty too, so a player who joins later has it). */
   who?: number;
-  /** The game master's (gm...): GM_ARG. give, take: the element; spawn: the enemy (ARCH); wave: its number; powerUp: PU; tire: how tired, percent. 0 to 255, but for the game master's. */
+  /** The game master's (gm...): GM_ARG. give, take: the element; spawn: the enemy (ARCH); wave: its number; powerUp: PU; tire: how tired, percent; wear: an item for this game, its number in WEARS times 4, plus how good a one (worn.ts OWNS; none: take it back). 0 to 255, but for the game master's. */
   arg?: number;
   /** spawn, ally, dummy: where; back: where they had walked to (world u). */
   x?: number;
@@ -160,6 +161,7 @@ export function applyCheat(w: World, c: Cheat): boolean {
     case 'newRun': devRestartRun(w); break;
     case 'powerUp': if (w.run && arg > 0 && arg < N_PU) here((s) => grant(w, s, arg, arg === PU.deepEl ? EL.fire : 0)); break;
     case 'tire': here((s) => setTired(w, arg / 100, s)); break;
+    case 'wear': here((s) => lend(w, s, arg >> 2, arg & 3)); break;
     // (not the panel's: sent by a page that has its seat back after a drop, for that seat, client netplay.ts)
     case 'back': return c.who !== undefined && comeBack(w, c.who, x, y);
     default: if (!gmMove(w, c.do, arg)) return false; w.trip!.made[0]++;

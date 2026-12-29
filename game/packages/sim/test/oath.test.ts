@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, DOORS, DOOR_IS, EL, FORM, HANDS, KIND, MOVE, NO_INPUT, OATH, OATH_PHASE, OATH_ROOM, ROW_PHASE, STRUCT, SWORD, T, WALL, createWorld, devRefillRunes, doorNow, doorsNow, doorsUp, formNow, hashWorld, hornNow, insideRing, kingNow, moment, oathLine, oathNow, oathSite, quantize, restore, rowPhase,
+  ARCH, BTN, DOORS, DOOR_IS, EL, FORM, HANDS, KIND, MOMENTS, MOVE, NO_INPUT, OATH, OATH_PHASE, OATH_ROOM, ROW_PHASE, STRUCT, SWORD, T, WALL, createWorld, devRefillRunes, doorNow, doorsNow, doorsUp, formNow, hashWorld, hornNow, insideRing, kingNow, moment, oathLine, oathNow, oathSite, quantize, restore, rowPhase,
   snapshot, step, type World,
 } from '../src';
 import { hitsDoor } from '../src/doors';
@@ -153,7 +153,7 @@ describe("the king's ring", () => {
     // (the wizard behind the square, further from her than a moment allows)
     wins(w, away); const o = oathNow(w)!, b = w.bodies;
     expect(Math.hypot(b.x[0] - b.x[o.yrsa], b.y[0] - b.y[o.yrsa])).toBeGreaterThan(34); expect(moment(w)?.name).toBe('horn');
-    const again = walking(); again.moment!.n[4] |= 1 << 5; wins(again, () => [0, oathSite(again).mid.y + 12]);
+    const again = walking(); again.moment!.n[4] |= 1 << MOMENTS.horn.id; wins(again, () => [0, oathSite(again).mid.y + 12]);
     expect(moment(again)).toBeUndefined(); expect(hornNow(again)).toBeGreaterThanOrEqual(0);
     const said = new Set<string>(); run(again, T(7), () => { const l = oathLine(again); if (l) said.add(`${l.who}: ${l.text}`); });
     expect([...said]).toEqual(['King Sverre: You swore to me first.', 'Yrsa: We did. Then we got to know you.', 'Yrsa: Three hundred years. You took your time.']);

@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { AI, ARCH, DEER_DOES, KIND, MAX_BODIES, STAG, STAG_PHASE, THING, deerNow, glowsNow, stagPhase, stagRound, stagShare, stagT, stonesNow, thingOf, windupOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, DEER_DOES, antlered, herdOut, inLamps, isDark, markerOf, KIND, MAX_BODIES, STAG, STAG_PHASE, THING, deerNow, glowsNow, stagPhase, stagRound, stagShare, stagT, stonesNow, thingOf, windupOf, type World } from '@wizard-sim/sim';
 import antlersUrl from '../../../../content/assets/animals/antlers.glb?url';
 import brownUrl from '../../../../content/assets/animals/brown-stag.glb?url';
 import whiteUrl from '../../../../content/assets/animals/white-stag.glb?url';
@@ -17,6 +17,7 @@ import { kitModel } from '../world/kit-render';
 import { MOOD_U, moodLit } from '../world/mood';
 import { hash } from './fx/math';
 import { Pelt, type PeltSpec } from './pelt';
+import { LANTERN as FLAMES } from './kit-scene';
 import { TownLamps } from './town-lamps';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
@@ -36,9 +37,13 @@ const SIDE = { roll: 0.2, after: 0.4, takes: 0.45, up: 1.05, lies: 0.28, back: 0
 const RUNS = 3.4, TORN = 0.35, TEARS = 0.5, LIES = 1.3, SINKS = 0.8;
 /** The antlers: how large on somebody's back and how high there (u), and how much they shine of themselves, so they are found in the dark. */
 const CARRIED = 0.75, BACK = 1.95, BEHIND = 0.5, SHINES = 0.3;
+/** On the shaman's head: how large, and u from the ground. */
+const WORN = { wide: 0.62, up: 1.62 } as const;
+/** u from the camera's middle to that of the stones from which none of it is drawn. */
+const FAR = 75;
 /** The stones: × the model's own width and height, for one that breaks and one of the two that never do, and × that height for those nearest the camera, which would hide what lies behind them; s a broken one takes to fall; how much of the carved ones' pale light there is. */
 const STONE = { wide: 1.15, tall: 1.5, old: { wide: 1.4, tall: 1.8 }, near: 0.72, falls: 0.45, light: 0.16 };
-const LANTERN = { model: 'lantern-post', flame: [0.6, 3.4, 0.95], light: STAG.light, pool: 0.13 } as const;
+const LANTERN = { model: 'lantern-post', flame: FLAMES['dress.lantern-post'], light: STAG.light, pool: 0.13, core: 1.1 } as const;
 
 /** s a lamp's light takes to come up, and how strong it is. */
 const LIGHTS = 0.6, POWER = 9;
@@ -134,23 +139,34 @@ export class StagView {
     this.stones.length = 0;
   }
 
-  sync(w: World, alpha: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
+  /** `eye`: where the camera looks. On a land the stones are only one place: from far off nothing of them is drawn but the antlers, wherever those have got to. */
+  sync(w: World, alpha: number, drawnAt: (i: number) => readonly [number, number], ground: Ground, eye?: THREE.Vector3): void {
     if (!this.group.parent) this.parent.add(this.group);
     // (a rollback goes back a few ticks, a new game all the way)
     if ((w.clock[0] + alpha) / 60 < this.t - 1) this.forget();
     const t = (w.clock[0] + alpha) / 60, dt = this.t < 0 || t < this.t ? 0 : Math.min(1, t - this.t);
     this.t = t;
+    const mid = markerOf(w.def, 'stag');
+    const far = eye && mid && inLamps(w) ? ground(mid.x, mid.y).clone().sub(eye).setY(0).length() : 0;
+    if (far > FAR) {
+      if (this.stones.length || this.deer.length) { this.forget(); this.t = t; }
+      this.lamps.hide(); MOOD_U.mdGlows.value = 0;
+      this.hang(w, t, drawnAt, ground);
+      return;
+    }
     // (how far a lamp's light goes matters once there are wolves)
     this.edges = Math.max(0, Math.min(1, this.edges + (stagPhase(w) === STAG_PHASE.fight && stagRound(w) > 0 ? dt : -dt)));
-    this.lamps.sync(glowsNow(w).map((g) => ({ ...g, ember: true })), t, ground, this.edges);
-    glowsNow(w).forEach((g, n) => {
+    // (on a land they burn from dusk on, as the herd comes)
+    const burns = !inLamps(w) || isDark(w), glows = glowsNow(w).map((g) => ({ ...g, lit: g.lit && burns, heat: burns ? g.heat : 0, ember: burns }));
+    this.lamps.sync(glows, t, ground, this.edges);
+    glows.forEach((g, n) => {
       const l = (this.light[n] = Math.max(0, Math.min(1, (this.light[n] ?? +g.lit) + (g.lit ? dt : -dt) / LIGHTS))), at = ground(g.x, g.y), [x, y, z] = LANTERN.flame;
       MOOD_U.mdGlow.value[n].set(at.x + x, at.y + y, at.z + z, Math.max(l, 0.25 * g.heat * (g.lit ? 0 : 1)) * POWER * (0.95 + 0.05 * Math.sin(t * 9 + n * 2.1) * Math.sin(t * 5.3 + n)));
     });
     MOOD_U.mdGlows.value = this.light.length;
     this.syncStones(w, t, dt, ground);
     if (!this.models.has('white') || !this.models.has('brown') || !this.models.has('wolf')) return;
-    this.herd(w, alpha, dt, ground);
+    if (herdOut(w)) this.herd(w, alpha, dt, ground); else if (this.deer.length) { this.group.add(this.antlers); for (const d of this.deer) d.b.dispose(); this.deer.length = 0; this.under.visible = false; }
     this.pack(w, dt, drawnAt, ground);
     this.hang(w, t, drawnAt, ground);
   }
@@ -232,13 +248,21 @@ export class StagView {
   }
 
   private hang(w: World, t: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
-    const a = this.antlers, th = thingOf(w, THING.antlers), stag = this.deer[0].b;
-    a.visible = !!th;
-    if (!th) return;
+    const a = this.antlers, th = thingOf(w, THING.antlers), stag = this.deer[0]?.b, worn = th?.fixed ? antlered(w) : -1;
+    a.visible = !!th && (!th.fixed || worn >= 0 || (!!stag && stagPhase(w) === STAG_PHASE.over));
+    if (!th || !a.visible) return;
     const scale = this.models.get('antlers')?.scale ?? 1;
+    if (worn >= 0) {
+      // the goblins' shaman, who has tied them on
+      const [x, y] = drawnAt(worn), f = w.bodies.face[worn] * Math.PI * 2;
+      if (a.parent !== this.group) this.group.add(a);
+      a.scale.setScalar(scale * WORN.wide); a.position.copy(ground(x, y)); a.position.y += WORN.up;
+      a.rotation.set(-0.12, Math.PI / 2 - f, Math.sin(t * 2.3) * 0.05, 'YXZ');
+      return;
+    }
     if (th.fixed) {
       // on its head, where they were
-      const bone = stag.root.getObjectByName('antlers');
+      const bone = stag!.root.getObjectByName('antlers');
       if (!bone) return;
       if (a.parent !== bone) { bone.add(a); a.position.set(0, 0, 0); a.rotation.set(Math.PI / 2, 0, 0); a.scale.setScalar(1); }
       return;
@@ -257,7 +281,7 @@ export class StagView {
       if (!o) {
         const whole = kitModel('standing-stone');
         if (!whole) return;
-        const kind = s.old ? STONE.old : STONE, size = { wide: kind.wide, tall: kind.tall * (s.y > 5 ? STONE.near : 1) }, bits = Array.from({ length: 6 }, (_, k) => { const m = kitModel('standing-stone')!, q = k ? 0.32 + 0.22 * hash(n * 7 + k) : 1; m.scale.set(size.wide * q, k ? size.tall * q * 0.7 : size.tall * 0.3, size.wide * q); return m; });
+        const kind = s.old ? STONE.old : STONE, size = { wide: kind.wide, tall: kind.tall * (s.y - (markerOf(w.def, 'stag')?.y ?? 0) > 5 ? STONE.near : 1) }, bits = Array.from({ length: 6 }, (_, k) => { const m = kitModel('standing-stone')!, q = k ? 0.32 + 0.22 * hash(n * 7 + k) : 1; m.scale.set(size.wide * q, k ? size.tall * q * 0.7 : size.tall * 0.3, size.wide * q); return m; });
         whole.scale.set(size.wide, size.tall, size.wide);
         const light: THREE.MeshStandardMaterial[] = [];
         if (s.old) whole.traverse((m) => { const mesh = m as THREE.Mesh; if (mesh.isMesh) { const mat = (mesh.material = (mesh.material as THREE.MeshStandardMaterial).clone()); moodLit(mat); mat.emissive.set(0xbfd4ff); mat.emissiveMap = mat.map; light.push(mat); } });

@@ -1,0 +1,135 @@
+/** The lamps' story (land-tales.ts `lamps`, lamps.ts, stag.ts): the town by day and by night, the shaman who wears the antlers, the stag that turns on nobody without them, and how it ends. On a land dealt with it. */
+import { describe, expect, it } from 'vitest';
+import {
+  ARCH, BTN, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, shadowless, snapshot,
+  stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, type PlayerInput, type Room, type World,
+} from '../src';
+import { startStag } from '../src/stag';
+import { stonesFight } from '../src/trip';
+import { STOP_SLOTS } from '../src/trip-stops';
+import { kept } from './kept-land';
+import { room } from './trip-walk';
+
+const ID = 'landb18fe3d9' as Room;
+const land = (): World => { kept(ID); return room(1, undefined, 3, ID); };
+const k = (id: string) => STOPS.findIndex((s) => s.id === id) * STOP_SLOTS, mid = (w: World, id: string) => markerOf(w.def, STOPS.find((s) => s.id === id)!.at)!;
+const X: PlayerInput = { ...NO_INPUT, buttons: BTN.use };
+const inputs = (press = false): PlayerInput[] => Array.from({ length: MAX_SEATS }, (_, s) => (s || !press ? NO_INPUT : X));
+function hold(w: World, at: { x: number; y: number }, secs: number, press = false): string[] {
+  const said: string[] = [], b = w.bodies;
+  for (let t = 0; t < Math.round(secs * 60); t++) {
+    b.hp[0] = b.maxHp[0]; b.x[0] = at.x; b.y[0] = at.y; step(w, inputs(press && !t));
+    const l = folkLine(w, [0]) ?? stopLine(w, [0]), text = l && `${l.who}: ${l.text}`; if (text && !said.includes(text)) said.push(text);
+  }
+  return said;
+}
+const comes = (w: World, m: { x: number; y: number }, secs: number): string[] => { hold(w, { x: m.x, y: m.y + 45 }, 2.5); return hold(w, m, secs); };
+/** How many of a kind of body are within `near` u of seat 0. */
+const count = (w: World, arch: number, kind: number = KIND.enemy, near = 60): number => { const b = w.bodies; let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === kind && b.arch[i] === arch && Math.hypot(b.x[i] - b.x[0], b.y[i] - b.y[0]) < near) n++; return n; };
+/** It is night from here on, as at the end of a long day's walk. */
+const night = (w: World): void => { w.trip!.far[0] = 0.8; w.day!.pos[0] = HOUR.late; };
+/** The camp is beaten and seat 0 has the antlers. */
+function antlers(w: World): void {
+  w.trip!.stops[k('camp')] = STOP_PHASE.won; const f = markerOf(w.def, 'fire')!; hold(w, { x: f.x, y: f.y + 60 }, 0.1);
+  const t = thingOf(w, THING.antlers)!; hold(w, t, 0.1); hold(w, t, 0.1, true);
+}
+const place = (w: World, x: number, y: number): void => { w.bodies.hp[0] = w.bodies.maxHp[0]; w.bodies.x[0] = x; w.bodies.y[0] = y; };
+/** The whole fight, by somebody who stands before a stone until the stag has run into it, and then hurts it for all of a round. */
+function beats(w: World): void {
+  const m = mid(w, 'oldstones'), b = w.bodies;
+  hold(w, { x: m.x, y: m.y + 4 }, 0.2);
+  for (let r = 0; r < 6 && stagPhase(w) === STAG_PHASE.fight; r++) {
+    const s = stonesNow(w)[5]; let x = m.x + (s.x - m.x) * 0.81, y = m.y + (s.y - m.y) * 0.81, ux = 0, uy = 0;
+    for (let t = 0; t < T(40) && deerNow(w, 0).does !== DEER_DOES.lies; t++) {
+      const g = deerNow(w, 0), aside = g.does === DEER_DOES.charges ? 3.4 : 0;
+      if (g.does === DEER_DOES.paws) { const d = Math.hypot(s.x - g.x, s.y - g.y); ux = (s.x - g.x) / d; uy = (s.y - g.y) / d; x = s.x - ux * 2.6; y = s.y - uy * 2.6; }
+      place(w, x - uy * aside, y + ux * aside); step(w, inputs());
+    }
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && isStag(w, i)) b.hp[i] = 1;
+    hold(w, m, 4);
+  }
+}
+/** And gives it back what is its own. */
+const gives = (w: World): void => { const g = deerNow(w, 0); hold(w, { x: g.x, y: g.y + 3 }, 1); hold(w, { x: g.x, y: g.y + 3 }, 0.2, true); };
+
+describe('the lamps', () => {
+  it('begins with Signe, who sends you to the town, and the town to whoever has the antlers', () => {
+    const w = land(); expect(opensNow(w) * STOP_SLOTS).toBe(k('calm-signe'));
+    expect(comes(w, markerOf(w.def, 'signe-0')!, 14).join('\n')).toMatch(/It isn't the oil![^]*That's the town/);
+    const t = mid(w, 'town'), said = comes(w, t, 40).join('\n');
+    expect(said).toMatch(/Halvard: It was one night![^]*Per: Somebody shot it[^]*Their shaman wears them/); expect(toldOf(w).map((q) => STOPS[q].id)).toContain('camp');
+  });
+  it('has a town of people by day, none with a shadow, and of shades after dark', () => {
+    const w = land(), t = mid(w, 'town'); comes(w, t, 3);
+    expect(stopPhase(w, 'town')).toBe(STOP_PHASE.ahead); expect(count(w, ARCH.shade)).toBe(0); expect([...w.trip!.lamps].some((v) => v > 0)).toBe(false);
+    const folk = [...w.bodies.kind.keys()].filter((i) => w.bodies.kind[i] === KIND.ally); expect(folk.length).toBeGreaterThanOrEqual(5); expect(folk.every((i) => shadowless(w, i))).toBe(true);
+    // (those who stood there by day are the same who wait by the lamp: never both)
+    night(w); hold(w, { x: t.x, y: t.y + 60 }, 1); comes(w, t, 2);
+    expect(stopPhase(w, 'town')).toBe(STOP_PHASE.fight); expect(count(w, ARCH.shade)).toBeGreaterThan(5); expect(count(w, ARCH.bystander, KIND.ally)).toBe(0); expect(count(w, ARCH.patient, KIND.ally)).toBe(4);
+    // and in the morning it all begins again
+    w.trip!.far[0] = 0; w.day!.pos[0] = HOUR.clear; hold(w, { x: t.x, y: t.y + 60 }, 1); comes(w, t, 2);
+    expect(count(w, ARCH.shade) + count(w, ARCH.patient, KIND.ally)).toBe(0); expect(stopPhase(w, 'town')).toBe(STOP_PHASE.ahead);
+  });
+  it('has the shaman wear the antlers wherever he goes, and drop them where he falls', () => {
+    const w = land(), f = markerOf(w.def, 'fire')!, b = w.bodies; expect(thingOf(w, THING.antlers)!.fixed).toBe(true);
+    comes(w, { x: f.x, y: f.y + 20 }, 1);
+    const i = antlered(w); expect(b.arch[i]).toBe(ARCH.shaman);
+    hold(w, thingOf(w, THING.antlers)!, 0.1, true); expect(carriedBy(w, 0)).toBeNull();
+    hold(w, { x: f.x, y: f.y + 20 }, 1); const t = thingOf(w, THING.antlers)!; expect([t.x, t.y]).toEqual([b.x[i], b.y[i]]);
+    const at = { x: b.x[i], y: b.y[i] }; b.hp[i] = 0; hold(w, { x: f.x, y: f.y + 20 }, 0.5);
+    expect(antlered(w)).toBe(-1); expect(thingOf(w, THING.antlers)!.fixed).toBe(false); expect(Math.hypot(thingOf(w, THING.antlers)!.x - at.x, thingOf(w, THING.antlers)!.y - at.y)).toBeLessThan(1.5);
+    hold(w, thingOf(w, THING.antlers)!, 0.1, true); expect(carriedBy(w, 0)?.kind).toBe(THING.antlers);
+  });
+  it('has nothing at the old stones by day, and by night a herd that hurts nobody until the antlers are there', () => {
+    const w = land(), m = mid(w, 'oldstones'), b = w.bodies;
+    hold(w, { x: m.x, y: m.y + 5 }, 2); expect(herdOut(w)).toBe(false); expect(stagPhase(w)).toBe(STAG_PHASE.quiet);
+    night(w); hold(w, { x: m.x, y: m.y + 5 }, 1); expect(herdOut(w)).toBe(true);
+    const was = deerNow(w, 0); for (let t = 0; t < T(12); t++) { b.x[0] = m.x; b.y[0] = m.y + 9; step(w, inputs()); }
+    expect(b.hp[0]).toBe(b.maxHp[0]); expect(stagPhase(w)).toBe(STAG_PHASE.quiet); expect(Math.hypot(deerNow(w, 0).x - was.x, deerNow(w, 0).y - was.y)).toBeGreaterThan(1);
+    // by day they do not make it come
+    const u = land(); antlers(u); hold(u, { x: m.x, y: m.y + 5 }, 2); expect(stagPhase(u)).toBe(STAG_PHASE.quiet);
+    night(u); hold(u, { x: m.x, y: m.y + 5 }, 1); expect(stagPhase(u)).toBe(STAG_PHASE.fight); expect(stopPhase(u, 'oldstones')).toBe(STOP_PHASE.fight);
+  });
+  it('leaves nothing of the stones in the world for a party far off, and begins the round anew when they are back', () => {
+    const w = land(), m = mid(w, 'oldstones'); antlers(w); night(w); hold(w, { x: m.x, y: m.y + 5 }, 1); expect(count(w, ARCH.lamp)).toBe(5);
+    hold(w, { x: m.x, y: m.y + 90 }, 0.2); expect(count(w, ARCH.lamp, KIND.enemy, 200) + count(w, ARCH.wolf, KIND.enemy, 200) + count(w, ARCH.herd, KIND.ally, 200)).toBe(0); expect(stagPhase(w)).toBe(STAG_PHASE.quiet);
+    hold(w, { x: m.x, y: m.y + 5 }, 1); expect(stagPhase(w)).toBe(STAG_PHASE.fight);
+  });
+  it('stands a party that fell there outside the ring, with the antlers left where they fell', () => {
+    const w = land(), m = mid(w, 'oldstones'), b = w.bodies; antlers(w); night(w); hold(w, { x: m.x, y: m.y + 4 }, 1);
+    // (alone they get back up where they lie the first time)
+    for (let n = 0; n < 2; n++) { b.hp[0] = -200; for (let t = 0; t < T(16) && (!t || b.downed[0]); t++) step(w, inputs()); }
+    expect(b.downed[0]).toBe(0); expect(Math.hypot(b.x[0] - m.x, b.y[0] - m.y)).toBeGreaterThan(25);
+    const t = thingOf(w, THING.antlers)!; expect(t.fixed).toBe(false); expect(t.by).toBe(-1); expect(Math.hypot(t.x - m.x, t.y - m.y)).toBeLessThan(8);
+  });
+  it('ends when the stag has its antlers: the town is lit for good, its people have their shadows, and the innkeeper hangs up coats', () => {
+    const w = land(), m = mid(w, 'oldstones'), t = mid(w, 'town'), inn = markerOf(w.def, 'inn')!; antlers(w); night(w); beats(w); expect(stagPhase(w)).toBe(STAG_PHASE.kneels); expect(taleEnded(w)).toBe(false);
+    gives(w); expect(stagPhase(w)).toBe(STAG_PHASE.over); expect(taleEnded(w)).toBe(true); expect(herdOut(w)).toBe(true);
+    for (const id of TALES.lamps.over) if (markerOf(w.def, STOPS.find((s) => s.id === id)!.at)) expect(stopPhase(w, id), id).toBe(STOP_PHASE.won);
+    hold(w, { x: m.x, y: m.y + 95 }, 1); expect(herdOut(w)).toBe(false);
+    const said = comes(w, t, 25).join('\n'); expect(said).toMatch(/Halvard: One night a year. I've had it put on a sign./); expect(count(w, ARCH.shade)).toBe(0); expect([0, 1, 2, 3, 4].every((n) => w.trip!.lamps[n] > 0)).toBe(true);
+    for (let i = 0; i < MAX_BODIES; i++) expect(shadowless(w, i)).toBe(false);
+    expect(hold(w, { x: inn.x, y: inn.y + 2 }, 25).join('\n')).toMatch(/hooks are for coats/);
+    hold(w, { x: m.x, y: m.y + 5 }, 1); expect(herdOut(w)).toBe(false); expect(stagPhase(w)).toBe(STAG_PHASE.over);
+  });
+  it('gets dark on the way there', () => {
+    const w = land(), hours: number[] = []; for (const far of [0, 0.3, 0.45, 0.6, 1]) { w.trip!.far[0] = far; hold(w, { x: w.bodies.x[0], y: w.bodies.y[0] }, 130); hours.push(w.day!.pos[0]); }
+    expect(hours).toEqual([...hours].sort((a, b) => a - b)); expect(hours[0]).toBe(HOUR.clear); expect(hours[4]).toBe(HOUR.late); expect(isDark(w)).toBe(true);
+  });
+  it('plays the same after a rollback, at the camp, in the fight and at the end', () => {
+    const w = land(), m = mid(w, 'oldstones'); antlers(w); night(w); hold(w, { x: m.x, y: m.y + 4 }, 6);
+    const s = snapshot(w), go = (): string => { for (let t = 0; t < 300; t++) step(w, inputs()); return JSON.stringify([w.stag!.state, w.carry, w.trip, w.folk, [...w.bodies.x], w.day]); };
+    const one = go(); restore(w, s); expect(go()).toBe(one);
+  });
+  it('is no fight for a party that has left the stones, and by day the lost rounds are forgotten before anybody sees them', () => {
+    const w = land(), m = mid(w, 'oldstones'); antlers(w); night(w); hold(w, { x: m.x, y: m.y + 4 }, 1); startStag(w, 1); hold(w, { x: m.x, y: m.y + 4 }, 1);
+    expect(stopPhase(w, 'oldstones')).toBe(STOP_PHASE.fight); expect(stonesFight(w, m.x + 20, m.y)).toBe(true);
+    hold(w, { x: m.x, y: m.y + 90 }, 1); expect([stopPhase(w, 'oldstones'), stagRound(w), w.enc.state[1]]).toEqual([STOP_PHASE.ahead, 1, 0]);
+    w.trip!.far[0] = 0; w.day!.pos[0] = HOUR.clear; hold(w, { x: m.x, y: m.y + 60 }, 0.2); expect([herdOut(w), stagPhase(w), stagRound(w)]).toEqual([false, STAG_PHASE.quiet, 0]);
+  });
+  it('lets go of a town that everybody has left at night, and lets Halvard finish when it gets dark as he talks', () => {
+    const w = land(), t = mid(w, 'town'); night(w); comes(w, t, 2); expect(stopPhase(w, 'town')).toBe(STOP_PHASE.fight);
+    hold(w, { x: t.x + 130, y: t.y }, 1); expect([stopPhase(w, 'town'), count(w, ARCH.shade, KIND.enemy, 400), w.enc.state[1]]).toEqual([STOP_PHASE.ahead, 0, 0]);
+    const u = land(); comes(u, t, 2.5); u.trip!.far[0] = 0.8; u.day!.pos[0] = HOUR.late; hold(u, t, 40); expect(stopPhase(u, 'town')).toBe(STOP_PHASE.fight);
+  });
+});

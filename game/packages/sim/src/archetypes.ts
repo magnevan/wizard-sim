@@ -25,13 +25,15 @@ export interface Archetype {
   windup: number; cooldown: number;
   damage: number; knockback: number;
   slamRadius?: number;
+  /** Slam: its circle goes after who it is meant for, and ahead of them, until a little over half of the wind-up is gone: a root feeling its way under the ground (roots.ts). */
+  burrows?: boolean;
   /** Slam: how fast its shockwave rolls out from the fists, u/s. */
   slamSpeed?: number;
   bolt?: { speed: number; keepAway: number; /** Slower than an arrow, and magic to look at (enemies.ts looseBolt). */ magic?: boolean };
   grab?: { dashSpeed: number; dashTime: number; dragSpeed: number; hold: number; breakDamage: number };
   /** Runs at whoever is between `from` and `to` u away, straight, `speed` u/s for at most `time` s, and hits the first it meets for `damage`: the way out is to the side. `rest`: s on its feet between two.
    * `leaps`: a small, quick one, unmarked on the ground and only where enemies hunt (mode.ts hunts), with `rest` up to twice as long, each their own. */
-  charge?: { from: number; to: number; windup: number; speed: number; time: number; damage: number; rest: number; leaps?: boolean };
+  charge?: { from: number; to: number; windup: number; speed: number; time: number; damage: number; rest: number; leaps?: boolean; /** It runs its line to the end, throws whoever it meets aside, and leaves thorns behind it (boars.ts). */ thorns?: boolean };
   /** A frontal guard (half angle in turns) that turns slowly (turns per second). `opens`: s after its blow that it is out of the way. `holds`: the damage it stops before whoever carries it is beaten off his feet (JOBS.guardLeaks, guardFloors). */
   guard?: { half: number; turnRate: number; opens?: number; holds: number };
   /** How far it likes to be from who it is after, u, for one that keeps back without a bolt's `keepAway`. */
@@ -58,6 +60,8 @@ export interface Archetype {
   lured?: { sight: number; rush: number; snap: number; ring: number };
   /** Runs to a war drum and beats it while a fight is on (war-drum.ts). */
   drums?: boolean;
+  /** Leans towards Life: goes for whoever cast it last (roots.ts). */
+  leans?: boolean;
   /** Never attacks or walks (straw targets, brambles, vine knots). */
   passive?: boolean;
   /** Clear of bodies (the drum's straw, the ward line's heap): blows and spells reach it, bodies pass it. */
@@ -153,9 +157,15 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'kept-43', name: '', question: '', radius: 0.4, hp: 1, speed: 0, attack: 0, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0 },
   // A stretch of the ox who follows a bell (ox.ts): what spells and blades meet of him.
   { id: 'ox', name: 'Ox', question: 'Where is his bell?', radius: 2, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, shrugs: true, sight: 0.01 },
+  // What the furrow woke (roots.ts, boars.ts).
+  { id: 'rootwalker', name: 'Rootwalker', question: 'Can you drop them together?', radius: 0.55, space: 0.8, hp: 115, speed: 1.9, attack: ATTACK.slam, reach: 5.5, windup: 1.0, cooldown: 2.0, plants: 0.7, damage: 19, knockback: 6, slamRadius: 1.25, slamSpeed: 13, burrows: true, leans: true, fireMult: 1.5 },
+  { id: 'pod', name: 'Seed pod', question: 'Can you get to it in time?', radius: 0.3, hp: 5, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, rooted: true },
+  { id: 'rootling', name: 'Small rootwalker', question: 'Did you miss one?', radius: 0.32, space: 0.5, hp: 30, speed: 3.1, attack: ATTACK.melee, reach: 0.4, windup: 0.6, cooldown: 1.1, damage: 6, knockback: 2, leans: true, fireMult: 1.5 },
+  { id: 'boar', name: 'Hedge boar', question: 'Where will its line run?', radius: 0.6, space: 0.8, hp: 155, speed: 3.6, attack: ATTACK.melee, reach: 0.4, windup: 0.5, cooldown: 1.0, damage: 10, knockback: 8, keeps: 7, charge: { from: 3.5, to: 12, windup: 1.0, speed: 13, time: 1.15, damage: 24, rest: 1.2, thorns: true } },
+  { id: 'great-boar', name: 'Great hedge boar', question: 'What can stop it?', radius: 1.05, space: 1.4, heavy: true, hp: 380, speed: 3.0, attack: ATTACK.melee, reach: 0.7, windup: 0.7, cooldown: 1.4, damage: 20, knockback: 14, keeps: 8, charge: { from: 4, to: 15, windup: 1.3, speed: 14, time: 1.35, damage: 34, rest: 2.4, thorns: true } },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37, carrier: 38, beekeeper: 39, bees: 40, wardrum: 41, bystander: 42, ox: 44 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37, carrier: 38, beekeeper: 39, bees: 40, wardrum: 41, bystander: 42, ox: 44, rootwalker: 45, pod: 46, rootling: 47, boar: 48, greatBoar: 49 } as const;
 /** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal, the burning yard's straw, a portal's tears, the armillary's ring and the shadow town's lamps (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts, enemy-magic.ts, court-ring.ts, trip.ts): no part of any fight. */
 /** A thing that stands about among the enemies and isn't one of them to be beaten: a dark lamp, a war drum. */
 export const standsBy = (arch: number): boolean => arch === ARCH.lamp || arch === ARCH.wardrum;

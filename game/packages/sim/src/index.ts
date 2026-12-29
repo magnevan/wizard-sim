@@ -98,6 +98,8 @@ export { indoorsClip, walledOff } from './indoors';
 export { FIGHTS, groupFor, lengthsNow, startFight, type Fight } from './lengths';
 export * from './wilds';
 export { THORNS, thornPieces, thornsGone, thornsUp } from './thorns';
+export { LEANS, PODS, givePods, leansFor, leansTo, podRipe, turning } from './roots';
+export { BOAR, boarThorns, clearBoarThorns } from './boars';
 export { GATE, gateNow, gateOpen } from './hold';
 export { HAUL, HAUL_PHASE, haulPhase, held as someoneHeld, sledgeNow } from './carried';
 export { TALES } from './land-tales';

@@ -12,6 +12,7 @@ import { tag } from '../census';
 import { kitPiece, type KitData } from '../world/kit-render';
 import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
+import { mount } from './goat-rider';
 import { Pelt, type PeltSpec } from './pelt';
 import cockUrl from '../../../../content/assets/animals/cock.glb?url';
 import whiteUrl from '../../../../content/assets/animals/white-hen.glb?url';
@@ -33,6 +34,8 @@ const KINDS: Record<string, Kind> = {
   'brown-hen': { ...HEN, url: brownUrl, idles: HEN_IDLES, step: { walk: 0.221, run: 0.32 } },
   cock: { ...HEN, url: cockUrl, idles: [['stand', 4, 3, 7], ['peck', 3, 3, 6], ['scratch', 1, 2.5, 5], ['crow', 0.8, 2.2, 2.2]], step: { walk: 0.162, run: 0.235 } },
   goat: { url: goatUrl, idles: [['graze', 5, 6, 14], ['chew', 3, 4, 9], ['stand', 2, 4, 6]], roam: 2.6, shy: 2.2, runs: 1.1, start: ['hop', 0.4], flees: 'trot', step: { walk: 0.318, trot: 0.474 }, turns: 4 },
+  // (one of the gang's has taken it: it goes where it likes)
+  'goat-ridden': { url: goatUrl, idles: [['stand', 4, 2, 4], ['chew', 2, 2, 4]], roam: 8, shy: 6.5, runs: 2.4, start: ['hop', 0.7], flees: 'trot', step: { walk: 0.318, trot: 0.474 }, turns: 4, far: 9, apart: 1 },
   doe: { url: doeUrl, idles: DEER_IDLES, ...DEER, step: { walk: 1.51, run: 3.565 } },
   'brown-stag': { url: stagUrl, idles: DEER_IDLES, ...DEER, step: { walk: 1.835, run: 4.332 } },
 };
@@ -107,7 +110,7 @@ export function live(a: Animal, dt: number, wizards: readonly (readonly [number,
   if (free(x, y)) { a.x = x; a.y = y; } else { a.to = null; if (a.fled > 0) { a.fled = Math.min(a.fled, 0.01); } else a.left = 0; }
 }
 
-interface Drawn { a: Animal; cursed: boolean; pelt: Pelt | null; at: THREE.Vector3; body: THREE.Object3D | null; mixer: THREE.AnimationMixer | null; on: THREE.AnimationAction | null; playing: string }
+interface Drawn { a: Animal; rider?: boolean; cursed: boolean; pelt: Pelt | null; at: THREE.Vector3; body: THREE.Object3D | null; mixer: THREE.AnimationMixer | null; on: THREE.AnimationAction | null; playing: string }
 
 export class AnimalsView {
   private group = tag(new THREE.Group(), 'props');
@@ -136,6 +139,7 @@ export class AnimalsView {
       const m = about.includes(d.a) ? modelOf(d.a.kind) : null;
       if (!m) continue;
       if (!d.body) { d.body = SkeletonUtils.clone(m.scene); d.body.scale.setScalar(m.scale * (0.92 + 0.16 * Math.random())); d.body.traverse((o) => { o.raycast = () => {}; }); d.mixer = new THREE.AnimationMixer(d.body); this.group.add(d.body); if (m.pelt) d.pelt = new Pelt(d.body.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh, m.pelt); }
+      if (d.a.kind === 'goat-ridden' && !d.rider) d.rider = mount(d.body);
       const clear = clearOf(d.a, about, (KINDS[d.a.kind].apart ?? APART) * d.body.scale.x);
       live(d.a, dt, wizards, (x, y) => clear(x, y) && free(x, y), m.lengths, d.body.scale.x);
       if (d.playing !== d.a.move) {

@@ -43,6 +43,7 @@ The limits are in `measure.mjs`, each with its reason.
 
 ## What it doesn't catch
 
+- **Animals.** It measures a person's hands, head and hips, so a model on four legs isn't measured at all (`UNMEASURED` in `check.mjs`; `--all` names them). Judge its moves by steps 1, 4 and 5 on a strip.
 - **Sense.** The horn beside the cheek, the drummer with no sticks and the crossbow nobody works had no wrong number. Only steps 1, 4 and 5 can catch those.
 - **Taste.** Weight, character, whether it is dull.
 - **Blows nobody named.** Force, timing and blade are checked only for a model's listed attacks and what `moves.json` calls a `blow`. The sergeant's smash, thrust and shove aren't: the game plays them at its own speeds (`view3d/bout.ts`).

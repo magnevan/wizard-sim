@@ -5,6 +5,7 @@
  */
 import {
   AI, ARCH, ARCHETYPES, JOBS, KIND, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MISSILE, WAR_DRUM, beater, clipRay, drumCall, drumming, hiveOf, type World, bowAt, bowFace,
+  CHAIR, chairNow,
 } from '@wizard-sim/sim';
 import * as THREE from 'three';
 import { potGone, potHigh } from './fire-pots';
@@ -15,7 +16,7 @@ import { hourK, type Batch, type RGB } from './standins-batch';
 
 const TAU = Math.PI * 2;
 const lin = (hex: string): RGB => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
-const HORN: RGB = lin('#ffae1a'), HORN_PALE: RGB = lin('#ffd58a'), HORN_DARK: RGB = lin('#5a2c04'), POT: RGB = lin('#cf4f12'), BOLT: RGB = lin('#b5362a'), SOUND: RGB = lin('#fff0cc');
+const HORN: RGB = lin('#ffae1a'), HORN_PALE: RGB = lin('#ffd58a'), HORN_DARK: RGB = lin('#5a2c04'), POT: RGB = lin('#cf4f12'), HAM: RGB = lin('#3a2416'), BOLT: RGB = lin('#b5362a'), SOUND: RGB = lin('#fff0cc');
 const FLAME: RGB = lin('#ffc04a'), EMBER: RGB = lin('#ff6a1a');
 /** s the ring runs out over the ground once a horn has been heard, and how far, u. */
 const HEARD = { secs: 1.1, reach: 14 };
@@ -74,6 +75,10 @@ export function drawJobs(B: Batch, w: World, f: JobsFrame, ground: (x: number, y
       }
     }
   }
+  // a ham: the shade where it will come down, from when he reaches back for it
+  const chair = chairNow(w);
+  if (chair && chair.aim >= 0) B.shade(B.tintBuf, chair.aimX, chair.aimY, CHAIR.wide, HAM, 0.5 * chair.aim);
+  for (let j = 0; j < MAX_MISSILES; j++) if (inFlight(w, j) && m.type[j] === MISSILE.ham) B.shade(B.tintBuf, m.tx[j], m.ty[j], CHAIR.wide, HAM, 0.5 + 0.4 * potGone(w, j, f.alpha));
   for (let j = 0; j < MAX_MISSILES; j++) {
     if (!inFlight(w, j) || m.type[j] !== MISSILE.pot) continue;
     const u = potGone(w, j, f.alpha), x = m.x[j] + (m.vx[j] * f.alpha) / 60, y = m.y[j] + (m.vy[j] * f.alpha) / 60;

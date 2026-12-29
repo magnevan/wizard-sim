@@ -36,7 +36,7 @@ import { HIT_KIND, addKnock, applyHit, chillSlowOf, ignite, setHitKind, slabBloc
 import { wardsOn } from './wards';
 import { cutSpot, huntPace, keepApart, leadOf, lungeOf, runOf, taken } from './hunt';
 import { crowdedOut, fanEdge, fanFace, fanSpot, paceOf, planFan, prowl, prowlFace, prowlPace, rushOf, waiting } from './fan';
-import { atBarrier, clearWay, cutOff, enemyWall, steer } from './nav';
+import { atBarrier, clearWay, cutOff, enemyWall, steer, wayNear } from './nav';
 import { guardMelee, unburnable } from './guards';
 import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
@@ -45,7 +45,7 @@ import { wadePace } from './wade';
 import { TERRAIN_HIT, damageWall, glassBetween, isField, segDist, walkOf } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, type World } from './world';
+import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
@@ -245,7 +245,7 @@ export function tickEnemies(w: World): void {
 
     // its group's order (director.ts): keep busy at a spot, or flee to one
     if (order === ORDER.busy) { holdWall(w, i, a, orderSpot(w, i, g), w.dir.face[g]); continue; }
-    if (order === ORDER.flee) { standAt(w, i, a, orderSpot(w, i, g)); continue; }
+    if (order === ORDER.flee) { standAt(w, i, a, wayNear(w, i, ...orderSpot(w, i, g))); continue; }
     const drum = drumFor(i);
     if (drum >= 0) { const { at, face } = drumPlace(w, drum, i); holdWall(w, i, a, at, face); continue; }
     // the mode may have it hold a spot instead (the battery's lanes: harmless, they batter a wall)
@@ -634,10 +634,10 @@ function slamWave(w: World, i: number): void {
   const dmg = a.damage * b.dmgMult[i];
   for (let s = 0; s < b.kind.length; s++) {
     if (b.team[s] !== TEAM.players || !alive(w, s) || b.downed[s]) continue;
-    if (b.slamBy[s] === i && b.slamAt[s] === at) continue;
+    if (sweptBy(w, s, i, at)) continue;
     const ox2 = b.x[s] - lx, oy2 = b.y[s] - ly, od = len(ox2, oy2);
     if (od - b.r[s] > r || len(b.x[s] - ox, b.y[s] - oy) - b.r[s] > front) continue;
-    b.slamBy[s] = i; b.slamAt[s] = at;
+    sweep(w, s, i, at);
     strike(w, i, s, dmg, a.knockback, od > 0.05 ? ox2 / od : cosTurns(b.face[i]), od > 0.05 ? oy2 / od : sinTurns(b.face[i]));
   }
   if (prev < dc && front >= dc) {
@@ -650,7 +650,7 @@ function slamWave(w: World, i: number): void {
   }
   if (front >= dc + r) {
     let hit = 0;
-    for (let s = 0; s < b.kind.length; s++) if (b.slamBy[s] === i && b.slamAt[s] === at) hit = 1;
+    for (let s = 0; s < b.kind.length; s++) if (sweptBy(w, s, i, at)) hit = 1;
     w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.slamDone, who: i, x: lx, y: ly, amount: hit });
   }
 }

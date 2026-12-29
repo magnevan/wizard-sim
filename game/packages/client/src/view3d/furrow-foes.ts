@@ -4,7 +4,7 @@
  * and its crown bends in the vertex shader, by where a vertex sits on the model, and all of them are a single draw. Read from the
  * world each frame; only strides and the fallen run on the view's clock. The boars themselves are bodies like any other (boar-moves.ts).
  *
- * A walker says whom it goes for with its whole crown: it bends over towards them, far as it turns, and green motes fly to it
+ * A walker says whom it goes for with its whole crown: it bends over towards them, far as it turns, and golden motes, the colour of Life, fly to it
  * from them. why: design/2026-12-29-rootwalkers-lean-to-life, code/2026-12-29-rootwalkers-bent-in-the-shader
  */
 import * as THREE from 'three';
@@ -16,10 +16,10 @@ import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
 import { PAWS, crashedFor, isBoar, pawAt } from './boar-moves';
 
-/** Of a kind drawn at once, clods, roots; and s the fallen lie before they sink. */
-const MOST = 24, CLODS = 240, ROOTS = 48, LIES = 3.5, SINKS = 1;
+/** Of a kind drawn at once, clods, roots; and s the fallen lie before they sink (soon: their crowns would hide the pods). */
+const MOST = MAX_BODIES, CLODS = 240, ROOTS = 48, LIES = 1.1, SINKS = 0.9;
 /** Drawn size: u to a model's metre. */
-const SIZE: Readonly<Record<number, number>> = { [ARCH.rootwalker]: 1.4, [ARCH.rootling]: 0.68 };
+const SIZE: Readonly<Record<number, number>> = { [ARCH.rootwalker]: 1.4, [ARCH.rootling]: 0.6 };
 /** u it covers in one whole stride, at size 1. */
 const STRIDE = 1.15;
 
@@ -88,7 +88,7 @@ interface Seen { arch: number; x: number; y: number; face: number; stride: numbe
 interface Fallen extends Seen { at: number; seed: number }
 
 const ICE: Over = [0.55, 0.85, 1.15, 0.75], HURT: Over = [1.6, 1.35, 1.1, 0], CHAR: Over = [0.12, 0.08, 0.06, 0.5];
-const SOIL = new THREE.Color('#5b3d26'), HUSK = new THREE.Color('#a8763c'), MOTE = new THREE.Color(0.12, 1.1, 0.1);
+const SOIL = new THREE.Color('#5b3d26'), DUST = new THREE.Color('#cfa877'), HUSK = new THREE.Color('#a8763c'), MOTE = new THREE.Color(1.7, 1.3, 0.3);
 
 /** A seed pod as big as a cabbage: a ribbed husk on three stub roots, a pale tip. */
 function podGeometry(): THREE.BufferGeometry {
@@ -161,8 +161,8 @@ export class FurrowFoes {
       const arch = b.arch[i], ours = b.kind[i] === KIND.enemy && isRootFoe(arch), was = this.seen.get(i);
       if (was && (!ours || b.hp[i] <= 0 || was.arch !== arch)) {
         this.seen.delete(i);
-        // (a pod that got up is no longer there either, with its health left)
-        if (was.arch !== ARCH.pod || b.kind[i] !== KIND.enemy) { if (b.hp[i] <= 0) this.fallen.push({ ...was, pose: { ...was.pose }, at: t, seed: i * 7 + Math.floor(t * 60) }); }
+        // (a felled one's place may be taken in the same tick, by a pod of the next to fall; a pod that got up leaves its health, and no husk)
+        if (b.hp[i] <= 0 || (ours && was.arch !== ARCH.pod && was.arch !== arch)) this.fallen.push({ ...was, pose: { ...was.pose }, at: t, seed: i * 7 + Math.floor(t * 60) });
       }
       if (b.kind[i] !== KIND.enemy || b.hp[i] <= 0) continue;
       if (isBoar(arch)) { const [x, y] = at(i); this.boar(w, i, x, y, t, alpha, ground); }
@@ -207,7 +207,7 @@ export class FurrowFoes {
     this.stride(w, i, s, x, y, dt, STRIDE * size);
     const f = b.ai[i] === AI.windup ? clamp(b.aiT[i] / (windupOf(w, i) * 60)) : 0, struck = b.ai[i] === AI.cooldown ? b.aiT[i] / 60 : 9;
     // the crown bends to whoever it leans to: far over as it turns, then a steady stoop; else a little the way it goes
-    const to = leansTo(w, i), since = to >= 0 ? leansFor(w, i) / 60 : 9, bend = to >= 0 ? 0.46 + 0.6 * Math.exp(-since * 1.6) : 0.12 * s.swing;
+    const to = leansTo(w, i), since = to >= 0 ? leansFor(w, i) / 60 : 9, bend = to >= 0 ? 0.62 + 0.6 * Math.exp(-since * 1.6) : 0.12 * s.swing;
     let ang = s.face;
     if (to >= 0) { const [tx, ty] = at(to); ang = Math.atan2(ty - y, tx - x); }
     // (over the ground, then into the model's own x and z, as place() turns it)
@@ -258,9 +258,9 @@ export class FurrowFoes {
       PAWS.forEach((from, k) => {
         const u = (at - from) / 0.45, side = (k ? -0.35 : 0.35) * size;
         if (u <= 0 || u >= 1) return;
-        for (let j = 0; j < 11; j++) {
-          const id = i * 41 + k * 17 + j, back = 0.55 * size - (0.4 + 1.5 * hash(id)) * size * u * (2 - u), out = side + (hash(id + 60) - 0.5) * 1.5 * size * u;
-          this.clod(ground(x + cx * back - cy * out, y + cy * back + cx * out), 0.05 + 4 * u * (1 - u) * (0.35 + 0.7 * hash(id + 30)) * size, (0.7 + 0.8 * hash(id + 9)) * (1 - u * u) * size, u * 8 + j, SOIL);
+        for (let j = 0; j < 14; j++) {
+          const id = i * 41 + k * 17 + j, back = 0.55 * size - (0.4 + 2 * hash(id)) * size * u * (2 - u), out = side * 1.6 + (hash(id + 60) - 0.5) * 3 * size * u;
+          this.clod(ground(x + cx * back - cy * out, y + cy * back + cx * out), 0.05 + 4 * u * (1 - u) * (0.35 + 0.7 * hash(id + 30)) * size, (0.8 + 1.1 * hash(id + 9)) * (1 - u * u) * size, u * 8 + j, j % 3 ? DUST : SOIL);
         }
       });
     }
@@ -290,7 +290,7 @@ export class FurrowFoes {
       if (d.arch === ARCH.pod) { this.burst(ground, d.x, d.y, s / 0.55, 9, 1.4, d.seed, HUSK); continue; }
       const size = SIZE[d.arch], p = d.pose, u = clamp(s / 0.55), fell = u * u;
       p.swing = 0; p.lift = 0; p.over = p.over[3] > 0.7 ? ICE : [0.3, 0.25, 0.2, 0.35 * fell];
-      p.head = fell; this.place(g, d.face, size, p, -sink * size * 0.8, 1 - 0.25 * fell);
+      p.head = fell; this.place(g, d.face, size, p, -sink * size * 0.8, 1 - 0.5 * fell);
       this.burst(ground, d.x, d.y, (s - 0.35) / 0.5, 7, size, d.seed, SOIL);
     }
   }

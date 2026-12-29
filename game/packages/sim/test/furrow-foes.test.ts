@@ -183,3 +183,18 @@ it('both roll back to the same world', () => {
     expect(buffers(w).length).toBeGreaterThan(0);
   }
 });
+
+it('blows that sweep over somebody together hit once each, whoever they come from', () => {
+  for (const arch of [ARCH.brute, ARCH.rootwalker, ARCH.boar]) {
+    const w = room(), b = w.bodies; place(w, 0, 0, 0);
+    const far = arch === ARCH.boar ? 7 : ARCHETYPES[arch].reach * 0.6, them = [spawnEnemy(w, arch, -far, 0), spawnEnemy(w, arch, far, 0)];
+    const hits = new Map<number, number>();
+    run(w, 4, () => {
+      for (const e of w.events) if (e.kind === 'hit' && e.who === 0 && (e.amount ?? 0) > 0) { const k = w.clock[0]; hits.set(k, (hits.get(k) ?? 0) + 1); }
+      place(w, 0, 0, 0); b.kx[0] = b.ky[0] = b.down[0] = 0; b.hp[0] = b.maxHp[0] = 1e6;
+    });
+    expect(them.every((i) => i >= 0)).toBe(true);
+    expect([...hits.values()].reduce((a, n) => a + n, 0)).toBeGreaterThan(0);
+    expect([arch, [...hits.values()].reduce((a, n) => a + n, 0) <= 6]).toEqual([arch, true]); // (each strikes at most three times in 4 s)
+  }
+});

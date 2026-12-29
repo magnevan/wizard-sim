@@ -2,7 +2,7 @@
  * Which of its clips a hedge boar (sim boars.ts) plays: it stands and looks about, paws the ground for as long as its line shows and
  * goes from that straight into its run, and once it has crashed it throws its hindquarters up and reels until it has its wits back.
  */
-import { AI, ARCH, EL, HIT_KIND, KIND, charging, windupOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, KIND, SLAMS, charging, windupOf, type World } from '@wizard-sim/sim';
 import { liveMeta } from '../art/model-pose';
 import type { RigState } from '../art/rig-state';
 
@@ -18,7 +18,7 @@ export const pawAt = (w: World, i: number, alpha: number): number => ((w.bodies.
 /** S since boar i ran into something that stopped it; Infinity when it isn't reeling from that. */
 export function crashedFor(w: World, i: number, alpha: number): number {
   const b = w.bodies;
-  return b.kind[i] === KIND.enemy && b.stun[i] > 0 && b.lastEl[i] === EL.earth && b.lastKind[i] === HIT_KIND.melee ? (w.clock[0] + alpha - b.lastHit[i]) / 60 : Infinity;
+  return b.kind[i] === KIND.enemy && b.stun[i] > 0 && b.slamBy[i * SLAMS] === i ? (w.clock[0] + alpha - b.slamAt[i * SLAMS]) / 60 : Infinity;
 }
 /** Its move now, `t` s on the sim's clock; null as it walks or runs, which its legs do by the ground they cover. */
 export function boarMove(w: World, i: number, t: number, s: RigState): RigState['own'] {

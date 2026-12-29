@@ -1,9 +1,10 @@
 /**
- * The fire pots goblins throw (the sim's MISSILE.pot), in flight: the pot itself, the one out of the goblin's hand. Its flame,
+ * The fire pots goblins throw (the sim's MISSILE.pot) and their chief's hams (MISSILE.ham), in flight. A pot: the pot itself, the one out of the goblin's hand. Its flame,
  * its trail and the shade where it lands are goblin-jobs.ts. Drawn from the world as it is.
  */
 import * as THREE from 'three';
 import { MAX_MISSILES, MISSILE, type World } from '@wizard-sim/sim';
+import hamUrl from '../../../../../content/assets/goblins/ham.glb?url';
 import potUrl from '../../../../../content/assets/goblins/firepot-pot.glb?url';
 import { modelLoader } from '../../world/gltf';
 import type { HeightAt } from './decal';
@@ -23,42 +24,47 @@ export class FirePots {
   /** Lit, shadowed: in the world scene, at the sim's origin. */
   readonly group = new THREE.Group();
   private pots: THREE.InstancedMesh | null = null;
+  private hams: THREE.InstancedMesh | null = null;
   private gone = false;
-  private scene: THREE.Object3D | null = null;
+  private scenes: THREE.Object3D[] = [];
   private readonly m = new THREE.Matrix4(); private readonly q = new THREE.Quaternion(); private readonly v = new THREE.Vector3(); private readonly s = new THREE.Vector3(); private readonly ax = new THREE.Vector3();
 
   constructor(private heightAt: HeightAt) {
-    void modelLoader().loadAsync(potUrl).then(({ scene }) => {
-      this.scene = scene;
+    for (const [url, most] of [[potUrl, CAP], [hamUrl, 4]] as const) void modelLoader().loadAsync(url).then(({ scene }) => {
+      this.scenes.push(scene);
       if (this.gone) { this.free(); return; }
       scene.updateMatrixWorld(true);
+      let made: THREE.InstancedMesh | null = null;
       scene.traverse((o) => {
-        if (this.pots || !(o instanceof THREE.Mesh)) return;
-        this.pots = new THREE.InstancedMesh((o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld), o.material as THREE.Material, CAP);
-        this.pots.frustumCulled = false; this.pots.castShadow = true; this.pots.count = 0; this.pots.visible = false;
-        this.group.add(this.pots);
+        if (made || !(o instanceof THREE.Mesh)) return;
+        made = new THREE.InstancedMesh((o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld), o.material as THREE.Material, most);
+        made.frustumCulled = false; made.castShadow = true; made.count = 0; made.visible = false;
       });
-    }).catch((e) => console.warn('no fire pots to throw', e));
+      // (the pots stay in the scene, so their shader is made with the others; the hams draw with the same one and come in as one is thrown)
+      if (url === potUrl) { this.pots = made; if (made) this.group.add(made); } else this.hams = made;
+    }).catch((e) => console.warn('nothing to throw', e));
   }
 
-  update(w: World, t: number, alpha: number): void {
-    if (!this.pots) return;
+  update(w: World, t: number, alpha: number): void { this.throws(w, alpha, this.pots, MISSILE.pot); this.throws(w, alpha, this.hams, MISSILE.ham); }
+  private throws(w: World, alpha: number, pots: THREE.InstancedMesh | null, of: number): void {
+    if (!pots) return;
     const m = w.missiles;
     let n = 0;
-    for (let j = 0; j < MAX_MISSILES && n < CAP; j++) {
-      if (!inFlight(w, j) || m.type[j] !== MISSILE.pot) continue;
+    for (let j = 0; j < MAX_MISSILES && n < pots.instanceMatrix.count; j++) {
+      if (!inFlight(w, j) || m.type[j] !== of) continue;
       const x = m.x[j] + (m.vx[j] * alpha) / 60, z = m.y[j] + (m.vy[j] * alpha) / 60, sp = Math.hypot(m.vx[j], m.vy[j]) || 1;
       // it tumbles forward along the way it goes
       this.q.setFromAxisAngle(this.ax.set(m.vy[j] / sp, 0, -m.vx[j] / sp), 7 * potGone(w, j, alpha) + (j % 5));
-      this.pots.setMatrixAt(n++, this.m.compose(this.v.set(x, this.heightAt(x, z) + potHigh(potGone(w, j, alpha)), z), this.q, this.s.setScalar(SIZE)));
+      pots.setMatrixAt(n++, this.m.compose(this.v.set(x, this.heightAt(x, z) + potHigh(potGone(w, j, alpha)), z), this.q, this.s.setScalar(SIZE)));
     }
-    this.pots.count = n; this.pots.visible = n > 0;
-    if (n) this.pots.instanceMatrix.needsUpdate = true;
+    pots.count = n; pots.visible = n > 0;
+    if (n && !pots.parent) this.group.add(pots); else if (!n && pots === this.hams) pots.removeFromParent();
+    if (n) pots.instanceMatrix.needsUpdate = true;
   }
 
   /** Lets go of what the file brought: its geometry, material and textures. */
   private free(): void {
-    this.scene?.traverse((o) => {
+    for (const s of this.scenes) s.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       o.geometry.dispose();
       const mat = o.material as THREE.MeshStandardMaterial;
@@ -67,5 +73,5 @@ export class FirePots {
     });
   }
 
-  dispose(): void { this.gone = true; this.pots?.geometry.dispose(); this.pots?.dispose(); this.free(); }
+  dispose(): void { this.gone = true; this.hams?.geometry.dispose(); this.hams?.dispose(); this.pots?.geometry.dispose(); this.pots?.dispose(); this.free(); }
 }

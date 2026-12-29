@@ -25,6 +25,8 @@ export interface Tale {
   readonly before: Readonly<Record<string, Told>>;
   /** With any of the stops `on` beaten, crowds say these instead of `before`, until the end. */
   readonly turns?: { readonly on: readonly string[]; readonly told: Readonly<Record<string, Told>> };
+  /** What crowd `id` says instead once the party has beaten those it called (barn.ts), whatever else has happened. */
+  readonly done?: { readonly id: string; readonly told: Told & { readonly first: NonNullable<Told['first']> } };
   readonly after: Readonly<Record<string, Told>>;
 }
 
@@ -84,7 +86,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
     leads: {
       bridge: { n: 8, name: 'The Big One', health: 1.3, says: ["My bridge! You go under it!", 'Is that one mine as well?'] },
       village: { n: 4, name: 'Bees', health: 2.5, says: ["Nobody leaves the inn till I've had seconds."] },
-      potmakers: { n: 0, name: 'Pots', health: 3, says: ["First one's free!", 'Mind the crate! MIND THE CRATE!'] },
+      potmakers: { n: 0, name: 'Pots', health: 3, says: ["That's for not paying! You're next!", 'Mind the crate! MIND THE CRATE!'] },
     },
     over: ['bridge', 'village', 'brawl', 'overlook', 'callers', 'drill', 'ambush', 'patrol', 'carried'],
     packs: {
@@ -105,9 +107,13 @@ export const TALES: Readonly<Record<string, Tale>> = {
       on: ['bridge', 'village', 'potmakers'],
       told: {
         'calm-gate': {
-          first: [[{ by: A, text: "You beat one of them? You did? Then listen, quickly.", secs: 3.6 }, { by: A, text: "It was me. I told them where people hid things. They said they'd leave me alone.", secs: 5 }, { by: A, text: "I've started telling them wrong.", secs: 3 }]],
+          first: [[{ by: A, text: "You beat one of them? You did? Then listen, quickly.", secs: 3.6 }, { by: A, text: "It was me. I told them where people hid things. They said they'd leave me alone.", secs: 5 }, { by: A, text: "I've started telling them wrong. They think there's silver in the barn, {way:calm-barn} of here. There isn't.", secs: 5.4 }, { by: A, text: "See Marta there. She'll shout when you're ready for them.", secs: 3.8 }]],
           tells: [{ stop: 'camp', say: { by: A, text: "He's in the camp, {way} of here. In somebody else's armchair.", secs: 4.2 } }],
-          words: ["They think there's silver in the pond. They've been in it all morning.", "I wrote it all down. Whose it was. I'll take it back, every bit.", "Don't tell those two. They think I'm on my break."],
+          words: ["They think there's silver in the pond, too. They've been in it all morning.", "I wrote it all down. Whose it was. I'll take it back, every bit.", "Don't tell those two. They think I'm on my break."],
+        },
+        'calm-barn': {
+          first: [[{ by: A, text: "Morten's told them there's silver in here. There's a ladder.", secs: 4 }, { by: A, text: 'Half the camp will come for it. So get ready, wherever you like.', secs: 4 }, { by: A, text: "Then come and stand by me, and I'll shout.", secs: 3.4 }]],
+          words: ["Are you ready? Stay there and I'll shout.", "Get ready first. Then come back and stand by me.", "They come in a line, with their eyes on the door. They always do."],
         },
         calm: {
           first: [[{ by: A, text: "Somebody told us it was Morten. MORTEN! We've moved it.", secs: 4 }, { by: O, text: "All of it. Twice. I'm not sure we know where it is ourselves now.", secs: 4 }]],
@@ -121,7 +127,15 @@ export const TALES: Readonly<Record<string, Tale>> = {
         },
       },
     },
+    done: { id: 'calm-barn', told: {
+      first: [[{ by: A, text: "I've counted the ladder. It's still there.", secs: 3 }]], tells: [],
+      words: ["They wiped their feet, some of them. Before the shouting.", "I'm thinking of telling people there's gold in the henhouse.", 'My back? Nothing wrong with my back.'],
+    } },
     after: {
+      'calm-barn': {
+        first: [[{ by: A, text: "Nobody ever came for the silver. I'd swept and everything.", secs: 4 }]], tells: [],
+        words: ["It's a perfectly good ladder, mind.", "I had a whole shout ready."],
+      },
       calm: {
         first: [[{ by: A, text: "They're leaving! The whole lot of them. One of them held the door for me.", secs: 4.4 }, { by: O, text: "Now we've got it all back, we've to remember whose is whose.", secs: 4 }]],
         tells: [],

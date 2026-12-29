@@ -40,6 +40,7 @@ const PACKS: [string, Who[], Who[]?][] = [
   ['4 rootwalkers', of([A.rootwalker, 4])],
   ['3 boars', of([A.boar, 3])],
   ['big boar, 3 boars', of([A.greatBoar, 1], [A.boar, 3])],
+  ['big boar, 2 boars', of([A.greatBoar, 1], [A.boar, 2])],
   ['2 bruisers, 4 cultists', of([A.cultBruiser, 2], [A.cultist, 4])],
   ['2 bruisers, priest, 4 cultists', of([A.cultBruiser, 2], [A.cultPriest, 1], [A.cultist, 4])],
 ];

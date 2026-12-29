@@ -256,6 +256,7 @@ const SHOTS: Record<string, Shot> = {
   ...Object.fromEntries((['road', 'passage', 'court', 'lantern', 'letter'] as const).map((home) => [`home-${home}`, { room: 'opening', wiz: [], gob: [], home, ticks: 0 }])),
   // the dead and the sun cult (sim foes.ts): the row, or &at=cult and &at=dead; nobody does anything, &shotTicks= runs it on
   'foes-fall': { room: 'foes', wiz: [[31, 20.5], [33, 20.5]], gob: [], face: 0.75, stand: true, fells: 45, ticks: 80 },
+  'foes-wall': { room: 'foes', wiz: [[31, 20.5], [31.6, 21.2]], gob: [], face: 0.75, casts: [{ spell: 'shield+earth/area;x/wait', at: [31, 20.5], lag: 50 }], ticks: 170 },
   'foes-life': { room: 'foes', wiz: [[26, 20.5], [37, 19.5]], gob: [], face: 0.75, casts: [{ spell: 'x/wait', at: [31, 14] }, { spell: 'life+life/self', at: [37, 19.5] }], ticks: 110 },
   foes: { room: 'foes', wiz: [[31, 20.5], [33, 20.5]], gob: [], face: 0.75, stand: true, ticks: 20 },
   // the toll gate in three lengths (sim lengths.ts): coming up to it, or &at=standard and &at=long; `lengths-on` near enough to be seen, so it begins
@@ -1230,8 +1231,12 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   }
   if (shot.run) stageRun(world, view, shot.run, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.stand) {
-    shotStep = () => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world); };
-    if (!shot.lead) for (let k = 0, n = optNum('shotTicks', shot.ticks ?? 0); k < n; k++) { if (k === shot.fells) for (let i = MAX_SEATS + 1; i < world.bodies.kind.length; i++) if (world.bodies.kind[i] === KIND.enemy) world.bodies.hp[i] = 0; shotStep(); }
+    let done = 0;
+    shotStep = () => {
+      if (done++ === shot.fells) for (let i = MAX_SEATS + 1; i < world.bodies.kind.length; i++) if (world.bodies.kind[i] === KIND.enemy) world.bodies.hp[i] = 0;
+      view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(world);
+    };
+    if (!shot.lead) for (let k = 0, n = optNum('shotTicks', shot.ticks ?? 0); k < n; k++) shotStep();
   }
   if (shot.hurt) stageHurt(world, view, shot.hurt);
   if (shot.camp) stageCamp(world, view, shot.camp);

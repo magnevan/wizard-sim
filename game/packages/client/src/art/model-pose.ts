@@ -221,9 +221,9 @@ export const SEAT_FRAG = `
  * A body's shader inputs, shared by all of its materials: the hit flash (0..1), the seat's colours, the
  * elements added to the weapon and the guard (LivePose.weaponInlay, guardInlay), a status tint multiplied in, how wet it is (0..1, the 3D view's sheen; litLook) and
  * how frozen (0..1: the body itself turned to glassy ice; litLook), how far that ice has given (0..1; thaw.ts) and its
- * pieces per model unit.
+ * pieces per model unit; and, for the dead who are up again, how grey it is (x) and how the green burns in it (y; litLook).
  */
-export interface BodyUniforms { flash: { value: number }; seat: Seat; weaponInlay: { value: number }; guardInlay: { value: number }; tint: { value: THREE.Color }; wet: { value: number }; frozen: { value: number }; thaw: { value: number }; thawCells: number }
+export interface BodyUniforms { flash: { value: number }; seat: Seat; weaponInlay: { value: number }; guardInlay: { value: number }; tint: { value: THREE.Color }; wet: { value: number }; frozen: { value: number }; thaw: { value: number }; thawCells: number; risen: { value: THREE.Vector2 } }
 /** A body material's source: the model's own, or a plain one made for the archer's string and arrow. */
 export type SourceMat = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial;
 /**
@@ -240,6 +240,8 @@ const GLOW = 0.6;
 const WET_GLSL = '#define WET_LANES 9.0\n#define WET_RUN 1.2\n';
 /** How many pieces of ice a body is tall once it cracks (litLook), a goblin or a brute. */
 const THAW_PIECES = 4.4;
+/** One that is dead and up again (litLook): how far its colours go to grey, and how high in it the green burns, of its height. */
+const RISEN_GLSL = `#define RISEN_GREY 0.8\n#define RISEN_AT 0.54\n#define THAW_TALL ${THAW_PIECES.toFixed(1)}\n`;
 /** A frozen body's facets (litLook): cells per model unit, each a flat piece of ice catching the light its own way. */
 const FROST_GLSL = /* glsl */ `#define FROST_CELLS 7.0
 vec3 iceHash(vec3 c) { return fract(sin(vec3(dot(c, vec3(127.1, 311.7, 74.7)), dot(c, vec3(269.5, 183.3, 246.1)), dot(c, vec3(113.5, 271.9, 124.6)))) * 43758.5453); }
@@ -269,13 +271,13 @@ export const litLook: Look = (src, u, fxMode, inlay) => {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, {
       fxMode: { value: fxMode }, fxTime, ...(inlay ? inlayUniforms(inlay, inlay.guard ? u.guardInlay : u.weaponInlay) : {}),
-      flash: u.flash, seatOn: src.userData.fixedPalette ? { value: 0 } : u.seat.on, seatMain: u.seat.main, seatTrim: u.seat.trim, tint: u.tint, wet: u.wet, frozen: u.frozen, thaw: u.thaw, thawCells: { value: u.thawCells },
+      flash: u.flash, seatOn: src.userData.fixedPalette ? { value: 0 } : u.seat.on, seatMain: u.seat.main, seatTrim: u.seat.trim, tint: u.tint, wet: u.wet, frozen: u.frozen, thaw: u.thaw, thawCells: { value: u.thawCells }, risen: u.risen,
     });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFx;\n#ifdef INLAY\nvarying vec3 vFxN, vFxEye;\n#endif')
-      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvFx = transformed;\n#ifdef INLAY\nvFxN = normal; vFxEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - transformed;\n#endif');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFx; varying float vSkin;\n#ifdef INLAY\nvarying vec3 vFxN, vFxEye;\n#endif')
+      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvFx = transformed;\n#ifdef USE_SKINNING\nvSkin = 1.0;\n#else\nvSkin = 0.0;\n#endif\n#ifdef INLAY\nvFxN = normal; vFxEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - transformed;\n#endif');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float flash; uniform float seatOn; uniform vec3 seatMain; uniform vec3 seatTrim; uniform vec3 tint; uniform float wet; uniform float frozen; uniform float thaw; uniform float thawCells;\nuniform int fxMode; uniform float fxTime; varying vec3 vFx;\n#ifdef INLAY\nvarying vec3 vFxN, vFxEye;\n#endif\n' + WET_GLSL + FROST_GLSL + TONE_GLSL + FX_GLSL + INLAY_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform float flash; uniform float seatOn; uniform vec3 seatMain; uniform vec3 seatTrim; uniform vec3 tint; uniform float wet; uniform float frozen; uniform float thaw; uniform float thawCells; uniform vec2 risen;\nuniform int fxMode; uniform float fxTime; varying vec3 vFx; varying float vSkin;\n#ifdef INLAY\nvarying vec3 vFxN, vFxEye;\n#endif\n' + WET_GLSL + RISEN_GLSL + FROST_GLSL + TONE_GLSL + FX_GLSL + INLAY_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 albedo = toSrgb(diffuseColor.rgb);
         float ratio = 1.0, fxAlpha = 1.0;
@@ -285,6 +287,8 @@ export const litLook: Look = (src, u, fxMode, inlay) => {
         inlay(vFx, normalize(vFxN), normalize(vFxEye), albedo, fxTime);
         albedo = mix(albedo, inlStain.rgb, inlStain.a);
         #endif
+        // dead and up again: the life gone out of its colours
+        albedo = mix(albedo, dot(albedo, vec3(0.3, 0.55, 0.15)) * vec3(0.78, 0.86, 0.8), risen.x * RISEN_GREY);
         // wet: soaked cloth and skin go darker and bluer
         albedo = mix(albedo, albedo * vec3(0.5, 0.6, 0.78), wet);
         // the ice about to break: cracks run through it and pieces of it are gone
@@ -312,6 +316,11 @@ export const litLook: Look = (src, u, fxMode, inlay) => {
         #endif
         outgoingLight += inlLight * (1.0 - 0.85 * ice);
         #endif
+        if (risen.y > 0.0 && vSkin > 0.5) {
+          // what holds it up: the cord's green burning in its chest, not in what it carries (up from the ground in bodies: thawCells is their pieces of ice)
+          vec3 q = vFx * thawCells / THAW_TALL - vec3(0.0, RISEN_AT, 0.0); float beat = 0.82 + 0.18 * sin(fxTime * 2.6);
+          outgoingLight += risen.y * beat * (vec3(0.04, 0.62, 0.33) * exp(-dot(q, q) * 130.0) + vec3(0.36, 1.0, 0.62) * 1.3 * exp(-dot(q, q) * 420.0));
+        }
         if (wet > 0.0) {
           // a glossy sheen at the silhouette, and runnels of water catching the light as they slide down (model space)
           float fr = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 4.0);
@@ -372,6 +381,8 @@ export interface Inst {
   frozen: { value: number };
   /** How far the ice on it has given, 0..1 (BodyUniforms.thaw). */
   thaw: { value: number };
+  /** How grey and how green it is, dead and up again (BodyUniforms.risen). */
+  risen: { value: THREE.Vector2 };
   seat: Seat; soft: Soft[]; drops: Drop[]; carriers: Carrier[]; bowOf: THREE.Object3D | null; hands: [THREE.Object3D, THREE.Object3D] | null;
   root: THREE.Group; shift: THREE.Group; turn: THREE.Group; body: THREE.Object3D; mixer: THREE.AnimationMixer;
   actions: Map<string, THREE.AnimationAction>; hips: THREE.Object3D | null; rest: THREE.Vector3; flash: { value: number };
@@ -492,8 +503,8 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   const seat: Seat = { on: { value: 0 }, main: { value: new THREE.Vector3() }, trim: { value: new THREE.Vector3() } };
   const body = SkeletonUtils.clone(m.scene);
   const weaponInlay = { value: 0 }, guardInlay = { value: 0 };
-  const wet = { value: 0 }, frozen = { value: 0 }, thaw = { value: 0 };
-  const u: BodyUniforms = { flash, seat, weaponInlay, guardInlay, tint, wet, frozen, thaw, thawCells: THAW_PIECES / (m.meta.height ?? 1.98) };
+  const wet = { value: 0 }, frozen = { value: 0 }, thaw = { value: 0 }, risen = { value: new THREE.Vector2() };
+  const u: BodyUniforms = { flash, seat, weaponInlay, guardInlay, tint, wet, frozen, thaw, thawCells: THAW_PIECES / (m.meta.height ?? 1.98), risen };
   const bearers: Inst['bearers'] = [];
   const PER_GUARD = new Set(['uHit', 'uOpen', 'uSize', 'uCoat', 'uCrest', 'uCut']);
   const dress = (src: SourceMat, fx = 0, inlay?: InlaySpec): THREE.Material => (look === 'original' ? src.clone() : look(src, u, fx, inlay));
@@ -588,7 +599,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   bones.forEach((o, j) => { o.quaternion.toArray(rawQ, j * 4); o.position.toArray(rawP, j * 3); });
   const core = slug === 'wizard' ? node(body, 'focus_orb') as THREE.Mesh | undefined : undefined;
   const socket = node(body, 'lash_socket');
-  return { core, socket, tint, wet, frozen, thaw, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, weaponInlay, guardInlay, bearers, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
+  return { core, socket, tint, wet, frozen, thaw, risen, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, weaponInlay, guardInlay, bearers, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
 }
 
 // ---- blended transitions (inertialization) ---------------------------------------------------------------------------------------

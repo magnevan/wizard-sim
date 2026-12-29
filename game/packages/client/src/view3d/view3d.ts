@@ -883,6 +883,7 @@ export class View3D implements GameView {
     const wades = w.terrain.depth.length > 0;
     if (wades) (this.wade ??= new WadeView(this.scene, (x, y) => { const h = this.kit.levelAt(sceneX(x), sceneZ(y)); return Number.isNaN(h) ? this.camera.target.y : h; })).begin(w, alpha, this.kit.loadedAt); else this.wade?.hide();
     this.bodies.sinks = wades ? (i, x, y, h) => this.wade!.sinks(w, i, x, y, h) : null;
+    const held = w.trip ? bonds(w) : [], dead = new Set(held.map(([, i]) => i)); this.bodies.risen = held.length ? (i) => dead.has(i) : null;
     prof.begin('bodies'); this.bodies.update(this.spells.statusView(w, w.clock[0] / 60), alpha, now, (x, y) => ground(x, y), this.smooth); prof.end();
     prof.begin('spells');
     // the effects clock is sim time, as the FX lab runs it
@@ -1053,7 +1054,6 @@ export class View3D implements GameView {
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
       if (w.trip && Math.abs(w.clock[0] - this.foesAsked) > 60) { this.foesAsked = w.clock[0]; for (const s of stopsNow(w)) if (s.phase === STOP_PHASE.laid || s.phase === STOP_PHASE.fight) for (const { arch } of foesAt(w, s.k)) if (FOE_MODEL[arch]) model(FOE_MODEL[arch]); } // (whoever still comes there is fetched before they stand there)
-      const held = w.trip ? bonds(w) : [];
       for (const [j, { by, tick }] of this.wounds) if (w.clock[0] - tick > 40 || w.clock[0] < tick) this.wounds.delete(j); else if (w.bodies.hp[j] <= 0 && w.bodies.hp[by] > 0) held.push([by, j]); // (the last one it took is seen to arrive)
       if (held.length) (this.bonds ??= new BondsView(this.scene)).sync(held, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (j) => (w.clock[0] + alpha - (this.wounds.get(j)?.tick ?? -1e6)) / 60); else this.bonds?.hide();
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard

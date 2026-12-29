@@ -2,6 +2,7 @@
   "archer": {"attack0": {"kind": "shot"}},
   "cult-priest": {"attack0": {"kind": "act"}},
   "necromancer": {"attack0": {"kind": "act"}},
+  "dead-knight": {"kneel": {"means": "asleep on his right knee, bent over his sword, which stands on its point with both hands on it; dead, so he does not breathe"}, "kneelup": {"means": "wakes on his knee: the head jerks up, then he leans on the sword and gets up as he stands to walk"}},
   "shaman": {"attack0": {"kind": "act"}},
   "goblin-shaman": {"attack0": {"kind": "act"}},
   "goblin-piper": {"attack0": {"kind": "act", "means": "blows a horn: its mouthpiece at the lips, the bell pointing away"}},

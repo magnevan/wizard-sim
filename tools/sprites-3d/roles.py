@@ -32,7 +32,7 @@ ROLES = {
     'chieftain': {'walk': 'walking', 'run': 'running', 'attack': ['hammer_down'], 'tune': {'hammer_down': {'hit': 14}}, 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}},
     # the dead and the sun cult (2026-12-25): carry_moves.py puts their moves in one file, and makes or speeds up the attacks
     # whose hits are set here
-    **{k: {'walk': 'walk', 'run': 'run', 'attack': ['slash_home' if k == 'cultist' else 'attack'], 'death': 'fall', 'loops': {'rise': 'rise'}, **({'tune': {'attack': {'hit': hit}}} if hit else {})}
+    **{k: {'walk': 'walk', 'run': 'run', 'attack': ['slash_home' if k == 'cultist' else 'attack'], 'death': 'fall', 'loops': {'rise': 'rise', **({'kneel': 'kneel', 'kneelup': 'kneelup'} if k == 'dead-knight' else {})}, **({'tune': {'attack': {'hit': hit}}} if hit else {})}
        for k, hit in (('skeleton', 4.4), ('cultist', 0), ('cult-bruiser', 6), ('cult-priest', 0), ('necromancer', 0), ('dead-knight', 7.3))},
     # the wizard: the staff's shove and weapon Strike as its attack; spell moves as one-shots with a release frame
     # (`casts`, found like an attack's hit), gathering as a loop (`loops`, the whole clip)

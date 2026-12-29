@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { modeOf, type Room } from '@wizard-sim/sim';
-import { nextLand } from '../src/lands';
+import { STORY_SHARE, landsFor, nextLand } from '../src/lands';
+import { ANY_LAND, ANY_WIDE, LAND_STORIES, rolls } from '../src/scenario-list';
+// @ts-expect-error -- a plain script without types
+import { TROUBLES } from '../../../../tools/wilds/land-story.mjs';
 import { fromLocation, hashFor, isPlayable, roomOf, scenarioById, scenarioOfRoom } from '../src/scenarios';
 
 describe('a road nobody has walked', () => {
@@ -33,6 +36,35 @@ describe('a road nobody has walked', () => {
     expect(scenarioById('landb1e2d3c4')!.name).toBe(scenarioById('wide')!.name);
     expect(scenarioById('landb2e2d3c4')!.name).toBe(scenarioById('land')!.name);
     expect(isPlayable(scenarioById('wide')!)).toBe(true);
+  });
+  it('tells a finished story more often than not, one as often as the next, and never the one they come from', () => {
+    const [a, b] = LAND_STORIES.map((s) => s.trouble), stories = { landb1000001: a, landb1000002: a, landb1000003: a, landb1000004: b, landb1000005: 'cult' }, lands = [...Object.keys(stories), 'landb1000006', 'land0f1e2d3c'], dealt = { lands, stories };
+    const dice = (...at: number[]) => () => at.shift()!;
+    expect(landsFor(ANY_WIDE, dealt, [], undefined, dice(0, 0))).toEqual(['landb1000001', 'landb1000002', 'landb1000003']);
+    expect(landsFor(ANY_WIDE, dealt, [], undefined, dice(0, 0.5))).toEqual(['landb1000004']);
+    // (a story that isn't finished is one of the others)
+    expect(landsFor(ANY_WIDE, dealt, [], undefined, dice(STORY_SHARE))).toEqual(['landb1000005', 'landb1000006']);
+    expect(landsFor(ANY_WIDE, dealt, ['landb1000001'], 'landb1000001', dice(0, 0))).toEqual(['landb1000004']);
+    expect(landsFor(ANY_WIDE, dealt, ['landb1000004'], undefined, dice(0, 0.99))).toEqual(['landb1000001', 'landb1000002', 'landb1000003']);
+    // all of them had: any, the longest ago first (nextLand)
+    expect(landsFor(ANY_WIDE, dealt, lands)).toEqual(lands.slice(0, 6));
+    // a list that says nothing of stories, and a road
+    expect(landsFor(ANY_WIDE, { lands }, [])).toEqual(lands.slice(0, 6));
+    expect(landsFor(ANY_LAND, dealt, [])).toEqual(['land0f1e2d3c']);
+  });
+  it('is one that tells the story they picked, or the kept one when none was dealt', () => {
+    const s = LAND_STORIES[0], of = `story.${s.id}`;
+    expect(landsFor(of, { lands: ['landb1000001', 'landb1000002'], stories: { landb1000001: s.trouble } }, [])).toEqual(['landb1000001', s.kept]);
+    expect(landsFor(of, { lands: [] }, [])).toEqual([s.kept]);
+  });
+  it('has for every finished story a trouble the dealer deals and a kept land that tells it', () => {
+    for (const s of LAND_STORIES) {
+      expect(Object.keys(TROUBLES as object)).toContain(s.trouble);
+      expect(rolls(`story.${s.id}`)).toBe(true);
+      expect(s.id).toMatch(/^[a-z]+$/); // (the address splits at a dash, and entry.ts looks for letters)
+      const { room } = JSON.parse(gunzipSync(readFileSync(join(__dirname, `../../../kept-lands/${s.kept}.json.gz`))).toString()) as { room: { markers: { id: string }[] } };
+      expect(room.markers.some((m) => m.id === `tale-${s.trouble}`), s.id).toBe(true);
+    }
   });
   it('stands nothing that the kit no longer has, on the roads that are kept', () => {
     const game = join(__dirname, '../../..'), kept = join(game, 'kept-lands'), kit = join(game, '../tools/kit'), pieces = JSON.parse(readFileSync(join(kit, 'kit.json'), 'utf8')).pieces, buildings = new Set(readdirSync(join(kit, 'buildings'))), models = new Set(readdirSync(join(game, 'content/generated/meshy/kit'))), gone = new Set<string>();

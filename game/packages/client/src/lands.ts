@@ -1,10 +1,10 @@
 /**
  * Lands nobody has walked, dealt from fresh seeds each time the game is published (game/scripts/deal-lands.mjs), kept as
  * files beside the page (lands/<id>.json: the sim's room and the scene the game draws; lands/index.json lists them) and not in
- * git (but for the few whose address was given to somebody, game/kept-lands). The scenarios `land` (a road) and `wide` (a whole piece of country) are any of them: whoever picks one rolls it here, and everybody goes to that one by its own id.
- * No sim and no Three.js here: the lobby page loads this. why: code/2026-12-26-lands-dealt-at-publish
+ * git (but for the few whose address was given to somebody, game/kept-lands). The scenarios `land` (a road), `wide` (a whole piece of country) and `story.<id>` (one that tells that story) are any of them: whoever picks one rolls it here, and everybody goes to that one by its own id.
+ * No sim and no Three.js here: the lobby page loads this. why: code/2026-12-26-lands-dealt-at-publish, design/2026-12-29-stories-are-easy-to-find
  */
-import { ANY_LAND, ANY_WIDE, SCENARIOS, isLand, isWide, scenarioNamed, type Scenario } from './scenario-list';
+import { ANY_LAND, ANY_WIDE, LAND_STORIES, SCENARIOS, isLand, isWide, rolls, scenarioNamed, storyNamed, type Scenario } from './scenario-list';
 
 /** One dealt land. `room` is a RoomDef, `kit` a KitData, `stones` its paving laid stone by stone (kit-stones.ts), if it has any. */
 export interface Land { room: unknown; kit: unknown; stones?: unknown }
@@ -47,16 +47,32 @@ export function nextLand(ids: readonly string[], been: readonly string[], dice: 
   const fresh = ids.filter((id) => !been.includes(id));
   return fresh.length ? fresh[Math.floor(dice() * fresh.length)] : been.find((id) => ids.includes(id));
 }
+/** What index.json says: the dealt lands, and the trouble of each that tells a story (the list of an older publish may not say). */
+export interface Dealt { lands: readonly string[]; stories?: Readonly<Record<string, string>> }
+/** How often a random wide land tells a finished story, while there is one of those they haven't had. */
+export const STORY_SHARE = 2 / 3;
+/** The lands that `of` can be now. A wide land is one of a finished story more often than not, each story as likely as the next however many lands it has, and not the story of the land they come `from`. */
+export function landsFor(of: string, dealt: Dealt, been: readonly string[], from?: string, dice: () => number = Math.random): string[] {
+  const tells = (id: string): string | undefined => dealt.stories?.[id], story = storyNamed(of);
+  if (story) return [...dealt.lands.filter((id) => isWide(id) && tells(id) === story.trouble), story.kept];
+  const all = dealt.lands.filter((id) => isLand(id) && isWide(id) === (of === ANY_WIDE)), fresh = all.filter((id) => !been.includes(id));
+  const told = LAND_STORIES.map((s) => fresh.filter((id) => tells(id) === s.trouble)), others = fresh.filter((id) => !told.some((l) => l.includes(id)));
+  const next = told.filter((l) => l.length && !(from && tells(l[0]) === tells(from)));
+  if (next.length && (!others.length || dice() < STORY_SHARE)) return next[Math.floor(dice() * next.length)];
+  return others.length ? others : fresh.length ? fresh : all;
+}
 /** Note that a land was seen: the newest last. */
 function saw(id: string): void { try { localStorage.setItem(SEEN, JSON.stringify([...seen().filter((x) => x !== id), id].slice(-400))); } catch { /* private window */ } }
-/** The scenario of a land this browser hasn't rolled before (`of` says whether a road or a wide land; `from` is the one they stand in, however they came there), its files here already; with none to be had, one of the prepared roads. */
+/** The scenario of a land this browser hasn't rolled before (`of` says whether a road, a wide land or one of a story; `from` is the one they stand in, however they came there), its files here already; with none to be had, one of the prepared roads. */
 export async function rollLand(of: string = ANY_LAND, from?: string): Promise<Scenario> {
   if (from && isLand(from)) saw(from);
   // (the list is asked for anew each time: an older one names lands that the last publish took away)
-  const ids = await get<{ lands: string[] }>('index.json', 'no-cache').then((x) => x.lands.filter((l) => isLand(l) && isWide(l) === (of === ANY_WIDE)), () => []), id = nextLand(ids, seen());
-  if (!id || !await fetchLand(id).catch(() => null)) return SCENARIOS.find((s) => s.id === PREPARED[Math.floor(Math.random() * PREPARED.length)])!;
+  const dealt = await get<Dealt>('index.json', 'no-cache').catch((): Dealt => ({ lands: [] })), been = seen(), kept = storyNamed(of)?.kept, there = (l?: string): Promise<unknown> => (l ? fetchLand(l).catch(() => null) : Promise.resolve(null));
+  let id = nextLand(landsFor(of, dealt, been, from), been);
+  if (!await there(id)) id = kept !== id && await there(kept) ? kept : undefined;
+  if (!id) return SCENARIOS.find((s) => s.id === PREPARED[Math.floor(Math.random() * PREPARED.length)])!;
   saw(id);
   return scenarioNamed(id)!;
 }
 /** The land an address means: the one it names, or a new one if it names none or that one is gone. */
-export const landFor = async (name: string): Promise<string> => (isLand(name) && await fetchLand(name).catch(() => null) ? name : (await rollLand(name === ANY_WIDE || isWide(name) ? ANY_WIDE : ANY_LAND)).id);
+export const landFor = async (name: string): Promise<string> => (isLand(name) && await fetchLand(name).catch(() => null) ? name : (await rollLand(rolls(name) ? name : isWide(name) ? ANY_WIDE : ANY_LAND)).id);

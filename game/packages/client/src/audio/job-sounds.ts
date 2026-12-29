@@ -1,11 +1,11 @@
 /**
  * What the goblins with a job sound like beyond their blows (enemy-voices.ts has those): the war drum struck and broken, the
- * great crossbow winched back, the rider's bow, the chief's chair coming down, and the bees round you. Pure, like the set pieces: it reads the sim's state
- * against the last shown step. why: design/2026-12-26-the-road-has-sounds
+ * great crossbow winched back, the rider's bow, the chief's chair, and the bees round you. Pure, like the set pieces: it reads the sim's state
+ * against the last shown step. why: design/2026-12-26-the-road-has-sounds, design/2026-12-29-the-land-stories-are-heard
  */
 import { AI, ARCH, CHAIR_PHASE, chairNow, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, T, type World } from '@wizard-sim/sim';
 import { sinceBeat } from '../view3d/war-beat';
-import { composeBees, composeDrumBeat, composeDrumBreak, composeReload, composeStrike } from './recipes';
+import { composeBees, composeChair, composeDrumBeat, composeReload, composeStrike } from './recipes';
 import type { Beat, Hum } from './set-pieces';
 import type { Listener, Rand } from './variation';
 
@@ -40,9 +40,11 @@ export class JobSounds {
       if (s >= T(WINCHES) && wound[i] < T(WINCHES) && wound[i] > 0) out.push({ x: b.x[i], y: b.y[i], group: 'attack', make: () => composeReload(r) });
       wound[i] = s;
     }
-    // the chief: his chair comes down with a crack, and he grunts as he throws
+    // the chief: his chair comes down with a crash and is heaved up again, he grunts as he throws, and in the end he sits down and sulks
     const c = chairNow(w), chair = c?.phase ?? 0;
-    if (c && chair === CHAIR_PHASE.down && this.chair !== chair && !first) out.push({ x: c.x, y: c.y, make: () => composeDrumBreak(r) });
+    if (c && chair === CHAIR_PHASE.down && this.chair !== chair && !first) out.push({ x: c.x, y: c.y, make: () => composeChair('falls', r) });
+    if (c && this.chair === CHAIR_PHASE.down && (chair === CHAIR_PHASE.borne || chair === CHAIR_PHASE.flees) && !first) out.push({ x: c.x, y: c.y, make: () => composeChair('up', r) });
+    if (c && chair === CHAIR_PHASE.sulks && this.chair && this.chair !== chair && !first) out.push({ x: c.x, y: c.y, make: () => composeChair('sulks', r) });
     if (c && c.threw < this.threw && !first) out.push({ x: c.x, y: c.y, group: 'attack', make: () => composeStrike('brute', r) });
     this.chair = chair; this.threw = c?.threw ?? 0;
     for (let j = 0; j < MAX_MISSILES; j++) {

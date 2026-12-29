@@ -28,8 +28,10 @@ import type { Sledge } from './sledge';
 import type { Buckets } from './buckets';
 import type { Carter } from './carter-state';
 import { withCarter } from './carter-road';
+import { withHunter } from './hunter-tree';
 import { withEchoes } from './night-road';
 import type { RoadDeer } from './road-deer';
+import type { Wolves } from './wolves';
 
 export const SIM_HZ = 60;
 export const DT = 1 / SIM_HZ;
@@ -73,7 +75,7 @@ export const ROOMS: Readonly<Record<Room, RoomDef>> = Object.defineProperties({}
 }]))) as Record<Room, RoomDef>;
 /** Puts a fetched layout in ROOMS (rooms/load.ts's loadRoom; nothing else calls it). */
 export const registerRoom = (id: Room, from: RoomDef): RoomDef => {
-  const def = loaded[id] ?? withEchoes(withCarter(from));
+  const def = loaded[id] ?? withHunter(withEchoes(withCarter(from)));
   // (a dealt land isn't one of the build's rooms: it is known from here on. why: code/2026-12-26-lands-dealt-at-publish)
   if (!(id in ROOM_DIMS)) { (ROOM_DIMS as Record<string, Dims>)[id] = dimsOf(def.w, def.h); Object.defineProperty(ROOMS, id, { enumerable: false, get: () => def }); }
   return (loaded[id] ??= def);
@@ -1013,6 +1015,8 @@ export interface World {
   buckets: Buckets | null;
   /** The deer beside the roads of the lamps' land (road-deer.ts). */
   deer: RoadDeer | null;
+  /** The wolves on its open roads (wolves.ts). */
+  wolves: Wolves | null;
   /** Bo and his cart on that land (carter.ts). */
   carter: Carter | null;
   /** The fight for the yoke on his neck (furrow-yard.ts): only worlds with that fight. */
@@ -1304,7 +1308,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, sledge: null, buckets: null, deer: null, carter: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, sledge: null, buckets: null, deer: null, wolves: null, carter: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

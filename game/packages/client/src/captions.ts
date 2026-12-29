@@ -5,6 +5,7 @@
  * (hud-style.ts). They take no input.
  */
 import { MAX_SEATS, OX, captionNow, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, stopLine, wardedLine, wellDry, oxNow, sledgeLine, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { upTree } from './view3d/villagers';
 import { placeSpeech, type Rect, type Side } from './speech-place';
 
 /** What somebody out there says to these seats: he who calls the dead before the people round him, and those before goblins at their packing. */
@@ -103,7 +104,7 @@ export class Captions {
     if (!by && !folk) return; // an ending line keeps its place as it fades
     const body = folk ? folk.body : speakerBody(w, by!), spot = body >= 0 ? v.at(body) : folk ? folk.at : speakerAt(w, by!, Math.max(0, speakingFor(w, by!)));
     if (!spot) return;
-    const head = v.toScreen(spot[0], spot[1], (by && HEADS[by]) ?? HEAD), feet = v.toScreen(spot[0], spot[1], 0), keep: Rect[] = [...(v.prompt ? [v.prompt] : []), ...(v.own ?? [])];
+    const head = v.toScreen(spot[0], spot[1], ((by && HEADS[by]) ?? HEAD) + (folk && body >= 0 ? upTree(w, body) : 0)), feet = v.toScreen(spot[0], spot[1], 0), keep: Rect[] = [...(v.prompt ? [v.prompt] : []), ...(v.own ?? [])];
     const wide = (feet.y - head.y) * 0.3;
     this.speaks = { x0: head.x - wide, y0: head.y, x1: head.x + wide, y1: feet.y };
     let me: Rect | undefined;

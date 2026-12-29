@@ -496,6 +496,9 @@ export const STOPS: readonly Stop[] = [
   // (and Bo with his cart, where he is stuck and where he gets to: carter.ts)
   { id: 'calm-bo', at: 'bo', name: 'the carter', out: 'bo', crews: [], who: [], more: [] },
   { id: 'calm-bo-there', at: 'bo-there', name: 'the carter', out: 'bo-there', crews: [], who: [], more: [] },
+  // (and Egil up his tree, before it is over and still after: hunter-tree.ts)
+  { id: 'calm-egil', at: 'egil', name: 'the man in the tree', out: 'egil', crews: [], who: [], more: [] },
+  { id: 'calm-egil-still', at: 'egil', name: 'the man in the tree', out: 'egil', crews: [], who: [], more: [] },
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */

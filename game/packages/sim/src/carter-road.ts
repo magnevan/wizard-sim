@@ -13,7 +13,7 @@ export const CARTER_ROAD = {
 } as const;
 const R = CARTER_ROAD, far = (a: MarkerDef, b: MarkerDef): number => len(a.x - b.x, a.y - b.y);
 /** What of a land isn't somewhere to keep away from: its roads, and where the party gets up beside a stop. */
-const PASSED = /^(road|before|behind|way|track)-|-\d+$/;
+export const PASSED = /^(road|before|behind|way|track)-|-\d+$/;
 
 export function withCarter(def: RoomDef): RoomDef {
   if (!def.markers.some((m) => m.id === 'tale-lamps')) return def;

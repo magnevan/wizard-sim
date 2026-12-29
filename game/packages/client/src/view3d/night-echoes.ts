@@ -15,7 +15,7 @@ import { BODY_SCALE } from './bodies';
 /** The veil: its colour where it is seen flat on and at its edges, how much it covers there, and u above the ground from which all of it is there (as one lies on it, too). */
 const VEIL = { flat: 0x7884c4, edge: 0xccd6fb, thin: 0.6, thick: 0.88, feet: 0.9, lying: 0.12 };
 /** Who is whose body. */
-const BODY: Readonly<Record<Exclude<EchoWho, 'stag'>, string>> = { hunter: 'gravedigger', goblin: 'raider-hooded', other: 'raider-goggles', keeper: 'innkeeper' };
+const BODY: Readonly<Record<Exclude<EchoWho, 'stag'>, string>> = { hunter: 'old-soldier', goblin: 'raider-hooded', other: 'raider-goggles', keeper: 'innkeeper' };
 /** s in which one that is suddenly there comes up. */
 const COMES_UP = 0.4;
 /** u from what the camera looks at that they are drawn within. */
@@ -109,7 +109,7 @@ export class NightEchoes {
       if (!m || (e.who === 'goblin' && !this.antlers)) return null;
       g.inst = instance(BODY[e.who], m, 'original'); holder.add(g.inst.root); holder.scale.setScalar(BODY_SCALE);
       if (e.who === 'goblin') { const a = this.antlers!.scene.clone(); a.scale.setScalar((this.antlers!.scale * HELD.wide) / BODY_SCALE); a.position.y = HELD.up / BODY_SCALE; const turn = new THREE.Group(); turn.add(a); holder.add(turn); g.bow = turn; }
-      if (e.who === 'hunter') { g.bow = crossbow(); g.bow.scale.setScalar(BOW.size / BODY_SCALE); g.bolt = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, BOLT.long / BOW.size)); g.bow.add(g.bolt); holder.add(g.bow); }
+      if (e.who === 'hunter') { g.bow = crossbow(); g.bow.scale.setScalar(BOW.size / BODY_SCALE); g.bolt = new THREE.Mesh(new THREE.ConeGeometry(0.045, 1, 5).rotateX(Math.PI / 2).scale(1, 1, BOLT.long / BOW.size)); g.bow.add(g.bolt); holder.add(g.bow); }
     }
     veiled(holder, u);
     this.group.add(holder); this.ghosts.set(e.key, g);

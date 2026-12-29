@@ -10,7 +10,7 @@
  */
 import { perkOf } from './art/perks';
 import {
-  ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, OWNS, POCKET, POCKETS, WEARS, WEAR_POCKET, seatHas, WEAR_SLOTS, N_PU, PU, wears, type Cheat, type World, TIRED,
+  ARCH, ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, OWNS, POCKET, POCKETS, WEARS, WEAR_POCKET, seatHas, WEAR_SLOTS, N_PU, PU, wears, type Cheat, type World, TIRED,
 } from '@wizard-sim/sim';
 import { EL as RAMP } from './art/px';
 import type { ViewCamera } from './game-view';
@@ -152,7 +152,7 @@ export class ToolsPanel extends DebugPanel {
     const enemies = panelSection('Enemies and waves', true, root);
     const sp = h('div', 'tune-line');
     const sel = h('select');
-    ARCHETYPES.forEach((a, i) => { if (i === 0 || a.sight) return; const o = h('option', '', a.name); o.value = String(i); sel.appendChild(o); });
+    ARCHETYPES.forEach((a, i) => { if (i === 0 || a.sight || i === ARCH.iceWall || i === ARCH.warlord) return; const o = h('option', '', a.name); o.value = String(i); sel.appendChild(o); });
     const dummy = h('option', '', 'Training dummy (never dies)'); dummy.value = '0'; sel.appendChild(dummy);
     sel.value = String(this.arch);
     sel.addEventListener('change', () => { this.arch = Number(sel.value); });

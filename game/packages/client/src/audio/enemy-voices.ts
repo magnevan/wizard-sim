@@ -29,6 +29,9 @@ export const VOICES = {
   necromancer: { ...BONES, windup: ['necromancer-windup', 4, 0.37], swing: ['necromancer-loose', 2, 0.2] },
   deadKnight: { windup: ['knight-windup', 3, 0.45], swing: ['knight-swing', 5, 0.32], hit: ['knight-hit', 5, 0.51], die: ['knight-die', 4, 0.55], step: ['knight-step', 4, 0.21] },
   shade: { windup: ['shade-windup', 5, 0.28], swing: ['shade-swing', 4, 0.36], hit: ['shade-hit', 4, 0.4], die: ['shade-die', 5, 0.29] },
+  // the long furrow's, all wood and earth (why: design/2026-12-29-the-land-stories-are-heard)
+  rootwalker: { windup: ['walker-windup', 3, 1.4], swing: ['walker-strike', 4, 1.09], hit: ['walker-strike', 4, 0.9], die: ['walker-die', 4, 1.05], step: ['foot-leaves', 8, 0.2] },
+  rootling: { windup: ['thorn-grow', 7, 0.2], swing: ['goblin-swing', 5, 0.19], hit: ['vine-hit', 3, 0.35], die: ['pod-sprout', 3, 0.7] },
   // the goblins with a job (why: design/2026-12-26-the-road-has-sounds)
   wheeler: { ...GOBLIN, windup: ['wheel-windup', 3, 0.38], swing: ['goblin-swing', 5, 0.19], hit: ['wheel-shove', 3, 0.55] },
   firepot: { ...GOBLIN, windup: ['pot-windup', 3, 0.37], swing: ['pot-throw', 3, 0.18] },

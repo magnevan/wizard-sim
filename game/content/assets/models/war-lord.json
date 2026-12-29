@@ -14,7 +14,7 @@
   },
   "idle": {
    "source": "idle",
-   "duration": 1.0333
+   "duration": 2
   }
  },
  "attacks": [],

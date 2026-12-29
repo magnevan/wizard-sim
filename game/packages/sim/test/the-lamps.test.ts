@@ -1,9 +1,10 @@
 /** The lamps' story (land-tales.ts `lamps`, lamps.ts, stag.ts): the town by day and by night, the shaman who wears the antlers, the stag that turns on nobody without them, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import { ECHO, echoWays, echoesNow, FOLK_DOES, folkDoes,
+import { EL, N_EL, WOLF_PHASE, WOLVES, isGreyWolf, wolfPhase, wolvesNow, ECHO, HUNTER, echoWays, echoesNow, FOLK_DOES, folkDoes,
   ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, shadowless, snapshot,
   stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
 } from '../src';
+import { tickWolves } from '../src/wolves';
 import { startStag } from '../src/stag';
 import { stonesFight } from '../src/trip';
 import { STOP_SLOTS } from '../src/trip-stops';
@@ -240,5 +241,64 @@ describe('the lamps', () => {
     expect(echoesNow(w, ways, 409).filter((e) => far(e, town) < ECHO.town)).toEqual([]); expect(at(409)).toContain('keeper');
     w.trip!.stops[STOPS.findIndex((s) => s.id === 'town') * STOP_SLOTS] = STOP_PHASE.won;
     expect(at(409)).toEqual(expect.arrayContaining(['stag', 'hunter'])); expect(at(422)).toEqual(expect.arrayContaining(['goblin', 'other', 'keeper'])); expect(at(422)).not.toContain('stag');
+  });
+
+  it('has Egil up a tree beside the road, who says what the stag has to be before anybody can give it anything, and is still up there after', () => {
+    const w = land(), tree = markerOf(w.def, 'egil')!, road = markerOf(w.def, 'before-calm-egil')!, b = w.bodies, off = { x: tree.x, y: tree.y + 50 };
+    hold(w, off, 2); const said = hold(w, road, 32);
+    expect(said.join(' ')).toMatch(/make it solid first/); expect(said.join(' ')).toMatch(/ran into a stone/); expect(said.join(' ')).toMatch(/old stones/);
+    const his = Array.from({ length: MAX_BODIES }, (_, i) => i).filter((i) => b.kind[i] === KIND.ally && b.arch[i] === ARCH.bystander && Math.hypot(b.x[i] - tree.x, b.y[i] - tree.y) < 0.1);
+    expect(his).toHaveLength(1); expect(shadowless(w, his[0])).toBe(true);
+    // (nobody walks through the trunk)
+    b.x[0] = tree.x; b.y[0] = tree.y + 2.5; for (let n = 0; n < 120; n++) step(w, Array.from({ length: MAX_SEATS }, () => ({ ...NO_INPUT, moveY: -127 })));
+    expect(Math.hypot(b.x[0] - tree.x, b.y[0] - tree.y)).toBeGreaterThan(HUNTER.r);
+    for (let k = 0; k < STOPS.length; k++) w.trip!.stops[k * STOP_SLOTS] = STOP_PHASE.won;
+    expect(taleEnded(w)).toBe(true); hold(w, off, 3);
+    expect(hold(w, road, 5)).toContain('Egil: Are you sure?');
+  });
+
+  /** Somewhere on the open road, far from every stop, and one more wizard beside them. */
+  const openRoad = (w: World): { x: number; y: number } => markerOf(w.def, 'road-0-6')!;
+  const withFire = (w: World, seat = 0): void => { w.seats.weapon[seat] = EL.fire; w.seats.weaponUses[seat] = 30; w.seats.weaponEls[seat * N_EL + EL.fire - 1] = 1; };
+  const gap = (w: World): number => Math.min(...wolvesNow(w).map((n) => Math.hypot(n.x - w.bodies.x[0], n.y - w.bodies.y[0])));
+
+  it('has wolves go along with the party by day, at a distance, and run from whoever comes at them', () => {
+    const w = land(), m = openRoad(w); w.day!.pos[0] = HOUR.clear;
+    hold(w, m, WOLVES.first + 6); expect(wolfPhase(w)).toBe(WOLF_PHASE.follows); expect(wolvesNow(w)).toHaveLength(WOLVES.day);
+    expect(gap(w)).toBeGreaterThan(WOLVES.shy); expect(gap(w)).toBeLessThan(20); expect(count(w, ARCH.greyWolf)).toBe(0);
+    const [n] = wolvesNow(w), d = gap(w); hold(w, { x: m.x + (n.x - m.x) * 0.6, y: m.y + (n.y - m.y) * 0.6 }, 0.1); expect(wolfPhase(w)).toBe(WOLF_PHASE.off);
+    hold(w, m, 2); expect(gap(w)).toBeGreaterThan(d); hold(w, m, 5); expect(wolvesNow(w)).toHaveLength(0);
+    // (near a stop there are none)
+    const near = land(), town = mid(near, 'town'); near.day!.pos[0] = HOUR.clear; hold(near, { x: town.x + 20, y: town.y }, WOLVES.first + 6); expect(wolfPhase(near)).toBe(WOLF_PHASE.none);
+  });
+
+  it('has them hunt after dark, but none comes into the light of a weapon with Fire in it', () => {
+    const w = land(), m = openRoad(w), b = w.bodies; night(w);
+    hold(w, m, WOLVES.first + 4); expect(wolfPhase(w)).toBe(WOLF_PHASE.hunts); expect(count(w, ARCH.greyWolf)).toBe(WOLVES.night);
+    const snap = snapshot(w); let hurt = 0;
+    const waits = (secs: number, fire: boolean): number => { hurt = 0; let least = Infinity; for (let t = 0; t < secs * 60; t++) { if (fire) withFire(w); b.hp[0] = b.maxHp[0]; place(w, m.x, m.y); step(w, inputs()); hurt += b.maxHp[0] - b.hp[0]; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isGreyWolf(w, i)) least = Math.min(least, Math.hypot(b.x[i] - m.x, b.y[i] - m.y)); } return least; };
+    waits(14, false); expect(hurt).toBeGreaterThan(10);
+    restore(w, snap); expect(waits(14, true)).toBeGreaterThan(WOLVES.light); expect(hurt).toBe(0);
+    // (with nobody to be had they give up)
+    waits(WOLVES.bored + 6, true); expect(wolfPhase(w)).toBe(WOLF_PHASE.none); expect(count(w, ARCH.greyWolf)).toBe(0);
+    // the same again from the same moment
+    restore(w, snap); hold(w, m, 5); const a = JSON.stringify([...b.x]); restore(w, snap); hold(w, m, 5); expect(JSON.stringify([...b.x])).toBe(a);
+  });
+
+  it('leaves nobody bitten by themselves because of where somebody else is, and runs off from a party that is all down', () => {
+    const w = land(), m = openRoad(w), town = mid(w, 'town'), b = w.bodies; night(w);
+    w.seats.active[1] = 1; b.kind[1] = KIND.wizard; b.maxHp[1] = b.hp[1] = 100; b.downed[1] = 0;
+    const both = (secs: number): void => { for (let t = 0; t < secs * 60; t++) { b.hp[0] = b.maxHp[0]; b.hp[1] = b.maxHp[1]; b.x[0] = town.x + 30; b.y[0] = town.y; b.x[1] = m.x; b.y[1] = m.y; step(w, inputs()); } };
+    both(WOLVES.first + 10); expect(wolfPhase(w)).toBe(WOLF_PHASE.hunts);
+    b.downed[0] = b.downed[1] = 1; tickWolves(w); expect(count(w, ARCH.greyWolf, KIND.enemy, 1e4)).toBeGreaterThan(0); expect(wolfPhase(w)).toBe(WOLF_PHASE.leaves);
+  });
+
+  it('has the last of a beaten pack run, and none of them hunt once the story is over', () => {
+    const w = land(), m = openRoad(w), b = w.bodies; night(w);
+    hold(w, m, WOLVES.first + 4); let n = 0;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isGreyWolf(w, i) && n++ < 2) b.hp[i] = 0;
+    hold(w, m, 0.5); expect(wolfPhase(w)).toBe(WOLF_PHASE.leaves); hold(w, m, 8); expect(wolvesNow(w)).toHaveLength(0); expect(count(w, ARCH.greyWolf)).toBe(0);
+    const done = land(); night(done); for (let q = 0; q < STOPS.length; q++) done.trip!.stops[q * STOP_SLOTS] = STOP_PHASE.won;
+    hold(done, m, WOLVES.first + 14); expect(count(done, ARCH.greyWolf)).toBe(0); expect(wolfPhase(done)).toBe(WOLF_PHASE.follows);
   });
 });

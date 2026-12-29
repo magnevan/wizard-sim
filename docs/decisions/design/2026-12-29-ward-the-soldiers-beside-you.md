@@ -9,7 +9,7 @@ topic: Shield and walls
 
 **Decision.**
 - **Every ward, and every Sigil buff but Opening,** goes to the soldier under the cursor with Self, at what it costs on a friend: hits on him are paid from your Concentration, stone armour and each buff hold one of your Bindings, and Bulldoze, Haste and the rest do for him what they do for you. Haste makes him walk, strike and recover faster.
-- **Opening is refused** ("No runes in him to open") and its runes stay loaded: it feeds rune regeneration, which he hasn't got. If he comes under the cursor only after the press, it goes to yourself.
+- **Opening is refused** ("No runes there to open") and its runes stay loaded: it feeds rune regeneration, which he hasn't got. If he comes under the cursor only after the press, it goes to yourself.
 - **A dispel** goes to him only when he wears something; else it stays on you.
 - **What you gave him ends** when you have slept, and when he turns into a guide. Extra health from a Life ward goes with the ward, as on you.
 - **Only who fights and can be hurt.** Villagers, the hurt, guides, the sergeant and the ox are passed over.

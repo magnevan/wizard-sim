@@ -107,7 +107,7 @@ export class HudCore {
     if (who !== this.seat) return;
     if (kind === 'dry' && look) this.dryAt[look] = t;
     if (kind === 'dry' && text === 'far') { this.lastCastAt = t; this.lastTitle = 'Too far off to open'; }
-    if (kind === 'dry' && text === 'runeless') { this.lastCastAt = t; this.lastTitle = 'No runes in him to open'; }
+    if (kind === 'dry' && text === 'runeless') { this.lastCastAt = t; this.lastTitle = 'No runes there to open'; }
     if (kind === 'cast') { this.lastCastAt = t; this.spellRecovery = true; if (text) this.lastTitle = text; }
   }
 

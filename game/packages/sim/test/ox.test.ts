@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, CARRY, EL, FURROW, FURROW_PHASE, KIND, MAX_SEATS, NO_INPUT, OX, OX_DOES, STRUCT, T, TEAM, THING, WALL, createWorld, furrowLength, furrowMark, furrowPhase, hashWorld, hookAt, isOx,
+  ARCH, BTN, CARRY, EL, FURROW, FURROW_PHASE, KIND, MAX_SEATS, NO_INPUT, OX, OX_DOES, STRUCT, T, TEAM, THING, WALL, createWorld, furrowLength, furrowMark, furrowPhase, hashWorld, hookAt, isOx, layOx,
   logFences, markerOf, oxNow, quantize, restore, snapshot, spawnEnemy, step, thingOf, type PlayerInput, type World,
 } from '../src';
 import { wayTo } from '../src/nav';
@@ -140,6 +140,25 @@ describe('the ox who follows a bell', () => {
     expect(v.longest).toBeLessThan(30);
     for (let i = 0; i < 4; i++) expect(inside(w, i)).toBeLessThan(0.15);
     expect(off(w)).toBeLessThan(OX.goes + 0.5);
+  });
+
+  it('lets a wizard out whom he has shut in between his shoulder and a wall', () => {
+    // the bend of the road where a random walk caught one: his last steps, and where they stood
+    const steps = [[1.31, -9.96], [1.54, -10.41], [1.81, -10.90], [2.06, -11.34], [2.29, -11.79], [2.51, -12.24], [2.75, -12.68], [3.04, -13.16], [3.33, -13.60], [3.67, -14.00], [4.07, -14.39], [4.44, -14.74], [4.80, -15.08], [5.20, -15.46], [5.58, -15.83], [5.96, -16.19], [6.33, -16.54], [6.72, -16.91], [7.14, -17.24], [7.58, -17.48], [8.03, -17.71], [8.51, -17.95]] as const;
+    const w = room(), b = w.bodies, [bx, by] = [10.298, -16.296];
+    take(w);
+    layOx(w, 8.693, -18.047, 0.9241);
+    const o = w.ox!;
+    steps.forEach(([x, y], q) => { o.trail[q * 2] = x; o.trail[q * 2 + 1] = y; });
+    o.state[7] = steps.length - 1; o.state[8] = steps.length; // (S.head, S.n)
+    b.x[0] = bx; b.y[0] = by;
+    const from = snapshot(w);
+    let far = 0;
+    for (let k = 0; k < 16; k++) {
+      restore(w, from);
+      for (let n = 0; n < 300; n++) { step(w, [quantize({ ...NO_INPUT, moveX: Math.cos((k * Math.PI) / 8) * 127, moveY: Math.sin((k * Math.PI) / 8) * 127 })]); far = Math.max(far, Math.hypot(b.x[0] - bx, b.y[0] - by)); }
+    }
+    expect(far).toBeGreaterThan(3);
   });
 
   it('goes to the bell where it lies, and to whoever takes it next', () => {

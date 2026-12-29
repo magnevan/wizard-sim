@@ -39,7 +39,7 @@ export const OX = {
   looks: 0.2, berth: 1.1,
   /** s he stands shaking his head at a blow, and s before the next one troubles him. */
   shakes: 0.9, minds: 5,
-  /** s that whoever has the bell must press against his head before he backs off, and how near that is, u from his chest. */
+  /** s that whoever has the bell must press against his head before he backs off (or anybody is shut in between him and a wall), and how near that is, u from his chest. */
   pressed: 0.5, presses: 3.1,
   /** What going under his feet does: damage, u/s aside, s on the ground. */
   hurts: 12, throws: 9, floors: 1.3,
@@ -227,6 +227,21 @@ function roomToTurn(w: World, x: number, y: number, face: number, first: number)
 
 const near = (w: World, x: number, y: number): boolean => { const b = w.bodies; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && len(b.x[s] - x, b.y[s] - y) < 90) return true; return false; };
 
+/** Does a wizard stand between his flank and a wall, with no room to step away from him? */
+function shutsIn(w: World): boolean {
+  const o = w.ox!, a = o.at, b = w.bodies, m = behind(o, OX.long / 2), h = behind(o, OX.long);
+  for (let i = 0; i < MAX_SEATS; i++) {
+    if (!w.seats.active[i] || b.downed[i]) continue;
+    const x = b.x[i], y = b.y[i], r = b.r[i], near = OX.r + r + 0.3;
+    if (len(x - m[0], y - m[1]) > near + OX.long) continue;
+    const t1 = segT(x, y, a[A.x], a[A.y], m[0], m[1]), t2 = segT(x, y, m[0], m[1], h[0], h[1]);
+    const x1 = x - a[A.x] - (m[0] - a[A.x]) * t1, y1 = y - a[A.y] - (m[1] - a[A.y]) * t1, x2 = x - m[0] - (h[0] - m[0]) * t2, y2 = y - m[1] - (h[1] - m[1]) * t2;
+    const d1 = len(x1, y1), d2 = len(x2, y2), d = Math.min(d1, d2), ux = (d1 <= d2 ? x1 : x2) / (d || 1), uy = (d1 <= d2 ? y1 : y2) / (d || 1);
+    if (d < near && wallAt(w, x + ux * 0.6, y + uy * 0.6, r, b.team[i], true) >= 0) return true;
+  }
+  return false;
+}
+
 /** His tick. */
 export function tickOx(w: World): void {
   const o = w.ox!, st = o.state, a = o.at;
@@ -239,9 +254,9 @@ export function tickOx(w: World): void {
   if (st[S.shake]) st[S.shake]--;
   else if (bell) {
     const d = len(bell.x - x, bell.y - y), sees = clipRay(w, x, y, (bell.x - x) / (d || 1), (bell.y - y) / (d || 1), d, -1, true)[1] < 0;
-    // whoever has the bell comes at his head and leans on it: he gives way
+    // whoever has the bell comes at his head and leans on it, or somebody is shut in beside him: he gives way
     const ahead = Math.abs(angleDiff(atan2Turns(bell.y - y, bell.x - x), a[A.face])) < 0.2;
-    st[S.pressed] = bell.by >= 0 && d < OX.presses && ahead ? st[S.pressed] + 1 : was === OX_DOES.backs && ahead && d < OX.keeps - 1 ? st[S.pressed] : 0;
+    st[S.pressed] = (bell.by >= 0 && d < OX.presses && ahead) || shutsIn(w) ? st[S.pressed] + 1 : was === OX_DOES.backs && ahead && d < OX.keeps - 1 ? st[S.pressed] : 0;
     if (d > (was === OX_DOES.bellows ? OX.hears : OX.loses)) does = OX_DOES.bellows;
     else if (st[S.pressed] > T(OX.pressed)) does = OX_DOES.backs;
     else if (d > (was === OX_DOES.walks || was === OX_DOES.backs ? OX.keeps : OX.goes) || !sees) does = go(w, bell.x, bell.y, d, was);

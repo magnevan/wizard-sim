@@ -274,10 +274,10 @@ export const litLook: Look = (src, u, fxMode, inlay) => {
       flash: u.flash, seatOn: src.userData.fixedPalette ? { value: 0 } : u.seat.on, seatMain: u.seat.main, seatTrim: u.seat.trim, tint: u.tint, wet: u.wet, frozen: u.frozen, thaw: u.thaw, thawCells: { value: u.thawCells }, risen: u.risen,
     });
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFx;\n#ifdef INLAY\nvarying vec3 vFxN, vFxEye;\n#endif')
-      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvFx = transformed;\n#ifdef INLAY\nvFxN = normal; vFxEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - transformed;\n#endif');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFx; varying float vSkin;\n#ifdef INLAY\nvarying vec3 vFxN, vFxEye;\n#endif')
+      .replace('#include <morphtarget_vertex>', '#include <morphtarget_vertex>\nvFx = transformed;\n#ifdef USE_SKINNING\nvSkin = 1.0;\n#else\nvSkin = 0.0;\n#endif\n#ifdef INLAY\nvFxN = normal; vFxEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz - transformed;\n#endif');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float flash; uniform float seatOn; uniform vec3 seatMain; uniform vec3 seatTrim; uniform vec3 tint; uniform float wet; uniform float frozen; uniform float thaw; uniform float thawCells; uniform vec2 risen;\nuniform int fxMode; uniform float fxTime; varying vec3 vFx;\n#ifdef INLAY\nvarying vec3 vFxN, vFxEye;\n#endif\n' + WET_GLSL + RISEN_GLSL + FROST_GLSL + TONE_GLSL + FX_GLSL + INLAY_GLSL)
+      .replace('#include <common>', '#include <common>\nuniform float flash; uniform float seatOn; uniform vec3 seatMain; uniform vec3 seatTrim; uniform vec3 tint; uniform float wet; uniform float frozen; uniform float thaw; uniform float thawCells; uniform vec2 risen;\nuniform int fxMode; uniform float fxTime; varying vec3 vFx; varying float vSkin;\n#ifdef INLAY\nvarying vec3 vFxN, vFxEye;\n#endif\n' + WET_GLSL + RISEN_GLSL + FROST_GLSL + TONE_GLSL + FX_GLSL + INLAY_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 albedo = toSrgb(diffuseColor.rgb);
         float ratio = 1.0, fxAlpha = 1.0;
@@ -316,10 +316,10 @@ export const litLook: Look = (src, u, fxMode, inlay) => {
         #endif
         outgoingLight += inlLight * (1.0 - 0.85 * ice);
         #endif
-        if (risen.y > 0.0) {
-          // what holds it up: the cord's green burning in its chest (up from the ground in bodies: thawCells is their pieces of ice)
+        if (risen.y > 0.0 && vSkin > 0.5) {
+          // what holds it up: the cord's green burning in its chest, not in what it carries (up from the ground in bodies: thawCells is their pieces of ice)
           vec3 q = vFx * thawCells / THAW_TALL - vec3(0.0, RISEN_AT, 0.0); float beat = 0.82 + 0.18 * sin(fxTime * 2.6);
-          outgoingLight += risen.y * beat * (vec3(0.04, 0.62, 0.33) * exp(-dot(q, q) * 70.0) + vec3(0.36, 1.0, 0.62) * 1.3 * exp(-dot(q, q) * 420.0));
+          outgoingLight += risen.y * beat * (vec3(0.04, 0.62, 0.33) * exp(-dot(q, q) * 130.0) + vec3(0.36, 1.0, 0.62) * 1.3 * exp(-dot(q, q) * 420.0));
         }
         if (wet > 0.0) {
           // a glossy sheen at the silhouette, and runnels of water catching the light as they slide down (model space)

@@ -158,10 +158,12 @@ export class Bodies3D {
 
   /** Whether body i is dead and somebody holds it up (sim trip.ts bonds): the green burns in its chest, and one that was no skeleton goes grey. */
   risen: ((i: number) => boolean) | null = null;
-  private readonly wasRisen = new Uint8Array(MAX_BODIES);
+  /** The sim tick at which each body was last held up. */
+  private readonly risenAt = new Float64Array(MAX_BODIES).fill(-1e6);
   /** What a risen body shows (BodyUniforms.risen), with the green out once it has fallen again. */
-  private showRisen(inst: Inst, who: number, arch: number, burns: number): void {
-    if (this.wasRisen[who]) inst.risen.value.set(LONG_DEAD.has(arch) ? 0 : 1, burns); else inst.risen.value.set(0, 0);
+  private showRisen(inst: Inst, who: number, arch: number, tick: number, burns: number): void {
+    const since = tick - this.risenAt[who];   // (they fall a little after whoever held them)
+    inst.risen.value.set(since >= 0 && since < 30 && !LONG_DEAD.has(arch) ? 1 : 0, burns);
   }
 
   /** Call right after each shown sim step: its hits, blows, casts and deaths. */
@@ -246,7 +248,7 @@ export class Bodies3D {
         sh.grow = sh.grownAt === undefined ? big : big + (sh.grow! - big) * Math.exp(-6 * Math.min(0.1, Math.abs(ct - sh.grownAt)));
         sh.grownAt = ct;
         if (s.guard) p.guardTime = real.clock[0] / 60;
-        this.wasRisen[i] = this.risen?.(i) ? 1 : 0; this.showRisen(sh.inst, i, b.arch[i], 1);
+        const up = this.risen?.(i) ?? false; if (up) this.risenAt[i] = real.clock[0]; this.showRisen(sh.inst, i, b.arch[i], real.clock[0], up ? 1 : 0);
         this.poseInst(sh, m, p, scopedKey('3d|' + slug + '|' + i), statusTint(s), tint, s.flash, s.frozen > 0 ? 0 : s.wet, s.frozen > 0 ? 1 : 0, s.size, s.thaw);
         sh.inst.root.visible = tint !== SHADE;   // (view3d/shades.ts draws it, from these bones)
         sh.inst.flash.value = Math.max(sh.inst.flash.value, fx?.flash ?? 0, this.glow?.(i) ?? 0);
@@ -523,7 +525,7 @@ export class Bodies3D {
     if (this.falls.some((d) => d.who === f.who && Math.abs(d.tick - f.tick) < 90)) return;
     const inst = this.copyOf(slug);
     if (!inst) return;
-    this.showRisen(inst, f.who, f.arch, 0);
+    this.showRisen(inst, f.who, f.arch, f.tick, 0);
     const holder = new THREE.Group(); holder.add(inst.root); this.group.add(holder);
     // killed in a knockdown: it stays down, or sinks back from the get-up
     const k = deathFrom(slug, f.s, f.who);

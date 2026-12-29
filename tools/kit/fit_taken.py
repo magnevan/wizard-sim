@@ -22,7 +22,7 @@ TAKEN = {name: (name, 0, 'm', by, cells, stands, note) for name, by, cells, stan
     ('hide-rolls', 0.75, 1, 'solid', 'rolled hides, tied to be carried off'),
     ('hook-rack', 0.95, 1, 'solid', 'an empty rack with three hooks'),
     ('headstone-scratched', 0.9, 1, 'solid', 'a headstone with its name scratched off, its face to the front'),
-    ('grave-burst', 0.75, 2, 'low', 'a grave dug open from below; its dark floor is flat, so it lies on level ground'),
+    ('grave-burst', 0.75, 2, 'low', 'a grave dug open from below; its dark floor stands 0.2 u over the ground, which else gives it its own colour'),
     ('grave-weighted', 0.8, 2, 'solid', 'a grave filled in again, a roped stone on it'),
     ('coffin-lid', 0.85, 1, 'low', 'a broken coffin lid'),
     ('door-barred', 0.9, 2, 'solid', "a barred door, to stand with its back against a house's own"),

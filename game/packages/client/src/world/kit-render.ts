@@ -364,8 +364,8 @@ function pagesShine(m: THREE.MeshStandardMaterial): void {
 function onSheet() {
   for (const name of ['finds', 'yards', 'taken']) {
     if (!RAW[name]) continue;
-    const mat = (sheetMats[name] ??= new THREE.MeshStandardMaterial({ name, map: RAW[name], roughness: 0.9, metalness: 0 }));
-    if (name === 'taken') pagesShine(mat);
+    let mat = sheetMats[name];
+    if (!mat) { mat = sheetMats[name] = new THREE.MeshStandardMaterial({ name, map: RAW[name], roughness: 0.9, metalness: 0 }); if (name === 'taken') pagesShine(mat); }   // (once: the light's own changes are laid over it)
     for (const a of Object.values(ART)) a.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && (m.material as THREE.Material).name === name) m.material = mat; });
   }
 }

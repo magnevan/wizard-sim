@@ -108,8 +108,9 @@ export class HudMarks {
       const own = normalHp(w, i), more = b.maxHp[i] - own, has = Math.max(0, Math.min(own, b.hp[i])), sound = has / own;
       const wd = (b.arch[i] === ARCH.brute || b.arch[i] === ARCH.carrier || b.arch[i] === ARCH.chief) && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
       const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7 - archLift(w, i);
-      // a Life ward: a thick gold rim round the bar for as long as it is worn, filled or not
-      if (more > 0) {
+      // a Life ward: a thick gold rim round the bar while there is extra health, a thin dull one when it is spent
+      if (more > 0 && b.hp[i] <= own + 0.5) X.rect(c, x - 2, y - 2, wd + 4, cold ? 7 : 6, '#94702f');
+      else if (more > 0) {
         const h = cold ? 9 : 8;
         X.rect(c, x - 4, y - 3, wd + 8, h, '#5a2d08'); X.rect(c, x - 3, y - 4, wd + 6, h + 2, '#5a2d08');
         X.rect(c, x - 3, y - 2, wd + 6, h - 2, '#f0ae24'); X.rect(c, x - 2, y - 3, wd + 4, h, '#f0ae24'); X.rect(c, x - 2, y - 3, wd + 4, 1, '#fff0a8');

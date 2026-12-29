@@ -254,12 +254,13 @@ export function tickOx(w: World): void {
   if (st[S.shake]) st[S.shake]--;
   else if (bell) {
     const d = len(bell.x - x, bell.y - y), sees = clipRay(w, x, y, (bell.x - x) / (d || 1), (bell.y - y) / (d || 1), d, -1, true)[1] < 0;
-    // whoever has the bell comes at his head and leans on it, or somebody is shut in beside him: he gives way
+    // whoever has the bell comes at his head and leans on it, or somebody is shut in beside him where he would stay: he gives way
     const ahead = Math.abs(angleDiff(atan2Turns(bell.y - y, bell.x - x), a[A.face])) < 0.2;
-    st[S.pressed] = (bell.by >= 0 && d < OX.presses && ahead) || shutsIn(w) ? st[S.pressed] + 1 : was === OX_DOES.backs && ahead && d < OX.keeps - 1 ? st[S.pressed] : 0;
+    const calls = d > (was === OX_DOES.walks || was === OX_DOES.backs ? OX.keeps : OX.goes) || !sees;
+    st[S.pressed] = (bell.by >= 0 && d < OX.presses && ahead) || (!calls && shutsIn(w)) ? st[S.pressed] + 1 : was === OX_DOES.backs && ahead && d < OX.keeps - 1 ? st[S.pressed] : 0;
     if (d > (was === OX_DOES.bellows ? OX.hears : OX.loses)) does = OX_DOES.bellows;
     else if (st[S.pressed] > T(OX.pressed)) does = OX_DOES.backs;
-    else if (d > (was === OX_DOES.walks || was === OX_DOES.backs ? OX.keeps : OX.goes) || !sees) does = go(w, bell.x, bell.y, d, was);
+    else if (calls) does = go(w, bell.x, bell.y, d, was);
   }
   if (does === OX_DOES.backs && !back(w)) does = OX_DOES.stands;
   if (does !== OX_DOES.walks) st[S.about] = 0;

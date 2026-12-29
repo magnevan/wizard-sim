@@ -2,8 +2,8 @@
  * The cards of challenge-run.ts on the screen: the list of fights, how hard one looks, the rating, the builder's guess, and a small
  * sign with the fight's name while it is on. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
  */
-import { CHALLENGES, ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type PlayerInput, type World } from '@wizard-sim/sim';
-import { ChallengeRun, FUN, WORDS_MAX, guessesOff, knows, ratingText, standing, wentText, type FightRating, type Met, type Who } from './challenge-run';
+import { ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { ChallengeRun, FUN, WORDS_MAX, guessesOff, knows, madeFor, ratingText, setupOf, standing, wentText, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, ratings, saveRating } from './challenge-post';
 import { HARD } from './judge';
 import { h } from './panel-bar';
@@ -185,22 +185,29 @@ export class ChallengePanel {
   private watchEnd(): void { this.run.stopWatching(); this.letGo(); }
   private toList(): void { this.leave(); this.run.ask = 'list'; }
 
+  /** The rounds in the order they are listed: first those made for as many as play, and of the others alone those for one. */
+  private rounds(): { fit: readonly Round[]; other: readonly Round[] } {
+    const n = this.host.who().players === 1 ? 1 : 2, fits = (r: Round): boolean => (r.players ?? 1) === n;
+    return { fit: ROUNDS.filter(fits), other: ROUNDS.filter((r) => !fits(r)) };
+  }
+
+  /** The next one not rated yet; one made for another number of players only when they pick it. */
   private next(): Challenge | undefined {
-    const all = ratings(), friends = this.host.who().players > 1, at = this.run.fight ? CHALLENGES.indexOf(this.run.fight) : -1;
-    const open = CHALLENGES.filter((f) => !standing(all, f, friends));
-    return open.find((f) => CHALLENGES.indexOf(f) > at) ?? open[0];
+    const all = ratings(), { players } = this.host.who(), fights = this.rounds().fit.flatMap((r) => r.fights), at = this.run.fight ? fights.indexOf(this.run.fight) : -1;
+    const open = fights.filter((f) => !standing(all, f, players));
+    return open.find((f) => fights.indexOf(f) > at) ?? open[0];
   }
 
   private list(): Node[] {
-    const all = ratings(), who = this.host.who(), friends = who.players > 1, off = friends ? null : guessesOff(all, CHALLENGES), next = this.next(), on = this.run.on && !!this.run.fight;
+    const all = ratings(), who = this.host.who(), { fit, other } = this.rounds(), fits = fit.flatMap((r) => r.fights), off = guessesOff(all, fits, who.players), next = this.next(), on = this.run.on && !!this.run.fight;
     const top = h('div', 'row'), scroll = h('div', 'scroll');
     if (on) {
       top.append(this.button('Back to the fight', () => { this.run.ask = null; this.letGo(); }, 'main'), this.button('Stop here and rate it', () => { this.take(); this.run.stop(this.host.world, this.host.who()); }));
     } else if (next && who.leads) top.append(this.button(`Next: ${next.name}`, () => this.play(next), 'main'));
-    for (const r of ROUNDS) {
-      scroll.append(h('h3', '', `Made ${r.made} by ${r.by}`));
+    for (const r of [...fit, ...other]) {
+      scroll.append(h('h3', '', `For ${r.players === 2 ? 'two wizards' : 'one wizard'}, made ${r.made} by ${r.by}`));
       for (const f of r.fights) {
-        const b = this.button('', () => this.play(f), 'fight'), done = standing(all, f, friends), g = f.guess;
+        const b = this.button('', () => this.play(f), 'fight'), done = standing(all, f, who.players), g = f.guess;
         b.disabled = !who.leads;
         b.append(h('span', '', f.name), h('span', '', done ? `hard ${done.hard} (guessed ${g.hard}), fun ${done.fun} (guessed ${g.fun})` : 'not rated'));
         scroll.append(b);
@@ -209,8 +216,8 @@ export class ChallengePanel {
     const one = (n: number): string => n.toFixed(1);
     return [
       h('h2', '', 'Fights to rate'),
-      h('p', 'dim', `${who.leads ? 'Pick a fight' : 'Whoever hosts picks a fight'}, say how hard it looks, fight it, then rate it. You see what its builder guessed once your own answer is in.${friends ? ' The guesses are for one wizard, so ratings from here are kept apart from those you give alone.' : ''}`),
-      ...(off ? [h('p', '', `${off.n} of ${CHALLENGES.length} rated. The guesses are off by ${one(off.hard)} on how hard and ${one(off.fun)} on fun, out of 5${Math.abs(off.harder) >= 0.3 ? `; the fights are ${off.harder > 0 ? 'harder' : 'easier'} than guessed` : ''}.`)] : []),
+      h('p', 'dim', `${who.leads ? 'Pick a fight' : 'Whoever hosts picks a fight'}, say how hard it looks, fight it, then rate it. You see what its builder guessed once your own answer is in.${who.players > 1 ? ' You can also pick the fights made for one, with the same enemies: those ratings are kept apart from the ones you give alone.' : ''}`),
+      ...(off ? [h('p', '', `${off.n} of ${fits.length} rated. The guesses are off by ${one(off.hard)} on how hard and ${one(off.fun)} on fun, out of 5${Math.abs(off.harder) >= 0.3 ? `; the fights are ${off.harder > 0 ? 'harder' : 'easier'} than guessed` : ''}.`)] : []),
       ...(top.childElementCount ? [top] : []), scroll,
     ];
   }
@@ -218,7 +225,12 @@ export class ChallengePanel {
   private looks(): Node[] {
     const past = h('div', 'row');
     past.append(this.button('Skip (0)', () => this.looked(0)));
-    return [h('h2', '', this.run.fight!.name), h('p', '', 'How hard does this look?'), this.five(HARD, () => 0, (n) => this.looked(n)), past];
+    return [h('h2', '', this.run.fight!.name), ...this.made(), h('p', '', 'How hard does this look?'), this.five(HARD, () => 0, (n) => this.looked(n)), past];
+  }
+  /** Said where a fight is made for another number than play. */
+  private made(): Node[] {
+    const n = madeFor(this.run.fight!), { players } = this.host.who();
+    return n === players ? [] : [h('p', 'dim', `Made for ${n === 1 ? 'one wizard' : 'two wizards'}`)];
   }
   private looked(n: number): void { this.run.looked(n); this.letGo(); }
 
@@ -241,7 +253,7 @@ export class ChallengePanel {
   private save(): void {
     if (!this.hard || !this.fun || this.run.ask !== 'rate') return;
     const f = this.run.fight!, id = newReportId(), { about, log } = this.taken!, picture = this.picture, who = this.host.who();
-    const rating = this.run.rate(this.hard, this.fun, this.words.get(f.id) ?? '', id, who, (standing(ratings(), f, who.players > 1) ?? standing(ratings(), f, who.players === 1))?.looks);
+    const rating = this.run.rate(this.hard, this.fun, this.words.get(f.id) ?? '', id, who, ratings().find((r) => r.id === f.id && r.setup === setupOf(f) && r.looks)?.looks);
     const tuned = Object.keys(overrides()).length;
     if (cheatsOf(this.host.world)) rating.cheats = true;
     if (tuned) rating.tuned = tuned;

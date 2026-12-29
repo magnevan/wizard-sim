@@ -184,7 +184,7 @@ async function friends() {
   const tick = (p) => p.evaluate(() => window.wizardSim.world.clock[0]);
   await says(a, 'Fights to rate'); await says(b, 'Whoever hosts picks a fight');
   await a.screenshot({ path: join(out, 'fights-friends-list.png') });
-  await press(a, 'A lane between rocks');
+  await press(a, 'Both ends of a passage');
   await Promise.all([says(a, 'How hard does this look?'), says(b, 'How hard does this look?')]);
   const t0 = await tick(b);
   await b.screenshot({ path: join(out, 'fights-friends-looks.png') });
@@ -201,11 +201,11 @@ async function friends() {
   await b.screenshot({ path: join(out, 'fights-friends-rate.png') });
   if (await tick(b) <= t1) fail('the match stood still under the rating');
   await press(a, 'Next: ');
-  await Promise.all([says(a, 'brute and his friends'), says(b, 'brute and his friends')]);
+  await Promise.all([says(a, 'A drum at either end'), says(b, 'A drum at either end')]);
   for (let k = 0; k < 100 && posted.length < 2; k++) await new Promise((r) => setTimeout(r, 100));
   const said = posted.map((r) => r.rated).sort((x, y) => x.seat - y.seat).map((r) => `${r.id} seat ${r.seat} of ${r.players}: ${r.looks} ${r.hard} ${r.fun} ${r.end}`);
   console.log(said.join('\n'));
-  if (said.join() !== 'the-lane seat 0 of 2: 4 5 2 lost,the-lane seat 1 of 2: 2 3 4 lost') fail('the two ratings are not what the two players said');
+  if (said.join() !== 'an-end-each seat 0 of 2: 4 5 2 lost,an-end-each seat 1 of 2: 2 3 4 lost') fail('the two ratings are not what the two players said');
   if (posted.some((r) => r.log?.legs.length !== 1 || !r.log.legs[0].match)) fail("a friend's report does not hold that one match");
   const off = await Promise.all([a, b].map((p) => p.evaluate(() => window.wizardSim.net.session.desyncs.length)));
   if (off.some(Boolean)) fail(`desyncs: ${off.join(', ')}`);

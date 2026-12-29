@@ -68,9 +68,11 @@ export interface Challenge {
   readonly sees?: number;
   /** They come at once instead, as at a night's camp: there is no time to make ready. Only where the fight is about that. */
   readonly sudden?: true;
+  /** Times everybody's health. */
+  readonly tough?: number;
   readonly groups: readonly Group[];
   readonly guess: Guess;
 }
 
-/** The fights of one round of building, and the day they were made. */
-export interface Round { readonly made: string; readonly by: string; readonly fights: readonly Challenge[] }
+/** The fights of one round of building, and the day they were made. `players`: how many wizards they are made and guessed for (default 1). */
+export interface Round { readonly made: string; readonly by: string; readonly players?: 2; readonly fights: readonly Challenge[] }

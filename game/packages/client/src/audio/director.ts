@@ -21,7 +21,7 @@ import { aurasOn, auraRunes, wearersAbout,
   ARCHETYPES, JOBS, STATUS_BIT, SURF, cellAt, guardUp, worksAt, TERRAIN, WILD, charging, thornsUp, tickOf,
 } from '@wizard-sim/sim';
 import {
-  composeAuraLoop, composeHornBlast, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeWheelBlock, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
+  composeAuraLoop, composeHornBlast, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeHamLands, composeWheelBlock, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
   composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeIceBody, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeRockBreak,
   composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeLeap, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
@@ -36,6 +36,7 @@ import { MomentSounds } from './moment-sounds';
 import { RoadLife } from './road-life';
 import { StagSounds } from './stag-sounds';
 import { VillageLife } from './village-life';
+import { FurrowSounds } from './furrow-sounds';
 import { JobSounds } from './job-sounds';
 import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
@@ -136,11 +137,16 @@ const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
   [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight', [ARCH.king]: 'deadKnight',
   [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'wheeler', [ARCH.firepot]: 'firepot', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'boltcart', [ARCH.carrier]: 'brute', [ARCH.chief]: 'brute', [ARCH.beekeeper]: 'beekeeper',
-  [ARCH.shade]: 'shade', [ARCH.boar]: 'brute', [ARCH.greatBoar]: 'brute', // (stand-ins: a boar has no voice of its own yet)
+  [ARCH.rootwalker]: 'rootwalker', [ARCH.rootling]: 'rootling', [ARCH.shade]: 'shade', [ARCH.boar]: 'brute', [ARCH.greatBoar]: 'brute', // (stand-ins: a boar has no voice of its own yet)
 };
 
-/** Bodies whose steps are heard, and who fall with a brute's weight. */
+/** Bodies who fall with a brute's weight. */
 const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight, ARCH.king, ARCH.carrier, ARCH.chief, ARCH.greatBoar]);
+/** Has a ham just come down at (x, y)? Asked in the step it happened. */
+const hamAt = (w: World, x: number, y: number): boolean => { const m = w.missiles; for (let j = 0; j < MAX_MISSILES; j++) if (m.type[j] === MISSILE.ham && !m.alive[j] && m.x[j] === x && m.y[j] === y) return true; return false; };
+
+/** Bodies whose steps are heard: those, and a walking root. */
+const TREADS: ReadonlySet<number> = new Set([...HEAVY, ARCH.rootwalker]);
 const big = (w: World, i: number): boolean => i >= MAX_SEATS && HEAVY.has(w.bodies.arch[i]);
 
 /** The weapons that are swords, by the look their blows carry: the plain blade and the flame sword. */
@@ -258,6 +264,7 @@ export class SoundDirector {
   private pieces: SetPieces;
   private cries: Cries;
   private jobs: JobSounds;
+  private furrow: FurrowSounds;
   private camp: CampSounds;
   private land: LandLife;
   private water: LandWater;
@@ -291,7 +298,7 @@ export class SoundDirector {
     return { ...p, layers: p.layers.map((l) => ({ ...l, loop: false, at: 0, hold: CHARGE_MIN_S - age, release: 0.08, rateTo: l.rateTo ? l.rate + (l.rateTo - l.rate) * (CHARGE_MIN_S / 2.5) : undefined })) };
   }
 
-  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.water = new LandWater(rand); this.falls = new WaterFalls(rand); this.road = new RoadLife(rand); this.stag = new StagSounds(rand); this.fights = new RoadFights(rand); this.village = new VillageLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
+  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.furrow = new FurrowSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.water = new LandWater(rand); this.falls = new WaterFalls(rand); this.road = new RoadLife(rand); this.stag = new StagSounds(rand); this.fights = new RoadFights(rand); this.village = new VillageLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
 
   private ok(): boolean { return this.sink.ready; }
 
@@ -309,7 +316,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.falls.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.furrow.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.falls.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -317,7 +324,7 @@ export class SoundDirector {
   afterStep(w: World, isLocal: (seat: number) => boolean): void {
     const tick = w.clock[0];
     if (tick < this.lastTick) this.reset();
-    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.camp.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
+    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.furrow.reset(); this.camp.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
     this.lastTick = tick;
     if (!this.ok()) return;
     for (let i = 0; i < MAX_SEATS; i++) this.mine[i] = w.seats.active[i] && isLocal(i) ? 1 : 0;
@@ -433,11 +440,13 @@ export class SoundDirector {
         }
         // a burst a tick or two after its cast: the cast already is that sound (heardIn has the ones in the same step)
         if (e.who >= 0 && e.who < MAX_SEATS && e.tick - this.lastCastTick[e.who] <= 2) return;
-        if (e.who === WILD || (e.who === TERRAIN && w.trip)) return; // thorns nobody raised and an old gate's doors: watchWalls and road-fights.ts have them
+        if (e.who === WILD || (e.who === TERRAIN && (w.trip || w.yoke))) return; // thorns nobody raised, an old gate's doors and a yoke's roots: watchWalls, road-fights.ts and furrow-sounds.ts have them
         if (e.ev === EV.dismiss) { this.ask('dismiss', x, y, () => composeDismiss(el ?? 'arcane', r)); return; }
         if (e.ev === EV.wallBreak && e.who >= MAX_SEATS && e.look === EL.shield) { this.ask('burst', x, y, composePaneBurst, 1, false, 'pane'); return; } // an enemy's glass
         // a fire pot's: the same one that watchMissiles may hear landing
         if (e.who >= MAX_SEATS && e.look === EL.fire && w.bodies.arch[e.who] === ARCH.firepot) { this.ask('burst', x, y, () => composePotBurst(r), 1, false, 'pot'); return; }
+        // (the chief's ham: watchMissiles hears it land; on foot he slams as a brute does)
+        if (e.who >= MAX_SEATS && w.bodies.arch[e.who] === ARCH.chief && hamAt(w, x, y)) return;
         const size = Math.max(0.4, (e.amount ?? 1) / 2);
         this.ask('burst', x, y, () => composeImpact(el ?? 'arcane', size * 1.4, r, !!el));
         return;
@@ -460,6 +469,7 @@ export class SoundDirector {
         if (e.ev === EV.death) {
           if (e.look === ARCH.bees) { this.ask('death', x, y, () => composeBeesGone(r)); return; }
           if (e.look === ARCH.wardrum) { this.ask('death', x, y, () => composeDrumBreak(r)); return; }
+          if (e.look === ARCH.rootwalker || e.look === ARCH.rootling) { this.ask('death', x, y, () => composeDeath(ENEMY_NAME[e.look!], null, r)); return; }
           if (PLANTS.has(e.look ?? 0)) { this.ask('death', x, y, () => composeVineBreak(r)); return; }
           // a plain blow, the blade's or a guard's, brings no element to the death: what it struck with is the hit's to say
           const plain = e.shape === HIT_KIND.melee && (e.el === EL.sigil || e.el === EL.earth);
@@ -514,6 +524,7 @@ export class SoundDirector {
     for (let j = 0; j < MAX_MISSILES; j++) {
       const ended = !m.alive[j] && this.mAlive[j];
       if (ended && this.mType[j] === MISSILE.pot) this.ask('burst', this.mX[j], this.mY[j], () => composePotBurst(this.rand), 1, false, 'pot');
+      else if (ended && this.mType[j] === MISSILE.ham) this.ask('burst', this.mX[j], this.mY[j], () => composeHamLands(this.rand), 1, false, 'ham');
       else if (ended && (this.mType[j] === MISSILE.arrow || this.mType[j] === MISSILE.great)) {
         const x = this.mX[j], y = this.mY[j], spent = m.life[j] <= 0; // (flown out its range: down into the ground)
         if (m.lastHit[j] < 0 || m.lastHit[j] === this.mHit[j]) this.ask('impact', x, y, this.mType[j] === MISSILE.great ? () => composeBoltLands(this.rand) : () => composeArrow(spent && this.floorAt(w, x, y) !== 'stone' ? 'ground' : 'wall', this.rand)); // in a body, the hit is the sound
@@ -584,7 +595,7 @@ export class SoundDirector {
     const b = w.bodies, n = b.kind.length;
     if (!this.walked) { this.walked = new Float64Array(n); this.lastX = Float64Array.from(b.x); this.lastY = Float64Array.from(b.y); return; }
     for (let i = 0; i < n; i++) {
-      const k = b.kind[i], heavy = k === KIND.enemy && HEAVY.has(b.arch[i]);
+      const k = b.kind[i], heavy = k === KIND.enemy && TREADS.has(b.arch[i]);
       if (k !== KIND.wizard && !heavy) continue;
       const d = Math.hypot(b.x[i] - this.lastX![i], b.y[i] - this.lastY![i]);
       this.lastX![i] = b.x[i]; this.lastY![i] = b.y[i];
@@ -610,6 +621,7 @@ export class SoundDirector {
   /** The hammer, the wagons, the lighthouse, the court and the letters (set-pieces.ts). A bolt about to fall on you is a warning like an enemy's. */
   private watchPieces(w: World): void {
     for (const { x, y, make, group = 'piece' } of this.jobs.step(w)) this.ask(group, x, y, make, 1, false, 'job');
+    for (const { x, y, make, group = 'piece' } of this.furrow.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'furrow', TIER.near, true);
     for (const { x, y, make, gain = 1 } of this.camp.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, gain, false, 'camp');
     for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.country)) this.ask('land', x, y, make, 1, false, '', TIER.back);
     for (const { x, y, make } of this.water.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.current)) this.ask('land', x, y, make, 1, false, 'shore', TIER.back, true);

@@ -34,6 +34,7 @@ import { SpellLights } from './fx/lights';
 import { Infusion } from './fx/infusion';
 import { AddedFx } from './fx/added';
 import { Mending } from './fx/mending';
+import { FirstUse } from './fx/first-use';
 import { FxStage } from './fx/stage';
 import { WeaponFx } from './fx/weapons';
 import { Standins } from './fx/standins';
@@ -134,6 +135,8 @@ const REHEARSE_MS = 40;
 export class Spells3D {
   readonly stage = new FxStage();
   readonly lights = new SpellLights();
+  /** The programs of a fight's set pieces (grave-magic.ts), made when its land is played rather than as it is first seen. */
+  readonly pieces = new FirstUse();
   /** The lights' holder in the world scene, at the sim origin's scene point. */
   readonly lightRoot = new THREE.Group();
   /** The effects' camera: the world camera moved into sim space. */
@@ -589,7 +592,7 @@ export class Spells3D {
   /** The world and the effects, tone-mapped to the screen (or into `box` of it: FxStage.render). */
   render(renderer: THREE.WebGLRenderer, world: THREE.Scene, cam: THREE.PerspectiveCamera, box?: { x: number; y: number; w: number; h: number }): void {
     if (this.rehearsal) { this.renderRehearsal(renderer, world, cam); return; }
-    for (const u of [this.fields.firstUse, this.standins.wards.firstUse]) {
+    for (const u of [this.fields.firstUse, this.standins.wards.firstUse, this.pieces]) {
       u.hold = this.stage.hold;
       if (u.hold && !this.stage.holding) u.step((m) => this.stage.compileSoon(renderer, this.fxCam, m), (m) => (renderer.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram);
     }

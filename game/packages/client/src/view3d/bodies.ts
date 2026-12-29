@@ -393,6 +393,13 @@ export class Bodies3D {
     const [l, r] = hands.map((h) => { const end = h.children.find((o) => /Hand_End$/.test(o.name)); return h.getWorldPosition(new THREE.Vector3()).lerp((end ?? h).getWorldPosition(new THREE.Vector3()), 0.6); });
     return [l, r];
   }
+  /** The middle of the thing `name` that body i holds (scene u), as posed this frame, or null if it isn't drawn as a model or has none. */
+  heldAt(i: number, name: string): THREE.Vector3 | null {
+    const sh = this.shown[i], o = sh?.holder.visible ? sh.inst?.root.getObjectByName(name) : undefined;
+    if (!sh || !o) return null;
+    sh.inst!.root.updateWorldMatrix(true, true);
+    return new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+  }
   /** Where the skin that hangs on the bones of a name is (scene u), of body i as posed this frame, or null if it isn't drawn as a model. Every vertex is posed here: for once, not for each frame. */
   skinAt(i: number, bones: RegExp): THREE.Vector3[] | null {
     const sh = this.shown[i], out: THREE.Vector3[] = [];

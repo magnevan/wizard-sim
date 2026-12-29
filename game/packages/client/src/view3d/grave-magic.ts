@@ -8,14 +8,13 @@
  * why: design/2026-12-29-the-fight-stands-still
  */
 import * as THREE from 'three';
-import { bonds, markerOf, moment, SIM_HZ, type World } from '@wizard-sim/sim';
+import { MOMENT, bonds, markerOf, moment, SIM_HZ, type World } from '@wizard-sim/sim';
+import { CALL, isHis } from '../call-times';
 import { GroundDecal } from './fx/decal';
 import type { Glow } from './fx/lights';
 import { ParticleBatch } from './fx/particles';
 import { sceneX, sceneZ, simX, simY } from './scene-map';
 
-/** s into the call that the blade is in the ground, that the first soul comes up and the last, and that the lantern comes down. */
-const CALL = { strike: 0.78, first: 0.9, last: 1.95, down: 2.72 } as const;
 /** s in which what is left of it dies away once the moment is over. */
 const DIES = 1.4;
 /** u from him that the sheet on the ground reaches. */
@@ -202,7 +201,7 @@ export class GraveMagic {
 
   /** `dt` real s and `more` steps past the last one; `held`: where a thing in somebody's hands is drawn (scene u); `ground` as the sim's x and y lie in the scene. */
   sync(w: World, dt: number, more: number, held: (i: number, name: string) => THREE.Vector3 | null, ground: (x: number, y: number) => THREE.Vector3, glow: Glow): void {
-    const m = moment(w), u = this.u;
+    const now = moment(w), m = now && isHis(now.name) ? now : undefined, u = this.u;
     if (this.def !== w.def) { this.def = w.def; this.t = -1; this.floor.forget(); }
     if (m) {
       const t = m.t + more / SIM_HZ;
@@ -210,7 +209,8 @@ export class GraveMagic {
       const blade = t < CALL.strike + 0.08 ? held(m.by, 'shovel') : null;
       if (blade) { const bx = simX(blade.x), by = simY(blade.z); u.uHit.value.set(bx, ground(bx, by).y, by); }
       this.t = t; this.over = 0; this.by = m.by;
-    } else if (this.t >= 0) {
+    } else if (this.t >= 0 && !this.over && this.t < MOMENT.pass * 0.9) this.t = -1;   // (nobody can have gone on so soon: it was only foreseen, and didn't come)
+    else if (this.t >= 0) {
       this.t = afterwards(u.uFail.value > 0, this.over ? this.t + dt : this.t); this.over += Math.max(dt, 1e-3);
       if (!u.uFail.value) for (const [, j] of bonds(w)) if (!this.stood.has(j) && this.rose < RISERS) {
         this.stood.add(j); const x = w.bodies.x[j], y = w.bodies.y[j]; u.uRisers.value[this.rose++].set(x, ground(x, y).y, y, this.t);

@@ -439,6 +439,13 @@ export const composeThorns = (what: 'grow' | 'shut' | 'wither', rand: Rand = Mat
 export const composeSeal = (what: 'wake' | 'tick' | 'slips', rand: Rand = Math.random): Plan => said(`seal:${what}`, what === 'wake' ? ['seal-wake', 2, 0.82] : what === 'tick' ? ['seal-tick', 8, 0.48] : ['seal-slips', 3, 0.53], rand);
 export const composeStoneDoors = (rand: Rand = Math.random): Plan => said('gate:doors', ['stone-doors', 2, 0.66], rand);
 export const composeCoffer = (rand: Rand = Math.random): Plan => said('gate:coffer', ['coffer-open', 3, 0.43], rand);
+/** The necromancer in the pauses of his fight, `t` s in: each clip begins with its first sound, which comes that long after the pause does. */
+export const composeMoment = (alone: boolean, t: number): Plan => {
+  const [clip, gain, first] = alone ? ['grave-alone', 0.44, 0.516] as const : ['grave-call', 0.7, 0.785] as const;
+  return { name: `moment:${alone ? 'alone' : 'call'}`, wet: 0, layers: [{ clip, gain, rate: 1, at: Math.max(0, first - t), attack: 0.002, hold: 0, release: 0.06 }] };
+};
+/** His wave alone, when the call is cut short. */
+export const composeGraveWave = (): Plan => one('moment:wave', 'grave-wave', 0.3);
 /** People about their day: what their hands are at, two who talk, a word to you, a breath held, and their doors. */
 const FOLK_SOUNDS = {
   bucket: ['chore-bucket', 5, 0.19], basket: ['chore-basket', 4, 0.17], barrel: ['chore-barrel', 3, 0.15], graves: ['chore-graves', 3, 0.3], talk: ['folk-talk', 6, 0.08], greet: ['folk-greet', 6, 0.14],

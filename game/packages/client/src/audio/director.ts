@@ -32,6 +32,7 @@ import { LandLife, type Country } from './land-life';
 import { LandWater } from './land-water';
 import { type FallSpot, WaterFalls } from './water-falls';
 import { RoadFights } from './road-fights';
+import { MomentSounds } from './moment-sounds';
 import { RoadLife } from './road-life';
 import { StagSounds } from './stag-sounds';
 import { VillageLife } from './village-life';
@@ -261,6 +262,7 @@ export class SoundDirector {
   private land: LandLife;
   private water: LandWater;
   private falls: WaterFalls;
+  private moments = new MomentSounds();
   private road: RoadLife;
   private stag: StagSounds;
   private fights: RoadFights;
@@ -307,7 +309,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.falls.reset(); this.road.reset(); this.stag.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.falls.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -315,7 +317,7 @@ export class SoundDirector {
   afterStep(w: World, isLocal: (seat: number) => boolean): void {
     const tick = w.clock[0];
     if (tick < this.lastTick) this.reset();
-    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.camp.reset(); this.road.reset(); this.stag.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
+    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.camp.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
     this.lastTick = tick;
     if (!this.ok()) return;
     for (let i = 0; i < MAX_SEATS; i++) this.mine[i] = w.seats.active[i] && isLocal(i) ? 1 : 0;
@@ -613,6 +615,7 @@ export class SoundDirector {
     this.falls.step(w, 1 / 60, this.mine.indexOf(1), this.fall);
     for (const { x, y, make } of this.stag.step(w)) this.ask('piece', x, y, make, 1, false, 'stag', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.road.step(w, 1 / 60, this.mine.indexOf(1))) this.ask(group, x, y, make, 1, false, 'road', group === 'piece' ? TIER.near : TIER.back, group === 'piece');
+    for (const { x, y, make } of this.moments.step(w, 1 / 60)) this.ask('piece', x, y, make, 1, false, 'moment', TIER.near, true);
     // (`open`: a fight you hurry to, and doors seen from between houses, aren't lost behind one)
     for (const { x, y, make } of this.fights.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, 1, false, 'fights', TIER.near, true);
     for (const { x, y, make } of this.village.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('land', x, y, make, 1, false, 'folk', TIER.back);
@@ -719,7 +722,7 @@ export class SoundDirector {
     // the yard's drum breaking loose and running wild: the same drone, climbing with it and with each crack
     if (drumLoose(w)) { const st = w.drum!.state, u = st[DS.phase] === DRUM_PHASE.breaking ? 0.7 * st[DS.t] / T(DRUM.breaking) : 0.7 + 0.3 * st[DS.cracks] / Math.max(1, st[DS.need]), stage = Math.min(3, Math.floor(u * 4)), [x, y] = drumAt(w); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x, y, gain: 0.5 + 0.5 * u }); }
     for (const h of [...this.jobs.hums(w, l), ...this.camp.hums(w, l)]) add(h.id, h);
-    for (const h of [...this.water.hums(), ...this.falls.hums(), ...this.fights.hums(w)]) add(h.id, { ...h, open: true });
+    for (const h of [...this.water.hums(), ...this.falls.hums(), ...this.fights.hums(w), ...this.moments.hums()]) add(h.id, { ...h, open: true });
     for (const h of this.pieces.hums(w, l)) add(h.id, { ...h, open: true });
     const fire = this.fires.hear(w, l, this.frameNow);
     if (fire.bodies) add('burn|fire', { plan: composeBurning, ...fire.bodies });

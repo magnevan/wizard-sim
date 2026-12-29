@@ -24,7 +24,7 @@ const START = 0.78;
 /** u between two places along it, ferns at each, and half its width (four metres in all). */
 const STEP = 1.5, EACH = 6, HALF = 3.4;
 /** u from the picture's middle that they are drawn, and at the most how many. */
-const NEAR = 48, MOST = 900;
+const NEAR = 48, MOST = 900, CELL = 24;
 /** The kit's fern is this high at its own size, u, and how wide a fight's ground is. */
 const OWN = 0.95, FIGHT = 15;
 /** u that the earth's texture covers once. */
@@ -41,7 +41,7 @@ const finely = (pts: readonly Pt[]): Pt[] => pts.flatMap((p, n) => { const q = p
 
 /** Turned earth: the paths' own, darkened by the points' colours, and see-through at its edges. */
 function turned(): THREE.MeshStandardMaterial {
-  const dirt = kitMat('dirt') as THREE.MeshStandardMaterial | undefined, m = dirt?.clone() ?? new THREE.MeshStandardMaterial({ roughness: 1 });
+  const dirt = kitMat('bank-earth') as THREE.MeshStandardMaterial | undefined, m = dirt?.clone() ?? new THREE.MeshStandardMaterial({ roughness: 1 });
   if (dirt) { m.onBeforeCompile = dirt.onBeforeCompile; m.customProgramCacheKey = () => `${dirt.customProgramCacheKey()} furrow`; }
   Object.assign(m, { vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 });
   return m;
@@ -50,7 +50,8 @@ function turned(): THREE.MeshStandardMaterial {
 export class OldFurrow {
   readonly def: World['def'];
   private readonly group = tag(new THREE.Group(), 'foliage');
-  private readonly all: Fern[] = [];
+  /** The ferns by square of CELL u, so that only those near the picture are looked at. */
+  private readonly cells = new Map<string, Fern[]>();
   private readonly earth = turned();
   private ferns: THREE.InstancedMesh | null = null;
 
@@ -60,6 +61,8 @@ export class OldFurrow {
     const fights = stopsNow(w).filter((s) => s.id !== 'farm' && !s.id.startsWith('calm')).map((s): Pt => [s.x, s.y]), ways = [...main, ...spur], last = Math.max(1, main.length - 1);
     this.lay(main, (n) => 1 - n / last, ways, fights, ground, 0);
     if (spur.length > 1) this.lay(spur, (n) => { const from = 1 - joins / last; return from + Math.max(0, START - from) * (n / (spur.length - 1)); }, ways, fights, ground, 5000);
+    // (through somebody's kitchen: in at the door, and out at the back)
+    ['furrow-door', 'furrow-back'].forEach((name, k) => { const pts = finely(line(w, name)); if (pts.length > 1) this.lay(pts, () => START, ways, fights, ground, 7000 + k * 900); });
   }
 
   /** `back`: how much has grown over point n (oldFern). */
@@ -71,7 +74,7 @@ export class OldFurrow {
       const end = Math.min(n, pts.length - 1 - n) / 5, dark = Math.min(1, end) * (0.97 - 0.12 * smooth(0.1, 0.6, k));
       for (let e = 0; e < 4; e++) {
         const s = [-1, -0.62, 0.62, 1][e] * (HALF - 0.6 + 1.5 * (hash(s0 + e * 7.7) - 0.5)) * (0.55 + 0.45 * Math.min(1, end)), g = ground(x + px * s, y + py * s), lit = 0.75 + 0.5 * hash(s0 + e * 3.3);
-        pos.push(g.x, g.y + 0.12, g.z); uv.push(g.x / TILE, g.z / TILE); col.push(0.4 * lit, 0.31 * lit, 0.27 * lit, e % 3 ? dark : 0);
+        pos.push(g.x, g.y + 0.12, g.z); uv.push(g.x / TILE, g.z / TILE); col.push(0.39 * lit, 0.49 * lit, 0.35 * lit, e % 3 ? dark : 0);
         if (n && e < 3) { const q = n * 4 + e; index.push(q - 4, q, q - 3, q - 3, q, q + 1); }
       }
       for (let f = 0; f < EACH; f++) {
@@ -81,7 +84,8 @@ export class OldFurrow {
         h *= 0.78 + 0.4 * hash(s + 4.7);
         if (h < 0.08 || (inner && hash(s + 2.2) < 0.5)) continue;
         const g = ground(fx, fy);
-        this.all.push({ x: fx, y: fy, gx: g.x, z: g.y, gz: g.z, h, wide: Math.min(1.9, 0.5 + h * 0.34) * (0.85 + 0.3 * hash(s + 6.1)), turn: hash(s + 7.3) * Math.PI * 2, lit: 0.8 + 0.35 * hash(s + 8.9), bowed: 0 });
+        const key = `${Math.floor(fx / CELL)},${Math.floor(fy / CELL)}`, cell = this.cells.get(key) ?? this.cells.set(key, []).get(key)!;
+        cell.push({ x: fx, y: fy, gx: g.x, z: g.y, gz: g.z, h, wide: Math.min(1.9, 0.5 + h * 0.34) * (0.85 + 0.3 * hash(s + 6.1)), turn: hash(s + 7.3) * Math.PI * 2, lit: 0.8 + 0.35 * hash(s + 8.9), bowed: 0 });
       }
     });
     const g = new THREE.BufferGeometry();
@@ -101,7 +105,7 @@ export class OldFurrow {
     }
     const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color(), ease = 1 - Math.exp(-dt * 8);
     let count = 0;
-    for (const f of this.all) {
+    for (let cy = Math.floor((mid[1] - NEAR) / CELL); cy <= Math.floor((mid[1] + NEAR) / CELL); cy++) for (let cx = Math.floor((mid[0] - NEAR) / CELL); cx <= Math.floor((mid[0] + NEAR) / CELL); cx++) for (const f of this.cells.get(`${cx},${cy}`) ?? []) {
       if (count >= MOST || Math.abs(f.x - mid[0]) > NEAR || Math.abs(f.y - mid[1]) > NEAR) continue;
       const h = f.h * (1 - SINKS * sunk);
       let give = 0;

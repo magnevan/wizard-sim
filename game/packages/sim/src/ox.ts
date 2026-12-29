@@ -33,6 +33,8 @@ export const OX = {
   slow: 2.2, fast: 3.8, gathers: 3, backs: 0.55,
   /** u from his chest to the bell: where he stops, where he sets off again, where he gives up and bellows, and from where he comes again. */
   keeps: 5.6, goes: 6.8, loses: 30, hears: 26,
+  /** The same from a bell that hangs on its hook on a land (furrow-land.ts): he leaves room for who hung it up, and gives way if he stands nearer. */
+  hung: 9.4,
   /** Turns a second his chest turns, and the tightest curve he walks where there is room, u. */
   turns: 0.12, curve: 3.2,
   /** s between two looks for the way, and u beside him he likes to leave free for whoever walks there. */
@@ -256,10 +258,11 @@ export function tickOx(w: World): void {
     const d = len(bell.x - x, bell.y - y), sees = clipRay(w, x, y, (bell.x - x) / (d || 1), (bell.y - y) / (d || 1), d, -1, true)[1] < 0;
     // whoever has the bell comes at his head and leans on it, or somebody is shut in beside him where he would stay: he gives way
     const ahead = Math.abs(angleDiff(atan2Turns(bell.y - y, bell.x - x), a[A.face])) < 0.2;
-    const calls = d > (was === OX_DOES.walks || was === OX_DOES.backs ? OX.keeps : OX.goes) || !sees;
+    const home = bell.fixed && !!w.furrow, more = home ? OX.hung - OX.keeps : 0;
+    const calls = d > (was === OX_DOES.walks || was === OX_DOES.backs ? OX.keeps : OX.goes) + more || (!sees && !home);
     st[S.pressed] = (bell.by >= 0 && bell.by < MAX_SEATS && d < OX.presses && ahead) || (!calls && shutsIn(w)) ? st[S.pressed] + 1 : was === OX_DOES.backs && ahead && d < OX.keeps - 1 ? st[S.pressed] : 0;
     if (d > (was === OX_DOES.bellows ? OX.hears : OX.loses)) does = OX_DOES.bellows;
-    else if (st[S.pressed] > T(OX.pressed)) does = OX_DOES.backs;
+    else if (st[S.pressed] > T(OX.pressed) || (home && d < OX.hung - (was === OX_DOES.backs ? 0.2 : 1))) does = OX_DOES.backs;
     else if (calls) does = go(w, bell.x, bell.y, d, was);
   }
   if (does === OX_DOES.backs && !back(w)) does = OX_DOES.stands;

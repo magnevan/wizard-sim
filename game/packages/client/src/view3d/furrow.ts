@@ -12,6 +12,8 @@ import type { Camera3D } from './camera3d';
 import { FernsView, smooth } from './furrow-ferns';
 import { FurrowBirds } from './furrow-birds';
 import { OldFurrow } from './old-furrow';
+import { FurrowThings } from './furrow-things';
+import type { Glow } from './fx/lights';
 import { hash } from './fx/math';
 import { OxModel } from './ox-model';
 
@@ -36,13 +38,15 @@ export class FurrowView {
   /** The furrow from before the party came, on a land that has one. */
   private old: OldFurrow | null = null;
   private birds: FurrowBirds | null = null;
+  private things: FurrowThings | null = null;
+  private yoked = false;
   private readonly bell = new THREE.Group();
   private readonly hook = new THREE.Group();
   private readonly fences: Fence[] = [];
   private readonly wood = new THREE.MeshStandardMaterial({ color: 0x8b6a45, roughness: 1 });
   private readonly line = new THREE.Line3();
 
-  constructor(private readonly parent: THREE.Object3D) {
+  constructor(private readonly parent: THREE.Object3D, private readonly glow: Glow) {
     this.group.name = 'furrow';
     tag(this.ox.group, 'bodies'); tag(this.ferns.group, 'foliage');
     void modelLoader().loadAsync(bellUrl).then(({ scene, asset }) => {
@@ -68,6 +72,9 @@ export class FurrowView {
       const [x, y] = drawnAt(i); keep.push([x, y, b.r[i]]);
       if (b.kind[i] === KIND.wizard) hidden ||= this.hides(at, ground(x, y).clone(), camera.cam.position);
     }
+    // (on a land he wears it till the bell hangs. In his own room, and wherever the fight for it is, furrow-yard.ts has it: this line goes once the land has the fight)
+    const yoked = isFurrowLand(w) && bellHungAt(w) < 0;
+    if (yoked !== this.yoked) this.ox.wear(this.yoked = yoked);
     this.ox.pose(o, at, alpha, t, dt, hidden);
     const bell = thingOf(w, THING.bell);
     this.bell.visible = !!bell;
@@ -78,6 +85,7 @@ export class FurrowView {
     const mid = [camera.target.x - at[0].x + back[0][0], camera.target.z - at[0].z + back[0][1]] as const, hung = bellHungAt(w), sunk = hung < 0 ? 0 : smooth(0, SINK, t - hung / 60);
     this.ferns.sync(w, alpha, dt, mid, keep, ground, sunk);
     if (isFurrowLand(w)) { if (this.old?.def !== w.def) { this.old?.dispose(); this.old = new OldFurrow(w, this.group, ground); } this.old.sync(w, dt, mid, keep, sunk); (this.birds ??= new FurrowBirds(this.group)).sync(t, camera.target, at[0], !bellTaken(w)); } else if (this.old) { this.old.dispose(); this.birds?.dispose(); this.old = this.birds = null; }
+    if (isFurrowLand(w)) (this.things ??= new FurrowThings(this.group, this.glow)).sync(w, t, camera.target, ground, sunk); else this.things?.hide();
     this.fence(w, t, ground);
     const h = markerOf(w.def, 'hook-0');
     this.hook.visible = !!h;

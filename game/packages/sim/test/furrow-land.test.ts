@@ -1,6 +1,6 @@
 /** The land of the long furrow (furrow-land.ts, furrow-tale.ts): the bell goes from goblin to goblin with the ox after it, whoever takes it leads him home, and the land's story ends at the farm's hook. On the road of the ox's own room, with the story's markers put on it. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, KIND, LONG_FURROW, MAX_ADDED, MAX_SEATS, NO_INPUT, OX, STOPS, STOP_PHASE, THING, bellHung, bellTaken, carriedBy, createWorld, floorDisc, folkLine, hashWorld, loadBurnt, markerOf, onLoad, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, type Room, type World } from '../src';
+import { ARCH, BTN, EL, KIND, LONG_FURROW, MAX_ADDED, MAX_SEATS, NO_INPUT, OX, STOPS, STOP_PHASE, THING, bellHung, bellTaken, byFarmHook, byMerchant, carriedBy, createWorld, floorDisc, folkLine, hashWorld, loadBurnt, markerOf, onLoad, oxByHook, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, type Room, type World } from '../src';
 import { ROOMS, SURF, registerRoom } from '../src/world';
 import { surfAt } from '../src/surfaces';
 import { bellAt, leadHome, takeBell, tick } from './furrow-walk';
@@ -62,6 +62,22 @@ describe('the long furrow', () => {
     expect(led.why).toBe(''); expect(met, 'the bolt cart').toBe(true); expect(led.shoves).toBe(0);
     for (let q = 0; q < 5; q++) tick(w, NO_INPUT);
     expect(bellHung(w)).toBe(true); expect(stopPhase(w, 'farm')).toBe(STOP_PHASE.won); expect(taleEnded(w)).toBe(true);
+  });
+  it('is not over at the hook without the ox: the bell stays in hand until he comes', () => {
+    const w = land(), h = at(w, 'hook-0'); take(w); expect(bellTaken(w)).toBe(true); const [x, y] = [h[0], h[1] + 1.2];
+    // (straight to the farm, and the bell with him, faster than any ox)
+    w.bodies.x[0] = x; w.bodies.y[0] = y; tick(w, NO_INPUT); expect(byFarmHook(w, 0)).toBe(true); expect(oxByHook(w)).toBe(false);
+    use(w); expect(bellHung(w)).toBe(false); expect(carriedBy(w, 0)?.kind).toBe(THING.bell); expect(taleEnded(w)).toBe(false);
+  });
+  it('has him stop a little off the hook when the bell hangs there, and give way to whoever hung it up', () => {
+    const w = land(), h = at(w, 'hook-0'); take(w); expect(leadHome(w, 300).why).toBe('');
+    const off = (): number => { const o = oxNow(w)!; return Math.hypot(o.chest[0] - h[0], o.chest[1] - h[1]); }; hold(w, [h[0], h[1] + 1.2], 14); const d = off();
+    expect(d).toBeGreaterThan(OX.hung - 1.2); expect(d).toBeLessThan(OX.goes + OX.hung - OX.keeps + 1); hold(w, [h[0], h[1] + 1.2], 5); expect(Math.abs(off() - d)).toBeLessThan(0.5);
+  });
+  it('keeps the bell in hand by the merchant, where the key is his', () => {
+    const w = land(), def = w.def, [x, y] = at(w, 'turid'); take(w); w.def = { ...def, markers: [...def.markers.filter((m) => m.id !== 'merchant'), { id: 'merchant', x, y }] };
+    w.bodies.x[0] = x; w.bodies.y[0] = y + 2; tick(w, NO_INPUT); expect(byMerchant(w, 0)).toBe(true); use(w); expect(carriedBy(w, 0)?.kind).toBe(THING.bell);
+    w.bodies.x[0] = x + 40; tick(w, NO_INPUT); use(w); expect(carriedBy(w, 0)).toBeFalsy();
   });
   it('has nobody at the log fence for a party that comes to the farm first, and nothing to do at the hook', () => {
     const w = land(), h = at(w, 'hook-0'); hold(w, at(w, 'roadhome'), 6); hold(w, [h[0], h[1] + 2], 4); use(w);

@@ -1,5 +1,5 @@
 /** A test wizard on the land of the long furrow (furrow-land.ts): takes the bell and leads the ox home, for furrow-land.test.ts and for the lands dealt when the game is published (scripts/deal-lands.mjs). */
-import { BTN, KIND, MAX_SEATS, NO_INPUT, OX_DOES, STOP_PHASE, THING, bellHung, bellTaken, botInput, carriedBy, createWorld, inReach, markerOf, newBotMemory, oxNow, quantize, step, stopPhase, thingOf, type PlayerInput, type Room, type World } from '../src';
+import { BTN, KIND, MAX_SEATS, NO_INPUT, OX_DOES, STOP_PHASE, THING, bellHung, bellTaken, botInput, carriedBy, createWorld, inReach, markerOf, newBotMemory, oxByHook, oxNow, quantize, step, stopPhase, thingOf, type PlayerInput, type Room, type World } from '../src';
 import { wayTo } from '../src/nav';
 
 type Pt = readonly [number, number];
@@ -27,6 +27,8 @@ export const bellAt = (w: World): Pt => { const t = thingOf(w, THING.bell)!; ret
 const press = (w: World): void => { tick(w, NO_INPUT); tick(w, quantize({ ...NO_INPUT, buttons: BTN.use })); };
 
 export interface Led { home: boolean; why: string; secs: number; took: number; shoves: number; w: World }
+/** u from the bell that it still fights. */
+const LEASH = 50;
 /** Fights for the bell till it is theirs. s, or -1. */
 export function takeBell(w: World, secs = 240): number {
   const mem = newBotMemory(), b = w.bodies;
@@ -34,7 +36,8 @@ export function takeBell(w: World, secs = 240): number {
     if (carriedBy(w, 0)) return Math.round(t / 60);
     if (inReach(w, 0) && t % 6 === 0) { press(w); continue; }
     const me: Pt = [b.x[0], b.y[0]], foe = b.kind.reduce((best, kind, i) => (kind === KIND.enemy && b.hp[i] > 0 && w.trip!.stop[i] && off(me, [b.x[i], b.y[i]]) < (best < 0 ? 11 : off(me, [b.x[best], b.y[best]])) ? i : best), -1), at = bellAt(w), free = thingOf(w, THING.bell)!.by < 0;
-    tick(w, free && off(me, at) < 14 ? toward(w, at) : foe >= 0 ? botInput(w, 0, mem) : toward(w, at));
+    // (it lets no fight draw it far off, to where it finds no way back from)
+    tick(w, free && off(me, at) < 14 ? toward(w, at) : foe >= 0 && off(me, at) < LEASH ? botInput(w, 0, mem) : toward(w, at));
   }
   return -1;
 }
@@ -53,13 +56,16 @@ export function leadHome(w: World, secs = 600, watch?: (w: World) => void): { se
     while (n < way.length - 1 && (off([b.x[0], b.y[0]], way[n]) < 2.5 || still > 300)) { n++; still = fought = 0; best = Infinity; }
     fights = (fights || still > 30) && held() && fought < FIGHTS * 60;
     const ox = oxNow(w)!, me: Pt = [b.x[0], b.y[0]], behind = off(ox.chest, me), d = off(me, way[n]);
-    if (off(me, goal) < 2) press(w);
+    if (off(me, goal) < 2) { if (oxByHook(w)) press(w); else tick(w, NO_INPUT); }
     else if (fights) { fought++; tick(w, botInput(w, 0, mem)); }
-    else if (behind > 17 && ox.does !== OX_DOES.backs) tick(w, NO_INPUT);
+    // (out of his hearing he only stands and bellows: back to him, then)
+    else if (behind > 17 && ox.does !== OX_DOES.backs) tick(w, behind > 25 ? toward(w, ox.chest) : NO_INPUT);
     else {
       if (d < best - 0.3) { best = d; still = 0; } else still++;
       const straight = quantize({ ...NO_INPUT, moveX: ((way[n][0] - me[0]) / d) * 127, moveY: ((way[n][1] - me[1]) / d) * 127 });
-      tick(w, still > 180 ? quantize({ ...NO_INPUT, moveX: Math.round(Math.cos(t / 40) * 127), moveY: Math.round(Math.sin(t / 40) * 127) }) : still > 60 ? straight : toward(w, way[n]));
+      // (round whatever it is, him as often as not: now to one side of the way and now to the other, longer each time)
+      const leg = Math.floor(Math.sqrt(Math.max(0, still - 180) / 45)), a = Math.atan2(way[n][1] - me[1], way[n][0] - me[0]) + (leg % 2 ? 1.75 : -1.75), aside = quantize({ ...NO_INPUT, moveX: Math.round(Math.cos(a) * 127), moveY: Math.round(Math.sin(a) * 127) });
+      tick(w, still > 180 ? aside : still > 60 ? straight : toward(w, way[n]));
     }
     const now = w.furrow!.state[8]; if (now && !was) shoves++; was = now;
     watch?.(w);
@@ -71,8 +77,14 @@ export function leadHome(w: World, secs = 600, watch?: (w: World) => void): { se
 export function bringHome(room: Room, seed = 3, secs = 700): Omit<Led, 'w'> & { w?: undefined } {
   const w = createWorld(seed, 1, { room, dummies: false }), b = w.bodies, to = bellAt(w), way = byRoad(w, [b.x[0], b.y[0]], to);
   // (it runs past everybody else on the way there)
-  let n = 0, t = 0;
-  for (; t < 400 * 60 && !bellTaken(w); t++) { while (n < way.length - 1 && off([b.x[0], b.y[0]], way[n]) < 2.5) n++; if (off([b.x[0], b.y[0]], bellAt(w)) < 25) break; tick(w, toward(w, way[n])); }
+  // (`still`: ticks without coming nearer. The log fence may lie across the road here too, and then it goes along it, now one way and now the other, a little further each time)
+  let n = 0, t = 0, still = 0, best = Infinity, tries = 0;
+  for (; t < 400 * 60 && !bellTaken(w); t++) { while (n < way.length - 1 && off([b.x[0], b.y[0]], way[n]) < 2.5) n++; if (off([b.x[0], b.y[0]], bellAt(w)) < 25) break;
+    const dx = way[n][0] - b.x[0], dy = way[n][1] - b.y[0], d = Math.hypot(dx, dy);
+    if (still < 0) { still++; const k = tries % 2 ? 127 : -127; tick(w, quantize({ ...NO_INPUT, moveX: (-dy / d) * k, moveY: (dx / d) * k })); continue; }
+    if (d < best - 0.3 || d > best + 6) { best = d; still = 0; } else if (++still > 60) { still = -80 * ++tries; best = Infinity; continue; }
+    tick(w, toward(w, way[n]));
+  }
   const took = takeBell(w);
   if (took < 0) return { home: false, why: `nobody got the bell: it is at ${bellAt(w).map(Math.round)}, the wizard at ${[b.x[0], b.y[0]].map(Math.round)}`, secs: 0, took, shoves: 0 };
   const led = leadHome(w, secs);

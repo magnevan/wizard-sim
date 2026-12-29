@@ -85,7 +85,7 @@ export class FernsView {
         this.pos[v] = g.x; this.pos[v + 1] = g.y + 0.1; this.pos[v + 2] = lz = g.z; lx = g.x; ly = g.y;
         if (first < 0) { first = q; for (let k = 0; k < q; k++) this.fold(k, lx, ly, lz); }
         const lit = 0.8 + 0.35 * hash(a.k * 1.7 + e * 3.3);
-        this.col[c] = 0.105 * lit; this.col[c + 1] = 0.058 * lit; this.col[c + 2] = 0.032 * lit; this.col[c + 3] = edge || q === 0 || q >= n - 1 ? 0 : 0.92 - 0.35 * smooth(GROWS.first, GROWS.full, age);
+        this.col[c] = 0.066 * lit; this.col[c + 1] = 0.052 * lit; this.col[c + 2] = 0.031 * lit; this.col[c + 3] = edge || q === 0 || q >= n - 1 ? 0 : 0.92 - 0.35 * smooth(GROWS.first, GROWS.full, age);
       }
       if (!this.ferns || a.k % EVERY) continue;
       for (let f = 0; f < EACH; f++) {

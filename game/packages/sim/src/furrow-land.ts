@@ -15,6 +15,7 @@ import type { FolkLine } from './folk';
 import { PODDED, RUNNERS } from './furrow-tale';
 import { len } from './geom';
 import { BTN, type PlayerInput } from './input';
+import { byMerchant } from './merchant';
 import type { Mode, Rest } from './mode';
 import { nightPhase, NIGHT_PHASE } from './night-camp';
 import { OX, OX_DOES, hasOx, layOx, oxNow, shoulder, withOx } from './ox';
@@ -28,6 +29,8 @@ import { EV, KIND, MAX_BODIES, MAX_SEATS, SURF, alive, type World } from './worl
 export const LONG_FURROW = {
   /** u from the hook that the bell can be hung up. */
   hangs: 3.6,
+  /** u from the hook that his chest must be, for it to be hung up. */
+  home: 16,
   /** u/s the bell is carried at with nobody after it, and in a fight; how far to one side of the road, so that he can come back past the ox; and how far ahead of the ox he waits, u. */
   walks: 2.7, runs: 3.5, aside: 2.4, waits: 15,
   /** u from the bell that one of them picks it up, and from the end of the stretch that he hands it on. */
@@ -100,7 +103,7 @@ export function bellTarget(w: World, i: number): number {
 
 /** How many pods somebody of stop k has. */
 export const podsAt = (w: World, k: number): number => (w.furrow && PODDED.includes(STOPS[k]?.id) ? PODS.each : 0);
-/** Walker i at the well runs to the arm it pulls at, whoever stands about, till it is hurt or somebody's Life draws it. */
+/** Walker i at the power source runs to the arm it pulls at, whoever stands about, till it is hurt or somebody's Life draws it. */
 export function wellArm(w: World, i: number): [number, number] | undefined {
   const b = w.bodies;
   if (!w.furrow || w.trip!.stop[i] !== WELL + 1 || b.arch[i] !== ARCH.rootwalker || b.hp[i] < b.maxHp[i] || leansTo(w, i) >= 0) return undefined;
@@ -206,7 +209,7 @@ function tickLoad(w: World): void {
 /** A bell he could walk to and doesn't: after a while he shoulders his way to the nearest bit of road, and goes on from there. */
 function tickStuck(w: World): void {
   const f = w.furrow!, ox = oxNow(w), t = bell(w), L = LONG_FURROW;
-  if (!ox) return;
+  if (!ox || bellHung(w)) return;
   const [x, y] = ox.chest, d = len(t.x - x, t.y - y);
   if (f.state[F.shoves]) { const to = roadBy(w, x, y); if (!to || !shoulder(w, to.x, to.y)) { f.state[F.shoves] = f.state[F.still] = 0; } return; }
   if (len(x - f.at[0], y - f.at[1]) > L.moves || ox.does === OX_DOES.bellows || d < OX.goes + 0.5 || d > OX.loses) { f.state[F.still] = 0; f.at[0] = x; f.at[1] = y; return; }
@@ -234,16 +237,24 @@ export function byFarmHook(w: World, i: number): boolean {
   const h = w.furrow && markerOf(w.def, 'hook-0');
   return !!h && carriedBy(w, i)?.kind === THING.bell && len(w.bodies.x[i] - h.x, w.bodies.y[i] - h.y) < LONG_FURROW.hangs;
 }
-/** The use key in a camp is the camp's; by the hook, with the bell in hand, it hangs it up. */
+/** Has the ox come along to the hook? The bell is no use there without him. */
+export function oxByHook(w: World): boolean {
+  const h = markerOf(w.def, 'hook-0'), ox = oxNow(w);
+  return !!h && !!ox && len(ox.chest[0] - h.x, ox.chest[1] - h.y) < LONG_FURROW.home;
+}
+/** The use key in a camp is the camp's, and by the merchant, with the bell in hand, his; by the hook it hangs the bell up, once the ox is there too. */
 function uses(w: World, inputs: readonly PlayerInput[]): number {
   if (nightPhase(w) !== NIGHT_PHASE.cold && nightPhase(w) !== NIGHT_PHASE.morning) return (1 << MAX_SEATS) - 1;
   let used = 0;
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (!inputs[i] || !w.seats.active[i] || !(inputs[i].buttons & ~w.seats.prevButtons[i] & BTN.use) || !byFarmHook(w, i)) continue;
+    if (!inputs[i] || !w.seats.active[i] || !(inputs[i].buttons & ~w.seats.prevButtons[i] & BTN.use)) continue;
+    if (byMerchant(w, i) && carriedBy(w, i)) { used |= 1 << i; continue; }
+    if (!byFarmHook(w, i)) continue;
+    used |= 1 << i;
+    if (!oxByHook(w)) continue; // (the key does nothing there: he is a way behind, and it isn't put down by mistake)
     const h = markerOf(w.def, 'hook-0')!;
     moveThing(w, carriedBy(w, i)!.k, h.x, h.y, true);
     w.furrow!.state[F.hung] = w.clock[0] + 1;
-    used |= 1 << i;
   }
   return used;
 }

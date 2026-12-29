@@ -9,6 +9,8 @@ topic: Content pipeline
 
 **Decision.**
 - **The line comes first.** `planFurrow` (`tools/wilds/furrow-land.mjs`) looks for a farm and a stretch for the bell with a way between them over no bridge, 230 to 760 u long and nearest 430. Then the log fence, Turid and the other places, each beside that line or clear of it. If one has no room, the next pair is tried.
+- **The farm is a good way off, yesterday's field by the furrow.** At least 170 u from the start to the farm, or 115 where a land has nothing farther. The field has to have room within 34 u of the ploughed way; only a land with no such pair may have it farther off.
+- **Its trouble is last in the list** (`land-story.mjs` TROUBLES). The seed deals by place in the list: in the middle of it, this one changed the trouble of 63 % of all seeds.
 - **Places keep 78 u apart, and 58 where that fails.** Only the wide distance threw away too many lands.
 - **Nothing is put within 12 u of the line** by the rest of the generator.
 - **The deal walks it.** `scripts/deal-lands.mjs` has a test wizard take the bell and lead him home on every such land, and throws the land away if he doesn't get there.

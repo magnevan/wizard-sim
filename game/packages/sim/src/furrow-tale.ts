@@ -10,7 +10,7 @@ import type { Crew, Place, Stop } from './trip-stops';
 
 const A = 0;
 const WALKER = ARCH.rootwalker, SMALL = ARCH.rootling, BOAR = ARCH.boar, BIG_BOAR = ARCH.greatBoar;
-/** Where a rootwalker that falls drops its pods: among a field's crop, and not at the well. */
+/** Where a rootwalker that falls drops its pods: among a field's crop, and not at the power source. */
 export const PODDED: readonly string[] = ['oatfield', 'village'];
 
 const CAMP_CREWS: readonly Crew[] = [{ sees: 5.5 }, { sees: 5.5, follows: { crew: 0, secs: 4, heard: true } }];
@@ -28,10 +28,10 @@ export const FURROW_TALE: Tale = {
   before: {
     village: { first: [[{ by: A, text: 'Nobody planted this.', secs: 2.6 }]], tells: [], words: ['Nobody planted this.'] },
   },
-  // (whoever has met the well's keeper knows about the stone, and she can be asked)
+  // (whoever has met the power source's keeper knows about the stone, and she can be asked)
   turns: { on: ['springwell'], told: { 'calm-turid': { first: [[{ by: A, text: "One day, I said. He's never been late before.", secs: 4 }]], words: ["One day, I said. He's never been late before."] } } },
   after: {
-    springwell: { first: [[{ by: A, text: "It's back in. I sleep beside it now.", secs: 3.6 }]], words: ["It's back in. I sleep beside it now."] },
+    springwell: { first: [[{ by: A, text: "It's shut. I sleep beside it now.", secs: 3.6 }]], words: ["It's shut. I sleep beside it now."] },
     'calm-jostein': { first: [[{ by: A, text: "I sat down today. I'd forgotten how.", secs: 3.6 }]], words: ["I sat down today. I'd forgotten how."] },
     'calm-asta': { first: [[{ by: A, text: 'Now they want to sell them back.', secs: 3.2 }]], words: ['Now they want to sell them back.'] },
     village: { first: [[{ by: A, text: 'They all lay down in the rows. Every one.', secs: 3.4 }]], tells: [], words: ['Nobody planted this.'] },
@@ -74,8 +74,8 @@ export function furrowStops(goesRound: number, works: number): readonly Stop[] {
       more: [['roadhome-6', ARCH.caster, 0]],
     },
     {
-      // Eivind at his empty well. They run for its arms and not for you, till you strike them or cast Life (furrow-land.ts)
-      id: 'springwell', at: 'springwell', name: 'the well with an empty ring', out: 'eivind',
+      // Eivind at the village's power source, which has more Life than it can hold. They run for its arms and not for you, till you strike them or cast Life (furrow-land.ts)
+      id: 'springwell', at: 'springwell', name: 'the overflowing power source', out: 'eivind',
       crews: [{ sees: 2.5 }, { sees: 2.5, comes: ['springwell-from-0', 'springwell-from-1'], follows: { crew: 0, secs: 7 } }],
       who: [...at('springwell', WALKER, 4, 0, works), ['springwell-0', WALKER, 1], ['springwell-1', WALKER, 1]],
       more: [['springwell-2', WALKER, 1]],
@@ -103,7 +103,7 @@ export const FURROW_CROWDS: readonly Crowd[] = [
   { id: 'calm-turid-home', caught: [], calm: true, stays: true, cast: [1], names: ['Turid'], when: 'after', first: [[{ by: A, text: "Well. You're late.", secs: 3 }, { by: A, text: 'He was small when he left.', secs: 3 }]], words: ['He was small when he left.'], tells: [], else: NOWHERE, gift: [] },
   { id: 'calm-jostein', caught: [], calm: true, stays: true, cast: [0], names: ['Jostein'], ...says('We asked for one good harvest. This is the eleventh.', 4), tells: [], else: NOWHERE, gift: [] },
   { id: 'calm-asta', caught: [], calm: true, stays: true, cast: [5], names: ['Asta'], ...says('Goblins came and bought sacks. Empty ones!', 3.6), tells: [], else: NOWHERE, gift: [] },
-  { id: 'springwell', caught: [0], stays: true, cast: [6], names: ['Eivind'], ...says('I told her not to take the stone. Then I held the lamp for her.', 4.6), tells: [], else: NOWHERE, gift: [] },
+  { id: 'springwell', caught: [0], stays: true, cast: [6], names: ['Eivind'], ...says('I told her to leave that stone where it came up. Then I held the lamp for her.', 5), tells: [], else: NOWHERE, gift: [] },
   { id: 'cabbages', caught: [0, 1], stays: true, cast: [4, 2], names: ['A farmer', 'A farmer'], ...says("It didn't even look at us. It was working.", 3.8), tells: [], else: NOWHERE, gift: [] },
   { id: 'calm-runner', caught: [], calm: true, stays: true, sleeps: true, cast: [15], names: ['Goblin'], when: 'after', first: [[]], words: [], tells: [], else: NOWHERE, gift: [] },
 ];

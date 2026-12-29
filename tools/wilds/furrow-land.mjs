@@ -21,6 +21,8 @@ export const FURROW_PLACES = {
 const HOME = { least: 230, most: 760, best: 430 }, WALKS = [88, 72, 60], LOGS = { least: 80, most: 190, best: 100 };
 /** u from the start along the road that Turid waits, and how near it is best. */
 const TURID = { from: 46, to: 260, best: 90 };
+/** u the farm lies from the start: best at least the first, and never less than the second. And u of yesterday's field from the furrow at the most, where the land has room for it. */
+const FARM_OFF = [170, 115], FIELD_NEAR = 34;
 /** u between two markers of the furrow, and of the stretch the bell is carried on. */
 export const FURROW_STEP = 6, WALK_STEP = 4;
 /** u between the middles of two stops where there is no room for them as far apart as other lands have them. */
@@ -72,6 +74,7 @@ export function planFurrow({ edges, decks, slots, start, hubs, village, camp, ro
   const shut = (e, i) => over(e, i) || !roads.includes(e), open = () => false;
   // (round a village if there is a way round, for there are people in its square)
   const dear = (p) => (hubs.some((h) => dist([h.x, h.y], p) < village) ? 4 : 1);
+  const begin = roads.flatMap((e) => [...(e.a === start ? [e.pts[0]] : []), ...(e.b === start ? [e.pts.at(-1)] : [])])[0];
   const bells = [];
   for (const { e, i } of slots) {
     if (bells.length >= TRIES * 2) break;
@@ -82,15 +85,16 @@ export function planFurrow({ edges, decks, slots, start, hubs, village, camp, ro
     if (walks) bells.push({ s, e, i, half: walks / 4 });
   }
   const farms = [];
-  for (const { e, i } of slots) { if (farms.length >= TRIES) break; if (Math.abs(dirOf(e, i)[0]) < 0.7) continue; const s = room('farm', e, i); if (s) farms.push({ s, e, i }); }
+  for (const { e, i } of slots) { if (farms.length >= TRIES) break; if (Math.abs(dirOf(e, i)[0]) < 0.7 || dist(e.pts[i], begin) < FARM_OFF[1]) continue; const s = room('farm', e, i); if (s) farms.push({ s, e, i }); }
   const pairs = [];
   for (const f of farms) {
     const way = from(edges, shut, dear, f.e, f.i);
-    for (const b of bells) { const d = way.to(b.e, b.i); if (dist([f.s.x, f.s.y], [b.s.x, b.s.y]) < 130 || d < HOME.least || d > HOME.most) continue; pairs.push({ f, b, way, score: Math.abs(d - HOME.best) + (b.half < 22 ? 30 : 0) - Math.min(60, dist(b.e.pts[b.i], start) / 6) }); }
+    for (const b of bells) { const d = way.to(b.e, b.i); if (dist([f.s.x, f.s.y], [b.s.x, b.s.y]) < 130 || d < HOME.least || d > HOME.most) continue; pairs.push({ f, b, way, score: Math.abs(d - HOME.best) + (b.half < 22 ? 30 : 0) - Math.min(60, dist(b.e.pts[b.i], begin) / 6) }); }
   }
   pairs.sort((p, q) => p.score - q.score);
   const lacks = {}, no = (what) => { lacks[what] = (lacks[what] ?? 0) + 1; };
-  for (const { f, b, way } of pairs.slice(0, 400)) {
+  // the farm a good way from the start with yesterday's field by the furrow; then without the field; and then the same with it nearer
+  for (const off of FARM_OFF) for (const asks of [true, false]) for (const { f, b, way } of pairs.filter(({ f }) => dist([f.s.x, f.s.y], begin) >= off).slice(0, 400)) {
     // home begins where the bell's stretch ends, whichever end is nearer to the farm
     const line = way.way(b.e, b.i), put = [];
     const placed = (s) => { if (!s) return false; take(s); put.push(s); return true; };
@@ -117,10 +121,12 @@ export function planFurrow({ edges, decks, slots, start, hubs, village, camp, ro
       return false;
     };
     const cost = (p) => Math.min(120, Math.max(0, near(p) - 1) * 3);
-    lay('oatfield', (p, far) => cost(p) + Math.abs(far - 150) * 0.5);
+    // (the way he took past Turid is ploughed as well)
+    const ploughed = (p) => by.pts.reduce((d, q) => Math.min(d, dist(p, q)), near(p)), field = lay('oatfield', (p, far) => ploughed(p) * 3 + Math.abs(far - 150) * 0.15);
+    if (asks && !(field && ploughed(put.at(-1).e.pts[put.at(-1).i]) <= FIELD_NEAR)) { no('the field'); put.reverse().forEach(drop); continue; }
     lay('loading', (p) => cost(p) + (camp ? dist(p, [camp.x, camp.y]) * 0.3 : 0));
     lay('cabbages', (p) => cost(p) + Math.abs(dist(p, line[Math.floor(line.length / 2)])) * 0.2);
-    if (!lay('springwell', (p) => Math.min(...hubs.map((h) => dist([h.x, h.y], p))))) { no('well'); put.reverse().forEach(drop); continue; }
+    if (!lay('springwell', (p) => Math.min(...hubs.map((h) => dist([h.x, h.y], p))))) { no('the power source'); put.reverse().forEach(drop); continue; }
     lay('wallow', (p) => -Math.min(200, near(p)));
     return { line, home: line.slice().reverse(), seats: waits, spur: by, put, bell, spurOf: spur };
   }
@@ -172,7 +178,7 @@ export function furrowLay({ put, mark, beside, marks, things, fence, bare, trodd
     loading(s) {
       // a field being carried off by the cartload, every sack with the same mark; two of them stand up on the load
       mark('loading', s.x, s.y);
-      if (!laid(put, 'dress.cart-piled', beside(s, 0, 11), 2.6, { keep: -9, turn: Math.round(Math.atan2(s.uy, s.ux) * 180 / Math.PI + 360) % 360, live: true, name: 'the load' })) throw new Error('no room for the load');
+      if (!laid(put, 'dress.cart', beside(s, 0, 11), 2.6, { keep: -9, turn: Math.round(Math.atan2(s.uy, s.ux) * 180 / Math.PI + 360) % 360, live: true, name: 'the load (view3d/furrow-things.ts piles it up, and burns it)' })) throw new Error('no room for the load');
       mark('loading-load', ...beside(s, 0, 11));
       field(s, 'beans', 0, 20.6);
       marks(s, 'loading', [[-1.6, 8.4], [1.8, 8.4], [-6, 9], [6.4, 10], [-7.6, 14], [8, 14.6], [0, 5.4]]);
@@ -195,16 +201,16 @@ export function furrowLay({ put, mark, beside, marks, things, fence, bare, trodd
       bare(s, 7, [-4, 15], [4, 15]);
     },
     springwell(s) {
-      // the vein's own well, its ring empty: whoever keeps it folds its arms, and what has got up in the fields runs to pull them open
+      // the village's power source, which overloads: green light pours from its ring and the ground round it is a thicket (view3d/furrow-things.ts). Whoever keeps it folds its arms, and what has got up in the fields runs to pull them open
       mark('springwell', s.x, s.y);
-      if (!laid(put, 'dress.vein-well', beside(s, 0, 12), 1.8, { keep: -9, turn: 'S', name: 'the well with an empty ring' })) throw new Error('no room for the well');
+      if (!laid(put, 'dress.vein-well', beside(s, 0, 12), 1.8, { keep: -9, turn: 'S', name: 'the overflowing power source' })) throw new Error('no room for the power source');
       marks(s, 'springwell', [[-4, 14.4], [4, 14.4], [-3, 8.6], [3, 8.6]]); marks(s, 'eivind', [[0, 8.8]]); marks(s, 'springwell-at', [[0, 12]], 0); marks(s, 'springwell-from', [[-32, 2], [32, 2]], 0);
       for (const [d, o] of [[-9.4, 13], [9.6, 12]]) put('dress.standing-stone', ...beside(s, d, o), 0.9, { keep: -9 });
       bare(s, 9, [-2, 11], [2, 11]);
     },
     wallow(s) {
       mark('wallow', s.x, s.y);
-      things(s, [['clay-pit', -5, 13, 1.5], ['dust-hollow', 1, 11, 1], ['clay-pit', 6.4, 14.4, 1.5], ['dust-hollow', -2, 16.4, 1], ['stream-boulders', 11, 10, 1.6], ['mossy-log', -11, 16, 1.4, { turn: 'E', scale: 0.8 }]]);
+      things(s, [['clay-pit', -5, 13, 1.5], ['dust-hollow', 1, 11, 1], ['clay-pit', 6.4, 14.4, 1.5], ['dust-hollow', -2, 16.4, 1], ['stream-boulders', 11, 10, 1.6, { level: 3.6 }], ['mossy-log', -11, 16, 1.4, { turn: 'E', scale: 0.8 }]]);
       marks(s, 'wallow', [[0, 13.4], [-4, 9], [4.4, 9.6], [-8, 12]]);
       trodden([beside(s, -6, 12.6), beside(s, 6, 12.6)], 10, 'the wallow');
     },
@@ -216,9 +222,9 @@ const laid = (put, piece, at, r, more) => put(piece, ...at, r, more);
 export function furrowCamp(camp, { put, ring, mark }, view) {
   mark('camp-view', ...view);
   const to = Math.atan2(view[1] - camp.y, view[0] - camp.x);
-  const board = [2.4, -2.4, 1.9, -1.9, 2.8].some((a) => put('setpiece.postings-board', ...ring(camp, to + a, camp.r * 0.6), 2, { turn: 'S', keep: 0, level: 1.6, name: 'who has the bell, and when' }));
+  const board = [2.4, -2.4, 1.9, -1.9, 2.8, -2.8, 1.5, -1.5].some((a) => put('dress.hook-rack', ...ring(camp, to + a, camp.r * 0.6), 2, { turn: 'S', keep: 0, level: 3.2, live: true, name: 'who has the bell, and when (view3d/furrow-things.ts nails it together)' }) && (mark('shifts-0', ...ring(camp, to + a, camp.r * 0.6)), true));
   let boots = 0;
-  for (const a of [0.7, -0.7, 1.1, -1.1, 1.5, -1.5]) if (boots < 3 && put('dress.boots-and-broom', ...ring(camp, to + a, camp.r * 0.55), 0.9, { turn: 'S', keep: 0, level: 1.2, live: true, name: 'boots worn out on the furrow' })) boots++;
+  for (const a of [0.7, -0.7, 1.1, -1.1, 1.5, -1.5]) if (boots < 3 && put('dress.boots-and-broom', ...ring(camp, to + a, camp.r * 0.55), 0.9, { turn: 'S', keep: 0, level: 1.2, name: 'boots worn out on the furrow' })) boots++;
   return board && boots > 0;
 }
 
@@ -244,7 +250,13 @@ export function tellFurrow({ plan, mark, put, clear, even, dir, sides, hubs, roa
   if (by.d > 3) every(by.pts, FURROW_STEP).forEach((p, n) => mark(`furrow-spur-${n}`, ...p));
   put('dress.camp-stool', ...turid.off(-1.7, 5.4), 0.6, { keep: 1, level: 1.2, turn: 'S' }); put('dress.buckets', ...turid.off(1.6, 4.6), 0.6, { keep: 1, level: 1.2, turn: 'S' });
   // (the kitchen the ferns run through)
-  for (const [d, a] of [[-4, 13.5], [4, 13.5], [-10, 14], [10, 14], [0, 16], [16, 14], [-16, 14]]) if (put('house.croft', ...turid.off(d, a), 5.6, { turn: Math.round((Math.atan2(-turid.uy * turid.up, turid.ux * turid.up * -1) * 180 / Math.PI + 360) % 360), look: 'road-village', name: 'a house with ferns through its kitchen' })) break;
+  for (const [d, a] of [[-4, 13.5], [4, 13.5], [-10, 14], [10, 14], [0, 16], [16, 14], [-16, 14]]) if (put('house.croft', ...turid.off(d, a), 5.6, { turn: Math.round((Math.atan2(-turid.uy * turid.up, turid.ux * turid.up * -1) * 180 / Math.PI + 360) % 360), look: 'road-village', name: 'a house with ferns through its kitchen' })) {
+    // (from the road to its door, clear of where she sits, and on from its back wall)
+    const from = Math.abs(d) < 3 ? 5 : d * 0.8;
+    every([turid.off(from, 1.5), turid.off(d, a - 4.6)], 3).forEach((p, n) => mark(`furrow-door-${n}`, ...p));
+    every([turid.off(d, a + 5), turid.off(d, a + 15)], 3).forEach((p, n) => mark(`furrow-back-${n}`, ...p));
+    break;
+  }
   // at the farm afterwards
   const farm = plan.put[0], at = Math.min(farm.e.pts.length - 6, farm.i + 3);
   if (!stand('turid-home', 'calm-turid-home', farm.e, at, [6.4, 5.4, 7.4, -4.8])) throw new Error('no place for Turid at her farm');
@@ -256,9 +268,14 @@ export function tellFurrow({ plan, mark, put, clear, even, dir, sides, hubs, roa
   const beset = hubs.find((h) => h.id === 'village'), calm = hubs.find((h) => h.id !== 'village') ?? beset;
   if (!edge('jostein', 'calm-jostein', beset, 18)) throw new Error('no place for Jostein');
   if (!edge('asta', 'calm-asta', calm, 18)) throw new Error('no place for Asta');
+  /** Open ground all the way from one spot to another. */
+  const reached = (p, q) => Array.from({ length: Math.ceil(dist(p, q)) + 1 }, (_, k, n = Math.ceil(dist(p, q)) || 1) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]).every((o) => open(...o));
+  // where the green stone came up, at the edge of Turid's land: for whoever looks about (view3d/furrow-things.ts splits the ground there)
+  const near = (q) => farm.e.pts.reduce((b, p) => (dist(p, q) < dist(b, q) ? p : b));
+  for (let k = 0; k < 96; k++) { const a = k * 2.4, r = 30 + Math.floor(k / 16) * 4, q = [farm.x + Math.cos(a) * r, farm.y + Math.sin(a) * r], p = near(q); if (dist(p, q) < 9 || inSpot(...q, 4) || !clear(...q, 3) || !even(...q, 3.4) || !reached(p, q)) continue; mark('stone-came', ...q, 3); break; }
   // the runner afterwards, as near the bell as there is water: feet in the stream, or else by the road
   const e = bell.e, spots = [];
-  for (let i = 6; i < e.pts.length - 6; i += 2) for (let o = -26; o <= 26; o += 2) { if (Math.abs(o) < 4) continue; const [ux, uy] = dir(i, e.pts), q = [e.pts[i][0] + uy * o, e.pts[i][1] - ux * o]; if (open(...q) && [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([x, y]) => wet(q[0] + x, q[1] + y)) && clear(...q, 0.8)) spots.push({ q, i }); }
+  for (let i = 6; i < e.pts.length - 6; i += 2) for (let o = -14; o <= 14; o += 2) { if (Math.abs(o) < 4) continue; const [ux, uy] = dir(i, e.pts), q = [e.pts[i][0] + uy * o, e.pts[i][1] - ux * o]; if (reached(e.pts[i], q) && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, y]) => wet(q[0] + x, q[1] + y)) && [[3, 0], [-3, 0], [0, 3], [0, -3]].some(([x, y]) => wet(q[0] + x, q[1] + y)) && clear(...q, 0.8)) spots.push({ q, i }); }
   const bank = spots.sort((a, b) => Math.abs(a.i - bell.i) - Math.abs(b.i - bell.i))[0];
   if (bank) { mark('sleeper', ...e.pts[bank.i]); mark('sleeper-0', ...bank.q, 0.8); sides('calm-runner', e.pts, bank.i); }
   else if (![0, 4, -4, 8, -8, 12, -12].some((k) => stand('sleeper', 'calm-runner', e, bell.i + k, [6.4, 7.4, -6.4, 5.4]))) throw new Error('no place for the bell runner to sleep');

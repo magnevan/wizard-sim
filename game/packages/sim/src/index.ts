@@ -117,7 +117,7 @@ export * from './floes';
 export * from './wagons';
 export * from './carry';
 export * from './ox';
-export { LONG_FURROW, bellHung, bellHungAt, bellLine, bellTaken, bellTakenAt, byFarmHook, isFurrowLand, loadBurnt, onLoad } from './furrow-land';
+export { LONG_FURROW, bellHung, bellHungAt, bellLine, bellTaken, bellTakenAt, byFarmHook, isFurrowLand, loadBurnt, onLoad, oxByHook } from './furrow-land';
 export { FURROW, FURROW_PHASE, byHook, furrowPhase, furrowT, hookAt } from './furrow';
 export * from './bend';
 export * from './runners';

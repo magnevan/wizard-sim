@@ -23,8 +23,6 @@ export const TROUBLES = {
   war: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'drill', roads: ['drill', 'potmakers', 'patrol', 'crossfire', 'bridge', 'overlook', 'toll', 'callers', 'ambush', 'cutters'] },
   // goblins have settled where nobody claimed the land, keep bees and fell trees, and want no neighbours
   settlers: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'apiary', roads: ['apiary', 'cutters', 'potmakers', 'brawl', 'toll', 'bridge', 'callers', 'patrol', 'overlook', 'drill'] },
-  // an ox follows his stolen bell along the roads, and a forest comes up behind him (furrow-land.mjs)
-  furrow: FURROW_TROUBLE,
   // an old gate opens only for whoever stays by its stone, and the goblins who couldn't open it want what is behind it
   gate: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'hold', roads: ['hold', 'callers', 'crossfire', 'cutters', 'overlook', 'bridge', 'toll', 'drill', 'ambush', 'brawl'] },
   // somebody has opened the old burying ground, and the dead walk out of it down to the village
@@ -41,6 +39,8 @@ export const TROUBLES = {
   bargain: { cause: 'dig', tracks: ['dig', 'camp'], hub: 'taken', people: 'cult', must: 'captives', roads: ['captives', 'carried', 'haulers', 'brawl', 'pickets', 'ambush', 'procession', 'bridge', 'cutters'] },
   // the dead walk here, and the sun cult has come to burn them. Whoever they meet is asked which of the two they are
   burning: { cause: 'dig', tracks: ['dig', 'barrow'], hub: 'taken', people: 'cult', must: 'pyre', roads: ['pyre', 'pickets', 'march', 'circle', 'diggers', 'procession', 'hut', 'haulers'] },
+  // an ox follows his stolen bell along the roads, and a forest comes up behind him (furrow-land.mjs). Last, as every new one has to be: each trouble before it keeps the number the seed deals it
+  furrow: FURROW_TROUBLE,
 };
 
 /** The odd find: old things that keep to themselves, for a land whose trouble they are no part of. One is dealt. */

@@ -254,7 +254,7 @@ function gameFiles(): Plugin {
         const own = owned(paths);
         return [room, [...new Set([...code(`src/world/kit-${scene}.json`), ...code(`rooms/${room}.gen.ts`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p)) || p === `generated/layouts/${room}-stones.json` || (room === 'furrow' && /^assets\/ox\/(ox|bell)\.glb$/.test(p))), ...weather(`settled/${scene}.bin`)])].filter((f) => !all.has(f))];
       }));
-      for (const { id, art: paths, looks, ox } of landArt()) { const own = owned(paths); rooms[id] = [`lands/${id}.json`, ...weather(`lands/${id}.bin`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p)) || (ox && /^assets\/(ox\/(ox|bell)|furrow\/rootwalker)\.glb$/.test(p))).filter((f) => !all.has(f))]; }
+      for (const { id, art: paths, looks, ox } of landArt()) { const own = owned(paths); rooms[id] = [`lands/${id}.json`, ...weather(`lands/${id}.bin`), ...art((p) => own.has(p) || (looks && LOOK_ART.test(p)) || (ox && /^assets\/(ox\/(ox|bell|yoke)|furrow\/rootwalker)\.glb$/.test(p))).filter((f) => !all.has(f))]; }
       this.emitFile({ type: 'asset', fileName: 'game-files.json', source: JSON.stringify({ all: [...all], rooms }) });
     },
   };

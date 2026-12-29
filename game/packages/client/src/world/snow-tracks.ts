@@ -61,12 +61,17 @@ export class SnowTracks {
   private readonly idx = new THREE.BufferAttribute(new Uint16Array(SIDE * SIDE * Q * Q * 6), 1);
   private readonly last = new Map<number, { x: number; z: number; run: number; foot: number }>();
   private count = 0;
-  private dirty = false;
+  /** Squares of the picture changed since the graphics card last got them. */
+  private readonly changed = new Set<number>();
+  private readonly from = new THREE.DataTexture(this.px, TN, TN, THREE.RGFormat);
+  private readonly box = new THREE.Box2();
+  private readonly at0 = new THREE.Vector2();
   private frame = 0;
 
   /** `height`: the drawn ground's height at a scene point. */
   constructor(private readonly height: (x: number, z: number) => number) {
     Object.assign(this.tex, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 2, needsUpdate: true });
+    this.from.unpackAlignment = 2;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', this.pos); g.setIndex(this.idx); g.setDrawRange(0, 0);
     this.mesh = new THREE.Mesh(g, material(this.tex));
@@ -74,7 +79,7 @@ export class SnowTracks {
   }
 
   /** Forget every track (another land). */
-  clear(): void { this.px.fill(0); this.holds.fill(NaN); this.last.clear(); this.count = 0; this.mesh.geometry.setDrawRange(0, 0); this.dirty = true; }
+  clear(): void { this.px.fill(0); this.holds.fill(NaN); this.last.clear(); this.count = 0; this.mesh.geometry.setDrawRange(0, 0); this.changed.clear(); this.tex.needsUpdate = true; }
 
   /** How deep the snow is pressed at a scene point, 0 to 1. */
   at(x: number, z: number): number {
@@ -88,6 +93,7 @@ export class SnowTracks {
   /** Have the picture hold the land's square (cx, cz), blank if it held another. */
   private take(cx: number, cz: number): void {
     const n = wrap(cz, SIDE) * SIDE + wrap(cx, SIDE), was = this.holds[n * 2];
+    this.changed.add(n);
     if (was === cx && this.holds[n * 2 + 1] === cz) return;
     const X = wrap(cx, SIDE) * TK, Z = wrap(cz, SIDE) * TK;
     if (was === was) for (let j = 0; j < TK; j++) this.px.fill(0, ((Z + j) * TN + X) * 2, ((Z + j) * TN + X + TK) * 2);
@@ -110,27 +116,31 @@ export class SnowTracks {
 
   /** Press the snow at (x, z), r u to each side, `deep` 0 to 1, its wall `soft` u wide; what is pressed out stands up round it, `rim` 0 to 1. A foot's print is `long` times as long along (ux, uz) as it is wide. */
   press(x: number, z: number, r: number, deep: number, soft = 0.34, rim = 0.5, long = 1, ux = 1, uz = 0): void {
-    const n = Math.ceil((r * long + 0.45) * TK), cx = Math.round(x * TK), cz = Math.round(z * TK);
+    const n = Math.ceil((r * long + 0.4) * TK), cx = Math.round(x * TK), cz = Math.round(z * TK);
     for (let j = Math.floor((cz - n) / TK); j <= Math.floor((cz + n) / TK); j++) for (let i = Math.floor((cx - n) / TK); i <= Math.floor((cx + n) / TK); i++) this.take(i, j);
-    for (let b = -n; b <= n; b++) for (let a = -n; a <= n; a++) {
-      const dx = (cx + a) / TK - x, dz = (cz + b) / TK - z, l = Math.max(0, Math.abs(dx * ux + dz * uz) - r * (long - 1)), d = Math.hypot(l, dx * uz - dz * ux), q = (wrap(cz + b, TN) * TN + wrap(cx + a, TN)) * 2;
-      const t = Math.min(1, Math.max(0, 0.5 + (r - d) / soft)), down = t * t * (3 - 2 * t) * deep * 255, up = Math.max(0, 1 - Math.abs(d - r - 0.2) / 0.2) * rim * 255;
-      if (down > this.px[q]) this.px[q] = down;
-      if (up > this.px[q + 1]) this.px[q + 1] = up;
+    const at = r + soft / 2, out = r + 0.4, lie = r * (long - 1), low = r - soft / 2;   // (no hypot here: in a crowd this runs for tens of thousands of texels a frame)
+    for (let b = -n; b <= n; b++) {
+      const dz = (cz + b) / TK - z, row = wrap(cz + b, TN) * TN;
+      for (let a = -n; a <= n; a++) {
+        const dx = (cx + a) / TK - x, l = Math.max(0, Math.abs(dx * ux + dz * uz) - lie), c = dx * uz - dz * ux, d = Math.sqrt(l * l + c * c);
+        if (d >= out) continue;
+        const q = (row + wrap(cx + a, TN)) * 2, t = d <= low ? 1 : d >= at ? 0 : (at - d) / soft, down = t * t * (3 - 2 * t) * deep * 255, up = (1 - Math.abs(d - r - 0.2) / 0.2) * rim * 255;
+        if (down > this.px[q]) this.px[q] = down;
+        if (up > this.px[q + 1]) this.px[q + 1] = up;
+      }
     }
-    this.dirty = true;
   }
 
-  /** Who stands where on the ground now (scene u). */
-  sync(bodies: readonly Walker[]): void {
+  /** Who stands where on the ground now, and where the camera looks (scene u). Who is far off leaves none: the picture is 64 u wide, and theirs would take the place of tracks in view. */
+  sync(bodies: readonly Walker[], cx: number, cz: number): void {
     for (const b of bodies) {
-      if (b.up) { this.last.delete(b.id); continue; }
+      if (b.up || Math.abs(b.x - cx) > SIDE / 2 - 2 || Math.abs(b.z - cz) > SIDE / 2 - 2) { this.last.delete(b.id); continue; }
       let l = this.last.get(b.id);
       const far = l ? Math.hypot(b.x - l.x, b.z - l.z) : 9;
       if (!l || far > 4) { this.last.set(b.id, l = { x: b.x, z: b.z, run: 0, foot: 1 }); this.press(b.x, b.z, b.r * 0.8, 0.45); continue; }   // (new here, or blinked)
-      if (far < 0.12) continue;
+      if (far < 0.18) continue;
       // a shallow furrow the robe drags, and deep prints in it, left and right
-      const ux = (b.x - l.x) / far, uz = (b.z - l.z) / far, n = Math.ceil(far / 0.1), step = far / n;
+      const ux = (b.x - l.x) / far, uz = (b.z - l.z) / far, n = Math.ceil(far / 0.25), step = far / n;
       for (let s = 1; s <= n; s++) {
         const x = l.x + ux * s * step, z = l.z + uz * s * step;
         this.press(x, z, b.r * 0.85 + 0.05 * Math.sin(x * 1.7 + z * 1.1), 0.5); l.run += step;
@@ -138,7 +148,16 @@ export class SnowTracks {
       }
       l.x = b.x; l.z = b.z;
     }
-    // (over a megabyte each time, so only every third frame: the newest bit of a track is still under whoever makes it)
-    if (this.dirty && ++this.frame % 3 === 0) { this.dirty = false; this.tex.needsUpdate = true; }
+  }
+
+  /** Hand the graphics card what has changed: a third of the frames will do, since the newest bit of a track is still under whoever makes it. Only the squares changed, till they are so many that the whole picture (1.2 MB) is the shorter way. */
+  upload(renderer: THREE.WebGLRenderer): void {
+    if (!this.changed.size || ++this.frame % 3) return;
+    if (this.changed.size > 96) this.tex.needsUpdate = true;
+    else for (const n of this.changed) {
+      this.at0.set((n % SIDE) * TK, Math.floor(n / SIDE) * TK); this.box.min.copy(this.at0); this.box.max.copy(this.at0).addScalar(TK);
+      renderer.copyTextureToTexture(this.from, this.tex, this.box, this.at0);
+    }
+    this.changed.clear();
   }
 }

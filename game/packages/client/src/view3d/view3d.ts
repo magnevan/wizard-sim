@@ -1024,7 +1024,7 @@ export class View3D implements GameView {
       tread.push({ id: i, x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), up: leaping(w, i, alpha).up > 0.1 });
       walkers.push({ x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), d: (p.x - t.x) ** 2 + (p.z - t.z) ** 2 });
     }
-    if (this.snowTracks?.mesh.visible) this.snowTracks.sync(tread);
+    if (this.snowTracks?.mesh.visible) { this.snowTracks.sync(tread, t.x, t.z); this.snowTracks.upload(this.renderer); }
     setGrassPushers(walkers.sort((a, c) => a.d - c.d).slice(0, 8));
     prof.end();
     prof.begin('kit');

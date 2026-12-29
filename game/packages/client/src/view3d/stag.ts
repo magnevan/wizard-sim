@@ -38,6 +38,8 @@ const SILVER = 0.45;
 const KNEELS = 0.8, GETS_UP = 1.6;
 /** On its side, seen from above, it lies there; on its folded knees alone, which is all its moves have, it looked as if it reared. Turns it rolls over, s from the crash until it does and that takes, u its middle is up as it stands and as it lies, and s in which it is on its feet again. */
 const SIDE = { roll: 0.2, after: 0.4, takes: 0.45, up: 1.05, lies: 0.28, back: 0.55 };
+/** u from a wizard's middle to a wolf's as it bites. */
+const JAWS = 1.9;
 /** Wolves: u/s from which they run, s a blow tears their smoke for and how much of it, s a dead one lies and sinks. */
 const RUNS = 3.4, TORN = 0.35, TEARS = 0.5, LIES = 1.3, SINKS = 0.8;
 /** The antlers: how large on somebody's back and how high there (u), and how much they shine of themselves, so they are found in the dark. */
@@ -69,7 +71,7 @@ class Beast {
     this.root = SkeletonUtils.clone(m.scene); this.scale = m.scale * SIZE[kind] * size; this.root.scale.setScalar(this.scale);
     this.root.traverse((o) => { o.raycast = () => {}; });
     this.mixer = new THREE.AnimationMixer(this.root);
-    this.pelt = new Pelt(this.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh, m.pelt!, kind === 'white' ? SILVER : 0);
+    this.pelt = new Pelt(this.root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh, m.pelt!, kind === 'white' ? SILVER : 0, kind === 'wolf');
   }
   long(move: string): number { return this.m.clips[move].duration; }
   /** Goes over into a move. `speed` (u/s) sets a gait's pace; `secs` how long it takes to play once, held at its end; `over`: s it takes to go over. */
@@ -95,7 +97,7 @@ class Beast {
     this.root.position.x += over * Math.cos(yaw); this.root.position.z -= over * Math.sin(yaw);
     this.root.position.y += SIDE.up + (SIDE.lies - SIDE.up) * Math.abs(side) - Math.cos(roll) * SIDE.up;
   }
-  step(dt: number, go: number, smoke: number): void { this.mixer.update(dt); this.pelt.update(dt, go, smoke); }
+  step(dt: number, go: number, smoke: number, shine = 0): void { this.mixer.update(dt); this.pelt.update(dt, go, smoke, shine); }
   dispose(): void { this.pelt.dispose(); this.root.traverse((o) => (o as THREE.SkinnedMesh).skeleton?.dispose()); this.root.removeFromParent(); }
 }
 
@@ -272,14 +274,14 @@ export class StagView {
 
   /** The wolves that are bodies: smoke at the stones, and the ones of the open road after dark (sim wolves.ts), who are none. */
   private pack(w: World, dt: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
-    const b = w.bodies, m = this.models.get('wolf');
+    const b = w.bodies, m = this.models.get('wolf'), dark = +isDark(w);
     if (!m) return;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
       const there = b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.wolf || b.arch[i] === ARCH.greyWolf);
       let o = this.wolves.get(i);
       if (!there) { if (o) { this.wolves.delete(i); if (b.hp[i] <= 0) { o.b.play('die', { secs: o.b.long('die'), again: true }); this.dead.push({ ...o, t: 0 }); } else o.b.dispose(); } continue; }
-      const [x, y] = drawnAt(i), smoke = +(b.arch[i] === ARCH.wolf);
-      if (!o) { o = this.wolf(m, x, y, b.face[i], smoke); o.hp = b.hp[i]; this.wolves.set(i, o); }
+      const [x, y] = this.offWizards(w, drawnAt(i), drawnAt), smoke = +(b.arch[i] === ARCH.wolf);
+      if (!o) { o = this.wolf(m, x, y, b.face[i], smoke, i); o.hp = b.hp[i]; this.wolves.set(i, o); }
       const speed = dt > 0 ? Math.min(20, Math.hypot(x - o.x, y - o.y) / dt) : o.go;
       o.go += (speed - o.go) * Math.min(1, dt * 12);
       if (b.hp[i] < o.hp - 0.5) o.torn = 1;
@@ -288,7 +290,7 @@ export class StagView {
       if (b.ai[i] === AI.windup) o.b.play('snap', { secs: windupOf(w, i) * 1.7 }); else this.gait(o);
       this.puts(o, x, y, b.face[i], dt, ground);
       // (frozen it stands still, with most of its smoke gone stiff)
-      o.b.step(stopped ? 0 : dt, Math.min(1, o.go / 9), smoke * (stopped ? 0.55 : 1 - TEARS * o.torn));
+      o.b.step(stopped ? 0 : dt, Math.min(1, o.go / 9), smoke * (stopped ? 0.55 : 1 - TEARS * o.torn), smoke ? 0 : dark);
     }
     for (const o of this.dead.slice()) {
       o.t += dt;
@@ -298,7 +300,12 @@ export class StagView {
       o.b.step(dt, 0, o.smoke);
     }
   }
-  private wolf(m: Model, x: number, y: number, face: number, smoke: number): Wolf { const o = { b: new Beast(m, 'wolf'), x, y, face, go: 0, hp: 0, torn: 0, smoke }; this.beasts.add(o.b.root); return o; }
+  private wolf(m: Model, x: number, y: number, face: number, smoke: number, n: number): Wolf { const o = { b: new Beast(m, 'wolf', 1 + 0.07 * (2 * hash(n * 5.1) - 1)), x, y, face, go: 0, hp: 0, torn: 0, smoke }; this.beasts.add(o.b.root); return o; }
+  /** Where a wolf is drawn: no nearer to a wizard than its jaws reach, since its body is longer than it is round (the rules' is a circle). */
+  private offWizards(w: World, [x, y]: readonly [number, number], drawnAt: (i: number) => readonly [number, number]): [number, number] {
+    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) { const [a, b] = drawnAt(s), d = Math.hypot(x - a, y - b); if (d < JAWS && d > 1e-3) return [a + ((x - a) / d) * JAWS, b + ((y - b) / d) * JAWS]; }
+    return [x, y];
+  }
   private gait(o: Wolf): void { if (o.go > RUNS) o.b.play('run', { speed: o.go }); else if (o.go > 0.4) o.b.play('prowl', { speed: o.go }); else o.b.play('stand'); }
   private puts(o: Wolf, x: number, y: number, face: number, dt: number, ground: Ground): void { let turn = face - o.face; turn -= Math.round(turn); o.face += turn * Math.min(1, dt * 12); o.x = x; o.y = y; o.b.at(ground(x, y), o.face); }
 
@@ -306,9 +313,9 @@ export class StagView {
   private followers(w: World, alpha: number, dt: number, ground: Ground): void {
     const now = wolvesNow(w), m = this.models.get('wolf');
     if (m) now.forEach((n, k) => {
-      const o = (this.day[k] ??= this.wolf(m, n.x, n.y, n.face, 0)), on = (alpha * n.go) / 60, a = n.face * Math.PI * 2;
+      const o = (this.day[k] ??= this.wolf(m, n.x, n.y, n.face, 0, k)), on = (alpha * n.go) / 60, a = n.face * Math.PI * 2;
       o.go = n.go; this.gait(o); this.puts(o, n.x + Math.cos(a) * on, n.y + Math.sin(a) * on, n.face, dt, ground);
-      o.b.step(dt, 0, 0);
+      o.b.step(dt, 0, 0, +isDark(w));
     });
     while (this.day.length > now.length) this.day.pop()!.b.dispose();
   }

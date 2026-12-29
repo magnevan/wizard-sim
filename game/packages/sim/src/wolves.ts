@@ -190,14 +190,14 @@ export function greyWolfRest(w: World, i: number): Rest | undefined {
   if (st[S.phase] !== WOLF_PHASE.hunts) return to(a, d + 10, 1.9);
   if (b.burn[i] > 0) return to(a, Math.max(d, WOLVES.round) + 4, 1.8);
   const lit = inTorch(w, b.x[i], b.y[i]);
-  if (lit) return to(a + 0.03, WOLVES.light + 2.5, 1.6);
+  if (lit) return to(a + 0.03, WOLVES.light + 3.2, 1.6);
   if (prey(w, i) >= 0) {
     if (b.ai[i] !== AI.approach) return undefined;
     const all = pack(w); let p = 0; for (let q = 0; q < MAX_SEATS; q++) if (standing(w, q)) p++;
     if (st[S.t] > T(WOLVES.circles) && (all.indexOf(i) + Math.floor(st[S.t] / T(WOLVES.turn))) % all.length < p) return undefined;
   }
   // (left behind, they make up for it; and all go the same way round, each keeping off the one before it)
-  const r = holdsFire(w, s) ? WOLVES.light + 2.6 : WOLVES.round, close = pack(w).some((j) => { const on = j === i ? 0 : angleDiff(atan2Turns(b.y[j] - b.y[s], b.x[j] - b.x[s]), a); return on > 0 && on < WOLVES.spread; });
+  const r = holdsFire(w, s) ? WOLVES.light + 3.2 : WOLVES.round, close = pack(w).some((j) => { const on = j === i ? 0 : angleDiff(atan2Turns(b.y[j] - b.y[s], b.x[j] - b.x[s]), a); return on > 0 && on < WOLVES.spread; });
   return to(a + (close ? 0.01 : WOLVES.ahead), r, d > r + 2.5 ? 1.1 : close ? 0.3 : WOLVES.prowls);
 }
 

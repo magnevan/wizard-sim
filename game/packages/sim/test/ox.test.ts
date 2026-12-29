@@ -22,6 +22,7 @@ function tick(w: World, to: readonly Go[], use = 0, more: Partial<PlayerInput> =
 }
 const room = (players = 1, checkpoint?: string, goblins = false): World => {
   const w = createWorld(11, players, { room: 'furrow', checkpoint });
+  w.yoke = null; // (the fight in the yard has its own tests: furrow-yard.test.ts)
   if (!goblins) for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.kind[i] = KIND.none;
   return w;
 };
@@ -74,12 +75,6 @@ describe('the ox who follows a bell', () => {
     expect(off(w)).toBeLessThan(OX.goes + 0.5); expect(off(w)).toBeGreaterThan(OX.keeps - 1);
     expect(logFences(w)[0].broke).toBeGreaterThan(0);
     expect(took / 60).toBeGreaterThan(38); expect(took / 60).toBeLessThan(100);
-    // the hook ends the room
-    lead(w, [[hookAt(w).x, hookAt(w).y + 2]], v);
-    tick(w, [], 1);
-    expect(furrowPhase(w)).toBe(FURROW_PHASE.home); expect(bell(w).fixed).toBe(true);
-    for (let n = 0; n < T(FURROW.over) + 2; n++) tick(w, []);
-    expect(furrowPhase(w)).toBe(FURROW_PHASE.start); expect(logFences(w)[0].broke).toBe(0);
   });
 
   it('comes back the way he went, though he has to turn round or back out to do it', () => {

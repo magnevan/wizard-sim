@@ -157,7 +157,7 @@ function orderSpot(w: World, i: number, g: number): [number, number] {
 function setAi(w: World, i: number, state: number): void { const b = w.bodies; b.ai[i] = state; b.aiT[i] = 0; if (ARCHETYPES[b.arch[i]].charge) b.grabHp[i] = 0; }
 
 /** Plain damage from an enemy to a body, plus knockback. Stone armour's coat bites back. */
-function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn?: readonly [number, number]): void {
+export function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn?: readonly [number, number]): void {
   const b = w.bodies, s = w.seats;
   if (possessed(w, t) || hopSafe(w, t) || w.mode.unhurt?.(w, t)) return; // a blow at a fixture (possess.ts), or at a wizard mid-hop: nothing lands
   let d = dmg;

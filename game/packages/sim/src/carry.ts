@@ -12,7 +12,7 @@ import { BTN, type PlayerInput } from './input';
 import type { Mode } from './mode';
 import { cosTurns, sinTurns } from './trig';
 import { wallAt } from './walls';
-import { EV, KIND, MAX_SEATS, type World } from './world';
+import { EV, KIND, MAX_SEATS, alive, type World } from './world';
 
 export const CARRY = {
   /** u from a wizard's middle that they can take a thing, and that they put one down in front of them. */
@@ -31,7 +31,7 @@ export interface Carry { state: Int32Array; at: Float64Array }
 
 export const newCarry = (): Carry => ({ state: new Int32Array(MAX_THINGS * C.size), at: new Float64Array(MAX_THINGS * 2) });
 
-export interface Thing { k: number; kind: number; x: number; y: number; /** The seat that has it, or -1. */ by: number; fixed: boolean }
+export interface Thing { k: number; kind: number; x: number; y: number; /** The seat that has it, or whichever other body, or -1. */ by: number; fixed: boolean }
 /** Thing `k`, or null where there is none. */
 export function thingAt(w: World, k: number): Thing | null {
   const c = w.carry, s = k * C.size;
@@ -77,7 +77,9 @@ export function moveThing(w: World, k: number, x: number, y: number, fixed = fal
   c.state[s + C.by] = 0; c.state[s + C.loose] = 0; c.state[s + C.fixed] = fixed ? 1 : 0; c.at[k * 2] = x; c.at[k * 2 + 1] = y;
 }
 
-const standing = (w: World, i: number): boolean => !!w.seats.active[i] && w.bodies.kind[i] === KIND.wizard && !w.bodies.downed[i];
+const standing = (w: World, i: number): boolean => (i < MAX_SEATS ? !!w.seats.active[i] && w.bodies.kind[i] === KIND.wizard && !w.bodies.downed[i] : w.bodies.kind[i] === KIND.enemy && alive(w, i));
+/** Body `i` has thing `k` from now on: an enemy whom its story has carry it. It falls with them. */
+export function giveThing(w: World, k: number, i: number): void { const c = w.carry!, s = k * C.size; c.state[s + C.by] = i + 1; c.state[s + C.loose] = 0; c.at[k * 2] = w.bodies.x[i]; c.at[k * 2 + 1] = w.bodies.y[i]; }
 
 /** The use key: takes what is in reach, or puts down what they carry, a step ahead of them where that is open ground. `spoken` seats have used theirs on something else this tick. */
 export function pressCarry(w: World, inputs: readonly PlayerInput[], spoken = 0): void {
@@ -105,16 +107,16 @@ export function lateCarry(w: World): void {
     const s = k * C.size, i = c.state[s + C.by] - 1;
     if (c.state[s + C.loose]) c.state[s + C.loose]--;
     if (i < 0) continue;
-    if (w.seats.active[i] && b.kind[i] === KIND.wizard) { c.at[k * 2] = b.x[i]; c.at[k * 2 + 1] = b.y[i]; }
-    if (!standing(w, i) || fell & (1 << i)) { c.state[s + C.by] = 0; c.state[s + C.loose] = T(CARRY.loose); }
+    if (i >= MAX_SEATS ? standing(w, i) : w.seats.active[i] && b.kind[i] === KIND.wizard) { c.at[k * 2] = b.x[i]; c.at[k * 2 + 1] = b.y[i]; }
+    if (!standing(w, i) || (i < MAX_SEATS && fell & (1 << i))) { c.state[s + C.by] = 0; c.state[s + C.loose] = T(CARRY.loose); }
   }
 }
 
-/** A world with things to carry. `uses`: the mode's own use of the key, asked first: the seats (a bit each) who used it. */
-export function withCarry(m: Mode, uses?: (w: World, inputs: readonly PlayerInput[]) => number): Mode {
+/** A world with things to carry. `uses`: the mode's own use of the key, asked first: the seats (a bit each) who used it; `when`: only worlds of the mode for which this holds have any. */
+export function withCarry(m: Mode, uses?: (w: World, inputs: readonly PlayerInput[]) => number, when: (w: World) => boolean = () => true): Mode {
   return {
     ...m,
-    state: (w, opts) => { w.carry = newCarry(); m.state?.(w, opts); },
+    state: (w, opts) => { if (when(w)) w.carry = newCarry(); m.state?.(w, opts); },
     press: (w, inputs) => { m.press?.(w, inputs); if (w.carry) pressCarry(w, inputs, uses?.(w, inputs) ?? 0); },
     late: (w) => { m.late?.(w); if (w.carry) lateCarry(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.carry ? [w.carry] : [])],

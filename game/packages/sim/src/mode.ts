@@ -8,6 +8,8 @@
 import type { Blow } from './blows';
 import type { IceSite } from './ice';
 import type { PlayerInput } from './input';
+import type { YokeSite } from './furrow-yard';
+import type { OxRules } from './ox';
 import type { RoomDef } from './room';
 import type { CheatState, PartyState, Room, World } from './world';
 
@@ -139,6 +141,10 @@ export interface Mode {
   readonly indoors?: boolean;
   /** The mode's rules for enemies. */
   readonly enemies?: EnemyRules;
+  /** What a fight about the ox tells him (ox.ts). */
+  readonly ox?: OxRules;
+  /** Where the fight for the yoke is (furrow-yard.ts). */
+  readonly yokeAt?: (w: World) => YokeSite;
   /** Enemies here run after whoever gets away, cut them off and stand their ground (hunt.ts). */
   readonly hunts?: boolean;
   /** Its low water can be walked into and frozen over (wade.ts). */

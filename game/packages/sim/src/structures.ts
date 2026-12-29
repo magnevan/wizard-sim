@@ -20,6 +20,7 @@
  */
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
 import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
+import { jarOpen } from './worn';
 import { EL, KEYED_EL, N_EL, formCurve, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
 import { burstEvent, channelTick, fireSpell, jumpTarget, nearest } from './effects';
 import { heldBlow } from './blows';
@@ -948,6 +949,7 @@ export const poolCap = (w: World, seat: number, id: number): number => Math.max(
  * to hold more runes than the pool). Ice holds a Water and a Cold, Steam a Water and a Fire.
  */
 export function queuedOf(w: World, seat: number, id: number): number {
+  if (jarOpen(w, seat)) return 0; // (a bottle's runes are none of yours)
   const s = w.seats;
   let n = 0;
   for (let k = 0; k < s.queueLen[seat]; k++) {

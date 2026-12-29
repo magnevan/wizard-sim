@@ -59,6 +59,7 @@ import { PORTALS_MODE } from './portals';
 import { FOES_MODE } from './foes';
 import { BARROW_MODE } from './barrow';
 import { FURROW_MODE } from './furrow';
+import { STAG_MODE } from './stones-room';
 import { CHALLENGE_MODE } from './challenge';
 import { LENGTHS_MODE } from './lengths';
 import { ROAD_MODE, TRIP_MODE } from './trip';
@@ -431,10 +432,10 @@ function withAmbush(m: Mode): Mode {
   };
 }
 
-export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, ice: ICE_MODE, portals: PORTALS_MODE, foes: FOES_MODE, lengths: LENGTHS_MODE, challenge: CHALLENGE_MODE, barrow: BARROW_MODE, furrow: FURROW_MODE, wilds: WILDS_MODE, trip: TRIP_MODE, road: ROAD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withDay(withTalk(withHome(withRunners(withCourtFight(withCourtRing(withEnemyMagic(withBend(withWagons(withQuarry(withDockWorker(withHarbor(withCourtChase(withHarborFolk(withMainGate(withYardFire(withBasin(withFlame(withGarden(withGateFight(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))))))))))))))))))))))))) };
+export const MODES: Readonly<Record<ModeId, Mode>> = { sandbox: SANDBOX, survive: SURVIVE, battery: BATTERY_MODE, yard: YARD_MODE, drum: withTalk(DRUM_MODE), flame: FLAME_MODE, ice: ICE_MODE, portals: PORTALS_MODE, foes: FOES_MODE, lengths: LENGTHS_MODE, challenge: CHALLENGE_MODE, barrow: BARROW_MODE, furrow: FURROW_MODE, stag: STAG_MODE, wilds: WILDS_MODE, trip: TRIP_MODE, road: ROAD_MODE, court: COURT_MODE, infirmary: INFIRMARY_MODE, opening: withDay(withTalk(withHome(withRunners(withCourtFight(withCourtRing(withEnemyMagic(withBend(withWagons(withQuarry(withDockWorker(withHarbor(withCourtChase(withHarborFolk(withMainGate(withYardFire(withBasin(withFlame(withGarden(withGateFight(withGuide(withTeach(withDrill(withAmbush(withRoad(withInfirmary(OPENING_MODE)))))))))))))))))))))))))) };
 
 const ROOM_MODE: Readonly<Record<Room, ModeId>> = {
-  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', ice: 'ice', portals: 'portals', foes: 'foes', lengths: 'lengths', challenge: 'challenge', barrow: 'barrow', furrow: 'furrow', wilds: 'wilds', trip: 'trip', trip2: 'road', trip3: 'road', trip4: 'road', trip5: 'road', trip6: 'road', crossing: 'survive', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
+  sanctum: 'sandbox', terraces: 'sandbox', survive: 'survive', battery: 'battery', yard: 'yard', drum: 'drum', flame: 'flame', ice: 'ice', portals: 'portals', foes: 'foes', lengths: 'lengths', challenge: 'challenge', barrow: 'barrow', furrow: 'furrow', stag: 'stag', wilds: 'wilds', trip: 'trip', trip2: 'road', trip3: 'road', trip4: 'road', trip5: 'road', trip6: 'road', crossing: 'survive', court: 'court', infirmary: 'infirmary', practice: 'sandbox', buildings: 'sandbox', district: 'sandbox', opening: 'opening',
 };
 
 /** (A room the build doesn't know is a dealt land: a road.) */

@@ -166,14 +166,14 @@ export const CROWDS: readonly Crowd[] = [
     words: ["I'm staying with the cart. He'd never find it again on his own.", 'Seven sacks. I keep counting them.', "He's called Jory. Tall. Talks a lot."],
   },
   {
-    id: 'barrow', caught: [0, 1, 2, 3], tied: [0, 1, 2, 3], leaves: true, cast: [0, 8, 7, 2], names: ['Jory', 'Solvei', 'Idunn', 'Halla'], brought: 3,
+    id: 'barrow', caught: [0, 1, 2, 3], tied: [0, 1], leaves: true, cast: [0, 8, 2, 5], names: ['Jory', 'Solvei', 'Idunn', 'Halla'], brought: 3,
     first: [[{ by: A, text: 'He asked my name and wrote it down. Is Hanna all right?', secs: 4 }, { by: O, text: "Two more names and the page was full. He kept saying so.", secs: 3.6 }]],
     tells: [], else: VILLAGE_ELSE, gift: [],
     words: ["I'm going home. Is it a long way?", "Don't read it. Whatever you do, don't read it out.", 'I had a goat with me. Did you see a goat?'],
   },
   {
     id: 'calm-home', caught: [], calm: true, cast: [1, 0], names: ['Hanna', 'Jory'], when: 'after',
-    first: [[{ by: A, text: 'Look who came walking down the road, complaining about his feet.', secs: 4 }, { by: O, text: "I was tied to a stone for three days. I've every right.", secs: 3.6 }]],
+    first: [[{ by: A, text: 'Look who came walking down the road, complaining about his feet.', secs: 4 }, { by: O, text: "I was tied to a post for three days. I've every right.", secs: 3.6 }]],
     tells: [], else: VILLAGE_ELSE,
     gift: [{ by: A, text: "All seven sacks went into the oven. Here. No, take it.", secs: 3.6, does: D.gives, gives: [['provisions', 3]] }],
     words: ["He hasn't stopped talking. I don't mind.", 'She counts me now. Like the sacks.'],

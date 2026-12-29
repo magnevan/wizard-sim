@@ -44,9 +44,9 @@ describe('the story a land tells', () => {
     expect(said[0]).toBe('Hanna: They took my brother off this cart. They left the flour. Who leaves the flour?');
     expect(said.some((s) => /Jory/.test(s))).toBe(true);
   });
-  it('has the taken tied up alive at the end of it; they say who they are and go home', () => {
+  it('has the taken caught and alive at the end of it; they say who they are and go home', () => {
     const w = land(), m = mid(w, 'barrow'); hold(w, m, 2);
-    expect(people(w)).toHaveLength(3); expect(people(w).map((i) => folkDoes(w, i)!.does)).toEqual([12, 12, 12]);
+    expect(people(w)).toHaveLength(3); expect(people(w).map((i) => folkDoes(w, i)!.does)).toEqual([12, 12, 11]);
     expect(ended().said).toContain('Jory: He asked my name and wrote it down. Is Hanna all right?');
   });
   it('has whoever the goblins got away with on their sledge tied up there too', () => {
@@ -72,7 +72,7 @@ describe('the story a land tells', () => {
     hold(w, { x: v.x, y: v.y + 45 }, 3);
     expect(stopPhase(w, 'besieged')).toBe(STOP_PHASE.won);
     const said = hold(w, { x: v.x, y: v.y + 3 }, 60);
-    expect(said.join('\n')).toMatch(/Look who came walking down the road/); expect(said.join('\n')).toMatch(/Jory: I was tied to a stone/);
+    expect(said.join('\n')).toMatch(/Look who came walking down the road/); expect(said.join('\n')).toMatch(/Jory: I was tied to a post/);
     const c = mid(w, 'calm-cart'); expect(hold(w, c, 5).join()).not.toMatch(/Hanna/);
   });
   it('leaves a few packing up who say so, fight only if you start it, and run once half of them are down', () => {

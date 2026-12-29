@@ -718,8 +718,9 @@ if (TOLD.has(trouble.name)) {
   // (the cart stands up the screen from the road, where it shows, and its owner between the two)
   if (!order.some(({ e, i, p }) => {
     const [ux, uy] = dir(i, e.pts), up = ux > 0 ? 1 : -1, off = (o, d = 0) => [p[0] + uy * up * o + ux * d, p[1] - ux * up * o + uy * d];
-    if (Math.abs(ux) < 0.6 || !clear(...off(5), 1) || !put('dress.cart', ...off(8.2), 2.4, { keep: 2.6, level: 3, turn: Math.round((Math.atan2(uy, ux) * 180) / Math.PI + 380) % 360 })) return false;
-    mark('hanna', ...p); mark('hanna-0', ...off(5), 0.8); sides('calm-cart', e.pts, i); return true;
+    if (Math.abs(ux) < 0.6 || !clear(...off(5, -2.6), 1) || !clear(...off(5.6, 2.7), 1.2) || !even(...off(5.6, 2.7), 3) || !put('dress.cart', ...off(8.2), 2.4, { keep: 2.6, level: 3, turn: Math.round((Math.atan2(uy, ux) * 180) / Math.PI + 380) % 360 })) return false;
+    // (and to one side of it, so that what is said doesn't hide it; the flour lies on her other side)
+    mark('hanna', ...p); mark('hanna-0', ...off(5, -2.6), 0.8); put('dress.stolen-sacks', ...off(5.6, 2.7), 1.2, { keep: 1.2, level: 3 }); sides('calm-cart', e.pts, i); return true;
   })) throw new Error('no place by the road for whoever waits there');
   // (outside the ring, by its doorway: seen from inside it, and out of the fight)
   [[-0.21, 17.6], [-0.3, 16.9], [-0.27, 18.9], [-0.37, 18.3]].forEach(([a, d], q) => mark(`barrow-tied-${q}`, ...ring(cause, (cause.door ?? -Math.PI / 2) - a, d), 0.7));

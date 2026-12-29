@@ -258,6 +258,50 @@ describe('enemies', () => {
     expect(Math.hypot(b.x[0] - at[0], b.y[0] - at[1])).toBeLessThan(0.5);
   });
 
+  it('the Spark guard\'s step back takes you out of a grabber\'s claws too', () => {
+    const { w, d, e } = pit(ARCH.grabber, 8), b = w.bodies;
+    d.queue('shield', 'lightning').cast(BTN.weapon, 1, 20);
+    for (let t = 0; t < 300 && b.heldBy[0] < 0; t++) d.tick();
+    expect(b.heldBy[0]).toBe(e);
+    d.cast(BTN.weapon, 1, 0);
+    expect(b.heldBy[0]).toBe(-1);
+    for (let t = 0; t < 30; t++) d.tick();
+    expect(b.holding[e]).toBe(-1);
+  });
+
+  it('Bulldoze (Sigil + Earth on yourself): a grabber who dashes at you falls over, and one who has you lets go', () => {
+    const worn = pit(ARCH.grabber, 4), b = worn.w.bodies;
+    const bull = (w: World): void => { w.seats.aura[0] = 6000; w.seats.auraBy[0] = 0; w.seats.auraEls[EL.earth - 1] = 1; };
+    bull(worn.w);
+    let fell = false;
+    for (let t = 0; t < 300 && !fell; t++) { worn.d.tick(); fell = b.down[worn.e] > 0; expect(b.heldBy[0]).toBe(-1); }
+    expect(fell).toBe(true);
+    const { w, d, e } = pit(ARCH.grabber, 4);
+    for (let t = 0; t < 200 && w.bodies.heldBy[0] < 0; t++) d.tick();
+    expect(w.bodies.heldBy[0]).toBe(e);
+    bull(w); d.tick();
+    expect(w.bodies.heldBy[0]).toBe(-1);
+  });
+
+  it('Bulldoze: no Earth hit knocks you down, while a freeze and a stun still land', () => {
+    const { w } = pit(ARCH.straw, 6), b = w.bodies, seen = { bare: 0, worn: 0, stun: 0 };
+    const hits = (el: number): Uint8Array => { const c = new Uint8Array(N_EL); c[el - 1] = 3; return c; };
+    const o = { scale: 2, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0, spell: true };
+    for (const worn of [false, true]) {
+      if (worn) { w.seats.aura[0] = 6000; w.seats.auraBy[0] = 0; w.seats.auraEls[EL.earth - 1] = 1; }
+      for (let n = 0; n < 40; n++) {
+        b.hp[0] = 1e6; b.down[0] = b.stun[0] = 0; applyHit(w, 0, hits(EL.earth), 0, o); if (b.down[0]) seen[worn ? 'worn' : 'bare']++;
+        b.down[0] = 0; if (worn) { applyHit(w, 0, hits(EL.lightning), 0, o); if (b.stun[0]) seen.stun++; }
+      }
+    }
+    expect(seen.bare).toBeGreaterThan(0);
+    expect(seen.worn).toBe(0);
+    expect(seen.stun).toBeGreaterThan(0);
+    b.stun[0] = b.down[0] = 0; b.wet[0] = 600; b.chill[0] = 0.9;
+    for (let n = 0; n < 10 && !b.frozen[0]; n++) { b.wet[0] = 600; applyHit(w, 0, hits(EL.cold), 0, o); }
+    expect(b.frozen[0]).toBeGreaterThan(0);
+  });
+
   it('a grabber who lost you does not free you from the one who has you now', () => {
     const { w, d, e } = pit(ARCH.grabber, 4), b = w.bodies;
     b.ai[e] = AI.grab; b.holding[e] = 0; b.grabHp[e] = b.hp[e]; b.heldBy[0] = e + 1;

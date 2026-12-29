@@ -21,8 +21,8 @@
  * A body in a director's group with an order (director.ts) follows the order instead of the mode's rules.
  */
 import { ARCHETYPES, ATTACK, ARCH } from './archetypes';
-import { openPrice } from './auras';
-import { DIRECTOR, FAN, HUNT, JOBS, STRUCT, T } from './config';
+import { bulldozes, openPrice } from './auras';
+import { DIRECTOR, FAN, HUNT, JOBS, STATUS, STRUCT, T } from './config';
 import { EL, N_EL } from './elements';
 import { burstEvent, clearLine, disc } from './effects';
 import { drumFor, drumPlace, planWarDrums } from './war-drum';
@@ -664,13 +664,21 @@ function runDown(w: World, i: number): void {
 }
 
 function dash(w: World, i: number): void {
-  const b = w.bodies, g = ARCHETYPES[b.arch[i]].grab!;
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]], g = a.grab!;
   const tx = b.lockX[i] - b.x[i], ty = b.lockY[i] - b.y[i], tl = len(tx, ty);
   const step = g.dashSpeed / 60;
   if (tl > 0.05) { const k = Math.min(1, step / tl); b.x[i] += tx * k; b.y[i] += ty * k; }
   for (let s = 0; s < MAX_SEATS; s++) {
     if (b.kind[s] !== KIND.wizard || b.downed[s] || b.heldBy[s] >= 0) continue;
     if (possessed(w, s) || hopSafe(w, s) || w.mode.unhurt?.(w, s) || len(b.x[s] - b.x[i], b.y[s] - b.y[i]) > b.r[s] + b.r[i] + 0.2) continue;
+    if (bulldozes(w, s)) { // he runs into a boulder, and it is he who falls
+      const dx = b.x[i] - b.x[s], dy = b.y[i] - b.y[s], d = len(dx, dy) || 1;
+      addKnock(w, i, dx / d, dy / d, a.knockback);
+      b.down[i] = Math.max(b.down[i], T(STATUS.knockdown));
+      w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.knock, who: i, src: s, x: b.x[i], y: b.y[i] });
+      setAi(w, i, AI.cooldown);
+      return;
+    }
     b.holding[i] = s; b.heldBy[s] = i; b.grabHp[i] = b.hp[i];
     w.events.push({ tick: w.clock[0], kind: 'hit', who: s, x: b.x[s], y: b.y[s], amount: 0, ev: EV.grabbed, text: 'Grabbed!' });
     setAi(w, i, AI.grab);
@@ -682,7 +690,7 @@ function dash(w: World, i: number): void {
 function grab(w: World, i: number): void {
   const b = w.bodies, a = ARCHETYPES[b.arch[i]], g = a.grab!, t = b.holding[i];
   if (t < 0 || b.kind[t] !== KIND.wizard || b.downed[t]) { release(w, i); return; }
-  if (b.heldBy[t] !== i) { release(w, i, 'Broke free!'); return; } // slipped its claws (a Blink), and another grabber may have them by now
+  if (b.heldBy[t] !== i || bulldozes(w, t)) { release(w, i, 'Broke free!'); return; } // slipped its claws (a Blink), and another grabber may have them by now
   // Broken free by damage, or shoved out of its claws (a big knock on the victim).
   if (b.hp[i] <= b.grabHp[i] - g.breakDamage || len(b.kx[t], b.ky[t]) > 6) { release(w, i, 'Broke free!'); return; }
   // Drag toward the nearest edge.

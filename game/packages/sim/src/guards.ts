@@ -31,6 +31,7 @@
  *                          the only block that stops beams and sprays; lowered with charge, it fires the Lance
  *   Leaf aegis (S+Li)      heals allies around you / burst heal   Seed step     Regrowth: slow healing
  */
+import { bulldozes } from './auras';
 import { indoorsClip, walledOff } from './indoors';
 import { thornsClip } from './thorns';
 import { ARCHETYPES } from './archetypes';
@@ -350,7 +351,7 @@ function parryEffect(w: World, i: number, src: number, melee: boolean): void {
   const away = (j: number): [number, number] => { const dx = b.x[j] - b.x[i], dy = b.y[j] - b.y[i], d = len(dx, dy) || 1; return [dx / d, dy / d]; };
   switch (g) {
     case GUARD.bulwark: // bashes the attacker down
-      if (foe && len(b.x[src] - b.x[i], b.y[src] - b.y[i]) < ARMS.bashRange) { const [ux, uy] = away(src), ff = friendShare(w, i, src); b.down[src] = Math.max(b.down[src], T(STATUS.knockdown * 2 * ff.control)); b.kx[src] += ux * ARMS.bashKnock * ff.push; b.ky[src] += uy * ARMS.bashKnock * ff.push; }
+      if (foe && len(b.x[src] - b.x[i], b.y[src] - b.y[i]) < ARMS.bashRange) { const [ux, uy] = away(src), ff = friendShare(w, i, src); if (!bulldozes(w, src)) b.down[src] = Math.max(b.down[src], T(STATUS.knockdown * 2 * ff.control)); b.kx[src] += ux * ARMS.bashKnock * ff.push; b.ky[src] += uy * ARMS.bashKnock * ff.push; }
       break;
     case GUARD.ember: // a short burst of flame forward
       cone(w, i, ARMS.flameBurstRange, ARMS.flameBurstHalf, (j, ux, uy) => { hit(w, j, one(EL.fire), hitOpts(one(EL.fire), i, 1, ux, uy)); });

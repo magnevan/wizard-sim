@@ -14,7 +14,7 @@ import { friendShare } from './friendly';
 import { meetRing } from './court-ring';
 import { disruptEnemy, shutRift } from './enemy-magic';
 import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
-import { openPrice } from './auras';
+import { bulldozes, openPrice } from './auras';
 import { answerTo, endWard, lets, payWards, wardsOn, type Bill, type Answer } from './wards';
 import { nextFloat } from './rng';
 import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, normalHp, shapes, sinkOf, sinking, stackOf, type World } from './world';
@@ -327,7 +327,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // floors: a leak through stone armour, a channel's tick. A floored body isn't rolled again until it is up, so nothing locks.
     // why: design/2026-12-22-knockdown-is-a-chance
     const weight = earth * o.scale * through * (guard ? taken(w, tSeat, RES.physical) : 1) * past(EL.earth);
-    if (o.down !== false && !b.down[t] && weight >= (o.spell ? STATUS.knockMin : STATUS.gearKnockMin)) {
+    if (o.down !== false && !b.down[t] && !bulldozes(w, t) && weight >= (o.spell ? STATUS.knockMin : STATUS.gearKnockMin)) {
       const x = (o.spell ? STATUS.knockRate : STATUS.gearKnockRate) * weight * ff.control * Math.sqrt(STATUS.knockRef / Math.max(1, normalHp(w, t)));
       if (nextFloat(w.rng) < x / (1 + x)) b.down[t] = T(STATUS.knockdown + STATUS.knockPerRune * (earth - 1));
     }

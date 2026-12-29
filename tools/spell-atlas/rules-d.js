@@ -184,7 +184,7 @@
     cold: ['Frost aura', 'cold around {w} slows enemies close by'],
     water: ['Mist aura', 'a mist around {w} soaks enemies close by, ready for lightning, and puts out burning allies'],
     life: ['Regeneration', 'health slowly comes back to {w}, and only to {w}'],
-    earth: ['Bulldoze', 'walking into enemies shoves them aside'],
+    earth: ['Bulldoze', 'walking into enemies shoves them aside, and nothing can grab {w} or knock {w} down'],
     // D (the spell pass): Haste moves to pure Sigil on yourself; Sigil + Lightning is a Lightning aura.
     lightning: ['Lightning aura', 'about every half second an arc jumps from {w} to the wettest enemy close by, or the nearest, and another to a friend right beside {w}'],
     // D: opening yourself replaces the glass cannon (the user, 2026-11-28).

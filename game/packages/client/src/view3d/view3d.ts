@@ -39,6 +39,7 @@ import { syncRoadOut } from './road-out';
 import { WestLamps, lampsOut } from './west-lamps';
 import { WayCracks } from './way-cracks';
 import { AnimalsView } from './animals';
+import { StoryThings } from './story-things';
 import { WagonsView } from './wagons';
 import { BendLeak } from './bend-leak';
 import { BendLook } from './bend-look';
@@ -227,6 +228,7 @@ export class View3D implements GameView {
   /** The shadow town's lamps on the trip (view3d/town-lamps.ts). */
   private townLamps: TownLamps | null = null;
   private animals: AnimalsView | null = null;
+  private storyThings: StoryThings | null = null;
   private shades: ShadesView | null = null;
   private warDrums: WarDrums | null = null;
   private carried: CarriedView | null = null;
@@ -1048,6 +1050,7 @@ export class View3D implements GameView {
       if (w.folk) (this.villagerThings ??= new VillagerThings(this.scene)).update(w, this.camera.target, ground, (i, bones) => this.bodies.skinAt(i, bones)); else this.villagerThings?.hide();
       if (onRoad) (this.townLamps ??= new TownLamps(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.animals ??= new AnimalsView(this.scene)).sync(w, this.kit.data, dt, this.camera.target, ground); else this.animals?.hide();
+      if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.storyThings ??= new StoryThings(this.scene)).sync(w, this.kit.data, this.camera.target, ground); else this.storyThings?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
       if (onRoad || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       if (sledgeNow(w)) (this.carried ??= new CarriedView(this.scene)).sync(w, (i) => this.drawnAt(w, i, alpha), ground); else this.carried?.hide();

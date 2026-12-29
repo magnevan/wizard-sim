@@ -64,15 +64,16 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
 
   const LAY = {
     camp(camp) {
-      const { gates } = camp;
+      // (`live`: things that are packed up once a land's story is over, view3d/story-things.ts)
+      const { gates } = camp, packed = camp.told ? { live: true } : {}, PACKED = ['weapon-rack', 'barrel', 'loot-cart', 'straw-bales'];
       put('dress.mossy-log', camp.x, camp.y, 1.4, { turn: 'E', scale: 0.42, live: true, name: 'the fire (view3d/campfire.ts lays the rest and lights it)' });
       mark('fire', camp.x, camp.y);
       const inward = Math.atan2(-camp.ny, -camp.nx), away = inward + Math.PI, offGate = (a) => Math.min(...gates.map((g) => Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g)))));
       mark('chief', ...ring(camp, away, 7.5), 1); mark('shaman', ...ring(camp, away + 0.8, 7), 1);
       for (let i = 0; i < 7; i++) mark(`camp-${i}`, ...ring(camp, inward + 0.6 + i * 0.8, 4.6), 0.8);
       gates.forEach((g, q) => mark(`guard-${q}`, ...ring(camp, g + 0.15, camp.r - 2.5), 1));
-      for (const q of [-1.1, -0.35, 0.4, 1.15]) if (offGate(away + q) > 0.5) put('dress.goblin-tent', ...ring(camp, away + q, camp.r * 0.7), 2.6, { turn: facing(away + q + Math.PI) });
-      for (const [piece, a, d] of [['weapon-rack', away + 1.7, 0.74], ['crates', away - 1.6, 0.74], ['barrel', away - 1.85, 0.62], ['loot-cart', inward, 0.72], ['straw-bales', away + 2.1, 0.78], ['camp-stool', inward + 0.3, 0.34], ['camp-stool', away - 0.2, 0.3]]) if (offGate(a) > 0.35) put(`dress.${piece}`, ...ring(camp, a, camp.r * d), 1.1, { turn: facing(a + Math.PI) });
+      for (const q of [-1.1, -0.35, 0.4, 1.15]) if (offGate(away + q) > 0.5) put('dress.goblin-tent', ...ring(camp, away + q, camp.r * 0.7), 2.6, { turn: facing(away + q + Math.PI), ...packed });
+      for (const [piece, a, d] of [['weapon-rack', away + 1.7, 0.74], ['crates', away - 1.6, 0.74], ['barrel', away - 1.85, 0.62], ['loot-cart', inward, 0.72], ['straw-bales', away + 2.1, 0.78], ['camp-stool', inward + 0.3, 0.34], ['camp-stool', away - 0.2, 0.3]]) if (offGate(a) > 0.35) put(`dress.${piece}`, ...ring(camp, a, camp.r * d), 1.1, { turn: facing(a + Math.PI), ...(PACKED.includes(piece) && packed) });
       for (const [piece, a, d, r] of [['chair-throne', away, 0.56, 1.7], ['goblin-kitchen', away - 0.75, 0.42, 1.8], ['stump-forge', away + 0.8, 0.86, 2.2]]) if (offGate(a) > 0.35) put(`dress.${piece}`, ...ring(camp, a, camp.r * d), r, { turn: 'S', keep: 0 });
       nearby('cauldron', ring(camp, away - 0.4, camp.r * 0.35), 1.4);
       drum(camp, ring(camp, away + 0.35, 10), ring(camp, inward, 10), ring(camp, away + 1.6, 10));
@@ -438,7 +439,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     if (hub.id === 'village') drum(hub, beside(hub, -12, 6), beside(hub, 2, 8), beside(hub, -14, -7));
     let inVillage = 0;
     if (wide) {
-      const { short, ...got } = layVillage({ ...wide, hub, arms: wide.arms(hub), kinds: ['inn', 'farmhouse', 'croft', 'smithy', 'farmhouse', 'corner', 'hut', 'farmhouse', 'croft', 'shed', 'farmhouse', 'hut', 'corner', 'croft'], builders, halfOf, put, fence, objects, at, roadNear, trackNear, trodden, rnd: wide.dice(hub.id) });
+      const { short, ...got } = layVillage({ ...wide, hub, arms: wide.arms(hub), kinds: ['inn', 'farmhouse', 'croft', 'smithy', 'farmhouse', 'corner', 'hut', 'farmhouse', 'croft', 'shed', 'farmhouse', 'hut', 'corner', 'croft'], builders, halfOf, put, fence, objects, at, roadNear, trackNear, trodden, rnd: wide.dice(hub.id), robbed: hub.robbed });
       inVillage = got.plots;
       say.push(`${hub.id}: ${JSON.stringify(got)}${short.length ? ` NO ROOM for ${short.join(', ')}` : ''}`);
     } else {

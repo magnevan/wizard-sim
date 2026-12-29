@@ -82,7 +82,7 @@ export type Inst = { p: string; /** a ramp of the open ground, with grassy banks
   /** a cliff.face over a quarry's ground: cut by people (kit-cut.ts) */ cut?: CutWork;
   /** per instance (scatters, dressing): size, a colour multiplied in, metres above h, and the parts chosen per slot */
   scale?: number; tint?: string; up?: number; parts?: Record<string, string>;
-  /** drawn by the game itself, which moves it (harbor-rock.ts) */ live?: boolean;
+  /** drawn by the game itself, which moves it (harbor-rock.ts) or changes it (story-things.ts) */ live?: boolean;
   /** a worn path's width (u); or its width at each point (ws), and whether each end opens into a trampled apron */
   w?: number; ws?: number[]; apron?: [boolean, boolean] };
 export type Floor = { t: string; id?: string; h: number; mat: string; polys: number[][][][] };
@@ -1162,6 +1162,12 @@ function wall(g: THREE.Group, L: number, h: number, low: number, v?: string, doo
 /** Makers for classes of piece drawn by code outside this module (the map editor's buildings), by the class in an instance's `p`. */
 const MAKERS: Record<string, (it: Inst) => THREE.Group | null> = {};
 export function setPieceMaker(cls: string, make: (it: Inst) => THREE.Group | null) { MAKERS[cls] = make; }
+/** One piece by itself, where it stands, for whoever draws a `live` one. */
+export function pieceAlone(it: Inst): THREE.Group | null {
+  const g = piece(it);
+  if (g && it.scale && it.scale !== 1) g.scale.multiplyScalar(it.scale);
+  return g;
+}
 /** Each shaded set piece's ground shade radius (u), from shadeRadii; 0: none. */
 const SHADE_R = new Map<Inst, number>();
 /** A shade cut below this share of its own radius is dropped. */

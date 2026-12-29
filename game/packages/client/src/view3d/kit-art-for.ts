@@ -8,6 +8,7 @@
  * which ?kitall=1 (every original) shows up by comparison (scripts/perf3d.mjs counts both).
  */
 import type { KitData, KitPiece } from '../world/kit-render';
+import { AFTERWARDS } from './story-pairs';
 import { STONE_STYLES } from '../world/stone-styles';
 import { oldWood } from '../world/wood-ground';
 import { woodTree } from '../world/wood-trees';
@@ -41,7 +42,8 @@ export function kitArtFor(data: KitData, pieces: Record<string, KitPiece>, has: 
   if (data.floors.some((f) => f.mat.startsWith('quarry')) || data.instances.some((i) => i.cut)) for (const t of ['sand', 'dressed-stone']) textures.add(t);
   // a dry basin is drawn from the paving's tile (kit-ground.ts groundBasin)
   if (data.floors.some((f) => f.mat === 'basin')) textures.add('paving');
-  for (const it of data.instances) {
+  // (a thing that a story's end changes into another: view3d/story-things.ts)
+  for (const it of [...data.instances, ...data.instances.flatMap((q) => (q.live && AFTERWARDS[q.p] ? [{ ...q, p: AFTERWARDS[q.p]! }] : []))]) {
     const [cls, kind] = it.p.split('.');
     const k = pieces[it.p] as (KitPiece & { texture?: string; sheet?: string; atlas?: string; channels?: { texture?: string } }) | undefined;
     if (k?.class === 'inlay') { textures.add(k.channels?.texture ?? 'magic-flow'); textures.add('plaza'); }

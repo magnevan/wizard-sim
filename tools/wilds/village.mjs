@@ -16,9 +16,9 @@ const CROPS = ['setpiece.field-wheat', 'setpiece.field-greens', 'setpiece.field-
 
 /**
  * `arms`: every road out of the village, as points from its middle outward. `free(x, y, r)`: is this open, level, dry ground with nothing on it?
- * `wet(x, y)`: is there water? `at(x, y)`: the scene's coordinates. `shut(x, y, r)`: nothing else may stand here. Returns what was laid and `short`: what there was no room for.
+ * `wet(x, y)`: is there water? `at(x, y)`: the scene's coordinates. `shut(x, y, r)`: nothing else may stand here. `robbed`: somebody has had the dead out of their graves. Returns what was laid and `short`: what there was no room for.
  */
-export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut, free, wet, roadNear, trackNear, trodden, fence, objects, at }) {
+export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut, free, wet, roadNear, trackNear, trodden, fence, objects, at, robbed = false }) {
   const c = [hub.x, hub.y], dealt = {}, got = { plots: 0, lanes: 0, yards: 0, strips: 0, water: false, graves: 0 }, short = [];
   const along = (pts, i) => { const a = pts[Math.max(0, i - 3)], b = pts[Math.min(pts.length - 1, i + 3)], l = dist(a, b) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
   /** A place from its middle: `s` u along `u`, `t` u across it. */
@@ -123,7 +123,9 @@ export function layVillage({ hub, arms, kinds, rnd, builders, halfOf, put, shut,
     const n = [-u[1] * side, u[0] * side], m = [p[0] + n[0] * 13, p[1] + n[1] * 13];
     if (!open(m, u, 8.4, 6, 1)) continue;
     const spot = (s, t) => from(m, u, s, t * side);
-    for (const [q, h] of ['round', 'cross', 'round', 'broken', 'cross', 'round', 'round'].entries()) { const [x, y] = spot(-5 + (q % 4) * 3.3, q < 4 ? 2.6 : -0.8); if (put(`dress.headstone-${h}`, x, y, 0.6, { turn: Math.round(bearing([-n[0], -n[1]]) + ((q * 37) % 11) - 5 + 360) % 360, keep: -9, level: 1, name: 'a headstone' })) got.graves++; }
+    for (const [q, h] of (robbed ? ['cross', 'scratched', 'round', 'scratched', 'broken'] : ['round', 'cross', 'round', 'broken', 'cross', 'round', 'round']).entries()) { const [x, y] = spot(-5 + (q % 4) * 3.3, q < 4 ? 2.6 : -0.8); if (put(`dress.headstone-${h}`, x, y, 0.6, { turn: Math.round(bearing([-n[0], -n[1]]) + ((q * 37) % 11) - 5 + 360) % 360, keep: -9, level: 1, name: 'a headstone' })) got.graves++; }
+    // (`live`: once the land's story is over they lie filled in again, view3d/story-things.ts)
+    if (robbed) { for (const s of [-1.7, 4.9]) put('dress.grave-burst', ...spot(s, -0.1), 1.8, { turn: Math.round(bearing([-n[0], -n[1]])), keep: -9, level: 1, live: true, name: 'a grave somebody has come out of' }); put('dress.coffin-lid', ...spot(1.6, -1.2), 1, { turn: 35, keep: -9, level: 1, name: 'a coffin lid' }); }
     put('setpiece.tree-oak', ...spot(5.6, 4), 1.4, { keep: -9, scale: 0.8 });
     fence('grave-wall', [spot(-1.8, -6), spot(-8, -6), spot(-8, 6), spot(8, 6), spot(8, -6), spot(1.8, -6)], "the wall round the village's graves", 0.8, 'field');
     path(p, spot(0, -4), 1.6, 'the way to the graves'); fill(m, u, 8, 6);

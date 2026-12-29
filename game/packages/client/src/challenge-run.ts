@@ -25,7 +25,7 @@ export interface FightRating {
   met?: Met;
   /** They had seen the guess before they rated: worth less to a comparison. */
   knew: boolean;
-  /** How many played: the guesses are made for one. `seat`: which of them this was. */
+  /** How many played, whatever the fight is made for. `seat`: which of them this was. */
   players: number; seat: number;
   /** A cheat was on: it says nothing of the fight. */
   cheats?: boolean;
@@ -40,25 +40,27 @@ export interface FightRating {
 
 /** A short mark of who stands where and when they come. */
 export function setupOf(f: Challenge): string {
-  const text = JSON.stringify([f.start, f.rocks, f.sees, f.sudden, f.groups]);
+  const text = JSON.stringify([f.start, f.rocks, f.sees, f.sudden, f.groups, ...(f.tough ? [f.tough] : [])]);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(16).padStart(8, '0');
 }
 export const roundOf = (f: Challenge): Round => ROUNDS.find((r) => r.fights.includes(f))!;
+/** How many wizards a fight is made and guessed for. */
+export const madeFor = (f: Challenge): number => roundOf(f).players ?? 1;
 
-/** A fight's rating, alone or with friends: the first one given without knowing the guess, or else the first. Those of a fight changed since, or made with cheats, don't count. */
-export function standing(all: readonly FightRating[], f: Challenge, friends = false): FightRating | undefined {
-  const mine = all.filter((r) => r.id === f.id && r.setup === setupOf(f) && r.players > 1 === friends && !r.cheats);
+/** A fight's rating by so many players: the first one given without knowing the guess, or else the first. Those of a fight changed since, or made with cheats, don't count. */
+export function standing(all: readonly FightRating[], f: Challenge, players = 1): FightRating | undefined {
+  const mine = all.filter((r) => r.id === f.id && r.setup === setupOf(f) && r.players === players && !r.cheats);
   return mine.find((r) => !r.knew) ?? mine[0];
 }
 
 /** Has the player rated this fight, and so seen its guess? */
 export const knows = (all: readonly FightRating[], f: Challenge): boolean => all.some((r) => r.id === f.id && r.setup === setupOf(f));
 
-/** How far the guesses were off so far in fights fought alone, in steps of the five, or null before the first rating. `harder`: above 0 the fights were harder than guessed. */
-export function guessesOff(all: readonly FightRating[], fights: readonly Challenge[]): { n: number; hard: number; fun: number; harder: number } | null {
-  const pairs = fights.flatMap((f) => { const r = standing(all, f); return r ? [[r, f.guess] as const] : []; }), n = pairs.length;
+/** How far the guesses were off so far in fights fought by as many as they are made for, in steps of the five, or null before the first rating. `harder`: above 0 the fights were harder than guessed. */
+export function guessesOff(all: readonly FightRating[], fights: readonly Challenge[], players = 1): { n: number; hard: number; fun: number; harder: number } | null {
+  const pairs = fights.flatMap((f) => { const r = madeFor(f) === players ? standing(all, f, players) : undefined; return r ? [[r, f.guess] as const] : []; }), n = pairs.length;
   if (!n) return null;
   const mean = (of: (r: FightRating, g: Challenge['guess']) => number): number => pairs.reduce((s, [r, g]) => s + of(r, g), 0) / n;
   return { n, hard: mean((r, g) => Math.abs(r.hard - g.hard)), fun: mean((r, g) => Math.abs(r.fun - g.fun)), harder: mean((r, g) => r.hard - g.hard) };
@@ -73,7 +75,8 @@ export function ratingText(r: FightRating, f: Challenge): string {
   const g = f.guess, round = roundOf(f);
   return [
     `RATED FIGHT: ${f.name} (${f.id}, setup ${r.setup}, made ${round.made} by ${round.by})`,
-    ...(r.players > 1 ? [`WITH FRIENDS: ${r.players} played, this is player ${r.seat + 1}. The guess is for one`] : []),
+    ...(r.players > 1 ? [`WITH FRIENDS: ${r.players} played, this is player ${r.seat + 1}`] : []),
+    ...(r.players !== madeFor(f) ? [`NOT AS MADE: the guess is for ${madeFor(f) === 1 ? 'one' : 'two'}`] : []),
     ...(r.cheats ? ['WITH CHEATS ON'] : []), ...(r.tuned ? [`With ${plural(r.tuned, 'knob')} tuned (the recording says which)`] : []),
     wentText(r),
     `Looked ${r.looks || '?'} of 5 (guess ${g.looks}), was ${r.hard} of 5 (guess ${g.hard}), fun ${r.fun} of 5 (guess ${g.fun})${r.knew ? '. They knew the guess already' : ''}`,

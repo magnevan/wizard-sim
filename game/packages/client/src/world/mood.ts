@@ -112,7 +112,7 @@ export type MoodName = keyof typeof MOODS;
     const [x, y, z] = m.sunAt, d = Math.hypot(x, y, z), a = Number.isNaN(from) ? Math.atan2(-z, -x) : (from * Math.PI) / 180, h = Number.isNaN(up) ? Math.asin(y / d) : (up * Math.PI) / 180;
     m.sunAt = [-Math.cos(a) * Math.cos(h) * d, Math.sin(h) * d, -Math.sin(a) * Math.cos(h) * d];
   } }
-export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', lengths: 'golden', challenge: 'golden', furrow: 'golden', oath: 'golden', barrow: 'indoors', trip2: 'golden', trip3: 'golden', trip4: 'golden', trip5: 'golden', trip6: 'golden' };
+export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', lengths: 'golden', challenge: 'golden', furrow: 'golden', stag: 'golden', oath: 'golden', barrow: 'indoors', trip2: 'golden', trip3: 'golden', trip4: 'golden', trip5: 'golden', trip6: 'golden' };
 
 /** The mood now, and the knobs the night's trade-offs turn on (the game's ?night*, ?lamps, ?carry options scale these). */
 export const MOOD = {
@@ -129,6 +129,10 @@ export const MOOD = {
   drift: 1,
 };
 
+/** Most lamps in MOOD_U.mdGlow, and u from one that its light ends. */
+export const GLOWS = 6;
+const GLOW_REACH = 13;
+
 /** Uniforms every lit material may read. mdPlant: the light plants take from sun and sky, as a share of day's. */
 export const MOOD_U = {
   mdLamp: { value: null as THREE.Texture | null },
@@ -141,6 +145,9 @@ export const MOOD_U = {
   mdStreet: { value: 1 },
   /** The light of a camp's fire at night (view3d/night-camp.ts): where its flames are (scene), and its strength (0: none, and not worked out). */
   mdFire: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** While MOOD.hours: lamps that light and go out by a rule (view3d/stag.ts): where each flame is (scene), and its strength; and how many of them there are. */
+  mdGlow: { value: Array.from({ length: GLOWS }, () => new THREE.Vector4(0, 0, 0, 0)) },
+  mdGlows: { value: 0 },
   mdPlant: { value: new THREE.Color(1, 1, 1) },
   /** The way to the sun (world, unit) and the mood's glitter on the water (Mood.glitter; 0: none). */
   mdSun: { value: new THREE.Vector4(0, 1, 0, 0) },
@@ -263,17 +270,28 @@ const lampCol = new THREE.Color(LAMP_COLOR);
 const FIRE_REACH = 25;
 const HOURS_PARS = `
 #define MOOD_LOCAL
-${HEIGHT_PARS}uniform float mdLampOn, mdWayLit, mdStreet; uniform vec4 mdFire;
+${HEIGHT_PARS}uniform float mdLampOn, mdWayLit, mdStreet; uniform vec4 mdFire; uniform vec4 mdGlow[${GLOWS}]; uniform float mdGlows;
 // the campfire's light: strongest on what faces it, and gone ${FIRE_REACH} u away. (A foliage card has no normal: it takes an even share.)
 vec3 fireLight(vec3 wp, vec3 nW) {
   vec3 d = mdFire.xyz - wp;
   float r = length(d), f = max(0.0, 1.0 - r / ${FIRE_REACH.toFixed(1)});
   return vec3(1.0, 0.38, 0.09) * (mdFire.w * f * f * (dot(nW, nW) > 0.0 ? 0.3 + 0.7 * max(0.0, dot(nW, d) / max(r, 1e-3)) : 0.6));
 }
+// the light of the lamps that a rule lights and puts out
+vec3 glowLight(vec3 wp, vec3 nW) {
+  float k = 0.0;
+  for (int i = 0; i < ${GLOWS}; i++) {
+    if (float(i) >= mdGlows) break;
+    vec3 d = mdGlow[i].xyz - wp; float r = length(d), f = max(0.0, 1.0 - r / ${GLOW_REACH.toFixed(1)});
+    k += mdGlow[i].w * f * f * (dot(nW, nW) > 0.0 ? 0.25 + 0.75 * max(0.0, dot(nW, d) / max(r, 1e-3)) : 0.6);
+  }
+  return k * vec3(${lampCol.r.toFixed(4)}, ${lampCol.g.toFixed(4)}, ${lampCol.b.toFixed(4)});
+}
 // the lamps' light at a world point, by day not even looked up; an upright face reads the ground in front of it.
 // y: the lamps', z: those of the way back, w: that times their group's place in its order
 vec3 lampLight(vec3 wp, vec3 nW) {
   vec3 fire = mdFire.w > 0.0 ? fireLight(wp, nW) : vec3(0.0);
+  if (mdGlows > 0.0) fire += glowLight(wp, nW);
   if (mdLampOn <= 0.0) return fire;
   vec2 t = (wp.xz + nW.xz * 0.4 - clHBox.xy + ${DRIFT_MARGIN.toFixed(1)}) / (1.0 / clHBox.zw + ${(2 * DRIFT_MARGIN).toFixed(1)});
   vec3 l = textureLod(clHt, vec2(t.x, clamp(mix(clHtK.x, 1.0, t.y), clHtK.x + clHtK.y, 1.0)), 0.0).gba;

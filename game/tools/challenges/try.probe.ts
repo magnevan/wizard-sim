@@ -1,13 +1,13 @@
 /**
  * Plays the fights to rate with scripted wizards that follow different plans, to have something to rest a guess on:
- * FIGHTS=id,id (default: the newest round) WAYS=person,bare N=8 npx vitest run --config vitest.probe.config.ts tools/challenges/try.probe.ts
+ * FIGHTS=id,id (default: the newest round for one wizard; party.probe.ts plays those for two) WAYS=person,bare N=8 npx vitest run --config vitest.probe.config.ts tools/challenges/try.probe.ts
  * `lost` counts healths, a fall and the health got back after it too. README.md beside this file says how far to trust it.
  */
 import { it } from 'vitest';
 import { ARCHETYPES, CHALLENGES, KIND, MAX_SEATS, NO_INPUT, ROUNDS, challengeNow, createWorld, loadRoom, step } from '../../packages/sim/src';
 import { PILOTS, newMem, pilot, type Pilot } from '../packs/bench';
 
-const ids = process.env.FIGHTS?.split(',') ?? ROUNDS[0].fights.map((f) => f.id), N = Number(process.env.N ?? 8), CAP = 120;
+const ids = process.env.FIGHTS?.split(',') ?? ROUNDS.find((r) => !r.players)!.fights.map((f) => f.id), N = Number(process.env.N ?? 8), CAP = 120;
 const ways = (process.env.WAYS?.split(',') ?? ['person', 'bare', 'snipes', 'holds', 'pushes']) as (keyof typeof PILOTS)[];
 
 function play(id: string, p: Pilot, seed: number) {

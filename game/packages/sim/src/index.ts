@@ -118,6 +118,7 @@ export * from './floes';
 export * from './wagons';
 export * from './carry';
 export * from './ox';
+export * from './stag';
 export { MAX_FERNS, MAX_ROOTS, ROOT_IS, YOKE, YOKE_PHASE, YOKE_SAYS, YOKE_TALK, rootFrom, rootSide, rootsCut, yokeLine, yokeNow, yokeOn, yokeOpen, yokeSite, yokeWantsHook, type YokeFern, type YokeNow, type YokeRoot, type YokeSite } from './furrow-yard';
 export { DOORS, DOOR_IS, FORM, MAX_DOORS, SIDES, carriesDoor, doorNow, doorsNow, doorsUp, formNow, hitsDoor, layForm, squareHalf, squareReach, type DoorNow, type FormNow } from './doors';
 export { OATH, OATH_PHASE, OATH_SAYS, fellNow, isKing, oathLine, oathNow, oathOn, type OathNow, type OathSite } from './oath-king';

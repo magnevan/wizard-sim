@@ -27,6 +27,8 @@ const SHAPES: Partial<Record<number, readonly [from: number, to: number, r: numb
   [ARCH.rootling]: [0.3, 0.9, 0.45],
   [ARCH.boar]: [0.7, 1.1, 0.85],
   [ARCH.greatBoar]: [1.1, 1.9, 1.4],
+  [ARCH.stag]: [0.9, 2.2, 1.3],
+  [ARCH.wolf]: [0.7, 1.3, 0.7],
   [ARCH.yoke]: [3.2, 7, 2.3],
   [ARCH.yokeRoot]: [0.4, 1.6, 0.9],
   [ARCH.fern]: [0.2, 1.4, 0.8],

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CHALLENGES, KIND, MAX_SEATS, NO_INPUT, createWorld, hashWorld, loadRoom, replaceWorld, step, type PlayerInput, type World } from '@wizard-sim/sim';
-import { ChallengeRun, type Who, guessesOff, knows, ratingText, setupOf, standing, type FightRating } from '../src/challenge-run';
+import { ChallengeRun, type Who, guessesOff, knows, madeFor, ratingText, setupOf, standing, type FightRating } from '../src/challenge-run';
 import { MatchLog, plainInput } from '../src/match-log';
 import { replayLeg } from '../src/match-replay';
 
@@ -123,8 +123,14 @@ describe('with friends', () => {
   it('keeps those ratings apart from the ones given alone', () => {
     const two = rated({ players: 2 });
     expect(standing([two], f)).toBeUndefined();
-    expect(standing([two], f, true)).toBe(two);
+    expect(standing([two], f, 2)).toBe(two);
     expect(guessesOff([two], CHALLENGES)).toBeNull();
+    expect(guessesOff([two], CHALLENGES, 2)).toBeNull();
+    expect(ratingText(two, f)).toContain('NOT AS MADE: the guess is for one');
+    const pair = CHALLENGES.find((c) => madeFor(c) === 2)!, theirs = rated({ id: pair.id, setup: setupOf(pair), hard: pair.guess.hard, fun: pair.guess.fun, players: 2 });
+    expect(guessesOff([two, theirs], CHALLENGES, 2)).toEqual({ n: 1, hard: 0, fun: 0, harder: 0 });
+    expect(guessesOff([{ ...theirs, players: 1 }], CHALLENGES)).toBeNull();
+    expect(ratingText(theirs, pair)).not.toContain('NOT AS MADE');
     expect(knows([two], f)).toBe(true);
     expect(ratingText(two, f)).toContain('2 played');
   });

@@ -5,7 +5,7 @@ import { nozzle, otherChannels } from './foe-casts';
 import { FIRST_TURRET } from './turret';
 /**
  * Life's casts in 3D, a first pass built to Codex's sheets (docs/reference/spell-concepts/life/; the picks below are
- * their panels). Life is what grows: it heals whatever it touches, friend or foe, the mirror of Fire. Palette:
+ * their panels). Life is what grows: it heals whatever it touches, friend or foe (only the beam passes foes by), the mirror of Fire. Palette:
  * warm spring green and gold-white light (Life #5fe07a), never Arcane's pink, Earth's brown or a flat neon green.
  *
  * - **The Life beam** (Force, a channel; pick 3): a river of

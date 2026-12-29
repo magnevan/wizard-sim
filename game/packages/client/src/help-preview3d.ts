@@ -14,7 +14,7 @@
  */
 import * as THREE from 'three';
 import {
-  KEYED_EL, KIND, MAX_SEATS, NO_INPUT, QUEUE_MAX, createWorld, devRefillRunes, hitKindNow, restore, setHitKind, snapshot, step,
+  EL, KEYED_EL, KIND, MAX_SEATS, NO_INPUT, QUEUE_MAX, createWorld, devRefillRunes, hitKindNow, restore, setHitKind, snapshot, step,
   type PlayerInput, type Snapshot, type World,
 } from '@wizard-sim/sim';
 import { PERIOD, demoInput, type Demo } from './demo';
@@ -95,6 +95,11 @@ export class Preview3D {
     this.world.clock[0] = clock + 1;
     this.setup?.(this.world);
     devRefillRunes(this.world, 0);
+    // a Life beam goes through enemies, so the dummy stands in for a hurt friend
+    if (this.demo?.cast === 'force' && this.demo.els.length && this.demo.els.every((e) => e === EL.life)) {
+      const b = this.world.bodies, i = b.kind.indexOf(KIND.dummy);
+      b.team[i] = b.team[0]; b.hp[i] = b.maxHp[i] * 0.4;
+    }
     if (this.framing === 'retreat') this.world.bodies.x[0] = WIZ[0] + RETREAT_START;
     // a fresh set of bodies, so the wizard doesn't glide back to its start; the effects forget the last loop
     this.bodies.dispose();

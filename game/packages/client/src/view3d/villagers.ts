@@ -3,7 +3,7 @@
  * and out through the doorway, and the door itself standing open. All of it is read from the world, so everybody sees the same.
  */
 import * as THREE from 'three';
-import { ARCH, FOLK_DOES, KIND, MAX_SEATS, TOWNSFOLK, VILLAGERS, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
+import { ARCH, FOLK, FOLK_DOES, KIND, MAX_SEATS, TOWNSFOLK, VILLAGERS, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
 import basketUrl from '../../../../content/generated/meshy/gifts/basket.glb?url';
 import loafUrl from '../../../../content/generated/meshy/gifts/loaf.glb?url';
 import pouchUrl from '../../../../content/generated/meshy/gifts/pouch.glb?url';
@@ -17,8 +17,8 @@ import { modelLoader } from '../world/gltf';
 import { sway } from './guide';
 
 const D = FOLK_DOES;
-/** Who lives along the trip's road, by their place at a stop or by what a crowd calls them (sim trip.ts, bystanders.ts; townsfolk.ts for the last four, who wait by the dark town's last lamp). */
-export const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier', 'smith', 'miller', 'innkeeper', 'shepherd', 'reeve', 'child', 'lamplighter', 'town-nurse', 'mayor', 'gravedigger'] as const;
+/** Who lives along the trip's road, by their place at a stop or by what a crowd calls them (sim trip.ts, bystanders.ts; townsfolk.ts for the four from the lamplighter, who wait by the dark town's last lamp; the last two are goblins of a story, bystanders.ts FOLK.goblins). */
+export const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier', 'smith', 'miller', 'innkeeper', 'shepherd', 'reeve', 'child', 'lamplighter', 'town-nurse', 'mayor', 'gravedigger', 'raider-hooded', 'raider-goggles'] as const;
 /** Behind the doorway, where nobody sees them; in it, clear of the dark that is drawn there (part way through it, a nose and a hat would stick out); and the share of the time they are behind it. All u from where a body stands before the door. Then the step on the way: how high, and u from there that it ends. */
 const BEHIND = 2.6, INSIDE = 1.2, UNSEEN = 0.2, STEP = { h: 0.22, at: 0.3 };
 /** u a walk's clip covers in its s, by person. */
@@ -80,6 +80,7 @@ export function villagerBodyFx(w: World, i: number, alpha = 0): BodyFx | null {
   const f = folkDoes(w, i);
   if (!f) return null;
   const s = (f.t + alpha) / 60, now = (w.clock[0] + alpha) / 60, pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };
+  if (FOLK.goblins.some((q) => q === f.who)) return { ...pose, ...(f.does !== D.goes && { glance: LOOKS.by * 0.6 * Math.sin((now / LOOKS.s + i) * Math.PI * 2) }) }; // (a goblin has no clips of a villager's: it stands as goblins do)
   if (f.who >= TOWNSFOLK.from) return townPose(f.who - TOWNSFOLK.from, f, s, now, pose);
   switch (f.does) {
     case D.out: case D.in: {

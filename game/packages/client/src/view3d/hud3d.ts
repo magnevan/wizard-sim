@@ -63,6 +63,8 @@ export class Hud3D {
   private readonly spoken: Captions;
   /** Is that seat's wizard this screen's (View3D.isLocal)? */
   isLocal: (seat: number) => boolean = () => true;
+  /** The friend the view is with while this screen's wizard is out (friend-look.ts), or -1. */
+  watched = -1;
   /** The letter that ends the opening (DOM). */
   private readonly letter: LetterPanel;
   /** The way to the well's crystal (DOM). */
@@ -167,12 +169,12 @@ export class Hud3D {
       viewToScreen: (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y + AIM_H, g.z, true); },
     };
     const size = Math.max(0.7, this.sh / 1080), tip = this.paint.tipBox(), covers = this.waves.covers();
-    this.drawEdge(edgeMarks(w, edgeCam, size, at, tip ? [...covers, tip] : covers, this.isLocal), size, ct);
+    this.drawEdge(edgeMarks(w, edgeCam, size, at, tip ? [...covers, tip] : covers, (s) => s === this.watched || this.isLocal(s)), size, ct);
     const away = wellAway(w, this.seat), well = away >= WELL.see && away < Infinity ? siteOf(w.def).well : undefined;
     const onWell = (h: number) => { const g = ground(well![0], well![1]); return this.project(cam, g.x, g.y + h, g.z, true); };
     this.goal.update({ x0: 0, y0: 0, x1: this.sw, y1: play.y1 }, well ? onWell(AIM_H) : undefined, well ? onWell(CRYSTAL_H) : undefined, ct);
     this.core.update(w, t); this.device.update(this.core.device);
-    this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner); this.asks.update(this.core.prompt, t); this.pack.update(w, this.seat, t); this.camp.update(w, this.seat, this.pack.open !== '');
+    this.paint.update(w, t, this.core); this.waves.update(w, this.seat, !!roomView(w).banner); this.asks.update(this.watched >= 0 ? { head: `Watching player ${this.watched + 1}`, keys: [] } : this.core.prompt, t); this.pack.update(w, this.seat, t); this.camp.update(w, this.seat, this.pack.open !== '');
     this.rest.update(w, this.seat, this.paint.rect.shown);
     this.wait.update(w, this.seat, t, alpha, this.paint.rect.shown);
     this.letter.update(w, this.isLocal);

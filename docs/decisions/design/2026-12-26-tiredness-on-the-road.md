@@ -12,7 +12,7 @@ topic: Maps and content
 - The whole party tires at one pace, the average of what it does, so whoever casts most isn't worn out first. Who joins late is as tired as the others.
 - The pace is set so that a road played with its fights gets you tired on its last stretch, and exhausted only if you linger. The numbers are `TIRED` in `config.ts`, with knobs in the Tune panel; the Tools panel can make you rested, tired or exhausted.
 - Sleep counts from the morning on, so a fight in the night is fought as tired as you lay down. Whoever keeps watch sleeps off half.
-- The bar is only there where you can tire. Nothing else announces a change: the stretch you are in is lit.
+- The bar is only there where you can tire. Nothing else announces a change: the stretch you are in is lit. *(Since 2026-12-29 [the edges of the view](2026-12-29-tired-shows-at-the-edges.md) do too.)*
 - The sky still goes by how far along the road you are, not by how tired you are.
 
 **Why.** The rules are the user's from [make camp](2026-12-26-make-camp.md). The bar, 2026-12-26: "Maybe we can begin with something really simple? A wide stylized horizontal bar showing a marker for how rested you are. Highlighting the region where you are exhausted and tired. You can hover over each section to see an explanation of what it does". On its first version, wide and at the top: "Looks good, but make tired a smaller bar, exhausted just a sliver. And it should be a bit thinner, try to fit it in the bottom", and "Should be tunable too".

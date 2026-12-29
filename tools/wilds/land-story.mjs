@@ -15,8 +15,8 @@
 export const TROUBLES = {
   // the town's lamps went out, the wagons go another way, and goblins pick over what is left
   lamps: { cause: 'town', tracks: ['camp'], hub: 'village', people: 'goblins', often: 3, roads: ['ambush', 'cutters', 'toll', 'overlook', 'bridge', 'callers', 'crossfire', 'carried', 'brawl'] },
-  // a goblin chief has taken the roads round his camp for his own, and whoever uses them pays
-  chief: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'toll', roads: ['toll', 'brawl', 'bridge', 'cutters', 'overlook', 'carried', 'callers', 'drill', 'ambush', 'patrol'] },
+  // a goblin gang helps itself to everything round its camp, and always knows where people have hidden it. (No toll gate of theirs: the gate here is Morten's, whom region-scene.mjs stands by the road)
+  chief: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'potmakers', roads: ['potmakers', 'bridge', 'brawl', 'cutters', 'overlook', 'carried', 'callers', 'drill', 'ambush', 'patrol'] },
   // the goblins are getting ready for a war, and try themselves on the soldiers who still walk these roads
   war: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'drill', roads: ['drill', 'potmakers', 'patrol', 'crossfire', 'bridge', 'overlook', 'toll', 'callers', 'ambush', 'cutters'] },
   // goblins have settled where nobody claimed the land, keep bees and fell trees, and want no neighbours

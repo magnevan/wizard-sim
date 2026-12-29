@@ -1,6 +1,6 @@
 # Spell sounds, music and ambience
 
-Status: active · Last touched: 2026-12-26 (the generated roads' goblins, camp and merchant; enemies' voices; before it, the opening's second half, Life and Arcane in the game, ambience, and the full charge; the Astra pass is [#339](https://github.com/magnevan/wizard-sim/issues/339))
+Status: active · Last touched: 2026-12-29 (the land stories; before them, the generated roads' goblins, camp and merchant; enemies' voices; before it, the opening's second half, Life and Arcane in the game, ambience, and the full charge; the Astra pass is [#339](https://github.com/magnevan/wizard-sim/issues/339))
 Record: [Fire sound](../explorations/2026-11-08-fire-sound.md) (Fire, Sigil) · [sound overnight](../explorations/2026-11-14-sound-overnight.md) (the rest) · [infusion moment](../explorations/2026-11-30-infusion-moment.md) (its sound, round 2) · [sound direction](../presentation/sound.md)
 
 ## Where it stands
@@ -24,6 +24,7 @@ The public game plays the kits in `BUILT_IN_KITS` (`kits.ts`): Life, Arcane, Col
 - [ ] **The new enemies' charge cries,** and the falls of the sun priest and the gravedigger: made, not heard by the user yet ([record](../decisions/design/2026-12-26-the-cult-and-the-dead-have-voices.md)).
 - [ ] **The generated roads** (2026-12-26): the goblins with a job, bees, war drum, road cries, camp, merchant, coins, steps by the ground, steam and arrows landing went in before the user had heard them, as he asked ([record](../decisions/design/2026-12-26-the-road-has-sounds.md), [steps](../decisions/design/2026-12-26-steps-by-the-ground.md)). Redo what he sends back.
 - [ ] **Those lands' new fights and villagers** (2026-12-27): in the game, and the user hasn't marked their films yet ([record](../decisions/design/2026-12-27-fights-and-villages-are-heard.md)).
+- [ ] **The land stories** (2026-12-29): the roots, walkers, pods and the gang are in, not heard by the user yet ([record](../decisions/design/2026-12-29-the-land-stories-are-heard.md)). Still to come: the ox, boars, stag, deer and wolves, better takes for a root drawing tight, the chief's voice and his carriers, then the oath, the lake and the war as each is built.
 - [ ] **Waterfalls** (2026-12-28): the opening's two falls are heard, not by the user yet ([record](../decisions/design/2026-12-28-waterfalls-are-heard.md)).
 - [ ] **Repetition** (2026-12-26): the fixes are built ([record](../decisions/design/2026-12-26-no-sound-twice-the-same.md)), and the common fight sounds have four takes or more. The user hasn't heard those of 2026-12-28 yet.
 - [ ] **The older sounds:** Astra scored all 172 against the user's taste on 2026-12-26. Rune keys, the rock's landing and Shield and Sigil on yourself are in ([record](../decisions/design/2026-12-26-rune-keys-and-first-spells-remade.md)). Remade but not heard by him: the Sigil's landing, the blows of Earth, Cold and Sigil on a body, a wizard going down. Next worst: Shield's held spells.

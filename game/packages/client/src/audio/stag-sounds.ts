@@ -1,14 +1,14 @@
 /**
  * The old stones (sim stag.ts) as they are heard, all of it in sounds the roads already have: a lamp put out or catching, the stag as it hits
- * a stone, and wolves gathering out of the dark. Pure, like the set pieces: it reads the sim's state against the last shown step.
+ * a stone, wolves gathering out of the dark, and the antlers coming off the goblins' shaman. Pure, like the set pieces: it reads the sim's state against the last shown step.
  */
-import { ARCH, DEER_DOES, KIND, MAX_SEATS, STAG_PHASE, deerNow, glowsNow, stagPhase, stagT, type World } from '@wizard-sim/sim';
-import { composeLampCatch, composeLampOut, composeRockBreak, composeShadesCome } from './recipes';
+import { ARCH, antlered, DEER_DOES, KIND, MAX_SEATS, STAG_PHASE, deerNow, glowsNow, stagPhase, stagT, type World } from '@wizard-sim/sim';
+import { composeAntlersFall, composeLampCatch, composeLampOut, composeRockBreak, composeShadesCome } from './recipes';
 import type { Beat } from './set-pieces';
 import type { Rand } from './variation';
 
 export class StagSounds {
-  private was: { lit: boolean[]; lay: boolean; wolves: number; t: number } | null = null;
+  private was: { lit: boolean[]; lay: boolean; wolves: number; t: number; shaman: [x: number, y: number] | null } | null = null;
   constructor(private rand: Rand) {}
   reset(): void { this.was = null; }
 
@@ -23,7 +23,9 @@ export class StagSounds {
     if (changed.length) { const [l] = changed; out.push({ x: l.x, y: l.y, make: () => (l.lit ? composeLampCatch(r) : composeLampOut(r)) }); }
     if (was && lay && !was.lay) out.push({ x: stag.x, y: stag.y, make: () => composeRockBreak(r) });
     if (was && wolves > was.wolves) out.push({ x: b.x[last], y: b.y[last], make: () => composeShadesCome(r) });
-    this.was = { lit: lamps.map((l) => l.lit), lay, wolves, t: stagT(w) };
+    const i = antlered(w);
+    if (was?.shaman && i < 0 && stagPhase(w) !== STAG_PHASE.over) { const [x, y] = was.shaman; out.push({ x, y, make: () => composeAntlersFall(r) }); }
+    this.was = { lit: lamps.map((l) => l.lit), lay, wolves, t: stagT(w), shaman: i < 0 ? null : [b.x[i], b.y[i]] };
     return out;
   }
 }

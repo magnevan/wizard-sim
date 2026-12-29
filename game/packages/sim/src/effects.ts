@@ -600,9 +600,12 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
   const cools = !spec.heal && (spec.counts[EL.cold - 1] > 0 || spec.counts[EL.ice - 1] > 0); // Cold through steam condenses it
   const setEnd = (ex: number, ey: number) => { if (from) from.end(ex, ey); else { s.chanEndX[src] = ex; s.chanEndY[src] = ey; } };
   if (spec.shape === 'beam') {
+    // A wizard's Life beam passes by the other side untouched, on to the friend behind; a goblin's mending beam stops at whoever steps in.
+    // why: design/2026-12-29-life-beam-through-enemies
+    const passesFoes = spec.heal && b.kind[src] === KIND.wizard;
     let reach = SHAPES.beamRange, target = -1;
     for (let i = 0; i < b.kind.length; i++) {
-      if (!alive(w, i) || (i === src && !mends) || passesTear(w, i, spec.counts, 0)) continue;
+      if (!alive(w, i) || (i === src && !mends) || (passesFoes && b.team[i] !== b.team[src]) || passesTear(w, i, spec.counts, 0)) continue;
       const d = rayCircle(x, y, dx, dy, b.x[i], b.y[i], b.r[i] + SHAPES.beamWidth / 2);
       if (d >= 0 && d < reach) { reach = d; target = i; }
     }

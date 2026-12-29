@@ -287,6 +287,14 @@ function foe(w: World, arch: number, x: number, y: number, face = 0, k = TOWN): 
   const [own, dmg, speed] = tuned(w, arch), hpMult = own * eased(w, k);
   return spawnEnemy(w, arch, x, y, { hpMult, dmg, speed, face });
 }
+/** Number n of stop k has this many times his kind's own health: one with the dead round him, or with a name. */
+const stout = (w: World, k: number, n: number): number => { if (k === TOWN) return 1; const s = stopOf(w, k); return s.warded?.by === n ? s.warded.health : s.leads?.n === n ? s.leads.health : 1; };
+/** Body i is number n of stop k from now on. */
+function joins(w: World, i: number, k: number, n: number): void {
+  w.trip!.stop[i] = k + 1; w.trip!.place[i] = n;
+  const m = stout(w, k, n);
+  if (m !== 1) { w.bodies.maxHp[i] *= m; w.bodies.hp[i] = w.bodies.maxHp[i]; }
+}
 
 /** Where those who close the way out of stop k can come in: the road on either side of it, where the room says so (an added crew has none). */
 function closesAt(w: World, k: number): Spot[] | undefined {
@@ -382,8 +390,7 @@ export function layStop(w: World, k: number): void {
     const m = at ? markerOf(w.def, at) : mid;
     const i = m ? foe(w, arch, m.x, m.y, atan2Turns(mid.y - m.y, mid.x - m.x), k) : -1;
     if (i < 0) continue;
-    if (stopOf(w, k).warded?.by === n) { w.bodies.maxHp[i] *= stopOf(w, k).warded!.health; w.bodies.hp[i] = w.bodies.maxHp[i]; }
-    t.stop[i] = k + 1; t.place[i] = n;
+    joins(w, i, k, n);
     const [x, y] = spot(w, i);
     w.bodies.x[i] = x; w.bodies.y[i] = y;
   }
@@ -404,7 +411,7 @@ function bring(w: World, k: number, c: number, most = Infinity): void {
   const at = from && farFrom(w, [...from.slice(turn), ...from.slice(0, turn)]);
   const missing = comers(w, k, 2, c).filter(({ n }) => !w.bodies.kind.some((kind, i) => kind === KIND.enemy && t.stop[i] === k + 1 && t.place[i] === n && alive(w, i))).slice(0, most);
   if (at) { fetch(w, k, at, missing); return; }
-  for (const { n, at: id, arch } of missing) { const m = markerOf(w.def, id)!, i = foe(w, arch, m.x, m.y, 0, k); if (i >= 0) { t.stop[i] = k + 1; t.place[i] = n; const [x, y] = spot(w, i); w.bodies.x[i] = x; w.bodies.y[i] = y; w.bodies.face[i] = workFrom(w, k, x, y) ?? 0; } }
+  for (const { n, at: id, arch } of missing) { const m = markerOf(w.def, id)!, i = foe(w, arch, m.x, m.y, 0, k); if (i >= 0) { joins(w, i, k, n); const [x, y] = spot(w, i); w.bodies.x[i] = x; w.bodies.y[i] = y; w.bodies.face[i] = workFrom(w, k, x, y) ?? 0; } }
 }
 /** Is there still somebody at stop k to bring the crew that comes again, or do they need nobody? */
 function brought(w: World, k: number, a: Pick<NonNullable<Crew['again']>, 'by'>): boolean {
@@ -529,7 +536,20 @@ function packersLine(w: World, seats: readonly number[]): FolkLine | undefined {
   return undefined;
 }
 /** What somebody at a stop says for these screens (villagers have folkLine). */
-export const stopLine = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? packersLine(w, seats);
+export const stopLine = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? leadLine(w, seats) ?? packersLine(w, seats);
+/** s that somebody with a name has for a line, and u within which it is heard. */
+const LEADS = { secs: 4, d: 26 } as const;
+/** What somebody with a name in the story says as he, or another crew of his after him, notices the party. */
+function leadLine(w: World, seats: readonly number[]): FolkLine | undefined {
+  if (w.trip) for (let k = 0; k < STOPS.length; k++) {
+    if (k === TOWN || w.trip.stops[slot(k, SS.phase)] !== STOP_PHASE.fight || w.trip.stops[slot(k, SS.t)] > T(LEADS.secs)) continue;
+    const { leads, who, crews } = stopOf(w, k), own = leads ? who[leads.n][2] : 0, up = w.trip.stops[slot(k, SS.up)];
+    if (!leads || !(up & (1 << own))) continue;
+    const text = leads.says[crews.filter((_, c) => c > own && up & (1 << c)).length];
+    if (text) for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip.stop[i] === k + 1 && w.trip.place[i] === leads.n && w.bodies.kind[i] === KIND.enemy && alive(w, i) && seats.some((s) => len(w.bodies.x[s] - w.bodies.x[i], w.bodies.y[s] - w.bodies.y[i]) < LEADS.d)) return { key: `${STOPS[k].id}/leads/${text}`, who: leads.name, text, body: i, at: [w.bodies.x[i], w.bodies.y[i]] };
+  }
+  return undefined;
+}
 /** What a warded one says as a round of his dead is beaten, for a screen within `d` u of him. */
 export function wardedLine(w: World, seats: readonly number[], d = 24): FolkLine | undefined {
   if (w.trip) for (let k = 0; k < STOPS.length; k++) {
@@ -592,7 +612,7 @@ function fetch(w: World, k: number, m: Spot, who: readonly { n: number; arch: nu
   let q = 0;
   for (const { n, arch } of who) {
     const a = (q * 0.382) % 1, r = Math.min(2.6, 0.9 * Math.sqrt(q++)), i = foe(w, arch, m.x + cosTurns(a) * r, m.y + sinTurns(a) * r, 0, k);
-    if (i >= 0) { w.trip!.stop[i] = k + 1; w.trip!.place[i] = n; }
+    if (i >= 0) joins(w, i, k, n);
   }
 }
 /** Somebody a horn or a war drum called comes in: one of its stop's, who knows where to go. */
@@ -859,7 +879,7 @@ function resetFight(w: World, k: number): void {
     if (k !== TOWN && t.place[i] >= HELPERS.from + HELPERS.called) { b.kind[i] = KIND.none; continue; }
     if (ARCHETYPES[b.arch[i]].calls) b.slamX[i] = 0;
     if ((isShade(w, i) && lampOf(w, i) < 0) || closes(w, k, t.place[i]) || (k !== TOWN && arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {}) === 2)) { b.kind[i] = KIND.none; continue; }
-    if (k !== TOWN && t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k) * (k !== TOWN && stopOf(w, k).warded?.by === t.place[i] ? stopOf(w, k).warded!.health : 1);
+    if (k !== TOWN && t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k) * stout(w, k, t.place[i]);
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;
     const el = k === TOWN ? 0 : placeOf(w, i)?.[4]; if (el && elementOf(w, i) !== el) giveElement(w, i, el); // (one who turned to Fire, left alone, mends again)
   }

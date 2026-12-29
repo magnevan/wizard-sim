@@ -3,7 +3,7 @@
  * the marker `tale-<trouble>`; everything here is data for it, so another story is another entry. It ends when the stop `ends` is beaten.
  * People: a crowd of bystanders.ts says what is here in place of its own words, before the end and after it. Stops: with the end, those
  * `over` that the party hasn't come to have nobody left, and at those of `packs` only a few are left, who are packing up.
- * why: design/2026-12-28-the-taken
+ * why: design/2026-12-28-the-taken, design/2026-12-29-the-gang
  */
 import { ARCH } from './archetypes';
 import type { Saying } from './folk';
@@ -14,12 +14,17 @@ export interface Told { readonly first?: readonly (readonly Saying[])[]; readonl
 export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; readonly runs: readonly string[] }
 /** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time. */
 export interface Others { readonly who: Readonly<Record<number, number>>; readonly once?: boolean }
+/** Somebody at a stop who has a name: their number in its list, times their kind's own health, and what they say as they notice the party and then as each later crew of theirs does. */
+export interface Lead { readonly n: number; readonly name: string; readonly health: number; readonly says: readonly string[] }
 export interface Tale {
   readonly ends: string;
   readonly others: Readonly<Record<string, Others>>;
   readonly over: readonly string[];
   readonly packs: Readonly<Record<string, Packs>>;
+  readonly leads?: Readonly<Record<string, Lead>>;
   readonly before: Readonly<Record<string, Told>>;
+  /** With any of the stops `on` beaten, crowds say these instead of `before`, until the end. */
+  readonly turns?: { readonly on: readonly string[]; readonly told: Readonly<Record<string, Told>> };
   readonly after: Readonly<Record<string, Told>>;
 }
 
@@ -69,6 +74,67 @@ export const TALES: Readonly<Record<string, Tale>> = {
         first: [[{ by: A, text: 'They lay down. In the middle of the street, all of them at once.', secs: 4 }, { by: O, text: "Grandfather's back where he belongs. We've put a heavier stone on.", secs: 4.2 }]],
         tells: [],
         words: ["Grandfather's back where he belongs. We've put a heavier stone on.", "We'll bury them properly this time.", 'I still count them at night. It comes out right now.', 'Thank you. I mean it.'],
+      },
+    },
+  },
+  /** Goblins who help themselves to a whole land. Whatever people hide is found, because the cheerful man at the toll tells the gang where it is, until one of the three who lead it is beaten and he dares to stop. */
+  chief: {
+    ends: 'camp',
+    others: { bridge: { who: { 8: ARCH.brute } }, village: { who: { 4: ARCH.beekeeper } }, potmakers: { who: { 0: ARCH.firepot } } },
+    leads: {
+      bridge: { n: 8, name: 'The Big One', health: 1.3, says: ["My bridge! You go under it!", 'Is that one mine as well?'] },
+      village: { n: 4, name: 'Bees', health: 2.5, says: ["Nobody leaves the inn till I've had seconds."] },
+      potmakers: { n: 0, name: 'Pots', health: 3, says: ["First one's free!", 'Mind the crate! MIND THE CRATE!'] },
+    },
+    over: ['bridge', 'village', 'brawl', 'overlook', 'callers', 'drill', 'ambush', 'patrol', 'carried'],
+    packs: {
+      cutters: { who: [0, 1], says: ["Hold that end. No, fold it. It's a tablecloth.", "We're leaving. We're only taking what's ours. And this."], runs: ['Take the tablecloth!'] },
+      potmakers: { who: [1, 3], says: ["This is my goose. They're both my goose.", "No more breakfasts, they say. So that's that."], runs: ['Not the goose! Run, goose!'] },
+    },
+    before: {
+      calm: {
+        first: [[{ by: A, text: "They haven't come here yet. We've hidden everything.", secs: 3.8 }, { by: O, text: "Morten told us where. He's been so helpful.", secs: 3.4 }]],
+        tells: [{ stop: 'village', say: { by: A, text: "They're down in the next village, {way} of here. They've moved in, near enough.", secs: 4.8 } }],
+        words: ["It's in the well. I'm not telling you what's in the well.", 'Morten says under the hay is best. He was very particular about it.', "They take the hats, too. Who takes a hat?", "Somebody must be telling them. I can't think who."],
+      },
+      calm2: {
+        first: [[{ by: A, text: "My cousin buried her spoons under a tree. They dug up that tree. Only that one.", secs: 4.8 }, { by: O, text: "It's as if they've got a list.", secs: 3 }]],
+      },
+    },
+    turns: {
+      on: ['bridge', 'village', 'potmakers'],
+      told: {
+        'calm-gate': {
+          first: [[{ by: A, text: "You beat one of them? You did? Then listen, quickly.", secs: 3.6 }, { by: A, text: "It was me. I told them where people hid things. They said they'd leave me alone.", secs: 5 }, { by: A, text: "I've started telling them wrong.", secs: 3 }]],
+          tells: [{ stop: 'camp', say: { by: A, text: "He's in the camp, {way} of here. In somebody else's armchair.", secs: 4.2 } }],
+          words: ["They think there's silver in the pond. They've been in it all morning.", "I wrote it all down. Whose it was. I'll take it back, every bit.", "Don't tell those two. They think I'm on my break."],
+        },
+        calm: {
+          first: [[{ by: A, text: "Somebody told us it was Morten. MORTEN! We've moved it.", secs: 4 }, { by: O, text: "All of it. Twice. I'm not sure we know where it is ourselves now.", secs: 4 }]],
+          tells: [{ stop: 'camp', say: { by: A, text: 'Their camp is {way} of here. Follow the feathers.', secs: 3.8 } }],
+          words: ["We've moved it.", "One of them ran past with my hat on. He looked worried.", "I've sharpened the pitchfork. I don't know what for. It just felt right."],
+        },
+        village: {
+          first: [[{ by: A, text: 'Eleven breakfasts. Every day! And the big one liked my armchair, so they carried it out with him in it.', secs: 6 }, { by: O, text: "The one with the hat? That's my hat. They're my trousers too.", secs: 4 }]],
+          tells: [{ stop: 'camp', say: { by: A, text: "That's where my chair is. It's in their camp, {way} of here. It's the good one.", secs: 4.6 } }],
+          words: ["The guests are asking if they can come out now.", "They found the ham. It was inside the clock. How did they find the ham?", "Mind the hives. They forgot to take the hives.", "I'd give you breakfast, but there's been eleven today."],
+        },
+      },
+    },
+    after: {
+      calm: {
+        first: [[{ by: A, text: "They're leaving! The whole lot of them. One of them held the door for me.", secs: 4.4 }, { by: O, text: "Now we've got it all back, we've to remember whose is whose.", secs: 4 }]],
+        tells: [],
+        words: ["There's a goblin on Morten's gate now. He's very good. He's never asleep.", "Morten's been round. Five times. It's a lot of spoons.", "I've got somebody's left boot. Is it yours?", "Mind the beans. They're just coming up."],
+      },
+      calm2: {
+        first: [[{ by: A, text: "Goblins went by this morning. One had a goose under each arm.", secs: 4 }, { by: O, text: "They didn't stop. They didn't even look at the hats.", secs: 3.6 }]],
+        tells: [],
+      },
+      village: {
+        first: [[{ by: A, text: "Sit down, sit down. Not there. That one's broken.", secs: 3.6 }, { by: O, text: "He's got his armchair back. It's in four pieces. He won't hear a word against it.", secs: 5 }]],
+        tells: [],
+        words: ["One breakfast. I made one breakfast, and somebody paid for it.", "I've got my trousers back. I'm not sure I want them.", "The bees have stayed. We're having honey."],
       },
     },
   },

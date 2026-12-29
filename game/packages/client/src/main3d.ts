@@ -465,7 +465,7 @@ async function boot(): Promise<void> {
     scene: () => (view.kit.name === world.def.id && view.kit.data) || null,
     wizards: () => {
       const b = world.bodies, me = net?.state === 'playing' ? net.seat : 0, out: MapWizard[] = [];
-      for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && b.kind[s] === KIND.wizard) out.push({ seat: s, x: b.x[s], y: b.y[s], face: b.face[s], down: !!b.downed[s] || b.hp[s] <= 0, you: s === me });
+      for (let s = 0; s < MAX_SEATS; s++) if (world.seats.active[s] && b.kind[s] === KIND.wizard) out.push({ seat: s, x: b.x[s], y: b.y[s], face: b.face[s], down: !!b.downed[s] || b.hp[s] <= 0, you: s === me, here: view.isLocal(s) });
       return out;
     },
     canGo: () => !onlinePlay(),
@@ -474,15 +474,14 @@ async function boot(): Promise<void> {
       // the sim stands the party on the nearest open floor within a few u, else at the start
       if (!onlinePlay() && Math.hypot(world.bodies.x[0] - x, world.bodies.y[0] - y) > 8) flashNote('No open floor there: back at the start');
     },
-  });
+  }, (el) => keyboard.walkOver(el));
   if (mapView) addEventListener('keydown', (e) => {
     const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
     if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.code === 'KeyM' || (e.code === 'Escape' && mapView.open)) {
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.repeat) return;
-      if (mapView.open) mapView.hide(); else if (!menu?.open) mapView.show();
-      keyboard.release(); pads.resync();
+      if (mapView.open) mapView.hide(); else if (!menu?.open) mapView.show(); // (what you hold stays held: you walk on)
     }
   }, true);
   // I: the party's pack; X beside a merchant: his wares (pack-panel.ts). Before the menu, so Esc shuts them first
@@ -638,7 +637,7 @@ async function boot(): Promise<void> {
     else if (net?.state === 'playing') netSteps(now);
     else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
-    else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || ((mapView?.open || tune.covering) && !onlinePlay()) || judge?.holds || fightsHold()) { /* the world stands still */ }
+    else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || (tune.covering && !onlinePlay()) || judge?.holds || fightsHold()) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else if (fights?.ahead) runAhead(performance.now());
     else {
@@ -660,7 +659,7 @@ async function boot(): Promise<void> {
     prof.end();
     try {
       prof.begin('draw'); view.waitAt = net?.returnsTo ?? null; view.draw(world, acc / DT, now); prof.end();
-      mapView?.frame();
+      mapView?.frame(now);
       guideFrame();
       prof.begin('help'); help?.frame(now); prof.end();
       if (prof.on) {

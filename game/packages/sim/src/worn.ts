@@ -17,7 +17,7 @@ export const WEAR_SLOTS = 2;
 export const WEARS = [
   { id: 'stone', name: 'The ox’s stone', from: 'Turid', says: ['One more Life rune', 'One more Life rune, and Life comes back faster'], plus: 'Life comes back faster' },
   { id: 'boots', name: 'Tormod’s boots', from: 'Tormod', says: ['Blink costs less Concentration', 'Blink costs much less Concentration'], plus: 'Blink costs even less' },
-  { id: 'crown', name: 'The king’s crown', from: 'Yrsa', says: ['One more Fire, Cold and Lightning rune, each until you use up that element. They come back when you sleep', 'One more Fire, Cold, Lightning and Earth rune, each until you use up that element. They come back when you sleep'], plus: 'A fourth jewel, for Earth' },
+  { id: 'crown', name: 'The king’s crown', from: 'Yrsa', says: ['One more Fire, Cold and Lightning rune, each until you have used that element up twice. They come back when you sleep', 'One more Fire, Cold, Lightning and Earth rune, each until you have used that element up twice. They come back when you sleep'], plus: 'A fourth jewel, for Earth' },
   { id: 'ladle', name: 'The troll’s ladle', from: 'Gunvor', says: ['Whoever cooks at camp still has the evening for something else', 'Whoever cooks still has the evening for something else, and the meal lasts until you have gone down twice'], plus: 'Going down once doesn’t end the meal', all: true },
   { id: 'finger', name: 'The brass finger', from: 'Reidar', says: ['One more Water rune', 'One more Water rune, and Water comes back faster'], plus: 'Water comes back faster' },
   { id: 'rod', name: 'The copper rod', from: 'Solfrid', says: ['One more rune of Water, Cold or Earth. Pick which at camp', 'One more rune of Water, Cold, Earth or Lightning. Pick which at camp'], plus: 'Lightning, too' },

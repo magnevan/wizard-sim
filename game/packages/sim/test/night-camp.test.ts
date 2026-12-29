@@ -1,6 +1,6 @@
 /** Making camp in the wilds (night-camp.ts): a place picked for it, agreed to, prepared, and slept in. */
 import { describe, expect, it } from 'vitest';
-import { applyCheat, cook, jewelOf, WEARS, wears } from '../src';
+import { applyCheat, cook, jewelOf, WEAR, WEARS, wears } from '../src';
 import { dimmed, dimming } from '../src/worn';
 import { AIM_UNIT, ARCH, BTN, CAMPING, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, DEVICE, EL, fireOut, hashWorld, HOLD, HOUR, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, stopFights, T, TIRED, trapAt, TRAPS, WARD, type PlayerInput, type Room, type World } from '../src';
 import { aurasOn, putAura } from '../src/auras';
@@ -323,7 +323,7 @@ describe('the night', () => {
   it("lights a crown's jewels again, and an attuned rune comes on top", () => {
     const w = camp(1), k = WEARS.findIndex((x) => x.id === 'crown') * 4 + 1, most = runeMax(w, 0, EL.fire);
     applyCheat(w, { do: 'wear', who: 0, arg: k });
-    dimming(w, 0, EL.fire, true); dimming(w, 0, EL.cold, true); dimmed(w, 0);
+    for (let k = 0; k < WEAR.jewelUses; k++) { dimming(w, 0, EL.fire, true); dimming(w, 0, EL.cold, true); dimmed(w, 0); }
     expect([runeMax(w, 0, EL.fire), jewelOf(w, 0, EL.lightning)]).toEqual([most, 'lit']);
     does(w, 0, CAMP_SAY.attune + EL.fire);
     expect(jewelOf(w, 0, EL.fire)).toBe('dark');

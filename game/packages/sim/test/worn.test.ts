@@ -63,15 +63,15 @@ describe('worn items', () => {
     expect(blinks).toBe(3);
   });
 
-  it("a jewel of the crown gives a rune until its element's last rune is spent, and only that one goes dark", () => {
+  it("a jewel of the crown gives a rune until its element's last rune is spent twice, and only that one goes dark", () => {
     const w = arena();
     on(w, 'crown', 0);
     expect([pool(w, EL.fire), pool(w, EL.cold), pool(w, EL.lightning), pool(w, EL.life)]).toEqual([[2, 2], [2, 2], [2, 2], [1, 1]]);
     cast(w, [EL.fire], 1, BTN.self);
     expect([jewelOf(w, 0, EL.fire), runeMax(w, 0, EL.fire)]).toEqual(['lit', 2]);
-    go(w, {}, 60); w.seats.runes[EL.fire - 1] = 1;
-    cast(w, [EL.fire], 1, BTN.self);
-    expect([jewelOf(w, 0, EL.fire), jewelOf(w, 0, EL.cold), runeMax(w, 0, EL.fire)]).toEqual(['dark', 'lit', 1]);
+    const last = (): void => { go(w, {}, 60); w.seats.runes[EL.fire - 1] = 1; cast(w, [EL.fire], 1, BTN.self); };
+    last(); expect([jewelOf(w, 0, EL.fire), runeMax(w, 0, EL.fire)]).toEqual(['dim', 2]);
+    last(); expect([jewelOf(w, 0, EL.fire), jewelOf(w, 0, EL.cold), runeMax(w, 0, EL.fire)]).toEqual(['dark', 'lit', 1]);
     go(w, {}, 1200);
     expect(pool(w, EL.fire)).toEqual([1, 1]);
   });
@@ -89,7 +89,7 @@ describe('worn items', () => {
     const w = arena();
     on(w, 'crown', 0);
     cast(w, [EL.fire, EL.fire], 100);
-    expect(jewelOf(w, 0, EL.fire)).toBe('dark');
+    expect(jewelOf(w, 0, EL.fire)).toBe('dim');
     const v = arena();
     on(v, 'crown', 0);
     go(v, { press0: EL.fire }); go(v); go(v, { buttons: BTN.force }, 30);
@@ -98,7 +98,7 @@ describe('worn items', () => {
     v.seats.runes[EL.cold - 1] = v.seats.runes[EL.life - 1] = 0; go(v, { buttons: BTN.force }, 5);
     expect(jewelOf(v, 0, EL.fire)).toBe('lit'); // (while it flows)
     go(v, {}, 3);
-    expect(jewelOf(v, 0, EL.fire)).toBe('dark');
+    expect(jewelOf(v, 0, EL.fire)).toBe('dim');
   });
 
   it('a spell let go early gives its rune back, and the jewel with it', () => {
@@ -157,12 +157,12 @@ describe('what each item does, ordinary and perfect', () => {
   it('the crown has a jewel of Earth only when perfect', () => {
     expect(both('crown', (w) => [EL.fire, EL.cold, EL.lightning, EL.earth].map((e) => runeMax(w, 0, e)))).toEqual([[1, 1, 1, 1], [2, 2, 2, 1], [2, 2, 2, 2]]);
   });
-  it('the crown can be tuned to let each jewel be used up twice', () => {
-    const was = WEAR.jewelUses; WEAR.jewelUses = 2;
+  it('the crown can be tuned to let each jewel be used up only once', () => {
+    const was = WEAR.jewelUses; WEAR.jewelUses = 1;
     try {
       const w = arena(); on(w, 'crown', 0);
-      const seen = [0, 1].map(() => { w.seats.runes[EL.fire - 1] = 1; cast(w, [EL.fire], 1, BTN.self); return jewelOf(w, 0, EL.fire); });
-      expect(seen).toEqual(['dim', 'dark']);
+      w.seats.runes[EL.fire - 1] = 1; cast(w, [EL.fire], 1, BTN.self);
+      expect(jewelOf(w, 0, EL.fire)).toBe('dark');
     } finally { WEAR.jewelUses = was; }
   });
   it('the rod gives its rune to what it is turned to, Lightning only when perfect', () => {
@@ -246,7 +246,7 @@ describe('owning items', () => {
   });
   it('goes along to the next land with its owner, whatever seat they have there, and what the Tools panel lent is never kept', () => {
     const w = arena(2);
-    tell(w, 1, word({ crown: 1 }, ['crown'])); on(w, 'oil', 1); w.items!.spent[4] = 1;
+    tell(w, 1, word({ crown: 1 }, ['crown'])); on(w, 'oil', 1); w.items!.spent[4] = 2;
     const next = createWorld(5, 2, { room: 'trip4', party: { v: 1, pools: {}, road: onwardSeats(onwardCarry(w), [1, -1, -1, -1]) } });
     expect([wears(next, 0, 'crown'), wears(next, 0, 'oil'), jewelOf(next, 0, EL.fire), jewelOf(next, 0, EL.cold), next.items!.told[0], next.items!.told[1]]).toEqual([1, 1, 'dark', 'lit', 1, 0]);
     expect(ownsWord(keptOf(next, 0)) & 0xfffff).toBe(word({ crown: 1 }));

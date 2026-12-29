@@ -581,7 +581,7 @@ export const WEAR = {
   /** Times the usual that Life (the stone) or Water (the finger) comes back at, with a perfect one. */
   regen: 1.25,
   /** How often each of the crown's jewels can be used up before it stays dark. */
-  jewelUses: 1,
+  jewelUses: 2,
   /** What the boots take off a Blink (Concentration). */
   blink: 10, blinkPerfect: 15,
   /** The page: the share of health somebody healed back up stands with. */

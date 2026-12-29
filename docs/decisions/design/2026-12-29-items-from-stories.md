@@ -9,9 +9,9 @@ topic: Runes and economy
 
 **Why.** The user: "Items should enable you to tweak how you play your class in interesting ways", and "you'll have to choose between them", so that many rewards don't add up to too much power. After the list of ten: "I like all of these quite a bit", with the idea of perfect versions, and then "I'd like to implement all the items". No item adds damage to a spell: each asks you to play differently.
 
-**The user's limits.** The chance on a repeat stops at 1 in 4. A perfect mirror that halves the cost of Life in a ward was "way too strong"; it takes a tenth off what blows cost instead.
+**The user's limits.** The chance on a repeat stops at 1 in 4. A perfect mirror that halves the cost of Life in a ward was "way too strong"; it takes a tenth off what blows cost instead. Each jewel of the crown lasts two uses, not one, which the user thought "a little weak compared to others" (`WEAR.jewelUses`).
 
-**Not confirmed by the user.** Two places, changing only at camp, sharing within the party, and the ox's stone leaving with you are our suggestions, built because the pictures showing them were approved. Whether a jewel of the crown lasts one use or two is open (`WEAR.jewelUses`, one for now). So is what somebody gets instead of a perfect item.
+**Not confirmed by the user.** Two places, changing only at camp, sharing within the party, and the ox's stone leaving with you are our suggestions, built because the pictures showing them were approved. What somebody gets instead of a perfect item is open.
 
 **Rejected.** Three power levels for each item, one more with each repeat: certain, but two names for the same thing beside perfect versions. Plain rings of +1 rune from shops: a Life ring would make the ox's stone worth nothing.
 

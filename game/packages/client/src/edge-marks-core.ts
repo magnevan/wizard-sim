@@ -156,7 +156,7 @@ function healthRing(c: CanvasRenderingContext2D, h: MarkHealth): void {
   c.shadowBlur = 0; c.lineWidth = RING_W;
   /** `x` of the way round from the top; `back`: the other way */
   const arc = (x: number, colour: string, back = false): void => { if (x <= 0) return; c.strokeStyle = colour; c.beginPath(); c.arc(0, 0, RING_R, TOP, TOP + (back ? -x : x) * TAU, back); c.stroke(); };
-  arc(1, '#3a1420');
+  arc(1, '#54222f');
   arc(h.has, healthCol(h.has)); arc(h.more, '#ffd048');
   arc(h.debt, h.out ? '#6d6878' : DEBT, true);
 }

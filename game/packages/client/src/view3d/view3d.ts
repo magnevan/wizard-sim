@@ -112,7 +112,7 @@ import { Bodies3D } from './bodies';
 import { FOE_MODEL } from './bodies-track';
 import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
-import { WEARY, lightsOf, setGrade } from './fx/stage';
+import { lightsOf, setGrade } from './fx/stage';
 import { WearyLook } from './weary-look';
 import { Hud3D } from './hud3d';
 import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
@@ -1115,7 +1115,7 @@ export class View3D implements GameView {
       });
     }
     prof.end();
-    WEARY.value = this.weary.update(w, this.localSeat, now);
+    this.spells.stage.weary = this.weary.update(w, this.localSeat, now);
     prof.begin('render'); if (!baked) this.render(); prof.end();
     prof.begin('hud'); this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, now, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;

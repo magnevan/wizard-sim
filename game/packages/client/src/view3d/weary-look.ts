@@ -1,6 +1,6 @@
 /**
  * How tired you look to be (sim tired.ts), for the edges of the view: 0 rested, 1 tired, 2 exhausted, moving slowly from one to
- * the next so it creeps in. fx/stage.ts WEARY draws it.
+ * the next so it creeps in. FxStage.weary (fx/stage.ts) draws it.
  * why: design/2026-12-29-tired-shows-at-the-edges
  */
 import { tiredState, type World } from '@wizard-sim/sim';

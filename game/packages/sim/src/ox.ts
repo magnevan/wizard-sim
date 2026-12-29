@@ -10,7 +10,7 @@
  * He finds his way round rock over a small patch of coarse grid about himself, never the whole map. Log fences (markers
  * `log-<n>-a` and `-b`) and cast walls are nothing to him: he walks through and they break.
  */
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import { THING, thingOf } from './carry';
 import { STRUCT, T } from './config';
 import { angleDiff, len } from './geom';
@@ -23,7 +23,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { clipRay, damageWall, segLen, segT, wallAt } from './walls';
 import { workAdd } from './work';
 import { EL } from './elements';
-import { EV, KIND, MAX_SEATS, MAX_WALLS, alive, type World } from './world';
+import { EV, KIND, MAX_SEATS, MAX_WALLS, alive, isApart, type World } from './world';
 import { solidWall } from './compile';
 
 export const OX = {
@@ -249,6 +249,7 @@ export function tickOx(w: World): void {
   if (does === OX_DOES.backs && !back(w)) does = OX_DOES.stands;
   if (does !== OX_DOES.walks) st[S.about] = 0;
   if (does === OX_DOES.stands || does === OX_DOES.bellows) a[A.v] = 0;
+  if (does === OX_DOES.stands) { a[A.toX] = a[A.x]; a[A.toY] = a[A.y]; } // (he looks for a way again when `looks` comes round)
   if (does !== was) { st[S.does] = does; st[S.t] = 0; }
   if (does === OX_DOES.bellows && st[S.t] % T(OX.bellows) === 0) w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x, y, ev: EV.bellow });
   if (does !== OX_DOES.stands && does !== OX_DOES.bellows) breaks(w);
@@ -257,7 +258,7 @@ export function tickOx(w: World): void {
 /** A step towards the bell: walking, backing out where he can't turn, or standing when he is as near as he gets. */
 function go(w: World, tx: number, ty: number, d: number, was: number): number {
   const o = w.ox!, st = o.state, a = o.at, x = a[A.x], y = a[A.y];
-  if (w.clock[0] % T(OX.looks) === 0 || was === OX_DOES.stands || was === OX_DOES.bellows || len(a[A.toX] - x, a[A.toY] - y) < 0.6) {
+  if (w.clock[0] % T(OX.looks) === 0 || was === OX_DOES.bellows || (was !== OX_DOES.stands && len(a[A.toX] - x, a[A.toY] - y) < 0.6)) {
     const to = clearLine(w, x, y, tx - ((tx - x) / d) * Math.min(d, 3), ty - ((ty - y) / d) * Math.min(d, 3), 0) ? [tx, ty] as const : wayTo(w, x, y, tx, ty);
     a[A.toX] = to ? to[0] : x; a[A.toY] = to ? to[1] : y;
   }
@@ -342,7 +343,7 @@ export function lateOx(w: World): void {
   const m = behind(o, OX.long / 2), h = behind(o, OX.long), walks = o.state[S.does] === OX_DOES.walks && a[A.v] > 1;
   const fences = logFences(w);
   for (let i = 0; i < b.kind.length; i++) {
-    if (b.kind[i] === KIND.none || isOx(w, i)) continue;
+    if (b.kind[i] === KIND.none || isOx(w, i) || isApart(w, i)) continue;
     const r = b.r[i], x = b.x[i], y = b.y[i];
     for (const f of fences) if (!f.broke) {
       const lim = r + 0.3, t = segT(x, y, f.x1, f.y1, f.x2, f.y2), px = f.x1 + (f.x2 - f.x1) * t, py = f.y1 + (f.y2 - f.y1) * t, d = len(x - px, y - py);
@@ -356,6 +357,7 @@ export function lateOx(w: World): void {
     // which side of him they are on
     const left = cosTurns(a[A.face]) * (b.y[i] - py) - sinTurns(a[A.face]) * (b.x[i] - px) >= 0 ? 0.25 : -0.25;
     if (walks && fore && b.kind[i] === KIND.enemy && alive(w, i)) trample(w, i, a[A.face] + left * 0.6);
+    if (b.kind[i] !== KIND.wizard && ARCHETYPES[b.arch[i]].rooted) continue;
     const out = d > 0.05 ? atan2Turns(b.y[i] - py, b.x[i] - px) : a[A.face] + left, most = OX.shoves / 60;
     for (const turn of ASIDE) {
       const ux = cosTurns(out + turn), uy = sinTurns(out + turn), gx = px + ux * min, gy = py + uy * min, gd = len(gx - b.x[i], gy - b.y[i]);

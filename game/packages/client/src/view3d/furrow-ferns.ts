@@ -61,22 +61,31 @@ export class FernsView {
     this.group.add(this.ferns);
   }
 
+  /** Mark q's four points all at one spot, unseen. */
+  private fold(q: number, x: number, y: number, z: number): void {
+    for (let k = q * 4; k < q * 4 + 4; k++) { this.pos[k * 3] = x; this.pos[k * 3 + 1] = y; this.pos[k * 3 + 2] = z; this.col[k * 4 + 3] = 0; }
+  }
+
   /** `mid`: the middle of the picture, sim u; `keep`: who must be seen: x, y and how wide. */
   sync(w: World, alpha: number, dt: number, mid: readonly [number, number], keep: readonly (readonly [number, number, number])[], ground: (x: number, y: number) => THREE.Vector3): void {
     if (!this.ferns) this.make();
     const n = furrowLength(w), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color(), ease = 1 - Math.exp(-dt * 8);
-    let count = 0, px = 0, py = 1;
+    let count = 0, px = 0, py = 1, first = -1, lx = 0, ly = 0, lz = 0;
     for (let q = 0; q < TRAIL_KEPT; q++) {
       const a = furrowMark(w, Math.min(q, n - 1)), b = furrowMark(w, Math.min(q + 1, n - 1)), age = (w.clock[0] + alpha - a.since) / 60;
       const dx = a.x - b.x, dy = a.y - b.y, l = Math.hypot(dx, dy);
       if (l > 1e-6) { px = -dy / l; py = dx / l; }
-            for (let e = 0; e < 4; e++) {
+      const far = q >= n || Math.hypot(a.x - mid[0], a.y - mid[1]) > NEAR;
+      // (out of the picture: all of it in one spot at the edge, with no look at the ground)
+      if (far) { this.fold(q, lx, ly, lz); continue; }
+      for (let e = 0; e < 4; e++) {
         const s = [-1, -0.55, 0.55, 1][e] * (EARTH + 0.35 * (hash(a.k * 3.1 + e * 7.7) - 0.5)), g = ground(a.x + px * s, a.y + py * s), v = (q * 4 + e) * 3, c = (q * 4 + e) * 4, edge = e === 0 || e === 3;
-        this.pos[v] = g.x; this.pos[v + 1] = g.y + 0.1; this.pos[v + 2] = g.z;
+        this.pos[v] = g.x; this.pos[v + 1] = g.y + 0.1; this.pos[v + 2] = lz = g.z; lx = g.x; ly = g.y;
+        if (first < 0) { first = q; for (let k = 0; k < q; k++) this.fold(k, lx, ly, lz); }
         const lit = 0.8 + 0.35 * hash(a.k * 1.7 + e * 3.3);
         this.col[c] = 0.105 * lit; this.col[c + 1] = 0.058 * lit; this.col[c + 2] = 0.032 * lit; this.col[c + 3] = edge || q === 0 || q >= n - 1 ? 0 : 0.92 - 0.35 * smooth(GROWS.first, GROWS.full, age);
       }
-      if (!this.ferns || q >= n || a.k % EVERY || Math.hypot(a.x - mid[0], a.y - mid[1]) > NEAR) continue;
+      if (!this.ferns || a.k % EVERY) continue;
       for (let f = 0; f < EACH; f++) {
         const s = a.k * 13.7 + f * 5.3, side = ((f + hash(s)) / EACH) * 2 - 1, along = (hash(s + 1.9) - 0.5) * EVERY * 0.5;
         const x = a.x + px * side * REACH - py * along, y = a.y + py * side * REACH + px * along;

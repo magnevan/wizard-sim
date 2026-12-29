@@ -8,6 +8,7 @@
  */
 import { ARCH } from './archetypes';
 import { THING, carriedBy, layThing, moveThing, thingOf, withCarry } from './carry';
+import { canAct } from './cast';
 import { T } from './config';
 import { withEnemyMagic } from './enemy-magic';
 import { len } from './geom';
@@ -91,7 +92,7 @@ function tickFurrow(w: World): void {
 function hang(w: World, inputs: readonly PlayerInput[]): number {
   let used = 0;
   for (let i = 0; i < MAX_SEATS; i++) {
-    if (!inputs[i] || !w.seats.active[i] || !(inputs[i].buttons & ~w.seats.prevButtons[i] & BTN.use) || !byHook(w, i)) continue;
+    if (!inputs[i] || !w.seats.active[i] || !(inputs[i].buttons & ~w.seats.prevButtons[i] & BTN.use) || !canAct(w, i) || !byHook(w, i)) continue;
     const h = hookAt(w);
     moveThing(w, carriedBy(w, i)!.k, h.x, h.y, true);
     w.enc.state[E.phase] = FURROW_PHASE.home; w.enc.state[E.t] = 0;

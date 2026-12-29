@@ -150,7 +150,7 @@ export const ARCHETYPES: readonly Archetype[] = [
   // Whoever is caught where a fight is (bystanders.ts): walks about their day, and no part of any fight.
   { id: 'bystander', name: 'Villager', question: 'Who lives here?', radius: 0.45, hp: 999, speed: 3.6, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, apart: true, sight: 0.01 },
   // (43 is another branch's)
-  { id: 'kept-43', name: '', question: '', radius: 0.4, hp: 1, speed: 0, attack: 0, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0 },
+  { id: 'kept-43', name: '', question: '', radius: 0.4, hp: 999, speed: 0, attack: 0, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, sight: 0.01 },
   // A stretch of the ox who follows a bell (ox.ts): what spells and blades meet of him.
   { id: 'ox', name: 'Ox', question: 'Where is his bell?', radius: 2, hp: 999, speed: 0, attack: ATTACK.melee, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, shrugs: true, sight: 0.01 },
 ];

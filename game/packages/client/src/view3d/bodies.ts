@@ -15,7 +15,7 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, charging, heaving, windupOf, soakOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isOx, charging, heaving, windupOf, soakOf, type World } from '@wizard-sim/sim';
 import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
@@ -183,8 +183,8 @@ export class Bodies3D {
     for (let i = 0; i < MAX_BODIES; i++) {
       this.lastFx[i] = null;
       // the infirmary's vine knots have no body: the vines over the well and its lines are what you see (and cut).
-      // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts, straw bales by view3d/yard-fire.ts, a portal by view3d/enemy-magic.ts, the armillary's loose ring by view3d/court-ring.ts, bees by view3d/fx/goblin-jobs.ts, a war drum by view3d/war-drums.ts.
-      if (!b.kind[i] || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale || b.arch[i] === ARCH.tear || b.arch[i] === ARCH.ring || b.arch[i] === ARCH.lamp || b.arch[i] === ARCH.bees || b.arch[i] === ARCH.wardrum))) { this.release(i); continue; }
+      // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts, straw bales by view3d/yard-fire.ts, a portal by view3d/enemy-magic.ts, the armillary's loose ring by view3d/court-ring.ts, bees by view3d/fx/goblin-jobs.ts, a war drum by view3d/war-drums.ts, the ox by view3d/ox.ts.
+      if (!b.kind[i] || isOx(real, i) || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale || b.arch[i] === ARCH.tear || b.arch[i] === ARCH.ring || b.arch[i] === ARCH.lamp || b.arch[i] === ARCH.bees || b.arch[i] === ARCH.wardrum))) { this.release(i); continue; }
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);

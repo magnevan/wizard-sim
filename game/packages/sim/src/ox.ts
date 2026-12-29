@@ -67,11 +67,11 @@ export const hasOx = (w: World): boolean => !!w.ox && w.ox.state[S.n] > 0;
 /** Mark `back` of his trail, counted from the newest. */
 const mark = (o: Ox, back: number): number => (o.state[S.head] - back + TRAIL_KEPT) % TRAIL_KEPT;
 
-/** The marks of his furrow, the newest first, for whoever draws it: `n` of them, each where and when. */
+/** The marks of his furrow, the newest first, for whoever draws it: each where, when, and `k`, its place in the ring, which it keeps. */
 export const furrowLength = (w: World): number => w.ox?.state[S.n] ?? 0;
-export function furrowMark(w: World, back: number): { x: number; y: number; since: number } {
+export function furrowMark(w: World, back: number): { k: number; x: number; y: number; since: number } {
   const o = w.ox!, k = mark(o, back);
-  return { x: o.trail[k * 2], y: o.trail[k * 2 + 1], since: o.since[k] };
+  return { k, x: o.trail[k * 2], y: o.trail[k * 2 + 1], since: o.since[k] };
 }
 
 /** The point `d` u behind his chest along his trail. */
@@ -85,12 +85,12 @@ function behind(o: Ox, d: number): [number, number] {
   return [x, y];
 }
 
-export interface OxNow { does: number; t: number; /** His chest, his middle and his hind part. */ chest: readonly [number, number]; middle: readonly [number, number]; hind: readonly [number, number]; face: number; speed: number; went: number; /** Ticks left of shaking his head. */ shakes: number }
+export interface OxNow { does: number; t: number; /** His chest, his middle and his hind part. */ chest: readonly [number, number]; middle: readonly [number, number]; hind: readonly [number, number]; face: number; speed: number; went: number; /** Ticks left of shaking his head. */ shakes: number; /** The bodies along his back, fore to hind. */ bodies: readonly number[] }
 /** Him, for whoever draws him, or null where there is none. */
 export function oxNow(w: World): OxNow | null {
   if (!hasOx(w)) return null;
   const o = w.ox!, a = o.at;
-  return { does: o.state[S.does], t: o.state[S.t], chest: [a[A.x], a[A.y]], middle: behind(o, OX.long / 2), hind: behind(o, OX.long), face: a[A.face], speed: a[A.v], went: a[A.went], shakes: o.state[S.shake] };
+  return { does: o.state[S.does], t: o.state[S.t], chest: [a[A.x], a[A.y]], middle: behind(o, OX.long / 2), hind: behind(o, OX.long), face: a[A.face], speed: a[A.v], went: a[A.went], shakes: o.state[S.shake], bodies: [0, 1, 2].map((q) => o.state[S.body + q] - 1) };
 }
 
 /** Is body i a part of him? */

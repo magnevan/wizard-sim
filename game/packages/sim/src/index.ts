@@ -115,7 +115,7 @@ export * from './floes';
 export * from './wagons';
 export * from './carry';
 export * from './ox';
-export { FURROW, FURROW_PHASE, byHook, furrowPhase, hookAt } from './furrow';
+export { FURROW, FURROW_PHASE, byHook, furrowPhase, furrowT, hookAt } from './furrow';
 export * from './bend';
 export * from './runners';
 export * from './court-chase';

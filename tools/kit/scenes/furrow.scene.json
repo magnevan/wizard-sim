@@ -608,6 +608,39 @@
     25.0
    ],
    "front": "S"
+  },
+  {
+   "id": "fern-0",
+   "kind": "loose",
+   "piece": "dress.fern",
+   "at": [
+    4.5,
+    39.7
+   ],
+   "h": 0,
+   "bearing": 40
+  },
+  {
+   "id": "fern-1",
+   "kind": "loose",
+   "piece": "dress.fern",
+   "at": [
+    5.5,
+    44.1
+   ],
+   "h": 0,
+   "bearing": 150
+  },
+  {
+   "id": "fern-2",
+   "kind": "loose",
+   "piece": "dress.fern",
+   "at": [
+    2.5,
+    40.5
+   ],
+   "h": 0,
+   "bearing": 260
   }
  ]
 }

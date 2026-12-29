@@ -35,6 +35,8 @@ const GROUPS: readonly (readonly number[])[] = [
 const E = { phase: 1, t: 2, woke: 3 } as const;
 
 export const furrowPhase = (w: World): number => w.enc.state[E.phase];
+/** Ticks since that phase began. */
+export const furrowT = (w: World): number => w.enc.state[E.t];
 /** The hook by the barn door. */
 export const hookAt = (w: World): { x: number; y: number } => markerOf(w.def, 'hook-0')!;
 /** Could seat i hang up the bell from where they stand? */

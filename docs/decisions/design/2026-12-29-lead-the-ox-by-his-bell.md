@@ -13,11 +13,11 @@ The first step of the story of the long furrow, in one test room (`#furrow`): is
 - **Nothing hurts him.** A blow, a friend's too, makes him shake his head and stand for a moment, at most once in five seconds.
 - **He pins nobody.** Wizards are moved aside; goblins go under his feet. He breaks log fences and a wizard's stone walls.
 - **Come at his head with the bell and he backs off**, so whoever leads him into a narrow place can get out again.
-- **Ferns grow in the furrow behind him**: bare earth, then knee-high, then over a wizard's head. The tall ones stand only on the side away from the camera, and bow down where somebody is.
+- **Ferns grow in the furrow behind him**: bare earth, then knee-high, then over a wizard's head. The tall ones stand only on the side away from the camera, and bow down where somebody is. The ox himself is drawn thin while a wizard is behind him.
 
 **Why.** One carries and the others clear the road, and any of them can swap: a job for each in a party, and still a walk for one alone. The fight comes to the road he is on, so where you put the bell down is a choice.
 
-**What it costs.** One more meaning for X, and a picture of the ox that takes up a good part of the screen.
+**What it costs.** One more meaning for X, and an ox who takes up a third of the screen. Whoever leads him walks ahead, so they see little of the furrow, and on a stretch that goes north the ox is mostly under the rune bar for them.
 
 **Rejected.**
 - The bell taken out of a friend's hands: two pressing X at once would snatch it back and forth.

@@ -5,7 +5,7 @@ import { turretZap } from './turret';
  * keyed by its tick, so a replayed step doesn't add one twice and a rewind drops what it undid. This file decides what
  * is noted and which families' real effects draw it (`real`); standins.ts only draws.
  */
-import { EL, EV, GUARD, MAX_SEATS, N_EL, imbueLine, ringReach, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, EV, GUARD, MAX_SEATS, N_EL, TERRAIN, imbueLine, ringReach, specOf, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import { GeyserWatch, type GeyserGo } from './geyser';
 import { blinkArea, burstSpec, selfDraws, GEYSER_STEAM, isWaterBurst, isWaterNova, isWaterRain, isShockBurst, isColdBurst, isColdFog, isColdNova, isScaldSelf, isSteamBurst, isSteamNova, isArcaneBurst, isArcaneCarried, isArcaneNova, isFireBurst, isFireNova, isFirePatch, isZoneBlast, isIceBurst, isIceNova, isIcePatch, isEarthLine, isEarthQuake, isLifeBurst, isLifeNova, isLifePalm, isLifeThrown } from './from-sim';
 import { TickList } from './tick-list';
@@ -96,6 +96,7 @@ export class StandinNotes {
     switch (e.kind) {
       case 'burst': {
         if (e.ev === EV.dismiss || e.ev === EV.wellDry || e.ev === EV.gutter) return;
+        if (w.doors && e.who === TERRAIN && !e.ev) return;   // the doors, the king and his hands draw their own (oath-people.ts, oath-marks.ts): a ring here reads as a warning
         if (e.ev === EV.boil && !this.standin.water && !this.standin.steam) return;   // boil.ts
         const cast = seatSpec(), sp = cast && burstSpec(w, e, cast);
         // a geyser going off bursts with its extra, drawn by that element's own effect (geyser.ts)

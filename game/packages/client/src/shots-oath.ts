@@ -3,7 +3,7 @@
  * ring walks), `sword` (the king's blow is about to come down over the doors on seat 0), `inside` (seat 0 is in there with him), `hands` (he
  * has called them under both), `burns` (a door burns, and the next), `open` (the ring is broken, and he comes), `holds` (Yrsa and the
  * knights shove it back at the way out), `yrsa` (the same, with a wizard on each side of her), `horn` (the round is won, and everything
- * stands still), `film` (to be stepped on: seat 0 burns the doors and draws his blows, half of them fall after 4 s, and he comes).
+ * stands still), `film` (to be stepped on: seat 0 draws his blows and seat 1 burns the doors, half of which catch after a second, and he comes).
  */
 import { ARCH, BTN, DOOR_IS, EL, FORM, KIND, MAX_SEATS, NO_INPUT, OATH_PHASE, MOVE, doorsNow, formNow, hitsDoor, kingNow, moment, oathNow, oathSite, quantize, step, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { View3D } from './view3d/view3d';
@@ -12,14 +12,14 @@ export function stageOath(world: World, view: View3D, part: string, ticks: numbe
   const b = world.bodies, { mid } = oathSite(world);
   /** Where each stands round the ring, or before the row: turns, and u from its middle. */
   const spots: readonly (readonly [number, number])[] = part === 'open' ? [[0.12, 5.5], [0.4, 6], [0.62, 5.5], [0.85, 6]] : part === 'sword' ? [[0.2, 6.3], [0.42, 8.5], [0.7, 8.5], [0.9, 8.5]] : part === 'inside' ? [[0.2, 2.6], [0.4, 8], [0.7, 8.4], [0.9, 8]] : part === 'film' ? [[0.2, 6.2], [0.45, 7.6], [0.7, 8.5], [0.9, 8.5]] : part === 'hands' ? [[0.17, 9.5], [0.4, 9.5], [0.7, 9.5], [0.9, 9.5]] : [[0.17, 8], [0.4, 8], [0.66, 8.2], [0.88, 8]];
-  /** The film's own ticks, and what seat 0 does in them: Fire for a while, then a breath, and away from him as a blow comes. */
+  /** The film's own ticks, and what each does in them: Fire for a while, then a breath, and away from him as a blow comes; seat 0 casts only once he is out. */
   let shown = -1;
   const plays = (s: number, go: { moveX: number; moveY: number }): PlayerInput => {
-    const now = oathNow(world)!, king = kingNow(world)!, k = now.king, open = now.phase === OATH_PHASE.open, me = { x: b.x[s], y: b.y[s] }, beat = (shown + s * 45) % 110;
+    const now = oathNow(world)!, king = kingNow(world)!, k = now.king, open = now.phase === OATH_PHASE.open, me = { x: b.x[s], y: b.y[s] }, beat = (shown + s * 45) % 110, casts = s > 0 || open;
     const door = doorsNow(world).filter((d) => d.form === FORM.ring && d.is === DOOR_IS.up && !d.burnt).sort((p, q) => Math.hypot(p.x - me.x, p.y - me.y) - Math.hypot(q.x - me.x, q.y - me.y))[0], at = open || !door ? { x: b.x[k], y: b.y[k] } : door;
     const dx = me.x - b.x[k], dy = me.y - b.y[k], l = Math.hypot(dx, dy) || 1, flees = king.how && king.t > 0.45 && king.t < king.how.winds && l < king.how.reach + 0.8;
     const move = flees ? { moveX: (dx / l) * 127, moveY: (dy / l) * 127 } : open ? { moveX: 0, moveY: 0 } : go;
-    return quantize({ ...NO_INPUT, ...move, aimX: (at.x - me.x) * 32, aimY: (at.y - me.y) * 32, press0: beat === 0 ? EL.fire : 0, buttons: beat > 1 && beat < 80 ? BTN.force : 0 });
+    return quantize({ ...NO_INPUT, ...move, aimX: (at.x - me.x) * 32, aimY: (at.y - me.y) * 32, press0: casts && beat === 0 ? EL.fire : 0, buttons: casts && beat > 1 && beat < 80 ? BTN.force : 0 });
   };
   const next = (): void => {
     const f = formNow(world, part === 'row' ? FORM.row : FORM.ring), ready = oathNow(world)!.phase !== OATH_PHASE.waits;
@@ -33,7 +33,7 @@ export function stageOath(world: World, view: View3D, part: string, ticks: numbe
     });
     // (in to him all at once, as a blink puts them)
     if (part === 'inside' && f && f.y > mid.y - 9 && Math.hypot(b.x[0] - f.x, b.y[0] - f.y) > 4) { b.x[0] = f.x + 1; b.y[0] = f.y + 2.6; }
-    if (shown >= 0 && ++shown === 240) burn(Math.ceil((f?.n ?? 0) / 2));
+    if (shown >= 0 && ++shown === 75) burn(Math.ceil((f?.n ?? 0) / 2));
     view.beforeStep(world); step(world, inputs); view.afterStep(world);
     for (let s = 0; s < MAX_SEATS; s++) b.hp[s] = b.maxHp[s];
   };

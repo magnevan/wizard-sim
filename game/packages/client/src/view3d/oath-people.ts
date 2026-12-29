@@ -3,7 +3,7 @@
  * the levy move by oathBodyFx too. why: design/2026-12-29-doors-the-dead-carry
  */
 import * as THREE from 'three';
-import { ARCH, DOOR_IS, HANDS, MOVE, OATH, OATH_PHASE, carriesDoor, doorNow, hornNow, kingNow, oathNow, type World } from '@wizard-sim/sim';
+import { ARCH, DOOR_IS, HANDS, MAX_DOORS, MOVE, OATH, OATH_PHASE, carriesDoor, doorNow, hornNow, kingNow, oathNow, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 import { hash } from './fx/math';
 import { toCamera } from './moment-view';
@@ -12,15 +12,30 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 type At = readonly [number, number];
 const clamp = (x: number, a = 0, b = 1): number => Math.max(a, Math.min(b, x));
 
+/** Per door: which way its fork points, 1 levelled outwards, 0 upright, -1 inwards, eased from frame to frame (OathView). */
+export const LEVELS = new Float64Array(MAX_DOORS);
+/** Whoever carries a door stands this far (u) to the right of its middle, so that the fork goes by its edge; and s to get there from under it. */
+const BESIDE = 0.62, STEPS = 0.25;
+/** The left forearm's place in the strap (art/model-pose.ts LivePose.hold). */
+const STRAP = [0.42, 1.2, -0.2] as const;
+/** A door's carrier: his left arm in the strap on its back, and the fork in his right hand, which goes with it: drawn back, thrust, and round with him when the forks turn on somebody inside. `u`: DoorNow.fork. */
+function bears(k: number, u: number): Pick<BodyFx, 'hold' | 'twist'> {
+  const l = LEVELS[k], m = Math.abs(l), thrust = u <= 1 ? -0.38 * u : 0.5 * Math.sin((u - 1) * Math.PI);
+  return { twist: 16 + (l < 0 ? 62 * m : 0), hold: { left: STRAP, right: l < 0 ? [0.1 - m * (0.5 + thrust), 1.12, 0.6 - 0.06 * m] : [0.1 + m * (0.08 + thrust), 1.08 + 0.1 * m, 0.6] } };
+}
 /** How fast (s, half-life) she settles from one clip into the next: her cloak hangs a little differently at the end of a clip than at the start of the one after it. */
 const SETTLES = 0.22;
 export const LOOKS = { king: 'oath-king', yrsa: 'oath-yrsa' } as const;
 /** His blows: each clip's blow lands on the second the fight has it land (SWORD's `winds`), and starts with the move. why: code/2026-12-29-the-oaths-bodies-are-posed-by-script */
 const BLOWS: Readonly<Record<number, string>> = { [MOVE.over]: 'chop', [MOVE.round]: 'sweep', [MOVE.cut]: 'cut', [MOVE.back]: 'back', [MOVE.cleave]: 'cleave' };
+/** s into the chop at which his sword stands upright. */
+const RAISED = 0.3;
 /** The horn (s since he raised it, hornNow): it is at his mouth from `up` to `out`; when she sinks to one knee, when she gets up, and how long it all is. `short`: the blast that brings the hands. */
 const HORN = { up: 0.62, out: 2.3, sinks: 1.9, stands: 3.1, all: 5, short: { up: 0.38, out: 0.82 } } as const;
 /** s of their one-shot clips. */
 const LASTS = { stagger: 1.4, horncall: 3, brace: 1, shove: 1.2, kneeldown: 1, kneelup: 1.3 } as const;
+/** How far (radians) her cloak swings out behind as she shoves. */
+const CLOAK = 0.5;
 /** s before they shove that her lunge starts, so that her shield meets the doors as they go. */
 const LUNGE = 0.45;
 /** The knights' `kneelup` clip, which they also go down by: s at which they are down, and stand, and how long going down takes. */
@@ -31,11 +46,12 @@ export function oathBodyFx(w: World, i: number, more: number): BodyFx | null {
   if (!w.oath) return null;
   const arch = w.bodies.arch[i], still = { lift: 0, lean: 0, away: [1, 0] as [number, number], flash: 0 };
   if (arch === ARCH.skeleton) {
-    // both arms to the door: before it, over its head on the way in, and under it when it lies flat
+    // his shield and his fork; both arms over his head on the way in, and under it when it lies flat
     const k = carriesDoor(w, i), d = k < 0 ? null : doorNow(w, k);
     if (!d) return null;
+    const a = w.bodies.face[i] * Math.PI * 2, u = BESIDE * clamp((d.t + more) / 60 / STEPS);
     if (d.is === DOOR_IS.flat) return { ...still, stoop: 0.85 + 0.12 * Math.sin((d.t + more) / 5), reach: [1, 1, -0.9, 0.3], props: [] };
-    return d.is === DOOR_IS.comes ? { ...still, reach: [1, 1, 1.2, 0.5], props: [] } : { ...still, stoop: 0.16, reach: [1, 1, 0.05, 0.55], props: [] };
+    return d.is === DOOR_IS.comes ? { ...still, reach: [1, 1, 1.2, 0.5], props: [] } : { ...still, stoop: 0.12, off: [-Math.sin(a) * u, Math.cos(a) * u], props: [], ...bears(k, d.fork) };
   }
   const now = arch === ARCH.king || arch === ARCH.yrsa || arch === ARCH.oathKnight ? oathNow(w) : null, horn = hornNow(w), t = horn < 0 ? -1 : horn + more / 60;
   if (!now) return null;
@@ -47,7 +63,9 @@ export function oathBodyFx(w: World, i: number, more: number): BodyFx | null {
     if (t < 0 && BLOWS[k.move]) return { ...still, sidles: true, move: BLOWS[k.move], t: s, walk: 'legs' };
     // (thrown back with his ring, or it has just come down round him)
     if (now.shoves > 0) return { ...still, move: 'stagger', t: Math.min(LASTS.stagger, now.shoves * OATH.shove.takes) };
-    if (now.phase === OATH_PHASE.open && (now.t + more) / 60 < LASTS.stagger) return { ...still, move: 'stagger', t: (now.t + more) / 60, walk: 'whole', soft: SETTLES, sidles: true };
+    if (now.phase === OATH_PHASE.open && (now.t + more) / 60 < LASTS.stagger) return { ...still, move: 'stagger', t: (now.t + more) / 60 };
+    // (held at the way out, or on his way through it, he has his sword up: on a level it would go through his own doors)
+    if (now.winds > 0 || now.dazed || now.phase === OATH_PHASE.through) return { ...still, move: 'chop', t: RAISED + 0.03 * Math.sin(clock * 2.4), walk: 'legs', soft: SETTLES, sidles: true };
     return { ...loops('idle', 5), sidles: true };
   }
   const k = now.allies.indexOf(i);
@@ -61,7 +79,9 @@ export function oathBodyFx(w: World, i: number, more: number): BodyFx | null {
     if (now.knelt[k] >= 0) return up > 0 ? { ...still, move: 'kneelup', t: up, soft: SETTLES } : down(knelt);
     if (now.winds > 0 || now.shoves > 0) {
       const s = (now.shoves > 0 ? OATH.shove.winds + now.shoves * OATH.shove.takes : now.winds * OATH.shove.winds), lunge = s - OATH.shove.winds + LUNGE;
-      return lunge < 0 ? { ...still, move: 'brace', t: Math.min(s, LASTS.brace), walk: 'legs' } : lunge < LASTS.shove ? { ...still, move: 'shove', t: lunge, walk: 'legs' } : { ...loops('bracehold', 2), walk: 'legs' };
+      // (these clips let the cloak hang; walking under them, her heels would come through it)
+      const cloak = CLOAK * clamp(s / 0.25);
+      return lunge < 0 ? { ...still, move: 'brace', t: Math.min(s, LASTS.brace), walk: 'legs', cloak } : lunge < LASTS.shove ? { ...still, move: 'shove', t: lunge, walk: 'legs', cloak } : { ...loops('bracehold', 2), walk: 'legs', cloak };
     }
     return loops('idle', 4);
   }

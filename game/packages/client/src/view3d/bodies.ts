@@ -245,6 +245,9 @@ export class Bodies3D {
         if (fx?.glance) p.glance = fx.glance;
         if (fx?.stoop) p.stoop = fx.stoop;
         if (fx?.reach) p.reach = fx.reach;
+        if (fx?.hold) p.hold = fx.hold;
+        if (fx?.cloak) p.cloak = fx.cloak;
+        if (fx?.twist) p.turn = fx.twist;
         if (fx?.seated) p.seated = fx.seated;
         if (fx?.ears) p.ears = fx.ears;
         if (fx?.props) p.props = fx.props;
@@ -408,6 +411,20 @@ export class Bodies3D {
     sh.inst!.root.updateWorldMatrix(true, true);
     const [l, r] = hands.map((h) => { const end = h.children.find((o) => /Hand_End$/.test(o.name)); return h.getWorldPosition(new THREE.Vector3()).lerp((end ?? h).getWorldPosition(new THREE.Vector3()), 0.6); });
     return [l, r];
+  }
+  /** The middle of body i's right palm (scene u), of one whose hands have fingers, as posed this frame, or null if it isn't drawn as a model. */
+  palm(i: number): THREE.Vector3 | null {
+    const sh = this.shown[i], hand = sh?.inst?.hands?.[1], knuckle = hand?.children.find((o) => /Middle1$/.test(o.name));
+    if (!hand || !knuckle || !sh!.holder.visible) return null;
+    sh!.inst!.root.updateWorldMatrix(true, true);
+    return hand.getWorldPosition(new THREE.Vector3()).lerp(knuckle.getWorldPosition(new THREE.Vector3()), 0.8);
+  }
+  /** The thing `name` that body i holds, as posed this frame, or null if it isn't drawn as a model or has none. */
+  held(i: number, name: string): THREE.Object3D | null {
+    const sh = this.shown[i], o = sh?.holder.visible ? sh.inst?.root.getObjectByName(name) : undefined;
+    if (!o) return null;
+    sh!.inst!.root.updateWorldMatrix(true, true);
+    return o;
   }
   /** The middle of the thing `name` that body i holds (scene u), as posed this frame, or null if it isn't drawn as a model or has none. */
   heldAt(i: number, name: string): THREE.Vector3 | null {

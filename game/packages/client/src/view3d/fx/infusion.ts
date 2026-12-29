@@ -327,6 +327,10 @@ export interface BodyFx {
   stoop?: number;
   reach?: readonly [number, number, number, number?];
   ears?: readonly [number, number];
+  /** Where its palms are, its cloak swung out behind, and the whole body turned to its right (degrees), over whatever it does (art/model-pose.ts LivePose). */
+  hold?: { left?: readonly [number, number, number]; right?: readonly [number, number, number] };
+  cloak?: number;
+  twist?: number;
   /** Sitting, 0..1 (art/model-pose.ts LivePose). */
   seated?: number;
   /** What walking does to that clip: `legs` walks under it, `whole` replaces it. Unset, it plays as it is. */

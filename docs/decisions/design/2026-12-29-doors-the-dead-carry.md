@@ -21,7 +21,7 @@ How doors work in "The oath", and the first of three rounds against King Sverre,
 **The ring.**
 - **Doors by party:** 6, 7, 8 and 9 for one to four wizards, on a circle of 4.4 to 5.3 u, with gaps a wizard fits through. Four doors on so wide a circle looked like nothing.
 - **It walks straight for the way out and turns slowly**, so that the gaps come round. What finds a gap hurts him a little.
-- **With half its doors gone it breaks** for 7 s, and he can be hurt in full; then new doors come running from the barrow and close round him wherever he has got to, and round whoever is still beside him. A door lying flat still counts as there. The round takes a third of his health and no more.
+- **With half its doors gone it breaks** for 8 s, and he can be hurt in full: he reels for the first second and a half and comes for them after that; then new doors come running from the barrow and close round him wherever he has got to, and round whoever is still beside him. A door lying flat still counts as there. The round takes a third of his health and no more.
 - **Yrsa and one to five knights shove it back** at the way out. Each shove costs one of them their breath, Yrsa last. With nobody left to shove he walks out, and the round starts over: new doors, and his wounds stay. Breaking the ring gives them their breath back.
 - **Everybody away, or everybody down, starts the round over** too. Whoever is out is back on their feet when the king comes and when the round starts over.
 - **The horn ends the round**: everything stands still while he says his line and she answers. In a match that has seen it, they say it in the midst of play.

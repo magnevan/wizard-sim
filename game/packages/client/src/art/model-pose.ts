@@ -105,6 +105,10 @@ export interface LivePose {
   stoop?: number;
   /** The arms held out ahead over whatever the clip does with them: how much of the way the left and the right go (0..1), and how high they point (radians, 0 level, a quarter turn straight up); and how far out to the sides (0.6 where unset, a share of how far ahead). */
   reach?: readonly [left: number, right: number, up: number, wide?: number];
+  /** Where the palms are, whatever the clip does with the arms: ahead of the body's middle, over the ground and to its right (model units, by the way the body faces). As far towards it as the arm goes. */
+  hold?: { left?: readonly [number, number, number]; right?: readonly [number, number, number] };
+  /** A cloak with bones of its own swung out behind from the shoulders this far (radians), clear of the heels. */
+  cloak?: number;
   /** Sitting (0..1): the thighs swung up level ahead and the shins hanging, the feet a little apart. How low the body sits is its caller's. */
   seated?: number;
   /** Ears with bones of their own (tools/sprites-3d/ears.py): how far they hang, and how far they are swept back (radians). */
@@ -728,6 +732,35 @@ function reach(inst: Inst, left: number, right: number, up: number, wide = 0.6):
     }
   }
 }
+/** u from a wrist to the middle of its palm. */
+const PALM = 0.09;
+/** Puts the palms where LivePose.hold has them: the elbow bends down, and out from the other shoulder. */
+function hold(inst: Inst, by: NonNullable<LivePose['hold']>): void {
+  inst.body.updateWorldMatrix(true, true);
+  const at = (o: THREE.Object3D): THREE.Vector3 => o.getWorldPosition(new THREE.Vector3()), size = inst.body.getWorldScale(new THREE.Vector3()).y;
+  const shoulders = ['Left', 'Right'].map((s) => inst.root.getObjectByName(s + 'Arm'));
+  if (!shoulders[0] || !shoulders[1]) return;
+  const out = at(shoulders[0]).sub(at(shoulders[1])).setY(0).normalize();
+  for (const [side, to, way] of [['Left', by.left, 1], ['Right', by.right, -1]] as const) {
+    const joints = ['Arm', 'ForeArm', 'Hand'].map((n) => inst.root.getObjectByName(side + n));
+    if (!to || !joints[0] || !joints[1] || !joints[2]) continue;
+    const [arm, fore, hand] = joints as THREE.Object3D[], s = at(arm), a = s.distanceTo(at(fore)), b = at(fore).distanceTo(at(hand)) + PALM * size;
+    const goal = new THREE.Vector3(-to[2], to[1], to[0]).applyMatrix4(inst.body.matrixWorld), line = goal.clone().sub(s), d = Math.min(line.length(), (a + b) * 0.995);
+    line.normalize();
+    const bend = new THREE.Vector3(0, -1, 0).addScaledVector(out, way * 0.6); bend.addScaledVector(line, -bend.dot(line)).normalize();
+    const along = (a * a - b * b + d * d) / (2 * d || 1), off = Math.sqrt(Math.max(0, a * a - along * along)), elbow = s.clone().addScaledVector(line, along).addScaledVector(bend, off);
+    turnBone(arm, new THREE.Quaternion().setFromUnitVectors(at(fore).sub(s).normalize(), elbow.clone().sub(s).normalize()));
+    fore.updateWorldMatrix(true, true);
+    const e = at(fore);
+    turnBone(fore, new THREE.Quaternion().setFromUnitVectors(at(hand).sub(e).normalize(), s.clone().addScaledVector(line, d).sub(e).normalize()));
+  }
+}
+/** Swings the cloak's two sides out behind (LivePose.cloak). */
+function cloak(inst: Inst, by: number): void {
+  inst.body.updateWorldMatrix(true, true);
+  const side = new THREE.Vector3(1, 0, 0).transformDirection(inst.body.matrixWorld);
+  for (const n of ['LeftCloak1', 'RightCloak1']) { const bone = inst.root.getObjectByName(n); if (bone?.parent) turnBone(bone, new THREE.Quaternion().setFromAxisAngle(side, by)); }
+}
 /** Sits it down (LivePose.seated): each thigh forward, each shin back down. */
 function seat(inst: Inst, k: number): void {
   inst.body.updateWorldMatrix(true, true);
@@ -835,6 +868,8 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   if (p.glance) glance(inst, p.glance);
   if (p.stoop) stoop(inst, p.stoop);
   if (p.reach) reach(inst, ...p.reach);
+  if (p.hold) hold(inst, p.hold);
+  if (p.cloak) cloak(inst, p.cloak);
   if (p.seated) seat(inst, p.seated);
   if (p.ears) ears(inst, ...p.ears);
   const looping = !!p.loop || !!m.meta.clips[clipName]?.stride;   // walk and run wrap round: their time going back is no cut

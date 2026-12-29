@@ -123,9 +123,9 @@ function tickHands(w: World, king: number): void {
 
 /**
  * Once a tick, with his ring where it now is. `loose`: it is broken, and he goes where he likes, no further than `far` u from (mx, my); from further off he goes back there at a run.
- * `rests`: he is thrown about, or walks out for good. `calls`: he may call the hands.
+ * `near`: u from his ring's middle that he keeps within, back to there at a walk. `rests`: he is thrown about, reels, or walks out for good. `calls`: he may call the hands.
  */
-export function kingFights(w: World, king: number, o: { loose: boolean; rests: boolean; calls: boolean; mx: number; my: number; far: number }): void {
+export function kingFights(w: World, king: number, o: { loose: boolean; rests: boolean; calls: boolean; near: number; mx: number; my: number; far: number }): void {
   const { sword: n, swordAt: at } = w.oath!, b = w.bodies, f = formNow(w, FORM.ring)!, held = b.stun[king] > 0 || b.frozen[king] > 0 || b.down[king] > 0;
   tickHands(w, king);
   if (o.loose) { at[KA.x] = b.x[king] - f.x; at[KA.y] = b.y[king] - f.y; } // (loose, the rock and the barrow stop him like anybody)
@@ -168,7 +168,8 @@ export function kingFights(w: World, king: number, o: { loose: boolean; rests: b
     if (n[K.t] >= T(HANDS.blast)) { begin(w, king, MOVE.none); n[K.hands] = T(HANDS.rests); n[K.rest] = T(0.4); }
   }
   // where he may be: in his ring, or with it broken on the hollow's floor
-  const [cx, cy, most] = o.loose ? [o.mx, o.my, Math.max(o.far, len(f.x + at[KA.x] - o.mx, f.y + at[KA.y] - o.my) - SWORD.comes / 60)] : [f.x, f.y, ringR(f.n) - SWORD.clear], dx = x - cx, dy = y - cy, d = len(dx, dy);
+  const step = (o.loose ? SWORD.comes : SWORD.walks) / 60, clear = ringR(f.n) - SWORD.clear, had = len(at[KA.x], at[KA.y]);
+  const [cx, cy, most] = o.loose ? [o.mx, o.my, Math.max(o.far, len(f.x + at[KA.x] - o.mx, f.y + at[KA.y] - o.my) - step)] : [f.x, f.y, Math.min(clear, Math.max(o.near, had - step))], dx = x - cx, dy = y - cy, d = len(dx, dy);
   if (d > most) { x = cx + (dx / d) * most; y = cy + (dy / d) * most; }
   at[KA.x] = x - f.x; at[KA.y] = y - f.y;
   if (!o.loose) for (let k = 0; k < MAX_WALLS; k++) if ((solidWall(w.walls.type[k]) || isField(w, k)) && segLen(x, y, w.walls.x1[k], w.walls.y1[k], w.walls.x2[k], w.walls.y2[k]) < b.r[king]) heaveOver(w, k); // (his ring takes him along, whatever was raised in it)

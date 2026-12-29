@@ -42,8 +42,8 @@ export const OATH = {
   clear: 2.2,
   /** u further out from the barrow's stones that it forms up, so that nobody is shut in between. */
   steps: 2,
-  /** s it lies broken: as long as new doors take from the barrow; and u from the hollow's wall that he comes meanwhile, and s before they close that he is back. */
-  open: 7, home: { rim: 2, early: 0.5 },
+  /** s it lies broken: as long as new doors take from the barrow; s of them that he reels before he comes; u from its middle that he keeps while it is held or goes out for good, so that his sword is clear of the doors; u from the hollow's wall that he comes meanwhile, and s before they close that he is back. */
+  open: 8.2, reels: 1.4, packed: 0.3, home: { rim: 2, early: 0.5 },
   /** At the way out: s they brace, s they shove, u they shove it (and more for each knight beside Yrsa), and s it stands dazed. */
   shove: { winds: 1, takes: 1.6, far: 7, each: 1.6, daze: 0.8 },
   /** s that a shove leaves one of them on one knee, unless the ring is broken first; and s he walks, × faster, once nobody holds him, before the round starts over, the first `parts` s of which they get out of his way. */
@@ -293,7 +293,7 @@ export function tickOath(w: World, site: OathSite): boolean {
   }
   // (out of his ring he goes to the hollow's very rim, and is back in good time for the new doors to close round him)
   const loose = phase === OATH_PHASE.open, far = roams(w, site), home = far + ringR(f.n) - SWORD.clear, back = (T(OATH.open) - st[S.t]) / 60 - OATH.home.early;
-  kingFights(w, king, { loose, rests: st[S.shove] > 0 || st[S.daze] > 0, calls: phase === OATH_PHASE.walks, mx: site.mid.x, my: site.mid.y, far: Math.max(home, Math.min(site.r - OATH.home.rim, home + SWORD.comes * back)) });
+  kingFights(w, king, { loose, rests: st[S.shove] > 0 || st[S.daze] > 0 || (loose && st[S.t] < T(OATH.reels)), near: phase === OATH_PHASE.through || st[S.wind] > 0 ? OATH.packed : Infinity, calls: phase === OATH_PHASE.walks, mx: site.mid.x, my: site.mid.y, far: Math.max(home, Math.min(site.r - OATH.home.rim, home + SWORD.comes * back)) });
   if (loose) {
     // (the new doors make for wherever he has got to)
     const [x, y] = within(site, far, b.x[king], b.y[king]);

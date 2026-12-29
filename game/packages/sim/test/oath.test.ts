@@ -281,6 +281,13 @@ describe('the king, once his ring is broken', () => {
     run(w, T(OATH.open) + 2, () => { far(); most = Math.max(most, Math.hypot(b.x[king] - x, b.y[king] - y)); x = b.x[king]; y = b.y[king]; });
     expect(most * 60).toBeLessThan(SWORD.comes * 2 + 0.1); expect(oathNow(w)!.phase).toBe(OATH_PHASE.walks);
   });
+  it('reels first, and stays near the middle of a ring that is held, so that his sword is clear of the doors', () => {
+    const w = walking(), b = w.bodies, near = (): void => put(w, b.x[oathNow(w)!.king] + 3, b.y[oathNow(w)!.king]), king = breaks(w, near), x = b.x[king], y = b.y[king];
+    run(w, T(OATH.reels) - 2, near); expect(Math.hypot(b.x[king] - x, b.y[king] - y)).toBe(0); expect(kingNow(w)!.move).toBe(MOVE.none);
+    run(w, T(1.5), near); expect(kingNow(w)!.move).not.toBe(MOVE.none);
+    const held = walking(), at = (v: World, u: number): void => { const f = formNow(v, FORM.ring)!; put(v, f.x + u, f.y); }, off = (): number => Math.hypot(kingNow(held)!.x, kingNow(held)!.y); run(held, T(2), () => at(held, 9)); expect(off()).toBeGreaterThan(1.5);
+    run(held, T(0.9), () => { at(held, 9); held.oath!.state[5] = 5; }); expect(off()).toBeLessThan(OATH.packed + 0.1);
+  });
   it('leaves no hands behind when the round starts over, and counts only those who are there', () => {
     const w = room('king', 3); w.oath!.sword.fill(7); w.oath!.swordAt.fill(3); w.bodies.root[0] = 50; w.wilds!.idle[2] = 1e6;
     setOath(w, oathSite(w), 2, false);

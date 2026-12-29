@@ -1,6 +1,6 @@
 /**
  * The runes each friend has queued, in a row over their health bar: the icons of your own keys, grey while they wait for
- * the rune, bright while the spell winds up or charges and as it goes. Yours are on the banner over your keys.
+ * the rune, bright while the spell winds up or charges and as it goes. Yours are under your feet (self-marks.ts).
  * DOM over the view, written only when something changed.
  * why: design/2026-12-29-friends-queued-runes
  */

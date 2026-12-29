@@ -5,6 +5,8 @@ topic: Menus, UI and onboarding
 ---
 # The HUD shows your buffs with their time, and a click ends any Binding
 
+*Since 2026-12-29 the rings stand in that row too, and a buff of your own shows once: [the screen round your wizard](2026-12-29-the-screen-round-your-wizard.md).*
+
 **Decision.** The buffs you wear (Haste, Regeneration, Opening and the other auras) stand in the row of ward chips, after the wards. They are round, and the rim empties as the time runs out; in the last 3 s it pulses. One a friend gave you has their hat. A click ends that buff alone, whoever gave it.
 
 The Bindings' rings on the right take clicks too. Pointing at one says what it holds, and on whom. A click ends that one thing, wherever it is: a turret, a glyph, the orbitals, an aura on you or a friend, a conjured weapon, a wall, stone armour, a guard. An aura's ring empties with its time, so you can see how long a friend still has yours.

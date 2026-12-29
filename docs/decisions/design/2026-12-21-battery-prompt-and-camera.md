@@ -5,6 +5,8 @@ topic: The opening and the battery
 ---
 # Prompts sit over the health panel, and the battery's camera looks a little north
 
+*Since 2026-12-29 there is no health panel; the prompt stands left of the rune keys: [the screen round your wizard](2026-12-29-the-screen-round-your-wizard.md).*
+
 **Decision.** A lesson's prompt (the battery's, the yard's, the infirmary's) shows at the lower left of the view, over the health panel, and stays there while you drive a turret. The top of the view stays clear, and so does the ground at your wizard's feet. Round the battery's lotus turrets the camera aims a little north of your wizard, so you see more of the ground the enemies cross; it eases in as you walk up and out as you leave. The distance is `LEAD` in `game/packages/client/src/view3d/battery-lead.ts`.
 
 **Why.** Magne, pin p16 at the turrets, 2026-12-20: "Tooltip shouldn't be up top where enemies are. Camera should be centered a little more north".

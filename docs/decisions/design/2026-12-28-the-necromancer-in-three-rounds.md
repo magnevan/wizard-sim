@@ -9,7 +9,7 @@ topic: Enemies
 
 1. Those who stand round him with two guards at the way in, and after them the dead who climb out of the graves. When they have fallen: "Next page. Sir Edric. Sir Osmund. Up you get."
 2. Two dead knights. When they have fallen: "Everybody, then. From the top."
-3. Everybody once more, out of the graves. When they have fallen: "No. There's always another page." There isn't. He has only his own magic left, and stays open.
+3. Everybody once more, out of the graves. When they have fallen: "No. There's always another name before mine." There isn't ([why he says it](2026-12-29-afraid-of-dying.md)). He has only his own magic left, and stays open.
 
 Each friend adds to every round. Walk away, all of you, and after six seconds the round is whole again: those who fell get up, as many as there were, and the wounded mend. That goes for the last round too, even when he already stands alone. What he himself has lost stays lost. So nothing is won by regenerating out of sight.
 

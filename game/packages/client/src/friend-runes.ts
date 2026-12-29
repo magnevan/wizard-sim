@@ -15,44 +15,52 @@ const ICON = 24, ROW_H = 30, LEAST = 0.7;
 /** What a row shows: element ids, which are still waited for, and how far it is gone (0 there, 1 gone). */
 export interface Row { els: number[]; ghosts: boolean[]; lit: boolean; gone: number }
 
-/** Seat i's runes to show: the queue, else the spell being wound up or charged; `lit` for the spell. */
+/** Seat i's runes to show: the queue, else the spell being wound up or charged; `lit` for the spell, an Arcane burst or nova too, which charges with its runes still queued. */
 export function runesOf(w: World, i: number): Omit<Row, 'gone'> {
   const s = w.seats, at = i * QUEUE_MAX, n = s.queueLen[i];
   if (w.bodies.kind[i] !== KIND.wizard || w.bodies.downed[i]) return { els: [], ghosts: [], lit: false };
   if (n) {
     const els = Array.from(s.queue.subarray(at, at + n));
-    return { els, ghosts: els.map((id, k) => s.owe[at + k] > 0 || (id === EL.sigil && sigilWaits(w, i))), lit: false };
+    return { els, ghosts: els.map((id, k) => s.owe[at + k] > 0 || (id === EL.sigil && sigilWaits(w, i))), lit: s.weaponArm[i] > 0 && s.chargeT[i] > 0 };
   }
   const busy = s.phase[i] === PHASE.windup || s.phase[i] === PHASE.charge, els = busy ? Array.from(s.castQueue.subarray(at, at + s.castLen[i])) : [];
   return { els, ghosts: els.map(() => false), lit: true };
 }
 
-/** Is seat i busy with a cast of just these runes? */
-const wentOff = (w: World, i: number, els: readonly number[]): boolean =>
-  w.seats.phase[i] !== PHASE.idle && w.seats.castLen[i] === els.length && els.every((id, k) => w.seats.castQueue[i * QUEUE_MAX + k] === id);
-
 /** One seat's row over time: a cast's runes stay a moment, bright, as they go; a queue put away is just gone. */
 export class RuneRow {
   private last: Omit<Row, 'gone'> = { els: [], ghosts: [], lit: false };
+  /** `last` was still in the queue, not yet a spell on its way. */
+  private queued = false;
   private from = -1;
+  private phase = 0;
+  private timer = 0;
+
   update(w: World, i: number, t: number): Row {
-    const now = runesOf(w, i);
-    if (now.els.length) { this.last = now; this.from = -1; return { ...now, gone: 0 }; }
-    // (a blink winds up for no time at all: its queue is empty and it is already recovering)
+    const s = w.seats, now = runesOf(w, i), began = this.began(w, i), stands = w.bodies.kind[i] === KIND.wizard && !w.bodies.downed[i];
+    this.phase = s.phase[i]; this.timer = s.timer[i];
+    if (now.els.length) { this.last = now; this.queued = s.queueLen[i] > 0; this.from = -1; return { ...now, gone: 0 }; }
     if (this.last.els.length && this.from < 0) {
-      if (w.bodies.downed[i] || w.bodies.kind[i] !== KIND.wizard || !(this.last.lit || wentOff(w, i, this.last.els))) this.last = now;
-      else { this.from = t; this.last = { els: this.last.els, ghosts: this.last.els.map(() => false), lit: true }; }
+      if (stands && (!this.queued || began)) { this.from = t; this.last = { els: this.last.els, ghosts: this.last.els.map(() => false), lit: true }; }
+      else this.last = now;
     }
-    const gone = this.from < 0 ? 1 : (t - this.from) / GO_S;
+    const gone = this.from < 0 || !stands ? 1 : (t - this.from) / GO_S;
     if (gone >= 1 || gone < 0) { this.last = now; this.from = -1; return { ...now, gone: 1 }; }
     return { ...this.last, gone };
+  }
+
+  /** Has a cast of the queue last shown begun since the last frame? (A blink winds up for no time at all: it is recovering already.) */
+  private began(w: World, i: number): boolean {
+    const s = w.seats, p = s.phase[i], els = this.last.els;
+    const fresh = p !== PHASE.idle && (this.phase === PHASE.idle || (this.phase === PHASE.recover && (p !== PHASE.recover || s.timer[i] > this.timer)));
+    return fresh && s.castLen[i] === els.length && els.every((id, k) => s.castQueue[i * QUEUE_MAX + k] === id);
   }
 }
 
 const CSS = `
-.friend-runes { position: absolute; left: 0; top: 0; height: ${ROW_H}px; padding: 0 5px; display: flex; align-items: center; gap: 1px; border-radius: 9px; background: #120e1ab8; transform-origin: 0 0; pointer-events: none; will-change: transform; }
+.friend-runes { position: absolute; left: 0; top: 0; height: ${ROW_H}px; padding: 0 3px; display: flex; align-items: center; border-radius: 3px; background: #120e1ad0; transform-origin: 0 0; pointer-events: none; will-change: transform; }
 .friend-runes img { display: block; width: ${ICON}px; height: ${ICON}px; }
-.friend-runes img.ghost { filter: grayscale(1) brightness(.6); }
+.friend-runes img.ghost { filter: grayscale(.7) brightness(.85); }
 .friend-runes.lit { background: #4a3420d0; box-shadow: 0 0 9px 1px #ffd98aa0; }
 .friend-runes.lit img { filter: brightness(1.3); }
 `;
@@ -91,7 +99,7 @@ export class FriendRunes {
         r.root.classList.toggle('lit', now.lit);
         r.root.replaceChildren(...now.els.map((id, k) => { const e = document.createElement('img'); e.src = hudUrl(elementName(id)); if (now.ghosts[k]) e.className = 'ghost'; return e; }));
       }
-      const h = ROW_H * this.scale, wide = (now.els.length * (ICON + 1) - 1 + 10) * this.scale;
+      const h = ROW_H * this.scale, wide = (now.els.length * ICON + 6) * this.scale;
       const at = `translate(${Math.round(p.x - wide / 2)}px, ${Math.round(Math.max(2, p.y - h))}px) scale(${this.scale})`, fade = String(Math.round((1 - now.gone * now.gone) * 20) / 20);
       if (at !== r.at) r.root.style.transform = r.at = at;
       if (fade !== r.fade) r.root.style.opacity = r.fade = fade;

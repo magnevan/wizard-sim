@@ -33,6 +33,21 @@ describe("a friend's queued runes", () => {
     queue(w, 1, EL.fire); r.update(w, 1, 1.1); queue(w, 1); // while the last cast still recovers
     expect(r.update(w, 1, 1.12).els).toEqual([]);
   });
+  it('are just gone when put away while the same spell still runs, and light up when it goes again', () => {
+    const w = two(), r = new RuneRow(), s = w.seats;
+    queue(w, 1, EL.fire); r.update(w, 1, 1); cast(w, 1, PHASE.channel); r.update(w, 1, 1.1);
+    queue(w, 1, EL.fire); r.update(w, 1, 2); queue(w, 1);
+    expect(r.update(w, 1, 2.1).els).toEqual([]);
+    s.phase[1] = PHASE.recover; s.timer[1] = 5; queue(w, 1, EL.fire); r.update(w, 1, 2.2);
+    cast(w, 1, PHASE.recover); s.timer[1] = 20;
+    expect(r.update(w, 1, 2.3)).toMatchObject({ els: [EL.fire], lit: true });
+  });
+  it('are lit while an Arcane burst charges, and just gone if it is called off', () => {
+    const w = two(), r = new RuneRow();
+    queue(w, 1, EL.arcane); expect(r.update(w, 1, 1).lit).toBe(false);
+    w.seats.weaponArm[1] = 1; w.seats.chargeT[1] = 3; expect(r.update(w, 1, 1.1).lit).toBe(true);
+    queue(w, 1); expect(r.update(w, 1, 1.2).els).toEqual([]);
+  });
   it('are not shown for somebody down', () => {
     const w = two(), r = new RuneRow();
     queue(w, 1, EL.fire); r.update(w, 1, 1); w.bodies.downed[1] = 1;

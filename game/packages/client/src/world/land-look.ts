@@ -33,7 +33,8 @@ export const landName = (): string => LANDS[LAND_U.grLand.value];
 /**
  * The land's painted ground stands in for the country's earth tile (kit-ground.ts grEarth: these shaders have no texture unit to spare):
  * textures/land-<name>.png, its tiles one under the other, 512 px each with 32 px of itself above and below. Chalk: short turf, dry
- * thin turf with crumbs of chalk in it, chalk. The pass: bare earth, snow, straw-coloured winter turf, its roads' grit. Needs lwN, lwH2 and the ground point's derivatives grDx, grDy (kit-ground.ts).
+ * thin turf with crumbs of chalk in it, chalk, loose chalk and flints. The pass: bare earth, snow, straw-coloured winter turf, its roads' grit, loose slate.
+ * The loose stones keep their height in alpha, so the ground fills in between them (strewn). why: code/2026-12-28-loose-stones-by-height. Needs lwN, lwH2 and the ground point's derivatives grDx, grDy (kit-ground.ts).
  */
 export const LAND_TILES_GLSL = /* glsl */ `
 uniform float grLand;
@@ -50,11 +51,34 @@ vec4 landAt(float n, vec2 p, float u, float dens, float e) {
   }
   return c;
 }
+// the same for loose stones: where two patches meet the stones of both sink into the ground, so none is drawn half faded
+vec4 stonesAt(float n, vec2 p, float u) {
+  float high = float(textureSize(grEarth, 0).y) / float(textureSize(grEarth, 0).x) * 512.0; vec2 K = vec2(1.0, -512.0 / high);
+  vec2 uv = p / u, gx = grDx / u * K, gy = grDy / u * K, q = uv * 0.8 + 0.35 * vec2(lwN(p * 0.31), lwN(p * 0.31 + 40.0)), b = floor(q), f = smoothstep(0.3, 0.7, fract(q));
+  vec4 c = vec4(0.0);
+  for (int k = 0; k < 4; k++) {
+    vec2 o = vec2(float(k & 1), float(k >> 1)), m = mix(1.0 - f, f, o); float w = m.x * m.y;
+    if (w < 0.25) continue;
+    vec2 at = uv + lwH2(b + o + n * 17.0);
+    vec4 s = textureGrad(grEarth, vec2(at.x, 1.0 - (n * 576.0 + 32.0 + fract(at.y) * 512.0) / high), gx, gy);
+    s.a = (s.a - 0.12) / 0.88 - 1.0 + smoothstep(0.25, 0.65, w);
+    if (s.a > c.a) c = s;
+  }
+  return c;
+}
 vec3 landT(float n, vec2 p, float u) { return landAt(n, p, u, 1.3, 0.25).rgb; }
 `;
 
 /** Needs LAND_TILES_GLSL. */
 export const LAND_GLSL = /* glsl */ `
+// loose stones (layer n of the painting, tinted) on the ground c: \`much\` 0 none, 1 all of them, the dark ones left out as \`pale\` nears 1; the fewer there are the deeper they lie, till only the largest look out. The ground is shaded where it meets them
+vec3 strewn(vec3 c, vec2 p, float n, float u, float much, float pale, vec3 tint) {
+  if (much < 0.03) return c;
+  vec4 s = stonesAt(n, p, u);
+  float up = s.a - mix(1.0, 0.10, much) - 2.0 * pale * (1.0 - smoothstep(0.10, 0.25, s.g));
+  c *= 1.0 - 0.36 * smoothstep(-0.14, 0.0, up);
+  return mix(c, s.rgb * tint * mix(0.72, 1.0, smoothstep(0.0, 0.22, up)), smoothstep(-0.03, 0.05, up));
+}
 // the mountain's ground: cold dark earth with slate in it, and mats of straw turf on it, longer along the wind. A mat ends where its blades do (the painting's light ones reach furthest), and its edge shades the earth
 // (the slate drawn small and quiet, and greyer than it is painted: the sun warms it)
 vec3 passEarth(vec2 p) { vec3 c = landT(0.0, p, 5.6) * vec3(1.12, 1.22, 1.27); return mix(vec3(0.118, 0.108, 0.104), c, 0.55); }
@@ -80,7 +104,11 @@ vec3 passGround(vec2 p, float worn) {
     t = smoothstep(-0.06, 0.06, e + (dot(turf, vec3(0.3, 0.59, 0.11)) - 0.36) * 3.0);
     turf *= mix(vec3(0.66, 0.64, 0.52), vec3(1.04, 0.92, 0.70), smoothstep(0.30, 0.68, lwN(vec2(dot(p, vec2(0.093, 0.037)), dot(p, vec2(-0.0962, 0.2418))) + 29.0))) * mix(0.80, 1.0, smoothstep(0.0, 1.4, e));
   }
-  if (t < 0.99) c = (worn > 0.0 ? mix(passEarth(p), passGrit(p) * 0.8, 0.7 * smoothstep(0.0, 0.5, worn)) : passEarth(p)) * (0.88 + 0.30 * lwN(p * vec2(0.16, 0.34) + 17.0)) * (1.0 - mix(0.42, 0.22, worn) * smoothstep(-1.0, -0.2, e));
+  // (loose slate, in drifts out in the middle of a bare patch; trodden in where people go)
+  if (t < 0.99) {
+    vec3 bareE = strewn(passEarth(p), p, 4.0, 7.0, (0.25 + 0.75 * smoothstep(0.40, 0.62, lwN(p * 0.23 + 57.0) * 0.65 + lwN(p * 0.8 + 21.0) * 0.35)) * smoothstep(0.3, 1.7, -e + 0.8 * (lwN(p * 0.6 + 15.0) - 0.5)) * (1.0 - smoothstep(0.05, 0.4, worn)), 0.0, vec3(0.80, 0.81, 0.83));
+    c = (worn > 0.0 ? mix(bareE, passGrit(p) * 0.8, 0.7 * smoothstep(0.0, 0.5, worn)) : bareE) * (0.88 + 0.30 * lwN(p * vec2(0.16, 0.34) + 17.0)) * (1.0 - mix(0.42, 0.22, worn) * smoothstep(-1.0, -0.2, e));
+  }
   return mix(c, turf, t);
 }
 // bare earth at p. e: as the country has it; rut: how deep in a wheel's rut; edge: 1 at the grass, 0 out on the open earth
@@ -89,7 +117,10 @@ vec3 landEarth(vec3 e, vec2 p, float rut, float edge) {
   if (grLand > 1.5) return (edge < 0.95 ? mix(passEarth(p) * 0.95, passGrit(p) * 0.9, 0.7 * (1.0 - smoothstep(0.35, 0.95, edge))) : passEarth(p) * 0.95) * mix(1.0, 0.70, rut * 0.8);
   // chalk, greyer than it is painted; crumbled darker toward the turf, dust in the ruts
   vec3 c = landT(2.0, p, 4.5); c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.40) * mix(0.90, 0.62, edge);
-  return c * mix(vec3(1.0), vec3(0.78, 0.76, 0.74), rut * 0.7);
+  // loose chalk and flints, thickest along the turf; the wheels keep their ruts clear
+  float loose = (0.50 + 0.45 * edge) * smoothstep(0.30, 0.54, lwN(p * 0.29 + 45.0) * 0.6 + lwN(p * 0.9 + 9.0) * 0.4 + 0.12 * edge) * (1.0 - rut);
+  c *= mix(vec3(1.0), vec3(0.78, 0.76, 0.74), rut * 0.7);
+  return strewn(c, p, 3.0, 5.5, loose, 1.0 - smoothstep(0.2, 0.7, edge), vec3(1.22, 1.17, 1.08));
 }
 // the pass's road over the ground c: one unbroken way of pale grit, whatever lies beside it, with straw hanging in over its edges and standing in a broken strip between the wheels
 vec3 passWay(vec3 c, vec2 p, float rut, float worn) {
@@ -103,6 +134,8 @@ vec3 passWay(vec3 c, vec2 p, float rut, float worn) {
   if (on > 0.0) {
     vec3 g = passGrit(p) * mix(1.0, 0.86, rut) * mix(1.0, 0.66, min(1.0, rut * 2.0) * (1.0 - smoothstep(0.10, 0.42, abs(lwRoad - 1.25)))) * mix(0.74, 1.0, max(worn, 1.0 - smoothstep(-0.55, 0.1, d)));
     float mid = smoothstep(-0.07, 0.07, 0.42 * smoothstep(0.24, 0.56, lwN(p * 0.8 + 77.0)) - 0.04 - lwRoad + blade * 0.55);
+    // (the wheels throw the loose stones to the road's sides, dusty with its grit: dark ones read as holes there)
+    g = strewn(g, p, 4.0, 5.0, 0.75 * smoothstep(-1.1, -0.1, d) * smoothstep(0.35, 0.6, lwN(p * 0.37 + 88.0)) * (1.0 - worn * 0.5), 0.0, vec3(2.0, 1.8, 1.6));
     c = mix(c, mix(g, straw * 0.95, mid), on);
   } else c *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 0.5, d)) * (1.0 - worn);
   return mix(c, straw, hem);

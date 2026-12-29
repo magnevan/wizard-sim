@@ -19,6 +19,8 @@ import { tiredRegen } from './tired';
 import { liveCells, type LiveCells } from './surf-state';
 import { newDirector, type Director } from './director';
 import { newBlazes, type Blazes } from './blazes';
+import type { Carry } from './carry';
+import type { Ox } from './ox';
 
 export const SIM_HZ = 60;
 export const DT = 1 / SIM_HZ;
@@ -388,6 +390,8 @@ export const EV = {
   mended: 57,
   /** A blink that no spell made: seat `who` is back after a dropped connection and stands where they had walked, at (x2, y2) (quiet.ts). */
   back: 58,
+  /** A note: the ox at (x, y) has lost his bell and calls for it (ox.ts). */
+  bellow: 59,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -956,6 +960,9 @@ export interface World {
   basin: Basin | null;
   /** The guards' yard on fire (yard-fire.ts): the opening's one world only. */
   yardFire: YardFire | null;
+  /** Things to carry (carry.ts), and the ox who follows a bell (ox.ts): only worlds of a mode with them. */
+  carry: Carry | null;
+  ox: Ox | null;
   /** The haul road's wagons, and the bend above the quarry. */
   wagons: Wagons | null;
   bend: Bend | null;
@@ -1194,7 +1201,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, night: null, tired: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, night: null, tired: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

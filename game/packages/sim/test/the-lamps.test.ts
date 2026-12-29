@@ -4,6 +4,7 @@ import { EL, N_EL, WOLF_PHASE, WOLVES, isGreyWolf, wolfPhase, wolvesNow, ECHO, H
   ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, shadowless, snapshot,
   stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
 } from '../src';
+import { tickWolves } from '../src/wolves';
 import { startStag } from '../src/stag';
 import { stonesFight } from '../src/trip';
 import { STOP_SLOTS } from '../src/trip-stops';
@@ -284,12 +285,20 @@ describe('the lamps', () => {
     restore(w, snap); hold(w, m, 5); const a = JSON.stringify([...b.x]); restore(w, snap); hold(w, m, 5); expect(JSON.stringify([...b.x])).toBe(a);
   });
 
+  it('leaves nobody bitten by themselves because of where somebody else is, and runs off from a party that is all down', () => {
+    const w = land(), m = openRoad(w), town = mid(w, 'town'), b = w.bodies; night(w);
+    w.seats.active[1] = 1; b.kind[1] = KIND.wizard; b.maxHp[1] = b.hp[1] = 100; b.downed[1] = 0;
+    const both = (secs: number): void => { for (let t = 0; t < secs * 60; t++) { b.hp[0] = b.maxHp[0]; b.hp[1] = b.maxHp[1]; b.x[0] = town.x + 30; b.y[0] = town.y; b.x[1] = m.x; b.y[1] = m.y; step(w, inputs()); } };
+    both(WOLVES.first + 10); expect(wolfPhase(w)).toBe(WOLF_PHASE.hunts);
+    b.downed[0] = b.downed[1] = 1; tickWolves(w); expect(count(w, ARCH.greyWolf, KIND.enemy, 1e4)).toBeGreaterThan(0); expect(wolfPhase(w)).toBe(WOLF_PHASE.leaves);
+  });
+
   it('has the last of a beaten pack run, and none of them hunt once the story is over', () => {
     const w = land(), m = openRoad(w), b = w.bodies; night(w);
     hold(w, m, WOLVES.first + 4); let n = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isGreyWolf(w, i) && n++ < 2) b.hp[i] = 0;
-    hold(w, m, 0.5); expect(wolfPhase(w)).toBe(WOLF_PHASE.off); hold(w, m, 8); expect(count(w, ARCH.greyWolf)).toBe(0);
+    hold(w, m, 0.5); expect(wolfPhase(w)).toBe(WOLF_PHASE.leaves); hold(w, m, 8); expect(wolvesNow(w)).toHaveLength(0); expect(count(w, ARCH.greyWolf)).toBe(0);
     const done = land(); night(done); for (let q = 0; q < STOPS.length; q++) done.trip!.stops[q * STOP_SLOTS] = STOP_PHASE.won;
-    hold(done, m, WOLVES.first + 14); expect(count(done, ARCH.greyWolf)).toBe(0);
+    hold(done, m, WOLVES.first + 14); expect(count(done, ARCH.greyWolf)).toBe(0); expect(wolfPhase(done)).toBe(WOLF_PHASE.follows);
   });
 });

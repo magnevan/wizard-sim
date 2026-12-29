@@ -28,19 +28,22 @@ export const WOLVES = {
   day: 3, night: 3, more: 1,
   /** s on open road before the first come, and between two visits; u from a stop, and from the deer's places, that is open road, and that no other enemy may be within. */
   first: 9, rests: 70, clear: 40, deer: 30, alone: 32,
-  /** By day: u from the party that they go, and more for every other one; turns off the way it goes, and between two of them; u/s at most, and once off; s that they stay; u at which they are off, and past which nobody sees them. */
+  /** By day: u from the one they go along with, and more for every other one; turns off the way it goes, and between two of them; u/s at most, and once off; s that they stay; u at which they are off, and past which nobody sees them. */
   keeps: 12, wider: 1.8, beside: 0.19, apart: 0.055, pace: 6.6, runs: 9.5, stays: 45, shy: 7.5, gone: 30,
   /** After dark: u from the party that they come from; s that they only go round; u they go round at, turns ahead that they make for the share of their pace, and turns to the one before; s that one's turn lasts. */
-  from: 24, circles: 6, round: 9.5, ahead: 0.045, prowls: 0.65, spread: 0.2, turn: 4.5,
+  from: 27, circles: 6, round: 9.5, ahead: 0.045, prowls: 0.65, spread: 0.2, turn: 4.5,
   /** u round a weapon with Fire in it that none comes into; s without anybody to go for after which they give up, and s that they hunt at most. */
   light: 5.5, bored: 22, hunts: 75,
+  /** s that they take at most to be out of sight once they are off: whatever stands in their way by then, they are gone. */
+  leaves: 12,
   /** The share of the pack that has to be left for it to go on. */
   brave: 0.4,
 } as const;
-export const WOLF_PHASE = { none: 0, follows: 1, hunts: 2, off: 3 } as const;
-/** state: the phase, ticks of it, ticks of open road until they come, how many came, ticks since anybody could be had, which side of the party they are on. */
-const S = { phase: 0, t: 1, rest: 2, came: 3, bored: 4, side: 5, size: 6 } as const;
-/** at: where the party's first was, the way it goes (turns); then each wolf of the day: where, which way it looks, and how fast it goes. */
+/** `off`: those of the day run; `leaves`: those of the night do. */
+export const WOLF_PHASE = { none: 0, follows: 1, hunts: 2, off: 3, leaves: 4 } as const;
+/** state: the phase, ticks of it, ticks of open road until they come, how many came, ticks since anybody could be had, which side of the party they are on, and whom they go along with (seat + 1). */
+const S = { phase: 0, t: 1, rest: 2, came: 3, bored: 4, side: 5, who: 6, size: 7 } as const;
+/** at: where the wizard they go along with was, the way that one goes (turns); then each wolf of the day: where, which way it looks, and how fast it goes. */
 const A = { x: 0, y: 1, way: 2, wolves: 3 } as const, P = { x: 0, y: 1, face: 2, go: 3, size: 4 } as const;
 export interface Wolves { state: Int32Array; at: Float64Array }
 export const newWolves = (): Wolves => { const v = { state: new Int32Array(S.size), at: new Float64Array(A.wolves + WOLVES.day * P.size) }; v.state[S.rest] = T(WOLVES.first); return v; };
@@ -61,7 +64,8 @@ function closest(w: World, x: number, y: number, dark = false): [number, number]
   for (let q = 0; q < MAX_SEATS; q++) if (standing(w, q) && !(dark && inTorch(w, w.bodies.x[q], w.bodies.y[q]))) { const e = len(w.bodies.x[q] - x, w.bodies.y[q] - y); if (e < d) { d = e; s = q; } }
   return [s, d];
 }
-const lead = (w: World): number => { for (let s = 0; s < MAX_SEATS; s++) if (standing(w, s)) return s; return -1; };
+/** u from a point to the nearest of the party, down or not. */
+const nearAny = (w: World, x: number, y: number): number => { let d = Infinity; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) d = Math.min(d, len(w.bodies.x[s] - x, w.bodies.y[s] - y)); return d; };
 
 /** Is this open road, with nothing else going on? */
 function openRoad(w: World, x: number, y: number): boolean {
@@ -128,41 +132,51 @@ function follows(w: World): void {
   let seen = false;
   for (let k = 0; k < WOLVES.day; k++) {
     const o = A.wolves + k * P.size, x = a[o + P.x], y = a[o + P.y], [s, d] = closest(w, x, y);
-    if (d < WOLVES.gone) seen = true;
+    if (nearAny(w, x, y) < WOLVES.gone) seen = true;
     if (!off && d < WOLVES.shy) { phase(w, WOLF_PHASE.off); return; }
-    if (off && s >= 0) trots(w, k, x + ((x - b.x[s]) / (d || 1)) * 12, y + ((y - b.y[s]) / (d || 1)) * 12, WOLVES.runs);
-    else if (!off) trots(w, k, ...besides(w, k), WOLVES.pace, s >= 0 ? atan2Turns(b.y[s] - y, b.x[s] - x) : undefined);
+    if (off) { const fx = s < 0 ? a[A.x] : b.x[s], fy = s < 0 ? a[A.y] : b.y[s], l = len(x - fx, y - fy) || 1; trots(w, k, x + ((x - fx) / l) * 12, y + ((y - fy) / l) * 12, WOLVES.runs); }
+    else trots(w, k, ...besides(w, k), WOLVES.pace, s >= 0 ? atan2Turns(b.y[s] - y, b.x[s] - x) : undefined);
   }
-  if (!seen) phase(w, WOLF_PHASE.none); else if (!off && (st[S.t] > T(WOLVES.stays) || isDark(w))) phase(w, WOLF_PHASE.off);
+  if (off ? !seen || st[S.t] > T(WOLVES.leaves) : !seen) phase(w, WOLF_PHASE.none);
+  else if (!off && (st[S.t] > T(WOLVES.stays) || (isDark(w) && !taleEnded(w)))) phase(w, WOLF_PHASE.off);
 }
 function hunts(w: World): void {
-  const st = w.wolves!.state, b = w.bodies, all = pack(w), off = st[S.phase] === WOLF_PHASE.off;
-  for (const i of all) if (closest(w, b.x[i], b.y[i])[1] > WOLVES.gone + (off ? 0 : 20)) b.kind[i] = KIND.none;
+  const st = w.wolves!.state, b = w.bodies, off = st[S.phase] === WOLF_PHASE.leaves;
+  for (const i of pack(w)) if (nearAny(w, b.x[i], b.y[i]) > WOLVES.gone + (off ? 0 : 20) || (off && st[S.t] > T(WOLVES.leaves))) b.kind[i] = KIND.none;
+  const all = pack(w);
   if (!all.length) { phase(w, WOLF_PHASE.none); return; }
   if (off) return;
-  const s = lead(w);
   st[S.bored] = all.some((i) => closest(w, b.x[i], b.y[i], true)[0] >= 0) ? 0 : st[S.bored] + 1;
-  if (all.length < st[S.came] * WOLVES.brave || st[S.bored] > T(WOLVES.bored) || st[S.t] > T(WOLVES.hunts) || !isDark(w) || taleEnded(w) || s < 0 || !openRoad(w, b.x[s], b.y[s])) phase(w, WOLF_PHASE.off);
+  // (somebody they are at has to be on the open road still, whoever else is elsewhere)
+  const on = all.some((i) => { const [s] = closest(w, b.x[i], b.y[i]); return s >= 0 && openRoad(w, b.x[s], b.y[s]); });
+  if (all.length < st[S.came] * WOLVES.brave || st[S.bored] > T(WOLVES.bored) || st[S.t] > T(WOLVES.hunts) || !isDark(w) || taleEnded(w) || !on) phase(w, WOLF_PHASE.leaves);
 }
 
 export function tickWolves(w: World): void {
-  const st = w.wolves!.state, a = w.wolves!.at, b = w.bodies, s = lead(w);
-  if (s >= 0) {
-    // the way the party goes, not every turn of it
+  const st = w.wolves!.state, a = w.wolves!.at, b = w.bodies;
+  if (st[S.phase] === WOLF_PHASE.none) { // whoever is out on the open road: the one it was, if it can be
+    const was = st[S.who] - 1; let s = was >= 0 && standing(w, was) && openRoad(w, b.x[was], b.y[was]) ? was : -1;
+    for (let q = 0; q < MAX_SEATS && s < 0; q++) if (standing(w, q) && openRoad(w, b.x[q], b.y[q])) s = q;
+    if (s >= 0 && s !== was) { a[A.x] = b.x[s]; a[A.y] = b.y[s]; st[S.who] = s + 1; }
+    else if (s < 0) st[S.who] = 0;
+  }
+  const s = st[S.who] - 1, there = s >= 0 && standing(w, s);
+  if (there) {
+    // the way they go, not every turn of it
     const dx = b.x[s] - a[A.x], dy = b.y[s] - a[A.y], d = len(dx, dy);
     if (d > 0.03 && d < 1) a[A.way] = (a[A.way] + Math.max(-0.004, Math.min(0.004, angleDiff(atan2Turns(dy, dx), a[A.way]))) + 1) % 1;
     a[A.x] = b.x[s]; a[A.y] = b.y[s];
   }
   st[S.t]++;
   if (st[S.phase] === WOLF_PHASE.none) {
-    if (s < 0 || !openRoad(w, b.x[s], b.y[s])) return;
+    if (!there) return;
     if (st[S.rest] > 0) { st[S.rest]--; return; }
     if (st[S.t] % 30 === 0 && !otherFoes(w, b.x[s], b.y[s])) comes(w, s);
     return;
   }
   workAdd('wolves', WOLVES.day);
-  if (st[S.phase] === WOLF_PHASE.hunts || pack(w).length) { hunts(w); return; }
-  if (st[S.phase] === WOLF_PHASE.follows && s >= 0 && !openRoad(w, b.x[s], b.y[s])) phase(w, WOLF_PHASE.off);
+  if (st[S.phase] === WOLF_PHASE.hunts || st[S.phase] === WOLF_PHASE.leaves) { hunts(w); return; }
+  if (st[S.phase] === WOLF_PHASE.follows && !(there && openRoad(w, b.x[s], b.y[s]))) phase(w, WOLF_PHASE.off);
   follows(w);
 }
 
@@ -171,7 +185,7 @@ const prey = (w: World, i: number): number => closest(w, w.bodies.x[i], w.bodies
 /** Where it goes when it isn't after anybody; undefined: it goes for its prey. */
 export function greyWolfRest(w: World, i: number): Rest | undefined {
   const b = w.bodies, st = w.wolves!.state, [s, d] = closest(w, b.x[i], b.y[i]);
-  if (s < 0) return [b.x[i], b.y[i]];
+  if (s < 0) { const { x: ax, y: ay } = { x: w.wolves!.at[A.x], y: w.wolves!.at[A.y] }, l = len(b.x[i] - ax, b.y[i] - ay) || 1; return [b.x[i] + ((b.x[i] - ax) / l) * 8, b.y[i] + ((b.y[i] - ay) / l) * 8, 1.1]; } // (they are all down)
   const x = b.x[i] - b.x[s], y = b.y[i] - b.y[s], a = d > 1e-6 ? atan2Turns(y, x) : (i % 8) / 8, to = (turn: number, r: number, pace: number): Rest => [b.x[s] + cosTurns(turn) * r, b.y[s] + sinTurns(turn) * r, pace];
   if (st[S.phase] !== WOLF_PHASE.hunts) return to(a, d + 10, 1.9);
   if (b.burn[i] > 0) return to(a, Math.max(d, WOLVES.round) + 4, 1.8);
@@ -190,7 +204,7 @@ export function greyWolfRest(w: World, i: number): Rest | undefined {
 /** One to be drawn: those of the day. */
 export interface WolfNow { x: number; y: number; face: number; go: number }
 export function wolvesNow(w: World): WolfNow[] {
-  if (!w.wolves || !wolfPhase(w) || w.wolves.state[S.phase] === WOLF_PHASE.hunts || !w.wolves.state[S.came] || pack(w).length) return [];
+  if (!w.wolves || (wolfPhase(w) !== WOLF_PHASE.follows && wolfPhase(w) !== WOLF_PHASE.off)) return [];
   const a = w.wolves.at;
   return Array.from({ length: WOLVES.day }, (_, k) => { const o = A.wolves + k * P.size; return { x: a[o + P.x], y: a[o + P.y], face: a[o + P.face], go: a[o + P.go] }; });
 }

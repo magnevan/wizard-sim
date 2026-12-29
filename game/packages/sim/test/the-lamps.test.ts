@@ -1,6 +1,6 @@
 /** The lamps' story (land-tales.ts `lamps`, lamps.ts, stag.ts): the town by day and by night, the shaman who wears the antlers, the stag that turns on nobody without them, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import { FOLK_DOES, folkDoes,
+import { ECHO, echoWays, echoesNow, FOLK_DOES, folkDoes,
   ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, shadowless, snapshot,
   stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
 } from '../src';
@@ -227,5 +227,18 @@ describe('the lamps', () => {
 
   it('is the same after a rollback on the way', () => {
     const { w } = withBo(); beside(w, 9); const snap = snapshot(w); beside(w, 8); const a = JSON.stringify([carterNow(w), carterDeer(w)]); restore(w, snap); beside(w, 8); expect(JSON.stringify([carterNow(w), carterDeer(w)])).toBe(a);
+  });
+
+  it('has the shadows act out that night after dark, from the inn all the way to the camp, and none of it in the town until its fight is won', () => {
+    const w = land(), ways = echoWays(w)!, inn = markerOf(w.def, 'inn')!, fire = markerOf(w.def, 'fire')!, far = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
+    expect(far(ways.run[0], inn)).toBe(0); expect(far(ways.run[ways.run.length - 1], fire)).toBeLessThan(60);
+    // (no leap across the land)
+    expect(Math.max(...ways.run.slice(1).map((m, n) => far(m, ways.run[n])))).toBeLessThan(30);
+    expect(echoesNow(w, ways, 409)).toEqual([]);
+    w.day!.pos[0] = HOUR.late;
+    const town = markerOf(w.def, 'town')!, at = (t: number): string[] => echoesNow(w, ways, t).map((e) => e.who);
+    expect(echoesNow(w, ways, 409).filter((e) => far(e, town) < ECHO.town)).toEqual([]); expect(at(409)).toContain('keeper');
+    w.trip!.stops[STOPS.findIndex((s) => s.id === 'town') * STOP_SLOTS] = STOP_PHASE.won;
+    expect(at(409)).toEqual(expect.arrayContaining(['stag', 'hunter'])); expect(at(422)).toEqual(expect.arrayContaining(['goblin', 'other', 'keeper'])); expect(at(422)).not.toContain('stag');
   });
 });

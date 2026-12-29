@@ -1,11 +1,11 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-29
 topic: Enemies
 ---
 # The dead climb out of the ground before they come at you
 
-The user, on the necromancer's pauses with his magic in them: "I'd probably add a little animation for the dead rising too. It's a little too sudden that they just start running at you" (chat, 2026-12-29).
+The user, on the necromancer's pauses with his magic in them: "I'd probably add a little animation for the dead rising too. It's a little too sudden that they just start running at you" (chat, 2026-12-29). They approved the clip the same day.
 
 **Decision.**
 

@@ -332,7 +332,8 @@ describe('the lamps', () => {
       sprays('water'); expect(lit(w)).toBe(WATCH.fires - 1); sprays('fire'); expect(lit(w)).toBe(WATCH.fires); restore(w, calm);
       const snap = snapshot(w), camp = Array.from({ length: 8 }, (_, n) => n), health = (): number => who(w, camp).reduce((s, i) => s + (i < 0 ? 0 : Math.max(0, b.hp[i])), 0), was = health();
       for (let t = 0; t < 60; t++) { w.watch!.out.fill(1, 1, 3); hold(w, off, 0.5); }
-      expect(health()).toBeLessThan(was); expect(up(w)).toBe(0); const at = JSON.stringify([...b.x, ...b.hp]);
+      expect(health()).toBeLessThan(was); expect(up(w)).toBe(0);
+      const bitten = snapshot(w); w.day!.pos[0] = HOUR.clear; w.trip!.far[0] = 0.2; hold(w, off, 1.5); expect(isDark(w)).toBe(false); expect(up(w)).toBe(0); restore(w, bitten); const at = JSON.stringify([...b.x, ...b.hp]);
       restore(w, snap); for (let t = 0; t < 60; t++) { w.watch!.out.fill(1, 1, 3); hold(w, off, 0.5); } expect(JSON.stringify([...b.x, ...b.hp])).toBe(at);
       // (left alone, whoever feeds it lights it again)
       restore(w, snap); w.watch!.out[1] = 1; let most = 0; for (let t = 0; t < 25; t++) { hold(w, off, 1); most = Math.max(most, lit(w)); } expect(most).toBe(WATCH.fires);

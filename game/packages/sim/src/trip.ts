@@ -35,7 +35,7 @@ import { EL, elementName, N_EL } from './elements';
 import { len } from './geom';
 import { carterLight } from './carter-state';
 import { byStones, inLamps, LAMPS, withLamps } from './lamps';
-import { FEEDER_CREW, feederOf, feederSpot, shadeBit, shadePrey, shadeRound, sweptWatch, WATCH, watchLights, watchShade } from './watch-fires';
+import { FEEDER_CREW, feederOf, feederSpot, shadeBit, shadePrey, shadeRound, sweptWatch, watchAnew, watchSpawn, WATCH, watchLights, watchShade } from './watch-fires';
 import { walkDark } from './stag-walk';
 import { taken } from './hunt';
 import { workAdd } from './work';
@@ -840,7 +840,7 @@ function tickTown(w: World): void {
   let dark = 0, shades = 0;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] !== KIND.enemy) continue;
-    if (b.arch[i] === ARCH.shade && lampOf(w, i) < 0) shades++;
+    if (b.arch[i] === ARCH.shade && lampOf(w, i) < 0 && !watchShade(w, i)) shades++;
     if (b.arch[i] !== ARCH.lamp || t.stop[i] !== TOWN + 1) continue;
     // (only Fire gets this far, so anything it felt since the last tick is Fire)
     const n = t.place[i], h = n * 2;
@@ -853,7 +853,7 @@ function tickTown(w: World): void {
   const p = slot(TOWN, SS.phase), c = slot(TOWN, SS.t);
   if (t.stops[p] === STOP_PHASE.laid) { if (near > of.wakes) return; t.stops[p] = STOP_PHASE.fight; t.stops[c] = T(of.every); }
   if (!dark) {
-    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isShade(w, i)) b.hp[i] = 0;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isShade(w, i) && !watchShade(w, i)) b.hp[i] = 0;
     won(w, TOWN);
     return;
   }
@@ -990,7 +990,7 @@ function wizardFallen(w: World, m: Spot): number {
 /** Whoever is left at stop k goes back to what they did, whole. */
 function resetFight(w: World, k: number): void {
   const t = w.trip!, b = w.bodies;
-  settle(w, k);
+  settle(w, k); watchAnew(w, k);
   if (k === STONES) dropThorns(w);
   if (k === GATED) darkGate(w);
   if (k === CARRIED) layHaul(w, midOf(w, k)!, WITH + k);
@@ -1427,7 +1427,7 @@ export const TRIP_MODE: Mode = withLamps(withEnemyMagic(withVillagers({
   extraLife: nightMeal,
   press: pressNight,
   pools: (w) => [w.trip!, w.pack!, w.items!, w.night!, w.wilds!, w.day!, w.tired!, w.moment!, ...(w.rafts ? [w.rafts] : [])],
-  onSpawn: (w, i) => { if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
+  onSpawn: (w, i) => { watchSpawn(w, i); if (w.trip) w.trip.stop[i] = w.trip.place[i] = 0; },
   swept: sweptFires,
   /** Blows pass a lamp by, and the townsfolk can't be killed. */
   struck: (w, _, i) => (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.lamp ? 'skip' : undefined),

@@ -22,10 +22,10 @@ import { holdsFire } from './wolves';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, SURF, type World } from './world';
 
 export const WATCH = {
-  /** How many fires, u from the camp's own that they burn and the nearer places tried where one can't, and u of light round each and round the camp's own. */
-  fires: 5, ring: [13, 11.5, 10, 14.5], light: 7.8, own: 7.4,
+  /** How many fires, u from the camp's own that they burn and the nearer places tried where one can't, u of light round each and round the camp's own (wide enough that no dark is left between them), and u of clear ground each has round it, if there is such a place. */
+  fires: 5, ring: [13, 11.5, 10, 14.5], light: 8.6, own: 8, room: 2.4,
   /** Who feeds them, by their numbers in the camp's list (trip-stops.ts); s at one fire before they go to the next; u from it that they stand; s that lighting one again takes, and u from it. */
-  feeders: [2, 3, 5, 7], stays: 17, by: 2.1, lights: 4, tends: 4.2,
+  feeders: [2, 3, 5, 7], stays: 17, by: 3.5, lights: 4, tends: 5.8,
   /** s after the camp has noticed somebody that the first of them comes in, and s to each next. */
   joins: 6, apart: 5,
   /** Shades outside the ring: how many, more for each fire that is out and for each friend, at most; s between two of them; u outside the light that they go round, and the share of their pace; u from every wizard that they come; u at which one goes for a wizard, and for a goblin. */
@@ -45,18 +45,21 @@ const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.grabber];
 export interface Watch { at: Float64Array; out: Uint8Array; tend: Int32Array; state: Int32Array; own: Uint8Array; bit: Float64Array }
 const S = { n: 0, woke: 1, shade: 2, on: 3 } as const;
 
+/** Turns to either side of its even share of the ring where a fire is tried. */
+const SHIFTS = [0, 0.03, -0.03, 0.055, -0.055] as const;
 /** The fires round the camp, each as far out as there is a clear way to it from the middle. */
 export function newWatch(w: World): Watch {
   const v: Watch = { at: new Float64Array(WATCH.fires * 2), out: new Uint8Array(WATCH.fires), tend: new Int32Array(WATCH.fires), state: new Int32Array(4), own: new Uint8Array(MAX_BODIES), bit: new Float64Array(MAX_BODIES) };
   const m = marker(w, 'fire');
   for (let q = 0; m && q < WATCH.fires; q++) {
-    for (const shift of [0, 0.04, -0.04]) {
-      const a = (q + 0.5) / WATCH.fires + shift, r = WATCH.ring.find((d) => clearWay(w, m.x, m.y, m.x + cosTurns(a) * d, m.y + sinTurns(a) * d));
-      if (r === undefined) continue;
-      const n = v.state[S.n]++;
-      v.at[n * 2] = m.x + cosTurns(a) * r; v.at[n * 2 + 1] = m.y + sinTurns(a) * r;
-      break;
+    let best: [number, number] | undefined, free = 0;
+    for (const shift of SHIFTS) for (const r of WATCH.ring) {
+      const a = (q + 0.5) / WATCH.fires + shift, x = m.x + cosTurns(a) * r, y = m.y + sinTurns(a) * r;
+      if (free === 8 || !clearWay(w, m.x, m.y, x, y)) continue;
+      let k = 0; for (let e = 0; e < 8; e++) k += +clearWay(w, x, y, x + cosTurns(e / 8) * WATCH.room, y + sinTurns(e / 8) * WATCH.room);
+      if (!best || k > free) { best = [x, y]; free = k; }
     }
+    if (best) { const n = v.state[S.n]++; v.at[n * 2] = best[0]; v.at[n * 2 + 1] = best[1]; }
   }
   return v;
 }
@@ -137,6 +140,11 @@ function brawl(w: World): void {
   }
 }
 
+/** Body slot i is somebody new. */
+export function watchSpawn(w: World, i: number): void { if (w.watch) w.watch.own[i] = w.watch.bit[i] = 0; }
+/** The camp's fight begins anew, with everybody in it whole: so do its fires. */
+export function watchAnew(w: World, k: number): void { if (w.watch && k === CAMP) { w.watch.out.fill(0); w.watch.tend.fill(0); w.watch.bit.fill(0); w.watch.state[S.woke] = 0; } }
+
 /** Water or Fire has gone over the ground (mode.ts `swept`). */
 export function sweptWatch(w: World, el: number, reaches: (x: number, y: number) => boolean): void {
   const v = w.watch;
@@ -149,7 +157,7 @@ export function tickWatch(w: World): void {
   const b = w.bodies, st = v.state, stops = w.trip!.stops;
   let near = Infinity, party = 0;
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) { party++; near = Math.min(near, len(b.x[s] - m.x, b.y[s] - m.y)); }
-  if (!burning(w)) { if (st[S.on]) { letGo(w, near < WATCH.near); v.out.fill(0); v.tend.fill(0); v.bit.fill(0); st[S.on] = st[S.woke] = st[S.shade] = 0; } return; }
+  if (!burning(w)) { if (st[S.on]) { letGo(w, near < WATCH.near); v.out.fill(0); v.tend.fill(0); st[S.on] = st[S.woke] = st[S.shade] = 0; } return; }
   if (near > WATCH.near || nightPhase(w) !== 0) { if (v.own.some((o) => o)) letGo(w, false); st[S.shade] = 0; return; }
   // (it grew dark over a fight: whoever is in it already stays in it)
   if (!st[S.on] && stops[UP]) for (let q = 0; q < WATCH.feeders.length; q++) stops[UP] |= 1 << (FEEDER_CREW + q);

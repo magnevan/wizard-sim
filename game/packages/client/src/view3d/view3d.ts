@@ -68,6 +68,7 @@ import { quayBodyFx } from './quay-goblins';
 import { SnowView } from './snow';
 import { YardFireView, yardFireBodyFx } from './yard-fire';
 import { CampfireView } from './campfire';
+import { WatchFiresView } from './watch-fires';
 import { CampLook } from './camp-look';
 import { NightCampView } from './night-camp';
 import { ShadesView, hasShades } from './shades';
@@ -241,6 +242,7 @@ export class View3D implements GameView {
   private yardFire: YardFireView | null = null;
   /** The goblin camp's fire in the wilds (view3d/campfire.ts). */
   private campfire: CampfireView | null = null;
+  private watchFires: WatchFiresView | null = null;
   /** The camp the party makes for the night (view3d/night-camp.ts). */
   private nightCamp: NightCampView | null = null;
   private villagerDoors: VillagerDoors | null = null;
@@ -1128,6 +1130,8 @@ export class View3D implements GameView {
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
       if (w.ox && this.kit.ready) (this.furrow ??= new FurrowView(this.scene)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground, this.camera); else this.furrow?.hide();
       if (w.stag && this.kit.ready) (this.stag ??= new StagView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.camera.target); else this.stag?.hide();
+      // (after the stag's lamps, which say how many lights there are)
+      if (w.watch && this.kit.ready) (this.watchFires ??= new WatchFiresView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.watchFires?.hide();
       if (w.carter && this.kit.ready) (this.carterCart ??= new CarterCart(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.carterCart?.hide();
       if (w.carter && this.kit.ready) (this.hunterTree ??= new HunterTree(this.scene)).sync(w, ground); else this.hunterTree?.hide();
       if (w.stag && w.trip && this.kit.ready) (this.echoes ??= new NightEchoes(this.scene)).sync(w, alpha, ground, { x: simX(this.camera.target.x), y: simY(this.camera.target.z) }); else this.echoes?.hide();

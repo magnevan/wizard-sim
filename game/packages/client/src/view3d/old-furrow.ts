@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { markerOf, stopsNow, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
-import { kitModel } from '../world/kit-render';
+import { kitMat, kitModel } from '../world/kit-render';
 import { hash } from './fx/math';
 import { BROWN, SINKS, bows, smooth } from './furrow-ferns';
 
@@ -25,6 +25,8 @@ const STEP = 1.5, EACH = 6, HALF = 3.4;
 const NEAR = 48, MOST = 900;
 /** The kit's fern is this high at its own size, u, and how wide a fight's ground is. */
 const OWN = 0.95, FIGHT = 15;
+/** u that the earth's texture covers once. */
+const TILE = 6;
 
 /** How tall it stands where `back` (0 at the bell, 1 at the farm) of the way has grown over. */
 export const oldFern = (back: number): number => smooth(GROWS.first, GROWS.knee, back) * KNEE + smooth(GROWS.on, GROWS.full, back) * (FULL - KNEE) + smooth(0.85, 1, back) * (FARM - FULL);
@@ -35,11 +37,19 @@ interface Fern { x: number; y: number; z: number; gx: number; gz: number; h: num
 const line = (w: World, name: string): Pt[] => { const out: Pt[] = []; for (let m = markerOf(w.def, `${name}-0`); m; m = markerOf(w.def, `${name}-${out.length}`)) out.push([m.x, m.y]); return out; };
 const finely = (pts: readonly Pt[]): Pt[] => pts.flatMap((p, n) => { const q = pts[n + 1]; if (!q) return [p]; const k = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / STEP)); return Array.from({ length: k }, (_, i): Pt => [p[0] + ((q[0] - p[0]) * i) / k, p[1] + ((q[1] - p[1]) * i) / k]); });
 
+/** Turned earth: the paths' own, darkened by the points' colours, and see-through at its edges. */
+function turned(): THREE.MeshStandardMaterial {
+  const dirt = kitMat('dirt') as THREE.MeshStandardMaterial | undefined, m = dirt?.clone() ?? new THREE.MeshStandardMaterial({ roughness: 1 });
+  if (dirt) { m.onBeforeCompile = dirt.onBeforeCompile; m.customProgramCacheKey = () => `${dirt.customProgramCacheKey()} furrow`; }
+  Object.assign(m, { vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 });
+  return m;
+}
+
 export class OldFurrow {
   readonly def: World['def'];
   private readonly group = tag(new THREE.Group(), 'foliage');
   private readonly all: Fern[] = [];
-  private readonly earth = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 });
+  private readonly earth = turned();
   private ferns: THREE.InstancedMesh | null = null;
 
   constructor(w: World, parent: THREE.Object3D, ground: Ground) {
@@ -53,13 +63,13 @@ export class OldFurrow {
   /** `back`: how much has grown over point n (oldFern). */
   private lay(pts: readonly Pt[], back: (n: number) => number, ways: readonly Pt[], fights: readonly Pt[], ground: Ground, seed: number): void {
     if (pts.length < 2) return;
-    const pos: number[] = [], col: number[] = [], index: number[] = [];
+    const pos: number[] = [], col: number[] = [], uv: number[] = [], index: number[] = [];
     pts.forEach(([x, y], n) => {
       const a = pts[Math.max(0, n - 2)], b = pts[Math.min(pts.length - 1, n + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, px = -(b[1] - a[1]) / l, py = (b[0] - a[0]) / l, k = back(n), tall = oldFern(k), s0 = seed + n * 11.3;
       const end = Math.min(n, pts.length - 1 - n) / 5, dark = Math.min(1, end) * (0.97 - 0.12 * smooth(0.1, 0.6, k));
       for (let e = 0; e < 4; e++) {
-        const s = [-1, -0.62, 0.62, 1][e] * (HALF - 0.6 + 1.5 * (hash(s0 + e * 7.7) - 0.5)) * (0.55 + 0.45 * Math.min(1, end)), g = ground(x + px * s, y + py * s), lit = 0.7 + 0.75 * hash(s0 + e * 3.3);
-        pos.push(g.x, g.y + 0.12, g.z); col.push(0.125 * lit, 0.072 * lit, 0.042 * lit, e % 3 ? dark : 0);
+        const s = [-1, -0.62, 0.62, 1][e] * (HALF - 0.6 + 1.5 * (hash(s0 + e * 7.7) - 0.5)) * (0.55 + 0.45 * Math.min(1, end)), g = ground(x + px * s, y + py * s), lit = 0.75 + 0.5 * hash(s0 + e * 3.3);
+        pos.push(g.x, g.y + 0.12, g.z); uv.push(g.x / TILE, g.z / TILE); col.push(0.4 * lit, 0.31 * lit, 0.27 * lit, e % 3 ? dark : 0);
         if (n && e < 3) { const q = n * 4 + e; index.push(q - 4, q, q - 3, q - 3, q, q + 1); }
       }
       for (let f = 0; f < EACH; f++) {
@@ -73,7 +83,7 @@ export class OldFurrow {
       }
     });
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(index);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(index);
     const m = new THREE.Mesh(g, this.earth); m.receiveShadow = true; m.renderOrder = 2; m.raycast = () => {}; this.group.add(m);
   }
 

@@ -203,10 +203,10 @@ export class KitScene {
     told.detail('the scene\'s data');
     const stones = isLand(name) ? fetchLand(name).then((l) => loadStones(name, false, l.stones)) : loadStones(name);
     const land = isLand(name) ? await fetchLand(name) : null;
-    const data = nearOnly(await sceneData(name), opt('kitnear'));
+    const whole = await sceneData(name), data = nearOnly(whole, opt('kitnear'));
     if (art) {
       const all = optOn('kitall');
-      this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data, pieces) }); return Promise.all([loadKitArt(), data.floors.some((f) => f.mat === 'water') && data.instances.some((i) => i.p === 'ground.rut') ? loadRiverArt() : null]).then(() => undefined); });
+      this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data === whole ? data : { ...data, instances: [...data.instances, ...whole.instances.filter((i) => i.p === 'dress.vein-well')] }, pieces) }); return Promise.all([loadKitArt(), data.floors.some((f) => f.mat === 'water') && data.instances.some((i) => i.p === 'ground.rut') ? loadRiverArt() : null]).then(() => undefined); });
     }
     const all = Promise.all([art ? this.art : Promise.resolve(), stones, useBuildings(data), loadSettled(name)]);
     all.catch(() => undefined);   // (awaited just below, where a failure is thrown)

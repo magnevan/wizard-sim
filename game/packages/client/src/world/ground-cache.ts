@@ -2,7 +2,7 @@
  * The ground cache: the floors' painted colour (kit-ground.ts's lawn, earth and sand, kit-stones.ts's laid stones), baked
  * top down into a texture round the camera, so a frame reads one texel instead of running the ground's shader on every
  * pixel. Lighting, shadows, clouds and decals stay live; so do the wind's sheen on long grass (from a mask baked beside
- * the colour) and the grass parting round walkers (the shader runs in full where someone pushes it).
+ * the colour) and the grass parting round walkers (the shader runs in full where someone pushes it, but for the pass).
  *
  * The world is cut into tiles of T u; each lives in a slot of the texture (its tile coordinates mod the slots), and a
  * small table says which tile each slot holds now, so a pixel whose tile isn't baked (yet) runs the full shader instead.

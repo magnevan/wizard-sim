@@ -6,7 +6,7 @@
  * Entities are slots in a pool: `alive[i]` (or `kind[i]`) marks a used slot, and iteration
  * always runs in slot order, so every peer visits entities in the same order.
  */
-import { ARCHETYPES } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import { PATIENTS } from './patients-roster';
 import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T } from './config';
 import { EL, KEYED_EL, N_EL, elementName, slotHolds } from './elements';
@@ -1152,6 +1152,8 @@ export function fightsBeside(w: World, i: number): boolean {
   const a = ARCHETYPES[w.bodies.arch[i]];
   return a.damage > 0 && !a.passive && !a.apart && !a.shrugs;
 }
+/** Is body i Yrsa, who holds the king at the way out? Nothing hurts her, yet a ward and Haste help her at it (oath-king.ts); no other buff does. why: design/2026-12-29-ward-the-captain-who-holds-him */
+export const holdsKing = (w: World, i: number): boolean => !!w.oath && w.bodies.kind[i] === KIND.ally && w.bodies.arch[i] === ARCH.yrsa;
 /** Gives an allied fighter a place for what it wears; its own if it has one. False: they are all taken. */
 export function takePlace(w: World, i: number): boolean {
   if (wearPlace(w, i) >= 0) return true;

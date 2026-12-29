@@ -507,14 +507,14 @@ async function loadTextures() {
 }
 /**
  * GLSL, opening a cached floor's colour: from the ground cache when its tile is baked at this floor's height and nobody
- * is parting the grass here (then the rest is skipped), else the floor's own code runs (closed by cacheWrite). The aux
+ * is parting the grass here (never on the pass, whose ground shows no parting; then the rest is skipped), else the floor's own code runs (closed by cacheWrite). The aux
  * picture brings a laid stone's bevel, the lawn's sheen (live, over the baked colour) and wet sand (to sand only: beside a
  * meadow, a tile's edge blends in the meadow's 1).
  */
 const cacheRead = (lawn: boolean, stone: boolean, natural: boolean) => `
   vec4 grBakeA = vec4(0.0), grBakeX = vec4(0.5, 0.5, 0.0, 0.0);
   vec2 grUv = tpW.y > 0.6 ? grBkUv(vTpPos.xz) : vec2(-1.0);
-  ${lawn ? 'if (grUv.x >= 0.0) { vec3 grPu = grPushAt(vTpPos.xz); if (grPu.z > 0.002 || dot(grPu.xy, grPu.xy) > 4e-6) grUv = vec2(-1.0); }' : ''}
+  ${lawn ? 'landNoColour = grBkMode > 1.5; if (grUv.x >= 0.0 && grLand < 1.5) { vec3 grPu = grPushAt(vTpPos.xz); if (grPu.z > 0.002 || dot(grPu.xy, grPu.xy) > 4e-6) grUv = vec2(-1.0); }' : ''}
   vec4 grA = grUv.x >= 0.0 ? grBkColAt(grUv) : vec4(0.0);
   if (grUv.x >= 0.0 && grBkAt(grA.w, vTpPos.y)) {
     diffuseColor.rgb = grA.rgb;

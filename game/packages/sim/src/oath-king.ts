@@ -5,7 +5,8 @@
  *   the hollow's floor, which is what keeps it off the rock. He goes about in it and fights from there (oath-sword.ts).
  * - What a wizard casts from outside hurts him a little if it finds a gap, more from inside the ring, and wholly once it is broken.
  * - At the way out Yrsa and the knights the party has won shove it back, and it walks again. Each shove costs one of them their breath,
- *   Yrsa last: they kneel for a while, or until the ring is broken. With nobody left to shove it he walks out, and the round starts over.
+ *   Yrsa last: they kneel for a while, or until the ring is broken. A ward on her takes a shove for them, out of its caster's
+ *   Concentration, and Haste has her up again before he is back; he digs in against either, so that it can't go on for ever. With nobody left to shove it he walks out, and the round starts over.
  * - With half its doors gone it breaks: he comes for the wizards himself, until new doors have come running out of the barrow.
  * - The round ends with a third of his health gone, and he can lose no more in it. Walked away from, or with everybody down, it
  *   starts over with new doors, and his wounds stay.
@@ -14,6 +15,7 @@
  * why: design/2026-12-29-doors-the-dead-carry
  */
 import { ARCH, ARCHETYPES } from './archetypes';
+import { aurasOn, isHaste } from './auras';
 import { T } from './config';
 import { DOOR_IS, FORM, carriesDoor, clearForm, doorsLeft, doorsNow, doorsUp, dropForm, formNow, layForm, insideRing, moveForm, dragged, ringR, ringEdge } from './doors';
 import { EL } from './elements';
@@ -25,7 +27,8 @@ import { getUp } from './rally';
 import { allDown, forgetFalls, here } from './sink';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { atan2Turns } from './trig';
-import { EV, KIND, MAX_SEATS, TERRAIN, type World } from './world';
+import { payWards, wardsOn, whoCanPay } from './wards';
+import { EV, KIND, MAX_SEATS, TERRAIN, WARD, type World } from './world';
 
 export const OATH = {
   /** Doors by how many wizards there are. */
@@ -47,7 +50,12 @@ export const OATH = {
   /** At the way out: s they brace, s they shove, u they shove it (and more for each knight beside Yrsa), and s it stands dazed. */
   shove: { winds: 1, takes: 1.6, far: 7, each: 1.6, daze: 0.8 },
   /** s that a shove leaves one of them on one knee, unless the ring is broken first; and s he walks, × faster, once nobody holds him, before the round starts over, the first `parts` s of which they get out of his way. */
-  kneels: 75, through: { takes: 5, faster: 1.5, parts: 1.6 },
+  kneels: 75,
+  /** Points of a blow that a shove is to the wards on Yrsa; and with Haste on her, s after she has knelt that she goes on to her last s of kneeling. */
+  warded: 50, hasted: { after: 1.2, last: 2.4 },
+  /** He digs in for each shove that a ward or Haste has won, until the ring opens or the round starts over: it throws him `each` u less far (`least` at the least), and is `dearer` points more to the wards. */
+  digs: { each: 1, least: 1, dearer: 10 },
+  through: { takes: 5, faster: 1.5, parts: 1.6 },
   /** s until he is out of the barrow with his doors round him, u/s that Yrsa and the knights run, and the most of them. */
   forms: 3, runs: 7, knights: 5,
   /** The share of his health a round takes. */
@@ -58,7 +66,7 @@ export const OATH = {
 export const OATH_PHASE = { waits: 0, forms: 1, walks: 2, open: 3, won: 4, through: 5 } as const;
 export interface OathSite { readonly mid: { x: number; y: number }; /** u from there to the wall. */ readonly r: number; readonly barrow: { x: number; y: number }; readonly out: { x: number; y: number } }
 
-const S = { phase: 0, t: 1, wind: 5, shove: 6, daze: 7, king: 8, knights: 9, line: 10, lineAt: 11, party: 12, away: 13, down: 14, opened: 15, shoves: 16, fellMask: 17, fellN: 18, fellAt: 19, allies: 20, said: 26, kneel: 36, spoke: 42, size: 43 } as const;
+const S = { phase: 0, t: 1, wind: 5, shove: 6, daze: 7, king: 8, knights: 9, line: 10, lineAt: 11, party: 12, away: 13, down: 14, opened: 15, shoves: 16, fellMask: 17, fellN: 18, fellAt: 19, allies: 20, said: 26, kneel: 36, spoke: 42, helped: 43, size: 44 } as const;
 const A = { hp: 0, max: 1, fellX: 2, fellY: 3, fellA: 4, size: 5 } as const;
 /** `state` and `at`: the slots above. `row`: the test room's own, for its bridge (oath.ts). */
 export interface Oath extends Sword { state: Int32Array; at: Float64Array; row: Int32Array }
@@ -176,7 +184,7 @@ function fallsOpen(w: World, site: OathSite): void {
   dropForm(w, FORM.ring, Math.max(0, by(OATH.loose, w) - loose));
   layForm(w, FORM.ring, f.n, f.x, f.y, f.a, site.barrow, T(OATH.open));
   kingStops(w, st[S.king] - 1, 0.5);
-  st[S.wind] = st[S.shove] = st[S.daze] = 0; st[S.opened]++; st.fill(0, S.kneel, S.kneel + 6);
+  st[S.wind] = st[S.shove] = st[S.daze] = 0; st[S.helped] = 0; st[S.opened]++; st.fill(0, S.kneel, S.kneel + 6);
   to(w, OATH_PHASE.open); say(w, SAYS.open);
   w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: f.x, y: f.y, ev: EV.ringOpens });
   w.events.push({ tick: w.clock[0], kind: 'burst', who: TERRAIN, x: f.x, y: f.y, amount: 2.6, look: EL.earth });
@@ -186,13 +194,27 @@ function fallsOpen(w: World, site: OathSite): void {
 function stand(w: World): number { const st = w.oath!.state; let n = 0; for (let k = 1; k <= st[S.knights]; k++) if (!st[S.kneel + k]) n++; return n; }
 /** Who of them kneels next: the outermost knight, and Yrsa last; -1 if nobody stands. */
 function tires(w: World): number { const st = w.oath!.state; for (let k = st[S.knights]; k >= 0; k--) if (!st[S.kneel + k]) return k; return -1; }
+/** The wards on Yrsa take a shove, so that nobody loses their breath for it: those of their casters who can pay it whole between them do. False if none can. */
+function wardTakes(w: World): boolean {
+  const i = w.oath!.state[S.allies] - 1, held = OATH.warded + OATH.digs.dearer * w.oath!.state[S.helped];
+  const by = i < 0 ? [] : whoCanPay(w, wardsOn(w, i, WARD.ward).map((k) => w.seats.wardBy[k]), held);
+  if (!by.length) return false;
+  payWards(w, [{ on: i, a: { points: 0, by }, held, got: 0 }]); w.oath!.state[S.helped]++;
+  w.bodies.lastHit[i] = w.clock[0]; // (it flashes, as at a blow)
+  return true;
+}
+/** Haste on Yrsa cuts her kneeling short. */
+function hastens(w: World): void {
+  const st = w.oath!.state, i = st[S.allies] - 1, { after, last } = OATH.hasted;
+  if (i >= 0 && st[S.kneel] > T(last) && st[S.kneel] <= T(OATH.kneels - after) && aurasOn(w, i).some((k) => isHaste(w, k))) { st[S.kneel] = T(last); st[S.helped]++; }
+}
 function walks(w: World, site: OathSite): void {
   const { state: st } = w.oath!, f = formNow(w, FORM.ring)!, [dx, dy] = wayOut(site), far = roams(w, site), o = OATH.shove;
   if (st[S.shove]) {
     // thrown back, slower towards the end; never into the rock
-    const all = T(o.takes), left = all - st[S.shove] + 1, u = ((o.far + o.each * stand(w)) * 2 * left) / (all * (all + 1));
+    const all = T(o.takes), left = all - st[S.shove] + 1, throws = Math.max(OATH.digs.least, o.far + o.each * stand(w) - OATH.digs.each * st[S.helped]), u = (throws * 2 * left) / (all * (all + 1));
     moveForm(w, FORM.ring, ...within(site, far, f.x - dx * u, f.y - dy * u), f.a, true);
-    if (++st[S.shove] > all) { st[S.shove] = 0; st[S.daze] = T(o.daze); const k = tires(w); if (k >= 0) st[S.kneel + k] = T(OATH.kneels) + 1; } // (+ 1: until they are back in their place)
+    if (++st[S.shove] > all) { st[S.shove] = 0; st[S.daze] = T(o.daze); const k = wardTakes(w) ? -1 : tires(w); if (k >= 0) st[S.kneel + k] = T(OATH.kneels) + 1; } // (+ 1: until they are back in their place)
     return;
   }
   if (st[S.daze]) { st[S.daze]--; return; }
@@ -250,7 +272,7 @@ function tickAllies(w: World, site: OathSite): void {
 export function tickOath(w: World, site: OathSite): boolean {
   const { state: st, at } = w.oath!, b = w.bodies;
   st[S.t]++;
-  tickAllies(w, site);
+  hastens(w); tickAllies(w, site);
   let inside = false, up = false, played = false;
   for (let s = 0; s < MAX_SEATS; s++) played ||= here(w, s);
   // (whoever has left doesn't count, unless nobody is at the keys at all)

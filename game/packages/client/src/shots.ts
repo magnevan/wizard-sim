@@ -324,6 +324,8 @@ const SHOTS: Record<string, Shot> = {
   'oath-open': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'open', ticks: 70 },
   'oath-holds': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'holds', ticks: 14 },
   'oath-yrsa': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'yrsa', ticks: 6 },
+  'oath-mark': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'mark', ticks: 6 },
+  'oath-ward': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'ward', ticks: 6 },
   'oath-film': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'film', ticks: 0 },
   'oath-horn': { room: 'oath', wiz: [[42, 44], [46, 44]], gob: [], oath: 'horn', ticks: 75 },
   'oath-four': { room: 'oath', wiz: [[42, 44], [46, 44], [40, 46], [48, 46]], gob: [], oath: 'walks', ticks: 30 },

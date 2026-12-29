@@ -41,7 +41,10 @@ export function skinOf(w: World, i: number): ReturnType<typeof wornGlass> {
     return life;
   };
   const ks = all.ks.filter((k) => !bare(k));
-  return ks.length === all.ks.length ? all : { ks, els: all.els, hp: ks.reduce((n, k) => n + wardHp[k], 0) };
+  if (ks.length === all.ks.length) return all;
+  const els = new Uint8Array(N_EL);
+  for (const k of ks) for (let e = 0; e < N_EL; e++) els[e] = Math.max(els[e], wardEls[k * N_EL + e]);
+  return { ks, els, hp: ks.reduce((n, k) => n + wardHp[k], 0) };
 }
 
 /** The same for a ward of these runes, by element. */

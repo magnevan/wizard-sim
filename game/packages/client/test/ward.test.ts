@@ -67,5 +67,10 @@ test('a ward of Life alone wears no glass skin, any other does', () => {
   expect(skinOf(w, 0)).toMatchObject({ ks: [MAX_SEATS], hp: 60 });
   fx.afterStep(w);
   expect(fx['log'].get(0)!.at(-1)!.count).toBe(1);
+  // your own of Life going and coming beside it breaks nothing
+  s.ward[0] = WARD.none; w.clock[0]++; fx.afterStep(w);
+  put(0, EL.shield, EL.life); w.clock[0]++; fx.afterStep(w);
+  expect(fx['log'].get(0)!.length).toBe(1);
+  expect(fx['ends']).toEqual([]);
   fx.dispose();
 });

@@ -14,7 +14,7 @@ import { inColour } from './oath-people';
 type Ground = (x: number, y: number) => THREE.Vector3;
 const TAU = Math.PI * 2, clamp = (x: number, a = 0, b = 1): number => Math.max(a, Math.min(b, x));
 /** Points across a blow's mark and out along it, and how dark its whole ground is, and what the blow has come to. */
-const ACROSS = 28, ALONG = 7, FAINT = 0.5, COMES = 0.5;
+const ACROSS = 28, ALONG = 7, FAINT = 0.62, COMES = 0.6;
 /** Arms to a spot. */
 const ARMS = 6;
 
@@ -23,7 +23,7 @@ function scuffMap(): THREE.DataTexture {
   const w = 128, h = 64, px = new Uint8Array(w * h * 4);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const u = x / (w - 1), v = y / (h - 1), n = 0.6 + 0.4 * (0.6 * hash(Math.floor(u * 40) * 1.7) + 0.4 * hash(Math.floor(u * 90) * 3.1 + Math.floor(v * 9)));
-    const a = clamp(u / 0.07) * clamp((1 - u) / 0.07) * clamp((1 - v) / 0.09) * clamp((v - 0.12) / 0.2) * n * (0.5 + 0.7 * clamp((v - 0.76) / 0.06) + 0.35 * clamp((0.16 - Math.min(u, 1 - u)) / 0.05)), o = (y * w + x) * 4;
+    const a = clamp(u / 0.07) * clamp((1 - u) / 0.07) * clamp((1 - v) / 0.09) * clamp((v - 0.12) / 0.2) * n * (0.62 + 0.6 * clamp((v - 0.76) / 0.06) + 0.35 * clamp((0.16 - Math.min(u, 1 - u)) / 0.05)), o = (y * w + x) * 4;
     px[o] = px[o + 1] = px[o + 2] = 255; px[o + 3] = Math.round(255 * clamp(a));
   }
   const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
@@ -68,7 +68,7 @@ export class OathMarks {
     const flat = (o: THREE.MeshBasicMaterialParameters): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, ...o });
     for (let k = 0; k < 2; k++) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(uv.length / 2 * 3), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(index);
-      this.blows.push(new THREE.Mesh(g, flat({ map, color: '#2f2419' })));
+      this.blows.push(new THREE.Mesh(g, flat({ map, color: '#4a2712' })));
     }
     for (let s = 0; s < MAX_SEATS; s++) this.cracks.push(new THREE.Mesh(cracksShape(s * 11.7 + 3), flat({ color: '#2a2018' })));
     const bone = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }); moodLit(bone);

@@ -314,12 +314,14 @@ const shuffled = (list) => { const l = [...list]; for (let k = l.length - 1; k >
 let wood = null;
 const slots = edges.filter((e) => !e.track && !e.out).flatMap((e) => e.pts.map((_, i) => ({ e, i }))).filter((q) => q.i % 3 === 0);
 for (let k = slots.length - 1; k > 0; k--) { const q = Math.floor(rnd() * (k + 1)); [slots[k], slots[q]] = [slots[q], slots[k]]; }
-const tryAt = (ids) => { for (const { e, i } of slots) for (const id of ids(e, i)) { const s = used.has(id) ? null : room(id, e, i); if (s) { used.add(id); spots.push(s); return true; } } return false; };
-// (the dark town first, which takes most room; a land with none for it has the goblins' chief instead, whose camp is there already)
-if (trouble.name === 'lamps') { if (!spots.some((s) => s.id === 'oldstones')) throw new Error('no place for the old stones'); if (!tryAt(() => ['town'])) throw new Error('no room for the dark town'); }
-if (trouble.cause === 'town' && !used.has('town')) {
-  if (!edges.some((e) => e.track === 'camp')) throw new Error('no room for the dark town, nor for a camp');
-  trouble = { name: 'chief', ...TROUBLES.chief };
+const tryAt = (ids, on = slots) => { for (const { e, i } of on) for (const id of ids(e, i)) { const s = used.has(id) ? null : room(id, e, i); if (s) { used.add(id); spots.push(s); return true; } } return false; };
+/** The lamps' town lies at most this share of the longest way from the start, since the party sees it by day first and evening comes as they cover ground; and so many u from the old stones, where the story ends. */
+const TOWN_FAR = 0.36, TOWN_OFF = 150;
+// (the town first, which takes most room, as near the start as there is any)
+if (trouble.name === 'lamps') {
+  const stones = spots.find((s) => s.id === 'oldstones'), far = (q) => q.e.a.far + q.i * 2, most = Math.max(...slots.map(far)) * TOWN_FAR;
+  if (!stones) throw new Error('no place for the old stones');
+  if (!tryAt(() => ['town'], slots.filter((q) => far(q) < most && dist(q.e.pts[q.i], [stones.x, stones.y]) > TOWN_OFF).sort((a, b) => far(a) - far(b)))) throw new Error('no room for the town near the start');
 }
 /** Where it comes from, and how far a place is from there: 0 at it, 1 at the farthest point of any road. */
 const cause = spots.find((s) => s.id === trouble.cause), farthest = Math.max(...edges.filter((e) => !e.out).flatMap((e) => e.pts.map((p) => dist(p, [cause.x, cause.y])))), share = (x, y) => dist([x, y], [cause.x, cause.y]) / farthest;

@@ -34,13 +34,13 @@ export const herdOut = (w: World): boolean => {
 };
 /** Is somebody near enough to the old stones for what stands there to matter, within `d` u? */
 export function byStones(w: World, d: number = LAMPS.near): boolean {
-  const m = markerOf(w.def, 'stag'), b = w.bodies;
+  const m = marker(w, 'stag'), b = w.bodies;
   if (m) for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && len(b.x[s] - m.x, b.y[s] - m.y) < d) return true;
   return false;
 }
 /** Are the antlers here, on somebody's back or on the ground? */
 function broughtBack(w: World): boolean {
-  const m = markerOf(w.def, 'stag')!, t = thingOf(w, THING.antlers);
+  const m = marker(w, 'stag')!, t = thingOf(w, THING.antlers);
   return !!t && !t.fixed && len(t.x - m.x, t.y - m.y) < LAMPS.sees;
 }
 

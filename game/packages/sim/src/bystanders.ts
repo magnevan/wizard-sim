@@ -238,7 +238,7 @@ export const CROWDS: readonly Crowd[] = [
   },
   {
     id: 'calm-town', caught: [], calm: true, stays: true, rooted: true, cast: [13, 11, 12, 14], names: ['Halvard', 'Per', 'Edda', 'Grim'], when: 'day',
-    first: [[{ by: A, text: 'It was one night! It was market day!', secs: 3 }, { by: O, text: 'One night a year we put the lamps out, and the animals walk through, with the white stag first. He left them burning.', secs: 6 }, { by: O, text: 'Somebody shot it. He hung the antlers over the inn door. Then it got up, and took every shadow in the street.', secs: 6 }]],
+    first: [[{ by: A, text: 'It was one night! It was market day!', secs: 3 }, { by: O, text: 'One night a year we put the lamps out, and the animals walk through, with the white stag first. He left them burning.', secs: 6 }, { by: O, text: 'Somebody shot it. He hung the antlers over the inn door. Then it got up, and took every shadow in the street. Look behind us.', secs: 6 }]],
     tells: [{ stop: 'camp', say: { by: O, text: 'And goblins had the antlers off the wall the same night. Their shaman wears them, {way} of here.', secs: 5.4, does: D.points } }],
     else: { by: O, text: 'Look out for {place}, {way} of here.', secs: 3.4, does: D.points }, gift: [],
     words: ["It's the oil. I've written to them about the oil.", "I light them, it puts them out. We've an understanding.", "They're cold, the lot of them. I've run out of blankets. Look behind them. No shadow.", "I've buried a good many people. They all had one."],
@@ -591,7 +591,9 @@ export function tickCrowds(w: World, road: Road): void {
   for (let g = 0; g < LIST.length; g++) {
     const { c, k } = LIST[g], ph = f[at(g, S.phase)], mid = road.middle(w, k);
     if (!mid) continue;
-    if (!isOut(w, c)) { if (c.when === 'day' && !taleEnded(w) && ph !== P.talks) { each(w, g, (n) => goes(w, g, n)); if (ph) f.fill(0, at(g, 0), at(g + 1, 0)); continue; } if (ph) { let left = 0; f[at(g, S.line)] = 0; each(w, g, (n, i) => { if (nearest(w, b.x[i], b.y[i])[1] > B.unseen) goes(w, g, n); else { left++; f[of(g, n, Q.says)] = 0; f[of(g, n, Q.t)]++; does(w, g, n, D.stands); } }); if (!left) f.fill(0, at(g, 0), at(g + 1, 0)); } continue; }
+    // (whoever is telling somebody something as the night comes finishes it, and goes then)
+    const byDay = c.when === 'day' && !taleEnded(w);
+    if (!isOut(w, c) && !(byDay && ph === P.talks && nearest(w, mid.x, mid.y)[1] < B.unseen)) { if (byDay) { each(w, g, (n) => goes(w, g, n)); if (ph) f.fill(0, at(g, 0), at(g + 1, 0)); continue; } if (ph) { let left = 0; f[at(g, S.line)] = 0; each(w, g, (n, i) => { if (nearest(w, b.x[i], b.y[i])[1] > B.unseen) goes(w, g, n); else { left++; f[of(g, n, Q.says)] = 0; f[of(g, n, Q.t)]++; does(w, g, n, D.stands); } }); if (!left) f.fill(0, at(g, 0), at(g + 1, 0)); } continue; }
     const won = road.won(w, k);
     if (!won) {
       if (!road.laid(w, k)) { if (ph) { for (let n = 0; n < B.most; n++) goes(w, g, n); f.fill(0, at(g, 0), at(g + 1, 0)); } continue; }

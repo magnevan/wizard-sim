@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARCH, BTN, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, shadowless, snapshot,
-  stagPhase, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, type PlayerInput, type Room, type World,
+  stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, type PlayerInput, type Room, type World,
 } from '../src';
+import { startStag } from '../src/stag';
+import { stonesFight } from '../src/trip';
 import { STOP_SLOTS } from '../src/trip-stops';
 import { kept } from './kept-land';
 import { room } from './trip-walk';
@@ -118,5 +120,16 @@ describe('the lamps', () => {
     const w = land(), m = mid(w, 'oldstones'); antlers(w); night(w); hold(w, { x: m.x, y: m.y + 4 }, 6);
     const s = snapshot(w), go = (): string => { for (let t = 0; t < 300; t++) step(w, inputs()); return JSON.stringify([w.stag!.state, w.carry, w.trip, w.folk, [...w.bodies.x], w.day]); };
     const one = go(); restore(w, s); expect(go()).toBe(one);
+  });
+  it('is no fight for a party that has left the stones, and by day the lost rounds are forgotten before anybody sees them', () => {
+    const w = land(), m = mid(w, 'oldstones'); antlers(w); night(w); hold(w, { x: m.x, y: m.y + 4 }, 1); startStag(w, 1); hold(w, { x: m.x, y: m.y + 4 }, 1);
+    expect(stopPhase(w, 'oldstones')).toBe(STOP_PHASE.fight); expect(stonesFight(w, m.x + 20, m.y)).toBe(true);
+    hold(w, { x: m.x, y: m.y + 90 }, 1); expect([stopPhase(w, 'oldstones'), stagRound(w), w.enc.state[1]]).toEqual([STOP_PHASE.ahead, 1, 0]);
+    w.trip!.far[0] = 0; w.day!.pos[0] = HOUR.clear; hold(w, { x: m.x, y: m.y + 60 }, 0.2); expect([herdOut(w), stagPhase(w), stagRound(w)]).toEqual([false, STAG_PHASE.quiet, 0]);
+  });
+  it('lets go of a town that everybody has left at night, and lets Halvard finish when it gets dark as he talks', () => {
+    const w = land(), t = mid(w, 'town'); night(w); comes(w, t, 2); expect(stopPhase(w, 'town')).toBe(STOP_PHASE.fight);
+    hold(w, { x: t.x + 130, y: t.y }, 1); expect([stopPhase(w, 'town'), count(w, ARCH.shade, KIND.enemy, 400), w.enc.state[1]]).toEqual([STOP_PHASE.ahead, 0, 0]);
+    const u = land(); comes(u, t, 2.5); u.trip!.far[0] = 0.8; u.day!.pos[0] = HOUR.late; hold(u, t, 40); expect(stopPhase(u, 'town')).toBe(STOP_PHASE.fight);
   });
 });

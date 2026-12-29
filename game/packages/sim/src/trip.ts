@@ -33,7 +33,7 @@ import { withEnemyMagic } from './enemy-magic';
 import { onScreen, wayIn } from './jobs';
 import { elementName, N_EL } from './elements';
 import { len } from './geom';
-import { inLamps, withLamps } from './lamps';
+import { byStones, inLamps, LAMPS, withLamps } from './lamps';
 import { taken } from './hunt';
 import { workAdd } from './work';
 import type { Checkpoint, Mode, Post, Rest } from './mode';
@@ -900,15 +900,21 @@ function townByDay(w: World): boolean {
   const t = w.trip!, p = t.stops[slot(TOWN, SS.phase)], m = midOf(w, TOWN)!;
   if (taleEnded(w)) { if ((p !== STOP_PHASE.won || !t.lamps[0] || w.bodies.kind.some((q, i) => q === KIND.ally && t.stop[i] === TOWN + 1)) && wizardFallen(w, m) > MOVES.unseen) dawn(w); return p !== STOP_PHASE.fight; }
   if (!isDark(w)) { if (p !== STOP_PHASE.ahead) dawn(w); return true; }
+  if (p === STOP_PHASE.fight && wizardFallen(w, m) > TRIP.lay * TRIP.leaves) { dawn(w); return true; } // (its shades hunt nobody who has gone on without them)
   // (those who stand there by day are the same who wait by the lamp at night: they have to be gone first)
   return p === STOP_PHASE.ahead && crowdBody(w, 'calm-town') >= 0;
+}
+/** Would somebody at a point be in the stag's fight? It has no enemies to go by while the herd runs. */
+export function stonesFight(w: World, x: number, y: number): boolean {
+  const m = stagPhase(w) === STAG_PHASE.fight ? midOf(w, OLDSTONES) : undefined;
+  return !!m && len(x - m.x, y - m.y) < LAMPS.near;
 }
 /** The old stones of the lamps' land: the fight is the stag's own (stag.ts), and the stop goes by it. */
 function tickStones(w: World): void {
   const p = slot(OLDSTONES, SS.phase), now = stagPhase(w), st = w.trip!.stops;
   if (now === STAG_PHASE.over) { won(w, OLDSTONES); return; }
-  st[p] = now === STAG_PHASE.quiet ? STOP_PHASE.ahead : now === STAG_PHASE.fight ? STOP_PHASE.fight : STOP_PHASE.laid;
-  if (now === STAG_PHASE.fight) { st[slot(OLDSTONES, SS.met)] = 1; feltAt(w, OLDSTONES); }
+  st[p] = now === STAG_PHASE.quiet ? STOP_PHASE.ahead : now !== STAG_PHASE.fight ? STOP_PHASE.laid : byStones(w) ? STOP_PHASE.fight : STOP_PHASE.ahead;
+  if (st[p] === STOP_PHASE.fight) { st[slot(OLDSTONES, SS.met)] = 1; feltAt(w, OLDSTONES); }
 }
 
 // ---- the road

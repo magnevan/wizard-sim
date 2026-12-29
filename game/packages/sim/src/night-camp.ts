@@ -25,7 +25,7 @@ import { spawnEnemy } from './spawn';
 import { letAllGo } from './structures';
 import { restTired, TIRED_STATE, tiredState } from './tired';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { stopFights } from './trip'; // (each imports the other: what one takes from the other at load time has to be a function declaration)
+import { stonesFight, stopFights } from './trip'; // (each imports the other: what one takes from the other at load time has to be a function declaration)
 import { settleWardLife } from './walls';
 import { alive, concMax, DEVICE, KIND, MAX_BODIES, MAX_SEATS, runeMax, sinkOf, type Night, type World } from './world';
 
@@ -151,6 +151,7 @@ export const fireOut = (w: World): boolean => nightPhase(w) === NIGHT_PHASE.morn
 export function nightTrouble(w: World): boolean {
   const f = nightFire(w), b = w.bodies, t = w.trip!;
   if (!f) return false;
+  if (stonesFight(w, f.x, f.y)) return true;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && !standsBy(b.arch[i]) && len(b.x[i] - f.x, b.y[i] - f.y) < NIGHT.trouble && stopFights(w, t.stop[i])) return true;
   return false;
 }
@@ -284,6 +285,7 @@ const VILLAGES = ['village', 'besieged', 'taken', 'town', 'calm', 'calm2'];
 function campNo(w: World, x: number, y: number): number {
   const b = w.bodies, t = w.trip!;
   if (nightPhase(w) !== NIGHT_PHASE.cold) return nightPhase(w) === NIGHT_PHASE.morning ? CAMP_NO.slept : CAMP_NO.camp;
+  if (stonesFight(w, x, y)) return CAMP_NO.fight;
   let near: number = CAMP_NO.yes;
   for (let k = MAX_SEATS; k < MAX_BODIES; k++) if (b.kind[k] === KIND.enemy && alive(w, k) && !standsBy(b.arch[k]) && len(b.x[k] - x, b.y[k] - y) < NIGHT.alone) { if (stopFights(w, t.stop[k])) return CAMP_NO.fight; near = CAMP_NO.near; }
   if (near) return near;

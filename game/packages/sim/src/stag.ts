@@ -79,7 +79,7 @@ const P = { x: 0, y: 1, face: 2, toX: 3, toY: 4, size: 5 } as const;
 export interface Stag { state: Int32Array; at: Float64Array }
 export const newStag = (): Stag => ({ state: new Int32Array(S.deer + STAG.herd * D.size), at: new Float64Array(A.deer + STAG.herd * P.size) });
 
-const mid = (w: World): { x: number; y: number } => markerOf(w.def, 'stag')!;
+const mid = (w: World): Spot => places(w).mid;
 const of = (w: World, k: number, s: number): number => w.stag!.state[S.deer + k * D.size + s];
 const at = (w: World, k: number, s: number): number => w.stag!.at[A.deer + k * P.size + s];
 const setD = (w: World, k: number, s: number, v: number): void => { w.stag!.state[S.deer + k * D.size + s] = v; };
@@ -98,12 +98,12 @@ export const deerNow = (w: World, k: number): DeerNow => ({ x: at(w, k, P.x), y:
 export const isStag = (w: World, i: number): boolean => !!w.stag && i >= MAX_SEATS && w.stag.state[S.body] === i + 1 && w.bodies.arch[i] === ARCH.stag;
 
 /** The room's markers of a kind, found once for the room last asked about. */
-let found: { def: World['def']; stones: readonly Spot[]; glows: readonly Spot[]; wolves: readonly Spot[] } | null = null;
+let found: { def: World['def']; mid: Spot; stones: readonly Spot[]; glows: readonly Spot[]; wolves: readonly Spot[] } | null = null;
 interface Spot { readonly x: number; readonly y: number }
 function places(w: World): NonNullable<typeof found> {
   if (found?.def !== w.def) {
     const run = (name: string, most: number): Spot[] => { const out: Spot[] = []; for (let n = 0; n < most; n++) { const m = markerOf(w.def, `${name}-${n}`); if (!m) break; out.push(m); } return out; };
-    found = { def: w.def, stones: run('stone', MAX_STONES), glows: run('glow', MAX_GLOWS), wolves: run('wolf', 16) };
+    found = { def: w.def, mid: markerOf(w.def, 'stag')!, stones: run('stone', MAX_STONES), glows: run('glow', MAX_GLOWS), wolves: run('wolf', 16) };
   }
   return found;
 }
@@ -449,10 +449,11 @@ export interface StagLand { readonly has: (w: World) => boolean; readonly near: 
 const ALWAYS = (): boolean => true;
 const ROOM: StagLand = { has: ALWAYS, near: ALWAYS, out: ALWAYS, begins: ALWAYS };
 /** With everybody gone from the stones nothing of them is left lying in the world: a round under way starts over when they are back, and a herd that has its peace has gone. */
-function asleep(w: World): void {
+function asleep(w: World, land: StagLand): void {
   const st = w.stag!.state, b = w.bodies, wl = w.walls, { stones, glows } = places(w);
-  if (!st[S.herd]) return;
-  if (st[S.phase] === STAG_PHASE.fight) restart(w);
+  const day = st[S.phase] === STAG_PHASE.fight && !land.out(w); // (the night they come again it all begins anew)
+  if (!st[S.herd] && !day) return;
+  if (day) startStag(w, 0, STAG_PHASE.quiet); else if (st[S.phase] === STAG_PHASE.fight) restart(w);
   if (st[S.phase] === STAG_PHASE.over) st[S.gone] = 1;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if ((b.arch[i] === ARCH.herd && b.kind[i] === KIND.ally) || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.wolf || (b.arch[i] === ARCH.lamp && glows.some((g) => g.x === b.x[i] && g.y === b.y[i]))))) b.kind[i] = KIND.none;
   for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] === WALL.rock && wl.owner[k] === TERRAIN && stones.some((m) => len(wl.x1[k] - m.x, wl.y1[k] - m.y) < STAG.stoneR + 0.1)) wl.type[k] = WALL.none;
@@ -468,7 +469,7 @@ export function withStag(m: Mode, land: StagLand = ROOM): Mode {
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); if (markerOf(w.def, 'stag') && land.has(w)) w.stag = newStag(); },
-    director: (w) => { m.director(w); if (w.stag) { if (land.near(w)) tickStag(w, land); else asleep(w); } },
+    director: (w) => { m.director(w); if (w.stag) { if (land.near(w)) tickStag(w, land); else asleep(w, land); } },
     noFreeze: (w, i) => isStag(w, i) || (m.noFreeze?.(w, i) ?? false),
     spares: (w, i) => isStag(w, i) || (m.spares?.(w, i) ?? false),
     struck: (w, src, t, o) => (w.stag && w.bodies.kind[t] === KIND.enemy && w.bodies.arch[t] === ARCH.lamp ? 'skip' : m.struck?.(w, src, t, o)),

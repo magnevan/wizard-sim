@@ -30,10 +30,10 @@ const DAWN_STREAK = 1.8;
 const veil: Mood = { ...gold, sun: 0, sunCol: 0xffc090, sky: 0xa8b0d6, ground: 0x6c5a54, hemi: 2, exposure: 1.18, env: 0.1, dapple: noLeaves, glitter: 0.4, softShadow: 1.2, shadowLift: 0.3, clouds: 0.3, sheen: 0.6, water: { shallow: 0x40ccb8, deep: 0x106478, sky: 0x88b4b0 } };
 const veilGrade = plain({ gA: [1, 0.92, 0.15, 0.9], gWarm: [1.05, 0.99, 0.95], gCool: [0.95, 0.96, 1.1], gLift: [0.06, 0.05, 0.09] });
 
-/** The hours in order; two at one hour, where it changes from the first to the second in no time. */
 /** The night of a camp: a thin blue moon, dark enough that the fire is what lights the camp, light enough to see who comes. */
 const CAMP: Look = { at: HOUR.night, mood: { ...gold, sun: 1.5, sunCol: 0x8fa8ff, sunAt: [40, 34, -14], sky: 0x5f78b8, ground: 0x303a54, hemi: 0.95, exposure: 1.1, env: 0, lamps: 0.8, dapple: { ...noLeaves, streak: DAWN_STREAK }, glitter: 0.8, softShadow: 1.2, shadowLift: 0.3, clouds: 0, sheen: 0.2, water: { shallow: 0x2a6a80, deep: 0x0c2c44, sky: 0x4a5a8c } },
     grade: plain({ gA: [1, 0.66, 0.15, 1], gWarm: [1.06, 0.99, 0.92], gCool: [0.94, 0.98, 1.08], gLift: [0.03, 0.035, 0.06], gSplit: [0.15, 0.6, 0, 10] }) };
+/** The hours in order; two at one hour, where it changes from the first to the second in no time. */
 export const LOOKS: readonly Look[] = [
   CAMP,
   // before sunrise: blue light from the sky alone, soft, with the lamps lit

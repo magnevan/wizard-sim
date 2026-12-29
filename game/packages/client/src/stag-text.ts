@@ -6,10 +6,14 @@ const X = [{ key: 'x' }] as const;
 const TAKE: YardPrompt = { head: 'Take the antlers', keys: [...X] }, GIVE: YardPrompt = { head: 'Give the stag its antlers', keys: [...X] };
 const DAY: YardPrompt = { head: 'Nothing runs here by day', keys: [] }, WANTS: YardPrompt = { head: 'They run past. They want something you don\u2019t have', keys: [] };
 
+export function antlersPrompt(w: World, i: number): YardPrompt | undefined {
+  if (i < 0 || !w.seats.active[i] || !w.stag || stagPhase(w) === STAG_PHASE.over) return undefined;
+  return byStag(w, i) ? GIVE : inReach(w, i)?.kind === THING.antlers ? TAKE : undefined;
+}
 export function stagPrompt(w: World, i: number): YardPrompt | undefined {
   if (i < 0 || !w.seats.active[i] || !w.stag || stagPhase(w) === STAG_PHASE.over) return undefined;
-  if (byStag(w, i)) return GIVE;
-  if (inReach(w, i)?.kind === THING.antlers) return TAKE;
+  const near = antlersPrompt(w, i);
+  if (near) return near;
   const m = markerOf(w.def, 'stag');
   if (!m || !inLamps(w) || taleEnded(w) || stagPhase(w) !== STAG_PHASE.quiet || Math.hypot(w.bodies.x[i] - m.x, w.bodies.y[i] - m.y) > STAG.ring) return undefined;
   for (let s = 0; s < MAX_SEATS; s++) if (carriedBy(w, s)?.kind === THING.antlers) return herdOut(w) ? undefined : DAY;

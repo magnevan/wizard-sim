@@ -17,6 +17,7 @@ import { kitModel } from '../world/kit-render';
 import { MOOD_U, moodLit } from '../world/mood';
 import { hash } from './fx/math';
 import { Pelt, type PeltSpec } from './pelt';
+import { LANTERN as FLAMES } from './kit-scene';
 import { TownLamps } from './town-lamps';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
@@ -42,7 +43,7 @@ const WORN = { wide: 0.62, up: 1.62 } as const;
 const FAR = 75;
 /** The stones: × the model's own width and height, for one that breaks and one of the two that never do, and × that height for those nearest the camera, which would hide what lies behind them; s a broken one takes to fall; how much of the carved ones' pale light there is. */
 const STONE = { wide: 1.15, tall: 1.5, old: { wide: 1.4, tall: 1.8 }, near: 0.72, falls: 0.45, light: 0.16 };
-const LANTERN = { model: 'lantern-post', flame: [0.6, 3.4, 0.95], light: STAG.light, pool: 0.13 } as const;
+const LANTERN = { model: 'lantern-post', flame: FLAMES['dress.lantern-post'], light: STAG.light, pool: 0.13, core: 1.1 } as const;
 
 /** s a lamp's light takes to come up, and how strong it is. */
 const LIGHTS = 0.6, POWER = 9;

@@ -52,8 +52,8 @@ export const hookAt = (w: World): { x: number; y: number } => markerOf(w.def, 'h
 let site: { readonly def: unknown; readonly at: YokeSite } | null = null;
 export function furrowSite(w: World): YokeSite {
   if (site?.def !== w.def) {
-    const m = (id: string): { x: number; y: number } => markerOf(w.def, id)!, hook = m('hook-0');
-    site = { def: w.def, at: { mid: m('yard-0'), r: 20, hook, door: { x: hook.x, y: hook.y - 1 }, held: { x: hook.x, y: hook.y + 6.5 }, ways: [0, 1].map((k) => ({ from: m(`from-${k}`), to: m(`to-${k}`) })), turid: m('turid-0') } };
+    const m = (id: string): { x: number; y: number } => markerOf(w.def, id)!, hook = m('hook-0'), door = m('door-0');
+    site = { def: w.def, at: { mid: m('yard-0'), r: 20, hook, door, held: { x: door.x, y: door.y + 11 }, ways: [0, 1].map((k) => ({ from: m(`from-${k}`), to: m(`to-${k}`) })), turid: m('turid-0') } };
   }
   return site.at;
 }

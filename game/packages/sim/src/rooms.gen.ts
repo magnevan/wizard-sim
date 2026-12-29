@@ -21,7 +21,7 @@ export const ROOM_META = {
   district: { w: 746, h: 466, hash: 0x9bba7b44 },
   flame: { w: 90, h: 46, hash: 0xaf94049b },
   foes: { w: 64, h: 44, hash: 0xa74d3752 },
-  furrow: { w: 200, h: 112, hash: 0x632d61bd },
+  furrow: { w: 200, h: 112, hash: 0xba7cd165 },
   ice: { w: 96, h: 48, hash: 0x25b39ff1 },
   opening: { w: 746, h: 466, hash: 0xba1e8b7e },
   portals: { w: 64, h: 44, hash: 0x0a7ede04 },

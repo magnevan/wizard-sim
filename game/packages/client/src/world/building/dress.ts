@@ -12,7 +12,7 @@ import { colonnade } from './columns';
 import { atFoot } from './foot';
 import type { Look, Stones, Tints } from './looks';
 import { edgeKinds, leans, offset, onPosts, roofAt, shell, solidFrom, wound, type Building, type Face, type Pt, type V3, type Volume } from './model';
-import { cutOpenings, placedOpenings, widthAt, type Placed } from './openings';
+import { cutOpenings, inset, placedOpenings, widthAt, type Placed } from './openings';
 import { roofLines, roofParts } from './roofs';
 import { rimSnow, snowcap } from './snowcap';
 import { roofLift, trimParts } from './trim';
@@ -585,6 +585,13 @@ function roofing(v: Volume, doc: Building, look: Look, tops: Face[], rest: Face[
   return [{ mat: 'wood', faces: wood, key: 'r:roof' }, { mat: 'rough', faces: rough, key: 'r:roof' }, { mat: 'turf', faces: moss, key: 'r:roof' }, ...snowcap(v, doc, look, tops, rest, roofLines(v, doc), sag, `${seed}/snow`)].filter((p) => p.faces.length) as DressPart[];
 }
 
+/** The floor of a hollow building with doorways, a barn: dark within, and going over into the yard's earth in each doorway, so that it reads as a deep room from above. */
+function within(site: Site, bays: Bay[], thick: number, z: number): Face[] {
+  const dark = colour('#120d09', 'wood'), earth = colour('#5a3a22', 'wood'), up: V3 = [0, 0, 1], inner = inset(site.walls.map((w): Pt => [w.a[0], w.a[1]]), thick);
+  return [{ pts: inner.map((p: Pt): V3 => [p[0], p[1], z + 0.04]), out: up, tint: dark },
+    ...bays.map((b): Face => { const w = site.walls.find((x) => x.i === b.wall)!; return { pts: [w.at(b.t0, z + 0.05, 0), w.at(b.t1, z + 0.05, 0), w.at(b.t1, z + 0.05, -thick - 1.3), w.at(b.t0, z + 0.05, -thick - 1.3)], out: up, tint: [earth, earth, dark, dark] }; })];
+}
+
 /** How far each kind of wall's dressing stands out of the wall. */
 const proudOf = (w: Look['walls']) => (w.kind === 'logs' ? 0.05 + w.size * 0.52 : w.kind === 'frame' ? 0.09 : w.kind === 'stones' ? w.proud : 0.05);
 const tinted = (faces: Face[], tint: V3): Face[] => faces.map((f) => ({ ...f, tint }));
@@ -632,6 +639,7 @@ export function dress(v: Volume, doc: Building, look: Look): DressPart[] {
         put('pane', p.key, lit.flatMap(glow)); put('wood', p.key, tinted(dark, colour('#17161a', 'wood')));
       } else if (p.mat === 'wall' || p.mat === 'frame') put('wood', p.key, tinted(p.faces, colour(o.tints[0], 'wood')), p.stay);
     }
+    if (v.arcade && !A) put('wood', 'w:walls', within(site, arcadeBays(v, doc), v.arcade.thick, v.base));
     const ground = v.base <= 0.05, foot = ground && look.foot ? look.foot.height : 0, z0 = v.base + foot;
     if (ground) { const a = atFoot(site, look, proud, open, backed, seed); put('wood', 'w:walls', a.wood); put('rough', 'w:walls', a.rough); put('turf', 'w:walls', a.turf); put('snow', 'w:walls', a.snow); }
     // (from here on a round window is no gap: the wall's dressing runs behind it)

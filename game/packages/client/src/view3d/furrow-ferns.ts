@@ -66,8 +66,8 @@ export class FernsView {
     for (let k = q * 4; k < q * 4 + 4; k++) { this.pos[k * 3] = x; this.pos[k * 3 + 1] = y; this.pos[k * 3 + 2] = z; this.col[k * 4 + 3] = 0; }
   }
 
-  /** `mid`: the middle of the picture, sim u; `keep`: who must be seen: x, y and how wide. */
-  sync(w: World, alpha: number, dt: number, mid: readonly [number, number], keep: readonly (readonly [number, number, number])[], ground: (x: number, y: number) => THREE.Vector3): void {
+  /** `mid`: the middle of the picture, sim u; `keep`: who must be seen: x, y and how wide; `most`: u high at most. */
+  sync(w: World, alpha: number, dt: number, mid: readonly [number, number], keep: readonly (readonly [number, number, number])[], ground: (x: number, y: number) => THREE.Vector3, most = FULL): void {
     if (!this.ferns) this.make();
     const n = furrowLength(w), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color(), ease = 1 - Math.exp(-dt * 8);
     let count = 0, px = 0, py = 1, first = -1, lx = 0, ly = 0, lz = 0;
@@ -89,7 +89,7 @@ export class FernsView {
       for (let f = 0; f < EACH; f++) {
         const s = a.k * 13.7 + f * 5.3, side = ((f + hash(s)) / EACH) * 2 - 1, along = (hash(s + 1.9) - 0.5) * EVERY * 0.5;
         const x = a.x + px * side * REACH - py * along, y = a.y + py * side * REACH + px * along;
-        const h = fernHeight(age - hash(s + 3.1) * 1.2, y < a.y - 0.3) * (0.78 + 0.4 * hash(s + 4.7));
+        const h = Math.min(most, fernHeight(age - hash(s + 3.1) * 1.2, y < a.y - 0.3)) * (0.78 + 0.4 * hash(s + 4.7));
         let give = 0;
         if (h > BOWED) for (const [bx, by, r] of keep) give = Math.max(give, bows(x, y, h, bx, by, r));
         const slot = a.k * EACH + f;

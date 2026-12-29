@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, DEER_DOES, alive, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, T, THING, carriedBy, createWorld, deerNow, glowsNow, hashWorld, inGlow, isStag, quantize,
+  ARCH, BTN, CARRY, DEER_DOES, alive, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, T, THING, carriedBy, createWorld, deerNow, glowsNow, hashWorld, inGlow, isStag, quantize,
   restore, snapshot, stagPhase, stagRound, stagShare, step, stonesNow, thingOf, type PlayerInput, type World,
 } from '../src/index';
 
@@ -194,14 +194,16 @@ describe('what the stag\'s fight must not do', () => {
     expect(stagPhase(w)).toBe(STAG_PHASE.over);
   });
 
-  it('whoever stops playing lets go of the antlers', () => {
+  it('a friend can take the antlers from whoever stopped playing', () => {
     const w = world(2);
     const a = thingOf(w, THING.antlers)!;
     put(w, 1, a.x, a.y); step(w, idle());
     const use = idle(); use[1] = { ...NO_INPUT, buttons: BTN.use }; step(w, use);
     expect(carriedBy(w, 1)?.kind).toBe(THING.antlers);
-    run(w, T(11));
-    expect(carriedBy(w, 1)).toBeNull();
+    run(w, T(CARRY.away) + 2);
+    put(w, 0, w.bodies.x[1] + 1.2, w.bodies.y[1]); step(w, idle());
+    const mine = idle(); mine[0] = { ...NO_INPUT, buttons: BTN.use }; step(w, mine);
+    expect(carriedBy(w, 0)?.kind).toBe(THING.antlers);
   });
 
   it('is thrown back off the stone it hit, and the herd keeps off it', () => {

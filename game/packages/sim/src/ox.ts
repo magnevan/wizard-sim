@@ -8,9 +8,12 @@
  * only ever stands where a body his size fits, all of him does. why: code/2026-12-29-an-ox-on-his-own-trail
  *
  * He finds his way round rock over a small patch of coarse grid about himself, never the whole map. Log fences (markers
- * `log-<n>-a` and `-b`) and cast walls are nothing to him: he walks through and they break.
+ * `log-<n>-a` and `-b`) and cast walls are nothing to him: he walks through and they break. A hedge boar's thorns he stops at.
+ *
+ * A fight about him tells him things through Mode.ox (OxRules): where to walk instead of after the bell, and what holds him back.
  */
 import { ARCH, ARCHETYPES } from './archetypes';
+import { boarThorns } from './boars';
 import { THING, thingOf } from './carry';
 import { STRUCT, T } from './config';
 import { angleDiff, len } from './geom';
@@ -47,21 +50,36 @@ export const OX = {
   shoves: 14,
   /** s between two bellows. */
   bellows: 4,
+  /** u a step back may lie outside what holds him. */
+  hair: 0.005,
+  /** What held him gives way: u he stumbles ahead, and in how many s. */
+  lurch: { u: 3.5, s: 0.6 },
 } as const;
-/** What he is at. */
-export const OX_DOES = { stands: 0, walks: 1, backs: 2, bellows: 3 } as const;
+/** What he is at. `strains`: he pulls with all he has and something holds him; `lies`: he has lain down for good. */
+export const OX_DOES = { stands: 0, walks: 1, backs: 2, bellows: 3, strains: 4, lies: 5 } as const;
+/** What a fight about him may tell him (mode.ts Mode.ox). */
+export interface OxRules {
+  /** What he does instead of following the bell: walk to a spot, lie down, or (neither) stand. Undefined: he follows it. */
+  bids?(w: World): { to?: readonly [number, number]; lies?: boolean } | undefined;
+  /** His chest is at (x, y) and would go to (nx, ny): where it is let to, if something holds him. */
+  held?(w: World, x: number, y: number, nx: number, ny: number): readonly [number, number] | undefined;
+  /** u from his chest to the bell that he stops at now, instead of OX.keeps; and he hears it however far off it is. */
+  keeps?(w: World): number | undefined;
+  /** Blows don't stop him now. */
+  steady?(w: World): boolean;
+}
 /** Log fences there is room for. */
 export const MAX_LOGS = 4;
 /** u between two marks of his trail, and how many are kept. */
 export const TRAIL_STEP = 0.5, TRAIL_KEPT = 512;
 
-/** Slots: what he is at and for how long; ticks left of shaking his head and before he minds another blow; the tick of the last blow seen; ticks pressed; the way he is coming about (1 or -1); the trail's newest mark and how many there are; his bodies, plus one; per fence the tick it broke, plus one. */
-const S = { does: 0, t: 1, shake: 2, minds: 3, seen: 4, pressed: 5, about: 6, head: 7, n: 8, body: 9, logs: 12 } as const;
+/** Slots: what he is at and for how long; ticks left of shaking his head and before he minds another blow; the tick of the last blow seen; ticks pressed; the way he is coming about (1 or -1); the trail's newest mark and how many there are; his bodies, plus one; per fence the tick it broke, plus one; ticks left of lurching ahead. */
+const S = { does: 0, t: 1, shake: 2, minds: 3, seen: 4, pressed: 5, about: 6, head: 7, n: 8, body: 9, logs: 12, lurch: 12 + MAX_LOGS } as const;
 /** Where his chest is, which way it points (turns), how fast he goes (u/s), where he is headed, and u walked in all. */
 const A = { x: 0, y: 1, face: 2, v: 3, toX: 4, toY: 5, went: 6 } as const;
 /** `state` and `at`: the slots above; the trail, a ring: an x and a y each, and the tick his chest came by. */
 export interface Ox { state: Int32Array; at: Float64Array; trail: Float64Array; since: Int32Array }
-export const newOx = (): Ox => ({ state: new Int32Array(S.logs + MAX_LOGS), at: new Float64Array(7), trail: new Float64Array(TRAIL_KEPT * 2), since: new Int32Array(TRAIL_KEPT) });
+export const newOx = (): Ox => ({ state: new Int32Array(S.lurch + 1), at: new Float64Array(7), trail: new Float64Array(TRAIL_KEPT * 2), since: new Int32Array(TRAIL_KEPT) });
 
 export const hasOx = (w: World): boolean => !!w.ox && w.ox.state[S.n] > 0;
 /** Mark `back` of his trail, counted from the newest. */
@@ -108,6 +126,9 @@ export function logFences(w: World): LogFence[] {
   return out;
 }
 
+/** The log fences lie broken, as he has been through already. */
+export function breakLogs(w: World): void { for (let k = 0; k < MAX_LOGS; k++) w.ox!.state[S.logs + k] ||= w.clock[0] + 1; }
+
 /** Puts him down, facing `face` (turns), with room for all of him behind that spot. */
 export function layOx(w: World, x: number, y: number, face: number): void {
   const o = w.ox!, dx = cosTurns(face), dy = sinTurns(face), n = OX.long / TRAIL_STEP + 3;
@@ -134,7 +155,7 @@ function hold(w: World): void {
     if (i < 0 || !isOx(w, i)) { i = spawnAlly(w, ARCH.ox, x, y); o.state[S.body + q] = i + 1; if (i < 0) continue; }
     b.x[i] = x; b.y[i] = y; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; b.face[i] = o.at[A.face]; b.hp[i] = b.maxHp[i];
     b.wet[i] = b.soak[i] = b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.root[i] = 0; b.chill[i] = b.iced[i] = 0;
-    if (b.lastHit[i] > o.state[S.seen]) { o.state[S.seen] = b.lastHit[i]; if (!o.state[S.minds]) { o.state[S.shake] = T(OX.shakes); o.state[S.minds] = T(OX.minds); } }
+    if (b.lastHit[i] > o.state[S.seen]) { o.state[S.seen] = b.lastHit[i]; if (!o.state[S.minds] && !w.mode.ox?.steady?.(w)) { o.state[S.shake] = T(OX.shakes); o.state[S.minds] = T(OX.minds); } }
   }
 }
 
@@ -250,32 +271,37 @@ export function tickOx(w: World): void {
   st[S.t]++;
   if (st[S.minds]) st[S.minds]--;
   const bell = thingOf(w, THING.bell), was = st[S.does], x = a[A.x], y = a[A.y];
+  const bid = w.mode.ox?.bids?.(w);
   let does: number = OX_DOES.stands;
   if (st[S.shake]) st[S.shake]--;
+  if (st[S.lurch]) { st[S.lurch]--; lurches(w); does = OX_DOES.walks; }
+  else if (bid?.lies) does = OX_DOES.lies;
+  else if (bid) { if (bid.to && len(bid.to[0] - x, bid.to[1] - y) > 1) does = go(w, bid.to[0], bid.to[1], len(bid.to[0] - x, bid.to[1] - y) + OX.keeps, was); }
+  else if (st[S.shake]) does = OX_DOES.stands;
   else if (bell) {
-    const d = len(bell.x - x, bell.y - y), sees = clipRay(w, x, y, (bell.x - x) / (d || 1), (bell.y - y) / (d || 1), d, -1, true)[1] < 0;
+    const near = w.mode.ox?.keeps?.(w), keeps = near ?? OX.keeps, d = len(bell.x - x, bell.y - y), sees = clipRay(w, x, y, (bell.x - x) / (d || 1), (bell.y - y) / (d || 1), d, -1, true)[1] < 0;
     // whoever has the bell comes at his head and leans on it, or somebody is shut in beside him where he would stay: he gives way
     const ahead = Math.abs(angleDiff(atan2Turns(bell.y - y, bell.x - x), a[A.face])) < 0.2;
-    const calls = d > (was === OX_DOES.walks || was === OX_DOES.backs ? OX.keeps : OX.goes) || !sees;
-    st[S.pressed] = (bell.by >= 0 && d < OX.presses && ahead) || (!calls && shutsIn(w)) ? st[S.pressed] + 1 : was === OX_DOES.backs && ahead && d < OX.keeps - 1 ? st[S.pressed] : 0;
-    if (d > (was === OX_DOES.bellows ? OX.hears : OX.loses)) does = OX_DOES.bellows;
+    const calls = d > (was === OX_DOES.walks || was === OX_DOES.backs || was === OX_DOES.strains ? keeps : keeps + OX.goes - OX.keeps) || !sees;
+    st[S.pressed] = (bell.by >= 0 && bell.by < MAX_SEATS && d < OX.presses && ahead) || (!calls && shutsIn(w)) ? st[S.pressed] + 1 : was === OX_DOES.backs && ahead && d < OX.keeps - 1 ? st[S.pressed] : 0;
+    if (near === undefined && d > (was === OX_DOES.bellows ? OX.hears : OX.loses)) does = OX_DOES.bellows;
     else if (st[S.pressed] > T(OX.pressed)) does = OX_DOES.backs;
     else if (calls) does = go(w, bell.x, bell.y, d, was);
   }
   if (does === OX_DOES.backs && !back(w)) does = OX_DOES.stands;
-  if (does !== OX_DOES.walks) st[S.about] = 0;
-  if (does === OX_DOES.stands || does === OX_DOES.bellows) a[A.v] = 0;
+  if (does !== OX_DOES.walks && does !== OX_DOES.strains) st[S.about] = 0;
+  if (does === OX_DOES.stands || does === OX_DOES.bellows || does === OX_DOES.lies) a[A.v] = 0;
   if (does === OX_DOES.stands) { a[A.toX] = a[A.x]; a[A.toY] = a[A.y]; } // (he looks for a way again when `looks` comes round)
   if (does !== was) { st[S.does] = does; st[S.t] = 0; }
   if (does === OX_DOES.bellows && st[S.t] % T(OX.bellows) === 0) w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x, y, ev: EV.bellow });
-  if (does !== OX_DOES.stands && does !== OX_DOES.bellows) breaks(w);
+  if (does !== OX_DOES.stands && does !== OX_DOES.bellows && does !== OX_DOES.lies) breaks(w);
 }
 
 /** A step towards the bell: walking, backing out where he can't turn, or standing when he is as near as he gets. */
 function go(w: World, tx: number, ty: number, d: number, was: number): number {
-  const o = w.ox!, st = o.state, a = o.at, x = a[A.x], y = a[A.y];
+  const o = w.ox!, st = o.state, a = o.at, x = a[A.x], y = a[A.y], span = len(tx - x, ty - y);
   if (w.clock[0] % T(OX.looks) === 0 || was === OX_DOES.bellows || (was !== OX_DOES.stands && len(a[A.toX] - x, a[A.toY] - y) < 0.6)) {
-    const to = clearLine(w, x, y, tx - ((tx - x) / d) * Math.min(d, 3), ty - ((ty - y) / d) * Math.min(d, 3), 0) ? [tx, ty] as const : wayTo(w, x, y, tx, ty);
+    const to = clearLine(w, x, y, tx - ((tx - x) / span) * Math.min(span, 3), ty - ((ty - y) / span) * Math.min(span, 3), 0) ? [tx, ty] as const : wayTo(w, x, y, tx, ty);
     a[A.toX] = to ? to[0] : x; a[A.toY] = to ? to[1] : y;
   }
   const dx = a[A.toX] - x, dy = a[A.toY] - y, far = len(dx, dy);
@@ -287,22 +313,48 @@ function go(w: World, tx: number, ty: number, d: number, was: number): number {
     st[S.about] = roomToTurn(w, x, y, a[A.face], off >= 0 ? 1 : -1);
     if (!st[S.about]) { if (st[S.n] * TRAIL_STEP > OX.long + 2) return OX_DOES.backs; st[S.about] = off >= 0 ? 1 : -1; }
   }
-  // (never a curve so wide that he goes round and round the spot)
-  const v0 = OX.slow + (OX.fast - OX.slow) * Math.max(0, Math.min(1, (d - OX.keeps) / 10)), curve = st[S.about] ? OX.curve : Math.max(0.7, Math.min(OX.curve, far / 2.5));
+  // (never a curve so wide that he goes round and round the spot: also not as he comes about, when it lies inside the circle he would walk)
+  const side = a[A.face] + 0.25 * st[S.about], round = !st[S.about] || len(a[A.toX] - x - cosTurns(side) * OX.curve, a[A.toY] - y - sinTurns(side) * OX.curve) < OX.curve + 0.3;
+  const v0 = OX.slow + (OX.fast - OX.slow) * Math.max(0, Math.min(1, (d - OX.keeps) / 10)), curve = !round ? OX.curve : Math.max(0.7, Math.min(OX.curve, far / 2.5));
   const v1 = wide > 0.02 ? Math.min(v0, curve * OX.turns * 6.2832) : v0, v = a[A.v] = Math.min(v1, a[A.v] + OX.gathers / 60);
   const turn = (v / curve / 6.2832) / 60;
   a[A.face] += st[S.about] ? st[S.about] * turn : Math.max(-turn, Math.min(turn, off));
   a[A.face] -= Math.floor(a[A.face]);
   const nx = x + (cosTurns(a[A.face]) * v) / 60, ny = y + (sinTurns(a[A.face]) * v) / 60;
-  [a[A.x], a[A.y]] = offRock(w, nx, ny);
+  const held = lets(w, x, y, nx, ny);
   const step = len(a[A.x] - x, a[A.y] - y);
   a[A.went] += step;
-  // up against a wall he turns on the spot
-  if (step < v / 240) a[A.face] += st[S.about] ? (st[S.about] * OX.turns) / 60 : Math.max(-OX.turns / 60, Math.min(OX.turns / 60, off));
+  // up against a wall, or held back, he turns on the spot
+  if (step < v / 240 || held) a[A.face] += st[S.about] ? (st[S.about] * OX.turns) / 60 : Math.max(-OX.turns / 60, Math.min(OX.turns / 60, off));
   const k = mark(o, 0);
   if (len(a[A.x] - o.trail[k * 2], a[A.y] - o.trail[k * 2 + 1]) >= TRAIL_STEP) tread(w, a[A.x], a[A.y]);
-  return OX_DOES.walks;
+  return held ? OX_DOES.strains : OX_DOES.walks;
 }
+/** His chest goes from (x, y) as far towards (nx, ny) as rock, thorns and whatever holds him let it. True when it is thorns or a hold that keep him back. */
+function lets(w: World, x: number, y: number, nx: number, ny: number): boolean {
+  const a = w.ox!.at, wl = w.walls, want = len(nx - x, ny - y);
+  for (let k = 0; k < MAX_WALLS; k++) if (boarThorns(w, k)) {
+    const d = segLen(nx, ny, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]);
+    if (d < OX.r + 0.5 && d < segLen(x, y, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])) return true;
+  }
+  const to = w.mode.ox?.held?.(w, x, y, nx, ny);
+  [a[A.x], a[A.y]] = to ? offRock(w, to[0], to[1]) : offRock(w, nx, ny);
+  return !!to && len(a[A.x] - x, a[A.y] - y) < want * 0.5;
+}
+/** A step of being let go of all at once: straight ahead, faster than he ever walks. */
+function lurches(w: World): void {
+  const o = w.ox!, a = o.at, x = a[A.x], y = a[A.y], u = OX.lurch.u / T(OX.lurch.s);
+  lets(w, x, y, x + cosTurns(a[A.face]) * u, y + sinTurns(a[A.face]) * u);
+  a[A.went] += len(a[A.x] - x, a[A.y] - y); a[A.v] = OX.fast; a[A.toX] = a[A.x]; a[A.toY] = a[A.y];
+  const k = mark(o, 0);
+  if (len(a[A.x] - o.trail[k * 2], a[A.y] - o.trail[k * 2 + 1]) >= TRAIL_STEP) tread(w, a[A.x], a[A.y]);
+}
+/** What held him gave way: he stumbles ahead. */
+export function lurchOx(w: World): void { w.ox!.state[S.lurch] = T(OX.lurch.s); }
+/** Ticks left of that. */
+export const oxLurches = (w: World): number => w.ox?.state[S.lurch] ?? 0;
+/** He shakes himself, for `s` seconds. */
+export function shakeOx(w: World, s: number): void { w.ox!.state[S.shake] = T(s); }
 /** (x, y), or beside it off the place's rock. */
 function offRock(w: World, x: number, y: number): [number, number] {
   const tr = w.terrain, lim = OX.r + STRUCT.wallThickness;
@@ -326,6 +378,11 @@ function back(w: World): boolean {
   while (left > 0) {
     if (st[S.n] * TRAIL_STEP <= OX.long + 1.5) { a[A.v] = 0; return false; }
     const k = mark(o, 0), dx = o.trail[k * 2] - a[A.x], dy = o.trail[k * 2 + 1] - a[A.y], l = len(dx, dy);
+    if (l) {
+      const go = Math.min(l, left) / l, nx = a[A.x] + dx * go, ny = a[A.y] + dy * go, to = w.mode.ox?.held?.(w, a[A.x], a[A.y], nx, ny);
+      // (what holds him holds him backwards too, but a hair is let by: along the edge his own trail lies that much further out)
+      if (to && len(to[0] - nx, to[1] - ny) > OX.hair) { a[A.v] = 0; return false; }
+    }
     if (l > left) { a[A.x] += (dx / l) * left; a[A.y] += (dy / l) * left; break; }
     a[A.x] += dx; a[A.y] += dy; left -= l;
     st[S.head] = mark(o, 1); st[S.n]--;
@@ -333,6 +390,19 @@ function back(w: World): boolean {
   const [hx, hy] = behind(o, 1.5), want = atan2Turns(a[A.y] - hy, a[A.x] - hx), turn = OX.turns / 60;
   a[A.face] += Math.max(-turn, Math.min(turn, angleDiff(want, a[A.face])));
   a[A.face] -= Math.floor(a[A.face]);
+  return true;
+}
+
+/** A step straight towards (x, y) through whatever rock stands there: how he gets out of a place he can't walk out of. False once he is there, or stands on open ground close by. */
+export function shoulder(w: World, x: number, y: number): boolean {
+  const a = w.ox!.at, dx = x - a[A.x], dy = y - a[A.y], d = len(dx, dy);
+  if (d < 1 || (d < 4 && clearAt(w.terrain, a[A.x], a[A.y], OX.r + OX.berth))) return false;
+  const v = Math.min(d, OX.slow / 60), turn = OX.turns / 60;
+  a[A.x] += (dx / d) * v; a[A.y] += (dy / d) * v; a[A.went] += v; a[A.v] = OX.slow;
+  a[A.face] += Math.max(-turn, Math.min(turn, angleDiff(atan2Turns(dy, dx), a[A.face]))); a[A.face] -= Math.floor(a[A.face]);
+  a[A.toX] = a[A.x]; a[A.toY] = a[A.y];
+  const k = mark(w.ox!, 0);
+  if (len(a[A.x] - w.ox!.trail[k * 2], a[A.y] - w.ox!.trail[k * 2 + 1]) >= TRAIL_STEP) tread(w, a[A.x], a[A.y]);
   return true;
 }
 
@@ -347,16 +417,16 @@ function breaks(w: World): void {
     const t = segT(o.at[A.x], o.at[A.y], f.x1, f.y1, f.x2, f.y2);
     w.events.push({ tick: w.clock[0], kind: 'burst', who: -1, x: f.x1 + (f.x2 - f.x1) * t, y: f.y1 + (f.y2 - f.y1) * t, amount: 1.2, look: EL.earth });
   });
-  for (let k = 0; k < MAX_WALLS; k++) if (wl.owner[k] >= 0 && solidWall(wl.type[k]) && meets(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])) damageWall(w, k, 1e6, 0, o.at[A.x], o.at[A.y]);
+  for (let k = 0; k < MAX_WALLS; k++) if (wl.owner[k] >= 0 && !boarThorns(w, k) && solidWall(wl.type[k]) && meets(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])) damageWall(w, k, 1e6, 0, o.at[A.x], o.at[A.y]);
 }
 
-/** Turns off straight outward that somebody is moved when straight outward is rock, the nearest first. */
-const ASIDE = [0, 0.08, -0.08, 0.16, -0.16, 0.25, -0.25] as const;
+/** Turns off straight outward that somebody is moved when straight outward is rock, the nearest first; between him and a wall, out by his other side. */
+const ASIDE = [0, 0.08, -0.08, 0.16, -0.16, 0.25, -0.25, 0.5] as const;
 /** Nobody stands in him, nor in a log fence. Whoever can't be moved without going into rock stays, and he passes over them. */
 export function lateOx(w: World): void {
   const o = w.ox!, a = o.at, b = w.bodies;
   hold(w);
-  const m = behind(o, OX.long / 2), h = behind(o, OX.long), walks = o.state[S.does] === OX_DOES.walks && a[A.v] > 1;
+  const m = behind(o, OX.long / 2), h = behind(o, OX.long), walks = o.state[S.does] === OX_DOES.walks && a[A.v] > 1, by = thingOf(w, THING.bell)?.by ?? -1;
   const fences = logFences(w);
   for (let i = 0; i < b.kind.length; i++) {
     if (b.kind[i] === KIND.none || isOx(w, i) || isApart(w, i)) continue;
@@ -372,12 +442,15 @@ export function lateOx(w: World): void {
     if (d >= min) continue;
     // which side of him they are on
     const left = cosTurns(a[A.face]) * (b.y[i] - py) - sinTurns(a[A.face]) * (b.x[i] - px) >= 0 ? 0.25 : -0.25;
-    if (walks && fore && b.kind[i] === KIND.enemy && alive(w, i)) trample(w, i, a[A.face] + left * 0.6);
+    // (goblins who have the bell themselves know how to walk with him)
+    if (walks && fore && by < MAX_SEATS && b.kind[i] === KIND.enemy && alive(w, i) && !ARCHETYPES[b.arch[i]].passive) trample(w, i, a[A.face] + left * 0.6);
     if (b.kind[i] !== KIND.wizard && ARCHETYPES[b.arch[i]].rooted) continue;
     const out = d > 0.05 ? atan2Turns(b.y[i] - py, b.x[i] - px) : a[A.face] + left, most = OX.shoves / 60;
     for (const turn of ASIDE) {
       const ux = cosTurns(out + turn), uy = sinTurns(out + turn), gx = px + ux * min, gy = py + uy * min, gd = len(gx - b.x[i], gy - b.y[i]);
       if (gd < 1e-9) break;
+      // (a spot that is still under him is no way out)
+      if (turn && Math.min(segLen(gx, gy, a[A.x], a[A.y], m[0], m[1]), segLen(gx, gy, m[0], m[1], h[0], h[1])) < min - 0.4) continue;
       if (wallAt(w, gx, gy, r - 0.02, b.team[i], true) >= 0) continue;
       const go = Math.min(most, gd);
       b.x[i] += ((gx - b.x[i]) / gd) * go; b.y[i] += ((gy - b.y[i]) / gd) * go;
@@ -394,11 +467,11 @@ function trample(w: World, i: number, way: number): void {
   addKnock(w, i, cosTurns(way), sinTurns(way), OX.throws);
 }
 
-/** A world with him in it, once its mode has put him down (layOx). It has things to carry too (carry.ts). */
-export function withOx(m: Mode): Mode {
+/** A world with him in it, once its mode has put him down (layOx). It has things to carry too (carry.ts). `when`: only worlds of the mode for which this holds. */
+export function withOx(m: Mode, when: (w: World) => boolean = () => true): Mode {
   return {
     ...m,
-    state: (w, opts) => { m.state?.(w, opts); w.ox = newOx(); },
+    state: (w, opts) => { m.state?.(w, opts); if (when(w)) w.ox = newOx(); },
     director: (w) => { if (hasOx(w)) tickOx(w); m.director(w); },
     late: (w) => { if (hasOx(w)) lateOx(w); m.late?.(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.ox ? [w.ox] : [])],

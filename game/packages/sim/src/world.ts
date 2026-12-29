@@ -20,6 +20,7 @@ import { liveCells, type LiveCells } from './surf-state';
 import { newDirector, type Director } from './director';
 import { newBlazes, type Blazes } from './blazes';
 import type { Carry } from './carry';
+import type { Yoke } from './furrow-yard';
 import type { Ox } from './ox';
 import type { Stag } from './stag';
 
@@ -397,8 +398,10 @@ export const EV = {
   bellow: 59,
   /** Notes from what the furrow woke: walker `who` turns to seat `src`, who cast Life; a pod got up as `who` (roots.ts); boar `who` ran into rock at (x, y) (boars.ts). */
   leans: 60, sprouts: 61, crash: 62,
+  /** Notes from the fight for the yoke (furrow-yard.ts), at (x, y): a root goes into the ground, one snaps, the yoke cracks. */
+  rootHolds: 63, rootSnaps: 64, yokeCracks: 65,
   /** Notes from the old stones (stag.ts): the lamp at (x, y) caught (`amount` 1) or went out (0); the stag got up from (x, y) for round `amount`. */
-  glow: 63, stagRound: 64,
+  glow: 66, stagRound: 67,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -978,6 +981,8 @@ export interface World {
   ox: Ox | null;
   /** The stag and its herd (stag.ts). */
   stag: Stag | null;
+  /** The fight for the yoke on his neck (furrow-yard.ts): only worlds with that fight. */
+  yoke: Yoke | null;
   /** The haul road's wagons, and the bend above the quarry. */
   wagons: Wagons | null;
   bend: Bend | null;
@@ -1216,7 +1221,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, stag: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

@@ -34,18 +34,18 @@ export const PAIRS_1: Round = {
       guess: { looks: 4, hard: 5, fun: 4, choice: 'An end each, back to back, or both through one end while the other shoots at your backs.', why: 'Two scripts lost 5 of 8 tries, nearly all to the archers. A player can put up a wall or a ward first, which is the hope here.' },
     },
     {
-      id: 'two-drums', name: 'A drum at either end of the street', place: 'village', start: [0, 3], sees: 7,
-      groups: [{ who: [['war drum', -14, 0], ['war drum', 14, 0], ...[-1, 1].flatMap((s) => [['goblin', 12 * s, -1.5], ['goblin', 12 * s, 1.5], ['goblin', 11 * s, 0], ['goblin', 11 * s, 3], ['wheel bearer', 10.2 * s, 1.2], ['archer', 13 * s, 4.2]] as const)] }],
+      id: 'two-drums', name: 'A drum at either end of the street', place: 'village', start: [1.5, 3], sees: 7,
+      groups: [{ who: [['war drum', -10.5, -2], ['war drum', 13.5, -2], ...[-1, 1].flatMap((s) => [['goblin', 1.5 + 11 * s, 0], ['goblin', 1.5 + 9.5 * s, -1.5], ['goblin', 1.5 + 9.5 * s, 4], ['goblin', 1.5 + 10.5 * s, 5.5], ['wheel bearer', 1.5 + 9 * s, 1.5], ['archer', 1.5 + 11 * s, -4]] as const)] }],
       guess: { looks: 3, hard: 2, fun: 4, choice: 'A drum each, alone among his goblins, or together to one while the other calls for more.', why: 'Two scripts won all 8 tries for 0.2 health bars each. The fun is a guess: there are two places to be at once.' },
     },
     {
       id: 'eight-goblins', name: 'Eight goblins', place: 'crossroads',
       groups: [
-        { who: [-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5].map((y) => ['goblin', 11, y] as const) },
+        { who: [-3.5, -2.5, -1.5, -0.5, 0.5, 1.5, 2.5, 3.5].map((y, k) => ['goblin', k % 2 ? 11 : 13, y * 1.2] as const) },
         { at: 14, who: [['archer', -25, 0], ['archer', -25, 3], ['archer', -26, 1.5], ['goblin', -23, -1], ['goblin', -23, 1], ['goblin', -23, 3], ['goblin', -23, 5]] },
         { at: 28, who: [['brute', 23, -4], ['archer', 26, -6], ['archer', 26, -2], ['brute', -23, 4], ['archer', -26, 2], ['archer', -26, 6]] },
       ],
-      guess: { looks: 2, hard: 3, fun: 4, choice: 'Whether you both spend your runes on the first ones, or one of you keeps theirs for whoever comes next.', why: 'Two scripts lost 0.3 health bars each and won 7 of 8 tries, one ran out of time. The brutes come from both sides at the end, when the runes are low.' },
+      guess: { looks: 2, hard: 3, fun: 4, choice: 'Whether you both spend your runes on the first ones, or one of you keeps theirs for whoever comes next.', why: 'Two scripts won all 8 tries for 0.3 health bars each. The brutes come from both sides at the end, when the runes are low.' },
     },
   ],
 };

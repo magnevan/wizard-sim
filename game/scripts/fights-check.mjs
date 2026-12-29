@@ -1,9 +1,9 @@
 // The fights to rate in headless Chrome, as a player meets them: the list, how hard it looks, the fight, the rating, the
 // builder's guess, watching it back, and the report that goes out (with that fight's recording alone); a picture of each card.
 // Then two pages in one match: the host picks a fight, both are asked, both rate it, nobody's world stops, and the host goes on.
-// Usage (after npm run build): node scripts/fights-check.mjs [--out dir] [--fight id] [--draw] [--only alone|friends] [--looks]
+// Usage (after npm run build): node scripts/fights-check.mjs [--out dir] [--fight id] [--draw] [--only alone|friends] [--looks [--settle s]]
 //   --draw   with the kit's art and drawn frames, for the pictures (slower)
-//   --looks  instead of all that, a picture of every fight as it is first seen (looks-<id>.png), or of those --fight names (id,id)
+//   --looks  instead of all that, a picture of every fight as it is first seen (looks-<id>.png), or of those --fight names (id,id); --settle: s waited first (4), more for models that load late, such as the war drum
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -41,7 +41,7 @@ async function looks() {
     await p.goto('about:blank');
     await p.goto(`${ROOT}?timerloop=1&at=${f}#challenge`);
     await p.waitForFunction(() => window.wizardSim?.menu && !window.wizardSim.view.busy && document.querySelector('.cf')?.innerText.includes('How hard does this look?'), { timeout: 240000, polling: 200 });
-    await new Promise((r) => setTimeout(r, 4000));
+    await new Promise((r) => setTimeout(r, 1000 * Number(opt('--settle', 4))));
     await p.screenshot({ path: join(out, `looks-${f}.png`) });
     console.log(f);
   }

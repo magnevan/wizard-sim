@@ -48,6 +48,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
   const hut = (s, name, ...spots) => spots.some(([d, o]) => put('house.hut', ...beside(s, d, o), 5.6, { turn: 'S', look: 'old-wood', name }));
   /** Houses along the road through a place, their fronts to it in the look `extra` names: closest together at its middle, with the square left open. Those south of the road
    * stand further off: a roof hides as much ground behind it as it is high. */
+  const stood = []; // every house of these: which it is, where, and the way its door looks
   function houses(s, most, kinds, square, extra) {
     const road = roadOf(s);
     let got = 0;
@@ -56,8 +57,9 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       if (!road[i]) continue;
       const [ux, uy] = dir(i, road), building = kinds[(got + Math.floor((q % 400) / 40)) % kinds.length], r = halfOf(building)[1] + 0.6, o = (Math.hypot(d) < square ? square : 0) + r + 4.4 + (q >= 400 ? 3 : 0) + (ux * side > 0 ? (q < 400 ? 9 : 4) : 0), x = road[i][0] - uy * side * o, y = road[i][1] + ux * side * o;
       if (dist([x, y], [s.x, s.y]) > s.r - r) continue;
+      if (wide && building === 'inn' && s === spot.town && ux * side > 0) continue; // (its door to the camera: there is something to see over it)
       // (a bearing: 0 is north, 90 east)
-      if (put(`house.${building}`, x, y, r, { turn: (Math.atan2(uy * side, ux * side) * 180 / Math.PI + 360) % 360, ...extra })) got++;
+      if (put(`house.${building}`, x, y, r, { turn: (Math.atan2(uy * side, ux * side) * 180 / Math.PI + 360) % 360, ...extra })) { got++; stood.push({ s, building, x, y, out: [uy * side, -ux * side], r: halfOf(building)[1] }); }
     }
     return got;
   }
@@ -188,7 +190,8 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       put('dress.stone-coffer', ...yard(4.5, doors - 4.6), 1, { keep: -9, turn: 'S', name: 'what the gate was built to keep' });
       for (const k of [-1, 1]) fence('old-yard', [[side * k, doors], [7.2 * k, doors], [7.6 * k, doors - 4], [6.8 * k, doors - 8], [0, doors - 8.6]].map((q) => yard(...q)), 'the wall of the old yard', 1.1, 'field');
       trodden([yard(-0.9, -0.4), yard(-0.9, doors + 1)], 6); trodden([yard(0, 4), yard(0, 1.4), beside(s, 0, 1)], 4); trodden([yard(0, doors - 2), yard(4.5, doors - 3.4), yard(4.5, doors - 5)], 3.6);
-      marks(s, 'hold-from', [[-28, 2], [28, 2], [-27, -4], [27, -4]], 0);
+      // (where one of them would come out of a rock or a pond he comes nearer the road)
+      marks(s, 'hold-from', [[-28, 2], [28, 2], [-27, -4], [27, -4]].map(([d, o]) => [d, [1, 0.6, 0.3].map((q) => o * q).find((v) => clear(...beside(s, d, v), 0.8) && even(...beside(s, d, v), 0.8)) ?? 0]), 0);
       for (const [d, o] of [[-6.4, 5], [6.4, 5.4]]) put('dress.leaning-stakes', ...beside(s, d, o), 0.6, { keep: -9, turn: outward(s, d) });
       put('dress.crates', ...yard(-10.4, doors + 3.4), 1.1, { keep: -9, name: 'what the goblins tried on the gate' }); put('dress.weapon-rack', ...yard(9.8, doors + 4), 1, { keep: -9 });
     },
@@ -373,6 +376,22 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       marks(s, 'captives-guard', [[-9, 11], [9, 11]]); marks(s, 'captives', [[0, 6.6], [-5, 8.6], [5, 8.4], [0, 14.6]]); marks(s, 'captives-free', [[-3, 11.4], [0, 10.6], [3, 11.6]], 0.7);
       things(s, [['cage-cart', -6.4, 14.8, 2.4, { turn: 'S', name: 'the cage they came for people with' }], ['cart', 6.6, 15, 1.4], ['blankets', 2.4, 14.4, 0.8], ['cult-tent', 12, 16.4, 2.6, { turn: 'S' }], ['sun-banner', 8.6, 18, 0.6, { turn: 'S' }], ['leaning-stakes', -10.6, 7, 0.6], ['leaning-stakes', 10.6, 7, 0.6]]);
     },
+    // the old stones of the lamps' story (sim stag.ts): the game draws the ring itself, for its stones break, and the lamps that go out
+    oldstones(s) {
+      const { gates } = s, turned = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+      mark('stag', s.x, s.y);
+      // (the first two never break, and stand where neither hides the other)
+      [0, 4, 1, 2, 3, 5, 6, 7, 8, 9].forEach((k, n) => mark(`stone-${n}`, ...ring(s, (0.75 + k / 10) * TURN, 14), 1));
+      for (let k = 0; k < 5; k++) mark(`glow-${k}`, ...ring(s, (0.8 + k / 5) * TURN, 12.4), 0.8);
+      for (let k = 0; k < 8; k++) mark(`wolf-${k}`, ...ring(s, (k / 8 + 0.03) * TURN, 22.8), 0.8);
+      // (the one stone with the stag cut in it stands apart, by the way in that shows it best)
+      const by = [...gates].sort((a, b) => Math.sin(a) - Math.sin(b))[0];
+      // (the game needs one of each on the land to have their models: a lamp stands by it)
+      const apart = [0.34, -0.34, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2].flatMap((q) => [19.5, 18.4, 21].map((r) => [by + q, r]));
+      if (!apart.some(([a, r]) => put('dress.standing-stone', ...ring(s, a, r), 1, { keep: -1, turn: 'S', swap: false, name: 'the stone that stands apart' }))) throw new Error('no place for the stone that stands apart');
+      if (!apart.some(([a, r]) => put('dress.lantern-post', ...ring(s, a, r), 1, { keep: -1, turn: 'S', name: 'an old lamp by the way in' }))) throw new Error('no place for the lamp by the stones');
+      for (let k = 0; k < 22; k++) { const a = (k / 22) * TURN; if (gates.every((g) => turned(a, g) > 0.3)) put('dress.fern', ...ring(s, a, 20.6 + (k % 3)), 0.5, { keep: -1, turn: (k * 137) % 360 }); }
+    },
     barrow(s) {
       /** u from the middle to the stones, and how many there are: four wizards and a dozen of the dead have to find room inside. */
       const { gates } = s, R = 15, STONES = 14, stoneAt = (n) => ((n + 0.5) / STONES) * TURN;
@@ -422,7 +441,11 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       mark('town', town.x, town.y);
       [[0, 8.5], [-15, -3.4], [15, 3.4], [-28, 3.4], [29, -3.4]].forEach(([d, o], i) => { const [x, y] = beside(town, d, o); mark(`lamp-${i}`, x, y, 1); if (!i) objects.push({ id: 'town-lamp', kind: 'loose', piece: 'dress.iron-street-lamp', at: at(x, y), h: floor(x, y), live: true }); }); // (before the houses, which keep off them: a lamp nobody can walk up to can't be lit)
       for (const [q, [d, o]] of [[-3.4, 6.6], [3.4, 6.6], [3, 10.2], [-3, 10.2]].entries()) mark(`folk-${q}`, ...beside(town, d, o), 0.6);
-      const inTown = houses(town, 12, TOWN, 11, { name: 'a house of the shadow town', look: 'dark-town' });
+      const inTown = houses(town, 12, wide ? ['inn', ...TOWN.filter((k) => k !== 'inn')] : TOWN, 11, { name: 'a house of the shadow town', look: 'dark-town' });
+      // (those who are there by day, the mayor first, where the town's own stand at night; and the innkeeper before his door)
+      for (const [q, [d, o]] of [[3, 10.2], [-3.4, 6.6], [3.4, 6.6], [-3, 10.2]].entries()) mark(`townsman-${q}`, ...beside(town, d, o));
+      const inn = stood.find((h) => h.s === town && h.building === 'inn');
+      if (inn) for (const id of ['inn', 'inn-0']) mark(id, inn.x + inn.out[0] * (inn.r + 1.8), inn.y + inn.out[1] * (inn.r + 1.8), 0.8);
       // the shades come out from between the houses, wherever there is room for one
       for (let q = 0, a = 0.3; q < 12 && a < 20; a += 0.37) { const p = ring(town, a, town.r - 3 - (q % 3) * 3); if (clear(...p, 1.2) && even(...p, 1)) mark(`shade-${q++}`, ...p, 0.8); }
       for (const [d, o, piece] of [[-7, -8, 'dress.cart'], [8, -8.5, 'dress.crates'], [-10, 7.5, 'dress.bench']]) put(piece, ...beside(town, d, o), 1.2);

@@ -13,6 +13,7 @@ import { T } from './config';
 import { turnToward } from './enemies';
 import { FOLK_DOES, faceTo, marker, nearest, pointTo, taleEnded, taleOf, taleStage, trouble, wayTo, type FolkLine, type Road, type Saying } from './folk';
 import { len } from './geom';
+import { isDark } from './day';
 import type { Post } from './mode';
 import { clearWay, steer, steerRound } from './nav';
 import { leadersBeaten, NEIGHBOURS } from './neighbours';
@@ -24,6 +25,7 @@ import { STOPS, castFor, dealt } from './trip-stops';
 import { atan2Turns } from './trig';
 import { workAdd } from './work';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
+import { giveStory } from './story-gift';
 
 const D = FOLK_DOES;
 export const BYSTANDERS = {
@@ -69,14 +71,19 @@ export interface Crowd {
   readonly calm?: boolean;
   /** They keep to their own spots, looking out over the road: no work, and no walks to one another. */
   readonly stays?: boolean;
+  /** What the first of them hands over before the gift (land-tales.ts Told). */
+  readonly hands?: Saying;
   /** They lie asleep there. */
   readonly sleeps?: boolean;
   /** A village of a story where the leaders fall one after another: more of them have a pitchfork each time (neighbours.ts). */
   readonly forks?: boolean;
   /** Who they are (TRIP_FOLK) and what they are called, by place, where the story has settled it; the first one speaks first. */
   readonly cast?: readonly number[]; readonly names?: readonly string[];
-  /** Only there until the land's story has ended (land-tales.ts), or only from then on. */
-  readonly when?: 'before' | 'after';
+  /** They keep to the very spot, also with the party there: who has no walk of their own. */
+  readonly rooted?: boolean;
+  /** Only there until the land's story has ended (land-tales.ts), or only from then on; or by day until then, and after it at any hour if `also`. */
+  readonly when?: 'before' | 'after' | 'day';
+  readonly also?: boolean;
   /** The number of the one who is only here if the goblins got away with whoever lay on their sledge (carried.ts). */
   readonly brought?: number;
   /** What each of those who sit there says under their breath to a wizard who comes close while it still lasts, by place. */
@@ -184,9 +191,9 @@ export const CROWDS: readonly Crowd[] = [
   {
     id: 'barrow', caught: [0, 1, 2, 3], tied: [0, 1], leaves: true, cast: [0, 8, 5, 2], names: ['Jory', 'Solvei', 'Idunn', 'Halla'], brought: 3,
     hush: ['Did Hanna send you? Keep your voice down. My feet are killing me.', "Nothing touches him while his dead are standing. I've had three days to watch.", 'They got my goat as well. Have you seen a goat?', "They brought me on the sledge. He's only got as far as my first name."],
-    first: [[{ by: A, text: 'He asked my name and wrote it down. Is Hanna all right?', secs: 4 }, { by: O, text: "Two more names and the page was full. He kept saying so.", secs: 3.6 }]],
+    first: [[{ by: A, text: 'He asked my name and wrote it down. Is Hanna all right?', secs: 4 }, { by: O, text: "He said each name is a death he won't have to die. His hands shook as he wrote.", secs: 4.8 }]],
     tells: [], else: VILLAGE_ELSE, gift: [],
-    words: ["I'm going home. Is it a long way?", "Don't read it. Whatever you do, don't read it out.", 'I had a goat with me. Did you see a goat?'],
+    words: ["I'm going home. Is it a long way?", "Don't read it. Whatever you do, don't read it out.", "Two more names and the page was full. He kept saying so.", 'I had a goat with me. Did you see a goat?'],
   },
   {
     id: 'calm-home', caught: [], calm: true, cast: [1, 0], names: ['Hanna', 'Jory'], when: 'after',
@@ -226,6 +233,33 @@ export const CROWDS: readonly Crowd[] = [
     first: [[{ by: A, text: "They've had everything but the barn. I suppose it's the barn next.", secs: 4.2 }]],
     tells: [], gift: [],
     words: ["There's a ladder in there. That's all there is. It's not even a good one.", "Morten says a barn's no place to hide things. He asked twice what's in it."],
+  },
+  // ---- the people of land-tales.ts `lamps`
+  {
+    id: 'calm-signe', caught: [], calm: true, stays: true, cast: [1], names: ['Signe'], when: 'before',
+    first: [[{ by: A, text: "Every night they go out, and every evening he makes me light them again. It isn't the oil!", secs: 5.4 }]],
+    tells: [{ stop: 'town', say: { by: A, text: "That's the town, {way} of here. Ask the mayor. He'll tell you it's the oil.", secs: 4.8, does: D.points } }],
+    else: { by: A, text: 'Mind {place}, {way} of here.', secs: 3, does: D.points }, gift: [],
+    words: ["I've filled them, I've trimmed them, I've talked to them. Out they go.", "I'm on my break. I've been on it since Tuesday.", 'It gets cold first. Then they go out, one after the other, down the street. As if somebody walked past.'],
+  },
+  {
+    id: 'calm-town', caught: [], calm: true, stays: true, rooted: true, cast: [13, 11, 12, 14], names: ['Halvard', 'Per', 'Edda', 'Grim'], when: 'day',
+    first: [[{ by: A, text: 'It was one night! It was market day!', secs: 3 }, { by: O, text: 'One night a year we put the lamps out, and the animals walk through, with the white stag first. He left them burning.', secs: 6 }, { by: O, text: 'Somebody shot it. He hung the antlers over the inn door. Then it got up, and took every shadow in the street. Look behind us.', secs: 6 }]],
+    tells: [{ stop: 'camp', say: { by: O, text: 'And goblins had the antlers off the wall the same night. Their shaman wears them, {way} of here.', secs: 5.4, does: D.points } }],
+    else: { by: O, text: 'Look out for {place}, {way} of here.', secs: 3.4, does: D.points }, gift: [],
+    words: ["It's the oil. I've written to them about the oil.", "I light them, it puts them out. We've an understanding.", "They're cold, the lot of them. I've run out of blankets. Look behind them. No shadow.", "I've buried a good many people. They all had one."],
+  },
+  {
+    id: 'calm-inn', caught: [], calm: true, stays: true, rooted: true, cast: [7], names: ['Rosa'], when: 'day', also: true,
+    first: [[]], tells: [{ stop: 'camp', say: { by: A, text: "Goblins had them off my wall. They went {way}. Good riddance!", secs: 4.2, does: D.points } }], gift: [],
+    words: ["The goblins took them. Good riddance. Don't bring them back here!", 'They hung there one night, dripping. On my door!'],
+  },
+  {
+    id: 'calm-lit', caught: [], calm: true, stays: true, rooted: true, cast: [13, 11, 12, 1], names: ['Halvard', 'Per', 'Edda', 'Signe'], when: 'after',
+    first: [[{ by: A, text: "One night a year. I've had it put on a sign.", secs: 3.4 }, { by: O, text: "It walked right down the middle. Everybody got theirs back. Mine's a bit long.", secs: 4.6 }]],
+    tells: [], else: VILLAGE_ELSE,
+    gift: [{ by: O, text: "This was for oil. We won't need so much now.", secs: 3.4, does: D.gives, gives: [['coin', 20], ['provisions', 2]] }],
+    words: ['Nobody shoots anything on market day. That is on the sign too.', 'Signe does the ladder now. I hold it.', 'You can put your hand on them. Warm as bread.', "They're staying lit! It wasn't the oil!"],
   },
   ...FURROW_CROWDS,
 ];
@@ -291,6 +325,8 @@ function whoIs(w: World, i: number): [number, number] | undefined {
   for (let g = 0; g < LIST.length; g++) for (let n = 0; n < B.most; n++) if (bodyOf(w, g, n) === i) return [g, n];
   return undefined;
 }
+/** Which crowd body i is one of, by its id. */
+export function crowdOf(w: World, i: number): string | undefined { const who = whoIs(w, i); return who && LIST[who[0]].c.id; }
 /** Is body i one of a crowd? */
 export const isCrowded = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.ally && w.bodies.arch[i] === ARCH.bystander;
 /** Body slot i is somebody else's from now on. */
@@ -325,11 +361,11 @@ function crowdNow(w: World, g: number, stage = w.folk!.crowd[at(g, S.stage)] - 1
   if (!tale) return c;
   if (tale.done && c.id === tale.done.id && barnBeaten(w)) return { ...c, ...tale.done.told };
   const told = stage === 2 ? tale.after[c.id] : (stage === 1 && tale.turns?.told[c.id]) || tale.before[c.id];
-  return told ? { ...c, ...told, ...(told.tells && { tells: told.tells.map((t) => ({ ...t, say: { ...t.say, does: D.points } })) }), ...(told.words && { glad: undefined }) } : c;
+  return told ? { ...c, ...told, ...(told.tells && { tells: told.tells.map((t) => ({ ...t, say: { ...t.say, does: D.points } })) }), ...(told.hands && { hands: { ...told.hands, does: D.gives } }), ...(told.words && { glad: undefined }) } : c;
 }
 function script(w: World, g: number): readonly Saying[] {
   const c = crowdNow(w, g), told = w.folk!.crowd[at(g, S.told)] - 1;
-  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else].filter((s) => !!s) : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.text && (s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]));
+  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else].filter((s) => !!s) : []), ...(c.hands ? [c.hands] : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.text && (s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]));
 }
 const sayer = (w: World, g: number, by: number): number => w.folk!.crowd[at(g, by === O && w.folk!.crowd[at(g, S.two)] ? S.two : S.one)] - 1;
 const NAMES = [['Kell', 'Arne', 'Tarn', 'Pim'], ['Gudrun', 'Ilse', 'Mette', 'Sanne'], ['Old Runa', 'Old Berit', 'Old Tilda', 'Old Aud'], ['Gorm', 'Halvard', 'Osk', 'Rolf'], ['Hagen', 'Stig', 'Torvald', 'Ulf'],
@@ -448,6 +484,8 @@ function steps(w: World, g: number, n: number, i: number): void {
   b.x[i] += ux * step; b.y[i] += uy * step;
 }
 
+/** Is crowd c about at this point of the story, and at this hour? */
+const isOut = (w: World, c: Crowd): boolean => !c.when || (taleEnded(w) ? c.when === 'after' || !!c.also : c.when === 'before' || (c.when === 'day' && !isDark(w)));
 const danger = (w: World, i: number, road: Road): boolean => {
   const b = w.bodies;
   for (let e = MAX_SEATS; e < MAX_BODIES; e++) if (b.kind[e] === KIND.enemy && alive(w, e) && !standsBy(b.arch[e]) && b.arch[e] !== ARCH.lamp && !road.lurks(w, e) && len(b.x[e] - b.x[i], b.y[e] - b.y[i]) < B.close) return true;
@@ -494,14 +532,14 @@ function talks(w: World, g: number, road: Road): void {
     }
     const crowds = (seat >= 0 && len(b.x[seat] - b.x[i], b.y[seat] - b.y[i]) < B.near * 0.7) || (by === O && len(b.x[lead] - b.x[i], b.y[lead] - b.y[i]) < B.beside * 0.8);
     const goal = seat >= 0 ? besideOf(w, g, by === O, i) : undefined, off = goal ? len(goal[0] - b.x[i], goal[1] - b.y[i]) : 0, walks = f[of(g, n, Q.does)] === D.goes;
-    if (goal && off > (walks ? 0.5 : crowds ? 0.7 : 1.6) && len(b.x[seat] - b.x[i], b.y[seat] - b.y[i]) < B.speaks && clearWay(w, b.x[i], b.y[i], ...(goal as [number, number]))) { does(w, g, n, D.goes); ready = ready && off < 2.5; walking = true; continue; }
+    if (goal && !LIST[g].c.rooted && off > (walks ? 0.5 : crowds ? 0.7 : 1.6) && len(b.x[seat] - b.x[i], b.y[seat] - b.y[i]) < B.speaks && clearWay(w, b.x[i], b.y[i], ...(goal as [number, number]))) { does(w, g, n, D.goes); ready = ready && off < 2.5; walking = true; continue; }
     does(w, g, n, D.stands);
     if (seat >= 0) faceTo(w, i, b.x[seat], b.y[seat]);
   }
   if (!s) { f[at(g, S.owes)] = 0; phase(w, g, P.lives); return; }
   f[at(g, S.lineT)]++;
   if (f[at(g, S.line)]) {
-    if (f[at(g, S.lineT)] === T(B.hands)) { for (const [item, n] of s.gives ?? []) packGive(w, item, n); if (s.takes && packTake(w, ...s.takes)) LIST.forEach((_, q) => { f[at(q, S.paid)] = 1; }); }
+    if (f[at(g, S.lineT)] === T(B.hands)) { if (s.item) giveStory(w, seat); for (const [item, n] of s.gives ?? []) packGive(w, item, n); if (s.takes && packTake(w, ...s.takes)) LIST.forEach((_, q) => { f[at(q, S.paid)] = 1; }); }
     if (f[at(g, S.lineT)] >= T(s.secs)) { f[at(g, S.line)] = f[at(g, S.lineT)] = 0; f[at(g, S.said)]++; }
     return;
   }
@@ -561,7 +599,9 @@ export function tickCrowds(w: World, road: Road): void {
   for (let g = 0; g < LIST.length; g++) {
     const { c, k } = LIST[g], ph = f[at(g, S.phase)], mid = road.middle(w, k);
     if (!mid) continue;
-    if (c.when && ((c.when === 'after') !== taleEnded(w) || road.left?.(w, c.id))) { if (ph) { let left = 0; f[at(g, S.line)] = 0; each(w, g, (n, i) => { if (nearest(w, b.x[i], b.y[i])[1] > B.unseen) goes(w, g, n); else { left++; f[of(g, n, Q.says)] = 0; f[of(g, n, Q.t)]++; does(w, g, n, D.stands); } }); if (!left) f.fill(0, at(g, 0), at(g + 1, 0)); } continue; }
+    // (whoever is telling somebody something as the night comes finishes it, and goes then)
+    const byDay = c.when === 'day' && !taleEnded(w);
+    if ((!isOut(w, c) || road.left?.(w, c.id)) && !(byDay && ph === P.talks && nearest(w, mid.x, mid.y)[1] < B.unseen)) { if (byDay) { each(w, g, (n) => goes(w, g, n)); if (ph) f.fill(0, at(g, 0), at(g + 1, 0)); continue; } if (ph) { let left = 0; f[at(g, S.line)] = 0; each(w, g, (n, i) => { if (nearest(w, b.x[i], b.y[i])[1] > B.unseen) goes(w, g, n); else { left++; f[of(g, n, Q.says)] = 0; f[of(g, n, Q.t)]++; does(w, g, n, D.stands); } }); if (!left) f.fill(0, at(g, 0), at(g + 1, 0)); } continue; }
     const won = road.won(w, k);
     if (!won) {
       if (!road.laid(w, k)) { if (ph) { for (let n = 0; n < B.most; n++) goes(w, g, n); f.fill(0, at(g, 0), at(g + 1, 0)); } continue; }
@@ -597,7 +637,7 @@ export function tickCrowds(w: World, road: Road): void {
     each(w, g, (_, i) => { bad ||= danger(w, i, road); });
     if (bad) {
       const s = f[at(g, S.line)] && f[at(g, S.lineT)] >= T(B.hands) ? script(w, g)[f[at(g, S.said)]] : undefined;
-      if (s?.gives || s?.takes) f[at(g, S.said)]++; // (what was handed over isn't given again)
+      if (s?.gives || s?.takes || s?.item) f[at(g, S.said)]++; // (what was handed over isn't given again)
       f[at(g, S.line)] = f[at(g, S.lineT)] = 0; f[at(g, S.quiet)] = 1;
       each(w, g, (n) => { f[of(g, n, Q.says)] = 0; does(w, g, n, works(w, g, n) ? D.cowers : D.looks); });
       continue;

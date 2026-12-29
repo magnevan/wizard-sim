@@ -39,7 +39,7 @@ const TALKS = { high: -0.75, by: 0.3, s: 1.15 };
 /** The old woman's own pointing arm stays low, so hers is held out straight: how high. */
 const HER_ARM = { who: 2, high: 0.12, s: 0.4 };
 /** How high both hands are held out with something in them, how far apart, and s till they are. */
-const GIVES = { high: -0.12, apart: -0.12, s: 0.35 };
+export const GIVES = { high: -0.12, apart: -0.12, s: 0.35 };
 /** rad they turn their head at most to look at a wizard who comes by while they work. */
 const GLANCES = 1.1;
 

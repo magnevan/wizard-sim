@@ -18,6 +18,7 @@ import { bulldozes, openPrice } from './auras';
 import { answerTo, endWard, lets, payWards, wardsOn, type Bill, type Answer } from './wards';
 import { nextFloat } from './rng';
 import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, normalHp, shapes, sinkOf, sinking, stackOf, type World } from './world';
+import { helped } from './worn';
 
 export interface HitOpts {
   /** Multiplier on everything (channels pass DT x rate, charge and spread pass their share). */
@@ -182,6 +183,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // Support: Life heals; the lending elements only help (Rescue spray, Healing spray).
     const amount = COMBAT.healPerLife * life * o.scale;
     b.hp[t] = Math.min(b.maxHp[t], b.hp[t] + amount);
+    helped(w, t, src);
     // Water in a heal douses, and its push shoves back only enemies (the Rescue spray clears space); Cold cools the burning
     if (water) { douse(w, t); if (o.source >= 0 && b.team[t] !== b.team[o.source]) addKnock(w, t, o.dirX, o.dirY, o.push * water * ss); }
     if (cold) b.burn[t] = 0;

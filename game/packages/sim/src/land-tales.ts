@@ -3,15 +3,17 @@
  * the marker `tale-<trouble>`; everything here is data for it, so another story is another entry. It ends when the stop `ends` is beaten.
  * People: a crowd of bystanders.ts says what is here in place of its own words, before the end and after it. Stops: with the end, those
  * `over` that the party hasn't come to have nobody left, and at those of `packs` only a few are left, who are packing up.
- * why: design/2026-12-28-the-taken, design/2026-12-29-the-gang
+ * why: design/2026-12-28-the-taken, design/2026-12-29-the-gang, design/2026-12-29-the-lamps
  */
 import { ARCH } from './archetypes';
+import { HOUR } from './day';
 import type { Saying } from './folk';
+import type { WearId } from './worn';
 import { FURROW_TALE } from './furrow-tale';
 import type { Crew } from './trip-stops';
 
 /** What a crowd says instead of its own; what is left out stays as it was. */
-export interface Told { readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`tells`: they point the way as they say it)
+export interface Told { readonly hands?: Saying; readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`hands`: said before what they give else, whatever they gave before; `tells`: they point the way as they say it)
 /** Who of a stop is still there, by their numbers in its list, what the first of them says as you come near, and what the last ones say as they run. */
 export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; /** What the second of them says back, by the line. */ readonly answers?: readonly string[]; readonly runs: readonly string[] }
 /** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time; `all`: everybody a friend adds is this one; `crews`: these for its own; `faces`: Stop.faces. */
@@ -32,6 +34,10 @@ export interface Tale {
   /** What crowd `id` says instead once the party has beaten those it called (barn.ts), whatever else has happened. */
   readonly done?: { readonly id: string; readonly told: Told & { readonly first: NonNullable<Told['first']> } };
   readonly after: Readonly<Record<string, Told>>;
+  /** The land's own hours, as TRIP.hours: [share of the ground covered, hour]. With HOUR.late there is a night to walk about in, which lasts until they sleep, and a camp they leave unslept in brings it on. */
+  readonly hours?: readonly (readonly [number, number])[];
+  /** What somebody gives the party once it is over, as they say a line with `item` (worn.ts WEARS). */
+  readonly gives?: WearId;
 }
 
 const A = 0, O = 1;
@@ -41,6 +47,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
   taking: {
     opens: 'calm-cart',
     ends: 'barrow',
+    gives: 'page',
     others: {
       // (one man calls the dead here, and he isn't in the village: a knight leads them there)
       besieged: { who: { 4: ARCH.deadKnight, 5: ARCH.skeleton }, once: true },
@@ -68,6 +75,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
       },
     },
     after: {
+      barrow: { hands: { by: A, text: "I tore my page out. The one with my name on it. You have it. I'm not reading it.", secs: 4.4, item: true } },
       calm: {
         first: [[{ by: A, text: "Oren's back. He says the market was closed.", secs: 3.6 }, { by: O, text: 'He walked in with the goose under his arm and asked what was for supper.', secs: 4.2 }]],
         tells: [],
@@ -89,6 +97,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
   chief: {
     opens: 'calm-gate',
     ends: 'camp',
+    gives: 'cushion',
     others: { bridge: { who: { 8: ARCH.brute } }, village: { who: { 4: ARCH.beekeeper } }, potmakers: { who: { 0: ARCH.firepot } } },
     leads: {
       bridge: { n: 8, name: 'The Big One', health: 1.3, says: ["My bridge! You go under it!", 'Is that one mine as well?'] },
@@ -155,7 +164,56 @@ export const TALES: Readonly<Record<string, Tale>> = {
       village: {
         first: [[{ by: A, text: "Sit down, sit down. Not there. That one's broken.", secs: 3.6 }, { by: O, text: "He's got his armchair back. It's in four pieces. He won't hear a word against it.", secs: 5 }]],
         tells: [],
+        hands: { by: A, text: "The cushion's still good. You have it. You've earned a sit down.", secs: 3.8, item: true },
         words: ["One breakfast. I made one breakfast, and somebody paid for it.", "I've got my trousers back. I'm not sure I want them.", "The bees have stayed. We're having honey."],
+      },
+    },
+  },
+  /** One night a year the town puts its lamps out, and the animals walk through behind a white stag. This year it was market day. Somebody shot the stag, the mayor hung its antlers over the inn door, and it got up again and took everybody's shadow. Goblins robbed the inn the same night, and their shaman wears the antlers now. */
+  lamps: {
+    opens: 'calm-signe',
+    ends: 'oldstones',
+    hours: [[0, HOUR.clear], [0.28, HOUR.clear + 0.45], [0.4, HOUR.sunset], [0.5, HOUR.dusk], [0.58, HOUR.late], [1, HOUR.late]],
+    others: {},
+    leads: { camp: { n: 4, name: 'The shaman', health: 1.6, says: ["They're mine! They were on a wall! Nobody was using them!", "Mind the antlers! MIND THE ANTLERS!"] } },
+    over: ['town', 'camp', 'village', 'overlook', 'callers', 'crossfire', 'bridge', 'brawl', 'ambush', 'carried'],
+    packs: {
+      cutters: { who: [0, 1], says: ["Look! It does what I do! Look at its little arms!", "We're going home. It gets dark here."], runs: ['Come on! Both of us! All four of us!'] },
+      toll: { who: [0, 1], says: ["No toll. We've packed the box.", "I've got mine back. His came back too long."], runs: ['Keep the gate!'] },
+    },
+    before: {
+      calm: {
+        first: [[{ by: A, text: "My cousin came over from the town, and he gets colder every day.", secs: 4 }, { by: O, text: "Look at the floor behind him, I said to her. There's nothing there.", secs: 4 }]],
+        tells: [{ stop: 'town', say: { by: A, text: "It's the lamps they talk about there, {way} of here. As if it was the lamps.", secs: 4.6 } }, { stop: 'oldstones', say: { by: A, text: "Something runs round the old stones at night, {way} of here. You can hear it.", secs: 4.8 } }],
+        words: ["He sits by the fire all day. It doesn't help.", "They all go in at dusk, over in the town. We go in when we're hungry.", "Mind the beans. They're just coming up."],
+      },
+    },
+    turns: {
+      on: ['camp'],
+      told: {
+        'calm-signe': {
+          first: [[{ by: A, text: "You've got them off that goblin? The antlers? Then don't take them to town. He'll only hang them up again.", secs: 5.4 }]],
+          tells: [{ stop: 'oldstones', say: { by: A, text: "It runs at the old stones, {way} of here. After dark. It'll want them back.", secs: 5 } }],
+          words: ["Not in the daytime. There's nothing there in the daytime, only stones.", "Per says it can't be touched. It goes through you like cold air. But it goes round the stones."],
+        },
+        'calm-town': {
+          first: [[{ by: A, text: "Those go over the inn door! They were very much admired!", secs: 3.8 }, { by: O, text: "They go back where they came from, Halvard. Before we're all as cold as he is.", secs: 4.4 }]],
+          tells: [{ stop: 'oldstones', say: { by: O, text: "The old stones, {way} of here. Wait till it's dark. That's when it runs.", secs: 4.8 } }],
+          words: ["It was a very good spot for them. Over the door.", "I threw a lantern at it. Straight through. But it won't run through a stone.", "If it's not dark yet, make a fire somewhere and don't go to bed.", "I dig holes. This one's not my kind of trouble."],
+        },
+        'calm-inn': { words: ["You've got them? Don't bring them in here!", "The hooks stay empty. I've decided."] },
+        calm: {
+          first: [[{ by: A, text: "Is it true you've got its antlers? Can I touch them? No. No, I don't want to.", secs: 4.6 }]],
+          tells: [{ stop: 'oldstones', say: { by: A, text: "It's at the old stones every night, {way} of here. Going round and round.", secs: 4.6 } }],
+        },
+      },
+    },
+    after: {
+      'calm-inn': { words: ['The hooks are for coats now.', "I've got mine back. It's bigger than I remember."] },
+      calm: {
+        first: [[{ by: A, text: "My cousin's gone home. He waved, and so did the other one.", secs: 4 }, { by: O, text: "The one on the floor, she means. It's back.", secs: 3.4 }]],
+        tells: [],
+        words: ["He waved, and so did the other one.", "The deer ran when I came out this morning. Like deer.", "Mind the beans. They're just coming up."],
       },
     },
   },

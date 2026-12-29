@@ -17,6 +17,7 @@ const CAMP_CREWS: readonly Crew[] = [{ sees: 5.5 }, { sees: 5.5, follows: { crew
 export const FURROW_TALE: Tale = {
   opens: 'calm-turid',
   ends: 'farm',
+  gives: 'stone', // (Turid does, from her yard: furrow-yard.ts)
   others: {
     // (all with their backs to whoever comes from anywhere but the furrow; whoever is struck first has a few seconds before the drum turns the others round)
     camp: { who: { 0: ARCH.swarmer, 1: ARCH.wheeler, 2: ARCH.firepot, 4: ARCH.drummer, 6: ARCH.firepot }, crews: CAMP_CREWS, faces: 'camp-view' },

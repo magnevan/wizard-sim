@@ -1,6 +1,6 @@
 /** The world stands still while the necromancer at the stones calls his next dead (moment.ts). */
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, MAX_SEATS, MOMENT, MOMENTS, NO_INPUT, STOPS, hashWorld, markerOf, moment, momentWaits, restore, snapshot, step, tickOf, wardedLine, type PlayerInput, type World } from '../src/index';
+import { AI, ARCH, BTN, EL, MAX_SEATS, MOMENT, MOMENTS, NO_INPUT, STOPS, hashWorld, markerOf, moment, momentWaits, restore, snapshot, step, tickOf, wardedLine, type PlayerInput, type World } from '../src/index';
 import { foes, room } from './trip-walk';
 
 const AT = STOPS.findIndex((s) => s.id === 'barrow') + 1;
@@ -75,5 +75,16 @@ describe('a moment in the fight at the stones', () => {
     run(w, 400); const once = [hashWorld(w), tickOf(w)];
     restore(w, s); run(w, 400);
     expect([hashWorld(w), tickOf(w)]).toEqual(once);
+  });
+  it('the dead he calls climb out of the ground: for a second and a half they stay where they are and strike nobody, and can be hurt and beaten', () => {
+    const w = calls(2); run(w, 60 * 5, () => !moment(w)); run(w, 5);
+    const b = w.bodies, all = dead(w), at = all.map((i) => [b.x[i], b.y[i]]);
+    expect(all.length).toBeGreaterThan(1); for (const i of all) expect(b.down[i]).toBeGreaterThan(80);
+    // (nobody stands inside another as they come up)
+    for (const i of all) for (const j of all) if (i < j) expect(Math.hypot(b.x[i] - b.x[j], b.y[i] - b.y[j])).toBeGreaterThan(b.r[i] + b.r[j] - 0.05);
+    for (let t = 0; t < 78; t++) { step(w, [HERE, HERE]); for (const i of all) expect(b.ai[i], `at ${t}`).toBe(AI.approach); }
+    expect(all.map((i) => [b.x[i], b.y[i]])).toEqual(at);
+    b.hp[all[0]] = 0; run(w, 3); expect(dead(w)).toEqual(all.slice(1));
+    run(w, 60 * 2); expect(all.slice(1).some((i, k) => Math.hypot(b.x[i] - at[k + 1][0], b.y[i] - at[k + 1][1]) > 0.5)).toBe(true);
   });
 });

@@ -120,3 +120,5 @@ The three OpenGameArt files are the ones the user downloaded by hand in November
 `sources/made/foot-grass-*.ogg`, `foot-dirt-*`, `foot-leaves-*`, `foot-snow-*`, `foot-water-*`, `steam-puff-*`, `steam-boil-*` and `steam-cloud-loop` (2026-12-26): made by Astra, by ear, from footsteps generated for this game with ElevenLabs sound effects and recordings already here.
 
 `sources/made/fall-loop-*.ogg` (2026-12-27), and `arc-hop-*`, `shield-hit-2`, `sp-nova-fire-3` and the newest takes of the skeleton's, knight's, cultist's and bruiser's blows, `punch-*`, `shield-hit-*` and `sp-*` (2026-12-28; decision record 2026-12-26-no-sound-twice-the-same): made by Astra, by ear, from foley generated for this game with ElevenLabs sound effects and recordings already here. The user has **not** heard them yet.
+
+`sources/made/grave-call.ogg`, `grave-wave` and `grave-alone` (2026-12-29): the necromancer in the pauses of his fight, made by Astra, by ear, from recordings generated for this game and already here. `grave-wave` is the end of `grave-call`, for a call cut short. The user heard them on a film of the pauses before they went in.

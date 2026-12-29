@@ -62,6 +62,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   foes: () => import('../world/kit-foes.json'),
   barrow: () => import('../world/kit-barrow.json'),
   furrow: () => import('../world/kit-furrow.json'),
+  stag: () => import('../world/kit-stag.json'),
   challenge: () => import('../world/kit-trip.json'), // the places along the first road where fights are rated (content's DERIVED_ROOMS)
   lengths: () => import('../world/kit-trip4.json'), // the fourth road's toll gate (content's DERIVED_ROOMS)
   wilds: () => import('../world/kit-wilds.json'),
@@ -123,7 +124,7 @@ type Told = ReturnType<typeof loadTiming.mine>;
 const says = (told: Told) => (s: Step): void => { if (s.total) told.count(s.done ?? 0, s.total, s.unit ?? '', s.text); else told.detail(s.text ?? ''); };
 
 /** Where a lamp's lantern hangs, from its foot (u): out to the side of its post, on the camera's side of its glass. */
-export const LANTERN = { 'dress.hook-lamp': [0.62, 2.25, 0.6], 'dress.lamp-post': [1.25, 2.7, 0.6], 'dress.iron-street-lamp': [0.9, 4.4, 0.6] } as const;
+export const LANTERN = { 'dress.hook-lamp': [0.62, 2.25, 0.6], 'dress.lamp-post': [1.25, 2.7, 0.6], 'dress.iron-street-lamp': [0.9, 4.4, 0.6], 'dress.lantern-post': [0.6, 3.4, 0.95] } as const;
 
 export class KitScene {
   readonly root = new THREE.Group();

@@ -1,11 +1,12 @@
 /**
- * The shadow town's lamps (sim trip.ts): an iron street lamp, dark or burning, and the pool of light no shade comes into. The pool is
+ * The lamps whose light keeps something out: the shadow town's (sim trip.ts), an iron street lamp, dark or burning, and the ones round
+ * the old stones (sim stag.ts). Each has the pool of light no shade comes into. The pool is
  * drawn as wide as the rule is, with a clear edge, so where it ends is where they stop. A dark one keeps an ember in its glass, so
  * it looks like something that would take a flame; Fire on it spreads light at its foot as it catches, and it bursts alight.
  * Read from the world each frame. why: design/2026-12-27-the-dark-town-tells-you, code/2026-12-28-chalk-turf-and-lamplight
  */
 import * as THREE from 'three';
-import { MAX_LAMPS, TRIP, townLamp, townLampHeat, townLampLit, type World } from '@wizard-sim/sim';
+import { MAX_LAMPS, TRIP, townLamp, townLampHeat, townLampLit, inLamps, isDark, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { groundSheet, layOver } from './ground-sheet';
 import { LANTERN } from './kit-scene';
@@ -54,56 +55,70 @@ function poolArt(): THREE.Texture {
   return poolArt();
 }
 
-interface Lamp { stand: THREE.Group; pool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; halo: THREE.Sprite; k: number; lit: boolean; burst: number }
+/** One kind: its model, where its flame is (scene u from its foot) and u of light round it. */
+export interface LampKind { model: string; flame: readonly [number, number, number]; light: number; /** How strong its pool on the ground is drawn: less where it lights the ground itself too. */ pool: number; /** u across of its burning glass, drawn in front of it, where the lantern hides its own flame. */ core?: number }
+const TOWN: LampKind = { model: 'iron-street-lamp', flame: LANTERN['dress.iron-street-lamp'], light: TRIP.town.light, pool: 0.62 };
+/** One lamp now: where (sim u), and how near a dark one is to catching, 0 to 1. `ember`: it keeps one while it is out. */
+export interface LampNow { x: number; y: number; lit: boolean; heat: number; ember: boolean }
+/** The town's; null where there is none. (The fights to rate stand in this street too, where no Fire lights them; and no Fire does by day in the lamps' town.) */
+export const townLamps = (w: World): (LampNow | null)[] => Array.from({ length: MAX_LAMPS }, (_, n) => { const m = townLamp(w, n), lit = !!m && townLampLit(w, n); return m ? { x: m.x, y: m.y, lit, heat: lit ? 0 : townLampHeat(w, n), ember: !!w.trip && (!inLamps(w) || isDark(w)) } : null; });
+
+interface Lamp { stand: THREE.Group; pool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; halo: THREE.Sprite; core?: THREE.Sprite; k: number; lit: boolean; burst: number }
 
 export class TownLamps {
   private group = tag(new THREE.Group(), 'props');
   private lamps: Lamp[] = [];
   private t = 0;
-  constructor(private parent: THREE.Object3D) { this.group.name = 'town-lamps'; }
+  constructor(private parent: THREE.Object3D, private readonly kind: LampKind = TOWN) { this.group.name = 'town-lamps'; }
 
   hide(): void { this.group.removeFromParent(); }
 
   private make(): Lamp | null {
-    const model = kitModel('iron-street-lamp');
+    const model = kitModel(this.kind.model);
     if (!model) return null;
     const stand = new THREE.Group(), light = { color: WARM, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
     stand.add(model);
-    const pool = new THREE.Mesh(groundSheet(TRIP.town.light * 2), new THREE.MeshBasicMaterial({ ...light, color: 0xffffff, map: poolArt() }));
+    const pool = new THREE.Mesh(groundSheet(this.kind.light * 2), new THREE.MeshBasicMaterial({ ...light, color: 0xffffff, map: poolArt() }));
     pool.position.y = 0.02; pool.material.map!.center.set(0.5, 0.5);
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ ...light, map: glow([[0, 1], [0.22, 0.9], [0.5, 0.25], [1, 0]]) }));
-    halo.position.set(...LANTERN['dress.iron-street-lamp']); 
+    halo.position.set(...this.kind.flame);
     pool.raycast = halo.raycast = () => {};
     stand.add(pool, halo);
+    const core = this.kind.core ? new THREE.Sprite(new THREE.SpriteMaterial({ ...light, map: glow([[0, 1], [0.35, 0.8], [0.7, 0.2], [1, 0]]) })) : undefined;
+    // (toward the camera, which always looks the same way)
+    if (core) { core.position.set(...this.kind.flame).add(new THREE.Vector3(0, 0.75, 0.6).normalize().multiplyScalar(0.7)); core.scale.setScalar(this.kind.core!); core.raycast = () => {}; stand.add(core); }
     this.group.add(stand);
-    return { stand, pool, halo, k: 0, lit: true, burst: 0 };
+    return { stand, pool, halo, core, k: -1, lit: true, burst: 0 };
   }
 
-  sync(w: World, t: number, ground: (x: number, y: number) => THREE.Vector3): void {
+  /** `pools`: how much of the pools to draw, 0 to 1. */
+  sync(all: readonly (LampNow | null)[], t: number, ground: (x: number, y: number) => THREE.Vector3, pools = 1): void {
     if (!this.group.parent) this.parent.add(this.group);
-    const dt = Math.min(0.1, Math.max(0, t - this.t));
+    const dt = Math.min(1, Math.max(0, t - this.t));
     this.t = t;
-    for (let n = 0; n < MAX_LAMPS; n++) {
-      const m = townLamp(w, n);
+    for (let n = 0; n < all.length; n++) {
+      const m = all[n];
       if (!m) { if (this.lamps[n]) this.lamps[n].stand.visible = false; continue; }
-      const l = (this.lamps[n] ??= this.make()!);
+      const l = this.lamps[n] ?? this.make();
       if (!l) return;
+      this.lamps[n] = l;
       // (each time: the next land's lamps stand elsewhere)
       l.stand.visible = true; l.stand.position.copy(ground(m.x, m.y)); layOver(l.pool.geometry, l.stand.position);
-      const lit = townLampLit(w, n), heat = lit ? 0 : townLampHeat(w, n);
+      const { lit, heat } = m;
+      if (l.k < 0) { l.k = +lit; l.lit = lit; }
       if (lit && !l.lit) l.burst = 1;
       l.lit = lit; l.burst = Math.max(0, l.burst - dt * CATCH.over);
       l.k = Math.max(0, Math.min(1, l.k + (lit ? dt : -dt) / RISES));
       const flick = 0.94 + 0.06 * Math.sin(t * 9 + n * 2.1) * Math.sin(t * 5.3 + n), out = 1 - (1 - l.k) ** 3;
-      // (the fights to rate stand in this street too, where no Fire lights them)
-      const ember = !w.trip ? 0 : (1 - l.k) * (EMBER.dim + EMBER.more * (0.5 + 0.5 * Math.sin(t * EMBER.breath + n * 1.7)));
+      const ember = !m.ember ? 0 : (1 - l.k) * (EMBER.dim + EMBER.more * (0.5 + 0.5 * Math.sin(t * EMBER.breath + n * 1.7)));
       const glows = Math.max(l.k, heat, ember);
       l.pool.visible = l.k > 0 || heat > 0; l.halo.visible = true;
       // (the sheet lies still on the ground and the light spreads over it)
       l.pool.material.map!.repeat.setScalar(1 / Math.max(0.02, out, CATCH.wide * heat));
-      l.pool.material.opacity = 0.62 * Math.max(l.k, CATCH.light * heat) * flick;
+      l.pool.material.opacity = pools * this.kind.pool * Math.max(l.k, CATCH.light * heat) * flick;
       l.halo.scale.setScalar((EMBER.wide + (HALO - EMBER.wide) * Math.max(l.k, heat)) * (1 + (CATCH.burst - 1) * l.burst * l.burst));
       l.halo.material.opacity = glows * flick;
+      if (l.core) { l.core.material.opacity = glows * flick; l.core.visible = glows > 0; }
     }
   }
 }

@@ -36,14 +36,14 @@ function fights(w: World, s: number, p: Party, i: number): PlayerInput {
   return quantize({ ...NO_INPUT, ...aim, ...(d > 3 || !open ? walk(w, s, p, x, y) : {}) });
 }
 /** Does the straight way from a to b go clear of the ox? */
-function clear(w: World, ax: number, ay: number, bx: number, by: number, room = 2.7): boolean {
+export function clear(w: World, ax: number, ay: number, bx: number, by: number, room = 2.7): boolean {
   const o = oxNow(w), n = Math.ceil(far(ax, ay, bx, by) * 2);
   if (!o) return true;
   for (let q = 1; q <= n; q++) { const x = ax + ((bx - ax) * q) / n, y = ay + ((by - ay) * q) / n; if (Math.min(segLen(x, y, ...o.chest, ...o.middle), segLen(x, y, ...o.middle, ...o.hind)) < room) return false; }
   return true;
 }
 /** The walk towards (x, y), round the ox where he is in the way: past his head or his tail, and by the side begun with. */
-function walk(w: World, s: number, p: Party, x: number, y: number): { moveX: number; moveY: number } {
+export function walk(w: World, s: number, p: Party, x: number, y: number): { moveX: number; moveY: number } {
   const b = w.bodies, me = [b.x[s], b.y[s]] as const, o = oxNow(w)!;
   let to: readonly [number, number] = [x, y];
   // (once on the way round him, straight on only with room to spare, and whoever comes no further for a second goes round by the other side: else they turn back and forth on the spot for ever)

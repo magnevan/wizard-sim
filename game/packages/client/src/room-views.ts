@@ -16,6 +16,7 @@ import { courtPrompt } from './court-text';
 import { harborPrompt } from './harbor-text';
 import { quarryPrompt } from './quarry-text';
 import { furrowLandPrompt, furrowPrompt } from './furrow-text';
+import { antlersPrompt, stagPrompt } from './stag-text';
 import { askPrompt, nightPrompt } from './night-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
@@ -37,8 +38,8 @@ function atWork(p: YardPrompt | undefined, w: World, i: number): YardPrompt | un
 const TRADE: YardPrompt = { head: 'See the wares', keys: [{ key: 'x' }] };
 /** Beside a merchant (sim merchant.ts). */
 const tradePrompt = (w: World, i: number): YardPrompt | undefined => (byMerchant(w, i) ? TRADE : undefined);
-/** On the roads through the wilds: a camp somebody asks for, then the merchant, then the camp itself. */
-const roadPrompt = (w: World, i: number): YardPrompt | undefined => askPrompt(w, i) ?? furrowLandPrompt(w, i) ?? tradePrompt(w, i) ?? nightPrompt(w, i);
+/** On the roads through the wilds: a camp somebody asks for, then the stag's antlers, the long furrow's bell, the merchant, then the camp itself. */
+const roadPrompt = (w: World, i: number): YardPrompt | undefined => askPrompt(w, i) ?? antlersPrompt(w, i) ?? furrowLandPrompt(w, i) ?? tradePrompt(w, i) ?? nightPrompt(w, i) ?? stagPrompt(w, i);
 
 /** Between two of the three fights at the toll gate (sim lengths.ts): what comes, and how the last one went. */
 export function lengthsPrompt(w: World, i: number): YardPrompt | undefined {
@@ -70,6 +71,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   road: { banner: (k, w, t) => k.prompt(roadPrompt(w, k.seat()), t) },
   barrow: { banner: (k, w, t) => k.prompt(barrowPrompt(w), t) },
   furrow: { banner: (k, w, t) => k.prompt(furrowPrompt(w, k.seat()), t) },
+  stag: { banner: (k, w, t) => k.prompt(stagPrompt(w, k.seat()), t) },
   lengths: { banner: (k, w, t) => k.prompt(lengthsPrompt(w, k.seat()), t) },
   wilds: { banner: () => { /* no waves, and nothing to say: you see what they are at */ } },
   flame: { banner: (k, w, t) => k.prompt(atWork(flamePrompt(w, k.seat()), w, k.seat()), t) },

@@ -2,7 +2,7 @@
  * The ox who follows a bell, played for a still (shots.ts `ox`, sim ox.ts): seat 0 takes the bell and leads him by the road's markers,
  * seat 1 walks in the furrow behind him and the others beside him, and now and then a goblin near a wizard falls. `to`: the marker seat 0 has come to, then `ticks` on.
  */
-import { AI, ARCHETYPES, BTN, EL, KIND, MAX_SEATS, NO_INPUT, THING, farmSite, floorDisc, layOx, markerOf, moveThing, oxNow, quantize, startYoke, step, thingOf, type World } from '@wizard-sim/sim';
+import { AI, ARCHETYPES, BTN, EL, KIND, MAX_SEATS, NO_INPUT, THING, farmSite, floorDisc, layOx, markerOf, moment, moveThing, oxNow, quantize, startYoke, step, thingOf, type World } from '@wizard-sim/sim';
 import { stageYoke } from './shots-yoke';
 import type { View3D } from './view3d/view3d';
 
@@ -34,7 +34,7 @@ export function stageOx(world: World, view: View3D, to: string, ticks: number): 
 }
 
 /** What there is to see on a land of the long furrow: the start; the furrow to the knee and over their heads; the camp, the field being loaded; the bell carried with the ox after it; the road home, and the farm as he comes there, each round of the fight for his yoke, his sleep at his door, and the land after it. */
-export type FurrowLandMoment = 'start' | 'knee' | 'tall' | 'camp' | 'shifts' | 'loading' | 'fire' | 'burnt' | 'field' | 'well' | 'wallow' | 'charge' | 'runner' | 'road' | 'farm' | 'round-1' | 'round-2' | 'round-3' | 'end' | 'stone' | 'after';
+export type FurrowLandMoment = 'start' | 'knee' | 'tall' | 'camp' | 'shifts' | 'loading' | 'fire' | 'burnt' | 'field' | 'well' | 'wallow' | 'charge' | 'runner' | 'road' | 'farm' | 'round-1' | 'round-2' | 'round-3' | 'end' | 'stone' | 'gift' | 'after';
 
 /** Two wizards set down there, on whatever land it is (sim furrow-land.ts), then `ticks` on. */
 export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMoment, ticks: number): () => void {
@@ -80,7 +80,9 @@ export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMome
       const round = { 'round-1': 0, 'round-2': 1 }[what as string] ?? 2;
       layOx(world, y.mid.x, y.mid.y, 0.75); startYoke(world, y, round);
       const on = stageYoke(world, view, round < 2 ? 'taut' : what === 'round-3' ? 'hung' : 'end', what === 'after' ? 60 : ticks + (what === 'end' ? 260 : 90));
-      if (what !== 'after') return on;
+      if (what !== 'after' && what !== 'gift') return on;
+      // (seconds into her handing the stone over)
+      if (what === 'gift') { for (let n = 0; n < 1800 && moment(world)?.name !== 'gift'; n++) go(1, y.turid.x - 2, y.turid.y + 3); go(130, y.turid.x - 2, y.turid.y + 3); return () => go(1, y.turid.x - 2, y.turid.y + 3, false); }
       go(1200, y.turid.x - 2, y.turid.y + 3);
     }
   }

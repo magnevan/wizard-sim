@@ -23,6 +23,7 @@ import { nightPhase, NIGHT_PHASE } from './night-camp';
 import { OX, OX_DOES, hasOx, layOx, oxNow, shoulder, withOx } from './ox';
 import { markerOf } from './room';
 import { leansTo, PODS } from './roots';
+import { giveStory } from './story-gift';
 import { cellAt, surfAt, touchFloor } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
@@ -295,5 +296,5 @@ export function withFurrow(m: Mode): Mode {
     director: (w) => { if (w.furrow && hasOx(w)) { tickBell(w); tickLoad(w); tickWallow(w); tickStuck(w); tickYard(w); if (yokeHome(w)) w.furrow.state[F.home] ||= w.clock[0] + 1; } m.director(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.furrow ? [w.furrow] : [])],
   };
-  return withCarry(withOx(withYoke(inner, farmSite, { ready: wakes, when: isFurrowLand, asked: true }), isFurrowLand), uses, isFurrowLand);
+  return withCarry(withOx(withYoke(inner, farmSite, { ready: wakes, when: isFurrowLand, asked: true, gives: giveStory }), isFurrowLand), uses, isFurrowLand);
 }

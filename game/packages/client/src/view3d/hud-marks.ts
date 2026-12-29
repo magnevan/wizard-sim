@@ -26,7 +26,7 @@ export interface MarkView {
 /** The orders view's colour per group. */
 const GROUP_COL = ['#ffd36b', '#7fd0ff', '#ff8a7a', '#9cf09a', '#d8a0ff', '#ffb060', '#80f0e0', '#f0f0f0'];
 
-const FOE_H: Readonly<Partial<Record<number, number>>> = { [ARCH.skeleton]: 2.3, [ARCH.cultist]: 2.4, [ARCH.cultBruiser]: 2.8, [ARCH.cultPriest]: 2.8, [ARCH.necromancer]: 3.8, [ARCH.deadKnight]: 3.8, [ARCH.carrier]: 4, [ARCH.hornblower]: 2.4, [ARCH.shade]: 2.6, [ARCH.yoke]: 7.6, [ARCH.yokeRoot]: 2, [ARCH.fern]: 1.9, [ARCH.rootwalker]: 2.6, [ARCH.pod]: 1, [ARCH.rootling]: 1.3, [ARCH.boar]: 1.8, [ARCH.greatBoar]: 2.9 };
+const FOE_H: Readonly<Partial<Record<number, number>>> = { [ARCH.skeleton]: 2.3, [ARCH.cultist]: 2.4, [ARCH.cultBruiser]: 2.8, [ARCH.cultPriest]: 2.8, [ARCH.necromancer]: 3.8, [ARCH.deadKnight]: 3.8, [ARCH.carrier]: 4, [ARCH.hornblower]: 2.4, [ARCH.shade]: 2.6, [ARCH.yoke]: 7.6, [ARCH.yokeRoot]: 2, [ARCH.fern]: 1.9, [ARCH.rootwalker]: 2.6, [ARCH.pod]: 1, [ARCH.rootling]: 1.3, [ARCH.boar]: 1.8, [ARCH.greatBoar]: 2.9, [ARCH.stag]: 4.6, [ARCH.wolf]: 2.6 };
 /** A body's drawn height (u, to the top of its head or hat): the models' (view3d/bodies.ts: the wizard 2.7, a goblin 2.1). */
 export function bodyHeight(w: World, i: number): number {
   const k = w.bodies.kind[i];
@@ -57,7 +57,15 @@ const barred = (w: World, i: number): boolean => {
 /** How far (px) the health bar over them stands up to clear their ward's arc. */
 const archLift = (w: World, i: number): number => (arcOf(w, i).length ? 7 : 0);
 
+/** Just over where body i's health bar is or would be, clear of what a Life ward adds to it (HUD px; NaN behind the camera). */
+export function overBar(w: World, i: number, v: MarkView): { x: number; y: number } {
+  const [sx, sy] = v.at(i), p = v.toHud(sx, sy, bodyHeight(w, i) * growthOf(w, i));
+  return { x: Math.round(p.x), y: Math.round(p.y) - 9 - archLift(w, i) - (i < MAX_SEATS && w.seats.lifeHp[i] > 0 ? 3 : 0) };
+}
+
 export class HudMarks {
+  /** Room taken over a seat's health bar (HUD px; friend-runes.ts): the numbers rise from above it. */
+  over: (seat: number) => number = () => 0;
   private pops: Pop[] = [];
 
   /** A sim event (t: sim seconds): hits and heals become numbers. */
@@ -108,8 +116,9 @@ export class HudMarks {
       const own = normalHp(w, i), more = b.maxHp[i] - own, has = Math.max(0, Math.min(own, b.hp[i])), sound = has / own;
       const wd = (b.arch[i] === ARCH.brute || b.arch[i] === ARCH.carrier || b.arch[i] === ARCH.chief) && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
       const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7 - archLift(w, i);
-      // a Life ward: a thick gold rim round the bar for as long as it is worn, filled or not
-      if (more > 0) {
+      // a Life ward: a thick gold rim round the bar while there is extra health, a thin dull one when it is spent
+      if (more > 0 && b.hp[i] <= own + 0.5) X.rect(c, x - 2, y - 2, wd + 4, cold ? 7 : 6, '#94702f');
+      else if (more > 0) {
         const h = cold ? 9 : 8;
         X.rect(c, x - 4, y - 3, wd + 8, h, '#5a2d08'); X.rect(c, x - 3, y - 4, wd + 6, h + 2, '#5a2d08');
         X.rect(c, x - 3, y - 2, wd + 6, h - 2, '#f0ae24'); X.rect(c, x - 2, y - 3, wd + 4, h, '#f0ae24'); X.rect(c, x - 2, y - 3, wd + 4, 1, '#fff0a8');
@@ -156,7 +165,7 @@ export class HudMarks {
       const p = f.placed ? v.toHud(f.hx, f.hy, bodyHeight(w, f.who) * growthOf(w, f.who)) : v.toHud(f.x, f.y, 2);
       if (Number.isNaN(p.x)) continue;
       // clear of the bars, which stand higher over an arc or in a Life ward's rim
-      const lift = f.placed ? archLift(w, f.who) + (f.who < MAX_SEATS && w.seats.lifeHp[f.who] > 0 ? 4 : 0) : 0;
+      const lift = f.placed ? archLift(w, f.who) + (f.who < MAX_SEATS ? (w.seats.lifeHp[f.who] > 0 ? 4 : 0) + this.over(f.who) : 0) : 0;
       const q = Math.max(0, e) / POP_LIFE, px2 = p.x + (rand(f.seed, 1) - 0.5) * 8, py2 = p.y - 14 - lift - easeOut(Math.min(1, q * 1.6)) * 8;
       if (q > 0.7 && X.bay(Math.round(px2), Math.round(py2 + e * 60)) < (q - 0.7) / 0.3) continue;
       const str = f.text ? f.text : (f.heal ? '+' : '') + f.n;

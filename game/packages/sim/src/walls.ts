@@ -20,6 +20,7 @@ import { ARCHETYPES } from './archetypes';
 import { auraHolder, aurasOn } from './auras';
 import { HEX, hitGlass } from './enemy-magic';
 import { lifeUpkeep, wardLife, wardsOn, wearerOf } from './wards';
+import { wears } from './worn';
 import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, alive, freeDevice, normalHp, type Bodies, trialSword, type World } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
@@ -399,4 +400,12 @@ export function energyLoad(w: World, seat: number): number {
   const s = w.seats;
   for (let k = 0; k < s.ward.length; k++) if (s.ward[k] && s.wardBy[k] === seat) n += STRUCT.wardDrainMult * Math.max(s.ward[k] === WARD.stone ? 0 : 1, lifeUpkeep(w, k));
   return n;
+}
+/** What of that costs the seat Concentration: all of it, but with the piece of mirror a ward's own share is free, and only Life in it counts. */
+export function energyUpkeep(w: World, seat: number): number {
+  const all = energyLoad(w, seat), s = w.seats;
+  if (!all || !wears(w, seat, 'mirror')) return all;
+  let free = 0;
+  for (let k = 0; k < s.ward.length; k++) if (s.ward[k] === WARD.ward && s.wardBy[k] === seat && !lifeUpkeep(w, k)) free += STRUCT.wardDrainMult;
+  return all - free;
 }

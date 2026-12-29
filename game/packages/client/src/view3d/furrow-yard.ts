@@ -9,7 +9,7 @@
  * off his neck and its stones shine. why: design/2026-12-29-the-fight-for-the-yoke, code/2026-12-29-a-root-is-a-rope
  */
 import * as THREE from 'three';
-import { ARCH, MAX_ROOTS, ROOT_IS, T, YOKE, YOKE_PHASE, YOKE_TALK, bellTaken, moment, oxNow, rootFrom, rootSide, rootsCut, yokeNow, yokeOn, yokeSite, type OxNow, type World, type YokeNow, type YokeSite } from '@wizard-sim/sim';
+import { ARCH, MAX_ROOTS, ROOT_IS, T, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_TALK, bellTaken, moment, oxNow, rootFrom, rootSide, rootsCut, yokeNow, yokeOn, yokeSite, type OxNow, type World, type YokeNow, type YokeSite } from '@wizard-sim/sim';
 import brokenUrl from '../../../../content/assets/furrow/yoke-broken.glb?url';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { tag } from '../census';
@@ -18,6 +18,7 @@ import { kitModel } from '../world/kit-render';
 import { moodLit } from '../world/mood';
 import { BODY_SCALE } from './bodies';
 import type { Glow } from './fx/lights';
+import { GIVES } from './villagers';
 import { hash } from './fx/math';
 import { YOKE_AT, type OxModel } from './ox-model';
 import { simX, simY } from './scene-map';
@@ -367,8 +368,8 @@ export class FurrowYardView {
     this.face += Math.atan2(Math.sin(face - this.face), Math.cos(face - this.face)) * 0.12;
     const says = y.line > 0 && y.lineT < T(YOKE_TALK.stands) && yokeOn(w), move = says && m.clips.has('point') ? 'point' : 'idle';
     this.folk.position.copy(ground(site.turid.x, site.turid.y)); this.folk.updateMatrixWorld(true);
-    const clip = m.meta.clips[move].duration;
-    pose(this.inst, m, { move, t: says ? Math.min(clip - 1e-3, y.lineT / 60) : t % clip, face: this.face, flash: false, hl: 0.07, now: t }, 'furrow turid');
+    const clip = m.meta.clips[move].duration, s = y.lineT / 60, k = y.line === YOKE_GIFT ? Math.max(0, Math.min(1, s / GIVES.s, (YOKE_TALK.hands + GIVES.s - s) / GIVES.s)) : 0; // (holding the stone out)
+    pose(this.inst, m, { move, t: says ? Math.min(clip - 1e-3, y.lineT / 60) : t % clip, face: this.face, ...(k && { reach: [k, k, GIVES.high, GIVES.apart] as const, stoop: 0.12 * k }), flash: false, hl: 0.07, now: t }, 'furrow turid');
   }
 }
 

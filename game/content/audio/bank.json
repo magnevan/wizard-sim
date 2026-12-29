@@ -942,6 +942,9 @@
     {"id": "sp-throw-fire-5", "src": "made/sp-throw-fire-5.ogg"},
     {"id": "arc-hop-1", "src": "made/arc-hop-1.ogg"},
     {"id": "arc-hop-2", "src": "made/arc-hop-2.ogg"},
-    {"id": "arc-hop-3", "src": "made/arc-hop-3.ogg"}
+    {"id": "arc-hop-3", "src": "made/arc-hop-3.ogg"},
+    {"id": "grave-call", "src": "made/grave-call.ogg"},
+    {"id": "grave-wave", "src": "made/grave-wave.ogg"},
+    {"id": "grave-alone", "src": "made/grave-alone.ogg"}
   ]
 }

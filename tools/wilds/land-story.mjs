@@ -15,8 +15,8 @@ import { FURROW_TROUBLE } from './furrow-land.mjs';
  * `odd`: what the odd find can be here, if not any; `roads`: who else is about, the ones that tell the most first; `people`: whose signs lie by the roads; `often`: how much oftener than the others it is dealt.
  */
 export const TROUBLES = {
-  // the town's lamps went out, the wagons go another way, and goblins pick over what is left
-  lamps: { cause: 'town', tracks: ['camp'], hub: 'village', people: 'goblins', often: 3, roads: ['ambush', 'cutters', 'toll', 'overlook', 'bridge', 'callers', 'crossfire', 'carried', 'brawl'] },
+  // the town left its lamps burning on the animals' night, and a white stag took everybody's shadow. Goblins robbed the inn that same night, and have the antlers
+  lamps: { cause: 'town', tracks: ['camp', 'oldstones'], hub: 'village', people: 'goblins', often: 3, roads: ['ambush', 'cutters', 'toll', 'overlook', 'bridge', 'callers', 'crossfire', 'carried', 'brawl'], odd: ['vigil', 'hold', 'doorkeepers', 'apiary'] },
   // a goblin gang helps itself to everything round its camp, and always knows where people have hidden it. (No toll gate of theirs: the gate here is Morten's, whom region-scene.mjs stands by the road)
   chief: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'potmakers', roads: ['potmakers', 'bridge', 'brawl', 'cutters', 'overlook', 'carried', 'callers', 'drill', 'ambush', 'patrol'] },
   // the goblins are getting ready for a war, and try themselves on the soldiers who still walk these roads

@@ -1,9 +1,9 @@
 // The fights to rate in headless Chrome, as a player meets them: the list, how hard it looks, the fight, the rating, the
 // builder's guess, watching it back, and the report that goes out (with that fight's recording alone); a picture of each card.
 // Then two pages in one match: the host picks a fight, both are asked, both rate it, nobody's world stops, and the host goes on.
-// Usage (after npm run build): node scripts/fights-check.mjs [--out dir] [--fight id] [--draw] [--only alone|friends] [--looks]
+// Usage (after npm run build): node scripts/fights-check.mjs [--out dir] [--fight id] [--draw] [--only alone|friends] [--looks [--settle s]]
 //   --draw   with the kit's art and drawn frames, for the pictures (slower)
-//   --looks  instead of all that, a picture of every fight as it is first seen (looks-<id>.png), or of those --fight names (id,id)
+//   --looks  instead of all that, a picture of every fight as it is first seen (looks-<id>.png), or of those --fight names (id,id); --settle: s waited first (4), more for models that load late, such as the war drum
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -41,7 +41,7 @@ async function looks() {
     await p.goto('about:blank');
     await p.goto(`${ROOT}?timerloop=1&at=${f}#challenge`);
     await p.waitForFunction(() => window.wizardSim?.menu && !window.wizardSim.view.busy && document.querySelector('.cf')?.innerText.includes('How hard does this look?'), { timeout: 240000, polling: 200 });
-    await new Promise((r) => setTimeout(r, 4000));
+    await new Promise((r) => setTimeout(r, 1000 * Number(opt('--settle', 4))));
     await p.screenshot({ path: join(out, `looks-${f}.png`) });
     console.log(f);
   }
@@ -184,7 +184,7 @@ async function friends() {
   const tick = (p) => p.evaluate(() => window.wizardSim.world.clock[0]);
   await says(a, 'Fights to rate'); await says(b, 'Whoever hosts picks a fight');
   await a.screenshot({ path: join(out, 'fights-friends-list.png') });
-  await press(a, 'A lane between rocks');
+  await press(a, 'Both ends of a passage');
   await Promise.all([says(a, 'How hard does this look?'), says(b, 'How hard does this look?')]);
   const t0 = await tick(b);
   await b.screenshot({ path: join(out, 'fights-friends-looks.png') });
@@ -201,11 +201,11 @@ async function friends() {
   await b.screenshot({ path: join(out, 'fights-friends-rate.png') });
   if (await tick(b) <= t1) fail('the match stood still under the rating');
   await press(a, 'Next: ');
-  await Promise.all([says(a, 'brute and his friends'), says(b, 'brute and his friends')]);
+  await Promise.all([says(a, 'A drum at either end'), says(b, 'A drum at either end')]);
   for (let k = 0; k < 100 && posted.length < 2; k++) await new Promise((r) => setTimeout(r, 100));
   const said = posted.map((r) => r.rated).sort((x, y) => x.seat - y.seat).map((r) => `${r.id} seat ${r.seat} of ${r.players}: ${r.looks} ${r.hard} ${r.fun} ${r.end}`);
   console.log(said.join('\n'));
-  if (said.join() !== 'the-lane seat 0 of 2: 4 5 2 lost,the-lane seat 1 of 2: 2 3 4 lost') fail('the two ratings are not what the two players said');
+  if (said.join() !== 'an-end-each seat 0 of 2: 4 5 2 lost,an-end-each seat 1 of 2: 2 3 4 lost') fail('the two ratings are not what the two players said');
   if (posted.some((r) => r.log?.legs.length !== 1 || !r.log.legs[0].match)) fail("a friend's report does not hold that one match");
   const off = await Promise.all([a, b].map((p) => p.evaluate(() => window.wizardSim.net.session.desyncs.length)));
   if (off.some(Boolean)) fail(`desyncs: ${off.join(', ')}`);

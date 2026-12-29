@@ -18,7 +18,7 @@ export const PLACES = {
   bridge: { on: 'bridge', r: 18 }, // (on wide lands only: the roads cross no water)
   ...FURROW_PLACES, // (the long furrow's, on wide lands only)
   overlook: { on: 'slope', r: 16 }, haulers: { on: 'slope', r: 16 },
-  camp: { on: 'track', r: 19 }, barrow: { on: 'track', r: 24 }, dig: { on: 'track', r: 21 },
+  camp: { on: 'track', r: 19 }, barrow: { on: 'track', r: 24 }, oldstones: { on: 'track', r: 26 }, dig: { on: 'track', r: 21 },
   village: { on: 'end', r: 58 }, besieged: { on: 'end', r: 58 }, taken: { on: 'end', r: 58 }, calm: { on: 'end', r: 58 }, calm2: { on: 'end', r: 58 }, // (the last two on wide lands only)
 };
 

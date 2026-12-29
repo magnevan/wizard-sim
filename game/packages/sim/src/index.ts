@@ -122,6 +122,8 @@ export * from './wagons';
 export * from './carry';
 export * from './ox';
 export * from './stag';
+export * from './lake';
+export * from './landlord';
 export { HERD_WALK, walkDue, walking } from './stag-walk';
 export { CARTER, CARTER_PHASE, carterLight, carterNow, carterPhase, carterPulls } from './carter-state';
 export { carterDeer } from './carter';

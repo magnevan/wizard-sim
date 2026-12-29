@@ -15,6 +15,7 @@ import { CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, STRUCT, SURFACE, T } from './co
 import { floorDisc } from './surfaces';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { len } from './geom';
+import { carriedOff, underWater, waterOn } from './lake';
 import { terrainAlong, terrainNear } from './terrain';
 import { ARCHETYPES } from './archetypes';
 import { auraHolder, aurasOn } from './auras';
@@ -257,6 +258,7 @@ export function clipRay(w: World, ox: number, oy: number, dx: number, dy: number
     const t = raySeg(ox, oy, dx, dy, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], STRUCT.wallThickness);
     if (t >= 0 && t < best) { best = t; hit = k; }
   }
+  if (w.lake) { const t = waterOn(w, ox, oy, dx, dy, best); if (t < best) return [t, TERRAIN_HIT]; } // (a wall of water stops everyone's, like rock)
   return [best, hit];
 }
 
@@ -281,6 +283,7 @@ export function walkOf(w: World, t: number, s: number): [number, number] {
 
 /** The rock or barrier a missile at (x, y) with radius r touches (a wall slot or TERRAIN_HIT), or -1. Rock stops everyone's shots; a barrier only the other team's (`team`: the shooter's, -1 for anyone). `feet`: a body standing there, which low water's banks stop too. */
 export function wallAt(w: World, x: number, y: number, r: number, team = -1, feet = false): number {
+  if (underWater(w, x, y)) return TERRAIN_HIT;
   const wl = w.walls, tr = w.terrain, reach = r + STRUCT.wallThickness;
   for (let q = 0, n = terrainNear(tr, x, y, reach); q < n; q++) {
     const k = tr.out[q];
@@ -324,7 +327,7 @@ export function collideWalls(w: World): void {
   if (!nr && !tr.n) return;
   const out = tr.out;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || b.kind[i] === KIND.dummy || (b.kind[i] === KIND.enemy && (ARCHETYPES[b.arch[i]].inStone || ARCHETYPES[b.arch[i]].onlyArcane))) continue;
+    if (!alive(w, i) || b.kind[i] === KIND.dummy || (b.kind[i] === KIND.enemy && (ARCHETYPES[b.arch[i]].inStone || ARCHETYPES[b.arch[i]].onlyArcane)) || carriedOff(w, i)) continue;
     const min = b.r[i] + STRUCT.wallThickness;
     let n = terrainNear(tr, b.x[i], b.y[i], min);
     for (let q = 0; q < n; q++) {

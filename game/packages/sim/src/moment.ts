@@ -26,6 +26,8 @@ export const MOMENTS = {
   stirs: { id: 3, clip: 'bellow', s: 2 }, uproots: { id: 4, clip: 'bellow', s: 2 },
   /** The people of a story give the party something to wear (story-gift.ts). */
   gift: { id: 5, clip: 'gather', s: 4.2 },
+  /** The Landlord tears the brass arm out of the square, and later it slips from his hands (landlord.ts). */
+  armTorn: { id: 6, clip: 'tears', s: 3.6 }, armSlips: { id: 7, clip: 'slips', s: 2.2 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES = Object.keys(MOMENTS) as MomentName[];

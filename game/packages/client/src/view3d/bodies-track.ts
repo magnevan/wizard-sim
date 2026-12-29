@@ -14,6 +14,7 @@ import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend
   chiefOf, folkDoes,
 } from '@wizard-sim/sim';
 import { CHIEF_MODEL } from './chair';
+import { LANDLORD_MODEL } from './lord-moves';
 import { TRIP_FOLK } from './villagers';
 import type { RigKind, RigState } from '../art/rig-state';
 import { FALLS, planFalls, type FallPlan } from '../art/death-falls';
@@ -108,7 +109,7 @@ export const SHAMAN = { model: 'shaman', size: 1.15 } as const;
 export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
   [ARCH.skeleton]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight',
   [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
-  [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
+  [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.landlord]: LANDLORD_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
 };
 /** The bolt carrier's clips: s after his shot he starts to reload (his shoot clip's end), where on that clip it goes off, and how fast his heaving round goes, clip s a turn of the barrow. */
 const SHOT_S = 0.7, SHOT_AT = 0.1, HEAVE_S = 0.7 / (21 / 360);

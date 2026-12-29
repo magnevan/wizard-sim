@@ -1,0 +1,119 @@
+{
+ "slug": "landlord",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "wade",
+   "duration": 1.2,
+   "stride": 2.8507
+  },
+  "run": {
+   "source": "runs",
+   "duration": 0.7,
+   "stride": 7.2998
+  },
+  "idle": {
+   "source": "bell",
+   "duration": 1
+  },
+  "wade": {
+   "source": "wade",
+   "duration": 1.2
+  },
+  "bell": {
+   "source": "bell",
+   "duration": 1
+  },
+  "push": {
+   "source": "push",
+   "duration": 0.6
+  },
+  "draw": {
+   "source": "draw",
+   "duration": 0.9
+  },
+  "sweep": {
+   "source": "sweep",
+   "duration": 0.35
+  },
+  "runs": {
+   "source": "runs",
+   "duration": 0.7
+  },
+  "beaten": {
+   "source": "beaten",
+   "duration": 2
+  },
+  "caught": {
+   "source": "bell",
+   "duration": 1
+  },
+  "climb": {
+   "source": "bell",
+   "duration": 1
+  },
+  "drop": {
+   "source": "push",
+   "duration": 0.6
+  },
+  "tears": {
+   "source": "draw",
+   "duration": 0.9
+  },
+  "slips": {
+   "source": "beaten",
+   "duration": 2
+  },
+  "winded": {
+   "source": "bell",
+   "duration": 1
+  },
+  "sits": {
+   "source": "beaten",
+   "duration": 2
+  },
+  "pounds": {
+   "source": "push",
+   "duration": 0.6
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 5.27,
+ "props": [],
+ "tris": 13997,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHand_End",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHand_End",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "LeftToe_end",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "RightToe_end",
+  "arm"
+ ]
+}

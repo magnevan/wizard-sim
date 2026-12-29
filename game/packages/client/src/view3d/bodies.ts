@@ -407,6 +407,13 @@ export class Bodies3D {
     const [l, r] = hands.map((h) => { const end = h.children.find((o) => /Hand_End$/.test(o.name)); return h.getWorldPosition(new THREE.Vector3()).lerp((end ?? h).getWorldPosition(new THREE.Vector3()), 0.6); });
     return [l, r];
   }
+  /** The bone `name` of body i as posed this frame, or null if it isn't drawn as a model or has none. */
+  boneOf(i: number, name: string): THREE.Object3D | null {
+    const sh = this.shown[i], o = sh?.holder.visible ? sh.inst?.root.getObjectByName(name) : undefined;
+    if (!sh || !o) return null;
+    sh.inst!.root.updateWorldMatrix(true, true);
+    return o;
+  }
   /** The middle of the thing `name` that body i holds (scene u), as posed this frame, or null if it isn't drawn as a model or has none. */
   heldAt(i: number, name: string): THREE.Vector3 | null {
     const sh = this.shown[i], o = sh?.holder.visible ? sh.inst?.root.getObjectByName(name) : undefined;

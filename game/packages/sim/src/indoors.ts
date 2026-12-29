@@ -5,6 +5,7 @@
  */
 import { WALL } from './compile';
 import { len } from './geom';
+import { waterOn } from './lake';
 import { terrainAlong } from './terrain';
 import { rayHitsSeg } from './walls';
 import { MAX_WALLS, TERRAIN, type World } from './world';
@@ -31,10 +32,13 @@ function wallOn(w: World, ax: number, ay: number, bx: number, by: number, over: 
 }
 
 /** Does a wall of the place stand between two points? Never outdoors. */
-export const walledOff = (w: World, ax: number, ay: number, bx: number, by: number): boolean => !!w.mode.indoors && wallOn(w, ax, ay, bx, by, false) >= 0;
+export const walledOff = (w: World, ax: number, ay: number, bx: number, by: number): boolean => (!!w.mode.indoors && wallOn(w, ax, ay, bx, by, false) >= 0) || waterBetween(w, ax, ay, bx, by);
+/** Does a wall of water stand between them (lake.ts)? */
+function waterBetween(w: World, ax: number, ay: number, bx: number, by: number): boolean { const d = w.lake ? len(bx - ax, by - ay) : 0; return d > 1e-6 && waterOn(w, ax, ay, (bx - ax) / d, (by - ay) / d, d) < d; }
 
 /** How much of the way from (x, y) to (tx, ty) magic that needs no clear line goes, 0 to 1: indoors it ends short of the first wall. */
 export function indoorsClip(w: World, x: number, y: number, tx: number, ty: number): number {
+  if (w.lake) { const d = len(tx - x, ty - y); if (d > 1e-6) { const at = waterOn(w, x, y, (tx - x) / d, (ty - y) / d, d); if (at < d) return Math.max(0, at - SHORT) / d; } }
   if (!w.mode.indoors) return 1;
   // (what is aimed at a pillar itself ends before it)
   const pillar = w.def.markers.some((m) => m.id.startsWith('pillar-') && Math.abs(tx - m.x) < INSIDE && Math.abs(ty - m.y) < INSIDE);

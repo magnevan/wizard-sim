@@ -32,6 +32,8 @@ const WHO = {
   'goblin-shaman': { file: 'shaman', tall: 2.07, moves: { idle: 'look around', attack0: 'cast' }, attack: [0, 1.25, 2.6] },
   // (his own skin and no fall of a goblin's: he is never killed, and lies kicking beside his chair. He sits in tools' armchair.glb, so whatever draws the two makes both as much larger, client view3d/chair.ts)
   'goblin-chief': { file: 'chief', tall: 3.45, own: true, moves: { idle: 'stand', attack0: 'slam', ...Object.fromEntries(['sit', 'sit-throw', 'sit-order', 'tip', 'kick', 'picked-up', 'get-up', 'sulk-down', 'sulk'].map((m) => [m, m])) }, attack: [0, 0.7, 1.5] },
+  // (the lake's: client view3d/lord-moves.ts plays him. The last eight stand in for moves still to come)
+  landlord: { file: 'landlord-moves', tall: 5.27, own: true, tris: 14000, moves: { walk: 'wade', idle: 'bell', ...Object.fromEntries(['wade', 'bell', 'push', 'draw', 'sweep', 'runs', 'beaten'].map((m) => [m, m])), caught: 'bell', climb: 'bell', drop: 'push', tears: 'draw', slips: 'beaten', winded: 'bell', sits: 'beaten', pounds: 'push' }, runs: 'runs' },
   morten: { file: 'morten', tall: 2.4, own: true, moves: { idle: 'stand', ...Object.fromEntries(['welcome', 'talk', 'whisper', 'shrug', 'carry'].map((m) => [m, m])) }, runs: 'walk' },
   'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.55, 1.3] },
 };
@@ -113,7 +115,7 @@ async function make(folder, slug) {
   const who = WHO[slug], { doc, read, image } = open(join(folder, `${who.file}.glb`)), pack = new Pack();
   let tris = 0;
   const meshes = doc.meshes.map((m, k) => ({ ...m, primitives: m.primitives.map((p) => {
-    const t = thin(p, read, k ? 1400 : TRIS); tris += t.tris;
+    const t = thin(p, read, k ? 1400 : who.tris ?? TRIS); tris += t.tris;
     const attributes = Object.fromEntries(Object.entries(t.kept).map(([name, d]) => [name, pack.add(d, doc.accessors[p.attributes[name]].type, { target: 34962, bounds: name === 'POSITION', normalized: doc.accessors[p.attributes[name]].normalized })]));
     return { attributes, indices: pack.add(t.index, 'SCALAR', { target: 34963 }), material: p.material };
   }) }));

@@ -24,7 +24,7 @@ const YARD = 12;
 /** Turid's yard as ground that is taken, once her own things stand round it: [x, y, r] all over it. */
 export function furrowYard({ put: [farm] }) {
   const x = farm.on[0] + farm.nx * YARD, y = farm.on[1] + farm.ny * YARD, out = [];
-  for (let a = -20; a <= 20; a += 4) for (let b = -20; b <= 20; b += 4) if (Math.hypot(a, b) < 21) out.push([x + a, y + b, 2.9]);
+  for (let a = -24; a <= 24; a += 4) for (let b = -24; b <= 24; b += 4) if (Math.hypot(a, b) < 25) out.push([x + a, y + b, 2.9]);
   return out;
 }
 /** u from the start along the road that Turid waits, and how near it is best. */

@@ -23,10 +23,10 @@ export const ago = (steps: number): string => {
 
 /** Which rules are in force in this world, for the knobs that only count under some (reach.ts `in:`). */
 export function usesOf(w: World, seat: number): Uses {
-  const own = w.mode.regen?.(w, seat), survive = w.run !== null, campregen = !survive && own === CAMPAIGN.regen;
+  const own = w.mode.regen?.(w, seat), survive = w.run !== null, campregen = !survive && own === CAMPAIGN.regen, openregen = w.mode.id === 'opening';
   const plenty = (w.mode.runeMax === undefined || (w.mode.id === 'foes' && !roadRunes(w))) && w.party === null;
   return {
-    survive, campregen, ownregen: !campregen && !w.lengths, lengths: !!w.lengths, hardy: w.mode.wizardHp !== undefined, storm: isHarbor(w), hunts: !!w.mode.hunts, tired: w.tired !== null,
+    survive, campregen, ownregen: !campregen && !openregen && !w.lengths, openregen, guns: w.battery !== null, lengths: !!w.lengths, hardy: w.mode.wizardHp !== undefined, storm: isHarbor(w), hunts: !!w.mode.hunts, tired: w.tired !== null,
     waves: w.enc.state[0] !== PHASE_ENC.off && w.battery === null && !survive,
     // a possessed defence draws on the Fire pool too
     firepool: plenty || w.battery !== null, ownstyle: !survive, rally: rallyOf(w) !== null, sink: sinkOf(w) !== null,

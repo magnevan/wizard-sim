@@ -14,7 +14,7 @@
    "ice": 0,
    "steam": 0
   },
-  "regen": 0.5,
+  "regen": 0.6,
   "emptyShare": 2,
   "surviveStart": 2
  },
@@ -206,10 +206,10 @@
   {
    "row": "Arcane beam x2",
    "dps10": 33.3,
-   "dps30": 25.9,
-   "runes30": 10,
-   "perRune30": 77.6,
-   "dmg30": 776
+   "dps30": 29.5,
+   "runes30": 12,
+   "perRune30": 73.8,
+   "dmg30": 885
   },
   {
    "row": "Fire spray",
@@ -222,26 +222,26 @@
   {
    "row": "Fire spray x2",
    "dps10": 30.9,
-   "dps30": 33.9,
-   "runes30": 20,
-   "perRune30": 50.8,
-   "dmg30": 1016
+   "dps30": 35.9,
+   "runes30": 22,
+   "perRune30": 48.9,
+   "dmg30": 1077
   },
   {
    "row": "Earth rock",
    "dps10": 23.9,
-   "dps30": 19.2,
-   "runes30": 18,
+   "dps30": 22.4,
+   "runes30": 21,
    "perRune30": 32,
-   "dmg30": 576
+   "dmg30": 672
   },
   {
    "row": "Earth rock x2",
    "dps10": 28.2,
-   "dps30": 21.1,
-   "runes30": 18,
+   "dps30": 23.5,
+   "runes30": 20,
    "perRune30": 35.2,
-   "dmg30": 634
+   "dmg30": 704
   },
   {
    "row": "Ice shards",

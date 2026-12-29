@@ -1,7 +1,7 @@
 /**
- * Quiet stretches: nothing is going on, so a lost connection may cost less than it does in a fight. Two things go by it.
+ * Quiet stretches: nothing is going on, so a lost connection may cost less than it does in a fight. Three things go by it.
  * A page plays on for longer while a friend is silent (net rollback.ts `quiet`), and a player who comes back after a drop
- * stands where they had walked meanwhile (comeBack, the cheat 'back').
+ * stands where they had walked meanwhile (comeBack, the cheat 'back'). And Concentration comes back faster (step.ts, CASTING.concQuiet).
  * why: design/2026-12-28-dropped-in-a-quiet-stretch
  */
 import { AMBUSH_PHASE } from './ambush';
@@ -57,12 +57,12 @@ function fightOn(w: World): boolean {
     || (!!w.folk && townFights(w));
 }
 
-/** Is nothing going on anywhere near anybody: no enemy close, nobody hurt lately or down, no fight under way? */
+/** Is nothing going on anywhere near anybody: no enemy close, nobody hurt lately, burning or down, no fight under way? */
 export function quiet(w: World): boolean {
   const b = w.bodies, since = w.clock[0] - T(QUIET.unhurt);
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!w.seats.active[s] || b.kind[s] !== KIND.wizard) continue;
-    if (b.downed[s] || !alive(w, s) || (b.lastHit[s] > 0 && b.lastHit[s] > since) || enemyNear(w, b.x[s], b.y[s])) return false;
+    if (b.downed[s] || !alive(w, s) || b.burn[s] > 0 || (b.lastHit[s] > 0 && b.lastHit[s] > since) || enemyNear(w, b.x[s], b.y[s])) return false;
   }
   return !fightOn(w);
 }

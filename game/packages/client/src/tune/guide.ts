@@ -310,7 +310,7 @@ export function howOf(s: Subject): readonly HowLine[] {
 
 /** The same for a page of knobs (a tuning group). */
 export const GROUP_HOW: Readonly<Record<string, readonly HowLine[]>> = {
-  Runes: [['Regen', '{runes.regen} runes a second in total (more in the opening), split between the pools that aren\'t full. An empty pool takes {runes.emptyShare} shares.']],
+  Runes: [['Regen', '{runes.regen} runes a second in total ({campaign.openingRegen} in the opening), split between the pools that aren\'t full. An empty pool takes {runes.emptyShare} shares.']],
   'Cast rhythm': [['Cast time', '{rhythm.windup} + {rhythm.windupPerRune} per rune, then {rhythm.recovery} s before the next.'], ['Held spells', 'Free for {rhythm.naturalChannel} s (let go sooner and the unused share comes back, all but {rhythm.channelLeast}), then {rhythm.upkeep} runes a second per rune; Ice and Steam count twice.'], ['Charged casts', '{charge.fullSec} s × √runes to fill a rock, {charge.arcaneSec} s for an Arcane ring or burst.']],
   'Damage & healing': [
     ['Full hit', 'What a spell\'s runes deal at base strength. Every spell multiplies it by its own power; held spells deal it per second.'],
@@ -328,7 +328,7 @@ export const GROUP_HOW: Readonly<Record<string, readonly HowLine[]>> = {
     ['Freeze', 'A wet target freezes from {status.freezeMin} chill, for {status.freezeShort} to {status.freeze} s, a wizard for {status.freezeOwnShort} to {status.freezeOwn} s. Each second frozen shortens the next freeze.'],
     ['Stun and knockdown', 'A chance per hit. More runes, stronger hits and smaller targets raise it.'],
   ],
-  'Concentration & Bindings': [['Concentration', 'Pays for barriers, wards and Blink. {casting.concMax} max, + {casting.concRegen} a second.'], ['Bindings', 'Each weapon, guard, aura, device and stone or ice wall holds one, back {casting.bindCooldown} s after it ends.']],
+  'Concentration & Bindings': [['Concentration', 'Pays for barriers, wards and Blink. {casting.concMax} max, + {casting.concRegen} a second, {casting.concQuiet} out of combat.'], ['Bindings', 'Each weapon, guard, aura, device and stone or ice wall holds one, back {casting.bindCooldown} s after it ends.']],
   'Arcane on magic': [['Disruption', 'Arcane damage also counts against the magic a target holds: Concentration, weapon uses, aura time, device charges.']],
   'Weapons & guards': [['Strike', 'Physical damage + the elements\' × {arms.blowPayload}. Shorter recovery = more DPS, same damage per hit.'], ['Heavy', 'Full after {rhythm.chargeMax} s of holding; most jump in power at {arms.chargeStage2} s.'], ['Guards', 'Raising one parries for {arms.parry} s, which stops any hit from the front; then it only blocks.']],
 };

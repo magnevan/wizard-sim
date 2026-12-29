@@ -115,12 +115,12 @@ export class TripWatch {
       const what = RUNNER[fight.errand = cur.runner];
       if (what) { fight.runner = what; this.tally.mark(w, what); say(`At ${fight.name}, ${what}`); }
     }
-    let on: StopNow | null = null, stays: StopNow | null = null, near: number = TRIP.lay; // (one they ran past is not the one they are in)
+    let on: StopNow | null = null, stays: StopNow | null = null, near: number = TRIP.lay; // (one they ran past is not the one they are in; one they are drawn away from stays theirs until it gives up, trip.ts shakenOff)
     for (const s of stops) {
       const was = this.phases.get(s.k) ?? STOP_PHASE.ahead;
       this.phases.set(s.k, s.phase);
       if (s.phase === STOP_PHASE.fight) {
-        for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { const d = Math.hypot(b.x[i] - s.x, b.y[i] - s.y); if (d < near) { near = d; on = s; } if (d < TRIP.lay && s.k === this.on) stays = s; }
+        for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) { const d = Math.hypot(b.x[i] - s.x, b.y[i] - s.y); if (d < near) { near = d; on = s; } if (d < TRIP.lay * TRIP.leaves && s.k === this.on) stays = s; }
         // (one they fell in goes on when they come back: its own count goes on too)
         if (was !== STOP_PHASE.fight && (!this.fights.has(s.k) || this.fights.get(s.k)!.secs !== null)) this.fights.set(s.k, { name: stopName(s.id), from: t, secs: null, lost: 0, low: 1, falls: 0, wipes: 0, size: s.size, runner: '', errand: 'here' });
         if (was !== STOP_PHASE.fight) say(`A fight began: ${stopName(s.id)}, ${s.foes} enemies${s.coming ? `, ${s.coming} of them still to be fetched` : ''}`);

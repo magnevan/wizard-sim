@@ -57,6 +57,7 @@ npm run fx-serve       # keep its lab server up (port 5199, HMR off), so each fx
 npm run probe -- tools/example.probe.ts   # a quick sim probe with console.log shown (any *.probe.ts; vitest.probe.config.ts)
 npm run check:tune     # the Tune panel in headless Chrome, with stills (-- --draw for the game behind it, slower)
 npm run probe -- tools/tune-reach.probe.ts   # after changing which spells a config number touches: what the Tune panel's reach notes leave out (SHARD=0/4 to 3/4 side by side: about 80 s)
+npm run probe -- tools/oath-walk.probe.ts   # after touching the doors of The oath (sim doors.ts, oath-king.ts): 50 random runs round the square, then parties of 1, 2 and 4 (about 3 min)
 npm run edit-replace -- edits.json        # exact old -> new edits from a JSON list, all or none (scripts/edit-replace.mjs)
 npm run move-decls -- a.ts b.ts X,Y       # move top-level declarations between modules, fixing every import (scripts/move-decls.mjs)
 npm run fps:lab -- 10  # a lab page's frame rate on the real GPU, headed Chrome (--page, --query); the page must animate and walk on WASD

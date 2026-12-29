@@ -78,6 +78,8 @@ export interface Archetype {
   onlyFire?: boolean;
   /** Only Earth moves it (the armillary's loose ring, court-ring.ts): everything else glances off, and nothing hurts it. */
   onlyEarth?: boolean;
+  /** Wood: Fire, Water and Earth do to it what doors.ts says, and everything else stops at it. */
+  wood?: boolean;
   /** Only Arcane touches it (a portal's tear, enemy-magic.ts): everything else goes through it, and Arcane does it no damage. */
   onlyArcane?: boolean;
   /**
@@ -167,11 +169,16 @@ export const ARCHETYPES: readonly Archetype[] = [
   { id: 'yoke', name: 'The yoke', question: 'When does it open?', radius: 2.5, hp: 400, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true },
   { id: 'yoke-root', name: 'Root', question: 'Is it tight?', radius: 0.6, hp: 50, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, fireMult: 1.5 },
   { id: 'fern', name: 'Creeping fern', question: 'How many are on him?', radius: 0.6, hp: 16, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, fireMult: 1.5 },
+  // The oath (doors.ts, oath-king.ts): half of a door the dead carry, King Sverre, and the knights who keep him in.
+  { id: 'door', name: 'Door', question: 'Fire, Water or Earth?', radius: 0.62, hp: 999, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true, hung: true, wood: true },
+  { id: 'king', name: 'King Sverre', question: 'When does his square open?', radius: 1.1, hp: 700, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, rooted: true },
+  { id: 'yrsa', name: 'Yrsa', question: 'Who holds the way out?', radius: 0.85, hp: 345, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, shrugs: true, sight: 0.01 },
+  { id: 'oath-knight', name: 'Sworn knight', question: 'Whom have you won?', radius: 0.85, hp: 345, speed: 0, attack: ATTACK.none, reach: 0, windup: 1, cooldown: 1, damage: 0, knockback: 0, passive: true, shrugs: true, sight: 0.01 },
 ];
 
-export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37, carrier: 38, beekeeper: 39, bees: 40, wardrum: 41, bystander: 42, chief: 43, ox: 44, rootwalker: 45, pod: 46, rootling: 47, boar: 48, greatBoar: 49, yoke: 50, yokeRoot: 51, fern: 52 } as const;
+export const ARCH = { none: 0, swarmer: 1, brute: 2, shieldbearer: 3, caster: 4, grabber: 5, imp: 6, bramble: 7, straw: 8, vine: 9, soldier: 10, drum: 11, hung: 12, sergeant: 13, heap: 14, thorns: 15, patient: 16, guide: 17, actor: 18, crystal: 19, torchbearer: 20, bale: 21, shaman: 22, tear: 23, ring: 24, shade: 25, lamp: 26, skeleton: 27, cultist: 28, cultBruiser: 29, cultPriest: 30, necromancer: 31, deadKnight: 32, hornblower: 33, wheeler: 34, firepot: 35, drummer: 36, boltcart: 37, carrier: 38, beekeeper: 39, bees: 40, wardrum: 41, bystander: 42, chief: 43, ox: 44, rootwalker: 45, pod: 46, rootling: 47, boar: 48, greatBoar: 49, yoke: 50, yokeRoot: 51, fern: 52, door: 53, king: 54, yrsa: 55, oathKnight: 56 } as const;
 /** The practice drum's brass, its straw, the sergeant, the road's thorns, the battery's crystal, the burning yard's straw, a portal's tears, the armillary's ring and the shadow town's lamps (drum.ts, bout.ts, road.ts, battery-waves.ts, yard-fire.ts, enemy-magic.ts, court-ring.ts, trip.ts): no part of any fight. */
-/** A thing that stands about among the enemies and isn't one of them to be beaten: a dark lamp, a war drum, the yoke with its roots and ferns. */
-export const standsBy = (arch: number): boolean => arch === ARCH.lamp || arch === ARCH.wardrum || arch === ARCH.yoke || arch === ARCH.yokeRoot || arch === ARCH.fern;
+/** A thing that stands about among the enemies and isn't one of them to be beaten: a dark lamp, a war drum, the yoke with its roots and ferns, a door. */
+export const standsBy = (arch: number): boolean => arch === ARCH.lamp || arch === ARCH.wardrum || arch === ARCH.yoke || arch === ARCH.yokeRoot || arch === ARCH.fern || arch === ARCH.door;
 
 export const drillBody = (arch: number): boolean => arch === ARCH.drum || arch === ARCH.hung || arch === ARCH.sergeant || arch === ARCH.thorns || arch === ARCH.crystal || arch === ARCH.bale || arch === ARCH.tear || arch === ARCH.ring || arch === ARCH.lamp;

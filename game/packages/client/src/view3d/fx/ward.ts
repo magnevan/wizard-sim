@@ -240,6 +240,7 @@ export class WardFx {
       U.coat.value.set(0, faint ? 0.65 : 0, 0, 0);
       U.state.value.set(strength, age, faint);
       U.dye.value.fromArray(dyes[faint ? a.dye : 0]);
+      U.busy.value = Number(i >= MAX_SEATS && !faint);
       const len = Math.hypot(a.dx, a.dz) || 1;
       U.strike.value.set(a.dx / len, -0.08, a.dz / len, dt);
       const colours = faint || b.downed[i] ? [] : arcOf(w, i);
@@ -264,6 +265,7 @@ export class WardFx {
       U.coat.value.set(0, 0, 0, 0);
       U.state.value.set(1, STANDING, 0);
       U.dye.value.fromArray(dyes[0]);
+      U.busy.value = 0;
       U.strike.value.set(1, -0.08, 0, STANDING);
       const colours = coloursOf(o.els);
       if (colours.length) arcOver(B, o.x, y - half, o.z, f.t, STANDING, 1, 0, 1, colours);

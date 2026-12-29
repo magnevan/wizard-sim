@@ -406,7 +406,7 @@ const SHOTS: Record<string, Shot> = {
   'mark-soldier': { wiz: [[145, 135], [156, 134]], gob: [[142.5, 129], [147.8, 128.8]], ally: [[146, 131.5]], face: 0.75, queue: 'shield+fire', at: [146, 131.5], hud: true },
   'mark-friend': { wiz: [[145, 135], [147.5, 131.5]], gob: [[142.5, 128], [147.8, 127.5]], face: 0.75, queue: 'sigil', at: [147.5, 131.5] },
   // soldiers wearing what four wizards gave them: a plain ward, a Cold ward, stone armour, Regeneration; and Haste on one who runs at goblins
-  'ally-worn': { wiz: [[139, 136], [143, 136], [147, 136], [151, 136]], gob: [], ally: [[139, 132], [143, 132], [147, 132], [151, 132]], face: 0.75, ticks: 90, casts: [{ spell: 'shield/self;x/wait', at: [139, 132], on: 0 }, { spell: 'shield+cold/self;x/wait', at: [143, 132], on: 1 }, { spell: 'shield+earth/self;x/wait', at: [147, 132], on: 2 }, { spell: 'sigil+life/self;x/wait', at: [151, 132], on: 3 }] },
+  'ally-worn': { wiz: [[141, 136], [144, 136], [147, 136], [150, 136]], gob: [], ally: [[141, 132], [144, 132], [147, 132], [150, 132]], face: 0.75, ticks: 90, casts: [{ spell: 'shield/self;x/wait', at: [141, 132], on: 0 }, { spell: 'shield+cold/self;x/wait', at: [144, 132], on: 1 }, { spell: 'shield+earth/self;x/wait', at: [147, 132], on: 2 }, { spell: 'sigil+life/self;x/wait', at: [150, 132], on: 3 }] },
   'ally-haste': { wiz: [[145, 136], [190, 136]], gob: [[136, 130], [135, 131]], ally: [[146, 133]], face: 0.75, ticks: 75, casts: [{ spell: 'sigil/self;x/wait', at: [146, 133], on: 0 }] },
   // the ally fight above with a fourth goblin and no heal on him (the wizard heals itself: a cast gives the shot its __advance), for filming his
   // blows, flinches and fall (scripts/ally-film.mjs)

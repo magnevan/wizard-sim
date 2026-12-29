@@ -91,8 +91,8 @@ function hat(seat: number): HTMLElement {
 
 /** A small steel helmet, for a soldier. */
 function helmet(): HTMLElement {
-  const e = mk('div', 'hat');
-  e.innerHTML = '<svg viewBox="0 0 20 20" width="20" height="20"><path d="M4 12 C4 5 7 2.5 10 2.5 C13 2.5 16 5 16 12 Z" fill="#aab4c0" stroke="#2c323c"/><path d="M10 2.5 L10 12" stroke="#e4ebf2" stroke-width="1.6"/><rect x="2" y="11.5" width="16" height="3.4" rx="1.6" fill="#8893a1" stroke="#2c323c"/></svg>';
+  const e = mk('div', 'hat helmet');
+  e.innerHTML = '<svg viewBox="0 0 20 20" width="20" height="20"><path d="M4 12 C4 5 7 2.5 10 2.5 C13 2.5 16 5 16 12 Z" fill="#c6d0dc" stroke="#14181f" stroke-width="1.6"/><path d="M10 2.5 L10 12" stroke="#e4ebf2" stroke-width="1.6"/><rect x="2" y="11.5" width="16" height="3.4" rx="1.6" fill="#8893a1" stroke="#14181f" stroke-width="1.6"/></svg>';
   return e;
 }
 

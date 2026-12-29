@@ -136,6 +136,7 @@ const CSS = `
 .wchip .x { position: absolute; inset: 2px; border-radius: 10px 10px 20px 20px; background: #7e1a2ad0; color: #fff; font: 700 26px/38px Georgia, serif; text-align: center; opacity: 0; }
 .wchip.worn .face { border-radius: 50%; background: var(--fill); }
 .wchip.worn .x { border-radius: 50%; }
+.wchip .helmet { right: -9px; width: 26px; height: 26px; }
 .wchip.worn .hat { right: 12px; bottom: 33px; }
 .wchip.buff .face { inset: 0; border-radius: 50%; border: 0; box-shadow: 0 0 0 1.5px #1a0d18, 0 0 7px 1px #a04cffb0, 0 2px 6px #000c; background: radial-gradient(circle at 50% 35%, #4a2c5e, #1d0f28); }
 .wchip.buff .time { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--rim, #d08cff) var(--p, 100%), #5a4070 var(--p, 100%)); -webkit-mask-image: radial-gradient(circle, transparent 17.5px, #000 18.5px); mask-image: radial-gradient(circle, transparent 17.5px, #000 18.5px); }

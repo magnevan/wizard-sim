@@ -4,6 +4,7 @@ import {
   ALLY_WEARERS, ARCH, BTN, EL, MAX_SEATS, N_EL, NO_INPUT, STRUCT, WARD, WARD_CLICK, allyClick, aurasOn, bindingsHeld, createWorld, elementId, hashWorld, hasteOf, lifeHpOf,
   normalHp, quantize, restore, selfReaches, selfTarget, snapshot, spawnAlly, spawnEnemy, step, wardsOn, wearPlace, type PlayerInput, type World,
 } from '../src';
+import { letAllGo } from '../src/structures';
 import { applyHit, type HitOpts } from '../src/hit';
 
 const opts = (over: Partial<HitOpts> = {}): HitOpts => ({ scale: 1, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0, ...over });
@@ -44,8 +45,9 @@ describe('wards on a soldier beside you', () => {
     self(w, 0, him, 'shield', 'life'); act(w, 0, him, {}, 60);
     expect(lifeHpOf(w, him)).toBeGreaterThan(0);
     expect(normalHp(w, him)).toBeCloseTo(own);
+    w.bodies.hp[him] = w.bodies.maxHp[him];
     twice(w, 0, him, EL.shield); act(w, 0, him, {}, 60);
-    expect([wardsOn(w, him).length, lifeHpOf(w, him), w.bodies.maxHp[him]]).toEqual([0, 0, own]);
+    expect([wardsOn(w, him).length, lifeHpOf(w, him), w.bodies.maxHp[him], w.bodies.hp[him]]).toEqual([0, 0, own, own]);
   });
 
   it('stone armour stands round him on your Binding, which its ring or its chip gives back', () => {
@@ -179,4 +181,30 @@ it('a snapshot keeps what soldiers wear', () => {
   restore(w, at);
   expect(on()).toBe(first);
   expect(wardsOn(w, him).length).toBe(1);
+});
+
+describe('what the review of soldiers wearing wards found', () => {
+  it('an Opening pressed on yourself stays yours when a soldier comes under the cursor before it goes off', () => {
+    const { w, him } = field();
+    load(w, 0, 0, 'sigil', 'arcane'); act(w, 0, 0, { buttons: BTN.self }); act(w, 0, him, {}, 40);
+    expect([aurasOn(w, him).length, aurasOn(w, 0).length]).toEqual([0, 1]);
+  });
+
+  it('a dispel passes over a soldier who wears nothing, and cuts short what one wears', () => {
+    /** The ticks left of what `on` wears after seat 0 casts Haste on them and then `runes` at the soldier. */
+    const left = (onHim: boolean, ...runes: Element[]): number => {
+      const { w, him } = field(), on = onHim ? him : 0;
+      self(w, 0, on, 'sigil');
+      if (runes.length) self(w, 0, him, ...runes); else act(w, 0, him, {}, 42);
+      return aurasOn(w, on).reduce((n, k) => n + w.seats.aura[k], 0);
+    };
+    for (const onHim of [false, true]) expect(left(onHim, 'arcane')).toBeLessThan(left(onHim) - 30);
+  });
+
+  it('what a wizard gave a soldier goes when that wizard has slept, and what another gave him stays', () => {
+    const { w, him } = field();
+    self(w, 0, him, 'shield', 'earth'); self(w, 0, him, 'sigil'); self(w, 1, him, 'shield');
+    letAllGo(w, 0);
+    expect([wardsOn(w, him).map((k) => w.seats.wardBy[k]), aurasOn(w, him).length]).toEqual([[1], 0]);
+  });
 });

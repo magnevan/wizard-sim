@@ -1132,6 +1132,7 @@ export function leavePlace(w: World, i: number): void {
   for (let p = 0; p < WARD_SLOTS; p++) s.ward[wornAt(at, p, WARD_SLOTS)] = WARD.none;
   for (let p = 0; p < AURA_SLOTS; p++) s.aura[wornAt(at, p, AURA_SLOTS)] = 0;
   w.bodies.maxHp[i] -= s.lifeHp[at]; s.lifeHp[at] = 0;
+  w.bodies.hp[i] = Math.min(w.bodies.hp[i], w.bodies.maxHp[i]);
   s.wearer[at - MAX_SEATS] = -1;
 }
 

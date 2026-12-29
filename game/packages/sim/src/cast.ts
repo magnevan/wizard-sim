@@ -516,7 +516,13 @@ function sizesArc(w: World, i: number): boolean {
 const dispelOnly = (spec: SpellSpec): boolean => spec.shape === 'self' && spec.counts[EL.arcane - 1] > 0 && spec.counts.every((c, k) => c === 0 || k === EL.arcane - 1);
 
 /** Whom `spec`, cast on Self, lands on: a Shield ward, a Sigil aura (Haste included) and a dispel go to whoever the cursor is on. Plain elements stay on you. */
-const landsOn = (w: World, i: number, spec: SpellSpec): number => (spec.shape === 'ward' || spec.shape === 'aura' || dispelOnly(spec) ? selfTarget(w, i) : i);
+function landsOn(w: World, i: number, spec: SpellSpec): number {
+  const dispels = dispelOnly(spec);
+  if (spec.shape !== 'ward' && spec.shape !== 'aura' && !dispels) return i;
+  const on = selfTarget(w, i);
+  // a soldier who wears nothing has nothing to dispel, and one who comes under the cursor after the press is never opened
+  return on >= MAX_SEATS && (dispels ? wearPlace(w, on) < 0 : noRunesToOpen(w, i, spec)) ? i : on;
+}
 
 /** The friend or soldier seat i's queued spell would land on if cast on Self now, and that spell; null when it stays on yourself, or is an Opening that would be refused. */
 export function selfReaches(w: World, i: number): { on: number; spec: SpellSpec } | null {

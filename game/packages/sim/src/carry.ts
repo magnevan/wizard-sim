@@ -10,9 +10,10 @@ import { T } from './config';
 import { len } from './geom';
 import { BTN, type PlayerInput } from './input';
 import type { Mode } from './mode';
+import { here } from './sink';
 import { cosTurns, sinTurns } from './trig';
 import { wallAt } from './walls';
-import { EV, KIND, MAX_SEATS, type World } from './world';
+import { EV, KIND, MAX_SEATS, sinkOf, type World } from './world';
 
 export const CARRY = {
   /** u from a wizard's middle that they can take a thing, and that they put one down in front of them. */
@@ -106,7 +107,8 @@ export function lateCarry(w: World): void {
     if (c.state[s + C.loose]) c.state[s + C.loose]--;
     if (i < 0) continue;
     if (w.seats.active[i] && b.kind[i] === KIND.wizard) { c.at[k * 2] = b.x[i]; c.at[k * 2 + 1] = b.y[i]; }
-    if (!standing(w, i) || fell & (1 << i)) { c.state[s + C.by] = 0; c.state[s + C.loose] = T(CARRY.loose); }
+    // (whoever's player is gone lets go of it, or nobody else could ever have it)
+    if (!standing(w, i) || (sinkOf(w) && !here(w, i)) || fell & (1 << i)) { c.state[s + C.by] = 0; c.state[s + C.loose] = T(CARRY.loose); }
   }
 }
 

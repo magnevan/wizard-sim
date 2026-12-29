@@ -27,9 +27,11 @@ const SIZE: Readonly<Record<string, number>> = { white: 0.85, brown: 0.9, wolf: 
 /** s one move takes to go into the next, and the smoke to come off the stag, back on, and off the herd at the end. */
 const BLEND = 0.15, OFF = 0.3, ON = 1.1, CLEARS = 2.5;
 /** How silver the white one's smoke is: it is known by that among the others. */
-const SILVER = 0.34;
+const SILVER = 0.45;
 /** s after its antlers are back that it gets up from its knees, and that takes. */
 const KNEELS = 0.8, GETS_UP = 1.6;
+/** On its side, seen from above, it lies there; on its folded knees alone, which is all its moves have, it looked as if it reared. Turns it rolls over, s from the crash until it does and that takes, u its middle is up as it stands and as it lies, and s in which it is on its feet again. */
+const SIDE = { roll: 0.2, after: 0.4, takes: 0.45, up: 1.05, lies: 0.28, back: 0.55 };
 /** Wolves: u/s from which they run, s a blow tears their smoke for and how much of it, s a dead one lies and sinks. */
 const RUNS = 3.4, TORN = 0.35, TEARS = 0.5, LIES = 1.3, SINKS = 0.8;
 /** The antlers: how large on somebody's back and how high there (u), and how much they shine of themselves, so they are found in the dark. */
@@ -71,12 +73,19 @@ class Beast {
     this.on!.timeScale = secs ? this.long(move) / secs : speed ? (speed * this.long(move)) / (STEP[this.kind][move] * this.scale) : 1;
   }
   get done(): boolean { return !!this.on && this.on.loop === THREE.LoopOnce && this.on.time >= this.on.getClip().duration - 1e-3; }
-  at(p: THREE.Vector3, face: number): void { this.root.position.copy(p); this.root.rotation.y = Math.PI / 2 - face * Math.PI * 2; }
+  /** `side`: how far it has rolled over, 0 on its feet to 1 (or -1, to the other side). */
+  at(p: THREE.Vector3, face: number, side = 0): void {
+    const roll = side * SIDE.roll * Math.PI * 2, yaw = Math.PI / 2 - face * Math.PI * 2, over = Math.sin(roll) * SIDE.up;
+    this.root.position.copy(p); this.root.rotation.set(0, yaw, roll, 'YXZ');
+    // (round its middle, which stays where it is and comes down)
+    this.root.position.x += over * Math.cos(yaw); this.root.position.z -= over * Math.sin(yaw);
+    this.root.position.y += SIDE.up + (SIDE.lies - SIDE.up) * Math.abs(side) - Math.cos(roll) * SIDE.up;
+  }
   step(dt: number, go: number, smoke: number): void { this.mixer.update(dt); this.pelt.update(dt, go, smoke); }
   dispose(): void { this.pelt.dispose(); this.root.traverse((o) => (o as THREE.SkinnedMesh).skeleton?.dispose()); this.root.removeFromParent(); }
 }
 
-interface Deer { b: Beast; x: number; y: number; vx: number; vy: number; does: number; smoke: number; share: number; hurt: number }
+interface Deer { b: Beast; x: number; y: number; vx: number; vy: number; does: number; smoke: number; share: number; hurt: number; side: number }
 interface Wolf { b: Beast; x: number; y: number; face: number; go: number; hp: number; torn: number }
 interface Stone { whole: THREE.Object3D; bits: THREE.Object3D[]; down: number; light: THREE.MeshStandardMaterial[]; glow: number }
 
@@ -91,11 +100,17 @@ export class StagView {
   private readonly lamps: TownLamps;
   private readonly antlers = new THREE.Group();
   private readonly light: number[] = [];
+  /** The soft shade under the stag as it lies there: neither the moon nor the lamps throw one so close. */
+  private readonly under = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: { k: { value: 0 } }, transparent: true, depthWrite: false,
+    vertexShader: 'varying vec2 v; void main() { v = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform float k; varying vec2 v; void main() { float a = 1.0 - smoothstep(0.25, 1.0, length(v)); gl_FragColor = vec4(0.0, 0.01, 0.02, a * k); }',
+  }));
   private edges = 0;
   private tick = -1; private t = -1;
 
   constructor(private readonly parent: THREE.Object3D) {
-    this.group.name = 'stag'; this.group.add(this.beasts, this.antlers);
+    this.group.name = 'stag'; this.group.add(this.beasts, this.antlers, this.under); this.under.visible = false; this.under.raycast = () => {};
     this.lamps = new TownLamps(this.group, LANTERN);
     const load = (name: string, url: string): void => { void modelLoader().loadAsync(url).then((g) => {
       g.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; moodLit(m.material as THREE.Material); } });
@@ -107,10 +122,22 @@ export class StagView {
     load('white', whiteUrl); load('brown', brownUrl); load('wolf', wolfUrl); load('antlers', antlersUrl);
   }
 
-  hide(): void { if (this.group.parent) MOOD_U.mdGlows.value = 0; this.group.removeFromParent(); }
+  hide(): void { if (this.group.parent) MOOD_U.mdGlows.value = 0; this.group.removeFromParent(); this.forget(); }
+
+  /** Everything seen so far is of another game: the animals are made anew, and nobody dies of it. */
+  private forget(): void {
+    if (this.t < 0) return;
+    this.group.add(this.antlers); // (off the stag's head, which goes)
+    for (const o of [...this.deer, ...this.wolves.values(), ...this.dead]) o.b.dispose();
+    this.deer.length = this.dead.length = this.light.length = 0; this.wolves.clear(); this.under.visible = false; this.edges = 0; this.t = this.tick = -1;
+    for (const o of this.stones) { o.whole.removeFromParent(); for (const m of o.bits) m.removeFromParent(); for (const m of o.light) m.dispose(); }
+    this.stones.length = 0;
+  }
 
   sync(w: World, alpha: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
     if (!this.group.parent) this.parent.add(this.group);
+    // (a rollback goes back a few ticks, a new game all the way)
+    if ((w.clock[0] + alpha) / 60 < this.t - 1) this.forget();
     const t = (w.clock[0] + alpha) / 60, dt = this.t < 0 || t < this.t ? 0 : Math.min(1, t - this.t);
     this.t = t;
     // (how far a lamp's light goes matters once there are wolves)
@@ -134,7 +161,7 @@ export class StagView {
       const n = deerNow(w, k);
       let d = this.deer[k], made = false;
       if (!d) {
-        d = this.deer[k] = { b: new Beast(this.models.get(k ? 'brown' : 'white')!, k ? 'brown' : 'white'), x: n.x, y: n.y, vx: 0, vy: 0, does: -1, smoke: 1, share: 1, hurt: 0 };
+        d = this.deer[k] = { b: new Beast(this.models.get(k ? 'brown' : 'white')!, k ? 'brown' : 'white'), x: n.x, y: n.y, vx: 0, vy: 0, does: -1, smoke: 1, share: 1, hurt: 0, side: 0 };
         this.beasts.add(d.b.root); made = true;
       }
       if (ticks) {
@@ -142,9 +169,8 @@ export class StagView {
         const far = Math.hypot(n.x - d.x, n.y - d.y), went = ticks > 0 && far < 0.4 * ticks;
         d.vx = went ? (n.x - d.x) / ticks : 0; d.vy = went ? (n.y - d.y) / ticks : 0; d.x = n.x; d.y = n.y;
       }
-      const moves = n.does === DEER_DOES.runs || n.does === DEER_DOES.charges, back = moves ? 1 - alpha : 0, speed = Math.hypot(d.vx, d.vy) * 60, fresh = n.does !== d.does, b = d.b;
+      const moves = n.does === DEER_DOES.runs || n.does === DEER_DOES.charges || n.does === DEER_DOES.lies, back = moves ? 1 - alpha : 0, speed = Math.hypot(d.vx, d.vy) * 60, fresh = n.does !== d.does, b = d.b;
       d.does = n.does;
-      b.at(ground(n.x - d.vx * back, n.y - d.vy * back), n.face);
       const share = stagShare(w), struck = !k && n.does === DEER_DOES.lies && share < d.share - 0.004; d.share = share; d.hurt = Math.max(0, d.hurt - dt);
       if (n.does === DEER_DOES.charges) b.play('charge', { speed: STAG.speed });
       // (the herd has no pawing of its own: it starts up, head high)
@@ -159,6 +185,16 @@ export class StagView {
         if (up > 0) { b.play('stand', { over: GETS_UP }); } else b.play('bow', { secs: b.long('bow'), again: fresh });
       } else if (speed > 1.2) b.play('run', { speed }); else b.play('stand');
       const clear = k ? phase === STAG_PHASE.over : n.does === DEER_DOES.lies || n.does === DEER_DOES.kneels;
+      // (its belly and legs to the camera, whichever way it ran)
+      const over = n.does === DEER_DOES.lies && (n.t + alpha) / 60 > SIDE.after ? 1 : 0;
+      if (made) d.side = over; else d.side += Math.max(-dt / SIDE.back, Math.min(dt / SIDE.takes, over - d.side));
+      const s = d.side * d.side * (3 - 2 * d.side);
+      b.at(ground(n.x - d.vx * back, n.y - d.vy * back), n.face, Math.cos(n.face * Math.PI * 2) < 0 ? s : -s);
+      if (!k) {
+        this.under.visible = s > 0.01;
+        this.under.position.copy(b.root.position).setY(ground(n.x, n.y).y + 0.2); this.under.rotation.y = b.root.rotation.y; this.under.scale.set(2.6, 1, 4.4);
+        this.under.material.uniforms.k.value = 0.6 * s;
+      }
       if (made) d.smoke = clear ? 0 : 1;
       d.smoke = Math.max(0, Math.min(1, d.smoke + (clear ? -dt / (k ? CLEARS : OFF) : dt / ON)));
       b.step(made ? n.t / 60 : dt, Math.min(1, speed / STAG.speed), d.smoke);

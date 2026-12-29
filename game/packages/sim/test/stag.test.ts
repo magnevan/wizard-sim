@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BTN, DEER_DOES, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, T, THING, carriedBy, createWorld, deerNow, glowsNow, hashWorld, inGlow, isStag, quantize,
+  ARCH, BTN, DEER_DOES, alive, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, T, THING, carriedBy, createWorld, deerNow, glowsNow, hashWorld, inGlow, isStag, quantize,
   restore, snapshot, stagPhase, stagRound, stagShare, step, stonesNow, thingOf, type PlayerInput, type World,
 } from '../src/index';
 
@@ -77,7 +77,7 @@ describe('the stag at the old stones', () => {
     put(w, 0, 0, 3); put(w, 1, 4, 0); put(w, 2, -4, 0); step(w, idle());
     w.carry!.state[thingOf(w, THING.antlers)!.k * 4 + 1] = 3;
     const seats = new Set<number>();
-    for (let k = 0; k < T(40); k++) { keep(w); put(w, 0, 0, 3); put(w, 1, 4, 0); put(w, 2, -4, 0); step(w, idle()); if (deerNow(w, 0).does === DEER_DOES.charges) seats.add(deerNow(w, 0).seat); }
+    for (let k = 0; k < T(40); k++) { keep(w); put(w, 0, 0, 3); put(w, 1, 4, 0); put(w, 2, -4, 0); step(w, idle().map(() => ({ ...NO_INPUT, aimX: 1 }))); if (deerNow(w, 0).does === DEER_DOES.charges) seats.add(deerNow(w, 0).seat); }
     expect([...seats]).toEqual([2]);
     expect(carriedBy(w, 2)?.kind).toBe(THING.antlers);
   });
@@ -153,5 +153,51 @@ describe('the stag at the old stones', () => {
     const snap = snapshot(w); run(w, 400); const h = hashWorld(w);
     restore(w, snap); run(w, 400);
     expect(hashWorld(w)).toBe(h);
+  });
+});
+
+describe('what the stag\'s fight must not do', () => {
+  it('nothing in the middle can be hit: whoever the herd\'s blows come from is part of no fight', () => {
+    const w = world(1, 'start');
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.arch[i] === ARCH.herd && w.bodies.kind[i] !== KIND.none) expect(alive(w, i)).toBe(false);
+    run(w, 60, keep);
+    let there = 0;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.arch[i] === ARCH.herd && w.bodies.kind[i] !== KIND.none) { there++; expect(alive(w, i)).toBe(false); expect(w.bodies.kind[i]).not.toBe(KIND.enemy); }
+    expect(there).toBe(1);
+  });
+
+  it('a stag beaten as everybody falls stays beaten, and they get up', () => {
+    const w = world(2, 'broken');
+    const a = thingOf(w, THING.antlers)!, use = idle();
+    put(w, 0, a.x, a.y); use[0] = { ...NO_INPUT, buttons: BTN.use }; step(w, use);
+    for (let k = 0; k < 4 && stagBody(w) < 0; k++) bait(w, 5);
+    hurt(w);
+    expect(stagPhase(w)).toBe(STAG_PHASE.kneels);
+    for (const s of [0, 1]) { w.bodies.hp[s] = 0; w.bodies.downed[s] = 1; }
+    run(w, T(STAG.again) + 30);
+    expect(stagPhase(w)).toBe(STAG_PHASE.kneels);
+    expect(w.bodies.downed[0] + w.bodies.downed[1]).toBe(0);
+  });
+
+  it('whoever stops playing lets go of the antlers', () => {
+    const w = world(2);
+    const a = thingOf(w, THING.antlers)!;
+    put(w, 1, a.x, a.y); step(w, idle());
+    const use = idle(); use[1] = { ...NO_INPUT, buttons: BTN.use }; step(w, use);
+    expect(carriedBy(w, 1)?.kind).toBe(THING.antlers);
+    run(w, T(11));
+    expect(carriedBy(w, 1)).toBeNull();
+  });
+
+  it('is thrown back off the stone it hit, and the herd keeps off it', () => {
+    const w = world(1, 'start');
+    put(w, 0, 0, 4); step(w, idle());
+    expect(bait(w, 5)).toBe(true);
+    const m = stonesNow(w)[5], near = (): number => Math.hypot(deerNow(w, 0).x - m.x, deerNow(w, 0).y - m.y), was = near();
+    put(w, 0, 0, 0); run(w, T(2), keep);
+    const g = deerNow(w, 0);
+    expect(near() - was).toBeCloseTo(STAG.bounce, 1);
+    expect(Math.hypot(w.bodies.x[stagBody(w)] - g.x, w.bodies.y[stagBody(w)] - g.y)).toBeLessThan(0.5);
+    for (let k = 1; k < STAG.herd; k++) { const d = deerNow(w, k); if (d.does === DEER_DOES.runs) expect(Math.hypot(d.x - g.x, d.y - g.y)).toBeGreaterThan(4.5); }
   });
 });

@@ -4,7 +4,7 @@
  *   node tools/wilds/stones-scene.mjs            # writes tools/kit/scenes/stag.scene.json
  *   python tools/kit/compile.py stag --room      # then: npm run content:build, in game/
  *
- * The stones and the lamps are markers: the game draws them (view3d/stones.ts), for stones break and lamps go out.
+ * The stones and the lamps are markers: the game draws them (view3d/stag.ts), for stones break and lamps go out.
  */
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

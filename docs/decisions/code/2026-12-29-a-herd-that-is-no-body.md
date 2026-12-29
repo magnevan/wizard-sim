@@ -7,7 +7,7 @@ topic: Sim and determinism
 
 **Context.** Eight animals run round a ring all through the fight ([the stag](../design/2026-12-29-the-stag-hits-the-stone.md)), and no spell, wall or wizard touches them while they are smoke.
 
-**Decision.** `stag.ts` keeps them in `w.stag`: where each is, what it does and for how long. Only what can be touched is a body: the stag while it lies there, the lamps (Fire heats them) and the wolves. One more body that nothing touches is who the herd's blows come from, so that wards, armour and going down work as with any enemy.
+**Decision.** `stag.ts` keeps them in `w.stag`: where each is, what it does and for how long. Only what can be touched is a body: the stag while it lies there, the lamps (Fire heats them) and the wolves. One more body that nothing touches is who the herd's blows come from, so that wards, armour and going down work as with any enemy. It is `KIND.ally` with `Archetype.apart`, the only bodies that are no part of any fight, and an enemy only for as long as its blow lands.
 
 **Why.** As bodies they would need an exception in every rule that meets one: aiming, collisions, wards that push, status effects, the count of enemies left, navigation. They would also take eight of the slots that wolves and a party's things need.
 

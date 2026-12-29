@@ -143,7 +143,7 @@ ${NOISE}
 void main() {
   float n = 0.65 * vnoise3(vP * 7.0) + 0.35 * vnoise3(vP * 17.0), thin = mix(0.12, 0.62, vH);
   float a = smoothstep(0.12, -0.06, toGo(vRest)) * smoothstep(thin, thin + 0.3, n) * mix(0.62, 0.19, sqrt(vH)) * smoothstep(0.0, 0.55, vEdge);
-  gl_FragColor = vec4(mix(vec3(0.0009, 0.0008, 0.0016), vec3(0.015, 0.013, 0.027), vH * vH * vH) + uPale * vec3(0.42, 0.46, 0.6) * vH * smoothstep(0.2, 0.85, n), 1.0);
+  gl_FragColor = vec4(mix(vec3(0.0009, 0.0008, 0.0016), vec3(0.015, 0.013, 0.027), vH * vH * vH) + uPale * vec3(0.42, 0.46, 0.6) * (0.35 + 0.65 * vH) * smoothstep(0.2, 0.85, n), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   gl_FragColor = vec4(gl_FragColor.rgb * a, a);

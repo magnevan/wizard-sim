@@ -37,9 +37,10 @@ function director(w: World): void {
   const st = w.enc.state;
   st[0] = 1;
   tickSink(w);
-  if (allDown(w)) { if (++st[DOWN] >= T(STAG.again)) { st[DOWN] = 0; start(w, stagRound(w)); } return; }
+  // (won, even if everybody fell with it)
+  if (stagPhase(w) >= STAG_PHASE.kneels) { st[DOWN] = 0; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.downed[s]) getUp(w, s, 0.5); forgetFalls(w); }
+  else if (allDown(w)) { if (++st[DOWN] >= T(STAG.again)) { st[DOWN] = 0; start(w, stagRound(w)); } return; }
   st[DOWN] = 0;
-  if (stagPhase(w) >= STAG_PHASE.kneels) { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.downed[s]) getUp(w, s, 0.5); forgetFalls(w); }
   if (stagPhase(w) === STAG_PHASE.over && stagT(w) > T(OVER)) start(w, 0);
 }
 

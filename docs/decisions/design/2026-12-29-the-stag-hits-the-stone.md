@@ -5,14 +5,14 @@ topic: Enemies
 ---
 # The white stag is only hurt where it hits a stone
 
-**Decision.** The last fight of the land story "The lamps". A stag and its herd run round whoever stands in a ring of old stones at night. All of them are smoke, and nothing hurts smoke. One after another they stop, paw the ground and run straight through somebody. The stag goes for whoever carries its antlers. When it runs into a stone it lies there for a few seconds with the smoke off it, white and hurtable, and then gets up again.
+**Decision.** The last fight of the land story "The lamps". A stag and its herd run round whoever stands in a ring of old stones at night. All of them are smoke, and nothing hurts smoke. One after another they stop, paw the ground and run straight through somebody. The stag goes for whoever carries its antlers. When it runs into a stone it is thrown back off it and lies on its side for a few seconds with the smoke off it, white and hurtable, and then gets up again. The others stop, keep off it and look on.
 
 Three rounds, a third of its health each:
 1. The herd and the stones.
 2. Wolves. The light of the lamps round the ring keeps them out, and the stag puts lamps out as it runs by. Fire held on a lamp lights it.
 3. It breaks the stones it hits. Two old ones never break, but the same one won't stop it twice in a row; the pale light on its carving goes out to say so.
 
-A wall somebody raises stops it too, for half as long, and not twice within a short while. Going away starts the round over. Beaten, it kneels until somebody gives it the antlers.
+A wall somebody raises stops it too, for half as long, and not twice within a short while. Going away starts the round over. Beaten, it kneels before whoever has the antlers until they give them back. Then the smoke goes off all of them and every lamp burns again.
 
 **In play.** The one with the antlers is the bait: stand with a stone behind you, hold your ground until it runs, then step aside. If you step too soon it turns after you and misses the stone. The others hurt it while it lies there and keep the lamps lit. The antlers can be put down for a friend to take up.
 

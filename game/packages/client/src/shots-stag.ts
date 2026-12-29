@@ -7,7 +7,7 @@ import type { View3D } from './view3d/view3d';
 
 export type StagMoment = 'waits' | 'runs' | 'paws' | 'charges' | 'lies' | 'wolves' | 'dark' | 'broken' | 'kneels' | 'home';
 /** The stones it is led to, one after the other. */
-const LED = [5, 6, 9, 3, 7];
+const LED = [8, 3, 9, 2, 7];
 
 export function stageStag(w: World, view: View3D, to: StagMoment, ticks: number): () => void {
   const b = w.bodies;

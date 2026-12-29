@@ -36,8 +36,8 @@ export const STAG = {
   berth: 2.7,
   /** u from the middle that a wizard has to come for it to begin, and s until the first of them turns in. */
   begins: 12, first: 3.5,
-  /** s from one that turns in to the next, by the round; and every how many it is the stag. */
-  every: [3.2, 3.6, 3.2], turn: 3,
+  /** s from one that turns in to the next, by the round; every how many it is the stag, and s that it waits for a run long enough before another goes. */
+  every: [3.2, 3.6, 3.2], turn: 3, waits: 4,
   /** u further from who it means than they are from the middle that the stag is as it turns in: it comes from across the ring, so a stone behind them lies on its way. */
   across: 7,
   /** s it paws the ground, and the share of that it still turns after who it means; how fast it runs, u/s, and u past them. */
@@ -46,6 +46,10 @@ export const STAG = {
   wide: 0.85, hurts: 16, throws: 9,
   /** u from its middle to its nose, which is what hits; half as wide as a stone's walls. */
   nose: 2.1, stoneR: 0.95,
+  /** u it is thrown back off what it hit, and s that takes: out where everybody sees it. */
+  bounce: 2.4, bounces: 0.35,
+  /** u that the others keep off it as it lies there, and while it kneels: they stop and look on. */
+  clear: 7.5,
   /** s it lies there, before a stone and before a wall; s in which it goes through a second wall; × what it does that a wall takes; s it takes to get up. */
   lies: 5.5, liesWall: 2.75, wise: 12, breaks: 6, rises: 1.2,
   /** Its health, and the share of that each friend adds. */
@@ -66,7 +70,7 @@ export const DEER_DOES = { runs: 0, paws: 1, charges: 2, lies: 3, rises: 4, knee
 export const MAX_STONES = 12, MAX_GLOWS = 6;
 
 /** state: the fight's own slots, then per lamp whether it is out, its heat and how long the Fire lasts, then per animal D.size. */
-const S = { phase: 0, t: 1, round: 2, next: 3, turn: 4, seat: 5, body: 6, herd: 7, broken: 8, last: 9, wall: 10, snuff: 11, wolf: 12, gone: 13, came: 14, dark: 16, heat: 16 + MAX_GLOWS, fire: 16 + MAX_GLOWS * 2, deer: 16 + MAX_GLOWS * 3 } as const;
+const S = { phase: 0, t: 1, round: 2, next: 3, turn: 4, seat: 5, body: 6, herd: 7, broken: 8, last: 9, wall: 10, snuff: 11, wolf: 12, gone: 13, came: 14, fell: 15, dark: 16, heat: 16 + MAX_GLOWS, fire: 16 + MAX_GLOWS * 2, deer: 16 + MAX_GLOWS * 3 } as const;
 /** `for`: s it does it for (ticks), `at`: the seat it means, `hit`: seats it has hit on this run, a bit each. */
 const D = { does: 0, t: 1, at: 2, hit: 3, size: 4 } as const;
 /** at: how far round the ring they are (turns), the share of its health the stag has left; then per animal x, y, face (turns), and where its run ends. */
@@ -89,7 +93,7 @@ export const stagRound = (w: World): number => w.stag!.state[S.round];
 export const stagShare = (w: World): number => w.stag!.at[A.share];
 export interface DeerNow { x: number; y: number; face: number; does: number; t: number; /** The seat it means, while it paws and charges. */ seat: number }
 /** Animal k of the herd (0 is the stag), for whoever draws it. */
-export const deerNow = (w: World, k: number): DeerNow => ({ x: at(w, k, P.x), y: at(w, k, P.y), face: at(w, k, P.face), does: of(w, k, D.does), t: of(w, k, D.t), seat: of(w, k, D.at) });
+export const deerNow = (w: World, k: number): DeerNow => ({ x: at(w, k, P.x), y: at(w, k, P.y), face: at(w, k, P.face), does: of(w, k, D.does), t: of(w, k, D.t) - (!k && of(w, k, D.does) === DEER_DOES.lies ? w.stag!.state[S.fell] : 0), seat: of(w, k, D.at) });
 /** Is this body the stag as it lies there? */
 export const isStag = (w: World, i: number): boolean => !!w.stag && i >= MAX_SEATS && w.stag.state[S.body] === i + 1 && w.bodies.arch[i] === ARCH.stag;
 
@@ -159,7 +163,8 @@ function tickStones(w: World): void {
 function fixtures(w: World): void {
   const b = w.bodies, st = w.stag!.state, m = mid(w);
   let i = st[S.herd] - 1;
-  if (i < 0 || b.kind[i] !== KIND.enemy || b.arch[i] !== ARCH.herd) st[S.herd] = spawnEnemy(w, ARCH.herd, m.x, m.y) + 1;
+  // (KIND.ally, since only those can be no part of any fight: Archetype.apart. Its team stays the enemies')
+  if (i < 0 || b.kind[i] !== KIND.ally || b.arch[i] !== ARCH.herd) { i = spawnEnemy(w, ARCH.herd, m.x, m.y); st[S.herd] = i + 1; if (i >= 0) b.kind[i] = KIND.ally; }
   places(w).glows.forEach((g, n) => {
     let j = -1;
     for (i = MAX_SEATS; i < MAX_BODIES && j < 0; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.lamp && b.x[i] === g.x && b.y[i] === g.y) j = i;
@@ -175,7 +180,14 @@ function fixtures(w: World): void {
 
 /** Where on the ring animal k belongs: `STAG.ring` u out, but round whoever stands there, on the inside. */
 function place(w: World, k: number): [number, number] {
-  const m = mid(w), b = w.bodies, a = w.stag!.at[A.base] + k / STAG.herd, ux = cosTurns(a), uy = sinTurns(a);
+  const m = mid(w), b = w.bodies, does0 = of(w, 0, D.does);
+  let a = w.stag!.at[A.base] + k / STAG.herd;
+  if (k && (does0 === DEER_DOES.lies || does0 === DEER_DOES.kneels)) {
+    // off the stag, packed into the rest of the ring
+    const its = atan2Turns(at(w, 0, P.y) - m.y, at(w, 0, P.x) - m.x), off = angleDiff(a, its), least = STAG.clear / (2 * Math.PI * STAG.ring);
+    a = its + (off < 0 ? -1 : 1) * (least + Math.abs(off) * (1 - 2 * least));
+  }
+  const ux = cosTurns(a), uy = sinTurns(a);
   let r: number = STAG.ring;
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!standing(w, s)) continue;
@@ -228,7 +240,8 @@ function falls(w: World, ux: number, uy: number, stone: boolean): void {
   setP(w, 0, P.x, x); setP(w, 0, P.y, y);
   does(w, 0, DEER_DOES.lies);
   // (how long is kept as ticks already gone)
-  if (!stone) setD(w, 0, D.t, T(STAG.lies - STAG.liesWall));
+  st[S.fell] = stone ? 0 : T(STAG.lies - STAG.liesWall);
+  setD(w, 0, D.t, st[S.fell]);
   const i = spawnEnemy(w, ARCH.stag, x, y, { face: at(w, 0, P.face) });
   st[S.body] = i + 1;
   if (i >= 0) { w.bodies.maxHp[i] = all; w.bodies.hp[i] = all * w.stag!.at[A.share]; }
@@ -269,7 +282,7 @@ function charge(w: World, k: number): void {
     if (segDist(b.x[s], b.y[s], x, y, nx + ux * (STAG.nose - STAG.wide), ny + uy * (STAG.nose - STAG.wide))[0] > STAG.wide + b.r[s]) continue;
     if (s < 31) setD(w, k, D.hit, of(w, k, D.hit) | (1 << s));
     const side = (b.x[s] - nx) * -uy + (b.y[s] - ny) * ux >= 0 ? 1 : -1, kx = ux * 0.6 - uy * side, ky = uy * 0.6 + ux * side, l = len(kx, ky);
-    if (src >= 0) { b.x[src] = x; b.y[src] = y; strike(w, src, s, STAG.hurts, STAG.throws, kx / l, ky / l); }
+    if (src >= 0) { b.x[src] = x; b.y[src] = y; b.kind[src] = KIND.enemy; strike(w, src, s, STAG.hurts, STAG.throws, kx / l, ky / l); b.kind[src] = KIND.ally; } // (an enemy's blow, for as long as it lands)
   }
 }
 
@@ -279,7 +292,12 @@ function lies(w: World): void {
   const there = i >= 0 && b.kind[i] === KIND.enemy && b.arch[i] === ARCH.stag;
   // (at 1 it has nothing left: `spares`)
   if (there) { w.stag!.at[A.share] = b.hp[i] <= 1 ? least : Math.max(least, b.hp[i] / b.maxHp[i]); if (b.hp[i] / b.maxHp[i] < least) b.hp[i] = Math.max(1, b.maxHp[i] * least); }
-  else w.stag!.at[A.share] = least; // (nothing else takes it away)
+  else if (i >= 0) w.stag!.at[A.share] = least; // (nothing else takes it away. With no room for a body it only lies there)
+  if (t - st[S.fell] <= T(STAG.bounces)) {
+    const by = STAG.bounce / T(STAG.bounces), x = at(w, 0, P.x) - cosTurns(at(w, 0, P.face)) * by, y = at(w, 0, P.y) - sinTurns(at(w, 0, P.face)) * by;
+    setP(w, 0, P.x, x); setP(w, 0, P.y, y);
+    if (there) { b.x[i] = x; b.y[i] = y; }
+  }
   const beaten = w.stag!.at[A.share] <= least + 1e-9;
   if (!beaten && t < T(STAG.lies)) return;
   if (there) b.kind[i] = KIND.none;
@@ -355,12 +373,14 @@ function tickStag(w: World): void {
   if (st[S.phase] === STAG_PHASE.quiet) { if (near(w, m.x, m.y) < STAG.begins) startStag(w, 0); return; }
   // (once the stag kneels, the others stand round it and look on)
   const runs = st[S.phase] === STAG_PHASE.fight;
-  if (runs) w.stag!.at[A.base] = (w.stag!.at[A.base] + STAG.runs / 60 / (2 * Math.PI * STAG.ring)) % 1;
+  if (runs && of(w, 0, D.does) !== DEER_DOES.lies) w.stag!.at[A.base] = (w.stag!.at[A.base] + STAG.runs / 60 / (2 * Math.PI * STAG.ring)) % 1;
   workAdd('stag', STAG.herd);
   if (runs) {
     st[S.gone] = near(w, m.x, m.y) > STAG.leaves ? st[S.gone] + 1 : 0;
     if (st[S.gone] > T(STAG.gone)) { startStag(w, st[S.round], st[S.round] ? STAG_PHASE.fight : STAG_PHASE.quiet); st[S.gone] = T(STAG.gone); return; }
     if (of(w, 0, D.does) !== DEER_DOES.lies && ++st[S.came] >= st[S.next]) {
+      // (the stag waits a while for a run long enough, and then lets the next one go)
+      if ((st[S.turn] + 1) % STAG.turn === 0 && st[S.came] > st[S.next] + T(STAG.waits)) st[S.turn]++;
       // whose turn it is: the stag every third time, else the one of them that has the clearest run
       const turn = st[S.turn] + 1, k = turn % STAG.turn === 0 ? 0 : 1 + ((turn * 5) % (STAG.herd - 1)), s = of(w, k, D.does) === DEER_DOES.runs ? means(w, k) : -1, b = w.bodies;
       if (s >= 0 && (k || len(b.x[s] - at(w, 0, P.x), b.y[s] - at(w, 0, P.y)) > Math.min(STAG.ring, len(b.x[s] - m.x, b.y[s] - m.y)) + STAG.across)) { st[S.turn] = turn; st[S.came] = 0; st[S.next] = T(STAG.every[st[S.round]]); does(w, k, DEER_DOES.paws); setD(w, k, D.at, s); }
@@ -370,13 +390,15 @@ function tickStag(w: World): void {
   for (let k = 0; k < STAG.herd; k++) {
     const what = of(w, k, D.does), t = of(w, k, D.t) + 1;
     setD(w, k, D.t, t);
-    if (what === DEER_DOES.runs) { const [x, y] = place(w, k); if (goes(w, k, x, y, STAG.back) && !runs) turns(w, k, m.x, m.y); }
+    if (what === DEER_DOES.runs) { const [x, y] = place(w, k); if (goes(w, k, x, y, STAG.back) && k && (!runs || of(w, 0, D.does) === DEER_DOES.lies)) turns(w, k, at(w, 0, P.x), at(w, 0, P.y)); }
     else if (what === DEER_DOES.paws) {
       if (!standing(w, of(w, k, D.at))) { does(w, k, DEER_DOES.runs); continue; }
       if (t < T(STAG.paws * STAG.tracks)) mark(w, k);
       if (t >= T(STAG.paws)) does(w, k, DEER_DOES.charges);
     } else if (what === DEER_DOES.charges) charge(w, k);
     else if (what === DEER_DOES.lies) lies(w);
+    // (it goes down before whoever has its antlers)
+    else if (what === DEER_DOES.kneels && t < T(1)) { const s = means(w, k); if (s >= 0) turns(w, k, w.bodies.x[s], w.bodies.y[s]); }
     else if (what === DEER_DOES.rises && t >= T(STAG.rises)) does(w, k, DEER_DOES.runs);
   }
 }
@@ -391,6 +413,10 @@ export function giveAntlers(w: World, inputs: readonly PlayerInput[]): number {
     if (!inputs[s] || !(inputs[s].buttons & ~w.seats.prevButtons[s] & BTN.use) || !standing(w, s) || !canAct(w, s) || !byStag(w, s)) continue;
     moveThing(w, carriedBy(w, s)!.k, at(w, 0, P.x), at(w, 0, P.y), true);
     w.stag!.state[S.phase] = STAG_PHASE.over; w.stag!.state[S.t] = 0;
+    // whatever wolf is still about goes with the rest of the smoke
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.wolf) { w.bodies.hp[i] = 0; w.bodies.kind[i] = KIND.none; }
+    // and every lamp burns again
+    w.stag!.state.fill(0, S.dark, S.deer);
     return 1 << s;
   }
   return 0;

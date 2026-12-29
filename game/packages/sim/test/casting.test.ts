@@ -770,7 +770,7 @@ describe('Area and Place', () => {
     const first = (q: Element[], btn: number) => {
       const { w, d, dummy } = range(1.6);
       const hp = w.bodies.hp[dummy];
-      if (btn === BTN.area) d.queue(...q).ring(1, 20); else d.queue(...q).cast(btn, 1, 20); // before much of the burn has ticked (Area: the ring, aimed at yourself)
+      if (btn === BTN.area) d.queue(...q).ring(1, 20); else d.aimAt(4, 0).queue(...q).cast(btn, 1, 20); // before much of the burn has ticked (Area: the ring, aimed at yourself)
       return hp - w.bodies.hp[dummy];
     };
     expect(first(['fire'], BTN.area)).toBeGreaterThan(DAMAGE.fire * SHAPES.ringPower * 0.9);

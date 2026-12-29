@@ -529,7 +529,7 @@ export const PU = {
   bedrock: 5,
   /** Enemies you set burning explode in fire when they die. */
   pyre: 6,
-  /** Charm's ward comes back on you 12 s after you last wore a ward. */
+  /** Charm's ward comes back on you 12 s after you last wore one (stone armour doesn't count). */
   charm: 7,
   /** Clockwork: your turrets bind no Sigil rune (they still cost their runes, and their shots still fit the regen budget). */
   clockwork: 8,

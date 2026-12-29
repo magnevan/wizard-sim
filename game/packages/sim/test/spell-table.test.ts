@@ -23,6 +23,7 @@ type Form = 'held' | 'tap' | 'rock' | 'ring' | 'burst' | 'placed';
 /** All a spell takes off one still body, its burn and what it leaves on the ground included; a held one runs its free 2.5 s. */
 function total(els: readonly Element[], form: Form): number {
   const near = form === 'ring' || form === 'burst', { w, tick, queue, lost } = range([[near ? 1.8 : 4, 0]]);
+  const aim: readonly [number, number] | undefined = form === 'ring' ? [0, 0] : form === 'burst' ? [3, 0] : undefined; // (a burst aimed nearer than SHAPES.selfBurst is the ring)
   queue(els);
   if (form === 'held') {
     for (let k = 0; k < 60 && w.seats.phase[0] !== PHASE.channel; k++) tick({ buttons: BTN.force });
@@ -30,8 +31,8 @@ function total(els: readonly Element[], form: Form): number {
   } else if (form === 'tap') tick({ buttons: BTN.force });
   else if (form === 'rock') tick({ buttons: BTN.force }, 90);
   else if (form === 'placed') tick({ buttons: BTN.area });
-  else tick({ buttons: BTN.weapon }, els.includes('arcane') ? 90 : 1, form === 'ring' ? [0, 0] : undefined);
-  tick({}, 1, form === 'ring' ? [0, 0] : undefined);
+  else tick({ buttons: BTN.weapon }, els.includes('arcane') ? 90 : 1, aim);
+  tick({}, 1, aim);
   let most = 0;
   for (let k = 0; k < T(form === 'placed' ? 20 : 6); k++) { tick(); most = Math.max(most, lost()); } // a dummy left alone heals up
   return most;
@@ -43,7 +44,7 @@ describe('what each element does in each form', () => {
   const rows: [Element[], Form, one: number, four: number][] = [
     [['fire'], 'held', 51.2, 235.6], [['fire'], 'ring', 33, 151.8], [['fire'], 'burst', 26.4, 121.4], [['fire'], 'placed', 56.2, 258.4],
     [['lightning'], 'held', 42, 193.2], [['lightning'], 'ring', 20, 92], [['lightning'], 'burst', 16, 73.6], [['lightning'], 'placed', 16, 73.6],
-    [['arcane'], 'held', 40.2, 185.1], [['arcane'], 'ring', 27, 124.2], [['arcane'], 'burst', 21.6, 99.4], [['arcane'], 'placed', 16.2, 74.5],
+    [['arcane'], 'held', 40.2, 185.1], [['arcane'], 'ring', 20.3, 93.2], [['arcane'], 'burst', 15.2, 69.9], [['arcane'], 'placed', 16.2, 74.5],
     [['earth'], 'tap', 14, 64.4], [['earth'], 'rock', 32, 147.2], [['earth'], 'ring', 20, 92], [['earth'], 'burst', 16, 73.6], [['earth'], 'placed', 18, 82.8],
     [['cold'], 'held', 15.5, 71.4], [['cold'], 'ring', 10, 46], [['cold'], 'burst', 8, 36.8], [['cold'], 'placed', 22.5, 103.5],
     [['water'], 'held', 12.4, 57.1], [['water'], 'ring', 8, 36.8], [['water'], 'burst', 6.4, 29.4], [['water'], 'placed', 2, 9.2],

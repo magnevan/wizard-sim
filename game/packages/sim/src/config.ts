@@ -353,8 +353,8 @@ export const SHAPES = {
   rockTap: 1.4, rockFull: 3.2,
   /** Rings (the Discharge and the Earthquake too), bursts, the Lightning strike, and the delayed Arcane blast and Geyser. */
   ringPower: 2, burstPower: 1.6, strikePower: 1.6, blastPower: 1.8,
-  /** A charged Arcane ring, tapped (for half its runes) and full; its burst is arcaneBurst of that. */
-  arcaneTap: 0.9, arcaneFull: 3, arcaneBurst: 0.8,
+  /** A charged Arcane ring, tapped (for half its runes) and full; its burst is arcaneBurst of that. Full stays close to the uncharged ring and burst, and the burst under blastPower. why: design/2026-12-29-arcane-bursts-near-the-others */
+  arcaneTap: 0.9, arcaneFull: 2.25, arcaneBurst: 0.75,
   /** Heals, judged by effective healing: the Life beam (hard to aim at allies, blockable); the Healing ring; the Healing palm (strictly close, so above the self-heal); each Chain heal zap (the easy, auto-aimed version, kept low). */
   lifeBeamPower: 1.5, healRingPower: 1.8, palmPower: 2.1, palmRange: 3, palmHalf: 0.08, chainHealPower: 0.25, healStrikePower: 2,
   arcRange: 6, arcJump: 3.5, arcInterval: 0.2, arcJumps: 2, // jumps, plus one per extra lightning rune (Chain)

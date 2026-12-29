@@ -672,8 +672,8 @@ function dash(w: World, i: number): void {
     if (b.kind[s] !== KIND.wizard || b.downed[s] || b.heldBy[s] >= 0) continue;
     if (possessed(w, s) || hopSafe(w, s) || w.mode.unhurt?.(w, s) || len(b.x[s] - b.x[i], b.y[s] - b.y[i]) > b.r[s] + b.r[i] + 0.2) continue;
     if (bulldozes(w, s)) { // he runs into a boulder, and it is he who falls
-      const dx = b.x[i] - b.x[s], dy = b.y[i] - b.y[s], d = len(dx, dy) || 1;
-      addKnock(w, i, dx / d, dy / d, a.knockback);
+      const dx = b.x[i] - b.x[s], dy = b.y[i] - b.y[s], d = len(dx, dy);
+      addKnock(w, i, d > 1e-6 ? dx / d : 0, d > 1e-6 ? dy / d : 1, a.knockback);
       b.down[i] = Math.max(b.down[i], T(STATUS.knockdown));
       w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.knock, who: i, src: s, x: b.x[i], y: b.y[i] });
       setAi(w, i, AI.cooldown);

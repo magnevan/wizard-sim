@@ -5,6 +5,7 @@ import { registerRoom, ROOMS } from '../../sim/src/world';
 import { FurrowSounds } from '../src/audio/furrow-sounds';
 import { JobSounds } from '../src/audio/job-sounds';
 import type { Beat } from '../src/audio/set-pieces';
+import { StagSounds } from '../src/audio/stag-sounds';
 import { seeded } from '../src/audio/variation';
 
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -50,10 +51,30 @@ describe('the yoke', () => {
     const pulls = [...begins, ...run(8)]; // (he may lean on one before the bell calls him)
     expect(pulls.filter((n) => n === 'root:taut').length).toBeGreaterThanOrEqual(1);
     expect(pulls.filter((n) => n === 'root:taut').length).toBeLessThanOrEqual(2);
+    // he strains on, and nothing new happens
+    expect(run(2).filter((n) => !n.startsWith('thorns'))).toEqual([]);
     const roots = (): number[] => [...b.kind.keys()].filter((i) => b.kind[i] === KIND.enemy && b.arch[i] === ARCH.yokeRoot);
     const before = yokeNow(w)!.roots.length;
     for (const i of roots()) b.hp[i] = 0;
     expect(run(0.5).filter((n) => n === 'root:snap')).toHaveLength(1);
     expect(yokeNow(w)!.roots.length).toBe(before - 1);
+  });
+  it('is heard as the last roots take him at the door, once', () => {
+    const w = createWorld(11, 1, { room: 'furrow', checkpoint: 'yoke-3' }), s = new FurrowSounds(seeded(3)), hook = markerOf(w.def, 'hook-0')!, b = w.bodies;
+    const go = (secs: number): string[] => { const heard: string[] = []; for (let t = 0; t < T(secs); t++) { b.hp[0] = b.maxHp[0]; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] !== ARCH.yoke) b.kind[i] = KIND.none; step(w, still); heard.push(...names(s.step(w, 1 / 60))); } return heard; };
+    go(3);
+    moveThing(w, thingOf(w, THING.bell)!.k, hook.x, hook.y, true);
+    expect(go(25).filter((n) => n === 'root:bite')).toHaveLength(1);
+  });
+});
+
+describe('the antlers', () => {
+  it('are heard as they come off the shaman, and not when they are put back on him', () => {
+    const w = createWorld(7, 1, { room: 'stag', checkpoint: 'start' }), s = new StagSounds(seeded(3)), t = thingOf(w, THING.antlers);
+    if (!t) throw new Error('no antlers in the room');
+    const on = (fixed: boolean): string[] => { moveThing(w, t.k, t.x, t.y, fixed); return names(s.step(w)); };
+    on(true);
+    expect(on(false)).toContain('antlers:fall');
+    expect(on(true)).not.toContain('antlers:fall');
   });
 });

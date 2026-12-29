@@ -142,6 +142,9 @@ const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
 
 /** Bodies who fall with a brute's weight. */
 const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight, ARCH.carrier, ARCH.chief, ARCH.greatBoar]);
+/** Has a ham just come down at (x, y)? Asked in the step it happened. */
+const hamAt = (w: World, x: number, y: number): boolean => { const m = w.missiles; for (let j = 0; j < MAX_MISSILES; j++) if (m.type[j] === MISSILE.ham && !m.alive[j] && m.x[j] === x && m.y[j] === y) return true; return false; };
+
 /** Bodies whose steps are heard: those, and a walking root. */
 const TREADS: ReadonlySet<number> = new Set([...HEAVY, ARCH.rootwalker]);
 const big = (w: World, i: number): boolean => i >= MAX_SEATS && HEAVY.has(w.bodies.arch[i]);
@@ -442,7 +445,8 @@ export class SoundDirector {
         if (e.ev === EV.wallBreak && e.who >= MAX_SEATS && e.look === EL.shield) { this.ask('burst', x, y, composePaneBurst, 1, false, 'pane'); return; } // an enemy's glass
         // a fire pot's: the same one that watchMissiles may hear landing
         if (e.who >= MAX_SEATS && e.look === EL.fire && w.bodies.arch[e.who] === ARCH.firepot) { this.ask('burst', x, y, () => composePotBurst(r), 1, false, 'pot'); return; }
-        if (e.who >= MAX_SEATS && w.bodies.arch[e.who] === ARCH.chief) { this.ask('burst', x, y, () => composeHamLands(r), 1, false, 'ham'); return; }
+        // (the chief's ham: watchMissiles hears it land; on foot he slams as a brute does)
+        if (e.who >= MAX_SEATS && w.bodies.arch[e.who] === ARCH.chief && hamAt(w, x, y)) return;
         const size = Math.max(0.4, (e.amount ?? 1) / 2);
         this.ask('burst', x, y, () => composeImpact(el ?? 'arcane', size * 1.4, r, !!el));
         return;
@@ -519,6 +523,7 @@ export class SoundDirector {
     for (let j = 0; j < MAX_MISSILES; j++) {
       const ended = !m.alive[j] && this.mAlive[j];
       if (ended && this.mType[j] === MISSILE.pot) this.ask('burst', this.mX[j], this.mY[j], () => composePotBurst(this.rand), 1, false, 'pot');
+      else if (ended && this.mType[j] === MISSILE.ham) this.ask('burst', this.mX[j], this.mY[j], () => composeHamLands(this.rand), 1, false, 'ham');
       else if (ended && (this.mType[j] === MISSILE.arrow || this.mType[j] === MISSILE.great)) {
         const x = this.mX[j], y = this.mY[j], spent = m.life[j] <= 0; // (flown out its range: down into the ground)
         if (m.lastHit[j] < 0 || m.lastHit[j] === this.mHit[j]) this.ask('impact', x, y, this.mType[j] === MISSILE.great ? () => composeBoltLands(this.rand) : () => composeArrow(spent && this.floorAt(w, x, y) !== 'stone' ? 'ground' : 'wall', this.rand)); // in a body, the hit is the sound

@@ -16,7 +16,7 @@ export const FURROW_SOUNDS = {
 } as const;
 const F = FURROW_SOUNDS;
 
-interface Root { is: number; x: number; y: number }
+interface Root { x: number; y: number }
 interface Seen { roots: Map<number, Root>; cut: number; phase: number; kind: Uint8Array; arch: Uint8Array; ai: Uint8Array; walls: Uint8Array }
 
 export class FurrowSounds {
@@ -33,7 +33,7 @@ export class FurrowSounds {
   step(w: World, dt: number): Beat[] {
     const b = w.bodies, r = this.rand, was = this.was, out: Beat[] = [], ox = oxNow(w), yoke = yokeNow(w);
     const now: Seen = {
-      roots: new Map(yoke?.roots.map((q) => [q.k, { is: q.is, x: q.x, y: q.y }])), cut: yoke?.cut ?? 0, phase: yoke?.phase ?? 0,
+      roots: new Map(yoke?.roots.map((q) => [q.k, { x: q.x, y: q.y }])), cut: yoke?.cut ?? 0, phase: yoke?.phase ?? 0,
       kind: Uint8Array.from(b.kind), arch: Uint8Array.from(b.arch), ai: Uint8Array.from(b.ai), walls: new Uint8Array(MAX_WALLS),
     };
     for (let k = 0; k < MAX_WALLS; k++) now.walls[k] = boarThorns(w, k) ? 1 : 0;
@@ -50,10 +50,10 @@ export class FurrowSounds {
 
   private yoke(w: World, dt: number, ox: OxNow | null, q: NonNullable<ReturnType<typeof yokeNow>>, now: Seen, was: Seen, out: Beat[]): void {
     const r = this.rand, at = ox?.chest ?? [0, 0];
-    let bites = false;
+    // as one reaches the ground, or takes him at the door (several at once as a round begins: one sound for them)
+    const bites = w.events.find((e) => e.kind === 'note' && e.ev === EV.rootHolds);
+    if (bites) out.push({ x: bites.x, y: bites.y, make: () => composeRoot('bite', r) });
     for (const root of q.roots) {
-      // as it reaches the ground (several go down at once as a round begins: one sound for them)
-      if (root.is >= ROOT_IS.holds && (was.roots.get(root.k)?.is ?? 0) < ROOT_IS.holds && !bites) { bites = true; out.push({ x: root.x, y: root.y, make: () => composeRoot('bite', r) }); }
       const slack = this.slack.get(root.k) ?? 0;
       if (!root.taut) this.slack.set(root.k, slack + dt);
       else { if (slack > F.slack && root.is >= ROOT_IS.holds) { const x = (root.x + at[0]) / 2, y = (root.y + at[1]) / 2; out.push({ x, y, make: () => composeRoot('taut', r) }); } this.slack.set(root.k, 0); }

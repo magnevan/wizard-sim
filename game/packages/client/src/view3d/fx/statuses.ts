@@ -204,7 +204,7 @@ export class BodyStatuses {
       this.batches.push({ b, per }); this.group.add(b.mesh);
     };
     add(4, MIST(4), LOOK_MIST, { order: 1 });
-    this.burn = new BodyBurn(MAX, this.U);
+    this.burn = new BodyBurn(MAX, this.U, true);
     this.frost = new BodyFrost(MAX, this.U);
     this.group.add(this.burn.mesh, this.frost.mesh);
     add(8, EMBERS(8), LOOK_EMBER, { order: 3 });

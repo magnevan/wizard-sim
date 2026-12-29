@@ -1,6 +1,6 @@
-// usage: node scripts/ally-film.mjs [out-dir] [--gpu] [--cam 12] [--every 4] [--ticks 600]
+// usage: node scripts/ally-film.mjs [out-dir] [--gpu] [--cam 12] [--every 4] [--ticks 600] [--shot ally-fight] [--qs "at=king&mood=golden"]
 // The ally soldier fighting four goblins (index.html ?shot=ally-fight), a frame every `every` ticks: his swings,
-// flinches and fall, to check his clips at play zoom. Frames: <out-dir>/fNNN.png (default shots/ally-film).
+// flinches and fall, to check his clips at play zoom; or any other shot that steps (--shot oath-film; --cam game: the game's own). Frames: <out-dir>/fNNN.png (default shots/ally-film).
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { launchChrome } from './serve.mjs';
@@ -9,7 +9,7 @@ import { startLab, takeOpt } from './lab-page.mjs';
 const args = process.argv.slice(2);
 const gpu = args.includes('--gpu');
 if (gpu) args.splice(args.indexOf('--gpu'), 1);
-const cam = takeOpt(args, 'cam', '12'), every = +takeOpt(args, 'every', '4'), ticks = +takeOpt(args, 'ticks', '600');
+const cam = takeOpt(args, 'cam', '12'), shot = takeOpt(args, 'shot', 'ally-fight'), qs = takeOpt(args, 'qs', ''), every = +takeOpt(args, 'every', '4'), ticks = +takeOpt(args, 'ticks', '600');
 const out = resolve(args[0] ?? 'shots/ally-film');
 mkdirSync(out, { recursive: true });
 const ext = process.env.DEV_URL;
@@ -20,7 +20,7 @@ try {
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('page error:', e.message));
   await page.setViewport({ width: 1280, height: 720 });
-  await page.goto(lab.url(`shot=ally-fight&cam=${cam}&local=0`), { waitUntil: 'load', timeout: 180000 });
+  await page.goto(lab.url(`shot=${shot}${cam === 'game' ? '' : `&cam=${cam}`}&local=0${qs && `&${qs}`}`), { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction('window.__ready === true || !!window.__error', { timeout: 600000, polling: 2000 });
   for (let k = 0, f = 0; k < ticks; k += every, f++) {
     await page.evaluate((n) => window.__advance(n), every);

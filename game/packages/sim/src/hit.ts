@@ -13,6 +13,7 @@ import { disruptSeat } from './held';
 import { friendShare } from './friendly';
 import { meetRing } from './court-ring';
 import { hitsIce } from './sledge';
+import { hitsDoor } from './doors';
 import { disruptEnemy, shutRift } from './enemy-magic';
 import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
 import { bulldozes, openPrice } from './auras';
@@ -166,6 +167,11 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   // A portal's tear: Arcane from the other side shuts it, and nothing else touches it (enemy-magic.ts).
   if (arch?.onlyArcane) {
     if (arcane && !o.heal && w.magic?.tear[t] && !(src >= 0 && b.team[src] === b.team[t])) shutRift(w, w.magic.tear[t] - 1);
+    return 0;
+  }
+  // A door the dead carry (doors.ts) has its own answer to each element; what has none stops at the wood.
+  if (arch?.wood) {
+    if (!o.heal && !(src >= 0 && b.team[src] === b.team[t]) && hitsDoor(w, t, src, fire * o.scale, water * o.scale, earth * o.scale, cold * o.scale, ice * o.scale, lightning * o.scale) && (tick % 20 === 0 || ss >= 1)) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
     return 0;
   }
   // The armillary's loose ring: a wizard's Earth moves it, and nothing hurts it (court-ring.ts).
@@ -359,8 +365,8 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   return dmg;
 }
 
-/** Is body t metal only Earth moves (the armillary's loose ring)? It never burns, chills or gets wet. */
-export const onlyEarth = (w: World, t: number): boolean => w.bodies.kind[t] === KIND.enemy && !!ARCHETYPES[w.bodies.arch[t]].onlyEarth;
+/** Is body t metal only Earth moves (the armillary's loose ring), or a door (doors.ts)? It never burns, chills or gets wet. */
+export const onlyEarth = (w: World, t: number): boolean => w.bodies.kind[t] === KIND.enemy && (!!ARCHETYPES[w.bodies.arch[t]].onlyEarth || !!ARCHETYPES[w.bodies.arch[t]].wood);
 
 /**
  * Adds `amount` of damage to a body's burn, to be spent within `ticks` of now if that burns hotter than it already does; if not, the

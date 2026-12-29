@@ -17,7 +17,7 @@ export function stageStag(w: World, view: View3D, to: StagMoment, ticks: number)
     const g = deerNow(w, 0), stones = stonesNow(w), phase = stagPhase(w);
     while (stones[LED[n % LED.length]].broken && n < 20) n++;
     const m = stones[LED[n % LED.length]], at = Math.hypot(m.x, m.y);
-    if (to !== 'waits' && (use || thingOf(w, THING.antlers)!.by < 0) && phase < STAG_PHASE.over) { const h = thingOf(w, THING.antlers)!; if (h.by < 0) put(0, h.x, h.y); else put(0, g.x + 2, g.y + 1); uses++; }
+    if (to !== 'waits' && (use || thingOf(w, THING.antlers)!.by < 0) && phase < STAG_PHASE.over) { const h = thingOf(w, THING.antlers)!; if (h.by < 0) put(0, h.x, h.y); else put(0, g.x + 3.6, g.y + 0.4); uses++; }
     else if (phase === STAG_PHASE.fight || phase === STAG_PHASE.quiet) {
       const far = Math.hypot(m.x - g.x, m.y - g.y) || 1, ux = (m.x - g.x) / far, uy = (m.y - g.y) / far;
       if (to === 'waits') { /* (at the way in) */ }

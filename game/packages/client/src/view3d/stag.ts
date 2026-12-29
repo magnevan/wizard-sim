@@ -85,7 +85,7 @@ class Beast {
   dispose(): void { this.pelt.dispose(); this.root.traverse((o) => (o as THREE.SkinnedMesh).skeleton?.dispose()); this.root.removeFromParent(); }
 }
 
-interface Deer { b: Beast; x: number; y: number; vx: number; vy: number; does: number; smoke: number; share: number; hurt: number; side: number }
+interface Deer { b: Beast; x: number; y: number; vx: number; vy: number; does: number; smoke: number; share: number; hurt: number; side: number; /** Which side it lies on, 1 or -1. */ way: number }
 interface Wolf { b: Beast; x: number; y: number; face: number; go: number; hp: number; torn: number }
 interface Stone { whole: THREE.Object3D; bits: THREE.Object3D[]; down: number; light: THREE.MeshStandardMaterial[]; glow: number }
 
@@ -161,7 +161,7 @@ export class StagView {
       const n = deerNow(w, k);
       let d = this.deer[k], made = false;
       if (!d) {
-        d = this.deer[k] = { b: new Beast(this.models.get(k ? 'brown' : 'white')!, k ? 'brown' : 'white'), x: n.x, y: n.y, vx: 0, vy: 0, does: -1, smoke: 1, share: 1, hurt: 0, side: 0 };
+        d = this.deer[k] = { b: new Beast(this.models.get(k ? 'brown' : 'white')!, k ? 'brown' : 'white'), x: n.x, y: n.y, vx: 0, vy: 0, does: -1, smoke: 1, share: 1, hurt: 0, side: 0, way: 1 };
         this.beasts.add(d.b.root); made = true;
       }
       if (ticks) {
@@ -169,7 +169,7 @@ export class StagView {
         const far = Math.hypot(n.x - d.x, n.y - d.y), went = ticks > 0 && far < 0.4 * ticks;
         d.vx = went ? (n.x - d.x) / ticks : 0; d.vy = went ? (n.y - d.y) / ticks : 0; d.x = n.x; d.y = n.y;
       }
-      const moves = n.does === DEER_DOES.runs || n.does === DEER_DOES.charges || n.does === DEER_DOES.lies, back = moves ? 1 - alpha : 0, speed = Math.hypot(d.vx, d.vy) * 60, fresh = n.does !== d.does, b = d.b;
+      const moves = n.does === DEER_DOES.runs || n.does === DEER_DOES.charges || n.does === DEER_DOES.lies || n.does === DEER_DOES.kneels, back = moves ? 1 - alpha : 0, speed = Math.hypot(d.vx, d.vy) * 60, fresh = n.does !== d.does, b = d.b;
       d.does = n.does;
       const share = stagShare(w), struck = !k && n.does === DEER_DOES.lies && share < d.share - 0.004; d.share = share; d.hurt = Math.max(0, d.hurt - dt);
       if (n.does === DEER_DOES.charges) b.play('charge', { speed: STAG.speed });
@@ -187,9 +187,10 @@ export class StagView {
       const clear = k ? phase === STAG_PHASE.over : n.does === DEER_DOES.lies || n.does === DEER_DOES.kneels;
       // (its belly and legs to the camera, whichever way it ran)
       const over = n.does === DEER_DOES.lies && (n.t + alpha) / 60 > SIDE.after ? 1 : 0;
+      if (over && (made || d.side === 0)) d.way = Math.cos(n.face * Math.PI * 2) < 0 ? 1 : -1;
       if (made) d.side = over; else d.side += Math.max(-dt / SIDE.back, Math.min(dt / SIDE.takes, over - d.side));
       const s = d.side * d.side * (3 - 2 * d.side);
-      b.at(ground(n.x - d.vx * back, n.y - d.vy * back), n.face, Math.cos(n.face * Math.PI * 2) < 0 ? s : -s);
+      b.at(ground(n.x - d.vx * back, n.y - d.vy * back), n.face, s * d.way);
       if (!k) {
         this.under.visible = s > 0.01;
         this.under.position.copy(b.root.position).setY(ground(n.x, n.y).y + 0.2); this.under.rotation.y = b.root.rotation.y; this.under.scale.set(2.6, 1, 4.4);

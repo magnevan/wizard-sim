@@ -179,6 +179,21 @@ describe('what the stag\'s fight must not do', () => {
     expect(w.bodies.downed[0] + w.bodies.downed[1]).toBe(0);
   });
 
+  it('nobody stands in the stag as it kneels, and they can still give it its antlers', () => {
+    const w = world(1, 'broken'), a = thingOf(w, THING.antlers)!, use = idle();
+    put(w, 0, a.x, a.y); use[0] = { ...NO_INPUT, buttons: BTN.use }; step(w, use);
+    for (let k = 0; k < 4 && stagBody(w) < 0; k++) bait(w, 5);
+    hurt(w);
+    const g = deerNow(w, 0);
+    put(w, 0, g.x + 0.5, g.y); run(w, 60);
+    const n = deerNow(w, 0), f = n.face * Math.PI * 2, nose = [n.x + Math.cos(f) * STAG.nose, n.y + Math.sin(f) * STAG.nose];
+    expect(Math.hypot(w.bodies.x[0] - nose[0], w.bodies.y[0] - nose[1])).toBeGreaterThan(1);
+    expect(Math.hypot(w.bodies.x[0] - n.x, w.bodies.y[0] - n.y)).toBeGreaterThan(1);
+    w.carry!.state[a.k * 4 + 1] = 1; // (nothing came from the seat all that while, so they were let go of)
+    step(w, use);
+    expect(stagPhase(w)).toBe(STAG_PHASE.over);
+  });
+
   it('whoever stops playing lets go of the antlers', () => {
     const w = world(2);
     const a = thingOf(w, THING.antlers)!;

@@ -56,8 +56,8 @@ export const STAG = {
   hp: 780, perFriend: 0.6,
   /** u that nobody may be from the middle for `gone` s for the round to start over; s with everybody down before it does. */
   leaves: 26, gone: 3, again: 2.5,
-  /** u from it that the antlers can be put back. */
-  gives: 3,
+  /** u from it that the antlers can be put back; off the line from its middle to its nose that nobody stands then, and u a tick they are moved to be so. */
+  gives: 4.2, room: 1.15, moves: 0.09,
   /** The lamps: u of light round each, s of Fire until one catches, s that the Fire may be off it, and s from one that goes out to the next, by the round (0: never). */
   light: 8, catches: 1.2, cools: 1, snuffs: [0, 9, 8], snuffReach: 4.2,
   /** Wolves: how many there are at most, and more for each friend, by the round; s between two; u from the middle that they go round, turns a second. */
@@ -364,11 +364,26 @@ export function wolfRest(w: World, i: number): Rest | undefined {
   return [m.x + cosTurns(a + gap) * 7, m.y + sinTurns(a + gap) * 7, 1.2];
 }
 
+/** Nobody stands in the stag as it kneels, and as it gets up. */
+function makesRoom(w: World): void {
+  const b = w.bodies, x = at(w, 0, P.x), y = at(w, 0, P.y), fx = cosTurns(at(w, 0, P.face)), fy = sinTurns(at(w, 0, P.face));
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!standing(w, s)) continue;
+    const along = Math.max(-STAG.nose * 0.7, Math.min(STAG.nose, (b.x[s] - x) * fx + (b.y[s] - y) * fy)), dx = b.x[s] - x - fx * along, dy = b.y[s] - y - fy * along, d = len(dx, dy);
+    if (d >= STAG.room) continue;
+    // (it backs off them as it goes down, since a stone may be behind them)
+    if (of(w, 0, D.does) === DEER_DOES.kneels && of(w, 0, D.t) < T(1)) { setP(w, 0, P.x, at(w, 0, P.x) - fx * STAG.moves / 2); setP(w, 0, P.y, at(w, 0, P.y) - fy * STAG.moves / 2); }
+    const by = Math.min(STAG.moves, STAG.room - d);
+    b.x[s] += (d > 0.01 ? dx / d : -fy) * by; b.y[s] += (d > 0.01 ? dy / d : fx) * by;
+  }
+}
+
 function tickStag(w: World): void {
   const st = w.stag!.state, m = mid(w);
   st[S.t]++;
   fixtures(w); tickStones(w);
   if (st[S.phase] >= STAG_PHASE.kneels) { const b = w.bodies; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.wolf && len(b.x[i] - m.x, b.y[i] - m.y) > STAG.prowls) b.kind[i] = KIND.none; }
+  if (st[S.phase] >= STAG_PHASE.kneels) makesRoom(w);
   if (st[S.phase] === STAG_PHASE.over) return;
   if (st[S.phase] === STAG_PHASE.quiet) { if (near(w, m.x, m.y) < STAG.begins) startStag(w, 0); return; }
   // (once the stag kneels, the others stand round it and look on)

@@ -72,6 +72,7 @@ import { NightCampView } from './night-camp';
 import { ShadesView, hasShades } from './shades';
 import { TownLamps } from './town-lamps';
 import { WarDrums, hasDrum } from './war-drums';
+import { FurrowYardView, YardLook } from './furrow-yard';
 import { FurrowFoes, hasFurrowFoe } from './furrow-foes';
 import { CarriedView, carriedBodyFx } from './carried';
 import { BondsView } from './bonds';
@@ -239,6 +240,8 @@ export class View3D implements GameView {
   private storyThings: StoryThings | null = null;
   private shades: ShadesView | null = null;
   private warDrums: WarDrums | null = null;
+  private furrowYard: FurrowYardView | null = null;
+  private readonly yardLook = new YardLook();
   private furrowFoes: FurrowFoes | null = null;
   private carried: CarriedView | null = null;
   private bonds: BondsView | null = null;
@@ -878,12 +881,14 @@ export class View3D implements GameView {
       const home = this.homeLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, this.camera.viewH);
       // and to the last fight's portals (fight-look.ts)
       const rifts = this.fightLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
+      // and over the whole yard while the yoke is fought (furrow-yard.ts)
+      const yoked = this.yardLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, dt);
       // and up the cut to the bend above the quarry (bend-look.ts)
       const bend = this.bendLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       // and close in on a camp's fire while everybody here sits by it (camp-look.ts)
       const cosy = this.campLook.frame(w, up.length > 0 && !down.length && w.night?.sit.every((v, s) => v === SIT.sits || !w.seats.active[s] || !this.isLocal(s)) === true, dt, this.camera.viewH * look.pull, this.camera.cam.aspect, (x0 + x1) / 2, (y0 + y1) / 2);
-      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull, home.pull) * cosy.pull; this.camera.pitch = cosy.pitch;
-      const x = cosy.x + look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x, y = cosy.y + look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt);
+      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull, home.pull, yoked.pull) * cosy.pull; this.camera.pitch = cosy.pitch;
+      const x = cosy.x + look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x + yoked.x, y = cosy.y + look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y + yoked.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt);
       // and ahead on the way down the screen, clear of the rune panel, or toward an enemy coming from under it, when nothing above has the view (walk-look.ts)
       const taken = !this.hud.paint.rect.shown || this.camera.pull !== 1 || Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) > 0.05;
       const ahead = this.walkLook.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => (p !== PHASE.idle || (w.seats.prevButtons[s] & BTN.area) !== 0) && this.isLocal(s)), taken, !taken && foeBelow(w, (x0 + x1) / 2, (y0 + y1) / 2, this.camera.viewH, this.isLocal));
@@ -1084,6 +1089,7 @@ export class View3D implements GameView {
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
       if (w.ox && this.kit.ready) (this.furrow ??= new FurrowView(this.scene)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground, this.camera); else this.furrow?.hide();
+      if (w.yoke && this.kit.ready) (this.furrowYard ??= new FurrowYardView(this.scene)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground); else this.furrowYard?.hide();
       if (w.trip && Math.abs(w.clock[0] - this.foesAsked) > 60) { this.foesAsked = w.clock[0]; for (const s of stopsNow(w)) if (s.phase === STOP_PHASE.laid || s.phase === STOP_PHASE.fight) for (const { arch } of foesAt(w, s.k)) if (FOE_MODEL[arch]) model(FOE_MODEL[arch]); } // (whoever still comes there is fetched before they stand there)
       for (const [j, { by, tick }] of this.wounds) if (w.clock[0] - tick > 40 || w.clock[0] < tick) this.wounds.delete(j); else if (w.bodies.hp[j] <= 0 && w.bodies.hp[by] > 0) held.push([by, j]); // (the last one it took is seen to arrive)
       if (held.length) (this.bonds ??= new BondsView(this.scene)).sync(held, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (j) => (w.clock[0] + alpha - (this.wounds.get(j)?.tick ?? -1e6)) / 60); else this.bonds?.hide();

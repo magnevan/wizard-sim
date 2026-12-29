@@ -8,6 +8,7 @@ import { tag } from '../census';
 import type { Camera3D } from './camera3d';
 import { FernsView } from './furrow-ferns';
 import { hash } from './fx/math';
+import { OX_SINKS, oxLies } from './furrow-yard';
 import { OxModel } from './ox-model';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
@@ -23,6 +24,8 @@ interface Fence { rails: THREE.Mesh[]; posts: THREE.Mesh[] }
 export class FurrowView {
   private readonly group = tag(new THREE.Group(), 'props');
   private readonly ox = new OxModel();
+  /** What he lies down in: it sinks, whatever his model does with his place. */
+  private readonly lair = new THREE.Group();
   private readonly ferns = new FernsView();
   private readonly bell = new THREE.Group();
   private readonly hook = new THREE.Group();
@@ -42,7 +45,8 @@ export class FurrowView {
     const beam = (l: number, r: number, x: number, y: number, lies = false): void => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, l, 8), this.wood); m.position.set(x, y, 0); if (lies) m.rotation.z = Math.PI / 2; this.hook.add(m); };
     beam(3.4, 0.17, 1.3, 1.7); beam(1.7, 0.12, 0.6, 3.1, true); beam(0.5, 0.05, 0, 2.85);
     for (const o of [this.bell, this.hook]) o.traverse((m) => { m.castShadow = m.receiveShadow = true; m.raycast = () => {}; });
-    this.group.add(this.ox.group, this.ferns.group, this.bell, this.hook);
+    this.lair.add(this.ox.group);
+    this.group.add(this.lair, this.ferns.group, this.bell, this.hook);
   }
 
   sync(w: World, alpha: number, dt: number, drawnAt: (i: number) => readonly [number, number], ground: Ground, camera: Camera3D): void {
@@ -58,6 +62,7 @@ export class FurrowView {
       if (b.kind[i] === KIND.wizard) hidden ||= this.hides(at, ground(x, y).clone(), camera.cam.position);
     }
     this.ox.pose(o, at, t, dt, hidden);
+    this.lair.position.y = -OX_SINKS * oxLies(w, alpha);
     const bell = thingOf(w, THING.bell);
     this.bell.visible = !!bell;
     if (bell) this.hang(w, bell, t, drawnAt, ground);

@@ -4,7 +4,7 @@
  * attack and can't fall: what a pack takes from them is counted in healths, so an easy pack and a hopeless one are on one scale.
  */
 import {
-  ARCH, ARCHETYPES, BTN, CASTING, EL, FOES_MODE, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, TERRAIN, WALL, createWorldWith, giveElement, quantize, spawnEnemy, step, withEnemyMagic,
+  ARCH, ARCHETYPES, BTN, CASTING, EL, FOES_MODE, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, PODS, TERRAIN, WALL, createWorldWith, giveElement, quantize, spawnEnemy, step, withEnemyMagic,
   type Mode, type PlayerInput, type World,
 } from '../../packages/sim/src';
 import { wayTo } from '../../packages/sim/src/nav';
@@ -71,6 +71,8 @@ export const PILOTS = {
 /** Runes a second. */
 const REGEN = Number(process.env.REGEN ?? 0.5);
 const MODE: Mode = withEnemyMagic({ ...FOES_MODE, setup: () => {}, director: () => {}, regen: () => REGEN, runeMax: (_w, _i, id) => (id === EL.shield ? 4 : id === EL.sigil ? CASTING.bindings : 1) });
+/** The pods each rootwalker drops; PODS=0 for none. */
+const PODDED = Number(process.env.PODS ?? PODS.each);
 /** Those who fight from behind the others. */
 const BACK = new Set<number>([ARCH.caster, ARCH.shaman, ARCH.firepot, ARCH.drummer, ARCH.boltcart, ARCH.beekeeper, ARCH.cultPriest, ARCH.necromancer]);
 const LONG = 11;
@@ -98,14 +100,14 @@ export function fight(pack: readonly Who[], p: Pilot, seed: number, cap = 75, be
   // those in front 9 to 11 u off, the others 4 u behind them, jittered by the seed: without that every seed gives the same fight
   // (`behind`: on the wizard's other side, as far off as those in front)
   const rows = [pack.filter((q) => !BACK.has(typeof q === 'number' ? q : q[0])), pack.filter((q) => BACK.has(typeof q === 'number' ? q : q[0])), behind];
-  const enter = (who: readonly Who[], spots: Ground['spots']) => who.forEach((q, n) => { const arch = typeof q === 'number' ? q : q[0], [x, y] = spots(n, who.length, BACK.has(arch), rnd), i = spawnEnemy(w, arch, x, y, { face: Math.atan2(-y, -x) / 2 / Math.PI }); if (typeof q !== 'number') giveElement(w, i, q[1], 1 + rnd()); });
+  const enter = (who: readonly Who[], spots: Ground['spots']) => who.forEach((q, n) => { const arch = typeof q === 'number' ? q : q[0], [x, y] = spots(n, who.length, BACK.has(arch), rnd), i = spawnEnemy(w, arch, x, y, { face: Math.atan2(-y, -x) / 2 / Math.PI, pods: PODDED }); if (typeof q !== 'number') giveElement(w, i, q[1], 1 + rnd()); });
   const later = [...ground?.later ?? []];
   if (ground) {
     b.x[0] = (rnd() - 0.5); b.y[0] = (rnd() - 0.5); w.enc.state[1] = 2;
     enter(pack, ground.spots);
     ground.walls?.forEach((s, k) => { const wl = w.walls; wl.type[k] = WALL.rock; [wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]] = s; wl.hp[k] = wl.maxHp[k] = 1; wl.owner[k] = TERRAIN; });
   } else rows.forEach((row, k) => row.forEach((q, n) => {
-    const arch = typeof q === 'number' ? q : q[0], i = spawnEnemy(w, arch, (n - (row.length - 1) / 2) * 2 + (rnd() - 0.5) * 1.5, (k === 2 ? 14 : -6 - k * 4) + (rnd() - 0.5) * 2, { face: k === 2 ? 0.75 : 0.25 });
+    const arch = typeof q === 'number' ? q : q[0], i = spawnEnemy(w, arch, (n - (row.length - 1) / 2) * 2 + (rnd() - 0.5) * 1.5, (k === 2 ? 14 : -6 - k * 4) + (rnd() - 0.5) * 2, { face: k === 2 ? 0.75 : 0.25, pods: PODDED });
     if (typeof q !== 'number') giveElement(w, i, q[1], 1 + rnd());
   }));
   const f: Fight = { secs: cap, won: false, lost: 0, by: {}, held: 0, runes: 0, walked: 0, near: 0, kills: [], most: 0, fell: false, healed: 0 };

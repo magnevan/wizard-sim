@@ -93,11 +93,24 @@ export class KeyboardMouse {
     // A second button pressed while one is held fires no pointerdown, only a pointermove with new
     // buttons (a chord), so walking and casting at once go through the buttons mask.
     target.addEventListener('pointerdown', (e) => { this.sx = e.clientX; this.sy = e.clientY; this.sync(e); });
-    addEventListener('pointermove', (e) => { if (this.mouse) this.sync(e); });
+    addEventListener('pointermove', (e) => { if (this.mouse || this.deaf || this.onOver(e)) this.sync(e); });
     addEventListener('pointerup', (e) => this.sync(e));
     // (a cord half drawn is let go of, not set)
     addEventListener('blur', () => { this.backing = false; if (this.placing && this.mouse) this.tapClear = true; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; });
   }
+
+  /** What lies over the game and lets you walk all the same (the map). */
+  private over: HTMLElement | null = null;
+  /** Buttons pressed over it that aren't taken: they do nothing until let go, wherever the cursor is by then. */
+  private deaf = 0;
+
+  /** Over `el`, which covers the game, a held left button walks as it does on the game itself; no other press there is taken. */
+  walkOver(el: HTMLElement): void {
+    this.over = el;
+    el.addEventListener('pointermove', (e) => { this.sx = e.clientX; this.sy = e.clientY; });
+    el.addEventListener('pointerdown', (e) => { this.sx = e.clientX; this.sy = e.clientY; this.sync(e); });
+  }
+  private onOver(e: PointerEvent): boolean { return !!this.over?.contains(e.target as Node); }
 
   /** Let go of everything (the menu opened over the game): no button stays held, no walk, no queued press. */
   release(): void { this.backing = false; this.walking = false; this.held = 0; this.mouse = 0; this.onHud = false; this.presses.length = 0; this.hudClicks.length = 0; this.tapClear = false; this.tapUse = false; }
@@ -107,12 +120,15 @@ export class KeyboardMouse {
 
   /** Mouse buttons that went down or up since the last event. */
   private sync(e: PointerEvent): void {
-    const now = e.buttons & 3, down = now & ~this.mouse, up = this.mouse & ~now;
+    const over = this.onOver(e), all = e.buttons & 3;
+    if (over) this.deaf |= all & ~this.mouse & (e.shiftKey || this.placing ? 3 : 2);
+    this.deaf &= all;
+    const now = all & ~this.deaf, down = now & ~this.mouse, up = this.mouse & ~now;
     this.mouse = now;
     if (down) { this.pressX = e.clientX; this.pressY = e.clientY; }
     // With runes queued and one of Shift's two casts still held, pressing the other button changes to its cast. The first
     // one's button then does nothing when it goes up.
-    if (down & 1) { this.onHud = !!this.hud?.press(e); this.hudSince = e.timeStamp; }
+    if (down & 1) { this.onHud = !over && !!this.hud?.press(e); this.hudSince = e.timeStamp; }
     if (this.placing) { this.placed ||= !!down; if (down & 1 && !this.onHud) this.held |= BTN.force; if (down & 2) this.held |= BTN.clear; }
     else if (down & 1 && !this.onHud) {
       const swap = this.queued && (this.held & BTN.weapon) !== 0;

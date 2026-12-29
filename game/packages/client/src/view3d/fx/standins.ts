@@ -35,7 +35,7 @@ import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
   aimSpot, heldPlace, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
-  thornsGone, wading, workAdd,
+  surfAt, thornsGone, wading, workAdd,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
 import { AirPaths } from './air-path';
@@ -555,7 +555,7 @@ export class Standins {
         const P = palOf(EL.fire);
         for (let p = 0; p < 5; p++) { const ph = (t * 1.6 + hash(p, i)) % 1, a = hash(p, i, 1) * TAU; B.blob(B.glowBuf, x + Math.cos(a) * r * 0.7, g + h * (0.3 + 0.7 * ph), y + Math.sin(a) * r * 0.7, 0.22 * (1 - ph) + 0.06, ph < 0.4 ? P.light : P.mid, 1 - ph); }
       }
-      if (b.wet[i] > 0) { const P = palOf(EL.water); if (!wading(w, i)) B.ring(B.tintBuf, x, y, 0, r + 0.25, P.deep, 0.35 * Math.max(0.4, b.soak[i])); for (let p = 0; p < 3; p++) { const ph = (t * 1.2 + hash(p, i)) % 1, a = hash(p, i, 4) * TAU; B.blob(B.tintBuf, x + Math.cos(a) * r, g + h * 0.8 * (1 - ph), y + Math.sin(a) * r, 0.07, P.mid, 0.8); } }
+      if (b.wet[i] > 0) { const P = palOf(EL.water); if (!wading(w, i) && surfAt(w, b.x[i], b.y[i]) !== SURF.water) B.ring(B.tintBuf, x, y, 0, r + 0.25, P.deep, 0.35 * Math.max(0.4, b.soak[i])); for (let p = 0; p < 3; p++) { const ph = (t * 1.2 + hash(p, i)) % 1, a = hash(p, i, 4) * TAU; B.blob(B.tintBuf, x + Math.cos(a) * r, g + h * 0.8 * (1 - ph), y + Math.sin(a) * r, 0.07, P.mid, 0.8); } }
       if (b.stun[i] > 0) { const P = palOf(EL.shield); for (let p = 0; p < 3; p++) { const a = t * 4 + (p / 3) * TAU; B.blob(B.glowBuf, x + Math.cos(a) * 0.45, g + h + 0.2, y + Math.sin(a) * 0.45, 0.13, P.light, 1); } }
     }
   }

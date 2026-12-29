@@ -3,14 +3,15 @@
  * pile a field up on, which burns when somebody sets fire to it (sim furrow-land.ts tickLoad); the list in their camp of who
  * carries the bell when: odd planks nailed over a rack, with a row of strokes for each of them. The village's power source overloads: green light
  * pours from its ring, and the ground round it is a thicket, till the ox is home. And beside the farm the ground has burst where the green
- * stone came up, with barley far too tall about it. why: design/2026-12-29-the-long-furrow
+ * stone came up, with barley far too tall about it. Turid's halter hangs by the road where she waits. why: design/2026-12-29-the-long-furrow
  */
 import * as THREE from 'three';
-import { loadBurnt, markerOf, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, loadBurnt, markerOf, workAdd, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitMat, kitModel } from '../world/kit-render';
 import { smokeMesh, tintSmoke } from '../world/kit-smoke';
 import { BROWN } from './furrow-ferns';
+import { WELL, pullsAt } from './furrow-fx';
 import type { Glow } from './fx/lights';
 import { hash } from './fx/math';
 
@@ -22,8 +23,12 @@ const SACKS = [[-1, -0.35, 1.05, 0.8, 0.3], [0.95, 0.3, 1.05, 0.85, 2.1], [0, 0,
 /** Flames: u along, across and up, height, width. */
 const FLAMES = [[0, 0.2, 1.9, 2.6, 1.1], [-1, 0.3, 1.2, 2, 0.9], [1, 0.4, 1.3, 2.2, 0.95], [0.4, 0.8, 0.8, 1.6, 0.8], [-0.6, 0.8, 0.7, 1.5, 0.75], [0, 0.3, 2.8, 1.7, 0.7]] as const;
 
-/** The ring's height over the ground at the power source, u; the light's colour; and the ferns of the thicket: how many, and u from its middle they stand. */
-const RING = 3.6, LIFE = 0x6dff7a, THICKET = 150, FROM = 2.6, TO = 9.5;
+/** The ring's height over the ground at the power source, u, and that of what fills it; the light's colour; and the ferns of the thicket: how many, and u from its middle they stand. */
+const RING = 3.5, BOWL = 3.05, LIFE = 0x10ff36, THICKET = 150, FROM = 3.2, TO = 9.5;
+/** At the most how many vines are drawn, from those who pull to the arm each has hold of; how thick, and how high over the ground they hold them, u. */
+const VINES = 8, VINE = 0.1, HANDS = 1.5;
+/** u from Turid that her ox's halter hangs on its post. */
+const HALTER = [-2.7, 0.4] as const;
 /** How many falls of light run over the ring's rim, and how many sparks rise from it. */
 const FALLS = 9, SPARKS = 26;
 
@@ -48,7 +53,7 @@ void main() {
   float k = floor(vUv.y / 7.0), v = vUv.y - k * 7.0, x = abs(vUv.x - 0.5) * 2.0;
   float wave = 0.6 + 0.4 * sin(v * 9.0 - uT * 3.2 + k * 2.1 + sin(vUv.x * 7.0 + k) * 0.9);
   float a = (1.0 - smoothstep(0.15, 1.0, x)) * wave * smoothstep(0.0, 0.08, v) * (1.0 - smoothstep(0.55, 1.0, v));
-  gl_FragColor = vec4(mix(uC, vec3(0.9, 1.0, 0.8), 0.45 * (1.0 - v) * (1.0 - x)) * a * uK, 1.0);
+  gl_FragColor = vec4(mix(uC, vec3(0.25, 1.0, 0.25), 0.25 * (1.0 - v) * (1.0 - x)) * a * uK, 1.0);
 }`;
 
 /** The barley: how many stalks, and how high they stand (u: a wizard's hat is lost among them). */
@@ -127,9 +132,12 @@ export class FurrowThings {
 
   /** The power source: what pours, what rises, and the thicket. */
   private readonly source = new THREE.Group();
-  private readonly pours = new THREE.ShaderMaterial({ vertexShader: FALL_VERT, fragmentShader: FALL_FRAG, uniforms: { uT: { value: 0 }, uK: { value: 1 }, uC: { value: new THREE.Color(0.16, 0.95, 0.24) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  private readonly pours = new THREE.ShaderMaterial({ vertexShader: FALL_VERT, fragmentShader: FALL_FRAG, uniforms: { uT: { value: 0 }, uK: { value: 1 }, uC: { value: new THREE.Color(0.05, 0.82, 0.13) } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  private readonly fills = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.08, 0.85, 0.16), transparent: true, depthWrite: false });
   private readonly sparks: THREE.InstancedMesh;
+  private readonly vines: THREE.InstancedMesh;
   private readonly stone = new THREE.Group();
+  private readonly halter = new THREE.Group();
   private ferns: THREE.InstancedMesh | null = null;
   private wilted = -1;
   private readonly lightAt = new THREE.Vector3();
@@ -137,9 +145,13 @@ export class FurrowThings {
 
   constructor(parent: THREE.Object3D, private readonly glow: Glow) {
     const pours = new THREE.Mesh(fallsGeo(), this.pours); pours.raycast = () => {}; pours.renderOrder = 2;
-    this.sparks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.5, 2.2, 0.6), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), SPARKS);
+    this.sparks = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.075), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 2, 0.35), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), SPARKS);
     this.sparks.frustumCulled = false; this.sparks.raycast = () => {};
-    this.source.add(pours, this.sparks); this.group.add(this.source, this.stone);
+    this.vines = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x6f7c34, roughness: 0.9 }), VINES);
+    this.vines.frustumCulled = false; this.vines.castShadow = true; this.vines.raycast = () => {};
+    // (what fills the ring: the light itself, green, over the pale stone)
+    const full = new THREE.Mesh(new THREE.CircleGeometry(1.75, 28).rotateX(-Math.PI / 2), this.fills); full.position.y = BOWL; full.raycast = () => {}; full.renderOrder = 1;
+    this.source.add(full, pours, this.sparks); this.group.add(this.source, this.vines, this.stone, this.halter);
     this.group.name = 'the furrow\'s things'; parent.add(this.group);
     const fire = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), leaf = flameGeo();
     for (let k = 0; k < FLAMES.length; k++) { const m = new THREE.Mesh(leaf, fire); m.raycast = () => {}; this.flames.push(m); this.load.add(m); }
@@ -176,6 +188,9 @@ export class FurrowThings {
     const wood = (kitMat('deck-weathered') as THREE.MeshStandardMaterial | undefined) ?? new THREE.MeshStandardMaterial({ color: 0x8b6a45, roughness: 1 }), chalk = new THREE.MeshStandardMaterial({ color: 0xe6dcc4, roughness: 1 }), iron = new THREE.MeshStandardMaterial({ color: 0x2c2724, roughness: 0.7 });
     const bit = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, lean = 0): void => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); q.position.set(x, y, z); q.rotation.z = lean; q.castShadow = m === wood; q.receiveShadow = true; q.raycast = () => {}; this.board.add(q); };
     bit(0.3, 3.7, 0.3, wood, -1.75, 1.85, 0, 0.05); bit(0.27, 3.4, 0.27, wood, 1.7, 1.7, 0, -0.06);
+    // (over them what the list is about: a bell, scratched on a board of its own)
+    bit(1.25, 1.15, 0.13, wood, 0.1, 3.95, 0.24, -0.05);
+    for (const [x, y, long, lean] of [[-0.19, 4, 0.52, -0.22], [0.39, 4, 0.52, 0.22], [0.1, 3.72, 0.86, 0], [0.1, 4.28, 0.34, 0], [0.1, 4.37, 0.14, 0], [0.1, 3.6, 0.13, 0]]) bit(lean ? 0.075 : long, lean ? long : 0.075, 0.03, chalk, x, y, 0.32, lean);
     for (let k = 0; k < 5; k++) {
       const y = 0.95 + k * 0.55, lean = (hash(k + 3) - 0.5) * 0.13, long = 4 + hash(k + 11) * 1.1, x = (hash(k + 7) - 0.5) * 0.5, cos = Math.cos(lean), sin = Math.sin(lean), on = (u: number, v: number): [number, number] => [x + u * cos - v * sin, y + u * sin + v * cos];
       bit(long, 0.47, 0.13, wood, x, y, 0.2, lean);
@@ -183,6 +198,36 @@ export class FurrowThings {
       const n = 3 + Math.floor(hash(k + 19) * 6);
       for (let q = 0; q < n; q++) { const u = -1.35 + q * 0.27 + Math.floor(q / 5) * 0.2; if (q % 5 === 4) bit(1.05, 0.06, 0.03, chalk, ...on(u - 0.68, 0), 0.28, lean + 0.32); else bit(0.065, 0.3, 0.03, chalk, ...on(u, 0), 0.28, lean + (hash(k * 9 + q) - 0.5) * 0.3); }
     }
+  }
+
+  /** A small post with an ox's halter on it: the loop over his head, the noseband, and the rope he is led by, down to the grass. Nobody is in it. */
+  private hangHalter(): void {
+    if (this.halter.children.length) return;
+    const wood = new THREE.MeshStandardMaterial({ color: 0x7a5b3c, roughness: 1 }), rope = new THREE.MeshStandardMaterial({ color: 0xd9bd84, roughness: 1 }), iron = new THREE.MeshStandardMaterial({ color: 0x4b4642, roughness: 0.6 });
+    const add = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh => { const q = new THREE.Mesh(g, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; q.raycast = () => {}; this.halter.add(q); return q; };
+    const cord = (thick: number, closed: boolean, ...pts: [number, number, number][]): void => { add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), closed), 40, thick, 6, closed), rope); };
+    add(new THREE.CylinderGeometry(0.11, 0.14, 2.2, 7), wood, 0, 1.1, 0).rotation.z = 0.04;
+    add(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 6).rotateX(Math.PI / 2), wood, 0, 2, 0.25);
+    cord(0.065, true, [0, 2.07, 0.36], [-0.42, 1.6, 0.4], [-0.36, 1.02, 0.42], [0, 0.88, 0.46], [0.38, 1.04, 0.42], [0.44, 1.6, 0.4]);
+    cord(0.065, true, [-0.38, 1.12, 0.36], [0, 1.2, 0.66], [0.4, 1.12, 0.36], [0, 1.04, 0.3]);
+    cord(0.05, false, [0, 0.88, 0.46], [0.1, 0.45, 0.6], [0.34, 0.1, 0.8], [0.9, 0.08, 0.95], [1.15, 0.08, 0.55], [0.75, 0.09, 0.35], [0.5, 0.1, 0.7], [0.95, 0.1, 1.25]);
+    for (const x of [-0.38, 0.4]) add(new THREE.TorusGeometry(0.1, 0.035, 6, 12), iron, x, 1.1, 0.42);
+  }
+
+  /** A taut vine from everyone who pulls to the arm it has hold of. */
+  private pulls(w: World, on: boolean, t: number, ground: Ground): void {
+    const o = new THREE.Object3D(), b = w.bodies;
+    let n = 0;
+    if (on) for (let i = MAX_SEATS; i < MAX_BODIES && n < VINES; i++) {
+      const tip = b.kind[i] === KIND.enemy ? pullsAt(w, i) : null;
+      if (!tip) continue;
+      const from = ground(b.x[i], b.y[i]).clone(), to = ground(...tip).clone(), shakes = Math.sin(t * 31 + i * 2) * 0.03;
+      from.y += HANDS; to.y += WELL.high;
+      o.position.copy(from).add(to).multiplyScalar(0.5); o.position.y += shakes; o.lookAt(to); o.scale.set(VINE, VINE, from.distanceTo(to)); o.updateMatrix();
+      this.vines.setMatrixAt(n++, o.matrix);
+    }
+    this.vines.count = n; this.vines.visible = n > 0; this.vines.instanceMatrix.needsUpdate = true;
+    workAdd('vines pulled', n);
   }
 
   /** The thicket: low by the keeper and those who pull at the arms, over their heads behind it. */
@@ -196,7 +241,7 @@ export class FurrowThings {
       this.source.add(this.ferns); this.wilted = -1;
     }
     if (Math.abs(this.wilted - sunk) < 0.01) return;
-    this.wilted = sunk;
+    this.wilted = sunk; workAdd('thicket laid', THICKET);
     const at = ground(m.x, m.y).clone(), m4 = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color(), feet = ['eivind-0', ...[0, 1, 2, 3].map((n) => `springwell-${n}`)].map((id) => markerOf(w.def, id)).filter((q) => !!q);
     for (let k = 0; k < THICKET; k++) {
       const a = k * 2.39996, r = FROM + (TO - FROM) * ((k + 0.5) / THICKET) ** 0.7 + hash(k + 70) * 0.6, x = m.x + Math.cos(a) * r, y = m.y + Math.sin(a) * r, behind = y < m.y - 1.6 && Math.abs(x - m.x) > 0.8, stands = feet.some((q) => Math.hypot(q!.x - x, q!.y - y) < 1.2);
@@ -222,7 +267,7 @@ export class FurrowThings {
   sync(w: World, t: number, eye: THREE.Vector3, ground: Ground, sunk: number): void {
     this.group.visible = true;
     if (this.def !== w.def) { this.def = w.def; this.wilted = -1; }
-    const load = markerOf(w.def, 'loading-load'), a = markerOf(w.def, 'loading-0'), b = markerOf(w.def, 'loading-1'), list = markerOf(w.def, 'shifts-0'), spring = markerOf(w.def, 'springwell-at-0'), came = markerOf(w.def, 'stone-came');
+    const load = markerOf(w.def, 'loading-load'), a = markerOf(w.def, 'loading-0'), b = markerOf(w.def, 'loading-1'), list = markerOf(w.def, 'shifts-0'), spring = markerOf(w.def, 'springwell-at-0'), came = markerOf(w.def, 'stone-came'), turid = markerOf(w.def, 'turid-0');
     const close = (m: { x: number; y: number } | undefined): THREE.Vector3 | null => { if (!m) return null; const g = ground(m.x, m.y).clone(); return Math.hypot(g.x - eye.x, g.z - eye.z) < NEAR ? g : null; };
     const at = close(load), by = close(list), burnt = loadBurnt(w), s = burnt < 0 ? -1 : t - burnt / 60;
     this.load.visible = !!at; this.smoke.visible = !!at && s >= 0 && s < BURNS + SMOKES;
@@ -240,15 +285,19 @@ export class FurrowThings {
       });
       this.smoke.position.set(at.x, at.y + 1.8, at.z);
     }
+    const waits = close(turid);
+    this.halter.visible = !!waits;
+    if (waits && turid) { this.hangHalter(); this.halter.position.copy(ground(turid.x + HALTER[0], turid.y + HALTER[1])); }
     const pour = close(spring), split = close(came), k = 1 - sunk;
+    this.pulls(w, !!pour, t, ground);
     this.source.visible = !!pour; this.stone.visible = !!split;
     if (pour) {
       this.source.position.copy(pour); this.thicket(w, spring!, ground, sunk);
       const beat = 0.85 + 0.15 * Math.sin(t * 2.3) * Math.sin(t * 0.9), m4 = new THREE.Matrix4();
-      this.pours.uniforms.uT.value = t; this.pours.uniforms.uK.value = 0.8 * k * beat;
+      this.fills.opacity = 0.85 * k * beat; this.pours.uniforms.uT.value = t; this.pours.uniforms.uK.value = 1.1 * k * beat;
       for (let q = 0; q < SPARKS; q++) { const v = (t * (0.13 + 0.09 * hash(q + 30)) + hash(q + 31)) % 1, a = q * 2.4 + t * 0.35, r = 0.3 + 2.4 * v * hash(q + 32), s = k * Math.sin(Math.PI * v); this.sparks.setMatrixAt(q, m4.makeScale(s, s, s).setPosition(Math.cos(a) * r, RING + v * 4.5, Math.sin(a) * r)); }
-      this.sparks.instanceMatrix.needsUpdate = true;
-      this.glow(this.lightAt.set(pour.x, pour.y + RING + 0.6, pour.z), LIFE, 34 * k * beat, 15, 1.4);
+      this.sparks.instanceMatrix.needsUpdate = true; workAdd('furrow sparks', SPARKS);
+      this.glow(this.lightAt.set(pour.x, pour.y + RING + 2, pour.z), LIFE, 24 * k * beat, 15, 1.4);
     }
     if (split) { this.burst(); this.stone.position.copy(split); }
     this.board.visible = !!by;

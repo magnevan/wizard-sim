@@ -7,11 +7,12 @@
  * why: design/2026-12-29-the-long-furrow
  */
 import * as THREE from 'three';
-import { farmSite, markerOf, stopsNow, type World } from '@wizard-sim/sim';
+import { farmSite, markerOf, stopsNow, workAdd, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { kitMat, kitModel } from '../world/kit-render';
 import { hash } from './fx/math';
 import { BROWN, SINKS, bows, smooth } from './furrow-ferns';
+import { lineOf } from './furrow-line';
 
 type Pt = readonly [number, number];
 type Ground = (x: number, y: number) => THREE.Vector3;
@@ -23,10 +24,14 @@ const GROWS = { first: 0.05, knee: 0.3, on: 0.38, full: 0.72 } as const;
 const START = 0.78;
 /** u between two places along it, ferns at each, and half its width (four metres in all). */
 const STEP = 1.5, EACH = 6, HALF = 3.4;
+/** Half its width where it goes in at a door, u. */
+const DOOR = 1.5;
 /** u from the picture's middle that they are drawn, and at the most how many. */
 const NEAR = 48, MOST = 900, CELL = 24;
 /** The kit's fern is this high at its own size, u, and how wide a fight's ground is. */
 const OWN = 0.95, FIGHT = 15;
+/** u round Turid that no fern stands, and how far down the screen from her they are only to the ankle. */
+const ROUND = 3.2, SOUTH = 7;
 /** u that the earth's texture covers once. */
 const TILE = 6;
 
@@ -36,7 +41,6 @@ export const oldFern = (back: number): number => smooth(GROWS.first, GROWS.knee,
 export const covers = (x: number, y: number, h: number, pts: readonly Pt[]): boolean => pts.some(([px, py]) => Math.abs(px - x) < 1.6 && y - py > 0.3 && y - py < h + 0.6);
 
 interface Fern { x: number; y: number; z: number; gx: number; gz: number; h: number; wide: number; turn: number; lit: number; bowed: number }
-const line = (w: World, name: string): Pt[] => { const out: Pt[] = []; for (let m = markerOf(w.def, `${name}-0`); m; m = markerOf(w.def, `${name}-${out.length}`)) out.push([m.x, m.y]); return out; };
 const finely = (pts: readonly Pt[]): Pt[] => pts.flatMap((p, n) => { const q = pts[n + 1]; if (!q) return [p]; const k = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / STEP)); return Array.from({ length: k }, (_, i): Pt => [p[0] + ((q[0] - p[0]) * i) / k, p[1] + ((q[1] - p[1]) * i) / k]); });
 
 /** Turned earth: the paths' own, darkened by the points' colours, and see-through at its edges. */
@@ -54,34 +58,39 @@ export class OldFurrow {
   private readonly cells = new Map<string, Fern[]>();
   private readonly earth = turned();
   private readonly yard: ReturnType<typeof farmSite>;
+  private readonly turid: { x: number; y: number } | undefined;
   private ferns: THREE.InstancedMesh | null = null;
 
   constructor(w: World, parent: THREE.Object3D, ground: Ground) {
-    this.def = w.def; this.yard = farmSite(w); this.group.name = 'old furrow'; parent.add(this.group);
-    const main = finely(line(w, 'furrow')), spur = finely(line(w, 'furrow-spur')), joins = spur.length ? main.reduce((b, p, n) => (Math.hypot(p[0] - spur[0][0], p[1] - spur[0][1]) < Math.hypot(main[b][0] - spur[0][0], main[b][1] - spur[0][1]) ? n : b), 0) : 0;
+    const line = (name: string): Pt[] => lineOf(w.def.markers ?? [], name);
+    this.def = w.def; this.yard = farmSite(w); this.turid = markerOf(w.def, 'turid-0'); this.group.name = 'old furrow'; parent.add(this.group);
+    const main = finely(line('furrow')), spur = finely(line('furrow-spur')), joins = spur.length ? main.reduce((b, p, n) => (Math.hypot(p[0] - spur[0][0], p[1] - spur[0][1]) < Math.hypot(main[b][0] - spur[0][0], main[b][1] - spur[0][1]) ? n : b), 0) : 0;
     const fights = stopsNow(w).filter((s) => s.id !== 'farm' && !s.id.startsWith('calm')).map((s): Pt => [s.x, s.y]), ways = [...main, ...spur], last = Math.max(1, main.length - 1);
     this.lay(main, (n) => 1 - n / last, ways, fights, ground, 0);
     if (spur.length > 1) this.lay(spur, (n) => { const from = 1 - joins / last; return from + Math.max(0, START - from) * (n / (spur.length - 1)); }, ways, fights, ground, 5000);
     // (through somebody's kitchen: in at the door, and out at the back)
-    ['furrow-door', 'furrow-back'].forEach((name, k) => { const pts = finely(line(w, name)); if (pts.length > 1) this.lay(pts, () => START, ways, fights, ground, 7000 + k * 900); });
+    ['furrow-door', 'furrow-back'].forEach((name, k) => { const pts = finely(line(name)); if (pts.length > 1) this.lay(pts, () => (k ? START : GROWS.knee), ways, fights, ground, 7000 + k * 900, DOOR); });
   }
 
-  /** `back`: how much has grown over point n (oldFern). */
-  private lay(pts: readonly Pt[], back: (n: number) => number, ways: readonly Pt[], fights: readonly Pt[], ground: Ground, seed: number): void {
+  /** `back`: how much has grown over point n (oldFern); `half`: how wide it is to each side. In at a door it is ferns all over. */
+  private lay(pts: readonly Pt[], back: (n: number) => number, ways: readonly Pt[], fights: readonly Pt[], ground: Ground, seed: number, half = HALF): void {
     if (pts.length < 2) return;
-    const yard = this.yard, pos: number[] = [], col: number[] = [], uv: number[] = [], index: number[] = [];
+    const { yard, turid } = this, pos: number[] = [], col: number[] = [], uv: number[] = [], index: number[] = [];
     pts.forEach(([x, y], n) => {
       const a = pts[Math.max(0, n - 2)], b = pts[Math.min(pts.length - 1, n + 2)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, px = -(b[1] - a[1]) / l, py = (b[0] - a[0]) / l, k = back(n), tall = oldFern(k), s0 = seed + n * 11.3;
       const end = Math.min(n, pts.length - 1 - n) / 5, dark = Math.min(1, end) * (0.97 - 0.12 * smooth(0.1, 0.6, k));
       for (let e = 0; e < 4; e++) {
-        const s = [-1, -0.62, 0.62, 1][e] * (HALF - 0.6 + 1.5 * (hash(s0 + e * 7.7) - 0.5)) * (0.55 + 0.45 * Math.min(1, end)), g = ground(x + px * s, y + py * s), lit = 0.75 + 0.5 * hash(s0 + e * 3.3);
+        const s = [-1, -0.62, 0.62, 1][e] * (half - 0.6 + 1.5 * (hash(s0 + e * 7.7) - 0.5)) * (0.55 + 0.45 * Math.min(1, end)), g = ground(x + px * s, y + py * s), lit = 0.75 + 0.5 * hash(s0 + e * 3.3);
         pos.push(g.x, g.y + 0.12, g.z); uv.push(g.x / TILE, g.z / TILE); col.push(0.39 * lit, 0.49 * lit, 0.35 * lit, e % 3 ? dark : 0);
         if (n && e < 3) { const q = n * 4 + e; index.push(q - 4, q, q - 3, q - 3, q, q + 1); }
       }
       for (let f = 0; f < EACH; f++) {
-        const s = s0 + f * 5.3, side = ((f + hash(s)) / EACH) * 2 - 1, at = side * HALF * 1.12, along = (hash(s + 1.9) - 0.5) * STEP, fx = x + px * at - py * along, fy = y + py * at + px * along, inner = Math.abs(side) < 0.5;
+        const s = s0 + f * 5.3, side = ((f + hash(s)) / EACH) * 2 - 1, at = side * half * 1.12, along = (hash(s + 1.9) - 0.5) * STEP, fx = x + px * at - py * along, fy = y + py * at + px * along, inner = half === HALF && Math.abs(side) < 0.5;
         let h = inner ? Math.min(tall, ANKLE) : tall;
         if (Math.hypot(yard.mid.x - fx, yard.mid.y - fy) < yard.r + 3) h = Math.min(h, ANKLE); // (trodden down where the yoke is fought)
+        // (she has trodden it down where she waits, and nothing hides her from the camera)
+        if (turid && Math.hypot(turid.x - fx, turid.y - fy) < ROUND) continue;
+        if (turid && Math.abs(turid.x - fx) < ROUND && fy > turid.y && fy < turid.y + SOUTH) h = Math.min(h, ANKLE);
         if (h > KNEE && (fights.some((c) => Math.hypot(c[0] - fx, c[1] - fy) < FIGHT && fy > c[1] - 4) || covers(fx, fy, h, ways.filter((q) => Math.abs(q[0] - fx) < 2)))) h = KNEE;
         h *= 0.78 + 0.4 * hash(s + 4.7);
         if (h < 0.08 || (inner && hash(s + 2.2) < 0.5)) continue;
@@ -118,6 +127,7 @@ export class OldFurrow {
       this.ferns.setMatrixAt(count, m4.compose(at, q4, size));
       this.ferns.setColorAt(count++, tint.setRGB(f.lit, f.lit * 1.02, f.lit * 0.9).lerp(BROWN, sunk));
     }
+    workAdd('old furrow', count);
     this.ferns.count = count; this.ferns.instanceMatrix.needsUpdate = true; if (this.ferns.instanceColor) this.ferns.instanceColor.needsUpdate = true;
   }
 

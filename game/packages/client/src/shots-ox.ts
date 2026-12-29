@@ -2,7 +2,7 @@
  * The ox who follows a bell, played for a still (shots.ts `ox`, sim ox.ts): seat 0 takes the bell and leads him by the road's markers,
  * seat 1 walks in the furrow behind him and the others beside him, and now and then a goblin near a wizard falls. `to`: the marker seat 0 has come to, then `ticks` on.
  */
-import { AI, ARCHETYPES, BTN, EL, KIND, MAX_SEATS, NO_INPUT, THING, YOKE_GIFT, farmSite, floorDisc, layOx, markerOf, moveThing, oxNow, quantize, startYoke, step, thingOf, yokeNow, type World } from '@wizard-sim/sim';
+import { AI, ARCH, ARCHETYPES, BTN, EL, KIND, MAX_SEATS, NO_INPUT, THING, YOKE_GIFT, charging, farmSite, floorDisc, layOx, markerOf, moveThing, oxNow, quantize, startYoke, step, thingOf, yokeNow, type World } from '@wizard-sim/sim';
 import { stageYoke } from './shots-yoke';
 import type { View3D } from './view3d/view3d';
 
@@ -57,19 +57,21 @@ export function stageFurrowLand(world: World, view: View3D, what: FurrowLandMome
   let last = 0; while (markerOf(world.def, `furrow-${last + 1}`)) last++;
   const nearest = (m: { x: number; y: number }): number => Array.from({ length: last + 1 }, (_, n) => n).reduce((best, n) => (Math.hypot(at(`furrow-${n}`).x - m.x, at(`furrow-${n}`).y - m.y) < Math.hypot(at(`furrow-${best}`).x - m.x, at(`furrow-${best}`).y - m.y) ? n : best), 0);
   const place = (id: string, dy: number, secs: number): void => { const m = at(id); go(100, m.x, m.y + 45); go(Math.round(secs * 60), m.x, m.y + dy); };
-  if (what === 'start') place('turid-0', 2.6, 2.2);
+  if (what === 'start') place('turid-0', 3.4, 2.2);
   else if (what === 'knee' || what === 'tall') { const m = at(`furrow-${Math.round(last * (what === 'knee' ? 0.68 : 0.22))}`); go(40, m.x, m.y); }
   else if (what === 'camp') place('fire', 11, 0.6);
   else if (what === 'loading') place('loading', 8, 0.6);
   else if (what === 'shifts') { const m = at('shifts-0'); go(30, m.x - 1, m.y + 4); }
   else if (what === 'fire' || what === 'burnt') { const m = at('loading-load'); place('loading-load', 12, 0.4); floorDisc(world, m.x, m.y, 2.6, EL.fire, 2, 0); go(what === 'fire' ? 360 : 1300, m.x, m.y + 12); }
   else if (what === 'field') place('oatfield-0', 9, 0.8);
-  else if (what === 'well') place('eivind-0', 4, 5);
+  else if (what === 'well') place('springwell-at-0', 9.5, 5);
   else if (what === 'wallow') place('wallow-0', 8, 0.8);
   else if (what === 'stone') { const m = at('stone-came'); go(40, m.x - 1.5, m.y + 4.5); }
   else if (what === 'charge') {
-    place('wallow-0', 12, 0.4); const x = b.x[0], y = b.y[0], paws = (): boolean => b.ai.some((ai, i) => i >= MAX_SEATS && ai === AI.windup && !!ARCHETYPES[b.arch[i]].charge?.thorns && b.aiT[i] > 40);
-    for (let n = 0; n < 1200 && !paws(); n++) go(1, x, y);
+    // (they wake as somebody comes near; then the great one at its line, just before it runs)
+    const m = at('wallow-0'), ready = (): boolean => b.ai.some((ai, i) => ai === AI.windup && b.arch[i] === ARCH.greatBoar && b.kind[i] === KIND.enemy && charging(world, i) && b.aiT[i] > 0.9 * 60 * ARCHETYPES[b.arch[i]].charge!.windup);
+    place('wallow-0', 12, 0.4); go(36, m.x, m.y + 7);
+    for (let n = 0; n < 1500 && !ready(); n++) go(1, m.x, m.y + 11);
   }
   else if (what === 'runner') { const m = bell(); go(240, m.x, m.y + 32); const n = bell(); go(12, n.x - 3, n.y + 6.5); }
   else if (what === 'road') { const n = nearest(at('roadhome')) + 2; leads(n); const p = at(`furrow-${n - 1}`); go(110, p.x, p.y); }

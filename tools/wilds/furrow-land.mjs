@@ -117,9 +117,11 @@ export function planFurrow({ edges, decks, slots, start, hubs, village, camp, ro
     // where Turid waits, and the way he took past her: off the line where the line doesn't come by there
     const begins = roads.find((e) => e.a === start || e.b === start), seat = roads.flatMap((e) => e.pts.map((p, i) => ({ e, i, p, far: e.a.far + i * 2 }))).filter((q) => q.i > 5 && q.i < q.e.pts.length - 6 && q.far > TURID.from && q.far < TURID.to && !put.some((s) => dist([s.x, s.y], q.p) < s.r + 12) && !hubs.some((h) => dist([h.x, h.y], q.p) < h.r + 6) && !over(q.e, q.i));
     const sees = from(all, open, () => 1, begins, begins.a === start ? 0 : begins.pts.length - 1);
+    /** Where the road runs across the screen, the house behind her turns its door to the camera, and the ferns can be seen to go in at it. */
+    const aslant = (q) => (Math.abs(dirOf(q.e, q.i)[0]) > 0.8 ? 0 : 1);
     /** From a point of the line to one off it: the last bit of road between them, and where on the line it leaves. */
     const spur = (q) => { const w = from(all, open, () => 1, q.e, q.i); let best = null; for (const e of roads) e.pts.forEach((p, i) => { const k = line.findIndex((o) => dist(o, p) < 1), d = w.to(e, i); if (k >= 0 && d < Infinity && (!best || d < best.d)) best = { d, k, pts: w.way(e, i).reverse() }; }); return best; };
-    const waits = seat.sort((p, q) => Math.abs(sees.to(p.e, p.i) - TURID.best) - Math.abs(sees.to(q.e, q.i) - TURID.best)).filter((_, k) => k % 4 === 0);
+    const waits = seat.sort((p, q) => aslant(p) - aslant(q) || Math.abs(sees.to(p.e, p.i) - TURID.best) - Math.abs(sees.to(q.e, q.i) - TURID.best)).filter((_, k) => k % 4 === 0);
     const by = waits.length ? spur(waits[0]) : null;
     if (!by) { no('Turid'); put.reverse().forEach(drop); continue; }
     // the story's other places, by the line where there is room there, else wherever there is
@@ -216,14 +218,16 @@ export function furrowLay({ put, mark, beside, marks, things, fence, bare, trodd
     springwell(s) {
       // the village's power source, which overloads: green light pours from its ring and the ground round it is a thicket (view3d/furrow-things.ts). Whoever keeps it folds its arms, and what has got up in the fields runs to pull them open
       mark('springwell', s.x, s.y);
-      if (!laid(put, 'dress.vein-well', beside(s, 0, 12), 1.8, { keep: -9, turn: 'S', name: 'the overflowing power source' })) throw new Error('no room for the power source');
-      marks(s, 'springwell', [[-4, 14.4], [4, 14.4], [-3, 8.6], [3, 8.6]]); marks(s, 'eivind', [[0, 8.8]]); marks(s, 'springwell-at', [[0, 12]], 0); marks(s, 'springwell-from', [[-32, 2], [32, 2]], 0);
+      const at = beside(s, 0, 12);
+      if (!laid(put, 'dress.vein-well', at, 2.6, { keep: -9, turn: 'S', scale: 1.45, name: 'the overflowing power source' })) throw new Error('no room for the power source');
+      // (one before the end of each arm, and he out of the way at the side, down the screen)
+      [[-5.2, 0], [5.2, 0], [0, 5.2], [0, -5.2]].forEach(([x, y], n) => mark(`springwell-${n}`, at[0] + x, at[1] + y, 0.8)); mark('eivind-0', at[0] + 6.2, at[1] + 3.8, 0.8); marks(s, 'springwell-at', [[0, 12]], 0); marks(s, 'springwell-from', [[-32, 2], [32, 2]], 0);
       for (const [d, o] of [[-9.4, 13], [9.6, 12]]) put('dress.standing-stone', ...beside(s, d, o), 0.9, { keep: -9 });
       bare(s, 9, [-2, 11], [2, 11]);
     },
     wallow(s) {
       mark('wallow', s.x, s.y);
-      things(s, [['clay-pit', -5, 13, 1.5], ['dust-hollow', 1, 11, 1], ['clay-pit', 6.4, 14.4, 1.5], ['dust-hollow', -2, 16.4, 1], ['stream-boulders', 11, 10, 1.6, { level: 3.6 }], ['mossy-log', -11, 16, 1.4, { turn: 'E', scale: 0.8 }]]);
+      things(s, [['dust-hollow', -6, 13, 1.4, { scale: 1.6 }], ['dust-hollow', 1, 11, 1], ['dust-hollow', 6.4, 14.4, 1.4, { scale: 1.6 }], ['dust-hollow', -2, 16.4, 1], ['stream-boulders', 11, 10, 1.6, { level: 3.6 }], ['mossy-log', -11, 16, 1.4, { turn: 'E', scale: 0.8 }]]);
       marks(s, 'wallow', [[0, 13.4], [-4, 9], [4.4, 9.6], [-8, 12]]);
       trodden([beside(s, -6, 12.6), beside(s, 6, 12.6)], 10, 'the wallow');
     },
@@ -263,9 +267,9 @@ export function tellFurrow({ plan, mark, put, clear, even, dir, sides, hubs, roa
   if (by.d > 3) every(by.pts, FURROW_STEP).forEach((p, n) => mark(`furrow-spur-${n}`, ...p));
   put('dress.camp-stool', ...turid.off(-1.7, 5.4), 0.6, { keep: 1, level: 1.2, turn: 'S' }); put('dress.buckets', ...turid.off(1.6, 4.6), 0.6, { keep: 1, level: 1.2, turn: 'S' });
   // (the kitchen the ferns run through)
-  for (const [d, a] of [[-4, 13.5], [4, 13.5], [-10, 14], [10, 14], [0, 16], [16, 14], [-16, 14]]) if (put('house.croft', ...turid.off(d, a), 5.6, { turn: Math.round((Math.atan2(-turid.uy * turid.up, turid.ux * turid.up * -1) * 180 / Math.PI + 360) % 360), look: 'road-village', name: 'a house with ferns through its kitchen' })) {
+  for (const [d, a] of [[-7.6, 13.5], [7.6, 13.5], [-10, 14], [10, 14], [-4, 13.5], [4, 13.5], [0, 16], [16, 14], [-16, 14]]) if (put('house.croft', ...turid.off(d, a), 5.6, { turn: Math.round((Math.atan2(-turid.uy * turid.up, turid.ux * turid.up * -1) * 180 / Math.PI + 360) % 360), look: 'road-village', name: 'a house with ferns through its kitchen' })) {
     // (from the road to its door, clear of where she sits, and on from its back wall)
-    const from = Math.abs(d) < 3 ? 5 : d * 0.8;
+    const from = Math.abs(d) < 3 ? 5 : d;
     every([turid.off(from, 1.5), turid.off(d, a - 4.6)], 3).forEach((p, n) => mark(`furrow-door-${n}`, ...p));
     every([turid.off(d, a + 5), turid.off(d, a + 15)], 3).forEach((p, n) => mark(`furrow-back-${n}`, ...p));
     break;

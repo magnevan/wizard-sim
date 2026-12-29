@@ -10,7 +10,7 @@ import { ensureHudStyle, hudUrl } from './hud-style';
 /** s the row takes to go once the spell is off. */
 export const GO_S = 0.45;
 /** Base px (a 1080p screen's): an icon, and the whole row's height. The row never gets smaller than LEAST of it. */
-const ICON = 24, ROW_H = 30, LEAST = 0.7;
+const ICON = 24, ROW_H = 26, LEAST = 0.7;
 
 /** What a row shows: element ids, which are still waited for, and how far it is gone (0 there, 1 gone). */
 export interface Row { els: number[]; ghosts: boolean[]; lit: boolean; gone: number }
@@ -58,11 +58,10 @@ export class RuneRow {
 }
 
 const CSS = `
-.friend-runes { position: absolute; left: 0; top: 0; height: ${ROW_H}px; padding: 0 3px; display: flex; align-items: center; border-radius: 3px; background: #120e1ad0; transform-origin: 0 0; pointer-events: none; will-change: transform; }
-.friend-runes img { display: block; width: ${ICON}px; height: ${ICON}px; }
-.friend-runes img.ghost { filter: grayscale(.7) brightness(.85); }
-.friend-runes.lit { background: #4a3420d0; box-shadow: 0 0 9px 1px #ffd98aa0; }
-.friend-runes.lit img { filter: brightness(1.3); }
+.friend-runes { position: absolute; left: 0; top: 0; height: ${ROW_H}px; display: flex; align-items: center; transform-origin: 0 0; pointer-events: none; will-change: transform; }
+.friend-runes img { display: block; width: ${ICON}px; height: ${ICON}px; filter: drop-shadow(0 1px 2px #000c); }
+.friend-runes img.ghost { filter: grayscale(.7) brightness(.85) drop-shadow(0 1px 2px #000c); }
+.friend-runes.lit img { filter: brightness(1.3) drop-shadow(0 0 1px #5a2d08) drop-shadow(0 0 4px #ffd98a); }
 `;
 
 /** The rows on the page, one per seat. */
@@ -99,7 +98,7 @@ export class FriendRunes {
         r.root.classList.toggle('lit', now.lit);
         r.root.replaceChildren(...now.els.map((id, k) => { const e = document.createElement('img'); e.src = hudUrl(elementName(id)); if (now.ghosts[k]) e.className = 'ghost'; return e; }));
       }
-      const h = ROW_H * this.scale, wide = (now.els.length * ICON + 6) * this.scale;
+      const h = ROW_H * this.scale, wide = now.els.length * ICON * this.scale;
       const at = `translate(${Math.round(p.x - wide / 2)}px, ${Math.round(Math.max(2, p.y - h))}px) scale(${this.scale})`, fade = String(Math.round((1 - now.gone * now.gone) * 20) / 20);
       if (at !== r.at) r.root.style.transform = r.at = at;
       if (fade !== r.fade) r.root.style.opacity = r.fade = fade;

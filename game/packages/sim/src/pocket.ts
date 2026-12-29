@@ -17,7 +17,7 @@ import { POCKET, carries } from './worn';
 export const POCKETS = [
   null,
   { id: 'flask', name: 'A warm flask', says: 'Fills all your runes and your Concentration, once' },
-  { id: 'salts', name: 'Smelling salts', says: 'A fallen friend nearby stands up at once. With nobody left standing, you do' },
+  { id: 'salts', name: 'Smelling salts', says: 'Gets a fallen friend nearby up at once. If all of you are down, it gets you up' },
 ] as const;
 /** What a key's press says in place of an item's number, plus the thing's own. */
 export const POCKET_WORD = 255;

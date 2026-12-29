@@ -17,7 +17,7 @@ import { CapView, capClasses, pop, regenSigns } from './hud-cap';
 import { ensureHudStyle, el as mk, img } from './hud-style';
 import { KEY_ROWS, runeKeys } from './rune-keys';
 import { WARD_ROOM, WardChips } from './ward-chips';
-import { SOCKET, SOCKET_GAP, WornChips } from './worn-chips';
+import { WornChips } from './worn-chips';
 import type { HudCore, PaintInfo } from './hud-core';
 import { THEN, word } from './prompt-panel';
 import { styleCap } from './hud-core';
@@ -28,8 +28,8 @@ const LEFT = { x: 0, y: 74, w: 310, h: 165 }, MAIN = { x: 270, y: 51, w: 580, h:
 const BANNER = { x: 370, y: 0 };
 /** The wards' row, over the health panel and under the line a prompt ends on (hud-core.ts promptAt). why: code/2026-12-24-a-held-press-is-a-walk */
 const WARDS = { x: LEFT.x + 22, y: LEFT.y - 20 };
-/** The two sockets of what you wear, on the right panel's top edge. */
-const WORN = { x: RIGHT.x + (RIGHT.w - 2 * SOCKET - SOCKET_GAP) / 2, y: RIGHT.y - 26 };
+/** The sockets of what you wear and of what you carry to use once, on the right panel's top edge: they keep their places, whatever you have. */
+const WORN = { x: RIGHT.x + 34, y: RIGHT.y - 26 }, BELT = { x: RIGHT.x + 176, y: RIGHT.y - 26 };
 /** The Bindings' rings, in the right panel. */
 const RINGS = { x: RIGHT.x, y: RIGHT.y + 46, w: RIGHT.w, h: 70 };
 /** The guard's chip: its place alone, and beside the wards, which then have only the room before it. */
@@ -218,8 +218,8 @@ export class PaintedHud {
     this.chan.style.display = 'none';
     this.chip.append(this.chipIcon, mk('div', 'g', this.chipFill));
     place(this.wards.root, WARDS.x, WARDS.y);
-    place(this.worn.root, WORN.x, WORN.y);
-    r.append(this.chip, this.tag, this.wards.root, this.worn.root);
+    place(this.worn.root, WORN.x, WORN.y); place(this.worn.belt, BELT.x, BELT.y);
+    r.append(this.chip, this.tag, this.wards.root, this.worn.root, this.worn.belt);
     r.append(this.hint, this.toast);
     place(this.hint, MAIN.x + 150, MAIN.y - 24); place(this.toast, MAIN.x + 90, -34);
     host.append(r);

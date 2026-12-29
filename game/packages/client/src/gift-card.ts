@@ -19,6 +19,7 @@ const CSS = `
 .gift .big { position: relative; width: 260px; height: 250px; margin: 8px auto 4px; } .gift .big img { position: absolute; inset: 8px; width: 244px; height: 234px; object-fit: contain; filter: drop-shadow(0 8px 10px #000a); }
 .gift .nm { font-size: 42px; font-weight: 700; letter-spacing: 1px; text-shadow: 0 2px 4px #000; line-height: 1.15; } .gift .do { font-size: 25px; margin-top: 6px; line-height: 1.3; }
 .gift .slots { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #a8743a88; font-size: 21px; text-align: left; line-height: 1.3; } .gift .slots .wi { width: 78px; height: 74px; }
+.gift .slots .mid { text-align: center; }
 .gift .plus { margin: 12px auto 0; display: none; font-size: 24px; font-weight: 700; color: #ffe2a0; padding: 7px 20px; border-radius: 12px; background: #ffb8522a; box-shadow: inset 0 0 0 2px #ffc865; }
 .gift.perfect .plus { display: inline-block; }
 .gift.perfect .from { color: #ffdf8a; text-shadow: 0 0 14px #ffb52a; font-size: 30px; font-weight: 700; letter-spacing: 5px; }
@@ -81,12 +82,12 @@ export class GiftCard {
     const slot = Array.from({ length: WEAR_SLOTS }, (_, n) => wornIn(w, seat, n)).indexOf(k), from = `From ${item.from}`;
     for (const e of [this.card, this.up]) e.classList.toggle('perfect', shines);
     const small = Array.from({ length: WEAR_SLOTS }, (_, n) => { const q = wornIn(w, seat, n), e = mk('div', `wi${n === slot ? ' lit' : ''}${q < 0 ? ' dn' : ''}`); if (q >= 0) { const l = wears(w, seat, WEARS[q].id); if (l > 1) e.classList.add('pf'); e.append(itemImg(q, l)); } return e; });
-    const said = once ? [`You own ${item.name.replace(/^The /, 'the ')} already`, `Press ${belt.keyOf(thing)} to use this, once`] : other ? ['You own this already', `So the pack gets ${WEAR.coins} coins`] : all ? ['You don’t need to wear it', 'It works for whoever cooks'] : slot >= 0 ? ['You put it on', 'Change it at camp'] : ['Both your places are taken', 'Change what you wear at camp'];
+    const said = once ? [`You have ${item.name.replace(/^The /, 'the ')} already, so you get this instead`, `Press ${belt.keyOf(thing)} to use it`] : other ? ['You own this already', `So the pack gets ${WEAR.coins} coins`] : all ? ['You don’t need to wear it', 'It works for whoever cooks'] : slot >= 0 ? ['You put it on', 'Change it at camp'] : ['Both your places are taken', 'Change what you wear at camp'];
     const look = (): HTMLImageElement => (once ? pocketImg(thing) : itemImg(k, level));
     this.card.replaceChildren(
       mk('div', 'from', shines ? 'Perfect' : from), mk('div', 'big', mk('div', 'ray'), look()), mk('div', 'nm', once ? once.name : item.name),
       mk('div', 'do', once ? once.says : shines ? item.says[0] : saysOf(k, level)), mk('div', 'plus', `✦ ${item.plus}`),
-      mk('div', 'slots', ...(all || other ? [] : small), mk('div', '', mk('b', '', said[0]), mk('br'), said[1])));
+      mk('div', 'slots', ...(all || other ? [] : small), mk('div', once ? 'mid' : '', mk('b', '', said[0]), mk('br'), said[1])));
     this.up.replaceChildren(mk('div', 'ray'), look());
   }
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { KIND, ROOM_DIMS, createWorld, joinSeat } from '@wizard-sim/sim';
 import { CHECKPOINT_NAMES, rolls } from '../src/scenario-list';
 import { GROUPS, OFFERED, SCENARIOS, checkpointsOf, fromLocation, hashFor, isPlayable, roomOf, scenarioById, scenarioForKey, scenarioOfRoom, worldFor } from '../src/scenarios';
-import { escAction, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavState } from '../src/menu-nav';
+import { escAction, goesAhead, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavState } from '../src/menu-nav';
 import { PAD, type PadState } from '../src/gamepad';
 
 
@@ -82,6 +82,13 @@ describe('Esc', () => {
     expect(escAction(false, 0)).toBe('open');
     expect(escAction(true, 0)).toBe('close');
     expect(escAction(true, 3)).toBe('close');
+  });
+  it('opens nothing when the queue went just before the press: that Esc was for the runes', () => {
+    expect(escAction(false, 0, 100)).toBe('clear'); expect(escAction(false, 0, 900)).toBe('open'); expect(escAction(true, 0, 100)).toBe('close');
+  });
+  it('asks once more, on the same row, before a journey is thrown away', () => {
+    expect(goesAhead(false, 'survive', undefined)).toBe(true);
+    expect(goesAhead(true, 'survive', undefined)).toBe(false); expect(goesAhead(true, 'survive', 'practice')).toBe(false); expect(goesAhead(true, 'survive', 'survive')).toBe(true);
   });
 
   it('maps arrows, WASD, Enter, Space and Backspace', () => {

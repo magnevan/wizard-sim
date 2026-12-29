@@ -29,7 +29,7 @@ async function sendMove() {
 }
 
 /** The keys the player may press: the game's own, and Esc and F1. Not the dev panels, the room switches or the map's teleport. */
-const KEYS = { ...Object.fromEntries([...'QWERASDFGXC'].map((k) => [k, `Key${k}`])), SPACE: 'Space', ESC: 'Escape', F1: 'F1', ENTER: 'Enter' };
+const KEYS = { ...Object.fromEntries([...'QWERASDFGXCM'].map((k) => [k, `Key${k}`])), SPACE: 'Space', ESC: 'Escape', F1: 'F1', ENTER: 'Enter' };
 
 /** "walk 640 200 2; press D; shift+right 700 300" -> steps. Throws with a line the player can act on. */
 function parse(text) {

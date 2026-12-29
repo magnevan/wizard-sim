@@ -43,7 +43,7 @@ What stills and preserves. Files: `cold.ts` (the ring and the burst's fan), `fir
 
 ## Arcane
 
-The deep field: raw magic, concentrated. Files: `arcane.ts` (the beam), `arcane-nova.ts` (nova, burst, release), `zone-sigil.ts` (the blast's fuse).
+The deep field: raw magic, concentrated. Files: `arcane.ts` (the beam), `arcane-nova.ts` (nova, burst, release), `zone-sigil.ts` (the blast's fuse: low rune stones coming up round its edge, [record](../decisions/design/2026-12-29-placed-arcane-rune-stones.md)).
 
 - **Palette:** magenta to white-hot (ramp `#ffffff` → `#4a1450`), a dark violet rim line so it reads on stone. Lights violet-magenta (`0xd050ff`, `0xff50f0`). Saturated, covering magenta, since added light washes to pale pink.
 - **Material:** a plasma core (borderless white-hot centre, ridged-noise tendrils, wisps); discrete magic circles, runes and glyph rings; translucent magenta shards; a pressure shell on release.

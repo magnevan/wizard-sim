@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { animal, clearOf, live } from '../src/view3d/animals';
+import { HOUR } from '@wizard-sim/sim';
+import { animal, clearOf, live, smokeAt } from '../src/view3d/animals';
 
 const LENGTHS = { stand: 4, peck: 3, walk: 0.8, run: 0.47, flutter: 0.8, scratch: 2.5, bathe: 5, graze: 4, chew: 3, trot: 0.6, hop: 0.9, crow: 2.2 };
 const dice = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -33,5 +34,16 @@ describe('the animals of a yard', () => {
     const a = animal('goat', 0, 0, 0), rnd = dice(5);
     for (let i = 0; i < 300; i++) live(a, 1 / 60, [[1, 0]], (x, y) => Math.hypot(x, y) < 0.2, LENGTHS, 2, rnd);
     expect(Math.hypot(a.x, a.y)).toBeLessThan(0.2);
+  });
+  it('that are wild bolt far from a wizard who comes near, and stay on their own ground', () => {
+    const a = animal('doe', 0, 0, 0), rnd = dice(9), field = (): boolean => true, long = { ...LENGTHS, stand: 5, walk: 1.13, run: 0.63, leap: 0.8, alert: 0.6 };
+    for (let i = 0; i < 120; i++) live(a, 1 / 60, [[5, 0]], field, long, 1.67, rnd);
+    expect(Math.hypot(a.x - 5, a.y)).toBeGreaterThan(9);
+    for (let i = 0; i < 60 * 60; i++) { live(a, 1 / 60, [], field, long, 1.67, rnd); expect(Math.hypot(a.x, a.y)).toBeLessThan(16); }
+  });
+  it('that are cursed are smoke all night and none of the day', () => {
+    for (const h of [HOUR.night, HOUR.dark, HOUR.dusk]) expect(smokeAt(h)).toBe(1);
+    for (const h of [HOUR.gold, HOUR.storm, HOUR.clear, HOUR.sunset]) expect(smokeAt(h)).toBe(0);
+    expect(smokeAt((HOUR.sunset + HOUR.dusk) / 2)).toBeCloseTo(0.5);
   });
 });

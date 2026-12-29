@@ -1,0 +1,106 @@
+/**
+ * The runes each friend has queued, in a row over their health bar: the icons of your own keys, grey while they wait for
+ * the rune, bright while the spell winds up or charges and as it goes. Yours are on the banner over your keys.
+ * DOM over the view, written only when something changed.
+ * why: design/2026-12-29-friends-queued-runes
+ */
+import { EL, KIND, MAX_SEATS, PHASE, QUEUE_MAX, elementName, sigilWaits, type World } from '@wizard-sim/sim';
+import { ensureHudStyle, hudUrl } from './hud-style';
+
+/** s the row takes to go once the spell is off. */
+export const GO_S = 0.45;
+/** Base px (a 1080p screen's): an icon, and the whole row's height. The row never gets smaller than LEAST of it. */
+const ICON = 24, ROW_H = 30, LEAST = 0.7;
+
+/** What a row shows: element ids, which are still waited for, and how far it is gone (0 there, 1 gone). */
+export interface Row { els: number[]; ghosts: boolean[]; lit: boolean; gone: number }
+
+/** Seat i's runes to show: the queue, else the spell being wound up or charged; `lit` for the spell. */
+export function runesOf(w: World, i: number): Omit<Row, 'gone'> {
+  const s = w.seats, at = i * QUEUE_MAX, n = s.queueLen[i];
+  if (w.bodies.kind[i] !== KIND.wizard || w.bodies.downed[i]) return { els: [], ghosts: [], lit: false };
+  if (n) {
+    const els = Array.from(s.queue.subarray(at, at + n));
+    return { els, ghosts: els.map((id, k) => s.owe[at + k] > 0 || (id === EL.sigil && sigilWaits(w, i))), lit: false };
+  }
+  const busy = s.phase[i] === PHASE.windup || s.phase[i] === PHASE.charge, els = busy ? Array.from(s.castQueue.subarray(at, at + s.castLen[i])) : [];
+  return { els, ghosts: els.map(() => false), lit: true };
+}
+
+/** Is seat i busy with a cast of just these runes? */
+const wentOff = (w: World, i: number, els: readonly number[]): boolean =>
+  w.seats.phase[i] !== PHASE.idle && w.seats.castLen[i] === els.length && els.every((id, k) => w.seats.castQueue[i * QUEUE_MAX + k] === id);
+
+/** One seat's row over time: a cast's runes stay a moment, bright, as they go; a queue put away is just gone. */
+export class RuneRow {
+  private last: Omit<Row, 'gone'> = { els: [], ghosts: [], lit: false };
+  private from = -1;
+  update(w: World, i: number, t: number): Row {
+    const now = runesOf(w, i);
+    if (now.els.length) { this.last = now; this.from = -1; return { ...now, gone: 0 }; }
+    // (a blink winds up for no time at all: its queue is empty and it is already recovering)
+    if (this.last.els.length && this.from < 0) {
+      if (w.bodies.downed[i] || w.bodies.kind[i] !== KIND.wizard || !(this.last.lit || wentOff(w, i, this.last.els))) this.last = now;
+      else { this.from = t; this.last = { els: this.last.els, ghosts: this.last.els.map(() => false), lit: true }; }
+    }
+    const gone = this.from < 0 ? 1 : (t - this.from) / GO_S;
+    if (gone >= 1 || gone < 0) { this.last = now; this.from = -1; return { ...now, gone: 1 }; }
+    return { ...this.last, gone };
+  }
+}
+
+const CSS = `
+.friend-runes { position: absolute; left: 0; top: 0; height: ${ROW_H}px; padding: 0 5px; display: flex; align-items: center; gap: 1px; border-radius: 9px; background: #120e1ab8; transform-origin: 0 0; pointer-events: none; will-change: transform; }
+.friend-runes img { display: block; width: ${ICON}px; height: ${ICON}px; }
+.friend-runes img.ghost { filter: grayscale(1) brightness(.6); }
+.friend-runes.lit { background: #4a3420d0; box-shadow: 0 0 9px 1px #ffd98aa0; }
+.friend-runes.lit img { filter: brightness(1.3); }
+`;
+
+/** The rows on the page, one per seat. */
+export class FriendRunes {
+  /** How much room each seat's row takes over its health bar (CSS px), for the numbers that rise there. */
+  readonly room = new Float32Array(MAX_SEATS);
+  private readonly rows: { root: HTMLElement; row: RuneRow; key: string; at: string; fade: string }[] = [];
+  private scale = 1;
+
+  constructor(host: HTMLElement) {
+    ensureHudStyle();
+    if (!document.getElementById('friend-runes-css')) { const s = document.createElement('style'); s.id = 'friend-runes-css'; s.textContent = CSS; document.head.append(s); }
+    for (let i = 0; i < MAX_SEATS; i++) {
+      const root = document.createElement('div');
+      root.className = 'friend-runes'; root.style.display = 'none';
+      host.append(root);
+      this.rows.push({ root, row: new RuneRow(), key: '', at: '', fade: '' });
+    }
+  }
+
+  resize(screenH: number): void { this.scale = Math.max(LEAST, screenH / 1080); }
+
+  /** Each frame, at `t` (sim s): everyone's but seat `me`'s. `over` gives the spot (CSS px) a seat's row stands on, or null when they are off the view. */
+  update(w: World, me: number, t: number, over: (seat: number) => { x: number; y: number } | null): void {
+    for (let i = 0; i < MAX_SEATS; i++) {
+      const r = this.rows[i];
+      if (i === me || !w.bodies.kind[i]) { this.hide(i); continue; }
+      const now = r.row.update(w, i, t), p = now.els.length ? over(i) : null;
+      if (!p) { this.hide(i); continue; }
+      const key = `${now.els.join()}|${now.ghosts.join()}|${now.lit}`;
+      if (key !== r.key) {
+        if (!r.key) r.root.style.display = '';
+        r.key = key;
+        r.root.classList.toggle('lit', now.lit);
+        r.root.replaceChildren(...now.els.map((id, k) => { const e = document.createElement('img'); e.src = hudUrl(elementName(id)); if (now.ghosts[k]) e.className = 'ghost'; return e; }));
+      }
+      const h = ROW_H * this.scale, wide = (now.els.length * (ICON + 1) - 1 + 10) * this.scale;
+      const at = `translate(${Math.round(p.x - wide / 2)}px, ${Math.round(Math.max(2, p.y - h))}px) scale(${this.scale})`, fade = String(Math.round((1 - now.gone * now.gone) * 20) / 20);
+      if (at !== r.at) r.root.style.transform = r.at = at;
+      if (fade !== r.fade) r.root.style.opacity = r.fade = fade;
+      this.room[i] = h;
+    }
+  }
+
+  private hide(i: number): void {
+    this.room[i] = 0;
+    if (this.rows[i].key) { this.rows[i].key = ''; this.rows[i].root.style.display = 'none'; }
+  }
+}

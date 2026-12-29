@@ -44,13 +44,15 @@ add('runes', {
   'max.arcane': { text: 'Max Arcane runes. The opening sets its own.', reach: 'in:pools you +arcane', works: 'runes.regen runes.emptyShare' },
   'max.fire': { text: 'Max Fire runes, for battery defences too. The opening sets its own.', reach: 'in:firepool you +fire', works: 'runes.regen runes.emptyShare' },
   'max.earth': { text: 'Max Earth runes. The opening sets its own.', reach: 'in:pools you +earth', works: 'runes.regen runes.emptyShare' },
-  regen: { text: "Runes regained a second in total, split between pools that aren't full. The opening gives more.", reach: 'in:ownregen you', works: 'runes.emptyShare rhythm.upkeep opening.regen perks.wellspring structures.turretShare' },
+  regen: { text: "Runes regained a second in total, split between pools that aren't full. The opening has its own.", reach: 'in:ownregen you', works: 'runes.emptyShare rhythm.upkeep opening.regen perks.wellspring structures.turretShare' },
   emptyShare: { text: 'Regen shares an empty pool takes; the others take one. Total regen stays the same.', reach: 'you', works: 'runes.regen' },
   surviveStart: { text: 'Survive: starting runes per element. Also sets starting Concentration (× Conc per rune).', reach: 'in:survive you', works: 'casting.concPerRune casting.surviveBindings' },
 });
 
 add('campaign', {
   regen: { text: 'Rune regen when you start the infirmary or battery directly, not through the opening.', reach: 'in:campregen you', works: 'opening.regen' },
+  openingRegen: { text: "Runes regained a second in total, in the opening.", reach: 'in:openregen you', works: 'runes.emptyShare opening.regen' },
+  guns: { text: 'Fire a battery defence regains a second while the well gives all it has.', reach: 'in:guns you +fire', works: 'runes.max.fire' },
   hardy: { text: 'Wizard health multiplier when you start the infirmary or battery directly.', reach: 'in:hardy you', works: 'body.wizardHp', when: 'room' },
   sigil: { text: "Bindings the opening starts you with. Applies from its next start.", reach: 'in:ownstyle sigil/* weapon', works: 'casting.bindings casting.bindCooldown' },
 });
@@ -266,7 +268,8 @@ add('shapes', {
 // ---- Concentration & Bindings ----
 add('casting', {
   concMax: { text: "Max Concentration. In the opening, applies when you're next given Shield.", reach: 'in:ownstyle shield/*', works: 'casting.concRegen structures.idleDrain structures.reserve casting.blinkCost casting.barrierLump' },
-  concRegen: { text: 'Concentration regained a second.', reach: 'shield/*', works: 'structures.idleDrain structures.wardDrainMult casting.concMax' },
+  concRegen: { text: 'Concentration regained a second in a fight.', reach: 'shield/*', works: 'casting.concQuiet structures.idleDrain structures.wardDrainMult casting.concMax' },
+  concQuiet: { text: 'Concentration regained a second out of combat: no enemy near anybody, nobody down, burning or hurt for 3 s, no fight under way.', reach: 'shield/*', works: 'casting.concRegen casting.concMax casting.blinkCost' },
   concPerRune: { text: 'Survive: Concentration per Shield step, at the start and from power-ups.', reach: 'in:survive shield/*', works: 'runes.surviveStart' },
   blinkCost: { text: 'Concentration per Blink.', reach: 'shield/force', works: 'casting.concMax casting.concRegen' },
   wardGeneral: { text: 'Concentration a plain ward (Shield alone) loses per point of damage it blocks.', reach: 'shield/self', works: 'structures.wardSoftens casting.concMax casting.concRegen' },
@@ -714,6 +717,10 @@ add('tired', {
   watch: { text: 'How much of your tiredness a night takes away if you kept watch (0 to 1); the others sleep all of it off.', reach: 'in:tired you', works: 'tired.from tired.exhausted' },
 });
 
+add('camp', {
+  keeps: { text: 'The largest party that sleeps with its wards, buffs, turrets and glyphs up. In a larger one they end as you fall asleep, except for whoever keeps watch. 0 = always, 4 = never.', reach: 'in:tired you' },
+});
+
 add('sink', {
   start: { text: 'How far below zero the first fall takes you (share of max HP).', reach: 'in:sink you', works: 'sink.deeper sink.floor body.wizardHp' },
   deeper: { text: 'Extra depth for each later fall in the same part of the fight (share of max HP).', reach: 'in:sink you', works: 'sink.start' },
@@ -791,6 +798,7 @@ add('jobs', {
   guardsAhead: { text: 'How far (u) in front of the ones he guards he stands.', reach: 'enemy:wheeler', works: 'jobs.guardsIn jobs.coverBehind' },
   guardsFrom: { text: 'A wizard nearer to him than this (u) he goes for instead of guarding.', reach: 'enemy:wheeler', works: 'enemy.wheeler.reach' },
   comesFrom: { text: 'How far (u) from the horn or drum the ones it called come in, at the least.', reach: 'enemy:hornblower', works: 'enemy.hornblower.calls.n' },
+  comesTo: { text: 'How far (u) a wizard can be from the horn or drum for those it calls to come in round them. With nobody nearer nobody comes.', reach: 'enemy:hornblower', works: 'jobs.comesFrom' },
   potAir: { text: 'Seconds any pot is in the air, however short the throw.', reach: 'enemy:firepot', works: 'jobs.potSpeed' },
   potSpeed: { text: 'Flight speed (u/s) of a pot, on top of that time.', reach: 'enemy:firepot', works: 'jobs.potAir' },
   potAhead: { text: 'How much of your walk during the flight a pot is aimed ahead. 0 = where you are, 1 = where you will be.', reach: 'enemy:firepot', works: 'jobs.potAir' },

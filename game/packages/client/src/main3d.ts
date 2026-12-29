@@ -18,7 +18,7 @@
 import { DOWN_LEAD } from './view3d/walk-look';
 import { TEAMS } from './art/px';
 import {
-  TAP, queueOf, swordMatches, trialSword, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, snapshot, restore, workAdd, workCount, workTake,
+  TAP, queueOf, swordMatches, trialSword, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
   NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, onwardSays,
 } from '@wizard-sim/sim';
@@ -289,7 +289,7 @@ async function boot(): Promise<void> {
       log?.beginOnline({ ...at, runes: optOn('runes') }, { match, seat, tunes });
       s.onConfirm = (t, inputs, after) => log?.confirmed(t, inputs, after);
       s.hooks = {
-        before: (w) => { grantRunes(); net!.beforeTick(w.clock[0]); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); gm?.step(); fights?.step(NO_INPUT); shownStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else { gm?.stepAgain(); shownStep(w, true); } },
+        before: (w) => { grantRunes(); net!.beforeTick(tickOf(w)); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); gm?.step(); fights?.step(NO_INPUT); shownStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else { gm?.stepAgain(); shownStep(w, true); } },
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w),
       };
     });
@@ -589,7 +589,7 @@ async function boot(): Promise<void> {
     const s = net!.session;
     if (!s || net!.waiting) { acc = 0; net!.flush(now); return; }
     const tick = () => {
-      while (s.nextScheduled <= world.clock[0] + s.delay) s.pushLocal(net!.withPlace(tools.withCheat(keyboard.sample(world, net!.seat), net!.seat)));
+      while (s.nextScheduled <= tickOf(world) + s.delay) s.pushLocal(net!.withPlace(tools.withCheat(keyboard.sample(world, net!.seat), net!.seat)));
       return s.advance(1) > 0;
     };
     const dt = (now - last) / 1000;

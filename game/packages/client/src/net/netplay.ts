@@ -41,7 +41,7 @@
  */
 import { RollbackSession, type AimPrediction, type Handover, type Transport } from '@wizard-sim/net';
 import { SIM_BUILD } from '../build-id';
-import { CONTENT_HASH, N_EL, cheatInput, cheatsOf, createWorld, keepsGround, loadRoom, onwardSeats, partyOf, quiet, roomLoaded, overrides, replaceWorld, snapshot, tuningHash, type CheatState, type PartyState, type PlayerInput, type World } from '@wizard-sim/sim';
+import { CONTENT_HASH, N_EL, cheatInput, cheatsOf, createWorld, keepsGround, loadRoom, onwardSeats, partyOf, quiet, roomLoaded, overrides, replaceWorld, snapshot, tickOf, tuningHash, type CheatState, type PartyState, type PlayerInput, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import { fromB64, toB64, type Bus } from './bus';
@@ -804,7 +804,7 @@ export class NetPlay {
   private dropped(): void {
     const b = this.world.bodies, me = this.seat;
     // (dropped again before the match played our first input: that place still stands)
-    const at = this.place && this.world.clock[0] <= this.seatFrom ? this.place : keepsGround(this.world, me) ? { x: b.x[me], y: b.y[me] } : null;
+    const at = this.place && tickOf(this.world) <= this.seatFrom ? this.place : keepsGround(this.world, me) ? { x: b.x[me], y: b.y[me] } : null;
     this.stood = at && !this.heldNow ? { match: this.match, room: this.room, x: at.x, y: at.y } : null;
     this.place = null;
     clearInterval(this.hostTimer);
@@ -923,7 +923,7 @@ export class NetPlay {
   }
 
   /** Just back: where our wizard will stand if the match agrees. The view waits there, so it needn't slide over from where they were left. */
-  get returnsTo(): { x: number; y: number } | null { return this.place && this.world.clock[0] <= this.seatFrom ? this.place : null; }
+  get returnsTo(): { x: number; y: number } | null { return this.place && tickOf(this.world) <= this.seatFrom ? this.place : null; }
 
   /** Send the others our inputs: at once when they changed, else ~30 times a second. why: code/2026-12-28-a-changed-input-goes-out-at-once */
   flush(now: number): void {

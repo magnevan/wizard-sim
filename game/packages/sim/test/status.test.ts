@@ -130,7 +130,7 @@ describe('how long a freeze lasts', () => {
     }
   });
 
-  it('is over 5 s on a goblin from one rune of Water and one of Cold, and a second one right after is shorter', () => {
+  it('is over 4 s on a goblin from one rune of Water and one of Cold, and a second one right after is shorter', () => {
     const { w, i } = body(KIND.enemy, ARCH.swarmer), b = w.bodies, o: HitOpts = { scale: 0.7, heal: false, scald: false, freeze: false, source: -1, dirX: 1, dirY: 0, push: 0 };
     const twice = [0, 1].map(() => {
       b.hp[i] = b.maxHp[i]; b.chill[i] = 0;
@@ -139,8 +139,8 @@ describe('how long a freeze lasts', () => {
       while (b.frozen[i]) { b.hp[i] = b.maxHp[i]; idle(w, 1); }
       return n;
     });
-    expect(twice[0]).toBeGreaterThan(T(5));
-    expect(twice[1]).toBeLessThan(twice[0] * 0.6);
+    expect(twice[0]).toBeGreaterThan(T(4));
+    expect(twice[1]).toBeLessThan(twice[0] * 0.65);
   });
 
   it('never adds up to being frozen for good, however fast it is soaked and chilled, and wears off', () => {

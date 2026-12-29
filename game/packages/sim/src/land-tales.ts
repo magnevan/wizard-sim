@@ -19,6 +19,8 @@ export interface Others { readonly who: Readonly<Record<number, number>>; readon
 /** Somebody at a stop who has a name: their number in its list, times their kind's own health, and what they say as they notice the party and then as each later crew of theirs does. */
 export interface Lead { readonly n: number; readonly name: string; readonly health: number; readonly says: readonly string[] }
 export interface Tale {
+  /** The crowd that begins to tell it: the map points to them until they have (map: land-map.ts). */
+  readonly opens: string;
   readonly ends: string;
   readonly others: Readonly<Record<string, Others>>;
   readonly over: readonly string[];
@@ -37,6 +39,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
   furrow: FURROW_TALE,
   /** Goblins carry people off to a man at the old stones. They signed his book for their wages, and whoever is in it gets up again when he reads it out. */
   taking: {
+    opens: 'calm-cart',
     ends: 'barrow',
     others: {
       // (one man calls the dead here, and he isn't in the village: a knight leads them there)
@@ -84,6 +87,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
   },
   /** Goblins who help themselves to a whole land. Whatever people hide is found, because the cheerful man at the toll tells the gang where it is, until one of the three who lead it is beaten and he dares to stop. */
   chief: {
+    opens: 'calm-gate',
     ends: 'camp',
     others: { bridge: { who: { 8: ARCH.brute } }, village: { who: { 4: ARCH.beekeeper } }, potmakers: { who: { 0: ARCH.firepot } } },
     leads: {

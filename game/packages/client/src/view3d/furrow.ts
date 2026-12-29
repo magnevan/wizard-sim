@@ -3,7 +3,7 @@
  * ground or on its hook, and the log fences whole and broken. All of it is read from the world, so a rollback and a late joiner see the same.
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, THING, bellHungAt, bellTaken, isFurrowLand, isOx, logFences, markerOf, oxNow, thingOf, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, THING, bellHungAt, bellTaken, isFurrowLand, isOx, moment, logFences, markerOf, oxNow, thingOf, YOKE_PHASE, yokeNow, type World } from '@wizard-sim/sim';
 import bellUrl from '../../../../content/assets/ox/bell.glb?url';
 import { tag } from '../census';
 import { modelLoader } from '../world/gltf';
@@ -22,24 +22,26 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 const BELT = 1.0, HOOK = 2.5, BEHIND = 0.45, ASIDE = 0.5, CARRIED = 0.7;
 /** u from the bell's rim up to where it hangs, and how much it shines of itself, so that it is found in the grass. */
 const RIM = 0.88, SHINES = 0.35;
-/** How thick he is to a line of sight, and how high over the ground a wizard is looked for, u. */
-const THICK = 2.1, CHEST = 1.4, HIS_BACK = 3.4;
+/** How thick he is to a line of sight, how high over the ground a wizard is looked for (waist and hat: while either shows he stays solid), and his back's middle, u. */
+const THICK = 1.7, SEEN = [1.2, 2.6] as const, HIS_BACK = 3.2;
 /** s a broken fence takes to fall. */
 const FALLS = 0.5;
 /** s that all the ferns of a land take to go brown and sink once the bell hangs. */
 const SINK = 14;
+/** How high his own ferns get, u, once the yoke is fought: those that creep after his legs are to be told from them, and with the yoke gone they are done. And their most on the road. */
+const TRODDEN = 0.25, GROWN = 5;
 
 interface Fence { rails: THREE.Mesh[]; posts: THREE.Mesh[] }
 
 export class FurrowView {
   private readonly group = tag(new THREE.Group(), 'props');
-  private readonly ox = new OxModel();
+  readonly ox = new OxModel();
   private readonly ferns = new FernsView();
   /** The furrow from before the party came, on a land that has one. */
   private old: OldFurrow | null = null;
   private birds: FurrowBirds | null = null;
   private things: FurrowThings | null = null;
-  private yoked = false;
+  private most = GROWN;
   private readonly bell = new THREE.Group();
   private readonly hook = new THREE.Group();
   private readonly fences: Fence[] = [];
@@ -72,18 +74,17 @@ export class FurrowView {
       const [x, y] = drawnAt(i); keep.push([x, y, b.r[i]]);
       if (b.kind[i] === KIND.wizard) hidden ||= this.hides(at, ground(x, y).clone(), camera.cam.position);
     }
-    // (on a land he wears it till the bell hangs. In his own room, and wherever the fight for it is, furrow-yard.ts has it: this line goes once the land has the fight)
-    const yoked = isFurrowLand(w) && bellHungAt(w) < 0;
-    if (yoked !== this.yoked) this.ox.wear(this.yoked = yoked);
-    this.ox.pose(o, at, alpha, t, dt, hidden);
+    const acts = moment(w);
+    this.ox.pose(o, at, alpha, t, dt, hidden, acts && acts.by === o.bodies[0] ? acts.t : undefined);
     const bell = thingOf(w, THING.bell);
     this.bell.visible = !!bell;
     if (bell) this.hang(w, bell, t, drawnAt, ground);
     if (bell && bell.by < 0) keep.push([bell.x, bell.y, 0.4]);
+    this.most += Math.max(-dt * 2.5, ((yokeNow(w)?.phase ?? YOKE_PHASE.waits) === YOKE_PHASE.waits ? GROWN : TRODDEN) - this.most);
     // (and nothing grows through him)
     for (const [x, y] of back) keep.push([x, y, 1.2]);
     const mid = [camera.target.x - at[0].x + back[0][0], camera.target.z - at[0].z + back[0][1]] as const, hung = bellHungAt(w), sunk = hung < 0 ? 0 : smooth(0, SINK, t - hung / 60);
-    this.ferns.sync(w, alpha, dt, mid, keep, ground, sunk);
+    this.ferns.sync(w, alpha, dt, mid, keep, ground, this.most, sunk);
     if (isFurrowLand(w)) { if (this.old?.def !== w.def) { this.old?.dispose(); this.old = new OldFurrow(w, this.group, ground); } this.old.sync(w, dt, mid, keep, sunk); (this.birds ??= new FurrowBirds(this.group)).sync(t, camera.target, at[0], !bellTaken(w)); } else if (this.old) { this.old.dispose(); this.birds?.dispose(); this.old = this.birds = null; }
     if (isFurrowLand(w)) (this.things ??= new FurrowThings(this.group, this.glow)).sync(w, t, camera.target, ground, sunk); else this.things?.hide();
     this.fence(w, t, ground);
@@ -92,11 +93,11 @@ export class FurrowView {
     if (h) this.hook.position.copy(ground(h.x, h.y));
   }
 
-  /** Does he stand between the camera and a wizard's chest? */
+  /** Does he stand between the camera and all of a wizard? */
   private hides(at: readonly THREE.Vector3[], feet: THREE.Vector3, eye: THREE.Vector3): boolean {
-    this.line.start.copy(feet); this.line.start.y += CHEST; this.line.end.copy(eye);
+    this.line.end.copy(eye);
     const p = new THREE.Vector3(), q = new THREE.Vector3();
-    return at.some((c, k) => { p.copy(c).lerp(at[Math.min(k + 1, at.length - 1)], 0.5); return [c, p].some((s) => { q.copy(s); q.y += HIS_BACK; const u = this.line.closestPointToPointParameter(q, true); return u > 0 && this.line.at(u, new THREE.Vector3()).distanceTo(q) < THICK; }); });
+    return SEEN.every((up) => { this.line.start.copy(feet); this.line.start.y += up; return at.some((c, k) => { p.copy(c).lerp(at[Math.min(k + 1, at.length - 1)], 0.5); return [c, p].some((s) => { q.copy(s); q.y += HIS_BACK; const u = this.line.closestPointToPointParameter(q, true); return u > 0 && this.line.at(u, new THREE.Vector3()).distanceTo(q) < THICK; }); }); });
   }
 
   private hang(w: World, bell: { x: number; y: number; by: number; fixed: boolean }, t: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {

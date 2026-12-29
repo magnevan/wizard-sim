@@ -35,6 +35,8 @@ export const BYSTANDERS = {
   near: 2.5, beside: 1.7, deeper: 0.9, speaks: 30, tires: 9,
   /** u from the one who speaks that a line begins, and that it is read at; s between two. */
   begins: 12, reads: 22, gap: 0.35, hands: 1.7,
+  /** u at which they speak to a wizard with something between the two, such as the post of a gate. */
+  across: 6,
   /** Shares of their run: up to you, and about their day. */
   comes: 0.6, pace: 0.38,
   /** Turns per s they turn, and u at which they go round a wizard. */
@@ -113,6 +115,7 @@ export const CROWDS: readonly Crowd[] = [
   { id: 'calm', forks: true, ...CALM }, { id: 'calm2', forks: true, ...CALM },
   {
     id: 'village', forks: true, caught: [0, 1, 3],
+    hush: ["Get down! They're all over the place.", "It isn't over. I can still hear them.", '', "Don't stand there! They haven't gone."],
     first: [
       [{ by: A, text: 'Are there more of them? No? Then get up, everybody!', secs: 3.4 }, { by: O, text: 'They wanted the grain. All of it.', secs: 3 }],
       [{ by: A, text: "They came in with the drum going, as if they'd bought the place.", secs: 3.8 }, { by: O, text: 'My cellar door is gone. They took the door!', secs: 3.2 }],
@@ -357,7 +360,9 @@ export function crowdLine(w: World, seats: readonly number[], within: number): F
   return best;
 }
 /** The stops crowds have told the party of. */
-export const crowdTold = (w: World): number[] => LIST.flatMap((_, g) => { const f = w.folk!.crowd, k = f[at(g, S.told)] - 1, on = f[at(g, S.said)] + (f[at(g, S.line)] ? 1 : 0); return k >= 0 && on > script(w, g).findIndex((q) => q.does === D.points) ? [k] : []; });
+export const crowdTold = (w: World): number[] => LIST.flatMap((_, g) => { const f = w.folk!.crowd, k = f[at(g, S.told)] - 1, on = f[at(g, S.said)] + (f[at(g, S.line)] ? 1 : 0); const points = script(w, g).findIndex((q) => q.does === D.points); return k >= 0 && points >= 0 && on > points ? [k] : []; });
+/** Who begins to tell this land's story, by their number in STOPS, as long as they have something of it to tell that the party hasn't heard; else -1. */
+export const opensNow = (w: World): number => { const t = taleOf(w); return t && taleStage(w) < 2 && !crowdDone(w, t.opens) ? STOPS.findIndex((s) => s.id === t.opens) : -1; };
 
 /** Where the one who speaks stands with a wizard, and where the other does. */
 function besideOf(w: World, g: number, second: boolean, i: number): Post | undefined {
@@ -460,7 +465,7 @@ function talksNear(w: World, g: number, q: number): boolean {
 function speakers(w: World, g: number, d: number): boolean {
   const f = w.folk!.crowd, b = w.bodies, by: [number, number][] = [], { cast } = LIST[g].c, speaks = (n: number): boolean => works(w, g, n) && (!!cast || !isGlad(lookOf(w, g, n)));
   if (LIST.some((_, q) => q !== g && talksNear(w, g, q))) return false; // (one thing told at a time)
-  each(w, g, (n, i) => { const [seat, e] = nearest(w, b.x[i], b.y[i]); if (seat >= 0 && speaks(n) && clearWay(w, b.x[i], b.y[i], b.x[seat], b.y[seat])) by.push([e, n]); });
+  each(w, g, (n, i) => { const [seat, e] = nearest(w, b.x[i], b.y[i]); if (seat >= 0 && speaks(n) && (e < B.across || clearWay(w, b.x[i], b.y[i], b.x[seat], b.y[seat]))) by.push([e, n]); });
   by.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   if (cast) { const near = by[0]?.[0]; by.sort((p, q) => p[1] - q[1]); if (by.length) by[0][0] = near; } // (each has their own words)
   if (!by.length || by[0][0] > d) return false;
@@ -536,8 +541,8 @@ function lives(w: World, g: number, n: number, i: number): void {
   does(w, g, n, there && Math.floor(w.clock[0] / T(2.4)) % 2 === (n & 1) ? D.speaks : D.stands);
 }
 
-/** Those who sit tied: a word under their breath to a wizard close by, one of them at a time and the nearest first. */
-function hushes(w: World, g: number): void {
+/** Those who sit tied, or crouch with no enemy near them: a word under their breath to a wizard close by, one of them at a time and the nearest first. */
+function hushes(w: World, g: number, road: Road): void {
   const f = w.folk!.crowd, b = w.bodies; let who = -1, d: number = B.hush, busy = false;
   each(w, g, (n, i) => {
     const o = of(g, n, 0), e = nearest(w, b.x[i], b.y[i])[1];
@@ -545,7 +550,7 @@ function hushes(w: World, g: number): void {
     if (f[o + Q.says] && ++f[o + Q.there] > T(B.hushed)) f[o + Q.says] = f[o + Q.there] = 0;
     busy ||= f[o + Q.says] > 0;
     if (!f[o + Q.says]) f[o + Q.there] = e < B.hush ? f[o + Q.there] + 1 : 0;
-    if (e < d && !f[o + Q.word] && LIST[g].c.hush![n]) { d = e; who = n; }
+    if (e < d && !f[o + Q.word] && LIST[g].c.hush![n] && (LIST[g].c.tied || !danger(w, i, road))) { d = e; who = n; }
   });
   if (busy || who < 0 || f[of(g, who, Q.there)] < T(B.hushes)) return;
   f[of(g, who, Q.says)] = 1; f[of(g, who, Q.there)] = 0; f[of(g, who, Q.word)] = T(B.word + B.hushed);
@@ -564,7 +569,7 @@ export function tickCrowds(w: World, road: Road): void {
       if (f[at(g, S.phase)] !== P.caught) phase(w, g, P.caught);
       if (w.clock[0] % T(1) === 0) for (const n of c.caught) if (n < spots(w, g).length && bodyOf(w, g, n) < 0 && (n !== c.brought || haulPhase(w) === HAUL_PHASE.gone)) appears(w, g, n, crouches(g, n), road.tag);
       each(w, g, (n) => { f[of(g, n, Q.t)]++; });
-      if (c.hush) hushes(w, g);
+      if (c.hush) hushes(w, g, road);
       continue;
     }
     // (captives on their way home are seen to wherever they have got to)

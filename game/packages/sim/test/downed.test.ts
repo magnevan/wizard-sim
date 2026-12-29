@@ -1,5 +1,5 @@
 /** Downed on foot in the battery's fight (#433): friends heal you back from below zero, a won step gets you up, and everyone down starts the step over. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { ARCH, BSTEP, BTN, EL, KIND, MAX_SEATS, NO_INPUT, SINK, T, WARD, WELL, createWorld, infused, runeMax, spawnEnemy, step, type Room, type World } from '../src';
 import { BWAVES } from '../src/battery-waves';
 import { siteOf } from '../src/battery';
@@ -100,7 +100,22 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
   const run = (w: World, s: number, input = busy()) => { for (let i = 0; i < T(s); i++) { w.enc.state[2] = T(60); step(w, input); } };
   const heal = (w: World, t: number, hp: number) => { const els = new Uint8Array(N_EL); els[EL.life - 1] = 1; applyHit(w, t, els, 0, { scale: hp / 14, heal: true, scald: false, freeze: false, source: 0, dirX: 1, dirY: 0, push: 0 }); };
 
+  // Sinking is a knob, 0 in the game: these set a rate of their own.
+  const RATE = SINK.rate, sinks = () => { SINK.rate = 0.05; };
+  afterEach(() => { SINK.rate = RATE; });
+
+  it('you lose no life while you lie there, and a friend can still get you up after a minute', () => {
+    const w = pair(), max = w.bodies.maxHp[1];
+    fall(w, 1); step(w, busy()); step(w, busy());
+    const hp = w.bodies.hp[1];
+    run(w, 60);
+    expect([w.bodies.hp[1], w.bodies.downed[1], w.battery!.out[1]]).toEqual([hp, 1, 0]);
+    heal(w, 1, 2 * max); step(w, busy());
+    expect(w.bodies.downed[1]).toBe(0);
+  });
+
   it('you fall to below zero, sink, and are out at the floor: healing no longer reaches you', () => {
+    sinks();
     const w = pair(), max = w.bodies.maxHp[1];
     fall(w, 1); step(w, busy()); step(w, busy());
     expect(w.bodies.hp[1]).toBeCloseTo(-SINK.start * max, 0);
@@ -226,6 +241,7 @@ describe.each(WORLDS)('downed in the battery\'s fight, in %s', (room, checkpoint
   });
 
   it('nothing heals or picks whoever is out', () => {
+    sinks();
     const w = pair(), b = w.bodies, max = b.maxHp[1];
     fall(w, 1); step(w, busy()); step(w, busy());
     expect(nearest(w, b.x[0], b.y[0], 20, [0], b.team[0])).toBe(1);

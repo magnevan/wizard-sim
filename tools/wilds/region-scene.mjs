@@ -662,7 +662,14 @@ for (const s of spots) {
 // `way-<n>`: points 34 u apart along every road, by how far they are from the start; the woodcutters' help and the ambush's wait at some by their numbers
 {
   const pts = edges.filter((e) => !e.track).flatMap((e) => e.pts.map((p, i) => ({ p, e, i, far: e.a.far + i * 2 })).filter((q) => q.i % 17 === 8 && !spots.some((s) => dist([s.x, s.y], q.p) < 5))).sort((a, b) => a.far - b.far);
-  const give = (s, by) => by.forEach(([num, d]) => { if (!s || !pts[num]) return; const i = clamp(s.i + Math.round(d / 2), 2, s.e.pts.length - 3), to = pts.findIndex((q) => q.e === s.e && Math.abs(q.i - i) <= 9); const p = { p: s.e.pts[i], e: s.e, i, far: pts[num].far }; if (to >= 0 && to !== num) pts[to] = pts[num]; pts[num] = p; });
+  // (`d` u up the road from stop s, or down it where it soon ends that way. The point that was there takes the old place, but never one just given: two of them can be nearer each other than two points are.)
+  const given = new Set(), give = (s, by) => by.forEach(([num, d]) => {
+    if (!s || !pts[num]) return;
+    const end = s.e.pts.length - 3, up = clamp(s.i + Math.round(d / 2), 2, end), i = (up - s.i) * 4 < d ? clamp(s.i - Math.round(d / 2), 2, end) : up;
+    const to = pts.findIndex((q, n) => !given.has(n) && q.e === s.e && Math.abs(q.i - i) <= 9), p = { p: s.e.pts[i], e: s.e, i, far: pts[num].far };
+    if (to >= 0 && to !== num) pts[to] = pts[num];
+    pts[num] = p; given.add(num);
+  });
   give(spot.cutters, [[6, 44], [7, 60]]); give(spot.ambush, [[12, 46], [13, 60], [14, 76]]);
   pts.forEach((q, k) => mark(`way-${k}`, ...q.p));
 }

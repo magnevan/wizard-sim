@@ -15,6 +15,7 @@ export const PODDED: readonly string[] = ['oatfield', 'village'];
 
 const CAMP_CREWS: readonly Crew[] = [{ sees: 5.5 }, { sees: 5.5, follows: { crew: 0, secs: 4, heard: true } }];
 export const FURROW_TALE: Tale = {
+  opens: 'calm-turid',
   ends: 'farm',
   others: {
     // (all with their backs to whoever comes from anywhere but the furrow; whoever is struck first has a few seconds before the drum turns the others round)

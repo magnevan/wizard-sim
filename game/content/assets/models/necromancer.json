@@ -23,6 +23,14 @@
   "rise": {
    "source": "rise",
    "duration": 1.8333
+  },
+  "call": {
+   "source": "call",
+   "duration": 3.2
+  },
+  "alone": {
+   "source": "alone",
+   "duration": 3.0
   }
  },
  "attacks": [

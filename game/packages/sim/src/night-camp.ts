@@ -8,7 +8,7 @@
  */
 import { ARCH, standsBy } from './archetypes';
 import { workAdd } from './work';
-import { T } from './config';
+import { CAMPING, T } from './config';
 import { HOUR } from './day';
 import { SINK, TIRED } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
@@ -81,7 +81,7 @@ export const NIGHT = {
   first: 0.4, rest: 12,
   /** Runes you wake with, a share, when nothing was set; and s that those round you take to be on you. */
   caughtOut: 0.5, pause: 0.7,
-  /** The share of your health that a cooked meal adds, until you first go down; and runes that attuning adds, for good. */
+  /** The share of your health that a cooked meal adds, until you first go down; and runes that attuning adds, until the next night. */
   meal: 0.4, attunes: 1,
   /** Each night lost brings so many fewer, down to `least`. */
   fewer: 2, least: 3,
@@ -122,7 +122,7 @@ export const newNight = (): Night => ({
   state: new Int32Array(9), act: new Uint8Array(MAX_SEATS), el: new Uint8Array(MAX_SEATS), sit: new Uint8Array(MAX_SEATS), ready: new Uint8Array(MAX_SEATS), still: new Uint8Array(MAX_SEATS),
   hold: new Uint8Array(MAX_SEATS), aim: new Float64Array(MAX_SEATS * 2), was: new Uint16Array(MAX_SEATS), mute: new Uint8Array(MAX_SEATS), drag: new Uint8Array(MAX_SEATS), from: new Float64Array(MAX_SEATS * 2),
   trap: new Uint8Array(TRAPS), trapAt: new Float64Array(TRAPS * 2), trapHalf: new Float64Array(TRAPS * 2), sprung: new Uint8Array(TRAPS),
-  fed: new Uint8Array(MAX_SEATS), gift: new Uint8Array(MAX_SEATS * N_EL), dark: new Float64Array(1),
+  fed: new Uint8Array(MAX_SEATS), gift: new Uint8Array(MAX_SEATS * N_EL), had: new Uint8Array(MAX_SEATS * N_EL), dark: new Float64Array(1),
   yes: new Uint8Array(MAX_SEATS), at: new Float64Array((AT.seat + MAX_SEATS) * 2), since: new Float64Array(4),
 });
 
@@ -519,6 +519,8 @@ export function nightStand(w: World, i: number): [number, number] | undefined {
   return d > NIGHT.strays ? [f.x + (dx / d) * NIGHT.strays * 0.9, f.y + (dy / d) * NIGHT.strays * 0.9] : undefined;
 }
 
+/** How many play in the party; somebody who has touched nothing for a while isn't counted. */
+export function partySize(w: World): number { let n = 0; for (let i = 0; i < MAX_SEATS; i++) if (asked(w, i)) n++; return n; }
 /** Is anything of the party's own laid out round the camp: a glyph, a turret, a wall that stands? */
 function laidOut(w: World): boolean {
   const d = w.devices, f = nightFire(w)!;
@@ -556,10 +558,13 @@ function sprungBy(w: World, m: Spot): number {
 
 /** It is dark and everybody sleeps, or watches: what the evening was spent on counts from now, and they come. */
 function deepNight(w: World): void {
-  const n = w.night!, st = n.state, b = w.bodies, f = nightFire(w)!, fed = cook(w) >= 0;
+  const n = w.night!, st = n.state, b = w.bodies, f = nightFire(w)!, fed = cook(w) >= 0, keeps = partySize(w) <= CAMPING.keeps;
+  n.had.set(n.gift);
   for (let i = 0; i < MAX_SEATS; i++) {
+    if (w.seats.active[i]) n.gift.fill(0, i * N_EL, (i + 1) * N_EL); // (one attunement at a time: this night's, or none; whoever isn't here keeps theirs)
+    if (!keeps && n.act[i] !== CAMP_ACT.watch) letAllGo(w, i);
     n.fed[i] = fed && w.seats.active[i] ? 1 : 0;
-    if (n.act[i] === CAMP_ACT.attune) n.gift[i * N_EL + n.el[i] - 1] += NIGHT.attunes;
+    if (n.act[i] === CAMP_ACT.attune) n.gift[i * N_EL + n.el[i] - 1] = NIGHT.attunes;
     n.hold[i] = HOLD.none;
   }
   const watch = n.act.some((a, i) => a === CAMP_ACT.watch && !!w.seats.active[i]), nothing = !watch && !n.trap.some((v) => v) && !laidOut(w), way = wayTonight(w), off = (m: Spot): number => len(m.x - f.x, m.y - f.y);
@@ -625,9 +630,10 @@ export function nightLost(w: World): boolean {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (isVisitor(w, i)) { b.kind[i] = KIND.none; w.trip!.stop[i] = 0; }
   for (let i = 0; i < MAX_SEATS; i++) {
     b.heldBy[i] = -1; // (whoever held them is gone)
-    const had = i * N_EL + n.el[i] - 1;
-    if (n.act[i] === CAMP_ACT.attune) n.gift[had] = Math.max(0, n.gift[had] - NIGHT.attunes); // (it comes with the night they sleep through; becoming exhausted in the fight has taken it already)
-    if (tiredState(w, i) === TIRED_STATE.exhausted) takeUp(w, i, CAMP_ACT.none); // (only sleep is left to them)
+    // (an attunement comes with the night they sleep through: until then they have what the last one gave, unless they are exhausted, and then only sleep is left to them)
+    const worn = tiredState(w, i) === TIRED_STATE.exhausted;
+    for (let e = i * N_EL; e < (i + 1) * N_EL; e++) n.gift[e] = worn ? 0 : n.had[e];
+    if (worn) takeUp(w, i, CAMP_ACT.none);
   }
   n.state[NS.lost]++; n.state[NS.later] = 0; n.fed.fill(0); n.sit.fill(0); n.ready.fill(0); n.sprung.fill(0); n.dark[0] = 1;
   enter(w, NIGHT_PHASE.lit);
@@ -697,7 +703,7 @@ export function tickNight(w: World): boolean {
   }
   return false;
 }
-/** Runes of element id that nights by the fire have given seat i on top of their own. There is no most. */
+/** Runes of element id that the last night by the fire has given seat i on top of their own. */
 export const nightRunes = (w: World, i: number, id: number): number => w.night?.gift[i * N_EL + id - 1] ?? 0;
 /** The share of their health that last night's meal adds to seat i. */
 export function nightMeal(w: World, i: number): number { return w.night?.fed[i] ? NIGHT.meal : 0; }

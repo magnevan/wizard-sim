@@ -33,8 +33,6 @@ const CSS = `
 .ph { font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; color: #f3e6cc; }
 .ph img { position: absolute; display: block; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 .ph .a { position: absolute; }
-/* (soft dark behind the block, so it reads on sunlit ground) */
-.ph .dim { position: absolute; border-radius: 40px; background: radial-gradient(closest-side, #0d0610b0, #0d061066 70%, #0d061000); }
 /* a cap: three stacked faces (raised, pressed, lit), its icon, key plate and pips */
 .cap { position: absolute; width: 76px; height: 72px; }
 .cap img { position: absolute; }

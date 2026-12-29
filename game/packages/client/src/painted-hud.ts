@@ -99,7 +99,6 @@ export class PaintedHud {
     ensureHudStyle();
     const r = this.root;
     r.style.cssText = `position:absolute;left:0;bottom:0;width:${ROOT_W}px;height:${ROOT_H}px;transform-origin:0 100%;pointer-events:none;user-select:none;z-index:4;display:none;`;
-    r.append(place(mk('div', 'dim'), -50, -14, KEYS_W + 130, ROOT_H + 60));
     const board = place(mk('div', 'a'), KEYS.x, KEYS.y); board.style.cssText += `;transform:scale(${KEYS.k});transform-origin:0 0`; r.append(board);
     // the rune keyboard: Q W E R T over A S D F G, the lower row shifted a third of a key right
     KEY_ROWS.forEach((keys, rowN) => {

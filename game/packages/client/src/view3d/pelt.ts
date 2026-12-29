@@ -19,6 +19,9 @@ const HAIRS = 10, PUFFS = 14;
 /** The shortest fur drawn, as a share of the animal's height. */
 const BARE = 0.003;
 
+/** What the moon gives a coat, and how much of it. */
+const MOON = 0xc9d6ff, CATCHES = 0.34;
+
 const smooth = (a: number, b: number, x: number): number => THREE.MathUtils.smoothstep(x, a, b);
 
 /** For each point of a body (front toward +z): xyz which way the fur lies, w how long it is. Legs and face have next to none. */
@@ -158,8 +161,11 @@ export class Pelt {
   private readonly eyes: THREE.Sprite[] = [];
   private readonly made: THREE.Material[] = [];
 
-  /** `pale`: how silver the outside of its smoke is, 0 (all black) to 1. */
-  constructor(private readonly body: THREE.SkinnedMesh, spec: PeltSpec, pale = 0) {
+  private readonly coat: THREE.MeshStandardMaterial[] = [];
+  private shine = 0;
+
+  /** `pale`: how silver the outside of its smoke is, 0 (all black) to 1. `moon`: its coat can catch the moon (`update`). */
+  constructor(private readonly body: THREE.SkinnedMesh, spec: PeltSpec, pale = 0, moon = false) {
     const { hair, puffs, high } = shapesOf(body.geometry, spec.mane), map = (body.material as THREE.MeshStandardMaterial).map;
     const u = this.u = { uT: { value: Math.random() * 50 }, uGo: { value: 0 }, uSmoke: { value: 0 }, uHigh: { value: high } };
     const round = new THREE.Sphere(new THREE.Vector3(0, high / 2, 0), high * 1.4);   // (holds every move and the smoke's tail)
@@ -169,6 +175,7 @@ export class Pelt {
     const skin = patch(new THREE.MeshStandardMaterial({ map, roughness: 0.95 }), u, 'pelt-skin', '', 'vec3 transformed = position;', '', KEPT);
     moodLit(skin); body.material = skin; this.made.push(skin); body.boundingSphere = round;
     const loose = patch(new THREE.MeshStandardMaterial({ map, roughness: 0.95 }), u, 'pelt-hair', HAIR_VERT, HAIR_MOVE, HAIR_FRAG, HAIR_MAP);
+    if (moon) for (const m of [skin, loose]) { m.emissive.setHex(MOON); m.emissiveMap = map; m.emissiveIntensity = 0; this.coat.push(m); }
     moodLit(loose); this.hair = over(hair, loose); this.hair.receiveShadow = true;
     this.core = over(body.geometry, patch(new THREE.MeshBasicMaterial({ color: 0x010103 }), u, 'pelt-core', '', 'vec3 transformed = position - normal * uHigh * 0.012;', '', 'if (toGo(vRest) > 0.0) discard;'));
     this.puffs = over(puffs, new THREE.ShaderMaterial({ uniforms: { ...u, ...NOISE_U, uPale: { value: pale } }, vertexShader: SMOKE_VERT, fragmentShader: SMOKE_FRAG, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
@@ -183,13 +190,14 @@ export class Pelt {
     this.u.uSmoke.value = smoke;
     this.body.visible = this.hair.visible = smoke < 1; this.core.visible = this.puffs.visible = smoke > 0;
     this.body.castShadow = smoke < 0.5;   // (smoke throws no shadow)
-    for (const e of this.eyes) { e.visible = smoke > 0.6; e.material.opacity = smooth(0.6, 1, smoke); }
+    for (const e of this.eyes) { e.visible = smoke > 0.6 || this.shine > 0; e.material.opacity = Math.max(smooth(0.6, 1, smoke), this.shine); }
   }
 
-  /** Its next `dt` s. `go`: how fast it goes, 0 to 1 at a full run; `smoke`: how much of it is smoke. */
-  update(dt: number, go: number, smoke: number): void {
+  /** Its next `dt` s. `go`: how fast it goes, 0 to 1 at a full run; `smoke`: how much of it is smoke; `shine`: how far its eyes and coat catch the light in the dark. */
+  update(dt: number, go: number, smoke: number, shine = 0): void {
     this.u.uT.value += dt; this.u.uGo.value += (go - this.u.uGo.value) * Math.min(1, dt * 6);
-    if (smoke !== this.u.uSmoke.value) this.set(smoke);
+    for (const m of this.coat) m.emissiveIntensity = shine * CATCHES;
+    if (smoke !== this.u.uSmoke.value || shine !== this.shine) { this.shine = shine; this.set(smoke); }
   }
 
   dispose(): void { for (const m of this.made) m.dispose(); }

@@ -259,7 +259,7 @@ export const CROWDS: readonly Crowd[] = [
   {
     id: 'calm-inn', caught: [], calm: true, stays: true, rooted: true, cast: [7], names: ['Rosa'], when: 'day', also: true,
     first: [[]], tells: [{ stop: 'camp', say: { by: A, text: "Goblins had them off my wall. They went {way}. Good riddance!", secs: 4.2, does: D.points } }], gift: [],
-    words: ["The goblins took them. Good riddance. Don't bring them back here!", 'They hung there one night, dripping. On my door!'],
+    words: ["The goblins took them. Good riddance. Don't bring them back here!", 'They hung there one night, dripping. On my door!', "Out after dark? Put Fire in whatever you're holding. Wolves can't stand it."],
   },
   {
     id: 'calm-lit', caught: [], calm: true, stays: true, rooted: true, cast: [13, 1, 12, 11], names: ['Halvard', 'Signe', 'Edda', 'Per'], when: 'after',
@@ -285,7 +285,7 @@ export const CROWDS: readonly Crowd[] = [
     id: 'calm-egil', caught: [], calm: true, stays: true, rooted: true, high: true, cast: [4], names: ['Egil'], when: 'before',
     first: [[{ by: A, text: 'Up here! Is it gone? I thought it was just a big one.', secs: 4 }, { by: A, text: "I shot it. Then it got up. I've been in this tree for a week.", secs: 4.4 }, { by: A, text: "You can't give it anything. It's smoke! You'd have to make it solid first.", secs: 4.8 }, { by: A, text: 'It ran into a stone once, and went white all over. Then it looked at me.', secs: 4.6 }]],
     tells: [{ stop: 'oldstones', say: { by: A, text: "It's at the old stones every night, {way}.", secs: 3.4, does: D.points } }], gift: [],
-    words: ["I can't shoot it again. I've tried. It goes straight through.", "No, I'm not coming down. You come up."],
+    words: ["I can't shoot it again. I've tried. It goes straight through.", "No, I'm not coming down. You come up.", "There's wolves too, after dark. Put Fire in whatever you're holding and they keep off."],
   },
   {
     id: 'calm-egil-still', caught: [], calm: true, stays: true, rooted: true, high: true, cast: [4], names: ['Egil'], when: 'after',

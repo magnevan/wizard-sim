@@ -290,7 +290,7 @@ export class ChallengePanel {
     if (who.players === 1) row.append(this.button('Watch it back', () => this.watch()));
     row.append(this.button('List', () => this.toList()));
     return [
-      h('h2', '', f.name), table, h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`),
+      h('h2', '', f.name), ...this.made(), table, h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`),
       h('p', '', 'Did you face that choice?'), met, row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
     ];
   }

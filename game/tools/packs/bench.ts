@@ -199,7 +199,7 @@ export function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
     else if (fallen >= 0 && has(EL.life)) { m.friend = fallen; m.plan = [EL.life]; m.button = BTN.force; m.hold = 165; m.ring = m.drop = false; m.rest = Math.min(m.rest, 10); }
   }
   const spares = m.more && p.saves !== undefined && !hurt && foes.length <= p.saves, ready = !spares || free.length > 3;
-  if (m.friend >= 0 && (!b.downed[m.friend] || !m.plan.length && !m.hold)) { if (!m.plan.length) m.hold = 0; m.friend = -1; m.rest = 20; }
+  if (m.friend >= 0 && (!b.downed[m.friend] || !m.plan.length && !m.hold)) { m.plan = []; m.hold = 0; m.friend = -1; m.rest = 20; }
   const heals = m.friend >= 0;
   if (heals) { const dx = b.x[m.friend] - x, dy = b.y[m.friend] - y, far = Math.hypot(dx, dy); if (far > 7) { mx += (dx / far) * 1.5; my += (dy / far) * 1.5; } }
   if (p.casts && (heals || !m.leaving || m.button === BTN.self && (m.plan.length || m.hold))) {

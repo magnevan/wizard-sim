@@ -78,6 +78,7 @@ import { ChairView, chairBodyFx } from './chair';
 import { RickView } from './rick';
 import { CarriedView, carriedBodyFx } from './carried';
 import { BondsView } from './bonds';
+import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
 import { FurrowView } from './furrow';
 import { StagView } from './stag';
@@ -249,7 +250,7 @@ export class View3D implements GameView {
   private carried: CarriedView | null = null;
   private chair: ChairView | null = null;
   private rick: RickView | null = null;
-  private bonds: BondsView | null = null;
+  private bonds: BondsView | null = null; private graveMagic: GraveMagic | null = null;
   /** When each of the dead last took a wound for the one who holds it up, in ticks. */
   private readonly wounds = new Map<number, { by: number; tick: number }>();
   private foesAsked = -1e6;
@@ -1111,6 +1112,8 @@ export class View3D implements GameView {
       if (w.trip && Math.abs(w.clock[0] - this.foesAsked) > 60) { this.foesAsked = w.clock[0]; for (const s of stopsNow(w)) if (s.phase === STOP_PHASE.laid || s.phase === STOP_PHASE.fight) for (const { arch } of foesAt(w, s.k)) if (FOE_MODEL[arch]) model(FOE_MODEL[arch]); } // (whoever still comes there is fetched before they stand there)
       for (const [j, { by, tick }] of this.wounds) if (w.clock[0] - tick > 40 || w.clock[0] < tick) this.wounds.delete(j); else if (w.bodies.hp[j] <= 0 && w.bodies.hp[by] > 0) held.push([by, j]); // (the last one it took is seen to arrive)
       if (held.length) (this.bonds ??= new BondsView(this.scene)).sync(held, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (j) => (w.clock[0] + alpha - (this.wounds.get(j)?.tick ?? -1e6)) / 60); else this.bonds?.hide();
+      if (onRoad && markerOf(w.def, 'barrow')) this.graveMagic ??= new GraveMagic(this.spells.stage.scene, (m) => this.spells.pieces.later(m));
+      this.graveMagic?.sync(w, dt, more, (i, name) => this.bodies.heldAt(i, name), ground, this.spells.lights.glow);
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();
       loadGate(w);

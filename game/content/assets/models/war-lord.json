@@ -15,6 +15,34 @@
   "idle": {
    "source": "idle",
    "duration": 2
+  },
+  "swing": {
+   "source": "swing",
+   "duration": 2
+  },
+  "reach": {
+   "source": "reach",
+   "duration": 1.5
+  },
+  "daze": {
+   "source": "daze",
+   "duration": 2.2
+  },
+  "snatch": {
+   "source": "snatch",
+   "duration": 2.6
+  },
+  "sits": {
+   "source": "sits",
+   "duration": 1.2
+  },
+  "sat": {
+   "source": "sat",
+   "duration": 2
+  },
+  "pot": {
+   "source": "pot",
+   "duration": 2
   }
  },
  "attacks": [],
@@ -53,6 +81,7 @@
   "RightLeg",
   "RightFoot",
   "RightToeBase",
-  "RightToe_end"
+  "RightToe_end",
+  "held"
  ]
 }

@@ -30,6 +30,10 @@ export const MOMENTS = {
   letterLines: { id: 7, clip: 'reads', s: 4 }, letterWagon: { id: 8, clip: 'reads', s: 3.6 }, letterNot: { id: 9, clip: 'reads', s: 5 }, letterHome: { id: 10, clip: 'reads', s: 6 },
   /** King Sverre blows his horn, and Yrsa sinks to her knees (oath-king.ts). */
   horn: { id: 6, clip: 'kneel', s: 5 },
+  /** The white stag is up again and calls the wolves; it strikes the ground, and the stones crack; and with its antlers back the curse goes out of it and its herd (stag.ts). It is no body with clips: view3d/stag-moments.ts moves it. */
+  calls: { id: 11, clip: '', s: 4.4 }, strikes: { id: 12, clip: '', s: 4.2 }, whole: { id: 13, clip: '', s: 5.2 },
+  /** Nobody carries the gang's chief any more, and he hasn't noticed; and he looks round at a whole village (chair.ts). */
+  hangs: { id: 14, clip: 'sit', s: 4.3 }, village: { id: 15, clip: 'get-up', s: 5.2 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES: MomentName[] = [];

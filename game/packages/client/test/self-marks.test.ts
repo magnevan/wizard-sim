@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { concMax, createWorld, type World } from '@wizard-sim/sim';
 import { barsOn, healthClass } from '../src/self-marks';
@@ -26,4 +28,13 @@ describe('the bars over your own wizard', () => {
   });
 
   it('go from green over amber to red', () => { expect([1, 0.51, 0.5, 0.26, 0.25, 0].map(healthClass)).toEqual(['', '', 'half', 'half', 'low', 'low']); });
+
+  it('wear no class that another panel hangs a rule for its pictures on', () => {
+    const src = join(__dirname, '../src'), own = readFileSync(join(src, 'self-marks.ts'), 'utf8');
+    const worn = new Set([...own.matchAll(/(?:mk\('\w+', |new Bar\('[\w-]+', |img\([^,()]+, )'([\w -]+)'/g)].flatMap((m) => m[1].split(' ')));
+    expect(worn.has('fill') && worn.has('glow')).toBe(true);
+    const clash: string[] = [];
+    for (const f of readdirSync(src)) if (f.endsWith('.ts') && f !== 'self-marks.ts') for (const m of readFileSync(join(src, f), 'utf8').matchAll(/^\s*\.([\w-]+) (?:img|s|div)\b/gm)) if (worn.has(m[1]) && m[1] !== 'ph') clash.push(`${f}: .${m[1]}`);
+    expect(clash).toEqual([]);
+  });
 });

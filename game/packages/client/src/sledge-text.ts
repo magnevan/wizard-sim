@@ -4,7 +4,7 @@ import type { YardPrompt } from './yard-text';
 
 /** s each stands. */
 const STANDS = 9;
-const UP: YardPrompt = { head: 'Walk up the slope', keys: [] }, ICE: YardPrompt = { head: 'He is behind his ice. Make a hole in it', keys: [] }, COAT: YardPrompt = { head: 'He wears what is left of the ice', keys: [] };
+const UP: YardPrompt = { head: 'Walk up the slope', keys: [] }, ICE: YardPrompt = { head: 'He is behind his ice. Make a hole in it', keys: [] }, COAT: YardPrompt = { head: 'He wears the last of the ice. Melt it, and stop the buckets', keys: [] };
 
 export function sledgePrompt(w: World): YardPrompt | undefined {
   const q = warNow(w);

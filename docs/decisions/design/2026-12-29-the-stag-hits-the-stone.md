@@ -18,6 +18,8 @@ A wall somebody raises stops it too, for half as long, and not twice within a sh
 
 **How it looks.** The herd is black smoke with pale eyes. The stag's smoke is silver, because in a ring of eight the party has to see at once which one to lead. The lamps' edges are drawn only once there are wolves to stay out.
 
+**Between the rounds** everybody [stands still for it](2026-12-29-the-fight-stands-still.md), three times, a few seconds each. It gets up, throws its head back and calls, and for as long as it does its own white head stands out of the smoke: black smoke rolls out over the ground, and out in the wood pairs of eyes open one after another. It rears and brings its hooves down: cracks of pale light run to every stone and all of them shake, but only on the two carved ones the light stays. And when it has its antlers they light up, it gets to its feet, and a warm light runs out from it; as that passes them the lamps catch and the others turn from smoke to living deer. Each says what the next round is about (wolves, stones that break, the end of it) before it hurts anybody.
+
 **Why.** The user's words on the story: "Just lighting torches with fire feels trivial", and the stone circle should be larger. Here the lamps are something to keep alight while something else goes on.
 
 **Trade-off.** Damage alone does nothing for most of the fight, which can annoy whoever built for damage. The openings are frequent (the stag's turn is every third) and long enough to spend everything on.

@@ -1,0 +1,33 @@
+# Says on a PR's newest commit whether all its checks are green, as one status, `ready to merge` (tools/ci/ready.mjs).
+# main's ruleset requires that status, so a PR with auto-merge on is merged by GitHub as soon as it turns green.
+# GitHub always runs this file, and the script, as they are on main. why: code/2026-12-30-one-status-for-all-checks
+name: Ready
+
+on:
+  workflow_run:
+    workflows: ['Check', 'Net check', 'Browser check', 'Frame cost', 'Pictures', 'Motion check', 'Regen check']
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  statuses: write
+
+# (one at a time for a commit, so that the last to end is the last to write)
+concurrency:
+  group: ready-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  ready:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/ci
+      - run: node tools/ci/ready.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}

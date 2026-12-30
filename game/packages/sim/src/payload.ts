@@ -5,7 +5,7 @@
 import { compile, type Mod, type SpellSpec } from './compile';
 import { SHAPES } from './config';
 import { queueFromCounts } from './elements';
-import { applyHit, type HitOpts } from './hit';
+import { applyHit, leakedTo, type HitOpts } from './hit';
 import { MOD_ID, PF, type World } from './world';
 
 export interface Payload {
@@ -52,7 +52,7 @@ export function hitOpts(p: Payload, source: number, scale: number, dirX = 0, dir
 
 export function hitEvent(w: World, i: number, dealt: number, look: number, src = -1): void {
   if (!dealt) return;
-  w.events.push({ tick: w.clock[0], kind: dealt > 0 ? 'hit' : 'heal', who: i, src, x: w.bodies.x[i], y: w.bodies.y[i], amount: Math.abs(dealt), look });
+  w.events.push({ tick: w.clock[0], kind: dealt > 0 ? 'hit' : 'heal', who: i, src, x: w.bodies.x[i], y: w.bodies.y[i], amount: Math.abs(dealt), look, ...(leakedTo(i) ? { blunted: 1 as const } : {}) });
 }
 
 export function hit(w: World, i: number, p: Payload, o: HitOpts, event = true): number {

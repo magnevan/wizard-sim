@@ -41,7 +41,8 @@ if (!flags.noBuild) {
   if (r.status) process.exit(r.status);
 }
 
-const index = (used, which = recordings) => JSON.stringify({ list: which.map(({ file, title: t, moments }) => ({ file, title: t, moments })), used });
+const sounds = new Set();
+const index = (used, which = recordings) => JSON.stringify({ list: which.map(({ file, title: t, moments }) => ({ file, title: t, moments })), used, sounds: [...sounds] });
 const page = readFileSync(join(DIST, 'recording.html'), 'utf8').replace(/<title>.*?<\/title>/, () => `<title>${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</title>`);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg' };
 /** A clear picture of one pixel, in place of each that the page loads but never draws with. */
@@ -80,21 +81,23 @@ async function visit(browser, root, extra, before, each, which = recordings, unm
 
 /** In the page: the whole recording as each of its players is followed, at the size of a stamp, drawn every `every` ticks as it plays. */
 const playSmall = async (every) => {
-  const { recording: x } = window, { stage, tape } = x, r = stage.renderer, used = new Set(), had = r.info.programs.length, late = [], t0 = performance.now(), whose = tape.seat;
+  const { recording: x } = window, { stage, tape } = x, r = stage.renderer, used = new Set(), had = r.info.programs.length, late = [], t0 = performance.now(), whose = tape.seat, heard = new Set();
   stage.small();
   for (const seat of [whose, ...tape.players.filter((p) => p !== whose)]) {
     x.follow(seat); x.go(x.from);
+    const ears = x.listener();
     for (let n = 0; !tape.over; n++) {
-      stage.beforeStep(tape.world); tape.step(); stage.afterStep(tape.world);
+      stage.beforeStep(tape.world); tape.step(); stage.afterStep(tape.world); ears.step(tape.world);
       if (n % every) continue;
       const n0 = r.info.programs.length;
       stage.draw(tape.world, 0, every / 60, tape.next);
       if (n && seat === whose && r.info.programs.length > n0) late.push(tape.tick);
       if (n % (every * 8) === 0) { stage.usedNow(used); await new Promise((ok) => setTimeout(ok)); }
     }
+    for (const c of ears.heard()) heard.add(c);
   }
   stage.usedNow(used);
-  return { ms: performance.now() - t0, used: [...used], had, now: r.info.programs.length, late };
+  return { ms: performance.now() - t0, heard: [...heard], used: [...used], had, now: r.info.programs.length, late };
 };
 
 /** Note in the page, before it starts, which pictures reach its graphics card. */
@@ -141,6 +144,7 @@ try {
       const seen = await p.evaluate(playSmall, 6);
       console.log(`${r.title}: looked through in ${(seen.ms / 1000).toFixed(0)} s, ${seen.used.length} materials, ${seen.now} shaders`);
       for (const m of seen.used) used.add(m);
+      for (const s of seen.heard) sounds.add(s);
       for (const path of await picturesDrawn(p)) drawn.add(path);
     }, [one]);
     for (const path of got) asked.add(path);
@@ -158,16 +162,25 @@ try {
   // (the pictures of the HUD, hud/, are the page's own and stay files; so does code)
   const pack = {}, whole = new Map(), loose = new Map(), land = new Map();
   let blank = 0;
-  for (const path of more) if (existsSync(join(DIST, path))) { if (asked.has(path)) drawn.add(path); else land.set(path, readFileSync(join(DIST, path))); }   // (one the room draws with too is sent whole)
+  for (const path of more) if (!path.startsWith('audio/') && existsSync(join(DIST, path))) { if (asked.has(path)) drawn.add(path); else land.set(path, readFileSync(join(DIST, path))); }   // (one the room draws with too is sent whole)
   if (inLand && ![...land.keys()].some((f) => f.endsWith('.glb'))) throw new Error('the landscape asked for no models: did it load?');
   const file = (path) => !path.startsWith('assets/') || /\.(js|css|json)$/.test(path);
   for (const path of asked) {
+    if (path.startsWith('audio/')) continue;   // (packed below)
     const body = extra.get(path) ?? readFileSync(join(DIST, path));
     if (file(path)) { whole.set(path, body); continue; }
     const idle = pictures.has(path) && !drawn.has(path);
     if (idle) blank++;
     loose.set(path, idle ? BLANK : body);
     pack[path] = loose.get(path).toString('base64');
+  }
+  // (as FLAC: a phone that can't read Ogg Vorbis reads that, and it adds no silence as MP3 does)
+  for (const id of sounds) {
+    const from = join(CLIENT, `public/audio/${id}.ogg`);
+    if (!existsSync(from)) continue;   // (one made in code)
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-i', from, '-ar', '32000', '-sample_fmt', 's16', '-f', 'flac', '-'], { maxBuffer: 1 << 26 });
+    if (r.status !== 0) throw new Error(`${from}: ${r.error ?? r.stderr}`);
+    loose.set(`audio/${id}.ogg`, r.stdout); pack[`audio/${id}.ogg`] = r.stdout.toString('base64');
   }
   const packed = JSON.stringify(pack);
   whole.set('pack.json', packed);

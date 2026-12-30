@@ -592,6 +592,12 @@ export const composeReload = (rand: Rand = Math.random): Plan => said('ballista:
 export const composeCrossbowReload = (rand: Rand = Math.random): Plan => said('crossbow:reload', ['crossbow-reloads', 2, 0.33], rand);
 export const composeBoltLands = (rand: Rand = Math.random): Plan => said('ballista:lands', ['ballista-hit', 4, 0.75], rand);
 export const composeWheelBlock = (rand: Rand = Math.random): Plan => said('wheel:block', ['wheel-block', 4, 0.44], rand);
+/** A shot on a goblin's shield: a knock on its boards, `worn` with a split in it. */
+export const composeShieldKnock = (how: 'wood' | 'worn', rand: Rand = Math.random): Plan => said(`shield:${how}`, how === 'wood' ? ['shield-knock', 5, 0.62] : ['shield-crack', 2, 0.62], rand);
+/** His shield gives way, and he goes down behind it. */
+export const composeShieldBreaks = (rand: Rand = Math.random): Plan => said('shield:breaks', ['guard-breaks', 2, 0.75], rand, 0.05);
+/** A shot broken on rock. */
+export const composeRockStops = (rand: Rand = Math.random): Plan => said('rock:stops', ['rock-stops', 3, 0.7], rand, 0.05);
 export const composeSting = (rand: Rand = Math.random): Plan => said('bees:sting', ['bees-sting', 3, 0.47], rand);
 export const composeBeesGone = (rand: Rand = Math.random): Plan => said('bees:gone', ['bees-die', 2, 0.2], rand);
 /** A swarm in the air: each at its own pitch, from anywhere in the recording. */

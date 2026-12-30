@@ -15,7 +15,7 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isBellPlace, isOx, charging, heaving, shadowless, windupOf, soakOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isBellPlace, isOx, charging, guardUp, heaving, shadowless, windupOf, soakOf, type World } from '@wizard-sim/sim';
 import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { restFace } from '../art/face-look';
@@ -58,7 +58,7 @@ const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 
 const WARDROBE = [['wizard'], ['raider-hooded'], ['raider-hooded', 'war-lord']] as const;
 
 /** One body as drawn: its holder (placed on the ground at the body's spot), and either a posed model or a stand-in. */
-interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null; /** How much bigger than itself it is drawn, and when that was last eased (s). */ grow?: number; grownAt?: number; /** How far an enemy has settled where it stands, 0 to 1 (STANDS), and when that was last eased (s). */ stood?: number; stoodAt?: number; /** How high a leap still has it off the ground, u (LEAPS), and when that was last eased (s). */ air?: number; airAt?: number }
+interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null; /** How much bigger than itself it is drawn, and when that was last eased (s). */ grow?: number; grownAt?: number; /** How far an enemy has settled where it stands, 0 to 1 (STANDS), and when that was last eased (s). */ stood?: number; stoodAt?: number; /** How high a leap still has it off the ground, u (LEAPS), and when that was last eased (s). */ air?: number; airAt?: number; /** How far a shield goblin has his shield up before him, 0 to 1, and when that was last eased (s). */ guard?: number; guardAt?: number; /** How much of that shield is gone since it burst, 0 to 1. */ burst?: number }
 /** s in which one killed as it climbs out of the ground comes up to lie on it. */
 const LOW_EASE = 0.35;
 /** (`low`: u below the ground that it died at, still climbing out: dead-rise.ts) */
@@ -275,7 +275,16 @@ export class Bodies3D {
             if (real.bodies.target[i] < 0) p.glance = (p.glance ?? 0) + sh.stood * lookAbout(ct, i);
           }
         }
-        if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash }; else this.frozenPose.set(i, p); }
+        // a shield goblin has his shield up for just as long as it stops anything
+        if (real.bodies.arch[i] === ARCH.shieldbearer && real.bodies.kind[i] === KIND.enemy) {
+          const to = guardUp(real, i) && !/^death|^fall|^rise/.test(p.move) ? 1 : 0;
+          sh.guard = sh.guard === undefined ? to : to + (sh.guard - to) * Math.exp(-14 * Math.min(0.1, Math.abs(ct - (sh.guardAt ?? ct))));
+          // (burst, it is gone until he is up again and brings out another)
+          sh.burst = this.track.shieldBurst(i) ? 1 : (sh.burst ?? 0) * Math.exp(-14 * Math.min(0.1, Math.abs(ct - (sh.guardAt ?? ct))));
+          sh.guardAt = ct;
+          p.shieldArm = sh.guard; p.shieldGone = sh.burst < 0.02 ? 0 : sh.burst;
+        }
+        if (s.frozen > 0 || stopped) { const held = this.frozenPose.get(i); if (held) p = { ...held, flash: p.flash, shieldArm: p.shieldArm, shieldGone: p.shieldGone }; else this.frozenPose.set(i, p); }
         else this.frozenPose.delete(i);
         // a Life ward's extra health: they stand a little taller while it lasts (the picture only: they are as easy to hit as before)
         const big = growthOf(real, i);

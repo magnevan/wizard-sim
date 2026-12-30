@@ -24,7 +24,7 @@ import { type Payload } from './payload';
 import { spawnEnemy } from './spawn';
 import { floorDisc } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { AI, KIND, MAX_BODIES, MAX_SEATS, MISSILE, type World } from './world';
+import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MISSILE, type World } from './world';
 
 const awake = (w: World, i: number): boolean => !w.bodies.stun[i] && !w.bodies.frozen[i] && !w.bodies.down[i];
 
@@ -123,6 +123,14 @@ export function wearGuard(w: World, j: number, amount: number): void {
   if (b.grabHp[j] < g.holds) return;
   b.grabHp[j] = 0;
   b.down[j] = Math.max(b.down[j], T(JOBS.guardFloors));
+  w.events.push({ tick: w.clock[0], kind: 'note', who: j, x: b.x[j], y: b.y[j], ev: EV.guardGone });
+}
+
+/** Where on body j's guard something going (dirX, dirY) toward body t is met: before him, as far to the side as it flies past his middle. */
+export function metAt(w: World, j: number, t: number, dirX: number, dirY: number): { x2: number; y2: number } {
+  const b = w.bodies, d = len(dirX, dirY) || 1, ux = dirX / d, uy = dirY / d, out = b.r[j] + 0.25;
+  const side = Math.max(-b.r[j], Math.min(b.r[j], (b.x[t] - b.x[j]) * -uy + (b.y[t] - b.y[j]) * ux));
+  return { x2: b.x[j] - ux * out - uy * side, y2: b.y[j] - uy * out + ux * side };
 }
 
 /** Does something going (dirX, dirY) meet body j's guard? */

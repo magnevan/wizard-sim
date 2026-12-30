@@ -469,6 +469,8 @@ export const EV = {
    * had all of it.
    */
   watchmanFalls: 170, watchmanWakes: 171, potBack: 172, supperOn: 173, supperOff: 174, supperOver: 175,
+  /** Notes for the view: a guard has stopped all it holds and throws its bearer `who` on his back (jobs.ts); a shot of `look` flying toward (x2, y2) broke on rock at (x, y). */
+  guardGone: 176, shotStopped: 177,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -487,7 +489,7 @@ export interface SimEvent {
   who: number;
   /** hit / heal: the body that dealt it (-1 for the world: burning, surfaces). */
   src?: number;
-  /** hit: the enemy whose plain blow it was. Not `src`: the view rocks whoever a `src` hits. */
+  /** hit: the enemy whose plain blow it was. Not `src`: the view rocks whoever a `src` hits. EV.blocked by an enemy's guard: whose guard. */
   by?: number;
   /** hit: damage over time (a burn's tick), not a blow. The sound leaves it to the burning loop. */
   dot?: 1;
@@ -499,6 +501,7 @@ export interface SimEvent {
   /** Deaths: how the killing hit was delivered (HIT_KIND: missile, burst, channel, arc, melee, wave). */
   shape?: number;
   x: number; y: number;
+  /** EV.blocked by an enemy's guard: where on it the hit was met. */
   x2?: number; y2?: number;
   /** EV.boil: the radius of the water that boiled, round (x2, y2). */
   r2?: number;

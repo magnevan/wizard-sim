@@ -21,7 +21,7 @@ import { aurasOn, auraRunes, wearersAbout,
   ARCHETYPES, JOBS, classNow, STATUS_BIT, SURF, cellAt, guardUp, worksAt, TERRAIN, WILD, charging, thornsStand, tickOf,
 } from '@wizard-sim/sim';
 import {
-  composeAuraLoop, composeHornBlast, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeHamLands, composeWheelBlock, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
+  composeAuraLoop, composeHornBlast, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeHamLands, composeWheelBlock, composeShieldKnock, composeShieldBreaks, composeRockStops, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
   composeFootstep, composeFrostFog, composeHeal, composeInfusion, composeMissileLand, composeHit, composeImpact, composeIceBody, composeInteraction, composeMove, composeQueue, composeRain, composeRainStop, composeRockBreak,
   composeSparkField, composeSpell, composeArrow, composeVineBreak, composeVineHit, composeLeap, composeBench, composeWellBurst, composeWellOverload, composeSpring, composeSteamCloud, composeStinger, composeStrike, composeStop, composeSustain, composeTelegraph, composeUi,
   shapeOf, type ElementName, type EnemyKind, type Plan, type ShapeName, type SpellSound, type UiSound, type WeaponMove,
@@ -34,6 +34,7 @@ import { type FallSpot, WaterFalls } from './water-falls';
 import { RoadFights } from './road-fights';
 import { MomentSounds } from './moment-sounds';
 import { RoadLife } from './road-life';
+import { blunted, wornOf } from '../guard-hits';
 import { OathSounds, toldByDoors } from './oath-sounds';
 import { StagSounds } from './stag-sounds';
 import { VillageLife } from './village-life';
@@ -438,7 +439,7 @@ export class SoundDirector {
         if (e.ev === EV.parry) { this.ask('move', x, y, () => composeMove('parry', null, r)); return; }
         if (e.ev === EV.grabbed) { this.ask('attack', x, y, () => composeHit(null, 20, r)); return; }
         // a burn's tick is silent: the burning loop already says so
-        if (e.dot || struck === 'zapped') return;
+        if (e.dot || struck === 'zapped' || blunted(w, e)) return;
         const amount = e.amount ?? 0;
         // (an enemy's own blow says who struck in `by`, not `src`)
         const striker = e.by ?? -1, by = striker >= MAX_SEATS && w.bodies.kind[striker] === KIND.enemy ? ENEMY_NAME[w.bodies.arch[striker]] ?? null : null;
@@ -504,6 +505,7 @@ export class SoundDirector {
           const kind = ENEMY_NAME[e.look ?? 0] ?? 'swarmer', killer = plain ? null : elOf(e.el);
           this.ask('death', x, y, () => composeDeath(kind, killer, r));
         } else if (e.ev === EV.downed) this.ask('death', x, y, composeDowned);
+        else if (e.ev === EV.blocked && (e.by ?? -1) >= MAX_SEATS && !onWheel(w, e.by!)) this.ask('impact', x, y, () => composeShieldKnock(wornOf(w, e.by!) > 0.5 ? 'worn' : 'wood', r), 1, false, 'shield');
         else if (e.ev === EV.blocked) this.ask('impact', x, y, () => (onWheel(w, e.who) ? composeWheelBlock(r) : composeBlocked(r)));
         else if (e.ev === EV.rallyBroken) this.ask('ui', x, y, () => composeUi('error'));
         return;
@@ -519,6 +521,8 @@ export class SoundDirector {
           for (const id of this.started.keys()) if (id.startsWith(`charge:${e.who}|`)) this.started.delete(id);   // a rise that filled needs no tail
           return;
         }
+        if (e.ev === EV.guardGone) { this.ask('impact', x, y, () => composeShieldBreaks(r), 1, false, 'breaks'); return; }
+        if (e.ev === EV.shotStopped) { this.ask('impact', x, y, () => composeRockStops(r), 1, false, 'rock'); return; }
         if (e.ev === EV.knock) { this.ask('move', x, y, () => composeMove('knock', null, r), 1, false, 'knock'); return; }
         if (e.ev === EV.bindingBack) { this.ask('ui', x, y, composeBindingBack, isLocal(e.who) ? 1 : 0.4, isLocal(e.who), isLocal(e.who) ? 'bind' : 'bind-other'); return; }
         if (e.ev === EV.dispel) { if (e.amount === DISPELLED.nothing) return; this.ask('cast', x, y, composeDispel, isLocal(e.src ?? -1) ? 1 : 0.7, false, 'dispel'); return; }
@@ -558,7 +562,9 @@ export class SoundDirector {
       } else if (ended) {
         const el = elOf(this.mLook[j]) ?? 'arcane', size = this.mType[j] === 1 ? 1.6 : 0.5 + Math.min(0.8, this.mR[j]), x = this.mX[j], y = this.mY[j];
         const thrown = this.mType[j] === 1; // read now: the slot may be reused before the plan is made
-        this.ask('impact', x, y, () => (thrown ? composeMissileLand(el, size, this.rand) : composeImpact(el, size, this.rand)));
+        // (stopped by a shield or by rock: that is what is heard, over the spell's own landing)
+        const stopped = w.events.some((e) => (e.ev === EV.blocked || e.ev === EV.shotStopped) && Math.hypot(e.x - x, e.y - y) < 1.6);
+        this.ask('impact', x, y, () => (thrown ? composeMissileLand(el, size, this.rand) : composeImpact(el, size, this.rand)), stopped ? 0.35 : 1);
       }
       this.mAlive[j] = m.alive[j];
       this.mHit[j] = m.lastHit[j];

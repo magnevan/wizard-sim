@@ -12,6 +12,7 @@ topic: Tools, checks and tests
 - **It carries its own build.** A log replays only on the rules it was played with, so the page is frozen with them. The script plays each log first and says so if its hashes part.
 - **Only what the fight uses.** A fight always goes the same way, so the script goes through it once, notes which pictures reach the graphics card and which materials compile, and leaves the rest of the pictures blank. The page compiles just those materials before it starts. What makes its shaders only as it is cast (the fluid flames) is found in a second pass, and those moments are drawn once before the fight is shown. Anything missed compiles when it shows.
 - **Any moment can be gone to.** `tape.ts` plays the fight through as it loads (about a second), keeping a snapshot every second. Going somewhere restores the one at least 90 ticks before and steps from there with the view told, so what was in the air is there.
+- **It has the game's sound**, from the same director. The script notes which clips the fight would play and packs every take of those as FLAC, which phones that can't read Ogg Vorbis can read. Browsers play nothing before the first tap.
 - **Models and pictures come in one file**, `pack.json`. The artifact host refuses `.glb` files to some viewers, and one file can show how much has come.
 
 **Rejected.**

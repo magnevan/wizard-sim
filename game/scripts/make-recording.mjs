@@ -36,7 +36,8 @@ if (!flags.noBuild) {
   if (r.status) process.exit(r.status);
 }
 
-const index = (used, which = recordings) => JSON.stringify({ list: which.map(({ file, title: t, moments }) => ({ file, title: t, moments })), used });
+const sounds = new Set();
+const index = (used, which = recordings) => JSON.stringify({ list: which.map(({ file, title: t, moments }) => ({ file, title: t, moments })), used, sounds: [...sounds] });
 const page = readFileSync(join(DIST, 'recording.html'), 'utf8').replace(/<title>.*?<\/title>/, () => `<title>${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</title>`);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg' };
 /** A clear picture of one pixel, in place of each that the page loads but never draws with. */
@@ -75,10 +76,10 @@ async function visit(browser, root, extra, before, each, which = recordings) {
 
 /** In the page: the whole recording at the size of a stamp, drawn every `every` ticks as it plays. */
 const playSmall = async (every) => {
-  const { recording: x } = window, { stage, tape } = x, r = stage.renderer, used = new Set(), had = r.info.programs.length, late = [], t0 = performance.now();
+  const { recording: x } = window, { stage, tape } = x, r = stage.renderer, used = new Set(), had = r.info.programs.length, late = [], t0 = performance.now(), ears = x.listener();
   stage.small(); x.go(x.from);
   for (let n = 0; !tape.over; n++) {
-    stage.beforeStep(tape.world); tape.step(); stage.afterStep(tape.world);
+    stage.beforeStep(tape.world); tape.step(); stage.afterStep(tape.world); ears.step(tape.world);
     if (n % every) continue;
     const n0 = r.info.programs.length;
     stage.draw(tape.world, 0, every / 60, tape.next);
@@ -86,7 +87,7 @@ const playSmall = async (every) => {
     if (n % (every * 8) === 0) { stage.usedNow(used); await new Promise((ok) => setTimeout(ok)); }
   }
   stage.usedNow(used);
-  return { ms: performance.now() - t0, used: [...used], had, now: r.info.programs.length, late };
+  return { ms: performance.now() - t0, heard: ears.heard(), used: [...used], had, now: r.info.programs.length, late };
 };
 
 const chrome = (renderSlot = true) => launchChrome({ headless: true, renderSlot, protocolTimeout: 600000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -114,6 +115,7 @@ try {
       const seen = await p.evaluate(playSmall, 6);
       console.log(`${r.title}: looked through in ${(seen.ms / 1000).toFixed(0)} s, ${seen.used.length} materials, ${seen.now} shaders`);
       for (const m of seen.used) used.add(m);
+      for (const s of seen.heard) sounds.add(s);
       for (const u of await p.evaluate(() => [...window.drawnWith])) if (u.startsWith('http')) drawn.add(decodeURIComponent(new URL(u).pathname.slice(1)));
     }, [one]);
     for (const path of got) asked.add(path);
@@ -125,11 +127,20 @@ try {
   const pack = {}, whole = new Map();
   let blank = 0;
   for (const path of asked) {
+    if (path.startsWith('audio/')) continue;   // (packed below)
     const body = extra.get(path) ?? readFileSync(join(DIST, path));
     if (!path.startsWith('assets/') || /\.(js|css|json)$/.test(path)) { whole.set(path, body); continue; }
     const idle = pictures.has(path) && !drawn.has(path);
     if (idle) blank++;
     pack[path] = (idle ? BLANK : body).toString('base64');
+  }
+  // (as FLAC: a phone that can't read Ogg Vorbis reads that, and it adds no silence as MP3 does)
+  for (const id of sounds) {
+    const from = join(CLIENT, `public/audio/${id}.ogg`);
+    if (!existsSync(from)) continue;   // (one made in code)
+    const r = spawnSync('ffmpeg', ['-v', 'error', '-i', from, '-ar', '32000', '-sample_fmt', 's16', '-f', 'flac', '-'], { maxBuffer: 1 << 26 });
+    if (r.status) throw new Error(`${from}: ${r.stderr ?? r.error}`);
+    pack[`audio/${id}.ogg`] = r.stdout.toString('base64');
   }
   const packed = JSON.stringify(pack);
   whole.set('pack.json', packed);

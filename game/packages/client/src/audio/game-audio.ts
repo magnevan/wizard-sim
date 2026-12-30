@@ -66,8 +66,8 @@ export class GameAudio implements SoundSink {
   loaded: number | null = null;
   private ctx: AudioContext | null = null;
 
-  /** `early`: get ready in idle time after boot, not on the first input. */
-  constructor(public volumes: Volumes, early = true, private baseUrl = './audio/') {
+  /** `early`: get ready in idle time after boot, not on the first input. `only`: the clips to load, if not all. */
+  constructor(public volumes: Volumes, early = true, private baseUrl = './audio/', private only: ReadonlySet<string> | null = null) {
     this.director = new SoundDirector(this);
     // every input, not just the first: a browser can suspend the context again later
     for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => this.unlock(), { capture: true });
@@ -93,10 +93,10 @@ export class GameAudio implements SoundSink {
       e.setVolumes(this.volumes);
       this.engine = e;
       // the code-made clips render one at a time, with room for frames between them
-      const ids = SYNTH_IDS.filter((id) => !LAB_ONLY.test(id));
+      const ids = SYNTH_IDS.filter((id) => this.only?.has(id) ?? !LAB_ONLY.test(id));
       const step = () => { e.warm(ids.splice(0, 1)); if (ids.length) setTimeout(step, 12); };
       setTimeout(step, 12);
-      void loadBank(e, BANK, async (id) => {
+      void loadBank(e, this.only ? BANK.filter((c) => this.only!.has(c.id)) : BANK, async (id) => {
         const r = await fetch(`${this.baseUrl}${id}.ogg`);
         if (!r.ok) throw new Error(String(r.status));
         return r.arrayBuffer();

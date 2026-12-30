@@ -21,6 +21,7 @@ import { FireWaves } from './fx/fire-wave';
 import { FluidCasts } from './fx/fluid-casts';
 import { AirPaths } from './fx/air-path';
 import { ArrowsFx } from './fx/arrows';
+import { BlockedFx } from './fx/blocked';
 import { FirePots } from './fx/fire-pots';
 import { Might } from './fx/might';
 import { EarthFx } from './fx/earth';
@@ -203,6 +204,8 @@ export class Spells3D {
   readonly earth: EarthFx;
   /** The archers' arrows (fx/arrows.ts). */
   readonly arrows: ArrowsFx;
+  /** Hits that a goblin's shield, a wheel or rock stopped (fx/blocked.ts). */
+  readonly blocked: BlockedFx;
   /** The fire pots goblins throw (fx/fire-pots.ts). */
   private readonly pots: FirePots;
   /** What hangs off bodies with a status (fx/statuses.ts): flames, frost glints, sparks, drips. */
@@ -321,6 +324,9 @@ export class Spells3D {
     this.pots = new FirePots(h);
     this.lit(this.pots.group, 'arrows.pots');
     this.show(this.arrows.group, 'arrows.air');
+    this.blocked = new BlockedFx(h);
+    this.lit(this.blocked.meshes, 'blocked.chips');
+    this.show(this.blocked.group, 'blocked');
     this.statuses = new BodyStatuses(h);
     this.show(this.statuses.group, 'statuses');
     this.infusion = new Infusion(h);
@@ -345,7 +351,7 @@ export class Spells3D {
     this.lightning.orbitalStandin = () => this.standins.standin.orbit;
     this.lightning.beamDevices = () => this.real('sigil');
     this.distort(this.fields.coatHaze, 'coat.haze');
-    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.sigils, this.earth, this.arrows, this.infusion, this.mending, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils, this.quenches, this.might];
+    this.logs = [this.weapons, this.standins, this.standins.orbit, this.cold, this.fireWaves, this.arcWaves, this.arcNovas, this.sigils, this.earth, this.arrows, this.blocked, this.infusion, this.mending, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.cues, this.boils, this.quenches, this.might];
   }
 
   /**
@@ -545,7 +551,7 @@ export class Spells3D {
     if (this.real('earth')) { this.earth.update(w, t, alpha, bodyAt, this.lights); this.shakeAt = t + alpha / 60; }
     prof.end();
     prof.begin('might'); this.might.update(t + alpha / 60, this.lights, this.busy); this.mightAt = t + alpha / 60; prof.end();
-    prof.begin('arrows'); this.arrows.update(w, t, alpha); this.pots.update(w, t, alpha); prof.end();
+    prof.begin('arrows'); this.arrows.update(w, t, alpha); this.blocked.update(t, alpha, this.fxCam); this.pots.update(w, t, alpha); prof.end();
     // Burn's flare: the caster's flames surge up for a moment as the spell goes off, then settle into Burning; Chill's
     // (below 0): its frost bursts out round the caster
     const now = w.clock[0] + alpha;
@@ -665,7 +671,7 @@ export class Spells3D {
    */
   dispose(): void {
     this.lightRoot.removeFromParent(); this.fluid.dispose();
-    for (const d of [this.weapons, this.added, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.pots, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
+    for (const d of [this.weapons, this.blocked, this.added, this.standins, this.arcane, this.cold, this.fogs, this.steamClouds, this.sigils, this.fireWaves, this.arcWaves, this.arcNovas, this.windups, this.water, this.steam, this.lightning, this.life, this.iceStream, this.iceSpikes, this.guards, this.iceBodies, this.earth, this.arrows, this.pots, this.statuses, this.infusion, this.mending, this.fields, this.cues, this.boils, this.quenches, this.might, this.floor, this.wetGround, this.grid, this.stage]) d?.dispose();
     for (const row of this.spraysBy) row.forEach(f => f.dispose());
     this.spraysBy = SPRAYS.map(() => []); this.floor = null; this.wetGround = null; this.grid = null;
   }

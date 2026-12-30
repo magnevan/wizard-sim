@@ -166,7 +166,7 @@ export function furrowLay({ put, mark, beside, marks, things, fence, bare, trodd
       const sides = [[-21, 32], [-23.5, 29], [21.5, 32], [23.5, 29]], lives = [['farmhouse', 6], ['croft', 6], ['hut', 5]].some(([name, r]) => sides.some(([d, o]) => home(name, d, o, r, { name: "Turid's house" })));
       if (!lives) say.push("no house at Turid's");
       [[23.5, 33], [25, 29], [-23.5, 33], [-25, 29]].some(([d, o]) => home('shed', d, o, 5, { name: "Turid's shed" }));
-      for (const [piece, d, o, r] of [['straw-bales', -12.8, 34.5, 1.4], ['old-plough', 24.4, 20, 1.4], ['draw-well', -24.4, 18, 1.6], ['hay-rick', 11.6, 37, 1.7], ['yoke-buckets', -8.8, 33, 1], ['baskets', -8.6, 36, 0.9]]) put(`dress.${piece}`, ...own(d, o), r, { keep: -9 });
+      for (const [piece, d, o, r] of [['straw-bales', -12.8, 34.5, 1.4], ['old-plough', 23.2, 24.6, 1.4], ['draw-well', -28, 18, 1.6], ['hay-rick', 11.6, 37, 1.7], ['yoke-buckets', -8.8, 35.4, 1], ['baskets', -8.6, 38.2, 0.9]]) put(`dress.${piece}`, ...own(d, o), r, { keep: -9 });
       for (const k of [-1, 1]) fence('farm-rail', [[25.6 * k, 24], [25.8 * k, 14], [23.6 * k, 5.4]].map(([d, o]) => own(d, o)), "the fence of Turid's yard", 1.1, 'rail');
       trodden([own(0, 1), own(0, M + 15)], 9, 'the way to the barn'); trodden([own(-5, M), own(5, M)], 16, "Turid's yard");
       trodden([own(9, M + 14.6), own(8.4, M + 11)], 3.6, 'where Turid stands'); // (wild plants keep 1.4 u from worn ground: none hides her hands as she gives the stone)

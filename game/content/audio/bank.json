@@ -1182,6 +1182,12 @@
     {"id": "pot-pulled-3", "src": "made/pot-pulled-3.ogg"},
     {"id": "watchman-falls-1", "src": "made/watchman-falls-1.ogg"},
     {"id": "watchman-falls-2", "src": "made/watchman-falls-2.ogg"},
-    {"id": "watchman-falls-3", "src": "made/watchman-falls-3.ogg"}
+    {"id": "watchman-falls-3", "src": "made/watchman-falls-3.ogg"},
+    {"id": "troll-eats-1", "src": "made/troll-eats-1.ogg"},
+    {"id": "troll-eats-2", "src": "made/troll-eats-2.ogg"},
+    {"id": "troll-eats-3", "src": "made/troll-eats-3.ogg"},
+    {"id": "troll-eats-4", "src": "made/troll-eats-4.ogg"},
+    {"id": "troll-eats-5", "src": "made/troll-eats-5.ogg"},
+    {"id": "troll-eats-6", "src": "made/troll-eats-6.ogg"}
   ]
 }

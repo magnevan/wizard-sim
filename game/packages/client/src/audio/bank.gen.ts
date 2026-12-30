@@ -1172,4 +1172,10 @@ export const BANK: readonly BankClip[] = [
   {"id":"watchman-falls-1","loop":false,"secs":1.262,"src":"made"},
   {"id":"watchman-falls-2","loop":false,"secs":1.082,"src":"made"},
   {"id":"watchman-falls-3","loop":false,"secs":0.906,"src":"made"},
+  {"id":"troll-eats-1","loop":false,"secs":0.715,"src":"made"},
+  {"id":"troll-eats-2","loop":false,"secs":1.026,"src":"made"},
+  {"id":"troll-eats-3","loop":false,"secs":0.816,"src":"made"},
+  {"id":"troll-eats-4","loop":false,"secs":1.128,"src":"made"},
+  {"id":"troll-eats-5","loop":false,"secs":0.698,"src":"made"},
+  {"id":"troll-eats-6","loop":false,"secs":0.863,"src":"made"},
 ];

@@ -198,7 +198,8 @@ export class MatchLog {
   private tuned = 0;
   // what the notes last said, to note only changes
   private down: number[] = [];
-  private reached: string | undefined;
+  /** The checkpoints noted so far: some are told by where the party stands, and come and go. */
+  private reached: (string | undefined)[] = [];
   private seatsWere: readonly string[] = [];
   private desyncsSeen = 0;
   private replayedWas = 0;
@@ -223,7 +224,7 @@ export class MatchLog {
     // (a cheat used in the leg before says nothing of this one. One used on this world before its first step isn't marked: it is in the first keyframe)
     this.lastHash = online ? null : hashWorld(this.world); this.editPending = false;
     this.down = Array.from({ length: MAX_SEATS }, (_, s) => this.world.bodies.downed[s]);
-    this.reached = this.world.mode.reached?.(this.world);
+    this.reached = [this.world.mode.reached?.(this.world)];
     this.seatsWere = []; this.desyncsSeen = this.replayedWas = this.waitedWas = 0;
     this.sample.since = 0;
   }
@@ -313,7 +314,7 @@ export class MatchLog {
       else if (e.ev === EV.wiped) this.note('wiped');
     }
     const at = w.mode.reached?.(w);
-    if (at !== this.reached) { this.reached = at; if (at) this.note('checkpoint', { id: at }); }
+    if (at && !this.reached.includes(at)) { this.reached.push(at); this.note('checkpoint', { id: at }); }
   }
 
   /** Once a frame. `net` while in a match. */

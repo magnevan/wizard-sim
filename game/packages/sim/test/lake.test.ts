@@ -130,6 +130,36 @@ describe('the Landlord', () => {
     expect(lord(w).does).toBe(LORD.beaten);
   });
 
+  it('puts everybody on the church\'s ground for round 2, also from the road and whoever comes later', () => {
+    const w = world(4);
+    until(w, (q) => lord(q).does === LORD.wades);
+    w.bodies.hp[lord(w).body] = 1;
+    // two on the road across the square, which stays dry
+    expect(until(w, (q) => lord(q).round === 1, 60, (q) => { put(q, 0, 14, 2); put(q, 1, 11, 2); })).toBe(true);
+    const [x1, y1, x2, y2] = LAKE.high[0], lost = (): number[] => [0, 1, 2, 3].filter((s) => !(w.bodies.x[s] > x1 && w.bodies.x[s] < x2 && w.bodies.y[s] > y1 && w.bodies.y[s] < y2));
+    expect(lost()).toEqual([]);
+    put(w, 2, -62, 0); keep(w); step(w, idle());
+    expect(lost()).toEqual([]);
+  });
+
+  it('lets a wizard walk from the church to the arm he dropped', () => {
+    const w = world(1, 'dropped');
+    const way = [[14, -14], [14, 7]];
+    let n = 0;
+    expect(until(w, (q) => { const b = q.bodies, d = Math.hypot(way[n][0] - b.x[0], way[n][1] - b.y[0]); if (d < 1) n++; return n === way.length; }, 15, (q) => {
+      const all = idle(), dx = way[n][0] - q.bodies.x[0], dy = way[n][1] - q.bodies.y[0], d = Math.hypot(dx, dy);
+      all[0] = quantize({ ...NO_INPUT, moveX: (dx / d) * 127, moveY: (dy / d) * 127, aimX: dx / d, aimY: dy / d });
+      return all;
+    })).toBe(true);
+  });
+
+  it('sends the wave over whoever has hold of the arm too', () => {
+    const w = world(), away = (q: World): PlayerInput[] => { put(q, 0, 14, 7.5); for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (q.bodies.kind[i] === KIND.enemy && q.bodies.arch[i] !== ARCH.landlord) q.bodies.hp[i] = 0; return aims(q, 40, -4); };
+    let hit = false;
+    for (let k = 0; k < T(40) && !hit; k++) { keep(w); const hp = w.bodies.hp[0]; step(w, away(w)); hit = !!waveNow(w) && armNow(w, ARM.well).held && w.bodies.hp[0] < hp - 5; }
+    expect(hit).toBe(true);
+  });
+
   it('starts the round over with everybody down, and his wounds stay', () => {
     const w = world(1, 'church');
     until(w, (q) => lord(q).does === LORD.winded);
@@ -140,12 +170,17 @@ describe('the Landlord', () => {
     expect(lord(w).round).toBe(1); expect(lord(w).share).toBeCloseTo(share, 5);
   });
 
-  it('goes on the same from a snapshot', () => {
-    const w = world(2);
-    run(w, T(12));
-    const s = snapshot(w); run(w, T(8)); const h = hashWorld(w);
-    restore(w, s); run(w, T(8));
-    expect(hashWorld(w)).toBe(h);
+  it('goes on the same from a snapshot, in each round and with somebody at the arm', () => {
+    const w = world(2), wrong: string[] = [];
+    for (const [q, held] of [[w, false], [world(2), true], [world(2, 'church'), false], [world(2, 'dropped'), true]] as const) {
+      if (held) { until(q, (v) => airAt(v, 14, 7.5) > 3); put(q, 0, 14, 7.5); }
+      const each = held ? (v: World) => aims(v, 14 + Math.cos(v.clock[0] / 90) * 20, 20) : undefined;
+      run(q, T(12), each);
+      const s = snapshot(q); run(q, T(8), each); const h = hashWorld(q);
+      restore(q, s); run(q, T(8), each);
+      if (hashWorld(q) !== h) wrong.push(`round ${lord(q).round}, held ${held}`);
+    }
+    expect(wrong).toEqual([]);
     let foes = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && alive(w, i) && w.bodies.arch[i] !== ARCH.landlord) foes++;
     expect(foes).toBeGreaterThan(0);

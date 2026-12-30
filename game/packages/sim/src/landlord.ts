@@ -66,6 +66,8 @@ export const newLandlord = (): Landlord => ({ state: new Int32Array(S.size), at:
 
 /** Where he climbs out on to the church's ground. */
 export const CLIMBS = [[-0.6, -19], [28.6, -19], [4, -17.3], [24, -17.3], [14, -17.3]] as const;
+/** Round 3's way down from the church to the dry ground: from where, half as wide, how long (to the south). */
+const DOWN = { x: 14, y: -18, half: 4, long: 13 } as const;
 /** Where the party stands when the square has gone under. */
 export const SAFE = [[12, -19], [16, -19], [10, -20], [18, -20]] as const;
 
@@ -222,6 +224,7 @@ function dropArm(w: World): void {
   const { state: st, at } = w.landlord!;
   st[S.arm] = st[S.armT] = st[S.bared] = st[S.rolls] = 0; at[A.arm] = 0.25;
   layDisc(w, DRY.fallen, MID.x, MID.y, LANDLORD.fallen); openTo(w, DRY.fallen, 1);
+  layBox(w, DRY.own, DOWN.x, DOWN.y, 0.25, DOWN.half, DOWN.long); openTo(w, DRY.own, 1);
   does(w, LORD.sits);
   note(w, EV.lakeArmFalls, MID.x, MID.y);
 }
@@ -257,12 +260,12 @@ function wayToWater(w: World, i: number): readonly [number, number] {
 function roundOver(w: World, i: number): void {
   const st = w.landlord!.state, r = st[S.round];
   st[S.rolls] = 0; st[S.hit] = 0;
-  openTo(w, DRY.own, 0);
   if (r === 2) {
     does(w, LORD.beaten); openTo(w, DRY.bares, 0);
     note(w, EV.lakeBeaten, w.bodies.x[i], w.bodies.y[i]);
     return;
   }
+  openTo(w, DRY.own, 0);
   does(w, LORD.comes);
 }
 
@@ -279,6 +282,7 @@ export function tickLandlord(w: World): void {
   const bare = airAt(w, b.x[i], b.y[i]) > 0;
 
   if (r === 0) tenants(w);
+  if (r === 1) toChurch(w);
   if (r === 2 && what >= LORD.sits) turnsFallen(w);
   switch (what) {
     case LORD.wades: {
@@ -299,7 +303,7 @@ export function tickLandlord(w: World): void {
       if (bare && dryNow(w, DRY.well).open > 0.3) { does(w, LORD.caught); note(w, EV.lakeBares, b.x[i], b.y[i]); return; }
       const s = st[S.seat];
       if (t < T(L.bell * L.tracks) && stands(w, s)) looks(w, i, b.x[s], b.y[s]);
-      if (t >= T(L.bell)) { pile(w, i, MID.r - 0.5, MID.x, MID.y); does(w, LORD.piles); note(w, EV.lakeWave, at[A.x], at[A.y]); }
+      if (t >= T(L.bell)) { pile(w, i, dryNow(w, DRY.square).half - 0.5, MID.x, MID.y); does(w, LORD.piles); note(w, EV.lakeWave, at[A.x], at[A.y]); }
       return;
     }
     case LORD.piles:
@@ -430,16 +434,21 @@ function sweep(w: World, i: number): void {
     strike(w, i, s, W.hurts, W.throws, dx / d, dy / d);
   }
 }
+/** Round 2 is fought on the church's ground, and no dry way leads there: whoever isn't on it, or comes later, is put there. */
+function toChurch(w: World): void {
+  const b = w.bodies, [x1, y1, x2, y2] = LAKE.high[0], off = LAKE.holds + 0.75;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!w.seats.active[s] || b.kind[s] !== KIND.wizard || (b.x[s] > x1 - off && b.x[s] < x2 + off && b.y[s] > y1 - off && b.y[s] < y2 + off)) continue;
+    [b.x[s], b.y[s]] = SAFE[s]; b.vx[s] = b.vy[s] = b.kx[s] = b.ky[s] = 0; w.lake!.under[s] = 0;
+  }
+}
 /** The arm is out of the ground: the lake falls in on the square and the street, and everybody is up at the church. His tenants are gone with it. */
 function flood(w: World): void {
   const b = w.bodies;
   setArm(w, ARM.well, false);
   for (const k of [DRY.street, DRY.square, DRY.well, DRY.own]) openTo(w, k, 0, true);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] !== ARCH.landlord && airAt(w, b.x[i], b.y[i]) < 0) b.hp[i] = 0;
-  for (let s = 0; s < MAX_SEATS; s++) {
-    if (!w.seats.active[s] || b.kind[s] !== KIND.wizard || airAt(w, b.x[s], b.y[s]) >= 0) continue;
-    [b.x[s], b.y[s]] = SAFE[s]; b.vx[s] = b.vy[s] = b.kx[s] = b.ky[s] = 0;
-  }
+  toChurch(w);
   note(w, EV.lakeFloods, MID.x, MID.y);
 }
 /** Whom his tenants go for: whoever has hold of the arm in the square. */

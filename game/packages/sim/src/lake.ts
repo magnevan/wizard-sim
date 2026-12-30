@@ -144,14 +144,14 @@ export function onLakeFloor(x: number, y: number): boolean {
 const STEP = 0.12;
 /** u along a ray (unit d) to the wall of water, or `reach` if there is none before that. In the water already: 0. */
 export function waterOn(w: World, x: number, y: number, dx: number, dy: number, reach: number): number {
-  let at = 0;
-  while (at < reach) {
+  let at = 0, steps = 0;
+  for (; at < reach; steps++) {
     const air = airAt(w, x + dx * at, y + dy * at);
-    if (air < 0) return at;
+    if (air < 0) break;
     at += Math.max(STEP, air);
   }
-  workAdd('water', 1);
-  return reach;
+  workAdd('water', steps + 1);
+  return Math.min(at, reach);
 }
 
 /** The nearest point of what airAt last found that a body of radius r can stand at, into `to`. */
@@ -210,6 +210,12 @@ export function whoAt(w: World, x: number, y: number, has = -1): number {
   let who = -1, near: number = LAKE.at;
   for (let s = 0; s < MAX_SEATS; s++) if (d(s) <= near) { near = d(s); who = s; }
   return who;
+}
+/** Is seat s near enough to an arm, one that stands or the one the Landlord dropped in the square's middle, that it would turn with their aim? */
+export function byArm(w: World, s: number): boolean {
+  if (!w.lake) return false;
+  const near = (x: number, y: number): boolean => len(w.bodies.x[s] - x, w.bodies.y[s] - y) <= LAKE.at, shore = armNow(w, ARM.shore);
+  return near(LAKE.square.x, LAKE.square.y) || (shore.there && near(shore.x, shore.y));
 }
 /** Where seat s aims from a point, turns. */
 export const aimFrom = (w: World, s: number, x: number, y: number): number => atan2Turns(w.bodies.y[s] + w.seats.aimY[s] - y, w.bodies.x[s] + w.seats.aimX[s] - x);

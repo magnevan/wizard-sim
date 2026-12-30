@@ -4,7 +4,7 @@
  * over the ground. why: code/2026-12-28-a-walk-is-a-heading
  */
 import { expect, it, vi } from 'vitest';
-import { BTN, HOLD, NIGHT_PHASE, PHASE, createWorld, hashWorld, loadRoom, step, trapBy, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, ARM, BTN, HOLD, LAKE, NIGHT_PHASE, PHASE, armNow, createWorld, hashWorld, loadRoom, step, trapBy, type PlayerInput, type World } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
 import { KeyboardMouse } from '../src/input';
 
@@ -71,6 +71,20 @@ it('beside a camp the cursor itself goes out while something set is near enough 
   n.hold[0] = HOLD.none; n.trap[0] = HOLD.snare; n.trapAt[0] = b.x[0] + 20; // (out of reach: a heading again)
   let i = m.sample(); for (let k = 0; k < 20; k++) i = m.sample();
   expect(Math.round(Math.hypot(i.aimX, i.aimY))).toBe(128);
+});
+
+it('at a lake\'s arm the cursor itself goes out, and the arm points at it', async () => {
+  await loadRoom('lake');
+  const w = createWorld(3, 1, { room: 'lake', checkpoint: 'calm' }), b = w.bodies;
+  b.x[0] = LAKE.square.x + 0.6; b.y[0] = LAKE.square.y + 1.2;
+  const m = mouse(w, 0);
+  m.to(400, 130);
+  let i = m.sample();
+  for (let k = 0; k < 90; k++) { i = m.sample(); step(w, [i]); }
+  expect(Math.hypot(i.aimX, i.aimY)).toBeGreaterThan(200);
+  const at = armNow(w, ARM.well), want = Math.atan2(b.y[0] + i.aimY * AIM_UNIT - at.y, b.x[0] + i.aimX * AIM_UNIT - at.x) / (2 * Math.PI);
+  expect(at.held).toBe(true);
+  expect(at.a).toBeCloseTo(want, 2);
 });
 
 it('standing or walking with the cursor on a body, you face its feet and walk to the ground under the cursor', () => {

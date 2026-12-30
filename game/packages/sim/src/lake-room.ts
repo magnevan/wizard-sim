@@ -8,7 +8,7 @@ import { elementName } from './elements';
 import { LAKE, calmLake, holdAtWater, newLake, tickLake } from './lake';
 import { LANDLORD, LORD, SAFE, isLandlord, landlordNow, landlordSafe, newLandlord, setLandlord, tenantTarget, tickLandlord } from './landlord';
 import type { Mode } from './mode';
-import { newMoment } from './moment';
+import { momentAgain, newMoment } from './moment';
 import { getUp } from './rally';
 import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
@@ -30,6 +30,7 @@ function start(w: World, r: number, fresh: boolean): void {
   }
   forgetFalls(w);
   setLandlord(w, r, fresh);
+  if (fresh) momentAgain(w, ['armTorn', 'armSlips']);
 }
 
 function director(w: World): void {

@@ -62,13 +62,17 @@ float outline(int k, vec2 p) {
   return R - length(max(q, 0.0)) - min(max(q.x, q.y), 0.0);
 }
 float inShape(int k, vec2 p) { return lB[k].y < 0.05 ? -1000.0 : outline(k, p); }
+// where along it (u) a point of the outline is
+float alongOf(vec4 a, vec4 b, vec2 p) { return b.x > 1.5 ? atan(p.y - a.y, p.x - a.x) * 8.0 : dot(p - a.xy, a.zw); }
+// u that the slope of water let go reaches back over the lake there: here more, there less, so that it has no ruler's edge
+float reach(vec4 a, vec4 b, vec4 c, vec2 p) { return c.w < 0.01 ? 0.0 : ${SLUMP.toFixed(1)} * c.w * (0.65 + 0.7 * texture2D(lNoise, vec2(alongOf(a, b, p) / 17.0, 0.83)).r); }
 // How high water that was let go stands (1: as the lake) at x of the way from its front to where the lake is whole: as when a dam breaks,
 // a rolling front and a long hollow slope; once both fronts have met (c.x, s ago), it fills from there.
 float slope(float x, vec4 c) { float full = c.x >= 0.0 ? 1.0 - exp(-c.x * 5.0) : 0.0; return full + (1.0 - full) * (0.15 * smoothstep(0.0, 0.05, x) + 0.85 * pow(clamp(x, 0.0, 1.0), 1.7)); }
 // the height of the water at p, where shapes other than me slump
 float level(int me, vec2 p) {
   float y = 1.0;
-  for (int k = 0; k < ${N_DRY}; k++) { float far = ${SLUMP.toFixed(1)} * lC[k].w * smoothstep(0.02, 0.35, lC[k].w) - 0.35; if (k == me || far < 0.05) continue; float s = -outline(k, p); if (s < far) y = min(y, slope(max(s, 0.0) / far, lC[k])); }
+  for (int k = 0; k < ${N_DRY}; k++) { float far = reach(lA[k], lB[k], lC[k], p) * smoothstep(0.02, 0.35, lC[k].w) - 0.35; if (k == me || far < 0.05) continue; float s = -outline(k, p); if (s < far) y = min(y, slope(max(s, 0.0) / far, lC[k])); }
   return lFloor + (lTop - lFloor) * y;
 }
 float onHigh(vec2 p) { float d = -1000.0; for (int n = 0; n < ${LAKE.high.length}; n++) d = max(d, within(min(p - lHigh[n].xy, lHigh[n].zw - p))); return d; }
@@ -140,12 +144,10 @@ float edge(vec4 a, vec4 b, vec4 c, float x, float part, out vec2 p, out vec2 n) 
   else { float q = part - 4.0, e = q > 1.5 ? 1.0 : 0.0, w = mod(q, 2.0) * 2.0 - 1.0, t = x * 1.5707963; m = -vec2((e * 2.0 - 1.0) * cos(t), w * sin(t)); far = mix(R, L - R, e) - m.x * R; up = w * (h - R) - m.y * R; s = far + up + t * 6.0; }
   up *= tipOf(b, far) * ragged(c.w, far); p = a.xy + u * far + v * up; n = u * m.x + v * m.y; return s;
 }
-// where along it (u) a point of the outline is
-float alongOf(vec4 a, vec4 b, vec2 p) { return b.x > 1.5 ? atan(p.y - a.y, p.x - a.x) * 8.0 : dot(p - a.xy, a.zw); }
 // how wild the water is at a point of the edge: where a lane is being torn open, where it widens, where it is swung into the lake
 float wild(vec4 a, vec4 b, vec4 c, vec2 p, vec2 n) {
   float along = dot(p - a.xy, a.zw), k = b.w < b.z + 12.0 && b.x < 1.5 ? exp(-max(0.0, b.w - along) / 7.0) : 0.0;
-  k += clamp(c.y * 0.09, 0.0, 0.9);
+  k += clamp(c.y * 0.05, 0.0, 0.45);
   k += clamp(-dot(vec2(-(p - a.xy).y, (p - a.xy).x) * c.z, n) * 0.12, 0.0, 0.8);
   return k;
 }
@@ -189,7 +191,7 @@ varying vec3 vP; varying vec2 vN; varying float vS, vH, vQ, vWild, vIn, vLoose;
 ${LIB}${EDGE}
 void main() {
   vec4 a = lA[lMe], b = lB[lMe], c = lC[lMe]; vec2 p, n; float s = edge(a, b, c, aAt.x, aAt.y, p, n), h = aAt.z, deep = lTop - lFloor;
-  float w = wild(a, b, c, p, n), loose = smoothstep(0.02, 0.35, c.w), far = ${SLUMP.toFixed(1)} * c.w;
+  float w = wild(a, b, c, p, n), loose = smoothstep(0.02, 0.35, c.w), far = reach(a, b, c, p);
   vec2 P0 = p; float y;
   p += n * wob(p);
   // surges run along it and up it, one behind the other
@@ -225,7 +227,7 @@ void main() {
   if (!lip && vLoose < 0.5 && dot(vN, V.xz) > 0.22) discard;                       // (from behind, it is the face that is seen)
   vec2 back = vP.xz - vN * 0.45;
   // (where two shapes meet, each wall goes on until the other's, which leans in as far as this one does)
-  if (dryBut(lMe, vP.xz) > vIn + (lip ? 0.25 : 0.12) || onHigh(back) > -0.9 || vP.y > level(lMe, vP.xz) + (lip ? 2.5 : 0.25 + 6.0 * step(0.0, lC[lMe].x))) discard;
+  if (dryBut(lMe, vP.xz) > vIn + (lip ? 0.25 : 0.12 + 0.9 * vLoose) || onHigh(back) > -0.9 || vP.y > level(lMe, vP.xz) + (lip ? 2.5 : 0.25 + 6.0 * step(0.0, lC[lMe].x))) discard;
   // (what is thrown up is torn, the higher the more)
   float thrown = vP.y - lTop - 0.15;
   if (vLoose > 0.3 && !lip && thrown > 0.0 && texture2D(lNoise, vec2(vS * 0.16, thrown * 0.05 - lTime * 0.22)).g * 0.6 + texture2D(lNoise, vec2(vS * 0.45, thrown * 0.16 - lTime * 0.5)).g * 0.4 < 0.30 + 0.34 * smoothstep(0.0, 2.6, thrown)) discard;
@@ -246,7 +248,7 @@ void main() {
   much = mix(much, churn * (1.0 - 0.75 * smoothstep(0.10, 0.75, vH)) + 0.35 * smoothstep(1.02, 1.35, high), vLoose);
   float fine = nz(vec2(q2.x * 6.5, q2.y * 0.75) + 9.0).g, grain = nz(vec2(q.x * 5.0, q.y * 2.4)).g, bub = nz(vec2(q.x * 2.8, q.y * 1.6) + 2.0).b;
   float threads = smoothstep(1.02 - much, 1.16 - much, s1 * 0.50 + s2 * 0.36 + fine * 0.26) * (1.0 - 0.55 * bub * smoothstep(0.75, 0.35, much)), lump = froth(vec2(q.x * 1.2, q.y * 0.6), much) * (0.45 + 0.75 * nz(vec2(q.x * 4.0, q.y * 1.5)).g);
-  threads *= 1.0 - 0.8 * vLoose; lump = max(lump, vLoose * froth(vec2(q.x * 0.9, q.y * 0.8), much));
+  float flung = lip ? clamp(vWild, 0.0, 1.0) : 0.0; threads *= (1.0 - 0.8 * vLoose) * (1.0 - 0.75 * flung); lump = max(lump, max(vLoose, flung) * froth(vec2(q.x * 0.9, q.y * 0.8), much));
   float foam = clamp(max(threads, lump * (lip ? 1.0 : 0.65 + 0.35 * vLoose)), 0.0, 1.0);
   foam = max(foam, (1.0 - smoothstep(0.0, 0.55 + 0.6 * s2, vQ)) * 0.75);          // (where it leaves the floor)
   // (its own grain, and the green of the water in its hollows)
@@ -258,6 +260,8 @@ void main() {
     vec2 bent = clamp(gl_FragCoord.xy / uRes + vec2(lit, s2 - 0.5) * 0.030, vec2(0.001), vec2(0.999));
     vec3 clear = texture2D(uScene, bent).rgb * exp(-DIMS * 1.6) + painted(col) * 0.42;
     float alpha = max(foam, (1.0 - k) * 0.90) * (1.0 - smoothstep(0.50, 1.0, k + 0.45 * (s1 - 0.5))) * (1.0 - 0.92 * vLoose);
+    // (where it is thrown up it is torn, not a sheet)
+    alpha *= 1.0 - clamp(vWild, 0.0, 1.0) * smoothstep(0.62, 0.40, nz(vec2(q.x * 0.9, q.y * 0.45)).g * 0.6 + nz(vec2(q.x * 2.4, q.y * 1.3) + 3.0).g * 0.4 + 0.12 * (1.0 - k));
     if (alpha < 0.02) discard;
     gl_FragColor = vec4(mix(clear, white, foam), alpha);
   } else {

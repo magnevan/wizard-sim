@@ -517,7 +517,11 @@ export class FxStage {
       // writes depth, since the texture then already holds the same world. why: code/2026-12-18-rock-after-ground
       this.rt.resolveDepthBuffer = writesDepth(this.scene);
       // (with samples the texture is the resolved copy, left alone until the effects are done: as the depth is)
-      if (this.samples || !readsScene(this.scene)) { FX_U.uScene.value = this.samples ? this.rt.texture : null; this.rtScene?.dispose(); this.rtScene = null; }
+      if (this.samples || !readsScene(this.scene)) { 
+        FX_U.uScene.value = this.samples ? this.rt.texture : null;
+        // (the water wants its copy again next frame)
+        if (this.samples || !this.through.some((s) => s.children.length)) { this.rtScene?.dispose(); this.rtScene = null; }
+      }
       else FX_U.uScene.value = this.copyScene(renderer, size);
       try {
         renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone

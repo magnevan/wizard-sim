@@ -741,7 +741,7 @@ async function boot(): Promise<void> {
       view.isLocal = seat ? (s) => s === Number(seat) : anySeat;
       replaceWorld(world, createWorld(7, players, { room, checkpoint: opt('at') ?? undefined }));
       runesMode = null; grantRunes(); trySword();
-      view.spells.reset(); view.camera.reset(); view.walkLook.reset();
+      view.startOver(world);
       shotStep = shots!.stageShot(world, view, next);
       canAdvance();
       return true;

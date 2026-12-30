@@ -9,7 +9,8 @@
 // e.g. --also "gate=shot=landb166bef1&stand=40,-120" --also "line=shot=landb166bef1:war-line&local=0&frames=30" --sheet /tmp/war.jpg
 // --sheet puts them all side by side in one picture. --gpu asks Chrome for the real GPU (D3D11), else software GL (SwiftShader).
 // --cold loads a page of its own for every shot, as a player's page loads, and writes a perf note to perf.json: frame and
-// render time, draw calls and triangles, load time and MB. It serves the dev server on DEV_PORT (default 5293), or uses DEV_URL.
+// render time, draw calls and triangles, load time and MB. It serves the dev server on DEV_PORT (default 5293), or uses DEV_URL
+// (which also means --cold).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { launchChrome } from './serve.mjs';
@@ -20,7 +21,7 @@ const args = process.argv.slice(2);
 const gpu = args.includes('--gpu');
 if (gpu) args.splice(args.indexOf('--gpu'), 1);
 const flag = (name) => { const i = args.indexOf(`--${name}`); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const cold = flag('cold'), only = takeOpt(args, 'only', ''), sheet = takeOpt(args, 'sheet', ''), also = [];
+const cold = flag('cold') || !!process.env.DEV_URL, only = takeOpt(args, 'only', ''), sheet = takeOpt(args, 'sheet', ''), also = [];
 for (let a; (a = takeOpt(args, 'also', '')); ) also.push(a);
 const out = resolve(args.shift() ?? 'shots/port-3d/view');
 mkdirSync(out, { recursive: true });
@@ -288,9 +289,6 @@ if (!cold) {
     return { file: `${out}/${s.name}.${o.frames > 1 ? 'jpg' : 'png'}`, q: s.q.split('&').filter((kv) => !/^(stand|frames|step|size)=/.test(kv)).join('&'), size: o.size?.split('x').map(Number) ?? s.size ?? [1920, 1080],
       ...(o.stand ? { at: o.stand.split(',').map(Number) } : {}), frames: Number(o.frames ?? 1), step: Number(o.step ?? 2) };
   });
-  // shots of one page after each other, in the order given: another room's shot in between would cost two loads
-  const page = (q) => q.split('&').filter((kv) => !/^(at|shotTicks|shotFollow|ticks|tired|hudRunes|chwall|cam|local|groundbake)=/.test(kv)).map((kv) => (/^shot=/.test(kv) ? kv.replace(/:.*/, '') : kv)).join('&'), order = [...new Set(stills.map((s) => page(s.q)))];
-  stills.sort((a, b) => order.indexOf(page(a.q)) - order.indexOf(page(b.q)));
   await viaServer({ stills, sheet: sheet && resolve(sheet) }, (o) => {
     if (o.error) throw new Error(o.error);
     if (o.loaded) console.log(`loaded in ${o.loadS} s`);

@@ -61,7 +61,7 @@ export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', r
   let lab = await open(), stamp = startStamp();
   let browser;
   try { browser = await launchChrome({ headless: true, protocolTimeout: 900000, args: glArgs(gpu), renderSlot }); } catch (e) { lab.stop(); throw e; }
-  let page, key = '', size = '', lastNav = 0, loads = 0, crashed = '';
+  let page, key = '', moved = false, size = '', lastNav = 0, loads = 0, crashed = '';
   // a page that dies (the renderer is killed when memory runs out) never sets __ready: without this settled() waits out its
   // 15 minutes. The next job opens a fresh page.
   const openPage = async () => {
@@ -111,7 +111,7 @@ export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', r
     if (sz !== size) { await page.setViewport({ width: w, height: h }); size = sz; }
     if (k !== key) {
       log('loading', k);
-      key = k;
+      key = k; moved = false;
       // drop the old page first: its scene, textures and GPU memory are held while the new one loads, and two rooms at
       // once ran a small container out of memory (the page died and the job hung, #268)
       try { await page.goto('about:blank', { timeout: 60000 }); } catch { /* the load below says what is wrong */ }
@@ -158,41 +158,54 @@ export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', r
    * saves so many, `step` ticks apart (file with -000 and so on before its ending); `sheet` gets them all as one picture.
    */
   const stills = async (job, line, gone) => {
-    const t0 = Date.now(), made = [];
-    for (const st of job.stills) {
-      // (the ground's cache costs more to fill for a new place than one picture saves by it; a film's frames share it)
-      const query = st.frames > 1 || /groundbake=/.test(st.q) ? st.q : `${st.q}&groundbake=0`;
-      const t1 = Date.now(), files = Array.from({ length: st.frames ?? 1 }, (_, k) => (st.frames > 1 ? st.file.replace(/(\.\w+)$/, `-${String(k).padStart(3, '0')}$1`) : st.file));
-      mkdirSync(dirname(resolve(st.file)), { recursive: true });
-      for (let tries = 0; ; tries++) {
-        let n0 = -1;
-        try {
-          let staged = false;
-          if (key && !crashed && startStamp() === stamp) {
-            await ready(key, st.size); n0 = loads;
-            staged = await within(FRAME_MS, 'staging', page.evaluate((to) => window.__stage?.(to) ?? false, query));
-          }
-          if (!staged) { const t = Date.now(); key = ''; await ready(query, st.size); n0 = loads; line({ loaded: true, loadS: Math.round((Date.now() - t) / 1000) }); }
-          await page.evaluate(() => document.getElementById('walk-caption')?.remove());
-          for (const draw of [{ at: st.at, dry: true }, { dry: true }]) { await within(FRAME_MS, 'a frame', page.evaluate(drawStill, draw)); await quiet(page); }
-          const start = await page.evaluate(() => performance.now()), step = st.step ?? 2;
-          for (const [k, file] of files.entries()) {
-            if (gone()) return;
-            // (a film's frames on the sim's clock, however long each takes to draw)
-            await within(FRAME_MS, 'a frame', page.evaluate(drawStill, files.length > 1 ? { on: k ? step : 0, clock: start + (k * step * 1000) / 60 } : {}));
-            await within(FRAME_MS, 'a picture', page.screenshot({ path: file, ...(/\.jpe?g$/.test(file) ? { type: 'jpeg', quality: 92 } : {}) }));
-          }
-          if (loads === n0) break;
-          throw new Error('navigated during the frame');
-        } catch (e) {
-          if (/given up/.test(e.message)) { crashed = e.message; key = ''; }
-          if (tries >= 3 || !/context was destroyed|detached|Cannot find context|navigat|wizardSim/i.test(e.message)) throw new Error(`${st.file}: ${e.message}`);
-          log('the page reloaded during a frame; waiting for it'); await settled();
-        }
+    const t0 = Date.now(), todo = [...job.stills];
+    const names = (st) => Array.from({ length: st.frames ?? 1 }, (_, k) => (st.frames > 1 ? st.file.replace(/(\.\w+)$/, `-${String(k).padStart(3, '0')}$1`) : st.file));
+    // (the ground's cache costs more to fill for a new place than one picture saves by it; a film's frames share it)
+    const queryOf = (st) => (st.frames > 1 || /groundbake=/.test(st.q) ? st.q : `${st.q}&groundbake=0`);
+    /** Takes the first shot off the list that the page can stage as it stands, else the first, and loads it. */
+    const next = async () => {
+      if (key && !crashed && startStamp() === stamp) {
+        await ready(key, todo[0].size);
+        const n0 = loads;
+        moved = true;
+        for (const [i, st] of todo.entries()) if (await within(FRAME_MS, 'staging', page.evaluate((to) => window.__stage?.(to) ?? false, queryOf(st)))) { todo.splice(i, 1); await ready(key, st.size); return { st, n0 }; }
       }
-      made.push(...files);
-      line({ frame: st.file, frames: files.length, ms: Date.now() - t1 });
+      const st = todo[0], t = Date.now();
+      key = ''; await ready(queryOf(st), st.size);
+      line({ loaded: true, loadS: Math.round((Date.now() - t) / 1000) });
+      todo.shift();
+      return { st, n0: loads };
+    };
+    const picture = async (st, n0) => {
+      await page.evaluate(() => document.getElementById('walk-caption')?.remove());
+      for (const draw of [{ at: st.at, dry: true }, { dry: true }]) { await within(FRAME_MS, 'a frame', page.evaluate(drawStill, draw)); await quiet(page); }
+      const files = names(st), start = await page.evaluate(() => performance.now()), step = st.step ?? 2;
+      for (const [k, file] of files.entries()) {
+        if (gone()) return;
+        // (a film's frames on the sim's clock, however long each takes to draw)
+        await within(FRAME_MS, 'a frame', page.evaluate(drawStill, files.length > 1 ? { on: k ? step : 0, clock: start + (k * step * 1000) / 60 } : {}));
+        await within(FRAME_MS, 'a picture', page.screenshot({ path: file, ...(/\.jpe?g$/.test(file) ? { type: 'jpeg', quality: 92 } : {}) }));
+      }
+      if (loads !== n0) throw new Error('navigated during the frame');
+    };
+    for (const st of todo) mkdirSync(dirname(resolve(st.file)), { recursive: true });
+    for (let tries = 0; todo.length && !gone(); ) {
+      const t1 = Date.now();
+      let at = null;
+      try {
+        at = await next();
+        await picture(at.st, at.n0);
+        tries = 0;
+        line({ frame: at.st.file, frames: names(at.st).length, ms: Date.now() - t1 });
+      } catch (e) {
+        if (/given up/.test(e.message)) { crashed = e.message; key = ''; }
+        if (tries++ >= 3 || !/context was destroyed|detached|Cannot find context|navigat|wizardSim/i.test(e.message)) throw new Error(`${at ? `${at.st.file}: ` : ''}${e.message}`);
+        if (at) todo.unshift(at.st);
+        log('the page reloaded during a frame; waiting for it'); await settled();
+      }
     }
+    if (gone()) return;
+    const made = job.stills.flatMap(names);
     if (job.sheet) { await contactSheet(made, job.sheet); line({ frame: job.sheet, sheet: true, ms: 0 }); }
     line({ done: true, frames: made.length, s: Math.round((Date.now() - t0) / 1000) });
   };
@@ -211,6 +224,7 @@ export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', r
   const run = async (job, line, gone = () => false) => {
     if (job.stills) return stills(job, line, gone);
     const t0 = Date.now();
+    if (moved) key = '';   // (the page's world is another shot's by now, whatever it was loaded for)
     await ready(pageQuery(job), job.size);
     await caption();
     line({ loaded: true, loadS: Math.round((Date.now() - t0) / 1000) });

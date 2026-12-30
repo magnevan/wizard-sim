@@ -15,6 +15,8 @@ topic: 3D view
 - **Burnt and frosted colours are pulled to grey and to blue after the light.** In a shadow the sky turns a near-black navy, and the evening sun turns white frost to sand.
 - **The soft shade at a plant's foot is drawn before the marks.** It is a flat blue sheet, and over burnt ground it showed as blue paint.
 
+**Why.** Measured with `game/scripts/marks-cost.mjs` in the software renderer at 640x360 on a green land, main against this, two runs each: 253 to 256 ms a frame on main, 250 to 259 with nothing marked, 336 with every pixel of the view marked, 345 with a blast on top. The marks' shader first doubled the frame: the ground's own earth and noise, worked out again on every pixel, were most of it, so the marks lay the earth's tile once and look their noise up. Not yet timed on a graphics card. The grass's vertex stage stands at 233 of the 256 uniform vectors that WebGL promises.
+
 **Rejected.** Marks in the sim's floor cells: they would have to be sent and hashed for something that changes no fight. Decals, one a spell: they can't undo each other, and the plants can't read them.
 
 **Consequences.** Who joins late sees only marks made since. A spell that the netcode guessed wrong leaves its mark. Two friends far apart keep different marks.

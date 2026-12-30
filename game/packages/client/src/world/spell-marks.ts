@@ -20,28 +20,41 @@ const SOFT = 1.5;
 export const KEPT = SIDE / 2 - 2;
 export type Mark = 'burnt' | 'frost' | 'bloom' | 'torn';
 
+const noise = new THREE.DataTexture((() => { const d = new Uint8Array(64 * 64 * 4); let h = 7; for (let i = 0; i < d.length; i++) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; d[i] = h >>> 20; } return d; })(), 64, 64);
+Object.assign(noise, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
+
 const LOOK = /* glsl */ `
+uniform sampler2D mkNoise;
+// four soft noises at once, 0 to 1 (the ground's lwN, looked up)
+vec4 mkN(vec2 x) { vec2 i = floor(x), f = x - i; return textureLod(mkNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0, 0.0); }
+// bare earth, the land's own tile once (groundEarthT lays it six times over and mixes, which took a third of a mark's time)
+vec3 mkEarth(vec2 p) { return (grLand > 0.5 ? landT(grLand < 1.5 ? 2.0 : 0.0, p, 4.5) : textureGrad(grEarth, p / grEarthS, grDx / grEarthS, grDy / grEarthS).rgb) * vec3(1.05, 0.95, 0.80); }
 float mkAsh = 0.0, mkIce = 0.0;   // how burnt and how frosted this pixel came out
 vec4 markLook(vec2 p) {
   // (read a little beside itself, this way and that, so that no edge runs clean)
-  vec2 wob = (vec2(lwN(p * 1.4 + 50.0), lwN(p * 1.4 + 71.0)) - 0.5) * 1.1 + (vec2(lwN(p * 4.7 + 13.0), lwN(p * 4.7 + 29.0)) - 0.5) * 0.45;
+  vec4 na = mkN(p * 1.4), nb = mkN(p * 4.7 + 13.0);
+  vec2 wob = (na.xy - 0.5) * 1.1 + (nb.xy - 0.5) * 0.45;
   vec4 m = textureLod(mkTex, (p + wob) / ${SIDE.toFixed(1)}, 0.0);
+  bool blown = false;
+  for (int i = 0; i < ${BLOW.max}; i++) { vec2 v = p - mkBlow[i].xy; if (mkBlow[i].w > 0.0 && dot(v, v) < mkBlow[i].z * mkBlow[i].z) blown = true; }
+  if (!blown && m.r + m.g + m.b + m.a < 0.01) return vec4(0.0);
   vec4 s = grBand(p, 0.0), dt = grBand(p, 1.0);
   // how much grass there is here to mark: none on a road, bare earth or paving, or in water
   float grass = grOn > 0.5 ? (1.0 - smoothstep(0.3, 0.75, max(s.r, max(dt.a, dt.r)))) * smoothstep(0.03, 0.16, s.a) : 0.0;
   float snow = grLand > 1.5 ? smoothstep(0.02, 0.14, snowF(p + vec2(0.0, 0.3)).x) : 0.0;
-  // frayed: long tongues and tufts at the edge, never a circle
-  float rag = (lwN(p * 0.8 + 3.0) - 0.5) * 0.75 + (lwN(p * 2.3 + 11.0) - 0.5) * 0.45 + (lwN(p * vec2(11.0, 6.0)) - 0.5) * 0.30;
   // blades, short and upright as the camera sees them
-  float blade = lwN(p * vec2(17.0, 6.0) + 2.0 * lwN(p * 1.7)) * 0.55 + lwN(p * vec2(34.0, 12.0) + 5.0) * 0.45;
+  vec4 nc = mkN(p * vec2(17.0, 6.0) + 2.0 * na.z);
+  float blade = nc.x * 0.55 + mkN(p * vec2(34.0, 12.0) + 5.0).x * 0.45;
+  // frayed: long tongues and tufts at the edge, never a circle
+  float rag = (na.w - 0.5) * 0.75 + (nb.z - 0.5) * 0.45 + (nc.y - 0.5) * 0.30;
   vec3 c = vec3(0.0); float a = 0.0;
   // a blow: the grass lies outward in long combed strokes round where it struck, till it gets up
-  for (int i = 0; i < ${BLOW.max}; i++) {
+  if (blown) for (int i = 0; i < ${BLOW.max}; i++) {
     vec4 b = mkBlow[i]; if (b.w <= 0.0) continue;
     vec2 v = p - b.xy; float d = length(v), e = d / b.z; if (e > 1.0) continue;
     float t = mkAge[i] - d / ${BLOW.runs.toFixed(1)}; if (t <= 0.0) continue;
     float an = atan(v.y, v.x), k = b.w * smoothstep(0.0, 0.07, t) * exp(-max(0.0, t - 1.2) * 0.9) * (1.0 - smoothstep(0.62, 0.98, e + rag * 0.25)) * grass * (1.0 - snow);
-    float comb = lwN(vec2(an * 16.0 + 40.0, d * 1.1)) * 0.6 + lwN(vec2(an * 37.0 + 90.0, d * 1.9)) * 0.4;
+    float comb = mkN(vec2(an * 16.0 + 40.0, d * 1.1)).x * 0.6 + mkN(vec2(an * 37.0 + 90.0, d * 1.9)).x * 0.4;
     vec3 lie = (grLand > 1.5 ? vec3(0.42, 0.31, 0.13) : grLawnMean * vec3(0.98, 1.0, 0.95)) * mix(0.42, 1.5, smoothstep(0.25, 0.75, comb));
     c = mix(c, lie, k); a = max(a, 0.64 * k);
   }
@@ -49,7 +62,7 @@ vec4 markLook(vec2 p) {
   float life = smoothstep(0.16, 0.42, m.b + rag * 0.7 * smoothstep(0.0, 0.25, m.b)) * grass * (1.0 - snow);
   if (life > 0.0) {
     vec3 g = grLawnMean * vec3(1.05, 1.55, 0.9) * mix(0.55, 1.45, smoothstep(0.2, 0.8, blade));
-    vec4 f = grFlowers(p, 0.36, 0.30, 0.05 + 0.34 * smoothstep(0.35, 0.7, lwN(p * 0.9 + 31.0)), vec3(0.96, 0.95, 0.88), 61.0), y = grFlowers(p, 0.47, 0.27, 0.04 + 0.26 * smoothstep(0.4, 0.75, lwN(p * 0.7 + 71.0)), vec3(0.98, 0.80, 0.26), 83.0);
+    vec4 f = grFlowers(p, 0.36, 0.30, 0.05 + 0.34 * smoothstep(0.35, 0.7, mkN(p * 0.9 + 31.0).x), vec3(0.96, 0.95, 0.88), 61.0), y = grFlowers(p, 0.47, 0.27, 0.04 + 0.26 * smoothstep(0.4, 0.75, mkN(p * 0.7 + 71.0).x), vec3(0.98, 0.80, 0.26), 83.0);
     g = mix(g, y.rgb * 0.92, y.a); g = mix(g, f.rgb * 0.92, f.a);
     float la = max(0.62 * life, max(f.a, y.a) * smoothstep(0.3, 0.8, life));
     c = mix(c, g, la); a = max(a, la);
@@ -57,23 +70,26 @@ vec4 markLook(vec2 p) {
   // Fire: black stubble, brown where it stopped; on bare ground only soot; snow it melts to dark wet earth inside a rim of slush
   if (m.r > 0.01) {
     float h = m.r + rag * smoothstep(0.0, 0.25, m.r), on = smoothstep(0.27, 0.40, h), rim = smoothstep(0.08, 0.27, h);
-    vec3 stub = mix(vec3(0.026, 0.024, 0.023), vec3(0.080, 0.076, 0.072), smoothstep(0.35, 0.85, blade)) * (0.8 + 0.5 * lwN(p * 0.7 + 9.0)) * (grLand > 1.5 ? vec3(1.0) : vec3(0.62, 0.72, 0.76));   // (cool, since the green country's gold light turns a plain black brown)
+    vec3 stub = mix(vec3(0.026, 0.024, 0.023), vec3(0.080, 0.076, 0.072), smoothstep(0.35, 0.85, blade)) * (0.8 + 0.5 * mkN(p * 0.7 + 9.0).x) * (grLand > 1.5 ? vec3(1.0) : vec3(0.62, 0.72, 0.76));   // (cool, since the green country's gold light turns a plain black brown)
     vec3 burnt = mix(vec3(0.115, 0.086, 0.044) * mix(0.55, 1.25, blade), stub, on);
     float ba = mix(0.60 * rim * smoothstep(0.2, 0.7, blade + 0.35 * rim), 0.93, on) * mix(0.42 * on, 1.0, grass);
-    vec3 wet = groundEarthT(grEarth, grEarthS, p, 0.0, 1.0) * vec3(0.42, 0.38, 0.36);
-    vec3 slush = vec3(0.52, 0.64, 0.84) * mix(0.75, 1.1, blade);
-    burnt = mix(burnt, mix(slush, wet, on), snow); ba = mix(ba, max(on, 0.9 * rim), snow);
+    if (snow > 0.0) {
+      vec3 wet = mkEarth(p) * vec3(0.42, 0.38, 0.36), slush = vec3(0.52, 0.64, 0.84) * mix(0.75, 1.1, blade);
+      burnt = mix(burnt, mix(slush, wet, on), snow); ba = mix(ba, max(on, 0.9 * rim), snow);
+    }
     c = mix(c, burnt, ba); a = max(a, ba); mkAsh = 0.8 * on * (1.0 - snow);
   }
   // Earth: turf torn open
   if (m.a > 0.01) {
     float on = smoothstep(0.34, 0.48, m.a + rag * 0.9 * smoothstep(0.0, 0.25, m.a)) * grass;
-    vec3 e = groundEarthT(grEarth, grEarthS, p, 1.0, 0.8) * (grLand > 1.5 ? vec3(1.05) : vec3(0.28, 0.29, 0.30)) * mix(0.5, 1.15, smoothstep(0.35, 0.8, m.a * 0.35 + lwN(p * 3.1 + 17.0) * 0.55));
-    c = mix(c, e, on); a = max(a, on); mkAsh = mix(mkAsh, grLand > 1.5 ? 0.0 : 0.55, on);   // (the gold light would turn it to rust)
+    if (on > 0.0) {
+      vec3 e = mkEarth(p) * (grLand > 1.5 ? vec3(1.05) : vec3(0.28, 0.29, 0.30)) * mix(0.5, 1.15, smoothstep(0.35, 0.8, m.a * 0.35 + mkN(p * 3.1 + 17.0).x * 0.55));
+      c = mix(c, e, on); a = max(a, on); mkAsh = mix(mkAsh, grLand > 1.5 ? 0.0 : 0.55, on);   // (the gold light would turn it to rust)
+    }
   }
   // Cold: every blade white, and ferns of ice at the edge; snow only takes a crust
   if (m.g > 0.01) {
-    float fern = abs(lwN(p * vec2(3.1, 2.3) + 21.0) - 0.5) + abs(lwN(p * vec2(6.3, 4.9) + 5.0) - 0.5) * 0.6;
+    float fern = abs(mkN(p * vec2(3.1, 2.3) + 21.0).x - 0.5) + abs(mkN(p * vec2(6.3, 4.9) + 5.0).x - 0.5) * 0.6;
     float h = m.g + rag * 0.8 * smoothstep(0.0, 0.25, m.g), on = max(smoothstep(0.22, 0.75, h), 0.8 * smoothstep(0.08, 0.28, h) * (1.0 - smoothstep(0.05, 0.10, fern)));
     vec3 ice = mix(vec3(0.32, 0.41, 0.52), vec3(0.54, 0.66, 0.82), smoothstep(0.2, 0.8, blade));
     float fa = on * mix(mix(0.42, 0.68 * mix(0.62, 1.0, smoothstep(0.2, 0.7, blade)), grass), 0.35, snow);
@@ -86,7 +102,7 @@ vec4 markLook(vec2 p) {
 const material = (tex: THREE.Texture): THREE.Material => {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, GROUND_U, MARKS_U, { mkTex: { value: tex } });
+    Object.assign(sh.uniforms, GROUND_U, MARKS_U, { mkTex: { value: tex }, mkNoise: { value: noise } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vMkP;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMkP = position.xz - vec2(0.0, ${SEEN.toFixed(3)});`);   // (each point shows the ground that the camera sees behind it)
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMkP;\n${GROUND_GLSL}\n${MARKS_GLSL}\n${MARKED_GLSL}\n${LOOK}`)

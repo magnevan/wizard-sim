@@ -107,16 +107,16 @@ export class FurrowView {
   }
 
   private hang(w: World, bell: { x: number; y: number; by: number; fixed: boolean }, t: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
-    const goblin = bell.by >= MAX_SEATS;
+    const falls = bell.by >= MAX_SEATS && w.bodies.down[bell.by] > 0, goblin = bell.by >= MAX_SEATS && !falls;
     this.pole.visible = goblin;
-    this.bell.scale.setScalar(bell.by >= 0 && !goblin ? CARRIED : 1);
+    this.bell.scale.setScalar(bell.by >= 0 && bell.by < MAX_SEATS ? CARRIED : 1);
     if (goblin) {
       const [x, y] = drawnAt(bell.by), a = w.bodies.face[bell.by] * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), walks = Math.hypot(w.bodies.vx[bell.by], w.bodies.vy[bell.by]) > 0.5, side = 0.28;
       const foot = ground(x, y).y;
       this.pole.position.set(0, 0, 0).copy(ground(x + c * POLE.ahead + s * side, y + s * POLE.ahead - c * side)).setY(foot + POLE.hand); this.pole.rotation.y = -a;
       this.bell.position.copy(ground(x - c * POLE.back + s * side, y - s * POLE.back - c * side)).setY(foot + POLE.up);
       this.bell.rotation.set(0, -a, Math.sin(t * (walks ? 9 : 2)) * (walks ? 0.35 : 0.06), 'YXZ');
-    } else if (bell.by >= 0) {
+    } else if (bell.by >= 0 && !falls) {
       const [x, y] = drawnAt(bell.by), a = w.bodies.face[bell.by] * Math.PI * 2, walks = Math.hypot(w.bodies.vx[bell.by], w.bodies.vy[bell.by]) > 0.5;
       this.bell.position.copy(ground(x - Math.cos(a) * BEHIND + Math.sin(a) * ASIDE, y - Math.sin(a) * BEHIND - Math.cos(a) * ASIDE)); this.bell.position.y += BELT + 0.6;
       this.bell.rotation.set(0, -a, Math.sin(t * (walks ? 11 : 2)) * (walks ? 0.3 : 0.05), 'YXZ');

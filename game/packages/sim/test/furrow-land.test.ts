@@ -1,6 +1,6 @@
 /** The land of the long furrow (furrow-land.ts, furrow-tale.ts): the bell goes from goblin to goblin with the ox after it, whoever takes it leads him home, his yoke is fought for in the yard there, and the land's story ends as he sleeps at his door. On the road of the ox's own room, with the story's markers put on it. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { AIM_UNIT, ARCH, BTN, EL, KIND, isOx, LONG_FURROW, MAX_ADDED, MAX_SEATS, NIGHT_VISITOR, NO_INPUT, OX, STOPS, STOP_PHASE, THING, GOT, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, giftWaits, moment, seatHas, wearNo, wears, bellTaken, byMerchant, carriedBy, createWorld, floorDisc, farmSite, folkLine, hashWorld, hooks, layOx, loadBurnt, moveThing, logFences, markerOf, onLoad, oxByHook, oxHome, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, yokeLine, yokeHolds, yokeNow, yokeOn, yokeSite, type PlayerInput, type Room, type World } from '../src';
+import { AIM_UNIT, ARCH, BTN, EL, KIND, isOx, LONG_FURROW, MAX_ADDED, MAX_SEATS, NIGHT_VISITOR, NO_INPUT, OX, STOPS, STOP_PHASE, THING, GOT, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, giftWaits, moment, seatHas, wearNo, wears, bellLine, bellTaken, byMerchant, carriedBy, createWorld, floorDisc, farmSite, folkLine, hashWorld, hooks, layOx, loadBurnt, moveThing, logFences, markerOf, onLoad, oxByHook, oxHome, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, yokeLine, yokeHolds, yokeNow, yokeOn, yokeSite, type PlayerInput, type Room, type World } from '../src';
 import { ROOMS, SURF, registerRoom } from '../src/world';
 import { startYoke } from '../src/furrow-yard';
 import { spawnEnemy } from '../src/spawn';
@@ -70,7 +70,7 @@ describe('the long furrow', () => {
     const w = land(), b = w.bodies, [x, y] = bellAt(w); hold(w, [x, y + 30], 1);
     const first = holder(w), said: string[] = [];
     for (let s = 0; s < 90 && (holder(w) === first || holder(w) < 0); s++) { const [bx, by] = bellAt(w); hold(w, [bx, by + 24], 1); }
-    { const [bx, by] = bellAt(w); said.push(...hold(w, [bx, by + 24], 1)); } expect(holder(w)).not.toBe(first); expect(said).toContain('Goblin: Your turn! Keep him walking!');
+    { const [bx, by] = bellAt(w); said.push(...hold(w, [bx, by + 24], 1)); } expect(holder(w)).not.toBe(first); expect(said).toContain('Goblin: Your turn! Keep him walking!'); expect(bellLine(w, [0])?.body, 'the one who gave it').toBe(first);
     const now = holder(w); for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && i !== now && !isOx(w, i)) b.hp[i] = 0;
     { const [bx, by] = bellAt(w); hold(w, [bx, by + 24], 5); } b.hp[now] = 0; const [bx, by] = bellAt(w);
     expect(hold(w, [bx, by + 24], 1)).toContain('Goblin: Nobody left... to walk him...');

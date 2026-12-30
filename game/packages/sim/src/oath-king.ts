@@ -17,10 +17,11 @@
  * The place is an OathSite, so the fight stands wherever a story puts a hollow with one way out.
  * why: design/2026-12-29-doors-the-dead-carry, design/2026-12-29-the-army-marches, design/2026-12-29-nobody-comes-out
  */
+import { doorsSaved, newOathLand } from './oath-land';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { aurasOn, isHaste } from './auras';
 import { T } from './config';
-import { DOOR_IS, FORM, carriesDoor, clearForm, doorsLeft, doorsNow, doorsUp, dropForm, formNow, heaveOver, layForm, insideRing, moveForm, dragged, ringR, ringEdge } from './doors';
+import { DOOR_IS, FORM, carriesDoor, clearForm, doorsLeft, loseDoor, doorsNow, doorsUp, dropForm, formNow, heaveOver, layForm, insideRing, moveForm, dragged, ringR, ringEdge } from './doors';
 import { EL } from './elements';
 import type { FolkLine } from './folk';
 import { angleDiff, len } from './geom';
@@ -94,8 +95,8 @@ const LINES = 24;
 const S = { phase: 0, t: 1, wind: 5, shove: 6, daze: 7, king: 8, knights: 9, line: 10, lineAt: 11, party: 12, away: 13, down: 14, opened: 15, shoves: 16, fellMask: 17, fellN: 18, fellAt: 19, allies: 20, kneel: 26, spoke: 32, round: 33, stage: 34, shv: 35, shvK: 36, took: 37, levyT: 43, levyN: 44, leg: 45, helped: 46, breath: 47, shvW: 48, held: 49, said: 50, size: 50 + LINES } as const;
 const A = { hp: 0, max: 1, fellX: 2, fellY: 3, fellA: 4, size: 5 } as const;
 /** `state` and `at`: the slots above. `row`: the test room's own, for its bridge (oath.ts). */
-export interface Oath extends Sword, March, Slab { state: Int32Array; at: Float64Array; row: Int32Array }
-export const newOath = (): Oath => ({ state: new Int32Array(S.size), at: new Float64Array(A.size), row: new Int32Array(5), ...newSword(), ...newMarch(), ...newSlab() });
+export interface Oath extends Sword, March, Slab { state: Int32Array; at: Float64Array; row: Int32Array; /** What the land he is on remembers of him and his knights (oath-land.ts). */ land: Int32Array }
+export const newOath = (): Oath => ({ state: new Int32Array(S.size), at: new Float64Array(A.size), row: new Int32Array(5), land: newOathLand(), ...newSword(), ...newMarch(), ...newSlab() });
 
 export const OATH_SAYS = [
   '', "Don't go in. He's coming out.", 'His doors are wood. Burn them, or knock them flat!', 'Now! There he is!', 'Back, my king. Back inside.', 'Three hundred years. You took your time.',
@@ -208,6 +209,13 @@ function post(w: World, site: OathSite, k: number): readonly [number, number] {
   return [site.mid.x + dx * u - dy * off, site.mid.y + dy * u + dx * off];
 }
 
+/** Everybody has gone away: he and his army, Yrsa and her knights are taken up, and what he has left of his health is kept (oath-land.ts). */
+export function oathSleeps(w: World): void {
+  const st = w.oath!.state, b = w.bodies;
+  for (const i of [st[S.king] - 1, ...Array.from({ length: 6 }, (_, k) => st[S.allies + k] - 1)]) if (i >= MAX_SEATS) b.kind[i] = KIND.none;
+  clearForm(w, FORM.ring); marchDone(w); slabOff(w); kingDone(w);
+  st[S.king] = 0; st.fill(0, S.allies, S.allies + 6); to(w, OATH_PHASE.waits);
+}
 function begins(w: World, site: OathSite): void {
   const { state: st } = w.oath!, n = by(OATH.doors, w), [dx, dy] = wayOut(site), u = site.r - ringEdge(n) - OATH.clear - OATH.steps;
   raise(w, 1); forgetFalls(w); // (nobody comes to him still lying on the bridge)
@@ -218,13 +226,16 @@ function begins(w: World, site: OathSite): void {
   }
   to(w, OATH_PHASE.forms);
   layForm(w, FORM.ring, n, site.mid.x - dx * u, site.mid.y - dy * u, atan2Turns(dy, dx), site.barrow, T(OATH.forms));
+  gaps(w, n);
   st[S.king] = spawnEnemy(w, ARCH.king, site.barrow.x, site.barrow.y, { hp: w.oath!.at[A.max], face: atan2Turns(dy, dx) }) + 1;
   kingWaits(w, atan2Turns(dy, dx));
   say(w, SAYS.out);
 }
 
-/** Half its doors are gone. */
-const broken = (w: World): boolean => { const { n } = formNow(w, FORM.ring)!; return doorsLeft(w, FORM.ring) <= n - Math.ceil(n / 2); };
+/** Half its doors are gone. (Of a ring that never had all of them, two more at the least.) */
+const broken = (w: World): boolean => { const { n } = formNow(w, FORM.ring)!; return doorsLeft(w, FORM.ring) <= Math.min(n - Math.ceil(n / 2), n - doorsSaved(w) - 2); };
+/** The doors that never got to his hill leave gaps in it, well apart. */
+function gaps(w: World, n: number): void { for (let k = 0; k < doorsSaved(w); k++) loseDoor(w, FORM.ring, (1 + k * Math.floor(n / 2)) % n); }
 function fallsOpen(w: World, site: OathSite): void {
   const { state: st, at } = w.oath!, f = formNow(w, FORM.ring)!;
   let mask = 0;
@@ -234,6 +245,7 @@ function fallsOpen(w: World, site: OathSite): void {
   for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.skeleton && carriesDoor(w, i) < 0) loose++;
   dropForm(w, FORM.ring, Math.max(0, by(OATH.loose, w) - loose));
   layForm(w, FORM.ring, f.n, f.x, f.y, f.a, site.barrow, T(OATH.open));
+  gaps(w, f.n);
   kingStops(w, st[S.king] - 1, 0.5);
   st[S.wind] = st[S.shove] = st[S.daze] = 0; st[S.helped] = 0; st[S.opened]++; st.fill(0, S.kneel, S.kneel + 6);
   to(w, OATH_PHASE.open); say(w, SAYS.open);

@@ -3,7 +3,7 @@
  * the levy move by oathBodyFx too. why: design/2026-12-29-doors-the-dead-carry
  */
 import * as THREE from 'three';
-import { ARCH, DOOR_IS, HANDS, MARCH, MAX_DOORS, MOVE, OATH, OATH_PHASE, SLAB_MOVE, carriesDoor, doorNow, hornNow, kingNow, marchNow, marches, moment, oathNow, slabNow, type OathNow, type World } from '@wizard-sim/sim';
+import { ARCH, DOOR_IS, HANDS, MARCH, MAX_DOORS, MOVE, OATH, OATH_LAND, OATH_PHASE, SLAB_MOVE, bringsDoor, carriesDoor, doorNow, goesUp, hornNow, inHonour, kingNow, landDrum, marchNow, marches, moment, oathKneels, oathNow, slabNow, type OathNow, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 import { hash } from './fx/math';
 import { toCamera } from './moment-view';
@@ -123,17 +123,33 @@ function braced(w: World, i: number, yrsa: number): Pick<BodyFx, 'stoop' | 'twis
   return { stoop: 0.3, twist: right ? 40 : -20, hold: { left: [1.1, 2.1, -0.5], right: [-0.4, 1.2, right ? 1.1 : 0.8] } };
 }
 
+/** A sworn knight on the land (sim oath-land.ts): beaten he goes down on one knee, gets up, and takes his stone on his back; and so does he in the cutting before he gets up once more. */
+function swornFx(w: World, i: number, more: number): BodyFx | null {
+  const still = { lift: 0, lean: 0, away: [1, 0] as [number, number], flash: 0 }, up = goesUp(w).find((g) => g.i === i);
+  // (the ends of two rows, their blades over the street: the wedding goes under them)
+  if (inHonour(w, i)) return { ...still, hold: { right: [0.45, 2.5, 0.35] } };
+  if (oathKneels(w, i)) return { ...still, move: 'kneel', t: 0 };
+  if (!up) return null;
+  const s = up.t + more / 60, rises = OATH_LAND.lifts - (KNEEL.up - KNEEL.down);
+  if (s < KNEEL.takes) return { ...still, move: 'kneelup', t: KNEEL.up - (KNEEL.up - KNEEL.down) * (s / KNEEL.takes) };
+  if (s < rises) return { ...still, move: 'kneel', t: 0 };
+  if (s < OATH_LAND.lifts) return { ...still, move: 'kneelup', t: KNEEL.down + s - rises };
+  return { ...still, stoop: 0.3 * clamp((s - OATH_LAND.lifts) / 0.4) };
+}
 /** What the king, his captain, her knights and the levy do beyond standing and walking. `more`: steps past the last one. */
 export function oathBodyFx(w: World, i: number, more: number): BodyFx | null {
   if (!w.oath) return null;
   const arch = w.bodies.arch[i], still = { lift: 0, lean: 0, away: [1, 0] as [number, number], flash: 0 };
   if (arch === ARCH.deadDrummer && w.bodies.down[i] <= 0) {
+    const alone = landDrum(w);
+    if (alone?.drummer === i) return { ...still, props: [], soft: 0.05, ...drums(alone.beat + (alone.on ? more / 60 : 0), Math.floor(w.clock[0] / Math.round(MARCH.drums.beat * 60)) % 2 === 0, alone.on) };
     const m = marchNow(w), k = m?.blocks.findIndex((q) => q.drummer === i) ?? -1;
     if (!m || k < 0) return null;
     const q = m.blocks[k], on = m.on && !q.halted, tick = w.clock[0] - Math.round(q.beat * 60);
     return { ...still, props: [], soft: 0.05, ...drums(q.beat + (on ? more / 60 : 0), Math.floor(tick / Math.round(MARCH.drums.beat * 60)) % 2 === 0, on) };
   }
   if (arch === ARCH.skeleton && marches(w, i)) return w.bodies.down[i] > 0 ? null : { ...still, props: [], ...carries(i), ...stumbles(w, i, more) };
+  if (bringsDoor(w, i)) return { ...still, reach: [1, 1, 1.2, 0.5], props: [] };
   if (arch === ARCH.skeleton) {
     // his shield and his fork; both arms over his head on the way in, and under it when it lies flat
     const k = carriesDoor(w, i), d = k < 0 ? null : doorNow(w, k);
@@ -142,6 +158,8 @@ export function oathBodyFx(w: World, i: number, more: number): BodyFx | null {
     if (d.is === DOOR_IS.flat) return { ...still, stoop: 0.85 + 0.12 * Math.sin((d.t + more) / 5), reach: [1, 1, -0.9, 0.3], props: [] };
     return d.is === DOOR_IS.comes ? { ...still, reach: [1, 1, 1.2, 0.5], props: [] } : { ...still, stoop: 0.12, off: [-Math.sin(a) * u, Math.cos(a) * u], props: [], ...bears(k, d.fork) };
   }
+  const sworn = arch === ARCH.oathKnight || arch === ARCH.oathSword || arch === ARCH.oathSpear || arch === ARCH.oathShield ? swornFx(w, i, more) : null;
+  if (sworn) return sworn;
   const now = arch === ARCH.king || arch === ARCH.yrsa || arch === ARCH.oathKnight ? oathNow(w) : null, horn = hornNow(w), t = horn < 0 ? -1 : horn + more / 60;
   if (!now) return null;
   const clock = (w.clock[0] + more) / 60, loops = (move: string, s: number): BodyFx => ({ ...still, move, t: clock % s, loop: true, walk: 'whole', soft: SETTLES });
@@ -159,6 +177,7 @@ export function oathBodyFx(w: World, i: number, more: number): BodyFx | null {
     return { ...loops('idle', 5), sidles: true };
   }
   const k = now.allies.indexOf(i);
+  if (arch === ARCH.yrsa && inHonour(w, i)) return { ...loops('keeps', 4), props: ['shield'] };
   if (i === now.yrsa) {
     const down = (s: number): BodyFx => (s < LASTS.kneeldown ? { ...still, move: 'kneeldown', t: s } : loops('kneel', 4));
     const on = moment(w);

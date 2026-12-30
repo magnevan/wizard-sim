@@ -454,6 +454,8 @@ export const EV = {
   mirrorBreaks: 84, mirrorUp: 85, sunMark: 86, sunFalls: 87, sunHeld: 88, sunBlind: 89, hoodOff: 90, lidCloses: 91,
   // oath-march.ts: a drummer falls, the king throws a gravestone, and it lands; oath-king.ts: he lands before his barrow, shoves the ranks on, his door comes down on Yrsa's line, and he breaks through it
   drumFalls: 120, kingThrows: 121, stoneLands: 122, kingLands: 123, ranksShoved: 124, doorHammers: 125, lineBreaks: 126,
+  // oath-land.ts: a sworn knight, `who`, is beaten and goes down on one knee
+  knightYields: 160,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

@@ -148,6 +148,8 @@ export function clearForm(w: World, f: number, keeps = false): void {
   for (let k = FIRST[f]; k < FIRST[f + 1]; k++) clearDoor(w, k, keeps);
   w.doors!.n.fill(0, f0(f), f0(f) + F.size); w.doors!.at.fill(0, fa0(f), fa0(f) + FA.size);
 }
+/** The `j`th door of a formation isn't there, nor whoever would have carried it. */
+export const loseDoor = (w: World, f: number, j: number): void => clearDoor(w, FIRST[f] + j);
 /** A formation of `n` new doors with its middle at (x, y), looking `a`. With `from`, they are carried there in `ticks`. */
 export function layForm(w: World, f: number, n: number, x: number, y: number, a: number, from?: { x: number; y: number }, ticks = 0): void {
   clearForm(w, f);

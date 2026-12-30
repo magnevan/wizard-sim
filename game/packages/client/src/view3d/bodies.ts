@@ -42,7 +42,8 @@ export const BODY_SCALE = 17 / 16;
 /** A fallen body lies still this long after its knock-down, then sinks out of sight over DEATH_SINK s. */
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
 /** The dead whose models are of the dead already. */
-const LONG_DEAD: ReadonlySet<number> = new Set([ARCH.skeleton, ARCH.deadDrummer, ARCH.deadKnight]);
+const LONG_DEAD: ReadonlySet<number> = new Set([ARCH.skeleton, ARCH.deadDrummer, ARCH.deadKnight,
+  ARCH.oathSword, ARCH.oathSpear, ARCH.oathShield]);
 /** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
 const WET_TINT = 0xa8c4ff;
 /** What a shade is darkened by while its goblin's model still loads; from then on view3d/shades.ts draws it. */

@@ -7,6 +7,7 @@
  * A CROWD is data. Everything said and done lives in w.folk.crowd and runs inside step(). why: design/2026-12-27-a-village-that-goes-on
  */
 import { FURROW_CROWDS } from './furrow-tale';
+import { OATH_CROWDS } from './oath-tale';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { barnBeaten } from './barn';
 import { sunRages, sunRose } from './sun';
@@ -309,6 +310,7 @@ export const CROWDS: readonly Crowd[] = [
     words: ['Are you quite sure, though?', "I'll give it one more day.", 'It walked right past down there. It looked up. It KNOWS.'],
   },
   ...FURROW_CROWDS,
+  ...OATH_CROWDS,
   // ---- the people of land-tales.ts `war`
   {
     id: 'calm-tormod', caught: [], calm: true, stays: true, cast: [TORMOD], names: ['Tormod'], when: 'before',

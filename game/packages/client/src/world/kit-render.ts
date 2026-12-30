@@ -353,7 +353,7 @@ export async function loadKitArt(): Promise<void> {
   onSheet();
   await Promise.all([loadRocks('pass', RAW.rocks), loadRocks('chalk', RAW['rocks-chalk']), loadRocks('river', RAW['rocks-river']), loadRocks('wood', RAW['rocks-wood'])]).catch((err) => console.warn('no painted rocks', err));   // (the steps are drawn bare without them)
 }
-/** The finds' one material, one for what stands in the yards and one for the story of the taken (tools/kit/fit_taken.py): the small things of the wilds have their colours together on a sheet, so all on it share one. why: code/2026-12-27-finds-on-one-sheet */
+/** The finds' one material, one for what stands in the yards and one for each story that brings its own (tools/kit/fit_taken.py): the small things of the wilds have their colours together on a sheet, so all on it share one. why: code/2026-12-27-finds-on-one-sheet */
 const sheetMats: Record<string, THREE.MeshStandardMaterial> = {};
 /** The pages of the necromancer's book shine: on the taken's sheet they alone are a pale green with blue in it. */
 function pagesShine(m: THREE.MeshStandardMaterial): void {
@@ -365,7 +365,7 @@ function pagesShine(m: THREE.MeshStandardMaterial): void {
   m.customProgramCacheKey = () => 'taken-pages';
 }
 function onSheet() {
-  for (const name of ['finds', 'yards', 'taken', 'war', 'class']) {
+  for (const name of ['finds', 'yards', 'taken', 'war', 'class', 'lake']) {
     if (!RAW[name]) continue;
     let mat = sheetMats[name];
     if (!mat) { mat = sheetMats[name] = new THREE.MeshStandardMaterial({ name, map: RAW[name], roughness: 0.9, metalness: 0 }); if (name === 'taken') pagesShine(mat); }   // (once: the light's own changes are laid over it)

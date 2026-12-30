@@ -33,6 +33,8 @@ export interface Crew {
   /** Until they notice, they walk their round about the stop's middle (TRIP.round), or to and fro along the markers `<walks>-<n>`. */
   readonly rounds?: boolean;
   readonly walks?: string;
+  /** On that walk they carry something between them: the first four in `who` at its corners, whoever else walks with it behind (trip.ts loadNow). */
+  readonly carries?: boolean;
   /** They lie in wait: nothing of them moves until they notice. */
   readonly hides?: boolean;
 }
@@ -561,6 +563,64 @@ export const STOPS: readonly Stop[] = [
     ],
     more: [['cliff-5', ARCH.pupil, 0], ['cliff-6', ARCH.pupil, 1], ['cliff-6', ARCH.swarmer, 1]],
   },
+  // ---- the lake (land-tales.ts `lake`)
+  { id: 'lake', at: 'arm-well', name: 'the Landlord in the lake', offRoad: true, crews: [], who: [], more: [] }, // (the fight is his own: lakeside.ts)
+  {
+    // the goblins at the shore's end of the dry road. While their drummer stands, more come up it out of the lake: the arm beside them swings that road away
+    id: 'lakeyard', at: 'lakeyard', name: "the goblins' yard on the shore", offRoad: true,
+    crews: [{ sees: 12 }, { sees: 8, comes: ['lakeyard-from-0', 'lakeyard-from-1'], follows: { crew: 0, secs: 7 }, again: { every: 13, most: 3, by: [3] } }],
+    who: [
+      ['lakeyard-0', ARCH.shieldbearer, 0], ['lakeyard-1', ARCH.shieldbearer, 0], ['lakeyard-2', ARCH.firepot, 0], ['lakeyard-3', ARCH.drummer, 0], ['lakeyard-4', ARCH.boltcart, 0], ['lakeyard-5', ARCH.swarmer, 0],
+      ['lakeyard-0', ARCH.swarmer, 1], ['lakeyard-1', ARCH.swarmer, 1], ['lakeyard-5', ARCH.grabber, 1],
+    ],
+    more: [['lakeyard-6', ARCH.swarmer, 0], ['lakeyard-7', ARCH.firepot, 0]],
+  },
+  {
+    // the narrow stretch by the west shore, with a pike in the water beside it as long as a cart, and the archers who came to shoot it (pike.ts)
+    id: 'lakepike', at: 'lakepike', name: 'the pike by the road', offRoad: true,
+    crews: [{ sees: 14 }],
+    who: [['lakepike-0', ARCH.pike, 0], ['lakepike-1', ARCH.caster, 0], ['lakepike-2', ARCH.caster, 0], ['lakepike-3', ARCH.swarmer, 0], ['lakepike-4', ARCH.swarmer, 0]],
+    more: [['lakepike-5', ARCH.caster, 0], ['lakepike-6', ARCH.swarmer, 0]],
+  },
+  {
+    // four goblins on their way down to the lake with somebody's bed, and two archers behind them. Those with the bed have to set it down first
+    id: 'bedbearers', at: 'bedbearers', name: 'the goblins with the bed', crews: [{ sees: 11, walks: 'bedbearers-walk', carries: true }, { sees: 6, walks: 'bedbearers-walk', carries: true, follows: { crew: 0, secs: 1.6 } }],
+    who: [
+      ['bedbearers', ARCH.swarmer, 1], ['bedbearers', ARCH.swarmer, 1, ROUND_YOU], ['bedbearers', ARCH.grabber, 1], ['bedbearers', ARCH.swarmer, 1], ['bedbearers', ARCH.caster, 0], ['bedbearers', ARCH.caster, 0],
+    ],
+    more: [['bedbearers', ARCH.swarmer, 0], ['bedbearers', ARCH.caster, 0]],
+  },
+  {
+    // what became of the den in the reeds that the arms once kept dry: a pool, and those who lived there afloat on their beds (den.ts)
+    id: 'oldden', at: 'oldden', name: 'the old den in the reeds', crews: [{ sees: 13 }],
+    who: [
+      ['oldden-0', ARCH.shaman, 0, 0, EL.life], ['oldden-1', ARCH.caster, 0], ['oldden-2', ARCH.caster, 0], ['oldden-3', ARCH.grabber, 0], ['oldden-4', ARCH.grabber, 0], ['oldden-5', ARCH.swarmer, 0], ['oldden-6', ARCH.swarmer, 0],
+    ],
+    more: [['oldden-7', ARCH.grabber, 0], ['oldden-8', ARCH.swarmer, 0]],
+  },
+  {
+    // the knoll by the road, the one spot that stays dry there when the bell rings and the lake comes in (knoll.ts): goblins at its foot, who all know that
+    id: 'lakeknoll', at: 'lakeknoll', name: 'the knoll by the road', offRoad: true,
+    crews: [{ sees: 11 }],
+    who: [
+      ['lakeknoll-0', ARCH.wheeler, 0], ['lakeknoll-1', ARCH.swarmer, 0], ['lakeknoll-2', ARCH.swarmer, 0], ['lakeknoll-3', ARCH.swarmer, 0], ['lakeknoll-4', ARCH.swarmer, 0],
+      ['lakeknoll-5', ARCH.swarmer, 0], ['lakeknoll-6', ARCH.caster, 0], ['lakeknoll-7', ARCH.caster, 0], ['lakeknoll-8', ARCH.grabber, 0],
+    ],
+    more: [['lakeknoll-9', ARCH.swarmer, 0], ['lakeknoll-10', ARCH.swarmer, 0], ['lakeknoll-11', ARCH.shieldbearer, 0]],
+  },
+  {
+    // the drowned street: highwaymen at the doors of its good side, goblins across from them, and the party on the road between (tenants.ts)
+    id: 'lakestreet', at: 'lakestreet', name: 'the drowned street',
+    crews: [{ sees: 13 }, { sees: 9, follows: { crew: 0, secs: 3 } }],
+    who: [
+      ['lakestreet-0', ARCH.highwayman, 0], ['lakestreet-1', ARCH.highwayman, 0], ['lakestreet-2', ARCH.highwayman, 0],
+      ['lakestreet-3', ARCH.brute, 1], ['lakestreet-4', ARCH.swarmer, 1], ['lakestreet-5', ARCH.swarmer, 1], ['lakestreet-6', ARCH.caster, 1],
+    ],
+    more: [['lakestreet-7', ARCH.swarmer, 1], ['lakestreet-8', ARCH.highwayman, 0]],
+  },
+  { id: 'calm-liv', at: 'liv', name: 'the ferrywoman', out: 'liv', crews: [], who: [], more: [] },
+  { id: 'calm-liv-home', at: 'liv-home', name: 'the boat in the street', out: 'liv-home', crews: [], who: [], more: [] },
+  { id: 'calm-reidar', at: 'reidar', name: 'the bell ringer', out: 'reidar', crews: [], who: [], more: [] },
   // ---- the land of the spare sun (land-tales.ts `cult`), and the pit, whose fight is its own (sun-land.ts)
   { id: 'calm-arvid', at: 'arvid', name: 'Arvid', out: 'calm-arvid', crews: [], who: [], more: [] },
   { id: 'calm-ragna', at: 'ragna', name: 'Ragna', out: 'calm-ragna', offRoad: true, crews: [], who: [], more: [] },

@@ -61,6 +61,8 @@ import { newTired, setTired, tickTired } from './tired';
 import { restart, STAG_PHASE, stagPhase } from './stag';
 import { inClass, mineAgain, mineFight, minePhase, withClass } from './class-land';
 import { fortFight, fortPhase, inWar, warAgain, withWar } from './war';
+import { pikeLeft } from './pike';
+import { inLakeTale, lakeAgain, lakeFight, lakePhase, withLake } from './lakeside';
 import { inSun, pitAgain, pitFight, pitPhase, spadeSpent, sunHour, sunLandLine, sunSlept, sunTurns, sunWelcomes, withSun } from './sun-land';
 import { townHushed, TOWNSFOLK } from './townsfolk';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -137,7 +139,7 @@ export const TRIP = {
   ], hourTakes: 40, hourBack: 10,
 } as const;
 
-const TOWN = STOPS.findIndex((s) => s.id === 'town'), OLDSTONES = STOPS.findIndex((s) => s.id === 'oldstones'), FORT = STOPS.findIndex((s) => s.id === 'fort'), MINE = STOPS.findIndex((s) => s.id === 'mine'), PIT = STOPS.findIndex((s) => s.id === 'pit'), CARRIED = STOPS.findIndex((s) => s.id === 'carried'), STONES = STOPS.findIndex((s) => s.id === 'stones'), GATED = STOPS.findIndex((s) => s.id === 'hold'), BRIDGE = STOPS.findIndex((s) => s.id === 'bridge');
+const TOWN = STOPS.findIndex((s) => s.id === 'town'), OLDSTONES = STOPS.findIndex((s) => s.id === 'oldstones'), FORT = STOPS.findIndex((s) => s.id === 'fort'), MINE = STOPS.findIndex((s) => s.id === 'mine'), PIT = STOPS.findIndex((s) => s.id === 'pit'), DROWNED = STOPS.findIndex((s) => s.id === 'lake'), CARRIED = STOPS.findIndex((s) => s.id === 'carried'), STONES = STOPS.findIndex((s) => s.id === 'stones'), GATED = STOPS.findIndex((s) => s.id === 'hold'), BRIDGE = STOPS.findIndex((s) => s.id === 'bridge');
 /** w.trip.stops slots, a set per stop. `up` is the crews that have noticed, as bits; `t` ticks since the last crew to notice did, or since the last shades; `heard` ticks since a crew others follow noticed; `ran` RAN; `help` who a game master has the runner fetch besides (HELP); `met` 1 once it has been fought; `came` how often a crew that comes again has come, and `next` ticks since it last did; `fell` how often everybody has gone down there; `late` ticks since the fight began, or -1 once whoever closes the way out has come (TRIP.closes). At a warded one's stop (Stop.warded) `came` is the round he is at, `next` ticks he has been open, or has had nobody near, and `kept` sixteenths of the health he has that nothing but an opening takes. `hard` is 1 once somebody fell, or got under TRIP.easy, in this try. */
 const SS = { phase: 0, up: 1, t: 2, by: 3, heard: 4, ran: 5, help: 6, met: 7, came: 8, next: 9, fell: 10, late: 11, kept: 12, hard: 13 } as const;
 const SLOTS = STOP_SLOTS;
@@ -269,11 +271,11 @@ function placeOf(w: World, i: number): Place | undefined {
   return p && closes(w, k, n) ? [p[0], p[1], HELPERS.late, p[3], p[4]] : p; // (a crew of their own, so the one they were listed with isn't woken by them)
 }
 /** Where those who walk to and fro along the markers `<name>-<n>` are now. */
-function onWalk(w: World, name: string): Spot {
+function onWalk(w: World, name: string, pace = 1, later = 0): Spot {
   const pts = run(w, name);
   let long = 0;
   for (let n = 1; n < pts.length; n++) long += len(pts[n].x - pts[n - 1].x, pts[n].y - pts[n - 1].y);
-  const gone = ((w.clock[0] / T(1)) * TRIP.walks) % (2 * long || 1);
+  const gone = (((w.clock[0] + later) / T(1)) * TRIP.walks * pace) % (2 * long || 1);
   let d = Math.min(gone, 2 * long - gone);
   for (let n = 1; n < pts.length; n++) {
     const p = pts[n - 1], q = pts[n], e = len(q.x - p.x, q.y - p.y);
@@ -281,6 +283,17 @@ function onWalk(w: World, name: string): Spot {
     d -= e;
   }
   return pts[pts.length - 1];
+}
+/** Times that pace, with something heavy between them. */
+const LOADED = 0.7;
+/** The way such a walk goes from its first marker to its last, in turns, and whether they are on their way there now (1) or back (-1). */
+function walkTurn(w: World, name: string): number { const pts = run(w, name), p = pts[0], q = pts[pts.length - 1]; return atan2Turns(q.y - p.y, q.x - p.x); }
+function walkWay(w: World, name: string): number { const a = onWalk(w, name, LOADED), pts = run(w, name), p = pts[0], q = pts[pts.length - 1], b = onWalk(w, name, LOADED, 6); return (b.x - a.x) * (q.x - p.x) + (b.y - a.y) * (q.y - p.y) < 0 ? -1 : 1; }
+/** What the crew of stop `id` that carries something has between them: where its middle is and how it lies, in turns; undefined once they have put it down. */
+export function loadNow(w: World, id: string): { x: number; y: number; a: number } | undefined {
+  const k = STOPS.findIndex((s) => s.id === id), s = STOPS[k], c = placeOfNumber(w, k, 0)?.[2] ?? 0, walks = s?.crews[c]?.walks;
+  if (!w.trip || !walks || !markerOf(w.def, s.at) || w.trip.stops[slot(k, SS.phase)] === STOP_PHASE.won || w.trip.stops[slot(k, SS.up)] & (1 << c)) return undefined;
+  return { ...onWalk(w, walks, LOADED), a: walkTurn(w, walks) };
 }
 /** Is crew c the one that the runner of stop k has fetched, and not only woken where it lives? From then on it belongs there: with that fight lost it waits by where he ran from, and wakes with him. */
 const stayed = (w: World, k: number, c: number): boolean => k < STOPS.length && w.trip!.stops[slot(k, SS.ran)] === RAN.there && runnerOf(w, k)?.wakes === c && arrival(stopOf(w, k).crews[c]) === 1;
@@ -295,6 +308,11 @@ function spot(w: World, i: number): [number, number] {
   const feeds = feederOf(w, k, n, w.bodies.arch[i]);
   if (feeds >= 0) return feederSpot(w, feeds);
   const walks = s.crews[placeOf(w, i)![2]]?.walks;
+  if (walks && s.crews[placeOf(w, i)![2]].carries) {
+    const m = onWalk(w, walks, LOADED), t = walkTurn(w, walks), c = cosTurns(t), q = sinTurns(t), way = walkWay(w, walks);
+    const [d, o] = n < 4 ? [n < 2 ? 1.5 : -1.5, n % 2 ? 1.5 : -1.5] : [-way * (4.2 + 1.6 * Math.floor((n - 4) / 2)), n % 2 ? 1.1 : -1.1];
+    return [m.x + c * d - q * o, m.y + q * d + c * o];
+  }
   if (walks) { const m = onWalk(w, walks), a = (n * 0.382) % 1, r = n && 1 + 0.55 * Math.sqrt(n); return [m.x + cosTurns(a) * r, m.y + sinTurns(a) * r]; }
   const m = markerOf(w.def, placeOf(w, i)![0])!;
   return [m.x + (n < s.who.length ? 0 : 1.5 * (1 + Math.floor((n - s.who.length) / s.more.length))), m.y];
@@ -732,7 +750,7 @@ function clearStop(w: World, k: number): void {
 /** How many of stop k are left, of one crew or of all. */
 function left(w: World, k: number, crew = -1): number {
   let n = 0;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy && alive(w, i) && !standsBy(w.bodies.arch[i]) && (crew < 0 || placeOf(w, i)?.[2] === crew)) n++;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy && alive(w, i) && !standsBy(w.bodies.arch[i]) && !pikeLeft(w, i) && (crew < 0 || placeOf(w, i)?.[2] === crew)) n++;
   return n;
 }
 
@@ -954,10 +972,10 @@ function townByDay(w: World): boolean {
   // (those who stand there by day are the same who wait by the lamp at night: they have to be gone first)
   return p === STOP_PHASE.ahead && crowdBody(w, 'calm-town') >= 0;
 }
-/** Would somebody at a point be in the stag's fight, the warlord's or Vidar's? The first has no enemies to go by while the herd runs, and none of them has them in the road's own lists. */
+/** Would somebody at a point be in the stag's fight, the warlord's, Vidar's or the Landlord's? The first has no enemies to go by while the herd runs, and none of them has them in the road's own lists. */
 export function stonesFight(w: World, x: number, y: number): boolean {
   const m = stagPhase(w) === STAG_PHASE.fight ? midOf(w, OLDSTONES) : undefined;
-  return (!!m && len(x - m.x, y - m.y) < LAMPS.near) || fortFight(w, x, y) || mineFight(w, x, y) || pitFight(w, x, y);
+  return (!!m && len(x - m.x, y - m.y) < LAMPS.near) || fortFight(w, x, y) || mineFight(w, x, y) || lakeFight(w, x, y) || pitFight(w, x, y);
 }
 /** The old stones of the lamps' land: the fight is the stag's own (stag.ts), and the stop goes by it. */
 function tickStones(w: World): void {
@@ -967,7 +985,7 @@ function tickStones(w: World): void {
   if (st[p] === STOP_PHASE.fight) { st[slot(OLDSTONES, SS.met)] = 1; feltAt(w, OLDSTONES); }
 }
 
-/** A stop whose fight is a story's own: the slope before the fort (war.ts), the mine (class-land.ts) or the pit (sun-land.ts). `now`: how that fight stands. */
+/** A stop whose fight is a story's own: the slope before the fort (war.ts), the mine (class-land.ts), the pit (sun-land.ts) or the lake (lakeside.ts). `now`: how that fight stands. */
 function tickOwn(w: World, k: number, now: number): void {
   const p = slot(k, SS.phase), st = w.trip!.stops;
   if (now === STOP_PHASE.won) { won(w, k); return; }
@@ -1086,6 +1104,7 @@ function again(w: World): void {
   if (k === OLDSTONES) restart(w);
   if (k === FORT) warAgain(w);
   if (k === MINE) mineAgain(w);
+  if (k === DROWNED) lakeAgain(w);
   if (k === PIT) pitAgain(w);
   if (k >= 0) { resetFight(w, k); ahead(w, -1); if (k === GATED && gateOpen(w)) won(w, k); } // (what the stone opened stays open, and nobody is left there)
   // (a stop with a far side has them get up on the side they fell nearer to)
@@ -1127,7 +1146,7 @@ function director(w: World): void {
     if (m && k === TOWN && inLamps(w) && townByDay(w)) continue;
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
     if (k === OLDSTONES) { tickStones(w); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } continue; }
-    if (k === FORT || k === MINE || k === PIT) { if (k === FORT ? inWar(w) : k === MINE ? inClass(w) : inSun(w)) { tickOwn(w, k, k === FORT ? fortPhase(w) : k === MINE ? minePhase(w) : pitPhase(w)); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } } continue; }
+    if (k === FORT || k === MINE || k === PIT || k === DROWNED) { if (k === FORT ? inWar(w) : k === MINE ? inClass(w) : k === PIT ? inSun(w) : inLakeTale(w)) { tickOwn(w, k, k === FORT ? fortPhase(w) : k === MINE ? minePhase(w) : k === PIT ? pitPhase(w) : lakePhase(w)); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } } continue; }
     if (k < STOPS.length && isCalm(STOPS[k])) { t.stops[p] = STOP_PHASE.won; continue; }
     const own = w.furrow ? furrowStop(w, k) : undefined;
     if (own) { if (own === 'over') won(w, k); continue; }
@@ -1402,7 +1421,9 @@ function idles(w: World, i: number, x: number, y: number): Rest {
   const tx = x + cosTurns(a) * r, ty = y + sinTurns(a) * r;
   // (one who was driven far off goes back whatever the time)
   if (len(bx - x, by - y) > of.roams + 1.5) return [x, y, of.pace, 0];
-  if (out && into < beat * 0.6 && len(bx - tx, by - ty) > 0.4 && clearWay(w, bx, by, tx, ty)) return [tx, ty, of.pace, 0];
+  // (whoever has got there stays until they are shoved well off it: a brute strolling past had them step and stop every tick)
+  const there = len(b.vx[i], b.vy[i]) > 0.05 ? 0.4 : 1;
+  if (out && into < beat * 0.6 && len(bx - tx, by - ty) > there && clearWay(w, bx, by, tx, ty)) return [tx, ty, of.pace, 0];
   let near: number = of.talks, face = chance(w, i, n * 5 + (into < beat * 0.8 ? 5 : 6));
   if (a < 0.6) workAdd('idle mates', MAX_BODIES - MAX_SEATS);
   if (a < 0.6) for (let j = MAX_SEATS; j < MAX_BODIES; j++) {
@@ -1428,6 +1449,7 @@ function post(w: World, i: number): Rest | undefined {
   if (!lurks(w, i)) return w.trip!.stop[i] && w.trip!.stop[i] <= ALL ? (roundRock(w, i) ?? (does(w, i, ROUND_YOU) ? goesRound(w, i) : undefined)) : undefined;
   const [, , crew] = placeOf(w, i)!, [x, y] = spot(w, i), k = w.trip!.stop[i] - 1;
   if (does(w, i, WORKS)) return undefined; // at its log (log)
+  if (stopOf(w, k).crews[crew]?.carries) return [x, y, Math.min(1, len(x - w.bodies.x[i], y - w.bodies.y[i]) / 0.6)]; // (in step with what they carry)
   const look = stopOf(w, k).faces, to = look && markerOf(w.def, look);
   if (to && !stopOf(w, k).crews[crew]?.rounds) return [x, y, TRIP.idles.pace, atan2Turns(to.y - w.bodies.y[i], to.x - w.bodies.x[i])];
   if (!stopOf(w, k).crews[crew]?.rounds) return idler(w, i) ? idles(w, i, x, y) : [x, y];
@@ -1458,7 +1480,7 @@ const from = (id: string, name: string, done: number, far: number): Checkpoint =
 });
 
 const ANOTHER = { room: 'wide' } as const;
-export const TRIP_MODE: Mode = withSun(withFurrow(withClass(withWar(withLamps(withEnemyMagic(withVillagers({
+export const TRIP_MODE: Mode = withLake(withSun(withFurrow(withClass(withWar(withLamps(withEnemyMagic(withVillagers({
   id: 'trip',
   shaping: true,
   hunts: true,
@@ -1494,7 +1516,7 @@ export const TRIP_MODE: Mode = withSun(withFurrow(withClass(withWar(withLamps(wi
   won: (w, k) => w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won, met: (w, k) => w.trip!.stops[slot(k, SS.met)] === 1, laid: (w, k) => { const p = w.trip!.stops[slot(k, SS.phase)]; return p === STOP_PHASE.laid || p === STOP_PHASE.fight; },
   lurks, middle: midOf, tag: OUT, left: (w, id) => id === 'calm-turid' && bellTaken(w), // (she goes home, to wait for him there)
   town: { on: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.fight, won: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.won, inLight },
-})))), lurks)));
+})))), lurks))));
 
 /** Every other road: what waits along it is for the party to find, so its starts part-way name none of it. */
 const farAlong = (id: string, name: string, share: number): Checkpoint => ({

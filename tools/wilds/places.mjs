@@ -3,6 +3,7 @@
  * see why they are there. A stop on the road or beside it is laid by `beside(s, d, o)`: d u further along the road than its middle (you
  * come from the low side), o u up the screen from the road. One on the track is laid round its middle.
  */
+import { SHORE, SQUARE, downAt, layLake } from './lake-ground.mjs';
 import { dist } from './route.mjs';
 import { cheapest, smooth } from './ways.mjs';
 import { MINE } from './mine.mjs';
@@ -161,6 +162,11 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       things(s, [['standing-stone', 0, 11.6, 1, { scale: 1.3, turn: 158, name: 'the stone they are hitting' }], ['barrel', -10, 12.6, 0.8], ['barrel', -8.6, 14.6, 0.8], ['crates', 10.8, 13.6], ['chair-throne', 0, 17, 1.5, { turn: 'S', name: 'the seat of whoever wins' }], ['goblin-tent', 6, 19.6, 2.6, { turn: 'S' }], ['goblin-kitchen', -6, 18.4, 1.8, { turn: 'S' }]]);
       fire(s, -11.6, 15.4);
     },
+    // goblins on the road with somebody's bed, and what has fallen off it on the way
+    bedbearers(s) {
+      mark('bedbearers', ...beside(s, 0, 0)); marks(s, 'bedbearers-walk', [-20, -12, -4, 4, 12, 20].map((d) => [d, 0]), 0);
+      things(s, [['toppled-chair', 9, 5, 0.8]]);
+    },
     carried(s) {
       mark('carried', ...beside(s, 0, 0));
       // the cart they stopped, off its wheels, and what they threw out of it; the sledge stands in the road beside it
@@ -273,6 +279,22 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       const cell = (col, row) => [(col - 4) * 3.5 + (row % 2 ? 0.9 : -0.4), 7 + row * 3.7], real = [[1, 0], [3, 0], [2, 1], [6, 0], [5, 1], [7, 1], [1, 2], [3, 2], [2, 3], [6, 3], [5, 2]];
       marks(s, 'straw', real.map(([c, r]) => cell(c, r)));
       for (let row = 0; row < 5; row++) for (let col = 0; col < 9; col++) if (!real.some(([c, r]) => c === col && r === row)) { const [d, o] = cell(col, row); put('dress.straw-soldier', ...beside(s, d + 0.5 * Math.sin(col * 7 + row * 3), o + 0.4 * Math.sin(col * 3 + row * 5)), 0.7, { keep: -9, level: 1, turn: (360 + ((col * 37 + row * 23) % 31) - 15) % 360, name: 'a straw soldier' }); }
+    },
+    // the robbers' old den, which the arms kept dry until the Landlord took them: a pool in the reeds, and those who lived there afloat on their beds (sim den.ts). On the bank above lies the crate the first arm came in
+    oldden(s) {
+      mark('oldden', s.x, s.y, 0);
+      marks(s, 'oldden', [[0, 19.4], [-5.6, 15.6], [5.6, 14.4], [-8, 9.6], [8.2, 19.4], [-12.4, 7.4], [12.6, 8], [1.4, 8.6], [10, 5]], 0);
+      const roll = wide.dice('oldden');
+      let n = 0;
+      for (let k = 0; k < 30; k++) { const a = (k / 30) * Math.PI * 2 + roll() * 0.12, r = 8.4 + roll() * 2, d = Math.cos(a) * r, o = 14 - Math.sin(a) * r; if (o < 7 && Math.abs(d) < 4.4) continue; mark(`oldden-reeds-${n++}`, ...beside(s, d, o), 0); }
+      things(s, [['skull-pole', -10.6, 4.4, 0.6], ['trunks', -13.6, 14, 1.2, { turn: 'S' }], ['barrel', 13.6, 13, 0.8], ['leaning-stakes', 12, 21.6, 0.6]]);
+      // on the bank past the pool, wherever there is room for it: the crate that the first arm came in
+      const banks = [15.5, 17, 18.5].flatMap((r) => [0, 0.5, -0.5, 0.95, -0.95].map((a) => [Math.sin(a) * r, 14 + Math.cos(a) * r])), q = banks.find(([d, o]) => even(...beside(s, d, o), 4.4, false, 1.2) && put('dress.arm-crate', ...beside(s, d, o), 1.6, { keep: -9, level: 1.6, turn: 55, name: 'an empty crate, numbered 1' }));
+      if (!q) throw new Error('no room for the empty crate');
+      bare(s, 8, q, [q[0] + 0.1, q[1]]);
+      // (the tracks of whoever fetched what lay in it, away from the road)
+      const [cx, cy] = beside(s, ...q), [mx, my] = beside(s, 0, 14), far = Math.hypot(cx - mx, cy - my), ox = (cx - mx) / far, oy = (cy - my) / far;
+      for (const side of [-0.95, 0.95]) objects.push({ id: `crate-tracks-${side < 0 ? 0 : 1}`, kind: 'wear', name: 'fresh wheel tracks', w: 0.9, pts: [[2.2, 1.5], [4.6, 2.6], [8, 2.4], [12, 0.6], [15, -2]].map(([d, o]) => at(cx + ox * d - oy * (o + side), cy + oy * d + ox * (o + side))) });
     },
     // two holes in the ice, tubs on a sled for the wagon's water, and whoever fetches it
     waterhole(s) {
@@ -474,6 +496,21 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       if (stood < 3) throw new Error(`only ${stood} houses under the mine`);
       mark('poles', hx, hy + 5); mark('poles-0', hx + 1.4, hy + 5, 0.8);
       trodden([[hx - 14, hy + 7], [hx, hy + 6], [hx + 14, hy + 7]], 3, 'the lane under the mine');
+    },
+    // the lake that brass arms hold open, with the drowned village on its floor (lake-ground.mjs, as the test room has it)
+    lake(s) {
+      const on = (x, y) => [s.x + x, s.y + y], roll = wide.dice('lake');
+      let n = 0;
+      const stand = (piece, x, y, more) => objects.push({ id: `lake-${piece.split('.')[1]}-${n++}`, kind: piece.startsWith('setpiece') ? 'setpiece' : 'vignette', piece, at: at(...on(x, y)), front: 'S', ...more });
+      layLake({
+        mark: (id, x, y) => mark(id, ...on(x, y)), put: stand, changes: (piece, x, y) => stand(piece, x, y, { live: true }),
+        house: (building, x, y, front, name, look = 'lake-village') => objects.push({ id: `lake-house-${n++}`, kind: 'building', building, name, at: at(...on(x, y)), front, look }),
+        loose: (piece, x, y) => objects.push({ id: `lake-${piece.split('.')[1]}-${n++}`, kind: 'loose', piece, at: at(...on(x, y)), h: +(floor(...on(-62, 0)) - downAt(x, y)).toFixed(2), bearing: Math.floor(roll() * 360) }),
+      }, roll);
+      objects.push({ id: 'square-round', kind: 'round', name: 'the square, a true circle', centre: at(...on(SQUARE.x, SQUARE.y)), r: SQUARE.r / 2, terrace: `t-drowned-${`${Math.round(s.level - SHORE / 1.5)}`.replace('-', 'm')}` });
+      for (const [a, b] of [[-76, -2], [30, 76]]) trodden([on(a, 0), on((a + b) / 2, 0), on(b, 0)], 5.6, 'the road over the lake floor');
+      // (nothing else is laid on it)
+      for (let y = -60; y <= 60; y += 8) for (let x = -64; x <= 64; x += 8) if (Math.hypot(x, y) < s.r) wide.shut(...on(x, y), 5);
     },
     // the slope before the small fort, laid as the test room has it (sledge-scene.mjs): the wagon waits at its top, the gate is at its foot, and the party is most likely to come out by it
     fort(s) {

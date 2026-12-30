@@ -2,6 +2,8 @@
 status: accepted
 date: 2026-12-29
 topic: Enemies
+fights: [war drum, drummer]
+fights-line: Those a war drum calls come in from off the screen
 ---
 # Nobody appears on anybody's screen
 

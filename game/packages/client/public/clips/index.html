@@ -33,7 +33,8 @@
     <p id="keep" hidden>Add this page to your home screen (Share, then Add to Home Screen) and open clips from there. They then stay on your phone and don't download again.</p>
   </main>
   <script type="module">
-    // The clips there are, newest first; sw.js shows them. #<id> goes straight to one.
+    // The clips there are, newest first, under what agents picked to be watched together; sw.js shows them. #<id> goes straight to one, and
+    // #<id>.<n>,<id> to those fights only (src/recording/picked.ts).
     const $ = (id) => document.getElementById(id), told = $('told');
     const seen = (() => { try { return new Set(JSON.parse(localStorage.getItem('clips-seen') ?? '[]')); } catch { return new Set(); } })();
     const note = (id) => { seen.add(id); try { localStorage.setItem('clips-seen', JSON.stringify([...seen])); } catch { /* (then it goes on saying New) */ } };
@@ -45,19 +46,28 @@
       a.append(make('b', title), make('span', [day(made), fights.length === 1 ? fights[0] : `${fights.length} fights`, goes ? `until ${day(goes)}` : 'kept'].join(' · ')));
       li.className = seen.has(id) ? '' : 'new'; li.append(a); return li;
     };
+    const share = ({ title, made, of, link }) => {
+      const li = make('li'), a = make('a');
+      a.href = `${of[0][0]}/#${link}`; a.onclick = () => note(link);
+      a.append(make('b', title), make('span', [day(made), of.length === 1 ? '1 fight' : `${of.length} fights`].join(' · ')));
+      li.className = seen.has(link) ? '' : 'new'; li.append(a); return li;
+    };
     // (the topic with the newest clip first)
-    const show = (list) => {
+    const show = (list, shares) => {
       const topics = new Map();
       for (const c of list) topics.set(c.topic, [...(topics.get(c.topic) ?? []), c]);
       $('list').replaceChildren(...[...topics].flatMap(([topic, of]) => { const ul = make('ul'); ul.append(...of.map(row)); return [make('h2', topic), ul]; }));
+      const left = shares.filter((s) => s.of.every(([id]) => list.some((c) => c.id === id)));
+      if (left.length) { const ul = make('ul'); ul.append(...left.map(share)); $('list').prepend(make('h2', 'Picked for you'), ul); }
       told.hidden = list.length > 0; told.textContent = 'No clips yet.';
     };
     const look = async () => {
       const r = await fetch('clips.json');
       if (!r.ok) throw new Error(r.status === 404 ? 'No clips yet.' : `The list didn't come (${r.status}).`);
-      show(await r.json());
+      const picked = await fetch('shares.json').then((s) => (s.ok ? s.json() : [])).catch(() => []);
+      show(await r.json(), picked);
     };
-    const straight = () => { const id = location.hash.slice(1); if (/^[a-z0-9-]+$/.test(id)) { note(id); location.replace(`${id}/`); return true; } return false; };
+    const straight = () => { const link = location.hash.slice(1), [, id] = /^([a-z0-9-]+)[a-z0-9.,@-]*$/.exec(link) ?? []; if (id) { note(link); location.replace(`${id}/#${link}`); return true; } return false; };
     const failed = (e) => { told.hidden = false; told.textContent = e.message; };
     try {
       if (!navigator.serviceWorker) throw new Error("This browser can't keep clips. A private window can't, for one.");

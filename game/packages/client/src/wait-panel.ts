@@ -47,7 +47,7 @@ export class WaitPanel {
     this.el.append(head);
     v.people.forEach((p, i) => {
       const row = document.createElement('div'), st = document.createElement('span');
-      st.textContent = p.ready ? 'ready' : 'loading';
+      st.textContent = p.ready ? 'ready' : 'not ready yet';
       row.append(p.name || `Player ${i + 1}`, st);
       this.el.append(row);
     });

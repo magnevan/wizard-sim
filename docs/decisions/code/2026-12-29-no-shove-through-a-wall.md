@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-29
 topic: Sim and determinism
+fights: [rocks]
 ---
 # A crowd can't shove anybody through a wall
 

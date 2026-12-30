@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-29
 topic: Spell grammar and elements
+fights: [grabber]
 ---
 # Under Bulldoze nothing grabs you or knocks you down
 

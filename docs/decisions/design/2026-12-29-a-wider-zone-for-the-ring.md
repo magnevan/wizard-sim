@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-29
 topic: Spell grammar and elements
+fights: [spells]
 ---
 # A burst goes all round you from further out
 

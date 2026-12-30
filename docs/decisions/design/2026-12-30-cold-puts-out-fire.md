@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-30
 topic: Spell grammar and elements
+fights: [spells, fire pots]
 ---
 # Cold puts out fire on the ground, as Water does
 

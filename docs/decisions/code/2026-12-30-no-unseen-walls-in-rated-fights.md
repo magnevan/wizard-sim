@@ -2,6 +2,8 @@
 status: accepted
 date: 2026-12-30
 topic: Sim and determinism
+fights: [glade, timber, verge]
+fights-line: The invisible walls beside the road are gone
 ---
 # The rated fights' ground is opened as its room is loaded
 

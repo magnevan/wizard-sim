@@ -65,10 +65,10 @@ The small repertoire costs a fast wizard a lot and a slow one little: at the use
 | Water | 0.28 | +0.05 (-0.05 to 0.16) | 53 |
 | Placed spells, Blink, walls, Life | 0.25 to 0.27 | nothing to speak of | 53 or 54 |
 
-- **Nothing is a must.** Without any one element it still wins at least 52 of 54, by using the others.
-- **Only sending spells at one enemy, Lightning and Cold clearly cost it.** Lightning hurts most in "They have not seen you" (0.69 against 0.21) and makes fights longer (38 s against 26 on average). The rest is within luck, and with this many tries one of the smaller ones may be too.
-- **Fire can be spared**, though Magne leans on it. Blink too, though it is 15 % of what the wizard casts.
-- This is a fast player with every element and sees the others' worth only through its own list of ideas (`mind.ts`). It says nothing about playing with two or three elements, or in company.
+- **No element is a must.** Without any one of the seven it still wins at least 52 of 54, by using the others.
+- **Only sending spells at one enemy, Lightning and Cold clearly cost it.** Lightning hurts most in "They have not seen you" (0.69 against 0.21) and makes fights longer (38 s against 26 on average). Wards and Arcane probably help a little; the others are too close to tell. Shield as an element, sprays, auras and glyphs weren't tried.
+- **Fire can be spared**, though it is in many of the user's spells (`habits.json`). Blink too, though it is 15 % of what the wizard casts.
+- The numbers come from a fast player with every element, and it sees a spell's worth only through its own list of ideas (`mind.ts`). They say nothing about playing with two or three elements, or in company.
 
 ## Where his regen goes to waste
 
@@ -104,6 +104,6 @@ One fresh agent got three pairs of fights (the user's and the expert's) as [stor
 ## What to do with it
 
 - Use it beside the old scripts on a new fight: they are quick and fit for wide sweeps, this one shows whether a fight can be played well, and by whom. Don't read a fight's difficulty off either.
-- Tried and left out: ideas that carry a ready spell for 0.75 or 1.5 s, for a group to gather or line up. It took them for 2 % of its spells and lost no less (0.27 against 0.24 for `expert`, 0.42 against 0.32 for `player`); looking five seconds ahead didn't change that. So his way of gathering a group isn't worth more to a search that casts at will. It may be to a person who doesn't.
+- Tried and left out: ideas that carry a ready spell for 0.75 or 1.5 s, for a group to gather or line up. It took them for 2 % of its spells and lost no less (0.27 against 0.24 for `expert`, 0.42 against 0.32 for `player`); looking five seconds ahead didn't change that. These two ideas didn't help this search; that doesn't show that gathering a group, as the user does, isn't worth it.
 - The search knows every enemy at first sight, since it tries things on it in the copy. A new player has to learn that a shield stops a beam. `new` and `fair` should too.
 - Recordings of other people, above all of a beginner, would turn the general levels from guesses into measurements.

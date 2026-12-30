@@ -30,7 +30,7 @@ function start(w: World, r: number, fresh: boolean): void {
   }
   forgetFalls(w);
   setLandlord(w, r, fresh);
-  if (fresh) momentAgain(w, ['armTorn', 'armSlips']);
+  if (fresh) momentAgain(w, ['armTorn', 'armSlips', 'lordSits']);
 }
 
 function director(w: World): void {

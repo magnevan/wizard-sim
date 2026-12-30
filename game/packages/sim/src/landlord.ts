@@ -18,7 +18,7 @@ import { ARCH } from './archetypes';
 import { T } from './config';
 import { strike } from './enemies';
 import { angleDiff, len } from './geom';
-import { DRY, LAKE, ARM, aimFrom, airAt, armNow, calmLake, dryNow, inLake, lakeX, lakeY, layBox, layDisc, openTo, setArm, squareX, squareY, turnTo, whoAt } from './lake';
+import { BEGAN, DRY, LAKE, ARM, aimFrom, airAt, armNow, calmLake, dryNow, inLake, lakeX, lakeY, layBox, layDisc, openTo, setArm, squareX, squareY, turnTo, whoAt } from './lake';
 import { momentNow } from './moment';
 import { markerOf } from './room';
 import { spawnEnemy } from './spawn';
@@ -55,6 +55,10 @@ export const LANDLORD = {
   waits: 5,
   /** s until he is there at the start; s with everybody down until the round starts over; s after he is beaten that the room does. */
   begins: 2, again: 2.5, over: 14,
+  /** s he staggers once he is beaten, before he sits down: the water draws back from him meanwhile. */
+  staggers: 0.9,
+  /** s after that until the church door opens (bystanders.ts `door`): he and his tenants have had their say. */
+  door: 5,
 } as const;
 
 /** What he is at. Round 1: wades to wave. Between: comes, grips. Round 2: under to drops. Round 3: sits to charges. `beaten` is the end. */
@@ -76,12 +80,12 @@ export const SAFE = [[12, -19], [16, -19], [10, -20], [18, -20]] as const;
 /** CLIMBS and SAFE in the room. */
 const climb = (w: World, n: number): readonly [number, number] => [lakeX(w, CLIMBS[n][0]), lakeY(w, CLIMBS[n][1])];
 export const safe = (w: World, s: number): readonly [number, number] => [lakeX(w, SAFE[s][0]), lakeY(w, SAFE[s][1])];
-export interface LandlordNow { does: number; t: number; round: number; body: number; share: number; /** Where he climbs out or drops in (CLIMBS), or -1. */ spot: number; /** The arm he dropped: where it points (turns), or undefined while he has it or it stands. */ fallen?: number; /** Somebody has hold of that arm. */ held: boolean; /** Has he the arm in his hands? */ armed: boolean }
+export interface LandlordNow { does: number; t: number; round: number; body: number; share: number; /** Where he climbs out or drops in (CLIMBS), or -1. */ spot: number; /** The arm he dropped: where it points (turns), or undefined while he has it or it stands. */ fallen?: number; /** Somebody has hold of that arm. */ held: boolean; /** Has he the arm in his hands? */ armed: boolean; /** Beaten, and the match has watched him sit down (moment.ts lordSits). */ sat: boolean }
 export function landlordNow(w: World): LandlordNow | null {
   const q = w.landlord;
   if (!q) return null;
   const st = q.state, lies = st[S.round] === 2 && st[S.does] >= LORD.sits && !(st[S.does] === LORD.beaten && armNow(w, ARM.well).there);
-  return { does: st[S.does], t: st[S.t] / 60, round: st[S.round], body: st[S.body] - 1, share: q.at[A.share], spot: st[S.spot], fallen: lies ? q.at[A.arm] : undefined, held: lies && st[S.arm] > 0 && st[S.armT] >= T(LAKE.takes), armed: st[S.round] > 0 && !lies };
+  return { does: st[S.does], t: st[S.t] / 60, round: st[S.round], body: st[S.body] - 1, share: q.at[A.share], spot: st[S.spot], fallen: lies ? q.at[A.arm] : undefined, held: lies && st[S.arm] > 0 && st[S.armT] >= T(LAKE.takes), armed: st[S.round] > 0 && !lies, sat: st[S.does] === LORD.beaten && st[S.bared] > 0 };
 }
 export interface WaveNow { x: number; y: number; ux: number; uy: number; /** u it has come, 0 while it piles up. */ gone: number; /** 0 to 1 as it piles up. */ piled: number; /** Which of its LANDLORD.wave.parts still roll, a bit each. */ parts: number }
 /** The wave that piles up or rolls, or null. */
@@ -92,6 +96,10 @@ export function waveNow(w: World): WaveNow | null {
   return { x: at[A.x], y: at[A.y], ux: at[A.ux], uy: at[A.uy], gone: at[A.gone], piled: st[S.does] === LORD.piles ? st[S.t] / T(LANDLORD.wave.piles) : 1, parts: st[S.parts] };
 }
 export const isLandlord = (w: World, i: number): boolean => !!w.landlord && i >= MAX_SEATS && w.landlord.state[S.body] === i + 1 && w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.landlord;
+/** Is body i the Landlord, and beaten? He sits there still, and is nobody's enemy. */
+export const lordBeaten = (w: World, i: number): boolean => isLandlord(w, i) && w.landlord!.state[S.does] === LORD.beaten;
+/** Do those in the church come out of its door? */
+export const churchOpens = (w: World): boolean => !!w.landlord && w.landlord.state[S.does] === LORD.beaten && w.landlord.state[S.t] >= T(LANDLORD.staggers + LANDLORD.door);
 /** Nothing reaches him in the water, on his way between two rounds, or when it is over. */
 export function landlordSafe(w: World, i: number): boolean {
   if (!isLandlord(w, i)) return false;
@@ -302,7 +310,7 @@ function roundOver(w: World, i: number): void {
   const st = w.landlord!.state, r = st[S.round];
   st[S.rolls] = 0; st[S.hit] = 0;
   if (r === 2) {
-    does(w, LORD.beaten); openTo(w, DRY.bares, 0);
+    does(w, LORD.beaten); openTo(w, DRY.bares, 0); st[S.bared] = 0;
     note(w, EV.lakeBeaten, w.bodies.x[i], w.bodies.y[i]);
     return;
   }
@@ -314,7 +322,14 @@ function roundOver(w: World, i: number): void {
 export function tickLandlord(w: World): void {
   const { state: st, at } = w.landlord!, b = w.bodies;
   // (beaten, he only lies there, and may be gone)
-  if (st[S.does] === LORD.beaten) { st[S.t]++; const i = st[S.body] - 1; if (isLandlord(w, i)) b.kx[i] = b.ky[i] = b.vx[i] = b.vy[i] = 0; return; }
+  if (st[S.does] === LORD.beaten) {
+    const i = st[S.body] - 1;
+    st[S.t]++;
+    if (!isLandlord(w, i)) return;
+    b.kx[i] = b.ky[i] = b.vx[i] = b.vy[i] = 0;
+    if (st[S.t] === T(LANDLORD.staggers) && momentNow(w, 'lordSits', i)) st[S.bared] = 1;
+    return;
+  }
   const i = body(w), L = LANDLORD;
   if (i < 0) return;
   const what = st[S.does], t = ++st[S.t], r = st[S.round];
@@ -514,6 +529,7 @@ function flood(w: World): void {
   for (const k of [DRY.street, DRY.square, DRY.well, DRY.own]) openTo(w, k, 0, true);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.arch[i] !== ARCH.landlord && ours(w, i) && airAt(w, b.x[i], b.y[i]) < 0) b.hp[i] = 0;
   toChurch(w, true);
+  w.lake!.began[BEGAN.flood] = w.clock[0];
   note(w, EV.lakeFloods, squareX(w), squareY(w));
 }
 /** Whom his tenants go for: whoever has hold of the arm in the square. */

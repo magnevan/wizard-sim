@@ -13,6 +13,7 @@ import { sunRages, sunRose } from './sun';
 import { carterDoes, carterOut, carterSays, carterWalks } from './carter-state';
 import { T } from './config';
 import { turnToward } from './enemies';
+import { churchOpens, lordBeaten } from './landlord';
 import { FOLK_DOES, faceTo, marker, nearest, pointTo, taleEnded, taleOf, taleStage, trouble, wayTo, type FolkLine, type Road, type Saying } from './folk';
 import { len } from './geom';
 import { isDark } from './day';
@@ -90,6 +91,8 @@ export interface Crowd {
   readonly rooted?: boolean;
   /** They come though somebody is looking: with their cart, or out from behind what fell just then. */
   readonly there?: boolean;
+  /** u from the first of their places to the door that they come out of, whoever is looking, once it opens (landlord.ts churchOpens). */
+  readonly door?: readonly [number, number];
   /** Those who have sat down to sleep, by place (land-tales.ts Told). */
   readonly asleep?: readonly number[];
   /** They sit on the ground, as long as there is nothing to get up for. */
@@ -396,7 +399,7 @@ export const CROWDS: readonly Crowd[] = [
     words: ["That's our house. No, that one. Oddny says it's hers.", 'They left the curtains up. They had taste, some of them.', "They were polite about it. They said it smokes when they cook. It doesn't now.", "I'm a ferrywoman. I'll have to think about that."],
   },
   {
-    id: 'calm-reidar', caught: [], calm: true, stays: true, cast: [9, 2], names: ['Reidar', 'Oddny'], when: 'after',
+    id: 'calm-reidar', caught: [], calm: true, stays: true, door: [-9, -2], cast: [9, 2], names: ['Reidar', 'Oddny'], when: 'after',
     first: [[{ by: A, text: 'Stolen. Did I not say stolen?', secs: 3 }, { by: O, text: "Forty years I told him he forgot to grease them. I've baked him a cake.", secs: 4.8 }]],
     tells: [], gift: [],
     words: ["I rang for the goblins too. You ring for everybody.", 'Two, three and four, it says on them. I only ever had three.', "It's a dry cake. I said nothing.", "I've never lost anybody. Not in forty years, and not today."],
@@ -511,7 +514,7 @@ function does(w: World, g: number, n: number, what: number): void {
 }
 function phase(w: World, g: number, to: number): void { const f = w.folk!.crowd; f[at(g, S.phase)] = to; f[at(g, S.t)] = f[at(g, S.idle)] = f[at(g, S.line)] = f[at(g, S.lineT)] = 0; }
 function appears(w: World, g: number, n: number, what: number, tag: number): void {
-  const m = spots(w, g)[n], i = spawnAlly(w, ARCH.bystander, m.x, m.y, { face: 0.25 });
+  const all = spots(w, g), { door } = LIST[g].c, m = door ? { x: all[0].x + door[0] + n * 0.9, y: all[0].y + door[1] } : all[n], i = spawnAlly(w, ARCH.bystander, m.x, m.y, { face: 0.25 });
   if (i < 0) return; // (no room in the world now: asked again)
   w.trip!.stop[i] = tag + LIST[g].k; w.trip!.place[i] = n;
   w.folk!.crowd.fill(0, of(g, n, 0), of(g, n + 1, 0)); w.folk!.crowd[of(g, n, Q.body)] = i + 1; w.folk!.crowd[of(g, n, Q.does)] = what;
@@ -659,7 +662,7 @@ function steps(w: World, g: number, n: number, i: number): void {
 const isOut = (w: World, c: Crowd): boolean => c.when === 'carter' ? carterOut(w, c.id) : !c.when || (taleEnded(w) ? c.when === 'after' || !!c.also : c.when === 'before' || (c.when === 'day' && !isDark(w)));
 const danger = (w: World, i: number, road: Road): boolean => {
   const b = w.bodies;
-  for (let e = MAX_SEATS; e < MAX_BODIES; e++) if (b.kind[e] === KIND.enemy && alive(w, e) && !standsBy(b.arch[e]) && b.arch[e] !== ARCH.lamp && !road.lurks(w, e) && len(b.x[e] - b.x[i], b.y[e] - b.y[i]) < B.close) return true;
+  for (let e = MAX_SEATS; e < MAX_BODIES; e++) if (b.kind[e] === KIND.enemy && alive(w, e) && !standsBy(b.arch[e]) && b.arch[e] !== ARCH.lamp && !lordBeaten(w, e) && !road.lurks(w, e) && len(b.x[e] - b.x[i], b.y[e] - b.y[i]) < B.close) return true;
   return false;
 };
 const crouches = (g: number, n: number): number => (LIST[g].c.tied?.includes(n) ? D.tied : D.cowers);
@@ -835,7 +838,7 @@ export function tickCrowds(w: World, road: Road): void {
     });
     each(w, g, (n, i) => steps(w, g, n, i));
     // those who were indoors, or hadn't been caught, are about too once nobody looks (Bo has only just let go of his cart: carter.ts; and all look at the warlord as he gives up, close before the yard that Tormod is in)
-    const now = c.there || (c.id === 'calm-tormod-there' && justGaveUp(w));
-    if (!c.leaves && (w.clock[0] % T(1) === 0 || now)) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && (now || nearest(w, m.x, m.y)[1] > B.unseen)) appears(w, g, n, D.stands, road.tag); });
+    const now = c.there || (!!c.door && churchOpens(w)) || (c.id === 'calm-tormod-there' && justGaveUp(w));
+    if (!c.leaves && (w.clock[0] % T(1) === 0 || now)) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && (now || (!c.door && nearest(w, m.x, m.y)[1] > B.unseen))) appears(w, g, n, D.stands, road.tag); });
   }
 }

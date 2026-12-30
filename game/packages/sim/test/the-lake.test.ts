@@ -1,6 +1,6 @@
 /** The lake (land-tales.ts `lake`, lakeside.ts): the drowned village on its land, among the land's other stops, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import { DRY, dryNow, loadNow, DEN, SURF, bedNow, bedOf, cellAt, touchWater, EL, wading, KNOLL, KNOLL_DOES, knollNow, onKnoll, underWater, PIKE_DOES, WALL, pikeNow, pikeSafe, ARCH, ARM, TEAM, quarrelling, KIND, LAKE, LORD, MAX_BODIES, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, airAt, armNow, folkLine, hashWorld, inLakeTale, isLandlord, lakeLine, lakeX, lakeY, landlordNow, markerOf, moment, nearLake, restore, snapshot, squareX, squareY, step, stopLine, stopPhase, taleEnded, type PlayerInput, type Room, type World } from '../src';
+import { DRY, dryNow, loadNow, DEN, SURF, bedNow, bedOf, cellAt, touchWater, EL, wading, KNOLL, KNOLL_DOES, knollNow, onKnoll, underWater, PIKE_DOES, WALL, pikeNow, pikeSafe, ARCH, ARM, TEAM, quarrelling, KIND, LAKE, LORD, MAX_BODIES, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, airAt, armNow, folkLine, hashWorld, inLakeTale, isLandlord, lakeLine, lakeX, lakeY, landlordNow, lordBeaten, markerOf, moment, nearLake, restore, snapshot, squareX, squareY, step, stopLine, stopPhase, taleEnded, type PlayerInput, type Room, type World } from '../src';
 import { len } from '../src/geom';
 import { landlordRested } from '../src/landlord';
 import { stonesFight } from '../src/trip';
@@ -74,11 +74,27 @@ describe('the lake on its land', () => {
   });
   it('ends with the lake drawn back and everybody down in the street', () => {
     const w = land(); beaten(w); expect(now(w).does).toBe(LORD.beaten); expect(taleEnded(w)).toBe(true); expect(stopPhase(w, 'lake')).toBe(STOP_PHASE.won);
-    const said = hold(w, square(w), 24); expect(armNow(w, ARM.well).there).toBe(true); expect(now(w).fallen).toBeUndefined();
+    expect(moment(w)?.name).toBe('lordSits'); expect(airAt(w, w.bodies.x[now(w).body], w.bodies.y[now(w).body])).toBeGreaterThan(0); expect(lordBeaten(w, now(w).body)).toBe(true);
+    const said = hold(w, square(w), 24); expect(said.join('\n')).toMatch(/The Landlord: But the water was included![^]*Reidar: It's gone!/); expect(armNow(w, ARM.well).there).toBe(true); expect(now(w).fallen).toBeUndefined();
     for (let x = -LAKE.a; x <= LAKE.a; x += 6) for (let y = -LAKE.b; y <= LAKE.b; y += 6) expect(airAt(w, lakeX(w, x), lakeY(w, y))).toBeGreaterThan(0);
     hold(w, m(w, 'before-lakeyard'), 2); expect(isLandlord(w, now(w).body)).toBe(false);
     expect([...said, ...comes(w, { x: m(w, 'reidar').x, y: m(w, 'reidar').y + 3 }, 16)].join('\n')).toMatch(/Reidar: Stolen[^]*Oddny: Forty years/);
     expect(comes(w, m(w, 'liv-home'), 20).join('\n')).toMatch(/Liv: It set me down[^]*Leif: /);
+  });
+  it('has Reidar and Oddny come out of the church as it ends, and Liv and Leif speak with the beaten Landlord sitting beside them', () => {
+    const w = land(); beaten(w); const at = m(w, 'liv-home'), i = now(w).body;
+    hold(w, { x: m(w, 'reidar').x + 2, y: m(w, 'reidar').y + 6 }, 22); const out = Array.from(w.bodies.arch).flatMap((a, j) => (a === ARCH.bystander && w.bodies.kind[j] === KIND.ally && Math.hypot(w.bodies.x[j] - m(w, 'reidar').x, w.bodies.y[j] - m(w, 'reidar').y) < 4 ? [j] : []));
+    expect(out.length).toBe(2);
+    w.bodies.x[i] = at.x + 5; w.bodies.y[i] = at.y + 3; expect(hold(w, at, 16).join('\n')).toMatch(/Liv: It set me down[^]*Leif: /); expect(isLandlord(w, i)).toBe(true);
+  });
+  it('sends his tenants running once he is beaten, those of the street too', () => {
+    const w = land(); hold(w, { x: lakeX(w, -10), y: lakeY(w, 0) }, 1); const n = STOPS.findIndex((s) => s.id === 'lakestreet') + 1, left = (): number => w.bodies.kind.reduce((all, k, i) => all + +(k === KIND.enemy && w.bodies.hp[i] > 0 && w.trip!.stop[i] === n), 0);
+    expect(left()).toBeGreaterThan(2); beaten(w); expect(left()).toBeGreaterThan(0);
+    const said = hold(w, square(w), 20); expect(left()).toBe(0); expect(said.join('\n')).toMatch(/He had my deposit!/);
+  });
+  it('has the tower say who is up there to the first who come down, and that the square has gone under', () => {
+    const w = land(), said = hold(w, { x: lakeX(w, -40), y: lakeY(w, 0) }, 6); expect(said.join('\n')).toMatch(/church tower: You're no tenant! Reidar here/);
+    begun(w); bleeds(w); expect(hold(w, square(w), 14).join('\n')).toMatch(/washed you up at the church!/);
   });
   it('comes back the same from a snapshot, and leaves lands without it alone', () => {
     const w = land(); begun(w); hold(w, square(w), 3); const s = snapshot(w); hold(w, square(w), 4); const h = hashWorld(w); restore(w, s); hold(w, square(w), 4); expect(hashWorld(w)).toBe(h);

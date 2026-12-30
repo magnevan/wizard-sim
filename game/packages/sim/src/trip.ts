@@ -62,7 +62,7 @@ import { restart, STAG_PHASE, stagPhase } from './stag';
 import { inClass, mineAgain, mineFight, minePhase, withClass } from './class-land';
 import { fortFight, fortPhase, inWar, warAgain, withWar } from './war';
 import { pikeLeft } from './pike';
-import { inLakeTale, lakeAgain, lakeFight, lakePhase, withLake } from './lakeside';
+import { inLakeTale, lakeAgain, lakeFight, lakeLeaves, lakePhase, withLake } from './lakeside';
 import { inSun, pitAgain, pitFight, pitPhase, spadeSpent, sunHour, sunLandLine, sunSlept, sunTurns, sunWelcomes, withSun } from './sun-land';
 import { townHushed, TOWNSFOLK } from './townsfolk';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -1167,6 +1167,7 @@ function director(w: World): void {
   w.enc.state[0] = 1; // the downed stay down until a friend heals them (sink.ts)
   tickChair(w, CHAIR_ROAD);
   hisRun(w);
+  if (inLakeTale(w)) runFrom(w, lakeLeaves(w), midOf(w, DROWNED)!, PACKS.his);
   tickNeighbours(w, taleEnded(w) && !villageWaits(w));
   if (tickBarn(w, () => run(w, 'way'), (arch, x, y) => foe(w, arch, x, y))) { const k = named('camp'), p = slot(k, SS.phase); if (t.stops[p] === STOP_PHASE.laid && unseen(w, k)) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; } } // (the camp has fewer in it now)
   tickRick(w, RICK_ROAD);

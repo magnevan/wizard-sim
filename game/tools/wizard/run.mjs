@@ -1,5 +1,5 @@
 // Plays the fights to rate with wizards that think ahead (mind.ts), on every core: README.md beside this file.
-// node tools/wizard/run.mjs --skills expert,good --fights two-stones,the-lane --n 4 --out shots/tmp/wizard.jsonl [--set '{"react":20}'] [--packs] [--film folder] [--tape folder] [--prof]
+// node tools/wizard/run.mjs --skills expert,good --fights two-stones,the-lane --n 4 --out shots/tmp/wizard.jsonl [--set '{"react":20}'] [--again 4] [--packs] [--film folder] [--tape folder] [--prof]
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '../..'), arg = (k, d
 export const RATED = ['two-stones', 'the-lane', 'on-his-feet', 'far-drum', 'quiet-camp', 'three-calls', 'two-menders', 'open-ends', 'hooks-in-front'];
 process.chdir(root); mkdirSync('shots/tmp', { recursive: true });
 const file = `shots/tmp/wizard-play-${process.pid}.mjs`, b = await rolldown({ input: 'tools/wizard/play.ts', platform: 'node', logLevel: 'silent' }); await b.write({ file, format: 'esm', codeSplitting: false });
-const out = arg('out', 'shots/tmp/wizard.jsonl'), of = Number(arg('cores', availableParallelism())), job = { fights: arg('fights', RATED.join()).split(','), skills: arg('skills', 'expert').split(','), n: Number(arg('n', 4)), of, set: JSON.parse(arg('set', '{}')), packs: process.argv.includes('--packs'), film: arg('film'), tape: arg('tape') };
+const out = arg('out', 'shots/tmp/wizard.jsonl'), of = Number(arg('cores', availableParallelism())), job = { fights: arg('fights', RATED.join()).split(','), skills: arg('skills', 'expert').split(','), n: Number(arg('n', 4)), again: Number(arg('again', 1)), of, set: JSON.parse(arg('set', '{}')), packs: process.argv.includes('--packs'), film: arg('film'), tape: arg('tape') };
 for (const d of [job.film, job.tape]) if (d) mkdirSync(d, { recursive: true });
 if (!process.argv.includes('--add')) writeFileSync(out, '');
 if (job.packs && (job.film || job.tape)) console.log('--film and --tape are for the made fights, not for --packs');
@@ -32,4 +32,5 @@ if (job.packs) { job.fights = [...new Set(rows.map((r) => r.id))]; person.length
 const line = (n, r) => `${n.padEnd(24)} won ${String(r.filter((q) => q.over === 'won').length).padStart(2)}/${String(r.length).padEnd(2)} falls ${mean(r, (q) => q.falls).toFixed(2)}  lost ${mean(r, (q) => q.lost).toFixed(2)}  ${mean(r, (q) => q.secs).toFixed(0).padStart(3)} s${job.packs ? '' : `  spells/min ${mean(r, (q) => q.casts.filter((c) => c[0] > 0).length / Math.max(1, q.secs) * 60).toFixed(0).padStart(2)}  near ${mean(r, (q) => q.near).toFixed(1).padStart(4)}  still ${mean(r, (q) => q.still).toFixed(2)}  speed ${mean(r, (q) => q.speed).toFixed(1)}  turns ${mean(r, (q) => q.turns).toFixed(1)}  aim ${mean(r, (q) => q.aim).toFixed(2)}`}`;
 for (const id of job.fights) { console.log(`\n${id}`); const p = person.filter((q) => q.id === id); if (p.length) console.log(line('  a person', p)); for (const s of job.skills) console.log(line(`  ${s}`, rows.filter((r) => r.id === id && r.who === s))); }
 if (job.fights.length > 1) { console.log('\nall'); const p = person.filter((q) => job.fights.includes(q.id)); if (p.length) console.log(line('  a person', p)); for (const s of job.skills) console.log(line(`  ${s}`, rows.filter((r) => r.who === s))); }
+if (job.again > 1 && !job.packs) for (const s of job.skills) { console.log(`\n${s}, by how often it has played the fight`); for (let g = 0; g < job.again; g++) console.log(line(`  go ${g + 1}`, rows.filter((r) => r.who === s && r.go === g))); }
 console.log(`\n${((Date.now() - at) / 1000).toFixed(0)} s, ${rows.length} fights`);

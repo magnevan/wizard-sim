@@ -47,6 +47,74 @@ The expert with one thing changed, six tries at each of nine fights:
 
 The small repertoire costs a fast wizard a lot and a slow one little: at the user's pace, with spells like his, the expert does as well as it does with everything. Fight by fight, the slower pace saves 0.07 (95 % range 0 to 0.16), and the small repertoire alone costs 0.43 (0.27 to 0.60). The repertoire is an approximation, and says what the search loses by it, not what a person would.
 
+## What each spell is worth to it
+
+`expert` with one thing taken away, six tries at each of nine fights. It loses 0.23 health bars with everything.
+
+| Without | Loses | More than with everything (95 % range) | Won |
+| --- | --- | --- | --- |
+| Beams, arcs, bolts and rocks sent at one enemy | 0.54 | +0.30 (0.17 to 0.44) | 50 of 54 |
+| Lightning | 0.44 | +0.21 (0.07 to 0.35) | 54 |
+| Cold | 0.40 | +0.17 (0.06 to 0.28) | 52 |
+| Wards | 0.34 | +0.11 (-0.02 to 0.23) | 53 |
+| Arcane | 0.34 | +0.11 (0.00 to 0.22) | 54 |
+| Rings | 0.33 | +0.10 (-0.03 to 0.22) | 53 |
+| Bursts | 0.30 | +0.07 (-0.03 to 0.18) | 54 |
+| Earth | 0.30 | +0.06 (-0.05 to 0.18) | 54 |
+| Fire | 0.28 | +0.05 (-0.08 to 0.18) | 54 |
+| Water | 0.28 | +0.05 (-0.05 to 0.16) | 53 |
+| Placed spells, Blink, walls, Life | 0.25 to 0.27 | nothing to speak of | 53 or 54 |
+
+The table was made while a bug kept the wizard from casting auras and glyphs in a fight (it read its free Sigils as none). Mended, `expert` loses 0.21 instead of 0.23 there. Then the clearest three and Fire again, in the nine solo fights that hadn't been used, where it loses 0.15:
+
+| Without, in nine other fights | Loses | More than with everything (95 % range) |
+| --- | --- | --- |
+| Beams, arcs, bolts and rocks sent at one enemy | 0.36 | +0.21 (0.09 to 0.35) |
+| Cold | 0.22 | +0.07 (0.00 to 0.15) |
+| Lightning | 0.20 | +0.05 (-0.02 to 0.13) |
+| Fire | 0.16 | +0.01 (-0.07 to 0.08) |
+
+- **No element is a must.** Without any one of the seven it still wins at least 52 of 54, by using the others.
+- **Only sending spells at one enemy held up.** Cold and Lightning lean the same way in the new fights, but no longer clearly. Nine fights were too few to call them strong.
+- **Fire can be spared** in both sets, though it is in many of the user's spells (`habits.json`). Blink too, though it is 15 % of what the wizard casts.
+- The numbers come from a fast player with every element, and it sees a spell's worth only through its own list of ideas (`mind.ts`). They say nothing about playing with two or three elements, or in company. Conjured weapons, turrets and stacked runes aren't in that list.
+
+## Which ward, which aura
+
+These last longer than it looks ahead, so it was told what to keep up (`ward`, `aura`) and played the 18 solo fights four times each. Every aura is with a plain ward.
+
+| `expert` keeps up | Loses | Against the plain ward alone (95 % range) |
+| --- | --- | --- |
+| Plain ward (Shield) | 0.21 | |
+| No ward | 0.42 | +0.20 (0.09 to 0.31) |
+| Stone armour (Shield + Earth) | 0.29 | +0.08 (-0.01 to 0.17) |
+| Life ward | 0.41 | +0.20 (0.11 to 0.28) |
+| Fire ward | 0.57 | +0.36 (0.25 to 0.47) |
+| Plain ward and **Haste** (Sigil alone) | 0.11 | -0.10 (-0.15 to -0.06) |
+| ... and the Cold aura | 0.21 | 0.00 (-0.08 to 0.08) |
+| ... and Regeneration, Bulldoze, Fire, Opening or Lightning | 0.25 to 0.29 | +0.04 to +0.08, each within luck |
+
+- **Haste is the one aura that pays.** It halves what `expert` loses, and it loses less in 16 of 18 fights. `player` gains too: 0.26 against 0.37 (-0.12, range -0.19 to -0.04), less in 14 of 18. It costs no rune, while the others spend runes that could have been an attack. It does take the one Binding a wizard has in these fights, so no glyph or stone armour beside it. With the rule that queued runes come back in a fight, it holds: 0.13 against 0.25 (-0.12, range -0.21 to -0.05).
+- **The plain ward does more than any other here, and most for the slower player:** without one `player` loses 0.79 instead of 0.37 and wins 64 of 72.
+- **Elemental wards can't be judged on these fights.** Next to nothing in them deals an element, so a Fire ward spends a Fire rune and Concentration, which Blink and walls also need, and leaves the wizard without a plain one. That may be why it does worse than no ward at all; not checked.
+- Before a fight the wizard still opens with one of three auras at random unless told, never Haste.
+
+**What the 18 solo fights lack:** undead, cultists, fire pots, a beekeeper, and any shaman but the Life one. Goblins, archers and brutes make up most of them.
+
+## Finding out what works
+
+The search knows every enemy at first sight, since it tries things on it in the copy. `green` makes it wrong at first about what each spell does to each kind of enemy, always the same way, and half as wrong after one cast. `--again 4` lets the same player go at a fight four times and keep what it found out. Nine fights, five players:
+
+| Level, `green` | First two goes | Last two | Change (95 % range) |
+| --- | --- | --- | --- |
+| `good`, 0.6 | 0.69 | 0.51 | -0.18 (-0.28 to -0.08) |
+| `good`, none | 0.36 | 0.35 | -0.01 (-0.07 to 0.04) |
+| `fair`, 0.6 | 1.11 | 1.20 | +0.09 (-0.06 to 0.25) |
+| `fair`, 1.2 | 1.30 | 1.18 | -0.12 (-0.24 to 0.00) |
+| `fair`, none | 1.05 | 0.96 | -0.09 (-0.20 to 0.02) |
+
+So `good` gets better with practice. For `fair` nothing shows beyond what it gains by chance without `green`. The levels leave it off until a beginner's fights show how wrong a person is.
+
 ## Where his regen goes to waste
 
 The user guessed that repeating an element wastes regen while it comes back. It doesn't: regen is one pot shared by the pools that aren't full, so a single missing rune gets all of it. It stands still only when nothing can take it. Over the 318 s of combat in his eight fights that was 29 % of the time, about 55 runes (6 % for `expert`, one try at each):
@@ -54,7 +122,7 @@ The user guessed that repeating an element wastes regen while it comes back. It 
 - 16 % with nothing queued and every pool full, mostly while walking.
 - 13 % with a spell queued. Queued runes don't come back until they are cast, so with the other pools full a prepared spell stops the regen. He had one queued 16 % of the time.
 
-So the rule that keeps a queue from holding extra runes also charges for preparing a spell and looking for a spot. Put to the user: show when regen stands still, or let queued runes come back at half speed.
+So the rule that keeps a queue from holding extra runes also charges for preparing a spell and looking for a spot. Put to the user, who chose a third way: [in a fight, queued runes come back](https://github.com/magnevan/wizard-sim/pull/1286). The numbers on this page are from before that change, but for one on Haste.
 
 ## Does it know which fights are hard?
 
@@ -81,6 +149,5 @@ One fresh agent got three pairs of fights (the user's and the expert's) as [stor
 ## What to do with it
 
 - Use it beside the old scripts on a new fight: they are quick and fit for wide sweeps, this one shows whether a fight can be played well, and by whom. Don't read a fight's difficulty off either.
-- Next: ideas that hold a spell until a group has gathered, or walk until enemies line up.
-- The search knows every enemy at first sight, since it tries things on it in the copy. A new player has to learn that a shield stops a beam. `new` and `fair` should too.
+- Tried and left out: ideas that carry a ready spell for 0.75 or 1.5 s, for a group to gather or line up. It took them for 2 % of its spells and lost no less (0.27 against 0.24 for `expert`, 0.42 against 0.32 for `player`); looking five seconds ahead didn't change that. These two ideas didn't help this search; that doesn't show that gathering a group, as the user does, isn't worth it.
 - Recordings of other people, above all of a beginner, would turn the general levels from guesses into measurements.

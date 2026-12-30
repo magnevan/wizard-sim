@@ -21,7 +21,7 @@ import type { FolkLine } from './folk';
 import { angleDiff, len } from './geom';
 import { addKnock, applyHit } from './hit';
 import type { Rest } from './mode';
-import { moment, momentAgain, momentNow, type MomentName } from './moment';
+import { moment, momentAgain, momentNow, momentRan, type MomentName } from './moment';
 import { hitOpts, stored } from './payload';
 import { getUp } from './rally';
 import { allDown, forgetFalls, here, risesAlone } from './sink';
@@ -53,8 +53,10 @@ export const SUN = {
   runs: { speed: 6.4, most: 9 },
   /** It begins this many u from the pit's middle, or once a mirror or its priest is hurt; u that is away, s of that, and with everybody down, till the round starts over; s after it is won until the room does. */
   begins: 19, leaves: 32, away: 30, down: 2.5, won: 26,
-  /** s from the end until the lid lies shut, and that it takes. */
-  lid: { from: 1, takes: 4 },
+  /** s from the end (or into its moment, where all stands still for it) that the lid goes on, that it takes, and into that moment that he speaks. */
+  lid: { from: 1, takes: 4, speaks: 4.7 },
+  /** Once it lies shut: s until he gets up and goes, and u/s that he walks. s between two who say something as they run. */
+  goes: { after: 12.5, speed: 2.6 }, hats: 9,
 } as const;
 export const SUN_PHASE = { waits: 0, light: 1, edge: 2, won: 3 } as const;
 /** What he does with the pit's light: nothing, reaches for it, holds it, or is blind because it was taken from him. */
@@ -69,6 +71,7 @@ export interface SunSite {
   /** The platform he stands on while the mirrors do. */ readonly dais: Spot;
   /** The mirrors, and where the priest of each keeps to. */ readonly mirrors: readonly Spot[]; readonly posts: readonly Spot[];
   /** Where his people come from, and run to. */ readonly ways: readonly Spot[];
+  /** What he goes off towards once it is over; without it, by the nearest way. */ readonly home?: Spot;
 }
 
 const MARKS = 4;
@@ -77,7 +80,8 @@ const S = {
   /** Per mirror: its body + 1, and its priest's; it has been broken; it came cracked; ticks its light has been stopped. */
   mirror: 15, by: 15 + MIRRORS, broken: 15 + 2 * MIRRORS, cracked: 15 + 3 * MIRRORS, wall: 15 + 4 * MIRRORS,
   /** Per mark: ticks since he made it, or 0. */
-  mark: 15 + 5 * MIRRORS, said: 15 + 5 * MIRRORS + MARKS, /** How often he has called light down. */ calls: 31 + 5 * MIRRORS + MARKS, /** The round has started over with nobody there, and waits for somebody to come. */ quiet: 32 + 5 * MIRRORS + MARKS, size: 33 + 5 * MIRRORS + MARKS,
+  mark: 15 + 5 * MIRRORS, said: 15 + 5 * MIRRORS + MARKS, /** How often he has called light down. */ calls: 31 + 5 * MIRRORS + MARKS, /** The round has started over with nobody there, and waits for somebody to come. */ quiet: 32 + 5 * MIRRORS + MARKS,
+  /** The lid went on while everything stood still for it: 1, or 2 if they went on before he had spoken. */ lidded: 33 + 5 * MIRRORS + MARKS, /** What the last of his people to say something said (HATS), and who it was. */ hat: 34 + 5 * MIRRORS + MARKS, hatBy: 35 + 5 * MIRRORS + MARKS, size: 36 + 5 * MIRRORS + MARKS,
 } as const;
 const A = { hp: 0, max: 1, /** How far each mirror's light gets, u, and the pit's. */ reach: 2, turn: 3 + MIRRORS, mark: 4 + MIRRORS, size: 4 + MIRRORS + MARKS * 2 } as const;
 /** `ran`: per body, the ticks since a cultist threw off his hood; `was`: what he was. */
@@ -93,8 +97,10 @@ const PRIEST = 'The high priest', CULTIST = 'A cultist', STANDS = 3.4;
 export const SUN_SAYS: readonly (readonly [who: string, text: string])[] = [
   ['', ''], [PRIEST, "The sun is going out! But we've found the spare!"], [PRIEST, 'It keeps me safe. It loves me!'], [PRIEST, 'That was brass! Do you know what brass costs?'],
   [PRIEST, 'More light! Turn them to me!'], [PRIEST, 'Then I go down to it myself.'], [PRIEST, 'Look at it! Look at it!'], [PRIEST, 'Where did it go?'],
-  [PRIEST, "It's dark. …Is it dark for everybody?"], [CULTIST, 'I only came for the hat!'], [PRIEST, 'You came back! So did the mirror.'],
+  [PRIEST, "It's dark. …Is it dark for everybody?"], [CULTIST, ''], [PRIEST, 'You came back! So did the mirror.'],
 ];
+/** What somebody says who has thrown off the hood, at the pit and anywhere on its land, by turns. */
+export const HATS = ['I only came for the hat!', "I'm only a baker!", 'My mother told me not to join things!', "Is it over? I've left something in the oven!", 'Keep the hood! It itches!', 'I thought it was a choir!', "They said there'd be soup!", "I've got a cold as well!"] as const;
 const SAYS = { spare: 1, safe: 2, brass: 3, more: 4, down: 5, look: 6, gone: 7, dark: 8, hat: 9, again: 10 } as const;
 const MOMENTS_HERE = ['sunLit', 'sunDown', 'sunLid'] as const satisfies readonly MomentName[];
 
@@ -120,18 +126,20 @@ export interface SunNow {
   /** s since he last called light down. */ called: number;
   /** What he does with the pit's light (HOLDS), for how many s; which way it goes, turns; u it reaches from the pit's middle. */ holds: number; holdT: number; turn: number; reach: number;
   /** Where light is about to come down: 0 to 1. */ marks: readonly { x: number; y: number; k: number }[];
-  /** How far the lid is on: 0 to 1. */ lid: number;
+  /** How far the lid is on: 0 to 1; and s since it lies shut, less than 0 before that. */ lid: number; shut: number;
 }
 export function sunNow(w: World): SunNow | null {
   if (!w.sun) return null;
-  const { state: q, at } = w.sun, b = w.bodies;
+  const { state: q, at } = w.sun, b = w.bodies, on = moment(w), lid = SUN.lid.from + SUN.lid.takes;
+  // (s since the end, as the lid goes by them: what comes after its moment is counted from where the lid lies shut, and without one from where he has said how dark it is)
+  const over = q[S.phase] !== SUN_PHASE.won ? 0 : on?.name === 'sunLid' ? Math.min(on.t, lid) : q[S.lidded] ? lid + Math.max(0, q[S.t] / 60 - (q[S.lidded] === 2 ? STANDS : 0)) : Math.max(Math.min(q[S.t] / 60, lid), q[S.t] / 60 - STANDS);
   return {
     phase: q[S.phase], t: q[S.t], priest: q[S.priest] - 1, hp: at[A.max] ? at[A.hp] / at[A.max] : 1, lit: !!q[S.lit],
     mirrors: Array.from({ length: MIRRORS }, (_, k) => { const i = q[S.mirror + k] - 1; return { body: i, whole: i < 0 ? 0 : b.hp[i] / b.maxHp[i], cracked: !!q[S.cracked + k], reach: at[A.reach + k], stopped: q[S.wall + k] > 0 }; }),
     called: q[S.fallT] / 60,
     holds: q[S.holds], holdT: q[S.holdT] / 60, turn: at[A.turn], reach: at[A.reach + MIRRORS],
     marks: Array.from({ length: MARKS }, (_, k) => ({ x: at[A.mark + k * 2], y: at[A.mark + k * 2 + 1], k: q[S.mark + k] / T(SUN.falls.warns) })).filter((m) => m.k > 0),
-    lid: q[S.phase] === SUN_PHASE.won ? Math.max(0, Math.min(1, (q[S.t] / 60 - SUN.lid.from) / SUN.lid.takes)) : 0,
+    lid: Math.max(0, Math.min(1, (over - SUN.lid.from) / SUN.lid.takes)), shut: over - lid,
   };
 }
 export const sunOn = (w: World): boolean => !!w.sun && (st(w)[S.phase] === SUN_PHASE.light || st(w)[S.phase] === SUN_PHASE.edge);
@@ -153,11 +161,11 @@ export function sunLine(w: World): FolkLine | undefined {
   if (!w.sun) return undefined;
   const q = st(w), on = moment(w), name = on?.name;
   let line = q[S.line], key = `sun-${line}-${q[S.lineAt]}`;
-  if (name === 'sunLit') line = SAYS.spare; else if (name === 'sunDown') line = SAYS.down; else if (name === 'sunLid') line = SAYS.dark;
+  if (name === 'sunLit') line = SAYS.spare; else if (name === 'sunDown') line = SAYS.down; else if (name === 'sunLid') { if (on!.t < SUN.lid.speaks) return undefined; line = SAYS.dark; }
   else if (!line || w.clock[0] - q[S.lineAt] >= T(STANDS)) return undefined;
   if (on) key = `sun-m-${line}`;
-  const [who, text] = SUN_SAYS[line], i = who === PRIEST ? q[S.priest] - 1 : w.sun.ran.findIndex((t, k) => t > 0 && ours(w, k));
-  return i < 0 ? undefined : { key, who, text, body: i, at: [w.bodies.x[i], w.bodies.y[i]] };
+  const [who, text] = SUN_SAYS[line], i = who === PRIEST ? q[S.priest] - 1 : w.sun.ran[q[S.hatBy]] ? q[S.hatBy] : -1;
+  return i < 0 ? undefined : { key, who, text: text || HATS[q[S.hat]], body: i, at: [w.bodies.x[i], w.bodies.y[i]] };
 }
 
 // ---- the light ----
@@ -254,7 +262,28 @@ export function throwsHood(w: World, i: number): void {
   b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.wet[i] = b.chill[i] = b.root[i] = 0; b.kx[i] = b.ky[i] = 0; b.ai[i] = b.aiT[i] = 0;
   if (w.magic) w.magic.el[i] = w.magic.cast[i] = 0;
   for (let k = 0; k < MIRRORS; k++) if (q[S.by + k] === i + 1) q[S.by + k] = 0;
-  note(w, EV.hoodOff, b.x[i], b.y[i], was[i], i); if (ours(w, i)) say(w, SAYS.hat);
+  note(w, EV.hoodOff, b.x[i], b.y[i], was[i], i); if (ours(w, i) && (!q[S.line] || w.clock[0] - q[S.lineAt] >= T(STANDS))) { const k = nextHat(w); if (k >= 0) { q[S.hat] = k; q[S.hatBy] = i; say(w, SAYS.hat, true); } }
+}
+/** Which of HATS one who runs says now, or -1: somebody has only just said something. */
+export function nextHat(w: World): number {
+  const l = w.sun!.land, at = l[SUN_LAND.hatAt];
+  if (at && w.clock[0] - at <= T(SUN.hats)) return -1;
+  l[SUN_LAND.hatAt] = w.clock[0];
+  return l[SUN_LAND.hats]++ % HATS.length;
+}
+/** One step of body i's way off to `to`, `d` u from it, round the pit if that lies in the way. */
+function strides(w: World, site: SunSite, i: number, to: Spot, d: number, speed: number): void {
+  const b = w.bodies, step = Math.min(d, speed / 60), dx = (to.x - b.x[i]) / d, dy = (to.y - b.y[i]) / d;
+  let x = b.x[i] + dx * step, y = b.y[i] + dy * step;
+  const px = x - site.pit.x, py = y - site.pit.y, e = len(px, py) || 1, out = SUN.rim + 1;
+  if (e < out) { x = site.pit.x + (px / e) * out; y = site.pit.y + (py / e) * out; }
+  b.face[i] = atan2Turns(y - b.y[i], x - b.x[i]); b.x[i] = x; b.y[i] = y;
+}
+/** The way off nearest to a point, and how far it is from body i. */
+function wayBy(w: World, site: SunSite, i: number, p: Spot): [Spot, number] {
+  let to = site.ways[0], d = Infinity;
+  for (const q of site.ways) { const e = len(q.x - p.x, q.y - p.y); if (e < d) { d = e; to = q; } }
+  return [to, len(to.x - w.bodies.x[i], to.y - w.bodies.y[i])];
 }
 function tickRuns(w: World, site: SunSite): void {
   const { ran } = w.sun!, b = w.bodies;
@@ -262,17 +291,20 @@ function tickRuns(w: World, site: SunSite): void {
     if (b.kind[i] === KIND.enemy && ours(w, i) && quits(w, i) && b.hp[i] <= 1) { throwsHood(w, i); continue; }
     if (!ran[i] || !ours(w, i)) continue;
     ran[i]++;
-    let to = site.ways[0], d = Infinity;
-    for (const p of site.ways) { const e = len(p.x - b.x[i], p.y - b.y[i]); if (e < d) { d = e; to = p; } }
+    const [to, d] = wayBy(w, site, i, { x: b.x[i], y: b.y[i] });
     if (d < 0.6 || ran[i] > T(SUN.runs.most)) { b.kind[i] = KIND.none; ran[i] = 0; continue; }
     // (a moment to get it off, and then round the pit if that lies in the way)
     if (ran[i] < T(0.5)) continue;
-    const step = Math.min(d, SUN.runs.speed / 60), dx = (to.x - b.x[i]) / d, dy = (to.y - b.y[i]) / d;
-    let x = b.x[i] + dx * step, y = b.y[i] + dy * step;
-    const px = x - site.pit.x, py = y - site.pit.y, e = len(px, py) || 1, out = SUN.rim + 1;
-    if (e < out) { x = site.pit.x + (px / e) * out; y = site.pit.y + (py / e) * out; }
-    b.face[i] = atan2Turns(y - b.y[i], x - b.x[i]); b.x[i] = x; b.y[i] = y;
+    strides(w, site, i, to, d, SUN.runs.speed);
   }
+}
+/** It is over, the lid lies shut and he has said what he had to: he gets up and goes. */
+function goesOff(w: World, site: SunSite): void {
+  const q = st(w), b = w.bodies, i = q[S.priest] - 1;
+  if (i < 0 || sunNow(w)!.shut < SUN.goes.after) return;
+  const [to, d] = wayBy(w, site, i, site.home ?? { x: b.x[i], y: b.y[i] });
+  // (on a land he waits there until nobody looks: sun-land.ts)
+  if (d < 0.6) { if (!w.trip) { b.kind[i] = KIND.none; q[S.priest] = 0; } } else strides(w, site, i, to, d, SUN.goes.speed);
 }
 const cultists = (w: World): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && ours(w, i) && (w.bodies.arch[i] === ARCH.cultist || w.bodies.arch[i] === ARCH.cultBruiser)) n++; return n; };
 function fetches(w: World, site: SunSite): void {
@@ -323,9 +355,11 @@ export function setSun(w: World, site: SunSite, p: number, stand = p === SUN_PHA
   shows(w); tickLight(w, site); holdsHim(w, site);
 }
 /** Everything stops for him, if it can; if not he says it all the same. */
-function acts(w: World, name: MomentName, line: number): void {
+function acts(w: World, name: MomentName, line: number): boolean {
   const from = nearest(w, w.bodies.x[st(w)[S.priest] - 1], w.bodies.y[st(w)[S.priest] - 1]);
-  if (from < 0 || !momentNow(w, name, st(w)[S.priest] - 1, from)) say(w, line);
+  if (from >= 0 && momentNow(w, name, st(w)[S.priest] - 1, from)) return true;
+  say(w, line);
+  return false;
 }
 /** On his platform he stays where he is; at the pit he does while he has its light. */
 function holdsHim(w: World, site: SunSite): void {
@@ -383,7 +417,7 @@ function won(w: World): void {
   b.hp[i] = b.maxHp[i]; b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = 0; b.kx[i] = b.ky[i] = 0;
   for (let k = MAX_SEATS; k < MAX_BODIES; k++) if (b.kind[k] === KIND.enemy && ours(w, k) && quits(w, k)) throwsHood(w, k);
   raise(w); forgetFalls(w);
-  acts(w, 'sunLid', SAYS.dark);
+  q[S.lidded] = +acts(w, 'sunLid', 0);
 }
 const raise = (w: World): void => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.downed[s]) getUp(w, s, 1); };
 
@@ -395,9 +429,12 @@ function again(w: World, site: SunSite, away: boolean): void {
   if (!away) up = -1;
   if (p === SUN_PHASE.light && up >= 0) { stand |= 1 << up; cracked |= 1 << up; }
   setSun(w, site, p, p === SUN_PHASE.edge ? 0 : stand, cracked);
-  st(w)[S.quiet] = +away;
+  st(w)[S.quiet] = +away; comesDownOnce(w);
   if (p === SUN_PHASE.light && up >= 0) { note(w, EV.mirrorUp, site.mirrors[up].x, site.mirrors[up].y, up); st(w)[S.quiet] = 2; }
 }
+
+/** He has come down to the pit once, and doesn't say so again. */
+function comesDownOnce(w: World): void { const q = st(w); if (q[S.phase] === SUN_PHASE.edge) q[S.t] = 1; }
 
 /** Everybody was down on a land: the round begins again (trip.ts has them up). */
 export const sunAgain = (w: World, site: SunSite): void => { if (sunOn(w)) { again(w, site, false); st(w)[S.quiet] = 1; } };
@@ -417,7 +454,7 @@ export function sunSleeps(w: World): { phase: number; stand: number; cracked: nu
 export function sunWaits(w: World, site: SunSite, phase: number, stand: number, cracked: number): void {
   // (one mirror that was broken has been set up again, cracked)
   const more = phase === SUN_PHASE.light ? ~stand & 7 & -(~stand & 7) : 0;
-  setSun(w, site, phase, stand | more, cracked | more); st(w)[S.quiet] = phase === SUN_PHASE.waits ? 0 : more ? 2 : 1;
+  setSun(w, site, phase, stand | more, cracked | more); st(w)[S.quiet] = phase === SUN_PHASE.waits ? 0 : more ? 2 : 1; comesDownOnce(w);
 }
 
 /** Once a tick. True on the tick the room should begin again. */
@@ -437,8 +474,13 @@ export function tickSun(w: World, site: SunSite): boolean {
     if (out) { recount(w); goTo(w, SUN_PHASE.light); q[S.lotT] = T(SUN.lot.rest - 3); acts(w, 'sunLit', SAYS.spare); }
     return false;
   }
-  if (q[S.phase] === SUN_PHASE.won) { if (q[S.t] === T(SUN.lid.from + SUN.lid.takes)) note(w, EV.lidCloses, site.pit.x, site.pit.y); return q[S.t] > T(SUN.won); }
-  if (q[S.quiet]) { if (!near) { q[S.t] = 0; holdsHim(w, site); tickLight(w, site); return false; } if (q[S.quiet] === 2) say(w, SAYS.again); q[S.quiet] = 0; }
+  if (q[S.phase] === SUN_PHASE.won) {
+    goesOff(w, site); if (q[S.lidded] && q[S.t] === 1 && momentRan(w) < SUN.lid.speaks) q[S.lidded] = 2;
+    if (q[S.lidded] ? q[S.lidded] === 2 && q[S.t] === 1 : q[S.t] === T(SUN.lid.speaks)) say(w, SAYS.dark);
+    if (!q[S.lidded] && q[S.t] === T(SUN.lid.from + SUN.lid.takes)) note(w, EV.lidCloses, site.pit.x, site.pit.y);
+    return q[S.t] > T(SUN.won);
+  }
+  if (q[S.quiet]) { if (!near) { q[S.t] = 0; comesDownOnce(w); holdsHim(w, site); tickLight(w, site); return false; } if (q[S.quiet] === 2) say(w, SAYS.again); q[S.quiet] = 0; }
   q[S.away] = near || !up ? 0 : q[S.away] + 1; q[S.down] = !w.trip && (allDown(w) || (!up && !rises)) ? q[S.down] + 1 : 0;
   if (q[S.down] > T(SUN.down) || q[S.away] > T(SUN.away)) { if (!w.trip) { raise(w); forgetFalls(w); } const away = q[S.down] <= T(SUN.down); again(w, site, away); return false; }
   if (q[S.phase] === SUN_PHASE.light) light(w, site); else edge(w, site);

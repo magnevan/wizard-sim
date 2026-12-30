@@ -1,7 +1,7 @@
 /** The spare sun (land-tales.ts `cult`, sun-land.ts): the spade by the road, hoods thrown off, the last fight at the pit of its land, the dark after it and the morning. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, BTN, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, SPADE, SPARE_MIRROR, STOPS, STOP_PHASE, SUN_PHASE, canTakeSpade, folkLine, hasSpade, hashWorld, holdsSpade, hoodless, inSun, landSun, markerOf, moment, nearSun, restore, setSun, snapshot, step, stopLine, stopPhase, sunNow, taleEnded, type PlayerInput, type Room, type World } from '../src';
-import { SUN_LAND, sunAgain } from '../src/sun';
+import { ARCH, BTN, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, SPADE, SPARE_MIRROR, STOPS, STOP_PHASE, SUN_PHASE, canTakeSpade, folkLine, hasSpade, hashWorld, holdsSpade, hoodless, inSun, landSun, markerOf, moment, nearSun, restore, setSun, snapshot, step, stopLine, stopPhase, sunNow, sunSets, taleEnded, type PlayerInput, type Room, type World } from '../src';
+import { SUN_LAND, sunAgain, sunLine } from '../src/sun';
 import { pitFight } from '../src/sun-land';
 import { STOP_SLOTS } from '../src/trip-stops';
 import { kept } from './kept-land';
@@ -75,7 +75,16 @@ describe('the spare sun on its land', () => {
   });
   it('has Ragna call out who she is and what to do while the fight goes on', () => {
     const w = land(), r = m(w, 'calm-ragna-0'), by = { x: r.x, y: r.y + 4 }; hold(w, { x: r.x, y: r.y + 45 }, 2.5); hold(w, by, 2); setSun(w, landSun(w), SUN_PHASE.light);
-    expect(hold(w, by, 26).join('\n')).toMatch(/Ragna: I'm Ragna\. Break the mirrors/);
+    const said = hold(w, by, 40).filter((l) => l.startsWith('Ragna')); expect(said.join('\n')).toMatch(/Ragna: I'm Ragna\. Break the mirrors/); expect(said.length).toBeGreaterThan(1);
+  });
+  it('ends with the lid going on for all to see, and both of them saying where to go', () => {
+    const w = land(), r = m(w, 'calm-ragna-0'), by = { x: r.x, y: r.y + 4 }; hold(w, { x: r.x, y: r.y + 45 }, 2.5); hold(w, by, 2); setSun(w, landSun(w), SUN_PHASE.edge);
+    hold(w, by, 12, { done: () => !moment(w) && now(w).t > 60 }); w.bodies.hp[now(w).priest] = 1; const said = hold(w, by, 7);
+    expect(said.join('\n')).toMatch(/Ragna: Right\. Help me with this stone/); expect(moment(w)?.name).toBe('sunLid'); expect(sunLine(w)?.text).toMatch(/dark for everybody/); expect(now(w).lid).toBe(1);
+    const after = hold(w, by, 13).join('\n'); expect(after).toMatch(/Ragna: That's shut[^]*it's (north|south|east|west)[^]*The high priest: I'll sit on the hill, (north|south|east|west)/); expect(sunSets(w, [0])).toBe(true);
+    expect(hold(w, by, 14).join('\n')).toMatch(/Ragna: Go on, I'm right behind you/);
+    // (he waits where he went until nobody sees him)
+    const him = now(w).priest; if (him >= 0) expect(Math.hypot(w.bodies.x[him] - m(w, 'pit').x, w.bodies.y[him] - m(w, 'pit').y)).toBeGreaterThan(14); hold(w, { x: by.x, y: by.y + 40 }, 2); expect(now(w).priest).toBe(-1);
   });
   it('has the mirror off the wagon standing cracked there, once the wagon has been stopped', () => {
     const a = begun(land()); expect(now(a).mirrors.some((q) => q.cracked)).toBe(false);

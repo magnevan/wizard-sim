@@ -21,6 +21,7 @@ import { getUp } from './rally';
 import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
+import { THORNS, putThorns } from './thorns';
 import { atan2Turns } from './trig';
 import { KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type World } from './world';
 
@@ -71,6 +72,11 @@ function setOut(w: World, n: number): void {
     const k = MAX_WALLS - 1 - r;
     wl.type[k] = WALL.rock; wl.owner[k] = TERRAIN; wl.born[k] = w.clock[0]; wl.hp[k] = wl.maxHp[k] = 1; wl.x1[k] = px + x1; wl.y1[k] = py + y1; wl.x2[k] = px + x2; wl.y2[k] = py + y2;
     wl.els.fill(0, k * N_EL, (k + 1) * N_EL);
+  });
+  let slot = MAX_WALLS - 1 - (f.rocks?.length ?? 0);
+  f.thorns?.forEach(([x1, y1, x2, y2]) => {
+    const n = Math.ceil(len(x2 - x1, y2 - y1) / THORNS.piece), on = (u: number): [number, number] => [px + x1 + (x2 - x1) * u, py + y1 + (y2 - y1) * u];
+    for (let q = 0; q < n; q++) { const [ax, ay] = on(q / n), [bx, by] = on((q + 1) / n); putThorns(w, slot--, { x1: ax, y1: ay, x2: bx, y2: by }); }
   });
   w.enc.state.set([1, n | (1 << CAME), 0, 0]);
   w.starts = Array.from({ length: MAX_SEATS }, (_, i): [number, number] => { const [x, y] = CHALLENGE.seats[i % CHALLENGE.seats.length]; return [sx + x, sy + y]; });

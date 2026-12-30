@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { GROUND_GLSL, GROUND_U, GROUND_VER } from './kit-ground';
+import { GroundPicture, wrap } from './ground-picture';
 import { LAND_U } from './land-look';
 import { workAdd } from '@wizard-sim/sim';
 
@@ -13,13 +14,6 @@ import { workAdd } from '@wizard-sim/sim';
 const TK = 12, SIDE = 64, TN = TK * SIDE;
 /** How far (u) the layer is held off the ground's true height: the drawn floor misses that by up to 0.18 (relief-map.ts). Each point shows the track that the camera sees behind it. */
 const LIFT = 0.2, SEEN = LIFT * 0.95;
-/** A square whose corners differ by this much (u) lies over a step, and isn't drawn: it would hang there as a ramp. */
-const STEEP = 1;
-/** Quads along a square's side, and its points. */
-const Q = 2, V = (Q + 1) * (Q + 1);
-
-const wrap = (n: number, m: number): number => ((n % m) + m) % m;
-
 const material = (tex: THREE.Texture): THREE.ShaderMaterial => {
   const m = new THREE.ShaderMaterial({
     uniforms: { ...GROUND_U, stTex: { value: tex } } as Record<string, THREE.IUniform>,
@@ -53,71 +47,17 @@ export const takesTracks = (): boolean => LAND_U.grLand.value === 2;
 /** `up`: in the air, over the snow. */
 export interface Walker { id: number; x: number; z: number; r: number; up?: boolean }
 
-export class SnowTracks {
-  readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  /** Pressed down, and pushed up, 0 to 255 a texel; the picture wraps round, so a square walked 64 u on takes over the texels of the one it hides behind. */
-  private readonly px = new Uint8Array(TN * TN * 2);
-  private readonly tex = new THREE.DataTexture(this.px, TN, TN, THREE.RGFormat);
-  /** Which square of the land each square of the picture holds, x and z; NaN: none yet. */
-  private readonly holds = new Float64Array(SIDE * SIDE * 2).fill(NaN);
-  private readonly pos = new THREE.BufferAttribute(new Float32Array(SIDE * SIDE * V * 3), 3);
-  private readonly idx = new THREE.BufferAttribute(new Uint16Array(SIDE * SIDE * Q * Q * 6), 1);
+/** In the picture: how far the snow is pressed down, and pushed up. */
+export class SnowTracks extends GroundPicture {
   private readonly last = new Map<number, { x: number; z: number; run: number; foot: number }>();
-  private count = 0;
-  /** Squares of the picture changed since the graphics card last got them. */
-  private readonly changed = new Set<number>();
-  private readonly from = new THREE.DataTexture(this.px, TN, TN, THREE.RGFormat);
-  private readonly box = new THREE.Box2();
-  private readonly at0 = new THREE.Vector2();
-  private frame = 0;
 
   /** `height`: the drawn ground's height at a scene point. */
-  constructor(private readonly height: (x: number, z: number) => number) {
-    Object.assign(this.tex, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: 2, needsUpdate: true });
-    this.from.unpackAlignment = 2;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', this.pos); g.setIndex(this.idx); g.setDrawRange(0, 0);
-    this.mesh = new THREE.Mesh(g, material(this.tex));
-    Object.assign(this.mesh, { frustumCulled: false, name: 'snow-tracks', raycast: () => undefined });
-  }
+  constructor(height: (x: number, z: number) => number) { super('snow-tracks', TK, SIDE, 2, LIFT, height, material); }
 
-  /** Forget every track (another land). */
-  clear(): void { this.px.fill(0); this.holds.fill(NaN); this.last.clear(); this.count = 0; this.mesh.geometry.setDrawRange(0, 0); this.changed.clear(); this.tex.needsUpdate = true; }
+  override clear(): void { super.clear(); this.last.clear(); }
 
   /** How deep the snow is pressed at a scene point, 0 to 1. */
-  at(x: number, z: number): number {
-    const s = (wrap(Math.floor(z), SIDE) * SIDE + wrap(Math.floor(x), SIDE)) * 2;
-    if (this.holds[s] !== Math.floor(x) || this.holds[s + 1] !== Math.floor(z)) return 0;
-    return this.px[(wrap(Math.floor(z * TK), TN) * TN + wrap(Math.floor(x * TK), TN)) * 2] / 255;
-  }
-  /** Whether the layer covers the ground at a scene point. */
-  covers(x: number, z: number): boolean { const s = (wrap(Math.floor(z), SIDE) * SIDE + wrap(Math.floor(x), SIDE)) * 2; return this.holds[s] === Math.floor(x) && this.holds[s + 1] === Math.floor(z); }
-  /** Squares drawn. */
-  get squares(): number { return this.count; }
-
-  /** Have the picture hold the land's square (cx, cz), blank if it held another. */
-  private take(cx: number, cz: number): void {
-    const n = wrap(cz, SIDE) * SIDE + wrap(cx, SIDE), was = this.holds[n * 2];
-    this.changed.add(n);
-    if (was === cx && this.holds[n * 2 + 1] === cz) return;
-    const X = wrap(cx, SIDE) * TK, Z = wrap(cz, SIDE) * TK;
-    if (was === was) for (let j = 0; j < TK; j++) this.px.fill(0, ((Z + j) * TN + X) * 2, ((Z + j) * TN + X + TK) * 2);
-    this.holds[n * 2] = cx; this.holds[n * 2 + 1] = cz;
-    const h: number[] = [];
-    for (let j = 0; j <= Q; j++) for (let i = 0; i <= Q; i++) h.push(this.height(cx + i / Q, cz + j / Q));
-    const flat = Math.max(...h) - Math.min(...h) < STEEP;   // (false with a NaN in it: off the ground)
-    for (let k = 0; k < V; k++) this.pos.setXYZ(n * V + k, cx + (k % (Q + 1)) / Q, flat ? h[k] + LIFT : -1000, cz + Math.floor(k / (Q + 1)) / Q);
-    this.pos.addUpdateRange(n * V * 3, V * 3); this.pos.needsUpdate = true;
-    if (was === was) return;
-    // (points are 16 bits, so the squares past 7281 would need more: there are 4096)
-    let k = this.count * Q * Q * 6;
-    this.idx.addUpdateRange(k, Q * Q * 6); this.idx.needsUpdate = true;
-    for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) {
-      const a = n * V + j * (Q + 1) + i, b = a + Q + 1;
-      for (const v of [a, b, a + 1, a + 1, b, b + 1]) this.idx.setX(k++, v);
-    }
-    this.count++; this.mesh.geometry.setDrawRange(0, k);
-  }
+  at(x: number, z: number): number { return this.read(x, z, 0); }
 
   /** Press the snow at (x, z), r u to each side, `deep` 0 to 1, its wall `soft` u wide; what is pressed out stands up round it, `rim` 0 to 1. A foot's print is `long` times as long along (ux, uz) as it is wide. */
   press(x: number, z: number, r: number, deep: number, soft = 0.34, rim = 0.5, long = 1, ux = 1, uz = 0): void {
@@ -154,16 +94,5 @@ export class SnowTracks {
       }
       l.x = b.x; l.z = b.z;
     }
-  }
-
-  /** Hand the graphics card what has changed: a third of the frames will do, since the newest bit of a track is still under whoever makes it. Only the squares changed, till they are so many that the whole picture (1.2 MB) is the shorter way. */
-  upload(renderer: THREE.WebGLRenderer): void {
-    if (!this.changed.size || ++this.frame % 3) return;
-    if (this.changed.size > 96) this.tex.needsUpdate = true;
-    else for (const n of this.changed) {
-      this.at0.set((n % SIDE) * TK, Math.floor(n / SIDE) * TK); this.box.min.copy(this.at0); this.box.max.copy(this.at0).addScalar(TK);
-      renderer.copyTextureToTexture(this.from, this.tex, this.box, this.at0);
-    }
-    this.changed.clear();
   }
 }

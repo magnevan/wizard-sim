@@ -150,7 +150,7 @@ export { WATCH, watchFires, watchOn, watchShade } from './watch-fires';
 export { WOLF_PHASE, WOLVES, holdsFire, isGreyWolf, wolfPhase, wolvesNow, type WolfNow } from './wolves';
 export { DEER, DEER_COUNT, ROAD_DEER, roadDeerNow, type RoadDeerNow } from './road-deer';
 export { LAMPS, antlered, byStones, herdOut, inLamps, longShadow, shadowless } from './lamps';
-export { LONG_FURROW, bellLine, bellTaken, bellTakenAt, farmSite, hooks, isFurrowLand, loadBurnt, offLoad, onLoad, oxByHook, oxHome, oxHomeAt, wellArm } from './furrow-land';
+export { LONG_FURROW, bellLine, bellTaken, bellTakenAt, farmSite, hooks, isFurrowLand, loadBurnt, offLoad, onLoad, oxByHook, oxHome, oxHomeAt, perch, wellArm } from './furrow-land';
 export { MAX_FERNS, MAX_ROOTS, ROOT_IS, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, YOKE_TALK, rootFrom, rootSide, rootsCut, startYoke, yokeHolds, yokeHome, yokeLine, yokeNow, yokeOn, yokeOpen, yokeSite, yokeWantsHook, type YokeFern, type YokeNow, type YokeRoot, type YokeSite } from './furrow-yard';
 export { DOORS, DOOR_IS, FORM, MAX_DOORS, carriesDoor, doorNow, doorsNow, doorsUp, formNow, hitsDoor, insideRing, layForm, ringPlace, ringR, ringEdge, type DoorNow, type FormNow } from './doors';
 export { DOOR_AT, OATH, OATH_PHASE, OATH_SAYS, fellNow, holds, hornNow, isKing, oathLine, oathNow, oathOn, type OathNow, type OathSite } from './oath-king';

@@ -8,7 +8,8 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, bellShare, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, OATH_PHASE, PERKS, PT, SINK, STATUS, normalHp, oathNow, T, drumStopped, goesUnder, lordBeaten, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World, vidarDone } from '@wizard-sim/sim';
+import { ARCH, KIND, bellShare, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, OATH_PHASE, PERKS, PT, SINK, STATUS, normalHp, oathNow, T, drumStopped, goesUnder, lordBeaten, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, onLoad, type World, vidarDone } from '@wizard-sim/sim';
+import { LOAD_TOP } from './furrow-fx';
 import { PERCH } from './oath-army';
 import { healthCol } from '../edge-marks-core';
 import { DEBT, MENDED, healedNow } from './sunk-ring';
@@ -40,6 +41,7 @@ export function bodyHeight(w: World, i: number): number {
   if (sleeperOf(w, i) >= 0) return 2.4;
   const a = w.bodies.arch[i];
   if (a === ARCH.king && onTop(w)) return FOE_H[a]! + PERCH;
+  if (onLoad(w, i)) return 1.8 + LOAD_TOP;
   return a === ARCH.brute || a === ARCH.chief ? 3.4 : a === ARCH.bramble ? 1.6 : a === ARCH.torchbearer ? 1.5 : FOE_H[a] ?? 1.8;
 }
 

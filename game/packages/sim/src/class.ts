@@ -76,14 +76,19 @@ export interface ClassSite {
 const S = {
   phase: 0, t: 1, vidar: 2, party: 3, /** Closed classes, as bits (1 << row). */ closed: 4, /** Ticks into the lesson. */ beat: 5, /** The row whose turn it is, and the second one. */ turn: 6, turn2: 7,
   /** Ticks his Shield is down for yet; ticks until it stands. */ open: 8, rises: 9, /** The step he does himself (a row), and ticks into it. */ self: 10, selfT: 11,
-  hit: 12, bell: 13, ring: 14, does: 15, doesT: 16, ward: 17, away: 18, down: 19, line: 20, lineAt: 21, lineBy: 22, slices: 23, broke: 24, left: 25, spot: 26, cycles: 27, chalk: 28, said: 31, size: 52,
+  hit: 12, bell: 13, ring: 14, does: 15, doesT: 16, ward: 17, away: 18, down: 19, line: 20, lineAt: 21, lineBy: 22, slices: 23, broke: 24, left: 25, spot: 26, cycles: 27, chalk: 28, said: 31, /** Nobody is near its land (class-land.ts): the place is empty. */ asleep: 52, size: 53,
 } as const;
 const A = { hp: 0, max: 1, pool: 2, poolMax: 3, face: 4, ax: 5, ay: 6, x: 7, y: 8, chalk: 9, used: 16, size: 32 } as const;
-/** `state` and `at`: the slots above. Per body: `row` (ROW) and its place in it, where its spell will land, and its health as it began to cast. */
-export interface Klass { state: Int32Array; at: Float64Array; row: Uint8Array; place: Uint8Array; cast: Int32Array; tx: Float64Array; ty: Float64Array; was: Float64Array }
+/**
+ * `state` and `at`: the slots above. Per body: `row` (ROW) and its place in it, where its spell will land, and its health as it began to cast.
+ * Of a pupil along the roads (lessons.ts): `road`, the row whose element their rod has, the spells left in it, and ticks till the next or till it is full.
+ * `cliff` and `falls`: the chalk that comes down on the road there.
+ */
+export interface Klass { state: Int32Array; at: Float64Array; row: Uint8Array; place: Uint8Array; cast: Int32Array; tx: Float64Array; ty: Float64Array; was: Float64Array; road: Uint8Array; rod: Uint8Array; wait: Int32Array; cliff: Int32Array; falls: Float64Array }
 export const newKlass = (): Klass => ({
   state: new Int32Array(S.size), at: new Float64Array(A.size), row: new Uint8Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES), cast: new Int32Array(MAX_BODIES),
   tx: new Float64Array(MAX_BODIES), ty: new Float64Array(MAX_BODIES), was: new Float64Array(MAX_BODIES),
+  road: new Uint8Array(MAX_BODIES), rod: new Uint8Array(MAX_BODIES), wait: new Int32Array(MAX_BODIES), cliff: new Int32Array(4), falls: new Float64Array(6),
 });
 
 const VIDAR = 'Vidar', GAUTE = 'Gaute';
@@ -129,7 +134,7 @@ export function classNow(w: World): ClassNow | null {
 /** Is pupil i winding up a spell: how far (0 to 1), and where it will land. */
 export function castNow(w: World, i: number): { row: number; winds: number; x: number; y: number } | undefined {
   const q = w.klass;
-  return q?.cast[i] && living(w, i) ? { row: q.row[i], winds: Math.min(1, q.cast[i] / T(CLASS.lesson.winds)), x: q.tx[i], y: q.ty[i] } : undefined;
+  return q?.cast[i] && living(w, i) ? { row: q.road[i] || q.row[i], winds: Math.min(1, q.cast[i] / T(CLASS.lesson.winds)), x: q.tx[i], y: q.ty[i] } : undefined;
 }
 export function classLine(w: World): FolkLine | undefined {
   const st = w.klass?.state;
@@ -145,7 +150,7 @@ export function classForgets(w: World, i: number): void {
   if (!q) return;
   if (q.state[S.vidar] === i + 1) q.state[S.vidar] = 0;
   if (q.state[S.bell] === i + 1) q.state[S.bell] = 0;
-  q.row[i] = q.place[i] = q.cast[i] = 0;
+  q.row[i] = q.place[i] = q.cast[i] = q.road[i] = q.rod[i] = q.wait[i] = 0;
 }
 
 // ---- what reaches him ----
@@ -234,12 +239,30 @@ function tickDome(w: World, site: ClassSite): void {
 
 // ---- setting it up ----
 
-function clearHis(w: World): void {
+/** u from the crystal that everything of this fight lies within. */
+const GROUND = 45;
+function clearHis(w: World, site: ClassSite): void {
   const st = w.klass!.state, wl = w.walls, dv = w.devices, b = w.bodies, i = st[S.vidar] - 1;
-  for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] && ((i >= MAX_SEATS && wl.owner[k] === i) || wl.owner[k] === TERRAIN)) { wl.type[k] = WALL.none; wl.charge[k] = 0; }
-  for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && dv.owner[k] >= MAX_SEATS) dv.type[k] = DEVICE.none;
-  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (b.kind[j] === KIND.enemy && (b.arch[j] === ARCH.pupil || b.arch[j] === ARCH.vidar)) b.kind[j] = KIND.none;
+  for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] && ((i >= MAX_SEATS && wl.owner[k] === i) || (wl.owner[k] === TERRAIN && len(wl.x1[k] - site.crystal.x, wl.y1[k] - site.crystal.y) < GROUND))) { wl.type[k] = WALL.none; wl.charge[k] = 0; }
+  for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && i >= MAX_SEATS && dv.owner[k] === i) dv.type[k] = DEVICE.none;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (b.kind[j] === KIND.enemy && ((b.arch[j] === ARCH.pupil && !w.klass!.road[j]) || b.arch[j] === ARCH.vidar)) b.kind[j] = KIND.none;
 }
+/** Nobody of the class here casts any more. (Those along the roads are lessons.ts's.) */
+function stopCasts(w: World): void { const q = w.klass!; for (let i = 0; i < MAX_BODIES; i++) if (!q.road[i]) q.cast[i] = 0; }
+/** Everybody has gone from the place: it is empty until somebody comes (setClass, with the round they left it in). */
+export function classSleeps(w: World, site: ClassSite): void {
+  const st = w.klass!.state, p = st[S.phase], left = p === CLASS_PHASE.waits ? st[S.left] : p;
+  if (st[S.asleep]) return;
+  clearHis(w, site); stopCasts(w); st.fill(0); w.klass!.row.fill(0);
+  st[S.left] = Math.max(CLASS_PHASE.lesson, left); st[S.slices] = Math.min(3, left - 1); st[S.asleep] = 1;
+  if (p === CLASS_PHASE.won) st[S.phase] = p;
+}
+/** Is nobody there now? */
+export const classAsleep = (w: World): boolean => w.klass!.state[S.asleep] === 1;
+/** Somebody comes near: he and his class are at it again, short of the classes `closed` (bits, 1 << ROW). Once it is over nobody is. */
+export function classWakes(w: World, site: ClassSite, closed: number): void { const st = w.klass!.state; if (st[S.asleep] && st[S.phase] !== CLASS_PHASE.won) setClass(w, site, st[S.left], closed); }
+/** Everybody was down: the round begins again. */
+export function classAgain(w: World, site: ClassSite): void { const st = w.klass!.state, p = st[S.phase]; if (!st[S.asleep] && p !== CLASS_PHASE.waits && p !== CLASS_PHASE.won) setClass(w, site, p); }
 function recount(w: World): void {
   let n = 0, seats = 0;
   for (let s = 0; s < MAX_SEATS; s++) { if (here(w, s)) n++; if (w.seats.active[s]) seats++; }
@@ -248,8 +271,8 @@ function recount(w: World): void {
 /** Phase `p` lies ahead (CLASS_PHASE.lesson: from the beginning), nobody has come yet. `closed`: the classes that have been closed, as bits (1 << ROW). */
 export function setClass(w: World, site: ClassSite, p: number, closed = w.klass!.state[S.closed]): void {
   const q = w.klass!, { state: st, at } = q;
-  clearHis(w);
-  st.fill(0); at.fill(0, 0, A.used); q.row.fill(0); q.cast.fill(0);
+  clearHis(w, site);
+  st.fill(0); at.fill(0, 0, A.used); q.row.fill(0); stopCasts(w);
   st[S.closed] = closed; st[S.left] = Math.max(CLASS_PHASE.lesson, Math.min(CLASS_PHASE.all, p));
   recount(w);
   st[S.slices] = st[S.left] - 1;
@@ -296,13 +319,13 @@ function rowAims(w: World, row: number, skip: number): void {
   });
 }
 const specs: SpellSpec[] = [];
-const rowSpec = (row: number): SpellSpec => (specs[row] ??= row === ROW.water ? compile(['water'], 'place') : row === ROW.cold ? compile(['cold', 'cold'], 'place') : compile(['earth'], 'force'));
+export const rowSpec = (row: number): SpellSpec => (specs[row] ??= row === ROW.water ? compile(['water'], 'place') : row === ROW.cold ? compile(['cold', 'cold'], 'place') : compile(['earth'], 'force'));
 const PF_POWER = [0, CLASS.lesson.power.water, CLASS.lesson.power.cold, CLASS.lesson.power.earth];
 /** Those of the class who wind up go on; a hit breaks one off, and as the time comes the rest cast. */
 function tickCasts(w: World): void {
   const q = w.klass!, b = w.bodies;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (!q.cast[i]) continue;
+    if (!q.cast[i] || q.road[i]) continue;
     const row = rowOf(w, i);
     if (!row || row > 3 || !canAct(w, i) || b.hp[i] < q.was[i] - CLASS.lesson.hits) { q.cast[i] = 0; continue; }
     const face = atan2Turns(q.ty[i] - b.y[i], q.tx[i] - b.x[i]);
@@ -349,7 +372,7 @@ function refill(w: World, site: ClassSite, row: number): void {
 /** He does row `row`'s step himself, with no Shield. */
 function himself(w: World, row: number): void {
   const st = w.klass!.state;
-  opens(w, CLASS.himself.open); w.klass!.cast.fill(0);
+  opens(w, CLASS.himself.open); stopCasts(w);
   st[S.self] = row; st[S.selfT] = 0;
   say(w, SAYS.himself, !(st[S.cycles] % 3));
 }
@@ -516,7 +539,7 @@ function tickChalk(w: World, i: number): void {
 /** The round is won: he can lose no more in it, and everything stands still for what he sees. */
 function roundOver(w: World, site: ClassSite): void {
   const q = w.klass!, { state: st, at } = q, was = st[S.phase], i = st[S.vidar] - 1, b = w.bodies;
-  st[S.self] = st[S.open] = st[S.turn] = st[S.turn2] = 0; q.cast.fill(0);
+  st[S.self] = st[S.open] = st[S.turn] = st[S.turn2] = 0; stopCasts(w);
   for (let k = 0; k < CLASS.all.falls; k++) st[S.chalk + k] = 0;
   dropDome(w, false);
   raise(w); forgetFalls(w);
@@ -581,7 +604,8 @@ export function tickClass(w: World, site: ClassSite): boolean {
     return st[S.t] > T(CLASS.won);
   }
   st[S.away] = near || !up ? 0 : st[S.away] + 1; st[S.down] = allDown(w) || (!up && !rises) ? st[S.down] + 1 : 0;
-  if (st[S.down] > T(CLASS.down) || st[S.away] > T(CLASS.away)) { raise(w); forgetFalls(w); setClass(w, site, st[S.phase]); return false; }
+  // (on a land it is the road that gets a party up again: trip.ts)
+  if ((st[S.down] > T(CLASS.down) && !w.trip) || st[S.away] > T(CLASS.away)) { if (!w.trip) { raise(w); forgetFalls(w); } setClass(w, site, st[S.phase]); return false; }
   if (i < 0) { setClass(w, site, st[S.phase]); return false; }
   if (st[S.phase] !== CLASS_PHASE.all) tickDome(w, site);
   const floor = Math.max(0, at[A.max] * (1 - CLASS.share * st[S.phase]));

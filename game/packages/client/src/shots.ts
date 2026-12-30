@@ -268,6 +268,13 @@ const SHOTS: Record<string, Shot> = {
   // the toll gate in three lengths (sim lengths.ts): coming up to it, or &at=standard and &at=long; `lengths-on` near enough to be seen, so it begins
   // the barrow in plain blocks (sim barrow.ts): its first chamber, or &at=gallery and &at=hall; each fight as it begins; the view from its middle
   // Vidar and his class in the mine (shots-class.ts), `ticks` on
+  'class-mill': { room: 'class', wiz: [[41, 52.5], [51.5, 51.5]], gob: [], klass: 'waterclass', ticks: 150 }, // (only on a land)
+  'class-dairy': { room: 'class', wiz: [[41, 52.5], [51.5, 51.5]], gob: [], klass: 'coldclass', ticks: 150 }, // (only on a land)
+  'class-cliff': { room: 'class', wiz: [[41, 52.5], [51.5, 51.5]], gob: [], klass: 'cliff', ticks: 240 }, // (only on a land)
+  'class-overlook': { room: 'class', wiz: [[41, 52.5], [51.5, 51.5]], gob: [], klass: 'overlook', ticks: 60 }, // (only on a land)
+  'class-solfrid': { room: 'class', wiz: [[41, 52.5], [51.5, 51.5]], gob: [], klass: 'solfrid', ticks: 150 }, // (only on a land)
+  'class-poles': { room: 'class', wiz: [[41, 52.5], [51.5, 51.5]], gob: [], klass: 'poles', ticks: 150 }, // (only on a land)
+  'class-home': { room: 'class', wiz: [[41, 52.5], [51.5, 51.5]], gob: [], klass: 'vidar-home-0', ticks: 150 }, // (only on a land)
   'class-place': { room: 'class', wiz: [[41, 52.5], [51.5, 51.5]], gob: [], klass: 'place', ticks: 30 },
   'class-saws': { room: 'class', wiz: [[41, 52.5], [51.5, 51.5]], gob: [], klass: 'saws', ticks: 40 },
   'class-water': { room: 'class', wiz: [[41, 52.5], [51.5, 51.5]], gob: [], klass: 'water', ticks: 22 },

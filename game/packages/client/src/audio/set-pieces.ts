@@ -5,7 +5,7 @@
  * No wall muffles them: they stand in or against rock of their own (the source in its tower, a wagon on the cliff).
  * why: design/2026-12-24-sounds-of-the-second-half
  */
-import { BAY, FL, FLOES, benchAt, HS, MAX_SEATS, floeAt, floeBroke, goingHome, homeDusk, rideIn, roadBreaks, BEND, BS_BEND, byBend, CF, FIGHT, ICE, ICE_PHASE, IS, LAMP_PHASE, MAIN_PHASE, MAX_WALLS, STORM_EDGES, LAMP, LOOSE, LS, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON, WAGON_PHASE, beating, bySlab, courtHush, lampAt, lampWild, harborPhase, inlandAt, isEnemyGlass, isHarbor, lampPhase, lanternAt, lanternFor, mainGateAt, mainPhase, onRing, ringPhase, wagonOf, waveCrest, waveEvery, waveReach, westLamps, WAVE, WAVE_GO, byStore, edgeOn, type World } from '@wizard-sim/sim';
+import { BAY, FL, FLOES, benchAt, HS, MAX_SEATS, floeAt, floeBroke, goingHome, homeDusk, rideIn, roadBreaks, BEND, BS_BEND, byBend, CF, FIGHT, ICE, ICE_PHASE, IS, LAMP_PHASE, MAIN_PHASE, MAX_WALLS, STORM_EDGES, LAMP, LOOSE, LS, QS, QUARRY, RIFT, RING_PHASE, RS, T, WAGON, WAGON_PHASE, beating, bySlab, courtHush, lampAt, lampWild, harborPhase, inlandAt, isEnemyGlass, isVidar, isHarbor, lampPhase, lanternAt, lanternFor, mainGateAt, mainPhase, onRing, ringPhase, wagonOf, waveCrest, waveEvery, waveReach, westLamps, WAVE, WAVE_GO, byStore, edgeOn, type World } from '@wizard-sim/sim';
 import { composeCheer, composeCheerAfter, composeEvening, composeFloeGrind, composeFloeSinks, composeRoadOpens, composeBolt, composeBoltWarning, composeCrystalFalter, composeCrystalFlash, composeDoorsShut, composeGateOpen, composeLampOut, composeLampOn, composeTroughDrip, composePaneHit, composePaneUp, composeRingClang, composeSoldiers, composeWave, composeCrystalWild, composeHammerBlow, composeHammerRise, composeLetterLift, composeLetterOpen, composePortalRip, composePortalSnap, composeRingGrind, composeRingLand, composeWagonCrash, composeWagonHeave, composeWagonRoll, type Plan } from './recipes';
 import { LETTER } from '../letter-beats';
 import type { Listener, Rand } from './variation';
@@ -69,7 +69,7 @@ export class SetPieces {
   step(w: World, me = 0): Beat[] {
     const q = w.quarry?.state, l = w.lamp?.state, r = this.rand, out: Beat[] = [];
     const c = w.court?.state, sea = me >= 0 ? wash(w, w.bodies.x[me], w.bodies.y[me]) : null, panes: number[] = [];
-    if (w.magic) for (let k = 0; k < MAX_WALLS; k++) panes.push(isEnemyGlass(w, k) ? w.walls.hp[k] : 0);
+    if (w.magic) for (let k = 0; k < MAX_WALLS; k++) panes.push(isEnemyGlass(w, k) && !isVidar(w, w.walls.owner[k]) ? w.walls.hp[k] : 0);
     const now = {
       lamp: lampPhase(w), steps: w.ring ? w.ring.state[RS.steps] : 0, gate: mainPhase(w), out: w.bend && !w.bend.state[BS_BEND.back] ? w.bend.state[BS_BEND.out] : Infinity, dark: w.bend?.state[BS_BEND.back] ? w.bend.state[BS_BEND.out] : -1, panes,
       // (hauled shut by hand they have met already)

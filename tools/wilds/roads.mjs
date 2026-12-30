@@ -13,9 +13,10 @@ export const PLACES = {
   ambush: { on: 'road', r: 27 }, toll: { on: 'road', r: 21 }, march: { on: 'road', r: 24 }, procession: { on: 'road', r: 24 }, runaways: { on: 'road', r: 24 }, carried: { on: 'road', r: 22 }, stones: { on: 'road', r: 27 }, laststand: { on: 'road', r: 24 }, barricade: { on: 'road', r: 27 }, pickets: { on: 'road', r: 20 }, town: { on: 'road', r: 38 },
   hold: { on: 'verge', r: 20, off: 13 }, drill: { on: 'verge', r: 17, off: 11 }, straw: { on: 'verge', r: 18, off: 13 }, waterhole: { on: 'verge', r: 16, off: 11 }, potmakers: { on: 'verge', r: 16, off: 11 }, apiary: { on: 'verge', r: 16, off: 11 }, vigil: { on: 'verge', r: 16, off: 11 }, circle: { on: 'verge', r: 17, off: 11 }, pyre: { on: 'verge', r: 16, off: 11 },
   crossfire: { on: 'road', r: 24 }, patrol: { on: 'road', r: 24 }, doorkeepers: { on: 'road', r: 22 },
+  waterclass: { on: 'verge', r: 18, off: 13 }, coldclass: { on: 'verge', r: 18, off: 13 }, cliff: { on: 'road', r: 22 },
   bridge: { on: 'bridge', r: 18 }, // (on wide lands only: the roads cross no water)
   overlook: { on: 'slope', r: 16 }, haulers: { on: 'slope', r: 16 },
-  camp: { on: 'track', r: 19 }, barrow: { on: 'track', r: 24 }, oldstones: { on: 'track', r: 26 }, fort: { on: 'track', r: 40 }, dig: { on: 'track', r: 21 },
+  camp: { on: 'track', r: 19 }, barrow: { on: 'track', r: 24 }, oldstones: { on: 'track', r: 26 }, fort: { on: 'track', r: 40 }, mine: { on: 'track', r: 46 }, dig: { on: 'track', r: 21 },
   village: { on: 'end', r: 58 }, besieged: { on: 'end', r: 58 }, taken: { on: 'end', r: 58 }, calm: { on: 'end', r: 58 }, calm2: { on: 'end', r: 58 }, // (the last two on wide lands only)
 };
 

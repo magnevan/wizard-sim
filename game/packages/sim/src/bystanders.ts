@@ -84,6 +84,8 @@ interface Crowd {
   readonly cast?: readonly number[]; readonly names?: readonly string[];
   /** They keep to the very spot, also with the party there: who has no walk of their own. */
   readonly rooted?: boolean;
+  /** They come though somebody is looking: with their cart, or out from behind what fell just then. */
+  readonly there?: boolean;
   /** They are up over whatever stands between them and a wizard, and call down past it. */
   readonly high?: boolean;
   /** Only there until the land's story has ended (land-tales.ts), or only from then on; or by day until then, and after it at any hour if `also`; or as carter.ts has it. */
@@ -108,6 +110,8 @@ export const FOLK = { grave: [0, 1, 2, 5, 8, 9], glad: [6, 7, 10], idle: [3, 4],
 export const ESKIL = 18;
 /** Tormod's: the farmhand without his boots (client TRIP_FOLK). */
 const TORMOD = 19;
+/** Vidar's (class.ts), locked in his hut. */
+export const VIDAR_FOLK = 20;
 const CHILD_SAYS = ['Is that a real staff?', "This is my helmet. It's a good one.", 'I was under the bed the whole time.'] as const;
 const VILLAGE_ELSE: Saying = { by: A, text: "If you're going {way}, look out for {place}.", secs: 4, does: D.points };
 const CALM: Omit<Crowd, 'id'> = {
@@ -278,7 +282,7 @@ export const CROWDS: readonly Crowd[] = [
     words: ["I only stopped to look at a wheel. Then it was dark.", "Turnips. It's a cart of turnips. I know.", "We go when it's properly dark. No. That's not what I meant."],
   },
   {
-    id: 'calm-bo-there', caught: [], calm: true, stays: true, rooted: true, cast: [0], names: ['Bo'], when: 'carter',
+    id: 'calm-bo-there', caught: [], calm: true, there: true, stays: true, rooted: true, cast: [0], names: ['Bo'], when: 'carter',
     first: [[{ by: A, text: "I can see the road from here. I can find it by myself. Don't tell anybody I held your sleeve.", secs: 5 }]],
     tells: [], gift: [{ by: A, text: 'Take these. No, not the turnips. Well. Some turnips.', secs: 3.8, does: D.gives, gives: [['provisions', 2], ['coin', 8]] }],
     words: ["I'll sit under my lamp until it's light.", "You didn't hold my sleeve either, if anybody asks."],
@@ -319,6 +323,49 @@ export const CROWDS: readonly Crowd[] = [
     first: [[{ by: A, text: 'Nobody robbed me today. I waited a bit, in case.', secs: 3.8 }]],
     tells: [], hands: { by: A, text: "They gave me my boots back. They'd polished them! You have them. You'll be walking further than me.", secs: 5.2, does: D.gives, item: true }, gift: [],
     words: ["My sister says I'm to have soup, and sit down.", "There's a letter for the captain. From the city. I'm not going to read it."],
+  },
+  // ---- the people of land-tales.ts `class`
+  {
+    id: 'calm-solfrid', caught: [], calm: true, stays: true, cast: [1], names: ['Solfrid'], when: 'before',
+    first: [[{ by: A, text: "Goblins! They took every kettle I had, and wrote me a receipt. 'One kettle. Paid for Water, second course.'", secs: 6 }, { by: A, text: "It's spelled right. Who teaches goblins to spell?", secs: 3.6 }]],
+    tells: [
+      { stop: 'waterclass', say: { by: A, text: "They went {way}, to the old mill. In step. With satchels.", secs: 4.2, does: D.points } },
+      { stop: 'mine', say: { by: A, text: "The academy keeps a wizard up here, {way}, by the mine. Ask him. He bought a kettle from me once.", secs: 5.2, does: D.points } },
+    ],
+    else: { by: A, text: 'Mind {place}, {way} of here.', secs: 3, does: D.points }, gift: [],
+    words: ["Copper, every one of them. They didn't touch the tin.", "They said please. Then they turned the wagon over.", "'Second course.' There's been a first one, then."],
+  },
+  {
+    id: 'waterclass', caught: [0], cast: [6], names: ['The miller'], hush: ["The wizard took it away to mend. That was in April."],
+    first: [[{ by: A, text: "That was my mill's. He said he'd take it away and mend it. That was in April.", secs: 4.8 }, { by: A, text: "And it's been standing out here the whole time, with goblins in front of it. He might have said.", secs: 5 }]],
+    tells: [{ stop: 'mine', say: { by: A, text: "It's going back in. There's no Water in any of their rods now. He'll be at the mine, {way} of here.", secs: 5.2, does: D.points } }],
+    gift: [{ by: A, text: "I'll have flour again by the evening. Take last year's.", secs: 3.4, does: D.gives, gives: [['provisions', 1]] }],
+    words: ["Listen to that. She's turning.", "Sixty goblins, and not one of them asked what a mill is for.", "They sat very still, I'll give them that."],
+  },
+  {
+    id: 'coldclass', caught: [0], cast: [8], names: ['The cheesemaker'], hush: ["It's warm in the cellar. It's never been warm in the cellar."],
+    first: [[{ by: A, text: "Forty cheeses, gone soft. The cold in my cellar was older than the farm, and he carried it out here for a lesson.", secs: 5.8 }]],
+    tells: [{ stop: 'mine', say: { by: A, text: "I'll have it back down there within the hour. Tell him that. He's at the mine, {way} of here.", secs: 5, does: D.points } }],
+    gift: [{ by: A, text: "This one's still good. Eat it today.", secs: 2.8, does: D.gives, gives: [['provisions', 1]] }],
+    words: ["He was so polite about it. He wiped his boots.", "Their rods went dark, all at once. Did you see?", "I told him it was for the cheese. He wrote it down."],
+  },
+  {
+    id: 'calm-poles', caught: [], calm: true, stays: true, rooted: true, cast: [2], names: ['Torbjørg'],
+    first: [[{ by: A, text: "A new pole after every bell. That's how we do it. I'm out of poles.", secs: 4.4 }, { by: A, text: "He rings it, up there, and then the hill moves. It's moved four times today.", secs: 4.6 }]],
+    tells: [{ stop: 'mine', say: { by: A, text: "It's straight up there, {way}. The foreman went to talk to him. That was on Monday.", secs: 4.8, does: D.points } }], gift: [],
+    words: ["You sleep with your boots on, that's all.", "My bed's gone across the room twice.", "The door only shuts if you lean on the house."],
+  },
+  {
+    id: 'calm-gaute', caught: [], calm: true, there: true, stays: true, rooted: true, cast: [5, 1], names: ['Gaute', 'Solfrid'], when: 'after',
+    first: [[{ by: A, text: "He's back at his own hut, and I've got his staff. Both halves. He asked if anybody had handed in their homework.", secs: 5.8 }, { by: A, text: "Eleven letters he wrote them. I've read them now. Somebody should have come.", secs: 5 }]],
+    tells: [], hands: { by: O, text: "I've got my kettles back. They're rods now. Here, have one. It goes better if you know how to spell.", secs: 5.4, does: D.gives, item: true }, gift: [],
+    words: ["It's stopped. Put your hand on the wall.", "That's staying where it is from now on. I'll sit on it if I have to.", "The small ones have gone home. One of them asked where to hand in the saw.", "He could have just come down and talked to people. They'd have made him soup."],
+  },
+  {
+    id: 'calm-vidar', caught: [], calm: true, stays: true, rooted: true, cast: [VIDAR_FOLK], names: ['Vidar'], when: 'after',
+    first: [[{ by: A, text: "You're this year's. Did they send you a letter? They never sent me one.", secs: 4.6 }, { by: A, text: "A farmer could have watered her own field. You'd rather she asked you.", secs: 4.8 }]],
+    tells: [], gift: [],
+    words: ["They stood up when I came in.", "Sixty of them. Every evening. Nobody was ever late twice.", "If you see any of them, there's a book missing.", "Is it still moving? No. No, I can feel it isn't."],
   },
 ];
 /** What the goblins say who stand by somebody else's gate: his words are his. */
@@ -720,7 +767,7 @@ export function tickCrowds(w: World, road: Road): void {
     });
     each(w, g, (n, i) => steps(w, g, n, i));
     // those who were indoors, or hadn't been caught, are about too once nobody looks (Bo has only just let go of his cart: carter.ts; and all look at the warlord as he gives up, close before the yard that Tormod is in)
-    const now = c.id === 'calm-bo-there' || (c.id === 'calm-tormod-there' && justGaveUp(w));
+    const now = c.there || (c.id === 'calm-tormod-there' && justGaveUp(w));
     if (!c.leaves && (w.clock[0] % T(1) === 0 || now)) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && (now || nearest(w, m.x, m.y)[1] > B.unseen)) appears(w, g, n, D.stands, road.tag); });
   }
 }

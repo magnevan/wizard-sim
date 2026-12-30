@@ -280,4 +280,59 @@ export const TALES: Readonly<Record<string, Tale>> = {
       },
     },
   },
+  /** A wizard was left alone at his post, took the three crystals that had formed in its power sources, and teaches goblins to cast with splinters of them. For every lesson he saws another slice off the one that holds the hill up. Whichever class the party closes, he loses (lessons.ts, class-land.ts). */
+  class: {
+    opens: 'calm-solfrid',
+    ends: 'mine',
+    gives: 'rod',
+    others: {
+      // (three brutes with tree trunks, who wait for the course for large hands)
+      camp: { who: { 2: ARCH.brute, 3: ARCH.swarmer, 4: ARCH.brute, 5: ARCH.swarmer, 6: ARCH.brute, 7: ARCH.swarmer } },
+      // (fee collectors, behind a wheel)
+      toll: { who: { 1: ARCH.wheeler, 2: ARCH.swarmer, 4: ARCH.swarmer } },
+      // (his own door, barricaded in case the academy comes after all)
+      overlook: { who: { 0: ARCH.boltcart, 1: ARCH.firepot } },
+    },
+    leads: {
+      toll: { n: 1, name: 'The bursar', health: 1.2, says: ["Fees, please! One kettle for Water. Two for Cold!", "They haven't paid! Late fee! LATE FEE!"] },
+      village: { n: 2, name: 'The one with the list', health: 1, says: ["Copper only! Leave the tin!", "She's sitting on one! I can see the handle!"] },
+      camp: { n: 2, name: 'The first in line', health: 1, says: ["One at a time! He said one at a time!", "It's my turn! Watch my grip!"] },
+      callers: { n: 0, name: 'The shaman', health: 1.2, says: ["You're not having these two as well!", 'I taught them everything! He gave them BOOKS!'] },
+      cliff: { n: 3, name: 'The one with the books', health: 1, says: ["Stop shooting! You'd have passed if you'd read it!", "That's the bell. Mind your heads."] },
+    },
+    over: ['cliff', 'village', 'overlook', 'ambush'],
+    packs: {
+      waterclass: { who: [0, 1, 2], says: ["School's over. We're only fetching our desks.", "Do we still get a diploma?"], runs: ['He can keep the books!'] },
+      coldclass: { who: [0, 1, 2], says: ["Ours has gone out. Has yours gone out?", "I'd got to page nine."], runs: ["I didn't do the homework anyway!"] },
+      camp: { who: [2, 4], says: ['He made me carry his ink.', "I never got to hold one. I'd have been careful."], runs: ['I was only on the waiting list!'] },
+    },
+    before: {
+      calm: {
+        first: [[{ by: A, text: "The wizard came and took our power source away to mend. He's a nice man. Very tidy.", secs: 5 }, { by: O, text: 'That was in April.', secs: 2 }]],
+        tells: [{ stop: 'mine', say: { by: A, text: "If it's goblins, ask him. He lives up by the mine, {way} of here. He'll know what to do.", secs: 5 } }],
+        words: ['They go by in the evenings. With satchels.', "One of them held the gate for me.", "He wrote to the academy, you know. All winter.", "There's a bell. You get used to it."],
+      },
+      calm2: {
+        first: [[{ by: A, text: "A goblin gave me a receipt for my own saucepan.", secs: 3.6 }, { by: O, text: "It had a stamp on it.", secs: 2 }]],
+      },
+      village: {
+        first: [[{ by: A, text: "I've one pan left, and I was sitting on it!", secs: 3.6 }, { by: O, text: "It's the copper they want. He takes it for fees, whoever he is.", secs: 4 }]],
+        tells: [{ stop: 'mine', say: { by: A, text: "Ask the academy's wizard. He's up by the mine, {way} of here. He'll be furious.", secs: 4.8 } }],
+        words: ["Buns. Mind the pan, it's warm.", 'I bake one bun at a time now.', "They queued. I'll say that for them.", 'You can sleep here tonight, if you want.'],
+      },
+    },
+    after: {
+      'calm-poles': {
+        first: [[{ by: A, text: "Listen.", secs: 1.8 }, { by: A, text: "It's stopped.", secs: 2.4 }]],
+        tells: [], words: ["Nobody's hammering. I keep waiting for it.", "I'm leaving the poles. I like the poles.", "Olav's house is in the lane. He says it's nearer the well."],
+      },
+      waterclass: { words: ["Listen to that. She's turning.", "He might have said. That's all. He might have said.", 'I could have shown them how a mill works.'], tells: [] },
+      coldclass: { tells: [] },
+      calm: {
+        first: [[{ by: A, text: "It was HIM? He mended my roof!", secs: 3 }, { by: O, text: "Eleven letters, and nobody came. I'm not saying it's right.", secs: 4 }]],
+        tells: [], words: ["We should have had him over. For supper. Once.", 'They went by with their books. Not in step.', "It's very quiet without the bell."],
+      },
+      village: { tells: [], words: ["Buns. Mind the pan, it's warm.", 'One of the small ones came back and paid.'] },
+    },
+  },
 };

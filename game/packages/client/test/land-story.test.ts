@@ -41,10 +41,10 @@ describe("a land's trouble", () => {
 
   it('each comes up now and then, the frequent ones oftener, and a seed always deals the same', () => {
     const got: Record<string, number> = {};
-    for (let s = 1; s <= 2000; s++) { const first = dealTroubles(dice(s * 7919), 'pass')[0].name; got[first] = (got[first] ?? 0) + 1; }
+    for (let s = 1; s <= 2000; s++) for (const land of ['pass', 'chalk']) { const first = dealTroubles(dice(s * 7919), land)[0].name; got[first] = (got[first] ?? 0) + 1; }
     expect(Object.keys(got).sort()).toEqual(Object.keys(TROUBLES).sort());
-    // (the war needs snow: elsewhere nobody is dealt it, and the rest come in the same order)
-    for (let s = 1; s <= 300; s++) { const all = dealTroubles(dice(s * 7919), 'pass').map((t) => t.name); expect(dealTroubles(dice(s * 7919)).map((t) => t.name)).toEqual(all.filter((n) => !TROUBLES[n].land)); }
+    // (the war needs snow and the evening class chalk: elsewhere nobody is dealt them, and the rest come in the same order)
+    for (let s = 1; s <= 300; s++) for (const land of ['pass', 'chalk']) { const all = dealTroubles(dice(s * 7919), land).map((t) => t.name); expect(dealTroubles(dice(s * 7919)).map((t) => t.name)).toEqual(all.filter((n) => !TROUBLES[n].land)); }
     expect(got.lamps).toBeGreaterThan(got.oath * 2);
     expect(dealTroubles(dice(5)).map((t) => t.name)).toEqual(dealTroubles(dice(5)).map((t) => t.name));
   });
@@ -58,7 +58,7 @@ describe("a land's trouble", () => {
 
   it('villages at peace have nobody to fight', () => {
     const calm = STOPS.filter(isCalm);
-    expect(calm.map((s) => s.id)).toEqual(['calm', 'calm2', 'calm-cart', 'calm-home', 'calm-gate', 'calm-leaving', 'calm-gate-left', 'calm-back', 'calm-barn', 'calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there', 'calm-egil', 'calm-egil-still', 'calm-tormod', 'calm-borghild', 'calm-eskil', 'calm-tormod-there']);
+    expect(calm.map((s) => s.id)).toEqual(['calm', 'calm2', 'calm-cart', 'calm-home', 'calm-gate', 'calm-leaving', 'calm-gate-left', 'calm-back', 'calm-barn', 'calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there', 'calm-egil', 'calm-egil-still', 'calm-tormod', 'calm-borghild', 'calm-eskil', 'calm-tormod-there', 'calm-solfrid', 'calm-poles', 'calm-gaute', 'calm-vidar']);
     // (all but the first two are people of a story, stood by region-scene.mjs beside a road and in a village, not places of their own)
     for (const s of calm) { expect(s.who.length + s.more.length + s.crews.length).toBe(0); if (s.id === 'calm' || s.id === 'calm2') expect(places[s.id].on).toBe('end'); }
   });

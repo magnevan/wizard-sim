@@ -8,7 +8,7 @@
  * so a rewind takes it back.
  */
 import * as THREE from 'three';
-import { AI, ARCH, EV, HEX, KIND, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, isEnemyGlass, riftHeldBy, type World } from '@wizard-sim/sim';
+import { AI, ARCH, EV, HEX, KIND, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, isEnemyGlass, isVidar, riftHeldBy, type World } from '@wizard-sim/sim';
 import staffUrl from '../../../../content/assets/shaman/staff.glb?url';
 import { liveMeta, model } from '../art/model-pose';
 import { modelLoader } from '../world/gltf';
@@ -18,6 +18,9 @@ import type { BodyFx } from './fx/infusion';
 import { CasterLook, castPose, levelled } from './caster-look';
 import { TickList } from './fx/tick-list';
 import { HASH, STEP, Tear, flinch, nextOne, type Leaver } from './portal';
+
+/** A pane of theirs that is drawn here: Vidar's Shield is a dome of its own (class-view.ts). */
+const ofGlass = (w: World, k: number): boolean => isEnemyGlass(w, k) && !isVidar(w, w.walls.owner[k]);
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 
@@ -269,7 +272,7 @@ export class EnemyMagicView {
     }
     const now = this.spare;
     now.clear();
-    for (let k = 0; k < MAX_WALLS; k++) if (isEnemyGlass(w, k)) now.set(k, { born: wl.born[k], x1: wl.x1[k], y1: wl.y1[k], x2: wl.x2[k], y2: wl.y2[k] });
+    for (let k = 0; k < MAX_WALLS; k++) if (ofGlass(w, k)) now.set(k, { born: wl.born[k], x1: wl.x1[k], y1: wl.y1[k], x2: wl.x2[k], y2: wl.y2[k] });
     for (const [k, p] of this.stood) {
       if (now.get(k)?.born === p.born) continue;
       const mx = (p.x1 + p.x2) / 2, my = (p.y1 + p.y2) / 2, gone = w.events.find((e) => e.kind === 'burst' && (e.ev === EV.wallBreak || e.ev === EV.dismiss) && Math.hypot((e.x ?? 0) - mx, (e.y ?? 0) - my) < 1e-3);
@@ -285,7 +288,7 @@ export class EnemyMagicView {
     const tick = w.clock[0], wl = w.walls;
     this.blows.rewind(tick); this.ends.rewind(tick); this.outs.rewind(tick); for (const x of this.exits) x.rewind(tick); this.casters.rewind(tick);
     this.stood = new Map();
-    if (w.magic) for (let k = 0; k < MAX_WALLS; k++) if (isEnemyGlass(w, k)) this.stood.set(k, { born: wl.born[k], x1: wl.x1[k], y1: wl.y1[k], x2: wl.x2[k], y2: wl.y2[k] });
+    if (w.magic) for (let k = 0; k < MAX_WALLS; k++) if (ofGlass(w, k)) this.stood.set(k, { born: wl.born[k], x1: wl.x1[k], y1: wl.y1[k], x2: wl.x2[k], y2: wl.y2[k] });
   }
 
   private blowOn(k: number, born: number): Blow | undefined {
@@ -327,7 +330,7 @@ export class EnemyMagicView {
     });
     let n = 0;
     const next = (): Pane => { if (!this.panes[n]) { const p = new Pane(this.box, this.bits); this.panes.push(p); this.root.add(p.group); } return this.panes[n++]; };
-    for (let k = 0; k < MAX_WALLS; k++) if (isEnemyGlass(w, k)) next().whole(w, k, t, this.blowOn(k, w.walls.born[k]), ground);
+    for (let k = 0; k < MAX_WALLS; k++) if (ofGlass(w, k)) next().whole(w, k, t, this.blowOn(k, w.walls.born[k]), ground);
     for (const e of this.ends.items) if (t >= e.tick / 60) next().ended(e, t, ground);
     for (; n < this.panes.length; n++) this.panes[n].group.visible = false;
   }
@@ -335,7 +338,7 @@ export class EnemyMagicView {
   private any(w: World, bodies: Bodies3D): boolean {
     if (this.ends.items.length || this.casters.busy || w.magic!.st.some((st) => st !== RIFT.none)) return true;
     for (const _ of bodies.drawn(w, ARCH.shaman)) return true;
-    for (let k = 0; k < MAX_WALLS; k++) if (isEnemyGlass(w, k)) return true;
+    for (let k = 0; k < MAX_WALLS; k++) if (ofGlass(w, k)) return true;
     return false;
   }
 

@@ -364,7 +364,7 @@ function pagesShine(m: THREE.MeshStandardMaterial): void {
   m.customProgramCacheKey = () => 'taken-pages';
 }
 function onSheet() {
-  for (const name of ['finds', 'yards', 'taken', 'war']) {
+  for (const name of ['finds', 'yards', 'taken', 'war', 'class']) {
     if (!RAW[name]) continue;
     let mat = sheetMats[name];
     if (!mat) { mat = sheetMats[name] = new THREE.MeshStandardMaterial({ name, map: RAW[name], roughness: 0.9, metalness: 0 }); if (name === 'taken') pagesShine(mat); }   // (once: the light's own changes are laid over it)

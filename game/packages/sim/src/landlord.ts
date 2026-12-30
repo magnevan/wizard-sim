@@ -14,6 +14,7 @@
  * His body is moved by this file alone (ARCH.landlord is passive). Where he fights comes from lake.ts, on the lake's own marks.
  * why: design/2026-12-29-the-lake-stands-aside
  */
+import type { Kept } from './deeds';
 import { ARCH } from './archetypes';
 import { T } from './config';
 import { strike } from './enemies';
@@ -191,6 +192,15 @@ export function landlordRests(w: World): void {
   st.fill(0); at.fill(0);
   st[S.round] = r; st[S.alone] = alone; st[S.rests] = 1; at[A.share] = share;
   calmLake(w, r === 0);
+}
+/** For a save: his rounds behind him and how much of him is left, or that it is over. */
+export const landlordKept = (w: World): Kept => { const { state: st, at } = w.landlord!; return { won: +landlordOver(w), round: st[S.round], share: Math.round(at[A.share] * 10000) }; };
+/** (after a rest: landlordRests) */
+export function landlordHad(w: World, had: (name: string) => number): void {
+  const { state: st, at } = w.landlord!, share = had('share');
+  st[S.round] = Math.min(2, had('round')); if (share) at[A.share] = Math.min(1, share / 10000);
+  if (!had('won')) { calmLake(w, st[S.round] === 0); return; }
+  st[S.rests] = 0; st[S.does] = LORD.beaten; st[S.t] = T(600);
 }
 export const landlordRested = (w: World): boolean => !!w.landlord!.state[S.rests];
 /** Has he nobody left on the shore to send him more tenants? */

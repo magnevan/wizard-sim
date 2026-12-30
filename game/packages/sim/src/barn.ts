@@ -10,6 +10,7 @@
 import { ARCH } from './archetypes';
 import { crowdBody, crowdDone, crowdHears } from './bystanders';
 import { T } from './config';
+import type { Deeds } from './deeds';
 import { marker, nearest, taleEnded, taleStage, type FolkLine } from './folk';
 import { len } from './geom';
 import type { Rest } from './mode';
@@ -131,6 +132,12 @@ export function tickBarn(w: World, ways: () => readonly { readonly x: number; re
   if (her >= 0) says(w, LINE.thanks, her);
   return true;
 }
+
+export const BARN_DEEDS: Deeds = {
+  id: 'barn',
+  keep: (w) => ({ told: w.trip!.barn[S.told], beaten: +barnBeaten(w) }),
+  bring: (w, had) => { const f = w.trip!.barn; f[S.told] = +(had('told') > 0); if (had('beaten')) f[S.phase] = P.beaten; },
+};
 
 const LINE = { shouts: 0, walks: 1, empty: 2, seen: 3, thanks: 4 } as const;
 const LINES = ['OH, WHAT A LOT OF SILVER! IN MY BARN! AND ME WITH A BAD BACK!', "Walk normally. We're just some people who like barns.", "It's a ladder. It's just a ladder.", "That's not silver! That's a WIZARD!", "All that for a ladder. Here. It's not silver, but it's something."] as const;

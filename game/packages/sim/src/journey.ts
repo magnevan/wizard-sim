@@ -4,6 +4,7 @@
  * wear) is not in it. A name this build doesn't know is passed over. why: code/2026-12-30-a-journey-is-kept-by-name
  */
 import { HOUR } from './day';
+import { deedsList, keepDeeds, type Kept } from './deeds';
 import { EL, KEYED_EL, N_EL, elementName } from './elements';
 import { ONWARD_PARTS as PARTS, onwardCarry } from './onward';
 import { ITEMS, packHas } from './pack';
@@ -14,12 +15,13 @@ import { JEWELS, itemsDay, jarOf } from './worn';
 type Named = Record<string, number>;
 /** One player: `hp` and `tired` as shares, runes as they stand; `fed` and `gifts` what the last camp gave; `spent` how often each jewel of the crown was used, `chalk` the chalk's Sigil, `jar` what is in the bottle. */
 export interface KeptSeat { hp: number; runes: Named; tired: number; fed: number; gifts: Named; spent: Named; chalk: boolean; jar: string[] }
-export interface KeptRoad { seats: (KeptSeat | null)[]; pack: Named; hour: number }
+/** `done`: what they have done in this land, and where it stands (deeds.ts). */
+export interface KeptRoad { seats: (KeptSeat | null)[]; pack: Named; hour: number; done?: Kept }
 
 const round = (v: number): number => Math.round(v * PARTS) / PARTS;
 const ids = Array.from({ length: N_EL }, (_, e) => e + 1);
-/** What the party has now; a seat nobody sits in is null. */
-export function keepRoad(w: World): KeptRoad {
+/** What the party has now, and has done here; a seat nobody sits in is null. `me`: whose place the party goes on from. */
+export function keepRoad(w: World, me = 0): KeptRoad {
   const b = w.bodies, n = w.night, it = w.items;
   const named = (of: (id: number) => number): Named => Object.fromEntries(ids.slice(0, KEYED_EL).map((id) => [elementName(id), of(id)]));
   const some = (l: Named): Named => Object.fromEntries(Object.entries(l).filter(([, v]) => v));
@@ -29,7 +31,7 @@ export function keepRoad(w: World): KeptRoad {
       fed: n?.fed[i] ?? 0, gifts: some(named((id) => n?.gift[i * N_EL + id - 1] ?? 0)),
       spent: some(Object.fromEntries(JEWELS.map((id, k) => [elementName(id), it?.spent[i * JEWELS.length + k] ?? 0]))), chalk: !!it?.chalked[i], jar: jarOf(w, i).map(elementName),
     })),
-    pack: Object.fromEntries(ITEMS.map((t) => [t.id, packHas(w, t.id)])), hour: round(w.day?.pos[0] ?? HOUR.dark),
+    pack: Object.fromEntries(ITEMS.map((t) => [t.id, packHas(w, t.id)])), hour: round(w.day?.pos[0] ?? HOUR.dark), done: keepDeeds(w, me),
   };
 }
 
@@ -48,7 +50,8 @@ export function roadOf(kept: unknown): number[][] {
     [Math.round(num(k.hour, HOUR.dark, HOUR.dusk) * PARTS), ...seats.flatMap((s) => [Math.floor(num(s.fed, 0, 3)), ...ids.map((id) => Math.floor(num(obj(s.gifts)[elementName(id)], 0, 9)))])],
     seats.map((s) => Math.round(num(s.tired, 0, 1) * MOST)),
     seats.flatMap((s) => itemsDay(JEWELS.map((id) => Math.floor(num(obj(s.spent)[elementName(id)], 0, 9))), s.chalk === true, jar(s))),
+    deedsList(k.done),
   ];
 }
-/** (the shape of what onwardCarry gives, for the test that holds the two together) */
+/** (the shape of what onwardCarry gives, for the test that holds the two together: into another land nothing that was done goes along) */
 export const roadShape = (w: World): number[] => onwardCarry(w).map((l) => l.length);

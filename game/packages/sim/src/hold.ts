@@ -35,6 +35,10 @@ export function gateNow(w: World): { lit: number; held: boolean; opened: number;
 }
 export const gateOpen = (w: World): boolean => !!w.trip?.hold[G.open];
 
+/** For a save (trip.ts): 1 the gate is open, 2 and the chest behind it. */
+export const gateKept = (w: World): number => { const g = w.trip!.hold; return !g[G.open] ? 0 : g[G.chest] ? 2 : 1; };
+export function gateHad(w: World, was: number): void { const g = w.trip!.hold; if (was) { g[G.lit] = T(GATE.secs); g[G.open] = 1; g[G.chest] = +(was > 1); } }
+
 /** Does a wizard who can stand do so within `reach` u of marker `id`? */
 function by(w: World, id: string, reach: number): boolean {
   const m = markerOf(w.def, id)!, b = w.bodies;

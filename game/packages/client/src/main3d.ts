@@ -405,11 +405,12 @@ async function boot(): Promise<void> {
     void plays().catch(() => insteadOf(j.land)).then((land) => {
       if (seq !== switchSeq) return;
       if (land !== j.land) flashNote('That land is gone. You go on in another, with all you had.', 6000);
-      going = j; switchScenario(scenarioById(land)!, undefined, party);
+      // (what they had done in the land that is gone is done nowhere now)
+      going = j; switchScenario(scenarioById(land)!, undefined, land === j.land ? party : partyFor({ ...j, road: { ...j.road, done: undefined } }));
     });
   };
 
-  /** On a road or a land, half a minute in: nothing saves one, so leaving it takes more than a stray key. */
+  /** On a road or a land, half a minute in: leaving it takes more than a stray key, and, unless it was kept just now, a second press in the menu. */
   const onJourney = (): boolean => !!world.trip && (broughtOn || world.clock[0] > 30 * 60);
   // The number keys switch scenarios (scenarios.ts, this page's: 1 the practice ground); not online,
   // where one stray key would move everyone and the host uses the menu, nor on the roads, where they use what you carry (belt.ts).
@@ -546,7 +547,7 @@ async function boot(): Promise<void> {
     hasRune: (el) => view.hud.paint.has(el),
     net,
     scenario: () => scenario,
-    losing: onJourney,
+    losing: () => onJourney() && !journey.safe(world),
     switchScenario: (s, checkpoint, party) => { going = undefined; switchScenario(s, checkpoint, party); },
     resume,
     settings,

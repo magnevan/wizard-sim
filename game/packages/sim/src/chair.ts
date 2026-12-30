@@ -14,6 +14,7 @@
 import { ARCH, ARCHETYPES } from './archetypes';
 import { barnBeaten } from './barn';
 import { T } from './config';
+import type { Deeds, Kept } from './deeds';
 import { EL, N_EL } from './elements';
 import { strike, turnToward } from './enemies';
 import { marker, nearest, taleOf, type FolkLine } from './folk';
@@ -541,3 +542,23 @@ export function chairLine(w: World, seats: readonly number[]): FolkLine | undefi
   if (!seats.some((s) => len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < CHAIR.heard)) return undefined;
   return { key: `chief/${n}/${c[S.falls]}`, who: 'The chief', text: LINES[n].replace('{who}', who ?? 'the next one'), body: i, at: [b.x[i], b.y[i]] };
 }
+
+/** How far they have got with him. (With the village on its way he has his last fall still to come, as when they walk away from it: vanishes.) */
+export const CHAIR_DEEDS: Deeds = {
+  id: 'chief',
+  keep: (w) => {
+    const c = w.trip!.chair;
+    if (!his(w)) return {};
+    if (c[S.phase] === P.sulks) return { sulks: 1 };
+    const out: Kept = { falls: c[S.falls] - (c[S.met] ? 1 : 0), hp: Math.ceil(c[S.hp]), at: STOPS[c[S.at] - 1]?.id ?? 0 };
+    taleOf(w)!.turns!.on.forEach((stop, n) => { if (c[S.been] & (1 << n)) out[`been.${stop}`] = 1; });
+    return out;
+  },
+  bring: (w, had) => {
+    const c = w.trip!.chair;
+    if (!his(w)) return;
+    if (had('sulks')) { c[S.phase] = P.sulks; c[S.t] = T(CHAIR.lets); return; }
+    c[S.falls] = Math.min(CHAIR.floors.length, had('falls')); c[S.hp] = had('hp'); c[S.at] = had('at');
+    taleOf(w)!.turns!.on.forEach((stop, n) => { if (had(`been.${stop}`)) c[S.been] |= 1 << n; });
+  },
+};

@@ -5,10 +5,11 @@
  * part of the flame, and the light draws in. With the flame gone he stops and the shades come in, until Fire lights it again.
  * His talk is a crowd's (bystanders.ts `calm-bo`, `calm-bo-there`); his road is carter-road.ts. why: design/2026-12-29-the-lamps
  */
+import type { Kept } from './deeds';
 import { ARCH } from './archetypes';
 import { crowdBody, crowdDone } from './bystanders';
 import { T } from './config';
-import { CA as A, CARTER, CARTER_PHASE, CS as S, at, carterLight, carterWalks, st } from './carter-state';
+import { carterPhase, CA as A, CARTER, CARTER_PHASE, CS as S, at, carterLight, carterWalks, st } from './carter-state';
 import { isDark } from './day';
 import { marker, taleEnded } from './folk';
 import { len } from './geom';
@@ -101,6 +102,18 @@ function shoves(w: World): void {
     const ux = d > 1e-6 ? dx / d : 0, uy = d > 1e-6 ? dy / d : 1, x = b.x[s] + ux * by, y = b.y[s] + uy * by;
     if (clearWay(w, b.x[s], b.y[s], x, y)) { b.x[s] = x; b.y[s] = y; }
   }
+}
+
+/** For a save: whether he has come where he was going, and has left again. One on his way is back where he began. */
+export const carterKept = (w: World): Kept => ({ there: +(carterPhase(w) === P.there), left: +(carterPhase(w) === P.gone) });
+export function carterHad(w: World, had: (name: string) => number): void {
+  if (!marker(w, 'bo') || (!had('there') && !had('left'))) return;
+  anew(w, had('there') ? P.there : P.gone);
+  if (!had('there')) return;
+  let k = 1;
+  while (marker(w, `bo-way-${k + 1}`)) k++;
+  const from = marker(w, `bo-way-${k - 1}`)!, to = marker(w, `bo-way-${k}`)!, a = at(w);
+  a[A.x] = to.x; a[A.y] = to.y; a[A.face] = atan2Turns(to.y - from.y, to.x - from.x);
 }
 
 export function tickCarter(w: World): void {

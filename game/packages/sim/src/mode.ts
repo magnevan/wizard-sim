@@ -5,6 +5,7 @@
  * createWorld or runeMax. The registry is modes.ts; a world holds its mode as `w.mode` (code, not state: it is fixed
  * by the room, like `def`, and never in buffers()).
  */
+import type { Deeds } from './deeds';
 import type { Blow } from './blows';
 import type { IceSite } from './ice';
 import type { PlayerInput } from './input';
@@ -208,6 +209,8 @@ export interface Mode {
   iceSite?(def: RoomDef): IceSite;
   /** The mode's own state pools, appended to buffers() in this order. */
   pools?(w: World): readonly object[];
+  /** What of the mode's own a save keeps, in the order it is put back (deeds.ts). */
+  deeds?(w: World): readonly Deeds[];
   /** A body slot was (re)used: clear the mode's per-body columns. */
   onSpawn?(w: World, i: number): void;
   /** Where the party is leaving for now (a gate walked into), or undefined. The client switches to it. */

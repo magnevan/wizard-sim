@@ -15,6 +15,7 @@
  * With everybody down or away the round starts over with new ice and a mended gate. The place is a SledgeSite, so that the fight stands wherever a
  * story puts a slope that runs south to a gate. why: design/2026-12-29-the-ice-on-the-wagon
  */
+import type { Deeds } from './deeds';
 import { ARCH } from './archetypes';
 import type { Blow } from './blows';
 import { bucketRest, isBucketer, tickBuckets, type BucketJob } from './buckets';
@@ -429,6 +430,16 @@ export function sledgeSleeps(w: World, site: SledgeSite): void {
   wipe(w);
   st[S.lord] = st[S.reader] = 0; st.fill(0, S.member, S.said); st[S.ajar] = st[S.asleep] = 1;
 }
+/** For a save: the round that waits for whoever comes back, or that it is won. (Nobody of his is laid out yet: sledgeSleeps.) */
+export const SLEDGE_DEEDS: Deeds = {
+  id: 'sledge',
+  keep: (w) => { const { state: st } = w.sledge!, p = st[S.phase]; return { won: +(p === SLEDGE_PHASE.won), round: p === SLEDGE_PHASE.won ? 0 : p || st[S.left] }; },
+  bring: (w, had) => {
+    const { state: st } = w.sledge!;
+    st[S.left] = Math.min(SLEDGE_PHASE.foot, had('round'));
+    if (had('won')) { st[S.phase] = SLEDGE_PHASE.won; st[S.left] = 0; st[S.t] = T(60); }
+  },
+};
 /** Everybody was down: the round begins again. */
 export function sledgeAgain(w: World, site: SledgeSite): void { const p = w.sledge!.state[S.phase]; if (p !== SLEDGE_PHASE.waits && p !== SLEDGE_PHASE.won) { setSledge(w, site, p); w.sledge!.state[S.again] = 1; } }
 /** Everything stops for the reader, if it can; if not he says it all the same. */

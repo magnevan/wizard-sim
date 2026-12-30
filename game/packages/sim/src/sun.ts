@@ -4,12 +4,12 @@
  * Light falls on him from three big mirrors round the pit. While any of it reaches him nothing hurts him, and it burns whoever else is in its way.
  *
  * 1. Round the mirrors. Each breaks like anything else, in any order, and has a priest beside it (Fire, Life or Shield: casters.ts), who comes for the
- *    party once it is gone. A wall that somebody raises stops the light too, until the light has eaten through it. While a mirror stands he keeps half his
+ *    party once it is gone. A wall that somebody raises stops the light too, until the light has eaten through it, as fast for one light as for three. While a mirror stands he keeps half his
  *    health. He marks the ground under a wizard, and light comes down there.
  * 2. With the last mirror gone the pit is the only light. He comes down and goes round its edge, and every so often holds the pit's light behind
  *    him: it shields him, and goes on past him over the field. A wall between him and the pit takes it from him and leaves him blind for a while.
  *
- * Nobody dies here: a beaten cultist throws off his hood and runs. With everybody down the round starts over; with everybody away, one broken mirror stands again too.
+ * Nobody dies here: a beaten cultist throws off his hood and runs. With everybody down the round starts over; with everybody away for long enough, one broken mirror stands again too, a cracked one.
  * The place is a SunSite, so that the fight stands wherever a story puts a pit. why: design/2026-12-30-the-priest-in-the-light
  */
 import { ARCH } from './archetypes';
@@ -45,14 +45,14 @@ export const SUN = {
   edge: { r: 8.7, ahead: 0.06, near: 2.2 },
   /** He holds the pit's light: s between two, until it comes and that it lasts; u past him that it goes, turns a second he takes it round at. s he is blind when it is taken from him, and × what he takes then. */
   holds: { rest: 9, warns: 1.3, lasts: 5, far: 13, turns: 0.042, blind: 4, opens: 1.5 },
-  /** His people: s between two lots, how many in each and how many there may be, by wizards; every how many-th lot brings a big one. Their share of a cultist's health. */
+  /** His people: s between two lots, and after a mirror breaks, how many in each and how many there may be, by wizards; every how many-th lot brings a big one. Their share of a cultist's health. */
   lot: { rest: 15, n: [2, 3, 4, 4] as readonly number[], most: [4, 6, 7, 8] as readonly number[], big: 3, hp: 0.8 },
   /** A priest's share of a masked priest's health. */
   priest: 0.8,
   /** One who has had enough: u/s he runs, and the longest he does, s. */
   runs: { speed: 6.4, most: 9 },
   /** It begins this many u from the pit's middle, or once a mirror or its priest is hurt; u that is away, s of that, and with everybody down, till the round starts over; s after it is won until the room does. */
-  begins: 19, leaves: 32, away: 6, down: 2.5, won: 26,
+  begins: 19, leaves: 32, away: 30, down: 2.5, won: 26,
   /** s from the end until the lid lies shut, and that it takes. */
   lid: { from: 1, takes: 4 },
 } as const;
@@ -175,20 +175,20 @@ function eats(w: World, k: number, x: number, y: number): void {
   if (k < 0 || k >= MAX_WALLS) return;
   damageWall(w, k, ((isField(w, k) ? CASTING.concMax / CASTING.barrierBlow : w.walls.maxHp[k]) * SUN.beam.every) / SUN.beam.eats, 0, x, y);
 }
-/** How far light from (x, y) gets towards (tx, ty), burning and eating as it goes. True if it gets there. */
-function shines(w: World, slot: number, x: number, y: number, tx: number, ty: number, burn: boolean): boolean {
+/** How far light from (x, y) gets towards (tx, ty), burning as it goes, and eating at what stops it unless that is in `eaten` already. True if it gets there. */
+function shines(w: World, slot: number, x: number, y: number, tx: number, ty: number, burn: boolean, eaten: number[] = []): boolean {
   const d = len(tx - x, ty - y) || 1, dx = (tx - x) / d, dy = (ty - y) / d, [far, k] = clipRay(w, x, y, dx, dy, d, TEAM.enemies);
   w.sun!.at[A.reach + slot] = far;
-  if (burn) { burns(w, x, y, x + dx * far, y + dy * far); eats(w, k, x + dx * far, y + dy * far); }
+  if (burn) { burns(w, x, y, x + dx * far, y + dy * far); if (!eaten.includes(k)) { eaten.push(k); eats(w, k, x + dx * far, y + dy * far); } }
   return far >= d - 1e-6;
 }
 function tickLight(w: World, site: SunSite): void {
-  const { state: q, at } = w.sun!, b = w.bodies, i = q[S.priest] - 1, burn = w.clock[0] % T(SUN.beam.every) === 0 && sunOn(w);
+  const { state: q, at } = w.sun!, b = w.bodies, i = q[S.priest] - 1, burn = w.clock[0] % T(SUN.beam.every) === 0 && sunOn(w), eaten: number[] = [];
   q[S.lit] = 0;
   if (i < 0) return;
   for (let k = 0; k < MIRRORS; k++) {
     if (!q[S.mirror + k]) { at[A.reach + k] = 0; q[S.wall + k] = 0; continue; }
-    if (shines(w, k, site.mirrors[k].x, site.mirrors[k].y, b.x[i], b.y[i], burn)) { q[S.lit] = 1; q[S.wall + k] = 0; } else q[S.wall + k]++;
+    if (shines(w, k, site.mirrors[k].x, site.mirrors[k].y, b.x[i], b.y[i], burn, eaten)) { q[S.lit] = 1; q[S.wall + k] = 0; } else q[S.wall + k]++;
   }
   at[A.reach + MIRRORS] = 0;
   if (q[S.holds] !== HOLDS.on) return;
@@ -344,7 +344,7 @@ function light(w: World, site: SunSite): void {
     const m = q[S.mirror + k] - 1;
     if (m < 0) continue;
     if (b.hp[m] > 1) { up++; b.frozen[m] = b.stun[m] = b.down[m] = b.wet[m] = b.chill[m] = b.root[m] = 0; b.x[m] = site.mirrors[k].x; b.y[m] = site.mirrors[k].y; continue; }
-    b.kind[m] = KIND.none; q[S.mirror + k] = 0; q[S.broken + k] = 1; q[S.by + k] = 0;
+    b.kind[m] = KIND.none; q[S.mirror + k] = 0; q[S.broken + k] = 1; q[S.by + k] = 0; q[S.lotT] = 0;
     note(w, EV.mirrorBreaks, site.mirrors[k].x, site.mirrors[k].y, k); burst(w, site.mirrors[k].x, site.mirrors[k].y, EL.fire, 1.6); say(w, SAYS.brass);
   }
   if (!up) { at[A.hp] = Math.max(at[A.max] * SUN.half, left(w)); recount(w); goTo(w, SUN_PHASE.edge); q[S.lit] = q[S.fallT] = 0; q[S.restT] = T(SUN.holds.rest - 4); return; }
@@ -387,13 +387,13 @@ function won(w: World): void {
 }
 const raise = (w: World): void => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.downed[s]) getUp(w, s, 1); };
 
-/** The round once more: what is broken stays so, but for one mirror that they have had time to set up again if the party went `away`. */
+/** The round once more: what is broken stays so, but for one mirror that they have had time to set up again, cracked, if the party went `away`. */
 function again(w: World, site: SunSite, away: boolean): void {
   const q = st(w), p = q[S.phase];
   let stand = 0, cracked = 0, up = -1;
   for (let k = 0; k < MIRRORS; k++) { if (q[S.mirror + k]) stand |= 1 << k; else if (up < 0) up = k; if (q[S.cracked + k]) cracked |= 1 << k; }
   if (!away) up = -1;
-  if (p === SUN_PHASE.light && up >= 0) stand |= 1 << up;
+  if (p === SUN_PHASE.light && up >= 0) { stand |= 1 << up; cracked |= 1 << up; }
   setSun(w, site, p, p === SUN_PHASE.edge ? 0 : stand, cracked);
   st(w)[S.quiet] = +away;
   if (p === SUN_PHASE.light && up >= 0) { note(w, EV.mirrorUp, site.mirrors[up].x, site.mirrors[up].y, up); st(w)[S.quiet] = 2; }
@@ -415,9 +415,9 @@ export function sunSleeps(w: World): { phase: number; stand: number } {
 }
 /** The pit as it is laid out for whoever comes back to a fight they left: nothing happens until they are there. */
 export function sunWaits(w: World, site: SunSite, phase: number, stand: number, cracked: number): void {
-  // (one mirror that was broken has been set up again)
+  // (one mirror that was broken has been set up again, cracked)
   const more = phase === SUN_PHASE.light ? ~stand & 7 & -(~stand & 7) : 0;
-  setSun(w, site, phase, stand | more, cracked); st(w)[S.quiet] = phase === SUN_PHASE.waits ? 0 : more ? 2 : 1;
+  setSun(w, site, phase, stand | more, cracked | more); st(w)[S.quiet] = phase === SUN_PHASE.waits ? 0 : more ? 2 : 1;
 }
 
 /** Once a tick. True on the tick the room should begin again. */

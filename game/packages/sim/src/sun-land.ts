@@ -18,7 +18,7 @@ import type { Mode } from './mode';
 import { clearWay } from './nav';
 import { packGive } from './pack';
 import { markerOf } from './room';
-import { SUN, SUN_PHASE, SUN_LAND as L, isSunPriest, mirrorPost, quits, sunAgain, sunForgets, sunNow, sunOn, sunRest, sunShut, sunSleeps, sunSpares, sunTakes, sunWaits, throwsHood, tickSun, newSun, type SunSite } from './sun';
+import { SUN, SUN_PHASE, SUN_LAND as L, isSunPriest, mirrorPost, quits, sunAgain, sunForgets, sunLine, sunNow, sunOn, sunRest, sunShut, sunSleeps, sunSpares, sunTakes, sunWaits, throwsHood, tickSun, newSun, type SunSite } from './sun';
 import { nearestSeat } from './speakers';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -44,6 +44,8 @@ const CULTIST = 'A cultist', STANDS = 4.2;
 const HATS = ['I only came for the hat!', "I'm only a baker!", 'My mother told me not to join things!', "Is it over? I've left something in the oven!", "Keep the hood! It itches!", "I thought it was a choir!", "They said there'd be soup!", "I've got a cold as well!"] as const;
 const SAYS = ["You've come to help! Here's a spade. They're ever so short of spades.", "Oh, lovely. Follow the banners, they'll show you where. And have a sandwich."] as const;
 
+/** What Ragna says while the fight goes on: s between two times, u from her that somebody has to be. */
+const RAGNA_CALLS = { every: 12, within: 11, light: "I'm Ragna. Break the mirrors, and I'll see to the lid!", edge: "He's only got the pit left! Put a wall in between!" } as const;
 const land = (w: World): Int32Array => w.sun!.land;
 export const inSun = (w: World): boolean => !!w.sun && !!w.trip && !!marker(w, 'tale-cult') && !!marker(w, 'pit');
 const phaseOf = (w: World, id: string): number => w.trip!.stops[STOPS.findIndex((s) => s.id === id) * STOP_SLOTS];
@@ -189,6 +191,9 @@ export function sunLandLine(w: World, seats: readonly number[]): FolkLine | unde
   if (line && w.clock[0] - q[L.lineAt] < T(line === 1 ? 7 : STANDS) && b.kind[i] !== KIND.none && by(b.x[i], b.y[i], 24)) return { key: `cult-${line}-${q[L.lineAt]}`, who: CULTIST, text: line < 3 ? SAYS[line - 1] : HATS[line - 3], body: i, at: [b.x[i], b.y[i]] };
   const now = sunNow(w)!, r = crowdBody(w, 'calm-ragna');
   if (now.phase === SUN_PHASE.won && now.t > T(SUN.lid.from) + T(6) && now.t < T(SUN.lid.from) + T(11) && r >= 0 && by(b.x[r], b.y[r], 40)) return { key: 'ragna-stone', who: 'Ragna', text: 'Right. Help me with this stone.', body: r, at: [b.x[r], b.y[r]] };
+  // (she calls out to whoever comes by her in the middle of it)
+  const every = Math.floor(w.clock[0] / T(RAGNA_CALLS.every));
+  if (sunOn(w) && !sunLine(w) && r >= 0 && w.clock[0] % T(RAGNA_CALLS.every) < T(STANDS) && by(b.x[r], b.y[r], RAGNA_CALLS.within)) return { key: `ragna-calls-${every}`, who: 'Ragna', text: now.phase === SUN_PHASE.light ? RAGNA_CALLS.light : RAGNA_CALLS.edge, body: r, at: [b.x[r], b.y[r]] };
   const m = sunOn(w) ? undefined : marker(w, 'letter');
   // (the words of the sack's tag: sack.ts)
   return m && by(m.x, m.y, 2.6) ? { key: 'letter', who: 'A letter on the table', text: '"Dig under the heavy stones. Take the lid off." Nobody has signed it. Under it is a mark you don\'t know.', body: -1, at: [m.x, m.y] } : undefined;

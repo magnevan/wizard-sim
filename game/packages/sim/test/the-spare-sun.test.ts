@@ -70,6 +70,10 @@ describe('the spare sun on its land', () => {
     hold(w, m(w, 'arvid'), 3); expect(now(w).priest).toBe(-1); expect(stopPhase(w, 'pit')).toBe(STOP_PHASE.ahead);
     hold(w, field(w), 6); expect(now(w).phase).toBe(SUN_PHASE.light); expect(up()).toBe(2); expect(now(w).priest).toBeGreaterThan(0);
   });
+  it('has Ragna call out who she is and what to do while the fight goes on', () => {
+    const w = land(), r = m(w, 'calm-ragna-0'), by = { x: r.x, y: r.y + 4 }; hold(w, { x: r.x, y: r.y + 45 }, 2.5); hold(w, by, 2); setSun(w, landSun(w), SUN_PHASE.light);
+    expect(hold(w, by, 26).join('\n')).toMatch(/Ragna: I'm Ragna\. Break the mirrors/);
+  });
   it('has the mirror off the wagon standing cracked there, once the wagon has been stopped', () => {
     const a = begun(land()); expect(now(a).mirrors.some((q) => q.cracked)).toBe(false);
     const w = land(); wins(w, 'haulers'); begun(w); expect(now(w).mirrors.map((q) => !!q.cracked)).toEqual([0, 1, 2].map((k) => k === SPARE_MIRROR));

@@ -8,5 +8,5 @@
   { "id": "lake", "trouble": "lake", "name": "The lake", "blurb": "Goblins carry people's beds down into a lake and don't come back up.", "kept": "landb168bd3c" },
   { "id": "sun", "trouble": "cult", "name": "The spare sun", "blurb": "Sun worshippers think the sun is going out. They have dug up a spare.", "kept": "landb146d4e2" },
   { "id": "oath", "trouble": "oath", "name": "The oath", "blurb": "Dead knights have shut the roads. Beat one and he thanks you, and leaves.", "kept": "landb188c8d4" },
-  { "id": "bell", "trouble": "bell", "name": "The supper bell", "blurb": "Somebody knocks on an old chain, and something very big comes to be fed.", "kept": "landb1be0071" }
+  { "id": "bell", "trouble": "bell", "name": "The supper bell", "blurb": "Somebody knocks on an old chain, and something very big comes to be fed.", "kept": "landb1be0042" }
 ]

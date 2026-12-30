@@ -4,6 +4,7 @@
  * the watchmen's stones with what each knock was for; and Thursdays by the washtub. All of it is read from the world (sim bell-land.ts).
  */
 import * as THREE from 'three';
+import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import dishUrl from '../../../../content/assets/bell/dish.glb?url';
 import linkUrl from '../../../../content/assets/bell/link.glb?url';
@@ -22,7 +23,7 @@ const TAU = Math.PI * 2, UP = new THREE.Vector3(0, 1, 0);
 /** u from what the camera looks at that things are drawn, and that it moves before the chain is laid anew. */
 const SEEN = 48, AGAIN = 6;
 /** The chain on the ground: how much smaller than on an arch its links are drawn, u from the middle of one to the next, how deep they lie, and links at once. */
-const LIES = { size: 0.66, each: 2.3, deep: [0.06, 0.4], most: 120 } as const;
+const LIES = { size: 0.66, each: 2.3, deep: [-0.06, 0.2], most: 120 } as const;
 /** The sledge: goats on it, u its bed is up, and where each stands (u ahead, u to its side, turn). */
 const BED = 0.62, HERD: readonly (readonly [number, number, number])[] = [[1.45, -0.5, 0.2], [1.3, 0.55, -0.3], [0.45, -0.1, 0.5], [-0.35, -0.6, -0.2], [-0.45, 0.5, 2.9], [-1.35, 0, 0.3], [-1.6, -0.75, 3.3]];
 /** s they take to be off it once nobody pulls it, and u they go. */
@@ -84,22 +85,33 @@ function cutIn(k: number): THREE.CanvasTexture {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+/** u that a stone stands up out of the ground, so that small stones lying about don't hide its knocks. */
+const HEAD_UP = 0.32;
 /** A watchman's stone: its foot in the origin, its face to the south, leaning back. */
 function headShape(k: number): THREE.BufferGeometry {
   const s = new THREE.Shape(), w = 0.86, h = 1.55, round = [0.5, 0.36, 0.62, 0.44][k], n = 9;
-  s.moveTo(-w, -0.3); s.lineTo(w, -0.3); for (let q = 0; q <= n; q++) { const a = (q / n) * Math.PI; s.lineTo(Math.cos(a) * w * (0.97 + 0.05 * hash(q + k * 9)), h + Math.sin(a) * round * (0.95 + 0.1 * hash(q * 3 + k))); }
+  s.moveTo(-w, -0.6); s.lineTo(w, -0.6); for (let q = 0; q <= n; q++) { const a = (q / n) * Math.PI; s.lineTo(Math.cos(a) * w * (0.97 + 0.05 * hash(q + k * 9)), h + Math.sin(a) * round * (0.95 + 0.1 * hash(q * 3 + k))); }
   const g = new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }).translate(0, 0, -0.15), body = inColour(g, ['#9a968f', '#8d8b8a', '#a19a90', '#92908c'][k]);
-  const snow = inColour(new THREE.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2).scale(w * 0.86, 0.17, 0.24).translate(0, h + round * 0.93, 0), '#eef3ff'), drift = inColour(new THREE.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2).scale(w * 1.35, 0.22, 0.6).translate(0.1, 0, 0.1), '#e8eefb');
+  const snow = inColour(new THREE.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2).scale(w * 0.86, 0.17, 0.24).translate(0, h + round * 0.93, 0), '#eef3ff'), drift = inColour(new THREE.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2).scale(w * 1.3, 0.3, 0.55).translate(0.1, -HEAD_UP, 0.05), '#e8eefb');
   return mergeGeometries([body, snow, drift])!;
 }
 /** A shirt, a pair of long drawers and a sheet, on a line `wide` u long from the chain's arch to a pole, its middle over the origin. */
 function washing(wide: number): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [inColour(new THREE.CylinderGeometry(0.02, 0.02, wide, 4).rotateZ(Math.PI / 2), '#cda566')], cloth = (pts: readonly (readonly [number, number])[], x: number, c: string): void => { parts.push(inColour(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))), { depth: 0.03, bevelEnabled: false }).translate(x, 0, 0), c)); };
+  const parts: THREE.BufferGeometry[] = [inColour(new THREE.CylinderGeometry(0.02, 0.02, wide, 4).rotateZ(Math.PI / 2).toNonIndexed(), '#cda566')];
+  // cloth hangs in folds that open downward and turns a little to the sky, or it is drawn as a flat grey sign
+  const folds = new TessellateModifier(0.22, 6), cloth = (pts: readonly (readonly [number, number])[], x: number, c: string): void => {
+    const g = folds.modify(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))))), at = g.getAttribute('position'), n = g.getAttribute('normal');
+    for (let i = 0; i < at.count; i++) {
+      const px = at.getX(i), low = Math.min(1, -at.getY(i) / 1.1), k = 9, v = new THREE.Vector3(-0.09 * low * k * Math.cos(px * k + x), 0.45, 1).normalize();
+      at.setZ(i, 0.09 * low * Math.sin(px * k + x)); n.setXYZ(i, v.x, v.y, v.z);
+    }
+    parts.push(inColour(g.translate(x, 0, 0), c));
+  };
   cloth([[-0.35, 0], [0.35, 0], [0.75, -0.35], [0.6, -0.55], [0.38, -0.38], [0.4, -1.1], [-0.4, -1.1], [-0.38, -0.38], [-0.6, -0.55], [-0.75, -0.35]], -wide * 0.3, '#f1eadb');
   cloth([[-0.36, 0], [0.36, 0], [0.42, -1.15], [0.1, -1.15], [0, -0.4], [-0.1, -1.15], [-0.42, -1.15]], 0.05, '#c9564a');
   cloth([[-0.7, 0], [0.7, 0], [0.68, -1.2], [-0.72, -1.15]], wide * 0.31, '#b9c9dc');
   for (const g of parts) g.translate(0, 2.75, 0);
-  parts.push(inColour(new THREE.CylinderGeometry(0.07, 0.1, 3, 7).translate(wide / 2, 1.45, 0), WOOD[0]));
+  parts.push(inColour(new THREE.CylinderGeometry(0.07, 0.1, 3, 7).translate(wide / 2, 1.45, 0).toNonIndexed(), WOOD[0]));
   return mergeGeometries(parts)!;
 }
 
@@ -124,7 +136,7 @@ export class BellLandView {
   readonly group = new THREE.Group();
   private links: THREE.InstancedMesh | null = null; private chain: { x: number; y: number; a: number; k: number }[] = []; private laidAt: Pt | null = null;
   private readonly sledge = new THREE.Group(); private readonly goats = new Herd(HERD.length); private readonly pot = new THREE.Group(); private stew: THREE.Object3D | null = null;
-  private readonly bowls: THREE.Group[] = [new THREE.Group(), new THREE.Group()];
+  private readonly bowls: THREE.Group[] = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
   private readonly racks: { at: THREE.Group; wool: THREE.Mesh }[] = []; private readonly stones: THREE.Group[] = [];
   private readonly rests = new Herd(3); private readonly wash: THREE.Mesh; private readonly tub = new THREE.Group();
   private readonly last = new Map<string, Carried>();
@@ -141,7 +153,7 @@ export class BellLandView {
     this.group.add(this.sledge, this.goats.at, this.pot, ...this.bowls, ...this.racks.map((r) => r.at), ...this.stones, this.rests.at, this.wash, this.tub);
     const load = (url: string, use: (s: THREE.Group) => void): void => { void modelLoader().loadAsync(url).then(({ scene }) => { scene.updateMatrixWorld(true); scene.traverse((o) => { const m = o as THREE.Mesh; o.raycast = () => {}; if (m.isMesh) { m.castShadow = m.receiveShadow = true; moodLit(m.material as THREE.Material); } }); use(scene); }).catch((e) => console.warn(`no ${url} to draw`, e)); };
     load(potUrl, (s) => { this.stew = s.getObjectByName('stew') ?? null; this.pot.add(s); });
-    load(dishUrl, (s) => { this.bowls[1].add(s); const cup = s.clone(); cup.scale.set(0.42, 0.85, 0.42); this.bowls[0].add(cup); });
+    load(dishUrl, (s) => { this.bowls.forEach((o, k) => { const one = s.clone(); one.scale.setScalar([0.45, 0.85, 1.35][k]); one.position.y = 0.07; o.add(one); }); });
     load(linkUrl, (s) => { let src: THREE.Mesh | null = null; s.traverse((o) => { if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh; }); if (!src) return; const m: THREE.Mesh = src; this.links = new THREE.InstancedMesh(m.geometry.clone().applyMatrix4(m.matrixWorld).translate(0, 1.6, 0), m.material, LIES.most); this.links.castShadow = this.links.receiveShadow = true; this.links.frustumCulled = false; this.links.raycast = () => {}; this.links.count = 0; this.group.add(this.links); this.laidAt = null; });
   }
 
@@ -151,7 +163,7 @@ export class BellLandView {
     const put = (o: THREE.Object3D, id: string, turn = 0, size = 1): void => { const m = markerOf(w.def, id); o.userData.on = m ? { x: m.x, y: m.y } : null; if (!m) return; o.position.copy(ground(m.x, m.y)); o.rotation.set(0, turn, 0, 'YXZ'); o.scale.setScalar(size); };
     this.bowls.forEach((o, k) => put(o, `trollhollow-bowl-${k}`, k * 2, 1));
     this.racks.forEach(({ at }, k) => put(at, `fleeces-rack-${k}`, (hash(k * 3.7) - 0.5) * 0.5, 1));
-    this.stones.forEach((o, k) => { put(o, `watchgraves-stone-${k}`, (hash(k * 5.3) - 0.5) * 0.22, 1.12); o.rotation.x = -0.16; o.rotation.z = (hash(k * 2.9) - 0.5) * 0.12; });
+    this.stones.forEach((o, k) => { put(o, `watchgraves-stone-${k}`, (hash(k * 5.3) - 0.5) * 0.22, 1.12); o.position.y += HEAD_UP * 1.12; o.rotation.x = -0.16; o.rotation.z = (hash(k * 2.9) - 0.5) * 0.12; });
     put(this.wash, 'village-arch-0', 0, 1); this.wash.position.x += 5.6; { const m = markerOf(w.def, 'village-arch-0'); if (m) this.wash.position.y = ground(m.x + 5.6, m.y).y; }
     put(this.tub, 'thursday-tub', 0.4, 1);
     this.chain = [];
@@ -230,6 +242,6 @@ export class BellLandView {
     // Thursdays
     const by = markerOf(w.def, 'thursday-troll'); this.wash.visible = over && near(this.wash.userData.on as Pt | null); this.tub.visible = over && near(this.tub.userData.on as Pt | null);
     if (this.tub.visible && !this.tub.children.length) { const m = kitModel('wash-tub'); if (m) { m.traverse((o) => { o.raycast = () => {}; }); this.tub.add(m); } } this.rests.at.visible = over && near(by);
-    if (this.rests.at.visible && by) this.rests.each(dt * 0.6, (k, o) => { const a = [0.5, 1.5, 2.4][k], x = by.x + Math.cos(a) * 2.1, y = by.y + Math.sin(a) * 1.9, g = ground(x, y); o.position.set(g.x, g.y - 0.24, g.z); o.rotation.set(0, Math.PI / 2 - a - [0.8, -0.5, 0.9][k], k % 2 ? 0.1 : -0.1); return 'stand'; });
+    if (this.rests.at.visible && by) this.rests.each(dt * 0.6, (k, o) => { const a = [0.15, 0.95, 1.6][k], x = by.x + Math.cos(a) * 2.9, y = by.y + Math.sin(a) * 2.7, g = ground(x, y); o.position.set(g.x, g.y - 0.24, g.z); o.rotation.set(0, Math.PI / 2 - a - [0.8, -0.5, 0.9][k], k % 2 ? 0.1 : -0.1); return 'stand'; });
   }
 }

@@ -99,7 +99,7 @@ export function bellStops(goesRound: number): readonly Stop[] {
 const NOWHERE = { by: A, text: '', secs: 0 } as const;
 const one = (id: string, who: number, name: string, text: string, secs: number, more: Partial<Crowd> = {}): Crowd => ({ id, caught: [], calm: true, stays: true, cast: [who], names: [name], first: [[{ by: A, text, secs }]], words: [text], tells: [], else: NOWHERE, gift: [], ...more });
 export const BELL_CROWDS: readonly Crowd[] = [
-  one('calm-kaja', 1, 'Kaja', 'I slept in my coat. The chain has my quilt.', 3.8, { words: ['If it rings here, he comes here.', 'I slept in my coat. The chain has my quilt.'] }),
+  one('calm-kaja', 1, 'Kaja', 'I slept in the hay. The chain has my quilt.', 3.8, { words: ['If it rings here, he comes here.', 'I slept in the hay. The chain has my quilt.'] }),
   one('calm-sigurd', 5, 'Sigurd', 'Gunvor says she feeds a troll. She also says she was pretty once.', 4.8),
   one('calm-anders', 9, 'Anders', 'She told us in October. I sent her some soup. Now nobody dares go.', 4.8, { when: 'before' }),
   one('calm-gunvor', 2, 'Gunvor', "He isn't wicked. He's never full.", 3.6, { when: 'before', seated: true, rooted: true, words: ['Three knocks. Slowly. He thinks fast ones are rude.', "He isn't wicked. He's never full."] }),

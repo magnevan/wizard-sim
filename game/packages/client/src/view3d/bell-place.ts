@@ -198,13 +198,13 @@ export class BellView {
     const here = !w.trip || Math.hypot(s.gate.x - eye.x, s.gate.y - eye.y) < SEEN.place, there = cookThere(w);
     for (const o of [...this.walls, this.stages, this.gate, this.broken, this.deck, this.pot, this.wreck, ...this.legs.flatMap((l) => [l.log, l.stump, l.glass])]) o.visible = here;
     // the hammers and the links
-    const hung = there || site !== s ? archesNow(w, site) : [], rests = { wrapped: false, knocks: 0, by: -1, struck: -1, calls: false }, off = quiltOff(w), hammers = cook?.does === COOK.hammers || cook?.does === COOK.pleads;
+    const hung = there || site !== s ? archesNow(w, site) : [], rests = { wrapped: false, knocks: 0, by: -1, struck: -1, beat: 1, whole: 1, calls: false }, off = quiltOff(w), hammers = cook?.does === COOK.hammers || cook?.does === COOK.pleads;
     const cooks = here ? s.arches.map((a, k) => ({ ...rests, x: a.x, y: a.y, wrapped: k === 2 && !cookOver(w), ...(site === s ? hung[k] : {}), busy: k === 3 && hammers, quilt: false, fleece: false })) : [];
     const roads = archesAll(w).map((a) => ({ ...rests, x: a.x, y: a.y, wrapped: a.wrapped, ...(a.now ? hung[a.k] : {}), busy: false, quilt: a.id === 'quilt', fleece: a.id === 'fleeces' }));
     const all = [...cooks, ...roads].map((a) => ({ a, d: Math.hypot(a.x - eye.x, a.y - eye.y) })).filter(({ d }) => !w.trip || d < SEEN.arch).sort((a, b) => a.d - b.d).slice(0, DRAWN_ARCHES);
     this.arches.forEach((q, n) => { q.at.visible = n < all.length; });
     all.forEach(({ a }, n) => {
-      const q = this.arches[n], busy = a.busy, seat = a.by >= 0 && a.by < MAX_SEATS, beat = (busy || !seat ? BELL.knock.fast * (busy ? 3.6 : 1) : BELL.knock.slow) / 60, whole = seat ? (BELL.knock.slow * BELL.knock.knocks) / 60 : BELL.knock.goblin / 60;
+      const q = this.arches[n], busy = a.busy, beat = busy ? (BELL.knock.fast * 3.6) / 60 : a.beat, whole = a.whole, seat = a.by >= 0 && a.by < MAX_SEATS;
       const u = busy ? (t % beat) / beat : a.by >= 0 ? ((a.knocks * whole + alpha / 60) % beat) / beat : -1, far = seat ? DRAWN.slow : DRAWN.fast;
       // drawn back, let go, and on the link as the knock lands
       const swing = u < 0 ? 0 : u < 0.62 ? far * smooth(u / 0.62) : far * (1 - ((u - 0.62) / 0.38) ** 2);

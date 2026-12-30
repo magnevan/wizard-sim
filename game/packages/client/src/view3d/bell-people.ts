@@ -70,11 +70,13 @@ function pulling(w: World, i: number): BodyFx | null {
 }
 /** How far its two fists are down on the ground, 0 to 1, `n` s into a blow beside a link. */
 const downs = (n: number): number => { const at = n - BELL.troll.batter.lands; return at < 0 ? Math.max(0, 1 + at / 0.2) ** 2 : 1 - smooth((at - 0.4) / 0.45); };
+/** Its chin on its chest and its arms in its lap, breathing. */
+const ASLEEP = (w: World): Pick<BodyFx, 'stoop' | 'reach'> => ({ stoop: 0.62 + 0.05 * Math.sin((w.clock[0] / 60) * 1.4), reach: [0.8, 0.8, -0.95, 0.25] });
 export function bellBodyFx(w: World, i: number, more: number): BodyFx | null {
   if (!w.bell) return null;
   if (i < MAX_SEATS || w.bodies.arch[i] === ARCH.swarmer || w.bodies.arch[i] === ARCH.deadKnight) return knocking(w, i) ?? (i < MAX_SEATS ? null : pulling(w, i));
   // (Thursdays: it sleeps beside the washtub)
-  if (i === trollRests(w)) return { ...still, ...plays(BELL_BODY.troll.model, 'sleep', (w.clock[0] + more) / 60) };
+  if (i === trollRests(w)) return { ...still, ...plays(BELL_BODY.troll.model, 'sleep', (w.clock[0] + more) / 60), ...ASLEEP(w) };
   if (w.bodies.kind[i] !== KIND.enemy) return null;
   const a = w.bodies.arch[i], clock = (w.clock[0] + more) / 60, m = moment(w), acts = m?.by === i;
   if (a === ARCH.bellTroll) {

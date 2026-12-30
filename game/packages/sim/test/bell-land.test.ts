@@ -8,7 +8,7 @@ import { applyHit } from '../src/hit';
 import { playBell } from './bell-land-walk';
 import { kept } from './kept-land';
 
-const ID = 'landb1be0071' as Room;
+const ID = 'landb1be0042' as Room;
 beforeAll(() => kept(ID));
 const land = (seats = 1): World => createWorld(3, seats, { room: ID, dummies: false });
 const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
@@ -76,6 +76,24 @@ describe('the land of the supper bell', () => {
     const w = land(), st = w.bell!.state, near = (n: number): string[] => by(w, 'cook-gate', 0, n, 2); expect(st[0]).toBe(BELL_PHASE.land);
     near(30); expect(st[0]).toBe(BELL_PHASE.waits); by(w, 'cook-gate', 0, 6, 12, undefined, () => st[0] !== BELL_PHASE.waits); const round = st[0]; expect(round).toBeGreaterThan(BELL_PHASE.waits);
     near(140); expect(st[0]).toBe(BELL_PHASE.land); near(30); expect(st[0]).toBeGreaterThanOrEqual(BELL_PHASE.gate);
+  });
+  it("leaves every other hammer alone, however near the Cook's gate it is", () => {
+    const w = land(), gate = markerOf(w.def, 'cook-gate')!, near = archesAll(w).filter((a) => a.id !== 'quilt').sort((a, c) => Math.hypot(a.x - gate.x, a.y - gate.y) - Math.hypot(c.x - gate.x, c.y - gate.y))[0];
+    at(w, near.x + (gate.x - near.x) * 0.2, near.y + (gate.y - near.y) * 0.2, 2, fell(w, near.id)); knock(w, near.id, 12, () => !!trollNow(w), fell(w, near.id)); expect(trollNow(w), near.id).toBeTruthy();
+  });
+  it('lets whoever wants to leave the last round, and takes nobody from far off into the yard', () => {
+    const w = land(2), b = w.bodies, st = w.bell!.state, g = markerOf(w.def, 'cook-gate')!, v = markerOf(w.def, 'village')!; devBell(w, true, false); w.bell!.land[2] = BELL_PHASE.larder; w.bell!.land[1] = 1; w.bell!.land[3] = 900;
+    const both = (y0: number, y1: number, secs: number): void => { for (let n = 0; n < secs * 60; n++) { b.x[0] = v.x; b.y[0] = v.y + 6; b.x[1] = g.x; b.y[1] = g.y + y0 + ((y1 - y0) * n) / (secs * 60); for (const s of [0, 1]) { b.hp[s] = b.maxHp[s]; b.downed[s] = 0; } step(w, idle); } };
+    both(60, 60, 1); both(40, 40, 3); expect(st[0]).toBe(BELL_PHASE.larder); both(30, 60, 9);
+    expect(Math.hypot(b.x[0] - v.x, b.y[0] - v.y)).toBeLessThan(9); expect(b.y[1] - g.y).toBeGreaterThan(50);
+  });
+  it('has the troll back at the storehouse for a party that left it there', () => {
+    const w = land(); by(w, 'village', 0, 10, 3); expect(trollNow(w)?.does).toBe(TROLL.store); by(w, 'village', 0, 170, 2); by(w, 'village', 0, 10, 3); expect(trollNow(w)?.does).toBe(TROLL.store);
+  });
+  it('has watchmen who can be beaten while a friend is at another arch', () => {
+    const w = land(2), b = w.bodies, m = markerOf(w.def, 'watchgraves')!, a = archesAll(w).find((q) => q.id === 'quilt')!; by(w, 'watchgraves', 0, 12, 1);
+    for (let n = 0; n < 60 * 20 && stopPhase(w, 'watchgraves') !== STOP_PHASE.won; n++) { b.x[0] = a.x; b.y[0] = a.y + 1; b.x[1] = m.x; b.y[1] = m.y + 5; for (const s of [0, 1]) { b.hp[s] = b.maxHp[s]; b.downed[s] = 0; } for (const i of theirs(w, 'watchgraves')) b.hp[i] = Math.min(b.hp[i], 0); step(w, idle); }
+    expect(stopPhase(w, 'watchgraves')).toBe(STOP_PHASE.won);
   });
   it('ends with the troll asleep by the washtub, whom nothing hurts, and the runaways and watchmen still there', () => {
     const w = land(), b = w.bodies; devBell(w, true); const said = by(w, 'thursday', -2, 60, 3); said.push(...by(w, 'thursday-0', 0, 2.4, 9)); expect(taleEnded(w)).toBe(true);

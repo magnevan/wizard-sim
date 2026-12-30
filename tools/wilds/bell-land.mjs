@@ -170,8 +170,8 @@ export function bellLay({ put, mark, beside, marks, things, fence, fire, bare, t
       mark('trollhollow', s.x, s.y);
       const M = 15;
       mark('trollhollow-bed', ...beside(s, 7, M + 4.4), 2.6); mark('trollhollow-pot', ...beside(s, -2.6, M - 1), 1.5);
-      marks(s, 'trollhollow-bowl', [[-11.6, M + 1.8], [-10.2, M + 1.8]], 0.5);
-      things(s, [['buckets', -8.6, M + 1.8, 0.6, { name: 'a bucket he was fed from' }], ['wash-tub', -6.4, M + 1.6, 1, { name: 'the washtub she carried up last' }], ['crag', 1.4, M + 8, 2.4, { turn: 20 }], ['crag', 8.4, M + 9.6, 2.4, { turn: 200 }], ['crag', 13.6, M + 5, 2.4, { turn: 100 }], ['crag', -6, M + 8.4, 2.4, { turn: 300 }], ['gnawed-bones', 3.2, M + 1.6, 0.8]]);
+      marks(s, 'trollhollow-bowl', [[-12, M + 1.8], [-10.6, M + 1.8], [-8.7, M + 1.8]], 0.9);
+      things(s, [['wash-tub', -6.1, M + 1.7, 1, { name: 'the washtub she carried up last' }], ['crag', 1.4, M + 8, 2.4, { turn: 20 }], ['crag', 8.4, M + 9.6, 2.4, { turn: 200 }], ['crag', 13.6, M + 5, 2.4, { turn: 100 }], ['crag', -6, M + 8.4, 2.4, { turn: 300 }], ['gnawed-bones', 3.2, M + 1.6, 0.8]]);
       arch('trollhollow', 0, near(s, [-12, 9], [-13, 10], [-11, 8], [12.6, 8]));
       bare(s, 9, [-7, M], [6, M + 2]); bare(s, 2.4, [-3, 1], [-3, M - 3]);
       from(s, 32); comes(s);
@@ -220,7 +220,7 @@ export function bellStore(hub, { put, mark, clear, even, roadNear, halfOf, wide,
 }
 
 /** u between two of the chain's links, from an arch or a road that it lies buried, and the longest it runs from one arch to the next. */
-const LINKS = { each: 2.3, arch: 4.6, road: 4.2, most: 620 };
+const LINKS = { each: 2.3, arch: 3.3, road: 4.2, most: 620 };
 /**
  * The chain from arch to arch, and the people of the story. `walkable(x, y)`, `joined(from, to)` and `inSpot` as region-scene.mjs has them.
  */
@@ -250,7 +250,7 @@ export function tellBell({ spot, hubs, start, edges, objects, xy, mark, put, cle
     const a = xy('village-arch-0'), at = [[5.4, 2.4], [-6, 3], [6.4, 0.4], [-7, 0.6], [0, 6.4], [5, 6], [-5, 6.6]].flatMap(([x, y]) => [1, 1.35, 1.7].map((k) => [a[0] + x * k, a[1] + y * k])).find((p) => clear(...p, 1.6) && even(...p, 2) && roadNear(...p) > 1);
     if (!at) throw new Error('no place for the washtub');
     const east = at[0] > a[0] ? 1 : -1;
-    mark('thursday', ...at); mark('thursday-troll', at[0] + 2.3 * east, at[1] - 0.8, 1.8); mark('thursday-tub', at[0] + 0.2 * east, at[1] + 1.7, 1); mark('thursday-0', at[0] - 1.7 * east, at[1] + 0.9, 0.6); mark('thursday-1', at[0] - 3.9 * east, at[1] - 0.5, 0.6);
+    mark('thursday', ...at); mark('thursday-troll', at[0] + 2.3 * east, at[1] - 0.8, 1.8); mark('thursday-tub', at[0] - 0.4 * east, at[1] + 2.3, 1); mark('thursday-0', at[0] - 1.7 * east, at[1] + 0.9, 0.6); mark('thursday-1', at[0] - 3.9 * east, at[1] - 0.5, 0.6);
     const i = hurt.e.pts.reduce((m, p, n) => (dist(p, at) < dist(hurt.e.pts[m], at) ? n : m), 0); sides('calm-thursday', hurt.e.pts, i);
   }
   // ---- the chain: from the gate to the nearest arch it hasn't been to, and so on through the pass
@@ -270,7 +270,7 @@ export function tellBell({ spot, hubs, start, edges, objects, xy, mark, put, cle
         const [x, y] = pts[i];
         // (under a road, in the water and among the things of a place it lies in the ground)
         if (!walkable(x, y) || roadNear(x, y) < LINKS.road || dist(pts[i], from.p) < LINKS.arch || dist(pts[i], to.p) < LINKS.arch || !clear(x, y, 0.9)) continue;
-        mark(`chain-${n}-${k++}`, x, y); taken([x, y, 0.9]);
+        mark(`chain-${n}-${k++}`, x, y); taken([x, y, 1.6]);
       }
       legs.push(`${to.id.replace(/-arch-\d$/, '')} ${k}`);
     }

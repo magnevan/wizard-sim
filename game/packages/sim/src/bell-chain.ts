@@ -14,7 +14,7 @@ import { len } from './geom';
 import { spawnEnemy } from './spawn';
 import { EV, KIND, MAX_SEATS, type World } from './world';
 
-export interface ArchNow { readonly x: number; readonly y: number; readonly wrapped: boolean; /** Of the knocking, 0 to 1. */ readonly knocks: number; /** Who knocks (-1: nobody); a goblin does it fast. */ readonly by: number; /** Ticks since a knock last landed, and since it rang out; -1: not yet. */ readonly struck: number; /** It swings, until the troll has got there. */ readonly calls: boolean }
+export interface ArchNow { readonly x: number; readonly y: number; readonly wrapped: boolean; /** Of the knocking, 0 to 1. */ readonly knocks: number; /** Who knocks (-1: nobody); a goblin does it fast. */ readonly by: number; /** s from knock to knock of theirs, and that all of them take. */ readonly beat: number; readonly whole: number; /** Ticks since a knock last landed, and since it rang out; -1: not yet. */ readonly struck: number; /** It swings, until the troll has got there. */ readonly calls: boolean }
 /** u south of an arch that somebody stands with a hand on its hammer. */
 const AT_LOG = 1.35;
 /** The watchmen's own knock: ticks for one, and how many. */
@@ -22,7 +22,7 @@ const SWORD = { slow: 30, knocks: 4 } as const;
 const beat = (seat: boolean, four?: boolean): number => (seat ? BELL.knock.slow : four ? SWORD.slow : BELL.knock.fast), whole = (seat: boolean, four?: boolean): number => (seat ? BELL.knock.slow * BELL.knock.knocks : four ? SWORD.slow * SWORD.knocks : BELL.knock.goblin);
 export function archesNow(w: World, site: BellSite): ArchNow[] {
   const st = w.bell!.state;
-  return site.arches.map((a, k) => { const who = st[S.by + k]; return { x: a.x, y: a.y, wrapped: !!st[S.wrapped + k], by: who, knocks: who >= 0 ? st[S.prog + k] / whole(who < MAX_SEATS, site.four) : 0, struck: st[S.rung + k] ? w.clock[0] - st[S.rung + k] : -1, calls: !!st[S.calls + k] }; });
+  return site.arches.map((a, k) => { const who = st[S.by + k]; return { x: a.x, y: a.y, wrapped: !!st[S.wrapped + k], by: who, knocks: who >= 0 ? st[S.prog + k] / whole(who < MAX_SEATS, site.four) : 0, beat: beat(who >= 0 && who < MAX_SEATS, site.four) / 60, whole: whole(who >= 0 && who < MAX_SEATS, site.four) / 60, struck: st[S.rung + k] ? w.clock[0] - st[S.rung + k] : -1, calls: !!st[S.calls + k] }; });
 }
 /** Can body i go on knocking: on its feet, at the spot, and not being shoved? */
 function knocks(w: World, a: { x: number; y: number }, i: number): boolean {

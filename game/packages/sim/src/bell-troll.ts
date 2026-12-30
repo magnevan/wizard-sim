@@ -250,7 +250,7 @@ export function tickTroll(w: World, site: BellSite): void {
       if (st[S.dt] < T(k.takes)) return;
       if (goes(w, i, site.gate.x + SITS.x, site.gate.y + SITS.y, k.hurries, 0.8, site) > 0.4 && st[S.dt] < T(16)) { if (st[S.dt] > T(k.takes)) shutIn(w, i, TROLL.gateway); return; }
       // (nobody is left outside behind its back)
-      for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && b.y[s] > site.gate.y - 2.6 && Math.abs(b.x[s] - site.gate.x) < site.wide) { b.x[s] = site.gate.x + (s - 1.5) * 1.5; b.y[s] = site.gate.y - 3.5; b.kx[s] = b.ky[s] = 0; }
+      for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && b.y[s] > site.gate.y - 2.6 && (!w.trip || b.y[s] < site.gate.y + BELL.outside) && Math.abs(b.x[s] - site.gate.x) < site.wide) { b.x[s] = site.gate.x + (s - 1.5) * 1.5; b.y[s] = site.gate.y - 3.5; b.kx[s] = b.ky[s] = 0; }
       b.x[i] = site.gate.x + SITS.x; b.y[i] = site.gate.y + SITS.y; b.face[i] = SITS_FACING; does(w, TROLL.licks); say(w, SAYS.lids); stops(w, 'sitsDown', i);
       return;
     case TROLL.licks: {

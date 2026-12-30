@@ -79,6 +79,8 @@ export const BELL = {
   },
   /** u from the middle of what a round is fought over that is away; s of that, and with everybody down, for the round to start over; s after it is won until the room does. */
   away: 6, down: 2.5, won: 13,
+  /** On a land: u before the gate that nobody is left at behind the back of the troll in the gateway, and s they wait there till they are let past. */
+  outside: 14, letIn: 1.5,
 } as const;
 /** `land`: out on the pass, at any of the other places the chain goes by (bell-land.ts). */
 export const BELL_PHASE = { waits: 0, gate: 1, yard: 2, larder: 3, won: 4, land: 5 } as const;
@@ -333,7 +335,12 @@ export function tickBell(w: World, site: BellSite): boolean {
     return st[S.t] > T(BELL.won);
   }
   st[S.away] = near || !up ? 0 : st[S.away] + 1; st[S.down] = !w.trip && (allDown(w) || (!up && !rises)) ? st[S.down] + 1 : 0;
-  if (st[S.down] > T(BELL.down) || st[S.away] > T(BELL.away)) {
+  if (w.trip) {
+    // (out on the land whoever leaves has left: bell-land.ts keeps the round. But with the troll in the only way in, those who come up to it are let past)
+    const waits = [0, 1, 2, 3].filter((s) => st[S.phase] === BELL_PHASE.larder && st[S.fed] && stands(w, s) && b.y[s] > site.gate.y && len(b.x[s] - site.gate.x, b.y[s] - site.gate.y) < BELL.outside);
+    st[S.away] = waits.length ? st[S.away] + 1 : 0;
+    if (st[S.away] > T(BELL.letIn)) { st[S.away] = 0; for (const s of waits) { b.x[s] = site.gate.x + (s - 1.5) * 1.5; b.y[s] = site.gate.y - 3.5; b.kx[s] = b.ky[s] = 0; } }
+  } else if (st[S.down] > T(BELL.down) || st[S.away] > T(BELL.away)) {
     const p = st[S.phase], all = st[S.down] > 0, shut = p === BELL_PHASE.larder && !!st[S.fed];
     // whoever fell gets up where the round begins, not among those who are laid out anew; or by those who walked off
     for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.downed[s]) {

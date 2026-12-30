@@ -122,11 +122,12 @@ function handOver(w: World, p: number): void {
   const { state: st, at } = w.bell!, i = trollAt(w), l = st[S.link] - 1;
   if (i >= 0) w.bodies.kind[i] = KIND.none;
   if (l >= 0) w.bodies.kind[l] = KIND.none;
-  const wins = st[S.wins];
+  const wins = st[S.wins], hush = st[S.hush], n = q(w);
   st.fill(0); at.fill(0); st.fill(-1, S.by, S.by + ARCHES);
-  st[S.phase] = BELL_PHASE.land; st[S.place] = p; st[S.fed] = q(w)[L.fed]; st[S.wins] = wins; st[S.party] = friends(w) + 1;
+  st[S.phase] = BELL_PHASE.land; st[S.place] = p; st[S.fed] = q(w)[L.fed]; st[S.wins] = wins; st[S.hush] = hush; st[S.party] = friends(w) + 1;
   if (p) st[S.wrapped] = +isWrapped(w, p);
-  q(w)[L.gone] = q(w)[L.sets] = 0;
+  n[L.gone] = n[L.sets] = 0; n[L.fallen] = n[L.fallen + 1] = n[L.wakes] = 0;
+  if (n[L.store] === STORE.hit) n[L.store] = STORE.quiet; // (nobody called it off: it is at the wall again when they are back)
   if (q(w)[L.pot] === POT.eaten) q(w)[L.pot] = POT.back; // (it was left alone with its supper, and they came back for it)
 }
 /** The place the party is at: the nearest, unless the troll is still about at the last. */
@@ -235,7 +236,7 @@ const watchman = (w: World, i: number): number => (inBell(w) && w.bodies.arch[i]
 const lies = (w: World, i: number): boolean => { const k = watchman(w, i); return k >= 0 && q(w)[L.fallen + k] > 0; };
 function tickGraves(w: World): void {
   const n = q(w), st = w.bell!.state, b = w.bodies, both = standing(w, STOP[P.watchgraves - 1], ARCH.deadKnight).filter((i) => watchman(w, i) >= 0);
-  if (!fights(w, P.watchgraves)) { n[L.fallen] = n[L.fallen + 1] = 0; st[S.knocker] = 0; return; }
+  if (!fights(w, P.watchgraves)) { n[L.fallen] = n[L.fallen + 1] = n[L.wakes] = 0; st[S.knocker] = 0; return; }
   for (const i of both) {
     const k = watchman(w, i);
     if (!n[L.fallen + k] && b.hp[i] <= 1) { n[L.fallen + k] = 1; b.burn[i] = 0; note(w, EV.watchmanFalls, b.x[i], b.y[i], k, i); }
@@ -311,16 +312,19 @@ function tickSupper(w: World): void {
 // ---- the stronghold
 
 function tickCookThere(w: World): void {
-  const n = q(w), { cook } = pass(w), st = w.bell!.state, at = w.bell!.at, d = off(w, cook.gate.x, cook.gate.y);
+  const n = q(w), { cook } = pass(w), st = w.bell!.state, at = w.bell!.at, b = w.bodies, d = off(w, cook.gate.x, cook.gate.y);
+  // (what else there is by whoever is nearest to him)
+  const [s] = nearest(w, cook.gate.x, cook.gate.y), other = s < 0 ? Infinity : pass(w).places.reduce((e, p) => (p ? p.arches.reduce((f, a) => Math.min(f, len(b.x[s] - a.x, b.y[s] - a.y)), e) : e), Infinity);
   if (!n[L.laid]) {
-    if (d > BELL_LAND.near || n[L.over]) return;
+    // (not from another place's hammer, nor while the troll is about there)
+    if (d > BELL_LAND.near || n[L.over] || other < d || (trollAt(w) >= 0 && d > BELL_LAND.fights)) return;
     handOver(w, 0);
     n[L.laid] = 1;
     setBell(w, cook, n[L.began] ? Math.max(BELL_PHASE.gate, n[L.round]) : BELL_PHASE.waits, { fed: !!n[L.fed] });
     if (n[L.began]) at[A.hp] = Math.min(at[A.hp], (at[A.max] * n[L.share]) / 1000);
     return;
   }
-  if (d > BELL_LAND.near + 8) { sleeps(w); return; }
+  if (d > BELL_LAND.near + 8 || (other + 4 < d && d > (st[S.phase] === BELL_PHASE.waits ? 0 : BELL_LAND.fights + 8))) { sleeps(w); return; }
   if (n[L.inside]) { n[L.inside] = 0; if (st[S.phase] === BELL_PHASE.larder && st[S.fed]) for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.kind[s] === KIND.wizard) { w.bodies.x[s] = cook.gate.x + (s - 1.5) * 1.5; w.bodies.y[s] = cook.gate.y - 3.5; w.bodies.kx[s] = w.bodies.ky[s] = 0; } }
   tickBell(w, cook); const p = st[S.phase];
   if (p !== BELL_PHASE.waits) { n[L.began] = 1; n[L.round] = p; n[L.share] = at[A.max] ? Math.max(1, Math.round((at[A.hp] / at[A.max]) * 1000)) : 1000; }
@@ -488,7 +492,7 @@ export function withBell(m: Mode): Mode {
     unhurt: (w, i) => (!!w.bell && i >= MAX_SEATS && (cookShut(w, i) || trollShut(w, i) || lies(w, i) || atTub(w, i))) || (m.unhurt?.(w, i) ?? false),
     struck: (w, src, i, o) => (w.bell ? blowsAtBell(w, src, i, o) : undefined) ?? m.struck?.(w, src, i, o),
     noFreeze: (w, i) => (!!w.bell && (isTroll(w, i) || isPlace(w, i) || atTub(w, i))) || (m.noFreeze?.(w, i) ?? false),
-    spares: (w, i) => (!!w.bell && (isTroll(w, i) || isCook(w, i) || (watchman(w, i) >= 0 && q(w)[L.wakes] >= 0))) || (m.spares?.(w, i) ?? false),
+    spares: (w, i) => (!!w.bell && (isTroll(w, i) || isCook(w, i) || (placeNow(w) === P.watchgraves && watchman(w, i) >= 0 && q(w)[L.wakes] >= 0))) || (m.spares?.(w, i) ?? false),
     planted: (w, i) => (!!w.bell && (isTroll(w, i) || atTub(w, i))) || (m.planted?.(w, i) ?? false),
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.bell) { bellForgets(w, i); if (q(w)[L.tub] === i + 1) q(w)[L.tub] = 0; } },
     enemies: {

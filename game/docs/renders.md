@@ -2,7 +2,25 @@
 
 Part of the [game README](../README.md). How to film stills and walks without a GPU.
 
-A cloud container draws with SwiftShader, Chrome's CPU renderer, so a still of the opening costs seconds a draw, and a cold run first starts a dev server and Chrome and loads the room (about 2 min for `opening`). `scripts/walk-film.mjs` is the tool builders film with; how to keep it quick (measured on 2026-12-17: ten stills of walk S took 583 s before, 229 s warm; one changed still about 23 s warm):
+## Which tool
+
+- **A moment, a fight or a place on a dealt land:** `scripts/play3d-shot.mjs`, all the pictures you want in one call. The room is loaded once (1.5 to 2.5 min for a dealt land in the cloud), then each further moment on it takes 10 to 20 s and one in the court about 4 s, in this call and the next ones. No script of your own is needed for it:
+
+  ```
+  node scripts/play3d-shot.mjs shots/war --sheet shots/war/all.jpg \
+    --also "line=shot=landb166bef1:war-line&local=0" \
+    --also "bridge=shot=landb166bef1&local=0&stand=40,-120" \
+    --also "charge=shot=landb166bef1:war-line&local=0&frames=30&step=4&size=960x540"
+  ```
+
+  A dealt land's file has to be in `packages/client/public/lands/` first (not in git): deal it, or fetch one the public page has, `curl -o packages/client/public/lands/<id>.json https://magnevan.github.io/wizard-sim/lands/<id>.json`.
+
+  `stand=x,y[,deg]` says where the two wizards stand, `frames=N&step=T` takes N pictures T ticks apart, `size=WxH` sets the size, and `--sheet` puts everything side by side in one picture, which is cheaper to look at than each alone. The options at the page's start (`mood`, `fade` and the like) cost a new load when they change, so keep them the same across a call. `--cold` loads a page for each picture: use it to measure loading, or if a picture seems to show something from the one before. why: code/2026-12-29-stills-from-one-page
+- **A walk through the opening:** `scripts/walk-film.mjs`, below.
+
+## Walks, and keeping it quick
+
+A cloud container draws with SwiftShader, Chrome's CPU renderer, so a still of the opening costs seconds a draw, and a cold run first starts a dev server and Chrome and loads the room (about 2 min for `opening`). How to keep it quick (measured on 2026-12-17: ten stills of walk S took 583 s before, 229 s warm; one changed still about 23 s warm):
 
 - **Keep it warm:** `--warm` sends the job to this worktree's render server (`scripts/render-server.mjs`) and starts it in the background if none answers. Its first run loads the room as usual; later runs skip the load. An edit to code or content reloads its page by itself (the dev server's reload), and a job waits for that load. It serves one worktree (its port comes from the worktree's path, or `RENDER_PORT`), holds one of the two render slots, and exits after 30 idle minutes (log: `shots/render-server.log`; `curl -X POST 127.0.0.1:<port>/stop` stops it). A job with another cam, mood or size reloads the page after dropping the old one first, and a crashed page is replaced by the next job.
 - **Wait by blocking:** the call returns when the frames are written. Run it in the foreground with a timeout up to 10 min; a longer batch runs in the background and you end the turn (you are told when it exits). Never `sleep` and check a log.

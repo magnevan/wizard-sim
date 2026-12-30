@@ -1,8 +1,8 @@
 /**
- * What the party's own camp for the night sounds like, the fires people have lit on the roads, the merchant by the road, and the
+ * What the party's own camp for the night sounds like, the fires people have lit on the roads and goblins round their camp, the merchant by the road, and the
  * party's coins. Pure, like the set pieces: it reads the sim's state against the last shown step. why: design/2026-12-26-the-road-has-sounds
  */
-import { CAMP_ACT, HOLD, MAX_SEATS, NIGHT_PHASE, SIT, TRAPS, WARES, byMerchant, doused, fireOut, markerOf, nightFire, nightPhase, packHas, type World } from '@wizard-sim/sim';
+import { CAMP_ACT, HOLD, MAX_SEATS, NIGHT_PHASE, SIT, TRAPS, WARES, byMerchant, doused, fireOut, markerOf, nightFire, nightPhase, packHas, watchFires, type World } from '@wizard-sim/sim';
 import {
   composeBellsRing, composeBellsSet, composeBuy, composeCampFire, composeCampMade, composeCoins, composeCook, composeFireLit, composeFireOut, composeHorse, composeRise, composeSit, composeSnareSet,
   composeSnareSnap, composeTrapTaken, composeWagonCreaks,
@@ -15,7 +15,7 @@ const HEARD = { fire: 18, merchant: 15 };
 /** s from one sound of the merchant's horse, and of his wagon, to the next. */
 const IDLES = { horse: [6, 17], wagon: [14, 34] } as const;
 
-interface Seen { phase: number; sit: number[]; cook: boolean; trap: number[]; sprung: number[]; coins: number; goods: number }
+interface Seen { watch: boolean[]; phase: number; sit: number[]; cook: boolean; trap: number[]; sprung: number[]; coins: number; goods: number }
 
 export class CampSounds {
   private was: Seen | null = null;
@@ -32,11 +32,15 @@ export class CampSounds {
   step(w: World, dt: number, me: number): Beat[] {
     const out: Beat[] = [], r = this.rand, was = this.was, n = w.night;
     const now: Seen = this.was = {
+      watch: watchFires(w).map((f) => f.lit),
       phase: nightPhase(w), sit: n ? [...n.sit] : [], cook: !!n && n.act.includes(CAMP_ACT.cook), trap: n ? [...n.trap] : [], sprung: n ? [...n.sprung] : [],
       coins: packHas(w, 'coin'), goods: WARES.reduce((sum, t) => sum + packHas(w, t.item), 0),
     };
     if (!was || me < 0) return out;
     const b = w.bodies, x = b.x[me], y = b.y[me];
+    // (the goblins' ring of fires: as night falls all of it is lit, and by day what still burns goes out: that is nobody's doing)
+    const turned = now.watch.flatMap((lit, q) => (lit !== was.watch[q] ? [q] : []));
+    if (turned.length === 1 || now.watch.some((lit) => lit !== now.watch[0]) && turned.length) { const f = watchFires(w)[turned[0]]; out.push({ x: f.x, y: f.y, make: f.lit ? composeFireLit : composeFireOut }); }
     if (n) this.camp(w, was, now, x, y, out);
     if (w.pack && now.coins > was.coins) out.push({ x, y, make: () => composeCoins(r) });
     else if (now.coins < was.coins && now.goods > was.goods) {
@@ -82,6 +86,7 @@ export class CampSounds {
     };
     if (!fireOut(w)) look('own', nightFire(w));
     if (w.trip || w.mode.id === 'challenge') for (const f of this.fires(w)) if (!doused(w, f.n)) look(`${f.n}`, f);
+    watchFires(w).forEach((f, q) => { if (f.lit) look(`watch${q}`, f); });
     const f = best as { id: string; x: number; y: number } | null;
     return f ? [{ id: `campfire:${f.id}|fire`, x: f.x, y: f.y, gain: 1, plan: () => composeCampFire(this.rand) }] : [];
   }

@@ -1,6 +1,6 @@
 /**
  * The fights a link has picked. On the clips page (public/clips/) a link may name fights of several clips, `#<clip>.<n>,<clip>` (the
- * n-th fight of one, all of another; `@2` after it begins with the third), and each clip's page then offers just those. Each clip is a page of its own with its own build,
+ * n-th fight of one, all of another; `@<clip>.<n>` after it says which to begin with), and each clip's page then offers just those. Each clip is a page of its own with its own build,
  * so going to another's fight opens that page, with the same link. why: code/2026-12-30-recordings-are-replays
  */
 import type { Listed } from './main';
@@ -9,13 +9,13 @@ import type { Listed } from './main';
 export interface Pick { title: string; clip: string; n: number; here?: Listed; on?: boolean }
 
 /** `<clip>.<n>` or `<clip>`, comma separated: n from 1, 0 for all of it; and which of them to begin with. Anything else is no link (null). */
-export function readLink(hash: string): { of: { clip: string; n: number }[]; at: number } | null {
-  const [what, at = '-1'] = hash.replace(/^#/, '').split('@'), parts = what.split(',').map((p) => /^([a-z0-9-]+)(?:\.([1-9]\d?))?$/.exec(p));
-  return parts.every((m) => m) ? { of: parts.map((m) => ({ clip: m![1], n: Number(m![2] ?? 0) })), at: Number(at) } : null;
+export function readLink(hash: string): { of: { clip: string; n: number }[]; at: string } | null {
+  const [what, at = ''] = hash.replace(/^#/, '').split('@'), parts = what.split(',').map((p) => /^([a-z0-9-]+)(?:\.([1-9]\d?))?$/.exec(p));
+  return parts.every((m) => m) ? { of: parts.map((m) => ({ clip: m![1], n: Number(m![2] ?? 0) })), at } : null;
 }
 
-/** The page of `p`, the `at`-th of what this link picked. */
-export const linkTo = (at: number, p: Pick): string => `../${p.clip}/${location.hash.split('@')[0]}@${at}`;
+/** The page of `p`, one of what this link picked. */
+export const linkTo = (p: Pick): string => `../${p.clip}/${location.hash.split('@')[0]}@${p.clip}.${p.n}`;
 
 /** What to offer on this page, whose own fights are `own`: they, unless it was opened by a link that picked some. */
 export async function picked(own: Listed[], { pathname, hash } = location): Promise<Pick[]> {
@@ -27,7 +27,7 @@ export async function picked(own: Listed[], { pathname, hash } = location): Prom
   })));
   const from = (clip: string): Pick[] => (clip === me ? all : (names.get(clip) ?? []).map((title, i) => ({ title, clip, n: i + 1 })));
   const out = link.of.flatMap(({ clip, n }) => from(clip).filter((p) => !n || p.n === n)).map((p) => ({ ...p }));
-  const at = out[link.at], on = at?.here ? at : out.find((p) => p.here);
+  const on = out.find((p) => p.here && `${p.clip}.${p.n}` === link.at) ?? out.find((p) => p.here);
   if (!on) return all;
   on.on = true;
   return out;

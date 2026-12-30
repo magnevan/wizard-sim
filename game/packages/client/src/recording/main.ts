@@ -263,7 +263,7 @@ async function boot(): Promise<void> {
   const first = Math.max(0, shownFrom.findIndex((p) => p.on));
   for (const p of shownFrom) pick.add(new Option(p.title, p.here?.file ?? p.clip));
   pick.selectedIndex = first; pick.disabled = shownFrom.length < 2;
-  pick.onchange = () => { const p = shownFrom[pick.selectedIndex]; if (p.here) void open(p.here); else location.replace(linkTo(pick.selectedIndex, p)); };
+  pick.onchange = () => { const p = shownFrom[pick.selectedIndex]; if (p.here) void open(p.here); else location.replace(linkTo(p)); };
   touches(); keys();
   Object.assign(window, { recording: { build: { commit: BUILD_COMMIT, sim: SIM_BUILD }, go, setPlaying, landscape, follow, get stage() { return stage; }, get tape() { return tape; }, get from() { return from; } } });
   requestAnimationFrame(frame);

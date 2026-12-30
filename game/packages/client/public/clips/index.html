@@ -57,7 +57,8 @@
       const topics = new Map();
       for (const c of list) topics.set(c.topic, [...(topics.get(c.topic) ?? []), c]);
       $('list').replaceChildren(...[...topics].flatMap(([topic, of]) => { const ul = make('ul'); ul.append(...of.map(row)); return [make('h2', topic), ul]; }));
-      if (shares.length) { const ul = make('ul'); ul.append(...shares.map(share)); $('list').prepend(make('h2', 'Picked for you'), ul); }
+      const left = shares.filter((s) => s.of.every(([id]) => list.some((c) => c.id === id)));
+      if (left.length) { const ul = make('ul'); ul.append(...left.map(share)); $('list').prepend(make('h2', 'Picked for you'), ul); }
       told.hidden = list.length > 0; told.textContent = 'No clips yet.';
     };
     const look = async () => {

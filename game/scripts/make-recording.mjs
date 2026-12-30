@@ -215,7 +215,7 @@ try {
     mkdirSync(join(dir, 'files'), { recursive: true }); mkdirSync(join(dir, 'clips'), { recursive: true });
     for (const [path, body] of all) { of[path] = createHash('sha256').update(body).digest('hex').slice(0, 24); writeFileSync(join(dir, 'files', of[path]), body); }
     const made = new Date().toISOString(), id = `${made.slice(0, 16).replace(/[-:T]/g, '')}-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}`;
-    writeFileSync(join(dir, `clips/${id}.json`), JSON.stringify({ title, topic: flags.topic, made, ...build, fights: recordings.map((r) => r.title), files: of }));
+    writeFileSync(join(dir, `clips/${id}.json`), JSON.stringify({ title, topic: flags.topic, made, ...build, links: 1, fights: recordings.map((r) => r.title), files: of }));
     console.log(`clip ${id}, ${Object.keys(of).length} files. To put it on the clips page: npm run clips -- add ${dir}`);
   }
   if (flags.land) await visit(browsers[0], out, new Map(), (p) => p.setViewport(STAMP), async (p) => { await p.evaluate(playInLand); }, [recordings[0]], LAND_UNMISSED);

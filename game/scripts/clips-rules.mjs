@@ -13,10 +13,11 @@ export function linkOf(of, clips) {
   }
   return parts.join(',');
 }
-/** The fights that `names` (<clip id> or <clip id>.<n>) stand for. */
+/** The fights that `names` (<clip id> or <clip id>.<n>) stand for. A clip's page reads a link that picks fights since it says `links`; an older one shows all it has. */
 export const fightsOf = (names, clips) => names.flatMap((name) => {
   const [id, n] = name.split('.'), clip = clips.find((c) => c.id === id);
   if (!clip) throw new Error(`no clip ${id}`);
+  if (!clip.links && (names.length > 1 || n !== undefined)) throw new Error(`${id} is from before links could pick fights: share it alone and whole, or make it again`);
   if (n !== undefined && !clip.fights[n - 1]) throw new Error(`${id} has ${clip.fights.length} fights, so no ${n}`);
   return n === undefined ? clip.fights.map((_, i) => [id, i + 1]) : [[id, Number(n)]];
 });

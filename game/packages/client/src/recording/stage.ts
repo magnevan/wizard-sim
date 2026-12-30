@@ -299,7 +299,7 @@ export class Stage implements Watched {
   /** Give the graphics card back: another view takes over. */
   dispose(): void {
     this.renderer.dispose(); this.renderer.forceContextLoss();
-    this.host.querySelectorAll(':scope > :not(#wait)').forEach((e) => e.remove());
+    this.host.querySelectorAll(':scope > :not(#wait, #who)').forEach((e) => e.remove());
   }
 
   /** Pinched or wheeled by `k`. */

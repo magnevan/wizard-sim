@@ -29,7 +29,7 @@ export const HOLLOW = { r: 25, track: 45, out: 51 };
 /** The hill round the north of it: shelves high, u from the middle at which it is highest until, and u south of the middle where it is still as high and where it has run out. */
 const HILL = { high: 2, crest: 33, from: 2, to: 13 };
 /** The crown cut in the chalk on the slope west of the way in, with the road up passing just below it: its middle from the hollow's, u from there to its side and to its top, u to either side that its swords stand at, and shelves the slope rises over it, away from the camera. view3d/oath-land.ts draws it from its marker. */
-const FIGURE = { x: -26, y: 33.4, w: 12, h: 6.4, swords: 17.2, rise: 1.1 };
+const FIGURE = { x: -24, y: 35.4, w: 10.5, h: 5.4, swords: 15.2, rise: 1 };
 /** Does (x, y), from the hollow's middle, lie on the figure or within `more` u of it? */
 const onFigure = (x, y, more = 0) => Math.abs(x - FIGURE.x) < FIGURE.swords + more && Math.abs(y - FIGURE.y) < FIGURE.h + more;
 /** u from the land's edge that the middle of a place of the story is at the least: nobody there looks out over the end of the world. */
@@ -90,8 +90,12 @@ export function oathLay({ put, mark, beside, marks, things, fence, fire, bare, t
       }
       // (from the bank down to the track)
       trodden([[0, 30], [0, 38], [0, HOLLOW.track]].map(([x, y]) => [s.x + x, s.y + y]), 5, 'the white path down to the road');
-      // the crown in the chalk: nothing grows or lies on it
-      for (let x = -FIGURE.swords; x <= FIGURE.swords; x += 4.3) for (const y of [-3.4, 3.4]) wide.shut(s.x + FIGURE.x + x, s.y + FIGURE.y + y, 5.2);
+      // the crown in the chalk: nothing grows or lies on it. (The game draws it; the bare ground under it keeps the turf's own stones and tufts off)
+      const cut = (pts, w) => trodden(pts.map(([x, y]) => [s.x + FIGURE.x + x, s.y + FIGURE.y + y]), w, 'under the crown in the chalk');
+      for (const [y, w] of [[1.2, 1.5], [3.9, 1.4]]) cut([[-8.5, y], [8.5, y]], w);
+      for (const k of [-2, -1, 0, 1, 2]) cut([[k * 4.7, 1.2], [k * 5, -3]], 0.9);
+      for (const x of [-13.6, 13.6]) cut([[x, -3.4], [x, 4]], 0.5);
+      for (let x = -FIGURE.swords; x <= FIGURE.swords; x += 4.3) for (const y of [-2.8, 2.8]) wide.shut(s.x + FIGURE.x + x, s.y + FIGURE.y + y, 4.8);
       mark('figure', s.x + FIGURE.x, s.y + FIGURE.y);
       wide.shut(s.x, s.y, HOLLOW.r + 1); for (const y of [30, 36, 42]) wide.shut(s.x, s.y + y, 7);
       // where the knights he has kept shut in with stand when it is over, and Yrsa's own stone

@@ -39,7 +39,7 @@ function cakeShape(): THREE.BufferGeometry {
   return mergeGeometries(parts)!;
 }
 /** The crown cut in the chalk (tools/wilds/oath-land.mjs FIGURE), from its middle, y down the screen: half its width at the foot and at the top, where its body begins and ends under the points, how high points and valleys are, its band, and u off the ground that it is drawn. */
-const CROWN = { foot: 10.2, top: 11.6, tips: [-4.3, -5, -5.5, -5, -4.3], dips: 0.7, body: 2.9, band: [3.7, 5.9], ball: 0.85, sword: 15.6, off: 0.05, cell: 0.4 } as const;
+const CROWN = { foot: 9, top: 10.3, tips: [-3.9, -4.3, -4.7, -4.3, -3.9], dips: 0.1, body: 2.2, band: [2.9, 4.9], ball: 0.75, sword: 13.6, off: 0.2, cell: 0.4 } as const;
 /** The figure as strips laid over the ground, and with `rim` u of cut turf round it. */
 function chalkShape(at: (x: number, y: number) => THREE.Vector3, rim: number): THREE.BufferGeometry {
   const pos: number[] = [], up = CROWN.off - rim * 0.08, put = (x: number, y: number): void => { const g = at(x, y); pos.push(g.x, g.y + up, g.z); };
@@ -58,8 +58,8 @@ function chalkShape(at: (x: number, y: number) => THREE.Vector3, rim: number): T
   CROWN.tips.forEach((y, k) => disc(row(k / (points - 1), y)[0], y - 0.3, CROWN.ball));
   // a sword stands to either side, its point up
   for (const x of [-CROWN.sword, CROWN.sword]) {
-    between((u) => [x - (0.5 + rim) * Math.min(1, u * 5), -5.6 - rim + u * 8.2], (u) => [x + (0.5 + rim) * Math.min(1, u * 5), -5.6 - rim + u * 8.2], 8, 1);
-    box(x, 2.9, 1.6, 0.38); box(x, 4.2, 0.32, 1); disc(x, 5.5, 0.6);
+    between((u) => [x - (0.5 + rim) * Math.min(1, u * 5), -4.7 - rim + u * 7], (u) => [x + (0.5 + rim) * Math.min(1, u * 5), -4.7 - rim + u * 7], 7, 1);
+    box(x, 2.4, 1.5, 0.36); box(x, 3.5, 0.3, 0.9); disc(x, 4.6, 0.55);
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
 }

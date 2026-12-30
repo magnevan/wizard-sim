@@ -163,6 +163,8 @@ export class ShadesView {
   private readonly geo: THREE.InstancedBufferGeometry;
   private readonly mesh: THREE.Mesh;
   private readonly tails = new Map<number, Tail>();
+  /** Those seen next have been there a while (startOver). */
+  private there = false;
   private readonly bones = new WeakMap<Inst, (THREE.Object3D | undefined)[]>();
   private readonly bone = BONES.map(() => new THREE.Vector3());
   private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 6.5);
@@ -181,6 +183,9 @@ export class ShadesView {
     this.mesh.name = 'shades'; this.mesh.renderOrder = 2; this.mesh.frustumCulled = false;   // ?fxoff= (view3d/fx-off.ts)
   }
 
+  /** The world was put to another moment: whoever stands there is drawn whole, not as they come. */
+  startOver(): void { this.tails.clear(); this.there = true; }
+
   /** After Bodies3D.update(), at sim time t (s). */
   sync(w: World, t: number, bodies: Bodies3D, cam: THREE.Camera): void {
     if (!this.mesh.parent) this.parent.add(this.mesh);
@@ -192,7 +197,7 @@ export class ShadesView {
       const drawn = inst.root.parent!.position, at = new THREE.Vector3(simX(drawn.x), drawn.y, simY(drawn.z)), key = dead < 0 ? who : who + MAX_BODIES;
       let tail = this.tails.get(key);
       if (!tail && dead >= 0) { tail = this.tails.get(who); this.tails.delete(who); }
-      if (!tail) tail = { q: LAG.map(() => at.clone()), t, amount: dead < 0 ? 0 : 1 };
+      if (!tail) tail = { q: LAG.map(() => at.clone()), t, amount: dead < 0 && !this.there ? 0 : 1 };
       this.tails.set(key, tail);
       const dt = t - tail.t, own = tail.q;
       tail.t = t;
@@ -203,6 +208,7 @@ export class ShadesView {
       if (this.frustum.intersectsSphere(this.sphere)) seen.push({ who, inst, face, gone: dead < 0 ? 0 : Math.min(1, dead / SHADE_GONE), at, tail, far: this.sphere.center.distanceToSquared(cam.position) });
     }
     for (const [k, tail] of this.tails) if (t - tail.t > 1 || tail.t > t || (k >= MAX_BODIES && tail.t !== t)) this.tails.delete(k);
+    this.there = false;
     // the far ones first: each is laid over those behind it
     seen.sort((a, c) => c.far - a.far);
     const n = Math.min(MAX, seen.length);

@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CARTER, carterDeer, carterNow, isDark, type World } from '@wizard-sim/sim';
 import { kitModel } from '../world/kit-render';
 import { moodLit } from '../world/mood';
-import { LANTERN } from './kit-scene';
+import { LANTERN } from './lantern';
 import { TownLamps, type LampKind } from './town-lamps';
 
 /** The cart's wheels in its one mesh (model u; its shafts point to -x): where their middle is, how big they are, and from how far out they begin. */

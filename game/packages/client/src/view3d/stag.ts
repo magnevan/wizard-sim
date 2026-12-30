@@ -20,7 +20,7 @@ import { hash } from './fx/math';
 import { Pelt, type PeltSpec } from './pelt';
 import { BonePose, headShows, litAt, poseStag, shaken, stagActs, type StagActs } from './stag-moments';
 import { STAG_AT } from '../scene-times';
-import { LANTERN as FLAMES } from './kit-scene';
+import { LANTERN as FLAMES } from './lantern';
 import { castsNow } from './lamp-shade';
 import { TownLamps } from './town-lamps';
 

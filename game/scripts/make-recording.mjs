@@ -2,9 +2,10 @@
 // opens on a phone. Builds the page (recording.html), plays each recording once in headless Chrome to see which files it asks for,
 // and writes a folder with those files only, ready to publish as an artifact. The folder carries its own build of the rules, so a
 // recording stays right when they change later.
-// Usage: npm run recording -- <file>[=title] ... [--title "page title"] [--out shots/recording] [--no-build] [--shots 5,20] [--land] [--clip dir --topic t]
+// Usage: npm run recording -- <file>[=title] ... [--title "page title"] [--out shots/recording] [--no-build] [--shots 5,20] [--lands dir] [--land] [--clip dir --topic t]
 //   <file>: { v: 1, legs: [leg], began } (a leg of match-log.ts), or a report from the game (.json or .json.gz; its longest leg, or --leg n)
 //   --shots: also saves a picture of the first recording at these seconds, at a phone's size
+//   --lands <folder>: where the generated land a fight was on lies as <id>.json (and <id>.bin); packages/client/public/lands by default
 //   --land: also packs the room the first fight was in, some 25 MB more, fetched only when "Landscape" is pressed
 //   --clip (with --topic, what it is about, such as "Wizard AI"): also writes it, landscape and all, for scripts/clips.mjs to add to the clips page
 // A fight must have been played on this checkout's rules: the script says so when the hashes part. Older ones: check that commit out.
@@ -21,7 +22,7 @@ import { CLIENT, launchChrome } from './serve.mjs';
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..'), DIST = join(CLIENT, 'dist-recording');
 const args = process.argv.slice(2), flags = {}, files = [];
 for (let i = 0; i < args.length; i++) { if (args[i] === '--no-build') flags.noBuild = true; else if (args[i] === '--land') flags.land = true; else if (args[i].startsWith('--')) flags[args[i].slice(2)] = args[++i]; else files.push(args[i]); }
-if (!files.length) { console.error('npm run recording -- <file>[=title] ... [--title t] [--out dir] [--no-build] [--shots 5,20] [--land] [--clip dir --topic t]'); process.exit(1); }
+if (!files.length) { console.error('npm run recording -- <file>[=title] ... [--title t] [--out dir] [--no-build] [--shots 5,20] [--lands dir] [--land] [--clip dir --topic t]'); process.exit(1); }
 if (flags.clip && !flags.topic) throw new Error('a clip needs a --topic: the page groups them by it');
 if (flags.clip && existsSync(flags.clip)) throw new Error(`${flags.clip} is there already: a clip goes in a folder of its own`);
 const out = resolve(flags.out ?? join(GAME, 'shots/recording')), title = flags.title ?? 'Wizard Sim recording';
@@ -33,7 +34,7 @@ const recordings = files.map((f, n) => {
   if (!legs?.length) throw new Error(`${path}: no match in it`);
   const leg = flags.leg !== undefined ? legs[Number(flags.leg)] : legs.reduce((a, b) => (b.ticks > a.ticks ? b : a)), name = basename(path).replace(/\.json(\.gz)?$/, '');
   // (the frame times and notes of a report aren't shown, so they aren't sent)
-  return { file: `${n + 1}.json`, title: cut < 0 ? name : f.slice(cut + 1), json: JSON.stringify({ v: 1, legs: [{ ...leg, notes: [], times: [] }], began: j.began }) };
+  return { file: `${n + 1}.json`, room: leg.room, title: cut < 0 ? name : f.slice(cut + 1), json: JSON.stringify({ v: 1, legs: [{ ...leg, notes: [], times: [] }], began: j.began }) };
 });
 
 if (!flags.noBuild) {
@@ -79,9 +80,9 @@ async function visit(browser, root, extra, before, each, which = recordings, unm
   return asked;
 }
 
-/** In the page: the whole recording as each of its players is followed, at the size of a stamp, drawn every `every` ticks as it plays. */
-const playSmall = async (every) => {
-  const { recording: x } = window, { stage, tape } = x, r = stage.renderer, used = new Set(), had = r.info.programs.length, late = [], t0 = performance.now(), whose = tape.seat, heard = new Set();
+/** In the page: the whole recording as each of its players is followed, at the size of a stamp, drawn every `least` ticks as it plays, or less often if it is longer than a minute (at least twice a second: what is never drawn is left out). */
+const playSmall = async (least) => {
+  const { recording: x } = window, every = Math.max(least, Math.min(30, Math.round((least * (x.tape.end - x.from)) / 3600))), { stage, tape } = x, r = stage.renderer, used = new Set(), had = r.info.programs.length, late = [], t0 = performance.now(), whose = tape.seat, heard = new Set();
   stage.small();
   for (const seat of [whose, ...tape.players.filter((p) => p !== whose)]) {
     x.follow(seat); x.go(x.from);
@@ -106,23 +107,26 @@ const watchPictures = (p) => p.evaluateOnNewDocument(() => {
   for (const f of ['texImage2D', 'texSubImage2D']) { const was = WebGL2RenderingContext.prototype[f]; WebGL2RenderingContext.prototype[f] = function (...a) { const im = a.at(-1); if (im instanceof HTMLImageElement) window.drawnWith.add(im.src); return was.apply(this, a); }; }
 });
 const picturesDrawn = async (p) => (await p.evaluate(() => [...window.drawnWith])).filter((u) => u.startsWith('http')).map((u) => decodeURIComponent(new URL(u).pathname.slice(1)));
-/** In the page: the whole recording over its landscape, drawn once a second of it (the first time, once that is built). Returns the seconds it took. */
+/** In the page: the whole recording over its landscape, drawn once a second of it, or every other second if it is long (the first time, once that is built). Returns the seconds it took. */
 const playInLand = async () => {
   const { recording: x } = window, t0 = performance.now();
   if (!document.getElementById('land').dataset.up) { await x.landscape(); document.getElementById('land').dataset.up = '1'; }
   if (!document.getElementById('wait').hidden || !x.tape) throw new Error(document.getElementById('told').textContent);
   x.setPlaying(false);
-  const whose = x.tape.seat;
+  const whose = x.tape.seat, every = Math.max(60, Math.min(120, Math.round((x.tape.end - x.from) / 60)));
   for (const seat of [...x.tape.players.filter((p) => p !== whose), whose]) {
     x.follow(seat); x.go(x.from);
-    for (let n = 0; !x.tape.over; n++) { x.stage.beforeStep(x.tape.world); x.tape.step(); x.stage.afterStep(x.tape.world); if (n % 60 === 0) { x.stage.draw(x.tape.world, 0, 1, x.tape.next); await new Promise((ok) => setTimeout(ok)); } }
+    for (let n = 0; !x.tape.over; n++) { x.stage.beforeStep(x.tape.world); x.tape.step(); x.stage.afterStep(x.tape.world); if (n % every === 0) { x.stage.draw(x.tape.world, 0, every / 60, x.tape.next); await new Promise((ok) => setTimeout(ok)); } }
   }
   return (performance.now() - t0) / 1000;
 };
-/** (settled/ is asked for in case it is there: world/settled.ts) */
-const LAND_UNMISSED = /^(favicon.ico|settled\/.*)$/, STAMP = { width: 160, height: 300 };
+/** (how a scene has weathered is asked for in case it is there: world/settled.ts) */
+const LAND_UNMISSED = /^(favicon.ico|settled\/.*|lands\/.*\.bin)$/, STAMP = { width: 160, height: 300 };
 
-const chrome = (renderSlot = true) => launchChrome({ headless: true, renderSlot, protocolTimeout: 600000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+/** The lands the fights were on that `--lands` has, at the addresses the page asks for them. */
+const landFiles = () => (flags.lands ? [...new Set(recordings.map((r) => r.room))].filter((id) => /^land[0-9a-f]+$/.test(id)).flatMap((id) => ['json', 'bin'].map((x) => [`lands/${id}.${x}`, join(flags.lands, `${id}.${x}`)])).filter(([, f]) => existsSync(f)).map(([path, f]) => [path, readFileSync(f)]) : []);
+
+const chrome = (renderSlot = true) => launchChrome({ headless: true, renderSlot, protocolTimeout: 1800000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const browsers = [await chrome()];
 /** Each recording by itself, two at a time: without a graphics card a browser draws on one core. `also`: one more job among them. */
 async function apart(job, also) {
@@ -132,7 +136,8 @@ async function apart(job, also) {
 }
 try {
   // once to see what is drawn with: which files are asked for, which pictures reach the graphics card, which materials compile
-  const used = new Set(), drawn = new Set(), pictures = new Set(), asked = new Set(), more = new Set(), inLand = flags.land || flags.clip, extra = new Map([['index.html', page], ...recordings.map((r) => [`recordings/${r.file}`, r.json])]);
+  const used = new Set(), drawn = new Set(), pictures = new Set(), asked = new Set(), more = new Set(), inLand = flags.land || flags.clip, extra = new Map([['index.html', page], ...recordings.map((r) => [`recordings/${r.file}`, r.json]), ...landFiles()]);
+  const bodyOf = (path) => extra.get(path) ?? (existsSync(join(DIST, path)) ? readFileSync(join(DIST, path)) : null);
   await apart(async (b, one) => {
     const got = await visit(b, DIST, new Map([...extra, ['recordings/index.json', index([], [one])]]), async (p) => {
       p.on('request', (q) => { if (q.resourceType() === 'image') pictures.add(decodeURIComponent(new URL(q.url()).pathname.slice(1))); });
@@ -162,12 +167,12 @@ try {
   // (the pictures of the HUD, hud/, are the page's own and stay files; so does code)
   const pack = {}, whole = new Map(), loose = new Map(), land = new Map();
   let blank = 0;
-  for (const path of more) if (!path.startsWith('audio/') && existsSync(join(DIST, path))) { if (asked.has(path)) drawn.add(path); else land.set(path, readFileSync(join(DIST, path))); }   // (one the room draws with too is sent whole)
+  for (const path of more) if (!path.startsWith('audio/')) { if (asked.has(path)) drawn.add(path); else { const body = bodyOf(path); if (body) land.set(path, body); } }   // (one the room draws with too is sent whole)
   if (inLand && ![...land.keys()].some((f) => f.endsWith('.glb'))) throw new Error('the landscape asked for no models: did it load?');
   const file = (path) => !path.startsWith('assets/') || /\.(js|css|json)$/.test(path);
   for (const path of asked) {
     if (path.startsWith('audio/')) continue;   // (packed below)
-    const body = extra.get(path) ?? readFileSync(join(DIST, path));
+    const body = bodyOf(path);
     if (file(path)) { whole.set(path, body); continue; }
     const idle = pictures.has(path) && !drawn.has(path);
     if (idle) blank++;

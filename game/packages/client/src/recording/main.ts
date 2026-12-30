@@ -4,9 +4,10 @@
  * showing what happened whatever the rules become. Reads recordings/index.json, what make-recording.mjs noted.
  * why: code/2026-12-30-recordings-are-replays
  */
-import { elementName } from '@wizard-sim/sim';
+import { elementName, useLands, type RoomDef } from '@wizard-sim/sim';
 import { rules } from '@wizard-sim/rules';
 import { BUILD_COMMIT, SIM_BUILD } from '../build-id';
+import { fetchLand } from '../lands';
 import type { LegFile } from '../match-log';
 import { TEAMS } from '../art/px';
 import type { LandStage } from './land-stage';
@@ -31,6 +32,8 @@ const SPEEDS = [1, 0.5, 0.25, 2];
 const PLAY = '<svg viewBox="0 0 18 18"><path d="M4 1v16l13-8z"/></svg>', PAUSE = '<svg viewBox="0 0 18 18"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg>';
 
 const HEARD = '<svg viewBox="0 0 18 18"><path d="M1 6h4l5-4v14l-5-4H1z"/><path d="M12 5.5a5 5 0 010 7M14 3a8 8 0 010 12" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>', MUTE = '<svg viewBox="0 0 18 18"><path d="M1 6h4l5-4v14l-5-4H1z"/><path d="M12 6l5 6M17 6l-5 6" stroke="currentColor" stroke-width="1.6"/></svg>';
+
+useLands((id) => fetchLand(id).then((l) => l.room as RoomDef));
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const view = $('view'), wait = $('wait'), told = $('told'), bar = $('bar'), pick = $<HTMLSelectElement>('pick'), play = $('play'), speedKey = $('speed'), landKey = $('land'), time = $('time'), about = $('about'), who = $('who');

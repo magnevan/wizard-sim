@@ -124,6 +124,7 @@ export * from './ox';
 export * from './stag';
 export * from './sledge';
 export * from './class';
+export { damageWall } from './walls';
 export { SLEDGE_ROOM } from './sledge-room';
 export { CLASS_ROOM } from './class-room';
 export { WAR, armyNow, fortFight, inWar, nearWar, warSite } from './war';

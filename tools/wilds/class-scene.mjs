@@ -16,7 +16,7 @@ let seed = 20261231;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
 const round = (v) => Math.round(v * 100) / 100, spin = () => Math.floor(rnd() * 360);
 /** u: the floor's north side, how deep a bench is, half their width and the ramps' outer side, the brink to the south and how wide the way out is. */
-const FOOT = 34, DEEP = 4, HALF = 14, SIDE = 18, BRINK = 68, RISE = 0.6; // (RISE in metres: 1 u)
+const FOOT = 38, DEEP = 4, HALF = 14, SIDE = 18, BRINK = 68, RISE = 0.6; // (RISE in metres: 1 u)
 /** Half the floor's width at y. */
 const half = (y) => (y < FOOT ? SIDE : y > 60 ? 12 + (BRINK - y) * 0.75 : 21 + 1.4 * Math.sin(y * 0.4));
 const bench = (y) => Math.ceil((FOOT - y) / DEEP); // 1 to 3 on the benches
@@ -42,10 +42,10 @@ for (let k = 0; k < 4; k++) marker(`start-${k}`, (k - 1.5) * 2.4, BRINK - MY - 3
 marker('crystal-0', 0, 0); marker('vidar-0', -2.1, 0.5); marker('rim-0', 0, 15); marker('source-0', 14.5, 8); marker('gaute-0', -19, -1);
 for (let k = 1; k <= 3; k++) { marker(`row-${k}`, 0, FOOT - MY - (k - 1) * DEEP - DEEP / 2); }
 marker('late-0', -18, FOOT - MY - 3 * DEEP + 1.5); marker('late-1', 18, FOOT - MY - 3 * DEEP + 1.5); marker('bell-0', 0, FOOT - MY - 3 * DEEP + 1.2);
-marker('timetable-0', 7.5, -9.2); marker('village-0', 0, BRINK - MY + 24);
+marker('timetable-0', 8.5, -6.4); marker('village-0', 0, BRINK - MY + 24);
 
 // chalk that has come down along the sides, and thorn and gorse on the turf round the rim
-for (const [x, y] of [[-17.4, -2.2], [17, -2.6], [-18, 7.5], [16.6, 12], [-9.6, 17.6]]) put(rnd() < 0.5 ? 'dress.chalk-boulder' : 'dress.chalk-boulder-low', x, y);
+for (const [x, y] of [[-18.6, 1.8], [17.8, 0.6], [-18, 7.5], [16.6, 12], [-9.6, 17.6]]) put(rnd() < 0.5 ? 'dress.chalk-boulder' : 'dress.chalk-boulder-low', x, y);
 for (let y = 8; y < 54; y += 6) for (const s of [-1, 1]) {
   const x = s * (30 + rnd() * 7);
   put(['setpiece.tree-thorn', 'setpiece.bush-yellow', 'setpiece.bush-lilac', 'dress.down-flowers', 'dress.down-flowers-blue'][Math.floor(rnd() * 5)], x, y - MY + rnd() * 3);

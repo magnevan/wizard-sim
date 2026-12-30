@@ -46,7 +46,7 @@ import { wildPlants } from './wild-plants';
 import { cliffIvy, endRubble, footPlants, openTurf, rimStones } from './cliff-dress';
 import { buildingTufts, clearFeet, contactFilm, feetOf, groundPlan, type Foot } from './kit-contact';
 import { rootOutlines } from './root-feet';
-import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
+import { CUT_CHALK, CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
 import { cliffLips, LIP, LIP_OVER, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import type { FootTuft } from './kit-steps';
@@ -1681,20 +1681,21 @@ export function sides(rings: number[][][], top: number, bottom: number, earth = 
 
 // ---- worked faces: a cliff.face at whose foot is a quarry (kit-cut.ts) ----
 /** The quarry's stone: its tile (textures/), u a repeat, its tone, darker and redder than the floor so the levels read (the tops are paler than either: CUT_PAINT, kit-ground.ts groundBench). */
-export const CUT_STONE = { tile: 'dressed-stone', u: 6, tone: [0.60, 0.40, 0.262] };
-let cutMat: THREE.MeshStandardMaterial | null = null;
+export const CUT_STONE = { tile: 'dressed-stone', u: 6, tone: [0.60, 0.40, 0.262], /** where the land is chalk */ chalk: [0.66, 0.68, 0.70] };
+const cutMats: (THREE.MeshStandardMaterial | undefined)[] = [];
 function CUT_MAT(): THREE.MeshStandardMaterial {
-  if (cutMat) return cutMat;
+  const chalk = landName() === 'chalk', made = cutMats[+chalk];
+  if (made) return made;
   const tile = RAW[CUT_STONE.tile];
   if (!tile) return mat(0xc99a6c);
-  const m = cutMat = triplanar(tile, CUT_STONE.u, undefined, true), prev = m.onBeforeCompile, key = m.customProgramCacheKey;
-  m.color.setRGB(...(CUT_STONE.tone as [number, number, number]));
+  const m = cutMats[+chalk] = triplanar(tile, CUT_STONE.u, undefined, true), prev = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.color.setRGB(...((chalk ? CUT_STONE.chalk : CUT_STONE.tone) as [number, number, number]));
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCut; attribute vec2 aCutAt;\nvarying vec4 vCut; varying vec2 vCutAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCut = aCut; vCutAt = aCutAt;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${CUT_DECL}`).replace('#include <color_fragment>', `#include <color_fragment>\n${CUT_PAINT}`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${CUT_DECL}`).replace('#include <color_fragment>', `#include <color_fragment>\n${chalk ? CUT_CHALK : CUT_PAINT}`);
   };
-  m.customProgramCacheKey = () => `${key.call(m)}cut`;
+  m.customProgramCacheKey = () => `${key.call(m)}cut${chalk ? '-chalk' : ''}`;
   return m;
 }
 /** The scene's floors, for the steps that stand on a worked face's foot (buildKit). */

@@ -111,7 +111,7 @@ export interface ClassNow {
   phase: number; t: number; vidar: number; hp: number; /** Of three rounds, how much of this one's third he has lost (0 to 1). */ lost: number;
   shield: boolean; /** How whole his Shield is, 0 to 1. */ pool: number; /** The row whose turn it is, and how far wound up (0 to 1; past it, 0). */ turn: number; winds: number;
   /** The step he does himself (a row), and s into it. */ self: number; selfT: number; does: number; doesT: number; /** The element he is warded against. */ ward: number;
-  closed: number; bell: number; /** Slices sawn off the crystal: 0 to 3. */ slices: number; /** Where chalk is about to fall, and s until it lands. */ chalk: readonly { x: number; y: number; t: number }[];
+  closed: number; bell: number; /** s since it was last rung. */ rang: number; /** Slices sawn off the crystal: 0 to 3. */ slices: number; /** Where chalk is about to fall, and s until it lands. */ chalk: readonly { x: number; y: number; t: number }[];
 }
 export function classNow(w: World): ClassNow | null {
   const q = w.klass;
@@ -120,7 +120,7 @@ export function classNow(w: World): ClassNow | null {
   return {
     phase, t: st[S.t], vidar: st[S.vidar] - 1, hp, lost: phase >= 1 && phase <= 3 ? Math.max(0, Math.min(1, (top - hp) / CLASS.share)) : 0, shield: shieldUp(w), pool: at[A.poolMax] ? at[A.pool] / at[A.poolMax] : 1,
     turn: phase === CLASS_PHASE.lesson ? st[S.turn] : 0, winds: st[S.turn] && into < T(CLASS.lesson.winds) ? into / T(CLASS.lesson.winds) : 0, self: st[S.self], selfT: st[S.selfT] / 60, does: st[S.does], doesT: st[S.doesT] / 60, ward: st[S.ward],
-    closed: st[S.closed], bell: st[S.bell] - 1, slices: Math.min(3, st[S.slices]),
+    closed: st[S.closed], bell: st[S.bell] - 1, rang: phase === CLASS_PHASE.place ? CLASS.place.rings - st[S.ring] / 60 : 99, slices: Math.min(3, st[S.slices]),
     chalk: [0, 1, 2].filter((k) => st[S.chalk + k] > 0).map((k) => ({ x: at[A.chalk + 2 * k], y: at[A.chalk + 2 * k + 1], t: st[S.chalk + k] / 60 })),
   };
 }

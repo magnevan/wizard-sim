@@ -6,7 +6,7 @@
  * why: design/2026-12-29-the-army-marches
  */
 import * as THREE from 'three';
-import { ARCH, KIND, MARCH, MAX_BODIES, MAX_SEATS, OATH_PHASE, marchNow, oathNow, oathSite, type MarchNow, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MARCH, MAX_BODIES, MAX_SEATS, OATH_PHASE, landDrum, marchNow, oathNow, oathSite, type MarchNow, type World } from '@wizard-sim/sim';
 import drumUrl from '../../../../content/assets/goblins/wardrum.glb?url';
 import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
@@ -99,7 +99,8 @@ export class OathArmy {
     const m = marchNow(w), t = (w.clock[0] + alpha) / 60, o = this.o, b = w.bodies, now = oathNow(w)!;
     const ease = 1 - Math.exp(-clamp(t - this.eased, 0, 0.1) * 9); this.eased = t;
     let f = 0, d = 0, q = 0;
-    for (const block of m?.blocks ?? []) {
+    const alone = landDrum(w);
+    for (const block of [...(m?.blocks ?? []), ...(alone ? [{ ...alone, members: [] as number[], turning: 0, halted: false }] : [])]) {
       const level = block.on && !block.turning ? 1 : 0;
       for (const i of block.members) {
         if (b.hp[i] <= 0 || f >= 40) continue;
@@ -115,7 +116,7 @@ export class OathArmy {
       }
       const i = block.drummer;
       if (i < 0 || b.hp[i] <= 0 || b.down[i] > 0 || d >= 2) continue;
-      const [x, y] = drawnAt(i), face = b.face[i] * TAU, jump = m!.on && !block.halted ? 0.08 * Math.exp(-block.beat * 9) * Math.cos(block.beat * 40) : 0;
+      const [x, y] = drawnAt(i), face = b.face[i] * TAU, jump = block.on && !block.halted ? 0.08 * Math.exp(-block.beat * 9) * Math.cos(block.beat * 40) : 0;
       if (this.drums) { o.position.copy(ground(x + Math.cos(face) * DRUM_AHEAD, y + Math.sin(face) * DRUM_AHEAD)); o.rotation.set(0, i, 0); o.scale.set(1 + jump / 2, 1 - jump, 1 + jump / 2); o.updateMatrix(); this.drums.setMatrixAt(d++, o.matrix); }
       for (const left of [false, true]) {
         const hand = palm(i, left);

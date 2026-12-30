@@ -62,6 +62,8 @@ export class OathSounds {
       // (the blow that breaks the line is one sound; on the graves it is stone on the ground, as its dust says)
       else if (onLine(w, e) && !w.events.some((q) => q.kind === 'note' && q.ev === EV.lineBreaks)) out.push({ x, y, make: () => composeKing('hammers', r) });
       else if (e.ev === EV.lineBreaks) out.push({ x, y, make: () => composeKing('breaks', r) });
+      // (a sworn knight goes down on one knee, all his iron with him)
+      else if (e.ev === EV.knightYields) out.push({ x, y, make: () => composeKing('sets', r) });
       else if (e.ev === EV.kingHorn) out.push({ x, y, make: () => composeHornBlast() });
       else if (e.ev === EV.doorCatches) out.push({ x, y, make: () => composeDoor('catches', r) });
       else if (e.ev === EV.doorAsh) out.push({ x, y, make: () => composeDoor('burnt', r) });

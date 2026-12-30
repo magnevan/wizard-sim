@@ -16,6 +16,7 @@ import { strewFinds } from './finds.mjs';
 import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
 import { furrowCamp, furrowYard, planFurrow, tellFurrow } from './furrow-land.mjs';
+import { HOLLOW, OATH_EDGE, cutUp, hollowShut, hollowUp, planOath, tellOath } from './oath-land.mjs';
 import { ODD, ODD_FROM, REACH, SIGNS, TROUBLES, dealTroubles, farFor } from './land-story.mjs';
 import { PLACES } from './roads.mjs';
 import { MINE, cliffAt, mineAt } from './mine.mjs';
@@ -32,7 +33,7 @@ const VERGE = 13, FIELD = 64, WOOD = 25, VEIL = 16;
 /** The same for a trunk taller than the camera (trip-scene.mjs). */
 const CAMERA = 34;
 /** The troubles that are told by people of their own (sim land-tales.ts), and u along the way from the start that the first of them waits: no nearer, no further, and at best; `next`: road points from the first to the second of the gang's. */
-const TOLD = new Set(['taking', 'chief', 'lamps', 'furrow', 'war', 'class', 'lake', 'cult']), TALE = { from: 46, to: 260, best: 90, next: [14, 45] };
+const TOLD = new Set(['taking', 'chief', 'lamps', 'furrow', 'war', 'class', 'lake', 'cult', 'oath']), TALE = { from: 46, to: 260, best: 90, next: [14, 45] };
 /** u between the middles of two stops, at the least. */
 const APART = 78;
 /** m the water lies under its banks. */
@@ -244,8 +245,32 @@ function pitTrack() {
   edges.push({ a: n0, b: n1, track: 'pit', mid, pts: evenly([at2(n0), ...line.slice(1, -1), at2(n1)], 2) });
   return true;
 }
+/** The king's track (oath-land.mjs `hollow`): across the screen south of his hollow, below the bank he is brought out on, and off to a road at either end. */
+function hollowTrack() {
+  /** u from the hollow's middle that stay free of roads: up the screen where its hill runs out, down it, and to either side. */
+  const UP = 58, DOWN = 62, SIDE = 58, y1 = HOLLOW.track, all = edges.filter((e) => !e.out && !e.track).flatMap((e) => e.pts.map((p, i) => ({ e, i, p }))).filter((q) => q.i % 9 === 4 && q.i * 2 > 34 && (q.e.pts.length - q.i) * 2 > 34 && !wetAt(...q.p)), roads = edges.flatMap((e) => e.pts.filter((_, i) => i % 3 === 0)), villages = nodes.filter((n) => village.has(n.place));
+  const off = (p, but = []) => roads.reduce((d, q) => (but.some((o) => dist(o, q) < 40) ? d : Math.min(d, dist(p, q))), Infinity);
+  let best = null;
+  for (let q = 0; q < 20000; q++) {
+    const a = all[Math.floor(rnd() * all.length)], b = all[Math.floor(rnd() * all.length)], mid = [(a.p[0] + b.p[0]) / 2 + (rnd() - 0.5) * 110, (a.p[1] + b.p[1]) / 2 + (rnd() - 0.5) * 110].map((v) => Math.round(v / G) * G), long = dist(a.p, mid) + dist(b.p, mid);
+    if (a.p[0] > mid[0] - 50 || b.p[0] < mid[0] + 50 || long > 460 || (best && long > best.long) || roads.some((p) => Math.abs(p[0] - mid[0]) < SIDE && p[1] > mid[1] - UP && p[1] < mid[1] + DOWN)) continue;
+    if (villages.some((n) => dist(at2(n), mid) < PLACES.village.r + PLACES.hollow.r + 14)) continue;
+    let wet = false; for (let y = -UP; y <= DOWN && !wet; y += 6) for (let x = -SIDE; x <= SIDE && !wet; x += 6) wet = wetAt(mid[0] + x, mid[1] + y);
+    if (wet) continue;
+    const y = mid[1] + y1, line = evenly(smooth(evenly([a.p, [mid[0] - 34, y], [mid[0] + 34, y], b.p], 4), 3), 2);
+    if (line.filter((p) => wetAt(...p)).length > 8 || line.some((p) => dist(p, a.p) > 20 && dist(p, b.p) > 20 && off(p, [a.p, b.p]) < 17) || villages.some((n) => line.some((p) => dist(at2(n), p) < 74))) continue;
+    best = { long, a, b, mid, line };
+  }
+  if (!best) return false;
+  const { a, b, mid, line } = best, n0 = crossing(a.e, a.i), o = onRoads(b.p), n1 = crossing(o.e, o.i);
+  edges.push({ a: n0, b: n1, track: 'hollow', mid, pts: evenly([at2(n0), ...line.slice(1, -1), at2(n1)], 2) });
+  return true;
+}
 /** The tracks that are laid by a rule of their own. */
-const OWN_TRACK = { fort: fortTrack, mine: mineTrack, pit: pitTrack, lake: lakeTrack };
+const OWN_TRACK = {
+  fort: fortTrack, mine: mineTrack, pit: pitTrack, lake: lakeTrack,
+  hollow: hollowTrack,
+};
 /** The point of a track that its place lies at: half way, or the nearest there is to the place it was given. */
 const midOf = (e) => (e.mid ? e.pts.reduce((m, p, i) => (dist(p, e.mid) < dist(e.pts[m], e.mid) ? i : m), 0) : (e.pts.length - 1) >> 1);
 /** What this land is about (land-story.mjs): the first of the troubles it is dealt whose cause has room off the roads. Those the cause has working for it elsewhere come if they have room. */
@@ -390,6 +415,7 @@ const nodeFree = (p, r) => nodes.every((n) => dist(at2(n), p) > r + 6);
 function room(id, e, i, apart = APART) {
   const s = spotOn(id, e, i), c = [s.x, s.y], half = (s.r + 8) / 2;
   if (i - half < 3 || i + half > e.pts.length - 4 || s.far < 60 || early(id, e, i)) return null;
+  if (trouble.name === 'oath' && Math.min(s.x - x0, x0 + W * G - s.x, s.y - y0, y0 + H * G - s.y) < OATH_EDGE) return null;
   if (id === 'hold' && Math.abs(s.ux) < 0.85) return null; // (its gate looks down the screen, so the road has to run across it)
   if (s.on !== undefined && PLACES[id].on === 'slope') { if (!e.ramps.some((r) => r.to > r.from && Math.abs(r.i + Math.round((s.r + LEN / 2 - 6) / 2) - i) < 3)) return null; } else if (e.ramps.some((r) => Math.abs(r.i - i) * 2 < s.r + LEN / 2 + 6)) return null;
   if (ramps.some((r) => r.e !== e && dist([r.x, r.y], c) < s.r + LEN) || decks.some((d) => dist([d.x, d.y], c) < s.r + d.half * 2 + 2) || !nodeFree(c, s.r)) return null;
@@ -437,9 +463,10 @@ function early(id, e, i) { if (trouble.name !== 'cult' || (id !== 'procession' &
 // the stop that makes it this trouble, before any other. With no room for it the land has another that comes from the same place, or else goes without
 let furrow = null; // (that one's places are laid all at once, round the way from the bell to the farm)
 const layFurrow = () => (furrow = planFurrow({ edges, decks, slots, start, hubs, village: PLACES.village.r, camp: cause, room, take: (s) => { used.add(s.id); spots.push(s); }, drop: (s) => { used.delete(s.id); spots.splice(spots.indexOf(s), 1); } }));
-trouble = [trouble, ...dealt.filter((t) => t.name !== trouble.name && t.cause === trouble.cause && `${t.tracks}` === `${trouble.tracks}`)].find((t) => (t.name === 'furrow' ? layFurrow() : t.name === 'cult' ? layCult() : !t.must || nearestTo([t.must], REACH / 3, (REACH * 2) / 3 + 0.06))) ?? trouble;
+trouble = [trouble, ...dealt.filter((t) => t.name !== trouble.name && t.cause === trouble.cause && `${t.tracks}` === `${trouble.tracks}`)].find((t) => (t.name === 'furrow' ? layFurrow() : t.name === 'cult' ? layCult() : t.name === 'oath' ? planOath({ slots, start, room, cause, take: (s) => { used.add(s.id); spots.push(s); } }) : !t.must || nearestTo([t.must], REACH / 3, (REACH * 2) / 3 + 0.06))) ?? trouble;
 if (trouble.name === 'cult' && !used.has('pickets')) throw new Error('no place for those with the spade and the wagon on the way to the pit');
 if (trouble.name === 'furrow' && !furrow) throw new Error('no room for the long furrow');
+if (trouble.name === 'oath' && !used.has('cutting')) throw new Error('no road for the white cutting');
 // the village nearest to it has it worst, the others are at peace
 [...hubs].sort((a, b) => share(a.x, a.y) - share(b.x, b.y)).forEach((h, k) => { h.id = [trouble.hub, 'calm', 'calm2'][k]; h.robbed = !k && trouble.name === 'taking'; });
 /** The fight on a bridge (`bridge`): a road's own bridge, the longest that has level road and nobody else's stop at
@@ -449,6 +476,7 @@ if (trouble.roads.includes('bridge')) for (const d of [...decks].sort((a, b) => 
   if (used.has('bridge') || share(d.x, d.y) > REACH || d.e.track || d.e.out || d.far < 5 || d.far > 15 || s.far < 60 || d.i * 2 < s.r + 16 || (d.e.pts.length - d.i) * 2 < s.r + 16 || !nodeFree(c, s.r)) continue;
   if (ramps.some((r) => dist([r.x, r.y], c) < s.r + LEN / 2 + 8) || decks.some((o) => o !== d && dist([o.x, o.y], c) < s.r + o.far + 6) || spots.some((o) => dist([o.x, o.y], c) < Math.max(APART, o.r + s.r + 14)) || edges.some((o) => o !== d.e && o.pts.some((p) => dist(p, c) < s.r + 3))) continue;
   s.x = d.x; s.y = d.y; s.ux = d.ux; s.uy = d.uy; used.add('bridge'); spots.push(s);
+  if (trouble.name === 'oath') s.id = 'doorbridge'; // (the dead hold it, with doors: oath-land.mjs)
 }
 /** Points up to 30 u from another. */
 const AROUND = [10, 20, 30].flatMap((r) => Array.from({ length: 12 }, (_, k) => [Math.cos((k / 6) * Math.PI) * r, Math.sin((k / 6) * Math.PI) * r]));
@@ -476,6 +504,7 @@ for (const id of us.filter((q) => PLACES[q].on === 'slope')) if (!used.has(id)) 
 const odd = [ODD_FROM, REACH - 0.1].flatMap((least) => shuffled((trouble.odd ?? ODD).filter((q) => !trouble.roads.includes(q))).map((q) => [q, least])).find(([q, least]) => nearestTo([q], 1, 1 - least))?.[0] ?? null;
 if (TOLD.has(trouble.name)) for (const s of spots) if (s.id === 'camp') s.told = true;
 if (trouble.name === 'chief') for (const s of spots) if (s.id === 'camp') s.gang = true;
+for (const id of ['steinar', 'stonecamp', 'sheepfold', 'whitepath']) if (trouble.name === 'oath' && !used.has(id)) throw new Error(`no room for the oath's ${id}`);
 const spot = Object.fromEntries(spots.map((s) => [s.id, s])), missing = trouble.roads.filter((q) => !used.has(q));
 
 // ---- the ground: which level and what kind each corner is
@@ -501,6 +530,8 @@ const lake = spot.lake, bed = (x, y) => {
   const p = x - lake.x, q = y - lake.y, far = Math.abs(p);
   return Math.abs(q) <= 4.5 && far < 56 && far > (p < 0 ? 42 : 40) ? 'S' : bedAt(p, q);
 };
+/** The king's hollow in its hill, and the cutting the road goes through on the way there (oath-land.mjs). */
+const hollow = spot.hollow, cut = spot.cutting, inHollow = (x, y) => !!hollow && dist([hollow.x, hollow.y], [x, y]) < HOLLOW.r + 0.4, onHill = (x, y) => !!hollow && hollowShut(x - hollow.x, y - hollow.y);
 /** The hole in the ground that the cult has dug. Is (x, y) in it? */
 const hole = trouble.name === 'cult' ? spot.pit : null, inHole = (x, y) => !!hole && dist([hole.x, hole.y], [x, y]) < PIT.rim;
 for (let k = 0; k < N; k++) {
@@ -585,7 +616,7 @@ const bridged = (k) => decks.some((d) => byBridge(d, X(k), Y(k), d.far + 1, d.wi
 const walk = new Uint8Array(N);
 for (let k = 0; k < N; k++) {
   const x = X(k), y = Y(k), v = wave(x, y), thick = crowd[k] > 3.4;
-  walk[k] = inner(k) && (!wet[k] || roadD[k] < 1.5) && (roadD[k] < VERGE + v * 1.5 || inSpot(x, y) || (ashore(x, y) && toShore.some((o) => o.h.level === level[k])) || (wayD[k] < FIELD + v * 9 && !thick)) && !inHole(x, y) ? 1 : 0;
+  walk[k] = inner(k) && (!wet[k] || roadD[k] < 1.5) && (roadD[k] < VERGE + v * 1.5 || inSpot(x, y) || (ashore(x, y) && toShore.some((o) => o.h.level === level[k])) || (wayD[k] < FIELD + v * 9 && !thick)) && !inHole(x, y) && !onHill(x, y) ? 1 : 0;
 }
 // nobody gets up on the cut face of the mine
 if (mine) for (let k = 0; k < N; k++) if (dug(X(k), Y(k))?.kind === 'K') walk[k] = 0;
@@ -629,7 +660,9 @@ const ledge = new Uint8Array(N);
     v += hillAt(x, y) * t * clamp((river[k] - 12) / 30, 0, 1);
     if (river[k] < 34 && !still(k)) v += (riverAt[k] - v) * (1 - clamp((river[k] - 6) / 28, 0, 1)) * t;
     const over = decks.some((d) => byBridge(d, x, y, d.half * 2 + 8, 16));
-    if (lake && near === lake) { v = lake.level - downAt(x - lake.x, y - lake.y) / STEP; held[k] = 1; } else if (over || wet[k]) { v = level[k]; held[k] = 1; } else if (roadD[k] < 5) { v = e.lie[roadI[k]]; held[k] = 1; } else if (tarn && dist([tarn.x, tarn.y], [x, y]) < TARN + 5) { v = tarn.level; held[k] = 1; } else if (near === mine && near) { v = near.level + (dug(x, y)?.up ?? 0); held[k] = dug(x, y) ? 1 : 0; } else if (near?.id === 'cliff') { const p = x - near.x, q = y - near.y; const up = cliffAt(p * near.ux + q * near.uy, p * near.nx + q * near.ny); v = near.level + up; held[k] = 1; if (up > 0.5) ledge[k] = 1; } else if (near) { v = near.level; held[k] = !e || roadD[k] > 24 || Math.abs(e.lie[roadI[k]] - v) < 0.05 ? 1 : 0; } else if (wetD[k] < 6 || !inner(k)) { v = level[k]; held[k] = 1; } else if (g) { const w = clamp((dist([g.x, g.y], [x, y]) - GLADE.r + 4) / 20, 0, 1), s = w * w * (3 - 2 * w); v = g.z * (1 - s) + v * s; }
+    if (hollow && dist([hollow.x, hollow.y], [x, y]) < HOLLOW.out) { v = hollow.level + hollowUp(x - hollow.x, y - hollow.y); held[k] = 1; }
+    else if (cut && near === cut) { const i = roadI[k], p = cut.e.pts[i], up = edges[roadE[k]] === cut.e ? ((x - p[0]) * cut.nx + (y - p[1]) * cut.ny < 0 ? -1 : 1) * roadD[k] : 0; v = cut.level + cutUp((i - cut.i) * 2, up); held[k] = 1; }
+    else if (lake && near === lake) { v = lake.level - downAt(x - lake.x, y - lake.y) / STEP; held[k] = 1; } else if (over || wet[k]) { v = level[k]; held[k] = 1; } else if (roadD[k] < 5) { v = e.lie[roadI[k]]; held[k] = 1; } else if (tarn && dist([tarn.x, tarn.y], [x, y]) < TARN + 5) { v = tarn.level; held[k] = 1; } else if (near === mine && near) { v = near.level + (dug(x, y)?.up ?? 0); held[k] = dug(x, y) ? 1 : 0; } else if (near?.id === 'cliff') { const p = x - near.x, q = y - near.y; const up = cliffAt(p * near.ux + q * near.uy, p * near.nx + q * near.ny); v = near.level + up; held[k] = 1; if (up > 0.5) ledge[k] = 1; } else if (near) { v = near.level; held[k] = !e || roadD[k] > 24 || Math.abs(e.lie[roadI[k]] - v) < 0.05 ? 1 : 0; } else if (wetD[k] < 6 || !inner(k)) { v = level[k]; held[k] = 1; } else if (g) { const w = clamp((dist([g.x, g.y], [x, y]) - GLADE.r + 4) / 20, 0, 1), s = w * w * (3 - 2 * w); v = g.z * (1 - s) + v * s; }
     want[k] = lie[k] = v;
   }
   for (let pass = 0; pass < EVEN; pass++) for (let q = 0; q < N; q++) { const k = pass % 2 ? N - 1 - q : q; if (!held[k]) lie[k] = want[k] * OWN + ((lie[k - 1] + lie[k + 1] + lie[k - W - 1] + lie[k + W + 1]) / 4) * (1 - OWN); }
@@ -671,12 +704,14 @@ const veils = (k, far = VEIL) => { for (let q = 1; q <= far / G; q++) if (k - q 
 for (let k = 0; k < N; k++) {
   const cut = dug(X(k), Y(k)); if (cut?.kind) { kind[k] = cut.kind; continue; }
   if (inHole(X(k), Y(k))) { kind[k] = 'O'; continue; }
+  if (inHollow(X(k), Y(k))) { kind[k] = 'H'; continue; }
+  if (onHill(X(k), Y(k))) { kind[k] = 'B'; continue; }
   if (!walk[k]) { kind[k] = wet[k] && openD[k] < 80 ? 'W' : openD[k] > WOOD ? 'F' : veils(k) ? 'B' : 'T'; continue; }
   if (bridged(k)) { kind[k] = 'D'; continue; }
   const p = [X(k), Y(k)], own = bed(...p); if (own) { kind[k] = { B: 'E', K: 'G', S: 'S' }[own] ?? 'N'; continue; }
   if (kind[k] === 'R' || kind[k] === 'C') continue;
   kind[k] = 'G';
-  if (spots.some((s) => (s.track && s !== lake && s !== hole && dist([s.x, s.y], p) < s.r + 1) || ((s.id === 'town' || hubs.includes(s)) && dist([s.x, s.y], p) < 13))) kind[k] = 'C';
+  if (spots.some((s) => (s.track && s !== lake && s !== hole && s !== hollow && dist([s.x, s.y], p) < s.r + 1) || ((s.id === 'town' || hubs.includes(s)) && dist([s.x, s.y], p) < 13))) kind[k] = 'C';
   if (roadD[k] < 2.7) kind[k] = trackD[k] < 1.9 ? 'C' : trackD[k] < 2.7 ? kind[k] : 'R';
   if (lanes.some(({ h, l }) => dist([h.x, h.y], p) < h.r - 2 && l.some((q) => dist(q, p) < 2.3))) kind[k] = 'R';
 }
@@ -688,14 +723,14 @@ for (const e of edges) for (let i = 1; i < e.pts.length; i++) { const a = id(...
 const lies = (k) => (kind[k] === 'D' ? (wet[k] ? 'W' : 'G') : kind[k]), bare = (k) => ('RC'.includes(kind[k]) ? 'G' : lies(k)), onLedge = (k) => (ledge[k] && bare(k) === 'G' ? 'L' : bare(k)), glyphOf = (k) => `${lies(k)}${level[k]}`, groundOf = (k) => `${onLedge(k)}${level[k]}`;
 let crosses = 0;
 /** The compiler's order of grounds, by height and then by kind (their letters below follow it): at a corner point the two higher of four may not lie across from each other. */
-const rank = (k) => (level[k] + 20) * 100 - (lies(k) === 'W' ? 60 : 0) + 'FKTBGLSENQPO'.indexOf(onLedge(k));
+const rank = (k) => (level[k] + 20) * 100 - (lies(k) === 'W' ? 60 : 0) + 'FKTBGLSENQPOH'.indexOf(onLedge(k));
 const only = (g) => (g[0] === g[2] && g[1] !== g[0] && g[3] !== g[0]) || (g[1] === g[3] && g[0] !== g[1] && g[2] !== g[1]), saddle = ([a, b, c, d]) => Math.min(a, c) > Math.max(b, d) || Math.min(b, d) > Math.max(a, c);
 for (let again = true, pass = 0; again && pass < 40; pass++) {
   again = false; crosses = 0;
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const q = [id(i, j), id(i + 1, j), id(i + 1, j + 1), id(i, j + 1)];
     if (!only(q.map(glyphOf)) && !only(q.map(groundOf)) && !saddle(q.map(rank))) continue;
-    const n = [0, 1, 2, 3].sort((a, b) => walk[q[a]] - walk[q[b]] || 'DNSRCPQGEKBTFW'.indexOf(kind[q[b]]) - 'DNSRCPQGEKBTFW'.indexOf(kind[q[a]]))[0], from = q[(n + 1 + 2 * (pass % 2)) % 4];
+    const n = [0, 1, 2, 3].sort((a, b) => walk[q[a]] - walk[q[b]] || 'DNSRCPQGEKBTFWH'.indexOf(kind[q[b]]) - 'DNSRCPQGEKBTFWH'.indexOf(kind[q[a]]))[0], from = q[(n + 1 + 2 * (pass % 2)) % 4];
     kind[q[n]] = kind[from]; if (level[q[n]] !== level[from]) lie[q[n]] = clamp(lie[q[n]], level[from] - 0.49, level[from] + 0.49); level[q[n]] = level[from]; wet[q[n]] = wet[from]; walk[q[n]] = walk[from]; again = true; crosses++;
   }
 }
@@ -714,7 +749,7 @@ const SHOWS = 18, DRY = 8, ENDS = 40;
   }
 }
 
-const MAT = { E: ['lakebed', 'the floor of the lake', 'earth', true], N: ['drowned', 'old paving in the lake', 'weathered', true], Q: ['mine', 'the floor of the mine', 'quarry', true], P: ['bench', 'a bench of the mine', 'quarry-bench', true], K: ['cut', 'the top of the cut', 'quarry-bench'], S: ['oldroad', 'the old road', 'oldroad', true], G: ['ground', 'the open ground', 'meadow', true], L: ['ledge', 'the top of the cliff', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'deck', true], M: ['stone-bridge', 'a stone bridge', 'paving', true], O: ['pit', 'the pit', 'hidden'] };
+const MAT = { E: ['lakebed', 'the floor of the lake', 'earth', true], N: ['drowned', 'old paving in the lake', 'weathered', true], Q: ['mine', 'the floor of the mine', 'quarry', true], P: ['bench', 'a bench of the mine', 'quarry-bench', true], K: ['cut', 'the top of the cut', 'quarry-bench'], S: ['oldroad', 'the old road', 'oldroad', true], G: ['ground', 'the open ground', 'meadow', true], L: ['ledge', 'the top of the cliff', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'deck', true], M: ['stone-bridge', 'a stone bridge', 'paving', true], O: ['pit', 'the pit', 'hidden'], H: ['hollow', 'the floor of the hollow', 'meadow', true] };
 const GLYPHS = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψωбгджзийклпфцчшщъыьэюя'], seen = new Map(), terraces = [], corners = [];
 for (const [key] of [...[...new Map(Array.from({ length: N }, (_, k) => [groundOf(k), rank(k)]))].sort((a, b) => a[1] - b[1]), ...new Map(decks.map((d) => [`${d.stone ? 'M' : 'D'}${d.e.level[d.i]}`]))]) {
   const [slug, what, mat, on] = MAT[key[0]], lv = +key.slice(1);
@@ -887,6 +922,11 @@ if (TOLD.has(trouble.name)) {
     // (and to one side of it, so that what is said doesn't hide it)
     mark('hanna', ...p); mark('hanna-0', ...off(5, -1.8), 0.8); sides('calm-cart', e.pts, i); return true;
   })) throw new Error('no place by the road for whoever waits there');
+  if (trouble.name === 'oath') console.log(tellOath({
+    spot, hubs, start, edges, mark, put, clear, even, sides, near, order, trodden, dir, beside, roadNear, taken: (q) => taken.push(q),
+    walkable: (x, y) => { const k = id(...cell(x, y)); return !!walk[k] && !'WDM'.includes(kind[k]); }, joined: (p, q) => (joined(id(...cell(...p)), id(...cell(...q))) ? 0 : Infinity),
+    inSpot: (x, y, more, but) => spots.some((s) => s !== but && dist([s.x, s.y], [x, y]) < s.r + more),
+  }));
   // (Signe has put her ladder down, with its barrel of oil: it stands behind her, up the screen from the road)
   if (trouble.name === 'lamps' && !order.some(({ e, i, p }) => {
     const { ux, off } = from(e, i);
@@ -1018,7 +1058,7 @@ if (TOLD.has(trouble.name)) {
   }
   // (outside the ring, by its doorway: seen from inside it, and out of the fight)
   if (trouble.name === 'taking') [[-0.21, 17.6], [-0.3, 16.9], [-0.27, 18.9], [-0.37, 18.3]].forEach(([a, d], q) => mark(`barrow-tied-${q}`, ...ring(cause, (cause.door ?? -Math.PI / 2) - a, d), 0.7));
-  if (!furrow && !['lamps', 'war', 'class', 'cult', 'lake'].includes(trouble.name)) {
+  if (!furrow && !['lamps', 'war', 'class', 'cult', 'lake', 'oath'].includes(trouble.name)) {
     const home = hubs.find((h) => h.id === 'calm') ?? hubs[0], pts = home.e.pts;
     const seat = [...pts.keys()].filter((i) => i > 2 && i < pts.length - 3).sort((a, b) => dist(pts[a], [home.x, home.y]) - dist(pts[b], [home.x, home.y])).slice(0, 24).flatMap((i) => [4.6, -4.6, 5.6, -5.6].map((o) => { const [ux, uy] = dir(i, pts); return [pts[i][0] - uy * o, pts[i][1] + ux * o]; })).find((q) => clear(...q, 2) && even(...q, 2) && roadNear(...q) > 4);
     if (!seat) throw new Error('no place in the village for the two to stand');
@@ -1059,7 +1099,7 @@ for (const t of L.trees) { const [x, y] = t; if (x < x0 + 8 || y < y0 + 8 || x >
 const HOMES = new Set(['town', ...hubs.map((s) => s.id)]);
 strewFinds({ fight: (x, y) => spots.some((s) => !HOMES.has(s.id) && !village.has(s.id) && dist([s.x, s.y], [x, y]) < Math.min(s.r * 0.7, 14)), objects, seed, G, x0, y0, W, H, near: taken.near, take: taken.push, even, hides: (x, y) => hides(x, y) || amongOld(x, y), kindAt, wet: (x, y) => kindAt(x, y) === 'W', roadNear, trackNear, roads: edges.filter((e) => !e.track).map((e) => e.pts), halfOf, plan, land: dressed?.name });
 for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the wood', terrace: t.id, pieces: ['setpiece.tree-pine', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-birch'], spacing: 6, margin: 1.4, seed: 5 });
-console.log(`${brush({ walk, kind, level, joined, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed, bare: (x, y) => { const d = hole ? dist([hole.x, hole.y], [x, y]) : Infinity; return d < 11 ? 'none' : d < 44 ? 'burnt' : ''; } }, objects)} pieces of brush where the open ground ends`);
+console.log(`${brush({ walk, kind, level, joined, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed, bare: (x, y) => { const d = hole ? dist([hole.x, hole.y], [x, y]) : Infinity; return hollow && dist([hollow.x, hollow.y], [x, y]) < 39 ? 'none' : d < 11 ? 'none' : d < 44 ? 'burnt' : ''; } }, objects)} pieces of brush where the open ground ends`);
 {
   const line = (lid, pts, w, what) => objects.push({ id: lid, kind: 'wear', name: what, w, pts: pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => at(...p)) });
   edges.forEach((e, q) => { for (let i = 0, k = 0; i < Math.max(1, e.pts.length - 8); i += 60, k++) { const part = e.pts.slice(i, i + 68 < e.pts.length ? i + 62 : e.pts.length); if (e.track === 'fort' || e.track === 'mine') { [part.filter((p) => p[1] < e.mid[1] - 26), part.filter((p) => p[1] > e.mid[1] + 25)].forEach((run, r) => { if (run.length > 2) line(`track-${q}-${k}-${r}`, run, 1.9, 'the track'); }); continue; } // (on the fort's slope there is snow, and in it what the wagon has worn)

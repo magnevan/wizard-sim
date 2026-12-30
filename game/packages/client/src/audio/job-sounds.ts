@@ -3,7 +3,7 @@
  * great crossbow winched back, the highwaymen's, the rider's bow, the chief's chair, and the bees round you. Pure, like the set pieces: it reads the sim's state
  * against the last shown step. why: design/2026-12-26-the-road-has-sounds, design/2026-12-29-the-land-stories-are-heard
  */
-import { AI, ARCH, CHAIR_PHASE, chairNow, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, T, marchNow, moment, type World } from '@wizard-sim/sim';
+import { AI, ARCH, CHAIR_PHASE, chairNow, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, T, marchNow, moment, landDrum, type World } from '@wizard-sim/sim';
 import { sinceBeat } from '../view3d/war-beat';
 import { CROSSBOW } from '../scene-times';
 import { composeBees, composeChair, composeCrossbowReload, composeDrumBeat, composeReload, composeStrike } from './recipes';
@@ -27,6 +27,8 @@ export class JobSounds {
   private threw = 0;
   /** Per block of the dead king's army, s since its drum was struck. */
   private army: number[] = [];
+  /** s since the one at the small barrows struck his, on the land of the oath. */
+  private alone = 0;
 
   constructor(private rand: Rand) {}
 
@@ -47,6 +49,9 @@ export class JobSounds {
     // the dead army's drums, by the blow the picture shows (sim oath-march.ts)
     const army = marchNow(w);
     this.army = army?.blocks.map((q, k) => { if (army.on && !q.halted && q.drummer >= 0 && q.beat < this.army[k] && !first) out.push({ x: b.x[q.drummer], y: b.y[q.drummer], make: () => composeDrumBeat(r) }); return q.beat; }) ?? [];
+    const alone = landDrum(w);
+    if (alone?.on && alone.beat < this.alone && !first) out.push({ x: b.x[alone.drummer], y: b.y[alone.drummer], make: () => composeDrumBeat(r) });
+    this.alone = alone?.beat ?? 0;
     // the chief: his chair comes down with a crash and is heaved up again, he grunts as he throws, and in the end he sits down and sulks
     const c = chairNow(w), chair = c?.phase ?? 0;
     // (the first time it hangs there for a while, and as the world stands still for that scene-sounds.ts has the crash)

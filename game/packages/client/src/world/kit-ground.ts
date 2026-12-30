@@ -192,6 +192,11 @@ let SCREE: Scree[] = [];
 let SCREE_CELLS = new Uint8Array(0);
 /** The fallen stones the last ground map laid at cliff feet (buildGround first). */
 export const cliffScree = (): readonly Scree[] => SCREE;
+type Bald = { x: number; y: number; w: number; h: number };
+let BALD: readonly Bald[] = [];
+/** Where no stone lies in the turf and no edge grass stands: middles and half sides (u), read as the next map is built. */
+export function setBald(at: readonly Bald[]): void { BALD = at; }
+export const bald = (x: number, y: number): boolean => BALD.some((b) => Math.abs(x - b.x) < b.w && Math.abs(y - b.y) < b.h);
 type FootMaps = { nx: number; ny: number; x0: number; y0: number; top: Float32Array; lawn: Uint8Array; water: Uint8Array; dHard: Float32Array; dWear: Float32Array; patch: Float32Array; G: Float32Array; B: Float32Array };
 /**
  * How far (u) each cell is from anything built: walls, parapets, steps and kerbs, piers and newels, flights, arches,
@@ -268,7 +273,7 @@ function cliffFoot(instances: GInst[], blocks: readonly number[][][], settled: b
   const cellAt = (x: number, y: number) => { const i = Math.floor((x - x0) / CELL), j = Math.floor((y - y0) / CELL); return i < 0 || j < 0 || i >= nx || j >= ny ? -1 : j * nx + i; };
   const clear = (x: number, y: number, r: number, low: number, off = 0.8) => {
     const q = cellAt(x, y);
-    return q >= 0 && lawn[q] && !water[q] && top[q] === low && dHard[q] > r + 0.6 && dWear[q] > r + off && dBuilt[q] > r + CF.clear && B[q] < 0.9 && !SCREE.some((s) => Math.hypot(s.x - x, s.y - y) < (s.r + r) * 0.9);
+    return q >= 0 && !bald(x, y) && lawn[q] && !water[q] && top[q] === low && dHard[q] > r + 0.6 && dWear[q] > r + off && dBuilt[q] > r + CF.clear && B[q] < 0.9 && !SCREE.some((s) => Math.hypot(s.x - x, s.y - y) < (s.r + r) * 0.9);
   };
   const lerp = (r: number[], t: number) => r[0] + (r[1] - r[0]) * t;
   for (const f of faces) {
@@ -1948,7 +1953,7 @@ export function marginGrass(): THREE.Group | null {
     const i = Math.floor((jx - F.x0) / CELL), j = Math.floor((jy - F.y0) / CELL);
     if (i < 0 || j < 0 || i >= F.nx || j >= F.ny) continue;
     const q = j * F.nx + i;
-    if (F.coped?.[q] || F.under[q]) continue;
+    if (F.coped?.[q] || F.under[q] || (BALD.length && bald(jx, jy))) continue;
     if (SCREE_CELLS[q]) continue;   // (no tuft rooted in a fallen stone)
     // over the edge: the first strip of flat hard ground beside the lawn, so blades cross the line from both sides
     const over = !F.lawn[q] && lawnBeside(i, j, q);

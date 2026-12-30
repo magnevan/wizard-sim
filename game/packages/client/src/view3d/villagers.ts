@@ -3,7 +3,7 @@
  * and out through the doorway, and the door itself standing open. All of it is read from the world, so everybody sees the same.
  */
 import * as THREE from 'three';
-import { ARCH, ARVID, ESKIL, VIDAR_FOLK, FOLK, HUNTER, markerOf, FOLK_DOES, KIND, MAX_SEATS, RAGNA, SUN_PRIEST, TOWNSFOLK, VILLAGERS, carterPulls, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, taleEnded, taleStage, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
+import { ARCH, ARVID, BRIDE, ESKIL, VIDAR_FOLK, FOLK, HUNTER, markerOf, FOLK_DOES, KIND, MAX_SEATS, RAGNA, SUN_PRIEST, TOWNSFOLK, VILLAGERS, carterPulls, crowdLooks, crowdThings, folkDoes, folkDoors, isCrowded, taleEnded, taleStage, type CrowdThing, type RoomDef, type World } from '@wizard-sim/sim';
 import basketUrl from '../../../../content/generated/meshy/gifts/basket.glb?url';
 import loafUrl from '../../../../content/generated/meshy/gifts/loaf.glb?url';
 import pouchUrl from '../../../../content/generated/meshy/gifts/pouch.glb?url';
@@ -19,7 +19,9 @@ import { holdsFork } from './pitchforks';
 
 const D = FOLK_DOES;
 /** Who lives along the trip's road, by their place at a stop or by what a crowd calls them (sim trip.ts, bystanders.ts; townsfolk.ts for the four from the lamplighter, who wait by the dark town's last lamp; then two goblins of a story, bystanders.ts FOLK.goblins, and the man who sends them everybody's silver). */
-export const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier', 'smith', 'miller', 'innkeeper', 'shepherd', 'reeve', 'child', 'lamplighter', 'town-nurse', 'mayor', 'gravedigger', 'raider-hooded', 'raider-goggles', 'morten', 'eskil', 'farmhand~socks', 'ragna', 'arvid', 'sun-priest-bare', 'vidar'] as const;
+export const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier', 'smith', 'miller', 'innkeeper', 'shepherd', 'reeve', 'child', 'lamplighter', 'town-nurse', 'mayor', 'gravedigger', 'raider-hooded', 'raider-goggles', 'morten', 'eskil', 'farmhand~socks', 'ragna', 'arvid', 'sun-priest-bare', 'vidar',
+  'ingrid', // (oath-tale.ts BRIDE, on the innkeeper's body)
+] as const;
 /** Behind the doorway, where nobody sees them; in it, clear of the dark that is drawn there (part way through it, a nose and a hat would stick out); and the share of the time they are behind it. All u from where a body stands before the door. Then the step on the way: how high, and u from there that it ends. */
 const BEHIND = 2.6, INSIDE = 1.2, UNSEEN = 0.2, STEP = { h: 0.22, at: 0.3 };
 /** u a walk's clip covers in its s, by person. */
@@ -99,8 +101,8 @@ function eskilPose(does: number, s: number, now: number, pose: BodyFx, glances: 
   return does === D.looks ? { ...stands, glance: LOOKS.by * Math.sin((s / LOOKS.s) * Math.PI * 2) } : stands;
 }
 
-/** Two of the spare sun's have the body, and so the clips, of a villager: Ragna the farm wife's, Arvid the miller's. */
-const LIKE: Readonly<Record<number, number>> = { [IN_SOCKS]: SITS.who, [RAGNA]: 1, [ARVID]: 6 };
+/** Those of a story who have the body, and so the clips, of a villager: Ragna the farm wife's, Arvid the miller's, Ingrid the innkeeper's. */
+const LIKE: Readonly<Record<number, number>> = { [IN_SOCKS]: SITS.who, [RAGNA]: 1, [ARVID]: 6, [BRIDE]: 7 };
 /** How high the hands of somebody who sits on the ground lie (reach). */
 const LAP = -0.75;
 /** Asleep where they stood: curled up on their side (rad over, and how far into the clip that folds them up), this high off the ground, breathing (s, and how much of the clip). */

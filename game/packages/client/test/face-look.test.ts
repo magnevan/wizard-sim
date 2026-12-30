@@ -18,8 +18,8 @@ describe('the measured faces', () => {
     for (const [slug, f] of Object.entries(FACES)) if (f.eyes || f.lips) for (const look of [slug, ...looks.filter((l) => l.startsWith(`${slug}~`))]) expect(drawn.has(look) && existsSync(`${ASSETS}faces/${look}.webp`), look).toBe(true);
   });
   it('are everybody who lives along the roads, but these', () => {
-    // innkeeper: a new model of hers is on its way, with a closed mouth; the two goblins only nod
-    const still = ['innkeeper', 'raider-hooded', 'raider-goggles'];
+    // innkeeper, ingrid: new models with closed mouths, not measured yet; the two goblins only nod
+    const still = ['innkeeper', 'raider-hooded', 'raider-goggles', 'ingrid'];
     expect(TRIP_FOLK.filter((slug) => !FACES[slug.split('~')[0]])).toEqual(still);
   });
   it('have lids over lower lids, and the mouth between eyes and chin', () => {

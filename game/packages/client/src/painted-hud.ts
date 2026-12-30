@@ -172,10 +172,10 @@ export class PaintedHud {
     return [this.wards.at(px - this.wardsX, py - ROW.y), this.bindings.at(px - ROW.x, py - ROW.y)];
   }
 
-  /** Shows and gives the thing to use once under the pointer, 0 for none. */
-  private overThing(): number { const p = this.pointer, k = p && this.shown && !this.blocked?.() ? this.worn.thingAt(p[0], p[1]) : 0; this.worn.hover(k); return k; }
-  /** A number key: a thing under the pointer is on it from now on. */
-  number(n: number): boolean { return this.overThing() > 0 && this.worn.number(n); }
+  /** What of the worn and the carried lies under the pointer, which then says what it is (WornChips.over). */
+  private overThing(): void { const p = this.pointer, k = p && this.shown && !this.blocked?.() ? this.worn.at(p[0], p[1]) : 0; this.worn.hover(k, this.lastT, k !== 0 && this.calm()); }
+  /** A number key: a thing under the pointer is on it from now on, while no enemy is near. In a fight the key uses what is on it, wherever you aim. */
+  number(n: number): boolean { this.overThing(); return this.worn.number(n); }
 
   private hover(e: PointerEvent): void {
     const [chip, ring] = e.buttons === 0 ? this.overChips(e) : [-1, -1];

@@ -1,6 +1,6 @@
 /** The land of the long furrow (furrow-land.ts, furrow-tale.ts): the bell goes from goblin to goblin with the ox after it, whoever takes it leads him home, his yoke is fought for in the yard there, and the land's story ends as he sleeps at his door. On the road of the ox's own room, with the story's markers put on it. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, BTN, EL, KIND, LONG_FURROW, MAX_ADDED, MAX_SEATS, NO_INPUT, OX, STOPS, STOP_PHASE, THING, GOT, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, giftWaits, moment, seatHas, wearNo, wears, bellTaken, byMerchant, carriedBy, createWorld, floorDisc, farmSite, folkLine, hashWorld, hooks, layOx, loadBurnt, moveThing, logFences, markerOf, onLoad, oxByHook, oxHome, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, yokeLine, yokeHolds, yokeNow, yokeOn, yokeSite, type Room, type World } from '../src';
+import { ARCH, BTN, EL, KIND, LONG_FURROW, MAX_ADDED, MAX_SEATS, NIGHT_VISITOR, NO_INPUT, OX, STOPS, STOP_PHASE, THING, GOT, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, giftWaits, moment, seatHas, wearNo, wears, bellTaken, byMerchant, carriedBy, createWorld, floorDisc, farmSite, folkLine, hashWorld, hooks, layOx, loadBurnt, moveThing, logFences, markerOf, onLoad, oxByHook, oxHome, oxNow, quantize, restore, snapshot, step, stopLine, stopPhase, stopsNow, taleEnded, thingOf, yokeLine, yokeHolds, yokeNow, yokeOn, yokeSite, type Room, type World } from '../src';
 import { ROOMS, SURF, registerRoom } from '../src/world';
 import { startYoke } from '../src/furrow-yard';
 import { spawnEnemy } from '../src/spawn';
@@ -43,7 +43,7 @@ const use = (w: World): void => { tick(w, NO_INPUT); tick(w, quantize({ ...NO_IN
 const take = (w: World): void => { for (let q = 0; q < 40 && !carriedBy(w, 0); q++) { for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = 0; hold(w, bellAt(w), 0.1); use(w); } expect(carriedBy(w, 0)?.kind).toBe(THING.bell); };
 
 describe('the long furrow', () => {
-  it('has room in a byte for every stop there is, with their people', () => { expect(STOPS.length + MAX_ADDED).toBeLessThan(84); });
+  it('has a number for every stop there is, clear of the night\'s visitors', () => { expect(STOPS.length + MAX_ADDED).toBeLessThan(NIGHT_VISITOR - 1); });
   it('has no bell, no ox and no yoke on any other land', () => { const w = createWorld(3, 1, { room: 'trip' as Room, dummies: false }); expect([w.furrow, w.ox, w.carry, w.yoke].every((q) => !q)).toBe(true); expect(yokeSite(w)).toBeUndefined(); });
   it('has a goblin walk to and fro with the bell and hand it on, the ox after him, and nobody hurt by it', () => {
     const w = land(), b = w.bodies, [x, y] = bellAt(w), who = new Set<number>(); let far = 0, xs: number[] = [];

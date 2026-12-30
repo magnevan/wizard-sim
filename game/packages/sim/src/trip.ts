@@ -149,7 +149,7 @@ export const MOVES = { least: -2, most: 3, unseen: 40, apart: 30 } as const;
 /** The stops of the road and then the added ones: added stop `STOPS.length + j` has its marker + 1 and its crew in w.trip.added. */
 const ALL = STOPS.length + MAX_ADDED;
 /** Whose people are whose (w.trip.stop, past every stop's own): those who stand with the party at stop k, and those it is about, during it and after. */
-const WITH = 84, OUT = 168; // (three runs of ALL in a byte, with NIGHT_VISITOR past them: no room for more than 83 stops, added ones and all)
+const WITH = 300, OUT = 600; // (each run stands clear of the next, and of NIGHT_VISITOR at 255: room for 254 stops, added ones and all)
 const stopOf = (w: World, k: number): Stop => (k < STOPS.length ? castFor(w.def.id, (id) => !!markerOf(w.def, id))[k] : CREWS[w.trip!.added[(k - STOPS.length) * 2 + 1]]);
 /** The middle of a stop, or undefined for an added one that isn't there. */
 function midOf(w: World, k: number): Spot | undefined {
@@ -235,7 +235,7 @@ function sweptFires(w: World, el: number, reaches: (x: number, y: number) => boo
 }
 export const newTrip = (): Trip => ({
   stops: new Int32Array(ALL * SLOTS), added: new Int32Array(MAX_ADDED * 2), foes: new Int8Array(FOES.length * FOE_STATS.length), made: new Int32Array(1), onward: new Int32Array(2), lamps: new Uint8Array(MAX_LAMPS), heat: new Int32Array(MAX_LAMPS * 2), fires: new Uint8Array(MAX_FIRES), haul: new Float64Array(HAUL_SLOTS), chair: new Float64Array(CHAIR_SLOTS), barn: new Int32Array(BARN_SLOTS), stand: new Float64Array(STAND_SLOTS), rick: new Int32Array(RICK_SLOTS), thorns: new Int32Array(THORN_SLOTS), hold: new Int32Array(GATE_SLOTS), down: new Int32Array(1), far: new Float64Array(1),
-  stop: new Uint8Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES),
+  stop: new Uint16Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES),
   here: new Uint8Array(MAX_SEATS),
 });
 

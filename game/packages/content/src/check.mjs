@@ -30,7 +30,7 @@ export const SIM = {
   /** N_ALTARS */
   altars: 3,
   /** The rooms the sim's code names (createWorld, the scenarios). */
-  rooms: ['sanctum', 'survive', 'battery', 'yard', 'court', 'terraces', 'infirmary', 'practice', 'drum', 'buildings', 'district', 'opening', 'flame', 'crossing', 'ice', 'portals', 'foes', 'lengths', 'challenge', 'barrow', 'furrow', 'stag', 'sledge', 'oath', 'wilds', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6'],
+  rooms: ['sanctum', 'survive', 'battery', 'yard', 'court', 'terraces', 'infirmary', 'practice', 'drum', 'buildings', 'district', 'opening', 'flame', 'crossing', 'ice', 'portals', 'foes', 'lengths', 'challenge', 'barrow', 'furrow', 'stag', 'sledge', 'pit', 'oath', 'wilds', 'trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6'],
 };
 
 let validators = null;

@@ -16,6 +16,7 @@ import { ARCH } from './archetypes';
 import { T } from './config';
 import { angleDiff, len } from './geom';
 import { drench } from './hit';
+import { newPike } from './pike';
 import { markerOf } from './room';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { workAdd } from './work';
@@ -60,8 +61,8 @@ export const N_ARMS = 2;
 const A = { x: 0, y: 1, a: 2, home: 3, pace: 4, size: 5 } as const;
 /** Per arm: whether it is there, the seat at it (+ 1), ticks they have been, ticks since anybody was. */
 const S = { there: 0, seat: 1, t: 2, left: 3, size: 4 } as const;
-export interface Lake { at: Float64Array; arms: Int32Array; /** Ticks each body has been under water. */ under: Int32Array; /** The lake's middle in the room, and the square's. */ readonly mid: Float64Array; /** The tick at which the fight in it last began (lakeside.ts). */ began: Int32Array }
-export const newLake = (w: World): Lake => { const m = markerOf(w.def, 'lake-0') ?? { x: 0, y: 0 }; return { at: new Float64Array(N_DRY * P.size + N_ARMS * A.size), arms: new Int32Array(N_ARMS * S.size), under: new Int32Array(MAX_BODIES), mid: Float64Array.of(m.x, m.y), began: new Int32Array(1) }; };
+export interface Lake { at: Float64Array; arms: Int32Array; /** Ticks each body has been under water. */ under: Int32Array; /** The lake's middle in the room, and the square's. */ readonly mid: Float64Array; /** The tick at which the fight in it last began (lakeside.ts). */ began: Int32Array; /** Whether the gangs of its street are at each other (tenants.ts QUARREL). */ quarrel: Int32Array; /** Its pike (pike.ts), and who has been hit by this leap of it. */ pike: Float64Array; bitten: Uint8Array }
+export const newLake = (w: World): Lake => { const m = markerOf(w.def, 'lake-0') ?? { x: 0, y: 0 }; return { at: new Float64Array(N_DRY * P.size + N_ARMS * A.size), arms: new Int32Array(N_ARMS * S.size), under: new Int32Array(MAX_BODIES), mid: Float64Array.of(m.x, m.y), began: new Int32Array(1), quarrel: new Int32Array(3), pike: newPike(), bitten: new Uint8Array(MAX_BODIES) }; };
 /** The room's x, or y, of a point of LAKE's. */
 export const lakeX = (w: World, x: number): number => w.lake!.mid[0] + x;
 export const lakeY = (w: World, y: number): number => w.lake!.mid[1] + y;
@@ -173,7 +174,7 @@ function dryPoint(w: World, x: number, y: number, r: number): void {
 }
 
 /** Those at home in the water, whom it neither holds nor carries. */
-const swims = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.landlord;
+const swims = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && (w.bodies.arch[i] === ARCH.landlord || w.bodies.arch[i] === ARCH.pike);
 /** Is the water carrying body i? Nothing of the place stops it then (walls.ts). */
 export const carriedOff = (w: World, i: number): boolean => !!w.lake && w.lake.under[i] > 0;
 

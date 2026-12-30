@@ -286,8 +286,8 @@ export const TALES: Readonly<Record<string, Tale>> = {
     ends: 'lake',
     // (a brute among those at the doors, who can't have the big bed)
     others: { village: { who: { 4: ARCH.brute, 5: ARCH.shieldbearer } } },
-    leads: { lakeyard: { n: 3, name: 'The goblin at the yard', health: 1.2, says: ['No viewings today!', "It's let! It's all let!"] } },
-    over: ['lakeyard', 'village', 'carried', 'overlook', 'callers', 'crossfire', 'bridge', 'brawl', 'ambush'],
+    leads: { lakepike: { n: 1, name: 'The archer by the water', health: 1, says: ["Don't stand still! It likes that!", 'It had Uncle Brok! Boots and all!'] }, lakestreet: { n: 0, name: 'The highwayman', health: 1.1, says: ["You there! It's a private street!", "We paid a deposit. In advance! To a goblin!"] }, lakeyard: { n: 3, name: 'The goblin at the yard', health: 1.2, says: ['No viewings today!', "It's let! It's all let!"] } },
+    over: ['lakepike', 'lakestreet', 'lakeyard', 'village', 'carried', 'overlook', 'callers', 'crossfire', 'bridge', 'brawl', 'ambush'],
     packs: {
       cutters: { who: [0, 1], says: ['This was for shelves. He said there would be shelves.', "Is it dry down there now? Dry dry?"], runs: ['He had my deposit!'] },
       potmakers: { who: [1, 3], says: ["We'd paid for the corner house. With the balcony.", "Everything I ever stole, that was. For a deposit."], runs: ['He had my deposit!', 'Keep the pots!'] },

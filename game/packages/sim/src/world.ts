@@ -113,7 +113,8 @@ export const navWindow = (d: Dims): [number, number, number] => {
 
 /** What a body is. An ally fights on the wizards' side (TEAM.players) with an enemy's archetype and AI (enemies.ts). */
 export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3, ally: 4 } as const;
-export const TEAM = { players: 1, enemies: 2 } as const;
+/** `robbers` are enemies too, but of no goblin's: what either looses hurts the other. */
+export const TEAM = { players: 1, enemies: 2, robbers: 3 } as const;
 
 /** Wizards, dummies, enemies and allies: everything that can be hit. Seats 0-3 own bodies 0-3. */
 export interface Bodies {
@@ -431,6 +432,8 @@ export const EV = {
   lakeOpens: 92, lakeCloses: 93, lakeArm: 94,
   /** Notes from the Landlord (landlord.ts), at (x, y): the bell before a wave, the wave piles up, an arm lays him bare; he takes the arm, the square floods; bubbles, he climbs out, sweeps, drops in; the arm slips from him, lies there; he is beaten. */
   lakeBell: 95, lakeWave: 96, lakeBares: 97, lakeArmTorn: 98, lakeFloods: 99, lakeBubbles: 100, lakeClimbs: 101, lakeSweep: 102, lakeDrops: 103, lakeArmSlips: 104, lakeArmFalls: 105, lakeBeaten: 106,
+  /** Notes from the pike (pike.ts): it lies still in the water before a leap from (x, y) to (x2, y2), leaps, and comes down on the road. */
+  pikeCoils: 107, pikeLeaps: 108, pikeLands: 109,
   /**
    * Notes from the war (sledge.ts, buckets.ts), at (x, y): a bucket is thrown, or poured out (`amount` 1); side `amount` of the ice cracks, is
    * gone, stands again; the wagon starts down; the gate is rammed (`amount`: what it still stands, -1: too slow to count); the wagon falls to pieces; the warlord swings.

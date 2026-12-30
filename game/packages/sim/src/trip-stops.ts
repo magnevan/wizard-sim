@@ -535,6 +535,23 @@ export const STOPS: readonly Stop[] = [
     ],
     more: [['lakeyard-6', ARCH.swarmer, 0], ['lakeyard-7', ARCH.firepot, 0]],
   },
+  {
+    // the narrow stretch by the west shore, with a pike in the water beside it as long as a cart, and the archers who came to shoot it (pike.ts)
+    id: 'lakepike', at: 'lakepike', name: 'the pike by the road', offRoad: true,
+    crews: [{ sees: 14 }],
+    who: [['lakepike-0', ARCH.pike, 0], ['lakepike-1', ARCH.caster, 0], ['lakepike-2', ARCH.caster, 0], ['lakepike-3', ARCH.swarmer, 0], ['lakepike-4', ARCH.swarmer, 0]],
+    more: [['lakepike-5', ARCH.caster, 0], ['lakepike-6', ARCH.swarmer, 0]],
+  },
+  {
+    // the drowned street: highwaymen at the doors of its good side, goblins across from them, and the party on the road between (tenants.ts)
+    id: 'lakestreet', at: 'lakestreet', name: 'the drowned street',
+    crews: [{ sees: 13 }, { sees: 9, follows: { crew: 0, secs: 3 } }],
+    who: [
+      ['lakestreet-0', ARCH.highwayman, 0], ['lakestreet-1', ARCH.highwayman, 0], ['lakestreet-2', ARCH.highwayman, 0],
+      ['lakestreet-3', ARCH.brute, 1], ['lakestreet-4', ARCH.swarmer, 1], ['lakestreet-5', ARCH.swarmer, 1], ['lakestreet-6', ARCH.caster, 1],
+    ],
+    more: [['lakestreet-7', ARCH.swarmer, 1], ['lakestreet-8', ARCH.highwayman, 0]],
+  },
   { id: 'calm-liv', at: 'liv', name: 'the ferrywoman', out: 'liv', crews: [], who: [], more: [] },
   { id: 'calm-liv-home', at: 'liv-home', name: 'the boat in the street', out: 'liv-home', crews: [], who: [], more: [] },
   { id: 'calm-reidar', at: 'reidar', name: 'the bell ringer', out: 'reidar', crews: [], who: [], more: [] },

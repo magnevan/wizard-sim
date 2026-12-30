@@ -11,6 +11,7 @@ import { simX, simY } from './scene-map';
 import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
 import { LakeWater } from './lake-water';
+import { PikeWater } from './pike-water';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 const TAU = Math.PI * 2;
@@ -26,13 +27,14 @@ export const lakeInView = (w: World, eye: THREE.Vector3): boolean => Math.hypot(
 export class LakeView {
   private readonly group = tag(new THREE.Group(), 'props');
   private readonly water = new LakeWater();
+  private readonly pike = new PikeWater();
   private readonly arms: THREE.Group[] = [];
   private readonly fallen: THREE.Group;
   /** The Landlord's own, in his hands. */
   private readonly carried: THREE.Group;
   private tilt = 0;
   constructor(private readonly parent: THREE.Object3D, private readonly through: THREE.Scene[]) {
-    this.group.name = 'lake'; this.group.add(this.water.group);
+    this.group.name = 'lake'; this.group.add(this.water.group, this.pike.mark); this.water.through[1].add(this.pike.spray);
     const brass = new THREE.MeshStandardMaterial({ color: 0xb98a34, metalness: 0.55, roughness: 0.42 }), stone = new THREE.MeshStandardMaterial({ color: 0x9a8f7c, roughness: 0.95 });
     for (const m of [brass, stone]) moodLit(m);
     const mesh = (g: THREE.BufferGeometry, m: THREE.Material, y = 0): THREE.Mesh => { const o = new THREE.Mesh(g, m); o.position.y = y; o.castShadow = o.receiveShadow = true; o.raycast = () => {}; return o; };
@@ -62,6 +64,7 @@ export class LakeView {
     // (the floor is level, and the square lies on it)
     const floor = ground(squareX(w), squareY(w) + 6).y;
     this.water.sync(w, alpha, ground, floor, exposure, px);
+    this.pike.sync(w, alpha, ground, floor, exposure, px);
     for (const k of [ARM.shore, ARM.well]) {
       const a = armNow(w, k), o = this.arms[k];
       o.visible = a.there;

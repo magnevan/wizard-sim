@@ -39,6 +39,12 @@ export function layLake({ mark, house, put, loose, changes }, rnd) {
   [[62, -3.4], [62, 3.4], [68, 5.4], [68.4, -4.6], [73.4, 0.6], [64.6, -6.4], [65, 6.6], [71, -6]].forEach(([x, y], k) => mark(`lakeyard-${k}`, x, y));
   [[14, 0], [-4, 0]].forEach(([x, y], k) => mark(`lakeyard-from-${k}`, x, y));
   changes('dress.goblin-tent', 66, -10.4); changes('dress.goblin-tent-hides', 71, 9.4); put('dress.cooking-pot', 64.4, 9.6); changes('dress.loot-cart', 60.6, -10); put('dress.leaning-stakes', 57.4, 9.4);
+  // the pike beside the road's narrow stretch, and those who came to shoot it
+  mark('lakepike', -40, 0);
+  [[-40, -6.6], [-36.6, -1.6], [-37.4, 2], [-39.6, 0.4], [-35, 0.4], [-34.6, -2.4], [-35.6, 2.6]].forEach(([x, y], k) => mark(`lakepike-${k}`, x, y));
+  // the street's own robbers: highwaymen before the doors of its good side, goblins across from them
+  mark('lakestreet', -18, 0);
+  [[-27, -4.8], [-18, -4.8], [-6.6, -4.8], [-11.4, 4.6], [-9, 7], [-21, 4.4], [-5, 8], [-13.4, 7.2], [-13, -4.4]].forEach(([x, y], k) => mark(`lakestreet-${k}`, x, y));
   // where tenants come out: the houses' doors
   [[-27, -6.2], [-20, -6.2], [-8, -6.2]].forEach(([x, y], k) => mark(`door-${k}`, x, y));
   // the drowned street

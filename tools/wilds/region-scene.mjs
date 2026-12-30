@@ -713,7 +713,7 @@ decks.forEach((d, n) => {
 for (const s of spots) {
   const on = s.e.pts, off = Math.round((s.r + 26) / 2), a = clamp(s.i - off, 3, on.length - 4), b = s.i + off;
   if (s.id === 'lake') { // (on the dry road over its floor, near enough to the square)
-    for (const [id, a, b] of [['lake', -38, 48], ['lakeyard', 90, 46], ['calm-liv', -72, -46], ['calm-liv-home', -40, 6], ['calm-reidar', -4, 34]]) { mark(`before-${id}`, s.x + a, s.y); mark(`behind-${id}`, s.x + b, s.y); }
+    for (const [id, a, b] of [['lake', -38, 48], ['lakeyard', 90, 46], ['lakestreet', -44, 4], ['lakepike', -64, -28], ['calm-liv', -72, -46], ['calm-liv-home', -40, 6], ['calm-reidar', -4, 34]]) { mark(`before-${id}`, s.x + a, s.y); mark(`behind-${id}`, s.x + b, s.y); }
     continue;
   }
   mark(`before-${s.id}`, ...on[a]);

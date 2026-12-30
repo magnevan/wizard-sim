@@ -1,6 +1,7 @@
 /** The lake (land-tales.ts `lake`, lakeside.ts): the drowned village on its land, among the land's other stops, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, ARM, KIND, LAKE, LORD, MAX_BODIES, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, airAt, armNow, folkLine, hashWorld, inLakeTale, isLandlord, lakeLine, lakeX, lakeY, landlordNow, markerOf, moment, nearLake, restore, snapshot, squareX, squareY, step, stopLine, stopPhase, taleEnded, type PlayerInput, type Room, type World } from '../src';
+import { PIKE_DOES, WALL, pikeNow, pikeSafe, ARCH, ARM, TEAM, quarrelling, KIND, LAKE, LORD, MAX_BODIES, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, airAt, armNow, folkLine, hashWorld, inLakeTale, isLandlord, lakeLine, lakeX, lakeY, landlordNow, markerOf, moment, nearLake, restore, snapshot, squareX, squareY, step, stopLine, stopPhase, taleEnded, type PlayerInput, type Room, type World } from '../src';
+import { len } from '../src/geom';
 import { landlordRested } from '../src/landlord';
 import { stonesFight } from '../src/trip';
 import { kept } from './kept-land';
@@ -82,5 +83,41 @@ describe('the lake on its land', () => {
   it('comes back the same from a snapshot, and leaves lands without it alone', () => {
     const w = land(); begun(w); hold(w, square(w), 3); const s = snapshot(w); hold(w, square(w), 4); const h = hashWorld(w); restore(w, s); hold(w, square(w), 4); expect(hashWorld(w)).toBe(h);
     const o = room(1); expect(o.lake).toBeNull(); expect(inLakeTale(o)).toBe(false);
+  });
+  it('has two gangs across the street from each other, and a bolt that hits a neighbour starts a quarrel', () => {
+    const w = land(), b = w.bodies, at = m(w, 'lakestreet'), of = (team: number): number[] => Array.from(b.kind.keys()).filter((i) => i >= MAX_SEATS && b.kind[i] === KIND.enemy && b.hp[i] > 0 && b.team[i] === team && len(b.x[i] - at.x, b.y[i] - at.y) < 16);
+    hold(w, { x: at.x - 22, y: at.y }, 2);
+    expect([of(TEAM.robbers).length, of(TEAM.enemies).length]).toEqual([3, 4]);
+    // close to the goblins, the bolts for you go past them
+    const goblin = of(TEAM.enemies)[0], said: string[] = [];
+    let first = 0;
+    for (let t = 0; t < 60 * 40 && !quarrelling(w); t++) { said.push(...hold(w, { x: b.x[goblin] + 0.3, y: b.y[goblin] + 1.6 }, 1 / 60)); first = t; }
+    expect(quarrelling(w), `none in ${first / 60} s`).toBe(true);
+    const there = [...of(TEAM.robbers), ...of(TEAM.enemies)], left = (): number => there.reduce((n, i) => n + Math.max(0, b.hp[i]), 0), was = left();
+    // and then you can stand back and look on
+    const more = hold(w, { x: at.x - 14, y: at.y }, 6);
+    expect(left()).toBeLessThan(was - 60);
+    expect([...said, ...more].some((l) => /^The (highwayman|goblin across the street): /.test(l))).toBe(true);
+  });
+  it('keeps the highwaymen at their doors, and lets nobody quarrel elsewhere', () => {
+    const w = land(), at = m(w, 'lakestreet'); hold(w, { x: at.x - 6, y: at.y }, 5);
+    for (let n = 0; n < 3; n++) { const d = m(w, `lakestreet-${n}`), i = w.bodies.arch.findIndex((a, j) => a === ARCH.highwayman && w.trip!.place[j] === n && w.bodies.hp[j] > 0); if (i > 0) expect(len(w.bodies.x[i] - d.x, w.bodies.y[i] - d.y), `${n}`).toBeLessThan(2.5); }
+  });
+  it('has a pike beside the narrow stretch: it leaps across at whoever stands there, and a wall brings it down on the road', () => {
+    const w = land(), b = w.bodies, at = m(w, 'lakepike'), does = (): number => pikeNow(w)?.does ?? 0, quiet = (): void => { for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.arch[i] === ARCH.caster || b.arch[i] === ARCH.swarmer) b.hp[i] = 0; };
+    hold(w, { x: at.x - 24, y: at.y }, 1); quiet();
+    const i = pikeNow(w)!.body; expect(b.arch[i]).toBe(ARCH.pike); expect(pikeSafe(w, i)).toBe(true);
+    // (it is still for most of a second, and whoever walks on is not where it comes down)
+    hold(w, at, 12, () => does() === PIKE_DOES.coils); expect(does()).toBe(PIKE_DOES.coils);
+    const side = pikeNow(w)!.side; hold(w, { x: at.x + 4, y: at.y }, 3, () => does() === PIKE_DOES.swims); expect(pikeNow(w)!.side).toBe(-side);
+    hold(w, at, 12, () => does() === PIKE_DOES.leaps); let hurt = 0;
+    for (let t = 0; t < 40 && does() === PIKE_DOES.leaps; t++) { b.hp[0] = b.maxHp[0]; step(w, still); hurt = Math.max(hurt, b.maxHp[0] - b.hp[0]); }
+    expect(hurt).toBeGreaterThan(20);
+    // a wall of rock along the road
+    hold(w, at, 12, () => does() === PIKE_DOES.coils);
+    const wl = w.walls; wl.type[0] = WALL.rock; wl.owner[0] = 0; wl.hp[0] = wl.maxHp[0] = 200; wl.born[0] = w.clock[0]; wl.x1[0] = at.x - 6; wl.x2[0] = at.x + 6; wl.y1[0] = wl.y2[0] = at.y; 
+    hold(w, { x: at.x - 9, y: at.y }, 3, () => does() === PIKE_DOES.thrashes); expect(does()).toBe(PIKE_DOES.thrashes);
+    hold(w, { x: at.x - 9, y: at.y }, 0.5); expect(pikeSafe(w, i)).toBe(false);
+    hold(w, { x: at.x - 9, y: at.y }, 9, () => does() === PIKE_DOES.swims); expect(does()).toBe(PIKE_DOES.swims);
   });
 });

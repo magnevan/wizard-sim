@@ -68,8 +68,8 @@ vec4 markLook(vec2 p) {
   // Earth: turf torn open
   if (m.a > 0.01) {
     float on = smoothstep(0.34, 0.48, m.a + rag * 0.9 * smoothstep(0.0, 0.25, m.a)) * grass;
-    vec3 e = groundEarthT(grEarth, grEarthS, p, 1.0, 0.8) * (grLand > 1.5 ? vec3(1.05) : vec3(0.27, 0.32, 0.38)) * mix(0.5, 1.15, smoothstep(0.35, 0.8, m.a * 0.35 + lwN(p * 3.1 + 17.0) * 0.55));
-    c = mix(c, e, on); a = max(a, on);
+    vec3 e = groundEarthT(grEarth, grEarthS, p, 1.0, 0.8) * (grLand > 1.5 ? vec3(1.05) : vec3(0.28, 0.29, 0.30)) * mix(0.5, 1.15, smoothstep(0.35, 0.8, m.a * 0.35 + lwN(p * 3.1 + 17.0) * 0.55));
+    c = mix(c, e, on); a = max(a, on); mkAsh = mix(mkAsh, grLand > 1.5 ? 0.0 : 0.55, on);   // (the gold light would turn it to rust)
   }
   // Cold: every blade white, and ferns of ice at the edge; snow only takes a crust
   if (m.g > 0.01) {
@@ -133,8 +133,8 @@ export class SpellMarks extends GroundPicture {
     if (!(x0 < x1 && z0 < z1)) return;
     const i0 = Math.floor(x0 * TK), i1 = Math.ceil(x1 * TK), j0 = Math.floor(z0 * TK), j1 = Math.ceil(z1 * TK);
     workAdd('spell marks', (i1 - i0 + 1) * (j1 - j0 + 1));
-    for (let Z = Math.floor(j0 / TK); Z <= Math.floor(j1 / TK + SEEN); Z++) for (let X = Math.floor(i0 / TK); X <= Math.floor(i1 / TK); X++)
-      if (s.inside(X + 0.5, Z + 0.5) > -0.95) this.take(X, Z);   // (its corners are 0.71 from its middle)
+    for (let Z = Math.floor(j0 / TK) - 1; Z <= Math.floor(j1 / TK + SEEN) + 1; Z++) for (let X = Math.floor(i0 / TK) - 1; X <= Math.floor(i1 / TK) + 1; X++)
+      if (s.inside(X + 0.5, Z + 0.5) > -1.5 && this.near(X, Z)) this.take(X, Z);   // (its corners are 0.71 from its middle, and the frayed edge runs out past the mark's own)
     for (let j = j0; j <= j1; j++) {
       const z = (j + 0.5) / TK, row = wrap(j, TN) * TN;
       for (let i = i0; i <= i1; i++) {

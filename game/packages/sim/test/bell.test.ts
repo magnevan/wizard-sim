@@ -81,6 +81,10 @@ describe('the troll', () => {
     const w = gate(); put(w, bellSite(w).home.x - 1, bellSite(w).home.y + 2); run(w, 1); expect([TROLL.swats, TROLL.hunts]).toContain(trollNow(w)!.does);
     run(w, 2.05, at(w, 1)); expect(trollNow(w)!.does).toBe(TROLL.comes); expect(trollNow(w)!.arch).toBe(1);
   });
+  it('goes home after its eight seconds, even from somebody who stays within its reach', () => {
+    const w = gate(), home = bellSite(w).home; put(w, home.x - 1, home.y + 2); run(w, 1);
+    run(w, BELL.troll.hunts + 3, () => { clear(w); if (trollNow(w)!.victim >= 0) { const i = trollNow(w)!.i; put(w, w.bodies.x[i] - 3, w.bodies.y[i] + 1); } else put(w, 0, 24); }); expect([TROLL.home, TROLL.sits]).toContain(trollNow(w)!.does);
+  });
   it('beaten, goes off to sulk and hears nothing until the next round', () => {
     const w = gate(), i = trollNow(w)!.i;
     w.bodies.hp[i] -= 1200; run(w, 2, () => { clear(w); put(w, 0, 24); }); expect(trollNow(w)!.move).toBe('sulk'); expect(w.bodies.kind[i]).toBe(KIND.enemy);

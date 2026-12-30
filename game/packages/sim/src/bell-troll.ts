@@ -185,6 +185,8 @@ export function tickTroll(w: World, site: BellSite): void {
     }
     case TROLL.swats: {
       const c = k.swat, v = st[S.hunt] - 1;
+      // (the time it goes on looking for somebody runs while it swats at them too)
+      if (st[S.after] === TROLL.hunts) st[S.blows]--;
       if (v >= 0 && alive(w, v) && st[S.dt] < T(c.lands * c.tracks)) turns(w, i, b.x[v], b.y[v], 1.2);
       if (st[S.dt] === T(c.lands)) {
         st[S.hit] = 0;

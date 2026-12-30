@@ -1,7 +1,7 @@
 /** The lamps' story (land-tales.ts `lamps`, lamps.ts, stag.ts): the town by day and by night, the shaman who wears the antlers, the stag that turns on nobody without them, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
 import { EL, N_EL, WATCH, watchFires, watchShade, WOLF_PHASE, WOLVES, isGreyWolf, wolfPhase, wolvesNow, ECHO, HUNTER, echoWays, echoesNow, FOLK_DOES, folkDoes,
-  ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, byStag, tooSoon, moment, MOMENTS, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, longShadow, shadowless, snapshot,
+  ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, byStag, tooSoon, moment, momentSeen, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, longShadow, shadowless, snapshot,
   elementId, looksHome, quantize, stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
 } from '../src';
 import { tickWolves } from '../src/wolves';
@@ -131,7 +131,7 @@ describe('the lamps', () => {
   });
   it('stands still as the stag calls, as it strikes the ground and as it is whole again, each once, and it is on its feet when that is over', () => {
     const w = land(); night(w); antlers(w); comes(w, mid(w, 'oldstones'), 1);
-    const seen = (): string[] => (['calls', 'strikes', 'whole'] as const).filter((n) => w.moment!.n[4] & (1 << MOMENTS[n].id)), m = mid(w, 'oldstones'); expect(seen()).toEqual([]);
+    const seen = (): string[] => (['calls', 'strikes', 'whole'] as const).filter((n) => momentSeen(w, n)), m = mid(w, 'oldstones'); expect(seen()).toEqual([]);
     startStag(w, 0); w.stag!.at[1] = 2 / 3; animalSet(w, 0, m.x + 4, m.y + 6, 1, 0, DEER_DOES.lies);
     for (let t = 0; t < 5 && !moment(w); t++) step(w, inputs());
     expect([moment(w)?.name, stagRound(w)]).toEqual(['calls', 1]); const clock = w.clock[0], at = deerNow(w, 0); while (moment(w)) step(w, inputs());

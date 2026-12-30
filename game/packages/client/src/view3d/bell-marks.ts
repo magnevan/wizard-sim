@@ -138,8 +138,9 @@ export class BellMarks {
     if (!this.lids) return;
     for (const [i, size] of on) {
       if (own && i === cook?.i) continue;
-      const h = headAt(i), yaw = -w.bodies.face[i] * TAU, runs = rush?.does === RUSHES.run; if (!h) continue;
-      o.position.set(h.x, h.y + 0.05, h.z); o.quaternion.setFromAxisAngle(UP, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), runs ? -0.4 : -0.12)); o.scale.setScalar(size * 1.05); o.updateMatrix(); this.lids.setMatrixAt(n++, o.matrix);
+      const h = headAt(i), yaw = -w.bodies.face[i] * TAU, runs = rush?.does === RUSHES.run, asks = i === cook?.i && cook.move === 'plead'; if (!h) continue;
+      // (pushed back on his head while he pleads: his face and his hands do the asking)
+      o.position.set(h.x - (asks ? Math.cos(yaw) * 0.4 : 0), h.y + (asks ? -0.1 : 0.05), h.z + (asks ? Math.sin(yaw) * 0.4 : 0)); o.quaternion.setFromAxisAngle(UP, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), runs ? -0.4 : asks ? 0.75 : -0.12)); o.scale.setScalar(size * 1.05); o.updateMatrix(); this.lids.setMatrixAt(n++, o.matrix);
     }
     for (let k = this.flying.length - 1; k >= 0; k--) {
       const f = this.flying[k]; f.t += dt; if (f.t > 6) { this.flying.splice(k, 1); continue; }

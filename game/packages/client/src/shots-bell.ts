@@ -8,7 +8,7 @@ import { ARCH, BELL, BELL_SPOT, COOK, EL, KIND, MAX_SEATS, NO_INPUT, RUSHES, TRO
 import type { View3D } from './view3d/view3d';
 
 /** Whose places and set-up a film borrows. */
-const FILMS: Record<string, string> = { 'film-comes': 'batters', 'film-batter': 'batters', 'film-sniff': 'batters', 'film-sulk': 'batters', 'film-splash': 'tower', 'film-drop': 'down', 'film-swing': 'foot', 'film-struck': 'bare', 'film-pleads': 'sits', 'film-sits': 'sits', 'film-rush': 'swat', 'film-shut': 'shut' };
+const FILMS: Record<string, string> = { 'film-comes': 'batters', 'film-batter': 'batters', 'film-sniff': 'batters', 'film-sulk': 'batters', 'film-splash': 'tower', 'film-drop': 'down', 'film-swing': 'foot', 'film-struck': 'bare', 'film-pleads': 'sits', 'film-take': 'sits', 'film-sits': 'sits', 'film-rush': 'swat', 'film-shut': 'shut' };
 export function stageBell(world: World, view: View3D, asked: string, ticks: number): () => void {
   const part = FILMS[asked] ?? asked;
   const b = world.bodies, site = bellSite(world), g = site.arches[2], home = site.arches[0];
@@ -19,6 +19,8 @@ export function stageBell(world: World, view: View3D, asked: string, ticks: numb
     if (part === 'knock' || part === 'comes' || part === 'batters') return [[home.x + 7, home.y + 5], [home.x + 9, home.y + 3]];
     if (part === 'ring') return [[g.x + BELL_SPOT.x, g.y + BELL_SPOT.y], [g.x - 4, g.y + 6]];
     if (part === 'gate' || part === 'falls') return troll()?.arch === 2 || (troll()?.victim ?? -1) >= 0 ? [[-4.5, 7], [-6.5, 8]] : [[g.x + BELL_SPOT.x, g.y + BELL_SPOT.y], [-6.5, 8]];
+    if (asked === 'film-splash' || asked === 'film-drop') return [[-2, -13], [9, -12]];
+    if (asked === 'film-pleads' || asked === 'film-take') return [[9, -5], [11, -3.5]];
     if (part === 'tower' || part === 'down') return [[1.5, -9.5], [8.5, -8.5]];
     if (part === 'foot') return [[b.x[cook().i] - 2, b.y[cook().i] + 0.6], [8.5, -6]];
     if (part === 'sits') return [[-5, -7], [4, -8]];
@@ -70,8 +72,9 @@ export function stageBell(world: World, view: View3D, asked: string, ticks: numb
       case 'film-drop': return c.does === COOK.open;
       case 'film-swing': return c.move === 'swing';
       case 'film-struck': return t?.does === TROLL.swats && t.victim === c.i;
-      case 'film-pleads': return c.does === COOK.hammers && c.t > 0.3;
+      case 'film-pleads': return c.move === 'plead';
       case 'film-sits': return t?.does === TROLL.licks;
+      case 'film-take': return t?.does === TROLL.gateway;
       case 'film-rush': return t?.does === TROLL.licks && !m() && r?.does === RUSHES.shake && r.k > 0.3;
       case 'film-shut': return c.does === COOK.beaten;
       default: return m()?.name === 'kitchenShut' && m()!.t > 1.4;

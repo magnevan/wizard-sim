@@ -155,9 +155,14 @@ describe('the rush under lids', () => {
   function lids(players = 1): World { const w = room('larder-fed', players); for (let n = 0; n < T(30) && trollNow(w)!.does !== TROLL.licks; n++) { put(w, 6, -8); step(w, [NO_INPUT]); } while (moment(w)) step(w, [NO_INPUT]); expect(trollNow(w)!.does).toBe(TROLL.licks); return w; }
   it('goes past whoever it is run at, hits them once, and shows where it goes before it does', () => {
     const w = lids(); let shook = 0, hits = 0, ran = 0, was = 100;
-    put(w, -1, -7);
-    run(w, 9, () => { const r = rushNow(w)!; if (r.does === RUSHES.shake) shook++; if (r.does === RUSHES.run && shook) { ran++; if (w.bodies.hp[0] < was - 10) hits++; was = w.bodies.hp[0]; } else { put(w, -1, -7); was = 100; if (ran) w.bell!.state[S.rushT] = 0; } });
+    put(w, 6, -8);
+    run(w, 9, () => { const r = rushNow(w)!; if (r.does === RUSHES.shake) shook++; if (r.does === RUSHES.run && shook) { ran++; if (w.bodies.hp[0] < was - 10) hits++; was = w.bodies.hp[0]; } else { put(w, 6, -8); was = 100; if (ran) w.bell!.state[S.rushT] = 0; } });
     expect(shook).toBeGreaterThan(T(0.9)); expect(ran).toBeGreaterThan(30); expect(hits).toBe(1);
+  });
+  it('the Cook goes backwards from the troll that comes for his ladle, pleading', () => {
+    const w = room('larder-fed'); let from = 0, far = 0;
+    for (let n = 0; n < T(12) && trollNow(w)!.does !== TROLL.gateway; n++) { put(w, 2, -8); step(w, [NO_INPUT]); const c = cookNow(w)!; if (c.move === 'plead') { from ||= w.bodies.x[c.i]; far = w.bodies.x[c.i] - from; } }
+    expect(far).toBeGreaterThan(2);
   });
   it('into the troll: every lid flies, and there are fewer of them the next time, and then none', () => {
     const w = lids(), left: number[] = [rushNow(w)!.who.length], { gate } = bellSite(w);

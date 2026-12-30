@@ -2,7 +2,7 @@
  * How the troll, the Cook and the goblins under lids move in "The supper bell" (sim bell-troll.ts, bell-cook.ts, bell-lids.ts), and what they are drawn with.
  * A move is timed so that a blow lands where the sim says it does. A model without a move is posed by hand, or stands as it would.
  */
-import { ARCH, BELL, COOK, TROLL, KIND, bellSite, cookNow, moment, RUSH, rushNow, sitSwat, towerNow, trollNow, type World } from '@wizard-sim/sim';
+import { ARCH, BELL, COOK, TROLL, KIND, bellSite, cookNow, MOMENTS, moment, RUSH, rushNow, sitSwat, towerNow, trollNow, type World } from '@wizard-sim/sim';
 import { liveMeta } from '../art/model-pose';
 import type { BodyFx } from './fx/infusion';
 
@@ -40,13 +40,15 @@ export function holdsLid(w: World): boolean {
   return c.does === COOK.rushes ? rushNow(w)?.does === 2 : c.move === 'run';
 }
 
+/** s that body i has been at what a pause of the whole fight begins with: the pause counts too, so that nobody sits down or falls twice. */
+const since = (m: ReturnType<typeof moment>, i: number, name: 'sitsDown' | 'kitchenShut', t: number): number => t + (m?.by === i ? m.t : MOMENTS[name].s);
 export function bellBodyFx(w: World, i: number, more: number): BodyFx | null {
   if (!w.bell || w.bodies.kind[i] !== KIND.enemy) return null;
   const a = w.bodies.arch[i], clock = (w.clock[0] + more) / 60, m = moment(w), acts = m?.by === i;
   if (a === ARCH.bellTroll) {
     const q = trollNow(w), slug = BELL_BODY.troll.model;
     if (!q || q.i !== i) return null;
-    const t = q.t + (acts ? m!.t : 0) + more / 60, sit = sitSwat(w), fed = q.does === TROLL.licks || (q.does === TROLL.gateway && q.move !== 'take') || (q.does === TROLL.leaves && !!w.bell.state[3]), holds = fed ? { props: ['ladle'] } : {};
+    const t = q.does === TROLL.licks ? since(m, i, 'sitsDown', q.t) + more / 60 : q.t + (acts ? m!.t : 0) + more / 60, sit = sitSwat(w), fed = q.does === TROLL.licks || (q.does === TROLL.gateway && q.move !== 'take') || (q.does === TROLL.leaves && !!w.bell.state[3]), holds = fed ? { props: ['ladle'] } : {};
     const act = (move: string, at: number, lands?: number): BodyFx => ({ ...still, ...holds, ...plays(slug, move, at, lands) });
     if (sit >= 0) return act('sitswat', sit + more / 60);
     switch (q.move) {
@@ -60,7 +62,7 @@ export function bellBodyFx(w: World, i: number, more: number): BodyFx | null {
     }
   }
   if (a === ARCH.bellCook) {
-    const c = cookNow(w)!, slug = BELL_BODY.cook.model, t = c.t + (acts ? m!.t : 0) + more / 60, r = rushNow(w), fell = towerNow(w, bellSite(w)).fell + more / 60, yard = w.bell.state[0] === 2;
+    const c = cookNow(w)!, slug = BELL_BODY.cook.model, t = c.does === COOK.beaten ? since(m, i, 'kitchenShut', c.t) + more / 60 : c.t + (acts ? m!.t : 0) + more / 60, r = rushNow(w), fell = towerNow(w, bellSite(w)).fell + more / 60, yard = w.bell.state[0] === 2;
     const up = c.does === COOK.up || (c.does === COOK.climbs && t > BELL.cook.climbs - HOPS), lift = c.does === COOK.climbs && up ? deckHigh(w, more) * smooth((t - BELL.cook.climbs + HOPS) / HOPS) : up || (c.does === COOK.open && yard && fell < FALLS) ? deckHigh(w, more) : 0;
     // (each move has his ladle and his lid or not; here only that he has no ladle left)
     const base: BodyFx = { ...still, ...(c.empty ? { props: ['lid'] } : {}), lift }, act = (move: string, at: number, lands?: number): BodyFx => ({ ...base, ...plays(slug, move, at, lands) });
@@ -68,7 +70,7 @@ export function bellBodyFx(w: World, i: number, more: number): BodyFx | null {
     const down = (all: number): BodyFx => (t < DROPS ? act('drop', t) : t < all - GETS_UP ? act('dazed', t - DROPS) : act('getup', t - all + GETS_UP));
     if (holdsLid(w)) return act('rush', c.does === COOK.rushes ? (t * RUSH.speed) / RUNS : (clock * BELL.cook.walks) / RUNS);
     switch (c.move) {
-      case 'bare': case 'drop': return c.does === COOK.beaten ? down(w.bell.state[3] ? 5 : BELL.cook.up) : down(BELL.cook.open);
+      case 'bare': case 'drop': return c.does === COOK.beaten ? down((w.bell.state[3] ? 5 : BELL.cook.up) + MOMENTS.kitchenShut.s) : down(BELL.cook.open);
       case 'splash': return act('splash', t);
       case 'swing': return act('swing', t);
       case 'hammer': return act('hammer', clock + 0.15);

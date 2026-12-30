@@ -359,6 +359,7 @@ const SHOTS: Record<string, Shot> = {
   'bell-film-swing': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-swing', ticks: 0 },
   'bell-film-struck': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-struck', ticks: 0 },
   'bell-film-pleads': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-pleads', ticks: 0 },
+  'bell-film-take': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-take', ticks: 0 },
   'bell-film-sits': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-sits', ticks: 0 },
   'bell-film-rush': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-rush', ticks: 0 },
   'bell-film-shut': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-shut', ticks: 0 },

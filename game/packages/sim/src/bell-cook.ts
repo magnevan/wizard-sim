@@ -30,11 +30,13 @@ const smooth = 0.7;
 function draws(w: World): number { const st = w.bell!.state, d = st[S.cDoes], left = st[S.stewT] / 60, c = BELL.cook.stew; return left > 0 && left < c.winds && ((d === COOK.up && st[S.phase] === BELL_PHASE.yard) || d === COOK.foot || d === COOK.runs) ? c.winds - left : -1; }
 /** Where he stands to knock: at the end of the log of his own arch, both fists on it. */
 const HIS = { x: 2.3, y: 1.25, face: 0.52 } as const;
+/** He goes backwards from the troll that comes for his ladle, until it is so near that he only stands there. */
+const backsOff = (w: World): boolean => { const b = w.bodies, i = cookBody(w), k = trollAt(w); return i >= 0 && k >= 0 && w.bell!.state[S.does] === TROLL.takes && Math.abs(len(b.x[i] - b.x[k], b.y[i] - b.y[k]) - 10) <= 4; };
 export function cookNow(w: World): CookNow | null {
   const q = w.bell, i = cookBody(w);
   if (!q || i < 0) return null;
   const { state: st, at } = q, d = st[S.cDoes], thrown = st[S.struck] ? (w.clock[0] - st[S.struck]) / 60 : 9, swings = st[S.fellAt] ? (w.clock[0] - st[S.fellAt]) / 60 : 9, slow = len(w.bodies.vx[i], w.bodies.vy[i]) < 0.3, winds = draws(w);
-  const move = d === COOK.open ? (st[S.cT] < 40 && st[S.phase] === BELL_PHASE.yard ? 'drop' : 'bare') : d === COOK.hammers ? 'hammer' : d === COOK.pleads ? (slow ? 'idle' : 'plead') : d === COOK.beaten ? (st[S.cT] < T(st[S.fed] ? 5 : BELL.cook.up) ? 'drop' : 'run') : d === COOK.rushes ? (st[S.rush] === 2 ? 'rush' : 'idle')
+  const move = d === COOK.open ? (st[S.cT] < 40 && st[S.phase] === BELL_PHASE.yard ? 'drop' : 'bare') : d === COOK.hammers ? 'hammer' : d === COOK.pleads ? (backsOff(w) ? 'plead' : 'idle') : d === COOK.beaten ? (st[S.cT] < T(st[S.fed] ? 5 : BELL.cook.up) ? 'drop' : 'run') : d === COOK.rushes ? (st[S.rush] === 2 ? 'rush' : 'idle')
     : thrown < smooth || winds >= 0 ? 'splash' : swings < BELL.cook.swing.s ? 'swing' : d === COOK.up || slow ? 'idle' : 'run';
   const t = move === 'splash' ? (thrown < smooth ? BELL.cook.stew.winds + thrown : winds) : move === 'swing' ? swings : st[S.cT] / 60;
   return { i, does: d, move, t, up: d === COOK.up || d === COOK.climbs, lid: !!st[S.lidUp], lids: st[S.lids], hp: at[A.max] ? at[A.hp] / at[A.max] : 1, empty: !!st[S.fed] && st[S.phase] === BELL_PHASE.larder && d !== COOK.hammers && d !== COOK.pleads };
@@ -260,11 +262,16 @@ export function tickCook(w: World, site: BellSite): void {
   if (d === COOK.pleads) {
     const k = trollAt(w);
     if (k < 0) return;
-    // (backwards, away from it, as long as there is room)
-    const x = b.x[i] - b.x[k], y = b.y[i] - b.y[k], l = len(x, y) || 1;
-    b.face[i] = atan2Turns(-y, -x);
-    const u = st[S.does] === TROLL.takes && l < 11 && clipRay(w, b.x[i], b.y[i], x / l, y / l, 1.2, -1, true)[1] === -1 ? c.backs : 0;
-    b.vx[i] = (x / l) * u; b.vy[i] = (y / l) * u; b.x[i] += b.vx[i] / 60; b.y[i] += b.vy[i] / 60;
+    // (backwards, away from it, and round what is behind him, as long as there is room)
+    const x = b.x[i] - b.x[k], y = b.y[i] - b.y[k], away = atan2Turns(y, x);
+    b.vx[i] = b.vy[i] = 0; b.face[i] = atan2Turns(-y, -x);
+    if (!backsOff(w)) return;
+    for (const off of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
+      const dx = cosTurns(away + off / 16), dy = sinTurns(away + off / 16);
+      if (clipRay(w, b.x[i], b.y[i], dx, dy, 1.2, -1, true)[1] !== -1) continue;
+      b.vx[i] = dx * c.backs; b.vy[i] = dy * c.backs; b.x[i] += b.vx[i] / 60; b.y[i] += b.vy[i] / 60; b.face[i] = atan2Turns(-dy, -dx);
+      break;
+    }
     return;
   }
   if (d === COOK.rushes) { tickLids(w, site); return; }

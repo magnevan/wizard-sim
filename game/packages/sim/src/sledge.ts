@@ -15,6 +15,7 @@
  * With everybody down or away the round starts over with new ice and a mended gate. The place is a SledgeSite, so that the fight stands wherever a
  * story puts a slope that runs south to a gate. why: design/2026-12-29-the-ice-on-the-wagon
  */
+import { spotHad, spotKept, turnsHad, turnsKept, type Deeds, type Kept } from './deeds';
 import { ARCH } from './archetypes';
 import type { Blow } from './blows';
 import { bucketRest, isBucketer, tickBuckets, type BucketJob } from './buckets';
@@ -429,6 +430,28 @@ export function sledgeSleeps(w: World, site: SledgeSite): void {
   wipe(w);
   st[S.lord] = st[S.reader] = 0; st.fill(0, S.member, S.said); st[S.ajar] = st[S.asleep] = 1;
 }
+/** For a save: the round that waits for whoever comes back, or that it is won. (Nobody of his is laid out yet: sledgeSleeps.) */
+export const SLEDGE_DEEDS: Deeds = {
+  id: 'sledge',
+  keep: (w) => {
+    const { state: st, at } = w.sledge!, p = st[S.phase], b = w.bodies;
+    if (p !== SLEDGE_PHASE.won) return { round: p || st[S.left] };
+    const out: Kept = { won: 1, x: spotKept(at[A.x]), y: spotKept(at[A.y]), gate: Math.max(0, st[S.gate]) };
+    for (const [name, i] of [['lord', st[S.lord] - 1], ['reader', st[S.reader] - 1]] as const) if (i >= 0) { out[`${name}.x`] = spotKept(b.x[i]); out[`${name}.y`] = spotKept(b.y[i]); out[`${name}.face`] = turnsKept(b.face[i]); }
+    return out;
+  },
+  bring: (w, had) => {
+    const { state: st, at } = w.sledge!;
+    st[S.left] = Math.min(SLEDGE_PHASE.foot, had('round'));
+    if (!had('won')) return;
+    // the wagon lies where it broke, and he sits where he sat down
+    wipe(w); st[S.lord] = st[S.reader] = 0;
+    st[S.phase] = SLEDGE_PHASE.won; st[S.left] = 0; st[S.t] = T(60); st[S.does] = SLEDGE_DOES.wreck; st[S.dt] = T(60); st[S.open + SIDE.coat] = 1; at[A.ice + SIDE.coat] = 0;
+    if (had('x') && had('y')) { at[A.x] = at[A.wx] = spotHad(had('x')); at[A.y] = at[A.wy] = spotHad(had('y')); st[S.gate] = Math.min(SLEDGE.gate, had('gate')); }
+    if (had('lord.x') && had('lord.y')) { st[S.lord] = calls(w, ARCH.warlord, spotHad(had('lord.x')), spotHad(had('lord.y')), { hp: at[A.max], face: turnsHad(had('lord.face')) }) + 1; st[S.asleep] = 0; }
+    if (had('reader.x') && had('reader.y')) st[S.reader] = joins(w, ARCH.reader, spotHad(had('reader.x')), spotHad(had('reader.y')), { face: turnsHad(had('reader.face')) }) + 1;
+  },
+};
 /** Everybody was down: the round begins again. */
 export function sledgeAgain(w: World, site: SledgeSite): void { const p = w.sledge!.state[S.phase]; if (p !== SLEDGE_PHASE.waits && p !== SLEDGE_PHASE.won) { setSledge(w, site, p); w.sledge!.state[S.again] = 1; } }
 /** Everything stops for the reader, if it can; if not he says it all the same. */

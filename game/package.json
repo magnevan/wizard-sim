@@ -47,6 +47,7 @@
     "walk:spikes": "node scripts/walk-spikes.mjs",
     "report": "node scripts/read-report.mjs",
     "recording": "node scripts/make-recording.mjs",
+    "run-stats": "node scripts/run-stats.mjs",
     "fight-ratings": "node tools/challenges/ratings.mjs",
     "check:webrtc": "npm run build && node scripts/lobby-e2e.mjs --webrtc",
     "check:lobby": "npm run build && node scripts/lobby-e2e.mjs",

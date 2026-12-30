@@ -19,7 +19,7 @@
  */
 import * as THREE from 'three';
 import { FAN_K } from './glsl';
-import { EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
+import { burstLineHalf, EL, MAX_SEATS, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { OnHill } from './lean';
 import { GeyserWatch } from './geyser';
@@ -212,7 +212,7 @@ export class SteamFx {
     for (const e of w.events) {
       // a Stone burst carrying Fire and Water: small Steam rings bursting out of the line as the spines reach them
       if (e.kind === 'move' && stoneExtra(e) === STONE_STEAM && e.who >= 0 && e.who < MAX_SEATS && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
-        for (const p of stonePops(e)) this.bursts.push({ kind: 'burst', rec: { tick: tick + p.wait, cast: tick, line: p.line, hot: heatOf(w, e.who, EL.fire, EL.water), who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
+        for (const p of stonePops(e, burstLineHalf(w, e.who, specOf(w, e.who)))) this.bursts.push({ kind: 'burst', rec: { tick: tick + p.wait, cast: tick, line: p.line, hot: heatOf(w, e.who, EL.fire, EL.water), who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
       }
       if (e.kind === 'move' && isSteamBurst(e) && e.who >= 0 && e.who < MAX_SEATS && !has(e.x, e.y, e.who)) {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x);

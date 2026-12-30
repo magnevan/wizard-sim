@@ -4,6 +4,7 @@
  * at the old stones only after dark, and turns on nobody until the antlers are there. When the stag has them back, the story is over.
  * why: design/2026-12-29-the-lamps
  */
+import { spotHad, spotKept, type Deeds } from './deeds';
 import { ARCH } from './archetypes';
 import { crowdOf } from './bystanders';
 import { THING, inReach, layThing, moveThing, thingOf, withCarry } from './carry';
@@ -13,9 +14,9 @@ import { len } from './geom';
 import type { Mode } from './mode';
 import { NIGHT, NIGHT_PHASE, nightFire, nightPhase } from './night-camp';
 import { markerOf } from './room';
-import { STAG_PHASE, giveAntlers, stagGone, stagPhase, withStag } from './stag';
+import { STAG_PHASE, giveAntlers, stagGone, stagHad, stagKept, stagPhase, withStag } from './stag';
 import { newCarter } from './carter-state';
-import { tickCarter } from './carter';
+import { carterHad, carterKept, tickCarter } from './carter';
 import { newWolves, tickWolves, wolfRules } from './wolves';
 import { newRoadDeer, settleDeer, tickRoadDeer } from './road-deer';
 import { newWatch, tickWatch } from './watch-fires';
@@ -74,6 +75,17 @@ function tickAntlers(w: World): void {
   else if (w.trip!.stops[CAMP * STOP_SLOTS] !== STOP_PHASE.ahead) moveThing(w, t.k, t.x, t.y);
 }
 
+/** The antlers wherever the party left them, the herd and Bo. */
+const LAMPS_DEEDS: Deeds = {
+  id: 'lamps',
+  keep: (w) => { const t = thingOf(w, THING.antlers), free = !!t && !t.fixed; return { ...stagKept(w), ...carterKept(w), x: free ? spotKept(t.x) : 0, y: free ? spotKept(t.y) : 0 }; },
+  bring: (w, had) => {
+    stagHad(w, had); carterHad(w, had);
+    const t = thingOf(w, THING.antlers), stag = marker(w, 'stag');
+    if (t && had('over') && stag) moveThing(w, t.k, stag.x, stag.y, true); else if (t && had('x')) moveThing(w, t.k, spotHad(had('x')), spotHad(had('y')));
+  },
+};
+
 /** A road that may have the lamps' story on it. */
 export function withLamps(m: Mode): Mode {
   const here = (w: World): boolean => !!markerOf(w.def, 'tale-lamps') && !!markerOf(w.def, 'stag');
@@ -90,6 +102,7 @@ export function withLamps(m: Mode): Mode {
     director: (w) => { m.director(w); if (inLamps(w)) { tickAntlers(w); tickRoadDeer(w); tickWolves(w); tickWatch(w); tickCarter(w); if (taleEnded(w)) tickWalk(w); } },
     enemies: wolfRules(m),
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.deer ? [w.deer] : []), ...(w.wolves ? [w.wolves] : []), ...(w.watch ? [w.watch] : []), ...(w.carter ? [w.carter] : [])],
+    deeds: (w) => [...(m.deeds?.(w) ?? []), ...(w.deer ? [LAMPS_DEEDS] : [])],
   }, { has: here, near: (w) => byStones(w), out: isDark, begins: (w) => !taleEnded(w) && broughtBack(w) }), (w, inputs) => atFire(w) | giveAntlers(w, inputs), here);
 }
 

@@ -5,7 +5,7 @@
  * The replay must run the build the report came from: a snapshot fits one world layout, and a rule changed since plays
  * out differently. Where it goes wrong it says so and carries on from the next keyframe.
  */
-import { INPUT_BYTES, MAX_SEATS, createWorld, hashWorld, loadRoom, restore, roomLoaded, step, type Room, type World } from '@wizard-sim/sim';
+import { INPUT_BYTES, MAX_SEATS, createWorld, hashWorld, loadRoom, restore, roomLoaded, step, type Room, type Tally, type World } from '@wizard-sim/sim';
 import { KEEP_TICKS, legInputs, type LegFile } from './match-log';
 import { unpackSnap } from './net/peer-msg';
 import { withAllRunes } from './rune-grant';
@@ -39,10 +39,11 @@ export async function legWorld(f: LegFile): Promise<{ world: World; tuneTo(tick:
   return { world, tuneTo: (t) => { const now = tuneAt(t); if (now !== tune) { tune = now; replaceTuning(now?.map ?? {}); } } };
 }
 
-/** `each` sees the world after every step. `until`: stop at the start of this tick. */
-export async function replayLeg(f: LegFile, each: (w: World) => void = () => {}, until = Infinity): Promise<LegReplay> {
+/** `each` sees the world after every step. `until`: stop at the start of this tick. `tally`: told what happens in it (sim tally.ts). */
+export async function replayLeg(f: LegFile, each: (w: World) => void = () => {}, until = Infinity, tally?: Tally): Promise<LegReplay> {
   checkLeg(f);
   const { world, tuneTo } = await legWorld(f);
+  world.tally = tally;
   const keys = new Map(f.keyframes.map((k) => [k.tick, k]));
   const hashes = new Map(f.hashes), inputs = legInputs(f), wrong: number[] = [];
   let compared = 0, lost = true;

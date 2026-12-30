@@ -25,6 +25,8 @@ export * from './elements';
 export * from './input';
 export * from './rng';
 export { workAdd, workTake, workCount, workOn, rayTag, rayTagNow } from './work';
+export type { Tally, TallyHit } from './tally';
+export { BURN } from './tally';
 export * from './trig';
 export * from './state';
 export { surfEntryFits } from './surf-state';
@@ -33,7 +35,7 @@ export { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch,
 export { CASTS, target as aimSpot, blinkCost, chargeSec, chargeTicks, chargingSpec, concNeed, heldPlace, heldQueue, heldShare, paidSlots, queueOf, swordMatches, selfReaches, landsOn, selfTarget, selfWorks, sigilReady, sigilWaits, specOf, type Wait, waitLeft } from './cast';
 export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, streamLaneOf, streamLanes } from './stream-lanes';
 export { carriedRunes, splashRadius, splashRings, splashes } from './missiles';
-export { burstShape, chargeReach, closePower, heldSplash, placeRadius, placeReach, ringRadius, ringReach } from './effects';
+export { burstLineHalf, burstShape, chargeReach, closePower, heldSplash, placeRadius, placeReach, ringRadius, ringReach } from './effects';
 export { auraHolder, auraReach, auraRunes, aurasOn, isHaste, openReach, opened } from './auras';
 export { siphonTarget } from './held';
 export { wardsOn, wornGlass } from './wards';
@@ -43,7 +45,8 @@ export { ALLY_PICK, BIND, arcShape, dismissShieldAt, spreadOver, bindingComing, 
 export { chargeCap, chargeOf, clipRay, walkOf } from './walls';
 export { canStand, clearWay, hasWay } from './nav';
 export { keepsGround, quiet } from './quiet';
-export { keepRoad, roadOf, roadShape, type KeptRoad, type KeptSeat } from './journey';
+export { deedsBusy } from './deeds';
+export { keepRoad, roadHere, roadOf, roadShape, type KeptRoad, type KeptSeat } from './journey';
 export { step } from './step';
 export { baskingIn, charging, windupOf, looseArrow, lostInSteam, slamRolling } from './enemies';
 export { MAX_BLAZES, burning, douseBlazes, kindle, newestBlaze, type Blazes } from './blazes';

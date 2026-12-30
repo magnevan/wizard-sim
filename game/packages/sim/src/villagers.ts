@@ -10,15 +10,16 @@
  */
 import { ARCH, standsBy } from './archetypes';
 import { T } from './config';
+import type { Deeds } from './deeds';
 import { neighbourDoes } from './neighbours';
-import { crowdDoes, crowdForgets, crowdLine, crowdTold, isCrowded, CROWD_SLOTS, tickCrowds } from './bystanders';
+import { crowdDoes, crowdForgets, crowdLine, crowdHad, crowdKept, crowdTalks, crowdTold, isCrowded, CROWD_SLOTS, tickCrowds } from './bystanders';
 import { faceTo, FOLK_DOES, marker, nearest, pointTo, trouble, wayTo, type FolkLine, type Pt, type Road, type Saying } from './folk';
 import { len } from './geom';
 import type { Mode, Post } from './mode';
 import { clearWay } from './nav';
 import { packGive } from './pack';
 import { spawnAlly } from './spawn';
-import { CUE_SLOTS, TOWNSFOLK, inTown, tickTownsfolk, townLine, townFights, townSpeaks, townsman } from './townsfolk';
+import { CUE_SLOTS, TOWNSFOLK, inTown, tickTownsfolk, townLine, townFights, townHad, townKept, townSpeaks, townsman, townThanks } from './townsfolk';
 import { STOPS, dealt } from './trip-stops';
 import { workAdd } from './work';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type Folk, type World } from './world';
@@ -425,6 +426,32 @@ function post(w: World, i: number): Post | undefined {
   return seat >= 0 ? [...besideOf(w, h, p, seat, i)] : here;
 }
 
+/** Is anybody telling the party something, that they may be handed something for? */
+const folkTalk = (w: World): boolean => !!w.folk && (crowdTalks(w) || townThanks(w) || HOME_LIST.some((_, h) => w.folk!.state[at(h, S.phase)] === P.talks));
+/** What the people of the land have told the party. */
+const FOLK_DEEDS: Deeds = {
+  id: 'folk',
+  busy: folkTalk,
+  keep: (w) => {
+    const st = w.folk!.state, out = { ...crowdKept(w), ...townKept(w) };
+    HOME_LIST.forEach(({ id }, h) => {
+      if (!st[at(h, S.script)]) return;
+      const told = st[at(h, S.told)];
+      out[`${id}.script`] = st[at(h, S.script)]; out[`${id}.said`] = st[at(h, S.said)]; out[`${id}.told`] = STOPS[told - 1]?.id ?? 0; out[`${id}.late`] = +(told < 0);
+    });
+    return out;
+  },
+  bring: (w, had) => {
+    const st = w.folk!.state;
+    crowdHad(w, had); townHad(w, had);
+    HOME_LIST.forEach(({ id }, h) => {
+      const now = Math.min(SCRIPT.done, had(`${id}.script`));
+      if (!now) return;
+      lives(w, h); st[at(h, S.script)] = now; st[at(h, S.said)] = had(`${id}.said`); st[at(h, S.told)] = had(`${id}.late`) ? -1 : Math.min(STOPS.length, had(`${id}.told`));
+    });
+  },
+};
+
 /** A road whose houses are lived in. */
 export function withVillagers(m: Mode, road: Road): Mode {
   const through = (w: World, i: number): boolean => { const d = folkDoes(w, i)?.does; return d === D.in || d === D.out || d === D.runs; };
@@ -442,6 +469,7 @@ export function withVillagers(m: Mode, road: Road): Mode {
     passes: (w, i) => through(w, i) || (m.passes?.(w, i) ?? false),
     enemies: { ...m.enemies, allyPost: (w, i) => post(w, i) ?? m.enemies?.allyPost?.(w, i) },
     pools: (w) => [...(m.pools?.(w) ?? []), w.folk!],
+    deeds: (w) => [...(m.deeds?.(w) ?? []), ...(w.folk ? [FOLK_DEEDS] : [])],
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.folk) { for (let g = 0; g < w.folk.one.length; g += ONE) if (w.folk.one[g + O.body] === i + 1) w.folk.one[g + O.body] = 0; crowdForgets(w, i); } },
   };
 }

@@ -4,12 +4,13 @@
  * Runs inside step(), on w.folk.cues. why: design/2026-12-27-the-dark-town-tells-you
  */
 import { T } from './config';
+import type { Kept } from './deeds';
 import { turnToward } from './enemies';
 import { len } from './geom';
 import { packGive, type ItemId } from './pack';
 import { markerOf } from './room';
 import { atan2Turns } from './trig';
-import { STOPS } from './trip-stops';
+import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { workAdd } from './work';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 
@@ -62,6 +63,12 @@ export const townSpeaks = (w: World, i: number): number => (w.folk!.cues[C.now] 
 export const townFights = (w: World): boolean => w.folk!.cues[C.lit] > 0 && w.folk!.cues[C.last] < CUE.won && w.folk!.cues[C.now] < CUE.won;
 /** The town is dark again, and nobody has said anything. */
 export const townHushed = (w: World): void => { w.folk!.cues.fill(0); };
+
+/** Are they telling of it, with the shades gone, and about to hand something over? */
+export const townThanks = (w: World): boolean => w.folk!.cues[C.now] >= CUE.won;
+/** For a save: with the shades gone, whether they have said so. (A town still dark begins again.) */
+export const townKept = (w: World): Kept => { const c = w.folk!.cues; return w.trip!.stops[(TAG - 1) * STOP_SLOTS] === STOP_PHASE.won ? { 'town.lit': c[C.lit], 'town.last': c[C.last] } : {}; };
+export function townHad(w: World, had: (name: string) => number): void { const c = w.folk!.cues; c[C.lit] = c[C.all] = had('town.lit'); c[C.last] = Math.min(CUE.thanks, had('town.last')); }
 
 export function tickTownsfolk(w: World, town: Town): void {
   const c = w.folk!.cues, b = w.bodies, on = town.on(w), over = town.won(w);

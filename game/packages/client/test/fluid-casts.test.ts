@@ -87,4 +87,13 @@ describe('splashes away from their caster', () => {
     for (const p of pops) expect(f.takes('frost', splash(100 + p.wait, p.x, p.y, { cast: 100, line: p.line }), 0)).toBe(true);
     expect(lit(f)).toEqual([1]);
   });
+
+  it('a Stone burst has no more rings than its pool draws, spread out to its end', () => {
+    for (const [len, half] of [[4.5, 0.45], [12, 1], [15.6, 2.24]]) {
+      const pops = stonePops({ x: 0, y: 0, x2: len, y2: 0 }, half), last = pops[pops.length - 1];
+      expect(pops.length).toBeLessThanOrEqual(8);
+      expect(last.x).toBeLessThanOrEqual(len);
+      expect(last.x + 2 * last.r).toBeGreaterThan(len);
+    }
+  });
 });

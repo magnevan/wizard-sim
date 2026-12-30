@@ -24,7 +24,7 @@
  */
 import * as THREE from 'three';
 import { FAN_K } from './glsl';
-import { DISPELLED, EL, EV, MAX_SEATS, N_EL, SHAPES, chargeTicks, chargingSpec, compile, heldQueue, imbueReach, imbueStretch, ringRadius, specOf, type World } from '@wizard-sim/sim';
+import { burstLineHalf, DISPELLED, EL, EV, MAX_SEATS, N_EL, SHAPES, chargeTicks, chargingSpec, compile, heldQueue, imbueReach, imbueStretch, ringRadius, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { OnHill, leanAt } from './lean';
 import { GeyserWatch } from './geyser';
@@ -938,7 +938,7 @@ export class ArcaneNovas {
       }
       // a Stone burst carrying Arcane: small whole blasts bursting out of the line as Earth's spines reach them
       if (e.kind === 'move' && stoneExtra(e) === EL.arcane && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
-        for (const p of stonePops(e)) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
+        for (const p of stonePops(e, burstLineHalf(w, e.who, specOf(w, e.who)))) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
       }
       // a delayed blast going off: a whole one where it was placed
       if (e.kind === 'burst' && (e.look === EL.arcane || gone.some((g) => g.blast && g.x === e.x && g.y === e.y)) && isZoneBlast(w, e) && !has(e.x, e.y, e.who)) {

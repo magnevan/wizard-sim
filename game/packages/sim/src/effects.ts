@@ -150,19 +150,22 @@ export function burstShape(w: World, src: number, spec: SpellSpec, share = 1): {
   return { reach: imbueReach(spec, st) * chargeReach(share), half: imbueHalf(st, spec.power) };
 }
 
+/** Half the width (u) of src's burst when Earth makes it a line; a fixture's keeps its own. */
+export const burstLineHalf = (w: World, src: number, spec: SpellSpec): number => imbueLineHalf(spec.power, possessed(w, src) ? possession(w).open?.line : undefined);
+
 /** The imbued burst: every queued element at full power in a short cone in front of you, as Magicka's imbue-and-release. Nothing stays in hand. `k` is the caster's scale. */
 function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y: number, face: number, dx: number, dy: number, k: number, share?: number): void {
   const b = w.bodies, { reach, half } = burstShape(w, src, spec, share);
   if (spec.form === EL.lightning) fork(w, src, spec, face, reach, k, half);
   else {
     setHitKind(HIT_KIND.burst);
-    const line = imbueLine(spec), struck: number[] = [];
+    const line = imbueLine(spec), lineHalf = burstLineHalf(w, src, spec), struck: number[] = [];
     /** Does it reach something `r` u round at (px, py)? */
     const reaches = (px: number, py: number, r: number): boolean => {
       if (!line) return inCone(x, y, face, half, reach, px, py, r);
       // along the line: how far out, and how far to the side
       const rx = px - x, ry = py - y, along = rx * dx + ry * dy, side = Math.abs(rx * dy - ry * dx);
-      return along >= -r && along <= reach + r && side <= imbueLineHalf(spec.power) + r;
+      return along >= -r && along <= reach + r && side <= lineHalf + r;
     };
     for (let i = 0; i < b.kind.length; i++) {
       if (!alive(w, i) || i === src || !reaches(b.x[i], b.y[i], b.r[i]) || walledOff(w, x, y, b.x[i], b.y[i])) continue;
@@ -172,8 +175,8 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
       struck.push(i);
     }
     if (carriesOnHit(spec)) carryOnHit(w, p, src, struck);
-    if (!spec.heal) disruptPanes(w, src, disruptOf(p.counts, p.at, k * closePower(spec, true, share), p.spell), struck, (px, py) => inCone(x, y, face, half, reach, px, py));
-    castOnBay(w, spec.counts, 0, x, y, reach, (px, py) => inCone(x, y, face, half, reach, px, py));
+    if (!spec.heal) disruptPanes(w, src, disruptOf(p.counts, p.at, k * closePower(spec, true, share), p.spell), struck, (px, py) => reaches(px, py, 0));
+    castOnBay(w, spec.counts, 0, x, y, reach, (px, py) => reaches(px, py, 0));
     if (quenches(spec)) quenchRing(w, src, x, y, reach, (px, py) => reaches(px, py, 0));
     sweeps(w, spec, (px, py) => reaches(px, py, 0));
   }

@@ -20,6 +20,7 @@ import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, tak
 import { bulldozes, openPrice } from './auras';
 import { answerTo, endWard, lets, payWards, wardsOn, type Bill, type Answer } from './wards';
 import { nextFloat } from './rng';
+import { BURN } from './tally';
 import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, normalHp, shapes, sinkOf, sinking, stackOf, wearPlace, type World } from './world';
 import { helped } from './worn';
 
@@ -102,6 +103,7 @@ export function slabBlock(w: World, seat: number, d: number, wear = 1): number {
   const rem = s.wardHp[k] - slab * (left - 1);
   const pass = Math.max(0, d - rem * STRUCT.slabAllowance);
   s.wardHp[k] -= Math.min(d, rem) * wear;
+  w.tally?.held(w, seat, s.wardBy[k], (d - pass) * wear);
   if (s.wardHp[k] <= 1e-9) {
     s.wardHp[k] = 0; endWard(w, k);
     w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[seat], y: b.y[seat], amount: 0.7, look: EL.shield });
@@ -193,6 +195,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (o.heal) {
     // Support: Life heals; the lending elements only help (Rescue spray, Healing spray).
     const amount = COMBAT.healPerLife * life * o.scale;
+    w.tally?.heal(w, t, src, Math.max(0, Math.min(amount, b.maxHp[t] - b.hp[t])), { els, at, spell: o.spell, arm: o.arm });
     b.hp[t] = Math.min(b.maxHp[t], b.hp[t] + amount);
     helped(w, t, src);
     // Water in a heal douses, and its push shoves back only enemies (the Rescue spray clears space); Cold cools the burning
@@ -235,7 +238,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       bare += plain;
       // Cold and Water give up damage for their effect, and a ward that stops it pays as for a full rune (Water in steam or ice has none, so there it pays for its damage)
       const price = (id === EL.cold || (id === EL.water && !o.scald && !o.freeze)) ? CASTING.wardRune / per[elementName(id)] : 1;
-      if (a.by.length) bills.push({ on: t, a, held: (plain - d) * price, got: d * price });
+      if (a.by.length) bills.push({ on: t, a, held: (plain - d) * price, got: d * price, kept: plain - d });
       if (id === EL.fire) fireD = xw ? plain : d; // a specific ward meets the burn as it burns (tickStatuses), not twice
       if (id === EL.arcane) arcD = d;
     }
@@ -263,6 +266,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       if (o.blow) o.blow.stopped = true;
       if (w.clock[0] % 20 === 0 || ss >= 1) w.events.push({ tick, kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
       const own = o.noDamage ? 0 : openPrice(w, t, whole * ff.damage);
+      if (own > 0) w.tally?.harm(w, t, src, own, hitKind, { els, at, spell: o.spell, arm: o.arm });
       b.hp[t] -= own;
       if (own > 0) { b.lastHit[t] = tick; b.lastEl[t] = EL.arcane; b.lastMix[t] = 0; }
       return own;
@@ -274,7 +278,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (o.blow && broke > 0) o.blow.past = phys / broke;
     dmg = (dmg - arcPart) * through + arcPart;
   }
-  for (const b of bills) { b.held *= wardScale * through; b.got *= wardScale * through; } // the wards meet what gets past the stone
+  for (const b of bills) { b.held *= wardScale * through; b.got *= wardScale * through; if (b.kept) b.kept *= wardScale * through; } // the wards meet what gets past the stone
 
   // Statuses, in the order that lets them interact: water first (it douses), then fire (it dries).
   const wasWet = b.wet[t] > 0; // Cold freezes what was wet before this hit: one spell can't soak and freeze
@@ -351,7 +355,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
 
   if (o.noDamage) dmg = 0;
   dmg *= ff.damage; phys *= ff.damage; whole *= ff.damage;
-  for (const b of bills) { b.held *= ff.damage; b.got *= ff.damage; }
+  for (const b of bills) { b.held *= ff.damage; b.got *= ff.damage; if (b.kept) b.kept *= ff.damage; }
   payWards(w, bills); // a ward is a battery: this drains its caster's Concentration (structures.ts breaks it at the floor)
   const price = o.noDamage ? 0 : openPrice(w, t, whole); // asked first: the disruption may end the Opening
   // Arcane's disruption: damage plus, never instead. A spell's is a number of its own (DISRUPT.perRune), resisted as its damage is
@@ -361,8 +365,10 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     else if (w.magic && !(src >= 0 && b.team[src] === b.team[t])) disruptEnemy(w, t, d);
   }
   dmg += phys + price;
+  if (dmg > 0) w.tally?.harm(w, t, src, dmg, hitKind, { els, at, spell: o.spell, arm: o.arm });
   b.hp[t] -= dmg;
   if (dmg > 0) { b.lastHit[t] = tick; b.lastEl[t] = form || EL.earth; b.lastDX[t] = o.dirX; b.lastDY[t] = o.dirY; b.lastMix[t] = o.scald ? 1 : o.freeze ? 2 : 0; b.lastKind[t] = hitKind; }
+  if (life) w.tally?.heal(w, t, src, Math.max(0, Math.min(COMBAT.healPerLife * life * o.scale, b.maxHp[t] - b.hp[t])), { els, at, spell: o.spell, arm: o.arm });
   if (life) b.hp[t] = Math.min(b.maxHp[t], b.hp[t] + COMBAT.healPerLife * life * o.scale); // Life inside a Shield/Sigil spell
   return dmg;
 }
@@ -480,6 +486,7 @@ export function tickStatuses(w: World): void {
       // A ward made with Fire (or stone armour coated in it) resists the burning too.
       const a = answerTo(w, wardsOn(w, i, WARD.ward), EL.fire), coat = Math.max(0, ...wardsOn(w, i, WARD.stone).map((k) => wardPoints(w, k, EL.fire))), xw = Math.max(a.points, coat);
       const got = burnt * (xw ? takenPlus(w, i, RES.fire, xw) : taken(w, i, RES.fire));
+      w.tally?.harm(w, i, b.burnSrc[i], got, BURN, null);
       b.hp[i] -= got;
       if (a.points > coat) payWards(w, [{ on: i, a, held: 0, got }]); // the battery pays for the burn as for a hit; a stone coat as good does it for nothing
       if (b.hp[i] <= 0) { b.lastEl[i] = b.scald[i] ? EL.water : EL.fire; b.lastMix[i] = b.scald[i]; } // burned to death, or scalded

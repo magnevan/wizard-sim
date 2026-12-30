@@ -440,15 +440,22 @@ function comesDownOnce(w: World): void { const q = st(w); if (q[S.phase] === SUN
 export const sunAgain = (w: World, site: SunSite): void => { if (sunOn(w)) { again(w, site, false); st(w)[S.quiet] = 1; } };
 /** Is his fight on, and somebody there for it? */
 export const sunRages = (w: World): boolean => sunOn(w) && !st(w)[S.quiet];
-/** Everybody has gone from the land's pit: nobody stands there, until setSun. What it was like: its phase, and which mirrors stood and which were cracked (bits). */
-export function sunSleeps(w: World): { phase: number; stand: number; cracked: number } {
-  const q = st(w), phase = q[S.phase];
+/** What his fight is like: its phase, and which mirrors stand and which are cracked (bits). */
+export function sunLeft(w: World): { phase: number; stand: number; cracked: number } {
+  const q = st(w);
   let stand = 0, cracked = 0;
   for (let k = 0; k < MIRRORS; k++) { if (q[S.mirror + k]) stand |= 1 << k; if (q[S.cracked + k]) cracked |= 1 << k; }
+  return { phase: q[S.phase], stand, cracked };
+}
+/** It has long been over, and nobody is there. */
+export function sunLies(w: World): void { const q = st(w); q[S.phase] = SUN_PHASE.won; q[S.t] = T(600); q[S.lidded] = 1; }
+/** Everybody has gone from the land's pit: nobody stands there, until setSun. What it was like: its phase, and which mirrors stood and which were cracked (bits). */
+export function sunSleeps(w: World): { phase: number; stand: number; cracked: number } {
+  const q = st(w), left = sunLeft(w);
   wipe(w);
   for (let k = 0; k < MIRRORS; k++) q[S.mirror + k] = q[S.by + k] = 0;
   q[S.priest] = q[S.lit] = q[S.holds] = 0; q.fill(0, S.mark, S.mark + MARKS);
-  return { phase, stand, cracked };
+  return left;
 }
 /** The pit as it is laid out for whoever comes back to a fight they left: nothing happens until they are there. */
 export function sunWaits(w: World, site: SunSite, phase: number, stand: number, cracked: number): void {

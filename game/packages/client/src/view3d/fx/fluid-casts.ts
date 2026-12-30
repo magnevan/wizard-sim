@@ -36,7 +36,7 @@ const MOST_WORN = 0.06;
 const APART = 2;
 /** Ticks a splash burns before another may take its box over. */
 const MOMENT = 20;
-/** A line of small rings (a Stone burst's) is one burst along it, this far to either side (u). */
+/** A line of small rings (a Stone burst's) is one burst along it, at least this far to either side (u). */
 const LINE = 0.7;
 
 /** The sprays the fluid draws, and what it calls them. */
@@ -178,7 +178,7 @@ export class FluidCasts {
       if (!s.flame && (s.wave || s.spray || s.aura)) s.flame = this.box(s);
       if (!s.wave || !s.flame) continue;
       const { rec: { r: reach, x, y, hot, line }, rec, face, half, ring } = s.wave;
-      if (line) { s.flame.start(r, { x: line.x, z: line.y, r: line.len, face: line.face, half: 0.05, n: hot ?? 1, line: { wide: LINE, time: line.time } }); continue; }
+      if (line) { s.flame.start(r, { x: line.x, z: line.y, r: line.len, face: line.face, half: 0.05, n: hot ?? 1, line: { wide: Math.max(LINE, line.half * 0.9), time: line.time } }); continue; }
       s.flame.start(r, { x, z: y, r: reach, face, half: ring ? Math.PI : half, n: hot ?? rec.n ?? runesOf(reach) });
     }
     const lit = [...this.casts.values()].filter((s) => s.flame);

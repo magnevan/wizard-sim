@@ -50,6 +50,9 @@ export const haulPhase = (w: World): number => w.trip?.haul[H.phase] ?? HAUL_PHA
 /** Is there still somebody to save? */
 export const held = (w: World): boolean => haulPhase(w) === HAUL_PHASE.tied || haulPhase(w) === HAUL_PHASE.off;
 
+/** They got away with whoever it was. */
+export function haulGone(w: World): void { has(w).fill(0); has(w)[H.phase] = HAUL_PHASE.gone; }
+
 /** The sledge, for whoever draws it: where it is, which way it points, who has the rope in hand (-1: it lies there), the villager's body, and the tick they were freed. Null where there is none. */
 export function sledgeNow(w: World): { x: number; y: number; face: number; by: number; who: number; phase: number; freed: number } | null {
   if (haulPhase(w) === HAUL_PHASE.none || haulPhase(w) === HAUL_PHASE.gone) return null;

@@ -202,11 +202,33 @@ export class FireJet {
     this.strip.mesh.visible = f.len > 0.01 && stopped < RUN_OUT;
     t.uA.value.copy(f.a); t.uDir.value.subVectors(f.b, f.a).normalize(); t.uSide.value.set(-t.uDir.value.z, 0, t.uDir.value.x);
     t.uAge.value = f.age; t.uEnd.value = stopped < 0 ? 1e9 : f.age - stopped; t.uLen.value = f.len; t.uFloor.value = f.groundY; t.uPer.value = 11 + 1.5 * f.n;
-    t.uHit.value = f.hit && front >= f.len ? (mode === 3 ? 0.78 : 1) : 0;
+    t.uHit.value = f.hit && front >= f.len ? (mode >= 3 ? 0.78 : 1) : 0;
     this.tongues.visible = f.len > 0.3 && stopped < 0.5 && mode !== 2;
     line.uSheath.value = mode === 2 ? 0 : mode === 3 ? 0.8 : 1;
     if (mode === 3) t.uPer.value *= 0.6;
-    this.air = mode >= 2 && stopped < 0 && f.len > 0.3 ? this.fire(f, Math.min(front, f.len)) : null;
+    this.air = mode >= 2 && stopped < 0 && f.len > 0.3 ? mode === 4 ? this.landing(f, front) : this.fire(f, Math.min(front, f.len)) : null;
+  }
+
+  private readonly struck = new THREE.Vector3();
+  private spot: 0 | 1 = 0;
+  /** The air's fire where it strikes: the last stretch blown into the hit, swelling as each burst lands. Null: it strikes nothing. */
+  private landing(f: BeamFrame, front: number): Ground | null {
+    if (!f.hit || front < f.len) return null;
+    if (this.struck.distanceTo(f.b) > 3) this.spot = this.spot ? 0 : 1;
+    this.struck.copy(f.b);
+    const d = this.t.uDir.value, V = this.s.uV.value, R = this.s.uR.value, back = Math.min(1.8, f.len * 0.5);
+    const at = (u: number): [number, number, number] => [f.a.x + d.x * u, f.a.y, f.a.z + d.z * u];
+    const v = (k: number, up: number, side: number): [number, number, number] => [d.x * k - d.z * side, up, d.z * k + d.x * side];
+    let land = 0;
+    for (let c = Math.floor((f.len - f.t * V) / SP) - 2; c < (f.len - f.t * V) / SP + 2; c++) {
+      const u = (c + 0.1 + 0.8 * rnd(this.seed, c + 4096, 71)) * SP + f.t * V, s = 0.25 + 0.75 * rnd(this.seed, c + 4096, 72);
+      land = Math.max(land, s * (1 - Math.min(1, Math.abs(u - f.len) / 1.6)));
+    }
+    const wag = Math.sin(f.t * 17);
+    return { at: null, x: f.b.x, z: f.b.z, spot: this.spot, cell: 0.25, life: 0.42, hot: 0.14 + 0.08 * f.n, smoke: 0.4, rise: 0.6, emits: [
+      { a: at(f.len - back), b: at(f.len - 0.2), r: 0.1 + R * (0.55 + 0.5 * land), hot: 1, v: v(V * 0.7, 0.4, wag * 1.5) },
+      { a: at(f.len - 0.4), b: at(f.len), r: 0.14 + R * (0.4 + 0.7 * land), hot: 0.9, v: v(4 + 5 * land, 4 + 2 * land, wag * 7) },
+    ] };
   }
 
   /** The air's fire: a line of it along the beam, the two strongest bursts running down it, and what bursts where it strikes. */

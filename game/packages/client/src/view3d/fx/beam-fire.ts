@@ -18,7 +18,7 @@ import type { Ground } from './fluid';
 import { knobUniforms } from './knobs3d';
 
 const K = knobUniforms('3d.beam.fire', {
-  uKJet: [3, { min: 0, max: 3, step: 1, help: 'the Fire beam: 0 the burning gas, 1 the furnace jet, 2 the live fluid round a white thread, 3 the jet with the fluid round it' }],
+  uKJet: [4, { min: 0, max: 4, step: 1, help: 'the Fire beam: 0 the burning gas, 1 the furnace jet, 2 the live fluid round a white thread, 3 the jet with the fluid round it, 4 the jet with the fluid only where it hits' }],
 });
 
 // ---- the line -----------------------------------------------------------------------------------------------------

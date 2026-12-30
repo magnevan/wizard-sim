@@ -46,7 +46,7 @@ const KIND_OF: Record<SprayKind, Kind> = { fire: 'fire', cold: 'frost', scald: '
 export interface WaveIn { rec: RingRec; face: number; half: number; ring: boolean; splash?: boolean; wall?: boolean }
 
 /** One caster's casts of one element, the box they burn in, and what to feed it at the next render. `slot`: the seat, or a turret's or goblin's slot (foe-casts.ts); `worn`: an aura's, also while it dies down; `owed`: the time its air has yet to move (s). */
-interface Cast { slot: number; worn: boolean; apart: boolean; x: number; kind: Kind; flame: FluidFlame | null; spray: JetIn | null; aura: Ground | null; hand: [number, number, number] | null; bodies: Body[]; floor: number; z: number; wave: WaveIn | null; lit: number; last: number; owed: number }
+interface Cast { slot: number; worn: boolean; apart: boolean; small: boolean; x: number; kind: Kind; flame: FluidFlame | null; spray: JetIn | null; aura: Ground | null; hand: [number, number, number] | null; bodies: Body[]; floor: number; z: number; wave: WaveIn | null; lit: number; last: number; owed: number }
 
 export class FluidCasts {
   private readonly casts = new Map<string, Cast>();
@@ -74,7 +74,7 @@ export class FluidCasts {
   /** The first box, which is never let go of: a shader is forgotten with the last thing that uses it. */
   private first: FluidFlame | null = null;
 
-  private make(): FluidFlame { const f = new FluidFlame(); f.group.name = 'fluid'; return f; }
+  private make(small = false): FluidFlame { const f = new FluidFlame(small ? 'small' : 'full'); f.group.name = 'fluid'; return f; }
 
   /** For the waves' own effects: takes over a wizard's nova, burst or splash. A replay after a rollback makes the same wave anew: it isn't set off twice. */
   takes(kind: Kind, v: WaveIn, age: number): boolean {
@@ -112,15 +112,16 @@ export class FluidCasts {
   private cast(slot: number, kind: Kind, part = ''): Cast {
     const key = slot + kind + part;
     let s = this.casts.get(key);
-    if (!s) this.casts.set(key, s = { slot, kind, worn: part === WORN, apart: false, flame: null, spray: null, aura: null, hand: null, bodies: [], floor: 0, x: 0, z: 0, wave: null, lit: -100, last: 0, owed: 0 });
+    if (!s) this.casts.set(key, s = { slot, kind, worn: part === WORN, apart: false, small: false, flame: null, spray: null, aura: null, hand: null, bodies: [], floor: 0, x: 0, z: 0, wave: null, lit: -100, last: 0, owed: 0 });
     return s;
   }
 
   /** A box for cast `c`, which has none; null: there is none to be had. */
   private box(c: Cast): FluidFlame | null {
-    const spare = this.free.pop();
-    if (spare) return spare.flame;
-    const held = [...this.casts.values()].filter((o) => o.flame);
+    const spare = this.free.findLastIndex((f) => (f.flame.size === 'small') === c.small);
+    if (spare >= 0) return this.free.splice(spare, 1)[0].flame;
+    if (c.small) return this.make(true);
+    const held = [...this.casts.values()].filter((o) => o.flame && !o.small);
     if (c.worn || held.filter((o) => !o.worn).length < BOXES) return this.make();
     const old = held.filter((o) => !o.worn && !o.spray && !o.wave).sort((a, b) => a.last - b.last)[0] ?? (c.slot < MAX_SEATS ? held.find((o) => o.slot >= MAX_SEATS) : undefined);
     if (!old) return c.slot < MAX_SEATS ? this.make() : null;
@@ -143,7 +144,10 @@ export class FluidCasts {
     for (const c of this.casts.values()) { c.spray = null; c.aura = null; }
     // An aura follows the wearer even as the spray's box moves ahead of the hand.
     if (auras) for (const [seat, source] of auras) this.cast(seat, 'fire', WORN).aura = source;
-    if (beams) for (const [seat, source] of beams) this.cast(seat, 'fire', 'beam').aura = source;
+    if (beams) for (const [seat, source] of beams) {
+      const c = this.cast(seat, 'fire', `beam${source.spot ?? ''}`);
+      c.aura = source; c.apart = c.small = source.spot !== undefined;
+    }
     for (const p of all) this.cast(p.seat, KIND_OF[p.kind]).spray = p.fed === undefined ? p : { ...p, ...thinned(p), half: thinned(p).half * LOTUS, reach: Math.min(p.reach, thinned(p).range) };
     for (const s of this.casts.values()) {
       if (!s.spray && !s.wave && !s.aura) { if (!s.flame) continue; if (!s.flame.busy) { this.release(s); continue; } } else s.last = t;

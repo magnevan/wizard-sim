@@ -23,6 +23,10 @@ const WIND = { n: new THREE.Vector3(64, 16, 64), cols: 4, rows: 4 };
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const FINE = Math.min(4, Math.max(1, Math.round(optNum('fluidfine', COARSE ? 2 : 3))));
 const HEAT = { n: WIND.n.clone().multiplyScalar(FINE), cols: 8, rows: 2 * FINE };
+/** The small box's: half as wide and deep, so a quarter of the cells, for a fire that stays in one place (a beam's hit). */
+const half = <T extends typeof WIND>(g: T): T => ({ ...g, n: g.n.clone().multiply(new THREE.Vector3(0.5, 1, 0.5)) });
+const GRIDS = { full: { wind: WIND, heat: HEAT }, small: { wind: half(WIND), heat: half(HEAT) } };
+type Size = keyof typeof GRIDS;
 const CELL = SIZE.x / WIND.n.x;
 /** How far ahead of the caster an aimed burst's box is centred, a share of its size. */
 const AHEAD = 0.24;
@@ -31,12 +35,11 @@ const BODIES = 8, SPARKS = 16, EMITS = 4;
 /** Seconds after letting go until the last smoke has gone. */
 const REST = 7;
 
-const v3 = (v: THREE.Vector3): string => `vec3(${v.x.toFixed(1)}, ${v.y.toFixed(1)}, ${v.z.toFixed(1)})`;
 const GRID = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D;
 uniform float uCell;   // a cell of wind (u): bigger for a big nova or a long burst, so the box reaches round it
 #define CELL uCell
-const vec3 WN = ${v3(WIND.n)}, HN = ${v3(HEAT.n)};
+uniform vec3 WN, HN;   // how many cells of wind and of heat fill the box
 const vec2 WT = vec2(${WIND.cols}.0, ${WIND.rows}.0), HT = vec2(${HEAT.cols}.0, ${HEAT.rows}.0);
 const float FINE = ${FINE}.0;
 // a grid at p (in its cells, 0 .. n): the two layers round the height, each filtered by the hardware
@@ -546,7 +549,9 @@ export interface Ground { at: ((x: number, z: number) => number) | null; x: numb
   /** How hot its fire burns (0 a low red one .. 1 white), and how much smoke it makes (0.25 unless given). */
   hot?: number; smoke?: number;
   /** How much it rises and swells, beside a spray's (1 unless given). */
-  rise?: number }
+  rise?: number;
+  /** It fits the small box, and which of two such boxes it burns in: a hit that jumps leaves the old one to burn out. */
+  spot?: 0 | 1 }
 
 /** What a jet needs of a spray. */
 export type JetIn = Pick<SprayIn, 'seat' | 'n' | 'half' | 'range' | 'reach' | 'x' | 'z' | 'ang'>;
@@ -559,17 +564,21 @@ const target = (g: { n: THREE.Vector3; cols: number; rows: number }, filter: THR
  * What the passes write on the way, one set for every box: they run one box after another, and only the wind, the push
  * and the heat of a box last from step to step. (The heat is by far the biggest: some 14 MB a grid.)
  */
-const work = { users: 0, made: null as { wind: RT; press: RT; curl: RT; div: RT; heat: RT; fwd: RT; bwd: RT } | null };
-const workOf = (): NonNullable<typeof work.made> => (work.made ??= {
-  wind: target(WIND), press: target(WIND, THREE.NearestFilter), curl: target(WIND, THREE.NearestFilter), div: target(WIND, THREE.NearestFilter), heat: target(HEAT), fwd: target(HEAT), bwd: target(HEAT),
-});
+interface Work { wind: RT; press: RT; curl: RT; div: RT; heat: RT; fwd: RT; bwd: RT }
+const work: Record<Size, { users: number; made: Work | null }> = { full: { users: 0, made: null }, small: { users: 0, made: null } };
+const workOf = (size: Size): Work => {
+  const { wind, heat } = GRIDS[size], near = THREE.NearestFilter;
+  return (work[size].made ??= { wind: target(wind), press: target(wind, near), curl: target(wind, near), div: target(wind, near), heat: target(heat), fwd: target(heat), bwd: target(heat) });
+};
 
 export class FluidFlame {
   readonly group = new THREE.Group();
   private quad = new FullScreenQuad();
-  private own = { wind: target(WIND), press: target(WIND, THREE.NearestFilter), heat: target(HEAT) };
+  private readonly grid: typeof GRIDS.full;
+  private own: { wind: RT; press: RT; heat: RT };
   private spark = [0, 1].map(() => new THREE.WebGLRenderTarget(SPARKS, SPARKS, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }));
   private S = {
+    WN: { value: WIND.n }, HN: { value: HEAT.n },
     uLean: { value: new THREE.Vector4() }, uOrg: { value: new THREE.Vector3() }, uNoz: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(1, 0, 0) }, uFall: { value: 0 },
     uTime: { value: 0 }, uDt: { value: 1 / 60 }, uOn: { value: 0 }, uReach: { value: 7 }, uWall: { value: 99 }, uHalf: { value: 0.3 }, uFloor: { value: 0 }, uSpeed: { value: 14 },
     uBody: { value: Array.from({ length: BODIES }, () => new THREE.Vector4()) }, uSeed: { value: 7 },
@@ -596,8 +605,11 @@ export class FluidFlame {
   private readonly water: WaterDrops;
   private readonly pic = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
 
-  constructor() {
-    work.users++;
+  constructor(readonly size: Size = 'full') {
+    work[size].users++;
+    const { wind, heat } = this.grid = GRIDS[size];
+    this.own = { wind: target(wind), press: target(wind, THREE.NearestFilter), heat: target(heat) };
+    this.S.WN.value = wind.n; this.S.HN.value = heat.n;
     for (const [k, body] of Object.entries(PASS)) this.mats[k] = new THREE.RawShaderMaterial({
       glslVersion: THREE.GLSL3, uniforms: this.S, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
       vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -658,7 +670,7 @@ export class FluidFlame {
 
   /** A pass that makes this box's own grid anew: written beside the old one, which then becomes the spare. */
   private renew(r: THREE.WebGLRenderer, name: string, grid: 'wind' | 'press' | 'heat'): void {
-    const w = workOf(), was = this.own[grid];
+    const w = workOf(this.size), was = this.own[grid];
     this.pass(r, name, w[grid]); this.own[grid] = w[grid]; w[grid] = was;
   }
 
@@ -694,7 +706,7 @@ export class FluidFlame {
     this.tick++; this.sinceCast = spray || b ? 0 : this.sinceCast + dt;
     S.uTime.value += dt; S.uDt.value = dt; S.uTick.value = (this.tick % 9973) * 7; S.uFloor.value = floor;
     S.uOn.value = spray ? 1 : 0; S.uBl.value.w = 0; if (spray) S.uLine.value = 0;
-    const cell = S.uCell.value, was = S.uOrg.value.clone(), size = WIND.n.clone().multiplyScalar(cell);
+    const cell = S.uCell.value, was = S.uOrg.value.clone(), size = this.grid.wind.n.clone().multiplyScalar(cell);
     // its front runs out by itself, also while its caster already sprays
     if (b) {
       const q = this.blastAge / run;
@@ -783,7 +795,7 @@ export class FluidFlame {
     S.uSmoke.value *= this.haze;
     const keep = r.getRenderTarget(), auto = r.autoClear;
     r.autoClear = false;
-    const o = this.own, W = workOf();
+    const o = this.own, W = workOf(this.size);
     S.tWind.value = o.wind.texture; S.tHeat.value = o.heat.texture;
     this.pass(r, 'curl', W.curl); S.tCurl.value = W.curl.texture;
     this.renew(r, 'wind', 'wind'); S.tWind.value = o.wind.texture;
@@ -854,7 +866,8 @@ export class FluidFlame {
 
   dispose(): void {
     for (const t of [this.own.wind, this.own.press, this.own.heat, ...this.spark, this.pic]) t.dispose();
-    if (!--work.users && work.made) { for (const t of Object.values(work.made)) t.dispose(); work.made = null; }
+    const w = work[this.size];
+    if (!--w.users && w.made) { for (const t of Object.values(w.made)) t.dispose(); w.made = null; }
     for (const m of Object.values(this.mats)) m.dispose();
     for (const o of [...this.group.children, this.mesh] as THREE.Mesh[]) if (o !== this.water.mesh) { o.geometry.dispose(); (o.material as THREE.Material).dispose(); }
     this.mask.dispose(); this.quad.dispose(); this.quadShape.dispose(); this.water.dispose();

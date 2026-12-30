@@ -41,6 +41,11 @@ export function forkUp(w: World, i: number, more: number): number {
   const one = (at: number): number => { const k = (at - a.t) / VILLAGE.takes; return k < 0 || k > 2 ? 0 : k > 1 ? smooth(2 - k) : Math.sqrt(k); };
   return VILLAGE.lifts * Math.max(one(VILLAGE.first + n * VILLAGE.each), one(VILLAGE.all));
 }
+/** Him, t s into it: from one end of them to the other, and a start as they all strike at once. */
+function faced(t: number): { glance: number; stoop: number } {
+  const from = VILLAGE.first, look = VILLAGE.looks * (ramp(from, from + 0.3, t) - 2 * ramp(from + 0.6, from + 1.3, t) + ramp(VILLAGE.all - 0.25, VILLAGE.all, t));
+  return { glance: look, stoop: 0.3 * Math.max(0, 1 - Math.abs(t - VILLAGE.all - 0.12) / 0.3) };
+}
 /** Body i, whose pose is `fx`, as it lifts its pitchfork and brings it down: its hand goes with it, and its shoulders. */
 export function strikesFork(w: World, i: number, fx: BodyFx | null, more: number): BodyFx | null {
   const k = fx?.reach ? forkUp(w, i, more) / VILLAGE.lifts : 0;
@@ -93,12 +98,14 @@ export function chairBodyFx(w: World, i: number, alpha: number, more = 0): BodyF
     const s = acts.t, look = -0.95 * ramp(HANGS.left - 0.15, HANGS.left + 0.1, s) + 1.9 * ramp(HANGS.right - 0.15, HANGS.right + 0.12, s) - 0.95 * ramp(HANGS.ahead - 0.1, HANGS.ahead + 0.12, s);
     return { ...play('sit', loop('sit', s), high, by), glance: look, turn: (turned(c, acts) - w.bodies.face[i]) * Math.PI * 2 };
   }
+  // (sitting already, on the ground: he only looks round at them)
+  if (acts?.name === 'village' && c.phase === CHAIR_PHASE.sulks) return { ...play('sulk', loop('sulk', Math.max(0, t - SULKS) + acts.t)), ...faced(acts.t) };
   if (acts?.name === 'village') {
     const s = acts.t - VILLAGE.up, up = clips['get-up']?.duration ?? 1.8;
     if (s < 0) return play('kick', loop('kick', t - CHAIR.falls), 0, by);
     if (s < up) return gets(s);
-    const from = VILLAGE.first, look = VILLAGE.looks * (ramp(from, from + 0.3, acts.t) - 2 * ramp(from + 0.6, from + 1.3, acts.t) + ramp(VILLAGE.all - 0.25, VILLAGE.all, acts.t)), start = Math.max(0, 1 - Math.abs(acts.t - VILLAGE.all - 0.12) / 0.3);
-    return { ...play('idle', loop('idle', s - up)), glance: look, stoop: 0.12 * ramp(up, up + 0.4, s) + 0.3 * start };
+    const { glance, stoop } = faced(acts.t);
+    return { ...play('idle', loop('idle', s - up)), glance, stoop: 0.12 * ramp(up, up + 0.4, s) + stoop };
   }
   if (c.phase === CHAIR_PHASE.down) {
     const lift = c.lift + (c.lift ? alpha / 60 : 0);

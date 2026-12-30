@@ -1,8 +1,8 @@
 /** The lamps' story (land-tales.ts `lamps`, lamps.ts, stag.ts): the town by day and by night, the shaman who wears the antlers, the stag that turns on nobody without them, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
 import { EL, N_EL, WATCH, watchFires, watchShade, WOLF_PHASE, WOLVES, isGreyWolf, wolfPhase, wolvesNow, ECHO, HUNTER, echoWays, echoesNow, FOLK_DOES, folkDoes,
-  ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, byStag, tooSoon, moment, MOMENTS, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, shadowless, snapshot,
-  elementId, quantize, stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
+  ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, byStag, tooSoon, moment, MOMENTS, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, longShadow, shadowless, snapshot,
+  elementId, looksHome, quantize, stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
 } from '../src';
 import { tickWolves } from '../src/wolves';
 import { animalSet, startStag } from '../src/stag';
@@ -106,16 +106,20 @@ describe('the lamps', () => {
   it('ends when the stag has its antlers: the town is lit for good, its people have their shadows, and the innkeeper hangs up coats', () => {
     const w = land(), m = mid(w, 'oldstones'), t = mid(w, 'town'), inn = markerOf(w.def, 'inn')!; antlers(w); night(w); beats(w); expect(stagPhase(w)).toBe(STAG_PHASE.kneels); expect(taleEnded(w)).toBe(false);
     gives(w); expect(stagPhase(w)).toBe(STAG_PHASE.over); expect(taleEnded(w)).toBe(true); expect(herdOut(w)).toBe(true);
+    // whole again, all of them turn to the town, where they walk next
+    const g = deerNow(w, 0); expect(looksHome(w)).toBe(false); hold(w, { x: g.x, y: g.y + 3 }, 8); expect(looksHome(w)).toBe(true);
+    for (let n = 0; n < STAG.herd; n++) { const q = deerNow(w, n), a = Math.atan2(t.y - q.y, t.x - q.x) - q.face * 2 * Math.PI; expect(Math.cos(a)).toBeGreaterThan(0.99); }
     for (const id of TALES.lamps.over) if (markerOf(w.def, STOPS.find((s) => s.id === id)!.at)) expect(stopPhase(w, id), id).toBe(STOP_PHASE.won);
-    hold(w, { x: m.x, y: m.y + 95 }, 1); expect(herdOut(w)).toBe(false);
+    hold(w, { x: m.x, y: m.y + 95 }, 1); expect([herdOut(w), looksHome(w)]).toEqual([false, false]);
     // the animals walk through the dark street, past whoever stands in it: nobody says a word, and shadows and lamps come back one after the other
     const lit = (): number => [0, 1, 2, 3, 4].filter((n) => w.trip!.lamps[n]).length, none = (): number => { let n = 0; for (let i = 0; i < MAX_BODIES; i++) if (shadowless(w, i)) n++; return n; };
     expect(comes(w, t, 0.5)).toEqual([]); expect([walking(w), herdOut(w), lit()]).toEqual([true, true, 0]); expect(none()).toBeGreaterThanOrEqual(4);
     const from = deerNow(w, 0), hp = w.bodies.hp[0], all = none(); let least = Infinity, some = false, few = false; expect(Math.hypot(from.x - t.x, from.y - t.y)).toBeGreaterThan(35);
-    for (let q = 0; q < 33; q++) { expect(hold(w, t, 1)).toEqual([]); for (let n = 0; n < STAG.herd; n++) { const g = deerNow(w, n); least = Math.min(least, Math.hypot(g.x - t.x, g.y - t.y)); } some ||= lit() > 0 && lit() < 5; few ||= none() > 0 && none() < all; }
+    for (let q = 0; q < 30; q++) { expect(hold(w, t, 1)).toEqual([]); for (let n = 0; n < STAG.herd; n++) { const g = deerNow(w, n); least = Math.min(least, Math.hypot(g.x - t.x, g.y - t.y)); } some ||= lit() > 0 && lit() < 5; few ||= none() > 0 && none() < all; }
     expect([some, few, none(), w.bodies.hp[0]]).toEqual([true, true, 0, hp]); expect(least).toBeGreaterThan(1.9); expect(least).toBeLessThan(3.5);
-    const said = hold(w, t, 25).join('\n'); expect(said).toMatch(/Halvard: One night a year. I've had it put on a sign.[^]*Signe: Take my can/); expect(w.items!.prize[0]).toBeGreaterThan(0); expect(count(w, ARCH.shade)).toBe(0); expect([0, 1, 2, 3, 4].every((n) => w.trip!.lamps[n] > 0)).toBe(true);
+    const said = hold(w, t, 25).join('\n'); expect(said).toMatch(/Signe: They're staying lit![^]*Halvard: One night a year. I've had it put on a sign.[^]*Signe: Take my can/); expect(w.items!.prize[0]).toBeGreaterThan(0); expect(count(w, ARCH.shade)).toBe(0); expect([0, 1, 2, 3, 4].every((n) => w.trip!.lamps[n] > 0)).toBe(true);
     for (let i = 0; i < MAX_BODIES; i++) expect(shadowless(w, i)).toBe(false);
+    expect(Array.from({ length: MAX_BODIES }, (_, i) => i).filter((i) => longShadow(w, i)).length).toBe(1);   // Per's
     hold(w, { x: t.x, y: t.y + 95 }, 1); expect(herdOut(w)).toBe(false); comes(w, t, 1); expect(walking(w)).toBe(false); expect(lit()).toBe(5);
     expect(hold(w, { x: inn.x, y: inn.y + 2 }, 25).join('\n')).toMatch(/hooks are for coats/);
     hold(w, { x: m.x, y: m.y + 5 }, 1); expect(herdOut(w)).toBe(false); expect(stagPhase(w)).toBe(STAG_PHASE.over);

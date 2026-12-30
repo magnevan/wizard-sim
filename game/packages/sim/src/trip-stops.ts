@@ -452,7 +452,7 @@ export const STOPS: readonly Stop[] = [
   },
   {
     // an old gate beside the road that opens for whoever stays by its stone (hold.ts). Nobody is there until somebody goes up to it; then they come, from another side each time
-    id: 'hold', at: 'hold', name: 'the gate you have to hold',
+    id: 'hold', at: 'hold', name: 'the gate that opens slowly',
     crews: [{ sees: 5, near: 4.5, comes: HOLD_FROM }, { sees: 5, comes: HOLD_FROM, follows: { crew: 0, secs: 9 }, again: { every: 9, most: 99, by: [] } }],
     who: [
       ['hold', ARCH.swarmer, 0], ['hold', ARCH.swarmer, 0], ['hold', ARCH.shieldbearer, 0],

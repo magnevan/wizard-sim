@@ -5,7 +5,7 @@
  * why: code/2026-12-26-a-land-draws-its-own-map
  */
 import { TIER_CHARS } from './art/heights';
-import { barnBeaten, barnTold, bellTaken, chairTold, CROWDS, HAUL_PHASE, haulPhase, oxHome, oxNow, yokeOn, taleEnded, toldOf, STOPS, STOP_PHASE, THING, TRIP_CREWS, thingOf, firstCliff, isCalm, markerOf, nightFire, opensNow, stopsNow, type RoomDef, type World } from '@wizard-sim/sim';
+import { barnBeaten, barnTold, bellTaken, chairTold, crowdDone, CROWDS, HAUL_PHASE, haulPhase, oxHome, oxNow, yokeOn, taleEnded, toldOf, STOPS, STOP_PHASE, THING, TRIP_CREWS, thingOf, firstCliff, isCalm, markerOf, nightFire, opensNow, stopsNow, walkDue, type RoomDef, type World } from '@wizard-sim/sim';
 
 /** What the map reads of a compiled scene (KitData), in scene u: the sim's 0, 0 is the middle of `size`. */
 export interface LandScene { size: readonly number[]; floors?: readonly { mat: string; polys: readonly (readonly (readonly (readonly number[])[])[])[] }[]; instances: readonly { p: string; x: number; y: number; rot?: number; look?: string; pts?: readonly (readonly number[])[] }[] }
@@ -198,8 +198,11 @@ export function placesOn(w: World): PlaceOn[] {
   out.push({ key: 'start', x, y, name: 'Start', is: 'start' });
   // (the barn is on it from the moment Morten has told of it)
   const told = [...toldOf(w), chairTold(w)], barn = barnTold(w), opens = opensNow(w);
+  // (and Sissel and Morten from the end of the gang's story until the party has seen them at home)
+  const back = STOPS.findIndex((s) => s.id === 'calm-back'), home = taleEnded(w) && !!markerOf(w.def, STOPS[back].at) && !crowdDone(w, 'calm-back') ? back : -1;
+  // (once the stag has its antlers the town is where the night goes on)
   // (and whoever begins a land's story is on it until they have begun)
-  for (const s of stopsNow(w)) if ((!UNTOLD.includes(s.id) || s.k === opens) && (s.id !== 'calm-barn' || barn || barnBeaten(w))) out.push({ key: `stop${s.k}`, told: s.id === 'calm-barn' ? barn : s.phase !== STOP_PHASE.won && told.includes(s.k) || s.k === opens, x: s.x, y: s.y, name: upper((s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id), is: s.spot < 0 && STOPS.some((q) => q.id === s.id && isCalm(q)) ? 'home' : s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });
+  for (const s of stopsNow(w)) if ((!UNTOLD.includes(s.id) || s.k === opens || s.k === home) && (s.id !== 'calm-barn' || barn || barnBeaten(w))) out.push({ key: `stop${s.k}`, told: s.id === 'calm-barn' ? barn : s.id === 'town' && walkDue(w) || s.phase !== STOP_PHASE.won && told.includes(s.k) || s.k === opens || s.k === home, x: s.x, y: s.y, name: upper((s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id), is: s.spot < 0 && STOPS.some((q) => q.id === s.id && isCalm(q)) || s.id === 'town' && walkDue(w) ? 'home' : s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });
   // (the farm is a home and nobody waits there; with the bell in hand it is ringed)
   const farm = w.furrow && out.find((p) => p.key === `stop${STOPS.findIndex((q) => q.id === 'farm')}`);
   if (farm && !oxHome(w)) { farm.is = yokeOn(w) ? 'fight' : 'home'; farm.told = bellTaken(w); }

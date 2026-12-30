@@ -2,6 +2,8 @@
 status: proposed
 date: 2026-12-30
 topic: Runes and economy
+fights: [runes]
+fights-line: In a fight, runes come back behind a queued spell too
 ---
 # Queued runes come back while you fight
 

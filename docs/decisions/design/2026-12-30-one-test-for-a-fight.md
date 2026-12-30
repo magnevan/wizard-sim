@@ -2,6 +2,8 @@
 status: accepted
 date: 2026-12-30
 topic: Runes and economy
+fights: [runes]
+fights-line: Concentration comes back slower only for 5 s after you and an enemy last hit each other, no longer whenever one is near
 supersedes: [design/2026-12-29-concentration-comes-back-fast-in-the-quiet]
 ---
 # One test for being in a fight, for runes and for Concentration

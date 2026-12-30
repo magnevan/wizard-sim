@@ -12,6 +12,7 @@ import './dark-lights';
 import { DRIFT_MARGIN } from './drift-shade';
 import { WEATHER, WEATHER_DEFAULTS } from './weather';
 import { optNum } from '../dev-options';
+import { programKey } from './program-key';
 
 export interface Mood {
   /** The sun's (or moon's) strength and colour, and where it stands from the view's target (u; only the direction matters to the light). */
@@ -121,7 +122,7 @@ export type MoodName = keyof typeof MOODS;
     const [x, y, z] = m.sunAt, d = Math.hypot(x, y, z), a = Number.isNaN(from) ? Math.atan2(-z, -x) : (from * Math.PI) / 180, h = Number.isNaN(up) ? Math.asin(y / d) : (up * Math.PI) / 180;
     m.sunAt = [-Math.cos(a) * Math.cos(h) * d, Math.sin(h) * d, -Math.sin(a) * Math.cos(h) * d];
   } }
-export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', lengths: 'golden', challenge: 'golden', furrow: 'golden', stag: 'golden', lake: 'golden', sledge: 'mountain', class: 'downs', pit: 'evening', oath: 'hollow', barrow: 'indoors', trip2: 'golden', trip3: 'golden', trip4: 'golden', trip5: 'golden', trip6: 'golden' };
+export const SCENE_MOOD: Record<string, string> = { opening: 'golden', trip: 'golden', lengths: 'golden', challenge: 'golden', furrow: 'golden', stag: 'golden', lake: 'golden', sledge: 'mountain', class: 'downs', pit: 'evening', bell: 'mountain', oath: 'hollow', barrow: 'indoors', trip2: 'golden', trip3: 'golden', trip4: 'golden', trip5: 'golden', trip6: 'golden' };
 
 /** The mood now, and the knobs the night's trade-offs turn on (the game's ?night*, ?lamps, ?carry options scale these). */
 export const MOOD = {
@@ -337,7 +338,7 @@ export function moodLitAs(from: THREE.Material, to: THREE.Material): void {
 export function moodLit(m: THREE.Material, own = false): void {
   if (patched.has(m)) return;
   patch(m);
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  const prev = m.onBeforeCompile, key = programKey(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     Object.assign(sh.uniforms, MOOD_U);

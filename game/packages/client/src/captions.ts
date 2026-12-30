@@ -4,15 +4,15 @@
  * far-off sound told in words has nobody to stand over, so it is a line at the top; a place's name stands there large, with no box. Their look follows the painted HUD
  * (hud-style.ts). They take no input.
  */
-import { ARCH, MAX_SEATS, OX, captionNow, classLine, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, lakeLine, nearSun, nearWar, stopLine, wardedLine, wellDry, nearOath, oathLine, oathNow, oxNow, sledgeLine, sunLine, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { ARCH, MAX_SEATS, OX, captionNow, classLine, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, lakeLine, nearClass, nearSun, nearWar, stopLine, wardedLine, wellDry, nearOath, oathLine, oathNow, cookLine, oxNow, sledgeLine, sunLine, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
 import { onTop } from './view3d/hud-marks';
 import { PERCH } from './view3d/oath-army';
 import { upTree } from './view3d/villagers';
 import { placeSpeech, type Rect, type Side } from './speech-place';
 
 /** What somebody out there says to these seats: he who calls the dead before the people round him, and those before goblins at their packing. */
-export const folkSay = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? folkLine(w, seats) ?? stopLine(w, seats) ?? yokeLine(w) ?? classLine(w) ?? (nearWar(w, seats) ? sledgeLine(w) : undefined) ?? lakeLine(w, seats) ?? (nearSun(w, seats) ? sunLine(w) : undefined)
-  ?? (nearOath(w, seats) ? oathLine(w) : undefined);
+export const folkSay = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? folkLine(w, seats) ?? stopLine(w, seats) ?? yokeLine(w) ?? (nearClass(w, seats) ? classLine(w) : undefined) ?? (nearWar(w, seats) ? sledgeLine(w) : undefined) ?? lakeLine(w, seats) ?? (nearSun(w, seats) ? sunLine(w) : undefined) 
+  ?? (nearOath(w, seats) ? oathLine(w) : undefined) ?? cookLine(w);
 
 const CSS = `
 .speech { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; user-select: none; opacity: 0; transition: opacity .15s;
@@ -44,8 +44,8 @@ const TAIL_EM = 0.8, ARROW_EM = 2.8;
 export const HEAD = 2.8;
 /** Those taller; and the Water well's keeper, up to the top of their ward's arc (view3d/fx/ward-arc.ts). */
 const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3, gateSergeant: 3.3, wellKeeper: 3.8 };
-/** The same for bodies taller than most (Yrsa's plume, the king's crown, the warlord's pot, the high priest's wheel). */
-const TALL: Partial<Record<number, number>> = { [ARCH.yrsa]: 5.7, [ARCH.king]: 5.6, [ARCH.warlord]: 5.2, [ARCH.sunpriest]: 4.6 };
+/** The same for bodies taller than most (Yrsa's plume, the king's crown, the warlord's pot, the high priest's wheel, the Cook's hat). */
+const TALL: Partial<Record<number, number>> = { [ARCH.yrsa]: 5.7, [ARCH.king]: 5.6, [ARCH.warlord]: 5.2, [ARCH.sunpriest]: 4.6, [ARCH.bellCook]: 3.8 };
 /** A wizard's hat's tip (u). */
 const HAT = 3.1;
 /** Up to the bar over the yoke on the ox (u). */
@@ -100,7 +100,7 @@ export class Captions {
   /** One frame, for the player in `seat` (below 0: a watcher, who hears what any wizard does). */
   update(w: World, seat: number, v: CaptionView): void {
     this.speaks = undefined;
-    if (!w.talk && !w.folk && !w.yoke && !w.sledge && !w.sun && !w.oath && !w.klass) { this.say.show(undefined); this.sound.show(undefined); return; }
+    if (!w.talk && !w.folk && !w.yoke && !w.sledge && !w.sun && !w.oath && !w.klass && !w.bell) { this.say.show(undefined); this.sound.show(undefined); return; }
     const heard = soundNow(w);
     this.sound.show(heard && words(w, heard));
     let seats = this.everyone;

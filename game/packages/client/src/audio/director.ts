@@ -18,7 +18,7 @@ import { aurasOn, auraRunes, wearersAbout,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   byRing, goingHome, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
-  ARCHETYPES, JOBS, STATUS_BIT, SURF, cellAt, guardUp, worksAt, TERRAIN, WILD, charging, thornsStand, tickOf,
+  ARCHETYPES, JOBS, classNow, STATUS_BIT, SURF, cellAt, guardUp, worksAt, TERRAIN, WILD, charging, thornsStand, tickOf,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeHornBlast, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeHamLands, composeWheelBlock, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
@@ -42,6 +42,7 @@ import { LampSounds } from './lamp-sounds';
 import { WarSounds, toldByWar } from './war-sounds';
 import { SunSounds, toldBySun } from './sun-sounds';
 import { LakeSounds } from './lake-sounds';
+import { LakesideSounds } from './lakeside-sounds';
 import { ClassSounds, toldByClass } from './class-sounds';
 import { SceneSounds } from './scene-sounds';
 import { JobSounds } from './job-sounds';
@@ -149,11 +150,11 @@ const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.oathSword]: 'deadKnight', [ARCH.oathSpear]: 'deadKnight', [ARCH.oathShield]: 'deadKnight',
   [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.deadDrummer]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight', [ARCH.king]: 'king',
   [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'wheeler', [ARCH.firepot]: 'firepot', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'boltcart', [ARCH.carrier]: 'brute', [ARCH.chief]: 'brute', [ARCH.beekeeper]: 'beekeeper',
-  [ARCH.rootwalker]: 'rootwalker', [ARCH.rootling]: 'rootling', [ARCH.shade]: 'shade', [ARCH.wolf]: 'shade', [ARCH.greyWolf]: 'wolf', [ARCH.boar]: 'boar', [ARCH.greatBoar]: 'boar', // (ARCH.wolf: one of the stag's, all smoke)
+  [ARCH.rootwalker]: 'rootwalker', [ARCH.rootling]: 'rootling', [ARCH.shade]: 'shade', [ARCH.wolf]: 'shade', [ARCH.greyWolf]: 'wolf', [ARCH.boar]: 'boar', [ARCH.greatBoar]: 'boar', [ARCH.highwayman]: 'highwayman', [ARCH.pike]: 'pike', // (ARCH.wolf: one of the stag's, all smoke)
 };
 
 /** Bodies who fall with a brute's weight. */
-const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight, ARCH.oathSword, ARCH.oathSpear, ARCH.oathShield, ARCH.warlord, ARCH.sunpriest, ARCH.king, ARCH.carrier, ARCH.chief, ARCH.greatBoar]);
+const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight, ARCH.oathSword, ARCH.oathSpear, ARCH.oathShield, ARCH.warlord, ARCH.sunpriest, ARCH.king, ARCH.carrier, ARCH.chief, ARCH.greatBoar, ARCH.bellTroll]);
 /** Has a ham just come down at (x, y)? Asked in the step it happened. */
 const hamAt = (w: World, x: number, y: number): boolean => { const m = w.missiles; for (let j = 0; j < MAX_MISSILES; j++) if (m.type[j] === MISSILE.ham && !m.alive[j] && m.x[j] === x && m.y[j] === y) return true; return false; };
 
@@ -283,6 +284,7 @@ export class SoundDirector {
   private sun: SunSounds;
   private klass: ClassSounds;
   private lake: LakeSounds;
+  private lakeside: LakesideSounds;
   private scenes: SceneSounds;
   private camp: CampSounds;
   private land: LandLife;
@@ -317,7 +319,7 @@ export class SoundDirector {
     return { ...p, layers: p.layers.map((l) => ({ ...l, loop: false, at: 0, hold: CHARGE_MIN_S - age, release: 0.08, rateTo: l.rateTo ? l.rate + (l.rateTo - l.rate) * (CHARGE_MIN_S / 2.5) : undefined })) };
   }
 
-  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.furrow = new FurrowSounds(rand); this.lamps = new LampSounds(rand); this.oath = new OathSounds(rand); this.war = new WarSounds(rand); this.sun = new SunSounds(rand); this.klass = new ClassSounds(rand); this.lake = new LakeSounds(rand); this.scenes = new SceneSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.water = new LandWater(rand); this.falls = new WaterFalls(rand); this.road = new RoadLife(rand); this.stag = new StagSounds(rand); this.fights = new RoadFights(rand); this.village = new VillageLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
+  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.furrow = new FurrowSounds(rand); this.lamps = new LampSounds(rand); this.oath = new OathSounds(rand); this.war = new WarSounds(rand); this.sun = new SunSounds(rand); this.klass = new ClassSounds(rand); this.lake = new LakeSounds(rand); this.lakeside = new LakesideSounds(rand); this.scenes = new SceneSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.water = new LandWater(rand); this.falls = new WaterFalls(rand); this.road = new RoadLife(rand); this.stag = new StagSounds(rand); this.fights = new RoadFights(rand); this.village = new VillageLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
 
   private ok(): boolean { return this.sink.ready; }
 
@@ -335,7 +337,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.lake.reset(); this.scenes.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.falls.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.lake.reset(); this.lakeside.reset(); this.klass.reset(); this.scenes.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.falls.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -343,7 +345,7 @@ export class SoundDirector {
   afterStep(w: World, isLocal: (seat: number) => boolean): void {
     const tick = w.clock[0];
     if (tick < this.lastTick) this.reset();
-    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.lake.reset(); this.scenes.reset(); this.camp.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
+    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.lake.reset(); this.lakeside.reset(); this.klass.reset(); this.scenes.reset(); this.camp.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
     this.lastTick = tick;
     if (!this.ok()) return;
     for (let i = 0; i < MAX_SEATS; i++) this.mine[i] = w.seats.active[i] && isLocal(i) ? 1 : 0;
@@ -517,8 +519,8 @@ export class SoundDirector {
         if (e.ev === EV.dispel) { if (e.amount === DISPELLED.nothing) return; this.ask('cast', x, y, composeDispel, isLocal(e.src ?? -1) ? 1 : 0.7, false, 'dispel'); return; }
         // a goblin caster begins: a warning, if it is you he means
         if (e.ev === EV.castBegins) {
-          const cast = elOf(e.look), you = this.threatens(w, e.who) || this.isMine(w.magic?.onto[e.who]);
-          if (cast === 'fire' || cast === 'cold' || cast === 'life' || cast === 'shield') this.ask(you ? 'warning' : 'attack', x, y, () => composeCaster(cast), 1, false, 'cast', you ? TIER.you : TIER.near);
+          const cast = elOf(e.look), vidar = w.klass && classNow(w)?.vidar === e.who, you = vidar || this.threatens(w, e.who) || this.isMine(w.magic?.onto[e.who]); // (Vidar means all who stand before him, and `onto` is the goblin casters')
+          if (cast === 'fire' || cast === 'cold' || cast === 'life' || cast === 'shield' || cast === 'water' || cast === 'earth') this.ask(you ? 'warning' : 'attack', x, y, () => composeCaster(cast, r), 1, false, 'cast', you ? TIER.you : TIER.near);
           return;
         }
         if (e.ev === EV.kingCalls) { this.ask('attack', x, y, composeHornBlast, 1, false); return; }
@@ -646,8 +648,9 @@ export class SoundDirector {
     for (const { x, y, make, group = 'piece' } of this.oath.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'oath', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.war.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'war', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.sun.step(w)) this.ask(group, x, y, make, 1, false, 'sun', TIER.near, true);
-    for (const { x, y, make, group = 'piece' } of this.klass.step(w)) this.ask(group, x, y, make, 1, false, 'class', TIER.near, true);
+    for (const { x, y, make, group = 'piece', aimed } of this.klass.step(w)) { const yours = aimed !== undefined && this.isMine(aimed); this.ask(yours ? 'warning' : group, x, y, make, 1, false, 'class', yours ? TIER.you : TIER.near, true); }
     for (const { x, y, make, group = 'piece' } of this.lake.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'lake', group === 'foot' ? TIER.back : TIER.near, true);
+    for (const { x, y, make, group = 'piece', aimed } of this.lakeside.step(w, 1 / 60)) { const yours = aimed !== undefined && this.isMine(aimed); this.ask(yours ? 'warning' : group, x, y, make, 1, false, 'lakeside', yours ? TIER.you : TIER.near, true); }
     for (const { x, y, make } of this.scenes.step(w)) this.ask('scene', x, y, make, 1, false, 'scene', TIER.near, true);
     for (const { x, y, make, gain = 1 } of this.camp.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, gain, false, 'camp');
     for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.country)) this.ask('land', x, y, make, 1, false, '', TIER.back);

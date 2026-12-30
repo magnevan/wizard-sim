@@ -53,6 +53,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'class', name: 'The evening class', blurb: 'A wizard teaches goblins to cast in a chalk mine. He is safe while they do.', room: 'class', kind: 'test' },
   { id: 'pit', name: 'The spare sun', blurb: 'A high priest nothing can hurt while light falls on him. Three mirrors throw it.', room: 'pit', kind: 'test' },
   { id: 'oath', name: 'The king behind his doors', blurb: 'The dead carry doors for shields, and a king walks for the way out behind them.', room: 'oath', kind: 'test' },
+  { id: 'bell', name: 'The supper bell', blurb: 'A troll comes to a knock on the old chain. Behind a log wall is a Cook.', room: 'bell', kind: 'test' },
   { id: 'portals', name: 'Glass and portals', blurb: 'Magic that goblins hold: glass, portals, and casters of each element.', room: 'portals', kind: 'test' },
   { id: 'trip', name: 'A trip through the wilds', blurb: 'The first road, always the same: a camp, a dark town, a village.', room: 'trip', kind: 'test' },
   // off the list: the opening has what these tried, or the lands nobody has walked do. why: design/2026-12-28-a-shorter-scenario-list
@@ -98,6 +99,7 @@ export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; na
   sledge: [{ id: 'wagon', name: 'The wagon' }, { id: 'foot', name: 'The warlord on foot' }],
   pit: [{ id: 'last', name: 'The last mirror' }, { id: 'edge', name: 'At the edge of the pit' }],
   oath: [{ id: 'king', name: 'The king, two knights' }, { id: 'king-5', name: 'The king, all five knights' }, { id: 'king-2', name: 'His army marches' }, { id: 'king-3', name: 'He tears off his door' }],
+  bell: [{ id: 'yard', name: 'The kitchen yard' }, { id: 'larder', name: 'The larder is empty' }, { id: 'gate-fed', name: 'The gate, and a troll that has eaten' }, { id: 'larder-fed', name: 'Lids on' }],
   trip: [{ id: 'cutters', name: 'The woodcutters' }, { id: 'camp', name: 'The camp in the woods' }, { id: 'ambush', name: 'The cart on the road' }, { id: 'town', name: 'The shadow town' }, { id: 'village', name: 'The last of the road' }],
   opening: [
     { id: 'courtyard', name: 'The courtyard' }, { id: 'yard', name: 'The drill yard' }, { id: 'infirmary', name: 'The infirmary' },

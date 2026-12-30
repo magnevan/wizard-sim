@@ -531,6 +531,39 @@ export const STOPS: readonly Stop[] = [
     ],
     more: [['waterhole-0', ARCH.bucketer, 0], ['waterhole-4', ARCH.caster, 1], ['waterhole-1', ARCH.bucketer, 0]],
   },
+  // (the people of the evening class, and the mine, whose fight is class-land.ts's)
+  { id: 'calm-solfrid', at: 'solfrid', name: 'the tinker', out: 'solfrid', crews: [], who: [], more: [] },
+  { id: 'calm-poles', at: 'poles', name: 'the houses on poles', out: 'poles', crews: [], who: [], more: [] },
+  { id: 'calm-gaute', at: 'gaute-0', name: 'the foreman', out: 'gaute', crews: [], who: [], more: [] },
+  { id: 'calm-vidar', at: 'vidar-home-0', name: 'the wizard\'s hut', out: 'vidar-home', crews: [], who: [], more: [] },
+  { id: 'mine', at: 'crystal-0', name: 'the mine', offRoad: true, crews: [], who: [], more: [] },
+  {
+    // pupils with rods of Water along the dam of a dry millpond, and grabbers in its bed, where they wash you to. A rod holds three spells (lessons.ts)
+    id: 'waterclass', at: 'waterclass', name: 'the Water class', out: 'miller', crews: [{ sees: 11 }, { sees: 9, follows: { crew: 0, secs: 5 } }],
+    who: [
+      ['waterclass-0', ARCH.pupil, 0], ['waterclass-1', ARCH.pupil, 0], ['waterclass-2', ARCH.pupil, 0], ['waterclass-3', ARCH.pupil, 0],
+      ['waterclass-4', ARCH.grabber, 0], ['waterclass-5', ARCH.grabber, 1], ['waterclass-6', ARCH.brute, 1],
+    ],
+    more: [['waterclass-1', ARCH.pupil, 0], ['waterclass-4', ARCH.grabber, 1], ['waterclass-6', ARCH.swarmer, 1]],
+  },
+  {
+    // the same with Cold, before a cheese cellar: it slows you, and shields close in
+    id: 'coldclass', at: 'coldclass', name: 'the Cold class', out: 'dairy', crews: [{ sees: 11 }, { sees: 9, follows: { crew: 0, secs: 4 } }],
+    who: [
+      ['coldclass-0', ARCH.pupil, 0], ['coldclass-1', ARCH.pupil, 0], ['coldclass-2', ARCH.pupil, 0],
+      ['coldclass-4', ARCH.shieldbearer, 0], ['coldclass-5', ARCH.shieldbearer, 1], ['coldclass-6', ARCH.shieldbearer, 0], ['coldclass-3', ARCH.swarmer, 1, ROUND_YOU],
+    ],
+    more: [['coldclass-3', ARCH.pupil, 0], ['coldclass-5', ARCH.shieldbearer, 1], ['coldclass-3', ARCH.swarmer, 1, ROUND_YOU]],
+  },
+  {
+    // archers up on a cliff, and brutes on the road below with pupils behind them. The archers shoot at them as well as at you. Then a bell rings, and chalk comes down
+    id: 'cliff', at: 'cliff', name: 'the road under the cliff', crews: [{ sees: 13 }, { sees: 9, comes: ['behind-cliff', 'before-cliff'], follows: { crew: 0, secs: 11 } }],
+    who: [
+      ['cliff-0', ARCH.caster, 0], ['cliff-1', ARCH.caster, 0], ['cliff-3', ARCH.caster, 0], ['cliff-4', ARCH.brute, 0], ['cliff-5', ARCH.pupil, 0], ['cliff-6', ARCH.pupil, 0],
+      ['cliff-4', ARCH.brute, 1], ['cliff-5', ARCH.pupil, 1],
+    ],
+    more: [['cliff-5', ARCH.pupil, 0], ['cliff-6', ARCH.pupil, 1], ['cliff-6', ARCH.swarmer, 1]],
+  },
   // ---- the lake (land-tales.ts `lake`)
   { id: 'lake', at: 'arm-well', name: 'the Landlord in the lake', offRoad: true, crews: [], who: [], more: [] }, // (the fight is his own: lakeside.ts)
   {

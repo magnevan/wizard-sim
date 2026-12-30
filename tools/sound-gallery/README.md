@@ -8,6 +8,7 @@ The page plays the game's own engine and recipes, so a recipe sounds the same he
 cd game
 npm run audio:bank      # after changing content/audio/bank.json or its sources
 npm run sound-gallery   # rebuilds engine.js and bank.js here
+# (2026-12-30: the committed copy is from before the land stories; run this first to hear theirs)
 npm run check:sound     # renders every sound offline in headless Chrome and checks levels; screenshots in shots/
 ```
 

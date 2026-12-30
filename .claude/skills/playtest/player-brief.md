@@ -13,7 +13,7 @@ Moves, separated by semicolons, at most 8 seconds in all per call. Positions are
   right X Y [S]         right mouse button at X,Y: a click, or held for S seconds
   both X Y S            hold both buttons: walk toward X,Y while casting at it
   shift+right X Y [S], shift+left X Y [S], shift+drag X1 Y1 X2 Y2
-  press K [K ...]       keys: Q W E R A S D F G X M SPACE ESC F1 ENTER
+  press K [K ...]       keys: Q W E R A S D F G X M I SPACE ESC F1 ENTER
   hold K S              hold a key
   wait S,  mouse X Y
 Use short moves (0.5 to 2 s) in danger or when something is happening, long ones (4 to 8 s) on empty road. If you are being hurt badly during a move it is cut short, so that you can react.

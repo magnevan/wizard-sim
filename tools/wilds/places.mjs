@@ -6,6 +6,7 @@
 import { SHORE, SQUARE, downAt, layLake } from './lake-ground.mjs';
 import { dist } from './route.mjs';
 import { cheapest, smooth } from './ways.mjs';
+import { MINE } from './mine.mjs';
 import { layVillage } from './village.mjs';
 import { furrowLay } from './furrow-land.mjs';
 import { oathLay } from './oath-land.mjs';
@@ -146,6 +147,13 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       marks(s, 'overlook', [[-7, 4], [-6, -4.5], [-3.5, 0.5], [-8.4, 1.6], [-8.4, -1.6], [-1, 3]]); marks(s, 'overlook-from', [[-56, 0], [-66, 0]], 0);
       for (const q of [1, -1]) fence('overlook', [5, 7.2, 9.4].map((o) => beside(s, -7.6, (o + 0.4) * q)), 'the archers\' stockade', 1.3);
       things(s, [['lookout', -3.6, -7.4, 2], ['barricade-heap', -7, 13, 1.9], ['crates', -3, 6.2], ['barrel', -2, -6, 0.8], ['goblin-tent', 5.4, 9.4, 2.6, { turn: 'S' }], ['camp-stool', 1, 7, 0.6]]);
+      if (wide?.trouble === 'class') {
+        // (Vidar's hut, with a barricade before his own door in case the academy comes after all)
+        const [d, o] = [[4, 15], [12, 15], [0, 16.5], [18, 15], [24, 15], [-12, 17], [-18, 16], [8, 18], [16, 19]].find(([d, o]) => hut(s, "the wizard's hut", [d, o])) ?? [];
+        if (d === undefined) throw new Error("no place for the wizard's hut");
+        mark('vidar-home-0', beside(s, d, o)[0] + 2.6, beside(s, d, o)[1] + 5, 0.8);
+        return;
+      }
       wall(s, [10, 9.6], [14, 9], [19, 9.8]); wall(s, [9, -11], [14, -10.4], [18, -11.4]);
     },
     brawl(s) {
@@ -445,6 +453,51 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       const out = [44, 40, 48, 36].flatMap((r) => [0.1, -0.1, 0.16, -0.16, 0.24, -0.24].map((q) => [by + q, r]));
       if (!out.some(([a, r]) => put('dress.lantern-post', ...ring(s, a, r), 1, { keep: 2.6, turn: 'S', name: 'an old lamp on the way in' }))) throw new Error('no place for the lamp on the way to the stones');
       for (let k = 0; k < 22; k++) { const a = (k / 22) * TURN; if (gates.every((g) => turned(a, g) > 0.3)) put('dress.fern', ...ring(s, a, 20.6 + (k % 3)), 0.5, { keep: -1, turn: (k * 137) % 360 }); }
+    },
+    // the Water class, at a millpond gone dry since its power source was carried out on to the dam (sim lessons.ts): the class stands along the dam, and what it washes away ends in the bed below
+    waterclass(s) {
+      mark('waterclass', ...beside(s, 0, 9));
+      mark('waterclass-crystal', ...beside(s, 0, 17), 1.4); mark('miller-0', ...beside(s, -8.6, 17), 0.8);
+      marks(s, 'waterclass', [[-7, 14.6], [-2.6, 15], [2.6, 15], [7, 14.6], [-3.6, 6], [3.6, 6.4], [9.6, 12]]);
+      bare(s, 9, [-6, 8], [6, 8.4]);
+      fence('dam', [-13, -6, 0, 6, 13].map((d) => beside(s, d, 19 - Math.abs(d) * 0.12)), 'the dam of the millpond', 1, 'field');
+      things(s, [['class-timetable', 11.6, 15.4, 1, { turn: 'S' }], ['class-books', -5, 17, 0.6], ['class-books', 5, 17.2, 0.6], ['class-desk', -11, 12.4, 1, { turn: 'S' }], ['stream-boulders', -9.6, 7.6, 1.5], ['fish-trap', 8, 7.4, 0.9]]);
+      if (![[0, 27], [14, 24], [-14, 24], [6, 28]].some(([d, o]) => put('house.barn', ...beside(s, d, o), 6, { turn: 'S', look: builders, name: 'the mill, with nothing to drive it' }))) say.push('no mill at the Water class');
+    },
+    // the Cold class, in the yard before a farm's cheese cellar
+    coldclass(s) {
+      mark('coldclass', ...beside(s, 0, 9));
+      mark('coldclass-crystal', ...beside(s, 0, 16.4), 1.4); mark('dairy-0', ...beside(s, 7.4, 17.6), 0.8);
+      marks(s, 'coldclass', [[-6.6, 12.6], [-2.4, 13.4], [2.4, 13.4], [6.6, 12.6], [-5, 6.6], [0, 5.8], [5, 6.6]]);
+      bare(s, 11, [-5, 10], [5, 10]);
+      things(s, [['class-timetable', -10, 14.6, 1, { turn: 'S' }], ['class-desk', 10, 11.6, 1, { turn: 'S' }], ['class-books', 4.6, 15.6, 0.6], ['class-books', -4.6, 15.4, 0.6], ['barrel', 11.4, 15.4, 0.8], ['baskets', 9, 16.6, 0.9]]);
+      if (![[0, 24], [12, 22], [-12, 22]].some(([d, o]) => put('house.shed', ...beside(s, d, o), 5, { turn: 'S', look: builders, name: 'the cheese cellar' }))) say.push('no cellar at the Cold class');
+      wall(s, [-15, 5], [-12, 4.8], [-8.6, 5]); wall(s, [8.6, 5], [12, 4.8], [15, 5.2]);
+    },
+    // archers who failed the test, up on a chalk cliff (mine.mjs cliffAt), and the brutes who carry pupils along the road below
+    cliff(s) {
+      const on = (d, o) => [s.x + s.ux * d + s.nx * o, s.y + s.uy * d + s.ny * o];
+      mark('cliff', s.x, s.y);
+      [[-9, 10], [-3, 9.6], [3, 9.6], [9, 10], [4, 0], [9, 1.4], [14, -0.6]].forEach(([d, o], n) => mark(`cliff-${n}`, ...on(d, o), 0.8));
+      for (const [d, o] of [[-6, 5.6], [2, 5], [8.4, 5.8]]) put('dress.chalk-boulder-low', ...on(d, o), 1.4, { keep: -9, level: 1.4 });
+      put('dress.weapon-rack', ...on(0, 13), 1, { keep: -9, level: 1.2, turn: 'S' });
+    },
+    // the open mine (mine.mjs), as the test room has it (class-scene.mjs), a shelf a bench
+    mine(s) {
+      const [cx, cy] = MINE.crystal, on = (x, y) => [s.x + cx + x, s.y + cy + y], foot = MINE.foot - cy, mid = (k) => foot - (k - 1) * MINE.deep - MINE.deep / 2 + 0.6;
+      mark('crystal-0', ...on(0, 0), 2.4); mark('vidar-0', ...on(-2.1, 0)); mark('rim-0', ...on(0, 15)); mark('source-0', ...on(14.5, 8), 1.6); mark('gaute-0', ...on(-19, -1), 1); mark('gaute-1', ...on(-16.6, 1.6), 0.8);
+      for (let k = 1; k <= 3; k++) mark(`row-${k}`, ...on(0, mid(k)));
+      mark('late-0', ...on(-17.4, mid(3))); mark('late-1', ...on(17.4, mid(3))); mark('bell-0', ...on(0, mid(3) - 1)); mark('timetable-0', ...on(8.5, foot + 1.6), 1);
+      mark('village-0', s.x + MINE.hamlet[0], s.y + MINE.hamlet[1]);
+      for (let k = 0; k < 9; k++) wide.shut(...on(0, foot - k * 1.6), 14);
+      for (const [x, y] of [[-18.6, 1.8], [17.8, 0.6], [-18, 7.5], [16.6, 12]]) put(x + y > 10 ? 'dress.chalk-boulder' : 'dress.chalk-boulder-low', ...on(x, y), 1.6, { keep: -9, level: 1.6 });
+      // the village under it: a lane of crofts, every one held up on the side it leans to
+      const [hx, hy] = [s.x + MINE.hamlet[0], s.y + MINE.hamlet[1]], homes = [['croft', -12, 1, 'S'], ['hut', 0, -4, 'S'], ['croft', 12, 1, 'S'], ['shed', -5, 11, 'S'], ['hut-porch', 9, 12, 'S']];
+      let stood = 0;
+      for (const [what, x, y, turn] of homes) if ([[0, 0], [2, 0], [-2, 0], [0, 2], [0, 4], [3, 3], [-3, 3]].some(([a, b]) => put(`house.${what}`, hx + x + a, hy + y + b, 4, { turn, look: builders, name: 'a house of the village under the mine' }))) { mark(`slid-${stood}`, hx + x, hy + y); stood++; }
+      if (stood < 3) throw new Error(`only ${stood} houses under the mine`);
+      mark('poles', hx, hy + 5); mark('poles-0', hx + 1.4, hy + 5, 0.8);
+      trodden([[hx - 14, hy + 7], [hx, hy + 6], [hx + 14, hy + 7]], 3, 'the lane under the mine');
     },
     // the lake that brass arms hold open, with the drowned village on its floor (lake-ground.mjs, as the test room has it)
     lake(s) {

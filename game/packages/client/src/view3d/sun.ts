@@ -19,6 +19,7 @@ import { groundSheet, layOver } from './ground-sheet';
 import { FIRE, HALO, HAZE, MARK, SCORCH, Shaft } from './sun-light';
 import { DAIS } from './sun-people';
 import { hoodCloth } from './sun-hood';
+import { clearOf } from '../world/relief-map';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** The pit, u: where the lid's stones rest and how deep, the shaft under them and how far down its fire lies; stones round the rim. */
@@ -43,6 +44,13 @@ const WAGON = 46, LAID = 1.15, MASK = { off: 1.9, size: 2.45, up: 0.3 } as const
 const LIES = 0.8;
 /** The spade that is held out: u ahead of whoever holds it, and up. */
 const SPADE_AT = { ahead: 0.72, up: 1.22 } as const;
+const UP = new THREE.Vector3(0, 1, 0), SPAN = 0.45, across = new THREE.Vector3(), along = new THREE.Vector3(), tilt = new THREE.Quaternion();
+/** Lays a hood on the ground as the land lies there, clear of what is drawn of it: on a slope a level one goes half under the grass. */
+function lay(o: THREE.Object3D, x: number, y: number, turn: number, ground: (x: number, y: number, out?: THREE.Vector3) => THREE.Vector3): void {
+  across.copy(ground(x + SPAN, y)).sub(ground(x - SPAN, y)); along.copy(ground(x, y + SPAN)).sub(ground(x, y - SPAN));
+  o.quaternion.setFromAxisAngle(UP, turn).premultiply(tilt.setFromUnitVectors(UP, along.cross(across).normalize()));
+  o.position.copy(ground(x, y)); o.position.y += clearOf(o.position.x, o.position.z);
+}
 const clamp = (k: number): number => Math.max(0, Math.min(1, k)), smooth = (k: number): number => { const c = clamp(k); return c * c * (3 - 2 * c); };
 const flat = (shader: { vertexShader: string; fragmentShader: string }, uniforms: Record<string, THREE.IUniform>, more: Partial<THREE.ShaderMaterialParameters> = {}): THREE.ShaderMaterial => new THREE.ShaderMaterial({ ...shader, uniforms, transparent: true, depthWrite: false, ...more });
 
@@ -119,7 +127,7 @@ export class SunView {
     const over = !!w.trip && sunNow(w)!.phase === SUN_PHASE.won;
     if (over && !this.laid.length) for (let k = 0; k < 4; k++) {
       const p = markerOf(w.def, `calm-hill-${k}`); if (!p) break;
-      const h = new THREE.Mesh(this.hoodGeo, this.hoodMat), a = k ? 2.4 + k * 0.5 : -2.5, off = k ? LAID : MASK.off, o = k ? h : this.mask; o.position.copy(ground(p.x + Math.cos(a) * off, p.y + Math.sin(a) * off)); if (k) h.rotation.y = LIES * Math.sin(k * 4.1); else { o.position.y += MASK.up; o.rotation.y = 0.5; } h.castShadow = h.receiveShadow = true; h.raycast = () => {}; this.laid.push(o); this.out.add(o);
+      const h = new THREE.Mesh(this.hoodGeo, this.hoodMat), a = k ? 2.4 + k * 0.5 : -2.5, off = k ? LAID : MASK.off, o = k ? h : this.mask, x = p.x + Math.cos(a) * off, y = p.y + Math.sin(a) * off; if (k) lay(h, x, y, LIES * Math.sin(k * 4.1), ground); else { o.position.copy(ground(x, y)); o.position.y += MASK.up; o.rotation.y = 0.5; } h.castShadow = h.receiveShadow = true; h.raycast = () => {}; this.laid.push(o); this.out.add(o);
     }
     for (const h of this.laid) h.visible = over;
   }
@@ -289,7 +297,8 @@ export class SunView {
     void dt;
     for (const o of this.hoods) {
       const u = clamp((t - o.t) / 0.75), [x, y] = o.mesh.userData.at as [number, number], a = hash(o.i * 3.7 + Math.floor(o.t)) * Math.PI * 2, p = ground(x + Math.cos(a) * 1.3 * u, y + Math.sin(a) * 1.3 * u);
-      o.mesh.visible = t >= o.t; o.mesh.position.set(p.x, p.y + (1 - u) * 1.75 + 1.6 * 4 * u * (1 - u) * 0.6, p.z); o.mesh.rotation.set((1 - u) * 4.2, LIES * Math.sin(a), (1 - u) * 0.8, 'YXZ');
+      o.mesh.visible = t >= o.t; if (u >= 1) { lay(o.mesh, x + Math.cos(a) * 1.3, y + Math.sin(a) * 1.3, LIES * Math.sin(a), ground); continue; }
+      o.mesh.position.set(p.x, p.y + (1 - u) * 1.75 + 1.6 * 4 * u * (1 - u) * 0.6, p.z); o.mesh.rotation.set((1 - u) * 4.2, LIES * Math.sin(a), (1 - u) * 0.8, 'YXZ');
     }
   }
 }

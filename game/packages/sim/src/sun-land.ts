@@ -42,7 +42,7 @@ export const DAWN = { dark: 0, comes: 1, up: 2 } as const;
 
 const CULTIST = 'A cultist', STANDS = 4.2;
 const HATS = ['I only came for the hat!', "I'm only a baker!", 'My mother told me not to join things!', "Is it over? I've left something in the oven!", "Keep the hood! It itches!", "I thought it was a choir!", "They said there'd be soup!", "I've got a cold as well!"] as const;
-const SAYS = ["You've come to help! Here's a spade. They're ever so short of spades.", "Oh, lovely. Straight up the road, they'll show you where. And have a sandwich."] as const;
+const SAYS = ["You've come to help! Here's a spade. They're ever so short of spades.", "Oh, lovely. Follow the banners, they'll show you where. And have a sandwich."] as const;
 
 const land = (w: World): Int32Array => w.sun!.land;
 export const inSun = (w: World): boolean => !!w.sun && !!w.trip && !!marker(w, 'tale-cult') && !!marker(w, 'pit');

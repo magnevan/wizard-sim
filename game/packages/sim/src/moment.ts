@@ -44,6 +44,8 @@ export const MOMENTS = {
   tears: { id: 24, clip: 'tears', s: 5.2 },
   /** He is dead. Yrsa takes up the horn, and doesn't blow it. */
   dismissed: { id: 25, clip: 'dismiss', s: 7 },
+  /** The troll comes through the Cook's gate; out of his empty larder; sits down in the gateway with his ladle; and the Cook drops it (bell.ts). */
+  gateFalls: { id: 26, clip: 'sniff', s: 2.6 }, larderEmpty: { id: 27, clip: 'sniff', s: 5.2 }, sitsDown: { id: 28, clip: 'lick', s: 3 }, kitchenShut: { id: 29, clip: 'drop', s: 3 }, takesLadle: { id: 30, clip: 'take', s: 2.9 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES: MomentName[] = [];

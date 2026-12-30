@@ -1097,6 +1097,24 @@
     {"id": "ox-bell-walk-1", "src": "made/ox-bell-walk-1.ogg"},
     {"id": "ox-bell-walk-2", "src": "made/ox-bell-walk-2.ogg"},
     {"id": "ox-bell-walk-3", "src": "made/ox-bell-walk-3.ogg"},
-    {"id": "ox-bell-set-1", "src": "made/ox-bell-set-1.ogg"}
+    {"id": "ox-bell-set-1", "src": "made/ox-bell-set-1.ogg"},
+    {"id": "crossbow-looses-1", "src": "made/crossbow-looses-1.ogg"},
+    {"id": "crossbow-looses-2", "src": "made/crossbow-looses-2.ogg"},
+    {"id": "crossbow-looses-3", "src": "made/crossbow-looses-3.ogg"},
+    {"id": "crossbow-reloads-1", "src": "made/crossbow-reloads-1.ogg"},
+    {"id": "crossbow-reloads-2", "src": "made/crossbow-reloads-2.ogg"},
+    {"id": "pike-coils-1", "src": "made/pike-coils-1.ogg"},
+    {"id": "pike-leaps-1", "src": "made/pike-leaps-1.ogg"},
+    {"id": "pike-slaps-1", "src": "made/pike-slaps-1.ogg"},
+    {"id": "pike-slaps-2", "src": "made/pike-slaps-2.ogg"},
+    {"id": "bed-drops-1", "src": "made/bed-drops-1.ogg"},
+    {"id": "bed-drops-2", "src": "made/bed-drops-2.ogg"},
+    {"id": "rod-fills-1", "src": "made/rod-fills-1.ogg"},
+    {"id": "rod-fills-2", "src": "made/rod-fills-2.ogg"},
+    {"id": "rods-dark-1", "src": "made/rods-dark-1.ogg"},
+    {"id": "rods-dark-2", "src": "made/rods-dark-2.ogg"},
+    {"id": "caster-water-1", "src": "made/caster-water-1.ogg"},
+    {"id": "caster-earth-1", "src": "made/caster-earth-1.ogg"},
+    {"id": "caster-earth-2", "src": "made/caster-earth-2.ogg"}
   ]
 }

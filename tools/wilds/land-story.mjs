@@ -23,6 +23,8 @@ export const TROUBLES = {
   chief: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'potmakers', roads: ['potmakers', 'bridge', 'brawl', 'cutters', 'overlook', 'carried', 'callers', 'drill', 'ambush', 'patrol'] },
   // a captain made up a goblin army in his letters. A fox dropped one in the snow, the goblins read it out, and are doing as it says: so they are at his gate with a wagon of ice (only high up, where there is snow for it)
   war: { cause: 'fort', tracks: ['fort'], hub: 'village', people: 'goblins', land: 'pass', must: 'drill', often: 6, roads: ['drill', 'straw', 'waterhole', 'potmakers', 'overlook', 'bridge', 'callers', 'patrol', 'crossfire', 'ambush', 'cutters'] },
+  // the academy's wizard was left here alone and nobody answered his letters, so he teaches goblins to cast, and pays for it with the crystal that holds the hill together (only in the chalk, where there is a mine)
+  class: { cause: 'mine', tracks: ['mine', 'camp'], hub: 'village', people: 'goblins', land: 'chalk', must: 'waterclass', often: 6, roads: ['waterclass', 'coldclass', 'toll', 'cliff', 'overlook', 'callers', 'brawl', 'ambush', 'carried', 'crossfire'] },
   // goblins have settled where nobody claimed the land, keep bees and fell trees, and want no neighbours
   settlers: { cause: 'camp', tracks: ['camp'], hub: 'village', people: 'goblins', must: 'apiary', roads: ['apiary', 'cutters', 'potmakers', 'brawl', 'toll', 'bridge', 'callers', 'patrol', 'overlook', 'drill'] },
   // an old gate opens only for whoever stays by its stone, and the goblins who couldn't open it want what is behind it

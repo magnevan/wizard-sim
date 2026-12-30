@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  ARCH, CLASS, CLASS_PHASE, DEVICE, EL, KIND, KNOWS, MAX_SEATS, N_EL, NO_INPUT, ROW, T, WALL, castNow, classLine, classNow, createWorld, hashWorld, joinSeat, loadRoom, markerOf, moment, restore, rowOf, snapshot, step, vidarTakes, type World,
+  ARCH, CLASS, CLASS_PHASE, DEVICE, EL, KIND, KNOWS, MAX_SEATS, N_EL, NO_INPUT, ROW, T, WALL, castNow, classLine, classNow, createWorld, hashWorld, joinSeat, loadRoom, markerOf, moment, restore, rowOf, snapshot, step, vidarDone, vidarTakes, type World,
 } from '../src';
 import { applyHit } from '../src/hit';
 import { damageWall } from '../src/walls';
@@ -53,6 +53,12 @@ describe('the lesson', () => {
       const share = now(w).hp; step(w, none); step(w, none);
       expect(row(w, ROW.water)).toHaveLength(CLASS.row[3]); expect(now(w).hp).toBeCloseTo(share, 1);
     }
+  });
+  it('has him go on to the next closed class within one opening, stunned or not', () => {
+    const w = at('closed'), did: number[] = [];
+    expect(until(w, 20, (v) => !now(v).shield)).toBe(true);
+    until(w, 20, (v) => now(v).shield, () => { const q = now(w); if (q.self && !q.selfT) did.push(q.self); if (w.clock[0] % 60 < 24) w.bodies.stun[q.vidar] = 2; });
+    expect(did).toContain(ROW.cold);
   });
   it('is his own to do for a class you have closed', () => {
     const w = at('closed'), did: number[] = [];
@@ -113,6 +119,20 @@ describe('everything he knows', () => {
     expect(of(EL.fire)).toBeCloseTo(CLASS.all.lets); expect(of(EL.earth)).toBeCloseTo(CLASS.all.guarded);
     expect(until(w, 40, (v) => now(v).does === KNOWS.spent)).toBe(true);
     expect(of(EL.fire)).toBe(1);
+  });
+  it('shoves whoever a block comes down on out from under it', () => {
+    const w = at('all'), b = w.bodies, blocks = (): [number, number][] => { const wl = w.walls, out: [number, number][] = []; for (let k = 0; k < wl.type.length; k++) if (wl.type[k] === WALL.rock && wl.owner[k] === now(w).vidar && Math.abs(wl.y1[k] - wl.y2[k]) < 1e-9) out.push([(wl.x1[k] + wl.x2[k]) / 2, wl.y1[k]]); return out; };
+    expect(until(w, 40, (v) => now(v).does === KNOWS.chalk && now(v).chalk.length > 0)).toBe(true);
+    until(w, 5, () => blocks().length > 0, () => { const c = now(w).chalk[0]; if (c) { b.x[0] = c.x; b.y[0] = c.y; } });
+    const [[x, y], [, y2]] = blocks(), d = Math.max(Math.abs(b.x[0] - x), Math.abs(b.y[0] - (y + y2) / 2));
+    expect(d).toBeGreaterThan(CLASS.all.block + b.r[0]); expect(d).toBeLessThan(3);
+  });
+  it('leaves him where he was beaten, and no enemy to anybody', () => {
+    const w = at('all'), v = now(w).vidar;
+    until(w, 8, () => false); const x = w.bodies.x[v], y = w.bodies.y[v];
+    w.klass!.at[0] = 0.01; w.bodies.hp[v] = 0.5; until(w, 6, () => false);
+    expect(now(w).phase).toBe(CLASS_PHASE.won); expect(vidarDone(w, v)).toBe(true);
+    expect(Math.hypot(w.bodies.x[v] - x, w.bodies.y[v] - y)).toBeLessThan(0.5);
   });
   it('ends each time with a burst that chalk stops', () => {
     const lost = (behind: boolean): number => {

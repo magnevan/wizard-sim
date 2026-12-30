@@ -70,6 +70,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   sledge: () => import('../world/kit-sledge.json'),
   pit: () => import('../world/kit-pit.json'),
   oath: () => import('../world/kit-oath.json'),
+  bell: () => import('../world/kit-bell.json'),
   challenge: () => import('../world/kit-trip.json'), // the places along the first road where fights are rated (content's DERIVED_ROOMS)
   lengths: () => import('../world/kit-trip4.json'), // the fourth road's toll gate (content's DERIVED_ROOMS)
   wilds: () => import('../world/kit-wilds.json'),

@@ -319,7 +319,7 @@ export class Standins {
       if (!ty) continue;
       const hpK = wl.maxHp[k] > 0 ? Math.max(0, Math.min(1, wl.hp[k] / wl.maxHp[k])) : 1, h = (WALL_H[ty] ?? 2) * (0.45 + 0.55 * hpK);
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
-      if (w.klass && ty === WALL.rock && (wl.owner[k] === TERRAIN || isVidar(w, wl.owner[k]))) continue; // (the crystal, his walls and the chalk: class-view.ts)
+      if (w.klass && ty === WALL.rock && (isVidar(w, wl.owner[k]) || (wl.owner[k] === TERRAIN && w.mode.id !== 'challenge'))) continue; // (the crystal, his walls and the chalk: class-view.ts)
       // a charged rock wall glows Arcane as it fills with the magic that hit it (it bursts with it when it goes)
       const fill = ty === WALL.rock ? chargeOf(w, k) : 0;
       if ((ty === WALL.rock || ty === WALL.ice) && (wl.owner[k] !== TERRAIN || w.mode.id === 'challenge') && !this.standin.shield) {
@@ -331,7 +331,7 @@ export class Standins {
         else solidSegment(B, ax, ay, bx, by, ice, hpK, t - wl.born[k] / 60, k * 311 + wl.born[k], tint, fill);
         continue;
       }
-      if (ty === WALL.rock && (w.trip || ((w.mode.indoors || w.stag || w.sledge) && wl.owner[k] === TERRAIN))) continue; // (the old gate's doors, the barrow's, the old stones and the fort's: view3d/old-gate.ts, barrow.ts, stag.ts, war-wagon.ts)
+      if (ty === WALL.rock && (w.trip || ((w.mode.indoors || w.stag || w.sledge || w.bell) && wl.owner[k] === TERRAIN))) continue; // (the old gate's doors, the barrow's, the old stones and the fort's: view3d/old-gate.ts, barrow.ts, stag.ts, war-wagon.ts)
       if (ty === WALL.rock) { B.slab(ax, ay, bx, by, 0.55, h, scale(ROCK_COL, 0.7 + 0.3 * hpK), ROCK_TOP); continue; }
       if (ty === WALL.ice) { B.slab(ax, ay, bx, by, 0.45, h, ICE_COL, ICE_TOP); B.sheet(B.glowBuf, ax, ay, bx, by, h, palOf(EL.ice).light, 0.0, palOf(EL.ice).light, 0.25); continue; }
       if ((ty === WALL.barrier || (ty === WALL.curtain && wl.owner[k] >= 0)) && !this.standin.shield) continue;   // force-field.ts

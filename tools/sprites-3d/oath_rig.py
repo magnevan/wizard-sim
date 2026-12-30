@@ -165,7 +165,7 @@ class Body(Rig):
         joints = [self.at[b] for b in self.names]; ibm = []
         for i in joints:
             t, q, _ = self.world(self.rest, i); m = np.eye(4); m[:3, :3] = np.array([turned(inverse(q), v) for v in np.eye(3)]).T; m[:3, 3] = -turned(inverse(q), t); ibm.append(m.T.ravel())
-        anims = []
+        anims, slides = [], [self.at[b] for b in getattr(self, 'slides', ())]
         for name, poses, fps in self.anims:
             ts = put(np.arange(len(poses)) / fps, 'SCALAR'); a = {'name': name, 'samplers': [], 'channels': []}
             for i in [*joints, *(self.at[f'{g[0]} carrier'] for g in self.gear), *(self.at[n] for n in self.empty)]:
@@ -173,7 +173,8 @@ class Body(Rig):
                 for k in range(1, len(q)):
                     if q[k] @ q[k - 1] < 0: q[k] *= -1
                 parts = [('rotation', q, 'VEC4')]
-                if i == self.at['Hips'] or i not in joints: parts.append(('translation', np.array([p[i][0] for p in poses]), 'VEC3'))
+                if i == self.at['Hips'] or i not in joints or i in slides: parts.append(('translation', np.array([p[i][0] for p in poses]), 'VEC3'))
+                if slides and (i not in joints or i in slides): parts.append(('scale', np.array([p[i][2] for p in poses]), 'VEC3'))      # (a thing out of sight is a thing of no size)
                 for part, v, kind in parts: a['samplers'].append({'input': ts, 'output': put(v, kind), 'interpolation': 'LINEAR'}); a['channels'].append({'sampler': len(a['samplers']) - 1, 'target': {'node': i, 'path': part}})
             anims.append(a)
         mats = [{'name': n, 'doubleSided': k == 0, 'pbrMetallicRoughness': {'baseColorTexture': {'index': k}, 'metallicFactor': 0, 'roughnessFactor': 0.85}} for k, n in enumerate(['body', *(g[0] for g in self.gear)])]

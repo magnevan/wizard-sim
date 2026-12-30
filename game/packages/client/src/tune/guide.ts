@@ -312,7 +312,7 @@ export function howOf(s: Subject): readonly HowLine[] {
 
 /** The same for a page of knobs (a tuning group). */
 export const GROUP_HOW: Readonly<Record<string, readonly HowLine[]>> = {
-  Runes: [['Regen', '{runes.regen} runes a second in total ({campaign.openingRegen} in the opening), split between the pools that aren\'t full. An empty pool takes {runes.emptyShare} shares.']],
+  Runes: [['Regen', '{runes.regen} runes a second in total ({campaign.openingRegen} in the opening), split between the pools that aren\'t full. An empty pool takes {runes.emptyShare} shares.'], ['Queued runes', 'Come back before you cast them only in a fight: for {runes.fightFor} s after you and an enemy last hit each other.']],
   'Cast rhythm': [['Cast time', '{rhythm.windup} + {rhythm.windupPerRune} per rune, then {rhythm.recovery} s before the next.'], ['Held spells', 'Free for {rhythm.naturalChannel} s (let go sooner and the unused share comes back, all but {rhythm.channelLeast}), then {rhythm.upkeep} runes a second per rune; Ice and Steam count twice.'], ['Charged casts', '{charge.fullSec} s × √runes to fill a rock, {charge.arcaneSec} s for an Arcane ring or burst.']],
   'Damage & healing': [
     ['Full hit', 'What a spell\'s runes deal at base strength. Every spell multiplies it by its own power; held spells deal it per second.'],

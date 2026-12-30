@@ -16,6 +16,7 @@
   },
   "regen": 0.6,
   "emptyShare": 2,
+  "fightFor": 5,
   "surviveStart": 2
  },
  "rows": [

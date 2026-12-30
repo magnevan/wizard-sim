@@ -11,6 +11,7 @@ import { RES, taken } from './guards';
 import { disruptSeat } from './held';
 import { friendShare } from './friendly';
 import { castOnFloes } from './floes';
+import { metInFight } from './fighting';
 import { castOnCore } from './ice';
 import { passesTear } from './enemy-magic';
 import { clipRay, disruptOf, disruptShare, isEnemyGlass, payloadDamage, rayHitsSeg, segT } from './walls';
@@ -85,6 +86,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
       w.events.push({ tick, kind: 'note', ev: EV.knock, who: i, src, x: b.x[i], y: b.y[i], look: o.look });
       continue;
     }
+    if (strikes) metInFight(w, src, i);
     // stone armour meets the elements and the physical damage as one blow, so it wears one slab (STRUCT.slabs)
     const ff = friendShare(w, src, i);
     const blow: { dmg: number; met: boolean; stopped?: boolean; past?: number } = { dmg: strikes ? physical(i) : 0, met: false };

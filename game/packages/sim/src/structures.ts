@@ -21,6 +21,7 @@
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
 import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
 import { jarOpen } from './worn';
+import { fighting, healedInFight } from './fighting';
 import { EL, KEYED_EL, N_EL, formCurve, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
 import { burstEvent, channelTick, fireSpell, jumpTarget, nearest } from './effects';
 import { heldBlow } from './blows';
@@ -190,7 +191,7 @@ function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
   settleWardLife(w, i);
   const h = Math.min(STRUCT.wardLifeHeal * life, b.maxHp[i] - b.hp[i]);
   // (your own names no healer: the prompts that teach healing yourself wait for a real Life cast)
-  if (h > 0) { w.tally?.heal(w, i, by, h, null, 'ward'); b.hp[i] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: i, src: by === i ? -1 : by, x: b.x[i], y: b.y[i], amount: h, look: EL.life }); }
+  if (h > 0) { w.tally?.heal(w, i, by, h, null, 'ward'); b.hp[i] += h; healedInFight(w, by, i); w.events.push({ tick: w.clock[0], kind: 'heal', who: i, src: by === i ? -1 : by, x: b.x[i], y: b.y[i], amount: h, look: EL.life }); }
 }
 
 // ---- Sigil -------------------------------------------------------------------------------------
@@ -951,13 +952,14 @@ function tickBindings(w: World, seat: number): void {
   s.bindHeld[seat] = held;
 }
 
-/** The level element `id`'s pool refills to: its max, less what's queued. Never below 0 (Shield and Sigil have no pool). */
-export const poolCap = (w: World, seat: number, id: number): number => Math.max(0, runeMax(w, seat, id) - queuedOf(w, seat, id));
-
 /**
- * Runes of element `id` held in seat's queue: they don't regenerate until cast (a queue can't be used
- * to hold more runes than the pool). Ice holds a Water and a Cold, Steam a Water and a Fire.
+ * The most element `id`'s pool holds now: its max, less what's queued, so that nobody walks into a fight with more runes than
+ * their pools. While the wizard fights (fighting.ts) it is the whole max; what came back behind the queue goes when they stop.
+ * Never below 0 (Shield and Sigil have no pool). why: design/2026-12-30-queued-runes-come-back-in-a-fight
  */
+export const poolCap = (w: World, seat: number, id: number): number => (fighting(w, seat) ? runeMax(w, seat, id) : Math.max(0, runeMax(w, seat, id) - queuedOf(w, seat, id)));
+
+/** Runes of element `id` held in seat's queue. Ice holds a Water and a Cold, Steam a Water and a Fire. */
 export function queuedOf(w: World, seat: number, id: number): number {
   if (jarOpen(w, seat)) return 0; // (a bottle's runes are none of yours)
   const s = w.seats;

@@ -557,7 +557,7 @@ function slides(w: World, site: SledgeSite): void {
     for (let q = 0; q <= 4 && !near; q++) { const x = wl.x1[k] + ((wl.x2[k] - wl.x1[k]) * q) / 4, y = wl.y1[k] + ((wl.y2[k] - wl.y1[k]) * q) / 4; near = Math.abs(x - at[A.x]) < SLEDGE.wide + 0.2 && y > at[A.y] && y < front + step; }
     if (!near) continue;
     const hard = wl.type[k] === WALL.rock || wl.type[k] === WALL.ice, x = (wl.x1[k] + wl.x2[k]) / 2, y = (wl.y1[k] + wl.y2[k]) / 2;
-    damageWall(w, k, 9999, 0, x, y);
+    damageWall(w, k, 9999, 0, x, y, 0, 0, st[S.lord] - 1);
     // (the ice on its front takes a row of walls as one)
     at[A.v] *= hard ? SLEDGE.slows : SLEDGE.brushes;
     if (hard) loses(w, SIDE.front, SLEDGE.cracks, true);
@@ -680,7 +680,7 @@ function foot(w: World, site: SledgeSite): void {
   note(w, EV.lordSwings, b.x[i] + fx * far, b.y[i] + fy * far, 0, i);
   for (let q = 0; q < MAX_SEATS; q++) if (stands(w, q) && segDist(b.x[q], b.y[q], b.x[i], b.y[i], b.x[i] + fx * far, b.y[i] + fy * far)[0] < g.wide + b.r[q]) strike(w, i, q, g.hurts, g.throws, fx, fy);
   if (far >= g.far - 1e-6) return;
-  if (wall >= 0 && wall < MAX_WALLS) damageWall(w, wall, 9999, 0, b.x[i] + fx * far, b.y[i] + fy * far);
+  if (wall >= 0 && wall < MAX_WALLS) damageWall(w, wall, 9999, 0, b.x[i] + fx * far, b.y[i] + fy * far, 0, 0, i);
   st[S.daze] = T(g.daze);
   if (st[S.open + SIDE.coat]) note(w, EV.iceCracks, b.x[i], b.y[i], SIDE.coat); else loses(w, SIDE.coat, SLEDGE.coat.cracks, true);
 }

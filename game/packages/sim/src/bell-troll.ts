@@ -125,7 +125,7 @@ function hits(w: World, x: number, y: number, r: number, hurts: number, throws: 
   // (all it reaches first, then they go: one that breaks can free a slot)
   const met: number[] = [];
   for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] && wl.owner[k] !== TERRAIN && segDist(x, y, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] < r) met.push(k);
-  for (const k of met) damageWall(w, k, 400, 0, x, y);
+  for (const k of met) damageWall(w, k, 400, 0, x, y, 0, 0, i);
   note(w, EV.trollHits, x, y, took, i);
 }
 /** Something a wizard has raised keeps it from getting on: it swats what is round it, and then goes on to what it was `then` at. */

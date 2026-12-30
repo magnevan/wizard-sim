@@ -38,6 +38,7 @@ import { allDown, forgetFalls, risesAlone, tickSink } from './sink';
 import { ROUTE, grantRoute } from './route';
 import { spawnAlly, spawnEnemy } from './spawn';
 import { isTorchbearer, newsBody, waitsForFire, newsPost, tickSlipped } from './slipped';
+import { metInFight } from './fighting';
 import { damageWall, drainShield, isField, rayHitsSeg, segLen } from './walls';
 import { atan2Turns } from './trig';
 import { AI, EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, PHASE, SURF, TERRAIN, WARD, concMax, newSinks, runeMax, sinkOf, type Flame, type World } from './world';
@@ -619,9 +620,9 @@ function rank(w: World, r: number): void {
     const hit = Array.from({ length: MAX_WALLS }, (_, k) => k).filter((k) => myPane(w, k) && test(k));
     for (const k of hit) if (hit.find((j) => wl.owner[j] === wl.owner[k] && wl.born[j] === wl.born[k]) === k) then(k);
   };
-  cast((k) => close(k) || lands((wl.x1[k] + wl.x2[k]) / 2) >= 0, (k) => { w.flame!.state[FS.caught] |= 1 << wl.owner[k]; drainShield(w, wl.owner[k], FLAME.rankDrain); });
+  cast((k) => close(k) || lands((wl.x1[k] + wl.x2[k]) / 2) >= 0, (k) => { w.flame!.state[FS.caught] |= 1 << wl.owner[k]; metInFight(w, lands((wl.x1[k] + wl.x2[k]) / 2), wl.owner[k]); drainShield(w, wl.owner[k], FLAME.rankDrain); });
   // the arrows of a pane's nearest archers all strike it at full force
-  for (let n = 0; n < held.length; n++) if (held[n] >= 0 && src[n] >= 0) damageWall(w, held[n], 0, 0, at(w).x + FLAME.archers[n][0], at(w).y + FLAME.archers[n][1]);
+  for (let n = 0; n < held.length; n++) if (held[n] >= 0 && src[n] >= 0) damageWall(w, held[n], 0, 0, at(w).x + FLAME.archers[n][0], at(w).y + FLAME.archers[n][1], 0, 0, src[n]);
   // the volley's last rank breaks it, also a pane that came up halfway through
   cast(close, (k) => crack(w, k, r === FLAME.ranks - 1 ? 1 : 1 / FLAME.ranks));
 }
@@ -662,7 +663,7 @@ function volleys(w: World): void {
 function beatPane(w: World, i: number, share: number): void {
   const b = w.bodies, k = paneInWay(w, i);
   if (k < 0 || b.ai[i] !== AI.cooldown || b.aiT[i] !== 0) return;
-  damageWall(w, k, ARCHETYPES[b.arch[i]].damage, 0, b.x[i], b.y[i]);
+  damageWall(w, k, ARCHETYPES[b.arch[i]].damage, 0, b.x[i], b.y[i], 0, 0, i);
   crack(w, k, share);
 }
 

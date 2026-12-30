@@ -86,7 +86,7 @@ function runs(w: World, i: number, dx: number, dy: number): boolean {
     if (k < 0 || d >= u + b.r[i]) { b.x[i] += dx * u; b.y[i] += dy * u; b.vx[i] = dx * RUSH.speed; b.vy[i] = dy * RUSH.speed; return true; }
     // (one that a wizard has raised gives way, unless it is a barrier)
     if (k >= MAX_WALLS || w.walls.owner[k] === TERRAIN || w.walls.type[k] === WALL.barrier) return false;
-    damageWall(w, k, 400, 0, b.x[i], b.y[i]);
+    damageWall(w, k, 400, 0, b.x[i], b.y[i], 0, 0, i);
   }
   return false;
 }

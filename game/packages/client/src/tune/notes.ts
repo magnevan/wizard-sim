@@ -46,6 +46,7 @@ add('runes', {
   'max.earth': { text: 'Max Earth runes. The opening sets its own.', reach: 'in:pools you +earth', works: 'runes.regen runes.emptyShare' },
   regen: { text: "Runes regained a second in total, split between pools that aren't full. The opening has its own.", reach: 'in:ownregen you', works: 'runes.emptyShare rhythm.upkeep opening.regen perks.wellspring structures.turretShare' },
   emptyShare: { text: 'Regen shares an empty pool takes; the others take one. Total regen stays the same.', reach: 'you', works: 'runes.regen' },
+  fightFor: { text: 'Seconds you count as in a fight after you and an enemy last hit each other. In a fight queued runes come back before you cast them, and Concentration comes back slower. 0: never in a fight.', reach: 'you', works: 'runes.regen casting.concRegen casting.concQuiet' },
   surviveStart: { text: 'Survive: starting runes per element. Also sets starting Concentration (× Conc per rune).', reach: 'in:survive you', works: 'casting.concPerRune casting.surviveBindings' },
 });
 
@@ -268,8 +269,8 @@ add('shapes', {
 // ---- Concentration & Bindings ----
 add('casting', {
   concMax: { text: "Max Concentration. In the opening, applies when you're next given Shield.", reach: 'in:ownstyle shield/*', works: 'casting.concRegen structures.idleDrain structures.reserve casting.blinkCost casting.barrierLump' },
-  concRegen: { text: 'Concentration regained a second in a fight.', reach: 'shield/*', works: 'casting.concQuiet structures.idleDrain structures.wardDrainMult casting.concMax' },
-  concQuiet: { text: 'Concentration regained a second out of combat: no enemy near anybody, nobody down, burning or hurt for 3 s, no fight under way.', reach: 'shield/*', works: 'casting.concRegen casting.concMax casting.blinkCost' },
+  concRegen: { text: 'Concentration regained a second in a fight.', reach: 'shield/*', works: 'casting.concQuiet runes.fightFor structures.idleDrain structures.wardDrainMult casting.concMax' },
+  concQuiet: { text: 'Concentration regained a second out of combat: you and an enemy haven’t hit each other for a while (Fight for).', reach: 'shield/*', works: 'runes.fightFor casting.concRegen casting.concMax casting.blinkCost' },
   concPerRune: { text: 'Survive: Concentration per Shield step, at the start and from power-ups.', reach: 'in:survive shield/*', works: 'runes.surviveStart' },
   blinkCost: { text: 'Concentration per Blink, less in Tormod’s boots (wear.blink).', reach: 'shield/force', works: 'casting.concMax casting.concRegen' },
   wardGeneral: { text: 'Concentration a plain ward (Shield alone) loses per point of damage it blocks.', reach: 'shield/self', works: 'structures.wardSoftens casting.concMax casting.concRegen' },

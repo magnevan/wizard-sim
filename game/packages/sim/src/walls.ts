@@ -21,6 +21,7 @@ import { ARCH, ARCHETYPES } from './archetypes';
 import { auraHolder, aurasOn } from './auras';
 import { HEX, hitGlass } from './enemy-magic';
 import { shieldHit } from './class';
+import { metInFight } from './fighting';
 import { lifeUpkeep, wardLife, wardsOn, wearerOf } from './wards';
 import { wears } from './worn';
 import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, alive, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialSword, type World } from './world';
@@ -222,9 +223,10 @@ export function spendCoat(w: World, k: number): void {
  * and take none. `magic`: the magic the blow carries (magicOf): a charged rock wall stores
  * it, up to its cap, to burst later (structures.ts). A coated field's attacker is bitten by wallblow.ts batterWall.
  */
-export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN, py = NaN, disrupt = 0, magic = 0): void {
+export function damageWall(w: World, k: number, dmg: number, fire = 0, px = NaN, py = NaN, disrupt = 0, magic = 0, by = -1): void {
   const wl = w.walls;
   if (k === TERRAIN_HIT || wl.owner[k] === TERRAIN) return; // the room's own rock doesn't break
+  metInFight(w, by, wl.owner[k]); // (`by`: the body whose blow it is, or -1)
   const at = px === px ? segT(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) : 0.5;
   w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.wallHit, who: k, x: wl.x1[k] + (wl.x2[k] - wl.x1[k]) * at, y: wl.y1[k] + (wl.y2[k] - wl.y1[k]) * at, amount: dmg, src: 0, look: fire > 0 ? EL.fire : 0 });
   if (w.klass && shieldHit(w, k, dmg, disrupt)) return;

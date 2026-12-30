@@ -22,6 +22,7 @@ import { ARMS, CASTING, CHARGE, OPENING, RHYTHM, SHAPES, STRUCT, T } from './con
 import { EL, KEYED_EL, N_EL, PARTS, elementName, poolCost } from './elements';
 import { channelTick, chargeShare, fireSpell, type FireExtra } from './effects';
 import { openReach, openers } from './auras';
+import { fighting } from './fighting';
 import { ALLY_PICK, STRUCTURE_SHAPES, bindingBack, bindingComing, castStructure, dismissAt, dismissBinding, dismissBuff, dismissShieldAt, dismissWard, hasteOf, fullMask, freeBindings, needsBinding, poolCap, queuedOf, recallOldest, spendMote, weaponSwing } from './structures';
 import { len } from './geom';
 import { guardRelease, twoHanded } from './guards';
@@ -109,10 +110,11 @@ export const sigilReady = (w: World, i: number): boolean => !!w.mode.swordTrial 
 export const sigilWaits = (w: World, i: number): boolean => !sigilReady(w, i) && bindingComing(w, i);
 
 /**
- * Can a ghost of `id` be queued? Only while the queue holds fewer of it, ghosts included, than its pool could ever hold (its
- * max; Sigil's less what devices bind), so a ghost and debt never stretch a pool (no cheating rune capacity).
+ * Can one more rune of `id` be queued, paid or a ghost? Only while the queue holds fewer of it, ghosts included, than its pool
+ * could ever hold (its max; Sigil's less what devices bind), so neither a ghost nor a rune that came back behind the queue in
+ * a fight (structures.ts poolCap) makes a spell deeper than its pool (no cheating rune capacity).
  */
-function ghostable(w: World, i: number, id: number): boolean {
+function queueable(w: World, i: number, id: number): boolean {
   const s = w.seats;
   let held = 0;
   for (let k = 0; k < s.queueLen[i]; k++) for (const [p] of parts(elementName(s.queue[i * QUEUE_MAX + k]))) if (p === id) held++;
@@ -133,7 +135,7 @@ function pressElement(w: World, i: number, id: number): void {
   const quick = bound && s.drySigil[i] > 0 && tick + 1 - s.drySigil[i] <= T(RHYTHM.dryTap);
   // Sigil with no free Binding, none coming back and no weapon to swap (or no room in the queue): two such presses close together are the double-tap. Over a creation of yours it's
   // dismissed; over nothing, your oldest is recalled. (Shield always queues: its Concentration is checked when it's cast.)
-  if ((ghost && !ghostable(w, i, id)) || (!cancels && bound && (quick || kind === 'full' || !(sigilReady(w, i) || sigilWaits(w, i))))) {
+  if ((!cancels && !isStyle(id) && !queueable(w, i, id)) || (!cancels && bound && (quick || kind === 'full' || !(sigilReady(w, i) || sigilWaits(w, i))))) {
     if (quick) {
       s.drySigil[i] = 0;
       if (!dismissAt(w, i, b.x[i] + s.aimX[i], b.y[i] + s.aimY[i])) recallOldest(w, i);
@@ -645,8 +647,8 @@ export const canAct = (w: World, i: number): boolean => !w.bodies.stun[i] && !w.
 /** What the Openings on seat i multiply its regen by. */
 const openedRegen = (w: World, i: number): number => 1 + (OPENING.regen - 1) * openers(w, i).length;
 
-/** One tick of seat i: runes, queue, buttons, the cast phases. `calm`: it is a quiet stretch (quiet.ts). Movement happens in step.ts. */
-export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): void {
+/** One tick of seat i: runes, queue, buttons, the cast phases. Movement happens in step.ts. */
+export function tickSeat(w: World, i: number, inp: PlayerInput): void {
   const s = w.seats, b = w.bodies;
   const held = possessed(w, i) ? possession(w).buttons(w, i, inp.buttons) : inp.buttons, released = s.prevButtons[i] & ~held;
   let pressed = held & ~s.prevButtons[i];
@@ -668,7 +670,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): v
     s.runes[k] = Math.min(poolCap(w, i, e), s.runes[k] + (runeRate(w, i, e, full) * mult) / 60);
   }
   standing(w, i, !!(inp.moveX || inp.moveY));
-  s.conc[i] = Math.min(concMax(w, i), s.conc[i] + (settledConc(w, i) * (calm ? Math.max(CASTING.concRegen, CASTING.concQuiet) : CASTING.concRegen)) / 60);
+  s.conc[i] = Math.min(concMax(w, i), s.conc[i] + (settledConc(w, i) * (fighting(w, i) ? CASTING.concRegen : Math.max(CASTING.concRegen, CASTING.concQuiet))) / 60);
   payGhosts(w, i);
 
   // A conjured guard blocks while Space is held with an empty queue (Defend, grammar v2; guards.ts).

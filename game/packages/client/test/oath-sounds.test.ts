@@ -1,6 +1,6 @@
 /** The oath as it is heard: doors, forks, the ring and King Sverre (oath-sounds.ts). */
 import { describe, expect, it } from 'vitest';
-import { ARCH, DOORS, EL, EV, FORM, HANDS, KIND, MAX_SEATS, NO_INPUT, OATH, OATH_PHASE, T, createWorld, doorsNow, kingNow, oathNow, oathSite, step, type World } from '@wizard-sim/sim';
+import { ARCH, DOORS, EL, EV, FORM, HANDS, KIND, MAX_SEATS, NO_INPUT, OATH, OATH_PHASE, T, createWorld, doorsNow, kingNow, marchNow, oathNow, oathSite, step, type World } from '@wizard-sim/sim';
 import { hitsDoor } from '../../sim/src/doors';
 import { OathSounds, toldByDoors } from '../src/audio/oath-sounds';
 import { seeded } from '../src/audio/variation';
@@ -68,5 +68,18 @@ describe('doors the dead carry', () => {
     }
     expect(told).toBe(1);
     expect(count(heard, 'hands:up')).toBe(1);
+  });
+  it('his army is heard on the march, stands silent once its drummers are down, and he is heard as he shoves it on', () => {
+    const w = createWorld(11, 1, { room: 'oath', checkpoint: 'king-2' }), s = new OathSounds(seeded(3)), b = w.bodies, mid = oathSite(w).mid, heard: string[] = [];
+    const hums = (): string[] => { const [q] = marchNow(w)!.blocks; return s.hums(w, { cx: q.x, cy: q.y } as Parameters<OathSounds['hums']>[1]).map((h) => h.id); };
+    let trod = 0, silent = 0;
+    for (let t = 0; t < T(20) && !heard.includes('ring:shoved'); t++) {
+      b.x[0] = mid.x; b.y[0] = mid.y + 22; b.hp[0] = b.maxHp[0];
+      if (t > T(6)) for (const q of marchNow(w)?.blocks ?? []) if (q.drummer >= 0) b.hp[q.drummer] = 0;
+      step(w, still); heard.push(...s.step(w, 1 / 60).map((q) => q.make().name));
+      const now = marchNow(w); if (!now) continue;
+      if (now.blocks.some((q) => q.on)) trod = Math.max(trod, hums().length); if (now.blocks.every((q) => q.halted) && !hums().length) silent++;
+    }
+    expect(trod).toBeGreaterThan(0); expect(silent).toBeGreaterThan(0); expect(count(heard, 'ring:shoved')).toBe(1);
   });
 });

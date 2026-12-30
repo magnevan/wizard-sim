@@ -151,7 +151,9 @@ export { LAMPS, antlered, byStones, herdOut, inLamps, longShadow, shadowless } f
 export { LONG_FURROW, bellLine, bellTaken, bellTakenAt, farmSite, hooks, isFurrowLand, loadBurnt, offLoad, onLoad, oxByHook, oxHome, oxHomeAt, wellArm } from './furrow-land';
 export { MAX_FERNS, MAX_ROOTS, ROOT_IS, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, YOKE_TALK, rootFrom, rootSide, rootsCut, startYoke, yokeHolds, yokeHome, yokeLine, yokeNow, yokeOn, yokeOpen, yokeSite, yokeWantsHook, type YokeFern, type YokeNow, type YokeRoot, type YokeSite } from './furrow-yard';
 export { DOORS, DOOR_IS, FORM, MAX_DOORS, carriesDoor, doorNow, doorsNow, doorsUp, formNow, hitsDoor, insideRing, layForm, ringPlace, ringR, ringEdge, type DoorNow, type FormNow } from './doors';
-export { OATH, OATH_PHASE, OATH_SAYS, fellNow, hornNow, isKing, oathLine, oathNow, oathOn, type OathNow, type OathSite } from './oath-king';
+export { DOOR_AT, OATH, OATH_PHASE, OATH_SAYS, fellNow, holds, hornNow, isKing, oathLine, oathNow, oathOn, type OathNow, type OathSite } from './oath-king';
+export { SLAB, SLAB_MOVE, slabCovers, slabNow, type SlabNow } from './oath-door';
+export { MARCH, drumBeats, marchNow, marches, type MarchNow } from './oath-march';
 export { HANDS, MOVE, SWORD, kingNow, type KingNow, type Move } from './oath-sword';
 export { OATH_ROOM, ROW_PHASE, oathSite, rowPhase } from './oath';
 export { FURROW, FURROW_PHASE, byHook, furrowPhase, furrowSite, furrowT, hookAt } from './furrow';

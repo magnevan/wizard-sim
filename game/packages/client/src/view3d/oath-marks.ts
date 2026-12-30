@@ -68,7 +68,7 @@ function armShape(): THREE.BufferGeometry {
   return mergeGeometries(parts)!;
 }
 /** A clod of broken ground, about 1 u across: dark earth with the pale chalk on one side of it. */
-function clodShape(): THREE.BufferGeometry {
+export function clodShape(): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(0.5, 0).toNonIndexed(), at = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < at.count; i++) { const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)], k = 0.72 + 0.5 * hash(x * 13.1 + y * 7.7 + z * 3.3); at.setXYZ(i, x * k, y * k * 0.75, z * k); }
   const q = inColour(g, '#5d4632'), c = q.attributes.color as THREE.BufferAttribute, pale = new THREE.Color('#8d7c62'); q.computeVertexNormals();
@@ -85,7 +85,7 @@ const BLADE = { from: 0.42, to: 0.93 } as const;
 const DUST = { lasts: 0.7, far: 2.3 } as const;
 const PUFFS = 12;
 /** A round, soft, lumpy puff. */
-function puffMap(): THREE.DataTexture {
+export function puffMap(): THREE.DataTexture {
   const w = 48, px = new Uint8Array(w * w * 4);
   for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
     const u = (x + 0.5) / w * 2 - 1, v = (y + 0.5) / w * 2 - 1, a = Math.atan2(v, u), edge = 0.8 + 0.12 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 7 + 2), o = (y * w + x) * 4;

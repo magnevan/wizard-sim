@@ -452,6 +452,8 @@ export const EV = {
    * the pit's; it comes down; he holds the pit's light; it is taken from him; body `who` throws off his hood (`amount`: what he was); the lid lies shut.
    */
   mirrorBreaks: 84, mirrorUp: 85, sunMark: 86, sunFalls: 87, sunHeld: 88, sunBlind: 89, hoodOff: 90, lidCloses: 91,
+  // oath-march.ts: a drummer falls, the king throws a gravestone, and it lands; oath-king.ts: he lands before his barrow, shoves the ranks on, his door comes down on Yrsa's line, and he breaks through it
+  drumFalls: 120, kingThrows: 121, stoneLands: 122, kingLands: 123, ranksShoved: 124, doorHammers: 125, lineBreaks: 126,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

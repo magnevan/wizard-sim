@@ -42,7 +42,7 @@ export const BODY_SCALE = 17 / 16;
 /** A fallen body lies still this long after its knock-down, then sinks out of sight over DEATH_SINK s. */
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
 /** The dead whose models are of the dead already. */
-const LONG_DEAD: ReadonlySet<number> = new Set([ARCH.skeleton, ARCH.deadKnight]);
+const LONG_DEAD: ReadonlySet<number> = new Set([ARCH.skeleton, ARCH.deadDrummer, ARCH.deadKnight]);
 /** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
 const WET_TINT = 0xa8c4ff;
 /** What a shade is darkened by while its goblin's model still loads; from then on view3d/shades.ts draws it. */
@@ -413,8 +413,8 @@ export class Bodies3D {
     return [l, r];
   }
   /** The middle of body i's right palm (scene u), of one whose hands have fingers, as posed this frame, or null if it isn't drawn as a model. */
-  palm(i: number): THREE.Vector3 | null {
-    const sh = this.shown[i], hand = sh?.inst?.hands?.[1], knuckle = hand?.children.find((o) => /Middle1$/.test(o.name));
+  palm(i: number, left = false): THREE.Vector3 | null {
+    const sh = this.shown[i], hand = sh?.inst?.hands?.[left ? 0 : 1], knuckle = hand?.children.find((o) => /Middle1$/.test(o.name));
     if (!hand || !knuckle || !sh!.holder.visible) return null;
     sh!.inst!.root.updateWorldMatrix(true, true);
     return hand.getWorldPosition(new THREE.Vector3()).lerp(knuckle.getWorldPosition(new THREE.Vector3()), 0.8);

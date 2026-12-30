@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  ALLY_PICK, BTN, EL, MAX_SEATS, NO_INPUT, OATH, OATH_PHASE, T, WARD, aurasOn, createWorld, dismissShieldAt, hashWorld, isHaste, loadRoom, oathNow, oathSite, quantize, restore, selfReaches, snapshot, step, wardsOn,
+  ALLY_PICK, BTN, EL, MAX_SEATS, NO_INPUT, OATH, OATH_PHASE, T, WARD, aurasOn, createWorld, dismissShieldAt, hashWorld, isHaste, loadRoom, oathLine, oathNow, oathSite, quantize, restore, selfReaches, snapshot, step, wardsOn,
   type PlayerInput, type World,
 } from '../src';
 import { setOath } from '../src/oath-king';
@@ -79,6 +79,14 @@ describe('he digs in', () => {
     const w = walking(2); self(w, EL.shield); expect(shove(w)).toBe(true); expect(kneeling(w)).toBe(0);
     const n = oathNow(w)!.shoved; while (oathNow(w)!.shoved === n || oathNow(w)!.shoves) { w.seats.conc[0] = 30; by(w); }
     expect(kneeling(w)).toBe(1); expect(wardsOn(w, her(w)).length).toBe(1); expect(w.seats.conc[0]).toBeGreaterThan(25);
+  });
+});
+
+describe('she says so', () => {
+  it('once, when a shove has first cost them', () => {
+    const w = walking(1), said = (): string | undefined => oathLine(w)?.text; let n = 0, was = '';
+    for (let k = 0; k < T(60) && oathNow(w)!.phase === OATH_PHASE.walks; k++) { by(w); const t = said() ?? ''; if (t !== was && t.includes('ward')) { n++; expect(kneeling(w)).toBeGreaterThan(0); } was = t; }
+    expect(n).toBe(1);
   });
 });
 

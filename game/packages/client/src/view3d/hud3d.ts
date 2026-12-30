@@ -203,7 +203,7 @@ export class Hud3D {
     this.letter.update(w, this.isLocal);
     const m = Math.round(this.sh * SPEECH_M);
     this.spoken.update(w, this.seat, {
-      view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, prompt: this.asks.lies, own: this.self.lies,
+      view: { x0: m, y0: m, x1: this.sw - m, y1: play.y1 - m }, foot: block && { x0: block.x1 + m, y0: m, x1: this.sw - m, y1: this.sh - m }, prompt: this.asks.lies, own: this.self.lies,
       others: [...graduateSpots(w), ...waitingSpots(w)], at, now: ct, toScreen: (x, y, h) => { const g = ground(x, y); return this.project(cam, g.x, g.y + h, g.z, true); },
     });
     this.asks.makeRoom(this.spoken.speaks);

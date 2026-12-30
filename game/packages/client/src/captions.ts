@@ -5,6 +5,8 @@
  * (hud-style.ts). They take no input.
  */
 import { ARCH, MAX_SEATS, OX, captionNow, classLine, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, lakeLine, nearSun, nearWar, stopLine, wardedLine, wellDry, oathLine, oathNow, oxNow, sledgeLine, sunLine, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { onTop } from './view3d/hud-marks';
+import { PERCH } from './view3d/oath-army';
 import { upTree } from './view3d/villagers';
 import { placeSpeech, type Rect, type Side } from './speech-place';
 
@@ -56,6 +58,8 @@ const EASE = 16;
 export interface CaptionView {
   /** The part of the screen the HUD leaves free (CSS px), and a prompt on it that must stay clear. */
   view: Rect; prompt?: Rect;
+  /** What it leaves free beside the rune bar, down to the screen's foot. */
+  foot?: Rect;
   /** What shows at the player's own wizard (self-marks.ts). */
   own?: readonly Rect[];
   /** Sim spots of the scenery people an arrow to someone off the screen must not land on. */
@@ -130,7 +134,7 @@ export class Captions {
     // (the king under the barrow, whose moves have to be seen whoever speaks)
     const king = w.oath ? oathNow(w)!.king : -1;
     if (king >= 0 && king !== body) {
-      const x = w.bodies.x[king], y = w.bodies.y[king], top = v.toScreen(x, y, TALL[ARCH.king]!), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;
+      const x = w.bodies.x[king], y = w.bodies.y[king], up = onTop(w) ? PERCH : 0, top = v.toScreen(x, y, up + TALL[ARCH.king]!), foot = v.toScreen(x, y, up), half = (foot.y - top.y) * 0.3;
       keep.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
     }
     const past: Rect[] = [], arms = well && keep.at(-1)!;
@@ -141,7 +145,9 @@ export class Captions {
     };
     for (let i = 0; i < MAX_SEATS; i++) if (i !== seat && w.seats.active[i] && i !== body) person(...v.at(i));
     for (const [x, y] of v.others ?? []) person(x, y);
-    const { w: bw, h: bh, em } = this.say, p = placeSpeech({ w: bw, h: bh, tail: em * TAIL_EM, arrow: em * ARROW_EM, view: v.view, head, feet, keep, past, me, last: fresh ? undefined : this.side });
+    const { w: bw, h: bh, em } = this.say, foot = w.oath && head.y > v.view.y1 && v.foot && v.foot.x1 - v.foot.x0 > bw + 2 * em * ARROW_EM ? v.foot : undefined;
+    // (the king's levy fills the hollow from side to side: words from below it stand in the corner beside the runes)
+    const p = placeSpeech({ w: bw, h: bh, tail: em * TAIL_EM, arrow: em * ARROW_EM, view: foot ?? v.view, head, feet, keep, past, me, last: fresh ? undefined : this.side });
     const dt = Math.min(0.1, Math.max(0, v.now - this.last)), k = fresh || p.side === 'edge' || this.side === 'edge' ? 1 : 1 - Math.exp(-dt * EASE);
     if (fresh || p.side !== this.side) this.say.root.classList.toggle('far', p.side === 'edge');
     this.last = v.now; this.side = p.side;

@@ -1,11 +1,10 @@
 /**
  * The oath as it is heard (sim doors.ts, oath-king.ts): the dead walking behind their doors, a door struck, catching fire,
  * burnt through, knocked flat and lifted again, their forks, the ring as it breaks and as it is shoved back, King Sverre's horn
- * and the hands it calls. His sword is
- * with the other enemies' blows (enemy-voices.ts).
+ * and the hands it calls, and his army on the march and as he shoves it on. His sword is with the other enemies' blows (enemy-voices.ts).
  * Pure, like the set pieces: it reads the sim's state against the last shown step. why: design/2026-12-29-the-land-stories-are-heard
  */
-import { ARCH, DOOR_IS, EL, EV, FORM, HANDS, MAX_DOORS, TERRAIN, doorNow, formNow, kingNow, type SimEvent, type World } from '@wizard-sim/sim';
+import { ARCH, DOOR_IS, EL, EV, FORM, HANDS, MAX_DOORS, TERRAIN, doorNow, formNow, kingNow, marchNow, type SimEvent, type World } from '@wizard-sim/sim';
 import { composeDoor, composeDoorsWalk, composeForks, composeHandsUp, composeHornBlast, composeRing } from './recipes';
 import type { Beat, Hum } from './set-pieces';
 import type { Listener, Rand } from './variation';
@@ -49,7 +48,7 @@ export class OathSounds {
       if (stopped(w, e) && rest.struck <= 0) { rest.struck = O.struck; out.push({ x, y, group: 'attack', make: () => composeDoor('hit', r) }); }
       if (e.kind !== 'note') continue;
       if (e.ev === EV.ringOpens) out.push({ x, y, make: () => composeRing('breaks', r) });
-      else if (e.ev === EV.shoved) out.push({ x, y, make: () => composeRing('shoved', r) });
+      else if (e.ev === EV.shoved || e.ev === EV.ranksShoved) out.push({ x, y, make: () => composeRing('shoved', r) });
       else if (e.ev === EV.kingHorn) out.push({ x, y, make: () => composeHornBlast() });
       else if (e.ev === EV.doorCatches) out.push({ x, y, make: () => composeDoor('catches', r) });
       else if (e.ev === EV.doorAsh) out.push({ x, y, make: () => composeDoor('burnt', r) });
@@ -77,9 +76,10 @@ export class OathSounds {
   /** The dead on the march behind their doors. */
   hums(w: World, l: Listener): Hum[] {
     if (!w.doors) return [];
-    return FORMS.flatMap((f, n): Hum[] => {
+    const army = (marchNow(w)?.blocks ?? []).flatMap((q, k): Hum[] => (q.on && q.members.length && Math.hypot(q.x - l.cx, q.y - l.cy) < O.near ? [{ id: `army:${k}|walk`, x: q.x, y: q.y, gain: 1, plan: () => composeDoorsWalk(this.rand) }] : []));
+    return [...army, ...FORMS.flatMap((f, n): Hum[] => {
       const q = this.at[n];
       return q.pace > O.walks && Math.hypot(q.x - l.cx, q.y - l.cy) < O.near ? [{ id: `doors:${f}|walk`, x: q.x, y: q.y, gain: 1, plan: () => composeDoorsWalk(this.rand) }] : [];
-    });
+    })];
   }
 }

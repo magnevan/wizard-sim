@@ -40,6 +40,10 @@ export const MOMENTS = {
   hangs: { id: 14, clip: 'sit', s: 4.3 }, village: { id: 15, clip: 'get-up', s: 5.2 },
   /** Vidar's class sees the village slide, and he saws on; it runs, and he calls after it; and his staff breaks (class.ts). */
   slides: { id: 19, clip: 'looks', s: 5 }, runs: { id: 20, clip: 'shouts', s: 4 }, staffBreaks: { id: 21, clip: 'breaks', s: 4 },
+  /** He throws the horn away, and tears the stone door off his barrow. */
+  tears: { id: 24, clip: 'tears', s: 5.2 },
+  /** He is dead. Yrsa takes up the horn, and doesn't blow it. */
+  dismissed: { id: 25, clip: 'dismiss', s: 7 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES: MomentName[] = [];

@@ -506,6 +506,13 @@ export const composeArmTorn = (what: 'heaves' | 'loose' | 'drops', rand: Rand = 
 /** He climbs out, dives back, and sits down hard at the end; and the bubbles that say where he comes up. */
 export const composeLord = (what: 'climbs' | 'dives', rand: Rand = Math.random): Plan => said(`landlord:${what}`, ({ climbs: ['lord-climbs', 3, 0.6], dives: ['lord-dives', 1, 0.57] } as const)[what], rand);
 export const composeLordSits = (rand: Rand = Math.random): Plan => many('landlord:sits', 0, [take('brute-die', 4, rand), 0.5, 1, 0.55]);
+/** On the lake's land: the pike's swirl before a leap, the leap, the water it goes back into, the road it comes down on and slaps; and a bed set down. */
+export const composePike = (what: 'coils' | 'leaps' | 'dives' | 'lands' | 'slaps', rand: Rand = Math.random): Plan => {
+  // (it goes on slapping for seconds: those come from two sets of takes, so that they don't repeat)
+  const [clip, n, gain] = ({ coils: ['pike-coils', 1, 0.28], leaps: ['pike-leaps', 1, 0.53], dives: ['lord-dives', 1, 0.45], lands: ['pike-slaps', 2, 0.6], slaps: rand() < 0.35 ? ['pike-slaps', 2, 0.42] : ['ham-lands', 4, 0.42] } as const satisfies Record<string, Takes>)[what];
+  return one(`pike:${what}`, take(clip, n, rand), gain, 0.94 + 0.12 * rand());
+};
+export const composeBedDrops = (rand: Rand = Math.random): Plan => said('bed:drops', ['bed-drops', 2, 0.63], rand);
 export const composeBubbles = (rand: Rand = Math.random): Plan => held('landlord:bubbles', ['water-gurgle', 0.4, 1.1, rand()]);
 /** What is heard as the world stands still for the stag, and for the chief (scene-sounds.ts). */
 export const composeStagStrikes = (rand: Rand = Math.random): Plan => said('stag:strikes', ['stag-strikes', 2, 1.07], rand);
@@ -544,6 +551,7 @@ export const composeDrumBeat = (rand: Rand = Math.random): Plan => said('drum:be
 export const composeDrumBreak = (rand: Rand = Math.random): Plan => said('drum:break', ['drum-break', 2, 0.55], rand);
 export const composePotBurst = (rand: Rand = Math.random): Plan => said('pot:burst', ['pot-burst', 4, 0.64], rand, 0.03);
 export const composeReload = (rand: Rand = Math.random): Plan => said('ballista:reload', ['ballista-reload', 2, 0.31], rand);
+export const composeCrossbowReload = (rand: Rand = Math.random): Plan => said('crossbow:reload', ['crossbow-reloads', 2, 0.33], rand);
 export const composeBoltLands = (rand: Rand = Math.random): Plan => said('ballista:lands', ['ballista-hit', 4, 0.75], rand);
 export const composeWheelBlock = (rand: Rand = Math.random): Plan => said('wheel:block', ['wheel-block', 4, 0.44], rand);
 export const composeSting = (rand: Rand = Math.random): Plan => said('bees:sting', ['bees-sting', 3, 0.47], rand);

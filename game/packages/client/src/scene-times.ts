@@ -29,3 +29,5 @@ export const ARM_TORN = { heaves: [0.4, 0.85, 1.4], loose: 2.4 }, ARM_LANDS = 1.
 export const SNAPS = 0.9;
 /** s into the moment that the hill over the village starts to go, and that it has gone. */
 export const SLIDES = [0.35, 2.6] as const;
+/** A highwayman's shot, in s of its clip: the bolt goes, and the kick after it ends and he begins to draw the string back. */
+export const CROSSBOW = { looses: 0.9, kicks: 1.3 } as const;

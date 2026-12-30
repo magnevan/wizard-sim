@@ -3,11 +3,12 @@
  * with its report (that fight's recording alone) until the inbox has it, so a page closed too soon sends it on the next visit.
  */
 import type { FightRating } from './challenge-run';
+import type { FightNote } from './fight-log';
 import { fromB64, toB64 } from './net/bus';
 import { Outbox } from './report-outbox';
 import { gzip, reportUrl, type ReportFile } from './report-send';
 
-const RATED = 'wizard-sim-fights-rated', UNSENT = 'wizard-sim-fights-unsent';
+const RATED = 'wizard-sim-fights-rated', UNSENT = 'wizard-sim-fights-unsent', NOTED = 'wizard-sim-fights-noted';
 /** Reports kept for later at most: storage is small. */
 const KEEP = 6;
 
@@ -24,6 +25,9 @@ export const ratings = (): FightRating[] => read<FightRating>(RATED);
 /** Adds a rating, or puts it in the place of the one with the same report. */
 export function saveRating(r: FightRating): void { write(RATED, [...ratings().filter((x) => x.report !== r.report), r]); }
 
+export const notesHere = (): FightNote[] => read<FightNote>(NOTED);
+export const saveNote = (n: FightNote): boolean => write(NOTED, [...notesHere(), n]);
+
 export class FightPost {
   private box: Outbox | null = null;
 
@@ -36,7 +40,7 @@ export class FightPost {
 
   send(r: ReportFile, picture: string | null): void {
     if (!reportUrl()) return;
-    void (this.box ??= new Outbox()).send(Promise.resolve(r), picture, 'rating', () => { write(UNSENT, read<Kept>(UNSENT).filter((k) => k.id !== r.id)); });
+    void (this.box ??= new Outbox()).send(Promise.resolve(r), picture, r.noted ? 'note' : 'rating', () => { write(UNSENT, read<Kept>(UNSENT).filter((k) => k.id !== r.id)); });
   }
 
   /** Sends what an earlier visit couldn't. */

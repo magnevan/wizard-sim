@@ -3,8 +3,11 @@
  * sign with the fight's name while it is on. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
  */
 import { ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
-import { ChallengeRun, FUN, WORDS_MAX, guessesOff, knows, madeFor, ratingText, setupOf, standing, wentText, type FightRating, type Met, type Who } from './challenge-run';
-import { FightPost, ratings, saveRating } from './challenge-post';
+import { ChallengeRun, FUN, WORDS_MAX, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type FightRating, type Met, type Who } from './challenge-run';
+import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
+import { CHANGES, KEPT_NOTES, KEPT_RATINGS } from './fight-changes';
+import { fightLog, together, type FightNote } from './fight-log';
+import { BUILD_COMMIT } from './build-id';
 import { HARD } from './judge';
 import { h } from './panel-bar';
 import { makeReport, newReportId, type About, type ReportFile } from './report-send';
@@ -37,6 +40,17 @@ const CSS = `
 .cf .scroll { overflow-y: auto; flex: 1; min-height: 0; padding-right: 6px; }
 .cf .fight { display: flex; width: 100%; justify-content: space-between; gap: 14px; text-align: left; background: #241f33; border-color: #4a4266; margin-bottom: 5px; padding: 6px 12px; }
 .cf .fight span:last-child { color: #cdb9a0; font-size: 14px; white-space: nowrap; }
+.cf .line { display: flex; gap: 5px; margin-bottom: 5px; }
+.cf .line .fight { margin: 0; flex: 1; min-width: 0; }
+.cf .log { list-style: none; margin: 0 0 0 5px; padding: 0 0 0 14px; border-left: 2px solid #4a4266; }
+.cf .log li { position: relative; margin: 0 0 10px; }
+.cf .log li::before { content: ''; position: absolute; left: -20px; top: 6px; width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; background: #1a1726; border: 2px solid #6d6390; }
+.cf .log li.said::before { background: #ffd860; border-color: #ffd860; }
+.cf .log li.change { color: #cdb9a0; font-size: 14px; }
+.cf .log .day { color: #cdb9a0; font-size: 13px; margin-right: 8px; }
+.cf .log p { margin: 2px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cf .write { display: flex; gap: 8px; align-items: flex-end; }
+.cf .write textarea { min-width: 0; min-height: 3.4em; max-height: 24vh; margin: 0; flex: 1; }
 .cf table { margin: 8px auto; border-collapse: collapse; }
 .cf td, .cf th { padding: 2px 14px; font-weight: 400; }
 .cf th { color: #cdb9a0; font-size: 14px; }
@@ -87,6 +101,8 @@ export class ChallengePanel {
   /** Comments not saved yet, by fight: another go, or the host going on, doesn't lose them. */
   private words = new Map<string, string>();
   private picture: string | null = null;
+  /** The fight whose log is open, over the list or the guess's card. */
+  private logOf: Challenge | null = null;
   /** Taken as the go ended: what its report is made of. */
   private taken: { about: About; log: Promise<MatchLogFile | null> } | null = null;
   /** Saved, and sent once they leave the guess's card. */
@@ -149,7 +165,8 @@ export class ChallengePanel {
       if (this.signText.textContent !== text) this.signText.textContent = text;
       if (this.signButton.textContent !== act) this.signButton.textContent = act;
     }
-    const show = ask ? `${ask} ${run.fight?.id} ${who.players} ${who.leads}` : '';
+    if (ask !== 'list' && ask !== 'guess') this.logOf = null;
+    const show = ask ? `${this.logOf?.id ?? ''} ${ask} ${run.fight?.id} ${who.players} ${who.leads}` : '';
     if (show === this.shown) return;
     this.shown = show;
     this.card.hidden = !ask;
@@ -158,6 +175,7 @@ export class ChallengePanel {
 
   private draw(): void {
     const ask = this.run.ask!;
+    if (this.logOf) { this.card.className = 'cf list'; this.card.replaceChildren(...this.log(this.logOf)); return; }
     this.card.className = ask === 'list' ? 'cf list' : 'cf card';
     this.card.replaceChildren(...(ask === 'list' ? this.list() : ask === 'looks' ? this.looks() : ask === 'rate' ? this.rate() : this.guess()));
   }
@@ -210,7 +228,9 @@ export class ChallengePanel {
         const b = this.button('', () => this.play(f), 'fight'), done = standing(all, f, who.players), g = f.guess;
         b.disabled = !who.leads;
         b.append(h('span', '', f.name), h('span', '', done ? `hard ${done.hard} (guessed ${g.hard}), fun ${done.fun} (guessed ${g.fun})` : 'not rated'));
-        scroll.append(b);
+        const line = h('div', 'line');
+        line.append(b, ...(done || this.rated(f) ? [this.logButton(f)] : []));
+        scroll.append(line);
       }
     }
     const one = (n: number): string => n.toFixed(1);
@@ -220,6 +240,51 @@ export class ChallengePanel {
       ...(off ? [h('p', '', `${off.n} of ${fits.length} rated. The guesses are off by ${one(off.hard)} on how hard and ${one(off.fun)} on fun, out of 5${Math.abs(off.harder) >= 0.3 ? `; the fights are ${off.harder > 0 ? 'harder' : 'easier'} than guessed` : ''}.`)] : []),
       ...(top.childElementCount ? [top] : []), scroll,
     ];
+  }
+
+  /** Its guess may be seen here: the log tells it. */
+  private rated(f: Challenge): boolean { return knows(ratings(), f); }
+  private logButton(f: Challenge): HTMLButtonElement { const b = this.button('Log', () => { this.logOf = f; }); b.setAttribute('aria-label', `Log: ${f.name}`); return b; }
+
+  /** The fight's story so far: guess, ratings and notes, with the game's changes in between, and a place for one more note. */
+  private log(f: Challenge): Node[] {
+    const list = h('ul', 'log'), scroll = h('div', 'scroll'), write = h('div', 'write'), row = h('div', 'row'), words = h('textarea'), key = `log ${f.id}`;
+    const entries = fightLog(f, roundOf(f), { ratings: together(KEPT_RATINGS, ratings()), notes: together(KEPT_NOTES, notesHere()), changes: CHANGES });
+    for (const e of entries) {
+      const li = h('li', e.kind === 'change' ? 'change' : e.kind === 'made' ? '' : 'said');
+      li.append(h('span', 'day', new Date(e.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(e.at.length === 10 ? { timeZone: 'UTC' } : {}) })));
+      if (e.kind === 'made') li.append(`Made by ${e.by}. Guessed: looks ${e.guess.looks}, hard ${e.guess.hard}, fun ${e.guess.fun}`);
+      else if (e.kind === 'change') li.append(`The game changed: ${e.change.line}`);
+      else {
+        const r = e.kind === 'rating' ? e.rating : null, said = e.kind === 'rating' ? e.rating.words : e.note.words, n = e.since.length;
+        li.append(r ? `Rated: ${r.looks ? `looks ${r.looks}, ` : ''}hard ${r.hard}, fun ${r.fun}. ${wentText(r)}${r.players > 1 ? `, ${r.players} played` : ''}` : e.kind === 'note' && e.note.by !== 'the player' ? `Note by ${e.note.by}` : 'Note');
+        if (said) li.append(h('p', '', said));
+        if (n) li.append(h('p', 'dim', `${n} change${n === 1 ? '' : 's'} since`));
+      }
+      list.append(li);
+    }
+    words.maxLength = WORDS_MAX; words.value = this.words.get(key) ?? ''; words.placeholder = 'Add a note on this fight';
+    const save = this.button('Save note', () => this.note(f, key), 'main');
+    save.disabled = !words.value.trim();
+    words.addEventListener('input', () => { this.words.set(key, words.value); save.disabled = !words.value.trim(); });
+    write.append(words, save);
+    row.append(this.button('Back', () => { this.logOf = null; }));
+    scroll.append(list);
+    // (the newest is what they came for)
+    requestAnimationFrame(() => { scroll.scrollTop = scroll.scrollHeight; });
+    return [h('h2', '', f.name), scroll, write, row];
+  }
+
+  private note(f: Challenge, key: string): void {
+    const words = this.words.get(key)?.trim();
+    if (!words) return;
+    const about = this.host.about(), id = newReportId(), noted: FightNote = { fight: f.id, at: new Date().toISOString(), by: 'the player', words, build: BUILD_COMMIT, report: id };
+    // (without room for it here, it still goes out)
+    saveNote(noted);
+    this.words.delete(key);
+    const report: ReportFile = { ...makeReport(`NOTE ON A FIGHT: ${f.name} (${f.id})\n${words}`, id, about, null), noted };
+    void this.post.keep(report, null).then(() => this.post.send(report, null));
+    this.draw();
   }
 
   private looks(): Node[] {
@@ -288,7 +353,7 @@ export class ChallengePanel {
     if (next && who.leads) row.append(this.button(`Next: ${next.name}`, () => this.play(next), 'main'));
     if (who.leads) row.append(this.button('Fight it again', () => this.play(f)));
     if (who.players === 1) row.append(this.button('Watch it back', () => this.watch()));
-    row.append(this.button('List', () => this.toList()));
+    row.append(this.logButton(f), this.button('List', () => this.toList()));
     return [
       h('h2', '', f.name), ...this.made(), table, h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`),
       h('p', '', 'Did you face that choice?'), met, row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
@@ -326,7 +391,7 @@ export class ChallengePanel {
     const skip = e.code === 'ArrowRight' ? SKIP : e.code === 'ArrowLeft' ? -SKIP : 0;
     if (skip && this.run.watching) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) this.seek(this.run.at + skip); return; }
     // a number, here, never leads to another room
-    if (n !== undefined) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ask) this.digit(Number(n)); return; }
+    if (n !== undefined) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && ask && !this.logOf) this.digit(Number(n)); return; }
     if (e.repeat) return;
     if (ask === 'looks' && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.looked(0); }
     // (with a comment begun, Enter alone is taken for a new line in it)

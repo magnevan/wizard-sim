@@ -5,7 +5,7 @@ topic: Balance and tuning
 ---
 # A rated fight has a log, with the game's changes in between, and nothing in it is thrown away
 
-**Decision.** Each made fight has a log in order of time: the guess, every rating, any number of notes, and the changes to the game that touch that fight (`npm run fight-log`). An old rating stays and says how many changes came after it. The change log isn't a new file: it is the decision records, tagged with what they touch (`fights:`).
+**Decision.** Each made fight has a log in order of time: the guess, every rating, any number of notes, and the changes to the game that touch that fight (`npm run fight-log`). In the fights room, a fight you have rated has a Log button that shows the same, with a place for one more note. An old rating stays and says how many changes came after it. The change log isn't a new file: it is the decision records, tagged with what they touch (`fights:`).
 
 **Why.** The user (chat, 2026-12-30): "as we make simulation/balance changes those things can become outdated", "we don't want to throw away all notes just because we did some rebalance", and "I guess what I'm envisioning is challenge fights having more of a log system (in think it's just one note now), and having some sort of change log in our game that could merge with that".
 

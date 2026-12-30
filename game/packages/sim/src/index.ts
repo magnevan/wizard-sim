@@ -166,6 +166,7 @@ export { COOK, bellShare, burnsNow, cookHp, cookNow, lidded, shivers, smellOf, s
 export { RUSH, RUSHES, rushNow, type RushNow } from './bell-lids';
 export { TROLL, sitSwat, trollEats, trollNow, type TrollNow } from './bell-troll';
 export { BELL_ROOM, bellSite } from './bell-room';
+export { BELL_LAND, LINKED, POT, archesAll, bellLandLine, bellPlace, cookSite, devBell, fleeceBurnt, inBell, nearBell, potNow, quiltOff, trollFed, trollRests, watchmanLies } from './bell-land';
 export { FURROW, FURROW_PHASE, byHook, furrowPhase, furrowSite, furrowT, hookAt } from './furrow';
 export * from './bend';
 export * from './runners';

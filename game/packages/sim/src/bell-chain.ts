@@ -17,20 +17,23 @@ import { EV, KIND, MAX_SEATS, type World } from './world';
 export interface ArchNow { readonly x: number; readonly y: number; readonly wrapped: boolean; /** Of the knocking, 0 to 1. */ readonly knocks: number; /** Who knocks (-1: nobody); a goblin does it fast. */ readonly by: number; /** Ticks since a knock last landed, and since it rang out; -1: not yet. */ readonly struck: number; /** It swings, until the troll has got there. */ readonly calls: boolean }
 /** u south of an arch that somebody stands with a hand on its hammer. */
 const AT_LOG = 1.35;
-const beat = (seat: boolean): number => (seat ? BELL.knock.slow : BELL.knock.fast), whole = (seat: boolean): number => (seat ? BELL.knock.slow * BELL.knock.knocks : BELL.knock.goblin);
+/** The watchmen's own knock: ticks for one, and how many. */
+const SWORD = { slow: 30, knocks: 4 } as const;
+const beat = (seat: boolean, four?: boolean): number => (seat ? BELL.knock.slow : four ? SWORD.slow : BELL.knock.fast), whole = (seat: boolean, four?: boolean): number => (seat ? BELL.knock.slow * BELL.knock.knocks : four ? SWORD.slow * SWORD.knocks : BELL.knock.goblin);
 export function archesNow(w: World, site: BellSite): ArchNow[] {
   const st = w.bell!.state;
-  return site.arches.map((a, k) => { const who = st[S.by + k]; return { x: a.x, y: a.y, wrapped: !!st[S.wrapped + k], by: who, knocks: who >= 0 ? st[S.prog + k] / whole(who < MAX_SEATS) : 0, struck: st[S.rung + k] ? w.clock[0] - st[S.rung + k] : -1, calls: !!st[S.calls + k] }; });
+  return site.arches.map((a, k) => { const who = st[S.by + k]; return { x: a.x, y: a.y, wrapped: !!st[S.wrapped + k], by: who, knocks: who >= 0 ? st[S.prog + k] / whole(who < MAX_SEATS, site.four) : 0, struck: st[S.rung + k] ? w.clock[0] - st[S.rung + k] : -1, calls: !!st[S.calls + k] }; });
 }
 /** Can body i go on knocking: on its feet, at the spot, and not being shoved? */
 function knocks(w: World, a: { x: number; y: number }, i: number): boolean {
   const b = w.bodies;
   return canAct(w, i) && b.heldBy[i] < 0 && b.hp[i] > 0 && len(b.kx[i], b.ky[i]) < BELL.knock.shoved && len(b.x[i] - a.x - SPOT.x, b.y[i] - a.y - SPOT.y) < BELL.knock.near;
 }
-export function tickArches(w: World, site: BellSite): void {
+/** `heard`: somebody who isn't of the party has knocked at arch k. True: that was for others than the troll. */
+export function tickArches(w: World, site: BellSite, heard?: (k: number, i: number) => boolean): void {
   const st = w.bell!.state, gate = st[S.phase] === BELL_PHASE.gate;
   if (gate) knockers(w, site);
-  for (let k = 0; k < ARCHES; k++) {
+  for (let k = 0; k < site.arches.length; k++) {
     const a = site.arches[k];
     let who = -1;
     for (let s = 0; s < MAX_SEATS && who < 0; s++) if (stands(w, s) && knocks(w, a, s)) who = s;
@@ -47,9 +50,10 @@ export function tickArches(w: World, site: BellSite): void {
       const b = w.bodies, dx = Math.max(a.x + 0.5, Math.min(a.x + 1.9, b.x[who])) - b.x[who], dy = a.y + AT_LOG - b.y[who], d = len(dx, dy), u = Math.min(d, 1.6 / 60);
       if (d > 0.02) { b.x[who] += (dx / d) * u; b.y[who] += (dy / d) * u; }
     }
-    if (++st[S.prog + k] % beat(seat) === 0) { st[S.rung + k] = w.clock[0]; note(w, st[S.wrapped + k] ? EV.bellThud : EV.bellKnock, a.x + LINK.x, a.y + LINK.y, k, who); }
-    if (st[S.prog + k] < whole(seat)) continue;
+    if (++st[S.prog + k] % beat(seat, site.four) === 0) { st[S.rung + k] = w.clock[0]; note(w, st[S.wrapped + k] ? EV.bellThud : EV.bellKnock, a.x + LINK.x, a.y + LINK.y, k, who); }
+    if (st[S.prog + k] < whole(seat, site.four)) continue;
     st[S.prog + k] = 0; st[S.done + k] = 1; st[S.by + k] = -1;
+    if (!seat && heard?.(k, who)) continue;
     if (!seat) { st[S.kDoes + k] = 2; st[S.kT + k] = T(BELL.knocker.every); if (st[S.fed]) say(w, SAYS.why); }
     if (st[S.wrapped + k]) continue;
     if (trollHears(w, k, seat)) { st.fill(0, S.calls, S.calls + ARCHES); st[S.calls + k] = 1; }
@@ -68,21 +72,26 @@ function knockers(w: World, site: BellSite): void {
       st[S.knocker + k] = spawnEnemy(w, ARCH.swarmer, at.x, at.y, { face: 0.75 }) + 1; st[S.kDoes + k] = 0; st[S.kT + k] = first ? T(BELL.knocker.first + k * 5) : 0;
       continue;
     }
-    if (st[S.kT + k] > 0) st[S.kT + k]--;
-    if (st[S.kDoes + k] === 2 && !st[S.kT + k]) st[S.kDoes + k] = 0;
-    if (st[S.kDoes + k] === 0 && !st[S.kT + k] && len(b.x[i] - a.x - SPOT.x, b.y[i] - a.y - SPOT.y) < 0.8) { st[S.kDoes + k] = 1; b.face[i] = 0.62; }
+    knockerNext(w, a, k, i);
   }
+}
+/** The one at hammer k, body i: he waits until it is time again, goes there, and begins. */
+export function knockerNext(w: World, a: { x: number; y: number }, k: number, i: number): void {
+  const st = w.bell!.state, b = w.bodies;
+  if (st[S.kT + k] > 0) st[S.kT + k]--;
+  if (st[S.kDoes + k] === 2 && !st[S.kT + k]) st[S.kDoes + k] = 0;
+  if (st[S.kDoes + k] === 0 && !st[S.kT + k] && len(b.x[i] - a.x - SPOT.x, b.y[i] - a.y - SPOT.y) < 0.8) { st[S.kDoes + k] = 1; b.face[i] = 0.62; }
 }
 /** The wrapped link is something to hit. */
 export function wraps(w: World, site: BellSite): void {
-  const st = w.bell!.state, a = site.arches[GATE_ARCH], i = st[S.link] - 1;
-  if (st[S.wrapped + GATE_ARCH] && i < 0) st[S.link] = spawnEnemy(w, ARCH.bellLink, a.x + LINK.x, a.y + LINK.y + 0.5) + 1;
-  if (!st[S.wrapped + GATE_ARCH] && i >= 0) { w.bodies.kind[i] = KIND.none; st[S.link] = 0; }
+  const st = w.bell!.state, k = site.wraps ?? GATE_ARCH, a = site.arches[k], i = st[S.link] - 1;
+  if (!a) return;
+  if (st[S.wrapped + k] && i < 0) st[S.link] = spawnEnemy(w, ARCH.bellLink, a.x + LINK.x, a.y + LINK.y + 0.5) + 1;
+  if (!st[S.wrapped + k] && i >= 0) { w.bodies.kind[i] = KIND.none; st[S.link] = 0; }
 }
 /** A spell or a blow has reached the wrapping. */
 export function strips(w: World, i: number): void {
   const st = w.bell!.state;
-  if (st[S.link] !== i + 1 || !st[S.wrapped + GATE_ARCH]) return;
-  st[S.wrapped + GATE_ARCH] = 0;
-  note(w, EV.bellStrip, w.bodies.x[i], w.bodies.y[i], GATE_ARCH);
+  if (st[S.link] !== i + 1) return;
+  for (let k = 0; k < ARCHES; k++) if (st[S.wrapped + k]) { st[S.wrapped + k] = 0; note(w, EV.bellStrip, w.bodies.x[i], w.bodies.y[i], k); }
 }

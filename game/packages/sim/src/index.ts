@@ -25,7 +25,7 @@ export * from './elements';
 export * from './input';
 export * from './rng';
 export { workAdd, workTake, workCount, workOn, rayTag, rayTagNow } from './work';
-export type { Tally, TallyHit } from './tally';
+export type { Tally, Protection, TallyHit } from './tally';
 export { BURN } from './tally';
 export * from './trig';
 export * from './state';

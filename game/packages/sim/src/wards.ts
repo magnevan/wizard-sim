@@ -79,13 +79,13 @@ export interface Bill { on: number; a: Answer; held: number; got: number; kept?:
  * The wards that answered pay between them: a general one for each point held off, an elemental one for each point that got
  * through, out of its caster's Concentration. One that nobody holds (Charm's) wears out on its own cushion instead.
  */
-export function payWards(w: World, bills: Bill[]): void {
+export function payWards(w: World, bills: Bill[], src = -1): void {
   const s = w.seats;
   for (const { on, a, held, got, kept = held } of bills) {
     const n = a.by.length;
     if (!n || (held <= 0 && got <= 0)) continue;
     for (const by of a.by) {
-      if (kept > 0) w.tally?.held(w, on, by, kept / n);
+      if (kept > 0) w.tally?.held(w, on, by, kept / n, a.points ? 'element' : 'ward', src);
       if (by >= 0) { drainShield(w, by, (mirrored(w, by) * (a.points ? CASTING.wardSpecific * got : CASTING.wardGeneral * held)) / n); continue; }
       const k = wardsOn(w, on).find((j) => s.wardBy[j] < 0) ?? -1;
       if (k >= 0 && (s.wardHp[k] -= held / n) <= 0) endWard(w, k);

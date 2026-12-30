@@ -188,7 +188,7 @@ export function strike(w: World, src: number, t: number, dmg: number, knock: num
   if (stone >= 0) {
     // Melee attackers get the armour's coat (Shield + Earth + Fire burns them, and so on), but never its Life, which would heal them.
     const coat = s.wardEls.slice(stone * N_EL, stone * N_EL + N_EL);
-    d = slabBlock(w, t, d);
+    d = slabBlock(w, t, d, 1, src);
     coat[EL.earth - 1] = coat[EL.life - 1] = 0;
     let any = false;
     for (let k = 0; k < N_EL; k++) if (coat[k]) any = true;
@@ -197,7 +197,7 @@ export function strike(w: World, src: number, t: number, dmg: number, knock: num
     if (d <= 0) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' }); return; }
   }
   const whole = d;
-  d = softenBlow(w, t, d); // a general ward softens the blow, and its shove and burn with it
+  d = softenBlow(w, t, d, 1, src); // a general ward softens the blow, and its shove and burn with it
   const past = whole > 0 ? d / whole : 1;
   w.tally?.harm(w, t, src, d, HIT_KIND.melee, null);
   b.hp[t] -= d;
@@ -663,9 +663,11 @@ function slamWave(w: World, i: number): void {
   if (prev < dc && front >= dc) {
     // it breaks the rock it rolls into, too (the room's own rock doesn't break, so it isn't asked about)
     const wl = w.walls;
-    for (let k = 0; k < wl.type.length; k++) if (solidWall(wl.type[k]) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= r) damageWall(w, k, dmg, 0, lx, ly);
+    let met = -1; // (one blow, however many pieces of the wall it breaks: told once)
+    for (let k = 0; k < wl.type.length; k++) if (solidWall(wl.type[k]) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= r) { if (met < 0) met = wl.owner[k]; damageWall(w, k, dmg, 0, lx, ly); }
     // aimed at a force field in its way (the circle's centre is on it), it batters that one segment, as a goblin's blow does
-    for (let k = 0; k < wl.type.length; k++) if (isField(w, k) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= 0.05) { batterWall(w, k, dmg, 0, lx, ly, 0, i, 0); break; }
+    for (let k = 0; k < wl.type.length; k++) if (isField(w, k) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= 0.05) { batterWall(w, k, dmg, 0, lx, ly, 0, i, 0); met = -1; break; }
+    if (met >= 0) w.tally?.held(w, -1, met, dmg, 'wall', i);
     w.events.push({ tick: w.clock[0], kind: 'burst', who: i, x: lx, y: ly, amount: r, look: EL.earth });
   }
   if (front >= dc + r) {

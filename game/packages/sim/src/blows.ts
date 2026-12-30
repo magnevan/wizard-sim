@@ -99,7 +99,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
     if (arcane > 0) disruptSeat(w, i, blow.dmg * ff.damage * arcane * DISRUPT.blow);
     let past = blow.past ?? 1; // the share a general ward lets through, of the shove too
     if (strikes && !blow.met) {
-      const whole = slabBlock(w, i, physical(i), ff.damage), d = softenBlow(w, i, whole, ff.damage); // after the elements
+      const whole = slabBlock(w, i, physical(i), ff.damage, src), d = softenBlow(w, i, whole, ff.damage, src); // after the elements
       if (whole > 0) past = d / whole;
       if (d <= 0 && blow.dmg > 0) blow.stopped = true; // only a slab returns 0 for a real blow
       if (ff.damage > 0) {

@@ -365,7 +365,7 @@ export class FxStage {
 
   /** The effects, each effect's group on its own. */
   private effectGroups(camera: THREE.Camera): Group[] {
-    return [this.scene, this.distort].flatMap((scene) => scene.children.map((o) => ({ scene, camera, objects: [o], textures: true })));
+    return [this.scene, this.distort, ...this.through].flatMap((scene) => scene.children.map((o) => ({ scene, camera, objects: [o], textures: true })));
   }
 
   /** The world's meshes, a few new materials at a time, then the rest (the same materials on other shapes, most of whose programs are made by then). */
@@ -424,6 +424,21 @@ export class FxStage {
 
   /** Pictures of their own that effects draw before the frame, each into a target of its own (water-stream.ts); `eye` is the camera they are seen with. */
   readonly before = new Set<(renderer: THREE.WebGLRenderer, eye: THREE.Camera) => void>();
+
+  /**
+   * Water that is looked through (lake-water.ts), in the world's space: scenes drawn on the world before the effects, one after another, each
+   * reading the picture so far (FX_U.uScene) and the world's depth (FX_U.uDepth). why: code/2026-12-29-a-lake-looked-through
+   */
+  readonly through: THREE.Scene[] = [];
+  private drawThrough(renderer: THREE.WebGLRenderer, camera: THREE.Camera, size: THREE.Vector2): void {
+    if (!this.through.some((s) => s.children.length)) return;
+    prof.begin('water'); prof.gpuBegin('water');
+    this.rt!.resolveDepthBuffer = false;   // (none of it writes depth: the texture goes on holding the world's)
+    try {
+      for (const s of this.through) if (s.children.length) { FX_U.uScene.value = this.samples ? this.rt!.texture : this.copyScene(renderer, size); renderer.render(s, camera); }
+    } finally { this.rt!.resolveDepthBuffer = true; }
+    prof.gpuEnd(); prof.end();
+  }
 
   /** Draw calls and triangles of the effects alone in the last frame (renderer.info, for the lab's stats). */
   readonly stats = { calls: 0, triangles: 0 };
@@ -494,6 +509,7 @@ export class FxStage {
     renderer.autoClear = false;
     const c0 = renderer.info.autoReset ? 0 : renderer.info.render.calls, t0 = renderer.info.autoReset ? 0 : renderer.info.render.triangles;
     if (this.pending) { this.pending = false; this.warm(renderer, fxCamera); }
+    this.drawThrough(renderer, camera, size);
     const fx = !this.noEffects;
     if (fx) {
       prof.begin('effects'); prof.gpuBegin('effects');
@@ -501,7 +517,11 @@ export class FxStage {
       // writes depth, since the texture then already holds the same world. why: code/2026-12-18-rock-after-ground
       this.rt.resolveDepthBuffer = writesDepth(this.scene);
       // (with samples the texture is the resolved copy, left alone until the effects are done: as the depth is)
-      if (this.samples || !readsScene(this.scene)) { FX_U.uScene.value = this.samples ? this.rt.texture : null; this.rtScene?.dispose(); this.rtScene = null; }
+      if (this.samples || !readsScene(this.scene)) { 
+        FX_U.uScene.value = this.samples ? this.rt.texture : null;
+        // (the water wants its copy again next frame)
+        if (this.samples || !this.through.some((s) => s.children.length)) { this.rtScene?.dispose(); this.rtScene = null; }
+      }
       else FX_U.uScene.value = this.copyScene(renderer, size);
       try {
         renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone

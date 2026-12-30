@@ -123,6 +123,8 @@ export * from './wagons';
 export * from './carry';
 export * from './ox';
 export * from './stag';
+export * from './lake';
+export * from './landlord';
 export * from './sledge';
 export * from './class';
 export { damageWall } from './walls';

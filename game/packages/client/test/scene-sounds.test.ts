@@ -1,6 +1,6 @@
 /** The spare sun, the evening class, and the moments in which all stands still, as they are heard (sun-, class- and scene-sounds.ts). */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { EV, HOLDS, MAX_SEATS, MOMENTS, NO_INPUT, SUN_PHASE, T, classNow, createWorld, glowsNow, loadRoom, markerOf, moment, momentNow, newMoment, step, sunNow, type MomentName, type World } from '@wizard-sim/sim';
+import { EV, HOLDS, MAX_SEATS, MOMENTS, NO_INPUT, SUN, SUN_PHASE, T, classNow, createWorld, glowsNow, loadRoom, markerOf, moment, momentNow, newMoment, step, sunNow, type MomentName, type World } from '@wizard-sim/sim';
 import { ClassSounds, toldByClass } from '../src/audio/class-sounds';
 import { SceneSounds } from '../src/audio/scene-sounds';
 import { SunSounds, toldBySun } from '../src/audio/sun-sounds';
@@ -95,6 +95,10 @@ describe('as everything stands still', () => {
   });
   it('cut short, the lamps are heard as one', () => expect(scene('stag', 'whole', 1).heard.map((h) => h.name)).toEqual(['town:lamp']));
   it('one that is cut short is heard no further', () => expect(scene('stag', 'strikes', 1).heard).toEqual([]));
+  it('the lid closes once on the pit, also cut short', () => {
+    const { heard } = scene('pit', 'sunLid'); expect(heard.map((h) => h.name)).toEqual(['lid:closes']); expect(heard[0].s).toBeCloseTo(SUN.lid.from + SUN.lid.takes, 1);
+    expect(scene('pit', 'sunLid', 1).heard.map((h) => h.name)).toEqual(['lid:closes']);
+  });
   it('the hill slides, and his staff breaks', () => {
     expect(scene('class', 'slides').heard.map((h) => h.name)).toEqual(['hill:slides']);
     expect(scene('class', 'staffBreaks').heard.map((h) => h.name)).toEqual(['staff:breaks']);

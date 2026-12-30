@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  ARCH, EL, EV, HOLDS, KIND, MAX_SEATS, N_EL, NO_INPUT, SUN, SUN_PHASE, T, WALL, createWorld, hashWorld, hoodless, loadRoom, markerOf, moment, restore, snapshot, step, sunNow, type World,
+  ARCH, EL, EV, HOLDS, KIND, MAX_SEATS, N_EL, NO_INPUT, SUN, SUN_PHASE, T, WALL, createWorld, hashWorld, hoodless, loadRoom, markerOf, moment, restore, snapshot, step, sunLine, sunNow, type World,
 } from '../src';
 import { applyHit } from '../src/hit';
 import { party, plays } from './pit-party';
@@ -121,13 +121,23 @@ describe('at the edge of the pit', () => {
     const open = hit(w, i, 1); until(w, SUN.holds.blind + 0.2);
     expect(now(w).holds).not.toBe(HOLDS.blind); expect(open).toBeGreaterThan(hit(w, i, 1));
   });
+  it('he says once that he goes down to it, however often the party falls there', () => {
+    const w = at('edge'); w.bodies.x[0] = spot(w, 'pit').x + 13; w.bodies.y[0] = spot(w, 'pit').y; until(w, 6, (v) => !moment(v) && now(v).t > 200);
+    const said = new Set<string>(); for (let t = 0; t < T(14); t++) { if (t < 10) w.bodies.hp[0] = 0; step(w, none); const l = sunLine(w); if (l) said.add(l.text); }
+    expect(now(w).phase).toBe(SUN_PHASE.edge); expect(now(w).hp).toBe(1 * SUN.half); expect([...said].join()).not.toMatch(/I go down to it/);
+  });
   it('is over when his health is gone: he lives, nobody of his is left to fight, and the lid goes on', () => {
     const w = at('edge'); w.bodies.x[0] = spot(w, 'pit').x + 13; w.bodies.y[0] = spot(w, 'pit').y; until(w, 6, (v) => !moment(v) && now(v).t > 200);
     const i = now(w).priest;
     until(w, 30, (v) => now(v).phase === SUN_PHASE.won, () => { if (!now(w).lit) hit(w, i, 5); });
     expect(now(w).phase).toBe(SUN_PHASE.won); expect(w.bodies.kind[i]).toBe(KIND.enemy);
     expect([...w.bodies.kind.keys()].filter((k) => k !== i && k >= MAX_SEATS && w.bodies.kind[k] === KIND.enemy)).toEqual([]);
-    until(w, 14, (v) => now(v).lid === 1); expect(now(w).lid).toBe(1);
+    // (all stands still for the lid, and he speaks as it lies shut; then he gets up and goes)
+    expect(moment(w)?.name).toBe('sunLid'); expect(now(w).lid).toBe(0);
+    until(w, 3); expect(moment(w)?.name).toBe('sunLid'); expect(now(w).lid).toBeGreaterThan(0.3); expect(sunLine(w)).toBeUndefined();
+    until(w, 2.2); expect(now(w).lid).toBe(1); expect(sunLine(w)?.text).toMatch(/dark for everybody/);
+    until(w, 4); expect(moment(w)).toBeUndefined(); expect(now(w).lid).toBe(1); expect(now(w).priest).toBe(i);
+    expect(until(w, 22, (v) => now(v).priest < 0)).toBe(true); expect(w.bodies.kind[i]).toBe(KIND.none); expect(now(w).phase).toBe(SUN_PHASE.won);
     expect(until(w, SUN.won + 2, (v) => now(v).phase === SUN_PHASE.waits)).toBe(true);
   });
 });

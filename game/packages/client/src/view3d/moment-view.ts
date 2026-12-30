@@ -2,7 +2,7 @@
  * What a moment of a big fight looks like (sim moment.ts): the camera goes in on whoever acts, dark bars close in from above and
  * below, the edges of the picture and the runes fade, and everybody but them stands as if time had stopped. A small line says how to go on.
  */
-import { LANDLORD, MAX_SEATS, SIM_HZ, chairNow, classNow, cookNow, deerNow, markerOf, moment, oathNow, trollNow, type MomentName, type World } from '@wizard-sim/sim';
+import { LANDLORD, MAX_SEATS, SIM_HZ, chairNow, classNow, cookNow, deerNow, markerOf, moment, oathNow, sunNow, trollNow, type MomentName, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
 /** u up the screen from their feet that it looks at, s in and back out, and s before the end that it starts back, so that the view is yours again as time goes on. */
@@ -10,7 +10,7 @@ const LOOK = { up: 1.4, into: 0.9, back: 0.55, early: 0.65 };
 /** The ox is as big as a cottage, and the roots tear out of the ground all round him. */
 const OX_PULL = 0.85;
 /** The share of the usual ground shown at the closest, and that share where a moment isn't best seen that close: his hat hides his face as he looks for his dead, and the lantern tells it. */
-const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, tears: 0.62, dismissed: 0.56, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55, letterNot: 0.55, letterHome: 0.55, armTorn: 0.5, armSlips: 0.5, lordSits: 0.55, sunLit: 0.48, sunDown: 0.48, sunLid: 0.5, gateFalls: 0.72, larderEmpty: 0.62, sitsDown: 0.62, kitchenShut: 0.42 };
+const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, tears: 0.62, dismissed: 0.56, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55, letterNot: 0.55, letterHome: 0.55, armTorn: 0.5, armSlips: 0.5, lordSits: 0.55, sunLit: 0.48, sunDown: 0.48, gateFalls: 0.72, larderEmpty: 0.62, sitsDown: 0.62, kitchenShut: 0.42 };
 /** u further up the screen it looks at where somebody tall is in it too (the warlord beside his reader), or down it where something falls (the Landlord's arm), the high priest under his wheel. */
 const HIGHER: Partial<Record<MomentName, number>> = { letterNot: 1.6, letterHome: 1.6, armTorn: 0.6, armSlips: -0.5, sunLit: 1.3, sunDown: 1.1, gateFalls: 1.5, larderEmpty: 1.5, sitsDown: 1 };
 /** s into the horn's moment that the view leaves the king for Yrsa, and s it takes. */
@@ -20,11 +20,15 @@ const GOES: Partial<Record<MomentName, { from: number; to: number; at: number; t
   calls: { from: 0.45, to: 1.12, at: 2.1, takes: 1, look: stones }, strikes: { from: 0.5, to: 0.95, at: 2.25, takes: 0.7, look: stones }, whole: { from: 0.45, to: 0.8, at: 2.5, takes: 1.1, look: (w) => { const [him, to, up] = stones(w); return [him, { x: (him.x + to.x) / 2, y: (him.y + to.y) / 2 }, up]; } },
   hangs: { from: 0.48, to: 0.48, at: 2.4, takes: 0.8, look: (w) => { const [to] = chair(w), c = chairNow(w) ?? to; return [{ x: c.x, y: c.y }, to, 1]; } }, village: { from: 0.38, to: 0.58, at: 0.9, takes: 1.2, look: chair },
   takesLadle: { from: 0.56, to: 0.44, at: 0.5, takes: 0.7, look: ladle },
+  // (the lid goes on beside him, and then he is seen to notice)
+  sunLid: { from: 0.85, to: 0.5, at: 4.5, takes: 0.7, look: pit },
   slides: { from: 0.95, to: PULL, at: 2.5, takes: 0.6, look: mine },
 };
 interface Spot { x: number; y: number }
 /** The village under the mine, as the hill goes over it, and then Vidar, sawing on. (It lies far below the crystal's floor, so the view aims further south than it is.) */
 function mine(w: World): readonly [Spot, Spot, number] { const c = markerOf(w.def, 'crystal-0') ?? { x: 0, y: 0 }, v = classNow(w)?.vidar ?? -1; return [{ x: c.x, y: c.y + 41 }, v < 0 ? c : { x: w.bodies.x[v], y: w.bodies.y[v] }, LOOK.up]; }
+/** Half way from the pit to its high priest, and then him. */
+function pit(w: World): readonly [Spot, Spot, number] { const p = markerOf(w.def, 'pit') ?? { x: 0, y: 0 }, i = sunNow(w)?.priest ?? -1, him = i < 0 ? p : { x: w.bodies.x[i], y: w.bodies.y[i] }; return [{ x: (p.x + him.x) / 2, y: (p.y + him.y) / 2 }, him, LOOK.up]; }
 /** Between the troll and the Cook. */
 function ladle(w: World): readonly [Spot, Spot, number] { const t = trollNow(w)?.i ?? -1, c = cookNow(w)?.i ?? t, b = w.bodies, at = t < 0 ? { x: 0, y: 0 } : { x: (b.x[t] + b.x[c]) / 2, y: (b.y[t] + b.y[c]) / 2 }; return [at, at, 2.2]; }
 function stones(w: World): readonly [Spot, Spot, number] { const him = deerNow(w, 0), mid = markerOf(w.def, 'stag') ?? him; return [him, { x: (him.x + mid.x * 2) / 3, y: (him.y + mid.y * 2) / 3 }, 2.3]; }

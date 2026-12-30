@@ -10,15 +10,16 @@ import { crowdBody, crowdDone, crowdWaves } from './bystanders';
 import { canAct } from './cast';
 import { T } from './config';
 import { HOUR } from './day';
-import { marker, taleEnded, type FolkLine } from './folk';
+import { marker, taleEnded, wayTo, type FolkLine } from './folk';
 import { turnToward } from './enemies';
 import { len } from './geom';
 import { BTN, type PlayerInput } from './input';
 import type { Mode } from './mode';
+import { moment } from './moment';
 import { clearWay } from './nav';
 import { packGive } from './pack';
 import { markerOf } from './room';
-import { SUN, SUN_PHASE, SUN_LAND as L, isSunPriest, mirrorPost, quits, sunAgain, sunForgets, sunLine, sunNow, sunOn, sunRest, sunShut, sunSleeps, sunSpares, sunTakes, sunWaits, throwsHood, tickSun, newSun, type SunSite } from './sun';
+import { HATS, SUN, SUN_PHASE, SUN_LAND as L, isSunPriest, mirrorPost, quits, sunAgain, sunForgets, sunLine, sunNow, sunOn, sunRest, sunShut, sunSleeps, sunSpares, sunTakes, sunWaits, throwsHood, tickSun, newSun, nextHat, type SunNow, type SunSite } from './sun';
 import { nearestSeat } from './speakers';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -30,8 +31,8 @@ export const SPARE = {
   near: 100, hears: 55, fights: 40,
   /** u from one of the first ones that they call out to you, and at which the spade can be taken; u past them that is walking on; and u from all of them at which they forget that they asked. */
   calls: 12, takes: 3.4, past: 6, forgets: 26,
-  /** One who has had enough: u/s, s until they are gone where nobody looks, and at most; u of clear ground they want ahead of them. s between two who say something. */
-  runs: { speed: 6.4, gone: 3, most: 14, clear: 9 }, hats: 9,
+  /** One who has had enough: u/s, s until they are gone where nobody looks, and at most; u of clear ground they want ahead of them. */
+  runs: { speed: 6.4, gone: 3, most: 14, clear: 9 },
   /** Hours a second: as it gets dark after the end, and as the sun comes up. */
   falls: 0.14, rises: 0.17,
 } as const;
@@ -41,11 +42,12 @@ export const SPADE = { offered: 0, taken: 1, refused: 2 } as const;
 export const DAWN = { dark: 0, comes: 1, up: 2 } as const;
 
 const CULTIST = 'A cultist', STANDS = 4.2;
-const HATS = ['I only came for the hat!', "I'm only a baker!", 'My mother told me not to join things!', "Is it over? I've left something in the oven!", "Keep the hood! It itches!", "I thought it was a choir!", "They said there'd be soup!", "I've got a cold as well!"] as const;
 const SAYS = ["You've come to help! Here's a spade. They're ever so short of spades.", "Oh, lovely. Follow the banners, they'll show you where. And have a sandwich."] as const;
 
+/** Once the lid lies shut, s since then: Ragna asks you home, the high priest says where he goes, and she sees off whoever still stands by her; u from her for that. */
+const AFTER = { home: 6, hill: [6.6, 12], off: 14, every: 14, within: 8 } as const;
 /** What Ragna says while the fight goes on: s between two times, u from her that somebody has to be. */
-const RAGNA_CALLS = { every: 12, within: 11, light: "I'm Ragna. Break the mirrors, and I'll see to the lid!", edge: "He's only got the pit left! Put a wall in between!" } as const;
+const RAGNA_CALLS = { every: 12, within: 11, light: ["I'm Ragna. Break the mirrors, and I'll see to the lid!", "It's the mirrors that keep him safe! Break them!", 'Put a wall in the light! He feels it then!'], edge: "He's only got the pit left! Put a wall in between!" } as const;
 const land = (w: World): Int32Array => w.sun!.land;
 export const inSun = (w: World): boolean => !!w.sun && !!w.trip && !!marker(w, 'tale-cult') && !!marker(w, 'pit');
 const phaseOf = (w: World, id: string): number => w.trip!.stops[STOPS.findIndex((s) => s.id === id) * STOP_SLOTS];
@@ -54,7 +56,7 @@ let found: { def: World['def']; site: SunSite } | null = null;
 export function landSun(w: World): SunSite {
   if (found?.def !== w.def) {
     const m = (id: string): { x: number; y: number } => markerOf(w.def, id)!, three = (id: string) => [0, 1, 2].map((k) => m(`${id}-${k}`));
-    found = { def: w.def, site: { pit: m('pit'), dais: m('dais'), mirrors: three('mirror'), posts: three('priest'), ways: [0, 1, 2, 3].map((k) => m(`pit-way-${k}`)) } };
+    found = { def: w.def, site: { pit: m('pit'), dais: m('dais'), mirrors: three('mirror'), posts: three('priest'), ways: [0, 1, 2, 3].map((k) => m(`pit-way-${k}`)), home: m('hill') } };
   }
   return found.site;
 }
@@ -70,6 +72,8 @@ export const nearSun = (w: World, seats: readonly number[]): boolean => {
   const { pit } = landSun(w), b = w.bodies;
   return seats.some((s) => len(b.x[s] - pit.x, b.y[s] - pit.y) < SPARE.hears);
 };
+/** Has the lid only just gone on, so that it gets dark all at once? What there is to say and see then is this. */
+export const sunSets = (w: World, seats: readonly number[]): boolean => nearSun(w, seats) && sunNow(w)!.phase === SUN_PHASE.won && sunNow(w)!.shut < SUN.won;
 /** How the pit's stop stands (STOP_PHASE), by its fight. */
 export function pitPhase(w: World): number {
   return sunNow(w)!.phase === SUN_PHASE.won ? STOP_PHASE.won : !byPit(w, SPARE.near) ? STOP_PHASE.ahead : sunOn(w) && byPit(w, SPARE.fights) ? STOP_PHASE.fight : STOP_PHASE.laid;
@@ -149,11 +153,11 @@ function wayOff(w: World, i: number): number {
 }
 /** Every cultist of the land's other places who is beaten: off with the hood, and home. */
 function tickHoods(w: World): void {
-  const b = w.bodies, { ran, way } = w.sun!, t = w.trip!, q = land(w), r = SPARE.runs;
+  const b = w.bodies, { ran, way } = w.sun!, t = w.trip!, r = SPARE.runs;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] === KIND.enemy && t.stop[i] && quits(w, i) && b.hp[i] <= 1) {
       throwsHood(w, i); t.stop[i] = t.place[i] = 0; way[i] = wayOff(w, i);
-      if (!q[L.hatAt] || w.clock[0] - q[L.hatAt] > T(SPARE.hats)) { q[L.hatAt] = w.clock[0]; says(w, 3 + (q[L.hats]++ % HATS.length), i); }
+      const k = nextHat(w); if (k >= 0) says(w, 3 + k, i);
       continue;
     }
     if (!ran[i] || b.arch[i] !== ARCH.runaway || t.place[i]) continue; // (those of the pit's own fight run by its own ways: sun.ts)
@@ -184,16 +188,26 @@ export function sunHour(w: World): number | undefined {
 }
 /** The party has slept till morning: the sun has come up without anybody's help. */
 export function sunSlept(w: World): void { if (inSun(w) && taleEnded(w)) land(w)[L.dawn] = DAWN.up; }
+/** What is said from the end on: she speaks first, then he, who sees it go dark (sun.ts), and then both say where to go. */
+function afterLine(w: World, { shut, priest }: SunNow, r: number, by: (x: number, y: number, d: number) => boolean): FolkLine | undefined {
+  const b = w.bodies, says = (i: number, d: number, key: string, who: string, text: string): FolkLine | undefined => (i >= 0 && by(b.x[i], b.y[i], d) ? { key, who, text, body: i, at: [b.x[i], b.y[i]] } : undefined);
+  const way = (id: string): string => wayTo(w, 'pit', { at: id });
+  if (shut <= 0) return shut < SUN.lid.speaks - SUN.lid.from - SUN.lid.takes ? says(r, 40, 'ragna-stone', 'Ragna', 'Right. Help me with this stone.') : undefined;
+  if (shut < AFTER.home) return says(r, 40, 'ragna-home', 'Ragna', `That's shut. I'm four days late for supper. Come and eat with us, it's ${way('arvid')} of here.`);
+  if (shut >= AFTER.hill[0] && shut < AFTER.hill[1]) return says(priest, 40, 'priest-hill', 'The high priest', `I'll sit on the hill, ${way('hill')} of here. If it comes back, I want to see it.`);
+  return shut >= AFTER.off && (shut - AFTER.off) % AFTER.every < STANDS ? says(r, AFTER.within, 'ragna-off', 'Ragna', "Go on, I'm right behind you. Tell him I'm coming.") : undefined;
+}
 export function sunLandLine(w: World, seats: readonly number[]): FolkLine | undefined {
   if (!inSun(w)) return undefined;
   const q = land(w), b = w.bodies, by = (x: number, y: number, d: number): boolean => seats.some((s) => len(b.x[s] - x, b.y[s] - y) < d);
   const i = q[L.who], line = q[L.line];
   if (line && w.clock[0] - q[L.lineAt] < T(line === 1 ? 7 : STANDS) && b.kind[i] !== KIND.none && by(b.x[i], b.y[i], 24)) return { key: `cult-${line}-${q[L.lineAt]}`, who: CULTIST, text: line < 3 ? SAYS[line - 1] : HATS[line - 3], body: i, at: [b.x[i], b.y[i]] };
   const now = sunNow(w)!, r = crowdBody(w, 'calm-ragna');
-  if (now.phase === SUN_PHASE.won && now.t > T(SUN.lid.from) + T(6) && now.t < T(SUN.lid.from) + T(11) && r >= 0 && by(b.x[r], b.y[r], 40)) return { key: 'ragna-stone', who: 'Ragna', text: 'Right. Help me with this stone.', body: r, at: [b.x[r], b.y[r]] };
+  const after = now.phase === SUN_PHASE.won ? afterLine(w, now, r, by) : undefined;
+  if (after || moment(w)) return after;
   // (she calls out to whoever comes by her in the middle of it)
   const every = Math.floor(w.clock[0] / T(RAGNA_CALLS.every));
-  if (sunOn(w) && !sunLine(w) && r >= 0 && w.clock[0] % T(RAGNA_CALLS.every) < T(STANDS) && by(b.x[r], b.y[r], RAGNA_CALLS.within)) return { key: `ragna-calls-${every}`, who: 'Ragna', text: now.phase === SUN_PHASE.light ? RAGNA_CALLS.light : RAGNA_CALLS.edge, body: r, at: [b.x[r], b.y[r]] };
+  if (sunOn(w) && !sunLine(w) && r >= 0 && w.clock[0] % T(RAGNA_CALLS.every) < T(STANDS) && by(b.x[r], b.y[r], RAGNA_CALLS.within)) return { key: `ragna-calls-${every}`, who: 'Ragna', text: now.phase === SUN_PHASE.light ? RAGNA_CALLS.light[every % RAGNA_CALLS.light.length] : RAGNA_CALLS.edge, body: r, at: [b.x[r], b.y[r]] };
   const m = sunOn(w) ? undefined : marker(w, 'letter');
   // (the words of the sack's tag: sack.ts)
   return m && by(m.x, m.y, 2.6) ? { key: 'letter', who: 'A letter on the table', text: '"Dig under the heavy stones. Take the lid off." Nobody has signed it. Under it is a mark you don\'t know.', body: -1, at: [m.x, m.y] } : undefined;

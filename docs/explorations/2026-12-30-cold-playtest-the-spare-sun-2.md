@@ -1,6 +1,6 @@
 # The spare sun, played a second time by one who doesn't know it
 
-2026-12-30. Follows [the first run](2026-12-30-cold-playtest-the-spare-sun.md), after a land had been made that puts Arvid and the spade before the first fight. Method: the `playtest` skill, one fresh player with all runes, only pictures and real inputs, on `#landb146d4e2`. 258 moves, 8 min 44 s of game time. The player reached the pit after about three minutes and stayed there, alone, until the moves ran out: nine falls, two of three mirrors broken at best, and the high priest never hurt. **The end of the story is still untested.**
+2026-12-30. Follows [the first run](2026-12-30-cold-playtest-the-spare-sun.md), after a land had been made that puts Arvid and the spade before the first fight. Method: the `playtest` skill, one fresh player with all runes, only pictures and real inputs, on `#landb146d4e2`. 258 moves, 8 min 44 s of game time. The player reached the pit after about three minutes and stayed there, alone, until the moves ran out: nine falls, two of three mirrors broken at best, and the high priest never hurt. The end was first seen in [the third run](2026-12-30-cold-playtest-the-spare-sun-3.md).
 
 Journal, moves and nine turns are in the project's files, `spare-sun/playtest-2/`.
 
@@ -25,4 +25,4 @@ The scripted party of the tests, alone in the test room, took 131 to 192 s for t
 
 Also said, and not filed: the light is yellow on yellow ground, noticed only when it burned; from below the high priest, he and the mirrors are cut off at the top of the screen; "I only came for the hat!" is funny about twice; why the wagon's people attack somebody who carries their spade; the big mirror off the wagon is gone after its fight.
 
-**Not to trust from this run.** The player threw a wall or a shot at where somebody had stood in a still picture, couldn't dodge while aiming, and spent about 45 moves lying down. Whether a person alone wins this is still a guess.
+**Not to trust from this run.** The player threw a wall or a shot at where somebody had stood in a still picture, couldn't dodge while aiming, and spent about 45 moves lying down. Whether a person alone wins this was still a guess after it; [the third player did](2026-12-30-cold-playtest-the-spare-sun-3.md).

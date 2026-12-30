@@ -27,6 +27,8 @@ export interface Skill {
   feet: number;
   /** How badly it misjudges an idea: 0 always takes the best. In the same terms as `worth`: `care` is a health bar. */
   doubt: number;
+  /** How wrong it is, before it has tried them, about what each spell does to each kind of enemy; same terms. Unlike `doubt`, it is wrong the same way every time, and half as wrong once it has cast the spell at that kind, a third after two. Left out: it knows. */
+  green?: number;
   /** What losing a whole health bar is worth to it, against beating enemies: more is a more careful player. */
   care: number;
   /** What a rune in hand is worth to it, so that a small gain isn't bought with the last ones; same terms. */
@@ -60,6 +62,9 @@ const VIEW = { side: 21, up: 19, down: 10 };
 const { fire, cold, lightning, arcane, earth, water, life, shield, sigil } = EL;
 const LETTER: Record<number, string> = { [fire]: 'F', [cold]: 'C', [lightning]: 'L', [arcane]: 'A', [earth]: 'E', [water]: 'W', [life]: 'H', [shield]: 'S', [sigil]: 'G' };
 
+/** What a player has found out, kept from one fight to the next: how often it has cast each spell at each kind of enemy, and whose first guesses they are. */
+export interface Learned { who: number; tried: Map<string, number> }
+
 /** An idea: runes, a button held for so long, at a body or at a spot (u from the wizard). */
 interface Act { name: string; els: readonly number[]; button: number; hold: number; at: number; ox: number; oy: number }
 /** What it is doing: part of the copy too, so a try can go on from here. */
@@ -79,7 +84,7 @@ export class Mind {
   /** Ticks of the copy it has run, to see what a thought costs. */
   ticks = 0; used: Record<string, number> = {};
   /** `fresh` makes a world of the same layout, to think in. */
-  constructor(private w: World, private k: Skill, seed: number, private me = 0, fresh: () => World = () => createWorld(1, 1, { room: 'challenge', checkpoint: challengeNow(w)?.fight.id })) {
+  constructor(private w: World, private k: Skill, seed: number, private me = 0, fresh: () => World = () => createWorld(1, 1, { room: 'challenge', checkpoint: challengeNow(w)?.fight.id }), private learned: Learned = { who: seed, tried: new Map() }) {
     this.copy = fresh(); this.r = (seed * 2654435761) >>> 0; this.s = { act: null, keys: [], key: 0, hold: 0, rest: 10, way: 0, side: this.rnd() < 0.5 ? 1 : -1, cx: 0, cy: 3, late: 0 }; this.aura = this.rnd() < k.ready;
   }
   private rnd(): number { this.r = (Math.imul(this.r, 1664525) + 1013904223) >>> 0; return this.r / 2 ** 32; }
@@ -173,6 +178,18 @@ export class Mind {
     return o;
   }
 
+  /** A spell and the kind of enemy it is meant for: the body it is aimed at, or the nearest to its spot. */
+  private lesson(w: World, a: Act): string {
+    const b = w.bodies, me = this.me, x = b.x[me] + a.ox, y = b.y[me] + a.oy; let i = a.at, d = 1e9;
+    if (i < 0 && a.button !== BTN.self) for (const f of foesOf(w)) { const q = Math.hypot(b.x[f] - x, b.y[f] - y); if (q < d) { d = q; i = f; } }
+    return `${label(a.name, a.els)} ${i < 0 ? '' : b.arch[i]}`;
+  }
+  /** How much better than it is it takes a spell to be. */
+  private guess(lesson: string): number {
+    let h = Math.imul(this.learned.who + 1, 2654435761); for (let i = 0; i < lesson.length; i++) h = Math.imul(h ^ lesson.charCodeAt(i), 16777619); h = Math.imul(h ^ (h >>> 15), 2246822519); const u = ((h ^ (h >>> 13)) >>> 0) / 2 ** 32, v = (Math.imul(h, 1664525) + 1013904223 >>> 0) / 2 ** 32;
+    return (this.k.green ?? 0) * Math.sqrt(-2 * Math.log(1 - u)) * Math.cos(2 * Math.PI * v) / (1 + (this.learned.tried.get(lesson) ?? 0));
+  }
+
   /** The world as it looked to it `react` ticks ago, run on to now with what it did since, and without those the screen didn't show. */
   private imagine(): void {
     const w = this.w, c = this.copy, me = this.me, t = w.clock[0], p = this.past[0];
@@ -201,9 +218,9 @@ export class Mind {
         if (idle || walk) this.imagine();
         const seen = this.base ? (idle || walk ? foesHere(this.copyOf()) : foes) : foes;
         if (idle && seen.length) {
-          const all = this.ideas(this.copy), few = all.length > k.ideas ? all.map((a) => ({ a, r: this.rnd() ** (1 / (1 + k.habit * known(a))) })).sort((p, q) => q.r - p.r).slice(0, k.ideas).map((q) => q.a) : all, wait: Act = { name: 'wait', els: [], button: 0, hold: 1, at: -1, ox: 0, oy: 0 };
-          const q = this.best([wait, ...few], (a) => ({ ...this.s, act: a, keys: [...a.els], key: 0, late: 0, hold: a.hold }), k.ahead, () => 0);
-          if (q.name === 'wait') this.s.rest = 15; else { Object.assign(this.s, { act: q, keys: [...q.els], key: 0, late: 0, hold: q.hold }); const n = label(q.name, q.els); this.used[n] = (this.used[n] ?? 0) + 1; }
+          const all = this.ideas(this.copy), few = all.length > k.ideas ? all.map((a) => ({ a, r: this.rnd() ** (1 / (1 + k.habit * known(a))) })).sort((p, q) => q.r - p.r).slice(0, k.ideas).map((q) => q.a) : all, wait: Act = { name: 'wait', els: [], button: 0, hold: 1, at: -1, ox: 0, oy: 0 }, lessons = new Map(few.map((a) => [a, this.lesson(this.copy, a)]));
+          const q = this.best([wait, ...few], (a) => ({ ...this.s, act: a, keys: [...a.els], key: 0, late: 0, hold: a.hold }), k.ahead, (a) => (a === wait ? 0 : this.guess(lessons.get(a)!)));
+          if (q.name === 'wait') this.s.rest = 15; else { Object.assign(this.s, { act: q, keys: [...q.els], key: 0, late: 0, hold: q.hold }); const n = label(q.name, q.els); this.used[n] = (this.used[n] ?? 0) + 1; const l = lessons.get(q)!; this.learned.tried.set(l, (this.learned.tried.get(l) ?? 0) + 1); }
         }
         if (walk && !seen.length) this.s.way = 0; // (nobody in sight: go and find them)
         if (walk && seen.length) {

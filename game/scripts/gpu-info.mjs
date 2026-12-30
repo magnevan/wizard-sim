@@ -6,7 +6,7 @@ const browser = await launchChrome({ headless: true, args: ['--use-angle=d3d11',
 try {
   const p = await browser.newPage();
   await p.setViewport({ width: 1920, height: 1080 });
-  await p.goto(ROOT);
+  await p.goto(`${ROOT}#practice`);
   await p.waitForFunction(() => !!window.wizardSim?.view, { timeout: 90000, polling: 100 });
   console.log(await p.evaluate(() => {
     const gl = document.createElement('canvas').getContext('webgl2'), e = gl.getExtension('WEBGL_debug_renderer_info');

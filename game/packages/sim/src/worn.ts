@@ -13,7 +13,7 @@ import { type Items, MAX_SEATS, runeMax, type World } from './world';
 
 /** How many a wizard wears at once. */
 export const WEAR_SLOTS = 2;
-/** The items, in the order their numbers count them: the number is what pages keep, so add new ones at the end (16 at most, ownsWord). `says`: what it does, ordinary and perfect. `all`: it works for the whole party, and is never worn. */
+/** The items, in the order their numbers count them: the number is what pages keep, so add new ones at the end (ten at most: more don't fit in ownsWord, below what is worn). `says`: what it does, ordinary and perfect. `all`: it works for the whole party, and is never worn. */
 export const WEARS = [
   { id: 'stone', name: 'The ox’s stone', from: 'Turid', says: ['One more Life rune', 'One more Life rune, and Life comes back faster'], plus: 'Life comes back faster' },
   { id: 'boots', name: 'Tormod’s boots', from: 'Tormod', says: ['Blink costs less Concentration', 'Blink costs much less Concentration'], plus: 'Blink costs even less' },
@@ -125,7 +125,8 @@ export function lendPocket(w: World, i: number, bits: number): void { if (w.item
 
 /** What a page keeps of its player's items. All but `once`, what is carried to use once, goes in one word of 32 bits: two bits an item, then what is worn (four bits a place) and the rod. */
 export interface Kept { readonly own: readonly number[]; readonly worn: readonly number[]; readonly rod: number; readonly once?: number }
-const WORN_AT = 20, ROD_AT = 28;
+export const WORN_AT = 20;
+const ROD_AT = 28;
 export const ownsWord = (k: Kept): number => WEARS.reduce((n, _, q) => n | ((k.own[q] ?? 0) & 3) << (q * 2), 0) | (((k.worn[0] ?? 0) & 15) << WORN_AT) | (((k.worn[1] ?? 0) & 15) << (WORN_AT + 4)) | ((k.rod & 3) << ROD_AT);
 /** What seat `i` really owns and wears, for its page to keep: nothing the Tools panel lent. */
 export function keptOf(w: World, i: number): Kept {

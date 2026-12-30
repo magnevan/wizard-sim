@@ -49,8 +49,6 @@ const SHOT_TIMING: Record<string, { wind: number; lead: number; after: number }>
   bolt: { wind: 0, lead: 0, after: (1.9 - 0.6) / 0.54 },
 };
 const SHOT_DEFAULT = { wind: SHOT_WIND, lead: SHOT_LEAD, after: 1 };
-/** Seconds from the game's release of a one-shot to the body's (its clip's hit): the whip's strand cracks on it. */
-export const shotLead = (move: string): number => (SHOT_TIMING[move] ?? SHOT_DEFAULT).lead;
 /** How much faster than the clip's own pace a move plays once released (the thrust's long pause and return are sped up). */
 const shotRate = (move: string): number => (SHOT_TIMING[move] ?? SHOT_DEFAULT).after;
 /** A one-shot's first moments ease in from the standing pose over this many seconds, so the body doesn't snap into the clip. */

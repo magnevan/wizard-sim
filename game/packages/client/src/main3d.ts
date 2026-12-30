@@ -3,7 +3,7 @@
  * loop, input, panels, menu, audio and netplay, with the 3D view (view3d/). The pixel game it was copied from is gone
  * (see git history).
  *
- * The help panel (F1, help-panel.ts) says what the queued runes do, with a live preview. Left out, for now: room music and ambience, ?scene= demos. The report box's picture is the 3D canvas without
+ * The help panel (F1, help-panel.ts) says what the queued runes do, with a live preview. Left out, for now: room music and ambience. The report box's picture is the 3D canvas without
  * the panels. The page offers the rooms with a kit scene (scenarios.ts: the court, the practice ground,
  * #practice or ?room=practice) and starts in the court; the view loads each room's scene as the room changes.
  *

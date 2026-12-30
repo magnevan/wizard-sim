@@ -13,4 +13,4 @@ topic: The opening and the battery
 
 **Rejected.** Letting the arms be cut as well: more swinging for nothing, and the knots would no longer be what matters. A mark over the knots from the start: it tells before anybody has looked.
 
-**Record.** `client/src/view3d/vine-arms.ts`. [The vines' knots](../../current-state/rooms.md).
+**Record.** `client/src/view3d/vine-arms.ts`. [The vines' knots](../../current-state/rooms-opening.md).

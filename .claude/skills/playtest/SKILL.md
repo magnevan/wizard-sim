@@ -11,7 +11,7 @@ First run and what it taught: `docs/explorations/2026-12-22-cold-playtest.md`.
 
 ## 1. Choose the stretch
 
-- Read what the stretch is meant to do (its design record, `docs/current-state/rooms.md`), so you can compare later. Write down in three lines what a player should understand, do and feel.
+- Read what the stretch is meant to do (its design record, `docs/current-state/rooms-opening.md` or the page for its place), so you can compare later. Write down in three lines what a player should understand, do and feel.
 - Start from `?at=` checkpoints (`packages/sim/src/modes.ts`). **Start earlier than the part you ask about**, so the player walks into it as players do. A checkpoint drops them facing a place with no memory of the way in: in the first run the player walked back up the road they had supposedly come down.
 - Plan about 100 to 220 moves a player: 10 to 16 minutes of play, half an hour of waiting. A longer stretch is two players, the second starting where the first ended.
 - Two players on the same stretch tell a real problem from one player's quirk. Use two when the answer will decide a rebuild.

@@ -15,7 +15,7 @@ import { BTN, type PlayerInput } from './input';
 import { here } from './sink';
 import { HELD, KIND, MAX_SEATS, SIM_HZ, joinSeat, sinkOf, type Moment, type World } from './world';
 
-/** Its clip, in the acting body's model, and how long it takes (s). A match sees each at most once; `id` is its bit in `seen`. */
+/** Its clip, in the acting body's model, and how long it takes (s). A match sees each at most once; `id` is its bit in `seen` (MS), which grows with the list: a new one takes the next free number. */
 interface Kind { readonly id: number; readonly clip: string; readonly s: number }
 export const MOMENTS = {
   /** The necromancer calls his next dead: the two knights, then everybody. */
@@ -28,7 +28,7 @@ export const MOMENTS = {
   gift: { id: 5, clip: 'gather', s: 4.2 },
   /** The Landlord tears the brass arm out of the square, and later it slips from his hands (landlord.ts). */
   armTorn: { id: 22, clip: 'tears', s: 3.6 }, armSlips: { id: 23, clip: 'slips', s: 3.2 },
-  /** He is beaten, and sits down in his empty lake. (`seen` has 32 bits, and this takes the last.) */
+  /** He is beaten, and sits down in his empty lake. */
   lordSits: { id: 31, clip: 'beaten', s: 3.4 },
   /** The goblin on the wagon reads how the battle goes, before each round, and what the letters really say when it is over (sledge.ts). */
   letterLines: { id: 7, clip: 'reads', s: 4 }, letterWagon: { id: 8, clip: 'reads', s: 3.6 }, letterNot: { id: 9, clip: 'reads', s: 5 }, letterHome: { id: 10, clip: 'reads', s: 6 },
@@ -55,12 +55,18 @@ for (const name of Object.keys(MOMENTS) as MomentName[]) NAMES[MOMENTS[name].id]
 
 /** u from the acting body (or the one it is about) within which every wizard must be, and s that Self is held to go on. */
 export const MOMENT = { near: 34, pass: 0.5 } as const;
-/** w.moment.n slots: steps held in all, which one is on (its id + 1), steps it has gone on, the body that acts, and those this match has seen, as bits. */
+/** w.moment.n slots: steps held in all, which one is on (its id + 1), steps it has gone on, the body that acts, and from `seen` on those this match has seen, a bit each, 32 to a slot. */
 const MS = { held: HELD, on: 1, t: 2, by: 3, seen: 4 } as const;
+/** Where moment `id` is kept: its slot in w.moment.n, and its bit there. */
+export const seenAt = (id: number): [slot: number, bit: number] => [MS.seen + (id >>> 5), 1 << (id & 31)];
+const SLOTS = seenAt(NAMES.length - 1)[0] + 1;
 /** `pass` of a seat that has held Self since before it began: not until it is pressed anew. */
 const STALE = 255;
 
-export const newMoment = (seats: number): Moment => ({ n: new Int32Array(5), pass: new Uint8Array(seats), mute: new Uint16Array(seats) });
+export const newMoment = (seats: number): Moment => ({ n: new Int32Array(SLOTS), pass: new Uint8Array(seats), mute: new Uint16Array(seats) });
+
+/** Has this match seen it? */
+export function momentSeen(w: World, name: MomentName): boolean { const [slot, bit] = seenAt(MOMENTS[name].id); return !!w.moment && (w.moment.n[slot] & bit) !== 0; }
 
 /** Is somebody at seat s? (Whoever dropped out holds nobody up, where the mode can tell.) */
 const wizard = (w: World, s: number): boolean => (sinkOf(w) ? here(w, s) : w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard);
@@ -68,17 +74,17 @@ const wizard = (w: World, s: number): boolean => (sinkOf(w) ? here(w, s) : w.sea
 /** Would `name` begin if body `by` asked for it now? `from`: the body that everybody must be near, if it isn't the one who acts. */
 export function momentWaits(w: World, name: MomentName, by: number, from = by): boolean {
   const m = w.moment, b = w.bodies;
-  if (!m || m.n[MS.on] || m.n[MS.seen] & (1 << MOMENTS[name].id)) return false;
+  if (!m || m.n[MS.on] || momentSeen(w, name)) return false;
   for (let s = 0; s < MAX_SEATS; s++) if (wizard(w, s) && len(b.x[s] - b.x[from], b.y[s] - b.y[from]) > MOMENT.near) return false;
   return true;
 }
 /** The match hasn't seen these yet: a room that starts over tells its story again. */
-export function momentAgain(w: World, names: readonly MomentName[]): void { if (w.moment) for (const name of names) w.moment.n[MS.seen] &= ~(1 << MOMENTS[name].id); }
+export function momentAgain(w: World, names: readonly MomentName[]): void { if (w.moment) for (const name of names) { const [slot, bit] = seenAt(MOMENTS[name].id); w.moment.n[slot] &= ~bit; } }
 /** Body `by` acts, from the next step on, and the world stands still meanwhile. False if it doesn't come to that (momentWaits). */
 export function momentNow(w: World, name: MomentName, by: number, from = by): boolean {
   if (!momentWaits(w, name, by, from)) return false;
-  const n = w.moment!.n, { id } = MOMENTS[name];
-  n[MS.on] = id + 1; n[MS.t] = 0; n[MS.by] = by; n[MS.seen] |= 1 << id;
+  const n = w.moment!.n, { id } = MOMENTS[name], [slot, bit] = seenAt(id);
+  n[MS.on] = id + 1; n[MS.t] = 0; n[MS.by] = by; n[slot] |= bit;
   for (let s = 0; s < MAX_SEATS; s++) w.moment!.pass[s] = w.seats.prevButtons[s] & BTN.self ? STALE : 0;
   return true;
 }

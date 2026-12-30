@@ -107,14 +107,14 @@ export async function openRenderer({ gpu = false, devPort = 5296, devUrl = '', r
       stamp = now; key = ''; lab.stop();
       for (let i = 0; ; i++) try { lab = await open(); break; } catch (e) { if (i >= 20) throw e; await new Promise((r) => setTimeout(r, 500)); }   // (the port takes a moment to come free)
     }
+    // another room gets a page of its own, and the old one goes first: a page sent on to another address leaves its scene's
+    // process standing (Chrome keeps it to go back to), and three rooms ran a 16 GB container out of memory
+    if (k !== key) { await page.close(); await openPage(); }
     const sz = `${w}x${h}`;
     if (sz !== size) { await page.setViewport({ width: w, height: h }); size = sz; }
     if (k !== key) {
       log('loading', k);
       key = k; moved = false;
-      // drop the old page first: its scene, textures and GPU memory are held while the new one loads, and two rooms at
-      // once ran a small container out of memory (the page died and the job hung, #268)
-      try { await page.goto('about:blank', { timeout: 60000 }); } catch { /* the load below says what is wrong */ }
       try { await page.goto(lab.url(k), { waitUntil: 'load', timeout: 300000 }); } catch (e) { key = ''; throw e; }
     }
     try { await settled(); } catch (e) { key = ''; throw e; }   // a failed load is tried afresh by the next job

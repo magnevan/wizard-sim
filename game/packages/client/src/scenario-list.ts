@@ -25,7 +25,7 @@ export interface Scenario {
 
 /**
  * The finished stories of the wide lands, from land-stories.json. One line there does everything: the menu, the landing page and the lobby offer
- * it, each publish deals a few new lands that tell it (.github/workflows/pages.yml), and a random wide land is often one of those (lands.ts).
+ * it, a few new lands that tell it are dealt every few hours (.github/workflows/lands.yml), and a random wide land is often one of those (lands.ts).
  * `trouble` is its name in tools/wilds/land-story.mjs, whose lands carry the marker `tale-<trouble>`; `kept` is a land in game/kept-lands that
  * tells it, for when no dealt one can be had; `id` is its word in the address (#story.<id>), without a dash. why: design/2026-12-29-stories-are-easy-to-find
  */

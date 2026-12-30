@@ -9,7 +9,7 @@ topic: Menus, UI and onboarding
 
 **Why.** The user asked where to go for the scenarios with a story, and whether they can be random too or are "only accessible with a link". They were links only, in practice: of the seven wide lands on the public page one told a finished story. Asked if random lands should bring them up more often and the menu get a section for them: "Sure" (chat, 2026-12-29). Two in three is ours; the third is for lands with other troubles, so that a land isn't always a known story.
 
-**How it works.** Each publish deals four new lands for each finished story, on a machine of its own beside the other checks (`story-lands` in `.github/workflows/pages.yml`), so more stories don't make a publish slower. `lands/index.json` says which land tells what, read from its marker `tale-<trouble>`. The page picks (`landsFor` in `client/src/lands.ts`). If no land was dealt for a story, or it can't be loaded, its row goes to a land kept in git.
+**How it works.** Every four hours four new lands are dealt for each finished story, on a machine of its own (`story-lands` in `.github/workflows/lands.yml`); until 2026-12-30 each publish did it ([why not any more](../code/2026-12-30-lands-dealt-on-a-schedule.md)). `lands/index.json` says which land tells what, read from its marker `tale-<trouble>`. The page picks (`landsFor` in `client/src/lands.ts`). If no land was dealt for a story, or it can't be loaded, its row goes to a land kept in git.
 
 **Adding a finished story.**
 1. Its trouble is in `TROUBLES` (`tools/wilds/land-story.mjs`), and its lands carry the marker `tale-<trouble>` (`TOLD` in `region-scene.mjs`).
@@ -21,6 +21,6 @@ That is all: the menu, the lobby, the dealing and the random pick read that file
 **What it costs.** About 14 MB on the public page for each land, so some 55 MB a story; GitHub allows a page 1 GB. In the lobby a friend sees "A wide land nobody has walked" when the host has picked a story, since only the land's id is sent.
 
 **Rejected.**
-- Raising `often` in `TROUBLES` alone: a publish deals six wide lands, so which stories turn up would still be luck.
+- Raising `often` in `TROUBLES` alone: a batch has six wide lands, so which stories turn up would still be luck.
 - Several lands of each story kept in git: they would stop being new, and go stale as the stories change.
 - Paintings on the stories' rows: those we have show how the story ends.

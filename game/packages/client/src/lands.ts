@@ -1,5 +1,5 @@
 /**
- * Lands nobody has walked, dealt from fresh seeds each time the game is published (game/scripts/deal-lands.mjs), kept as
+ * Lands nobody has walked, dealt from fresh seeds every few hours (.github/workflows/lands.yml, game/scripts/deal-lands.mjs), kept as
  * files beside the page (lands/<id>.json: the sim's room and the scene the game draws; lands/index.json lists them) and not in
  * git (but for the few whose address was given to somebody, game/kept-lands). The scenarios `land` (a road), `wide` (a whole piece of country) and `story.<id>` (one that tells that story) are any of them: whoever picks one rolls it here, and everybody goes to that one by its own id.
  * No sim and no Three.js here: the lobby page loads this. why: code/2026-12-26-lands-dealt-at-publish, design/2026-12-29-stories-are-easy-to-find

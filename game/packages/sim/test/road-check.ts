@@ -1,4 +1,4 @@
-/** What is wrong with a generated road, for trip.test.ts and for the lands dealt when the game is published (scripts/deal-lands.mjs). */
+/** What is wrong with a generated road, for trip.test.ts and for the dealt lands (scripts/deal-lands.mjs). */
 import { HUNTER, STOPS, TRIP, YOKE, isCalm, markerOf, stopsNow, yokeSite, type World, TARN } from '../src';
 import { clearWay, wayTo } from '../src/nav';
 import { castFor } from '../src/trip-stops';

@@ -42,7 +42,7 @@ import { missingText, type AudioEngine } from './audio/engine';
 import { GameAudio, loadVolumes, volumeSettings } from './audio/game-audio';
 import { startAmbienceTrial } from './audio/ambience-trial';
 import { setInfusionTakes } from './audio/recipes';
-import { MENU_SECTIONS, onOption, opt, optNum, optOn, seedOpt, setOpt } from './dev-options';
+import { MENU_SECTIONS, onOption, opt, optIn, optNum, optOn, seedOpt, setOpt, stageOpts } from './dev-options';
 import { fromLocation, hashFor, scenarioById, scenarioForKey, scenarioOfRoom, worldFor, type Scenario } from './scenarios';
 import { View3D } from './view3d/view3d';
 import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/display';
@@ -80,6 +80,7 @@ async function boot(): Promise<void> {
   const shotName = opt('shot');
   const shots = shotName ? await import('./shots') : null;
   const shot = shots?.shotNamed(shotName!);
+  if (shotName && !shot) throw new Error(`no shot called "${shotName}" (shots.ts)`);   // (else a script waits for ever on the court)
   // ?bench=1: a page for scripts/profile.mjs, drawn like a shot (no sound, no network, no keys) until window.__bench.run
   const benchMode = !shot && optOn('bench');
   const headless = !!shot || benchMode;
@@ -135,7 +136,7 @@ async function boot(): Promise<void> {
   fadeOpt(); onOption('fade', fadeOpt);
   hud.style.display = 'none';
   if (ally && !headless) view.isLocal = (s) => s !== 1;
-  const onlySeat = opt('local');
+  const anySeat = view.isLocal, onlySeat = opt('local');
   if (onlySeat !== null && onlySeat !== '') { const k = Number(onlySeat); view.isLocal = (s) => s === k; }
   const audio = !optOn('sound') || headless ? null : new GameAudio(loadVolumes(), true);
   view.sound = audio?.director ?? null;
@@ -176,7 +177,7 @@ async function boot(): Promise<void> {
     if (mode === runesMode) runesMode = world.mode;
   };
   /** A cast shot's next tick (its casts' inputs), for window.__advance. */
-  const shotStep = shot ? shots!.stageShot(world, view, shot) : null;
+  let shotStep = shot ? shots!.stageShot(world, view, shot) : null;
   const saves = new SaveWatch(() => scenario);
   const bots = [newBotMemory(), newBotMemory()];
   const pads = new PadSeats();
@@ -721,9 +722,30 @@ async function boot(): Promise<void> {
     new Worker(src).onmessage = pump;
   } catch { window.setInterval(pump, 16); }
 
-  if (shotStep) {
-    const next = shotStep;
-    (window as unknown as { __advance: (n: number, still?: boolean) => void }).__advance = (n: number, still = false) => { for (let i = 0; i < n; i++) next(); if (!still) view.draw(world, 0, performance.now()); };
+  const canAdvance = () => {
+    const next = shotStep, w = window as unknown as { __advance?: (n: number, still?: boolean) => void };
+    if (next) w.__advance = (n, still = false) => { for (let i = 0; i < n; i++) next(); if (!still) view.draw(world, 0, performance.now()); }; else delete w.__advance;
+  };
+  canAdvance();
+  if (shot) {
+    /**
+     * Stages another shot of the same room in the loaded page, for scripts/render-server.mjs: `query` is a shot page's own
+     * (shot=, at=, shotTicks= and so on). False when it needs a load: another room, or another option read at boot.
+     * why: code/2026-12-29-stills-from-one-page
+     */
+    (window as unknown as { __stage: (query: string) => boolean }).__stage = (query) => {
+      const name = optIn(query, 'shot') ?? '', next = shots!.shotNamed(name);
+      if (!next) throw new Error(`no shot called "${name}" (shots.ts)`);
+      if (scenarioById(next.room ?? 'court')!.room !== room || Math.max(2, next.wiz.length) !== players || !stageOpts(query)) return false;
+      const seat = opt('local');
+      view.isLocal = seat ? (s) => s === Number(seat) : anySeat;
+      replaceWorld(world, createWorld(7, players, { room, checkpoint: opt('at') ?? undefined }));
+      runesMode = null; grantRunes(); trySword();
+      view.spells.reset(); view.camera.reset(); view.walkLook.reset();
+      shotStep = shots!.stageShot(world, view, next);
+      canAdvance();
+      return true;
+    };
   }
   (window as unknown as { __perf: unknown }).__perf = {
     get frame() { return perf.frame; }, get render() { return perf.render; },

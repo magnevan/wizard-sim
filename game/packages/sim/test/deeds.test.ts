@@ -84,14 +84,13 @@ describe('what was done in a land', () => {
     expect([oxHome(w), taleEnded(w), yokeNow(w)!.phase]).toEqual([true, true, 5]); expect(oxNow(w)!.chest[0]).toBeCloseTo(door.x, 0);
     expect(oxHome(go(made(id('furrow'), { 'furrow.bell': 1, ...spot }), 5))).toBe(false);
   });
-  it('people who have said their piece don\'t say it again, and what they gave isn\'t given twice', () => {
-    for (const s of stories) {
-      const fresh = made(s.kept), stop = STOPS.find((q) => q.id.startsWith('calm') && markerOf(fresh.def, q.at) && crowdBody(go(made(s.kept, at(fresh, q.at)), 3), q.id) >= 0);
-      if (!stop) continue;
-      const w = go(made(s.kept, { ...at(fresh, stop.at), [`folk.${stop.id}.stage`]: 1, [`folk.${stop.id}.said`]: 9 }), 60);
-      expect([s.id, crowdBody(w, stop.id) >= 0, crowdDone(w, stop.id)]).toEqual([s.id, true, true]);
-      const i = crowdBody(w, stop.id); expect(folkDoes(w, i)!.does).not.toBe(FOLK_DOES.gives); expect(packHas(w, 'coin')).toBe(20);
-    }
+  // (a test for each story: all in one took over half a minute on GitHub's machines)
+  for (const s of stories) it(`${s.name}: people who have said their piece don't say it again, and what they gave isn't given twice`, () => {
+    const fresh = made(s.kept), stop = STOPS.find((q) => q.id.startsWith('calm') && markerOf(fresh.def, q.at) && crowdBody(go(made(s.kept, at(fresh, q.at)), 3), q.id) >= 0);
+    if (!stop) return;
+    const w = go(made(s.kept, { ...at(fresh, stop.at), [`folk.${stop.id}.stage`]: 1, [`folk.${stop.id}.said`]: 9 }), 60);
+    expect([s.id, crowdBody(w, stop.id) >= 0, crowdDone(w, stop.id)]).toEqual([s.id, true, true]);
+    const i = crowdBody(w, stop.id); expect(folkDoes(w, i)!.does).not.toBe(FOLK_DOES.gives); expect(packHas(w, 'coin')).toBe(20);
   });
   it('whoever sat there beaten still sits there, and the wagon lies where it broke', () => {
     const gang = made(id('gang')), camp = at(gang, 'fire'), g = go(made(id('gang'), { ...camp, 'road.won.camp': 2, 'chief.sulks': 1, 'chief.at': 'camp', 'chief.x': +camp.x + 30, 'chief.y': +camp.y, 'chief.face': 1, 'chief.way': 15001 }), 60);
@@ -112,11 +111,9 @@ describe('what was done in a land', () => {
   it('nothing is kept while the hay burns', () => {
     const w = made(id('gang')); w.trip!.rick[0] = 2; expect(deedsBusy(w)).toBe(true);
   });
-  it('a file edited by hand stops nobody', () => {
-    for (const s of stories) {
-      const names = Object.keys(keepRoad(go(made(s.kept), 5)).done!), more = STOPS.flatMap((q) => ['stage', 'said', 'told', 'owes'].map((n) => `folk.${q.id}.${n}`));
-      const w = made(s.kept, Object.fromEntries([...more, ...names, 'chief.sulks', 'chief.at', 'furrow.bell'].slice(0, 199).map((n) => [n, n === 'x' || n === 'y' ? 32768 : 65535])));
-      go(w, 30); toldOf(w);
-    }
+  for (const s of stories) it(`${s.name}: a file edited by hand stops nobody`, () => {
+    const names = Object.keys(keepRoad(go(made(s.kept), 5)).done!), more = STOPS.flatMap((q) => ['stage', 'said', 'told', 'owes'].map((n) => `folk.${q.id}.${n}`));
+    const w = made(s.kept, Object.fromEntries([...more, ...names, 'chief.sulks', 'chief.at', 'furrow.bell'].slice(0, 199).map((n) => [n, n === 'x' || n === 'y' ? 32768 : 65535])));
+    go(w, 30); toldOf(w);
   });
 });

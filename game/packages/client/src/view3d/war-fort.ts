@@ -1,6 +1,6 @@
 /**
  * What stands on the small fort's wall (sim sledge.ts, tools/kit/buildings/war-fort.building.json): the timber that holds its walk, the snow that
- * lies on it, and the few soldiers who are left to keep it. They are scenery: they watch the slope, cheer when the wagon falls to pieces, and block
+ * lies on it, and the few soldiers who are left to keep it. They are scenery: they watch the slope, cheer when the wagon falls to pieces and when it is over, and block
  * nothing. The stone is the building system's.
  */
 import * as THREE from 'three';
@@ -77,7 +77,7 @@ export class WarFort {
   /** `x`, `y`: the middle of the gate, in the wall. */
   sync(w: World, q: WarNow, x: number, y: number, t: number, ground: Ground): void {
     this.group.position.copy(ground(x, y));
-    const glad = q.does === SLEDGE_DOES.wreck && q.phase !== SLEDGE_PHASE.lines ? (q.phase === SLEDGE_PHASE.won ? 9 : q.t / 60) : -1;
+    const glad = q.does === SLEDGE_DOES.wreck && q.phase !== SLEDGE_PHASE.lines ? q.t / 60 : -1;
     SOLDIERS.forEach((p, n) => {
       const m = model(p.slug);
       if (!m) return;   // (still loading)

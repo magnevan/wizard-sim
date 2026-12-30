@@ -46,8 +46,8 @@ const CSS = `.moment { position: absolute; inset: 0; pointer-events: none; overf
 .moment p b { display: inline-block; position: relative; overflow: hidden; padding: 0.1em 0.6em; border: 1px solid #a8926a; border-radius: 4px; font-weight: 500; }
 .moment-on > :not(.moment, .speech, .world) { transition: opacity 0.35s; }
 .in-moment > :not(.moment, .speech, .world) { opacity: 0 !important; }
-.moment-on > .speech-say { opacity: var(--moment); transition: none; left: 50%; top: auto; bottom: 0; height: ${BAR * 100}%; max-width: 62%; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: translateX(-50%) !important; background: none; border: 0; box-shadow: none; padding: 0; font-size: clamp(15px, 2.5vh, 30px); }
-.moment-on > .speech-say svg { display: none; }
+.moment-on > .speech-say { opacity: var(--moment); transition: none; left: 50%; top: auto; bottom: 0; height: ${BAR * 100}%; width: max-content !important; max-width: 62%; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: translateX(-50%) !important; background: none; border: 0; box-shadow: none; padding: 0; font-size: clamp(15px, 2.5vh, 30px); }
+.moment-on > .speech-say:not(.on), .moment-on > .speech-say svg { display: none; }
 .moment p b u { position: absolute; inset: 0; background: #d9cba8; opacity: 0.45; transform-origin: left; transform: scaleX(0); }`;
 
 export class MomentView {

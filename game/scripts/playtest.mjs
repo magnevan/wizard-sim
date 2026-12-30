@@ -1,16 +1,19 @@
-// usage: node scripts/playtest.mjs serve --dir <player-dir> --log <private-dir> [--query "at=infirmary"] [--hash opening] [--gpu]
+// usage: node scripts/playtest.mjs serve --dir <player-dir> --log <private-dir> [--query "at=infirmary"] [--hash opening] [--setup <file.js>] [--gpu]
 //        node scripts/playtest.mjs stop
 //        node scripts/playtest.mjs move "<what you think>" "<moves>"      (the player's side, through <player-dir>/play)
 // A playtest by an agent that plays with its eyes: it sends real mouse and key events and gets back pictures of the
 // game's page, nothing else. The world stands still between its moves: the page's clock is ours, so a slow software
 // renderer neither slows the game nor hurries the player. Needs a build (npm run build).
 //
+// --setup runs a file's code in the page once the game stands still, with `game` as window.wizardSim: a start halfway into a
+// story, for a stretch that no checkpoint begins (a stop beaten, the wizard somewhere else).
+//
 // The player's folder gets `play` (its only command), turn-NNN.jpg (the view after a move, with moments from during it
 // underneath) and journal.md (its own words). Pictures are joined with python3 and Pillow (PYTHON names another python). The private folder gets moves.jsonl: where the wizard really was, health,
 // the words shown and each picture's name, for whoever compares the account with the design. How to run one, and what
 // its findings are worth: .claude/skills/playtest/SKILL.md. why: code/2026-12-22-playtest-clock
 import { createServer } from 'node:http';
-import { appendFileSync, chmodSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,7 +73,7 @@ function ownClock() {
 
 async function serve() {
   const dir = resolve(takeOpt(args, 'dir', 'shots/playtest/player')), priv = resolve(takeOpt(args, 'log', 'shots/playtest/log'));
-  const query = takeOpt(args, 'query', ''), hash = takeOpt(args, 'hash', 'opening'), gpu = args.includes('--gpu');
+  const query = takeOpt(args, 'query', ''), hash = takeOpt(args, 'hash', 'opening'), setup = takeOpt(args, 'setup', ''), gpu = args.includes('--gpu');
   const stop = await startPreview();   // first: it refuses while another game holds the port, whose folders these may be
   mkdirSync(dir, { recursive: true }); mkdirSync(priv, { recursive: true });
   writeFileSync(join(dir, 'play'), `#!/bin/sh\nPLAYTEST_PORT=${PORT} exec "${process.execPath}" "${fileURLToPath(import.meta.url)}" move "$1" "$2"\n`);
@@ -107,6 +110,10 @@ async function serve() {
       return { tick: w.clock[0], x: +b.x[0].toFixed(1), y: +b.y[0].toFixed(1), hp: Math.round((100 * b.hp[0]) / b.maxHp[0]), downed: b.downed[0], near: foes, enc: [...w.enc.state.slice(0, 3)], battery: w.battery ? [...w.battery.wellT] : [], patients: w.inf ? [...w.inf.phase] : [] };
     };
   });
+
+  if (setup) {
+    await page.evaluate(`(() => { const game = window.wizardSim; ${readFileSync(setup, 'utf8')}\n for (let k = 0; k < 90; k++) window.__step(1 / 30, false); game.view.camera.reset(); })()`);
+  }
 
   let turn = 0, clock = 0;
   const words = { captions: [], prompt: '' };

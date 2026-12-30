@@ -33,6 +33,8 @@ import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, alive, type 
 export const STAG = {
   /** How many run, the stag with them; u from the middle that they run, and how fast, u/s; and as fast as they come back to their place. */
   herd: 8, ring: 10.5, runs: 9.5, back: 13,
+  /** Turns a second that one at rest turns by. */
+  looks: 0.2,
   /** u they keep from a wizard they run past. */
   berth: 2.7,
   /** u from the middle that a wizard has to come for it to begin, and s until the first of them turns in. */
@@ -210,6 +212,11 @@ function place(w: World, k: number): [number, number] {
 function turns(w: World, k: number, x: number, y: number): void {
   const turn = angleDiff(atan2Turns(y - at(w, k, P.y), x - at(w, k, P.x)), at(w, k, P.face));
   setP(w, k, P.face, (at(w, k, P.face) + Math.max(-0.02, Math.min(0.02, turn)) + 1) % 1);
+}
+
+/** All of them turn to a point where they stand, no faster than an animal at rest does. */
+export function herdLooks(w: World, x: number, y: number): void {
+  for (let k = 0; k < STAG.herd; k++) { const turn = angleDiff(atan2Turns(y - at(w, k, P.y), x - at(w, k, P.x)), at(w, k, P.face)); setP(w, k, P.face, (at(w, k, P.face) + Math.max(-STAG.looks / 60, Math.min(STAG.looks / 60, turn)) + 1) % 1); }
 }
 
 /** Steps animal k toward a point. True once it is there. */

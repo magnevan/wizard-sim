@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  ARCH, EL, EV, HOLDS, KIND, MAX_SEATS, N_EL, NO_INPUT, SUN, SUN_PHASE, T, WALL, createWorld, hashWorld, hoodless, loadRoom, markerOf, moment, restore, snapshot, step, sunNow, type World,
+  ARCH, BTN, EL, EV, HOLDS, KIND, MAX_SEATS, N_EL, NO_INPUT, SUN, SUN_PHASE, T, WALL, createWorld, hashWorld, hoodless, loadRoom, markerOf, moment, restore, snapshot, step, sunLine, sunNow, type World,
 } from '../src';
 import { applyHit } from '../src/hit';
 import { party, plays } from './pit-party';
@@ -41,6 +41,13 @@ describe('the light on the high priest', () => {
     let t = 0; until(w, 10, (v) => { t++; return v.walls.type[20] === WALL.none; });
     expect(t / 60).toBeGreaterThan(SUN.beam.eats - 0.5); expect(t / 60).toBeLessThan(SUN.beam.eats + 0.5);
   });
+  it('eats no faster through one that stops all three', () => {
+    const w = at('start'), d = spot(w, 'dais'), wl = w.walls; w.bodies.x[0] = spot(w, 'pit').x; w.bodies.y[0] = spot(w, 'pit').y + 12; until(w, 6, (v) => now(v).phase === SUN_PHASE.light && !moment(v) && now(v).t > 5);
+    wall(w, 20, { x: d.x, y: d.y - 2.4 }, d, 0.5); wl.x1[20] = d.x - 5; wl.x2[20] = d.x + 5; step(w, none);
+    expect(now(w).lit).toBe(false); expect(now(w).mirrors.map((m) => m.stopped)).toEqual([true, true, true]);
+    let t = 0; until(w, 10, (v) => { t++; return v.walls.type[20] === WALL.none; });
+    expect(t / 60).toBeGreaterThan(SUN.beam.eats - 0.5); expect(t / 60).toBeLessThan(SUN.beam.eats + 0.5);
+  });
   it('burns a wizard who walks into it, and none beside it', () => {
     const w = last(), a = spot(w, 'mirror-0'), b = spot(w, 'dais');
     const harm = (off: number): number => { const v = copy(w); v.bodies.x[0] = (a.x + b.x) / 2; v.bodies.y[0] = (a.y + b.y) / 2 + off; const was = v.bodies.hp[0]; for (let t = 0; t < 60; t++) { v.bodies.x[0] = (a.x + b.x) / 2; v.bodies.y[0] = (a.y + b.y) / 2 + off; step(v, none); } return was - v.bodies.hp[0]; };
@@ -73,19 +80,28 @@ describe('the mirrors', () => {
     for (const k of [1, 0, 2]) { expect(now(w).lit).toBe(true); breaks(w, k); expect(now(w).mirrors[k].body).toBe(-1); }
     expect(now(w).phase).toBe(SUN_PHASE.edge); expect(now(w).lit).toBe(false);
   });
-  it('one stands again when the party goes away', () => {
+  it('one stands again, cracked, when the party stays away, and none when it only steps back to heal', () => {
     const w = at('start'); w.bodies.y[0] = spot(w, 'pit').y + 12; until(w, 6, (v) => now(v).phase === SUN_PHASE.light && !moment(v) && now(v).t > 5);
     breaks(w, 1); breaks(w, 2);
     // (to the end of the path it came by)
-    until(w, SUN.away + 1, undefined, () => { w.bodies.x[0] = -2; w.bodies.y[0] = 34.5; });
+    const off = () => { w.bodies.x[0] = -2; w.bodies.y[0] = 34.5; };
+    until(w, 2, undefined, off); let marks = 0; const people = w.bodies.arch.filter((a, i) => w.bodies.kind[i] === KIND.enemy && a === ARCH.cultist).length;
+    until(w, 18, undefined, () => { off(); marks += now(w).marks.length; }); expect(marks).toBe(0); expect(w.bodies.arch.filter((a, i) => w.bodies.kind[i] === KIND.enemy && a === ARCH.cultist).length).toBeLessThanOrEqual(people);
+    expect(now(w).mirrors.map((m) => m.body >= 0)).toEqual([true, false, false]);
+    until(w, SUN.away - 19, undefined, off);
     expect(Math.hypot(w.bodies.x[0] - spot(w, 'pit').x, w.bodies.y[0] - spot(w, 'pit').y)).toBeGreaterThan(SUN.leaves);
-    expect(now(w).mirrors.map((m) => m.body >= 0)).toEqual([true, true, false]);
+    expect(now(w).mirrors.map((m) => m.body >= 0)).toEqual([true, true, false]); expect(now(w).mirrors.map((m) => m.cracked)).toEqual([false, true, false]); expect(now(w).mirrors[1].whole).toBeCloseTo(SUN.cracked);
   });
   it('none stands again when the party goes down', () => {
     const w = at('start'); w.bodies.y[0] = spot(w, 'pit').y + 12; until(w, 6, (v) => now(v).phase === SUN_PHASE.light && !moment(v) && now(v).t > 5);
     breaks(w, 1);
     for (let t = 0; t < T(12); t++) { if (t < 10) w.bodies.hp[0] = 0; step(w, none); }
     expect(now(w).phase).toBe(SUN_PHASE.light); expect(now(w).mirrors.map((m) => m.body >= 0)).toEqual([true, false, true]);
+  });
+  it('give a while without new people when one breaks', () => {
+    const w = at('start'); w.bodies.y[0] = spot(w, 'pit').y + 12; until(w, 6, (v) => now(v).phase === SUN_PHASE.light && !moment(v) && now(v).t > 5);
+    const people = (): number => w.bodies.arch.reduce((n, a, i) => n + +(i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && (a === ARCH.cultist || a === ARCH.cultBruiser)), 0);
+    until(w, 2); breaks(w, 1); const was = people(); until(w, SUN.lot.rest - 1); expect(people()).toBeLessThanOrEqual(was); until(w, 2); expect(people()).toBeGreaterThan(was);
   });
   it('bring the fight on when one is hurt from far away', () => {
     const w = at('start'); step(w, none); expect(now(w).phase).toBe(SUN_PHASE.waits);
@@ -105,13 +121,39 @@ describe('at the edge of the pit', () => {
     const open = hit(w, i, 1); until(w, SUN.holds.blind + 0.2);
     expect(now(w).holds).not.toBe(HOLDS.blind); expect(open).toBeGreaterThan(hit(w, i, 1));
   });
+  /** Beaten at the pit's edge, with `far` a second wizard who is off somewhere. */
+  const beaten = (far = false): World => {
+    const w = at('edge', far ? 2 : 1); until(w, 6, (v) => !moment(v) && now(v).t > 200, () => { w.bodies.x[0] = spot(w, 'pit').x + 13; w.bodies.y[0] = spot(w, 'pit').y; });
+    if (far) { w.bodies.x[1] = w.bodies.x[now(w).priest]; w.bodies.y[1] = w.bodies.y[now(w).priest] + 40; }
+    w.bodies.hp[now(w).priest] = 1; step(w, none); expect(now(w).phase).toBe(SUN_PHASE.won); return w;
+  };
+  it('has him ask whether it is dark once the lid is on, also when they go on at once', () => {
+    const w = beaten(); expect(moment(w)?.name).toBe('sunLid');
+    const self = none.map((n, s) => (s ? n : { ...n, buttons: BTN.self })); for (let t = 0; t < 40 && moment(w); t++) step(w, self);
+    expect(moment(w)).toBeUndefined(); step(w, none); expect(now(w).lid).toBe(1); expect(sunLine(w)?.text).toMatch(/dark for everybody/);
+    until(w, 3); expect(now(w).shut).toBe(0); expect(sunLine(w)?.text).toMatch(/dark for everybody/); until(w, 1); expect(now(w).shut).toBeGreaterThan(0);
+  });
+  it('and when nothing stands still, because somebody is far off', () => {
+    const w = beaten(true); expect(moment(w)).toBeUndefined(); expect(now(w).lid).toBe(0);
+    until(w, 3); expect(now(w).lid).toBeGreaterThan(0.3); expect(now(w).lid).toBeLessThan(1); until(w, 2.2); expect(now(w).lid).toBe(1); expect(sunLine(w)?.text).toMatch(/dark for everybody/);
+  });
+  it('he says once that he goes down to it, however often the party falls there', () => {
+    const w = at('edge'); w.bodies.x[0] = spot(w, 'pit').x + 13; w.bodies.y[0] = spot(w, 'pit').y; until(w, 6, (v) => !moment(v) && now(v).t > 200);
+    const said = new Set<string>(); for (let t = 0; t < T(14); t++) { if (t < 10) w.bodies.hp[0] = 0; step(w, none); const l = sunLine(w); if (l) said.add(l.text); }
+    expect(now(w).phase).toBe(SUN_PHASE.edge); expect(now(w).hp).toBe(1 * SUN.half); expect([...said].join()).not.toMatch(/I go down to it/);
+  });
   it('is over when his health is gone: he lives, nobody of his is left to fight, and the lid goes on', () => {
     const w = at('edge'); w.bodies.x[0] = spot(w, 'pit').x + 13; w.bodies.y[0] = spot(w, 'pit').y; until(w, 6, (v) => !moment(v) && now(v).t > 200);
     const i = now(w).priest;
     until(w, 30, (v) => now(v).phase === SUN_PHASE.won, () => { if (!now(w).lit) hit(w, i, 5); });
     expect(now(w).phase).toBe(SUN_PHASE.won); expect(w.bodies.kind[i]).toBe(KIND.enemy);
     expect([...w.bodies.kind.keys()].filter((k) => k !== i && k >= MAX_SEATS && w.bodies.kind[k] === KIND.enemy)).toEqual([]);
-    until(w, 14, (v) => now(v).lid === 1); expect(now(w).lid).toBe(1);
+    // (all stands still for the lid, and he speaks as it lies shut; then he gets up and goes)
+    expect(moment(w)?.name).toBe('sunLid'); expect(now(w).lid).toBe(0);
+    until(w, 3); expect(moment(w)?.name).toBe('sunLid'); expect(now(w).lid).toBeGreaterThan(0.3); expect(sunLine(w)).toBeUndefined();
+    until(w, 2.2); expect(now(w).lid).toBe(1); expect(sunLine(w)?.text).toMatch(/dark for everybody/);
+    until(w, 4); expect(moment(w)).toBeUndefined(); expect(now(w).lid).toBe(1); expect(now(w).priest).toBe(i);
+    expect(until(w, 22, (v) => now(v).priest < 0)).toBe(true); expect(w.bodies.kind[i]).toBe(KIND.none); expect(now(w).phase).toBe(SUN_PHASE.won);
     expect(until(w, SUN.won + 2, (v) => now(v).phase === SUN_PHASE.waits)).toBe(true);
   });
 });

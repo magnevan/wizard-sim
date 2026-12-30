@@ -28,10 +28,12 @@ export const MOMENTS = {
   gift: { id: 5, clip: 'gather', s: 4.2 },
   /** The Landlord tears the brass arm out of the square, and later it slips from his hands (landlord.ts). */
   armTorn: { id: 22, clip: 'tears', s: 3.6 }, armSlips: { id: 23, clip: 'slips', s: 3.2 },
+  /** He is beaten, and sits down in his empty lake. (`seen` has 32 bits, and this takes the last.) */
+  lordSits: { id: 31, clip: 'beaten', s: 3.4 },
   /** The goblin on the wagon reads how the battle goes, before each round, and what the letters really say when it is over (sledge.ts). */
   letterLines: { id: 7, clip: 'reads', s: 4 }, letterWagon: { id: 8, clip: 'reads', s: 3.6 }, letterNot: { id: 9, clip: 'reads', s: 5 }, letterHome: { id: 10, clip: 'reads', s: 6 },
-  /** The high priest in the light of his mirrors, as he goes down to the pit, and when the lid is on it (sun.ts). */
-  sunLit: { id: 16, clip: 'raise', s: 3.4 }, sunDown: { id: 17, clip: 'lost', s: 3 }, sunLid: { id: 18, clip: 'kneel', s: 5.5 },
+  /** The high priest in the light of his mirrors, as he goes down to the pit, and as the lid goes on it (sun.ts). */
+  sunLit: { id: 16, clip: 'raise', s: 3.4 }, sunDown: { id: 17, clip: 'lost', s: 3 }, sunLid: { id: 18, clip: 'kneel', s: 8 },
   /** King Sverre blows his horn, and Yrsa sinks to her knees (oath-king.ts). */
   horn: { id: 6, clip: 'kneel', s: 5 },
   /** The white stag is up again and calls the wolves; it strikes the ground, and the stones crack; and with its antlers back the curse goes out of it and its herd (stag.ts). It is no body with clips: view3d/stag-moments.ts moves it. */
@@ -88,6 +90,9 @@ export function moment(w: World): { name: MomentName; by: number; clip: string; 
   const name = NAMES[m.n[MS.on] - 1], { clip, s } = MOMENTS[name];
   return { name, by: m.n[MS.by], clip, t: m.n[MS.t] / SIM_HZ, s, pass: (seat) => (m.pass[seat] === STALE ? 0 : Math.min(1, m.pass[seat] / (MOMENT.pass * SIM_HZ))) };
 }
+
+/** s that the last one went on, which is less than its length if everybody wanted to go on. */
+export const momentRan = (w: World): number => (w.moment?.n[MS.t] ?? 0) / SIM_HZ;
 
 /** One step of the moment that is on, in place of the world's own. False when none is. */
 export function tickMoment(w: World, given: readonly PlayerInput[]): boolean {

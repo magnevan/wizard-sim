@@ -54,8 +54,8 @@ export const LONG_FURROW = {
   sees: 34,
 } as const;
 
-/** Slots: the tick a wizard first had the bell, plus one; the end the runner makes for (0 or 1); the body that had the bell last, plus one; the tick one fell with it, plus one; the tick he lay down at his door, plus one; ticks the load has been on fire, and the tick it went up, plus one; ticks the ox hasn't got on; whether he is shouldering his way; and ticks he has stood in the yard with somebody still about there. */
-const F = { had: 0, to: 1, last: 2, fell: 3, home: 4, heat: 5, burnt: 6, still: 7, shoves: 8, waits: 9, size: 10 } as const;
+/** Slots: the tick a wizard first had the bell, plus one; the end the runner makes for (0 or 1); the body that had the bell last, plus one; the tick one fell with it, plus one; the tick he lay down at his door, plus one; ticks the load has been on fire, and the tick it went up, plus one; ticks the ox hasn't got on; whether he is shouldering his way; and ticks he has stood in the yard with somebody still about there.; and the tick one last handed it on to a rested one, plus one. */
+const F = { had: 0, to: 1, last: 2, fell: 3, home: 4, heat: 5, burnt: 6, still: 7, shoves: 8, waits: 9, gave: 10, size: 11 } as const;
 /** `at`: where the ox was when he last got on. */
 export interface LongFurrow { state: Int32Array; at: Float64Array }
 
@@ -200,7 +200,7 @@ function tickBell(w: World): void {
     const pts = run(w, 'bell-walk'), end = pts[f[F.to] ? pts.length - 1 : 0];
     if (len(b.x[t.by] - end.x, b.y[t.by] - end.y) > LONG_FURROW.hands) return;
     const [next, d] = runnerNear(w, end, t.by);
-    if (next >= 0 && d < 7) giveThing(w, t.k, next);
+    if (next >= 0 && d < 7) { giveThing(w, t.k, next); f[F.gave] = w.clock[0] + 1; }
     f[F.to] = 1 - f[F.to];
     return;
   }
@@ -254,12 +254,13 @@ function roadBy(w: World, x: number, y: number): Spot | undefined {
   return best;
 }
 
-/** What the one who had the bell calls as he falls, for a screen near it. */
+/** What is called about the bell, for a screen near it: by the one who had it as he falls, to whoever is left to take it, and by one who hands it on at an end of the stretch. */
 export function bellLine(w: World, seats: readonly number[]): FolkLine | undefined {
-  const at = (w.furrow?.state[F.fell] ?? 0) - 1;
-  if (at < 0 || w.clock[0] - at > T(LONG_FURROW.said)) return undefined;
-  const t = bell(w);
-  return seats.some((s) => len(w.bodies.x[s] - t.x, w.bodies.y[s] - t.y) < 30) ? { key: `bell/${at}`, who: 'Goblin', text: "Take it! Don't stop walking!", body: -1, at: [t.x, t.y] } : undefined;
+  if (!w.furrow || bellTaken(w)) return undefined;
+  const f = w.furrow.state, fell = f[F.fell] >= f[F.gave], at = Math.max(f[F.fell], f[F.gave]) - 1, t = bell(w);
+  if (at < 0 || w.clock[0] - at > T(LONG_FURROW.said) || !seats.some((s) => len(w.bodies.x[s] - t.x, w.bodies.y[s] - t.y) < 30)) return undefined;
+  const text = !fell ? 'Your turn! Keep him walking!' : runnerNear(w, t)[0] >= 0 ? "Take it! Don't stop walking!" : 'Nobody left... to walk him...';
+  return { key: `bell/${at}`, who: 'Goblin', text, body: -1, at: [t.x, t.y] };
 }
 
 /** The markers of the yard, which the generator lays round the farm's own middle, whichever way its road runs. */

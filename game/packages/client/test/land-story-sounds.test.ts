@@ -1,8 +1,8 @@
 /** The land stories as they are heard: the chief in his chair (job-sounds.ts) and the yoke with its roots (furrow-sounds.ts). */
 import { describe, expect, it } from 'vitest';
-import { ARCH, CHAIR_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, T, THING, YOKE_PHASE, chairNow, createWorld, furrowSite, markerOf, moveThing, step, thingOf, yokeNow, type Room, type World } from '@wizard-sim/sim';
+import { ARCH, CHAIR_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, T, THING, YOKE_PHASE, chairNow, createWorld, furrowSite, markerOf, moveThing, oxNow, step, thingOf, yokeNow, type Room, type World } from '@wizard-sim/sim';
 import { registerRoom, ROOMS } from '../../sim/src/world';
-import { FurrowSounds } from '../src/audio/furrow-sounds';
+import { FURROW_SOUNDS, FurrowSounds } from '../src/audio/furrow-sounds';
 import { JobSounds } from '../src/audio/job-sounds';
 import type { Beat } from '../src/audio/set-pieces';
 import { StagSounds } from '../src/audio/stag-sounds';
@@ -51,8 +51,8 @@ describe('the yoke', () => {
     const pulls = [...begins, ...run(8)]; // (he may lean on one before the bell calls him)
     expect(pulls.filter((n) => n === 'root:taut').length).toBeGreaterThanOrEqual(1);
     expect(pulls.filter((n) => n === 'root:taut').length).toBeLessThanOrEqual(2);
-    // he strains on, and nothing new happens
-    expect(run(2).filter((n) => !n.startsWith('thorns'))).toEqual([]);
+    // he strains on, his hooves slipping, and nothing new happens
+    expect(run(2).filter((n) => !n.startsWith('thorns') && n !== 'ox:step')).toEqual([]);
     const roots = (): number[] => [...b.kind.keys()].filter((i) => b.kind[i] === KIND.enemy && b.arch[i] === ARCH.yokeRoot);
     const before = yokeNow(w)!.roots.length;
     for (const i of roots()) b.hp[i] = 0;
@@ -65,6 +65,20 @@ describe('the yoke', () => {
     go(3);
     moveThing(w, thingOf(w, THING.bell)!.k, hook.x, hook.y, true);
     expect(go(25).filter((n) => n === 'root:bite')).toHaveLength(1);
+  });
+});
+
+describe('the ox', () => {
+  it('is heard as he walks, by the ground he covers', () => {
+    const w = createWorld(11, 1, { room: 'furrow' }), s = new FurrowSounds(seeded(3)), b = w.bodies;
+    w.yoke = null;
+    const run = (secs: number): { heard: string[]; went: number } => { const heard: string[] = [], from = oxNow(w)!.went; for (let t = 0; t < T(secs); t++) { b.hp[0] = b.maxHp[0]; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) b.kind[i] = KIND.none; step(w, still); heard.push(...names(s.step(w, 1 / 60))); } return { heard, went: oxNow(w)!.went - from }; };
+    run(4);
+    const o = oxNow(w)!, turn = o.face * Math.PI * 2;
+    moveThing(w, thingOf(w, THING.bell)!.k, o.chest[0] + Math.cos(turn) * 16, o.chest[1] + Math.sin(turn) * 16);
+    const { heard, went } = run(6);
+    expect(went).toBeGreaterThan(4);
+    expect(Math.abs(heard.filter((n) => n === 'ox:step').length - went / FURROW_SOUNDS.stride)).toBeLessThan(1.5);
   });
 });
 

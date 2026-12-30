@@ -1,16 +1,17 @@
 /**
  * What the goblins with a job sound like beyond their blows (enemy-voices.ts has those): the war drum struck and broken, the
- * great crossbow winched back, the rider's bow, the chief's chair, and the bees round you. Pure, like the set pieces: it reads the sim's state
+ * great crossbow winched back, the highwaymen's, the rider's bow, the chief's chair, and the bees round you. Pure, like the set pieces: it reads the sim's state
  * against the last shown step. why: design/2026-12-26-the-road-has-sounds, design/2026-12-29-the-land-stories-are-heard
  */
 import { AI, ARCH, CHAIR_PHASE, chairNow, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, T, moment, type World } from '@wizard-sim/sim';
 import { sinceBeat } from '../view3d/war-beat';
-import { composeBees, composeChair, composeDrumBeat, composeReload, composeStrike } from './recipes';
+import { CROSSBOW } from '../scene-times';
+import { composeBees, composeChair, composeCrossbowReload, composeDrumBeat, composeReload, composeStrike } from './recipes';
 import type { Beat, Hum } from './set-pieces';
 import type { Listener, Rand } from './variation';
 
-/** s after its shot that the crossbow is heard being winched back. */
-const WINCHES = 0.9;
+/** s after its shot that a crossbow is heard being drawn back: the great one on its cart, and a highwayman's, once its kick is over. */
+const WINCHES: Readonly<Partial<Record<number, number>>> = { [ARCH.boltcart]: 0.9, [ARCH.highwayman]: CROSSBOW.kicks - CROSSBOW.looses };
 /** u from you that bees are heard, and how many swarms at once. */
 const BEES = { near: 16, most: 2, /** One that is sounding counts as this much nearer, so that two at the same distance don't take turns. */ stays: 0.7 };
 
@@ -37,8 +38,8 @@ export class JobSounds {
       const n = up && b.arch[i] === ARCH.wardrum ? sinceBeat(w, i) : Infinity;
       if (n < beats[i] && n < 0.2 && !first) out.push({ x: b.x[i], y: b.y[i], make: () => composeDrumBeat(r) });
       beats[i] = n;
-      const s = up && b.arch[i] === ARCH.boltcart && b.ai[i] === AI.cooldown ? b.aiT[i] : 0;
-      if (s >= T(WINCHES) && wound[i] < T(WINCHES) && wound[i] > 0) out.push({ x: b.x[i], y: b.y[i], group: 'attack', make: () => composeReload(r) });
+      const after = WINCHES[b.arch[i]], s = up && after && b.ai[i] === AI.cooldown ? b.aiT[i] : 0, great = b.arch[i] === ARCH.boltcart;
+      if (after && s >= T(after) && wound[i] < T(after) && wound[i] > 0) out.push({ x: b.x[i], y: b.y[i], group: 'attack', make: () => (great ? composeReload(r) : composeCrossbowReload(r)) });
       wound[i] = s;
     }
     // the chief: his chair comes down with a crash and is heaved up again, he grunts as he throws, and in the end he sits down and sulks

@@ -176,10 +176,12 @@ export class PaintedHud {
     return [this.wards.at(px - this.wardsX, py - ROW.y), this.bindings.at(px - ROW.x, py - ROW.y)];
   }
 
-  /** Shows and gives the thing to use once under the pointer, 0 for none. */
-  private overThing(): number { const p = this.pointer, k = p && this.shown && !this.blocked?.() ? this.worn.thingAt(p[0], p[1]) : 0; this.worn.hover(k); return k; }
-  /** A number key: a thing under the pointer is on it from now on. */
-  number(n: number): boolean { return this.overThing() > 0 && this.worn.number(n); }
+  /** What of the worn and the carried lies under the pointer, which then says what it is (WornChips.over). */
+  private overThing(): void { const p = this.pointer, k = p && this.shown && !this.blocked?.() ? this.worn.at(p[0], p[1]) : 0; this.worn.hover(k, this.lastT); if (k) this.worn.free = this.calm(); }
+  /** A number key: a thing under the pointer is on it from now on, while it is calm. Otherwise the key uses what is on it, wherever you aim. */
+  number(n: number): boolean { this.stillOver(); const moved = this.worn.number(n); if (moved) this.overThing(); return moved; }
+  /** With the pointer lying still: whether a panel has come over the view, and whether it is calm. (No hit test, so no layout in a frame.) */
+  private stillOver(): void { if (!this.worn.pointed) return; if (this.blocked?.()) this.worn.hover(0); else this.worn.free = this.calm(); }
 
   private hover(e: PointerEvent): void {
     const [chip, ring] = e.buttons === 0 ? this.overChips(e) : [-1, -1];
@@ -190,12 +192,14 @@ export class PaintedHud {
   }
 
   private down(e: PointerEvent): void {
+    this.pointer = null; this.overThing();
     this.press = e.button === 0 && e.buttons === 1 && !e.shiftKey && this.overKeys(e) && this.quiet() ? { x: e.clientX, y: e.clientY, ms: e.timeStamp } : null;
   }
 
   private up(e: PointerEvent): void {
     const p = this.press;
     this.press = null;
+    if (e.buttons === 0 && e.target === this.field) { this.pointer = [e.clientX, e.clientY]; this.overThing(); }
     if (!p || e.button !== 0 || e.timeStamp - p.ms > CLICK_MS || Math.hypot(e.clientX - p.x, e.clientY - p.y) > CLICK_PX || !this.overKeys(e) || !this.calm()) return;
     this.hintOn = false; this.hint.classList.remove('on');
     this.onRebind!();
@@ -304,7 +308,7 @@ export class PaintedHud {
       else if (element === 'sigil') { cap.pool(max, sigils.v, sigils.limit); }
       else cap.pool(Math.round(max), have, limit);
     }
-    this.bindings.update(w, i); this.worn.update(w, i, t); this.numbers.update(w, i, t);
+    this.stillOver(); this.bindings.update(w, i); this.worn.update(w, i, t); this.numbers.update(w, i, t);
     const from = ROW.x + this.bindings.width;
     if (from !== this.wardsX) { this.wardsX = from; this.wards.root.style.left = `${from}px`; }
     this.wards.update(w, i, ROW.x + ROW.w - from, this.bindings.width > 0);

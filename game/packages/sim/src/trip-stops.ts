@@ -209,7 +209,7 @@ export const STOPS: readonly Stop[] = [
     id: 'barrow', at: 'barrow', out: 'barrow-tied', name: 'the necromancer at the stones', offRoad: true,
     crews: [{ sees: 11, rounds: true }, { sees: 9, follows: { crew: 0, secs: 4, heard: true } }, { sees: 9, rises: true, follows: { crew: 1, secs: 4 } }, { sees: 12, rises: true }, { sees: 12, rises: true }, { sees: 12, rises: true }],
     warded: { by: 2, open: 6, health: 2.25, away: 40, chase: 14, every: 10, rounds: [
-      { crew: 2, to: 0.8, friends: 0, says: 'Next page. Sir Edric. Sir Osmund. Up you get.', moment: 'knights' }, { crew: 3, to: 0.6, friends: 1, steps: 0.67, mends: "You're coming apart, sir. Hold still.", says: 'Everybody, then. From the top.', moment: 'everybody' }, { crew: 4, to: 0, friends: 2, then: { crew: 5, left: 2, friends: 1 }, says: "No. There's always a name before mine.", moment: 'alone' },
+      { crew: 2, to: 0.8, friends: 0, says: 'Next page. Sir Edric. Sir Osmund. Up you get.', moment: 'knights' }, { crew: 3, to: 0.6, friends: 1, steps: 0.67, mends: "You're coming apart, sir. Hold still.", says: 'Everybody, then. From the top.', moment: 'everybody' }, { crew: 4, to: 0, friends: 2, then: { crew: 5, left: 2, friends: 1 }, says: "No. Somebody always goes before me. Always.", moment: 'alone' },
     ] },
     who: [
       ['barrow-guard-0', ARCH.skeleton, 0], ['barrow-guard-1', ARCH.skeleton, 0],

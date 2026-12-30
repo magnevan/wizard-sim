@@ -72,12 +72,12 @@ export const TALES: Readonly<Record<string, Tale>> = {
         first: [[{ by: A, text: "The miller's girl is out on the road with her cart. She won't come in.", secs: 4.4 }, { by: O, text: 'They had her brother off it. In broad daylight.', secs: 3.6 }]],
       },
       besieged: {
-        first: [[{ by: A, text: 'That one by the well is my grandfather. We buried him in the spring.', secs: 4.4 }, { by: O, text: "He came for my brother by name. He had it in a book.", secs: 4 }]],
-        tells: [{ stop: 'barrow', say: { by: A, text: "He's at the old stones with it, {way} of here. The dead only do as they're told.", secs: 5 } }],
+        first: [[{ by: A, text: 'That one by the well is my husband. We buried him in the spring.', secs: 4.4 }, { by: O, text: "A man read my brother's name out of a book, and the goblins took him away.", secs: 4.6 }]],
+        tells: [{ stop: 'barrow', say: { by: A, text: "The man with the book is at the old stones, {way} of here. He's the one waking them.", secs: 5 } }],
       },
     },
     after: {
-      barrow: { hands: { by: A, text: "I tore my page out. The one with my name on it. You have it. I'm not reading it.", secs: 4.4, item: true } },
+      barrow: { hands: { by: A, text: "I tore out the page with my name on it. You keep it. I don't want it in the house.", secs: 5, item: true } },
       calm: {
         first: [[{ by: A, text: "Oren's back. He says the market was closed.", secs: 3.6 }, { by: O, text: 'He walked in with the goose under his arm and asked what was for supper.', secs: 4.2 }]],
         tells: [],
@@ -89,9 +89,9 @@ export const TALES: Readonly<Record<string, Tale>> = {
         words: ["We've had no trouble here. Touch wood.", 'The road sounds like a road again.', "Mind the beans. They're just coming up.", "One of them paid me for the hen. A goblin!"],
       },
       besieged: {
-        first: [[{ by: A, text: 'They lay down. In the middle of the street, all of them at once.', secs: 4 }, { by: O, text: "Grandfather's back where he belongs. We've put a heavier stone on.", secs: 4.2 }]],
+        first: [[{ by: A, text: 'They lay down. In the middle of the street, all of them at once.', secs: 4 }, { by: O, text: "The old man's back where he belongs. We've put a heavier stone on.", secs: 4.2 }]],
         tells: [],
-        words: ["Grandfather's back where he belongs. We've put a heavier stone on.", "We'll bury them properly this time.", 'I still count them at night. It comes out right now.', 'Thank you. I mean it.'],
+        words: ["The old man's back where he belongs. We've put a heavier stone on.", "We'll bury them properly this time.", 'I still count them at night. It comes out right now.', 'Thank you. I mean it.'],
       },
     },
   },

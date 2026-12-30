@@ -334,6 +334,8 @@ async function boot(): Promise<void> {
   let switchSeq = 0;
   /** The land the party goes to next, fetched as they come near a road that leaves this one (sim onward.ts). */
   let nextLand: Promise<Scenario> | undefined;
+  /** The way out it was fetched for: another one leads another way. */
+  let nextWay = -1;
   /** No new land before this time (ms), after one that could not be loaded. */
   let notBefore = 0;
   let saidOnward: string | undefined;
@@ -342,7 +344,9 @@ async function boot(): Promise<void> {
     if (!world.trip || headless) return;
     const says = onwardSays(world);
     if (says !== saidOnward) { saidOnward = says; const text = says && ONWARD_SAYS[says]; if (text) flashNote(text); }
-    if (!nextLand && follows() && world.clock[0] % 30 === 0 && nearOnward(world, 90)) nextLand = rollLand(ANY_WIDE, world.def.id);
+    if (leaving || !follows() || world.clock[0] % 30 !== 0) return;
+    const way = nearOnward(world, 90);
+    if (way && !(nextLand && nextWay === way.n)) { nextWay = way.n; nextLand = rollLand(ANY_WIDE, world.def.id, way.heading); }
   };
   /** Online the host takes everybody along. */
   const follows = (): boolean => net?.state !== 'playing' || net.isHost;
@@ -354,7 +358,7 @@ async function boot(): Promise<void> {
       if (!follows() || performance.now() < notBefore) return;
       leaving = true;
       const seq = ++switchSeq, party: PartyState = { v: 1, pools: {}, road: onwardCarry(world) };
-      void (nextLand ?? rollLand(ANY_WIDE, world.def.id)).then((l) => { nextLand = undefined; if (seq === switchSeq) switchScenario(l, undefined, party); });
+      void (nextLand ?? rollLand(ANY_WIDE, world.def.id, nearOnward(world, 200)?.heading)).then((l) => { nextLand = undefined; if (seq === switchSeq) switchScenario(l, undefined, party); });
       return;
     }
     leaving = true;
@@ -664,7 +668,7 @@ async function boot(): Promise<void> {
     if (view.busy) spikes?.skip(); else spikes?.start(now, world.clock[0]);
     prof.begin('menu'); menu!.frame(now); prof.end();
     const busy = view.busy;
-    loading?.frame(now, busy, () => scenario.name);
+    loading?.frame(now, busy, () => (world.trip?.onward[1] ? 'The road goes on' : scenario.name), !!world.trip?.onward[1]);
     prof.begin('sim');
     try {
     hush(!!fights?.ahead);

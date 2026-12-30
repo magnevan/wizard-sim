@@ -4,7 +4,8 @@
  * wait passes SHOW_AFTER, so a quick switch doesn't flash. It lists the load's stages (load-timing.ts): the ones done
  * with their times, the one under way with what it is on, then the files, the longest freeze and any time in a hidden
  * tab, all of which Copy puts on the clipboard. The clocks and the bar's motion are CSS transforms, which the browser
- * can move without the page's script, so they run on through a freeze. Colours are the Esc menu's (menu.ts COL).
+ * can move without the page's script, so they run on through a freeze. Between one land and the next (`travel`) it is only the dark
+ * the party walked into, a line and a thin bar; what the load did can still be copied from the F4 panel. Colours are the Esc menu's (menu.ts COL).
  * why: code/2026-12-22-loading-detail
  */
 import { STAGES, STAGE_TEXT, filesText, freezeText, loadReport, loadTiming, nowText, secs, type Stage } from './load-timing';
@@ -37,6 +38,12 @@ const CSS = `
 .ld button { width: auto; align-self: center; font: inherit; color: #cfc9e6; background: #2a2540; border: 1px solid #3c3552; padding: 4px 12px; cursor: pointer; }
 .ld-clock { display: inline-flex; height: 1.5em; line-height: 1.5em; overflow: hidden; }
 .ld-clock span { white-space: pre; height: max-content; animation: ld-roll linear infinite; }
+/* (the dark of view3d/hud3d.ts, which it takes over from and gives way to) */
+.ld.travel { background: #04040c; }
+.ld.travel > :not(.ld-head):not(.ld-bar), .ld.travel .ld-head .ld-clock { display: none; }
+.ld.travel .ld-head { justify-content: center; font-size: 16px; color: #a9a3bd; }
+.ld.travel .ld-bar { width: min(220px, 60vw); height: 3px; border: 0; background: #1a1726; }
+.ld.travel .ld-bar div { background: #8a8498; }
 @keyframes ld-roll { to { transform: translateY(-100%); } }
 `;
 
@@ -100,9 +107,10 @@ export class LoadingScreen {
 
   get visible(): boolean { return this.shown; }
 
-  /** Cover the game now, loading `title` (a room's name). */
-  show(title: string): void {
+  /** Cover the game now, loading `title` (a room's name); `travel`: they are walking there from another land. */
+  show(title: string, travel = false): void {
     clearTimeout(this.hideTimer);
+    this.el.classList.toggle('travel', travel);
     this.titleEl.textContent = title;
     if (!this.shown) { this.shown = true; requestAnimationFrame(this.tick); }
     this.el.style.display = 'flex';
@@ -121,10 +129,10 @@ export class LoadingScreen {
   }
 
   /** Once a frame of the game: follows the view's busy state (room changes). */
-  frame(now: number, busy: boolean, title: () => string): void {
+  frame(now: number, busy: boolean, title: () => string, travel = false): void {
     if (busy && !this.shown) {
       if (this.busySince < 0) this.busySince = now;
-      else if (now - this.busySince >= SHOW_AFTER) this.show(title());
+      else if (now - this.busySince >= SHOW_AFTER) this.show(title(), travel);
     } else if (!busy) {
       this.busySince = -1;
       if (this.shown) this.hide();

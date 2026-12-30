@@ -120,11 +120,11 @@ async function worker() {
   process.send({ ready: true });
 }
 
-/** Writes index.json: the lands that lie there, and which of them tell a story (the marker `tale-<trouble>`, region-scene.mjs). */
+/** Writes index.json: the lands that lie there, which of them tell a story (the marker `tale-<trouble>`, region-scene.mjs), and which way one walks into each wide one (radians). */
 function list() {
-  const lands = readdirSync(OUT).filter((f) => /^land[0-9a-f]{8}\.json$/.test(f)).map((f) => f.slice(0, -5)).sort(), stories = {};
-  for (const id of lands.filter(isWide)) { const tale = JSON.parse(readFileSync(join(OUT, `${id}.json`), 'utf8')).room.markers.find((m) => m.id.startsWith('tale-')); if (tale) stories[id] = tale.id.slice(5); }
-  writeFileSync(join(OUT, 'index.json'), JSON.stringify({ lands, stories }));
+  const lands = readdirSync(OUT).filter((f) => /^land[0-9a-f]{8}\.json$/.test(f)).map((f) => f.slice(0, -5)).sort(), stories = {}, ways = {};
+  for (const id of lands.filter(isWide)) { const { room } = JSON.parse(readFileSync(join(OUT, `${id}.json`), 'utf8')), tale = room.markers.find((m) => m.id.startsWith('tale-')), [a, , b] = room.starts; if (a && b) ways[id] = +Math.atan2(b[1] - a[1], b[0] - a[0]).toFixed(2); if (tale) stories[id] = tale.id.slice(5); }
+  writeFileSync(join(OUT, 'index.json'), JSON.stringify({ lands, stories, ways }));
   return lands;
 }
 

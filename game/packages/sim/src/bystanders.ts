@@ -40,8 +40,8 @@ export const BYSTANDERS = {
   near: 2.5, beside: 1.7, deeper: 0.9, speaks: 30, tires: 9,
   /** u from the one who speaks that a line begins, and that it is read at; s between two. */
   begins: 12, reads: 22, gap: 0.35, hands: 1.7,
-  /** u at which they speak to a wizard with something between the two, such as the post of a gate. */
-  across: 6,
+  /** u at which they speak to a wizard with something between the two, such as the post of a gate; and those who stay where they stand, who don't have to come up to anybody. */
+  across: 6, stood: 12,
   /** Shares of their run: up to you, and about their day. */
   comes: 0.6, pace: 0.38,
   /** Turns per s they turn, and u at which they go round a wizard. */
@@ -227,7 +227,7 @@ export const CROWDS: readonly Crowd[] = [
   },
   {
     id: 'calm-gate-left', caught: [], calm: true, stays: true, cast: [15], names: ['Goblin'], when: 'after',
-    first: [[]], tells: [], else: VILLAGE_ELSE, gift: [],
+    first: [[{ by: A, text: "He's gone {way:calm-back}, with a sack. He's giving it all back. On purpose!", secs: 4.4 }]], tells: [], else: VILLAGE_ELSE, gift: [],
     words: ['Two coins? No. No coins. You just go through.', 'I like the gate. I open it. I shut it.', "I'm not asleep. I'm never asleep."],
   },
   {
@@ -264,12 +264,12 @@ export const CROWDS: readonly Crowd[] = [
     words: ["The goblins took them. Good riddance. Don't bring them back here!", 'They hung there one night, dripping. On my door!', "Out after dark? Put Fire in whatever you're holding. Wolves can't stand it.", "They're no braver than us, those goblins. They keep fires all round their camp at night. Pour water on one, I say, and see who comes to visit."],
   },
   {
-    id: 'calm-lit', caught: [], calm: true, stays: true, rooted: true, cast: [13, 1, 12, 11], names: ['Halvard', 'Signe', 'Edda', 'Per'], when: 'after',
-    first: [[{ by: A, text: "One night a year. I've had it put on a sign.", secs: 3.4 }, { by: O, text: "It walked right down the middle. Everybody got theirs back. Per's is a bit long.", secs: 4.6 }]],
+    id: 'calm-lit', caught: [], calm: true, stays: true, rooted: true, cast: [13, 1, 11, 12], names: ['Halvard', 'Signe', 'Per', 'Edda'], when: 'after',
+    first: [[{ by: O, text: "They're staying lit! It wasn't the oil!", secs: 3 }, { by: A, text: "One night a year. I've had it put on a sign.", secs: 3.4 }, { by: O, text: "It walked right down the middle. Everybody got theirs back. Per's is a bit long.", secs: 4.6 }]],
     tells: [], else: VILLAGE_ELSE,
-    hands: { by: O, text: "Take my can. I won't be needing it. I said it wasn't the oil.", secs: 4, does: D.gives, item: true },
+    hands: { by: O, text: "Take my can. I won't be needing it.", secs: 3, does: D.gives, item: true },
     gift: [{ by: O, text: "And this was for the oil. We won't need so much now.", secs: 3.4, does: D.gives, gives: [['coin', 20], ['provisions', 2]] }],
-    words: ['Nobody shoots anything on market day. That is on the sign too.', "They're staying lit! It wasn't the oil!", 'You can put your hand on them. Warm as bread.', 'Signe does the ladder now. I hold it.'],
+    words: ['Nobody shoots anything on market day. That is on the sign too.', "I still say good evening to them. You get used to it.", 'Signe does the ladder now. I hold it.', 'You can put your hand on them. Warm as bread.'],
   },
   {
     id: 'calm-bo', caught: [], calm: true, stays: true, rooted: true, cast: [0], names: ['Bo'], when: 'carter',
@@ -580,9 +580,9 @@ function talksNear(w: World, g: number, q: number): boolean {
 }
 /** The two nearest the party who can see it have the word, if the first is within `d` u; were there any? */
 function speakers(w: World, g: number, d: number): boolean {
-  const f = w.folk!.crowd, b = w.bodies, by: [number, number][] = [], { cast, high } = LIST[g].c, speaks = (n: number): boolean => (high || works(w, g, n)) && (!!cast || !isGlad(lookOf(w, g, n)));
+  const f = w.folk!.crowd, b = w.bodies, by: [number, number][] = [], { cast, high } = LIST[g].c, speaks = (n: number): boolean => (high || works(w, g, n) || (!!cast && !n)) && (!!cast || !isGlad(lookOf(w, g, n)));
   if (LIST.some((_, q) => q !== g && talksNear(w, g, q))) return false; // (one thing told at a time)
-  each(w, g, (n, i) => { const [seat, e] = nearest(w, b.x[i], b.y[i]); if (seat >= 0 && speaks(n) && (high || e < B.across || clearWay(w, b.x[i], b.y[i], b.x[seat], b.y[seat]))) by.push([e, n]); });
+  each(w, g, (n, i) => { const [seat, e] = nearest(w, b.x[i], b.y[i]); if (seat >= 0 && speaks(n) && (high || e < (LIST[g].c.rooted ? B.stood : B.across) || clearWay(w, b.x[i], b.y[i], b.x[seat], b.y[seat]))) by.push([e, n]); });
   by.sort((p, q) => p[0] - q[0] || p[1] - q[1]);
   if (cast) { const near = by[0]?.[0]; by.sort((p, q) => p[1] - q[1]); if (by.length) by[0][0] = near; } // (each has their own words)
   if (!by.length || by[0][0] > d) return false;

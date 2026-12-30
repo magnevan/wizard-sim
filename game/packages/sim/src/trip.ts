@@ -21,7 +21,7 @@ import { barnAgain, barnBeaten, barnFights, barnLine, barnLurks, barnPost, BARN_
 import { STAND_SLOTS, tickNeighbours } from './neighbours';
 import { sackLine } from './sack';
 import { rickAgain, rickLine, rickThrows, RICK_SLOTS, tickRick, type RickRoad } from './rick';
-import { chairAt, chairFights, chairForgets, chairLeft, chairLets, chairLine, chairLurks, chairPost, chairRuns, CHAIR_SLOTS, chairTakes, chiefOf, isChief, tickChair, type ChairRoad } from './chair';
+import { chairAt, chairFights, chairForgets, chairLeft, chairLets, chairLine, chairLurks, chairPost, chairRuns, CHAIR_SLOTS, chairTakes, chiefOf, isChief, tickChair, villageWaits, type ChairRoad } from './chair';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { T } from './config';
 import { HOUR, isDark, newDay } from './day';
@@ -1118,7 +1118,7 @@ function director(w: World): void {
   w.enc.state[0] = 1; // the downed stay down until a friend heals them (sink.ts)
   tickChair(w, CHAIR_ROAD);
   hisRun(w);
-  tickNeighbours(w, taleEnded(w));
+  tickNeighbours(w, taleEnded(w) && !villageWaits(w));
   if (tickBarn(w, () => run(w, 'way'), (arch, x, y) => foe(w, arch, x, y))) { const k = named('camp'), p = slot(k, SS.phase); if (t.stops[p] === STOP_PHASE.laid && unseen(w, k)) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; } } // (the camp has fewer in it now)
   tickRick(w, RICK_ROAD);
   if (chairFights(w) || barnFights(w)) { fight = 1; close = true; }

@@ -55,6 +55,10 @@ export const CHAIR = {
   lets: 20,
   /** s he looks at the village that has come, before he sits down. */
   faces: 3.4,
+  /** Sulking: s before he has a word for whoever comes to him, s between two, and u from him that is near. */
+  mutters: 9, muttered: 14, mutter: 3.4,
+  /** s that a village which came to him once he sat waits there for somebody to be near. */
+  called: 90,
   /** s he has for a line, and u within which it is heard. */
   says: 4, heard: 30,
 } as const;
@@ -98,6 +102,8 @@ export function chairLets(w: World, k: number): boolean {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy) { w.trip!.stop[i] = 0; w.trip!.place[i] = STRAY; }
   return true;
 }
+/** Has the village set out to him, or does it stand there, with nobody near yet to see him look round at it? */
+export const villageWaits = (w: World): boolean => chairPhase(w) === P.sulks && w.trip!.chair[S.met] === 1;
 /** A fight of his is on, wherever. */
 export const chairFights = (w: World): boolean => { const c = w.trip?.chair; return !!c && !!c[S.up] && c[S.phase] !== P.off && c[S.phase] !== P.sulks; };
 /** The stop he has fled to, for the map; -1 while he is where he always was, or where the party can see him. */
@@ -338,8 +344,10 @@ function falls(w: World, road: ChairRoad): void {
   // (the first time it stays up there until his lads lie on the ground: down)
   if (c[S.falls] === 1) c[S.t] = -T(CHAIR.stays); else says(c, c[S.falls] === 2 ? LINE.fellAgain : LINE.last);
   // (the last of it, with all three who led them beaten: the village has seen enough)
-  if (c[S.falls] >= CHAIR.floors.length && villageComes(w)) { const at = hidden(w, road); if (at) { neighboursCome(w, c[S.x], c[S.y], at.x, at.y); c[S.met] = 1; } }
+  if (c[S.falls] >= CHAIR.floors.length && villageComes(w)) { calls(w, c[S.x], c[S.y], road); }
 }
+/** The village sets out to stand round him, where he is at (x, y). */
+function calls(w: World, x: number, y: number, road: ChairRoad): void { const at = hidden(w, x, y, road); if (at) { neighboursCome(w, x, y, at.x, at.y); w.trip!.chair[S.met] = 1; } }
 /** He lies there and can be hurt, until enough of them have come to pick him up. */
 function down(w: World, i: number, k: number, road: ChairRoad): void {
   const c = w.trip!.chair, b = w.bodies, last = c[S.falls] > CHAIR.floors.length - 1, floor = b.maxHp[i] * (CHAIR.floors[c[S.falls] - 1] ?? 0);
@@ -378,14 +386,14 @@ function down(w: World, i: number, k: number, road: ChairRoad): void {
   if (c[S.t] >= T(CHAIR.waits) * (some ? 1.5 : 1)) { c[S.falls] = CHAIR.floors.length; goes(c, P.afoot); says(c, LINE.last); }
 }
 /** The nearest place no wizard sees and there is a way from to him, along the road if it's near. */
-function hidden(w: World, road: ChairRoad): { x: number; y: number } | undefined {
-  const c = w.trip!.chair, spots: { x: number; y: number }[] = road.ways(w).filter((m) => len(m.x - c[S.x], m.y - c[S.y]) < 45);
-  for (const r of [28, 34, 40]) for (let q = 0; q < 12; q++) spots.push({ x: c[S.x] + cosTurns(q / 12) * r, y: c[S.y] + sinTurns(q / 12) * r });
-  return spots.filter((m) => len(m.x - c[S.x], m.y - c[S.y]) > 12 && nearest(w, m.x, m.y)[1] > 25 && wallAt(w, m.x, m.y, 1.2) < 0).slice(0, 4).find((m) => footNear(w, m.x, m.y, c[S.x], c[S.y]));
+function hidden(w: World, x: number, y: number, road: ChairRoad): { x: number; y: number } | undefined {
+  const spots: { x: number; y: number }[] = road.ways(w).filter((m) => len(m.x - x, m.y - y) < 45);
+  for (const r of [28, 34, 40]) for (let q = 0; q < 12; q++) spots.push({ x: x + cosTurns(q / 12) * r, y: y + sinTurns(q / 12) * r });
+  return spots.filter((m) => len(m.x - x, m.y - y) > 12 && nearest(w, m.x, m.y)[1] > 25 && wallAt(w, m.x, m.y, 1.2) < 0).slice(0, 4).find((m) => footNear(w, m.x, m.y, x, y));
 }
 /** Four more come for him from there. */
 function send(w: World, k: number, road: ChairRoad): void {
-  const c = w.trip!.chair, b = w.bodies, at = hidden(w, road);
+  const c = w.trip!.chair, b = w.bodies, at = hidden(w, c[S.x], c[S.y], road);
   if (!at) return;
   for (let n = 0; n < CHAIR.corners.length; n++) {
     if (c[S.one + n]) continue;
@@ -431,20 +439,36 @@ function afoot(w: World, i: number, k: number, road: ChairRoad): void {
   c[S.hp] = b.hp[i];
   if (b.hp[i] > 1) return;
   gives(w, i, k, road); says(c, LINE.sulks);
+  // (whoever led them here runs with the rest)
+  if (villageComes(w, k)) calls(w, b.x[i], b.y[i], road);
 }
 /** He sits down, and that is the end of it. */
 function gives(w: World, i: number, k: number, road: ChairRoad): void {
   const c = w.trip!.chair, b = w.bodies;
-  goes(c, P.sulks); c[S.up] = 0;
+  goes(c, P.sulks); c[S.up] = c[S.sent] = 0;
   b.kind[i] = KIND.ally; b.team[i] = TEAM.players; b.arch[i] = ARCH.actor; b.hp[i] = b.maxHp[i] = ARCHETYPES[ARCH.actor].hp;
   b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; b.target[i] = -1;
   if (k !== HOME) road.win(w, HOME);
 }
 
+/** He sits there: he looks round at the village once it has come to him, and later he has a word now and then for whoever comes up to him. */
+function mutters(w: World, i: number): void {
+  const c = w.trip!.chair, b = w.bodies, [, d] = nearest(w, b.x[i], b.y[i]);
+  if (c[S.met] === 1) {
+    const near = d < CHAIR.keeps[1] && (neighboursThere(w) >= NEIGHBOURS.who.length - 1 || c[S.t] > T(CHAIR.lets + 5));
+    if (near || c[S.t] > T(CHAIR.called)) { c[S.met] = 2; c[S.fill] = T(CHAIR.muttered); }
+    if (near) { says(c, LINE.faced); momentNow(w, 'village', i); }
+    return;
+  }
+  if (c[S.t] < T(CHAIR.mutters)) return;
+  if (c[S.fill] > 0) c[S.fill]--;
+  else if (d < CHAIR.mutter && !c[S.said]) { says(c, LINE.sits + (c[S.sent]++ % 3)); c[S.fill] = T(CHAIR.muttered); }
+}
 /** He turns to whoever is nearest as he sits down; and those who run from there get round him and round whoever stands about him, also when they are right in their way. */
 function sulks(w: World, k: number): void {
   const c = w.trip!.chair, b = w.bodies, i = c[S.body] - 1;
   if (i < 0) return;
+  mutters(w, i);
   const [seat] = nearest(w, b.x[i], b.y[i]);
   if (seat >= 0 && c[S.t] < T(1)) turnToward(w, i, atan2Turns(b.y[seat] - b.y[i], b.x[seat] - b.x[i]), 0.5);
   if (w.trip!.stops[k * STOP_SLOTS] === STOP_PHASE.won) return;
@@ -491,7 +515,7 @@ export function tickChair(w: World, road: ChairRoad): void {
   else if (p === P.afoot) afoot(w, i, k, road);
 }
 
-const LINE = { first: 0, fell: 1, off: 2, again: 3, fellAgain: 4, last: 5, walks: 6, sulks: 7, alone: 8, faced: 9, lads: 10 } as const;
+const LINE = { first: 0, fell: 1, off: 2, again: 3, fellAgain: 4, last: 5, walks: 6, sulks: 7, alone: 8, faced: 9, lads: 10, sits: 11 } as const;
 /** What he says, by LINE; `{who}` is the leader at the stop he is off to or at. */
 const LINES = [
   "Up! Up! Not you lot. The chair!",
@@ -505,6 +529,9 @@ const LINES = [
   "Where is everybody? How much silver IS there?",
   "Oh. That's everybody. Is that everybody? ...I'll just sit here, then.",
   "Lads?",
+  "What? I'm sitting. It's a free field.",
+  "You try finding another one with arms on both sides.",
+  "I'm not getting up. You'd have to carry me. ...No?",
 ] as const;
 /** What he says now, for a screen near him. */
 export function chairLine(w: World, seats: readonly number[]): FolkLine | undefined {

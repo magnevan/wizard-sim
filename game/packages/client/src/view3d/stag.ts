@@ -20,6 +20,7 @@ import { hash } from './fx/math';
 import { Pelt, type PeltSpec } from './pelt';
 import { BonePose, headShows, STAG_AT, litAt, poseStag, shaken, stagActs, type StagActs } from './stag-moments';
 import { LANTERN as FLAMES } from './kit-scene';
+import { castsNow } from './lamp-shade';
 import { TownLamps } from './town-lamps';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
@@ -192,7 +193,7 @@ export class StagView {
     // (as its antlers are back those that are out catch one after another, as the light comes to them)
     const him = deerNow(w, 0), lights = dt + this.actsDt;
     if (acts?.name === 'whole') glows.forEach((g, n) => { const d = Math.hypot(g.x - him.x, g.y - him.y); if (!litAt(acts, d)) g.lit = (this.light[n] ?? 0) > 0.5; if (!g.lit) g.heat = d < BESIDE ? Math.min(1, Math.max(0, (acts.t - STAG_AT.whole.glows) / 0.7)) : 0; });
-    this.lamps.sync(glows, t + this.ran, ground, this.edges);
+    this.lamps.sync(glows, t + this.ran, ground, this.edges, castsNow(w, drawnAt, ground));
     glows.forEach((g, n) => {
       const l = (this.light[n] = Math.max(0, Math.min(1, (this.light[n] ?? +g.lit) + (g.lit ? lights : -lights) / LIGHTS))), at = ground(g.x, g.y), [x, y, z] = LANTERN.flame;
       MOOD_U.mdGlow.value[n].set(at.x + x, at.y + y, at.z + z, Math.max(l, 0.25 * g.heat) * POWER * (0.95 + 0.05 * Math.sin(t * 9 + n * 2.1) * Math.sin(t * 5.3 + n)));

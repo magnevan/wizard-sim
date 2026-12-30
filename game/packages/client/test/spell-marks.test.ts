@@ -1,4 +1,4 @@
-import { createWorld, EL, type SimEvent, type World } from '@wizard-sim/sim';
+import { createWorld, EL, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
 import { expect, test } from 'vitest';
 import { cone, MarksFromSim } from '../src/view3d/spell-marks';
 import { sceneX, sceneZ } from '../src/view3d/scene-map';
@@ -89,4 +89,12 @@ test('steps played again (netcode) leave the same marks as steps played once', (
   const a = world(), b = world();
   heard(a.w, a.m, burst(EL.cold, 4)); heard(b.w, b.m, burst(EL.cold, 4), 3);
   expect(texels(b.m.marks)).toEqual(texels(a.m.marks));
+});
+
+test('a healing spring mends the burnt ground it stands on', () => {
+  const { w, m } = world(), z = w.zones;
+  heard(w, m, burst(EL.fire, 3));
+  z.type[0] = ZONE.spring; z.x[0] = z.y[0] = 0; z.r[0] = 3; z.life[0] = 60;
+  for (let i = 0; i < 40; i++) { w.clock[0]++; z.life[0]--; w.events.length = 0; m.afterStep(w); }
+  expect(m.marks.at(sceneX(0), sceneZ(0), 'burnt')).toBe(0); expect(m.marks.at(sceneX(0), sceneZ(0), 'bloom')).toBeGreaterThan(0.9);
 });

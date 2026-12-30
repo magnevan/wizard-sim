@@ -3,7 +3,7 @@
  * blows that throw the grass down, whoever cast them. Read from the sim after each step. A mark spreads for a moment after it
  * is made, so it comes out from under its spell and doesn't just appear.
  */
-import { CELL, EL, EV, MAX_SEATS, specOf, type SimEvent, type World } from '@wizard-sim/sim';
+import { CELL, EL, EV, MAX_SEATS, specOf, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
 import { disc, SpellMarks, type Mark, type Shape } from '../world/spell-marks';
 import { burstLead, burstSpec, sprays, thinned, type SprayIn } from './fx/from-sim';
 import { sceneX, sceneZ, simX, simY } from './scene-map';
@@ -14,8 +14,10 @@ const LEAVES: Partial<Record<number, Mark>> = { [EL.fire]: 'burnt', [EL.cold]: '
 const BLOWS: Partial<Record<number, readonly [number, number]>> = {
   [EL.earth]: [1, 1.6], [EL.arcane]: [0.85, 1.4], [EL.fire]: [0.65, 1.3], [EL.water]: [0.6, 1.25], [EL.lightning]: [0.55, 1.3], [EL.ice]: [0.5, 1.2], [EL.cold]: [0.45, 1.2],
 };
-/** The share of an Earth burst's radius where the turf is torn open; s a mark takes to spread; how much of it is there at once; ticks between two looks at it, and at a spray. */
-const TORN = 0.4, SPREADS = 0.35, AT_ONCE = 0.35, EVERY = 4, SPRAYED = 6;
+/** The share of an Earth burst's radius where the turf is torn open; s a mark takes to spread; how much of it is there at once; ticks between two looks at it, at a spray, and at what a spell left standing. */
+const TORN = 0.4, SPREADS = 0.35, AT_ONCE = 0.35, EVERY = 4, SPRAYED = 6, STANDS = 10;
+/** What stands on the ground a while and marks it all that time. */
+const STANDING: Partial<Record<number, Mark>> = { [ZONE.spring]: 'bloom', [ZONE.frost]: 'frost', [ZONE.hail]: 'frost' };
 /** u a narrow mark comes to its full strength over (a spray's, a line's), or it would hardly show. */
 const NARROW = 0.5;
 /** u round a bolt's foot that is burnt. */
@@ -72,6 +74,13 @@ export class MarksFromSim {
     if (tick % SPRAYED === 0) for (const p of sprays(w)) {
       const m = p.kind === 'fire' ? 'burnt' : p.kind === 'cold' ? 'frost' : p.kind === 'life' ? 'bloom' : null;
       if (m && this.marks.near(sceneX(p.x), sceneZ(p.z))) this.spread(w, `s${p.seat}`, m, Math.min(0.95, 0.4 + p.age * 0.9), () => drop(p), NARROW);
+    }
+    const q = w.zones;
+    for (let k = 0; k < q.type.length; k++) {
+      const m = STANDING[q.type[k]];
+      if (!m || q.life[k] <= 0 || q.life[k] % STANDS) continue;
+      const x = sceneX(q.x[k]), z = sceneZ(q.y[k]), r = q.r[k];
+      if (this.marks.near(x, z)) this.spread(w, `z${k}`, m, 0.95, (g) => disc(x, z, r * g));
     }
   }
 

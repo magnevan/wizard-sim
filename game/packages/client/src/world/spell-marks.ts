@@ -68,7 +68,7 @@ vec4 markLook(vec2 p) {
   // Earth: turf torn open
   if (m.a > 0.01) {
     float on = smoothstep(0.34, 0.48, m.a + rag * 0.9 * smoothstep(0.0, 0.25, m.a)) * grass;
-    vec3 e = groundEarthT(grEarth, grEarthS, p, 1.0, 0.8) * (grLand > 1.5 ? vec3(1.05) : vec3(0.52, 0.50, 0.52)) * mix(0.6, 1.0, smoothstep(0.5, 0.9, m.a + rag));
+    vec3 e = groundEarthT(grEarth, grEarthS, p, 1.0, 0.8) * (grLand > 1.5 ? vec3(1.05) : vec3(0.27, 0.32, 0.38)) * mix(0.5, 1.15, smoothstep(0.35, 0.8, m.a * 0.35 + lwN(p * 3.1 + 17.0) * 0.55));
     c = mix(c, e, on); a = max(a, on);
   }
   // Cold: every blade white, and ferns of ice at the edge; snow only takes a crust

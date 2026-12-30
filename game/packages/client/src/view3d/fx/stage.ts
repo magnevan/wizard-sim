@@ -302,6 +302,23 @@ export class FxStage {
     for (const scene of [this.scene, this.distort]) { this.compileInto(renderer, camera, scene, scene.children); upload(renderer, scene); }
   }
 
+  /**
+   * In place of a warm-up, without `hold`: compile only what wears a material that `wants` picks, the world's and the effects', and wait
+   * for it with the page free. For a page that knows what it will draw (recording/stage.ts); the rest compiles if it ever shows.
+   */
+  async warmOnly(renderer: THREE.WebGLRenderer, world: THREE.Scene, camera: THREE.Camera, fxCamera: THREE.Camera, wants: (m: THREE.Material) => boolean, ready: (done: number, of: number) => void): Promise<void> {
+    this.pending = false;
+    this.warmGrade(renderer);
+    for (const [scene, cam] of [[world, camera], [this.scene, fxCamera], [this.distort, fxCamera]] as const) {
+      const worn: THREE.Object3D[] = [];
+      scene.traverse((o) => { if ([(o as THREE.Mesh).material ?? []].flat().some(wants)) worn.push(o); });
+      this.compileInto(renderer, cam, scene, worn, undefined, true);
+      const alone = { traverse: (f: (o: THREE.Object3D) => void) => worn.forEach(f) } as unknown as THREE.Object3D;
+      upload(renderer, alone);
+    }
+    await programsReady([...(renderer.info.programs ?? [])] as unknown as Prog[], { told: { count: ready, note: () => {} }, names: new Map(), current: () => true });
+  }
+
   /** The effects' programs have been handed over ahead of the first warm-up (warmEarly), or are being. */
   private early = false;
 

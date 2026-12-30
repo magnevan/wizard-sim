@@ -1,0 +1,55 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { MAX_SEATS, NO_INPUT, botInput, createWorld, hashWorld, loadRoom, newBotMemory, step } from '@wizard-sim/sim';
+import { MatchLog, plainInput, type LegFile } from '../src/match-log';
+import { RUN_UP, Tape } from '../src/recording/tape';
+
+const TICKS = 600;
+let leg: LegFile;
+/** The match's own world at each tick. */
+const was: number[] = [];
+
+beforeAll(async () => {
+  await loadRoom('sanctum');
+  const w = createWorld(7, 1, { room: 'sanctum' }), log = new MatchLog(w, () => ({ room: 'sanctum', players: 1, runes: false })), bot = newBotMemory();
+  for (let t = 0; t < TICKS; t++) {
+    was.push(hashWorld(w));
+    const inputs = Array.from({ length: MAX_SEATS }, (_, p) => plainInput(p ? NO_INPUT : botInput(w, 0, bot)));
+    log.beforeStep(inputs, false); step(w, inputs); log.afterStep(false);
+  }
+  was.push(hashWorld(w));
+  leg = JSON.parse(JSON.stringify(await log.file())).legs[0];
+});
+
+describe('a recording', () => {
+  it('stands at its start once loaded, having found every hash', async () => {
+    const tape = await Tape.load(leg);
+    expect(tape.wrong).toEqual([]);
+    expect(tape.compared).toBe(10);
+    expect([tape.tick, tape.end]).toEqual([0, TICKS]);
+    expect(hashWorld(tape.world)).toBe(was[0]);
+  });
+
+  it('goes to any moment, forth and back, and is the match there', async () => {
+    const tape = await Tape.load(leg), off: number[] = [];
+    for (const to of [431, 60, 599, 7, 0, 250, 249, TICKS]) {
+      tape.rewindFor(to);
+      if (tape.tick > Math.max(0, to - RUN_UP)) off.push(to);
+      while (tape.tick < to) tape.step();
+      if (hashWorld(tape.world) !== was[to]) off.push(to);
+    }
+    expect(off).toEqual([]);
+    expect(tape.over).toBe(true);
+  });
+
+  it('marks the spells in order', async () => {
+    const { marks } = await Tape.load(leg), casts = marks.filter((m) => m.kind === 'cast');
+    expect(casts.length).toBeGreaterThan(0);
+    expect(casts.every((m) => m.text && m.el > 0)).toBe(true);
+    expect(marks.map((m) => m.tick)).toEqual(marks.map((m) => m.tick).sort((a, b) => a - b));
+  });
+
+  it('says where it parts from the match', async () => {
+    const tape = await Tape.load({ ...leg, hashes: leg.hashes.map(([t, h]) => [t, t === 300 ? h + 1 : h]) });
+    expect(tape.wrong).toEqual([300]);
+  });
+});

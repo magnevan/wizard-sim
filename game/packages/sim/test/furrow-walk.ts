@@ -12,7 +12,7 @@ export function byRoad(w: World, from: Pt, to: Pt, free = false): Pt[] {
   const all: Pt[] = [], next: number[][] = [], join = (a: number, b: number): void => { next[a].push(b); next[b].push(a); };
   const lines = free ? [run(w, 'furrow'), run(w, 'bell-walk')] : ['road', 'lane'].flatMap((what) => { const got: Pt[][] = []; for (let r = 0; markerOf(w.def, `${what}-${r}-0`); r++) got.push(run(w, `${what}-${r}`)); return got; });
   for (const line of lines) line.forEach((p, n) => { all.push(p); next.push([]); if (n) join(all.length - 2, all.length - 1); });
-  for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) if (off(all[a], all[b]) < (free ? 5 : 2.5)) join(a, b);
+  for (let a = 0; a < all.length; a++) for (let b = a + 1; b < all.length; b++) if (off(all[a], all[b]) < 5) join(a, b);
   const near = (p: Pt): number => all.reduce((best, q, n) => (off(q, p) < off(all[best], p) ? n : best), 0), end = near(from), d = all.map(() => Infinity), back = all.map(() => -1), done = new Set<number>();
   const start = near(to); d[start] = 0; // (from the far end, so that the way comes out in order)
   for (;;) { let at = -1; for (let n = 0; n < all.length; n++) if (!done.has(n) && d[n] < Infinity && (at < 0 || d[n] < d[at])) at = n; if (at < 0 || at === end) break; done.add(at); for (const n of next[at]) { const v = d[at] + off(all[at], all[n]); if (v < d[n]) { d[n] = v; back[n] = at; } } }

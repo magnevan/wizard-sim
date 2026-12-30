@@ -393,6 +393,7 @@ function healAround(w: World, i: number, amount: number, event: boolean, self = 
   for (let j = 0; j < MAX_SEATS; j++) {
     if ((j === i && !self) || b.kind[j] !== KIND.wizard || !mendable(w, j) || b.team[j] !== b.team[i]) continue;
     if (j !== i && (len(b.x[j] - cx, b.y[j] - cy) > ARMS.leafRange || walledOff(w, cx, cy, b.x[j], b.y[j]))) continue;
+    w.tally?.heal(w, j, i, Math.max(0, Math.min(amount, b.maxHp[j] - b.hp[j])), null, 'guard');
     b.hp[j] = Math.min(b.maxHp[j], b.hp[j] + amount); helped(w, j, i);
     if (event) w.events.push({ tick: w.clock[0], kind: 'heal', who: j, src: i, x: b.x[j], y: b.y[j], amount, look: EL.life });
   }
@@ -593,7 +594,7 @@ export function tickGuards(w: World): void {
     // Passives, the lead's or mixed in from a second element.
     if (hasPassive(w, i, GUARD.ember)) { b.wet[i] = 0; b.chill[i] = 0; b.frozen[i] = 0; b.burn[i] = 0; } // Warm: dry at once; fire can't hurt it
     if (hasPassive(w, i, GUARD.tide)) b.burn[i] = 0; // Quenched
-    if (hasPassive(w, i, GUARD.leaf) && b.hp[i] > 0) b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + ARMS.regrowth / 60); // Regrowth
+    if (hasPassive(w, i, GUARD.leaf) && b.hp[i] > 0) { w.tally?.heal(w, i, i, Math.max(0, Math.min(ARMS.regrowth / 60, b.maxHp[i] - b.hp[i])), null, 'guard'); b.hp[i] = Math.min(b.maxHp[i], b.hp[i] + ARMS.regrowth / 60); } // Regrowth
     if (s.guardT[i] && g === GUARD.leaf) healAround(w, i, ARMS.leafBlockHeal / 60, false);
     if (!s.guardT[i] && s.guardCharge[i] > 0) s.guardCharge[i] = Math.max(0, s.guardCharge[i] - ARMS.chargeFade / 60);
   }

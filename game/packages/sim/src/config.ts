@@ -358,7 +358,7 @@ export const SHAPES = {
   /** A charged Arcane ring, tapped (for half its runes) and full; its burst is arcaneBurst of that. Full stays close to the uncharged ring and burst, and the burst under blastPower. why: design/2026-12-29-arcane-bursts-near-the-others */
   arcaneTap: 0.9, arcaneFull: 2.25, arcaneBurst: 0.75,
   /** Heals, judged by effective healing: the Life beam (hard to aim at allies, blockable); the Healing ring; the Healing palm (strictly close, so above the self-heal); each Chain heal zap (the easy, auto-aimed version, kept low). */
-  lifeBeamPower: 1.5, healRingPower: 1.8, palmPower: 2.1, palmRange: 3, palmHalf: 0.08, chainHealPower: 0.25, healStrikePower: 2,
+  lifeBeamPower: 1.5, healRingPower: 1.8, palmPower: 2.1, palmRange: 5.3, palmHalf: 0.08, chainHealPower: 0.25, healStrikePower: 2,
   arcRange: 6, arcJump: 3.5, arcInterval: 0.2, arcJumps: 2, // jumps, plus one per extra lightning rune (Chain)
   /** A Lightning jump counts a body as wet (and so preferred) from this much soak: a barely damp body at the edge of reach shouldn't beat a dry one beside you. why: code/2026-12-21-lightning-d */
   arcWetPick: 0.25,
@@ -445,26 +445,26 @@ export const SHAPES = {
   rainLife: 7, rainPerRune: 1,
   delayedBlast: 0.6, // geyser rumble / arcane blast fuse
   swingRange: 1.6, swingHalfAngle: 0.15,
-  /** The imbued burst (Weapon cast with elements, no Sigil or Shield): a cone in front of you. Its reach grows with its runes (grown) up to imbueReachMax; aimed far, where it is narrow, it widens with them instead. */
-  imbueRange: 2.5, imbueHalf: 0.17,
+  /** The imbued burst (Weapon cast with elements, no Sigil or Shield): a cone in front of you, longer than the ring round you and covering 40 % of its ground. Its reach grows with its runes (grown) up to imbueReachMax; aimed far, where it is narrow, it widens with them too. why: design/2026-12-30-aimed-bursts-reach-out */
+  imbueRange: 4.5, imbueHalf: 0.17,
   /**
-   * An Earth-led burst is a line, a tremor through the ground (narrow and long), whatever else is infused: whoever stands within lineHalf of it (u, plus their own radius) is hit.
+   * An Earth-led burst is a line, a tremor through the ground (narrow and long), whatever else is infused: whoever stands within lineHalf of it (u, plus their own radius) is hit. Always its full length, wherever you aim, and past reachMax.
    */
-  imbueLineRange: 4.5, imbueLinePerRune: 0.9, imbueLineHalf: 0.45,
+  imbueLineRange: 12, imbueLinePerRune: 0.9, imbueLineHalf: 1,
   /**
    * A Lightning-led burst forks: bolts from the staff to the nearest targets in the cone, each jumping on to one more.
    * Against the channelled arc it is all up front: more damage at once, a little less rune-efficient, no channel.
    */
-  forkRange: 4, forkTargets: 3, forkJump: 0.6,
+  forkRange: 5.5, forkTargets: 3, forkJump: 0.6,
   /**
    * The ring is the burst aimed at yourself: a Weapon cast released with the
    * cursor within selfBurst (u) of you is the element's ring, and a Place within selfAim lands on you (Shield's ring, Sigil's orbitals
    * and motes). why: design/2026-12-29-a-wider-zone-for-the-ring
    * Further out the cone stretches: from stretchFrom to stretchTo (u of aim) its reach grows to farReach times
-   * and its half-angle shrinks to farHalf times, smoothly. Power per target stays. farReach 3.2 (was 2) lets a far-aimed burst reach about
-   * 8 u, past the self-ring's 4.2 u nova reach; a close one is unchanged. No burst that harms reaches past reachMax, however many its runes. why: code/2026-12-21-self-ring-and-burst-reach
+   * and its half-angle shrinks to farHalf times, smoothly, so one rune covers the same ground at any aim. Power per target stays.
+   * No cone that harms reaches past reachMax, however many its runes. why: design/2026-12-30-aimed-bursts-reach-out
    */
-  selfAim: 1, selfBurst: 2, imbueStretchFrom: 2.5, imbueStretchTo: 9, imbueFarReach: 3.2, imbueFarHalf: 0.3, imbueReachMax: 8,
+  selfAim: 1, selfBurst: 2, imbueStretchFrom: 2.5, imbueStretchTo: 9, imbueFarReach: 1.8, imbueFarHalf: 0.3, imbueReachMax: 12,
   push: 6, // u/s added per water rune (Push)
   burstRadius: 1.4,
   /** A beam carrying Arcane bursts (burstRadius) round its target; carrying Lightning, it jumps on to the nearest other body within arcJump. Once every beamModEvery s, at beamModPower of a one-shot hit. */

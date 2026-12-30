@@ -5,11 +5,13 @@ topic: Enemies
 ---
 # The necromancer at the old stones is fought in three rounds
 
+**Changed** on 2026-12-30: how many knights come, when a round is whole again, a last round in two lots and what he does alone ([record](2026-12-30-the-necromancer-mends-his-knights.md)).
+
 **Decision.** At the ring of old stones the necromancer can't be hurt while any of his dead stands: the wound runs out along the green line to the nearest of them, and that one takes it. Fell them all and he is open for six seconds, or until he has lost his share for that round. Then he calls the next, and says so.
 
 1. Those who stand round him with two guards at the way in, and after them the dead who climb out of the graves. When they have fallen: "Next page. Sir Edric. Sir Osmund. Up you get."
 2. Two dead knights. When they have fallen: "Everybody, then. From the top."
-3. Everybody once more, out of the graves. When they have fallen: "No. There's always a name before mine." There isn't ([why he says it](2026-12-29-afraid-of-dying.md)). He has only his own magic left, and stays open.
+3. Everybody once more, out of the graves. When they have fallen: "No. Somebody always goes before me. Always." There isn't ([why he says it](2026-12-29-afraid-of-dying.md)). He has only his own magic left, and stays open.
 
 Each friend adds to every round. Walk away, all of you, and after six seconds the round is whole again: those who fell get up, as many as there were, and the wounded mend. That goes for the last round too, even when he already stands alone. What he himself has lost stays lost. So nothing is won by regenerating out of sight.
 

@@ -49,7 +49,7 @@ export const BELL = {
     /** What a blow of its takes from a goblin, and from a brute. */
     own: 60, brute: 130, /** u round it that it swats when it is shut in. */ round: 2.4,
     sniffs: 1.2, /** s it goes on looking for somebody after it was called for nothing, u it looks. */ hunts: 8, sees: 15, /** u somebody may come near it while it sits. */ minds: 3.4,
-    /** s it bends over the stew it has knocked out of the Cook's hands. */ laps: 5, staggers: 1.8, /** s it takes to pluck the ladle out of his hands, and when it has it; s before that, with everything stopped for it. */ takes: 2, has: 0.83, reaches: 0.55, /** A swat from where it sits: s into it that it lands, and all of it. */ sit: [0.57, 1.2] as readonly [number, number],
+    /** s it bends over the stew it has knocked out of the Cook's hands. */ laps: 5, staggers: 1.8, /** s it sulks out on the pass before it goes. */ sulks: 5, /** s it takes to pluck the ladle out of his hands, and when it has it; s before that, with everything stopped for it. */ takes: 2, has: 0.83, reaches: 0.55, /** A swat from where it sits: s into it that it lands, and all of it. */ sit: [0.57, 1.2] as readonly [number, number],
   },
   cook: {
     hp: 800,
@@ -79,8 +79,11 @@ export const BELL = {
   },
   /** u from the middle of what a round is fought over that is away; s of that, and with everybody down, for the round to start over; s after it is won until the room does. */
   away: 6, down: 2.5, won: 13,
+  /** On a land: u before the gate that nobody is left at behind the back of the troll in the gateway, and s they wait there till they are let past. */
+  outside: 14, letIn: 1.5,
 } as const;
-export const BELL_PHASE = { waits: 0, gate: 1, yard: 2, larder: 3, won: 4 } as const;
+/** `land`: out on the pass, at any of the other places the chain goes by (bell-land.ts). */
+export const BELL_PHASE = { waits: 0, gate: 1, yard: 2, larder: 3, won: 4, land: 5 } as const;
 interface Spot { readonly x: number; readonly y: number }
 export interface BellSite {
   /** The middle of the gate, in the wall's line, and half its width; the wall runs `wide` u to either side of it. */ readonly gate: Spot; readonly gateHalf: number; readonly wide: number;
@@ -88,6 +91,8 @@ export interface BellSite {
   readonly home: Spot; readonly walls: readonly Spot[]; readonly tower: Spot; readonly larder: Spot; readonly door: Spot; readonly shamans: readonly Spot[];
   /** Where goblins come from: two beside the field, two behind the yard. */ readonly ways: readonly Spot[];
   /** u the field and the yard reach from the gate, south and north. */ readonly south: number; readonly north: number;
+  /** Which link is wrapped up, for a spell to strip (GATE_ARCH), or -1. */ readonly wraps?: number;
+  /** Whoever isn't of the party knocks for somebody else than the troll: four slow knocks. */ readonly four?: boolean;
 }
 /** From an arch: where its link hangs, where somebody stands to knock, and where the troll does to hit. */
 export const LINK = { x: -1, y: 0 } as const, SPOT = { x: 0.9, y: 1.7 } as const, HITS = { x: -2.5, y: 2.9 } as const;
@@ -99,11 +104,14 @@ export const S = {
   cook: 20, cDoes: 21, cT: 22, lids: 23, stewT: 24, storeys: 25, lidUp: 26, swung: 27, fellAt: 28, struck: 29,
   wrapped: 30, prog: 34, by: 38, done: 42, rung: 46, calls: 50,
   knocker: 54, kDoes: 56, kT: 58, smell: 60, splash: 64, leg: 68, glass: 72, gate: 76, burn: 79, runner: 89, bare: 98,
-  rush: 107, rushT: 108, rushHit: 109, pots: 110, wins: 111, shaman: 112, link: 114, said: 115, idle: 131, /** The shaman shivers. */ shivers: 133, /** The Cook is on his way to where he will plead. */ steps: 134, size: 135,
+  rush: 107, rushT: 108, rushHit: 109, pots: 110, wins: 111, shaman: 112, link: 114, said: 115, idle: 131, /** The shaman shivers. */ shivers: 133, /** The Cook is on his way to where he will plead. */ steps: 134,
+  /** Out on the land: the place whose links these are, from 1 on; ticks that the troll won't come for. */ place: 135, hush: 136, size: 137,
 } as const;
-export const A = { hp: 0, max: 1, gate: 2, gateMax: 3, troll: 4, lid: 5, lidMax: 6, face: 7, gx: 8, gy: 9, ga: 10, gone: 11, sx: 12, sy: 16, glass: 20, bx: 24, by: 34, tx: 44, ty: 45, was: 46, far: 47, size: 48 } as const;
-export interface Bell { state: Int32Array; at: Float64Array }
-export const newBell = (): Bell => ({ state: new Int32Array(S.size), at: new Float64Array(A.size) });
+export const A = { hp: 0, max: 1, gate: 2, gateMax: 3, troll: 4, lid: 5, lidMax: 6, face: 7, gx: 8, gy: 9, ga: 10, gone: 11, sx: 12, sy: 16, glass: 20, bx: 24, by: 34, tx: 44, ty: 45, was: 46, far: 47, /** Where it came from. */ hx: 48, hy: 49, /** Where it stood a tick ago, and ticks that rock has held it on its way; below 0: ticks it still squeezes past. */ px: 50, py: 51, held: 52, size: 53 } as const;
+/** `land`: what the pass remembers (bell-land.ts). */
+export interface Bell { state: Int32Array; at: Float64Array; land: Int32Array }
+export const LAND_SLOTS = 40;
+export const newBell = (): Bell => ({ state: new Int32Array(S.size), at: new Float64Array(A.size), land: new Int32Array(LAND_SLOTS) });
 
 const COOK = 'The Cook', GOBLIN = 'A goblin';
 export const BELL_SAYS: readonly (readonly [who: string, text: string])[] = [
@@ -124,7 +132,9 @@ export function nearest(w: World, x: number, y: number, ok: (s: number) => boole
   return [s, d];
 }
 export const inYard = (w: World, site: BellSite, i: number): boolean => { const y = w.bodies.y[i] - site.gate.y; return y < -0.4 && y > -site.north && Math.abs(w.bodies.x[i] - site.gate.x) < site.wide; };
-export const goblins = (w: World, arch: number): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === arch && w.bodies.hp[i] > 0) n++; return n; };
+/** Is body i of this fight, and not of some stop by the road? */
+const ours = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && !w.trip?.stop[i];
+export const goblins = (w: World, arch: number): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i) && w.bodies.arch[i] === arch && w.bodies.hp[i] > 0) n++; return n; };
 export const isCook = (w: World, i: number): boolean => !!w.bell && i >= MAX_SEATS && w.bell.state[S.cook] === i + 1;
 export const isTroll = (w: World, i: number): boolean => !!w.bell && i >= MAX_SEATS && w.bell.state[S.troll] === i + 1;
 /** The gate, a leg of the tower or a link: they stand where they stand. */
@@ -155,12 +165,14 @@ export const BEATS = ['gateFalls', 'larderEmpty', 'sitsDown', 'kitchenShut', 'ta
 /** Everything stops for body `i`, if it can. */
 export function stops(w: World, name: MomentName, i: number): boolean { const [s] = nearest(w, w.bodies.x[i], w.bodies.y[i]); return i >= 0 && s >= 0 && momentNow(w, name, i, s); }
 export function calls(w: World, arch: number, at: Spot, k = 0, o: Parameters<typeof spawnEnemy>[4] = {}): number { return spawnEnemy(w, arch, at.x + ((k % 3) - 1) * 1.1, at.y + Math.floor(k / 3) * 1.1, { face: 0.25, ...o }); }
-function wipe(w: World): void { const b = w.bodies; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy) b.kind[i] = KIND.none; }
+/** u from the gate that everybody of this fight is within. */
+const WITHIN = 62;
+export function wipe(w: World, site: BellSite): void { const b = w.bodies; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i) && (!w.trip || len(b.x[i] - site.gate.x, b.y[i] - site.gate.y) < WITHIN)) b.kind[i] = KIND.none; }
 
 /** Everything as phase `p` begins with. `fresh`: his wounds are healed too, and the troll has had its supper or not. */
 export function setBell(w: World, site: BellSite, p: number, fresh?: { fed: boolean }): void {
   const { state: st, at } = w.bell!, share = at[A.max] && !fresh ? at[A.hp] / at[A.max] : 1, fed = fresh ? +fresh.fed : st[S.fed], wins = st[S.wins];
-  wipe(w); st.fill(0); at.fill(0);
+  wipe(w, site); st.fill(0); at.fill(0);
   st[S.fed] = fed; st[S.wins] = wins; st[S.party] = partyNow(w);
   at[A.max] = BELL.cook.hp * by(BELL.party, w); at[A.hp] = at[A.max] * Math.min(share, BELL.cook.left[p] ?? 1);
   at[A.gateMax] = BELL.gate.hp * by(BELL.party, w); at[A.gate] = p <= BELL_PHASE.gate ? at[A.gateMax] : 0;
@@ -201,7 +213,7 @@ export function larderEmpty(w: World, site: BellSite): void {
   const st = w.bell!.state;
   recount(w); goTo(w, BELL_PHASE.larder);
   // (the tower's people go, but whoever is about stays about)
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && (w.bodies.arch[i] === ARCH.bellLeg || w.bodies.arch[i] === ARCH.shaman)) w.bodies.kind[i] = KIND.none;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i) && (w.bodies.arch[i] === ARCH.bellLeg || w.bodies.arch[i] === ARCH.shaman)) w.bodies.kind[i] = KIND.none;
   st.fill(0, S.leg, S.leg + LEGS);
   setTroll(w, site, BELL_PHASE.larder); cookStands(w, site); larder(w, site);
   stops(w, 'larderEmpty', trollAt(w));
@@ -210,7 +222,7 @@ export function won(w: World): void {
   const st = w.bell!.state, b = w.bodies, i = st[S.cook] - 1;
   goTo(w, BELL_PHASE.won); st[S.wins]++;
   cookFalls(w); clearBurns(w); st.fill(0, S.smell, S.smell + MAX_SEATS); st.fill(0, S.splash, S.splash + SPLASHES);
-  for (let q = MAX_SEATS; q < MAX_BODIES; q++) if (b.kind[q] === KIND.enemy) b.burn[q] = 0;
+  for (let q = MAX_SEATS; q < MAX_BODIES; q++) if (ours(w, q)) b.burn[q] = 0;
   raise(w); forgetFalls(w); say(w, SAYS.closed);
   stops(w, 'kitchenShut', i);
 }
@@ -239,7 +251,7 @@ function tickPlace(w: World, site: BellSite): void {
 /** Those who go where they are wanted: at the hammers, round the Cook, and home once it is over. Undefined: it fights. */
 export function bellRest(w: World, site: BellSite, i: number): Rest | undefined {
   const st = w.bell?.state, b = w.bodies;
-  if (!st || st[S.phase] === BELL_PHASE.waits) return undefined;
+  if (!st || st[S.phase] === BELL_PHASE.waits || (w.trip && !ours(w, i))) return undefined;
   if (st[S.phase] === BELL_PHASE.won) return [site.gate.x + ((i % 3) - 1) * 1.4, site.gate.y + (b.y[i] < site.gate.y + 1 ? 3 : site.south + 20), 0.9];
   for (let k = 0; k < KNOCKERS; k++) if (st[S.knocker + k] === i + 1) {
     const a = site.arches[k], away = st[S.kDoes + k] === 2;
@@ -319,11 +331,16 @@ export function tickBell(w: World, site: BellSite): boolean {
   if (st[S.phase] === BELL_PHASE.waits) { tickTroll(w, site); tickCook(w, site); if (out) { recount(w); goTo(w, BELL_PHASE.gate); say(w, SAYS.knock); } return false; }
   if (st[S.phase] === BELL_PHASE.won) {
     tickTroll(w, site); tickCook(w, site);
-    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && !isPlace(w, i) && b.y[i] > site.gate.y + site.south - 6) b.kind[i] = KIND.none;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i) && !isPlace(w, i) && b.y[i] > site.gate.y + site.south - 6) b.kind[i] = KIND.none;
     return st[S.t] > T(BELL.won);
   }
-  st[S.away] = near || !up ? 0 : st[S.away] + 1; st[S.down] = allDown(w) || (!up && !rises) ? st[S.down] + 1 : 0;
-  if (st[S.down] > T(BELL.down) || st[S.away] > T(BELL.away)) {
+  st[S.away] = near || !up ? 0 : st[S.away] + 1; st[S.down] = !w.trip && (allDown(w) || (!up && !rises)) ? st[S.down] + 1 : 0;
+  if (w.trip) {
+    // (out on the land whoever leaves has left: bell-land.ts keeps the round. But with the troll in the only way in, those who come up to it are let past)
+    const waits = [0, 1, 2, 3].filter((s) => st[S.phase] === BELL_PHASE.larder && st[S.fed] && stands(w, s) && b.y[s] > site.gate.y && len(b.x[s] - site.gate.x, b.y[s] - site.gate.y) < BELL.outside);
+    st[S.away] = waits.length ? st[S.away] + 1 : 0;
+    if (st[S.away] > T(BELL.letIn)) { st[S.away] = 0; for (const s of waits) { b.x[s] = site.gate.x + (s - 1.5) * 1.5; b.y[s] = site.gate.y - 3.5; b.kx[s] = b.ky[s] = 0; } }
+  } else if (st[S.down] > T(BELL.down) || st[S.away] > T(BELL.away)) {
     const p = st[S.phase], all = st[S.down] > 0, shut = p === BELL_PHASE.larder && !!st[S.fed];
     // whoever fell gets up where the round begins, not among those who are laid out anew; or by those who walked off
     for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.downed[s]) {

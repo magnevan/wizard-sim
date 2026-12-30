@@ -100,8 +100,10 @@ function place(s: Spell): HowLine[] {
 
 function burst(s: Spell): HowLine[] {
   const e = s.form;
-  const stretch: HowLine = ['Shape', `Aimed further out its range grows up to × {shapes.imbueFarReach}${e === 'life' ? '' : ', at most {shapes.imbueReachMax} u'}${e === 'earth' || (e === 'life' && (s.els as readonly string[]).includes('earth')) ? '' : ', and it gets narrower'}.`];
-  if (e === 'life') return (s.els as readonly string[]).includes('earth') ? [['Healing', '{combat.healPerLife} per Life rune to everyone along the line.'], stretch] : [['Healing', '{combat.healPerLife} per Life rune × {shapes.palmPower}, once.'], stretch];
+  const line = e === 'earth' || (e === 'life' && (s.els as readonly string[]).includes('earth'));
+  const stretch: HowLine = ['Shape', line ? 'A line {shapes.imbueLineRange} u long, wherever you aim, and {shapes.imbueLinePerRune} u longer per extra rune.'
+    : `Aimed further out its range grows up to × {shapes.imbueFarReach}${e === 'life' ? '' : ', at most {shapes.imbueReachMax} u'}, and it gets narrower.`];
+  if (e === 'life') return line ? [['Healing', '{combat.healPerLife} per Life rune to everyone along the line.'], stretch] : [['Healing', '{combat.healPerLife} per Life rune × {shapes.palmPower}, once.'], stretch];
   if (e === 'lightning') return [['Damage', `{damage.lightning} × {shapes.burstPower} to the nearest {shapes.forkTargets} targets; each bolt jumps once for {damage.lightning} × {shapes.forkJump}. ${GROW}.`], stretch, ...status(e)];
   const out: HowLine[] = [closeHit(e, true)];
   if (e === 'arcane') out.push(ARCANE_CHARGED);

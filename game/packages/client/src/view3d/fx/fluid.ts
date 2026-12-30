@@ -24,6 +24,8 @@ const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)
 const FINE = Math.min(4, Math.max(1, Math.round(optNum('fluidfine', COARSE ? 2 : 3))));
 const HEAT = { n: WIND.n.clone().multiplyScalar(FINE), cols: 8, rows: 2 * FINE };
 const CELL = SIZE.x / WIND.n.x;
+/** How far ahead of the caster an aimed burst's box is centred, a share of its size. */
+const AHEAD = 0.24;
 /** Bodies the flame has to go round, and sparks riding the wind (a square of them). */
 const BODIES = 8, SPARKS = 16, EMITS = 4;
 /** Seconds after letting go until the last smoke has gone. */
@@ -32,7 +34,7 @@ const REST = 7;
 const v3 = (v: THREE.Vector3): string => `vec3(${v.x.toFixed(1)}, ${v.y.toFixed(1)}, ${v.z.toFixed(1)})`;
 const GRID = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D;
-uniform float uCell;   // a cell of wind (u): bigger for a big nova, so the box reaches round it
+uniform float uCell;   // a cell of wind (u): bigger for a big nova or a long burst, so the box reaches round it
 #define CELL uCell
 const vec3 WN = ${v3(WIND.n)}, HN = ${v3(HEAT.n)};
 const vec2 WT = vec2(${WIND.cols}.0, ${WIND.rows}.0), HT = vec2(${HEAT.cols}.0, ${HEAT.rows}.0);
@@ -641,7 +643,7 @@ export class FluidFlame {
   private low = 0;
   /** Set a nova or burst off; step() then runs it. */
   start(r: THREE.WebGLRenderer, b: Blast): void {
-    const S = this.S, nova = b.half > 3, cell = nova ? Math.max(CELL, ((b.r * 1.15 + 0.8) * 2) / WIND.n.x) : CELL;
+    const S = this.S, nova = b.half > 3, cell = Math.max(CELL, nova ? ((b.r * 1.15 + 0.8) * 2) / WIND.n.x : (b.r * 1.05 + 0.6) / ((0.5 + AHEAD) * WIND.n.x));
     // (a box that a bigger nova has just burned in stays as coarse as it is, or that fire would vanish)
     if (this.idle >= this.rest || cell > S.uCell.value || (cell < S.uCell.value && this.sinceCast > 1.5)) { this.clear(r); S.uCell.value = cell; }
     this.blast = b; this.blastAge = 0; this.idle = 0; S.uHot.value = (b.n - 1) / 4;
@@ -718,7 +720,7 @@ export class FluidFlame {
       S.uShift.value.copy(org).sub(S.uOrg.value).divideScalar(cell).round();
       S.uOrg.value.copy(org);
     } else if (b) {
-      const nova = b.half > 3, dir = S.uDir.value.set(Math.cos(b.face), 0, Math.sin(b.face)), fwd = nova ? 0 : 0.24;
+      const nova = b.half > 3, dir = S.uDir.value.set(Math.cos(b.face), 0, Math.sin(b.face)), fwd = nova ? 0 : AHEAD;
       S.uJet.value = 0; S.uNoz.value.set(b.x, floor + 0.6, b.z); S.uReach.value = b.r; S.uSpeed.value = 0;
       const org = new THREE.Vector3(b.x + dir.x * size.x * fwd - size.x / 2, 0, b.z + dir.z * size.z * fwd - size.z / 2).divideScalar(cell).round().multiplyScalar(cell).setY(floor);
       if (!this.placed) { S.uOrg.value.copy(org); this.placed = true; }

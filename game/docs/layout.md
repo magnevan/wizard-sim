@@ -52,7 +52,7 @@ packages/
            The HUD's 2D parts: hud-core.ts reads the world for painted-hud.ts, self-marks.ts (health, Concentration and the queue at your own wizard), vital-numbers.ts (the same as numbers, beside the keys), device-panel.ts (a driven defence's bar) and prompt-panel.ts; the waves' panels wave-panel.ts, the marks at the screen's edge edge-marks-core.ts; a mode's banner and prompts are its RoomView (room-views.ts), so those files
            don't ask which mode they're in. The Esc menu (menu.ts, menu-nav.ts) and the scenario registry (scenarios.ts);
            the debug panels (tune-panel.ts, tools-panel.ts, stats-panel.ts; loaded on first use through lazy-panels.ts,
-           their buttons panel-bar.ts); the Tune panel's descriptions, reach and Now page (tune/, tune-context.ts); the report box (report.ts, what it sends report-send.ts) and the match log (match-log.ts, match-replay.ts); the ?shot= scenes (shots.ts).
+           their buttons panel-bar.ts); the Tune panel's descriptions, reach and Now page (tune/, tune-context.ts); the report box (report.ts, what it sends report-send.ts) and the match log (match-log.ts, match-replay.ts); a run's statistics (run-stats.ts); the ?shot= scenes (shots.ts).
            Dev-only lab pages (not in the build): cast3d.html (the effects lab and its Studio), kit3d.html (the kit
            greybox), editor.html (the map editor), foliage.html.
 scripts/   sync-rules, make-artifact, and the headless checks and shots behind the npm scripts above, plus one-off *-shot.mjs

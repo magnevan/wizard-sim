@@ -56,6 +56,14 @@ export function neighboursCome(w: World, x: number, y: number, fx: number, fy: n
     if (i >= 0) w.trip!.place[i] = NEIGHBOUR + n;
   });
 }
+/** Which way from him they stand, turns, or -1 with none of them there. */
+export const neighboursWay = (w: World): number => { for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (neighbourAt(w, i) >= 0) return ((w.trip!.stand[S.way] % 1) + 1) % 1; return -1; };
+/** They stand there already, round whoever lies at (x, y). */
+export function neighboursStand(w: World, x: number, y: number, way: number): void {
+  const f = w.trip!.stand;
+  neighboursGo(w); f[S.x] = x; f[S.y] = y; f[S.way] = way;
+  NEIGHBOURS.who.forEach((_, n) => { const [px, py] = placeOf(w, n), i = spawnAlly(w, ARCH.bystander, px, py, { face: atan2Turns(y - py, x - px) }); if (i >= 0) w.trip!.place[i] = NEIGHBOUR + n; });
+}
 /** As if they had never been called. */
 export function neighboursGo(w: World): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (neighbourAt(w, i) >= 0) { w.bodies.kind[i] = KIND.none; w.trip!.place[i] = 0; }

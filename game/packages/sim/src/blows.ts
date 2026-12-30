@@ -102,6 +102,7 @@ export function weaponBlow(w: World, src: number, face: number, o: Blow): number
       if (d <= 0 && blow.dmg > 0) blow.stopped = true; // only a slab returns 0 for a real blow
       if (ff.damage > 0) {
         const lands = d * ff.damage + own;
+        w.tally?.harm(w, i, src, lands, HIT_KIND.melee, o.p ? { els: o.p.counts, at: o.p.at, arm: true } : null);
         b.hp[i] -= lands;
         if (dealt <= 0) { b.lastEl[i] = o.look || EL.earth; b.lastMix[i] = 0; }
         b.lastHit[i] = tick; b.lastDX[i] = ux; b.lastDY[i] = uy; b.lastKind[i] = HIT_KIND.melee;

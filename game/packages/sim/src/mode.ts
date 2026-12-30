@@ -5,7 +5,9 @@
  * createWorld or runeMax. The registry is modes.ts; a world holds its mode as `w.mode` (code, not state: it is fixed
  * by the room, like `def`, and never in buffers()).
  */
+import type { Deeds } from './deeds';
 import type { Blow } from './blows';
+import type { OwnCasts } from './casters';
 import type { IceSite } from './ice';
 import type { PlayerInput } from './input';
 import type { YokeSite } from './furrow-yard';
@@ -72,7 +74,7 @@ export interface Possession {
    * It stands in the open: its ring is a whole one, made with the cursor on it (`at`), and aimed anywhere else the Weapon's
    * burst is a fan `reach` u long (`perRune` longer a rune) and `half` turns to either side.
    */
-  readonly open?: { readonly at: number; readonly reach: number; readonly perRune: number; readonly half: number };
+  readonly open?: { readonly at: number; readonly reach: number; readonly perRune: number; readonly half: number; /** half an Earth line's width at one rune, u */ readonly line: number };
   /** Stepping away gives the seat's pools back full, in a campaign area too. */
   readonly refill?: boolean;
 }
@@ -108,6 +110,8 @@ export interface EnemyRules {
   standoff?(w: World, i: number, t: number): [number, number] | undefined;
   /** The spot enemy i keeps to in a fight, whatever it casts and whoever comes: it goes back there when it has been moved. */
   staysAt?(w: World, i: number): [number, number] | undefined;
+  /** Enemy i, no shaman, casts the element it was given by these numbers (casters.ts). */
+  casts?(w: World, i: number): OwnCasts | undefined;
   /** Horn blower i has been heard: one of `arch` comes in at (x, y), and its slot, or -1. Without the hook, spawnEnemy. */
   fetch?(w: World, i: number, arch: number, x: number, y: number): number;
   /** How near an archer comes before it shoots. */
@@ -208,6 +212,8 @@ export interface Mode {
   iceSite?(def: RoomDef): IceSite;
   /** The mode's own state pools, appended to buffers() in this order. */
   pools?(w: World): readonly object[];
+  /** What of the mode's own a save keeps, in the order it is put back (deeds.ts). */
+  deeds?(w: World): readonly Deeds[];
   /** A body slot was (re)used: clear the mode's per-body columns. */
   onSpawn?(w: World, i: number): void;
   /** Where the party is leaving for now (a gate walked into), or undefined. The client switches to it. */

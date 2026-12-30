@@ -13,6 +13,7 @@
  * same fight stands wherever its story puts a yard, a hook and a door: wrap a mode with withYoke, inside withOx and withCarry.
  * why: design/2026-12-29-the-fight-for-the-yoke, code/2026-12-29-a-root-is-a-rope
  */
+import type { Kept } from './deeds';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { clearBoarThorns, countThorns, witherThorns } from './boars';
 import { THING, atKeys, carriedBy, giveThing, moveThing, thingOf } from './carry';
@@ -470,6 +471,17 @@ function startsOver(w: World, site: YokeSite): void {
 }
 /** Round `round` (0 to 2) from its beginning, wherever the fight was: for its checkpoints. */
 export function startYoke(w: World, site: YokeSite, round: number): void { setOut(w, round, true); w.yoke!.at[A.hp] = cap(w, round); startsOver(w, site); }
+/** For a save: the round he is at + 1, or that he sleeps at his door, and whether she has said her last and given what she had. */
+export const yokeKept = (w: World): Kept => {
+  const st = w.yoke!.state, p = st[S.phase], gives = st[S.line] === SAYS.gift && w.clock[0] - st[S.lineAt] <= T(YOKE_TALK.hands);
+  return { home: +(p >= YOKE_PHASE.home), round: p > YOKE_PHASE.waits && p < YOKE_PHASE.home ? st[S.round] + 1 : 0, small: st[S.said + SAYS.small], gift: +(!!st[S.said + SAYS.gift] && !gives) };
+};
+export function yokeHad(w: World, site: YokeSite, had: (name: string) => number): void {
+  const st = w.yoke!.state;
+  if (had('round') && !had('home')) startYoke(w, site, Math.min(2, had('round') - 1));
+  if (!had('home')) return;
+  st[S.phase] = YOKE_PHASE.sleeps; st[S.t] = T(600); st[S.said + SAYS.late] = 1; st[S.said + SAYS.small] = +(had('small') > 0); st[S.said + SAYS.gift] = +(had('gift') > 0);
+}
 /** It has not begun: he follows his bell. */
 export function resetYoke(w: World): void {
   const q = w.yoke!;

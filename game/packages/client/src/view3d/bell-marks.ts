@@ -4,7 +4,7 @@
  * take, the lids and pots. The marks are shades of the ground itself, faint, since the bodies tell most of it. Nothing here gives light.
  */
 import * as THREE from 'three';
-import { BELL, BELL_LINK, BELL_PHASE, COOK, MAX_SEATS, RUSHES, TROLL, archesNow, bellSite, burnsNow, cookNow, rushNow, sitSwat, smellOf, splashesNow, trollNow, type World } from '@wizard-sim/sim';
+import { BELL, BELL_LINK, BELL_PHASE, COOK, MAX_SEATS, RUSHES, TROLL, archesNow, bellSite, burnsNow, cookNow, markerOf, rushNow, sitSwat, smellOf, splashesNow, trollNow, type World } from '@wizard-sim/sim';
 import dishUrl from '../../../../content/assets/bell/dish.glb?url';
 import lidUrl from '../../../../content/assets/bell/lid.glb?url';
 import { modelLoader } from '../world/gltf';
@@ -120,6 +120,7 @@ export class BellMarks {
     if (troll) {
       const [x, y] = drawnAt(troll.i), f = w.bodies.face[troll.i] * TAU;
       if (troll.does === TROLL.batters) { const c = BELL.troll.batter, a = site.arches[troll.arch], n = (troll.t + alpha / 60) % c.s; lands(a.x + BELL_LINK.x, a.y + 1.2, n - c.lands, c.r); if (n > 0.3 && n < c.lands) shade(a.x + BELL_LINK.x, a.y + 1.2, c.r, 0.2 * ((n - 0.3) / (c.lands - 0.3))); }
+      if (troll.does === TROLL.store) { const c = BELL.troll.batter, m = markerOf(w.def, 'village-store-wall'); if (m) lands(m.x, m.y + 0.6, ((troll.t + alpha / 60) % c.s) - c.lands, c.r); }
       if (troll.does === TROLL.swats) { const c = BELL.troll.swat, n = troll.t + alpha / 60, ax = x + Math.cos(f) * c.ahead, ay = y + Math.sin(f) * c.ahead; lands(ax, ay, n - c.lands, c.r); if (n > 0.2 && n < c.lands) shade(ax, ay, c.r, 0.2 * ((n - 0.2) / (c.lands - 0.2))); }
       const sit = sitSwat(w); if (sit >= BELL.troll.sit[0]) lands(x, y, sit - BELL.troll.sit[0], 3);
     } else if (w.bell!.state[0] === BELL_PHASE.yard) for (let k = 0; k < 5; k++) { const u = (t * 0.7 + k * 0.2) % 1, g = ground(site.door.x, site.door.y - 1.4); puff(g.x + (hash(k * 3 + Math.floor(t * 0.7 + k * 0.2)) - 0.5) * 2.4, g.y + 0.4 + u, g.z + u * 1.4, 0.6 + 0.9 * u, 0.5 * (1 - u) * (Math.sin(t * 3.1) > -0.2 ? 1 : 0.2), '#f4ead2'); }   // (it eats, and flour comes out at the door)

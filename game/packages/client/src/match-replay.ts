@@ -5,7 +5,7 @@
  * The replay must run the build the report came from: a snapshot fits one world layout, and a rule changed since plays
  * out differently. Where it goes wrong it says so and carries on from the next keyframe.
  */
-import { INPUT_BYTES, MAX_SEATS, createWorld, hashWorld, loadRoom, restore, roomLoaded, step, type Room, type World } from '@wizard-sim/sim';
+import { INPUT_BYTES, MAX_SEATS, createWorld, hashWorld, loadRoom, restore, roomLoaded, step, type Room, type Tally, type World } from '@wizard-sim/sim';
 import { KEEP_TICKS, legInputs, type LegFile } from './match-log';
 import { unpackSnap } from './net/peer-msg';
 import { withAllRunes } from './rune-grant';
@@ -25,8 +25,8 @@ function checkLeg(f: LegFile): void {
     || typeof f.inputs !== 'string' || atob(f.inputs).length !== f.ticks * f.seats * INPUT_BYTES) throw new Error("the leg's sizes don't add up");
 }
 
-/** `each` sees the world after every step. `until`: stop at the start of this tick. */
-export async function replayLeg(f: LegFile, each: (w: World) => void = () => {}, until = Infinity): Promise<LegReplay> {
+/** `each` sees the world after every step. `until`: stop at the start of this tick. `tally`: told what happens in it (sim tally.ts). */
+export async function replayLeg(f: LegFile, each: (w: World) => void = () => {}, until = Infinity, tally?: Tally): Promise<LegReplay> {
   checkLeg(f);
   const room = f.room as Room;
   if (!roomLoaded(room)) await loadRoom(room);
@@ -35,6 +35,7 @@ export async function replayLeg(f: LegFile, each: (w: World) => void = () => {},
   replaceTuning(tune?.map ?? {});
   const world = createWorld(7, f.players, { room, checkpoint: f.checkpoint, party: f.party });
   world.starts = structuredClone(f.starts);
+  world.tally = tally;
   if (f.runes) world.mode = withAllRunes(world.mode);
   if (f.sword) world.mode = { ...world.mode, swordTrial: true };
   const keys = new Map(f.keyframes.map((k) => [k.tick, k]));

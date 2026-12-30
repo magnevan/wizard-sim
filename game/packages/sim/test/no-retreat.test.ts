@@ -1,6 +1,6 @@
 /** Fights there is no walking away from: the villager goblins drag off (carried.ts), the dead who never run out while their necromancer stands (trip.ts, Crew.again binds), and those who take his wounds (Stop.warded). */
 import { describe, expect, it } from 'vitest';
-import { ARCH, FIGHT_COINS, GATE, HAUL, HAUL_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, THORNS, WALL, bonds, gateNow, hashWorld, haulPhase, markerOf, moment, packHas, restore, sledgeNow, snapshot, step, stopPhase, stopsNow, thornPieces, thornsUp, tripMoves, wardedLine, type World } from '../src/index';
+import { ARCH, EL, disruptEnemy, FIGHT_COINS, GATE, HAUL, HAUL_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, THORNS, WALL, bonds, gateNow, hashWorld, elementOf, haulPhase, lastStand, markerOf, moment, packHas, restore, sledgeNow, snapshot, step, stopPhase, stopsNow, thornPieces, thornsUp, tripMoves, wardedLine, type World } from '../src/index';
 import { BRIDGED, GATED, RING, SLEDGE } from './no-retreat-rooms';
 import { foes, room } from './trip-walk';
 
@@ -156,14 +156,49 @@ describe('the necromancer at the stones', () => {
     w.bodies.hp[him()] = -50; still(w, 2, () => whole(w));
     expect(w.bodies.hp[him()]).toBe(hp);
   });
-  it('calls two knights once those are beaten, then everybody who fell, and then stands alone', () => {
+  it('calls two knights once those are beaten, then everybody who fell in two lots, and then stands alone', () => {
     const { w, him } = met(), kinds = (): number[] => dead(w).map((i) => w.bodies.arch[i]).sort((p, q) => p - q);
     beaten(w, 3); expect(dead(w)).toEqual([]);
     still(w, 60 * 4, () => whole(w)); expect(kinds()).toEqual([ARCH.deadKnight, ARCH.deadKnight]);
     beaten(w, 7); expect(kinds()).toEqual(Array(8).fill(ARCH.skeleton));
+    dead(w).slice(2).forEach((i) => { w.bodies.hp[i] = 0; }); still(w, 60, () => whole(w)); // (with two of them left the others come, a knight before them)
+    expect(kinds()).toEqual([...Array(7).fill(ARCH.skeleton), ARCH.deadKnight]);
     beaten(w, 30); expect(dead(w)).toEqual([]); expect(wardedLine(w, [0])).toBeUndefined(); expect(him()).toBeGreaterThan(0);
     w.bodies.hp[him()] = 0; still(w, 3, () => whole(w));
     expect(stopPhase(w, 'barrow')).toBe(STOP_PHASE.won);
+  });
+  it('calls two knights, up to two more for a road that went well, and one for each friend', () => {
+    for (const [party, size, n] of [[1, 0, 2], [1, 1, 3], [1, 3, 4], [1, -2, 2], [3, 0, 4]]) {
+      const w = room(party, undefined, 3, 'trip2'), mid = markerOf(w.def, 'barrow')!, all = (x: number, y: number, secs: number): void => still(w, 60 * secs, () => { for (let q = 0; q < party; q++) { w.bodies.hp[q] = w.bodies.maxHp[q]; w.bodies.x[q] = x + q; w.bodies.y[q] = y; } });
+      tripMoves.scale(w, 'barrow', size); all(mid.x - 40, mid.y, 1); all(mid.x, mid.y + 7, 14);
+      fell(w); all(mid.x, mid.y + 7, 7);
+      expect(dead(w).map((i) => w.bodies.arch[i])).toEqual(Array(n).fill(ARCH.deadKnight));
+    }
+  });
+  it('mends his knights with a beam of Life, slowly, until Arcane touches him, and mends nobody in the other rounds', () => {
+    const { w, him } = met(), mid = markerOf(w.def, 'barrow')!, b = w.bodies, side = (secs: number): void => still(w, 60 * secs, () => { whole(w); stand(w, mid.x + 8, mid.y + 1); });
+    const own = elementOf(w, him()); expect(own).not.toBe(EL.life);
+    beaten(w, 7); const [one, two] = dead(w), all = (): number => b.hp[one] + b.hp[two]; b.hp[one] = 100; b.hp[two] = 200;
+    const begins = (): void => { for (let t = 0; t < 60 * 12 && !w.magic!.cast[him()]; t++) side(1 / 60); expect(w.magic!.cast[him()]).toBeGreaterThan(0); };
+    begins(); side(5); expect(all()).toBeGreaterThan(340); expect(all()).toBeLessThan(390); // (whoever steps into it gets it)
+    begins(); const was = all(); expect(wardedLine(w, [0])!.text).toMatch(/Hold still/);
+    disruptEnemy(w, him(), 1); expect(w.magic!.cast[him()]).toBe(0); side(8); expect(all() - was).toBeLessThan(1); begins(); // (and he takes it up again)
+    beaten(w, 7); expect(elementOf(w, him())).toBe(own); expect(w.magic!.cast[him()]).toBe(0);
+  });
+  it('leaves his place once he is alone, and casts Fire and Cold in turn, which hurt', () => {
+    const { w, him } = met(); beaten(w, 7); beaten(w, 7); beaten(w, 2); beaten(w, 8);
+    stand(w, markerOf(w.def, 'barrow')!.x - 16, markerOf(w.def, 'barrow')!.y + 4); const at = [w.bodies.x[him()], w.bodies.y[him()]], cast = new Set<number>(); let off = 0, hurt = 0;
+    expect([dead(w), lastStand(w, him())]).toEqual([[], true]);
+    still(w, 60 * 20, () => { if (w.magic!.cast[him()]) cast.add(elementOf(w, him())); hurt += w.bodies.maxHp[0] - w.bodies.hp[0]; whole(w); off = Math.max(off, Math.hypot(w.bodies.x[him()] - at[0], w.bodies.y[him()] - at[1])); });
+    expect(cast).toEqual(new Set([EL.fire, EL.cold])); expect(off).toBeGreaterThan(1); expect(hurt).toBeGreaterThan(20);
+  });
+  it('begins anew without the spell he was at when everybody fell', () => {
+    for (const el of [EL.fire, EL.cold]) { // (one of them is his own, which he keeps)
+      const { w, him } = met(), m = w.magic!; beaten(w, 7); beaten(w, 7); beaten(w, 2); beaten(w, 3);
+      expect(lastStand(w, him())).toBe(true); m.el[him()] = el;
+      let t = 0; for (; t < 60 * 30 && lastStand(w, him()); t++) { m.cast[him()] = 30; if (t % 15 === 0 && !w.bodies.downed[0]) w.bodies.hp[0] = 0; still(w, 1); }
+      expect(t).toBeLessThan(60 * 30); still(w, 2); expect(m.cast[him()], `element ${el}`).toBe(0);
+    }
   });
   it('can be hurt between them, but only so far, and calls the next at once', () => {
     const { w, him } = met(), all = w.bodies.maxHp[him()];
@@ -176,20 +211,22 @@ describe('the necromancer at the stones', () => {
     const { w } = met(), mid = markerOf(w.def, 'barrow')!; let left: number;
     beaten(w, 7); w.bodies.hp[dead(w)[0]] = 0; still(w, 60 * 12, () => whole(w));
     expect(left = dead(w).length).toBe(1);
-    stand(w, mid.x - 32, mid.y); still(w, 60 * 7, () => { whole(w); stand(w, mid.x - 32, mid.y); });
+    const away = (secs: number, chased: boolean): void => still(w, 60 * secs, () => { whole(w); stand(w, mid.x - 46, mid.y); if (chased) { w.bodies.x[dead(w)[0]] = mid.x - 40; w.bodies.y[dead(w)[0]] = mid.y; } });
+    away(14, true); expect(dead(w).length).toBe(left); // (one of them is still after you)
+    w.bodies.x[dead(w)[0]] = mid.x; away(11, false);
     expect(dead(w).length).toBeGreaterThan(left);
   });
   it('is the whole round again once everybody has gone, with friends too: the wounded mend, and the last round comes back', () => {
     const w = room(4, undefined, 3, 'trip2'), mid = markerOf(w.def, 'barrow')!, all = (x: number, y: number, secs: number): void => still(w, 60 * secs, () => { for (let q = 0; q < 4; q++) { w.bodies.hp[q] = w.bodies.maxHp[q]; w.bodies.x[q] = x + q; w.bodies.y[q] = y; } });
     all(mid.x - 40, mid.y, 1); all(mid.x, mid.y + 7, 14);
-    for (const secs of [7, 7]) {
-      fell(w); all(mid.x, mid.y + 7, secs); const n = dead(w).length;
+    for (const second of [0, 10]) { // (the last round's second lot comes as the first falls: with the one left, and one for each friend)
+      fell(w); all(mid.x, mid.y + 7, 7); const n = dead(w).length;
       expect(n).toBeGreaterThan(2);
-      dead(w).slice(1).forEach((i) => { w.bodies.hp[i] = 0; }); w.bodies.hp[dead(w)[0]] = 5; all(mid.x - 34, mid.y, 7);
-      expect(dead(w)).toHaveLength(n); for (const i of dead(w)) expect(w.bodies.hp[i]).toBe(w.bodies.maxHp[i]);
+      dead(w).slice(1).forEach((i) => { w.bodies.hp[i] = 0; }); w.bodies.hp[dead(w)[0]] = 5; w.bodies.x[dead(w)[0]] = mid.x; all(mid.x - 75, mid.y, 11);
+      expect(dead(w)).toHaveLength(second || n); for (const i of dead(w)) expect(w.bodies.hp[i]).toBe(w.bodies.maxHp[i]);
     }
-    fell(w); all(mid.x, mid.y + 7, 20); expect(dead(w)).toEqual([]);
-    all(mid.x - 34, mid.y, 7); expect(dead(w).length).toBeGreaterThan(8);
+    fell(w); all(mid.x, mid.y + 7, 5); fell(w); all(mid.x, mid.y + 7, 20); expect(dead(w)).toEqual([]);
+    all(mid.x - 90, mid.y, 11); expect(dead(w).length).toBeGreaterThan(8); // (he comes after you now, but slower than you walk)
   });
   it('can not be hurt before the graves open either, and is as strong the second time', () => {
     const w = room(1, undefined, 3, 'trip2'), mid = markerOf(w.def, 'barrow')!, him = (): number => of(w, 'barrow').find((i) => w.bodies.arch[i] === ARCH.necromancer)!;

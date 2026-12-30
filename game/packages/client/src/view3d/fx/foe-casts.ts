@@ -1,4 +1,4 @@
-import { MAX_BODIES, MAX_DEVICES, MAX_SEATS, KIND, CASTER, EL, castHeld, castSpec, elementOf, type World } from '@wizard-sim/sim';
+import { MAX_BODIES, MAX_DEVICES, MAX_SEATS, KIND, EL, castHeld, castRule, castSpec, elementOf, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { FIRST_TURRET, socketHeight, turretChannels } from './turret';
 
@@ -23,7 +23,7 @@ export function* otherChannels(w: World): Generator<{ slot: number; owner: numbe
     if (b.kind[i] !== KIND.enemy || !blows(i)) continue;
     let k = slots.indexOf(i);
     if (k < 0) { k = slots.findIndex((s) => s < 0); if (k < 0) k = slots.length; slots[k] = i; }
-    const el = m.el[i], age = m.cast[i] / 60 - (el === EL.cold ? CASTER.cold : CASTER.life).warns;
+    const el = m.el[i], age = m.cast[i] / 60 - (castRule(w, i)?.warns ?? 0);
     if (age > 0) yield { slot: FIRST_CASTER + k, owner: i, spec: castSpec(el), age, x: b.x[i], y: b.y[i], ex: m.cx[i], ey: m.cy[i] };
   }
 }

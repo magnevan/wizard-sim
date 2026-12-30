@@ -5,6 +5,7 @@
 import { BELL_PHASE, bellForgets, bellPost, bellRest, isCook, isPlace, isTroll, newBell, setBell, tickBell, S, type BellSite } from './bell';
 import { bellTakes, blowsAtBell, cookShut } from './bell-cook';
 import { trollShut } from './bell-troll';
+import { landSite } from './bell-land';
 import { clearHands } from './battery';
 import { elementName } from './elements';
 import type { Mode } from './mode';
@@ -19,6 +20,7 @@ import { KIND, MAX_SEATS, fillSeat, newSinks, type World } from './world';
 export const BELL_ROOM = { regen: 0.5, gateHalf: 3.17, wide: 21, south: 28, north: 28 } as const;
 let found: { def: World['def']; site: BellSite } | null = null;
 export function bellSite(w: World): BellSite {
+  if (w.trip) return landSite(w);
   if (found?.def !== w.def) {
     const m = (id: string): { x: number; y: number } => markerOf(w.def, id)!, all = (id: string, n: number): { x: number; y: number }[] => Array.from({ length: n }, (_, k) => m(`${id}-${k}`));
     found = { def: w.def, site: { gate: m('gate'), gateHalf: BELL_ROOM.gateHalf, wide: BELL_ROOM.wide, arches: all('arch', 4), home: m('troll-home'), walls: all('wall', 4), tower: m('tower'), larder: m('larder'), door: m('larder-door'), shamans: all('shaman', 2), ways: all('way', 4), south: BELL_ROOM.south, north: BELL_ROOM.north } };

@@ -27,6 +27,18 @@ describe('the way on', () => {
     expect(w.mode.leaveTo!(w)).toEqual({ room: 'wide' });
   });
 
+  it('goes on for whoever walks past it, and not for somebody in the meadow behind the trees', () => {
+    const w = land(2), marks = w.def.markers as { id: string; x: number; y: number }[], b = w.bodies;
+    // (a way out of its own, so that the room the other tests share keeps its one)
+    const def = { ...w.def, markers: [...marks.filter((m) => !m.id.includes('onward')), { id: 'before-onward-0', x: OUT.x - 18, y: OUT.y }, { id: 'onward-0', ...OUT }, { id: 'past-onward-0', x: OUT.x + 30, y: OUT.y }] };
+    (w as { def: typeof def }).def = def;
+    const stand = (x: number, y: number): string | undefined => { b.x[0] = OUT.x + x; b.y[0] = OUT.y + y; b.x[1] = OUT.x + 34; b.y[1] = OUT.y - 3; return onwardSays(w); };
+    expect([stand(28, 2), stand(0, 0), stand(-20, 0), stand(28, 30)]).toEqual(['going', 'going', 'friend', 'friend']);
+    // a land from before its trees closed in: all of the meadow out there
+    def.markers.pop(); (w as { def: typeof def }).def = { ...def };
+    expect([stand(28, 30), stand(-20, 30), stand(28, 60)]).toEqual(['going', 'friend', 'friend']);
+  });
+
   it('takes health, runes, the pack and the hour along, and gives nobody more than they can have', () => {
     const w = land(2);
     w.bodies.hp[0] = w.bodies.maxHp[0] / 4; w.seats.runes[0] = 0.5; w.seats.runes[N_EL] = 0; packTake(w, 'provisions'); w.day!.pos[0] += 0.4; setTired(w, 0.5, 1);

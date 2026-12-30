@@ -22,7 +22,7 @@
  * a frozen moment and a rollback draw the same; records seen after a rewind's tick are dropped and seen again.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, N_EL, SHAPES, T, imbueLineHalf, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, SHAPES, T, burstLineHalf, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { leanTo, rise, slopeRound } from './lean';
 import { DustMesh, paramGrid } from './dust-mesh';
@@ -46,9 +46,9 @@ interface Rec {
 }
 
 /** Timing (s) and sizes (u). */
-const Q = { front: 0.45, drag: 5, crest: 0.6, dustLife: 1.7, crackLife: 3.2, line: 0.4, spine: 0.5, tile: 0.6 };
+const Q = { front: 0.45, drag: 5, crest: 0.6, dustLife: 1.7, crackLife: 3.2, line: 0.4, spine: 0.5, row: 0.62, tile: 0.6 };
 const GRAV = 20, LIFE = 4;
-const TILE_CAP = 1100, SPINE_CAP = 120, CHIP_CAP = 520, FIST_CAP = 4;
+const TILE_CAP = 1100, SPINE_CAP = 400, CHIP_CAP = 520, FIST_CAP = 4;
 const h01 = (a: number, b: number, c = 0): number => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
 /** The quake's crest at `a` s: thrown out fast, slowing under drag, at the reach r at Q.front and running a little past. */
 const crestAt = (r: number, a: number): number => r * (1 - Math.exp(-Q.drag * a)) / (1 - Math.exp(-Q.drag * Q.front));
@@ -168,7 +168,7 @@ float quakeSigil(vec2 d, float R, float k, float clock) {
 
 /**
  * The ground's marks (one decal per record), drawn dark: uK.x the kind (0 quake: the earth showing in the seams under the
- * crest, and faint cracks it leaves; 1 line: a thin crack with branches; 2 geyser: a star growing over the fuse, a
+ * crest, and faint cracks it leaves; 1 line: thin cracks with branches, side by side over its width; 2 geyser: a star growing over the fuse, a
  * crater after), uK.y how far (the crest's radius, the line's front, the star's reach), uK.z age (s), uK.w the seed.
  */
 const MARKS = /* glsl */ `
@@ -199,13 +199,20 @@ vec4 decal(vec3 wp) {
     }
   } else if (uK.x < 1.5) {
     float along = dot(d, uU), across = dot(d, vec2(-uU.y, uU.x));
-    if (along < -0.3 || along > run + 0.1 || abs(across) > 1.0) return vec4(0.0);
+    if (along < -0.3 || along > run + 0.1 || abs(across) > uR + 0.2) return vec4(0.0);
+    // side by side cracks, each wandering its own way and starting and ending raggedly
+    float lanes = max(1.0, floor(uR * 1.3)), wide = 2.0 * uR / lanes, lane = floor(across / wide + 0.5 * mod(lanes, 2.0)) + 0.5 - 0.5 * mod(lanes, 2.0);
+    if (abs(lane) * wide > uR) return vec4(0.0);
+    float rag = hash1(lane + 21.0);
+    if (lanes > 1.5 && (along < rag * 1.5 || along > run - (1.0 - rag) * 1.5)) return vec4(0.0);
+    across -= lane * wide + (vnoise3(vec3(along * 0.7, uK.w, lane * 5.0)) - 0.5) * wide * 0.8;
+    along += lane * 7.3;
     float wob = (vnoise3(vec3(along * 1.6, uK.w, 0.0)) - 0.5) * 0.25 + (vnoise3(vec3(along * 5.0, uK.w, 1.0)) - 0.5) * 0.08;
     c = 1.0 - smoothstep(0.025, 0.05, abs(across - wob));
     float seg = floor(along / 0.7), sf = along / 0.7 - seg, sd = hash1(seg) > 0.5 ? 1.0 : -1.0;
     float bx = across - wob - sd * sf * 0.4 * (0.6 + hash1(seg + 3.0));
     c = max(c, (1.0 - smoothstep(0.015, 0.035, abs(bx))) * step(sf, 0.6) * step(0.5, hash1(seg + 9.0)));
-    earth = (1.0 - smoothstep(0.1, 0.4, abs(across))) * 0.18 * step(along, run);
+    earth = (1.0 - smoothstep(0.1, 0.4, abs(across))) * 0.18;
   } else {
     // the geyser: the sheet's spiderweb spreading over the patch as the fuse runs (the same cracks the bulging tiles
     // carry, so the seams between them match), a dark crater once it's gone off
@@ -318,7 +325,7 @@ export class EarthGround {
       if (e.kind === 'move' && seat && isEarthLine(e)) {
         const dx = (e.x2 ?? e.x) - e.x, dz = (e.y2 ?? e.y) - e.y, L = Math.hypot(dx, dz) || 1;
         const n = Math.max(1, Math.min(5, specOf(w, e.who).formN || 1));
-        this.add({ kind: 'line', key: `l${tick}:${e.who}`, t, x: e.x, z: e.y, r: imbueLineHalf(specOf(w, e.who).power), n, seed: (tick * 17 + e.who * 3) % 9973, ux: dx / L, uz: dz / L, len: e.amount ?? L, go: 0 });
+        this.add({ kind: 'line', key: `l${tick}:${e.who}`, t, x: e.x, z: e.y, r: burstLineHalf(w, e.who, specOf(w, e.who)), n, seed: (tick * 17 + e.who * 3) % 9973, ux: dx / L, uz: dz / L, len: e.amount ?? L, go: 0 });
       }
       if (e.kind === 'cast' && seat) {
         const sp = specOf(w, e.who);
@@ -475,30 +482,34 @@ export class EarthGround {
     if (vl) { vl.u.uR.value = r.r; vl.u.uT.value = a; vl.u.uH.value = 0.45 + 0.08 * r.n; }
   }
 
-  /** The Stone burst: spines punching up one after another down the line, each crumbling as the next rises. */
+  /** The Stone burst: rows of spines over its whole width punching up one after another down the line, each crumbling as the next rises. */
   private line(r: Rec, a: number, g: number, k: Slots): void {
     const count = Math.max(3, Math.round(r.len / Q.spine)), front = r.len * Math.min(1, a / Q.line);
-    for (let i = 0; i < count; i++) {
-      const sd = r.seed + i * 13, along = 0.45 + (i + 0.3 * h01(sd, 1)) * (r.len - 0.45) / count, off = (i % 2 ? 1 : -1) * (0.08 + 0.1 * h01(sd, 2));
+    const rows = Math.max(1, Math.round((2 * r.r) / Q.row)), gap = (2 * r.r) / rows;
+    for (let i = 0; i < count * rows; i++) {
+      const step = Math.floor(i / rows), row = i % rows, side = (row + 0.5) * gap - r.r;   // the outer rows a little behind and lower: a blunt wedge
+      const sd = r.seed + i * 13, outer = Math.abs(side) / r.r, along = Math.max(0.3, 0.45 + (step + (rows > 1 ? 1.3 : 0.3) * h01(sd, 1)) * (r.len - 1.1) / count - 0.35 * outer * Math.min(1, step));
+      if (outer > 0.4 && h01(sd, 14) < 0.35) continue;   // ragged sides
+      const off = rows > 1 ? side + (h01(sd, 2) - 0.5) * gap * 1.1 : (step % 2 ? 1 : -1) * (0.08 + 0.1 * h01(sd, 2));
       const x = r.x + r.ux * along - r.uz * off, z = r.z + r.uz * along + r.ux * off, gg = this.heightAt(x, z);
       const s = a - Q.line * (along / r.len);
       if (s < 0) continue;
       // up in a blink, standing a moment, then crumbling: sinking and shrinking as its chips fly
       const up = Math.min(1, s / 0.06), crumble = Math.max(0, Math.min(1, (s - 0.2) / 0.32));
-      const Hs = (0.5 + 0.08 * r.n + 0.25 * h01(sd, 3)) * (1 - 0.6 * crumble);
+      const Hs = (0.5 + 0.08 * r.n + (0.25 + 0.15 * (1 - outer)) * h01(sd, 3)) * (1 - 0.35 * outer) * (1 - 0.6 * crumble);
       if (crumble < 1 && k.spine < SPINE_CAP) {
         const lean = 0.18 + 0.15 * h01(sd, 4);
         this.e.set((h01(sd, 5) - 0.5) * 0.4, h01(sd, 6) * 6.28, 0);
         this.q.setFromEuler(this.e);
         this.ax.set(-r.uz, 0, r.ux); this.q.premultiply(this.q2.setFromAxisAngle(this.ax, -lean * up));
-        const w = 0.22 + 0.04 * r.n + 0.06 * h01(sd, 7);
+        const w = 0.22 + 0.04 * r.n + (rows > 1 ? 0.14 : 0.06) * h01(sd, 7);
         // the spine's mesh is about 3 u tall at scale 1 (squashed 1.5 up): scaled to stand about 2 Hs, its foot below the floor
         this.s.set(w * (1 - 0.4 * crumble), Hs * up * 0.67, w * (1 - 0.4 * crumble));
         this.m.compose(this.v.set(x, gg - 0.1 + Hs * up * 0.4 - crumble * Hs * 0.6, z), this.q, this.s);
         this.spines.setMatrixAt(k.spine++, this.m);
       }
       // its chips: a couple thrown as it punches up, more as it crumbles
-      for (let c = 0; c < 4; c++) {
+      for (let c = row === step % rows ? 0 : 3; c < 4; c++) {
         const cd = sd + c * 7, ang = h01(cd, 8) * 6.28, sp = 0.6 + 1.4 * h01(cd, 9), t0 = c < 1 ? 0 : 0.2 + 0.1 * h01(cd, 10);
         this.chip(k, x, gg + 0.25 + 0.3 * h01(cd, 11), z, Math.cos(ang) * sp + r.ux * 0.4, 2 + 2.5 * h01(cd, 12), Math.sin(ang) * sp + r.uz * 0.4, 0.05 + 0.05 * h01(cd, 13), s - t0, cd);
       }

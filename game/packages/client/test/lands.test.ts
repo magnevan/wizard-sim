@@ -54,6 +54,11 @@ describe('a road nobody has walked', () => {
     expect(landsFor(ANY_WIDE, { lands }, [])).toEqual(lands.slice(0, 6));
     expect(landsFor(ANY_LAND, dealt, [])).toEqual(['land0f1e2d3c']);
   });
+  it('is walked into about the way they left the last one, where there is such a land', () => {
+    const lands = ['landb1000001', 'landb1000002', 'landb1000003'], dealt = { lands, ways: { landb1000001: 3.1, landb1000002: 0.2 } }, to = (heading?: number, been: string[] = []): string[] => landsFor(ANY_WIDE, dealt, been, undefined, () => 0, heading);
+    expect([to(-3), to(0), to(), to(1.6)]).toEqual([['landb1000001'], ['landb1000002'], lands, lands]);
+    expect(to(-3, ['landb1000001'])).toEqual(['landb1000002', 'landb1000003']);
+  });
   it('is one that tells the story they picked, or the kept one when none was dealt', () => {
     const s = LAND_STORIES[0], of = `story.${s.id}`;
     expect(landsFor(of, { lands: ['landb1000001', 'landb1000002'], stories: { landb1000001: s.trouble } }, [])).toEqual(['landb1000001']);

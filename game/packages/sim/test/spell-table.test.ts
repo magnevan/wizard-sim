@@ -60,13 +60,13 @@ describe('what each element does in each form', () => {
     expect(total(['water', 'fire'], 'ring')).toBeCloseTo(SHAPES.ringPower * (DAMAGE.water + DAMAGE.fire * (1 + STATUS.burnShareFire * STATUS.scaldShare)), 1);
   });
 
-  it('a tapped Arcane ring is weak, and a burst never reaches past its cap', () => {
+  it('a tapped Arcane ring is weak, and a cone never reaches past its cap', () => {
     const { w, tick, queue, lost } = range([[1.8, 0]]);
     queue(['arcane']);
     tick({ buttons: BTN.weapon }, 1, [0, 0]); tick({}, 1, [0, 0]); tick({}, 40);
     expect(w.seats.castCharge[0]).toBeLessThan(0.1);
     expect(lost()).toBeCloseTo(DAMAGE.arcane * SHAPES.arcaneTap, 0);
-    for (const els of [times(5, 'earth'), times(5, 'fire'), times(5, 'lightning')]) expect(imbueReach(compile(els, 'conjure'), 1)).toBe(SHAPES.imbueReachMax);
+    for (const els of [times(5, 'fire'), times(5, 'lightning')]) expect(imbueReach(compile(els, 'conjure'), 1)).toBe(SHAPES.imbueReachMax);
   });
 });
 

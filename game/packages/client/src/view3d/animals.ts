@@ -64,6 +64,14 @@ function modelOf(kind: string): Model | null {
   return models.get(kind) ?? null;
 }
 
+/** One for whoever moves it by a story of its own: its body, its moves and s of each. Null until it has loaded. */
+export function beast(kind: string): { body: THREE.Object3D; mixer: THREE.AnimationMixer; clips: Record<string, THREE.AnimationClip> } | null {
+  const m = modelOf(kind);
+  if (!m) return null;
+  const body = SkeletonUtils.clone(m.scene); body.scale.setScalar(m.scale); body.traverse((o) => { o.raycast = () => {}; });
+  return { body, mixer: new THREE.AnimationMixer(body), clips: m.clips };
+}
+
 /** One of them. Where it is and what it does goes on from one frame to the next; `home`, x and y in the sim's u, `face` in rad (0 east, clockwise on screen). */
 export interface Animal { kind: string; home: [number, number]; x: number; y: number; face: number; move: string; left: number; to: [number, number] | null; fled: number }
 export const animal = (kind: string, x: number, y: number, face: number): Animal => ({ kind, home: [x, y], x, y, face, move: KINDS[kind].idles[0][0], left: Math.random() * 3, to: null, fled: 0 });

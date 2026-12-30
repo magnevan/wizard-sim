@@ -15,6 +15,7 @@
  * everybody down or gone the round starts over. The place is a ClassSite, so the fight stands wherever a story puts a mine.
  * why: design/2026-12-30-he-fights-by-your-rules
  */
+import type { Deeds } from './deeds';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { WALL, compile, type SpellSpec } from './compile';
 import { T } from './config';
@@ -262,6 +263,16 @@ export function classSleeps(w: World, site: ClassSite): void {
   st[S.left] = Math.max(CLASS_PHASE.lesson, left); st[S.slices] = Math.min(3, left - 1); st[S.asleep] = 1;
   if (p === CLASS_PHASE.won) st[S.phase] = p;
 }
+/** For a save: the round he waits with, or that he is beaten. (Nobody is there yet: classSleeps.) */
+export const CLASS_DEEDS: Deeds = {
+  id: 'vidar',
+  keep: (w) => { const st = w.klass!.state, p = st[S.phase]; return { won: +(p === CLASS_PHASE.won), round: p === CLASS_PHASE.won ? 0 : p || st[S.left] }; },
+  bring: (w, had) => {
+    const st = w.klass!.state, won = had('won') > 0;
+    st[S.left] = won ? CLASS_PHASE.won : Math.max(CLASS_PHASE.lesson, Math.min(CLASS_PHASE.all, had('round'))); st[S.slices] = Math.min(3, st[S.left] - 1);
+    if (won) st[S.phase] = CLASS_PHASE.won;
+  },
+};
 /** Is nobody there now? */
 export const classAsleep = (w: World): boolean => w.klass!.state[S.asleep] === 1;
 /** Somebody comes near: he and his class are at it again, short of the classes `closed` (bits, 1 << ROW). Once it is over nobody is. */

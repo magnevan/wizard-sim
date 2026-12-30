@@ -8,11 +8,13 @@
  */
 import { FURROW_CROWDS } from './furrow-tale';
 import { BRIDE, OATH_CROWDS, WON_BITS } from './oath-tale';
+import { BELL_CROWDS } from './bell-tale';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { barnBeaten } from './barn';
 import { sunRages, sunRose } from './sun';
 import { carterDoes, carterOut, carterSays, carterWalks } from './carter-state';
 import { T } from './config';
+import type { Kept } from './deeds';
 import { turnToward } from './enemies';
 import { churchOpens, landlordOver, lordBeaten } from './landlord';
 import { FOLK_DOES, faceTo, marker, nearest, pointTo, taleEnded, taleOf, taleStage, trouble, wayTo, type FolkLine, type Road, type Saying } from './folk';
@@ -117,6 +119,8 @@ export interface Crowd {
   readonly brought?: number;
   /** What each of those who sit there says under their breath to a wizard who comes close while it still lasts, by place. */
   readonly hush?: readonly string[];
+  /** Those of them who say it only once, by place; the others again whenever somebody comes back. */
+  readonly once?: readonly number[];
   /** What the two say, dealt by the land: `by` 0 is the one who came first. */
   readonly first: readonly (readonly Saying[])[];
   readonly tells: readonly { readonly stop: string; readonly say: Saying }[];
@@ -223,12 +227,12 @@ export const CROWDS: readonly Crowd[] = [
     tells: [{ stop: 'barrow', say: { by: A, text: "They went {way} with him. His name's Jory. He'll be the one complaining.", secs: 5, does: D.points } }],
     else: { by: A, text: 'They went off {way} from here.', secs: 3, does: D.points },
     gift: [{ by: A, text: "Take a loaf. It's what I've got.", secs: 2.8, does: D.gives, gives: [['provisions', 1]] }],
-    words: ["I'm staying with the cart. He'd never find it again on his own.", 'Seven sacks. I keep counting them.', "He's called Jory. Tall. Talks a lot."],
+    words: ["I'm staying with the cart. He'd never find it again on his own.", 'Seven sacks. I keep counting them.', "You'll hear Jory before you see him."],
   },
   {
     id: 'barrow', caught: [0, 1, 2, 3], tied: [0, 1], leaves: true, cast: [0, 8, 5, 2], names: ['Jory', 'Solvei', 'Idunn', 'Halla'], brought: 3,
-    hush: ['Did Hanna send you? Keep your voice down. My feet are killing me.', "Nothing touches him while his dead are standing. I've had three days to watch.", 'They got my goat as well. Have you seen a goat?', "They brought me on the sledge. He's only got as far as my first name."],
-    first: [[{ by: A, text: 'He asked my name and wrote it down. Is Hanna all right?', secs: 4 }, { by: O, text: "He said each name is a death he won't have to die. His hands shook as he wrote.", secs: 4.8 }]],
+    hush: ['Did Hanna send you? Keep your voice down. My feet are killing me.', "Nothing touches him while his dead are standing. I've had three days to watch.", 'They got my goat as well. Have you seen a goat?', "They brought me on the sledge. He's only got as far as my first name."], once: [0, 2],
+    first: [[{ by: A, text: 'He asked my name and wrote it down. Is Hanna all right?', secs: 4 }, { by: O, text: "Everybody in that book was meant to die in his place. He's terrified of dying.", secs: 4.8 }]],
     tells: [], else: VILLAGE_ELSE, gift: [],
     words: ["I'm going home. Is it a long way?", "Don't read it. Whatever you do, don't read it out.", "Two more names and the page was full. He kept saying so.", 'I had a goat with me. Did you see a goat?'],
   },
@@ -323,7 +327,7 @@ export const CROWDS: readonly Crowd[] = [
     words: ['Are you quite sure, though?', "I'll give it one more day.", 'It walked right past down there. It looked up. It KNOWS.'],
   },
   ...FURROW_CROWDS,
-  ...OATH_CROWDS,
+  ...OATH_CROWDS, ...BELL_CROWDS,
   // ---- the people of land-tales.ts `war`
   {
     id: 'calm-tormod', caught: [], calm: true, stays: true, cast: [TORMOD], names: ['Tormod'], when: 'before',
@@ -829,8 +833,32 @@ function hushes(w: World, g: number, road: Road): void {
     if (e < d && !f[o + Q.word] && crowdNow(w, g).hush?.[n] && (LIST[g].c.tied || !danger(w, i, road))) { d = e; who = n; }
   });
   if (busy || who < 0 || f[of(g, who, Q.there)] < T(B.hushes)) return;
-  f[of(g, who, Q.says)] = 1; f[of(g, who, Q.there)] = 0; f[of(g, who, Q.word)] = T(B.word + B.hushed);
+  f[of(g, who, Q.says)] = 1; f[of(g, who, Q.there)] = 0; f[of(g, who, Q.word)] = LIST[g].c.once?.includes(who) ? -1 : T(B.word + B.hushed);
 }
+
+/** Ticks into a land gone on with that its people may step into the picture. */
+const BACK = 10;
+/** What each crowd has told the party, and whether it has more to say. Whoever was on their way home is home. */
+export const crowdKept = (w: World): Kept => {
+  const f = w.folk!.crowd, out: Kept = {};
+  LIST.forEach(({ c }, g) => {
+    if (f[at(g, S.phase)] <= P.caught) return;
+    out[`${c.id}.stage`] = f[at(g, S.stage)]; out[`${c.id}.said`] = f[at(g, S.said)]; out[`${c.id}.owes`] = f[at(g, S.owes)]; out[`${c.id}.again`] = f[at(g, S.again)]; out[`${c.id}.paid`] = f[at(g, S.paid)];
+    out[`${c.id}.told`] = STOPS[f[at(g, S.told)] - 1]?.id ?? 0;
+  });
+  return out;
+};
+export function crowdHad(w: World, had: (name: string) => number): void {
+  const f = w.folk!.crowd;
+  LIST.forEach(({ c }, g) => {
+    const stage = Math.min(3, had(`${c.id}.stage`));
+    if (!stage) return;
+    phase(w, g, P.lives); f[at(g, S.stage)] = stage;
+    f[at(g, S.said)] = had(`${c.id}.said`); f[at(g, S.owes)] = had(`${c.id}.owes`); f[at(g, S.again)] = had(`${c.id}.again`); f[at(g, S.paid)] = had(`${c.id}.paid`); f[at(g, S.told)] = Math.min(STOPS.length, had(`${c.id}.told`));
+  });
+}
+/** Are two of a crowd telling the party something? */
+export const crowdTalks = (w: World): boolean => LIST.some((_, g) => w.folk!.crowd[at(g, S.phase)] === P.talks);
 
 export function tickCrowds(w: World, road: Road): void {
   const f = w.folk!.crowd, b = w.bodies;
@@ -899,7 +927,8 @@ export function tickCrowds(w: World, road: Road): void {
     });
     each(w, g, (n, i) => steps(w, g, n, i));
     // those who were indoors, or hadn't been caught, are about too once nobody looks (Bo has only just let go of his cart: carter.ts; and all look at the warlord as he gives up, close before the yard that Tormod is in)
-    const now = c.there || (!!c.door && churchOpens(w)) || (c.id === 'calm-tormod-there' && justGaveUp(w));
-    if (!c.leaves && (w.clock[0] % T(1) === 0 || now)) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && (now || (!(c.door && landlordOver(w)) && nearest(w, m.x, m.y)[1] > B.unseen))) appears(w, g, n, D.stands, road.tag); });
+    // On a land that is gone on with, everybody is about before the picture is there.
+    const back = !!w.trip!.onward[1] && w.clock[0] < BACK, now = back || c.there || (!!c.door && churchOpens(w)) || (c.id === 'calm-tormod-there' && justGaveUp(w));
+    if ((!c.leaves || (back && f[at(g, S.owes)])) && (w.clock[0] % T(1) === 0 || now)) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && (now || (!(c.door && landlordOver(w)) && nearest(w, m.x, m.y)[1] > B.unseen))) appears(w, g, n, D.stands, road.tag); });
   }
 }

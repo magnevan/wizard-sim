@@ -2,7 +2,7 @@
  * How the troll, the Cook and the goblins under lids move in "The supper bell" (sim bell-troll.ts, bell-cook.ts, bell-lids.ts), and what they are drawn with.
  * A move is timed so that a blow lands where the sim says it does. A model without a move is posed by hand, or stands as it would.
  */
-import { ARCH, BELL, COOK, MAX_SEATS, TROLL, KIND, archesNow, bellSite, cookNow, MOMENTS, moment, RUSH, rushNow, shivers, sitSwat, towerNow, trollNow, type World } from '@wizard-sim/sim';
+import { ARCH, BELL, BELL_PHASE, BELL_LAND, BELL_LINK, COOK, MAX_SEATS, TROLL, KIND, archesNow, bellPlace, bellSite, cookNow, quiltOff, trollRests, MOMENTS, moment, RUSH, rushNow, shivers, sitSwat, towerNow, trollNow, type World } from '@wizard-sim/sim';
 import { liveMeta } from '../art/model-pose';
 import { BODY_SCALE } from './bodies';
 import type { BodyFx } from './fx/infusion';
@@ -51,7 +51,7 @@ export function cookAsks(w: World): boolean { const m = moment(w); return m?.nam
 const TOUCH = { from: 0.7, to: 2.2, y: 0.82, high: 1.95, near: 0.45, step: 0.3 } as const;
 /** Whoever knocks turns to the log and has a hand on it: a goblin both. */
 function knocking(w: World, i: number): BodyFx | null {
-  const s = bellSite(w), k = w.bell!.state[0] < 4 ? archesNow(w, s).findIndex((a) => a.by === i) : -1;
+  const s = bellSite(w), k = w.bell!.state[0] !== BELL_PHASE.won ? archesNow(w, s).findIndex((a) => a.by === i) : -1;
   if (k < 0) return null;
   const b = w.bodies, a = s.arches[k], f = b.face[i] * Math.PI * 2, u = smooth(Math.min(1, archesNow(w, s)[k].knocks * 6));
   const dx = a.x + Math.max(TOUCH.from, Math.min(TOUCH.to, b.x[i] - a.x)) - b.x[i], dy = a.y + TOUCH.y - b.y[i], d = Math.hypot(dx, dy) || 1, on = Math.max(0, Math.min(TOUCH.step, d - TOUCH.near)) * u, x = dx - (dx / d) * on, y = dy - (dy / d) * on;
@@ -60,11 +60,23 @@ function knocking(w: World, i: number): BodyFx | null {
   const palm: [number, number, number] = [ahead / BODY_SCALE, TOUCH.high / BODY_SCALE, right / BODY_SCALE];
   return { ...still, off, twist: (Math.atan2(right, ahead) * 180 * u) / Math.PI, ...(u > 0.5 ? { hold: { left: palm } } : {}) };
 }
+/** The goblins at Kaja's quilt: both hands up in it, leaning back and coming up again. */
+function pulling(w: World, i: number): BodyFx | null {
+  if (bellPlace(w) !== 'quilt' || w.bodies.arch[i] !== ARCH.swarmer || quiltOff(w) <= 0 || quiltOff(w) >= 1) return null;
+  const a = bellSite(w).arches[0], b = w.bodies;
+  if (Math.hypot(b.x[i] - a.x - BELL_LINK.x, b.y[i] - a.y - BELL_LINK.y - 1) > BELL_LAND.quilt.near) return null;
+  const k = Math.sin((w.clock[0] / 60) * 5 + (i % 2) * 2);
+  return { ...still, reach: [1, 1, 0.55 + 0.2 * k, 0.2], stoop: -0.12 + 0.14 * k };
+}
 /** How far its two fists are down on the ground, 0 to 1, `n` s into a blow beside a link. */
 const downs = (n: number): number => { const at = n - BELL.troll.batter.lands; return at < 0 ? Math.max(0, 1 + at / 0.2) ** 2 : 1 - smooth((at - 0.4) / 0.45); };
+/** Its chin on its chest and its arms in its lap, breathing. */
+const ASLEEP = (w: World): Pick<BodyFx, 'stoop' | 'reach'> => ({ stoop: 0.62 + 0.05 * Math.sin((w.clock[0] / 60) * 1.4), reach: [0.8, 0.8, -0.95, 0.25] });
 export function bellBodyFx(w: World, i: number, more: number): BodyFx | null {
   if (!w.bell) return null;
-  if (i < MAX_SEATS || w.bodies.arch[i] === ARCH.swarmer) return knocking(w, i);
+  if (i < MAX_SEATS || w.bodies.arch[i] === ARCH.swarmer || w.bodies.arch[i] === ARCH.deadKnight) return knocking(w, i) ?? (i < MAX_SEATS ? null : pulling(w, i));
+  // (Thursdays: it sleeps beside the washtub)
+  if (i === trollRests(w)) return { ...still, ...plays(BELL_BODY.troll.model, 'sleep', (w.clock[0] + more) / 60), ...ASLEEP(w) };
   if (w.bodies.kind[i] !== KIND.enemy) return null;
   const a = w.bodies.arch[i], clock = (w.clock[0] + more) / 60, m = moment(w), acts = m?.by === i;
   if (a === ARCH.bellTroll) {

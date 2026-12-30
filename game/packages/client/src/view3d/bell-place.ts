@@ -2,10 +2,11 @@
  * The place of the last fight of "The supper bell" (sim bell.ts): the goblins' log wall with its gate and the old chain on it, the arches with their
  * links and hammers, the Cook's tower with the glass round its legs, and his pot. Everything is read from the world. The room's scene
  * (tools/wilds/bell-scene.mjs) has the ground, the larder and the core of the wall. What lies on the ground and flies is bell-marks.ts.
+ * On the story's land the stronghold is one place, drawn while somebody is near it, and arches stand all over the pass: the nearest are drawn. The rest of that land is bell-land.ts.
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BELL, BELL_LINK, BELL_PHASE, BELL_ROOM, COOK, MAX_SEATS, archesNow, bellSite, cookNow, towerNow, type World } from '@wizard-sim/sim';
+import { BELL, BELL_LINK, BELL_PHASE, BELL_ROOM, COOK, MAX_SEATS, archesAll, archesNow, bellSite, cookNow, cookOver, cookSite, cookThere, quiltOff, towerLeft, towerNow, type World } from '@wizard-sim/sim';
 import archUrl from '../../../../content/assets/bell/arch.glb?url';
 import linkUrl from '../../../../content/assets/bell/link.glb?url';
 import quiltUrl from '../../../../content/assets/bell/link-quilt.glb?url';
@@ -15,6 +16,7 @@ import { tag } from '../census';
 import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
 import { deckHigh, DECK, STAGE } from './bell-people';
+import { BellLandView } from './bell-land';
 import { BellMarks } from './bell-marks';
 import { hash } from './fx/math';
 import type { Occluder } from './kit-scene';
@@ -41,13 +43,13 @@ export function grain(): THREE.DataTexture {
   return t;
 }
 /** A geometry all of one colour, ready to be merged. */
-function coloured(g: THREE.BufferGeometry, colour: string, dark = 1): THREE.BufferGeometry {
+export function coloured(g: THREE.BufferGeometry, colour: string, dark = 1): THREE.BufferGeometry {
   const q = g.index ? g.toNonIndexed() : g, c = new THREE.Color(colour).multiplyScalar(dark), n = q.attributes.position.count, at = new Float32Array(n * 3);
   for (let k = 0; k < n; k++) at.set([c.r, c.g, c.b], k * 3);
   q.setAttribute('color', new THREE.BufferAttribute(at, 3));
   return q;
 }
-const BARK = ['#8a6748', '#79583d', '#94714f', '#6d4f3a', '#83654d'], FRESH = '#d3a873', SNOW = '#eef3ff', ROPE = '#cda566';
+export const BARK = ['#8a6748', '#79583d', '#94714f', '#6d4f3a', '#83654d'], FRESH = '#d3a873', SNOW = '#eef3ff', ROPE = '#cda566';
 /** A log that stands: its foot in the origin, a cut point on top, and snow on it. */
 function stake(high: number, r: number, k: number, wood: THREE.BufferGeometry[], snow: THREE.BufferGeometry[] | null, put: (g: THREE.BufferGeometry) => THREE.BufferGeometry): void {
   const body = new THREE.CylinderGeometry(r * 0.93, r * 1.08, high, 9, 3), at = body.attributes.position as THREE.BufferAttribute;
@@ -58,10 +60,13 @@ function stake(high: number, r: number, k: number, wood: THREE.BufferGeometry[],
   wood.push(put(coloured(new THREE.ConeGeometry(r * 0.95, tip, 7).translate(0, high + tip / 2, 0), FRESH, 0.8 + 0.2 * hash(k * 4.1))));
   if (snow && hash(k * 7.7) > 0.3) snow.push(put(new THREE.SphereGeometry(r * 0.62, 8, 5).scale(1, 0.75, 1).translate(-r * 0.12, high + tip * 0.68, -r * 0.1)));
 }
-const beam = (a: THREE.Vector3, b: THREE.Vector3, r: number, sides = 7): THREE.BufferGeometry => { const d = b.clone().sub(a), l = d.length(); return new THREE.CylinderGeometry(r * 0.95, r, l, sides).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); };
-const v = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
+export const beam = (a: THREE.Vector3, b: THREE.Vector3, r: number, sides = 7): THREE.BufferGeometry => { const d = b.clone().sub(a), l = d.length(); return new THREE.CylinderGeometry(r * 0.95, r, l, sides).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); };
+export const v = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z);
 
-interface Hung { readonly at: THREE.Group; readonly link: THREE.Group; readonly quilt: THREE.Group; readonly hammer: THREE.Group }
+/** On a land: arches drawn at once, u from what the camera looks at that they are, and that the stronghold is. */
+const DRAWN_ARCHES = 8, SEEN = { arch: 62, place: 95 } as const;
+
+interface Hung { readonly at: THREE.Group; readonly link: THREE.Group; readonly quilt: THREE.Group; /** Wrapped by goblins, in a fleece. */ readonly wool: THREE.Group; readonly hammer: THREE.Group }
 
 export class BellView {
   private readonly group = tag(new THREE.Group(), 'props');
@@ -75,6 +80,7 @@ export class BellView {
   private readonly legs: { log: THREE.Mesh; stump: THREE.Mesh; glass: THREE.Mesh }[] = [];
   private readonly wreck = new THREE.Group();
   private readonly marks: BellMarks;
+  private land: BellLandView | null = null;
   private readonly hides: Occluder[] = [];
   private def: World['def'] | null = null; private hp = 1; private hitAt = -9; private t = -1;
 
@@ -82,14 +88,18 @@ export class BellView {
     this.group.name = 'bell-place';
     const lit = (o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => { const m = new THREE.MeshStandardMaterial({ roughness: 0.95, ...o }); moodLit(m); return m; };
     this.wood = lit({ vertexColors: true, map: grain() }); this.snow = lit({ color: SNOW });
-    for (let k = 0; k < 4; k++) { const a: Hung = { at: new THREE.Group(), link: new THREE.Group(), quilt: new THREE.Group(), hammer: new THREE.Group() }; a.link.position.set(BELL_LINK.x, BEAM, 0); a.quilt.position.copy(a.link.position); a.hammer.position.set(HAMMER.x, BEAM, HAMMER.z); a.hammer.scale.set(HAMMER.size, HAMMER.high, HAMMER.size); a.at.scale.setScalar(BIG); a.at.add(a.link, a.quilt, a.hammer); this.arches.push(a); this.group.add(a.at); }
+    for (let k = 0; k < DRAWN_ARCHES; k++) { const a: Hung = { at: new THREE.Group(), link: new THREE.Group(), quilt: new THREE.Group(), wool: new THREE.Group(), hammer: new THREE.Group() }; a.link.position.set(BELL_LINK.x, BEAM, 0); a.quilt.position.copy(a.link.position); a.wool.position.copy(a.link.position); a.hammer.position.set(HAMMER.x, BEAM, HAMMER.z); a.hammer.scale.set(HAMMER.size, HAMMER.high, HAMMER.size); a.at.scale.setScalar(BIG); a.at.add(a.link, a.quilt, a.wool, a.hammer); this.arches.push(a); this.group.add(a.at); }
     const load = (url: string, use: (scene: THREE.Group) => void): void => { void modelLoader().loadAsync(url).then(({ scene }) => {
       scene.traverse((o) => { o.raycast = () => {}; const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; (m.material as THREE.Material).customProgramCacheKey = () => 'bell-prop'; moodLit(m.material as THREE.Material); } });
       use(scene);
     }).catch((e) => console.warn(`no ${url} to draw`, e)); };
     load(archUrl, (s) => this.arches.forEach((a) => a.at.add(s.clone())));
     load(linkUrl, (s) => { this.arches.forEach((a) => a.link.add(s.clone())); this.chain(s); });
-    load(quiltUrl, (s) => this.arches.forEach((a) => a.quilt.add(s.clone())));
+    load(quiltUrl, (s) => {
+      this.arches.forEach((a) => a.quilt.add(s.clone()));
+      const wool = lit({ color: '#eadfc9', roughness: 1 }), fleece = s.clone(); fleece.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.name === 'link') m.material = wool; });
+      this.arches.forEach((a) => a.wool.add(fleece.clone()));
+    });
     load(hammerUrl, (s) => this.arches.forEach((a) => a.hammer.add(s.clone())));
     load(potUrl, (s) => { const h = s.getObjectByName('handle'); if (h) h.rotation.x = 1.15; this.pot.add(s); this.marks.pots(s); });
     for (const s of [-1, 1]) this.walls.push(this.wall(s));
@@ -163,9 +173,8 @@ export class BellView {
   /** What never moves. */
   private place(w: World, ground: Ground): void {
     this.def = w.def;
-    const s = bellSite(w), g = ground(s.gate.x, s.gate.y).clone();
+    const s = w.trip ? cookSite(w) : bellSite(w), g = ground(s.gate.x, s.gate.y).clone();
     for (const o of [...this.walls, this.gate, this.broken]) o.position.copy(g);
-    s.arches.forEach((a, k) => this.arches[k].at.position.copy(ground(a.x, a.y)));
     this.wreck.position.copy(ground(s.tower.x, s.tower.y));
     this.stages.clear();
     const wood: THREE.BufferGeometry[] = [], snow: THREE.BufferGeometry[] = [];
@@ -181,24 +190,35 @@ export class BellView {
   }
   hide(): void { this.group.removeFromParent(); this.t = -1; }
 
-  sync(w: World, alpha: number, drawnAt: (i: number) => readonly [number, number], ground: Ground, headAt: (i: number) => THREE.Vector3 | null, occluders: Occluder[]): void {
+  sync(w: World, alpha: number, drawnAt: (i: number) => readonly [number, number], ground: Ground, headAt: (i: number) => THREE.Vector3 | null, occluders: Occluder[], eye: { x: number; y: number }): void {
     if (!this.group.parent) this.parent.add(this.group);
     if (this.def !== w.def) this.place(w, ground);
     for (const h of this.hides) if (!occluders.includes(h)) occluders.push(h);
-    const t = (w.clock[0] + alpha) / 60, cook = cookNow(w), s = bellSite(w), back = t < this.t; this.t = t;
+    const t = (w.clock[0] + alpha) / 60, cook = cookNow(w), site = bellSite(w), s = w.trip ? cookSite(w) : site, back = t < this.t; this.t = t;
+    const here = !w.trip || Math.hypot(s.gate.x - eye.x, s.gate.y - eye.y) < SEEN.place, there = cookThere(w);
+    for (const o of [...this.walls, this.stages, this.gate, this.broken, this.deck, this.pot, this.wreck, ...this.legs.flatMap((l) => [l.log, l.stump, l.glass])]) o.visible = here;
     // the hammers and the links
-    archesNow(w, s).forEach((a, k) => {
-      const q = this.arches[k], busy = k === 3 && (cook?.does === COOK.hammers || cook?.does === COOK.pleads), seat = a.by >= 0 && a.by < MAX_SEATS, beat = (busy || !seat ? BELL.knock.fast * (busy ? 3.6 : 1) : BELL.knock.slow) / 60, whole = seat ? (BELL.knock.slow * BELL.knock.knocks) / 60 : BELL.knock.goblin / 60;
+    const hung = there || site !== s ? archesNow(w, site) : [], rests = { wrapped: false, knocks: 0, by: -1, struck: -1, beat: 1, whole: 1, calls: false }, off = quiltOff(w), hammers = cook?.does === COOK.hammers || cook?.does === COOK.pleads;
+    const cooks = here ? s.arches.map((a, k) => ({ ...rests, x: a.x, y: a.y, wrapped: k === 2 && !cookOver(w), ...(site === s ? hung[k] : {}), busy: k === 3 && hammers, quilt: false, fleece: false })) : [];
+    const roads = archesAll(w).map((a) => ({ ...rests, x: a.x, y: a.y, wrapped: a.wrapped, ...(a.now ? hung[a.k] : {}), busy: false, quilt: a.id === 'quilt', fleece: a.id === 'fleeces' }));
+    const all = [...cooks, ...roads].map((a) => ({ a, d: Math.hypot(a.x - eye.x, a.y - eye.y) })).filter(({ d }) => !w.trip || d < SEEN.arch).sort((a, b) => a.d - b.d).slice(0, DRAWN_ARCHES);
+    this.arches.forEach((q, n) => { q.at.visible = n < all.length; });
+    all.forEach(({ a }, n) => {
+      const q = this.arches[n], busy = a.busy, beat = busy ? (BELL.knock.fast * 3.6) / 60 : a.beat, whole = a.whole, seat = a.by >= 0 && a.by < MAX_SEATS;
       const u = busy ? (t % beat) / beat : a.by >= 0 ? ((a.knocks * whole + alpha / 60) % beat) / beat : -1, far = seat ? DRAWN.slow : DRAWN.fast;
       // drawn back, let go, and on the link as the knock lands
       const swing = u < 0 ? 0 : u < 0.62 ? far * smooth(u / 0.62) : far * (1 - ((u - 0.62) / 0.38) ** 2);
       const since = busy ? (t % beat) : a.struck >= 0 ? a.struck / 60 + alpha / 60 : 99, dies = a.wrapped ? 0.35 : 1, k2 = Math.max(a.calls ? 0.28 : 0, since < RINGS ? (1 - since / RINGS) ** 1.5 : 0);
       q.hammer.rotation.z = u < 0 && since < 1.6 ? 0.16 * Math.exp(-since * 2.4) * Math.sin(since * 5) : swing;
-      q.link.rotation.z = q.quilt.rotation.z = -SWINGS * dies * k2 * Math.sin((since < RINGS ? since : t) * 5.4); q.link.rotation.y = 0.05 * k2 * Math.sin(t * 31);
-      q.link.visible = !a.wrapped; q.quilt.visible = a.wrapped;
+      q.link.rotation.z = q.quilt.rotation.z = q.wool.rotation.z = -SWINGS * dies * k2 * Math.sin((since < RINGS ? since : t) * 5.4); q.link.rotation.y = 0.05 * k2 * Math.sin(t * 31);
+      q.link.visible = !a.wrapped; q.quilt.visible = a.wrapped && !a.fleece; q.wool.visible = a.wrapped && a.fleece; q.at.position.copy(ground(a.x, a.y));
+      // (pulled at from below until it is off)
+      if (a.wrapped && a.quilt && off > 0) { q.quilt.rotation.y = 0.05 * Math.sin(t * 9); q.quilt.rotation.z += 0.07 * Math.sin(t * 6.3) * Math.min(1, off * 4); } else q.quilt.rotation.y = 0;
     });
     // the gate, by what is left of it
-    const at = w.bell!.at, up = at[2] > 0, hp = up ? at[2] / Math.max(1, at[3]) : 0;
+    if (w.trip) { if (!this.land) this.group.add((this.land = new BellLandView()).group); this.land.sync(w, alpha, ground, eye); }
+    if (!here) { this.marks.sync(w, alpha, drawnAt, ground, headAt, 0); return; }
+    const at = w.bell!.at, up = there ? at[2] > 0 : !cookOver(w), hp = !there ? 1 : up ? at[2] / Math.max(1, at[3]) : 0;
     if (back) this.hitAt = -9;
     if (hp < this.hp - 0.004) this.hitAt = t;
     this.hp = hp;
@@ -206,11 +226,11 @@ export class BellView {
     this.gate.visible = up; this.broken.visible = !up;
     this.leaves.forEach((g, k) => { const side = k ? 1 : -1; g.rotation.y = side * (-0.42 * worn * worn + shake); g.rotation.x = -0.2 * worn * worn + shake * 0.6; g.rotation.z = side * 0.1 * worn; });
     // the tower
-    const now = towerNow(w, s), high = deckHigh(w, alpha), feet = ground(s.tower.x, s.tower.y), fell = now.fell >= 0 && now.fell < 0.45;
+    const now = there ? towerNow(w, s) : towerLeft(s, !cookOver(w)), high = there ? deckHigh(w, alpha) : DECK[now.storeys], feet = ground(s.tower.x, s.tower.y), fell = now.fell >= 0 && now.fell < 0.45;
     this.deck.position.set(feet.x, feet.y + Math.max(0.42, high), feet.z); this.deck.rotation.set(fell ? 0.12 * Math.sin(now.fell * 30) : now.storeys ? 0 : 0.1, 0, fell ? 0.1 * Math.sin(now.fell * 24) : now.storeys ? 0 : -0.14);
     now.legs.forEach((l, k) => {
       const m = this.legs[k], p = ground(l.x, l.y);
-      m.log.visible = l.up && high > 0.6; m.stump.visible = !l.up; m.glass.visible = l.up && l.glass > 0 && w.bell!.state[0] >= BELL_PHASE.yard;
+      m.log.visible = l.up && high > 0.6; m.stump.visible = !l.up; m.glass.visible = l.up && l.glass > 0 && there && w.bell!.state[0] >= BELL_PHASE.yard;
       m.log.position.copy(p); m.log.scale.set(1, high - 0.3, 1); m.log.rotation.z = (1 - l.hp) * 0.09 * (k % 2 ? -1 : 1); m.stump.position.copy(p);
       const tall = Math.min(2.5, high - 0.4); m.glass.position.set(p.x, p.y + tall / 2, p.z); m.glass.scale.set(1, tall, 1); (m.glass.material as THREE.MeshStandardMaterial).opacity = 0.2 + 0.24 * l.glass;
     });

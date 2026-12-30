@@ -1,0 +1,75 @@
+{
+ "schema": 1,
+ "name": "bell-arch",
+ "cell": 1,
+ "notes": "The feet of one arch of the old chain, by a road through the mountain pass (The supper bell). The game draws the arch over them (game view3d/bell-place.ts).",
+ "volumes": [
+  {
+   "id": "v1",
+   "name": "the foot of an arch",
+   "poly": [
+    [
+     -2.02,
+     -0.22
+    ],
+    [
+     -1.58,
+     -0.22
+    ],
+    [
+     -1.58,
+     0.22
+    ],
+    [
+     -2.02,
+     0.22
+    ]
+   ],
+   "base": 0,
+   "top": 0.8,
+   "roof": {
+    "kind": "flat",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0,
+    "verge": 0,
+    "thick": 0
+   }
+  },
+  {
+   "id": "v2",
+   "name": "the foot of an arch",
+   "poly": [
+    [
+     1.58,
+     -0.22
+    ],
+    [
+     2.02,
+     -0.22
+    ],
+    [
+     2.02,
+     0.22
+    ],
+    [
+     1.58,
+     0.22
+    ]
+   ],
+   "base": 0,
+   "top": 0.8,
+   "roof": {
+    "kind": "flat",
+    "pitch": 45,
+    "axis": "x",
+    "edge": 0,
+    "eave": 0,
+    "verge": 0,
+    "thick": 0
+   }
+  }
+ ],
+ "look": "mountain-pass"
+}

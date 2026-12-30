@@ -26,7 +26,7 @@
  */
 import * as THREE from 'three';
 import { DEPTH } from './glsl';
-import { EL, MAX_SEATS, ZONE, specOf, type World } from '@wizard-sim/sim';
+import { burstLineHalf, EL, MAX_SEATS, ZONE, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { caltropCount } from './caltrops-extra';
 import { GeyserWatch } from './geyser';
@@ -631,7 +631,7 @@ export class IceSpikesFx {
       // a Stone burst carrying Ice: small rings of Ice's spikes bursting up out of the line as Earth's spines reach them,
       // quick as a geyser's (a ring smaller than ICE_POP_R would be one tight clump)
       if (e.kind === 'move' && stoneExtra(e) === EL.ice && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
-        for (const p of stonePops(e)) this.bursts.push({ kind: 'ring', rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: Math.max(p.r, ICE_POP_R), seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, T: Q.geyserFront, spikes: null, density: 1, ver: 0, end: ENDS.ring });
+        for (const p of stonePops(e, burstLineHalf(w, e.who, specOf(w, e.who)))) this.bursts.push({ kind: 'ring', rec: { tick: tick + p.wait, cast: tick, who: e.who, x: p.x, y: p.y, r: Math.max(p.r, ICE_POP_R), seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, T: Q.geyserFront, spikes: null, density: 1, ver: 0, end: ENDS.ring });
       }
       if (e.kind === 'move' && isIceBurst(e) && !has(e.who, 'burst')) {
         const face = Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x), r = e.amount ?? 2.5;

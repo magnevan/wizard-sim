@@ -21,12 +21,29 @@ describe('more runes, more ground', () => {
     }
   });
 
-  it('a harmful burst aimed far stops at its cap and widens instead, never past the close one', () => {
+  it('a harmful cone aimed far stops at its cap and widens, never past the close one', () => {
     const far = (n: number): number => imbueReach(compile(of('fire', n), 'conjure'), 1);
-    expect(far(1)).toBe(SHAPES.imbueReachMax);
+    expect(far(1)).toBeCloseTo(SHAPES.imbueRange * SHAPES.imbueFarReach);
+    expect(far(3)).toBe(SHAPES.imbueReachMax);
     expect(far(5)).toBe(SHAPES.imbueReachMax);
     expect(imbueHalf(1, 5) / imbueHalf(1, 1)).toBeCloseTo(Math.sqrt(5));
     for (let n = 1; n <= 5; n++) expect(imbueHalf(0, n)).toBe(SHAPES.imbueHalf);
+  });
+
+  // design/2026-12-30-aimed-bursts-reach-out
+  it('an aimed cone outreaches the ring and covers 35 to 45 % of its ground, near or far, at one rune', () => {
+    for (const st of [0, 1]) {
+      const reach = imbueReach(compile(['fire'], 'conjure'), st), ring = ringReach(compile(['fire'], 'area'));
+      expect(reach).toBeGreaterThan(ring);
+      const share = (2 * imbueHalf(st) * area(reach)) / area(ring);
+      expect(share).toBeGreaterThan(0.35);
+      expect(share).toBeLessThan(0.45);
+    }
+  });
+
+  it("Earth's line is its full length wherever you aim, twice the Earthquake's reach at one rune", () => {
+    for (let n = 1; n <= 5; n++) expect(imbueReach(compile(of('earth', n), 'conjure'), 0)).toBe(imbueReach(compile(of('earth', n), 'conjure'), 1));
+    expect(imbueReach(compile(['earth'], 'conjure'))).toBeGreaterThan(2 * ringReach(compile(['earth'], 'area')));
   });
 
   it("a battery defence's own spells keep the sizes set for its lane", () => {

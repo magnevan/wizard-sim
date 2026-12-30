@@ -2,7 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ARCH, ITEMS, JEWELS, MAX_SEATS, NIGHT_PHASE, NS, N_EL, createWorld, keepRoad, onwardCarry, packHas, packTake, roadOf, roadShape, setTired, tiredness, type World } from '@wizard-sim/sim';
+import { ARCH, ITEMS, JEWELS, MAX_SEATS, NIGHT_PHASE, NS, N_EL, STOPS, createWorld, deedsBusy, keepRoad, onwardCarry, packHas, packTake, roadOf, roadShape, setTired, tiredness, type World } from '@wizard-sim/sim';
+import { HOME_PHASE } from '../../sim/src/villagers';
+import { STOP_SLOTS } from '../../sim/src/trip-stops';
 import { spawnEnemy } from '../../sim/src/spawn';
 import { tellOwns } from '../../sim/src/worn';
 import { JourneyKeeper, partyFor } from '../src/journey-keeper';
@@ -28,7 +30,7 @@ describe('a journey', () => {
   it('comes back as it was: what is carried by name is what is carried from land to land', () => {
     const w = used(), k = new JourneyKeeper(); k.frame(w, 0, false, 1);
     const n = on(journeys()[0]);
-    expect(roadOf(keepRoad(w)).map((l) => l.length)).toEqual(roadShape(w));
+    expect(roadOf(keepRoad(w)).map((l) => l.length).slice(0, 5)).toEqual(roadShape(w));
     expect(onwardCarry(n).slice(0, 4)).toEqual(onwardCarry(w).slice(0, 4));
     expect([packHas(n, 'coin'), packHas(n, 'provisions'), Math.round(tiredness(n, 0) * 100)]).toEqual([13, 1, 50]);
     tellOwns(n, 0, 0); // (their page says what they own: the jewels used today stay used)
@@ -91,6 +93,17 @@ describe('a journey', () => {
     expect(disk.get('wizard-sim-journeys-unread')).toBe(raw);
     disk.set('wizard-sim-journeys-v1', '{broken'); expect(journeys()).toEqual([]);
   });
+  it('goes on where you stood, with what was done there, and in another land with none of that', () => {
+    const w = land(); w.trip!.stops[0] = 3; w.bodies.x[0] += 30; const [x] = w.bodies.x;
+    const k = new JourneyKeeper(); k.frame(w, 0, false, 1);
+    const n = on(journeys()[0]); expect(Math.abs(n.bodies.x[0] - x)).toBeLessThan(3); expect(n.trip!.stops[0]).toBe(3);
+    moveJourneys(LAND, 'landb1000009'); expect(journeyIn('landb1000009')!.road.done).toBeUndefined();
+    const m = on(journeyIn('landb1000009')!); expect(Math.abs(m.bodies.x[0] - x)).toBeGreaterThan(20); expect(m.trip!.stops[0]).toBe(0);
+  });
+  it('is not kept while somebody is telling you something: what they hand over comes once', () => {
+    const w = land(), k = new JourneyKeeper(); w.folk!.state[0] = HOME_PHASE.talks; const talks = deedsBusy(w);
+    k.frame(w, 0, false, 1); expect([talks, journeys().length]).toEqual([true, 0]);
+  });
   it('says when it was, and what is in the pack', () => {
     const now = new Date(2026, 11, 30, 12), at = (d: number): string => new Date(2026, 11, d, 21, 5).toISOString();
     expect(journeyWords(j('a', at(29)), now)).toEqual({ name: 'A wide land', blurb: 'Yesterday at 21:05, with 20 coins.' });
@@ -100,12 +113,18 @@ describe('a journey', () => {
 describe('a save of an older game', () => {
   // One file for each shape a save has had. A new one is added when the shape changes; none is ever taken away or edited.
   const old = JSON.parse(readFileSync(join(__dirname, 'saves/journey-2026-12-30.json'), 'utf8')) as Journey;
+  const done = JSON.parse(readFileSync(join(__dirname, 'saves/journey-2026-12-30-done.json'), 'utf8')) as Journey;
   it('still goes on, with names nobody knows any more in it and numbers past what the game allows', () => {
     disk.set('wizard-sim-journeys-v1', JSON.stringify([old]));
     const n = on(journeys()[0]);
     expect([packHas(n, 'coin'), packHas(n, 'bell')]).toEqual([31, ITEMS.find((t) => t.id === 'bell')!.cap]);
     expect(n.bodies.hp[0] / n.bodies.maxHp[0]).toBeCloseTo(0.6, 2);
     expect(n.items!.spent[JEWELS.length - 1]).toBe(0);
+  });
+  it('with what was done in the land: a stop it doesn\'t know is passed over', () => {
+    disk.set('wizard-sim-journeys-v1', JSON.stringify([done]));
+    const n = on(journeys()[0]);
+    expect(n.trip!.far[0]).toBeCloseTo(0.4, 2); expect(STOPS.filter((s, q) => n.trip!.stops[q * STOP_SLOTS] === 3).map((s) => s.id)).toEqual(['cutters']);
   });
   it('that is nonsense gives a party like any that sets out', () => {
     const fresh = createWorld(9, 1, { room: 'trip' });

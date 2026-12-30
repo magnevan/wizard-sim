@@ -47,9 +47,12 @@ export function chooseJourney(id: string): void { try { sessionStorage.setItem(C
 const chosen = (): string | null => { try { return sessionStorage.getItem(CHOSEN); } catch { return null; } };
 /** The journey in this land: the one this tab is on, or else the newest. */
 export function journeyIn(land: string): Journey | undefined { const all = journeys().filter((j) => j.land === land), id = chosen(); return all.find((j) => j.id === id) ?? all[0]; }
-/** The journeys in land `from` go on in land `to`: theirs can't be had any more. */
+/** The journeys in land `from` go on in land `to`: theirs can't be had any more. What they had done there is done nowhere now. */
 export function moveJourneys(from: string, to: string): void {
-  for (const j of journeys().filter((o) => o.land === from).reverse()) keepJourney({ ...j, land: to });
+  for (const j of journeys().filter((o) => o.land === from).reverse()) {
+    const { done: _, ...road } = j.road;
+    keepJourney({ ...j, land: to, road });
+  }
 }
 
 /** What a list calls a journey, and the line under it. */

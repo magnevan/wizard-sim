@@ -26,7 +26,7 @@ import { FIRST_TURRET } from './turret';
  * `.ring.*`, `.spring.*`, `.self.*`, `.healed.*`, named after the meshes they tune.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, N_EL, PHASE, SHAPES, placeReach, sinking, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { burstLineHalf, EL, MAX_SEATS, N_EL, PHASE, SHAPES, placeReach, sinking, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
 import { BeamStrip } from './beam-strip';
 import { type HeightAt } from './decal';
 import { AirPaths } from './air-path';
@@ -365,8 +365,8 @@ vec4 look(vec2 uv, vec4 col, vec4 data) {
   return mote(uv, col.z, col.y * uKGlow);
 }`;
 
-/** The Healing tremor's sprouts: spacing (u), seconds per u along the line, each ring's radius. */
-const TREMOR = { step: 1.1, delay: 0.07, r: 1.1 };
+/** The Healing tremor's sprouts: spacing (u), seconds per u along the line and the most the whole line takes, each ring's radius. */
+const TREMOR = { step: 1.1, delay: 0.07, most: 0.5, r: 1.1 };
 
 // ---- Heal (self) and healed bodies ---------------------------------------------------------------------------------
 
@@ -543,11 +543,11 @@ export class LifeFx {
       if (e.kind === 'move' && isLifeBurst(e) && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && !this.bursts.some((b) => b.rec.cast === tick && b.rec.who === e.who)) {
         // the Healing tremor: small Healing rings sprouting one after another along Earth's line, out to its reach
         const dx = (e.x2 ?? e.x) - e.x, dy = (e.y2 ?? e.y) - e.y, L = e.amount ?? Math.hypot(dx, dy), d = Math.hypot(dx, dy) || 1;
-        const line = { x: e.x, y: e.y, face: Math.atan2(dy, dx), len: L, time: L * TREMOR.delay };
+        const line = { x: e.x, y: e.y, face: Math.atan2(dy, dx), len: L, time: Math.min(TREMOR.most, L * TREMOR.delay), half: burstLineHalf(w, e.who, specOf(w, e.who)) };
         const runes = Array.from(specOf(w, e.who)?.counts ?? []), k = Math.max(2, Math.round(L / TREMOR.step));
         for (let q = 0; q < k; q++) {
           const s = (q + 0.5) / k * L, x = e.x + dx / d * s, y = e.y + dy / d * s;
-          this.bursts.push({ rec: { tick: tick + Math.round(s * TREMOR.delay * 60), cast: tick, line, who: e.who, x, y, r: TREMOR.r, seed: (tick + q * 13) % 9973, path: [], hot: heatOf(w, e.who, EL.life) }, face: 0, half: Math.PI, runes });
+          this.bursts.push({ rec: { tick: tick + Math.round((s / L) * line.time * 60), cast: tick, line, who: e.who, x, y, r: Math.max(TREMOR.r, line.half * 0.75), seed: (tick + q * 13) % 9973, path: [], hot: heatOf(w, e.who, EL.life) }, face: 0, half: Math.PI, runes });
         }
       }
       if (e.kind === 'burst' && e.who >= 0 && e.who < MAX_SEATS && w.seats.active[e.who] && isLifeThrown(specOf(w, e.who)) && !this.bursts.some((b) => b.rec.tick === tick && b.rec.x === e.x && b.rec.y === e.y)) {

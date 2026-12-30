@@ -32,14 +32,19 @@ export const RING = {
 /** Where along a Stone burst's line its extra bursts out: small whole rings of the element's own burst, each `wait`
  * ticks after the cast, as Earth's spines reach it (they run the line in LINE_T s: earth-ground.ts Q.line). */
 export interface StonePop { x: number; y: number; r: number; wait: number; line: Line }
-/** A line of small rings that is one cast: where it starts, which way it runs (rad), how far (u) and for how long (s). */
-export interface Line { x: number; y: number; face: number; len: number; time: number }
+/** A line of small rings that is one cast: where it starts, which way it runs (rad), how far (u) and for how long (s), and half its width (u). */
+export interface Line { x: number; y: number; face: number; len: number; time: number; half: number }
 const LINE_T = 0.4, POP_STEP = 1.3, POP_R = 0.75;
-export function stonePops(e: { x: number; y: number; x2?: number; y2?: number }): StonePop[] {
+/** The most rings one line is made of: each is a slot of its element's pool (8), and a longer line spaces them wider. */
+const POPS = 8;
+/** `half`: half the line's width (u). */
+export function stonePops(e: { x: number; y: number; x2?: number; y2?: number }, half = 0): StonePop[] {
   const dx = (e.x2 ?? e.x) - e.x, dy = (e.y2 ?? e.y) - e.y, len = Math.hypot(dx, dy), out: StonePop[] = [];
   if (len < 0.5) return out;
-  const line: Line = { x: e.x, y: e.y, face: Math.atan2(dy, dx), len, time: LINE_T };
-  for (let s = 0.9; s <= len + 1e-3; s += POP_STEP) out.push({ line, x: e.x + (dx / len) * s, y: e.y + (dy / len) * s, r: POP_R, wait: Math.round(60 * LINE_T * s / len) });
+  const line: Line = { x: e.x, y: e.y, face: Math.atan2(dy, dx), len, time: LINE_T, half };
+  // (the last one's edge, not its middle, is where the line ends)
+  const r = Math.max(POP_R, half * 0.75), end = Math.max(0.9, len - r * 0.8), step = Math.max(POP_STEP, (end - 0.9) / (POPS - 1));
+  for (let s = 0.9; s <= end + 1e-3; s += step) out.push({ line, x: e.x + (dx / len) * s, y: e.y + (dy / len) * s, r, wait: Math.round(60 * LINE_T * s / len) });
   return out;
 }
 

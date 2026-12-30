@@ -12,6 +12,7 @@
  * The animals are no bodies: they are in w.stag, and only the stag that lies there is one (ARCH.stag), and one more that nothing
  * touches (ARCH.herd) is who their blows come from. why: design/2026-12-29-the-stag-hits-the-stone, code/2026-12-29-a-herd-that-is-no-body
  */
+import type { Kept } from './deeds';
 import { ARCH } from './archetypes';
 import { THING, carriedBy, moveThing } from './carry';
 import { canAct } from './cast';
@@ -490,6 +491,12 @@ function asleep(w: World, land: StagLand): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if ((b.arch[i] === ARCH.herd && b.kind[i] === KIND.ally) || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.wolf || (b.arch[i] === ARCH.lamp && glows.some((g) => g.x === b.x[i] && g.y === b.y[i]))))) b.kind[i] = KIND.none;
   for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] === WALL.rock && wl.owner[k] === TERRAIN && stones.some((m) => len(wl.x1[k] - m.x, wl.y1[k] - m.y) < STAG.stoneR + 0.1)) wl.type[k] = WALL.none;
   st[S.herd] = 0;
+}
+/** For a save: the round they are at, or that it is over and whether they have walked through the town. */
+export const stagKept = (w: World): Kept => { const st = w.stag!.state, p = st[S.phase]; return { over: +(p === STAG_PHASE.over), round: p === STAG_PHASE.kneels ? 2 : p === STAG_PHASE.fight ? st[S.round] : 0, walked: +(st[S.walk] === STAG_WALK.been) }; };
+export function stagHad(w: World, had: (name: string) => number): void {
+  const st = w.stag!.state, r = Math.min(2, had('round'));
+  if (had('over')) { st[S.phase] = STAG_PHASE.over; st[S.t] = T(600); st[S.gone] = 1; if (had('walked')) st[S.walk] = STAG_WALK.been; } else if (r) startStag(w, r);
 }
 /** The round they were at begins again: the first by coming near. */
 export function restart(w: World): void { const r = stagRound(w); startStag(w, r, r ? STAG_PHASE.fight : STAG_PHASE.quiet); }

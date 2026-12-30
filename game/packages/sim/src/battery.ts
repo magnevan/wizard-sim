@@ -47,7 +47,7 @@ export const BATTERY = {
    * plinth) that is a whole ring; aimed out it is a fan of fire from its open petals, this long (u), this much longer a rune, and this far to either side (turns).
    * It reaches past the ring and stops short of the archers. why: design/2026-12-24-lotus-arc
    */
-  lotus: { at: 1.9, reach: 10, perRune: 0.6, half: 0.17 },
+  lotus: { at: 1.9, reach: 10, perRune: 0.6, half: 0.17, line: 0.45 },
   /** The head swings this far either way of straight out, in turns: 70 degrees. Further round, the barrel's line stays inside the wall. */
   swing: 0.194,
   /** The flamethrower lands at least this far outside the wall's line, where enemies batter it. */

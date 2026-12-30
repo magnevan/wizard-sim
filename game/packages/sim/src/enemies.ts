@@ -181,7 +181,7 @@ export function strike(w: World, src: number, t: number, dmg: number, knock: num
     d *= land;
   }
   const own = openPrice(w, t, d); // an Opening's price, which no ward stops
-  if (own) { b.hp[t] -= own; b.lastHit[t] = w.clock[0]; }
+  if (own) { w.tally?.harm(w, t, src, own, HIT_KIND.melee, null); b.hp[t] -= own; b.lastHit[t] = w.clock[0]; }
   const stone = wardsOn(w, t, WARD.stone)[0] ?? -1;
   if (stone >= 0) {
     // Melee attackers get the armour's coat (Shield + Earth + Fire burns them, and so on), but never its Life, which would heal them.
@@ -197,6 +197,7 @@ export function strike(w: World, src: number, t: number, dmg: number, knock: num
   const whole = d;
   d = softenBlow(w, t, d); // a general ward softens the blow, and its shove and burn with it
   const past = whole > 0 ? d / whole : 1;
+  w.tally?.harm(w, t, src, d, HIT_KIND.melee, null);
   b.hp[t] -= d;
   b.lastHit[t] = w.clock[0];
   // an ally's blow is what an enemy dies of: plain, physical, along the blow (the view picks the death from these)

@@ -230,6 +230,7 @@ export function holdTick(w: World, i: number): void {
   // It holds while they move, up to the link's range or until a wall comes between you.
   const walled = d > 1e-6 && clipRay(w, x, y, dx / d, dy / d, d, b.team[i])[1] >= 0;
   if (b.kind[j] !== KIND.wizard || !mendable(w, j) || d > ARMS.linkRange || walled) { s.linkTo[i] = -1; move(w, i, 'linkbreak', EL.life, b.x[j], b.y[j]); return; }
+  w.tally?.heal(w, j, i, Math.max(0, Math.min(ARMS.linkHeal / 60, b.maxHp[j] - b.hp[j])), null);
   b.hp[j] = Math.min(b.maxHp[j], b.hp[j] + ARMS.linkHeal / 60); helped(w, j, i);
   if (s.linkT[i] % 30 === 0) w.events.push({ tick: w.clock[0], kind: 'heal', who: j, src: i, x: b.x[j], y: b.y[j], amount: ARMS.linkHeal / 2, look: EL.life });
   if (++s.linkT[i] % 60 === 0) spend(w, i, ARMS.linkUses);
@@ -324,6 +325,7 @@ export function specialTick(w: World, i: number): void {
     if (len(b.x[j] - b.x[i], b.y[j] - b.y[i]) > ARMS.auraRange) continue;
     if (cools) b.burn[j] = 0; else if (wets) douse(w, j);
     if (warmth) { b.wet[j] = 0; b.chill[j] = 0; b.frozen[j] = 0; }
+    w.tally?.heal(w, j, i, Math.max(0, Math.min(heal, b.maxHp[j] - b.hp[j])), null);
     b.hp[j] = Math.min(b.maxHp[j], b.hp[j] + heal); helped(w, j, i);
     if (t % 30 === 0) w.events.push({ tick: w.clock[0], kind: 'heal', who: j, src: i, x: b.x[j], y: b.y[j], amount: ARMS.auraHeal / 2, look: EL.life });
   }

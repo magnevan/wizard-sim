@@ -5,11 +5,13 @@
  * Once he is beaten the arms are back, and the lake draws back from the square until all of it is dry.
  * why: code/2026-12-29-a-fight-room-on-a-land
  */
+import { T } from './config';
+import type { Deeds } from './deeds';
 import { ARCH } from './archetypes';
 import { marker, type FolkLine } from './folk';
 import { len } from './geom';
-import { ARM, BEGAN, DRY, LAKE, holdAtWater, lakeX, lakeY, layDisc, newLake, openTo, setArm, squareX, squareY, tickLake } from './lake';
-import { LANDLORD, LORD, clearLandlord, holdLandlord, isLandlord, landlordNow, landlordRested, landlordRests, landlordSafe, leftAlone, newLandlord, setLandlord, tenantTarget, tickLandlord, type LandlordNow } from './landlord';
+import { ARM, BEGAN, DRY, LAKE, calmLake, holdAtWater, lakeX, lakeY, layDisc, newLake, openTo, setArm, squareX, squareY, tickLake } from './lake';
+import { LANDLORD, LORD, clearLandlord, holdLandlord, isLandlord, landlordHad, landlordKept, landlordNow, landlordRested, landlordRests, landlordSafe, leftAlone, newLandlord, setLandlord, tenantTarget, tickLandlord, type LandlordNow } from './landlord';
 import { tickDen, withDen } from './den';
 import { KNOLL_DOES, knollLine, knollNow, roadLong, tickKnoll, withKnoll } from './knoll';
 import type { Mode } from './mode';
@@ -133,6 +135,18 @@ function tick(w: World): void {
   tickKnoll(w); tickLake(w, roadLong(w)); tickPike(w);
 }
 
+const LAKE_DEEDS: Deeds = {
+  id: 'lake',
+  keep: (w) => ({ ...landlordKept(w), word: +(w.lake!.began[BEGAN.word] !== 0) }),
+  bring: (w, had) => {
+    landlordHad(w, had);
+    if (had('word')) w.lake!.began[BEGAN.word] = -T(LAKESIDE.word);
+    if (landlordNow(w)!.does !== LORD.beaten) return;
+    // the lake has drawn back as far as it goes, and the arm is where it belongs
+    calmLake(w, false); setArm(w, ARM.well, true, squareX(w), squareY(w), 0.25); drains(w); openTo(w, DRY.fallen, 1, true);
+  },
+};
+
 /** A road that may have the lake on it. */
 export function withLake(road: Mode): Mode {
   const m = withDen(withKnoll(withPike(withTenants(road))));
@@ -143,6 +157,7 @@ export function withLake(road: Mode): Mode {
     director: (w) => { m.director(w); if (w.lake) { tick(w); tickDen(w); } },
     late: (w) => { m.late?.(w); if (w.lake) holdAtWater(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.lake ? [w.lake] : []), ...(w.landlord ? [w.landlord] : [])],
+    deeds: (w) => [...(m.deeds?.(w) ?? []), ...(w.lake ? [LAKE_DEEDS] : [])],
     unhurt: (w, i) => landlordSafe(w, i) || (m.unhurt?.(w, i) ?? false),
     noFreeze: (w, i) => isLandlord(w, i) || (m.noFreeze?.(w, i) ?? false),
     spares: (w, i) => isLandlord(w, i) || (m.spares?.(w, i) ?? false),

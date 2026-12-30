@@ -5,7 +5,8 @@
  * why: design/2026-12-24-casters-that-cast
  */
 import * as THREE from 'three';
-import { CASTER, EL, EV, MAX_BODIES, MAX_SEATS, castSpec, castTime, elementOf, placeRadius, riftHeldBy, type World } from '@wizard-sim/sim';
+import { CASTER, EL, EV, MAX_BODIES, MAX_SEATS, castRule, castSpec, castTime, elementOf, placeRadius, riftHeldBy, type World } from '@wizard-sim/sim';
+import { CALL } from '../call-times';
 import { crooks } from './fx/foe-casts';
 import type { BodyFx } from './fx/infusion';
 import { TickList } from './fx/tick-list';
@@ -43,7 +44,7 @@ void main() {
   gl_FragColor = vec4(vCol.rgb * halo * 1.5 + mix(vCol.rgb, vec3(1.), .5) * core * 1.1, clamp(halo * .75 + core, 0., 1.));${OUT}`;
 
 /** The warning: scorched stone out to where it will burn, cracks that light up, and a ring of fire that runs out to the rim as the time is up. */
-const MARK_VERT = 'varying vec2 vAt; uniform float uR; void main() { vAt = position.xz * uR * 1.25; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * uR * 1.25, 0., position.z * uR * 1.25, 1.); }';
+const MARK_VERT = 'varying vec2 vAt; uniform float uR; void main() { vAt = position.xz * uR * 1.25; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * uR * 1.25, position.y, position.z * uR * 1.25, 1.); }';
 const MARK_FRAG = /* glsl */ `
 varying vec2 vAt; uniform float uR, uK, uT, uSeed;
 ${HASH}
@@ -74,16 +75,28 @@ void main() {
   float k = ring * (1. - uK) * (1. - smoothstep(uR * 1.05, uR * 1.22, r));
   gl_FragColor = vec4(mix(vec3(.45, .12, 1.), vec3(.95, .75, 1.), clamp(ring - .6, 0., 1.)) * k * 1.3, k * .55);${OUT}`;
 
-/** A flat pool of light or scorched ground on the floor. */
+/** How many squares a patch is across, and how much wider than its circle. */
+const CLOTH = { n: 14, wide: 1.25 } as const;
+/** A pool of light or scorched ground that lies on the floor like a cloth: on a slope a flat one is half under it. */
 class Patch {
   readonly mesh: THREE.Mesh;
   private readonly u = { uR: { value: 1 }, uK: { value: 0 }, uT: { value: 0 }, uSeed: { value: 0 } };
-  constructor(plane: THREE.BufferGeometry, frag: string) {
+  private readonly at: THREE.BufferAttribute;
+  private laid = '';
+  constructor(frag: string) {
+    const plane = new THREE.PlaneGeometry(2, 2, CLOTH.n, CLOTH.n).rotateX(-Math.PI / 2);
+    this.at = plane.attributes.position as THREE.BufferAttribute;
     this.mesh = new THREE.Mesh(plane, new THREE.ShaderMaterial({ vertexShader: MARK_VERT, fragmentShader: frag, uniforms: this.u, ...OVER }));
     this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
-  show(at: THREE.Vector3, r: number, k: number, t: number, seed: number): void {
+  show(x: number, y: number, ground: Ground, r: number, k: number, t: number, seed: number): void {
+    const at = ground(x, y).clone(), key = `${x}/${y}/${r}/${at.y}`;
     this.mesh.visible = true; this.mesh.position.set(at.x, at.y + 0.06, at.z);
+    if (key !== this.laid) {
+      this.laid = key;
+      for (let n = 0; n < this.at.count; n++) this.at.setY(n, ground(x + this.at.getX(n) * r * CLOTH.wide, y + this.at.getZ(n) * r * CLOTH.wide).y - at.y);
+      this.at.needsUpdate = true;
+    }
     this.u.uR.value = r; this.u.uK.value = k; this.u.uT.value = t; this.u.uSeed.value = seed;
   }
 }
@@ -92,7 +105,8 @@ class Patch {
 export function casting(w: World, i: number, alpha = 0): { el: number; warns: number; out: number } | null {
   const t = castTime(w, i, alpha), el = elementOf(w, i);
   if (t === undefined || !el) return null;
-  const s = el === EL.fire ? CASTER.fire : el === EL.cold ? CASTER.cold : el === EL.life ? CASTER.life : CASTER.shield;
+  const s = castRule(w, i);
+  if (!s) return null;
   return { el, warns: Math.min(1, t / s.warns), out: Math.max(0, Math.min(1, (t - s.warns) / 0.2)) };
 }
 
@@ -105,6 +119,22 @@ export function castPose(w: World, i: number, base: BodyFx, alpha: number): Body
   if (c.el === EL.cold) return { ...base, stoop: 0.18 + 0.2 * k, reach: [0.85 * k, 1, 0.45 - 0.5 * k + shake * c.out, 0.25] };
   if (c.el === EL.life) return { ...base, stoop: 0.05, reach: [k, 1, 0.45 + 0.25 * k + shake * c.out, 0.5] };
   return { ...base, stoop: 0.3 * k, reach: [k, 1, 0.2 + shake, 0.7] };
+}
+
+/** Where on his call (its lantern goes up, hangs there, and comes down) the necromancer is as he casts, s: up and held for Life; up, and down as Fire's ground burns; and for Cold down only until it is level before him. */
+const CALLS = { from: 1, up: 1.75, held: 2.45, level: 2.84, done: 3.15 } as const;
+/** How far he turns for that, radians. */
+const LANTERN_SIDE = 0.8;
+export function lanternPose(w: World, i: number, base: BodyFx, alpha: number): BodyFx | null {
+  const c = casting(w, i, alpha), s = castTime(w, i, alpha) ?? 0, warns = castRule(w, i)?.warns ?? 1;
+  if (!c) return null;
+  const k = c.warns * c.warns * (3 - 2 * c.warns), after = s - warns, { from, up, held, level, done } = CALLS;
+  const raised = from + (held - from) * Math.min(1, k * 1.25);
+  const t = c.el === EL.life ? (after < 0 ? from + (up - from) * k : up + (held - up) * (0.5 - 0.5 * Math.cos(after * 1.6)))
+    : c.el === EL.fire ? (after < 0 ? raised + (CALL.down - held) * Math.max(0, c.warns - 0.8) * 5 : Math.min(done, CALL.down + after))
+    : after < 0 ? raised + (level - held) * Math.max(0, k - 0.8) * 5 : level + 0.012 * Math.sin((w.clock[0] + alpha) * 0.9);
+  // (for Cold he turns his lantern's side to whoever he freezes: the frost comes out in front of him)
+  return { ...base, move: 'call', t, soft: 0.07, ...(c.el === EL.cold && { turn: LANTERN_SIDE * k }) };
 }
 
 /** How far he has levelled his staff at whoever he is about to freeze, 0..1. */
@@ -125,8 +155,7 @@ export class CasterLook {
     cards.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(W.length * 3), 3)); cards.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); cards.setAttribute('aWho', new THREE.Float32BufferAttribute(W, 1));
     this.glows = new THREE.Mesh(cards, new THREE.ShaderMaterial({ vertexShader: GLOW_VERT, fragmentShader: GLOW_FRAG, uniforms: this.g, ...OVER }));
     this.glows.frustumCulled = false; this.glows.renderOrder = 5;
-    const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-    this.marks = Array.from({ length: MARKS }, () => new Patch(flat, MARK_FRAG)); this.rings = Array.from({ length: RINGS }, () => new Patch(flat, RING_FRAG));
+    this.marks = Array.from({ length: MARKS }, () => new Patch(MARK_FRAG)); this.rings = Array.from({ length: RINGS }, () => new Patch(RING_FRAG));
     this.group.add(this.glows, ...[...this.marks, ...this.rings].map((p) => p.mesh));
   }
 
@@ -160,11 +189,11 @@ export class CasterLook {
     for (let i = MAX_SEATS; i < MAX_BODIES && k < MARKS; i++) {
       const c = m.el[i] === EL.fire ? casting(w, i, alpha) : null;
       if (!c || c.warns >= 1) continue;
-      this.marks[k++].show(ground(m.cx[i], m.cy[i]), placeRadius(w, i, castSpec(EL.fire)), c.warns, t, i * 1.7);
+      this.marks[k++].show(m.cx[i], m.cy[i], ground, placeRadius(w, i, castSpec(EL.fire)), c.warns, t, i * 1.7);
     }
     for (; k < MARKS; k++) this.marks[k].mesh.visible = false;
     k = 0;
-    for (const u of this.undone.items) { const s = t - u.tick / 60; if (s >= 0 && s < UNDONE && k < RINGS) this.rings[k++].show(ground(u.x, u.y), u.r, s / UNDONE, t, u.who); }
+    for (const u of this.undone.items) { const s = t - u.tick / 60; if (s >= 0 && s < UNDONE && k < RINGS) this.rings[k++].show(u.x, u.y, ground, u.r, s / UNDONE, t, u.who); }
     for (; k < RINGS; k++) this.rings[k].mesh.visible = false;
   }
 }

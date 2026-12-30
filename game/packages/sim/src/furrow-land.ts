@@ -7,14 +7,15 @@
  * It sits on the trip (trip.ts), which asks furrowStop, bellPost and the like for the stops that aren't like other stops. Its state is
  * w.furrow, and only a land with the marker `tale-furrow` has it, or an ox, a yoke, or anything to carry.
  */
+import { spotHad, spotKept, type Deeds } from './deeds';
 import { ARCH, ARCHETYPES } from './archetypes';
-import { THING, carriedBy, layThing, thingOf, withCarry, giveThing, type Thing } from './carry';
+import { THING, carriedBy, layThing, moveThing, thingOf, withCarry, giveThing, type Thing } from './carry';
 import { canAct } from './cast';
 import { CELL, T } from './config';
 import { EL } from './elements';
 import type { FolkLine } from './folk';
 import { PODDED, RUNNERS } from './furrow-tale';
-import { YOKE, byYokeHook, hangBell, withYoke, yardClear, yokeHome, yokeNow, YOKE_PHASE, type YokeSite } from './furrow-yard';
+import { YOKE, byYokeHook, hangBell, withYoke, yardClear, yokeHad, yokeHome, yokeKept, yokeNow, YOKE_PHASE, type YokeSite } from './furrow-yard';
 import { len } from './geom';
 import { BTN, type PlayerInput } from './input';
 import { byMerchant } from './merchant';
@@ -310,6 +311,26 @@ function uses(w: World, inputs: readonly PlayerInput[]): number {
   return used;
 }
 
+/** The load, and once the bell is a wizard's: where it is, where the ox is, and the yoke. (Before that it all goes on as on the first day.) */
+const FURROW_DEEDS: Deeds = {
+  id: 'furrow',
+  keep: (w) => {
+    const f = w.furrow!.state, t = bell(w), ox = oxNow(w), burnt = +(f[F.burnt] > 0);
+    if (!bellTaken(w) || !ox) return { burnt };
+    return { burnt, bell: 1, x: spotKept(t.x), y: spotKept(t.y), hung: +t.fixed, oxX: spotKept(ox.chest[0]), oxY: spotKept(ox.chest[1]), oxFace: Math.round((((ox.face % 1) + 1) % 1) * 60000), ...yokeKept(w) };
+  },
+  bring: (w, had) => {
+    const f = w.furrow!, s = f.state;
+    if (had('burnt')) s[F.burnt] = 1;
+    if (!['bell', 'oxX', 'oxY', 'x', 'y'].every((n) => had(n) > 0)) return;
+    s[F.had] = 1;
+    layOx(w, spotHad(had('oxX')), spotHad(had('oxY')), had('oxFace') / 60000); [f.at[0], f.at[1]] = oxNow(w)!.chest;
+    yokeHad(w, farmSite(w), had);
+    moveThing(w, bell(w).k, spotHad(had('x')), spotHad(had('y')), had('hung') > 0);
+    if (yokeHome(w)) s[F.home] = 1;
+  },
+};
+
 /** The trip, on this land with the bell, the ox and his yoke in it, and on every other as it was. */
 export function withFurrow(m: Mode): Mode {
   const inner: Mode = {
@@ -319,6 +340,7 @@ export function withFurrow(m: Mode): Mode {
     director: (w) => { if (w.furrow && hasOx(w)) { tickBell(w); tickLoad(w); tickWallow(w); tickStuck(w); tickYard(w); if (yokeHome(w)) w.furrow.state[F.home] ||= w.clock[0] + 1; } m.director(w); },
     overWalls: (w, i) => onLoad(w, i) || (m.overWalls?.(w, i) ?? false),
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.furrow ? [w.furrow] : [])],
+    deeds: (w) => [...(m.deeds?.(w) ?? []), ...(w.furrow ? [FURROW_DEEDS] : [])],
   };
   return withCarry(withOx(withYoke(inner, farmSite, { ready: wakes, when: isFurrowLand, asked: true, gives: giveStory }), isFurrowLand), uses, isFurrowLand);
 }

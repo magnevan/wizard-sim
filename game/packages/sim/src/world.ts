@@ -6,6 +6,7 @@
  * Entities are slots in a pool: `alive[i]` (or `kind[i]`) marks a used slot, and iteration
  * always runs in slot order, so every peer visits entities in the same order.
  */
+import type { Tally } from './tally';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { PATIENTS } from './patients-roster';
 import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T } from './config';
@@ -463,6 +464,11 @@ export const EV = {
   bellKnock: 127, bellThud: 128, bellStrip: 129, bellGateHit: 130, bellGateFalls: 131, bellWashed: 132, trollHits: 133, trollSulks: 134, trollEats: 135, bellGlass: 136, legBreaks: 137, towerFalls: 138, stewThrown: 139, stewLands: 140, lidsOff: 141, ladleGone: 142, potDrops: 143, lidsRush: 144, lidsCrash: 145,
   // oath-land.ts: a sworn knight, `who`, is beaten and goes down on one knee
   knightYields: 160,
+  /**
+   * bell-land.ts: a dead watchman, `who`, falls, and gets up again at four knocks; the pot is back by the troll's bowls; it begins to eat, is robbed of the rest, and has
+   * had all of it.
+   */
+  watchmanFalls: 170, watchmanWakes: 171, potBack: 172, supperOn: 173, supperOff: 174, supperOver: 175,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -963,6 +969,8 @@ export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; to
 export interface Teach { state: Int32Array; seat: Uint8Array; lit: Int32Array }
 
 export interface World {
+  /** Who listens to what happens (not state: the sim never reads it; tally.ts). */
+  tally?: Tally;
   /** The play area (not state: fixed by the room, see Dims). */
   dims: Dims;
   /** The room's layout (not state either: fixed by the room, from the maps; room.ts). */

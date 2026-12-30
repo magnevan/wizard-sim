@@ -65,10 +65,55 @@ The small repertoire costs a fast wizard a lot and a slow one little: at the use
 | Water | 0.28 | +0.05 (-0.05 to 0.16) | 53 |
 | Placed spells, Blink, walls, Life | 0.25 to 0.27 | nothing to speak of | 53 or 54 |
 
+The table was made while a bug kept the wizard from casting auras and glyphs in a fight (it read its free Sigils as none). Mended, `expert` loses 0.21 instead of 0.23 there. Then the clearest four again, in the nine solo fights that hadn't been used, where it loses 0.15:
+
+| Without, in nine other fights | Loses | More than with everything (95 % range) |
+| --- | --- | --- |
+| Beams, arcs, bolts and rocks sent at one enemy | 0.36 | +0.21 (0.09 to 0.35) |
+| Cold | 0.22 | +0.07 (0.00 to 0.15) |
+| Lightning | 0.20 | +0.05 (-0.02 to 0.13) |
+| Fire | 0.16 | +0.01 (-0.07 to 0.08) |
+
 - **No element is a must.** Without any one of the seven it still wins at least 52 of 54, by using the others.
-- **Only sending spells at one enemy, Lightning and Cold clearly cost it.** Lightning hurts most in "They have not seen you" (0.69 against 0.21) and makes fights longer (38 s against 26 on average). Wards and Arcane probably help a little; the others are too close to tell. Shield as an element, sprays, auras and glyphs weren't tried.
-- **Fire can be spared**, though it is in many of the user's spells (`habits.json`). Blink too, though it is 15 % of what the wizard casts.
-- The numbers come from a fast player with every element, and it sees a spell's worth only through its own list of ideas (`mind.ts`). They say nothing about playing with two or three elements, or in company.
+- **Only sending spells at one enemy held up.** Cold and Lightning lean the same way in the new fights, but no longer clearly. Nine fights were too few to call them strong.
+- **Fire can be spared** in both sets, though it is in many of the user's spells (`habits.json`). Blink too, though it is 15 % of what the wizard casts.
+- The numbers come from a fast player with every element, and it sees a spell's worth only through its own list of ideas (`mind.ts`). They say nothing about playing with two or three elements, or in company. Conjured weapons, turrets and stacked runes aren't in that list.
+
+## Which ward, which aura
+
+These last longer than it looks ahead, so it was told what to keep up (`ward`, `aura`) and played the 18 solo fights four times each. Every aura is with a plain ward.
+
+| `expert` keeps up | Loses | Against the plain ward alone (95 % range) |
+| --- | --- | --- |
+| Plain ward (Shield) | 0.21 | |
+| No ward | 0.42 | +0.20 (0.09 to 0.31) |
+| Stone armour (Shield + Earth) | 0.33 | +0.12 (0.02 to 0.22) |
+| Life ward | 0.41 | +0.20 (0.11 to 0.28) |
+| Fire ward | 0.57 | +0.36 (0.25 to 0.47) |
+| Plain ward and **Haste** (Sigil alone) | 0.11 | -0.10 (-0.15 to -0.06) |
+| ... and the Cold aura | 0.21 | 0.00 (-0.08 to 0.08) |
+| ... and Regeneration, Bulldoze, Fire, Opening or Lightning | 0.25 to 0.29 | +0.04 to +0.08, each within luck |
+
+- **Haste is the one aura that pays.** It halves what `expert` loses, and it loses less in 16 of 18 fights. `player` gains too: 0.26 against 0.37 (-0.12, range -0.19 to -0.04), less in 14 of 18. It costs a Binding and no rune, while the others spend runes that could have been an attack.
+- **The plain ward does more than any other here, and most for the slower player:** without one `player` loses 0.79 instead of 0.37 and wins 64 of 72.
+- **Elemental wards can't be judged on these fights.** Next to nothing in them deals an element, so a Fire ward only spends Concentration and leaves the wizard without a plain one. That it does worse than no ward at all may come from that Concentration, which Blink and walls also need; not checked.
+- Before a fight the wizard still opens with one of three auras at random unless told, never Haste.
+
+**What the 18 solo fights lack:** undead, cultists, fire pots, a beekeeper, and any shaman but the Life one. Goblins, archers and brutes make up most of them.
+
+## Finding out what works
+
+The search knows every enemy at first sight, since it tries things on it in the copy. `green` makes it wrong at first about what each spell does to each kind of enemy, always the same way, and half as wrong after one cast. `--again 4` lets the same player go at a fight four times and keep what it found out. Nine fights, five players:
+
+| Level, `green` | First two goes | Last two | Change (95 % range) |
+| --- | --- | --- | --- |
+| `good`, 0.6 | 0.69 | 0.51 | -0.18 (-0.28 to -0.08) |
+| `good`, none | 0.36 | 0.35 | -0.01 (-0.07 to 0.04) |
+| `fair`, 0.6 | 1.11 | 1.20 | +0.09 (-0.06 to 0.25) |
+| `fair`, 1.2 | 1.30 | 1.18 | -0.12 (-0.24 to 0.00) |
+| `fair`, none | 1.06 | 0.97 | -0.09 (-0.20 to 0.02) |
+
+So `good` gets better with practice, and `fair` is too clumsy for it to show. The levels leave it off until a beginner's fights show how wrong a person is.
 
 ## Where his regen goes to waste
 
@@ -105,5 +150,4 @@ One fresh agent got three pairs of fights (the user's and the expert's) as [stor
 
 - Use it beside the old scripts on a new fight: they are quick and fit for wide sweeps, this one shows whether a fight can be played well, and by whom. Don't read a fight's difficulty off either.
 - Tried and left out: ideas that carry a ready spell for 0.75 or 1.5 s, for a group to gather or line up. It took them for 2 % of its spells and lost no less (0.27 against 0.24 for `expert`, 0.42 against 0.32 for `player`); looking five seconds ahead didn't change that. These two ideas didn't help this search; that doesn't show that gathering a group, as the user does, isn't worth it.
-- The search knows every enemy at first sight, since it tries things on it in the copy. A new player has to learn that a shield stops a beam. `new` and `fair` should too.
 - Recordings of other people, above all of a beginner, would turn the general levels from guesses into measurements.

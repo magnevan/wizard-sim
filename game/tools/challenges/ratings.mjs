@@ -52,6 +52,8 @@ for (const f of files) {
   } catch (err) { console.error(`${f}: passed over, ${err.message}`); }
 }
 const list = [...all.values()].sort((a, b) => (a.at < b.at ? -1 : 1));
+// (their words go into the public game with --save: read them first)
+for (const n of notes.slice(hadNotes)) console.log(`note on ${n.fight}  ${n.report}\n    "${n.words.replace(/\n/g, '\n     ')}"`);
 if (args.includes('--save')) {
   writeFileSync(notesFile, `[\n${notes.map((n) => `  ${JSON.stringify(n)}`).join(',\n')}\n]\n`);
   if (notes.length > hadNotes) console.log(`${notes.length - hadNotes} new notes in ${notesFile}: npm run fight-log`);

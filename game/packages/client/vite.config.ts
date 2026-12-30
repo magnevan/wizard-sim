@@ -8,7 +8,7 @@ import { parseKnobValues } from './src/art/fx-knobs-check';
 import { gameMaster } from './gm/hub';
 import { mapEditor } from './map-editor/plugin';
 import { packArt, packedFiles } from './pack-art';
-import { changes } from '../../tools/challenges/changes.mjs';
+import { builds, changes } from '../../tools/challenges/changes.mjs';
 import { kitArtFor, kitArtPaths } from './src/view3d/kit-art-for';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -302,7 +302,7 @@ const RECORDING = process.env.WIZARD_PAGE === 'recording';
 export default defineConfig({
   base: './',
   plugins: [soundLab(), fxKnobs(), fxNote(), labRoot(), mapEditor(join(here, '../../..')), gameMaster(join(here, '../..')), buildInfo(), kitGameArt(), packArt(), basisTranscoder(), ...(RECORDING ? [] : [gameFiles()])],
-  define: { __SIM_BUILD__: JSON.stringify(simBuild()), __BUILD_COMMIT__: JSON.stringify(gitCommit()), __FIGHT_CHANGES__: JSON.stringify(changes(join(here, '../../..'))), __INVITE_AT__: JSON.stringify(process.env.WIZARD_INVITE_AT ?? '') },
+  define: { __SIM_BUILD__: JSON.stringify(simBuild()), __BUILD_COMMIT__: JSON.stringify(gitCommit()), __FIGHT_CHANGES__: JSON.stringify(changes(join(here, '../../..'))), __BUILT__: JSON.stringify(builds(join(here, '../../..'), ['ratings', 'notes'].flatMap((f) => JSON.parse(readFileSync(join(here, `../../tools/challenges/${f}.json`), 'utf8')).map((x: { commit?: string; build?: string }) => x.commit ?? x.build)))), __INVITE_AT__: JSON.stringify(process.env.WIZARD_INVITE_AT ?? '') },
   // (the compressed textures, world/tex-ktx2.ts, are files like the PNGs)
   assetsInclude: ['**/*.ktx2'],
   server: { port: 5187 },

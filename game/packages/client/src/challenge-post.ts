@@ -9,10 +9,10 @@ import { Outbox } from './report-outbox';
 import { gzip, reportUrl, type ReportFile } from './report-send';
 
 const RATED = 'wizard-sim-fights-rated', UNSENT = 'wizard-sim-fights-unsent', NOTED = 'wizard-sim-fights-noted';
-/** Reports kept for later at most: storage is small. */
-const KEEP = 6;
+/** Kept for later at most: storage is small, and a rating holds a recording. Each has its own room, so notes never push a rating out. */
+const KEEP = { rating: 6, note: 20 };
 
-interface Kept { id: string; report: string; picture: string | null }
+interface Kept { id: string; report: string; picture: string | null; note?: true }
 
 function read<X>(key: string): X[] {
   try { const v: unknown = JSON.parse(localStorage.getItem(key) ?? '[]'); return Array.isArray(v) ? v as X[] : []; } catch { return []; }
@@ -34,8 +34,10 @@ export class FightPost {
   /** Keeps a report until it is sent. Without room for its picture it goes without. */
   async keep(r: ReportFile, picture: string | null): Promise<void> {
     const report = toB64(await gzip(JSON.stringify(r)));
-    const others = read<Kept>(UNSENT).filter((k) => k.id !== r.id).slice(1 - KEEP);
-    if (!write(UNSENT, [...others, { id: r.id, report, picture }])) write(UNSENT, [...others, { id: r.id, report, picture: null }]);
+    const mine: Kept = { id: r.id, report, picture, ...(r.noted ? { note: true } : {}) }, others = read<Kept>(UNSENT).filter((k) => k.id !== r.id);
+    const same = others.filter((k) => !k.note === !mine.note), late = new Set(same.slice(0, Math.max(0, same.length + 1 - (mine.note ? KEEP.note : KEEP.rating))));
+    const rest = others.filter((k) => !late.has(k));
+    if (!write(UNSENT, [...rest, mine])) write(UNSENT, [...rest, { ...mine, picture: null }]);
   }
 
   send(r: ReportFile, picture: string | null): void {

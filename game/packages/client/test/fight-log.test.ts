@@ -26,8 +26,14 @@ describe('the log of a made fight', () => {
     expect(rated.since.map((c) => c.id)).toEqual(['bows', 'regen']);
   });
 
+  it('goes by the time of the build where nobody can say what it had', () => {
+    const rated = fightLog(f, made, { ratings: [{ ...rating, built: '2026-12-29T09:00:00Z' }], changes }).find((e) => e.kind === 'rating')!;
+    expect(rated.since.map((c) => c.id)).toEqual(['bows', 'regen']);
+  });
+
   it('takes a rating that is both in the repo and on this machine once', () => {
     expect(together([{ report: 'a', n: 1 }, { n: 2 }, { report: 'b', n: 3 }], [{ report: 'a', n: 4 }]).map((x) => x.n)).toEqual([2, 3, 4]);
+    expect(together<{ report: string; built?: string }>([{ report: 'a', built: 'x' }], [{ report: 'a' }])).toEqual([{ report: 'a', built: 'x' }]);
   });
 
   it('knows every tag of the decision records, and every fight that has a note', () => {

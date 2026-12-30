@@ -5,7 +5,7 @@
 import { ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { ChallengeRun, FUN, WORDS_MAX, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
-import { CHANGES, KEPT_NOTES, KEPT_RATINGS } from './fight-changes';
+import { BUILT, CHANGES, KEPT_NOTES, KEPT_RATINGS } from './fight-changes';
 import { fightLog, together, type FightNote } from './fight-log';
 import { BUILD_COMMIT } from './build-id';
 import { HARD } from './judge';
@@ -165,7 +165,8 @@ export class ChallengePanel {
       if (this.signText.textContent !== text) this.signText.textContent = text;
       if (this.signButton.textContent !== act) this.signButton.textContent = act;
     }
-    if (ask !== 'list' && ask !== 'guess') this.logOf = null;
+    // (a panel over the card only hides it)
+    if (host.world.mode.id !== 'challenge' || (run.ask !== 'list' && run.ask !== 'guess')) this.logOf = null;
     const show = ask ? `${this.logOf?.id ?? ''} ${ask} ${run.fight?.id} ${who.players} ${who.leads}` : '';
     if (show === this.shown) return;
     this.shown = show;
@@ -229,7 +230,7 @@ export class ChallengePanel {
         b.disabled = !who.leads;
         b.append(h('span', '', f.name), h('span', '', done ? `hard ${done.hard} (guessed ${g.hard}), fun ${done.fun} (guessed ${g.fun})` : 'not rated'));
         const line = h('div', 'line');
-        line.append(b, ...(done || this.rated(f) ? [this.logButton(f)] : []));
+        line.append(b, ...(all.some((r) => r.id === f.id) ? [this.logButton(f)] : []));
         scroll.append(line);
       }
     }
@@ -242,22 +243,20 @@ export class ChallengePanel {
     ];
   }
 
-  /** Its guess may be seen here: the log tells it. */
-  private rated(f: Challenge): boolean { return knows(ratings(), f); }
   private logButton(f: Challenge): HTMLButtonElement { const b = this.button('Log', () => { this.logOf = f; }); b.setAttribute('aria-label', `Log: ${f.name}`); return b; }
 
   /** The fight's story so far: guess, ratings and notes, with the game's changes in between, and a place for one more note. */
   private log(f: Challenge): Node[] {
-    const list = h('ul', 'log'), scroll = h('div', 'scroll'), write = h('div', 'write'), row = h('div', 'row'), words = h('textarea'), key = `log ${f.id}`;
+    const list = h('ul', 'log'), scroll = h('div', 'scroll'), write = h('div', 'write'), row = h('div', 'row'), words = h('textarea'), key = `log ${f.id}`, setup = setupOf(f), open = knows(ratings(), f);
     const entries = fightLog(f, roundOf(f), { ratings: together(KEPT_RATINGS, ratings()), notes: together(KEPT_NOTES, notesHere()), changes: CHANGES });
     for (const e of entries) {
       const li = h('li', e.kind === 'change' ? 'change' : e.kind === 'made' ? '' : 'said');
       li.append(h('span', 'day', new Date(e.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(e.at.length === 10 ? { timeZone: 'UTC' } : {}) })));
-      if (e.kind === 'made') li.append(`Made by ${e.by}. Guessed: looks ${e.guess.looks}, hard ${e.guess.hard}, fun ${e.guess.fun}`);
+      if (e.kind === 'made') li.append(`Made by ${e.by}. ${open ? `Guessed: looks ${e.guess.looks}, hard ${e.guess.hard}, fun ${e.guess.fun}` : 'It has changed since you rated it: rate it again to see the guess'}`);
       else if (e.kind === 'change') li.append(`The game changed: ${e.change.line}`);
       else {
         const r = e.kind === 'rating' ? e.rating : null, said = e.kind === 'rating' ? e.rating.words : e.note.words, n = e.since.length;
-        li.append(r ? `Rated: ${r.looks ? `looks ${r.looks}, ` : ''}hard ${r.hard}, fun ${r.fun}. ${wentText(r)}${r.players > 1 ? `, ${r.players} played` : ''}` : e.kind === 'note' && e.note.by !== 'the player' ? `Note by ${e.note.by}` : 'Note');
+        li.append(r ? `Rated: ${r.looks ? `looks ${r.looks}, ` : ''}hard ${r.hard}, fun ${r.fun}. ${wentText(r)}${r.players > 1 ? `, ${r.players} played` : ''}${r.setup === setup ? '' : '. The fight was set up differently then'}` : e.kind === 'note' && e.note.by !== 'the player' ? `Note by ${e.note.by}` : 'Note');
         if (said) li.append(h('p', '', said));
         if (n) li.append(h('p', 'dim', `${n} change${n === 1 ? '' : 's'} since`));
       }
@@ -272,13 +271,13 @@ export class ChallengePanel {
     scroll.append(list);
     // (the newest is what they came for)
     requestAnimationFrame(() => { scroll.scrollTop = scroll.scrollHeight; });
-    return [h('h2', '', f.name), scroll, write, row];
+    return [h('h2', '', f.name), scroll, write, h('p', 'dim', 'Saving sends your note with the game\'s version, and your browser and graphics card. No name.'), row];
   }
 
   private note(f: Challenge, key: string): void {
     const words = this.words.get(key)?.trim();
     if (!words) return;
-    const about = this.host.about(), id = newReportId(), noted: FightNote = { fight: f.id, at: new Date().toISOString(), by: 'the player', words, build: BUILD_COMMIT, report: id };
+    const about = this.host.about(), id = newReportId(), noted: FightNote = { fight: f.id, at: new Date().toISOString(), by: 'the player', words, build: BUILD_COMMIT, ...BUILT, report: id };
     // (without room for it here, it still goes out)
     saveNote(noted);
     this.words.delete(key);
@@ -322,7 +321,7 @@ export class ChallengePanel {
     const tuned = Object.keys(overrides()).length;
     if (cheatsOf(this.host.world)) rating.cheats = true;
     if (tuned) rating.tuned = tuned;
-    saveRating(rating);
+    saveRating({ ...rating, ...BUILT });
     this.words.delete(f.id);
     this.told = { rating, picture, report: log.then((l) => ({ ...makeReport(ratingText(rating, f), id, about, l), rated: rating })) };
     void this.told.report.then((r) => this.post.keep(r, picture));
@@ -341,7 +340,7 @@ export class ChallengePanel {
       const b = this.button(name, () => {
         r.met = m;
         for (const o of buttons) o.classList.toggle('on', o === b);
-        saveRating(r);
+        saveRating({ ...r, ...BUILT });
         told.report = told.report.then((rep) => ({ ...rep, note: ratingText(r, f), rated: r }));
         void told.report.then((rep) => this.post.keep(rep, told.picture));
       });

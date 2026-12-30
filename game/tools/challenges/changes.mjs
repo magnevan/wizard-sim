@@ -7,6 +7,13 @@ import { load } from '../../../tools/docs-check/decisions.mjs';
 /** Before the first made fight. */
 export const FROM = '2026-12-27';
 
+/** When the commits of these builds were made, by commit: the ones git doesn't know are left out. `at`: the same for the build being made. */
+export function builds(root, commits) {
+  const when = (c) => { try { return new Date(execFileSync('git', ['show', '-s', '--format=%cI', c], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()).toISOString(); } catch { return null; } };
+  const of = [...new Set(commits)].filter((c) => /^[0-9a-f]{7,40}(\+changes)?$/.test(c ?? '')).map((c) => [c, when(c.replace(/\+.*/, ''))]);
+  return { at: when('HEAD'), of: Object.fromEntries(of.filter(([, at]) => at)) };
+}
+
 /** `at` is when the record's commit reached main, or, where git doesn't go back that far, the end of the record's day. */
 export function changes(root) {
   const landed = new Map();

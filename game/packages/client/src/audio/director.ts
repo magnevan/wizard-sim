@@ -109,6 +109,8 @@ const RULES: Readonly<Record<string, GroupRule & { len: number; prio: number }>>
   piece: { gap: 0, max: 4, len: 1.2, prio: 8 },
   // a moment in which all stands still: nothing else is going on, and seven pitchforks or five lamps are each heard
   scene: { gap: 0, max: 8, len: 0.5, prio: 8 },
+  // the ox's bell as it is carried: apart from footfalls, his own among them, so that none takes its place
+  bell: { gap: 0.2, max: 2, len: 0.4, prio: 2 },
   heal: { gap: 0.12, max: 2, len: 0.5, prio: 3 },
   // one thing out in the quiet land, gone as soon as anything else needs the room
   land: { gap: 0.5, max: 2, len: 2, prio: 1 },
@@ -759,7 +761,7 @@ export class SoundDirector {
     // the yard's drum breaking loose and running wild: the same drone, climbing with it and with each crack
     if (drumLoose(w)) { const st = w.drum!.state, u = st[DS.phase] === DRUM_PHASE.breaking ? 0.7 * st[DS.t] / T(DRUM.breaking) : 0.7 + 0.3 * st[DS.cracks] / Math.max(1, st[DS.need]), stage = Math.min(3, Math.floor(u * 4)), [x, y] = drumAt(w); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x, y, gain: 0.5 + 0.5 * u }); }
     for (const h of [...this.jobs.hums(w, l), ...this.camp.hums(w, l)]) add(h.id, h);
-    for (const h of [...this.water.hums(), ...this.falls.hums(), ...this.fights.hums(w), ...this.oath.hums(w, l), ...this.war.hums(w, l), ...this.sun.hums(w, l), ...this.lake.hums(w, l), ...this.moments.hums()]) add(h.id, { ...h, open: true });
+    for (const h of [...this.water.hums(), ...this.falls.hums(), ...this.fights.hums(w), ...this.oath.hums(w, l), ...this.war.hums(w, l), ...this.sun.hums(w, l), ...this.lake.hums(w, l), ...this.furrow.hums(w, l), ...this.moments.hums()]) add(h.id, { ...h, open: true });
     for (const h of this.pieces.hums(w, l)) add(h.id, { ...h, open: true });
     const fire = this.fires.hear(w, l, this.frameNow);
     if (fire.bodies) add('burn|fire', { plan: composeBurning, ...fire.bodies });

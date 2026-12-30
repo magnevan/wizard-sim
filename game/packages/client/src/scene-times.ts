@@ -18,6 +18,9 @@ export const HIGH = 1.15;
 export const POLE_LANDS = HANGS.pole + Math.sqrt(HIGH / 9);
 /** Everybody has come: s at which he gets up; at which the first of them brings a pitchfork down, from each to the next, and at which all do at once; u they lift it and s that takes; rad he looks to each side. */
 export const VILLAGE = { up: 0.45, first: 2.15, each: 0.17, all: 4.05, lifts: 0.95, takes: 0.26, looks: 1 };
+// the long furrow
+/** s that the goblins' load of barley burns. */
+export const LOAD_BURNS = 14;
 // the lake
 /** The Landlord's moments with the brass arm (his clips `tears` and `slips`), s: his three heaves and it comes loose; it lands before him. */
 export const ARM_TORN = { heaves: [0.4, 0.85, 1.4], loose: 2.4 }, ARM_LANDS = 1.5;

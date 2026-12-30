@@ -73,7 +73,7 @@ const CSS = `
 .al .tl { display: block; width: 100%; height: 270px; touch-action: pan-y; } .al .tl text { fill: var(--dim); font-size: 14px; font-family: inherit; }
 .al .read { min-height: 24px; font-size: 16px; }
 .al .more { background: #331a35; border: 1px solid #7b4d3a; border-radius: 9px; padding: 4px 16px; margin-top: 12px; }
-.al .load { position: fixed; inset: auto 0 0; background: #0d0712f5; border-top: 2px solid #a8652f; padding: 10px 0 max(12px, env(safe-area-inset-bottom, 0px)); z-index: 5; }
+.al .load { position: fixed; inset: auto 0 0; background: #0b0710; border-top: 2px solid #a8652f; padding: 10px 0 max(12px, env(safe-area-inset-bottom, 0px)); z-index: 5; }
 .al .load .wrap { display: grid; grid-template-columns: 1fr auto; gap: 4px 18px; align-items: center; } .al .load p { font-size: 16px; line-height: 1.25; }
 .al .track { height: 12px; border-radius: 7px; background: #2b1830; border: 1px solid #7b4d2c; overflow: hidden; } .al .track i { display: block; height: 100%; background: linear-gradient(#ffd86a, #d98a1f); transform: scaleX(0); transform-origin: 0 0; transition: transform 0.8s ease-out; }
 .al .go { grid-row: 1 / 3; grid-column: 2; background: linear-gradient(#ffd766, #d98d23); color: #2b1206; font-weight: 700; border: 2px solid #6d3317; border-radius: 10px; padding: 8px 24px; min-height: 50px; font-size: 18px; } .al .go:disabled { background: #3a2536; color: #b8a48c; cursor: default; }
@@ -175,7 +175,9 @@ ${found.length ? `<div class="high">${found.map((f) => `<div class="card">${badg
     else return;
     const again = ['tab', 'seat', 'kind', 'sort', 'mix', 'more'].find((k) => d[k])!, was = d[again];
     this.panel();
-    [...this.el.querySelectorAll<HTMLElement>(`[data-${again}]`)].find((x) => x.dataset[again] === was)?.focus({ preventScroll: true });
+    // (picked with the mouse, Enter still goes on; picked with the keys, they stand where they were)
+    const go = this.find<HTMLButtonElement>('.go'), to = (e as MouseEvent).detail ? (go.disabled ? this.el : go) : [...this.el.querySelectorAll<HTMLElement>(`[data-${again}]`)].find((x) => x.dataset[again] === was);
+    to?.focus({ preventScroll: true });
   };
 
   private panel(): void {

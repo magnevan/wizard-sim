@@ -178,4 +178,68 @@ describe("a run's statistics", () => {
     expect(me.keptOn).toBe(0); // (a wall meets it before anybody)
     expect(Object.values(me.spells).filter((x) => x.casts && x.hurts)).toEqual([]);
   });
+
+  it('give a wall its own blows, not a Blink cast since, and none that a wizard dealt it', () => {
+    const { w, run } = pair(), me = run.data.seats;
+    w.bodies.x[1] = 40;
+    cast(w, run, ['shield', 'earth'], BTN.area, 0, 1, 60);
+    cast(w, run, ['shield', 'sigil'], BTN.self, 0, 1, 10);
+    const wall = Object.values(me[0]!.spells).find((x) => x.shape === 'ring')!;
+    run.held(w, -1, 0, 10, 'wall', 0);
+    expect(wall.held).toBe(0);
+    run.held(w, -1, 0, 10, 'wall', 20);
+    expect(wall.held).toBe(10);
+  });
+
+  it('take a blow told an element at a time for one', () => {
+    const { w, run } = pair();
+    run.held(w, 0, 0, 1.5, 'element', 20); run.held(w, 0, 0, 1.5, 'element', 20);
+    expect(run.data.seats[0]!.kept.element).toMatchObject({ amount: 3, blows: 1, best: 3 });
+    run.after(w);
+    run.held(w, 0, 0, 4, 'element', 20);
+    expect(run.data.seats[0]!.kept.element).toMatchObject({ amount: 7, blows: 2, best: 4 });
+  });
+
+  it('know which spells can hurt', () => {
+    const hurts = (keys: string[], button: number): [string, boolean][] => {
+      const { w, run } = pair();
+      cast(w, run, keys, button, 1, 1, 30);
+      return Object.values(run.data.seats[0]!.spells).filter((x) => x.casts).map((x) => [x.shape, x.hurts]);
+    };
+    expect(hurts(['fire'], BTN.force)).toEqual([[expect.any(String), true]]);
+    expect(hurts(['sigil', 'fire'], BTN.force)).toEqual([['turret', true]]);
+    expect(hurts(['sigil', 'life', 'fire'], BTN.force)).toEqual([['turret', false]]);
+    expect(hurts(['life'], BTN.force)).toEqual([[expect.any(String), false]]);
+    expect(hurts(['shield'], BTN.self)).toEqual([['ward', false]]);
+  });
+
+  it('count a wall\'s coat as an attack once it has hurt somebody', () => {
+    const { w, run } = pair();
+    w.bodies.x[1] = 40;
+    cast(w, run, ['shield', 'fire'], BTN.area, 0, 1, 60);
+    const wall = Object.values(run.data.seats[0]!.spells).find((x) => x.shape === 'ring')!;
+    expect(wall.hurts).toBe(false);
+    spawnEnemy(w, ARCH.brute, 5, 0);
+    for (let k = 0; k < 900 && !wall.hurts; k++) { step(w, [NO_INPUT, NO_INPUT]); run.after(w); }
+    expect(wall.damage).toBeGreaterThan(0);
+    expect(wall.hurts).toBe(true);
+  });
+
+  it('say what hit them with nothing in the way, and how long before a fall they were last covered', () => {
+    const { w, run } = pair(), b = w.bodies, me = (): NonNullable<typeof run.data.seats[0]> => run.data.seats[0]!;
+    b.x[1] = 40;
+    spawnEnemy(w, ARCH.brute, 1.6, 0);
+    const until = (done: () => boolean): void => { for (let k = 0; k < 900 && !done(); k++) { step(w, [NO_INPUT, NO_INPUT]); run.after(w); } };
+    until(() => !!me()?.taken);
+    expect(me().bareBy[ARCH.brute]).toBeCloseTo(me().taken);
+    cast(w, run, ['shield'], BTN.self, 0, 1, 30);
+    const open = me().bareBy[ARCH.brute];
+    until(() => !!me().kept.ward);
+    expect(me().kept.ward).toMatchObject({ blows: 1, bestFrom: ARCH.brute });
+    expect(me().bareBy[ARCH.brute]).toBe(open);
+    expect(me().cover.plain).toBeGreaterThan(0);
+    b.hp[0] = 1;
+    until(() => me().falls.length > 0);
+    expect(me().falls[0]).toMatchObject({ arch: ARCH.brute, bare: 0 });
+  });
 });

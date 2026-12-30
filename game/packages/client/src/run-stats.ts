@@ -18,7 +18,7 @@ export interface SpellStat {
   fought: number;
   /** The runes of those casts, with what holding them on cost. */
   foughtRunes: number;
-  /** Can it hurt an enemy at all? Heals, wards, walls, a plain Blink and buffs can't. */
+  /** Can it hurt an enemy at all? Heals, wards, plain walls, a plain Blink and buffs can't. A wall's, a shield's or an armour's coat can: those count once they have. */
   hurts: boolean;
   /** Casts by the runes in them, their element ids in order ('6+8+8'): one title holds many mixes. */
   mixes: Record<string, number>;
@@ -53,7 +53,7 @@ export interface SeatStats {
   kills: number; killsBy: Record<number, number>;
   /** Damage taken from enemies, by archetype; from friends, by seat; from oneself; and from the ground and fires nobody lit. */
   taken: number; takenBy: Record<number, number>; fromFriends: number[]; fromSelf: number; fromWorld: number;
-  /** Health given to oneself and to each seat; damage one's wards kept off oneself and each seat. */
+  /** Health given to oneself and to each seat; damage one's protection kept off oneself and each seat (walls aside). */
   healed: number[]; heldFor: number[]; healedOthers: number;
   falls: Fall[];
   /** What their protection kept off anybody, by kind, and what anybody's kept off them. */
@@ -112,11 +112,14 @@ function carries(c: Cast, by: TallyHit, bare: boolean): boolean {
   return true;
 }
 
-/** Shapes that only help, or only stand in the way. */
+/** Shapes that only help, or only stand in the way (but for a coat's bite: harm() sees that). */
 const HARMLESS: readonly string[] = ['self', 'ward', 'guard', 'ring', 'arcwall', 'drawnwall', 'motes', 'swing', 'none', 'todo'];
+/** What stands by itself: with Life for its element it only heals, whatever else is in it. */
+const DEVICES: readonly string[] = ['turret', 'glyph', 'lineglyph', 'orbitals'];
+const WALLS: readonly string[] = ['ring', 'arcwall', 'drawnwall'];
 /** The harm in a spell's elements: Life, Shield and Sigil have none, nor has Earth in an aura (Bulldoze). */
 function canHurt(spec: SpellSpec): boolean {
-  if (spec.heal || HARMLESS.includes(spec.shape)) return false;
+  if (spec.heal || HARMLESS.includes(spec.shape) || (DEVICES.includes(spec.shape) && spec.sub === EL.life)) return false;
   const c = (id: number): number => spec.counts[id - 1];
   if (spec.shape === 'weapon' || spec.shape === 'blink') { if (c(EL.life)) return false; }
   if (spec.shape === 'weapon') return true;
@@ -138,6 +141,8 @@ export class RunStats implements Tally {
   private x = new Float64Array(MAX_SEATS); private y = new Float64Array(MAX_SEATS);
   /** Per seat: what protection kept off them in the last SAVE_S seconds; what enemies did to them this tick; when they were last covered; until when no other save counts; who healed them last while they were down. */
   private spared: { /** Steps seen before it. */ step: number; amount: number; how: Protection; src: number }[][] = Array.from({ length: MAX_SEATS }, () => []);
+  /** Per seat: the blow their protection met last. */
+  private met: ({ step: number; on: number; how: Protection; src: number; amount: number } | null)[] = Array(MAX_SEATS).fill(null);
   private struck: { arch: number; amount: number }[][] = Array.from({ length: MAX_SEATS }, () => []);
   private covered = Array(MAX_SEATS).fill(-1);
   private safeTill = Array(MAX_SEATS).fill(0);
@@ -218,7 +223,7 @@ export class RunStats implements Tally {
     s.damage += real; this.bin[0] += real;
     if (b.maxHp[t] >= BIG) s.big += real;
     const stat = cast?.stat ?? this.row(s, 'Staff', 0);
-    stat.damage += real;
+    stat.damage += real; stat.hurts = true;
     if (real > s.bestHit) { s.bestHit = real; s.bestHitBy = stat.title; s.bestHitOn = arch; }
     if (!cast) return;
     if (!cast.hit.has(t)) { stat.bodies++; if (!cast.hit.size) stat.landed++; }
@@ -255,18 +260,22 @@ export class RunStats implements Tally {
     const friendly = src >= 0 && src < MAX_SEATS;
     if (on >= 0 && on < MAX_SEATS && !friendly) {
       this.seat(on).keptOn += amount;
-      this.spared[on].push({ step: this.data.ticks, amount, how, src });
+      // (one blow is told an element at a time)
+      const x = this.spared[on].at(-1);
+      if (x && x.step === this.data.ticks && x.how === how && x.src === src) x.amount += amount; else this.spared[on].push({ step: this.data.ticks, amount, how, src });
     }
-    if (by < 0 || by >= MAX_SEATS) return;
+    if (by < 0 || by >= MAX_SEATS || (friendly && how === 'wall')) return;
     const s = this.seat(by);
     if (on >= 0 && on < MAX_SEATS) s.heldFor[on] += amount;
-    const c = this.casts[by].find((x) => x.spec.shape === (how === 'guard' || how === 'parry' ? 'guard' : how === 'wall' ? x.spec.wall && !HELD.includes(x.spec.shape) && x.spec.shape !== 'ward' && x.spec.shape : 'ward'));
+    const c = this.casts[by].find((x) => x.spec.shape === (how === 'guard' || how === 'parry' ? 'guard' : how === 'wall' ? WALLS.find((q) => q === x.spec.shape) : 'ward'));
     if (c) c.stat.held += amount;
     if (friendly) return;
     const k = (s.kept[how] ??= { amount: 0, blows: 0, best: 0, bestFrom: 0 });
     k.amount += amount;
-    if (amount >= BLOW) k.blows++;
-    if (amount > k.best) { k.best = amount; k.bestFrom = src >= MAX_SEATS ? this.arch[src] : 0; }
+    const l = this.met[by], same = l && l.step === this.data.ticks && l.on === on && l.how === how && l.src === src ? l : null, was = same?.amount ?? 0, all = was + amount;
+    this.met[by] = { step: this.data.ticks, on, how, src, amount: all };
+    if (was < BLOW && all >= BLOW) k.blows++;
+    if (all > k.best) { k.best = all; k.bestFrom = src >= MAX_SEATS ? this.arch[src] : 0; }
   }
 
   /** After every step of the world. */

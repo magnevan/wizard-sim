@@ -127,13 +127,14 @@ export function lateCarry(w: World): void {
   }
 }
 
-/** A world with things to carry. `uses`: the mode's own use of the key, asked first: the seats (a bit each) who used it; `when`: only worlds of the mode for which this holds have any. */
+/** A world with things to carry. `uses`: the mode's own use of the key, asked first: the seats (a bit each) who used it; `when`: only worlds of the mode for which this holds have any (a mode may be wrapped once for each of its stories, and each has its own worlds). */
 export function withCarry(m: Mode, uses?: (w: World, inputs: readonly PlayerInput[]) => number, when: (w: World) => boolean = () => true): Mode {
+  const has = (w: World): boolean => !!w.carry && when(w);
   return {
     ...m,
     state: (w, opts) => { if (when(w)) w.carry = newCarry(); m.state?.(w, opts); },
-    press: (w, inputs) => { m.press?.(w, inputs); if (w.carry) countIdle(w, inputs); if (w.carry) pressCarry(w, inputs, uses?.(w, inputs) ?? 0); },
-    late: (w) => { m.late?.(w); if (w.carry) lateCarry(w); },
-    pools: (w) => [...(m.pools?.(w) ?? []), ...(w.carry ? [w.carry] : [])],
+    press: (w, inputs) => { m.press?.(w, inputs); if (has(w)) { countIdle(w, inputs); pressCarry(w, inputs, uses?.(w, inputs) ?? 0); } },
+    late: (w) => { m.late?.(w); if (has(w)) lateCarry(w); },
+    pools: (w) => [...(m.pools?.(w) ?? []), ...(has(w) ? [w.carry!] : [])],
   };
 }

@@ -1,6 +1,7 @@
 // The room's static terrain: read-only data with a spatial lookup, outside the rollback state.
 import { describe, expect, it } from 'vitest';
-import { NO_INPUT, ROOMS, STRUCT, WALL, createTerrain, createWorld, hashWorld, isPropWall, replaceWorld, snapshot, step, terrainAlong, terrainNear, type RoomDef, type World } from '../src';
+import { ARCH, NO_INPUT, ROOMS, STRUCT, WALL, createTerrain, createWorld, hashWorld, isPropWall, replaceWorld, snapshot, step, terrainAlong, terrainNear, devSpawnEnemy, type RoomDef, type World } from '../src';
+import { collide } from '../src/body-ticks';
 import { collideWalls, segLen } from '../src/walls';
 
 type Seg = readonly [number, number, number, number];
@@ -89,6 +90,18 @@ describe('collision and rollback with several hundred segments', () => {
     collideWalls(w);
     expect(b.x[0]).toBe(ref.x);
     expect(b.y[0]).toBe(ref.y);
+  });
+
+  it('keeps a wizard on his side of a wall, the room\'s or a cast one, whoever crowds him against it', () => {
+    for (const cast of [false, true]) {
+      const w = worldOn(cast ? [] : [[-10, 0, 10, 0]]), b = w.bodies, near = 0.45 + STRUCT.wallThickness;
+      if (cast) { const wl = w.walls; wl.type[0] = WALL.rock; wl.x1[0] = -10; wl.x2[0] = 10; wl.y1[0] = wl.y2[0] = 0; wl.hp[0] = wl.maxHp[0] = 100; }
+      b.x[0] = 0; b.y[0] = near;
+      for (const x of [-0.3, 0, 0.3]) devSpawnEnemy(w, ARCH.brute, x, near + 0.3); // all but on top of him
+      let least = Infinity;
+      for (let t = 0; t < 30; t++) { collide(w); least = Math.min(least, b.y[0]); }
+      expect(least, cast ? 'cast' : 'room').toBeGreaterThan(near - 0.01);
+    }
   });
 
   it('keeps a snapshot, and the hash, independent of how much terrain the room has', () => {

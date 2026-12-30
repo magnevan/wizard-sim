@@ -6,6 +6,7 @@
  *
  * A CROWD is data. Everything said and done lives in w.folk.crowd and runs inside step(). why: design/2026-12-27-a-village-that-goes-on
  */
+import { FURROW_CROWDS } from './furrow-tale';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { barnBeaten } from './barn';
 import { sunRages, sunRose } from './sun';
@@ -68,7 +69,7 @@ export const BYSTANDERS = {
 } as const;
 const B = BYSTANDERS;
 
-interface Crowd {
+export interface Crowd {
   /** The stop; the places (its `out` markers in turn, spots()) of those who are out while it lasts; `tied`: how they sit. */
   readonly id: string; readonly caught: readonly number[]; readonly tied?: readonly number[];
   /** They don't live here: they go down the road once they have said what there is to say. */
@@ -79,6 +80,8 @@ interface Crowd {
   readonly stays?: boolean;
   /** What the first of them hands over before the gift (land-tales.ts Told). */
   readonly hands?: Saying;
+  /** They lie asleep there. */
+  readonly sleeps?: boolean;
   /** A village of a story where the leaders fall one after another: more of them have a pitchfork each time (neighbours.ts). */
   readonly forks?: boolean;
   /** Who they are (TRIP_FOLK) and what they are called, by place, where the story has settled it; the first one speaks first. */
@@ -305,6 +308,7 @@ export const CROWDS: readonly Crowd[] = [
     first: [[{ by: A, text: 'Are you sure?', secs: 2.4 }]], tells: [], gift: [],
     words: ['Are you quite sure, though?', "I'll give it one more day.", 'It walked right past down there. It looked up. It KNOWS.'],
   },
+  ...FURROW_CROWDS,
   // ---- the people of land-tales.ts `war`
   {
     id: 'calm-tormod', caught: [], calm: true, stays: true, cast: [TORMOD], names: ['Tormod'], when: 'before',
@@ -463,7 +467,7 @@ function crowdNow(w: World, g: number, stage = w.folk!.crowd[at(g, S.stage)] - 1
 }
 function script(w: World, g: number): readonly Saying[] {
   const c = crowdNow(w, g), told = w.folk!.crowd[at(g, S.told)] - 1;
-  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else].filter((s) => !!s) : []), ...(c.hands ? [c.hands] : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]);
+  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else].filter((s) => !!s) : []), ...(c.hands ? [c.hands] : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.text && (s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]));
 }
 const sayer = (w: World, g: number, by: number): number => w.folk!.crowd[at(g, by === O && w.folk!.crowd[at(g, S.two)] ? S.two : S.one)] - 1;
 const NAMES = [['Kell', 'Arne', 'Tarn', 'Pim'], ['Gudrun', 'Ilse', 'Mette', 'Sanne'], ['Old Runa', 'Old Berit', 'Old Tilda', 'Old Aud'], ['Gorm', 'Halvard', 'Osk', 'Rolf'], ['Hagen', 'Stig', 'Torvald', 'Ulf'],
@@ -657,6 +661,7 @@ function lives(w: World, g: number, n: number, i: number): void {
   if (sleeps(w, g, n)) { does(w, g, n, D.sleeps); return; }
   const f = w.folk!.crowd, b = w.bodies, o = of(g, n, 0), [seat, d] = nearest(w, b.x[i], b.y[i]), { c } = LIST[g], now = f[o + Q.does];
   if (f[o + Q.word] > 0) f[o + Q.word]--;
+  if (c.sleeps) { b.down[i] = 2; does(w, g, n, D.stands); return; }
   if (now === D.waves && f[o + Q.t] < T(B.waved)) { if (seat >= 0) faceTo(w, i, b.x[seat], b.y[seat]); return; }
   if (works(w, g, n) && !f[o + Q.waved] && seat >= 0 && d < B.waves && d > B.stops + 1) { f[o + Q.waved] = 1; does(w, g, n, D.waves); return; }
   if (seat >= 0 && d < (LIST[g].c.high ? B.calls : B.stops) && (now === D.stands || now === D.speaks ? f[o + Q.there] < T(B.stays) : !f[o + Q.word])) {
@@ -704,7 +709,7 @@ export function tickCrowds(w: World, road: Road): void {
     if (!mid) continue;
     // (whoever is telling somebody something as the night comes finishes it, and goes then)
     const byDay = c.when === 'day' && !taleEnded(w);
-    if (!isOut(w, c) && !(byDay && ph === P.talks && nearest(w, mid.x, mid.y)[1] < B.unseen)) { if (byDay) { each(w, g, (n) => goes(w, g, n)); if (ph) f.fill(0, at(g, 0), at(g + 1, 0)); continue; } if (ph) { let left = 0; f[at(g, S.line)] = 0; each(w, g, (n, i) => { if (nearest(w, b.x[i], b.y[i])[1] > B.unseen) goes(w, g, n); else { left++; f[of(g, n, Q.says)] = 0; f[of(g, n, Q.t)]++; does(w, g, n, D.stands); } }); if (!left) f.fill(0, at(g, 0), at(g + 1, 0)); } continue; }
+    if ((!isOut(w, c) || road.left?.(w, c.id)) && !(byDay && ph === P.talks && nearest(w, mid.x, mid.y)[1] < B.unseen)) { if (byDay) { each(w, g, (n) => goes(w, g, n)); if (ph) f.fill(0, at(g, 0), at(g + 1, 0)); continue; } if (ph) { let left = 0; f[at(g, S.line)] = 0; each(w, g, (n, i) => { if (nearest(w, b.x[i], b.y[i])[1] > B.unseen) goes(w, g, n); else { left++; f[of(g, n, Q.says)] = 0; f[of(g, n, Q.t)]++; does(w, g, n, D.stands); } }); if (!left) f.fill(0, at(g, 0), at(g + 1, 0)); } continue; }
     const won = road.won(w, k);
     if (!won) {
       if (!road.laid(w, k)) { if (ph) { for (let n = 0; n < B.most; n++) goes(w, g, n); f.fill(0, at(g, 0), at(g + 1, 0)); } continue; }

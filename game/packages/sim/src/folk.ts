@@ -22,6 +22,8 @@ export interface Road {
   readonly lurks: (w: World, i: number) => boolean; readonly middle: (w: World, k: number) => { readonly x: number; readonly y: number } | undefined;
   readonly tag: number;
   readonly town: Town;
+  /** Has crowd `id` gone from its place, though the story isn't over? */
+  readonly left?: (w: World, id: string) => boolean;
 }
 /** A land's markers by name: the map's list is long, and these are asked for many times a tick. */
 export let last: { def: RoomDef; all: Record<string, MarkerDef> } | undefined;

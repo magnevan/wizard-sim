@@ -9,13 +9,15 @@ import { ARCH } from './archetypes';
 import { HOUR } from './day';
 import type { Saying } from './folk';
 import type { WearId } from './worn';
+import { FURROW_TALE } from './furrow-tale';
+import type { Crew } from './trip-stops';
 
 /** What a crowd says instead of its own; what is left out stays as it was. */
 export interface Told { readonly hush?: readonly string[]; readonly asleep?: readonly number[]; readonly hands?: Saying; readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`hands`: said before what they give else, whatever they gave before; `tells`: they point the way as they say it; `hush`: as in Crowd; `asleep`: by place, those who have sat down to sleep)
 /** Who of a stop is still there, by their numbers in its list, what the first of them says as you come near, and what the last ones say as they run. */
-export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; readonly runs: readonly string[] }
-/** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time; `with`: who stands with the party there. */
-export interface Others { readonly who: Readonly<Record<number, number>>; readonly once?: boolean; readonly with?: readonly (readonly [at: string, arch: number])[] }
+export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; /** What the second of them says back, by the line. */ readonly answers?: readonly string[]; readonly runs: readonly string[] }
+/** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time; `all`: everybody a friend adds is this one; `crews`: these for its own; `faces`: Stop.faces; `with`: who stands with the party there. */
+export interface Others { readonly who: Readonly<Record<number, number>>; readonly once?: boolean; readonly all?: number; readonly crews?: readonly Crew[]; readonly faces?: string; readonly with?: readonly (readonly [at: string, arch: number])[] }
 /** Somebody at a stop who has a name: their number in its list, times their kind's own health, and what they say as they notice the party and then as each later crew of theirs does. */
 export interface Lead { readonly n: number; readonly name: string; readonly health: number; readonly says: readonly string[] }
 export interface Tale {
@@ -40,6 +42,7 @@ export interface Tale {
 
 const A = 0, O = 1;
 export const TALES: Readonly<Record<string, Tale>> = {
+  furrow: FURROW_TALE,
   /** Goblins carry people off to a man at the old stones. They signed his book for their wages, and whoever is in it gets up again when he reads it out. */
   taking: {
     opens: 'calm-cart',

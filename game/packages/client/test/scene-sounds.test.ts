@@ -7,7 +7,7 @@ import { SunSounds, toldBySun } from '../src/audio/sun-sounds';
 import { STAG_AT } from '../src/scene-times';
 import { seeded } from '../src/audio/variation';
 
-beforeAll(async () => { await loadRoom('pit'); await loadRoom('class'); });
+beforeAll(async () => { await loadRoom('pit'); await loadRoom('class'); await loadRoom('oath'); await loadRoom('bell'); });
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const count = (heard: string[], name: string): number => heard.filter((n) => n === name).length;
 type Heard = { step: (w: World, dt: number) => { make: () => { name: string } }[] };
@@ -98,5 +98,11 @@ describe('as everything stands still', () => {
   it('the hill slides, and his staff breaks', () => {
     expect(scene('class', 'slides').heard.map((h) => h.name)).toEqual(['hill:slides']);
     expect(scene('class', 'staffBreaks').heard.map((h) => h.name)).toEqual(['staff:breaks']);
+  });
+  it('the king throws his horn away, and tears the door off his barrow and sets it down', () => {
+    expect(scene('oath', 'tears').heard.map((h) => h.name)).toEqual(['king:door', 'king:horn', 'king:sets']);
+  });
+  it('the troll reaches for the ladle and sits down with it, and the Cook drops his lid', () => {
+    expect((['takesLadle', 'sitsDown', 'kitchenShut'] as const).map((name) => scene('bell', name, Infinity, 'gate').heard.map((h) => h.name))).toEqual([['troll:hears'], ['troll:sits'], ['lids:off']]);
   });
 });

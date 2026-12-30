@@ -4,8 +4,8 @@
  * Pure, like the set pieces. why: design/2026-12-29-the-land-stories-are-heard
  */
 import { MAX_SEATS, deerNow, chairNow, glowsNow, markerOf, moment, neighbourAt, type MomentName, type World } from '@wizard-sim/sim';
-import { ARM_LANDS, ARM_TORN, HANGS, POLE_LANDS, SLIDES, SNAPS, STAG_AT, VILLAGE } from '../scene-times';
-import { composeArmTorn, composeChair, composeForksStamp, composeHillSlides, composeLampCatch, composePoleDrops, composeStaffBreaks, composeStagStrikes, type Plan } from './recipes';
+import { ARM_LANDS, ARM_TORN, HANGS, LADLE, POLE_LANDS, SLIDES, SNAPS, STAG_AT, TEARS, VILLAGE } from '../scene-times';
+import { composeArmTorn, composeChair, composeForksStamp, composeHillSlides, composeKing, composeLampCatch, composeLids, composePoleDrops, composeStaffBreaks, composeStagStrikes, composeTroll, type Plan } from './recipes';
 import type { Beat } from './set-pieces';
 import type { Rand } from './variation';
 
@@ -33,6 +33,12 @@ function cues(w: World, name: MomentName, by: number, r: Rand): Cue[] {
   if (name === 'armTorn') return [...ARM_TORN.heaves.map((s) => at(s, b.x[by], b.y[by], () => composeArmTorn('heaves', r))), at(ARM_TORN.loose, b.x[by], b.y[by], () => composeArmTorn('loose', r))];
   if (name === 'armSlips') return [at(ARM_LANDS, b.x[by], b.y[by], () => composeArmTorn('drops', r))];
   if (name === 'staffBreaks') return [at(SNAPS, b.x[by], b.y[by], () => composeStaffBreaks(r))];
+  // (the stone is heard to give before it is seen to come loose)
+  if (name === 'tears') return [at(TEARS.horn, b.x[by], b.y[by], () => composeKing('horn', r)), at(TEARS.torn - 0.5, b.x[by], b.y[by], () => composeKing('door', r)), at(TEARS.down, b.x[by], b.y[by], () => composeKing('sets', r))];
+  if (name === 'larderEmpty') return [at(LADLE.out, b.x[by], b.y[by], () => composeTroll('hears', r))];
+  if (name === 'takesLadle') return [at(LADLE.reaches, b.x[by], b.y[by], () => composeTroll('hears', r))];
+  if (name === 'sitsDown') return [at(LADLE.sits, b.x[by], b.y[by], () => composeTroll('sits', r))];
+  if (name === 'kitchenShut') return [at(LADLE.drops, b.x[by], b.y[by], () => composeLids('off', r))];
   return [];
 }
 

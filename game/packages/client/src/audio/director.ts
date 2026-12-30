@@ -44,6 +44,7 @@ import { SunSounds, toldBySun } from './sun-sounds';
 import { LakeSounds } from './lake-sounds';
 import { LakesideSounds } from './lakeside-sounds';
 import { ClassSounds, toldByClass } from './class-sounds';
+import { BellSounds } from './bell-sounds';
 import { SceneSounds } from './scene-sounds';
 import { JobSounds } from './job-sounds';
 import { overload } from '../art/power-down';
@@ -112,6 +113,8 @@ const RULES: Readonly<Record<string, GroupRule & { len: number; prio: number }>>
   scene: { gap: 0, max: 8, len: 0.5, prio: 8 },
   // the ox's bell as it is carried: apart from footfalls, his own among them, so that none takes its place
   bell: { gap: 0.2, max: 2, len: 0.4, prio: 2 },
+  // a hammer on the old chain: a goblin's quick ones, and yours that the troll comes to, are each heard, whatever else is going on
+  knock: { gap: 0, max: 8, len: 0.6, prio: 9 },
   heal: { gap: 0.12, max: 2, len: 0.5, prio: 3 },
   // one thing out in the quiet land, gone as soon as anything else needs the room
   land: { gap: 0.5, max: 2, len: 2, prio: 1 },
@@ -149,7 +152,7 @@ const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
   [ARCH.swarmer]: 'swarmer', [ARCH.brute]: 'brute', [ARCH.shieldbearer]: 'shieldbearer', [ARCH.caster]: 'caster', [ARCH.grabber]: 'grabber', [ARCH.imp]: 'imp',
   [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cultBruiser', [ARCH.cultPriest]: 'cultPriest', [ARCH.skeleton]: 'skeleton', [ARCH.deadDrummer]: 'skeleton', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'deadKnight', [ARCH.king]: 'king',
   [ARCH.hornblower]: 'swarmer', [ARCH.wheeler]: 'wheeler', [ARCH.firepot]: 'firepot', [ARCH.drummer]: 'swarmer', [ARCH.boltcart]: 'boltcart', [ARCH.carrier]: 'brute', [ARCH.chief]: 'brute', [ARCH.beekeeper]: 'beekeeper',
-  [ARCH.rootwalker]: 'rootwalker', [ARCH.rootling]: 'rootling', [ARCH.shade]: 'shade', [ARCH.wolf]: 'shade', [ARCH.greyWolf]: 'wolf', [ARCH.boar]: 'boar', [ARCH.greatBoar]: 'boar', [ARCH.highwayman]: 'highwayman', [ARCH.pike]: 'pike', // (ARCH.wolf: one of the stag's, all smoke)
+  [ARCH.rootwalker]: 'rootwalker', [ARCH.rootling]: 'rootling', [ARCH.shade]: 'shade', [ARCH.wolf]: 'shade', [ARCH.greyWolf]: 'wolf', [ARCH.boar]: 'boar', [ARCH.greatBoar]: 'boar', [ARCH.highwayman]: 'highwayman', [ARCH.pike]: 'pike', [ARCH.bellTroll]: 'troll', // (ARCH.wolf: one of the stag's, all smoke)
 };
 
 /** Bodies who fall with a brute's weight. */
@@ -282,6 +285,7 @@ export class SoundDirector {
   private war: WarSounds;
   private sun: SunSounds;
   private klass: ClassSounds;
+  private bell: BellSounds;
   private lake: LakeSounds;
   private lakeside: LakesideSounds;
   private scenes: SceneSounds;
@@ -318,7 +322,7 @@ export class SoundDirector {
     return { ...p, layers: p.layers.map((l) => ({ ...l, loop: false, at: 0, hold: CHARGE_MIN_S - age, release: 0.08, rateTo: l.rateTo ? l.rate + (l.rateTo - l.rate) * (CHARGE_MIN_S / 2.5) : undefined })) };
   }
 
-  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.furrow = new FurrowSounds(rand); this.lamps = new LampSounds(rand); this.oath = new OathSounds(rand); this.war = new WarSounds(rand); this.sun = new SunSounds(rand); this.klass = new ClassSounds(rand); this.lake = new LakeSounds(rand); this.lakeside = new LakesideSounds(rand); this.scenes = new SceneSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.water = new LandWater(rand); this.falls = new WaterFalls(rand); this.road = new RoadLife(rand); this.stag = new StagSounds(rand); this.fights = new RoadFights(rand); this.village = new VillageLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
+  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.furrow = new FurrowSounds(rand); this.lamps = new LampSounds(rand); this.oath = new OathSounds(rand); this.war = new WarSounds(rand); this.sun = new SunSounds(rand); this.klass = new ClassSounds(rand); this.bell = new BellSounds(rand); this.lake = new LakeSounds(rand); this.lakeside = new LakesideSounds(rand); this.scenes = new SceneSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.water = new LandWater(rand); this.falls = new WaterFalls(rand); this.road = new RoadLife(rand); this.stag = new StagSounds(rand); this.fights = new RoadFights(rand); this.village = new VillageLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
 
   private ok(): boolean { return this.sink.ready; }
 
@@ -336,7 +340,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.lake.reset(); this.lakeside.reset(); this.klass.reset(); this.scenes.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.falls.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.lake.reset(); this.lakeside.reset(); this.klass.reset(); this.bell.reset(); this.scenes.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.falls.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -344,7 +348,7 @@ export class SoundDirector {
   afterStep(w: World, isLocal: (seat: number) => boolean): void {
     const tick = w.clock[0];
     if (tick < this.lastTick) this.reset();
-    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.lake.reset(); this.lakeside.reset(); this.klass.reset(); this.scenes.reset(); this.camp.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
+    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.lake.reset(); this.lakeside.reset(); this.klass.reset(); this.bell.reset(); this.scenes.reset(); this.camp.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
     this.lastTick = tick;
     if (!this.ok()) return;
     for (let i = 0; i < MAX_SEATS; i++) this.mine[i] = w.seats.active[i] && isLocal(i) ? 1 : 0;
@@ -644,10 +648,11 @@ export class SoundDirector {
     for (const { x, y, make, group = 'piece' } of this.jobs.step(w)) this.ask(group, x, y, make, 1, false, 'job');
     for (const { x, y, make, group = 'piece' } of this.furrow.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'furrow', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.lamps.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'lamps', TIER.near, true);
-    for (const { x, y, make, group = 'piece' } of this.oath.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'oath', TIER.near, true);
+    for (const { x, y, make, group = 'piece', aimed } of this.oath.step(w, 1 / 60)) { const yours = aimed !== undefined && this.isMine(aimed); this.ask(yours ? 'warning' : group, x, y, make, 1, false, 'oath', yours ? TIER.you : TIER.near, true); }
     for (const { x, y, make, group = 'piece' } of this.war.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'war', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.sun.step(w)) this.ask(group, x, y, make, 1, false, 'sun', TIER.near, true);
     for (const { x, y, make, group = 'piece', aimed } of this.klass.step(w)) { const yours = aimed !== undefined && this.isMine(aimed); this.ask(yours ? 'warning' : group, x, y, make, 1, false, 'class', yours ? TIER.you : TIER.near, true); }
+    for (const { x, y, make, group = 'piece', aimed } of this.bell.step(w, 1 / 60)) { const yours = aimed !== undefined && this.isMine(aimed); this.ask(yours ? 'warning' : group, x, y, make, 1, false, 'bell', yours ? TIER.you : TIER.near, true); }
     for (const { x, y, make, group = 'piece' } of this.lake.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'lake', group === 'foot' ? TIER.back : TIER.near, true);
     for (const { x, y, make, group = 'piece', aimed } of this.lakeside.step(w, 1 / 60)) { const yours = aimed !== undefined && this.isMine(aimed); this.ask(yours ? 'warning' : group, x, y, make, 1, false, 'lakeside', yours ? TIER.you : TIER.near, true); }
     for (const { x, y, make } of this.scenes.step(w)) this.ask('scene', x, y, make, 1, false, 'scene', TIER.near, true);

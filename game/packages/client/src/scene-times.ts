@@ -2,6 +2,8 @@
  * When each thing happens in the moments of the land stories in which everything stands still (sim moment.ts), for the picture (view3d) and
  * for its sound (audio/scene-sounds.ts).
  */
+import { BELL } from '@wizard-sim/sim';
+
 // the white stag
 /** s into each: its head goes back and the smoke rolls out, u/s that this goes; it rears, its hooves come down, u/s that the cracks run; its antlers light up, it gets up, the light runs out, u/s that this goes. */
 export const STAG_AT = {
@@ -31,3 +33,9 @@ export const SNAPS = 0.9;
 export const SLIDES = [0.35, 2.6] as const;
 /** A highwayman's shot, in s of its clip: the bolt goes, and the kick after it ends and he begins to draw the string back. */
 export const CROSSBOW = { looses: 0.9, kicks: 1.3 } as const;
+// the oath
+/** s into the moment he tears his door off (the king's clip `tears`): the horn leaves his hand, his sword goes into the ground, he turns to the door and back to the hollow, and it breaks loose and comes down on its foot; and the horn has landed. */
+export const TEARS = { flung: 1.1, sword: 1.42, turns: [1.45, 1.95], torn: 3.02, back: [3.3, 3.9], down: 4.12, horn: 2.6 } as const;
+// the supper bell
+/** s into the troll sitting down and the Cook dropping (their clips `sit` and `drop`) that they are on the ground; into the pause for the ladle that the troll reaches for it; and into the one it comes out of the empty larder in that it is out. */
+export const LADLE = { sits: 0.45, drops: 0.4, reaches: BELL.troll.reaches, out: 1.2 } as const;

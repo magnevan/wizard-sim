@@ -82,4 +82,26 @@ describe('doors the dead carry', () => {
     }
     expect(trod).toBeGreaterThan(0); expect(silent).toBeGreaterThan(0); expect(count(heard, 'ring:shoved')).toBe(1);
   });
+  it('a gravestone is heard torn up as a warning to whoever it is for, and as it lands, and its own dust adds nothing', () => {
+    const w = createWorld(11, 1, { room: 'oath', checkpoint: 'king-2' }), s = new OathSounds(seeded(3)), b = w.bodies, mid = oathSite(w).mid, heard: { name: string; aimed?: number }[] = [];
+    let told = 0, lands = 0;
+    for (let t = 0; t < T(20) && !lands; t++) {
+      b.x[0] = mid.x; b.y[0] = mid.y + 12; b.hp[0] = b.maxHp[0];
+      step(w, still); heard.push(...s.step(w, 1 / 60).map((q) => ({ name: q.make().name, aimed: q.aimed })));
+      for (const e of w.events) if (e.ev === EV.stoneLands) { lands++; if (toldByDoors(w, e)) told++; }
+    }
+    expect(heard.find((q) => q.name === 'king:heaves')?.aimed).toBe(0);
+    expect(count(heard.map((q) => q.name), 'king:stone')).toBe(1); expect(told).toBe(1);
+  });
+  it('his stone door is heard on her line, and the blow that breaks it as one sound', () => {
+    const w = createWorld(11, 1, { room: 'oath', checkpoint: 'king-3' }), s = new OathSounds(seeded(3)), b = w.bodies, heard: string[] = [];
+    let broke: string[] | null = null;
+    for (let t = 0; t < T(80) && !broke; t++) {
+      const k = oathNow(w)?.king ?? -1;
+      if (k >= 0) { b.x[0] = b.x[k] + 5; b.y[0] = b.y[k] + 5; } b.hp[0] = b.maxHp[0];
+      step(w, still); const now = s.step(w, 1 / 60).map((q) => q.make().name); heard.push(...now);
+      if (w.events.some((e) => e.ev === EV.lineBreaks)) broke = now;
+    }
+    expect(count(heard, 'king:hammers')).toBeGreaterThan(3); expect(broke).toEqual(['king:breaks']);
+  });
 });

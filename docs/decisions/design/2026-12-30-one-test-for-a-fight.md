@@ -13,6 +13,7 @@ supersedes: [design/2026-12-29-concentration-comes-back-fast-in-the-quiet]
 **What changes in play.**
 - An enemy who is only near no longer slows Concentration down, so more can be put up before a fight you see coming.
 - It is each wizard's own. A wizard who isn't hit and hits nobody for 5 seconds gets Concentration back fast while friends fight on, also by running about. The old test was the whole party's to prevent that.
+- Behind your own barrier you are in a fight as long as enemies strike or shoot at it, so it can't mend itself faster under attack.
 - Burning or lying down doesn't count by itself any more; the hit that did it does.
 
 **Rejected.** The old test for both: it lets a burst be filled up beside a camp that hasn't seen you. Keeping both: two meanings of "in a fight".

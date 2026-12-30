@@ -1,9 +1,10 @@
 /** Queued runes come back in a fight only, and can't be saved for the next one. why: design/2026-12-30-queued-runes-come-back-in-a-fight */
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
-import { ARCH, BTN, EL, KIND, N_EL, NO_INPUT, RUNES, T, createWorld, elementId, fighting, quiet, runeMax, spawnEnemy, step, type PlayerInput, type World } from '../src';
+import { ARCH, BTN, EL, KIND, N_EL, NO_INPUT, RUNES, T, WALL, WARD, createWorld, elementId, fighting, quiet, runeMax, spawnEnemy, step, wardsOn, type PlayerInput, type World } from '../src';
 import { applyHit, type HitOpts } from '../src/hit';
 import { strike } from '../src/enemies';
+import { batterWall } from '../src/wallblow';
 
 let w: World, foe: number;
 /** Whoever has an input is stepped; the foe is held where it is, unhurt, and stunned, so that only the tests hit anybody. */
@@ -78,6 +79,26 @@ describe('runes behind a queued spell', () => {
     expect(fighting(w, 0)).toBe(true);
     tick(T(1) + 1);
     expect(fighting(w, 0)).toBe(false);
+  });
+
+  it('come back while an enemy batters your wall', () => {
+    w.walls.type[0] = WALL.barrier; w.walls.owner[0] = 0;
+    batterWall(w, 0, 1, 0, 0, 0, 0, 1, 0); // (a friend's blow)
+    expect(fighting(w, 0)).toBe(false);
+    batterWall(w, 0, 1, 0, 0, 0, 0, foe, 0);
+    expect(fighting(w, 0)).toBe(true);
+  });
+
+  it('come back for whoever wards a hurt friend who fights with Life', () => {
+    const b = w.bodies;
+    b.x[1] = b.x[0] + 3; b.y[1] = b.y[0];
+    const at = { aimX: 3 * 32, aimY: 0 };
+    strike(w, foe, 1, 30, 0, 1, 0);
+    for (const e of ['shield', 'life'] as Element[]) tick(1, { ...at, press0: elementId(e) });
+    expect(fighting(w, 0)).toBe(false);
+    tick(1, { ...at, buttons: BTN.self }); tick(40, at);
+    expect(wardsOn(w, 1, WARD.ward).length).toBe(1);
+    expect(fighting(w, 0)).toBe(true);
   });
 
   it('are gone once you stop fighting, also with another enemy near: the next fight starts with full pools at most', () => {

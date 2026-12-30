@@ -32,9 +32,11 @@ class Walker {
     const go = (tx: number, ty: number): { moveX: number; moveY: number } => { const [ax, ay] = off(...me, tx, ty) < 0.5 ? me : wayTo(w, s, tx, ty), dx = ax - me[0], dy = ay - me[1], l = Math.hypot(dx, dy); return l < 0.2 ? { moveX: 0, moveY: 0 } : { moveX: (dx / l) * 127, moveY: (dy / l) * 127 }; };
     const spear = swornBody(w, 1), shield = swornBody(w, 2), counts = swornBody(w, 4), levy = stopPhase(w, 'steinar') === STOP_PHASE.fight && this.foes().some((i) => i !== counts && off(b.x[i], b.y[i], ...me) < 26);
     // (nobody hits whoever stands behind that shield, or waits)
-    const foe = this.foes().filter((i) => !(i === shield && spear >= 0) && !(i === counts && levy)).sort((p, q) => off(...me, b.x[p], b.y[p]) - off(...me, b.x[q], b.y[q]))[0] ?? -1, fd = foe < 0 ? 99 : off(...me, b.x[foe], b.y[foe]) - b.r[foe];
+    let foe = this.foes().filter((i) => !(i === shield && spear >= 0) && !(i === counts && levy)).sort((p, q) => off(...me, b.x[p], b.y[p]) - off(...me, b.x[q], b.y[q]))[0] ?? -1, fd = foe < 0 ? 99 : off(...me, b.x[foe], b.y[foe]) - b.r[foe];
     const mate = [0, 1, 2, 3].find((i) => i !== s && w.seats.active[i] && b.downed[i] && off(...me, b.x[i], b.y[i]) < 20);
     const row = formNow(w, FORM.row), door = row && doorsNow(w).filter((d) => d.form === FORM.row && d.is === DOOR_IS.up && !d.burnt).sort((p, q) => off(...me, p.x, p.y) - off(...me, q.x, q.y))[0], dd = door ? off(...me, door.x, door.y) : 99;
+    // (as long as he drums the others keep getting up: a pair of them goes for him, one alone too once nobody is at their throat)
+    const drummer = foe >= 0 && fd > 2.2 ? this.foes().find((i) => b.arch[i] === ARCH.deadDrummer && off(...me, b.x[i], b.y[i]) < 14) : undefined; if (drummer !== undefined) { foe = drummer; fd = off(...me, b.x[foe], b.y[foe]) - b.r[foe]; }
     let move = go(x, y), at: [number, number, number] = this.aims[s], cast: Spell | null = null;
     const harm = (d: number): Spell | null => (d < 5.5 && has(EL.fire, EL.arcane) ? [[EL.fire, EL.arcane], BTN.force, 70] : d < 7 && has(EL.arcane, EL.lightning) ? [[EL.arcane, EL.lightning], BTN.force, 70] : d < 8 && has(EL.earth) ? [[EL.earth], BTN.force, 20] : d < 5 && has(EL.lightning) ? [[EL.lightning], BTN.force, 60] : d < 4 && has(EL.fire) ? [[EL.fire], BTN.force, 60] : d < 8 && has(EL.arcane) ? [[EL.arcane], BTN.force, 60] : d < 6 && has(EL.water) ? [[EL.water], BTN.force, 40] : null);
     if (b.hp[s] < 50 && has(EL.life)) { cast = [[EL.life], BTN.self, 2]; at = [me[0] + 1, me[1], -1]; }

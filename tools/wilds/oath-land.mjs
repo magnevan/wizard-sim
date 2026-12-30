@@ -62,7 +62,7 @@ const ROOM = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(imp
 const ITS_OWN = /^(start|row|behind|river|path-1$|green-(0|1|2|3|4)$|green-(7|10|11|12)$|flowers-(0|1|2|3|4|5|8|9)$|stone-(0|1)$)/;
 
 /** What lies at each of its places (places.mjs LAY; its own helpers are handed over). A place is laid by [u along the road, u up the screen from it]. */
-export function oathLay({ put, mark, beside, marks, things, fence, bare, trodden, objects, at, say, wide }) {
+export function oathLay({ put, mark, beside, marks, things, fence, fire, bare, trodden, objects, at, say, wide }) {
   const toRoad = (s) => (Math.atan2(-s.nx, s.ny) * 180 / Math.PI + 360) % 360;
   /** A house up the screen from the road, its door to it: the first of these that has room. Gives [d, o] of its middle, or null. */
   const house = (s, names, spots, more) => { for (const name of names) for (const [d, o] of spots) if (put(`house.${name}`, ...beside(s, d, o), 6, { turn: Math.round(toRoad(s)), look: 'chalk-hills', ...more })) return [d, o]; return null; };
@@ -127,8 +127,8 @@ export function oathLay({ put, mark, beside, marks, things, fence, bare, trodden
       const M = 13;
       marks(s, 'stonecamp', [[0, M], [-6.4, M - 5], [6.6, M - 5.4], [-9, M + 1], [9.4, M + 0.4], [-5, M + 6.4], [5.4, M + 6.2], [0, M - 7.4]]);
       stone(s, 'stonecamp', 0, M + 2.4);
-      put('dress.mossy-log', ...beside(s, -4.6, M + 2), 1.4, { turn: 'E', scale: 0.42, live: true, keep: -9, name: 'their fire' }); mark('fire-oath', ...beside(s, -4.6, M + 2));
-      things(s, [['goblin-tent', -11, M + 6, 2.6, { turn: 'S', live: true }], ['goblin-tent', 0, M + 10.6, 2.6, { turn: 'S', live: true }], ['goblin-tent', 11, M + 6, 2.6, { turn: 'S', live: true }], ['camp-stool', -2.4, M + 4, 0.6, { live: true }], ['camp-stool', 2.6, M + 4, 0.6, { live: true }], ['stolen-sacks', 7.6, M + 3, 1.2, { live: true }], ['skull-pole', -7.6, M - 8, 0.6]]);
+      fire(s, -4.6, M + 2);
+      things(s, [['goblin-tent', -11, M + 6, 2.6, { turn: 'S', live: true }], ['goblin-tent', 0, M + 10.6, 2.6, { turn: 'S', live: true }], ['goblin-tent', 11, M + 6, 2.6, { turn: 'S', live: true }], ['camp-stool', -2.4, M + 4, 0.6], ['camp-stool', 2.6, M + 4, 0.6], ['stolen-sacks', 7.6, M + 3, 1.2], ['skull-pole', -7.6, M - 8, 0.6]]);
       bare(s, 11, [-3, M], [3, M]);
     },
     steinar(s) {
@@ -139,7 +139,7 @@ export function oathLay({ put, mark, beside, marks, things, fence, bare, trodden
       marks(s, 'steinar', [[7.4, 12.6], [-1.6, 16.4], [1.6, 16.6], [0, 14.6], [-4.4, 14.4], [4.6, 15], [-6, 11]]);
       stone(s, 'steinar', 9.4, 14.2);
       mark('steinar-home', ...beside(s, 0, 8)); mark('calm-steinar-0', ...beside(s, -4.2, 17.2), 0.8);
-      const post = (n) => ({ turn: 'S', name: `a milestone of Steinar's: ${n}`, live: true });
+      const post = (n) => ({ turn: 'S', name: `a milestone of Steinar's: ${n}` });
       things(s, [['headstone-round', -9.6, 11, 0.7, post(1)], ['headstone-round', -11, 12.4, 0.7, post(2)], ['planks', 11.6, 18, 1.8], ['draw-well', -11.6, 17.4, 1.6]]);
       for (const k of [-1, 1]) fence('steinar', [[5, 5.4], [13.6, 6.4], [14.6, 14]].map(([d, o]) => beside(s, d * k, o)), "Steinar's garden wall", 0.95, 'field');
       bare(s, 9, [-4, 12], [5, 12]); bare(s, 3, [0, 1], [0, 18]);
@@ -147,7 +147,7 @@ export function oathLay({ put, mark, beside, marks, things, fence, bare, trodden
     whitepath(s) {
       // the levy on their way up with a cart of forks and doors, along the road and then off it over the grass
       mark('whitepath', ...beside(s, 0, 0)); marks(s, 'whitepath-from', [[-34, 0], [34, 0]], 0); marks(s, 'whitepath-walk', [-18, -12, -6, 0, 6, 12, 18].map((d) => [d, 0]), 0);
-      const cart = (d, o) => put('dress.cart', ...beside(s, d, o), 2, { keep: -9, live: true, name: 'a cart with forks and doors (view3d/oath-land.ts loads it)', turn: Math.round(Math.atan2(s.uy, s.ux) * 180 / Math.PI + 360) % 360 });
+      const cart = (d, o) => put('dress.cart', ...beside(s, d, o), 2, { keep: -9, name: 'a cart with forks and doors (view3d/oath-land.ts loads it)', turn: Math.round(Math.atan2(s.uy, s.ux) * 180 / Math.PI + 360) % 360 });
       if (![[9, 3.4], [9, 4.4], [6, 4.4], [12, 4.4]].some(([d, o]) => cart(d, o) && (mark('whitepath-cart', ...beside(s, d, o)), true))) throw new Error('no room for the cart of doors');
     },
     smallbarrows(s) {
@@ -183,7 +183,7 @@ export function tellOath({ spot, hubs, start, edges, mark, put, clear, even, sid
   let ingrid = null;
   for (const i of low) { ingrid = stand('ingrid', 'calm-ingrid', cut.e, i, [4.6, 5.4, 6.4, -4.8, -5.8]); if (ingrid) break; }
   if (!ingrid) throw new Error('no place by the road for Ingrid');
-  if (![[3.4, 5.6], [-3.4, 5.6], [3.6, 6.6], [-3.6, 6.6], [4, -5.6], [-4, -5.6]].some(([d, a]) => { const q = ingrid.off(d, a); return put('dress.cart', ...q, 2, { keep: 0.6, level: 2, live: true, name: "Ingrid's cart, with the cake (view3d/oath-land.ts)", turn: 90 }) && (mark('ingrid-cart', ...q), true); })) throw new Error("no room for Ingrid's cart");
+  if (![[3.4, 5.6], [-3.4, 5.6], [3.6, 6.6], [-3.6, 6.6], [4, -5.6], [-4, -5.6]].some(([d, a]) => { const q = ingrid.off(d, a); return put('dress.cart', ...q, 2, { keep: 0.6, level: 2, name: "Ingrid's cart, with the cake (view3d/oath-land.ts)", turn: 90 }) && (mark('ingrid-cart', ...q), true); })) throw new Error("no room for Ingrid's cart");
   sides('calm-steinar', spot.steinar.e.pts, spot.steinar.i);
   // in the besieged village: Aksel, who lost his door, and afterwards the wedding in its street, between the knights
   const beset = hubs.find((h) => h.id === 'besieged'), calm = hubs.find((h) => h.id !== 'besieged');

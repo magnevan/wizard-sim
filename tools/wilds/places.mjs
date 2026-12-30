@@ -70,7 +70,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
 
   const LAY = {
     ...furrowLay({ put, mark, beside, marks, things, fence, bare, trodden, say, dir }),
-    ...oathLay({ put, mark, beside, marks, things, fence, bare, trodden, objects, at, say, wide }),
+    ...oathLay({ put, mark, beside, marks, things, fence, fire, bare, trodden, objects, at, say, wide }),
     camp(camp) {
       // (`live`: things that are packed up once a land's story is over, view3d/story-things.ts)
       const { gates } = camp, packed = camp.told ? { live: true } : {}, PACKED = ['weapon-rack', 'barrel', 'loot-cart', 'straw-bales'];

@@ -91,11 +91,13 @@ async function worker() {
   const { createServer } = await import('vite');
   const server = await createServer({ root: GAME, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
   const { registerRoom } = await server.ssrLoadModule('/packages/sim/src/world.ts'), { landFaults, roadFaults } = await server.ssrLoadModule('/packages/sim/test/road-check.ts'), { room: world, walk } = await server.ssrLoadModule('/packages/sim/test/trip-walk.ts');
-  const { isFurrowLand, stopsNow } = await server.ssrLoadModule('/packages/sim/src/index.ts'), { bringHome } = await server.ssrLoadModule('/packages/sim/test/furrow-walk.ts');
+  const { inOath, isFurrowLand, stopsNow } = await server.ssrLoadModule('/packages/sim/src/index.ts'), { bringHome } = await server.ssrLoadModule('/packages/sim/test/furrow-walk.ts'), { playOath } = await server.ssrLoadModule('/packages/sim/test/oath-land-walk.ts');
   const sim = (def) => {
     registerRoom(def.id, def);
     const stops = () => stopsNow(world(1, undefined, 3, def.id)).map((s) => s.id);
-    if (isWide(def.id)) { const no = landFaults(world(1, undefined, 3, def.id))[0]; if (no) return { no }; if (!isFurrowLand(world(1, undefined, 3, def.id))) return { stops: stops() }; const r = bringHome(def.id); return r.home ? { stops: stops(), led: r } : { no: `the ox isn't brought home: ${r.why}` }; }
+    if (isWide(def.id)) { const no = landFaults(world(1, undefined, 3, def.id))[0]; if (no) return { no }; const oath = inOath(world(1, undefined, 3, def.id));
+      if (oath) { const walks = []; for (const n of [1, 2]) { const r = playOath(def.id, n); if (!r.ended) return { no: `${n} on the land of the oath: ${r.why}` }; walks.push(r); } return { stops: stops(), oath: walks }; }
+      if (!isFurrowLand(world(1, undefined, 3, def.id))) return { stops: stops() }; const r = bringHome(def.id); return r.home ? { stops: stops(), led: r } : { no: `the ox isn't brought home: ${r.why}` }; }
     const faults = roadFaults(world(1, undefined, 3, def.id));
     if (faults.length) return { no: faults[0] };
     const r = walk(2, undefined, WALK, 3, undefined, def.id);
@@ -145,7 +147,7 @@ async function main() {
       if (wideOne) { asked--; wideOne = false; }
       if (m.id && m.no) { out++; console.log(`  ${m.id}  thrown away: ${m.no}`); }
       if (big && !m.no && told && broad >= wide) for (const ext of ['json', 'bin']) rmSync(join(OUT, `${m.id}.${ext}`), { force: true }); // (one more than was asked for)
-      else if (big && !m.no) { broad++; console.log(`    ${m.id}  wide: ${m.stops.join(', ')}${m.led ? `; the ox home in ${m.led.secs} s, ${m.led.shoves} times stuck` : ''}`); }
+      else if (big && !m.no) { broad++; console.log(`    ${m.id}  wide: ${m.stops.join(', ')}${m.led ? `; the ox home in ${m.led.secs} s, ${m.led.shoves} times stuck` : ''}${(m.oath ?? []).map((r, n) => `; the oath by ${n + 1}: ${Math.round(r.secs / 60)} min, ${r.falls} falls, ${r.knights} knights, ${r.saved} doors kept`).join('')}`); }
       else if (m.id && !m.no) { good++; if (m.story) had[m.story]++; console.log(`${String(good).padStart(3)} ${m.id}  ${m.story ?? ''}: ${m.stops.join(', ')}: ${m.secs} s, ${m.falls} falls`); }
       const then = more() ? next() : null;
       wideOne = !named && !!then && isWide(then.id);

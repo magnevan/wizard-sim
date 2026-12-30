@@ -368,9 +368,9 @@ export const inHonour = (w: World, i: number): boolean => { if (inOath(w)) for (
 export const oathKneels = (w: World, i: number): boolean => swornOf(w, i) === 0 && kneels(w, 0);
 /** The strokes at Steinar's: yours, those you need, and his. */
 export const strokes = (w: World): { mine: number; need: number; his: number } | null => (inOath(w) && swornBody(w, 4) >= 0 && phaseOf(w, STEINAR) === STOP_PHASE.fight && !levyLeft(w) ? { mine: q(w)[L.mine], need: by(OATH_LAND.mine, w), his: q(w)[L.his] } : null);
-/** The drummer at the small barrows: his body, s since he last struck, and whether he drums. */
+/** The drummer at the small barrows: his body, s since he last struck, and whether he drums. He does before anybody comes, too: that is what is heard from the road. */
 export function landDrum(w: World): { drummer: number; beat: number; on: boolean } | null {
-  if (!inOath(w) || phaseOf(w, DRUMS) !== STOP_PHASE.fight) return null;
+  if (!inOath(w) || (phaseOf(w, DRUMS) !== STOP_PHASE.fight && phaseOf(w, DRUMS) !== STOP_PHASE.laid)) return null;
   const b = w.bodies, t = w.trip!;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (t.stop[i] === DRUMS + 1 && b.arch[i] === ARCH.deadDrummer && b.kind[i] === KIND.enemy && b.hp[i] > 0) return { drummer: i, beat: (w.clock[0] % T(MARCH.drums.beat)) / 60, on: !b.frozen[i] && !b.stun[i] && !b.down[i] };
   return null;

@@ -22,7 +22,7 @@ export function stageOathLand(w: World, view: View3D, part: OathPart, ticks: num
   if (p.over) devOath(w, 0b11011);
   else if (part === 'king' || part === 'mouth') devOath(w, 0b10011, false);
   // (from off screen, so that whoever is here has come)
-  on(p.over ? 200 : 30, 40); on(20, 0);
+  on(p.over ? 200 : 100, 60); on(20, 0);
   if (p.beats !== undefined) { for (let k = 0; k < 600 && !goesUp(w).length; k++) { const i = swornBody(w, p.beats); if (i >= 0 && stopPhase(w, STOPS[w.trip!.stop[i] - 1].id) === STOP_PHASE.fight) { b.hp[i] = 1; w.oath!.land[21] = 9; } on(1, 0); } }
   if (p.fight) { if (p.fight === 'steinar') for (let k = 0; k < 600 && swornBody(w, 4) < 0; k++) on(1, 0); if (part === 'counts') { on(120, 0); for (let i = MAX_SEATS; i < b.kind.length; i++) if (i !== swornBody(w, 4) && w.trip!.stop[i] === w.trip!.stop[swornBody(w, 4)]) b.hp[i] = 0; } }
   on(Math.round(p.secs * 60) + ticks, 0);

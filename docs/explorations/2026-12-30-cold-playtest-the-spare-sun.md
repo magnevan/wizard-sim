@@ -10,8 +10,8 @@ Journal, moves and ten turns are in the project's files, `spare-sun/playtest-1/`
 
 ## What went wrong, and is fixed
 
-1. **The story began with its hardest road fight, before anybody had said what the cult is.** The stone wagon stood first on the road: "I thought they were travellers who'd broken down!" Five falls in 105 seconds. Arvid and the friendly ones with the spade came after it. A land now has them in the story's order, Arvid, the spade, the wagon, or isn't used.
-2. **The way to the pit couldn't be found.** "Straight up the road" and "west" led past it; the cult's banners were scattered over the whole land, so one stood on the wrong road and confirmed it ("Good, I was right"); only the map told, after more than a minute of empty road. Banners now stand only at the crossings on the way to the pit, on the road to take, and Arvid and the one with the spade both say to follow them.
+1. **The story began with its hardest road fight, before anybody had said what the cult is.** The stone wagon stood first on the road: "I thought they were travellers who'd broken down!" Five falls in 105 seconds. Arvid and the friendly ones with the spade came after it. A land now has them in the story's order on the way to the pit, Arvid, the spade, the wagon, and no other fight with the cult before that, or it isn't used.
+2. **The way to the pit couldn't be found.** "Straight up the road" and "west" led past it; the cult's banners were scattered over the whole land, so one stood on the wrong road and confirmed it ("Good, I was right"); only the map told, after more than a minute of empty road. Banners now stand only along the way to the pit, at every crossing on the road to take, and Arvid and the one with the spade both say to follow them.
 3. **Ragna was never met.** She stands on the road from the start, and the player came round from the other side. The banners bring the party past her.
 
 ## Not fixed here

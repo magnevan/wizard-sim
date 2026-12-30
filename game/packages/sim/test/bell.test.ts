@@ -5,6 +5,7 @@ import {
 import { A, S, setBell, stands } from '../src/bell';
 import { bares } from '../src/bell-cook';
 import { applyHit } from '../src/hit';
+import { clipRay } from '../src/walls';
 import { bellOnce, bellRound, party } from './bell-party';
 
 beforeAll(async () => { await loadRoom('bell'); });
@@ -19,6 +20,13 @@ const at = (w: World, k: number) => (): void => { clear(w); const a = bellSite(w
 /** The first round is on, and seat 0 waits far from everything. */
 function gate(fed = false, players = 1): World { const w = room(fed ? 'gate-fed' : 'gate', players); setBell(w, bellSite(w), BELL_PHASE.gate, { fed }); return w; }
 
+describe('the room', () => {
+  it('has the wall on the line of the gate, and the feet of the arches under the arches', () => {
+    const w = gate(), site = bellSite(w), hit = (x: number, y: number, dx: number, dy: number): number => clipRay(w, x, y, dx, dy, 9, -1, true)[0];
+    for (const x of [-12, 11]) expect(Math.abs(hit(x, -4, 0, 1) - 4)).toBeLessThan(0.6);
+    for (const a of site.arches) for (const side of [-3, 3]) expect(hit(a.x + side, a.y + 1.5, 0, -1)).toBeLessThan(1.6);
+  });
+});
 describe('the hammers', () => {
   it('ring with three slow knocks for whoever stands beside one, and the troll comes and hits what is there', () => {
     const w = gate(); let knocks = 0; const p = at(w, 1);
@@ -45,7 +53,8 @@ describe('the hammers', () => {
     const w = gate(true); let fast = 0, said = false;
     run(w, 14, () => { put(w, 0, 24); fast += w.events.filter((e) => e.ev === EV.bellKnock).length; said ||= bellLine(w)?.text === "Why isn't he coming?"; expect(trollNow(w)!.does).toBe(TROLL.sits); });
     expect(fast).toBeGreaterThan(6); expect(said).toBe(true);
-    run(w, 2.1, at(w, 1)); expect(trollNow(w)!.does).toBe(TROLL.comes); expect(trollNow(w)!.move).toBe('walk');
+    run(w, 2.1, at(w, 1)); expect(trollNow(w)!.does).toBe(TROLL.comes); expect(trollNow(w)!.move).toBe('situp');
+    run(w, 1, () => put(w, 0, 24)); expect(trollNow(w)!.move).toBe('walk');
   });
   it('only thud on a wrapped link, and any spell takes the wrapping off', () => {
     for (const el of [EL.water, EL.fire, EL.cold, EL.lightning, EL.arcane, EL.earth, EL.life, EL.shield]) {

@@ -3,6 +3,7 @@ import {
   ARCH, ARCHETYPES, BELL, BELL_LINK, BELL_PHASE, BELL_SPOT, BTN, COOK, EL, KIND, MAX_SEATS, N_EL, NO_INPUT, RUSHES, TROLL, archesNow, bellSite, burnsNow, cookNow, isBellPlace, isCook, newBotMemory, quantize, rushNow, SURF, surfAt, smellOf, splashesNow, step, towerNow, trollNow,
   type BotMemory, type PlayerInput, type World,
 } from '../src';
+import { wayNear } from '../src/nav';
 
 type At = readonly [number, number, number];
 export interface Party { minds: BotMemory[]; aims: At[]; /** The one element they hurt with, or 0: whatever they have. */ el: number; /** Health each has lost, by what did it, and falls. */ lost: number[]; harm: Record<string, number>; falls: number; /** Tick each round began, by phase. */ began: number[]; /** How often a knock of theirs brought it, and it knocked the Cook's lid off. */ rung: number }
@@ -14,7 +15,7 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
   const b = w.bodies, m = p.minds[s], me = [b.x[s], b.y[s]] as const, site = bellSite(w), st = w.bell!.state, phase = st[0], troll = trollNow(w), cook = cookNow(w)!, arches = archesNow(w, site), rush = rushNow(w);
   if (phase === BELL_PHASE.won) return NO_INPUT;
   const has = (...els: number[]): boolean => els.every((el) => w.seats.runes[s * N_EL + el - 1] >= 1), n = w.seats.active.reduce((a, x) => a + x, 0);
-  const go = (x: number, y: number, near = 0.35): [number, number] => { const dx = x - me[0], dy = y - me[1], l = Math.hypot(dx, dy); return l < near ? [0, 0] : [(dx / l) * 127, (dy / l) * 127]; };
+  const go = (x: number, y: number, near = 0.35): [number, number] => { if (far(...me, x, y) < near) return [0, 0]; const [wx, wy] = near && far(...me, x, y) > 1 ? wayNear(w, s, x, y) : [x, y], dx = wx - me[0], dy = wy - me[1], l = Math.hypot(dx, dy) || 1; return [(dx / l) * 127, (dy / l) * 127]; };
   /** Through the gate and round nothing else. */
   const to = (x: number, y: number, near = 0.35): [number, number] => ((me[1] > site.gate.y + 0.5) !== (y > site.gate.y + 0.5) && Math.abs(me[0] - site.gate.x) > 2 ? go(site.gate.x, me[1] > site.gate.y ? 1.8 : -1.8) : go(x, y, near));
   const from = (x: number, y: number): [number, number] => { const [ax, ay] = go(x, y, 0); return [-ax, -ay]; };
@@ -36,7 +37,7 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
     if (phase === BELL_PHASE.waits) move = go(site.gate.x + s, site.gate.y + 15);
     else if (called) { move = far(...me, g.x + BELL_LINK.x, g.y) < 9 ? go(site.gate.x - 7 + s, site.gate.y + 9) : [0, 0]; if (fd < 7) { at = [b.x[foe], b.y[foe], foe]; cast = harm(fd); } }
     else if (fd < (leader && !g.wrapped && fd > 2.4 ? 0 : 5)) { shoot(foe); if (fd < 1.8) move = from(b.x[foe], b.y[foe]); }
-    else if (leader && troll && troll.does !== TROLL.batters) { if (g.wrapped) { at = [g.x + BELL_LINK.x, g.y + 0.5, -1]; if (far(...me, g.x, g.y) > 5.5) move = go(sx, sy); else cast = harm(3); } else move = go(sx, sy, 0.5); }
+    else if (leader && troll && troll.does !== TROLL.batters) { if (g.wrapped) { at = [g.x + BELL_LINK.x, g.y + 0.5, -1]; if (far(...me, sx, sy) > 2.2) move = go(sx, sy); else cast = harm(3); } else move = go(sx, sy, 0.5); }
     else if (foe >= 0) shoot(foe);
   } else if (phase === BELL_PHASE.yard) {
     const t = towerNow(w, site), sham = foes.find((i) => b.arch[i] === ARCH.shaman);

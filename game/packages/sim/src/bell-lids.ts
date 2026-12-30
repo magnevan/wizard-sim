@@ -18,7 +18,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { clipRay, damageWall } from './walls';
 import { EV, KIND, MAX_SEATS, MAX_WALLS, TERRAIN, type World } from './world';
 
-export const RUSH = { gathers: 1.5, shakes: 1, /** Share of the shaking that they still turn. */ tracks: 0.65, speed: 11, least: 14, past: 7, hurts: 16, cook: 20, throws: 13, crash: 1.5, pots: 4.5, many: [5, 6, 8, 9] as readonly number[] } as const;
+export const RUSH = { gathers: 1.5, /** u from the gate he backs off to first. */ off: 6.5, shakes: 1, /** Share of the shaking that they still turn. */ tracks: 0.65, speed: 11, least: 14, past: 7, hurts: 16, cook: 20, throws: 13, crash: 1.5, pots: 4.5, many: [5, 6, 8, 9] as readonly number[] } as const;
 /** What they are at. */
 export const RUSHES = { gather: 0, shake: 1, run: 2, crash: 3 } as const;
 /** Set in rushHit once they have run into the troll. */
@@ -103,8 +103,10 @@ export function tickLids(w: World, site: BellSite): void {
   };
   switch (st[S.rush]) {
     case RUSHES.gather:
+      // (from up against the troll or the wall he backs off first, for a run that can be seen coming)
+      if (b.y[c] > site.gate.y - RUSH.off && !held) { goes(w, c, b.x[c], site.gate.y - RUSH.off - 1, 5.2, 2); b.kx[c] = b.ky[c] = 0; }
       if (s >= 0) aims();
-      forms(5.5); b.face[c] = at[A.ga];
+      forms(6.5); b.face[c] = at[A.ga];
       // (blind, but not fools: with nobody in the yard to run at they stay as they are)
       if (t >= T(RUSH.gathers) && s >= 0 && !held) goesTo(w, RUSHES.shake);
       return;

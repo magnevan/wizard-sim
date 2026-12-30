@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-30
-topic: Simulation
+topic: Sim and determinism
 ---
 # The troll and the Cook are moved by their fight, and not by the enemies' own rules
 

@@ -6,9 +6,9 @@
  * back up on what is left. From the wreck of it he fights on foot. In round 3 he has a lid over him, which only the troll knocks off in one blow.
  */
 import { ARCH } from './archetypes';
-import { BELL, BELL_PHASE, BURNS, COOKS_ARCH, LEGS, LIDS, S, A, SAYS, SPLASHES, SPOT, by, inYard, isCook, larderEmpty, nearest, note, say, stands, won, type BellSite } from './bell';
+import { BELL, BELL_PHASE, BURNS, COOKS_ARCH, LEGS, LIDS, S, A, SAYS, SPLASHES, SPOT, by, inYard, isCook, isTroll, larderEmpty, nearest, note, say, stands, won, type BellSite } from './bell';
 import { lidsBack, tickLids } from './bell-lids';
-import { TROLL, goes, trollAt, trollFeeds, trollLeaves } from './bell-troll';
+import { TROLL, goes, trollAt, trollFeeds, trollLeaves, trollOut } from './bell-troll';
 import type { Blow } from './blows';
 import { DAMAGE, T } from './config';
 import { EL, N_EL } from './elements';
@@ -60,11 +60,11 @@ export function setCook(w: World, site: BellSite, p: number): void {
   does(w, COOK.up);
   if (p < BELL_PHASE.larder) legsUp(w, site); else { cookStands(w, site); w.bodies.x[cookBody(w)] = a.x + SPOT.x; }
 }
-/** New legs under what is left of the tower, and a shaman for its glass. */
-export function legsUp(w: World, site: BellSite): void {
+/** New legs under what is left of the tower; as the round begins, with a shaman for its glass. */
+export function legsUp(w: World, site: BellSite, shamans = true): void {
   const { state: st, at } = w.bell!, b = w.bodies;
   for (let k = 0; k < LEGS; k++) { if (st[S.leg + k]) b.kind[st[S.leg + k] - 1] = KIND.none; const [x, y] = legAt(site, k); st[S.leg + k] = spawnEnemy(w, ARCH.bellLeg, x, y, { hp: BELL.tower.hp * by(BELL.party, w) }) + 1; st[S.glass + k] = 0; at[A.glass + k] = 0; }
-  if (st[S.phase] < BELL_PHASE.yard) return;
+  if (st[S.phase] < BELL_PHASE.yard || !shamans) return;
   for (let k = 0; k < by(BELL.goblins.shamans, w); k++) if (!st[S.shaman + k]) st[S.shaman + k] = spawnEnemy(w, ARCH.shaman, site.shamans[k].x, site.shamans[k].y, { face: 0.25 }) + 1;
 }
 /** Round 3: he is on the ground, by his own hammer, with a lid over him. */
@@ -95,7 +95,7 @@ export function hitsBell(w: World, t: number, els: Uint8Array, at: number, o: { 
     return true;
   }
   // Lightning runs through iron, into whoever is under it
-  if (!o.heal && c(EL.lightning) && b.kind[t] === KIND.enemy && lidded(w, t)) { b.hp[t] -= c(EL.lightning) * DAMAGE.lightning * 0.55; b.lastHit[t] = w.clock[0]; }
+  if (!o.heal && c(EL.lightning) && b.kind[t] === KIND.enemy && lidded(w, t)) { const own = c(EL.lightning) * DAMAGE.lightning * 1.1; if (isCook(w, t)) w.bell!.at[A.hp] -= own; else b.hp[t] -= own; b.lastHit[t] = w.clock[0]; }
   return false;
 }
 /** A weapon's blow at body t. */
@@ -223,7 +223,7 @@ export function tickCook(w: World, site: BellSite): void {
   // what spells do to him under his lid wears the lid
   if (lost > 0 && lidded(w, i)) { at[A.lid] -= lost / BELL.cook.lid.lets; if (at[A.lid] <= 0) bares(w, false); }
   at[A.hp] = Math.max(floor, at[A.hp] - lost);
-  b.maxHp[i] = at[A.max]; b.hp[i] = at[A.max]; // (what is left of him is at[hp]; the bar reads it from there: hpShown)
+  b.maxHp[i] = at[A.max]; b.hp[i] = at[A.max]; // (what is left of him is at[hp]: bellShare)
   if (shut) b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.chill[i] = 0;
   if (p !== BELL_PHASE.won) lands(w);
   if (p === BELL_PHASE.larder && at[A.hp] <= 0) { won(w); return; }
@@ -251,7 +251,7 @@ export function tickCook(w: World, site: BellSite): void {
     does(w, st[S.fed] ? COOK.rushes : COOK.runs); st[S.stewT] = T(0.8);
     return;
   }
-  if (d === COOK.climbs) { if (st[S.cT] < T(c.climbs)) return; b.x[i] = site.tower.x; b.y[i] = site.tower.y; legsUp(w, site); does(w, COOK.up); return; }
+  if (d === COOK.climbs) { if (st[S.cT] < T(c.climbs)) return; b.x[i] = site.tower.x; b.y[i] = site.tower.y; legsUp(w, site, false); does(w, COOK.up); return; }
   if (d === COOK.hammers) { b.x[i] = site.arches[COOKS_ARCH].x + SPOT.x; b.y[i] = site.arches[COOKS_ARCH].y + SPOT.y; if (st[S.cT] > T(1.2)) does(w, st[S.fed] ? COOK.pleads : COOK.runs); return; }
   if (d === COOK.pleads) { const k = trollAt(w); if (k >= 0) b.face[i] = atan2Turns(b.y[k] - b.y[i], b.x[k] - b.x[i]); return; }
   if (d === COOK.rushes) { tickLids(w, site); return; }
@@ -289,5 +289,11 @@ export function dropsPot(w: World, x: number, y: number): void {
   st[S.burn + k] = T(11); at[A.bx + k] = x; at[A.by + k] = y;
   note(w, EV.potDrops, x, y);
 }
-/** His health, 0 to 1, for a bar over him. */
+/** What is left of his health, 0 to 1. */
 export const cookHp = (w: World): number => { const at = w.bell!.at; return at[A.max] ? at[A.hp] / at[A.max] : 1; };
+/** What a bar over the Cook or the troll shows, 0 to 1: their bodies are filled up every tick. 1 while nothing can be done to them; undefined for anybody else. */
+export function bellShare(w: World, i: number): number | undefined {
+  if (!w.bell || i < MAX_SEATS) return undefined;
+  if (isCook(w, i)) return cookShut(w, i) ? 1 : cookHp(w);
+  return isTroll(w, i) ? (trollOut(w) ? 1 : w.bell.at[A.troll] / BELL.troll.hp) : undefined;
+}

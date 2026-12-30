@@ -34,6 +34,7 @@ const SHAPES: Partial<Record<number, readonly [from: number, to: number, r: numb
   [ARCH.yokeRoot]: [0.4, 1.6, 0.9],
   [ARCH.fern]: [0.2, 1.4, 0.8],
   [ARCH.door]: [0.4, 2.6, 0.6],
+  [ARCH.bellGate]: [0.4, 2.8, 1], [ARCH.bellLeg]: [0.3, 2.2, 0.45], [ARCH.bellLink]: [0.8, 4, 1],
   [ARCH.heap]: [0.5, 0.8, 1],
   [ARCH.bale]: [0.3, 1, 1],
   [ARCH.crystal]: [0.5, 5, 1.1],

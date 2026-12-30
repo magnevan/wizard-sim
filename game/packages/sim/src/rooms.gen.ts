@@ -16,7 +16,7 @@ export const ROOM_META = {
   terraces: { w: 32, h: 24, hash: 0x9843504f },
   infirmary: { w: 176, h: 102, hash: 0x2d5fc57d },
   barrow: { w: 72, h: 42, hash: 0x0c7f9f1f },
-  bell: { w: 92, h: 92, hash: 0x8610937c },
+  bell: { w: 92, h: 92, hash: 0x74040ec6 },
   buildings: { w: 188, h: 80, hash: 0xcce23b54 },
   crossing: { w: 136, h: 108, hash: 0x069fac3c },
   district: { w: 746, h: 466, hash: 0x9bba7b44 },

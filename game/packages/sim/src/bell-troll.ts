@@ -5,6 +5,7 @@
  */
 import { ARCH } from './archetypes';
 import { ARCHES, BELL, BELL_PHASE, GATE_ARCH, HITS, LEGS, LINK, S, A, SAYS, inYard, isCook, isPlace, isTroll, nearest, note, say, stands, stops, gateFalls, type BellSite } from './bell';
+import { bellSite } from './bell-room';
 import { bares, breaksLeg, cookBody, lidded, takesLadle } from './bell-cook';
 import { flings, swatted } from './bell-lids';
 import { T } from './config';
@@ -15,7 +16,7 @@ import { addKnock, chillSlowOf } from './hit';
 import { wayNear } from './nav';
 import { spawnEnemy } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { damageWall, segDist } from './walls';
+import { clipRay, damageWall, segDist } from './walls';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TERRAIN, alive, type World } from './world';
 
 /** What it is at. `gone`: in the larder, out of sight. */
@@ -26,7 +27,7 @@ export const trollAt = (w: World): number => (w.bell?.state[S.troll] ?? 0) - 1;
 export function trollNow(w: World): TrollNow | null {
   const st = w.bell?.state, i = trollAt(w);
   if (!st || i < 0) return null;
-  const d = st[S.does], move = d === TROLL.comes ? (st[S.calm] ? 'walk' : 'hurry') : d === TROLL.batters ? 'batter' : d === TROLL.sniffs || d === TROLL.waits ? 'sniff' : d === TROLL.swats ? 'swat' : d === TROLL.laps ? 'eat'
+  const d = st[S.does], move = d === TROLL.comes ? (st[S.rises] ? 'situp' : st[S.calm] ? 'walk' : 'hurry') : d === TROLL.batters ? 'batter' : d === TROLL.sniffs || d === TROLL.waits ? 'sniff' : d === TROLL.swats ? 'swat' : d === TROLL.laps ? 'eat'
     : d === TROLL.sits ? 'sit' : d === TROLL.sulks ? 'sulk' : d === TROLL.licks ? 'lick' : d === TROLL.staggers ? 'stagger' : d === TROLL.hunts || d === TROLL.follows || d === TROLL.larder ? 'hurry' : 'walk';
   return { i, does: d, move, t: st[S.dt] / 60, arch: d === TROLL.comes || d === TROLL.batters ? st[S.arch] : -1, hp: w.bell!.at[A.troll] / BELL.troll.hp, victim: d === TROLL.hunts || d === TROLL.follows || d === TROLL.swats ? st[S.hunt] - 1 : -1 };
 }
@@ -48,7 +49,7 @@ export function setTroll(w: World, site: BellSite, p: number, walks = true): voi
 export function trollHears(w: World, k: number, slow: boolean): boolean {
   const st = w.bell!.state, d = st[S.does];
   if (st[S.phase] !== BELL_PHASE.gate || trollAt(w) < 0 || (st[S.fed] && !slow) || d === TROLL.sulks || d === TROLL.staggers) return false;
-  st[S.arch] = k; st[S.blows] = 0; st[S.calm] = st[S.fed]; st[S.hunt] = 0;
+  st[S.arch] = k; st[S.rises] = d === TROLL.sits ? T(BELL.troll.rises) : 0; st[S.blows] = 0; st[S.calm] = st[S.fed]; st[S.hunt] = 0;
   does(w, TROLL.comes);
   return true;
 }
@@ -58,7 +59,23 @@ function turns(w: World, i: number, x: number, y: number, rate = 0.55): void { c
 export function goes(w: World, i: number, x: number, y: number, speed: number, rate = 0.55): number {
   const b = w.bodies, left = len(x - b.x[i], y - b.y[i]);
   if (left < 0.05 || b.stun[i] || b.frozen[i]) return left;
-  const [tx, ty] = wayNear(w, i, x, y), dx = tx - b.x[i], dy = ty - b.y[i], d = len(dx, dy) || 1, u = Math.min(d, (speed * (1 - chillSlowOf(b.chill[i]))) / 60);
+  const g = bellSite(w).gate, inGate = (px: number, py: number): boolean => Math.abs(px - g.x) < 4.5 && Math.abs(py - g.y) < 4.6;
+  // (something as wide as the troll goes through the gateway straight: on a slant its posts hold it)
+  const [tx, ty] = b.r[i] > 1 && inGate(b.x[i], b.y[i]) && !inGate(x, y) ? [g.x, g.y + (y > g.y ? 5 : -5)] : wayNear(w, i, x, y);
+  let dx = tx - b.x[i], dy = ty - b.y[i], d = len(dx, dy) || 1;
+  if (b.r[i] > 1) {
+    // (the ways are laid for smaller feet: of the headings it fits through, the one nearest to the way and to where it already faces)
+    const way = atan2Turns(dy, dx), side = b.r[i] * 0.95;
+    let least = 1e9, to = way;
+    for (let k = 0; k < 16; k++) {
+      const turn = way + k / 16, cx = cosTurns(turn), cy = sinTurns(turn), cost = Math.abs(angleDiff(turn, way)) + 0.3 * Math.abs(angleDiff(turn, b.face[i]));
+      if (cost >= least) continue;
+      const free = (s: number, reach: number): boolean => clipRay(w, b.x[i] - cy * s, b.y[i] + cx * s, cx, cy, reach, -1, true)[1] === -1;
+      if (free(0, b.r[i] + 0.5) && free(side, 1) && free(-side, 1)) { least = cost; to = turn; }
+    }
+    dx = cosTurns(to) * d; dy = sinTurns(to) * d;
+  }
+  const u = Math.min(d, (speed * (1 - chillSlowOf(b.chill[i]))) / 60);
   b.x[i] += (dx / d) * u; b.y[i] += (dy / d) * u;
   if (left > 0.4) turns(w, i, tx, ty, rate);
   return left;
@@ -116,6 +133,7 @@ export function tickTroll(w: World, site: BellSite): void {
     }
     case TROLL.comes: {
       const a = site.arches[st[S.arch]];
+      if (st[S.rises]) { st[S.rises]--; turns(w, i, a.x, a.y, 0.4); return; }
       if (goes(w, i, a.x + HITS.x, a.y + HITS.y, st[S.calm] ? k.calm : k.hurries) < 0.7 || st[S.dt] > T(14)) does(w, TROLL.batters);
       return;
     }

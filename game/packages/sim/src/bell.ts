@@ -41,7 +41,7 @@ export const BELL = {
   /** Its health, and the share of that a blow of the troll's takes: called twice, it is through. */
   gate: { hp: 620, blow: 0.175 },
   troll: {
-    hp: 1100, walks: 2.4, calm: 3, hurries: 4.7, chases: 4.3,
+    hp: 1100, walks: 2.4, calm: 3, hurries: 4.7, chases: 4.3, /** s to get up when it hears a knock. */ rises: 0.9,
     /** A blow at what stands beside a link: s for one, s into it that it lands, how many, u round the link, damage, push. */
     batter: { s: 1.35, lands: 0.85, n: 3, r: 4.1, hurts: 34, throws: 15 },
     /** A blow at somebody: s until it lands, share of that it still turns, s for all of it, u ahead of it and round that, u that it reaches out from, damage, push. */
@@ -70,12 +70,12 @@ export const BELL = {
     struck: 0.07,
   },
   /** The tower: storeys it comes down by, legs that hold it and how many must go, health of one, u from its middle to a leg; what falls on those under it. A glass round a leg stands that many runes of Arcane, and comes back after s. */
-  tower: { storeys: 2, need: 2, hp: 44, out: 1.7, falls: 24, under: 2.8, glass: 1.2, again: 9 },
+  tower: { storeys: 2, need: 2, hp: 36, out: 1.7, falls: 24, under: 2.8, glass: 1.2, again: 9 },
   /** Who comes, by wizards. */
   goblins: {
-    gate: [4, 6, 8, 10] as readonly number[], archers: [1, 2, 3, 4] as readonly number[], shields: [1, 2, 3, 4] as readonly number[], pots: [1, 2, 2, 3] as readonly number[], shamans: [1, 1, 1, 2] as readonly number[], brutes: [1, 2, 2, 3] as readonly number[],
+    gate: [4, 6, 8, 10] as readonly number[], archers: [1, 2, 3, 4] as readonly number[], shields: [1, 2, 3, 4] as readonly number[], pots: [1, 2, 2, 3] as readonly number[], shamans: [1, 1, 1, 1] as readonly number[], brutes: [1, 1, 2, 2] as readonly number[],
     /** Another lot: s between two in each round, how many, and the most there may be. s until the archers are back. */
-    every: [0, 13, 19, 17] as readonly number[], lot: [2, 3, 4, 5] as readonly number[], most: [5, 7, 10, 12] as readonly number[], archersAfter: 14, brute: 0.55,
+    every: [0, 13, 19, 17] as readonly number[], lot: [2, 3, 3, 4] as readonly number[], most: [5, 7, 8, 10] as readonly number[], archersAfter: 14, brute: 0.55,
   },
   /** u from the middle of what a round is fought over that is away; s of that, and with everybody down, for the round to start over; s after it is won until the room does. */
   away: 6, down: 2.5, won: 13,
@@ -95,7 +95,7 @@ export const ARCHES = 4, GATE_ARCH = 2, COOKS_ARCH = 3, KNOCKERS = 2, LEGS = 4, 
 /** w.bell.state's slots. */
 export const S = {
   phase: 0, t: 1, party: 2, fed: 3, line: 4, lineAt: 5, away: 6, down: 7, lotT: 8, archersT: 9,
-  troll: 10, does: 11, dt: 12, arch: 13, blows: 14, after: 15, hunt: 16, calm: 17, sulks: 18, hit: 19,
+  troll: 10, does: 11, dt: 12, arch: 13, blows: 14, after: 15, hunt: 16, calm: 17, /** Ticks until it is on its feet. */ rises: 18, hit: 19,
   cook: 20, cDoes: 21, cT: 22, lids: 23, stewT: 24, storeys: 25, lidUp: 26, swung: 27, fellAt: 28, struck: 29,
   wrapped: 30, prog: 34, by: 38, done: 42, rung: 46, calls: 50,
   knocker: 54, kDoes: 56, kT: 58, smell: 60, splash: 64, leg: 68, glass: 72, gate: 76, burn: 79, runner: 89, bare: 98,

@@ -77,7 +77,7 @@ import { TownLamps, townLamps } from './town-lamps';
 import { WarDrums, hasDrum } from './war-drums';
 import { FurrowYardView, YardLook } from './furrow-yard';
 import { FurrowFoes, hasFurrowFoe } from './furrow-foes';
-import { ChairView, chairBodyFx } from './chair';
+import { ChairView, chairBodyFx, forkUp, strikesFork } from './chair';
 import { RickView } from './rick';
 import { CarriedView, carriedBodyFx } from './carried';
 import { BondsView } from './bonds';
@@ -90,6 +90,7 @@ import { WarWagonView } from './war-wagon';
 import { warBodyFx } from './war-people';
 import { classBodyFx } from './class-people';
 import { ClassLook, ClassView } from './class-view';
+import { StagMagic } from './stag-moments';
 import { OathLook, OathView } from './oath';
 import { oathBodyFx } from './oath-people';
 import { CarterCart } from './carter-cart';
@@ -278,7 +279,7 @@ export class View3D implements GameView {
   private oldGate: OldGateView | null = null;
   private barrow: BarrowView | null = null;
   private furrow: FurrowView | null = null;
-  private stag: StagView | null = null;
+  private stag: StagView | null = null; private stagMagic: StagMagic | null = null;
   private war: WarWagonView | null = null;
   private klass: ClassView | null = null;
   private carterCart: CarterCart | null = null;
@@ -957,7 +958,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => classBodyFx(w, i, more) ?? warBodyFx(w, i, more) ?? oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? villagerBodyFx(w, i, alpha) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => classBodyFx(w, i, more) ?? warBodyFx(w, i, more) ?? oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? strikesFork(w, i, villagerBodyFx(w, i, alpha), more) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     const inside = (wideFists(w, alpha)?.out ?? 1) < 0.12 ? courtBrute(w, true) : -1;   // (his fists are all there is of him: portal.ts)
     this.bodies.standAt = (i) => (i === inside || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
     this.bodies.glow = (i) => (i < MAX_SEATS ? this.spells.standins.backGlow(i, w.clock[0] + alpha) : 0);
@@ -1141,13 +1142,13 @@ export class View3D implements GameView {
       if (onRoad || w.mode.id === 'foes' || hasDrum(w)) (this.warDrums ??= new WarDrums(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.warDrums?.hide();
       if (this.furrowFoes || w.mode.id === 'foes' || hasFurrowFoe(w)) (this.furrowFoes ??= new FurrowFoes(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground); // (once made it stays: the last one's fall is still to be seen)
       if (sledgeNow(w)) (this.carried ??= new CarriedView(this.scene)).sync(w, (i) => this.drawnAt(w, i, alpha), ground); else this.carried?.hide();
-      if (w.folk && w.trip) (this.pitchforks ??= new Pitchforks(this.scene)).update(w, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i));
+      if (w.folk && w.trip) (this.pitchforks ??= new Pitchforks(this.scene)).update(w, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i), (i) => forkUp(w, i, more));
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id) && markerOf(w.def, 'rick')) (this.rick ??= new RickView(this.scene, this.spells.stage.scene)).sync(w, this.kit.data, (w.clock[0] + alpha) / 60, this.camera.target, ground); else this.rick?.hide();
-      if (chiefOf(w) >= 0) (this.chair ??= new ChairView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.chair?.hide();
+      if (chiefOf(w) >= 0) (this.chair ??= new ChairView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();
       if (gateNow(w) && this.kit.ready) (this.oldGate ??= new OldGateView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.oldGate?.hide();
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
       if (w.ox && this.kit.ready) (this.furrow ??= new FurrowView(this.scene)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground, this.camera); else this.furrow?.hide();
-      if (w.stag && this.kit.ready) (this.stag ??= new StagView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.camera.target); else this.stag?.hide();
+      if (w.stag && this.kit.ready) (this.stag ??= new StagView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.camera.target, more); else this.stag?.hide();
       if (w.sledge && this.kit.ready) (this.war ??= new WarWagonView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.bodies, this.camera.target); else this.war?.hide();
       if (w.klass && this.kit.ready) (this.klass ??= new ClassView(this.scene, this.spells.lights.glow)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.bodies, this.camera.target); else this.klass?.hide();
       // (after the stag's lamps, which say how many lights there are)
@@ -1163,6 +1164,8 @@ export class View3D implements GameView {
       if (held.length) (this.bonds ??= new BondsView(this.scene)).sync(held, (w.clock[0] + alpha) / 60, (i) => this.drawnAt(w, i, alpha), ground, (j) => (w.clock[0] + alpha - (this.wounds.get(j)?.tick ?? -1e6)) / 60); else this.bonds?.hide();
       if (onRoad && markerOf(w.def, 'barrow')) this.graveMagic ??= new GraveMagic(this.spells.stage.scene, (m) => this.spells.pieces.later(m));
       this.deadRise?.sync(w, alpha, ground);
+      if (w.stag && onRoad) this.stagMagic ??= new StagMagic(this.spells.stage.scene, (m) => this.spells.pieces.later(m));
+      this.stagMagic?.sync(w, dt, more, ground, this.spells.lights.glow);
       this.graveMagic?.sync(w, dt, more, (i, name) => this.bodies.heldAt(i, name), ground, this.spells.lights.glow);
       // the drill's drum, sergeant and orderly: nothing is made or posed while nobody is near the yard
       if (w.drum) loadYard();

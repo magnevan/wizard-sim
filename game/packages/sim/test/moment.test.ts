@@ -20,6 +20,7 @@ function calls(players = 1, far = 0, buttons = 0): World {
 }
 
 describe('a moment in the fight at the stones', () => {
+  it('has a number of its own for each of them', () => { const ids = Object.values(MOMENTS).map((m) => m.id); expect(new Set(ids).size).toBe(ids.length); });
   it('stops everything but him for its length, and then his knights come', () => {
     const w = calls(), m = moment(w)!, from = tickOf(w), time = w.clock[0], x = Array.from(w.bodies.x), hp = Array.from(w.bodies.hp);
     expect([m.name, w.bodies.arch[m.by]]).toEqual(['knights', ARCH.necromancer]);

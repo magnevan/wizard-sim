@@ -47,11 +47,12 @@ describe('the map of a road through generated land', () => {
   });
   it('shows the ox and his bell from when a wizard has had the bell, until it hangs at home', async () => {
     await loadRooms(['furrow']); const def = ROOMS['furrow' as Room], has = (id: string) => def.markers.some((m) => m.id === id), spot = def.markers.find((m) => m.id === 'ox-0')!;
-    registerRoom('oxmap' as Room, { ...def, id: 'oxmap' as Room, markers: [...def.markers, ...['tale-furrow', 'way-0', 'bell-walk-0', 'bell-walk-1', 'bell-walk-2', 'bell-end-0', 'bell-end-1', 'bell', 'farm-yard-0', 'farm-door-0', 'farm-held-0', 'farm-from-0', 'farm-from-1', 'farm-to-0', 'farm-to-1', 'farm-turid-0'].filter((id) => !has(id)).map((id, n) => ({ ...spot, id, x: spot.x + n * 3 }))] });
+    registerRoom('oxmap' as Room, { ...def, id: 'oxmap' as Room, markers: [...def.markers, ...['tale-furrow', 'way-0', 'bell-walk-0', 'bell-walk-1', 'bell-walk-2', 'bell-end-0', 'bell-end-1', 'bell', 'farm-yard-0', 'farm-door-0', 'farm-held-0', 'farm-from-0', 'farm-from-1', 'farm-to-0', 'farm-to-1', 'farm-turid-0', 'roadhome'].filter((id) => !has(id)).map((id, n) => ({ ...spot, id, x: spot.x + n * 3 }))] });
     const w = createWorld(1, 1, { room: 'oxmap' as Room, dummies: false }), shown = () => placesOn(w).filter((p) => p.is === 'ox' || p.is === 'bell').map((p) => p.key), bell = thingOf(w, THING.bell)!;
-    expect(shown()).toEqual([]);
+    const fence = () => placesOn(w).some((p) => p.name === 'The log fence on the road home');
+    expect(shown()).toEqual([]); expect(fence()).toBe(false); // (nobody is there yet)
     moveThing(w, bell.k, w.bodies.x[0], w.bodies.y[0]); const no = Array.from({ length: MAX_SEATS }, () => NO_INPUT); step(w, no); step(w, no.map((q, i) => (i ? q : quantize({ ...NO_INPUT, buttons: BTN.use })))); step(w, no);
-    expect(bellTaken(w)).toBe(true); expect(shown()).toEqual(['ox', 'bell']);
+    expect(bellTaken(w)).toBe(true); expect(shown()).toEqual(['ox', 'bell']); expect(fence()).toBe(true);
     const at = placesOn(w).find((p) => p.key === 'ox')!; expect(Math.hypot(at.x - oxNow(w)!.middle[0], at.y - oxNow(w)!.middle[1])).toBeLessThan(3);
   });
   it('knows a bridge by its planks or its stone, and no other floor', () => {

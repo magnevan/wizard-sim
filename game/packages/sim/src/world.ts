@@ -114,8 +114,8 @@ export const navWindow = (d: Dims): [number, number, number] => {
 
 /** What a body is. An ally fights on the wizards' side (TEAM.players) with an enemy's archetype and AI (enemies.ts). */
 export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3, ally: 4 } as const;
-/** `robbers` are enemies too, but of no goblin's: what either looses hurts the other. */
-export const TEAM = { players: 1, enemies: 2, robbers: 3 } as const;
+/** `robbers` are enemies too, but of no goblin's: what either looses hurts the other. `strays`: enemies who are nobody's friends (lessons.ts). */
+export const TEAM = { players: 1, enemies: 2, robbers: 3, strays: 4 } as const;
 
 /** Wizards, dummies, enemies and allies: everything that can be hit. Seats 0-3 own bodies 0-3. */
 export interface Bodies {

@@ -5,7 +5,7 @@ import type { YardPrompt } from './yard-text';
 /** s each stands. */
 const STANDS = 9;
 const UP: YardPrompt = { head: 'Walk up to the crystal', keys: [] }, ROWS: YardPrompt = { head: 'He is safe behind his Shield. Break up a row before its turn', keys: [] }, NOW: YardPrompt = { head: 'His Shield is down', keys: [] };
-const WEARS: YardPrompt = { head: 'He saws and holds his Shield at once. Wear it out', keys: [] }, HIDE: YardPrompt = { head: 'Get behind the chalk', keys: [] };
+const WEARS: YardPrompt = { head: "He won't stop sawing the crystal. Wear his Shield out", keys: [] }, HIDE: YardPrompt = { head: 'Get behind the chalk', keys: [] };
 
 export function classPrompt(w: World): YardPrompt | undefined {
   const q = classNow(w);

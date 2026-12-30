@@ -39,6 +39,8 @@ export function allDown(w: World): boolean {
 
 /** A step starts over, or is won: everyone's next fall is their first again. */
 export function forgetFalls(w: World): void { sinkOf(w)!.falls.fill(0); }
+/** The same for one seat. */
+export function forgetFall(w: World, s: number): void { sinkOf(w)!.falls[s] = 0; }
 
 /** Seat d stands up with `share` of its health. */
 function rise(w: World, d: number, share: number): void {

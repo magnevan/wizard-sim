@@ -72,6 +72,7 @@ import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
 import { runAll, type Step } from '../slices';
 import { loadTiming } from '../load-timing';
+import { programKey } from './program-key';
 export { setupStage } from './stage-lights';
 
 export type Inst = { p: string; /** a ramp of the open ground, with grassy banks for sides and nothing built on them (a track in the wilds) */ bare?: true; /** degrees tipped toward its front (dress pieces) */ roll?: number; /** a building placed as a range piece: its length, storeys and roof (world/building/range.ts) */ range?: { length?: number; storeys?: number; roof?: 'flat' | 'hip' | 'gable' | 'shed' }; /** a building's look (tools/kit/looks), over its file's own */ look?: string; style?: string; mat?: string; inset?: number; x: number; y: number; x2?: number; y2?: number; h: number; low?: number; rot: number; len?: number; v?: string; dx?: number; dy?: number; n?: number; src?: string; e?: [number, number]; o?: string; ox?: number; oy?: number;
@@ -117,7 +118,7 @@ const DECAL = {
 };
 /** Let a material take the decal (after any shader change it already makes). */
 function decalable<T extends THREE.Material>(m: T): T {
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  const prev = m.onBeforeCompile, key = programKey(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     Object.assign(sh.uniforms, DECAL);
@@ -314,7 +315,7 @@ function cliffLedges(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial 
 export const GULLY = { from: 0, to: 0.3, tone: [0.035, 0.035, 0.07] };
 /** GULLY's shade on a material, for a drop from y1 to y0 (three's y). */
 function gullyShade(m: THREE.MeshStandardMaterial, y1: number, y0: number): THREE.MeshStandardMaterial {
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m), at = (t: number) => (y1 + (y0 - y1) * t).toFixed(3);
+  const prev = m.onBeforeCompile, key = programKey(m), at = (t: number) => (y1 + (y0 - y1) * t).toFixed(3);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vGullyY;')
@@ -364,7 +365,7 @@ function pagesShine(m: THREE.MeshStandardMaterial): void {
   m.customProgramCacheKey = () => 'taken-pages';
 }
 function onSheet() {
-  for (const name of ['finds', 'yards', 'taken', 'war', 'lake']) {
+  for (const name of ['finds', 'yards', 'taken', 'war', 'class', 'lake']) {
     if (!RAW[name]) continue;
     let mat = sheetMats[name];
     if (!mat) { mat = sheetMats[name] = new THREE.MeshStandardMaterial({ name, map: RAW[name], roughness: 0.9, metalness: 0 }); if (name === 'taken') pagesShine(mat); }   // (once: the light's own changes are laid over it)
@@ -1430,7 +1431,7 @@ const SIDE_TONE: [number, number, number] = [0.92, 0.87, 1.3];
 export const CLIFF_ROCK = { tile: 12, bump: 3, lift: 1.14 };
 /** Bends a side's normal by the cliff tile's height (in tpC's alpha), from its screen-space slope: no extra sample. */
 function cliffBump(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  const prev = m.onBeforeCompile, key = programKey(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat crH = 0.0;')
@@ -1479,7 +1480,7 @@ function makeRockMap(): void {
 }
 /** A side's material with ROCK_CONTACT's shade: reads each point's place on up to two copies of the run (aRockA, aRockB). */
 function rockContact(m: THREE.MeshStandardMaterial): void {
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m), { x, y, none } = CLIFF_MAP, f = (n: number) => n.toFixed(3);
+  const prev = m.onBeforeCompile, key = programKey(m), { x, y, none } = CLIFF_MAP, f = (n: number) => n.toFixed(3);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     sh.uniforms.rcMap = ROCK_MAP;
@@ -3575,7 +3576,7 @@ const WATERLINE = 4.5;
  * why: code/2026-12-17-dry-basin
  */
 function basinSteps(m: THREE.Material, riser: boolean, low: number, rise: number): THREE.Material {
-  const prev = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
+  const prev = m.onBeforeCompile.bind(m), key = programKey(m);
   m.onBeforeCompile = (sh, r) => {
     prev(sh, r);
     Object.assign(sh.uniforms, { bsLow: { value: low }, bsRise: { value: rise } });

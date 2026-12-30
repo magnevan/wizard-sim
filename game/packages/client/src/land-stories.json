@@ -3,6 +3,7 @@
   { "id": "gang", "trouble": "chief", "name": "The gang", "blurb": "Whatever people hide, the goblins walk straight to it.", "kept": "landb1114e04" },
   { "id": "lamps", "trouble": "lamps", "name": "The lamps", "blurb": "A town has gone dark, and everybody in it has lost their shadow.", "kept": "landb18fe3d9" },
   { "id": "war", "trouble": "war", "name": "The war", "blurb": "A captain invented a goblin army. Then goblins robbed the post, and read it.", "kept": "landb166bef1" },
+  { "id": "class", "trouble": "class", "name": "The evening class", "blurb": "Goblins rob a tinker and leave a receipt. It is spelled right.", "kept": "landb1c30afe" },
   { "id": "furrow", "trouble": "furrow", "name": "The long furrow", "blurb": "Follow the ferns to a stolen bell, and lead a very large ox home.", "kept": "landb1046f2f" },
   { "id": "lake", "trouble": "lake", "name": "The lake", "blurb": "Goblins carry people's beds down into a lake and don't come back up.", "kept": "landb168bd3c" },
   { "id": "sun", "trouble": "cult", "name": "The spare sun", "blurb": "Sun worshippers think the sun is going out. They have dug up a spare.", "kept": "landb146d4e2" }

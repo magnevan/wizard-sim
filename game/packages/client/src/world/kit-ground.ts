@@ -33,6 +33,7 @@ import { ROOT_SOIL, rootField } from './root-feet';
 import { STONE_STYLES } from './stone-styles';
 import { reliefAt } from './relief-map';
 import { joinedAt } from './slopes';
+import { programKey } from './program-key';
 
 type GFloor = { h: number; mat: string; polys: number[][][][] };
 type GInst = { p: string; x: number; y: number; rot: number; scale?: number; pts?: number[][]; w?: number; ws?: number[]; /** a rut: worn into the lawn (a country road), not across a quarry's floor */ lawn?: boolean; apron?: [boolean, boolean]; /** a flight: its head x,y to x2,y2, the way down, its length and what it is paved with */ x2?: number; y2?: number; dx?: number; dy?: number; len?: number; mat?: string };
@@ -2395,7 +2396,7 @@ export function cloudify(root: THREE.Object3D) {
       cloudy.add(m);
       // `clear`: a river's middle, drawn solid but water all the same; `lies`: a see-through layer on the ground (spell-marks.ts), which takes the lawn's own shade
       const lies = !!m.userData.lies, clear = !lies && (m.transparent || !!m.userData.clear);
-      const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+      const prev = m.onBeforeCompile, key = programKey(m);
       m.onBeforeCompile = (sh, r) => {
         prev.call(m, sh, r);
         Object.assign(sh.uniforms, CLOUD_U, SNOW_U);

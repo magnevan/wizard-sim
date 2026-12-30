@@ -15,6 +15,6 @@ topic: Tools, checks and tests
 - A job that waits for the others: holds one of the account's few machines for a quarter of an hour per PR.
 - Merging from a workflow: a merge made with the workflow's own token doesn't start the publishing of the page.
 
-**Switching it on.** First this on main, then the ruleset, then one check re-run on each open PR that was already green, and last the repo's setting for auto-merge. With the setting on before the ruleset, nothing waits for the checks.
+**Switching it on.** First this on main, then the ruleset, then one check re-run on each open PR that was already green, and last the repo's setting for auto-merge. With the setting on before the ruleset, nothing waits for the checks. Both have been on since 2026-12-30: the ruleset is called `main` (repo Settings, Rules, Rulesets), nobody is on its bypass list, and it also keeps GitHub's two defaults, no deleting main and no force-push to it.
 
 **Consequences.** GitHub runs `ready.yml` as it is on main, so a change to it shows only after its merge. If the status hangs on "waiting", re-running any one check writes it again. Nobody can push straight to main any more once the ruleset is on; nobody did in the days before.

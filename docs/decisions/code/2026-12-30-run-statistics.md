@@ -13,10 +13,16 @@ topic: Sim and determinism
 
 **Favorites are counted in fights.** Heals and blinks between fights drowned the rest (the user, 2026-12-30), so each spell also has the casts made from 4 s before a blow lands to 5 s after one, by anybody.
 
+**Damage and favorites take only spells that can hurt** (the user, 2026-12-30): `hurts` on a spell asks its rune numbers, so a Fire blink counts and a plain one doesn't.
+
+**Protection is told by what stopped the blow, not by casts**: a plain ward, an elemental one, floating rocks, a raised guard, a parry, a wall. Beside it stand how much of the fighting each was worn, what hurt with nothing in the way, how long before a fall the last cover ended, and saves: a wizard left standing with less health than wards had kept off in the 5 s before. A Life ward stops nothing, so it isn't cover.
+
 **Rejected.** Carrying a cast's number through every missile, wall, aura and burn: exact, but new state in every pool, sent over the network and hashed, for a mix-up that needs two casts of the same elements in flight. Reading it all from events: they show, they don't account, and some harm has none.
 
 **Limits.**
 - What a set piece takes by itself (a boar's charge, falling ice, an ox) isn't told, nor what a story gives back (a meal, a mending necromancer).
+- A wall is credited with the whole blow dealt to it, which may be more than it had left. Its amount isn't in a wizard's share of damage stopped.
+- What a raised guard takes off an element all the time isn't told, only blows it meets.
 - Buffs on a friend (Haste, Opening) aren't counted, only healing and wards.
 - An aura put on a friend: its healing is credited to who gave it, its damage to the wearer.
 - A fight is anybody's: a heal while a friend fights far off counts as in one.

@@ -147,4 +147,35 @@ describe("a run's statistics", () => {
     expect(Object.values(s.spells).find((x) => x.damage > 0)!.fought).toBe(1);
     expect(s.foughtWith[EL.life]).toBe(1);
   });
+
+  it('tell each kind of protection apart, and a blow it saved you from', () => {
+    const { w, run } = pair(), b = w.bodies;
+    b.x[1] = 40;
+    spawnEnemy(w, ARCH.brute, 1.6, 0);
+    const wait = (n: number): void => { for (let k = 0; k < n; k++) { step(w, [NO_INPUT, NO_INPUT]); run.after(w); } };
+    cast(w, run, ['shield', 'earth'], BTN.self, 0, 1, 40);
+    b.hp[0] = 25;
+    for (let k = 0; k < 600 && !run.data.seats[0]!.saves; k++) wait(1);
+    const me = run.data.seats[0]!;
+    expect(me.kept.stone!.amount).toBeGreaterThan(5);
+    expect(me.kept.stone!.bestFrom).toBe(ARCH.brute);
+    expect(me.keptOn).toBeCloseTo(me.kept.stone!.amount + (me.kept.ward?.amount ?? 0));
+    expect(me.saves).toBe(1);
+    expect(me.bestSave).toMatchObject({ how: 'stone', from: ARCH.brute, hp: 5.75 });
+    expect(me.cover.stone).toBeGreaterThan(0);
+    expect(me.cover.plain).toBe(0);
+  });
+
+  it('count what a wall of yours meets, and no harmless spell as an attack', () => {
+    const { w, run } = pair(), b = w.bodies;
+    b.x[1] = 40;
+    cast(w, run, ['shield', 'earth'], BTN.area, 0, 1, 60); // (on yourself: a ring)
+    spawnEnemy(w, ARCH.swarmer, 5, 0); spawnEnemy(w, ARCH.brute, -5, 0);
+    for (let k = 0; k < 900; k++) { step(w, [NO_INPUT, NO_INPUT]); run.after(w); }
+    const me = run.data.seats[0]!;
+    expect(me.kept.wall!.blows).toBeGreaterThan(0);
+    expect(me.kept.wall!.bestFrom).toBe(ARCH.brute);
+    expect(me.keptOn).toBe(0); // (a wall meets it before anybody)
+    expect(Object.values(me.spells).filter((x) => x.casts && x.hurts)).toEqual([]);
+  });
 });

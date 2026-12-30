@@ -94,7 +94,7 @@ export const hitKindNow = (): number => hitKind;
  * slab stops it whole. Wears the slab (by `wear` of the blow, a friend's: friendShare), breaks it past what is left, and breaks the armour with its last slab.
  * why: design/2026-12-13-stone-ward-slabs
  */
-export function slabBlock(w: World, seat: number, d: number, wear = 1): number {
+export function slabBlock(w: World, seat: number, d: number, wear = 1, src = -1): number {
   const s = w.seats, b = w.bodies;
   const k = wardsOn(w, seat, WARD.stone)[0] ?? -1; // the oldest armour wears first
   if (k < 0) return d;
@@ -103,7 +103,7 @@ export function slabBlock(w: World, seat: number, d: number, wear = 1): number {
   const rem = s.wardHp[k] - slab * (left - 1);
   const pass = Math.max(0, d - rem * STRUCT.slabAllowance);
   s.wardHp[k] -= Math.min(d, rem) * wear;
-  w.tally?.held(w, seat, s.wardBy[k], (d - pass) * wear);
+  w.tally?.held(w, seat, s.wardBy[k], (d - pass) * wear, 'stone', src);
   if (s.wardHp[k] <= 1e-9) {
     s.wardHp[k] = 0; endWard(w, k);
     w.events.push({ tick: w.clock[0], kind: 'burst', who: seat, x: b.x[seat], y: b.y[seat], amount: 0.7, look: EL.shield });
@@ -116,10 +116,10 @@ export function slabBlock(w: World, seat: number, d: number, wear = 1): number {
  * away, as for magic (several split it; `wear` as in slabBlock); returns what reaches the wearer. Any other ward (or none) leaves `d` as it is.
  * why: design/2026-12-21-general-ward-softens-blows
  */
-export function softenBlow(w: World, seat: number, d: number, wear = 1): number {
+export function softenBlow(w: World, seat: number, d: number, wear = 1, src = -1): number {
   if (d <= 0) return d;
   const a = answerTo(w, wardsOn(w, seat, WARD.ward), EL.earth, true), past = d * lets(a);
-  payWards(w, [{ on: seat, a, held: (d - past) * wear, got: past * wear }]);
+  payWards(w, [{ on: seat, a, held: (d - past) * wear, got: past * wear }], src);
   return past;
 }
 
@@ -258,7 +258,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const arcPart = physical ? 0 : dmg * arcShare; // Arcane's goes through the stone, an arrow doesn't
   if (stone && !(arcane && dmg - arcPart <= 1e-9)) {
     if (o.blow) { o.blow.met = true; whole += o.blow.dmg; }
-    const met = dmg * kept - arcPart + (o.blow?.dmg ?? 0), pass = slabBlock(w, t, met, ff.damage);
+    const met = dmg * kept - arcPart + (o.blow?.dmg ?? 0), pass = slabBlock(w, t, met, ff.damage, src);
     if (pass <= 0 && arcane && !physical) {
       if (o.blow) o.blow.stopped = true;
       water = fire = cold = ice = lightning = earth = 0; // stopped with their damage
@@ -274,7 +274,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     // what breaks through keeps its split: the physical share lands as it is, after the elements' multipliers below
     through = met > 0 ? pass / met : 1;
     const broke = (o.blow?.dmg ?? 0) * through;
-    phys = softenBlow(w, t, broke, ff.damage);
+    phys = softenBlow(w, t, broke, ff.damage, src);
     if (o.blow && broke > 0) o.blow.past = phys / broke;
     dmg = (dmg - arcPart) * through + arcPart;
   }
@@ -356,7 +356,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (o.noDamage) dmg = 0;
   dmg *= ff.damage; phys *= ff.damage; whole *= ff.damage;
   for (const b of bills) { b.held *= ff.damage; b.got *= ff.damage; if (b.kept) b.kept *= ff.damage; }
-  payWards(w, bills); // a ward is a battery: this drains its caster's Concentration (structures.ts breaks it at the floor)
+  payWards(w, bills, src); // a ward is a battery: this drains its caster's Concentration (structures.ts breaks it at the floor)
   const price = o.noDamage ? 0 : openPrice(w, t, whole); // asked first: the disruption may end the Opening
   // Arcane's disruption: damage plus, never instead. A spell's is a number of its own (DISRUPT.perRune), resisted as its damage is
   if (arcane && dmg > 0) {

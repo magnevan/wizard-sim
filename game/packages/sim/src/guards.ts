@@ -406,6 +406,7 @@ function healAround(w: World, i: number, amount: number, event: boolean, self = 
 export function guardMissile(w: World, i: number, j: number, ux: number, uy: number): 0 | 1 | 2 {
   if (!blocking(w, i) || !fromFront(w, i, ux, uy)) return 0;
   const m = w.missiles, g = guardOf(w, i), src = m.owner[j];
+  w.tally?.held(w, i, i, payloadDamage(m.els, j, m.scale[j], !!(m.flags[j] & PF.spell)), parrying(w, i) ? 'parry' : 'guard', src);
   if (parrying(w, i)) {
     if (g === GUARD.mirror || g === GUARD.prism) {
       m.vx[j] = -m.vx[j]; m.vy[j] = -m.vy[j]; m.owner[j] = i; m.lastHit[j] = i;
@@ -439,8 +440,10 @@ export function guardMelee(w: World, t: number, src: number, dmg: number, dx: nu
   if (!g) return 1;
   const b = w.bodies, land = taken(w, t, RES.physical);
   const foe = src >= 0 && alive(w, src);
-  if (!blocking(w, t) || !fromFront(w, t, dx, dy)) { passiveBite(w, t, src, foe, dx, dy); return land; }
-  if (parrying(w, t)) { parryEffect(w, t, src, true); biteBack(w, t, src, -dx, -dy); return 0; }
+  const parry = parrying(w, t), front = blocking(w, t) && fromFront(w, t, dx, dy), whole = front && (parry || g === GUARD.bulwark || g === GUARD.spike);
+  if (whole || land < 1) w.tally?.held(w, t, t, whole ? dmg : dmg * (1 - land), front && parry ? 'parry' : 'guard', src);
+  if (!front) { passiveBite(w, t, src, foe, dx, dy); return land; }
+  if (parry) { parryEffect(w, t, src, true); biteBack(w, t, src, -dx, -dy); return 0; }
   if (foe) biteBack(w, t, src, -dx, -dy); // the coat bites back
   if (g === GUARD.prism) store(w, t, dmg); // the blow still lands, and the Prism keeps its force
   passiveBite(w, t, src, foe, dx, dy);
@@ -471,6 +474,7 @@ export function guardBeam(w: World, t: number, src: number, els: Uint8Array, at:
   const b = w.bodies;
   if (src >= 0 && src !== t && clear(w, t) && b.team[src] === b.team[t]) return 0;
   if (guardOf(w, t) !== GUARD.prism || !blocking(w, t) || !fromFront(w, t, dx, dy)) return 1;
+  w.tally?.held(w, t, t, payloadDamage(els, at, scale, spell), parrying(w, t) ? 'parry' : 'guard', src);
   if (parrying(w, t) && src >= 0 && src !== t && alive(w, src)) {
     // The returned beam carries the coat, mixed as in the queue: opposites cancel rune for rune, so a
     // Cold Prism sends a Fire beam back weaker, and swallows it whole when the coat matches its runes.

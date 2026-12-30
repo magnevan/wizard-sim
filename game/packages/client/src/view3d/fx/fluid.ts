@@ -142,7 +142,8 @@ float small(vec3 w, out vec3 way) {
     // (thinner and cooler toward where it was: a flying ball leaves a tail, not a pipe)
     float at1 = clamp(dot(w - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0), d = length(w - a - ab * at1) / (r * mix(0.6, 1.0, at1));
     if (d > 1.2) continue;
-    float n = mix(0.55, 1.0, smoothstep(0.3, 0.65, vnoise3(w * (1.1 / r) - vec3(0.0, uTime * 4.0, 0.0)))), k1 = uEmB[i].w * mix(0.55, 1.0, at1) * (1.0 - smoothstep(0.6, 1.15, d)) * n;
+    vec3 run = length(uEmV[i]) > 9.0 ? uEmV[i] * uTime * 0.8 : vec3(0.0, uTime * 4.0 * r / 1.1, 0.0);   // (a beam's fire is torn along its flight)
+    float n = mix(length(uEmV[i]) > 9.0 ? 0.1 : 0.55, 1.0, smoothstep(0.3, 0.65, vnoise3((w - run) * (1.1 / r)))), k1 = uEmB[i].w * mix(0.55, 1.0, at1) * (1.0 - smoothstep(0.6, 1.15, d)) * n;
     if (k1 > k) { k = k1; way = uEmV[i]; }
   }
   return k;
@@ -541,7 +542,11 @@ export interface Body { x: number; z: number; r: number; h: number; burn?: numbe
 export interface Emit { a: readonly [number, number, number]; b: readonly [number, number, number]; r: number; hot: number; v: readonly [number, number, number] }
 /** What burns without being cast: what seeps from the floor at (x, z), 0..1, and the small fires; the middle of the box
  * while nothing is being cast, and how big its cells of wind are (a small fire wants small ones); how long its flames last, beside the spray's (0.75 unless given). */
-export interface Ground { at: ((x: number, z: number) => number) | null; x: number; z: number; emits?: readonly Emit[]; cell?: number; life?: number }
+export interface Ground { at: ((x: number, z: number) => number) | null; x: number; z: number; emits?: readonly Emit[]; cell?: number; life?: number;
+  /** How hot its fire burns (0 a low red one .. 1 white), and how much smoke it makes (0.25 unless given). */
+  hot?: number; smoke?: number;
+  /** How much it rises and swells, beside a spray's (1 unless given). */
+  rise?: number }
 
 /** What a jet needs of a spray. */
 export type JetIn = Pick<SprayIn, 'seat' | 'n' | 'half' | 'range' | 'reach' | 'x' | 'z' | 'ang'>;
@@ -641,6 +646,8 @@ export class FluidFlame {
   private sinceCast = 9;
   /** How long the flames of a floor's fire last while nothing has been cast since; 0: something has. */
   private low = 0;
+  private lowSmoke = 0.25;
+  private lowRise = 1;
   /** Set a nova or burst off; step() then runs it. */
   start(r: THREE.WebGLRenderer, b: Blast): void {
     const S = this.S, nova = b.half > 3, cell = Math.max(CELL, nova ? ((b.r * 1.15 + 0.8) * 2) / WIND.n.x : (b.r * 1.05 + 0.6) / ((0.5 + AHEAD) * WIND.n.x));
@@ -728,7 +735,7 @@ export class FluidFlame {
       this.box.copy(org);
     } else if (seeping && ground) {
       // A pooled box may still carry the last spray's speed and rune count.
-      S.uSpeed.value = 0; S.uHot.value = 0; S.uJet.value = 0;
+      S.uSpeed.value = 0; S.uHot.value = ground.hot ?? 0; S.uJet.value = 0;
       const want = new THREE.Vector3(ground.x - size.x / 2, floor, ground.z - size.z / 2);
       if (!this.placed) { this.box.copy(want); S.uOrg.value.copy(want).divideScalar(cell).round().multiplyScalar(cell).setY(floor); this.placed = true; }
       // (the wearer of an aura blinked: the box is there at once, as a spray's is)
@@ -753,7 +760,7 @@ export class FluidFlame {
     }
     bodies.forEach((x, i) => { if (i < BODIES) S.uBurn.value[i] = kind === 'fire' && ground ? x.burn ?? 0 : 0; if (S.uBurn.value[i]) spots.push(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x.x, 0, x.z), new THREE.Vector3(3, 1, 3))); });
     S.uCast.value = spray || this.sinceCast < 1.5 ? 1 : 0;
-    for (let i = 0; i < EMITS; i++) { const e = ground?.emits?.[i]; if (!e) { S.uEmB.value[i].w = 0; continue; } S.uEmA.value[i].set(...e.a, e.r); S.uEmB.value[i].set(...e.b, e.hot); S.uEmV.value[i].set(...e.v); spots.push(new THREE.Box3().setFromPoints([new THREE.Vector3(...e.a), new THREE.Vector3(...e.b)]).expandByScalar(e.r + 1)); }
+    for (let i = 0; i < EMITS; i++) { const e = ground?.emits?.[i]; if (!e) { S.uEmB.value[i].w = 0; continue; } S.uEmA.value[i].set(...e.a, e.r); S.uEmB.value[i].set(...e.b, e.hot); S.uEmV.value[i].set(...e.v); spots.push(new THREE.Box3().setFromPoints([new THREE.Vector3(...e.a), new THREE.Vector3(...e.b)]).expandByScalar(e.r + 1 + Math.hypot(...e.v) * 0.12)); }
     S.uBody.value.forEach((v, i) => { const b = bodies[i]; if (b) v.set(b.x, b.z, b.r, b.h); else v.set(0, 0, 0, 0); });
     S.uSwirl.value = LOOK.swirl; S.uLift.value = LOOK.lift; S.uSwell.value = LOOK.swell; S.uLife.value = LOOK.life; S.uFeed.value = LOOK.feed * S.uReach.value; 
     // what the runes change besides size and colour: one is a lazy lick of fire (its smoke kept thin: a small flame is soon lost in it); five a fast, clean, spinning jet
@@ -765,8 +772,8 @@ export class FluidFlame {
     S.uLiftS.value = 4.5;
     // a floor or a body burns low and steadily: shorter flames, and hardly any smoke or it would hide them
     // (also as it goes out, or its last flames would puff up like a blast's)
-    if (spray || b) this.low = 0; else if (seeping) this.low = ground?.life ?? 0.75;
-    if (kind === 'fire' && this.low && this.sinceCast > 1) { S.uSmoke.value = LOOK.smoke * 0.25; S.uLife.value = LOOK.life * this.low; }
+    if (spray || b) this.low = 0; else if (seeping) { this.low = ground?.life ?? 0.75; this.lowSmoke = ground?.smoke ?? 0.25; }
+    if (kind === 'fire' && this.low && this.sinceCast > 1) { S.uSmoke.value = LOOK.smoke * this.lowSmoke; S.uLife.value = LOOK.life * this.low; if (ground?.rise !== undefined) this.lowRise = ground.rise; else if (seeping) this.lowRise = 1; S.uLift.value *= this.lowRise; S.uSwell.value *= this.lowRise; }
     // frost falls and creeps outward; steam swells, rises and hangs
     if (kind === 'frost') { S.uLift.value = -9; S.uLiftS.value = -5; S.uSwell.value = 0; S.uLife.value = 0.7; S.uSmoke.value = 0.9; }
     if (kind === 'steam') { S.uLift.value = 7; S.uLiftS.value = 3; S.uSwell.value = LOOK.swell * 1.2; S.uLife.value = 0.55; S.uSmoke.value = 0.6; }

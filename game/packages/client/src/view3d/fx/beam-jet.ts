@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { beamGirth, type BeamFrame } from './beam-core';
 import { BeamStrip } from './beam-strip';
+import type { Emit, Ground } from './fluid';
 import { DEPTH, HASH, NOISE } from './glsl';
 import { premulMaterial } from './particles';
 import { FX_U } from './stage';
@@ -22,11 +23,17 @@ const FRONT = 34;
 /** Seconds the beam's `after` phase runs over (arcane.ts LIFE.linger), and those the jet takes to run out of it. */
 const LINGER = 1.6, RUN_OUT = 0.3;
 
+/** u between bursts, on the whole. */
+const SP = 3.4;
+const pcg = (v: number): number => { const s = (Math.imul(v, 747796405) + 2891336453) >>> 0, w = Math.imul(((s >>> ((s >>> 28) + 4)) ^ s) >>> 0, 277803737) >>> 0; return ((w >>> 22) ^ w) >>> 0; };
+/** glsl.ts HASH's rnd, so the air is fed the very bursts the shaders draw. */
+const rnd = (seed: number, k: number, salt: number): number => pcg((k ^ pcg((salt + pcg(seed)) >>> 0)) >>> 0) / 4294967296;
+
 /** The bursts at u along the beam: x how strong here (0..1), a sharp front with a long tail; needs HASH. */
 const BURST = /* glsl */ `
 uniform float uT, uV;
 float burstAt(float u, float t) {
-  const float SP = 3.4;
+  const float SP = ${SP.toFixed(1)};
   float ph = (u - t * uV) / SP, i = floor(ph) + 4096.0, best = 0.0;
   for (int k = 0; k < 2; k++) {
     float c = i + float(k), at = c - 4096.0 + 0.1 + 0.8 * rnd(c, 71.0), back = (at - ph) * SP;
@@ -49,7 +56,7 @@ vec3 heatCol(float h) {
 const STREAM = /* glsl */ `
 ${BURST}
 ${HEAT}
-uniform float uR, uFront, uCut, uK;
+uniform float uR, uFront, uCut, uK, uSheath;
 vec4 look(float along, float across, float len) {
   float x = abs(across), b = burstAt(along, uT), sd = across < 0.0 ? 40.0 : 0.0;
   float on = smoothstep(uFront + 0.05, uFront - 0.5, along) * smoothstep(uCut - 0.05, uCut + 0.7, along) * smoothstep(-0.12, 0.05, along) * smoothstep(len + 0.12, len - 0.02, along);
@@ -57,7 +64,7 @@ vec4 look(float along, float across, float len) {
   // the outline: teeth that lean downstream, since what is farther out left the thread farther back
   float s = along - 3.2 * x;
   float n = vnoise3(vec3((s - uT * uV * 0.8) * 1.15, sd, uT * 2.0)) * 0.62 + vnoise3(vec3((s - uT * uV * 0.95) * 2.9, sd + 9.0, uT * 5.0)) * 0.38;
-  float edge = R * (0.26 + 1.35 * n * n) * on;
+  float edge = R * (0.26 + 1.35 * n * n) * on * uSheath;
   float d = 1.0 - x / max(edge, 1e-3);
   // streaks drawn out along the flow, inside the flame
   float st = vnoise3(vec3((along - uT * uV) * 0.55, across / uR * 3.4 + sd, uT * 1.5));
@@ -160,7 +167,7 @@ void main() {
 export class FireJet {
   readonly group = new THREE.Group();
   private readonly s = { uT: { value: 0 }, uV: { value: 24 }, uR: { value: 0.3 }, uK: { value: 0 } };
-  private readonly line = { ...this.s, uFront: { value: 0 }, uCut: { value: -1 } };
+  private readonly line = { ...this.s, uFront: { value: 0 }, uCut: { value: -1 }, uSheath: { value: 1 } };
   private readonly t = {
     ...FX_U, ...this.s, uSeed: { value: 0 }, uA: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3() }, uSide: { value: new THREE.Vector3() },
     uAge: { value: 0 }, uEnd: { value: 1e9 }, uLen: { value: 0 }, uHit: { value: 0 }, uFrontV: { value: FRONT }, uFloor: { value: 0 }, uPer: { value: 12 },
@@ -168,7 +175,7 @@ export class FireJet {
   private readonly strip = new BeamStrip({ look: STREAM, uniforms: this.line, order: 4, soft: 0.12 });
   private readonly tongues: THREE.Mesh;
 
-  constructor(seed: number) {
+  constructor(private readonly seed: number) {
     this.strip.u.uSeed.value = seed; this.t.uSeed.value = seed;
     this.strip.mesh.name = 'arcane.fire.stream';
     const g = new THREE.InstancedBufferGeometry(), pos: number[] = [], idx: number[] = [];
@@ -182,7 +189,10 @@ export class FireJet {
     this.group.add(this.strip.mesh, this.tongues);
   }
 
-  update(f: BeamFrame): void {
+  /** What it feeds the live fluid (modes 2 and 3). */
+  air: Ground | null = null;
+
+  update(f: BeamFrame, mode = 1): void {
     const { s, line, t } = this, R = (0.15 + 0.03 * f.n) * beamGirth(f.n), stopped = f.after > 0 ? f.after * LINGER : -1;
     s.uT.value = f.t; s.uV.value = 21 + 1.6 * f.n; s.uR.value = R; s.uK.value = f.n / 5;
     const front = Math.max(0, f.age) * FRONT;
@@ -192,8 +202,29 @@ export class FireJet {
     this.strip.mesh.visible = f.len > 0.01 && stopped < RUN_OUT;
     t.uA.value.copy(f.a); t.uDir.value.subVectors(f.b, f.a).normalize(); t.uSide.value.set(-t.uDir.value.z, 0, t.uDir.value.x);
     t.uAge.value = f.age; t.uEnd.value = stopped < 0 ? 1e9 : f.age - stopped; t.uLen.value = f.len; t.uFloor.value = f.groundY; t.uPer.value = 11 + 1.5 * f.n;
-    t.uHit.value = f.hit && front >= f.len ? 1 : 0;
-    this.tongues.visible = f.len > 0.3 && stopped < 0.5;
+    t.uHit.value = f.hit && front >= f.len ? (mode === 3 ? 0.78 : 1) : 0;
+    this.tongues.visible = f.len > 0.3 && stopped < 0.5 && mode !== 2;
+    line.uSheath.value = mode === 2 ? 0 : mode === 3 ? 0.8 : 1;
+    if (mode === 3) t.uPer.value *= 0.6;
+    this.air = mode >= 2 && stopped < 0 && f.len > 0.3 ? this.fire(f, Math.min(front, f.len)) : null;
+  }
+
+  /** The air's fire: a line of it along the beam, the two strongest bursts running down it, and what bursts where it strikes. */
+  private fire(f: BeamFrame, far: number): Ground {
+    const d = this.t.uDir.value, V = this.s.uV.value, R = this.s.uR.value, cell = 0.25, reach = Math.min(far, 64 * cell * 0.72);
+    const at = (u: number): [number, number, number] => [f.a.x + d.x * u, f.a.y, f.a.z + d.z * u];
+    const wag = Math.sin(f.t * 23) * 0.12, v = (k: number, up = 0, side = 0): [number, number, number] => [d.x * k - d.z * side, up, d.z * k + d.x * side];
+    const emits: Emit[] = [{ a: at(0.1), b: at(Math.max(0.2, reach)), r: 0.1 + R * 0.6, hot: 0.92, v: v(V * 0.7, 0.3, wag * V) }];
+    const seen: [number, number][] = [];
+    for (let c = Math.floor(-f.t * V / SP) - 1; c < (reach - f.t * V) / SP + 1; c++) {
+      const u = (c + 0.1 + 0.8 * rnd(this.seed, c + 4096, 71)) * SP + f.t * V, s = 0.25 + 0.75 * rnd(this.seed, c + 4096, 72);
+      if (u > 0.6 && u < reach) seen.push([u, s]);
+    }
+    seen.sort((p, q) => q[1] - p[1]);
+    seen.slice(0, 2).forEach(([u, s], i) => emits.push({ a: at(Math.max(0.2, u - 1.1)), b: at(u), r: 0.11 + R * (0.55 + 0.7 * s), hot: 1, v: v(V * 0.75, 1.5, (i ? 1 : -1) * 4 * s) }));
+    if (f.hit && far >= f.len - 0.01 && f.len < reach + 0.5) emits.push({ a: at(f.len - 0.35), b: at(f.len), r: 0.12 + R * 0.35, hot: 0.8, v: v(6, 5, Math.sin(f.t * 17) * 6) });
+    const mid = 64 * cell * 0.24;
+    return { at: null, x: f.a.x + d.x * mid, z: f.a.z + d.z * mid, emits, cell, life: 0.34, hot: 0.14 + 0.08 * f.n, smoke: 0.32, rise: 0.5 };
   }
 
   dispose(): void { this.strip.dispose(); this.tongues.geometry.dispose(); (this.tongues.material as THREE.Material).dispose(); }

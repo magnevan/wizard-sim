@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type { V3 } from './math';
 import { AIM_GLSL } from './aim-trail';
 import type { HeightAt } from './decal';
+import type { Ground } from './fluid';
 import type { SpellLights } from './lights';
 
 /**
@@ -164,7 +165,9 @@ export interface BeamFrame {
 }
 
 /** A look's own drawing beside the line, once per slot: shown only while the beam wears it. */
-export interface BeamParts { group: THREE.Object3D; update(f: BeamFrame): void; dispose(): void }
+export interface BeamParts { group: THREE.Object3D; update(f: BeamFrame): void; dispose(): void;
+  /** What it feeds the live fluid this frame (fluid.ts), if anything. */
+  air?: Ground | null }
 
 /** A carried element's look. */
 export interface BeamLookDef {

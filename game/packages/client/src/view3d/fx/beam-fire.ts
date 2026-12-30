@@ -14,10 +14,11 @@ import { DEPTH, HASH, JET_GAS_RAMP, MARCH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial, streamMotion } from './particles';
 import { FX_U } from './stage';
 import { FireJet } from './beam-jet';
+import type { Ground } from './fluid';
 import { knobUniforms } from './knobs3d';
 
 const K = knobUniforms('3d.beam.fire', {
-  uKJet: [1, { min: 0, max: 1, step: 1, help: 'the Fire beam: 0 the burning gas, 1 the furnace jet' }],
+  uKJet: [3, { min: 0, max: 3, step: 1, help: 'the Fire beam: 0 the burning gas, 1 the furnace jet, 2 the live fluid round a white thread, 3 the jet with the fluid round it' }],
 });
 
 // ---- the line -----------------------------------------------------------------------------------------------------
@@ -293,6 +294,7 @@ class FireParts implements BeamParts {
   readonly group = new THREE.Group();
   private gas = new FireVolume();
   private jet: FireJet;
+  air: Ground | null = null;
   private flameSmoke: ParticleBatch;
   private FW = { uFlameW: { value: 1 } };
 
@@ -307,7 +309,8 @@ class FireParts implements BeamParts {
     this.FW.uFlameW.value = (0.8 + 0.1 * f.n) * beamGirth(f.n);
     this.flameSmoke.u.uRate.value = FLAME_RATE.smoke(f.n);
     const jet = K.k.uKJet.v >= 0.5;
-    this.gas.update(f); this.jet.update(f);
+    this.gas.update(f); this.jet.update(f, K.k.uKJet.v);
+    this.air = this.jet.air;
     if (jet) this.gas.mesh.visible = false;
     this.jet.group.visible = jet;
   }

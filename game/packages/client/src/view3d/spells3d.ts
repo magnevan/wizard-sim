@@ -578,7 +578,7 @@ export class Spells3D {
     }
     prof.begin('stand-ins'); this.standins.draw(w, { t, alpha, view, ice: this.grid?.ice, localSeat: o.localSeat ?? -1, cam: this.fxCam, lights: this.lights, wardMesh: o.wardMesh, warded: o.warded, staffTip: o.staffTip, castAt: o.castAt, bodyAt: o.bodyAt }); prof.end();
     prof.begin('fluid casts');
-    this.fluid.update(w, t, this.fed(w).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), o.castAt, this.standins.fireAuras);
+    this.fluid.update(w, t, this.fed(w).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), o.castAt, this.standins.fireAuras, this.arcane.airs);
     this.keep(this.fluidShaders, false);
     prof.end();
     this.cues.update(w, t, this.fxCam, bodyAt, this.lights, o.castAt);

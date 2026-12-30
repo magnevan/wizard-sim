@@ -38,6 +38,7 @@ import type { HeightAt } from './decal';
 import { ParticleBatch, streamMotion } from './particles';
 import { ARCANE_PAL, BEAM_EL, LINE_HEAD, PART_HEAD as HEAD, beamGirth, v3, type BeamFrame, type BeamParts } from './beam-core';
 import { BEAM_LOOKS } from './beam-looks';
+import type { Ground } from './fluid';
 import { MixParts, mixOf } from './beam-mix';
 import type { SpellLights } from './lights';
 
@@ -474,6 +475,9 @@ export class ArcaneBeam {
     this.G.uFC.value.set(...p.floor);
   }
 
+  /** What the worn look feeds the fluid. */
+  get air(): Ground | null { return (this.group.visible && this.rec?.end === Infinity && this.looks.get(this.rec.el)?.parts?.air) || null; }
+
   dispose(): void { for (const lk of this.looks.values()) { lk.line?.dispose(); lk.parts?.dispose(); } this.mixParts.dispose(); this.line.dispose(); this.haze.dispose(); this.floor.dispose(); this.flare.dispose(); this.sparks.dispose(); this.shed.dispose(); }
 }
 
@@ -494,6 +498,9 @@ export class ArcaneBeams {
     for (let k = 0; k < seats * 2; k++) { const s = new ArcaneBeam(31 + k * 13, heightAt); this.slots.push(s); this.group.add(s.group); this.haze.add(s.haze.mesh); }
   }
 
+  /** What each seat's own beam feeds the fluid (fluid-casts.ts). */
+  readonly airs = new Map<number, Ground>();
+
   /** One frame: the world's beams at effect time t. */
   update(w: World, t: number, lights: SpellLights | null, devices = true, off: Offsets | null = null): void {
     const all = arcaneBeams(w, devices);
@@ -509,6 +516,8 @@ export class ArcaneBeams {
       const b = all.find((q) => q.slot === k) ?? null;
       beam.update(t, b, b ? this.heightAt(b.x, b.z) : 0, this.impact, lights);
     });
+    this.airs.clear();
+    for (let i = 0; i < MAX_SEATS; i++) { const air = this.slots[i * 2]?.air; if (air) this.airs.set(i, air); }
   }
 
   dispose(): void { this.slots.forEach(s => s.dispose()); }

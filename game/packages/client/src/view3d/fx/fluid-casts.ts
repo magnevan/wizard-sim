@@ -136,13 +136,14 @@ export class FluidCasts {
   /**
    * Each frame, after the waves: every spray at effect time `t` (s), and who stands in the way. `castAt`: a wizard's hands as drawn.
    */
-  update(w: World, t: number, all: readonly SprayIn[], castAt?: (i: number) => [number, number, number] | null, auras?: ReadonlyMap<number, Ground>): void {
+  update(w: World, t: number, all: readonly SprayIn[], castAt?: (i: number) => [number, number, number] | null, auras?: ReadonlyMap<number, Ground>, beams?: ReadonlyMap<number, Ground>): void {
     if (t < this.t - 1) this.reset();   // (another world, or this one begun again)
     this.dt += t < this.t || this.t < 0 ? 0 : t - this.t; this.t = t;
     const b = w.bodies;
     for (const c of this.casts.values()) { c.spray = null; c.aura = null; }
     // An aura follows the wearer even as the spray's box moves ahead of the hand.
     if (auras) for (const [seat, source] of auras) this.cast(seat, 'fire', WORN).aura = source;
+    if (beams) for (const [seat, source] of beams) this.cast(seat, 'fire', 'beam').aura = source;
     for (const p of all) this.cast(p.seat, KIND_OF[p.kind]).spray = p.fed === undefined ? p : { ...p, ...thinned(p), half: thinned(p).half * LOTUS, reach: Math.min(p.reach, thinned(p).range) };
     for (const s of this.casts.values()) {
       if (!s.spray && !s.wave && !s.aura) { if (!s.flame) continue; if (!s.flame.busy) { this.release(s); continue; } } else s.last = t;

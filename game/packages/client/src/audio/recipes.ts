@@ -876,7 +876,7 @@ export const composePaneUp = (): Plan => one('pane:up', 'glass-up', 0.8);
 /** A goblin caster begins: what he is about to cast, before it comes. */
 export const composeCaster = (el: 'fire' | 'cold' | 'life' | 'shield' | 'water' | 'earth', rand: Rand = Math.random): Plan => {
   const name = `tell:caster:${el}`;
-  return el === 'water' ? said(name, ['caster-water', 1, 0.71], rand) : el === 'earth' ? said(name, ['caster-earth', 2, 0.7], rand) : one(name, `caster-${el}`, { fire: 1.23, cold: 1.1, life: 0.9, shield: 0.95 }[el]);
+  return el === 'water' ? said(name, ['caster-water', 1, 1.3], rand) : el === 'earth' ? said(name, ['caster-earth', 2, 1.3], rand) : one(name, `caster-${el}`, { fire: 1.23, cold: 1.1, life: 0.9, shield: 0.95 }[el]);
 };
 
 export const composeLanternHome = (): Plan => one('lantern:home', 'lantern-home', 1);

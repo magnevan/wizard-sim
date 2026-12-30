@@ -3710,7 +3710,7 @@ function glyphVines(sp: Inst, o: OvergrowthSpec, insts: Inst[]): THREE.Group[] {
   return out;
 }
 
-/** u that a hole is left to be dug by who draws it: a floor whose mat is `hidden`, on which nothing is drawn. */
+/** u that a hole is left to be dug by who draws it: a floor whose mat is `hidden`, on which nothing is drawn. why: code/2026-12-30-a-pit-is-a-hole-somebody-digs */
 const HOLE = 4;
 /** The dark ground beyond the scene, a little below everything. */
 export function groundPlane(data: KitData): THREE.Mesh {

@@ -1,0 +1,21 @@
+---
+status: accepted
+date: 2026-12-30
+topic: World, map and story
+---
+# The spare sun's last fight: a high priest nothing can hurt in the light
+
+**Decision.** The last fight of the land story "The spare sun" is against the high priest of the sun cult, beside the pit they opened to get at an old Fire well. Three brass mirrors throw the pit's light on him from the start. While any of it reaches him nothing hurts him, and it burns whoever else is in its way, his own people too.
+
+1. **Round the mirrors.** They break like anything else, in any order. Each has a priest beside it, one with Fire, one who heals and one with shields, who joins the fight once it is gone. A wall that a wizard raises in the way of the light stops it for about three seconds, until it has eaten through, and then he can be hurt; but as long as a mirror stands he keeps half his health. Meanwhile he calls light down on wizards, one at a time.
+2. **At the edge.** With the last mirror gone he comes down from his platform and goes round the pit, whose light is all he has left. Every so often he holds it behind him: it shields him and reaches far out over the field, slowly turning. A wall between him and the pit takes it from him, and he is blind for four seconds and easier to hurt.
+
+**Nobody dies.** A beaten cultist throws off the yellow hood, says something and runs. The high priest gives up on his knees while the last stones are pushed over the pit: "It's dark. …Is it dark for everybody?"
+
+**Down or away.** With everybody down the round starts over. If the party walks away before the last mirror is broken, one is set up again.
+
+**The big moments** stop the world as the necromancer's do: when the light goes on, when the last mirror breaks, and when the lid closes.
+
+**Why.** The user picked the story's three paintings ("Yes, all three", card, 2026-12-29), and said "Yes they seem fine" to the pictures of the high priest and Ragna (2026-12-30). The rounds, numbers and lines are ours. The light is one rule you can see: it shields him, it burns, and it can be blocked, so the same trick that buys a moment in the first round wins the second.
+
+**What it costs.** Somebody without Shield or Earth can't block the light. They break the mirrors as anybody can, and at the edge hurt him between two holds, which is slower. The rule that light shields him has to be told in words once, as a line on the screen.

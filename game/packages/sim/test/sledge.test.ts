@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  ARCH, EL, KIND, MAX_SEATS, N_EL, NO_INPUT, SIDE, SLEDGE, SLEDGE_DOES, SLEDGE_PHASE, T, WALL, createWorld, hashWorld, joinSeat, lordTakes, loadRoom, markerOf, moment, restore, setIce, snapshot, step, warNow, type World,
+  ARCH, EL, KIND, MAX_SEATS, N_EL, NO_INPUT, SIDE, SLEDGE, SLEDGE_DOES, SLEDGE_PHASE, T, WALL, createWorld, hashWorld, joinSeat, lordTakes, loadRoom, markerOf, moment, restore, setIce, sledgeLine, snapshot, step, warNow, type World,
 } from '../src';
 import { applyHit } from '../src/hit';
 import { party, plays } from './sledge-party';
@@ -123,12 +123,21 @@ describe('the war', () => {
     until(w, 90, () => false, () => { b.x[0] = 24; b.y[0] = now(w).y; most = Math.max(most, all(w, ARCH.swarmer).length); });
     expect(now(w).gate).toBe(0); expect(most).toBeLessThanOrEqual(SLEDGE.most[0]);
   });
+  it('lets a hole made before the wagon runs count, down to a floor', () => {
+    const w = createWorld(3, 1, { room: 'sledge' }), top = markerOf(w.def, 'sledge-top')!;
+    until(w, 14, (v) => now(v).phase === SLEDGE_PHASE.lines && !moment(v) && now(v).t > 5, () => { w.bodies.x[0] = top.x - 6; w.bodies.y[0] = top.y + 1; });
+    expect(now(w).phase).toBe(SLEDGE_PHASE.lines); hit(w, now(w).lord, EL.arcane, 5); step(w, none); expect(now(w).hp).toBe(1);
+    setIce(w, SIDE.west, 0, { open: true }); hit(w, now(w).lord, EL.arcane, 5); step(w, none); expect(now(w).hp).toBeLessThan(1);
+    for (let k = 0; k < 30; k++) { setIce(w, SIDE.west, 0, { open: true }); w.bodies.x[0] = top.x - 6; w.bodies.y[0] = top.y + 1; w.bodies.hp[0] = 100; hit(w, now(w).lord, EL.arcane, 5); step(w, none); }
+    expect(now(w).hp).toBeCloseTo(SLEDGE.early, 2); expect(now(w).phase).toBe(SLEDGE_PHASE.lines);
+  });
   it('starts the round over when everybody is down', () => {
     const w = at('wagon', 2), b = w.bodies; until(w, 6, (v) => !moment(v));
     setIce(w, SIDE.west, 0, { open: true });
     b.hp[0] = b.hp[1] = 0;
     for (let t = 0; t < T(12) && now(w).ice[SIDE.west].thick < 1; t++) step(w, none);
     expect(now(w).phase).toBe(SLEDGE_PHASE.wagon); expect(now(w).ice[SIDE.west].thick).toBe(1); expect(b.downed[0] + b.downed[1]).toBe(0);
+    step(w, none); step(w, none); expect(sledgeLine(w)?.text).toMatch(/you got up again/);
   });
   it('is won by a party of two that melts and strikes, and the same again from a snapshot', () => {
     const w = at('wagon', 2), p = party();

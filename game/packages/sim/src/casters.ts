@@ -42,11 +42,11 @@ export const CASTER = {
   undone: { reels: 2.5, glass: 8, near: 3, down: 1.1, again: 3 },
 } as const;
 /** What one who is no shaman casts by (EnemyRules.casts): s before Arcane can undo him again, the damage that breaks a spell of his off, how strong his Life is as a share of a wizard's, and other numbers for his spell than a shaman's. */
-export interface OwnCasts { readonly again: number; /** s of rest once undone, if more than a shaman's. */ readonly pause?: number; readonly hurt: number; readonly mends?: number; readonly rule?: Rule }
-export type Rule = { warns: number; ends: number; rests: number; reach: number; stands: number };
+export interface OwnCasts { readonly again: number; /** s of rest once undone, if more than a shaman's. */ readonly pause?: number; readonly hurt: number; readonly mends?: number; readonly rule?: CastNumbers }
+export type CastNumbers = { warns: number; ends: number; rests: number; reach: number; stands: number };
 
-const ruleOf = (el: number): Rule | undefined => (el === EL.fire ? CASTER.fire : el === EL.cold ? CASTER.cold : el === EL.life ? CASTER.life : el === EL.shield ? CASTER.shield : undefined);
-const ruleFor = (w: World, i: number, el: number): Rule | undefined => w.mode.enemies?.casts?.(w, i)?.rule ?? ruleOf(el);
+const ruleOf = (el: number): CastNumbers | undefined => (el === EL.fire ? CASTER.fire : el === EL.cold ? CASTER.cold : el === EL.life ? CASTER.life : el === EL.shield ? CASTER.shield : undefined);
+const ruleFor = (w: World, i: number, el: number): CastNumbers | undefined => w.mode.enemies?.casts?.(w, i)?.rule ?? ruleOf(el);
 const specs: SpellSpec[] = [];
 /** The spell a shaman of element `el` casts: one rune of it, as a wizard's. */
 export const castSpec = (el: number): SpellSpec => (specs[el] ??= el === EL.fire ? compile(['fire'], 'place') : el === EL.cold ? compile(['cold'], 'force') : compile(['life'], 'force'));
@@ -61,7 +61,7 @@ export function giveElement(w: World, i: number, el: number, wait = 1): void {
 }
 
 /** The numbers of the spell caster i has: a shaman's, or his own. Undefined with none. */
-export const castRule = (w: World, i: number): Rule | undefined => ruleFor(w, i, elementOf(w, i));
+export const castRule = (w: World, i: number): CastNumbers | undefined => ruleFor(w, i, elementOf(w, i));
 
 /** The element shaman i casts, 0 for none. */
 export const elementOf = (w: World, i: number): number => (i >= MAX_SEATS && standing(w, i) ? w.magic?.el[i] ?? 0 : 0);

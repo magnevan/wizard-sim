@@ -19,6 +19,12 @@ const SWEEPS = 0.35;
 /** Where he was, and how far into a round of his steps he is, for his feet. The view's own: a rollback of a step or two doesn't show in it. */
 const walked = { x: 0, y: 0, at: 0, round: 0 };
 
+/** Where he is drawn as he climbs out or drops back in: up on the church's ground, with his bar over him. */
+export function lordAt(w: World, i: number): [number, number] | undefined {
+  const now = isLandlord(w, i) ? landlordNow(w)! : undefined;
+  return now && (now.does === LORD.climbs || now.does === LORD.drops) ? [lakeX(w, CLIMBS[now.spot][0]), lakeY(w, CLIMBS[now.spot][1])] : undefined;
+}
+
 export function lordBodyFx(w: World, i: number, alpha: number, x: number, y: number): BodyFx | null {
   if (!isLandlord(w, i)) return null;
   const now = landlordNow(w)!, t = now.t + alpha / SIM_HZ, clips = liveMeta(LANDLORD_MODEL)?.clips ?? {}, long = (m: string): number => clips[m]?.duration ?? 1;
@@ -42,11 +48,11 @@ export function lordBodyFx(w: World, i: number, alpha: number, x: number, y: num
     case LORD.runs: m = step > 1e-4 ? goes('runs') : round('pounds'); break;
     case LORD.charges: m = goes('runs'); break;
     case LORD.spent: m = round('winded'); break;
-    case LORD.beaten: m = once('beaten'); break;
+    case LORD.beaten: m = now.sat ? once('beaten', 9) : t < LANDLORD.staggers ? once('caught') : once('beaten', t - LANDLORD.staggers); break;
     default: m = goes('walk');
   }
   // (both moves have him over the edge by themselves, from the lake's floor to the ground above it: he is drawn where he stands up there)
-  if (now.does === LORD.climbs || now.does === LORD.drops) off = [lakeX(w, CLIMBS[now.spot][0]) - x, lakeY(w, CLIMBS[now.spot][1]) - y];
+  const up = lordAt(w, i); if (up) off = [up[0] - x, up[1] - y];
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: m[0], t: m[1], loop: LOOPS.has(m[0]), ...(off && { off }) };
 }
 

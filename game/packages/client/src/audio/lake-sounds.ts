@@ -69,7 +69,7 @@ export class LakeSounds {
     if (begins(LORD.draws)) out.push({ x, y, group: 'attack', make: () => composeTelegraph('brute', r) });
     if (begins(LORD.winded)) out.push({ x, y, group: 'attack', make: () => composeRamSwing(r) });
     if (begins(LORD.drops)) out.push({ x, y, make: () => composeLord('dives', r) });
-    if (begins(LORD.beaten)) out.push({ x, y, make: () => composeLordSits(r) });
+    if (does === LORD.beaten && was.does === LORD.beaten && was.t < LANDLORD.staggers && now.t >= LANDLORD.staggers) out.push({ x, y, make: () => composeLordSits(r) });
     // (seen once already, nothing stands still for it: the arm is out of the ground, or on it, at once)
     if (begins(LORD.grips) && !moment(w)) out.push({ x, y, make: () => composeArmTorn(now.round === 0 ? 'loose' : 'drops', r) });
     if (was.does === LORD.grips && was.round === 0 && now.round === 1) out.push({ ...inLake(w, FLOOD), make: () => composeLakeFloods(r) });

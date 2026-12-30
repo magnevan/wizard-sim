@@ -2,7 +2,7 @@
  * What a moment of a big fight looks like (sim moment.ts): the camera goes in on whoever acts, dark bars close in from above and
  * below, the edges of the picture and the runes fade, and everybody but them stands as if time had stopped. A small line says how to go on.
  */
-import { MAX_SEATS, SIM_HZ, chairNow, classNow, cookNow, deerNow, markerOf, moment, oathNow, trollNow, type MomentName, type World } from '@wizard-sim/sim';
+import { LANDLORD, MAX_SEATS, SIM_HZ, chairNow, classNow, cookNow, deerNow, markerOf, moment, oathNow, trollNow, type MomentName, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
 /** u up the screen from their feet that it looks at, s in and back out, and s before the end that it starts back, so that the view is yours again as time goes on. */
@@ -10,7 +10,7 @@ const LOOK = { up: 1.4, into: 0.9, back: 0.55, early: 0.65 };
 /** The ox is as big as a cottage, and the roots tear out of the ground all round him. */
 const OX_PULL = 0.85;
 /** The share of the usual ground shown at the closest, and that share where a moment isn't best seen that close: his hat hides his face as he looks for his dead, and the lantern tells it. */
-const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, tears: 0.62, dismissed: 0.56, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55, letterNot: 0.55, letterHome: 0.55, armTorn: 0.5, armSlips: 0.5, sunLit: 0.48, sunDown: 0.48, sunLid: 0.5, gateFalls: 0.72, larderEmpty: 0.62, sitsDown: 0.62, kitchenShut: 0.42 };
+const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, tears: 0.62, dismissed: 0.56, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55, letterNot: 0.55, letterHome: 0.55, armTorn: 0.5, armSlips: 0.5, lordSits: 0.55, sunLit: 0.48, sunDown: 0.48, sunLid: 0.5, gateFalls: 0.72, larderEmpty: 0.62, sitsDown: 0.62, kitchenShut: 0.42 };
 /** u further up the screen it looks at where somebody tall is in it too (the warlord beside his reader), or down it where something falls (the Landlord's arm), the high priest under his wheel. */
 const HIGHER: Partial<Record<MomentName, number>> = { letterNot: 1.6, letterHome: 1.6, armTorn: 0.6, armSlips: -0.5, sunLit: 1.3, sunDown: 1.1, gateFalls: 1.5, larderEmpty: 1.5, sitsDown: 1 };
 /** s into the horn's moment that the view leaves the king for Yrsa, and s it takes. */
@@ -35,8 +35,8 @@ const BAR = 0.09, SAYS = 0.9;
 const HUD = 0.3;
 /** s to turn to the camera, and back. */
 const TURNS = 0.3;
-/** How far past the camera he turns (radians), where his shovel would else reach into the book's stand. */
-const PAST: Partial<Record<MomentName, number>> = { alone: 0.7 };
+/** How far past the camera he turns (radians), where his shovel would else reach into the book's stand; and the Landlord, whose seat doesn't show from the front (as far as he turns by himself: LANDLORD.aside). */
+const PAST: Partial<Record<MomentName, number>> = { alone: 0.7, lordSits: LANDLORD.aside.turns * Math.PI * 2 };
 const SOUTH = Math.PI / 2, TAU = Math.PI * 2;
 const smooth = (k: number): number => k * k * (3 - 2 * k);
 const clamp = (k: number): number => Math.max(0, Math.min(1, k));

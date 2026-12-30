@@ -93,7 +93,7 @@ import { FurrowView } from './furrow';
 import { StagView } from './stag';
 import { DenView, denInView, onBed } from './den';
 import { LakeView, lakeInView } from './lake';
-import { LakeLook, lordBodyFx } from './lord-moves';
+import { LakeLook, lordAt, lordBodyFx } from './lord-moves';
 import { highwaymanBodyFx } from './highwayman-moves';
 import { pikeBodyFx } from './pike-moves';
 import { SunView } from './sun';
@@ -1255,7 +1255,7 @@ export class View3D implements GameView {
     prof.end();
     this.spells.stage.weary = this.weary.update(w, this.localSeat, now);
     prof.begin('render'); if (!baked) this.render(); prof.end();
-    prof.begin('hud'); this.hud.watched = this.friendLook.seat; this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, real, this.camera, (i) => this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
+    prof.begin('hud'); this.hud.watched = this.friendLook.seat; this.hud.draw(this.spells.statusView(w, w.clock[0] / 60), alpha, real, this.camera, (i) => lordAt(w, i) ?? this.drawnAt(w, i, alpha), (x, y) => ground(x, y)); prof.end();
     this.ready = true;
     // the first frame with nothing left to wait for ends the load being timed
     if (!this.busy) { const load = loadTiming.finish(); if (load) setTimeout(() => { console.info(loadLines(load).join('\n')); loadTiming.settle(); }, 300); }   // (the last freeze is reported after its frame)

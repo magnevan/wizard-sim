@@ -303,6 +303,17 @@ const SHOTS: Record<string, Shot> = {
   'sun-kneels': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'kneels', ticks: 130 },
   'sun-lid': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'lid', ticks: 110 },
   'sun-shut': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'shut', ticks: 30 },
+  // (only on the story's land)
+  'sun-arvid': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'arvid', ticks: 0 },
+  'sun-spade': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'spade', ticks: 0 },
+  'sun-wagon': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'wagon', ticks: 0 },
+  'sun-pond': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'pond', ticks: 0 },
+  'sun-ragna': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'ragna', ticks: 0 },
+  'sun-letter': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'letter', ticks: 0 },
+  'sun-asleep': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'asleep', ticks: 0 },
+  'sun-supper': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'supper', ticks: 0 },
+  'sun-hill': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'hill', ticks: 0 },
+  'sun-sunrise': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'sunrise', ticks: 0 },
   // the warlord's wagon before the fort (shots-sledge.ts), `ticks` on
   'war-place': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'place', ticks: 30 },
   'war-letter': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'letter', ticks: 130 },

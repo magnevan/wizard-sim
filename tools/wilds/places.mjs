@@ -415,8 +415,10 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     },
     haulers(s) {
       mark('haulers', ...beside(s, -6, 0));
+      // (on the spare sun's land the last mirror stands beside the wagon, on its way up: the game draws it, view3d/sun.ts)
+      const mirror = wide?.trouble === 'cult'; if (mirror) mark('wagon-mirror', ...beside(s, 4, 6.4), 1.8);
       marks(s, 'haulers', [[-8, 1.7], [-8, -1.7], [-1, 0], [-5, -4], [1.4, 4], [1.6, -3.6]]);
-      things(s, [['quarry-wagon', -4.4, 0.4, 1.7, { turn: Math.abs(s.ux) > 0.7 ? 'S' : 'E', name: 'a wagon of stone, nearly up' }], ['quarry-block-cube', -6, 5.6, 0.9], ['quarry-block-pair', 3, 6.6, 1.2], ['quarry-rubble', -3.6, 7, 1], ['sledge', 4, -5.8, 1.9], ['rope-coil', -1.6, 4, 0.6]]);
+      things(s, [['quarry-wagon', -4.4, 0.4, 1.7, { turn: Math.abs(s.ux) > 0.7 ? 'S' : 'E', name: 'a wagon of stone, nearly up' }], ['quarry-block-cube', -6, 5.6, 0.9], ['quarry-block-pair', mirror ? 9 : 3, 6.6, 1.2], ['quarry-rubble', -3.6, 7, 1], ['sledge', 4, -5.8, 1.9], ['rope-coil', -1.6, 4, 0.6]]);
     },
     captives(s) {
       mark('captives', s.x, s.y);
@@ -521,6 +523,20 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       put('dress.sun-banner', ...ring(s, -0.62, 13), 0.6, { turn: 'S' });
       for (const [piece, a, d, r] of [['quarry-wagon', 2.5, 12, 1.8], ['quarry-stack', 0.7, 12.5, 1.6], ['supply-table', -2.9, 11.6, 1.1], ['lamp-post', -0.4, 11.4, 0.8], ['rope-coil', 0.3, 9, 0.6]]) put(`dress.${piece}`, ...ring(s, a, d), r, { turn: 'S' });
       gates.forEach((g) => { for (const q of [-0.2, 0.2]) put('dress.standing-torch', ...ring(s, g + q, s.r - 5), 0.7, { keep: 0 }); });
+    },
+    // the pit of the spare sun (sim sun.ts): the hole, the mirrors, the platform and the crane are the game's own, as in the fight's own room (pit-scene.mjs, the same places round its middle)
+    pit(s) {
+      const on = (x, y) => [s.x + x, s.y + y], dais = [1.5, 11.5], mirrors = [[-14.5, 3], [15, -1.5], [-7.5, -11.5]];
+      wide.shut(...on(0, 0), 9.6); mark('pit', ...on(0, 0)); mark('dais', ...on(...dais), 2.4);
+      mirrors.forEach(([x, y], k) => { const d = Math.hypot(x - dais[0], y - dais[1]), far = 1 + 2.5 / d; mark(`mirror-${k}`, ...on(x, y), 1.8); mark(`priest-${k}`, ...on(dais[0] + (x - dais[0]) * far, dais[1] + (y - dais[1]) * far), 0.8); });
+      mark('crane', ...on(9.6, -7.4), 2.6);
+      [[-13, -15.5], [14, -15], [-23, 5], [23, 7]].forEach((p, k) => mark(`pit-way-${k}`, ...on(...p), 1.2));
+      // Ragna has gone as far from it as the stones she wants back; and his table, with a letter on it
+      mark('ragna', ...on(13, 20.4)); mark('calm-ragna-0', ...on(13, 20.4), 0.8); mark('letter', ...on(-10, 15.4));
+      for (const [piece, x, y, room, more] of [['letter-desk', -10, 15.4, 1.8, { turn: 'S', name: "the high priest's table" }], ['quarry-block-pair', 16.6, 19.4, 1.4], ['quarry-block-long', 17, 23, 1.4], ['quarry-block-cube', 13.4, 23.6, 1], ['planks', -10.5, -14.4, 1.8], ['crates', 9.6, -14.4, 1.1], ['barrel', 11.8, -13.4, 0.7], ['cult-tent', -21, -8, 2.6, { turn: 'S' }], ['cult-tent', -19, -14, 2.6, { turn: 'S' }], ['cult-tent', 20.5, -9, 2.6, { turn: 'S' }], ['sun-banner', -17, -5, 0.6, { turn: 'S' }], ['sun-banner', 19, 1.6, 0.6, { turn: 'S' }]]) put(`dress.${piece}`, ...on(x, y), room, { keep: -9, level: 1.2, turn: 'S', ...more });
+      // trees and crags up the screen and at the sides, none below, where they would stand before the camera
+      const roll = wide.dice('pit');
+      for (let k = 0; k < 30; k++) { const a = Math.PI * (0.95 + (1.1 * k) / 29), far = 27.5 + roll() * 2 + (k % 2) * 3; put(k % 5 === 1 ? 'dress.crag' : 'setpiece.tree-tall', ...on(Math.cos(a) * far, Math.sin(a) * far), 1.8, { keep: 0, level: 2, swap: false, turn: Math.floor(roll() * 360) }); }
     },
     town() {
       const town = spot.town;

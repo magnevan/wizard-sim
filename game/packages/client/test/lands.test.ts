@@ -38,7 +38,7 @@ describe('a road nobody has walked', () => {
     expect(isPlayable(scenarioById('wide')!)).toBe(true);
   });
   it('tells a finished story more often than not, one as often as the next, and never the one they come from', () => {
-    const [a, b] = LAND_STORIES.map((s) => s.trouble), stories = { landb1000001: a, landb1000002: a, landb1000003: a, landb1000004: b, landb1000005: 'cult' }, lands = [...Object.keys(stories), 'landb1000006', 'land0f1e2d3c'], dealt = { lands, stories };
+    const [a, b] = LAND_STORIES.map((s) => s.trouble), stories = { landb1000001: a, landb1000002: a, landb1000003: a, landb1000004: b, landb1000005: 'unwritten' }, lands = [...Object.keys(stories), 'landb1000006', 'land0f1e2d3c'], dealt = { lands, stories };
     const dice = (...at: number[]) => () => at.shift()!;
     expect(landsFor(ANY_WIDE, dealt, [], undefined, dice(0, 0))).toEqual(['landb1000001', 'landb1000002', 'landb1000003']);
     expect(landsFor(ANY_WIDE, dealt, [], undefined, dice(0, 0.5))).toEqual(['landb1000004']);

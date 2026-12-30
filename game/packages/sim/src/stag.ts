@@ -22,6 +22,7 @@ import { strike } from './enemies';
 import { angleDiff, len } from './geom';
 import { BTN, type PlayerInput } from './input';
 import type { Mode, Rest } from './mode';
+import { MOMENTS, momentNow } from './moment';
 import { markerOf } from './room';
 import { spawnEnemy } from './spawn';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -323,6 +324,8 @@ function lies(w: World): void {
   }
   if (beaten) { st[S.round]++; st[S.last] = 0; st[S.snuff] = T(STAG.snuffs[st[S.round]]) >> 1; st[S.t] = 0; w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.stagRound, who: TERRAIN, x: at(w, 0, P.x), y: at(w, 0, P.y), amount: st[S.round] }); }
   does(w, 0, DEER_DOES.rises);
+  // (everybody has seen it get up by the time the world goes on)
+  if (beaten && momentNow(w, st[S.round] === 1 ? 'calls' : 'strikes', st[S.herd] - 1)) setD(w, 0, D.t, T(STAG.rises));
 }
 
 /** The stag, running by, puts out the lamp it passes. */
@@ -443,16 +446,24 @@ function tickStag(w: World, land: StagLand): void {
 export function byStag(w: World, s: number): boolean {
   return stagPhase(w) === STAG_PHASE.kneels && carriedBy(w, s)?.kind === THING.antlers && len(w.bodies.x[s] - at(w, 0, P.x), w.bodies.y[s] - at(w, 0, P.y)) < STAG.gives;
 }
-/** The use key beside the kneeling stag (withCarry's `uses`). */
+/** Has seat s come with the antlers to the stag that only lies there stunned? It takes nothing from anybody until it is beaten. */
+export function tooSoon(w: World, s: number): boolean {
+  return stagPhase(w) === STAG_PHASE.fight && of(w, 0, D.does) === DEER_DOES.lies && carriedBy(w, s)?.kind === THING.antlers && len(w.bodies.x[s] - at(w, 0, P.x), w.bodies.y[s] - at(w, 0, P.y)) < STAG.gives;
+}
+/** The use key beside the kneeling stag (withCarry's `uses`), and beside the stunned one, where it does nothing: they are not put down there by mistake. */
 export function giveAntlers(w: World, inputs: readonly PlayerInput[]): number {
   for (let s = 0; s < MAX_SEATS; s++) {
-    if (!inputs[s] || !(inputs[s].buttons & ~w.seats.prevButtons[s] & BTN.use) || !standing(w, s) || !canAct(w, s) || !byStag(w, s)) continue;
+    if (!inputs[s] || !(inputs[s].buttons & ~w.seats.prevButtons[s] & BTN.use) || !standing(w, s) || !canAct(w, s)) continue;
+    if (tooSoon(w, s)) return 1 << s;
+    if (!byStag(w, s)) continue;
     moveThing(w, carriedBy(w, s)!.k, at(w, 0, P.x), at(w, 0, P.y), true);
     w.stag!.state[S.phase] = STAG_PHASE.over; w.stag!.state[S.t] = 0;
     // whatever wolf is still about goes with the rest of the smoke
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.wolf) { w.bodies.hp[i] = 0; w.bodies.kind[i] = KIND.none; }
     // and every lamp burns again
     w.stag!.state.fill(0, S.dark, S.deer);
+    // (it is on its feet by the time the world goes on)
+    if (momentNow(w, 'whole', w.stag!.state[S.herd] - 1)) w.stag!.state[S.t] = T(MOMENTS.whole.s);
     return 1 << s;
   }
   return 0;

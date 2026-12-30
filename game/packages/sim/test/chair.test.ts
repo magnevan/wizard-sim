@@ -1,6 +1,6 @@
 /** The gang's chief in his armchair (chair.ts): what hurts whom, how he falls, who picks him up, where he goes, and how it ends. On the first road, with the story's marker put on it. */
 import { describe, expect, it } from 'vitest';
-import { ARCH, CHAIR, CHAIR_PHASE as P, chairNow, chairTold, KIND, markerOf, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MISSILE, neighbourAt, NEIGHBOURS, NO_INPUT, step, stopLine, STOP_PHASE, STOPS, taleEnded, type Room, type World } from '../src';
+import { ARCH, CHAIR, CHAIR_PHASE as P, chairNow, chairTold, KIND, markerOf, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MISSILE, moment, neighbourAt, NEIGHBOURS, NO_INPUT, step, stopLine, STOP_PHASE, STOPS, taleEnded, type Room, type World } from '../src';
 import { registerRoom, ROOMS } from '../src/world';
 import { STOP_SLOTS } from '../src/trip-stops';
 import { room } from './trip-walk';
@@ -17,11 +17,11 @@ const land = (seats = 1): World => {
 const k = (id: string): number => STOPS.findIndex((s) => s.id === id), phase = (w: World, id: string): number => w.trip!.stops[k(id) * STOP_SLOTS];
 const mid = (w: World, id: string) => markerOf(w.def, STOPS[k(id)].at)!;
 interface At { x: number; y: number }
-/** Seat 0 stands at `at` (or goes after him, `stay` u off) and can't be hurt, for so long or until `done`. */
+/** Seat 0 stands at `at` (or goes after him, `stay` u off) and can't be hurt, for so long or until `done`, the pauses (moment.ts) not counted. */
 function hold(w: World, at: At, secs: number, done = (): boolean => false): string[] {
   const said: string[] = [], b = w.bodies;
   for (let t = 0; t < secs * 60 && !done(); t++) {
-    b.hp[0] = b.maxHp[0]; b.x[0] = at.x; b.y[0] = at.y; b.stun[0] = b.down[0] = 0; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT));
+    b.hp[0] = b.maxHp[0]; b.x[0] = at.x; b.y[0] = at.y; b.stun[0] = b.down[0] = 0; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); if (moment(w)) t--;
     const l = stopLine(w, [0]); if (l?.who === 'The chief' && !said.includes(l.text)) said.push(l.text);
   }
   return said;
@@ -60,7 +60,7 @@ describe('the chief in his chair', () => {
   it('keeps what he has lost, isn\'t sent back to where he was, and ends on foot, sulking, with the land\'s story over', () => {
     const w = land(), b = w.bodies; let at = met(w); const been = [k('camp')], said: string[] = [];
     for (let fall = 1; fall <= 3; fall++) {
-      drop(w); said.push(...hold(w, at, 0.5)); expect(chairNow(w)!.phase, `fall ${fall}`).toBe(P.down);
+      drop(w); said.push(...hold(w, at, CHAIR.stays + 0.2)); expect(chairNow(w)!.phase, `fall ${fall}`).toBe(P.down);
       const i = chairNow(w)!.chief; b.hp[i] = 1; hold(w, at, 0.1); const left = b.hp[i] / b.maxHp[i]; expect(left).toBeCloseTo(CHAIR.floors[fall - 1], 2);
       said.push(...hold(w, at, 40, () => !is(w, P.down)()));
       if (fall === 3) break;
@@ -77,13 +77,26 @@ describe('the chief in his chair', () => {
     expect(chairNow(w)!.phase).toBe(P.sulks); expect(b.kind[i]).toBe(KIND.ally); expect(taleEnded(w)).toBe(true); expect(phase(w, 'camp')).toBe(STOP_PHASE.won);
     expect(said).toContain("Up! Up! Not you lot. The chair!"); expect(said).toContain("All right. All right! It wasn't even that comfortable."); expect(new Set(said).size).toBeGreaterThanOrEqual(6);
   });
+  it('hangs there for a moment the first time nobody has him, and nobody loses any time to hurt him by it', () => {
+    const w = land(), at = met(w), go = (): void => { w.bodies.x[0] = at.x; w.bodies.y[0] = at.y; w.bodies.hp[0] = w.bodies.maxHp[0]; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); };
+    drop(w); for (let t = 0; t < 5 && !is(w, P.down)(); t++) go(); const whole = w.bodies.hp[chairNow(w)!.chief]; for (let t = 0; t < 60 && !moment(w); t++) { if (t < 30) w.bodies.hp[chairNow(w)!.chief] = 1; go(); }
+    expect(w.bodies.hp[chairNow(w)!.chief]).toBe(whole); expect(Math.abs(chairNow(w)!.face)).toBeLessThanOrEqual(CHAIR.shown);
+    expect(Array.from({ length: MAX_BODIES }, (_, i) => i).filter((i) => w.bodies.hp[i] <= 0 && w.bodies.kind[i] === KIND.enemy)).toEqual([]);
+    expect([moment(w)?.name, moment(w)?.by, stopLine(w, [0])?.text]).toEqual(['hangs', chairNow(w)!.chief, 'Lads?']); const { t, phase: p } = chairNow(w)!;
+    while (moment(w)) go();
+    expect([chairNow(w)!.t, chairNow(w)!.phase, p]).toEqual([t, P.down, P.down]);
+    hold(w, at, CHAIR.falls + 0.1); expect(stopLine(w, [0])?.text).toContain('I meant to do that');
+    hold(w, at, 40, () => !is(w, P.down)()); hold(w, at, 45, () => !chairNow(w)); const m = mid(w, STOPS[chairTold(w)].id); hold(w, { x: m.x, y: m.y - 80 }, 2); hold(w, { x: m.x, y: m.y - 60 }, 1);
+    const n = chairNow(w)!; hold(w, { x: n.x, y: n.y + 9 }, 1); drop(w); let again = false; for (let q = 0; q < 60; q++) { step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); again ||= !!moment(w); }
+    expect([chairNow(w)!.phase, again]).toEqual([P.down, false]);
+  });
   it('gets up by himself when nobody comes for him', () => {
     const w = land(), at = met(w), b = w.bodies; drop(w); hold(w, at, 0.5);
     hold(w, at, 30, () => { for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && i !== chairNow(w)!.chief) b.hp[i] = 0; return !is(w, P.down)(); });
     expect(chairNow(w)!.phase).toBe(P.afoot);
   });
   it('is up there with four again after a party that left, no healthier than they left him', () => {
-    const w = land(), at = met(w), b = w.bodies; drop(w); hold(w, at, 0.5); b.hp[chairNow(w)!.chief] = 1; hold(w, at, 0.5);
+    const w = land(), at = met(w), b = w.bodies; drop(w); hold(w, at, CHAIR.stays + 0.2); b.hp[chairNow(w)!.chief] = 1; hold(w, at, 0.5);
     const left = b.hp[chairNow(w)!.chief]; hold(w, { x: at.x - 160, y: at.y - 160 }, 20);
     const to = chairTold(w), m = mid(w, STOPS[to].id); hold(w, { x: m.x, y: m.y - 80 }, 2); hold(w, { x: m.x, y: m.y - 55 }, 1);
     const n = chairNow(w)!; expect(n.phase).toBe(P.borne); expect(n.bearers.filter((i) => i >= 0)).toHaveLength(4); expect(b.hp[n.chief]).toBeCloseTo(left, 0);
@@ -96,7 +109,9 @@ describe('the chief in his chair', () => {
     last(); expect(folk()).toBe(NEIGHBOURS.who.length);
     hold(w, { x: at.x - 160, y: at.y - 160 }, 5); expect(folk()).toBe(0); expect(taleEnded(w)).toBe(false);
     at = met(w); expect(chairNow(w)!.phase).toBe(P.borne); last(); expect(folk()).toBe(NEIGHBOURS.who.length);
-    hold(w, at, 45, () => taleEnded(w)); expect(chairNow(w)!.phase).toBe(P.sulks); expect(b.kind[chairNow(w)!.chief]).toBe(KIND.ally);
+    hold(w, at, 45, () => moment(w)?.name === 'village'); expect([moment(w)?.name, chairNow(w)!.phase]).toEqual(['village', P.down]);
+    // (he has looked round by then, and sits down at once)
+    hold(w, at, 0.1); expect(chairNow(w)!.phase).toBe(P.sulks); hold(w, at, 45, () => taleEnded(w)); expect(taleEnded(w)).toBe(true); expect(b.kind[chairNow(w)!.chief]).toBe(KIND.ally);
   });
   it('is as much weaker as the rest of a camp that has beaten the party again and again, and still sits there unbothered', () => {
     const w = land(), b = w.bodies, c = mid(w, 'camp'), far = { x: c.x, y: c.y - 60 }, off = { x: c.x - 160, y: c.y - 160 }; met(w); const full = b.maxHp[chairNow(w)!.chief];

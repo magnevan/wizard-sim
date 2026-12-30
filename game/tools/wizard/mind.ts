@@ -7,7 +7,7 @@
  */
 import type { Cast, Element } from '@wizard-sim/rules';
 import {
-  ARCH, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, compile, createWorld, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
+  ARCH, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, compile, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
 } from '../../packages/sim/src';
 import habits from './habits.json';
 import { PILOTS, newMem, pilot, type Mem, type Pilot } from '../packs/bench';
@@ -45,6 +45,8 @@ export interface Skill {
   ban?: readonly string[];
   /** The only spells it may cast, said the same way: a small repertoire. */
   only?: readonly string[];
+  /** Keeps these up all through the fight, by their runes as in `used` ('S' or 'SE', 'GF'; '' for none), and thinks of no other ward or aura: what they are worth over a whole fight is more than it can look ahead. */
+  ward?: string; aura?: string;
 }
 export const SKILLS = {
   /** No hand and no doubt: the best this way of thinking can do. */
@@ -88,7 +90,16 @@ export class Mind {
     this.copy = fresh(); this.r = (seed * 2654435761) >>> 0; this.s = { act: null, keys: [], key: 0, hold: 0, rest: 10, way: 0, side: this.rnd() < 0.5 ? 1 : -1, cx: 0, cy: 3, late: 0 }; this.aura = this.rnd() < k.ready;
   }
   private rnd(): number { this.r = (Math.imul(this.r, 1664525) + 1013904223) >>> 0; return this.r / 2 ** 32; }
-  private banned(name: string, els: readonly number[]): boolean { const l = label(name, els), is = (q: string) => q === name || q === l || (q.length === 1 && l.split(' ')[1].includes(q)); return !!this.k.ban?.some(is) || !(this.k.only?.some(is) ?? true); }
+  private banned(name: string, els: readonly number[]): boolean { const l = label(name, els), is = (q: string) => q === name || q === l || (q.length === 1 && l.split(' ')[1].includes(q)); return (name === 'ward' && this.k.ward !== undefined) || (name === 'aura' && this.k.aura !== undefined) || !!this.k.ban?.some(is) || !(this.k.only?.some(is) ?? true); }
+  /** The ward or aura it was told to keep up and hasn't got, if it can pay for it. */
+  private due(): Act | null {
+    const s = this.w.seats, me = this.me, n = me * N_EL;
+    for (const [name, up, runes] of [['ward', s.ward[me], this.k.ward], ['aura', s.aura[me], this.k.aura]] as const) if (runes && !up) {
+      const els = [...runes].map((q) => Number(Object.keys(LETTER).find((e) => LETTER[+e] === q)));
+      if (els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil ? freeBindings(this.w, me) > 0 : s.runes[n + e - 1] >= 1))) return { name, els, button: BTN.self, hold: 3, at: -1, ox: 0, oy: 0 };
+    }
+    return null;
+  }
   private bell(): number { return Math.sqrt(-2 * Math.log(1 - this.rnd())) * Math.cos(2 * Math.PI * this.rnd()); }
 
   /** Its feet in the real world go by where it takes enemies to be: where it saw them `react` ticks ago, gone on as they went. */
@@ -156,8 +167,8 @@ export class Mind {
   /** The spells it could cast now. */
   private ideas(w: World): Act[] {
     const b = w.bodies, s = w.seats, me = this.me, f = foesOf(w), x = b.x[me], y = b.y[me], off = (i: number) => Math.hypot(b.x[i] - x, b.y[i] - y), near = [...f].sort((p, q) => off(p) - off(q)), o: Act[] = [];
-    const bound = (c: number) => [...s.runes.subarray(me * N_EL + sigil - 1, me * N_EL + sigil)][0] >= c;
-    const has = (els: readonly number[]) => els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil ? bound(1) : s.runes[me * N_EL + e - 1] >= 1));
+    const free = freeBindings(w, me) > 0; // (Sigil is no rune in a pool: it holds a Binding)
+    const has = (els: readonly number[]) => els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil ? free : s.runes[me * N_EL + e - 1] >= 1));
     const add = (name: string, els: readonly number[], button: number, hold: number, at: number, ox = 0, oy = 0) => { if (has(els) && !this.banned(name, els)) o.push({ name, els, button, hold, at, ox, oy }); };
     if (b.hp[me] < 0.85 * b.maxHp[me]) add('heal', [life], BTN.self, 3, -1);
     if (!s.ward[me]) add('ward', [shield], BTN.self, 3, -1);
@@ -172,7 +183,7 @@ export class Mind {
       add('glyph', [sigil, arcane], BTN.area, 3, -1, c[1], c[2]);
     }
     if (near.length && off(near[0]) < 5) for (const els of [[cold, arcane, water], [arcane, water], [fire, arcane], [fire, earth], [fire], [earth], [cold], [water]]) add('ring', els, BTN.weapon, 40, -1);
-    if (!s.aura[me]) for (const els of [[sigil, cold], [sigil, cold, lightning, arcane], [sigil, fire], [sigil, earth], [sigil, life]]) add('aura', els, BTN.self, 3, -1);
+    if (!s.aura[me]) for (const els of [[sigil], [sigil, cold], [sigil, cold, lightning, arcane], [sigil, fire], [sigil, lightning], [sigil, arcane], [sigil, earth], [sigil, life]]) add('aura', els, BTN.self, 3, -1);
     if (near.length && off(near[0]) < 7) for (let q = 0; q < 6; q++) add('blink', [shield], BTN.force, 3, -1, 6 * Math.cos(q * Math.PI / 3), 6 * Math.sin(q * Math.PI / 3));
     if (near.length) { const d = off(near[0]) || 1; for (const els of [[earth, shield], [shield]]) add('wall', els, BTN.area, 3, -1, (b.x[near[0]] - x) / d * 2.2, (b.y[near[0]] - y) / d * 2.2); }
     return o;
@@ -217,7 +228,9 @@ export class Mind {
         const walk = t % k.feet === 0;
         if (idle || walk) this.imagine();
         const seen = this.base ? (idle || walk ? foesHere(this.copyOf()) : foes) : foes;
-        if (idle && seen.length) {
+        const due = idle && seen.length ? this.due() : null;
+        if (due) { Object.assign(this.s, { act: due, keys: [...due.els], key: 0, late: 0, hold: due.hold }); const n = label(due.name, due.els); this.used[n] = (this.used[n] ?? 0) + 1; }
+        else if (idle && seen.length) {
           const all = this.ideas(this.copy), few = all.length > k.ideas ? all.map((a) => ({ a, r: this.rnd() ** (1 / (1 + k.habit * known(a))) })).sort((p, q) => q.r - p.r).slice(0, k.ideas).map((q) => q.a) : all, wait: Act = { name: 'wait', els: [], button: 0, hold: 1, at: -1, ox: 0, oy: 0 }, lessons = new Map(few.map((a) => [a, this.lesson(this.copy, a)]));
           const q = this.best([wait, ...few], (a) => ({ ...this.s, act: a, keys: [...a.els], key: 0, late: 0, hold: a.hold }), k.ahead, (a) => (a === wait ? 0 : this.guess(lessons.get(a)!)));
           if (q.name === 'wait') this.s.rest = 15; else { Object.assign(this.s, { act: q, keys: [...q.els], key: 0, late: 0, hold: q.hold }); const n = label(q.name, q.els); this.used[n] = (this.used[n] ?? 0) + 1; const l = lessons.get(q)!; this.learned.tried.set(l, (this.learned.tried.get(l) ?? 0) + 1); }
@@ -247,7 +260,9 @@ export class Mind {
   private ready(idle: boolean): PlayerInput {
     const s = this.w.seats, me = this.me;
     if (idle) {
-      if (this.readied === 0) { this.readied = 1; if (!this.banned('ward', [shield])) this.ward(); }
+      const due = this.due();
+      if (due && this.readied < 3) Object.assign(this.s, { act: due, keys: [...due.els], key: 0, late: 0, hold: due.hold });
+      else if (this.readied === 0) { this.readied = 1; if (!this.banned('ward', [shield])) this.ward(); }
       else if (this.readied === 1) { this.readied = 2; const els = [[sigil, cold, lightning, arcane], [sigil, cold], [sigil, earth]][Math.floor(this.rnd() * 3)]; if (this.aura && !this.banned('aura', els)) { Object.assign(this.s, { act: { name: 'aura', els, button: BTN.self, hold: 3, at: -1, ox: 0, oy: 0 }, keys: [...els], key: 0, hold: 3 }); } }
       else { let full = 0; for (const e of [fire, cold, lightning, arcane, earth, water, life]) if (s.runes[me * N_EL + e - 1] >= 1) full++; if (full >= (this.aura ? 6 : 7)) this.readied = 3; }
     }

@@ -7,6 +7,8 @@ topic: Visuals and deaths
 
 **Decision.** When a character stands behind a tree, the whole tree goes: the crown, and the trunk down to a low stump (0.6 u) with a sawn top. It comes back about half a second after the last of them has left. That counts wizards, enemies who are after somebody, villagers and soldiers. It does not count enemies who lie in wait or haven't noticed anybody: a tree that vanished for them would give the ambush away. The tree's shadow stays on the ground.
 
+The stump and roots stay, so what only they hide opens in the round hole: a giant whose root you stand behind isn't cut down for it. The giant old trees' stumps are twice as high, because their roots run together no lower.
+
 **Why.** The user: "I think I would like the whole tree to disappear down to the stump if there's a character behind it." Until now a tree got a soft round hole about each body, which left a ragged ring of leaves over the fight and a trunk across it.
 
 **Rejected.**

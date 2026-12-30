@@ -67,10 +67,20 @@ export function trunkAt(obj: THREE.Object3D, y: number): Loop[] {
   return loops.sort((a, b) => b.area - a.area);
 }
 
-/** How high (u) over its foot, at `y` (world), a tree is cut: `low`, or twice that for the trunk of an old giant, whose roots run together no lower. */
-export function stumpHeight(obj: THREE.Object3D, y: number, low: number): number {
-  const trunk = trunkAt(obj, y + low)[0];
-  return trunk && Math.sqrt(trunk.area / Math.PI) > OLD ? low * 2 : low;
+/** Where a tree is cut (world y) and the outlines of its wood there, for a stump `low` u high. */
+export interface CutLevel { low: number; y: number; loops: Loop[] }
+/** Whether a trunk is an old giant's. */
+const giant = (l: Loop | undefined): boolean => !!l && Math.sqrt(l.area / Math.PI) > OLD;
+/** Where to cut a tree: `low` over its foot, or twice that for an old giant, whose roots run together no lower. */
+export function cutLevel(obj: THREE.Object3D, low: number): CutLevel {
+  const y = obj.getWorldPosition(new THREE.Vector3()).y, loops = trunkAt(obj, y + low);
+  return giant(loops[0]) ? { low, y: y + low * 2, loops: trunkAt(obj, y + low * 2) } : { low, y: y + low, loops };
+}
+/** Whether (x, z) lies in the outline. */
+export function within(p: readonly P[], x: number, z: number): boolean {
+  let odd = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd;
+  return odd;
 }
 
 const rings = new Map<boolean, THREE.DataTexture>();
@@ -94,11 +104,10 @@ function ringsTexture(old: boolean): THREE.DataTexture {
   return t;
 }
 /** The sawn face's material: lit, but out of its own tree's shade, which still lies on the ground round it. */
-export const sawnMaterial = (old = false): THREE.Material => new THREE.MeshLambertMaterial({ map: ringsTexture(old), color: 0x9c8f84, vertexColors: true });
+export const sawnMaterial = (old = false): THREE.Material => new THREE.MeshLambertMaterial({ map: ringsTexture(old), color: old ? 0x6c6862 : 0x9c8f84, vertexColors: true });
 
-/** The sawn face of a tree at the level `y` (world), added to it in its own space; null for one with no wood there. */
-export function sawnFace(obj: THREE.Object3D, y: number): THREE.Mesh | null {
-  const loops = trunkAt(obj, y);
+/** The sawn face of a tree cut at `at`, added to it in its own space, its material as `dress` makes it; null for one with no wood there. */
+export function sawnFace(obj: THREE.Object3D, { y, loops }: CutLevel, dress = (m: THREE.Material): THREE.Material => m): THREE.Mesh | null {
   if (!loops.length) return null;
   const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert(), q = new THREE.Vector3(), pos: number[] = [], uv: number[] = [], nrm: number[] = [], col: number[] = [], idx: number[] = [];
   const up = new THREE.Vector3(0, 1, 0).transformDirection(inv), { x, z } = loops[0], wide = Math.max(...loops[0].p.map((a) => Math.hypot(a[0] - x, a[1] - z)));
@@ -121,11 +130,12 @@ export function sawnFace(obj: THREE.Object3D, y: number): THREE.Mesh | null {
       const f = p[(i + n - 1) % n], g = p[(i + 1) % n], dx = g[0] - f[0], dz = g[1] - f[1], len = Math.hypot(dx, dz) || 1;
       return [put(a, y + 0.01, true), put([a[0] - (dz / len) * BARK, a[1] + (dx / len) * BARK], y + 0.01, true)];
     });
-    rim.forEach(([a, b], i) => { const [c, d] = rim[(i + 1) % n]; idx.push(a, b, c, b, d, c); });
+    // (none where two stems or roots run into each other: that is inside the wood)
+    rim.forEach(([a, b], i) => { const [c, d] = rim[(i + 1) % n], e = p[(i + 1) % n], mx = (p[i][0] + e[0]) / 2, mz = (p[i][1] + e[1]) / 2; if (!loops.some((l) => l !== loop && within(l.p, mx, mz))) idx.push(a, b, c, b, d, c); });
   }
   const g = new THREE.BufferGeometry(), set = (name: string, a: number[], size: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(a, size));
   set('position', pos, 3); set('normal', nrm, 3); set('uv', uv, 2); set('color', col, 3); g.setIndex(idx);
-  const m = new THREE.Mesh(g, sawnMaterial(Math.sqrt(loops[0].area / Math.PI) > OLD));
+  const m = new THREE.Mesh(g, dress(sawnMaterial(giant(loops[0]))));
   m.name = 'sawn-face';
   m.raycast = () => {};
   obj.add(m);

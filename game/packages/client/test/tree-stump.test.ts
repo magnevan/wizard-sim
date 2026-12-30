@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FADE, Fader, type Shown } from '../src/view3d/fade';
-import { sawnFace, trunkAt } from '../src/view3d/tree-stump';
+import { cutLevel, sawnFace, trunkAt } from '../src/view3d/tree-stump';
 
 const size = new THREE.Vector2(1920, 1080), wizard: Shown = { x: 0, y: 0, z: 0, h: 2.7 };
 function camera(): THREE.PerspectiveCamera {
@@ -61,6 +61,26 @@ describe('trees down to the stump', () => {
     expect(fader.count).toBe(0);
   });
 
+  it('stays whole for one behind its foot alone, which opens in the circle', () => {
+    const t = tree(1.2); t.wood.geometry = new THREE.CylinderGeometry(0.05, 0.05, 4); t.leaves.position.y = t.lobe.position.y = 20;
+    t.o.obj.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(6, 0.5, 0.6), new THREE.MeshStandardMaterial()), { name: 'root' }));
+    t.o.obj.children.at(-1)!.position.set(0, 0.25, -0.8);
+    t.wood.position.x = 3; t.o.obj.updateMatrixWorld(true); t.o.box.setFromObject(t.o.obj);
+    fader = new Fader([t.o]);
+    for (let i = 0; i < 20; i++) fader.update(camera(), [wizard], 0.1, size);
+    const c = [...(fader as unknown as { cutting: Map<unknown, { tree: { lin: number }; k: { value: number } }> }).cutting.values()];
+    expect(c.length).toBe(1);
+    expect(c[0].tree.lin).toBe(0); expect(c[0].k.value).toBeGreaterThan(0.9);
+  });
+
+  it('opens a wide stump in the circle for one close behind it', () => {
+    const t = tree(1.4); t.wood.geometry = new THREE.CylinderGeometry(1.2, 1.2, 4, 24);
+    fader = new Fader([t.o]);
+    for (let i = 0; i < 20; i++) fader.update(camera(), [wizard], 0.1, size);
+    const c = [...(fader as unknown as { cutting: Map<unknown, { tree: { lin: number }; k: { value: number } }> }).cutting.values()];
+    expect(c[0].tree.lin).toBe(1); expect(c[0].k.value).toBeGreaterThan(0.9);
+  });
+
   it('finds how wide a leaning trunk is where it is cut', () => {
     const t = tree(0); t.o.obj.rotation.z = 0.2; t.o.obj.updateMatrixWorld(true);
     const [at, ...more] = trunkAt(t.o.obj, 1), reach = at.p.map(([x, z]) => Math.hypot(x - at.x, z - at.z));
@@ -72,7 +92,7 @@ describe('trees down to the stump', () => {
     const torn = tree(0), whole = trunkAt(torn.o.obj, 0.6)[0].area; torn.wood.geometry = new THREE.CylinderGeometry(0.3, 0.3, 4, 12, 1, true, 0, Math.PI * 1.9);
     expect(trunkAt(torn.o.obj, 0.6).map((l) => l.area / whole > 0.95)).toEqual([true]);
     // two trunks apart: each its own outline, and the sawn face looks up
-    const twin = new THREE.Group().add(tree(0, -1).o.obj, tree(0, 1).o.obj), top = sawnFace(twin, 0.6)!, pos = top.geometry.getAttribute('position'), idx = top.geometry.index!;
+    const twin = new THREE.Group().add(tree(0, -1).o.obj, tree(0, 1).o.obj), top = sawnFace(twin, cutLevel(twin, 0.6))!, pos = top.geometry.getAttribute('position'), idx = top.geometry.index!;
     expect(trunkAt(twin, 0.6).length).toBe(2);
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), down: number[] = [];
     for (let i = 0; i < idx.count; i += 3) {

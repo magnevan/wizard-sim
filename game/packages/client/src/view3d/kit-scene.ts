@@ -306,7 +306,7 @@ export class KitScene {
       if (!o.visible) continue;
       const box = new THREE.Box3().setFromObject(o);
       if (box.isEmpty() || box.max.y - box.min.y < LOW) continue;
-      this.occluders.push({ obj: o, box, hole: !!inst?.p.startsWith('building.') && box.max.y - box.min.y <= LOW_BUILDING, tree: !!inst && TREE.test(inst.p) });
+      this.occluders.push({ obj: o, box, hole: !!inst?.p.startsWith('building.') && box.max.y - box.min.y <= LOW_BUILDING, tree: inst ? TREE.test(inst.p) : !!o.userData.tree });
     }
     if (halos.length) kit.add(...halos);   // (after the walk above: a glow hides nobody; frozen with the pieces)
     for (const o of this.walkable) this.walkBoxes.push(new THREE.Box3().setFromObject(o));

@@ -14,7 +14,8 @@
  * gate, and go with the volume otherwise (a portal left hanging in the air past a faded hall reads as debris).
  *
  * A tree with anybody behind it (a wizard, an enemy who is after them, a villager or soldier) goes as a whole, down to a low
- * stump with a sawn top (tree-stump.ts), and comes back a moment after they have left. Its shadow stays on the ground.
+ * stump with a sawn top (tree-stump.ts), and comes back a moment after they have left. Its shadow stays on the ground. What is
+ * hidden only by its foot or roots, which stay, gets the circle through them.
  *
  * A piece is found by rays from the camera to points on the wizard (feet, middle, head, either side within its body)
  * and on the ground just in front of it toward the camera, each ray ending short of its point, so a wall a visible
@@ -36,7 +37,7 @@ import { rayTag } from '@wizard-sim/sim';
 import { onOption, opt } from '../dev-options';
 import { stubOf } from './fade-stub';
 import type { Occluder } from './kit-scene';
-import { sawnFace, sawnMaterial, stumpHeight, treePart } from './tree-stump';
+import { cutLevel, sawnFace, sawnMaterial, treePart, within, type CutLevel } from './tree-stump';
 import { partsOf, RayIndex, type Part } from './ray-index';
 import { programKey } from '../world/program-key';
 
@@ -497,9 +498,9 @@ export class Fader {
   }
 
   private updateRays(cam: THREE.Camera, targets: readonly Shown[], dt: number, size: THREE.Vector2, foes: readonly Shown[], folk: readonly Shown[]): void {
-    // each covering piece: the building volumes the rays went through, and whether it needs the circle
-    const covering = new Map<Occluder, { vols: Set<number>; hole: boolean }>();
-    const cover = (o: Occluder) => { let c = covering.get(o); if (!c) covering.set(o, (c = { vols: new Set(), hole: false })); return c; };
+    // each covering piece: the building volumes the rays went through, whether it needs the circle, and whether (a tree) it goes
+    const covering = new Map<Occluder, { vols: Set<number>; hole: boolean; goes: boolean }>();
+    const cover = (o: Occluder) => { let c = covering.get(o); if (!c) covering.set(o, (c = { vols: new Set(), hole: false, goes: false })); return c; };
     cam.getWorldPosition(this.from);
     CUT.cutN.value = 0;
     CUT.cutGhost.value = FADE.ghost;
@@ -538,6 +539,7 @@ export class Fader {
               if (!covering.get(o)?.hole && this.meets(vs.outer, far, covering.get(o)?.vols)) cover(o).hole = true;
               continue;
             }
+            if (o.tree) { this.treeMeets(o, far, dz === 0, covering, cover); continue; }
             if (covering.has(o)) continue;
             if (this.pieceMeets(o.obj, far)) cover(o);
           }
@@ -572,7 +574,11 @@ export class Fader {
           const far = this.dir.subVectors(this.to, this.from).length() - 0.3;
           this.dir.normalize();
           this.rc.set(this.from, this.dir); this.rc.far = far;
-          for (const o of of) if (!this.vols.get(o.obj) && !covering.has(o) && this.onPath(o.box, far) && this.pieceMeets(o.obj, far)) cover(o);
+          for (const o of of) {
+            if (this.vols.get(o.obj) || !this.onPath(o.box, far)) continue;
+            if (o.tree) this.treeMeets(o, far, true, covering, cover);
+            else if (!covering.has(o) && this.pieceMeets(o.obj, far)) cover(o);
+          }
         }
       };
       for (const t of foes.slice(0, MAX_FOES)) { some(t, near); this.hole(cam, t, size); }
@@ -585,7 +591,7 @@ export class Fader {
       if (f.stub) f.stub.visible = FADE.low > 0;
       const c = covering.get(f.o), vols = c?.vols;
       // the circle: round a wizard behind a piece, or on a building only where its volumes can't take the fade
-      f.k.value += ((c && !f.tree && (!f.vol || c.hole) ? 1 : 0) - f.k.value) * k;
+      f.k.value += ((c && (f.vol || f.tree ? c.hole : true) ? 1 : 0) - f.k.value) * k;
       // a volume eases toward gone while a ray goes through it, and back after: in and out at their own pace, as a
       // smoothstep of a linear ramp so it starts and lands softly
       let open = false;
@@ -601,8 +607,8 @@ export class Fader {
       }
       if (f.tree) {
         const t = f.tree;
-        t.stay = c ? FADE.stay : Math.max(0, t.stay - dt);
-        t.lin = c || t.stay > 0 ? Math.min(1, t.lin + kin) : Math.max(0, t.lin - kout);
+        t.stay = c?.goes ? FADE.stay : Math.max(0, t.stay - dt);
+        t.lin = c?.goes || t.stay > 0 ? Math.min(1, t.lin + kin) : Math.max(0, t.lin - kout);
         t.wood.value.x = t.crown.value.x = t.lin * t.lin * (3 - 2 * t.lin);
         for (const m of t.leaves) m.visible = t.lin < 1;
         if (t.lin > 0) open = true;
@@ -658,6 +664,32 @@ export class Fader {
     return false;
   }
 
+  /** Where each tree is cut, and what of its wood that goes through, found the first time a ray comes by it. */
+  private levels = new Map<THREE.Object3D, CutLevel>();
+  private levelOf(obj: THREE.Object3D): CutLevel {
+    let at = this.levels.get(obj);
+    if (!at || at.low !== FADE.stump) this.levels.set(obj, (at = cutLevel(obj, FADE.stump)));
+    return at;
+  }
+  /**
+   * What the current ray meets of a tree before `far`: over the level it is cut at, the tree goes; under it are its stump and roots, which
+   * stay, so going would show nobody: they open in the circle, if the ray is to a body (`body`) and not to the ground before it.
+   */
+  private treeMeets(o: Occluder, far: number, body: boolean, covering: ReadonlyMap<Occluder, { hole: boolean; goes: boolean }>, cover: (o: Occluder) => { hole: boolean; goes: boolean }): void {
+    const c = covering.get(o);
+    if ((c?.goes && (c.hole || !body)) || !this.onPath(o.box, far)) return;
+    const drop = this.rc.ray.direction.y, at = drop < 0 ? Math.min(far, Math.max(0, (this.levelOf(o.obj).y - this.from.y) / drop)) : far;
+    this.rc.far = at;
+    if (!c?.goes && at > 0 && this.pieceMeets(o.obj, at)) cover(o).goes = true;
+    this.rc.near = at; this.rc.far = far;
+    if (body && !c?.hole && at < far) {
+      // (through the sawn face, or into the side of what is under it)
+      const p = this.rc.ray.at(at, this.end3), top = this.levelOf(o.obj).loops.some((l) => within(l.p, p.x, p.z));
+      if (top || this.pieceMeets(o.obj, far)) cover(o).hole = true;
+    }
+    this.rc.near = 0;
+  }
+
   /** Whether the current ray meets `box` before `far` (a camera inside it, close in, counts). */
   private onPath(box: THREE.Box3, far: number): boolean {
     if (box.containsPoint(this.from)) return true;
@@ -671,8 +703,8 @@ export class Fader {
     const volU: VolUniforms | null = vol ? { cutVol: vol, cutGate: gate, cutFoes: WHOLE.cutFoes, cutTree: WHOLE.cutTree } : null, flat = vol ? WHOLE : NO_VOLS;
     const depth = new Map<THREE.Mesh, THREE.Material | undefined>();
     const marks: THREE.Mesh[] = [];
-    const root = o.tree ? o.obj.getWorldPosition(this.world).y : 0, foot = root + (o.tree ? stumpHeight(o.obj, root, FADE.stump) : 0);
-    const tree: Cutting['tree'] = o.tree ? { wood: { value: new THREE.Vector2(0, foot) }, crown: { value: new THREE.Vector2(0, -1e9) }, lin: 0, stay: 0, leaves: [], top: null } : null;
+    const level = o.tree ? this.levelOf(o.obj) : null;
+    const tree: Cutting['tree'] = o.tree ? { wood: { value: new THREE.Vector2(0, level!.y) }, crown: { value: new THREE.Vector2(0, -1e9) }, lin: 0, stay: 0, leaves: [], top: null } : null;
     o.obj.traverse((x) => {
       const m = x as THREE.Mesh;
       if (!m.isMesh) return;
@@ -690,7 +722,7 @@ export class Fader {
     });
     for (const d of marks) (d.userData.of as THREE.Mesh).add(d);   // (once the walk over the piece is done)
     const stub = vol ? stubOf(o.obj, vol, STUB_LOW) : null;
-    if (tree) tree.top = sawnFace(o.obj, foot);
+    if (tree) tree.top = sawnFace(o.obj, level!, (m) => cutMaterial(m, k, flat));
     o.cut?.(true);   // a batched piece: drawn on its own (with these materials) while it's cut (kit-batch.ts)
     return { marks, o, k, mats, depth, stub, tree, vol, lin: new Array<number>(MAX_VOLS).fill(0), gate, glin: new Array<number>(MAX_VOLS).fill(0), gates: this.vols.get(o.obj)?.gates };
   }
@@ -755,7 +787,7 @@ export class Fader {
     if (this.occluders.some((o) => o.tree)) {
       const face = new THREE.PlaneGeometry();
       face.setAttribute('color', new THREE.Float32BufferAttribute(12, 3));
-      const w = new THREE.Mesh(emptyTriangle(face), sawnMaterial());
+      const w = new THREE.Mesh(emptyTriangle(face), cutMaterial(sawnMaterial(), k, NO_VOLS));
       w.frustumCulled = false;
       group.add(w);
     }

@@ -14,13 +14,6 @@ export function forkShape(): THREE.BufferGeometry {
   parts.forEach((g, i) => { const c = i ? iron : wood; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).map((_, q) => [c.r, c.g, c.b][q % 3]), 3)); });
   return mergeGeometries(parts)!;
 }
-/** A gravestone, round at the top, its foot in the origin and its face to +x. */
-export function stoneShape(): THREE.BufferGeometry {
-  const s = new THREE.Shape(), w = 0.72, h = 1.75;
-  s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w, h); s.absarc(0, h, w, 0, Math.PI, false); s.lineTo(-w, 0);
-  return new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1, curveSegments: 8 }).translate(0, 0, -0.12).rotateY(Math.PI / 2);
-}
-
 /** The stone door: u wide, high and thick. The king's hands close round its edges (tools/sprites-3d/oath_moves.py `slab`). */
 export const SLAB_SIZE = { wide: 2.94, high: 3.6, thick: 0.38 } as const;
 /** A flat outline as a slab of stone from z0 to z1, its corners broken a little. */
@@ -28,12 +21,35 @@ function cut(points: readonly (readonly [number, number])[], z0: number, z1: num
   const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth: z1 - z0 - 2 * bevel, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 1 }).translate(0, 0, z0 + bevel);
   return g.index ? g.toNonIndexed() : g;
 }
+interface Part { g: THREE.BufferGeometry; lit: number }
+/** One old stone of these: each face a little lighter or darker than the next, and moss that thickens over `deep` u below `from`. */
+function weathered(parts: readonly Part[], from: number, deep: number): THREE.BufferGeometry {
+  const stone = new THREE.Color('#968c7b'), moss = new THREE.Color('#5c6b3d'), c = new THREE.Color();
+  return mergeGeometries(parts.map(({ g, lit }) => {
+    const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); q.computeVertexNormals();
+    const at = q.attributes.position as THREE.BufferAttribute, rgb = new Float32Array(at.count * 3);
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i) + at.getZ(i), y = at.getY(i), low = Math.max(0, Math.min(1, (from - y + 0.35 * Math.sin(x * 5.1) + 0.2 * hash(Math.floor(i / 3))) / deep));
+      c.copy(stone).multiplyScalar(lit * (0.88 + 0.16 * hash(Math.floor(i / 3) * 1.3))).lerp(moss, low * 0.65); rgb[i * 3] = c.r; rgb[i * 3 + 1] = c.g; rgb[i * 3 + 2] = c.b;
+    }
+    q.setAttribute('color', new THREE.BufferAttribute(rgb, 3)); return q;
+  }))!;
+}
+/** A gravestone, round at the top, its foot in the origin and its face to +x: a raised rim and a sword cut on either side, in vertex colours. */
+export function stoneShape(): THREE.BufferGeometry {
+  const w = 0.76, h = 1.7, z = 0.15, edge = (r: number, foot: number): [number, number][] => [[-r, foot], [r, foot], ...Array.from({ length: 9 }, (_, k): [number, number] => [Math.cos((k / 8) * Math.PI) * r, h + Math.sin((k / 8) * Math.PI) * r])];
+  const rim = new THREE.Shape(edge(w - 0.06, 0.16).map(([x, y]) => new THREE.Vector2(x, y))); rim.holes.push(new THREE.Path(edge(w - 0.17, 0.27).reverse().map(([x, y]) => new THREE.Vector2(x, y))));
+  const parts: Part[] = [{ g: cut(edge(w, 0), -z, z, 0.05), lit: 1 }, { g: new THREE.ExtrudeGeometry(rim, { depth: 0.05, bevelEnabled: false }).translate(0, 0, z - 0.01), lit: 1.15 },
+    { g: cut([[0, 0.6], [0.09, 0.75], [0.09, 1.5], [0.3, 1.5], [0.3, 1.62], [0.07, 1.62], [0.07, 1.95], [-0.07, 1.95], [-0.07, 1.62], [-0.3, 1.62], [-0.3, 1.5], [-0.09, 1.5], [-0.09, 0.75]], z - 0.01, z + 0.05, 0.012), lit: 1.2 }];
+  for (const { g, lit } of parts.slice(1)) parts.push({ g: g.clone().rotateY(Math.PI), lit });
+  return weathered(parts, 0.55, 0.9).rotateY(Math.PI / 2);
+}
 /**
  * The door of his barrow, its middle in the origin: one weathered slab, with on either side a crown cut in it and his captains'
  * seven swords round that, their points inwards. In vertex colours: pale where it stands out, dark in the cuts, green and damp at its foot.
  */
 export function doorShape(): THREE.BufferGeometry {
-  const { wide, high, thick } = SLAB_SIZE, w = wide / 2, h = high / 2, z = thick / 2, parts: { g: THREE.BufferGeometry; lit: number }[] = [];
+  const { wide, high, thick } = SLAB_SIZE, w = wide / 2, h = high / 2, z = thick / 2, parts: Part[] = [];
   const rough = (t: number, k: number): number => (hash(t * 7.3 + k) - 0.5) * 0.09, edge: [number, number][] = [];
   for (let k = 0; k < 7; k++) edge.push([w - 0.02 + rough(k, 1), -h + (high - 0.5) * (k / 6)]);
   for (let k = 0; k <= 6; k++) { const a = (k / 6) * Math.PI; edge.push([Math.cos(a) * (w - 0.3), h - 0.28 + Math.sin(a) * 0.26 + rough(k, 2)]); }
@@ -50,14 +66,5 @@ export function doorShape(): THREE.BufferGeometry {
   for (const y of [-1.24, -1.42]) parts.push({ g: cut([[-w + 0.25, y - 0.045], [w - 0.25, y - 0.045], [w - 0.25, y + 0.045], [-w + 0.25, y + 0.045]], z - 0.01, z + 0.045, 0.01), lit: 1.08 });
   // (and the same on the inside, which is what the hollow sees while it leans there)
   for (const { g, lit } of parts.slice(1)) parts.push({ g: g.clone().rotateY(Math.PI), lit });
-  const stone = new THREE.Color('#968c7b'), moss = new THREE.Color('#5c6b3d'), c = new THREE.Color();
-  return mergeGeometries(parts.map(({ g, lit }) => {
-    const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); q.computeVertexNormals();
-    const at = q.attributes.position as THREE.BufferAttribute, rgb = new Float32Array(at.count * 3);
-    for (let i = 0; i < at.count; i++) {
-      const x = at.getX(i), y = at.getY(i), low = Math.max(0, Math.min(1, (-y - h * 0.35 + 0.35 * Math.sin(x * 5.1) + 0.2 * hash(Math.floor(i / 3))) / 1.1));
-      c.copy(stone).multiplyScalar(lit * (0.88 + 0.16 * hash(Math.floor(i / 3) * 1.3))).lerp(moss, low * 0.65); rgb[i * 3] = c.r; rgb[i * 3 + 1] = c.g; rgb[i * 3 + 2] = c.b;
-    }
-    q.setAttribute('color', new THREE.BufferAttribute(rgb, 3)); return q;
-  }))!;
+  return weathered(parts, -h * 0.35, 1.1);
 }

@@ -31,7 +31,7 @@ const WIDE = 2.24, HIGH = 1.92, THICK = 0.14, LIFT = 0.22;
 const SHOULDER = 1.3, FRAME = 0.17;
 /** Paint, worn down to the wood: each door comes from somebody's house. */
 const PAINTS = ['#94453a', '#4c7683', '#6d8a4c', '#4f6794', '#a5493c', '#5c8068', '#b08a4a'].map((c) => new THREE.Color(c));
-const CHAR = new THREE.Color('#1d1512'), WET = new THREE.Color('#3b4650'), ICED = new THREE.Color('#cfe4ec'), STONE = '#b9b4a6', FIRE = '#ff8a30';
+const CHAR = new THREE.Color('#1d1512'), WET = new THREE.Color('#3b4650'), ICED = new THREE.Color('#cfe4ec'), FIRE = '#ff8a30';
 /** u from a fork's butt that it is held, outwards and inwards. */
 const HELD = [1, 1.3] as const;
 /** s the doors of a broken ring lie there, the last of them sinking into the ground. */
@@ -114,7 +114,7 @@ export class OathView {
     this.doors = many(boardsShape(), lit({ vertexColors: true }), MAX_DOORS * 2); this.doors.setColorAt(0, CHAR);
     this.trims = many(trimShape(), lit({ vertexColors: true, roughness: 0.75 }), MAX_DOORS * 2); this.trims.setColorAt(0, CHAR);
     this.forks = many(forkShape(), lit({ vertexColors: true }), MAX_DOORS);
-    this.stones = many(stoneShape(), lit({ color: STONE }), 6);
+    this.stones = many(stoneShape(), lit({ vertexColors: true }), 6);
     this.ice = many(iceShape(), lit({ vertexColors: true, roughness: 0.3, emissive: '#24424e', emissiveIntensity: 0.6 }), MAX_DOORS);
     this.dark = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.1), new THREE.MeshBasicMaterial({ color: '#0b0709' }));
     this.dark.raycast = () => {};
@@ -177,11 +177,15 @@ export class OathView {
 
     this.people.sync(w, alpha, drawnAt, ground); this.marks.sync(w, alpha, drawnAt, ground, held);
     this.army.sync(w, alpha, drawnAt, ground, palm, now.king >= 0 && now.phase === OATH_PHASE.march ? held(now.king, 'slab') : null); this.slab.sync(w, alpha, drawnAt, ground, held); this.thuds.sync(t);
+    // (once it is over each stands his own in the ground beside him, away from Yrsa and clear of his blade)
+    const over = now.phase === OATH_PHASE.ended && now.stage > 0;
     let s = 0;
     for (const i of now.allies) {
       if (i === now.yrsa) continue;
-      const [x, y] = drawnAt(i), face = w.bodies.face[i] * TAU, g = ground(x, y), push = now.shoves > 0 || now.winds > 0 ? 0.25 : 0;
-      o.position.set(g.x + Math.cos(face) * (0.85 + push), g.y + 0.35, g.z + Math.sin(face) * (0.85 + push)); o.rotation.set(0, -face, -0.1, 'YXZ'); o.scale.setScalar(1); o.updateMatrix(); this.stones.setMatrixAt(s++, o.matrix);
+      const [x, y] = drawnAt(i), face = w.bodies.face[i] * TAU, push = now.shoves > 0 || now.winds > 0 ? 0.25 : 0, b = w.bodies;
+      const side = over && now.yrsa >= 0 && (b.x[now.yrsa] - x) * -Math.sin(face) + (b.y[now.yrsa] - y) * Math.cos(face) > 0 ? -1 : 1, out = over ? -0.3 : 0.85 + push, off = over ? 1.6 * side : 0;
+      const g = ground(x + Math.cos(face) * out - Math.sin(face) * off, y + Math.sin(face) * out + Math.cos(face) * off);
+      o.position.set(g.x, g.y + (over ? -0.15 : 0.35), g.z); o.rotation.set(0, -face, over ? 0.06 : -0.1, 'YXZ'); o.scale.setScalar(1); o.updateMatrix(); this.stones.setMatrixAt(s++, o.matrix);
     }
     this.stones.count = s; this.stones.instanceMatrix.needsUpdate = true;
     const door = oathSite(w).barrow, g = ground(door.x, door.y);

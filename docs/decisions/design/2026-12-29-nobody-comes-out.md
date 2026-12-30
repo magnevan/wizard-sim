@@ -18,7 +18,7 @@ The last of the three rounds against King Sverre in "The oath" (`#oath`, `&at=ki
 - **Broken through isn't lost.** He walks slowly round to the small barrows, hammers on the lids and calls, and nobody gets up. His back is as bare as before.
 - **The last of the levy** climb out behind him by twos, 6 in all for one wizard and 14 for four, to keep you off his back.
 - **Everybody down or gone doesn't start this round over.** He gets through to the small barrows, his wounds stay, and the party gets up well away from him.
-- **The end:** he falls on his face, Yrsa walks round him, raises the horn, lowers it and says "Dismissed. Go home." The levy put down their forks and lie down.
+- **The end:** he falls on his face, Yrsa walks round him, a knight on either side of her with his gravestone set down in the ground, raises the horn, lowers it and says "Dismissed. Go home." The levy put down their forks and lie down.
 
 **How long her line holds** with nobody hurting him, from his first blow, in seconds (wizards who do nothing else):
 

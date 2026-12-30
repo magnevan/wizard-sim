@@ -54,7 +54,7 @@ export class OathArmy {
   constructor(private readonly thuds: Thuds) {
     const many = (g: THREE.BufferGeometry, m: THREE.MeshStandardMaterial, n: number): THREE.InstancedMesh => { moodLit(m); const i = new THREE.InstancedMesh(g, m, n); i.castShadow = i.receiveShadow = true; i.frustumCulled = false; i.raycast = () => {}; i.count = 0; this.group.add(i); return i; };
     this.forks = many(forkShape(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), 40);
-    this.stones = many(stoneShape(), new THREE.MeshStandardMaterial({ color: '#b9b4a6', roughness: 0.92 }), 8);
+    this.stones = many(stoneShape(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), 8);
     this.sticks = many(boneShape(), new THREE.MeshStandardMaterial({ color: '#d8cba8', roughness: 0.85 }), 4);
     void modelLoader().loadAsync(drumUrl).then(({ scene }) => {
       scene.updateMatrixWorld(true);

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { BUCKET_DOES, MAX_BODIES, MAX_SEATS, SIDE, SLEDGE, SLEDGE_DOES, SLEDGE_PHASE, SLEDGE_ROOM, bucketNow, isBucketer, markerOf, moment, warNow, type WarNow, type World } from '@wizard-sim/sim';
 import bucketUrl from '../../../../content/assets/war/bucket.glb?url';
 import letterUrl from '../../../../content/assets/war/letter.glb?url';
+import { clearOf } from '../world/relief-map';
 import ramUrl from '../../../../content/assets/war/ram.glb?url';
 import sledgeUrl from '../../../../content/assets/war/sledge.glb?url';
 import { tag } from '../census';
@@ -47,6 +48,8 @@ const SEEN = 110;
 /** s the wreck takes to go down. */
 const FALLS = 0.5;
 const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), FROM = new THREE.Vector3(), TURN = new THREE.Quaternion();
+/** The ram once he has let go of it: u from him to his left, turns (radians) out from the way he faces, and s it falls. */
+const LIES = 2.6, ASIDE_LIES = -0.35, DROPS = 0.55;
 /** s of a swing in which the ram still comes from his shoulder into his hands, and how fast it goes there and back (a share a second). */
 const TAKES_UP = 0.3, EASE = 14;
 const smooth = (k: number): number => { const c = Math.max(0, Math.min(1, k)); return c * c * (3 - 2 * c); };
@@ -75,6 +78,11 @@ function pool(k: number, x: number, y: number, ground: Ground): THREE.BufferGeom
     if (r) { const m = (n + 1) % N, b = (r - 1) * N; index.push(b + n, b + m, b + n + N, b + m, b + m + N, b + n + N); }
   } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(index); g.computeVertexNormals(); return g;
+}
+/** `o` lies as the ground does within 1.4 u of (x, y), and clear of it as it is drawn. */
+function leans(o: THREE.Object3D, x: number, y: number, ground: Ground): void {
+  const d = 1.4, e = ground(x + d, y).y, w = ground(x - d, y).y, s = ground(x, y + d).y, n = ground(x, y - d).y;
+  const X = o.position.x, Z = o.position.z; o.position.y = Math.max(o.position.y, (e + w + s + n) / 4) + Math.max(clearOf(X, Z), clearOf(X - d, Z), clearOf(X, Z + d)); o.quaternion.setFromUnitVectors(UP, new THREE.Vector3(w - e, 2 * d, n - s).normalize());
 }
 /** Dark water in a hole: a bowl that is black in the middle and catches the sky at its rim. */
 function hollow(): THREE.BufferGeometry {
@@ -197,7 +205,7 @@ export class WarWagonView {
     const m = moment(w);
     this.rides(q, x, y, t, (q.doesT + alpha) / 60 + (m?.name === 'letterNot' ? m.t : 0), ground);
     if (!wrecked) this.panes.forEach((p, k) => { p.group.visible = true; p.sync(q.ice[k], dt); }); else for (const p of this.panes) p.group.visible = false;
-    this.holds(w, q, alpha, dt, hands);
+    this.holds(w, q, alpha, dt, hands, drawnAt, ground);
     this.pulls(w, q, ground, hands);
     this.stands(q, t, dt); { const g = markerOf(w.def, 'sledge-gate')!; this.fort.sync(w, q, g.x, g.y + SLEDGE.long + SLEDGE.ram, t, ground); }
     this.sprays(q, x, y, dt, ground);
@@ -209,7 +217,7 @@ export class WarWagonView {
     const g = markerOf(w.def, 'sledge-gate')!;
     this.gate.position.copy(ground(g.x, g.y + SLEDGE.long + SLEDGE.ram));
     this.ruts(markerOf(w.def, 'sledge-top')!, g, ground);
-    this.holes.children.forEach((h, k) => { const m = markerOf(w.def, HOLES[k]); h.visible = !!m; if (!m) return; h.position.copy(ground(m.x, m.y)); const ice = h.getObjectByName('ice') as THREE.Mesh | undefined; if (ice) { ice.geometry.dispose(); ice.geometry = pool(k, m.x, m.y, ground); } });
+    this.holes.children.forEach((h, k) => { const m = markerOf(w.def, HOLES[k]); h.visible = !!m; if (!m) return; h.position.copy(ground(m.x, m.y)); leans(h, m.x, m.y, ground); const ice = h.getObjectByName('ice') as THREE.Mesh | undefined; if (ice) { ice.geometry.dispose(); ice.geometry = pool(k, m.x, m.y, ground); } });
   }
 
   private rides(q: WarNow, x: number, y: number, t: number, since: number, ground: Ground): void {
@@ -223,14 +231,24 @@ export class WarWagonView {
 
   /** Whether he had the ram the frame before. */
   private had = false;
+  /** Where it was as he let go of it, if that was seen. */
+  private readonly from = new THREE.Vector3(); private readonly turn = new THREE.Quaternion(); private drops = false;
   /** The ram goes from where it was (FROM, TURN) part of the way to where it is to be. */
   private eases(dt: number): void { if (!this.had) return; const k = Math.exp(-dt * EASE); this.ram.position.lerp(FROM, k); this.ram.quaternion.slerp(TURN, k); }
   /** The ram on its cradle or in his fists, the letters, his pot. */
-  private holds(w: World, q: WarNow, alpha: number, dt: number, hands: Hands): void {
+  private holds(w: World, q: WarNow, alpha: number, dt: number, hands: Hands, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
     const wrecked = q.does === SLEDGE_DOES.wreck, does = q.lord >= 0 ? lordDoes(w, alpha, q) : null, held = q.lord >= 0 ? hands.boneAt(q.lord, 'held') : null, fists = q.lord >= 0 ? hands.fists(q.lord) : null, yaw = Math.PI / 2 - (q.lord >= 0 ? w.bodies.face[q.lord] : 0.25) * Math.PI * 2, m = moment(w);
     const on = (o: THREE.Object3D, bone: THREE.Object3D): void => { bone.matrixWorld.decompose(o.position, o.quaternion, W); };
     if (!wrecked) { this.ram.position.set(0, RAM.high, RAM.ahead).applyMatrix4(this.wagon.matrixWorld); this.ram.quaternion.copy(this.wagon.quaternion); }
-    else if (q.phase === SLEDGE_PHASE.won || does?.move === 'snatch' || !fists) { if (q.phase === SLEDGE_PHASE.won) { this.ram.position.y = Math.max(this.wagon.position.y + 0.4, this.ram.position.y - dt * 4); this.ram.rotation.x = 0; } }
+    else if (q.phase === SLEDGE_PHASE.won && q.lord >= 0) {
+      // he lets go of it (in the moment, which stops the fight's clock) and it lies in the snow at his left, clear of him as he sits
+      const at = drawnAt(q.lord), sits = -ASIDE, way = sits - ASIDE_LIES, fx = Math.sin(way), fz = Math.cos(way), x = at[0] + Math.cos(sits) * LIES, y = at[1] - Math.sin(sits) * LIES;
+      if (this.had) { this.from.copy(this.ram.position); this.turn.copy(this.ram.quaternion); this.drops = true; }
+      const fore = ground(x + fx * 2, y + fz * 2).y, aft = ground(x - fx * 2, y - fz * 2).y, k = this.drops ? smooth(((q.t + alpha) / 60 + (m ? m.t : 9)) / DROPS) : 1;
+      this.ram.position.copy(ground(x, y)); this.ram.position.y = (fore + aft) / 2 + 0.42;
+      this.ram.quaternion.setFromAxisAngle(UP, way).multiply(Q.setFromAxisAngle(V.set(1, 0, 0), -Math.atan2(fore - aft, 4)));
+      if (k < 1) { const high = this.from.y; this.ram.position.lerp(this.from, 1 - k); this.ram.position.y = high + (this.ram.position.y - high) * k; this.ram.quaternion.slerp(this.turn, 1 - k); }
+    } else if (q.phase === SLEDGE_PHASE.won || does?.move === 'snatch' || !fists) { /* (as it was) */ }
     else if (held && does?.move === 'swing') { FROM.copy(this.ram.position); TURN.copy(this.ram.quaternion); on(this.ram, held); if (does.t < TAKES_UP) this.eases(dt); }
     else {
       // along his left side, away from his reader, from that fist, and up there from where the blow ended without a jump
@@ -239,6 +257,7 @@ export class WarWagonView {
       this.ram.quaternion.setFromAxisAngle(UP, yaw).multiply(Q.setFromAxisAngle(V.set(1, 0, 0), -0.35));
       this.eases(dt);
     }
+    if (q.phase !== SLEDGE_PHASE.won) this.drops = false;
     this.had = wrecked && !!fists && q.phase === SLEDGE_PHASE.foot && does?.move !== 'snatch';
     const reader = q.reader >= 0 ? hands.fists(q.reader) : null, own = q.reader >= 0 ? hands.boneAt(q.reader, 'held') : null, reads = !!m && m.name.startsWith('letter') && !(m.name === 'letterNot' && does?.move === 'snatch');
     this.letters[0].visible = reads && !!reader; if (reads && reader) { if (own) { on(this.letters[0], own); this.letters[0].scale.copy(own.scale); /* (it folds) */ } else { this.letters[0].position.copy(reader[0]).add(reader[1]).multiplyScalar(0.5); this.letters[0].position.y += 0.25; } }

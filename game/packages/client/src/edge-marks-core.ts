@@ -75,8 +75,8 @@ function threat(w: World, i: number, mine: (seat: number) => boolean): boolean {
 /** Is body i an enemy that a red arrow points to when off screen: a threat (above), and none of those who only wait, work or are after others? */
 export function coming(w: World, i: number, mine: (seat: number) => boolean): boolean {
   const b = w.bodies;
-  // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders, the shield fight's runners (their fires show the way), the harbor's goblins at their places and its statues, and those still after the harbor's people: no threat
-  return !(b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || (w.flame && isTorchbearer(w, i)) || drillBody(b.arch[i]) || standsBy(b.arch[i]) || b.arch[i] === ARCH.heap || idles(w, i) || atWork(w, i) || lurks(w, i) || chases(w, i)) && threat(w, i, mine);
+  // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders, the shield fight's runners (their fires show the way), the harbor's goblins at their places and its statues, the warlord (he has a mark of his own while he fights), and those still after the harbor's people: no threat
+  return !(b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || (w.flame && isTorchbearer(w, i)) || drillBody(b.arch[i]) || standsBy(b.arch[i]) || b.arch[i] === ARCH.heap || idles(w, i) || isLord(w, i) || atWork(w, i) || lurks(w, i) || chases(w, i)) && threat(w, i, mine);
 }
 
 /** The marks for everything worth knowing about that is off screen; `k`: screen px per px of a view 1080 high; `at`: where body i is drawn;

@@ -8,7 +8,7 @@ import { marker } from './folk';
 import { len } from './geom';
 import type { Mode, Rest } from './mode';
 import { markerOf } from './room';
-import { SLEDGE_PHASE, blowsAtIce, friendPost, isLord, lordShut, lordTakes, newSledge, sledgeAgain, sledgeForgets, sledgeOn, sledgeRest, sledgeSleeps, tickSledge, warNow, type Army, type SledgeSite } from './sledge';
+import { SLEDGE_PHASE, blowsAtIce, friendPost, isLord, lordShut, lordTakes, lordsAfter, newSledge, sledgeAgain, sledgeForgets, sledgeOn, sledgeRest, sledgeSleeps, tickSledge, warNow, type Army, type SledgeSite } from './sledge';
 import { SLEDGE_ROOM } from './sledge-room';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { inTarn, tickTarn } from './tarn';
@@ -93,7 +93,7 @@ export function withWar(m: Mode): Mode {
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); if (here(w)) { w.sledge = newSledge(); w.buckets = newBuckets(); sledgeSleeps(w, warSite(w)); } },
-    director: (w) => { m.director(w); if (w.sledge) { if (bySlope(w, WAR.near)) tickSledge(w, warSite(w)); else sledgeSleeps(w, warSite(w)); const job = dipJob(w); if (job) tickBuckets(w, job); tickTarn(w); } },
+    director: (w) => { m.director(w); if (w.sledge) { if (bySlope(w, WAR.near) || (sledgeOn(w) && lordsAfter(w))) tickSledge(w, warSite(w)); else sledgeSleeps(w, warSite(w)); const job = dipJob(w); if (job) tickBuckets(w, job); tickTarn(w); } },
     brittle: (w, c) => (!!w.sledge && inTarn(w, c)) || (m.brittle?.(w, c) ?? false),
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.sledge ? [w.sledge] : []), ...(w.buckets ? [w.buckets] : [])],
     share: (w, i, src) => lordTakes(w, i, src) * (m.share?.(w, i, src) ?? 1),

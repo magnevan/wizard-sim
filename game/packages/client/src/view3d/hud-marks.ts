@@ -123,7 +123,7 @@ export class HudMarks {
     }
   }
 
-  /** The health bar over each hurt (or burning, or chilled) body: 12 px wide (a brute's 18). */
+  /** The health bar over each hurt (or burning, or chilled) body: 12 px wide (a brute's 18, the warlord's 34). */
   private bars(c: X.Ctx, w: World, v: MarkView): void {
     const b = w.bodies;
     for (let i = 0; i < MAX_BODIES; i++) {
@@ -133,7 +133,7 @@ export class HudMarks {
       const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i));
       if (Number.isNaN(p.x)) continue;
       const own = normalHp(w, i), more = b.maxHp[i] - own, has = Math.max(0, Math.min(own, b.hp[i])), sound = has / own;
-      const wd = (b.arch[i] === ARCH.brute || b.arch[i] === ARCH.carrier || b.arch[i] === ARCH.chief) && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
+      const wd = b.arch[i] === ARCH.warlord ? 34 : (b.arch[i] === ARCH.brute || b.arch[i] === ARCH.carrier || b.arch[i] === ARCH.chief) && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
       const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7 - archLift(w, i);
       // a Life ward: a thick gold rim round the bar while there is extra health, a thin dull one when it is spent
       if (more > 0 && b.hp[i] <= own + 0.5) X.rect(c, x - 2, y - 2, wd + 4, cold ? 7 : 6, '#94702f');

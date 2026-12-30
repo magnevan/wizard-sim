@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Wizard Sim recording</title>
+  <meta name="claude:search" content="Playable recordings of Wizard Sim fights: watch, pause, slow down and move through a fight">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root { color-scheme: dark; --ink: #ece6d8; --dim: #a59f92; --line: #3a3946; --bg: #17161d; --gold: #e8b95a; }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.35 system-ui, sans-serif; overflow: hidden; }
+    #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+    #head { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
+    #pick { flex: 1; min-width: 0; max-width: 520px; height: 44px; padding: 0 10px; background: #22212b; color: inherit; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 16px; text-overflow: ellipsis; }
+    #pick:disabled { opacity: 1; border-color: transparent; background: none; appearance: none; padding: 0; }
+    #view { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #1d2027; touch-action: none; }
+    #view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    #wait { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; background: var(--bg); }
+    #wait[hidden] { display: none; }
+    #wait i { display: block; width: min(260px, 70vw); height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+    #wait i::after { content: ''; display: block; height: 100%; width: calc(var(--k, 0) * 100%); background: var(--gold); }
+    #foot { padding: 4px 14px 10px; user-select: none; -webkit-user-select: none; }
+    #bar { position: relative; height: 44px; cursor: pointer; touch-action: none; }
+    #bar canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #bar:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
+    #keys { display: flex; align-items: center; gap: 6px; }
+    #keys button { min-width: 44px; height: 44px; padding: 0 10px; background: #22212b; color: inherit; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+    #keys button svg { width: 18px; height: 18px; display: block; margin: auto; fill: currentColor; }
+    #play { min-width: 60px !important; background: var(--gold) !important; color: #221a08 !important; border-color: transparent !important; }
+    #time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
+    #about { margin: 8px 0 0; min-height: 1.35em; font-size: 13px; color: var(--dim); }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header id="head"><select id="pick" aria-label="Recording"></select></header>
+    <main id="view"><div id="wait" role="status"><span id="told">Loading</span><i></i></div></main>
+    <footer id="foot">
+      <div id="bar" role="slider" tabindex="0" aria-label="Time in the recording" aria-valuemin="0"><canvas></canvas></div>
+      <div id="keys">
+        <button id="play" aria-label="Play"></button>
+        <button id="prev" aria-label="Previous spell"><svg viewBox="0 0 18 18"><path d="M2 2h3v14H2zM16 2v14L6 9z"/></svg></button>
+        <button id="next" aria-label="Next spell"><svg viewBox="0 0 18 18"><path d="M13 2h3v14h-3zM2 2v14l10-7z"/></svg></button>
+        <button id="speed" aria-label="Speed">1×</button>
+        <span id="time"></span>
+      </div>
+      <p id="about"></p>
+    </footer>
+  </div>
+  <script type="module" src="./src/recording/boot.ts"></script>
+</body>
+</html>

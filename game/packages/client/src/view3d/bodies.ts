@@ -162,6 +162,15 @@ export class Bodies3D {
   }
 
   /** Call right before each shown sim step (interpolation runs from these positions). */
+  /** Forget everybody: the world was put to another moment, which can be an earlier one (recording/stage.ts). */
+  startOver(): void {
+    for (const d of this.falls) this.free(d.shown);
+    this.falls.length = 0; this.frozenPose.clear(); this.lastFx = []; this.risenAt.fill(-1e6);
+    for (let i = 0; i < MAX_BODIES; i++) this.release(i);
+    this.track = new BodyTrack();
+    this.track.onFall = (f) => this.onFall(f);
+  }
+
   beforeStep(real: World): void { this.track.beforeStep(real); }
   /** What another effect does to body i, drawn at sim (x, y), this frame (the infusion: fx/infusion.ts bodyFx). */
   fx: ((i: number, x: number, y: number) => BodyFx | null) | null = null;

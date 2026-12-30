@@ -65,6 +65,8 @@ export const YOKE = {
   lull: 3,
   /** u past the yard's edge that everybody has to be, and s, for the round to start over; and s with everybody down. */
   leaves: 6, away: 6, down: 2.5,
+  /** u past the yard's edge that whoever came by themselves counts as come. */
+  counts: 10,
   /** u from him that a goblin reaches the bell on the ground, and × its own pace that it runs there and away with it. */
   grabs: 1, runs: 1.25,
   /** u from the hook that the bell can be hung up. */
@@ -85,10 +87,13 @@ const COMES: readonly (readonly { arch: number; most: readonly number[]; every: 
 export const YOKE_SAYS = [
   '', 'Have you seen an ox? Brown. Quite small.', 'He was small when he left.', "The bell! He'll pull for it!", 'That one is tight! Cut it!', "It's open! Hit the yoke!",
   "Keep him walking! It can't hold him then!", 'He stops for thorns! Burn them!', 'The hook, by the door! Hang up his bell!', 'Get those ferns off his legs!', "Well. You're late.",
+  "It's gone quiet, that stone. You have it. I need the bucket.",
 ] as const;
-const SAYS = { asks: 1, small: 2, bell: 3, tight: 4, open: 5, walk: 6, thorns: 7, hook: 8, ferns: 9, late: 10 } as const;
-/** s a line stands, and s before she says the same again. */
-export const YOKE_TALK = { stands: 3.6, again: 14 } as const;
+const SAYS = { asks: 1, small: 2, bell: 3, tight: 4, open: 5, walk: 6, thorns: 7, hook: 8, ferns: 9, late: 10, gift: 11 } as const;
+/** The number of the line with which she hands the party something. */
+export const YOKE_GIFT: number = SAYS.gift;
+/** s a line stands, and s before she says the same again; s into the line with which she hands something over that it changes hands, and u from her at which there is somebody to give it to. */
+export const YOKE_TALK = { stands: 3.6, again: 14, hands: 1.2, near: 12 } as const;
 
 type Spot = { readonly x: number; readonly y: number };
 /** Where it is fought. */
@@ -139,15 +144,23 @@ export function yokeNow(w: World): YokeNow | null {
   return { phase: st[S.phase], t: st[S.t], round: st[S.round], hp: at[A.max] ? at[A.hp] / at[A.max] : 1, open: yokeOpen(w), roots, ferns, body: st[S.body] - 1, cut: st[S.cut], line: st[S.line], lineT: w.clock[0] - st[S.lineAt] };
 }
 /** Where it is fought in this world, for whoever draws it. */
-export const yokeSite = (w: World): YokeSite | undefined => w.mode.yokeAt?.(w);
+export const yokeSite = (w: World): YokeSite | undefined => (w.yoke ? w.mode.yokeAt?.(w) : undefined);
 /** What Turid says now, for the box over her head. */
 export function yokeLine(w: World): FolkLine | undefined {
   const st = w.yoke?.state, at = yokeSite(w)?.turid;
   if (!st || !at || !st[S.line] || w.clock[0] - st[S.lineAt] >= T(YOKE_TALK.stands)) return undefined;
   return { key: `yoke-${st[S.line]}-${st[S.lineAt]}`, who: 'Turid', text: YOKE_SAYS[st[S.line]], body: -1, at: [at.x, at.y] };
 }
+/** Does he sleep at his door, the yoke off him? */
+export const yokeHome = (w: World): boolean => !!w.yoke && w.yoke.state[S.phase] === YOKE_PHASE.sleeps;
 /** Is a round of it being fought (or the moment between two)? */
 export const yokeOn = (w: World): boolean => !!w.yoke && w.yoke.state[S.phase] >= YOKE_PHASE.gathers && w.yoke.state[S.phase] <= YOKE_PHASE.lull;
+/** Is it, with somebody there, standing or fallen? With everybody gone it waits in the yard, and the rules round about are the mode's own again. */
+export function yokeHolds(w: World): boolean {
+  const at = yokeOn(w) ? yokeSite(w) : undefined;
+  if (at) for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && len(w.bodies.x[s] - at.mid.x, w.bodies.y[s] - at.mid.y) < at.r + YOKE.leaves) return true;
+  return false;
+}
 /** Can the yoke be hurt? */
 export function yokeOpen(w: World): boolean {
   const st = w.yoke!.state;
@@ -172,6 +185,8 @@ export const yokeWantsHook = (w: World): boolean => !!w.yoke && w.yoke.state[S.p
 const stands = (w: World, s: number): boolean => !!w.seats.active[s] && w.bodies.kind[s] === KIND.wizard && alive(w, s) && !w.bodies.downed[s];
 /** Is a wizard on their feet within `d` u of a spot? */
 function anyNear(w: World, p: Spot, d: number): boolean { for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && len(w.bodies.x[s] - p.x, w.bodies.y[s] - p.y) < d) return true; return false; }
+/** The seat who stands nearest a spot, or -1. */
+function nearestTo(w: World, p: Spot): number { let best = -1, bd = Infinity; for (let s = 0; s < MAX_SEATS; s++) { const d = stands(w, s) ? len(w.bodies.x[s] - p.x, w.bodies.y[s] - p.y) : Infinity; if (d < bd) { bd = d; best = s; } } return best; }
 /** Does seat s count for the round? Whoever has left does not, unless nobody is at the keys at all. */
 function counts(w: World, s: number): boolean { if (atKeys(w, s)) return true; for (let q = 0; q < MAX_SEATS; q++) if (atKeys(w, q)) return false; return !!w.seats.active[s]; }
 function playedNear(w: World, p: Spot, d: number): boolean { for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && counts(w, s) && len(w.bodies.x[s] - p.x, w.bodies.y[s] - p.y) < d) return true; return false; }
@@ -340,7 +355,8 @@ function tickComes(w: World, site: YokeSite): void {
   COMES[st[S.round]].forEach(({ arch, most, every, singly }, g) => {
     if (st[S.came + g] > 0) { st[S.came + g]--; return; }
     let n = 0;
-    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === arch && b.hp[i] > 0) n++;
+    // (those of a fight elsewhere on the same land are no part of it)
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === arch && b.hp[i] > 0 && (tag[i] || len(b.x[i] - site.mid.x, b.y[i] - site.mid.y) < site.r + YOKE.counts)) n++;
     const p = Math.max(0, Math.min(3, party - 1)), want = singly ? Math.min(n + 1, most[p]) : most[p];
     if (n >= want) { st[S.came + g] = T(1); return; }
     st[S.came + g] = T(every[p]);
@@ -462,15 +478,16 @@ export function resetYoke(w: World): void {
   q.state.fill(0); q.at.fill(0); q.tag.fill(0);
 }
 
-function director(w: World, site: YokeSite, ready: (w: World) => boolean): void {
+function director(w: World, site: YokeSite, { ready, asked, gives }: YokeRules): void {
   const { state: st, at, tag } = w.yoke!, b = w.bodies, ox = hasOx(w) ? oxNow(w) : null;
   st[S.t]++;
   if (!ox) return;
   const phase = st[S.phase];
   if (phase === YOKE_PHASE.waits) {
-    if (anyNear(w, site.turid, 12) && !st[S.said + SAYS.asks]) say(w, SAYS.asks);
+    if (asked) { /* she has asked already, somewhere else */ }
+    else if (anyNear(w, site.turid, 12) && !st[S.said + SAYS.asks]) say(w, SAYS.asks);
     else if (st[S.line] === SAYS.asks && w.clock[0] - st[S.lineAt] > T(5) && !st[S.said + SAYS.small]) say(w, SAYS.small);
-    if (!ready(w) || len(ox.chest[0] - site.mid.x, ox.chest[1] - site.mid.y) > site.r - 4 || !anyNear(w, site.mid, site.r)) return;
+    if (!(ready?.(w) ?? true) || len(ox.chest[0] - site.mid.x, ox.chest[1] - site.mid.y) > site.r - 4 || !anyNear(w, site.mid, site.r)) return;
     setOut(w, 0, true); to(w, YOKE_PHASE.gathers); say(w, SAYS.small);
     return;
   }
@@ -478,11 +495,17 @@ function director(w: World, site: YokeSite, ready: (w: World) => boolean): void 
     // those who are left run back where they came from, and are gone once out of sight
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (tag[i]) { const f = site.ways[(tag[i] >> 2) % site.ways.length].from; if (b.kind[i] !== KIND.enemy || len(b.x[i] - f.x, b.y[i] - f.y) < 3) { gone(w, i, b.arch[i]); tag[i] = TAG.none; } }
     if (phase === YOKE_PHASE.home && (len(ox.chest[0] - site.door.x, ox.chest[1] - site.door.y) < 1.3 || (st[S.t] > T(3) && ox.does === OX_DOES.stands) || st[S.t] > T(20))) { to(w, YOKE_PHASE.sleeps); say(w, SAYS.late); }
+    if (phase === YOKE_PHASE.sleeps && st[S.t] > T(YOKE_TALK.stands + 1) && !st[S.said + SAYS.small] && anyNear(w, site.turid, YOKE_TALK.near)) say(w, SAYS.small);
+    // (the last thing she says, once she has said that and somebody is with her: the stone that woke all of it)
+    if (gives && phase === YOKE_PHASE.sleeps) {
+      if (!st[S.said + SAYS.gift]) { if (st[S.said + SAYS.small] && w.clock[0] - st[S.lineAt] > T(YOKE_TALK.stands + 0.6) && anyNear(w, site.turid, YOKE_TALK.near)) say(w, SAYS.gift); }
+      else if (st[S.line] === SAYS.gift && w.clock[0] - st[S.lineAt] === T(YOKE_TALK.hands)) gives(w, nearestTo(w, site.turid));
+    }
     return;
   }
-  // walked away, or all fallen: the round starts over
+  // walked away, or all fallen there: the round starts over
   st[S.away] = playedNear(w, site.mid, site.r + YOKE.leaves) ? 0 : st[S.away] + 1;
-  st[S.down] = allDown(w) || !anyPlayedUp(w) ? st[S.down] + 1 : 0;
+  st[S.down] = yokeHolds(w) && (allDown(w) || !anyPlayedUp(w)) ? st[S.down] + 1 : 0;
   if (st[S.down] > T(YOKE.down)) { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.downed[s]) getUp(w, s, 1); forgetFalls(w); startsOver(w, site); return; }
   if (st[S.away] === T(YOKE.away)) { startsOver(w, site); st[S.away] = T(YOKE.away); return; }
   // the yoke's own body: always where his neck is, and with no more health lost than it was open for
@@ -566,15 +589,31 @@ function bids(w: World, site: YokeSite): { to?: readonly [number, number]; lies?
   }
 }
 
-/** A mode with the fight in it, at `site`. `ready`: may it begin, once he and they are in the yard? It goes inside withOx and withCarry. */
-export function withYoke(m: Mode, site: (w: World) => YokeSite, ready: (w: World) => boolean = () => true): Mode {
+/** Is nobody left in the yard who came there for something else? */
+export function yardClear(w: World, site: YokeSite): boolean {
+  const b = w.bodies;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && len(b.x[i] - site.mid.x, b.y[i] - site.mid.y) < site.r + 4) return false;
+  return true;
+}
+export interface YokeRules {
+  /** May it begin, once he and they are in the yard? */
+  readonly ready?: (w: World) => boolean;
+  /** Only worlds of the mode for which this holds have it. */
+  readonly when?: (w: World) => boolean;
+  /** What she gives the party once he sleeps at his door goes to seat `to`, or -1 where nobody stands. She says so just before. */
+  readonly gives?: (w: World, to: number) => void;
+  /** Turid has asked about her ox before they come to the yard. */
+  readonly asked?: boolean;
+}
+/** A mode with the fight in it, at `site`. It goes inside withOx and withCarry. */
+export function withYoke(m: Mode, site: (w: World) => YokeSite, rules: YokeRules = {}): Mode {
   const mine = (w: World, i: number): boolean => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.yoke;
   return {
     ...m,
     yokeAt: site,
     thornsMay: (w, x1, y1, x2, y2) => !(w.yoke && yokeOn(w)) || thornsMay(w, x1, y1, x2, y2),
-    state: (w, opts) => { m.state?.(w, opts); w.yoke = newYoke(); },
-    director: (w) => { m.director(w); if (w.yoke) director(w, site(w), ready); },
+    state: (w, opts) => { m.state?.(w, opts); if (rules.when?.(w) ?? true) w.yoke = newYoke(); },
+    director: (w) => { m.director(w); if (w.yoke) director(w, site(w), rules); },
     late: (w) => { m.late?.(w); if (w.yoke && yokeOn(w) && hasOx(w)) tramples(w, oxNow(w)!); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.yoke ? [w.yoke] : [])],
     ox: { bids: (w) => (w.yoke ? bids(w, site(w)) : undefined), held: (w, x, y, nx, ny) => (w.yoke && yokeOn(w) ? heldTo(w, site(w), x, y, nx, ny) : undefined), keeps: (w) => (w.yoke && yokeOn(w) ? YOKE.keeps : undefined), steady: (w) => !!w.yoke && yokeOn(w) },

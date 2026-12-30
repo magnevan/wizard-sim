@@ -7,6 +7,7 @@ topic: Enemies
 
 **Decision.** A boar paws the ground while its line shows, lowers its head and runs the line to its end. Whoever is in the way is hurt and thrown aside. Behind it a hedge of thorns comes up that stands for some seconds and shuts off the ground, for you and for them.
 
+- **The warning is his pawing.** The line on the ground is only scuffed earth with soft edges that darkens a little as he is about to go, by [the rule for warnings](2026-12-26-quiet-warnings.md).
 - **Bait it.** Run into a wall, a rock or a friend's stone wall and it is dazed for a while and loses a fifth of its health; the wall breaks. A wizard in a coat of Earth stops one the same way. A force field stops it without hurting it. It starts only with a clear line to you, so the wall has to go up while it paws, or the rock has to be behind you; behind a closed ring of stone they wait.
 - **Open the line.** Fire burns a gap, and so does anything else that breaks a hedge. A boar that is on fire leaves none.
 - **Water.** Nothing grows in water, on ice or on burning ground.

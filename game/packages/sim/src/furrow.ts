@@ -13,7 +13,7 @@ import { canAct } from './cast';
 import { T } from './config';
 import { elementName } from './elements';
 import { withEnemyMagic } from './enemy-magic';
-import { byYokeHook, hangBell, resetYoke, startYoke, withYoke, yokeNow, yokeOn, YOKE_PHASE, type YokeSite } from './furrow-yard';
+import { byYokeHook, hangBell, yardClear, resetYoke, startYoke, withYoke, yokeNow, yokeOn, YOKE_PHASE, type YokeSite } from './furrow-yard';
 import { len } from './geom';
 import { BTN, type PlayerInput } from './input';
 import type { Mode } from './mode';
@@ -25,7 +25,7 @@ import { ROUTE } from './route';
 import { tickSink } from './sink';
 import { spawnEnemy } from './spawn';
 import { atan2Turns } from './trig';
-import { KIND, MAX_SEATS, alive, fullRunes, newSinks, type World } from './world';
+import { KIND, MAX_SEATS, fullRunes, newSinks, type World } from './world';
 
 export const FURROW = {
   /** s that he sleeps until the room starts over. */
@@ -119,12 +119,6 @@ function hang(w: World, inputs: readonly PlayerInput[]): number {
   return used;
 }
 
-/** Is nobody left of the goblins who waited in the yard? */
-function yardClear(w: World): boolean {
-  const b = w.bodies, s = furrowSite(w);
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && len(b.x[i] - s.mid.x, b.y[i] - s.mid.y) < s.r + 4) return false;
-  return true;
-}
 /** The yoke's round `round`, with the ox and the party in the yard and nobody else about. */
 function startRound(w: World, round: number): void {
   const s = furrowSite(w), b = w.bodies;
@@ -156,4 +150,4 @@ export const FURROW_MODE: Mode = withEnemyMagic(withCarry(withOx(withYoke({
     { id: 'yoke-2', name: 'The yoke: keep him walking', apply: (w) => startRound(w, 1) },
     { id: 'yoke-3', name: 'The yoke: hang up the bell', apply: (w) => startRound(w, 2) },
   ],
-}, furrowSite, yardClear)), hang));
+}, furrowSite, { ready: (w) => yardClear(w, furrowSite(w)) })), hang));

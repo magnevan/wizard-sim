@@ -44,7 +44,8 @@ export function brush({ walk, kind, level, joined = (a, b) => level[a] === level
     laid.push([x, y, r]); n++;
     // (where the land is burnt no bush grows, and stones say where the open ground ends)
     const burnt = bare(x, y) === 'burnt' && piece.startsWith('setpiece.');
-    const scale = piece.startsWith('dress') ? 0.6 + roll() * 0.3 : tall ? TALL.scale + roll() * TALL.more : loose(o) ? 0.85 + roll() ** 2 * 0.9 : 0.8 + roll() * 0.5;
+    // (and beside a road out nothing tall: it would hide whoever walks there)
+    const scale = piece.startsWith('dress') ? 0.6 + roll() * 0.3 : tall ? TALL.scale + roll() * TALL.more : loose(o) ? Math.min(0.85 + roll() ** 2 * 0.9, 0.35 + roadNear(x, y) / 9) : 0.8 + roll() * 0.5;
     objects.push({ id: `hem-${n}`, kind: 'loose', piece: burnt ? 'dress.dry-boulder' : piece, at: at(x, y), h: high(k), bearing: Math.round(bearing), scale: +(burnt ? 0.45 + 0.25 * scale : scale).toFixed(2) });
   }
   return n;

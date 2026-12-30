@@ -126,7 +126,7 @@ export class CapView {
   /** The HUD was hidden: what came in meanwhile doesn't pop. */
   forget(): void { this.whole = -1; }
 
-  /** The line in place of pips (Sigil's free Bindings; a big pool's count); empty clears it. */
+  /** The line in place of pips (a big pool's count); empty clears it. */
   setFree(text: string): void {
     if (text === this.freeText) return;
     this.freeText = text;
@@ -141,7 +141,7 @@ export class CapView {
     this.gem.className = `gem${is ? ' ' + is : ''}`;
   }
 
-  /** No pips at all (Shield and Sigil). */
+  /** No pips at all (Shield). */
   noPool(): void {
     if (this.pipN !== 0) { this.pipN = 0; this.pips.replaceChildren(); this.on = []; }
   }

@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BIND } from '@wizard-sim/sim';
 import { BarDelta, DELTA } from '../src/bar-delta';
-import { orderSlots } from '../src/slot-order';
 
 const run = (b: BarDelta, k: number, secs: number, hz: number): void => { for (let i = 0; i < secs * hz; i++) b.step(k, 1 / hz); };
 
@@ -45,14 +43,5 @@ describe('bar delta cues', () => {
     const b = new BarDelta(); b.step(1, 0.016); b.step(0.2, 5);
     expect(b.chunk).toBeGreaterThan(0.9);
     b.forget(); b.step(0.7, 0.016); expect(b.fill).toBe(0.7); expect(b.chunk).toBe(0.7);
-  });
-});
-
-describe('binding order', () => {
-  it('puts held first, cooling longest-first, then free, so a finishing ring becomes free where it stands', () => {
-    const out = orderSlots([[BIND.cooling, 10], [BIND.free, 0], [BIND.turret, 0], [BIND.cooling, 90], [BIND.cooling, 40]]);
-    expect(out.map(([k, t]) => `${k}:${t}`)).toEqual([`${BIND.turret}:0`, `${BIND.cooling}:90`, `${BIND.cooling}:40`, `${BIND.cooling}:10`, `${BIND.free}:0`]);
-    const after = orderSlots([[BIND.free, 0], [BIND.turret, 0], [BIND.cooling, 90], [BIND.cooling, 40], [BIND.free, 0]]);
-    expect(after.findIndex(([k]) => k === BIND.free)).toBe(3); // the ring that was 4th is still 4th
   });
 });

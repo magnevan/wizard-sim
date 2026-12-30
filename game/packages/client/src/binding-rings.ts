@@ -1,11 +1,10 @@
 /**
- * The Bindings on the HUD, a ring each, at the start of the row over the keys: what it holds (an aura's ring empties with its time), its cooldown sweeping round.
- * One on a friend is ringed in their colour, one on a soldier in steel. A free one has no ring: the Sigil key counts them; stone armour is a shield among the wards (ward-chips.ts). A click on one that holds something ends that thing, wherever it is.
+ * The Bindings on the HUD, a ring each, at the start of the row over the keys: what it holds (an aura's ring empties with its time).
+ * One on a friend is ringed in their colour, one on a soldier in steel. One that is free or coming back has no ring: the Sigil key says that, as a rune's key does; stone armour is a shield among the wards (ward-chips.ts). A click on one that holds something ends that thing, wherever it is.
  * why: design/2026-12-26-buffs-and-bindings-on-the-hud
  */
-import { AURA_SLOTS, BIND, CASTING, STRUCT, T, bindingSlots, bindingsHeld, elementName, isHaste, wearerAt, type Held, type World } from '@wizard-sim/sim';
+import { AURA_SLOTS, BIND, STRUCT, T, bindingsHeld, elementName, isHaste, wearerAt, type Held, type World } from '@wizard-sim/sim';
 import { CLICK_REST, el as mk, hudUrl, img } from './hud-style';
-import { orderSlots } from './slot-order';
 import { CHIP, PITCH, auraEls, auraTitle, wearerLight, wearerName } from './ward-chips';
 
 /** What each kind of Binding holds, as its icon. */
@@ -52,21 +51,19 @@ export class BindingRings {
     this.world = w; this.you = i;
     const rings = ringsHeld(w, i);
     this.held = rings.map((r) => r.h); this.places = rings.map((r) => r.place);
-    const list = orderSlots(bindingSlots(w, i)).filter(([kind]) => kind !== BIND.free && kind !== BIND.stone); // (held ones first, in bindingsHeld's order)
-    if (list.length !== this.count) this.lay(list.length);
+    if (this.held.length !== this.count) this.lay(this.held.length);
     this.slots.forEach((sl, p) => {
-      const [kind, left] = list[p], h = this.held[p];
-      const held = kind !== BIND.free && kind !== BIND.cooling;
-      const share = kind === BIND.cooling ? 1 - left / T(CASTING.bindCooldown) : kind === BIND.aura ? Math.min(1, w.seats.aura[h.at] / T(STRUCT.auraTime)) : -1;
+      const h = this.held[p], kind = h.kind;
+      const share = kind === BIND.aura ? Math.min(1, w.seats.aura[h.at] / T(STRUCT.auraTime)) : -1;
       const prog = share < 0 ? -1 : Math.round(share * 100);
       const uses = kind === BIND.weapon ? w.seats.weaponUses[i] : 0;
       const el = kind === BIND.aura ? auraEls(w, h.at)[0] : 0;
-      const icon = kind === BIND.cooling ? 'sigil' : !held ? '' : kind === BIND.aura && isHaste(w, h.at) ? 'b-haste' : el ? elementName(el) : ICON[kind] ?? 'b-glyph';
+      const icon = kind === BIND.aura && isHaste(w, h.at) ? 'b-haste' : el ? elementName(el) : ICON[kind] ?? 'b-glyph';
       const on = kind === BIND.aura ? wearerAt(w, h.at, AURA_SLOTS) : i, tint = on === i ? '' : wearerLight(on);
       const key = `${kind}:${prog}:${uses}:${icon}:${tint}`;
       if (key === sl.key) return;
       sl.key = key;
-      for (const [cls, on] of [['held', held], ['cool', kind === BIND.cooling], ['timed', kind === BIND.aura]] as const) sl.root.classList.toggle(cls, on);
+      sl.root.classList.toggle('timed', kind === BIND.aura);
       if (tint !== sl.tint) { sl.tint = tint; sl.root.classList.toggle('friend', !!tint); sl.root.style.setProperty('--team', tint); }
       if (prog >= 0) sl.root.style.setProperty('--p', `${prog}%`);
       if (icon && icon !== sl.icon) { sl.icon = icon; sl.what.src = hudUrl(icon); }
@@ -79,7 +76,7 @@ export class BindingRings {
   private lay(n: number): void {
     this.count = n; this.over = -1; this.said = ''; this.tip.classList.remove('on');
     this.slots = Array.from({ length: n }, (_, p) => {
-      const what = img('b-weapon', 'what'), uses = mk('div', 'uses'), root = mk('div', 'slot', img('ring', 'base'), img('ring-lit', 'lit'), what, uses, mk('div', 'x', '✕'));
+      const what = img('b-weapon', 'what'), uses = mk('div', 'uses'), root = mk('div', 'slot held', img('ring', 'base'), img('ring-lit', 'lit'), what, uses, mk('div', 'x', '✕'));
       root.style.cssText = `left:${p * PITCH + (PITCH - RING) / 2}px;top:${(CHIP - RING) / 2}px;width:${RING}px;height:${RING}px;`;
       return { root, what, uses, key: '', icon: 'b-weapon', tint: '' };
     });

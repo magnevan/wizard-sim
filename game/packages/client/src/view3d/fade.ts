@@ -34,6 +34,7 @@ import { onOption, opt } from '../dev-options';
 import { stubOf } from './fade-stub';
 import type { Occluder } from './kit-scene';
 import { partsOf, RayIndex, type Part } from './ray-index';
+import { programKey } from '../world/program-key';
 
 /**
  * The fade's knobs, in one place; `?fadeKnobs=ghost=0.1,in=0.2` (Tune › URL options › Fade knobs) overrides any of them live.
@@ -325,7 +326,7 @@ const WHOLE: VolUniforms = { ...NO_VOLS, cutFoes: { value: 0 } };
  * takes NO_VOLS: one program for both (without `fadeVol` a vertex reads 0, a volume that never fades there).
  */
 function cutMaterial(m: THREE.Material, k: { value: number }, vol: VolUniforms): THREE.Material {
-  const c = m.clone(), prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  const c = m.clone(), prev = m.onBeforeCompile, key = programKey(m);
   if (m.defines) c.defines = { ...m.defines };   // (three's copy sets a standard material's back to its own)
   // a kit material may carry a shader patch of its own (decals, laid stones, triplanar stone): run it first
   c.onBeforeCompile = (sh, r) => {
@@ -357,7 +358,7 @@ function keepDepth(m: THREE.Material, k: { value: number }, vol: VolUniforms): T
 }
 /** A copy of a piece's material, with its program, that draws only where keepDepth has left the piece's own depth. */
 function keptOnly(m: THREE.Material): THREE.Material {
-  const c = m.clone(), key = m.customProgramCacheKey.bind(m);
+  const c = m.clone(), key = programKey(m);
   if (m.defines) c.defines = { ...m.defines };
   c.onBeforeCompile = (sh, r) => m.onBeforeCompile.call(m, sh, r);
   c.customProgramCacheKey = key;

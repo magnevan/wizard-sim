@@ -1,6 +1,7 @@
 /** What a wide land is about (tools/wilds/land-story.mjs): every trouble can be laid with the stops, villages and pieces the game has. */
 import { describe, expect, it } from 'vitest';
-import { STOPS, isCalm } from '@wizard-sim/sim';
+import { ARVID, ESKIL, RAGNA, STOPS, SUN_PRIEST, VIDAR_FOLK, isCalm } from '@wizard-sim/sim';
+import { TRIP_FOLK } from '../src/view3d/villagers';
 import kit from '../../../../tools/kit/kit.json';
 // @ts-expect-error -- a plain script without types
 import * as story from '../../../../tools/wilds/land-story.mjs';
@@ -41,13 +42,13 @@ describe("a land's trouble", () => {
 
   it('each comes up now and then, the frequent ones oftener, and a seed always deals the same', () => {
     const got: Record<string, number> = {};
-    for (let s = 1; s <= 2000; s++) { const first = dealTroubles(dice(s * 7919), 'pass')[0].name; got[first] = (got[first] ?? 0) + 1; }
+    for (let s = 1; s <= 2000; s++) for (const land of ['pass', 'chalk']) { const first = dealTroubles(dice(s * 7919), land)[0].name; got[first] = (got[first] ?? 0) + 1; }
     expect(Object.keys(got).sort()).toEqual(Object.keys(TROUBLES).filter((n) => !TROUBLES[n].green).sort());
     // (the lake lies in the green country, which is no kind of land)
     let lakes = 0; for (let s = 1; s <= 300; s++) if (dealTroubles(dice(s * 7919))[0].name === 'lake') lakes++;
     expect(lakes).toBeGreaterThan(5);
-    // (the war needs snow: elsewhere nobody is dealt it, and the rest come in the same order)
-    for (let s = 1; s <= 300; s++) { const all = dealTroubles(dice(s * 7919), 'pass').map((t) => t.name); expect(dealTroubles(dice(s * 7919)).map((t) => t.name).filter((n) => !TROUBLES[n].green)).toEqual(all.filter((n) => !TROUBLES[n].land)); }
+    // (the war needs snow and the evening class chalk: elsewhere nobody is dealt them, and the rest come in the same order)
+    for (let s = 1; s <= 300; s++) for (const land of ['pass', 'chalk']) { const all = dealTroubles(dice(s * 7919), land).map((t) => t.name); expect(dealTroubles(dice(s * 7919)).map((t) => t.name).filter((n) => !TROUBLES[n].green)).toEqual(all.filter((n) => !TROUBLES[n].land)); }
     expect(got.lamps).toBeGreaterThan(got.oath * 2);
     expect(dealTroubles(dice(5)).map((t) => t.name)).toEqual(dealTroubles(dice(5)).map((t) => t.name));
   });
@@ -61,8 +62,12 @@ describe("a land's trouble", () => {
 
   it('villages at peace have nobody to fight', () => {
     const calm = STOPS.filter(isCalm);
-    expect(calm.map((s) => s.id)).toEqual(['calm', 'calm2', 'calm-cart', 'calm-home', 'calm-gate', 'calm-leaving', 'calm-gate-left', 'calm-back', 'calm-barn', 'calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there', 'calm-egil', 'calm-egil-still', 'calm-turid', 'calm-jostein', 'calm-asta', 'calm-runner', 'calm-tormod', 'calm-borghild', 'calm-eskil', 'calm-tormod-there', 'calm-liv', 'calm-liv-home', 'calm-reidar', 'calm-arvid', 'calm-ragna', 'calm-supper', 'calm-hill']);
+    expect(calm.map((s) => s.id)).toEqual(['calm', 'calm2', 'calm-cart', 'calm-home', 'calm-gate', 'calm-leaving', 'calm-gate-left', 'calm-back', 'calm-barn', 'calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there', 'calm-egil', 'calm-egil-still', 'calm-turid', 'calm-jostein', 'calm-asta', 'calm-runner', 'calm-tormod', 'calm-borghild', 'calm-eskil', 'calm-tormod-there', 'calm-solfrid', 'calm-poles', 'calm-gaute', 'calm-vidar', 'calm-liv', 'calm-liv-home', 'calm-reidar', 'calm-arvid', 'calm-ragna', 'calm-supper', 'calm-hill']);
     // (all but the first two are people of a story, stood by region-scene.mjs beside a road and in a village, not places of their own)
     for (const s of calm) { expect(s.who.length + s.more.length + s.crews.length).toBe(0); if (s.id === 'calm' || s.id === 'calm2') expect(places[s.id].on).toBe('end'); }
   });
+});
+
+it('draws each of the named people as themselves', () => {
+  expect([ESKIL, RAGNA, ARVID, SUN_PRIEST, VIDAR_FOLK].map((k) => TRIP_FOLK[k])).toEqual(['eskil', 'ragna', 'arvid', 'sun-priest-bare', 'vidar']);
 });

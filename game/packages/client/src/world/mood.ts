@@ -12,6 +12,7 @@ import './dark-lights';
 import { DRIFT_MARGIN } from './drift-shade';
 import { WEATHER, WEATHER_DEFAULTS } from './weather';
 import { optNum } from '../dev-options';
+import { programKey } from './program-key';
 
 export interface Mood {
   /** The sun's (or moon's) strength and colour, and where it stands from the view's target (u; only the direction matters to the light). */
@@ -337,7 +338,7 @@ export function moodLitAs(from: THREE.Material, to: THREE.Material): void {
 export function moodLit(m: THREE.Material, own = false): void {
   if (patched.has(m)) return;
   patch(m);
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  const prev = m.onBeforeCompile, key = programKey(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     Object.assign(sh.uniforms, MOOD_U);

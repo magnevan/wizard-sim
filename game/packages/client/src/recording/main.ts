@@ -6,8 +6,11 @@
  */
 import { elementName } from '@wizard-sim/sim';
 import { rules } from '@wizard-sim/rules';
+import { BUILD_COMMIT, SIM_BUILD } from '../build-id';
 import type { LegFile } from '../match-log';
-import { Stage } from './stage';
+import type { LandStage } from './land-stage';
+import { unpack } from './pack';
+import { Stage, type Watched } from './stage';
 import { Tape } from './tape';
 
 /** `used`: the materials the recordings draw with (Stage.usedNow), compiled before one is shown; without it each compiles as it first shows. */
@@ -25,10 +28,11 @@ const SPEEDS = [1, 0.5, 0.25, 2];
 const PLAY = '<svg viewBox="0 0 18 18"><path d="M4 1v16l13-8z"/></svg>', PAUSE = '<svg viewBox="0 0 18 18"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg>';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
-const view = $('view'), wait = $('wait'), told = $('told'), bar = $('bar'), pick = $<HTMLSelectElement>('pick'), play = $('play'), speedKey = $('speed'), time = $('time'), about = $('about');
+const view = $('view'), wait = $('wait'), told = $('told'), bar = $('bar'), pick = $<HTMLSelectElement>('pick'), play = $('play'), speedKey = $('speed'), landKey = $('land'), time = $('time'), about = $('about');
 const line = bar.querySelector('canvas')!;
 
-let stage: Stage, tape: Tape | null = null, from = 0, playing = false, speed = 1, part = 0, last = 0, dirty = true, turn = 0, firstLoad = 0, used: Set<string> | null = null;
+/** `plain`: the field, and null once the landscape has taken its place. */
+let stage: Watched, plain: Stage | null = null, land: LandStage | null = null, tape: Tape | null = null, from = 0, playing = false, speed = 1, part = 0, last = 0, dirty = true, turn = 0, firstLoad = 0, used: Set<string> | null = null, list: Listed[] = [];
 const tapes = new Map<string, Promise<{ tape: Tape; from: number }>>();
 /** The last recording asked for. */
 let before: Promise<unknown> = Promise.resolve();
@@ -45,7 +49,7 @@ async function fetched(file: string): Promise<{ tape: Tape; from: number }> {
   const r = await fetch(`recordings/${encodeURIComponent(file)}`);
   if (!r.ok) throw new Error(`the recording didn't come (${r.status})`);
   const rec = await r.json() as Recording, leg = rec.legs[0];
-  const made = await Tape.load(leg, (w) => stage.models.see(w), (k) => say('Playing the fight through', 0.45 + 0.1 * k));
+  const made = await Tape.load(leg, (w) => plain?.models.see(w), (k) => say('Playing the fight through', 0.45 + 0.1 * k));
   return { tape: made, from: Math.max(leg.first, (rec.began ?? leg.first) - LEAD) };
 }
 
@@ -66,16 +70,18 @@ async function opened({ file, moments = [] }: Listed, mine: number): Promise<voi
   const got = await coming;
   if (mine !== turn) return;
   say('Loading the characters', 0.55);
-  await stage.models.all();
+  await plain?.models.all();
   if (mine !== turn) return;
   say('Getting the spells ready', 0.6);
   await shown();
   if (mine !== turn) return;
+  await land?.load(got.tape.world, shown);   // (another room, if this fight was in one)
+  if (mine !== turn) return;
   got.tape.rewindFor(got.from); stage.begin(got.tape.world, got.tape.seat);
-  await stage.warm(used, (k) => say('Getting the spells ready', 0.6 + 0.3 * k));
+  await plain?.warm(used, (k) => say('Getting the spells ready', 0.6 + 0.3 * k));
   if (mine !== turn) return;
   tape = got.tape; from = got.from;
-  for (const [i, t] of moments.entries()) {
+  if (plain) for (const [i, t] of moments.entries()) {
     say('Getting the spells ready', 0.9 + (0.1 * i) / moments.length);
     await shown();
     if (mine !== turn) return;
@@ -86,6 +92,32 @@ async function opened({ file, moments = [] }: Listed, mine: number): Promise<voi
   go(from); stage.draw(tape.world, 0, 0, tape.next);
   firstLoad ||= performance.now();
   tell(); wait.hidden = true; setPlaying(true);
+}
+
+/** The room the fights were in, in place of the field: everything the game loads there. Nothing can be pressed meanwhile (no `tape`). */
+async function landscape(): Promise<void> {
+  if (!tape || !plain || !wait.hidden) return;
+  const t = tape, at = t.tick, sizes = document.documentElement.dataset.land?.split(' ').map(Number).filter(Boolean) ?? [], was = playing;
+  const back = (): void => { tape = t; pick.disabled = list.length < 2; wait.hidden = true; go(at); setPlaying(was); };
+  setPlaying(false); tape = null; wait.hidden = false; landKey.hidden = true; pick.disabled = true;
+  say('Loading the landscape', 0);
+  let Land: typeof import('./land-stage').LandStage;
+  try {
+    for (const [n, size] of sizes.entries()) await unpack(`land-${n + 1}.json`, size, (mb, k) => say(`Loading the landscape, ${mb}${sizes.length > 1 ? ` (${n + 1} of ${sizes.length})` : ''}`, (0.5 * (n + k)) / sizes.length));
+    Land = (await import('./land-stage')).LandStage;
+  } catch (e) {
+    console.error(e); landKey.textContent = "Didn't load. Try again"; landKey.hidden = false;
+    back(); return;
+  }
+  say('Building the landscape. This can take a minute or two', 0.5);
+  await shown();
+  plain.dispose(); plain = null;
+  try {
+    land = new Land(view); stage = land;
+    await land.load(t.world, shown);
+  } catch (e) { console.error(e); say("The landscape couldn't be built here. Load the page again to watch without it", 0); return; }
+  land.begin(t.world, t.seat);
+  back();
 }
 
 /** To a moment, the view told of what happened just before it. */
@@ -181,6 +213,10 @@ function touches(): void {
 
 function keys(): void {
   play.onclick = () => setPlaying(!playing);
+  const { land: has, home } = document.documentElement.dataset;
+  landKey.hidden = !has;
+  if (home) { const back = $<HTMLAnchorElement>('home'); back.href = home; back.hidden = false; }
+  landKey.onclick = () => { landscape().catch(failed); };
   $('prev').onclick = () => hop(-1); $('next').onclick = () => hop(1);
   speedKey.onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; speedKey.textContent = `${speed}×`; };
   addEventListener('keydown', (e) => {
@@ -195,16 +231,17 @@ const failed = (e: unknown): void => { console.error(e); wait.hidden = false; sa
 
 async function boot(): Promise<void> {
   say('Loading the spell pictures', 0.4);
-  const [{ list, used: named }] = await Promise.all([fetch('recordings/index.json').then((r) => r.json() as Promise<Index>), Stage.ready()]);
+  const [{ list: listed, used: named }] = await Promise.all([fetch('recordings/index.json').then((r) => r.json() as Promise<Index>), Stage.ready()]);
+  list = listed;
   used = named ? new Set(named) : null;
-  stage = new Stage(view);
-  await stage.load();
+  stage = plain = new Stage(view);
+  await plain.load();
   stage.resize(); new ResizeObserver(() => { stage.resize(); dirty = true; }).observe(view);
   for (const l of list) pick.add(new Option(l.title, l.file));
   pick.disabled = list.length < 2;
   pick.onchange = () => { void open(list[pick.selectedIndex]); };
   touches(); keys();
-  Object.assign(window, { recording: { go, setPlaying, stage, get tape() { return tape; }, get from() { return from; } } });
+  Object.assign(window, { recording: { build: { commit: BUILD_COMMIT, sim: SIM_BUILD }, go, setPlaying, landscape, get stage() { return stage; }, get tape() { return tape; }, get from() { return from; } } });
   requestAnimationFrame(frame);
   await open(list[0]);
 }

@@ -249,7 +249,7 @@ function atlasTexture(): THREE.CanvasTexture {
   atlasTex = new THREE.CanvasTexture(cv);
   const tex = atlasTex, put = (name: string, x: number, y: number) => {
     const url = sheetUrl(name); if (!url) return Promise.resolve();
-    return new Promise<void>((done) => { const im = new Image(); im.onload = () => { ctx.clearRect(x, y, 4 * CELL, 4 * CELL); ctx.drawImage(im, x, y, 4 * CELL, 4 * CELL); tex.needsUpdate = true; done(); }; im.onerror = () => done(); im.src = url; });
+    return new Promise<void>((done) => { const im = new Image(); im.onload = () => { ctx.clearRect(x, y, 4 * CELL, 4 * CELL); ctx.drawImage(im, x, y, 4 * CELL, 4 * CELL); tex.needsUpdate = true; done(); }; im.onerror = () => done(); im.src = THREE.DefaultLoadingManager.resolveURL(url); });
   };
   loaded = Promise.all([put('blossoms', 4 * CELL, 0), put('leaves', 0, 4 * CELL), put('spikes', 4 * CELL, 4 * CELL), put('garden', 0, 8 * CELL), put('trees', 4 * CELL, 8 * CELL)]);
   atlasTex.colorSpace = THREE.NoColorSpace; atlasTex.anisotropy = 4; atlasTex.generateMipmaps = true;

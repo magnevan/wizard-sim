@@ -1,7 +1,8 @@
 ---
-status: accepted
+status: superseded
 date: 2026-12-21
 topic: Process and repo
+superseded-by: [design/2026-12-30-hand-over-when-the-task-ends]
 ---
 # One task per session, and Sonnet wherever it's enough
 

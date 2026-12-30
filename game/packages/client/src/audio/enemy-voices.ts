@@ -36,9 +36,9 @@ export const VOICES = {
   // beasts by their feet and weight alone: no throat made for them yet sounds like an animal's
   boar: { windup: ['scuff', 4, 0.35], swing: ['deer-runs', 3, 0.65], hit: ['brute-slam', 4, 0.55], die: ['thud', 4, 0.5], step: ['ox-step', 3, 0.35] },
   wolf: { windup: ['scuff', 4, 0.26], swing: ['wolf-lunge', 2, 0.58], hit: ['wolf-bite', 3, 1.44], die: ['thud', 4, 0.36] },
-  // the lake's land. The pike's own moves are lakeside-sounds.ts's: it never winds up as the others do
+  // the lake's land. The pike's own moves are lakeside-sounds.ts's: it never winds up as the others do, so only its blow and its fall are heard from here
   highwayman: { windup: ['archer-draw', 4, 0.22], swing: ['crossbow-looses', 3, 0.52], hit: ['arrow-body', 6, 0.56], die: ['cultist-die', 4, 0.26] },
-  pike: { windup: ['pike-coils', 1, 0.28], swing: ['pike-leaps', 1, 0.53], hit: ['pike-slaps', 2, 0.6], die: ['pike-slaps', 2, 0.5] },
+  pike: { windup: ['pike-coils', 1, 0.28], swing: ['pike-leaps', 1, 0.53], hit: ['brute-slam', 4, 0.5], die: ['pike-slaps', 2, 0.5] },
   // the goblins with a job (why: design/2026-12-26-the-road-has-sounds)
   wheeler: { ...GOBLIN, windup: ['wheel-windup', 3, 0.38], swing: ['goblin-swing', 5, 0.19], hit: ['wheel-shove', 3, 0.55] },
   firepot: { ...GOBLIN, windup: ['pot-windup', 3, 0.37], swing: ['pot-throw', 3, 0.18] },

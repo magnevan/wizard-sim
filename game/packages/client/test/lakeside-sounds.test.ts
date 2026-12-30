@@ -1,6 +1,6 @@
 /** The lake's land as it is heard away from the Landlord's square (lakeside-sounds.ts, job-sounds.ts): the pike, the knoll's bell, the bed and the crossbows. */
 import { describe, expect, it } from 'vitest';
-import { AI, ARCH, KIND, KNOLL, KNOLL_DOES, MAX_BODIES, MAX_SEATS, NO_INPUT, PIKE_DOES, STOPS, createWorld, knollNow, lakeX, lakeY, loadNow, markerOf, pikeNow, squareX, squareY, step, type Room, type World } from '@wizard-sim/sim';
+import { AI, ARCH, KIND, KNOLL, KNOLL_DOES, MAX_BODIES, MAX_SEATS, NO_INPUT, PIKE_DOES, STOPS, WALL, createWorld, knollNow, lakeX, lakeY, loadNow, markerOf, pikeNow, squareX, squareY, step, type Room, type World } from '@wizard-sim/sim';
 import { kept } from '../../sim/test/kept-land';
 import { JobSounds } from '../src/audio/job-sounds';
 import { LakeSounds } from '../src/audio/lake-sounds';
@@ -29,6 +29,11 @@ describe("the lake's land", () => {
     let leapt = false;
     const heard = hold(q, at, 12, () => { leapt ||= does() === PIKE_DOES.leaps; return leapt && does() === PIKE_DOES.swims; }).filter((h) => h.name.startsWith('pike:')).map((h) => h.name);
     expect(heard).toEqual(['pike:coils', 'pike:leaps', 'pike:dives']);
+    // a wall of rock along the road
+    hold(q, at, 12, () => does() === PIKE_DOES.coils);
+    const wl = w.walls; wl.type[0] = WALL.rock; wl.owner[0] = 0; wl.hp[0] = wl.maxHp[0] = 200; wl.born[0] = w.clock[0]; wl.x1[0] = at.x - 6; wl.x2[0] = at.x + 6; wl.y1[0] = wl.y2[0] = at.y;
+    const down = hold(q, { x: at.x - 9, y: at.y }, 10, () => does() === PIKE_DOES.swims);
+    expect(count(down, 'pike:lands')).toBe(1); expect(count(down, 'pike:slaps')).toBeGreaterThanOrEqual(5); expect(count(down, 'pike:slaps')).toBeLessThanOrEqual(6); expect(count(down, 'pike:dives')).toBe(1);
   });
   it('has the bell toll for the knoll within earshot of it, and the water come in', () => {
     const q = land(), { w } = q, foot = { x: lakeX(w, KNOLL.foot.x), y: lakeY(w, -8) };

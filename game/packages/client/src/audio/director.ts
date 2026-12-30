@@ -649,7 +649,7 @@ export class SoundDirector {
     for (const { x, y, make, group = 'piece' } of this.sun.step(w)) this.ask(group, x, y, make, 1, false, 'sun', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.klass.step(w)) this.ask(group, x, y, make, 1, false, 'class', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.lake.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'lake', group === 'foot' ? TIER.back : TIER.near, true);
-    for (const { x, y, make, group = 'piece' } of this.lakeside.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'lakeside', TIER.near, true);
+    for (const { x, y, make, group = 'piece', aimed } of this.lakeside.step(w, 1 / 60)) { const yours = aimed !== undefined && this.isMine(aimed); this.ask(yours ? 'warning' : group, x, y, make, 1, false, 'lakeside', yours ? TIER.you : TIER.near, true); }
     for (const { x, y, make } of this.scenes.step(w)) this.ask('scene', x, y, make, 1, false, 'scene', TIER.near, true);
     for (const { x, y, make, gain = 1 } of this.camp.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, gain, false, 'camp');
     for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.country)) this.ask('land', x, y, make, 1, false, '', TIER.back);

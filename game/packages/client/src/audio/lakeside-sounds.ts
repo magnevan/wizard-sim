@@ -3,7 +3,7 @@
  * thrashes on the road, the bell for the knoll and the water that comes in after it, and a bed set down by the four who carried it. Pure, like the
  * set pieces: it reads the sim's state against the last shown step. why: design/2026-12-29-the-land-stories-are-heard
  */
-import { KNOLL, KNOLL_DOES, PIKE, PIKE_DOES, knollNow, lakeX, lakeY, loadNow, markerOf, pikeNow, type PikeNow, type World } from '@wizard-sim/sim';
+import { KNOLL, KNOLL_DOES, MAX_SEATS, PIKE, PIKE_DOES, alive, knollNow, lakeX, lakeY, loadNow, markerOf, pikeNow, type PikeNow, type World } from '@wizard-sim/sim';
 import { composeBedDrops, composeChurchBell, composeLordWave, composePike } from './recipes';
 import type { Beat } from './set-pieces';
 import type { Rand } from './variation';
@@ -13,6 +13,8 @@ export const LAKESIDE_SOUNDS = {
   tolls: 1.15, bell: 12,
   /** s that a bed takes to the ground. */
   falls: 0.35,
+  /** u along the road from the pike within which its swirl is a warning to you. */
+  warns: 3,
 } as const;
 const O = LAKESIDE_SOUNDS;
 interface Seen { pike: PikeNow | null; knoll: { does: number; t: number }; bed: { x: number; y: number } | undefined }
@@ -31,7 +33,7 @@ export class LakesideSounds {
     if (!w.lake || !w.trip) { this.reset(); return []; }
     const r = this.rand, was = this.was, out: Beat[] = [], now: Seen = { pike: pikeNow(w), knoll: knollNow(w), bed: loadNow(w, 'bedbearers') };
     if (was) {
-      if (now.pike && was.pike) this.pike(now.pike, was.pike, out);
+      if (now.pike && was.pike) this.pike(w, now.pike, was.pike, out);
       this.knoll(w, now.knoll, was.knoll, out);
       if (was.bed && !now.bed) this.drop = { ...was.bed, left: O.falls };
     }
@@ -40,11 +42,14 @@ export class LakesideSounds {
     return out;
   }
 
-  private pike(now: PikeNow, was: PikeNow, out: Beat[]): void {
-    const r = this.rand, { x, y } = now, says = (what: Parameters<typeof composePike>[0]): void => { out.push({ x, y, group: 'attack', make: () => composePike(what, r) }); };
-    if (now.does === was.does) { if (now.does === PIKE_DOES.thrashes && Math.floor(now.t / PIKE.slaps) > Math.floor(was.t / PIKE.slaps)) says('slaps'); return; }
-    if (now.does === PIKE_DOES.coils) says('coils');
-    else if (now.does === PIKE_DOES.leaps) says('leaps');
+  private pike(w: World, now: PikeNow, was: PikeNow, out: Beat[]): void {
+    const r = this.rand, { x, y } = now, b = w.bodies, says = (what: Parameters<typeof composePike>[0], aimed?: number): void => { out.push({ x, y, group: 'attack', aimed, make: () => composePike(what, r) }); };
+    // (with the lake gone it lies there for good: the sim has it slap on, but it isn't heard for ever)
+    if (now.does === was.does) { if (now.does === PIKE_DOES.thrashes && now.t <= PIKE.thrashes && Math.floor(now.t / PIKE.slaps) > Math.floor(was.t / PIKE.slaps)) says('slaps'); return; }
+    if (now.does === PIKE_DOES.coils) {
+      const near = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s] && alive(w, s) && Math.abs(b.x[s] - x) < O.warns && Math.abs(b.y[s] - y) < 2 * PIKE.off);
+      says('coils', near.sort((p, q) => Math.abs(b.x[p] - x) - Math.abs(b.x[q] - x))[0]);
+    } else if (now.does === PIKE_DOES.leaps) says('leaps');
     else if (now.does === PIKE_DOES.thrashes) says('lands');
     else if (now.does === PIKE_DOES.swims && (was.does === PIKE_DOES.leaps || was.does === PIKE_DOES.crawls)) says('dives');
   }

@@ -13,9 +13,10 @@ The last of the three rounds against King Sverre in "The oath" (`#oath`, `&at=ki
 - **Everything stands still while he does it** (5 s): the horn flies off towards the way out, his sword goes into the ground, and the door comes off with a cloud of dust.
 - **The door stops all magic from the front,** almost a half circle of it. From behind he takes everything.
 - **Enough harm from behind, or standing at his back, and he turns** on whoever it was: one wide swing of the door, and a short run behind it at somebody further off. For about 2.6 s that wizard keeps him busy, and a friend has his back. Then he goes back to his work.
-- **Her line gives way a little with each blow.** Knights beside her and walls you raise before her hold him longer; a wall takes two blows.
+- **Her line gives way a little with each blow.** Knights beside her and walls you raise before her hold him longer; a wall takes two blows. A wall across his way before he has got to her he heaves over, in a second or so.
+- **The knights stand 2.6 u from her,** swords low behind them, so that the door comes down between them and not on them.
 - **Wards and Haste on Yrsa count here too,** by [her own rule](2026-12-29-ward-the-captain-who-holds-him.md): a blow of the door costs the wards 15 points and 4 more each time, and Haste gives the line its breath back for one blow after 1.5 s, and later each time.
-- **Broken through isn't lost.** He walks slowly round to the small barrows, hammers on the lids and calls, and nobody gets up. His back is as bare as before.
+- **Broken through isn't lost.** He walks slowly round to the small barrows, hammers on the lids and calls, and nobody gets up. His back is as bare as before. Wizards who follow him there are as much in the fight as those in the hollow: nobody is fetched back, and the fallen aren't raised.
 - **The last of the levy** climb out behind him by twos, 6 in all for one wizard and 14 for four, to keep you off his back.
 - **Everybody down or gone doesn't start this round over.** He gets through to the small barrows, his wounds stay, and the party gets up well away from him.
 - **The end:** he falls on his face, Yrsa walks round him, a knight on either side of her with his gravestone set down in the ground, raises the horn, lowers it and says "Dismissed. Go home." The levy put down their forks and lie down.

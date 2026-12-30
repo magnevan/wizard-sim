@@ -1,4 +1,4 @@
-/** The things the king's people carry, shaped in code (view3d/oath.ts, oath-army.ts, oath-slab.ts): a fork, a gravestone, and the stone door of his barrow. */
+/** The things the king's people carry, shaped in code (view3d/oath.ts, oath-army.ts, oath-slab.ts): a fork, a gravestone, the stone door of his barrow, and what the levy wears. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './fx/math';
@@ -68,3 +68,27 @@ export function doorShape(): THREE.BufferGeometry {
   for (const { g, lit } of parts.slice(1)) parts.push({ g: g.clone().rotateY(Math.PI), lit });
   return weathered(parts, -h * 0.35, 1.1);
 }
+
+/** A lathe of [radius, height] pairs in one colour, some of it lighter and some darker, its foot torn by `torn` u. */
+function turned(points: readonly (readonly [number, number])[], colour: string, torn = 0, n = 14): THREE.BufferGeometry {
+  const g = new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), n), at = g.attributes.position as THREE.BufferAttribute;
+  for (let k = 0; k <= n; k++) at.setY(k * points.length, points[0][1] - torn * hash((k % n) * 2.7));
+  return painted(g.toNonIndexed(), colour, 18);
+}
+/** In one colour, each `every` numbers of it a little lighter or darker than the next. */
+function painted(q: THREE.BufferGeometry, colour: string, every: number): THREE.BufferGeometry {
+  q.deleteAttribute('uv'); q.computeVertexNormals();
+  const c = new THREE.Color(colour), rgb = new Float32Array(q.attributes.position.count * 3);
+  for (let i = 0; i < rgb.length; i += 3) { const l = 0.8 + 0.35 * hash(Math.floor(i / every)); rgb[i] = c.r * l; rgb[i + 1] = c.g * l; rgb[i + 2] = c.b * l; }
+  q.setAttribute('color', new THREE.BufferAttribute(rgb, 3)); return q;
+}
+/** An iron hat with a broad brim, on the head of a skeleton that stands in the origin and looks to +z. */
+export const helmShape = (): THREE.BufferGeometry => turned([[0.44, 1.95], [0.44, 1.98], [0.33, 2.04], [0.33, 2.13], [0.27, 2.25], [0.14, 2.32], [0, 2.35]], '#4a4a50').scale(1, 1, 1.05).translate(0, 0, -0.07);
+/** The crest on a drummer's hat, from its brow to down behind: red horsehair. */
+export function crestShape(): THREE.BufferGeometry {
+  const side = new THREE.Shape([[0.26, 2.2], [0.3, 2.42], [0.1, 2.68], [-0.2, 2.68], [-0.46, 2.46], [-0.66, 2.04], [-0.5, 2.06], [-0.3, 2.26], [0, 2.32]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const g = new THREE.ExtrudeGeometry(side, { depth: 0.11, bevelEnabled: false }).translate(0, 0, -0.055).rotateY(-Math.PI / 2);
+  return painted(g.index ? g.toNonIndexed() : g, '#a8301f', 9);
+}
+/** A torn rag round the shoulders of that skeleton: white, for its wearer's own colour. */
+export const ragShape = (): THREE.BufferGeometry => turned([[0.5, 1.12], [0.47, 1.3], [0.38, 1.46], [0.2, 1.56], [0.17, 1.62]], '#ffffff', 0.22).scale(1, 1, 0.62).translate(0, 0, -0.06);

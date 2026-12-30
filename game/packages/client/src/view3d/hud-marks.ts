@@ -58,6 +58,8 @@ export function barHeight(w: World, i: number): number {
 interface Pop { who: number; x: number; y: number; n: number; heal: boolean; text?: string; t0: number; seed: number; hx: number; hy: number; placed: boolean }
 const POP_LIFE = 0.9;
 
+/** HUD px from the view's top that the king's bar stops at. */
+const TOP = 16;
 /** Does body i show a health bar: hurt, burning or chilled? */
 const barred = (w: World, i: number): boolean => {
   const b = w.bodies, who = patientOf(w, i);
@@ -137,6 +139,8 @@ export class HudMarks {
       const chill = b.chill[i], burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
       const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i));
       if (Number.isNaN(p.x)) continue;
+      // (up on his barrow he can be over the view's top, while it is his health they fight for)
+      if (b.arch[i] === ARCH.king && onTop(w)) p.y = Math.max(p.y, TOP);
       const own = normalHp(w, i), more = b.maxHp[i] - own, has = Math.max(0, Math.min(own, b.hp[i])), sound = has / own;
       const wd = b.arch[i] === ARCH.warlord ? 34 : (b.arch[i] === ARCH.brute || b.arch[i] === ARCH.carrier || b.arch[i] === ARCH.chief) && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
       const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7 - archLift(w, i);

@@ -122,8 +122,8 @@ export class OathView {
   }
   hide(): void { this.group.removeFromParent(); this.burn.count = 0; }
 
-  /** `palm`: the middle of body i's right hand as it is posed, and `held`: a thing it holds, if they are known. */
-  sync(w: World, alpha: number, drawnAt: (i: number) => At, ground: Ground, palm: (i: number, left?: boolean) => THREE.Vector3 | null, held: (i: number, name: string) => THREE.Object3D | null): void {
+  /** `palm`: the middle of body i's right hand as it is posed, `held`: a thing it holds, and `bone`: one of its bones, if they are known. */
+  sync(w: World, alpha: number, drawnAt: (i: number) => At, ground: Ground, palm: (i: number, left?: boolean) => THREE.Vector3 | null, held: (i: number, name: string) => THREE.Object3D | null, bone: (i: number, name: string) => THREE.Object3D | null): void {
     if (!this.group.parent) this.parent.add(this.group);
     const all = doorsNow(w), t = (w.clock[0] + alpha) / 60, now = oathNow(w)!, o = this.o;
     if (this.tick !== w.clock[0]) { this.was = this.tick === w.clock[0] - 1 ? this.is : new Map(); this.is = new Map(all.map((d) => [d.k, { x: d.x, y: d.y, face: d.face }])); this.tick = w.clock[0]; }
@@ -176,7 +176,7 @@ export class OathView {
     if (lights) { light.divideScalar(lights); light.y += 3.4; this.glow(light, FIRE, (9 + 3 * lights) * (0.9 + 0.1 * Math.sin(t * 19)), 15, 1.5); }
 
     this.people.sync(w, alpha, drawnAt, ground); this.marks.sync(w, alpha, drawnAt, ground, held);
-    this.army.sync(w, alpha, drawnAt, ground, palm, now.king >= 0 && now.phase === OATH_PHASE.march ? held(now.king, 'slab') : null); this.slab.sync(w, alpha, drawnAt, ground, held); this.thuds.sync(t);
+    this.army.sync(w, alpha, drawnAt, ground, palm, now.king >= 0 && now.phase === OATH_PHASE.march ? held(now.king, 'slab') : null, bone); this.slab.sync(w, alpha, drawnAt, ground, held); this.thuds.sync(t);
     // (once it is over each stands his own in the ground beside him, away from Yrsa and clear of his blade)
     const over = now.phase === OATH_PHASE.ended && now.stage > 0;
     let s = 0;

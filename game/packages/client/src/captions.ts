@@ -58,6 +58,8 @@ const EASE = 16;
 export interface CaptionView {
   /** The part of the screen the HUD leaves free (CSS px), and a prompt on it that must stay clear. */
   view: Rect; prompt?: Rect;
+  /** What it leaves free beside the rune bar, down to the screen's foot. */
+  foot?: Rect;
   /** What shows at the player's own wizard (self-marks.ts). */
   own?: readonly Rect[];
   /** Sim spots of the scenery people an arrow to someone off the screen must not land on. */
@@ -143,7 +145,9 @@ export class Captions {
     };
     for (let i = 0; i < MAX_SEATS; i++) if (i !== seat && w.seats.active[i] && i !== body) person(...v.at(i));
     for (const [x, y] of v.others ?? []) person(x, y);
-    const { w: bw, h: bh, em } = this.say, p = placeSpeech({ w: bw, h: bh, tail: em * TAIL_EM, arrow: em * ARROW_EM, view: v.view, head, feet, keep, past, me, last: fresh ? undefined : this.side });
+    const { w: bw, h: bh, em } = this.say, foot = w.oath && head.y > v.view.y1 && v.foot && v.foot.x1 - v.foot.x0 > bw + 2 * em * ARROW_EM ? v.foot : undefined;
+    // (the king's levy fills the hollow from side to side: words from below it stand in the corner beside the runes)
+    const p = placeSpeech({ w: bw, h: bh, tail: em * TAIL_EM, arrow: em * ARROW_EM, view: foot ?? v.view, head, feet, keep, past, me, last: fresh ? undefined : this.side });
     const dt = Math.min(0.1, Math.max(0, v.now - this.last)), k = fresh || p.side === 'edge' || this.side === 'edge' ? 1 : 1 - Math.exp(-dt * EASE);
     if (fresh || p.side !== this.side) this.say.root.classList.toggle('far', p.side === 'edge');
     this.last = v.now; this.side = p.side;

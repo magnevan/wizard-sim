@@ -103,11 +103,24 @@ function carries(i: number): Pick<BodyFx, 'hold' | 'twist'> {
   const l = LOWERED[i];
   return { twist: 10 + 28 * l, hold: { right: [0.12 - 0.26 * l, 1.04 - 0.04 * l, 0.5 - 0.12 * l], left: [0.3 + 0.3 * l, 0.95 + 0.12 * l, 0.12 + 0.12 * l] } };
 }
+/** Thrown forward by the king's hand on its back, and catching itself; those before it get what is left of that. */
+function stumbles(w: World, i: number, more: number): Pick<BodyFx, 'stoop'> {
+  const q = marchNow(w)?.blocks.find((k) => k.shoved >= 0 && k.members.includes(i));
+  if (!q) return {};
+  const s = q.since + more / 60 - (q.shoved === i ? 0 : MARCH.shoves.first), u = clamp(s / 0.14) * (1 - eased((s - 0.3) / 0.7));
+  return { stoop: (q.shoved === i ? 0.75 : 0.3) * u };
+}
 /** A drummer: his hands go up and come down by turns, high enough to be seen from the other end of the hollow. `beat`: s since he last struck; `odd`: which hand's turn it is. */
 function drums(beat: number, odd: boolean, on: boolean): Pick<BodyFx, 'hold' | 'stoop'> {
   const u = clamp(beat / MARCH.drums.beat), up = (k: number): number => (k < 0.12 ? 0 : k < 0.62 ? eased((k - 0.12) / 0.5) : k < 0.8 ? 1 : 1 - ((k - 0.8) / 0.2) ** 2);
   const hand = (goes: boolean, side: number): [number, number, number] => { const h = on ? (goes ? up(u) : 0.12 * (1 - u)) : 0; return [0.62 - 0.4 * h, 1.12 + 1.05 * h, side * (0.24 + 0.16 * h)]; };
   return { stoop: on ? 0.14 + 0.1 * Math.exp(-beat * 8) : 0.3, hold: { right: hand(odd, 1), left: hand(!odd, -1) } };
+}
+
+/** A knight against the stone door: his weight behind his shield and his sword low at his side, clear of the door and of Yrsa: the one on her right turns outwards with it, and the other keeps it close. */
+function braced(w: World, i: number, yrsa: number): Pick<BodyFx, 'stoop' | 'twist' | 'hold'> {
+  const b = w.bodies, a = b.face[i] * Math.PI * 2, right = (b.x[i] - b.x[yrsa]) * -Math.sin(a) + (b.y[i] - b.y[yrsa]) * Math.cos(a) > 0;
+  return { stoop: 0.3, twist: right ? 40 : -20, hold: { left: [1.1, 2.1, -0.5], right: [-0.4, 1.2, right ? 1.1 : 0.8] } };
 }
 
 /** What the king, his captain, her knights and the levy do beyond standing and walking. `more`: steps past the last one. */
@@ -120,7 +133,7 @@ export function oathBodyFx(w: World, i: number, more: number): BodyFx | null {
     const q = m.blocks[k], on = m.on && !q.halted, tick = w.clock[0] - Math.round(q.beat * 60);
     return { ...still, props: [], soft: 0.05, ...drums(q.beat + (on ? more / 60 : 0), Math.floor(tick / Math.round(MARCH.drums.beat * 60)) % 2 === 0, on) };
   }
-  if (arch === ARCH.skeleton && marches(w, i)) return w.bodies.down[i] > 0 ? null : { ...still, props: [], ...carries(i) };
+  if (arch === ARCH.skeleton && marches(w, i)) return w.bodies.down[i] > 0 ? null : { ...still, props: [], ...carries(i), ...stumbles(w, i, more) };
   if (arch === ARCH.skeleton) {
     // his shield and his fork; both arms over his head on the way in, and under it when it lies flat
     const k = carriesDoor(w, i), d = k < 0 ? null : doorNow(w, k);
@@ -167,6 +180,7 @@ export function oathBodyFx(w: World, i: number, more: number): BodyFx | null {
     }
     return loops('idle', 4);
   }
+  if (k >= 0 && now.phase === OATH_PHASE.door && now.knelt[k] < 0) return { ...still, ...braced(w, i, now.yrsa) };
   if (k < 0 || now.knelt[k] < 0) return null;
   const s = now.knelt[k] + more / 60;
   return s < KNEEL.takes ? { ...still, move: 'kneelup', t: KNEEL.up - (KNEEL.up - KNEEL.down) * (s / KNEEL.takes) } : { ...still, move: 'kneel', t: 0 };

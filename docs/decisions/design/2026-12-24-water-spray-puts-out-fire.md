@@ -5,6 +5,8 @@ topic: Spell grammar and elements
 ---
 # A Water spray puts out burning ground, and still leaves no puddle
 
+*Since 2026-12-30 [Cold does too](2026-12-30-cold-puts-out-fire.md).*
+
 **Decision.** Spray Water at burning ground and it goes out from the first moment the spray touches it, with a puff of steam, whoever lit it. The spray still lays no puddle. Every other spray leaves the floor as it was, and so does steam (Water with Fire), which is a scald.
 
 **Why.** Spraying a fire was the first thing a fresh player tried with Water, and nothing happened ([cold playtest](../../explorations/2026-12-24-cold-playtest-harbor.md), issue 778). The user picked "Yes, spray puts out fire" on a card (2026-12-24, the opening lead's thread).

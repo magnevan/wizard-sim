@@ -231,7 +231,7 @@ function tickFires(w: World): void {
     if (on !== SURF.none) w.trip!.fires[n] = on === SURF.fire ? 0 : 1;
   });
 }
-/** So does Water or Fire that a wizard sends over one. */
+/** So does Water, Cold or Fire that a wizard sends over one. */
 function sweptFires(w: World, el: number, reaches: (x: number, y: number) => boolean): void {
   firesOf(w).forEach((m, n) => { if (m && reaches(m.x, m.y)) w.trip!.fires[n] = +(el !== EL.fire); });
   sweptWatch(w, el, reaches);

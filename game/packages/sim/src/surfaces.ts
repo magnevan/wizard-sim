@@ -2,7 +2,7 @@
  * The floor's surfaces (water, ice, fire): the grid cell under a point, laying a surface, and their per-tick update.
  */
 import { CELL, COMBAT, STATUS, SURFACE, T } from './config';
-import { EL, formCurve } from './elements';
+import { EL, N_EL, formCurve } from './elements';
 import { inDrop, len } from './geom';
 import { addChill, douse, drench, ignite, tryFreeze } from './hit';
 import { ARCHETYPES } from './archetypes';
@@ -77,7 +77,7 @@ export function feedFire(w: World, x: number, y: number, r: number): void {
 const PUFF = 1.2, PUFFS = 16;
 
 /**
- * Water passing over the square `r` u either side of (mx, my) puts out the floor that burns where `wets` says it reaches.
+ * Water or Cold passing over the square `r` u either side of (mx, my) puts out the floor that burns where `wets` says it reaches.
  * It lays nothing: no puddle. why: design/2026-12-24-water-spray-puts-out-fire
  */
 function quench(w: World, src: number, mx: number, my: number, r: number, wets: (px: number, py: number) => boolean): void {
@@ -97,12 +97,15 @@ function quench(w: World, src: number, mx: number, my: number, r: number, wets: 
   for (let k = 0; k < n; k++) { const [x, y] = at[Math.floor((k * at.length) / n)]; w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.quench, who: src, x, y }); }
 }
 
-/** A Water spray's drop (geom.ts inDrop), from (x, y) along (dx, dy) and no further than `reach`, puts out the floor that burns under it. */
+/** Do the runes in counts c put out fire: Water, Cold or Ice, and no Fire with the cold? (Water with Fire is steam, or not, by the spell's own `scald`.) */
+export const putsOut = (c: ArrayLike<number>, at: number): boolean => c[at * N_EL + EL.water - 1] > 0 || (c[at * N_EL + EL.cold - 1] + c[at * N_EL + EL.ice - 1] > 0 && !c[at * N_EL + EL.fire - 1]);
+
+/** A Water or Cold spray's drop (geom.ts inDrop), from (x, y) along (dx, dy) and no further than `reach`, puts out the floor that burns under it. */
 export function quenchDrop(w: World, src: number, x: number, y: number, dx: number, dy: number, range: number, rb: number, reach: number): void {
   quench(w, src, x + (dx * range) / 2, y + (dy * range) / 2, range / 2 + rb, (px, py) => (px - x) * dx + (py - y) * dy <= reach && inDrop(x, y, dx, dy, range, rb, px, py, CELL));
 }
 
-/** A Water ring or burst from (x, y), no further than `r`, does the same where `wets` says it reaches (everywhere, for a whole ring). */
+/** A Water or Cold ring or burst from (x, y), no further than `r`, does the same where `wets` says it reaches (everywhere, for a whole ring). */
 export function quenchRing(w: World, src: number, x: number, y: number, r: number, wets: (px: number, py: number) => boolean = () => true): void {
   quench(w, src, x, y, r, (px, py) => len(px - x, py - y) <= r && wets(px, py));
 }

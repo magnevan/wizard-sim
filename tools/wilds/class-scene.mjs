@@ -35,11 +35,11 @@ const put = (piece, x, y, more = {}) => objects.push({ id: `${piece.split('.')[1
 // a ramp at each end of each bench: from its edge down over the bench below it
 for (let k = 1; k <= 3; k++) for (const s of [-1, 1]) {
   const y = (FOOT - (k - 1) * DEEP) / G, a = (MX + s * HALF) / G, b = (MX + s * SIDE) / G;
-  objects.push({ id: `ramp-${k}-${s < 0 ? 'w' : 'e'}`, kind: 'flight', name: `the way up to bench ${k}`, head: [[Math.min(a, b), y + 0.5], [Math.max(a, b), y + 0.5]], style: 'ramp', gradient: 0.5, landing: 0.5, mat: 'quarry' });
+  objects.push({ id: `ramp-${k}-${s < 0 ? 'w' : 'e'}`, kind: 'flight', name: `the way up to bench ${k}`, head: [[Math.min(a, b), y + 0.5], [Math.max(a, b), y + 0.5]], style: 'ramp', gradient: 0.5, landing: 0.5, mat: 'quarry', bare: true });
 }
 
 for (let k = 0; k < 4; k++) marker(`start-${k}`, (k - 1.5) * 2.4, BRINK - MY - 3);
-marker('crystal-0', 0, 0); marker('vidar-0', -2.1, 0.5); marker('rim-0', 0, 15); marker('source-0', 14.5, 8); marker('gaute-0', -19, -1);
+marker('crystal-0', 0, 0); marker('vidar-0', -2.1, 0); marker('rim-0', 0, 15); marker('source-0', 14.5, 8); marker('gaute-0', -19, -1);
 for (let k = 1; k <= 3; k++) { marker(`row-${k}`, 0, FOOT - MY - (k - 1) * DEEP - DEEP / 2); }
 marker('late-0', -18, FOOT - MY - 3 * DEEP + 1.5); marker('late-1', 18, FOOT - MY - 3 * DEEP + 1.5); marker('bell-0', 0, FOOT - MY - 3 * DEEP + 1.2);
 marker('timetable-0', 8.5, -8.4); marker('village-0', 0, BRINK - MY + 24);

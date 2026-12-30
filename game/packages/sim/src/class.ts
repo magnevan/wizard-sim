@@ -91,8 +91,9 @@ export const CLASS_SAYS: readonly (readonly [who: string, text: string])[] = [
   ['', ''], [GAUTE, 'The village is sliding!'], [VIDAR, 'Then they should move.'], [VIDAR, 'Water!'], [VIDAR, 'Cold!'], [VIDAR, 'Earth!'], [VIDAR, "Nobody? Then I'll do it myself."],
   [VIDAR, "Now you see how it's done with everything prepared."], [VIDAR, 'You broke it. Nobody has broken it before.'], [VIDAR, "Sit down! We're not finished!"], [VIDAR, 'Then you get everything I know.'],
   [VIDAR, "That one won't work twice."], [GAUTE, 'Get behind something!'], [VIDAR, 'Wait. I have to…'], [VIDAR, 'They stood up when I came in.'], [GAUTE, 'Eleven letters. Somebody should have come.'],
+  [GAUTE, "I told him the hill's coming down. He walled me in!"],
 ];
-const SAYS = { slides: 1, move: 2, row: 2, himself: 6, prepared: 7, broke: 8, sit: 9, know: 10, ward: 11, hide: 12, spent: 13, end: 14, gaute: 15 } as const;
+const SAYS = { slides: 1, move: 2, row: 2, himself: 6, prepared: 7, broke: 8, sit: 9, know: 10, ward: 11, hide: 12, spent: 13, end: 14, gaute: 15, walled: 16 } as const;
 const STANDS = 3.2;
 
 const of = (list: Four, w: World): number => list[Math.max(0, Math.min(3, w.klass!.state[S.party] - 1))];
@@ -207,7 +208,7 @@ function setCrystal(w: World, site: ClassSite): void {
 function pushesOut(w: World, site: ClassSite): void {
   const b = w.bodies, m = mid(site);
   for (let i = 0; i < MAX_BODIES; i++) {
-    if (!b.kind[i] || b.hp[i] <= 0 || isVidar(w, i)) continue;
+    if (!b.kind[i] || (b.hp[i] <= 0 && !b.downed[i]) || isVidar(w, i)) continue;
     const dx = b.x[i] - m.x, dy = b.y[i] - m.y, d = len(dx, dy), need = CLASS.dome.r + b.r[i] + 0.3;
     if (d >= need) continue;
     const u = Math.min(need - d, 9 / 60), nx = d > 1e-6 ? dx / d : 0, ny = d > 1e-6 ? dy / d : 1;
@@ -338,7 +339,7 @@ function lesson(w: World, site: ClassSite): void {
     return;
   }
   // (asked just before they would cast: a row hit in time doesn't)
-  if (into === winds - 2 && rowFails(w, row) && !st[S.self]) himself(w, row);
+  if (into === winds - 2 && !st[S.self]) { const lost = rowFails(w, row) ? row : st[S.turn2] && rowFails(w, st[S.turn2]) ? st[S.turn2] : 0; if (lost) himself(w, lost); }
 }
 function refill(w: World, site: ClassSite, row: number): void {
   const q = w.klass!, n = of(CLASS.row, w), has = inRow(w, row);
@@ -453,7 +454,7 @@ function everything(w: World, site: ClassSite): void {
   }
   switch (st[S.does]) {
     case KNOWS.wards:
-      if (!n) { const was = st[S.ward]; st[S.ward] = mostUsed(w); for (let id = 0; id <= N_EL; id++) at[A.used + id] *= 0.4; if (st[S.ward] && st[S.ward] !== was) { say(w, SAYS.ward, true); w.events.push({ tick: w.clock[0], kind: 'note', who: i, x: b.x[i], y: b.y[i], ev: EV.vidarWards, look: st[S.ward] }); } }
+      if (!n) { const was = st[S.ward]; st[S.ward] = mostUsed(w); for (let id = 0; id <= N_EL; id++) at[A.used + id] *= 0.4; if (st[S.ward] && st[S.ward] !== was) { if (st[S.cycles] || st[S.t] > T(STANDS)) say(w, SAYS.ward, true); w.events.push({ tick: w.clock[0], kind: 'note', who: i, x: b.x[i], y: b.y[i], ev: EV.vidarWards, look: st[S.ward] }); } }
       if (n >= T(a.wards)) does(w, KNOWS.rocks);
       return;
     case KNOWS.rocks: {
@@ -516,6 +517,7 @@ function tickChalk(w: World, i: number): void {
 function roundOver(w: World, site: ClassSite): void {
   const q = w.klass!, { state: st, at } = q, was = st[S.phase], i = st[S.vidar] - 1, b = w.bodies;
   st[S.self] = st[S.open] = st[S.turn] = st[S.turn2] = 0; q.cast.fill(0);
+  for (let k = 0; k < CLASS.all.falls; k++) st[S.chalk + k] = 0;
   dropDome(w, false);
   raise(w); forgetFalls(w);
   b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.wet[i] = b.chill[i] = 0; b.ai[i] = AI.approach;
@@ -561,10 +563,15 @@ export function tickClass(w: World, site: ClassSite): boolean {
   if (st[S.phase] === CLASS_PHASE.waits) {
     hold(w, site, i);
     pushesOut(w, site);
-    if (!comes) return false;
-    recount(w); goTo(w, st[S.left]);
-    at[A.max] = ARCHETYPES[ARCH.vidar].hp * of(CLASS.party, w); at[A.hp] = at[A.max] * (1 - CLASS.share * (st[S.left] - 1));
-    if (st[S.left] === CLASS_PHASE.lesson) say(w, SAYS.slides); else if (st[S.left] === CLASS_PHASE.place) prepares(w, site); else { dropDome(w, false); does(w, KNOWS.wards); say(w, SAYS.know); }
+    // (a spell from afar begins it too)
+    let hurt = false;
+    for (let j = MAX_SEATS; j < MAX_BODIES; j++) hurt ||= rowOf(w, j) > 0 && b.hp[j] < b.maxHp[j];
+    if (!comes && !hurt) return false;
+    // (whoever has come or gone since the class sat down: as many sit there as this party meets)
+    const were = st[S.party]; recount(w);
+    if (hurt || st[S.party] !== were) setClass(w, site, st[S.left]);
+    goTo(w, st[S.left]);
+    if (st[S.left] === CLASS_PHASE.lesson) say(w, SAYS.walled); else if (st[S.left] === CLASS_PHASE.place) prepares(w, site); else { dropDome(w, false); does(w, KNOWS.wards); say(w, SAYS.know); }
     return false;
   }
   if (st[S.phase] === CLASS_PHASE.won) {
@@ -576,7 +583,6 @@ export function tickClass(w: World, site: ClassSite): boolean {
   st[S.away] = near || !up ? 0 : st[S.away] + 1; st[S.down] = allDown(w) || (!up && !rises) ? st[S.down] + 1 : 0;
   if (st[S.down] > T(CLASS.down) || st[S.away] > T(CLASS.away)) { raise(w); forgetFalls(w); setClass(w, site, st[S.phase]); return false; }
   if (i < 0) { setClass(w, site, st[S.phase]); return false; }
-  if (st[S.phase] === CLASS_PHASE.lesson && st[S.t] === T(1.6)) say(w, SAYS.move);
   if (st[S.phase] !== CLASS_PHASE.all) tickDome(w, site);
   const floor = Math.max(0, at[A.max] * (1 - CLASS.share * st[S.phase]));
   if (!vidarShut(w, i)) at[A.hp] = Math.max(floor, Math.min(at[A.hp], b.hp[i] - 1));

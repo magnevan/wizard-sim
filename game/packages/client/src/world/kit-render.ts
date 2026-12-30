@@ -3142,7 +3142,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     }
     // drawn in the scene's own frame (the ramp's group may be mirrored), its foot at the strip's floor
     const back = new THREE.Matrix4().copy(g.matrix).invert().multiply(new THREE.Matrix4().makeTranslation(0, yOf(h.floor), 0));
-    for (const [faces, mat] of [[wall, it.bare ? floorMat('meadow') : mats.wall], [cope, plainStone('dressed')], [piers, plainStone('dressed')]] as [Face[], THREE.Material][]) {
+    for (const [faces, mat] of [[wall, it.bare ? floorMat(it.mat === 'quarry' ? 'quarry' : 'meadow') : mats.wall], [cope, plainStone('dressed')], [piers, plainStone('dressed')]] as [Face[], THREE.Material][]) {
       if (!faces.length) continue;
       const lift = faces.map((f) => ({ ...f, pts: f.pts.map((p): V3 => [p[0], p[1], p[2] - h.floor]) }));
       const mesh = new THREE.Mesh(geometry(lift), mat);

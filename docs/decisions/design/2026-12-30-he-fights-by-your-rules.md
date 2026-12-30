@@ -11,7 +11,7 @@ topic: World, map and story
 2. **The place he prepared.** Runes on the ground, rune stones that shoot and walls of chalk stand ready. He saws and holds his Shield at once, and now it wears out: damage cracks it and Arcane's disruption more so. A bell calls pupils who come late.
 3. **Everything he knows.** The class has run. He wards himself against the element that has hurt him most, throws rocks, and brings blocks of chalk down where you stand. Then he draws Arcane to himself and lets it all go at once. The blocks he brought down are what you hide behind, and after it he is spent.
 
-**What is told by the world.** The rods glow in the row's colour as they wind up, so you see whose turn it is. The Shield's cracks are how worn it is. The crystal's slices and the cracks in the floor are how far the fight has come. A blackboard shows how many of each row there are.
+**What is told by the world.** The rods glow in the row's colour as they wind up, so you see whose turn it is. The Shield's cracks are how worn it is. The crystal's slices and the cracks in the floor are how far the fight has come. The timetable by the benches shows the order of the lesson.
 
 **Two pauses and an end.** After the first round everybody stands still while the hill gives way over the village, and he saws on: "Then they should move." After the second the class runs: "Sit down! We're not finished!" At the end his staff breaks and he kneels: "They stood up when I came in." He isn't killed.
 

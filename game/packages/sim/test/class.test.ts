@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  ARCH, CLASS, CLASS_PHASE, DEVICE, EL, KIND, KNOWS, MAX_SEATS, N_EL, NO_INPUT, ROW, T, WALL, castNow, classLine, classNow, createWorld, hashWorld, loadRoom, markerOf, moment, restore, rowOf, snapshot, step, vidarTakes, type World,
+  ARCH, CLASS, CLASS_PHASE, DEVICE, EL, KIND, KNOWS, MAX_SEATS, N_EL, NO_INPUT, ROW, T, WALL, castNow, classLine, classNow, createWorld, hashWorld, joinSeat, loadRoom, markerOf, moment, restore, rowOf, snapshot, step, vidarTakes, type World,
 } from '../src';
 import { applyHit } from '../src/hit';
 import { damageWall } from '../src/walls';
@@ -39,6 +39,20 @@ describe('the lesson', () => {
     hit(w, now(w).vidar, EL.fire); step(w, none);
     expect(now(w).hp).toBeLessThan(1);
     expect(until(w, CLASS.himself.open + 0.5, (v) => now(v).shield)).toBe(true);
+  });
+  it('drops him for either of the two rows that cast at once', () => {
+    const w = at('start', 4), other = (): number[] => [ROW.water, ROW.cold, ROW.earth].filter((r) => r !== now(w).turn && row(w, r).some((i) => castNow(w, i)));
+    expect(until(w, 20, () => other().length > 0)).toBe(true);
+    const r = other()[0]; for (const i of row(w, r).slice(0, 2)) hit(w, i, EL.earth);
+    expect(until(w, 1.2, (v) => !now(v).shield)).toBe(true); expect(now(w).self).toBe(r);
+  });
+  it('seats a row for whoever is there as it begins, however few there were before', () => {
+    for (const checkpoint of ['start', 'place']) {
+      const w = createWorld(3, 1, { room: 'class', checkpoint }); step(w, none);
+      for (let s = 1; s < 4; s++) { joinSeat(w, s); w.bodies.x[s] = -9 - s; w.bodies.y[s] = -4; }
+      const share = now(w).hp; step(w, none); step(w, none);
+      expect(row(w, ROW.water)).toHaveLength(CLASS.row[3]); expect(now(w).hp).toBeCloseTo(share, 1);
+    }
   });
   it('is his own to do for a class you have closed', () => {
     const w = at('closed'), did: number[] = [];

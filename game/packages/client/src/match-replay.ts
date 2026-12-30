@@ -64,16 +64,17 @@ export async function replayLeg(f: LegFile, each: (w: World) => void = () => {},
   return { world, compared, wrong };
 }
 
-/** Ticks `from` to `to` of a leg as a leg of their own, to share one fight of a long match (scripts/read-report.mjs --cut). It throws if this build doesn't play it the same as the player's world. */
+/** Ticks `from` to `to` of a leg as a leg of their own, to share one fight of a long match (scripts/read-report.mjs --cut). It throws unless this build plays it the same as the player's world, as far as the first hash from `to` on. */
 export async function cutLeg(f: LegFile, from: number, to: number): Promise<LegFile> {
   const key = f.keyframes.filter((k) => k.tick <= from).at(-1);
   if (!key || !(from < to) || to > f.first + f.ticks) throw new Error(`the leg has ticks ${f.first} to ${f.first + f.ticks}, not ${from} to ${to}`);
   const row = f.seats * INPUT_BYTES, inputs = xorRows(fromB64(f.inputs), row, true);
   const part = (a: number, b: number): LegFile => ({ ...f, first: a, ticks: b - a, notes: [], times: [], inputs: toB64(xorRows(inputs.slice((a - f.first) * row, (b - f.first) * row), row)),
     keyframes: f.keyframes.filter((k) => k.tick >= a && k.tick < b), hashes: f.hashes.filter(([t]) => t >= a && t <= b) });
-  const { world, wrong } = await replayLeg(part(key.tick, to), undefined, from);
-  const leg = { ...part(from, to), keyframes: [{ tick: from, snap: await packSnap(snapshot(world)) }, ...f.keyframes.filter((k) => k.tick > from && k.tick < to)] };
-  const again = await replayLeg(leg), at = wrong[0] ?? again.wrong[0];
-  if (at !== undefined) throw new Error(`it plays out differently here from tick ${at}: use the commit it was played on`);
-  return leg;
+  const { world, wrong } = await replayLeg(part(key.tick, to), undefined, from), begin = { tick: from, snap: await packSnap(snapshot(world)) };
+  const cut = (b: number): LegFile => { const p = part(from, b); return { ...p, keyframes: [begin, ...p.keyframes.filter((k) => k.tick > from)] }; };
+  const again = await replayLeg(cut(f.hashes.find(([t]) => t >= to)?.[0] ?? to)), at = wrong[0] ?? again.wrong[0];
+  if (at !== undefined) throw new Error(`it plays out differently here from tick ${at}: use the commit it was played on${f.keyframes.some((k) => k.edited) ? ', or a stretch in which the Tools panel edited nothing' : ''}`);
+  if (!again.compared) throw new Error('nothing in it says how the player\'s world went on, so it can\'t be checked');
+  return cut(to);
 }

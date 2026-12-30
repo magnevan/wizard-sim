@@ -121,7 +121,7 @@ const playInLand = async () => {
 const LAND_UNMISSED = /^(favicon.ico|settled\/.*|lands\/.*\.bin)$/, STAMP = { width: 160, height: 300 };
 
 /** The lands the fights were on that `--lands` has, at the addresses the page asks for them. */
-const landFiles = () => (flags.lands ? [...new Set(recordings.map((r) => r.room))].flatMap((id) => ['json', 'bin'].map((x) => [`lands/${id}.${x}`, join(flags.lands, `${id}.${x}`)])).filter(([, f]) => existsSync(f)).map(([path, f]) => [path, readFileSync(f)]) : []);
+const landFiles = () => (flags.lands ? [...new Set(recordings.map((r) => r.room))].filter((id) => /^land[0-9a-f]+$/.test(id)).flatMap((id) => ['json', 'bin'].map((x) => [`lands/${id}.${x}`, join(flags.lands, `${id}.${x}`)])).filter(([, f]) => existsSync(f)).map(([path, f]) => [path, readFileSync(f)]) : []);
 
 const chrome = (renderSlot = true) => launchChrome({ headless: true, renderSlot, protocolTimeout: 600000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const browsers = [await chrome()];

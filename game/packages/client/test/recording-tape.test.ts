@@ -82,6 +82,10 @@ describe('a recording', () => {
     while (!tape.over) tape.step();
     expect(hashWorld(tape.world)).toBe(was[430]);
     await expect(cutLeg(leg, 130, TICKS + 1)).rejects.toThrow(/has ticks 0 to 600/);
+    await expect(cutLeg(leg, 130, 170)).resolves.toMatchObject({ first: 130, ticks: 40 });
+    await expect(cutLeg({ ...leg, hashes: [] }, 130, 430)).rejects.toThrow(/can't be checked/);
+    // (also just past its end, up to the next hash)
+    await expect(cutLeg({ ...leg, hashes: leg.hashes.map(([t, h]) => [t, t === 480 ? h + 1 : h]) }, 130, 430)).rejects.toThrow(/differently here from tick 480/);
     await expect(cutLeg({ ...leg, hashes: leg.hashes.map(([t, h]) => [t, t === 240 ? h + 1 : h]) }, 130, 430)).rejects.toThrow(/differently here from tick 240/);
   });
 

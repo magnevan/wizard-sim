@@ -19,8 +19,8 @@ if (git('rev-parse', '--is-shallow-repository') === 'true') {
 }
 const records = load(root).records.filter((r) => r.fights), landed = new Map();
 let commit, at;
-for (const l of git('log', '--diff-filter=A', '--name-only', '--format=@%H %cI', '--', 'docs/decisions/design', 'docs/decisions/code').split('\n')) {
-  if (l[0] === '@') [commit, at] = l.slice(1).split(' '); else if (l) landed.set(l, { commit, at });
+for (const l of git('log', '--no-renames', '--diff-filter=A', '--name-only', '--format=@%H %cI', '--', 'docs/decisions/design', 'docs/decisions/code').split('\n')) {
+  if (l[0] === '@') { [commit, at] = l.slice(1).split(' '); at = new Date(at).toISOString(); } else if (l && !landed.has(l)) landed.set(l, { commit, at });
 }
 const changes = records.map((r) => ({ id: r.id, line: r['fights-line'] ?? r.title, tags: [r.fights].flat(), ...(landed.get(`docs/decisions/${r.id}.md`) ?? { commit: null, at: new Date().toISOString() }) }));
 

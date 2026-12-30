@@ -6,8 +6,8 @@
 /** Changes to the player's side: they touch every fight. */
 export const PLAYER_TAGS = ['spells', 'shields', 'runes'];
 
-/** What a fight answers to in a record's `fights:`: its id, its place and who is in it. */
-export const tagsOf = (f) => new Set([f.id, f.place, ...PLAYER_TAGS, ...f.groups.flatMap((g) => g.who.map(([who]) => who))]);
+/** What a fight answers to in a record's `fights:`: its id, its place, who is in it, and `rocks` if walls or hedges were set there. */
+export const tagsOf = (f) => new Set([f.id, f.place, ...(f.rocks || f.thorns ? ['rocks'] : []), ...PLAYER_TAGS, ...f.groups.flatMap((g) => g.who.map(([who]) => who))]);
 
 const time = (at) => Date.parse(at);
 /** (a day alone has no hour: it goes before all else that day) */

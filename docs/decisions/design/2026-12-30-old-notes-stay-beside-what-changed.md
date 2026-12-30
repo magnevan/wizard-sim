@@ -9,7 +9,7 @@ topic: Balance and tuning
 
 **Why.** The user (chat, 2026-12-30): "as we make simulation/balance changes those things can become outdated", "we don't want to throw away all notes just because we did some rebalance", and "I guess what I'm envisioning is challenge fights having more of a log system (in think it's just one note now), and having some sort of change log in our game that could merge with that".
 
-**Measured.** Six rated fights, 40 tries each by two scripts, on the rules of 2026-12-29 at night and of the next day. In four of them wins and health lost came out about the same. "The brute and his friends" went from 12 wins to 37 for the careful script, "A lane between rocks" from 29 to 38, most likely because the unseen walls went. None of the nine rated fights replays the same on the new rules, so a replay that parts says only that something changed, not that a note is stale.
+**Measured.** Six rated fights, 40 tries each by two scripts, on the rules of 2026-12-29 at night and of the next day. In four of them wins and health lost came out about the same. "The brute and his friends" went from 12 wins to 37 for the careful script, "A lane between rocks" from 29 to 38, most likely because the unseen walls went (no change was tried by itself). None of the nine rated fights replays the same on the new rules, so a replay that parts says only that something changed, not that a note is stale.
 
 **Rejected.**
 - *A game version number:* reports, ratings and clips hold the commit already, and a number says nothing of which fights a change touches.

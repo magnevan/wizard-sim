@@ -29,7 +29,7 @@ describe('the log of a made fight', () => {
   });
 
   it('knows every tag of the decision records, and every fight that has a note', () => {
-    const ids = CHALLENGES.map((c) => c.id), known = new Set([...PLAYER_TAGS, ...Object.keys(FOE_ARCH), ...Object.keys(PLACES), ...ids]);
+    const ids = CHALLENGES.map((c) => c.id), known = new Set(['rocks', ...PLAYER_TAGS, ...Object.keys(FOE_ARCH), ...Object.keys(PLACES), ...ids]);
     const { records } = load(join(__dirname, '../../../..')) as { records: { id: string; fights?: string | string[] }[] };
     const tagged = records.filter((r) => r.fights);
     expect(tagged.length).toBeGreaterThan(0);

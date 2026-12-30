@@ -4,13 +4,15 @@
  * the ground and slipping from him are moments (scene-sounds.ts). Pure, like the set pieces: it reads the sim's state against the
  * last shown step. why: design/2026-12-29-the-land-stories-are-heard
  */
-import { EV, LAKE, LORD, N_ARMS, N_DRY, airAt, armNow, dryNow, landlordNow, moment, underWater, waveNow, CLIMBS, type World } from '@wizard-sim/sim';
+import { LAKE, LANDLORD, LORD, N_ARMS, N_DRY, airAt, armNow, dryNow, landlordNow, moment, underWater, waveNow, CLIMBS, type LandlordNow, type World } from '@wizard-sim/sim';
 import { composeArmStops, composeArmTorn, composeArmTurns, composeBubbles, composeChurchBell, composeLakeFloods, composeLane, composeLord, composeLordSits, composeOxStep, composeRamSwing, composeTelegraph, composeWaterWalls, composeLordWave } from './recipes';
 import type { Beat, Hum } from './set-pieces';
 import type { Listener, Rand } from './variation';
 
 /** Where the bell hangs, as far as the ear goes: over the square's north side, toward the church. */
 const BELL = { x: LAKE.square.x, y: LAKE.square.y - 14 };
+/** Where the square is heard to go under: at the foot of the church, where everybody stands by then. */
+const FLOOD = { x: LAKE.square.x, y: LAKE.square.y - 16 };
 export const LAKE_SOUNDS = {
   /** How far open a falling lane still is as its walls meet with a slap. */
   meets: 0.3,
@@ -26,10 +28,10 @@ const O = LAKE_SOUNDS;
 const RUNS: ReadonlySet<number> = new Set([LORD.comes, LORD.runs, LORD.charges]);
 interface Arm { x: number; y: number; a: number; /** s it has turned, and s until it counts as standing. */ turned: number; left: number }
 
+interface Seen { open: number[]; does: number; t: number; round: number; rolls: boolean; x: number; y: number }
+
 export class LakeSounds {
-  private was: { open: number[]; does: number; rolls: boolean; x: number; y: number } | null = null;
-  /** The shapes that are let go of, until their walls meet. */
-  private closing = new Set<number>();
+  private was: Seen | null = null;
   /** The arms that stand, and the one on the ground. */
   private arms: (Arm | null)[] = [];
   private rest = 0;
@@ -37,44 +39,40 @@ export class LakeSounds {
 
   constructor(private rand: Rand) {}
 
-  reset(): void { this.was = null; this.closing.clear(); this.arms = []; this.rest = this.walked = 0; }
+  reset(): void { this.was = null; this.arms = []; this.rest = this.walked = 0; }
 
   /** After each shown step, `dt` s after the last one. */
   step(w: World, dt: number): Beat[] {
     if (!w.lake) { this.was = null; return []; }
     const r = this.rand, was = this.was, out: Beat[] = [], open = Array.from({ length: N_DRY }, (_, k) => dryNow(w, k).open), lord = landlordNow(w), wave = waveNow(w), b = w.bodies;
-    let opened = false;
-    for (const e of w.events) {
-      if (e.kind !== 'note') continue;
-      const { x, y, amount: k = 0 } = e;
+    if (was) {
+      // (all by what has changed, not by the step's notes: a friend's late input can put those in a step that is never shown. More than a little in one step is the room set anew)
+      const moved = (k: number): number => { const by = open[k] - was.open[k]; return Math.abs(by) < 0.1 ? by : 0; }, shapes = open.map((_, k) => k), lane = (k: number, what: 'opens' | 'shuts'): void => { const { x, y } = dryNow(w, k); out.push({ x, y, make: () => composeLane(what, r) }); };
       // (two at once are one sound)
-      if (e.ev === EV.lakeOpens) { this.closing.delete(k); if (!opened) { opened = true; out.push({ x, y, make: () => composeLane('opens', r) }); } }
-      else if (e.ev === EV.lakeCloses) this.closing.add(k);
-      else if (e.ev === EV.lakeBell) out.push({ ...BELL, make: () => composeChurchBell(r) });
-      else if (e.ev === EV.lakeWave) out.push({ x, y, make: () => composeLordWave('piles', r) });
-      else if (e.ev === EV.lakeFloods) { this.closing.clear(); out.push({ x, y, make: () => composeLakeFloods(r) }); }
-      else if (e.ev === EV.lakeArmTorn && moment(w)?.name !== 'armTorn') out.push({ x, y, make: () => composeArmTorn('loose', r) });
-      else if (e.ev === EV.lakeArmSlips && moment(w)?.name !== 'armSlips') out.push({ x, y, make: () => composeArmTorn('drops', r) });
-      else if (e.ev === EV.lakeClimbs) out.push({ x, y, make: () => composeLord('climbs', r) });
-      else if (e.ev === EV.lakeSweep) out.push({ x, y, group: 'attack', make: () => composeRamSwing(r) });
-      else if (e.ev === EV.lakeDrops) out.push({ x, y, make: () => composeLord('dives', r) });
-      else if (e.ev === EV.lakeBeaten) out.push({ x, y, make: () => composeLordSits(r) });
-    }
-    for (const k of this.closing) {
-      if (open[k] >= O.meets) continue;
-      this.closing.delete(k);
-      // (all of it gone in one step is the room set anew)
-      if (was && was.open[k] >= O.meets && was.open[k] - open[k] < 0.1) { const q = dryNow(w, k); out.push({ x: q.x, y: q.y, make: () => composeLane('shuts', r) }); }
+      const opens = shapes.find((k) => was.open[k] === 0 && moved(k) > 0), shuts = shapes.find((k) => was.open[k] >= O.meets && open[k] < O.meets && moved(k) < 0);
+      if (opens !== undefined) lane(opens, 'opens');
+      if (shuts !== undefined) lane(shuts, 'shuts');
+      if (lord && lord.body >= 0) this.lord(w, lord, was, out);
     }
     if (wave && wave.gone > 0 && was && !was.rolls) out.push({ x: wave.x + wave.ux * O.rolls, y: wave.y + wave.uy * O.rolls, make: () => composeLordWave('rolls', r) });
-    if (lord && lord.body >= 0) {
-      const x = b.x[lord.body], y = b.y[lord.body], d = was ? Math.hypot(x - was.x, y - was.y) : 0;
-      if (lord.does === LORD.draws && was && was.does !== LORD.draws) out.push({ x, y, group: 'attack', make: () => composeTelegraph('brute', r) });
-      if (RUNS.has(lord.does) && d < 1 && !underWater(w, x, y) && (this.walked += d) >= O.stride) { this.walked = 0; out.push({ x, y, group: 'foot', make: () => composeOxStep(r) }); }
-    }
     this.turning(w, dt, out);
-    this.was = { open, does: lord?.does ?? 0, rolls: !!wave && wave.gone > 0, x: lord && lord.body >= 0 ? b.x[lord.body] : 0, y: lord && lord.body >= 0 ? b.y[lord.body] : 0 };
+    this.was = { open, does: lord?.does ?? 0, t: lord?.t ?? 0, round: lord?.round ?? 0, rolls: !!wave && wave.gone > 0, x: lord && lord.body >= 0 ? b.x[lord.body] : 0, y: lord && lord.body >= 0 ? b.y[lord.body] : 0 };
     return out;
+  }
+
+  private lord(w: World, now: LandlordNow, was: Seen, out: Beat[]): void {
+    const r = this.rand, does = now.does, x = w.bodies.x[now.body], y = w.bodies.y[now.body], d = Math.hypot(x - was.x, y - was.y), begins = (what: number): boolean => does === what && was.does !== what, bell = LANDLORD.waits - LANDLORD.bell;
+    if (begins(LORD.bell) || (does === LORD.waits && was.does === LORD.waits && was.t < bell && now.t >= bell)) out.push({ ...BELL, make: () => composeChurchBell(r) });
+    if (begins(LORD.piles)) { const wave = waveNow(w); out.push({ x: wave?.x ?? x, y: wave?.y ?? y, make: () => composeLordWave('piles', r) }); }
+    if (begins(LORD.climbs)) out.push({ x, y, make: () => composeLord('climbs', r) });
+    if (begins(LORD.draws)) out.push({ x, y, group: 'attack', make: () => composeTelegraph('brute', r) });
+    if (begins(LORD.winded)) out.push({ x, y, group: 'attack', make: () => composeRamSwing(r) });
+    if (begins(LORD.drops)) out.push({ x, y, make: () => composeLord('dives', r) });
+    if (begins(LORD.beaten)) out.push({ x, y, make: () => composeLordSits(r) });
+    // (seen once already, nothing stands still for it: the arm is out of the ground, or on it, at once)
+    if (begins(LORD.grips) && !moment(w)) out.push({ x, y, make: () => composeArmTorn(now.round === 0 ? 'loose' : 'drops', r) });
+    if (was.does === LORD.grips && was.round === 0 && now.round === 1) out.push({ ...FLOOD, make: () => composeLakeFloods(r) });
+    if (RUNS.has(does) && d < 1 && !underWater(w, x, y) && (this.walked += d) >= O.stride) { this.walked = 0; out.push({ x, y, group: 'foot', make: () => composeOxStep(r) }); }
   }
 
   private turning(w: World, dt: number, out: Beat[]): void {

@@ -48,6 +48,8 @@ const WALKABLE_PIECE = /^(connector\.flight|setpiece\.plaza-(disc|inlay))/;
 const NEVER_FADE = /^(edge\.kerb|sweep\.kerb|joint\.|setpiece\.plaza-(disc|inlay)|fall\.|pipe\.|glyph\.)/;
 /** Pieces that give light at night: their heads go to the baked lamp map (world/lamp-bake.ts). */
 const LAMP = /^dress\.(lamp|lantern-post|cap-lantern|hook-lamp|lamp-post)$/;
+/** What goes down to a stump with somebody behind it: a trunk that stands in the ground, and a crown over it. */
+const TREE = /^(setpiece\.tree-|dress\.apple-tree$)/;
 /** Height (u) under which a piece can't hide a standing wizard and isn't worth testing. */
 const LOW = 1.2;
 
@@ -121,8 +123,8 @@ export const sceneOf = (room: string): string | undefined => (hasScene(room) ? r
  * gate, banner and lamp floating. Taller, it fades by its volumes (fade.ts). why: code/2026-12-16-open-road-gates
  */
 export const LOW_BUILDING = 5;
-/** hole: cut only by the dithered hole round a wizard, never by its volumes' fade (LOW_BUILDING). */
-export interface Occluder { obj: THREE.Object3D; box: THREE.Box3; cut?: (on: boolean) => void; hole?: boolean }
+/** hole: cut only by the dithered hole round a wizard, never by its volumes' fade (LOW_BUILDING). tree: goes down to its stump (TREE). */
+export interface Occluder { obj: THREE.Object3D; box: THREE.Box3; cut?: (on: boolean) => void; hole?: boolean; tree?: boolean }
 
 /** What a load tells its host: `asked` once its files are on their way, `floorsUp` with the floors as soon as they are made, early in the build. */
 export interface LoadHooks { asked?: () => void; floorsUp?: (floors: THREE.Mesh[]) => void }
@@ -306,7 +308,7 @@ export class KitScene {
       if (!o.visible) continue;
       const box = new THREE.Box3().setFromObject(o);
       if (box.isEmpty() || box.max.y - box.min.y < LOW) continue;
-      this.occluders.push({ obj: o, box, hole: !!inst?.p.startsWith('building.') && box.max.y - box.min.y <= LOW_BUILDING });
+      this.occluders.push({ obj: o, box, hole: !!inst?.p.startsWith('building.') && box.max.y - box.min.y <= LOW_BUILDING, tree: inst ? TREE.test(inst.p) : !!o.userData.tree });
     }
     if (halos.length) kit.add(...halos);   // (after the walk above: a glow hides nobody; frozen with the pieces)
     for (const o of this.walkable) this.walkBoxes.push(new THREE.Box3().setFromObject(o));

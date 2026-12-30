@@ -3503,6 +3503,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
     const k = hash2(r.x, r.y), g = piece({ p: r.big ? 'setpiece.tree-oak' : k < 0.8 ? 'setpiece.bush-gold' : 'setpiece.bush-white', x: r.x, y: r.y, h: r.h, rot: k * 6.28 });
     if (!g) continue;
     g.scale.multiplyScalar(r.big ? 0.3 + 0.15 * k : 0.5 + 0.5 * hash2(r.y, i));
+    if (r.big) g.userData.tree = true;   // (goes down to its stump like the scene's own: view3d/kit-scene.ts)
     if (r.big) g.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(r.out[1], 0, -r.out[0]), 0.38));
     root.add(tag(g, 'foliage'));
   }

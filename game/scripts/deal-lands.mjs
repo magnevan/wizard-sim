@@ -35,6 +35,8 @@ const WALK = 1000;
 const FALLS = 30;
 /** ms after which a step of a deal is taken to hang. With four dealers on four cores a wide land compiles for 3 min, and for 6 where others are at work on the machine: good lands were cut off there. */
 const HANGS = 600_000;
+/** ms a seed may go on after the deal's minutes are up: a publish has 25 min in all. */
+const OVERTIME = 480_000;
 /** What a wide land's piece must score (region.mjs pieces): two villages on two circles of roads do. */
 const GOOD = 170;
 const isWide = (id) => id.startsWith('landb1');
@@ -130,8 +132,8 @@ async function main() {
   const more = () => (good < count || wants()) && Date.now() < until && (!named || ids.length > 0);
   const work = () => new Promise((done) => {
     let late, at = '', met = false, wideOne = false; // (a wide land this one is at work on: given back if it hangs or dies)
-    /** Another step of its seed begins: it has HANGS for that. */
-    const step = () => { clearTimeout(late); late = setTimeout(() => { out++; console.log(`  ${at || 'a seed'} hangs: left there`); w.kill(); }, HANGS); };
+    /** Another step of its seed begins: it has HANGS for that, or what is left of the deal. */
+    const step = () => { clearTimeout(late); late = setTimeout(() => { out++; console.log(`  ${at || 'a seed'} hangs, or the time is up: left there`); w.kill(); }, Math.min(HANGS, until + OVERTIME - Date.now())); };
     const w = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
     w.on('exit', () => { clearTimeout(late); if (wideOne) asked--; done(met); });
     w.on('message', (m) => {

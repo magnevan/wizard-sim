@@ -29,7 +29,7 @@ export const MOMENTS = {
   /** The goblin on the wagon reads how the battle goes, before each round, and what the letters really say when it is over (sledge.ts). */
   letterLines: { id: 7, clip: 'reads', s: 4 }, letterWagon: { id: 8, clip: 'reads', s: 3.6 }, letterNot: { id: 9, clip: 'reads', s: 5 }, letterHome: { id: 10, clip: 'reads', s: 6 },
   /** The high priest in the light of his mirrors, as he goes down to the pit, and when the lid is on it (sun.ts). */
-  sunLit: { id: 16, clip: 'call', s: 3.4 }, sunDown: { id: 17, clip: 'call', s: 3 }, sunLid: { id: 18, clip: 'alone', s: 5.5 },
+  sunLit: { id: 16, clip: 'raise', s: 3.4 }, sunDown: { id: 17, clip: 'lost', s: 3 }, sunLid: { id: 18, clip: 'kneel', s: 5.5 },
   /** King Sverre blows his horn, and Yrsa sinks to her knees (oath-king.ts). */
   horn: { id: 6, clip: 'kneel', s: 5 },
 } as const satisfies Record<string, Kind>;

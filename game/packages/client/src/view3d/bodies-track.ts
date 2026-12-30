@@ -456,7 +456,7 @@ export class BodyTrack {
    */
   rigState(w: World, i: number, t: number, ct: number): RigState {
     const b = w.bodies, s = this.rig, kind = rigOf(w, i), arch = b.arch[i], seat = i < MAX_SEATS;
-    s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0; s.size = arch === ARCH.torchbearer ? TORCHBEARER.size : arch === ARCH.shaman ? SHAMAN.size : arch === ARCH.boar ? BOAR.size : arch === ARCH.greatBoar ? BOAR.great : arch === ARCH.sunpriest ? SUN_MODELS.size : 1;
+    s.kind = kind; s.seed = i & 1; s.variant = 0; s.pal = 0; s.size = arch === ARCH.torchbearer ? TORCHBEARER.size : arch === ARCH.shaman ? SHAMAN.size : arch === ARCH.boar ? BOAR.size : arch === ARCH.greatBoar ? BOAR.great : 1;
     const who = patientOf(w, i);
     const here = who >= 0 ? who : comradeAt(w, i), lead = i === newsBody(w) ? LEAD_GUARD : leaderOf(w, i), held = gateWho(w, i), asleep = sleeperOf(w, i);
     s.slug = arch === ARCH.runaway ? underHood(w, i) ?? undefined : w.trip && arch === ARCH.bystander ? TRIP_FOLK[folkDoes(w, i)?.who ?? 0] : w.trip && arch === ARCH.patient ? TRIP_FOLK[w.trip.place[i] % TRIP_FOLK.length] : chiefOf(w) === i ? CHIEF_MODEL : arch === ARCH.torchbearer ? TORCHBEARER.model : arch === ARCH.shaman ? SHAMAN.model : FOE_MODEL[arch] ? FOE_MODEL[arch] : fireBram(w) === i || courtBram(w) === i ? patientModel(OLD) : here >= 0 ? patientModel(here) : lead >= 0 ? leaderModel(w, lead) : held ? GATE_MODEL[held] : bucketHandOf(w, i) >= 0 ? BUCKET_MODEL[bucketHandOf(w, i)] : gardenBody(w) === i ? 'hooker' : asleep >= 0 ? CAMP[asleep].model : friendModel(w, i) ?? harborModel(w, harborPerson(w, i)) ?? wayfarerModel(wayfarerOf(w, i));

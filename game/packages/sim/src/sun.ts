@@ -112,6 +112,7 @@ const ours = (w: World, i: number): boolean => i >= MAX_SEATS && (!w.trip || (!w
 export interface SunNow {
   phase: number; t: number; /** The high priest's body, or -1; the share of his health he has; light is on him. */ priest: number; hp: number; lit: boolean;
   mirrors: readonly { /** -1: broken. */ body: number; /** What is left of it. */ whole: number; cracked: boolean; /** u its light gets, and whether that is all the way. */ reach: number; stopped: boolean }[];
+  /** s since he last called light down. */ called: number;
   /** What he does with the pit's light (HOLDS), for how many s; which way it goes, turns; u it reaches from the pit's middle. */ holds: number; holdT: number; turn: number; reach: number;
   /** Where light is about to come down: 0 to 1. */ marks: readonly { x: number; y: number; k: number }[];
   /** How far the lid is on: 0 to 1. */ lid: number;
@@ -122,6 +123,7 @@ export function sunNow(w: World): SunNow | null {
   return {
     phase: q[S.phase], t: q[S.t], priest: q[S.priest] - 1, hp: at[A.max] ? at[A.hp] / at[A.max] : 1, lit: !!q[S.lit],
     mirrors: Array.from({ length: MIRRORS }, (_, k) => { const i = q[S.mirror + k] - 1; return { body: i, whole: i < 0 ? 0 : b.hp[i] / b.maxHp[i], cracked: !!q[S.cracked + k], reach: at[A.reach + k], stopped: q[S.wall + k] > 0 }; }),
+    called: q[S.fallT] / 60,
     holds: q[S.holds], holdT: q[S.holdT] / 60, turn: at[A.turn], reach: at[A.reach + MIRRORS],
     marks: Array.from({ length: MARKS }, (_, k) => ({ x: at[A.mark + k * 2], y: at[A.mark + k * 2 + 1], k: q[S.mark + k] / T(SUN.falls.warns) })).filter((m) => m.k > 0),
     lid: q[S.phase] === SUN_PHASE.won ? Math.max(0, Math.min(1, (q[S.t] / 60 - SUN.lid.from) / SUN.lid.takes)) : 0,

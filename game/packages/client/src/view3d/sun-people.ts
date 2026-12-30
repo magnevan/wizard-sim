@@ -1,21 +1,36 @@
 /** The high priest and his people as "The spare sun" has them move (sim sun.ts). A clip a model hasn't got is left out, and it stands as it would. */
-import { ARCH, HOLDS, SUN_PHASE, hoodless, isSunPriest, moment, sunNow, type World } from '@wizard-sim/sim';
+import { ARCH, HOLDS, SUN, SUN_PHASE, hoodless, isSunPriest, markerOf, moment, sunNow, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
-export const SUN_MODELS = { priest: 'cult-priest', size: 1.3 } as const;
+export const SUN_MODELS = { priest: 'sun-priest' } as const;
 /** Who is under the hoods: ordinary people. */
 const UNDER = ['farmhand', 'miller', 'smith', 'innkeeper'] as const;
 /** The model of a cultist who has thrown off his hood. */
 export const underHood = (w: World, i: number): string | null => (hoodless(w, i) ? UNDER[i % UNDER.length] : null);
 /** u: the platform's height. */
 export const DAIS = 0.4;
+/** u from its middle that he stands on it. */
+const STEP = 2;
 const still = { lift: 0, lean: 0, away: [1, 0] as [number, number], flash: 0 };
 
+/** s into a move of his that the light it calls has come down (tools/sprites-3d/sun_moves.py), and that it is over; and s his longer ones take. */
+const CALL = { hit: 0.85, ends: 1.6 }, LONG = { lit: 4, hold: 1, blind: 2, kneel: 5.5 } as const;
+const SOUTH = Math.PI / 2, TAU = Math.PI * 2;
+
 export function sunBodyFx(w: World, i: number, more: number): BodyFx | null {
-  if (!w.sun || w.bodies.arch[i] !== ARCH.sunpriest || !isSunPriest(w, i) || moment(w)?.by === i) return null;
-  const q = sunNow(w)!, lift = q.phase === SUN_PHASE.waits || q.phase === SUN_PHASE.light ? DAIS : 0;
-  // arms out in the light; bent over his empty hands when it is taken from him
-  if (q.holds === HOLDS.blind) return { ...still, lift, stoop: 0.5 + 0.06 * Math.sin((w.clock[0] + more) / 9), reach: [0.9, 0.9, 0.2, 0.3] };
-  if (q.lit || q.holds === HOLDS.warns) return { ...still, lift, stoop: -0.12, reach: [1, 1, -0.55, 0.9] };
+  if (!w.sun || w.bodies.arch[i] !== ARCH.sunpriest || !isSunPriest(w, i)) return null;
+  const q = sunNow(w)!, m = moment(w), dais = markerOf(w.def, 'dais'), b = w.bodies, ahead = more / 60, clock = w.clock[0] / 60 + ahead;
+  const lift = dais && Math.hypot(b.x[i] - dais.x, b.y[i] - dais.y) < STEP ? DAIS : 0, south = ((SOUTH - b.face[i] * TAU) % TAU + TAU * 1.5) % TAU - TAU / 2;
+  const does = (move: string, t: number, loop = false, turn = 0): BodyFx => ({ ...still, lift, move, t, loop, turn });
+  // when all stops it is him you look at, and he turns to you
+  if (m?.by === i) return does(m.clip, Math.min(m.t + ahead, m.s - 1e-3), false, south);
+  if (q.phase === SUN_PHASE.won) return does('kneel', LONG.kneel - 1e-3, false, south);
+  if (q.holds === HOLDS.warns) return does('gather', q.holdT + ahead);
+  if (q.holds === HOLDS.on) return does('hold', clock % LONG.hold, true);
+  if (q.holds === HOLDS.blind) return does('blind', clock % LONG.blind, true);
+  // his arm comes down as the light does
+  const t = q.called + ahead, falls = SUN.falls.warns, call = t < falls ? (t / falls) * CALL.hit : t - falls + CALL.hit;
+  if (call < CALL.ends && (q.marks.length || t >= falls) && (q.phase === SUN_PHASE.light || b.vx[i] === 0 && b.vy[i] === 0)) return does('attack0', call);
+  if (q.phase === SUN_PHASE.light && q.lit) return does('lit', clock % LONG.lit, true);
   return lift ? { ...still, lift } : null;
 }

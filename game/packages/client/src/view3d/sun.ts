@@ -3,7 +3,7 @@
  * light he calls down and holds, the hoods his people throw away, and the burnt meadow. The bodies move by sun-people.ts. All of it is read from the world.
  */
 import * as THREE from 'three';
-import { HOLDS, MAX_BODIES, MAX_SEATS, MIRRORS, SUN, SUN_PHASE, hoodless, markerOf, sunNow, type SunNow, type World } from '@wizard-sim/sim';
+import { HOLDS, MAX_BODIES, MAX_SEATS, MIRRORS, SUN, hoodless, markerOf, sunNow, type SunNow, type World } from '@wizard-sim/sim';
 import craneUrl from '../../../../content/assets/sun/crane.glb?url';
 import daisUrl from '../../../../content/assets/sun/dais.glb?url';
 import stoneUrl from '../../../../content/assets/sun/lid-stone.glb?url';
@@ -19,7 +19,7 @@ import { DAIS } from './sun-people';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** The pit, u: where the lid's stones rest and how deep, the shaft under them and how far down its fire lies; stones round the rim. */
-const PIT = { ledge: 6.35, down: 1, shaft: 5.05, fire: 2.7, rocks: 34 } as const;
+const PIT = { ledge: 6.35, down: 1, shaft: 5.05, fire: 2.7, rocks: 36 } as const;
 /** The lid: its stones, those that still lie there, and the turn (radians) the first is at. */
 const LID = { stones: 8, laid: 5, first: 2.6 } as const;
 /** u: the axle of a mirror's dish over the ground, and his heart; and how far down a broken dish hangs (radians). */
@@ -92,13 +92,24 @@ export class SunView {
     const shaft = turned([[PIT.shaft + 0.35, -PIT.down, '#a08a8c'], [PIT.shaft, -PIT.down + 0.04, '#b79a92'], [PIT.shaft - 0.02, -1.6, '#c58a5c'], [PIT.shaft - 0.05, -PIT.fire, '#ff9a3c']], 0.05, 9);
     const fire = new THREE.Mesh(new THREE.CircleGeometry(PIT.shaft, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ ...FIRE, uniforms: this.fire })); fire.position.y = -PIT.fire;
     const haze = new THREE.Mesh(new THREE.CylinderGeometry(PIT.shaft + 1.2, PIT.shaft, 5, 40, 1, true), flat(HAZE, this.haze, { side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); haze.position.y = 1.4; haze.renderOrder = 2;
-    const rock = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.5, 0), lit('#8d84a0'), PIT.rocks), o = new THREE.Object3D(); (rock.material as THREE.MeshStandardMaterial).vertexColors = false; (rock.material as THREE.MeshStandardMaterial).flatShading = true;
-    for (let k = 0; k < PIT.rocks; k++) { const a = ((k + 0.5 * hash(k)) / PIT.rocks) * Math.PI * 2, r = 7.25 + 0.7 * hash(k * 3 + 1), s = 0.75 + 0.8 * hash(k * 5 + 2); o.position.set(Math.cos(a) * r, 0.1 * s, Math.sin(a) * r); o.rotation.set(hash(k) * 3, hash(k + 9) * 6, hash(k + 5) * 3); o.scale.set(s * 1.25, s * 0.75, s); o.updateMatrix(); rock.setMatrixAt(k, o.matrix); }
-    rock.castShadow = rock.receiveShadow = true;
+    // the old stones turned up out of it, all round the rim: broken blocks, each knocked out of shape its own way
+    for (let kind = 0; kind < 3; kind++) {
+      const geo = new THREE.IcosahedronGeometry(0.5, 1), p = geo.getAttribute('position'), n = PIT.rocks / 3, o = new THREE.Object3D(), c = new THREE.Color();
+      for (let v = 0; v < p.count; v++) { const x = p.getX(v), y = p.getY(v), z = p.getZ(v), at = Math.round(x * 90) * 7 + Math.round(y * 90) * 131 + Math.round(z * 90) * 17 + kind * 53, q = 0.8 + 0.42 * hash(at); p.setXYZ(v, Math.max(-0.4, Math.min(0.42, x * q)), Math.max(-0.35, Math.min(0.33, y * q)), Math.max(-0.4, Math.min(0.4, z * q))); }
+      geo.computeVertexNormals();
+      const mat = lit('#ffffff'); mat.vertexColors = false; mat.flatShading = true;
+      const all = new THREE.InstancedMesh(geo, mat, n);
+      for (let k = 0; k < n; k++) {
+        const u = k * 3 + kind, a = ((u + 0.7 * hash(u * 1.3)) / PIT.rocks) * Math.PI * 2, r = 7.3 + 0.55 * hash(u * 3 + 1), size = 0.9 + 0.95 * hash(u * 5 + 2);
+        o.position.set(Math.cos(a) * r, 0.08 * size, Math.sin(a) * r); o.rotation.set(0.5 * (hash(u + 4) - 0.5), Math.PI / 2 - a + 0.7 * (hash(u + 9) - 0.5), 0.5 * (hash(u + 5) - 0.5)); o.scale.set(size * 1.45, size * 0.85, size); o.updateMatrix();
+        all.setMatrixAt(k, o.matrix); all.setColorAt(k, c.set('#81779a').lerp(new THREE.Color('#8f8480'), hash(u + 7)).multiplyScalar(0.8 + 0.35 * hash(u + 2)));
+      }
+      all.castShadow = all.receiveShadow = true; all.raycast = () => {}; this.pit.add(all);
+    }
     for (let k = 0; k < LID.stones; k++) { const g = new THREE.Group(); this.stones.push(g); this.pit.add(g); }
     const plug = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 1.18, 0.72, 20).translate(0, 0.36, 0), new THREE.MeshStandardMaterial({ color: '#8c7f92', roughness: 0.95 })); moodLit(plug.material); plug.castShadow = plug.receiveShadow = true; this.plug.add(plug);
-    for (const m of [fire, haze, rock, plug]) m.raycast = () => {};
-    this.pit.add(earth, shaft, fire, haze, rock, this.plug);
+    for (const m of [fire, haze, plug]) m.raycast = () => {};
+    this.pit.add(earth, shaft, fire, haze, this.plug);
   }
 
   private place(w: World, ground: Ground): void {
@@ -118,7 +129,7 @@ export class SunView {
     if (this.def !== w.def) this.place(w, ground);
     if (Math.hypot(eye.x - this.spot.x, eye.z - this.spot.z) > SEEN) { this.group.removeFromParent(); return; }
     if (!this.group.parent) this.parent.add(this.group);
-    const [px, py] = q.priest >= 0 ? drawnAt(q.priest) : [0, 0], foot = ground(px, py).clone(), onDais = q.phase === SUN_PHASE.waits || q.phase === SUN_PHASE.light;
+    const [px, py] = q.priest >= 0 ? drawnAt(q.priest) : [0, 0], foot = ground(px, py).clone(), onDais = Math.hypot(foot.x - this.dais.position.x, foot.z - this.dais.position.z) < 2;
     if (onDais) foot.y += DAIS;
     const heart = foot.clone(); heart.y += HEART;
     this.lid(q, t, glow);
@@ -192,7 +203,7 @@ export class SunView {
       const at = ground(m.x, m.y).clone(), u = m.mesh.material.uniforms; m.mesh.position.copy(at); layOver(m.mesh.geometry, at);
       u.uK.value = m.k; u.uHit.value = m.hit * m.hit; u.uT.value = t;
       const top = at.clone(); top.y += FALL.high; const R = SUN.falls.r;
-      m.shaft.set(at, top, m.hit > 0 ? [R * (0.6 + 0.4 * m.hit), R * 0.8] : [R * 0.35, R * 0.2], m.hit > 0 ? 2.6 * m.hit : 0.35 * m.k * m.k, t, [0.2, FALL.high * 0.6]);
+      m.shaft.set(at, top, m.hit > 0 ? [R * (0.6 + 0.4 * m.hit), R * 0.8] : [R * 0.35, R * 0.2], m.hit > 0 ? 2.6 * m.hit : 0.35 * m.k * m.k, t, [1.1, FALL.high * 0.6]);
     }
   }
 

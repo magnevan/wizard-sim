@@ -23,7 +23,7 @@ void main() {
 const SHAFT_FRAG = /* glsl */ `
 uniform float uT, uK, uFlat, uSeed; uniform vec2 uSoft; varying vec2 v; varying float vLong; ${NOISE}
 void main() {
-  float e = abs(v.y), body = smoothstep(1.0, 0.72, e), rim = smoothstep(1.0, 0.9, e) * smoothstep(0.62, 0.9, e);
+  float e = abs(v.y), body = smoothstep(1.0, 0.6, e), rim = smoothstep(1.0, 0.84, e) * smoothstep(0.5, 0.84, e);
   float drift = fb(vec2(v.x * 0.45 - uT * 0.55, v.y * 1.6 + uSeed)), streak = no(vec2(v.x * 0.12 - uT * 0.2 + uSeed, v.y * 5.0));
   vec2 cell = vec2(v.x * 2.2 - uT * 0.7, v.y * 3.5 + uSeed + 0.4 * sin(v.x + uT)); float mote = smoothstep(0.16, 0.0, length(fract(cell) - 0.5 - 0.3 * (vec2(h1(floor(cell)), h1(floor(cell) + 3.0)) - 0.5))) * step(0.8, h1(floor(cell) + 9.0));
   float ends = smoothstep(0.0, uSoft.x, v.x) * smoothstep(0.0, uSoft.y, vLong - v.x);
@@ -70,9 +70,9 @@ void main() {
   float r = length(v) / uR; vec2 p = v * 0.5; float t = uT * 0.35;
   vec2 q = vec2(fb(p + vec2(t, -t * 0.6)), fb(p * 1.2 + vec2(4.7 - t * 0.7, t)));
   float n = fb(p * 1.6 + 2.2 * q + vec2(-t * 0.5, t * 0.8)), lick = 1.0 - abs(2.0 * fb(p * 1.1 + 1.6 * q.yx + t) - 1.0);
-  float hot = smoothstep(0.3, 0.85, n * 0.75 + 0.45 * (1.0 - r) + 0.25 * pow(lick, 6.0));
+  float hot = smoothstep(0.3, 0.95, n * 0.8 + 0.3 * (1.0 - r) + 0.25 * pow(lick, 6.0));
   vec3 c = mix(vec3(0.72, 0.1, 0.02), vec3(1.0, 0.36, 0.03), smoothstep(0.0, 0.4, hot)); c = mix(c, vec3(1.0, 0.72, 0.16), smoothstep(0.35, 0.72, hot)); c = mix(c, vec3(1.0, 0.95, 0.72), smoothstep(0.72, 1.0, hot));
-  gl_FragColor = vec4(c * (1.0 + 0.9 * hot) * (1.0 - uDim), 1.0);
+  gl_FragColor = vec4(c * (0.85 + 0.55 * hot) * (1.0 - uDim), 1.0);
   ${OUT}
 }` };
 /** What the meadow round the pit is multiplied by: dead and black at its rim, straw yellow further off, uneven at its edge. */
@@ -83,7 +83,7 @@ void main() {
   float black = 1.0 - smoothstep(uR.x - 1.4, uR.x + 1.2, r), straw = 1.0 - smoothstep(uR.y - 3.4, uR.y, r);
   float open = smoothstep(6.9, 7.3, length(v));
   // (it multiplies what lies there, so the grass keeps its blades and its light)
-  vec3 dry = mix(vec3(1.0), vec3(1.75, 1.05, 0.42) * blade, straw * (0.7 + 0.5 * fb(v * 0.9)));
+  vec3 dry = mix(vec3(1.0), vec3(2.6, 1.15, 0.5) * blade, straw * (0.7 + 0.5 * fb(v * 0.9)));
   gl_FragColor = vec4(mix(vec3(1.0), mix(dry, vec3(0.2, 0.15, 0.16) * (0.7 + 0.7 * no(v * 3.0)), black), open), 1.0);
 }` };
 /** Light that hangs over the open pit: strongest at its mouth, gone a few u up. */

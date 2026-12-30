@@ -277,6 +277,7 @@ const SHOTS: Record<string, Shot> = {
   'sun-edge': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'edge', ticks: 60 },
   'sun-warns': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'warns', ticks: 50 },
   'sun-holds': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'holds', ticks: 90 },
+  'sun-kneels': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'kneels', ticks: 130 },
   'sun-lid': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'lid', ticks: 110 },
   'sun-shut': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'shut', ticks: 30 },
   // the warlord's wagon before the fort (shots-sledge.ts), `ticks` on

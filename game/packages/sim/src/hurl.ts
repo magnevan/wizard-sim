@@ -1,6 +1,6 @@
 /**
  * A brute who throws the small goblins beside him (rated fights with `hurls`, challenge.ts). They walk abreast of him, and those who come later run
- * to him first. When he is ready the nearest runs up, he lifts it over his head and lobs it: it comes down just past the wizard, lies
+ * to him first. When he is ready the nearest runs up, he takes it by the scruff and throws it overarm: it comes down just past the wizard, lies
  * there a moment and gets up to hold them while he walks in. Beat him, stun him or freeze him and he drops the one he holds; beat them
  * first and he has nothing to throw.
  * A drawing of it (view3d/hurl.ts) reads HURL's times and hurlNow. why: design/2026-12-30-a-brute-who-throws-goblins
@@ -16,10 +16,10 @@ import { AI, KIND, MAX_BODIES, MAX_SEATS, alive, type World } from './world';
 import { clipRay, walkOf } from './walls';
 
 export const HURL = {
-  /** s from bending down for one until he has it over his head, and until it leaves his hand; how far into it he still turns after the wizard; and how long he follows through. */
-  lifts: 0.4, throws: 1.05, aims: 0.85, after: 0.6,
+  /** s from bending down for one until he has hold of it, and until it leaves his hand; how far into it he still turns after the wizard; and how long he follows through. */
+  lifts: 0.36, throws: 1.1, aims: 0.9, after: 0.8,
   /** s from the start of the fight to his first throw at the soonest, and from one throw to the next. */
-  first: 0.5, rest: 2,
+  first: 0.5, rest: 1.7,
   /** He throws at a wizard this far off, u: nearer than that he has his maul. */
   from: 4.5, to: 17,
   /** A goblin this near him is his to throw, u, and runs up when he is ready; within `grabs` he has hold of it; and one with a wizard this near fights instead. */
@@ -29,7 +29,7 @@ export const HURL = {
   /** Where they walk beside him: u to each side, and from one to the next one out; and times their own walk, to keep up with him. */
   beside: 2.2, apart: 1.8, pace: 1.5,
   /** s in the air, and more for each u it flies; how much of the wizard's walk in that time he allows for; and how far past them it comes down, u. */
-  flies: 0.45, perU: 0.035, leads: 0.7, past: 1.2,
+  flies: 0.4, perU: 0.03, leads: 0.7, past: 1.2,
   /** s it lies there. */
   lies: 0.6,
   /** Coming down on somebody: how near, u, what it hurts, and how hard it shoves them back towards the brute. */

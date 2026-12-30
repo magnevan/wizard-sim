@@ -29,7 +29,7 @@ ROLES = {
     'shieldbearer': {'walk': 'walking', 'run': 'running', 'attack': ['thrust_slash', 'shield_push'], 'death': 'knock_down', 'loops': BAND,
                      'tune': {'thrust_slash': {'hit': 8, 'end': 10}}},
     'hooker': {'walk': 'walking', 'run': 'running', 'attack': ['crouch_pull_and_throw'], 'death': 'knock_down', 'loops': {**BAND, 'lug': 'lug'}, 'grade': (0.84, 0.93, 0.9)},
-    'chieftain': {'walk': 'walking', 'run': 'running', 'attack': ['hammer_down'], 'tune': {'hammer_down': {'hit': 14}}, 'death': 'knock_down', 'loops': {'rise': 'fall_arise'}},
+    'chieftain': {'walk': 'walking', 'run': 'running', 'attack': ['hammer_down'], 'tune': {'hammer_down': {'hit': 14}}, 'death': 'knock_down', 'loops': {'rise': 'fall_arise', 'hurl': 'overarm'}},
     # the dead and the sun cult (2026-12-25): carry_moves.py puts their moves in one file, and makes or speeds up the attacks
     # whose hits are set here
     **{k: {'walk': 'walk', 'run': 'run', 'attack': ['slash_home' if k == 'cultist' else 'attack'], 'death': 'fall', 'loops': {'rise': 'rise', **({'kneel': 'kneel', 'kneelup': 'kneelup'} if k == 'dead-knight' else {})}, **({'tune': {'attack': {'hit': hit}}} if hit else {})}

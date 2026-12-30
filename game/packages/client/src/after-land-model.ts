@@ -136,13 +136,13 @@ export function findings(r: Run, past: readonly PastRun[]): Finding[] {
       add((hurt / s.taken) * 4, 'foe', pct(hurt / s.taken), `of ${v.whose} hurt came from ${manyFoes(foe)}`, fb ? `They caused ${fb === s.falls.length && fb > 1 ? 'all' : W(fb)} of ${W(s.falls.length)} falls.` : `${N(hurt)} damage.`, i, true);
     }
     const bare = s.falls.filter((f) => f.bare < 0 || f.bare > 15).length;
-    if (s.falls.length >= 4 && bare / s.falls.length >= 0.7) add(3.2, 'bare', `${bare} of ${s.falls.length}`, 'falls with nothing on that stops a blow', s.cover.plain > 0.2 ? `A plain Ward was up in ${pct(s.cover.plain)} of the fights, but not then.` : 'No ward that stops blows, no stone, no shield.', i, true);
+    if (s.falls.length >= 4 && bare / s.falls.length >= 0.7) add(3.2, 'bare', `${bare} of ${s.falls.length}`, 'falls came unprotected', s.cover.plain > 0.2 ? `A plain Ward was up in ${pct(s.cover.plain)} of the fights, but not then.` : 'No plain ward, rocks or shield was up.', i, true);
     if (s.bestSave) add(s.bestSave.hp < 50 ? 2.6 : 1.2, 'saved', Math.ceil(s.bestSave.hp), `health left at ${clock(s.bestSave.tick)}, thanks to protection`, `It had just kept off ${N(s.bestSave.amount)}. Without it ${v.who} would have fallen.`, i);
     if (known) for (const x of at) {
       const m = Math.max(0, ...before.map((o) => o[x.title]?.[0] ?? 0));
       if (x.fought >= 8 && x.fought > m * 3) add(1 + (x.fought / Math.max(5, m * 3)) * 0.45, 'fresh', `${x.fought}×`, `${x.title} in fights`, m ? `Never more than ${W(m)} on the lands before.` : `${cap(v.who)} didn’t cast it once on the lands before.`, i, false, x.title);
     }
-    if (s.closeCalls && s.least < 0.1 && s.least <= Math.min(...r.seats.map((x) => x.least))) add(1.3 + (0.1 - s.least) * 6, 'close', `${Math.max(1, Math.floor(s.least * 100))}%`, `health, and ${v.who} got away`, `${cap(W(s.closeCalls))} close ${s.closeCalls === 1 ? 'call' : 'calls'} in all.`, i, true);
+    if (s.closeCalls && s.least < 0.1 && s.least <= Math.min(...r.seats.map((x) => x.least))) add(1.3 + (0.1 - s.least) * 6, 'close', `${Math.max(1, Math.floor(s.least * 100))}%`, `health, and ${v.who} lived`, `${cap(W(s.closeCalls))} close ${s.closeCalls === 1 ? 'call' : 'calls'} in all.`, i, true);
   });
   const froze = Math.max(0, ...past.map((p) => p.frozen));
   if (past.length >= KNOWN && r.frozen >= 20 && r.frozen > froze * 2) add(Math.min(4, (r.frozen / Math.max(1, froze)) * 1.2), 'ice', r.frozen, 'freezes', `${r.shattered ? `${r.shattered} of them shattered. ` : ''}${froze ? `The most on a land before was ${froze}.` : 'None on the lands before.'}`);
@@ -160,17 +160,17 @@ export interface Award { name: string; /** Who won it. */ i: number; text: strin
 export function awards(r: Run): Award[] {
   const s = r.seats, two = s.length === 2;
   if (s.length < 2) return [];
-  const others = (l: readonly number[], i: number): number => sum(l.filter((_, j) => j !== i)), friend = (i: number): string => (two ? s[1 - i].who : 'the others'), next = (b: number): string => (two ? `against ${N(b)}` : `and the next had ${N(b)}`);
+  const others = (l: readonly number[], i: number): number => sum(l.filter((_, j) => j !== i)), friend = (i: number): string => (two ? s[1 - i].who : 'the others'), next = (b: number, i: number): string => (two ? `. ${s[1 - i].who}: ${N(b)}` : `. Next: ${N(b)}`);
   const all: [string, number[], (a: number, b: number, i: number) => string, number?][] = [
-    ['Guardian angel', s.map((x, i) => others(x.healed, i) + others(x.heldFor, i)), (a, b, i) => `healed and warded ${friend(i)} for ${N(a)}, ${two ? `and got ${N(b)} back` : next(b)}`],
-    ['Storm caller', s.map((x) => x.crowd), (a, b) => `did ${N(a)} damage to crowds, ${next(b)}`],
-    ['Sharpshooter', s.map((x) => x.damage - x.crowd), (a, b) => `did ${N(a)} damage aimed at one or two, ${next(b)}`],
-    ['Giant slayer', s.map((x) => x.big), (a, b) => `did ${N(a)} damage to the big ones, ${next(b)}`],
-    ['Stone wall', s.map((x) => sum(Object.values(x.kept).map((k) => k!.amount))), (a, b) => `stopped ${N(a)} damage before it landed, ${next(b)}`],
-    ['Punching bag', s.map((x) => x.taken), (a, b) => `took ${N(a)} damage, ${next(b)}`],
-    ['Butterfingers', s.map((_, i) => sum(s.map((y, j) => (j === i ? 0 : y.fromFriends[i])))), (a, b, i) => `hurt ${friend(i)} for ${N(a)}, ${two ? `and got ${N(b)} back` : next(b)}`],
+    ['Guardian angel', s.map((x, i) => others(x.healed, i) + others(x.heldFor, i)), (a, b, i) => `healed and warded ${friend(i)} for ${N(a)}${two ? `, and got ${N(b)} back` : next(b, i)}`],
+    ['Storm caller', s.map((x) => x.crowd), (a, b, i) => `did ${N(a)} damage to crowds${next(b, i)}`],
+    ['Sharpshooter', s.map((x) => x.damage - x.crowd), (a, b, i) => `did ${N(a)} damage aimed at one or two${next(b, i)}`],
+    ['Giant slayer', s.map((x) => x.big), (a, b, i) => `did ${N(a)} damage to the big ones${next(b, i)}`],
+    ['Stone wall', s.map((x) => sum(Object.values(x.kept).map((k) => k!.amount))), (a, b, i) => `stopped ${N(a)} damage before it landed${next(b, i)}`],
+    ['Punching bag', s.map((x) => x.taken), (a, b, i) => `took ${N(a)} damage${next(b, i)}`],
+    ['Butterfingers', s.map((_, i) => sum(s.map((y, j) => (j === i ? 0 : y.fromFriends[i])))), (a, b, i) => `hurt ${friend(i)} for ${N(a)}${two ? `, and got ${N(b)} back` : next(b, i)}`],
     ['Helping hand', s.map((x) => x.revives), (a, _b, i) => (two ? `got ${friend(i)} back on their feet ${times(a)}` : `got a friend back on their feet ${times(a)}`), 1],
-    ['Spellbook', s.map((x) => x.spells.filter((y) => y.casts).length), (a, b) => `cast ${N(a)} different spells, ${next(b)}`, 5],
+    ['Spellbook', s.map((x) => x.spells.filter((y) => y.casts).length), (a, b, i) => `cast ${N(a)} different spells${next(b, i)}`, 5],
   ];
   const won = all.map(([name, v, text, gap = 60]) => {
     const order = v.map((_, i) => i).sort((p, q) => v[q] - v[p]), i = order[0], a = v[i], b = v[order[1]];
@@ -221,7 +221,7 @@ export function guard(r: Run, s: Seat): Guard {
   const self = kinds.map(([q, name, color]) => ({ name, color, amount: k[q]?.amount ?? 0 })), mine = sum(self.map((p) => p.amount)), lent = s.keptOn - s.heldFor[r.seats.indexOf(s)];
   const parts = self.map((p) => ({ ...p, amount: mine ? (p.amount / mine) * (s.keptOn - Math.max(0, lent)) : 0 })).filter((p) => p.amount >= 0.5);
   if (lent >= 1) parts.push({ name: 'Friends’ wards', color: '#c98be0', amount: lent });
-  if (k.ward?.blows) tale.push(['saved', `<b>${cap(v.whose)} plain Ward met ${k.ward.blows === 1 ? 'one blow' : `${k.ward.blows} blows`}</b> and took ${N(k.ward.amount)} damage out of ${k.ward.blows === 1 ? 'it' : 'them'}.${k.ward.blows > 1 ? ` The most off one blow was ${N(k.ward.best)}, from ${oneFoe(k.ward.from)}.` : ''}`]);
+  if (k.ward?.blows) tale.push(['saved', `<b>${cap(v.whose)} plain Ward met ${k.ward.blows === 1 ? 'one blow' : `${k.ward.blows} blows`}</b> and took ${N(k.ward.amount)} damage out of ${k.ward.blows === 1 ? 'it' : 'them'}.${k.ward.blows > 1 ? ` The most it stopped at once was ${N(k.ward.best)}, from ${oneFoe(k.ward.from)}.` : ''}`]);
   if (k.stone?.blows) tale.push(['rocks', `<b>Floating rocks stopped ${k.stone.blows === 1 ? 'one blow' : `${k.stone.blows} blows`},</b> ${N(k.stone.amount)} damage. They were up for ${s.cover.stone < 0.01 ? 'under 1%' : pct(s.cover.stone)} of the fights.`]);
   const shield = (k.guard?.blows ?? 0) + (k.parry?.blows ?? 0);
   if (shield) tale.push(['saved', `<b>${cap(v.whose)} shield met ${shield === 1 ? 'one blow' : `${shield} blows`}</b>${k.parry?.blows ? `, and ${W(k.parry.blows)} of them ${k.parry.blows === 1 ? 'was' : 'were'} parried` : ''}: ${N((k.guard?.amount ?? 0) + (k.parry?.amount ?? 0))} damage stopped.`]);
@@ -232,10 +232,10 @@ export function guard(r: Run, s: Seat): Guard {
     if (els.length) tale.push(['bare', `<b>Wards with ${listed(els)} in them were up ${pct(s.cover.element)} of the fights and stopped nothing.</b> They only stop their own elements.`]);
   }
   const bare = Object.entries(s.bareBy).sort((p, q) => q[1] - p[1])[0];
-  if (bare && bare[1] >= 20) tale.push(['foe', `<b>${cap(manyFoes(bare[0]))} did ${N(bare[1])} damage with nothing in the way,</b> ${pct(bare[1] / Math.max(1, s.taken))} of all that hurt ${v.them}.`]);
+  if (bare && bare[1] >= 20) tale.push(['foe', `<b>${cap(manyFoes(bare[0]))} did ${N(bare[1])} damage with nothing in the way,</b> ${pct(bare[1] / Math.max(1, s.taken))} of all ${v.who} took.`]);
   if (s.bestSave) tale.push(['saved', `<b>At ${clock(s.bestSave.tick)} protection kept ${v.them} on ${v.their} feet:</b> ${Math.ceil(s.bestSave.hp)} health left, just after it had kept off ${N(s.bestSave.amount)}.`]);
   const f = s.falls.map((x) => x.bare), none = f.filter((x) => x < 0 || x > 15).length, late = f.filter((x) => x > 0 && x <= 15).length;
-  if (f.length) tale.push(['close', `<b>${W2} fell ${times(f.length)}${f.length > 1 ? ':' : ','}</b> ${([[none, 'with nothing on that stops a blow'], [late, 'just after a ward ended'], [f.length - none - late, 'with a ward or rocks still up']] as [number, string][]).filter(([n]) => n).map(([n, t]) => (f.length > 1 ? `${W(n)} ` : '') + t).join(', ')}.`]);
+  if (f.length) tale.push(['close', `<b>${W2} fell ${times(f.length)}${f.length > 1 ? ':' : ','}</b> ${([[none, 'unprotected'], [late, 'just after a ward ended'], [f.length - none - late, 'with a ward or rocks still up']] as [number, string][]).filter(([n]) => n).map(([n, t]) => (f.length > 1 ? `${W(n)} ` : '') + t).join(', ')}.`]);
   const worn = ([['Life ward', s.cover.life], ['Plain ward', s.cover.plain], ['Element ward', s.cover.element], ['Floating rocks', s.cover.stone], ['Raised shield', s.cover.guard]] as [string, number][]).filter((x) => x[1] >= 0.005).sort((a, b) => b[1] - a[1]);
   const idle = ([[!k.stone, 'floating rocks'], [!k.guard && !k.parry, 'a worn shield'], [!k.wall, 'walls']] as [boolean, string][]).filter((x) => x[0]).map((x) => x[1]);
   return { share: cameAt(s) >= 1 ? pct(s.keptOn / cameAt(s)) : '0%', who: v.co ? s.who : 'you', parts, through: s.taken, tale, worn, idle: idle.length ? `No blow was stopped by ${listed(idle, 'or')}.` : '' };

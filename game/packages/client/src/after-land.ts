@@ -12,7 +12,7 @@ import type { PastRun } from './run-history';
 
 const HUD = `${import.meta.env.BASE_URL}hud/`;
 const CSS = `
-.al { --bg: #160d1d; --pan: #22112a; --ink: #f3e6cc; --dim: #c3b193; --dealt: #c08420; --taken: #8f6bd6; position: fixed; inset: 0; z-index: 42; overflow: hidden auto; background: var(--bg); color: var(--ink); color-scheme: dark; padding-bottom: 104px; cursor: default; user-select: none;
+.al { --bg: #160d1d; --pan: #22112a; --ink: #f3e6cc; --dim: #c3b193; --dealt: #c08420; --taken: #8f6bd6; position: fixed; inset: 0; z-index: 42; overflow: hidden auto; background: var(--bg); color: var(--ink); color-scheme: dark; padding-bottom: 104px; cursor: default; user-select: none; outline: none;
   font: 17px/1.45 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; animation: al-in 0.6s ease-out; }
 @keyframes al-in { from { opacity: 0; } }
 .al.gone { opacity: 0; transition: opacity 0.35s; pointer-events: none; }
@@ -52,7 +52,7 @@ const CSS = `
 .al .stack { display: flex; gap: 2px; height: 20px; margin: 8px 0; } .al .stack i { min-width: 3px; border-radius: 3px; } .al .thr { background: #5a3b55; }
 .al .key { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 15px; color: var(--dim); } .al .key span { display: flex; align-items: center; gap: 7px; } .al .key i { width: 11px; height: 11px; border-radius: 3px; }
 .al .tale { list-style: none; margin: 14px 0 18px; padding: 0; display: grid; gap: 10px; } .al .tale li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; font-size: 16px; line-height: 1.35; color: var(--dim); } .al .tale b { color: var(--ink); } .al .tale .bdg { width: 34px; height: 34px; margin: 0; }
-.al .tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 16px; border-bottom: 1px solid #5b3a2a; padding-bottom: 10px; }
+.al .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid #5b3a2a; padding-bottom: 10px; }
 .al .tabs button, .al .chips button { flex: none; background: none; border: 1px solid transparent; border-radius: 9px; padding: 4px 13px; color: var(--dim); }
 .al .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; } .al .chips:empty { display: none; } .al .chips button { border-color: #5b3a2a; font-size: 15px; display: flex; align-items: center; gap: 7px; }
 .al [aria-pressed=true], .al [aria-selected=true] { background: #4a2a1c !important; border-color: #c98a3c !important; color: #ffe9b8 !important; }
@@ -78,7 +78,7 @@ const CSS = `
 .al .track { height: 12px; border-radius: 7px; background: #2b1830; border: 1px solid #7b4d2c; overflow: hidden; } .al .track i { display: block; height: 100%; background: linear-gradient(#ffd86a, #d98a1f); transform: scaleX(0); transform-origin: 0 0; transition: transform 0.8s ease-out; }
 .al .go { grid-row: 1 / 3; grid-column: 2; background: linear-gradient(#ffd766, #d98d23); color: #2b1206; font-weight: 700; border: 2px solid #6d3317; border-radius: 10px; padding: 8px 24px; min-height: 50px; font-size: 18px; } .al .go:disabled { background: #3a2536; color: #b8a48c; cursor: default; }
 @media (max-width: 900px) { .al .high, .al .aw { grid-template-columns: 1fr 1fr; } .al .pair { grid-template-columns: 1fr; } .al .core { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .al { font-size: 16px; } .al .high { gap: 8px; } .al .bdg { width: 48px; height: 48px; } .al .by { top: -4px; right: -4px; } .al .card { border-width: 14px; border-image-width: 14px 23px; padding: 0 9px 4px; } .al .card b { font-size: 33px; } .al .card h3 { font-size: 17.5px; } .al .card p { font-size: 14.5px; }
+@media (max-width: 600px) { .al { font-size: 16px; } .al .high { gap: 8px; } .al .bdg { width: 48px; height: 48px; } .al .by { top: 0; right: 0; } .al .by .face { width: 24px; height: 24px; } .al .card { border-width: 14px; border-image-width: 14px 23px; padding: 0 9px 4px; } .al .card b { font-size: 33px; } .al .card h3 { font-size: 17.5px; } .al .card p { font-size: 14.5px; }
   .al .core { grid-template-columns: 1fr 1fr; } .al .core dd { font-size: 21px; } .al .aw, .al .two { grid-template-columns: 1fr; } .al .row { grid-template-columns: 116px 1fr; } .al td { padding: 7px 3px; font-size: 15px; } .al th button { padding: 4px 3px; font-size: 14px; } .al .wide { display: none; } .al td .u { grid-template-columns: 1fr; } .al td .u i { display: none; } .al td .u small { display: block; } .al .go { padding: 8px 14px; } }
 `;
 
@@ -219,7 +219,7 @@ ${list.length > FEW ? `<button type="button" class="more" data-more="1">${this.a
 <div class="stack">${g.parts.map((p) => `<i style="flex:${p.amount};background:${p.color}" title="${p.name}: ${N(p.amount)}"></i>`).join('')}<i class="thr" style="flex:${Math.max(0.01, g.through)}" title="Got through: ${N(g.through)}"></i></div>
 <p class="key">${g.parts.map((p) => `<span><i style="background:${p.color}"></i>${p.name} ${N(p.amount)}</span>`).join('')}<span><i class="thr"></i>Got through ${N(g.through)}</span></p>
 <ul class="tale">${g.tale.map(([b, x]) => `<li>${badge(b)}<span>${x}</span></li>`).join('')}</ul>
-${g.worn.length ? `<h3>On in fights</h3>${g.worn.map(([n, x]) => `<div class="row"><span>${n}</span>${bar(x, `${Math.round(x * 100)}%`, this.bars(s))}</div>`).join('')}` : ''}${g.idle ? `<p class="note">${g.idle}</p>` : ''}</div>`;
+${g.worn.length ? `<h3>Up during the fights</h3>${g.worn.map(([n, x]) => `<div class="row"><span>${n}</span>${bar(x, `${Math.round(x * 100)}%`, this.bars(s))}</div>`).join('')}` : ''}${g.idle ? `<p class="note">${g.idle}</p>` : ''}</div>`;
     }).join('')}</div>`;
   }
 
@@ -243,12 +243,12 @@ ${g.worn.length ? `<h3>On in fights</h3>${g.worn.map(([n, x]) => `<div class="ro
 
   private together(): string {
     const { seats } = this.host.run, most = Math.max(1, ...seats.flatMap((s, i) => [...s.healed, ...s.heldFor.filter((_, j) => j !== i), ...seats.map((o, j) => (j === i ? 0 : o.fromFriends[i]))]));
-    return `<div class="two">${seats.map((s, i) => `<div>${this.name(s)}<div class="row"><span>Healed themself</span>${bar(s.healed[i] / most, N(s.healed[i]), color(s))}</div>${seats.map((o, j) => (j === i ? '' : ([[`Healed ${o.who}`, s.healed[j]], [`Warded off ${o.who}`, s.heldFor[j]], [`Hurt ${o.who}`, o.fromFriends[i]]] as [string, number][]).filter(([, v]) => v >= 0.5 || seats.length < 3).map(([t, v]) => `<div class="row"><span>${t}</span>${bar(v / most, N(v), color(s))}</div>`).join(''))).join('')}
+    return `<div class="two">${seats.map((s, i) => `<div>${this.name(s)}<div class="row"><span>Healed themself</span>${bar(s.healed[i] / most, N(s.healed[i]), color(s))}</div>${seats.map((o, j) => (j === i ? '' : ([[`Healed ${o.who}`, s.healed[j]], [`Blocked for ${o.who}`, s.heldFor[j]], [`Hurt ${o.who}`, o.fromFriends[i]]] as [string, number][]).filter(([, v]) => v >= 0.5 || seats.length < 3).map(([t, v]) => `<div class="row"><span>${t}</span>${bar(v / most, N(v), color(s))}</div>`).join(''))).join('')}
 <p class="note">${s.revives ? `Got a friend back up ${s.revives === 1 ? 'once' : s.revives === 2 ? 'twice' : `${s.revives} times`}.` : 'Got nobody back up.'}</p></div>`).join('')}</div><p class="note">Haste and other Sigil buffs on a friend aren’t counted yet.</p>`;
   }
 
   private time(): string {
-    return `<p class="read">Damage dealt above, taken below. Point at a bar to read it.</p><svg class="tl" role="img" aria-label="Damage dealt and taken over the land, with falls marked"></svg><p class="note">Each bar is ${BAR_S} seconds${this.host.run.seats.length > 1 ? ', everybody together' : ''}. A red mark is a fall.</p>`;
+    return `<p class="read">Damage dealt above, taken below. Point at a bar, or tap it, to read it.</p><svg class="tl" role="img" aria-label="Damage dealt and taken over the land, with falls marked"></svg><p class="note">Each bar is ${BAR_S} seconds${this.host.run.seats.length > 1 ? ', everybody together' : ''}. A red mark is a fall, or as many as the number beside it.</p>`;
   }
 
   /** The Time panel's bars, as wide as the page. */
@@ -266,7 +266,10 @@ ${g.worn.length ? `<h3>On in fights</h3>${g.worn.map(([n, x]) => `<div class="ro
       if (dealt) o += `<rect x="${i * each}" y="${y0 - dealt * k}" width="${each - gap}" height="${dealt * k}" fill="var(--dealt)" rx="1"/>`;
       if (took) o += `<rect x="${i * each}" y="${y0 + 2}" width="${each - gap}" height="${took * k}" fill="var(--taken)" rx="1"/>`;
     });
-    for (const f of run.seats.flatMap((s) => s.falls)) { const x = (this.along(f.tick) / across) * w; o += `<path d="M${x - 7} 7h14l-7 13z" fill="#e2505a"/><line x1="${x}" x2="${x}" y1="23" y2="${y0}" stroke="#e2505a" stroke-opacity=".5"/>`; }
+    // (falls so near each other that their marks would touch share one, with their number)
+    const falls = run.seats.flatMap((s) => s.falls).map((f) => (this.along(f.tick) / across) * w).sort((p, q) => p - q), marks: number[][] = [];
+    for (const x of falls) { const m = marks.at(-1); if (m && x - m[0] < 16) m.push(x); else marks.push([x]); }
+    for (const m of marks) { const x = (m[0] + m[m.length - 1]) / 2; o += `<path d="M${x - 7} 9h14l-7 13z" fill="#e2505a"/>${m.length > 1 ? `<text x="${x + 10}" y="19" style="fill:#ff9aa0">${m.length}</text>` : ''}<line x1="${x}" x2="${x}" y1="23" y2="${y0}" stroke="#e2505a" stroke-opacity=".5"/>`; }
     v.setAttribute('viewBox', `0 0 ${w} ${h}`);
     v.innerHTML = `${o}<rect class="cur" y="24" height="${h - 48}" width="${each}" fill="#fff" opacity="0"/>`;
     const read = this.find('.read'), cur = v.querySelector('.cur')!;

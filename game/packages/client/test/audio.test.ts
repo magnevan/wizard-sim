@@ -224,7 +224,6 @@ function everyPlan(): Plan[] {
     for (const k of INTERACTIONS) out.push(composeInteraction(k, r));
     for (const k of ENEMY_KINDS) out.push(composeTelegraph(k, r), composeStrike(k, r), composeDeath(k, null, r), composeHit(null, 8, r, true, false, k));
     for (const k of UI_SOUNDS) out.push(composeUi(k));
-    out.push(composeShieldKnock('wood', r), composeShieldKnock('worn', r), composeShieldBreaks(r), composeRockStops(r));
     out.push(composeVineHit(null, 8, true, r), composeVineHit('fire', 8, false, r), composeVineBreak(r), composeArrow('body', r), composeArrow('ground', r), composeArrow('wall', r), composeHit(null, 3, r), composeChargeFull('arcane'), composeChargeFull('earth'), composeChargeFull('life'), composeHeal(r), composeDowned(), composeBench(0), composeDry(), ...ENEMY_KINDS.map((k) => composeFootstep(r, k)), composeBlink(), composeBlocked(r), composeRockBreak(r), composeRain(), composeSteamCloud(), composeSpring(), composeSparkField(), composeBurning(), composeFloorFire(), composeHorn(), composeBindingBack(), composeSigilBlocked(), composeShieldBlocked(), composeConcLow(), composeDispel(), composeCoatSpent(), composeChargeBurst(), composeBoil(), composeStinger('wave'), composeStinger('clear'), composeStinger('lose'));
     out.push(composeHammerRise(), composeHammerBlow(r), composeBoltWarning(), composeBolt('wet', r), composeBolt('dry', r), composeBolt('sea', r), composeCrystalWild(r), composeCrystalFalter(), composeWagonHeave(r), composeWagonRoll(0, r), composeWagonCrash(r), composeRingGrind(r), composeRingLand(), composePortalRip(), composePortalSnap(r), composeLetterLift(), composeLetterOpen(), composeLanternHome());
     out.push(composeCrystalFlash(), composeRingClang(1), composeRingClang(2), composeRingClang(3, true), composeGateOpen(), composeDoorsShut(), composeWave(r), composeLampOut(r), composeSoldiers(), composePaneHit(r), composePaneBurst(), composePaneUp(), composeFloeGrind(), composeFloeSinks(), composeRoadOpens(), composeEvening(r), composeCheer(), composeCheerAfter(), composeRainStop());
@@ -232,6 +231,7 @@ function everyPlan(): Plan[] {
     for (const make of ROAD) out.push(make(r));
     // (their own draws, so that adding a story deals nothing else anew)
     for (const make of STORIES) out.push(make(own));
+    out.push(composeShieldKnock('wood', own), composeShieldKnock('worn', own), composeShieldBreaks(own), composeRockStops(own));
     for (const on of ['grass', 'dirt', 'leaves', 'snow', 'water', 'planks'] as const) out.push(composeFootstep(r, null, on));
     for (const who of ['goblin', 'brute'] as const) for (let n = 0; n < CRIES[who].gains.length; n++) out.push(composeCry(who, n, 1, 0));
   }

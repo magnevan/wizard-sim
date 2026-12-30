@@ -130,8 +130,15 @@ Then the other things a Sigil can hold, each made at the start and again when it
 | Fire turret | 0.36 | +0.08 (-0.01 to 0.17) |
 | Cold turret | 0.39 | +0.11 (0.03 to 0.19) |
 
-- `player` with the wizard as it is now, eight tries a fight: running.
-- **It has competition here and still wins by far.** But this wizard has seven full elements to cast from, and a weapon is the cheap option for whoever runs short of runes. Weapons will also get a big refactor soon, so the user stopped that line here ("You don't have to do weapons yet"), and the numbers for them won't last. It also fights alone, with nobody else to keep enemies near a turret.
+The top of that table again, eight tries a fight, after a fix (the wizard stood still when the last enemy was out of sight; now it goes and finds them). The ranges here draw the 18 fights again too, not only the tries:
+
+| Kept up | `expert` loses | Against nothing | `player` loses | Against nothing |
+| --- | --- | --- | --- | --- |
+| Nothing | 0.30 | | 0.39 | |
+| **Haste** | 0.13 | -0.16 (-0.26 to -0.08) | 0.26 | -0.13 (-0.20 to -0.07) |
+| Lightning turret | 0.25 | -0.05 (-0.13 to 0.02) | 0.32 | -0.07 (-0.14 to 0.00) |
+
+- **It has competition here and still wins.** Haste helps both wizards, in nearly every fight; a Lightning turret gives a third to a half as much, and that could still be luck. But this wizard has seven full elements to cast from, and a weapon is the cheap option for whoever runs short of runes. Weapons will also get a big refactor soon, so the user stopped that line here ("You don't have to do weapons yet"), and the numbers for them won't last. It also fights alone, with nobody else to keep enemies near a turret.
 - **Haste stays as it is for now.** Offered a cost of 50 Concentration to try in the game, the user said: "No let's leave it for now".
 
 **What the 18 solo fights lack:** undead, cultists, fire pots, a beekeeper, and any shaman but the Life one. Goblins, archers and brutes make up most of them.

@@ -518,8 +518,15 @@ export const composePike = (what: 'coils' | 'leaps' | 'dives' | 'lands' | 'slaps
 export const composeBedDrops = (rand: Rand = Math.random): Plan => said('bed:drops', ['bed-drops', 2, 0.63], rand);
 export const composeBubbles = (rand: Rand = Math.random): Plan => held('landlord:bubbles', ['water-gurgle', 0.4, 1.1, rand()]);
 /** The supper bell: a log on a link of the old chain, and the straw it is wrapped in coming off. */
-export const composeChainKnock = (how: 'slow' | 'quick' | 'wrapped', rand: Rand = Math.random): Plan => said(`chain:${how}`, ({ slow: ['link-knock', 6, 0.9], quick: ['link-tap', 4, 0.55], wrapped: ['link-muffled', 2, 0.45] } as const)[how], rand);
+export const composeChainKnock = (how: 'slow' | 'quick' | 'wrapped' | 'sword', rand: Rand = Math.random): Plan => said(`chain:${how}`, ({ slow: ['link-knock', 6, 0.9], quick: ['link-tap', 4, 0.55], wrapped: ['link-muffled', 2, 0.45], sword: ['link-hilt', 4, 0.71] } as const)[how], rand);
 export const composeBellRags = (rand: Rand = Math.random): Plan => said('chain:rags', ['land-leaves', 4, 0.5], rand);
+/** Four slow knocks on a chain that isn't in this land: the same iron, with the air between taking its edge off. */
+export const composeFarKnocks = (rand: Rand = Math.random): Plan => { const p = many('chain:far', 0, ...[0, 1.25, 2.5, 3.75].map((at): [string, number, number, number] => [take('link-knock', 6, rand), 0.5, 0.94, at])); for (const l of p.layers) l.lowpass = 1100; return p; };
+/** On its land: Kaja's quilt wrenched at, and off; the goats on their sledge, and off it; the pot let go of, set down, and tugged at by whoever wants it back; a dead watchman going down. */
+export const composeQuilt = (what: 'tug' | 'off', rand: Rand = Math.random): Plan => said(`quilt:${what}`, ({ tug: ['quilt-tug', 4, 0.4], off: ['quilt-off', 1, 0.44] } as const)[what], rand);
+export const composeGoats = (what: 'bleat' | 'loose', rand: Rand = Math.random): Plan => said(`goats:${what}`, ({ bleat: ['goat-bleat', 5, 0.21], loose: ['goats-loose', 3, 0.35] } as const)[what], rand);
+export const composeSupperPot = (what: 'drops' | 'set' | 'pulled', rand: Rand = Math.random): Plan => said(`pot:${what}`, ({ drops: ['pot-drops', 3, 0.58], set: ['pot-set', 2, 0.49], pulled: ['pot-pulled', 3, 0.43] } as const)[what], rand);
+export const composeWatchmanFalls = (rand: Rand = Math.random): Plan => said('watchman:falls', ['watchman-falls', 3, 0.48], rand);
 /** Its troll, lower than a brute: it hears a knock, draws back, brings its fists down, eats, goes off to sulk, and sits down hard. */
 export const composeTroll = (what: 'hears' | 'draws' | 'fists' | 'eats' | 'sulks' | 'sits', rand: Rand = Math.random): Plan => {
   // (three slow bites)

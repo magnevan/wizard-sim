@@ -96,6 +96,10 @@ export interface EnemyRules {
   allyMinds?(w: World, i: number, t: number): boolean;
   /** Who enemy i goes for, before the nearest wizard or ally (-1: nobody in particular). */
   target?(w: World, i: number): number;
+  /** Does enemy i, of another team than enemy t, go for it as for a wizard? */
+  feuds?(w: World, i: number, t: number): boolean;
+  /** What enemy src loosed has hurt enemy t of another team. */
+  strayed?(w: World, src: number, t: number): void;
   /** Does the flame in slot k of w.blazes draw lured enemy i (a torchbearer)? Without the hook, any does. */
   draws?(w: World, i: number, k: number): boolean;
   /** How far along the ring round its flame lured enemy i runs on from where it is (turns, either way), instead of standing there; 0 or no hook: it stands. */
@@ -151,6 +155,8 @@ export interface Mode {
   readonly thornsMay?: (w: World, x1: number, y1: number, x2: number, y2: number) => boolean;
   /** Enemies here run after whoever gets away, cut them off and stand their ground (hunt.ts). */
   readonly hunts?: boolean;
+  /** Does body i stand on something that floats, so that the water is nothing to it? */
+  aboard?(w: World, i: number): boolean;
   /** Its low water can be walked into and frozen over (wade.ts). */
   readonly wades?: boolean;
   /** Does a rock break the ice on this cell of its water? (By itself only Fire opens ice.) */

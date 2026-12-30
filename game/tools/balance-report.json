@@ -4748,6 +4748,188 @@
      "sustained": 34.7
     }
    ]
+  },
+  {
+   "archetype": "Highwayman",
+   "hp": 90,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 5,
+     "sustained": 5
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 2.3,
+     "sustained": 2.6
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 6.4,
+     "sustained": 6.4
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 2.7,
+     "sustained": 3.4
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 2.3,
+     "sustained": 2.6
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 6.3,
+     "sustained": 6.3
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 2.9,
+     "sustained": 3.3
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 16.4,
+     "sustained": 16.4
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 7.5,
+     "sustained": 8.7
+    },
+    {
+     "spell": "Water spray",
+     "burst": 29.2,
+     "sustained": 29.2
+    },
+    {
+     "spell": "Rock",
+     "burst": 3.9,
+     "sustained": 4.7
+    },
+    {
+     "spell": "Rock",
+     "burst": 1.8,
+     "sustained": 4.3
+    },
+    {
+     "spell": "Fireball",
+     "burst": 1.5,
+     "sustained": 3.6
+    },
+    {
+     "spell": "Rock",
+     "burst": 1.2,
+     "sustained": 4.1
+    },
+    {
+     "spell": "Water spray",
+     "burst": 2.7,
+     "sustained": 3.1
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 2.1,
+     "sustained": 4.9
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 2.6,
+     "sustained": 6.3
+    }
+   ]
+  },
+  {
+   "archetype": "The pike",
+   "hp": 260,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 14.3,
+     "sustained": 14.3
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 6.6,
+     "sustained": 7.6
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 18.5,
+     "sustained": 18.5
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 7.9,
+     "sustained": 9.8
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 6.6,
+     "sustained": 7.6
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 18.1,
+     "sustained": 18.1
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 8.3,
+     "sustained": 9.6
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 47.4,
+     "sustained": 47.4
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 21.8,
+     "sustained": 25.1
+    },
+    {
+     "spell": "Water spray",
+     "burst": 84.4,
+     "sustained": 84.4
+    },
+    {
+     "spell": "Rock",
+     "burst": 11.2,
+     "sustained": 13.5
+    },
+    {
+     "spell": "Rock",
+     "burst": 5.2,
+     "sustained": 12.4
+    },
+    {
+     "spell": "Fireball",
+     "burst": 4.3,
+     "sustained": 10.3
+    },
+    {
+     "spell": "Rock",
+     "burst": 3.4,
+     "sustained": 11.9
+    },
+    {
+     "spell": "Water spray",
+     "burst": 7.7,
+     "sustained": 8.9
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 6,
+     "sustained": 14.2
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 7.6,
+     "sustained": 18.1
+    }
+   ]
   }
  ],
  "threat": [
@@ -5129,6 +5311,22 @@
   },
   {
    "archetype": "Vidar",
+   "damage": 0,
+   "cycle": 2,
+   "dps": 0,
+   "secondsToKillWizard": null,
+   "speed": 0
+  },
+  {
+   "archetype": "Highwayman",
+   "damage": 24,
+   "cycle": 4.4,
+   "dps": 5.5,
+   "secondsToKillWizard": 18.3,
+   "speed": 3
+  },
+  {
+   "archetype": "The pike",
    "damage": 0,
    "cycle": 2,
    "dps": 0,

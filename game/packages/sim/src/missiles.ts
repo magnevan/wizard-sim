@@ -110,6 +110,7 @@ export function tickMissiles(w: World): void {
         const dealt = hit(w, i, p, hitOpts(p, m.owner[j], m.scale[j], ux, uy, 1, true));
         if (m.type[j] === MISSILE.great && dealt > 0) addKnock(w, i, ux, uy, ARCHETYPES[ARCH.boltcart].knockback);
         setHitKind(HIT_KIND.other);
+        if (b.kind[m.owner[j]] === KIND.enemy && b.kind[i] === KIND.enemy) w.mode.enemies?.strayed?.(w, m.owner[j], i);
         m.lastHit[j] = i;
         if (splashes(w, j) && !carriedRunes(w, j)) { m.x[j] = b.x[i]; m.y[j] = b.y[i]; } // a plain rock's splash is even round whoever it struck
         // The spear's javelin pins what it hits and frosts the ground there.

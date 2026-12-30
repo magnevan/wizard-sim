@@ -237,7 +237,7 @@ function places(): HTMLElement {
     box.append(el('h2', '', 'Or set out anew'));
   }
   const card = (s: (typeof OFFERED)[number]): void => {
-    const on = !room.pick.journey && room.pick.scenario === s.id || (!room.pick.journey && isLand(room.pick.scenario) && s.id === (mine && rolled?.land === room.pick.scenario ? rolled.of : isWide(room.pick.scenario) ? ANY_WIDE : ANY_LAND));
+    const on = !room.pick.journey && room.pick.scenario === s.id && !atPlace || (!room.pick.journey && isLand(room.pick.scenario) && s.id === (mine && rolled?.land === room.pick.scenario ? rolled.of : isWide(room.pick.scenario) ? ANY_WIDE : ANY_LAND));
     if (!mine && !on) return;
     const c = el('div', `lb-place${on ? ' on' : ''}`), b = button('', '', () => (rolls(s.id) ? roll(s.id) : room.setPick({ scenario: s.id }))), words = el('span');
     b.dataset.scenario = s.id; b.disabled = !mine;

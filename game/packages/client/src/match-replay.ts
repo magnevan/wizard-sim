@@ -5,9 +5,10 @@
  * The replay must run the build the report came from: a snapshot fits one world layout, and a rule changed since plays
  * out differently. Where it goes wrong it says so and carries on from the next keyframe.
  */
-import { INPUT_BYTES, MAX_SEATS, createWorld, hashWorld, loadRoom, restore, roomLoaded, step, type Room, type Tally, type World } from '@wizard-sim/sim';
-import { KEEP_TICKS, legInputs, type LegFile } from './match-log';
-import { unpackSnap } from './net/peer-msg';
+import { INPUT_BYTES, MAX_SEATS, createWorld, hashWorld, loadRoom, restore, roomLoaded, snapshot, step, type Room, type Tally, type World } from '@wizard-sim/sim';
+import { KEEP_TICKS, legInputs, xorRows, type LegFile } from './match-log';
+import { fromB64, toB64 } from './net/bus';
+import { packSnap, unpackSnap } from './net/peer-msg';
 import { withAllRunes } from './rune-grant';
 import { replaceTuning } from './tune-io';
 
@@ -61,4 +62,18 @@ export async function replayLeg(f: LegFile, each: (w: World) => void = () => {},
     each(world);
   }
   return { world, compared, wrong };
+}
+
+/** Ticks `from` to `to` of a leg as a leg of their own, to share one fight of a long match (scripts/read-report.mjs --cut). It throws if this build doesn't play it the same as the player's world. */
+export async function cutLeg(f: LegFile, from: number, to: number): Promise<LegFile> {
+  const key = f.keyframes.filter((k) => k.tick <= from).at(-1);
+  if (!key || !(from < to) || to > f.first + f.ticks) throw new Error(`the leg has ticks ${f.first} to ${f.first + f.ticks}, not ${from} to ${to}`);
+  const row = f.seats * INPUT_BYTES, inputs = xorRows(fromB64(f.inputs), row, true);
+  const part = (a: number, b: number): LegFile => ({ ...f, first: a, ticks: b - a, notes: [], times: [], inputs: toB64(xorRows(inputs.slice((a - f.first) * row, (b - f.first) * row), row)),
+    keyframes: f.keyframes.filter((k) => k.tick >= a && k.tick < b), hashes: f.hashes.filter(([t]) => t >= a && t <= b) });
+  const { world, wrong } = await replayLeg(part(key.tick, to), undefined, from);
+  const leg = { ...part(from, to), keyframes: [{ tick: from, snap: await packSnap(snapshot(world)) }, ...f.keyframes.filter((k) => k.tick > from && k.tick < to)] };
+  const again = await replayLeg(leg), at = wrong[0] ?? again.wrong[0];
+  if (at !== undefined) throw new Error(`it plays out differently here from tick ${at}: use the commit it was played on`);
+  return leg;
 }

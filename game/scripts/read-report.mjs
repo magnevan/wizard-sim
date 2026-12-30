@@ -6,6 +6,7 @@
 //   --leg <n>          which leg (match or room) to use for --at and --bench; the last by default (1 is the oldest)
 //   --against <file>   another player's report of the same match: where the two pages first differ
 //   --lands <folder>   where the report's random road lies as <id>.json; packages/client/public/lands by default, then the public game
+//   --cut <from>-<to>=<out.json>  one fight of the leg (times as printed, 23:10-24:05, or ticks), for npm run recording
 //   --bench <out.json> the leg as a bench, to watch it: npm run profile -- <out.json>
 // The file may be the .json.gz, its base64 (as a Drive download gives it), or plain JSON.
 // Replay on the commit the report names: a rule changed since plays out differently (it says when that is so).
@@ -18,8 +19,8 @@ import { createServer } from 'vite';
 
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i < 0 ? undefined : args[i + 1]; };
-const file = args.find((a, i) => !a.startsWith('--') && !['--at', '--leg', '--against', '--bench', '--lands'].includes(args[i - 1]));
-if (!file) { console.error('usage: npm run report -- <report.json.gz> [--text] [--at tick] [--leg n] [--against other] [--bench out.json]'); process.exit(2); }
+const file = args.find((a, i) => !a.startsWith('--') && !['--at', '--leg', '--against', '--bench', '--lands', '--cut'].includes(args[i - 1]));
+if (!file) { console.error('usage: npm run report -- <report.json.gz> [--text] [--at tick] [--leg n] [--against other] [--bench out.json] [--cut from-to=out.json]'); process.exit(2); }
 
 /** Reports come from strangers' machines: they are read as data, with a cap on what they unpack to. */
 function load(path) {
@@ -53,6 +54,7 @@ try {
     if (!r.log.legs.length) console.log('Nothing was played before the report.');
     sim.useLands(landRoom);
     const legs = r.log.legs, pick = Number(opt('--leg') ?? legs.length) - 1;
+    if (opt('--cut')) { await cut(legs[pick], opt('--cut')); return; }
     for (const [i, leg] of legs.entries()) {
       say(`## Leg ${i + 1} of ${legs.length}: ${leg.room}${leg.match ? `, match ${leg.match}` : ''}, ticks ${leg.first} to ${leg.first + leg.ticks}`);
       let res;
@@ -126,6 +128,14 @@ try {
     console.log(t < to ? `Inputs first differ at tick ${t}: seat(s) ${a(t).flatMap((x, p) => (JSON.stringify(x) === JSON.stringify(b(t)[p]) ? [] : [p + 1])).join(', ')}.` : `Inputs are the same for ticks ${from} to ${to}.`);
     const h = new Map(theirs.hashes), both = leg.hashes.filter(([k]) => h.has(k)), bad = both.find(([k, v]) => h.get(k) !== v);
     console.log(bad ? `Worlds first differ at tick ${bad[0]} (checked once a second), so it began in the second before.` : `Worlds are the same at all ${both.length} ticks both checked.`);
+  }
+
+  async function cut(leg, said) {
+    const [, from, to, out] = /^([\d:]+)-([\d:]+)=(.+)$/.exec(said) ?? [];
+    if (!out || !leg) throw new Error('--cut takes <from>-<to>=<out.json>, such as 23:10-24:05=shots/fight.json');
+    const tick = (s) => (s.includes(':') ? Number(s.split(':')[0]) * 3600 + Number(s.split(':')[1]) * 60 : Number(s)), part = await replay.cutLeg(leg, tick(from), tick(to));
+    writeFileSync(out, JSON.stringify({ v: 1, legs: [part] }));
+    console.log(`Wrote ${out}: ${(part.ticks / 60).toFixed(0)} s of ${leg.room}, the same as the player's world.`);
   }
 
   async function bench(r, leg, out) {

@@ -2,9 +2,10 @@
 // opens on a phone. Builds the page (recording.html), plays each recording once in headless Chrome to see which files it asks for,
 // and writes a folder with those files only, ready to publish as an artifact. The folder carries its own build of the rules, so a
 // recording stays right when they change later.
-// Usage: npm run recording -- <file>[=title] ... [--title "page title"] [--out shots/recording] [--no-build] [--shots 5,20] [--land] [--clip dir --topic t]
+// Usage: npm run recording -- <file>[=title] ... [--title "page title"] [--out shots/recording] [--no-build] [--shots 5,20] [--lands dir] [--land] [--clip dir --topic t]
 //   <file>: { v: 1, legs: [leg], began } (a leg of match-log.ts), or a report from the game (.json or .json.gz; its longest leg, or --leg n)
 //   --shots: also saves a picture of the first recording at these seconds, at a phone's size
+//   --lands <folder>: where the generated land a fight was on lies as <id>.json (and <id>.bin); packages/client/public/lands by default
 //   --land: also packs the room the first fight was in, some 25 MB more, fetched only when "Landscape" is pressed
 //   --clip (with --topic, what it is about, such as "Wizard AI"): also writes it, landscape and all, for scripts/clips.mjs to add to the clips page
 // A fight must have been played on this checkout's rules: the script says so when the hashes part. Older ones: check that commit out.
@@ -21,7 +22,7 @@ import { CLIENT, launchChrome } from './serve.mjs';
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..'), DIST = join(CLIENT, 'dist-recording');
 const args = process.argv.slice(2), flags = {}, files = [];
 for (let i = 0; i < args.length; i++) { if (args[i] === '--no-build') flags.noBuild = true; else if (args[i] === '--land') flags.land = true; else if (args[i].startsWith('--')) flags[args[i].slice(2)] = args[++i]; else files.push(args[i]); }
-if (!files.length) { console.error('npm run recording -- <file>[=title] ... [--title t] [--out dir] [--no-build] [--shots 5,20] [--land] [--clip dir --topic t]'); process.exit(1); }
+if (!files.length) { console.error('npm run recording -- <file>[=title] ... [--title t] [--out dir] [--no-build] [--shots 5,20] [--lands dir] [--land] [--clip dir --topic t]'); process.exit(1); }
 if (flags.clip && !flags.topic) throw new Error('a clip needs a --topic: the page groups them by it');
 if (flags.clip && existsSync(flags.clip)) throw new Error(`${flags.clip} is there already: a clip goes in a folder of its own`);
 const out = resolve(flags.out ?? join(GAME, 'shots/recording')), title = flags.title ?? 'Wizard Sim recording';
@@ -33,7 +34,7 @@ const recordings = files.map((f, n) => {
   if (!legs?.length) throw new Error(`${path}: no match in it`);
   const leg = flags.leg !== undefined ? legs[Number(flags.leg)] : legs.reduce((a, b) => (b.ticks > a.ticks ? b : a)), name = basename(path).replace(/\.json(\.gz)?$/, '');
   // (the frame times and notes of a report aren't shown, so they aren't sent)
-  return { file: `${n + 1}.json`, title: cut < 0 ? name : f.slice(cut + 1), json: JSON.stringify({ v: 1, legs: [{ ...leg, notes: [], times: [] }], began: j.began }) };
+  return { file: `${n + 1}.json`, room: leg.room, title: cut < 0 ? name : f.slice(cut + 1), json: JSON.stringify({ v: 1, legs: [{ ...leg, notes: [], times: [] }], began: j.began }) };
 });
 
 if (!flags.noBuild) {
@@ -116,8 +117,11 @@ const playInLand = async () => {
   }
   return (performance.now() - t0) / 1000;
 };
-/** (settled/ is asked for in case it is there: world/settled.ts) */
-const LAND_UNMISSED = /^(favicon.ico|settled\/.*)$/, STAMP = { width: 160, height: 300 };
+/** (how a scene has weathered is asked for in case it is there: world/settled.ts) */
+const LAND_UNMISSED = /^(favicon.ico|settled\/.*|lands\/.*\.bin)$/, STAMP = { width: 160, height: 300 };
+
+/** The lands the fights were on that `--lands` has, at the addresses the page asks for them. */
+const landFiles = () => (flags.lands ? [...new Set(recordings.map((r) => r.room))].flatMap((id) => ['json', 'bin'].map((x) => [`lands/${id}.${x}`, join(flags.lands, `${id}.${x}`)])).filter(([, f]) => existsSync(f)).map(([path, f]) => [path, readFileSync(f)]) : []);
 
 const chrome = (renderSlot = true) => launchChrome({ headless: true, renderSlot, protocolTimeout: 600000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const browsers = [await chrome()];
@@ -129,7 +133,8 @@ async function apart(job, also) {
 }
 try {
   // once to see what is drawn with: which files are asked for, which pictures reach the graphics card, which materials compile
-  const used = new Set(), drawn = new Set(), pictures = new Set(), asked = new Set(), more = new Set(), inLand = flags.land || flags.clip, extra = new Map([['index.html', page], ...recordings.map((r) => [`recordings/${r.file}`, r.json])]);
+  const used = new Set(), drawn = new Set(), pictures = new Set(), asked = new Set(), more = new Set(), inLand = flags.land || flags.clip, extra = new Map([['index.html', page], ...recordings.map((r) => [`recordings/${r.file}`, r.json]), ...landFiles()]);
+  const bodyOf = (path) => extra.get(path) ?? (existsSync(join(DIST, path)) ? readFileSync(join(DIST, path)) : null);
   await apart(async (b, one) => {
     const got = await visit(b, DIST, new Map([...extra, ['recordings/index.json', index([], [one])]]), async (p) => {
       p.on('request', (q) => { if (q.resourceType() === 'image') pictures.add(decodeURIComponent(new URL(q.url()).pathname.slice(1))); });
@@ -158,11 +163,11 @@ try {
   // (the pictures of the HUD, hud/, are the page's own and stay files; so does code)
   const pack = {}, whole = new Map(), loose = new Map(), land = new Map();
   let blank = 0;
-  for (const path of more) if (existsSync(join(DIST, path))) { if (asked.has(path)) drawn.add(path); else land.set(path, readFileSync(join(DIST, path))); }   // (one the room draws with too is sent whole)
+  for (const path of more) { if (asked.has(path)) drawn.add(path); else { const body = bodyOf(path); if (body) land.set(path, body); } }   // (one the room draws with too is sent whole)
   if (inLand && ![...land.keys()].some((f) => f.endsWith('.glb'))) throw new Error('the landscape asked for no models: did it load?');
   const file = (path) => !path.startsWith('assets/') || /\.(js|css|json)$/.test(path);
   for (const path of asked) {
-    const body = extra.get(path) ?? readFileSync(join(DIST, path));
+    const body = bodyOf(path);
     if (file(path)) { whole.set(path, body); continue; }
     const idle = pictures.has(path) && !drawn.has(path);
     if (idle) blank++;

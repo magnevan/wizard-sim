@@ -261,7 +261,10 @@ void main() {
     vec3 clear = texture2D(uScene, bent).rgb * exp(-DIMS * 1.6) + painted(col) * 0.42;
     float alpha = max(foam, (1.0 - k) * 0.90) * (1.0 - smoothstep(0.50, 1.0, k + 0.45 * (s1 - 0.5))) * (1.0 - 0.92 * vLoose);
     // (where it is thrown up it is torn, not a sheet)
-    alpha *= 1.0 - clamp(vWild, 0.0, 1.0) * smoothstep(0.62, 0.40, nz(vec2(q.x * 0.9, q.y * 0.45)).g * 0.6 + nz(vec2(q.x * 2.4, q.y * 1.3) + 3.0).g * 0.4 + 0.12 * (1.0 - k));
+    alpha *= 1.0 - clamp(vWild, 0.0, 1.0) * smoothstep(0.70, 0.50, nz(vec2(q.x * 0.9, q.y * 0.45)).g * 0.6 + nz(vec2(q.x * 2.4, q.y * 1.3) + 3.0).g * 0.4 + 0.12 * (1.0 - k));
+    // (and the sides of a lane that is torn open fray out before its tip, where they would end in a cut)
+    vec4 a = lA[lMe], b = lB[lMe]; float ends = b.w < b.z + 12.0 && b.x < 1.5 && abs(dot(vN, a.zw)) < 0.5 ? min(b.z, b.w) - alongOf(a, b, vP.xz) : 99.0;
+    alpha *= smoothstep(0.0, 1.0, (ends - 1.0) / 4.0 + 1.2 * nz(vec2(q.x * 1.3, q.y * 0.35)).g - 0.7);
     if (alpha < 0.02) discard;
     gl_FragColor = vec4(mix(clear, white, foam), alpha);
   } else {

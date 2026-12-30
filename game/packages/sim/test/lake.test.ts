@@ -132,6 +132,27 @@ describe('the Landlord', () => {
     expect(lord(w).does).toBe(LORD.beaten);
   });
 
+  it('is not held up by a wall across his way to the arm', () => {
+    const w = world(), wl = w.walls;
+    until(w, (q) => lord(q).does === LORD.wades);
+    w.bodies.hp[lord(w).body] = 1;
+    const from = w.clock[0];
+    expect(until(w, (q) => lord(q).round === 1, 30, (q) => {
+      for (const [k, y] of [[0, 14], [1, 5]]) { wl.type[k] = WALL.rock; wl.owner[k] = 0; wl.hp[k] = wl.maxHp[k] = 400; wl.x1[k] = 0; wl.x2[k] = 28; wl.y1[k] = wl.y2[k] = y; }
+      return put(q, 0, 14, -8), idle();
+    })).toBe(true);
+    expect((w.clock[0] - from) / 60).toBeLessThan(LANDLORD.grips + 9);
+  });
+
+  it('stands where he climbs out, at each place', () => {
+    for (const [k, [x, y]] of CLIMBS.entries()) {
+      const w = world(1, 'church'), stays = (q: World): PlayerInput[] => (put(q, 0, x < 0 ? x + 2 : x > 29 ? x - 2 : x, y - 2), idle());
+      expect(until(w, (q) => lord(q).does === LORD.draws && lord(q).spot === k, 40, stays)).toBe(true);
+      const { body } = lord(w);
+      expect(Math.hypot(w.bodies.x[body] - x, w.bodies.y[body] - y)).toBeLessThan(0.05);
+    }
+  });
+
   it('puts everybody on the church\'s ground for round 2, also from the road and whoever comes later', () => {
     const w = world(4);
     until(w, (q) => lord(q).does === LORD.wades);

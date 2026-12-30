@@ -127,6 +127,15 @@ function goes(w: World, i: number, x: number, y: number, speed: number): boolean
 }
 /** Turns him toward a point. */
 function looks(w: World, i: number, x: number, y: number): void { const b = w.bodies; b.face[i] = turnTo(b.face[i], atan2Turns(y - b.y[i], x - b.x[i]), 1.2); }
+/** Nobody's wall holds him on his way to the arm: he goes through what stands before him. */
+function breaksThrough(w: World, i: number): void {
+  const b = w.bodies, fx = cosTurns(b.face[i]), fy = sinTurns(b.face[i]);
+  for (let n = 0; n < 4; n++) {
+    const far = b.r[i] + 1, [, k] = clipRay(w, b.x[i], b.y[i], fx, fy, far, TEAM.enemies, true);
+    if (k < 0 || k >= MAX_WALLS) return;
+    damageWall(w, k, 1e4, 0, b.x[i], b.y[i]);
+  }
+}
 /** Whoever stands where he takes hold of the arm is shoved aside. */
 function makesRoom(w: World, i: number): void {
   const b = w.bodies;
@@ -332,8 +341,8 @@ export function tickLandlord(w: World): void {
       // (the arm that slips from him holds the water off him by then)
       if (r === 1 && t === 1) driesRound(w);
       // (for the arm that stands in the square, or back there with it: north of it, so that he faces whoever watches; round it, not through it)
-      runsInto(w, i, L.hurts);
-      if (b.y[i] > MID.y) { goes(w, i, MID.x + (b.x[i] < MID.x ? -4 : 4), MID.y - 0.5, L.comes); return; }
+      runsInto(w, i, L.hurts); breaksThrough(w, i);
+      if (b.y[i] > MID.y && t < T(6)) { goes(w, i, MID.x + (b.x[i] < MID.x ? -4 : 4), MID.y - 0.5, L.comes); return; }
       if (!goes(w, i, MID.x, MID.y - HOLDS[r], L.comes) && t < T(6)) return;
       if (r === 1 && dryNow(w, DRY.fallen).open < 0.98 && t < T(8)) { b.face[i] = 0.25; return; }
       b.x[i] = MID.x; b.y[i] = MID.y - HOLDS[r]; b.face[i] = 0.25;

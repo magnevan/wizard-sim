@@ -11,6 +11,8 @@ export const LANDLORD_MODEL = 'landlord';
 const STRIDE = { walk: 2.4 * 1.93, runs: 1.7 * 1.93 };
 /** Rounds a second that his legs do at most: he crosses the lake between two rounds faster than anybody runs. */
 const QUICKEST = 2.6;
+/** The moves that go round and round. */
+const LOOPS = new Set(['walk', 'runs', 'winded', 'sits', 'pounds']);
 /** s his sweep takes: he is out of breath from then on (LANDLORD.winded counts from the blow). */
 const SWEEPS = 0.35;
 
@@ -45,7 +47,7 @@ export function lordBodyFx(w: World, i: number, alpha: number, x: number, y: num
   }
   // (both moves have him over the edge by themselves, from the lake's floor to the ground above it: he is drawn where he stands up there)
   if (now.does === LORD.climbs || now.does === LORD.drops) off = [CLIMBS[now.spot][0] - x, CLIMBS[now.spot][1] - y];
-  return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: m[0], t: m[1], ...(off && { off }) };
+  return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: m[0], t: m[1], loop: LOOPS.has(m[0]), ...(off && { off }) };
 }
 
 /** The view while he is fought: further out, and leant towards him and what he sends. */

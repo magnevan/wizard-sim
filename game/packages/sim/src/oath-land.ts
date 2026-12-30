@@ -189,9 +189,11 @@ function tickSworn(w: World): void {
       continue;
     }
     if (k === 4) {
+      // (the levy that wanted the door has been sent home with the rest)
+      if (taleEnded(w) && phase === STOP_PHASE.laid) for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (w.trip!.stop[j] === STEINAR + 1 && j !== i && b.kind[j] === KIND.enemy) { b.kind[j] = KIND.none; w.trip!.stop[j] = 0; }
       // (his strength isn't what is counted)
       if (waits(w, 4)) { b.hp[i] = b.maxHp[i]; if (n[L.anew]) n[L.anew]--; else if (fights && near < 12 && n[L.line] !== Z.quiet && w.clock[0] - n[L.lineAt] > T(9)) say(w, Z.quiet, i); continue; }
-      if (fights) w.trip!.stops[STEINAR * STOP_SLOTS + 1] |= 1 << 1; // (his crew is up: trip.ts SS.up)
+      if (fights || (taleEnded(w) && near < 9)) w.trip!.stops[STEINAR * STOP_SLOTS + 1] |= 1 << 1; // (his crew is up: trip.ts SS.up)
       if (n[L.mine] >= by(o.mine, w)) beaten(w, k, i);
       continue;
     }
@@ -325,7 +327,7 @@ export function oathAgain(w: World, k: number): void {
 // ---- when it is over
 
 /** For pictures and tests: these knights (bits) are won, and the king is dead unless told otherwise. */
-export function devOath(w: World, won: number, over = true): void { const n = q(w); n[L.won] = won; if (over) { n[L.over] = 1; n[L.given] = -1; } }
+export function devOath(w: World, won: number, over = true): void { const n = q(w); n[L.won] = won; if (over) { n[L.over] = 1; n[L.given] = -1; w.trip!.stops[HOLLOW * STOP_SLOTS] = STOP_PHASE.won; } }
 
 /** Those you beat stand along the street with Yrsa, for as long as the wedding lasts. */
 function tickHonour(w: World): void {

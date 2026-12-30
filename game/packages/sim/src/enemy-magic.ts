@@ -248,7 +248,7 @@ export function tickMagic(w: World): void {
     } else m.t[k]++;
   }
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (!isShaman(w, i)) continue;
+    if (!isShaman(w, i) && !(b.kind[i] === KIND.enemy && b.hp[i] > 0 && m.el[i] && w.mode.enemies?.casts?.(w, i))) continue;
     const holds = riftOf(w, i);
     if (holds < 0 && m.el[i]) { if (m.glassT[i] > 0) m.glassT[i]--; tickCaster(w, i, (of, f) => raiseGlass(w, i, f, of)); continue; }
     if (m.undone[i] > 0) m.undone[i]--;

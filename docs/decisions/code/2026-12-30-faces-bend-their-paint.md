@@ -5,7 +5,7 @@ topic: 3D view
 ---
 # A face moves by bending its paint, with no bones or shapes
 
-**Context.** The models come from Meshy with one bone for the head and the eyes and mouth painted on. The person who speaks should talk and blink ([design](../design/2026-12-30-speakers-faces-move.md)), 36 people of them, and more with each story.
+**Context.** The models come from Meshy with one bone for the head and the eyes and mouth painted on. The person who speaks should talk and blink ([design](../design/2026-12-30-speakers-faces-move.md)), all of them, and more with each story.
 
 **Decision.** `tools/faces/measures.json` says where each face's lids, lips and chin are, about 25 points a person. `tools/faces/make.py` draws the head flat from the front (`content/assets/faces/<look>.webp`, 512 px) and writes the points in that picture's measure (`faces.json`). In the game (`client/src/art/face-look.ts`, `face-glsl.ts`) the fragment shader looks up where in that picture each spot of the face takes its colour from, so the lid's skin slides down over the eye and the lips part; the vertex shader moves the lips' corners and the chin.
 

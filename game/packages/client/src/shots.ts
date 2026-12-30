@@ -7,6 +7,7 @@
 import { stageFurrowLand, stageOx, type FurrowLandMoment } from './shots-ox';
 import { stageLake, type LakeMoment } from './shots-lake';
 import { stageStag, type StagMoment } from './shots-stag';
+import { stageNecromancer, type NecromancerMoment } from './shots-necromancer';
 import { stageWar, type WarMoment } from './shots-sledge';
 import { stageClass, type ClassMoment } from './shots-class';
 import { stageSun, type SunMoment } from './shots-sun';
@@ -41,6 +42,7 @@ import type { View3D } from './view3d/view3d';
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
 export interface Shot {
+  /** The necromancer at the stones, once he casts that (shots-necromancer.ts). */ necromancer?: NecromancerMoment;
   /** A place or moment on the land of the oath (shots-oath-land.ts). */
   oathLand?: OathPart;
   /** A place or moment on the land of the supper bell (shots-bell-land.ts). */
@@ -333,6 +335,8 @@ const SHOTS: Record<string, Shot> = {
   'sun-supper': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'supper', ticks: 0 },
   'sun-hill': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'hill', ticks: 0 },
   'sun-sunrise': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'sunrise', ticks: 0 },
+  // the necromancer at the stones as he casts (shots-necromancer.ts), `ticks` on; only on a land that has him
+  ...Object.fromEntries((['mends', 'fire', 'cold'] as const).map((necromancer): [string, Shot] => [`necromancer-${necromancer}`, { room: 'trip2', wiz: [[0, 0], [2, 0]], gob: [], necromancer, ticks: 80 }])),
   // the warlord's wagon before the fort (shots-sledge.ts), `ticks` on
   'war-place': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'place', ticks: 30 },
   'war-letter': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'letter', ticks: 130 },
@@ -1462,6 +1466,7 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
   if (shot.oathLand) shotStep = stageOathLand(world, view, shot.oathLand, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.sun) shotStep = stageSun(world, view, shot.sun, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.war) shotStep = stageWar(world, view, shot.war, optNum('shotTicks', shot.ticks ?? 0));
+  if (shot.necromancer) shotStep = stageNecromancer(world, view, shot.necromancer, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.stag) shotStep = stageStag(world, view, shot.stag, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.furrowLand) shotStep = stageFurrowLand(world, view, shot.furrowLand, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.yoke) shotStep = stageYoke(world, view, shot.yoke, optNum('shotTicks', shot.ticks ?? 0));

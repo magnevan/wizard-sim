@@ -20,7 +20,7 @@ import { TEAMS } from './art/px';
 import {
   TAP, queueOf, swordMatches, trialSword, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
-  NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, onwardSays, onwardSeats,
+  NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, roadHere, onwardSays, onwardSeats,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
@@ -412,11 +412,12 @@ async function boot(): Promise<void> {
     void plays().catch(() => insteadOf(j.land)).then((land) => {
       if (seq !== switchSeq) return;
       if (land !== j.land) flashNote('That land is gone. You go on in another, with all you had.', 6000);
-      going = j; switchScenario(scenarioById(land)!, undefined, party);
+      // (what they had done in the land that is gone is done nowhere now)
+      going = j; switchScenario(scenarioById(land)!, undefined, land === j.land ? party : partyFor({ ...j, road: { ...j.road, done: undefined } }));
     });
   };
 
-  /** On a road or a land, half a minute in: nothing saves one, so leaving it takes more than a stray key. */
+  /** On a road or a land, half a minute in: leaving it takes more than a stray key, and, unless it was kept just now, a second press in the menu. */
   const onJourney = (): boolean => !!world.trip && (broughtOn || world.clock[0] > 30 * 60);
   // The number keys switch scenarios (scenarios.ts, this page's: 1 the practice ground); not online,
   // where one stray key would move everyone and the host uses the menu, nor on the roads, where they use what you carry (belt.ts).
@@ -509,7 +510,7 @@ async function boot(): Promise<void> {
     },
     canGo: () => !onlinePlay(),
     go: (x, y) => {
-      switchScenario(scenario, hereCheckpoint(x, y), world.trip ? { v: 1, pools: {}, road: onwardCarry(world) } : partyOf(world));
+      switchScenario(scenario, hereCheckpoint(x, y), world.trip ? { v: 1, pools: {}, road: roadHere(world) } : partyOf(world));
       // the sim stands the party on the nearest open floor within a few u, else at the start
       if (!onlinePlay() && Math.hypot(world.bodies.x[0] - x, world.bodies.y[0] - y) > 8) flashNote('No open floor there: back at the start');
     },
@@ -553,7 +554,7 @@ async function boot(): Promise<void> {
     hasRune: (el) => view.hud.paint.has(el),
     net,
     scenario: () => scenario,
-    losing: onJourney,
+    losing: () => onJourney() && !journey.safe(world),
     switchScenario: (s, checkpoint, party) => { going = undefined; switchScenario(s, checkpoint, party); },
     resume,
     settings,

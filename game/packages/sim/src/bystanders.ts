@@ -14,6 +14,7 @@ import { barnBeaten } from './barn';
 import { sunRages, sunRose } from './sun';
 import { carterDoes, carterOut, carterSays, carterWalks } from './carter-state';
 import { T } from './config';
+import type { Kept } from './deeds';
 import { turnToward } from './enemies';
 import { churchOpens, landlordOver, lordBeaten } from './landlord';
 import { FOLK_DOES, faceTo, marker, nearest, pointTo, taleEnded, taleOf, taleStage, trouble, wayTo, type FolkLine, type Road, type Saying } from './folk';
@@ -835,6 +836,30 @@ function hushes(w: World, g: number, road: Road): void {
   f[of(g, who, Q.says)] = 1; f[of(g, who, Q.there)] = 0; f[of(g, who, Q.word)] = LIST[g].c.once?.includes(who) ? -1 : T(B.word + B.hushed);
 }
 
+/** Ticks into a land gone on with that its people may step into the picture. */
+const BACK = 10;
+/** What each crowd has told the party, and whether it has more to say. Whoever was on their way home is home. */
+export const crowdKept = (w: World): Kept => {
+  const f = w.folk!.crowd, out: Kept = {};
+  LIST.forEach(({ c }, g) => {
+    if (f[at(g, S.phase)] <= P.caught) return;
+    out[`${c.id}.stage`] = f[at(g, S.stage)]; out[`${c.id}.said`] = f[at(g, S.said)]; out[`${c.id}.owes`] = f[at(g, S.owes)]; out[`${c.id}.again`] = f[at(g, S.again)]; out[`${c.id}.paid`] = f[at(g, S.paid)];
+    out[`${c.id}.told`] = STOPS[f[at(g, S.told)] - 1]?.id ?? 0;
+  });
+  return out;
+};
+export function crowdHad(w: World, had: (name: string) => number): void {
+  const f = w.folk!.crowd;
+  LIST.forEach(({ c }, g) => {
+    const stage = Math.min(3, had(`${c.id}.stage`));
+    if (!stage) return;
+    phase(w, g, P.lives); f[at(g, S.stage)] = stage;
+    f[at(g, S.said)] = had(`${c.id}.said`); f[at(g, S.owes)] = had(`${c.id}.owes`); f[at(g, S.again)] = had(`${c.id}.again`); f[at(g, S.paid)] = had(`${c.id}.paid`); f[at(g, S.told)] = Math.min(STOPS.length, had(`${c.id}.told`));
+  });
+}
+/** Are two of a crowd telling the party something? */
+export const crowdTalks = (w: World): boolean => LIST.some((_, g) => w.folk!.crowd[at(g, S.phase)] === P.talks);
+
 export function tickCrowds(w: World, road: Road): void {
   const f = w.folk!.crowd, b = w.bodies;
   for (let g = 0; g < LIST.length; g++) {
@@ -902,7 +927,8 @@ export function tickCrowds(w: World, road: Road): void {
     });
     each(w, g, (n, i) => steps(w, g, n, i));
     // those who were indoors, or hadn't been caught, are about too once nobody looks (Bo has only just let go of his cart: carter.ts; and all look at the warlord as he gives up, close before the yard that Tormod is in)
-    const now = c.there || (!!c.door && churchOpens(w)) || (c.id === 'calm-tormod-there' && justGaveUp(w));
-    if (!c.leaves && (w.clock[0] % T(1) === 0 || now)) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && (now || (!(c.door && landlordOver(w)) && nearest(w, m.x, m.y)[1] > B.unseen))) appears(w, g, n, D.stands, road.tag); });
+    // On a land that is gone on with, everybody is about before the picture is there.
+    const back = !!w.trip!.onward[1] && w.clock[0] < BACK, now = back || c.there || (!!c.door && churchOpens(w)) || (c.id === 'calm-tormod-there' && justGaveUp(w));
+    if ((!c.leaves || (back && f[at(g, S.owes)])) && (w.clock[0] % T(1) === 0 || now)) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && (now || (!(c.door && landlordOver(w)) && nearest(w, m.x, m.y)[1] > B.unseen))) appears(w, g, n, D.stands, road.tag); });
   }
 }

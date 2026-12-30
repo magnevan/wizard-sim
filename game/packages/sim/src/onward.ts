@@ -30,7 +30,7 @@ export const ONWARD_PARTS = 1000;
 const PARTS = ONWARD_PARTS;
 
 /** Up to how many lists come along, and numbers in each (net/peer-msg.ts). */
-export const ROAD_MOST = { lists: 8, numbers: 128 } as const;
+export const ROAD_MOST = { lists: 8, numbers: 600 } as const;
 
 /** A way out: its marker, and which way the road leaves the land there (unit; none without the marker before it), and u to either side that count. */
 type Place = { readonly x: number; readonly y: number; readonly ux: number; readonly uy: number; readonly side: number };
@@ -84,7 +84,7 @@ export function onwardDark(w: World): number {
   return Math.max(0, Math.min(1, Math.max(out * out, come)));
 }
 
-/** What goes along, as lists of whole numbers up to 65535: each seat's health and runes, the pack, the camps' (night-camp.ts), how tired each seat is (tired.ts), and what they own and wear (worn.ts). */
+/** What goes along, as lists of whole numbers up to 65535: each seat's health and runes, the pack, the camps' (night-camp.ts), how tired each seat is (tired.ts), and what they own and wear (worn.ts). (A sixth list, what was done in the land itself, is only for going on in the same one: journey.ts.) */
 export function onwardCarry(w: World): number[][] {
   const b = w.bodies, own: number[] = [], whole = (v: number): number => Math.max(0, Math.min(65535, Math.round(v * PARTS)));
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -95,9 +95,9 @@ export function onwardCarry(w: World): number[][] {
 }
 /** Those lists for players who sit elsewhere in the next match: `from[i]` is the seat that seat i's player had, or -1 for somebody new. */
 export function onwardSeats(road: readonly (readonly number[])[], from: readonly number[]): number[][] {
-  const [own = [], pack = [], night = [], tired = [], items = []] = road, each = 1 + N_EL, seat = (l: readonly number[], at: number, i: number, fresh: readonly number[]): readonly number[] => (from[i] >= 0 ? l.slice(at + from[i] * each, at + (from[i] + 1) * each) : fresh);
+  const [own = [], pack = [], night = [], tired = [], items = [], done = []] = road, each = 1 + N_EL, seat = (l: readonly number[], at: number, i: number, fresh: readonly number[]): readonly number[] => (from[i] >= 0 ? l.slice(at + from[i] * each, at + (from[i] + 1) * each) : fresh);
   const nobody = [PARTS, ...Array.from({ length: N_EL }, () => 65535)], none = nobody.map(() => 0), seats = Array.from({ length: MAX_SEATS }, (_, i) => i);
-  return [seats.flatMap((i) => seat(own, 0, i, nobody)), [...pack], night.length ? [night[0], ...seats.flatMap((i) => seat(night, 1, i, none))] : [], tired.length ? seats.map((i) => tired[from[i]] ?? 0) : [], items.length ? seats.flatMap((i) => (from[i] >= 0 ? items.slice(from[i] * itemsNone.length, (from[i] + 1) * itemsNone.length) : itemsNone)) : []];
+  return [seats.flatMap((i) => seat(own, 0, i, nobody)), [...pack], night.length ? [night[0], ...seats.flatMap((i) => seat(night, 1, i, none))] : [], tired.length ? seats.map((i) => tired[from[i]] ?? 0) : [], items.length ? seats.flatMap((i) => (from[i] >= 0 ? items.slice(from[i] * itemsNone.length, (from[i] + 1) * itemsNone.length) : itemsNone)) : [], [...done]];
 }
 /** Into a world just made, its wizards standing there: the pack, what the camps gave, then health and runes, never more than they can have. */
 export function onwardBring(w: World, road: readonly (readonly number[])[]): void {

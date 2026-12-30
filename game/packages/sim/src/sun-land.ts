@@ -5,6 +5,7 @@
  * party has heard out those who sit on the hill and wait for that. The pit's people are laid out only while somebody is near.
  * why: design/2026-12-30-the-spare-sun-on-a-land, code/2026-12-29-a-fight-room-on-a-land
  */
+import type { Deeds } from './deeds';
 import { ARCH } from './archetypes';
 import { crowdBody, crowdDone, crowdWaves } from './bystanders';
 import { canAct } from './cast';
@@ -19,7 +20,7 @@ import { moment } from './moment';
 import { clearWay } from './nav';
 import { packGive } from './pack';
 import { markerOf } from './room';
-import { HATS, SUN, SUN_PHASE, SUN_LAND as L, isSunPriest, mirrorPost, quits, sunAgain, sunForgets, sunLine, sunNow, sunOn, sunRest, sunShut, sunSleeps, sunSpares, sunTakes, sunWaits, throwsHood, tickSun, newSun, nextHat, type SunNow, type SunSite } from './sun';
+import { HATS, SUN, SUN_PHASE, SUN_LAND as L, isSunPriest, mirrorPost, quits, sunAgain, sunForgets, sunLeft, sunLies, sunLine, sunNow, sunOn, sunRest, sunShut, sunSleeps, sunSpares, sunTakes, sunWaits, throwsHood, tickSun, newSun, nextHat, type SunNow, type SunSite } from './sun';
 import { nearestSeat } from './speakers';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -230,6 +231,18 @@ function tickLand(w: World): void {
 /** Which mirror comes on the wagon. */
 export const SPARE_MIRROR = 1;
 
+/** The spade by the road, the fight at the pit as it was left, and the morning after. */
+const SUN_DEEDS: Deeds = {
+  id: 'sun',
+  keep: (w) => { const q = land(w), now = q[L.laid] ? sunLeft(w) : { phase: q[L.phase], stand: q[L.stand], cracked: q[L.cracked] }; return { spade: q[L.spade], dawn: q[L.dawn], ...now }; },
+  bring: (w, had) => {
+    const q = land(w);
+    q[L.spade] = Math.min(SPADE.refused, had('spade')); q[L.dawn] = Math.min(DAWN.up, had('dawn'));
+    q[L.phase] = Math.min(SUN_PHASE.won, had('phase')); q[L.stand] = had('stand') & 7; q[L.cracked] = had('cracked') & 7;
+    if (q[L.phase] === SUN_PHASE.won) sunLies(w);
+  },
+};
+
 /** A road that may have the spare sun on it. */
 export function withSun(m: Mode): Mode {
   const here = (w: World): boolean => !!markerOf(w.def, 'tale-cult') && !!markerOf(w.def, 'pit');
@@ -239,6 +252,7 @@ export function withSun(m: Mode): Mode {
     press: (w, inputs) => { if (w.sun) presses(w, inputs); m.press?.(w, inputs); },
     director: (w) => { m.director(w); if (w.sun) tickLand(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.sun ? [w.sun] : [])],
+    deeds: (w) => [...(m.deeds?.(w) ?? []), ...(w.sun ? [SUN_DEEDS] : [])],
     share: (w, i, src, els, at, scale, spell) => (w.sun ? sunTakes(w, i) : 1) * (m.share?.(w, i, src, els, at, scale, spell) ?? 1),
     unhurt: (w, i) => (i >= MAX_SEATS && sunShut(w, i)) || (m.unhurt?.(w, i) ?? false),
     noFreeze: (w, i) => isSunPriest(w, i) || (m.noFreeze?.(w, i) ?? false),

@@ -3,7 +3,7 @@
  * Whichever of those the party has closed, Vidar has lost: its row's rods are dark. He and his class are laid out only while somebody is near.
  * why: design/2026-12-30-close-a-class-and-he-loses-it, code/2026-12-29-a-fight-room-on-a-land
  */
-import { CLASS_PHASE, classAgain, classAsleep, classFlees, classForgets, classNow, classRest, classSleeps, classWakes, isVidar, newKlass, rowOf, tickClass, vidarShut, vidarTakes, type ClassSite } from './class';
+import { CLASS_DEEDS, CLASS_PHASE, classAgain, classAsleep, classFlees, classForgets, classNow, classRest, classSleeps, classWakes, isVidar, newKlass, rowOf, tickClass, vidarShut, vidarTakes, type ClassSite } from './class';
 import { marker } from './folk';
 import { len } from './geom';
 import { closedNow, lessonRest, tagPupils, tickLessons } from './lessons';
@@ -64,6 +64,7 @@ export function withClass(m: Mode, lurks: (w: World, i: number) => boolean): Mod
       tickLessons(w, lurks, CLASS_LAND.near);
     },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.klass ? [w.klass] : [])],
+    deeds: (w) => [...(m.deeds?.(w) ?? []), ...(w.klass ? [CLASS_DEEDS] : [])],
     share: (w, i, src, els, at, scale, spell) => vidarTakes(w, i, src, els, at, scale, spell) * (m.share?.(w, i, src, els, at, scale, spell) ?? 1),
     unhurt: (w, i) => vidarShut(w, i) || (m.unhurt?.(w, i) ?? false),
     noFreeze: (w, i) => isVidar(w, i) || (m.noFreeze?.(w, i) ?? false),

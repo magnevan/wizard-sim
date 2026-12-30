@@ -21,6 +21,7 @@ import { BELL_ROOM } from './bell-room';
 import { TROLL, does, goes, tickTroll, trollAt, trollShut, turns } from './bell-troll';
 import { WALL } from './compile';
 import { T } from './config';
+import type { Deeds } from './deeds';
 import { marker, taleEnded, type FolkLine } from './folk';
 import { len } from './geom';
 import type { Mode, Rest } from './mode';
@@ -481,6 +482,22 @@ export function bellLandLine(w: World, seats: readonly number[]): FolkLine | und
 /** For pictures and tests: the troll has been fed, and the Cook is beaten unless told otherwise. */
 export function devBell(w: World, fed: boolean, over = true): void { const n = q(w); n[L.fed] = +fed; if (fed) n[L.pot] = POT.empty; if (over) { n[L.over] = 1; w.trip!.stops[COOKS * STOP_SLOTS] = STOP_PHASE.won; } }
 
+/** How far the Cook had got, whether the troll has been fed, what has been burnt or pulled off, and that the storehouse is rid of it. A supper that was begun is put out again. */
+const BELL_DEEDS: Deeds = {
+  id: 'bell',
+  keep: (w) => {
+    const n = q(w); let burnt = 0;
+    for (let k = 0; k < FLEECES; k++) if (n[L.fleece + k]) burnt |= 1 << k;
+    return { began: n[L.began], round: n[L.round], share: n[L.share], over: n[L.over], fed: n[L.fed], pot: n[L.pot] === POT.eaten ? POT.back : n[L.pot], ate: n[L.ate], stripped: n[L.stripped], store: n[L.store] === STORE.left ? 1 : 0, burnt };
+  },
+  bring: (w, had) => {
+    const n = q(w), burnt = had('burnt');
+    n[L.began] = Math.min(1, had('began')); n[L.round] = Math.min(BELL_PHASE.larder, had('round')); n[L.share] = Math.min(1000, had('share')); n[L.over] = Math.min(1, had('over'));
+    n[L.fed] = Math.min(1, had('fed')); n[L.pot] = Math.min(POT.empty, had('pot')); n[L.ate] = had('ate'); n[L.stripped] = had('stripped') & 1023; n[L.store] = had('store') ? STORE.left : STORE.quiet;
+    for (let k = 0; k < FLEECES; k++) n[L.fleece + k] = (burnt >> k) & 1;
+  },
+};
+
 /** A road that may have the supper bell on it. */
 export function withBell(m: Mode): Mode {
   const here = (w: World): boolean => !!marker(w, 'tale-bell') && !!marker(w, 'cook-gate');
@@ -489,6 +506,7 @@ export function withBell(m: Mode): Mode {
     state: (w, opts) => { m.state?.(w, opts); if (here(w)) { w.bell = newBell(); w.bell.state[S.phase] = BELL_PHASE.land; w.bell.state.fill(-1, S.by, S.by + ARCHES); } },
     director: (w) => { m.director(w); if (inBell(w)) tickLand(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.bell ? [w.bell] : [])],
+    deeds: (w) => [...(m.deeds?.(w) ?? []), ...(inBell(w) ? [BELL_DEEDS] : [])],
     share: (w, i, src, els, at, scale, spell) => (w.bell ? bellTakes(w, i) : 1) * (m.share?.(w, i, src, els, at, scale, spell) ?? 1),
     unhurt: (w, i) => (!!w.bell && i >= MAX_SEATS && (cookShut(w, i) || trollShut(w, i) || lies(w, i) || atTub(w, i))) || (m.unhurt?.(w, i) ?? false),
     struck: (w, src, i, o) => (w.bell ? blowsAtBell(w, src, i, o) : undefined) ?? m.struck?.(w, src, i, o),

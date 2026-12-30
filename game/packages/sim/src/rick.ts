@@ -11,6 +11,7 @@ import { marker, nearest, type FolkLine } from './folk';
 import { len } from './geom';
 import { throwPot } from './jobs';
 import { packGive } from './pack';
+import type { Deeds } from './deeds';
 import { feedFire, floorDisc, surfAt } from './surfaces';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { MAX_SEATS, SURF, type World } from './world';
@@ -114,6 +115,13 @@ export function tickRick(w: World, road: RickRoad): void {
   if (r[S.front] < steps.length) light(w, ...steps[r[S.front]++]);
   else if (!r[S.barn]) { r[S.barn] = 1; says(w, LINE.catches); }
 }
+
+export const RICK_DEEDS: Deeds = {
+  id: 'hay',
+  busy: (w) => { const p = w.trip!.rick[S.phase]; return p === P.thrown || p === P.burns; },
+  keep: (w) => { const r = w.trip!.rick, p = r[S.phase]; return { saved: +(p === P.saved), lost: +(p === P.lost), burnt: p === P.saved || p === P.lost ? r[S.burnt] : 0 }; },
+  bring: (w, had) => { const r = w.trip!.rick; if (!had('saved') && !had('lost')) return; r[S.phase] = had('saved') ? P.saved : P.lost; r[S.burnt] = Math.min(T(RICK.burns), had('burnt')); },
+};
 
 const LINE = { throws: 0, catches: 1, out: 2, done: 3, lost: 4 } as const;
 /** What Pots says of it; `done` and `lost` are for when he may be gone, and then nobody says them. */

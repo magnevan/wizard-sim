@@ -11,6 +11,7 @@
  */
 import { ARCH, ARCHETYPES } from './archetypes';
 import { T } from './config';
+import type { Deeds } from './deeds';
 import { FORM, clearForm, doorNow, doorsLeft, doorsPush, doorsUp, dragged, dropForm, formNow, layForm, moveForm, tickDoors, withDoors, carriesDoor } from './doors';
 import { marker, nearest, taleEnded, type FolkLine } from './folk';
 import { angleDiff, len } from './geom';
@@ -459,6 +460,17 @@ function tickHonour(w: World): void {
   } else if (there && d > OATH_LAND.honour + 14) for (let k = 0; k < 7; k++) { const i = n[L.honour + k] - 1; if (i >= 0 && b.kind[i] === KIND.ally) b.kind[i] = KIND.none; n[L.honour + k] = 0; }
 }
 
+/** Who has been beaten, that the row on the bridge is down, how far the king had got, and whether his crown has been given away. */
+const OATH_DEEDS: Deeds = {
+  id: 'oath',
+  keep: (w) => { const n = q(w); return { won: n[L.won], began: n[L.began], round: n[L.laid] ? oathNow(w)!.round : n[L.round], over: n[L.over], given: n[L.given] < 0 ? MAX_SEATS + 1 : n[L.given], row: n[L.row] === ROW.over ? 1 : 0 }; },
+  bring: (w, had) => {
+    const n = q(w), given = had('given');
+    n[L.won] = had('won') & ((1 << N) - 1); n[L.began] = Math.min(1, had('began')); n[L.round] = Math.min(3, had('round')); n[L.over] = Math.min(1, had('over'));
+    n[L.given] = given > MAX_SEATS ? -1 : given; n[L.row] = had('row') ? ROW.over : ROW.none;
+  },
+};
+
 function tickLand(w: World): void {
   const n = q(w);
   tickSworn(w); tickUp(w); bats(w); tickRow(w); tickKing(w); tickHonour(w); tickLevy(w);
@@ -523,6 +535,7 @@ export function withOath(m: Mode): Mode {
     director: (w) => { m.director(w); if (inOath(w)) tickLand(w); },
     late: (w) => { m.late?.(w); if (inOath(w)) { doorsPush(w); tally(w); } },
     pools: (w) => [...(d.pools?.(w) ?? []), ...(w.oath ? [w.oath] : [])],
+    deeds: (w) => [...(d.deeds?.(w) ?? []), ...(inOath(w) ? [OATH_DEEDS] : [])],
     unhurt: (w, i) => (!!w.oath && i >= MAX_SEATS && (kingShut(w, i) || drumWaits(w, i) || (inOath(w) && (oathKneels(w, i) || (swornOf(w, i) === 4 && waits(w, 4)))))) || (d.unhurt?.(w, i) ?? false),
     share: (w, i, src, els, at, scale, spell) => (w.oath ? (isKing(w, i) ? kingTakes(w, i, src) : shares(w, i, src)) : 1) * (d.share?.(w, i, src, els, at, scale, spell) ?? 1),
     blocks: (w, i, x, y) => (!!w.oath && (kingBlocks(w, i, x, y) || turnsAway(w, i, -x, -y))) || (d.blocks?.(w, i, x, y) ?? false),

@@ -17,18 +17,19 @@
  * and goblins beaten. All of it lives in w.trip and runs inside step().
  */
 import { newRafts } from './rafts';
-import { barnAgain, barnBeaten, barnFights, barnLine, barnLurks, barnPost, BARN_SLOTS, tickBarn } from './barn';
+import { deedsBring, type Deeds, type Kept } from './deeds';
+import { BARN_DEEDS, barnAgain, barnBeaten, barnFights, barnLine, barnLurks, barnPost, BARN_SLOTS, tickBarn } from './barn';
 import { STAND_SLOTS, tickNeighbours } from './neighbours';
 import { sackLine } from './sack';
-import { rickAgain, rickLine, rickThrows, RICK_SLOTS, tickRick, type RickRoad } from './rick';
-import { chairAt, chairFights, chairForgets, chairLeft, chairLets, chairLine, chairLurks, chairPost, chairRuns, CHAIR_SLOTS, chairTakes, chiefOf, isChief, tickChair, villageWaits, type ChairRoad } from './chair';
+import { RICK_DEEDS, rickAgain, rickLine, rickThrows, RICK_SLOTS, tickRick, type RickRoad } from './rick';
+import { CHAIR_DEEDS, chairAt, chairFights, chairForgets, chairLeft, chairLets, chairLine, chairLurks, chairPost, chairRuns, CHAIR_SLOTS, chairTakes, chiefOf, isChief, tickChair, villageWaits, type ChairRoad } from './chair';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { T } from './config';
 import { HOUR, isDark, newDay } from './day';
 import { upOnCliff } from './lessons';
-import { darkGate, GATE_SLOTS, gateCalls, gateOpen, newGate, tickGate } from './hold';
+import { darkGate, GATE_SLOTS, gateCalls, gateKept, gateHad, gateOpen, newGate, tickGate } from './hold';
 import { dropThorns, THORN_SLOTS, tickThorns } from './thorns';
-import { freedAt, freeHeld, haulPhase, haulPost, HAUL_PHASE, HAUL_SLOTS, held, holdHaul, layHaul, sledgeNow, tickHaul } from './carried';
+import { freedAt, freeHeld, haulPhase, haulPost, HAUL_PHASE, HAUL_SLOTS, haulGone, held, holdHaul, layHaul, sledgeNow, tickHaul } from './carried';
 import { elementOf, giveElement, type OwnCasts } from './casters';
 import { withEnemyMagic } from './enemy-magic';
 import { onScreen, wayIn } from './jobs';
@@ -72,7 +73,7 @@ import { crowdBody } from './bystanders';
 import { withVillagers } from './villagers';
 import { BESIDE, BOUND, CREWS, ROUND_YOU, STOPS, STOP_PHASE, STOP_SLOTS, WORKS, castFor, dealt, isCalm, type Crew, type Place, type Stop, type WardedRound } from './trip-stops';
 import { AI, alive, concMax, KIND, MAX_BODIES, MAX_SEATS, newSinks, runeMax, type Trip, SURF, type World } from './world';
-import { newItems } from './worn';
+import { GOT, newItems } from './worn';
 
 export { CREWS, STOPS, STOP_PHASE, isCalm, type Stop } from './trip-stops';
 
@@ -1539,6 +1540,36 @@ const from = (id: string, name: string, done: number, far: number): Checkpoint =
   apply: (w) => { for (let k = 0; k < done; k++) if (id !== 'ambush' || STOPS[k].id !== 'camp') w.trip!.stops[slot(k, SS.phase)] = STOP_PHASE.won; if (done > TOWN) { w.trip!.lamps.fill(1); standTown(w); } standAt(w, `before-${id}`); w.trip!.far[0] = far; setTired(w, far * WORN); let was = -1; while (was !== w.day!.pos[0]) { was = w.day!.pos[0]; tickHour(w); } },
 });
 
+/** Which stops are beaten (2: and were fought), how much bigger or smaller those ahead have grown, how much of the day is walked, and what else of the road is for good. */
+const ROAD_DEEDS: Deeds = {
+  id: 'road',
+  keep: (w) => {
+    const t = w.trip!, out: Kept = { far: Math.round(t.far[0] * 60000), gone: +(haulPhase(w) === HAUL_PHASE.gone), gate: gateKept(w), given: w.items?.got[GOT.given] ?? 0 };
+    STOPS.forEach((s, k) => {
+      if (isCalm(s) || !midOf(w, k)) return;
+      if (t.stops[slot(k, SS.phase)] === STOP_PHASE.won) out[`won.${s.id}`] = t.stops[slot(k, SS.met)] ? 2 : 1; else if (t.stops[slot(k, SS.by)]) out[`size.${s.id}`] = SIZES + t.stops[slot(k, SS.by)];
+    });
+    return out;
+  },
+  bring: (w, had) => {
+    const t = w.trip!;
+    t.far[0] = Math.min(1, had('far') / 60000);
+    if (had('gone')) haulGone(w);
+    if (w.items) w.items.got[GOT.given] = +(had('given') > 0);
+    gateHad(w, had('gate'));
+    STOPS.forEach((s, k) => {
+      if (isCalm(s) || !midOf(w, k)) return;
+      const won = had(`won.${s.id}`), size = had(`size.${s.id}`);
+      if (size) t.stops[slot(k, SS.by)] = Math.max(MOVES.least, Math.min(MOVES.most, size - SIZES));
+      if (!won) return;
+      t.stops[slot(k, SS.phase)] = STOP_PHASE.won; t.stops[slot(k, SS.met)] = +(won > 1);
+      if (k === TOWN) { t.lamps.fill(1); standTown(w); }
+    });
+  },
+};
+/** What a stop's size is kept as more than, since it can be less than none. */
+const SIZES = 100;
+
 const ANOTHER = { room: 'wide' } as const;
 export const TRIP_MODE: Mode = withBell(withOath(withLake(withSun(withFurrow(withClass(withWar(withLamps(withEnemyMagic(withVillagers({
   id: 'trip',
@@ -1548,7 +1579,8 @@ export const TRIP_MODE: Mode = withBell(withOath(withLake(withSun(withFurrow(wit
   navRoom: false,
   state: (w) => { w.trip = newTrip(); w.rafts = w.terrain.current ? newRafts() : null; w.pack = newPack(); w.items = newItems(MAX_SEATS); w.night = newNight(); w.wilds = newSinks(); w.tired = newTired(MAX_SEATS); w.moment = newMoment(MAX_SEATS); w.day = newDay(); w.day.pos[0] = hoursOf(w)[0][1]; w.day.pos[1] = 1; },
   setup: () => {},
-  bring: (w, party) => { if (party.road) onwardBring(w, party.road); },
+  bring: (w, party) => { if (party.road) { onwardBring(w, party.road); deedsBring(w, party.road[5] ?? []); } },
+  deeds: () => [ROAD_DEEDS, CHAIR_DEEDS, BARN_DEEDS, RICK_DEEDS],
   /** Off by a road that leaves the land, into any other wide one. */
   leaveTo: (w) => (leftLand(w) ? ANOTHER : undefined),
   director,

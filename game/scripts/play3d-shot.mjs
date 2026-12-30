@@ -265,6 +265,8 @@ const SHOTS = [
   { name: 'merchant-12', q: 'shot=merchant&cam=12&local=0' },
   // the barrow in plain blocks (--only barrow-chamber,barrow-gallery,barrow-tomb,barrow-hall; sim barrow.ts)
   { name: 'barrow-chamber', q: 'shot=barrow' }, { name: 'barrow-gallery', q: 'shot=barrow-gallery&at=gallery&shotTicks=40' }, { name: 'barrow-tomb', q: 'shot=barrow-tomb&at=gallery&shotTicks=30' }, { name: 'barrow-hall', q: 'shot=barrow-hall&at=hall&shotTicks=60' },
+  // Vidar and his class in the mine (--only class-place,class-water,...; -close zoomed in; sim class.ts)
+  ...['place', 'saws', 'water', 'cold', 'earth', 'himself', 'village', 'slides', 'prepared', 'worn', 'broken', 'runs', 'rocks', 'chalk', 'glow', 'blast', 'spent', 'end'].flatMap((m) => [{ name: `class-${m}`, q: `shot=class-${m}&local=0` }, { name: `class-${m}-close`, q: `shot=class-${m}&local=0&cam=14` }]),
   // the high priest in the light of his mirrors (--only sun-place,sun-lit,...; -close zoomed in; sim sun.ts)
   ...['place', 'lit', 'light', 'mark', 'broken', 'hood', 'down', 'edge', 'warns', 'holds', 'kneels', 'lid', 'shut'].flatMap((m) => { const at = ['down', 'broken'].includes(m) ? '&at=last' : ['edge', 'warns', 'holds', 'kneels', 'lid', 'shut'].includes(m) ? '&at=edge' : ''; return [{ name: `sun-${m}`, q: `shot=sun-${m}${at}&local=0` }, { name: `sun-${m}-close`, q: `shot=sun-${m}${at}&cam=16&local=0` }]; }),
   // the warlord's wagon of ice before the fort (--only war-place,war-letter,...; -close zoomed in; sim sledge.ts)

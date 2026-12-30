@@ -230,6 +230,7 @@ const deviceSpell = (w: World, k: number, cast: 'force' | 'place'): SpellSpec =>
 
 /** A seat pays a device's shot from its pool: `share` of every rune of the payload, or nothing (it stalls). */
 function payShot(w: World, owner: number, els: Uint8Array, at: number, share = 1): boolean {
+  if (owner >= MAX_SEATS) return true; // (an enemy's costs nothing: he laid it before you came)
   const s = w.seats;
   for (let id = 1; id <= KEYED_EL; id++) if (s.runes[owner * N_EL + id - 1] < poolCost(els, at, id) * share) return false;
   for (let id = 1; id <= KEYED_EL; id++) s.runes[owner * N_EL + id - 1] -= poolCost(els, at, id) * share;
@@ -242,6 +243,7 @@ function payShot(w: World, owner: number, els: Uint8Array, at: number, share = 1
  */
 function turretGap(w: World, k: number): number {
   const dv = w.devices, owner = dv.owner[k];
+  if (owner >= MAX_SEATS) return STRUCT.turretEnemy;
   let turrets = 0;
   for (let j = 0; j < MAX_DEVICES; j++) if (dv.type[j] === DEVICE.turret && dv.owner[j] === owner) turrets++;
   let most = 0;
@@ -870,7 +872,7 @@ export const hasteOf = (w: World, i: number): number => {
 /** A glyph's trigger radius: STRUCT.glyphRadius, wider with Lingering. */
 export const glyphRadiusOf = (w: World, owner: number): number => STRUCT.glyphRadius * lingerSize(w, owner);
 
-/** What a Binding can be doing, for the HUD (bindingSlots). */
+/** What a Binding can be doing, for the drum lesson's text (bindingSlots). */
 export const BIND = { free: 0, cooling: 1, turret: 2, glyph: 3, orbital: 4, aura: 5, motes: 6, weapon: 7, wand: 8, wall: 9, stone: 10, guard: 11 } as const;
 
 /** How many of seat's Bindings are cooling down. */

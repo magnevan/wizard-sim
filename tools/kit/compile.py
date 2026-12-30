@@ -1253,7 +1253,7 @@ def compile_scene(sc):
             if not ok: err('flight-landing', f"{label(f)}: its {what} isn't clear {ch!r} ground", ((x0 + x1) / 2, (y0 + y1) / 2), [f['id']])
         flat(ax - dx * 1.5, ay - dy * 1.5, bx - dx * 0.5, by - dy * 0.5, top_g, 'top landing')
         fx, fy = ax + dx * length, ay + dy * length
-        flat(fx + dx * 0.5, fy + dy * 0.5, bx + dx * (length + 1.5), by + dy * (length + 1.5), bot_g, 'bottom landing')
+        flat(fx + dx * 0.5, fy + dy * 0.5, bx + dx * (length + f.get('landing', 1.5)), by + dy * (length + f.get('landing', 1.5)), bot_g, 'bottom landing')   # (`landing`: cells kept clear, less on a bench too shallow for it)
         flights.append(dict(f, name=label(f), top=top_g, bottom=bot_g, a=(ax, ay), b=(bx, by), dx=dx, dy=dy, length=length, n=n, top_h=top, bot_h=bot))
 
     # (slopes.py: where a generated land's shelves are joined by a slope)

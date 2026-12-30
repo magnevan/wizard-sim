@@ -77,7 +77,7 @@ The table was made while a bug kept the wizard from casting auras and glyphs in 
 - **No element is a must.** Without any one of the seven it still wins at least 52 of 54, by using the others.
 - **Only sending spells at one enemy held up.** Cold and Lightning lean the same way in the new fights, but no longer clearly. Nine fights were too few to call them strong.
 - **Fire can be spared** in both sets, though it is in many of the user's spells (`habits.json`). Blink too, though it is 15 % of what the wizard casts.
-- The numbers come from a fast player with every element, and it sees a spell's worth only through its own list of ideas (`mind.ts`). They say nothing about playing with two or three elements, or in company. Conjured weapons, turrets and stacked runes aren't in that list.
+- The numbers come from a fast player with every element, and it sees a spell's worth only through its own list of ideas (`mind.ts`). They say nothing about playing with two or three elements, or in company. Conjured weapons, turrets and stacked runes weren't in that list then; stacked runes still aren't.
 
 ## Which ward, which aura
 
@@ -98,6 +98,48 @@ These last longer than it looks ahead, so it was told what to keep up (`ward`, `
 - **The plain ward does more than any other here, and most for the slower player:** without one `player` loses 0.79 instead of 0.37 and wins 64 of 72.
 - **Elemental wards can't be judged on these fights.** Next to nothing in them deals an element, so a Fire ward spends a Fire rune and Concentration, which Blink and walls also need, and leaves the wizard without a plain one. That may be why it does worse than no ward at all; not checked.
 - Before a fight the wizard still opens with one of three auras at random unless told, never Haste.
+
+## Is Haste too strong?
+
+The user, on the table above: "We can probably consider nerfing haste a bit. The dimensions im thinking about would be along the lines of speed increase and/or concentration cost. But I don't want to over pivot either. Auras have a benefit that you can pre-cast them sometimes and avoid the rune cost. Haste also won't scale in the game, but auras can be way stronger with more runes".
+
+The same 18 fights, four tries each, always with a plain ward, with runes that come back in a fight. The Concentration cost was a trial that isn't in the tool: a lump off the bar when Haste is cast.
+
+| Haste | `expert` loses | `player` loses |
+| --- | --- | --- |
+| None | 0.25 | 0.37 |
+| 2 times speed, as in the game | 0.13 | 0.26 |
+| 1.75 | 0.16 | |
+| 1.5 | 0.13 | 0.27 |
+| 1.25 | 0.22 | |
+| 2, for 25 Concentration | 0.13 | |
+| 2, for 50 Concentration | 0.20 | 0.25 |
+
+- **1.5 protects as well as 2.** Between 1.5 and 1.25 most of it goes. 1.25 is the only one clearly worse than 2 for `expert` on any count (+0.10, range 0.03 to 0.17), with 50 Concentration near it (+0.07, 0.01 to 0.14). `player` doesn't feel either change it was tried on.
+- **Three-rune auras didn't catch up.** With three runes of each element, enemies 2.5 times as tough, and the aura cast before the fight with time to get its runes back, `expert` loses 0.47 without an aura, 0.21 with Haste, 0.41 to 0.56 with three runes of Cold, Lightning, Fire or Life. Fire ends fights sooner (35 s against 46). The wizard doesn't know to stay close for an aura, so they may be worth more than this. By a slip in the tool, all of these runs also had three Bindings and a Concentration bar of 75, with and without an aura alike.
+
+Then the other things a Sigil can hold, each made at the start and again when it is gone. The wizard has one Binding here. It has learned blows, weapons, turrets and Fire, Cold and Lightning glyphs since the tables above, so "nothing" is a little different from before.
+
+| `expert` spends its Sigil on | Loses | Against nothing kept up (95 % range) |
+| --- | --- | --- |
+| Nothing kept up (a glyph now and then) | 0.28 | |
+| **Haste** | 0.14 | -0.14 (-0.22 to -0.07) |
+| Lightning turret | 0.24 | -0.04 (-0.11 to 0.02) |
+| Any of seven weapons | 0.25 to 0.33 | -0.03 to +0.05, each within luck |
+| Arcane turret | 0.30 | +0.01 (-0.07 to 0.09) |
+| Fire turret | 0.36 | +0.08 (-0.01 to 0.17) |
+| Cold turret | 0.39 | +0.11 (0.03 to 0.19) |
+
+The table above is from the tool as it was before the fix below. Its top again, eight tries a fight, after a fix (the wizard stood still when the last enemy was out of sight; now it goes and finds them). The ranges here draw the 18 fights again too, not only the tries:
+
+| Kept up | `expert` loses | Against nothing | `player` loses | Against nothing |
+| --- | --- | --- | --- | --- |
+| Nothing | 0.30 | | 0.39 | |
+| **Haste** | 0.13 | -0.16 (-0.26 to -0.08) | 0.26 | -0.13 (-0.20 to -0.07) |
+| Lightning turret | 0.25 | -0.05 (-0.13 to 0.02) | 0.32 | -0.07 (-0.14 to 0.00) |
+
+- **It has competition here and still wins.** Haste helps both wizards, in nearly every fight; a Lightning turret gives a third to a half as much, and that could still be luck. But this wizard has seven full elements to cast from, and a weapon is the cheap option for whoever runs short of runes. Weapons will also get a big refactor soon, so the user stopped that line here ("You don't have to do weapons yet"), and the numbers for them won't last. It also fights alone, with nobody else to keep enemies near a turret.
+- **Haste stays as it is for now.** Offered a cost of 50 Concentration to try in the game, the user said: "No let's leave it for now".
 
 **What the 18 solo fights lack:** undead, cultists, fire pots, a beekeeper, and any shaman but the Life one. Goblins, archers and brutes make up most of them.
 
@@ -122,7 +164,7 @@ The user guessed that repeating an element wastes regen while it comes back. It 
 - 16 % with nothing queued and every pool full, mostly while walking.
 - 13 % with a spell queued. Queued runes don't come back until they are cast, so with the other pools full a prepared spell stops the regen. He had one queued 16 % of the time.
 
-So the rule that keeps a queue from holding extra runes also charges for preparing a spell and looking for a spot. Put to the user, who chose a third way: [in a fight, queued runes come back](https://github.com/magnevan/wizard-sim/pull/1286). The numbers on this page are from before that change, but for one on Haste.
+So the rule that keeps a queue from holding extra runes also charges for preparing a spell and looking for a spot. Put to the user, who chose a third way: [in a fight, queued runes come back](https://github.com/magnevan/wizard-sim/pull/1286). The numbers on this page are from before that change, but for those under "Is Haste too strong?" and one on Haste above it.
 
 ## Does it know which fights are hard?
 

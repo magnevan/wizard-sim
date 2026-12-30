@@ -25,8 +25,10 @@ import grassUrl from '../../../../content/generated/textures/lawn.png?url';
 
 /** u of ground a narrow screen shows across, at the least: a phone held upright is taken further back for it. */
 const ACROSS = 21;
+/** How tall a view must be (u, Camera3D.viewH) to show that much on a screen `aspect` as wide as it is tall. */
+export const across = (aspect: number): number => ACROSS / (aspect * Math.sin(PITCH));
 /** How near and how far the view may be brought, times its own distance. */
-const ZOOM = [0.45, 1.8] as const;
+export const ZOOM = [0.45, 1.8] as const;
 /** The field (u), and the u one tile of its grass covers. */
 const FIELD = 240, TILE = 9;
 /** Only stones this near the view's middle are drawn (u). */
@@ -44,7 +46,23 @@ function wears(m: THREE.Material): string {
 
 const flat = { heightAt: () => 0, hitGround: () => null, loadedAt: 0 };
 
-export class Stage {
+/** What main.ts plays a recording on. */
+export interface Watched {
+  readonly renderer: THREE.WebGLRenderer;
+  resize(): void;
+  /** Another fight. */
+  begin(w: World, seat: number): void;
+  /** The world was put to another moment of this one. */
+  jumped(w: World): void;
+  beforeStep(w: World): void;
+  afterStep(w: World): void;
+  /** Pose everybody without a picture, on the way to a moment. */
+  pass(w: World): void;
+  draw(w: World, alpha: number, dt: number, aim: PlayerInput): void;
+  zoomBy(k: number): void;
+}
+
+export class Stage implements Watched {
   readonly renderer: THREE.WebGLRenderer;
   /** What the viewer brought the view nearer or further by. */
   zoom = 1;
@@ -217,7 +235,7 @@ export class Stage {
     const at = (i: number): [number, number] => [this.prevX[i] + (w.bodies.x[i] - this.prevX[i]) * alpha, this.prevY[i] + (w.bodies.y[i] - this.prevY[i]) * alpha];
     // (as far back as it takes for a narrow screen to show enough across)
     const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), aspect = this.w / this.h;
-    this.camera.viewH = Math.max(VIEW_H, ACROSS / (aspect * Math.sin(PITCH))) / this.zoom;
+    this.camera.viewH = Math.max(VIEW_H, across(aspect)) / this.zoom;
     const [mx, my] = at(this.seat);
     this.lay(w, mx, my);
     this.camera.follow([{ x: mx, y: my }], dt);
@@ -262,6 +280,12 @@ export class Stage {
     o.save(); o.translate(Math.max(4, Math.min(this.w - 14, p.x * k)), Math.max(4, Math.min(this.h - 18, p.y * k)));
     o.beginPath(); for (const [x, y] of [[0, 0], [0, 17], [4.2, 13.2], [7, 19.4], [10, 18], [7.2, 12], [12.6, 11.6]]) o.lineTo(x, y); o.closePath();
     o.fillStyle = '#fff'; o.strokeStyle = '#1a1210'; o.lineWidth = 1.6; o.lineJoin = 'round'; o.fill(); o.stroke(); o.restore();
+  }
+
+  /** Give the graphics card back: another view takes over. */
+  dispose(): void {
+    this.renderer.dispose(); this.renderer.forceContextLoss();
+    this.host.querySelectorAll(':scope > :not(#wait)').forEach((e) => e.remove());
   }
 
   /** Pinched or wheeled by `k`. */

@@ -2,13 +2,16 @@
 // opens on a phone. Builds the page (recording.html), plays each recording once in headless Chrome to see which files it asks for,
 // and writes a folder with those files only, ready to publish as an artifact. The folder carries its own build of the rules, so a
 // recording stays right when they change later.
-// Usage: npm run recording -- <file>[=title] ... [--title "page title"] [--out shots/recording] [--no-build] [--shots 5,20]
+// Usage: npm run recording -- <file>[=title] ... [--title "page title"] [--out shots/recording] [--no-build] [--shots 5,20] [--land] [--clip dir]
 //   <file>: { v: 1, legs: [leg], began } (a leg of match-log.ts), or a report from the game (.json or .json.gz; its longest leg, or --leg n)
 //   --shots: also saves a picture of the first recording at these seconds, at a phone's size
+//   --land: also packs the room the first fight was in, some 25 MB more, fetched only when "Load the landscape" is pressed
+//   --clip: also writes the same as a clip for the clips page (public/clips/), each file named by its hash, with its landscape
 // A fight must have been played on this checkout's rules: the script says so when the hashes part. Older ones: check that commit out.
 // why: code/2026-12-30-recordings-are-replays
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,8 +20,8 @@ import { CLIENT, launchChrome } from './serve.mjs';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..'), DIST = join(CLIENT, 'dist-recording');
 const args = process.argv.slice(2), flags = {}, files = [];
-for (let i = 0; i < args.length; i++) { if (args[i] === '--no-build') flags.noBuild = true; else if (args[i].startsWith('--')) flags[args[i].slice(2)] = args[++i]; else files.push(args[i]); }
-if (!files.length) { console.error('npm run recording -- <file>[=title] ... [--title t] [--out dir] [--no-build] [--shots 5,20]'); process.exit(1); }
+for (let i = 0; i < args.length; i++) { if (args[i] === '--no-build') flags.noBuild = true; else if (args[i] === '--land') flags.land = true; else if (args[i].startsWith('--')) flags[args[i].slice(2)] = args[++i]; else files.push(args[i]); }
+if (!files.length) { console.error('npm run recording -- <file>[=title] ... [--title t] [--out dir] [--no-build] [--shots 5,20] [--land] [--clip dir]'); process.exit(1); }
 const out = resolve(flags.out ?? join(GAME, 'shots/recording')), title = flags.title ?? 'Wizard Sim recording';
 if (existsSync(out) && !existsSync(join(out, 'recordings/index.json'))) throw new Error(`${out} is there already and isn't a recording: name another folder`);
 
@@ -45,19 +48,19 @@ const TEXT = new Set(['.html', '.js', '.css', '.json', '.wasm']);
 let bad = false;
 
 /** Open the page over `root` and `extra`, show each recording in `which` and hand it to `each`. Returns the paths it asked for. */
-async function visit(browser, root, extra, before, each, which = recordings) {
+async function visit(browser, root, extra, before, each, which = recordings, unmissed = /^favicon.ico$/) {
   const asked = new Set(), missing = new Set();
   const server = createServer((q, r) => {
     const path = decodeURIComponent(new URL(q.url, 'http://x').pathname.slice(1)) || 'index.html', f = join(root, path);
     const body = extra.get(path) ?? (f.startsWith(root) && existsSync(f) && statSync(f).isFile() ? readFileSync(f) : null);
-    if (body === null) { if (path !== 'favicon.ico') missing.add(path); r.statusCode = 404; r.end(); return; }
+    if (body === null) { if (!unmissed.test(path)) missing.add(path); r.statusCode = 404; r.end(); return; }
     asked.add(path); r.setHeader('content-type', TYPES[extname(path)] ?? 'application/octet-stream'); r.end(body);
   });
   await new Promise((ok) => server.listen(0, ok));
   const p = await browser.newPage();
   try {
     p.on('pageerror', (e) => { bad = true; console.error('page error:', e.message); });
-    p.on('console', (m) => { if (m.type() === 'error' && !m.location().url?.endsWith('favicon.ico')) { bad = true; console.error('console:', m.text()); } });
+    p.on('console', (m) => { if (m.type() === 'error' && !unmissed.test(new URL(m.location().url || 'http://x/').pathname.slice(1))) { bad = true; console.error('console:', m.text()); } });
     await before(p);
     await p.goto(`http://localhost:${server.address().port}/`);
     for (const [i, r] of which.entries()) {
@@ -91,15 +94,15 @@ const playSmall = async (every) => {
 
 const chrome = (renderSlot = true) => launchChrome({ headless: true, renderSlot, protocolTimeout: 600000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const browsers = [await chrome()];
-/** Each recording by itself, two at a time: without a graphics card a browser draws on one core. */
-async function apart(job) {
-  if (recordings.length > 1 && browsers.length < 2) browsers.push(await chrome(false));   // (in the first one's render slot: waiting for a second while holding one, two runs would wait on each other)
-  const left = [...recordings];
-  await Promise.all(browsers.map(async (b) => { for (let r; (r = left.shift());) await job(b, r); }));
+/** Each recording by itself, two at a time: without a graphics card a browser draws on one core. `also`: one more job among them. */
+async function apart(job, also) {
+  if (recordings.length + (also ? 1 : 0) > 1 && browsers.length < 2) browsers.push(await chrome(false));   // (in the first one's render slot: waiting for a second while holding one, two runs would wait on each other)
+  const left = [...(also ? [also] : []), ...recordings.map((r) => (b) => job(b, r))];
+  await Promise.all(browsers.map(async (b) => { for (let r; (r = left.shift());) await r(b); }));
 }
 try {
   // once to see what is drawn with: which files are asked for, which pictures reach the graphics card, which materials compile
-  const used = new Set(), drawn = new Set(), pictures = new Set(), asked = new Set(), extra = new Map([['index.html', page], ...recordings.map((r) => [`recordings/${r.file}`, r.json])]);
+  const used = new Set(), drawn = new Set(), pictures = new Set(), asked = new Set(), more = new Set(), inLand = flags.land || flags.clip, extra = new Map([['index.html', page], ...recordings.map((r) => [`recordings/${r.file}`, r.json])]);
   await apart(async (b, one) => {
     const got = await visit(b, DIST, new Map([...extra, ['recordings/index.json', index([], [one])]]), async (p) => {
       p.on('request', (q) => { if (q.resourceType() === 'image') pictures.add(decodeURIComponent(new URL(q.url()).pathname.slice(1))); });
@@ -117,23 +120,49 @@ try {
       for (const u of await p.evaluate(() => [...window.drawnWith])) if (u.startsWith('http')) drawn.add(decodeURIComponent(new URL(u).pathname.slice(1)));
     }, [one]);
     for (const path of got) asked.add(path);
-  });
+  }, inLand && (async (b) => {
+    // the first one again once its landscape is up, for the room's own files; they come as it is built and as it is first drawn. (settled/ is asked for in case it is there)
+    await visit(b, DIST, new Map([...extra, ['recordings/index.json', index([], [recordings[0]])]]), (p) => p.setViewport({ width: 160, height: 300 }), async (p) => {
+      p.on('request', (q) => { const u = new URL(q.url()); if (u.protocol === 'http:') more.add(decodeURIComponent(u.pathname.slice(1))); });
+      const s = await p.evaluate(async () => {
+        const { recording: x } = window, t0 = performance.now();
+        await x.landscape();
+        x.go(x.from);
+        for (let n = 0; !x.tape.over; n++) { x.stage.beforeStep(x.tape.world); x.tape.step(); x.stage.afterStep(x.tape.world); if (n % 60 === 0) { x.stage.draw(x.tape.world, 0, 1, x.tape.next); await new Promise((ok) => setTimeout(ok)); } }
+        return (performance.now() - t0) / 1000;
+      });
+      console.log(`its landscape: built and looked through in ${s.toFixed(0)} s`);
+    }, [recordings[0]], /^(favicon.ico|settled\/.*)$/);
+  }));
 
   extra.set('recordings/index.json', index([...used]));
   rmSync(out, { recursive: true, force: true });
   // (the pictures of the HUD, hud/, are the page's own and stay files; so does code)
-  const pack = {}, whole = new Map();
+  const pack = {}, whole = new Map(), loose = new Map(), land = new Map();
   let blank = 0;
+  for (const path of more) if (existsSync(join(DIST, path))) { if (asked.has(path)) drawn.add(path); else land.set(path, readFileSync(join(DIST, path))); }   // (one the room draws with too is sent whole)
+  if (inLand && ![...land.keys()].some((f) => f.endsWith('.glb'))) throw new Error('the landscape asked for no models: did it load?');
+  const file = (path) => !path.startsWith('assets/') || /\.(js|css|json)$/.test(path);
   for (const path of asked) {
     const body = extra.get(path) ?? readFileSync(join(DIST, path));
-    if (!path.startsWith('assets/') || /\.(js|css|json)$/.test(path)) { whole.set(path, body); continue; }
+    if (file(path)) { whole.set(path, body); continue; }
     const idle = pictures.has(path) && !drawn.has(path);
     if (idle) blank++;
-    pack[path] = (idle ? BLANK : body).toString('base64');
+    loose.set(path, idle ? BLANK : body);
+    pack[path] = loose.get(path).toString('base64');
   }
   const packed = JSON.stringify(pack);
   whole.set('pack.json', packed);
-  whole.set('index.html', page.replace('<html ', `<html data-pack="${packed.length}" `));
+  // the landscape's, in files the host takes (32 MB at most)
+  const parts = [];
+  if (flags.land) for (const [path, body] of land) {
+    if (file(path)) { whole.set(path, body); continue; }
+    const b64 = body.toString('base64');
+    if (!parts.length || parts.at(-1).size + b64.length > 20e6) parts.push({ size: 0, of: {} });
+    parts.at(-1).size += b64.length; parts.at(-1).of[path] = b64;
+  }
+  const sizes = parts.map(({ of }, n) => { const text = JSON.stringify(of); whole.set(`land-${n + 1}.json`, text); return text.length; });
+  whole.set('index.html', page.replace('<html ', `<html data-pack="${packed.length}" ${sizes.length ? `data-land="${sizes.join(' ')}" ` : ''}`));
   let sent = 0;
   for (const [path, body] of whole) {
     const to = join(out, path);
@@ -160,6 +189,22 @@ try {
     }, r.moments);
     console.log(`  ${more[0]} shaders before it plays, ${more[1]} more on the way`);
   });
+  if (flags.clip) {
+    const dir = resolve(flags.clip), of = {}, all = new Map([...loose, ...land, ...[...whole].filter(([path]) => !/^(pack|land-\d+)\.json$/.test(path))]);
+    all.set('index.html', page.replace('<html ', '<html data-land="0" data-home="../" ')); all.set('recordings/index.json', index([...used]));
+    mkdirSync(join(dir, 'files'), { recursive: true }); mkdirSync(join(dir, 'clips'), { recursive: true });
+    for (const [path, body] of all) {
+      const hash = createHash('sha256').update(body).digest('hex').slice(0, 24), to = join(dir, 'files', hash);
+      if (!existsSync(to)) writeFileSync(to, body);
+      of[path] = hash;
+    }
+    const made = new Date().toISOString(), id = `${made.slice(0, 16).replace(/[-:T]/g, '')}-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}`;
+    writeFileSync(join(dir, `clips/${id}.json`), JSON.stringify({ title, made, fights: recordings.map((r) => r.title), files: of }));
+    // the list the page shows, newest first
+    const list = readdirSync(join(dir, 'clips')).filter((f) => f.endsWith('.json')).map((f) => { const { files: _, ...about } = JSON.parse(readFileSync(join(dir, 'clips', f), 'utf8')); return { id: f.slice(0, -5), ...about }; }).sort((a, b) => b.made.localeCompare(a.made));
+    writeFileSync(join(dir, 'clips.json'), JSON.stringify(list));
+    console.log(`clip ${id}, ${Object.keys(of).length} files -> ${dir}`);
+  }
   console.log(JSON.stringify([...whole.keys()].sort().map((as) => ({ as, path: join(out, as) }))));
   console.log(`${whole.size} files (${Object.keys(pack).length} models and pictures in pack.json, ${blank} of them left blank as never drawn), ${(sent / 1e6).toFixed(1)} MB to download -> ${out}`);
 } finally { await Promise.all(browsers.map((b) => b.close())); }

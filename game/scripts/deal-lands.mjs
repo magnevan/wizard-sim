@@ -1,10 +1,11 @@
 /**
  * Deals lands nobody has walked, for the scenarios `land` and `wide` (packages/client/src/lands.ts): each a road through generated land, or a
- * wide piece of it with several roads (its id begins with landb1), from a seed that was never used before. The publish runs it before the build, so every version of the game has new ones. They are
+ * wide piece of it with several roads (its id begins with landb1), from a seed that was never used before. .github/workflows/lands.yml runs it every few hours, and a publish takes the newest ones along. They are
  * not in git, but for those in kept-lands/: packages/client/public/lands/<id>.json has the sim's room and the drawn scene, index.json their ids.
  *   npm run deal:lands -- [--count 36] [--wide 0] [--minutes 12] [--jobs 4] [--keep] [--ids a,b]     # --keep adds to those already there; --ids: these instead of fresh ones (`<id>:<story>` for one with that story, or that trouble if it is wide)
  *   npm run fetch:lands      # the public game's lands instead: seconds, no Python, and a copy of the game at the same commit then has the same ones
- *   npm run deal:lands -- --count 0 --wide 4 --story lamps    # wide lands that tell one story (a trouble of tools/wilds/land-story.mjs): the publish deals some of each finished one (packages/client/src/land-stories.json)
+ *   npm run deal:lands -- --count 0 --wide 4 --story lamps    # wide lands that tell one story (a trouble of tools/wilds/land-story.mjs): .github/workflows/lands.yml deals some of each finished one (packages/client/src/land-stories.json)
+ *   npm run deal:lands -- --check    # tries those that lie there by today's rules and takes away what no longer passes, then lists them anew: 3 min for the public game's 52
  *   npm run deal:lands -- --index    # only lists anew what lies there, after several batches were put together
  * Of the seeds about a third give a road at all (tools/wilds/route.mjs). Of those, a land is thrown away if something on it can't be
  * walked up to, or two test wizards don't get to its end. Needs Python with the kit's packages (tools/kit/compile.py).
@@ -12,7 +13,7 @@
  * instead of test wizards, who can't choose between roads, a flood fill says that everybody and everything on it can be walked up to.
  * On the long furrow's land one of them also takes the bell and leads the ox home (test/furrow-walk.ts).
  * Any land is also thrown away if a player would walk into a wall there is nothing to see of (land-looks.mjs).
- * why: code/2026-12-26-lands-dealt-at-publish, design/2026-12-29-stories-are-easy-to-find
+ * why: code/2026-12-26-lands-dealt-at-publish, code/2026-12-30-lands-dealt-on-a-schedule, design/2026-12-29-stories-are-easy-to-find
  */
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -36,8 +37,10 @@ const WALK = 1000;
 const FALLS = 30;
 /** ms after which a step of a deal is taken to hang. With four dealers on four cores a wide land compiles for 3 min, and for 6 where others are at work on the machine: good lands were cut off there. */
 const HANGS = 600_000;
-/** ms a seed may go on after the deal's minutes are up: a publish has 25 min in all. */
+/** ms a seed may go on after the deal's minutes are up: a job of lands.yml has 25 min in all. */
 const OVERTIME = 360_000;
+/** ms a land that was dealt earlier may take to be tried again. */
+const CHECK_HANGS = 180_000;
 /** What a wide land's piece must score (region.mjs pieces): two villages on two circles of roads do. */
 const GOOD = 170;
 const isWide = (id) => id.startsWith('landb1');
@@ -103,7 +106,11 @@ async function worker() {
     if (r.falls > FALLS) return { no: `test wizards fell ${r.falls} times` };
     return { stops: stops(), secs: r.secs, falls: r.falls };
   };
-  process.on('message', async (ask) => { if (!ask) { await server.close(); process.exit(0); } const { id, story, told } = ask; process.send({ id, story, ...(await deal(id, story, told, sim, () => process.send({ step: id })).catch((e) => ({ no: String(e.message ?? e) }))) }); });
+  process.on('message', async (ask) => {
+    if (!ask) { await server.close(); process.exit(0); }
+    if (ask.check) { const id = ask.check; let tried; try { tried = sim(JSON.parse(readFileSync(join(OUT, `${id}.json`), 'utf8')).room); } catch (e) { tried = { no: String(e.message ?? e) }; } return process.send({ id, no: tried.no }); }
+    const { id, story, told } = ask; process.send({ id, story, ...(await deal(id, story, told, sim, () => process.send({ step: id })).catch((e) => ({ no: String(e.message ?? e) }))) });
+  });
   process.send({ ready: true });
 }
 
@@ -159,6 +166,24 @@ async function main() {
   if (!lands.length) process.exitCode = 1;
 }
 
+/** Has today's rules try the lands that lie there, as they were tried when they were dealt, and takes away those that no longer pass: they may be hours older than the sim. */
+async function recheck() {
+  const { fork } = await import('node:child_process'), ids = list().sort((a, b) => Number(isWide(b)) - Number(isWide(a))), many = ids.length;
+  // (at once, not at the end: the publish stops a check that takes too long, and what it found by then counts)
+  const drop = (id, no) => { console.log(`  ${id}  taken away: ${no}`); for (const ext of ['json', 'bin']) rmSync(join(OUT, `${id}.${ext}`), { force: true }); list(); };
+  /** One checker, until there are no lands left or it dies. Did it start at all? */
+  const work = () => new Promise((done) => {
+    let id = '', met = false;
+    const w = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+    let late = setTimeout(() => w.kill(), CHECK_HANGS);
+    w.on('exit', () => { clearTimeout(late); if (id) drop(id, 'its check died or hung'); done(met); });
+    w.on('message', (m) => { if (w.killed) return; met = true; clearTimeout(late); if (m.no) drop(m.id, m.no); id = ids.shift() ?? ''; if (id) late = setTimeout(() => w.kill(), CHECK_HANGS); w.send(id ? { check: id } : null); });
+  });
+  await Promise.all(Array.from({ length: Math.min(many, Number(arg('jobs', 4))) }, async () => { while (ids.length) if (!await work()) return console.log('  a checker could not start'); }));
+  if (ids.length) { console.log(`${ids.length} lands not checked`); process.exitCode = 1; }
+  console.log(`${list().length} of ${many} lands left`);
+}
+
 /** The lands of the public game, in place of those here. */
 async function fetchPublished() {
   const at = arg('from', 'https://magnevan.github.io/wizard-sim/lands/');
@@ -172,4 +197,4 @@ async function fetchPublished() {
   console.log(`${lands.length} lands from ${at}`);
 }
 
-await (process.argv.includes('--worker') ? worker() : process.argv.includes('--fetch') ? fetchPublished() : process.argv.includes('--index') ? console.log(`${list().length} lands`) : main());
+await (process.argv.includes('--worker') ? worker() : process.argv.includes('--fetch') ? fetchPublished() : process.argv.includes('--check') ? recheck() : process.argv.includes('--index') ? console.log(`${list().length} lands`) : main());

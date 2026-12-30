@@ -1098,4 +1098,11 @@ export const BANK: readonly BankClip[] = [
   {"id":"pike-slaps-2","loop":false,"secs":0.398,"src":"made"},
   {"id":"bed-drops-1","loop":false,"secs":0.831,"src":"made"},
   {"id":"bed-drops-2","loop":false,"secs":0.602,"src":"made"},
+  {"id":"rod-fills-1","loop":false,"secs":0.632,"src":"made"},
+  {"id":"rod-fills-2","loop":false,"secs":0.841,"src":"made"},
+  {"id":"rods-dark-1","loop":false,"secs":1.062,"src":"made"},
+  {"id":"rods-dark-2","loop":false,"secs":1.167,"src":"made"},
+  {"id":"caster-water-1","loop":false,"secs":0.752,"src":"made"},
+  {"id":"caster-earth-1","loop":false,"secs":0.837,"src":"made"},
+  {"id":"caster-earth-2","loop":false,"secs":0.565,"src":"made"},
 ];

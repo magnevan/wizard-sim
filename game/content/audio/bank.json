@@ -1108,6 +1108,13 @@
     {"id": "pike-slaps-1", "src": "made/pike-slaps-1.ogg"},
     {"id": "pike-slaps-2", "src": "made/pike-slaps-2.ogg"},
     {"id": "bed-drops-1", "src": "made/bed-drops-1.ogg"},
-    {"id": "bed-drops-2", "src": "made/bed-drops-2.ogg"}
+    {"id": "bed-drops-2", "src": "made/bed-drops-2.ogg"},
+    {"id": "rod-fills-1", "src": "made/rod-fills-1.ogg"},
+    {"id": "rod-fills-2", "src": "made/rod-fills-2.ogg"},
+    {"id": "rods-dark-1", "src": "made/rods-dark-1.ogg"},
+    {"id": "rods-dark-2", "src": "made/rods-dark-2.ogg"},
+    {"id": "caster-water-1", "src": "made/caster-water-1.ogg"},
+    {"id": "caster-earth-1", "src": "made/caster-earth-1.ogg"},
+    {"id": "caster-earth-2", "src": "made/caster-earth-2.ogg"}
   ]
 }

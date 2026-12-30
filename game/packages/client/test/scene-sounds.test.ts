@@ -59,6 +59,10 @@ describe('the evening class', () => {
     const { w, s } = at('all'), heard = run(w, s, 14, (v) => v.events.some((e) => e.kind === 'note' && e.ev === EV.vidarBlast));
     expect(count(heard, 'vidar:gathers')).toBe(1); expect(count(heard, 'vidar:lets-go')).toBe(1); expect(count(heard, 'chalk:lands')).toBeGreaterThan(1);
   });
+  it('has a row that winds up heard once', () => {
+    const { w, s } = at('start'), heard = run(w, s, 20, (v) => v.events.some((e) => e.kind === 'note' && e.ev === EV.pupilCasts));
+    expect(heard.filter((n) => n.startsWith('tell:caster'))).toHaveLength(1);
+  });
   it('has the broken Shield as one sound', () => {
     const { w, s } = at('place'), i = classNow(w)!.vidar;
     w.events.length = 0;

@@ -7,7 +7,7 @@
  */
 import type { Cast, Element } from '@wizard-sim/rules';
 import {
-  ARCH, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, compile, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
+  ARCH, BIND, BTN, EL, KIND, MAX_SEATS, NO_INPUT, N_EL, PHASE, challengeNow, bindingsHeld, compile, createWorld, freeBindings, quantize, restore, snapshotInto, step, type PlayerInput, type Snapshot, type World,
 } from '../../packages/sim/src';
 import habits from './habits.json';
 import { PILOTS, newMem, pilot, type Mem, type Pilot } from '../packs/bench';
@@ -45,8 +45,8 @@ export interface Skill {
   ban?: readonly string[];
   /** The only spells it may cast, said the same way: a small repertoire. */
   only?: readonly string[];
-  /** Keeps these up all through the fight, by their runes as in `used` ('S' or 'SE', 'GF'; '' for none), and thinks of no other ward or aura: what they are worth over a whole fight is more than it can look ahead. */
-  ward?: string; aura?: string;
+  /** Keeps these up all through the fight, by their runes as in `used` ('S' or 'SE', 'GF'; '' for none), and thinks of no others of that kind: what they are worth over a whole fight is more than it can look ahead. */
+  ward?: string; aura?: string; weapon?: string; turret?: string;
 }
 export const SKILLS = {
   /** No hand and no doubt: the best this way of thinking can do. */
@@ -81,22 +81,29 @@ const foesOf = (w: World): number[] => { const b = w.bodies, f: number[] = []; f
 const small: ReadonlySet<number> = new Set<number>([ARCH.swarmer, ARCH.skeleton]);
 
 export class Mind {
+  private top: number[] = []; private wasAt = [0, 0];
   private copy: World; private r: number; private past: { at: number; snap: Snapshot }[] = []; private free: Snapshot[] = []; private did: PlayerInput[] = []; private base: Snapshot | null = null; private half: Snapshot[] = [];
   private s: Doing; private wx = 0; private wy = 0; private saw = new Map<number, [number, number]>(); private readied = 0; private aura: boolean; private seen: Map<number, [number, number, number, number]>[] = []; private stuck = 0;
   /** Ticks of the copy it has run, to see what a thought costs. */
   ticks = 0; used: Record<string, number> = {};
   /** `fresh` makes a world of the same layout, to think in. */
   constructor(private w: World, private k: Skill, seed: number, private me = 0, fresh: () => World = () => createWorld(1, 1, { room: 'challenge', checkpoint: challengeNow(w)?.fight.id }), private learned: Learned = { who: seed, tried: new Map() }) {
+    for (let e = 0; e <= N_EL; e++) this.top[e] = e ? w.seats.runes[me * N_EL + e - 1] : 0;
     this.copy = fresh(); this.r = (seed * 2654435761) >>> 0; this.s = { act: null, keys: [], key: 0, hold: 0, rest: 10, way: 0, side: this.rnd() < 0.5 ? 1 : -1, cx: 0, cy: 3, late: 0 }; this.aura = this.rnd() < k.ready;
   }
   private rnd(): number { this.r = (Math.imul(this.r, 1664525) + 1013904223) >>> 0; return this.r / 2 ** 32; }
-  private banned(name: string, els: readonly number[]): boolean { const l = label(name, els), is = (q: string) => q === name || q === l || (q.length === 1 && l.split(' ')[1].includes(q)); return (name === 'ward' && this.k.ward !== undefined) || (name === 'aura' && this.k.aura !== undefined) || !!this.k.ban?.some(is) || !(this.k.only?.some(is) ?? true); }
-  /** The ward or aura it was told to keep up and hasn't got, if it can pay for it. */
+  private banned(name: string, els: readonly number[]): boolean { const l = label(name, els), is = (q: string) => q === name || q === l || (q.length === 1 && l.split(' ')[1].includes(q)); return ((name === 'ward' || name === 'aura' || name === 'weapon' || name === 'turret') && this.k[name] !== undefined) || !!this.k.ban?.some(is) || !(this.k.only?.some(is) ?? true); }
+  private turrets(w: World): boolean { return bindingsHeld(w, this.me).some((h) => h.kind === BIND.turret); }
+  /** What it was told to keep up and hasn't got, if it can pay for it. */
   private due(): Act | null {
     const s = this.w.seats, me = this.me, n = me * N_EL;
-    for (const [name, up, runes] of [['ward', s.ward[me], this.k.ward], ['aura', s.aura[me], this.k.aura]] as const) if (runes && !up) {
+    for (const [name, up, runes] of [['ward', s.ward[me], this.k.ward], ['aura', s.aura[me], this.k.aura], ['weapon', s.weapon[me] || s.wand[me], this.k.weapon], ['turret', this.k.turret && this.turrets(this.w), this.k.turret]] as const) if (runes && !up) {
       const els = [...runes].map((q) => Number(Object.keys(LETTER).find((e) => LETTER[+e] === q)));
-      if ((!els.includes(earth) || freeBindings(this.w, me) > 0) && els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil ? freeBindings(this.w, me) > 0 : s.runes[n + e - 1] >= 1))) return { name, els, button: BTN.self, hold: 3, at: -1, ox: 0, oy: 0 };
+      // (stone armour holds a Binding too)
+      if ((name === 'ward' && !els.includes(earth) || freeBindings(this.w, me) > 0) && els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil || s.runes[n + e - 1] >= els.filter((q) => q === e).length))) {
+        const b = this.w.bodies, f = foesOf(this.w).sort((p, q) => Math.hypot(b.x[p] - b.x[me], b.y[p] - b.y[me]) - Math.hypot(b.x[q] - b.x[me], b.y[q] - b.y[me]))[0], dx = f === undefined ? 0 : b.x[f] - b.x[me], dy = f === undefined ? 1 : b.y[f] - b.y[me], d = Math.hypot(dx, dy) || 1;
+        return { name, els, button: name === 'weapon' ? BTN.weapon : name === 'turret' ? BTN.force : BTN.self, hold: name === 'turret' ? 12 : 3, at: -1, ox: dx / d * 3, oy: dy / d * 3 };
+      }
     }
     return null;
   }
@@ -123,7 +130,7 @@ export class Mind {
       if (s.keys.length) { if (s.key-- <= 0) { press0 = s.keys.shift()!; s.key = k.press - 1; } }
       // (the button waits for the cursor, but not for long)
       else if (points && !s.late && Math.hypot(ax - s.cx, ay - s.cy) > 0.8 + 0.1 * Math.hypot(ax, ay) && s.key > -30) s.key--;
-      else if (s.hold > 0) { s.late = 1; buttons = a.button; s.hold--; } else { s.act = null; s.late = 0; s.key = 0; s.rest = a.button === BTN.self || a.name === 'blink' ? k.pause >> 1 : k.pause; }
+      else if (s.hold > 0) { s.late = 1; buttons = a.name === 'blows' && s.hold % 12 > 3 ? 0 : a.button; s.hold--; } else { s.act = null; s.late = 0; s.key = 0; s.rest = a.button === BTN.self || a.name === 'blink' ? k.pause >> 1 : k.pause; }
     } else if (s.rest > 0) s.rest--;
     const far = Math.hypot(s.cx, s.cy); if (points && walks) walks = (mx * s.cx + my * s.cy) > 0.7 * go * far; if (far < 0.3) walks = false;
     return quantize({ ...NO_INPUT, buttons, press0, moveX: walks ? s.cx / far * 127 : 0, moveY: walks ? s.cy / far * 127 : 0, aimX: s.cx * 32, aimY: s.cy * 32 });
@@ -180,9 +187,14 @@ export class Mind {
     for (const c of spots.length ? [spots[0], spots.find((q) => Math.hypot(q[1] - spots[0][1], q[2] - spots[0][2]) > 4)] : []) if (c) {
       for (const els of [[fire, arcane, earth], [fire, earth], [cold, earth, water], [arcane, water], [earth], [fire]]) add('place', els, BTN.area, 3, -1, c[1], c[2]);
       if (Math.hypot(c[1], c[2]) > 2.5) for (const els of [[arcane, water], [fire, arcane], [fire, earth], [arcane]]) add('burst', els, BTN.weapon, 50, -1, c[1], c[2]);
-      add('glyph', [sigil, arcane], BTN.area, 3, -1, c[1], c[2]);
+      for (const els of [[sigil, fire], [sigil, cold], [sigil, lightning]]) add('glyph', els, BTN.area, 3, -1, c[1], c[2]);
     }
     if (near.length && off(near[0]) < 5) for (const els of [[cold, arcane, water], [arcane, water], [fire, arcane], [fire, earth], [fire], [earth], [cold], [water]]) add('ring', els, BTN.weapon, 40, -1);
+    // its hands: the staff's blows, or those of what it has conjured
+    const arm = s.weapon[me] || s.wand[me], reach = arm === arcane || arm === EL.ice || arm === cold ? 14 : 4;
+    if (near.length && off(near[0]) < reach) add('blows', [], BTN.force, 60, near[0]);
+    if (!arm) for (const els of [[sigil], [sigil, fire], [sigil, cold], [sigil, lightning], [sigil, arcane], [sigil, earth], [sigil, water], [sigil, water, cold]]) add('weapon', els, BTN.weapon, 3, -1, 0, 3);
+    if (near.length && off(near[0]) < 14 && !this.turrets(w)) { const d = off(near[0]) || 1; for (const els of [[sigil, fire], [sigil, cold], [sigil, lightning], [sigil, arcane], [sigil, water]]) add('turret', els, BTN.force, 12, -1, (b.x[near[0]] - x) / d * 3, (b.y[near[0]] - y) / d * 3); }
     if (!s.aura[me]) for (const els of [[sigil], [sigil, cold], [sigil, cold, lightning, arcane], [sigil, fire], [sigil, lightning], [sigil, arcane], [sigil, earth], [sigil, life]]) add('aura', els, BTN.self, 3, -1);
     if (near.length && off(near[0]) < 7) for (let q = 0; q < 6; q++) add('blink', [shield], BTN.force, 3, -1, 6 * Math.cos(q * Math.PI / 3), 6 * Math.sin(q * Math.PI / 3));
     if (near.length) { const d = off(near[0]) || 1; for (const els of [[earth, shield], [shield]]) add('wall', els, BTN.area, 3, -1, (b.x[near[0]] - x) / d * 2.2, (b.y[near[0]] - y) / d * 2.2); }
@@ -235,7 +247,11 @@ export class Mind {
           const q = this.best([wait, ...few], (a) => ({ ...this.s, act: a, keys: [...a.els], key: 0, late: 0, hold: a.hold }), k.ahead, (a) => (a === wait ? 0 : this.guess(lessons.get(a)!)));
           if (q.name === 'wait') this.s.rest = 15; else { Object.assign(this.s, { act: q, keys: [...q.els], key: 0, late: 0, hold: q.hold }); const n = label(q.name, q.els); this.used[n] = (this.used[n] ?? 0) + 1; const l = lessons.get(q)!; this.learned.tried.set(l, (this.learned.tried.get(l) ?? 0) + 1); }
         }
-        if (walk && !seen.length) this.s.way = 0; // (nobody in sight: go and find them)
+        if (walk && !seen.length) { // nobody in sight: go to where they must be, and round what is in the way
+          const i = every.reduce((p, q) => (Math.hypot(b.x[q] - b.x[me], b.y[q] - b.y[me]) < Math.hypot(b.x[p] - b.x[me], b.y[p] - b.y[me]) ? q : p), every[0]), held = Math.hypot(b.x[me] - this.wasAt[0], b.y[me] - this.wasAt[1]) < 0.3;
+          const to = Math.round(Math.atan2(b.y[i] - b.y[me], b.x[i] - b.x[me]) / (Math.PI / 4)) + (held ? this.s.side * (1 + Math.floor(this.rnd() * 3)) : 0); this.s.way = AWAY + ((to % 8) + 8) % 8;
+        }
+        if (walk) this.wasAt = [b.x[me], b.y[me]];
         if (walk && seen.length) {
           const all = shuffle(Array.from({ length: STAY + 1 }, (_, q) => q).filter((q) => q !== this.s.way), () => this.rnd()).slice(0, k.ways - 1);
           // (and, with a spell held, whether to let go of it and get out of there)
@@ -264,7 +280,7 @@ export class Mind {
       if (due && this.readied < 3) Object.assign(this.s, { act: due, keys: [...due.els], key: 0, late: 0, hold: due.hold });
       else if (this.readied === 0) { this.readied = 1; if (!this.banned('ward', [shield])) this.ward(); }
       else if (this.readied === 1) { this.readied = 2; const els = [[sigil, cold, lightning, arcane], [sigil, cold], [sigil, earth]][Math.floor(this.rnd() * 3)]; if (this.aura && !this.banned('aura', els)) { Object.assign(this.s, { act: { name: 'aura', els, button: BTN.self, hold: 3, at: -1, ox: 0, oy: 0 }, keys: [...els], key: 0, hold: 3 }); } }
-      else { let full = 0; for (const e of [fire, cold, lightning, arcane, earth, water, life]) if (s.runes[me * N_EL + e - 1] >= 1) full++; if (full >= (this.aura ? 6 : 7)) this.readied = 3; }
+      else { let full = 0; for (const e of [fire, cold, lightning, arcane, earth, water, life]) if (s.runes[me * N_EL + e - 1] >= Math.max(1, this.top[e])) full++; if (full >= (this.aura ? 6 : 7)) this.readied = 3; }
     }
     const way = this.s.way; this.s.way = STAY; const i = this.act(this.w, this.s, []); this.s.way = way; return i;
   }

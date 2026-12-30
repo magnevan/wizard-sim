@@ -10,7 +10,8 @@ A scripted wizard for trying out fights, stronger and more like a person than th
 | `--fights` | Fights to rate, by id. Left out: the nine that were rated first |
 | `--again 4` | Each player goes at each fight so many times and keeps what it found out; matters with `green`, how wrong it is at first about what each spell does to whom |
 | `--packs` | The six road packs of `tools/packs/real.ts` instead |
-| `--set '{"react":25}'` | Changes a level for this run. `{"ban":["blink"]}` takes a spell away, to see what it is worth; `["F"]` takes all with Fire; `{"only":[…]}` leaves it just those; `{"ward":"S","aura":"G"}` keeps a plain ward and Haste up |
+| `--set '{"react":25}'` | Changes a level for this run. `{"ban":["blink"]}` takes a spell away, to see what it is worth; `["F"]` takes all with Fire; `{"only":[…]}` leaves it just those; `{"ward":"S","aura":"G"}` keeps a plain ward and Haste up; `weapon` and `turret` work the same way |
+| `--rules '{"STRUCT.hasteMult":1.5}'` | Plays by other numbers for this run: any of `packages/sim/src/config.ts` by its path, `runes` for how many of each element the wizard has, `tough` for times everybody's health. |
 | `--film folder` | Writes a film of each fight ([storyboards](../fights/README.md)), and a page that plays the first try of each side by side: serve the folder and open it |
 | `--tape folder` | Writes a recording of each fight, which `npm run recording` makes into a page that draws it as the game does, and `replayLeg` (`packages/client/src/match-replay.ts`) plays again exactly on the same build |
 

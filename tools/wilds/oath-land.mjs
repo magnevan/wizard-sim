@@ -217,8 +217,12 @@ export function tellOath({ spot, hubs, start, edges, mark, put, clear, even, sid
   for (const { id, pts } of paths) {
     // (what an earlier one has worn already isn't worn again)
     let run = [];
-    const wear = () => { if (run.length > 2) trodden(run.filter((_, k) => k % 3 === 0 || k === run.length - 1), 2.7, 'a white path the levy trod'); run = []; };
-    for (const p of pts) { const old = laid.some((q) => dist(p, q) < 1.6); run.push(p); if (old) { if (run.length > 1) wear(); run = [p]; } }
+    const wear = () => { if (run.length > 2) trodden(run.filter((_, k) => k % 3 === 0 || k === run.length - 1), 2.2, 'a white path the levy trod'); run = []; };
+    for (const p of pts) {
+      // (two of them side by side are one path, and the later one runs into it)
+      const old = laid.reduce((a, q) => (dist(p, q) < (a ? dist(p, a) : 3.4) ? q : a), null);
+      run.push(old ?? p); if (old) { wear(); run = [old]; }
+    }
     wear(); laid.push(...pts); for (const [x, y] of pts) if (dist([x, y], foot) > 6) taken([x, y, 1.7]);
     // where they put their forks and doors down when they are sent home, in rows along it
     for (let k = 6, n = 0; k < pts.length - 4; k += Math.round(DROPS / 2)) { const a = pts[k - 2], b = pts[k + 2], d = dist(a, b) || 1, q = [pts[k][0] - ((b[1] - a[1]) / d) * 2.1, pts[k][1] + ((b[0] - a[0]) / d) * 2.1]; if (walkable(...q) && roadNear(...q) > 4 && !inSpot(...q, 0, null)) mark(`left-${id}-${n++}`, ...q); }

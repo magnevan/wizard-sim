@@ -13,6 +13,10 @@
  * apart (`fadeVol` -2 - its volume), which stay drawn while a wizard stands in the passage, so the way still reads as a
  * gate, and go with the volume otherwise (a portal left hanging in the air past a faded hall reads as debris).
  *
+ * A tree with anybody behind it (a wizard, an enemy who is after them, a villager or soldier) goes as a whole, down to a low
+ * stump with a sawn top (tree-stump.ts), and comes back a moment after they have left. Its shadow stays on the ground. What is
+ * hidden only by its foot or roots, which stay, gets the circle through them.
+ *
  * A piece is found by rays from the camera to points on the wizard (feet, middle, head, either side within its body)
  * and on the ground just in front of it toward the camera, each ray ending short of its point, so a wall a visible
  * wizard stands beside never counts. A ray is tested against a piece's box, then its meshes (a big one through its
@@ -25,14 +29,15 @@
  * Glass, cut-out leaves, what moves its vertices and anything else out of the ordinary (cutsByDepth) gets the cut in a
  * copy of its shader instead.
  *
- * An enemy who is after the wizards gets the same circle through a tree or anything else but a tall building, which stays whole for them.
- * why: code/2026-12-15-building-volume-fade, design/2026-12-21-faded-building-walls, code/2026-12-25-cut-by-depth, design/2026-12-29-enemies-behind-trees
+ * An enemy who is after the wizards gets the same circle through anything else but a tall building, which stays whole for them.
+ * why: code/2026-12-15-building-volume-fade, design/2026-12-21-faded-building-walls, code/2026-12-25-cut-by-depth, design/2026-12-29-enemies-behind-trees, design/2026-12-30-trees-down-to-the-stump
  */
 import * as THREE from 'three';
 import { rayTag } from '@wizard-sim/sim';
 import { onOption, opt } from '../dev-options';
 import { stubOf } from './fade-stub';
 import type { Occluder } from './kit-scene';
+import { cutLevel, sawnFace, sawnMaterial, treePart, within, type CutLevel } from './tree-stump';
 import { partsOf, RayIndex, type Part } from './ray-index';
 import { programKey } from '../world/program-key';
 
@@ -40,14 +45,15 @@ import { programKey } from '../world/program-key';
  * The fade's knobs, in one place; `?fadeKnobs=ghost=0.1,in=0.2` (Tune › URL options › Fade knobs) overrides any of them live.
  * ghost: the share of a faded volume's pixels kept (0 gone, 1 whole). low: how high (u) the short wall it leaves stands
  * round its floor (0: neither, the ground outside runs on). in, out: seconds a volume takes to fade out of the way and back.
+ * stump: how high (u) a tree's stump stands (an old giant's twice as high). stay: seconds a tree stays gone after the last body behind it has left, so a crowd or a walk through a wood doesn't make it flicker.
  * hole: the circle's radius in wizard heights on screen. rate: how fast the circle opens and closes (per second).
  */
-export const FADE_DEFAULTS = { ghost: 0, low: 1, in: 0.25, out: 0.6, hole: 1.1, rate: 6 };
+export const FADE_DEFAULTS = { ghost: 0, low: 1, in: 0.25, out: 0.6, stump: 0.6, stay: 0.5, hole: 1.1, rate: 6 };
 export const FADE = { ...FADE_DEFAULTS };
 type Knob = keyof typeof FADE_DEFAULTS;
 /** Each knob's sensible range: an override outside it is clamped (a rate or time at 0 or below would never settle). */
 const KNOB_RANGE: Record<Knob, [number, number]> = {
-  ghost: [0, 1], low: [0, 10], in: [0.01, 10], out: [0.01, 10], hole: [0, 10], rate: [0.1, 100],
+  ghost: [0, 1], low: [0, 10], in: [0.01, 10], out: [0.01, 10], stump: [0, 5], stay: [0, 10], hole: [0, 10], rate: [0.1, 100],
 };
 /** Reads `?fadeKnobs=` into FADE: the defaults, then each known `name=value`, clamped. */
 export function readKnobs(): void {
@@ -76,10 +82,12 @@ const RAYS: readonly [number, number, number][] = [[0, 0.07, 0], [0, 0.5, 0], [0
  * why: code/2026-12-18-camera-side-ground
  */
 const NEAR: readonly [number, number][] = [[0, 4], [-5, 3], [5, 3], [0, 8], [-9, 6], [9, 6]];
-/** Where the rays to an enemy go, up its body (its heights): fewer than a wizard's, since there can be many. */
+/** Where the rays to an enemy or a villager go, up its body (its heights): fewer than a wizard's, since there can be many. */
 const FOE_RAYS = [0.3, 0.8] as const;
 /** At most this many enemies are shown through what hides them; the caller picks which. */
 export const MAX_FOES = 8;
+/** At most this many villagers and soldiers have the trees before them cleared; the caller picks which. */
+export const MAX_FOLK = 8;
 /** At most this many holes: one per seat, whoever speaks, whoever leads the way, a group come to a wizard, and the enemies. */
 const MAX_CUTS = 7 + MAX_FOES;
 /** u round everybody shown that a frame's rays stay within (NEAR reaches furthest). */
@@ -104,11 +112,15 @@ const STUB_LOW = { value: 0 };
 const CUT_DECL = `
 uniform int cutN; uniform int cutW; uniform int cutFoes; uniform vec4 cutP[${MAX_CUTS}]; uniform float cutK;
 const float BAYER[16] = float[16](0., 8., 2., 10., 12., 4., 14., 6., 3., 11., 1., 9., 15., 7., 13., 5.);`;
+/** A tree's: `x` how far its wood above the level `y` (world) is gone. */
+const TREE_DECL = `
+uniform vec2 cutTree; varying float vCutY;`;
 const CUT_FRAG = `
   {
   float keep = 1.0;
   CUT_HOLE
   CUT_VOL
+  if (vCutY > cutTree.y) keep = min(keep, 1.0 - cutTree.x);
   ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
   if (keep < (BAYER[q.x + q.y * 4] + 0.5) / 16.0) discard;
   }`;
@@ -159,6 +171,8 @@ interface Cutting {
   gate: { value: number[] }; glin: number[]; gates: (THREE.Box3 | undefined)[] | undefined;
   /** a building's short walls and floor, in the scene only while it's cut */
   stub: THREE.Mesh | null;
+  /** a tree's: its wood's cut (cutTree), its leaves' (all of them, at any height), its ramp, how long it still stays gone (s), its leaves, and the sawn top of its stump */
+  tree: { wood: { value: THREE.Vector2 }; crown: { value: THREE.Vector2 }; lin: number; stay: number; leaves: THREE.Mesh[]; top: THREE.Mesh | null } | null;
 }
 
 /** A building volume as the fade tests it: its box, its wall's outline (world x, z; convex, anticlockwise) and its range. */
@@ -307,17 +321,23 @@ function throughPrism(o: THREE.Vector3, d: THREE.Vector3, far: number, v: Vol): 
   return true;
 }
 
-/** The uniforms of a building's fading volumes, shared by its cut materials and their shadows; cutFoes: 1 where an enemy's circle cuts too. */
-interface VolUniforms { cutVol: { value: number[] }; cutGate: { value: number[] }; cutFoes: { value: 0 | 1 } }
+/** The uniforms of a building's fading volumes, shared by its cut materials and their shadows; cutFoes: 1 where an enemy's circle cuts too; cutTree: a tree's own cut. */
+interface VolUniforms { cutVol: { value: number[] }; cutGate: { value: number[] }; cutFoes: { value: 0 | 1 }; cutTree: { value: THREE.Vector2 } }
 
 const volVertex = (sh: { vertexShader: string }) => {
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float fadeVol; varying float vFadeVol;')
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFadeVol = fadeVol;');
 };
 
+/** The height a tree is cut by: of the vertex as modelled, before a leaf card turns or sways. */
+const treeVertex = (sh: { vertexShader: string }) => {
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCutY;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCutY = (modelMatrix * vec4(position, 1.0)).y;');
+};
+
 const none = () => ({ value: new Array<number>(MAX_VOLS).fill(0) });
 /** What a mesh of no volume is cut with. */
-const NO_VOLS: VolUniforms = { cutVol: none(), cutGate: none(), cutFoes: { value: 1 } };
+const NO_VOLS: VolUniforms = { cutVol: none(), cutGate: none(), cutFoes: { value: 1 }, cutTree: { value: new THREE.Vector2() } };
 /** The same on a building that has volumes elsewhere. */
 const WHOLE: VolUniforms = { ...NO_VOLS, cutFoes: { value: 0 } };
 
@@ -332,9 +352,9 @@ function cutMaterial(m: THREE.Material, k: { value: number }, vol: VolUniforms):
   c.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     Object.assign(sh.uniforms, CUT, { cutK: k }, vol);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${VOL_DECL}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${VOL_DECL}${TREE_DECL}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${CUT_FRAG.replace('CUT_HOLE', HOLE_FRAG).replace('CUT_VOL', VOL_FRAG)}`);
-    volVertex(sh);
+    volVertex(sh); treeVertex(sh);
   };
   c.customProgramCacheKey = () => `${key()}|cut`;
   return c;
@@ -349,9 +369,9 @@ function keepDepth(m: THREE.Material, k: { value: number }, vol: VolUniforms): T
   const d = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false, toneMapped: false, side: m.side });
   d.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, CUT, { cutK: k }, vol);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${VOL_DECL}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${CUT_DECL}${VOL_DECL}${TREE_DECL}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>${CUT_FRAG.replace('CUT_HOLE', HOLE_FRAG).replace('CUT_VOL', VOL_FRAG)}`);
-    volVertex(sh);
+    volVertex(sh); treeVertex(sh);
   };
   d.customProgramCacheKey = () => 'cut-depth';
   return d;
@@ -460,11 +480,11 @@ export class Fader {
 
   /**
    * Once a frame, before rendering: `targets` are the wizards' feet (scene u) and heights; `size` the drawing buffer in
-   * device px; `foes` the enemies to show, at most MAX_FOES of them.
+   * device px; `foes` the enemies to show, at most MAX_FOES of them; `folk` whoever only trees go for, at most MAX_FOLK.
    */
-  update(cam: THREE.Camera, targets: readonly Shown[], dt: number, size: THREE.Vector2, foes: readonly Shown[] = []): void {
+  update(cam: THREE.Camera, targets: readonly Shown[], dt: number, size: THREE.Vector2, foes: readonly Shown[] = [], folk: readonly Shown[] = []): void {
     const was = rayTag('fader');
-    try { this.updateRays(cam, targets, dt, size, foes); } finally { rayTag(was); }
+    try { this.updateRays(cam, targets, dt, size, foes, folk); } finally { rayTag(was); }
   }
 
   /** The hole round somebody: about their middle, sized by their height on screen, cutting only what's nearer than their front. */
@@ -477,10 +497,10 @@ export class Fader {
     CUT.cutP.value[CUT.cutN.value++].set((fx + hx) / 2, (fy + hy) / 2, tall * FADE.hole, this.a.z * 0.5 + 0.5);
   }
 
-  private updateRays(cam: THREE.Camera, targets: readonly Shown[], dt: number, size: THREE.Vector2, foes: readonly Shown[]): void {
-    // each covering piece: the building volumes the rays went through, and whether it needs the circle
-    const covering = new Map<Occluder, { vols: Set<number>; hole: boolean }>();
-    const cover = (o: Occluder) => { let c = covering.get(o); if (!c) covering.set(o, (c = { vols: new Set(), hole: false })); return c; };
+  private updateRays(cam: THREE.Camera, targets: readonly Shown[], dt: number, size: THREE.Vector2, foes: readonly Shown[], folk: readonly Shown[]): void {
+    // each covering piece: the building volumes the rays went through, whether it needs the circle, and whether (a tree) it goes
+    const covering = new Map<Occluder, { vols: Set<number>; hole: boolean; goes: boolean }>();
+    const cover = (o: Occluder) => { let c = covering.get(o); if (!c) covering.set(o, (c = { vols: new Set(), hole: false, goes: false })); return c; };
     cam.getWorldPosition(this.from);
     CUT.cutN.value = 0;
     CUT.cutGhost.value = FADE.ghost;
@@ -489,7 +509,7 @@ export class Fader {
       const right = new THREE.Vector3(1, 0, 0);
       // only what stands between the camera and somebody shown: a wide land has over a thousand pieces
       this.reach.makeEmpty();
-      for (const t of [...targets, ...foes]) this.reach.expandByPoint(this.to.set(t.x, t.y, t.z)).expandByPoint(this.to.setY(t.y + t.h));
+      for (const t of [...targets, ...foes, ...folk]) this.reach.expandByPoint(this.to.set(t.x, t.y, t.z)).expandByPoint(this.to.setY(t.y + t.h));
       this.reach.expandByScalar(AROUND).expandByPoint(this.from);
       const near = this.occluders.filter((o) => o.box.intersectsBox(this.reach));
       for (const t of targets) {
@@ -519,6 +539,7 @@ export class Fader {
               if (!covering.get(o)?.hole && this.meets(vs.outer, far, covering.get(o)?.vols)) cover(o).hole = true;
               continue;
             }
+            if (o.tree) { this.treeMeets(o, far, dz === 0, covering, cover); continue; }
             if (covering.has(o)) continue;
             if (this.pieceMeets(o.obj, far)) cover(o);
           }
@@ -547,16 +568,21 @@ export class Fader {
         this.hole(cam, t, size);
       }
       CUT.cutW.value = CUT.cutN.value;
-      for (const t of foes.slice(0, MAX_FOES)) {
+      const some = (t: Shown, of: readonly Occluder[]) => {
         for (const up of FOE_RAYS) {
           this.to.set(t.x, t.y + up * t.h, t.z);
           const far = this.dir.subVectors(this.to, this.from).length() - 0.3;
           this.dir.normalize();
           this.rc.set(this.from, this.dir); this.rc.far = far;
-          for (const o of near) if (!this.vols.get(o.obj) && !covering.has(o) && this.onPath(o.box, far) && this.pieceMeets(o.obj, far)) cover(o);
+          for (const o of of) {
+            if (this.vols.get(o.obj) || !this.onPath(o.box, far)) continue;
+            if (o.tree) this.treeMeets(o, far, true, covering, cover);
+            else if (!covering.has(o) && this.pieceMeets(o.obj, far)) cover(o);
+          }
         }
-        this.hole(cam, t, size);
-      }
+      };
+      for (const t of foes.slice(0, MAX_FOES)) { some(t, near); this.hole(cam, t, size); }
+      if (folk.length) { const trees = near.filter((o) => o.tree); for (const t of folk.slice(0, MAX_FOLK)) some(t, trees); }
     }
     const k = Math.min(1, dt * FADE.rate), kin = Math.min(1, dt / Math.max(0.01, FADE.in)), kout = Math.min(1, dt / Math.max(0.01, FADE.out));
     for (const o of covering.keys()) if (!this.cutting.has(o.obj)) this.cutting.set(o.obj, this.start(o));
@@ -565,7 +591,7 @@ export class Fader {
       if (f.stub) f.stub.visible = FADE.low > 0;
       const c = covering.get(f.o), vols = c?.vols;
       // the circle: round a wizard behind a piece, or on a building only where its volumes can't take the fade
-      f.k.value += ((c && (!f.vol || c.hole) ? 1 : 0) - f.k.value) * k;
+      f.k.value += ((c && (f.vol || f.tree ? c.hole : true) ? 1 : 0) - f.k.value) * k;
       // a volume eases toward gone while a ray goes through it, and back after: in and out at their own pace, as a
       // smoothstep of a linear ramp so it starts and lands softly
       let open = false;
@@ -578,6 +604,14 @@ export class Fader {
         f.glin[i] = gn;
         f.gate.value[i] = gn * gn * (3 - 2 * gn);
         if (next > 0 || gn > 0) open = true;
+      }
+      if (f.tree) {
+        const t = f.tree;
+        t.stay = c?.goes ? FADE.stay : Math.max(0, t.stay - dt);
+        t.lin = c?.goes || t.stay > 0 ? Math.min(1, t.lin + kin) : Math.max(0, t.lin - kout);
+        t.wood.value.x = t.crown.value.x = t.lin * t.lin * (3 - 2 * t.lin);
+        for (const m of t.leaves) m.visible = t.lin < 1;
+        if (t.lin > 0) open = true;
       }
       if (!c && f.k.value < 0.03 && !open) { this.end(f); this.cutting.delete(obj); continue; }
       n++;
@@ -630,6 +664,32 @@ export class Fader {
     return false;
   }
 
+  /** Where each tree is cut, and what of its wood that goes through, found the first time a ray comes by it. */
+  private levels = new Map<THREE.Object3D, CutLevel>();
+  private levelOf(obj: THREE.Object3D): CutLevel {
+    let at = this.levels.get(obj);
+    if (!at || at.low !== FADE.stump) this.levels.set(obj, (at = cutLevel(obj, FADE.stump)));
+    return at;
+  }
+  /**
+   * What the current ray meets of a tree before `far`: over the level it is cut at, the tree goes; under it are its stump and roots, which
+   * stay, so going would show nobody: they open in the circle, if the ray is to a body (`body`) and not to the ground before it.
+   */
+  private treeMeets(o: Occluder, far: number, body: boolean, covering: ReadonlyMap<Occluder, { hole: boolean; goes: boolean }>, cover: (o: Occluder) => { hole: boolean; goes: boolean }): void {
+    const c = covering.get(o);
+    if ((c?.goes && (c.hole || !body)) || !this.onPath(o.box, far)) return;
+    const drop = this.rc.ray.direction.y, at = drop < 0 ? Math.min(far, Math.max(0, (this.levelOf(o.obj).y - this.from.y) / drop)) : far;
+    this.rc.far = at;
+    if (!c?.goes && at > 0 && this.pieceMeets(o.obj, at)) cover(o).goes = true;
+    this.rc.near = at; this.rc.far = far;
+    if (body && !c?.hole && at < far) {
+      // (through the sawn face, or into the side of what is under it)
+      const p = this.rc.ray.at(at, this.end3), top = this.levelOf(o.obj).loops.some((l) => within(l.p, p.x, p.z));
+      if (top || this.pieceMeets(o.obj, far)) cover(o).hole = true;
+    }
+    this.rc.near = 0;
+  }
+
   /** Whether the current ray meets `box` before `far` (a camera inside it, close in, counts). */
   private onPath(box: THREE.Box3, far: number): boolean {
     if (box.containsPoint(this.from)) return true;
@@ -640,24 +700,31 @@ export class Fader {
     const mats = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>(), k = { value: 0 };
     const vs = this.vols.get(o.obj)?.vols ?? null;
     const vol = vs ? { value: new Array<number>(MAX_VOLS).fill(0) } : null, gate = { value: new Array<number>(MAX_VOLS).fill(0) };
-    const volU: VolUniforms | null = vol ? { cutVol: vol, cutGate: gate, cutFoes: WHOLE.cutFoes } : null, flat = vol ? WHOLE : NO_VOLS;
+    const volU: VolUniforms | null = vol ? { cutVol: vol, cutGate: gate, cutFoes: WHOLE.cutFoes, cutTree: WHOLE.cutTree } : null, flat = vol ? WHOLE : NO_VOLS;
     const depth = new Map<THREE.Mesh, THREE.Material | undefined>();
     const marks: THREE.Mesh[] = [];
+    const level = o.tree ? this.levelOf(o.obj) : null;
+    const tree: Cutting['tree'] = o.tree ? { wood: { value: new THREE.Vector2(0, level!.y) }, crown: { value: new THREE.Vector2(0, -1e9) }, lin: 0, stay: 0, leaves: [], top: null } : null;
     o.obj.traverse((x) => {
       const m = x as THREE.Mesh;
       if (!m.isMesh) return;
+      const part = tree && treePart(m);
+      if (tree && !part) return;   // (a tree's shade on the ground and what casts its shadow stay as they are)
+      if (part === 'crown') tree!.leaves.push(m);
+      const plain = part ? { ...flat, cutTree: part === 'crown' ? tree!.crown : tree!.wood } : flat;
       const byVol = !!vol && !!m.geometry.getAttribute('fadeVol');   // a low building (hole) has no volumes, whatever its meshes carry
       mats.set(m, m.material);
-      const mark = depthMesh(m, m.geometry, k, byVol ? volU! : flat);
+      const mark = depthMesh(m, m.geometry, k, byVol ? volU! : plain);
       if (mark) { mark.userData.of = m; marks.push(mark); }
-      const cut = (t: THREE.Material) => (cutsByDepth(t) ? keptOnly(t) : cutMaterial(t, k, byVol ? volU! : flat));
+      const cut = (t: THREE.Material) => (cutsByDepth(t) ? keptOnly(t) : cutMaterial(t, k, byVol ? volU! : plain));
       m.material = Array.isArray(m.material) ? m.material.map(cut) : cut(m.material);
       if (byVol && m.castShadow) { depth.set(m, m.customDepthMaterial); m.customDepthMaterial = cutShadow(volU!); }
     });
     for (const d of marks) (d.userData.of as THREE.Mesh).add(d);   // (once the walk over the piece is done)
     const stub = vol ? stubOf(o.obj, vol, STUB_LOW) : null;
+    if (tree) tree.top = sawnFace(o.obj, level!, (m) => cutMaterial(m, k, flat));
     o.cut?.(true);   // a batched piece: drawn on its own (with these materials) while it's cut (kit-batch.ts)
-    return { marks, o, k, mats, depth, stub, vol, lin: new Array<number>(MAX_VOLS).fill(0), gate, glin: new Array<number>(MAX_VOLS).fill(0), gates: this.vols.get(o.obj)?.gates };
+    return { marks, o, k, mats, depth, stub, tree, vol, lin: new Array<number>(MAX_VOLS).fill(0), gate, glin: new Array<number>(MAX_VOLS).fill(0), gates: this.vols.get(o.obj)?.gates };
   }
 
   /**
@@ -716,6 +783,14 @@ export class Fader {
       stub.geometry.dispose();
       break;
     }
+    // and the sawn top of a tree's stump
+    if (this.occluders.some((o) => o.tree)) {
+      const face = new THREE.PlaneGeometry();
+      face.setAttribute('color', new THREE.Float32BufferAttribute(12, 3));
+      const w = new THREE.Mesh(emptyTriangle(face), cutMaterial(sawnMaterial(), k, NO_VOLS));
+      w.frustumCulled = false;
+      group.add(w);
+    }
     return group;
   }
 
@@ -739,6 +814,10 @@ export class Fader {
     }
     for (const [m, orig] of f.depth) { m.customDepthMaterial?.dispose(); m.customDepthMaterial = orig; }
     if (f.stub) { f.stub.removeFromParent(); f.stub.geometry.dispose(); (f.stub.material as THREE.Material).dispose(); }
+    if (f.tree) {
+      for (const m of f.tree.leaves) m.visible = true;
+      if (f.tree.top) { f.tree.top.removeFromParent(); f.tree.top.geometry.dispose(); (f.tree.top.material as THREE.Material).dispose(); }
+    }
     f.o.cut?.(false);
   }
 }

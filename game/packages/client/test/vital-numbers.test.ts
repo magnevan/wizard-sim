@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Gain, shownHp } from '../src/vital-numbers';
 
@@ -17,5 +19,14 @@ describe('the numbers beside the rune keys', () => {
     expect(g.step(140, 0.1, true)).toBe(true); expect(g.step(140, 60, true)).toBe(true);
     expect(g.step(140, 1)).toBe(true); expect(g.step(100, 0.1)).toBe(false);
     g.forget(); expect(g.step(200, 0.1)).toBe(false);
+  });
+
+  it('have no gain in a maximum given for the first time', () => { const g = new Gain(); g.step(0, 0); expect(g.step(125, 0.1)).toBe(false); });
+
+  it('wear no class that another panel has rules for', () => {
+    const src = join(__dirname, '../src'), own = readFileSync(join(src, 'vital-numbers.ts'), 'utf8');
+    const worn = new Set([...own.matchAll(/(?:mk\('\w+', |toggle\(|new Row\('\w+', )'([\w -]+)'/g)].flatMap((m) => m[1].split(' ')));
+    expect(worn.has('vn-conc') && worn.has('vn-gain')).toBe(true);
+    for (const c of worn) for (const f of readdirSync(src)) if (f.endsWith('.ts') && f !== 'vital-numbers.ts') expect(readFileSync(join(src, f), 'utf8').includes(`.${c}`), `${f}: .${c}`).toBe(false);
   });
 });

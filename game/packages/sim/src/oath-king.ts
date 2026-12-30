@@ -577,7 +577,7 @@ function ends(w: World, site: OathSite): boolean {
   if (!st[S.stage]) {
     // (he turns south as he falls, and lies that way)
     if (king >= 0 && st[S.t] < T(0.6)) { const off = angleDiff(0.25, b.face[king]); b.face[king] += Math.max(-1 / 60, Math.min(1 / 60, off)); }
-    if (yrsa < 0 || king < 0 || st[S.t] < T(2.8) || (st[S.t] < T(6) && !gathered(w, site))) return false;
+    if (yrsa < 0 || king < 0 || st[S.t] < T(2.8) || (st[S.t] < T(8.5) && !gathered(w, site))) return false;
     nextStage(w);
     if (!momentNow(w, 'dismissed', yrsa, king)) { st[S.spoke] = 1; say(w, SAYS.home); }
     return false;

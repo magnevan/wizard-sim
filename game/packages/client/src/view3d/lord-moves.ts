@@ -1,54 +1,51 @@
 /**
  * The Landlord as he moves (sim landlord.ts moves him and says what he is at): his clips by that, by the ground he covers where he wades or
- * runs, and how high he is as he climbs out of the lake and drops back into it.
+ * runs, and where he is drawn as he climbs out of the lake and drops back into it.
  */
-import { LAKE, LANDLORD, LORD, SIM_HZ, isLandlord, landlordNow, type World } from '@wizard-sim/sim';
+import { CLIMBS, LANDLORD, LORD, SIM_HZ, isLandlord, landlordNow, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 import { liveMeta } from '../art/model-pose';
 
 export const LANDLORD_MODEL = 'landlord';
 /** u he covers in one round of each gait, at the size he is drawn (his file's metres × his height in u over that in metres). */
-const STRIDE = { wade: 1.57 * 1.93, runs: 4.03 * 1.93 };
+const STRIDE = { walk: 2.4 * 1.93, run: 1.7 * 1.93 };
+/** Rounds a second that his legs do at most: he crosses the lake between two rounds faster than anybody runs. */
+const QUICKEST = 2.6;
 /** s his sweep takes: he is out of breath from then on (LANDLORD.winded counts from the blow). */
 const SWEEPS = 0.35;
-/** u he is thrown up over the edge. */
-const HOP = 1.1;
 
-/** How far he has come, for his feet. The view's own: a rollback of a step or two doesn't show in it. */
-const walked = { x: 0, y: 0, all: 0 };
+/** Where he was, and how far into a round of his steps he is, for his feet. The view's own: a rollback of a step or two doesn't show in it. */
+const walked = { x: 0, y: 0, at: 0, round: 0 };
 
-export function lordBodyFx(w: World, i: number, alpha: number, ground: (x: number, y: number) => { y: number }, x: number, y: number): BodyFx | null {
+export function lordBodyFx(w: World, i: number, alpha: number, x: number, y: number): BodyFx | null {
   if (!isLandlord(w, i)) return null;
   const now = landlordNow(w)!, t = now.t + alpha / SIM_HZ, clips = liveMeta(LANDLORD_MODEL)?.clips ?? {}, long = (m: string): number => clips[m]?.duration ?? 1;
-  const step = Math.hypot(x - walked.x, y - walked.y);
-  walked.x = x; walked.y = y; if (step < 3) walked.all += step;
+  const step = Math.hypot(x - walked.x, y - walked.y), at = w.clock[0] + alpha, passed = Math.max(0, at - walked.at) / SIM_HZ;
+  walked.x = x; walked.y = y; walked.at = at;
   const once = (move: string, at = t): [string, number] => [move, Math.min(at, long(move) - 1e-3)], round = (move: string): [string, number] => [move, t % long(move)];
-  const goes = (move: 'wade' | 'runs'): [string, number] => [move, ((walked.all / STRIDE[move]) % 1) * long(move)];
-  let m: [string, number], lift = 0;
+  const goes = (move: 'walk' | 'run'): [string, number] => { if (step < 3) walked.round = (walked.round + Math.min(step / STRIDE[move], passed * QUICKEST)) % 1; return [move, walked.round * long(move)]; };
+  let m: [string, number], off: [number, number] | undefined;
   switch (now.does) {
     case LORD.bell: m = once('bell'); break;
     case LORD.piles: m = once('push'); break;
     case LORD.wave: m = once('push', 9); break;
-    case LORD.caught: m = t < LANDLORD.caught ? once('caught') : goes('wade'); break;
-    case LORD.comes: m = goes(now.armed ? 'wade' : 'runs'); break;
+    case LORD.caught: m = t < LANDLORD.caught ? once('caught') : goes('walk'); break;
+    case LORD.comes: m = goes(now.armed ? 'walk' : 'run'); break;
     case LORD.grips: m = once(now.round === 0 ? 'tears' : 'slips', 9); break;
     case LORD.climbs: m = once('climb'); break;
     case LORD.draws: m = once('draw'); break;
-    case LORD.winded: m = t < SWEEPS ? once('sweep') : round('winded'); break;
+    case LORD.winded: m = t < SWEEPS ? once('sweep') : ['winded', (t - SWEEPS) % long('winded')]; break;
     case LORD.drops: m = once('drop'); break;
-    case LORD.sits: m = clips.sits?.source === 'sits' ? round('sits') : once('sits'); break;
-    case LORD.runs: m = step > 1e-4 ? goes('runs') : round('pounds'); break;
-    case LORD.charges: m = goes('runs'); break;
+    case LORD.sits: m = round('sits'); break;
+    case LORD.runs: m = step > 1e-4 ? goes('run') : round('pounds'); break;
+    case LORD.charges: m = goes('run'); break;
     case LORD.spent: m = round('winded'); break;
     case LORD.beaten: m = once('beaten'); break;
-    default: m = goes('wade');
+    default: m = goes('walk');
   }
-  if (now.does === LORD.climbs || now.does === LORD.drops) {
-    // over the edge in an arc, whatever the ground under him does
-    const k = Math.min(1, t / (now.does === LORD.climbs ? LANDLORD.climbs : LANDLORD.drops)), up = now.does === LORD.climbs ? k : 1 - k, low = ground(LAKE.square.x, LAKE.square.y + 6).y, high = ground(LAKE.high[0][0] + 12, LAKE.high[0][3] - 3).y;
-    lift = low + (high - low) * Math.min(1, up * 1.6) + HOP * 4 * k * (1 - k) - ground(x, y).y;
-  }
-  return { lift, lean: 0, away: [1, 0], flash: 0, move: m[0], t: m[1] };
+  // (both moves have him over the edge by themselves, from the lake's floor to the ground above it: he is drawn where he stands up there)
+  if (now.does === LORD.climbs || now.does === LORD.drops) off = [CLIMBS[now.spot][0] - x, CLIMBS[now.spot][1] - y];
+  return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: m[0], t: m[1], ...(off && { off }) };
 }
 
 /** The view while he is fought: further out, and leant towards him and what he sends. */

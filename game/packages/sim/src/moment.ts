@@ -27,7 +27,7 @@ export const MOMENTS = {
   /** The people of a story give the party something to wear (story-gift.ts). */
   gift: { id: 5, clip: 'gather', s: 4.2 },
   /** The Landlord tears the brass arm out of the square, and later it slips from his hands (landlord.ts). */
-  armTorn: { id: 11, clip: 'tears', s: 3.6 }, armSlips: { id: 12, clip: 'slips', s: 2.2 },
+  armTorn: { id: 11, clip: 'tears', s: 3.6 }, armSlips: { id: 12, clip: 'slips', s: 3.2 },
   /** The goblin on the wagon reads how the battle goes, before each round, and what the letters really say when it is over (sledge.ts). */
   letterLines: { id: 7, clip: 'reads', s: 4 }, letterWagon: { id: 8, clip: 'reads', s: 3.6 }, letterNot: { id: 9, clip: 'reads', s: 5 }, letterHome: { id: 10, clip: 'reads', s: 6 },
   /** King Sverre blows his horn, and Yrsa sinks to her knees (oath-king.ts). */

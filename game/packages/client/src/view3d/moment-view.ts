@@ -11,8 +11,8 @@ const LOOK = { up: 1.4, into: 0.9, back: 0.55, early: 0.65 };
 const OX_PULL = 0.85;
 /** The share of the usual ground shown at the closest, and that share where a moment isn't best seen that close: his hat hides his face as he looks for his dead, and the lantern tells it. */
 const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55, letterNot: 0.55, letterHome: 0.55, armTorn: 0.5, armSlips: 0.5 };
-/** u further up the screen it looks at where somebody tall is in it too: the warlord beside his reader. */
-const HIGHER: Partial<Record<MomentName, number>> = { letterNot: 1.6, letterHome: 1.6 };
+/** u further up the screen it looks at where somebody tall is in it too (the warlord beside his reader), or down it where something falls (the Landlord's arm). */
+const HIGHER: Partial<Record<MomentName, number>> = { letterNot: 1.6, letterHome: 1.6, armTorn: 0.6, armSlips: -0.5 };
 /** s into the horn's moment that the view leaves the king for Yrsa, and s it takes. */
 const OVER = { from: 1.9, takes: 0.6 };
 /** Each bar's share of the height, and s after which the line shows. */

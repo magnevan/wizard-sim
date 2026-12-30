@@ -64,20 +64,22 @@ const A = { share: 0, a: 1, want: 2, x: 3, y: 4, ux: 5, uy: 6, gone: 7, arm: 8, 
 export interface Landlord { state: Int32Array; at: Float64Array }
 export const newLandlord = (): Landlord => ({ state: new Int32Array(S.size), at: new Float64Array(A.size) });
 
-/** Where he climbs out on to the church's ground. */
-export const CLIMBS = [[-0.6, -19], [28.6, -19], [4, -17.3], [24, -17.3], [14, -17.3]] as const;
+/** Where he climbs out on to the church's ground, a step in from its edge. */
+export const CLIMBS = [[-2.1, -19], [30.1, -19], [4, -15.9], [24, -15.9], [14, -15.9]] as const;
+/** u from the middle of the square, where the arm stands, that he stands as he tears it out of the ground, and as it slips from him: as far as his moves have it before him. */
+const HOLDS = [1.35, 2.9] as const;
 /** Round 3's way down from the church to the dry ground: from where, half as wide, how long (to the south). */
 const DOWN = { x: 14, y: -18, half: 4, long: 13 } as const;
 /** Where the party stands when the square has gone under. */
 export const SAFE = [[12, -19], [16, -19], [10, -20], [18, -20]] as const;
 
 const MID = LAKE.square;
-export interface LandlordNow { does: number; t: number; round: number; body: number; share: number; /** The arm he dropped: where it points (turns), or undefined while he has it or it stands. */ fallen?: number; /** Somebody has hold of that arm. */ held: boolean; /** Has he the arm in his hands? */ armed: boolean }
+export interface LandlordNow { does: number; t: number; round: number; body: number; share: number; /** Where he climbs out or drops in (CLIMBS), or -1. */ spot: number; /** The arm he dropped: where it points (turns), or undefined while he has it or it stands. */ fallen?: number; /** Somebody has hold of that arm. */ held: boolean; /** Has he the arm in his hands? */ armed: boolean }
 export function landlordNow(w: World): LandlordNow | null {
   const q = w.landlord;
   if (!q) return null;
   const st = q.state, lies = st[S.round] === 2 && st[S.does] >= LORD.sits;
-  return { does: st[S.does], t: st[S.t] / 60, round: st[S.round], body: st[S.body] - 1, share: q.at[A.share], fallen: lies ? q.at[A.arm] : undefined, held: lies && st[S.arm] > 0 && st[S.armT] >= T(LAKE.takes), armed: st[S.round] > 0 && !lies };
+  return { does: st[S.does], t: st[S.t] / 60, round: st[S.round], body: st[S.body] - 1, share: q.at[A.share], spot: st[S.spot], fallen: lies ? q.at[A.arm] : undefined, held: lies && st[S.arm] > 0 && st[S.armT] >= T(LAKE.takes), armed: st[S.round] > 0 && !lies };
 }
 export interface WaveNow { x: number; y: number; ux: number; uy: number; /** u it has come, 0 while it piles up. */ gone: number; /** 0 to 1 as it piles up. */ piled: number; /** Which of its LANDLORD.wave.parts still roll, a bit each. */ parts: number }
 /** The wave that piles up or rolls, or null. */
@@ -125,6 +127,15 @@ function goes(w: World, i: number, x: number, y: number, speed: number): boolean
 }
 /** Turns him toward a point. */
 function looks(w: World, i: number, x: number, y: number): void { const b = w.bodies; b.face[i] = turnTo(b.face[i], atan2Turns(y - b.y[i], x - b.x[i]), 1.2); }
+/** Whoever stands where he takes hold of the arm is shoved aside. */
+function makesRoom(w: World, i: number): void {
+  const b = w.bodies;
+  for (let s = 0; s < MAX_SEATS; s++) {
+    if (!w.seats.active[s] || b.kind[s] !== KIND.wizard) continue;
+    const dx = b.x[s] - b.x[i], dy = b.y[s] - b.y[i], d = len(dx, dy), far = b.r[i] + b.r[s] + 1;
+    if (d < far) { const ux = d > 1e-3 ? dx / d : 1, uy = d > 1e-3 ? dy / d : 0; b.x[s] = b.x[i] + ux * far; b.y[s] = b.y[i] + uy * far; }
+  }
+}
 /** He runs over whoever is in his way, each once a run. */
 function runsInto(w: World, i: number, hurts: number): void {
   const b = w.bodies, st = w.landlord!.state, fx = cosTurns(b.face[i]), fy = sinTurns(b.face[i]);
@@ -147,7 +158,7 @@ export function setLandlord(w: World, r: number, fresh: boolean): void {
   calmLake(w, r === 0);
   const i = body(w);
   if (r === 1) { does(w, LORD.under); if (i >= 0) { b.x[i] = MID.x; b.y[i] = MID.y; } }
-  if (r === 2) { dropArm(w); if (i >= 0) { b.x[i] = MID.x; b.y[i] = MID.y - 2; } }
+  if (r === 2) { driesRound(w); dropArm(w); if (i >= 0) { b.x[i] = MID.x; b.y[i] = MID.y - 2; } }
 }
 
 /** The wave starts at the square's edge, on the line from him through where he looks. */
@@ -219,11 +230,12 @@ function wounds(w: World, i: number): boolean {
   return over;
 }
 
-/** The arm lies in the middle of the square, and it runs dry round him. */
+/** The square runs dry again, round the arm in his hands or on the ground. */
+function driesRound(w: World): void { layDisc(w, DRY.fallen, MID.x, MID.y, LANDLORD.fallen); openTo(w, DRY.fallen, 1); }
+/** The arm lies in the middle of the square. */
 function dropArm(w: World): void {
   const { state: st, at } = w.landlord!;
-  st[S.arm] = st[S.armT] = st[S.bared] = st[S.rolls] = 0; at[A.arm] = 0.25;
-  layDisc(w, DRY.fallen, MID.x, MID.y, LANDLORD.fallen); openTo(w, DRY.fallen, 1);
+  st[S.arm] = st[S.armT] = st[S.bared] = st[S.rolls] = 0; at[A.arm] = 0;
   layBox(w, DRY.own, DOWN.x, DOWN.y, 0.25, DOWN.half, DOWN.long); openTo(w, DRY.own, 1);
   does(w, LORD.sits);
   note(w, EV.lakeArmFalls, MID.x, MID.y);
@@ -317,10 +329,15 @@ export function tickLandlord(w: World): void {
       return;
 
     case LORD.comes: {
-      // (for the arm that stands in the square, or back there with it)
-      const beside = r === 0 ? 1.9 : 0;
+      // (the arm that slips from him holds the water off him by then)
+      if (r === 1 && t === 1) driesRound(w);
+      // (for the arm that stands in the square, or back there with it: north of it, so that he faces whoever watches; round it, not through it)
       runsInto(w, i, L.hurts);
-      if (!goes(w, i, MID.x + beside, MID.y, L.comes) && t < T(6)) return;
+      if (b.y[i] > MID.y) { goes(w, i, MID.x + (b.x[i] < MID.x ? -4 : 4), MID.y - 0.5, L.comes); return; }
+      if (!goes(w, i, MID.x, MID.y - HOLDS[r], L.comes) && t < T(6)) return;
+      if (r === 1 && dryNow(w, DRY.fallen).open < 0.98 && t < T(8)) { b.face[i] = 0.25; return; }
+      b.x[i] = MID.x; b.y[i] = MID.y - HOLDS[r]; b.face[i] = 0.25;
+      makesRoom(w, i);
       does(w, LORD.grips);
       note(w, r === 0 ? EV.lakeArmTorn : EV.lakeArmSlips, MID.x, MID.y);
       momentNow(w, r === 0 ? 'armTorn' : 'armSlips', i);
@@ -341,11 +358,10 @@ export function tickLandlord(w: World): void {
       if (there && t >= T(L.under)) { does(w, LORD.bubbles); note(w, EV.lakeBubbles, CLIMBS[st[S.spot]][0], CLIMBS[st[S.spot]][1]); }
       return;
     }
-    case LORD.bubbles: { const s = nearest(w, i); if (s >= 0) looks(w, i, b.x[s], b.y[s]); if (t >= T(L.bubbles)) { does(w, LORD.climbs); note(w, EV.lakeClimbs, b.x[i], b.y[i]); } return; }
+    case LORD.bubbles: { const [x, y] = CLIMBS[st[S.spot]]; looks(w, i, x, y); if (t >= T(L.bubbles)) { does(w, LORD.climbs); note(w, EV.lakeClimbs, b.x[i], b.y[i]); } return; }
     case LORD.climbs: {
       const [x, y] = CLIMBS[st[S.spot]];
       goes(w, i, x, y, (len(x - b.x[i], y - b.y[i]) * 60) / Math.max(1, T(L.climbs) - t));
-      const s = nearest(w, i); if (s >= 0) looks(w, i, b.x[s], b.y[s]);
       if (t >= T(L.climbs)) does(w, LORD.draws);
       return;
     }
@@ -357,7 +373,13 @@ export function tickLandlord(w: World): void {
       return;
     }
     case LORD.winded: if (t >= T(L.winded)) { does(w, LORD.drops); note(w, EV.lakeDrops, b.x[i], b.y[i]); } return;
-    case LORD.drops: { const [x, y] = climbAt(w, st[S.spot]); goes(w, i, x, y, (len(x - b.x[i], y - b.y[i]) * 60) / Math.max(1, T(L.drops) - t)); if (t >= T(L.drops)) does(w, LORD.under); return; }
+    case LORD.drops: {
+      // (backwards, over the edge he came up by)
+      const [x, y] = climbAt(w, st[S.spot]), [cx, cy] = CLIMBS[st[S.spot]], inward = atan2Turns(cy - y, cx - x);
+      goes(w, i, x, y, (len(x - b.x[i], y - b.y[i]) * 60) / Math.max(1, T(L.drops) - t)); b.face[i] = turnTo(b.face[i], inward, 0.06);
+      if (t >= T(L.drops)) does(w, LORD.under);
+      return;
+    }
 
     case LORD.sits: if (t >= T(L.sits)) away(w, i); return;
     case LORD.spent: if (t >= T(L.bares.winded)) away(w, i); return;

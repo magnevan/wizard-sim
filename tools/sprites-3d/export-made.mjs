@@ -33,8 +33,8 @@ const WHO = {
   'goblin-shaman': { file: 'shaman', tall: 2.07, moves: { idle: 'look around', attack0: 'cast' }, attack: [0, 1.25, 2.6] },
   // (his own skin and no fall of a goblin's: he is never killed, and lies kicking beside his chair. He sits in tools' armchair.glb, so whatever draws the two makes both as much larger, client view3d/chair.ts)
   'goblin-chief': { file: 'chief', tall: 3.45, own: true, moves: { idle: 'stand', attack0: 'slam', ...Object.fromEntries(['sit', 'sit-throw', 'sit-order', 'tip', 'kick', 'picked-up', 'get-up', 'sulk-down', 'sulk'].map((m) => [m, m])) }, attack: [0, 0.7, 1.5] },
-  // (the lake's: client view3d/lord-moves.ts plays him. The last eight stand in for moves still to come)
-  landlord: { file: 'landlord-moves', tall: 5.27, own: true, tris: 14000, moves: { walk: 'wade', idle: 'bell', ...Object.fromEntries(['wade', 'bell', 'push', 'draw', 'sweep', 'runs', 'beaten'].map((m) => [m, m])), caught: 'bell', climb: 'bell', drop: 'push', tears: 'draw', slips: 'beaten', winded: 'bell', sits: 'beaten', pounds: 'push' }, runs: 'runs' },
+  // (the lake's: client view3d/lord-moves.ts plays him)
+  landlord: { file: 'landlord-moves', tall: 5.27, own: true, tris: 14000, moves: { walk: 'wade', idle: 'winded', ...same('bell', 'push', 'draw', 'sweep', 'beaten', 'winded', 'caught', 'climb', 'drop', 'tears', 'slips', 'sits', 'pounds') }, runs: 'runs' },
   morten: { file: 'morten', tall: 2.4, own: true, moves: { idle: 'stand', ...Object.fromEntries(['welcome', 'talk', 'whisper', 'shrug', 'carry'].map((m) => [m, m])) }, runs: 'walk' },
   'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.55, 1.3] },
   // (the war's two, client view3d/war-people.ts: the general in his wagon and the one who reads the letters)

@@ -19,7 +19,9 @@ describe('the lake', () => {
     const w = world();
     for (const [id, x, y] of [['lake-0', 0, 0], ['arm-well', LAKE.square.x, LAKE.square.y]] as const) expect([markerOf(w.def, id)!.x, markerOf(w.def, id)!.y]).toEqual([x, y]);
     expect(airAt(w, markerOf(w.def, 'arm-shore')!.x, 0)).toBeGreaterThan(1);
-    for (const [x, y] of [...SAFE, ...CLIMBS]) expect(airAt(w, x, y)).toBeGreaterThan(1);
+    for (const [x, y] of SAFE) expect(airAt(w, x, y)).toBeGreaterThan(1);
+    // (just in from the edge that he comes up over)
+    for (const [x, y] of CLIMBS) expect(airAt(w, x, y)).toBeCloseTo(0.9);
     for (const m of w.def.markers.filter((q) => q.id.startsWith('door-'))) expect(airAt(w, m.x, m.y)).toBeGreaterThan(1);
   });
 

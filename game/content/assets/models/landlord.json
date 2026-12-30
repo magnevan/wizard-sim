@@ -4,21 +4,17 @@
  "clips": {
   "walk": {
    "source": "wade",
-   "duration": 1.2,
-   "stride": 2.8507
+   "duration": 1.05,
+   "stride": 4.36
   },
   "run": {
    "source": "runs",
    "duration": 0.7,
-   "stride": 7.2998
+   "stride": 3.0833
   },
   "idle": {
-   "source": "bell",
-   "duration": 1
-  },
-  "wade": {
-   "source": "wade",
-   "duration": 1.2
+   "source": "winded",
+   "duration": 2
   },
   "bell": {
    "source": "bell",
@@ -36,45 +32,41 @@
    "source": "sweep",
    "duration": 0.35
   },
-  "runs": {
-   "source": "runs",
-   "duration": 0.7
-  },
   "beaten": {
    "source": "beaten",
    "duration": 2
   },
-  "caught": {
-   "source": "bell",
-   "duration": 1
-  },
-  "climb": {
-   "source": "bell",
-   "duration": 1
-  },
-  "drop": {
-   "source": "push",
-   "duration": 0.6
-  },
-  "tears": {
-   "source": "draw",
-   "duration": 0.9
-  },
-  "slips": {
-   "source": "beaten",
+  "winded": {
+   "source": "winded",
    "duration": 2
   },
-  "winded": {
-   "source": "bell",
-   "duration": 1
+  "caught": {
+   "source": "caught",
+   "duration": 1.3
+  },
+  "climb": {
+   "source": "climb",
+   "duration": 0.6
+  },
+  "drop": {
+   "source": "drop",
+   "duration": 0.5
+  },
+  "tears": {
+   "source": "tears",
+   "duration": 3.6
+  },
+  "slips": {
+   "source": "slips",
+   "duration": 2.2
   },
   "sits": {
-   "source": "beaten",
+   "source": "sits",
    "duration": 2
   },
   "pounds": {
-   "source": "push",
-   "duration": 0.6
+   "source": "pounds",
+   "duration": 0.7
   }
  },
  "attacks": [],

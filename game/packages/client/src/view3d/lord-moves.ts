@@ -8,7 +8,7 @@ import { liveMeta } from '../art/model-pose';
 
 export const LANDLORD_MODEL = 'landlord';
 /** u he covers in one round of each gait, at the size he is drawn (his file's metres × his height in u over that in metres). */
-const STRIDE = { walk: 2.4 * 1.93, run: 1.7 * 1.93 };
+const STRIDE = { walk: 2.4 * 1.93, runs: 1.7 * 1.93 };
 /** Rounds a second that his legs do at most: he crosses the lake between two rounds faster than anybody runs. */
 const QUICKEST = 2.6;
 /** s his sweep takes: he is out of breath from then on (LANDLORD.winded counts from the blow). */
@@ -23,22 +23,22 @@ export function lordBodyFx(w: World, i: number, alpha: number, x: number, y: num
   const step = Math.hypot(x - walked.x, y - walked.y), at = w.clock[0] + alpha, passed = Math.max(0, at - walked.at) / SIM_HZ;
   walked.x = x; walked.y = y; walked.at = at;
   const once = (move: string, at = t): [string, number] => [move, Math.min(at, long(move) - 1e-3)], round = (move: string): [string, number] => [move, t % long(move)];
-  const goes = (move: 'walk' | 'run'): [string, number] => { if (step < 3) walked.round = (walked.round + Math.min(step / STRIDE[move], passed * QUICKEST)) % 1; return [move, walked.round * long(move)]; };
+  const goes = (move: 'walk' | 'runs'): [string, number] => { if (step < 3) walked.round = (walked.round + Math.min(step / STRIDE[move], passed * QUICKEST)) % 1; return [move, walked.round * long(move)]; };
   let m: [string, number], off: [number, number] | undefined;
   switch (now.does) {
     case LORD.bell: m = once('bell'); break;
     case LORD.piles: m = once('push'); break;
     case LORD.wave: m = once('push', 9); break;
     case LORD.caught: m = t < LANDLORD.caught ? once('caught') : goes('walk'); break;
-    case LORD.comes: m = goes(now.armed ? 'walk' : 'run'); break;
+    case LORD.comes: m = goes(now.armed ? 'walk' : 'runs'); break;
     case LORD.grips: m = once(now.round === 0 ? 'tears' : 'slips', 9); break;
     case LORD.climbs: m = once('climb'); break;
     case LORD.draws: m = once('draw'); break;
     case LORD.winded: m = t < SWEEPS ? once('sweep') : ['winded', (t - SWEEPS) % long('winded')]; break;
     case LORD.drops: m = once('drop'); break;
     case LORD.sits: m = round('sits'); break;
-    case LORD.runs: m = step > 1e-4 ? goes('run') : round('pounds'); break;
-    case LORD.charges: m = goes('run'); break;
+    case LORD.runs: m = step > 1e-4 ? goes('runs') : round('pounds'); break;
+    case LORD.charges: m = goes('runs'); break;
     case LORD.spent: m = round('winded'); break;
     case LORD.beaten: m = once('beaten'); break;
     default: m = goes('walk');

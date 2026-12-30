@@ -31,5 +31,11 @@
     "draw": {"kind": "act", "means": "swings it round behind him, twisted to his right, and holds it there"}, "sweep": {"kind": "push", "hit": 0.175, "means": "sweeps it level from behind him round to his left"}, "winded": {"means": "out of breath with his hands on his knees, the tube on the ground beside him"},
     "caught": {"kind": "act", "means": "the water has gone from round him: starts, then looks down at himself"}, "climb": {"kind": "act", "means": "climbs with the tube on his shoulder from the lake's floor, 1.1 m down, over the edge"}, "drop": {"kind": "act", "means": "steps back over that edge and drops to the lake's floor"},
     "tears": {"kind": "act", "means": "hugs the tube, which stands upright in the ground, heaves at it three times until it comes loose, and lifts it over his head"}, "slips": {"kind": "act", "means": "the wet tube slides out of his hands: he snatches at it twice, it lands before him, and he sits down hard"}, "sits": {"means": "sits there and looks at his empty hands"},
-    "pounds": {"means": "hammers at a wall with both fists in turn"}, "beaten": {"means": "sinks down and sits on the ground, done"}}
+    "pounds": {"means": "hammers at a wall with both fists in turn"}, "beaten": {"means": "sinks down and sits on the ground, done"}},
+  "war-lord": {"swing": {"kind": "blow", "hit": 1.2, "means": "on foot, heaves the wagon's ram (not drawn here, on the bone `held`) up over his head with both hands, and lets it fall straight away from him"},
+    "reach": {"kind": "blow", "hit": 0.85, "means": "in his wagon, leans back and slaps across in front of him with his open right hand"}, "daze": {"kind": "act", "means": "has hit rock with the ram: goes limp, trembles and staggers"},
+    "snatch": {"kind": "act", "means": "bends down to the small reader at his right, takes the letter from him and looks at it"}, "sits": {"kind": "act", "means": "sits down hard on the ground"}, "sat": {"means": "sits on the ground with his legs out"},
+    "pot": {"kind": "act", "means": "sat, lifts his pot with both hands and puts it on his head"}},
+  "war-reader": {"idle": {"means": "a hand at his chin, thinking"}, "reads": {"kind": "act", "means": "holds a letter up before him in both hands and reads it out"}, "stops": {"kind": "act", "means": "reads on, stops, and looks at the letter closer"},
+    "home": {"kind": "act", "means": "takes out a folded letter, opens it, reads it, folds it and opens it once more"}, "clings": {"means": "holds on to the wagon as it slides"}}
 }

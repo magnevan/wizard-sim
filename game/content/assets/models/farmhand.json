@@ -82,5 +82,14 @@
   "RightFoot",
   "RightToeBase",
   "RightToe_end"
- ]
+ ],
+ "looks": {
+  "socks": {
+   "shapes": [],
+   "build": [
+    1,
+    1
+   ]
+  }
+ }
 }

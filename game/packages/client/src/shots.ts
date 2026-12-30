@@ -270,6 +270,7 @@ const SHOTS: Record<string, Shot> = {
   'war-place': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'place', ticks: 30 },
   'war-letter': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'letter', ticks: 130 },
   'war-eskil': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'eskil', ticks: 90 }, // (only on a land)
+  'war-tormod': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'tormod', ticks: 60 }, // (only on a land)
   'war-straw': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'straw', ticks: 4 }, // (only on a land)
   'war-waterhole': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'waterhole', ticks: 150 }, // (only on a land)
   'war-bridge': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'bridge', ticks: 4 }, // (only on a land)
@@ -285,6 +286,7 @@ const SHOTS: Record<string, Shot> = {
   'war-open': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'open', ticks: 40 },
   'war-wreck': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'wreck', ticks: 50 },
   'war-foot': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'foot', ticks: 60 },
+  'war-winds': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'winds', ticks: 50 },
   'war-swing': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'swing', ticks: 4 },
   'war-coat': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'coat', ticks: 30 },
   'war-pours': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'pours', ticks: 34 },

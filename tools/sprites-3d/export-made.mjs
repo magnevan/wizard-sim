@@ -33,13 +33,13 @@ const WHO = {
   'goblin-shaman': { file: 'shaman', tall: 2.07, moves: { idle: 'look around', attack0: 'cast' }, attack: [0, 1.25, 2.6] },
   // (his own skin and no fall of a goblin's: he is never killed, and lies kicking beside his chair. He sits in tools' armchair.glb, so whatever draws the two makes both as much larger, client view3d/chair.ts)
   'goblin-chief': { file: 'chief', tall: 3.45, own: true, moves: { idle: 'stand', attack0: 'slam', ...Object.fromEntries(['sit', 'sit-throw', 'sit-order', 'tip', 'kick', 'picked-up', 'get-up', 'sulk-down', 'sulk'].map((m) => [m, m])) }, attack: [0, 0.7, 1.5] },
-  // (the lake's: client view3d/lord-moves.ts plays him)
-  landlord: { file: 'landlord-moves', tall: 5.27, own: true, tris: 14000, moves: { walk: 'wade', idle: 'winded', ...same('bell', 'push', 'draw', 'sweep', 'beaten', 'winded', 'caught', 'climb', 'drop', 'tears', 'slips', 'sits', 'pounds') }, runs: 'runs' },
+  // (the lake's: client view3d/lord-moves.ts plays him, his heavy trot too)
+  landlord: { file: 'landlord-moves', tall: 5.27, own: true, tris: 14000, moves: { walk: 'wade', idle: 'winded', ...same('bell', 'push', 'draw', 'sweep', 'runs', 'beaten', 'winded', 'caught', 'climb', 'drop', 'tears', 'slips', 'sits', 'pounds') }, runs: 'wade' },
   morten: { file: 'morten', tall: 2.4, own: true, moves: { idle: 'stand', ...Object.fromEntries(['welcome', 'talk', 'whisper', 'shrug', 'carry'].map((m) => [m, m])) }, runs: 'walk' },
   'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.55, 1.3] },
   // (the war's two, client view3d/war-people.ts: the general in his wagon and the one who reads the letters)
-  'war-lord': { file: 'warlord', tall: 4, own: true, tris: 12000, moves: { idle: 'idle' } },
-  'war-reader': { file: 'reader', tall: 1.8, own: true, tris: 9000, moves: { idle: 'idle' } },
+  'war-lord': { file: 'warlord', tall: 4, own: true, tris: 12000, moves: same('idle', 'swing', 'reach', 'daze', 'snatch', 'sits', 'sat', 'pot') },
+  'war-reader': { file: 'reader', tall: 1.8, own: true, tris: 9000, moves: same('idle', 'reads', 'stops', 'home', 'clings') },
   // (the captain of the war's fort, one of the people of a land, client view3d/villagers.ts)
   eskil: { file: 'eskil', tall: 2.6, own: true, tris: 9000, moves: { idle: 'idle' } },
   // (the oath's king and his captain: oath_moves.py makes them, with the blows when the fight has them land, sim oath-sword.ts)

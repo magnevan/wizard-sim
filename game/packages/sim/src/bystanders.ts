@@ -105,6 +105,8 @@ const A = 0, O = 1;
 export const FOLK = { grave: [0, 1, 2, 5, 8, 9], glad: [6, 7, 10], idle: [3, 4], sits: [0, 1, 8], beside: [2, 5, 9], couple: [0, 1], child: 10, goblins: [15, 16] } as const;
 /** Captain Eskil's number in TRIP_FOLK. */
 export const ESKIL = 18;
+/** Tormod's: the farmhand without his boots (client TRIP_FOLK). */
+const TORMOD = 19;
 const CHILD_SAYS = ['Is that a real staff?', "This is my helmet. It's a good one.", 'I was under the bed the whole time.'] as const;
 const VILLAGE_ELSE: Saying = { by: A, text: "If you're going {way}, look out for {place}.", secs: 4, does: D.points };
 const CALM: Omit<Crowd, 'id'> = {
@@ -282,7 +284,7 @@ export const CROWDS: readonly Crowd[] = [
   },
   {
     id: 'calm-egil', caught: [], calm: true, stays: true, rooted: true, high: true, cast: [4], names: ['Egil'], when: 'before',
-    first: [[{ by: A, text: 'Up here! Is it gone? I thought it was just a big one.', secs: 4 }, { by: A, text: "I shot it. Then it got up. I've been in this tree for a week.", secs: 4.4 }, { by: A, text: "You can't give it anything. It's smoke! You'd have to make it solid first.", secs: 4.8 }, { by: A, text: 'It ran into a stone once, and went white all over. Then it looked at me.', secs: 4.6 }]],
+    first: [[{ by: A, text: 'Up here! Is it gone? I thought it was just a big one.', secs: 4 }, { by: A, text: "I shot it. Then it got up. I've been in this tree for a week.", secs: 4.4 }, { by: A, text: "You can't give it anything. It's smoke! You'd have to make it solid first. And then tired.", secs: 4.8 }, { by: A, text: 'It ran into a stone once, and went white all over. Then it looked at me.', secs: 4.6 }]],
     tells: [{ stop: 'oldstones', say: { by: A, text: "It's at the old stones every night, {way}.", secs: 3.4, does: D.points } }], gift: [],
     words: ["I can't shoot it again. I've tried. It goes straight through.", "No, I'm not coming down. You come up.", "There's wolves too, after dark. Put Fire in whatever you're holding and they keep off."],
   },
@@ -293,7 +295,7 @@ export const CROWDS: readonly Crowd[] = [
   },
   // ---- the people of land-tales.ts `war`
   {
-    id: 'calm-tormod', caught: [], calm: true, stays: true, cast: [0], names: ['Tormod'], when: 'before',
+    id: 'calm-tormod', caught: [], calm: true, stays: true, cast: [TORMOD], names: ['Tormod'], when: 'before',
     first: [[{ by: A, text: "Goblins! They took the post, and my boots. I've carried the fort's letters for nine years and nobody ever wanted one.", secs: 5.8 }, { by: A, text: "They asked if it was Friday yet. I said yes, it's Friday. They were ever so pleased.", secs: 5 }]],
     tells: [{ stop: 'fort', say: { by: A, text: "My sister's at the fort, {way} of here. There's only the eleven of them. Please hurry!", secs: 5, does: D.points } }],
     else: { by: A, text: 'Mind {place}, {way} of here.', secs: 3, does: D.points }, gift: [],
@@ -312,7 +314,7 @@ export const CROWDS: readonly Crowd[] = [
     words: ["Lay your traps first. They won't start before you walk out there.", "Fire melts it, and rocks break it. But they've got buckets.", "Whoever you send home along the road can't stand in that line.", "I called him after my aunt. It was the most frightening name I could think of."],
   },
   {
-    id: 'calm-tormod-there', caught: [], calm: true, stays: true, rooted: true, cast: [0], names: ['Tormod'], when: 'after',
+    id: 'calm-tormod-there', caught: [], calm: true, stays: true, rooted: true, cast: [TORMOD], names: ['Tormod'], when: 'after',
     first: [[{ by: A, text: 'Nobody robbed me today. I waited a bit, in case.', secs: 3.8 }]],
     tells: [], hands: { by: A, text: "They gave me my boots back. They'd polished them! You have them. You'll be walking further than me.", secs: 5.2, does: D.gives, item: true }, gift: [],
     words: ["My sister says I'm to have soup, and sit down.", "There's a letter for the captain. From the city. I'm not going to read it."],

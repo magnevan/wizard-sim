@@ -81,6 +81,7 @@ import { FurrowYardView, YardLook } from './furrow-yard';
 import { FurrowFoes, hasFurrowFoe } from './furrow-foes';
 import { ChairView, chairBodyFx, forkUp, strikesFork } from './chair';
 import { RickView } from './rick';
+import { HurlView } from './hurl';
 import { CarriedView, carriedBodyFx } from './carried';
 import { BondsView } from './bonds';
 import { DeadRise } from './dead-rise';
@@ -275,6 +276,7 @@ export class View3D implements GameView {
   private classLook = new ClassLook();
   private oath: OathView | null = null;
   private furrowFoes: FurrowFoes | null = null;
+  private readonly hurls = new HurlView();
   private carried: CarriedView | null = null;
   private chair: ChairView | null = null;
   private rick: RickView | null = null;
@@ -967,7 +969,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => classBodyFx(w, i, more) ?? warBodyFx(w, i, more) ?? sunBodyFx(w, i, more) ?? oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? strikesFork(w, i, villagerBodyFx(w, i, alpha), more) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null) ?? classBodyFx(w, i, more) ?? warBodyFx(w, i, more) ?? sunBodyFx(w, i, more) ?? oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? strikesFork(w, i, villagerBodyFx(w, i, alpha), more) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     const inside = (wideFists(w, alpha)?.out ?? 1) < 0.12 ? courtBrute(w, true) : -1;   // (his fists are all there is of him: portal.ts)
     this.bodies.standAt = (i) => (i === inside || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
     this.bodies.glow = (i) => (i < MAX_SEATS ? this.spells.standins.backGlow(i, w.clock[0] + alpha) : 0);

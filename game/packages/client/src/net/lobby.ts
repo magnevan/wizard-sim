@@ -35,6 +35,8 @@ export class Room {
   go = false;
   /** The sim room somebody's match is in ('' when nobody plays), as far as this page knows. */
   playingIn = '';
+  /** People on the host's network see this room on their start page (nearby.ts). The host's choice; it outlives the host. */
+  near = true;
   /** What this page is playing: NetPlay fills it in once the game is up. */
   playing: () => string = () => '';
   private seen = new Map<string, number>();
@@ -119,6 +121,12 @@ export class Room {
     this.beat(); this.changed();
   }
 
+  setNear(near: boolean): void {
+    if (!this.isHost) return;
+    this.near = near;
+    this.beat(); this.changed();
+  }
+
   start(): void {
     if (!this.isHost || this.go) return;
     this.go = true;
@@ -147,7 +155,7 @@ export class Room {
     for (const m of [...this.members]) if (m.id !== this.bus.self && now - (this.seen.get(m.id) ?? now) > SILENT_MS) this.gone(m.id);
     if (!this.isHost) return;
     this.playingIn = this.playing() || this.members.map((m) => this.where.get(m.id) ?? '').find((r) => r) || '';
-    this.emit({ t: 'state', code: this.code, members: this.members, pick: this.pick, go: this.go, playing: this.playingIn });
+    this.emit({ t: 'state', code: this.code, members: this.members, pick: this.pick, go: this.go, playing: this.playingIn, near: this.near });
     this.bus.reach?.(this.members.map((m) => m.id));
     if (this.bus.kind === 'webrtc' && now - this.lastDoor > 3000) { // (at once when the door is ours already)
       this.lastDoor = now;
@@ -190,12 +198,12 @@ export class Room {
     const names = m.members.some((x) => x.id === this.bus.self), hosts = m.members.some((x) => x.id === from);
     if (!hosts || !(from === this.host || (this.status === 'connecting' && names) || (this.isHost && from < this.bus.self))) return;
     if (this.status !== 'connecting' && this.status !== 'in') return;
-    const was = JSON.stringify([this.status, this.host, this.members, this.pick, this.go, this.playingIn]);
+    const was = JSON.stringify([this.status, this.host, this.members, this.pick, this.go, this.playingIn, this.near]);
     this.host = from; this.status = 'in';
-    this.members = m.members; this.pick = m.pick; this.go = m.go; this.playingIn = m.playing;
+    this.members = m.members; this.pick = m.pick; this.go = m.go; this.playingIn = m.playing; this.near = m.near;
     this.seen.set(from, now);
     this.bus.reach?.(m.members.map((x) => x.id));
-    if (JSON.stringify([this.status, this.host, this.members, this.pick, this.go, this.playingIn]) !== was) this.changed();
+    if (JSON.stringify([this.status, this.host, this.members, this.pick, this.go, this.playingIn, this.near]) !== was) this.changed();
   }
 }
 

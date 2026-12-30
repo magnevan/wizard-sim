@@ -7,8 +7,10 @@
 //   node scripts/lobby-e2e.mjs                 BroadcastChannel between the pages, nothing drawn, no GPU (npm run check:lobby)
 //   node scripts/lobby-e2e.mjs --webrtc        real WebRTC through PeerJS's public signalling server
 //   ... --signal <host:port>                   WebRTC with a PeerJS server of your own there (TLS), in place of the public one
+//                                              (and a STUN server of the script's, so the start page finds the room without its code)
 //   ... --shots <dir>                          screenshots of the lobby on the way
 // Exit code 0 on success.
+import { createSocket } from 'node:dgram';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, launchChrome, startPreview } from './serve.mjs';
@@ -22,6 +24,13 @@ if (shots) mkdirSync(shots, { recursive: true });
 
 /** What step a hang was in. */
 const step = (s) => console.log(`${(performance.now() / 1000).toFixed(1)}s ${s}`);
+/** Just enough of a STUN server: it tells every page that the internet sees it at 203.0.113.7, as one router would. */
+const stun = signal ? createSocket('udp4') : null;
+stun?.on('message', (m, from) => {
+  const xor = [203, 0, 113, 7].map((b, i) => b ^ m[4 + i]), port = from.port ^ m.readUInt16BE(4);
+  stun.send(Buffer.concat([Buffer.from([1, 1, 0, 12]), m.subarray(4, 20), Buffer.from([0, 0x20, 0, 8, 0, 1, port >> 8, port & 255, ...xor])]), from.port, from.address);
+});
+stun?.bind(19302);
 const stop = await startPreview();
 const browser = await launchChrome({
   headless: true, protocolTimeout: 120_000,
@@ -30,10 +39,19 @@ const browser = await launchChrome({
     ...(signal ? [`--host-resolver-rules=MAP 0.peerjs.com:443 ${signal}`, '--ignore-certificate-errors', '--no-proxy-server', '--disable-features=WebRtcHideLocalIpsWithMdns'] : [])],
 });
 step('browser up');
+/** A page of this browser. With the script's own STUN server, pages ask that one (Chrome's host rules don't reach WebRTC's lookups). */
+const newPage = async () => {
+  const p = await browser.newPage();
+  if (stun) await p.evaluateOnNewDocument(() => {
+    const Real = window.RTCPeerConnection;
+    window.RTCPeerConnection = class extends Real { constructor(c) { super({ ...c, iceServers: [{ urls: 'stun:127.0.0.1:19302' }] }); } };
+  });
+  return p;
+};
 const OPTS = `&timerloop=1&kitart=0&norender=1${webrtc ? '' : '&net=bc'}`;
 const wait = (p, f, what, ...args) => p.waitForFunction(f, { timeout: 60_000, polling: 100 }, ...args).catch(async () => { throw new Error(`timed out: ${what}: ${await p.evaluate(() => { const g = window.wizardSim, n = g?.net; return JSON.stringify(n ? { state: n.state, waiting: n.waiting, wait: n.waitView(), message: n.message, busy: g.view.busy, tick: n.session?.tick } : document.body.innerText.slice(0, 600)); })}`); });
 const open = async (join_, name) => {
-  const p = await browser.newPage();
+  const p = await newPage();
   await p.setViewport({ width: 1100, height: 700 });
   p.on('pageerror', (e) => fail(`${name}: page error: ${e.message}`));
   await p.goto(`${ROOT}?join=${join_}${OPTS}`, { waitUntil: 'domcontentloaded' });
@@ -71,7 +89,7 @@ const outage = async (ms, meanwhile, ...pages) => {
 const shoot = async (p, name) => { if (!shots) return; await p.bringToFront(); await p.screenshot({ path: join(shots, `${name}.png`) }); };
 
 try {
-  const front = await browser.newPage();
+  const front = await newPage();
   await front.goto(ROOT);
   await front.waitForSelector('.together .host'); // the page is built by a script that can land after the load event
   if (await front.$eval('.together .host', (a) => a.getAttribute('href')) !== './?join=new') fail('the start page has no way into a room');
@@ -84,6 +102,21 @@ try {
   const code = await a.$eval('.lb-code', (e) => e.textContent);
   if (!new RegExp(`join=${code}(&|$)`).test(a.url())) fail(`the address is not the invite (${a.url()})`);
   step(`room ${code} open`);
+  if (webrtc) { // the start page of somebody on the same network finds the room, and loses it when the host hides it
+    const c = await newPage();
+    await c.setViewport({ width: 1100, height: 700 });
+    await c.goto(ROOT);
+    const listed = (on) => wait(c, (r, want) => !!document.querySelector(`.near [data-room="${r}"]`) === want, `the start page ${on ? 'shows' : 'drops'} the room on this network`, code, on);
+    await listed(true);
+    await wait(c, () => /Ada's room.*1 of 4 wizards/.test(document.querySelector('.near').textContent), "the room's name and size");
+    await shoot(c, 'near');
+    await wait(a, () => !!document.querySelector('.lb-near-tick'), 'the host can hide the room');
+    await press(a, '.lb-near-tick'); await listed(false);
+    await press(a, '.lb-near-tick'); await listed(true);
+    if (await c.$eval(`[data-room="${code}"]`, (e) => e.getAttribute('href')) !== `./?join=${code}`) fail('the room on this network is not a way in');
+    await c.close();
+    step('found without its code');
+  }
   const b = await open(code, 'Bo');
   await wait(b, () => document.querySelectorAll('.lb-seat:not(.free)').length === 2, 'B in the room');
   await press(a, '[data-scenario="practice"]');
@@ -143,5 +176,6 @@ try {
   fail(e.stack ?? e);
 } finally {
   await browser.close();
+  stun?.close();
   stop();
 }

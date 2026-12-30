@@ -88,6 +88,18 @@ export function inParts(msg: unknown, id: number): object[] {
   return Array.from({ length: n }, (_, i) => ({ id, i, n, s: s.slice(i * PART, (i + 1) * PART) }));
 }
 
+/** A peer on the signalling server, kept there until `closed`: a blip in its socket would shut the room to newcomers. */
+export async function signalled(id: string | undefined, closed: () => boolean): Promise<Peer> {
+  const { default: PeerCtor } = await loadPeer();
+  return new Promise((resolve, reject) => {
+    const p = id ? new PeerCtor(id, { debug: 0 }) : new PeerCtor({ debug: 0 });
+    const timer = setTimeout(() => { p.destroy(); reject(new Error('no answer')); }, SIGNAL_MS);
+    p.on('open', () => { clearTimeout(timer); resolve(p); });
+    p.on('error', (e) => { clearTimeout(timer); reject(e); });
+    p.on('disconnected', () => { if (!closed() && !p.destroyed) setTimeout(() => { if (!closed() && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
+  });
+}
+
 export function webrtcBus(): RtcBus {
   let peer: Peer | null = null, door: Peer | null = null;
   let code = '', partId = 0, closed = false;
@@ -133,17 +145,7 @@ export function webrtcBus(): RtcBus {
     }
   };
 
-  /** A peer on the signalling server, kept there: a blip in its socket would shut the room to newcomers. */
-  const online = async (id?: string): Promise<Peer> => {
-    const { default: PeerCtor } = await loadPeer();
-    return new Promise((resolve, reject) => {
-      const p = id ? new PeerCtor(id, { debug: 0 }) : new PeerCtor({ debug: 0 });
-      const timer = setTimeout(() => { p.destroy(); reject(new Error('no answer')); }, SIGNAL_MS);
-      p.on('open', () => { clearTimeout(timer); resolve(p); });
-      p.on('error', (e) => { clearTimeout(timer); reject(e); });
-      p.on('disconnected', () => { if (!closed && !p.destroyed) setTimeout(() => { if (!closed && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
-    });
-  };
+  const online = (id?: string): Promise<Peer> => signalled(id, () => closed);
 
   return {
     kind: 'webrtc',

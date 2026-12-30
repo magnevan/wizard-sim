@@ -1,4 +1,5 @@
 import { createWorld, EL, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
+import { RepeatWrapping } from 'three';
 import { expect, test } from 'vitest';
 import { cone, MarksFromSim } from '../src/view3d/spell-marks';
 import { sceneX, sceneZ } from '../src/view3d/scene-map';
@@ -97,4 +98,27 @@ test('a healing spring mends the burnt ground it stands on', () => {
   z.type[0] = ZONE.spring; z.x[0] = z.y[0] = 0; z.r[0] = 3; z.life[0] = 60;
   for (let i = 0; i < 40; i++) { w.clock[0]++; z.life[0]--; w.events.length = 0; m.afterStep(w); }
   expect(m.marks.at(sceneX(0), sceneZ(0), 'burnt')).toBeLessThan(0.06); expect(m.marks.at(sceneX(0), sceneZ(0), 'bloom')).toBeGreaterThan(0.9);
+});
+
+test('the plants find the ground under a mark as far out as the land goes, not only in its first corner', () => {
+  marks(300, 300);
+  const low = MARKS_U.mkLow.value, tex = MARKS_U.mkTex.value;
+  expect([low.wrapS, low.wrapT]).toEqual([RepeatWrapping, RepeatWrapping]); expect([tex.wrapS, tex.wrapT]).toEqual([RepeatWrapping, RepeatWrapping]);
+});
+
+test('a bolt out of the sky burns where it lands, wherever that is', () => {
+  for (let i = 0; i < 40; i++) {
+    const { w, m } = world(), ty = -9 + i * 0.4637;
+    heard(w, m, { kind: 'zap', x: 0, y: ty - 6, x2: 0, y2: ty, who: -1, look: EL.lightning } as SimEvent);
+    expect(m.marks.at(sceneX(0), sceneZ(ty), 'burnt')).toBeGreaterThan(0.8);
+  }
+});
+
+test('the same land begun again has no marks on it, and a short rewind keeps them', () => {
+  const { w, m } = world();
+  w.clock[0] = 1000; heard(w, m, burst(EL.fire, 3));
+  w.clock[0] -= 12; w.events.length = 0; m.afterStep(w);
+  expect(m.marks.at(sceneX(0), sceneZ(0), 'burnt')).toBeGreaterThan(0.9);
+  w.clock[0] = 1; m.afterStep(w); m.marks.sync(sceneX(0), sceneZ(0), 0);
+  expect(m.marks.at(sceneX(0), sceneZ(0), 'burnt')).toBe(0);
 });

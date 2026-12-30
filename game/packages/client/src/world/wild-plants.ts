@@ -120,13 +120,13 @@ function material(): THREE.MeshLambertMaterial {
         vec3 leaf = mix(tx.rgb, grLawnMean * (0.35 + 2.6 * dot(tx.rgb, vec3(0.3, 0.6, 0.1))), 0.55 * (1.0 - bloom));
         diffuseColor.rgb = marked(mix(grLawnMean * 0.6, leaf, smoothstep(0.0, 0.5, vWpUv.y)), vWpM);
       }`)
-      .replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb * vWpL;\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = markedLit(diffuseColor.rgb * vWpL, vWpM);\n#include <opaque_fragment>');
     lightCards(sh, `vWpL = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
       #ifdef MOOD_LOCAL
         vWpL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'vec3(0.09, 0.14, 0.02)');
   };
-  m.customProgramCacheKey = () => 'wild-plants-4';
+  m.customProgramCacheKey = () => 'wild-plants-5';
   moodLit(m, true);
   return (mat = m);
 }

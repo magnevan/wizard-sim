@@ -352,11 +352,11 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         // card flutters on its own, more in a gust. aB.x: how much this card gives (0 at a plant's foot).
         vec3 fWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
         ${over ? '' : `// what spells have done to it (spell-marks.ts): singed, most of its leaves are gone and the rest curled; and a blow bends it away
-        vFm = marksAt(fWp); float fGone = smoothstep(0.3, 0.7, vFm.r), fDie = fract(aB.y * 7.31); vFm.a = fGone > 0.5 && fDie < 0.42 && aA.w < 0.9 ? 1.0 : 0.0;   // (a: this card is a bare twig now)
-        oK *= mix(1.0, vFm.a > 0.5 ? 1.0 : fDie < 0.8 ? 0.0 : 0.55, fGone);
+        vFm = marksAt(fWp); float fGone = smoothstep(0.12, 0.4, vFm.r), fDie = fract(aB.y * 7.31); vFm.a = fGone > 0.5 && fDie < 0.42 && aA.w < 0.9 ? 1.0 : 0.0;   // (a: this card is a bare twig now)
+        oK *= mix(1.0, vFm.a > 0.5 ? 1.0 : 0.0, fGone);
         float fUp = max(0.0, fWp.y - textureLod(mkLow, fWp.xz / ${MARKS.side.toFixed(1)}, 0.0).r);   // (u over the ground: the higher, the further over)
-        vec3 fBlow = blowAt(fWp.xz) * min(1.3, 0.12 + fUp * 0.95) * (1.0 - smoothstep(2.0, 7.0, fUp));
-        mvPosition.xyz += (viewMatrix * vec4(fBlow.x * 1.25, -0.5 * fBlow.z, fBlow.y * 1.25, 0.0)).xyz;`}
+        vec3 fBlow = blowAt(fWp.xz) * min(1.0, fUp * 0.85) * (1.0 - smoothstep(2.0, 7.0, fUp));
+        mvPosition.xyz += (viewMatrix * vec4(fBlow.x * 1.15, -0.18 * fBlow.z, fBlow.y * 1.15, 0.0)).xyz; mvPosition.z += 0.9 * fBlow.z;   // (and toward the eye, or the ground would cut the cards that lean its way)`}
         float fAl = dot(fWp.xz, FWIND), fAc = dot(fWp.xz, vec2(-FWIND.y, FWIND.x));
         float fEnv = 0.42 + 0.3 * sin(fAl * 0.21 - fTime * 0.83 + 1.4 * sin(fAc * 0.13 + fTime * 0.11))
                           + 0.26 * sin(fAl * 0.078 - fTime * 0.31 + fAc * 0.05 + 1.7)
@@ -376,7 +376,7 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         if (aC.x > 0.0 && fLean > 0.001) { vec2 fAx = fVn.xy / fLean; fC += fAx * dot(fC, fAx) * (mix(1.0, max(0.34, abs(fVn.z)), aC.x) - 1.0); }
         ${over ? '' : `if (vFm.a > 0.5) {   // a twig: from inside the plant out along its leaf's own way
           vec2 fOut = normalize(fVn.xy + vec2(0.0, 0.55)); float fIn = step(0.0, aCorner.y);
-          fC = fOut * mix(-1.5, 0.35, fIn) + vec2(-fOut.y, fOut.x) * sign(aCorner.x) * mix(0.05, 0.012, fIn);
+          fC = fOut * mix(-1.5, 0.35, fIn) + vec2(-fOut.y, fOut.x) * sign(aCorner.x) * mix(0.075, 0.018, fIn);
         }`}
         mvPosition.xy += fC * fSc;
         mvPosition.z += fSc * aB.w;          // toward the eye, so a card stands clear of what it grows on
@@ -406,9 +406,9 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         fCol = mix(vec3(dot(fCol, vec3(0.2126, 0.7152, 0.0722))), fCol, mix(0.9, 0.96, vFa.z)) * mix(0.88, 0.9, vFa.z);
         fCol = mix(fCol, vec3(0.84, 0.34, 0.018) * (0.55 + 0.6 * fLit), fEye);
         fCol = mix(fCol, vec3(0.56, 0.42, 0.22) * (0.5 + 0.5 * fTex.r + 0.3 * fLit), vFw * 0.85);   // an overgrowth's cut leaves wither
-        ${over ? '' : 'fCol = vFm.a > 0.5 ? vec3(0.026, 0.024, 0.022) : marked(fCol, vFm);'}
+        ${over ? '' : 'fCol = vFm.a > 0.5 ? vec3(0.013, 0.012, 0.011) : marked(fCol, vFm);'}
         outgoingLight = fCol * vFl.rgb;
-        ${over ? '' : 'outgoingLight = ashen(outgoingLight, max(0.65 * smoothstep(0.05, 0.4, vFm.r), 0.9 * vFm.a)); outgoingLight = frosty(outgoingLight, 0.7 * smoothstep(0.1, 0.6, vFm.g));'}
+        ${over ? '' : 'outgoingLight = markedLit(outgoingLight, vFm);'}
         if (fDebug > 0.5) outgoingLight = vec3(fDebug > 1.5 ? vFa.y : fLit);
       }
       #include <opaque_fragment>`);

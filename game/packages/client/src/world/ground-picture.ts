@@ -39,7 +39,7 @@ export class GroundPicture {
     this.tex = new THREE.DataTexture(this.px, n, n, format); this.from = new THREE.DataTexture(this.px, n, n, format);
     this.holds = new Float64Array(squares * 2).fill(NaN);
     this.low = new THREE.DataTexture(new Float32Array(squares).fill(-1000), side, side, THREE.RedFormat, THREE.FloatType);
-    this.low.needsUpdate = true;
+    Object.assign(this.low, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, needsUpdate: true });
     this.pos = new THREE.BufferAttribute(new Float32Array(squares * V * 3), 3);
     this.idx = new THREE.BufferAttribute(squares * V > 65535 ? new Uint32Array(squares * Q * Q * 6) : new Uint16Array(squares * Q * Q * 6), 1);
     Object.assign(this.tex, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, unpackAlignment: ch, needsUpdate: true });
@@ -77,7 +77,7 @@ export class GroundPicture {
     const n = wrap(cz, this.side) * this.side + wrap(cx, this.side), was = this.holds[n * 2];
     this.changed.add(n);
     if (was === cx && this.holds[n * 2 + 1] === cz) return;
-    if (was === was) this.blank(n);
+    this.blank(n);
     this.holds[n * 2] = cx; this.holds[n * 2 + 1] = cz;
     const h: number[] = [];
     for (let j = 0; j <= Q; j++) for (let i = 0; i <= Q; i++) h.push(this.height(cx + i / Q, cz + j / Q));

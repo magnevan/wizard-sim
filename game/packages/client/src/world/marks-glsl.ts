@@ -45,10 +45,11 @@ vec3 blowAt(vec2 p) {
 `;
 /** GLSL, for the fragment stage: a plant's colour with what marksAt found where it stands. */
 export const MARKED_GLSL = /* glsl */ `
-// what is burnt, once it's lit: grey, k 0 to 1, or the sky's blue in a shadow would turn it navy
-vec3 ashen(vec3 lit, float k) { return mix(lit, dot(lit, vec3(0.3, 0.59, 0.11)) * vec3(1.02, 1.0, 0.94), k); }
+// what is burnt, once it's lit: a warm grey, k 0 to 1, or the sky's blue in a shadow would turn it navy
+vec3 ashen(vec3 lit, float k) { return mix(lit, dot(lit, vec3(0.3, 0.59, 0.11)) * vec3(1.12, 1.0, 0.72), k); }
 // what is white with frost, once it's lit: cold in any light, or an evening sun would turn it to sand
-vec3 frosty(vec3 lit, float k) { return mix(lit, dot(lit, vec3(0.3, 0.59, 0.11)) * vec3(0.62, 0.84, 1.18), k); }
+vec3 frosty(vec3 lit, float k) { return mix(lit, dot(lit, vec3(0.3, 0.59, 0.11)) * vec3(0.74, 0.93, 1.12), k); }
+vec3 markedLit(vec3 lit, vec4 m) { return frosty(ashen(lit, 0.9 * smoothstep(0.05, 0.4, m.r)), 0.7 * smoothstep(0.1, 0.6, m.g)); }
 vec3 marked(vec3 c, vec4 m) {
   float l = dot(c, vec3(0.3, 0.59, 0.11));
   c = mix(c, vec3(0.022, 0.022, 0.020) + l * vec3(0.20, 0.18, 0.13), 0.97 * smoothstep(0.05, 0.4, m.r));

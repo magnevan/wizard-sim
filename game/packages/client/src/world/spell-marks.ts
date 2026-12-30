@@ -54,8 +54,9 @@ vec4 markLook(vec2 p) {
     vec2 v = p - b.xy; float d = length(v), e = d / b.z; if (e > 1.0) continue;
     float t = mkAge[i] - d / ${BLOW.runs.toFixed(1)}; if (t <= 0.0) continue;
     float an = atan(v.y, v.x), k = b.w * smoothstep(0.0, 0.07, t) * exp(-max(0.0, t - 1.2) * 0.9) * (1.0 - smoothstep(0.62, 0.98, e + rag * 0.25)) * grass * (1.0 - snow);
-    float comb = mkN(vec2(an * 16.0 + 40.0, d * 1.1)).x * 0.6 + mkN(vec2(an * 37.0 + 90.0, d * 1.9)).x * 0.4;
-    vec3 lie = (grLand > 1.5 ? vec3(0.42, 0.31, 0.13) : grLawnMean * vec3(0.98, 1.0, 0.95)) * mix(0.42, 1.5, smoothstep(0.25, 0.75, comb));
+    // (whole turns of the noise's 64, so that the strokes meet behind)
+    float comb = mkN(vec2(an * 20.372 + 40.0, d * 1.1)).x * 0.6 + mkN(vec2(an * 40.744 + 90.0, d * 1.9)).x * 0.4;
+    vec3 lie = (grLand > 1.5 ? vec3(0.42, 0.31, 0.13) : grLawnMean * vec3(0.98, 1.0, 0.95)) * mix(0.6, 1.8, smoothstep(0.25, 0.75, comb));
     c = mix(c, lie, k); a = max(a, 0.64 * k);
   }
   // Life: thick young grass, and flowers in it
@@ -69,15 +70,15 @@ vec4 markLook(vec2 p) {
   }
   // Fire: black stubble, brown where it stopped; on bare ground only soot; snow it melts to dark wet earth inside a rim of slush
   if (m.r > 0.01) {
-    float h = m.r + rag * smoothstep(0.0, 0.25, m.r), on = smoothstep(0.27, 0.40, h), rim = smoothstep(0.08, 0.27, h);
+    float h = m.r + rag * (1.0 - 0.6 * snow) * smoothstep(0.0, 0.25, m.r), on = smoothstep(0.27, 0.40, h), rim = smoothstep(0.08, 0.27, h);
     vec3 stub = mix(vec3(0.026, 0.024, 0.023), vec3(0.080, 0.076, 0.072), smoothstep(0.35, 0.85, blade)) * (0.8 + 0.5 * mkN(p * 0.7 + 9.0).x) * (grLand > 1.5 ? vec3(1.0) : vec3(0.62, 0.72, 0.76));   // (cool, since the green country's gold light turns a plain black brown)
     vec3 burnt = mix(vec3(0.115, 0.086, 0.044) * mix(0.55, 1.25, blade), stub, on);
     float ba = mix(0.60 * rim * smoothstep(0.2, 0.7, blade + 0.35 * rim), 0.93, on) * mix(0.42 * on, 1.0, grass);
     if (snow > 0.0) {
-      vec3 wet = mkEarth(p) * vec3(0.42, 0.38, 0.36), slush = vec3(0.52, 0.64, 0.84) * mix(0.75, 1.1, blade);
+      vec3 wet = mkEarth(p) * vec3(0.72, 0.60, 0.50), slush = vec3(0.52, 0.64, 0.84) * mix(0.75, 1.1, blade);
       burnt = mix(burnt, mix(slush, wet, on), snow); ba = mix(ba, max(on, 0.9 * rim), snow);
     }
-    c = mix(c, burnt, ba); a = max(a, ba); mkAsh = 0.8 * on * (1.0 - snow);
+    c = mix(c, burnt, ba); a = max(a, ba); mkAsh = 0.95 * on * (1.0 - snow);
   }
   // Earth: turf torn open
   if (m.a > 0.01) {
@@ -91,8 +92,8 @@ vec4 markLook(vec2 p) {
   if (m.g > 0.01) {
     float fern = abs(mkN(p * vec2(3.1, 2.3) + 21.0).x - 0.5) + abs(mkN(p * vec2(6.3, 4.9) + 5.0).x - 0.5) * 0.6;
     float h = m.g + rag * 0.8 * smoothstep(0.0, 0.25, m.g), on = max(smoothstep(0.22, 0.75, h), 0.8 * smoothstep(0.08, 0.28, h) * (1.0 - smoothstep(0.05, 0.10, fern)));
-    vec3 ice = mix(vec3(0.32, 0.41, 0.52), vec3(0.54, 0.66, 0.82), smoothstep(0.2, 0.8, blade));
-    float fa = on * mix(mix(0.42, 0.68 * mix(0.62, 1.0, smoothstep(0.2, 0.7, blade)), grass), 0.35, snow);
+    vec3 ice = mix(vec3(0.38, 0.48, 0.60), vec3(0.54, 0.66, 0.82), smoothstep(0.2, 0.8, blade)) * (0.82 + 0.36 * smoothstep(0.25, 0.75, mkN(p * 0.55 + 40.0).x));
+    float fa = on * mix(mix(0.42, 0.62 * mix(0.72, 1.0, smoothstep(0.2, 0.7, blade)), grass), 0.35, snow);
     c = mix(c, mix(ice, vec3(0.80, 0.90, 1.0), snow), fa); a = max(a, fa); mkIce = 0.85 * min(1.0, 2.0 * on); mkAsh *= 1.0 - on;
   }
   return vec4(c, a);
@@ -100,7 +101,7 @@ vec4 markLook(vec2 p) {
 `;
 
 const material = (tex: THREE.Texture): THREE.Material => {
-  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false });
+  const m = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, depthWrite: false }); m.userData.lies = true;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, GROUND_U, MARKS_U, { mkTex: { value: tex }, mkNoise: { value: noise } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vMkP;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
@@ -111,7 +112,7 @@ const material = (tex: THREE.Texture): THREE.Material => {
         diffuseColor = mk;`)
       .replace('#include <opaque_fragment>', 'outgoingLight = frosty(ashen(outgoingLight, mkAsh), mkIce);\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => `spell-marks-1${GROUND_VER}`;
+  m.customProgramCacheKey = () => `spell-marks-3${GROUND_VER}`;
   return m;
 };
 

@@ -1,11 +1,12 @@
 /**
- * What marks the ground (world/spell-marks.ts): the floors that burn or freeze, every spray, nova, burst and placed spell, and
+ * What marks the ground (world/spell-marks.ts): every spray, nova, burst, bolt and placed spell, and
  * blows that throw the grass down, whoever cast them. Read from the sim after each step. A mark spreads for a moment after it
  * is made, so it comes out from under its spell and doesn't just appear.
  */
 import { CELL, EL, EV, MAX_SEATS, specOf, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
 import { disc, SpellMarks, type Mark, type Shape } from '../world/spell-marks';
 import { burstLead, burstSpec, sprays, thinned, type SprayIn } from './fx/from-sim';
+import { healingSprays } from './fx/life';
 import { sceneX, sceneZ, simX, simY } from './scene-map';
 
 /** What an element leaves on the ground. */
@@ -20,6 +21,8 @@ const TORN = 0.4, SPREADS = 0.35, AT_ONCE = 0.35, EVERY = 4, SPRAYED = 6, STANDS
 const STANDING: Partial<Record<number, Mark>> = { [ZONE.spring]: 'bloom', [ZONE.frost]: 'frost', [ZONE.hail]: 'frost' };
 /** u a narrow mark comes to its full strength over (a spray's, a line's), or it would hardly show. */
 const NARROW = 0.5;
+/** Ticks back on the clock that no netcode rewind reaches (ROLLBACK_FAR in net/netplay.ts), so it is a new start. */
+const AGAIN = 400;
 /** u round a bolt's foot that is burnt. */
 const BOLT = 0.95;
 
@@ -47,6 +50,7 @@ interface Spread { key: string; m: Mark; k: number; t: number; soft?: number; sh
 
 export class MarksFromSim {
   private spreading: Spread[] = [];
+  private last = 0;
   constructor(readonly marks: SpellMarks) {}
 
   clear(): void { this.spreading = []; this.marks.clear(); }
@@ -58,10 +62,12 @@ export class MarksFromSim {
 
   /** After each sim step, shown or replayed: a step played again makes the same marks again, on themselves. */
   afterStep(w: World): void {
-    const tick = w.clock[0];
+    const tick = w.clock[0], wet = w.terrain.water, d = w.dims;
+    const dry = (x: number, z: number): boolean => !wet[Math.floor((simY(z) + d.h / 2) / CELL) * d.gw + Math.floor((simX(x) + d.w / 2) / CELL)];
+    if (tick < this.last - AGAIN) this.clear();   // (the same land begun again)
+    this.last = tick;
     for (const e of w.events) this.heard(w, e);
     if (this.spreading.length) {
-      const wet = w.terrain.water, d = w.dims, dry = (x: number, z: number): boolean => !wet[Math.floor((simY(z) + d.h / 2) / CELL) * d.gw + Math.floor((simX(x) + d.w / 2) / CELL)];
       this.spreading = this.spreading.filter((s) => {
         const age = tick - s.t;
         if (age < 0) return false;   // (from a step that was taken back)
@@ -71,9 +77,9 @@ export class MarksFromSim {
         return grown < 1;
       });
     }
-    if (tick % SPRAYED === 0) for (const p of sprays(w)) {
+    if (tick % SPRAYED === 0) for (const p of [...sprays(w), ...healingSprays(w)]) {
       const m = p.kind === 'fire' ? 'burnt' : p.kind === 'cold' ? 'frost' : p.kind === 'life' ? 'bloom' : null;
-      if (m && this.marks.near(sceneX(p.x), sceneZ(p.z))) this.spread(w, `s${p.seat}`, m, Math.min(0.95, 0.4 + p.age * 0.9), () => drop(p), NARROW);
+      if (m && this.marks.near(sceneX(p.x), sceneZ(p.z))) this.marks.lay(m, drop(p), Math.min(0.95, 0.4 + p.age * 0.9), NARROW, dry);
     }
     const q = w.zones;
     for (let k = 0; k < q.type.length; k++) {
@@ -87,7 +93,7 @@ export class MarksFromSim {
   private heard(w: World, e: SimEvent): void {
     const t = w.clock[0] / 60, seat = e.who >= 0 && e.who < MAX_SEATS && !!w.seats.active[e.who], id = `${e.who}:${e.x.toFixed(1)}:${e.y.toFixed(1)}`;
     const x = sceneX(e.x), z = sceneZ(e.y), look = e.look ?? 0;
-    if (e.kind === 'zap' && e.x2 === e.x && e.y2 !== undefined && e.y2 - e.y === 6) {   // (a bolt out of the sky: effects.ts strike)
+    if (e.kind === 'zap' && e.x2 === e.x && e.y2 !== undefined && Math.abs(e.y2 - e.y - 6) < 1e-3) {   // (a bolt out of the sky: effects.ts strike)
       const at = sceneZ(e.y2);
       if (look !== EL.life) this.spread(w, id, 'burnt', 0.95, (g) => disc(x, at, BOLT * g), NARROW); else this.spread(w, id, 'bloom', 0.95, (g) => disc(x, at, 2 * g));
       return;
@@ -102,7 +108,8 @@ export class MarksFromSim {
       if (m) this.spread(w, id, m, 0.95, (g) => disc(x, z, r * g));
       if (quake) this.spread(w, id, 'torn', 1, (g) => disc(x, z, r * TORN * g));
       const b = BLOWS[quake ? EL.earth : look];
-      if (b) this.marks.blow(`${w.clock[0]}:${id}`, x, z, Math.max(2, r * b[1]), b[0] * (spec?.shape === 'patch' ? 0.5 : 1), t);
+      if (b && !(look === EL.water && e.who < 0))   // (not ice that breaks or a body that falls in: ice.ts splashAt)
+        this.marks.blow(`${w.clock[0]}:${id}`, x, z, Math.max(2, r * b[1]), b[0] * (spec?.shape === 'patch' ? 0.5 : 1), t);
       return;
     }
     if (e.kind === 'move' && e.text === 'imbue' && e.els && e.x2 !== undefined && e.y2 !== undefined) {   // (a weapon's burst: a cone, or Earth's line)

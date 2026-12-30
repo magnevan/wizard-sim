@@ -1246,7 +1246,7 @@ export class View3D implements GameView {
     const { noRender } = this.opts;
     this.opts.noRender = true;
     try { this.draw(w, 0); } finally { this.opts.noRender = noRender; }
-    this.spells.reset(); this.snowTracks?.clear();
+    this.spells.reset(); this.snowTracks?.clear(); this.marks?.clear();
     this.lookout = new Lookout(); this.batteryLead = new BatteryLead(); this.flameLead = new FlameLead(); this.harborLook = new HarborLook();
     this.quarryLook = new QuarryLook(); this.ringLook = new RingLook(); this.campLook = new CampLook(); this.fightLook = new FightLook();
     this.courtLook = new CourtLook(); this.friendLook = new FriendLook(); this.homeLook = new HomeLook(); this.yardLook = new YardLook();

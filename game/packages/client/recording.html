@@ -23,6 +23,9 @@
     #wait[hidden] { display: none; }
     #wait i { display: block; width: min(260px, 70vw); height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
     #wait i::after { content: ''; display: block; height: 100%; width: calc(var(--k, 0) * 100%); background: var(--gold); }
+    #who { position: absolute; top: 8px; left: 8px; z-index: 4; display: flex; flex-wrap: wrap; gap: 6px; }
+    #who button { height: 44px; padding: 0 12px; background: #17161dcc; color: inherit; border: 1px solid var(--line); border-bottom: 3px solid var(--robe); border-radius: 8px; font: inherit; opacity: .8; }
+    #who button[aria-pressed=true] { background: var(--robe); color: #17161d; border-color: var(--robe); opacity: 1; font-weight: 600; }
     #foot { padding: 4px 14px 10px; user-select: none; -webkit-user-select: none; }
     #bar { position: relative; height: 44px; cursor: pointer; touch-action: none; }
     #bar canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -33,12 +36,14 @@
     #play { min-width: 60px !important; background: var(--gold) !important; color: #221a08 !important; border-color: transparent !important; }
     #time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
     #about { margin: 8px 0 0; min-height: 1.35em; font-size: 13px; color: var(--dim); }
+    /* (a phone on its side has no height to spare) */
+    @media (max-height: 480px) { #head { padding: 4px 14px; } #about { display: none; } #foot { display: flex; flex-direction: row-reverse; align-items: center; gap: 14px; padding: 4px 14px; } #bar { flex: 1; } }
   </style>
 </head>
 <body>
   <div id="app">
     <header id="head"><a id="home" hidden aria-label="All clips"><svg viewBox="0 0 18 18"><path d="M12 2 5 9l7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></a><select id="pick" aria-label="Recording"></select><button id="land" hidden>Load the landscape</button></header>
-    <main id="view"><div id="wait" role="status"><span id="told">Loading</span><i></i></div></main>
+    <main id="view"><div id="who" role="group" aria-label="Whose fight to follow" hidden></div><div id="wait" role="status"><span id="told">Loading</span><i></i></div></main>
     <footer id="foot">
       <div id="bar" role="slider" tabindex="0" aria-label="Time in the recording" aria-valuemin="0"><canvas></canvas></div>
       <div id="keys">

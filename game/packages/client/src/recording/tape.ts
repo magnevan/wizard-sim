@@ -4,7 +4,7 @@
  * runs in node too (test/recording-tape.test.ts).
  * why: code/2026-12-30-recordings-are-replays
  */
-import { MAX_BODIES, MAX_SEATS, hashWorld, restore, snapshot, step, type PlayerInput, type Snapshot, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, hashWorld, restore, snapshot, step, type PlayerInput, type Snapshot, type World } from '@wizard-sim/sim';
 import { legInputs, type LegFile } from '../match-log';
 import { checkLeg, legWorld } from '../match-replay';
 import { unpackSnap } from '../net/peer-msg';
@@ -16,11 +16,14 @@ export const RUN_UP = 90;
 /** ms of stepping before the page gets a turn. */
 const SLICE_MS = 24;
 
-/** Something on the timeline. `el`: a cast's leading element. `share`: of a full health bar. */
-export type Mark = { tick: number } & ({ kind: 'cast'; text: string; el: number } | { kind: 'hurt'; share: number } | { kind: 'down' } | { kind: 'kill' });
+/** Something on the timeline. `who`: the seat it happened to. `el`: a cast's leading element. `share`: of a full health bar. */
+export type Mark = { tick: number } & ({ who: number } & ({ kind: 'cast'; text: string; el: number } | { kind: 'hurt'; share: number } | { kind: 'down' }) | { kind: 'kill' });
 
 export class Tape {
-  readonly marks: Mark[] = [];
+  /** Everybody's. */
+  readonly all: Mark[] = [];
+  /** The seats a wizard has stood in. */
+  readonly players: number[] = [];
   /** Ticks whose hash wasn't the recorded world's: this build plays the fight out otherwise from there. */
   readonly wrong: number[] = [];
   compared = 0;
@@ -29,8 +32,8 @@ export class Tape {
   private readonly kept: { tick: number; snap: Snapshot }[] = [];
   /** Snapshots the match itself took that the inputs don't lead to (a cheat, or this build playing it otherwise), put in place at their ticks. */
   private readonly put = new Map<number, Snapshot>();
-  /** Whose recording it is: the seat that is followed and told about. */
-  readonly seat: number;
+  /** The seat that is followed and told about: whose recording it is, until another is picked. */
+  seat: number;
   private readonly inputs: (tick: number) => PlayerInput[];
 
   private constructor(readonly leg: LegFile, readonly world: World, private readonly tuneTo: (tick: number, anyway?: boolean) => void) {
@@ -47,6 +50,8 @@ export class Tape {
     return tape;
   }
 
+  /** What happened to the followed seat, and the enemies that fell. */
+  get marks(): Mark[] { return this.all.filter((m) => m.kind === 'kill' || m.who === this.seat); }
   get tick(): number { return this.world.clock[0]; }
   get over(): boolean { return this.tick >= this.end; }
   /** What `seat` plays in the coming tick. */
@@ -64,26 +69,31 @@ export class Tape {
 
   /** Snapshots go in before the tick they stand at is looked at, as match-replay.ts does it. */
   private async playThrough(seen: (w: World) => void, told: (k: number) => void): Promise<void> {
-    const { leg, world: w, seat: me } = this, b = w.bodies, hashes = new Map(leg.hashes), keys = new Map(leg.keyframes.map((k) => [k.tick, k]));
+    const { leg, world: w } = this, b = w.bodies, us = Array.from({ length: MAX_SEATS }, (_, i) => i), was = us.map(() => ({ hp: 0, down: false })), hashes = new Map(leg.hashes), keys = new Map(leg.keyframes.map((k) => [k.tick, k]));
     if (!keys.has(leg.first)) throw new Error('the recording has no world to begin from');
-    let from = performance.now(), hp = 0, down = false, lost = true;
+    const note = (): void => { for (const i of us) was[i] = { hp: b.hp[i], down: b.downed[i] > 0 }; };
+    let from = performance.now(), lost = true;
     for (let t = leg.first; ; t++) {
       const want = hashes.get(t), key = keys.get(t);
       if (want !== undefined && !lost) { this.compared++; if (hashWorld(w) !== want) { this.wrong.push(t); lost = true; } }
-      if (key && (lost || key.edited)) { const snap = await unpackSnap(key.snap); restore(w, snap); if (t > leg.first) this.put.set(t, snap); lost = false; hp = b.hp[me]; down = b.downed[me] > 0; }
+      if (key && (lost || key.edited)) { const snap = await unpackSnap(key.snap); restore(w, snap); if (t > leg.first) this.put.set(t, snap); lost = false; note(); }
       if ((t - leg.first) % KEEP === 0) { this.kept.push({ tick: t, snap: snapshot(w) }); seen(w); }
       if (t >= this.end) break;
       const foes: number[] = [];
-      for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] && b.team[i] !== b.team[me] && b.hp[i] > 0) foes.push(i);
+      for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] && b.team[i] !== b.team[this.seat] && b.hp[i] > 0) foes.push(i);
       this.step();
-      for (const e of w.events) if (e.kind === 'cast' && e.who === me && e.text) this.marks.push({ tick: t, kind: 'cast', text: e.text, el: e.look ?? 0 });
-      if (b.hp[me] < hp - 0.01) this.marks.push({ tick: t, kind: 'hurt', share: (hp - b.hp[me]) / b.maxHp[me] });
-      hp = b.hp[me];
-      if (b.downed[me] > 0 && !down) this.marks.push({ tick: t, kind: 'down' });
-      down = b.downed[me] > 0;
-      for (const i of foes) if (!b.kind[i] || b.hp[i] <= 0) this.marks.push({ tick: t, kind: 'kill' });
+      for (const e of w.events) if (e.kind === 'cast' && e.who >= 0 && e.who < MAX_SEATS && e.text) this.all.push({ tick: t, who: e.who, kind: 'cast', text: e.text, el: e.look ?? 0 });
+      for (const i of us) {
+        if (b.kind[i] !== KIND.wizard) continue;
+        if (!this.players.includes(i)) this.players.push(i);
+        if (b.hp[i] < was[i].hp - 0.01) this.all.push({ tick: t, who: i, kind: 'hurt', share: (was[i].hp - b.hp[i]) / b.maxHp[i] });
+        if (b.downed[i] > 0 && !was[i].down) this.all.push({ tick: t, who: i, kind: 'down' });
+      }
+      note();
+      for (const i of foes) if (!b.kind[i] || b.hp[i] <= 0) this.all.push({ tick: t, kind: 'kill' });
       if (performance.now() - from > SLICE_MS) { told((t - leg.first) / leg.ticks); await new Promise((r) => setTimeout(r)); from = performance.now(); }
     }
+    this.players.sort((x, y) => x - y);
     told(1);
     this.rewindFor(leg.first);
   }

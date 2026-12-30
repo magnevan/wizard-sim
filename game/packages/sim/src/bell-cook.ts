@@ -8,12 +8,13 @@
 import { ARCH } from './archetypes';
 import { BELL, BELL_PHASE, BURNS, COOKS_ARCH, LEGS, LIDS, S, A, SAYS, SPLASHES, by, inYard, isCook, isTroll, larderEmpty, nearest, note, say, stands, won, type BellSite } from './bell';
 import { lidsBack, tickLids } from './bell-lids';
-import { TROLL, goes, trollAt, trollFeeds, trollLeaves, trollOut } from './bell-troll';
+import { TROLL, goes, trollAt, trollEats, trollFeeds, trollLeaves, trollOut } from './bell-troll';
 import type { Blow } from './blows';
 import { DAMAGE, T } from './config';
 import { EL, N_EL } from './elements';
 import { strike } from './enemies';
 import { len } from './geom';
+import { soakOf } from './hit';
 import { spawnEnemy } from './spawn';
 import { floorDisc, surfAt } from './surfaces';
 import { strips } from './bell-chain';
@@ -31,12 +32,14 @@ function draws(w: World): number { const st = w.bell!.state, d = st[S.cDoes], le
 /** Where he stands to knock: at the end of the log of his own arch, both fists on it. */
 const HIS = { x: 2.3, y: 1.25, face: 0.52 } as const;
 /** He goes backwards from the troll that comes for his ladle, until it is so near that he only stands there. */
-const backsOff = (w: World): boolean => { const b = w.bodies, i = cookBody(w), k = trollAt(w); return i >= 0 && k >= 0 && w.bell!.state[S.does] === TROLL.takes && Math.abs(len(b.x[i] - b.x[k], b.y[i] - b.y[k]) - 10) <= 4; };
+const backsOff = (w: World): boolean => { const b = w.bodies, i = cookBody(w), k = trollAt(w); return i >= 0 && k >= 0 && w.bell!.state[S.does] === TROLL.takes && Math.abs(len(b.x[i] - b.x[k], b.y[i] - b.y[k]) - 9) <= 3; };
+/** Where he pleads with it, from the middle of the gate: out in the open, between his arch and the wall. */
+const PLEADS = { x: 5.5, y: -8, runs: 5 } as const;
 export function cookNow(w: World): CookNow | null {
   const q = w.bell, i = cookBody(w);
   if (!q || i < 0) return null;
   const { state: st, at } = q, d = st[S.cDoes], thrown = st[S.struck] ? (w.clock[0] - st[S.struck]) / 60 : 9, swings = st[S.fellAt] ? (w.clock[0] - st[S.fellAt]) / 60 : 9, slow = len(w.bodies.vx[i], w.bodies.vy[i]) < 0.3, winds = draws(w);
-  const move = d === COOK.open ? (st[S.cT] < 40 && st[S.phase] === BELL_PHASE.yard ? 'drop' : 'bare') : d === COOK.hammers ? 'hammer' : d === COOK.pleads ? (backsOff(w) ? 'plead' : 'idle') : d === COOK.beaten ? (st[S.cT] < T(st[S.fed] ? 5 : BELL.cook.up) ? 'drop' : 'run') : d === COOK.rushes ? (st[S.rush] === 2 ? 'rush' : 'idle')
+  const move = d === COOK.open ? (st[S.cT] < 40 && st[S.phase] === BELL_PHASE.yard ? 'drop' : 'bare') : d === COOK.hammers ? 'hammer' : d === COOK.pleads ? (backsOff(w) ? 'plead' : st[S.steps] ? 'run' : 'idle') : d === COOK.beaten ? (st[S.cT] < T(st[S.fed] ? 5 : BELL.cook.up) ? 'drop' : 'run') : d === COOK.rushes ? (st[S.rush] === 2 ? 'rush' : 'idle')
     : thrown < smooth || winds >= 0 ? 'splash' : swings < BELL.cook.swing.s ? 'swing' : d === COOK.up || slow ? 'idle' : 'run';
   const t = move === 'splash' ? (thrown < smooth ? BELL.cook.stew.winds + thrown : winds) : move === 'swing' ? swings : st[S.cT] / 60;
   return { i, does: d, move, t, up: d === COOK.up || d === COOK.climbs, lid: !!st[S.lidUp], lids: st[S.lids], hp: at[A.max] ? at[A.hp] / at[A.max] : 1, empty: !!st[S.fed] && st[S.phase] === BELL_PHASE.larder && d !== COOK.hammers && d !== COOK.pleads };
@@ -81,7 +84,9 @@ export function cookStands(w: World, site: BellSite): void {
   does(w, COOK.hammers);
 }
 /** The glass round leg k stands: a shaman holds it, and no Arcane has burst it just now. */
-function glassed(w: World, k: number): boolean { const st = w.bell!.state; return !st[S.glass + k] && (st[S.shaman] > 0 || st[S.shaman + 1] > 0 || st[S.phase] < BELL_PHASE.yard); }
+function glassed(w: World, k: number): boolean { const st = w.bell!.state; return !st[S.glass + k] && (st[S.phase] < BELL_PHASE.yard || (!st[S.shivers] && (st[S.shaman] > 0 || st[S.shaman + 1] > 0))); }
+/** Is body i a shaman who shivers too much to hold his glass: soaked, or chilled? */
+export function shivers(w: World, i: number): boolean { const b = w.bodies; return b.kind[i] === KIND.enemy && b.arch[i] === ARCH.shaman && (soakOf(w, i) > BELL.tower.shivers || b.chill[i] > BELL.tower.shivers || b.frozen[i] > 0); }
 const legOf = (w: World, i: number): number => { const st = w.bell!.state; if (w.bodies.arch[i] === ARCH.bellLeg) for (let k = 0; k < LEGS; k++) if (st[S.leg + k] === i + 1) return k; return -1; };
 function wearsGlass(w: World, k: number, runes: number): void {
   const { state: st, at } = w.bell!, i = st[S.leg + k] - 1;
@@ -89,15 +94,17 @@ function wearsGlass(w: World, k: number, runes: number): void {
   if (at[A.glass + k] < BELL.tower.glass) return;
   at[A.glass + k] = 0; st[S.glass + k] = T(BELL.tower.again); note(w, EV.bellGlass, w.bodies.x[i], w.bodies.y[i], k);
 }
+const shrugs = (w: World, t: number): void => { if (w.clock[0] % 20 === 0) w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: w.bodies.x[t], y: w.bodies.y[t], ev: EV.blocked, text: 'Blocked' }); };
 /** A spell's elements reach body t. True: that is all they do there. */
 export function hitsBell(w: World, t: number, els: Uint8Array, at: number, o: { scale: number; heal: boolean; source: number }): boolean {
   if (!w.bell || t < MAX_SEATS) return false;
   const b = w.bodies, c = (id: number): number => els[at * N_EL + id - 1] * o.scale;
   if (b.arch[t] === ARCH.bellLink) { if (o.source >= 0 && o.source < MAX_SEATS) strips(w, t); return true; }
+  if (isTroll(w, t) && trollEats(w)) { if (!o.heal) shrugs(w, t); return true; }
   const k = legOf(w, t);
   if (k >= 0 && glassed(w, k)) {
     if (!o.heal && c(EL.arcane)) wearsGlass(w, k, c(EL.arcane));
-    if (w.clock[0] % 20 === 0) w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
+    shrugs(w, t);
     return true;
   }
   // Lightning runs through iron, into whoever is under it
@@ -108,6 +115,7 @@ export function hitsBell(w: World, t: number, els: Uint8Array, at: number, o: { 
 export function blowsAtBell(w: World, src: number, t: number, o: Blow): 'took' | undefined {
   if (!w.bell || t < MAX_SEATS || src >= MAX_SEATS) return undefined;
   if (w.bodies.arch[t] === ARCH.bellLink) { strips(w, t); return 'took'; }
+  if (isTroll(w, t) && trollEats(w)) { w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: w.bodies.x[t], y: w.bodies.y[t], ev: EV.blocked, text: 'Blocked' }); return 'took'; }
   const k = legOf(w, t);
   if (k < 0 || !glassed(w, k)) return undefined;
   wearsGlass(w, k, (o.dmg * o.scale) / 60);
@@ -188,7 +196,7 @@ function towerFalls(w: World, site: BellSite): void {
   for (let s = 0; s < MAX_SEATS; s++) { const dx = b.x[s] - t.x, dy = b.y[s] - t.y, d = len(dx, dy); if (stands(w, s) && d < BELL.tower.under) strike(w, i, s, BELL.tower.falls, 14, d > 1e-6 ? dx / d : 0, d > 1e-6 ? dy / d : 1); }
   // (on the side where most of the yard is)
   b.x[i] = t.x - 0.6; b.y[i] = t.y + 3.6; b.kx[i] = b.ky[i] = 0; b.face[i] = 0.25;
-  say(w, SAYS.fell, true); does(w, COOK.open);
+  does(w, COOK.open);
 }
 /** On foot he keeps away from what is after him: the best of eight ways, never into a corner if there is another. */
 function flees(w: World, site: BellSite, from: readonly (readonly [number, number])[], speed: number): void {
@@ -232,10 +240,18 @@ export function tickCook(w: World, site: BellSite): void {
   b.maxHp[i] = at[A.max]; b.hp[i] = at[A.max]; // (what is left of him is at[hp]: bellShare)
   if (shut) b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.chill[i] = 0;
   if (p !== BELL_PHASE.won) lands(w);
-  if (p === BELL_PHASE.larder && at[A.hp] <= 0) { won(w); return; }
+  if (p === BELL_PHASE.larder && at[A.hp] <= 0) {
+    // (everybody looks at him now: not in among the stones of his arch)
+    const a = site.arches[COOKS_ARCH], south = b.y[i] > a.y ? 1 : -1;
+    if (Math.abs(b.x[i] - a.x) < 4.4 && Math.abs(b.y[i] - a.y) < 2.6) b.y[i] = a.y + south * 2.6;
+    won(w); return;
+  }
   if (p === BELL_PHASE.yard && at[A.hp] <= floor + 1e-6) { larderEmpty(w, site); return; }
   for (let k = 0; k < LEGS; k++) if (st[S.glass + k]) st[S.glass + k]--;
   for (let k = 0; k < 2; k++) if (st[S.shaman + k]) { const s = st[S.shaman + k] - 1; if (b.kind[s] !== KIND.enemy || b.hp[s] <= 0 || b.arch[s] !== ARCH.shaman) { st[S.shaman + k] = 0; if (!st[S.shaman] && !st[S.shaman + 1]) for (let q = 0; q < LEGS; q++) if (st[S.leg + q]) note(w, EV.bellGlass, b.x[st[S.leg + q] - 1], b.y[st[S.leg + q] - 1], q); } }
+  const cold = [0, 1].some((k) => st[S.shaman + k] > 0 && shivers(w, st[S.shaman + k] - 1));
+  if (cold && !st[S.shivers]) for (let k = 0; k < LEGS; k++) if (st[S.leg + k] && glassed(w, k)) note(w, EV.bellGlass, b.x[st[S.leg + k] - 1], b.y[st[S.leg + k] - 1], k);
+  st[S.shivers] = +cold;
   tickBurns(w);
   const d = st[S.cDoes], c = BELL.cook, [near] = nearest(w, b.x[i], b.y[i]);
   if (d === COOK.up) {
@@ -250,6 +266,8 @@ export function tickCook(w: World, site: BellSite): void {
     return;
   }
   if (d === COOK.open) {
+    // (once the tower has settled)
+    if (p === BELL_PHASE.yard && st[S.cT] === T(1)) say(w, SAYS.fell, true);
     if (st[S.cT] < T(c.open)) return;
     if (p === BELL_PHASE.yard) { if (st[S.storeys] > 0) does(w, COOK.climbs); else { does(w, COOK.foot); st[S.stewT] = T(1); } return; }
     if (st[S.lids] > 0) st[S.lidUp] = 1;
@@ -262,6 +280,10 @@ export function tickCook(w: World, site: BellSite): void {
   if (d === COOK.pleads) {
     const k = trollAt(w);
     if (k < 0) return;
+    // out from between his arch and the rocks first, where everybody sees what comes
+    const sx = site.gate.x + PLEADS.x, sy = site.gate.y + PLEADS.y;
+    st[S.steps] = +(!backsOff(w) && len(b.x[i] - b.x[k], b.y[i] - b.y[k]) > 12 && len(b.x[i] - sx, b.y[i] - sy) > 0.4);
+    if (st[S.steps]) { const x0 = b.x[i], y0 = b.y[i]; goes(w, i, sx, sy, PLEADS.runs, 2); b.vx[i] = (b.x[i] - x0) * 60; b.vy[i] = (b.y[i] - y0) * 60; return; }
     // (backwards, away from it, and round what is behind him, as long as there is room)
     const x = b.x[i] - b.x[k], y = b.y[i] - b.y[k], away = atan2Turns(y, x);
     b.vx[i] = b.vy[i] = 0; b.face[i] = atan2Turns(-y, -x);
@@ -316,5 +338,5 @@ export const cookHp = (w: World): number => { const at = w.bell!.at; return at[A
 export function bellShare(w: World, i: number): number | undefined {
   if (!w.bell || i < MAX_SEATS) return undefined;
   if (isCook(w, i)) return cookShut(w, i) ? 1 : cookHp(w);
-  return isTroll(w, i) ? (trollOut(w) ? 1 : w.bell.at[A.troll] / BELL.troll.hp) : undefined;
+  return isTroll(w, i) ? (trollOut(w) || trollEats(w) ? 1 : w.bell.at[A.troll] / BELL.troll.hp) : undefined;
 }

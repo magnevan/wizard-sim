@@ -24,6 +24,8 @@ type Ground = (x: number, y: number) => THREE.Vector3;
 const BEAM = 4.3, HAMMER = { x: 1.32, z: 0.42, size: 0.74, high: 0.84 }, BIG = 1.06;
 /** How far back a hammer is drawn (radians), for a slow knock and a quick one; how far a link swings from a blow, and for how long (s) it does. */
 const DRAWN = { slow: 0.34, fast: 0.17 }, SWINGS = 0.17, RINGS = 3.2;
+/** u the logs stand before the middle of the stone that the wall has at its heart, so that none of it shows. */
+const FRONT = 0.3;
 const LOG = { from: 3.75, to: 27, high: 3.1 } as const;
 const smooth = (k: number): number => { const c = Math.max(0, Math.min(1, k)); return c * c * (3 - 2 * c); };
 
@@ -76,7 +78,7 @@ export class BellView {
   private readonly hides: Occluder[] = [];
   private def: World['def'] | null = null; private hp = 1; private hitAt = -9; private t = -1;
 
-  constructor(private readonly parent: THREE.Object3D, stage: THREE.Object3D) {
+  constructor(private readonly parent: THREE.Object3D) {
     this.group.name = 'bell-place';
     const lit = (o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => { const m = new THREE.MeshStandardMaterial({ roughness: 0.95, ...o }); moodLit(m); return m; };
     this.wood = lit({ vertexColors: true, map: grain() }); this.snow = lit({ color: SNOW });
@@ -93,7 +95,7 @@ export class BellView {
     for (const s of [-1, 1]) this.walls.push(this.wall(s));
     this.leaf(-1); this.leaf(1); this.splinters();
     this.tower();
-    this.marks = new BellMarks(stage);
+    this.marks = new BellMarks();
     this.group.add(...this.walls, this.stages, this.gate, this.broken, this.deck, this.pot, this.wreck, this.marks.solid);
   }
   private mesh(g: THREE.BufferGeometry[], mat: THREE.Material): THREE.Mesh { const m = new THREE.Mesh(mergeGeometries(g.map((q) => (q.index ? q.toNonIndexed() : q)))!, mat); m.castShadow = m.receiveShadow = true; m.raycast = () => {}; return m; }
@@ -103,15 +105,15 @@ export class BellView {
     const g = new THREE.Group(), wood: THREE.BufferGeometry[] = [], snow: THREE.BufferGeometry[] = [];
     let k = s > 0 ? 100 : 0;
     for (let x = LOG.from; x < LOG.to; k++) {
-      const r = 0.34 + 0.12 * hash(k * 1.7), post = x === LOG.from, high = post ? LOG.high + 1.1 : LOG.high * (0.86 + 0.3 * hash(k * 6.1)), lean = post ? 0 : (hash(k * 8.3) - 0.5) * 0.09, tilt = (hash(k * 3.1) - 0.5) * 0.08, z = (hash(k * 2.7) - 0.5) * 0.22;
+      const r = 0.34 + 0.12 * hash(k * 1.7), post = x === LOG.from, high = post ? LOG.high + 1.1 : LOG.high * (0.86 + 0.3 * hash(k * 6.1)), lean = post ? 0 : (hash(k * 8.3) - 0.5) * 0.09, tilt = (hash(k * 3.1) - 0.5) * 0.08, z = FRONT + (hash(k * 2.7) - 0.5) * 0.16;
       stake(high, post ? 0.5 : r, k, wood, snow, (q) => q.rotateY(k * 2.1).rotateZ(lean).rotateX(tilt).translate(s * (x + r), 0, z));
       x += r * 1.86 + (hash(k * 4.9) > 0.9 ? 0.18 : 0);
     }
     for (const y of [0.95, 2.15]) for (let n = 0; n < 4; n++) {
-      const a = LOG.from + 0.2 + n * 5.75, b = Math.min(LOG.to, a + 6.1); wood.push(coloured(beam(v(s * a, y + 0.12 * hash(n + y), 0.5), v(s * b, y + 0.12 * hash(n * 3 + y), 0.52), 0.17), BARK[(n + 2) % 5]));
-      for (const x of [a + 0.7, (a + b) / 2, b - 0.8]) for (let q = 0; q < 3; q++) wood.push(coloured(new THREE.TorusGeometry(0.23, 0.055, 5, 9).rotateY(Math.PI / 2).translate(s * (x + q * 0.11), y + 0.06, 0.5), ROPE, 0.9));
+      const a = LOG.from + 0.2 + n * 5.75, b = Math.min(LOG.to, a + 6.1); wood.push(coloured(beam(v(s * a, y + 0.12 * hash(n + y), 0.5 + FRONT), v(s * b, y + 0.12 * hash(n * 3 + y), 0.52 + FRONT), 0.17), BARK[(n + 2) % 5]));
+      for (const x of [a + 0.7, (a + b) / 2, b - 0.8]) for (let q = 0; q < 3; q++) wood.push(coloured(new THREE.TorusGeometry(0.23, 0.055, 5, 9).rotateY(Math.PI / 2).translate(s * (x + q * 0.11), y + 0.06, 0.5 + FRONT), ROPE, 0.9));
     }
-    for (let x = LOG.from + 1, n = 0; x < LOG.to; n++) { const w = 0.7 + 1.1 * hash(n * 3.3 + s); snow.push(new THREE.SphereGeometry(1, 12, 6).scale(w, 0.22 + 0.2 * hash(n + s * 3), 0.6).translate(s * (x + w * 0.6), 0, 0.55 + 0.2 * hash(n))); x += w * 1.7; }
+    for (let x = LOG.from + 1, n = 0; x < LOG.to; n++) { const w = 0.7 + 1.1 * hash(n * 3.3 + s); snow.push(new THREE.SphereGeometry(1, 12, 6).scale(w * 1.15, 0.3 + 0.25 * hash(n + s * 3), 0.62).translate(s * (x + w * 0.6), 0, 0.6 + FRONT + 0.2 * hash(n))); x += w * 1.7; }
     g.add(this.mesh(wood, this.wood), this.mesh(snow, this.snow));
     return g;
   }
@@ -177,7 +179,7 @@ export class BellView {
     this.hides.length = 0; this.group.updateMatrixWorld(true);
     for (const o of this.walls) this.hides.push({ obj: o, box: new THREE.Box3().setFromObject(o), hole: true });
   }
-  hide(): void { this.group.removeFromParent(); this.marks.hide(); this.t = -1; }
+  hide(): void { this.group.removeFromParent(); this.t = -1; }
 
   sync(w: World, alpha: number, drawnAt: (i: number) => readonly [number, number], ground: Ground, headAt: (i: number) => THREE.Vector3 | null, occluders: Occluder[]): void {
     if (!this.group.parent) this.parent.add(this.group);

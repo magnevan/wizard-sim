@@ -82,7 +82,7 @@ export const weaponRunes = (n: number, deep: boolean): number => (n <= 0 ? 0 : d
  * How the current hit is delivered (HIT_KIND), set by the effect code just before it hits, so a
  * death can tell a boulder from an earthquake. Not state: it is set and read within one call.
  */
-export const HIT_KIND = { other: 0, missile: 1, burst: 2, channel: 3, arc: 4, melee: 5, wave: 6 } as const;
+export const HIT_KIND = { other: 0, missile: 1, burst: 2, channel: 3, arc: 4, melee: 5, wave: 6, /** The troll's fists, which throw what they kill. */ smash: 7 } as const;
 let hitKind = 0;
 export function setHitKind(k: number): void { hitKind = k; }
 /** The current hit kind, so a client stepping a second world (the help panel's previews) can put it back afterwards. */

@@ -10,13 +10,13 @@ import lidUrl from '../../../../content/assets/bell/lid.glb?url';
 import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
 import { clearOf } from '../world/relief-map';
-import { holdsLid } from './bell-people';
+import { cookAsks, holdsLid } from './bell-people';
 import { hash } from './fx/math';
 import { simX, simY } from './scene-map';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 const TAU = Math.PI * 2, clamp = (x: number, a = 0, b = 1): number => Math.max(a, Math.min(b, x));
-const PUFFS = 90, DROPS = 60, FLYING = 12, SPLATS = 8, STAYS = 7;
+const PUFFS = 110, DROPS = 60, CLODS = 48, FLYING = 12, SPLATS = 8, STAYS = 7;
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** A lumpy round shade with no hard edge. `ragged`: a splash of stew, with arms. */
@@ -44,37 +44,39 @@ export class BellMarks {
   /** What is lit with the place, and what is drawn over it. */
   readonly solid = new THREE.Group(); private readonly over = new THREE.Group();
   private readonly shades: THREE.Mesh[] = []; private readonly splats: { m: THREE.Mesh; at: number }[] = []; private readonly lane: THREE.Mesh;
-  private readonly puffs: THREE.Sprite[] = []; private readonly drops: THREE.InstancedMesh; private lids: THREE.InstancedMesh | null = null; private readonly dish = new THREE.Group();
+  private readonly puffs: THREE.Sprite[] = []; private readonly drops: THREE.InstancedMesh; private readonly clods: THREE.InstancedMesh; private lids: THREE.InstancedMesh | null = null; private readonly dish = new THREE.Group();
   private readonly shards: THREE.Group[] = [];
-  private readonly flying: Fly[] = []; private had = new Map<number, number>(); private inAir: { x: number; y: number }[] = []; private t = -1; private readonly o = new THREE.Object3D();
+  private readonly flying: Fly[] = []; private had = new Map<number, number>(); private smelt = new Float64Array(MAX_SEATS); private readonly washed = new Float64Array(MAX_SEATS).fill(-9); private inAir: { x: number; y: number }[] = []; private t = -1; private readonly o = new THREE.Object3D();
 
-  constructor(private readonly stage: THREE.Object3D) {
+  constructor() {
     const soft = blot(0, 1), flat = (map: THREE.Texture, color: string): THREE.MeshBasicMaterial => new THREE.MeshBasicMaterial({ map, color, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
     const plane = (): THREE.BufferGeometry => new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-    for (let k = 0; k < 5; k++) this.shades.push(new THREE.Mesh(plane(), flat(soft, '#2b2233')));
+    for (let k = 0; k < 8; k++) this.shades.push(new THREE.Mesh(plane(), flat(soft, '#2b2233')));
     for (let k = 0; k < SPLATS; k++) this.splats.push({ m: new THREE.Mesh(plane(), flat(blot(1, k * 2.7), k % 2 ? '#a8602a' : '#b46c30')), at: -99 });
     this.lane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0), flat(track(), '#3a3550'));
-    const puff = blot(0.6, 4);
+    const puff = blot(0, 4);
     for (let k = 0; k < PUFFS; k++) this.puffs.push(new THREE.Sprite(new THREE.SpriteMaterial({ map: puff, transparent: true, depthWrite: false, rotation: hash(k * 4.7) * TAU })));
     const stew = new THREE.MeshStandardMaterial({ color: '#d9822f', roughness: 0.35, emissive: '#5a2408', emissiveIntensity: 0.35 }); moodLit(stew);
     this.drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), stew, DROPS); this.drops.frustumCulled = false; this.drops.castShadow = true; this.drops.count = 0;
-    for (const m of [...this.shades, ...this.splats.map((s) => s.m), this.lane, ...this.puffs, this.drops]) { m.raycast = () => {}; m.frustumCulled = false; }
+    const earth = new THREE.MeshStandardMaterial({ roughness: 1 }); moodLit(earth);
+    this.clods = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), earth, CLODS); this.clods.castShadow = true; this.clods.count = 0;
+    for (let k = 0; k < CLODS; k++) this.clods.setColorAt(k, new THREE.Color(k % 3 ? (k % 2 ? '#4c3b2e' : '#64503e') : '#e6ecfb'));
+    for (const m of [...this.shades, ...this.splats.map((s) => s.m), this.lane, ...this.puffs, this.drops, this.clods]) { m.raycast = () => {}; m.frustumCulled = false; }
     for (const m of [...this.shades, ...this.splats.map((s) => s.m), this.lane]) m.renderOrder = 1;
-    this.over.add(...this.shades, ...this.splats.map((s) => s.m), this.lane, ...this.puffs); this.solid.add(this.drops, this.dish);
+    this.over.add(...this.shades, ...this.splats.map((s) => s.m), this.lane, ...this.puffs); this.solid.add(this.drops, this.clods, this.dish, this.over);
     const load = (url: string, use: (s: THREE.Group) => void): void => { void modelLoader().loadAsync(url).then(({ scene }) => { scene.traverse((o) => { const m = o as THREE.Mesh; o.raycast = () => {}; if (m.isMesh) { m.castShadow = m.receiveShadow = true; moodLit(m.material as THREE.Material); } }); use(scene); }).catch((e) => console.warn(`no ${url} to draw`, e)); };
     load(lidUrl, (s) => { s.updateMatrixWorld(true); let src: THREE.Mesh | null = null; s.traverse((o) => { if (!src && (o as THREE.Mesh).isMesh) src = o as THREE.Mesh; }); if (!src) return; const m: THREE.Mesh = src; this.lids = new THREE.InstancedMesh(m.geometry.clone().applyMatrix4(m.matrixWorld), m.material, 24); this.lids.castShadow = this.lids.receiveShadow = true; this.lids.frustumCulled = false; this.lids.raycast = () => {}; this.lids.count = 0; this.solid.add(this.lids); });
     load(dishUrl, (s) => this.dish.add(s));
   }
   /** The pots of fire they drop are the Cook's, small. */
   pots(s: THREE.Group): void { for (let k = 0; k < 10; k++) { const p = s.clone(); p.scale.setScalar(0.42); p.visible = false; this.shards.push(p as THREE.Group); this.solid.add(p); } }
-  hide(): void { this.over.removeFromParent(); }
 
   sync(w: World, alpha: number, drawnAt: (i: number) => readonly [number, number], ground: Ground, headAt: (i: number) => THREE.Vector3 | null, high: number): void {
-    if (!this.over.parent) this.stage.add(this.over);
     const t = (w.clock[0] + alpha) / 60, dt = this.t < 0 || t < this.t ? 0 : Math.min(0.1, t - this.t), site = bellSite(w), cook = cookNow(w), troll = trollNow(w), rush = rushNow(w), o = this.o;
-    if (t < this.t || dt === 0 && this.t < 0) { this.flying.length = 0; this.had.clear(); this.inAir = []; for (const s of this.splats) s.at = -99; }
+    if (t < this.t || dt === 0 && this.t < 0) { this.flying.length = 0; this.had.clear(); this.inAir = []; for (const s of this.splats) s.at = -99; this.smelt.fill(0); this.washed.fill(-9); }
     this.t = t;
-    let np = 0, nd = 0, ns = 0;
+    let np = 0, nd = 0, ns = 0, nc = 0;
+    const clod = (x: number, y: number, z: number, s: number, turn: number): void => { if (nc >= CLODS) return; o.position.set(x, y, z); o.rotation.set(turn, turn * 1.7, turn * 0.6); o.scale.set(s, s * 0.7, s * 0.85); o.updateMatrix(); this.clods.setMatrixAt(nc++, o.matrix); };
     const puff = (x: number, y: number, z: number, size: number, opacity: number, color: string): void => { const p = this.puffs[np]; if (!p || opacity < 0.01) return; np++; p.visible = true; p.position.set(x, y, z); p.scale.setScalar(size); p.material.opacity = opacity; p.material.color.set(color); };
     const drop = (x: number, y: number, z: number, s: number): void => { if (nd >= DROPS) return; o.position.set(x, y, z); o.rotation.set(x * 3, y * 2, z); o.scale.set(s, s * 0.85, s); o.updateMatrix(); this.drops.setMatrixAt(nd++, o.matrix); };
     const shade = (x: number, y: number, r: number, opacity: number): void => { const m = this.shades[ns]; if (!m) return; ns++; const g = ground(x, y); m.visible = true; m.position.set(g.x, g.y + clearOf(g.x, g.z) + 0.04, g.z); m.scale.setScalar(r); (m.material as THREE.MeshBasicMaterial).opacity = opacity; };
@@ -97,13 +99,24 @@ export class BellMarks {
     }
     // the smell of supper, over whoever has it on them
     for (let s = 0; s < MAX_SEATS; s++) {
-      const k = smellOf(w, s); if (k <= 0 || !w.seats.active[s]) continue;
-      const [x, y] = drawnAt(s), g = ground(x, y).clone();
-      for (let n = 0; n < 6; n++) { const u = (t * 0.55 + n / 6) % 1; puff(g.x + 0.32 * Math.sin(u * 6 + n * 2.1), g.y + 1.1 + u * 2.6, g.z - 0.1, 0.35 + 0.55 * u, 0.55 * Math.sin(u * Math.PI) * (0.35 + 0.65 * k), n % 2 ? '#e8a24a' : '#f3c67e'); }
+      const k = smellOf(w, s), had = this.smelt[s]; this.smelt[s] = k;
+      if (!w.seats.active[s]) continue;
+      if (had > 0.02 && !k && w.bodies.wet[s] > 0) this.washed[s] = t;
+      const [x, y] = drawnAt(s), g = ground(x, y).clone(), gone = (t - this.washed[s]) / 0.9;
+      // washed off: it goes up in one puff
+      if (gone >= 0 && gone < 1) for (let n = 0; n < 12; n++) { const a = (n / 12) * TAU, far = 0.3 + 1.1 * (1 - (1 - gone) ** 2); puff(g.x + Math.cos(a) * far, g.y + 1.2 + 0.6 * hash(n * 3) + 1.2 * gone, g.z + Math.sin(a) * far * 0.7, 1 + 1.3 * gone, 0.95 * (1 - gone), n % 3 ? '#f4f0ea' : '#e2b273'); }
+      if (k <= 0) continue;
+      for (let n = 0; n < 7; n++) { const u = (t * 0.5 + n / 7) % 1; puff(g.x + 0.34 * Math.sin(u * 6 + n * 2.1), g.y + 1.5 + u * 2.9, g.z - 0.1, 0.7 + 0.9 * u, 0.7 * Math.sin(u * Math.PI) * (0.35 + 0.65 * k), n % 2 ? '#e0a45c' : '#f6dcae'); }
       for (let n = 0; n < 3; n++) drop(g.x + 0.34 * Math.cos(n * 2.3), g.y + 1.05 + 0.35 * n, g.z + 0.38, 0.09);
     }
-    // the troll's fists: dust, and clods of snow
-    const lands = (x: number, y: number, age: number, r: number): void => { if (age < 0 || age > 0.7) return; const g = ground(x, y).clone(), u = age / 0.7; for (let k = 0; k < 14; k++) { const a = (k / 14) * TAU + hash(k) * 0.4, far = r * (0.3 + 0.75 * (1 - (1 - u) ** 2.5)) * (0.75 + 0.4 * hash(k * 3)); puff(g.x + Math.cos(a) * far, g.y + 0.25 + 0.7 * u * hash(k * 5), g.z + Math.sin(a) * far * 0.8, 0.7 + 1.1 * u, 0.75 * (1 - u) ** 1.3, k % 3 ? '#dfe4f2' : '#8f8494'); } };
+    // the troll's fists: earth and snow thrown up out of a dark hollow, and the dust of it
+    const lands = (x: number, y: number, age: number, r: number): void => {
+      if (age < 0 || age > 1.3) return;
+      const g = ground(x, y).clone(), u = Math.min(1, age / 0.9);
+      shade(x, y, r * 0.62, 0.55 * clamp((1.3 - age) / 0.6)); shade(x, y, r * 0.3, 0.5 * clamp((1.3 - age) / 0.6));
+      for (let k = 0; k < 24; k++) { const a = (k / 24) * TAU + hash(k * 3.1), v = r * (0.7 + 1.1 * hash(k * 5.3)), h = Math.max(0.05, 0.2 + (4 + 5 * hash(k * 2.9)) * age - 11 * age * age); clod(g.x + Math.cos(a) * (0.15 + 1.3 * hash(k * 9.7) + v * Math.min(age, 0.75)), g.y + h, g.z + Math.sin(a) * (0.15 + 1.3 * hash(k * 9.7) + v * Math.min(age, 0.75)) * 0.8, (0.13 + 0.17 * hash(k * 7.7)) * clamp((1.3 - age) * 4), Math.min(age, 0.8) * (4 + 6 * hash(k)) + k); }
+      if (u < 1) for (let k = 0; k < 18; k++) { const a = (k / 18) * TAU + hash(k) * 0.4, far = r * (0.25 + 0.85 * (1 - (1 - u) ** 2.5)) * (0.75 + 0.4 * hash(k * 3)); puff(g.x + Math.cos(a) * far, g.y + 0.3 + 1.1 * u * hash(k * 5), g.z + Math.sin(a) * far * 0.8, 1.3 + 1.9 * u, 0.85 * (1 - u) ** 1.2, k % 3 === 0 ? '#5d4f45' : k % 3 === 1 ? '#8b8390' : '#cfd4e6'); }
+    };
     if (troll) {
       const [x, y] = drawnAt(troll.i), f = w.bodies.face[troll.i] * TAU;
       if (troll.does === TROLL.batters) { const c = BELL.troll.batter, a = site.arches[troll.arch], n = (troll.t + alpha / 60) % c.s; lands(a.x + BELL_LINK.x, a.y + 1.2, n - c.lands, c.r); if (n > 0.3 && n < c.lands) shade(a.x + BELL_LINK.x, a.y + 1.2, c.r, 0.2 * ((n - 0.3) / (c.lands - 0.3))); }
@@ -124,21 +137,21 @@ export class BellMarks {
     // what it knocked out of his hands
     this.dish.visible = troll?.does === TROLL.laps; if (troll && this.dish.visible) { const f = w.bodies.face[troll.i] * TAU, [x, y] = drawnAt(troll.i), g = ground(x + Math.cos(f) * 2.3, y + Math.sin(f) * 2.3); this.dish.position.copy(g); this.dish.scale.setScalar(1.3); for (let k = 0; k < 5; k++) drop(g.x + 0.45 * Math.cos(k * 1.3), g.y + 0.32, g.z + 0.45 * Math.sin(k * 1.3), 0.24); }
     for (let k = np; k < PUFFS; k++) this.puffs[k].visible = false; for (let k = ns; k < this.shades.length; k++) this.shades[k].visible = false;
-    this.drops.count = nd; this.drops.instanceMatrix.needsUpdate = true;
+    this.clods.count = nc; this.clods.instanceMatrix.needsUpdate = true; this.drops.count = nd; this.drops.instanceMatrix.needsUpdate = true;
   }
   /** The lids: on their heads, or knocked off and on their way. */
   private covers(w: World, cook: ReturnType<typeof cookNow>, rush: ReturnType<typeof rushNow>, headAt: (i: number) => THREE.Vector3 | null, drawnAt: (i: number) => readonly [number, number], ground: Ground, dt: number): void {
     const o = this.o, own = holdsLid(w), on = new Map<number, number>(); let n = 0;
     if (cook?.lid && !cook.up) on.set(cook.i, 1.45);
     for (const r of rush?.who ?? []) if (r.lid) on.set(r.i, 1);
-    for (const [i, size] of this.had) if (!on.has(i) && w.bodies.kind[i]) { const [x, y] = drawnAt(i), g = ground(x, y), a = (0.55 + 0.4 * hash(i * 3.7 + w.clock[0])) * TAU; // (as he gives up it only rolls off behind him: in the air it would hide him from the close view)
-      const last = i === cook?.i && cook.does === COOK.beaten; this.flying.push(last ? { x: g.x - 1.9, y: g.y + 0.7, z: g.z - 1.2, vx: -1.2, vy: 1, vz: -0.8, t: 0, size, spin: 2 } : { x: g.x, y: g.y + 2, z: g.z, vx: Math.cos(a) * 5, vy: 8 + 2 * hash(i), vz: Math.sin(a) * 5, t: 0, size, spin: 6 + 5 * hash(i * 2) }); }
+    for (const [i, size] of this.had) if (!on.has(i) && w.bodies.kind[i]) { const [x, y] = drawnAt(i), g = ground(x, y), a = (0.55 + 0.4 * hash(i * 3.7 + w.clock[0])) * TAU; // (as he gives up it lies beside him: everything stops there, and it would hang in the air)
+      const last = i === cook?.i && cook.does === COOK.beaten; this.flying.push(last ? { x: g.x - 2.1, y: g.y + 0.09, z: g.z + 0.9, vx: 0, vy: 0, vz: 0, t: 0, size, spin: 0 } : { x: g.x, y: g.y + 2, z: g.z, vx: Math.cos(a) * 5, vy: 8 + 2 * hash(i), vz: Math.sin(a) * 5, t: 0, size, spin: 6 + 5 * hash(i * 2) }); }
     this.had = on;
     while (this.flying.length > FLYING) this.flying.shift();
     if (!this.lids) return;
     for (const [i, size] of on) {
       if (own && i === cook?.i) continue;
-      const h = headAt(i), yaw = -w.bodies.face[i] * TAU, runs = rush?.does === RUSHES.run, asks = i === cook?.i && cook.move === 'plead'; if (!h) continue;
+      const h = headAt(i), yaw = -w.bodies.face[i] * TAU, runs = rush?.does === RUSHES.run, asks = i === cook?.i && cookAsks(w); if (!h) continue;
       // (pushed back on his head while he pleads: his face and his hands do the asking)
       o.position.set(h.x - (asks ? Math.cos(yaw) * 0.4 : 0), h.y + (asks ? -0.1 : 0.05), h.z + (asks ? Math.sin(yaw) * 0.4 : 0)); o.quaternion.setFromAxisAngle(UP, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), runs ? -0.4 : asks ? 0.75 : -0.12)); o.scale.setScalar(size * 1.05); o.updateMatrix(); this.lids.setMatrixAt(n++, o.matrix);
     }

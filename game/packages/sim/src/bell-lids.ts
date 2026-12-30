@@ -18,7 +18,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { clipRay, damageWall } from './walls';
 import { EV, KIND, MAX_SEATS, MAX_WALLS, TERRAIN, type World } from './world';
 
-export const RUSH = { gathers: 1.5, /** u from the gate he backs off to first. */ off: 6.5, /** u to whoever he runs at, and s he takes at most to get as near. */ from: 11, waits: 6, shakes: 1, /** Share of the shaking that they still turn. */ tracks: 0.65, speed: 9, least: 14, past: 7, hurts: 16, cook: 20, throws: 13, crash: 1.5, pots: 4.5, many: [5, 6, 8, 9] as readonly number[] } as const;
+export const RUSH = { gathers: 1.5, /** u from the gate he backs off to first. */ off: 6.5, /** u to whoever he runs at, and s he takes at most to get as near. */ from: 11, waits: 6, /** u from their places that they count as gathered, and u from the Cook that one of them counts as the rush. */ close: 1.3, with: 3, shakes: 1, /** Share of the shaking that they still turn. */ tracks: 0.65, speed: 9, least: 14, past: 7, hurts: 16, cook: 20, throws: 13, crash: 1.5, pots: 4.5, many: [5, 6, 8, 9] as readonly number[] } as const;
 /** What they are at. */
 export const RUSHES = { gather: 0, shake: 1, run: 2, crash: 3 } as const;
 /** Set in rushHit once they have run into the troll. */
@@ -64,6 +64,7 @@ export function swatted(w: World, x: number, y: number, r: number): void {
 export function lidsBack(w: World): void {
   const st = w.bell!.state, b = w.bodies, many = st[S.lids] > 0 ? Math.ceil(by(RUSH.many, w) * 0.6) : 0;
   let have = 0;
+  clears(w);
   for (let k = 0; k < LIDS; k++) {
     const i = st[S.runner + k] - 1;
     if (i < 0) continue;
@@ -73,6 +74,9 @@ export function lidsBack(w: World): void {
   }
   goesTo(w, RUSHES.gather);
 }
+
+/** Whoever has fallen is none of them any more. */
+function clears(w: World): void { const st = w.bell!.state, b = w.bodies; for (let k = 0; k < LIDS; k++) { const i = st[S.runner + k] - 1; if (i >= 0 && (b.kind[i] !== KIND.enemy || b.hp[i] <= 0)) st[S.runner + k] = 0; } }
 
 /** One step of body i along the rush. False: something has stopped it. */
 function runs(w: World, i: number, dx: number, dy: number): boolean {
@@ -90,9 +94,10 @@ function runs(w: World, i: number, dx: number, dy: number): boolean {
 /** One step of the rush, while the Cook is up. */
 export function tickLids(w: World, site: BellSite): void {
   const { state: st, at } = w.bell!, b = w.bodies, c = cookBody(w), t = ++st[S.rushT];
-  for (let k = 0; k < LIDS; k++) { const i = st[S.runner + k] - 1; if (i >= 0 && (b.kind[i] !== KIND.enemy || b.hp[i] <= 0)) st[S.runner + k] = 0; }
+  clears(w);
   const dx = cosTurns(at[A.ga]), dy = sinTurns(at[A.ga]), held = b.frozen[c] || b.stun[c];
   const forms = (speed: number): void => { for (let k = 0; k < LIDS; k++) { const i = st[S.runner + k] - 1; if (i < 0) continue; const [side, back] = place(k); goes(w, i, b.x[c] - dx * back - dy * side, b.y[c] - dy * back + dx * side, speed, 2); b.face[i] = at[A.ga]; } };
+  const together = (): boolean => { for (let k = 0; k < LIDS; k++) { const i = st[S.runner + k] - 1; if (i < 0) continue; const [side, back] = place(k); if (len(b.x[c] - dx * back - dy * side - b.x[i], b.y[c] - dy * back + dx * side - b.y[i]) > RUSH.close) return false; } return true; };
   const [s] = nearest(w, b.x[c], b.y[c], (q) => inYard(w, site, q));
   const d = s < 0 ? 0 : len(b.x[s] - b.x[c], b.y[s] - b.y[c]), far = s >= 0 && (d > RUSH.from || (d > 1 && clipRay(w, b.x[c], b.y[c], (b.x[s] - b.x[c]) / d, (b.y[s] - b.y[c]) / d, d, -1, true)[0] < d - 0.6));
   const aims = (): void => {
@@ -111,7 +116,7 @@ export function tickLids(w: World, site: BellSite): void {
       if (s >= 0) aims();
       forms(6.5); b.face[c] = at[A.ga];
       // (blind, but not fools: with nobody in the yard to run at they stay as they are)
-      if (t >= T(RUSH.gathers) && s >= 0 && (!far || t >= T(RUSH.waits)) && !held && st[S.does] === TROLL.licks) goesTo(w, RUSHES.shake);
+      if (t >= T(RUSH.gathers) && s >= 0 && ((!far && together()) || t >= T(RUSH.waits)) && !held && st[S.does] === TROLL.licks) goesTo(w, RUSHES.shake);
       return;
     case RUSHES.shake:
       if (s >= 0 && t < T(RUSH.shakes * RUSH.tracks)) aims();
@@ -124,7 +129,8 @@ export function tickLids(w: World, site: BellSite): void {
       let into = false;
       const steps = (i: number): boolean => {
         if (!runs(w, i, dx, dy)) return false;
-        if (sits && len(b.x[i] - b.x[troll], b.y[i] - b.y[troll]) < b.r[troll] + b.r[i] + 0.4) into = true;
+        // (one who straggles behind bumps into it, and that is all)
+        if (sits && (i === c || len(b.x[i] - b.x[c], b.y[i] - b.y[c]) < RUSH.with) && len(b.x[i] - b.x[troll], b.y[i] - b.y[troll]) < b.r[troll] + b.r[i] + 0.4) into = true;
         for (let q = 0; q < MAX_SEATS; q++) {
           const hx = b.x[q] - b.x[i], hy = b.y[q] - b.y[i], d = len(hx, hy);
           if (st[S.rushHit] & (1 << q) || b.kind[q] !== KIND.wizard || b.downed[q] || !w.seats.active[q] || d > b.r[i] + b.r[q] + 0.3) continue;

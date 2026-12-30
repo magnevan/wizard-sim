@@ -15,6 +15,8 @@ import { spawnEnemy } from './spawn';
 import { EV, KIND, MAX_SEATS, type World } from './world';
 
 export interface ArchNow { readonly x: number; readonly y: number; readonly wrapped: boolean; /** Of the knocking, 0 to 1. */ readonly knocks: number; /** Who knocks (-1: nobody); a goblin does it fast. */ readonly by: number; /** Ticks since a knock last landed, and since it rang out; -1: not yet. */ readonly struck: number; /** It swings, until the troll has got there. */ readonly calls: boolean }
+/** u south of an arch that somebody stands with a hand on its hammer. */
+const AT_LOG = 1.35;
 const beat = (seat: boolean): number => (seat ? BELL.knock.slow : BELL.knock.fast), whole = (seat: boolean): number => (seat ? BELL.knock.slow * BELL.knock.knocks : BELL.knock.goblin);
 export function archesNow(w: World, site: BellSite): ArchNow[] {
   const st = w.bell!.state;
@@ -40,6 +42,11 @@ export function tickArches(w: World, site: BellSite): void {
     if (who < 0) { st[S.done + k] = 0; continue; }
     if (st[S.done + k]) continue;
     const seat = who < MAX_SEATS;
+    // (up to the log, for whoever stands still beside it: a hand reaches it then)
+    if (seat && len(w.bodies.vx[who], w.bodies.vy[who]) < 0.2) {
+      const b = w.bodies, dx = Math.max(a.x + 0.5, Math.min(a.x + 1.9, b.x[who])) - b.x[who], dy = a.y + AT_LOG - b.y[who], d = len(dx, dy), u = Math.min(d, 1.6 / 60);
+      if (d > 0.02) { b.x[who] += (dx / d) * u; b.y[who] += (dy / d) * u; }
+    }
     if (++st[S.prog + k] % beat(seat) === 0) { st[S.rung + k] = w.clock[0]; note(w, st[S.wrapped + k] ? EV.bellThud : EV.bellKnock, a.x + LINK.x, a.y + LINK.y, k, who); }
     if (st[S.prog + k] < whole(seat)) continue;
     st[S.prog + k] = 0; st[S.done + k] = 1; st[S.by + k] = -1;

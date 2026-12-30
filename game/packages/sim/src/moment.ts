@@ -39,7 +39,7 @@ export const MOMENTS = {
   /** Vidar's class sees the village slide, and he saws on; it runs, and he calls after it; and his staff breaks (class.ts). */
   slides: { id: 19, clip: 'looks', s: 5 }, runs: { id: 20, clip: 'shouts', s: 4 }, staffBreaks: { id: 21, clip: 'breaks', s: 4 },
   /** The troll comes through the Cook's gate; out of his empty larder; sits down in the gateway with his ladle; and the Cook drops it (bell.ts). */
-  gateFalls: { id: 22, clip: 'sniff', s: 2.6 }, larderEmpty: { id: 23, clip: 'sniff', s: 5.2 }, sitsDown: { id: 24, clip: 'lick', s: 3 }, kitchenShut: { id: 25, clip: 'drop', s: 3 },
+  gateFalls: { id: 22, clip: 'sniff', s: 2.6 }, larderEmpty: { id: 23, clip: 'sniff', s: 5.2 }, sitsDown: { id: 24, clip: 'lick', s: 3 }, kitchenShut: { id: 25, clip: 'drop', s: 3 }, takesLadle: { id: 26, clip: 'take', s: 2.9 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES: MomentName[] = [];

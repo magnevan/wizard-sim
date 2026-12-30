@@ -54,7 +54,8 @@ export class RunKeeper {
     const run = runView(data, (s) => this.seats[s]?.name ?? '', (s) => !!this.seats[s]?.mine);
     return run.seats.length ? { land: this.land, title: this.title, run } : null;
   }
-  past(): ReturnType<typeof pastRuns> { return pastRuns(); }
+  /** The lands before this one. */
+  past(): ReturnType<typeof pastRuns> { return pastRuns().filter((r) => r.land !== this.land); }
   /** The land is over: keep what later ones are compared with. How it went, if there is enough to tell. */
   close(): Went | null {
     const got = this.look();

@@ -135,6 +135,18 @@ describe("a run's statistics", () => {
     expect(run.data.seats[0]!.spells.Heal.runes).toBe(1);
   });
 
+  it('take a turret set up long before the fight into it, once it hits', () => {
+    const { w, run } = pair();
+    w.bodies.x[1] = 40;
+    cast(w, run, ['sigil', 'fire'], BTN.force, 1, 1, 420);
+    const s = run.data.seats[0]!, at = Object.values(s.spells).find((x) => x.shape === 'turret')!;
+    expect(at.fought).toBe(0);
+    spawnEnemy(w, ARCH.brute, 4, 0);
+    cast(w, run, [], 0, 1, 0, 300);
+    expect(at.damage).toBeGreaterThan(0);
+    expect([at.fought, s.foughtWith[EL.fire]]).toEqual([1, 1]);
+  });
+
   it('tell casts in a fight from casts between fights', () => {
     const { w, run } = pair();
     w.bodies.x[1] = 40;

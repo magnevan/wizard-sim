@@ -85,7 +85,11 @@ export const attacks = (s: Seat): Spell[] => s.spells.filter((x) => x.hurts && x
 /** Names among friends, "you" alone. */
 const voice = (r: Run, s: Seat): { who: string; whose: string; them: string; their: string; co: boolean } => (r.seats.length > 1 ? { who: s.who, whose: `${s.who}’s`, them: 'them', their: 'their', co: true } : { who: 'you', whose: 'your', them: 'you', their: 'your', co: false });
 /** That wizard's own lands before this one. */
-const own = (s: Seat, past: readonly PastRun[]): Record<string, [number, number]>[] => past.flatMap((p) => p.seats.filter((x) => (s.me ? x.me : !x.me && x.who === s.who)).map((x) => x.spells));
+const own = (r: Run, s: Seat, past: readonly PastRun[]): Record<string, [number, number]>[] => {
+  // (friends on one machine are all "me": there the names tell them apart)
+  const one = (l: readonly { me: boolean }[]): boolean => l.filter((x) => x.me).length === 1;
+  return past.flatMap((p) => p.seats.filter((x) => x.me === s.me && ((s.me && one(r.seats) && one(p.seats)) || x.who === s.who)).map((x) => x.spells));
+};
 
 /** How large a part of their fighting casts other wizards give a spell (0: nobody else is known). */
 function usual(r: Run, s: Seat, past: readonly PastRun[], title: string): number {
@@ -118,10 +122,10 @@ export function findings(r: Run, past: readonly PastRun[]): Finding[] {
     const g = falls.slice(most[1], most[2] + 1), by: Record<string, number> = {};
     for (const f of g) by[f.foe] = (by[f.foe] ?? 0) + 1;
     const [foe, n] = Object.entries(by).sort((a, b) => b[1] - a[1])[0], t = Math.round((g.at(-1)!.tick - g[0].tick) / S);
-    add(2.5 + most[0] / 8, 'graves', most[0], t < 100 ? `falls in ${t} seconds` : `falls in ${W(Math.ceil(t / 60))} minutes`, `From ${clock(g[0].tick)}. ${n === g.length ? 'All' : cap(W(n))} to ${manyFoes(foe)}.`, -1, true);
+    add(2.5 + most[0] / 8, 'graves', most[0], t < 100 ? `falls in ${t} seconds` : `falls in ${W(Math.ceil(t / 60))} minutes`, `From ${clock(g[0].tick - r.from)}. ${n === g.length ? 'All' : cap(W(n))} to ${manyFoes(foe)}.`, -1, true);
   }
   r.seats.forEach((s, i) => {
-    const v = voice(r, s), before = own(s, past), at = attacks(s), known = before.length >= KNOWN;
+    const v = voice(r, s), before = own(r, s, past), at = attacks(s), known = before.length >= KNOWN;
     const best = [...at].sort((a, b) => b.best - a.best)[0];
     if (best && best.best >= 5) {
       const was = Math.max(0, ...before.flatMap((o) => Object.values(o).map((x) => x[1]))), record = known && was > 0 && best.best > was;
@@ -133,11 +137,11 @@ export function findings(r: Run, past: readonly PastRun[]): Finding[] {
     const [foe, hurt] = Object.entries(s.takenBy).sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
     if (s.taken >= 200 && hurt / s.taken > 0.42) {
       const fb = s.falls.filter((f) => f.foe === foe).length;
-      add((hurt / s.taken) * 4, 'foe', pct(hurt / s.taken), `of ${v.whose} hurt came from ${manyFoes(foe)}`, fb ? `They caused ${fb === s.falls.length && fb > 1 ? 'all' : W(fb)} of ${W(s.falls.length)} falls.` : `${N(hurt)} damage.`, i, true);
+      add((hurt / s.taken) * 4, 'foe', pct(hurt / s.taken), `of ${v.whose} hurt came from ${manyFoes(foe)}`, fb ? s.falls.length === 1 ? 'They caused the only fall.' : `They caused ${fb === s.falls.length ? 'all' : W(fb)} of ${W(s.falls.length)} falls.` : `${N(hurt)} damage.`, i, true);
     }
     const bare = s.falls.filter((f) => f.bare < 0 || f.bare > 15).length;
     if (s.falls.length >= 4 && bare / s.falls.length >= 0.7) add(3.2, 'bare', `${bare} of ${s.falls.length}`, 'falls came unprotected', s.cover.plain > 0.2 ? `A plain Ward was up in ${pct(s.cover.plain)} of the fights, but not then.` : 'No plain ward, rocks or shield was up.', i, true);
-    if (s.bestSave) add(s.bestSave.hp < 50 ? 2.6 : 1.2, 'saved', Math.ceil(s.bestSave.hp), `health left at ${clock(s.bestSave.tick)}, thanks to protection`, `It had just kept off ${N(s.bestSave.amount)}. Without it ${v.who} would have fallen.`, i);
+    if (s.bestSave) add(s.bestSave.hp < 50 ? 2.6 : 1.2, 'saved', Math.ceil(s.bestSave.hp), `health left at ${clock(s.bestSave.tick - r.from)}, thanks to protection`, `It had just kept off ${N(s.bestSave.amount)}. Without it ${v.who} would have fallen.`, i);
     if (known) for (const x of at) {
       const m = Math.max(0, ...before.map((o) => o[x.title]?.[0] ?? 0));
       if (x.fought >= 8 && x.fought > m * 3) add(1 + (x.fought / Math.max(5, m * 3)) * 0.45, 'fresh', `${x.fought}×`, `${x.title} in fights`, m ? `Never more than ${W(m)} on the lands before.` : `${cap(v.who)} didn’t cast it once on the lands before.`, i, false, x.title);
@@ -233,7 +237,7 @@ export function guard(r: Run, s: Seat): Guard {
   }
   const bare = Object.entries(s.bareBy).sort((p, q) => q[1] - p[1])[0];
   if (bare && bare[1] >= 20) tale.push(['foe', `<b>${cap(manyFoes(bare[0]))} did ${N(bare[1])} damage with nothing in the way,</b> ${pct(bare[1] / Math.max(1, s.taken))} of all ${v.who} took.`]);
-  if (s.bestSave) tale.push(['saved', `<b>At ${clock(s.bestSave.tick)} protection kept ${v.them} on ${v.their} feet:</b> ${Math.ceil(s.bestSave.hp)} health left, just after it had kept off ${N(s.bestSave.amount)}.`]);
+  if (s.bestSave) tale.push(['saved', `<b>At ${clock(s.bestSave.tick - r.from)} protection kept ${v.them} on ${v.their} feet:</b> ${Math.ceil(s.bestSave.hp)} health left, just after it had kept off ${N(s.bestSave.amount)}.`]);
   const f = s.falls.map((x) => x.bare), none = f.filter((x) => x < 0 || x > 15).length, late = f.filter((x) => x > 0 && x <= 15).length;
   if (f.length) tale.push(['close', `<b>${W2} fell ${times(f.length)}${f.length > 1 ? ':' : ','}</b> ${([[none, 'unprotected'], [late, 'just after a ward ended'], [f.length - none - late, 'with a ward or rocks still up']] as [number, string][]).filter(([n]) => n).map(([n, t]) => (f.length > 1 ? `${W(n)} ` : '') + t).join(', ')}.`]);
   const worn = ([['Life ward', s.cover.life], ['Plain ward', s.cover.plain], ['Element ward', s.cover.element], ['Floating rocks', s.cover.stone], ['Raised shield', s.cover.guard]] as [string, number][]).filter((x) => x[1] >= 0.005).sort((a, b) => b[1] - a[1]);

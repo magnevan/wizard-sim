@@ -17,6 +17,9 @@ const isRun = (r: unknown): r is PastRun => {
 export function pastRuns(): PastRun[] {
   try { const l = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown; return Array.isArray(l) ? l.filter(isRun) : []; } catch { return []; }
 }
+/** One entry a land: of two stretches on the same one (a reload, a restart) the longer stays. */
 export function keepRun(run: PastRun): void {
-  try { localStorage.setItem(KEY, JSON.stringify([...pastRuns(), run].slice(-MOST))); } catch { /* storage blocked: the next page has less to compare with */ }
+  const all = pastRuns(), same = all.find((r) => r.land === run.land);
+  if (same && same.ticks > run.ticks) return;
+  try { localStorage.setItem(KEY, JSON.stringify([...all.filter((r) => r !== same), run].slice(-MOST))); } catch { /* storage blocked: the next page has less to compare with */ }
 }

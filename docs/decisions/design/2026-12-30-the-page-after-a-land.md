@@ -12,7 +12,7 @@ topic: World, map and story
 - **The numbers in short** for each wizard: favorite spell, shape and element, damage, falls.
 - **Look closer**: spells, protection, elements, enemies, time, and what friends did for each other.
 
-The next land waits until **Go on** (or Enter). In a match each player goes on by themselves and the match starts when all have. There the page goes on by itself once it has been up for 75 s and the land is ready, since a seat that isn't ready after 90 s is given up.
+The next land waits until **Go on** (or Enter). In a match each player goes on by themselves and the match starts when all have. There the page goes on by itself once it has been up for 75 s and the land is ready, since a seat that isn't ready after 90 s is given up. A match started from the menu instead of the lobby waits for nobody, so there the page goes away as soon as the land is ready.
 
 A land shows no page if it lasted under 90 s or had no fight. The last 20 lands of 5 minutes or more are kept in this browser, only to compare with.
 

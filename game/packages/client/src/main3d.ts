@@ -316,7 +316,7 @@ async function boot(): Promise<void> {
       const was = run?.close();
       run?.begin(world, true);
       // (the host's word of the next land can be here before our own world had left this one)
-      if (was && net!.began.party?.road && was.land !== world.def.id) { walkedFrom = was.land; afterLand(was); }
+      if (was && walkedFrom !== was.land && net!.began.party?.road && was.land !== world.def.id) { walkedFrom = was.land; afterLand(was); }
       const { match, seat, tunes, ...at } = net!.began;
       log?.beginOnline({ ...at, runes: optOn('runes') }, { match, seat, tunes });
       s.onConfirm = (t, inputs, after) => { log?.confirmed(t, inputs, after); run?.confirmed(t); };
@@ -371,6 +371,8 @@ async function boot(): Promise<void> {
   };
   /** The page after a land takes this long at most in a match with others (ms): a page that isn't ready within a minute and a half loses its seat (net/netplay.ts HELD_MS). */
   const AFTER_MOST = 75_000;
+  /** With no next land after this long (ms) they may leave the page: the load may have failed. */
+  const AFTER_LATE = 20_000;
   /** The land as they walk out of it, before the screen goes dark: the page's picture. */
   const pictureOfLeaving = (): void => {
     void import('./after-land').catch(() => undefined);
@@ -393,10 +395,11 @@ async function boot(): Promise<void> {
   const afterHolds = (): boolean => !!after && world.def.id !== after.land;
   const afterFrame = (now: number, busy: boolean): void => {
     if (!after) return;
-    if (!afterHolds()) { if (walkedFrom !== after.land) afterDone(); else after.page.frame(0, false); return; } // (no next land came: they are let go again)
+    if (!afterHolds()) { if (walkedFrom !== after.land) afterDone(); else after.page.frame(0, false, undefined, now - after.since > AFTER_LATE); return; } // (no next land came: they are let go again)
     after.stood = busy ? 0 : after.stood + 1;
     const ready = after.stood > 3, left = net?.state === 'playing' ? Math.ceil((AFTER_MOST - (now - after.since)) / 1000) : undefined;
-    if (ready && left !== undefined && left <= 0) { afterDone(); return; }
+    // (a match that waits for nobody runs on already: one from the menu, or one they came back to)
+    if (ready && left !== undefined && (left <= 0 || !net!.waiting)) { afterDone(); return; }
     after.page.frame(loading?.done ?? 0, ready, left);
   };
   /** Online the host takes everybody along. */
@@ -724,7 +727,7 @@ async function boot(): Promise<void> {
     if (benching) { spikes?.skip(); last = now; nextFrame(); return; }
     prof.frameStart(now, world.clock[0]);
     if (view.busy) spikes?.skip(); else spikes?.start(now, world.clock[0]);
-    prof.begin('menu'); menu!.frame(now); prof.end();
+    prof.begin('menu'); if (!after) menu!.frame(now); prof.end();
     const busy = view.busy;
     const travel = !!walkedFrom && walkedFrom !== world.def.id;
     loading?.frame(now, busy, () => (travel ? 'The road goes on' : scenario.name), travel);
@@ -765,7 +768,7 @@ async function boot(): Promise<void> {
       prof.begin('draw'); view.waitAt = net?.returnsTo ?? null; view.draw(world, acc / DT, now); prof.end();
       mapView?.frame(now);
       guideFrame();
-      prof.begin('help'); help?.frame(now); prof.end();
+      prof.begin('help'); if (!after) help?.frame(now); prof.end();
       if (prof.on) {
         const k = world.bodies.kind;
         let bodies = 0, enemies = 0;

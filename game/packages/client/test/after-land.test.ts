@@ -63,6 +63,16 @@ describe('what the page after a land says', () => {
     expect(g.idle).toBe('No blow was stopped by a worn shield or walls.');
   });
 
+  it('tells friends on one machine apart by name, and times from where the count began', () => {
+    const both = (n: number): Run => runView(blank(2, (s, i) => put(s, attack('Fire beam', i ? n : 2))), (s) => ['Ada', 'Bo'][s], () => true);
+    const past = [asPast(both(40), 'a'), asPast(both(40), 'b')];
+    expect(findings(both(3), past).filter((f) => f.kind === 'fresh')).toEqual([]);
+    const now = runView(blank(2, (s, i) => put(s, attack('Fire beam', i ? 2 : 40))), (s) => ['Ada', 'Bo'][s], () => true);
+    expect(findings(now, past).find((f) => f.kind === 'fresh')?.text).toBe('Never more than two on the lands before.');
+    const late = view({ ...blank(1, (s) => { s.bestSave = { amount: 50, hp: 20, how: 'ward', from: 0, tick: 7200 }; }), from: 3600 });
+    expect(findings(late, []).find((f) => f.kind === 'saved')?.head).toContain('1:00');
+  });
+
   it('has something to say of an empty count', () => {
     const run = view(blank(4));
     expect([findings(run, []), awards(run)]).toEqual([[], []]);
@@ -102,6 +112,8 @@ describe('the count of a land', () => {
     const run = asPast(view(blank(1, (s) => put(s, attack('Fire beam', 3)))), 'x');
     for (let k = 0; k < 25; k++) keepRun({ ...run, land: String(k) });
     expect(pastRuns().map((r) => r.land)).toEqual(Array.from({ length: 20 }, (_, k) => String(k + 5)));
+    keepRun({ ...run, land: '24', ticks: run.ticks - 1 }); // (a second, shorter stretch on the same land)
+    expect(pastRuns().filter((r) => r.land === '24')).toEqual([{ ...run, land: '24' }]);
     store.set('wizard-sim.lands-counted', JSON.stringify([run, null, { v: 1 }, { ...run, seats: [{ spells: { a: 'x' } }] }]));
     expect(pastRuns()).toEqual([run]);
     store.set('wizard-sim.lands-counted', '{');

@@ -140,15 +140,16 @@ ${found.length ? `<div class="high">${found.map((f) => `<div class="card">${badg
 
   private find<T extends HTMLElement>(q: string): T { return this.el.querySelector<T>(q)!; }
 
-  /** Once a frame. `at`: how far the next land has loaded (0..1); `ready`: it stands; `left`: seconds until they go on by themselves, when others wait. */
-  frame(at: number, ready: boolean, left?: number): void {
+  /** Once a frame. `at`: how far the next land has loaded (0..1); `ready`: it stands; `left`: seconds until they go on by themselves, when others wait; `late`: no next land has come, and they may leave the page. */
+  frame(at: number, ready: boolean, left?: number, late = false): void {
     const go = this.find<HTMLButtonElement>('.go');
-    const text = ready ? (left === undefined ? 'The next land is ready. Stay as long as you like.' : `The next land is ready. You go on in ${left} s.`) : `The next land is loading, ${Math.floor(Math.min(0.99, at) * 100)}%`;
+    const text = late ? 'The next land is slow to come. You can go back and wait there.' : ready ? (left === undefined ? 'The next land is ready. Stay as long as you like.' : `The next land is ready. You go on in ${left} s.`) : `The next land is loading, ${Math.floor(Math.min(0.99, at) * 100)}%`;
     if (text !== this.saidLoad) {
       this.saidLoad = text;
       this.find('.load p').textContent = text;
-      this.find('.track i').style.transform = `scaleX(${ready ? 1 : Math.min(0.99, at).toFixed(3)})`;
+      this.find('.track i').style.transform = `scaleX(${ready && !late ? 1 : Math.min(0.99, at).toFixed(3)})`;
     }
+    ready ||= late;
     if (go.disabled === ready) { go.disabled = !ready; if (ready && this.el.contains(document.activeElement) && document.activeElement === this.el) go.focus({ preventScroll: true }); }
     // (a gamepad's first button, let go and pressed again since the page came up)
     const pressed = [...navigator.getGamepads?.() ?? []].some((p) => p?.buttons[0]?.pressed);

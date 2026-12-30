@@ -262,6 +262,7 @@ export class RunStats implements Tally {
     stat.damage += real; stat.hurts = true;
     if (real > s.bestHit) { s.bestHit = real; s.bestHitBy = stat.title; s.bestHitOn = arch; }
     if (!cast) return;
+    this.fights(s, cast); // (a sword drawn or a glyph laid long before is in the fight once it hits)
     if (!cast.hit.has(t)) { stat.bodies++; if (!cast.hit.size) stat.landed++; }
     cast.hit.set(t, tick);
     // what a spell did before it met its third body counts as the crowd's too; what stands is judged second by second
@@ -336,11 +337,7 @@ export class RunStats implements Tally {
     d.ticks++;
     if (tick - this.lastFight < OVER_S * SIM_HZ) {
       d.fightTicks++;
-      for (const { seat, cast } of this.early) {
-        const { stat, spec } = cast;
-        cast.fought = true; stat.fought++; stat.foughtRunes += cast.runes;
-        for (let id = 1; id <= KEYED_EL; id++) seat.foughtWith[id] += poolCost(spec.counts, 0, id);
-      }
+      for (const { seat, cast } of this.early) this.fights(seat, cast);
       this.early = [];
     } else this.early = this.early.filter((c) => tick - c.tick < NEAR_S * SIM_HZ);
     for (const [i, a] of arch) this.arch[i] = a;
@@ -369,6 +366,12 @@ export class RunStats implements Tally {
       else if (hp > SAFE && this.low[i]) { s.closeCalls++; s.least = Math.min(s.least, this.lowest[i]); this.low[i] = 0; this.lowest[i] = 1; }
     }
     if (d.ticks % (BIN_S * SIM_HZ) === 0) this.endBin();
+  }
+
+  private fights(seat: SeatStats, cast: Cast): void {
+    if (cast.fought) return;
+    cast.fought = true; cast.stat.fought++; cast.stat.foughtRunes += cast.runes;
+    for (let id = 1; id <= KEYED_EL; id++) seat.foughtWith[id] += poolCost(cast.spec.counts, 0, id);
   }
 
   /** What seat i wears that can take a blow. */

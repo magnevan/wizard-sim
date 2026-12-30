@@ -5,7 +5,7 @@
 // Usage: npm run recording -- <file>[=title] ... [--title "page title"] [--out shots/recording] [--no-build] [--shots 5,20] [--land] [--clip dir --topic t]
 //   <file>: { v: 1, legs: [leg], began } (a leg of match-log.ts), or a report from the game (.json or .json.gz; its longest leg, or --leg n)
 //   --shots: also saves a picture of the first recording at these seconds, at a phone's size
-//   --land: also packs the room the first fight was in, some 25 MB more, fetched only when "Load the landscape" is pressed
+//   --land: also packs the room the first fight was in, some 25 MB more, fetched only when "Landscape" is pressed
 //   --clip (with --topic, what it is about, such as "Wizard AI"): also writes it, landscape and all, for scripts/clips.mjs to add to the clips page
 // A fight must have been played on this checkout's rules: the script says so when the hashes part. Older ones: check that commit out.
 // why: code/2026-12-30-recordings-are-replays

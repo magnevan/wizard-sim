@@ -3,12 +3,14 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import {
   ARCH, DOOR_IS, EL, FORM, KIND, MAX_SEATS, N_EL, NO_INPUT, OATH_LAND, OATH_PHASE, bringsDoor, STOPS, STOP_PHASE, createWorld, devOath, doorsNow, doorsSaved, folkLine, goesUp, hashWorld, inHonour, inOath, knightsWon, landDrum, markerOf, oathNow, step, stopLine, stopPhase, stopsNow, strokes, swornBody, taleEnded, type Room, type World,
 } from '../src';
+import { crowdOf, isCrowded } from '../src/bystanders';
 import { withDoors } from '../src/doors';
 import { applyHit } from '../src/hit';
 import { packHas } from '../src/pack';
 import type { Mode } from '../src/mode';
 import { onScreen } from '../src/wayside';
 import { STOP_SLOTS } from '../src/trip-stops';
+import { workCount, workTake } from '../src/work';
 import { kept } from './kept-land';
 import { playOath } from './oath-land-walk';
 
@@ -113,13 +115,26 @@ describe('the land of the oath', () => {
     const w = land(), b = w.bodies; stand(w, id, dx, dy + 30, 1);
     stand(w, id, dx, dy, 14, () => { for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.trip!.stop[i] && b.kind[i] === KIND.enemy && ![0, 1, 2, 3, 4].some((q) => swornBody(w, q) === i)) b.hp[i] = 0; last(w, k); if (k === 4 && swornBody(w, 4) >= 0) w.oath!.land[16] = 9; });
     expect(goesUp(w).length, id).toBe(k === 1 ? 2 : 1);
-    let was = goesUp(w), seen = 0; stand(w, id, dx, dy, 110, () => { const now = goesUp(w); for (const g of was) if (!now.some((q) => q.k === g.k)) { expect(onScreen(w, b.x[g.i], b.y[g.i]), `${g.id} at ${b.x[g.i]}, ${b.y[g.i]}`).toBe(false); seen++; } was = now; });
-    expect(goesUp(w), id).toHaveLength(0); expect(seen, id).toBeGreaterThan(0);
+    let was = goesUp(w), seen = 0, most = 0; workCount(true); workTake(); stand(w, id, dx, dy, 110, () => { most = Math.max(most, workTake().ways ?? 0); const now = goesUp(w); for (const g of was) if (!now.some((q) => q.k === g.k)) { expect(onScreen(w, b.x[g.i], b.y[g.i]), `${g.id} at ${b.x[g.i]}, ${b.y[g.i]}`).toBe(false); seen++; } was = now; });
+    // (his way is laid: no search over the land inside a tick, only of a small square by a rock)
+    workCount(false); expect(most, id).toBeLessThan(33000); expect(goesUp(w), id).toHaveLength(0); expect(seen, id).toBeGreaterThan(0);
   });
   it('has no door over the head of one of the levy who is dead', () => {
     const w = land(), b = w.bodies; stand(w, 'whitepath', 0, 40, 1);
     const with_ = (): number[] => [...b.kind.keys()].filter((i) => bringsDoor(w, i)); const had = with_(); expect(had.length).toBeGreaterThan(0);
     for (const i of had) b.kind[i] = KIND.none; expect(with_()).toHaveLength(0);
+  });
+  it.each([['whitepath', 0, 36, 3], ['besieged', -14, -62, 4]] as const)('has the levy at %s walk in file up towards the hill with doors over their heads, and throw them down a second or two into the fight', (id, dx, dy, most) => {
+    const w = land(), b = w.bodies, hill = markerOf(w.def, 'hollow')!, all = (): number[] => [...b.kind.keys()].filter((i) => bringsDoor(w, i)), k = STOPS.findIndex((s) => s.id === id) * STOP_SLOTS;
+    stand(w, id, dx, dy, 2); expect(all().length).toBeGreaterThanOrEqual(most);
+    // (somebody just off their screen sees them on their way)
+    const file = (): number[] => all().filter((i) => w.trip!.place[i] < 6 && (id === 'whitepath' || w.trip!.place[i] < 4)), one = file()[0]; let first: number[] = [];
+    stand(w, id, dx, dy, 4); first = file().map((i) => Math.hypot(b.x[i] - hill.x, b.y[i] - hill.y));
+    stand(w, id, dx, dy, 5); expect(w.trip!.stops[k]).toBe(STOP_PHASE.laid);
+    file().forEach((i, n) => expect(first[n] - Math.hypot(b.x[i] - hill.x, b.y[i] - hill.y), `${i}`).toBeGreaterThan(1.5));
+    const m = markerOf(w.def, id)!; let up = -1, still = 0, gone = -1;
+    stand(w, id, b.x[one] - m.x + 6, b.y[one] - m.y, 6, () => { if (w.trip!.stops[k] !== STOP_PHASE.fight) return; if (up < 0) up = w.clock[0]; if (file().length) still = w.clock[0] - up; else if (gone < 0) gone = w.clock[0] - up; });
+    expect(up).toBeGreaterThan(0); expect(still).toBeGreaterThan(50); expect(gone).toBeGreaterThan(0); expect(gone).toBeLessThan(180);
   });
   it('has the knight in the camp and the goblins at his table really fight, and none of them get him to his knee', () => {
     const w = land(), b = w.bodies; stand(w, 'stonecamp-0', 0, 30, 1); let his = 0, theirs = 0;
@@ -127,6 +142,12 @@ describe('the land of the oath', () => {
     const h = swornBody(w, 3); expect(his).toBeGreaterThan(0); expect(theirs).toBeGreaterThan(0); expect(h).toBeGreaterThan(0); expect(b.hp[h]).toBeGreaterThanOrEqual(b.maxHp[h] * OATH_LAND.camp.keeps - 0.01); expect(knightsWon(w)).toBe(0);
     stand(w, 'stonecamp-0', 0, 9, 2, () => last(w, 3)); expect(knightsWon(w)).toBe(1);
   });
+  it('has no goblin give the knight in the camp any of his health back, however near his end he is', () => {
+    const w = land(), b = w.bodies; stand(w, 'stonecamp-0', 0, 30, 1); let blows = 0, h = -1;
+    stand(w, 'stonecamp-0', 0, 9, 6); h = swornBody(w, 3); expect(h).toBeGreaterThan(0); b.hp[h] = 3;
+    stand(w, 'stonecamp-0', 0, 9, 40, () => { for (const e of w.events) if (e.kind === 'hit' && e.who === h && (e.by ?? e.src ?? -1) >= MAX_SEATS) blows++; expect(b.hp[h]).toBeLessThanOrEqual(3); });
+    expect(blows).toBeGreaterThan(0); expect(swornBody(w, 3)).toBe(h); expect(b.hp[h]).toBeGreaterThan(2.9); expect(knightsWon(w)).toBe(0);
+  }, 60000);
   it('has a knight say his thanks when he is beaten after the king is dead', () => {
     const w = land(); devOath(w, 0); stand(w, 'cutting-0', -10, 0, 1); const said = stand(w, 'cutting-0', -3, 0, 8, () => { if (w.clock[0] > 240) last(w, 0); });
     expect(said.filter((l) => l === 'Then I only need to lose.')).toHaveLength(1); expect(said.at(-1)).toMatch(/^Well struck/);
@@ -151,5 +172,15 @@ describe('the land of the oath', () => {
       expect(said.some((l) => l.startsWith('There goes Ingrid'))).toBe(true); expect(said.some((l) => l.includes('swords up'))).toBe(won > 0);
     }
   });
+  it.each([0, 0b11111])('keeps the way of the two at the wedding clear of everybody else (%i won)', (won) => {
+    const w = land(), b = w.bodies; devOath(w, won); stand(w, 'wedding', 0, 45, 4);
+    const p = markerOf(w.def, 'wedding-aisle-0')!, q = markerOf(w.def, 'wedding-aisle-1')!, l = Math.hypot(q.x - p.x, q.y - p.y), ux = (q.x - p.x) / l, uy = (q.y - p.y) / l, still = new Map<number, number>(); let worst = 0;
+    stand(w, 'wedding', 9, 12, 60, () => { for (let i = MAX_SEATS; i < b.kind.length; i++) {
+      if (!isCrowded(w, i) || inHonour(w, i) || crowdOf(w, i) === 'calm-wedding') continue;
+      const u = (b.x[i] - p.x) * ux + (b.y[i] - p.y) * uy, off = Math.abs((b.y[i] - p.y) * ux - (b.x[i] - p.x) * uy), on = u > 0 && u < l && off < 3.4;
+      const n = on ? (still.get(i) ?? 0) + 1 : 0; still.set(i, n); worst = Math.max(worst, n);
+    } });
+    expect(worst / 60).toBeLessThan(4);
+  }, 60000);
   it('is the same twice', () => { const run = (): number => { const w = land(2); stand(w, 'sheepfold-0', 0, 5, 6); stand(w, 'hollow', 0, 14, 8); return hashWorld(w); }; expect(run()).toBe(run()); });
 });

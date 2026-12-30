@@ -229,7 +229,7 @@ export class KitScene {
     // (unbatched, its first frames would compile and draw every piece on its own)
     told.enter('build', 'paths and the ground\'s map');
     if (this.lies === reliefAt) this.lies = holdRelief();   // (still held where the load before this one failed)
-    setBald(land ? ((land.room as RoomDef).markers ?? []).flatMap((m) => (m.id === 'figure' ? [{ x: m.x + (land.room as RoomDef).w / 2, y: m.y + (land.room as RoomDef).h / 2, w: 15.4, h: 6.4 }] : [])) : []);   // (the crown in the chalk: oath-land.ts CROWN)
+    setBald(land ? ((land.room as RoomDef).markers ?? []).flatMap((m) => (m.id === 'figure' ? [{ x: m.x + (land.room as RoomDef).w / 2, y: m.y + (land.room as RoomDef).h / 2, w: 15.4, h: 6.4 }] : [])) : []);   // (the crown in the chalk: chalk-figure.ts)
     setPloughed(land ? furrowLines(land.room as RoomDef) : []);
     const kit = await runSliced(buildKitSteps(data, on?.floorsUp, land ? () => currentOf(land.room as RoomDef) : undefined), says(told));
     await runSliced(layOnReliefSteps(kit, data.instances), says(told));

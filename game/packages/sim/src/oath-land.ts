@@ -15,7 +15,7 @@ import { FORM, clearForm, doorNow, doorsLeft, doorsPush, doorsUp, dragged, dropF
 import { marker, nearest, taleEnded, type FolkLine } from './folk';
 import { angleDiff, len } from './geom';
 import type { Mode, Rest } from './mode';
-import { clearWay, wayNear } from './nav';
+import { clearWay, wayBy } from './nav';
 import { along, roadsOf } from './night-road';
 import { SWORN, WON_BITS } from './oath-tale';
 import { OATH_PHASE, isKing, kingBlocks, kingShut, kingTakes, newOath, oathForgets, oathNow, oathOn, oathSleeps, setOath, tickOath, type OathSite } from './oath-king';
@@ -46,13 +46,15 @@ export const OATH_LAND = {
   mine: [9, 11, 13, 15] as readonly number[], his: 9, stroke: 9, rests: 0.55, light: 0.4, anew: 4,
   /** The row on the bridge: doors, u it is seen from, u/s, s at its back until it falls; and who comes up behind you: s to the first, s between, how many times, and how many at once with one wizard. */
   row: { n: 3, lay: 48, sees: 15, pace: 1, breaks: 1.6, first: 8, every: 11, lots: 3, one: 2, leaves: 62 },
+  /** The levy who bring doors: u from the first of a file that somebody is as it sets off, u/s it goes, u between two of them, and u it goes at most; u from a wizard that one of them has turned on him, and s from then until he lets go of his door, and up to so many more. */
+  file: { sees: 28, pace: 1.15, apart: 1.9, goes: 34 }, turns: 12, lets: 1, more: 0.9,
   /** u from the street that the knights stand there from, once it is over. */
   honour: 55,
 } as const;
 
 const N = SWORN.length;
-/** What the land remembers. `won`: a bit for each knight; `began`: the king has been fought; `round`: his; `laid`: his people stand there; `over`: he is dead and she has said so; the line being said, when, who by, and its two numbers; the row's phase, ticks, side it looks to, those who came, ticks at its back, whether it has walked; strokes counted, yours and his, and the clock of each side's last; ticks until he begins again; times he in the cutting has got up; the health counted towards a stroke; per knight his body and what he says; per one who goes up: his body, ticks, and how far along his way he is; the seven in the street; and whether the item was given. */
-const L = { won: WON_BITS, began: 1, round: 2, laid: 3, over: 4, line: 5, lineAt: 6, who: 7, a: 8, b: 9, row: 10, rowT: 11, side: 12, lots: 13, back: 14, walks: 15, mine: 16, his: 17, mineAt: 18, hisAt: 19, anew: 20, ups: 21, dealt: 22, down: 23, body: 24, up: 24 + N, upT: 24 + 2 * N, honour: 24 + 3 * N, given: 31 + 3 * N, leg: 32 + 3 * N, size: 32 + 4 * N } as const;
+/** What the land remembers. `won`: a bit for each knight; `began`: the king has been fought; `round`: his; `laid`: his people stand there; `over`: he is dead and she has said so; the line being said, when, who by, and its two numbers; the row's phase, ticks, side it looks to, those who came, ticks at its back, whether it has walked; strokes counted, yours and his, and the clock of each side's last; ticks until he begins again; times he in the cutting has got up; the health counted towards a stroke; per knight his body and what he says; per one who goes up: his body, ticks, and how far along his way he is; the seven in the street; whether the item was given; how far the file at each of the two stops of the levy has gone (1/1000 u); per body ticks since one with a door over his head turned on somebody; and the health of the knight in the camp as the last tick left him (1/100). */
+const L = { won: WON_BITS, began: 1, round: 2, laid: 3, over: 4, line: 5, lineAt: 6, who: 7, a: 8, b: 9, row: 10, rowT: 11, side: 12, lots: 13, back: 14, walks: 15, mine: 16, his: 17, mineAt: 18, hisAt: 19, anew: 20, ups: 21, dealt: 22, down: 23, body: 24, up: 24 + N, upT: 24 + 2 * N, honour: 24 + 3 * N, given: 31 + 3 * N, leg: 32 + 3 * N, file: 32 + 4 * N, let: 34 + 4 * N, camp: 34 + 4 * N + MAX_BODIES, size: 35 + 4 * N + MAX_BODIES } as const;
 export const OATH_LAND_SLOTS = L.size;
 const ROW = { none: 0, stands: 1, walks: 2, over: 3 } as const;
 /** Steinar's knight counts out loud. */
@@ -153,9 +155,14 @@ function wayUp(w: World, k: number): readonly { x: number; y: number }[] {
   }
   return laidWays.ways[k];
 }
+/** u of his way that he looks ahead. */
+const LOOKS = 13;
+const wayLong = (way: readonly { x: number; y: number }[]): number => way.reduce((sum, m, k) => sum + (k ? len(m.x - way[k - 1].x, m.y - way[k - 1].y) : 0), 0);
+const point = (way: readonly { x: number; y: number }[], u: number): [number, number] => { const [x, y] = onWay(way, u); return [x, y]; };
 /** Those who have been beaten: thanks, his stone on his back, and off to the hill by the road, for as long as anybody can see him. Nobody sees one of them come or go but on his feet. */
 function tickUp(w: World): void {
   const b = w.bodies, n = q(w), o = OATH_LAND;
+  wayUp(w, 0); // (laid as the land begins, not in the middle of a fight)
   for (let k = 0; k < N; k++) {
     const i = n[L.up + k] - 1;
     if (i < 0) continue;
@@ -164,11 +171,13 @@ function tickUp(w: World): void {
     if (t === T(o.thanks) && THANKS[k]) { if (k === 4) say(w, Z.beaten, i, n[L.mine], n[L.his]); else say(w, THANKS[k], i); }
     if (t < T(o.goes) + (k === 2 ? 40 : 0)) continue;
     if (!onScreen(w, b.x[i], b.y[i])) { b.kind[i] = KIND.none; n[L.up + k] = 0; continue; }
-    const way = wayUp(w, k), far = (m: { x: number; y: number }): number => len(m.x - b.x[i], m.y - b.y[i]);
-    if (n[L.leg + k] < 0) { let near = 0; way.forEach((m, c) => { if (far(m) < far(way[near])) near = c; }); n[L.leg + k] = Math.min(near + 1, way.length - 1); } // (not back to a bit of road that lies behind him)
-    const last = n[L.leg + k] >= way.length - 1, to = way[n[L.leg + k]];
-    if (far(to) < 2.5) { if (last) continue; n[L.leg + k]++; }
-    const [x, y] = wayNear(w, i, to.x, to.y), dx = x - b.x[i], dy = y - b.y[i], d = len(dx, dy);
+    // (his own way is laid already: from the u of it nearest him on, to the furthest bit of it that he sees)
+    const way = wayUp(w, k), at = (u: number): number => { const [x, y] = onWay(way, u); return len(x - b.x[i], y - b.y[i]); };
+    const from = Math.max(0, n[L.leg + k]), to = n[L.leg + k] < 0 ? Math.ceil(wayLong(way)) : from + LOOKS;
+    let leg = from; for (let u = from; u <= to; u++) if (at(u) < at(leg)) leg = u;
+    n[L.leg + k] = leg;
+    let ahead = LOOKS; while (ahead > 1 && !clearWay(w, b.x[i], b.y[i], ...point(way, leg + ahead))) ahead -= 2;
+    const seen = ahead > 1, [tx, ty] = point(way, seen ? leg + ahead : Math.ceil((leg + 1) / 6) * 6), [x, y] = seen ? [tx, ty] : wayBy(w, i, tx, ty) ?? [tx, ty], dx = x - b.x[i], dy = y - b.y[i], d = len(dx, dy);
     if (d < 0.05) continue;
     let ux = dx / d, uy = dy / d;
     // (a wizard who stands in his way is walked round: by the same side all the way, unless something stands there)
@@ -180,6 +189,74 @@ function tickUp(w: World): void {
     const turn = angleDiff(b.face[i], atan2Turns(uy, ux)), face = b.face[i] + Math.max(-0.012, Math.min(0.012, turn)), v = o.walks / 60;
     b.face[i] = face - Math.floor(face);
     b.x[i] += ux * v; b.y[i] += uy * v;
+  }
+}
+/** u along that way that the first of a file waits on the road, where nothing else says. */
+const FIRST = 12;
+/** The levy's own way to the hill from each of the two stops they bring doors from. It follows from the land alone. */
+let laidFiles: { def: World['def']; ways: readonly { pts: readonly { x: number; y: number }[]; from: number }[] } | undefined;
+function fileOf(w: World, k: number): { pts: readonly { x: number; y: number }[]; from: number } {
+  if (laidFiles?.def !== w.def) {
+    const hill = markerOf(w.def, 'hollow')!, roads = roadsOf(w.def), foot = { x: hill.x, y: hill.y + 40 };
+    laidFiles = { def: w.def, ways: ['whitepath', 'besieged'].map((id, c) => {
+      // (from the village by the road they came by, from where the first of them stand)
+      const m = markerOf(w.def, id), to = (c && markerOf(w.def, `before-${id}`)) || { id: '', ...foot }, pts = m ? [...along(roads, m, to), to] : [];
+      const at = c ? markerOf(w.def, 'raid-0') : undefined; let from = FIRST, best = Infinity;
+      if (at) for (let d = 0; d < 60; d++) { const [x, y] = onWay(pts, d), e = len(x - at.x, y - at.y); if (e < best) { best = e; from = d; } }
+      return { pts, from };
+    }) };
+  }
+  return laidFiles.ways[k];
+}
+/** The point `d` u along a line, and the way it goes there. */
+function onWay(pts: readonly { x: number; y: number }[], d: number): [number, number, number] {
+  for (let n = 1; n < pts.length; n++) {
+    const p = pts[n - 1], q = pts[n], l = len(q.x - p.x, q.y - p.y) || 1;
+    if (d <= l || n === pts.length - 1) { const u = Math.min(1, d / l); return [p.x + (q.x - p.x) * u, p.y + (q.y - p.y) * u, atan2Turns(q.y - p.y, q.x - p.x)]; }
+    d -= l;
+  }
+  return pts.length ? [pts[0].x, pts[0].y, 0] : [0, 0, 0];
+}
+/** Which of the two stops body i walks in file at, and how many go before him; or null for anybody else. */
+function inFile(w: World, i: number): { k: number; before: number } | null {
+  const k = SAVES.indexOf(w.trip!.stop[i] - 1), n = w.trip!.place[i];
+  if (k < 0 || w.bodies.kind[i] !== KIND.enemy || phaseOf(w, SAVES[k]) !== STOP_PHASE.laid) return null;
+  const s = STOPS[SAVES[k]], crew = (q: number): number => (q < s.who.length ? s.who[q] : s.more[(q - s.who.length) % s.more.length])[2];
+  if (n >= 200 || crew(n) !== 0) return null; // (from 200 on: whoever a runner fetched, trip.ts HELPERS)
+  let before = 0; for (let q = 0; q < n; q++) if (crew(q) === 0) before++;
+  return { k, before };
+}
+/** Is the file at stop k on its way: has somebody come near, and has it any way left to go? */
+function filesOff(w: World, k: number): boolean {
+  const { pts, from } = fileOf(w, k), gone = q(w)[L.file + k];
+  if (pts.length < 2 || gone >= OATH_LAND.file.goes * 1000) return false;
+  const [x, y] = onWay(pts, from + gone / 1000);
+  return nearest(w, x, y)[1] < OATH_LAND.file.sees;
+}
+/** Where one in the file is now, for as long as nobody there has noticed anybody. */
+function filePlace(w: World, i: number): Rest | undefined {
+  const f = inFile(w, i);
+  if (!f) return undefined;
+  const { pts, from } = fileOf(w, f.k);
+  if (pts.length < 2) return undefined;
+  const b = w.bodies, d = Math.max(0, from + q(w)[L.file + f.k] / 1000 - f.before * OATH_LAND.file.apart), [x, y, a] = onWay(pts, d);
+  if (!filesOff(w, f.k)) return [x, y, 1, a];
+  // (at the file's own pace towards a point ahead of his place, a little faster or slower as he is behind it or past it)
+  const [tx, ty] = onWay(pts, d + 1.5), late = len(tx - b.x[i], ty - b.y[i]) - 1.5;
+  return [tx, ty, (OATH_LAND.file.pace / (ARCHETYPES[b.arch[i]].speed * b.speedMult[i])) * Math.max(0.5, Math.min(1.8, 1 + late * 0.6)), a];
+}
+/** The files set off up to the hill as somebody comes near, and those who have turned on a wizard let go of what they carry. */
+function tickLevy(w: World): void {
+  const n = q(w), b = w.bodies, o = OATH_LAND;
+  for (let k = 0; k < SAVES.length; k++) {
+    if (phaseOf(w, SAVES[k]) !== STOP_PHASE.laid) { if (phaseOf(w, SAVES[k]) === STOP_PHASE.ahead) n[L.file + k] = 0; continue; }
+    if (filesOff(w, k)) n[L.file + k] += Math.round((o.file.pace * 1000) / 60);
+  }
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    const k = w.trip!.stop[i] - 1;
+    if (b.kind[i] !== KIND.enemy || !SAVES.includes(k)) continue;
+    if (phaseOf(w, k) === STOP_PHASE.laid) n[L.let + i] = 0;
+    else if (n[L.let + i] || b.ai[i] !== AI.approach || nearest(w, b.x[i], b.y[i])[1] < o.turns) n[L.let + i] = Math.min(T(9), n[L.let + i] + 1);
   }
 }
 /** A stroke counted: he says how it stands. */
@@ -233,10 +310,13 @@ function tally(w: World): void {
   }
   // (goblins wear him in the camp down, but he goes on one knee for a wizard only)
   const h = swornBody(w, 3), least = h < 0 ? 0 : b.maxHp[h] * o.camp.keeps;
-  if (h >= 0 && b.hp[h] < least) for (const e of w.events) {
-    const src = e.kind !== 'hit' || e.who !== h ? -1 : e.by ?? e.src ?? -1;
-    if (src >= MAX_SEATS && src < MAX_BODIES) b.hp[h] = Math.min(least, b.hp[h] + (e.amount ?? 0));
+  if (h >= 0 && b.hp[h] < least) {
+    let theirs = 0, yours = 0;
+    for (const e of w.events) if (e.kind === 'hit' && e.who === h) { const src = e.by ?? e.src ?? -1; if (src >= MAX_SEATS && src < MAX_BODIES) theirs += e.amount ?? 0; else yours += e.amount ?? 0; }
+    // (what a blow takes past his last health isn't his to get back: never more than he had, less what a wizard did)
+    if (theirs > 0) b.hp[h] = Math.max(b.hp[h], Math.min(least, b.hp[h] + theirs, (n[L.camp] ? n[L.camp] / 100 : least) - yours));
   }
+  n[L.camp] = h < 0 ? 0 : Math.round(b.hp[h] * 100);
   const c = swornBody(w, 0);
   if (c >= 0 && n[L.line] !== Z.closer && behindStone(w, c)) for (const e of w.events) if (e.kind === 'hit' && e.who === c && w.clock[0] - n[L.lineAt] > T(2)) { say(w, Z.closer, c); break; }
 }
@@ -381,7 +461,7 @@ function tickHonour(w: World): void {
 
 function tickLand(w: World): void {
   const n = q(w);
-  tickSworn(w); tickUp(w); bats(w); tickRow(w); tickKing(w); tickHonour(w);
+  tickSworn(w); tickUp(w); bats(w); tickRow(w); tickKing(w); tickHonour(w); tickLevy(w);
   if (n[L.given] > 0 && taleEnded(w)) { giveStory(w, n[L.given] - 1); n[L.given] = -1; }
   const now = oathNow(w)!;
   tickDoors(w, (f) => (f === FORM.ring ? (now.phase !== OATH_PHASE.walks && now.phase !== OATH_PHASE.through) || now.dazed || now.shoves > 0 : n[L.row] !== ROW.walks));
@@ -412,11 +492,12 @@ export function landDrum(w: World): { drummer: number; beat: number; on: boolean
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (t.stop[i] === DRUMS + 1 && b.arch[i] === ARCH.deadDrummer && b.kind[i] === KIND.enemy && b.hp[i] > 0) return { drummer: i, beat: (w.clock[0] % T(MARCH.drums.beat)) / 60, on: !b.frozen[i] && !b.stun[i] && !b.down[i] };
   return null;
 }
-/** Is body i one of the levy on its way to the hill with somebody's door over its head? They drop them as soon as there is a fight. */
+/** Is body i one of the levy on its way to the hill with somebody's door over its head? He keeps it until he has turned on somebody, a second or two into the fight or as he strikes. */
 export function bringsDoor(w: World, i: number): boolean {
-  if (!inOath(w) || w.bodies.kind[i] !== KIND.enemy || w.bodies.hp[i] <= 0 || w.bodies.arch[i] !== ARCH.skeleton || w.trip!.place[i] % 3 !== 1) return false;
-  const k = w.trip!.stop[i] - 1;
-  return k >= 0 && SAVES.includes(k) && phaseOf(w, k) === STOP_PHASE.laid;
+  if (!inOath(w) || w.bodies.kind[i] !== KIND.enemy || w.bodies.hp[i] <= 0 || w.bodies.arch[i] !== ARCH.skeleton || w.trip!.place[i] % 2 !== 1) return false;
+  const k = w.trip!.stop[i] - 1, o = OATH_LAND;
+  if (k < 0 || !SAVES.includes(k)) return false;
+  return phaseOf(w, k) === STOP_PHASE.laid || (phaseOf(w, k) === STOP_PHASE.fight && w.bodies.ai[i] === AI.approach && q(w)[L.let + i] < T(o.lets + (o.more * ((w.trip!.place[i] >> 1) % 4)) / 3));
 }
 /** Are the king's words and hints anything to one of these seats? In his test room they are to all. */
 export function nearOath(w: World, seats: readonly number[]): boolean {
@@ -448,7 +529,7 @@ export function withOath(m: Mode): Mode {
     planted: (w, i) => (marches(w, i) && !(w.bodies.kx[i] || w.bodies.ky[i])) || inHonour(w, i) || (d.planted?.(w, i) ?? false),
     passes: (w, i) => (i < MAX_SEATS && w.bodies.downed[i] > 0 && !!w.oath && oathOn(w)) || (d.passes?.(w, i) ?? false),
     spares: (w, i) => (!!w.oath && (isKing(w, i) || swornOf(w, i) >= 0)) || (d.spares?.(w, i) ?? false),
-    onSpawn: (w, i) => { d.onSpawn?.(w, i); if (w.oath) { oathForgets(w, i); const n = w.oath.land; for (let k = 0; k < N; k++) { if (n[L.body + k] === i + 1) n[L.body + k] = 0; if (n[L.up + k] === i + 1) n[L.up + k] = 0; } for (let k = 0; k < 7; k++) if (n[L.honour + k] === i + 1) n[L.honour + k] = 0; } },
-    enemies: { ...d.enemies, feuds: (w, i, t) => feuds(w, i, t) || d.enemies?.feuds?.(w, i, t) === true, restAt: (w, i) => (w.oath ? (marches(w, i) ? [w.bodies.x[i], w.bodies.y[i]] : inOath(w) ? rests(w, i) : undefined) : undefined) ?? d.enemies?.restAt?.(w, i) },
+    onSpawn: (w, i) => { d.onSpawn?.(w, i); if (w.oath) { oathForgets(w, i); const n = w.oath.land; n[L.let + i] = 0; for (let k = 0; k < N; k++) { if (n[L.body + k] === i + 1) n[L.body + k] = 0; if (n[L.up + k] === i + 1) n[L.up + k] = 0; } for (let k = 0; k < 7; k++) if (n[L.honour + k] === i + 1) n[L.honour + k] = 0; } },
+    enemies: { ...d.enemies, feuds: (w, i, t) => feuds(w, i, t) || d.enemies?.feuds?.(w, i, t) === true, restAt: (w, i) => (w.oath ? (marches(w, i) ? [w.bodies.x[i], w.bodies.y[i]] : inOath(w) ? rests(w, i) ?? filePlace(w, i) : undefined) : undefined) ?? d.enemies?.restAt?.(w, i) },
   };
 }

@@ -124,6 +124,7 @@ export class OathView {
   }
   hide(): void { this.group.removeFromParent(); this.burn.count = 0; }
 
+  afterStep(w: World): void { this.land.afterStep(w); }
   /** `palm`: the middle of body i's right hand as it is posed, `held`: a thing it holds, and `bone`: one of its bones, if they are known. */
   sync(w: World, alpha: number, drawnAt: (i: number) => At, ground: Ground, palm: (i: number, left?: boolean) => THREE.Vector3 | null, held: (i: number, name: string) => THREE.Object3D | null, bone: (i: number, name: string) => THREE.Object3D | null): void {
     if (!this.group.parent) this.parent.add(this.group);

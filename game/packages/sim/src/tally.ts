@@ -11,6 +11,9 @@ import type { World } from './world';
 /** What a hit carried: element counts (9 at slot `at`), and whether a spell or a conjured weapon made it. */
 export interface TallyHit { els: Uint8Array; at: number; spell?: boolean; arm?: boolean }
 
+/** What kept a hit off: a plain ward, one of elements, stone armour's slabs, a guard carried or raised, a guard's parry, a wall. */
+export type Protection = 'ward' | 'element' | 'stone' | 'guard' | 'parry' | 'wall';
+
 export interface Tally {
   /** Seat paid for a spell (it may still be broken off before it goes out). */
   cast(w: World, seat: number, spec: SpellSpec): void;
@@ -25,8 +28,8 @@ export interface Tally {
   heal(w: World, t: number, src: number, amount: number, by: TallyHit | null, shape?: 'ward' | 'aura' | 'guard'): void;
   /** Harm already told against body `from` was put on body `to` instead (a boss whose dead take it for him); -1: on nobody, it is given back. */
   moved(w: World, from: number, to: number, amount: number): void;
-  /** Wards or stone on body `on` kept `amount` of a hit off; `by`: the seat that pays for the ward (-1: nobody). */
-  held(w: World, on: number, by: number, amount: number): void;
+  /** `amount` of a hit from body `src` (-1: unknown) was kept off body `on` (-1: a wall met it, before anybody). `by`: the seat whose protection it is (-1: nobody's). */
+  held(w: World, on: number, by: number, amount: number, how: Protection, src: number): void;
 }
 
 /** Tally.harm's kind for a burn's tick, beside HIT_KIND's. */

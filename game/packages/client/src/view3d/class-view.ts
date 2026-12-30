@@ -404,7 +404,9 @@ export class ClassView {
     const put = (x: number, y: number, up: number, sx: number, sy: number, sz: number, turn: number, tilt = 0): void => { if (n >= BLOCKS) return; O.position.copy(ground(x, y)); O.position.y += up + sy / 2 - 0.12; O.rotation.set(tilt, turn, tilt * 0.6); O.scale.set(sx, sy, sz); O.updateMatrix(); this.blocks.setMatrixAt(n++, O.matrix); };
     // the wall that shuts Gaute in, and what is left of it once he has walked out
     const shut = markerOf(w.def, 'gaute-0'), out = q.phase === CLASS_PHASE.won;
-    if (shut && near) for (const [k, [x, up, size]] of ([[-1.5, 0, 1.6], [0.1, 0, 1.5], [1.6, 0, 1.4], [-0.8, 1.45, 1.35], [0.8, 1.4, 1.4], [0, 2.7, 1.1]] as const).entries()) if (!out) put(shut.x + 0.2 * up, shut.y + x, up, size, size * 0.96, size, 0.3 * hash(k) - 0.15); else put(shut.x + 1.6 + 1.7 * hash(k), shut.y + x * 2.1, 0, size * 0.8, size * 0.7, size * 0.8, k * 1.9);
+    if (shut && near) for (const [k, [x, up, size]] of ([[-1.5, 0, 1.6], [0.1, 0, 1.5], [1.6, 0, 1.4], [-0.8, 1.45, 1.35], [0.8, 1.4, 1.4], [0, 2.7, 1.1]] as const).entries()) if (!out) put(shut.x + 0.2 * up, shut.y + x, up, size, size * 0.96, size, 0.3 * hash(k) - 0.15); else {
+        // (clear of where he and Solfrid stand then)
+        const at = markerOf(w.def, 'gaute-1'), py = shut.y + x * 2.1; let px = shut.x + 1.6 + 1.7 * hash(k); if (at && Math.hypot(px - at.x, py - at.y) < 1.5) px = at.x + 1.7; put(px, py, 0, size * 0.8, size * 0.7, size * 0.8, k * 1.9); }
     let run = 0;
     for (let k = 0; k < MAX_WALLS && near; k++) {
       if (wl.type[k] !== WALL.rock) { run = 0; continue; }

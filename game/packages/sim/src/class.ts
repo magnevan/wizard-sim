@@ -25,6 +25,7 @@ import { angleDiff, len } from './geom';
 import { hit, hitOpts, spellPayload } from './payload';
 import { payloadDamage } from './walls';
 import { MOMENTS, moment, momentNow } from './moment';
+import { canStand } from './nav';
 import { getUp } from './rally';
 import type { Rest } from './mode';
 import { allDown, forgetFall, here, risesAlone } from './sink';
@@ -51,12 +52,12 @@ export const CLASS = {
    * off one pupil's cast. `power`: of a row's spells, as a share of a wizard's. `both`: from so many wizards on, two rows cast at once.
    */
   lesson: { first: 2.2, turn: 2.5, winds: 1, rests: 2.6, spread: 2.3, hits: 6, power: { water: 0.35, cold: 0.3, earth: 0.4 }, both: 4 },
-  /** Doing a step himself: s of wind-up, s of spraying Cold and how fast it turns (turns/s), s he stands open in all, and his spells' power. */
-  himself: { winds: 0.9, sprays: 2.4, turns: 0.09, open: 7.5, power: 0.7, rock: 0.85 },
+  /** Doing a step himself: s of wind-up, s of spraying Cold and how fast it turns (turns/s), s he stands open in all, s between two spells meanwhile (while classes are closed), and his spells' power. */
+  himself: { winds: 0.9, sprays: 2.4, turns: 0.09, open: 7.5, every: 2.2, power: 0.7, rock: 0.7 },
   /** The place he prepared: what his Shield stands (× `party`), how much Arcane's disruption counts, s without a hit until it mends and how much a s, s he is open once it breaks. */
   place: { pool: 70, arcane: 1.6, mends: 3, mend: 6, open: 7, rocks: 2.2, rings: 8, first: 3, turret: 11 },
   /** Everything he knows, s: he wards himself, throws rocks, brings chalk down, glows, and is spent. `lets`: the share he takes of what his ward is against; `guarded`: of all else, until he is spent. */
-  all: { wards: 1.2, rocks: 3, every: 1.3, chalk: 1.4, glow: 2.2, spent: 5.5, lets: 0.1, guarded: 0.45, falls: 3, chalkR: 1.7, chalkHurts: 1.6, blast: 15, burst: 3.2, rock: 0.95, pace: 3.2, ring: 5.6 },
+  all: { wards: 1.2, rocks: 3, every: 1.3, chalk: 1.4, glow: 2.2, spent: 5.5, lets: 0.1, guarded: 0.45, falls: 3, chalkR: 1.7, chalkHurts: 1.6, block: 0.8, blast: 15, burst: 3.2, rock: 0.8, pace: 3.2, ring: 5.6 },
   /** The share of his health a round takes. */
   share: 1 / 3,
 } as const;
@@ -111,6 +112,8 @@ function say(w: World, line: number, again = false): void { const st = w.klass!.
 
 /** Is body i Vidar? */
 export const isVidar = (w: World, i: number): boolean => !!w.klass && i >= MAX_SEATS && w.klass.state[S.vidar] === i + 1;
+/** Has he been beaten? He is no enemy any more, though he kneels there yet. */
+export const vidarDone = (w: World, i: number): boolean => isVidar(w, i) && w.klass!.state[S.phase] === CLASS_PHASE.won;
 /** Does his Shield stand, or is it on its way up? */
 export const shieldUp = (w: World): boolean => { const st = w.klass!.state; return (st[S.phase] === CLASS_PHASE.waits || st[S.phase] === CLASS_PHASE.lesson || st[S.phase] === CLASS_PHASE.place) && !st[S.open]; };
 /** The row body i belongs to (ROW), 0 for nobody of the class. */
@@ -233,7 +236,7 @@ function tickDome(w: World, site: ClassSite): void {
   if (st[S.open]) {
     st[S.open]--;
     if (st[S.open] < T(CLASS.dome.rises)) pushesOut(w, site);
-    if (!st[S.open]) { raiseDome(w, site); q.at[A.pool] = q.at[A.poolMax]; w.events.push({ tick: w.clock[0], kind: 'note', who: st[S.vidar] - 1, x: q.at[A.x], y: q.at[A.y], ev: EV.vidarShuts }); }
+    if (!st[S.open]) { st[S.self] = 0; raiseDome(w, site); q.at[A.pool] = q.at[A.poolMax]; w.events.push({ tick: w.clock[0], kind: 'note', who: st[S.vidar] - 1, x: q.at[A.x], y: q.at[A.y], ev: EV.vidarShuts }); }
     return;
   }
   pushesOut(w, site);
@@ -344,7 +347,7 @@ const rowFails = (w: World, row: number): boolean => dark(w, row) || inRow(w, ro
 function lesson(w: World, site: ClassSite): void {
   const q = w.klass!, st = q.state, l = CLASS.lesson, foes = party(w);
   const winds = T(l.winds), both = st[S.party] >= l.both;
-  if (st[S.open]) return; // (they watch him do it)
+  if (st[S.open]) { goesOn(w, himselfNext(w), CLASS.himself.every); return; } // (they watch him do it, and then what other classes would have done that are closed)
   st[S.beat]++;
   const row = Math.floor((st[S.beat] - T(l.first)) / T(l.turn)) + 1;
   if (row < 1) return;
@@ -381,6 +384,13 @@ function himself(w: World, row: number): void {
 }
 const own: SpellSpec[] = [];
 const ownSpec = (row: number): SpellSpec => (own[row] ??= row === ROW.water ? compile(['water', 'water'], 'place') : row === ROW.cold ? compile(['cold', 'cold'], 'force') : compile(['earth', 'earth'], 'force'));
+/** With his Shield down he doesn't stop at one spell: `row` is the next (0: none), every `every` s, once the last is done and while there is time for it. */
+function goesOn(w: World, row: number, every: number): void {
+  const st = w.klass!.state;
+  if (row && !st[S.self] && st[S.open] > T(1.6) && st[S.open] % T(every) === 0) { st[S.self] = row; st[S.selfT] = 0; }
+}
+/** Of the steps after this turn's, the next that he has nobody left for: 0 while no other class is closed. */
+const himselfNext = (w: World): number => [1, 2].map((k) => ((w.klass!.state[S.turn] - 1 + k) % 3) + 1).find((r) => dark(w, r)) ?? 0;
 /** The nearest wizard to him, and u to them: -1 for nobody. */
 function nearestTo(w: World, i: number): [number, number] {
   const b = w.bodies;
@@ -392,8 +402,10 @@ function nearestTo(w: World, i: number): [number, number] {
 function tickSelf(w: World): void {
   const q = w.klass!, { state: st, at } = q, b = w.bodies, i = st[S.vidar] - 1, h = CLASS.himself, row = st[S.self];
   if (!row || i < 0) return;
-  const n = st[S.selfT]++, winds = T(h.winds), [t] = nearestTo(w, i);
-  if (t < 0 || (!canAct(w, i) && n < winds)) { st[S.self] = 0; return; }
+  const winds = T(h.winds), [t] = nearestTo(w, i);
+  if (t < 0) { st[S.self] = 0; return; }
+  if (!canAct(w, i) && st[S.selfT] < winds) return; // (a stun holds him up. Were he broken off, Lightning would keep him from ever casting)
+  const n = st[S.selfT]++;
   const to = atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]);
   if (n < winds) {
     if (!n) { b.ai[i] = AI.windup; w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.castBegins, who: i, x: b.x[i], y: b.y[i], x2: b.x[t], y2: b.y[t], amount: h.winds, look: ROW_EL[row] }); }
@@ -440,7 +452,7 @@ function place(w: World, site: ClassSite): void {
   if (st[S.open]) {
     // his mind is off them: his turrets are silent, and he throws what he has
     for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] === DEVICE.turret && dv.owner[k] === i) { dv.timer[k] = Math.max(dv.timer[k], 2); dv.chan[k] = 0; }
-    if (!st[S.self] && st[S.open] > T(1.6) && st[S.open] % T(p.rocks) === 0) { st[S.self] = (st[S.broke] + Math.floor(st[S.open] / T(p.rocks))) % 2 ? ROW.earth : ROW.cold; st[S.selfT] = 0; }
+    goesOn(w, (st[S.broke] + Math.floor(st[S.open] / T(p.rocks))) % 2 ? ROW.earth : ROW.cold, p.rocks);
   } else if (at[A.pool] <= 0) { st[S.broke]++; opens(w, p.open, true); say(w, SAYS.broke); }
   else if (w.clock[0] - st[S.hit] > T(p.mends)) at[A.pool] = Math.min(at[A.poolMax], at[A.pool] + p.mend / 60);
   // the bell: the next of them come down, from the benches while there are any
@@ -524,6 +536,14 @@ function lets(w: World, i: number): void {
 /** A spell of his lands on wizard s alone. */
 function strikes(w: World, i: number, s: number, spec: SpellSpec, power: number): void { const p = spellPayload(spec), d = Math.max(1e-6, len(w.bodies.x[s] - w.bodies.x[i], w.bodies.y[s] - w.bodies.y[i])); hit(w, s, p, hitOpts(p, i, power, (w.bodies.x[s] - w.bodies.x[i]) / d, (w.bodies.y[s] - w.bodies.y[i]) / d)); }
 const boulder = compile(['earth'], 'force');
+/** Whoever a block has come down on is shoved out from under it, `need` u from its middle: to the side away from him if there is room, where they stand behind it. */
+function aside(w: World, i: number, s: number, x: number, y: number, need: number): void {
+  const b = w.bodies;
+  if (Math.max(Math.abs(b.x[s] - x), Math.abs(b.y[s] - y)) >= need) return;
+  const away = atan2Turns(y - b.y[i], x - b.x[i]), side = (k: number): [number, number] => { const a = away + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.125, c = cosTurns(a), d = sinTurns(a), out = need / Math.max(Math.abs(c), Math.abs(d)); return [x + c * out, y + d * out]; };
+  const room = [0, 1, 2, 3, 4, 5, 6, 7].map(side).find(([px, py]) => canStand(w, px, py, s) && clearLine(w, x, y, px, py, b.team[i]));
+  if (room) { [b.x[s], b.y[s]] = room; b.kx[s] = b.ky[s] = 0; }
+}
 /** Chalk on its way down lands: it hurts whoever stands there, and lies there for a while, for anybody to stand behind. */
 function tickChalk(w: World, i: number): void {
   const { state: st, at } = w.klass!, b = w.bodies, a = CLASS.all;
@@ -532,7 +552,8 @@ function tickChalk(w: World, i: number): void {
     const x = at[A.chalk + 2 * k], y = at[A.chalk + 2 * k + 1];
     for (const s of party(w)) if (len(b.x[s] - x, b.y[s] - y) < a.chalkR) strikes(w, i, s, boulder, a.chalkHurts);
     w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x, y, amount: a.chalkR, ev: EV.chalkLands });
-    const h = 0.8;
+    const h = CLASS.all.block;
+    for (const s of party(w)) aside(w, i, s, x, y, h + b.r[s] + 0.15);
     for (const [x1, y1, x2, y2] of [[-h, -h, h, -h], [h, -h, h, h], [h, h, -h, h], [-h, h, -h, -h]]) setPane(w, i, WALL.rock, x + x1, y + y1, x + x2, y + y2, 90, EL.earth);
   }
 }
@@ -603,7 +624,7 @@ export function tickClass(w: World, site: ClassSite): boolean {
   }
   if (st[S.phase] === CLASS_PHASE.won) {
     hold(w, site, i, false);
-    if (st[S.t] === T(5)) say(w, SAYS.gaute);
+    if (st[S.t] === T(5) && !w.trip) say(w, SAYS.gaute); // (on a land he walks out and says it himself: bystanders.ts)
     gone(w, site);
     return st[S.t] > T(CLASS.won);
   }
@@ -618,7 +639,7 @@ export function tickClass(w: World, site: ClassSite): boolean {
     tickCasts(w); tickSelf(w);
   }
   if (st[S.phase] !== CLASS_PHASE.won) { b.maxHp[i] = at[A.max]; b.hp[i] = at[A.hp] + 1; }
-  hold(w, site, i, st[S.phase] !== CLASS_PHASE.all);
+  hold(w, site, i, st[S.phase] < CLASS_PHASE.all);
   return false;
 }
 /** He stands where he is (`saws`: by the crystal), whatever pushes him; behind his Shield nothing sticks to him either. */

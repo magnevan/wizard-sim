@@ -372,7 +372,7 @@ export const CROWDS: readonly Crowd[] = [
   },
   {
     id: 'calm-gaute', caught: [], calm: true, there: true, stays: true, rooted: true, cast: [5, 1], names: ['Gaute', 'Solfrid'], when: 'after',
-    first: [[{ by: A, text: "He's back at his own hut, and I've got his staff. Both halves. He asked if anybody had handed in their homework.", secs: 5.8 }, { by: A, text: "Eleven letters he wrote them. I've read them now. Somebody should have come.", secs: 5 }]],
+    first: [[{ by: A, text: "I've got his staff. Both halves. I'll see him home to his hut. He asked if anybody had handed in their homework.", secs: 6.2 }, { by: A, text: "Eleven letters he wrote the academy. I've read them now. Somebody should have come.", secs: 5 }, { by: A, text: "Go down and tell them below that it's stopped. They won't believe it.", secs: 4 }]],
     tells: [], hands: { by: O, text: "I've got my kettles back. They're rods now. Here, have one. It goes better if you know how to spell.", secs: 5.4, does: D.gives, item: true }, gift: [],
     words: ["It's stopped. Put your hand on the wall.", "That's staying where it is from now on. I'll sit on it if I have to.", "The small ones have gone home. One of them asked where to hand in the saw.", "He could have just come down and talked to people. They'd have made him soup."],
   },

@@ -2,5 +2,6 @@
   { "id": "taken", "trouble": "taking", "name": "The taken", "blurb": "Goblins carry people off the roads and leave the money behind.", "kept": "landb116a559" },
   { "id": "gang", "trouble": "chief", "name": "The gang", "blurb": "Whatever people hide, the goblins walk straight to it.", "kept": "landb1114e04" },
   { "id": "lamps", "trouble": "lamps", "name": "The lamps", "blurb": "A town has gone dark, and everybody in it has lost their shadow.", "kept": "landb18fe3d9" },
+  { "id": "war", "trouble": "war", "name": "The war", "blurb": "A captain invented a goblin army. Then goblins robbed the post, and read it.", "kept": "landb166bef1" },
   { "id": "furrow", "trouble": "furrow", "name": "The long furrow", "blurb": "Follow the ferns to a stolen bell, and lead a very large ox home.", "kept": "landb1046f2f" }
 ]

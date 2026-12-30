@@ -28,8 +28,8 @@ export class Pitchforks {
       });
     }).catch((e) => console.warn('no pitchforks', e));
   }
-  /** `at`: where body i is drawn; `hands`: where its two hands are, if they are known. */
-  update(w: World, at: (i: number) => readonly [number, number], ground: (x: number, y: number) => THREE.Vector3, hands: (i: number) => readonly THREE.Vector3[] | null | undefined): void {
+  /** `at`: where body i is drawn; `hands`: where its two hands are, if they are known; `struck`: u that it lifts its own to bring it down (chair.ts forkUp). */
+  update(w: World, at: (i: number) => readonly [number, number], ground: (x: number, y: number) => THREE.Vector3, hands: (i: number) => readonly THREE.Vector3[] | null | undefined, struck: (i: number) => number): void {
     if (!this.mesh) return;
     let n = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES && n < MOST; i++) {
@@ -37,7 +37,7 @@ export class Pitchforks {
       if (!holdsFork(f)) continue;
       const a = w.bodies.face[i] * Math.PI * 2, [x, y] = at(i), h = hands(i)?.[1], walks = f!.does === FOLK_DOES.goes, foot = ground(x + Math.cos(a + 0.7) * FORK.off, y + Math.sin(a + 0.7) * FORK.off);
       if (h) { foot.x = h.x; foot.z = h.z; }
-      this.o.position.set(foot.x, foot.y + (walks ? FORK.up : 0), foot.z);
+      this.o.position.set(foot.x, foot.y + (walks ? FORK.up : struck(i)), foot.z);
       this.o.rotation.set(0, -a + Math.PI / 2, 0); if (walks) this.o.rotateX(FORK.leans);
       this.o.updateMatrix(); this.mesh.setMatrixAt(n++, this.o.matrix);
     }

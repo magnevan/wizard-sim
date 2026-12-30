@@ -22,6 +22,7 @@ import { potFlight } from './jobs';
 import { spawnMissile } from './missiles';
 import type { Rest } from './mode';
 import { neighbourAt, neighboursCome, neighboursGo, neighboursThere, NEIGHBOURS, villageComes } from './neighbours';
+import { momentNow } from './moment';
 import { clearWay, footNear, wayNear } from './nav';
 import type { Payload } from './payload';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
@@ -42,8 +43,8 @@ export const CHAIR = {
   friend: 0.35,
   /** A carrier's health and pace, times a goblin's own. */
   carrier: 1.6, runs: 1.7,
-  /** The shares of his health that the first falls leave him at least, and the s he lies there at least, the first of them the fall itself; s until he is up in it again, and s after which he gets up by himself if nobody has come (half as long again if they are on their way); u to his right that he lands; and turns off east that the chair faces at most as he lies there. */
-  floors: [0.68, 0.38, 0.12], lies: 6.5, falls: 0.9, lifts: 1.2, waits: 16, lands: 2.67, shown: 0.16,
+  /** The shares of his health that the first falls leave him at least, and the s he lies there at least, the first of them the fall itself; s that he stays up there with nobody under him before the first of them; s until he is up in it again, and s after which he gets up by himself if nobody has come (half as long again if they are on their way); u to his right that he lands; and turns off east that the chair faces at most as he lies there. */
+  floors: [0.68, 0.38, 0.12], lies: 6.5, falls: 0.9, stays: 0.7, lifts: 1.2, waits: 16, lands: 2.67, shown: 0.16,
   /** Off to the next one: u/s; u from every wizard at which they are out of sight and there; and u from the place itself at which they have arrived. */
   flees: 4.7, gone: 46, there: 9,
   /** Hams: s from one to the next (shorter by a share for each fall), s from his reaching back to its leaving his hand, u it is thrown at most, how wide it lands, its damage and shove, and how much of your walk it is aimed ahead. */
@@ -108,7 +109,7 @@ export function chairNow(w: World): ChairNow | undefined {
   if (!c || c[S.phase] === P.off) return undefined;
   const wind = T(CHAIR.windup);
   return {
-    phase: c[S.phase], x: c[S.x], y: c[S.y], face: c[S.face], t: c[S.t] / 60, lift: c[S.lift] / 60, fleeing: c[S.phase] === P.flees, roused: !!c[S.up],
+    phase: c[S.phase], x: c[S.x], y: c[S.y], face: c[S.face], t: Math.max(0, c[S.t]) / 60, lift: c[S.lift] / 60, fleeing: c[S.phase] === P.flees, roused: !!c[S.up],
     aim: c[S.phase] === P.borne && c[S.up] && c[S.throwT] > 0 && c[S.throwT] <= wind ? 1 - c[S.throwT] / wind : -1, aimX: c[S.aimX], aimY: c[S.aimY], threw: c[S.threw] / 60, says: c[S.said] ? c[S.sayT] / 60 : -1,
     chief: chiefOf(w), bearers: CHAIR.corners.map((_, n) => (c[S.has + n] ? c[S.one + n] - 1 : -1)),
   };
@@ -334,18 +335,24 @@ function falls(w: World, road: ChairRoad): void {
   c[S.falls]++; c[S.sent] = 0; c[S.fill] = 0;
   c[S.hp] = b.hp[i];
   goes(c, P.down);
-  says(c, c[S.falls] === 1 ? LINE.fell : c[S.falls] === 2 ? LINE.fellAgain : LINE.last);
+  // (the first time it stays up there until his lads lie on the ground: down)
+  if (c[S.falls] === 1) c[S.t] = -T(CHAIR.stays); else says(c, c[S.falls] === 2 ? LINE.fellAgain : LINE.last);
   // (the last of it, with all three who led them beaten: the village has seen enough)
   if (c[S.falls] >= CHAIR.floors.length && villageComes(w)) { const at = hidden(w, road); if (at) { neighboursCome(w, c[S.x], c[S.y], at.x, at.y); c[S.met] = 1; } }
 }
 /** He lies there and can be hurt, until enough of them have come to pick him up. */
 function down(w: World, i: number, k: number, road: ChairRoad): void {
   const c = w.trip!.chair, b = w.bodies, last = c[S.falls] > CHAIR.floors.length - 1, floor = b.maxHp[i] * (CHAIR.floors[c[S.falls] - 1] ?? 0);
+  // (not while the chair is still up there)
+  if (c[S.t] < 0) { b.hp[i] = c[S.hp]; b.x[i] = c[S.x]; b.y[i] = c[S.y]; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; b.face[i] = c[S.face]; return; }
   if (b.hp[i] < floor) { b.hp[i] = Math.min(c[S.hp], floor); b.burn[i] = 0; }
   c[S.hp] = b.hp[i];
   // (it swings round as it goes, so that he comes down on the side the camera is on and not behind the chair)
-  const left = T(CHAIR.falls * 0.6) - c[S.t];
-  if (left >= 0) { const f = c[S.face] - Math.round(c[S.face]), to = Math.max(-CHAIR.shown, Math.min(CHAIR.shown, f)); c[S.face] = f + (to - f) / (left + 1); }
+  if (c[S.said] === LINE.lads + 1 && c[S.t] >= T(CHAIR.falls)) says(c, LINE.fell);
+  const f = c[S.face] - Math.round(c[S.face]), to = Math.max(-CHAIR.shown, Math.min(CHAIR.shown, f)), left = T(CHAIR.falls * 0.6) - c[S.t];
+  if (left >= 0) c[S.face] = f + (to - f) / (left + 1);
+  // (or all of it as the world stands still for it: he hangs there, and falls)
+  if (!c[S.t]) { const stops = momentNow(w, 'hangs', i); says(c, stops ? LINE.lads : LINE.fell); if (stops) { c[S.face] = to; c[S.t] = T(CHAIR.falls); } }
   // (over to his right as it goes, and back up into it)
   const rx = -sinTurns(c[S.face]), ry = cosTurns(c[S.face]), out = c[S.lift] ? 1 - c[S.lift] / T(CHAIR.lifts) : Math.min(1, c[S.t] / T(CHAIR.falls * 0.6)), far = CHAIR.lands * out * (wallAt(w, c[S.x] + rx * CHAIR.lands, c[S.y] + ry * CHAIR.lands, 0.6) < 0 ? 1 : 0.3);
   b.x[i] = c[S.x] + rx * far; b.y[i] = c[S.y] + ry * far; b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; b.face[i] = c[S.face];
@@ -354,7 +361,7 @@ function down(w: World, i: number, k: number, road: ChairRoad): void {
     // (he waits for whoever is on their way to him, looks round at them all, and that is that)
     if (c[S.met] && c[S.t] < T(CHAIR.waits) && neighboursThere(w) < NEIGHBOURS.who.length - 1) return;
     if (!c[S.met]) goes(c, P.afoot);
-    else if (c[S.met] === 1) { c[S.met] = 2; c[S.t] = T(CHAIR.waits); says(c, LINE.faced); }
+    else if (c[S.met] === 1) { c[S.met] = 2; c[S.t] = T(CHAIR.waits); says(c, LINE.faced); if (momentNow(w, 'village', i)) c[S.t] = T(CHAIR.waits + CHAIR.faces); }
     else if (c[S.t] >= T(CHAIR.waits + CHAIR.faces)) { c[S.up] = 1; gives(w, i, k, road); }
     return;
   }
@@ -484,7 +491,7 @@ export function tickChair(w: World, road: ChairRoad): void {
   else if (p === P.afoot) afoot(w, i, k, road);
 }
 
-const LINE = { first: 0, fell: 1, off: 2, again: 3, fellAgain: 4, last: 5, walks: 6, sulks: 7, alone: 8, faced: 9 } as const;
+const LINE = { first: 0, fell: 1, off: 2, again: 3, fellAgain: 4, last: 5, walks: 6, sulks: 7, alone: 8, faced: 9, lads: 10 } as const;
 /** What he says, by LINE; `{who}` is the leader at the stop he is off to or at. */
 const LINES = [
   "Up! Up! Not you lot. The chair!",
@@ -497,6 +504,7 @@ const LINES = [
   "All right. All right! It wasn't even that comfortable.",
   "Where is everybody? How much silver IS there?",
   "Oh. That's everybody. Is that everybody? ...I'll just sit here, then.",
+  "Lads?",
 ] as const;
 /** What he says now, for a screen near him. */
 export function chairLine(w: World, seats: readonly number[]): FolkLine | undefined {

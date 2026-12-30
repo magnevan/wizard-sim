@@ -134,8 +134,8 @@ export function classLine(w: World): FolkLine | undefined {
   if (!st) return undefined;
   const on = moment(w), k = on?.name === 'slides' ? (on.t < 2.7 ? SAYS.slides : SAYS.move) : on?.name === 'runs' ? SAYS.sit : st[S.line], i = st[S.vidar] - 1;
   if (!k || i < 0 || (!on && w.clock[0] - st[S.lineAt] >= T(STANDS))) return undefined;
-  const [who, text] = CLASS_SAYS[k];
-  return { key: `class-${k}-${on ? 'm' : st[S.lineAt]}`, who, text, body: who === VIDAR ? i : -1, at: who === VIDAR ? [w.bodies.x[i], w.bodies.y[i]] : [w.klass!.at[A.x], w.klass!.at[A.y]] };
+  const [who, text] = CLASS_SAYS[k], wall = markerOf(w.def, 'gaute-0') ?? { x: w.klass!.at[A.x], y: w.klass!.at[A.y] };   // (Gaute calls from behind the wall that was built across his way out)
+  return { key: `class-${k}-${on ? 'm' : st[S.lineAt]}`, who, text, body: who === VIDAR ? i : -1, at: who === VIDAR ? [w.bodies.x[i], w.bodies.y[i]] : [wall.x, wall.y] };
 }
 /** Body i's slot has somebody new in it. */
 export function classForgets(w: World, i: number): void {

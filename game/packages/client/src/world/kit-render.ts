@@ -46,7 +46,7 @@ import { wildPlants } from './wild-plants';
 import { cliffIvy, endRubble, footPlants, openTurf, rimStones } from './cliff-dress';
 import { buildingTufts, clearFeet, contactFilm, feetOf, groundPlan, type Foot } from './kit-contact';
 import { rootOutlines } from './root-feet';
-import { CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
+import { CUT_CHALK, CUT_DECL, CUT_PAINT, cutFace, type CutWork } from './kit-cut';
 import { cliffLips, LIP, LIP_OVER, lipPlan } from './kit-lip';
 import { hangLevels, hangPlan, rasterMax, rootPlan, rootZs } from './vine-hang';
 import type { FootTuft } from './kit-steps';
@@ -1681,20 +1681,21 @@ export function sides(rings: number[][][], top: number, bottom: number, earth = 
 
 // ---- worked faces: a cliff.face at whose foot is a quarry (kit-cut.ts) ----
 /** The quarry's stone: its tile (textures/), u a repeat, its tone, darker and redder than the floor so the levels read (the tops are paler than either: CUT_PAINT, kit-ground.ts groundBench). */
-export const CUT_STONE = { tile: 'dressed-stone', u: 6, tone: [0.60, 0.40, 0.262] };
-let cutMat: THREE.MeshStandardMaterial | null = null;
+export const CUT_STONE = { tile: 'dressed-stone', u: 6, tone: [0.60, 0.40, 0.262], /** where the land is chalk */ chalk: [0.66, 0.68, 0.70] };
+const cutMats: (THREE.MeshStandardMaterial | undefined)[] = [];
 function CUT_MAT(): THREE.MeshStandardMaterial {
-  if (cutMat) return cutMat;
+  const chalk = landName() === 'chalk', made = cutMats[+chalk];
+  if (made) return made;
   const tile = RAW[CUT_STONE.tile];
   if (!tile) return mat(0xc99a6c);
-  const m = cutMat = triplanar(tile, CUT_STONE.u, undefined, true), prev = m.onBeforeCompile, key = m.customProgramCacheKey;
-  m.color.setRGB(...(CUT_STONE.tone as [number, number, number]));
+  const m = cutMats[+chalk] = triplanar(tile, CUT_STONE.u, undefined, true), prev = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.color.setRGB(...((chalk ? CUT_STONE.chalk : CUT_STONE.tone) as [number, number, number]));
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aCut; attribute vec2 aCutAt;\nvarying vec4 vCut; varying vec2 vCutAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCut = aCut; vCutAt = aCutAt;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${CUT_DECL}`).replace('#include <color_fragment>', `#include <color_fragment>\n${CUT_PAINT}`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${CUT_DECL}`).replace('#include <color_fragment>', `#include <color_fragment>\n${chalk ? CUT_CHALK : CUT_PAINT}`);
   };
-  m.customProgramCacheKey = () => `${key.call(m)}cut`;
+  m.customProgramCacheKey = () => `${key.call(m)}cut${chalk ? '-chalk' : ''}`;
   return m;
 }
 /** The scene's floors, for the steps that stand on a worked face's foot (buildKit). */
@@ -3141,7 +3142,7 @@ function rampSides(g: THREE.Group, it: Inst, W: number, L: number) {
     }
     // drawn in the scene's own frame (the ramp's group may be mirrored), its foot at the strip's floor
     const back = new THREE.Matrix4().copy(g.matrix).invert().multiply(new THREE.Matrix4().makeTranslation(0, yOf(h.floor), 0));
-    for (const [faces, mat] of [[wall, it.bare ? floorMat('meadow') : mats.wall], [cope, plainStone('dressed')], [piers, plainStone('dressed')]] as [Face[], THREE.Material][]) {
+    for (const [faces, mat] of [[wall, it.bare ? floorMat(it.mat === 'quarry' ? 'quarry' : 'meadow') : mats.wall], [cope, plainStone('dressed')], [piers, plainStone('dressed')]] as [Face[], THREE.Material][]) {
       if (!faces.length) continue;
       const lift = faces.map((f) => ({ ...f, pts: f.pts.map((p): V3 => [p[0], p[1], p[2] - h.floor]) }));
       const mesh = new THREE.Mesh(geometry(lift), mat);
@@ -3710,11 +3711,13 @@ function glyphVines(sp: Inst, o: OvergrowthSpec, insts: Inst[]): THREE.Group[] {
   return out;
 }
 
+/** u that a hole is left to be dug by who draws it: the floor `t-pit`, whose mat is `hidden`, so that nothing is drawn on it. why: code/2026-12-30-a-pit-is-a-hole-somebody-digs */
+const HOLE = 4;
 /** The dark ground beyond the scene, a little below everything. */
 export function groundPlane(data: KitData): THREE.Mesh {
   const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0x2a2d33));
   g.rotation.x = -Math.PI / 2;
-  g.position.set(data.size[0] / 2, yOf(Math.min(0, ...data.floors.map((f) => f.h)) - 0.4), data.size[1] / 2);
+  g.position.set(data.size[0] / 2, yOf(Math.min(0, ...data.floors.map((f) => f.h - (f.id?.startsWith('t-pit') ? HOLE : 0))) - 0.4), data.size[1] / 2);
   g.receiveShadow = true;
   return g;
 }

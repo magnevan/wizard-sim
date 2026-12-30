@@ -22,6 +22,7 @@ A scene corner (cx, cy) is scene point (cx * G, cy * G).
 - each cell's surface is the terrace whose compiled floor covers it (the highest where two do), or a flight;
 - walkable: a terrace without walk: false (and not a building's 'wall' level), or a flight. The rest is '#' rock,
   or '~' for a water terrace with "shots": "over" (one that is walked keeps its floor, and its banks are low cliffs shots fly over);
+  or 'o' for any other terrace nobody walks with "shots": "over" (a pit);
 - a terrace's "region" names it for the sim: the box round its cells;
 - an edge between two walkable cells stops everyone unless the scene walks over it: a kerb (0.3 m or less), steps, a
   seam between two levels at one height, or a flight's head and foot. A flight's sides are walls (its cheek walls).
@@ -366,9 +367,10 @@ def export(name, r=None):
         return k, bool(k in PASSABLE and walk[a] and walk[b])
 
     def low_cliff(a, b, kind):
-        """Is the blocked edge between walked cells a and b a low bank of water that asks for shots over it (a bay that freezes)?"""
-        lo = b if cell_h[a] > cell_h[b] else a; t = terr[surf[lo]]
-        return kind == 'drop' and fl[a] < 0 and fl[b] < 0 and t.get('mat') == 'water' and t.get('shots') == 'over' and abs(cell_h[a] - cell_h[b]) < LOW_WATER_M
+        """Is the blocked edge between walked cells a and b one that shots fly over: a low bank of water that asks for it (a bay that freezes), or the edge of a low bench that does (a mine's)?"""
+        up, lo = (a, b) if cell_h[a] > cell_h[b] else (b, a); t = terr[surf[lo]]
+        if kind != 'drop' or fl[a] >= 0 or fl[b] >= 0 or abs(cell_h[a] - cell_h[b]) >= LOW_WATER_M: return False
+        return (t.get('mat') == 'water' and t.get('shots') == 'over') or (terr[surf[up]].get('mat') != 'water' and terr[surf[up]].get('shots') == 'over')
 
     stair = is_fl.copy()
     h_edges, v_edges, h_cliff, v_cliff = {}, {}, {}, {}
@@ -407,9 +409,11 @@ def export(name, r=None):
     tier = np.vectorize(lambda t: tier_of_h[float(h_t[t])])(surf)
     # low water: a water terrace that asks for it ("shots": "over"); its banks stop feet and not shots
     low_t = np.array([t.get('mat') == 'water' and t.get('shots') == 'over' for t in terr])
-    low = low_t[surf] & ~walk
+    # a pit: any other terrace nobody walks that asks for the same. It is no water ('o'): nothing wades, freezes or splashes there
+    pit = np.array([t.get('mat') != 'water' and t.get('shots') == 'over' for t in terr])[surf] & ~walk
+    low = (low_t[surf] & ~walk) | pit
     rows = [''.join('/' if stair[y, x] else TIER_CHARS[tier[y, x]] for x in range(gw)) for y in range(gh)]
-    terrain = [''.join('.' if walk[y, x] else '~' if low[y, x] else '#' for x in range(gw)) for y in range(gh)]
+    terrain = [''.join('.' if walk[y, x] else 'o' if pit[y, x] else '~' if low[y, x] else '#' for x in range(gw)) for y in range(gh)]
 
     X = lambda cx: snap(cx * CELL - ox)
     Y = lambda cy: snap(cy * CELL - oy)

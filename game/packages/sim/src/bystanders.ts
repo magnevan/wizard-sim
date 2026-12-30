@@ -20,6 +20,7 @@ import { leadersBeaten, NEIGHBOURS } from './neighbours';
 import { packGive, packTake } from './pack';
 import type { RoomDef } from './room';
 import { HAUL_PHASE, haulPhase } from './carried';
+import { justGaveUp } from './sledge';
 import { spawnAlly } from './spawn';
 import { deerNow } from './stag';
 import { walkHush, walking } from './stag-walk';
@@ -718,7 +719,8 @@ export function tickCrowds(w: World, road: Road): void {
       lives(w, g, n, i);
     });
     each(w, g, (n, i) => steps(w, g, n, i));
-    // those who were indoors, or hadn't been caught, are about too once nobody looks (Bo has only just let go of his cart: carter.ts)
-    if (!c.leaves && (w.clock[0] % T(1) === 0 || c.id === 'calm-bo-there')) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && (c.id === 'calm-bo-there' || nearest(w, m.x, m.y)[1] > B.unseen)) appears(w, g, n, D.stands, road.tag); });
+    // those who were indoors, or hadn't been caught, are about too once nobody looks (Bo has only just let go of his cart: carter.ts; and all look at the warlord as he gives up, close before the yard that Tormod is in)
+    const now = c.id === 'calm-bo-there' || (c.id === 'calm-tormod-there' && justGaveUp(w));
+    if (!c.leaves && (w.clock[0] % T(1) === 0 || now)) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && (now || nearest(w, m.x, m.y)[1] > B.unseen)) appears(w, g, n, D.stands, road.tag); });
   }
 }

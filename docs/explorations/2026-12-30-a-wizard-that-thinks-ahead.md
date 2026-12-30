@@ -111,7 +111,7 @@ The search knows every enemy at first sight, since it tries things on it in the 
 | `good`, none | 0.36 | 0.35 | -0.01 (-0.07 to 0.04) |
 | `fair`, 0.6 | 1.11 | 1.20 | +0.09 (-0.06 to 0.25) |
 | `fair`, 1.2 | 1.30 | 1.18 | -0.12 (-0.24 to 0.00) |
-| `fair`, none | 1.06 | 0.97 | -0.09 (-0.20 to 0.02) |
+| `fair`, none | 1.05 | 0.96 | -0.09 (-0.20 to 0.02) |
 
 So `good` gets better with practice, and `fair` is too clumsy for it to show. The levels leave it off until a beginner's fights show how wrong a person is.
 
@@ -122,7 +122,7 @@ The user guessed that repeating an element wastes regen while it comes back. It 
 - 16 % with nothing queued and every pool full, mostly while walking.
 - 13 % with a spell queued. Queued runes don't come back until they are cast, so with the other pools full a prepared spell stops the regen. He had one queued 16 % of the time.
 
-So the rule that keeps a queue from holding extra runes also charges for preparing a spell and looking for a spot. Put to the user: show when regen stands still, or let queued runes come back at half speed.
+So the rule that keeps a queue from holding extra runes also charges for preparing a spell and looking for a spot. Put to the user, who chose a third way: [in a fight, queued runes come back](https://github.com/magnevan/wizard-sim/pull/1286). Every number on this page is from before that change.
 
 ## Does it know which fights are hard?
 

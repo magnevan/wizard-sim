@@ -8,7 +8,7 @@ topic: Enemies
 **Decision.** At the old stones ([three rounds](2026-12-28-the-necromancer-in-three-rounds.md)):
 
 - **Knights.** Two alone, one more for each friend, and up to two more for a party whose road went well (it was three). The step a fight grows by after an easy one fits light enemies; for these it counts two thirds.
-- **Mending in the fight.** While knights stand he lifts his lantern now and then, says "You're coming apart, sir. Hold still.", and holds a beam of Life on the one who is hurt worst: about 70 health in 3.5 s, then at least 5 s of rest. Arcane on him breaks it off for 9 s, and the slab he stands behind stops it.
+- **Mending in the fight.** While knights stand he lifts his lantern now and then, says "You're coming apart, sir. Hold still.", and holds a beam of Life on the one who is hurt worst: about 70 health in 3.5 s, then at least 5 s of rest. Arcane on him breaks it off, and he takes it up again 9 s after he has stopped reeling at the soonest, and the slab he stands behind stops it.
 - **Mending when you leave.** The round is whole again only after ten seconds with every wizard more than 40 u from him and none of his dead within 14 u of one. It was six seconds at 26 u, whoever was after you.
 - **Everybody.** The last round comes in two lots: the second, with a knight before it, as the first is nearly down.
 - **Alone.** He leaves his place, comes after you and casts Fire and Cold out of his lantern in turn. A light hit doesn't break a spell of his off, and only Arcane keeps him reeling. He has half as much health again.

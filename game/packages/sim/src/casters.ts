@@ -42,7 +42,7 @@ export const CASTER = {
   undone: { reels: 2.5, glass: 8, near: 3, down: 1.1, again: 3 },
 } as const;
 /** What one who is no shaman casts by (EnemyRules.casts): s before Arcane can undo him again, the damage that breaks a spell of his off, how strong his Life is as a share of a wizard's, and other numbers for his spell than a shaman's. */
-export interface OwnCasts { readonly again: number; readonly hurt: number; readonly mends?: number; readonly rule?: Rule }
+export interface OwnCasts { readonly again: number; /** s of rest once undone, if more than a shaman's. */ readonly pause?: number; readonly hurt: number; readonly mends?: number; readonly rule?: Rule }
 export type Rule = { warns: number; ends: number; rests: number; reach: number; stands: number };
 
 const ruleOf = (el: number): Rule | undefined => (el === EL.fire ? CASTER.fire : el === EL.cold ? CASTER.cold : el === EL.life ? CASTER.life : el === EL.shield ? CASTER.shield : undefined);
@@ -144,7 +144,7 @@ export function undoCaster(w: World, i: number): void {
   if (m.cast[i]) endCast(w, i, CASTER.breaks);
   m.glassT[i] = Math.max(m.glassT[i], T(u.glass));
   if (m.undone[i] > 0) return; // (a beam held on him touches him every tick)
-  m.undone[i] = T(own?.again ?? u.again);
+  m.undone[i] = T(own?.again ?? u.again); if (own?.pause) m.rest[i] = Math.max(m.rest[i], T(own.pause));
   b.stun[i] = Math.max(b.stun[i], T(u.reels));
   for (let j = MAX_SEATS; j < MAX_BODIES; j++) {
     const a = ARCHETYPES[b.arch[j]];

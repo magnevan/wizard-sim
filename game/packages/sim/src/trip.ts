@@ -544,7 +544,7 @@ const isWarded = (w: World, i: number): boolean => {
 /** Is body i a warded one with nobody left to call? Then he leaves his place, and casts Fire and Cold in turn. */
 export function lastStand(w: World, i: number): boolean {
   const k = w.trip && i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy ? w.trip.stop[i] - 1 : -1;
-  return wardedAt(w, k) === i && w.trip!.stops[slot(k, SS.next)] >= T(stopOf(w, k).warded!.open) && !isWarded(w, i);
+  return wardedAt(w, k) === i && w.trip!.stops[slot(k, SS.next)] > T(LAST_FALLS) && !isWarded(w, i);
 }
 /** With everybody gone from it, the round of stop k that is on is whole again: those who fell get up, as many as it began with, and those who stand mend. */
 function wholeRound(w: World, k: number): void {
@@ -558,8 +558,8 @@ function wholeRound(w: World, k: number): void {
 const LAST_FALLS = 1.2;
 /** In his last stand: how fast he walks, times his own pace; the longest he rests between two spells, s; and what it takes to break one off (EnemyRules.casts): much more than a shaman's, or anybody who attacks him would never see one. Arcane makes him reel for its full time (`reels`), anything else stuns, throws down or freezes him for `stunned` s at most. */
 const STANDS = { pace: 1.8, rests: 0.5, casts: { again: 9, hurt: 70 }, reels: 2.5, stunned: 0.5 } as const;
-/** In a round of his that `mends`: he holds a beam of Life on whoever of them is hurt worst, so that leading them round and round wins nothing. Weaker than a wizard's, and rests long enough between two to bring one down. */
-const MENDS: OwnCasts & { heard: number } = { heard: 34, again: 9, hurt: Infinity, mends: 1, rule: { warns: 1, ends: 4.5, rests: 5, reach: 24, stands: 0 } };
+/** In a round of his that `mends`: he holds a beam of Life on whoever of them is hurt worst, so that leading them round and round wins nothing. As strong as a wizard's with one rune, with a rest between two that is long enough to bring one down, and a longer one once Arcane has undone him. */
+const MENDS: OwnCasts & { heard: number } = { heard: 34, again: 9, pause: 9, hurt: Infinity, mends: 1, rule: { warns: 1, ends: 4.5, rests: 5, reach: 24, stands: 0 } };
 const mending = (w: World, i: number): boolean => {
   const k = w.trip && i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy ? w.trip.stop[i] - 1 : -1;
   if (wardedAt(w, k) !== i || !w.trip!.stops[slot(k, SS.came)] || !roundOn(w, k)?.mends) return false;
@@ -581,7 +581,9 @@ function tickWarded(w: World, k: number): void {
     allOff &&= wizardNear(w, b.x[j], b.y[j]) > chase; // (whoever they are after hasn't walked off)
   }
   const stands = lastStand(w, i), m = w.magic!;
-  if (mending(w, i)) { if (m.el[i] !== EL.life) { m.el[i] = EL.life; m.cast[i] = 0; } } else if (m.el[i] === EL.life) { m.el[i] = placeOf(w, i)?.[4] ?? EL.cold; m.cast[i] = 0; }
+  const mends = mending(w, i);
+  if (mends !== (m.el[i] === EL.life)) { m.el[i] = mends ? EL.life : placeOf(w, i)?.[4] ?? EL.cold; m.cast[i] = 0; }
+  if (!mends && !stands) m.cast[i] = m.undone[i] = 0;
   b.speedMult[i] = stands ? STANDS.pace : 1;
   if (stands && m.undone[i] <= T(STANDS.casts.again - STANDS.reels)) for (const held of [b.stun, b.down, b.frozen]) held[i] = Math.min(held[i], T(STANDS.stunned));
   if (stands && !m.cast[i]) { m.el[i] = m.side[i] ? EL.fire : EL.cold; m.rest[i] = Math.min(m.rest[i], T(STANDS.rests)); }
@@ -1107,7 +1109,7 @@ function resetFight(w: World, k: number): void {
     if ((isShade(w, i) && lampOf(w, i) < 0) || closes(w, k, t.place[i]) || (k !== TOWN && arrival(stopOf(w, k).crews[placeOf(w, i)![2]] ?? {}) === 2)) { b.kind[i] = KIND.none; continue; }
     if (k !== TOWN && t.stops[slot(k, SS.fell)] >= TRIP.eases) b.maxHp[i] = ARCHETYPES[b.arch[i]].hp * tuned(w, b.arch[i])[0] * eased(w, k) * stout(w, k, t.place[i]);
     b.hp[i] = b.maxHp[i]; b.burn[i] = 0;
-    const el = k === TOWN ? 0 : placeOf(w, i)?.[4]; if (el && elementOf(w, i) !== el) giveElement(w, i, el); // (one who turned to Fire, left alone, mends again)
+    const el = k === TOWN ? 0 : placeOf(w, i)?.[4]; if (el && (elementOf(w, i) !== el || wardedAt(w, k) === i)) giveElement(w, i, el); // (one who turned to Fire, left alone, mends again)
   }
 }
 /** Whoever of stop k is far from their place, where nobody sees them go, is back at it: they had run for help, or were on their way to the fight. */

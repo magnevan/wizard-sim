@@ -182,7 +182,7 @@ describe('the necromancer at the stones', () => {
     const begins = (): void => { for (let t = 0; t < 60 * 12 && !w.magic!.cast[him()]; t++) side(1 / 60); expect(w.magic!.cast[him()]).toBeGreaterThan(0); };
     begins(); side(5); expect(all()).toBeGreaterThan(340); expect(all()).toBeLessThan(390); // (whoever steps into it gets it)
     begins(); const was = all(); expect(wardedLine(w, [0])!.text).toMatch(/Hold still/);
-    disruptEnemy(w, him(), 1); expect(w.magic!.cast[him()]).toBe(0); side(2); expect(all() - was).toBeLessThan(1);
+    disruptEnemy(w, him(), 1); expect(w.magic!.cast[him()]).toBe(0); side(8); expect(all() - was).toBeLessThan(1); begins(); // (and he takes it up again)
     beaten(w, 7); expect(elementOf(w, him())).toBe(own); expect(w.magic!.cast[him()]).toBe(0);
   });
   it('leaves his place once he is alone, and casts Fire and Cold in turn, which hurt', () => {
@@ -191,6 +191,14 @@ describe('the necromancer at the stones', () => {
     expect([dead(w), lastStand(w, him())]).toEqual([[], true]);
     still(w, 60 * 20, () => { if (w.magic!.cast[him()]) cast.add(elementOf(w, him())); hurt += w.bodies.maxHp[0] - w.bodies.hp[0]; whole(w); off = Math.max(off, Math.hypot(w.bodies.x[him()] - at[0], w.bodies.y[him()] - at[1])); });
     expect(cast).toEqual(new Set([EL.fire, EL.cold])); expect(off).toBeGreaterThan(1); expect(hurt).toBeGreaterThan(20);
+  });
+  it('begins anew without the spell he was at when everybody fell', () => {
+    for (const el of [EL.fire, EL.cold]) { // (one of them is his own, which he keeps)
+      const { w, him } = met(), m = w.magic!; beaten(w, 7); beaten(w, 7); beaten(w, 2); beaten(w, 3);
+      expect(lastStand(w, him())).toBe(true); m.el[him()] = el;
+      let t = 0; for (; t < 60 * 30 && lastStand(w, him()); t++) { m.cast[him()] = 30; if (t % 15 === 0 && !w.bodies.downed[0]) w.bodies.hp[0] = 0; still(w, 1); }
+      expect(t).toBeLessThan(60 * 30); still(w, 2); expect(m.cast[him()], `element ${el}`).toBe(0);
+    }
   });
   it('can be hurt between them, but only so far, and calls the next at once', () => {
     const { w, him } = met(), all = w.bodies.maxHp[him()];

@@ -561,6 +561,12 @@ export const STOPS: readonly Stop[] = [
     ],
     more: [['cliff-5', ARCH.pupil, 0], ['cliff-6', ARCH.pupil, 1], ['cliff-6', ARCH.swarmer, 1]],
   },
+  // ---- the land of the spare sun (land-tales.ts `cult`), and the pit, whose fight is its own (sun-land.ts)
+  { id: 'calm-arvid', at: 'arvid', name: 'Arvid', out: 'calm-arvid', crews: [], who: [], more: [] },
+  { id: 'calm-ragna', at: 'ragna', name: 'Ragna', out: 'calm-ragna', offRoad: true, crews: [], who: [], more: [] },
+  { id: 'calm-supper', at: 'arvid', name: 'the supper', out: 'calm-supper', crews: [], who: [], more: [] },
+  { id: 'calm-hill', at: 'hill', name: 'those who wait for the sun', out: 'calm-hill', offRoad: true, crews: [], who: [], more: [] },
+  { id: 'pit', at: 'pit', name: 'the pit', offRoad: true, crews: [], who: [], more: [] },
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */

@@ -312,6 +312,8 @@ export interface BodyFx {
   /** Leaning back from the source (radians) and the direction it pushes (sim, unit). */
   lean: number;
   away: [number, number];
+  /** Asleep: the eyes are shut (art/model-pose.ts LivePose). */
+  asleep?: boolean;
   /** A clip to play instead of the sim's (the wizard model's own: gather, self) and its time (s). */
   move?: string;
   t?: number;

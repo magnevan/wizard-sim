@@ -85,6 +85,7 @@ The chieftain renders at 1.8x a goblin's height on a 96 px frame (`--canvas=96 -
 4. `roster.sh`, then `pack.py`, for the fallback sheet; look at the attack rows frame by frame (the strike detection can pick an early frame) and the colours against the band.
 5. `export.sh <slug>` for the live model (`game/content/assets/models/`).
 6. Map the game's enemy kind to the slug in the client (`art/sprites.ts`, `view.ts`), then from `game/`: `npm run check`, `npm run check:browser`, and look at it live in the dev server on a real GPU (headless checks get the baked sheets). For a screenshot of a room with enemies, shoot one room per run; three chained shots under one time limit looked like a hang.
+7. If it speaks, measure its face, so that it talks and blinks: `tools/faces/README.md`.
 
 Untested: copying owned clips onto a new rig in Blender (every rig bought before API v2 has the same 24 bones), which would make each clip a one-time cost. The roster run bought clips per goblin instead.
 

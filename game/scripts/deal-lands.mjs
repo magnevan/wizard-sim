@@ -33,8 +33,8 @@ const arg = (name, or) => { const i = process.argv.indexOf(`--${name}`); return 
 const WALK = 1000;
 /** Falls of the two together that make a road too hard. */
 const FALLS = 30;
-/** ms after which a step, or a whole seed, is taken to hang. */
-const HANGS = 180_000;
+/** ms after which a step of a deal is taken to hang. With four dealers on four cores a wide land compiles for 3 min, and for 6 where others are at work on the machine: good lands were cut off there. */
+const HANGS = 600_000;
 /** What a wide land's piece must score (region.mjs pieces): two villages on two circles of roads do. */
 const GOOD = 170;
 const isWide = (id) => id.startsWith('landb1');
@@ -53,23 +53,26 @@ const run = (cmd, args, cwd) => new Promise((done) => {
   let said = '';
   const p = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout: HANGS });
   for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { said = (said + d).slice(-4000); });
-  p.on('error', (e) => done({ ok: false, said: String(e) })); p.on('close', (code) => done({ ok: code === 0, said }));
+  p.on('error', (e) => done({ ok: false, said: String(e) })); p.on('close', (code) => done({ ok: code === 0, said: p.killed ? `not done in ${HANGS / 1000} s` : said }));
 });
 const python = process.platform === 'win32' ? 'python' : 'python3';
 
-/** One land from its seed: what it is about, or why it was thrown away. `sim` has the game's own rules (worker). */
-async function deal(id, story, told, sim) {
+/** One land from its seed: what it is about, or why it was thrown away. `step`: called as each step of it begins. `sim` has the game's own rules (worker). */
+async function deal(id, story, told, sim, step) {
   const files = { scene: join(REPO, `tools/kit/scenes/${id}.scene.json`), kit: join(GAME, `packages/client/src/world/kit-${id}.json`), room: join(GAME, `content/generated/rooms/${id}.room.json`), stones: join(GAME, `content/generated/layouts/${id}-stones.json`) };
   try {
     const laid = await run(process.execPath, isWide(id) ? ['tools/wilds/region-scene.mjs', id, ...(story ? [id, story] : [])] : ['tools/wilds/trip-scene.mjs', id, ...(story ? [id, story] : [])], REPO);
     if (!laid.ok) return { no: /Error: (.*)/.exec(laid.said)?.[1] ?? 'no scene' };
     if (told && JSON.parse(readFileSync(files.scene, 'utf8')).story.name !== told) return { no: `no room for the story ${told}` };
+    step();
     const made = await run(python, ['tools/kit/compile.py', id, '--room'], REPO);
     if (!made.ok) return { no: `compile: ${made.said.trim().split('\n').pop()}` };
+    step();
     const { room, errors } = sceneRoom({ file: files.room, doc: JSON.parse(readFileSync(files.room, 'utf8')) });
     if (errors.length) return { no: errors[0] };
     const tried = sim(room);
     if (tried.no) return tried;
+    step();
     const kit = JSON.parse(readFileSync(files.kit, 'utf8')), odd = lookFaults({ room, kit })[0];
     if (odd) return { no: odd };
     const laidStones = existsSync(files.stones) ? JSON.parse(readFileSync(files.stones, 'utf8')) : null;
@@ -97,7 +100,7 @@ async function worker() {
     if (r.falls > FALLS) return { no: `test wizards fell ${r.falls} times` };
     return { stops: stops(), secs: r.secs, falls: r.falls };
   };
-  process.on('message', async (ask) => { if (!ask) { await server.close(); process.exit(0); } const { id, story, told } = ask; process.send({ id, story, ...(await deal(id, story, told, sim).catch((e) => ({ no: String(e.message ?? e) }))) }); });
+  process.on('message', async (ask) => { if (!ask) { await server.close(); process.exit(0); } const { id, story, told } = ask; process.send({ id, story, ...(await deal(id, story, told, sim, () => process.send({ step: id })).catch((e) => ({ no: String(e.message ?? e) }))) }); });
   process.send({ ready: true });
 }
 
@@ -126,10 +129,14 @@ async function main() {
   const next = () => { if (named) { const [id, story] = ids.shift().split(':'); return { id, story }; } if (wants()) { asked++; return { id: freshId(true, told), told }; } const story = Object.keys(had).sort((a, b) => had[a] + tries[a] / 15 - had[b] - tries[b] / 15)[0]; tries[story]++; return { id: freshId(false), story }; };
   const more = () => (good < count || wants()) && Date.now() < until && (!named || ids.length > 0);
   const work = () => new Promise((done) => {
-    let late, met = false, wideOne = false; // (a wide land this one is at work on: given back if it hangs or dies)
+    let late, at = '', met = false, wideOne = false; // (a wide land this one is at work on: given back if it hangs or dies)
+    /** Another step of its seed begins: it has HANGS for that. */
+    const step = () => { clearTimeout(late); late = setTimeout(() => { out++; console.log(`  ${at || 'a seed'} hangs: left there`); w.kill(); }, HANGS); };
     const w = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
     w.on('exit', () => { clearTimeout(late); if (wideOne) asked--; done(met); });
     w.on('message', (m) => {
+      if (w.killed) return;
+      if (m.step) return step();
       met = true;
       const big = m.id && isWide(m.id);
       if (wideOne) { asked--; wideOne = false; }
@@ -137,9 +144,9 @@ async function main() {
       if (big && !m.no && told && broad >= wide) for (const ext of ['json', 'bin']) rmSync(join(OUT, `${m.id}.${ext}`), { force: true }); // (one more than was asked for)
       else if (big && !m.no) { broad++; console.log(`    ${m.id}  wide: ${m.stops.join(', ')}${m.led ? `; the ox home in ${m.led.secs} s, ${m.led.shoves} times stuck` : ''}`); }
       else if (m.id && !m.no) { good++; if (m.story) had[m.story]++; console.log(`${String(good).padStart(3)} ${m.id}  ${m.story ?? ''}: ${m.stops.join(', ')}: ${m.secs} s, ${m.falls} falls`); }
-      clearTimeout(late); late = setTimeout(() => { out++; console.log('  a seed hangs: left there'); w.kill(); }, 3 * HANGS);
       const then = more() ? next() : null;
       wideOne = !named && !!then && isWide(then.id);
+      at = then?.id ?? ''; step();
       w.send(then);
     });
   });

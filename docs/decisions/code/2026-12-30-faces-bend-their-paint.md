@@ -11,7 +11,9 @@ topic: 3D view
 
 - Every picture has the eyes equally far apart, so one set of constants fits all.
 - A face at rest returns at once and shows the model's own paint.
-- Who speaks is found by place: the captions say where the words come from, and the nearest posed body within 1.3 u talks, one frame later. So bodies and people of the scenery both work with nothing to pass along, and nothing of it is in the sim.
+- Who speaks is found by place: the captions say where the words come from, and the nearest one posed within 1.3 u talks, one frame later. So bodies and people of the scenery both work with little to pass along, and nothing of it is in the sim. Where the words are a sim body's, no other body can take them; where they come from a mere place (a call from inside a house), a body without a face can't, or the skeleton at the door would nod along.
+- The clock is `tickOf`, which runs on while a big moment holds the world still: `clock[0]` doesn't, and the mouth would stand still just when the camera is close.
+- A face makes the body's material another shader program. The wardrobe ([warm-up](2026-12-22-fight-programs.md)) therefore has a third body, the goblin wearing the war-lord's face, which needs no picture. The picture of a face is fetched with its model and sent ahead with the newcomer's other pictures.
 - `faces.json` keeps a hash of each model, and `face-look.test.ts` fails when a model has changed since it was measured.
 
 **Why.** No credits, no new rig, and about ten minutes for a new person. Bones for a jaw and lids would need each head's mesh cut open at the lips, where the models have no edge.

@@ -141,7 +141,7 @@ function fxOf(w: World, i: number, alpha: number, treed: boolean): BodyFx | null
   if (f.who === SUN_PRIEST) return sunPriestPose(f.does, !!f.sits, s, now, pose, glance(w, i) * 0.5);
   // (on the ground, hands in the lap, or one of them going as they talk)
   if (f.sits && f.who < TOWNSFOLK.from && (f.does === D.looks || f.does === D.stands || f.does === D.speaks)) return { ...pose, move: 'tied', t: (now + f.who * 1.7) % STANDS, glance: f.does === D.looks ? 0 : glance(w, i), reach: f.does === D.speaks ? [1, 1, LAP + 0.3 * Math.sin((s / TALKS.s) * Math.PI * 2) ** 2, 0.2] : [1, 1, LAP, -0.1] };
-  if (f.does === D.sleeps) { const a = w.bodies.face[i] * Math.PI * 2 + (i % 2 ? 1 : -1) * Math.PI / 2, k = Math.sin((now / SLEEPS.s + i * 0.37) * Math.PI * 2); return { ...pose, lift: SLEEPS.up + 0.015 * k, lean: SLEEPS.over, away: [Math.cos(a), Math.sin(a)], move: 'cower', t: SLEEPS.curled + SLEEPS.breath * k }; }
+  if (f.does === D.sleeps) { const a = w.bodies.face[i] * Math.PI * 2 + (i % 2 ? 1 : -1) * Math.PI / 2, k = Math.sin((now / SLEEPS.s + i * 0.37) * Math.PI * 2); return { ...pose, lift: SLEEPS.up + 0.015 * k, lean: SLEEPS.over, away: [Math.cos(a), Math.sin(a)], move: 'cower', t: SLEEPS.curled + SLEEPS.breath * k, asleep: true }; }
   if (f.who >= TOWNSFOLK.from) return townPose(f.who - TOWNSFOLK.from, f, s, now, pose);
   if (carterPulls(w, i)) return { ...pose, ...(f.does !== D.goes && { move: 'idle', t: now % STANDS }), reach: SHAFTS, glance: glance(w, i) * 0.6 };
   // (its butt on the ground beside them, and a hand on it)

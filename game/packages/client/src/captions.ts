@@ -83,7 +83,7 @@ export class Captions {
   /** Whoever is speaking now, on the screen or off it (CSS px). */
   speaks: Rect | undefined;
   /** What somebody out there is saying, and where they stand (sim u): their face goes with it (art/face-look.ts). */
-  said: { key: string; text: string; x: number; y: number } | undefined;
+  said: { key: string; text: string; x: number; y: number; /** The sim body it is, or -1. */ body: number } | undefined;
 
   /** `host`: the element the 3D view lives in (it must be positioned). */
   constructor(host: HTMLElement) {
@@ -112,7 +112,7 @@ export class Captions {
     if (!by && !folk) return; // an ending line keeps its place as it fades
     const body = folk ? folk.body : speakerBody(w, by!), spot = body >= 0 ? v.at(body) : folk ? folk.at : speakerAt(w, by!, Math.max(0, speakingFor(w, by!)));
     if (!spot) return;
-    this.said = { key: folk?.key ?? line!.key, text: folk?.text ?? line!.text, x: spot[0], y: spot[1] };
+    this.said = { key: folk?.key ?? line!.key, text: folk?.text ?? line!.text, x: spot[0], y: spot[1], body };
     const head = v.toScreen(spot[0], spot[1], ((by && HEADS[by]) ?? TALL[body >= 0 ? w.bodies.arch[body] : 0] ?? HEAD) + (folk && body >= 0 ? upTree(w, body) : 0)), feet = v.toScreen(spot[0], spot[1], 0), keep: Rect[] = [...(v.prompt ? [v.prompt] : []), ...(v.own ?? [])];
     const wide = (feet.y - head.y) * 0.3;
     this.speaks = { x0: head.x - wide, y0: head.y, x1: head.x + wide, y1: feet.y };

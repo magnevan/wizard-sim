@@ -42,8 +42,11 @@ export function faceFor(slug: string): Face | undefined {
     },
   };
 }
+/** Starts fetching the picture of a look's face, so that it is there by the time somebody wears it. */
+export function faceReady(slug: string): void { const f = FACES[slug.split('~')[0]]; if (f && (f.eyes || f.lips) && URLS.has(slug)) mapOf(slug); }
 /** Puts the face into a material that model-pose.ts litLook made (its vFx is the rest position). */
 export function wearFace(m: THREE.Material, f: Face): void {
+  if (f.map) (m as THREE.Material & { faceMap?: THREE.Texture }).faceMap = f.map;   // (where newcomers.ts finds it, to send it to the graphics card ahead)
   const was = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r); Object.assign(sh.uniforms, f.u);
@@ -85,14 +88,14 @@ export function blinkAt(t: number, who: number): number {
   return Math.max(one(at), hash(k * 3 + who) > 0.75 ? one(at - 0.32) : 0);
 }
 
-/** What is being said (captions.ts), by whoever stands at x, z (scene units), and the sim's clock in s. */
-export interface Said { key: string; text: string; x: number; z: number }
+/** What is being said (captions.ts), by whoever stands at x, z (scene units): sim body `body`, or -1 for somebody who is only drawn. */
+export interface Said { key: string; text: string; x: number; z: number; body: number }
 const now = { said: null as Said | null, since: 0, clock: 0 };
 /** Whoever stood nearest to where the words come from, in the frame before this one and so far in this. */
 let talks: object | null = null, nearest: object | null = null, dist = Infinity;
 /** u from there that somebody can stand and be the one who speaks. */
 const NEAR = 1.3;
-/** Once a frame, before anybody is posed: what is being said, or null. */
+/** Once a frame, before anybody is posed: what is being said, or null; `clock` in s, one that runs on while a big moment holds the world still. */
 export function nowSays(said: Said | null, clock: number): void {
   if (said?.key !== now.said?.key || clock < now.since) now.since = clock;
   now.said = said; now.clock = clock; talks = said ? nearest : null; nearest = null; dist = Infinity;
@@ -103,20 +106,24 @@ const ASLEEP: Readonly<Record<string, number>> = { sleep: 0, death: 0.4 };
 /** How far the head nods into an open vowel (radians): it reads from further off than any mouth. */
 const NOD = 0.13;
 const nod = new THREE.Quaternion(), SIDEWAYS = new THREE.Vector3(1, 0, 0);
-/** What a posed copy of a model brings to it: `who` tells people apart. */
-export interface Talker { who: number; root: THREE.Object3D; head: THREE.Object3D | undefined; face?: Face }
-/** The face and the nod of somebody just posed, `t` s into `move`. `still`: frozen, or stood still. */
-export function liveFace(p: Talker, move: string, t: number, still: boolean): void {
-  const said = now.said;
-  if (said && p.head) {
+/** What a posed copy of a model brings to it: `who` tells people apart; `body`: the sim body it shows now, if any (-1: one that is gone, or on its way off). */
+export interface Talker { who: number; body?: number; root: THREE.Object3D; head: THREE.Object3D | undefined; face?: Face }
+/** Can the words be this one's? A body's own are, and somebody only drawn may stand in for it; where the words come from a mere place, a body that has no face (a skeleton at the door) isn't who calls. */
+const mayBe = (p: Talker, said: Said): boolean => p.body === undefined || (said.body >= 0 ? p.body === said.body : !!p.face);
+/** A copy put away for the next one to wear. */
+export function restFace(p: Talker | undefined): void { if (p) { p.body = undefined; p.face?.move.set(0, 0, 1); p.face?.mood.set(0, 0); } }
+/** The face and the nod of somebody just posed, `t` s into `move`. `still`: frozen, or stood still; `asleep`: whatever the move. */
+export function liveFace(p: Talker, move: string, t: number, still: boolean, asleep = false): void {
+  const said = now.said, shut = asleep ? -1 : ASLEEP[move];
+  if (said && p.head && shut === undefined && mayBe(p, said)) {
     const e = p.root.matrixWorld.elements, d = Math.hypot(e[12] - said.x, e[14] - said.z);
     if (d < NEAR && d < dist) { dist = d; nearest = p; }
   }
-  const shut = ASLEEP[move], at = said && talks === p && shut === undefined && !still ? now.clock - now.since : -1, [open, wide] = at >= 0 && at < saysFor(said!.text) ? mouthAt(said!.text, at) : [0, 1];
+  const at = said && talks === p && shut === undefined && !still ? now.clock - now.since : -1, [open, wide] = at >= 0 && at < saysFor(said!.text) ? mouthAt(said!.text, at) : [0, 1];
   if (open > 0 && p.head) p.head.quaternion.multiply(nod.setFromAxisAngle(SIDEWAYS, NOD * Math.min(1, open)));
   if (!p.face || still) return;
   const talking = open > 0 || wide !== 1, seen = !p.face.map || !!p.face.map.image;   // (its picture not here yet: the painted face as it is)
   p.face.move.set(!seen ? 0 : shut !== undefined ? (t >= shut ? 1 : 0) : blinkAt(now.clock, p.who), seen ? open : 0, seen ? wide : 1);
-  // a smile while they talk, and the brows go up on the way into each sentence
-  p.face.mood.set(talking && p.face.map && seen ? 0.25 : 0, talking && p.face.map && seen ? 0.5 * Math.max(0, Math.sin(at * 1.7)) : 0);
+  // a little more life in the mouth's corners while they talk, and the brows go up on the way into each sentence
+  p.face.mood.set(talking && p.face.map && seen ? 0.1 : 0, talking && p.face.map && seen ? 0.5 * Math.max(0, Math.sin(at * 1.7)) : 0);
 }

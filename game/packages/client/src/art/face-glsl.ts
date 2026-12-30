@@ -37,8 +37,8 @@ vec4 face(vec3 p) {
   // (a face at rest, and all of the body that is no face, are done here)
   if (faceMove.x + faceMove.y + abs(faceMove.z - 1.0) + faceMood.x + faceMood.y == 0.0 || p.z < faceAt.w || abs(q.x - 0.5) > 0.5 || abs(q.y - 0.5) > 0.5) return vec4(0.0);
   float px = max(0.004, length(vec2(gx.y, gy.y)) * 1.2), inside = 0.0; vec3 in3 = vec3(0.0);
-  float bx = abs(q.x - 0.5);
-  s.y += exp(-pow((q.y - browY) / 0.05, 2.0)) * (1.0 - smoothstep(0.24, 0.29, bx)) * faceMood.y * 0.05;
+  float bx = abs(q.x - 0.5), by = (q.y - browY) / 0.05;
+  s.y += exp(-by * by) * (1.0 - smoothstep(0.24, 0.29, bx)) * faceMood.y * 0.05;
   for (int e = 0; e < 2; e++) {
     float u = (q.x - eyeX[e].x) / (eyeX[e].y - eyeX[e].x);
     if (u <= 0.0 || u >= 1.0 || faceMove.x == 0.0 || (lid.x > 0.0 && p.z > lid.z)) continue;
@@ -63,14 +63,14 @@ vec4 face(vec3 p) {
     // the painted corners come along as the mouth narrows, and the cheek stretches after them
     float from = ax < w ? ax / w : 1.0 + (ax - w) * (wide - 1.0) / (wide - w), t = from * sign(q.x - c), far = abs(t), small = clamp(h * 7.0, 0.55, 1.15);
     float M0 = curve5(lips, 0.5 + 0.5 * t), even = curve5(lips, 0.5 - 0.5 * t), side = 1.0 - smoothstep(1.0, wide, far), bend = -faceMood.x * 0.035 * (min(t * t, 1.3) - 0.35) * side;
-    // a wry line opens to an even mouth, and one seen from far off opens further, or nobody would see it
-    float M = mix(M0, 0.5 * (M0 + even), min(1.0, faceMove.y * 1.5) * 0.7) + bend;
+    // a wry line opens to an even mouth, a grin or a frown to a flatter one, and one seen from far off opens further, or nobody would see it
+    float opens = min(1.0, faceMove.y * 1.5), M = mix(mix(M0, 0.5 * (M0 + even), opens * 0.7), curve5(lips, 0.5) - 0.004, opens * 0.45 * side) + bend;
     float gap = small * min(0.17, faceMove.y * 0.105 * (1.0 + clamp((px - 0.008) * 40.0, 0.0, 0.9))) * pow(max(0.0, 1.0 - t * t), mix(0.45, 0.62, smoothstep(0.65, 0.95, faceMove.z)));
     float gu = M - gap * 0.22, gl = M + gap * 0.78, reach = 0.18 * min(1.0, small + 0.2), dy = q.y - M, sx = mix(q.x, c + t * h, 1.0 - smoothstep(0.07, reach, abs(dy)));
     if (q.y > gu && q.y < gl && gap > 0.002) {
       float v = (q.y - gu) / (gl - gu), d = min(q.y - gu, gl - q.y);
-      in3 = mix(vec3(0.30, 0.07, 0.07), vec3(0.17, 0.03, 0.04), smoothstep(0.0, 0.5, v));
-      in3 = mix(in3, vec3(0.93, 0.88, 0.78), (1.0 - smoothstep(0.017, 0.020, q.y - gu)) * smoothstep(0.030, 0.05, gap) * (1.0 - smoothstep(0.72, 0.80, far)));   // teeth
+      in3 = mix(vec3(0.38, 0.11, 0.10), vec3(0.26, 0.06, 0.06), smoothstep(0.0, 0.5, v));
+      in3 = mix(in3, vec3(0.93, 0.88, 0.78), (1.0 - smoothstep(0.0, 0.003, q.y - gu - 0.018 * sqrt(max(0.0, 1.0 - pow(far / 0.72, 4.0))))) * smoothstep(0.030, 0.05, gap) * (1.0 - smoothstep(0.66, 0.72, far)));   // teeth, rounded off at the ends
       in3 = mix(in3, vec3(0.74, 0.28, 0.25), smoothstep(0.0, 0.012, q.y - (gl - 0.028 * (1.0 - t * t * 1.6))) * smoothstep(0.04, 0.07, gap));   // tongue
       inside = smoothstep(0.0, max(0.004, px * 0.4), d) * smoothstep(0.0, max(0.006, px * 0.6), gap);
       s = vec2(sx, M0);

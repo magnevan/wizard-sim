@@ -7,7 +7,8 @@ topic: Visuals and deaths
 
 **Decision.** While somebody's words are on your screen their mouth goes with them: open on the vowels, narrow for an o, shut on an m. They nod a little and lift their brows. Between lines they blink. A sleeper's eyes are shut, and nobody frozen moves.
 
-- It is the 36 people and leaders who have a line in the opening or on the lands. Who has no face to move (a mask, a skull) still nods.
+- It is 36 people and leaders who have a line in the opening or on the lands. Who has no face to move (a mask, a skull) still nods.
+- Not yet: the innkeeper, whose new model with a closed mouth is on its way with the oath's land. She nods till then.
 - Four only move the chin, because their mouth is under a moustache or a cloth or is modelled full of teeth: the guard, the war-lord, the goblin cook and the highwayman.
 - Six were modelled with a mouth stuck open (child, farmhand, lamplighter, miller, Arvid, Morten). They have a closed one now.
 

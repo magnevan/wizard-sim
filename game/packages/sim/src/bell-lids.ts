@@ -18,7 +18,7 @@ import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { clipRay, damageWall } from './walls';
 import { EV, KIND, MAX_SEATS, MAX_WALLS, TERRAIN, type World } from './world';
 
-export const RUSH = { gathers: 1.5, /** u from the gate he backs off to first. */ off: 6.5, shakes: 1, /** Share of the shaking that they still turn. */ tracks: 0.65, speed: 9, least: 14, past: 7, hurts: 16, cook: 20, throws: 13, crash: 1.5, pots: 4.5, many: [5, 6, 8, 9] as readonly number[] } as const;
+export const RUSH = { gathers: 1.5, /** u from the gate he backs off to first. */ off: 6.5, /** u to whoever he runs at, and s he takes at most to get as near. */ from: 11, waits: 6, shakes: 1, /** Share of the shaking that they still turn. */ tracks: 0.65, speed: 9, least: 14, past: 7, hurts: 16, cook: 20, throws: 13, crash: 1.5, pots: 4.5, many: [5, 6, 8, 9] as readonly number[] } as const;
 /** What they are at. */
 export const RUSHES = { gather: 0, shake: 1, run: 2, crash: 3 } as const;
 /** Set in rushHit once they have run into the troll. */
@@ -94,6 +94,7 @@ export function tickLids(w: World, site: BellSite): void {
   const dx = cosTurns(at[A.ga]), dy = sinTurns(at[A.ga]), held = b.frozen[c] || b.stun[c];
   const forms = (speed: number): void => { for (let k = 0; k < LIDS; k++) { const i = st[S.runner + k] - 1; if (i < 0) continue; const [side, back] = place(k); goes(w, i, b.x[c] - dx * back - dy * side, b.y[c] - dy * back + dx * side, speed, 2); b.face[i] = at[A.ga]; } };
   const [s] = nearest(w, b.x[c], b.y[c], (q) => inYard(w, site, q));
+  const d = s < 0 ? 0 : len(b.x[s] - b.x[c], b.y[s] - b.y[c]), far = s >= 0 && (d > RUSH.from || (d > 1 && clipRay(w, b.x[c], b.y[c], (b.x[s] - b.x[c]) / d, (b.y[s] - b.y[c]) / d, d, -1, true)[0] < d - 0.6));
   const aims = (): void => {
     const x = b.x[s] - b.x[c], y = b.y[s] - b.y[c], d = len(x, y);
     if (d < 1e-6) return;
@@ -105,10 +106,12 @@ export function tickLids(w: World, site: BellSite): void {
     case RUSHES.gather:
       // (from up against the troll or the wall he backs off first, for a run that can be seen coming)
       if (b.y[c] > site.gate.y - RUSH.off && !held) { goes(w, c, b.x[c], site.gate.y - RUSH.off - 1, 5.2, 2); b.kx[c] = b.ky[c] = 0; }
+      // (and from the far end of the yard, or behind the wreck, he comes nearer first)
+      else if (far && !held) { goes(w, c, b.x[s], b.y[s], 4.6, 2); b.kx[c] = b.ky[c] = 0; }
       if (s >= 0) aims();
       forms(6.5); b.face[c] = at[A.ga];
       // (blind, but not fools: with nobody in the yard to run at they stay as they are)
-      if (t >= T(RUSH.gathers) && s >= 0 && !held && st[S.does] === TROLL.licks) goesTo(w, RUSHES.shake);
+      if (t >= T(RUSH.gathers) && s >= 0 && (!far || t >= T(RUSH.waits)) && !held && st[S.does] === TROLL.licks) goesTo(w, RUSHES.shake);
       return;
     case RUSHES.shake:
       if (s >= 0 && t < T(RUSH.shakes * RUSH.tracks)) aims();

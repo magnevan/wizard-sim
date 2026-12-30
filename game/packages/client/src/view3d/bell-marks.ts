@@ -131,7 +131,8 @@ export class BellMarks {
     const o = this.o, own = holdsLid(w), on = new Map<number, number>(); let n = 0;
     if (cook?.lid && !cook.up) on.set(cook.i, 1.45);
     for (const r of rush?.who ?? []) if (r.lid) on.set(r.i, 1);
-    for (const [i, size] of this.had) if (!on.has(i) && w.bodies.kind[i]) { const [x, y] = drawnAt(i), g = ground(x, y), a = (0.55 + 0.4 * hash(i * 3.7 + w.clock[0])) * TAU; this.flying.push({ x: g.x, y: g.y + 2, z: g.z, vx: Math.cos(a) * 5, vy: 8 + 2 * hash(i), vz: Math.sin(a) * 5, t: 0, size, spin: 6 + 5 * hash(i * 2) }); }
+    for (const [i, size] of this.had) if (!on.has(i) && w.bodies.kind[i]) { const [x, y] = drawnAt(i), g = ground(x, y), a = (0.55 + 0.4 * hash(i * 3.7 + w.clock[0])) * TAU; // (as he gives up it only rolls off behind him: in the air it would hide him from the close view)
+      const last = i === cook?.i && cook.does === COOK.beaten; this.flying.push(last ? { x: g.x - 1.9, y: g.y + 0.7, z: g.z - 1.2, vx: -1.2, vy: 1, vz: -0.8, t: 0, size, spin: 2 } : { x: g.x, y: g.y + 2, z: g.z, vx: Math.cos(a) * 5, vy: 8 + 2 * hash(i), vz: Math.sin(a) * 5, t: 0, size, spin: 6 + 5 * hash(i * 2) }); }
     this.had = on;
     while (this.flying.length > FLYING) this.flying.shift();
     if (!this.lids) return;

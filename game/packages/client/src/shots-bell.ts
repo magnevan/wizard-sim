@@ -18,7 +18,7 @@ export function stageBell(world: World, view: View3D, asked: string, ticks: numb
   const spots = (): readonly (readonly [number, number])[] => {
     if (part === 'knock' || part === 'comes' || part === 'batters') return [[home.x + 7, home.y + 5], [home.x + 9, home.y + 3]];
     if (part === 'ring') return [[g.x + BELL_SPOT.x, g.y + BELL_SPOT.y], [g.x - 4, g.y + 6]];
-    if (part === 'gate' || part === 'falls') return troll()?.arch === 2 || (troll()?.victim ?? -1) >= 0 ? [[-9, 11], [-11, 12]] : [[g.x + BELL_SPOT.x, g.y + BELL_SPOT.y], [-11, 12]];
+    if (part === 'gate' || part === 'falls') return troll()?.arch === 2 || (troll()?.victim ?? -1) >= 0 ? [[-4.5, 7], [-6.5, 8]] : [[g.x + BELL_SPOT.x, g.y + BELL_SPOT.y], [-6.5, 8]];
     if (part === 'tower' || part === 'down') return [[1.5, -9.5], [8.5, -8.5]];
     if (part === 'foot') return [[b.x[cook().i] - 2, b.y[cook().i] + 0.6], [8.5, -6]];
     if (part === 'sits') return [[-5, -7], [4, -8]];

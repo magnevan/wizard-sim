@@ -637,7 +637,7 @@ const SHOWS = 18, DRY = 8, ENDS = 40;
 }
 
 const MAT = { Q: ['mine', 'the floor of the mine', 'quarry', true], P: ['bench', 'a bench of the mine', 'quarry-bench', true], K: ['cut', 'the top of the cut', 'quarry-bench'], S: ['oldroad', 'the old road', 'oldroad', true], G: ['ground', 'the open ground', 'meadow', true], L: ['ledge', 'the top of the cliff', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'deck', true], M: ['stone-bridge', 'a stone bridge', 'paving', true] };
-const GLYPHS = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψω'], seen = new Map(), terraces = [], corners = [];
+const GLYPHS = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψωбгджзийлпфцчшщъыэюя'], seen = new Map(), terraces = [], corners = [];
 for (const [key] of [...[...new Map(Array.from({ length: N }, (_, k) => [groundOf(k), rank(k)]))].sort((a, b) => a[1] - b[1]), ...new Map(decks.map((d) => [`${d.stone ? 'M' : 'D'}${d.e.level[d.i]}`]))]) {
   const [slug, what, mat, on] = MAT[key[0]], lv = +key.slice(1);
   if (!GLYPHS[seen.size]) throw new Error('more grounds than letters');

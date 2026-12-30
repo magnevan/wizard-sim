@@ -55,7 +55,7 @@ Its blocked calls to `ab.chatgpt.com` and `*.oaiusercontent.com` don't stop a jo
 - `prune-worktrees.mjs`: the SessionStart hook that removes finished worktrees (rules in its header and the root `CLAUDE.md`). Never junction `node_modules` across worktrees.
 - `disk-tidy.mjs`: the SessionStart hook that keeps the disk from filling (slim worktrees, old shots, warnings); `git-gc.mjs` packs the repo by hand.
 
-## Retired (kept for their records; candidates for removal)
+## Retired
 
-- `spell-vfx/` (code removed; ratings stay in its artifact db, see `docs/archive/spell-vfx-gallery.md`), `pipeline-3d/` (superseded by `kit/`), `engine-choice/` (decided 2026-11-04), `training-grounds/` (superseded by the kit places).
-- Pixel-game era: `art-styles/`, `art-pixel-hd/`, `art-trial/`, `outdoor-kit/`, `turret-3d/`, `warband-art/`, `well-3d/`, `survive-review/` (its page can't open since the pixel game was retired).
+- `art-trial/` and `outdoor-kit/` (pixel-game era) stay: props in `game/content/assets/props/` name their scripts as the recipe they came from.
+- Removed on 2026-12-30, with the old paintings of the infirmary, the court road and the waterfall: `art-styles/`, `art-pixel-hd/`, `engine-choice/`, `pipeline-3d/` (superseded by `kit/`), `survive-review/`, `training-grounds/`, `turret-3d/`, `warband-art/`, `well-3d/`. Older notes still name them. Bring one back with `git checkout 82cf2602 -- <path>`. `spell-vfx/` went earlier (`docs/archive/spell-vfx-gallery.md`). Published pages and their ratings are untouched. why: code/2026-12-30-old-tools-and-paintings-leave-the-repo

@@ -1,4 +1,4 @@
-// The agreement check (step 1 of tools/pipeline-3d): what a room's resolved scene shows must be what the sim walks on.
+// The agreement check (step 1 of the plan-to-3D pipeline, tools/pipeline-3d at 82cf2602): what a room's resolved scene shows must be what the sim walks on.
 //
 // A plan-made level has a resolved scene beside it (content/maps/scenes/<room>.json, written by
 // tools/place-plans/vector.py): exact regions with a material and a height, the shapes the 3D view draws. The sim
@@ -77,7 +77,7 @@ export function agreementAll(rooms) {
     const f = join(SCENES, room.id + '.json');
     if (!existsSync(f)) continue;
     const scene = JSON.parse(readFileSync(f, 'utf8'));
-    // the stamp: a scene built for a different version of its level is stale (step 3 of tools/pipeline-3d)
+    // the stamp: a scene built for a different version of its level is stale (step 3 of the plan-to-3D pipeline)
     const lf = join(CONTENT, 'maps/world', (scene.level ?? room.id) + '.ldtkl');
     if (scene.levelHash && existsSync(lf)) {
       const now = createHash('sha1').update(readFileSync(lf, 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 16);

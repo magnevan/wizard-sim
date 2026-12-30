@@ -1,4 +1,4 @@
-"""One command for a plan-made place (step 3 of tools/pipeline-3d): plan -> walk report -> level -> resolved scene -> content.
+"""One command for a plan-made place (step 3 of the plan-to-3D pipeline): plan -> walk report -> level -> resolved scene -> content.
 
   python tools/place-plans/build.py court-d [--no-content]
 

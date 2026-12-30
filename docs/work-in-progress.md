@@ -38,7 +38,7 @@ Spell effects are reviewed on their own page from 2026-11-26, one round per page
 >
 > **Guards, round 3:** the plan to make the guards living conjurations (core, shell and particles; Ice split from Frost; how extras show) is on the review page. Mark each guard `g3-<guard>` and answer the five `g3-q-*` questions.
 
-[Goblin Warband Art review](https://claude.ai/artifact/4WNayLNFUL2TNuffPfTMsJ) · [Exploration](explorations/2026-11-16-warband-art.md) · [Guards, round 3](explorations/2026-11-17-guard-refinement.md)
+[Goblin Warband Art review](https://claude.ai/artifact/4WNayLNFUL2TNuffPfTMsJ) (its source, `tools/warband-art/`, is in git history at 82cf2602) · [Exploration](explorations/2026-11-16-warband-art.md) · [Guards, round 3](explorations/2026-11-17-guard-refinement.md)
 
 ## Sound design
 

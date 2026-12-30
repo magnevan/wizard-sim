@@ -8,7 +8,7 @@ diagonal into a staircase (the grid is turned 45 degrees to the screen). So the 
 lays itself down, a building likewise, a raise or a road strip changes what it covers. The result is a set of disjoint
 regions, each with its material and height, in the room's world coordinates.
 
-Every plan edit is a recorded op (step 2a of tools/pipeline-3d): a plan that edits cells directly fails here, with
+Every plan edit is a recorded op (step 2a of the plan-to-3D pipeline): a plan that edits cells directly fails here, with
 where the cells differ. The parapet lips
 (finish.lips) are left out: the walkway stays flat and the 3D kit stands on its edge. The count of cells that differ is
 printed; the sim's own data (the LDtk level) is unchanged.

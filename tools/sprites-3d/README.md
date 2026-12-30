@@ -75,7 +75,7 @@ Shared files: `roles.py` holds `ROLES` (each character's clip per move, attack `
 
 The chieftain renders at 1.8x a goblin's height on a 96 px frame (`--canvas=96 --height=1.8`); the camera aims at the scaled body's middle.
 
-`python review.py <out-dir>` makes the review images from the packed sheets (all six standing in 8 directions, and walk, run, attack and death GIFs); copy them to `tools/warband-art/img/roster-*`.
+`python review.py <out-dir>` makes the review images from the packed sheets (all six standing in 8 directions, and walk, run, attack and death GIFs).
 
 ### Adding a creature (the checklist)
 

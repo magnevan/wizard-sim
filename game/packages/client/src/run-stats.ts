@@ -16,7 +16,7 @@ export interface SpellStat {
   casts: number; runes: number;
   /** Casts in a fight: up to NEAR_S seconds before a blow lands or OVER_S after one, by anybody. */
   fought: number;
-  /** Those casts by the elements in them, as their ids in order ('6+8'): a Fire beam with Arcane in it is another spell to a player. */
+  /** Casts by the runes in them, their element ids in order ('6+8+8'): one title holds many mixes. */
   mixes: Record<string, number>;
   /** Damage to enemies, no more than they had left. */
   damage: number; kills: number;
@@ -121,6 +121,8 @@ export class RunStats implements Tally {
     const s = this.seat(i), stat = this.row(s, spec.title, spec.look || spec.form || spec.counts.findIndex((c) => c > 0) + 1, spec.shape);
     for (let id = 1; id <= KEYED_EL; id++) { const c = poolCost(spec.counts, 0, id); n += c; s.elements[id] += c; }
     this.early.push({ seat: s, stat, spec, tick: w.clock[0] });
+    const mix = Array.from(spec.counts).flatMap((c, k) => Array<number>(c).fill(k + 1)).join('+');
+    stat.mixes[mix] = (stat.mixes[mix] ?? 0) + 1;
     stat.casts++; stat.runes += n; s.casts++; s.runes += n;
     this.casts[i].unshift({ stat, spec, hit: new Map(), kills: 0, damage: 0 });
     // the newest are kept, and past them the things that stand: a weapon, a turret, an aura
@@ -220,8 +222,7 @@ export class RunStats implements Tally {
     if (tick - this.lastFight < OVER_S * SIM_HZ) {
       d.fightTicks++;
       for (const { seat, stat, spec } of this.early) {
-        const mix = Array.from(spec.counts, (c, k) => (c > 0 ? k + 1 : 0)).filter(Boolean).join('+');
-        stat.fought++; stat.mixes[mix] = (stat.mixes[mix] ?? 0) + 1;
+        stat.fought++;
         for (let id = 1; id <= KEYED_EL; id++) seat.foughtWith[id] += poolCost(spec.counts, 0, id);
       }
       this.early = [];

@@ -11,7 +11,7 @@ topic: Sim and determinism
 
 **A hit is led back to its cast by the elements it carries**: the wizard's newest cast with the same ones. A burn is its lighter's. Kills go to the last who hurt the body within 2 s. On seven recorded wizards' runs 99 to 100 % of the hits that carried elements found a cast.
 
-**Favorites are counted in fights.** Heals and blinks between fights drowned the rest (the user, 2026-12-30), so each spell also has the casts made from 4 s before a blow lands to 5 s after one, by anybody, with the elements in them.
+**Favorites are counted in fights.** Heals and blinks between fights drowned the rest (the user, 2026-12-30), so each spell also has the casts made from 4 s before a blow lands to 5 s after one, by anybody.
 
 **Rejected.** Carrying a cast's number through every missile, wall, aura and burn: exact, but new state in every pool, sent over the network and hashed, for a mix-up that needs two casts of the same elements in flight. Reading it all from events: they show, they don't account, and some harm has none.
 

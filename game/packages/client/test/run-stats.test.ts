@@ -74,6 +74,7 @@ describe("a run's statistics", () => {
     cast(w, run, ['fire', 'fire', 'fire'], BTN.area | BTN.force, 1, 240);
     const s = run.end().seats[0]!, spell = Object.values(s.spells).find((x) => x.casts)!;
     expect(s.casts).toBe(1);
+    expect(spell.mixes).toEqual({ [[EL.fire, EL.fire, EL.fire].join('+')]: 1 });
     expect(spell.runes).toBeGreaterThan(3); // (held on, it costs more than it began with)
     expect(s.elements[EL.fire]).toBeCloseTo(spell.runes);
     expect(spell.damage).toBeGreaterThan(0);

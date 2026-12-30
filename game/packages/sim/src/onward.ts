@@ -13,6 +13,7 @@ import { markerOf, type RoomDef } from './room';
 import { here } from './sink';
 import { giveStory } from './story-gift';
 import { tiredBring, tiredCarry } from './tired';
+import { atan2Turns } from './trig';
 import { KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 import { itemsBring, itemsCarry, itemsNone } from './worn';
 
@@ -53,7 +54,7 @@ const isAt = (w: World, i: number, m: Place): boolean => {
 const playing = (w: World): number[] => Array.from({ length: MAX_SEATS }, (_, i) => i).filter((i) => here(w, i));
 
 /** The way out a wizard is within `u` of: which one, and the way its road leads there (radians). (So that the next land can be fetched ahead, one that is come into the same way.) */
-export const nearOnward = (w: World, u: number): { n: number; heading: number } | undefined => { const b = w.bodies, n = waysOn(w).findIndex((m) => playing(w).some((i) => len(b.x[i] - m.x, b.y[i] - m.y) < u)); return n < 0 ? undefined : { n, heading: Math.atan2(waysOn(w)[n].uy, waysOn(w)[n].ux) }; };
+export const nearOnward = (w: World, u: number): { n: number; heading: number } | undefined => { const b = w.bodies, n = waysOn(w).findIndex((m) => playing(w).some((i) => len(b.x[i] - m.x, b.y[i] - m.y) < u)); return n < 0 ? undefined : { n, heading: atan2Turns(waysOn(w)[n].uy, waysOn(w)[n].ux) * 2 * Math.PI }; };
 
 /** What the party does about leaving: undefined with nobody at a way out; else 'going', or what keeps them. */
 export function onwardSays(w: World): 'going' | 'friend' | 'foe' | 'night' | undefined {

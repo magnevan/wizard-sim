@@ -18,8 +18,8 @@ export interface Pick { scenario: string; at?: string }
 
 /** Every page, once a second: I'm here. `playing`: the sim room my match is in, or '' when I'm not in one. */
 export interface HiMsg { t: 'hi'; code: string; name: string; build: string; playing: string }
-/** The host, once a second: who is in, and where to. `go`: everyone loads the game now. */
-export interface StateMsg { t: 'state'; code: string; members: Member[]; pick: Pick; go: boolean; playing: string }
+/** The host, once a second: who is in, and where to. `go`: everyone loads the game now. `near`: the room is shown to people on the host's network. */
+export interface StateMsg { t: 'state'; code: string; members: Member[]; pick: Pick; go: boolean; playing: string; near: boolean }
 /** The host to a page it can't take. */
 export interface NoMsg { t: 'no'; code: string; to: string; why: 'build' | 'full' }
 export interface ByeMsg { t: 'bye'; code: string }
@@ -42,7 +42,18 @@ export function parseRoom(raw: unknown): RoomMsg | null {
   if (!Array.isArray(members) || !members.length || members.length > MAX_MEMBERS || !members.every(member)) return null;
   if (!isObj(pick) || !str(pick.scenario) || !(pick.at === undefined || str(pick.at)) || typeof raw.go !== 'boolean' || !str(raw.playing)) return null;
   return {
-    t, code, go: raw.go, playing: raw.playing, members: members.map((m) => ({ id: m.id, name: cleanName(m.name) })),
+    t, code, go: raw.go, playing: raw.playing, near: raw.near === true, members: members.map((m) => ({ id: m.id, name: cleanName(m.name) })),
     pick: pick.at === undefined ? { scenario: pick.scenario } : { scenario: pick.scenario, at: pick.at as string },
   };
+}
+
+/** A room as the start page of somebody on the same network shows it (net/nearby.ts). */
+export interface NearRoom { code: string; name: string; count: number; playing: boolean; build: string }
+
+/** One nearby room with its name cleaned, or null when it isn't one. */
+export function parseNear(raw: unknown): NearRoom | null {
+  if (!isObj(raw) || !str(raw.code, 8) || raw.code.length !== 4 || cleanCode(raw.code) !== raw.code) return null;
+  const { code, name, count, playing, build } = raw;
+  if (!str(name) || !str(build) || typeof playing !== 'boolean' || !Number.isInteger(count) || (count as number) < 1 || (count as number) > MAX_MEMBERS) return null;
+  return { code, name: cleanName(name), count: count as number, playing, build };
 }

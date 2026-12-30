@@ -12,7 +12,7 @@ function cast(els: El[], how: 'ring' | 'burst' | 'place', on: number = EL.fire, 
   floorDisc(w, x - far, y, 0.6, on);
   let puffs = 0;
   for (let t = 0; t < 90; t++) {
-    const me: PlayerInput = { ...NO_INPUT, aimX: Math.round((how === 'ring' ? 0 : how === 'place' ? far : 3) / AIM_UNIT), press0: els[t] ? elementId(els[t]) : 0, buttons: t !== 6 ? 0 : how === 'place' ? BTN.area : BTN.weapon };
+    const me: PlayerInput = { ...NO_INPUT, aimX: Math.round((how === 'ring' ? 0 : how === 'place' ? far : 3) / AIM_UNIT), press0: els[t] ? elementId(els[t]) : 0, buttons: t !== 12 ? 0 : how === 'place' ? BTN.area : BTN.weapon };
     step(w, Array.from({ length: MAX_SEATS }, (_, i) => (i ? NO_INPUT : me)));
     puffs += w.events.filter((e) => e.kind === 'note' && e.ev === EV.quench).length;
   }
@@ -47,6 +47,12 @@ describe('a Water ring or burst on burning floor', () => {
     expect(ring.puffs).toBeGreaterThan(1);
     expect(cast(['cold'], 'burst')).toMatchObject({ east: SURF.none, west: SURF.fire });
     expect(cast(['earth', 'cold'], 'place', EL.fire, 6)).toMatchObject({ east: SURF.none, west: SURF.fire });
+  });
+  it('so does Ice in a ring, a burst and as caltrops, but not with Fire in it', () => {
+    expect(cast(['water', 'cold'], 'ring')).toMatchObject({ east: SURF.none, west: SURF.none });
+    expect(cast(['water', 'cold'], 'burst')).toMatchObject({ east: SURF.none, west: SURF.fire });
+    expect(cast(['water', 'cold'], 'place', EL.fire, 6)).toMatchObject({ east: SURF.none, west: SURF.fire });
+    expect(cast(['water', 'cold', 'fire'], 'burst').puffs).toBe(0);
   });
   it('a freezing fog puts fire out, lays no ice, and lets none burn in it while it lasts', () => {
     const r = cast(['cold'], 'place', EL.fire, 6);

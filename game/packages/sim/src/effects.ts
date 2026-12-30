@@ -188,8 +188,14 @@ const flames = (spec: SpellSpec): boolean => spec.counts[EL.fire - 1] > 0 && !sp
 
 /** Does this spell put out burning floor it passes over: Water, Cold or Ice in it, and no steam? why: design/2026-12-30-cold-puts-out-fire */
 const quenches = (spec: SpellSpec): boolean => putsOut(spec.counts, 0) && !spec.scald;
+/** What ends on the ground in a splash of r u, with the runes of counts c at `at`: it puts out what burns there, and the mode hears of it. */
+export function quenchSplash(w: World, src: number, p: Payload, c: Uint8Array, at: number, x: number, y: number, r: number): void {
+  if (putsOut(c, at) && !p.scald) quenchRing(w, src, x, y, r);
+  sweeps(w, { counts: c.subarray(at * N_EL, (at + 1) * N_EL), heal: p.heal, scald: p.scald }, (px, py) => len(px - x, py - y) <= r);
+}
+
 /** Tells the mode of Water, Cold (Ice counts as Cold) or Fire that has gone over the ground. */
-function sweeps(w: World, spec: SpellSpec, reaches: (x: number, y: number) => boolean): void {
+function sweeps(w: World, spec: Pick<SpellSpec, 'counts' | 'heal' | 'scald'>, reaches: (x: number, y: number) => boolean): void {
   if (w.mode.swept && !spec.heal && !spec.scald) for (const el of [EL.water, EL.cold, EL.fire]) if (spec.counts[el - 1] || (el === EL.cold && spec.counts[EL.ice - 1])) w.mode.swept(w, el, reaches);
 }
 

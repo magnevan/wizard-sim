@@ -220,12 +220,12 @@ describe('the trip', () => {
     floorDisc(w, x, y, 1, EL.fire); still(w, 1); expect(doused(w, -1)).toBe(false);
   });
 
-  it('Cold puts it out too: a ring over it, or a freezing fog on it', () => {
-    for (const how of [BTN.weapon, BTN.area]) {
+  it('Cold puts it out too: a burst or a delayed blast over it, or a freezing fog on it', () => {
+    for (const [els, how] of [[[EL.cold], BTN.weapon], [[EL.cold], BTN.area], [[EL.earth, EL.cold], BTN.area]] as const) {
       const w = room(1, 'camp'), [x, y] = at(w, 'fire'), off = how === BTN.area ? 5 : 2;
-      put(w, [x - off, y]); unlock(w, EL.cold, 4); w.seats.runes[EL.cold - 1] = 4; still(w, 1); expect(doused(w, -1)).toBe(false);
-      for (let t = 0; t < 60; t++) step(w, [{ ...NO_INPUT, aimX: how === BTN.area ? Math.round(off / AIM_UNIT) : 0, press0: t ? 0 : EL.cold, buttons: t === 6 ? how : 0 }]);
-      expect(doused(w, -1), `${how}`).toBe(true);
+      put(w, [x - off, y]); for (const el of els) { unlock(w, el, 4); w.seats.runes[el - 1] = 4; } still(w, 1); expect(doused(w, -1)).toBe(false);
+      for (let t = 0; t < 90; t++) step(w, [{ ...NO_INPUT, aimX: how === BTN.area ? Math.round(off / AIM_UNIT) : 0, press0: els[t] ?? 0, buttons: t === 6 ? how : 0 }]);
+      expect(doused(w, -1), `${els} ${how}`).toBe(true);
     }
   });
 

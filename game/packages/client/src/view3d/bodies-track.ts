@@ -117,6 +117,7 @@ export const TORCHBEARER = { model: 'torchbearer', size: 0.78 } as const;
 export const SHAMAN = { model: 'shaman', size: 1.15 } as const;
 /** The dead and the sun cult (sim foes.ts): their models, and how far a killing blow throws the big ones against a goblin. */
 export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
+  [ARCH.oathSword]: 'dead-knight', [ARCH.oathSpear]: 'dead-knight', [ARCH.oathShield]: 'dead-knight',
   [ARCH.skeleton]: 'skeleton', [ARCH.deadDrummer]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight', [ARCH.warlord]: WAR_MODELS.lord, [ARCH.vidar]: CLASS_MODELS.vidar, [ARCH.pupil]: CLASS_MODELS.pupil, [ARCH.reader]: WAR_MODELS.reader, [ARCH.sunpriest]: SUN_MODELS.priest, [ARCH.bucketer]: 'raider-hooded~bucket', [ARCH.king]: LOOKS.king, [ARCH.yrsa]: LOOKS.yrsa, [ARCH.oathKnight]: 'dead-knight',
   [ARCH.bellTroll]: BELL_BODY.troll.model, [ARCH.bellCook]: BELL_BODY.cook.model, [ARCH.bellLid]: BELL_BODY.lid.model,
   [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
@@ -132,7 +133,7 @@ function riderMove(w: World, i: number, t: number): RigState['rider'] {
   const at = waits < RIDER.looses ? RIDER.looses - waits : RIDER.looses + since;
   return at < RIDER.all && riderSees(w, i) ? { move: 'ridershoot', t: at } : null;
 }
-const FOE_LIGHT: Readonly<Partial<Record<number, number>>> = { [ARCH.cultBruiser]: 0.6, [ARCH.necromancer]: 0.5, [ARCH.deadKnight]: 0.3, [ARCH.carrier]: 0.3 };
+const FOE_LIGHT: Readonly<Partial<Record<number, number>>> = { [ARCH.cultBruiser]: 0.6, [ARCH.necromancer]: 0.5, [ARCH.deadKnight]: 0.3, [ARCH.oathSword]: 0.3, [ARCH.oathSpear]: 0.3, [ARCH.oathShield]: 0.3, [ARCH.carrier]: 0.3 };
 /** The two of the fight at the main gate (sim gate-fight.ts): the goblin is one like any other. */
 const GATE_MODEL: Readonly<Record<GateWho, string>> = { goblin: 'raider-hooded', guard: 'young-soldier~gate' };
 /** The bucket people at the dry basin (sim basin.ts). */

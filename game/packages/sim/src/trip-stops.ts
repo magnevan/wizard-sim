@@ -6,6 +6,7 @@
 import { ARCH } from './archetypes';
 import { EL } from './elements';
 import { furrowStops } from './furrow-tale';
+import { oathStops } from './oath-tale';
 import { TALES, type Lead, type Tale } from './land-tales';
 import type { MomentName } from './moment';
 
@@ -627,6 +628,8 @@ export const STOPS: readonly Stop[] = [
   { id: 'calm-supper', at: 'arvid', name: 'the supper', out: 'calm-supper', crews: [], who: [], more: [] },
   { id: 'calm-hill', at: 'hill', name: 'those who wait for the sun', out: 'calm-hill', offRoad: true, crews: [], who: [], more: [] },
   { id: 'pit', at: 'pit', name: 'the pit', offRoad: true, crews: [], who: [], more: [] },
+  // ---- the land of the oath, whose knights, bridge and king are its own (oath-tale.ts, oath-land.ts)
+  ...oathStops(ROUND_YOU, WORKS),
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */

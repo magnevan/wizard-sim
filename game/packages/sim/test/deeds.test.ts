@@ -1,7 +1,7 @@
 /** What was done in a land is still done when it is gone on with (deeds.ts, journey.ts): on the kept land of each finished story. */
 import { describe, expect, it } from 'vitest';
 import stories from '../../client/src/land-stories.json';
-import { CARTER_PHASE, FOLK_DOES, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG_PHASE, STOPS, STOP_PHASE, SUN_PHASE, THING, carterPhase, createWorld, folkDoes, keepRoad, markerOf, oxHome, oxNow, packHas, roadOf, stagPhase, step, stopPhase, taleEnded, thingOf, toldOf, yokeNow, type KeptRoad, type Room, type World } from '../src';
+import { CARTER_PHASE, FOLK_DOES, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG_PHASE, STOPS, STOP_PHASE, SUN_PHASE, THING, carterPhase, createWorld, folkDoes, keepRoad, knightsWon, markerOf, oathNow, oxHome, oxNow, packHas, roadOf, stagPhase, step, stopPhase, taleEnded, thingOf, toldOf, yokeNow, type KeptRoad, type Room, type World } from '../src';
 import { landlordNow, landlordOver } from '../src/landlord';
 import { chiefOf } from '../src/chair';
 import { neighbourAt } from '../src/neighbours';
@@ -29,7 +29,7 @@ describe('what was done in a land', () => {
     const w = made(s.kept), here = STOPS.filter((q) => !q.id.startsWith('calm') && markerOf(w.def, q.at));
     expect(here.length).toBeGreaterThan(3);
     // (a story's own fight is won by its own deed)
-    const own: Done = { 'sledge.won': 1, 'vidar.won': 1, 'sun.phase': SUN_PHASE.won, 'lake.won': 1, 'lamps.over': 1 };
+    const own: Done = { 'sledge.won': 1, 'vidar.won': 1, 'sun.phase': SUN_PHASE.won, 'lake.won': 1, 'lamps.over': 1, 'oath.over': 1, 'oath.row': 1 };
     const n = made(s.kept, { ...own, ...Object.fromEntries(here.map((h) => [`road.won.${h.id}`, 2])) });
     for (const q of here) {
       const m = markerOf(w.def, q.at)!; n.bodies.x[0] = m.x; n.bodies.y[0] = m.y; go(n, 6);
@@ -56,6 +56,12 @@ describe('what was done in a land', () => {
   it('the spare sun: the lid is on, and it is dark until they have been on the hill', () => {
     const w = go(made(id('sun'), { 'road.won.pit': 2, 'sun.phase': SUN_PHASE.won, 'sun.spade': 2, ...at(made(id('sun')), 'pit') }), 60);
     expect([sunNow(w)!.phase, taleEnded(w), keepRoad(w).done!['sun.spade']]).toEqual([SUN_PHASE.won, true, 2]);
+  });
+  it('the oath: whoever was beaten has gone up to the hill, and the king waits there with the round they left', () => {
+    const w = go(made(id('oath'), { 'oath.won': 5, 'oath.began': 1, 'oath.round': 2, 'oath.row': 1, ...at(made(id('oath')), 'hollow') }), 60), n = go(again(w), 60);
+    for (const q of [w, n]) expect([knightsWon(q), oathNow(q)!.round, oathNow(q)!.allies.length, stopPhase(q, 'doorbridge')]).toEqual([2, 2, 3, STOP_PHASE.won]);
+    const done = go(made(id('oath'), { 'oath.won': 5, 'oath.over': 1, 'oath.given': 5, ...at(made(id('oath')), 'hollow') }), 60);
+    expect([foes(done, 'hollow'), stopPhase(done, 'hollow'), keepRoad(again(done)).done!['oath.given']]).toEqual([0, STOP_PHASE.won, 5]);
   });
   it('the lake: it has drawn back for good', () => {
     const w = go(made(id('lake'), { 'lake.won': 1 }), 60); expect([landlordOver(w), landlordOver(again(w))]).toEqual([true, true]);

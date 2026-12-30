@@ -54,9 +54,12 @@ export function deedsList(kept: unknown): number[] {
 /** Into a world just made, everybody where they stood. */
 export function deedsBring(w: World, list: readonly number[]): void {
   if (!list.length) return;
-  const had = new Map<number, number>(), key = (hi: number, lo: number): number => hi * 65536 + lo;
-  for (let n = 0; n + EACH <= list.length; n += EACH) had.set(key(list[n], list[n + 1]), list[n + 2]);
-  const of = (name: string): number => had.get(key(...hashed(name))) ?? 0, x = of('x'), y = of('y');
+  const of = (name: string): number => {
+    const [hi, lo] = hashed(name);
+    for (let n = 0; n + EACH <= list.length; n += EACH) if (list[n] === hi && list[n + 1] === lo) return list[n + 2];
+    return 0;
+  };
+  const x = of('x'), y = of('y');
   if (x && y) {
     w.starts = hereSpots(w.def, w.terrain, spotHad(x), spotHad(y));
     for (let i = 0; i < MAX_SEATS; i++) if (w.seats.active[i]) [w.bodies.x[i], w.bodies.y[i]] = w.starts[i];

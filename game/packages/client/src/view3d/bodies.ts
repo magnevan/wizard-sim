@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isBellPlace, isOx, charging, heaving, shadowless, windupOf, soakOf, type World } from '@wizard-sim/sim';
 import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
+import { restFace } from '../art/face-look';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
 import { legsUnder, DEATH_EASE, deathFrom, deathRising, livePose, statusTint } from '../art/live-pose';
 import type { InlaySpec } from '../art/inlay';
@@ -42,7 +43,8 @@ export const BODY_SCALE = 17 / 16;
 /** A fallen body lies still this long after its knock-down, then sinks out of sight over DEATH_SINK s. */
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
 /** The dead whose models are of the dead already. */
-const LONG_DEAD: ReadonlySet<number> = new Set([ARCH.skeleton, ARCH.deadDrummer, ARCH.deadKnight]);
+const LONG_DEAD: ReadonlySet<number> = new Set([ARCH.skeleton, ARCH.deadDrummer, ARCH.deadKnight,
+  ARCH.oathSword, ARCH.oathSpear, ARCH.oathShield]);
 /** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
 const WET_TINT = 0xa8c4ff;
 /** What a shade is darkened by while its goblin's model still loads; from then on view3d/shades.ts draws it. */
@@ -52,8 +54,8 @@ export const SHADE_GONE = 0.9;
 /** A stand-in's height (u) by rig, for bodies with no model. */
 const STAND_IN_H: Record<RigKind, number> = { wizard: 2.7, goblin: 1.8, archer: 2.1, brute: 3.8, dummy: 2.4, bramble: 1.6, sack: 1.4, soldier: 3.0 };
 
-/** The models the wardrobe wears (Bodies3D.wardrobe): every other model's programs are among theirs. */
-const WARDROBE = ['wizard', 'raider-hooded'];
+/** The models the wardrobe wears (Bodies3D.wardrobe), and whose face: every other model's programs are among theirs. (One face stands for all, and the war-lord's has no picture to fetch.) */
+const WARDROBE = [['wizard'], ['raider-hooded'], ['raider-hooded', 'war-lord']] as const;
 
 /** One body as drawn: its holder (placed on the ground at the body's spot), and either a posed model or a stand-in. */
 interface Shown { holder: THREE.Group; slug: string | null; inst: Inst | null; stand: THREE.Mesh | null; /** How much bigger than itself it is drawn, and when that was last eased (s). */ grow?: number; grownAt?: number; /** How far an enemy has settled where it stands, 0 to 1 (STANDS), and when that was last eased (s). */ stood?: number; stoodAt?: number; /** How high a leap still has it off the ground, u (LEAPS), and when that was last eased (s). */ air?: number; airAt?: number }
@@ -129,7 +131,7 @@ export class Bodies3D {
   private scale: number;
   /**
    * A body of each kind of look, every part showing: a wizard with each weapon and guard, which one carries hidden until
-   * it is conjured, and a goblin. Drawn behind the loading screen, so their shaders are built there and not in the frame
+   * it is conjured, a goblin, and one with a face that moves. Drawn behind the loading screen, so their shaders are built there and not in the frame
    * of the first conjure or the first enemy. Never worn: disposing its materials would free the programs.
    * why: code/2026-12-21-wardrobe-warmup, code/2026-12-22-fight-programs
    */
@@ -144,9 +146,9 @@ export class Bodies3D {
 
   /** Makes the wardrobe, once its models have loaded. */
   async loadWardrobe(): Promise<void> {
-    const ready = await Promise.all(WARDROBE.map(modelReady));
+    const ready = await Promise.all(WARDROBE.map(([slug]) => modelReady(slug)));
     if (this.wardrobe.length) return;
-    this.wardrobe = WARDROBE.flatMap((slug, k) => (ready[k] ? this.copyOf(slug) ?? [] : []));
+    this.wardrobe = WARDROBE.flatMap(([slug, face], k) => (ready[k] ? (face ? this.dressed(slug, ready[k]!, face) : this.copyOf(slug)) ?? [] : []));
     for (const inst of this.wardrobe) {
       // a bow's string, shaft and head hang outside the model's tree until a bow is drawn
       if (inst.bow) inst.root.add(...inst.bow.parts);
@@ -251,6 +253,8 @@ export class Bodies3D {
         if (fx?.seated) p.seated = fx.seated;
         if (fx?.ears) p.ears = fx.ears;
         if (fx?.props) p.props = fx.props;
+        if (fx?.asleep) p.asleep = true;
+        if (sh.inst.talker) sh.inst.talker.body = i;
         if (real.bodies.kind[i] === KIND.enemy) {
           const stands = !fx?.move && !s.own && s.spd === 0 && p.move === 'walk' && p.t === 0, dt = Math.min(0.1, Math.abs(ct - (sh.stoodAt ?? ct)));
           sh.stood = stands ? Math.min(1, (sh.stood ?? 0) + dt / STANDS.eases) : Math.max(0, (sh.stood ?? 0) - dt / STANDS.leaves);
@@ -291,6 +295,7 @@ export class Bodies3D {
       let slot = 0;
       while (taken.has(slot)) slot++;
       g = { holder: new THREE.Group(), slug, inst: this.copyOf(slug), stand: null, asked: true, slot };
+      if (g.inst!.talker) g.inst!.talker.body = -1;
       g.holder.add(g.inst!.root); this.group.add(g.holder);
       this.guests.set(who, g);
     }
@@ -522,10 +527,12 @@ export class Bodies3D {
   /** A posable copy of a model, lit by the scene: a spare one, or a new one. */
   private copyOf(slug: string): Inst | null {
     const pool = this.spare.get(slug);
-    if (pool?.length) return pool.pop()!;
+    if (pool?.length) { const inst = pool.pop()!; restFace(inst.talker); return inst; }
     const m = model(slug);
-    if (!m) return null;
-    const inst = instance(slug, m, litLook);
+    return m && this.dressed(slug, m);
+  }
+  private dressed(slug: string, m: Model, face?: string): Inst {
+    const inst = instance(slug, m, litLook, face);
     inst.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     for (const p of inst.bow?.parts ?? []) { p.castShadow = true; p.receiveShadow = true; }
     return inst;
@@ -573,6 +580,7 @@ export class Bodies3D {
     if (this.falls.some((d) => d.who === f.who && Math.abs(d.tick - f.tick) < 90)) return;
     const inst = this.copyOf(slug);
     if (!inst) return;
+    if (inst.talker) inst.talker.body = -1;
     this.showRisen(inst, f.who, f.arch, f.tick, 0);
     const holder = new THREE.Group(); holder.add(inst.root); this.group.add(holder);
     // killed in a knockdown: it stays down, or sinks back from the get-up

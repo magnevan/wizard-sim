@@ -12,6 +12,7 @@
  * A wide land (tools/wilds/region-scene.mjs) takes about 80 s. Its seed is picked first, since only about one land in four has a good piece (GOOD), and
  * instead of test wizards, who can't choose between roads, a flood fill says that everybody and everything on it can be walked up to.
  * On the long furrow's land one of them also takes the bell and leads the ox home (test/furrow-walk.ts).
+ * On the oath's land two play the story to its end (test/oath-land-walk.ts).
  * Any land is also thrown away if a player would walk into a wall there is nothing to see of (land-looks.mjs).
  * why: code/2026-12-26-lands-dealt-at-publish, code/2026-12-30-lands-dealt-on-a-schedule, design/2026-12-29-stories-are-easy-to-find
  */
@@ -76,7 +77,7 @@ async function deal(id, story, told, sim, step) {
     step();
     const { room, errors } = sceneRoom({ file: files.room, doc: JSON.parse(readFileSync(files.room, 'utf8')) });
     if (errors.length) return { no: errors[0] };
-    const tried = sim(room);
+    const tried = sim(room, step);
     if (tried.no) return tried;
     step();
     const kit = JSON.parse(readFileSync(files.kit, 'utf8')), odd = lookFaults({ room, kit })[0];
@@ -94,11 +95,15 @@ async function worker() {
   const { createServer } = await import('vite');
   const server = await createServer({ root: GAME, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
   const { registerRoom } = await server.ssrLoadModule('/packages/sim/src/world.ts'), { landFaults, roadFaults } = await server.ssrLoadModule('/packages/sim/test/road-check.ts'), { room: world, walk } = await server.ssrLoadModule('/packages/sim/test/trip-walk.ts');
-  const { isFurrowLand, stopsNow } = await server.ssrLoadModule('/packages/sim/src/index.ts'), { bringHome } = await server.ssrLoadModule('/packages/sim/test/furrow-walk.ts');
-  const sim = (def) => {
+  const { inOath, isFurrowLand, stopsNow } = await server.ssrLoadModule('/packages/sim/src/index.ts'), { bringHome } = await server.ssrLoadModule('/packages/sim/test/furrow-walk.ts'), { playOath } = await server.ssrLoadModule('/packages/sim/test/oath-land-walk.ts');
+  // (`named`: a land somebody asked for by its id is played by one wizard alone as well, and all of it: a few minutes each)
+  const sim = (def, step, named, played = false) => {
     registerRoom(def.id, def);
     const stops = () => stopsNow(world(1, undefined, 3, def.id)).map((s) => s.id);
-    if (isWide(def.id)) { const no = landFaults(world(1, undefined, 3, def.id))[0]; if (no) return { no }; if (!isFurrowLand(world(1, undefined, 3, def.id))) return { stops: stops() }; const r = bringHome(def.id); return r.home ? { stops: stops(), led: r } : { no: `the ox isn't brought home: ${r.why}` }; }
+    if (isWide(def.id)) { const no = landFaults(world(1, undefined, 3, def.id))[0]; if (no) return { no }; const oath = inOath(world(1, undefined, 3, def.id));
+      if (oath && played) return {}; // (its story takes test wizards minutes, and they had it to its end when the land was dealt)
+      if (oath) { const walks = []; for (const n of named ? [1, 2] : [2]) { step(); const r = playOath(def.id, n, named ? {} : { skip: ['crossfire', 'hold', 'apiary'] }); if (!r.ended) return { no: `${n} on the land of the oath: ${r.why}` }; const lost = r.places.filter((p) => !p.won).map((p) => p.id); if (lost.length) return { no: `${n} on the land of the oath never won ${lost.join(', ')}` }; walks.push({ n, ...r }); } return { stops: stops(), oath: walks }; }
+      if (!isFurrowLand(world(1, undefined, 3, def.id))) return { stops: stops() }; const r = bringHome(def.id); return r.home ? { stops: stops(), led: r } : { no: `the ox isn't brought home: ${r.why}` }; }
     const faults = roadFaults(world(1, undefined, 3, def.id));
     if (faults.length) return { no: faults[0] };
     const r = walk(2, undefined, WALK, 3, undefined, def.id);
@@ -108,8 +113,9 @@ async function worker() {
   };
   process.on('message', async (ask) => {
     if (!ask) { await server.close(); process.exit(0); }
-    if (ask.check) { const id = ask.check; let tried; try { tried = sim(JSON.parse(readFileSync(join(OUT, `${id}.json`), 'utf8')).room); } catch (e) { tried = { no: String(e.message ?? e) }; } return process.send({ id, no: tried.no }); }
-    const { id, story, told } = ask; process.send({ id, story, ...(await deal(id, story, told, sim, () => process.send({ step: id })).catch((e) => ({ no: String(e.message ?? e) }))) });
+    const { id = ask.check, story, told, named } = ask, step = () => process.send({ step: id });
+    if (ask.check) { let tried; try { tried = sim(JSON.parse(readFileSync(join(OUT, `${id}.json`), 'utf8')).room, () => {}, false, true); } catch (e) { tried = { no: String(e.message ?? e) }; } return process.send({ id, no: tried.no }); }
+    process.send({ id, story, ...(await deal(id, story, told, (def, on) => sim(def, on, named), step).catch((e) => ({ no: String(e.message ?? e) }))) });
   });
   process.send({ ready: true });
 }
@@ -136,7 +142,7 @@ async function main() {
   /** Is another wide land wanted? For a story every dealer keeps at it until there are enough, since most seeds have no room for one. */
   const wants = () => broad + (told ? 0 : asked) < wide;
   // (the wide ones first, one more asked for each thrown away; they don't count among the roads)
-  const next = () => { if (named) { const [id, story] = ids.shift().split(':'); return { id, story }; } if (wants()) { asked++; return { id: freshId(true, told), told }; } const story = Object.keys(had).sort((a, b) => had[a] + tries[a] / 15 - had[b] - tries[b] / 15)[0]; tries[story]++; return { id: freshId(false), story }; };
+  const next = () => { if (named) { const [id, story] = ids.shift().split(':'); return { id, story, named }; } if (wants()) { asked++; return { id: freshId(true, told), told }; } const story = Object.keys(had).sort((a, b) => had[a] + tries[a] / 15 - had[b] - tries[b] / 15)[0]; tries[story]++; return { id: freshId(false), story }; };
   const more = () => (good < count || wants()) && Date.now() < until && (!named || ids.length > 0);
   const work = () => new Promise((done) => {
     let late, at = '', met = false, wideOne = false; // (a wide land this one is at work on: given back if it hangs or dies)
@@ -152,7 +158,7 @@ async function main() {
       if (wideOne) { asked--; wideOne = false; }
       if (m.id && m.no) { out++; console.log(`  ${m.id}  thrown away: ${m.no}`); }
       if (big && !m.no && told && broad >= wide) for (const ext of ['json', 'bin']) rmSync(join(OUT, `${m.id}.${ext}`), { force: true }); // (one more than was asked for)
-      else if (big && !m.no) { broad++; console.log(`    ${m.id}  wide: ${m.stops.join(', ')}${m.led ? `; the ox home in ${m.led.secs} s, ${m.led.shoves} times stuck` : ''}`); }
+      else if (big && !m.no) { broad++; console.log(`    ${m.id}  wide: ${m.stops.join(', ')}${m.led ? `; the ox home in ${m.led.secs} s, ${m.led.shoves} times stuck` : ''}${(m.oath ?? []).map((r) => `; the oath by ${r.n}: ${Math.round(r.secs / 60)} min, ${r.falls} falls, ${r.knights} knights, ${r.saved} doors kept`).join('')}`); }
       else if (m.id && !m.no) { good++; if (m.story) had[m.story]++; console.log(`${String(good).padStart(3)} ${m.id}  ${m.story ?? ''}: ${m.stops.join(', ')}: ${m.secs} s, ${m.falls} falls`); }
       const then = more() ? next() : null;
       wideOne = !named && !!then && isWide(then.id);

@@ -8,6 +8,7 @@
  */
 
 import { FURROW_PLACES } from './furrow-land.mjs';
+import { OATH_PLACES } from './oath-land.mjs';
 
 /** `on`: the road itself, the verge up the screen from it (`off` u), the head of a slope on it, the track through the country inside its bend, or its end. `r`: u of ground it takes. */
 export const PLACES = {
@@ -18,6 +19,7 @@ export const PLACES = {
   waterclass: { on: 'verge', r: 18, off: 13 }, coldclass: { on: 'verge', r: 18, off: 13 }, cliff: { on: 'road', r: 22 },
   bridge: { on: 'bridge', r: 18 }, // (on wide lands only: the roads cross no water)
   ...FURROW_PLACES, // (the long furrow's, on wide lands only)
+  ...OATH_PLACES, // (the oath's, the same)
   overlook: { on: 'slope', r: 16 }, haulers: { on: 'slope', r: 16 },
   camp: { on: 'track', r: 19 }, barrow: { on: 'track', r: 24 }, oldstones: { on: 'track', r: 26 }, fort: { on: 'track', r: 40 }, mine: { on: 'track', r: 46 }, lake: { on: 'track', r: 66 }, dig: { on: 'track', r: 21 }, pit: { on: 'track', r: 32 },
   village: { on: 'end', r: 58 }, besieged: { on: 'end', r: 58 }, taken: { on: 'end', r: 58 }, calm: { on: 'end', r: 58 }, calm2: { on: 'end', r: 58 }, // (the last two on wide lands only)

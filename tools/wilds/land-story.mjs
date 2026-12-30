@@ -8,6 +8,7 @@
  */
 
 import { FURROW_TROUBLE } from './furrow-land.mjs';
+import { OATH_TROUBLE } from './oath-land.mjs';
 
 /**
  * `cause`: the place it comes from; `tracks`: the stops off the roads, the cause first if it is one; `hub`: what the village nearest to it is;
@@ -32,8 +33,6 @@ export const TROUBLES = {
   graves: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', must: 'diggers', roads: ['diggers', 'march', 'hut', 'barricade', 'vigil', 'laststand', 'runaways', 'doorkeepers', 'stones'] },
   // the dead have come out of the hills, and the goblins who held these roads are leaving with whatever they can carry
   flight: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', must: 'runaways', roads: ['runaways', 'laststand', 'hut', 'march', 'barricade', 'diggers', 'vigil', 'stones', 'doorkeepers'] },
-  // knights were buried along the roads to keep them, and have begun to keep them again, against everybody
-  oath: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', must: 'vigil', roads: ['vigil', 'doorkeepers', 'march', 'stones', 'diggers', 'hut', 'barricade', 'laststand', 'runaways'] },
   // goblins carry off whoever travels here, for a man at the old stones who needs bodies to raise. (No other dead here than his, and no lonely house: the two in it look like two of the story's people)
   taking: { cause: 'barrow', tracks: ['barrow', 'camp'], hub: 'besieged', people: 'dead', must: 'carried', roads: ['carried', 'diggers', 'brawl', 'march', 'cutters', 'bridge', 'barricade', 'ambush'], odd: ['hold', 'apiary'] },
   // the sun cult thinks the sun is going out and has dug up a spare: an old Fire well that was buried on purpose. Whoever comes by is handed a spade
@@ -44,8 +43,10 @@ export const TROUBLES = {
   burning: { cause: 'dig', tracks: ['dig', 'barrow'], hub: 'taken', people: 'cult', must: 'pyre', roads: ['pyre', 'pickets', 'march', 'circle', 'diggers', 'procession', 'hut', 'haulers'] },
   // an ox follows his stolen bell along the roads, and a forest comes up behind him (furrow-land.mjs).
   furrow: FURROW_TROUBLE,
-  // robbers rent the drowned houses of a village on a lake's floor, and goblins carry everybody's beds down to them (only in the green country, whose lake it is). Last, as every new one has to be: each trouble before it keeps the number the seed deals it
+  // robbers rent the drowned houses of a village on a lake's floor, and goblins carry everybody's beds down to them (only in the green country, whose lake it is). It and those after it are last, as every new one has to be: each trouble before keeps the number the seed deals it
   lake: { cause: 'lake', tracks: ['lake'], hub: 'village', people: 'goblins', green: true, must: 'oldden', often: 3, roads: ['bedbearers', 'carried', 'oldden', 'bridge', 'cutters', 'overlook', 'callers', 'crossfire', 'ambush', 'brawl', 'potmakers'] },
+  // seven knights stood where their stones lay, until a man took the stones for a road; and nobody keeps their dead king in his hill any more (oath-land.mjs)
+  oath: OATH_TROUBLE,
 };
 
 /** The odd find: old things that keep to themselves, for a land whose trouble they are no part of. One is dealt. */

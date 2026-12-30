@@ -4,14 +4,15 @@
  * far-off sound told in words has nobody to stand over, so it is a line at the top; a place's name stands there large, with no box. Their look follows the painted HUD
  * (hud-style.ts). They take no input.
  */
-import { ARCH, MAX_SEATS, OX, captionNow, classLine, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, lakeLine, nearClass, nearSun, nearWar, stopLine, wardedLine, wellDry, oathLine, oathNow, cookLine, oxNow, sledgeLine, sunLine, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { ARCH, MAX_SEATS, OX, captionNow, classLine, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, lakeLine, nearClass, nearSun, nearWar, stopLine, wardedLine, wellDry, nearOath, oathLine, oathNow, cookLine, oxNow, sledgeLine, sunLine, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
 import { onTop } from './view3d/hud-marks';
 import { PERCH } from './view3d/oath-army';
 import { upTree } from './view3d/villagers';
 import { placeSpeech, type Rect, type Side } from './speech-place';
 
 /** What somebody out there says to these seats: he who calls the dead before the people round him, and those before goblins at their packing. */
-export const folkSay = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? folkLine(w, seats) ?? stopLine(w, seats) ?? yokeLine(w) ?? (nearClass(w, seats) ? classLine(w) : undefined) ?? (nearWar(w, seats) ? sledgeLine(w) : undefined) ?? lakeLine(w, seats) ?? (nearSun(w, seats) ? sunLine(w) : undefined) ?? oathLine(w) ?? cookLine(w);
+export const folkSay = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? folkLine(w, seats) ?? stopLine(w, seats) ?? yokeLine(w) ?? (nearClass(w, seats) ? classLine(w) : undefined) ?? (nearWar(w, seats) ? sledgeLine(w) : undefined) ?? lakeLine(w, seats) ?? (nearSun(w, seats) ? sunLine(w) : undefined) 
+  ?? (nearOath(w, seats) ? oathLine(w) : undefined) ?? cookLine(w);
 
 const CSS = `
 .speech { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; user-select: none; opacity: 0; transition: opacity .15s;
@@ -82,6 +83,8 @@ export class Captions {
   private everyone: number[] = [];
   /** Whoever is speaking now, on the screen or off it (CSS px). */
   speaks: Rect | undefined;
+  /** What somebody out there is saying, and where they stand (sim u): their face goes with it (art/face-look.ts). */
+  said: { key: string; text: string; x: number; y: number; /** The sim body it is, or -1. */ body: number } | undefined;
 
   /** `host`: the element the 3D view lives in (it must be positioned). */
   constructor(host: HTMLElement) {
@@ -98,7 +101,7 @@ export class Captions {
 
   /** One frame, for the player in `seat` (below 0: a watcher, who hears what any wizard does). */
   update(w: World, seat: number, v: CaptionView): void {
-    this.speaks = undefined;
+    this.speaks = undefined; this.said = undefined;
     if (!w.talk && !w.folk && !w.yoke && !w.sledge && !w.sun && !w.oath && !w.klass && !w.bell) { this.say.show(undefined); this.sound.show(undefined); return; }
     const heard = soundNow(w);
     this.sound.show(heard && words(w, heard));
@@ -110,6 +113,7 @@ export class Captions {
     if (!by && !folk) return; // an ending line keeps its place as it fades
     const body = folk ? folk.body : speakerBody(w, by!), spot = body >= 0 ? v.at(body) : folk ? folk.at : speakerAt(w, by!, Math.max(0, speakingFor(w, by!)));
     if (!spot) return;
+    this.said = { key: folk?.key ?? line!.key, text: folk?.text ?? line!.text, x: spot[0], y: spot[1], body };
     const head = v.toScreen(spot[0], spot[1], ((by && HEADS[by]) ?? TALL[body >= 0 ? w.bodies.arch[body] : 0] ?? HEAD) + (folk && body >= 0 ? upTree(w, body) : 0)), feet = v.toScreen(spot[0], spot[1], 0), keep: Rect[] = [...(v.prompt ? [v.prompt] : []), ...(v.own ?? [])];
     const wide = (feet.y - head.y) * 0.3;
     this.speaks = { x0: head.x - wide, y0: head.y, x1: head.x + wide, y1: feet.y };

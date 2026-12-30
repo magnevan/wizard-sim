@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { optOn } from '../dev-options';
 import { lightCards } from './card-light';
 import { MARKED_GLSL, MARKS_GLSL, MARKS_U } from './marks-glsl';
-import { GROUND_U, groundFields, inMasonry, PUSH_GLSL, softNoise } from './kit-ground';
+import { bald, GROUND_U, groundFields, inMasonry, PUSH_GLSL, softNoise } from './kit-ground';
 import { landName, unmelted } from './land-look';
 import { moodLit } from './mood';
 import type { Stood } from './kit-rocks';
@@ -165,7 +165,7 @@ export function wildPlants(feet: readonly Stood[] = [], under: readonly number[]
   if (!url || !optOn('wildplants') || !settledLand() || landName() === 'pass') return null;   // (the pass is too high and dry for these)
   const spots = wildPlantSpots(); leeSpots(feet, spots); footSpots(under, spots);
   // (none of any kind where the land is burnt)
-  const grows = Array.from({ length: spots.roots.length / 3 }, (_, i) => i).filter((i) => { const x = spots.roots[i * 3], z = spots.roots[i * 3 + 2]; return hash(x, z) < unmelted(x, z); }), of3 = (from: readonly number[]) => grows.flatMap((i) => from.slice(i * 3, i * 3 + 3));
+  const grows = Array.from({ length: spots.roots.length / 3 }, (_, i) => i).filter((i) => { const x = spots.roots[i * 3], z = spots.roots[i * 3 + 2]; return hash(x, z) < unmelted(x, z) && !bald(x, z); }), of3 = (from: readonly number[]) => grows.flatMap((i) => from.slice(i * 3, i * 3 + 3));
   const roots = of3(spots.roots), fans = of3(spots.fans), n = grows.length;
   if (!n) return null;
   const tiles = new Map<string, number[]>();

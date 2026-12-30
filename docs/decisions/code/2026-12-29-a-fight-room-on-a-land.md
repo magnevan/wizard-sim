@@ -15,6 +15,8 @@ topic: Sim and determinism
 
 **The sun cult's pit** (`sun-land.ts`, `sun.ts`) is laid by a `SunSite` in the same way. Here a round that was left doesn't start over: how far it had come and which mirrors stood are kept while nobody is near, and one broken mirror is set up again for whoever comes back. The burnt land round it is the client's, by one point in the land's kit data (`landMelt`): no snow lies and no wild plants grow near it, so the generator doesn't have to cut the ground up for it.
 
+**The dead king's hollow** (`oath-land.ts` round `oath-king.ts`) is laid the same way. His wounds are kept while nobody is near, and which knights stand beside Yrsa is read from what the land remembers when the party comes, so a knight beaten between two visits is there the second time.
+
 **The load order.** `night-camp.ts` and `trip.ts` import each other. A function called while the modules load, as `withLamps` is for the road's mode, must not come from a module that `bystanders.ts` reaches first. So `isDark` is in `day.ts`, which imports nothing of the road.
 
 **The antlers on somebody's head** are the same carried thing as the ones on the ground, `fixed` so that nobody can take them, and moved each tick to the body that wears them. There is one of them in the world, whatever happens to him.

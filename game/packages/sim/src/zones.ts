@@ -8,7 +8,7 @@ import { len } from './geom';
 import { douse, drench, tryFreeze } from './hit';
 import { EV, MAX_ZONES, ZONE, alive, type World } from './world';
 import { flagsOf, hit, hitOpts, modId, type Payload, spellPayload, stored } from './payload';
-import { burstEvent, disc } from './effects';
+import { burstEvent, disc, quenchSplash } from './effects';
 import { FLASH, kindle } from './blazes';
 import { castOnCore } from './ice';
 import { walledOff } from './indoors';
@@ -78,7 +78,7 @@ export function tickZones(w: World): void {
         disc(w, p, z.owner[k], z.x[k], z.y[k], z.r[k], z.scale[k], -1);
         if (z.els[k * N_EL + EL.fire - 1] && !p.heal && !p.scald) kindle(w, z.x[k], z.y[k], 1, FLASH);
         castOnCore(w, z.els, k, (px, py) => len(px - z.x[k], py - z.y[k]) <= z.r[k]);
-        if (z.els[k * N_EL + EL.water - 1] && !p.scald) quenchRing(w, z.owner[k], z.x[k], z.y[k], z.r[k]);
+        quenchSplash(w, z.owner[k], p, z.els, k, z.x[k], z.y[k], z.r[k]);
         burstEvent(w, z.owner[k], z.x[k], z.y[k], z.r[k], p.look);
         z.type[k] = ZONE.none;
       }
@@ -119,6 +119,7 @@ export function tickZones(w: World): void {
         if (!alive(w, i) || (!inZone(w, k, i) && !w.mode.zoneReaches?.(w, k, i))) continue;
         hit(w, i, p, hitOpts(p, z.owner[k], z.type[k] === ZONE.spring ? 0.35 : 0.25));
       }
+      if (z.type[k] === ZONE.frost) quenchRing(w, z.owner[k], z.x[k], z.y[k], z.r[k]); // (fire laid in a freezing fog soon goes out)
     }
     if (--z.life[k] <= 0) z.type[k] = ZONE.none;
   }

@@ -22,6 +22,7 @@ import { OathArmy } from './oath-army';
 import { Thuds } from './oath-dust';
 import { forkShape, stoneShape } from './oath-props';
 import { OathSlab } from './oath-slab';
+import { OathLandView } from './oath-land';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 type At = readonly [number, number];
@@ -30,7 +31,7 @@ const WIDE = 2.24, HIGH = 1.92, THICK = 0.14, LIFT = 0.22;
 /** u up that its arch starts, and how broad its frame is. */
 const SHOULDER = 1.3, FRAME = 0.17;
 /** Paint, worn down to the wood: each door comes from somebody's house. */
-const PAINTS = ['#94453a', '#4c7683', '#6d8a4c', '#4f6794', '#a5493c', '#5c8068', '#b08a4a'].map((c) => new THREE.Color(c));
+export const PAINTS = ['#94453a', '#4c7683', '#6d8a4c', '#4f6794', '#a5493c', '#5c8068', '#b08a4a'].map((c) => new THREE.Color(c));
 const CHAR = new THREE.Color('#1d1512'), WET = new THREE.Color('#3b4650'), ICED = new THREE.Color('#cfe4ec'), FIRE = '#ff8a30';
 /** u from a fork's butt that it is held, outwards and inwards. */
 const HELD = [1, 1.3] as const;
@@ -52,7 +53,7 @@ function slab(points: readonly (readonly [number, number])[], thick: number, x: 
 }
 const across = (from: number, to: number, n: number): number[] => Array.from({ length: n + 1 }, (_, i) => from + ((to - from) * i) / n);
 /** A door's boards under their arch, its foot in the origin and its outside to +x, white: each has its own paint. */
-function boardsShape(): THREE.BufferGeometry {
+export function boardsShape(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [], w = (WIDE - FRAME) / 6;
   for (let k = 0; k < 6; k++) {
     const z = (k - 3) * w, v = Math.round(255 * (0.74 + 0.26 * hash(k * 3.1))), low = 0.03 + hash(k * 7.7) * 0.07;
@@ -61,7 +62,7 @@ function boardsShape(): THREE.BufferGeometry {
   return mergeGeometries(parts)!;
 }
 /** What holds the boards together: a frame round the arch, iron straps with spearheads and a ring on the outside, and on the inside two battens and the leather strap an arm goes through. */
-function trimShape(): THREE.BufferGeometry {
+export function trimShape(): THREE.BufferGeometry {
   const iron = '#34333a', wood = '#7f7268', rim = across(WIDE / 2, -WIDE / 2, 16).map((z) => [z, topAt(z)] as const), k = 1 - FRAME / (WIDE / 2), out = THICK / 2 + 0.05;
   const parts = [slab([[-WIDE / 2, 0], [WIDE / 2, 0], ...rim], THICK + 0.12, 0, wood, [[-WIDE / 2 * k, FRAME * 0.7], ...rim.map(([z, y]) => [z * k, y - FRAME] as const).reverse(), [WIDE / 2 * k, FRAME * 0.7]])];
   for (const y of [0.42, SHOULDER - 0.06]) {
@@ -104,6 +105,7 @@ export class OathView {
   private readonly thuds = new Thuds();
   private readonly army = new OathArmy(this.thuds);
   private readonly slab = new OathSlab(this.thuds);
+  private readonly land = new OathLandView();
   /** When LEVELS were last eased. */
   private levelled = 0;
 
@@ -118,10 +120,11 @@ export class OathView {
     this.ice = many(iceShape(), lit({ vertexColors: true, roughness: 0.3, emissive: '#24424e', emissiveIntensity: 0.6 }), MAX_DOORS);
     this.dark = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.1), new THREE.MeshBasicMaterial({ color: '#0b0709' }));
     this.dark.raycast = () => {};
-    this.group.add(this.doors, this.trims, this.forks, this.stones, this.ice, this.dark, this.people.group, this.marks.group, this.thuds.group, this.army.group, this.slab.group); fx.add(this.burn.mesh);
+    this.group.add(this.doors, this.trims, this.forks, this.stones, this.ice, this.dark, this.people.group, this.marks.group, this.thuds.group, this.army.group, this.slab.group, this.land.group); fx.add(this.burn.mesh);
   }
   hide(): void { this.group.removeFromParent(); this.burn.count = 0; }
 
+  afterStep(w: World): void { this.land.afterStep(w); }
   /** `palm`: the middle of body i's right hand as it is posed, `held`: a thing it holds, and `bone`: one of its bones, if they are known. */
   sync(w: World, alpha: number, drawnAt: (i: number) => At, ground: Ground, palm: (i: number, left?: boolean) => THREE.Vector3 | null, held: (i: number, name: string) => THREE.Object3D | null, bone: (i: number, name: string) => THREE.Object3D | null): void {
     if (!this.group.parent) this.parent.add(this.group);
@@ -176,7 +179,7 @@ export class OathView {
     if (lights) { light.divideScalar(lights); light.y += 3.4; this.glow(light, FIRE, (9 + 3 * lights) * (0.9 + 0.1 * Math.sin(t * 19)), 15, 1.5); }
 
     this.people.sync(w, alpha, drawnAt, ground); this.marks.sync(w, alpha, drawnAt, ground, held);
-    this.army.sync(w, alpha, drawnAt, ground, palm, now.king >= 0 && now.phase === OATH_PHASE.march ? held(now.king, 'slab') : null, bone); this.slab.sync(w, alpha, drawnAt, ground, held); this.thuds.sync(t);
+    this.army.sync(w, alpha, drawnAt, ground, palm, now.king >= 0 && now.phase === OATH_PHASE.march ? held(now.king, 'slab') : null, bone); this.slab.sync(w, alpha, drawnAt, ground, held); this.thuds.sync(t); this.land.sync(w, alpha, drawnAt, ground, palm, bone);
     // (once it is over each stands his own in the ground beside him, away from Yrsa and clear of his blade)
     const over = now.phase === OATH_PHASE.ended && now.stage > 0;
     let s = 0;

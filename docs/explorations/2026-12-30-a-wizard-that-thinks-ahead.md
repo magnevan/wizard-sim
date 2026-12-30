@@ -47,6 +47,29 @@ The expert with one thing changed, six tries at each of nine fights:
 
 The small repertoire costs a fast wizard a lot and a slow one little: at the user's pace, with spells like his, the expert does as well as it does with everything. Fight by fight, the slower pace saves 0.07 (95 % range 0 to 0.16), and the small repertoire alone costs 0.43 (0.27 to 0.60). The repertoire is an approximation, and says what the search loses by it, not what a person would.
 
+## What each spell is worth to it
+
+`expert` with one thing taken away, six tries at each of nine fights. It loses 0.23 health bars with everything.
+
+| Without | Loses | More than with everything (95 % range) | Won |
+| --- | --- | --- | --- |
+| Beams, arcs, bolts and rocks sent at one enemy | 0.54 | +0.30 (0.17 to 0.44) | 50 of 54 |
+| Lightning | 0.44 | +0.21 (0.07 to 0.35) | 54 |
+| Cold | 0.40 | +0.17 (0.06 to 0.28) | 52 |
+| Wards | 0.34 | +0.11 (-0.02 to 0.23) | 53 |
+| Arcane | 0.34 | +0.11 (0.00 to 0.22) | 54 |
+| Rings | 0.33 | +0.10 (-0.03 to 0.22) | 53 |
+| Bursts | 0.30 | +0.07 (-0.03 to 0.18) | 54 |
+| Earth | 0.30 | +0.06 (-0.05 to 0.18) | 54 |
+| Fire | 0.28 | +0.05 (-0.08 to 0.18) | 54 |
+| Water | 0.28 | +0.05 (-0.05 to 0.16) | 53 |
+| Placed spells, Blink, walls, Life | 0.25 to 0.27 | nothing to speak of | 53 or 54 |
+
+- **Nothing is a must.** Without any one element it still wins at least 52 of 54, by using the others.
+- **Only sending spells at one enemy, Lightning and Cold clearly cost it.** Lightning hurts most in "They have not seen you" (0.69 against 0.21) and makes fights longer (38 s against 26 on average). The rest is within luck, and with this many tries one of the smaller ones may be too.
+- **Fire can be spared**, though Magne leans on it. Blink too, though it is 15 % of what the wizard casts.
+- This is a fast player with every element and sees the others' worth only through its own list of ideas (`mind.ts`). It says nothing about playing with two or three elements, or in company.
+
 ## Where his regen goes to waste
 
 The user guessed that repeating an element wastes regen while it comes back. It doesn't: regen is one pot shared by the pools that aren't full, so a single missing rune gets all of it. It stands still only when nothing can take it. Over the 318 s of combat in his eight fights that was 29 % of the time, about 55 runes (6 % for `expert`, one try at each):
@@ -81,6 +104,6 @@ One fresh agent got three pairs of fights (the user's and the expert's) as [stor
 ## What to do with it
 
 - Use it beside the old scripts on a new fight: they are quick and fit for wide sweeps, this one shows whether a fight can be played well, and by whom. Don't read a fight's difficulty off either.
-- Next: ideas that hold a spell until a group has gathered, or walk until enemies line up.
+- Tried and left out: ideas that carry a ready spell for 0.75 or 1.5 s, for a group to gather or line up. It took them for 2 % of its spells and lost no less (0.27 against 0.24 for `expert`, 0.42 against 0.32 for `player`); looking five seconds ahead didn't change that. So his way of gathering a group isn't worth more to a search that casts at will. It may be to a person who doesn't.
 - The search knows every enemy at first sight, since it tries things on it in the copy. A new player has to learn that a shield stops a beam. `new` and `fair` should too.
 - Recordings of other people, above all of a beginner, would turn the general levels from guesses into measurements.

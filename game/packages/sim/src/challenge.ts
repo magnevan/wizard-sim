@@ -21,7 +21,7 @@ import { getUp } from './rally';
 import { ROUTE } from './route';
 import { allDown, forgetFalls, tickSink } from './sink';
 import { spawnEnemy } from './spawn';
-import { aloft, newHurls } from './hurl';
+import { aloft, forgetHurl, newHurls } from './hurl';
 import { THORNS, putThorns } from './thorns';
 import { atan2Turns } from './trig';
 import { KIND, MAX_SEATS, MAX_WALLS, TERRAIN, alive, fillSeat, newSinks, type World } from './world';
@@ -139,6 +139,7 @@ export const CHALLENGE_MODE: Mode = withEnemyMagic({
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
   pools: (w) => (w.hurls ? [w.wilds!, w.hurls] : [w.wilds!]),
   passes: aloft,
+  onSpawn: forgetHurl,
   enemies: { restAt: waits },
   reached: (w) => fightOf(w)?.id,
 });

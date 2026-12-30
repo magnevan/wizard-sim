@@ -17,7 +17,7 @@ import { clipRay, walkOf } from './walls';
 
 export const HURL = {
   /** s from bending down for one until he has it over his head, and until it leaves his hand; how far into it he still turns after the wizard; and how long he follows through. */
-  lifts: 0.4, throws: 1.05, aims: 0.85, after: 0.35,
+  lifts: 0.4, throws: 1.05, aims: 0.85, after: 0.6,
   /** s from the start of the fight to his first throw at the soonest, and from one throw to the next. */
   first: 0.5, rest: 2,
   /** He throws at a wizard this far off, u: nearer than that he has his maul. */
@@ -49,6 +49,14 @@ export const newHurls = (): Hurls => ({
 const lives = (w: World, i: number, arch: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === arch && w.bodies.hp[i] > 0;
 /** Is body i in a brute's hand or in the air? It bumps into nobody then. */
 export const aloft = (w: World, i: number): boolean => { const d = w.hurls?.does[i]; return d === HURLED.held || d === HURLED.flies; };
+
+/** Slot i is somebody else's now (Mode.onSpawn): neither thrown nor held. */
+export function forgetHurl(w: World, i: number): void {
+  const h = w.hurls;
+  if (!h) return;
+  for (let j = 0; j < MAX_BODIES; j++) if (h.with[j] === i) h.with[j] = -1;
+  h.does[i] = HURLED.no; h.with[i] = -1; h.t[i] = h.flown[i] = 0; h.rest[i] = T(HURL.first);
+}
 
 /** What body i does in a throw, for the drawing: how long (s), with whom, and how far through its flight. */
 export function hurlNow(w: World, i: number, alpha = 0): { does: number; s: number; with: number; k: number } | null {
@@ -110,8 +118,8 @@ export function tickHurls(w: World, strike: (w: World, src: number, t: number, d
     const g = h.with[i];
     if (!lives(w, i, ARCH.brute) || !canAct(w, i)) { drops(w, i); continue; }
     if (++h.t[i] >= T(HURL.throws + HURL.after)) { h.does[i] = HURLED.no; h.with[i] = -1; h.rest[i] = T(HURL.rest); continue; }
-    if (g < 0) continue;
-    if (!lives(w, g, ARCH.swarmer)) { h.with[i] = -1; if (h.t[i] < T(HURL.throws)) drops(w, i); continue; }
+    if (h.t[i] > T(HURL.throws)) continue;
+    if (g < 0 || !lives(w, g, ARCH.swarmer)) { drops(w, i); continue; }
     if (h.t[i] === T(HURL.throws)) { looses(w, i, g); h.with[i] = -1; }
   }
   for (let g = MAX_SEATS; g < MAX_BODIES; g++) {
@@ -167,6 +175,7 @@ export function hurlWork(w: World, i: number, turn: (face: number) => void, walk
   }
   const lord = heelOf(w, i);
   if (lord < 0) return false;
+  if (b.ai[i] !== AI.approach) { b.ai[i] = AI.approach; b.aiT[i] = 0; } // (a blow it had begun at somebody who is gone)
   if (ready(w, lord, ...nearestWizard(w, lord)) && nextOf(w, lord)[0] === i) { walk(b.x[lord], b.y[lord]); return true; }
   // (one to each side of him, the next ones further out, as their slots go)
   let n = 0;

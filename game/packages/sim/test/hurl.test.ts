@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, HURL, HURLED, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, T, createWorld, hashWorld, hurlNow, loadRoom, restore, snapshot, step, type World } from '../src';
+import { AI, ARCH, HURL, HURLED, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, T, createWorld, hashWorld, hurlNow, loadRoom, restore, snapshot, spawnEnemy, step, type World } from '../src';
 
 const idle = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, until: () => boolean, most = 20): boolean => { for (let n = 0; n < T(most); n++) { step(w, idle); if (until()) return true; } return false; };
@@ -47,6 +47,31 @@ describe('a brute who throws', () => {
       expect(doing(w, HURLED.held)).toBe(-1); expect(doing(w, HURLED.flies)).toBe(-1); expect(doing(w, HURLED.throws)).toBe(-1);
       if (end !== 'goblin') expect(b.down[g]).toBeGreaterThan(0);
     }
+  });
+
+  it('knows nothing of who had a slot before: one who comes later walks in, and can be thrown', () => {
+    for (const when of [HURLED.held, HURLED.flies, HURLED.no] as const) {
+      const w = begun(), b = w.bodies, [brute] = of(w, ARCH.brute);
+      expect(run(w, () => doing(w, when || HURLED.flies) >= 0)).toBe(true);
+      const g = doing(w, when || HURLED.flies);
+      if (when === HURLED.no) run(w, () => !hurlNow(w, g), 2);
+      b.kind[g] = KIND.none;
+      expect(spawnEnemy(w, ARCH.swarmer, b.x[brute] + 9, b.y[brute] - 3)).toBe(g);
+      expect(hurlNow(w, g)).toBeNull(); expect(w.hurls!.flown[g]).toBe(0);
+      run(w, () => false, 0.1);
+      expect(Math.hypot(b.x[g] - b.x[brute], b.y[g] - b.y[brute])).toBeGreaterThan(6);
+      expect(doing(w, HURLED.held)).toBe(-1);
+    }
+  });
+
+  it('a goblin whose wizard is suddenly gone lets its blow go and comes back to him', () => {
+    const w = begun(), b = w.bodies, [g] = of(w, ARCH.swarmer);
+    w.hurls!.rest.fill(T(60));
+    b.x[0] = b.x[g] - 0.8; b.y[0] = b.y[g];
+    expect(run(w, () => b.ai[g] === AI.windup, 3)).toBe(true);
+    b.x[0] -= 12;
+    run(w, () => false, 0.1);
+    expect(b.ai[g]).toBe(AI.approach);
   });
 
   it('is in no other fight, and its state goes with a snapshot', () => {

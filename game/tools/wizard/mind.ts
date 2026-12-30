@@ -96,7 +96,7 @@ export class Mind {
     const s = this.w.seats, me = this.me, n = me * N_EL;
     for (const [name, up, runes] of [['ward', s.ward[me], this.k.ward], ['aura', s.aura[me], this.k.aura]] as const) if (runes && !up) {
       const els = [...runes].map((q) => Number(Object.keys(LETTER).find((e) => LETTER[+e] === q)));
-      if (els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil ? freeBindings(this.w, me) > 0 : s.runes[n + e - 1] >= 1))) return { name, els, button: BTN.self, hold: 3, at: -1, ox: 0, oy: 0 };
+      if ((!els.includes(earth) || freeBindings(this.w, me) > 0) && els.every((e) => (e === shield ? s.conc[me] > 50 : e === sigil ? freeBindings(this.w, me) > 0 : s.runes[n + e - 1] >= 1))) return { name, els, button: BTN.self, hold: 3, at: -1, ox: 0, oy: 0 };
     }
     return null;
   }

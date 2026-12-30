@@ -331,7 +331,7 @@ export class Standins {
         else solidSegment(B, ax, ay, bx, by, ice, hpK, t - wl.born[k] / 60, k * 311 + wl.born[k], tint, fill);
         continue;
       }
-      if (ty === WALL.rock && (w.trip || ((w.mode.indoors || w.stag || w.sledge) && wl.owner[k] === TERRAIN))) continue; // (the old gate's doors, the barrow's, the old stones and the fort's: view3d/old-gate.ts, barrow.ts, stag.ts, war-wagon.ts)
+      if (ty === WALL.rock && (w.trip || ((w.mode.indoors || w.stag || w.sledge || w.bell) && wl.owner[k] === TERRAIN))) continue; // (the old gate's doors, the barrow's, the old stones and the fort's: view3d/old-gate.ts, barrow.ts, stag.ts, war-wagon.ts)
       if (ty === WALL.rock) { B.slab(ax, ay, bx, by, 0.55, h, scale(ROCK_COL, 0.7 + 0.3 * hpK), ROCK_TOP); continue; }
       if (ty === WALL.ice) { B.slab(ax, ay, bx, by, 0.45, h, ICE_COL, ICE_TOP); B.sheet(B.glowBuf, ax, ay, bx, by, h, palOf(EL.ice).light, 0.0, palOf(EL.ice).light, 0.25); continue; }
       if ((ty === WALL.barrier || (ty === WALL.curtain && wl.owner[k] >= 0)) && !this.standin.shield) continue;   // force-field.ts

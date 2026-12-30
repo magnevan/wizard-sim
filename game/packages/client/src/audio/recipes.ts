@@ -529,8 +529,8 @@ export const composeSupperPot = (what: 'drops' | 'set' | 'pulled', rand: Rand = 
 export const composeWatchmanFalls = (rand: Rand = Math.random): Plan => said('watchman:falls', ['watchman-falls', 3, 0.48], rand);
 /** Its troll, lower than a brute: it hears a knock, draws back, brings its fists down, eats, goes off to sulk, and sits down hard. */
 export const composeTroll = (what: 'hears' | 'draws' | 'fists' | 'eats' | 'sulks' | 'sits', rand: Rand = Math.random): Plan => {
-  // (three slow bites)
-  if (what === 'eats') return many('troll:eats', 0, [take('wolf-bite', 3, rand), 0.9, 0.84], [take('wolf-bite', 3, rand), 0.75, 0.8, 0.5 + 0.08 * rand()], [take('wolf-bite', 3, rand), 0.85, 0.82, 1.05 + 0.1 * rand()]);
+  // (a bite, and a slower chew after it)
+  if (what === 'eats') return many('troll:eats', 0, [take('troll-eats', 6, rand), 0.55], [take('troll-eats', 6, rand), 0.28, 0.9, 0.9 + 0.3 * rand()]);
   const [clip, n, gain, rate] = ({ hears: ['brute-idle', 5, 0.55, 0.84], draws: ['brute-windup', 4, 0.75, 0.86], fists: ['troll-fists', 4, 0.75, 1], sits: ['troll-fists', 4, 0.45, 0.9], sulks: ['chief-sulks', 1, 0.6, 0.86] } as const)[what];
   return one(`troll:${what}`, take(clip, n, rand), gain, rate);
 };

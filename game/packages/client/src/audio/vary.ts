@@ -269,6 +269,7 @@ export const TAKES = {
   'pot-set': [0.99, 1.02],
   'pot-pulled': [0.92, 0.83, 1.41],
   'watchman-falls': [1.03, 0.97, 1.00],
+  'troll-eats': [1.17, 0.85, 1.00, 1.42, 1.20, 0.70],
 } as const satisfies Record<string, readonly number[]>;
 export type Family = keyof typeof TAKES;
 /** One of a family's takes, off its deck. */

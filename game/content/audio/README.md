@@ -49,6 +49,7 @@ Licence read per file from the Commons API on 2026-11-06. "PD" is Commons' publi
 | Gong or bell vibrant (short) | CC0 | from pdsounds.org | https://commons.wikimedia.org/wiki/File:Gong_or_bell_vibrant_(short).ogg | Sigil's gong |
 | Wolf howls | PD | US Fish and Wildlife Service | https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg | The wolves' howl on the lamps' land |
 | Dog | PD | from pdsounds.org | https://commons.wikimedia.org/wiki/File:Dog.ogg | The ox's footfalls, deer that start and run, a wolf's leap and bite |
+| Yellowstone sound library: Grizzly Bear Eating 001 and 003 | PD | NPS & MSU Acoustic Atlas, Jennifer Jerrett | https://commons.wikimedia.org/wiki/Category:Yellowstone_sound_library | The supper bell's troll eating (`troll-eats-*`, 2026-12-30, by Astra, not heard by the user yet) |
 | Herd of goats bleating | PD | stephan (pdsounds.org) | https://commons.wikimedia.org/wiki/File:Herd_of_goats_bleating.ogg | The goats on the supper bell's sledge |
 
 Commons rate-limits hard: a burst of searches or quick downloads gets a 429 with `retry-after: 600`. Send one request a minute with a descriptive user agent.

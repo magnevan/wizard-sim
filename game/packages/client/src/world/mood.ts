@@ -114,7 +114,6 @@ export const MOODS: Record<string, Mood> = {
   indoors: { sun: 1.5, sunCol: 0xffd9ae, sunAt: [-14, 40, 20], sky: 0x9aa4c8, ground: 0x4a3c30, hemi: 0.55, env: 0, bg: 0x141218, exposure: 1.05,
     clouds: 0, sheen: 0, shadow: 2048, lamps: 0, carry: 3, carryRange: 7 },
 };
-export type MoodName = keyof typeof MOODS;
 /** A scene's own mood when ?mood= names none (others: day). */
 // (?sunfrom, ?sunup: try the day's sun from somewhere else)
 { const from = optNum('sunfrom', NaN), up = optNum('sunup', NaN);

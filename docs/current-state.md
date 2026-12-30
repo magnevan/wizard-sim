@@ -19,7 +19,7 @@ Each page holds the implemented behaviour for one area; the code and data own th
 - [Runes and regen](current-state/runes.md): Rune pools, shared regen, and per-form stacking.
 - [Shield and Sigil](current-state/shield-sigil.md): Barriers, wards and walls; Concentration and Bindings; wards, coats and walls; Sigil devices, turrets, glyphs, Haste and auras.
 - [Weapons and guards](current-state/weapons.md): Weapons, the imbued burst, the nine guards, mixing, resistance.
-- [Rooms](current-state/rooms.md): Every room and scenario: LDtk maps, the courtyard, the infirmary, the practice ground, the yard, the battery, Survive.
+- [Rooms](current-state/rooms.md): What holds in every room: maps and scenarios, the camera, bodies, enemies' attacks, allies. The places: [the opening](current-state/rooms-opening.md), [the generated lands](current-state/rooms-lands.md), [test rooms and the stories' last fights](current-state/rooms-tests.md), [Survive and the Sanctum](current-state/rooms-survive.md).
 - [Statuses](current-state/statuses.md): Chill, wet, burning, shock and the other statuses, with their numbers.
 - [Sound](current-state/sound.md): Spell audio, the engine, and how every sound varies.
 - [Netcode and determinism](current-state/netcode.md): Rollback, remote aim, drop-out and rejoin, local co-op, perf tools, replay expectations.

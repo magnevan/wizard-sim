@@ -543,6 +543,11 @@ export const composeCookSwings = (rand: Rand = Math.random): Plan => many('cook:
 export const composeLids = (what: 'shake' | 'off' | 'crash', rand: Rand = Math.random): Plan => (what === 'crash'
   ? many('lids:crash', 0, [take('lid-off', 4, rand), 0.42], [take('thud', 4, rand), 0.45, 1, 0.08], [take('lid-off', 4, rand), 0.36, 0.95, 0.17])
   : said(`lids:${what}`, ({ shake: ['lids-shake', 3, 0.34], off: ['lid-off', 4, 0.42] } as const)[what], rand));
+/** A sworn knight on the oath's land: a spell on the gravestone he holds before him, that stone as it goes on his back, and his steps up to the hill. */
+export const composeSworn = (what: 'guards' | 'takes' | 'steps', rand: Rand = Math.random): Plan => said(`sworn:${what}`, ({ guards: ['stone-on-shield', 4, 0.4], takes: ['stone-torn', 1, 0.5], steps: ['knight-step', 4, 0.15] } as const)[what], rand);
+/** The spare sun's people: a hood thrown off, and the few on the hill as the sun comes up. */
+export const composeHoodOff = (rand: Rand = Math.random): Plan => said('sun:hood', ['sleeve', 5, 0.3], rand);
+export const composeSunrise = (): Plan => one('sun:rises', 'cheer-small', 0.3);
 /** King Sverre's last two rounds: a gravestone wrenched up and thrown, and landing; his leap; the stone door on Yrsa's line, and the line as it breaks; and between them the horn he throws away, and the door torn off his barrow and set down. */
 export const composeKing = (what: 'heaves' | 'stone' | 'lands' | 'hammers' | 'breaks' | 'horn' | 'door' | 'sets', rand: Rand = Math.random): Plan => (what === 'lands'
   ? many('king:lands', 0, [take('troll-fists', 4, rand), 0.7], [take('knight-step', 4, rand), 0.35, 0.9])

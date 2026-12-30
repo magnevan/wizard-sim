@@ -13,14 +13,19 @@ export class LandStage implements Watched {
   /** The view's own clock (ms) runs with the fight's, so that slow motion slows all of it, and never back. */
   private at = 0;
   private last = 0;
+  /** The scene that is up. */
+  private up = '';
   private readonly view: View3D;
 
   constructor(private readonly host: HTMLElement) { this.view = new View3D(host, { art: true, hold: true }); }
 
-  /** Builds the room, and draws `w` a `frame` at a time until all that can be drawn there has compiled. */
+  /** Builds the room of `w` if it isn't up, and draws `w` a `frame` at a time until all that can be drawn there has compiled. */
   async load(w: World, frame: () => Promise<void>): Promise<void> {
+    const scene = sceneOf(w.def.id) ?? 'court';
+    if (scene === this.up) return;
     this.resize();
-    await this.view.load(sceneOf(w.def.id) ?? 'court');
+    await this.view.load(scene);
+    this.up = scene;
     this.view.startOver(w);
     do { this.view.draw(w, 0); await frame(); } while (this.view.busy);
   }
@@ -28,7 +33,7 @@ export class LandStage implements Watched {
   get renderer(): View3D['renderer'] { return this.view.renderer; }
   resize(): void { this.view.resize(Math.max(1, this.host.clientWidth), Math.max(1, this.host.clientHeight)); }
   begin(w: World, seat: number): void { this.view.setLocalSeat(seat); this.jumped(w); }
-  jumped(w: World): void { this.view.startOver(w); this.view.bodies.startOver(); this.at = performance.now(); this.last = w.clock[0]; }
+  jumped(w: World): void { this.view.startOver(w); this.view.bodies.startOver(); this.at = Math.max(performance.now(), this.at + 1000 / 60); this.last = w.clock[0]; }
   beforeStep(w: World): void { this.view.beforeStep(w); }
   afterStep(w: World): void { this.view.afterStep(w); }
   pass(): void { /* a fall that is passed over starts when it is first drawn */ }

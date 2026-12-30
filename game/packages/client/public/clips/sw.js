@@ -12,12 +12,15 @@ const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript', css: 't
 self.addEventListener('install', (e) => e.waitUntil(caches.open(SHELL).then((c) => c.addAll(PAGE)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
+/** (A full disk keeps nothing, and what came is shown all the same.) */
+const keep = (c, url, r) => c.put(url, r.clone()).catch(() => {});
+
 /** The newest there is, or what was kept if nothing comes. */
 async function fresh(kept, url, how) {
   const c = await caches.open(kept);
   try {
-    const r = await fetch(url, how);
-    if (r.ok) { await c.put(url, r.clone()); return r; }
+    const r = await fetch(url, { ...how, signal: AbortSignal.timeout(6000) });
+    if (r.ok) { await keep(c, url, r); return r; }
     return (await c.match(url)) ?? r;
   } catch (err) { const was = await c.match(url); if (was) return was; throw err; }
 }
@@ -26,13 +29,22 @@ async function once(kept, url) {
   const c = await caches.open(kept), was = await c.match(url);
   if (was) return was;
   const r = await fetch(url);
-  if (r.ok) await c.put(url, r.clone());
+  if (r.ok) await keep(c, url, r);
   return r;
+}
+/** Let go of what no clip on the list needs any more. */
+async function tidy(list) {
+  const lists = await caches.open(LISTS), files = await caches.open(FILES), live = new Set(list.map((c) => `${FROM}clips/${c.id}.json`)), used = new Set();
+  for (const q of await lists.keys()) {
+    if (!q.url.startsWith(`${FROM}clips/`)) continue;
+    if (!live.has(q.url)) await lists.delete(q); else for (const hash of Object.values((await (await lists.match(q)).json()).files)) used.add(`${FROM}files/${hash}`);
+  }
+  for (const q of await files.keys()) if (!used.has(q.url)) await files.delete(q);
 }
 const told = (status, text) => new Response(text, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 
-async function answer(path, request) {
-  if (path === 'clips.json') return fresh(LISTS, `${FROM}clips.json`, { cache: 'no-cache' });
+async function answer(path, request, after) {
+  if (path === 'clips.json') { const r = await fresh(LISTS, `${FROM}clips.json`, { cache: 'no-cache' }); if (r.ok) after(r.clone().json().then(tidy)); return r; }
   const m = /^([a-z0-9-]+)\/(.*)$/.exec(path);
   if (!m) return fresh(SHELL, request.url);
   const list = await once(LISTS, `${FROM}clips/${m[1]}.json`);
@@ -46,5 +58,5 @@ async function answer(path, request) {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return;
-  e.respondWith(answer(decodeURIComponent(url.pathname.slice(SCOPE.length)), e.request).catch(() => told(503, 'No connection, and this is not on your device yet.')));
+  e.respondWith(answer(decodeURIComponent(url.pathname.slice(SCOPE.length)), e.request, (p) => e.waitUntil(p.catch(() => {}))).catch(() => told(503, 'No connection, and this is not on your device yet.')));
 });

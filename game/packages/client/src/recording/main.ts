@@ -7,6 +7,7 @@
 import { elementName } from '@wizard-sim/sim';
 import { rules } from '@wizard-sim/rules';
 import type { LegFile } from '../match-log';
+import type { LandStage } from './land-stage';
 import { unpack } from './pack';
 import { Stage, type Watched } from './stage';
 import { Tape } from './tape';
@@ -30,7 +31,7 @@ const view = $('view'), wait = $('wait'), told = $('told'), bar = $('bar'), pick
 const line = bar.querySelector('canvas')!;
 
 /** `plain`: the field, and null once the landscape has taken its place. */
-let stage: Watched, plain: Stage | null = null, tape: Tape | null = null, from = 0, playing = false, speed = 1, part = 0, last = 0, dirty = true, turn = 0, firstLoad = 0, used: Set<string> | null = null, list: Listed[] = [];
+let stage: Watched, plain: Stage | null = null, land: LandStage | null = null, tape: Tape | null = null, from = 0, playing = false, speed = 1, part = 0, last = 0, dirty = true, turn = 0, firstLoad = 0, used: Set<string> | null = null, list: Listed[] = [];
 const tapes = new Map<string, Promise<{ tape: Tape; from: number }>>();
 /** The last recording asked for. */
 let before: Promise<unknown> = Promise.resolve();
@@ -73,6 +74,8 @@ async function opened({ file, moments = [] }: Listed, mine: number): Promise<voi
   say('Getting the spells ready', 0.6);
   await shown();
   if (mine !== turn) return;
+  await land?.load(got.tape.world, shown);   // (another room, if this fight was in one)
+  if (mine !== turn) return;
   got.tape.rewindFor(got.from); stage.begin(got.tape.world, got.tape.seat);
   await plain?.warm(used, (k) => say('Getting the spells ready', 0.6 + 0.3 * k));
   if (mine !== turn) return;
@@ -90,23 +93,30 @@ async function opened({ file, moments = [] }: Listed, mine: number): Promise<voi
   tell(); wait.hidden = true; setPlaying(true);
 }
 
-/** The room the fights were in, in place of the field: everything the game loads there. */
+/** The room the fights were in, in place of the field: everything the game loads there. Nothing can be pressed meanwhile (no `tape`). */
 async function landscape(): Promise<void> {
   if (!tape || !plain || !wait.hidden) return;
   const t = tape, at = t.tick, sizes = document.documentElement.dataset.land?.split(' ').map(Number).filter(Boolean) ?? [], was = playing;
-  setPlaying(false); wait.hidden = false; landKey.hidden = true; pick.disabled = true;
+  const back = (): void => { tape = t; pick.disabled = list.length < 2; wait.hidden = true; go(at); setPlaying(was); };
+  setPlaying(false); tape = null; wait.hidden = false; landKey.hidden = true; pick.disabled = true;
   say('Loading the landscape', 0);
-  for (const [n, size] of sizes.entries()) await unpack(`land-${n + 1}.json`, size, (mb, k) => say(`Loading the landscape, ${mb}${sizes.length > 1 ? ` (${n + 1} of ${sizes.length})` : ''}`, (0.5 * (n + k)) / sizes.length));
-  const { LandStage } = await import('./land-stage');
+  let Land: typeof import('./land-stage').LandStage;
+  try {
+    for (const [n, size] of sizes.entries()) await unpack(`land-${n + 1}.json`, size, (mb, k) => say(`Loading the landscape, ${mb}${sizes.length > 1 ? ` (${n + 1} of ${sizes.length})` : ''}`, (0.5 * (n + k)) / sizes.length));
+    Land = (await import('./land-stage')).LandStage;
+  } catch (e) {
+    console.error(e); landKey.textContent = "Didn't load. Try again"; landKey.hidden = false;
+    back(); return;
+  }
   say('Building the landscape. This can take a minute or two', 0.5);
   await shown();
   plain.dispose(); plain = null;
-  const land = new LandStage(view);
-  stage = land;
-  await land.load(t.world, shown);
+  try {
+    land = new Land(view); stage = land;
+    await land.load(t.world, shown);
+  } catch (e) { console.error(e); say("The landscape couldn't be built here. Load the page again to watch without it", 0); return; }
   land.begin(t.world, t.seat);
-  pick.disabled = list.length < 2; wait.hidden = true;
-  go(at); setPlaying(was);
+  back();
 }
 
 /** To a moment, the view told of what happened just before it. */
@@ -202,8 +212,8 @@ function touches(): void {
 
 function keys(): void {
   play.onclick = () => setPlaying(!playing);
-  const { land, home } = document.documentElement.dataset;
-  landKey.hidden = !land;
+  const { land: has, home } = document.documentElement.dataset;
+  landKey.hidden = !has;
   if (home) { const back = $<HTMLAnchorElement>('home'); back.href = home; back.hidden = false; }
   landKey.onclick = () => { landscape().catch(failed); };
   $('prev').onclick = () => hop(-1); $('next').onclick = () => hop(1);

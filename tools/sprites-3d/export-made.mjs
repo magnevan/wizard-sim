@@ -36,8 +36,8 @@ const WHO = {
   morten: { file: 'morten', tall: 2.4, own: true, moves: { idle: 'stand', ...Object.fromEntries(['welcome', 'talk', 'whisper', 'shrug', 'carry'].map((m) => [m, m])) }, runs: 'walk' },
   'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.55, 1.3] },
   // (the war's two, client view3d/war-people.ts: the general in his wagon and the one who reads the letters)
-  'war-lord': { file: 'warlord', tall: 4, own: true, tris: 12000, moves: { idle: 'idle' } },
-  'war-reader': { file: 'reader', tall: 1.8, own: true, tris: 9000, moves: { idle: 'idle' } },
+  'war-lord': { file: 'warlord', tall: 4, own: true, tris: 12000, moves: same('idle', 'swing', 'reach', 'daze', 'snatch', 'sits', 'sat', 'pot') },
+  'war-reader': { file: 'reader', tall: 1.8, own: true, tris: 9000, moves: same('idle', 'reads', 'stops', 'home', 'clings') },
   // (the wizard of the evening class, client view3d/class-people.ts: his staff and saw go on its bones held and held-top, view3d/class-view.ts)
   vidar: { file: 'vidar-moves', tall: 2.7, own: true, tris: 14000, moves: same('idle', 'saws', 'places', 'throws', 'sprays', 'glows', 'lets-go', 'spent', 'staggers', 'looks', 'shouts', 'breaks', 'kneels') },
   // (the captain of the war's fort, one of the people of a land, client view3d/villagers.ts)

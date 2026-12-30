@@ -7,15 +7,15 @@ import type { View3D } from './view3d/view3d';
 
 /** The places on the way to it that have a still of their own, by their marker. */
 const ROAD = ['straw', 'waterhole', 'overlook', 'bridge', 'drill', 'tarn'];
-export type WarMoment = 'straw' | 'tarn' | 'waterhole' | 'overlook' | 'bridge' | 'drill' | 'place' | 'eskil' | 'letter' | 'line' | 'top' | 'worn' | 'slides' | 'rams' | 'hauled' | 'open' | 'wreck' | 'foot' | 'swing' | 'coat' | 'pours' | 'throws' | 'home' | 'pot';
+export type WarMoment = 'tormod' | 'straw' | 'tarn' | 'waterhole' | 'overlook' | 'bridge' | 'drill' | 'place' | 'eskil' | 'letter' | 'line' | 'top' | 'worn' | 'slides' | 'rams' | 'hauled' | 'open' | 'wreck' | 'foot' | 'winds' | 'swing' | 'coat' | 'pours' | 'throws' | 'home' | 'pot';
 
 export function stageWar(w: World, view: View3D, to: WarMoment, ticks: number): () => void {
   const b = w.bodies, now = () => warNow(w)!, top = markerOf(w.def, 'sledge-top')!, gate = markerOf(w.def, 'sledge-gate')!;
   const put = (s: number, x: number, y: number, look: number): void => { if (!w.seats.active[s]) return; b.x[s] = x; b.y[s] = y; b.face[s] = look; b.vx[s] = b.vy[s] = b.kx[s] = b.ky[s] = 0; };
-  const eskil = markerOf(w.def, 'eskil'), there = ROAD.includes(to) ? markerOf(w.def, to) : undefined; let waited = 0;
+  const eskil = markerOf(w.def, to === 'tormod' ? 'tormod-0' : 'eskil'), there = ROAD.includes(to) ? markerOf(w.def, to) : undefined; let waited = 0;
   const next = (): void => {
     const q = now();
-    if (to === 'eskil' && eskil) { const far = waited++ < 150 ? 45 : 0; put(0, eskil.x + 3, eskil.y + 1 + far, 0.5); put(1, eskil.x + 1, eskil.y + 3.4 + far, 0.75); }
+    if ((to === 'eskil' || to === 'tormod') && eskil) { const far = waited++ < 150 ? 45 : 0; put(0, eskil.x + 3, eskil.y + 1 + far, 0.5); put(1, eskil.x + 1, eskil.y + 3.4 + far, 0.75); }
     // (its people come while nobody is near)
     else if (there) { const far = waited++ < 150 ? 45 : 0; put(0, there.x, there.y + 9 + far, 0.75); put(1, there.x + 2.4, there.y + 9.6 + far, 0.75); if (to === 'tarn' && waited === 168) floorDisc(w, there.x + 1, there.y - 1, 3.4, EL.fire); }
     else if (to !== 'place') {
@@ -38,7 +38,7 @@ export function stageWar(w: World, view: View3D, to: WarMoment, ticks: number): 
     if (there) return waited > 170;
     switch (to) {
       case 'place': return true;
-      case 'eskil': return !eskil || waited > 260;
+      case 'eskil': case 'tormod': return !eskil || waited > 260;
       case 'letter': return !!moment(w);
       case 'line': return q.phase === SLEDGE_PHASE.lines && q.marching > 0 && !moment(w);
       case 'top': case 'worn': return q.phase === SLEDGE_PHASE.wagon && q.t > 5 && !moment(w);
@@ -47,13 +47,14 @@ export function stageWar(w: World, view: View3D, to: WarMoment, ticks: number): 
       case 'rams': return q.gate < 3;
       case 'hauled': case 'open': return q.does === SLEDGE_DOES.hauled;
       case 'wreck': case 'foot': case 'coat': return q.phase === SLEDGE_PHASE.foot && q.t > 5 && !moment(w);
+      case 'winds': return q.phase === SLEDGE_PHASE.foot && q.swing > 0;
       case 'swing': return q.phase === SLEDGE_PHASE.foot && q.swing >= 1;
       case 'home': return q.phase === SLEDGE_PHASE.won;
       default: return q.phase === SLEDGE_PHASE.won && !moment(w) && q.t > 200;
     }
   };
   // (a land has no checkpoints of its own for this fight: the round it is about begins as soon as somebody stands there)
-  const round = !w.trip ? 0 : ['top', 'worn', 'slides', 'rams', 'hauled', 'open'].includes(to) ? SLEDGE_PHASE.wagon : ['wreck', 'foot', 'swing', 'coat', 'home', 'pot'].includes(to) ? SLEDGE_PHASE.foot : 0;
+  const round = !w.trip ? 0 : ['top', 'worn', 'slides', 'rams', 'hauled', 'open'].includes(to) ? SLEDGE_PHASE.wagon : ['wreck', 'foot', 'winds', 'swing', 'coat', 'home', 'pot'].includes(to) ? SLEDGE_PHASE.foot : 0;
   if (round) { for (let k = 0; k < 600 && now().phase !== SLEDGE_PHASE.lines; k++) next(); setSledge(w, warSite(w), round); }
   for (let k = 0; k < 6000 && !come(); k++) next();
   for (let k = 0; k < ticks; k++) next();

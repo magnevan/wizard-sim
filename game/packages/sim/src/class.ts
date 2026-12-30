@@ -28,6 +28,7 @@ import { MOMENTS, moment, momentNow } from './moment';
 import { getUp } from './rally';
 import type { Rest } from './mode';
 import { allDown, forgetFalls, here, risesAlone } from './sink';
+import { markerOf } from './room';
 import { spawnEnemy } from './spawn';
 import { castStructure } from './structures';
 import { atan2Turns, cosTurns, sinTurns } from './trig';

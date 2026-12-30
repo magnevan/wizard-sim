@@ -198,5 +198,16 @@ export function onOption(key: OptionKey, f: () => void): void {
 const atBoot = new URLSearchParams(params);
 /** At boot only: an option that came some other way (the #anchor), counted as what the page booted with. */
 export function seedOpt(key: OptionKey, value: string): void { params.set(key, value); atBoot.set(key, value); }
+/** What a shot page reads each time a shot is staged, so another shot of the room needs no load (main3d.ts __stage). */
+const STAGE_KEYS: readonly OptionKey[] = ['shot', 'at', 'shotTicks', 'shotFollow', 'ticks', 'tired', 'hudRunes', 'chwall', 'cam', 'local', 'groundbake'];
+/** An option's value in another query, as one a script hands the page. */
+export const optIn = (query: string, key: OptionKey): string | null => new URLSearchParams(query).get(key);
+/** Takes a shot page's query as the options in force. False, with nothing changed, when it differs from the page's own in an option read at boot. */
+export function stageOpts(query: string): boolean {
+  const to = new URLSearchParams(query), stage = STAGE_KEYS as readonly string[];
+  for (const key of new Set([...to.keys(), ...atBoot.keys()])) if (!stage.includes(key) && to.get(key) !== atBoot.get(key)) return false;
+  for (const key of STAGE_KEYS) setOpt(key, to.get(key), false);
+  return true;
+}
 /** Whether `key` differs from what the page booted with (a boot-time option then needs a reload). */
 export const changedSinceBoot = (key: OptionKey): boolean => (params.get(key) ?? '') !== (atBoot.get(key) ?? '');

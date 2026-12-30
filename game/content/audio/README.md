@@ -47,6 +47,8 @@ Licence read per file from the Commons API on 2026-11-06. "PD" is Commons' publi
 | Explosion 10 | PD | tcpp | https://commons.wikimedia.org/wiki/File:Explosion_10.ogg | Boom |
 | Explosion-LS100155 | PD | Fg2 | https://commons.wikimedia.org/wiki/File:Explosion-LS100155.ogg | Boom |
 | Gong or bell vibrant (short) | CC0 | from pdsounds.org | https://commons.wikimedia.org/wiki/File:Gong_or_bell_vibrant_(short).ogg | Sigil's gong |
+| Wolf howls | PD | US Fish and Wildlife Service | https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg | The wolves' howl on the lamps' land |
+| Dog | PD | from pdsounds.org | https://commons.wikimedia.org/wiki/File:Dog.ogg | The ox's footfalls, deer that start and run, a wolf's leap and bite |
 
 Commons rate-limits hard: a burst of searches or quick downloads gets a 429 with `retry-after: 600`. Send one request a minute with a descriptive user agent.
 
@@ -124,3 +126,5 @@ The three OpenGameArt files are the ones the user downloaded by hand in November
 `sources/made/grave-call.ogg`, `grave-wave` and `grave-alone` (2026-12-29): the necromancer in the pauses of his fight, made by Astra, by ear, from recordings generated for this game and already here. `grave-wave` is the end of `grave-call`, for a call cut short. The user heard them on a film of the pauses before they went in.
 
 `sources/made/root-*.ogg`, `yoke-breaks-1`, `walker-*`, `pod-*`, `ham-lands-*`, `chair-*`, `chief-sulks-1` and `antlers-off-*` (2026-12-29): the land stories, made by Astra, by ear, from recordings generated for this game with ElevenLabs sound effects and recordings already here. The user has **not** heard them yet. What plays when: `packages/client/src/audio/furrow-sounds.ts`, `job-sounds.ts` and `stag-sounds.ts`.
+
+`sources/made/door-*`, `doors-walk`, `ring-*`, `fork-jab-*`, `king-*`, `hands-up-*`, `ranks-march`, `gate-*`, `ice-cracks-*`, `ice-side-falls-*`, `own-ice-cracks-*`, `ice-melts`, `bucket-freezes-*`, `ram-swing-*` and `boar-crash-*` (2026-12-30): made by Astra, by ear, from recordings already here. The user has **not** heard them yet. `wolf-howl-1`, `wolf-lunge-*`, `wolf-bite-*`, `deer-*` and `ox-step-*` of the same day are cut from the two animal recordings in the Commons table above.

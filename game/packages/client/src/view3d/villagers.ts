@@ -19,7 +19,7 @@ import { holdsFork } from './pitchforks';
 
 const D = FOLK_DOES;
 /** Who lives along the trip's road, by their place at a stop or by what a crowd calls them (sim trip.ts, bystanders.ts; townsfolk.ts for the four from the lamplighter, who wait by the dark town's last lamp; then two goblins of a story, bystanders.ts FOLK.goblins, and the man who sends them everybody's silver). */
-export const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier', 'smith', 'miller', 'innkeeper', 'shepherd', 'reeve', 'child', 'lamplighter', 'town-nurse', 'mayor', 'gravedigger', 'raider-hooded', 'raider-goggles', 'morten', 'eskil'] as const;
+export const TRIP_FOLK = ['farmhand', 'farmwife', 'oldwoman', 'groundskeeper', 'old-soldier', 'smith', 'miller', 'innkeeper', 'shepherd', 'reeve', 'child', 'lamplighter', 'town-nurse', 'mayor', 'gravedigger', 'raider-hooded', 'raider-goggles', 'morten', 'eskil', 'farmhand~socks'] as const;
 /** Behind the doorway, where nobody sees them; in it, clear of the dark that is drawn there (part way through it, a nose and a hat would stick out); and the share of the time they are behind it. All u from where a body stands before the door. Then the step on the way: how high, and u from there that it ends. */
 const BEHIND = 2.6, INSIDE = 1.2, UNSEEN = 0.2, STEP = { h: 0.22, at: 0.3 };
 /** u a walk's clip covers in its s, by person. */
@@ -30,6 +30,8 @@ const STANDS = 5.9667, TENDS = { from: 1, to: 4.6, s: 7.2 }, WORKS = { from: 0.1
 const RISES = { from: 3.65, to: 4.95, freed: 3.95 }, WAVES = { from: 0.25, to: 3.1 };
 /** The lad folds up so far that from above he is a head of hair and two hands, so he keeps down sitting, and gets up by the second half of that clip, this much faster. */
 const SITS = { who: 0, from: 1.6, fast: 1.8 };
+/** Tormod's place in TRIP_FOLK: the lad's body, without his boots, so he moves as the lad does. */
+const IN_SOCKS = TRIP_FOLK.indexOf('farmhand~socks');
 /** The elder stands his ground where others crouch, and looks on where they fetch: his hands would go through the brim of his hat, or into his beard. */
 const UPRIGHT = 9;
 /** The head of one who looks round: how far to each side (rad) and s there and back. */
@@ -114,8 +116,9 @@ export function upTree(w: World, i: number): number {
   return m && Math.hypot(w.bodies.x[i] - m.x, w.bodies.y[i] - m.y) < HUNTER.r ? HUNTER.up : 0;
 }
 function fxOf(w: World, i: number, alpha: number, treed: boolean): BodyFx | null {
-  const told = folkDoes(w, i);
-  if (!told) return null;
+  const does = folkDoes(w, i);
+  if (!does) return null;
+  const told = does.who === IN_SOCKS ? { ...does, who: SITS.who } : does;
   // (up there he can't do much but talk, point and look out for it)
   const f = !treed || told.does === D.speaks || told.does === D.points ? told : { ...told, does: D.looks };
   const s = (f.t + alpha) / 60, now = (w.clock[0] + alpha) / 60, pose: BodyFx = { lift: 0, lean: 0, away: [1, 0], flash: 0, props: [] };

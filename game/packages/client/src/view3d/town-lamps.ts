@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { MAX_LAMPS, TRIP, townLamp, townLampHeat, townLampLit, inLamps, isDark, taleEnded, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { groundSheet, layOver } from './ground-sheet';
-import { LANTERN } from './kit-scene';
+import { LANTERN } from './lantern';
 import { LampShade, type Cast } from './lamp-shade';
 import { MOOD_U } from '../world/mood';
 import { kitModel } from '../world/kit-render';
@@ -79,6 +79,8 @@ export class TownLamps {
   constructor(private parent: THREE.Object3D, private readonly kind: LampKind = TOWN) { this.group.name = 'town-lamps'; }
 
   hide(): void { this.group.removeFromParent(); }
+  /** The world was put to another moment: each lamp is as it is there, at once. */
+  startOver(): void { for (const l of this.lamps) if (l) { l.k = -1; l.burst = 0; } }
 
   private make(): Lamp | null {
     const model = typeof this.kind.model === 'string' ? kitModel(this.kind.model) : this.kind.model();

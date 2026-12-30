@@ -133,7 +133,7 @@ try {
   async function cut(r, leg, said) {
     const [, from, to, out] = /^([\d:]+)-([\d:]+)=(.+)$/.exec(said) ?? [];
     if (!out || !leg) throw new Error('--cut takes <from>-<to>=<out.json>, such as 23:10-24:05=shots/fight.json');
-    if (r.log.legs.length > 1 && !opt('--leg')) throw new Error(`which leg? --leg ${r.log.legs.map((l, i) => `${i + 1}: ${l.room}, ${send.clock(l.first)} to ${send.clock(l.first + l.ticks)}`).join('; ')}`);
+    if (r.log.legs.length > 1 && !opt('--leg')) { say(`Which leg? --leg ${r.log.legs.map((l, i) => `${i + 1}: ${l.room}, ${send.clock(l.first)} to ${send.clock(l.first + l.ticks)}`).join('; ')}`); process.exitCode = 2; return; }
     const tick = (s) => (s.includes(':') ? Number(s.split(':')[0]) * 3600 + Number(s.split(':')[1]) * 60 : Number(s)), part = await replay.cutLeg(leg, tick(from), tick(to));
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, JSON.stringify({ v: 1, legs: [part] }));

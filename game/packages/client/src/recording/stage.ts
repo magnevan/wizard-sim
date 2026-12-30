@@ -204,7 +204,7 @@ export class Stage implements Watched {
   /** The world was put somewhere else: another fight, or another moment of this one. */
   jumped(w: World): void {
     this.spells.reset(); this.bodies.startOver(); this.marks.reset(); this.core = new HudCore(this.seat); this.camera.reset();
-    this.magic?.rewind(w);
+    this.magic?.rewind(w); this.shades?.startOver(); this.lamps?.startOver();
     this.prevX.set(w.bodies.x); this.prevY.set(w.bodies.y); this.prevKind.set(w.bodies.kind);
     this.last = -1;
   }

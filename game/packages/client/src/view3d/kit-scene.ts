@@ -40,6 +40,7 @@ import { tag, tagKit } from '../census';
 import { nextTask, runSliced, type Step } from '../slices';
 import { loadTiming } from '../load-timing';
 import { fetchLand } from '../lands';
+import { LANTERN } from './lantern';
 import { isLand } from '../scenario-list';
 
 /** Pieces a body stands on besides the floors: flights, and the plaza's disc and inlay (raised a little over the floor). Steps edges are drawn as runs (userData.walk). */
@@ -133,9 +134,6 @@ type Told = ReturnType<typeof loadTiming.mine>;
 
 /** What a build step is about to do, told to the load's timing. */
 const says = (told: Told) => (s: Step): void => { if (s.total) told.count(s.done ?? 0, s.total, s.unit ?? '', s.text); else told.detail(s.text ?? ''); };
-
-/** Where a lamp's lantern hangs, from its foot (u): out to the side of its post, on the camera's side of its glass. */
-export const LANTERN = { 'dress.hook-lamp': [0.62, 2.25, 0.6], 'dress.lamp-post': [1.25, 2.7, 0.6], 'dress.iron-street-lamp': [0.9, 4.4, 0.6], 'dress.lantern-post': [0.6, 3.4, 0.95] } as const;
 
 export class KitScene {
   readonly root = new THREE.Group();

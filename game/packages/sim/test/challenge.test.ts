@@ -1,6 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCHETYPES, CHALLENGE, CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
-import { wallAt } from '../src/walls';
+import { ARCHETYPES, CHALLENGE, CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
+import { ARMS } from '../src/config';
+import { thornsClip } from '../src/thorns';
+import { damageWall, wallAt } from '../src/walls';
+import { WILD } from '../src/world';
 
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, secs: number): void => { for (let t = 0; t < T(secs); t++) step(w, still); };
@@ -21,12 +24,12 @@ describe('the fights to rate', () => {
       for (const n of [g.looks, g.hard, g.fun]) if (!Number.isInteger(n) || n < 1 || n > 5) say(`a guess of ${n}`);
       if (!g.choice.trim() || !g.why.trim()) say('no choice, or no reason for the guess');
       if (!f.groups.length || f.groups.length > 20 || f.groups[0].left !== undefined || f.groups[0].at !== undefined) say('its groups');
-      if ((f.rocks?.length ?? 0) > MAX_WALLS / 4) say('more rock than leaves room for the wizards\' walls');
+      if ((f.rocks?.length ?? 0) + (f.thorns ?? []).reduce((n, [x1, y1, x2, y2]) => n + Math.ceil(Math.hypot(x2 - x1, y2 - y1) / THORNS.piece), 0) > MAX_WALLS / 4) say('more rock than leaves room for the wizards\' walls');
       const spots = [['start', ...(f.start ?? [0, 0])] as const, ...f.groups.flatMap((q) => q.who.map(([who, x, y]) => [who, x, y] as const))];
       if (spots.length > (MAX_BODIES - MAX_SEATS) / 2) say('too many');
       for (const [who, x, y] of spots) {
         if (Math.abs(x) > 31 || Math.abs(y) > 21) say(`${who} at ${x}, ${y} is off the field`);
-        for (const [x1, y1, x2, y2] of f.rocks ?? []) {
+        for (const [x1, y1, x2, y2] of [...f.rocks ?? [], ...f.thorns ?? []]) {
           const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2, k = Math.max(0, Math.min(1, ((x - x1) * (x2 - x1) + (y - y1) * (y2 - y1)) / l2));
           if (Math.hypot(x - x1 - k * (x2 - x1), y - y1 - k * (y2 - y1)) < 0.9) say(`${who} at ${x}, ${y} stands in rock`);
         }
@@ -100,6 +103,20 @@ describe('the fights to rate', () => {
     const f = CHALLENGES.find((c) => c.tough)!, w = fight(f.id, 2), i = foes(w)[0];
     expect(w.bodies.maxHp[i]).toBeCloseTo(ARCHETYPES[w.bodies.arch[i]].hp * f.tough!, 3);
     expect(w.bodies.hp[i]).toBe(w.bodies.maxHp[i]);
+  });
+
+  it('have thorns that a Blink stops at and Fire opens, where the rocks of the older lanes let it by', () => {
+    const over = (id: string, burnt = false): number => {
+      const w = fight(id), y = w.bodies.y[0];
+      if (burnt) for (let k = 0; k < MAX_WALLS; k++) if (w.walls.owner[k] === WILD && w.walls.y1[k] < y && Math.abs((w.walls.x1[k] + w.walls.x2[k]) / 2 - w.bodies.x[0]) < 3) damageWall(w, k, 100, 1);
+      return thornsClip(w, w.bodies.x[0], y, w.bodies.x[0], y - ARMS.blink) * ARMS.blink;
+    };
+    expect(over('the-lane')).toBe(ARMS.blink);
+    expect(over('thorn-lane')).toBeLessThan(3.5);
+    expect(over('thorn-lane')).toBeGreaterThan(1.5);
+    expect(over('thorn-lane', true)).toBe(ARMS.blink);
+    const w = fight('thorn-lane'), all = [...w.walls.owner].filter((o) => o === WILD).length;
+    expect(all).toBe(2 * Math.ceil(46 / THORNS.piece));
   });
 
   it('leave the field empty until one is named', () => {

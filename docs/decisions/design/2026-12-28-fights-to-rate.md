@@ -7,7 +7,7 @@ topic: Balance and tuning
 
 **Decision.** The game has a room (`#challenge`) with a list of fights made by agents. Each fight comes with its builder's guess: how hard it looks, how hard it is, how fun, and the choice it should force. The player says how hard it looks, fights it, rates it, and only then sees the guess. They can fight it again or watch it back. Each rating sends a report that holds only that fight. It works with friends too: everybody rates on their own page, and the host picks the fights.
 
-You walk up to a fight: its enemies keep their places until you come near or strike, so you can prepare first. Only a fight that is about being surprised begins at once.
+You walk up to a fight: its enemies keep their places until you come near or strike, so you can prepare first. Only a fight that is about being surprised begins at once, or one where they are on their way already ([since 2026-12-30](2026-12-30-no-easy-way-out-of-a-rated-fight.md)).
 
 The fights stand at real places along the first road through the wilds: the goblins' camp, the village, the dark town's street, a glade, beside the road. A fight there meets the ground the game has, and it looks like the game. The user asked for it: "Can we make environments look better".
 

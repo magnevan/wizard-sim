@@ -44,7 +44,6 @@ export function wildPlantSpots(F = groundFields()): { roots: number[]; fans: num
     const x = F.x0 + (gx + 0.15 + 0.7 * hash(gx, gy)) * step, z = F.y0 + (gy + 0.15 + 0.7 * hash(gx + 91, gy)) * step;
     const i = Math.floor((x - F.x0) / cell), j = Math.floor((z - F.y0) / cell), q = j * F.nx + i;
     if (i < 3 || j < 3 || i >= F.nx - 3 || j >= F.ny - 3 || !F.lawn[q] || F.walled[q] || F.soil[q] > 0.05 || F.dHard[q] < 1.2 || F.dWear[q] < 1.4) continue;
-    if (hash(gx + 41, gy + 3) > unmelted(x, z)) continue;   // (burnt)
     // level round about: none on a step's lip or hanging over it
     if ([q - 2, q + 2, q - 2 * F.nx, q + 2 * F.nx].some((k) => Math.abs(F.top[k] - F.top[q]) > 0.05)) continue;
     const shade = F.canopy[q], wood = shade > 0.06, kinds = wood ? WOOD : MEADOW;
@@ -151,7 +150,9 @@ function footSpots(at: readonly number[][], to: { roots: number[]; fans: number[
 export function wildPlants(feet: readonly Stood[] = [], under: readonly number[][] = []): THREE.Group | null {
   if (!url || !optOn('wildplants') || !settledLand() || landName() === 'pass') return null;   // (the pass is too high and dry for these)
   const spots = wildPlantSpots(); leeSpots(feet, spots); footSpots(under, spots);
-  const { roots, fans } = spots, n = roots.length / 3;
+  // (none of any kind where the land is burnt)
+  const grows = Array.from({ length: spots.roots.length / 3 }, (_, i) => i).filter((i) => { const x = spots.roots[i * 3], z = spots.roots[i * 3 + 2]; return hash(x, z) < unmelted(x, z); }), of3 = (from: readonly number[]) => grows.flatMap((i) => from.slice(i * 3, i * 3 + 3));
+  const roots = of3(spots.roots), fans = of3(spots.fans), n = grows.length;
   if (!n) return null;
   const tiles = new Map<string, number[]>();
   for (let i = 0; i < n; i++) {

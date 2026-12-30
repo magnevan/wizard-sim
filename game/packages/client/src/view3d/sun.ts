@@ -56,7 +56,7 @@ export class SunView {
   private readonly scorch = new THREE.Mesh(groundSheet(BURNT[1] * 2 + 4), flat(SCORCH, { uR: { value: new THREE.Vector2(...BURNT) }, uStraw: { value: new THREE.Vector3(1.75, 1.05, 0.45) } }, { polygonOffset: true, polygonOffsetFactor: -1, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor }));
   private readonly held = [new Shaft(false, 11), new Shaft(true, 12), new Shaft(false, 13)] as const;
   private readonly marks: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; shaft: Shaft; k: number; x: number; y: number; hit: number }[] = [];
-  private readonly hoods: Hood[] = []; private readonly hoodGeo: THREE.BufferGeometry; private readonly hoodMat = new THREE.MeshStandardMaterial({ color: '#d9a531', roughness: 0.95, side: THREE.DoubleSide });
+  private readonly hoods: Hood[] = []; private readonly hoodGeo: THREE.BufferGeometry; private readonly hoodMat = new THREE.MeshStandardMaterial({ color: '#b98224', roughness: 0.95, side: THREE.DoubleSide });
   private readonly aura = new Shaft(false, 21, true); private readonly halo = this.glows(); private readonly knot = this.glows();
   /** Bits of a broken dish in the grass, by mirror. */ private readonly shards: THREE.InstancedMesh[] = [];
   private def: World['def'] | null = null; private t = -1; private spot = new THREE.Vector3();
@@ -116,7 +116,7 @@ export class SunView {
     const over = !!w.trip && sunNow(w)!.phase === SUN_PHASE.won;
     if (over && !this.laid.length) for (let k = 0; k < 4; k++) {
       const p = markerOf(w.def, `calm-hill-${k}`); if (!p) break;
-      const h = new THREE.Mesh(this.hoodGeo, this.hoodMat), a = 2.4 + k * 0.5; h.position.copy(ground(p.x + Math.cos(a) * LAID, p.y + Math.sin(a) * LAID)); h.position.y += 0.22; h.rotation.set(1.5, a * 3, 0.5, 'YXZ'); h.castShadow = true; h.raycast = () => {}; this.laid.push(h); this.out.add(h);
+      const h = new THREE.Mesh(this.hoodGeo, this.hoodMat), a = 2.4 + k * 0.5; h.position.copy(ground(p.x + Math.cos(a) * LAID, p.y + Math.sin(a) * LAID)); h.position.y += 0.22; h.rotation.set(1.5, a * 3, 0.5, 'YXZ'); h.castShadow = h.receiveShadow = true; h.raycast = () => {}; this.laid.push(h); this.out.add(h);
     }
     for (const h of this.laid) h.visible = over;
   }
@@ -281,7 +281,7 @@ export class SunView {
       const h = hoodless(w, i);
       if (!h || h.t > 0.5 || this.hoods.some((o) => o.i === i && t - o.t < 1.5)) continue;
       const mesh = this.hoods.length < 14 ? new THREE.Mesh(this.hoodGeo, this.hoodMat) : this.hoods.shift()!.mesh, [x, y] = drawnAt(i);
-      mesh.castShadow = true; mesh.raycast = () => {}; this.out.add(mesh); mesh.position.copy(ground(x, y)); mesh.userData.at = [x, y]; this.hoods.push({ mesh, i, t });
+      mesh.castShadow = mesh.receiveShadow = true; mesh.raycast = () => {}; this.out.add(mesh); mesh.position.copy(ground(x, y)); mesh.userData.at = [x, y]; this.hoods.push({ mesh, i, t });
     }
     void dt;
     for (const o of this.hoods) {

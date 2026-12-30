@@ -57,6 +57,8 @@ export const LANDLORD = {
   begins: 2, again: 2.5, over: 14,
   /** s he staggers once he is beaten, before he sits down: the water draws back from him meanwhile. */
   staggers: 0.9,
+  /** As he staggers: u/s, u that he gets clear of the arm that lies there and of where it stands again, and turns from facing the view, so that he is seen from the side. */
+  aside: { speed: 6, clear: 4.8, turns: 0.18 },
   /** s after that until the church door opens (bystanders.ts `door`): he and his tenants have had their say. */
   door: 5,
 } as const;
@@ -98,8 +100,10 @@ export function waveNow(w: World): WaveNow | null {
 export const isLandlord = (w: World, i: number): boolean => !!w.landlord && i >= MAX_SEATS && w.landlord.state[S.body] === i + 1 && w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.landlord;
 /** Is body i the Landlord, and beaten? He sits there still, and is nobody's enemy. */
 export const lordBeaten = (w: World, i: number): boolean => isLandlord(w, i) && w.landlord!.state[S.does] === LORD.beaten;
+/** Is he beaten, there or gone? */
+export const landlordOver = (w: World): boolean => !!w.landlord && w.landlord.state[S.does] === LORD.beaten;
 /** Do those in the church come out of its door? */
-export const churchOpens = (w: World): boolean => !!w.landlord && w.landlord.state[S.does] === LORD.beaten && w.landlord.state[S.t] >= T(LANDLORD.staggers + LANDLORD.door);
+export const churchOpens = (w: World): boolean => landlordOver(w) && w.landlord!.state[S.t] >= T(LANDLORD.staggers + LANDLORD.door);
 /** Nothing reaches him in the water, on his way between two rounds, or when it is over. */
 export function landlordSafe(w: World, i: number): boolean {
   if (!isLandlord(w, i)) return false;
@@ -318,6 +322,16 @@ function roundOver(w: World, i: number): void {
   does(w, LORD.comes);
 }
 
+/** Beaten, he staggers aside from the line of the arm he dropped, to the side the nearest wizard is on, and turns so that his seat shows. */
+function staggers(w: World, i: number): void {
+  const b = w.bodies, { speed, clear, turns } = LANDLORD.aside, a = w.landlord!.at[A.arm], nx = -sinTurns(a), ny = cosTurns(a), off = (x: number, y: number): number => (x - squareX(w)) * nx + (y - squareY(w)) * ny;
+  let s = -1, d = Infinity;
+  for (let q = 0; q < MAX_SEATS; q++) { const e = w.seats.active[q] ? len(b.x[q] - b.x[i], b.y[q] - b.y[i]) : Infinity; if (e < d) { d = e; s = q; } }
+  const side = (s < 0 ? off(b.x[i], b.y[i]) : off(b.x[s], b.y[s])) < 0 ? -1 : 1, go = Math.min(speed / 60, Math.max(0, clear - off(b.x[i], b.y[i]) * side));
+  b.x[i] += nx * side * go; b.y[i] += ny * side * go;
+  b.face[i] = turnTo(b.face[i], 0.25 + turns, 0.8);
+}
+
 /** A tick of the fight. Before tickLake, which opens what it asks for. */
 export function tickLandlord(w: World): void {
   const { state: st, at } = w.landlord!, b = w.bodies;
@@ -327,6 +341,7 @@ export function tickLandlord(w: World): void {
     st[S.t]++;
     if (!isLandlord(w, i)) return;
     b.kx[i] = b.ky[i] = b.vx[i] = b.vy[i] = 0;
+    if (st[S.t] < T(LANDLORD.staggers)) staggers(w, i);
     if (st[S.t] === T(LANDLORD.staggers) && momentNow(w, 'lordSits', i)) st[S.bared] = 1;
     return;
   }

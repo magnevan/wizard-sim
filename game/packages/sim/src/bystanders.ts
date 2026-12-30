@@ -13,7 +13,7 @@ import { sunRages, sunRose } from './sun';
 import { carterDoes, carterOut, carterSays, carterWalks } from './carter-state';
 import { T } from './config';
 import { turnToward } from './enemies';
-import { churchOpens, lordBeaten } from './landlord';
+import { churchOpens, landlordOver, lordBeaten } from './landlord';
 import { FOLK_DOES, faceTo, marker, nearest, pointTo, taleEnded, taleOf, taleStage, trouble, wayTo, type FolkLine, type Road, type Saying } from './folk';
 import { len } from './geom';
 import { isDark } from './day';
@@ -839,6 +839,6 @@ export function tickCrowds(w: World, road: Road): void {
     each(w, g, (n, i) => steps(w, g, n, i));
     // those who were indoors, or hadn't been caught, are about too once nobody looks (Bo has only just let go of his cart: carter.ts; and all look at the warlord as he gives up, close before the yard that Tormod is in)
     const now = c.there || (!!c.door && churchOpens(w)) || (c.id === 'calm-tormod-there' && justGaveUp(w));
-    if (!c.leaves && (w.clock[0] % T(1) === 0 || now)) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && (now || (!c.door && nearest(w, m.x, m.y)[1] > B.unseen))) appears(w, g, n, D.stands, road.tag); });
+    if (!c.leaves && (w.clock[0] % T(1) === 0 || now)) spots(w, g).forEach((m, n) => { if (bodyOf(w, g, n) < 0 && (now || (!(c.door && landlordOver(w)) && nearest(w, m.x, m.y)[1] > B.unseen))) appears(w, g, n, D.stands, road.tag); });
   }
 }

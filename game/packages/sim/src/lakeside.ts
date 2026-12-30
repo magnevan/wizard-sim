@@ -30,7 +30,7 @@ export const LAKESIDE = {
   calls: 5,
   /** s of his first word to whoever comes down on to the lake's floor. */
   word: 6,
-  /** u from the square's middle within which everybody of his runs once he is beaten; s from when he sits down until he has had his say, and Reidar (one of them has it between, until LANDLORD.door), and u from the church's door within which nobody needs to be called up to it. */
+  /** u from the square's middle within which his tenants run once he is beaten; s from when he sits down until he has had his say, and Reidar (one of them has it between, until LANDLORD.door), and u from the church's door within which nobody needs to be called up to it. */
   leaves: 60, over: { his: 2.6, up: 10, near: 14 },
   /** u from him, once he is beaten, that nobody sees him go. */
   unseen: 40,
@@ -74,16 +74,35 @@ function overLine(w: World, n: LandlordNow): FolkLine | undefined {
   const { his, up, near } = LAKESIDE.over, b = w.bodies, t = n.t - LANDLORD.staggers;
   if (t < 0) return undefined;
   if (t < his) return isLandlord(w, n.body) ? { key: 'lord-over', who: 'The Landlord', text: 'But the water was included!', body: n.body, at: [b.x[n.body], b.y[n.body]] } : undefined;
-  if (t < LANDLORD.door) { const i = lakeLeaves(w)[0]; return i === undefined ? undefined : { key: 'tenant-over', who: b.arch[i] === ARCH.highwayman ? 'The highwayman' : 'Goblin', text: 'He had my deposit!', body: i, at: [b.x[i], b.y[i]] }; }
+  if (t < LANDLORD.door) { const i = w.lake!.began[BEGAN.says] - 1; return !(i >= 0 && b.kind[i] === KIND.enemy && alive(w, i) && b.grp[i] >= 0) ? undefined : { key: 'tenant-over', who: b.arch[i] === ARCH.highwayman ? 'The highwayman' : 'Goblin', text: 'He had my deposit!', body: i, at: [b.x[i], b.y[i]] }; }
   const at = marker(w, 'reidar-0');
   return at && t < up && !w.seats.active.some((on, s) => !!on && len(b.x[s] - at.x, b.y[s] - at.y) < near) ? { key: 'reidar-over', who: 'Reidar', text: "It's gone! The whole lake! Come up to the church!", body: -1, at: [at.x, at.y] } : undefined;
 }
-/** Who runs once he is beaten: everybody of his by the square and in the street. */
+/** Is it over for those of his at stop k, whether they were met or not? The street and the knoll are; the yard on the shore too, unless somebody is fighting there. */
+export function lakeLets(w: World, k: number): boolean {
+  const id = k < STOPS.length ? STOPS[k].id : '';
+  if (id !== 'lakestreet' && id !== 'lakeknoll' && id !== 'lakeyard') return false;
+  const n = inLakeTale(w) ? landlordNow(w)! : undefined;
+  return n?.does === LORD.beaten && n.t >= LANDLORD.staggers && (id !== 'lakeyard' || w.trip!.stops[k * STOP_SLOTS] !== STOP_PHASE.fight);
+}
+/** Who runs once he is beaten: his tenants by the square, and everybody at the stops that are his (lakeLets). */
 export function lakeLeaves(w: World): number[] {
   const n = inLakeTale(w) ? landlordNow(w)! : undefined, b = w.bodies, out: number[] = [];
   if (n?.does !== LORD.beaten || n.t < LANDLORD.staggers) return out;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && alive(w, i) && !isLandlord(w, i) && b.arch[i] !== ARCH.pike && len(b.x[i] - squareX(w), b.y[i] - squareY(w)) < LAKESIDE.leaves) out.push(i);
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
+    if (b.kind[i] !== KIND.enemy || !alive(w, i) || isLandlord(w, i) || b.arch[i] === ARCH.pike) continue;
+    const k = w.trip!.stop[i] - 1;
+    if (k >= 0 ? lakeLets(w, k) : b.grp[i] >= 0 || len(b.x[i] - squareX(w), b.y[i] - squareY(w)) < LAKESIDE.leaves) out.push(i);
+  }
   return out;
+}
+/** One of those who run has a word for it: whoever is nearest to the party as the Landlord has had his. */
+function tenantSays(w: World): void {
+  const n = landlordNow(w)!, b = w.bodies;
+  if (w.lake!.began[BEGAN.says] || n.t < LANDLORD.staggers + LAKESIDE.over.his) return;
+  let who = 0, d = Infinity;
+  for (const i of lakeLeaves(w)) { let e = Infinity; for (let q = 0; q < MAX_SEATS; q++) if (w.seats.active[q]) e = Math.min(e, len(b.x[q] - b.x[i], b.y[q] - b.y[i])); if (e < d) { d = e; who = i + 1; } }
+  w.lake!.began[BEGAN.says] = who;
 }
 
 /** All three arms are back: the lake draws back, from the square outwards. */
@@ -96,7 +115,7 @@ function drains(w: World): void {
 
 function tick(w: World): void {
   const n = landlordNow(w)!, L = LAKESIDE, b = w.bodies;
-  if (n.does === LORD.beaten) { tickLandlord(w); drains(w); tickKnoll(w); tickLake(w, roadLong(w)); tickPike(w); return; }
+  if (n.does === LORD.beaten) { tickLandlord(w); tenantSays(w); drains(w); tickKnoll(w); tickLake(w, roadLong(w)); tickPike(w); return; }
   let any = false;
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && len(b.x[s] - lakeX(w, 0), b.y[s] - lakeY(w, 0)) < L.water) any = true;
   if (!any) { if (!landlordRested(w)) landlordRests(w); return; }
@@ -110,7 +129,7 @@ function tick(w: World): void {
     if (n.does === LORD.quiet && landlordNow(w)!.does !== LORD.quiet) w.lake!.began[BEGAN.fight] = w.clock[0];
   }
   const down = (s: number): boolean => !!w.seats.active[s] && b.kind[s] === KIND.wizard && Math.abs(b.x[s] - lakeX(w, 0)) < LAKE.a - 6 && Math.abs(b.y[s] - lakeY(w, 0)) < LAKE.b;
-  if (!w.lake!.began[BEGAN.word] && knollNow(w).does === KNOLL_DOES.dry && w.seats.active.some((_, s) => down(s))) w.lake!.began[BEGAN.word] = w.clock[0];
+  if (!w.lake!.began[BEGAN.word] && n.does === LORD.quiet && !knollLine(w) && !quarrelLine(w) && knollNow(w).does === KNOLL_DOES.dry && w.seats.active.some((_, s) => down(s))) w.lake!.began[BEGAN.word] = w.clock[0];
   tickKnoll(w); tickLake(w, roadLong(w)); tickPike(w);
 }
 

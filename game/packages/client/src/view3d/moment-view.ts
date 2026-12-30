@@ -2,7 +2,7 @@
  * What a moment of a big fight looks like (sim moment.ts): the camera goes in on whoever acts, dark bars close in from above and
  * below, the edges of the picture and the runes fade, and everybody but them stands as if time had stopped. A small line says how to go on.
  */
-import { MAX_SEATS, SIM_HZ, chairNow, classNow, cookNow, deerNow, markerOf, moment, oathNow, trollNow, type MomentName, type World } from '@wizard-sim/sim';
+import { LANDLORD, MAX_SEATS, SIM_HZ, chairNow, classNow, cookNow, deerNow, markerOf, moment, oathNow, trollNow, type MomentName, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
 /** u up the screen from their feet that it looks at, s in and back out, and s before the end that it starts back, so that the view is yours again as time goes on. */
@@ -35,8 +35,8 @@ const BAR = 0.09, SAYS = 0.9;
 const HUD = 0.3;
 /** s to turn to the camera, and back. */
 const TURNS = 0.3;
-/** How far past the camera he turns (radians), where his shovel would else reach into the book's stand. */
-const PAST: Partial<Record<MomentName, number>> = { alone: 0.7 };
+/** How far past the camera he turns (radians), where his shovel would else reach into the book's stand; and the Landlord, whose seat doesn't show from the front (as far as he turns by himself: LANDLORD.aside). */
+const PAST: Partial<Record<MomentName, number>> = { alone: 0.7, lordSits: LANDLORD.aside.turns * Math.PI * 2 };
 const SOUTH = Math.PI / 2, TAU = Math.PI * 2;
 const smooth = (k: number): number => k * k * (3 - 2 * k);
 const clamp = (k: number): number => Math.max(0, Math.min(1, k));

@@ -62,7 +62,7 @@ import { restart, STAG_PHASE, stagPhase } from './stag';
 import { inClass, mineAgain, mineFight, minePhase, withClass } from './class-land';
 import { fortFight, fortPhase, inWar, warAgain, withWar } from './war';
 import { pikeLeft } from './pike';
-import { inLakeTale, lakeAgain, lakeFight, lakeLeaves, lakePhase, withLake } from './lakeside';
+import { inLakeTale, lakeAgain, lakeFight, lakeLeaves, lakeLets, lakePhase, withLake } from './lakeside';
 import { inSun, pitAgain, pitFight, pitPhase, spadeSpent, sunHour, sunLandLine, sunSlept, sunTurns, sunWelcomes, withSun } from './sun-land';
 import { townHushed, TOWNSFOLK } from './townsfolk';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
@@ -593,15 +593,29 @@ function runOff(w: World, k: number, packs: Packs): void {
 /** Scratch: who runs from a stop on the long furrow this tick. */
 const RUNS: number[] = [];
 /** They all run, together, to where the road is furthest from the party; and are gone once nobody sees them. */
-function runFrom(w: World, all: readonly number[], mid: Spot, g: number = PACKS.group): void {
+function runFrom(w: World, all: readonly number[], mid: Spot, g: number = PACKS.group, end?: Spot): void {
   const b = w.bodies;
   if (!all.length) return;
   if (w.dir.order[g] !== ORDER.flee || w.clock[0] % T(1) === 0) {
-    let to = mid, best = -Infinity;
-    for (const m of run(w, 'way')) { const d = len(m.x - mid.x, m.y - mid.y); if (d < 25 || d > 110) continue; const e = wizardNear(w, m.x, m.y) - d * 0.3; if (e > best) { best = e; to = m; } }
+    let to = end ?? mid, best = -Infinity;
+    if (!end) for (const m of run(w, 'way')) { const d = len(m.x - mid.x, m.y - mid.y); if (d < 25 || d > 110) continue; const e = wizardNear(w, m.x, m.y) - d * 0.3; if (e > best) { best = e; to = m; } }
     setOrder(w, g, ORDER.flee, { at: [to.x, to.y] });
   }
   for (const i of all) { joinGroup(w, i, g); b.speedMult[i] = PACKS.pace * tuned(w, b.arch[i])[2]; if (wizardNear(w, b.x[i], b.y[i]) > PACKS.gone) { b.kind[i] = KIND.none; w.trip!.stop[i] = 0; } }
+}
+/** The Landlord is beaten: each of his runs along the lake's road to the shore on their own side of the nearest wizard, and keeps to it. */
+function lakeRuns(w: World): void {
+  const all = lakeLeaves(w), b = w.bodies, mid = midOf(w, DROWNED)!, west = markerOf(w.def, 'before-lakepike'), east = markerOf(w.def, 'before-lakeyard');
+  if (!all.length || !west || !east) return;
+  const goesWest = (i: number): boolean => {
+    if (b.grp[i] === PACKS.his || b.grp[i] === PACKS.camps) return b.grp[i] === PACKS.his;
+    let x = mid.x, d = Infinity;
+    for (let s = 0; s < MAX_SEATS; s++) { const e = w.seats.active[s] ? len(b.x[s] - b.x[i], b.y[s] - b.y[i]) : Infinity; if (e < d) { d = e; x = b.x[s]; } }
+    return b.x[i] < x;
+  };
+  const them = all.filter(goesWest);
+  runFrom(w, all.filter((i) => !them.includes(i)), mid, PACKS.camps, east);
+  runFrom(w, them, mid, PACKS.his, west);
 }
 /** The chief has given up: those by him run from there, and those of his camp, if that is elsewhere, from the camp. */
 function hisRun(w: World): void {
@@ -810,6 +824,8 @@ function tickStop(w: World, k: number): void {
     RUNS.length = n;
     runFrom(w, RUNS, midOf(w, k)!);
   }
+  // (the Landlord is beaten: whoever is left runs (lakeRuns), and a fight nobody had pays nothing)
+  if (lakeLets(w, k)) { if (!left(w, k)) { if (st[slot(k, SS.met)]) won(w, k); else st[slot(k, SS.phase)] = STOP_PHASE.won; } return; }
   // (their chief has given up: whoever is left runs (chairRuns, in director), and nobody else comes)
   if (chairLeft(w, k)) { if (!left(w, k) || chairLets(w, k)) won(w, k); return; }
   tickRunner(w, k);
@@ -1167,7 +1183,7 @@ function director(w: World): void {
   w.enc.state[0] = 1; // the downed stay down until a friend heals them (sink.ts)
   tickChair(w, CHAIR_ROAD);
   hisRun(w);
-  if (inLakeTale(w)) runFrom(w, lakeLeaves(w), midOf(w, DROWNED)!, PACKS.his);
+  if (inLakeTale(w)) lakeRuns(w);
   tickNeighbours(w, taleEnded(w) && !villageWaits(w));
   if (tickBarn(w, () => run(w, 'way'), (arch, x, y) => foe(w, arch, x, y))) { const k = named('camp'), p = slot(k, SS.phase); if (t.stops[p] === STOP_PHASE.laid && unseen(w, k)) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; } } // (the camp has fewer in it now)
   tickRick(w, RICK_ROAD);

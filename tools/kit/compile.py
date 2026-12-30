@@ -1860,6 +1860,7 @@ def compile_scene(sc):
             err('scatter', f"{label(s_)}: no floor for {s_.get('terrace')!r} or no known pieces", None, [s_['id']], 'warning'); continue
         rng = random.Random(s_.get('seed', s_['id']))
         step = s_.get('spacing', 7.0) / G; inner = ground.buffer(-s_.get('margin', 1.0)); jit = s_.get('jitter', 0.4); keep = s_.get('chance', 1.0)
+        off_ = unary_union([LineString(l) for l in s_['off']['lines']]).buffer(s_['off']['by'] / G) if s_.get('off', {}).get('lines') else None   # a road that runs on through it
         x0, y0, x1, y1 = ground.bounds; n = 0; trees_ = []
         yy = y0
         while yy <= y1 and n < 600:
@@ -1882,6 +1883,7 @@ def compile_scene(sc):
                     clear_, _ = rail_foot(it_)
                     if clear_ is not None and any(abs(rh - it_['h']) <= 0.35 and clear_.intersects(rl) for rl, rh in rails_s): xx += step; continue
                     if in_a_building(it_, inside): xx += step; continue   # (its draws are spent too)
+                    if off_ is not None and off_.contains(Point(px, py)): xx += step; continue
                     # a tree never stands where it hides a road from the camera: a shrub of the scatter instead, or nothing.
                     # (the tree's draws are spent all the same, so the rest of the scatter stands as it did)
                     hid = hidden_band(it_, G)

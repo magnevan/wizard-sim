@@ -1,6 +1,7 @@
 /**
  * The way on: a wide land's roads that leave it (markers onward-<n>, tools/wilds/region-scene.mjs). With everybody who plays standing at one
- * of them and no enemy near, the screen goes dark and the party walks into another land (trip.ts leaveTo). What they have goes along: health,
+ * of them or anywhere further out and no enemy near, the screen goes dark as they walk on and the party is in another land (trip.ts leaveTo).
+ * Nobody can walk past it: all the ground beyond the marker counts. why: design/2026-12-30-the-road-goes-on-out-of-the-land. What they have goes along: health,
  * runes, the pack, the hour and what their camps gave them. What stands in the land stays behind.
  */
 import { T } from './config';
@@ -12,12 +13,13 @@ import { markerOf, type RoomDef } from './room';
 import { here } from './sink';
 import { giveStory } from './story-gift';
 import { tiredBring, tiredCarry } from './tired';
+import { atan2Turns } from './trig';
 import { KIND, MAX_BODIES, MAX_SEATS, type World } from './world';
 import { itemsBring, itemsCarry, itemsNone } from './worn';
 
 export const ONWARD = {
-  /** u from the marker a wizard counts as there; u within which an enemy keeps them. */
-  reach: 11, foes: 26,
+  /** u from the marker a wizard counts as there; past it, u further out along the road and to either side of it that count too (`side`: between the trees; `meadow`: on a land from before the trees closed in there, which has no marker past-onward-<n>); u of a wizard there within which an enemy keeps them. */
+  reach: 11, past: 120, side: 14, meadow: 45, foes: 26,
   /** s they stand there before they are off, and s the new land takes to come out of the dark. */
   secs: 2.5, opens: 1.6,
   /** s in the dark before the land is left for good, longer than a peer's guess about the others lasts; and s until they are let go again if no new land came. */
@@ -30,29 +32,38 @@ const PARTS = ONWARD_PARTS;
 /** Up to how many lists come along, and numbers in each (net/peer-msg.ts). */
 export const ROAD_MOST = { lists: 8, numbers: 128 } as const;
 
-type Place = { readonly x: number; readonly y: number };
+/** A way out: its marker, and which way the road leaves the land there (unit; none without the marker before it), and u to either side that count. */
+type Place = { readonly x: number; readonly y: number; readonly ux: number; readonly uy: number; readonly side: number };
 let last: { def: RoomDef; ways: Place[] } | undefined;
 function waysOn(w: World): readonly Place[] {
   if (last?.def !== w.def) {
     last = { def: w.def, ways: [] };
-    for (let m = markerOf(w.def, 'onward-0'); m; m = markerOf(w.def, `onward-${last.ways.length}`)) last.ways.push(m);
+    for (let m = markerOf(w.def, 'onward-0'); m; m = markerOf(w.def, `onward-${last.ways.length}`)) {
+      const from = markerOf(w.def, `before-onward-${last.ways.length}`) ?? m, d = len(m.x - from.x, m.y - from.y) || 1;
+      last.ways.push({ x: m.x, y: m.y, ux: (m.x - from.x) / d, uy: (m.y - from.y) / d, side: markerOf(w.def, `past-onward-${last.ways.length}`) ? ONWARD.side : ONWARD.meadow });
+    }
   }
   return last.ways;
 }
+/** Is wizard i at that way out, or past it? */
+const isAt = (w: World, i: number, m: Place): boolean => {
+  const dx = w.bodies.x[i] - m.x, dy = w.bodies.y[i] - m.y, on = dx * m.ux + dy * m.uy;
+  return len(dx, dy) < ONWARD.reach || (on > 0 && on < ONWARD.past && Math.abs(dx * m.uy - dy * m.ux) < m.side);
+};
 /** (one whose player has left holds nobody back, and comes along) */
 const playing = (w: World): number[] => Array.from({ length: MAX_SEATS }, (_, i) => i).filter((i) => here(w, i));
 
-/** Is a wizard within `u` of a way out? (So that the next land can be fetched ahead.) */
-export const nearOnward = (w: World, u: number): boolean => { const b = w.bodies; return waysOn(w).some((m) => playing(w).some((i) => len(b.x[i] - m.x, b.y[i] - m.y) < u)); };
+/** The way out a wizard is within `u` of: which one, and the way its road leads there (radians). (So that the next land can be fetched ahead, one that is come into the same way.) */
+export const nearOnward = (w: World, u: number): { n: number; heading: number } | undefined => { const b = w.bodies, n = waysOn(w).findIndex((m) => playing(w).some((i) => len(b.x[i] - m.x, b.y[i] - m.y) < u)); return n < 0 ? undefined : { n, heading: atan2Turns(waysOn(w)[n].uy, waysOn(w)[n].ux) * 2 * Math.PI }; };
 
 /** What the party does about leaving: undefined with nobody at a way out; else 'going', or what keeps them. */
 export function onwardSays(w: World): 'going' | 'friend' | 'foe' | 'night' | undefined {
   if (!waysOn(w).length) return undefined;
-  const b = w.bodies, all = playing(w), at = waysOn(w).find((m) => all.some((i) => !b.downed[i] && len(b.x[i] - m.x, b.y[i] - m.y) < ONWARD.reach));
+  const b = w.bodies, all = playing(w), at = waysOn(w).find((m) => all.some((i) => !b.downed[i] && isAt(w, i, m)));
   if (!at) return undefined;
   if (!nightLets(w)) return 'night';
-  if (!all.every((i) => !b.downed[i] && len(b.x[i] - at.x, b.y[i] - at.y) < ONWARD.reach)) return 'friend';
-  for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && len(b.x[i] - at.x, b.y[i] - at.y) < ONWARD.foes) return 'foe';
+  if (!all.every((i) => !b.downed[i] && isAt(w, i, at))) return 'friend';
+  for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && all.some((s) => len(b.x[i] - b.x[s], b.y[i] - b.y[s]) < ONWARD.foes)) return 'foe';
   return 'going';
 }
 

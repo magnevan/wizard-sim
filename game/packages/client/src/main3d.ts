@@ -334,6 +334,10 @@ async function boot(): Promise<void> {
   let switchSeq = 0;
   /** The land the party goes to next, fetched as they come near a road that leaves this one (sim onward.ts). */
   let nextLand: Promise<Scenario> | undefined;
+  /** The way out it was fetched for: another one leads another way. */
+  let nextWay = -1;
+  /** The land they are walking out of, till the next one stands: only then is the wait the plain dark of `travel` (loading-screen.ts), and not when a journey or a spot on the map is loaded. */
+  let walkedFrom: string | undefined;
   /** No new land before this time (ms), after one that could not be loaded. */
   let notBefore = 0;
   let saidOnward: string | undefined;
@@ -342,19 +346,22 @@ async function boot(): Promise<void> {
     if (!world.trip || headless) return;
     const says = onwardSays(world);
     if (says !== saidOnward) { saidOnward = says; const text = says && ONWARD_SAYS[says]; if (text) flashNote(text); }
-    if (!nextLand && follows() && world.clock[0] % 30 === 0 && nearOnward(world, 90)) nextLand = rollLand(ANY_WIDE, world.def.id);
+    if (leaving || !follows() || world.clock[0] % 30 !== 0) return;
+    const way = nearOnward(world, 90);
+    if (way && !(nextLand && nextWay === way.n)) { nextWay = way.n; nextLand = rollLand(ANY_WIDE, world.def.id, way.heading); }
   };
   /** Online the host takes everybody along. */
   const follows = (): boolean => net?.state !== 'playing' || net.isHost;
   const checkLeave = () => {
     tickOnward();
     const to = world.mode.leaveTo?.(world);
+    if (to?.room === ANY_WIDE) walkedFrom = world.def.id; else if (walkedFrom === world.def.id) walkedFrom = undefined;
     if (!to || leaving || headless) return;
     if (to.room === ANY_WIDE) {
       if (!follows() || performance.now() < notBefore) return;
       leaving = true;
       const seq = ++switchSeq, party: PartyState = { v: 1, pools: {}, road: onwardCarry(world) };
-      void (nextLand ?? rollLand(ANY_WIDE, world.def.id)).then((l) => { nextLand = undefined; if (seq === switchSeq) switchScenario(l, undefined, party); });
+      void (nextLand ?? rollLand(ANY_WIDE, world.def.id, nearOnward(world, 200)?.heading)).then((l) => { nextLand = undefined; if (seq === switchSeq) switchScenario(l, undefined, party); });
       return;
     }
     leaving = true;
@@ -656,6 +663,7 @@ async function boot(): Promise<void> {
   };
   /** The page's loop. Nothing that goes wrong in a frame may end it: that is a picture frozen for good, with no word of why. */
   const frame = () => { try { oneFrame(); } catch (err) { failed('frame', err); nextFrame(); } };
+  let wasBusy = false;
   const oneFrame = () => {
     const now = performance.now();
     lastFrame = now;
@@ -664,7 +672,10 @@ async function boot(): Promise<void> {
     if (view.busy) spikes?.skip(); else spikes?.start(now, world.clock[0]);
     prof.begin('menu'); menu!.frame(now); prof.end();
     const busy = view.busy;
-    loading?.frame(now, busy, () => scenario.name);
+    const travel = !!walkedFrom && walkedFrom !== world.def.id;
+    loading?.frame(now, busy, () => (travel ? 'The road goes on' : scenario.name), travel);
+    if (travel && wasBusy && !busy) walkedFrom = undefined;
+    wasBusy = busy;
     prof.begin('sim');
     try {
     hush(!!fights?.ahead);

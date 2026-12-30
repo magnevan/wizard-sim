@@ -56,12 +56,19 @@ export function nextLand(ids: readonly string[], been: readonly string[], dice: 
   const fresh = ids.filter((id) => !been.includes(id));
   return fresh.length ? fresh[Math.floor(dice() * fresh.length)] : been.find((id) => ids.includes(id));
 }
-/** What index.json says: the dealt lands, and the trouble of each that tells a story (the list of an older publish may not say). */
-export interface Dealt { lands: readonly string[]; stories?: Readonly<Record<string, string>> }
+/** What index.json says: the dealt lands, the trouble of each that tells a story and the way one walks into it (the list of an older publish may not say). */
+export interface Dealt { lands: readonly string[]; stories?: Readonly<Record<string, string>>; /** Which way one walks into each (radians; an older list may not say). */ ways?: Readonly<Record<string, number>> }
 /** How often a random wide land tells a finished story, while there is one of those they haven't had. */
 export const STORY_SHARE = 2 / 3;
-/** The lands that `of` can be now. A wide land is one of a finished story more often than not, each story as likely as the next however many lands it has, and not the story of the land they come `from`. */
-export function landsFor(of: string, dealt: Dealt, been: readonly string[], from?: string, dice: () => number = Math.random): string[] {
+/** Radians between the way they left one land and the way they walk into the next that still feel like walking on. */
+export const WALKS_ON = 1.2;
+const turned = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+/** The lands that `of` can be now. A wide land is one of a finished story more often than not, each story as likely as the next however many lands it has, and not the story of the land they come `from`. Of those, the ones walked into about the way they are `heading`, if there are any. */
+export function landsFor(of: string, dealt: Dealt, been: readonly string[], from?: string, dice: () => number = Math.random, heading?: number): string[] {
+  const some = pickLands(of, dealt, been, from, dice), on = heading === undefined ? [] : some.filter((id) => dealt.ways?.[id] !== undefined && turned(dealt.ways[id], heading) < WALKS_ON);
+  return on.length ? on : some;
+}
+function pickLands(of: string, dealt: Dealt, been: readonly string[], from: string | undefined, dice: () => number): string[] {
   const tells = (id: string): string | undefined => dealt.stories?.[id] ?? LAND_STORIES.find((s) => s.kept === id)?.trouble, story = storyNamed(of);
   if (story) { const told = dealt.lands.filter((id) => isWide(id) && tells(id) === story.trouble); return told.length ? told : [story.kept]; }
   const all = dealt.lands.filter((id) => isLand(id) && isWide(id) === (of === ANY_WIDE)), fresh = all.filter((id) => !been.includes(id));
@@ -72,12 +79,12 @@ export function landsFor(of: string, dealt: Dealt, been: readonly string[], from
 }
 /** Note that a land was seen: the newest last. */
 function saw(id: string): void { try { localStorage.setItem(SEEN, JSON.stringify([...seen().filter((x) => x !== id), id].slice(-400))); } catch { /* private window */ } }
-/** The scenario of a land this browser hasn't rolled before (`of` says whether a road, a wide land or one of a story; `from` is the one they stand in, however they came there), its files here already; with none to be had, one of the prepared roads. */
-export async function rollLand(of: string = ANY_LAND, from?: string): Promise<Scenario> {
+/** The scenario of a land this browser hasn't rolled before (`of` says whether a road, a wide land or one of a story; `from` is the one they stand in, however they came there, and `heading` the way they walk out of it), its files here already; with none to be had, one of the prepared roads. */
+export async function rollLand(of: string = ANY_LAND, from?: string, heading?: number): Promise<Scenario> {
   if (from && isLand(from)) saw(from);
   // (the list is asked for anew each time: an older one names lands that the last publish took away)
   const dealt = await get<Dealt>('index.json', 'no-cache').catch((): Dealt => ({ lands: [] })), been = seen(), kept = storyNamed(of)?.kept, there = (l?: string): Promise<unknown> => (l ? fetchLand(l).catch(() => null) : Promise.resolve(null));
-  let id = nextLand(landsFor(of, dealt, been, from), been);
+  let id = nextLand(landsFor(of, dealt, been, from, Math.random, heading), been);
   if (!await there(id)) id = kept !== id && await there(kept) ? kept : undefined;
   if (!id) return SCENARIOS.find((s) => s.id === PREPARED[Math.floor(Math.random() * PREPARED.length)])!;
   saw(id);

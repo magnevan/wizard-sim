@@ -100,6 +100,7 @@ npm run frame-cost -- district opening   # what a frame costs at fixed spots of 
 npm run fade-cost -- --soft --out a.json   # the camera fader's own ms a frame at the opening's pins (scripts/fade-cost.mjs, needs
                        # npm run build) and what it fades there: run before and after a fader change, compare the files
 node scripts/snow-cost.mjs 5199   # times the mountain pass's snow on a running dev server: frames, new ground baked, tracks (needs a land: its header)
+node scripts/marks-cost.mjs 5199 <land> <x,y>   # times spells' marks on the ground on a running dev server: none, the whole view full, a blast on top (needs a land: its header)
 npm run profile -- court-horde --warm   # play a benchmark (bench/) on the real GPU, profiled: where each frame's ms go
                        # -> shots/profile/<bench>/<label>.json + .html; --cpuprof, --trace, --compare a.json b.json (Profiling, below)
 ```

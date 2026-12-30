@@ -11,6 +11,7 @@
   "guard/hurt/slide": {"worst": 0.23, "why": "staggers back from a blow"},
   "hooker/attack0/sink": {"worst": 0.09, "why": "dips at the clip's end, which the game cuts before"},
   "hooker/attack0/slow": {"worst": 0.88, "why": "a pull and a throw with a long wind-up, not a swing"},
+  "oath-king/leap/float": {"worst": 0.1, "why": "he is in the air: a leap from the top of his barrow"},
   "old-soldier/beat/snap": {"worst": 5.36, "why": "holds the sword up, then beats down once: meant to start at once"},
   "raider-goggles/attack1/slide": {"worst": 0.26, "why": "the same library lunge as the guard's"},
   "raider-hooded/death/sink": {"worst": 0.25, "why": "a fall: a limb goes under for a moment"},

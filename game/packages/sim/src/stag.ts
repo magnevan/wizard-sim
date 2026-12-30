@@ -286,7 +286,10 @@ function charge(w: World, k: number): void {
   // a wall somebody raised: the others are only smoke, and end there
   const [free, wall] = clipRay(w, x, y, ux, uy, STAG.nose + step, TEAM.enemies, true);
   if (wall >= 0 && wall < MAX_WALLS && free < STAG.nose + step && w.walls.owner[wall] !== TERRAIN) {
-    damageWall(w, wall, STAG.hurts * STAG.breaks * (k ? 0.5 : 1), 0, x, y);
+    const herd = st[S.herd] - 1, kind = w.bodies.kind;
+    if (herd >= 0) kind[herd] = KIND.enemy; // (an enemy's blow, as in runsOver)
+    damageWall(w, wall, STAG.hurts * STAG.breaks * (k ? 0.5 : 1), 0, x, y, 0, 0, herd);
+    if (herd >= 0) kind[herd] = KIND.ally;
     if (k) { does(w, k, DEER_DOES.runs); return; }
     if (w.clock[0] - st[S.wall] >= T(STAG.wise)) { st[S.wall] = w.clock[0]; falls(w, ux, uy, false); return; }
     damageWall(w, wall, w.walls.hp[wall], 0, x, y);

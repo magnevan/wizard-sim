@@ -5,6 +5,7 @@ import { ARCH, BTN, EL, KIND, N_EL, NO_INPUT, RUNES, T, WALL, WARD, createWorld,
 import { applyHit, type HitOpts } from '../src/hit';
 import { strike } from '../src/enemies';
 import { batterWall } from '../src/wallblow';
+import { damageWall } from '../src/walls';
 
 let w: World, foe: number;
 /** Whoever has an input is stepped; the foe is held where it is, unhurt, and stunned, so that only the tests hit anybody. */
@@ -99,6 +100,12 @@ describe('runes behind a queued spell', () => {
     tick(1, { ...at, buttons: BTN.self }); tick(40, at);
     expect(wardsOn(w, 1, WARD.ward).length).toBe(1);
     expect(fighting(w, 0)).toBe(true);
+  });
+
+  it('come back while a big foe breaks a wall of yours outside the usual blows, but not when a wagon does', () => {
+    w.walls.type[0] = WALL.barrier; w.walls.owner[0] = 0;
+    damageWall(w, 0, 1); expect(fighting(w, 0)).toBe(false);
+    damageWall(w, 0, 1, 0, 0, 0, 0, 0, foe); expect(fighting(w, 0)).toBe(true);
   });
 
   it('come back while your ward on a friend takes an enemy\'s blows', () => {

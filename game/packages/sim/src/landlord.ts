@@ -148,7 +148,7 @@ function breaksThrough(w: World, i: number): void {
   for (let n = 0; n < 4; n++) {
     const far = b.r[i] + 1, [, k] = clipRay(w, b.x[i], b.y[i], fx, fy, far, TEAM.enemies, true);
     if (k < 0 || k >= MAX_WALLS) return;
-    damageWall(w, k, 1e4, 0, b.x[i], b.y[i]);
+    damageWall(w, k, 1e4, 0, b.x[i], b.y[i], 0, 0, i);
   }
 }
 /** Whoever stands where he takes hold of the arm is shoved aside. */
@@ -234,7 +234,7 @@ function roll(w: World, i: number): void {
     const off = (p - (W.parts - 1) / 2) * wide, px = x - uy * off, py = y + ux * off, [, k] = clipRay(w, px, py, ux, uy, step + 0.3, TEAM.enemies, true);
     // (what the lake has in its way already is water: it is over there)
     if (at[A.gone] > 2 && airAt(w, px, py) < 0) { st[S.parts] &= ~(1 << p); continue; }
-    if (k >= 0 && k < MAX_WALLS && w.walls.owner[k] !== TERRAIN) { st[S.parts] &= ~(1 << p); damageWall(w, k, W.hurts * W.breaks, 0, px, py); continue; }
+    if (k >= 0 && k < MAX_WALLS && w.walls.owner[k] !== TERRAIN) { st[S.parts] &= ~(1 << p); damageWall(w, k, W.hurts * W.breaks, 0, px, py, 0, 0, i); continue; }
     any = true;
     for (let s = 0; s < MAX_SEATS; s++) {
       if (st[S.hit] & (1 << s) || !stands(w, s)) continue;
@@ -465,7 +465,7 @@ export function tickLandlord(w: World): void {
       looks(w, i, x, y);
       if (k >= 0 && k < MAX_WALLS && free < b.r[i] + step + 0.1) {
         // somebody's wall holds him, and he beats at it
-        if (++st[S.bared] % T(L.pounds) === 0) damageWall(w, k, L.breaks, 0, b.x[i], b.y[i]);
+        if (++st[S.bared] % T(L.pounds) === 0) damageWall(w, k, L.breaks, 0, b.x[i], b.y[i], 0, 0, i);
         return;
       }
       runsInto(w, i, L.hurts);
@@ -528,7 +528,7 @@ function sweep(w: World, i: number): void {
     if (d > W.reach + b.r[s] || d < 1e-6 || (d > b.r[i] + b.r[s] && Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) > W.half)) continue;
     // (somebody's wall between them takes it)
     const [, k] = clipRay(w, b.x[i], b.y[i], dx / d, dy / d, d, TEAM.enemies, true);
-    if (k >= 0 && k < MAX_WALLS) { damageWall(w, k, W.hurts * 3, 0, b.x[i], b.y[i]); continue; }
+    if (k >= 0 && k < MAX_WALLS) { damageWall(w, k, W.hurts * 3, 0, b.x[i], b.y[i], 0, 0, i); continue; }
     strike(w, i, s, W.hurts, W.throws, dx / d, dy / d);
   }
 }

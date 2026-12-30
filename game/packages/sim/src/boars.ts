@@ -127,7 +127,7 @@ export function runBoar(w: World, i: number, strike: Strike): boolean {
     if (k < 0 || free > b.r[i] + step + 0.05) break;
     if (wild(w, k)) { damageWall(w, k, w.walls.hp[k], 0, b.x[i], b.y[i]); continue; }
     if (k < MAX_WALLS && isField(w, k)) { batterWall(w, k, c.damage * b.dmgMult[i], 0, b.x[i], b.y[i], 0, i, 0); addKnock(w, i, -ux, -uy, BOAR.back); return true; }
-    if (k < MAX_WALLS) damageWall(w, k, c.damage * b.dmgMult[i] * BOAR.breaks, 0, b.x[i], b.y[i]);
+    if (k < MAX_WALLS) damageWall(w, k, c.damage * b.dmgMult[i] * BOAR.breaks, 0, b.x[i], b.y[i], 0, 0, i);
     return crash(w, i, ux, uy, -1);
   }
   for (let k = 0; k < MAX_WALLS; k++) if (wild(w, k) && segDist(b.x[i] + ux * step, b.y[i] + uy * step, w.walls.x1[k], w.walls.y1[k], w.walls.x2[k], w.walls.y2[k])[0] < b.r[i] + 0.25 && ahead(w, k, i, ux, uy)) damageWall(w, k, w.walls.hp[k], 0, b.x[i], b.y[i]);

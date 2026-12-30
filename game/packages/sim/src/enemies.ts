@@ -664,7 +664,7 @@ function slamWave(w: World, i: number): void {
     // it breaks the rock it rolls into, too (the room's own rock doesn't break, so it isn't asked about)
     const wl = w.walls;
     let met = -1; // (one blow, however many pieces of the wall it breaks: told once)
-    for (let k = 0; k < wl.type.length; k++) if (solidWall(wl.type[k]) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= r) { if (met < 0) met = wl.owner[k]; damageWall(w, k, dmg, 0, lx, ly); }
+    for (let k = 0; k < wl.type.length; k++) if (solidWall(wl.type[k]) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= r) { if (met < 0) met = wl.owner[k]; damageWall(w, k, dmg, 0, lx, ly, 0, 0, i); }
     // aimed at a force field in its way (the circle's centre is on it), it batters that one segment, as a goblin's blow does
     for (let k = 0; k < wl.type.length; k++) if (isField(w, k) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= 0.05) { batterWall(w, k, dmg, 0, lx, ly, 0, i, 0); met = -1; break; }
     if (met >= 0) w.tally?.held(w, -1, met, dmg, 'wall', i);

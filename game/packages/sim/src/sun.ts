@@ -77,12 +77,17 @@ const S = {
   /** Per mirror: its body + 1, and its priest's; it has been broken; it came cracked; ticks its light has been stopped. */
   mirror: 15, by: 15 + MIRRORS, broken: 15 + 2 * MIRRORS, cracked: 15 + 3 * MIRRORS, wall: 15 + 4 * MIRRORS,
   /** Per mark: ticks since he made it, or 0. */
-  mark: 15 + 5 * MIRRORS, said: 15 + 5 * MIRRORS + MARKS, /** How often he has called light down. */ calls: 31 + 5 * MIRRORS + MARKS, size: 32 + 5 * MIRRORS + MARKS,
+  mark: 15 + 5 * MIRRORS, said: 15 + 5 * MIRRORS + MARKS, /** How often he has called light down. */ calls: 31 + 5 * MIRRORS + MARKS, /** The round has started over with nobody there, and waits for somebody to come. */ quiet: 32 + 5 * MIRRORS + MARKS, size: 33 + 5 * MIRRORS + MARKS,
 } as const;
 const A = { hp: 0, max: 1, /** How far each mirror's light gets, u, and the pit's. */ reach: 2, turn: 3 + MIRRORS, mark: 4 + MIRRORS, size: 4 + MIRRORS + MARKS * 2 } as const;
 /** `ran`: per body, the ticks since a cultist threw off his hood; `was`: what he was. */
-export interface Sun { state: Int32Array; at: Float64Array; ran: Int32Array; was: Uint8Array }
-export const newSun = (): Sun => ({ state: new Int32Array(S.size), at: new Float64Array(A.size), ran: new Int32Array(MAX_BODIES), was: new Uint8Array(MAX_BODIES) });
+/** `land`: what is only on a land (sun-land.ts), and `way`: per body, which way one runs there. */
+export interface Sun { state: Int32Array; at: Float64Array; ran: Int32Array; was: Uint8Array; land: Int32Array; way: Float64Array }
+/** w.sun.land slots: the spade by the road (SPADE), which side of them the party came from; what was said last, when and by whom; when somebody last ran with a word, and how many have; whether the pit's people stand there, and else how its fight was left; and the morning (DAWN). */
+export const SUN_LAND = { spade: 0, side: 1, line: 2, lineAt: 3, who: 4, hatAt: 5, hats: 6, laid: 7, phase: 8, stand: 9, dawn: 10, size: 11 } as const;
+/** Has the sun come up for those who waited for it on the hill (DAWN.up)? */
+export const sunRose = (w: World): boolean => w.sun?.land[SUN_LAND.dawn] === 2;
+export const newSun = (): Sun => ({ state: new Int32Array(S.size), at: new Float64Array(A.size), ran: new Int32Array(MAX_BODIES), was: new Uint8Array(MAX_BODIES), land: new Int32Array(SUN_LAND.size), way: new Float64Array(MAX_BODIES) });
 
 const PRIEST = 'The high priest', CULTIST = 'A cultist', STANDS = 3.4;
 export const SUN_SAYS: readonly (readonly [who: string, text: string])[] = [
@@ -104,7 +109,7 @@ const FIRE = stored(fire, 0, 0, 0, EL.fire);
 
 /** Whoever belongs to this fight on a land, where others are about too: he has no stop (w.trip.stop), and this for his place there. */
 const SUN_TAG = 98;
-const calls = (...a: Parameters<typeof spawnEnemy>): number => { const i = spawnEnemy(...a), w = a[0]; if (i >= 0 && w.trip) w.trip.place[i] = SUN_TAG; return i; };
+const calls = (...a: Parameters<typeof spawnEnemy>): number => { const i = spawnEnemy(...a), w = a[0]; if (i >= 0 && w.trip) { w.trip.stop[i] = 0; w.trip.place[i] = SUN_TAG; } return i; };
 const ours = (w: World, i: number): boolean => i >= MAX_SEATS && (!w.trip || (!w.trip.stop[i] && w.trip.place[i] === SUN_TAG));
 
 // ---- reading it ----
@@ -138,7 +143,8 @@ export const sunShut = (w: World, i: number): boolean => isSunPriest(w, i) && (!
 export const sunTakes = (w: World, i: number): number => (isSunPriest(w, i) && st(w)[S.holds] === HOLDS.blind ? SUN.holds.opens : 1);
 /** Nobody of this fight dies: he is beaten, a mirror breaks, and the others throw off their hoods. */
 export const sunSpares = (w: World, i: number): boolean => !!w.sun && ours(w, i) && (isSunPriest(w, i) || mirrorOf(w, i) >= 0 || quits(w, i));
-const quits = (w: World, i: number): boolean => { const a = w.bodies.arch[i]; return w.bodies.kind[i] === KIND.enemy && (a === ARCH.cultist || a === ARCH.cultBruiser || a === ARCH.cultPriest); };
+/** Is body i one of the cult, who all run once they have had enough? */
+export const quits = (w: World, i: number): boolean => { const a = w.bodies.arch[i]; return w.bodies.kind[i] === KIND.enemy && (a === ARCH.cultist || a === ARCH.cultBruiser || a === ARCH.cultPriest); };
 /** A cultist without his hood: s since he threw it off and what he was, or undefined. */
 export const hoodless = (w: World, i: number): { t: number; was: number } | undefined => (w.sun?.ran[i] ? { t: w.sun.ran[i] / 60, was: w.sun.was[i] } : undefined);
 
@@ -150,7 +156,7 @@ export function sunLine(w: World): FolkLine | undefined {
   if (name === 'sunLit') line = SAYS.spare; else if (name === 'sunDown') line = SAYS.down; else if (name === 'sunLid') line = SAYS.dark;
   else if (!line || w.clock[0] - q[S.lineAt] >= T(STANDS)) return undefined;
   if (on) key = `sun-m-${line}`;
-  const [who, text] = SUN_SAYS[line], i = who === PRIEST ? q[S.priest] - 1 : w.sun.ran.findIndex((t) => t > 0);
+  const [who, text] = SUN_SAYS[line], i = who === PRIEST ? q[S.priest] - 1 : w.sun.ran.findIndex((t, k) => t > 0 && ours(w, k));
   return i < 0 ? undefined : { key, who, text, body: i, at: [w.bodies.x[i], w.bodies.y[i]] };
 }
 
@@ -241,20 +247,20 @@ function callsLight(w: World, row: number): void {
 // ---- his people ----
 
 /** Whoever has had enough: his hood comes off, and he is nobody's enemy from here on. */
-function throwsHood(w: World, i: number): void {
+export function throwsHood(w: World, i: number): void {
   const { ran, was, state: q } = w.sun!, b = w.bodies;
   was[i] = b.arch[i]; ran[i] = 1;
   b.kind[i] = KIND.ally; b.team[i] = TEAM.players; b.arch[i] = ARCH.runaway; b.hp[i] = b.maxHp[i] = 999;
   b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.wet[i] = b.chill[i] = b.root[i] = 0; b.kx[i] = b.ky[i] = 0; b.ai[i] = b.aiT[i] = 0;
   if (w.magic) w.magic.el[i] = w.magic.cast[i] = 0;
   for (let k = 0; k < MIRRORS; k++) if (q[S.by + k] === i + 1) q[S.by + k] = 0;
-  note(w, EV.hoodOff, b.x[i], b.y[i], was[i], i); say(w, SAYS.hat);
+  note(w, EV.hoodOff, b.x[i], b.y[i], was[i], i); if (ours(w, i)) say(w, SAYS.hat);
 }
 function tickRuns(w: World, site: SunSite): void {
   const { ran } = w.sun!, b = w.bodies;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
     if (b.kind[i] === KIND.enemy && ours(w, i) && quits(w, i) && b.hp[i] <= 1) { throwsHood(w, i); continue; }
-    if (!ran[i]) continue;
+    if (!ran[i] || !ours(w, i)) continue;
     ran[i]++;
     let to = site.ways[0], d = Infinity;
     for (const p of site.ways) { const e = len(p.x - b.x[i], p.y - b.y[i]); if (e < d) { d = e; to = p; } }
@@ -303,11 +309,10 @@ function raises(w: World, site: SunSite, k: number): void {
   if (c >= 0) giveElement(w, c, PRIESTS[k], 2 + k);
 }
 function wipe(w: World): void {
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if ((w.bodies.kind[i] === KIND.enemy && ours(w, i)) || w.sun!.ran[i]) w.bodies.kind[i] = KIND.none;
-  w.sun!.ran.fill(0); w.sun!.was.fill(0);
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (ours(w, i) && (w.bodies.kind[i] === KIND.enemy || w.sun!.ran[i])) { w.bodies.kind[i] = KIND.none; w.sun!.ran[i] = w.sun!.was[i] = 0; if (w.trip) w.trip.place[i] = 0; }
 }
 /** Everything as phase `p` begins with; `stand`: which mirrors do (bits), `cracked`: which of them came that way. */
-export function setSun(w: World, site: SunSite, p: number, stand = p === SUN_PHASE.edge ? 0 : 7, cracked = 0): void {
+export function setSun(w: World, site: SunSite, p: number, stand = p === SUN_PHASE.edge || p === SUN_PHASE.won ? 0 : 7, cracked = 0): void {
   const { state: q, at } = w.sun!;
   wipe(w); q.fill(0); at.fill(0);
   q[S.party] = partyNow(w); goTo(w, p);
@@ -390,7 +395,27 @@ function again(w: World, site: SunSite, away: boolean): void {
   if (!away) up = -1;
   if (p === SUN_PHASE.light && up >= 0) stand |= 1 << up;
   setSun(w, site, p, p === SUN_PHASE.edge ? 0 : stand, cracked);
-  if (p === SUN_PHASE.light && up >= 0) { note(w, EV.mirrorUp, site.mirrors[up].x, site.mirrors[up].y, up); say(w, SAYS.again); }
+  st(w)[S.quiet] = +away;
+  if (p === SUN_PHASE.light && up >= 0) { note(w, EV.mirrorUp, site.mirrors[up].x, site.mirrors[up].y, up); st(w)[S.quiet] = 2; }
+}
+
+/** Everybody was down on a land: the round begins again (trip.ts has them up). */
+export const sunAgain = (w: World, site: SunSite): void => { if (sunOn(w)) again(w, site, false); };
+/** Everybody has gone from the land's pit: nobody stands there, until setSun. What it was like: its phase, and which mirrors stood (bits). */
+export function sunSleeps(w: World): { phase: number; stand: number } {
+  const q = st(w), phase = q[S.phase];
+  let stand = 0;
+  for (let k = 0; k < MIRRORS; k++) if (q[S.mirror + k]) stand |= 1 << k;
+  wipe(w);
+  for (let k = 0; k < MIRRORS; k++) q[S.mirror + k] = q[S.by + k] = 0;
+  q[S.priest] = q[S.lit] = q[S.holds] = 0; q.fill(0, S.mark, S.mark + MARKS);
+  return { phase, stand };
+}
+/** The pit as it is laid out for whoever comes back to a fight they left: nothing happens until they are there. */
+export function sunWaits(w: World, site: SunSite, phase: number, stand: number, cracked: number): void {
+  // (one mirror that was broken has been set up again)
+  const more = phase === SUN_PHASE.light ? ~stand & 7 & -(~stand & 7) : 0;
+  setSun(w, site, phase, stand | more, cracked); st(w)[S.quiet] = phase === SUN_PHASE.waits ? 0 : more ? 2 : 1;
 }
 
 /** Once a tick. True on the tick the room should begin again. */
@@ -411,7 +436,8 @@ export function tickSun(w: World, site: SunSite): boolean {
     return false;
   }
   if (q[S.phase] === SUN_PHASE.won) { if (q[S.t] === T(SUN.lid.from + SUN.lid.takes)) note(w, EV.lidCloses, site.pit.x, site.pit.y); return q[S.t] > T(SUN.won); }
-  q[S.away] = near || !up ? 0 : q[S.away] + 1; q[S.down] = allDown(w) || (!up && !rises) ? q[S.down] + 1 : 0;
+  if (q[S.quiet]) { if (!near) { holdsHim(w, site); tickLight(w, site); return false; } if (q[S.quiet] === 2) say(w, SAYS.again); q[S.quiet] = 0; }
+  q[S.away] = near || !up ? 0 : q[S.away] + 1; q[S.down] = !w.trip && (allDown(w) || (!up && !rises)) ? q[S.down] + 1 : 0;
   if (q[S.down] > T(SUN.down) || q[S.away] > T(SUN.away)) { raise(w); forgetFalls(w); const away = q[S.down] <= T(SUN.down); again(w, site, away); return false; }
   if (q[S.phase] === SUN_PHASE.light) light(w, site); else edge(w, site);
   tickMarks(w); holdsHim(w, site); tickLight(w, site);

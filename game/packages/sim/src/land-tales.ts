@@ -11,7 +11,7 @@ import type { Saying } from './folk';
 import type { WearId } from './worn';
 
 /** What a crowd says instead of its own; what is left out stays as it was. */
-export interface Told { readonly hands?: Saying; readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`hands`: said before what they give else, whatever they gave before; `tells`: they point the way as they say it)
+export interface Told { readonly hush?: readonly string[]; readonly asleep?: readonly number[]; readonly hands?: Saying; readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`hands`: said before what they give else, whatever they gave before; `tells`: they point the way as they say it; `hush`: as in Crowd; `asleep`: by place, those who have sat down to sleep)
 /** Who of a stop is still there, by their numbers in its list, what the first of them says as you come near, and what the last ones say as they run. */
 export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; readonly runs: readonly string[] }
 /** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time; `with`: who stands with the party there. */
@@ -279,5 +279,57 @@ export const TALES: Readonly<Record<string, Tale>> = {
         tells: [], words: ["They left the sacks. We'll manage till spring.", "We've kept the note. It's over the door.", "Once a day is plenty."],
       },
     },
+  },
+  /** People think that the sun is going out, and that they have found the spare: an old Fire well that somebody buried because it burned too hot. They are kind about it, and frightened. The party puts the lid back on; it gets dark, and in the morning the sun comes up all by itself (sun-land.ts). */
+  cult: {
+    opens: 'calm-arvid',
+    ends: 'pit',
+    gives: 'mirror',
+    hours: [[0, HOUR.clear], [0.3, HOUR.clear + 0.5], [0.55, HOUR.sunset], [0.8, HOUR.dusk - 0.2], [1, HOUR.dusk - 0.2]],
+    others: {},
+    leads: {
+      pickets: { n: 0, name: 'A cultist', health: 1, says: ["You're not going to help? Then… then you're against the sun!", "They wouldn't take the spade!"] },
+      haulers: { n: 2, name: 'The one with the list', health: 1.2, says: ["Careful with the mirror! That's the last one!", 'Not the mirror! NOT THE MIRROR!'] },
+      procession: { n: 0, name: 'The one in front', health: 1.2, says: ["Sing up! It has to hear us!", "Keep singing! Louder! And hit them!"] },
+      circle: { n: 3, name: 'The one in the middle', health: 1.2, says: ["Don't break the circle! We've only just got it round!", "You broke the circle."] },
+      taken: { n: 3, name: 'The one with the bell', health: 1.2, says: ["Is it still there? Has anybody looked?", "They've come to put it out! Ring the bell!"] },
+    },
+    over: ['taken', 'pickets', 'haulers', 'procession', 'circle'],
+    packs: {},
+    before: {
+      calm: {
+        first: [[{ by: A, text: "It doesn't get properly dark over there any more. The hens lay at midnight.", secs: 4.6 }, { by: O, text: "Some people came by about the sun. Very friendly. They left a leaflet.", secs: 4.2 }]],
+        tells: [{ stop: 'pit', say: { by: A, text: "It's the light in the woods, {way} of here. It never goes out.", secs: 4.2 } }],
+        words: ["I've hung a blanket over the window. And a blanket over the blanket.", "The cock doesn't know what to do with himself.", "They asked if I had a spade. I said I need my spade.", "Mind the beans. They've come up twice."],
+      },
+      calm2: {
+        first: [[{ by: A, text: "Half the street has gone up there with spades. They looked so happy.", secs: 4.4 }, { by: O, text: "They said they'd save everybody. I said, from what?", secs: 3.6 }]],
+      },
+      taken: {
+        hush: ['They wake us every hour, to check that it\'s still there. The sun!', "I'm so tired. Is it Tuesday?", '', "Pretend you're looking up. They like it when you look up."],
+        first: [[{ by: A, text: "They woke us every hour, to check that it was still there. The sun!", secs: 4.4 }, { by: O, text: 'It always was.', secs: 2 }]],
+        tells: [{ stop: 'pit', say: { by: A, text: "They're all up at the pit, {way} of here. They mean well. That's what's so awful.", secs: 5 } }],
+        words: ["I'm going to sleep until Thursday.", "If you see one of their banners, I'll have it for a curtain.", "They cried when we said no. So we said yes.", 'My brother went with them. He wanted to help.'],
+      },
+    },
+    after: {
+      calm: {
+        first: [[{ by: A, text: "The hens are cross. I've slept.", secs: 3 }, { by: O, text: "It's dark! Look at it! You can't see a thing!", secs: 3.6 }]],
+        tells: [], words: ["The hens are cross. I've slept.", "I've taken both the blankets down.", "Somebody's come back for his spade. Without the hood.", "Mind the beans. They've come up twice."],
+      },
+      calm2: {
+        first: [[{ by: A, text: "They're coming home by the back roads. Nobody's said anything. We've put the soup on.", secs: 5 }, { by: O, text: "One of them asked if we'd kept his job.", secs: 3.4 }]],
+        tells: [],
+      },
+      taken: {
+        asleep: [1, 2, 3, 4, 5, 6, 7],
+        first: [[{ by: A, text: "Shh. They've all gone off. It's the first real dark in three weeks.", secs: 4.4 }]],
+        tells: [], words: ['Shh.', "I'm keeping watch, so nobody wakes them.", "No, no. Walk on the grass."],
+      },
+    },
+    done: { id: 'calm-hill', told: {
+      first: [[{ by: A, text: 'It came back! All by itself!', secs: 3.4 }, { by: O, text: "It does that, I think. I think it's always done that.", secs: 4 }, { by: A, text: "Then I owe a great many people a spade.", secs: 3.6 }]], tells: [],
+      words: ['All by itself!', "I'm going to look at it every morning. Just to be polite.", "Who wrote that letter, then? Somebody knew it was there."],
+    } },
   },
 };

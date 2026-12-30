@@ -3,7 +3,7 @@
  * light he calls down and holds, the hoods his people throw away, and the burnt meadow. The bodies move by sun-people.ts. All of it is read from the world.
  */
 import * as THREE from 'three';
-import { HOLDS, MAX_BODIES, MAX_SEATS, MIRRORS, SUN, hoodless, markerOf, sunNow, type SunNow, type World } from '@wizard-sim/sim';
+import { HOLDS, MAX_BODIES, MAX_SEATS, MIRRORS, STOP_PHASE, SUN, SUN_PHASE, holdsSpade, hoodless, markerOf, stopsNow, sunNow, type SunNow, type World } from '@wizard-sim/sim';
 import craneUrl from '../../../../content/assets/sun/crane.glb?url';
 import daisUrl from '../../../../content/assets/sun/dais.glb?url';
 import stoneUrl from '../../../../content/assets/sun/lid-stone.glb?url';
@@ -11,6 +11,7 @@ import mirrorUrl from '../../../../content/assets/sun/sun-mirror.glb?url';
 import { tag } from '../census';
 import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
+import { landName } from '../world/land-look';
 import { hash } from './fx/math';
 import type { Glow } from './fx/lights';
 import { groundSheet, layOver } from './ground-sheet';
@@ -31,7 +32,13 @@ const HANDS = { out: 0.85, high: 1.75 } as const;
 /** s that light which came down can still be seen; and u it comes from. */
 const FALL = { s: 0.55, high: 11 } as const;
 /** u from the pit that the picture's middle may be for it to be drawn; u of burnt and of yellow meadow. */
-const SEEN = 90, BURNT = [10, 17.5] as const;
+const SEEN = 90, BURNT = [10, 17.5] as const, BURNT_LAND = [20, 60] as const;
+/** What yellow the meadow turns by the land it is on (what lies there is multiplied by it): green grass has far to go, a mountain's is half way there. */
+const STRAW = { green: [2.3, 1.2, 0.35], dry: [1.35, 0.95, 0.5] } as const;
+/** The wagon's mirror, once the wagon has been stopped, goes up to the pit when nobody is within this of it (u); and a hood by each of those who wait for the sun: u from them. */
+const WAGON = 46, LAID = 1.15;
+/** The spade that is held out: u ahead of whoever holds it, and up. */
+const SPADE_AT = { ahead: 0.72, up: 1.22 } as const;
 const clamp = (k: number): number => Math.max(0, Math.min(1, k)), smooth = (k: number): number => { const c = clamp(k); return c * c * (3 - 2 * c); };
 const flat = (shader: { vertexShader: string; fragmentShader: string }, uniforms: Record<string, THREE.IUniform>, more: Partial<THREE.ShaderMaterialParameters> = {}): THREE.ShaderMaterial => new THREE.ShaderMaterial({ ...shader, uniforms, transparent: true, depthWrite: false, ...more });
 
@@ -40,11 +47,13 @@ interface Hood { mesh: THREE.Mesh; i: number; t: number }
 
 export class SunView {
   private readonly group = tag(new THREE.Group(), 'props');
+  /** What of it can be anywhere on a land: hoods in the grass, the spade, the wagon's mirror. */ private readonly out = tag(new THREE.Group(), 'props');
+  private readonly wagon = new THREE.Group(); private wagonGone = false; private readonly spade = new THREE.Group(); private readonly laid: THREE.Mesh[] = [];
   private readonly mirrors: Mirror[] = [];
   private readonly pit = new THREE.Group(); private readonly stones: THREE.Group[] = []; private readonly plug = new THREE.Group();
   private readonly dais = new THREE.Group(); private readonly crane = new THREE.Group(); private arm: THREE.Object3D | null = null;
   private readonly fire = { uT: { value: 0 }, uDim: { value: 0 }, uR: { value: PIT.shaft } }; private readonly haze = { uT: { value: 0 }, uK: { value: 1 } };
-  private readonly scorch = new THREE.Mesh(groundSheet(BURNT[1] * 2 + 4), flat(SCORCH, { uR: { value: new THREE.Vector2(...BURNT) } }, { polygonOffset: true, polygonOffsetFactor: -1, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor }));
+  private readonly scorch = new THREE.Mesh(groundSheet(BURNT[1] * 2 + 4), flat(SCORCH, { uR: { value: new THREE.Vector2(...BURNT) }, uStraw: { value: new THREE.Vector3(1.75, 1.05, 0.45) } }, { polygonOffset: true, polygonOffsetFactor: -1, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor }));
   private readonly held = [new Shaft(false, 11), new Shaft(true, 12), new Shaft(false, 13)] as const;
   private readonly marks: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; shaft: Shaft; k: number; x: number; y: number; hit: number }[] = [];
   private readonly hoods: Hood[] = []; private readonly hoodGeo: THREE.BufferGeometry; private readonly hoodMat = new THREE.MeshStandardMaterial({ color: '#d9a531', roughness: 0.95, side: THREE.DoubleSide });
@@ -70,16 +79,46 @@ export class SunView {
         o.traverse((q) => { const e = q as THREE.Mesh; const mat = e.material as THREE.MeshStandardMaterial | undefined; if (e.isMesh && mat?.name === 'brass' && o.name !== 'dish-broken') { const lit = mat.clone(); lit.emissive = new THREE.Color('#ffb03a'); lit.emissiveMap = mat.map; lit.emissiveIntensity = 1.5; moodLit(lit); e.material = lit; } });
       }
       m.root.add(c);
-    } });
+    } const c = s.clone(); for (const o of c.children) if (o.name.startsWith('dish')) o.visible = o.name === 'dish'; this.wagon.add(c); });
     load(stoneUrl, (s) => { for (const g of this.stones) g.add(s.clone()); });
     load(daisUrl, (s) => this.dais.add(s));
     load(craneUrl, (s) => { this.crane.add(s); this.arm = s.getObjectByName('arm') ?? null; });
     this.digs();
     this.group.add(this.pit, this.dais, this.crane, this.scorch, add(this.held[0]).mesh, add(this.held[1]).mesh, add(this.held[2]).mesh, add(this.aura).mesh, this.halo, this.knot);
     for (let k = 0; k < MIRRORS; k++) { const s = this.breaks(k); this.shards.push(s); this.mirrors[k].root.add(s); }
+    this.out.name = 'spare-sun-about'; this.spadeMade(); this.wagon.visible = this.spade.visible = false; this.out.add(this.wagon, this.spade);
     this.scorch.raycast = () => {}; this.scorch.renderOrder = -1;
     moodLit(this.hoodMat);
+    moodLit(this.hoodMat);
     this.hoodGeo = new THREE.ConeGeometry(0.42, 0.85, 9, 3, true); { const p = this.hoodGeo.getAttribute('position'); for (let n = 0; n < p.count; n++) { const y = p.getY(n) + 0.42; p.setX(n, p.getX(n) * (1 + 0.12 * Math.sin(n * 2.3)) + y * y * 0.35); } this.hoodGeo.computeVertexNormals(); }
+  }
+
+  /** A spade as wide as both hands hold it: along x, its blade to +x. */
+  private spadeMade(): void {
+    const wood = new THREE.MeshStandardMaterial({ color: '#8a5f36', roughness: 0.9 }), iron = new THREE.MeshStandardMaterial({ color: '#8d939c', roughness: 0.5, metalness: 0.3 });
+    const put = (g: THREE.BufferGeometry, m: THREE.Material): void => { const o = new THREE.Mesh(g, m); o.castShadow = true; o.raycast = () => {}; this.spade.add(o); };
+    moodLit(wood); moodLit(iron);
+    put(new THREE.CylinderGeometry(0.045, 0.045, 1.35, 7).rotateZ(Math.PI / 2).translate(-0.15, 0, 0), wood); put(new THREE.CylinderGeometry(0.045, 0.045, 0.34, 7).rotateX(Math.PI / 2).translate(-0.83, 0, 0), wood);
+    put(new THREE.BoxGeometry(0.52, 0.045, 0.4).translate(0.78, 0, 0), iron); put(new THREE.CylinderGeometry(0.2, 0.2, 0.045, 12, 1, false, 0, Math.PI).translate(1.04, 0, 0), iron);
+  }
+
+  /** What lies and stands elsewhere on a land: the wagon's mirror till it is taken up to the pit, the spade in the hands that hold it out, hoods by those on the hill. */
+  private about(w: World, drawnAt: (i: number) => readonly [number, number], ground: Ground, eye: THREE.Vector3): void {
+    const m = markerOf(w.def, 'wagon-mirror');
+    if (m) {
+      const won = stopsNow(w).some((s) => s.id === 'haulers' && s.phase === STOP_PHASE.won), at = this.wagon.position;
+      if (!won) this.wagonGone = false; else if (Math.hypot(eye.x - at.x, eye.z - at.z) > WAGON) this.wagonGone = true;
+      this.wagon.visible = !this.wagonGone; for (const o of this.wagon.children[0]?.children ?? []) if (o.name.startsWith('dish')) o.visible = o.name === (won ? 'dish-cracked' : 'dish');
+    }
+    let i = MAX_SEATS; while (i < MAX_BODIES && !holdsSpade(w, i)) i++;
+    this.spade.visible = i < MAX_BODIES;
+    if (i < MAX_BODIES) { const [x, y] = drawnAt(i), a = w.bodies.face[i] * Math.PI * 2; this.spade.position.copy(ground(x + Math.cos(a) * SPADE_AT.ahead, y + Math.sin(a) * SPADE_AT.ahead)); this.spade.position.y += SPADE_AT.up; this.spade.rotation.y = -a + Math.PI / 2; }
+    const over = !!w.trip && sunNow(w)!.phase === SUN_PHASE.won;
+    if (over && !this.laid.length) for (let k = 0; k < 4; k++) {
+      const p = markerOf(w.def, `calm-hill-${k}`); if (!p) break;
+      const h = new THREE.Mesh(this.hoodGeo, this.hoodMat), a = 2.4 + k * 0.5; h.position.copy(ground(p.x + Math.cos(a) * LAID, p.y + Math.sin(a) * LAID)); h.position.y += 0.22; h.rotation.set(1.5, a * 3, 0.5, 'YXZ'); h.castShadow = true; h.raycast = () => {}; this.laid.push(h); this.out.add(h);
+    }
+    for (const h of this.laid) h.visible = over;
   }
 
   /** A disc of light behind something, turned to the camera. */
@@ -132,12 +171,16 @@ export class SunView {
     this.def = w.def;
     const at = (id: string): { x: number; y: number } => markerOf(w.def, id)!, pit = at('pit'), dais = at('dais');
     this.spot.copy(ground(pit.x, pit.y)); this.pit.position.copy(this.spot); this.scorch.position.copy(this.spot); layOver(this.scorch.geometry, this.spot);
+    const land = !!markerOf(w.def, 'tale-cult'), [black, straw] = land ? BURNT_LAND : BURNT, wagon = markerOf(w.def, 'wagon-mirror');
+    if (land) { this.scorch.geometry.dispose(); this.scorch.geometry = groundSheet(straw * 2 + 4); layOver(this.scorch.geometry, this.spot); }
+    const burnt = (this.scorch.material as THREE.ShaderMaterial).uniforms; burnt.uR.value.set(black, straw); if (land) burnt.uStraw.value.set(...STRAW[landName() ? 'dry' : 'green']);
+    if (wagon) { this.wagon.position.copy(ground(wagon.x, wagon.y)); this.wagon.rotation.y = 0.25; } for (const h of this.laid.splice(0)) h.removeFromParent(); this.wagonGone = false;
     this.dais.position.copy(ground(dais.x, dais.y));
     this.mirrors.forEach((m, k) => { const p = at(`mirror-${k}`); m.root.position.copy(ground(p.x, p.y)); m.root.rotation.y = Math.atan2(dais.x - p.x, dais.y - p.y); });
     const c = at('crane'); this.crane.position.copy(ground(c.x, c.y)); this.crane.rotation.y = Math.atan2(pit.x - c.x, pit.y - c.y);
   }
 
-  hide(): void { this.group.removeFromParent(); this.forgets(); this.t = -1; }
+  hide(): void { this.group.removeFromParent(); this.out.removeFromParent(); this.forgets(); this.t = -1; }
   /** What it keeps of what happened, when the fight is another one. */
   private forgets(): void { for (const h of this.hoods) h.mesh.removeFromParent(); this.hoods.length = 0; for (const m of this.marks) m.k = m.hit = 0; for (const m of this.mirrors) m.hangs = -1; }
 
@@ -146,6 +189,8 @@ export class SunView {
     if (t < this.t - 5) this.forgets(); // (further back than a rollback goes: it is played from its start again)
     this.t = t;
     if (this.def !== w.def) this.place(w, ground);
+    if (!this.out.parent) this.parent.add(this.out);
+    this.throws(w, t, dt, drawnAt, ground); this.about(w, drawnAt, ground, eye);
     if (Math.hypot(eye.x - this.spot.x, eye.z - this.spot.z) > SEEN) { this.group.removeFromParent(); return; }
     if (!this.group.parent) this.parent.add(this.group);
     const [px, py] = q.priest >= 0 ? drawnAt(q.priest) : [0, 0], foot = ground(px, py).clone(), onDais = Math.hypot(foot.x - this.dais.position.x, foot.z - this.dais.position.z) < 2;
@@ -155,7 +200,6 @@ export class SunView {
     this.shines(w, q, t, dt, heart, ground);
     this.holds(w, q, t, alpha, heart, ground);
     this.falls(q, t, dt, ground);
-    this.throws(w, t, dt, drawnAt, ground);
     this.aura.set(foot.clone().setY(foot.y + 1.6), foot.clone().setY(foot.y + 6.5), [1.5, 1], q.lit ? 0.5 : 0, t, [2, 4]);
     this.glowsAt(this.halo, heart.clone().setY(heart.y + 0.75), 3.4, q.lit ? 1 : 0);
     // (before him, or his own front would be the one thing that no light falls on)
@@ -237,12 +281,12 @@ export class SunView {
       const h = hoodless(w, i);
       if (!h || h.t > 0.5 || this.hoods.some((o) => o.i === i && t - o.t < 1.5)) continue;
       const mesh = this.hoods.length < 14 ? new THREE.Mesh(this.hoodGeo, this.hoodMat) : this.hoods.shift()!.mesh, [x, y] = drawnAt(i);
-      mesh.castShadow = true; mesh.raycast = () => {}; this.group.add(mesh); mesh.position.copy(ground(x, y)); mesh.userData.at = [x, y]; this.hoods.push({ mesh, i, t });
+      mesh.castShadow = true; mesh.raycast = () => {}; this.out.add(mesh); mesh.position.copy(ground(x, y)); mesh.userData.at = [x, y]; this.hoods.push({ mesh, i, t });
     }
     void dt;
     for (const o of this.hoods) {
       const u = clamp((t - o.t) / 0.75), [x, y] = o.mesh.userData.at as [number, number], a = hash(o.i * 3.7 + Math.floor(o.t)) * Math.PI * 2, p = ground(x + Math.cos(a) * 1.3 * u, y + Math.sin(a) * 1.3 * u);
-      o.mesh.visible = t >= o.t; o.mesh.position.set(p.x, p.y + 0.22 + (1 - u) * 1.75 + 1.6 * 4 * u * (1 - u) * 0.6, p.z); o.mesh.rotation.set(u * 1.5, a, u * 0.5);
+      o.mesh.visible = t >= o.t; o.mesh.position.set(p.x, p.y + 0.22 + (1 - u) * 1.75 + 1.6 * 4 * u * (1 - u) * 0.6, p.z); o.mesh.rotation.set(u * 1.5, a, u * 0.5, 'YXZ');
     }
   }
 }

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { optOn } from '../dev-options';
 import { lightCards } from './card-light';
 import { GROUND_U, groundFields, inMasonry, PUSH_GLSL, softNoise } from './kit-ground';
-import { landName } from './land-look';
+import { landName, unmelted } from './land-look';
 import { moodLit } from './mood';
 import type { Stood } from './kit-rocks';
 import { settledLand } from './settled';
@@ -44,6 +44,7 @@ export function wildPlantSpots(F = groundFields()): { roots: number[]; fans: num
     const x = F.x0 + (gx + 0.15 + 0.7 * hash(gx, gy)) * step, z = F.y0 + (gy + 0.15 + 0.7 * hash(gx + 91, gy)) * step;
     const i = Math.floor((x - F.x0) / cell), j = Math.floor((z - F.y0) / cell), q = j * F.nx + i;
     if (i < 3 || j < 3 || i >= F.nx - 3 || j >= F.ny - 3 || !F.lawn[q] || F.walled[q] || F.soil[q] > 0.05 || F.dHard[q] < 1.2 || F.dWear[q] < 1.4) continue;
+    if (hash(gx + 41, gy + 3) > unmelted(x, z)) continue;   // (burnt)
     // level round about: none on a step's lip or hanging over it
     if ([q - 2, q + 2, q - 2 * F.nx, q + 2 * F.nx].some((k) => Math.abs(F.top[k] - F.top[q]) > 0.05)) continue;
     const shade = F.canopy[q], wood = shade > 0.06, kinds = wood ? WOOD : MEADOW;

@@ -29,12 +29,14 @@ export function lookFaults({ room, kit }) {
   const shown = (x, y) => { for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) if (things.get(key(x + a * 8, y + b * 8))?.some((t) => Math.hypot(t[0] - x, t[1] - y) < UNSEEN.near)) return true; return false; };
   // (a ramp's side shows itself, but for its low end)
   const ramps = kit.instances.filter((i) => i.p === 'connector.flight'), beside = (x, y) => ramps.some((r) => { const mx = (r.x + r.x2) / 2 - ox, my = (r.y + r.y2) / 2 - oy, t = (x - mx) * r.dx + (y - my) * r.dy; return t > -1 && t < r.len * 0.75 && Math.abs((x - mx) * r.dy - (y - my) * r.dx) < 8; });
+  // (the sun cult's pit has stones all round its rim, which the game draws: view3d/sun.ts)
+  const pit = room.markers.find((m) => m.id === 'pit'), rim = (x, y) => !!pit && Math.hypot(x - pit.x, y - pit.y) < 10;
   const bare = [];
   for (const [ax, ay, bx, by] of room.rock) {
     const l = Math.hypot(bx - ax, by - ay), nx = (by - ay) / l, ny = -(bx - ax) / l, n = Math.max(1, Math.round(l / UNSEEN.step));
     for (let q = 0; q < n; q++) {
       const x = ax + ((bx - ax) * (q + 0.5)) / n, y = ay + ((by - ay) * (q + 0.5)) / n, a = at(x + nx * 1.2 + ox, y + ny * 1.2 + oy), b = at(x - nx * 1.2 + ox, y - ny * 1.2 + oy);
-      if (a && b && a.mat !== 'water' && b.mat !== 'water' && Math.abs(a.h - b.h) < UNSEEN.drop && !shown(x, y) && !beside(x, y)) bare.push({ x, y, u: l / n });
+      if (a && b && a.mat !== 'water' && b.mat !== 'water' && Math.abs(a.h - b.h) < UNSEEN.drop && !shown(x, y) && !beside(x, y) && !rim(x, y)) bare.push({ x, y, u: l / n });
     }
   }
   // samples that lie together are one stretch

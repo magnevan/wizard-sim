@@ -33,8 +33,8 @@ export const TROUBLES = {
   oath: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', must: 'vigil', roads: ['vigil', 'doorkeepers', 'march', 'stones', 'diggers', 'hut', 'barricade', 'laststand', 'runaways'] },
   // goblins carry off whoever travels here, for a man at the old stones who needs bodies to raise. (No other dead here than his, and no lonely house: the two in it look like two of the story's people)
   taking: { cause: 'barrow', tracks: ['barrow', 'camp'], hub: 'besieged', people: 'dead', must: 'carried', roads: ['carried', 'diggers', 'brawl', 'march', 'cutters', 'bridge', 'barricade', 'ambush'], odd: ['hold', 'apiary'] },
-  // the sun cult has found a power source in the woods. They dig, and take whoever comes by to help
-  cult: { cause: 'dig', tracks: ['dig'], hub: 'taken', people: 'cult', must: 'captives', often: 2, roads: ['captives', 'haulers', 'pickets', 'procession', 'circle', 'pyre'] },
+  // the sun cult thinks the sun is going out and has dug up a spare: an old Fire well that was buried on purpose. Whoever comes by is handed a spade
+  cult: { cause: 'pit', tracks: ['pit'], hub: 'taken', people: 'cult', must: 'pickets', often: 2, roads: ['pickets', 'haulers', 'procession', 'circle'] },
   // goblins catch people on the roads and sell them to the sun cult, who need hands
   bargain: { cause: 'dig', tracks: ['dig', 'camp'], hub: 'taken', people: 'cult', must: 'captives', roads: ['captives', 'carried', 'haulers', 'brawl', 'pickets', 'ambush', 'procession', 'bridge', 'cutters'] },
   // the dead walk here, and the sun cult has come to burn them. Whoever they meet is asked which of the two they are

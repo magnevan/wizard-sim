@@ -86,13 +86,13 @@ void main() {
 }` };
 /** What the meadow round the pit is multiplied by: dead and black at its rim, straw yellow further off, uneven at its edge. */
 export const SCORCH = { vertexShader: FLAT_VERT, fragmentShader: /* glsl */ `
-uniform vec2 uR; varying vec2 v; ${NOISE}
+uniform vec2 uR; uniform vec3 uStraw; varying vec2 v; ${NOISE}
 void main() {
   float r = length(v) + 3.2 * (fb(v * 0.28) - 0.5) + 0.9 * (fb(v * 1.1 + 5.0) - 0.5), blade = 0.75 + 0.5 * no(v * 7.0);
-  float black = 1.0 - smoothstep(uR.x - 1.4, uR.x + 1.2, r), straw = 1.0 - smoothstep(uR.y - 3.4, uR.y, r);
+  float black = 1.0 - smoothstep(uR.x - 1.4, uR.x + 1.2, r), straw = 1.0 - smoothstep(uR.y - max(3.4, (uR.y - uR.x) * 0.4), uR.y, r);
   float open = smoothstep(6.9, 7.3, length(v));
   // (it multiplies what lies there, so the grass keeps its blades and its light)
-  vec3 dry = mix(vec3(1.0), vec3(1.75, 1.05, 0.45) * blade, straw * (0.7 + 0.5 * fb(v * 0.9)));
+  vec3 dry = mix(vec3(1.0), uStraw * blade, straw * (0.7 + 0.5 * fb(v * 0.9)));
   gl_FragColor = vec4(mix(vec3(1.0), mix(dry, vec3(0.5, 0.34, 0.32) * (0.55 + 0.8 * no(v * 2.2)), black), open), 1.0);
 }` };
 /** Light that hangs over the open pit: strongest at its mouth, gone a few u up. */

@@ -13,7 +13,7 @@ export const hudUrl = (name: string): string => `${import.meta.env.BASE_URL}hud/
 /** Degrees to turn the kit's cyan pip into each element's colour (hue-rotate), and a brightness for the dull ones. */
 export const PIP_FILTER: Record<string, string> = {
   water: 'hue-rotate(15deg)', life: 'hue-rotate(-70deg)', shield: 'hue-rotate(-145deg)', cold: 'none', lightning: 'hue-rotate(80deg)',
-  arcane: 'hue-rotate(145deg)', sigil: 'hue-rotate(95deg)', fire: 'hue-rotate(-162deg)', earth: 'hue-rotate(-152deg) brightness(0.85) saturate(0.8)',
+  arcane: 'hue-rotate(145deg)', sigil: 'hue-rotate(78deg) saturate(1.3)', fire: 'hue-rotate(-162deg)', earth: 'hue-rotate(-152deg) brightness(0.85) saturate(0.8)',
   ice: 'none', steam: 'none',
 };
 
@@ -22,7 +22,7 @@ export const CLICK_REST = 400;
 
 /** The colour that rises behind a key's icon as its next rune comes back. */
 export const FILL_COLOR: Record<string, string> = {
-  water: '#3f9bff', life: '#4fd35a', cold: '#8fe9ff', lightning: '#b08cff', arcane: '#ff6f9f', fire: '#ff9a2e', earth: '#c69a55',
+  water: '#3f9bff', life: '#4fd35a', cold: '#8fe9ff', lightning: '#b08cff', arcane: '#ff6f9f', fire: '#ff9a2e', earth: '#c69a55', sigil: '#b45cff',
 };
 
 /** The element name for each rune, for its icon's file. */
@@ -50,8 +50,7 @@ const CSS = `
 .cap .pip { position: relative; width: 8px; height: 12px; }
 .cap .pip img { left: 0; top: 0; width: 100%; height: 100%; }
 .cap .pip img + img { filter: var(--lit); }
-.cap .free { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font: 700 13px/14px 'Palatino Linotype', Georgia, serif; color: #e2c4ff; text-shadow: 0 1px 2px #000, 0 0 6px #7a2cff; }
-.cap:not(.sigil) .free { color: #fff0d2; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+.cap .free { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font: 700 13px/14px 'Palatino Linotype', Georgia, serif; color: #fff0d2; text-shadow: 0 1px 2px #000, 0 0 4px #000; }
 /* (a jewel of the crown on the cap's top left; the key's letter has the right) */
 .cap .gem { position: absolute; left: 5px; top: -4px; width: 14px; height: 14px; display: none; transform: rotate(45deg); border: 2px solid #e6b45c; border-radius: 2px; box-shadow: 0 1px 2px #000; }
 .cap .gem.lit { display: block; background: linear-gradient(135deg, #fff 8%, var(--fill) 45%); box-shadow: 0 0 6px var(--fill), 0 1px 2px #000; }
@@ -98,12 +97,9 @@ const CSS = `
 .slot img { left: 0; top: 0; width: 100%; height: 100%; }
 .slot .lit { opacity: 0; }
 .slot.held .lit { opacity: 1; }
-.slot.cool .lit { opacity: .95; -webkit-mask-image: conic-gradient(#000 var(--p, 0%), transparent var(--p, 0%)); mask-image: conic-gradient(#000 var(--p, 0%), transparent var(--p, 0%)); }
 .slot .what { left: 17%; top: 17%; width: 66%; height: 66%; opacity: 0; filter: drop-shadow(0 0 4px #b05cff); }
 .slot.held .what { opacity: 1; }
-.slot.cool .what { opacity: .4; filter: grayscale(.5); }
 .slot .uses { position: absolute; right: 2px; bottom: 0; font: 700 14px/14px Georgia, serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 5px #7a2cff; }
-.slot.cool .base { filter: brightness(.8); }
 .slot.timed .lit { -webkit-mask-image: conic-gradient(#000 var(--p, 0%), #0003 var(--p, 0%)); mask-image: conic-gradient(#000 var(--p, 0%), #0003 var(--p, 0%)); }
 .slot.friend::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2.5px solid var(--team); }
 .slot .x { position: absolute; inset: 12%; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #7e1a2ad0; color: #fff; font: 700 26px/1 Georgia, serif; opacity: 0; }

@@ -7,7 +7,7 @@
  * why: code/2026-12-21-painted-hud-dom, design/2026-12-29-the-screen-round-your-wizard
  */
 import type { Cover } from './edge-marks-core';
-import { ARCHETYPES, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, MAX_SEATS, N_EL, STRUCT, T, WEST_LEAD, bindMax, elementId, flameFought, flameOn, freeBindings, fullMask, jewelOf, leadPhase, opened, poolCap, runeFeed, runeRate, runesOwed, sigilReady, wallShut, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, MAX_SEATS, N_EL, CASTING, STRUCT, T, WEST_LEAD, bindMax, bindingBack, elementId, flameFought, flameOn, freeBindings, fullMask, jewelOf, leadPhase, opened, poolCap, runeFeed, runeRate, runesOwed, sigilReady, sigilWaits, wallShut, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import { BindingRings } from './binding-rings';
 import { CapView, capClasses, regenSigns } from './hud-cap';
@@ -52,6 +52,17 @@ const place = (e: HTMLElement, x: number, y: number, w?: number, h?: number): HT
   if (h) e.style.height = `${h}px`;
   return e;
 };
+
+/** Seat i's Sigils as a pool of runes: the free Bindings with the share of the next one's way back, and how many could be free with what is held now. */
+export function sigilPool(w: World, i: number): { v: number; limit: number } {
+  const free = freeBindings(w, i), back = bindingBack(w, i), coming = back < Infinity;
+  return { v: free + (coming ? Math.max(0, Math.min(0.99, 1 - back / T(CASTING.bindCooldown))) : 0), limit: free + (coming ? 1 : 0) };
+}
+/** The Sigil key's classes (hud-cap.ts): a rune key's, but in colour with none free while the weapon in hand would give its own. */
+export function sigilClasses(w: World, i: number, { v, limit }: { v: number; limit: number }, queued: boolean): string {
+  const cls = capClasses(v, limit, bindMax(w, i), 0);
+  return (sigilReady(w, i) ? cls.replace(' none', ' part') : cls) + (queued && sigilWaits(w, i) ? ' want' : '');
+}
 
 /** Where the HUD lies on the view (CSS px), and what the wide pieces about it are drawn at. */
 export interface HudBox { x: number; y: number; w: number; h: number; k: number }
@@ -253,7 +264,7 @@ export class PaintedHud {
     const above = s.conc[i] > STRUCT.reserve;
     // the caps
     if (runeKeys.version !== this.keysVer) this.keysVer = runeKeys.version;
-    const freeB = freeBindings(w, i), bm = bindMax(w, i);
+    const sigils = sigilPool(w, i);
     const full = fullMask(w, i), open = opened(w, i);
     if (open !== this.openOn) { this.openOn = open; this.root.classList.toggle('open', open); }
     let runes = 0, waits = false;
@@ -268,7 +279,7 @@ export class PaintedHud {
       let cls = '';
       if (locked) cls = 'locked';
       else {
-        if (element === 'shield' ? above : element === 'sigil' && sigilReady(w, i)) cls += ' lit';
+        if (element === 'shield' ? above : element === 'sigil' && sigils.v >= 1) cls += ' lit';
         if (info.queue.includes(id)) cls += ' down';
         const dryK = t - core.dryAt[id] < 0.5;
         if (dryK && Math.floor(t * 8) % 2 === 0) cls += ' dry';
@@ -279,7 +290,7 @@ export class PaintedHud {
         if (pool) {
           const rate = runeRate(w, i, id, full);
           cls += capClasses(have, limit, Math.round(max), rate) + regenSigns(waits, runesOwed(w, i, id) > 0, rate, runeFeed(w, i, id));
-        }
+        } else if (element === 'sigil') cls += sigilClasses(w, i, sigils, info.queue.includes(id));
       }
       cap.state(cls.trim());
       cap.jewel(jewelOf(w, i, id));
@@ -287,7 +298,7 @@ export class PaintedHud {
       if (locked) continue;
       runes++;
       if (element === 'shield') { cap.noPool(); cap.setFree(''); }
-      else if (element === 'sigil') { cap.noPool(); cap.setFree(`${freeB}/${bm}`); }
+      else if (element === 'sigil') { cap.pool(max, sigils.v, sigils.limit); }
       else cap.pool(Math.round(max), have, limit);
     }
     this.bindings.update(w, i); this.worn.update(w, i, t);

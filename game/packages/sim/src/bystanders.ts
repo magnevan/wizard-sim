@@ -264,12 +264,12 @@ export const CROWDS: readonly Crowd[] = [
     words: ["The goblins took them. Good riddance. Don't bring them back here!", 'They hung there one night, dripping. On my door!', "Out after dark? Put Fire in whatever you're holding. Wolves can't stand it.", "They're no braver than us, those goblins. They keep fires all round their camp at night. Pour water on one, I say, and see who comes to visit."],
   },
   {
-    id: 'calm-lit', caught: [], calm: true, stays: true, rooted: true, cast: [13, 1, 12, 11], names: ['Halvard', 'Signe', 'Edda', 'Per'], when: 'after',
+    id: 'calm-lit', caught: [], calm: true, stays: true, rooted: true, cast: [13, 1, 11, 12], names: ['Halvard', 'Signe', 'Per', 'Edda'], when: 'after',
     first: [[{ by: O, text: "They're staying lit! It wasn't the oil!", secs: 3 }, { by: A, text: "One night a year. I've had it put on a sign.", secs: 3.4 }, { by: O, text: "It walked right down the middle. Everybody got theirs back. Per's is a bit long.", secs: 4.6 }]],
     tells: [], else: VILLAGE_ELSE,
     hands: { by: O, text: "Take my can. I won't be needing it.", secs: 3, does: D.gives, item: true },
     gift: [{ by: O, text: "And this was for the oil. We won't need so much now.", secs: 3.4, does: D.gives, gives: [['coin', 20], ['provisions', 2]] }],
-    words: ['Nobody shoots anything on market day. That is on the sign too.', "I still say good evening to them. You get used to it.", 'You can put your hand on them. Warm as bread.', 'Signe does the ladder now. I hold it.'],
+    words: ['Nobody shoots anything on market day. That is on the sign too.', "I still say good evening to them. You get used to it.", 'Signe does the ladder now. I hold it.', 'You can put your hand on them. Warm as bread.'],
   },
   {
     id: 'calm-bo', caught: [], calm: true, stays: true, rooted: true, cast: [0], names: ['Bo'], when: 'carter',

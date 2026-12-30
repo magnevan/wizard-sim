@@ -1,6 +1,7 @@
 /**
  * The village that has had enough (land-tales.ts `chief`). Every leader of the gang beaten, more of the villages' people have a pitchfork in their hands;
- * with all of those on the land beaten they come when the chief falls for the last time, and stand round him in half a ring. They don't fight: he looks at them, and sits down (chair.ts).
+ * with all of those on the land beaten they come when the chief falls for the last time, or once he sits there beaten on foot beside the last of them, and stand round him in half a ring.
+ * They don't fight: he looks at them, and sits down (chair.ts).
  *
  * They are bystanders of no stop, NEIGHBOUR + n their place. w.trip.stand has where they stand.
  * why: design/2026-12-29-the-village-stands-there

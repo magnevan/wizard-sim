@@ -10,13 +10,13 @@ import { KIND, MAX_BODIES, inLamps, longShadow, shadowless, type World } from '@
 /** Somebody who throws one: scene u, and × as long as others'. */
 export interface Cast { x: number; z: number; long: number }
 /** Most in one lamp's light; half a body's width and its height (u); how dark, how much of that is left at the far end, how long one gets at the most (u), and × the pool that people have one in. */
-const SHADE = { most: 8, half: 0.36, tall: 1.75, dark: 0.8, end: 0.55, longest: 6, wider: 1.7 };
+const SHADE = { most: 8, half: 0.36, tall: 1.75, dark: 0.9, end: 0.75, longest: 6, wider: 1.7 };
 
 /** Everybody on their feet who has a shadow now. None outside the story. */
 export function castsNow(w: World, drawnAt: (i: number) => readonly [number, number], ground: (x: number, y: number) => THREE.Vector3): Cast[] {
   const all: Cast[] = [], b = w.bodies;
   if (inLamps(w)) for (let i = 0; i < MAX_BODIES; i++) {
-    if ((b.kind[i] !== KIND.wizard || !w.seats.active[i]) && b.kind[i] !== KIND.ally || shadowless(w, i)) continue;
+    if ((b.kind[i] !== KIND.wizard || !w.seats.active[i]) && b.kind[i] !== KIND.ally || b.downed[i] || b.down[i] || shadowless(w, i)) continue;
     const p = ground(...drawnAt(i)); all.push({ x: p.x, z: p.z, long: longShadow(w, i) ? 1.9 : 1 });
   }
   return all;
@@ -41,11 +41,12 @@ export class LampShade {
           for (int i = 0; i < ${SHADE.most}; i++) {
             if (float(i) >= uN) break;
             vec2 way = uAt[i].xy / uAt[i].w; float s = dot(q, way) - uAt[i].w, u = s / uAt[i].z, side = abs(way.x * q.y - way.y * q.x);
-            // (feet, shoulders, and a head that is narrower and round)
-            float half_ = ${SHADE.half} * (1.0 + 0.35 * u) * (u < 0.72 ? 1.0 : 0.62 * sqrt(max(0.0, 1.0 - pow((u - 0.84) / 0.16, 2.0)))), soft = 0.05 + 0.14 * max(0.0, u);
+            // (skirts, round shoulders, and a head that is narrower)
+            float trunk = sqrt(1.0 - pow(clamp((u - 0.5) / 0.24, 0.0, 1.0), 2.0)), head = 0.62 * sqrt(max(0.0, 1.0 - pow((u - 0.84) / 0.16, 2.0)));
+            float half_ = ${SHADE.half} * (1.0 + 0.35 * u) * max(trunk, head), soft = 0.05 + 0.14 * max(0.0, u);
             a = max(a, (1.0 - smoothstep(half_ - soft, half_ + soft, side)) * smoothstep(-0.3, 0.0, s) * (1.0 - smoothstep(0.97, 1.02, u)) * mix(1.0, ${SHADE.end}, clamp(u, 0.0, 1.0)));
           }
-          gl_FragColor = vec4(0.012, 0.014, 0.035, a * uDark * (1.0 - smoothstep(0.6 * uFar, uFar, length(vP))));
+          gl_FragColor = vec4(0.012, 0.014, 0.035, a * uDark * (1.0 - smoothstep(0.75 * uFar, uFar, length(vP))));
         }`,
     }));
     this.mesh.position.y = 0.03; this.mesh.renderOrder = 1; this.mesh.raycast = () => {};

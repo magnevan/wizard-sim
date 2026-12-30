@@ -57,6 +57,8 @@ export const CHAIR = {
   faces: 3.4,
   /** Sulking: s before he has a word for whoever comes to him, s between two, and u from him that is near. */
   mutters: 9, muttered: 14, mutter: 3.4,
+  /** s that a village which came to him once he sat waits there for somebody to be near. */
+  called: 90,
   /** s he has for a line, and u within which it is heard. */
   says: 4, heard: 30,
 } as const;
@@ -100,6 +102,8 @@ export function chairLets(w: World, k: number): boolean {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy) { w.trip!.stop[i] = 0; w.trip!.place[i] = STRAY; }
   return true;
 }
+/** Has the village set out to him, or does it stand there, with nobody near yet to see him look round at it? */
+export const villageWaits = (w: World): boolean => chairPhase(w) === P.sulks && w.trip!.chair[S.met] === 1;
 /** A fight of his is on, wherever. */
 export const chairFights = (w: World): boolean => { const c = w.trip?.chair; return !!c && !!c[S.up] && c[S.phase] !== P.off && c[S.phase] !== P.sulks; };
 /** The stop he has fled to, for the map; -1 while he is where he always was, or where the party can see him. */
@@ -450,12 +454,13 @@ function gives(w: World, i: number, k: number, road: ChairRoad): void {
 /** He sits there: he looks round at the village once it has come to him, and later he has a word now and then for whoever comes up to him. */
 function mutters(w: World, i: number): void {
   const c = w.trip!.chair, b = w.bodies, [, d] = nearest(w, b.x[i], b.y[i]);
-  if (c[S.met] === 1 && (neighboursThere(w) >= NEIGHBOURS.who.length - 1 || c[S.t] > T(CHAIR.lets + 5))) {
-    c[S.met] = 2; c[S.fill] = T(CHAIR.muttered);
-    if (d < CHAIR.keeps[1]) { says(c, LINE.faced); momentNow(w, 'village', i); }
+  if (c[S.met] === 1) {
+    const near = d < CHAIR.keeps[1] && (neighboursThere(w) >= NEIGHBOURS.who.length - 1 || c[S.t] > T(CHAIR.lets + 5));
+    if (near || c[S.t] > T(CHAIR.called)) { c[S.met] = 2; c[S.fill] = T(CHAIR.muttered); }
+    if (near) { says(c, LINE.faced); momentNow(w, 'village', i); }
     return;
   }
-  if (c[S.t] < T(CHAIR.mutters) || c[S.met] === 1) return;
+  if (c[S.t] < T(CHAIR.mutters)) return;
   if (c[S.fill] > 0) c[S.fill]--;
   else if (d < CHAIR.mutter && !c[S.said]) { says(c, LINE.sits + (c[S.sent]++ % 3)); c[S.fill] = T(CHAIR.muttered); }
 }

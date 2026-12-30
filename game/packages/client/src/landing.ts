@@ -4,7 +4,7 @@
  * A scenario link is a #anchor and a reload: the same address the game writes back, so a reload there stays in the game.
  */
 import { CHECKPOINT_NAMES, GROUPS } from './scenario-list';
-import { chooseJourney, journeyWords, journeys } from './journeys';
+import { campaignPlace, chooseJourney, journeyWords, journeys } from './journeys';
 import { SIM_BUILD } from './build-id';
 import { MAX_MEMBERS, cleanCode } from './net/room-msg';
 import type { Nearby } from './net/nearby';
@@ -121,10 +121,11 @@ function render(): void {
 
   app.append(el('h2', {}, 'Play together'), together(), nearRooms());
 
-  const kept = journeys();
-  if (kept.length) {
+  const kept = journeys(), place = campaignPlace();
+  if (kept.length || place) {
     const ul = el('ul', { id: 'continue' });
     for (const j of kept) { const { name, blurb } = journeyWords(j); ul.append(row(name, blurb, go(j.land, undefined, () => chooseJourney(j.id)))); }
+    if (place) ul.append(row(place.name, place.blurb, go(place.scenario, place.at)));
     app.append(el('h2', {}, 'Continue'), ul);
   }
 

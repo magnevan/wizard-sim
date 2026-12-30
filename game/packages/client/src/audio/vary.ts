@@ -261,6 +261,14 @@ export const TAKES = {
   'leg-breaks': [1.11, 0.91],
   'gravestone-lands': [1.10, 0.84, 1.12],
   'stone-on-shield': [0.81, 0.86, 1.39, 1.13],
+  'link-hilt': [1.11, 0.98, 1.12, 0.85],
+  'goat-bleat': [0.79, 1.09, 1.35, 0.88, 1.06],
+  'goats-loose': [1.00, 1.03, 0.97],
+  'quilt-tug': [1.18, 0.81, 1.08, 1.01],
+  'pot-drops': [0.94, 0.97, 1.11],
+  'pot-set': [0.99, 1.02],
+  'pot-pulled': [0.92, 0.83, 1.41],
+  'watchman-falls': [1.03, 0.97, 1.00],
 } as const satisfies Record<string, readonly number[]>;
 export type Family = keyof typeof TAKES;
 /** One of a family's takes, off its deck. */

@@ -1,7 +1,7 @@
 /**
  * The fires people have lit in the wilds (the room's markers `fire` and `fire-0` on): logs leaning together where the scene
  * has one (`live`: it leaves the drawing to this), and the flames, smoke and glow the burning yard uses. Only the one nearest the picture's middle is drawn: they lie
- * further apart than a screen. The sim knows only which of them Water has put out (doused): those smoke on.
+ * further apart than a screen. The sim knows only which of them Water or Cold has put out (doused): those smoke on.
  */
 import * as THREE from 'three';
 import { cook, doused, fireOut, markerOf, nightFire, taleEnded, type World } from '@wizard-sim/sim';

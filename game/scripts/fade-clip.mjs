@@ -1,8 +1,9 @@
-// usage: node scripts/fade-clip.mjs [out.mp4] --from x,y --to x,y [--room opening] [--speed 4.2] [--hold 1.5] [--fps 30] [--cam 34] [--gpu]
+// usage: node scripts/fade-clip.mjs [out.mp4] --from x,y --to x,y [--room opening] [--shot trip3 --near x0,y0,x1,y1] [--speed 4.2] [--hold 1.5] [--fps 30] [--cam 34] [--gpu]
 // A clip of two wizards walking side by side in a straight line from one sim point to another, the camera following,
 // to judge how what stands in front of them fades out of the way and back (view3d/fade.ts). Time in the clip is the
 // game's: each frame is drawn at its own clock (1/fps on from the last), however long the screenshot takes. They stand
 // `hold` seconds at each end, so the fade can be seen settling. Frames go to <out>-frames/, then ffmpeg makes the mp4.
+// --shot: start from that shot (client shots.ts) instead of the room's; --near: build only the kit pieces in that box (sim u).
 // Serves the dev server on DEV_PORT (default 5297), or uses DEV_URL if one is running. --gpu asks Chrome for the real GPU.
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
@@ -14,6 +15,7 @@ const args = process.argv.slice(2);
 const gpu = args.includes('--gpu');
 if (gpu) args.splice(args.indexOf('--gpu'), 1);
 const room = takeOpt(args, 'room', 'opening'), cam = takeOpt(args, 'cam', '34');
+const shot = takeOpt(args, 'shot', room === 'district' ? 'district' : `${room}-start`), near = takeOpt(args, 'near', '');
 const pt = (s) => s.split(',').map(Number);
 const from = pt(takeOpt(args, 'from', '')), to = pt(takeOpt(args, 'to', ''));
 const speed = Number(takeOpt(args, 'speed', '4.2')), hold = Number(takeOpt(args, 'hold', '1.5')), fps = Number(takeOpt(args, 'fps', '30'));
@@ -30,7 +32,7 @@ try {
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.log('page error:', e.message));
   await page.setViewport({ width: 1280, height: 720 });
-  await page.goto(lab.url(`shot=${room === 'district' ? 'district' : `${room}-start`}&cam=${cam}`), { waitUntil: 'load', timeout: 300000 });
+  await page.goto(lab.url(`shot=${shot}&cam=${cam}${near ? `&kitnear=${near}&local=0` : ''}`), { waitUntil: 'load', timeout: 300000 });
   await page.waitForFunction('window.__ready === true || !!window.__error', { timeout: 900000, polling: 2000 });
   const err = await page.evaluate(() => window.__error);
   if (err) throw new Error(err);

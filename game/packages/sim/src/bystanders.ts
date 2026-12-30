@@ -7,7 +7,7 @@
  * A CROWD is data. Everything said and done lives in w.folk.crowd and runs inside step(). why: design/2026-12-27-a-village-that-goes-on
  */
 import { FURROW_CROWDS } from './furrow-tale';
-import { OATH_CROWDS } from './oath-tale';
+import { BRIDE, OATH_CROWDS, WON_BITS } from './oath-tale';
 import { BELL_CROWDS } from './bell-tale';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { barnBeaten } from './barn';
@@ -59,6 +59,10 @@ export const BYSTANDERS = {
   calls: 7,
   /** u from one who sits tied that they whisper to a wizard, s after they came that close, and s the line stays. */
   hush: 6, hushes: 0.4, hushed: 4.5,
+  /** s to walk down an aisle and stand at the end of it. */
+  aisle: 11,
+  /** u from an aisle's middle, and past its ends, that nobody else stands. */
+  clear: 4.4,
   /** s at a job, and s of talk between two. */
   works: 12, chats: 11,
   /** u from a spot to its basket, and from a basket to whoever bends over it. */
@@ -91,6 +95,8 @@ export interface Crowd {
   readonly cast?: readonly number[]; readonly names?: readonly string[];
   /** They keep to the very spot, also with the party there: who has no walk of their own. */
   readonly rooted?: boolean;
+  /** The markers `-0` and `-1` that they walk to and fro between, side by side, for as long as nobody stops them. */
+  readonly aisle?: string;
   /** They come though somebody is looking: with their cart, or out from behind what fell just then. */
   readonly there?: boolean;
   /** u from the first of their places to the door that they come out of, whoever is looking, once it opens (landlord.ts churchOpens). */
@@ -470,7 +476,7 @@ function spots(w: World, g: number): readonly { x: number; y: number }[] {
 function castOf(w: World, many: readonly number[]): number[][] {
   const has = (id: string): boolean => { const s = STOPS.find((q) => q.id === id); return !!s && !!marker(w, s.at); }, used = [...FOLK.grave, ...FOLK.glad, ...FOLK.idle].map(() => 0);
   if (has('hut')) for (const q of FOLK.couple) used[q]++;
-  LIST.forEach(({ c }, g) => { if (many[g]) for (const q of c.cast ?? []) used[q]++; });
+  LIST.forEach(({ c }, g) => { if (many[g]) for (const q of c.cast ?? []) used[q === BRIDE ? 7 : q]++; }); // (the innkeeper has her body)
   const deal = (from: readonly number[], what: string): number[] => from.map((q): [number, number] => [used[q] * 0x100000000 + dealt(w.def.id, `${what}-${q}`), q]).sort((a, b) => a[0] - b[0]).map(([, q]) => q);
   const taken = [...deal(FOLK.sits, 'tied').slice(0, 2), deal(FOLK.beside, 'tied')[0]], free = (q: number): boolean => !has('captives') || !taken.includes(q);
   return LIST.map(({ c }, g) => {
@@ -539,7 +545,7 @@ function crowdNow(w: World, g: number, stage = w.folk!.crowd[at(g, S.stage)] - 1
 }
 function script(w: World, g: number): readonly Saying[] {
   const c = crowdNow(w, g), told = w.folk!.crowd[at(g, S.told)] - 1;
-  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else].filter((s) => !!s) : []), ...(c.hands ? [c.hands] : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.text && (s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]));
+  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else].filter((s) => !!s) : []), ...(c.hands ? [c.hands] : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.text && (s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]) && (s.knights === undefined || s.knights === !!w.oath?.land[WON_BITS]));
 }
 const sayer = (w: World, g: number, by: number): number => w.folk!.crowd[at(g, by === O && w.folk!.crowd[at(g, S.two)] ? S.two : S.one)] - 1;
 const NAMES = [['Kell', 'Arne', 'Tarn', 'Pim'], ['Gudrun', 'Ilse', 'Mette', 'Sanne'], ['Old Runa', 'Old Berit', 'Old Tilda', 'Old Aud'], ['Gorm', 'Halvard', 'Osk', 'Rolf'], ['Hagen', 'Stig', 'Torvald', 'Ulf'],
@@ -577,8 +583,12 @@ export const crowdTold = (w: World): number[] => LIST.flatMap((_, g) => { const 
 /** Who begins to tell this land's story, by their number in STOPS, as long as they have something of it to tell that the party hasn't heard; else -1. */
 export const opensNow = (w: World): number => { const t = taleOf(w); return t && taleStage(w) < 2 && !crowdDone(w, t.opens) ? STOPS.findIndex((s) => s.id === t.opens) : -1; };
 
-/** Where the one who speaks stands with a wizard, and where the other does. */
+/** Where the one who speaks stands with a wizard, and where the other does; not in the way of a wedding. */
 function besideOf(w: World, g: number, second: boolean, i: number): Post | undefined {
+  const p = talksAt(w, g, second, i);
+  return p && !LIST[g].c.aisle ? asideOf(w, p[0], p[1]) ?? p : p;
+}
+function talksAt(w: World, g: number, second: boolean, i: number): Post | undefined {
   const b = w.bodies, seat = w.folk!.crowd[at(g, S.seat)] - 1, lead = bodyOf(w, g, sayer(w, g, A)), from = second && lead >= 0 ? lead : i;
   if (seat < 0) return undefined;
   const dx = b.x[from] - b.x[seat], dy = b.y[from] - b.y[seat], d = len(dx, dy) || 1, ux = dx / d, uy = dy / d;
@@ -594,8 +604,55 @@ function besideOf(w: World, g: number, second: boolean, i: number): Post | undef
 const hasFork = (w: World, g: number, n: number): boolean => !!LIST[g].c.forks && n < NEIGHBOURS.forks * leadersBeaten(w) && !taleEnded(w) && works(w, g, n) && lookOf(w, g, n) !== FOLK.child;
 const works = (w: World, g: number, n: number): boolean => ![...FOLK.idle, ...FOLK.goblins].some((q) => q === lookOf(w, g, n));
 /** What person n does with their day at its `turn`th thing, and where: work, a look round, or a talk with the one beside them in the list, which both come to at the same turn of the day; one pair's turns fall between another's. */
-function dayOf(w: World, g: number, n: number): { x: number; y: number; does: number; pair: number } {
+function dayOf(w: World, g: number, n: number): Todo {
+  const to = turnOf(w, g, n), by = LIST[g].c.aisle ? undefined : asideOf(w, to.x, to.y);
+  return by ? { x: by[0], y: by[1], does: D.looks, pair: -1 } : to;
+}
+/** The strip that two walk down once the story is over: its first end, the way along it and how long it is. */
+interface Aisle { x: number; y: number; ux: number; uy: number; l: number }
+function aisleNow(w: World): Aisle | undefined {
+  if (!taleEnded(w)) return undefined;
+  for (const { c } of LIST) {
+    const p = c.aisle && marker(w, `${c.aisle}-0`), q = c.aisle && marker(w, `${c.aisle}-1`);
+    if (p && q) { const l = len(q.x - p.x, q.y - p.y) || 1; return { x: p.x, y: p.y, ux: (q.x - p.x) / l, uy: (q.y - p.y) / l, l }; }
+  }
+  return undefined;
+}
+const alongOf = (a: Aisle, x: number, y: number): Post => [(x - a.x) * a.ux + (y - a.y) * a.uy, (y - a.y) * a.ux - (x - a.x) * a.uy];
+const inAisle = (a: Aisle, [u, off]: Post): boolean => u > -B.clear && u < a.l + B.clear && Math.abs(off) < B.clear - 1e-6;
+/** While two walk down an aisle the rest watch from behind those who stand along it: where to, from a point in the way; undefined for any other point. */
+function asideOf(w: World, x: number, y: number): Post | undefined {
+  const a = aisleNow(w), [u, off] = a ? alongOf(a, x, y) : [0, 0];
+  if (!a || !inAisle(a, [u, off])) return undefined;
+  const by = (off < 0 ? -B.clear : B.clear) - off;
+  return [x - a.uy * by, y + a.ux * by];
+}
+/** The way from (x, y) to `to` goes round that strip: past whichever corner of it makes for the shortest way, or straight on where the strip isn't between them or nobody can get round. */
+function roundAisle(w: World, x: number, y: number, to: Post): Post {
+  const a = aisleNow(w);
+  if (!a) return to;
+  const crosses = (p: Post, q: Post): boolean => { const n = Math.ceil(len(q[0] - p[0], q[1] - p[1])); for (let k = 1; k < n; k++) if (inAisle(a, alongOf(a, p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n))) return true; return false; };
+  const here: Post = [x, y], out = asideOf(w, x, y);
+  if (out) return clearWay(w, x, y, out[0], out[1]) ? out : to;
+  if (!crosses(here, to)) return to;
+  const wide = B.clear + 0.3, corners = [-wide, a.l + wide].flatMap((u) => [-wide, wide].map((off): Post => [a.x + a.ux * u - a.uy * off, a.y + a.uy * u + a.ux * off]));
+  const open = (p: Post, q: Post): boolean => !crosses(p, q) && clearWay(w, p[0], p[1], q[0], q[1]), far = (p: Post, q: Post): number => len(q[0] - p[0], q[1] - p[1]);
+  let go = to, best = Infinity;
+  for (const c of corners) {
+    if (far(here, c) < 0.3 || !open(here, c)) continue;
+    const rest = open(c, to) ? far(c, to) : Math.min(...corners.map((q) => (q !== c && open(c, q) && open(q, to) ? far(c, q) + far(q, to) : Infinity)));
+    if (far(here, c) + rest < best) { best = far(here, c) + rest; go = c; }
+  }
+  return go;
+}
+interface Todo { x: number; y: number; does: number; pair: number }
+function turnOf(w: World, g: number, n: number): Todo {
   const all = spots(w, g), day = Math.floor(w.clock[0] / T(B.works + B.chats) + (n >> 1) * 0.29), turn = day + n;
+  const { aisle } = LIST[g].c, ends = aisle ? [0, 1].map((q) => marker(w, `${aisle}-${q}`)) : [];
+  if (ends[0] && ends[1]) {
+    const to = ends[Math.floor(w.clock[0] / T(B.aisle)) % 2]!, dx = ends[1].x - ends[0].x, dy = ends[1].y - ends[0].y, l = len(dx, dy) || 1, by = n ? 0.6 : -0.6;
+    return { x: to.x - (dy / l) * by, y: to.y + (dx / l) * by, does: D.looks, pair: -1 };
+  }
   if (LIST[g].c.stays) return { ...all[n], does: D.looks, pair: -1 };
   const pair = n ^ 1, chats = pair < all.length && (day + (n >> 1)) % 3 === 0;
   if (chats) { const m = all[((n >> 1) * 2 + day) % all.length]; return { x: m.x + (n & 1 ? 0.8 : -0.8), y: m.y + 0.4, does: D.stands, pair }; }
@@ -636,15 +693,17 @@ function postOf(w: World, g: number, n: number, i: number): Post {
   if (clearWay(w, here[0], here[1], to.x, to.y)) return [to.x, to.y];
   // (by way of whichever spot in sight brings them nearest; with none, they stay)
   let go = here, d = len(to.x - here[0], to.y - here[1]) - 1;
-  for (const q of spots(w, g)) { const e = len(to.x - q.x, to.y - q.y); if (e < d && clearWay(w, here[0], here[1], q.x, q.y)) { d = e; go = [q.x, q.y]; } }
-  return go;
+  for (const q of spots(w, g)) { const e = len(to.x - q.x, to.y - q.y); if (e < d && clearWay(w, here[0], here[1], q.x, q.y) && (LIST[g].c.aisle || !asideOf(w, q.x, q.y))) { d = e; go = [q.x, q.y]; } }
+  // (nobody waits in the way of a wedding for want of a way on)
+  const by = go === here && !LIST[g].c.aisle ? asideOf(w, here[0], here[1]) : undefined;
+  return by && clearWay(w, here[0], here[1], by[0], by[1]) ? by : go;
 }
 
 /** A step of whoever is on their way: they are no part of any fight (Archetype.apart), so they walk here and not in enemies.ts, and go round a wizard in their way. */
 function steps(w: World, g: number, n: number, i: number): void {
   const f = w.folk!.crowd, b = w.bodies;
   if (f[of(g, n, Q.does)] !== D.goes) return;
-  const [x, y] = postOf(w, g, n, i), d = len(x - b.x[i], y - b.y[i]);
+  const post = postOf(w, g, n, i), [x, y] = LIST[g].c.aisle ? post : roundAisle(w, b.x[i], b.y[i], post), d = len(x - b.x[i], y - b.y[i]);
   if (d < 0.05) return;
   let [ux, uy] = LIST[g].c.leaves ? steerRound(w, i, x, y) : steer(w, i, x, y, -1);
   const [seat, near] = nearest(w, b.x[i], b.y[i]);

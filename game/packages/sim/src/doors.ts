@@ -4,7 +4,7 @@
  *
  * - Fire catches on it from any side, unless it is soaked. It burns for a while, lights the next one, and is ash. Whoever a
  *   burning door is pushed against burns too.
- * - Water puts it out and soaks it. Lightning goes through soaked wood into whoever carries it, and on along every soaked door beside it.
+ * - Water puts it out and soaks it, and Cold only puts it out. Lightning goes through soaked wood into whoever carries it, and on along every soaked door beside it.
  *   Cold freezes a soaked door: it can't be lifted, so the formation drags it, and a rock or Ice breaks it for good.
  * - Earth knocks it flat. Whoever carried it stands bare meanwhile, and lifts it again after a while if they still can: a door whose
  *   carrier fell is lost.
@@ -220,7 +220,7 @@ export function hitsDoor(w: World, i: number, src: number, fire: number, water: 
   const k = doorOf(w, i);
   if (k < 0) return false;
   const { n, at } = w.doors!, s = d0(k), a = da0(k), b = n[s + D.b] === i + 1 ? 1 : 0;
-  const bites = fire > 0 || water > 0 || earth > 0 || (n[s + D.soak] > 0 && (cold > 0 || ice > 0 || spark > 0)) || (n[s + D.ice] > 0 && ice > 0);
+  const bites = fire > 0 || water > 0 || earth > 0 || (n[s + D.soak] > 0 && (cold > 0 || ice > 0 || spark > 0)) || (n[s + D.lit] > 0 && (cold > 0 || ice > 0)) || (n[s + D.ice] > 0 && ice > 0);
   at[a + DA.fire + b] += fire; at[a + DA.water + b] += water; at[a + DA.rock + b] += earth; at[a + DA.cold + b] += cold; at[a + DA.ice + b] += ice; at[a + DA.spark + b] += spark;
   if (bites && src >= 0 && (fire > 0 || earth > 0 || spark > 0)) n[s + D.src] = src + 1;
   return !bites;
@@ -309,7 +309,7 @@ function tickDoor(w: World, k: number): void {
       if (n[s + D.lit] || water >= DOORS.soaks) n[s + D.soak] = T(DOORS.soaked);
       else n[s + D.soak] = Math.min(T(DOORS.soaked), n[s + D.soak] + Math.ceil((water / DOORS.soaks) * T(DOORS.soaked)));
       n[s + D.lit] = 0;
-    }
+    } else if (cold + ice >= 1e-6 && fire <= 0 && n[s + D.lit]) n[s + D.lit] = at[a + DA.heat] = 0;
     at[a + DA.heat] = n[s + D.soak] ? 0 : Math.max(0, at[a + DA.heat] + fire - fades); at[a + DA.earth] = Math.max(0, at[a + DA.earth] + rock - fades);
     if (at[a + DA.heat] >= DOORS.catches) { at[a + DA.heat] = 0; light(w, k, n[s + D.src] - 1); }
     if (at[a + DA.earth] >= DOORS.falls) {
@@ -435,7 +435,7 @@ export function withDoors(m: Mode, behind: (w: World, i: number, k: number) => b
     passes: (w, i) => carriesDoor(w, i) >= 0 || (m.passes?.(w, i) ?? false),
     unhurt: (w, i) => (covered(w, i) && !(formOfDoor(carriesDoor(w, i)) === FORM.ring && w.doors!.n[f0(FORM.ring) + F.inward])) || (m.unhurt?.(w, i) ?? false),
     // (from inside the ring they can be reached, though they are braced against it)
-    share: (w, i, src) => (covered(w, i) ? (src >= 0 && src < MAX_SEATS && insideRing(w, src) ? DOORS.bare : 0) : m.share?.(w, i, src) ?? 1),
+    share: (w, i, src, els, at, scale, spell) => (covered(w, i) ? (src >= 0 && src < MAX_SEATS && insideRing(w, src) ? DOORS.bare : 0) : m.share?.(w, i, src, els, at, scale, spell) ?? 1),
     enemies: { ...m.enemies, restAt: (w, i) => (carriesDoor(w, i) >= 0 ? [w.bodies.x[i], w.bodies.y[i]] : m.enemies?.restAt?.(w, i)) },
     onSpawn: (w, i) => {
       if (w.doors) for (let k = 0; k < MAX_DOORS; k++) for (const at of [D.a, D.b, D.who]) if (w.doors.n[d0(k) + at] === i + 1) w.doors.n[d0(k) + at] = 0;

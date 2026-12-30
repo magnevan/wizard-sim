@@ -247,7 +247,8 @@ function tickGraves(w: World): void {
   if (down.length && !up.length) { n[L.wakes] = -1; for (const i of both) { n[L.fallen + watchman(w, i)] = 0; b.hp[i] = 0; b.down[i] = 0; } st[S.knocker] = 0; return; }
   if (!down.length) { st[S.knocker] = 0; return; }
   if (st[S.knocker] !== up[0] + 1) { st[S.knocker] = up[0] + 1; st[S.kDoes] = st[S.kT] = 0; }
-  if (able(w, up[0])) knockerNext(w, pass(w).places[P.watchgraves - 1]!.arches[0], 0, up[0]);
+  const a = pass(w).places[P.watchgraves - 1]!.arches[0], over = down.some((i) => len(b.x[i] - a.x - SPOT.x, b.y[i] - a.y - SPOT.y) < 1.8);
+  if (able(w, up[0])) knockerNext(w, a, 0, up[0], over ? BELL.knock.near - 0.1 : undefined); // (he knocks over the one who lies there)
 }
 /** He has knocked four times: the other gets up. */
 function getsUp(w: World): void {

@@ -96,7 +96,7 @@ export function withWar(m: Mode): Mode {
     director: (w) => { m.director(w); if (w.sledge) { if (sledgeOn(w) || bySlope(w, WAR.near)) tickSledge(w, warSite(w)); else sledgeSleeps(w, warSite(w)); const job = dipJob(w); if (job) tickBuckets(w, job); tickTarn(w); } },
     brittle: (w, c) => (!!w.sledge && inTarn(w, c)) || (m.brittle?.(w, c) ?? false),
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.sledge ? [w.sledge] : []), ...(w.buckets ? [w.buckets] : [])],
-    share: (w, i, src) => lordTakes(w, i, src) * (m.share?.(w, i, src) ?? 1),
+    share: (w, i, src, els, at, scale, spell) => lordTakes(w, i, src) * (m.share?.(w, i, src, els, at, scale, spell) ?? 1),
     unhurt: (w, i) => (i >= MAX_SEATS && lordShut(w, i)) || (m.unhurt?.(w, i) ?? false),
     struck: (w, src, t, o) => blowsAtIce(w, src, t, o) ?? m.struck?.(w, src, t, o),
     noFreeze: (w, i) => isLord(w, i) || (m.noFreeze?.(w, i) ?? false),

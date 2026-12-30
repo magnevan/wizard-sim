@@ -96,7 +96,7 @@ describe('the land of the supper bell', () => {
     expect(stopPhase(w, 'watchgraves')).toBe(STOP_PHASE.won);
   });
   it('ends with the troll asleep by the washtub, whom nothing hurts, and the runaways and watchmen still there', () => {
-    const w = land(), b = w.bodies; devBell(w, true); const said = by(w, 'thursday', -2, 60, 3); said.push(...by(w, 'thursday-0', 0, 2.4, 9)); expect(taleEnded(w)).toBe(true);
+    const w = land(), b = w.bodies; devBell(w, true); const said = by(w, 'thursday', -2, 60, 3); said.push(...by(w, 'thursday-0', 0, 2.4, 18)); expect(taleEnded(w)).toBe(true);
     const i = trollRests(w); expect(i).toBeGreaterThan(0); expect(b.arch[i]).toBe(ARCH.bellTroll); expect(said).toContain('Every Thursday. My turn until I die.');
     const e = new Uint8Array(N_EL), hp = b.hp[i], x = b.x[i]; e[EL.fire - 1] = 5; applyHit(w, i, e, 0, { scale: 1, heal: false, scald: false, freeze: false, source: 0, dirX: 1, dirY: 0, push: 9, spell: true }); by(w, 'thursday', -2, 5, 1); expect(b.hp[i]).toBe(hp); expect(b.x[i]).toBeCloseTo(x, 3);
     for (const id of ['quilt', 'goatroad', 'trollhollow']) expect(stopPhase(w, id), id).toBe(STOP_PHASE.won); for (const id of ['dugin', 'watchgraves']) expect(stopPhase(w, id), id).not.toBe(STOP_PHASE.won);

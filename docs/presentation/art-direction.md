@@ -61,6 +61,7 @@ Shield, Arcane and Fire fit the rule as they stand in the game, and keep their a
 - Bodies share the goblins' and wizards' proportions: big heads and hands, short legs, simple faces, clear bright clothes. Not thin, and not realistic.
 - Each group is told apart by outline first, then by one main colour.
 - Early concepts may ignore this while an idea is being found. The drawing a model is made from may not.
+- Whoever speaks is drawn with a closed, relaxed mouth: the game opens it (`tools/faces/README.md`). One modelled open stays open.
 - Look at every design from the game's camera before modelling it. A wide brim hides a face from there, and a back is seen as often as a front.
 
 ![Six new enemies beside the wizard: skeleton, cultist, cult bruiser, masked priest, necromancer and dead knight](../reference/art-direction-2026-12-25-new-enemies.jpg)

@@ -9,6 +9,7 @@
  * to instance().
  */
 import * as THREE from 'three';
+import { faceFor, faceReady, liveFace, wearFace, type Talker } from './face-look';
 import { modelLoader } from '../world/gltf';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { installArms } from './wizard-arms';
@@ -50,6 +51,8 @@ export interface ModelMeta {
 export interface LivePose {
   /** The move goes round and round: its time going back is no cut. */
   loop?: boolean;
+  /** Asleep, whatever the move is: the eyes are shut (face-look.ts). */
+  asleep?: boolean;
   move: string; t: number; face: number; flash: boolean; move2?: string; t2?: number; w2?: number; seat?: TeamPal;
   /** A clip that moves only the one on its back, and where on it, s: over whatever the rest of it plays. */
   rider?: { move: string; t: number };
@@ -390,6 +393,8 @@ export interface Inst {
   /** How grey and how green it is, dead and up again (BodyUniforms.risen). */
   risen: { value: THREE.Vector2 };
   seat: Seat; soft: Soft[]; drops: Drop[]; carriers: Carrier[]; bowOf: THREE.Object3D | null; hands: [THREE.Object3D, THREE.Object3D] | null;
+  /** Their face and head, for talking and blinking (face-look.ts); none for the wizard, whose hat hides it. */
+  talker?: Talker;
   root: THREE.Group; shift: THREE.Group; turn: THREE.Group; body: THREE.Object3D; mixer: THREE.AnimationMixer;
   actions: Map<string, THREE.AnimationAction>; hips: THREE.Object3D | null; rest: THREE.Vector3; flash: { value: number };
   /** The upper arms (left, right), for the body's frame from its shoulders (placeGuard). */
@@ -458,7 +463,7 @@ export function model(slug: string): Model | null {
       for (const a of g.animations) addClip(clips, a);
       const m: Model = { scene: g.scene, clips, meta };
       if (lender) lend(m, lender, LENT[slug].clip, LENT[slug].prop);
-      models.set(slug, m);
+      models.set(slug, m); faceReady(slug);
       for (const look of Object.keys(meta.looks ?? {})) model(`${slug}~${look}`);   // before anybody wearing one is in view
     }).catch((e) => { console.warn('live3d: could not load', slug, e); models.set(slug, 'failed'); }));
   }
@@ -482,7 +487,7 @@ function lookOf(slug: string): Model | null {
       for (const s of look.shapes) mesh.morphTargetInfluences![mesh.morphTargetDictionary![s]] = 1;
     });
     scene.scale.set(look.build[0], look.build[1], look.build[0]);
-    models.set(slug, { ...body, scene });
+    models.set(slug, { ...body, scene }); faceReady(slug);
   }).catch((e) => { console.warn('live3d: could not load', slug, e); models.set(slug, body); }));
   return null;
 }
@@ -502,8 +507,10 @@ export function forgetFailed(slug: string): void { if (models.get(slug) === 'fai
 const node = (o: THREE.Object3D, name: string) => o.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name));
 const hexVec = (h: string) => new THREE.Vector3(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
 
-/** A posable copy of a model, dressed by `look` (the 3D view's litLook, or the model's own). */
-export function instance(slug: string, m: Model, look: Look): Inst {
+/** How many copies there have been: each blinks in its own time. */
+let people = 0;
+/** A posable copy of a model, dressed by `look` (the 3D view's litLook, or the model's own). `face`: whose face's shader it wears, by default its own. */
+export function instance(slug: string, m: Model, look: Look, faceOf = slug): Inst {
   const flash = { value: 0 }, tint = { value: new THREE.Color(1, 1, 1) };
   const original = look === 'original';
   const seat: Seat = { on: { value: 0 }, main: { value: new THREE.Vector3() }, trim: { value: new THREE.Vector3() } };
@@ -514,6 +521,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   const bearers: Inst['bearers'] = [];
   const PER_GUARD = new Set(['uHit', 'uOpen', 'uSize', 'uCoat', 'uCrest', 'uCut']);
   const dress = (src: SourceMat, fx = 0, inlay?: InlaySpec): THREE.Material => (look === 'original' ? src.clone() : look(src, u, fx, inlay));
+  const face = original ? undefined : faceFor(faceOf), who = people++;
   body.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -528,7 +536,7 @@ export function instance(slug: string, m: Model, look: Look): Inst {
       for (const k of Object.keys(shared)) if (!PER_GUARD.has(k)) own.uniforms[k] = shared[k];
       if (own.uniforms.inlCode) own.uniforms.inlCode = guardInlay;
       mesh.material = own;
-    } else mesh.material = dress(src, fxModeOf(src.name ?? ''), spec);
+    } else { mesh.material = dress(src, fxModeOf(src.name ?? ''), spec); if (face && (mesh as THREE.SkinnedMesh).isSkinnedMesh) wearFace(mesh.material, face); }
     mesh.frustumCulled = false;
     if (!original && partIs(o, HIDDEN)) mesh.visible = false;
   });
@@ -605,7 +613,8 @@ export function instance(slug: string, m: Model, look: Look): Inst {
   bones.forEach((o, j) => { o.quaternion.toArray(rawQ, j * 4); o.position.toArray(rawP, j * 3); });
   const core = slug === 'wizard' ? node(body, 'focus_orb') as THREE.Mesh | undefined : undefined;
   const socket = node(body, 'lash_socket');
-  return { core, socket, tint, wet, frozen, thaw, risen, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, weaponInlay, guardInlay, bearers, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
+  const talker = original || slug === 'wizard' ? undefined : { who, root, head: body.getObjectByName('Head'), face };
+  return { talker, core, socket, tint, wet, frozen, thaw, risen, seat, soft, drops, carriers, bowOf, hands, arms, pin, root, shift, turn, body, mixer, actions, hips, rest, flash, bow, weaponInlay, guardInlay, bearers, blendNodes: [...bones, ...soft.map((s) => s.node)], nBones: bones.length, rawQ, rawP };
 }
 
 // ---- blended transitions (inertialization) ---------------------------------------------------------------------------------------
@@ -882,6 +891,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   else if (p.move !== 'rise') for (const d of inst.drops) d.lay = undefined;
   if (p.move === 'rise') liftGuard(inst, ease(Math.min(1, Math.max(0, (p.t - GUARD_LIFT[0]) / (GUARD_LIFT[1] - GUARD_LIFT[0])))));
   if (p.knock !== undefined || p.move === 'rise') floorProps(inst);
+  if (inst.talker) liveFace(inst.talker, p.move, p.t, inst.frozen.value > 0, p.asleep);
 }
 
 /** Plays exactly these clips, each at its weight and time (update(0) applies them). */

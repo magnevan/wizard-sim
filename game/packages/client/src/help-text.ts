@@ -44,9 +44,9 @@ const PLAIN: Partial<Record<Element, Record<'force' | 'area' | 'place' | 'conjur
     conjure: ['A short blast of fire that sets everyone in front of you alight.'],
   },
   cold: {
-    force: ['Sprays frost that slows enemies more the longer it hits them.', 'Wet enemies freeze solid.'],
+    force: ['Sprays frost that slows enemies more the longer it hits them.', 'Wet enemies freeze solid. It puts out fires.'],
     area: ['A ring of frost bursts out and slows everyone around you a lot.'],
-    place: [`Freezing fog at the cursor slows whoever stands in it for ${S(SHAPES.patchLife)}.`, 'It turns puddles under it to ice.'],
+    place: [`Freezing fog at the cursor slows whoever stands in it for ${S(SHAPES.patchLife)}.`, 'It turns puddles under it to ice and puts out fires.'],
     conjure: ['A short blast of frost that slows everyone in front of you.'],
   },
   lightning: {
@@ -68,7 +68,7 @@ const PLAIN: Partial<Record<Element, Record<'force' | 'area' | 'place' | 'conjur
     conjure: ['A tremor runs along the ground in a straight line in front of you.', 'It often knocks people down.'],
   },
   ice: {
-    force: ['Hold to pour sharp ice at the cursor, even from far away.', 'More Ice fires faster.'],
+    force: ['Hold to pour sharp ice at the cursor, even from far away.', 'More Ice fires faster. It puts out fires where it lands.'],
     area: ['A ring of ice spikes stabs everyone around you.'],
     place: [`Covers the ground at the cursor in ice spikes for ${S(SHAPES.caltropLife)}.`, 'They stab with every step. Standing still is safe.'],
     conjure: ['A short blast of ice that stabs everyone in front of you.'],

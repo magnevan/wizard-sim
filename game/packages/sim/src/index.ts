@@ -43,6 +43,7 @@ export { ALLY_PICK, BIND, arcShape, dismissShieldAt, spreadOver, bindingComing, 
 export { chargeCap, chargeOf, clipRay, walkOf } from './walls';
 export { canStand, clearWay, hasWay } from './nav';
 export { keepsGround, quiet } from './quiet';
+export { keepRoad, roadOf, roadShape, type KeptRoad, type KeptSeat } from './journey';
 export { step } from './step';
 export { baskingIn, charging, windupOf, looseArrow, lostInSteam, slamRolling } from './enemies';
 export { MAX_BLAZES, burning, douseBlazes, kindle, newestBlaze, type Blazes } from './blazes';
@@ -150,7 +151,7 @@ export { WATCH, watchFires, watchOn, watchShade } from './watch-fires';
 export { WOLF_PHASE, WOLVES, holdsFire, isGreyWolf, wolfPhase, wolvesNow, type WolfNow } from './wolves';
 export { DEER, DEER_COUNT, ROAD_DEER, roadDeerNow, type RoadDeerNow } from './road-deer';
 export { LAMPS, antlered, byStones, herdOut, inLamps, longShadow, shadowless } from './lamps';
-export { LONG_FURROW, bellLine, bellTaken, bellTakenAt, farmSite, hooks, isFurrowLand, loadBurnt, offLoad, onLoad, oxByHook, oxHome, oxHomeAt, wellArm } from './furrow-land';
+export { LONG_FURROW, bellLine, bellTaken, bellTakenAt, farmSite, hooks, isFurrowLand, loadBurnt, offLoad, onLoad, oxByHook, oxHome, oxHomeAt, perch, wellArm } from './furrow-land';
 export { MAX_FERNS, MAX_ROOTS, ROOT_IS, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_SAYS, YOKE_TALK, rootFrom, rootSide, rootsCut, startYoke, yokeHolds, yokeHome, yokeLine, yokeNow, yokeOn, yokeOpen, yokeSite, yokeWantsHook, type YokeFern, type YokeNow, type YokeRoot, type YokeSite } from './furrow-yard';
 export { DOORS, DOOR_IS, FORM, MAX_DOORS, carriesDoor, doorNow, doorsNow, doorsUp, formNow, hitsDoor, insideRing, layForm, ringPlace, ringR, ringEdge, type DoorNow, type FormNow } from './doors';
 export { DOOR_AT, OATH, OATH_PHASE, OATH_SAYS, fellNow, holds, hornNow, isKing, oathLine, oathNow, oathOn, type OathNow, type OathSite } from './oath-king';
@@ -158,7 +159,7 @@ export { SLAB, SLAB_MOVE, slabCovers, slabNow, type SlabNow } from './oath-door'
 export { MARCH, drumBeats, marchNow, marches, type MarchNow } from './oath-march';
 export { HANDS, MOVE, SWORD, kingNow, type KingNow, type Move } from './oath-sword';
 export { OATH_LAND, behindStone, bringsDoor, devOath, doorsSaved, goesUp, hasGone, inHonour, inOath, knightsWon, landDrum, nearOath, oathKneels, oathLandLine, strokes, swornBody, swornNo, type GoesUp } from './oath-land';
-export { SWORN } from './oath-tale';
+export { BRIDE, SWORN } from './oath-tale';
 export { OATH_ROOM, ROW_PHASE, oathSite, rowPhase } from './oath';
 export { BELL, BELL_PHASE, BELL_SAYS, LINK as BELL_LINK, SPOT as BELL_SPOT, cookLine, bellOn, isCook, isPlace as isBellPlace, isTroll, type Bell, type BellSite } from './bell';
 export { archesNow, type ArchNow } from './bell-chain';

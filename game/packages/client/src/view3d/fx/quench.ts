@@ -1,5 +1,5 @@
 /**
- * Steam where a Water spray puts burning floor out (sim surfaces.ts quenchDrop, EV.quench): the same puff as a torch that
+ * Steam where Water or Cold puts burning floor out (sim surfaces.ts quench, EV.quench): the same puff as a torch that
  * Water beat (torchbearers.ts), one for each patch the sim tells of.
  */
 import * as THREE from 'three';

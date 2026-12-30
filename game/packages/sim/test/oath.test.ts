@@ -46,6 +46,14 @@ describe('doors the dead carry', () => {
     hits(w, a.k, 1); run(w, 2); expect(doorNow(w, a.k)!.burnt).toBe(0);
     run(w, T(DOORS.soaked)); hits(w, a.k, 1); run(w, 2); expect(doorNow(w, a.k)!.burnt).toBeGreaterThan(0);
   });
+  it('are put out by Cold or Ice, which soak nothing: they catch again', () => {
+    for (const el of ['cold', 'ice'] as const) {
+      const w = walking(), [a] = ring(w);
+      hits(w, a.k, 1); run(w, 10); hits(w, a.k, 0, 0, 0, +(el === 'cold'), +(el === 'ice')); run(w, 2);
+      expect(doorNow(w, a.k), el).toMatchObject({ is: DOOR_IS.up, burnt: 0, soaked: false, frozen: false });
+      hits(w, a.k, 1); run(w, 2); expect(doorNow(w, a.k)!.burnt, el).toBeGreaterThan(0);
+    }
+  });
   it('fall flat from Earth, and are lifted again unless whoever carried them fell', () => {
     const w = walking(), [a, b] = ring(w);
     hits(w, a.k, 0, 0, 1); hits(w, b.k, 0, 0, 1); run(w, 2);

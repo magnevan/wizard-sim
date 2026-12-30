@@ -70,6 +70,8 @@ export class Hud3D {
   private readonly waves: WavePanel;
   /** What somebody near is saying, by their head (DOM). */
   private readonly spoken: Captions;
+  /** What somebody out there is saying (captions.ts). */
+  get said(): Captions['said'] { return this.spoken.said; }
   /** Is that seat's wizard this screen's (View3D.isLocal)? */
   isLocal: (seat: number) => boolean = () => true;
   /** The friend the view is with while this screen's wizard is out (friend-look.ts), or -1. */

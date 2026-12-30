@@ -75,12 +75,12 @@ function knockers(w: World, site: BellSite): void {
     knockerNext(w, a, k, i);
   }
 }
-/** The one at hammer k, body i: he waits until it is time again, goes there, and begins. */
-export function knockerNext(w: World, a: { x: number; y: number }, k: number, i: number): void {
+/** The one at hammer k, body i: he waits until it is time again, goes there, and begins from `reach` u of its spot. */
+export function knockerNext(w: World, a: { x: number; y: number }, k: number, i: number, reach = 0.8): void {
   const st = w.bell!.state, b = w.bodies;
   if (st[S.kT + k] > 0) st[S.kT + k]--;
   if (st[S.kDoes + k] === 2 && !st[S.kT + k]) st[S.kDoes + k] = 0;
-  if (st[S.kDoes + k] === 0 && !st[S.kT + k] && len(b.x[i] - a.x - SPOT.x, b.y[i] - a.y - SPOT.y) < 0.8) { st[S.kDoes + k] = 1; b.face[i] = 0.62; }
+  if (st[S.kDoes + k] === 0 && !st[S.kT + k] && len(b.x[i] - a.x - SPOT.x, b.y[i] - a.y - SPOT.y) < reach) { st[S.kDoes + k] = 1; b.face[i] = 0.62; }
 }
 /** The wrapped link is something to hit. */
 export function wraps(w: World, site: BellSite): void {

@@ -10,6 +10,8 @@ import type { Place, Stop } from './trip-stops';
 
 const A = 0, O = 1;
 const LEVY = ARCH.skeleton;
+/** Where w.oath.land (oath-land.ts) has a bit for each knight that has been won. */
+export const WON_BITS = 0;
 
 export const OATH_TALE: Tale = {
   opens: 'calm-ingrid',
@@ -32,7 +34,7 @@ export const OATH_TALE: Tale = {
   after: {
     'calm-steinar': { first: [[{ by: A, text: "I've cut new ones. They say how far it is. That's all they do.", secs: 4.6 }]], words: ["They say how far it is. That's all they do."] },
     'calm-berta': { first: [[{ by: A, text: 'Not a sound. I slept till noon.', secs: 3 }]], words: ['Not a sound. I slept till noon.'] },
-    besieged: { first: [[{ by: A, text: 'There goes Ingrid. Look at them all, with their swords up!', secs: 4 }]], tells: [], words: ['We never knew there was anybody under that hill.'] },
+    besieged: { first: [[{ by: A, text: 'There goes Ingrid! Go and look at them, with their swords up!', secs: 4, knights: true }, { by: A, text: 'There goes Ingrid, down the street and back. She says it was a small wedding she wanted.', secs: 4.8, knights: false }]], tells: [], words: ['We never knew there was anybody under that hill.'] },
   },
 };
 
@@ -84,11 +86,13 @@ export function oathStops(goesRound: number, works: number): readonly Stop[] {
 
 const NOWHERE = { by: A, text: '', secs: 0 } as const;
 const says = (text: string, secs: number): Pick<Crowd, 'first' | 'words'> => ({ first: [[{ by: A, text, secs }]], words: [text] });
+/** Ingrid's number in the client's TRIP_FOLK: the innkeeper's body (7) in a paint of her own. */
+export const BRIDE = 24;
 export const OATH_CROWDS: readonly Crowd[] = [
-  { id: 'calm-ingrid', caught: [], calm: true, stays: true, cast: [5], names: ['Ingrid'], when: 'before', ...says("Everybody is over there. I'm over here. With the cake.", 4.2), tells: [], else: NOWHERE, gift: [] },
+  { id: 'calm-ingrid', caught: [], calm: true, stays: true, cast: [BRIDE], names: ['Ingrid'], when: 'before', ...says("Everybody is over there. I'm over here. With the cake.", 4.2), tells: [], else: NOWHERE, gift: [] },
   { id: 'calm-steinar', caught: [], calm: true, stays: true, rooted: true, cast: [3], names: ['Steinar'], ...says('They were just lying there! Five of them, all the same size!', 4.4), tells: [], else: NOWHERE, gift: [] },
   { id: 'calm-aksel', caught: [], calm: true, stays: true, cast: [0], names: ['Aksel'], when: 'before', ...says('He knocked first. Then he took the door.', 3.6), tells: [], else: NOWHERE, gift: [] },
   { id: 'calm-berta', caught: [], calm: true, stays: true, cast: [2], names: ['Berta'], ...says('Good King Sverre? He knocks sometimes. We thought it was friendly.', 4.8), tells: [], else: NOWHERE, gift: [] },
-  // (they walk between the knights: view3d/oath-land.ts has the swords raised)
-  { id: 'calm-wedding', caught: [], calm: true, stays: true, rooted: true, cast: [5, 0], names: ['Ingrid', 'Aksel'], when: 'after', first: [[{ by: A, text: 'It was dry. Nobody said a word.', secs: 3 }, { by: O, text: 'They came to the wedding. I never even asked them.', secs: 4 }]], words: ['It was dry. Nobody said a word.', "I've got my door back. It has a dent in it now."], tells: [], else: NOWHERE, gift: [] },
+  // (they walk down the street between the knights and back: view3d/oath-people.ts has the swords raised)
+  { id: 'calm-wedding', caught: [], calm: true, stays: true, rooted: true, aisle: 'wedding-aisle', cast: [BRIDE, 0], names: ['Ingrid', 'Aksel'], when: 'after', first: [[{ by: A, text: 'It was dry. Nobody said a word.', secs: 3 }, { by: O, text: 'They came to the wedding. I never even asked them.', secs: 4, knights: true }, { by: O, text: 'She came to the wedding. I never even asked her.', secs: 4, knights: false }]], words: ['It was dry. Nobody said a word.', "I've got my door back. It has a dent in it now."], tells: [], else: NOWHERE, gift: [] },
 ];

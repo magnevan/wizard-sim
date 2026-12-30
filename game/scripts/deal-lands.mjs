@@ -97,11 +97,12 @@ async function worker() {
   const { registerRoom } = await server.ssrLoadModule('/packages/sim/src/world.ts'), { landFaults, roadFaults } = await server.ssrLoadModule('/packages/sim/test/road-check.ts'), { room: world, walk } = await server.ssrLoadModule('/packages/sim/test/trip-walk.ts');
   const { inBell, inOath, isFurrowLand, stopsNow } = await server.ssrLoadModule('/packages/sim/src/index.ts'), { bringHome } = await server.ssrLoadModule('/packages/sim/test/furrow-walk.ts'), { playOath } = await server.ssrLoadModule('/packages/sim/test/oath-land-walk.ts'), { playBell } = await server.ssrLoadModule('/packages/sim/test/bell-land-walk.ts');
   // (`named`: a land somebody asked for by its id is played by one wizard alone as well, and all of it: a few minutes each)
-  const sim = (def, step, named) => {
+  const sim = (def, step, named, played = false) => {
     registerRoom(def.id, def);
     const stops = () => stopsNow(world(1, undefined, 3, def.id)).map((s) => s.id);
     if (isWide(def.id)) { const no = landFaults(world(1, undefined, 3, def.id))[0]; if (no) return { no }; const oath = inOath(world(1, undefined, 3, def.id));
-      if (oath) { const walks = []; for (const n of named ? [1, 2] : [2]) { step(); const r = playOath(def.id, n, named ? {} : { skip: ['crossfire', 'hold', 'apiary'] }); if (!r.ended) return { no: `${n} on the land of the oath: ${r.why}` }; walks.push({ n, ...r }); } return { stops: stops(), oath: walks }; }
+      if ((oath || inBell(world(1, undefined, 3, def.id))) && played) return {}; // (its story takes test wizards minutes, and they had it to its end when the land was dealt)
+      if (oath) { const walks = []; for (const n of named ? [1, 2] : [2]) { step(); const r = playOath(def.id, n, named ? {} : { skip: ['crossfire', 'hold', 'apiary'] }); if (!r.ended) return { no: `${n} on the land of the oath: ${r.why}` }; const lost = r.places.filter((p) => !p.won).map((p) => p.id); if (lost.length) return { no: `${n} on the land of the oath never won ${lost.join(', ')}` }; walks.push({ n, ...r }); } return { stops: stops(), oath: walks }; }
       if (inBell(world(1, undefined, 3, def.id))) { const walks = []; for (const n of named ? [1, 2] : [2]) { step(); const r = playBell(def.id, n); if (!r.ended) return { no: `${n} on the land of the supper bell: ${r.why}` }; walks.push({ n, ...r }); } return { stops: stops(), oath: walks }; }
       if (!isFurrowLand(world(1, undefined, 3, def.id))) return { stops: stops() }; const r = bringHome(def.id); return r.home ? { stops: stops(), led: r } : { no: `the ox isn't brought home: ${r.why}` }; }
     const faults = roadFaults(world(1, undefined, 3, def.id));
@@ -113,8 +114,9 @@ async function worker() {
   };
   process.on('message', async (ask) => {
     if (!ask) { await server.close(); process.exit(0); }
-    if (ask.check) { const id = ask.check; let tried; try { tried = sim(JSON.parse(readFileSync(join(OUT, `${id}.json`), 'utf8')).room); } catch (e) { tried = { no: String(e.message ?? e) }; } return process.send({ id, no: tried.no }); }
-    const { id, story, told, named } = ask; process.send({ id, story, ...(await deal(id, story, told, (def, step) => sim(def, step, named), () => process.send({ step: id })).catch((e) => ({ no: String(e.message ?? e) }))) });
+    const { id = ask.check, story, told, named } = ask, step = () => process.send({ step: id });
+    if (ask.check) { let tried; try { tried = sim(JSON.parse(readFileSync(join(OUT, `${id}.json`), 'utf8')).room, () => {}, false, true); } catch (e) { tried = { no: String(e.message ?? e) }; } return process.send({ id, no: tried.no }); }
+    process.send({ id, story, ...(await deal(id, story, told, (def, on) => sim(def, on, named), step).catch((e) => ({ no: String(e.message ?? e) }))) });
   });
   process.send({ ready: true });
 }

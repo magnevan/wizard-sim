@@ -16,7 +16,7 @@ import { strewFinds } from './finds.mjs';
 import { dressLand, landOf } from './lands.mjs';
 import { layOldWood, oldWood } from './old-wood.mjs';
 import { furrowCamp, furrowYard, planFurrow, tellFurrow } from './furrow-land.mjs';
-import { HOLLOW, cutUp, hollowShut, hollowUp, planOath, tellOath } from './oath-land.mjs';
+import { HOLLOW, OATH_EDGE, cutUp, hollowShut, hollowUp, planOath, tellOath } from './oath-land.mjs';
 import { STRONGHOLD, planBell, strongShut, strongUp, tellBell } from './bell-land.mjs';
 import { ODD, ODD_FROM, REACH, SIGNS, TROUBLES, dealTroubles, farFor } from './land-story.mjs';
 import { PLACES } from './roads.mjs';
@@ -416,6 +416,7 @@ const nodeFree = (p, r) => nodes.every((n) => dist(at2(n), p) > r + 6);
 function room(id, e, i, apart = APART) {
   const s = spotOn(id, e, i), c = [s.x, s.y], half = (s.r + 8) / 2;
   if (i - half < 3 || i + half > e.pts.length - 4 || s.far < 60 || early(id, e, i)) return null;
+  if (trouble.name === 'oath' && Math.min(s.x - x0, x0 + W * G - s.x, s.y - y0, y0 + H * G - s.y) < OATH_EDGE) return null;
   if (id === 'hold' && Math.abs(s.ux) < 0.85) return null; // (its gate looks down the screen, so the road has to run across it)
   if (s.on !== undefined && PLACES[id].on === 'slope') { if (!e.ramps.some((r) => r.to > r.from && Math.abs(r.i + Math.round((s.r + LEN / 2 - 6) / 2) - i) < 3)) return null; } else if (e.ramps.some((r) => Math.abs(r.i - i) * 2 < s.r + LEN / 2 + 6)) return null;
   if (ramps.some((r) => r.e !== e && dist([r.x, r.y], c) < s.r + LEN) || decks.some((d) => dist([d.x, d.y], c) < s.r + d.half * 2 + 2) || !nodeFree(c, s.r)) return null;

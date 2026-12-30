@@ -233,7 +233,7 @@ function tickFires(w: World): void {
     if (on !== SURF.none) w.trip!.fires[n] = on === SURF.fire ? 0 : 1;
   });
 }
-/** So does Water or Fire that a wizard sends over one. */
+/** So does Water, Cold or Fire that a wizard sends over one. */
 function sweptFires(w: World, el: number, reaches: (x: number, y: number) => boolean): void {
   firesOf(w).forEach((m, n) => { if (m && reaches(m.x, m.y)) w.trip!.fires[n] = +(el !== EL.fire); });
   sweptWatch(w, el, reaches);
@@ -1171,6 +1171,7 @@ function director(w: World): void {
     if (k === OLDSTONES) { tickStones(w); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } continue; }
     if (k === FORT || k === MINE || k === PIT || k === DROWNED) { if (k === FORT ? inWar(w) : k === MINE ? inClass(w) : k === PIT ? inSun(w) : inLakeTale(w)) { tickOwn(w, k, k === FORT ? fortPhase(w) : k === MINE ? minePhase(w) : k === PIT ? pitPhase(w) : lakePhase(w)); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } } continue; }
     const sworn = w.oath ? oathPhase(w, k) : w.bell ? bellPhase(w, k) : undefined;
+    if (sworn === STOP_PHASE.won && !t.stops[slot(k, SS.met)]) { t.stops[p] = STOP_PHASE.won; continue; } // (they left when he fell, and nobody had met them)
     if (sworn !== undefined) { tickOwn(w, k, sworn); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } continue; }
     if (k < STOPS.length && isCalm(STOPS[k])) { t.stops[p] = STOP_PHASE.won; continue; }
     const own = w.furrow ? furrowStop(w, k) : undefined;

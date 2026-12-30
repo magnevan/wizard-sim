@@ -239,7 +239,7 @@ export function withSun(m: Mode): Mode {
     press: (w, inputs) => { if (w.sun) presses(w, inputs); m.press?.(w, inputs); },
     director: (w) => { m.director(w); if (w.sun) tickLand(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.sun ? [w.sun] : [])],
-    share: (w, i, src) => (w.sun ? sunTakes(w, i) : 1) * (m.share?.(w, i, src) ?? 1),
+    share: (w, i, src, els, at, scale, spell) => (w.sun ? sunTakes(w, i) : 1) * (m.share?.(w, i, src, els, at, scale, spell) ?? 1),
     unhurt: (w, i) => (i >= MAX_SEATS && sunShut(w, i)) || (m.unhurt?.(w, i) ?? false),
     noFreeze: (w, i) => isSunPriest(w, i) || (m.noFreeze?.(w, i) ?? false),
     spares: (w, i) => (!!w.sun && (sunSpares(w, i) || (!!w.trip!.stop[i] && quits(w, i)))) || (m.spares?.(w, i) ?? false),

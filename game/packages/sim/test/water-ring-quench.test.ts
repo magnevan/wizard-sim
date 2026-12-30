@@ -12,7 +12,7 @@ function cast(els: El[], how: 'ring' | 'burst' | 'place', on: number = EL.fire, 
   floorDisc(w, x - far, y, 0.6, on);
   let puffs = 0;
   for (let t = 0; t < 90; t++) {
-    const me: PlayerInput = { ...NO_INPUT, aimX: Math.round((how === 'ring' ? 0 : how === 'place' ? far : 3) / AIM_UNIT), press0: els[t] ? elementId(els[t]) : 0, buttons: t !== 6 ? 0 : how === 'place' ? BTN.area : BTN.weapon };
+    const me: PlayerInput = { ...NO_INPUT, aimX: Math.round((how === 'ring' ? 0 : how === 'place' ? far : 3) / AIM_UNIT), press0: els[t] ? elementId(els[t]) : 0, buttons: t !== 12 ? 0 : how === 'place' ? BTN.area : BTN.weapon };
     step(w, Array.from({ length: MAX_SEATS }, (_, i) => (i ? NO_INPUT : me)));
     puffs += w.events.filter((e) => e.kind === 'note' && e.ev === EV.quench).length;
   }
@@ -40,8 +40,34 @@ describe('a Water ring or burst on burning floor', () => {
   it('fire out of its reach burns on', () => {
     expect(cast(['water'], 'ring', EL.fire, 6)).toEqual({ east: SURF.fire, west: SURF.fire, puffs: 0 });
   });
+  // why: design/2026-12-30-cold-puts-out-fire
+  it('Cold does the same in a ring, a burst and a delayed blast', () => {
+    const ring = cast(['cold'], 'ring');
+    expect(ring).toMatchObject({ east: SURF.none, west: SURF.none });
+    expect(ring.puffs).toBeGreaterThan(1);
+    expect(cast(['cold'], 'burst')).toMatchObject({ east: SURF.none, west: SURF.fire });
+    expect(cast(['earth', 'cold'], 'place', EL.fire, 6)).toMatchObject({ east: SURF.none, west: SURF.fire });
+  });
+  it('so does Ice in a ring, a burst and as caltrops, but not with Fire in it', () => {
+    expect(cast(['water', 'cold'], 'ring')).toMatchObject({ east: SURF.none, west: SURF.none });
+    expect(cast(['water', 'cold'], 'burst')).toMatchObject({ east: SURF.none, west: SURF.fire });
+    expect(cast(['water', 'cold'], 'place', EL.fire, 6)).toMatchObject({ east: SURF.none, west: SURF.fire });
+    expect(cast(['water', 'cold', 'fire'], 'burst').puffs).toBe(0);
+  });
+  it('a freezing fog puts fire out, lays no ice, and lets none burn in it while it lasts', () => {
+    const r = cast(['cold'], 'place', EL.fire, 6);
+    expect(r).toMatchObject({ east: SURF.none, west: SURF.fire });
+    expect(r.puffs).toBeGreaterThan(0);
+    const w: World = createWorld(1, 1, { room: 'practice' }), x = w.bodies.x[0] + 6, y = w.bodies.y[0];
+    grantRoute(w, EL.cold, 4);
+    for (let t = 0; t < 60; t++) step(w, [{ ...NO_INPUT, aimX: Math.round(6 / AIM_UNIT), press0: t ? 0 : EL.cold, buttons: t === 6 ? BTN.area : 0 }]);
+    floorDisc(w, x, y, 0.6, EL.fire);
+    expect(surfAt(w, x, y)).toBe(SURF.fire);
+    for (let t = 0; t < 31; t++) step(w, [NO_INPUT]);
+    expect(surfAt(w, x, y)).toBe(SURF.none);
+  });
   it('leaves fire to every other element and to steam, and ice to Water', () => {
-    for (const els of [['cold'], ['earth'], ['water', 'fire']] as El[][]) for (const how of ['ring', 'burst'] as const) {
+    for (const els of [['earth'], ['water', 'fire']] as El[][]) for (const how of ['ring', 'burst'] as const) {
       expect(cast(els, how), els.join('+')).toEqual({ east: SURF.fire, west: SURF.fire, puffs: 0 });
     }
     expect(cast(['water'], 'ring', EL.cold)).toEqual({ east: SURF.ice, west: SURF.ice, puffs: 0 });

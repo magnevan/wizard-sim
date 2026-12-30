@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-29
 topic: Spell grammar and elements
+fights: [shields]
 ---
 # Stone armour stands beside your other ward
 

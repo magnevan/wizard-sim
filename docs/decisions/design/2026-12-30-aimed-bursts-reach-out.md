@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-30
 topic: Spell grammar and elements
+fights: [spells]
 ---
 # An aimed burst reaches past the ring, and Earth's line always goes its full length
 

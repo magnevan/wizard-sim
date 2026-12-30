@@ -50,6 +50,7 @@
     "clips": "node scripts/clips.mjs",
     "run-stats": "node scripts/run-stats.mjs",
     "fight-ratings": "node tools/challenges/ratings.mjs",
+    "fight-log": "node tools/challenges/log.mjs",
     "check:webrtc": "npm run build && node scripts/lobby-e2e.mjs --webrtc",
     "check:lobby": "npm run build && node scripts/lobby-e2e.mjs",
     "check:net3d": "npm run build && node scripts/net-e2e.mjs --gpu",

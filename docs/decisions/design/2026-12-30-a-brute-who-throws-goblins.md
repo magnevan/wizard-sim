@@ -2,6 +2,8 @@
 status: accepted
 date: 2026-12-30
 topic: Enemies
+fights: [he-throws]
+fights-line: A brute throws goblins, in this fight only
 ---
 # A brute who throws goblins, in one rated fight as a trial
 

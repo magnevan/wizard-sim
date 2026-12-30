@@ -2,6 +2,7 @@
 status: accepted       # proposed (waiting for the user) | accepted | superseded | rejected
 date: YYYY-MM-DD       # the day it was decided; the file name starts with it
 topic: Spell grammar and elements   # one of TOPICS.design in tools/docs-check/decisions.mjs
+# fights: [archer, runes]   # only if it changes how fights go: what it touches (README.md, "Changes that a fight feels")
 # supersedes: [design/YYYY-MM-DD-slug]
 # superseded-by: [design/YYYY-MM-DD-slug]
 ---

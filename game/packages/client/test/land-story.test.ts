@@ -34,8 +34,8 @@ describe("a land's trouble", () => {
   });
 
   it('the dark town is only where the lamps went out, and a fight on a bridge only where there are goblins', () => {
-    for (const [name, t] of Object.entries(TROUBLES)) { expect([...t.tracks, ...t.roads].includes('town')).toBe(false); if (t.cause === 'town') expect(name).toBe('lamps'); if (t.roads.includes('bridge')) expect(t.tracks.some((id) => ['camp', 'fort', 'lake', 'hollow'].includes(id))).toBe(true); }
-    // (or where the dead king's levy hold it: the hollow)
+    for (const [name, t] of Object.entries(TROUBLES)) { expect([...t.tracks, ...t.roads].includes('town')).toBe(false); if (t.cause === 'town') expect(name).toBe('lamps'); if (t.roads.includes('bridge')) expect(t.tracks.some((id) => ['camp', 'fort', 'lake', 'hollow', 'stronghold'].includes(id))).toBe(true); }
+    // (or where the dead king's levy hold it, the hollow, or the Cook's people, the stronghold)
     // (without room for the town, the camp that is there already is a chief's)
     expect(TROUBLES.lamps.tracks).toContain('camp');
     expect(TROUBLES.chief.cause).toBe('camp');
@@ -63,7 +63,7 @@ describe("a land's trouble", () => {
 
   it('villages at peace have nobody to fight', () => {
     const calm = STOPS.filter(isCalm);
-    expect(calm.map((s) => s.id)).toEqual(['calm', 'calm2', 'calm-cart', 'calm-home', 'calm-gate', 'calm-leaving', 'calm-gate-left', 'calm-back', 'calm-barn', 'calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there', 'calm-egil', 'calm-egil-still', 'calm-turid', 'calm-jostein', 'calm-asta', 'calm-runner', 'calm-tormod', 'calm-borghild', 'calm-eskil', 'calm-tormod-there', 'calm-solfrid', 'calm-poles', 'calm-gaute', 'calm-vidar', 'calm-liv', 'calm-liv-home', 'calm-reidar', 'calm-arvid', 'calm-ragna', 'calm-supper', 'calm-hill', 'calm-ingrid', 'calm-steinar', 'calm-aksel', 'calm-berta', 'calm-wedding']);
+    expect(calm.map((s) => s.id)).toEqual(['calm', 'calm2', 'calm-cart', 'calm-home', 'calm-gate', 'calm-leaving', 'calm-gate-left', 'calm-back', 'calm-barn', 'calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there', 'calm-egil', 'calm-egil-still', 'calm-turid', 'calm-jostein', 'calm-asta', 'calm-runner', 'calm-tormod', 'calm-borghild', 'calm-eskil', 'calm-tormod-there', 'calm-solfrid', 'calm-poles', 'calm-gaute', 'calm-vidar', 'calm-liv', 'calm-liv-home', 'calm-reidar', 'calm-arvid', 'calm-ragna', 'calm-supper', 'calm-hill', 'calm-ingrid', 'calm-steinar', 'calm-aksel', 'calm-berta', 'calm-wedding', 'calm-kaja', 'calm-sigurd', 'calm-anders', 'calm-gunvor', 'calm-torleif', 'calm-thursday']);
     // (all but the first two are people of a story, stood by region-scene.mjs beside a road and in a village, not places of their own)
     for (const s of calm) { expect(s.who.length + s.more.length + s.crews.length).toBe(0); if (s.id === 'calm' || s.id === 'calm2') expect(places[s.id].on).toBe('end'); }
   });

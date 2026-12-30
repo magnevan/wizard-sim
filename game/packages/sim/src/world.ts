@@ -461,6 +461,8 @@ export const EV = {
    * is on its way and lands (`amount`: u round it); a lid flies off `who`; the ladle is taken; a pot of fire drops; they run; they run into something (1: the troll).
    */
   bellKnock: 127, bellThud: 128, bellStrip: 129, bellGateHit: 130, bellGateFalls: 131, bellWashed: 132, trollHits: 133, trollSulks: 134, trollEats: 135, bellGlass: 136, legBreaks: 137, towerFalls: 138, stewThrown: 139, stewLands: 140, lidsOff: 141, ladleGone: 142, potDrops: 143, lidsRush: 144, lidsCrash: 145,
+  // oath-land.ts: a sworn knight, `who`, is beaten and goes down on one knee
+  knightYields: 160,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

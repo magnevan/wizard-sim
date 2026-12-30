@@ -10,6 +10,7 @@ import { HOUR } from './day';
 import type { Saying } from './folk';
 import type { WearId } from './worn';
 import { FURROW_TALE } from './furrow-tale';
+import { OATH_TALE } from './oath-tale';
 import type { Crew } from './trip-stops';
 
 /** What a crowd says instead of its own; what is left out stays as it was. */
@@ -43,6 +44,7 @@ export interface Tale {
 const A = 0, O = 1;
 export const TALES: Readonly<Record<string, Tale>> = {
   furrow: FURROW_TALE,
+  oath: OATH_TALE,
   /** Goblins carry people off to a man at the old stones. They signed his book for their wages, and whoever is in it gets up again when he reads it out. */
   taking: {
     opens: 'calm-cart',

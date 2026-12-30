@@ -62,6 +62,7 @@ import { restart, STAG_PHASE, stagPhase } from './stag';
 import { inClass, mineAgain, mineFight, minePhase, withClass } from './class-land';
 import { fortFight, fortPhase, inWar, warAgain, withWar } from './war';
 import { pikeLeft } from './pike';
+import { oathAgain, oathFight, oathLandLine, oathPhase, withOath } from './oath-land';
 import { inLakeTale, lakeAgain, lakeFight, lakeLeaves, lakeLets, lakePhase, withLake } from './lakeside';
 import { inSun, pitAgain, pitFight, pitPhase, spadeSpent, sunHour, sunLandLine, sunSlept, sunTurns, sunWelcomes, withSun } from './sun-land';
 import { townHushed, TOWNSFOLK } from './townsfolk';
@@ -677,7 +678,7 @@ function packersLine(w: World, seats: readonly number[]): FolkLine | undefined {
   return undefined;
 }
 /** What somebody at a stop says for these screens (villagers have folkLine). */
-export const stopLine = (w: World, seats: readonly number[]): FolkLine | undefined => chairLine(w, seats) ?? barnLine(w, seats) ?? rickLine(w, seats, RICK_ROAD) ?? wardedLine(w, seats) ?? sunLandLine(w, seats) ?? bellLine(w, seats) ?? leadLine(w, seats) ?? packersLine(w, seats) ?? sackLine(w, seats, stopPhase(w, 'camp') === STOP_PHASE.won);
+export const stopLine = (w: World, seats: readonly number[]): FolkLine | undefined => chairLine(w, seats) ?? barnLine(w, seats) ?? rickLine(w, seats, RICK_ROAD) ?? wardedLine(w, seats) ?? sunLandLine(w, seats) ?? oathLandLine(w, seats) ?? bellLine(w, seats) ?? leadLine(w, seats) ?? packersLine(w, seats) ?? sackLine(w, seats, stopPhase(w, 'camp') === STOP_PHASE.won);
 /** s that somebody with a name has for a line, and u within which it is heard. */
 const LEADS = { secs: 4, d: 26 } as const;
 /** What somebody with a name in the story says as he, or another crew of his after him, notices the party. */
@@ -841,6 +842,8 @@ function tickStop(w: World, k: number): void {
     const crew = own[2];
     if (b.hp[i] + shadeBit(w, i) < b.maxHp[i] || sunTurns(w, k) || (!sunWelcomes(w, k) && wizardNear(w, ...looksFrom(w, i)) < (packs ? PACKS.sees : (s.crews[crew] ?? HELPERS).sees))) st[u] |= 1 << crew;
   }
+  // (a party that fell once everybody who was here from the start was beaten: nobody is left to see them come back, so those who follow them come when somebody stands there again)
+  if (!st[u] && st[slot(k, SS.fell)] && !left(w, k) && wizardNear(w, midOf(w, k)!.x, midOf(w, k)!.y) < HELPERS.near) s.crews.forEach((c, n) => { if (arrival(c) !== 2) st[u] |= 1 << n; });
   for (let c = 0; c < s.crews.length; c++) {
     const { near, follows: f } = s.crews[c], m = midOf(w, k)!;
     if (near && !(st[u] & (1 << c)) && wizardNear(w, m.x, m.y) < near) { st[u] |= 1 << c; if (arrival(s.crews[c]) === 2) bring(w, k, c); }
@@ -1024,7 +1027,8 @@ function townByDay(w: World): boolean {
 /** Would somebody at a point be in the stag's fight, the warlord's, Vidar's or the Landlord's? The first has no enemies to go by while the herd runs, and none of them has them in the road's own lists. */
 export function stonesFight(w: World, x: number, y: number): boolean {
   const m = stagPhase(w) === STAG_PHASE.fight ? midOf(w, OLDSTONES) : undefined;
-  return (!!m && len(x - m.x, y - m.y) < LAMPS.near) || fortFight(w, x, y) || mineFight(w, x, y) || lakeFight(w, x, y) || pitFight(w, x, y);
+  return (!!m && len(x - m.x, y - m.y) < LAMPS.near) || fortFight(w, x, y) || mineFight(w, x, y) || lakeFight(w, x, y) || pitFight(w, x, y)
+    || oathFight(w, x, y);
 }
 /** The old stones of the lamps' land: the fight is the stag's own (stag.ts), and the stop goes by it. */
 function tickStones(w: World): void {
@@ -1155,6 +1159,7 @@ function again(w: World): void {
   if (k === MINE) mineAgain(w);
   if (k === DROWNED) lakeAgain(w);
   if (k === PIT) pitAgain(w);
+  if (w.oath) oathAgain(w, k);
   if (k >= 0) { resetFight(w, k); ahead(w, -1); if (k === GATED && gateOpen(w)) won(w, k); } // (what the stone opened stays open, and nobody is left there)
   // (a stop with a far side has them get up on the side they fell nearer to)
   const far = k >= 0 && k < STOPS.length ? markerOf(w.def, `behind-${STOPS[k].id}`) : undefined, side = far && wizardFallen(w, far) < wizardFallen(w, markerOf(w.def, `before-${STOPS[k].id}`)!) ? 'behind' : 'before';
@@ -1196,6 +1201,9 @@ function director(w: World): void {
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
     if (k === OLDSTONES) { tickStones(w); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } continue; }
     if (k === FORT || k === MINE || k === PIT || k === DROWNED) { if (k === FORT ? inWar(w) : k === MINE ? inClass(w) : k === PIT ? inSun(w) : inLakeTale(w)) { tickOwn(w, k, k === FORT ? fortPhase(w) : k === MINE ? minePhase(w) : k === PIT ? pitPhase(w) : lakePhase(w)); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } } continue; }
+    const sworn = w.oath ? oathPhase(w, k) : undefined;
+    if (sworn === STOP_PHASE.won && !t.stops[slot(k, SS.met)]) { t.stops[p] = STOP_PHASE.won; continue; } // (they left when he fell, and nobody had met them)
+    if (sworn !== undefined) { tickOwn(w, k, sworn); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } continue; }
     if (k < STOPS.length && isCalm(STOPS[k])) { t.stops[p] = STOP_PHASE.won; continue; }
     const own = w.furrow ? furrowStop(w, k) : undefined;
     if (own) { if (own === 'over') won(w, k); continue; }
@@ -1530,7 +1538,7 @@ const from = (id: string, name: string, done: number, far: number): Checkpoint =
 });
 
 const ANOTHER = { room: 'wide' } as const;
-export const TRIP_MODE: Mode = withLake(withSun(withFurrow(withClass(withWar(withLamps(withEnemyMagic(withVillagers({
+export const TRIP_MODE: Mode = withOath(withLake(withSun(withFurrow(withClass(withWar(withLamps(withEnemyMagic(withVillagers({
   id: 'trip',
   shaping: true,
   hunts: true,
@@ -1566,7 +1574,7 @@ export const TRIP_MODE: Mode = withLake(withSun(withFurrow(withClass(withWar(wit
   won: (w, k) => w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won, met: (w, k) => w.trip!.stops[slot(k, SS.met)] === 1, laid: (w, k) => { const p = w.trip!.stops[slot(k, SS.phase)]; return p === STOP_PHASE.laid || p === STOP_PHASE.fight; },
   lurks, middle: midOf, tag: OUT, left: (w, id) => id === 'calm-turid' && bellTaken(w), // (she goes home, to wait for him there)
   town: { on: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.fight, won: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.won, inLight },
-})))), lurks))));
+})))), lurks)))));
 
 /** Every other road: what waits along it is for the party to find, so its starts part-way name none of it. */
 const farAlong = (id: string, name: string, share: number): Checkpoint => ({

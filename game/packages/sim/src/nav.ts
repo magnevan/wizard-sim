@@ -286,6 +286,7 @@ function stepsTo(w: World, goal: number): Int32Array {
       steps[n] = steps[c] + 1; todo[end++] = n;
     }
   }
+  workAdd('ways', end);
   if (ways.length >= WAYS_KEPT) ways.shift();
   ways.push({ terrain: w.terrain, dims: d, goal, steps });
   return steps;
@@ -341,10 +342,11 @@ function stepsIn(w: World, goal: number, r: number): (typeof nearWays)[number] {
   return made;
 }
 /** The smallest of those squares about (x, y) with a way from (ax, ay) in it, and the cell of it that is; undefined with none. */
-function nearSteps(w: World, ax: number, ay: number, x: number, y: number): [(typeof nearWays)[number], number] | undefined {
+function nearSteps(w: World, ax: number, ay: number, x: number, y: number, most = Infinity): [(typeof nearWays)[number], number] | undefined {
   const goal = gridY(w, y) * w.dims.gw + gridX(w, x), far = Math.max(Math.abs(ax - x), Math.abs(ay - y)) + NEAR_ROOM;
   for (const r of NEAR_WAYS) {
     if (far > r) continue;
+    if (r > most) break;
     const s = stepsIn(w, goal, r), c = (gridY(w, ay) - s.y0) * s.n + gridX(w, ax) - s.x0;
     // (somebody close to a wall stands on a cell marked as the wall's)
     if (s.steps[c] < INF || NBX.some((dx, q) => s.steps[c + NBY[q] * s.n + dx] < INF)) return [s, c];
@@ -359,7 +361,10 @@ export function wayNear(w: World, i: number, x: number, y: number): [number, num
   if (clearWay(w, b.x[i], b.y[i], x, y)) return [x, y];
   const found = nearSteps(w, b.x[i], b.y[i], x, y);
   if (!found) return wayTo(w, i, x, y);
-  const [s, from] = found;
+  return stepOn(w, ...found);
+}
+/** A few cells on from cell `from` of a square of steps. */
+function stepOn(w: World, s: (typeof nearWays)[number], from: number): [number, number] {
   let c = from;
   for (let k = 0; k < 3; k++) {
     let best = c;
@@ -367,6 +372,11 @@ export function wayNear(w: World, i: number, x: number, y: number): [number, num
     c = best;
   }
   return [centreX(w, (Math.floor(c / s.n) + s.y0) * w.dims.gw + (c % s.n) + s.x0), centreY(w, (Math.floor(c / s.n) + s.y0) * w.dims.gw + (c % s.n) + s.x0)];
+}
+/** wayTo for a spot close by, for somebody who walks on in every tick: it looks no further than the smallest square, and is undefined with no way in it. */
+export function wayBy(w: World, i: number, x: number, y: number): [number, number] | undefined {
+  const b = w.bodies, found = nearSteps(w, b.x[i], b.y[i], x, y, NEAR_WAYS[0]);
+  return found && stepOn(w, ...found);
 }
 
 /** Is there a way on foot from a to b, however long, round the room's rock, the walls that stop a wizard now, and the lines `shut` [x1, y1, x2, y2]? It may look over the whole room: not for every tick. */

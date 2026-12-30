@@ -10,10 +10,9 @@ import lidUrl from '../../../../content/assets/bell/lid.glb?url';
 import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
 import { clearOf } from '../world/relief-map';
-import { BELL_BODY } from './bell-people';
+import { holdsLid } from './bell-people';
 import { hash } from './fx/math';
 import { simX, simY } from './scene-map';
-import { liveMeta } from '../art/model-pose';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 const TAU = Math.PI * 2, clamp = (x: number, a = 0, b = 1): number => Math.max(a, Math.min(b, x));
@@ -109,7 +108,7 @@ export class BellMarks {
       const [x, y] = drawnAt(troll.i), f = w.bodies.face[troll.i] * TAU;
       if (troll.does === TROLL.batters) { const c = BELL.troll.batter, a = site.arches[troll.arch], n = (troll.t + alpha / 60) % c.s; lands(a.x + BELL_LINK.x, a.y + 1.2, n - c.lands, c.r); if (n > 0.3 && n < c.lands) shade(a.x + BELL_LINK.x, a.y + 1.2, c.r, 0.2 * ((n - 0.3) / (c.lands - 0.3))); }
       if (troll.does === TROLL.swats) { const c = BELL.troll.swat, n = troll.t + alpha / 60, ax = x + Math.cos(f) * c.ahead, ay = y + Math.sin(f) * c.ahead; lands(ax, ay, n - c.lands, c.r); if (n > 0.2 && n < c.lands) shade(ax, ay, c.r, 0.2 * ((n - 0.2) / (c.lands - 0.2))); }
-      const sit = sitSwat(w); if (sit >= 0.4) lands(x, y, sit - 0.4, 3);
+      const sit = sitSwat(w); if (sit >= BELL.troll.sit[0]) lands(x, y, sit - BELL.troll.sit[0], 3);
     } else if (w.bell!.state[0] === BELL_PHASE.yard) for (let k = 0; k < 5; k++) { const u = (t * 0.7 + k * 0.2) % 1, g = ground(site.door.x, site.door.y - 1.4); puff(g.x + (hash(k * 3 + Math.floor(t * 0.7 + k * 0.2)) - 0.5) * 2.4, g.y + 0.4 + u, g.z + u * 1.4, 0.6 + 0.9 * u, 0.5 * (1 - u) * (Math.sin(t * 3.1) > -0.2 ? 1 : 0.2), '#f4ead2'); }   // (it eats, and flour comes out at the door)
     // snow off an arch that rings
     archesNow(w, site).forEach((a, k) => { const busy = k === 3 && (cook?.does === COOK.hammers || cook?.does === COOK.pleads), since = busy ? (t * 2.5) % 1 : a.struck >= 0 ? (a.struck + alpha) / 60 : 9; if (since > 0.8) return; const g = ground(a.x, a.y).clone(), u = since / 0.8; for (let n = 0; n < 6; n++) puff(g.x + BELL_LINK.x + (n - 2.5) * 0.75, g.y + 5.6 - 4.6 * u * u - 0.5 * hash(n), g.z + 0.5, 0.35 + 0.4 * u, 0.7 * (1 - u), a.wrapped ? '#e9cf9a' : '#f2f5ff'); });
@@ -129,10 +128,10 @@ export class BellMarks {
   }
   /** The lids: on their heads, or knocked off and on their way. */
   private covers(w: World, cook: ReturnType<typeof cookNow>, rush: ReturnType<typeof rushNow>, headAt: (i: number) => THREE.Vector3 | null, drawnAt: (i: number) => readonly [number, number], ground: Ground, dt: number): void {
-    const o = this.o, own = liveMeta(BELL_BODY.cook.model)?.props?.some((p) => p.name === 'lid'), on = new Map<number, number>(); let n = 0;
+    const o = this.o, own = holdsLid(w), on = new Map<number, number>(); let n = 0;
     if (cook?.lid && !cook.up) on.set(cook.i, 1.45);
     for (const r of rush?.who ?? []) if (r.lid) on.set(r.i, 1);
-    for (const [i, size] of this.had) if (!on.has(i) && w.bodies.kind[i]) { const [x, y] = drawnAt(i), g = ground(x, y), a = hash(i * 3.7 + w.clock[0]) * TAU; this.flying.push({ x: g.x, y: g.y + 2, z: g.z, vx: Math.cos(a) * 5, vy: 8 + 2 * hash(i), vz: Math.sin(a) * 5, t: 0, size, spin: 6 + 5 * hash(i * 2) }); }
+    for (const [i, size] of this.had) if (!on.has(i) && w.bodies.kind[i]) { const [x, y] = drawnAt(i), g = ground(x, y), a = (0.55 + 0.4 * hash(i * 3.7 + w.clock[0])) * TAU; this.flying.push({ x: g.x, y: g.y + 2, z: g.z, vx: Math.cos(a) * 5, vy: 8 + 2 * hash(i), vz: Math.sin(a) * 5, t: 0, size, spin: 6 + 5 * hash(i * 2) }); }
     this.had = on;
     while (this.flying.length > FLYING) this.flying.shift();
     if (!this.lids) return;

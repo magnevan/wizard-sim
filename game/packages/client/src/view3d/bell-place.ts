@@ -21,7 +21,7 @@ import type { Occluder } from './kit-scene';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** u: the beam of an arch that the link and the hammer hang from, and where along it. */
-const BEAM = 4.3, HAMMER = { x: 1.32, z: 0.42, size: 0.74 }, BIG = 1.06;
+const BEAM = 4.3, HAMMER = { x: 1.32, z: 0.42, size: 0.74, high: 0.84 }, BIG = 1.06;
 /** How far back a hammer is drawn (radians), for a slow knock and a quick one; how far a link swings from a blow, and for how long (s) it does. */
 const DRAWN = { slow: 0.34, fast: 0.17 }, SWINGS = 0.17, RINGS = 3.2;
 const LOG = { from: 3.75, to: 27, high: 3.1 } as const;
@@ -80,9 +80,9 @@ export class BellView {
     this.group.name = 'bell-place';
     const lit = (o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial => { const m = new THREE.MeshStandardMaterial({ roughness: 0.95, ...o }); moodLit(m); return m; };
     this.wood = lit({ vertexColors: true, map: grain() }); this.snow = lit({ color: SNOW });
-    for (let k = 0; k < 4; k++) { const a: Hung = { at: new THREE.Group(), link: new THREE.Group(), quilt: new THREE.Group(), hammer: new THREE.Group() }; a.link.position.set(BELL_LINK.x, BEAM, 0); a.quilt.position.copy(a.link.position); a.hammer.position.set(HAMMER.x, BEAM, HAMMER.z); a.hammer.scale.set(HAMMER.size, 1, HAMMER.size); a.at.scale.setScalar(BIG); a.at.add(a.link, a.quilt, a.hammer); this.arches.push(a); this.group.add(a.at); }
+    for (let k = 0; k < 4; k++) { const a: Hung = { at: new THREE.Group(), link: new THREE.Group(), quilt: new THREE.Group(), hammer: new THREE.Group() }; a.link.position.set(BELL_LINK.x, BEAM, 0); a.quilt.position.copy(a.link.position); a.hammer.position.set(HAMMER.x, BEAM, HAMMER.z); a.hammer.scale.set(HAMMER.size, HAMMER.high, HAMMER.size); a.at.scale.setScalar(BIG); a.at.add(a.link, a.quilt, a.hammer); this.arches.push(a); this.group.add(a.at); }
     const load = (url: string, use: (scene: THREE.Group) => void): void => { void modelLoader().loadAsync(url).then(({ scene }) => {
-      scene.traverse((o) => { o.raycast = () => {}; const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; moodLit(m.material as THREE.Material); } });
+      scene.traverse((o) => { o.raycast = () => {}; const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; (m.material as THREE.Material).customProgramCacheKey = () => 'bell-prop'; moodLit(m.material as THREE.Material); } });
       use(scene);
     }).catch((e) => console.warn(`no ${url} to draw`, e)); };
     load(archUrl, (s) => this.arches.forEach((a) => a.at.add(s.clone())));
@@ -186,7 +186,7 @@ export class BellView {
     const t = (w.clock[0] + alpha) / 60, cook = cookNow(w), s = bellSite(w), back = t < this.t; this.t = t;
     // the hammers and the links
     archesNow(w, s).forEach((a, k) => {
-      const q = this.arches[k], busy = k === 3 && (cook?.does === COOK.hammers || cook?.does === COOK.pleads), seat = a.by >= 0 && a.by < MAX_SEATS, beat = (busy || !seat ? BELL.knock.fast * (busy ? 2.4 : 1) : BELL.knock.slow) / 60, whole = seat ? (BELL.knock.slow * BELL.knock.knocks) / 60 : BELL.knock.goblin / 60;
+      const q = this.arches[k], busy = k === 3 && (cook?.does === COOK.hammers || cook?.does === COOK.pleads), seat = a.by >= 0 && a.by < MAX_SEATS, beat = (busy || !seat ? BELL.knock.fast * (busy ? 3.6 : 1) : BELL.knock.slow) / 60, whole = seat ? (BELL.knock.slow * BELL.knock.knocks) / 60 : BELL.knock.goblin / 60;
       const u = busy ? (t % beat) / beat : a.by >= 0 ? ((a.knocks * whole + alpha / 60) % beat) / beat : -1, far = seat ? DRAWN.slow : DRAWN.fast;
       // drawn back, let go, and on the link as the knock lands
       const swing = u < 0 ? 0 : u < 0.62 ? far * smooth(u / 0.62) : far * (1 - ((u - 0.62) / 0.38) ** 2);

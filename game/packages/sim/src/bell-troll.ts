@@ -21,15 +21,17 @@ import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TERRAIN, alive, type World 
 /** What it is at. `gone`: in the larder, out of sight. */
 export const TROLL = { gone: 0, sits: 1, comes: 2, batters: 3, sniffs: 4, hunts: 5, swats: 6, home: 7, sulks: 8, larder: 9, waits: 10, follows: 11, laps: 12, takes: 13, gateway: 14, licks: 15, leaves: 16, staggers: 17 } as const;
 /** How it moves, by the names of its model's moves, and s into it. */
-export interface TrollNow { readonly i: number; readonly does: number; readonly move: 'idle' | 'walk' | 'hurry' | 'sniff' | 'batter' | 'swat' | 'eat' | 'lick' | 'sit' | 'situp' | 'sulk' | 'stagger' | 'sleep'; readonly t: number; /** The arch it is off to or at, or -1. */ readonly arch: number; readonly hp: number; readonly victim: number }
+export interface TrollNow { readonly i: number; readonly does: number; readonly move: 'idle' | 'walk' | 'hurry' | 'sniff' | 'batter' | 'swat' | 'eat' | 'lick' | 'sit' | 'situp' | 'sulk' | 'stagger' | 'sleep' | 'take'; readonly t: number; /** The arch it is off to or at, or -1. */ readonly arch: number; readonly hp: number; readonly victim: number }
 export const trollAt = (w: World): number => (w.bell?.state[S.troll] ?? 0) - 1;
 export function trollNow(w: World): TrollNow | null {
   const st = w.bell?.state, i = trollAt(w);
   if (!st || i < 0) return null;
   const d = st[S.does], move = d === TROLL.comes ? (st[S.rises] ? 'situp' : st[S.calm] ? 'walk' : 'hurry') : d === TROLL.batters ? 'batter' : d === TROLL.sniffs || d === TROLL.waits ? 'sniff' : d === TROLL.swats ? 'swat' : d === TROLL.laps ? 'eat'
-    : d === TROLL.sits ? 'sit' : d === TROLL.sulks ? 'sulk' : d === TROLL.licks ? 'lick' : d === TROLL.staggers ? 'stagger' : d === TROLL.hunts || d === TROLL.follows || d === TROLL.larder ? 'hurry' : 'walk';
+    : d === TROLL.gateway && st[S.dt] < T(BELL.troll.takes) ? 'take' : d === TROLL.gateway || d === TROLL.takes ? 'hurry' : d === TROLL.sits ? 'sit' : d === TROLL.sulks ? 'sulk' : d === TROLL.licks ? 'lick' : d === TROLL.staggers ? 'stagger' : d === TROLL.hunts || d === TROLL.follows || d === TROLL.larder ? 'hurry' : 'walk';
   return { i, does: d, move, t: st[S.dt] / 60, arch: d === TROLL.comes || d === TROLL.batters ? st[S.arch] : -1, hp: w.bell!.at[A.troll] / BELL.troll.hp, victim: d === TROLL.hunts || d === TROLL.follows || d === TROLL.swats ? st[S.hunt] - 1 : -1 };
 }
+/** How it sits in the gateway: its broad side to the wall, its face where the party can see what it is eating. */
+const SITS_FACING = 0.14;
 const does = (w: World, what: number): void => { const st = w.bell!.state; st[S.does] = what; st[S.dt] = 0; };
 /** It is out of the fight: beaten, or busy eating. */
 export const trollOut = (w: World): boolean => { const d = w.bell!.state[S.does]; return d === TROLL.sulks || d === TROLL.staggers || d === TROLL.gone; };
@@ -39,8 +41,9 @@ export function setTroll(w: World, site: BellSite, p: number, walks = true): voi
   let i = trollAt(w);
   // (a round that starts over finds it at its supper already)
   if (p === BELL_PHASE.yard && !walks) { does(w, TROLL.gone); return; }
-  if (i < 0) { i = spawnEnemy(w, ARCH.bellTroll, x, y, { face: p === BELL_PHASE.larder ? 0.2 : p === BELL_PHASE.yard ? 0.75 : 0.5 }); st[S.troll] = i + 1; }
-  if (i >= 0) { w.bodies.x[i] = x; w.bodies.y[i] = y; }
+  const face = p === BELL_PHASE.larder ? 0.2 : p === BELL_PHASE.yard ? 0.75 : 0.5;
+  if (i < 0) { i = spawnEnemy(w, ARCH.bellTroll, x, y, { face }); st[S.troll] = i + 1; }
+  if (i >= 0) { w.bodies.x[i] = x; w.bodies.y[i] = y; w.bodies.face[i] = face; }
   at[A.troll] = BELL.troll.hp; st[S.hunt] = 0; st[S.arch] = -1; st[S.after] = 0;
   does(w, p === BELL_PHASE.larder ? TROLL.waits : p === BELL_PHASE.yard ? TROLL.larder : TROLL.sits);
 }
@@ -190,18 +193,20 @@ export function tickTroll(w: World, site: BellSite): void {
     case TROLL.laps: if (st[S.dt] >= T(k.laps)) does(w, TROLL.follows); return;
     case TROLL.takes: {
       const c = cookBody(w);
-      if (c < 0 || goes(w, i, b.x[c], b.y[c], k.hurries, 0.55, site) < 3.2 || st[S.dt] > T(12)) { takesLadle(w); does(w, TROLL.gateway); }
+      if (c < 0 || goes(w, i, b.x[c], b.y[c], k.hurries, 0.55, site) < 3.2 || st[S.dt] > T(12)) does(w, TROLL.gateway);
       return;
     }
     case TROLL.gateway:
-      if (goes(w, i, site.gate.x, site.gate.y + 0.3, k.hurries, 0.8, site) < 0.4 || st[S.dt] > T(14)) { b.x[i] = site.gate.x; b.y[i] = site.gate.y + 0.3; b.face[i] = 0.75; does(w, TROLL.licks); say(w, SAYS.lids); stops(w, 'sitsDown', i); }
+      if (st[S.dt] === T(k.has)) takesLadle(w);
+      if (st[S.dt] < T(k.takes)) return;
+      if (goes(w, i, site.gate.x, site.gate.y + 0.3, k.hurries, 0.8, site) < 0.4 || st[S.dt] > T(14)) { b.x[i] = site.gate.x; b.y[i] = site.gate.y + 0.3; b.face[i] = SITS_FACING; does(w, TROLL.licks); say(w, SAYS.lids); stops(w, 'sitsDown', i); }
       return;
     case TROLL.licks: {
       // whoever bumps into it, from any side
-      b.x[i] = site.gate.x; b.y[i] = site.gate.y + 0.3; b.face[i] = 0.75;
-      if (st[S.swung]) { if (--st[S.swung] === T(0.9)) { hits(w, b.x[i], b.y[i], b.r[i] + 1.2, k.swat.hurts, k.swat.throws); swatted(w, b.x[i], b.y[i], b.r[i] + 3.6); } return; }
+      b.x[i] = site.gate.x; b.y[i] = site.gate.y + 0.3; b.face[i] = SITS_FACING;
+      if (st[S.swung]) { if (--st[S.swung] === T(k.sit[1] - k.sit[0])) { hits(w, b.x[i], b.y[i], b.r[i] + 1.2, k.swat.hurts, k.swat.throws); swatted(w, b.x[i], b.y[i], b.r[i] + 3.6); } return; }
       const [s, d] = nearest(w, b.x[i], b.y[i]);
-      if (s >= 0 && d < b.r[i] + b.r[s] + 0.35) st[S.swung] = T(1.3);
+      if (s >= 0 && d < b.r[i] + b.r[s] + 0.35) st[S.swung] = T(k.sit[1]);
       return;
     }
     case TROLL.leaves: goes(w, i, site.gate.x, site.gate.y + site.south + 12, k.calm, 0.55, site); return;
@@ -214,8 +219,8 @@ export function trollLeaves(w: World): void { if (trollAt(w) >= 0 && w.bell!.sta
 /** It has caught the Cook, and has his stew before it. */
 export const trollFeeds = (w: World): void => { w.bell!.state[S.hit] = 1; };
 /** The one in the gateway swats at what has run into it. */
-export function trollSwats(w: World): void { w.bell!.state[S.swung] = T(1.3); }
+export function trollSwats(w: World): void { w.bell!.state[S.swung] = T(BELL.troll.sit[1]); }
 /** s since it began to swat from where it sits, or -1. */
-export const sitSwat = (w: World): number => { const s = w.bell?.state[S.swung] ?? 0; return s ? 1.3 - s / 60 : -1; };
+export const sitSwat = (w: World): number => { const s = w.bell?.state[S.swung] ?? 0; return s ? BELL.troll.sit[1] - s / 60 : -1; };
 /** What of the harm done to it counts: none while it sulks, or once the fight is over. */
 export const trollShut = (w: World, i: number): boolean => { const st = w.bell!.state; return isTroll(w, i) && (st[S.does] === TROLL.sulks || st[S.does] === TROLL.staggers || !bellFights(st[S.phase])); };

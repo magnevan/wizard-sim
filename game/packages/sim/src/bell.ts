@@ -41,7 +41,7 @@ export const BELL = {
   /** Its health, and the share of that a blow of the troll's takes: called twice, it is through. */
   gate: { hp: 620, blow: 0.255 },
   troll: {
-    hp: 1100, walks: 2.4, calm: 3, hurries: 4.7, chases: 4.3, /** s to get up when it hears a knock. */ rises: 0.9,
+    hp: 1100, walks: 2.2, calm: 2.6, hurries: 4.7, chases: 4.3, /** s to get up when it hears a knock. */ rises: 0.9,
     /** A blow at what stands beside a link: s for one, s into it that it lands, how many, u round the link, damage, push. */
     batter: { s: 2.4, lands: 1.42, n: 2, r: 4.1, hurts: 34, throws: 15 },
     /** A blow at somebody: s until it lands, share of that it still turns, s for all of it, u ahead of it and round that, u that it reaches out from, damage, push. */
@@ -49,18 +49,18 @@ export const BELL = {
     /** What a blow of its takes from a goblin, and from a brute. */
     own: 60, brute: 130,
     sniffs: 1.2, /** s it goes on looking for somebody after it was called for nothing, u it looks. */ hunts: 8, sees: 15, /** u somebody may come near it while it sits. */ minds: 3.4,
-    /** s it bends over the stew it has knocked out of the Cook's hands. */ laps: 5, staggers: 1.4,
+    /** s it bends over the stew it has knocked out of the Cook's hands. */ laps: 5, staggers: 1.8, /** s it takes to pluck the ladle out of his hands, and when it has it. */ takes: 2, has: 0.83, /** A swat from where it sits: s into it that it lands, and all of it. */ sit: [0.57, 1.2] as readonly [number, number],
   },
   cook: {
     hp: 800,
     /** The share of him that rounds 2 and 3 begin with. */
     left: [1, 1, 1, 2 / 3] as readonly number[],
     /** Stew thrown: s between two in round 2 and 3, and at somebody alone in the yard in round 1; s it flies, u round where it lands, damage, push, u he throws. */
-    stew: { every: 4.6, last: 7.5, alone: 1.5, flies: 1.15, r: 1.9, hurts: 12, throws: 3, far: 26, burn: [3, 1.5] as readonly [number, number] },
+    stew: { /** s he draws back first. */ winds: 0.7, every: 4.6, last: 7.5, alone: 1.5, flies: 1.15, r: 1.9, hurts: 12, throws: 3, far: 26, burn: [3, 1.5] as readonly [number, number] },
     /** s that somebody smells of it. */
     smells: 8,
     /** s he lies open once he is off his tower, or without his lid. */
-    open: 6, climbs: 1.2,
+    open: 6, climbs: 1.2, /** s until he is on his feet again once he is beaten; u/s he backs away, pleading. */ up: 3.2, backs: 1.32,
     walks: 3.3,
     /** What a lid lets through, and what it stands before spells alone have worn it off him; how many he has in round 3. */
     lid: { lets: 0.12, hp: 210, many: 2 },
@@ -108,9 +108,9 @@ export const newBell = (): Bell => ({ state: new Int32Array(S.size), at: new Flo
 const COOK = 'The Cook', GOBLIN = 'A goblin';
 export const BELL_SAYS: readonly (readonly [who: string, text: string])[] = [
   ['', ''], [COOK, 'Knock, you lump! He comes when you knock!'], [COOK, 'Not that one! That one is by MY gate!'], [COOK, 'My gate!'], [COOK, 'Hold the tower! Hold the legs!'], [COOK, 'Ow. My soup.'],
-  [COOK, 'Supper! Supper! Hey! Up here!'], [COOK, "It's THEM! They smell of supper!"], [COOK, 'My ladle! Give that back!'], [COOK, 'Lids on! Run at them!'], [COOK, 'The kitchen is closed!'], [GOBLIN, "Why isn't he coming?"], [COOK, 'Bad troll! Bad!'],
+  [COOK, 'Supper! Supper! Hey! Up here!'], [COOK, "It's THEM! They smell of supper!"], [COOK, 'My ladle! Give that back!'], [COOK, 'Lids on! Run at them!'], [COOK, 'The kitchen is closed!'], [GOBLIN, "Why isn't he coming?"], [COOK, 'Bad troll! Bad!'], [COOK, 'Easy now. Not the ladle. Please?'],
 ];
-export const SAYS = { knock: 1, not: 2, gate: 3, legs: 4, fell: 5, supper: 6, them: 7, ladle: 8, lids: 9, closed: 10, why: 11, bad: 12 } as const;
+export const SAYS = { knock: 1, not: 2, gate: 3, legs: 4, fell: 5, supper: 6, them: 7, ladle: 8, lids: 9, closed: 10, why: 11, bad: 12, please: 13 } as const;
 const STANDS = 3.4;
 
 export const by = (list: readonly number[], w: World): number => list[Math.max(0, Math.min(3, w.bell!.state[S.party] - 1))];

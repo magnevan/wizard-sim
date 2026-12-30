@@ -6,6 +6,7 @@
  * checkpoint id rebuilds the same place in any build that still has it (an unknown one starts the chapter over).
  * `party` is what carries between areas (the elements unlocked: the battery gives Fire), so Continue starts with it.
  */
+import { SAVE_KEY as KEY } from './journeys';
 import { ROUTE, type PartyState } from '@wizard-sim/sim';
 import { SCENARIOS, checkpointsOf, scenarioById, type Scenario } from './scenarios';
 
@@ -18,8 +19,6 @@ export interface Save {
   /** What the party had there (sim PartyState); null for none. */
   party: PartyState | null;
 }
-
-const KEY = 'wizard-sim-save-v1';
 
 /** The save, if there is one and it still names a campaign chapter. Storage can be missing (private windows): then none. */
 export function loadSave(): Save | null {
@@ -54,14 +53,18 @@ export function progressOf(scenario: string, checkpoint: string): number {
   return c * 1000 + Math.max(0, k);
 }
 
+/** The last checkpoint of a chapter that isn't free play. */
+const lastOf = (s: Scenario): string | undefined => checkpointsOf(s).filter((c) => c.id !== 'freeplay').at(-1)?.id;
+
 /**
  * Records that `checkpoint` of chapter `s` was reached, if it is further along than the save (replaying an earlier
- * chapter, or a chapter from its start, never loses your place). Only campaign chapters are saved; storage errors are ignored.
+ * chapter, or a chapter from its start, never loses your place), or if whoever sets out `anew` had come to the chapter's end. Only campaign chapters are saved; storage errors are ignored.
  */
-export function writeSave(s: Scenario, checkpoint: string, party?: PartyState): boolean {
+export function writeSave(s: Scenario, checkpoint: string, party?: PartyState, anew = false): boolean {
   if (s.kind !== 'campaign') return false;
   const old = loadSave();
-  if (old && progressOf(old.scenario, old.checkpoint) >= progressOf(s.id, checkpoint)) return false;
+  const ended = anew && old?.scenario === s.id && old.checkpoint !== checkpoint && old.checkpoint === lastOf(s);
+  if (old && !ended && progressOf(old.scenario, old.checkpoint) >= progressOf(s.id, checkpoint)) return false;
   try { localStorage.setItem(KEY, JSON.stringify({ v: 1, scenario: s.id, checkpoint, at: new Date().toISOString(), party: party ?? null } satisfies Save)); return true; } catch { return false; }
 }
 
@@ -76,7 +79,8 @@ export class SaveWatch {
   reset(): void { this.last = undefined; }
   update(reached: string | undefined, party?: PartyState): void {
     if (!reached || reached === this.last) return;
+    const first = !this.last;
     this.last = reached;
-    writeSave(this.scenario(), reached, party);
+    writeSave(this.scenario(), reached, party, first);
   }
 }

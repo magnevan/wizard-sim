@@ -4,7 +4,7 @@
  * over the ground. why: code/2026-12-28-a-walk-is-a-heading
  */
 import { expect, it, vi } from 'vitest';
-import { BTN, PHASE, createWorld, hashWorld, type PlayerInput, type World } from '@wizard-sim/sim';
+import { BTN, HOLD, NIGHT_PHASE, PHASE, createWorld, hashWorld, loadRoom, step, trapBy, type PlayerInput, type World } from '@wizard-sim/sim';
 import { LoopbackHub, RollbackSession } from '@wizard-sim/net';
 import { KeyboardMouse } from '../src/input';
 
@@ -19,6 +19,7 @@ function mouse(w: World, seat: number, under: () => number = () => -1) {
     to(x: number, y: number) { at.clientX = x; at.clientY = y; ears.pointermove(at); },
     press(buttons: number) { ears.pointerdown({ ...at, buttons }); },
     letGo() { (km as unknown as { sync(e: unknown): void }).sync({ ...at, buttons: 0 }); },
+    use() { (km as unknown as { tapUse: boolean }).tapUse = true; },
     rune(id: number) { (km as unknown as { presses: number[] }).presses.push(id); },
     letGoOfCast() { (km as unknown as { sync(e: unknown): void }).sync({ ...at, buttons: 1 }); },
     sample(): PlayerInput { cam.x += (w.bodies.x[seat] - cam.x) * 0.1; cam.y += (w.bodies.y[seat] - cam.y) * 0.1; return km.sample(w, seat); },
@@ -53,6 +54,23 @@ it('while only walking or standing the input is one of 128 headings, and the exa
   expect(i.press0).toBeGreaterThan(0);
   expect([i.aimX, i.aimY]).toEqual(exact);
   expect(Math.round(Math.hypot(m.sample().aimX, m.sample().aimY))).toBe(128);
+});
+
+it('beside a camp the cursor itself goes out while something set is near enough to take up by pointing, and X takes it', async () => {
+  await loadRoom('trip4');
+  const w = createWorld(3, 1, { room: 'trip4' }), m = mouse(w, 0), n = w.night!, b = w.bodies;
+  n.state[0] = NIGHT_PHASE.lit; n.at[0] = b.x[0]; n.at[1] = b.y[0] - 6;
+  n.trap[0] = HOLD.snare; n.trapAt[0] = b.x[0] + 7; n.trapAt[1] = b.y[0];
+  const go = (): void => step(w, [m.sample()]);
+  m.to(-120, 0); for (let k = 0; k < 30; k++) go();
+  expect(trapBy(w, 0)).toBe(-1);
+  m.to(280, 0); for (let k = 0; k < 30; k++) go();
+  expect(trapBy(w, 0)).toBe(0);
+  m.use(); go();
+  expect([n.trap[0], n.hold[0]]).toEqual([HOLD.none, HOLD.snare]);
+  n.hold[0] = HOLD.none; n.trap[0] = HOLD.snare; n.trapAt[0] = b.x[0] + 20; // (out of reach: a heading again)
+  let i = m.sample(); for (let k = 0; k < 20; k++) i = m.sample();
+  expect(Math.round(Math.hypot(i.aimX, i.aimY))).toBe(128);
 });
 
 it('standing or walking with the cursor on a body, you face its feet and walk to the ground under the cursor', () => {

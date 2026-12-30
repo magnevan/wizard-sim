@@ -44,8 +44,8 @@ const TAIL_EM = 0.8, ARROW_EM = 2.8;
 export const HEAD = 2.8;
 /** Those taller; and the Water well's keeper, up to the top of their ward's arc (view3d/fx/ward-arc.ts). */
 const HEADS: Partial<Record<SpeakerKey, number>> = { sergeant: 3.3, gateSergeant: 3.3, wellKeeper: 3.8 };
-/** The same for bodies taller than most (Yrsa's plume, the king's crown, the warlord's pot, the high priest's wheel, the Cook's hat). */
-const TALL: Partial<Record<number, number>> = { [ARCH.yrsa]: 5.7, [ARCH.king]: 5.6, [ARCH.warlord]: 5.2, [ARCH.sunpriest]: 4.6, [ARCH.bellCook]: 3.8 };
+/** The same for bodies taller than most (Yrsa's plume, the king's crown, the warlord's pot, the high priest's wheel, the Cook's hat, the necromancer's lantern held up). */
+const TALL: Partial<Record<number, number>> = { [ARCH.yrsa]: 5.7, [ARCH.king]: 5.6, [ARCH.warlord]: 5.2, [ARCH.sunpriest]: 4.6, [ARCH.bellCook]: 3.8, [ARCH.necromancer]: 4.4 };
 /** A wizard's hat's tip (u). */
 const HAT = 3.1;
 /** Up to the bar over the yoke on the ox (u). */

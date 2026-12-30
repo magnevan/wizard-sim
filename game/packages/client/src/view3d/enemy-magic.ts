@@ -8,14 +8,14 @@
  * so a rewind takes it back.
  */
 import * as THREE from 'three';
-import { AI, ARCH, EV, HEX, KIND, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, isEnemyGlass, isVidar, riftHeldBy, type World } from '@wizard-sim/sim';
+import { AI, ARCH, EV, HEX, KIND, MAX_BODIES, MAX_RIFTS, MAX_SEATS, MAX_WALLS, RIFT, T, isEnemyGlass, isVidar, riftHeldBy, type World } from '@wizard-sim/sim';
 import staffUrl from '../../../../content/assets/shaman/staff.glb?url';
 import { liveMeta, model } from '../art/model-pose';
 import { modelLoader } from '../world/gltf';
 import type { Bodies3D } from './bodies';
 import { SHAMAN } from './bodies-track';
 import type { BodyFx } from './fx/infusion';
-import { CasterLook, castPose, levelled } from './caster-look';
+import { CasterLook, castPose, lanternPose, levelled } from './caster-look';
 import { TickList } from './fx/tick-list';
 import { HASH, STEP, Tear, flinch, nextOne, type Leaver } from './portal';
 
@@ -310,7 +310,7 @@ export class EnemyMagicView {
   bodyFx(w: World, i: number, alpha: number): BodyFx | null {
     if (!w.magic) return null;
     const go = this.toGo(w, i, w.clock[0] + alpha);
-    if (!go) return shamanBodyFx(w, i, alpha);
+    if (!go) return shamanBodyFx(w, i, alpha) ?? (w.bodies.arch[i] === ARCH.necromancer && !w.bodies.frozen[i] && !w.bodies.down[i] && w.bodies.kind[i] === KIND.enemy ? lanternPose(w, i, { lift: 0, lean: 0, away: [1, 0], flash: 0 }, alpha) : null);
     return { lift: 0, off: [-go.out.dx * go.back, -go.out.dy * go.back], lean: 0, away: [1, 0], flash: 0 };
   }
 
@@ -338,6 +338,7 @@ export class EnemyMagicView {
   private any(w: World, bodies: Bodies3D): boolean {
     if (this.ends.items.length || this.casters.busy || w.magic!.st.some((st) => st !== RIFT.none)) return true;
     for (const _ of bodies.drawn(w, ARCH.shaman)) return true;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.magic!.cast[i]) return true; // (the necromancer in his last stand, who is no shaman)
     for (let k = 0; k < MAX_WALLS; k++) if (ofGlass(w, k)) return true;
     return false;
   }
@@ -357,6 +358,8 @@ export class EnemyMagicView {
       if (d.dead < 0) tips.set(d.who, grip.addScaledVector(lean, CROOK));
     }
     this.staffs.count = n; this.staffs.instanceMatrix.needsUpdate = true;
+    // (the necromancer casts out of his lantern)
+    for (const d of bodies.drawn(w, ARCH.necromancer)) { const lamp = d.dead < 0 && w.magic!.cast[d.who] ? bodies.heldAt(d.who, 'grave-lantern') : null; if (lamp) tips.set(d.who, lamp.clone()); }
     return tips;
   }
 }

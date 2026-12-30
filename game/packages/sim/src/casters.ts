@@ -41,9 +41,12 @@ export const CASTER = {
   /** Arcane: s he reels, s without glass, how near a goblin goes down with him, u, and for how long, s; and s before it can do that to him again. */
   undone: { reels: 2.5, glass: 8, near: 3, down: 1.1, again: 3 },
 } as const;
-type Rule = { warns: number; ends: number; rests: number; reach: number; stands: number };
+/** What one who is no shaman casts by (EnemyRules.casts): s before Arcane can undo him again, the damage that breaks a spell of his off, how strong his Life is as a share of a wizard's, and other numbers for his spell than a shaman's. */
+export interface OwnCasts { readonly again: number; /** s of rest once undone, if more than a shaman's. */ readonly pause?: number; readonly hurt: number; readonly mends?: number; readonly rule?: CastNumbers }
+export type CastNumbers = { warns: number; ends: number; rests: number; reach: number; stands: number };
 
-const ruleOf = (el: number): Rule | undefined => (el === EL.fire ? CASTER.fire : el === EL.cold ? CASTER.cold : el === EL.life ? CASTER.life : el === EL.shield ? CASTER.shield : undefined);
+const ruleOf = (el: number): CastNumbers | undefined => (el === EL.fire ? CASTER.fire : el === EL.cold ? CASTER.cold : el === EL.life ? CASTER.life : el === EL.shield ? CASTER.shield : undefined);
+const ruleFor = (w: World, i: number, el: number): CastNumbers | undefined => w.mode.enemies?.casts?.(w, i)?.rule ?? ruleOf(el);
 const specs: SpellSpec[] = [];
 /** The spell a shaman of element `el` casts: one rune of it, as a wizard's. */
 export const castSpec = (el: number): SpellSpec => (specs[el] ??= el === EL.fire ? compile(['fire'], 'place') : el === EL.cold ? compile(['cold'], 'force') : compile(['life'], 'force'));
@@ -57,6 +60,9 @@ export function giveElement(w: World, i: number, el: number, wait = 1): void {
   m.el[i] = el; m.cast[i] = 0; m.rest[i] = T(wait);
 }
 
+/** The numbers of the spell caster i has: a shaman's, or his own. Undefined with none. */
+export const castRule = (w: World, i: number): CastNumbers | undefined => ruleFor(w, i, elementOf(w, i));
+
 /** The element shaman i casts, 0 for none. */
 export const elementOf = (w: World, i: number): number => (i >= MAX_SEATS && standing(w, i) ? w.magic?.el[i] ?? 0 : 0);
 
@@ -64,7 +70,7 @@ export const elementOf = (w: World, i: number): number => (i >= MAX_SEATS && sta
 export const castTime = (w: World, i: number, alpha = 0): number | undefined => (w.magic?.cast[i] ? (w.magic.cast[i] - 1 + alpha) / 60 : undefined);
 
 /** Is his spell out: does his spray blow, his beam mend, his glass stand? */
-export const castHeld = (w: World, i: number): boolean => { const r = ruleOf(elementOf(w, i)); return !!r && w.magic!.cast[i] > T(r.warns); };
+export const castHeld = (w: World, i: number): boolean => { const r = castRule(w, i); return !!r && w.magic!.cast[i] > T(r.warns); };
 
 /** Has shaman i magic about him that Arcane can undo: a spell, or ground of his that burns? */
 export const castsMagic = (w: World, i: number): boolean => !!w.magic?.el[i] && standing(w, i);
@@ -131,13 +137,14 @@ function endCast(w: World, i: number, rest: number): void {
 
 /** Arcane has touched shaman i, one who holds no portal: his spell ends, his ground goes out, his glass bursts, he reels, and the goblins beside him go down. */
 export function undoCaster(w: World, i: number): void {
-  const m = w.magic!, b = w.bodies, u = CASTER.undone, pane = paneOf(w, i);
+  const m = w.magic!, b = w.bodies, u = CASTER.undone, pane = paneOf(w, i), own = w.mode.enemies?.casts?.(w, i);
+  if (own && m.undone[i] > 0) return; // (it steels itself: only the first touch undoes it)
   if (pane >= 0) breakGlass(w, pane);
   if (m.laid[i] > 0) { snuffFloor(w, m.lx[i], m.ly[i], placeRadius(w, i, castSpec(EL.fire)) + 0.3); m.laid[i] = 0; }
   if (m.cast[i]) endCast(w, i, CASTER.breaks);
   m.glassT[i] = Math.max(m.glassT[i], T(u.glass));
   if (m.undone[i] > 0) return; // (a beam held on him touches him every tick)
-  m.undone[i] = T(u.again);
+  m.undone[i] = T(own?.again ?? u.again); if (own?.pause) m.rest[i] = Math.max(m.rest[i], T(own.pause));
   b.stun[i] = Math.max(b.stun[i], T(u.reels));
   for (let j = MAX_SEATS; j < MAX_BODIES; j++) {
     const a = ARCHETYPES[b.arch[j]];
@@ -149,7 +156,7 @@ export function undoCaster(w: World, i: number): void {
 
 /** One tick of caster i. `glass`: puts a pane in front of body `of`, towards `face`, owned by him; false when there is no room for one. */
 export function tickCaster(w: World, i: number, glass: (of: number, face: number) => boolean): void {
-  const m = w.magic!, b = w.bodies, el = m.el[i], r = ruleOf(el);
+  const m = w.magic!, b = w.bodies, el = m.el[i], own = w.mode.enemies?.casts?.(w, i), r = own?.rule ?? ruleOf(el);
   if (m.undone[i] > 0) m.undone[i]--;
   if (m.laid[i] > 0) m.laid[i]--;
   if (!r) return;
@@ -170,7 +177,7 @@ export function tickCaster(w: World, i: number, glass: (of: number, face: number
     return;
   }
   const t = m.onto[i], n = m.cast[i]++, out = n - T(r.warns);
-  if (!canAct(w, i) || b.hp[i] < m.was[i] - CASTER.hurt) { endCast(w, i, CASTER.breaks); return; }
+  if (!canAct(w, i) || b.hp[i] < m.was[i] - (own?.hurt ?? CASTER.hurt)) { endCast(w, i, CASTER.breaks); return; }
   if (n >= T(r.ends)) { endCast(w, i, r.rests); return; }
   b.face[i] = m.face0[i];
   if (el === EL.fire) {
@@ -189,7 +196,7 @@ export function tickCaster(w: World, i: number, glass: (of: number, face: number
   if (el === EL.life) {
     if (!there || b.hp[t] >= b.maxHp[t] || len(b.x[t] - b.x[i], b.y[t] - b.y[i]) > r.reach + 2) { endCast(w, i, r.rests); return; }
     m.face0[i] = at;
-    if (out >= 0) channelTick(w, i, castSpec(el), at, { x: b.x[i], y: b.y[i], t: out, end: (x, y) => { m.cx[i] = x; m.cy[i] = y; } });
+    if (out >= 0) channelTick(w, i, castSpec(el), at, { x: b.x[i], y: b.y[i], t: out, power: own?.mends, end: (x, y) => { m.cx[i] = x; m.cy[i] = y; } });
     return;
   }
   // Shield: the pane stands where he put it, before a friend who may walk on; it goes with the cast

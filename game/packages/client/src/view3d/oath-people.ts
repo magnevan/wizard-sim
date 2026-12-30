@@ -8,6 +8,7 @@ import type { BodyFx } from './fx/infusion';
 import { hash } from './fx/math';
 import { toCamera } from './moment-view';
 import { LOWERED, PERCH } from './oath-army';
+import { TEARS } from '../scene-times';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 type At = readonly [number, number];
@@ -42,8 +43,6 @@ const LUNGE = 0.45;
 /** The knights' `kneelup` clip, which they also go down by: s at which they are down, and stand, and how long going down takes. */
 const KNEEL = { down: 0.4, up: 1.45, takes: 0.7 } as const;
 
-/** s into the moment he tears his door off (the king's clip `tears`): the horn leaves his hand, his sword goes into the ground, he turns to the door and back to the hollow, and it breaks loose and comes down on its foot. */
-export const TEARS = { flung: 1.1, sword: 1.42, turns: [1.45, 1.95], torn: 3.02, back: [3.3, 3.9], down: 4.12 } as const;
 /** s into it, `alpha` of a step past the last one, or -1: while everything stands still for it, or in the midst of play where it can't. */
 export function tearsAt(w: World, alpha: number): number {
   const on = moment(w), now = oathNow(w);

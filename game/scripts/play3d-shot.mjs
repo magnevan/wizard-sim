@@ -1,20 +1,28 @@
-// usage: node scripts/play3d-shot.mjs [out-dir] [--gpu] [--only name,name]   (npm run shot:3d)
-// or with --also "<name>=<query>" --only <name> for a still that isn't on the list, as a fight on a dealt land: shot=landb166bef1:war-line&local=0
-// The 3D page's step 0 shots (index.html, docs/explorations/2026-11-25-port-3d-plan.md): the court at several camera
-// distances with two wizards and six goblins standing on the plaza, and a wizard behind the great hall with fading on
-// and off, at 1920 x 1080 (or the shot's `size`), as <name>.png in out-dir (default shots/port-3d/view). Then a perf note: frame and render
-// time, draw calls and triangles, load time and MB, written to perf.json there.
-// Serves the dev server on DEV_PORT (default 5293), or uses DEV_URL (e.g. http://localhost:5192) if one is running.
-// Software GL (SwiftShader) by default, which works anywhere but is slow; --gpu asks Chrome for the real GPU (D3D11).
+// usage: node scripts/play3d-shot.mjs [out-dir] [--only name,name] [--also "<name>=<query>"]... [--sheet sheet.jpg] [--gpu] [--cold]   (npm run shot:3d)
+// Pictures of the game's shots (client shots.ts), as <name>.png in out-dir (default shots/port-3d/view): those of the list
+// below that --only names, and any other by --also, as a fight on a dealt land. All in one call: shots of one room or land
+// are staged after each other in a page that is loaded once, and the page stays loaded for the next call
+// (scripts/render-server.mjs; how to keep it quick: docs/renders.md). A query can also say
+//   stand=x,y[,deg]   the two wizards stand there (sim u; deg 0 = +x, 90 = +y, default up the screen)
+//   frames=N&step=T   a film: N pictures T ticks apart (default 2), as <name>-000.jpg and so on
+//   size=1280x720     the picture's size (default 1920x1080)
+// e.g. --also "gate=shot=landb166bef1&stand=40,-120" --also "line=shot=landb166bef1:war-line&local=0&frames=30" --sheet /tmp/war.jpg
+// --sheet puts them all side by side in one picture. --gpu asks Chrome for the real GPU (D3D11), else software GL (SwiftShader).
+// --cold loads a page of its own for every shot, as a player's page loads, and writes a perf note to perf.json: frame and
+// render time, draw calls and triangles, load time and MB. It serves the dev server on DEV_PORT (default 5293), or uses DEV_URL
+// (which also means --cold).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { launchChrome } from './serve.mjs';
 import { startLab, takeOpt } from './lab-page.mjs';
+import { viaServer } from './render-server.mjs';
 
 const args = process.argv.slice(2);
 const gpu = args.includes('--gpu');
 if (gpu) args.splice(args.indexOf('--gpu'), 1);
-const also = takeOpt(args, 'also', ''), only = takeOpt(args, 'only', '');
+const flag = (name) => { const i = args.indexOf(`--${name}`); if (i >= 0) args.splice(i, 1); return i >= 0; };
+const cold = flag('cold') || !!process.env.DEV_URL, only = takeOpt(args, 'only', ''), sheet = takeOpt(args, 'sheet', ''), also = [];
+for (let a; (a = takeOpt(args, 'also', '')); ) also.push(a);
 const out = resolve(args.shift() ?? 'shots/port-3d/view');
 mkdirSync(out, { recursive: true });
 
@@ -270,7 +278,25 @@ const SHOTS = [
   // the toll gate in three lengths (--only lengths-short,lengths-standard,lengths-long; -on begun, by s)
   ...['short', 'standard', 'long'].flatMap((m) => [{ name: `lengths-${m}`, q: `shot=lengths&at=${m}` }, ...[1, 4].map((t) => ({ name: `lengths-${m}-on-${t}`, q: `shot=lengths-on&at=${m}&shotTicks=${t * 60}` }))]),
   { name: 'perf-plaza-26', q: 'shot=plaza&cam=26&perf=1' },
-].concat(also ? [{ name: also.split('=')[0], q: also.slice(also.indexOf('=') + 1) }] : []).filter((s) => !only || only.split(',').includes(s.name));
+].filter((s) => (only ? only.split(',').includes(s.name) : !also.length)).concat(also.map((a) => ({ name: a.split('=')[0], q: a.slice(a.indexOf('=') + 1) })));
+
+if (!SHOTS.length) throw new Error(`no such shot: ${only}`);
+
+if (!cold) {
+  const opts = (q) => Object.fromEntries(['stand', 'frames', 'step', 'size'].map((k) => [k, new RegExp(`(?:^|&)${k}=([^&]*)`).exec(q)?.[1]]));
+  const stills = SHOTS.map((s) => {
+    const o = opts(s.q);
+    return { file: `${out}/${s.name}.${o.frames > 1 ? 'jpg' : 'png'}`, q: s.q.split('&').filter((kv) => !/^(stand|frames|step|size)=/.test(kv)).join('&'), size: o.size?.split('x').map(Number) ?? s.size ?? [1920, 1080],
+      ...(o.stand ? { at: o.stand.split(',').map(Number) } : {}), frames: Number(o.frames ?? 1), step: Number(o.step ?? 2) };
+  });
+  await viaServer({ stills, sheet: sheet && resolve(sheet) }, (o) => {
+    if (o.error) throw new Error(o.error);
+    if (o.loaded) console.log(`loaded in ${o.loadS} s`);
+    else if (o.frame) console.log(o.sheet ? 'sheet' : o.frames > 1 ? `${o.frames} frames` : 'shot', o.frame, o.sheet ? '' : `(${(o.ms / 1000).toFixed(1)} s)`);
+    else if (o.done) console.log(`${o.frames} pictures in ${o.s} s`);
+  }, gpu);
+  process.exit(0);
+}
 
 const ext = process.env.DEV_URL;
 const lab = ext ? { url: (qs) => `${ext}/index.html?${qs}`, stop: () => {} } : await startLab('index', 5293, 'DEV_URL');

@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { OPTIONS, changedSinceBoot, opt, optNum, optOn, optionOf, seedOpt, setOpt, type OptionKey } from '../src/dev-options';
+import { OPTIONS, changedSinceBoot, opt, optNum, optOn, optionOf, seedOpt, setOpt, stageOpts, type OptionKey } from '../src/dev-options';
 
 const SRC = join(__dirname, '../src');
 const SCRIPTS = join(__dirname, '../../../scripts');
@@ -36,8 +36,17 @@ describe('URL options', () => {
     expect(offenders.map(rel)).toEqual([]);
   });
 
+  it('a shot page takes another shot\'s query, unless an option read at boot differs', () => {
+    setOpt('cam', '14', false); setOpt('at', 'gallery', false);
+    expect(stageOpts('shot=fire&cam=26')).toBe(true);
+    expect([opt('shot'), opt('cam'), opt('at')]).toEqual(['fire', '26', null]);
+    expect(stageOpts('shot=plaza&mood=golden')).toBe(false);
+    expect(opt('shot')).toBe('fire');
+  });
+
   it('every ?key a script loads the game with is registered (lab pages excepted)', () => {
     const labKeys = new Set([...files(join(SRC, 'lab'), '.ts'), join(SRC, 'world/kit-render.ts')].flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/q\.(?:get|has)\('([\w-]+)'\)/g)].map((m) => m[1])));
+    for (const k of ['stand', 'frames', 'step', 'size']) labKeys.add(k);   // (play3d-shot.mjs takes these off a query before the page gets it)
     const unknown = new Set<string>();
     for (const f of files(SCRIPTS, '.mjs')) {
       for (const m of readFileSync(f, 'utf8').matchAll(/[?&]([a-zA-Z][\w-]*)=/g)) if (!optionOf(m[1]) && !labKeys.has(m[1])) unknown.add(`${m[1]} (${f.split(/[\\/]/).pop()})`);

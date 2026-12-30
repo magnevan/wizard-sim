@@ -1,0 +1,27 @@
+# Called first by the slow checks: did this workflow already check this very code, as before pictures were put on the PR?
+# Then the slow jobs are skipped and this job stands for them (tools/ci/same-code.mjs).
+# why: code/2026-12-29-checks-in-parts
+name: Same code
+
+on:
+  workflow_call:
+    outputs:
+      same:
+        description: "'true' when an earlier run passed on the same files"
+        value: ${{ jobs.look.outputs.same }}
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      same: ${{ steps.look.outputs.same }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/ci
+      - run: node --test tools/ci/same-code.test.mjs
+      - id: look
+        run: node tools/ci/same-code.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}

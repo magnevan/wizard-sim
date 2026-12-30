@@ -1,5 +1,5 @@
 // usage: node scripts/frame-cost.mjs [district|opening|court ...] [--check [--base origin/main]] [--write [--why "reason"]] [--soft] [--crop [r]] [--shots] [--by-category] [--cost]
-//        [--runs 12] [--frames 30] [--only foliage,props] [--query "kitbatch=0"] [--size 1920x1200] [--out dir]
+//        [--runs 12] [--frames 30] [--only foliage,props] [--query "kitbatch=0"] [--size 1920x1200] [--part 2/3] [--out dir]
 //        [--walks S,A,B --paths paths.json [--skip A-07,A-08] [--cost-at S-03,B-10]]
 //        (npm run frame-cost -- ... ; it needs a build: npm run build)
 // What a frame costs at fixed spots of a room (STATIONS below), on the built client in headless Chrome. One page a room:
@@ -43,6 +43,7 @@
 // than on the crop grows with the map. --check fails a gap over budget.crop[room][count] (a missing one is 0) by name:
 // "GROWS WITH THE MAP"; --write sets the gaps (rounded up to tens; triangles at least CROP_TRIS) under the same raise rule and --why as the budgets.
 // A crop smaller than the view would show as calls and tris gaps. It is a run of its own, without the other budgets, and CI's own job.
+// --part i/n measures only that share of each room's spots, in their order, so CI can share a room between machines.
 // --shots saves each spot's picture beside the numbers (<room>-<spot>.png), to compare before and after a change.
 // --walks: the spots are instead the points of those walks (sim u, named <walk>-<nn>), from a paths file that
 // tools/opening-paper-map/walk_check.py --paths wrote (scripts/walk-film.mjs keeps one in its out dir); --skip leaves
@@ -97,7 +98,10 @@ const query = [opt('query', ''), soft ? 'shadows=low&msaa=0' : ''].filter(Boolea
 const size = opt('size', soft ? '640x400' : '1920x1200').split('x').map(Number), out = resolve(opt('out', 'shots/frame-cost'));
 const walks = opt('walks', '').split(',').filter(Boolean), pathsFile = opt('paths', ''), skip = new Set(opt('skip', '').split(',').filter(Boolean));
 const costAt = new Set(opt('cost-at', '').split(',').filter(Boolean));
+const part = opt('part', '1/1').split('/').map(Number);
+if (!(part.length === 2 && part.every(Number.isInteger) && part[0] >= 1 && part[0] <= part[1])) { console.log('--part takes i/n, as 2/3'); process.exit(1); }
 const rooms = args.length ? args : ['district'];
+if (crop && part[1] > 1) { console.log('--crop measures one spot a room: leave out --part'); process.exit(1); }
 if (crop && (walks.length || cost || shots)) { console.log('--crop goes with --check or --write only (no --walks, --cost, --shots)'); process.exit(1); }
 if (walks.length) {
   if (rooms.length !== 1 || !pathsFile) { console.log('--walks takes one room and --paths <walk_check.py --paths output>'); process.exit(1); }
@@ -155,9 +159,9 @@ try {
     if (err) throw new Error(err);
     const loadS = (Date.now() - t0) / 1000;
     const shaders = await page.evaluate(shadersOf);   // (before a spot adds its own)
-    const rows = {}, first = Object.values(STATIONS[room].at)[0];
-    for (const [name, at] of Object.entries(STATIONS[room].at)) {
-      rows[name] = await page.evaluate(measure, at, first, !soft, name === Object.keys(STATIONS[room].at)[0], !!STATIONS[room].sim);
+    const spots = Object.entries(STATIONS[room].at), rows = {}, first = spots[0][1], cut = (i) => Math.round((i * spots.length) / part[1]);
+    for (const [k, [name, at]] of spots.slice(cut(part[0] - 1), cut(part[0])).entries()) {
+      rows[name] = await page.evaluate(measure, at, first, !soft, k === 0, !!STATIONS[room].sim);
       if (cost && (!costAt.size || costAt.has(name))) rows[name].cost = await page.evaluate(measureCost, { runs, frames, only });
       if (shots) await page.screenshot({ path: join(out, `${room}-${name.replace(/\W+/g, '-')}.png`) });
     }

@@ -207,19 +207,19 @@ export class View3D implements GameView {
   readonly kit = new KitScene();
   readonly camera: Camera3D;
   /** The camera's pull-out at lookouts, on trial (?lookout=). */
-  private readonly lookout = new Lookout();
+  private lookout = new Lookout();
   /** The camera's lead north at the battery's turrets. */
-  private readonly batteryLead = new BatteryLead();
+  private batteryLead = new BatteryLead();
   private flameLead = new FlameLead();
   private harborLook = new HarborLook();
   private quarryLook = new QuarryLook();
   private ringLook = new RingLook();
   private campLook = new CampLook();
   private fightLook = new FightLook();
-  private readonly courtLook = new CourtLook();
+  private courtLook = new CourtLook();
   readonly walkLook = new WalkLook();
-  readonly friendLook = new FriendLook();
-  private readonly homeLook = new HomeLook();
+  friendLook = new FriendLook();
+  private homeLook = new HomeLook();
   /** The way back to the graduation court (view3d/homecoming.ts). */
   private home: HomeView | null = null;
   readonly sun: THREE.DirectionalLight;
@@ -263,8 +263,8 @@ export class View3D implements GameView {
   private shades: ShadesView | null = null;
   private warDrums: WarDrums | null = null;
   private furrowYard: FurrowYardView | null = null;
-  private readonly yardLook = new YardLook();
-  private readonly oathLook = new OathLook();
+  private yardLook = new YardLook();
+  private oathLook = new OathLook();
   private oath: OathView | null = null;
   private furrowFoes: FurrowFoes | null = null;
   private carried: CarriedView | null = null;
@@ -799,7 +799,7 @@ export class View3D implements GameView {
   /** Where the view stays for now, whatever stands where: a player is just back in a match (net/netplay.ts returnsTo). */
   waitAt: { x: number; y: number } | null = null;
 
-  private readonly weary = new WearyLook();
+  private weary = new WearyLook();
   setLocalSeat(seat: number): void { this.smooth.reset(); this.localSeat = seat; this.hud.seat = seat; this.isLocal = (s) => s === seat; }
 
   beforeStep(w: World): void {
@@ -1235,9 +1235,25 @@ export class View3D implements GameView {
     }
   }
 
+  /**
+   * Forget what was drawn before: `w` is another world of the scene that is up, at its first tick. What follows the clock
+   * starts over by seeing it go back, in a draw that shows nothing; the camera's looks are made afresh.
+   */
+  startOver(w: World): void {
+    const { noRender } = this.opts;
+    this.opts.noRender = true;
+    try { this.draw(w, 0); } finally { this.opts.noRender = noRender; }
+    this.spells.reset(); this.snowTracks?.clear();
+    this.lookout = new Lookout(); this.batteryLead = new BatteryLead(); this.flameLead = new FlameLead(); this.harborLook = new HarborLook();
+    this.quarryLook = new QuarryLook(); this.ringLook = new RingLook(); this.campLook = new CampLook(); this.fightLook = new FightLook();
+    this.courtLook = new CourtLook(); this.friendLook = new FriendLook(); this.homeLook = new HomeLook(); this.yardLook = new YardLook();
+    this.oathLook = new OathLook(); this.weary = new WearyLook();
+    this.walkLook.reset(); this.bendLook.reset(); this.camera.reset();
+  }
+
   /** Bake what the ground cache lacks round the view: the ground at rest, so no sheen, no tufts leaning, nobody parting the grass. */
   bakeGround(): void {
-    if (this.held) return;   // (the first bake waits for the warm-up, which compiles the floors side by side)
+    if (this.held || this.opts.noRender) return;   // (the first bake waits for the warm-up, which compiles the floors side by side)
     this.ground.enabled = optOn('groundbake');
     GROUND_U.grTuftWind.value = this.ground.enabled ? 0 : 1;
     const t = this.camera.target;

@@ -1,14 +1,16 @@
 /**
- * The long furrow as it is heard (sim furrow-yard.ts, roots.ts, boars.ts): the yoke's roots going into the ground, drawn tight and cut,
- * pods, and hedge boars' thorns. What walkers do when they strike is with the other enemies (enemy-voices.ts). Pure, like the set pieces: it reads the sim's state against the last shown step.
+ * The long furrow as it is heard (sim ox.ts, furrow-yard.ts, roots.ts, boars.ts): the ox as big as a cottage, the yoke's roots going into
+ * the ground, drawn tight and cut, pods, and hedge boars' thorns. What walkers and boars do when they strike is with the other enemies (enemy-voices.ts). Pure, like the set pieces: it reads the sim's state against the last shown step.
  * why: design/2026-12-29-the-land-stories-are-heard
  */
-import { AI, ARCH, EV, KIND, MAX_SEATS, MAX_WALLS, ROOT_IS, YOKE_PHASE, boarThorns, oxNow, yokeNow, type OxNow, type World } from '@wizard-sim/sim';
-import { composePod, composeRoot, composeThorns, composeYokeBreaks } from './recipes';
+import { AI, ARCH, EV, KIND, MAX_SEATS, MAX_WALLS, OX_DOES, ROOT_IS, YOKE_PHASE, boarThorns, logFences, oxNow, yokeNow, type OxNow, type World } from '@wizard-sim/sim';
+import { composeBoarCrash, composeFenceBreaks, composeOxStep, composePod, composeRoot, composeThorns, composeYokeBreaks } from './recipes';
 import type { Beat } from './set-pieces';
 import type { Rand } from './variation';
 
 export const FURROW_SOUNDS = {
+  /** u the ox walks from one of his footfalls to the next, and s between two as he strains and his hooves slip. */
+  stride: 1.9, slips: 0.55,
   /** s between two stretches of a boar's thorns that are heard to come up. */
   thorns: 0.25,
   /** s a root has to have hung slack before it is heard drawing tight again. */
@@ -17,27 +19,30 @@ export const FURROW_SOUNDS = {
 const F = FURROW_SOUNDS;
 
 interface Root { x: number; y: number }
-interface Seen { roots: Map<number, Root>; cut: number; phase: number; kind: Uint8Array; arch: Uint8Array; ai: Uint8Array; walls: Uint8Array }
+interface Seen { went: number; broke: number; roots: Map<number, Root>; cut: number; phase: number; kind: Uint8Array; arch: Uint8Array; ai: Uint8Array; walls: Uint8Array }
 
 export class FurrowSounds {
   private was: Seen | null = null;
   private grew = 0;
+  private walked = 0;
   /** s that each root has hung slack, by its number. */
   private slack = new Map<number, number>();
 
   constructor(private rand: Rand) {}
 
-  reset(): void { this.was = null; this.grew = 0; this.slack.clear(); }
+  reset(): void { this.was = null; this.grew = this.walked = 0; this.slack.clear(); }
 
   /** After each shown step, `dt` s after the last one. */
   step(w: World, dt: number): Beat[] {
     const b = w.bodies, r = this.rand, was = this.was, out: Beat[] = [], ox = oxNow(w), yoke = yokeNow(w);
     const now: Seen = {
+      went: ox?.went ?? 0, broke: ox ? logFences(w).filter((l) => l.broke > 0).length : 0,
       roots: new Map(yoke?.roots.map((q) => [q.k, { x: q.x, y: q.y }])), cut: yoke?.cut ?? 0, phase: yoke?.phase ?? 0,
       kind: Uint8Array.from(b.kind), arch: Uint8Array.from(b.arch), ai: Uint8Array.from(b.ai), walls: new Uint8Array(MAX_WALLS),
     };
     for (let k = 0; k < MAX_WALLS; k++) now.walls[k] = boarThorns(w, k) ? 1 : 0;
     if (was) {
+      if (ox) this.ox(w, dt, ox, now, was, out);
       if (yoke) this.yoke(w, dt, ox, yoke, now, was, out);
       this.bodies(w, now, was, out);
       this.grew -= dt;
@@ -46,6 +51,15 @@ export class FurrowSounds {
     }
     this.was = now;
     return out;
+  }
+
+  private ox(w: World, dt: number, ox: OxNow, now: Seen, was: Seen, out: Beat[]): void {
+    const r = this.rand;
+    // (a jump in how far he has come is another ox, or the room laid anew)
+    const came = now.went - was.went;
+    if (ox.does === OX_DOES.strains) this.walked += (F.stride * dt) / F.slips; else if (came > 0 && came < 1) this.walked += came;
+    if (this.walked >= F.stride) { this.walked -= F.stride; const [hx, hy] = r() < 0.5 ? ox.chest : ox.hind; out.push({ x: hx, y: hy, group: 'foot', make: () => composeOxStep(r) }); }
+    if (now.broke > was.broke) out.push({ x: ox.chest[0], y: ox.chest[1], make: () => composeFenceBreaks(r) });
   }
 
   private yoke(w: World, dt: number, ox: OxNow | null, q: NonNullable<ReturnType<typeof yokeNow>>, now: Seen, was: Seen, out: Beat[]): void {
@@ -71,6 +85,10 @@ export class FurrowSounds {
       if (fresh && !dropped) { dropped = true; out.push({ x: b.x[i], y: b.y[i], make: () => composePod('drop', r) }); }
       if (!fresh && b.ai[i] === AI.windup && was.ai[i] !== AI.windup) out.push({ x: b.x[i], y: b.y[i], group: 'attack', make: () => composePod('stir', r) });
     }
-    for (const e of w.events) if (e.kind === 'note' && e.ev === EV.sprouts) out.push({ x: e.x, y: e.y, make: () => composePod('sprout', r) });
+    for (const e of w.events) {
+      if (e.kind !== 'note') continue;
+      if (e.ev === EV.sprouts) out.push({ x: e.x, y: e.y, make: () => composePod('sprout', r) });
+      if (e.ev === EV.crash && e.who >= MAX_SEATS && (b.arch[e.who] === ARCH.boar || b.arch[e.who] === ARCH.greatBoar)) out.push({ x: e.x, y: e.y, make: () => composeBoarCrash(r) });
+    }
   }
 }

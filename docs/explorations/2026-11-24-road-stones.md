@@ -2,7 +2,7 @@
 
 2026-11-24. The user on the court map: "the road texture looks very repetitive in an unnatural way", where the concept pictures have "naturally flowing stone patterns that hug the edge of the road". First result, not yet judged by the user beyond the notes below.
 
-Pictures: [`docs/reference/court-kit/road/`](../reference/court-kit/road/) (before and after at two spots, a close-up, the paint-over we aim at, and the fully laid experiment).
+Pictures: `docs/reference/court-kit/road/`, in git history at 82cf2602 (before and after at two spots, a close-up, the paint-over we aim at, and the fully laid experiment).
 
 ## What was wrong
 

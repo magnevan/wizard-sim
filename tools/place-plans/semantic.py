@@ -1,4 +1,4 @@
-"""Semantic plans (step 4.5 of tools/pipeline-3d, docs/explorations/2026-11-23-semantic-plans.md): a plan says what a
+"""Semantic plans (step 4.5 of the plan-to-3D pipeline, docs/explorations/2026-11-23-semantic-plans.md): a plan says what a
 thing is (a road on a terrace, a flight joining two heights with a landing at each end, an edge that is guarded or open)
 and this module compiles it into the plan's shape ops and checks it, so the artifacts of painting shapes in order can't
 happen: a road can't bleed past its terrace's edge, a flight can't end at a cliff or a balustrade, a parapet can't run

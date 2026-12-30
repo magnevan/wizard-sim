@@ -166,13 +166,15 @@ function tickHoods(w: World): void {
 
 // ---- after the end
 
+/** The hour that it stays once the sun is up: still low, on the side where those on the hill look for it. */
+const RISEN = HOUR.sunrise + 0.4;
 /** What the hour is, now that the lid is on: as dark as it hasn't been for weeks, until those on the hill have been heard out. Undefined where that isn't for this story to say. */
 export function sunHour(w: World): number | undefined {
   if (!inSun(w) || !taleEnded(w)) return undefined;
   const q = land(w), h = w.day!.pos[0];
   // (a morning before noon runs on by itself: night-camp.ts)
   if (q[L.dawn] === DAWN.dark) return h < HOUR.clear ? undefined : Math.min(HOUR.late, h + SPARE.falls / 60);
-  if (q[L.dawn] === DAWN.up) return h < HOUR.gold ? Math.min(HOUR.gold, h + SPARE.rises / 60) : h;
+  if (q[L.dawn] === DAWN.up) return h < RISEN ? Math.min(RISEN, h + SPARE.rises / 60) : h;
   if (h > HOUR.gold) return HOUR.night; // (the night before a morning is as dark as the one after an evening)
   const to = Math.min(HOUR.gold, h + SPARE.rises / 60);
   if (to >= HOUR.sunrise) { q[L.dawn] = DAWN.up; crowdWaves(w, 'calm-hill'); }

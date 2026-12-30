@@ -433,7 +433,7 @@ export function crowdDoes(w: World, i: number): { who: number; does: number; t: 
   const who = whoIs(w, i);
   if (!who) return undefined;
   const f = w.folk!.crowd, does = f[of(...who, Q.does)];
-  return { who: lookOf(w, ...who), does, t: f[of(...who, Q.t)], hurries: false, ...(hasFork(w, ...who) && { fork: true }), ...(LIST[who[0]].c.seated && { sits: true }), ...(does === D.gives && { gives: script(w, who[0])[f[at(who[0], S.said)]]?.gives }) };
+  return { who: lookOf(w, ...who), does, t: f[of(...who, Q.t)], hurries: false, ...(hasFork(w, ...who) && { fork: true }), ...(LIST[who[0]].c.seated && !sunRose(w) && { sits: true }), ...(does === D.gives && { gives: script(w, who[0])[f[at(who[0], S.said)]]?.gives }) };
 }
 function does(w: World, g: number, n: number, what: number): void {
   const f = w.folk!.crowd;

@@ -7,7 +7,7 @@ import { STOP_SLOTS } from '../src/trip-stops';
 import { kept } from './kept-land';
 import { room } from './trip-walk';
 
-const ID = 'landb11afe9b' as Room;
+const ID = 'landb1d20028' as Room;
 const land = (seats = 1): World => { kept(ID); return room(seats, undefined, 3, ID); };
 const m = (w: World, id: string) => markerOf(w.def, id)!, now = (w: World) => sunNow(w)!;
 /** Where a camp that was slept at is noted (night-camp.ts DS.own). */ const NIGHT_OWN = 3;
@@ -26,8 +26,9 @@ const of = (w: World, id: string): number[] => { const n = STOPS.findIndex((s) =
 const wins = (w: World, id: string): void => { w.trip!.stops[STOPS.findIndex((s) => s.id === id) * STOP_SLOTS] = STOP_PHASE.won; };
 const field = (w: World) => ({ x: m(w, 'pit').x - 3, y: m(w, 'pit').y + 17 });
 const begun = (w: World): World => { hold(w, field(w), 30, { done: () => now(w).phase === SUN_PHASE.light && !moment(w) && now(w).t > 120 }); return w; };
-/** One point on the way past the pickets, `d` of the way from where you come from (0) to behind them (1). */
-const past = (w: World, d: number) => { const a = m(w, 'before-pickets'), c = m(w, 'pickets'), z = m(w, 'behind-pickets'); return d < 0.5 ? { x: a.x + (c.x - a.x) * d * 2, y: a.y + (c.y - a.y) * d * 2 } : { x: c.x + (z.x - c.x) * (d * 2 - 1), y: c.y + (z.y - c.y) * (d * 2 - 1) }; };
+/** One point on the way past the pickets, `d` of the way from where you come from (0) to behind them (1), each `FROM` u from them at most: near enough for them to stand there. */
+const FROM = 30;
+const past = (w: World, d: number) => { const c = m(w, 'pickets'), [a, z] = ['before-pickets', 'behind-pickets'].map((id) => { const p = m(w, id), k = Math.min(1, FROM / Math.hypot(p.x - c.x, p.y - c.y)); return { x: c.x + (p.x - c.x) * k, y: c.y + (p.y - c.y) * k }; }); return d < 0.5 ? { x: a.x + (c.x - a.x) * d * 2, y: a.y + (c.y - a.y) * d * 2 } : { x: c.x + (z.x - c.x) * (d * 2 - 1), y: c.y + (z.y - c.y) * (d * 2 - 1) }; };
 
 describe('the spare sun on its land', () => {
   it('starts with Arvid by the road, and Ragna at the pit says what to do', () => {

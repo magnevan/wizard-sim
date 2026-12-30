@@ -11,7 +11,7 @@ export const underHood = (w: World, i: number): string | null => (hoodless(w, i)
 export const DAIS = 0.4;
 /** u from its middle that he stands on it. */
 const STEP = 2;
-/** Both hands out, with a spade laid across them. */
+/** Both hands out, with a spade laid across them; his sickle is put away. */
 const OFFERS = [1, 1, -0.2, -0.05] as const;
 const still = { lift: 0, lean: 0, away: [1, 0] as [number, number], flash: 0 };
 
@@ -20,7 +20,7 @@ const CALL = { hit: 0.85, ends: 1.6 }, LONG = { lit: 4, hold: 1, blind: 2, kneel
 const SOUTH = Math.PI / 2, TAU = Math.PI * 2;
 
 export function sunBodyFx(w: World, i: number, more: number): BodyFx | null {
-  if (w.sun && w.bodies.arch[i] === ARCH.cultist && holdsSpade(w, i)) return { ...still, reach: OFFERS };
+  if (w.sun && w.bodies.arch[i] === ARCH.cultist && holdsSpade(w, i)) return { ...still, reach: OFFERS, props: [] };
   if (!w.sun || w.bodies.arch[i] !== ARCH.sunpriest || !isSunPriest(w, i)) return null;
   const q = sunNow(w)!, m = moment(w), dais = markerOf(w.def, 'dais'), b = w.bodies, ahead = more / 60, clock = w.clock[0] / 60 + ahead;
   const lift = dais && Math.hypot(b.x[i] - dais.x, b.y[i] - dais.y) < STEP ? DAIS : 0, south = ((SOUTH - b.face[i] * TAU) % TAU + TAU * 1.5) % TAU - TAU / 2;

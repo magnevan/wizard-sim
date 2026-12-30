@@ -7,6 +7,7 @@ import { HOLDS, MAX_BODIES, MAX_SEATS, MIRRORS, STOP_PHASE, SUN, SUN_PHASE, hold
 import craneUrl from '../../../../content/assets/sun/crane.glb?url';
 import daisUrl from '../../../../content/assets/sun/dais.glb?url';
 import stoneUrl from '../../../../content/assets/sun/lid-stone.glb?url';
+import maskUrl from '../../../../content/assets/sun/sun-mask.glb?url';
 import mirrorUrl from '../../../../content/assets/sun/sun-mirror.glb?url';
 import { tag } from '../census';
 import { modelLoader } from '../world/gltf';
@@ -17,6 +18,7 @@ import type { Glow } from './fx/lights';
 import { groundSheet, layOver } from './ground-sheet';
 import { FIRE, HALO, HAZE, MARK, SCORCH, Shaft } from './sun-light';
 import { DAIS } from './sun-people';
+import { hoodCloth } from './sun-hood';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** The pit, u: where the lid's stones rest and how deep, the shaft under them and how far down its fire lies; stones round the rim. */
@@ -35,8 +37,10 @@ const FALL = { s: 0.55, high: 11 } as const;
 const SEEN = 90, BURNT = [10, 17.5] as const, BURNT_LAND = [20, 60] as const;
 /** What yellow the meadow turns by the land it is on (what lies there is multiplied by it): green grass has far to go, a mountain's is half way there. */
 const STRAW = { green: [2.3, 1.2, 0.35], dry: [1.35, 0.95, 0.5] } as const;
-/** The wagon's mirror, once the wagon has been stopped, goes up to the pit when nobody is within this of it (u); and a hood by each of those who wait for the sun: u from them. */
-const WAGON = 46, LAID = 1.15;
+/** The wagon's mirror, once the wagon has been stopped, goes up to the pit when nobody is within this of it (u); and a hood by each of those who wait for the sun: u from them; the priest's crown and mask, which are wider: u from him, how large, and how high its middle lies. */
+const WAGON = 46, LAID = 1.15, MASK = { off: 1.9, size: 2.45, up: 0.3 } as const;
+/** rad that a hood lies turned to either side, so that one looks into it. */
+const LIES = 0.8;
 /** The spade that is held out: u ahead of whoever holds it, and up. */
 const SPADE_AT = { ahead: 0.72, up: 1.22 } as const;
 const clamp = (k: number): number => Math.max(0, Math.min(1, k)), smooth = (k: number): number => { const c = clamp(k); return c * c * (3 - 2 * c); };
@@ -48,7 +52,7 @@ interface Hood { mesh: THREE.Mesh; i: number; t: number }
 export class SunView {
   private readonly group = tag(new THREE.Group(), 'props');
   /** What of it can be anywhere on a land: hoods in the grass, the spade, the wagon's mirror. */ private readonly out = tag(new THREE.Group(), 'props');
-  private readonly wagon = new THREE.Group(); private wagonGone = false; private readonly spade = new THREE.Group(); private readonly laid: THREE.Mesh[] = [];
+  private readonly wagon = new THREE.Group(); private wagonGone = false; private readonly spade = new THREE.Group(); private readonly laid: THREE.Object3D[] = []; private readonly mask = new THREE.Group();
   private readonly mirrors: Mirror[] = [];
   private readonly pit = new THREE.Group(); private readonly stones: THREE.Group[] = []; private readonly plug = new THREE.Group();
   private readonly dais = new THREE.Group(); private readonly crane = new THREE.Group(); private arm: THREE.Object3D | null = null;
@@ -56,7 +60,7 @@ export class SunView {
   private readonly scorch = new THREE.Mesh(groundSheet(BURNT[1] * 2 + 4), flat(SCORCH, { uR: { value: new THREE.Vector2(...BURNT) }, uStraw: { value: new THREE.Vector3(1.75, 1.05, 0.45) } }, { polygonOffset: true, polygonOffsetFactor: -1, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor }));
   private readonly held = [new Shaft(false, 11), new Shaft(true, 12), new Shaft(false, 13)] as const;
   private readonly marks: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; shaft: Shaft; k: number; x: number; y: number; hit: number }[] = [];
-  private readonly hoods: Hood[] = []; private readonly hoodGeo: THREE.BufferGeometry; private readonly hoodMat = new THREE.MeshStandardMaterial({ color: '#b98224', roughness: 0.95, side: THREE.DoubleSide });
+  private readonly hoods: Hood[] = []; private readonly hoodGeo: THREE.BufferGeometry; private readonly hoodMat = new THREE.MeshStandardMaterial({ color: '#b98224', roughness: 0.95, side: THREE.DoubleSide, vertexColors: true });
   private readonly aura = new Shaft(false, 21, true); private readonly halo = this.glows(); private readonly knot = this.glows();
   /** Bits of a broken dish in the grass, by mirror. */ private readonly shards: THREE.InstancedMesh[] = [];
   private def: World['def'] | null = null; private t = -1; private spot = new THREE.Vector3();
@@ -82,15 +86,14 @@ export class SunView {
     } const c = s.clone(); for (const o of c.children) if (o.name.startsWith('dish')) o.visible = o.name === 'dish'; this.wagon.add(c); });
     load(stoneUrl, (s) => { for (const g of this.stones) g.add(s.clone()); });
     load(daisUrl, (s) => this.dais.add(s));
+    load(maskUrl, (s) => { s.rotation.x = -Math.PI / 2 + 0.16; s.scale.setScalar(MASK.size); this.mask.add(s); });
     load(craneUrl, (s) => { this.crane.add(s); this.arm = s.getObjectByName('arm') ?? null; });
     this.digs();
     this.group.add(this.pit, this.dais, this.crane, this.scorch, add(this.held[0]).mesh, add(this.held[1]).mesh, add(this.held[2]).mesh, add(this.aura).mesh, this.halo, this.knot);
     for (let k = 0; k < MIRRORS; k++) { const s = this.breaks(k); this.shards.push(s); this.mirrors[k].root.add(s); }
     this.out.name = 'spare-sun-about'; this.spadeMade(); this.wagon.visible = this.spade.visible = false; this.out.add(this.wagon, this.spade);
     this.scorch.raycast = () => {}; this.scorch.renderOrder = -1;
-    moodLit(this.hoodMat);
-    moodLit(this.hoodMat);
-    this.hoodGeo = new THREE.ConeGeometry(0.42, 0.85, 9, 3, true); { const p = this.hoodGeo.getAttribute('position'); for (let n = 0; n < p.count; n++) { const y = p.getY(n) + 0.42; p.setX(n, p.getX(n) * (1 + 0.12 * Math.sin(n * 2.3)) + y * y * 0.35); } this.hoodGeo.computeVertexNormals(); }
+    moodLit(this.hoodMat); this.hoodGeo = hoodCloth();
   }
 
   /** A spade as wide as both hands hold it: along x, its blade to +x. */
@@ -116,7 +119,7 @@ export class SunView {
     const over = !!w.trip && sunNow(w)!.phase === SUN_PHASE.won;
     if (over && !this.laid.length) for (let k = 0; k < 4; k++) {
       const p = markerOf(w.def, `calm-hill-${k}`); if (!p) break;
-      const h = new THREE.Mesh(this.hoodGeo, this.hoodMat), a = 2.4 + k * 0.5; h.position.copy(ground(p.x + Math.cos(a) * LAID, p.y + Math.sin(a) * LAID)); h.position.y += 0.22; h.rotation.set(1.5, a * 3, 0.5, 'YXZ'); h.castShadow = h.receiveShadow = true; h.raycast = () => {}; this.laid.push(h); this.out.add(h);
+      const h = new THREE.Mesh(this.hoodGeo, this.hoodMat), a = k ? 2.4 + k * 0.5 : -2.5, off = k ? LAID : MASK.off, o = k ? h : this.mask; o.position.copy(ground(p.x + Math.cos(a) * off, p.y + Math.sin(a) * off)); if (k) h.rotation.y = LIES * Math.sin(k * 4.1); else { o.position.y += MASK.up; o.rotation.y = 0.5; } h.castShadow = h.receiveShadow = true; h.raycast = () => {}; this.laid.push(o); this.out.add(o);
     }
     for (const h of this.laid) h.visible = over;
   }
@@ -286,7 +289,7 @@ export class SunView {
     void dt;
     for (const o of this.hoods) {
       const u = clamp((t - o.t) / 0.75), [x, y] = o.mesh.userData.at as [number, number], a = hash(o.i * 3.7 + Math.floor(o.t)) * Math.PI * 2, p = ground(x + Math.cos(a) * 1.3 * u, y + Math.sin(a) * 1.3 * u);
-      o.mesh.visible = t >= o.t; o.mesh.position.set(p.x, p.y + 0.22 + (1 - u) * 1.75 + 1.6 * 4 * u * (1 - u) * 0.6, p.z); o.mesh.rotation.set(u * 1.5, a, u * 0.5, 'YXZ');
+      o.mesh.visible = t >= o.t; o.mesh.position.set(p.x, p.y + (1 - u) * 1.75 + 1.6 * 4 * u * (1 - u) * 0.6, p.z); o.mesh.rotation.set((1 - u) * 4.2, LIES * Math.sin(a), (1 - u) * 0.8, 'YXZ');
     }
   }
 }

@@ -17,24 +17,26 @@ export interface Place { id: string; won: boolean; secs: number; falls: number; 
 export interface Walked { ended: boolean; why: string; secs: number; places: Place[]; knights: number; saved: number; falls: number }
 const off = (ax: number, ay: number, bx: number, by: number): number => Math.hypot(ax - bx, ay - by);
 
-class Walker {
+/** Up to four who walk from place to place, fight whoever is about, and help each other up. */
+export class Walker {
+  /** Whom they leave alone. */ spares: (i: number) => boolean = () => false;
   readonly minds: BotMemory[] = Array.from({ length: MAX_SEATS }, newBotMemory);
   private aims: [number, number, number][] = Array.from({ length: MAX_SEATS }, () => [0, 0, -1]);
   private still = Array.from({ length: MAX_SEATS }, () => [0, 0, 0]);
   falls = 0;
   constructor(readonly w: World, readonly watch?: (w: World, what: string) => void) {}
-  foes(): number[] { const b = this.w.bodies, out: number[] = []; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && b.arch[i] !== ARCH.lamp && b.arch[i] !== ARCH.door) out.push(i); return out; }
+  foes(): number[] { const b = this.w.bodies, out: number[] = []; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && b.arch[i] !== ARCH.lamp && b.arch[i] !== ARCH.door && !this.spares(i)) out.push(i); return out; }
   /** Seat s on its way to (x, y), or in a fight on the way there. `far`: u off that it takes somebody on. */
   private input(s: number, x: number, y: number, far: number, goal: string): PlayerInput {
     const w = this.w, b = w.bodies, m = this.minds[s], me: Pt = [b.x[s], b.y[s]];
     if (!w.seats.active[s] || b.downed[s]) { m.plan = []; m.hold = 0; return NO_INPUT; }
     const has = (...els: number[]): boolean => els.every((el) => w.seats.runes[s * N_EL + el - 1] >= 1);
     const go = (tx: number, ty: number): { moveX: number; moveY: number } => { const [ax, ay] = off(...me, tx, ty) < 0.5 ? me : wayTo(w, s, tx, ty), dx = ax - me[0], dy = ay - me[1], l = Math.hypot(dx, dy); return l < 0.2 ? { moveX: 0, moveY: 0 } : { moveX: (dx / l) * 127, moveY: (dy / l) * 127 }; };
-    const spear = swornBody(w, 1), shield = swornBody(w, 2), counts = swornBody(w, 4), levy = stopPhase(w, 'steinar') === STOP_PHASE.fight && this.foes().some((i) => i !== counts && off(b.x[i], b.y[i], ...me) < 26);
+    const sworn = (k: number): number => (w.oath ? swornBody(w, k) : -1), spear = sworn(1), shield = sworn(2), counts = sworn(4), levy = stopPhase(w, 'steinar') === STOP_PHASE.fight && this.foes().some((i) => i !== counts && off(b.x[i], b.y[i], ...me) < 26);
     // (nobody hits whoever stands behind that shield, or waits)
     let foe = this.foes().filter((i) => !(i === shield && spear >= 0) && !(i === counts && levy)).sort((p, q) => off(...me, b.x[p], b.y[p]) - off(...me, b.x[q], b.y[q]))[0] ?? -1, fd = foe < 0 ? 99 : off(...me, b.x[foe], b.y[foe]) - b.r[foe];
     const mate = [0, 1, 2, 3].find((i) => i !== s && w.seats.active[i] && b.downed[i] && off(...me, b.x[i], b.y[i]) < 20);
-    const row = formNow(w, FORM.row), door = row && doorsNow(w).filter((d) => d.form === FORM.row && d.is === DOOR_IS.up && !d.burnt).sort((p, q) => off(...me, p.x, p.y) - off(...me, q.x, q.y))[0], dd = door ? off(...me, door.x, door.y) : 99;
+    const row = w.oath ? formNow(w, FORM.row) : null, door = row && doorsNow(w).filter((d) => d.form === FORM.row && d.is === DOOR_IS.up && !d.burnt).sort((p, q) => off(...me, p.x, p.y) - off(...me, q.x, q.y))[0], dd = door ? off(...me, door.x, door.y) : 99;
     // (as long as he drums the others keep getting up: a pair of them goes for him, one alone too once nobody is at their throat)
     const drummer = foe >= 0 && fd > 2.2 ? this.foes().find((i) => b.arch[i] === ARCH.deadDrummer && off(...me, b.x[i], b.y[i]) < 14) : undefined; if (drummer !== undefined) { foe = drummer; fd = off(...me, b.x[foe], b.y[foe]) - b.r[foe]; }
     let move = go(x, y), at: [number, number, number] = this.aims[s], cast: Spell | null = null;

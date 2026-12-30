@@ -66,17 +66,20 @@ export function planBell({ slots, start, room, take, drop, cause }) {
 }
 
 /** An arch faces the camera whichever way the road runs: u to its west foot and its east, and the ground before it that whoever knocks and the troll need. */
-const ARCH = { feet: 2.3, before: [[0.9, 1.7, 1.4], [-2.5, 2.9, 2.2]] };
+const ARCH = { feet: 3, before: [[0.9, 1.7, 1.4], [-2.5, 2.9, 2.2]] };
+
+/** What stands in the way of an arch: its two feet, under the ones the game draws. */
+const footOf = (objects, at) => (p) => objects.push({ id: `chain-foot-${objects.length}`, kind: 'building', building: 'bell-arch', name: "the feet of the chain's arch", at: at(...p), front: 'S', look: 'mountain-pass' });
 
 /** What lies at each of its places (places.mjs LAY; its own helpers are handed over). A place is laid by [u along the road, u up the screen from it]. */
 export function bellLay({ put, mark, beside, marks, things, fence, fire, bare, trodden, objects, at, wide, clear, even, roadNear, halfOf }) {
-  const toRoad = (s) => (Math.atan2(-s.nx, s.ny) * 180 / Math.PI + 360) % 360;
+  const feet = footOf(objects, at), toRoad = (s) => (Math.atan2(-s.nx, s.ny) * 180 / Math.PI + 360) % 360;
   /** An arch of place `id`, its `k`th, at the first of these points (from the road, or of the land where `free`) that has room before it. The ground round it is kept clear. */
   const arch = (id, k, points) => {
     for (const p of points) {
       if (![[0, 0, 1.2], [-ARCH.feet, 0, 0.8], [ARCH.feet, 0, 0.8], ...ARCH.before].every(([x, y, r]) => clear(p[0] + x, p[1] + y, r)) || !even(p[0], p[1] + 1, 3) || roadNear(...p) < 3.4 || [-ARCH.feet, ARCH.feet].some((x) => roadNear(p[0] + x, p[1]) < 3)) continue;
       mark(`${id}-arch-${k}`, ...p); for (const [x, y, r] of [[-ARCH.feet, 0, 1.1], [ARCH.feet, 0, 1.1], [0, 0, 1.3], ...ARCH.before]) wide.shut(p[0] + x, p[1] + y, r);
-      trodden([[p[0] - 2.4, p[1] + 2.4], [p[0] + 1.4, p[1] + 2]], 3, 'where whoever knocks has stood');
+      feet(p); trodden([[p[0] - 2.4, p[1] + 2.4], [p[0] + 1.4, p[1] + 2]], 3, 'where whoever knocks has stood');
       return p;
     }
     throw new Error(`no room for the chain's arch at ${id}`);
@@ -95,7 +98,7 @@ export function bellLay({ put, mark, beside, marks, things, fence, fire, bare, t
       for (const o of ROOM.objects) {
         if (/^start-/.test(o.id)) continue;
         const p = there(o.at);
-        if (o.kind === 'marker') { mark(o.id, ...p); continue; }
+        if (o.kind === 'marker') { mark(`cook-${o.id}`, ...p); continue; } // (a land has gates and walls of its own)
         // (as it stands in the room, to the hundredth. The trees and rocks round it are the land's own to change, where they still stand on rock)
         if (/^(tree-|crag-)/.test(o.id) && Math.hypot(p[0] - s.x, p[1] - s.y - ROCK.mid) > ROCK.from) continue;
         objects.push({ ...o, id: `cook-${o.id}`, at: at(...p), swap: false });
@@ -198,7 +201,7 @@ export function bellLay({ put, mark, beside, marks, things, fence, fire, bare, t
 }
 
 /** The storehouse on one side of a village's green and the chain's arch on the other, before anything else is built there. */
-export function bellStore(hub, { put, mark, clear, even, roadNear, halfOf, wide, trodden }) {
+export function bellStore(hub, { put, mark, clear, even, roadNear, halfOf, wide, trodden, objects, at: gridAt }) {
   const deep = halfOf('barn')[1];
   for (const [w, h] of [[0, 15], [7, 15], [-7, 15], [13, 13], [-13, 13], [0, 19], [9, 19], [-9, 19], [16, 17], [-16, 17], [0, 23], [12, 23], [-12, 23], [20, 14], [-20, 14], [20, 22], [-20, 22]]) {
     const x = hub.x + w, y = hub.y - h - deep, foot = [x, y + deep + 2.2];
@@ -207,7 +210,7 @@ export function bellStore(hub, { put, mark, clear, even, roadNear, halfOf, wide,
     const arch = at.find((p) => [[0, 0, 1.2], [-ARCH.feet, 0, 0.8], [ARCH.feet, 0, 0.8], ...ARCH.before].every(([a, b, r]) => clear(p[0] + a, p[1] + b, r)) && even(p[0], p[1] + 1, 3) && roadNear(...p) > 3.6 && [-ARCH.feet, ARCH.feet].every((q) => roadNear(p[0] + q, p[1]) > 3));
     if (!arch || !put('house.barn', x, y, 5, { turn: 180, look: 'mountain-pass', name: "the village's storehouse" })) continue;
     mark('village-store', ...foot, 2.6); mark('village-store-wall', x, y + deep);
-    mark('village-arch-0', ...arch); for (const [a, b, r] of [[-ARCH.feet, 0, 1.1], [ARCH.feet, 0, 1.1], [0, 0, 1.3], ...ARCH.before]) wide.shut(arch[0] + a, arch[1] + b, r);
+    footOf(objects, gridAt)(arch); mark('village-arch-0', ...arch); for (const [a, b, r] of [[-ARCH.feet, 0, 1.1], [ARCH.feet, 0, 1.1], [0, 0, 1.3], ...ARCH.before]) wide.shut(arch[0] + a, arch[1] + b, r);
     trodden([[x - 3, foot[1]], [x + 3, foot[1] + 0.6]], 4.4, 'where he stood all night');
     wide.arms(hub).forEach((pts, n) => { if (n < 3) mark(`village-troll-${n}`, ...pts[Math.min(pts.length - 1, 21)]); });
     return true;

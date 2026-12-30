@@ -17,7 +17,7 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
   const has = (...els: number[]): boolean => els.every((el) => w.seats.runes[s * N_EL + el - 1] >= 1), n = w.seats.active.reduce((a, x) => a + x, 0);
   const go = (x: number, y: number, near = 0.35): [number, number] => { if (far(...me, x, y) < near) return [0, 0]; const [wx, wy] = near && far(...me, x, y) > 1 ? wayNear(w, s, x, y) : [x, y], dx = wx - me[0], dy = wy - me[1], l = Math.hypot(dx, dy) || 1; return [(dx / l) * 127, (dy / l) * 127]; };
   /** Through the gate and round nothing else. */
-  const to = (x: number, y: number, near = 0.35): [number, number] => ((me[1] > site.gate.y + 0.5) !== (y > site.gate.y + 0.5) && Math.abs(me[0] - site.gate.x) > 2 ? go(site.gate.x, me[1] > site.gate.y ? 1.8 : -1.8) : go(x, y, near));
+  const to = (x: number, y: number, near = 0.35): [number, number] => ((me[1] > site.gate.y + 0.5) !== (y > site.gate.y + 0.5) && Math.abs(me[0] - site.gate.x) > 2 ? go(site.gate.x, site.gate.y + (me[1] > site.gate.y ? 1.8 : -1.8)) : go(x, y, near));
   const from = (x: number, y: number): [number, number] => { const [ax, ay] = go(x, y, 0); return [-ax, -ay]; };
   const harm = (d: number): Spell | null => {
     if (p.el) return has(p.el) ? [[p.el], BTN.force, p.el === EL.earth ? 2 : 60] : null;
@@ -25,7 +25,7 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
   };
   let move: [number, number] = [0, 0], at: At = p.aims[s], cast: Spell | null = null;
   const foes: number[] = [];
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && !isBellPlace(w, i) && !isCook(w, i) && b.arch[i] !== ARCH.bellTroll && b.arch[i] !== ARCH.bellLid && !(phase === BELL_PHASE.gate && b.y[i] < site.gate.y + 0.5)) foes.push(i);
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && !isBellPlace(w, i) && !isCook(w, i) && b.arch[i] !== ARCH.bellTroll && b.arch[i] !== ARCH.bellLid && !(phase === BELL_PHASE.gate && b.y[i] < site.gate.y + 0.5) && Math.abs(b.x[i] - site.gate.x) < 24) foes.push(i);
   const foe = foes.reduce((a, i) => (a < 0 || far(...me, b.x[i], b.y[i]) < far(...me, b.x[a], b.y[a]) ? i : a), -1), fd = foe < 0 ? 99 : far(...me, b.x[foe], b.y[foe]);
   const shoot = (i: number, d = 6.5): void => { const e = far(...me, b.x[i], b.y[i]); at = [b.x[i], b.y[i], i]; if (e > d) move = to(b.x[i], b.y[i]); if (e < 8) cast = harm(e - b.r[i]); };
   const mate = [0, 1, 2, 3].find((i) => i !== s && w.seats.active[i] && b.downed[i]);
@@ -49,7 +49,7 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
     const T0 = troll!, tx = b.x[T0.i], ty = b.y[T0.i], dx = b.x[cook.i] - tx, dy = b.y[cook.i] - ty, l = Math.hypot(dx, dy) || 1;
     if (cook.does === COOK.open || !cook.lids && !cook.lid) shoot(cook.i, 5);
     else if (T0.does !== TROLL.licks) move = to(site.gate.x + (s - 1.5) * 2, site.gate.y - 9);
-    else if (rush.does === RUSHES.run || (rush.does === RUSHES.shake && rush.k > 0.68)) { const c = Math.cos(rush.face * 2 * Math.PI), sn = Math.sin(rush.face * 2 * Math.PI), side = (me[0] - rush.x) * -sn + (me[1] - rush.y) * c, on = Math.abs(side) < 3.8; if (on) { const q = me[1] > -3 ? Math.sign(me[0] - tx || 1) * Math.sign(-sn || 1) : Math.sign(side || 1); move = [-sn * q * 127, c * q * 127]; } }
+    else if (rush.does === RUSHES.run || (rush.does === RUSHES.shake && rush.k > 0.68)) { const c = Math.cos(rush.face * 2 * Math.PI), sn = Math.sin(rush.face * 2 * Math.PI), side = (me[0] - rush.x) * -sn + (me[1] - rush.y) * c, on = Math.abs(side) < 3.8; if (on) { const q = me[1] - site.gate.y > -3 ? Math.sign(me[0] - tx || 1) * Math.sign(-sn || 1) : Math.sign(side || 1); move = [-sn * q * 127, c * q * 127]; } }
     else { move = to(tx + (dx / l) * (4.3 + s * 0.8), ty + (dy / l) * (4.3 + s * 0.8)); at = [b.x[cook.i], b.y[cook.i], cook.i]; if (far(...me, b.x[cook.i], b.y[cook.i]) < 8) cast = harm(5); }
   } else {
     const T0 = troll!, tx = b.x[T0.i], ty = b.y[T0.i], td = far(...me, tx, ty), cx = b.x[cook.i], cy = b.y[cook.i];
@@ -65,10 +65,12 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
   const shield = b.hp[s] > 60 && fd > 1.9 ? undefined : foes.find((i) => b.arch[i] === ARCH.shieldbearer && far(...me, b.x[i], b.y[i]) < 3.4);
   if (shield !== undefined && !stew) move = from(b.x[shield], b.y[shield]);
   if (troll && (troll.does === TROLL.swats || troll.does === TROLL.hunts || troll.does === TROLL.batters) && far(...me, b.x[troll.i], b.y[troll.i]) < 6.5) move = from(b.x[troll.i], b.y[troll.i]);
-  if (Math.abs(me[0]) > 16 && Math.sign(move[0]) === Math.sign(me[0])) move = [0, Math.abs(move[1]) > 30 ? Math.sign(move[1]) * 127 : -Math.sign(me[1] - (me[1] > 0 ? 12 : -12)) * 127];
+  const gx = me[0] - site.gate.x, gy = me[1] - site.gate.y; // (from the gate: in the room that is where 0, 0 is)
+  if (Math.abs(gx) > 16 && Math.sign(move[0]) === Math.sign(gx)) move = [0, Math.abs(move[1]) > 30 ? Math.sign(move[1]) * 127 : -Math.sign(Math.round(gy - (gy > 0 ? 12 : -12))) * 127];
+  if (Math.abs(gx) > 16 && !move[0] && !move[1] && phase === BELL_PHASE.yard) move = [-Math.sign(gx) * 127, 0];
   if (phase === BELL_PHASE.yard && Math.abs(me[0] + move[0] / 60 - site.larder.x) < 5 && me[1] < site.door.y + 1.5) move = [me[0] < site.larder.x ? 60 : 110, 90];
   // (out from between the arch and the wall, through the arch)
-  if (phase === BELL_PHASE.gate && me[1] < 1.5 && me[0] > 2.4 && me[0] < 10.5) move = me[0] < 4.7 ? [127, 0] : me[0] < 8.4 ? [0, 127] : [127, 0];
+  if (phase === BELL_PHASE.gate && gy < 1.5 && gx > 2.4 && gx < 10.5) move = gx < 4.7 ? [127, 0] : gx < 8.4 ? [0, 127] : [127, 0];
   const aim = m.plan.length || m.hold > 0 ? p.aims[s] : at, x = aim[2] >= 0 ? b.x[aim[2]] : aim[0], y = aim[2] >= 0 ? b.y[aim[2]] : aim[1], rest = { moveX: move[0], moveY: move[1], aimX: (x - me[0]) * 32, aimY: (y - me[1]) * 32 };
   if (m.plan.length) return quantize({ ...NO_INPUT, ...rest, press0: m.plan.shift()!, press1: m.plan.shift() ?? 0 });
   if (m.hold > 0) { m.hold--; return quantize({ ...NO_INPUT, ...rest, buttons: m.button }); }

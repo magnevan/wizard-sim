@@ -619,7 +619,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     // (the first keeps the names the roads have; in a land with more of them each has its own: trip-stops.ts castFor)
     const { own } = hub, calm = hub.id.startsWith('calm'), of = hub === hubs[0] && !calm ? '' : `${hub.id}-`;
     mark(hub.id, hub.x, hub.y);
-    if (wide?.trouble === 'bell' && hub.id === 'village') bellStore(hub, { put, mark, clear, even, roadNear, halfOf, wide, trodden });
+    if (wide?.trouble === 'bell' && hub.id === 'village') bellStore(hub, { put, mark, clear, even, roadNear, halfOf, wide, trodden, objects, at });
     if (!put('dress.draw-well', ...beside(hub, -8, 8), 2) && wide && !nearby('draw-well', beside(hub, -6, 7), 2, {}, 15)) throw new Error('a village with no room for its well');
     for (const [q, [d, o]] of [[-6, 4.5], [-12, -5], [-20, 4.5], [5, 4], [14, -4.5], [2, -5.5], [21, 4], [-27, -4]].entries()) mark(`${of}villager-${q}`, ...beside(hub, d, o), 0.8);
     // the goblins who have come down on it: three at the first houses, the rest in the square

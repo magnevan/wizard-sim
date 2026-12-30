@@ -91,7 +91,7 @@ export function bellStops(goesRound: number): readonly Stop[] {
     },
     // two watchmen under their arch. When one falls the other knocks him up again
     { id: 'watchgraves', at: 'watchgraves', name: "the watchmen's graves", crews: [{ sees: 8 }], who: [['watchgraves-0', ARCH.deadKnight, 0], ['watchgraves-1', ARCH.deadKnight, 0]], more: [['watchgraves-2', ARCH.skeleton, 0], ['watchgraves-3', ARCH.skeleton, 0]] },
-    { id: 'stronghold', at: 'gate', name: "the Cook's stronghold", offRoad: true, crews: [], who: [], more: [] },
+    { id: 'stronghold', at: 'cook-gate', name: "the Cook's stronghold", offRoad: true, crews: [], who: [], more: [] },
     calm('calm-kaja', 'kaja', 'Kaja'), calm('calm-solveig', 'solveig', 'Solveig'), calm('calm-anders', 'anders', 'Anders'), calm('calm-gunvor', 'gunvor', 'Gunvor'), calm('calm-torleif', 'torleif', 'Torleif'), calm('calm-thursday', 'thursday', 'the washtub'),
   ];
 }

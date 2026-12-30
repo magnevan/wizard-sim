@@ -47,8 +47,8 @@ export const BELL_LAND = {
   flees: 13, runs: 1.45,
   /** The watchmen: the share of his health he gets up with. */
   wakes: 0.6,
-  /** Its supper: s it takes, ticks the pot takes to slide back, s of each lot of goblins from when it began to eat, how many in one, one more for each friend, and u and s at the pot that they need to have it off again. */
-  supper: { eats: 26, lots: [1, 9, 17] as readonly number[], many: 4, near: 2, takes: 3 },
+  /** Its supper: s it takes, ticks the pot takes to slide back, s of each lot of goblins from when it began to eat, how many in one, one more for each friend, how many are about at the most, u and s at the pot that they need to have it off again, and u from which it smells what is in it. */
+  supper: { eats: 26, lots: [1, 9, 17] as readonly number[], many: 4, most: 8, near: 2, takes: 3, smells: 24 },
   /** u from the gate that the Cook's people stand there from, that the fight is theirs, and that he is heard. */
   near: 76, fights: 44, hears: 46,
   /** u from the washtub that the troll lies there from. */
@@ -61,10 +61,10 @@ const P = { quilt: 1, goatroad: 2, chainbridge: 3, village: 4, lastfold: 5, flee
 /**
  * w.bell.land's slots. The stronghold: `laid`: its people stand there; `began`: it has been fought; its `round`, and the Cook's `share` of his health, thousandths; `over`;
  * `inside`: the party gets up in the yard. `fed`: the troll has had its supper. `quilt`: hundredths of it that are off; `stripped`: a bit for each place whose wrapping is gone; `side`: the arch
- * beyond the bridge; `store`: STORE; `fallen`: ticks each of the watchmen has lain there; `pot`: POT, `potT` ticks of that; `eaten` ticks, `lots` come, `stolen` ticks at the pot; per fleece the tick it caught fire;
+ * beyond the bridge; `store`: STORE; `fallen`: ticks each of the watchmen has lain there; `pot`: POT, `potT` ticks of that; `eaten` ticks, `ate` ticks that still count if it is broken off, `lots` come, `stolen` ticks at the pot; per fleece the tick it caught fire;
  * `gone` ticks the troll has been on its way off; `tub`: who lies by the washtub; `sets` ticks since the knock; `goat` where the sledge stands, sixteenths of u.
  */
-const L = { laid: 0, began: 1, round: 2, share: 3, over: 4, inside: 5, fed: 6, quilt: 7, stripped: 8, side: 9, store: 10, fallen: 11, pot: 13, potT: 14, eaten: 15, lots: 16, stolen: 17, fleece: 18, gone: 26, tub: 27, sets: 28, wakes: 29 } as const;
+const L = { laid: 0, began: 1, round: 2, share: 3, over: 4, inside: 5, fed: 6, quilt: 7, stripped: 8, side: 9, store: 10, fallen: 11, pot: 13, potT: 14, eaten: 15, lots: 16, stolen: 17, fleece: 18, gone: 26, tub: 27, sets: 28, wakes: 29, ate: 30 } as const;
 const FLEECES = 8;
 const STORE = { quiet: 0, hit: 1, left: 2 } as const;
 export const POT = { theirs: 0, back: 1, eaten: 2, empty: 3 } as const;
@@ -92,7 +92,7 @@ const FAR = { x: 0, y: -1e6 }; // (a place by the road has no gate: everything t
 function pass(w: World): Pass {
   if (laid?.def === w.def) return laid;
   const m = (id: string): Spot => marker(w, id)!, all = (id: string, n: number): Spot[] => Array.from({ length: n }, (_, k) => m(`${id}-${k}`));
-  const cook: BellSite = { gate: m('gate'), gateHalf: BELL_ROOM.gateHalf, wide: BELL_ROOM.wide, arches: all('arch', 4), home: m('troll-home'), walls: all('wall', 4), tower: m('tower'), larder: m('larder'), door: m('larder-door'), shamans: all('shaman', 2), ways: all('way', 4), south: BELL_ROOM.south, north: BELL_ROOM.north };
+  const cook: BellSite = { gate: m('cook-gate'), gateHalf: BELL_ROOM.gateHalf, wide: BELL_ROOM.wide, arches: all('cook-arch', 4), home: m('cook-troll-home'), walls: all('cook-wall', 4), tower: m('cook-tower'), larder: m('cook-larder'), door: m('cook-larder-door'), shamans: all('cook-shaman', 2), ways: all('cook-way', 4), south: BELL_ROOM.south, north: BELL_ROOM.north };
   const none = { ...cook, gate: FAR, home: FAR, walls: [], tower: FAR, larder: FAR, door: FAR, shamans: [], ways: [] };
   const places = LINKED.map((id): BellSite | undefined => { const arches = run(w, `${id}-arch`); return arches.length ? { ...none, arches, wraps: id === 'fleeces' ? 0 : -1, four: id === 'watchgraves' } : undefined; });
   return (laid = { def: w.def, places, from: LINKED.map((id) => run(w, `${id}-troll`)), cook, store: marker(w, 'village-store'), pot: marker(w, 'trollhollow-pot'), bed: marker(w, 'trollhollow-bed'), fleeces: run(w, 'fleeces-rack').slice(0, FLEECES), potFrom: run(w, 'trollhollow-from'), tub: marker(w, 'thursday-troll') });
@@ -268,20 +268,22 @@ function tickSupper(w: World): void {
   }
   if (n[L.pot] === POT.theirs) { if (phaseOf(w, POTTERS) !== STOP_PHASE.won) return; n[L.pot] = POT.back; n[L.potT] = 0; note(w, EV.potBack, pot.x, pot.y); }
   n[L.potT]++;
+  // (they have what they came for, and those nobody sees are off with it)
+  if (n[L.pot] === POT.back) for (const g of theirs(w)) if (!onScreen(w, b.x[g], b.y[g])) { b.kind[g] = KIND.none; w.trip!.stop[g] = 0; }
   if (i < 0) return;
   if (n[L.pot] === POT.back) {
     // (it comes to the knock, and then it smells what is in the pot)
-    if (st[S.does] !== TROLL.comes || len(b.x[i] - pot.x, b.y[i] - pot.y) > 16) return;
-    n[L.pot] = POT.eaten; n[L.potT] = n[L.eaten] = n[L.lots] = n[L.stolen] = 0; st.fill(0, S.calls, S.calls + ARCHES); does(w, TROLL.eats);
+    if (st[S.does] !== TROLL.comes || len(b.x[i] - pot.x, b.y[i] - pot.y) > BELL_LAND.supper.smells) return;
+    n[L.pot] = POT.eaten; n[L.potT] = n[L.eaten] = n[L.stolen] = 0; n[L.lots] = of.lots.filter((s) => T(s) < n[L.ate]).length; st.fill(0, S.calls, S.calls + ARCHES); does(w, TROLL.eats);
     return;
   }
   if (n[L.pot] !== POT.eaten || st[S.does] !== TROLL.eats) return;
-  if (!n[L.eaten]) { if (goes(w, i, pot.x + 1.9, pot.y - 0.9, BELL.troll.hurries) > 0.5 && st[S.dt] < T(9)) return; n[L.eaten] = 1; note(w, EV.supperOn, pot.x, pot.y, 0, i); }
+  if (!n[L.eaten]) { if (goes(w, i, pot.x + 1.9, pot.y - 0.9, BELL.troll.hurries) > 0.5 && st[S.dt] < T(9)) return; n[L.eaten] = Math.max(1, n[L.ate]); note(w, EV.supperOn, pot.x, pot.y, 0, i); }
   turns(w, i, pot.x, pot.y, 1);
   const t = ++n[L.eaten], k = n[L.lots];
   if (k < of.lots.length && t >= T(of.lots[k])) {
     n[L.lots]++;
-    const from = potFrom[k % potFrom.length], many = of.many + friends(w);
+    const from = potFrom[k % potFrom.length], many = Math.min(of.many + friends(w), of.most + friends(w) - theirs(w).length);
     for (let c = 0; c < many; c++) {
       const g = spawnEnemy(w, k === 0 && c === 0 ? ARCH.wheeler : k === 2 && c === 0 ? ARCH.shieldbearer : ARCH.swarmer, from.x + ((c % 3) - 1) * 1.3, from.y + (c / 3 | 0) * 1.3, { face: atan2Turns(pot.y - from.y, pot.x - from.x) });
       if (g < 0) break;
@@ -291,8 +293,8 @@ function tickSupper(w: World): void {
   const at = theirs(w).filter((g) => able(w, g) && len(b.x[g] - pot.x, b.y[g] - pot.y) < of.near).length;
   n[L.stolen] = Math.max(0, n[L.stolen] + (at ? 1 : -1));
   if (n[L.stolen] >= T(of.takes)) {
-    // half a supper again, and somebody is to blame for it
-    n[L.pot] = POT.back; n[L.potT] = n[L.eaten] = n[L.stolen] = 0; st[S.blows] = T(BELL.troll.hunts); does(w, TROLL.hunts); note(w, EV.supperOff, pot.x, pot.y, 0, i);
+    // half a supper again, and somebody is to blame for it. (That half he has had)
+    n[L.ate] = n[L.eaten] >> 1; n[L.pot] = POT.back; n[L.potT] = n[L.eaten] = n[L.stolen] = 0; st[S.blows] = T(BELL.troll.hunts); does(w, TROLL.hunts); note(w, EV.supperOff, pot.x, pot.y, 0, i);
   } else if (t >= T(of.eats)) {
     n[L.pot] = POT.empty; n[L.potT] = 0; n[L.fed] = st[S.fed] = 1; does(w, TROLL.home); note(w, EV.supperOver, pot.x, pot.y, 0, i);
   }
@@ -465,7 +467,7 @@ export function devBell(w: World, fed: boolean, over = true): void { const n = q
 
 /** A road that may have the supper bell on it. */
 export function withBell(m: Mode): Mode {
-  const here = (w: World): boolean => !!marker(w, 'tale-bell') && !!marker(w, 'gate');
+  const here = (w: World): boolean => !!marker(w, 'tale-bell') && !!marker(w, 'cook-gate');
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); if (here(w)) { w.bell = newBell(); w.bell.state[S.phase] = BELL_PHASE.land; w.bell.state.fill(-1, S.by, S.by + ARCHES); } },

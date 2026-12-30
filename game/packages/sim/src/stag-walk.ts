@@ -5,10 +5,12 @@
  * street, and hurts nobody. By day nobody sees it: then it has been. Its state lies with the stag's (stag.ts).
  * why: design/2026-12-29-the-lamps
  */
+import { T } from './config';
 import { isDark } from './day';
 import { marker, nearest, taleEnded } from './folk';
 import { len } from './geom';
-import { DEER_DOES, STAG, STAG_PHASE, STAG_WALK, animalGoes, animalSet, stagPhase, walkState } from './stag';
+import { MOMENTS } from './moment';
+import { DEER_DOES, STAG, STAG_PHASE, STAG_WALK, animalGoes, animalSet, herdLooks, stagGone, stagPhase, stagT, walkState } from './stag';
 import { STOPS } from './trip-stops';
 import { MAX_SEATS, type World } from './world';
 
@@ -20,7 +22,9 @@ export const HERD_WALK = {
   /** u they keep from a wizard in their way, u before one that they begin to, and × their pace that they step aside at. */
   berth: 2.4, sees: 5, steps: 1.8,
   /** u past the middle that the last of them is when people find their words again; u from every wizard at which they are gone. */
-  words: 8, unseen: 40,
+  words: 3, unseen: 40,
+  /** s after the stag is whole that all of them turn their heads to the town. */
+  looks: 2.5,
 } as const;
 const TOWN = STOPS.find((s) => s.id === 'town')!.at;
 
@@ -63,6 +67,8 @@ const TAIL = lag(STAG.herd - 1);
 
 /** Is it still to come, for a party that comes there now? */
 export const walkDue = (w: World): boolean => !!w.stag && walkState(w)[0] === STAG_WALK.ahead && stagPhase(w) === STAG_PHASE.over && taleEnded(w) && isDark(w) && street(w).length > 1;
+/** Whole again and still at the stones, do they look to the town by now, where they are to walk tonight? */
+export const looksHome = (w: World): boolean => walkDue(w) && !stagGone(w) && stagT(w) > T(MOMENTS.whole.s + HERD_WALK.looks);
 /** Do they walk now? */
 export const walking = (w: World): boolean => !!w.stag && (walkState(w)[0] === STAG_WALK.there || walkState(w)[0] === STAG_WALK.back);
 const way = (w: World): number => (walkState(w)[0] === STAG_WALK.back ? -1 : 1);
@@ -91,6 +97,7 @@ function place(w: World, k: number): Spot {
 export function tickWalk(w: World): boolean {
   const m = marker(w, TOWN)!;
   if (!walking(w)) {
+    if (looksHome(w)) herdLooks(w, m.x, m.y);
     if (walkState(w)[0] !== STAG_WALK.ahead || stagPhase(w) !== STAG_PHASE.over || nearest(w, m.x, m.y)[1] > HERD_WALK.comes) return false;
     if (!walkDue(w)) { walkState(w, STAG_WALK.been, 0); return true; }
     // from the end of the street that they are further from

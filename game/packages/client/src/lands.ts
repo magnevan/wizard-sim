@@ -30,12 +30,19 @@ async function get<T>(file: string, cache?: RequestCache): Promise<T> {
 /** ms before each new try at a land that didn't come: a friend on a poor line must not be left behind for one lost answer. */
 const AGAIN = [500, 1500];
 const wait = (ms: number): Promise<void> => new Promise((done) => { setTimeout(done, ms); });
+/** Asks the people in this page's room (land-share.ts), once it is in one. */
+let friends: ((id: string) => Promise<Land | null>) | undefined;
+export function askFriends(ask: typeof friends): void { friends = ask; }
+/** A land that this page has by itself: its file, or its copy. */
+export const ownLand = async (id: string): Promise<Land | null> => get<Land>(`${id}.json`).catch(async () => { const own = await landCopy(id) as Land | null; return own?.room && own.kit ? own : null; });
 async function getLand(id: string): Promise<Land> {
   for (const ms of AGAIN) {
     try { return await get<Land>(`${id}.json`); } catch {
       // (a journey's land may be gone from the page: then it is the copy, and at once)
       const own = await landCopy(id) as Land | null;
       if (own?.room && own.kit) return own;
+      const theirs = await friends?.(id);
+      if (theirs) return theirs;
       await wait(ms);
     }
   }

@@ -3,7 +3,7 @@
  * show in place of the wave count: a prompt beside the rune keys. The HUD calls this hook and never asks which mode it's in,
  * so a new chapter's banner is a new RoomView here, not another branch in hud-core.ts.
  */
-import { atInfirmary, barrowNow, byMerchant, goingHome, lengthsNow, machineNear, nearWar, type ModeId, type World } from '@wizard-sim/sim';
+import { atInfirmary, barrowNow, byMerchant, goingHome, lengthsNow, machineNear, nearSun, nearWar, canTakeSpade, type ModeId, type World } from '@wizard-sim/sim';
 import { yardPrompt, type YardPrompt } from './yard-text';
 import { guardPrompt, infirmaryPrompt, wayPrompt } from './infirmary-text';
 import { ambushPrompt } from './ambush-text';
@@ -15,7 +15,8 @@ import { icePrompt } from './ice-text';
 import { courtPrompt } from './court-text';
 import { harborPrompt } from './harbor-text';
 import { quarryPrompt } from './quarry-text';
-import { furrowPrompt } from './furrow-text';
+import { furrowLandPrompt, furrowPrompt } from './furrow-text';
+import { lakePrompt } from './lake-text';
 import { classPrompt } from './class-text';
 import { sledgePrompt } from './sledge-text';
 import { sunPrompt } from './sun-text';
@@ -43,8 +44,9 @@ function atWork(p: YardPrompt | undefined, w: World, i: number): YardPrompt | un
 const TRADE: YardPrompt = { head: 'See the wares', keys: [{ key: 'x' }] };
 /** Beside a merchant (sim merchant.ts). */
 const tradePrompt = (w: World, i: number): YardPrompt | undefined => (byMerchant(w, i) ? TRADE : undefined);
-/** On the roads through the wilds: a camp somebody asks for, then the stag's antlers, the merchant, then the camp itself. */
-const roadPrompt = (w: World, i: number): YardPrompt | undefined => askPrompt(w, i) ?? antlersPrompt(w, i) ?? tradePrompt(w, i) ?? nightPrompt(w, i) ?? stagPrompt(w, i) ?? (nearWar(w, [i]) ? sledgePrompt(w) : undefined);
+const SPADE_OFFERED: YardPrompt = { head: 'Take the spade', keys: [{ key: 'x' }] };
+/** On the roads through the wilds: a camp somebody asks for, then the stag's antlers, the long furrow's bell, the merchant, then the camp itself. */
+const roadPrompt = (w: World, i: number): YardPrompt | undefined => askPrompt(w, i) ?? antlersPrompt(w, i) ?? furrowLandPrompt(w, i) ?? tradePrompt(w, i) ?? nightPrompt(w, i) ?? stagPrompt(w, i) ?? (nearWar(w, [i]) ? sledgePrompt(w) : undefined) ?? (canTakeSpade(w, i) ? SPADE_OFFERED : nearSun(w, [i]) ? sunPrompt(w) : undefined);
 
 /** Between two of the three fights at the toll gate (sim lengths.ts): what comes, and how the last one went. */
 export function lengthsPrompt(w: World, i: number): YardPrompt | undefined {
@@ -76,6 +78,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   road: { banner: (k, w, t) => k.prompt(roadPrompt(w, k.seat()), t) },
   barrow: { banner: (k, w, t) => k.prompt(barrowPrompt(w), t) },
   furrow: { banner: (k, w, t) => k.prompt(furrowPrompt(w, k.seat()), t) },
+  lake: { banner: (k, w, t) => k.prompt(lakePrompt(w, k.seat()), t) },
   stag: { banner: (k, w, t) => k.prompt(stagPrompt(w, k.seat()), t) },
   class: { banner: (k, w, t) => k.prompt(classPrompt(w), t) },
   sledge: { banner: (k, w, t) => k.prompt(sledgePrompt(w), t) },

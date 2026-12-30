@@ -21,6 +21,7 @@ const CSS = (): string => `
 .ask.keys .say { margin: -11px 0 2px; line-height: 26px; }
 .ask .row { display: flex; align-items: flex-start; justify-content: center; gap: 7px; margin: 0 0 -12px; min-height: 62px; }
 .ask.bare .row { margin-top: -10px; }
+.ask .does { align-self: center; margin-bottom: 12px; font-size: 16px; opacity: .8; }
 .ask .sep { width: 18px; height: 50px; flex: none; }
 .ask .k { position: relative; flex: none; height: 62px; }
 .ask .k .f { position: relative; height: 50px; }
@@ -105,12 +106,12 @@ export class PromptPanel {
 
   /** One frame, at t (sim s). */
   update(p: YardPrompt | undefined, t: number): void {
-    const what = p ? `${p.head ?? ''}|${JSON.stringify(p.keys)}|${runeKeys.version}` : '';
+    const what = p ? `${p.head ?? ''}|${p.after ?? ''}|${JSON.stringify(p.keys)}|${runeKeys.version}` : '';
     if (what !== this.showing) {
       this.showing = what;
       this.root.hidden = !p;
       if (!p) { this.lies = undefined; this.root.replaceChildren(); this.keys = []; return; }
-      this.fill(p.head, p.keys);
+      this.fill(p.head, p.keys, p.after);
       this.put();
     }
     if (!p) return;
@@ -134,7 +135,7 @@ export class PromptPanel {
     if (over !== this.glass) { this.glass = over; this.root.style.opacity = over ? '0.35' : ''; }
   }
 
-  private fill(head: string | undefined, row: readonly Token[]): void {
+  private fill(head: string | undefined, row: readonly Token[], after?: string): void {
     this.keys = []; this.bars = []; this.drawn = []; this.beatQ = -1;
     this.root.className = `ph ask${row.length ? ' keys' : ''}${head ? '' : ' bare'}`;
     const line = mk('div', 'row');
@@ -144,6 +145,7 @@ export class PromptPanel {
       if (bar) e.append(mk('div', 'hold', bar));
       line.append(e); this.keys.push(e); this.bars.push(bar); this.drawn.push(-1);
     }
+    if (after) line.append(mk('span', 'does', after));
     this.root.replaceChildren(...(head ? [mk('div', 'say', head)] : []), ...(row.length ? [line] : []));
     this.beat = this.root.querySelector<SVGElement>('.beat');
   }

@@ -445,6 +445,8 @@ export const composeCoffer = (rand: Rand = Math.random): Plan => said('gate:coff
 export const composeRoot = (what: 'bite' | 'taut' | 'snap', rand: Rand = Math.random): Plan => said(`root:${what}`, ({ bite: ['root-bite', 3, 0.76], taut: ['root-taut', 1, 1.06], snap: ['root-snap', 3, 0.85] } as const)[what], rand);
 export const composeYokeBreaks = (rand: Rand = Math.random): Plan => said('yoke:breaks', ['yoke-breaks', 1, 0.97], rand);
 export const composePod = (what: 'drop' | 'stir' | 'sprout', rand: Rand = Math.random): Plan => said(`pod:${what}`, ({ drop: ['pod-drop', 3, 0.43], stir: ['pod-stir', 2, 0.82], sprout: ['pod-sprout', 3, 0.94] } as const)[what], rand);
+/** The bell he follows, as it is carried along, and as it is taken or put down. */
+export const composeOxBell = (what: 'walks' | 'set', rand: Rand = Math.random): Plan => what === 'walks' ? one('ox:bell-walks', take('ox-bell-walk', 3, rand), 0.31, 0.95 + 0.1 * rand()) : one('ox:bell-set', 'ox-bell-set-1', 0.35);
 /** A footfall of the ox, a log fence he walks through, and a boar run into rock. */
 export const composeOxStep = (rand: Rand = Math.random): Plan => said('ox:step', ['ox-step', 3, 0.44], rand);
 export const composeFenceBreaks = (rand: Rand = Math.random): Plan => said('fence:breaks', ['ring-breaks', 2, 0.55], rand);
@@ -474,6 +476,43 @@ export const composeRamSwing = (rand: Rand = Math.random): Plan => said('ram:swi
 export const composeHauled = (rand: Rand = Math.random): Plan => held('war:hauled', [`sledge-loop-${rand() < 0.5 ? 1 : 2}`, 0.35, 0.85 + 0.05 * rand(), rand()]);
 export const composeIceMelts = (rand: Rand = Math.random): Plan => held('ice:melts', ['ice-melts', 0.3, 1, rand()]);
 export const composeShieldsMarch = (rand: Rand = Math.random): Plan => held('war:march', ['ranks-march', 0.4, 0.97 + 0.06 * rand(), rand()]);
+/** The spare sun: the brass mirrors, light that gathers and comes down, the pit's fire and what the priest holds of it, and the lid. The flames are the players' own Fire. */
+export const composeMirror = (what: 'breaks' | 'up', rand: Rand = Math.random): Plan => said(`mirror:${what}`, ({ breaks: ['mirror-breaks', 3, 0.76], up: ['mirror-up', 1, 0.39] } as const)[what], rand);
+export const composeSunMark = (rand: Rand = Math.random): Plan => said('sun:mark', ['sp-place-fire', 2, 0.33], rand);
+export const composeSunFalls = (rand: Rand = Math.random): Plan => said('sun:falls', ['sp-missile-lands-fire', 6, 0.55], rand);
+export const composeSunBlind = (rand: Rand = Math.random): Plan => said('sun:blind', ['fire-die', 4, 0.42], rand);
+export const composeLidCloses = (rand: Rand = Math.random): Plan => said('lid:closes', ['stone-doors', 2, 0.75], rand);
+export const composeSunHeld = (rand: Rand = Math.random): Plan => held('sun:held', ['sp-fire-spray-loop', 0.3, 0.97 + 0.06 * rand(), rand()]);
+export const composePitFire = (rand: Rand = Math.random): Plan => held('sun:pit', ['camp-fire-loop', 0.24, 0.94, rand()], ['camp-fire-loop', 0.16, 0.85, rand()]);
+/** The evening class: the bell, the Shield of glass, chalk, his Arcane, the hill, and his staff. */
+export const composeSchoolBell = (rand: Rand = Math.random): Plan => said('class:bell', ['trap-bells-ring', 3, 0.5], rand);
+export const composeGlassDome = (what: 'shuts' | 'breaks', rand: Rand = Math.random): Plan => said(`dome:${what}`, ({ shuts: ['shield-shuts', 2, 0.44], breaks: ['shield-breaks', 1, 1.33] } as const)[what], rand);
+export const composeChalkLands = (rand: Rand = Math.random): Plan => said('chalk:lands', ['chalk-lands', 4, 1.13], rand);
+export const composeArcaneGathers = (rand: Rand = Math.random): Plan => said('vidar:gathers', ['arcane-gathers', 1, 0.55], rand);
+export const composeArcaneLetsGo = (rand: Rand = Math.random): Plan => said('vidar:lets-go', ['arcane-lets-go', 2, 1.09], rand);
+export const composeHillSlides = (rand: Rand = Math.random): Plan => said('hill:slides', ['hill-slides', 1, 0.68], rand);
+export const composeStaffBreaks = (rand: Rand = Math.random): Plan => said('staff:breaks', ['staff-breaks', 1, 0.54], rand);
+/** The lake: water torn open and falling together, its walls beside you (`walls`), a brass arm turning in its stand (as the court's ring does) and knocking home. */
+export const composeLane = (what: 'opens' | 'shuts', rand: Rand = Math.random): Plan => said(`lane:${what}`, ({ opens: ['sp-nova-water', 5, 0.5], shuts: ['lane-shuts', 2, 0.73] } as const)[what], rand);
+export const composeWaterWalls = (rand: Rand = Math.random): Plan => held('lake:walls', ['brook-loop-2', 0.07, 1, rand()], ['fall-loop-1', 0.07, 0.95, rand()]);
+export const composeArmTurns = (rand: Rand = Math.random): Plan => held('arm:turns', ['ring-grind', 0.1, 1.15, rand()]);
+export const composeArmStops = (rand: Rand = Math.random): Plan => said('arm:stops', ['arm-stops', 3, 0.52], rand);
+/** Its Landlord: the church's bell, the wave it warns of, and the whole lake falling in. */
+export const composeChurchBell = (rand: Rand = Math.random): Plan => said('church:bell', ['church-bell', 2, 0.42], rand);
+export const composeLordWave = (what: 'piles' | 'rolls', rand: Rand = Math.random): Plan => said(`wave:${what}`, ({ piles: ['wave-piles', 1, 0.65], rolls: ['wave-rolls', 3, 0.64] } as const)[what], rand);
+export const composeLakeFloods = (rand: Rand = Math.random): Plan => many('lake:floods', 0, [take('wave-rolls', 3, rand), 0.83, 0.9], [take('lane-shuts', 2, rand), 0.88, 0.85, 0.12], [take('wave-rolls', 3, rand), 0.51, 1, 0.5]);
+/** The arm as he heaves at it, as it comes out of the ground, and as he drops it. */
+export const composeArmTorn = (what: 'heaves' | 'loose' | 'drops', rand: Rand = Math.random): Plan => said(`arm:${what}`, ({ heaves: ['arm-stops', 3, 0.42], loose: ['stone-torn', 1, 1.04], drops: ['arm-drops', 1, 0.96] } as const)[what], rand);
+/** He climbs out, dives back, and sits down hard at the end; and the bubbles that say where he comes up. */
+export const composeLord = (what: 'climbs' | 'dives', rand: Rand = Math.random): Plan => said(`landlord:${what}`, ({ climbs: ['lord-climbs', 3, 0.6], dives: ['lord-dives', 1, 0.57] } as const)[what], rand);
+export const composeLordSits = (rand: Rand = Math.random): Plan => many('landlord:sits', 0, [take('brute-die', 4, rand), 0.5, 1, 0.55]);
+export const composeBubbles = (rand: Rand = Math.random): Plan => held('landlord:bubbles', ['water-gurgle', 0.4, 1.1, rand()]);
+/** What is heard as the world stands still for the stag, and for the chief (scene-sounds.ts). */
+export const composeStagStrikes = (rand: Rand = Math.random): Plan => said('stag:strikes', ['stag-strikes', 2, 1.07], rand);
+export const composePoleDrops = (rand: Rand = Math.random): Plan => said('pole:drops', ['pole-drops', 1, 0.67], rand);
+export const composeForksStamp = (how: 'one' | 'all', rand: Rand = Math.random): Plan => how === 'one'
+  ? said('forks:one', ['fork-stamps', 2, 0.61], rand)
+  : many('forks:all', 0, ...[0, 0.03, 0.055, 0.09].map((at, k): [string, number, number, number] => [`fork-stamps-${1 + (k % 2)}`, 0.5, 0.92 + 0.16 * rand(), at]));
 /** The necromancer in the pauses of his fight, `t` s in: each clip begins with its first sound, which comes that long after the pause does. */
 export const composeMoment = (alone: boolean, t: number): Plan => {
   const [clip, gain, first] = alone ? ['grave-alone', 0.44, 0.516] as const : ['grave-call', 0.7, 0.785] as const;

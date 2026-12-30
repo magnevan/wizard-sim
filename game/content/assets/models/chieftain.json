@@ -23,6 +23,10 @@
   "rise": {
    "source": "fall_arise",
    "duration": 1.8333
+  },
+  "hurl": {
+   "source": "overarm",
+   "duration": 1.9
   }
  },
  "attacks": [

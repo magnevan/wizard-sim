@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  ARCH, BELL, BELL_LINK, BELL_PHASE, BELL_SPOT, BTN, COOK, EL, EV, KIND, N_EL, NO_INPUT, RUSHES, T, TROLL, WALL, archesNow, bellLine, bellSite, cookHp, cookNow, createWorld, hashWorld, isCook, lidded, loadRoom, moment, quantize, restore, rushNow, smellOf, snapshot, step, towerNow, trollNow, type PlayerInput, type World,
+  ARCH, BELL, BELL_LINK, BELL_PHASE, BELL_SPOT, BTN, COOK, EL, EV, KIND, N_EL, NO_INPUT, RUSHES, T, TROLL, WALL, archesNow, cookLine, bellSite, cookHp, cookNow, createWorld, hashWorld, isCook, lidded, loadRoom, moment, quantize, restore, rushNow, smellOf, snapshot, step, towerNow, trollNow, type PlayerInput, type World,
 } from '../src';
 import { A, S, setBell, stands } from '../src/bell';
 import { bares } from '../src/bell-cook';
@@ -51,7 +51,7 @@ describe('the hammers', () => {
   });
   it('bring a troll that has eaten only with the slow knock', () => {
     const w = gate(true); let fast = 0, said = false;
-    run(w, 14, () => { put(w, 0, 24); fast += w.events.filter((e) => e.ev === EV.bellKnock).length; said ||= bellLine(w)?.text === "Why isn't he coming?"; expect(trollNow(w)!.does).toBe(TROLL.sits); });
+    run(w, 14, () => { put(w, 0, 24); fast += w.events.filter((e) => e.ev === EV.bellKnock).length; said ||= cookLine(w)?.text === "Why isn't he coming?"; expect(trollNow(w)!.does).toBe(TROLL.sits); });
     expect(fast).toBeGreaterThan(6); expect(said).toBe(true);
     run(w, 2.1, at(w, 1)); expect(trollNow(w)!.does).toBe(TROLL.comes); expect(trollNow(w)!.move).toBe('situp');
     run(w, 1, () => put(w, 0, 24)); expect(trollNow(w)!.move).toBe('walk');

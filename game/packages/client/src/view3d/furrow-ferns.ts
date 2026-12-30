@@ -5,7 +5,7 @@
  * why: design/2026-12-29-lead-the-ox-by-his-bell
  */
 import * as THREE from 'three';
-import { TRAIL_KEPT, furrowLength, furrowMark, type World } from '@wizard-sim/sim';
+import { TRAIL_KEPT, furrowLength, furrowMark, workAdd, type World } from '@wizard-sim/sim';
 import { kitModel } from '../world/kit-render';
 import { hash } from './fx/math';
 
@@ -19,7 +19,9 @@ const EVERY = 2, EACH = 5, REACH = 2.5;
 const NEAR = 46, EARTH = 1.9;
 /** The kit's fern is this high and this wide at its own size, u. */
 const OWN = 0.95;
-const smooth = (a: number, b: number, v: number): number => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+/** The colour laid over a fern that has gone brown, and the share of its height it loses. */
+export const BROWN = new THREE.Color(1.15, 0.52, 0.2), SINKS = 0.72;
+export const smooth = (a: number, b: number, v: number): number => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 /** How tall a fern stands `age` s after the ox came by; `far`: on the far side of the furrow, where they may grow tall. */
 export const fernHeight = (age: number, far: boolean): number => smooth(GROWS.first, GROWS.knee, age) * KNEE + (far ? smooth(GROWS.on, GROWS.full, age) * (FULL - KNEE) : 0);
@@ -66,8 +68,8 @@ export class FernsView {
     for (let k = q * 4; k < q * 4 + 4; k++) { this.pos[k * 3] = x; this.pos[k * 3 + 1] = y; this.pos[k * 3 + 2] = z; this.col[k * 4 + 3] = 0; }
   }
 
-  /** `mid`: the middle of the picture, sim u; `keep`: who must be seen: x, y and how wide; `most`: u high at most. */
-  sync(w: World, alpha: number, dt: number, mid: readonly [number, number], keep: readonly (readonly [number, number, number])[], ground: (x: number, y: number) => THREE.Vector3, most = FULL): void {
+  /** `sunk`: how far the ferns have gone brown and down, 0 to 1. `mid`: the middle of the picture, sim u; `keep`: who must be seen: x, y and how wide; `most`: u high at most. */
+  sync(w: World, alpha: number, dt: number, mid: readonly [number, number], keep: readonly (readonly [number, number, number])[], ground: (x: number, y: number) => THREE.Vector3, most = FULL, sunk = 0): void {
     if (!this.ferns) this.make();
     const n = furrowLength(w), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), tint = new THREE.Color(), ease = 1 - Math.exp(-dt * 8);
     let count = 0, px = 0, py = 1, first = -1, lx = 0, ly = 0, lz = 0;
@@ -83,13 +85,13 @@ export class FernsView {
         this.pos[v] = g.x; this.pos[v + 1] = g.y + 0.1; this.pos[v + 2] = lz = g.z; lx = g.x; ly = g.y;
         if (first < 0) { first = q; for (let k = 0; k < q; k++) this.fold(k, lx, ly, lz); }
         const lit = 0.8 + 0.35 * hash(a.k * 1.7 + e * 3.3);
-        this.col[c] = 0.105 * lit; this.col[c + 1] = 0.058 * lit; this.col[c + 2] = 0.032 * lit; this.col[c + 3] = edge || q === 0 || q >= n - 1 ? 0 : 0.92 - 0.35 * smooth(GROWS.first, GROWS.full, age);
+        this.col[c] = 0.066 * lit; this.col[c + 1] = 0.052 * lit; this.col[c + 2] = 0.031 * lit; this.col[c + 3] = edge || q === 0 || q >= n - 1 ? 0 : 0.92 - 0.35 * smooth(GROWS.first, GROWS.full, age);
       }
       if (!this.ferns || a.k % EVERY) continue;
       for (let f = 0; f < EACH; f++) {
         const s = a.k * 13.7 + f * 5.3, side = ((f + hash(s)) / EACH) * 2 - 1, along = (hash(s + 1.9) - 0.5) * EVERY * 0.5;
         const x = a.x + px * side * REACH - py * along, y = a.y + py * side * REACH + px * along;
-        const h = Math.min(most, fernHeight(age - hash(s + 3.1) * 1.2, y < a.y - 0.3)) * (0.78 + 0.4 * hash(s + 4.7));
+        const h = Math.min(most, fernHeight(age - hash(s + 3.1) * 1.2, y < a.y - 0.3)) * (0.78 + 0.4 * hash(s + 4.7)) * (1 - SINKS * sunk);
         let give = 0;
         if (h > BOWED) for (const [bx, by, r] of keep) give = Math.max(give, bows(x, y, h, bx, by, r));
         const slot = a.k * EACH + f;
@@ -100,10 +102,11 @@ export class FernsView {
         const wide = Math.min(1.45, 0.55 + tall * 0.32) * (0.85 + 0.3 * hash(s + 6.1)) * Math.min(1, tall * 2);
         at.copy(ground(x, y)); q4.setFromAxisAngle(up, hash(s + 7.3) * Math.PI * 2); size.set(wide, tall / OWN, wide);
         this.ferns.setMatrixAt(count, m4.compose(at, q4, size));
-        const g = 0.8 + 0.35 * hash(s + 8.9); this.ferns.setColorAt(count++, tint.setRGB(g, g * 1.02, g * 0.9));
+        const g = 0.8 + 0.35 * hash(s + 8.9); this.ferns.setColorAt(count++, tint.setRGB(g, g * 1.02, g * 0.9).lerp(BROWN, sunk));
       }
     }
     const g = this.earth.geometry; g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true;
+    workAdd('ox ferns', TRAIL_KEPT + count);
     if (this.ferns) { this.ferns.count = count; this.ferns.instanceMatrix.needsUpdate = true; if (this.ferns.instanceColor) this.ferns.instanceColor.needsUpdate = true; }
   }
 }

@@ -2,7 +2,7 @@
  * Deals lands nobody has walked, for the scenarios `land` and `wide` (packages/client/src/lands.ts): each a road through generated land, or a
  * wide piece of it with several roads (its id begins with landb1), from a seed that was never used before. The publish runs it before the build, so every version of the game has new ones. They are
  * not in git, but for those in kept-lands/: packages/client/public/lands/<id>.json has the sim's room and the drawn scene, index.json their ids.
- *   npm run deal:lands -- [--count 36] [--wide 0] [--minutes 12] [--jobs 4] [--keep] [--ids a,b]     # --keep adds to those already there; --ids: these instead of fresh ones (`<id>:<story>` for one that was dealt a story)
+ *   npm run deal:lands -- [--count 36] [--wide 0] [--minutes 12] [--jobs 4] [--keep] [--ids a,b]     # --keep adds to those already there; --ids: these instead of fresh ones (`<id>:<story>` for one with that story, or that trouble if it is wide)
  *   npm run fetch:lands      # the public game's lands instead: seconds, no Python, and a copy of the game at the same commit then has the same ones
  *   npm run deal:lands -- --count 0 --wide 4 --story lamps    # wide lands that tell one story (a trouble of tools/wilds/land-story.mjs): the publish deals some of each finished one (packages/client/src/land-stories.json)
  *   npm run deal:lands -- --index    # only lists anew what lies there, after several batches were put together
@@ -10,6 +10,7 @@
  * walked up to, or two test wizards don't get to its end. Needs Python with the kit's packages (tools/kit/compile.py).
  * A wide land (tools/wilds/region-scene.mjs) takes about 80 s. Its seed is picked first, since only about one land in four has a good piece (GOOD), and
  * instead of test wizards, who can't choose between roads, a flood fill says that everybody and everything on it can be walked up to.
+ * On the long furrow's land one of them also takes the bell and leads the ox home (test/furrow-walk.ts).
  * Any land is also thrown away if a player would walk into a wall there is nothing to see of (land-looks.mjs).
  * why: code/2026-12-26-lands-dealt-at-publish, design/2026-12-29-stories-are-easy-to-find
  */
@@ -33,8 +34,10 @@ const arg = (name, or) => { const i = process.argv.indexOf(`--${name}`); return 
 const WALK = 1000;
 /** Falls of the two together that make a road too hard. */
 const FALLS = 30;
-/** ms after which a step, or a whole seed, is taken to hang. */
-const HANGS = 180_000;
+/** ms after which a step of a deal is taken to hang. With four dealers on four cores a wide land compiles for 3 min, and for 6 where others are at work on the machine: good lands were cut off there. */
+const HANGS = 600_000;
+/** ms a seed may go on after the deal's minutes are up: a publish has 25 min in all. */
+const OVERTIME = 360_000;
 /** What a wide land's piece must score (region.mjs pieces): two villages on two circles of roads do. */
 const GOOD = 170;
 const isWide = (id) => id.startsWith('landb1');
@@ -53,23 +56,26 @@ const run = (cmd, args, cwd) => new Promise((done) => {
   let said = '';
   const p = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout: HANGS });
   for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { said = (said + d).slice(-4000); });
-  p.on('error', (e) => done({ ok: false, said: String(e) })); p.on('close', (code) => done({ ok: code === 0, said }));
+  p.on('error', (e) => done({ ok: false, said: String(e) })); p.on('close', (code) => done({ ok: code === 0, said: p.killed ? `not done in ${HANGS / 1000} s` : said }));
 });
 const python = process.platform === 'win32' ? 'python' : 'python3';
 
-/** One land from its seed: what it is about, or why it was thrown away. `sim` has the game's own rules (worker). */
-async function deal(id, story, told, sim) {
+/** One land from its seed: what it is about, or why it was thrown away. `step`: called as each step of it begins. `sim` has the game's own rules (worker). */
+async function deal(id, story, told, sim, step) {
   const files = { scene: join(REPO, `tools/kit/scenes/${id}.scene.json`), kit: join(GAME, `packages/client/src/world/kit-${id}.json`), room: join(GAME, `content/generated/rooms/${id}.room.json`), stones: join(GAME, `content/generated/layouts/${id}-stones.json`) };
   try {
-    const laid = await run(process.execPath, isWide(id) ? ['tools/wilds/region-scene.mjs', id] : ['tools/wilds/trip-scene.mjs', id, ...(story ? [id, story] : [])], REPO);
+    const laid = await run(process.execPath, isWide(id) ? ['tools/wilds/region-scene.mjs', id, ...(story ? [id, story] : [])] : ['tools/wilds/trip-scene.mjs', id, ...(story ? [id, story] : [])], REPO);
     if (!laid.ok) return { no: /Error: (.*)/.exec(laid.said)?.[1] ?? 'no scene' };
     if (told && JSON.parse(readFileSync(files.scene, 'utf8')).story.name !== told) return { no: `no room for the story ${told}` };
+    step();
     const made = await run(python, ['tools/kit/compile.py', id, '--room'], REPO);
     if (!made.ok) return { no: `compile: ${made.said.trim().split('\n').pop()}` };
+    step();
     const { room, errors } = sceneRoom({ file: files.room, doc: JSON.parse(readFileSync(files.room, 'utf8')) });
     if (errors.length) return { no: errors[0] };
     const tried = sim(room);
     if (tried.no) return tried;
+    step();
     const kit = JSON.parse(readFileSync(files.kit, 'utf8')), odd = lookFaults({ room, kit })[0];
     if (odd) return { no: odd };
     const laidStones = existsSync(files.stones) ? JSON.parse(readFileSync(files.stones, 'utf8')) : null;
@@ -85,11 +91,11 @@ async function worker() {
   const { createServer } = await import('vite');
   const server = await createServer({ root: GAME, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
   const { registerRoom } = await server.ssrLoadModule('/packages/sim/src/world.ts'), { landFaults, roadFaults } = await server.ssrLoadModule('/packages/sim/test/road-check.ts'), { room: world, walk } = await server.ssrLoadModule('/packages/sim/test/trip-walk.ts');
-  const { stopsNow } = await server.ssrLoadModule('/packages/sim/src/index.ts');
+  const { isFurrowLand, stopsNow } = await server.ssrLoadModule('/packages/sim/src/index.ts'), { bringHome } = await server.ssrLoadModule('/packages/sim/test/furrow-walk.ts');
   const sim = (def) => {
     registerRoom(def.id, def);
     const stops = () => stopsNow(world(1, undefined, 3, def.id)).map((s) => s.id);
-    if (isWide(def.id)) { const no = landFaults(world(1, undefined, 3, def.id))[0]; return no ? { no } : { stops: stops() }; }
+    if (isWide(def.id)) { const no = landFaults(world(1, undefined, 3, def.id))[0]; if (no) return { no }; if (!isFurrowLand(world(1, undefined, 3, def.id))) return { stops: stops() }; const r = bringHome(def.id); return r.home ? { stops: stops(), led: r } : { no: `the ox isn't brought home: ${r.why}` }; }
     const faults = roadFaults(world(1, undefined, 3, def.id));
     if (faults.length) return { no: faults[0] };
     const r = walk(2, undefined, WALK, 3, undefined, def.id);
@@ -97,7 +103,7 @@ async function worker() {
     if (r.falls > FALLS) return { no: `test wizards fell ${r.falls} times` };
     return { stops: stops(), secs: r.secs, falls: r.falls };
   };
-  process.on('message', async (ask) => { if (!ask) { await server.close(); process.exit(0); } const { id, story, told } = ask; process.send({ id, story, ...(await deal(id, story, told, sim).catch((e) => ({ no: String(e.message ?? e) }))) }); });
+  process.on('message', async (ask) => { if (!ask) { await server.close(); process.exit(0); } const { id, story, told } = ask; process.send({ id, story, ...(await deal(id, story, told, sim, () => process.send({ step: id })).catch((e) => ({ no: String(e.message ?? e) }))) }); });
   process.send({ ready: true });
 }
 
@@ -126,20 +132,24 @@ async function main() {
   const next = () => { if (named) { const [id, story] = ids.shift().split(':'); return { id, story }; } if (wants()) { asked++; return { id: freshId(true, told), told }; } const story = Object.keys(had).sort((a, b) => had[a] + tries[a] / 15 - had[b] - tries[b] / 15)[0]; tries[story]++; return { id: freshId(false), story }; };
   const more = () => (good < count || wants()) && Date.now() < until && (!named || ids.length > 0);
   const work = () => new Promise((done) => {
-    let late, met = false, wideOne = false; // (a wide land this one is at work on: given back if it hangs or dies)
+    let late, at = '', met = false, wideOne = false; // (a wide land this one is at work on: given back if it hangs or dies)
+    /** Another step of its seed begins: it has HANGS for that, or what is left of the deal. */
+    const step = () => { clearTimeout(late); late = setTimeout(() => { out++; console.log(`  ${at || 'a seed'} hangs, or the time is up: left there`); w.kill(); }, Math.min(HANGS, until + OVERTIME - Date.now())); };
     const w = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
     w.on('exit', () => { clearTimeout(late); if (wideOne) asked--; done(met); });
     w.on('message', (m) => {
+      if (w.killed) return;
+      if (m.step) return step();
       met = true;
       const big = m.id && isWide(m.id);
       if (wideOne) { asked--; wideOne = false; }
       if (m.id && m.no) { out++; console.log(`  ${m.id}  thrown away: ${m.no}`); }
       if (big && !m.no && told && broad >= wide) for (const ext of ['json', 'bin']) rmSync(join(OUT, `${m.id}.${ext}`), { force: true }); // (one more than was asked for)
-      else if (big && !m.no) { broad++; console.log(`    ${m.id}  wide: ${m.stops.join(', ')}`); }
+      else if (big && !m.no) { broad++; console.log(`    ${m.id}  wide: ${m.stops.join(', ')}${m.led ? `; the ox home in ${m.led.secs} s, ${m.led.shoves} times stuck` : ''}`); }
       else if (m.id && !m.no) { good++; if (m.story) had[m.story]++; console.log(`${String(good).padStart(3)} ${m.id}  ${m.story ?? ''}: ${m.stops.join(', ')}: ${m.secs} s, ${m.falls} falls`); }
-      clearTimeout(late); late = setTimeout(() => { out++; console.log('  a seed hangs: left there'); w.kill(); }, 2 * HANGS);
       const then = more() ? next() : null;
       wideOne = !named && !!then && isWide(then.id);
+      at = then?.id ?? ''; step();
       w.send(then);
     });
   });

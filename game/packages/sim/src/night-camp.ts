@@ -120,7 +120,7 @@ export const TRAPS = 6;
 /** What w.night.at holds, an x and a y each: the fire, where they come from, and a bed and a seat by the fire for each of the party. */
 const AT = { fire: 0, from: 1, bed: 2, seat: 2 + MAX_SEATS } as const;
 /** w.trip.stop of the night's visitors: past every stop's own, so that they are nobody's crew and fight like anybody. */
-export const NIGHT_VISITOR = 210;
+export const NIGHT_VISITOR = 9999;
 
 /** Those of them that say something in place of an aim, and 32 bits as that aim. */
 const AIMS: readonly number[] = [CAMP_SAY.wear, CAMP_SAY.owns];

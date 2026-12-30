@@ -1,9 +1,10 @@
 /** The land stories as they are heard: the chief in his chair (job-sounds.ts) and the yoke with its roots (furrow-sounds.ts). */
 import { describe, expect, it } from 'vitest';
-import { ARCH, CHAIR_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, T, THING, YOKE_PHASE, chairNow, createWorld, furrowSite, markerOf, moveThing, oxNow, step, thingOf, yokeNow, type Room, type World } from '@wizard-sim/sim';
+import { ARCH, CHAIR_PHASE, KIND, MAX_SEATS, NO_INPUT, STOPS, T, THING, YOKE_PHASE, chairNow, createWorld, furrowSite, giveThing, markerOf, moveThing, oxNow, step, thingOf, yokeNow, type Room, type World } from '@wizard-sim/sim';
 import { registerRoom, ROOMS } from '../../sim/src/world';
 import { FURROW_SOUNDS, FurrowSounds } from '../src/audio/furrow-sounds';
 import { JobSounds } from '../src/audio/job-sounds';
+import { SceneSounds } from '../src/audio/scene-sounds';
 import type { Beat } from '../src/audio/set-pieces';
 import { StagSounds } from '../src/audio/stag-sounds';
 import { seeded } from '../src/audio/variation';
@@ -16,9 +17,10 @@ describe('the chief in his chair', () => {
   /** Seat 0 stands at (x, y), unhurt, for `secs`; what is heard, by name. */
   const hold = (w: World, s: JobSounds, x: number, y: number, secs: number): string[] => {
     const b = w.bodies, heard: string[] = [];
-    for (let t = 0; t < T(secs); t++) { b.hp[0] = b.maxHp[0]; b.x[0] = x; b.y[0] = y; b.stun[0] = b.down[0] = 0; step(w, still); heard.push(...names(s.step(w))); }
+    for (let t = 0; t < T(secs); t++) { b.hp[0] = b.maxHp[0]; b.x[0] = x; b.y[0] = y; b.stun[0] = b.down[0] = 0; step(w, still); heard.push(...names(s.step(w)), ...names(scenes.step(w))); }
     return heard;
   };
+  const scenes = new SceneSounds(seeded(3));
   it('grunts with each ham, crashes down once and is heaved up again', () => {
     createWorld(3, 1, { room: 'trip' as Room, dummies: false });
     const def = ROOMS['trip' as Room];
@@ -29,9 +31,9 @@ describe('the chief in his chair', () => {
     const threw = hold(w, s, x, y, 5).filter((n) => n.startsWith('strike')).length;
     expect(threw).toBeGreaterThan(0);
     for (const i of chairNow(w)!.bearers) if (i >= 0) b.hp[i] = 0;
-    const down = hold(w, s, x, y, 3);
+    const down = hold(w, s, x, y, 6);
     expect(chairNow(w)!.phase).toBe(CHAIR_PHASE.down);
-    expect(down.filter((n) => n === 'chair:falls')).toHaveLength(1);
+    expect(down.filter((n) => n === 'pole:drops' || n === 'chair:falls')).toEqual(['pole:drops', 'chair:falls']);
     let up: string[] = [];
     for (let t = 0; t < 40 && chairNow(w)?.phase === CHAIR_PHASE.down; t++) up = [...up, ...hold(w, s, x, y, 1)];
     expect(up.filter((n) => n === 'chair:up')).toHaveLength(1);
@@ -79,6 +81,22 @@ describe('the ox', () => {
     const { heard, went } = run(6);
     expect(went).toBeGreaterThan(4);
     expect(Math.abs(heard.filter((n) => n === 'ox:step').length - went / FURROW_SOUNDS.stride)).toBeLessThan(1.5);
+  });
+});
+
+describe('the bell of the ox', () => {
+  it('clonks as it is carried, by the ground it covers, and as it is taken and put down; it is still while it lies', () => {
+    const w = createWorld(11, 1, { room: 'furrow' }), s = new FurrowSounds(seeded(3)), b = w.bodies, k = thingOf(w, THING.bell)!.k;
+    w.yoke = null;
+    const run = (secs: number, vx = 0): string[] => { const heard: string[] = []; for (let t = 0; t < T(secs); t++) { b.hp[0] = b.maxHp[0]; b.x[0] += vx / 60; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) b.kind[i] = KIND.none; step(w, still); heard.push(...names(s.step(w, 1 / 60)).filter((n) => n.startsWith('ox:bell'))); } return heard; };
+    expect(run(2)).toEqual([]);
+    giveThing(w, k, 0);
+    expect(run(1)).toEqual(['ox:bell-set']);
+    const from = b.x[0], heard = run(4, 5), went = b.x[0] - from;
+    expect(went).toBeGreaterThan(8); expect(new Set(heard)).toEqual(new Set(['ox:bell-walks']));
+    expect(heard.length).toBeGreaterThanOrEqual(Math.floor(went / (FURROW_SOUNDS.clonks + FURROW_SOUNDS.more)) - 1); expect(heard.length).toBeLessThanOrEqual(went / FURROW_SOUNDS.clonks + 1);
+    moveThing(w, k, b.x[0], b.y[0]);
+    expect(run(1)).toEqual(['ox:bell-set']);
   });
 });
 

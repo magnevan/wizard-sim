@@ -26,6 +26,8 @@ export const MOMENTS = {
   stirs: { id: 3, clip: 'bellow', s: 2 }, uproots: { id: 4, clip: 'bellow', s: 2 },
   /** The people of a story give the party something to wear (story-gift.ts). */
   gift: { id: 5, clip: 'gather', s: 4.2 },
+  /** The Landlord tears the brass arm out of the square, and later it slips from his hands (landlord.ts). */
+  armTorn: { id: 22, clip: 'tears', s: 3.6 }, armSlips: { id: 23, clip: 'slips', s: 3.2 },
   /** The goblin on the wagon reads how the battle goes, before each round, and what the letters really say when it is over (sledge.ts). */
   letterLines: { id: 7, clip: 'reads', s: 4 }, letterWagon: { id: 8, clip: 'reads', s: 3.6 }, letterNot: { id: 9, clip: 'reads', s: 5 }, letterHome: { id: 10, clip: 'reads', s: 6 },
   /** The high priest in the light of his mirrors, as he goes down to the pit, and when the lid is on it (sun.ts). */
@@ -39,7 +41,7 @@ export const MOMENTS = {
   /** Vidar's class sees the village slide, and he saws on; it runs, and he calls after it; and his staff breaks (class.ts). */
   slides: { id: 19, clip: 'looks', s: 5 }, runs: { id: 20, clip: 'shouts', s: 4 }, staffBreaks: { id: 21, clip: 'breaks', s: 4 },
   /** The troll comes through the Cook's gate; out of his empty larder; sits down in the gateway with his ladle; and the Cook drops it (bell.ts). */
-  gateFalls: { id: 22, clip: 'sniff', s: 2.6 }, larderEmpty: { id: 23, clip: 'sniff', s: 5.2 }, sitsDown: { id: 24, clip: 'lick', s: 3 }, kitchenShut: { id: 25, clip: 'drop', s: 3 }, takesLadle: { id: 26, clip: 'take', s: 2.9 },
+  gateFalls: { id: 24, clip: 'sniff', s: 2.6 }, larderEmpty: { id: 25, clip: 'sniff', s: 5.2 }, sitsDown: { id: 26, clip: 'lick', s: 3 }, kitchenShut: { id: 27, clip: 'drop', s: 3 }, takesLadle: { id: 28, clip: 'take', s: 2.9 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES: MomentName[] = [];

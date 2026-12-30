@@ -34,7 +34,7 @@ const STIR = 0.15, STIR_MS = 350;
 const LEAP = 12;
 
 const mapUrl = (id: string): string => `${import.meta.env.BASE_URL}maps/${id}.webp`;
-const MARK: Record<PlaceOn['is'], string> = { ahead: '⚔', fight: '⚔', won: '✓', start: '⚑', merchant: '⚖', camp: '▲', find: '', home: '⌂' };
+const MARK: Record<PlaceOn['is'], string> = { ahead: '⚔', fight: '⚔', won: '✓', start: '⚑', merchant: '⚖', camp: '▲', find: '', home: '⌂', ox: '♉\uFE0E', bell: '♪' };
 const CSS = `
 .mp { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(8,6,14,.82); font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif; user-select: none; -webkit-user-select: none; }
 .mp { transition: background-color .4s; }
@@ -59,6 +59,8 @@ const CSS = `
 .mp .mark.home { background: #6d5a3c; border-color: #2e2412; }
 .mp .mark.merchant { background: #d09a2c; border-color: #4f3408; color: #2c1a04; }
 .mp .mark.camp { background: #e07a28; border-color: #4c2004; }
+.mp .mark.ox { width: 26px; height: 26px; margin: -13px 0 0 -13px; line-height: 22px; background: #6b3a26; border-color: #f0dfb8; z-index: 2; }
+.mp .mark.bell { background: #e2b33c; border-color: #4f3408; color: #2c1a04; z-index: 2; }
 .mp .mark.find { width: 13px; height: 13px; margin: -7px 0 0 -7px; background: #f6e7bd; border-color: #6d5030; }
 .mp .nm { position: absolute; font-size: 15px; font-weight: 700; line-height: 18px; white-space: nowrap; padding: 0 4px; color: #2e1a0c; pointer-events: none; z-index: 2; text-shadow: 0 0 3px #f6e7bd, 0 0 3px #f6e7bd, 0 0 5px #f6e7bd, 0 0 8px #f6e7bd; }
 .mp .nm.won { opacity: .7; }

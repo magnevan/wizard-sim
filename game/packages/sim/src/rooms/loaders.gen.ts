@@ -26,6 +26,7 @@ export const ROOM_LOADERS: Readonly<Record<keyof typeof ROOM_META, () => Promise
   foes: () => import('./foes.gen').then((m) => m.ROOM),
   furrow: () => import('./furrow.gen').then((m) => m.ROOM),
   ice: () => import('./ice.gen').then((m) => m.ROOM),
+  lake: () => import('./lake.gen').then((m) => m.ROOM),
   oath: () => import('./oath.gen').then((m) => m.ROOM),
   opening: () => import('./opening.gen').then((m) => m.ROOM),
   pit: () => import('./pit.gen').then((m) => m.ROOM),

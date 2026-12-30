@@ -4,7 +4,8 @@
  * (scripts/arcane3d-clips.mjs's clips), and with ?clip=1 a shot's spell is filmed (window.__seek,
  * scripts/cold3d-clips.mjs).
  */
-import { stageOx } from './shots-ox';
+import { stageFurrowLand, stageOx, type FurrowLandMoment } from './shots-ox';
+import { stageLake, type LakeMoment } from './shots-lake';
 import { stageStag, type StagMoment } from './shots-stag';
 import { stageWar, type WarMoment } from './shots-sledge';
 import { stageClass, type ClassMoment } from './shots-class';
@@ -37,7 +38,7 @@ import type { View3D } from './view3d/view3d';
  * `run`: Survive as bots play it (nobody dies): `lull`, at a portal of the first wave; `fight`, `ticks` into the first wave; `altars`, at them, `ticks` into its pick.
  * `drill`: the director's drill (sim director-drill.ts) staged round that spot, then `ticks` of nobody moving.
  */
-export interface Shot { /** Seat 0 loads these runes (with `+`) and casts nothing, its cursor at `at`. */ queue?: string; /** With `stand`: at that tick every enemy but the first falls dead (what they leave, and how they fall). */ fells?: number; /** The fight for the yoke, `ticks` into that part of it (shots-yoke.ts; with &at=yoke, yoke-2 or yoke-3). */ yoke?: string; /** The stag at the old stones, once it has come to that (shots-stag.ts). */ stag?: StagMoment; /** The warlord's wagon, once it has come to that (shots-sledge.ts; with &at=wagon or foot). */ war?: WarMoment; /** Vidar and his class, once it has come to that (shots-class.ts). */ klass?: ClassMoment; /** The high priest in his light (shots-sun.ts), played until it comes to this. */ sun?: SunMoment; /** The oath, `ticks` into that part of it (shots-oath.ts; with &at=king or king-5, but for `row`). */ oath?: string; /** The supper bell, `ticks` into that part of it (shots-bell.ts; with &at=yard, larder or larder-fed). */ bell?: string; /** The ox led by his bell until seat 0 has come to that marker (shots-ox.ts). */ ox?: string; /** The shadow town: a wizard by one of its dark lamps with shades about (stageShades). */ shades?: boolean; /** A night camp, at one of its moments (stageNight). */ night?: NightMoment; /** The way back from the armillary, from one of its moments (stageHome). */ home?: HomeMoment; /** The haul road, from one of its checkpoints. */ haul?: 'wagons' | 'wreck' | 'bend' | 'lamps' | 'way'; /** The opening's quarry, played through (stageQuarry). */ quarry?: boolean; /** The opening's harbor, from one of its moments. */ harbor?: 'haul' | 'up' | 'stair' | 'calm' | 'crack' | 'over' | 'look' | 'gap' | 'crossing' | 'saddle' | 'arch' | 'road' | 'wave' | 'thrown' | 'stung' | 'flare' | 'falter' | 'flash' | 'dark' | 'lightning' | 'floes' | 'pack' | 'bolt' | 'held' | 'brute' | 'clear' | 'braced' | 'over-ice' | 'melts'; /** The court with the armillary's ring off its track (stageRing). */ ring?: RingMoment; /** The room of glass and portals, by what is to be seen (stageMagic). */ magic?: 'glass' | 'crack' | 'burst' | 'rip' | 'open' | 'held' | 'shut' | 'left' | 'fire' | 'cold' | 'life' | 'shield' | 'undone'; /** The grey ice room's stretch to play. */ ice?: 'quay' | 'store' | 'swim' | 'cross'; room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; /** With `hud`: wards and buffs worn, one of them a friend's, and every Binding holding something (buffShot). */ buffs?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** A raised rock wall, from there to there. */ wall?: [number, number, number, number]; /** Goblins with torches there, and a fire burning on the floor. */ torchbearers?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; basin?: boolean; yard?: boolean | 'enter' | 'won' | 'breath'; /** The yard is saved, the old soldier opens the main gate, and the wizards walk on through it to the quay. */ road?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
+export interface Shot { /** The lake, once it has come to that (shots-lake.ts). */ lake?: LakeMoment; /** Seat 0 loads these runes (with `+`) and casts nothing, its cursor at `at`. */ queue?: string; /** With `stand`: at that tick every enemy but the first falls dead (what they leave, and how they fall). */ fells?: number; /** The fight for the yoke, `ticks` into that part of it (shots-yoke.ts; with &at=yoke, yoke-2 or yoke-3). */ yoke?: string; /** A moment on a land of the long furrow (shots-ox.ts stageFurrowLand), whose id is in the address as `land`. */ furrowLand?: FurrowLandMoment; /** The stag at the old stones, once it has come to that (shots-stag.ts). */ stag?: StagMoment; /** The warlord's wagon, once it has come to that (shots-sledge.ts; with &at=wagon or foot). */ war?: WarMoment; /** Vidar and his class, once it has come to that (shots-class.ts). */ klass?: ClassMoment; /** The high priest in his light (shots-sun.ts), played until it comes to this. */ sun?: SunMoment; /** The oath, `ticks` into that part of it (shots-oath.ts; with &at=king or king-5, but for `row`). */ oath?: string; /** The supper bell, `ticks` into that part of it (shots-bell.ts; with &at=yard, larder or larder-fed). */ bell?: string; /** The ox led by his bell until seat 0 has come to that marker (shots-ox.ts). */ ox?: string; /** The shadow town: a wizard by one of its dark lamps with shades about (stageShades). */ shades?: boolean; /** A night camp, at one of its moments (stageNight). */ night?: NightMoment; /** The way back from the armillary, from one of its moments (stageHome). */ home?: HomeMoment; /** The haul road, from one of its checkpoints. */ haul?: 'wagons' | 'wreck' | 'bend' | 'lamps' | 'way'; /** The opening's quarry, played through (stageQuarry). */ quarry?: boolean; /** The opening's harbor, from one of its moments. */ harbor?: 'haul' | 'up' | 'stair' | 'calm' | 'crack' | 'over' | 'look' | 'gap' | 'crossing' | 'saddle' | 'arch' | 'road' | 'wave' | 'thrown' | 'stung' | 'flare' | 'falter' | 'flash' | 'dark' | 'lightning' | 'floes' | 'pack' | 'bolt' | 'held' | 'brute' | 'clear' | 'braced' | 'over-ice' | 'melts'; /** The court with the armillary's ring off its track (stageRing). */ ring?: RingMoment; /** The room of glass and portals, by what is to be seen (stageMagic). */ magic?: 'glass' | 'crack' | 'burst' | 'rip' | 'open' | 'held' | 'shut' | 'left' | 'fire' | 'cold' | 'life' | 'shield' | 'undone'; /** The grey ice room's stretch to play. */ ice?: 'quay' | 'store' | 'swim' | 'cross'; room?: string; wiz: [number, number][]; gob: [number, number][]; face?: number; spell?: string; at?: [number, number]; ticks?: number; /** Nobody does anything: it runs on `ticks`, and __advance steps it. */ stand?: boolean; hud?: boolean; /** With `hud`: wards and buffs worn, one of them a friend's, and every Binding holding something (buffShot). */ buffs?: boolean; casts?: ShotCast[]; hold?: boolean; ally?: [number, number][]; archers?: [number, number][]; brutes?: [number, number][]; /** A raised rock wall, from there to there. */ wall?: [number, number, number, number]; /** Goblins with torches there, and a fire burning on the floor. */ torchbearers?: [number, number][]; blaze?: [number, number]; drill?: [number, number]; lesson?: LessonMoment; orderly?: 'lit' | 'dark'; court?: CourtMoment; lead?: 'guard' | 'nurse'; /** With `lead: 'guard'`, once he has come: every wizard walks after him along his route, this many ticks and on as it is stepped. */ follow?: number; then?: [number, number][]; say?: LineKey; ending?: boolean; repair?: boolean; shield?: boolean; basin?: boolean; yard?: boolean | 'enter' | 'won' | 'breath'; /** The yard is saved, the old soldier opens the main gate, and the wizards walk on through it to the quay. */ road?: boolean; hurt?: 'lying' | 'coming' | 'sinking' | 'healing' | 'low' | 'nurse' | 'led' | 'cot' | 'mended' | 'thanks' | 'way' | 'down'; camp?: 'free' | 'beam' | 'aim' | 'spring' | 'crowd' | 'ringed' | 'far' | 'mended'; well?: 'stuck'; down?: 'sinking' | 'healing' | 'friend' | 'out'; run?: 'lull' | 'fight' | 'altars' | 'apart' | 'over' }
 /**
  * The yard's lesson, in order: told to make a blade, told to hit a goblin, shown the Sweep, about to Sweep, that Sweep breaking
  * the drum loose, wild, cracked, stopped, her maul up, falling, the orderly by the old soldier, her lamp out, and all of it over.
@@ -303,6 +304,17 @@ const SHOTS: Record<string, Shot> = {
   'sun-kneels': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'kneels', ticks: 130 },
   'sun-lid': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'lid', ticks: 110 },
   'sun-shut': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'shut', ticks: 30 },
+  // (only on the story's land)
+  'sun-arvid': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'arvid', ticks: 0 },
+  'sun-spade': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'spade', ticks: 0 },
+  'sun-wagon': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'wagon', ticks: 0 },
+  'sun-pond': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'pond', ticks: 0 },
+  'sun-ragna': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'ragna', ticks: 0 },
+  'sun-letter': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'letter', ticks: 0 },
+  'sun-asleep': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'asleep', ticks: 0 },
+  'sun-supper': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'supper', ticks: 0 },
+  'sun-hill': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'hill', ticks: 0 },
+  'sun-sunrise': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'sunrise', ticks: 0 },
   // the warlord's wagon before the fort (shots-sledge.ts), `ticks` on
   'war-place': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'place', ticks: 30 },
   'war-letter': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'letter', ticks: 130 },
@@ -331,6 +343,22 @@ const SHOTS: Record<string, Shot> = {
   'war-home': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'home', ticks: 200 },
   'war-pot': { room: 'sledge', wiz: [[46, 60], [50, 60]], gob: [], war: 'pot', ticks: 30 },
   // the stag at the old stones (shots-stag.ts): one moment of its fight, then `ticks` on
+  // the lake (shots-lake.ts): one moment of the Landlord's fight, then `ticks` on
+  'lake-calm': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'calm', ticks: 30 },
+  'lake-tilt': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'tilt', ticks: 150 },
+  'lake-bell': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'bell', ticks: 30 },
+  'lake-wave': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'wave', ticks: 40 },
+  'lake-lane': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'lane', ticks: 110 },
+  'lake-bares': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'bares', ticks: 30 },
+  'lake-tears': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'tears', ticks: 90 },
+  'lake-bubbles': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'bubbles', ticks: 50 },
+  'lake-climbs': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'climbs', ticks: 30 },
+  'lake-sweeps': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'sweeps', ticks: 50 },
+  'lake-slips': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'slips', ticks: 70 },
+  'lake-sits': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'sits', ticks: 60 },
+  'lake-runs': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'runs', ticks: 60 },
+  'lake-charges': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'charges', ticks: 30 },
+  'lake-beaten': { room: 'lake', wiz: [[94, 51], [98, 51]], gob: [], lake: 'beaten', ticks: 60 },
   'stag-waits': { room: 'stag', wiz: [[40, 60], [42, 41]], gob: [], stag: 'waits', ticks: 90 },
   'stag-runs': { room: 'stag', wiz: [[40, 60], [42, 41]], gob: [], stag: 'runs', ticks: 170 },
   'stag-paws': { room: 'stag', wiz: [[40, 60], [42, 41]], gob: [], stag: 'paws', ticks: 45 },
@@ -342,6 +370,7 @@ const SHOTS: Record<string, Shot> = {
   'stag-kneels': { room: 'stag', wiz: [[40, 60], [42, 41]], gob: [], stag: 'kneels', ticks: 90 },
   'stag-home': { room: 'stag', wiz: [[40, 60], [42, 41]], gob: [], stag: 'home', ticks: 330 },
   // the ox and his bell (shots-ox.ts): led to a place along the road, then `ticks` of standing
+  ...Object.fromEntries((['start', 'knee', 'tall', 'camp', 'shifts', 'loading', 'fire', 'burnt', 'field', 'well', 'wallow', 'charge', 'runner', 'road', 'farm', 'round-1', 'round-2', 'round-3', 'end', 'stone', 'gift', 'after'] as const).map((m): [string, Shot] => [`long-furrow-${m}`, { wiz: [[0, 0], [2, 1]], gob: [], furrowLand: m }])),
   'furrow-start': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], stand: true, ticks: 20 },
   'furrow-bend': { room: 'furrow', wiz: [[27, 84], [24, 87]], gob: [], ox: 'way-1' },
   'furrow-beside': { room: 'furrow', wiz: [[27, 84], [24, 87], [24, 81]], gob: [], ox: 'way-0' },
@@ -1393,10 +1422,12 @@ export function stageShot(world: World, view: View3D, shot: Shot): (() => void) 
     const inputs = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
     for (let k = 0, n = optNum('shotTicks', optNum('ticks', shot.ticks ?? 0)); k < n; k++) { view.beforeStep(world); step(world, inputs); view.afterStep(world); }
   }
+  if (shot.lake) shotStep = stageLake(world, view, shot.lake, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.klass) shotStep = stageClass(world, view, shot.klass, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.sun) shotStep = stageSun(world, view, shot.sun, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.war) shotStep = stageWar(world, view, shot.war, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.stag) shotStep = stageStag(world, view, shot.stag, optNum('shotTicks', shot.ticks ?? 0));
+  if (shot.furrowLand) shotStep = stageFurrowLand(world, view, shot.furrowLand, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.yoke) shotStep = stageYoke(world, view, shot.yoke, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.bell) shotStep = stageBell(world, view, shot.bell, optNum('shotTicks', shot.ticks ?? 0));
   if (shot.oath) shotStep = stageOath(world, view, shot.oath, optNum('shotTicks', shot.ticks ?? 0));

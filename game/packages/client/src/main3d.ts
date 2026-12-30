@@ -85,7 +85,7 @@ async function boot(): Promise<void> {
   const benchMode = !shot && optOn('bench');
   const headless = !!shot || benchMode;
   // the court unless a room was asked for (?room=, #anchor; scenarios.ts's default on this page), or the shot's room
-  let scenario: Scenario = shot ? scenarioById(shot.room ?? 'court')! : start.scenario;
+  let scenario: Scenario = shot ? scenarioById(opt('land') ?? shot.room ?? 'court')! : start.scenario;
   const room = scenario.room as Room;
   const ally = optOn('ally');
   const players = shot ? Math.max(2, shot.wiz.length) : benchMode || ally ? 2 : 1;

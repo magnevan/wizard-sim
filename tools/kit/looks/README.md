@@ -7,6 +7,8 @@ One JSON file per look. Any building in `tools/kit/buildings/` can wear any look
 | `old-wood` | whole logs on a stone foot, round lit windows | mossy split shingles |
 | `chalk-hills` | cream rubble with flints | a nearly level slab of turf under roped stones; a mound on `village-roundhouse` |
 | `road-village` | dark timber frame, cream plaster, fieldstone foot | golden thatch |
+| `lake-village` | `road-village` after forty years at the bottom of a lake: greener thatch, darker timber | |
+| `lake-church` | warm dressed stone | red tiles |
 | `dark-town` | dark logs on a high stone foot, shutters closed, leaves carved in the gable | steep cold blue-grey shingles |
 | `mountain-pass` | rough grey rock, honey-brown timber, small lit windows | heavy slabs of the same stone, snow lying in patches |
 | `mountain-pass-turf` | the same | turf under roped stones, snow in patches; deal it to about one house in three, so a snowy village keeps some green |

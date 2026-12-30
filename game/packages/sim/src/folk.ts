@@ -11,7 +11,7 @@ import { atan2Turns } from './trig';
 import { alive, KIND, MAX_SEATS, type World } from './world';
 
 /** What one of them is doing. `out` and `in`: in the doorway, on the way through it. `rises`: up again from crouching; `frees`: up from sitting tied. */
-export const FOLK_DOES = { goes: 0, out: 1, in: 2, looks: 3, stands: 4, speaks: 5, points: 6, gives: 7, tends: 8, fetches: 9, runs: 10, cowers: 11, tied: 12, rises: 13, waves: 14, frees: 15 } as const;
+export const FOLK_DOES = { goes: 0, out: 1, in: 2, looks: 3, stands: 4, speaks: 5, points: 6, gives: 7, tends: 8, fetches: 9, runs: 10, cowers: 11, tied: 12, rises: 13, waves: 14, frees: 15, sleeps: 16 } as const;
 export type Pt = readonly [number, number];
 /** Something said. `by`: which of them; `does`: what goes with it; `gives`: what the party gets as it is said, `item`: with it the item of the land's story (story-gift.ts), `takes`: what it pays, if it has that much; `paid`: said only to a party that has paid somebody so, or only to one that hasn't. `{way}` is where the place they speak of lies, `{way:<stop>}` where that stop does. */
 export interface Saying { readonly by: number; readonly text: string; readonly secs: number; readonly does?: number; readonly gives?: readonly (readonly [ItemId, number])[]; readonly takes?: readonly [ItemId, number]; readonly paid?: boolean; readonly item?: true }
@@ -22,6 +22,8 @@ export interface Road {
   readonly lurks: (w: World, i: number) => boolean; readonly middle: (w: World, k: number) => { readonly x: number; readonly y: number } | undefined;
   readonly tag: number;
   readonly town: Town;
+  /** Has crowd `id` gone from its place, though the story isn't over? */
+  readonly left?: (w: World, id: string) => boolean;
 }
 /** A land's markers by name: the map's list is long, and these are asked for many times a tick. */
 export let last: { def: RoomDef; all: Record<string, MarkerDef> } | undefined;

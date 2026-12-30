@@ -27,7 +27,7 @@ describe("a land's trouble", () => {
     if (t.tracks.includes('barrow') && t.tracks.includes('camp')) expect(t.cause).toBe('barrow');
     expect(new Set(t.roads).size).toBe(t.roads.length);
     expect(places[t.hub].on).toBe('end');
-    expect(t.roads.length).toBeGreaterThanOrEqual(6); // (with the cause and the village, one more than the seven a land needs)
+    expect(t.roads.length).toBeGreaterThanOrEqual(name === 'cult' ? 4 : 6); // (the sun cult's land has Arvid, Ragna and a hill besides; with the cause and the village, one more than the seven a land needs)
     expect(ODD.filter((id) => !t.roads.includes(id)).length).toBeGreaterThan(1);
     expect(SIGNS[t.people].every(([piece]) => piece in PIECES)).toBe(true);
   });
@@ -58,7 +58,7 @@ describe("a land's trouble", () => {
 
   it('villages at peace have nobody to fight', () => {
     const calm = STOPS.filter(isCalm);
-    expect(calm.map((s) => s.id)).toEqual(['calm', 'calm2', 'calm-cart', 'calm-home', 'calm-gate', 'calm-leaving', 'calm-gate-left', 'calm-back', 'calm-barn', 'calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there', 'calm-egil', 'calm-egil-still', 'calm-tormod', 'calm-borghild', 'calm-eskil', 'calm-tormod-there']);
+    expect(calm.map((s) => s.id)).toEqual(['calm', 'calm2', 'calm-cart', 'calm-home', 'calm-gate', 'calm-leaving', 'calm-gate-left', 'calm-back', 'calm-barn', 'calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there', 'calm-egil', 'calm-egil-still', 'calm-turid', 'calm-jostein', 'calm-asta', 'calm-runner', 'calm-tormod', 'calm-borghild', 'calm-eskil', 'calm-tormod-there', 'calm-arvid', 'calm-ragna', 'calm-supper', 'calm-hill']);
     // (all but the first two are people of a story, stood by region-scene.mjs beside a road and in a village, not places of their own)
     for (const s of calm) { expect(s.who.length + s.more.length + s.crews.length).toBe(0); if (s.id === 'calm' || s.id === 'calm2') expect(places[s.id].on).toBe('end'); }
   });

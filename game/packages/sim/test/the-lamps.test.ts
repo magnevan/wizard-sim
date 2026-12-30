@@ -183,7 +183,7 @@ describe('the lamps', () => {
   it('gets dark on the way there', () => {
     const w = land(), hours: number[] = []; for (const far of [0, 0.3, 0.45, 0.6, 1]) { w.trip!.far[0] = far; hold(w, { x: w.bodies.x[0], y: w.bodies.y[0] }, 130); hours.push(w.day!.pos[0]); }
     expect(hours).toEqual([...hours].sort((a, b) => a - b)); expect(hours[0]).toBe(HOUR.clear); expect(hours[4]).toBe(HOUR.late); expect(isDark(w)).toBe(true);
-  });
+  }, 90_000); // (eleven minutes of play)
   it('plays the same after a rollback, at the camp, in the fight and at the end', () => {
     const w = land(), m = mid(w, 'oldstones'); antlers(w); night(w); hold(w, { x: m.x, y: m.y + 4 }, 6);
     const s = snapshot(w), go = (): string => { for (let t = 0; t < 300; t++) step(w, inputs()); return JSON.stringify([w.stag!.state, w.carry, w.trip, w.folk, [...w.bodies.x], w.day]); };

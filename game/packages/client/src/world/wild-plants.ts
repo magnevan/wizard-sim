@@ -10,7 +10,7 @@ import { optOn } from '../dev-options';
 import { lightCards } from './card-light';
 import { MARKED_GLSL, MARKS_GLSL, MARKS_U } from './marks-glsl';
 import { GROUND_U, groundFields, inMasonry, PUSH_GLSL, softNoise } from './kit-ground';
-import { landName } from './land-look';
+import { landName, unmelted } from './land-look';
 import { moodLit } from './mood';
 import type { Stood } from './kit-rocks';
 import { settledLand } from './settled';
@@ -31,6 +31,16 @@ const WOOD: Kind[] = [
 /** Against a house's wall, a kind to a run: daisies, buttercups, harebells, nettles, now and then a foxglove. */
 const WALL: Kind[] = [
   { cells: [16], h: 1.0, gap: 0.7 }, { cells: [17], h: 0.95, gap: 0.7 }, { cells: [18, 16], h: 1.0, gap: 0.75 }, { cells: [24, 25], h: 1.3, gap: 0.9 }, { cells: [16, 12, 17, 13], h: 1.25, gap: 0.9 }];
+
+/** The way an ox has ploughed over this land (view3d/old-furrow.ts), by its lines, and u to each side of it: nothing wild has come up there. */
+let ploughed: readonly (readonly (readonly [number, number])[])[] = [];
+const PLOUGHED = 4.4;
+export function setPloughed(lines: typeof ploughed): void { ploughed = lines; }
+const onFurrow = (x: number, y: number): boolean => ploughed.some((l) => l.some(([ax, ay], n) => {
+  const b = l[n + 1]; if (!b || Math.abs(ax - x) > 14 || Math.abs(ay - y) > 14) return false;
+  const dx = b[0] - ax, dy = b[1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(ax + dx * t - x, ay + dy * t - y) < PLOUGHED;
+}));
 
 const hash = (x: number, y: number) => { const s = Math.sin(x * 157.3 + y * 289.1) * 41758.27; return s - Math.floor(s); };
 
@@ -58,7 +68,7 @@ export function wildPlantSpots(F = groundFields()): { roots: number[]; fans: num
     const kind = !wood && hash(gx + 61, gy + 2) < 0.3 ? SEEDING : kinds[Math.floor(hash(Math.floor(softNoise(x / 15 + 7, z / 15 + 31) * 9) + Math.floor(hash(cu, cv) * 3) * 11, wood ? 3 : 1) * kinds.length)];
     const near = 1 - smooth(0.12, 0.5, Math.hypot(dx, dz));
     if (hash(gx + 7, gy + 13) > 2.1 * near * (step * step) / (kind.gap * kind.gap)) continue;
-    if (inMasonry(x, z, 2) || byHouse(q)) continue;
+    if (inMasonry(x, z, 2) || byHouse(q) || onFurrow(x, z)) continue;
     const h = kind.h * (0.45 + 0.4 * near + 0.5 * hash(gx + 3, gy + 5));
     // (a tall one just down the screen from a path would stand in the picture of it, as if it grew on it)
     if (h > 1 && [2, 3, 4].some((k) => k * cell <= h && F.dWear[q - k * F.nx] < -0.3)) continue;
@@ -154,7 +164,9 @@ function footSpots(at: readonly number[][], to: { roots: number[]; fans: number[
 export function wildPlants(feet: readonly Stood[] = [], under: readonly number[][] = []): THREE.Group | null {
   if (!url || !optOn('wildplants') || !settledLand() || landName() === 'pass') return null;   // (the pass is too high and dry for these)
   const spots = wildPlantSpots(); leeSpots(feet, spots); footSpots(under, spots);
-  const { roots, fans } = spots, n = roots.length / 3;
+  // (none of any kind where the land is burnt)
+  const grows = Array.from({ length: spots.roots.length / 3 }, (_, i) => i).filter((i) => { const x = spots.roots[i * 3], z = spots.roots[i * 3 + 2]; return hash(x, z) < unmelted(x, z); }), of3 = (from: readonly number[]) => grows.flatMap((i) => from.slice(i * 3, i * 3 + 3));
+  const roots = of3(spots.roots), fans = of3(spots.fans), n = grows.length;
   if (!n) return null;
   const tiles = new Map<string, number[]>();
   for (let i = 0; i < n; i++) {

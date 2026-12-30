@@ -132,7 +132,7 @@ export const isPlace = (w: World, i: number): boolean => i >= MAX_SEATS && (w.bo
 export const bellOn = (w: World): boolean => { const p = w.bell?.state[S.phase]; return p === BELL_PHASE.gate || p === BELL_PHASE.yard || p === BELL_PHASE.larder; };
 
 /** What one of them says now. */
-export function bellLine(w: World): FolkLine | undefined {
+export function cookLine(w: World): FolkLine | undefined {
   const st = w.bell?.state;
   if (!st) return undefined;
   const on = moment(w);

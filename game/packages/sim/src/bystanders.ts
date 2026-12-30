@@ -8,6 +8,7 @@
  */
 import { FURROW_CROWDS } from './furrow-tale';
 import { BRIDE, OATH_CROWDS, WON_BITS } from './oath-tale';
+import { BELL_CROWDS } from './bell-tale';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { barnBeaten } from './barn';
 import { sunRages, sunRose } from './sun';
@@ -118,6 +119,8 @@ export interface Crowd {
   readonly brought?: number;
   /** What each of those who sit there says under their breath to a wizard who comes close while it still lasts, by place. */
   readonly hush?: readonly string[];
+  /** Those of them who say it only once, by place; the others again whenever somebody comes back. */
+  readonly once?: readonly number[];
   /** What the two say, dealt by the land: `by` 0 is the one who came first. */
   readonly first: readonly (readonly Saying[])[];
   readonly tells: readonly { readonly stop: string; readonly say: Saying }[];
@@ -224,12 +227,12 @@ export const CROWDS: readonly Crowd[] = [
     tells: [{ stop: 'barrow', say: { by: A, text: "They went {way} with him. His name's Jory. He'll be the one complaining.", secs: 5, does: D.points } }],
     else: { by: A, text: 'They went off {way} from here.', secs: 3, does: D.points },
     gift: [{ by: A, text: "Take a loaf. It's what I've got.", secs: 2.8, does: D.gives, gives: [['provisions', 1]] }],
-    words: ["I'm staying with the cart. He'd never find it again on his own.", 'Seven sacks. I keep counting them.', "He's called Jory. Tall. Talks a lot."],
+    words: ["I'm staying with the cart. He'd never find it again on his own.", 'Seven sacks. I keep counting them.', "You'll hear Jory before you see him."],
   },
   {
     id: 'barrow', caught: [0, 1, 2, 3], tied: [0, 1], leaves: true, cast: [0, 8, 5, 2], names: ['Jory', 'Solvei', 'Idunn', 'Halla'], brought: 3,
-    hush: ['Did Hanna send you? Keep your voice down. My feet are killing me.', "Nothing touches him while his dead are standing. I've had three days to watch.", 'They got my goat as well. Have you seen a goat?', "They brought me on the sledge. He's only got as far as my first name."],
-    first: [[{ by: A, text: 'He asked my name and wrote it down. Is Hanna all right?', secs: 4 }, { by: O, text: "He said each name is a death he won't have to die. His hands shook as he wrote.", secs: 4.8 }]],
+    hush: ['Did Hanna send you? Keep your voice down. My feet are killing me.', "Nothing touches him while his dead are standing. I've had three days to watch.", 'They got my goat as well. Have you seen a goat?', "They brought me on the sledge. He's only got as far as my first name."], once: [0, 2],
+    first: [[{ by: A, text: 'He asked my name and wrote it down. Is Hanna all right?', secs: 4 }, { by: O, text: "Everybody in that book was meant to die in his place. He's terrified of dying.", secs: 4.8 }]],
     tells: [], else: VILLAGE_ELSE, gift: [],
     words: ["I'm going home. Is it a long way?", "Don't read it. Whatever you do, don't read it out.", "Two more names and the page was full. He kept saying so.", 'I had a goat with me. Did you see a goat?'],
   },
@@ -324,7 +327,7 @@ export const CROWDS: readonly Crowd[] = [
     words: ['Are you quite sure, though?', "I'll give it one more day.", 'It walked right past down there. It looked up. It KNOWS.'],
   },
   ...FURROW_CROWDS,
-  ...OATH_CROWDS,
+  ...OATH_CROWDS, ...BELL_CROWDS,
   // ---- the people of land-tales.ts `war`
   {
     id: 'calm-tormod', caught: [], calm: true, stays: true, cast: [TORMOD], names: ['Tormod'], when: 'before',
@@ -830,7 +833,7 @@ function hushes(w: World, g: number, road: Road): void {
     if (e < d && !f[o + Q.word] && crowdNow(w, g).hush?.[n] && (LIST[g].c.tied || !danger(w, i, road))) { d = e; who = n; }
   });
   if (busy || who < 0 || f[of(g, who, Q.there)] < T(B.hushes)) return;
-  f[of(g, who, Q.says)] = 1; f[of(g, who, Q.there)] = 0; f[of(g, who, Q.word)] = T(B.word + B.hushed);
+  f[of(g, who, Q.says)] = 1; f[of(g, who, Q.there)] = 0; f[of(g, who, Q.word)] = LIST[g].c.once?.includes(who) ? -1 : T(B.word + B.hushed);
 }
 
 /** Ticks into a land gone on with that its people may step into the picture. */

@@ -12,7 +12,7 @@
  * A wide land (tools/wilds/region-scene.mjs) takes about 80 s. Its seed is picked first, since only about one land in four has a good piece (GOOD), and
  * instead of test wizards, who can't choose between roads, a flood fill says that everybody and everything on it can be walked up to.
  * On the long furrow's land one of them also takes the bell and leads the ox home (test/furrow-walk.ts).
- * On the oath's land two play the story to its end (test/oath-land-walk.ts).
+ * On the oath's land and the supper bell's two play the story to its end (test/oath-land-walk.ts, bell-land-walk.ts).
  * Any land is also thrown away if a player would walk into a wall there is nothing to see of (land-looks.mjs).
  * why: code/2026-12-26-lands-dealt-at-publish, code/2026-12-30-lands-dealt-on-a-schedule, design/2026-12-29-stories-are-easy-to-find
  */
@@ -95,14 +95,15 @@ async function worker() {
   const { createServer } = await import('vite');
   const server = await createServer({ root: GAME, logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
   const { registerRoom } = await server.ssrLoadModule('/packages/sim/src/world.ts'), { landFaults, roadFaults } = await server.ssrLoadModule('/packages/sim/test/road-check.ts'), { room: world, walk } = await server.ssrLoadModule('/packages/sim/test/trip-walk.ts');
-  const { inOath, isFurrowLand, stopsNow } = await server.ssrLoadModule('/packages/sim/src/index.ts'), { bringHome } = await server.ssrLoadModule('/packages/sim/test/furrow-walk.ts'), { playOath } = await server.ssrLoadModule('/packages/sim/test/oath-land-walk.ts');
+  const { inBell, inOath, isFurrowLand, stopsNow } = await server.ssrLoadModule('/packages/sim/src/index.ts'), { bringHome } = await server.ssrLoadModule('/packages/sim/test/furrow-walk.ts'), { playOath } = await server.ssrLoadModule('/packages/sim/test/oath-land-walk.ts'), { playBell } = await server.ssrLoadModule('/packages/sim/test/bell-land-walk.ts');
   // (`named`: a land somebody asked for by its id is played by one wizard alone as well, and all of it: a few minutes each)
   const sim = (def, step, named, played = false) => {
     registerRoom(def.id, def);
     const stops = () => stopsNow(world(1, undefined, 3, def.id)).map((s) => s.id);
     if (isWide(def.id)) { const no = landFaults(world(1, undefined, 3, def.id))[0]; if (no) return { no }; const oath = inOath(world(1, undefined, 3, def.id));
-      if (oath && played) return {}; // (its story takes test wizards minutes, and they had it to its end when the land was dealt)
+      if ((oath || inBell(world(1, undefined, 3, def.id))) && played) return {}; // (its story takes test wizards minutes, and they had it to its end when the land was dealt)
       if (oath) { const walks = []; for (const n of named ? [1, 2] : [2]) { step(); const r = playOath(def.id, n, named ? {} : { skip: ['crossfire', 'hold', 'apiary'] }); if (!r.ended) return { no: `${n} on the land of the oath: ${r.why}` }; const lost = r.places.filter((p) => !p.won).map((p) => p.id); if (lost.length) return { no: `${n} on the land of the oath never won ${lost.join(', ')}` }; walks.push({ n, ...r }); } return { stops: stops(), oath: walks }; }
+      if (inBell(world(1, undefined, 3, def.id))) { const walks = []; for (const n of named ? [1, 2] : [2]) { step(); const r = playBell(def.id, n); if (!r.ended) return { no: `${n} on the land of the supper bell: ${r.why}` }; walks.push({ n, ...r }); } return { stops: stops(), oath: walks }; }
       if (!isFurrowLand(world(1, undefined, 3, def.id))) return { stops: stops() }; const r = bringHome(def.id); return r.home ? { stops: stops(), led: r } : { no: `the ox isn't brought home: ${r.why}` }; }
     const faults = roadFaults(world(1, undefined, 3, def.id));
     if (faults.length) return { no: faults[0] };
@@ -158,7 +159,7 @@ async function main() {
       if (wideOne) { asked--; wideOne = false; }
       if (m.id && m.no) { out++; console.log(`  ${m.id}  thrown away: ${m.no}`); }
       if (big && !m.no && told && broad >= wide) for (const ext of ['json', 'bin']) rmSync(join(OUT, `${m.id}.${ext}`), { force: true }); // (one more than was asked for)
-      else if (big && !m.no) { broad++; console.log(`    ${m.id}  wide: ${m.stops.join(', ')}${m.led ? `; the ox home in ${m.led.secs} s, ${m.led.shoves} times stuck` : ''}${(m.oath ?? []).map((r) => `; the oath by ${r.n}: ${Math.round(r.secs / 60)} min, ${r.falls} falls, ${r.knights} knights, ${r.saved} doors kept`).join('')}`); }
+      else if (big && !m.no) { broad++; console.log(`    ${m.id}  wide: ${m.stops.join(', ')}${m.led ? `; the ox home in ${m.led.secs} s, ${m.led.shoves} times stuck` : ''}${(m.oath ?? []).map((r) => `; the story by ${r.n}: ${Math.round(r.secs / 60)} min, ${r.falls} falls${r.knights === undefined ? '' : `, ${r.knights} knights, ${r.saved} doors kept`}`).join('')}`); }
       else if (m.id && !m.no) { good++; if (m.story) had[m.story]++; console.log(`${String(good).padStart(3)} ${m.id}  ${m.story ?? ''}: ${m.stops.join(', ')}: ${m.secs} s, ${m.falls} falls`); }
       const then = more() ? next() : null;
       wideOne = !named && !!then && isWide(then.id);

@@ -318,11 +318,17 @@ function byHim(w: World, site: OathSite, k: number): readonly [number, number] {
   const a = (rock ? 0.5 : 0.75) + (k ? (k % 2 ? 0.1 : -0.1) * Math.ceil(k / 2) : 0), r = k ? 5 : 3.4;
   return [b.x[king] + cosTurns(a) * r, b.y[king] + sinTurns(a) * r];
 }
+/** They all stand there. */
+function gathered(w: World, site: OathSite): boolean {
+  const st = w.oath!.state, b = w.bodies;
+  for (let k = 0; k <= st[S.knights]; k++) { const i = st[S.allies + k] - 1; if (i < 0) continue; const [x, y] = byHim(w, site, k); if (len(b.x[i] - x, b.y[i] - y) > 0.6) return false; }
+  return true;
+}
 /** The way there for body i: round him, never through him. */
 function overHim(w: World, site: OathSite, k: number, i: number): readonly [number, number] {
   const b = w.bodies, king = w.oath!.state[S.king] - 1, to = byHim(w, site, k), dx = b.x[i] - b.x[king], dy = b.y[i] - b.y[king];
   if (to[1] > b.y[king] - 1 || dy < -2.6) return to;
-  const side = k % 2 || dx < 0 ? -1 : 1, wide = 3.4;
+  const side = (k ? k % 2 : dx >= 0) ? 1 : -1, wide = 3.4 + (k ? 1.4 : 0);
   return [b.x[king] + side * wide, dx * side < wide - 0.8 ? b.y[i] : b.y[king] - 3.4];
 }
 /** In the third round ally k stands in her line, kneels where they were beaten aside, and comes to where he fell. */
@@ -571,7 +577,7 @@ function ends(w: World, site: OathSite): boolean {
   if (!st[S.stage]) {
     // (he turns south as he falls, and lies that way)
     if (king >= 0 && st[S.t] < T(0.6)) { const off = angleDiff(0.25, b.face[king]); b.face[king] += Math.max(-1 / 60, Math.min(1 / 60, off)); }
-    if (yrsa < 0 || king < 0 || st[S.t] < T(2.8) || (len(b.x[yrsa] - byHim(w, site, 0)[0], b.y[yrsa] - byHim(w, site, 0)[1]) > 0.5 && st[S.t] < T(6))) return false;
+    if (yrsa < 0 || king < 0 || st[S.t] < T(2.8) || (st[S.t] < T(6) && !gathered(w, site))) return false;
     nextStage(w);
     if (!momentNow(w, 'dismissed', yrsa, king)) { st[S.spoke] = 1; say(w, SAYS.home); }
     return false;

@@ -116,6 +116,13 @@ describe('nobody comes out', () => {
     run(w, T(MOMENTS.dismissed.s + 3), () => { const l = oathLine(w); if (l) said.add(l.text); }); expect([...said]).toEqual(['Dismissed. Go home.', 'Three hundred years. You took your time.']);
     until(w, T(OATH.won), () => phase(w) === OATH_PHASE.waits && oathNow(w)!.round === 1); expect(oathNow(w)!.hp).toBe(1);
   });
+  it('once he is dead they come round him, never through him or each other, and stand behind Yrsa', () => {
+    const w = hammering(), b = w.bodies, now = oathNow(w)!, k = now.king, [yrsa, ...knights] = now.allies;
+    b.hp[k] = 1; const n = until(w, T(8), () => moment(w)?.name === 'dismissed'); expect(n / 60).toBeLessThan(5);
+    expect(b.y[yrsa]).toBeLessThan(b.y[k] - 2.5);
+    expect(knights.length).toBe(2); for (const i of knights) { expect(b.y[i]).toBeLessThan(b.y[yrsa] + 0.2); expect(Math.hypot(b.x[i] - b.x[yrsa], b.y[i] - b.y[yrsa])).toBeGreaterThan(2); }
+    expect(Math.sign(b.x[knights[0]] - b.x[yrsa])).not.toBe(Math.sign(b.x[knights[1]] - b.x[yrsa]));
+  });
   it('left alone, or with everybody down, he goes to the small barrows, his wounds stay, and nobody comes round beside him', () => {
     const w = hammering(), b = w.bodies, k = oathNow(w)!.king; b.hp[k] -= 30; run(w, 1); const hp = oathNow(w)!.hp;
     run(w, T(OATH.away) + 5, () => put(w, -18, 40)); expect(phase(w)).toBe(OATH_PHASE.goes); expect(oathNow(w)!.hp).toBe(hp);

@@ -34,6 +34,7 @@ const CSS = `.moment { position: absolute; inset: 0; pointer-events: none; overf
 .moment-on > :not(.moment, .speech, .world) { transition: opacity 0.35s; }
 .in-moment > :not(.moment, .speech, .world) { opacity: 0 !important; }
 .moment-on > .speech-say { opacity: var(--moment); transition: none; left: 50%; top: auto; bottom: 0; height: ${BAR * 100}%; max-width: 62%; display: flex; flex-direction: column; align-items: center; justify-content: center; transform: translateX(-50%) !important; background: none; border: 0; box-shadow: none; padding: 0; font-size: clamp(15px, 2.5vh, 30px); }
+.moment-on > .speech-say:not(.on) { opacity: 0; }
 .moment-on > .speech-say svg { display: none; }
 .moment p b u { position: absolute; inset: 0; background: #d9cba8; opacity: 0.45; transform-origin: left; transform: scaleX(0); }`;
 

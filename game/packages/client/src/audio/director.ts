@@ -40,6 +40,9 @@ import { VillageLife } from './village-life';
 import { FurrowSounds } from './furrow-sounds';
 import { LampSounds } from './lamp-sounds';
 import { WarSounds, toldByWar } from './war-sounds';
+import { SunSounds, toldBySun } from './sun-sounds';
+import { ClassSounds, toldByClass } from './class-sounds';
+import { SceneSounds } from './scene-sounds';
 import { JobSounds } from './job-sounds';
 import { overload } from '../art/power-down';
 import { INF } from '../infusion-beats';
@@ -271,6 +274,9 @@ export class SoundDirector {
   private lamps: LampSounds;
   private oath: OathSounds;
   private war: WarSounds;
+  private sun: SunSounds;
+  private klass: ClassSounds;
+  private scenes: SceneSounds;
   private camp: CampSounds;
   private land: LandLife;
   private water: LandWater;
@@ -304,7 +310,7 @@ export class SoundDirector {
     return { ...p, layers: p.layers.map((l) => ({ ...l, loop: false, at: 0, hold: CHARGE_MIN_S - age, release: 0.08, rateTo: l.rateTo ? l.rate + (l.rateTo - l.rate) * (CHARGE_MIN_S / 2.5) : undefined })) };
   }
 
-  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.furrow = new FurrowSounds(rand); this.lamps = new LampSounds(rand); this.oath = new OathSounds(rand); this.war = new WarSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.water = new LandWater(rand); this.falls = new WaterFalls(rand); this.road = new RoadLife(rand); this.stag = new StagSounds(rand); this.fights = new RoadFights(rand); this.village = new VillageLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
+  constructor(private sink: SoundSink, private rand: Rand = Math.random) { this.pieces = new SetPieces(rand); this.jobs = new JobSounds(rand); this.furrow = new FurrowSounds(rand); this.lamps = new LampSounds(rand); this.oath = new OathSounds(rand); this.war = new WarSounds(rand); this.sun = new SunSounds(rand); this.klass = new ClassSounds(rand); this.scenes = new SceneSounds(rand); this.camp = new CampSounds(rand); this.land = new LandLife(rand); this.water = new LandWater(rand); this.falls = new WaterFalls(rand); this.road = new RoadLife(rand); this.stag = new StagSounds(rand); this.fights = new RoadFights(rand); this.village = new VillageLife(rand); this.cries = new Cries(rand, (arch) => { const who = cryOf(ENEMY_NAME[arch]); return who ? CRIES[who].gains.length : 0; }, (arch) => HEAVY.has(arch)); }
 
   private ok(): boolean { return this.sink.ready; }
 
@@ -322,7 +328,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.falls.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.scenes.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.falls.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -330,7 +336,7 @@ export class SoundDirector {
   afterStep(w: World, isLocal: (seat: number) => boolean): void {
     const tick = w.clock[0];
     if (tick < this.lastTick) this.reset();
-    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.camp.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
+    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.scenes.reset(); this.camp.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
     this.lastTick = tick;
     if (!this.ok()) return;
     for (let i = 0; i < MAX_SEATS; i++) this.mine[i] = w.seats.active[i] && isLocal(i) ? 1 : 0;
@@ -390,7 +396,7 @@ export class SoundDirector {
 
   private tell(w: World, e: SimEvent, isLocal: (seat: number) => boolean, spell: SpellSound | null, struck: Struck): void {
     const r = this.rand, el = elOf(e.look), x = e.x, y = e.y;
-    if (toldByDoors(w, e) || toldByWar(w, e)) return; // (oath-sounds.ts and war-sounds.ts have it)
+    if (toldByDoors(w, e) || toldByWar(w, e) || toldBySun(w, e) || toldByClass(w, e)) return; // (oath-sounds.ts and the like have it)
     switch (e.kind) {
       case 'queue':
         if (isLocal(e.who) && el) { this.ask('ui', x, y, () => composeQueue(el, r), 1, true); }
@@ -632,6 +638,9 @@ export class SoundDirector {
     for (const { x, y, make, group = 'piece' } of this.lamps.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'lamps', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.oath.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'oath', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.war.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'war', TIER.near, true);
+    for (const { x, y, make, group = 'piece' } of this.sun.step(w)) this.ask(group, x, y, make, 1, false, 'sun', TIER.near, true);
+    for (const { x, y, make, group = 'piece' } of this.klass.step(w)) this.ask(group, x, y, make, 1, false, 'class', TIER.near, true);
+    for (const { x, y, make } of this.scenes.step(w)) this.ask('piece', x, y, make, 1, false, 'scene', TIER.near, true);
     for (const { x, y, make, gain = 1 } of this.camp.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, gain, false, 'camp');
     for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.country)) this.ask('land', x, y, make, 1, false, '', TIER.back);
     for (const { x, y, make } of this.water.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.current)) this.ask('land', x, y, make, 1, false, 'shore', TIER.back, true);
@@ -745,7 +754,7 @@ export class SoundDirector {
     // the yard's drum breaking loose and running wild: the same drone, climbing with it and with each crack
     if (drumLoose(w)) { const st = w.drum!.state, u = st[DS.phase] === DRUM_PHASE.breaking ? 0.7 * st[DS.t] / T(DRUM.breaking) : 0.7 + 0.3 * st[DS.cracks] / Math.max(1, st[DS.need]), stage = Math.min(3, Math.floor(u * 4)), [x, y] = drumAt(w); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x, y, gain: 0.5 + 0.5 * u }); }
     for (const h of [...this.jobs.hums(w, l), ...this.camp.hums(w, l)]) add(h.id, h);
-    for (const h of [...this.water.hums(), ...this.falls.hums(), ...this.fights.hums(w), ...this.oath.hums(w, l), ...this.war.hums(w, l), ...this.moments.hums()]) add(h.id, { ...h, open: true });
+    for (const h of [...this.water.hums(), ...this.falls.hums(), ...this.fights.hums(w), ...this.oath.hums(w, l), ...this.war.hums(w, l), ...this.sun.hums(w, l), ...this.moments.hums()]) add(h.id, { ...h, open: true });
     for (const h of this.pieces.hums(w, l)) add(h.id, { ...h, open: true });
     const fire = this.fires.hear(w, l, this.frameNow);
     if (fire.bodies) add('burn|fire', { plan: composeBurning, ...fire.bodies });

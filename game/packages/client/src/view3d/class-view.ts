@@ -19,19 +19,18 @@ import { vidarDoes } from './class-people';
 import type { Glow } from './fx/lights';
 import { hash } from './fx/math';
 import type { Hands } from './war-wagon';
+import { SLIDES, SNAPS } from '../scene-times';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** The Shield over him: u high, ribs; s its glass takes to stand, and to be gone. */
 const DOME = { high: 4.5, ribs: 6, up: 0.6, gone: 0.28 } as const;
-/** s into his last move that the staff snaps. */
-const SNAPS = 0.9;
 /** Beads in one stream; s that one goes on falling after the last of it left the rod. */
 const ROPE = 40, FALLS = 0.3;
 const MOST = 24, DROPS = 320, BLOCKS = 48, SHARDS = 46, SPLINTERS = 200, PUFFS = 90;
 /** Ways his Arcane runs out along the floor, each as far as the first thing that stands in it. */
 const WAYS = 120, RINGS = 7;
-/** The village: u its green lies under the mine's floor, and s into the moment that the hill starts to go, and that it has gone. */
-const BELOW = 10, SLIDES = [0.35, 2.6] as const;
+/** The village: u its green lies under the mine's floor. */
+const BELOW = 10;
 /** Rods: how large, and the colour of each element's chip. */
 const ROD = 1.65, CHIP: Readonly<Record<number, string>> = { [ROW.water]: '#2fc8b4', [ROW.cold]: '#b4dcff', [ROW.earth]: '#e08a2c', [ROW.bell]: '#7d746a', [ROW.late]: '#e08a2c' }, DARK = '#57514c';
 const EL_COL: Readonly<Record<number, string>> = { [EL.water]: '#2fc8b4', [EL.cold]: '#b4dcff', [EL.earth]: '#e08a2c', [EL.fire]: '#ff8438', [EL.lightning]: '#ffe26a', [EL.ice]: '#b4dcff', [EL.arcane]: '#a66bff' };

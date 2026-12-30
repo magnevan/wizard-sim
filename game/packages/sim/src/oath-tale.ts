@@ -31,7 +31,13 @@ export const OATH_TALE: Tale = {
     'calm-aksel': { tells: [{ stop: 'hollow', say: { by: A, text: 'They carry them up to the white hill, {way} of here. All the doors.', secs: 4.4 } }] },
     'calm-berta': { tells: [{ stop: 'smallbarrows', say: { by: A, text: "Somebody drums at night, {way} of here. He's rather good.", secs: 4 } }] },
   },
+  // (he is out of her road: she saw it, and she says so)
+  turns: {
+    on: ['cutting'],
+    told: { 'calm-ingrid': { first: [[{ by: A, text: "He moved! And he said good morning to the cake.", secs: 3.6 }]], tells: [{ stop: 'doorbridge', say: { by: A, text: "I'll come when the bridge is clear. It's {way} of here, and it's full of doors.", secs: 4.8 } }], words: ["I'll come when the road's quiet. It's a dry cake. It keeps."] } },
+  },
   after: {
+    calm: { first: [[{ by: A, text: "The doors are coming back. We've been sent somebody's barn door.", secs: 4.4 }, { by: O, text: "It's a better door than ours was.", secs: 3 }]], tells: [], words: ["The doors are coming back. We've been sent somebody's barn door.", "Mind the beans. They're just coming up."] },
     'calm-steinar': { first: [[{ by: A, text: "I've cut new ones. They say how far it is. That's all they do.", secs: 4.6 }]], words: ["They say how far it is. That's all they do."] },
     'calm-berta': { first: [[{ by: A, text: 'Not a sound. I slept till noon.', secs: 3 }]], words: ['Not a sound. I slept till noon.'] },
     besieged: { first: [[{ by: A, text: 'There goes Ingrid! Go and look at them, with their swords up!', secs: 4, knights: true }, { by: A, text: 'There goes Ingrid, down the street and back. She says it was a small wedding she wanted.', secs: 4.8, knights: false }]], tells: [], words: ['We never knew there was anybody under that hill.'] },

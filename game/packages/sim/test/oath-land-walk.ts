@@ -23,6 +23,7 @@ export class Walker {
   readonly minds: BotMemory[] = Array.from({ length: MAX_SEATS }, newBotMemory);
   private aims: [number, number, number][] = Array.from({ length: MAX_SEATS }, () => [0, 0, -1]);
   private still = Array.from({ length: MAX_SEATS }, () => [0, 0, 0]);
+  private round = Array.from({ length: MAX_SEATS }, (_, k) => ({ way: k % 2 ? -1 : 1, runs: true, stuck: 0, x: 0, y: 0 }));
   falls = 0;
   constructor(readonly w: World, readonly watch?: (w: World, what: string) => void) {}
   foes(): number[] { const b = this.w.bodies, out: number[] = []; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0 && b.arch[i] !== ARCH.lamp && b.arch[i] !== ARCH.door && !this.spares(i)) out.push(i); return out; }
@@ -48,11 +49,13 @@ export class Walker {
       at = [b.x[foe], b.y[foe], foe];
       const ux = (me[0] - at[0]) / (fd + b.r[foe] || 1), uy = (me[1] - at[1]) / (fd + b.r[foe] || 1), blow = b.ai[foe] === AI.windup, keeps = b.arch[foe] === ARCH.oathSpear ? 5 : b.arch[foe] === ARCH.oathSword ? 3.4 : 4;
       if (foe === spear && shield >= 0) {
-        // round to where his brother isn't: one goes one way and the next the other
-        const a = Math.atan2(me[1] - at[1], me[0] - at[0]), guard = Math.atan2(b.y[shield] - at[1], b.x[shield] - at[0]), gap = Math.atan2(Math.sin(a - guard), Math.cos(a - guard)), open = Math.abs(gap) > 1.35;
-        const to = a + (s % 2 ? -1 : 1) * (Math.abs(gap) > 2.6 ? 0.1 : 0.5);
-        move = go(at[0] + Math.cos(to) * keeps, at[1] + Math.sin(to) * keeps);
-        if (open || has(EL.cold)) cast = open ? harm(fd) : (at = [b.x[shield], b.y[shield], shield], [[EL.cold], BTN.force, 60]);
+        // round to where his brother isn't, right behind him, and then at him until the shield is there again: one goes one way and the next the other, and back where a wall is in the way
+        const a = Math.atan2(me[1] - at[1], me[0] - at[0]), guard = Math.atan2(b.y[shield] - at[1], b.x[shield] - at[0]), gap = Math.abs(Math.atan2(Math.sin(a - guard), Math.cos(a - guard))), r = this.round[s];
+        if (gap > 2.4) r.runs = false; else if (gap < 1.4) r.runs = true;
+        if (!r.runs) r.stuck = 0; else if (off(...me, r.x, r.y) < 0.02 && ++r.stuck > 40) { r.way = -r.way; r.stuck = 0; }
+        r.x = me[0]; r.y = me[1];
+        const to = a + r.way * 0.7; if (r.runs) move = go(at[0] + Math.cos(to) * (keeps + 0.5), at[1] + Math.sin(to) * (keeps + 0.5)); else move = fd < keeps - 1 ? go(at[0] + Math.cos(a) * keeps, at[1] + Math.sin(a) * keeps) : { moveX: 0, moveY: 0 };
+        if (!r.runs) cast = harm(fd);
       } else {
         const side = s % 2 ? 1 : -1;
         move = fd < keeps || blow ? go(me[0] + ux * 3 - uy * side * 2, me[1] + uy * 3 + ux * side * 2) : fd > keeps + 1.6 ? go(b.x[foe], b.y[foe]) : go(me[0] - uy * 2 * side, me[1] + ux * 2 * side);

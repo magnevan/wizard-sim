@@ -199,7 +199,8 @@ export function placesOn(w: World): PlaceOn[] {
   // (the barn is on it from the moment Morten has told of it)
   const told = [...toldOf(w), chairTold(w)], barn = barnTold(w), opens = opensNow(w);
   // (and Sissel and Morten from the end of the gang's story until the party has seen them at home)
-  const back = STOPS.findIndex((s) => s.id === 'calm-back'), home = taleEnded(w) && !!markerOf(w.def, STOPS[back].at) && !crowdDone(w, 'calm-back') ? back : -1;
+  // (and in the same way the wedding, once King Sverre is dead: it was all for that, and nobody had found it)
+  const home = taleEnded(w) ? STOPS.findIndex((s) => (s.id === 'calm-back' || s.id === 'calm-wedding') && !!markerOf(w.def, s.at) && !crowdDone(w, s.id)) : -1;
   // (once the stag has its antlers the town is where the night goes on)
   // (and whoever begins a land's story is on it until they have begun)
   for (const s of stopsNow(w)) if ((!UNTOLD.includes(s.id) || s.k === opens || s.k === home) && (s.id !== 'calm-barn' || barn || barnBeaten(w))) out.push({ key: `stop${s.k}`, told: s.id === 'calm-barn' ? barn : s.id === 'town' && walkDue(w) || s.phase !== STOP_PHASE.won && told.includes(s.k) || s.k === opens || s.k === home, x: s.x, y: s.y, name: upper((s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id), is: s.spot < 0 && STOPS.some((q) => q.id === s.id && isCalm(q)) || s.id === 'town' && walkDue(w) ? 'home' : s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });

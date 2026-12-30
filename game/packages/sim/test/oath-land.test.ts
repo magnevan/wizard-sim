@@ -51,7 +51,7 @@ describe('the land of the oath', () => {
     expect(said).toContain('Once more. There are more of you.'); expect(knightsWon(w)).toBe(1);
   });
   it('has one brother cover the other, and both kneel at once', () => {
-    const w = land(); stand(w, 'sheepfold-0', 0, 7, 3);
+    const w = land(); stand(w, 'sheepfold-0', 0, 7, 6);
     const spear = swornBody(w, 1), shield = swornBody(w, 2), b = w.bodies;
     expect(does(w, shield, 3)).toBe(0);
     const dx = b.x[shield] - b.x[spear], dy = b.y[shield] - b.y[spear];
@@ -75,6 +75,15 @@ describe('the land of the oath', () => {
   });
   it('has those you have beaten beside Yrsa in the last fight, and not the others', () => {
     for (const [won, n] of [[0, 0], [0b10001, 2], [0b11111, 5]] as const) { const w = land(); devOath(w, won, false); stand(w, 'hollow', 0, 40, 1); expect(oathNow(w)!.allies.length - 1).toBe(n); }
+  });
+  it('lets a wizard walk in between Yrsa and all five, and a second one after the fight has begun', () => {
+    for (const x of [-2, 0, 2]) {
+      const w = land(2); devOath(w, 0b11111, false); stand(w, 'hollow', x, 40, 1);
+      const m = markerOf(w.def, 'hollow')!, b = w.bodies, north = Array.from({ length: MAX_SEATS }, () => ({ ...NO_INPUT, moveY: -127 }));
+      b.x[1] = m.x + x + 1; b.y[1] = m.y + 44; b.x[0] = m.x + x; b.y[0] = m.y + 32;
+      let first = 0; for (let k = 0; k < 600 && b.y[1] - m.y > 17; k++) { step(w, north); if (!first && oathNow(w)!.phase !== 0) first = k; b.hp[0] = b.maxHp[0]; b.hp[1] = b.maxHp[1]; }
+      expect(first, `${x}: ${b.y[0] - m.y} ${b.y[1] - m.y}`).toBeGreaterThan(0); expect(b.y[1] - m.y).toBeLessThan(17.1);
+    }
   });
   it('leaves gaps in his ring for the doors that never got there', () => {
     const doors = (saved: boolean): number => { const w = land(); if (saved) for (const id of ['whitepath', 'besieged']) w.trip!.stops[STOPS.findIndex((s) => s.id === id) * STOP_SLOTS] = STOP_PHASE.won; expect(doorsSaved(w)).toBe(saved ? 2 : 0); stand(w, 'hollow', 0, 14, 7); return doorsNow(w).filter((d) => d.form === FORM.ring).length; };
@@ -150,7 +159,31 @@ describe('the land of the oath', () => {
   }, 60000);
   it('has a knight say his thanks when he is beaten after the king is dead', () => {
     const w = land(); devOath(w, 0); stand(w, 'cutting-0', -10, 0, 1); const said = stand(w, 'cutting-0', -3, 0, 8, () => { if (w.clock[0] > 240) last(w, 0); });
-    expect(said.filter((l) => l === 'Then I only need to lose.')).toHaveLength(1); expect(said.at(-1)).toMatch(/^Well struck/);
+    expect(said.filter((l) => l === 'Dead, is he? Then I only need to lose.')).toHaveLength(1); expect(said.at(-1)).toMatch(/^Well struck/);
+  });
+  it('has a beaten knight look where he goes, whichever way he stood', () => {
+    for (const face of [0, 0.5]) {
+      const w = land(), b = w.bodies; stand(w, 'cutting-0', -10, 0, 1); stand(w, 'cutting-0', -3, 0, 10, () => { const i = swornBody(w, 0); if (i >= 0) { b.face[i] = face; b.hp[i] = 1; } });
+      const g = goesUp(w)[0], x = b.x[g.i], y = b.y[g.i]; stand(w, 'cutting-0', -3, 0, 0.5);
+      const way = Math.atan2(b.y[g.i] - y, b.x[g.i] - x) / (2 * Math.PI), off = Math.abs(way - b.face[g.i] - Math.round(way - b.face[g.i])); expect(Math.hypot(b.x[g.i] - x, b.y[g.i] - y)).toBeGreaterThan(0.5); expect(off, `${face}`).toBeLessThan(0.05);
+    }
+  });
+  it('has the brother with the door get between the other and whoever comes, on whichever side that is', () => {
+    const w = land(), b = w.bodies; stand(w, 'sheepfold-0', 0, 6, 4);
+    for (const side of [0.5, 0.25]) {
+      stand(w, 'sheepfold-0', 0, 6, 5, () => { const s = swornBody(w, 1), a = side * 2 * Math.PI; b.x[0] = b.x[s] + Math.cos(a) * 5; b.y[0] = b.y[s] + Math.sin(a) * 5; b.stun[s] = 2; b.hp[s] = b.maxHp[s]; });
+      const s = swornBody(w, 1), h = swornBody(w, 2), to = (i: number): number => Math.atan2(b.y[i] - b.y[s], b.x[i] - b.x[s]); expect(Math.abs(Math.atan2(Math.sin(to(h) - to(0)), Math.cos(to(h) - to(0)))), `${side}`).toBeLessThan(0.6);
+    }
+  });
+  it('has Yrsa in the gateway say who is missing before he comes out, and where the wedding is once he is dead', () => {
+    for (const [won, line] of [[0, 'Only me so far. Five more of us are out on the roads.'], [0b10011, 'Four of us so far, with two more out on the roads.'], [0b11111, "That's all of us."]] as const) {
+      const w = land(); devOath(w, won, false); stand(w, 'hollow', 0, 50, 1); const said = stand(w, 'hollow', 0, 28, 9);
+      expect(said).toContain(line); expect(said).toContain('Go in there, and he comes out.'); expect(oathNow(w)!.phase).toBe(OATH_PHASE.waits);
+    }
+  });
+  it('has Ingrid say so when he is out of her road', () => {
+    const w = land(); stand(w, 'ingrid-0', 0, 40, 3); stand(w, 'ingrid-0', 2, 3, 14); devOath(w, 1, false); w.trip!.stops[STOPS.findIndex((s) => s.id === 'cutting') * STOP_SLOTS] = STOP_PHASE.won;
+    const said = stand(w, 'ingrid-0', 2, 3, 14); expect(said).toContain('He moved! And he said good morning to the cake.'); expect(said.some((l) => /^I'll come when the bridge is clear\. It's (south-)?east of here/.test(l)), said.join('|')).toBe(true);
   });
   it('leaves the dead of other places alone as the king loses a round', () => {
     const w = land(), b = w.bodies; stand(w, 'hollow', 0, 14, 6); const near = b.kind.findIndex((k, i) => i >= MAX_SEATS && k === KIND.none);

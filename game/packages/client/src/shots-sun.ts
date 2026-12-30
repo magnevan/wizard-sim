@@ -1,0 +1,38 @@
+/** The last fight of "The spare sun", played for a still (shots.ts `sun`, sim sun.ts) until it has come to `to`, then `ticks` on. Nobody of the party is hurt. The later parts begin at their own checkpoints (&at=). */
+import { ARCH, HOLDS, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, SUN_PHASE, hoodless, markerOf, moment, step, sunNow, type World } from '@wizard-sim/sim';
+import type { View3D } from './view3d/view3d';
+
+export type SunMoment = 'place' | 'lit' | 'light' | 'mark' | 'broken' | 'hood' | 'down' | 'edge' | 'warns' | 'holds' | 'lid' | 'shut';
+
+export function stageSun(w: World, view: View3D, to: SunMoment, ticks: number): () => void {
+  const b = w.bodies, now = () => sunNow(w)!, pit = markerOf(w.def, 'pit')!;
+  const put = (s: number, x: number, y: number, look: number): void => { if (!w.seats.active[s]) return; b.x[s] = x; b.y[s] = y; b.face[s] = look; b.vx[s] = b.vy[s] = b.kx[s] = b.ky[s] = 0; };
+  const next = (): void => {
+    const q = now();
+    if (to !== 'place') { put(0, pit.x + 4.5, pit.y + 11, 0.7); put(1, pit.x + 9.5, pit.y + 9, 0.6); }
+    if (to === 'broken' && q.phase === SUN_PHASE.light && q.t > 5 && q.mirrors[2].body >= 0) b.hp[q.mirrors[2].body] = 0;
+    if (to === 'hood' && q.phase === SUN_PHASE.light) for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.cultist && Math.hypot(b.x[i] - pit.x, b.y[i] - pit.y) < 13) b.hp[i] = 0;
+    if ((to === 'lid' || to === 'shut') && q.phase === SUN_PHASE.edge && !moment(w) && q.t > 5) b.hp[q.priest] = 1;
+    view.beforeStep(w); step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(w);
+    for (let s = 0; s < MAX_SEATS; s++) b.hp[s] = b.maxHp[s];
+  };
+  const come = (): boolean => {
+    const q = now();
+    switch (to) {
+      case 'place': return true;
+      case 'lit': case 'down': return !!moment(w);
+      case 'light': return q.phase === SUN_PHASE.light && !moment(w) && q.t > 5;
+      case 'mark': return q.marks.some((m) => m.k > 0.5);
+      case 'broken': return q.phase === SUN_PHASE.light && q.mirrors[2].body < 0;
+      case 'hood': return Array.from(b.kind, (_, i) => i).some((i) => (hoodless(w, i)?.t ?? 9) < 1);
+      case 'edge': return q.phase === SUN_PHASE.edge && !moment(w) && q.t > 5;
+      case 'warns': return q.holds === HOLDS.warns;
+      case 'holds': return q.holds === HOLDS.on;
+      case 'lid': return q.phase === SUN_PHASE.won && q.lid > 0;
+      default: return q.phase === SUN_PHASE.won && q.lid >= 1;
+    }
+  };
+  for (let k = 0; k < 6000 && !come(); k++) next();
+  for (let k = 0; k < ticks; k++) next();
+  return () => next();
+}

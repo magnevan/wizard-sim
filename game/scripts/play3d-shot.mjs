@@ -255,6 +255,8 @@ const SHOTS = [
   { name: 'merchant-12', q: 'shot=merchant&cam=12&local=0' },
   // the barrow in plain blocks (--only barrow-chamber,barrow-gallery,barrow-tomb,barrow-hall; sim barrow.ts)
   { name: 'barrow-chamber', q: 'shot=barrow' }, { name: 'barrow-gallery', q: 'shot=barrow-gallery&at=gallery&shotTicks=40' }, { name: 'barrow-tomb', q: 'shot=barrow-tomb&at=gallery&shotTicks=30' }, { name: 'barrow-hall', q: 'shot=barrow-hall&at=hall&shotTicks=60' },
+  // the high priest in the light of his mirrors (--only sun-place,sun-lit,...; -close zoomed in; sim sun.ts)
+  ...['place', 'lit', 'light', 'mark', 'broken', 'hood', 'down', 'edge', 'warns', 'holds', 'lid', 'shut'].flatMap((m) => { const at = ['down', 'broken'].includes(m) ? '&at=last' : ['edge', 'warns', 'holds', 'lid', 'shut'].includes(m) ? '&at=edge' : ''; return [{ name: `sun-${m}`, q: `shot=sun-${m}${at}&local=0` }, { name: `sun-${m}-close`, q: `shot=sun-${m}${at}&cam=16&local=0` }]; }),
   // the warlord's wagon of ice before the fort (--only war-place,war-letter,...; -close zoomed in; sim sledge.ts)
   ...['place', 'letter', 'line', 'top', 'worn', 'slides', 'rams', 'hauled', 'open', 'wreck', 'foot', 'swing', 'coat', 'pours', 'throws', 'home', 'pot'].flatMap((m) => { const at = ['place', 'letter', 'line'].includes(m) ? '' : `&at=${['foot', 'swing', 'coat', 'home', 'pot'].includes(m) ? 'foot' : 'wagon'}`; return [{ name: `war-${m}`, q: `shot=war-${m}&local=0${at}` }, { name: `war-${m}-close`, q: `shot=war-${m}&local=0${at}&cam=16` }]; }),
   // the white stag at the old stones (--only stag-waits,stag-runs,stag-paws,stag-charges,stag-lies,stag-dark,stag-wolves,stag-broken,stag-kneels,stag-home; -close zoomed in; sim stag.ts)

@@ -26,7 +26,7 @@ export interface RoomDef {
   /** The play area in world units, centred on the origin. */
   readonly w: number;
   readonly h: number;
-  /** The Terrain layer, one row of characters per CELL from the top: '.' floor, '#' rock, '~' low water (nobody stands there; shots fly over). */
+  /** The Terrain layer, one row of characters per CELL from the top: '.' floor, '#' rock, '~' low water (nobody stands there; shots fly over), 'o' a pit (the same, and dry). */
   readonly terrain: readonly string[];
   /** Static rock walls (never break): the map's free Rock segments, then the outline of its painted rock. */
   readonly rock: readonly Seg[];

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Wizards side by side</title>
+<meta name="claude:search" content="Replays of the same wizard fights seen from above, side by side: a real player's fight and simulated wizards of different skill. Pick a fight and two wizards, then play, pause and scrub. Dark green battlefield with coloured spells. Also called a fight replay viewer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#18261d;--deep:#101b14;--ink:#f3efdf;--dim:#b5c0ab;--hot:#ffb43c;--field:#2b4431}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:20px max(16px,2.5vw) 48px}
+h1{font:800 clamp(30px,5vw,46px)/1.05 Alegreya,Georgia,serif;margin:0 0 6px}
+p{margin:0 0 14px;max-width:68ch;color:var(--dim)}
+button,select{font:500 16px "Alegreya Sans",system-ui,sans-serif;color:var(--ink);background:var(--field);border:0;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#fights{display:flex;gap:6px;overflow-x:auto;padding:3px 3px 12px;margin:0 -3px}#fights button{flex:none}#fights button[aria-pressed=true]{background:var(--ink);color:var(--deep)}
+#two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+section{background:var(--deep);border-radius:10px;overflow:hidden}
+section header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px}section header select{flex:1 1 170px;font-weight:700}
+canvas{display:block;width:100%;aspect-ratio:1.25;background:var(--field)}
+.now{padding:10px 12px 12px;min-height:84px}.now b{font:700 21px/1.2 Alegreya,Georgia,serif;display:block;min-height:26px}
+.end{font-variant-numeric:tabular-nums;color:var(--dim)}
+#bar{display:flex;gap:10px;align-items:center;padding:12px 0 4px;position:sticky;bottom:0;background:var(--bg)}
+#play{background:var(--hot);color:#221500;font-weight:700;min-width:84px}#t{flex:1;accent-color:var(--hot);height:44px}#clock{font-variant-numeric:tabular-nums;min-width:48px;text-align:right}
+@media(max-width:680px){#two{grid-template-columns:minmax(0,1fr)}canvas{aspect-ratio:1.75}.now{min-height:0;padding:4px 12px 6px;display:flex;gap:10px;align-items:baseline;justify-content:space-between}.now b{font-size:18px}h1{font-size:26px}p{font-size:15px;margin-bottom:8px}section header{padding:6px 12px}section header select{flex:0 1 150px}section header .end{font-size:14px;flex:1}#two{gap:8px}}
+</style></head><body><main>
+<h1>Wizards side by side</h1>
+<p>The same fights, seen from above. <span id="own" hidden>Your own fights are replayed exactly from your ratings. The others are simulated. </span>Both start as the enemies notice the wizard.</p>
+<div id="fights"></div>
+<div id="two"></div>
+<div id="bar"><button id="play">Pause</button><input id="t" type="range" min="-4" max="60" step="0.05" value="-4" aria-label="Time"><span id="clock"></span><button id="speed" aria-label="Speed">1×</button></div>
+</main>
+<script type="module">
+const COL={fire:'#ff7a2e',cold:'#a9e4ff',water:'#4aa3ff',lightning:'#ffe95c',arcane:'#c98bff',earth:'#c79a5f',life:'#7ce08a',shield:'#ffd98a',sigil:'#ff8fc4',ice:'#d5f3ff',steam:'#dfe6e6',none:'#fff'};
+const FOE={goblin:'#9fc36a',archer:'#e0b34c',brute:'#d0644a'};
+const $=(q)=>document.querySelector(q),data=await (await fetch('films.json')).json();
+$("#own").hidden=!data.some(d=>d.who==="you");let id=data[0].id,t=-4,on=true,speed=1,last=0,pick=[...new Set(data.map(d=>d.who))].slice(0,2),still=matchMedia('(prefers-reduced-motion: reduce)').matches;if(still)on=false;
+const fights=[...new Map(data.map(d=>[d.id,d.name]))];
+const film=(k)=>data.find(d=>d.id===id&&d.who===pick[k])??data.find(d=>d.id===id);
+$('#fights').replaceChildren(...fights.map(([q,n])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{id=q;t=-4;set()};b.dataset.id=q;return b}));
+const panes=[0,1].map((k)=>{const s=document.createElement('section');s.innerHTML='<header><select aria-label="Who plays"></select><span class="end"></span></header><canvas></canvas><div class="now"><b></b><span class="end hp"></span></div>';$('#two').append(s);const sel=s.querySelector('select');sel.onchange=()=>{pick[k]=sel.value;set()};return{s,sel,c:s.querySelector('canvas'),sum:s.querySelector('header .end'),spell:s.querySelector('b'),hp:s.querySelector('.hp')}});
+function set(){for(const b of $('#fights').children)b.setAttribute('aria-pressed',b.dataset.id===id);let most=0;panes.forEach((p,k)=>{p.sel.replaceChildren(...data.filter(d=>d.id===id).map(d=>new Option(d.label,d.who)));const d=film(k);p.sel.value=d.who;const lost=d.film.hurt.filter(h=>h[0]>=d.film.began).reduce((a,h)=>a+h[2],0)/100;p.sum.textContent=`${d.film.over==='unfinished'?'Not finished':d.film.over==='lost'||d.film.falls.length?'Fell':'Won'} in ${Math.round(d.film.secs-d.film.began)} s, ${lost.toFixed(2)} health bars lost`;most=Math.max(most,d.film.secs-d.film.began)});$('#t').max=most+1;draw()}
+const at=(l,q)=>{let a=0,b=l.length-1;while(a<b){const m=(a+b+1)>>1;l[m][0]<=q?a=m:b=m-1}const x=l[a],y=l[a+1];if(!y||x[0]>q)return x;const f=Math.min(1,(q-x[0])/(y[0]-x[0]||1));return x.map((v,i)=>v+(y[i]-v)*f)};
+function pane(p,d){const f=d.film,q=Math.min(f.secs,Math.max(0,t+f.began)),r=devicePixelRatio||1,W=p.c.clientWidth*r,H=p.c.clientHeight*r;if(p.c.width!==W|0||p.c.height!==H|0){p.c.width=W;p.c.height=H}const g=p.c.getContext('2d'),u=W/36,me=at(f.you.at,q),X=(x)=>(x-me[1])*u+W/2,Y=(y)=>(y-me[2])*u+H/2;
+g.fillStyle='#2b4431';g.fillRect(0,0,W,H);g.strokeStyle='#345139';g.lineWidth=r;for(let k=-20;k<=20;k++){const x=X(Math.round(me[1]/4)*4+k*4),y=Y(Math.round(me[2]/4)*4+k*4);g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+g.lineCap='round';g.strokeStyle='#8b8a7c';g.lineWidth=.35*u;for(const k of f.rock){g.beginPath();g.moveTo(X(k[0]),Y(k[1]));g.lineTo(X(k[2]),Y(k[3]));g.stroke()}
+for(const m of f.marks){if(q<m.a||q>m.b+.35)continue;const c=COL[m.el]??'#fff';g.globalAlpha=q>m.b?1-(q-m.b)/.35:1;g.strokeStyle=g.fillStyle=c;g.lineWidth=.18*u;g.beginPath();
+if(m.kind==='ring'||m.kind==='zone'){g.arc(X(m.x),Y(m.y),m.r*u,0,7);g.stroke();g.globalAlpha*=.25;g.fill()}else if(m.kind==='cone'){const a=Math.atan2(m.y2-m.y,m.x2-m.x),l=Math.hypot(m.x2-m.x,m.y2-m.y)*u,h=(m.half??.08)*2*Math.PI;g.moveTo(X(m.x),Y(m.y));g.arc(X(m.x),Y(m.y),l,a-h,a+h);g.globalAlpha*=.45;g.fill()}else if(m.kind==='bolt'||m.kind==='blink'){g.moveTo(X(m.x),Y(m.y));g.lineTo(X(m.x2),Y(m.y2));if(m.kind==='blink')g.setLineDash([.3*u,.3*u]);g.stroke();g.setLineDash([])}else if(m.kind==='way'){const n=m.at.length,e=Math.min(n-1,Math.floor((q-m.a)/Math.max(.01,m.b-m.a)*(n-1))),h=m.at[e];g.arc(X(h[0]),Y(h[1]),.35*u,0,7);g.fill()}else if(m.kind==='beam'&&q<=m.b+.1){const l=at(m.at,q);g.lineWidth=.35*u;g.moveTo(X(l[1]),Y(l[2]));g.lineTo(X(l[3]),Y(l[4]));g.stroke()}g.globalAlpha=1}
+for(const s of f.shots){if(q<s[0]||q>s[1])continue;const k=(q-s[0])/(s[1]-s[0]||1),x=s[3]+(s[5]-s[3])*k,y=s[4]+(s[6]-s[4])*k,a=Math.atan2(s[6]-s[4],s[5]-s[3]);g.strokeStyle='#ff5a4a';g.lineWidth=.13*u;g.beginPath();g.moveTo(X(x),Y(y));g.lineTo(X(x-Math.cos(a)*.9),Y(y-Math.sin(a)*.9));g.stroke()}
+let left=0;for(const e of f.units){const o=e.at[0][0];if(q<o-.05||(e.died&&q>e.died[0]+.8))continue;const l=at(e.at,q),n=e.kind.toLowerCase(),c=/brute|knight/.test(n)?'#d0644a':/archer|ballista|bolt|shaman/.test(n)?'#e8bd55':'#a3c86d';const dead=e.died&&q>e.died[0];if(!dead)left++;g.globalAlpha=dead?1-(q-e.died[0])/.8:1;const R=Math.max(.45,e.r)*u;g.fillStyle=c;g.strokeStyle='#101b14';g.lineWidth=.08*u;g.beginPath();g.arc(X(l[1]),Y(l[2]),R,0,7);g.fill();g.stroke();if(!dead&&l[3]<e.max){g.fillStyle='#101b14';g.fillRect(X(l[1])-.6*u,Y(l[2])-R-.35*u,1.2*u,.18*u);g.fillStyle='#ff5a4a';g.fillRect(X(l[1])-.6*u,Y(l[2])-R-.35*u,1.2*u*Math.max(0,l[3]/e.max),.18*u)}g.globalAlpha=1}
+const auras=f.on.filter(o=>q>=o.a&&q<=o.b);for(const o of auras){g.strokeStyle=COL[o.el]??'#fff';g.lineWidth=.08*u;g.beginPath();g.arc(W/2,H/2,(o.r||.95)*u,0,7);g.stroke()}
+const hurt=f.hurt.some(h=>q>=h[0]&&q<h[0]+.25);g.fillStyle=hurt?'#ff3b2f':'#f3efdf';g.strokeStyle='#101b14';g.lineWidth=.1*u;g.beginPath();g.moveTo(W/2,H/2-.95*u);g.lineTo(W/2+.62*u,H/2+.55*u);g.lineTo(W/2-.62*u,H/2+.55*u);g.closePath();g.fill();g.stroke();
+g.fillStyle='#101b14';g.fillRect(W/2-1*u,H/2+.8*u,2*u,.24*u);g.fillStyle='#7ce08a';g.fillRect(W/2-1*u,H/2+.8*u,2*u*Math.min(1,Math.max(0,me[3]/f.you.max)),.24*u);
+const c=f.casts.filter(k=>k[0]<=q).at(-1);p.spell.textContent=c?c[1]:'';p.spell.style.opacity=c&&q-c[0]<2.5?1:.45;p.hp.textContent=`${Math.round(me[3])} health, ${left} ${left===1?'enemy':'enemies'} left`}
+function draw(){panes.forEach((p,k)=>pane(p,film(k)));$('#t').value=t;$('#clock').textContent=`${t<0?'-':''}${Math.abs(t).toFixed(0)} s`}
+function tick(n){const dt=Math.min(.1,(n-last)/1000);last=n;if(on){t+=dt*speed;if(t>+$('#t').max){t=+$('#t').max;on=false}draw()}$('#play').textContent=on?'Pause':'Play';requestAnimationFrame(tick)}
+$('#play').onclick=()=>{if(!on&&t>=+$('#t').max)t=-4;on=!on};$('#t').oninput=(e)=>{t=+e.target.value;on=false;draw()};$('#speed').onclick=(e)=>{speed=speed===1?2:speed===2?.5:1;e.target.textContent=speed===.5?'½×':`${speed}×`};
+const ro=new ResizeObserver(draw);set();ro.observe($('#two'));requestAnimationFrame(tick);
+</script></body></html>

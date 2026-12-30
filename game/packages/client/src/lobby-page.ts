@@ -8,7 +8,7 @@
 import { loadFailed } from './boot-fail';
 import { Ahead } from './lobby-ahead';
 import { SIM_BUILD } from './build-id';
-import { journeyWords, journeys } from './journeys';
+import { campaignPlace, journeyWords, journeys } from './journeys';
 import { sharesLands } from './land-share';
 import { askFriends, fetchLand, insteadOf, ownLand, rollLand } from './lands';
 import { ANY_LAND, ANY_WIDE, CHECKPOINT_NAMES, OFFERED, SCENARIOS, isLand, isWide, rolls, scenarioNamed } from './scenario-list';
@@ -219,8 +219,8 @@ const FIRST = ['opening', ANY_LAND, ANY_WIDE];
 function places(): HTMLElement {
   const box = el('div'), mine = room.isHost;
   const boss = room.nameOf(room.host) || 'The host';
-  const kept = mine ? journeys() : [];
-  box.append(el('h2', '', kept.length ? 'Continue' : 'Where to?'));
+  const kept = mine ? journeys() : [], place = mine ? campaignPlace() : undefined, atPlace = !!place && room.pick.scenario === place.scenario && room.pick.at === place.at;
+  box.append(el('h2', '', kept.length || place ? 'Continue' : 'Where to?'));
   // a journey of the host's: everybody goes on in it, and keeps a copy
   const goOn = (id: string, land: string, name: string, blurb: string): void => {
     const on = mine ? room.pick.journey !== undefined && goingOn === id : true, c = el('div', `lb-place${on ? ' on' : ''}`), b = button('', '', () => goesOn(id, land, name)), words = el('span');
@@ -228,12 +228,16 @@ function places(): HTMLElement {
     words.append(el('b', '', name), blurb); b.append(words); c.append(b); box.append(c);
   };
   if (!mine && room.pick.journey !== undefined) goOn('', '', room.pick.journey, `${boss} goes on from where they left it, and you come along.`);
-  if (kept.length) {
+  if (kept.length || place) {
     for (const j of kept) { const { name, blurb } = journeyWords(j); goOn(j.id, j.land, name, blurb); }
+    if (place) {
+      const c = el('div', `lb-place${atPlace ? ' on' : ''}`), b = button('', '', () => room.setPick({ scenario: place.scenario, at: place.at })), words = el('span');
+      b.dataset.scenario = 'continue'; words.append(el('b', '', place.name), place.blurb); b.append(words); c.append(b); box.append(c);
+    }
     box.append(el('h2', '', 'Or set out anew'));
   }
   const card = (s: (typeof OFFERED)[number]): void => {
-    const on = !room.pick.journey && room.pick.scenario === s.id || (!room.pick.journey && isLand(room.pick.scenario) && s.id === (mine && rolled?.land === room.pick.scenario ? rolled.of : isWide(room.pick.scenario) ? ANY_WIDE : ANY_LAND));
+    const on = !room.pick.journey && room.pick.scenario === s.id && !atPlace || (!room.pick.journey && isLand(room.pick.scenario) && s.id === (mine && rolled?.land === room.pick.scenario ? rolled.of : isWide(room.pick.scenario) ? ANY_WIDE : ANY_LAND));
     if (!mine && !on) return;
     const c = el('div', `lb-place${on ? ' on' : ''}`), b = button('', '', () => (rolls(s.id) ? roll(s.id) : room.setPick({ scenario: s.id }))), words = el('span');
     b.dataset.scenario = s.id; b.disabled = !mine;

@@ -93,8 +93,8 @@ export interface Later { who: readonly Who[]; spots: Ground['spots']; left?: num
 
 export interface Fight { secs: number; won: boolean; lost: number; by: Record<string, number>; held: number; runes: number; walked: number; near: number; kills: [string, number][]; most: number; /** It fell, and how much it healed (healths). */ fell: boolean; healed: number }
 
-export function fight(pack: readonly Who[], p: Pilot, seed: number, cap = 75, behind: readonly Who[] = [], ground?: Ground, camera?: (w: World) => { tick: (w: World, aim: readonly [number, number], lost: number) => void }): Fight {
-  const w = createWorldWith(MODE, seed, 1, { room: 'foes', dummies: false }), b = w.bodies, s = w.seats;
+export function fight(pack: readonly Who[], p: Pilot, seed: number, cap = 75, behind: readonly Who[] = [], ground?: Ground, camera?: (w: World) => { tick: (w: World, aim: readonly [number, number], lost: number) => void }, /** Plays instead of the pilot: a wizard that thinks ahead (tools/wizard/mind.ts), given the world and how to make another like it. */ thinks?: (w: World, fresh: () => World) => { next: () => PlayerInput }): Fight {
+  const fresh = () => createWorldWith(MODE, seed, 1, { room: 'foes', dummies: false }), w = fresh(), b = w.bodies, s = w.seats;
   let r = (seed * 2654435761) >>> 0; const rnd = () => { r = (Math.imul(r, 1664525) + 1013904223) >>> 0; return r / 2 ** 32; };
   b.x[0] = (rnd() - 0.5) * 3; b.y[0] = 4 + (rnd() - 0.5) * 2;
   // those in front 9 to 11 u off, the others 4 u behind them, jittered by the seed: without that every seed gives the same fight
@@ -112,7 +112,7 @@ export function fight(pack: readonly Who[], p: Pilot, seed: number, cap = 75, be
   }));
   const f: Fight = { secs: cap, won: false, lost: 0, by: {}, held: 0, runes: 0, walked: 0, near: 0, kills: [], most: 0, fell: false, healed: 0 };
   const mem = newMem(rnd() < 0.5 ? 1 : -1); mem.warded = !!p.wards; // on the road it is up from the fight before
-  const cam = camera?.(w);
+  const cam = camera?.(w), mind = thinks?.(w, fresh);
   let t = 0;
   for (; t < cap * 60; t++) {
     const foes: number[] = [], look = () => { foes.length = 0; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) foes.push(i); }; look();
@@ -120,7 +120,7 @@ export function fight(pack: readonly Who[], p: Pilot, seed: number, cap = 75, be
     if (!foes.length && !later.length) { f.won = true; break; }
     const before = b.hp[0], pools = s.runes.slice(0, N_EL);
     mem.more = later.length > 0;
-    const input = foes.length ? pilot(w, p, foes, mem) : between(w, p, mem);
+    const input = mind ? mind.next() : foes.length ? pilot(w, p, foes, mem) : between(w, p, mem);
     step(w, [input, ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]);
     // the room gives a fallen wizard its health back in the same step
     f.fell = !!p.falls && fell(w); if (f.fell) b.hp[0] = 0;

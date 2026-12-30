@@ -23,6 +23,8 @@ Rules that keep the ratings honest:
 
 They rank fights better than they tell how hard one is. `person` is nearest to the player (a ward once hurt, one Life rune to heal), but it doesn't plan, and it loses more to crowds. How much it differs from one plan to another says more about whether there is a choice. Nothing here measures fun.
 
+A slower wizard that thinks ahead, prepares, dodges and plays at several levels of skill is in [`tools/wizard`](../wizard/README.md). `node tools/wizard/run.mjs --skills player,fair,expert --fights your-id --n 5` shows who can win a fight and what it costs them.
+
 ## The ratings
 
 Saving a rating sends an ordinary report ([reports inbox](../../../tools/reports-inbox/README.md)) with that fight's recording alone. Its text begins with `RATED FIGHT`, and the answers are in the file's `rated` field. Download the `.json.gz` files and run

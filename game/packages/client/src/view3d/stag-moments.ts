@@ -14,13 +14,8 @@ import { GroundDecal } from './fx/decal';
 import type { Glow } from './fx/lights';
 import { ParticleBatch } from './fx/particles';
 import { sceneX, sceneZ } from './scene-map';
+import { STAG_AT } from '../scene-times';
 
-/** s into each: its head goes back and the smoke rolls out, u/s that this goes; it rears, its hooves come down, u/s that the cracks run; its antlers light up, it gets up, the light runs out, u/s that this goes. */
-export const STAG_AT = {
-  calls: { head: 1.25, smoke: 1.65, runs: 9, down: 3.7 },
-  strikes: { rears: 1.2, lands: 2.05, runs: 21 },
-  whole: { glows: 0.35, up: 1, light: 2.5, runs: 9.5 },
-} as const;
 export type StagActs = { name: keyof typeof STAG_AT; t: number };
 /** Which of them is on, and how far along (s), `more` steps past the last one. */
 export function stagActs(w: World, more: number): StagActs | undefined {

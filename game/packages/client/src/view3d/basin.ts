@@ -27,6 +27,7 @@ import { Keeper } from './keeper';
 import { Scorch } from './basin-scorch';
 import { BucketChain, NOISE, SOURCE, WATER_VERTEX, WaterArms, basinModel, running } from './basin-parts';
 import { WaterStream } from './water-stream';
+import { programKey } from '../world/program-key';
 
 /** u the water stands over the basin's floor once it is full (up to the dark line on its steps: kit-render.ts WATERLINE), and as the first of it creeps in. */
 const FULL = 1.05, FIRST = 0.16;
@@ -353,7 +354,7 @@ interface Creep { group: THREE.Object3D; front: { value: number }; y: number }
 
 /** Cuts the water of `body` off past `front` u from `from`: tongues of it run ahead, with foam along the edge. */
 function creeping(body: THREE.Object3D, from: THREE.Vector3, y: number): Creep {
-  const front = { value: 0 }, mat = (body.children[0] as THREE.Mesh).material as THREE.Material, made = mat.onBeforeCompile.bind(mat), key = mat.customProgramCacheKey.bind(mat);
+  const front = { value: 0 }, mat = (body.children[0] as THREE.Mesh).material as THREE.Material, made = mat.onBeforeCompile.bind(mat), key = programKey(mat);
   mat.onBeforeCompile = (sh, r) => {
     made(sh, r);
     Object.assign(sh.uniforms, { bnFront: front, bnFrom: { value: new THREE.Vector2(from.x, from.z) } });

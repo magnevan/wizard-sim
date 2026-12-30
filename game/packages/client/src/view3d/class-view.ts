@@ -248,7 +248,7 @@ export class ClassView {
   }
 
   private place(w: World, ground: Ground): void {
-    this.def = w.def; this.places.clear(); this.flung.clear();
+    this.def = w.def; this.places.clear(); this.flung.clear(); this.stood.clear();
     const at = (o: THREE.Object3D, id: string): void => { const m = markerOf(w.def, id); o.visible = !!m; if (m) o.position.copy(ground(m.x, m.y)); };
     at(this.crystal, 'crystal-0'); const v = markerOf(w.def, 'village-0'); if (v) this.below = this.crystal.position.y - ground(v.x, v.y).y;
     at(this.floor, 'crystal-0'); this.floor.position.y += 0.025; at(this.gash, 'village-0'); this.gash.position.set(this.gash.position.x - 1, this.crystal.position.y - this.below + 0.05, this.crystal.position.z + 36); at(this.bell, 'bell-0'); at(this.board, 'timetable-0'); this.bell.position.x += 1.1; this.board.rotation.y = -0.35; this.board.scale.setScalar(1.15);
@@ -264,9 +264,15 @@ export class ClassView {
   /** One bead of a stream at p, r u thick and `long` u along `way`. */
   private strand(m: THREE.InstancedMesh, p: THREE.Vector3, way: THREE.Vector3, r: number, long: number): void { if (m.count >= ROPE * 8) return; O.position.copy(p); O.quaternion.setFromUnitVectors(UP, way.normalize()); O.scale.set(r, long, r); O.updateMatrix(); m.setMatrixAt(m.count++, O.matrix); }
 
-  /** Each class's own crystal on its stand, brighter while somebody fills a rod at it. */
+  /** Where each class's crystal was last seen standing. */
+  private readonly stood = new Map<number, { row: number; x: number; y: number }>();
+
+  /** Each class's own crystal on its stand, brighter while somebody fills a rod at it. Once its class is beaten it goes back where it came from, but not while anybody looks. */
   private crystals(w: World, t: number, ground: Ground, eye: THREE.Vector3): void {
-    const out = crystalsNow(w).filter((c) => { const g = ground(c.x, c.y); return Math.hypot(g.x - eye.x, g.z - eye.z) < SEEN; });
+    const seen = (c: { x: number; y: number }): boolean => { const g = ground(c.x, c.y); return Math.hypot(g.x - eye.x, g.z - eye.z) < SEEN; }, now = crystalsNow(w).filter(seen);
+    for (const [row, c] of this.stood) if (!seen(c)) this.stood.delete(row);
+    for (const c of now) this.stood.set(c.row, c);
+    const out = [...this.stood.values()];
     for (const [row, o] of this.stands) o.visible = out.some((c) => c.row === row);
     for (const c of out) {
       const o = this.stands.get(c.row); if (!o) continue;

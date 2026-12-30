@@ -96,7 +96,7 @@ export const CLASS_SAYS: readonly (readonly [who: string, text: string])[] = [
   ['', ''], [GAUTE, 'The village is sliding!'], [VIDAR, 'Then they should move.'], [VIDAR, 'Water!'], [VIDAR, 'Cold!'], [VIDAR, 'Earth!'], [VIDAR, "Nobody? Then I'll do it myself."],
   [VIDAR, "Now you see how it's done with everything prepared."], [VIDAR, 'You broke it. Nobody has broken it before.'], [VIDAR, "Sit down! We're not finished!"], [VIDAR, 'Then you get everything I know.'],
   [VIDAR, "That one won't work twice."], [GAUTE, 'Get behind something!'], [VIDAR, 'Wait. I have to…'], [VIDAR, 'They stood up when I came in.'], [GAUTE, 'Eleven letters. Somebody should have come.'],
-  [GAUTE, "I told him the hill's coming down. He walled me in!"],
+  [GAUTE, "That crystal holds the hill up! I told him, and he walled me in!"],
 ];
 const SAYS = { slides: 1, move: 2, row: 2, himself: 6, prepared: 7, broke: 8, sit: 9, know: 10, ward: 11, hide: 12, spent: 13, end: 14, gaute: 15, walled: 16 } as const;
 const STANDS = 3.2;

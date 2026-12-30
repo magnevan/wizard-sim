@@ -5,6 +5,7 @@
 import { hasSlopes, joinedAt } from './slopes';
 import type * as THREE from 'three';
 import { opt } from '../dev-options';
+import { programKey } from './program-key';
 
 /** The lands by the number the shader knows them by; 0 is the plain country. */
 const LANDS = ['', 'chalk', 'pass'] as const;
@@ -357,7 +358,7 @@ const LAND_SOIL = `
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.47, 0.455, 0.40) * lsK, smoothstep(0.0, 0.5, vTpSoil)); }`;
 /** A triplanar rock material drawn in the land's own stone wherever the land has one: chalk, pale with grey seams; on the pass grey rock with snow on what faces up. `rim`: turf bites into its upper edge (aRim). `soil`: a floor's side, whose earth (vTpSoil) is the land's own, lumpy and streaked; on the pass all of it is dark earth, as in the steps' banks, for it shows only between the turf and the cliff's rock. `own`: a model in its own colours: on the pass it takes only the snow, on chalk its turf stays green (`paint`: all of its own colours). */
 export function inLandRock<M extends THREE.MeshStandardMaterial>(m: M, rim = false, soil = false, own: boolean | 'paint' = false): M {
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  const prev = m.onBeforeCompile, key = programKey(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     // (a model's own material has no triplanar() to say where a point lies and which way it faces)

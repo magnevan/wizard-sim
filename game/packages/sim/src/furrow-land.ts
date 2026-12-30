@@ -81,9 +81,18 @@ export const oxHomeAt = (w: World): number => (w.furrow?.state[F.home] ?? 0) - 1
 export const oxHome = (w: World): boolean => !!w.furrow && w.furrow.state[F.home] > 0;
 /** The tick the load went up in flames, or -1. */
 export const loadBurnt = (w: World): number => (w.furrow?.state[F.burnt] ?? 0) - 1;
-/** Is body i up on the load, to throw from there? It stands close in front of the cart, and is drawn up on it (client view3d/furrow-things.ts). */
+/** Is body i up on the load, to throw from there? It stands right on the cart (`perch`), so that what is aimed at it there hits it; the client draws it that much higher. */
 export const onLoad = (w: World, i: number): boolean => !!w.furrow && !w.furrow.state[F.burnt] && w.trip!.stop[i] === LOADING + 1 && w.trip!.place[i] < 2 && w.bodies.kind[i] === KIND.enemy;
 
+/** u to each side of the cart's middle that the two on the load stand. */
+const APART = 0.85;
+/** The spot on the load of its place n (0 or 1). */
+export function perch(w: World, n: number): [number, number] | undefined {
+  const m = markerOf(w.def, 'loading-load'), a = markerOf(w.def, 'loading-0'), b = markerOf(w.def, 'loading-1');
+  if (!m || !a || !b) return undefined;
+  const l = len(b.x - a.x, b.y - a.y) || 1, s = n ? APART : -APART;
+  return [m.x + ((b.x - a.x) / l) * s, m.y + ((b.y - a.y) / l) * s];
+}
 /** Has body i come down off the load as it burnt? He has no more to throw from, and runs. */
 export const offLoad = (w: World, i: number): boolean => !!w.furrow && w.furrow.state[F.burnt] > 0 && w.trip!.stop[i] === LOADING + 1 && w.trip!.place[i] < 2;
 
@@ -100,6 +109,7 @@ export function furrowMid(w: World, k: number): Spot | undefined {
 }
 /** Where number `n` of the bell's stop stands as it is laid, if they come with the bell: the one who has it where it is, the others round him. */
 export function furrowSpot(w: World, k: number, n: number): [number, number] | undefined {
+  if (k === LOADING && n < 2 && !w.furrow!.state[F.burnt]) return perch(w, n);
   const m = furrowMid(w, k);
   if (!m || (n > 0 && n < RUNNERS)) return undefined;
   const a = n * 0.382, r = n ? LONG_FURROW.beside[1] : 0;
@@ -200,15 +210,20 @@ function tickBell(w: World): void {
   if (i >= 0 && d < LONG_FURROW.takes && !b.down[i]) giveThing(w, t.k, i);
 }
 
-/** Fire under the load long enough, and it goes up: whoever stands on it comes down. */
+/** Fire under the load long enough, or one of those on it burning that long, and it goes up: whoever stands on it comes down. */
 function tickLoad(w: World): void {
   const f = w.furrow!.state, m = markerOf(w.def, 'loading-load'), b = w.bodies, L = LONG_FURROW;
   if (!m || f[F.burnt] || !w.trip!.stop.some((s) => s === LOADING + 1)) return;
   let on = false;
   for (let q = 0; q < 8 && !on; q++) on = surfAt(w, m.x + cosTurns(q / 8) * L.load, m.y + sinTurns(q / 8) * L.load) === SURF.fire || surfAt(w, m.x + cosTurns(q / 8) * 1.2, m.y + sinTurns(q / 8) * 1.2) === SURF.fire;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (onLoad(w, i) && alive(w, i)) {
+    const at = perch(w, w.trip!.place[i]); if (at) [b.x[i], b.y[i]] = at;
+    on ||= b.burn[i] > 0 && !b.scald[i];
+  }
   f[F.heat] = on ? f[F.heat] + 1 : Math.max(0, f[F.heat] - 1);
   if (f[F.heat] < T(L.catches)) return;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (onLoad(w, i) && alive(w, i)) {
+    const foot = markerOf(w.def, `loading-${w.trip!.place[i]}`); if (foot) { b.x[i] = foot.x; b.y[i] = foot.y; }
     b.hp[i] -= L.falls; b.lastHit[i] = w.clock[0]; b.down[i] = T(L.floors);
     w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.knock, who: i, src: -1, x: b.x[i], y: b.y[i] });
   }
@@ -299,6 +314,7 @@ export function withFurrow(m: Mode): Mode {
     state: (w, opts) => { m.state?.(w, opts); w.furrow = isFurrowLand(w) ? { state: new Int32Array(F.size), at: new Float64Array(2) } : null; },
     setup: (w, opts) => { m.setup(w, opts); if (w.furrow) start(w); },
     director: (w) => { if (w.furrow && hasOx(w)) { tickBell(w); tickLoad(w); tickWallow(w); tickStuck(w); tickYard(w); if (yokeHome(w)) w.furrow.state[F.home] ||= w.clock[0] + 1; } m.director(w); },
+    overWalls: (w, i) => onLoad(w, i) || (m.overWalls?.(w, i) ?? false),
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.furrow ? [w.furrow] : [])],
   };
   return withCarry(withOx(withYoke(inner, farmSite, { ready: wakes, when: isFurrowLand, asked: true, gives: giveStory }), isFurrowLand), uses, isFurrowLand);

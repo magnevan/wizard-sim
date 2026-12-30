@@ -83,7 +83,7 @@ export class FurrowSounds {
     if ((now.by < 0) !== (was.by < 0) || now.fixed !== was.fixed) { this.quiet = F.clonks; out.push({ x, y, make: () => composeOxBell('set', r) }); return; }
     if (now.by < 0 || went > 1 || (this.quiet -= went) > 0 || went === 0) return;
     this.quiet = F.clonks + F.more * r();
-    out.push({ x, y, group: 'foot', make: () => composeOxBell('walks', r) });
+    out.push({ x, y, group: 'bell', make: () => composeOxBell('walks', r) });
   }
 
   private yoke(w: World, dt: number, ox: OxNow | null, q: NonNullable<ReturnType<typeof yokeNow>>, now: Seen, was: Seen, out: Beat[]): void {

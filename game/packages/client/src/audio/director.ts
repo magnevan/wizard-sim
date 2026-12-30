@@ -109,6 +109,8 @@ const RULES: Readonly<Record<string, GroupRule & { len: number; prio: number }>>
   piece: { gap: 0, max: 4, len: 1.2, prio: 8 },
   // a moment in which all stands still: nothing else is going on, and seven pitchforks or five lamps are each heard
   scene: { gap: 0, max: 8, len: 0.5, prio: 8 },
+  // the ox's bell as it is carried: apart from footfalls, his own among them, so that none takes its place
+  bell: { gap: 0.2, max: 2, len: 0.4, prio: 2 },
   heal: { gap: 0.12, max: 2, len: 0.5, prio: 3 },
   // one thing out in the quiet land, gone as soon as anything else needs the room
   land: { gap: 0.5, max: 2, len: 2, prio: 1 },

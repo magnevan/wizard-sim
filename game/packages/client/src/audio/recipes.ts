@@ -445,9 +445,9 @@ export const composeCoffer = (rand: Rand = Math.random): Plan => said('gate:coff
 export const composeRoot = (what: 'bite' | 'taut' | 'snap', rand: Rand = Math.random): Plan => said(`root:${what}`, ({ bite: ['root-bite', 3, 0.76], taut: ['root-taut', 1, 1.06], snap: ['root-snap', 3, 0.85] } as const)[what], rand);
 export const composeYokeBreaks = (rand: Rand = Math.random): Plan => said('yoke:breaks', ['yoke-breaks', 1, 0.97], rand);
 export const composePod = (what: 'drop' | 'stir' | 'sprout', rand: Rand = Math.random): Plan => said(`pod:${what}`, ({ drop: ['pod-drop', 3, 0.43], stir: ['pod-stir', 2, 0.82], sprout: ['pod-sprout', 3, 0.94] } as const)[what], rand);
-/** A footfall of the ox, a log fence he walks through, and a boar run into rock. */
 /** The bell he follows, as it is carried along, and as it is taken or put down. */
 export const composeOxBell = (what: 'walks' | 'set', rand: Rand = Math.random): Plan => what === 'walks' ? one('ox:bell-walks', take('ox-bell-walk', 3, rand), 0.31, 0.95 + 0.1 * rand()) : one('ox:bell-set', 'ox-bell-set-1', 0.35);
+/** A footfall of the ox, a log fence he walks through, and a boar run into rock. */
 export const composeOxStep = (rand: Rand = Math.random): Plan => said('ox:step', ['ox-step', 3, 0.44], rand);
 export const composeFenceBreaks = (rand: Rand = Math.random): Plan => said('fence:breaks', ['ring-breaks', 2, 0.55], rand);
 export const composeBoarCrash = (rand: Rand = Math.random): Plan => said('boar:crash', ['boar-crash', 3, 1.01], rand);

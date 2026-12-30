@@ -3710,11 +3710,13 @@ function glyphVines(sp: Inst, o: OvergrowthSpec, insts: Inst[]): THREE.Group[] {
   return out;
 }
 
+/** u that a hole is left to be dug by who draws it: the floor `t-pit`, whose mat is `hidden`, so that nothing is drawn on it. why: code/2026-12-30-a-pit-is-a-hole-somebody-digs */
+const HOLE = 4;
 /** The dark ground beyond the scene, a little below everything. */
 export function groundPlane(data: KitData): THREE.Mesh {
   const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0x2a2d33));
   g.rotation.x = -Math.PI / 2;
-  g.position.set(data.size[0] / 2, yOf(Math.min(0, ...data.floors.map((f) => f.h)) - 0.4), data.size[1] / 2);
+  g.position.set(data.size[0] / 2, yOf(Math.min(0, ...data.floors.map((f) => f.h - (f.id?.startsWith('t-pit') ? HOLE : 0))) - 0.4), data.size[1] / 2);
   g.receiveShadow = true;
   return g;
 }

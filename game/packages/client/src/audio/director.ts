@@ -18,7 +18,7 @@ import { aurasOn, auraRunes, wearersAbout,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   byRing, goingHome, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
-  ARCHETYPES, JOBS, STATUS_BIT, SURF, cellAt, guardUp, worksAt, TERRAIN, WILD, charging, thornsStand, tickOf,
+  ARCHETYPES, JOBS, classNow, STATUS_BIT, SURF, cellAt, guardUp, worksAt, TERRAIN, WILD, charging, thornsStand, tickOf,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeHornBlast, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeHamLands, composeWheelBlock, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
@@ -518,7 +518,7 @@ export class SoundDirector {
         if (e.ev === EV.dispel) { if (e.amount === DISPELLED.nothing) return; this.ask('cast', x, y, composeDispel, isLocal(e.src ?? -1) ? 1 : 0.7, false, 'dispel'); return; }
         // a goblin caster begins: a warning, if it is you he means
         if (e.ev === EV.castBegins) {
-          const cast = elOf(e.look), you = this.threatens(w, e.who) || this.isMine(w.magic?.onto[e.who]);
+          const cast = elOf(e.look), vidar = w.klass && classNow(w)?.vidar === e.who, you = vidar || this.threatens(w, e.who) || this.isMine(w.magic?.onto[e.who]); // (Vidar means all who stand before him, and `onto` is the goblin casters')
           if (cast === 'fire' || cast === 'cold' || cast === 'life' || cast === 'shield' || cast === 'water' || cast === 'earth') this.ask(you ? 'warning' : 'attack', x, y, () => composeCaster(cast, r), 1, false, 'cast', you ? TIER.you : TIER.near);
           return;
         }

@@ -484,10 +484,10 @@ export const composeSunBlind = (rand: Rand = Math.random): Plan => said('sun:bli
 export const composeLidCloses = (rand: Rand = Math.random): Plan => said('lid:closes', ['stone-doors', 2, 0.75], rand);
 export const composeSunHeld = (rand: Rand = Math.random): Plan => held('sun:held', ['sp-fire-spray-loop', 0.3, 0.97 + 0.06 * rand(), rand()]);
 export const composePitFire = (rand: Rand = Math.random): Plan => held('sun:pit', ['camp-fire-loop', 0.24, 0.94, rand()], ['camp-fire-loop', 0.16, 0.85, rand()]);
-/** The evening class: the bell, the Shield of glass, chalk, his Arcane, the hill, and his staff. */
 /** A pupil's rod being filled at its crystal, and all of a class's going dark. */
 export const composeRodFills = (rand: Rand = Math.random): Plan => said('rod:fills', ['rod-fills', 2, 0.55], rand);
 export const composeRodsDark = (rand: Rand = Math.random): Plan => said('rods:dark', ['rods-dark', 2, 0.7], rand);
+/** The evening class: the bell, the Shield of glass, chalk, his Arcane, the hill, and his staff. */
 export const composeSchoolBell = (rand: Rand = Math.random): Plan => said('class:bell', ['trap-bells-ring', 3, 0.5], rand);
 export const composeGlassDome = (what: 'shuts' | 'breaks', rand: Rand = Math.random): Plan => said(`dome:${what}`, ({ shuts: ['shield-shuts', 2, 0.44], breaks: ['shield-breaks', 1, 1.33] } as const)[what], rand);
 export const composeChalkLands = (rand: Rand = Math.random): Plan => said('chalk:lands', ['chalk-lands', 4, 1.13], rand);

@@ -70,7 +70,8 @@ export class GameAudio implements SoundSink {
   constructor(public volumes: Volumes, early = true, private baseUrl = './audio/', private only: ReadonlySet<string> | null = null) {
     this.director = new SoundDirector(this);
     // every input, not just the first: a browser can suspend the context again later
-    for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => this.unlock(), { capture: true });
+    // (a finger counts only as it lifts)
+    for (const ev of ['pointerdown', 'pointerup', 'keydown']) addEventListener(ev, () => this.unlock(), { capture: true });
     if (early) setTimeout(() => this.prepare(), PREPARE_DELAY_MS);
   }
 

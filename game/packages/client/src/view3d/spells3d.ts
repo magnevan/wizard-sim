@@ -551,7 +551,7 @@ export class Spells3D {
     if (this.real('earth')) { this.earth.update(w, t, alpha, bodyAt, this.lights); this.shakeAt = t + alpha / 60; }
     prof.end();
     prof.begin('might'); this.might.update(t + alpha / 60, this.lights, this.busy); this.mightAt = t + alpha / 60; prof.end();
-    prof.begin('arrows'); this.arrows.update(w, t, alpha); this.blocked.update(t, alpha, this.fxCam); this.pots.update(w, t, alpha); prof.end();
+    prof.begin('arrows'); this.arrows.update(w, t, alpha); this.blocked.update(t, alpha, this.fxCam); this.keep(this.blocked.group, this.blocked.any); this.keep(this.blocked.meshes, this.blocked.any, this.lightRoot); this.pots.update(w, t, alpha); prof.end();
     // Burn's flare: the caster's flames surge up for a moment as the spell goes off, then settle into Burning; Chill's
     // (below 0): its frost bursts out round the caster
     const now = w.clock[0] + alpha;

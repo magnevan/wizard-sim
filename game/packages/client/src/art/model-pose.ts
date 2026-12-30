@@ -124,6 +124,8 @@ export interface LivePose {
   guardUp?: number;
   /** A goblin's shield held up before him, 0..1, square to what comes (raiseShield). */
   shieldArm?: number;
+  /** How much of that shield is gone since it burst, 0..1. */
+  shieldGone?: number;
   /** Sim seconds for motion about the strapped guard’s own centre. */
   guardTime?: number;
   /** Heavy charge, from relaxed to full draw. */
@@ -404,7 +406,7 @@ export interface Inst {
   /** The guard arm's bones (shoulder to hand) and the standing pose they are held toward while a guard is carried (pinGuardArm). */
   pin: { bones: THREE.Object3D[]; stand: THREE.Quaternion[] };
   /** A goblin's own shield, strapped to his forearm: how it lies there, and whether raiseShield has it off that now. */
-  shield: { c: Carrier; at: THREE.Vector3; q: THREE.Quaternion; up: boolean } | null;
+  shield: { c: Carrier; at: THREE.Vector3; q: THREE.Quaternion; size: THREE.Vector3; up: boolean } | null;
   core?: THREE.Mesh;
   socket?: THREE.Object3D;
   bow: { tips: THREE.Object3D[]; nock: THREE.Object3D; grip: THREE.Object3D; hand: THREE.Object3D; fore: THREE.Object3D; parts: THREE.Mesh[] } | null;
@@ -611,7 +613,7 @@ export function instance(slug: string, m: Model, look: Look, faceOf = slug): Ins
     pin.stand = pin.bones.map((b) => b.quaternion.clone());
     walkAction.stop();
   }
-  const strapped = carriers.find((c) => c.name === 'shield' && !c.held), shield: Inst['shield'] = strapped ? { c: strapped, at: strapped.node.position.clone(), q: strapped.node.quaternion.clone(), up: false } : null;
+  const strapped = carriers.find((c) => c.name === 'shield' && !c.held), shield: Inst['shield'] = strapped ? { c: strapped, at: strapped.node.position.clone(), q: strapped.node.quaternion.clone(), size: strapped.node.scale.clone(), up: false } : null;
   const bones: THREE.Object3D[] = [];
   body.traverse((o) => { if ((o as THREE.Bone).isBone) bones.push(o); });
   const rawQ = new Float32Array(bones.length * 4), rawP = new Float32Array(bones.length * 3);
@@ -771,6 +773,17 @@ function hold(inst: Inst, by: NonNullable<LivePose['hold']>): void {
 }
 /** A goblin's shield held up: where its middle and the hand behind it are (as LivePose.hold), and how far its face tips up toward the game's high camera (radians). */
 const SHIELD_UP = { hand: [0.42, 1.0, -0.12], mid: [0.62, 0.98, -0.1], tip: 0.35 } as const;
+/** Keeps the spear beside a raised shield under its rim, by w: a walk swings the point up through it. The hand turns down until the spear is level. */
+function lowerSpear(inst: Inst, w: number): void {
+  const c = inst.carriers.find((k) => k.held && !k.left && k.node.visible), hand = c?.node.parent;
+  if (!c || !hand?.parent) return;
+  c.node.updateWorldMatrix(true, false);
+  const ahead = new THREE.Vector3(0, 0, 1).transformDirection(inst.body.matrixWorld), to = c.axes[0].clone().transformDirection(c.node.matrixWorld);
+  if (to.dot(ahead) < 0) to.negate();
+  if (to.y <= 0) return;
+  turnBone(hand, new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(to, to.clone().setY(0).normalize()), w));
+  hand.updateMatrixWorld(true);
+}
 /** Turns a strapped shield's face to the front and sets it before the chest, by w: strapped to a forearm it would show its edge. */
 function raiseShield(inst: Inst, sh: NonNullable<Inst['shield']>, w: number): void {
   const n = sh.c.node;
@@ -854,6 +867,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   for (const d of inst.drops) d.rest.decompose(d.node.position, d.node.quaternion, d.node.scale);
   const show = p.props ?? m.meta.show;
   for (const c of inst.carriers) { c.node.visible = !show || show.includes(c.name); if (p.props?.includes(c.name) && c.node.scale.x < 0.01) c.node.scale.setScalar(1); }
+  if (inst.shield && p.shieldGone !== undefined) { const n = inst.shield.c.node; n.scale.copy(inst.shield.size).multiplyScalar(Math.max(0.01, 1 - p.shieldGone)); if (p.shieldGone >= 1) n.visible = false; }
   if (inst.core) {
     const pulse = Math.sin(fxTime.value * 5);
     const flare = p.move === 'bolt' ? Math.exp(-Math.abs(p.t - m.meta.casts!.bolt.hit) * 10) : 0;
@@ -906,6 +920,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
     const was = inst.pin.bones.map((b) => b.quaternion.clone());
     hold(inst, { left: SHIELD_UP.hand });
     inst.pin.bones.forEach((b, j) => b.quaternion.copy(was[j].slerp(b.quaternion, p.shieldArm!)));
+    if (!clipName.startsWith('attack')) lowerSpear(inst, p.shieldArm);
   }
   if (p.cloak) cloak(inst, p.cloak);
   if (p.seated) seat(inst, p.seated);

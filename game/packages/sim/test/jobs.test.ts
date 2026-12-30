@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   AI, ARCH, ARCHETYPES, EV, FOE_STAGE, KIND, MAX_SEATS, MISSILE, NO_INPUT, N_EL, SURF, T, coverFor, createWorld, driven, elementId, hiveOf, quantize, spawnEnemy, startFoes, step,
-  type World,
+  type SimEvent, type World,
 } from '../src';
 import { DIRECTOR, JOBS } from '../src/config';
 import { applyHit } from '../src/hit';
+import { hitEvent } from '../src/payload';
 import { compile } from '../src/compile';
 import { fireSpell } from '../src/effects';
 import type { Element } from '../src/elements';
@@ -162,6 +163,16 @@ describe('the wheel bearer', () => {
     w.events.length = 0;
     for (let n = 0; !b.down[i] && n < 100; n++) shot(w, i, 0, -1);
     expect(w.events.filter((x) => x.ev === EV.guardGone).map((x) => x.who)).toEqual([i]);
+  });
+
+  it('marks a hit that is only what a guard let through, whoever dealt it, also the one that breaks the guard', () => {
+    const w = room(), b = w.bodies, i = spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
+    const told = (dirY: number): SimEvent => { w.events.length = 0; hitEvent(w, i, shot(w, i, 0, dirY), 0, 0); return w.events.find((x) => x.kind === 'hit')!; };
+    expect([told(-1).blunted, told(1).blunted]).toEqual([1, undefined]);
+    let last = told(-1);
+    for (let n = 0; !b.down[i] && n < 100; n++) last = told(-1);
+    expect([b.down[i] > 0, last.blunted]).toEqual([true, 1]);
+    expect(told(-1).blunted).toBeUndefined();   // (on his back he is open)
   });
 
   it('is open for a moment after his shove', () => {

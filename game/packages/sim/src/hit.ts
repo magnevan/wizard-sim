@@ -88,6 +88,9 @@ let hitKind = 0;
 export function setHitKind(k: number): void { hitKind = k; }
 /** The current hit kind, so a client stepping a second world (the help panel's previews) can put it back afterwards. */
 export const hitKindNow = (): number => hitKind;
+/** The body whose last hit was only what its guard let through (-1 for none): hitEvent tells the view. */
+let leaked = -1;
+export const leakedTo = (i: number): boolean => leaked === i;
 
 /**
  * Stone armour's current slab meets a blow of `d` on seat `seat` (STRUCT.slabs): returns what reaches the wearer, 0 when the
@@ -129,6 +132,7 @@ export function softenBlow(w: World, seat: number, d: number, wear = 1, src = -1
  */
 export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: HitOpts): number {
   const b = w.bodies;
+  if (leaked === t) leaked = -1;
   if (b.kind[t] === KIND.none || possessed(w, t) || hopSafe(w, t) || (!o.heal && w.mode.unhurt?.(w, t))) return 0;
   if (w.sledge && hitsIce(w, t, els, at, o)) return 0; // (all of it: his share below is of what goes on through)
   if (w.bell && hitsBell(w, t, els, at, o)) return 0;
@@ -153,6 +157,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       if (covered || o.heal) return 0;
       const leaks = Math.max(0.01, JOBS.guardLeaks), dealt = applyHit(w, t, els, at, { ...o, scale: o.scale * leaks, statusScale: ss * leaks, frontal: false, wave: false });
       wearGuard(w, t, dealt * (1 / leaks - 1));
+      leaked = t;
       return dealt;
     }
   }

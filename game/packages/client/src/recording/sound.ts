@@ -26,7 +26,7 @@ export function listener(seat: number): { step(w: World): void; heard(): string[
   const sink: SoundSink = { ready: true, play: note, loop: (_k, p) => note(p), place: none, stop: none, dip: none, setEnv: none, ambience: none, mute: none };
   const d = new SoundDirector(sink); let now = 0;
   return {
-    step(w) { d.afterStep(w, (i) => i === seat); d.frame(w, ear(w.bodies.x[seat], w.bodies.y[seat]), now += 1 / 60); },
+    step(w) { d.afterStep(w, (i) => i === seat); d.frame(w, ear(w.bodies.x[seat], w.bodies.y[seat]), now += 1 / 15); },   // (as slowly as the page can play it, when the most sounds get their turn)
     heard() {
       const all = new Set(got), stem = (id: string): string => id.replace(/-\d+$/, '');
       const stems = new Set([...got].map(stem).filter((s) => s in TAKES));

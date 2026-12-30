@@ -20,6 +20,8 @@ interface Rec { tick: number; what: What; x: number; z: number; dx: number; dz: 
 
 /** s a glance lasts, chips fly, and between two notes of a beam that is held on a guard (sim hit.ts). */
 const GLANCE = 0.26, FLY = 0.7, HELD = 20 / 60;
+/** u from a guard's middle to where its splinters break off. */
+const RIM = 0.36;
 const HIGH = 1.12, CHIPS = 220, GRAVITY = 11;
 const WOOD = [0x8a5a2e, 0x6d4523, 0xa87a44].map((h) => new THREE.Color(h)), IRON = new THREE.Color(0x7d828c), STONE = [0x9a948a, 0x7f7a72].map((h) => new THREE.Color(h));
 
@@ -78,6 +80,8 @@ export class BlockedFx {
       }
     }
   }
+  /** Is there anything to draw? */
+  get any(): boolean { return this.recs.length > 0; }
   rewind(tick: number): void { this.recs.rewind(tick); }
   reset(): void { this.recs.reset(); }
 
@@ -120,16 +124,18 @@ export class BlockedFx {
 
   /** Bits of what was struck, thrown back the way the hit came. Returns the next free chip. */
   private splinters(r: Rec, age: number, g: number, c: number): number {
-    const wears = r.worn, n = r.what === 'gone' ? 26 : r.what === 'rock' ? 5 : Math.round(2 + 9 * wears) * (r.held ? 2 : 1), big = r.what === 'gone' ? 1.35 : 0.7 + 0.8 * wears;
+    const wears = r.worn, n = r.what === 'gone' ? 26 : r.what === 'rock' ? 5 : Math.round(2 + 5 * wears) * (r.held ? 2 : 1), big = r.what === 'gone' ? 1.35 : 0.7 + 0.8 * wears;
     for (let k = 0; k < n && c < CHIPS; k++) {
       const a = age - (r.held ? (k / n) * HELD : 0), left = Math.min(1, (FLY - a) / 0.2);
       if (a < 0 || left <= 0) continue;
-      const h = (q: number): number => hash(r.seed + k * 3.1, q), turn = (h(1) - 0.5) * (r.what === 'gone' ? 5 : 2.6), sp = (r.what === 'gone' ? 2.2 : 1.3) + 2.4 * h(2);
+      const h = (q: number): number => hash(r.seed + k * 3.1, q), guard = r.what === 'shield' || r.what === 'wheel', side = k % 2 ? 1 : -1;
+      // (off a guard's rim and to the sides, so that its face stays in sight)
+      const turn = r.what === 'gone' ? (h(1) - 0.5) * 5 : guard ? side * (0.75 + 0.8 * h(1)) : (h(1) - 0.5) * 2.6, sp = (r.what === 'gone' ? 2.2 : guard ? 2 : 1.3) + 2.4 * h(2), off = guard ? side * RIM : 0;
       const bx = -r.dx * Math.cos(turn) - r.dz * Math.sin(turn), bz = -r.dz * Math.cos(turn) + r.dx * Math.sin(turn), y = g + HIGH + (0.8 + 2.6 * h(3)) * a - (GRAVITY / 2) * a * a, iron = r.what !== 'rock' && h(4) < 0.18;
       this.q.setFromAxisAngle(this.ax.set(h(5) - 0.5, h(6) - 0.5, h(7) - 0.5).normalize(), a * 15 + k);
       const size = big * left * (0.7 + 0.7 * h(8));
-      if (r.what === 'rock') this.s.set(0.11 * size, 0.09 * size, 0.1 * size); else if (iron) this.s.set(0.1 * size, 0.1 * size, 0.04 * size); else this.s.set(0.3 * size, 0.05 * size, 0.07 * size);
-      this.m.compose(this.v.set(r.x + bx * sp * a, Math.max(g + 0.03, y), r.z + bz * sp * a), this.q, this.s);
+      if (r.what === 'rock') this.s.set(0.11 * size, 0.09 * size, 0.1 * size); else if (iron) this.s.set(0.1 * size, 0.1 * size, 0.04 * size); else this.s.set((0.14 + 0.2 * h(9)) * size, 0.04 * size, (0.04 + 0.05 * h(10)) * size);
+      this.m.compose(this.v.set(r.x - r.dz * off + bx * sp * a, Math.max(g + 0.03, y), r.z + r.dx * off + bz * sp * a), this.q, this.s);
       this.chips.setMatrixAt(c, this.m); this.chips.setColorAt(c++, r.what === 'rock' ? STONE[k % 2] : iron ? IRON : WOOD[k % 3]);
     }
     return c;

@@ -6,7 +6,7 @@ import { ARMS, SHAPES, T, grown } from './config';
 import { EL, N_EL, cancelOpposed } from './elements';
 import { len } from './geom';
 import { ARCH, ARCHETYPES } from './archetypes';
-import { solidWall } from './compile';
+import { WALL } from './compile';
 import { underWater } from './lake';
 import { HIT_KIND, addKnock, setHitKind } from './hit';
 import { friendShare } from './friendly';
@@ -85,9 +85,11 @@ export function tickMissiles(w: World): void {
     // Rock and barriers stop shots; nothing turns back (the parry's job)
     const wk = dead ? -1 : wallAt(w, m.x[j], m.y[j], m.r[j], b.team[m.owner[j]]);
     if (wk >= 0) {
+      // (asked first: the shot may break it) stone, not ice nor a hedge of Life
+      const stone = wk === TERRAIN_HIT || (w.walls.type[wk] === WALL.rock && !w.walls.els[wk * N_EL + EL.life - 1]);
       batterWall(w, wk, wallDamage(w, wk, m.els, j, m.scale[j], p.spell), m.els[j * N_EL + EL.fire - 1], m.x[j], m.y[j], disruptOf(m.els, j, m.scale[j], p.spell), m.owner[j], magicOf(m.els, j, m.scale[j], p.spell));
       dead = true;
-      if (m.type[j] !== MISSILE.arrow && !underWater(w, m.x[j], m.y[j]) && (wk === TERRAIN_HIT || solidWall(w.walls.type[wk]))) w.events.push({ tick: w.clock[0], kind: 'note', who: m.owner[j], x: m.x[j], y: m.y[j], x2: m.x[j] + m.vx[j], y2: m.y[j] + m.vy[j], ev: EV.shotStopped, look: m.look[j] });
+      if (m.type[j] !== MISSILE.arrow && !underWater(w, m.x[j], m.y[j]) && stone) w.events.push({ tick: w.clock[0], kind: 'note', who: m.owner[j], x: m.x[j], y: m.y[j], x2: m.x[j] + m.vx[j], y2: m.y[j] + m.vy[j], ev: EV.shotStopped, look: m.look[j] });
     }
     // Passing out through your team's coated force field, a shot picks up its elements, once (not a heal's, and never Life or Shield)
     if (!dead && !(m.flags[j] & (PF.coated | PF.heal)) && m.owner[j] >= 0) {

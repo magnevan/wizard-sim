@@ -34,7 +34,7 @@ import { type FallSpot, WaterFalls } from './water-falls';
 import { RoadFights } from './road-fights';
 import { MomentSounds } from './moment-sounds';
 import { RoadLife } from './road-life';
-import { blunted, wornOf } from '../guard-hits';
+import { wornOf } from '../guard-hits';
 import { OathLandSounds } from './oath-land-sounds';
 import { OathSounds, toldByDoors } from './oath-sounds';
 import { StagSounds } from './stag-sounds';
@@ -443,7 +443,7 @@ export class SoundDirector {
         if (e.ev === EV.parry) { this.ask('move', x, y, () => composeMove('parry', null, r)); return; }
         if (e.ev === EV.grabbed) { this.ask('attack', x, y, () => composeHit(null, 20, r)); return; }
         // a burn's tick is silent: the burning loop already says so
-        if (e.dot || struck === 'zapped' || blunted(w, e)) return;
+        if (e.dot || struck === 'zapped' || e.blunted) return;
         const amount = e.amount ?? 0;
         // (an enemy's own blow says who struck in `by`, not `src`)
         const striker = e.by ?? -1, by = striker >= MAX_SEATS && w.bodies.kind[striker] === KIND.enemy ? ENEMY_NAME[w.bodies.arch[striker]] ?? null : null;
@@ -510,7 +510,7 @@ export class SoundDirector {
           this.ask('death', x, y, () => composeDeath(kind, killer, r));
         } else if (e.ev === EV.downed) this.ask('death', x, y, composeDowned);
         else if (e.ev === EV.blocked && (e.by ?? -1) >= MAX_SEATS && !onWheel(w, e.by!)) this.ask('impact', x, y, () => composeShieldKnock(wornOf(w, e.by!) > 0.5 ? 'worn' : 'wood', r), 1, false, 'shield');
-        else if (e.ev === EV.blocked) this.ask('impact', x, y, () => (onWheel(w, e.who) ? composeWheelBlock(r) : composeBlocked(r)));
+        else if (e.ev === EV.blocked) this.ask('impact', x, y, () => (onWheel(w, e.by ?? e.who) ? composeWheelBlock(r) : composeBlocked(r)));
         else if (e.ev === EV.rallyBroken) this.ask('ui', x, y, () => composeUi('error'));
         return;
       case 'move': {

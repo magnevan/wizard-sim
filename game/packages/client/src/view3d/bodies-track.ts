@@ -6,7 +6,7 @@
  *
  * The notes below that cite view.ts (the retired pixel view's body tracking) say where a number came from. No canvas.
  */
-import { blunted, wornOf } from '../guard-hits';
+import { wornOf } from '../guard-hits';
 import { harborModel } from './harbor-folk';
 import { harborPerson, bucketHandOf, CAMP, OLD, PATIENTS, courtBram, courtFriend, soldierFallen, fireBram, sleeperOf, WAYSIDE, patientOf, comradeAt, wayfarerOf, leaderOf, LEAD_GUARD, newsBody, WEST_LEAD, leadWho, gardenBody, gateWho, type GateWho,
   heaving, isBucketer, AI, ARCH, ARMS, BLOW_SWEEP, CAST_ID, EL, EV, KIND, MAX_BODIES, MAX_SEATS, PHASE, TAP, YTAG, bowDrawn, chargeStage, clipRay, drumming, riderSees, riderWaits, ARCHETYPES, heavyCharge, strikeStartup, sweepSpin,
@@ -179,6 +179,8 @@ export class BodyTrack {
   private flashSoft = new Uint8Array(MAX_BODIES);
   private flashFar = new Uint8Array(MAX_BODIES);
   /** Each body's last real hit, for its recoil (bodies.ts): when, the unit direction away from who dealt it (sim x, y), how hard. */
+  /** Whose shield has burst, until he is on his feet again. */
+  private burst = new Uint8Array(MAX_BODIES);
   private recT = new Float64Array(MAX_BODIES).fill(-9);
   private recX = new Float32Array(MAX_BODIES);
   private recY = new Float32Array(MAX_BODIES);
@@ -273,18 +275,22 @@ export class BodyTrack {
     return { lean: 0.2 * this.recK[i] * env, dx: this.recX[i], dy: this.recY[i] };
   }
 
+  shieldBurst(i: number): boolean { return this.burst[i] > 0; }
+
   afterStep(w: World): void {
     const b = w.bodies, s = w.seats, t = this.simTime(w);
     let arriving: Map<number, number> | undefined;
     this.seenTick = w.clock[0];
     for (let i = 0; i < b.kind.length; i++) this.iceLen[i] = b.frozen[i] > 0 ? Math.max(this.iceLen[i], b.frozen[i]) : 0;
+    for (let i = 0; i < b.kind.length; i++) if (!b.down[i]) this.burst[i] = 0;
     for (const e of w.events) {
       // what a guard let through: he stands behind it, neither white nor flinching, and is only pushed a little
       if (e.ev === EV.blocked && e.by !== undefined && e.by === e.who && (e.src ?? -1) >= 0 && t - this.recT[e.who] > 0.2) {
         const dx = b.x[e.who] - b.x[e.src!], dy = b.y[e.who] - b.y[e.src!], d = Math.hypot(dx, dy) || 1;
         this.recX[e.who] = dx / d; this.recY[e.who] = dy / d; this.recK[e.who] = 0.35 + 0.9 * wornOf(w, e.who); this.recT[e.who] = t;
       }
-      if (blunted(w, e)) { this.struckAt[e.who] = e.tick; continue; }
+      if (e.ev === EV.guardGone) this.burst[e.who] = 1;
+      if (e.blunted) { this.struckAt[e.who] = e.tick; continue; }
       if (e.kind === 'hit' && (e.amount ?? 0) > 0 && e.who >= 0) {
         if (!e.dot) this.struckAt[e.who] = e.tick;
         // a repeat hit, or one on a burning body (burning is spent as a steady trickle of hits), only glimmers: as full

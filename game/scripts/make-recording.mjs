@@ -179,7 +179,7 @@ try {
     const from = join(CLIENT, `public/audio/${id}.ogg`);
     if (!existsSync(from)) continue;   // (one made in code)
     const r = spawnSync('ffmpeg', ['-v', 'error', '-i', from, '-ar', '32000', '-sample_fmt', 's16', '-f', 'flac', '-'], { maxBuffer: 1 << 26 });
-    if (r.status) throw new Error(`${from}: ${r.stderr ?? r.error}`);
+    if (r.status !== 0) throw new Error(`${from}: ${r.error ?? r.stderr}`);
     loose.set(`audio/${id}.ogg`, r.stdout); pack[`audio/${id}.ogg`] = r.stdout.toString('base64');
   }
   const packed = JSON.stringify(pack);

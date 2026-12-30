@@ -2,6 +2,8 @@
 status: accepted
 date: 2026-12-28
 topic: Enemies
+fights: [archer, shaman, fire pots]
+fights-line: Archers you get away from run after you, side by side
 ---
 # Archers run after you side by side
 

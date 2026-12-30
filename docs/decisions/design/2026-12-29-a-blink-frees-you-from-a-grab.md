@@ -2,6 +2,7 @@
 status: accepted
 date: 2026-12-29
 topic: Enemies
+fights: [grabber]
 ---
 # A Blink gets you out of a grabber's claws
 

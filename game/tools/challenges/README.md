@@ -33,11 +33,17 @@ Saving a rating sends an ordinary report ([reports inbox](../../../tools/reports
 - the same with `--save` to add them to `ratings.json`, and commit that,
 - `npm run report -- <file>` to play one again and see who did the harm.
 
-A rating told to an agent in words goes in this list, because `ratings.json` holds only what came in a report:
+## A fight's log, and what is out of date
 
-- `two-stones` (guessed looks 3, hard 4, fun 3), 2026-12-28, with the archers as they were before they ran and spread out in a chase (PR 1118), so keep it apart from later ratings; the user: "quite a bit harder than I expected. Somewhere between 3 and 4". They were "kind of destroyed in the beginning until I got some distance", and "If I had less room to run away it would be a lot harder". The archers backing up and spreading out made it hard. When they gave chase they came close together, with less reach than the player's beams, and that is how they were beaten.
+`npm run fight-log -- [ids]` prints each fight's story in order: its guess, its ratings, the notes on it, and between them the changes to the game that touch it. Read it before you use an old rating.
 
-- `on-his-feet` was rated 2026-12-30 while the turf beside that road still ended in walls nobody could see, which the player says were most of its difficulty. They are gone since (`packages/sim/src/open-ground.ts`), so it is easier now. `the-lane`, `open-ends`, `two-menders` and `hooks-in-front` were rated on closed ground too, though there the player said nothing of it.
+- **Notes** are lines of `notes.json`, as many to a fight as there are: what the player said of it in chat (their own words, `by: "the player"`), or what somebody measured or saw. Give `build`, the commit it is about, when you know it. Never change or remove one because the game has moved on: add another.
+- **Changes** are decision records with `fights:` in their head ([how](../../../docs/decisions/README.md)). A rating has the changes its build had, by git's history and not by the clock.
+- **"3 changes since" doesn't mean a rating is wrong.** To see how much they matter, play the fight with scripts on both builds and write the result as a note: `FIGHTS=id WAYS=person,bare N=40` with `try.probe.ts`, here and in a worktree at the rating's commit. That worktree needs a `node_modules` folder with its own `@wizard-sim` links, or it quietly plays today's rules. The scripts cast few kinds of spell, so a change to one they don't use won't show.
+- **A recording of an old fight** plays again only on its own build (`npm run report` names it). A shared clip carries its build and always plays.
+
+About the first ratings:
+
 - `quiet-camp`, `three-calls`, `two-menders`, `open-ends` and `hooks-in-front` came with a mark for cheats, which was taken off here: the Tools panel had been used before the first of them, the replays show the same runes as in the others, and the recording took each later fight for an edited one (mended in `match-log.ts`).
 
 The ratings of a player who knew the guess already (`knew`) count only where there is no other. Those made with a cheat on don't count, and `tuned` says how many knobs of the Tune panel were changed: the recording holds which.

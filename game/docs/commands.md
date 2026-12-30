@@ -23,6 +23,7 @@ npm run check:report   # build, then the report box in headless Chrome (in the i
 npm run check:fights   # build, then the fights to rate in headless Chrome: alone (list, questions, rating, watching back, a report that fails and goes on the
                        # next visit), then two pages in one match; -- --draw takes the pictures with the art (scripts/fights-check.mjs)
 npm run fight-ratings -- [reports]  # the ratings of made fights beside their builders' guesses (tools/challenges/README.md); --save adds them to the record
+npm run fight-log -- [ids]         # each made fight's ratings and notes in order, with the changes to the game that touch it in between
 npm run report -- <report.json.gz>  # a report from the game (tools/reports-inbox/): prints it, replays its match, says where the replay parts from the player's world
 npm run recording -- <match log.json>[=title] ... # fights as a page to watch on a phone, for sharing in place of a video: play, pause, slow motion, any moment (scripts/make-recording.mjs); a log
                        # is { v: 1, legs: [leg], began } or a report. Writes shots/recording/ (--out) and prints its files for the artifact tool. Takes 3 to 4 min a fight without a graphics card

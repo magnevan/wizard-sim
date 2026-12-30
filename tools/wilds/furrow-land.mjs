@@ -193,7 +193,7 @@ export function furrowLay({ put, mark, beside, marks, things, fence, bare, trodd
     loading(s) {
       // a field being carried off by the cartload, every sack with the same mark; two of them stand up on the load
       mark('loading', s.x, s.y);
-      if (!laid(put, 'dress.cart', beside(s, 0, 11), 2.6, { keep: -9, turn: Math.round(Math.atan2(s.uy, s.ux) * 180 / Math.PI + 360) % 360, live: true, name: 'the load (view3d/furrow-things.ts piles it up, and burns it)' })) throw new Error('no room for the load');
+      if (!laid(put, 'dress.cart', beside(s, 0, 11), 2.6, { keep: -9, turn: Math.round(Math.atan2(s.uy, s.ux) * 180 / Math.PI + 360) % 360, live: true, low: true, name: 'the load (view3d/furrow-things.ts piles it up, and burns it)' })) throw new Error('no room for the load');
       mark('loading-load', ...beside(s, 0, 11));
       field(s, 'beans', 0, 20.6);
       marks(s, 'loading', [[-1.6, 8.4], [1.8, 8.4], [-6, 9], [6.4, 10], [-7.6, 14], [8, 14.6], [0, 5.4]]);

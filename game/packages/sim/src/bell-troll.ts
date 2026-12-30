@@ -35,8 +35,8 @@ const SITS_FACING = 0.14, SITS = { x: -0.45, y: 0.3 } as const;
 const does = (w: World, what: number): void => { const st = w.bell!.state; st[S.does] = what; st[S.dt] = 0; };
 /** The yard of one that has had its supper: it has eyes for the ladle, and nothing done to it counts. */
 export const trollEats = (w: World): boolean => { const st = w.bell!.state; return st[S.phase] === BELL_PHASE.larder && !!st[S.fed]; };
-/** Beside body c, on the side that i comes from: seen from the south, neither hides the other. */
-function beside(w: World, i: number, c: number): [number, number] { const b = w.bodies; return [b.x[c] + (b.x[i] > b.x[c] ? 1 : -1) * 2.9, b.y[c] - 0.3]; }
+/** Beside body c and a little behind it, on the side that i comes from: seen from the south, neither the troll nor its arm hides who is before it. */
+function beside(w: World, i: number, c: number): [number, number] { const b = w.bodies; return [b.x[c] + (b.x[i] > b.x[c] ? 1 : -1) * 2.1, b.y[c] - 2]; }
 /** It is out of the fight: beaten, or busy eating. */
 export const trollOut = (w: World): boolean => { const d = w.bell!.state[S.does]; return d === TROLL.sulks || d === TROLL.staggers || d === TROLL.gone; };
 

@@ -14,9 +14,9 @@
  */
 import { ARCH } from './archetypes';
 import { tickArches, wraps } from './bell-chain';
-import { clearBurns, cookFalls, cookStands, legsUp, setCook, tickCook } from './bell-cook';
+import { COOK as COOKS, clearBurns, cookFalls, cookStands, legsUp, setCook, tickCook } from './bell-cook';
 import { lidsRun } from './bell-lids';
-import { setTroll, tickTroll, trollAt, trollGoesIn } from './bell-troll';
+import { TROLL, setTroll, tickTroll, trollAt, trollGoesIn } from './bell-troll';
 import { WALL } from './compile';
 import { T } from './config';
 import { N_EL } from './elements';
@@ -138,6 +138,8 @@ export function cookLine(w: World): FolkLine | undefined {
   const on = moment(w);
   // (he only shouts once it is out of his hands)
   if (on?.name === 'takesLadle' && on.t < BELL.troll.reaches + BELL.troll.has) return undefined;
+  // (nothing over his head as the troll's fist comes down on his lid)
+  if (st[S.line] === SAYS.them && ((st[S.does] === TROLL.swats && st[S.hunt] === st[S.cook]) || st[S.cDoes] === COOKS.open)) return undefined;
   let line = st[S.line], key = `bell-${line}-${st[S.lineAt]}`;
   if (on?.name === 'larderEmpty') { line = on.t < 2.6 ? SAYS.supper : SAYS.bad; key = `bell-m-${line}`; }
   else if (!line || w.clock[0] - st[S.lineAt] >= T(STANDS)) return undefined;

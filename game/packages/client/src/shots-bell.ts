@@ -8,19 +8,19 @@ import { ARCH, BELL, BELL_SPOT, COOK, EL, KIND, MAX_SEATS, NO_INPUT, RUSHES, TRO
 import type { View3D } from './view3d/view3d';
 
 /** Whose places and set-up a film borrows. */
-const FILMS: Record<string, string> = { 'film-comes': 'batters', 'film-batter': 'batters', 'film-sniff': 'batters', 'film-sulk': 'batters', 'film-splash': 'tower', 'film-drop': 'down', 'film-swing': 'foot', 'film-struck': 'bare', 'film-pleads': 'sits', 'film-take': 'sits', 'film-sits': 'sits', 'film-rush': 'swat', 'film-shut': 'shut' };
+const FILMS: Record<string, string> = { 'film-comes': 'batters', 'film-batter': 'batters', 'film-sniff': 'batters', 'film-sulk': 'batters', 'film-splash': 'tower', 'film-drop': 'down', 'film-swing': 'foot', 'film-struck': 'bare', 'film-pleads': 'sits', 'film-take': 'sits', 'film-sits': 'sits', 'film-rush': 'swat', 'film-shut': 'shut', 'film-wash': 'smell' };
 export function stageBell(world: World, view: View3D, asked: string, ticks: number): () => void {
   const part = FILMS[asked] ?? asked;
   const b = world.bodies, site = bellSite(world), g = site.arches[2], home = site.arches[0];
   const troll = () => trollNow(world), cook = () => cookNow(world)!, rush = () => rushNow(world), m = () => moment(world);
-  let stripped = false, tick = 0;
+  let stripped = false, tick = 0, washes = 0;
   /** Where the wizards stand until it has come to that. */
   const spots = (): readonly (readonly [number, number])[] => {
     if (part === 'knock' || part === 'comes' || part === 'batters') return [[home.x + 7, home.y + 5], [home.x + 9, home.y + 3]];
     if (part === 'ring') return [[g.x + BELL_SPOT.x, g.y + BELL_SPOT.y], [g.x - 4, g.y + 6]];
     if (part === 'gate' || part === 'falls') return troll()?.arch === 2 || (troll()?.victim ?? -1) >= 0 ? [[-4.5, 7], [-6.5, 8]] : [[g.x + BELL_SPOT.x, g.y + BELL_SPOT.y], [-6.5, 8]];
     if (asked === 'film-splash' || asked === 'film-drop') return [[-2, -13], [9, -12]];
-    if (asked === 'film-pleads' || asked === 'film-take') return [[9, -5], [11, -3.5]];
+    if (asked === 'film-pleads' || asked === 'film-take') return [[-1, -7], [0.5, -4.5]];
     if (part === 'tower' || part === 'down') return [[1.5, -9.5], [8.5, -8.5]];
     if (part === 'foot') return [[b.x[cook().i] - 2, b.y[cook().i] + 0.6], [8.5, -6]];
     if (part === 'sits') return [[-5, -7], [4, -8]];
@@ -41,7 +41,7 @@ export function stageBell(world: World, view: View3D, asked: string, ticks: numb
     if (part === 'foot' && tick === 40) { world.bell!.state[25] = 0; world.bell!.state[21] = COOK.foot; b.x[cook().i] = 3; b.y[cook().i] = -9; }
     if (part === 'shut' && tick === 90) world.bell!.at[0] = 0;
     if (part === 'bare') world.bell!.state.fill(0, 60, 64);
-    if (part === 'smell') world.bell!.state[60] = 400;
+    if (part === 'smell') { if (asked === 'film-wash' && was) { if (!washes++) world.bell!.state[60] = 400; if (washes === 20) b.wet[0] = 90; } else world.bell!.state[60] = 400; }
     const inputs = Array.from({ length: MAX_SEATS }, (_, s) => (s === 0 && part !== 'ring' && part !== 'gate' && part !== 'falls') || !world.seats.active[s] ? NO_INPUT : s === 0 && archesNow(world, site)[2].wrapped ? quantize({ ...NO_INPUT, aimX: (g.x - 1 - b.x[0]) * 32, aimY: (g.y + 0.5 - b.y[0]) * 32, press0: tick === 5 ? EL.water : 0, buttons: tick > 8 && tick < 40 ? 1 : 0 }) : NO_INPUT);
     view.beforeStep(world); step(world, inputs); view.afterStep(world);
     for (let s = 0; s < MAX_SEATS; s++) b.hp[s] = b.maxHp[s];
@@ -78,6 +78,7 @@ export function stageBell(world: World, view: View3D, asked: string, ticks: numb
       case 'film-sits': return t?.does === TROLL.licks;
       case 'film-take': return t?.does === TROLL.gateway;
       case 'film-rush': return t?.does === TROLL.licks && !m() && r?.does === RUSHES.shake && r.k > 0.3;
+      case 'film-wash': return tick > 90;
       case 'film-shut': return c.does === COOK.beaten;
       default: return m()?.name === 'kitchenShut' && m()!.t > 1.4;
     }

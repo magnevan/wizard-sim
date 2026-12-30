@@ -183,9 +183,9 @@ describe('the rush under lids', () => {
     const w = room('larder-fed'); let from = 0, far = 0;
     for (let n = 0; n < T(12) && trollNow(w)!.does !== TROLL.gateway; n++) { put(w, 2, -8); step(w, [NO_INPUT]); const c = cookNow(w)!; if (c.move === 'plead') { from ||= w.bodies.x[c.i]; far = w.bodies.x[c.i] - from; } }
     expect(far).toBeGreaterThan(1.5);
-    // everything stops as it takes it, beside him and not before him, out in the open
+    // everything stops as it takes it, not between him and who looks on, out in the open
     while (!moment(w)) { put(w, 2, -8); step(w, [NO_INPUT]); }
-    const k = trollNow(w)!.i, c = cookNow(w)!.i; expect(moment(w)!.name).toBe('takesLadle'); expect(Math.abs(w.bodies.x[k] - w.bodies.x[c])).toBeGreaterThan(Math.abs(w.bodies.y[k] - w.bodies.y[c]) * 2); expect(w.bodies.x[c]).toBeLessThan(12);
+    const k = trollNow(w)!.i, c = cookNow(w)!.i; expect(moment(w)!.name).toBe('takesLadle'); expect(w.bodies.y[k]).toBeLessThan(w.bodies.y[c] - 1); expect(w.bodies.x[c]).toBeLessThan(12);
   });
   it('into the troll: every lid flies, and there are fewer of them the next time, and then none', () => {
     const w = lids(), left: number[] = [rushNow(w)!.who.length], { gate } = bellSite(w);

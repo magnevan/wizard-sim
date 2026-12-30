@@ -35,10 +35,10 @@ export function rushNow(w: World): RushNow | null {
   return { does: st[S.cDoes] === COOK.rushes ? d : RUSHES.crash, t: st[S.rushT] / 60, k: Math.min(1, st[S.rushT] / T(all)), x: w.bodies.x[i], y: w.bodies.y[i], tx: at[A.tx], ty: at[A.ty], face: at[A.ga], who };
 }
 
-/** They come out from behind the Cook, each with a lid. */
+/** They come out from behind the Cook's arch, each with a lid, and keep clear of what he and the troll have to settle first. */
 export function lidsRun(w: World, site: BellSite): void {
   const st = w.bell!.state, a = site.arches[3];
-  for (let k = 0; k < by(RUSH.many, w); k++) { const [side, back] = place(k); st[S.runner + k] = spawnEnemy(w, ARCH.bellLid, a.x - 1 + side * 1.4, a.y + 4 + back, { face: 0.5 }) + 1; st[S.bare + k] = 0; }
+  for (let k = 0; k < by(RUSH.many, w); k++) { const [side, back] = place(k); st[S.runner + k] = spawnEnemy(w, ARCH.bellLid, a.x + 3.6 + back, a.y + 3.6 + side, { face: 0.5 }) + 1; st[S.bare + k] = 0; }
   goesTo(w, RUSHES.gather);
 }
 const goesTo = (w: World, what: number): void => { const st = w.bell!.state; st[S.rush] = what; st[S.rushT] = 0; };

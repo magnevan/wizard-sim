@@ -405,6 +405,7 @@ const SHOTS: Record<string, Shot> = {
   'bell-film-batter': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-batter', ticks: 0 },
   'bell-film-sniff': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-sniff', ticks: 0 },
   'bell-film-sulk': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-sulk', ticks: 0 },
+  'bell-film-wash': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-wash', ticks: 0 },
   'bell-film-splash': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-splash', ticks: 0 },
   'bell-film-drop': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-drop', ticks: 0 },
   'bell-film-swing': { room: 'bell', wiz: [[46, 60], [50, 60]], gob: [], bell: 'film-swing', ticks: 0 },

@@ -45,8 +45,8 @@ export function holdsLid(w: World): boolean {
 const since = (m: ReturnType<typeof moment>, i: number, name: 'sitsDown' | 'kitchenShut', t: number): number => t + (m?.by === i ? m.t : MOMENTS[name].s);
 /** s into the pause for it that the ladle changes hands. */
 const TAKEN = BELL.troll.reaches + BELL.troll.has;
-/** Is the Cook asking for his ladle, his lid pushed back on his head? */
-export function cookAsks(w: World): boolean { const m = moment(w); return m?.name === 'takesLadle' ? m.t < TAKEN : cookNow(w)?.move === 'plead'; }
+/** Is the Cook asking for his ladle, or has he just lost it: his lid pushed back on his head? */
+export function cookAsks(w: World): boolean { const m = moment(w); return m?.name === 'takesLadle' || cookNow(w)?.move === 'plead'; }
 /** Where the log of a hammer can be touched, from its arch: along it, its near side, and how high (u). How near somebody steps to do so, and how far at most (u). */
 const TOUCH = { from: 0.7, to: 2.2, y: 0.82, high: 1.95, near: 0.45, step: 0.3 } as const;
 /** Whoever knocks turns to the log and has a hand on it: a goblin both. */

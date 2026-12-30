@@ -6,7 +6,7 @@ export type SunMoment = 'place' | 'lit' | 'light' | 'mark' | 'broken' | 'hood' |
 /** Places on the story's land (only there): the marker, and where the two stand from it; `far` s of stepping from further off first, so that they come up to it; `over`: once the lid is on. */
 const PLACES = {
   arvid: { at: 'calm-arvid-0', by: [3.4, 3.2], secs: 4 }, spade: { at: 'pickets', by: [-3, 3], secs: 4 }, wagon: { at: 'wagon-mirror', by: [1.5, 6], secs: 2 }, pond: { at: 'pond', by: [3, 6.5], secs: 1 }, ragna: { at: 'calm-ragna-0', by: [-2.6, 2.8], secs: 5 },
-  letter: { at: 'letter', by: [-1, 2.4], secs: 1, over: true }, asleep: { at: 'taken', by: [2, 4], secs: 3, over: true }, supper: { at: 'arvid-table', by: [-5, 6.6], secs: 5, over: true }, hill: { at: 'calm-hill-1', by: [3.6, 3.6], secs: 5, over: true }, sunrise: { at: 'calm-hill-1', by: [3.6, 3.6], secs: 40, over: true },
+  letter: { at: 'letter', by: [-1, 2.2], secs: 1, over: true }, asleep: { at: 'taken', by: [2, 4], secs: 3, over: true }, supper: { at: 'arvid-table', by: [-5, 6.6], secs: 5, over: true }, hill: { at: 'calm-hill-1', by: [3.6, 3.6], secs: 5, over: true }, sunrise: { at: 'calm-hill-1', by: [3.6, 3.6], secs: 40, over: true },
 } as const;
 export type SunPlace = keyof typeof PLACES;
 

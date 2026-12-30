@@ -7,7 +7,7 @@ import { STOP_SLOTS } from '../src/trip-stops';
 import { kept } from './kept-land';
 import { room } from './trip-walk';
 
-const ID = 'landb1d20028' as Room;
+const ID = 'landb1faa26a' as Room;
 const land = (seats = 1): World => { kept(ID); return room(seats, undefined, 3, ID); };
 const m = (w: World, id: string) => markerOf(w.def, id)!, now = (w: World) => sunNow(w)!;
 /** Where a camp that was slept at is noted (night-camp.ts DS.own). */ const NIGHT_OWN = 3;
@@ -31,6 +31,10 @@ const FROM = 30;
 const past = (w: World, d: number) => { const c = m(w, 'pickets'), [a, z] = ['before-pickets', 'behind-pickets'].map((id) => { const p = m(w, id), k = Math.min(1, FROM / Math.hypot(p.x - c.x, p.y - c.y)); return { x: c.x + (p.x - c.x) * k, y: c.y + (p.y - c.y) * k }; }); return d < 0.5 ? { x: a.x + (c.x - a.x) * d * 2, y: a.y + (c.y - a.y) * d * 2 } : { x: c.x + (z.x - c.x) * (d * 2 - 1), y: c.y + (z.y - c.y) * (d * 2 - 1) }; };
 
 describe('the spare sun on its land', () => {
+  it('is met in its order: Arvid, those with the spade, the wagon, and the pit after them all', () => {
+    const w = land(), s = w.def.starts[0], far = ['arvid', 'pickets', 'haulers', 'pit'].map((id) => Math.hypot(m(w, id).x - s[0], m(w, id).y - s[1]));
+    expect([...far].sort((a, b) => a - b)).toEqual(far);
+  });
   it('starts with Arvid by the road, and Ragna at the pit says what to do', () => {
     const w = land(); expect(inSun(w)).toBe(true);
     expect(comes(w, m(w, 'arvid'), 25).join('\n')).toMatch(/Arvid: She said she'd be home for supper[^]*Her name's Ragna/);

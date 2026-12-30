@@ -46,11 +46,11 @@ export const TROUBLES = {
 /** The odd find: old things that keep to themselves, for a land whose trouble they are no part of. One is dealt. */
 export const ODD = ['vigil', 'stones', 'hold', 'doorkeepers', 'apiary'];
 
-/** Small signs of a trouble, that lie by the roads near where it comes from: [piece, u of ground it takes, u from the road]. */
+/** Small signs of a trouble, that lie by the roads near where it comes from: [piece, u of ground it takes, u from the road]. (The cult's banners stand only where they show the way to its pit: region-scene.mjs.) */
 export const SIGNS = {
   goblins: [['dress.stolen-sacks', 1.2, 5], ['dress.gnawed-bones', 1, 4.6], ['dress.broken-wheel', 1.2, 4.8], ['dress.toppled-chair', 1, 5.2], ['dress.cold-fire-ring', 1.4, 6], ['dress.spilled-barrow', 1.6, 5]],
   dead: [['dress.open-grave', 2.7, 7], ['dress.headstone-broken', 0.8, 5.4], ['dress.earth-heap-small', 1.2, 5.4], ['dress.cracked-pot', 0.8, 4.6], ['dress.open-grave', 2.7, 7.4], ['dress.broken-wheel', 1.2, 4.8]],
-  cult: [['dress.sun-banner', 1, 5], ['dress.candle-crate', 1, 4.8], ['dress.quarry-block-pair', 1.8, 5.6], ['dress.sun-banner', 1, 5.4], ['dress.hand-lanterns', 0.8, 4.6], ['dress.quarry-block-cube', 1.4, 5.4]],
+  cult: [['dress.candle-crate', 1, 4.8], ['dress.quarry-block-pair', 1.8, 5.6], ['dress.hand-lanterns', 0.8, 4.6], ['dress.quarry-block-cube', 1.4, 5.4]],
 };
 
 /** The troubles in the order a land of this kind (lands.mjs) would have them: the first that its ground has room for is its own. */

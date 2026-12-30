@@ -375,10 +375,15 @@ const nearestTo = (ids, want, slack, ok = () => true) => {
   for (const { e, i, d } of slots.map((q) => ({ ...q, d: Math.abs(share(...q.e.pts[q.i]) - want) })).filter((q) => q.d < slack && ok(...q.e.pts[q.i])).sort((a, b) => a.d - b.d)) for (const id of ids) { const s = used.has(id) ? null : room(id, e, i); if (s) { used.add(id); spots.push(s); return true; } }
   return false;
 };
+/** The roads from the start to road e, the last one first. */
+const wayTo = (e) => { const all = []; for (let q = e; q; q = q.a === start ? null : edges.find((o) => o.b === q.a && Math.abs(o.a.far + (o.pts.length - 1) * 2 - q.a.far) < 0.1)) all.push(q); return all; };
+/** The spare sun is met in its order, on the road to its pit: Arvid, then those with the spade (u along the way from the start: at the least, at best), and the wagon this much further on at the least. The party would else fight the cult before anybody has told them of it. why: design/2026-12-30-the-spare-sun-on-a-land */
+const FIRST = { spade: [150, 200], wagon: 60 }, farOn = (q) => q.e.a.far + q.i * 2, laySpade = () => tryAt(() => ['pickets'], slots.filter((q) => farOn(q) > FIRST.spade[0] && wayTo(cause.e).includes(q.e)).sort((a, b) => Math.abs(farOn(a) - FIRST.spade[1]) - Math.abs(farOn(b) - FIRST.spade[1])));
 // the stop that makes it this trouble, before any other. With no room for it the land has another that comes from the same place, or else goes without
 let furrow = null; // (that one's places are laid all at once, round the way from the bell to the farm)
 const layFurrow = () => (furrow = planFurrow({ edges, decks, slots, start, hubs, village: PLACES.village.r, camp: cause, room, take: (s) => { used.add(s.id); spots.push(s); }, drop: (s) => { used.delete(s.id); spots.splice(spots.indexOf(s), 1); } }));
-trouble = [trouble, ...dealt.filter((t) => t.name !== trouble.name && t.cause === trouble.cause && `${t.tracks}` === `${trouble.tracks}`)].find((t) => (t.name === 'furrow' ? layFurrow() : !t.must || nearestTo([t.must], REACH / 3, (REACH * 2) / 3 + 0.06))) ?? trouble;
+trouble = [trouble, ...dealt.filter((t) => t.name !== trouble.name && t.cause === trouble.cause && `${t.tracks}` === `${trouble.tracks}`)].find((t) => (t.name === 'furrow' ? layFurrow() : t.name === 'cult' ? laySpade() : !t.must || nearestTo([t.must], REACH / 3, (REACH * 2) / 3 + 0.06))) ?? trouble;
+if (trouble.name === 'cult' && !used.has('pickets')) throw new Error('no place for those with the spade on the way to the pit');
 if (trouble.name === 'furrow' && !furrow) throw new Error('no room for the long furrow');
 // the village nearest to it has it worst, the others are at peace
 [...hubs].sort((a, b) => share(a.x, a.y) - share(b.x, b.y)).forEach((h, k) => { h.id = [trouble.hub, 'calm', 'calm2'][k]; h.robbed = !k && trouble.name === 'taking'; });
@@ -405,7 +410,10 @@ const inWood = (e, i, more = 0) => !!wood && e === wood.e && i >= wood.a - more 
 // those who belong to the trouble, each as far from where it comes from as its turn says, or as near to that as there is room; whoever finds none within SLACK of it isn't here
 const SLACK = 0.2, us = trouble.roads.filter((q) => q !== 'bridge');
 // (those who want a slope first: there are fewest places for them)
-for (const id of us.filter((q) => PLACES[q].on === 'slope')) nearestTo([id], REACH / 2, REACH / 2);
+for (const id of us.filter((q) => PLACES[q].on === 'slope')) {
+  if (trouble.name === 'cult' && id === 'haulers') tryAt(() => [id], slots.filter((q) => farOn(q) > FIRST.wagon + spots.find((s) => s.id === 'pickets').far).sort((a, b) => wayTo(cause.e).includes(b.e) - wayTo(cause.e).includes(a.e) || farOn(a) - farOn(b)));
+  else nearestTo([id], REACH / 2, REACH / 2);
+}
 {
   const rest = us.filter((q) => !used.has(q));
   rest.forEach((_, k) => { const left = rest.filter((q) => !used.has(q)); if (left.length) nearestTo(left, farFor(k, rest.length), SLACK, (x, y) => share(x, y) < REACH + 0.06); });
@@ -828,10 +836,12 @@ if (TOLD.has(trouble.name)) {
   // (Arvid has laid the table for two before his house, and has stood by the road since Sunday. He and Ragna sit at it once it is over)
   if (trouble.name === 'cult') {
     if (!used.has('haulers')) throw new Error('no place for the wagon that takes the stones away');
+    // (on the way to the spade, before anybody who fights on it)
+    const his = wayTo(spot.pickets.e), soon = Math.min(...spots.filter((s) => his.includes(s.e) && !s.id.startsWith('calm')).map((s) => s.far - s.r - 16));
     const [wide, deep] = halfOf('croft'), YARD = 10.4;
     if (!order.some(({ e, i, p }) => {
       const { ux, off } = from(e, i);
-      if (Math.abs(ux) < 0.7 || !clear(...off(4.2, -3.6), 1) || !clear(...off(5.6, 1), 3) || !even(...off(YARD / 2 + 1), YARD / 2 + 1, false, 0.2)) return false;
+      if (!his.includes(e) || e.a.far + i * 2 > soon || Math.abs(ux) < 0.6 || !clear(...off(4.2, -3.6), 1) || !clear(...off(5.6, 1), 3) || !even(...off(YARD / 2 + 1), YARD / 2 + 1, false, 0.2)) return false;
       const n = off(1), face = [p[0] - n[0], p[1] - n[1]], turn = (Math.round(Math.atan2(face[0], -face[1]) * 180 / Math.PI) + 360) % 360;
       if (!put('house.croft', ...off(YARD + deep, -1), Math.max(wide, deep), { turn, look: builders, name: "Arvid and Ragna's house" })) return false;
       if (!put('dress.feast-table', ...off(6.2, 1.4), 1.9, { keep: 0.4, level: 2, turn: 'S', name: 'a table laid for two' })) throw new Error('no room for the table');
@@ -850,6 +860,10 @@ if (TOLD.has(trouble.name)) {
     if (!rise) throw new Error('no rise to see the sun from');
     mark('hill', ...rise.q); [[0.6, -3.2], [-0.4, -0.8], [0.5, 1.5], [-0.7, 3.8]].forEach(([a, b], k) => mark(`calm-hill-${k}`, rise.q[0] + a, rise.q[1] + b, 0.8)); taken.push([...rise.q, 4.4]);
     sides('calm-hill', cause.e.pts, rise.i); sides('calm-ragna', cause.e.pts, midOf(cause.e));
+    // (their banners at every crossing on the way from the start to the pit, on the road that goes there; and one half way along its track)
+    let lost = 0;
+    for (const e of wayTo(cause.e)) if (![6, 5, 7, 8, 9, 11, 13].some((i) => [5, -5, 6.2, -6.2].some((o) => i < e.pts.length && put('dress.sun-banner', ...from(e, i).off(o), 1, { keep: 1.4, level: 1.2, turn: 'S' })))) lost++;
+    if (lost > 1) throw new Error("no room for the banners on the way to the pit");
   }
   // (Morten's gate stands open, its bar laid along the verge, so that nobody has to stop for it: he and his two goblins are to one side of the post that is up the screen, which would hide them from behind. Sissel comes out by it, a little further on. Nobody is so near the start that they'd be there only once the party had gone by, nor so near a fight that it comes to them, where the land has room)
   const begins = first?.pts[0] ?? near[0]?.p, late = (q) => dist(q, begins) > 40;

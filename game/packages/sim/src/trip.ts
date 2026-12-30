@@ -795,6 +795,8 @@ function tickStop(w: World, k: number): void {
     const crew = own[2];
     if (b.hp[i] + shadeBit(w, i) < b.maxHp[i] || sunTurns(w, k) || (!sunWelcomes(w, k) && wizardNear(w, ...looksFrom(w, i)) < (packs ? PACKS.sees : (s.crews[crew] ?? HELPERS).sees))) st[u] |= 1 << crew;
   }
+  // (a party that fell once everybody who was here from the start was beaten: nobody is left to see them come back, so those who follow them come when somebody stands there again)
+  if (!st[u] && st[slot(k, SS.fell)] && !left(w, k) && wizardNear(w, midOf(w, k)!.x, midOf(w, k)!.y) < HELPERS.near) s.crews.forEach((c, n) => { if (arrival(c) !== 2) st[u] |= 1 << n; });
   for (let c = 0; c < s.crews.length; c++) {
     const { near, follows: f } = s.crews[c], m = midOf(w, k)!;
     if (near && !(st[u] & (1 << c)) && wizardNear(w, m.x, m.y) < near) { st[u] |= 1 << c; if (arrival(s.crews[c]) === 2) bring(w, k, c); }

@@ -73,6 +73,14 @@ describe('the land of the oath', () => {
     const doors = (saved: boolean): number => { const w = land(); if (saved) for (const id of ['whitepath', 'besieged']) w.trip!.stops[STOPS.findIndex((s) => s.id === id) * STOP_SLOTS] = STOP_PHASE.won; expect(doorsSaved(w)).toBe(saved ? 2 : 0); stand(w, 'hollow', 0, 14, 7); return doorsNow(w).filter((d) => d.form === FORM.ring).length; };
     expect(doors(false) - doors(true)).toBe(2);
   });
+  it('sends the rest of them to a village where the party fell after beating the first', () => {
+    const w = land(), b = w.bodies, stop = STOPS.findIndex((q) => q.id === 'besieged') + 1; stand(w, 'besieged', 0, 40, 1);
+    // (all who are there from the start are beaten, and then the party goes down)
+    stand(w, 'besieged', 0, 6, 1); for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.trip!.stop[i] === stop && b.kind[i] === KIND.enemy) b.hp[i] = 0;
+    const m = markerOf(w.def, 'besieged')!; for (let n = 0; n < 400 && stopPhase(w, 'besieged') !== STOP_PHASE.laid; n++) { b.x[0] = m.x; b.y[0] = m.y + 6; b.hp[0] = 0; b.downed[0] = 1; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); }
+    expect(stopPhase(w, 'besieged')).toBe(STOP_PHASE.laid);
+    stand(w, 'besieged', 0, 4, 12, () => { for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.trip!.stop[i] === stop && b.kind[i] === KIND.enemy) b.hp[i] = 0; }); expect(stopPhase(w, 'besieged')).toBe(STOP_PHASE.won);
+  });
   it('has somebody waiting at every fight the map shows', () => {
     const at = stopsNow(land()).filter((q) => !q.id.startsWith('calm') && q.phase !== STOP_PHASE.won); expect(at.length).toBeGreaterThan(8);
     for (const q of at) {

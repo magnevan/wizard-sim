@@ -97,6 +97,7 @@ export class StandinNotes {
       case 'burst': {
         if (e.ev === EV.dismiss || e.ev === EV.wellDry || e.ev === EV.gutter) return;
         if (w.doors && e.who === TERRAIN && !e.ev) return;   // the doors, the king and his hands draw their own (oath-people.ts, oath-marks.ts): a ring here reads as a warning
+        if (w.sun && e.who === TERRAIN && !e.ev) return;   // the same for the pit and its mirrors (view3d/sun.ts)
         if (w.sledge && warNow(w)!.phase !== SLEDGE_PHASE.waits && e.who === TERRAIN && !e.ev) return;   // the same for the wagon, its ice and the gate (war-wagon.ts)
         if (e.ev === EV.boil && !this.standin.water && !this.standin.steam) return;   // boil.ts
         const cast = seatSpec(), sp = cast && burstSpec(w, e, cast);

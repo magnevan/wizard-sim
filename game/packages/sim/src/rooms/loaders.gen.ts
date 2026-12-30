@@ -27,6 +27,7 @@ export const ROOM_LOADERS: Readonly<Record<keyof typeof ROOM_META, () => Promise
   ice: () => import('./ice.gen').then((m) => m.ROOM),
   oath: () => import('./oath.gen').then((m) => m.ROOM),
   opening: () => import('./opening.gen').then((m) => m.ROOM),
+  pit: () => import('./pit.gen').then((m) => m.ROOM),
   portals: () => import('./portals.gen').then((m) => m.ROOM),
   practice: () => import('./practice.gen').then((m) => m.ROOM),
   sledge: () => import('./sledge.gen').then((m) => m.ROOM),

@@ -127,6 +127,8 @@ export * from './class';
 export { damageWall } from './walls';
 export { SLEDGE_ROOM } from './sledge-room';
 export { CLASS_ROOM } from './class-room';
+export * from './sun';
+export { PIT_ROOM } from './pit-room';
 export { WAR, armyNow, fortFight, inWar, nearWar, warSite } from './war';
 export { TARN } from './tarn';
 export { BUCKET, BUCKET_DOES, bucketNow, isBucketer, type BucketNow } from './buckets';

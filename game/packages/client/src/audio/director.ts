@@ -144,7 +144,7 @@ const ENEMY_NAME: Readonly<Record<number, EnemyKind>> = {
 };
 
 /** Bodies who fall with a brute's weight. */
-const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight, ARCH.warlord, ARCH.king, ARCH.carrier, ARCH.chief, ARCH.greatBoar, ARCH.bellTroll]);
+const HEAVY: ReadonlySet<number> = new Set([ARCH.brute, ARCH.cultBruiser, ARCH.deadKnight, ARCH.warlord, ARCH.sunpriest, ARCH.king, ARCH.carrier, ARCH.chief, ARCH.greatBoar, ARCH.bellTroll]);
 /** Has a ham just come down at (x, y)? Asked in the step it happened. */
 const hamAt = (w: World, x: number, y: number): boolean => { const m = w.missiles; for (let j = 0; j < MAX_MISSILES; j++) if (m.type[j] === MISSILE.ham && !m.alive[j] && m.x[j] === x && m.y[j] === y) return true; return false; };
 

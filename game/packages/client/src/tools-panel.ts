@@ -152,7 +152,7 @@ export class ToolsPanel extends DebugPanel {
     const enemies = panelSection('Enemies and waves', true, root);
     const sp = h('div', 'tune-line');
     const sel = h('select');
-    ARCHETYPES.forEach((a, i) => { if (i === 0 || a.sight || i === ARCH.iceWall || i === ARCH.warlord || a.staged) return; const o = h('option', '', a.name); o.value = String(i); sel.appendChild(o); });
+    ARCHETYPES.forEach((a, i) => { if (i === 0 || a.sight || i === ARCH.iceWall || i === ARCH.warlord || i === ARCH.sunpriest || i === ARCH.mirror || a.staged) return; const o = h('option', '', a.name); o.value = String(i); sel.appendChild(o); });
     const dummy = h('option', '', 'Training dummy (never dies)'); dummy.value = '0'; sel.appendChild(dummy);
     sel.value = String(this.arch);
     sel.addEventListener('change', () => { this.arch = Number(sel.value); });

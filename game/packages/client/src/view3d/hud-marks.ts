@@ -26,7 +26,7 @@ export interface MarkView {
 /** The orders view's colour per group. */
 const GROUP_COL = ['#ffd36b', '#7fd0ff', '#ff8a7a', '#9cf09a', '#d8a0ff', '#ffb060', '#80f0e0', '#f0f0f0'];
 
-const FOE_H: Readonly<Partial<Record<number, number>>> = { [ARCH.skeleton]: 2.3, [ARCH.cultist]: 2.4, [ARCH.cultBruiser]: 2.8, [ARCH.cultPriest]: 2.8, [ARCH.necromancer]: 3.8, [ARCH.deadKnight]: 3.8, [ARCH.warlord]: 5, [ARCH.iceWall]: 3, [ARCH.king]: 5.6, [ARCH.yrsa]: 4.2, [ARCH.oathKnight]: 3.8, [ARCH.door]: 3, [ARCH.bellTroll]: 6.8, [ARCH.bellCook]: 3.2, [ARCH.bellGate]: 3.4, [ARCH.bellLeg]: 2.6, [ARCH.bellLink]: 4.6, [ARCH.bellLid]: 2.4, [ARCH.carrier]: 4, [ARCH.hornblower]: 2.4, [ARCH.shade]: 2.6, [ARCH.yoke]: 7.6, [ARCH.yokeRoot]: 2, [ARCH.fern]: 1.9, [ARCH.rootwalker]: 2.6, [ARCH.pod]: 1, [ARCH.rootling]: 1.3, [ARCH.boar]: 1.8, [ARCH.greatBoar]: 2.9, [ARCH.stag]: 4.6, [ARCH.wolf]: 2.6, [ARCH.greyWolf]: 2.6 };
+const FOE_H: Readonly<Partial<Record<number, number>>> = { [ARCH.skeleton]: 2.3, [ARCH.cultist]: 2.4, [ARCH.cultBruiser]: 2.8, [ARCH.cultPriest]: 2.8, [ARCH.necromancer]: 3.8, [ARCH.deadKnight]: 3.8, [ARCH.warlord]: 5, [ARCH.iceWall]: 3, [ARCH.sunpriest]: 4.5, [ARCH.mirror]: 3.7, [ARCH.king]: 5.6, [ARCH.yrsa]: 4.2, [ARCH.oathKnight]: 3.8, [ARCH.door]: 3, [ARCH.bellTroll]: 6.8, [ARCH.bellCook]: 3.2, [ARCH.bellGate]: 3.4, [ARCH.bellLeg]: 2.6, [ARCH.bellLink]: 4.6, [ARCH.bellLid]: 2.4, [ARCH.carrier]: 4, [ARCH.hornblower]: 2.4, [ARCH.shade]: 2.6, [ARCH.yoke]: 7.6, [ARCH.yokeRoot]: 2, [ARCH.fern]: 1.9, [ARCH.rootwalker]: 2.6, [ARCH.pod]: 1, [ARCH.rootling]: 1.3, [ARCH.boar]: 1.8, [ARCH.greatBoar]: 2.9, [ARCH.stag]: 4.6, [ARCH.wolf]: 2.6, [ARCH.greyWolf]: 2.6 };
 /** A body's drawn height (u, to the top of its head or hat): the models' (view3d/bodies.ts: the wizard 2.7, a goblin 2.1). */
 export function bodyHeight(w: World, i: number): number {
   const k = w.bodies.kind[i];
@@ -123,7 +123,7 @@ export class HudMarks {
     }
   }
 
-  /** The health bar over each hurt (or burning, or chilled) body: 12 px wide (a brute's 18). */
+  /** The health bar over each hurt (or burning, or chilled) body: 12 px wide (a brute's 18, the warlord's 34). */
   private bars(c: X.Ctx, w: World, v: MarkView): void {
     const b = w.bodies;
     for (let i = 0; i < MAX_BODIES; i++) {
@@ -133,7 +133,7 @@ export class HudMarks {
       const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i));
       if (Number.isNaN(p.x)) continue;
       const own = normalHp(w, i), more = b.maxHp[i] - own, has = Math.max(0, Math.min(own, b.hp[i])), sound = bellShare(w, i) ?? has / own;
-      const wd = (b.arch[i] === ARCH.brute || b.arch[i] === ARCH.carrier || b.arch[i] === ARCH.chief || b.arch[i] === ARCH.bellTroll || b.arch[i] === ARCH.bellCook) && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
+      const wd = b.arch[i] === ARCH.warlord ? 34 : (b.arch[i] === ARCH.brute || b.arch[i] === ARCH.carrier || b.arch[i] === ARCH.chief || b.arch[i] === ARCH.bellTroll || b.arch[i] === ARCH.bellCook) && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
       const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7 - archLift(w, i);
       // a Life ward: a thick gold rim round the bar while there is extra health, a thin dull one when it is spent
       if (more > 0 && b.hp[i] <= own + 0.5) X.rect(c, x - 2, y - 2, wd + 4, cold ? 7 : 6, '#94702f');

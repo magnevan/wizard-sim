@@ -28,6 +28,8 @@ export const MOMENTS = {
   gift: { id: 5, clip: 'gather', s: 4.2 },
   /** The goblin on the wagon reads how the battle goes, before each round, and what the letters really say when it is over (sledge.ts). */
   letterLines: { id: 7, clip: 'reads', s: 4 }, letterWagon: { id: 8, clip: 'reads', s: 3.6 }, letterNot: { id: 9, clip: 'reads', s: 5 }, letterHome: { id: 10, clip: 'reads', s: 6 },
+  /** The high priest in the light of his mirrors, as he goes down to the pit, and when the lid is on it (sun.ts). */
+  sunLit: { id: 16, clip: 'raise', s: 3.4 }, sunDown: { id: 17, clip: 'lost', s: 3 }, sunLid: { id: 18, clip: 'kneel', s: 5.5 },
   /** King Sverre blows his horn, and Yrsa sinks to her knees (oath-king.ts). */
   horn: { id: 6, clip: 'kneel', s: 5 },
   /** The white stag is up again and calls the wolves; it strikes the ground, and the stones crack; and with its antlers back the curse goes out of it and its herd (stag.ts). It is no body with clips: view3d/stag-moments.ts moves it. */
@@ -35,7 +37,7 @@ export const MOMENTS = {
   /** Nobody carries the gang's chief any more, and he hasn't noticed; and he looks round at a whole village (chair.ts). */
   hangs: { id: 14, clip: 'sit', s: 4.3 }, village: { id: 15, clip: 'get-up', s: 5.2 },
   /** The troll comes through the Cook's gate; out of his empty larder; sits down in the gateway with his ladle; and the Cook drops it (bell.ts). */
-  gateFalls: { id: 16, clip: 'sniff', s: 2.6 }, larderEmpty: { id: 17, clip: 'sniff', s: 5.2 }, sitsDown: { id: 18, clip: 'lick', s: 3 }, kitchenShut: { id: 19, clip: 'drop', s: 3 },
+  gateFalls: { id: 19, clip: 'sniff', s: 2.6 }, larderEmpty: { id: 20, clip: 'sniff', s: 5.2 }, sitsDown: { id: 21, clip: 'lick', s: 3 }, kitchenShut: { id: 22, clip: 'drop', s: 3 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES: MomentName[] = [];

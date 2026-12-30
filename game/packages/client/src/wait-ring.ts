@@ -8,8 +8,6 @@ import { FILL_COLOR } from './hud-style';
 
 /** Its size across (CSS px on a 1080p screen), and the least it shrinks to on a small one. */
 const SIZE = 58, LEAST = 0.8;
-/** A Sigil's Binding; a rune has its key's fill. */
-const BINDING = '#dc5cff';
 /** A wait shorter than this (s) when it starts shows no ring: it would only flicker. */
 const BLINK = 0.15;
 
@@ -86,7 +84,7 @@ export class WaitRing {
     this.root.style.display = key ? '' : 'none';
     if (!key) return;
     this.root.classList.toggle('more', stage === 1);
-    this.arc.style.stroke = this.arc.style.color = FILL_COLOR[elementName(wait!.el)] ?? BINDING;
+    this.arc.style.stroke = this.arc.style.color = FILL_COLOR[elementName(wait!.el)];
     this.arc.style.strokeDashoffset = String(1 - share);
   }
 

@@ -10,9 +10,9 @@ const LOOK = { up: 1.4, into: 0.9, back: 0.55, early: 0.65 };
 /** The ox is as big as a cottage, and the roots tear out of the ground all round him. */
 const OX_PULL = 0.85;
 /** The share of the usual ground shown at the closest, and that share where a moment isn't best seen that close: his hat hides his face as he looks for his dead, and the lantern tells it. */
-const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55, letterNot: 0.55, letterHome: 0.55, gateFalls: 0.72, larderEmpty: 0.62, sitsDown: 0.62, kitchenShut: 0.42 };
-/** u further up the screen it looks at where somebody tall is in it too: the warlord beside his reader. */
-const HIGHER: Partial<Record<MomentName, number>> = { letterNot: 1.6, letterHome: 1.6, gateFalls: 1.5, larderEmpty: 1.5, sitsDown: 1 };
+const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55, letterNot: 0.55, letterHome: 0.55, sunLit: 0.48, sunDown: 0.48, sunLid: 0.5, gateFalls: 0.72, larderEmpty: 0.62, sitsDown: 0.62, kitchenShut: 0.42 };
+/** u further up the screen it looks at where somebody tall is in it too: the warlord beside his reader, the high priest under his wheel. */
+const HIGHER: Partial<Record<MomentName, number>> = { letterNot: 1.6, letterHome: 1.6, sunLit: 1.3, sunDown: 1.1, gateFalls: 1.5, larderEmpty: 1.5, sitsDown: 1 };
 /** s into the horn's moment that the view leaves the king for Yrsa, and s it takes. */
 const OVER = { from: 1.9, takes: 0.6 };
 /** Moments of somebody who is no body, or that begin close and end wide: the share of the usual ground shown at first and at last, s from which it goes over and that it takes, and what it looks at (sim x, y, and u above the ground). */

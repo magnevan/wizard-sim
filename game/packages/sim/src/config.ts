@@ -19,7 +19,7 @@ export const WELL = { step: 0.25, ease: 1, breath: 2.8, shut: 0.6, burst: 1.4, g
 
 /**
  * The campaign's early going. `regen`: your own pools' R in a campaign area, far under the arenas' (at their rate a
- * single element is spammy). `hardy`: wizards there have this many times BODY.wizardHp, unshown (the bar is a share), so
+ * single element is spammy). `hardy`: wizards there have this many times BODY.wizardHp (the number beside the keys says so), so
  * the first fights from your own hands, with no healing yet, aren't brutal. `sigil`: the Bindings you start the route
  * with (the rest of the game has CASTING.bindings). `life`: the Life you bring from the infirmary (stop 1), a pool of
  * your own from then on. `water`, `cold`: the same of the Water the dry basin's well gives, and of the harbor's Cold.

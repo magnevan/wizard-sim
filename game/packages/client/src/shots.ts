@@ -608,7 +608,8 @@ function hudShot(w: World, gob: [number, number][]): void {
   for (const [el, v] of [['water', 2.4], ['life', 0.6], ['cold', 4], ['lightning', 1.7], ['arcane', 0.25], ['fire', 3.5]] as const) s.runes[elementId(el) - 1] = v;
   s.phase[0] = PHASE.idle; s.queue[0] = elementId('water'); s.queue[1] = elementId('cold'); s.queueLen[0] = 2;
   // `hudRunes=wait`: a queued Fire waits for its rune, so Fire takes all the regen; `hudRunes=rich`: the place feeds Cold and Life;
-  // `hudRunes=sigil`: a queued Sigil waits for a Binding, two of which are cooling; `hudRunes=one`: the only Sigil is in use
+  // `hudRunes=sigil`: a queued Sigil waits for a Binding, two of which are cooling; `hudRunes=one`: the only Sigil is in use;
+  // `hudRunes=more`: 5 ticks on, half as much health again on top (step it on: &frames=2&step=30)
   const runes = opt('hudRunes');
   if (runes === 'wait') { s.runes[elementId('fire') - 1] = 0.6; s.queue[1] = elementId('fire'); s.owe[1] = 1; }
   if (runes === 'sigil') {
@@ -616,6 +617,7 @@ function hudShot(w: World, gob: [number, number][]): void {
     for (const [k, x] of [[0, -5], [1, 5]] as const) { w.devices.type[k] = DEVICE.glyph; w.devices.owner[k] = 0; w.devices.x[k] = b.x[0] + x; w.devices.y[k] = b.y[0]; w.devices.els[k * N_EL + EL.fire - 1] = 1; w.devices.life[k] = 600; w.devices.charges[k] = 3; }
   }
   if (runes === 'one') { s.weapon[0] = 0; s.bindCool[0] = 0; s.bindHeld[0] = 1; w.cheats.runes[EL.sigil - 1] = -4; }
+  if (runes === 'more') { const from = w.clock[0] + 5; w.mode = { ...w.mode, extraLife: () => (w.clock[0] > from ? 0.5 : 0) }; }
   if (runes === 'rich') { s.runes[elementId('cold') - 1] = 2.5; w.mode = { ...w.mode, feeds: (_w, _i, id) => (id === elementId('cold') || id === elementId('life') ? 0.5 : 0) }; }
   let k = 0;
   for (let i = MAX_SEATS; i < b.kind.length && k < gob.length; i++) {

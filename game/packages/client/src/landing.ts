@@ -4,6 +4,7 @@
  * A scenario link is a #anchor and a reload: the same address the game writes back, so a reload there stays in the game.
  */
 import { CHECKPOINT_NAMES, GROUPS } from './scenario-list';
+import { chooseJourney, journeyWords, journeys } from './journeys';
 import { cleanCode } from './net/room-msg';
 
 interface Tool { href: string; name: string; blurb: string }
@@ -36,12 +37,12 @@ function row(name: string, blurb: string, link: HTMLElement | null, extra = ''):
 }
 
 /** A link into the game: the scenario's #anchor, with ?at=<checkpoint> to start part-way. */
-function go(scenario: string, at?: string): HTMLElement {
+function go(scenario: string, at?: string, first?: () => void): HTMLElement {
   const a = el('a', { href: `./${at ? `?at=${at}` : ''}#${scenario}` });
   // a hash-only change doesn't reload the page, so the game wouldn't load
   a.addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-    e.preventDefault();
+    e.preventDefault(); first?.();
     location.href = a.getAttribute('href')!;
     location.reload();
   });
@@ -96,6 +97,13 @@ function render(): void {
   app.append(el('h1', {}, 'Wizard Sim'), el('p', { class: 'note' }, 'Development start page. Play with friends, pick a scenario to play alone, or open a tool. This page loads none of the game.'));
 
   app.append(el('h2', {}, 'Play together'), together());
+
+  const kept = journeys();
+  if (kept.length) {
+    const ul = el('ul', { id: 'continue' });
+    for (const j of kept) { const { name, blurb } = journeyWords(j); ul.append(row(name, blurb, go(j.land, undefined, () => chooseJourney(j.id)))); }
+    app.append(el('h2', {}, 'Continue'), ul);
+  }
 
   for (const { title, scenarios } of GROUPS) {
     app.append(el('h2', {}, title));

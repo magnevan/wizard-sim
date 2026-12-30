@@ -16,4 +16,4 @@ topic: Tools, checks and tests
 - Committing the pictures under `docs/reference/`: they'd stay in main for good.
 - A dangling commit or a hidden ref through the API: the cloud's proxy refuses those calls.
 
-**Consequences.** A merge commit or a rebase merge would carry the pictures into main's history, so merge with squash. Adding pictures to a green PR runs CI again; `--print` before opening avoids that.
+**Consequences.** A merge commit or a rebase merge would carry the pictures into main's history, so merge with squash. Adding pictures to an open PR starts new check runs, but the slow ones take the result of the run on the code before them ([2026-12-29-checks-in-parts](2026-12-29-checks-in-parts.md)).

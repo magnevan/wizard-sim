@@ -33,7 +33,7 @@ export { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch,
 export { CASTS, target as aimSpot, blinkCost, chargeSec, chargeTicks, chargingSpec, concNeed, heldPlace, heldQueue, heldShare, paidSlots, queueOf, swordMatches, selfReaches, landsOn, selfTarget, selfWorks, sigilReady, sigilWaits, specOf, type Wait, waitLeft } from './cast';
 export { STREAM_TIER_AT, arcPath, arcRadius, arcTurn, streamAimD, streamLane, streamLaneOf, streamLanes } from './stream-lanes';
 export { carriedRunes, splashRadius, splashRings, splashes } from './missiles';
-export { burstShape, chargeReach, closePower, heldSplash, placeRadius, placeReach, ringRadius, ringReach } from './effects';
+export { burstLineHalf, burstShape, chargeReach, closePower, heldSplash, placeRadius, placeReach, ringRadius, ringReach } from './effects';
 export { auraHolder, auraReach, auraRunes, aurasOn, isHaste, openReach, opened } from './auras';
 export { siphonTarget } from './held';
 export { wardsOn, wornGlass } from './wards';

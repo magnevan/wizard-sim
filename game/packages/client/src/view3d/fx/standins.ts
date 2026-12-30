@@ -33,7 +33,7 @@ import { markDisc, markFan, markLane, markSpot, markTime } from './aim-mark';
 import * as THREE from 'three';
 import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
-  N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
+  N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, burstLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
   aimSpot, heldPlace, holdsKing, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
   surfAt, thornsGone, wading, workAdd,
   isVidar,
@@ -658,7 +658,7 @@ export class Standins {
       }
       const st = imbueStretch(d), palm = spec.shape === 'palm', fan = burstShape(w, i, spec, share), reach = palm ? palmReach(spec, st) : fan.reach, face = Math.atan2(s.aimY[i], s.aimX[i]);
       if (imbueLine(spec)) {
-        markLane(B, [[x, y], [x + Math.cos(face) * reach, y + Math.sin(face) * reach]], imbueLineHalf(spec.power), el, a, true);
+        markLane(B, [[x, y], [x + Math.cos(face) * reach, y + Math.sin(face) * reach]], burstLineHalf(w, i, spec), el, a, true);
         continue;
       }
       const half = (palm ? palmHalf(st, spec.power) : fan.half) * TAU;

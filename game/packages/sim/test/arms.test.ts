@@ -746,7 +746,7 @@ describe('weapon blows land: a physical hit plus the weapon\'s elements (the tri
 describe('the imbued burst (Weapon cast with elements, no Sigil or Shield)', () => {
   it('bursts every queued element at full power in a short cone in front; nothing stays in hand', () => {
     const { w, d, dummy } = arena();
-    const front = dummy(2.2, 0.3, 8), behind = dummy(-1.5, 0, 9), far = dummy(7, 0, 10);
+    const front = dummy(2.2, 0.3, 8), behind = dummy(-1.5, 0, 9), far = dummy(10, 0, 10);
     d.aimAt(5, 0).queue('fire', 'arcane'); // Arcane leads: a cone (Lightning's forks, Earth's is a line: below)
     const events: string[] = [];
     d.tick({ buttons: BTN.weapon });
@@ -762,7 +762,7 @@ describe('the imbued burst (Weapon cast with elements, no Sigil or Shield)', () 
 
   it('more runes reach a little further and hit harder', () => {
     // aimed at the cone's own reach, so it isn't stretched
-    const run = (q: Element[]) => { const { w, d, dummy } = arena(); const t = dummy(3.3, 0); d.aimAt(SHAPES.imbueStretchFrom, 0).queue(...q).cast(BTN.weapon, 1, 40); return 400 - w.bodies.hp[t]; };
+    const run = (q: Element[]) => { const { w, d, dummy } = arena(); const t = dummy(6, 0); d.aimAt(SHAPES.imbueStretchFrom, 0).queue(...q).cast(BTN.weapon, 1, 40); return 400 - w.bodies.hp[t]; };
     expect(run(['fire'])).toBe(0);
     expect(run(['fire', 'fire', 'fire'])).toBeGreaterThan(0);
   });
@@ -773,8 +773,8 @@ describe('the imbued burst (Weapon cast with elements, no Sigil or Shield)', () 
       const { w, d, dummy } = arena(); const t = dummy(tx, ty);
       d.aimAt(aim, 0).queue('fire').cast(BTN.weapon, 1, 40); return 400 - w.bodies.hp[t];
     };
-    expect(hurt(SHAPES.imbueStretchFrom, 4.5, 0)).toBe(0);      // past the plain cone's reach
-    expect(hurt(SHAPES.imbueStretchTo, 4.5, 0)).toBeGreaterThan(0); // stretched, it gets there
+    expect(hurt(SHAPES.imbueStretchFrom, 7, 0)).toBe(0);      // past the plain cone's reach
+    expect(hurt(SHAPES.imbueStretchTo, 7, 0)).toBeGreaterThan(0); // stretched, it gets there
     expect(hurt(SHAPES.imbueStretchFrom, 1.6, 1)).toBeGreaterThan(0); // inside the plain cone's width
     expect(hurt(SHAPES.imbueStretchTo, 1.6, 1.4)).toBe(0);         // stretched, it's too narrow
     expect(hurt(SHAPES.imbueStretchFrom, -1.6, 0)).toBe(0);     // a cone spares who's behind you
@@ -792,9 +792,9 @@ describe('the imbued burst (Weapon cast with elements, no Sigil or Shield)', () 
     expect(g.w.seats.guard[0]).toBeGreaterThan(0);
   });
 
-  it('an Earth-led burst is a long narrow line, and stays one with other elements infused', () => {
+  it('an Earth-led burst is a long line, and stays one with other elements infused', () => {
     const { w, d, dummy } = arena();
-    const far = dummy(4.2, 0, 8), beside = dummy(2, 1.6, 9);
+    const far = dummy(11, 0, 8), beside = dummy(2, 2.4, 9);
     d.aimAt(5, 0).queue('earth', 'fire').cast(BTN.weapon, 1, 30);
     expect(400 - w.bodies.hp[far]).toBeGreaterThan(0); // past the cone's reach, on the line
     expect(w.bodies.burn[far]).toBeGreaterThan(0); // the fire rides along it
@@ -803,7 +803,7 @@ describe('the imbued burst (Weapon cast with elements, no Sigil or Shield)', () 
 
   it('Life + Earth is a healing tremor: the line heals whoever stands on it', () => {
     const { w, d, dummy } = arena();
-    const on = dummy(4, 0, 8), off = dummy(2, 1.6, 9);
+    const on = dummy(11, 0, 8), off = dummy(2, 2.4, 9);
     w.bodies.hp[on] = 100; w.bodies.hp[off] = 100;
     d.aimAt(5, 0).queue('life', 'earth').cast(BTN.weapon, 1, 30);
     expect(w.bodies.hp[on]).toBeGreaterThan(100);

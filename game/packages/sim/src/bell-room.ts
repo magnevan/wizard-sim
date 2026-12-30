@@ -50,7 +50,7 @@ export const BELL_MODE: Mode = {
   regen: () => BELL_ROOM.regen,
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
   pools: (w) => [w.wilds!, w.moment!, w.bell!],
-  share: bellTakes,
+  share: (w, i) => bellTakes(w, i),
   unhurt: (w, i) => i >= MAX_SEATS && (cookShut(w, i) || trollShut(w, i)),
   struck: blowsAtBell,
   noFreeze: (w, i) => isTroll(w, i) || isPlace(w, i),

@@ -36,8 +36,8 @@ const CSS = `
 .self .bar .want.on { animation: self-want .5s ease-out; } @keyframes self-want { 0%, 55% { opacity: .85; } }
 .self .bar .tick { position: absolute; top: 3px; width: 3px; height: 20px; background: #fff3c4; box-shadow: 0 0 3px #000; }
 /* (green over amber to red, as over your friends' heads: one painted piece, its hue turned) */
-.self .hp .now { filter: hue-rotate(128deg) saturate(.75) brightness(1.55); }
-.self .hp.half .now { filter: hue-rotate(48deg) saturate(1.1) brightness(1.5); } .self .hp.low .now { filter: brightness(1.1); }
+.self .vital .now { filter: hue-rotate(128deg) saturate(.75) brightness(1.55); }
+.self .vital.half .now { filter: hue-rotate(48deg) saturate(1.1) brightness(1.5); } .self .vital.low .now { filter: brightness(1.1); }
 .self .conc { transform: scaleY(.77); transform-origin: 0 0; } .self .conc.low .now { filter: saturate(.55) brightness(.8); }
 /* (paler than Concentration's gold right under it) */
 .self .more .now { filter: saturate(.5) brightness(1.45); }
@@ -146,7 +146,7 @@ export interface SelfSpot { head: { x: number; y: number }; feet: { x: number; y
 
 export class SelfMarks {
   private readonly bars = mk('div', 'ph self');
-  private readonly health = new Bar('fill-red', 'hp');
+  private readonly health = new Bar('fill-red', 'vital');
   /** The health a Life ward adds: pale gold laid over the green as it fills, in a thick gold rim while the ward is worn (faded once the extra is spent). */
   private readonly more = new Bar('fill-life', 'more', true);
   private readonly rim = img('rim-life', 'rim');

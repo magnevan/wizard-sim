@@ -5,7 +5,7 @@
  * scene would build every shader again. While somebody picks a place, all of it is a pale likeness under their cursor.
  */
 import * as THREE from 'three';
-import { HOLD, HOUR, MAX_SEATS, NIGHT, SIT, TRAPS, campAhead, campHolder, cook, fireOut, heldLaid, nightBed, nightFire, nightSeat, setsHere, trapAt, type Laid, type World } from '@wizard-sim/sim';
+import { HOLD, HOUR, MAX_SEATS, NIGHT, SIT, TRAPS, campAhead, campHolder, cook, fireOut, heldLaid, nightBed, nightFire, nightSeat, setsHere, trapAt, trapBy, type Laid, type World } from '@wizard-sim/sim';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tag } from '../census';
 import { kitModel } from '../world/kit-render';
@@ -64,10 +64,10 @@ function bellCord(): THREE.Group {
   for (let n = 1; n < most; n++) add(g, bell, MATS.brass, 0, 0, 0).name = 'bell'; // (it swings from the cord)
   return g;
 }
-/** Draws a cord out to `half` u either side of its middle. */
+/** Draws a cord out to `half` u either side of its middle; with none, only its first post. */
 function stretch(g: THREE.Object3D, half: number): void {
-  const [left, right, rope, ...bells] = g.children, n = Math.max(3, Math.round((2 * half) / BELLS) - 1);
-  left.position.x = -half; right.position.x = half; rope.scale.x = half;
+  const [left, right, rope, ...bells] = g.children, n = !half ? 0 : Math.max(3, Math.round((2 * half) / BELLS) - 1);
+  left.position.x = -half; right.position.x = half; rope.scale.x = half || 1; right.visible = rope.visible = half > 0;
   bells.forEach((o, k) => { const u = (k + 1) / (n + 1); o.visible = k < n; o.position.set((2 * u - 1) * half, sag(u), 0); });
 }
 /** A loop of rope on the ground, its line up to a bent stick. */
@@ -108,16 +108,19 @@ function ash(): THREE.Group {
 /** A ring lying on the ground, `r` u wide each way. */
 const ring = (r: number): THREE.Mesh => new THREE.Mesh(new THREE.RingGeometry(r - 0.09, r, 72).rotateX(-Math.PI / 2), GHOST);
 /** How what isn't there yet is drawn: pale where it can be, red where it can't. */
-const GHOST = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+const HELD = 0.5;
+/** How strong it lies over what would be taken up: only a glow, for the cursor is still on what has just been set. */
+const TAKES = 0.22;
+const GHOST = new THREE.MeshBasicMaterial({ transparent: true, opacity: HELD, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); // (over something that stands there it lies just before it)
 const FITS = new THREE.Color(0xffe9b8), NOT = new THREE.Color(0xff4a3a);
 const ghostly = (g: THREE.Object3D): THREE.Object3D => { g.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = GHOST; o.castShadow = o.receiveShadow = false; } }); return g; };
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** Lays a cord of bells between its two ends, on whatever ground they stand. */
 function string(o: THREE.Object3D, m: Laid, ground: Ground): void {
-  const half = Math.hypot(m.hx, m.hy) || 1, y1 = ground(m.x - m.hx, m.y - m.hy).y, y2 = ground(m.x + m.hx, m.y + m.hy).y;
+  const half = Math.hypot(m.hx, m.hy), y1 = ground(m.x - m.hx, m.y - m.hy).y, y2 = ground(m.x + m.hx, m.y + m.hy).y;
   stretch(o, half); o.position.copy(ground(m.x, m.y)); o.position.y = (y1 + y2) / 2;
-  o.rotation.set(0, Math.atan2(-m.hy, m.hx), Math.atan2(y2 - y1, 2 * half), 'YXZ');
+  o.rotation.set(0, Math.atan2(-m.hy, m.hx), half ? Math.atan2(y2 - y1, 2 * half) : 0, 'YXZ');
 }
 /** Lays `o` at m, its front to the fire f. */
 function face(o: THREE.Object3D, m: { x: number; y: number }, f: { x: number; y: number }, ground: Ground): void { o.position.copy(ground(m.x, m.y)); o.rotation.y = Math.atan2(m.x - f.x, m.y - f.y); }
@@ -176,12 +179,13 @@ export class NightCampView {
     moodLitAll(this.group);
   }
 
-  /** The likeness of what somebody here is about to put down. */
+  /** The likeness of what somebody here is about to put down; or, over something already set, of what they would take up. */
   private preview(w: World, local: (s: number) => boolean, ground: Ground): void {
     const ahead = campAhead(w), n = w.night, holder = campHolder(w), s = n ? n.hold.findIndex((h, i) => h > HOLD.camp && local(i)) : -1;
+    const by = n && s < 0 ? Array.from(n.hold, (_, i) => (local(i) ? trapBy(w, i) : -1)).find((k) => k >= 0) : undefined, takes = by === undefined ? undefined : trapAt(w, by);
     // (somebody else's camp shows once they have asked for it)
     const camp = ahead && !nightFire(w) && (holder < 0 || local(holder)) ? ahead : undefined;
-    if (!camp && s < 0) { if (this.ghost) this.ghost.root.visible = false; this.held = null; return; }
+    if (!camp && s < 0 && !takes) { if (this.ghost) this.ghost.root.visible = false; this.held = null; return; }
     if (!this.ghost) {
       const root = new THREE.Group(), beds = Array.from({ length: MAX_SEATS }, (_, k) => ghostly(bedroll(k))), seats = beds.map(() => ghostly(new THREE.Group().add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.7, 9).rotateZ(Math.PI / 2).translate(0, 0.3, 0)))));
       const fire = ghostly(hearth()), bell = ghostly(bellCord()), snare = ghostly(snareLoop());
@@ -193,12 +197,12 @@ export class NightCampView {
     }
     const g = this.ghost, up = (o: THREE.Object3D): void => { o.position.y += 0.08; };
     g.root.visible = true;
-    const what = camp ? HOLD.camp : n!.hold[s], at = camp ?? heldLaid(w, s), fits = camp ? camp.fits : setsHere(w, s);
-    GHOST.color.copy(fits ? FITS : NOT);
+    const what = camp ? HOLD.camp : takes ? (takes.bell ? HOLD.bell : HOLD.snare) : n!.hold[s], at = camp ?? takes ?? heldLaid(w, s), fits = camp ? camp.fits : !!takes || setsHere(w, s);
+    GHOST.color.copy(fits ? FITS : NOT); GHOST.opacity = takes ? TAKES : HELD;
     const now = camp ? ground(at.x, at.y).clone() : null;
     if (now && this.held && now.distanceTo(this.held) < 6) this.trail.add(this.held).sub(now).multiplyScalar(0.75); else this.trail.set(0, 0, 0);
     this.held = now; g.root.position.copy(this.trail);
-    for (const [k, o] of Object.entries(g.holds)) { o.visible = +k === what; if (o.visible) { if (camp) o.position.copy(ground(at.x, at.y)); else if (what === HOLD.bell) string(o, at as Laid, ground); else face(o, at, nightFire(w) ?? at, ground); up(o); } }
+    for (const [k, o] of Object.entries(g.holds)) { o.visible = +k === what; if (o.visible) { if (camp) o.position.copy(ground(at.x, at.y)); else if (what === HOLD.bell) string(o, at as Laid, ground); else face(o, at, nightFire(w) ?? at, ground); if (!takes) up(o); } }
     for (let k = 0; k < MAX_SEATS; k++) {
       g.beds[k].visible = g.seats[k].visible = !!camp && fits && w.seats.active[k] === 1;
       if (!g.beds[k].visible) continue;

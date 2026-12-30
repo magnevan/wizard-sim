@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pieces } from '../../tools/wilds/region.mjs';
 import { TROUBLES, dealTroubles } from '../../tools/wilds/land-story.mjs';
+import { landOf } from '../../tools/wilds/lands.mjs';
 import { STORIES } from '../../tools/wilds/roads.mjs';
 import { Terrain, land } from '../../tools/wilds/route.mjs';
 import { pack, settle } from '../../tools/wilds/settle.mjs';
@@ -38,7 +39,7 @@ const HANGS = 180_000;
 const GOOD = 170;
 const isWide = (id) => id.startsWith('landb1');
 /** The trouble a wide land's seed is dealt first (region-scene.mjs goes to its next one if the ground has no room for it). */
-const dealtFirst = (id) => dealTroubles(Terrain.mulberry(Terrain.hashSeed(`${id}/story`)))[0].name;
+const dealtFirst = (id) => dealTroubles(Terrain.mulberry(Terrain.hashSeed(`${id}/story`)), landOf(id)?.name)[0].name;
 /** An id no land had: a road's, or a wide land's with a good piece in it, that would tell `told` if that is given. */
 function freshId(wide, told) {
   for (;;) {

@@ -2,7 +2,7 @@
  * What you wear, by day: two brass sockets beside the rune keys, on the roads where there are items (sim worn.ts).
  * One lights up while it helps you. They are only looked at: changing them is for a camp's fire (camp-panel.ts). Under them, square and with its
  * number key (belt.ts), what you carry to use once (sim pocket.ts), lit when now would be a good time. Pointed at, each says what it does: at once
- * with no enemy near, and in a fight only once the pointer has rested there, so that aiming across them shows nothing. With no enemy near, a number
+ * while it is calm, and in a fight only once the pointer has rested there, so that aiming across them shows nothing. While it is calm, a number
  * pressed on a thing becomes its key.
  * why: design/2026-12-30-point-at-an-item-to-read-it
  */
@@ -78,8 +78,10 @@ export class WornChips {
   private jar = '';
   /** What the pointer is on: k, a thing to use once; -1 - n, the worn place n; 0: neither. */
   private over = 0;
-  /** From when (game s) it may say what that is, whether a number pressed now gives it its key, and the words shown ('' for none). */
-  private from = 0; private free = false; private said = '';
+  /** When (game s) the pointer last moved there, and the words shown ('' for none). */
+  private from = 0; private said = '';
+  /** No enemy is near and nothing is cast or queued: it says what it is at once, and a number gives a thing its key. */
+  free = false;
   private readonly shown = this.places.map(() => '');
   private on = false;
   private blinkAt = -9;
@@ -135,20 +137,18 @@ export class WornChips {
     return this.carried && this.things.findIndex((e, n) => !!(this.carried & pocketBit(n + 1)) && on(e)) + 1 || (this.on ? -1 - this.places.findIndex(on) || 0 : 0);
   }
 
-  /** The pointer came to lie on `over` at `t`; `free`: no enemy is near. */
-  hover(over: number, t = 0, free = false): void {
-    if (over && !free) this.from = t + REST; else if (free) this.from = 0;
-    this.over = over; this.free = free;
-  }
+  /** The pointer came to lie on `over` at `t`. */
+  hover(over: number, t = 0): void { this.over = over; this.from = t; }
+  get pointed(): boolean { return this.over !== 0; }
 
   private tell(w: World, i: number, t: number): void {
-    const o = t >= this.from ? this.over : 0, x = o < 0 ? wornSays(w, i, -1 - o) : null, said = !o ? '' : x ? Object.values(x).join() : `${o}.${this.free}`;
+    const o = this.free || t >= this.from + REST ? this.over : 0, x = o < 0 ? wornSays(w, i, -1 - o) : null, said = !o ? '' : x ? Object.values(x).join() : `${o}.${this.free}`;
     if (said === this.said) return;
     this.said = said; this.tip.classList.toggle('on', o > 0); this.wornTip.classList.toggle('on', o < 0);
     if (x) this.wornTip.replaceChildren(mk('b', '', x.name), ...(x.perfect ? [mk('i', '', ' Perfect')] : []), mk('br'), x.says, ...(x.now ? [mk('div', 'now', x.now)] : []));
     else if (o) this.tip.replaceChildren(mk('b', '', POCKETS[o]!.name), mk('br'), POCKETS[o]!.says, ...(this.free ? [mk('div', 'now', 'Press 1 to 5 now to change its key')] : []));
   }
 
-  /** A number key with the pointer on a thing and no enemy near: that is its key from now on. */
+  /** A number key with the pointer on a thing while it is calm: that is its key from now on. */
   number(n: number): boolean { if (this.over <= 0 || !this.free) return false; belt.bind(this.over, n); this.lay(0); return true; }
 }

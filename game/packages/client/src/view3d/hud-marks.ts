@@ -8,7 +8,7 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, bellShare, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, OATH_PHASE, PERKS, PT, SINK, STATUS, normalHp, oathNow, T, drumStopped, goesUnder, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World, vidarDone } from '@wizard-sim/sim';
+import { ARCH, KIND, bellShare, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, OATH_PHASE, PERKS, PT, SINK, STATUS, normalHp, oathNow, T, drumStopped, goesUnder, lordBeaten, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World, vidarDone } from '@wizard-sim/sim';
 import { PERCH } from './oath-army';
 import { healthCol } from '../edge-marks-core';
 import { DEBT, MENDED, healedNow } from './sunk-ring';
@@ -69,6 +69,7 @@ const barred = (w: World, i: number): boolean => {
   if (sleeperOf(w, i) >= 0 && !wellFree(w)) return false; // nor before anyone has Life to heal them with
   if (w.bodies.arch[i] === ARCH.drum && drumStopped(w)) return false; // a wreck has no health to show
   if (b.arch[i] === ARCH.king && oathNow(w)?.phase === OATH_PHASE.climbs && oathNow(w)!.stage === 1) return false; // he is inside his barrow
+  if (lordBeaten(w, i)) return false;
   if (vidarDone(w, i)) return false; // he kneels there, and nobody fights him any more
   if (goesUnder(w, i)) return false; // it would hang in the air where they stood
   if (lifeHpOf(w, i) > 0) return true; // a Life ward's extra shows for as long as it is worn

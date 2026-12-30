@@ -140,7 +140,7 @@ export { CLASS_LAND, classSite, inClass, mineFight, nearClass } from './class-la
 export { LESSONS, closedNow, crystalsNow, roadChalk, rodNow, type Rod } from './lessons';
 export { LAKESIDE, inLakeTale, lakeFight, lakeLine, nearLake } from './lakeside';
 export { WAR, armyNow, fortFight, inWar, nearWar, warSite } from './war';
-export { DAWN, SPADE, SPARE, SPARE_MIRROR, canTakeSpade, hasSpade, holdsSpade, inSun, landSun, nearSun, pitFight, sunHour, sunLandLine } from './sun-land';
+export { DAWN, SPADE, SPARE, SPARE_MIRROR, canTakeSpade, hasSpade, holdsSpade, inSun, landSun, nearSun, pitFight, sunHour, sunLandLine, sunSets } from './sun-land';
 export { TARN } from './tarn';
 export { BUCKET, BUCKET_DOES, bucketNow, isBucketer, type BucketNow } from './buckets';
 export { HERD_WALK, looksHome, walkDue, walking } from './stag-walk';

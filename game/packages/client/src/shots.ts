@@ -321,6 +321,7 @@ const SHOTS: Record<string, Shot> = {
   'sun-wagon': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'wagon', ticks: 0 },
   'sun-pond': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'pond', ticks: 0 },
   'sun-ragna': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'ragna', ticks: 0 },
+  'sun-ends': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'ends', ticks: 0 },
   'sun-calls': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'calls', ticks: 0 },
   'sun-block': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'light', ticks: 600 },
   'sun-take': { room: 'pit', wiz: [[40, 62], [44, 62]], gob: [], sun: 'holds', ticks: 60 },

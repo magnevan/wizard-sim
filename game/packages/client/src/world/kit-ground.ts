@@ -22,6 +22,7 @@ import { STREET, YARD_GLSL, streetByte, streetStone, townStreet, yardMarks } fro
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
+import { MARKED_GLSL, MARKS_GLSL, MARKS_U } from './marks-glsl';
 import { HEIGHT_PARS, HEIGHT_U, MOOD, MOOD_U, moodLit, moodLitAs } from './mood';
 import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_GLSL } from './drift-shade';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
@@ -1754,7 +1755,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
   if (have) return have;
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaToCoverage: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, GROUND_U, CACHE_U);
+    Object.assign(sh.uniforms, GROUND_U, CACHE_U, MARKS_U);
     sh.vertexShader = '#define CL_LAWN_CARD\n' + sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec3 aRoot; attribute vec3 aFan; attribute vec2 aCorner;
       #define GR_NO_FLOWERS
@@ -1769,6 +1770,8 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       float mgBare(vec2 p) { return max(grBand(p, 0.0).r, grBand(p, 1.0).a); }
       // the lawn's colour at a root: from the ground cache where it holds the meadow there (aux G 0, A 1), without the
       // stamped tufts' light and dark (a card is a tuft of its own), with the live sheen; else worked out here
+      ${MARKS_GLSL}
+      varying vec4 vMgM;
       vec3 mgLawn(vec2 p, float sheen) {
         // (a tuft well out of the picture is worked on too, since its whole square is: it needs no colour)
         vec4 at = projectionMatrix * viewMatrix * vec4(aRoot, 1.0); if (max(abs(at.x), abs(at.y)) > 1.4 * abs(at.w)) return vec3(0.0);
@@ -1798,6 +1801,9 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         vec3 mgU = normalize(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]));
         // someone walking through bends the tuft away from them and presses it down
         vec3 mgP = grPushAt((modelMatrix * vec4(aRoot, 1.0)).xz);
+        // and a spell's blow does the same; where Fire has been only stubble stands (spell-marks.ts)
+        vec3 mgW = blowAt(aRoot.xz); mgP = vec3(mgP.xy + mgW.xy * 1.5, max(mgP.z, mgW.z));
+        vMgM = marksAt(aRoot); mgH *= 1.0 - 0.72 * smoothstep(0.3, 0.6, vMgM.r) + 0.15 * vMgM.b;
         // (the foot grass grows up out of the lawn as it fades in, whole and in proportion: its alpha is nearly all on or
         // off, so fading that pops, and shrinking only its height squashes it into a streak)
         float mgS = 1.0;
@@ -1817,7 +1823,8 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       uniform sampler2D grTuft; uniform float grCountry, grLand;
       ${TUFT_GLSL}
       ${CACHE_GLSL}
-      varying vec3 vMgL; varying vec3 vMgG; varying vec2 vMgUv; varying vec2 vMgLie; varying float vMgSheen; varying float vMgCol; varying float vMgFade;`)
+      varying vec3 vMgL; varying vec3 vMgG; varying vec2 vMgUv; varying vec2 vMgLie; varying float vMgSheen; varying float vMgCol; varying float vMgFade; varying vec4 vMgM;
+      ${MARKED_GLSL}`)
       .replace('#include <map_fragment>', `{
         float sp = floor(vMgCol + 0.5); bool mgOwn = sp > 15.5; if (mgOwn) sp -= 16.0;   // (from 16: on a river's bank)
         float col = mod(sp, 4.0), row = floor(sp / 4.0);
@@ -1836,14 +1843,15 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
           if (!mgOwn && lx.g < 0.1 && lx.a > 0.9) diffuseColor.rgb = mix(grBkColAt(lie).rgb + vec3(0.1, 0.085, 0.025) * lx.b * vMgSheen, diffuseColor.rgb, smoothstep(0.05, 0.6, vMgUv.y));
         } else diffuseColor.rgb = vMgG * mix(0.82, 1.5, tx.r) * mix(0.95, 1.08, vMgUv.y);
         diffuseColor.rgb = mix(vMgG * 0.95, diffuseColor.rgb, vMgFade * vMgFade);   // a foot tuft growing in starts as the ground's own colour
+        diffuseColor.rgb = marked(diffuseColor.rgb, vMgM);
       }`)
-      .replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb * vMgL;\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = markedLit(diffuseColor.rgb * vMgL, vMgM);\n#include <opaque_fragment>');
     lightCards(sh, `vMgL = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
       #ifdef MOOD_LOCAL
         vMgL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'mgGround(aRoot.xz)');
   };
-  m.customProgramCacheKey = () => `${feet ? 'foot-grass-8' : 'margin-grass-11'}-bk-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `${feet ? 'foot-grass-10' : 'margin-grass-13'}-bk-${GROUND_VER}`;
   moodLit(m, true);
   return (marginMats[feet ? 1 : 0] = m);
 }
@@ -2385,7 +2393,8 @@ export function cloudify(root: THREE.Object3D) {
       if (cloudy.has(m)) continue;
       if (!(m as THREE.MeshStandardMaterial).isMeshStandardMaterial && !(m as THREE.MeshLambertMaterial).isMeshLambertMaterial && !(m as THREE.MeshPhongMaterial).isMeshPhongMaterial) continue;
       cloudy.add(m);
-      const clear = m.transparent || !!m.userData.clear;   // (`clear`: a river's middle, drawn solid but water all the same)
+      // `clear`: a river's middle, drawn solid but water all the same; `lies`: a see-through layer on the ground (spell-marks.ts), which takes the lawn's own shade
+      const lies = !!m.userData.lies, clear = !lies && (m.transparent || !!m.userData.clear);
       const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
       m.onBeforeCompile = (sh, r) => {
         prev.call(m, sh, r);
@@ -2403,10 +2412,10 @@ export function cloudify(root: THREE.Object3D) {
             ${CLOUD_LIGHT}`);
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade
         if (clear) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
-        else if (sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
+        else if (lies || sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
         if (!clear) sh.fragmentShader = sh.fragmentShader.replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SNOW_ALBEDO}\n$&`);
         // on a settled land (settled.ts), what stands on the ground takes its colour at the foot; the floors themselves (they read the cache already) don't
-        if (feet && !clear && !sh.fragmentShader.includes('grBkTex')) {
+        if (feet && !clear && !lies && !sh.fragmentShader.includes('grBkTex')) {
           Object.assign(sh.uniforms, CACHE_U, { grFeet: GROUND_U.grFeet });
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float grFeet;\n${CACHE_GLSL}${SETTLED_LOOKS}`)
             .replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SETTLED_FEET}\n$&`);
@@ -2418,7 +2427,7 @@ export function cloudify(root: THREE.Object3D) {
             .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${CL_SHADOW_GLSL}`)
             .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(dir, 'CL_SHADOW( directionalShadowMap[ i ]'));
       };
-      m.customProgramCacheKey = () => `${key()}|cl${clear ? 1 : 0}${feet ? 'f' : ''}`;
+      m.customProgramCacheKey = () => `${key()}|cl${clear ? 1 : lies ? 2 : 0}${feet ? 'f' : ''}`;
       m.needsUpdate = true;
       moodLit(m);   // and the mood's local light (mood.ts)
     }

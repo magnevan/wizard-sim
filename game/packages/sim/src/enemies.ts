@@ -50,6 +50,7 @@ import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, st
 import { possessed } from './possess';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
+import { HURL, hurlPace, hurlWork, tickHurls } from './hurl';
 import { boarsWay, runBoar, tickBoarThorns } from './boars';
 import { drawnTo, dropPods, leansTo, planRoots, tickPod, turnRate, turning } from './roots';
 
@@ -231,6 +232,7 @@ export function tickEnemies(w: World): void {
   planWarDrums(w);
   planRoots(w);
   tickBoarThorns(w);
+  tickHurls(w, strike);
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     if (b.kind[i] !== KIND.enemy && b.kind[i] !== KIND.ally) continue;
     const a = ARCHETYPES[b.arch[i]], ally = b.kind[i] === KIND.ally, g = b.grp[i], order = g >= 0 ? w.dir.order[g] : ORDER.none;
@@ -272,6 +274,7 @@ export function tickEnemies(w: World): void {
       else { standAt(w, i, a, [b.x[i], b.y[i]]); turnToward(w, i, face, IDLE_TURN); }
       continue;
     }
+    if (w.hurls && !ally && hurlWork(w, i, (face) => turnToward(w, i, face, WALK_TURN), (x, y) => { turnToward(w, i, atan2Turns(y - b.y[i], x - b.x[i]), WALK_TURN); move(w, i, [x, y], -1, a.speed * HURL.pace * chillPace(b.chill[i])); })) continue;
     if (a.lured && toBlaze(w, i, a)) continue;
     let t = b.ai[i] === AI.windup ? b.target[i] : -1;
     if (t < 0 || !isPrey(w, i, t)) {
@@ -296,7 +299,7 @@ export function tickEnemies(w: World): void {
     const [sx, sy, live] = spot!;
     if (a.leans && b.ai[i] === AI.approach && t === leansTo(w, i) && turning(w, i)) { turnToward(w, i, atan2Turns(sy - b.y[i], sx - b.x[i]), turnRate); continue; }
     const dx = sx - b.x[i], dy = sy - b.y[i], d = len(dx, dy), gap = d - ownRoom(w, i) - keepOut(w, t); // to the slabs, under stone armour
-    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * huntPace(w, i, t, gap) * (ally ? hasteOf(w, i) : 1);
+    const speed = a.speed * b.speedMult[i] * paceOf(w, i) * chillPace(b.chill[i]) * wadePace(w, i) * (driven ? JOBS.drumPace : 1) * huntPace(w, i, t, gap) * hurlPace(w, i) * (ally ? hasteOf(w, i) : 1);
     if (a.rider && riderWaits(w, i) === 0 && riderSees(w, i)) looseArrow(w, i, dx / (d || 1), dy / (d || 1), a.rider.damage * b.dmgMult[i]);
     if (a.attack === ATTACK.great) { manBow(w, i, a, t, sx, sy, live, speed, heaves, waited); continue; }
     const faced = b.face[i], walked = Math.abs(angleDiff(faced, atan2Turns(dy, dx))) > 0.02; // it looked where it walked, not at its target

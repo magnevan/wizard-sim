@@ -95,6 +95,7 @@ export * from './homecoming';
 export { glassBetween, isEnemyGlass, paneOf } from './walls';
 export * from './portals';
 export * from './foes';
+export { HURL, HURLED, hurlNow } from './hurl';
 export { CHALLENGE, FOE_ARCH, challengeNow } from './challenge';
 export { CHALLENGES, PLACES, ROUNDS, type Challenge, type Foe, type Foes, type Group as ChallengeGroup, type Guess, type Round } from './challenges';
 export { BARROW_DOORS, BARROW_ROOMS, BARROW_STAIRS, NICHES, TOMB_GOODS, barrowNow, doorShut, goodsTaken, inBarrow, nicheOpen, roomSeen, startBarrow, type BarrowRoom, type BarrowStage } from './barrow';

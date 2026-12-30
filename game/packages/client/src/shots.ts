@@ -100,6 +100,8 @@ const SHOTS: Record<string, Shot> = {
   // a pack of twelve goblins round one wizard, 5 s in: do they stand in each other (body-ticks.ts spread; --only pack-20,pack-12)
   pack: { wiz: [[145, 137], [175, 137]], gob: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k): [number, number] => [141 + (k % 4) * 1.3, 126 + Math.floor(k / 4) * 1.3]), face: 0.75, stand: true, ticks: 270 },
   // the same pack on its way in, and with a brute shoving through it (fan.ts, body-ticks.ts; --only pack-come,pack-brute)
+  // a fight to rate, by &at=<its id>, with nobody doing anything (put the wizards near enough to be noticed: &stand=)
+  rated: { room: 'challenge', wiz: [], gob: [], stand: true, ticks: 0 },
   'pack-come': { wiz: [[145, 137], [175, 137]], gob: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k): [number, number] => [141 + (k % 4) * 1.3, 126 + Math.floor(k / 4) * 1.3]), face: 0.75, stand: true, ticks: 130 },
   'pack-brute': { wiz: [[145, 137], [175, 137]], gob: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k): [number, number] => [141 + (k % 4) * 1.3, 126 + Math.floor(k / 4) * 1.3]), brutes: [[143, 124.5]], face: 0.75, stand: true, ticks: 390 },
   // six on one wizard, two of them skulking (fan.ts; --only pack-skulk)

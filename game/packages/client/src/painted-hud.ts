@@ -7,7 +7,7 @@
  * why: code/2026-12-21-painted-hud-dom, design/2026-12-29-the-screen-round-your-wizard
  */
 import type { Cover } from './edge-marks-core';
-import { ARCHETYPES, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, MAX_SEATS, N_EL, CASTING, STRUCT, T, WEST_LEAD, bindMax, bindingBack, elementId, flameFought, flameOn, freeBindings, fullMask, jewelOf, leadPhase, opened, poolCap, runeFeed, runeRate, runesOwed, sigilReady, sigilWaits, wallShut, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, MAX_SEATS, N_EL, CASTING, STRUCT, T, WEST_LEAD, bindMax, bindingBack, elementId, flameFought, flameOn, freeBindings, fullMask, jewelOf, leadPhase, opened, poolCap, runeFeed, runeRate, runesOwed, wallShut, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import { BindingRings } from './binding-rings';
 import { CapView, capClasses, regenSigns } from './hud-cap';
@@ -58,10 +58,9 @@ export function sigilPool(w: World, i: number): { v: number; limit: number } {
   const free = freeBindings(w, i), back = bindingBack(w, i), coming = back < Infinity;
   return { v: free + (coming ? Math.max(0, Math.min(0.99, 1 - back / T(CASTING.bindCooldown))) : 0), limit: free + (coming ? 1 : 0) };
 }
-/** The Sigil key's classes (hud-cap.ts): a rune key's, but in colour with none free while the weapon in hand would give its own. */
+/** The Sigil key's classes (hud-cap.ts): a rune key's; one queued with none free glows while the next comes back. */
 export function sigilClasses(w: World, i: number, { v, limit }: { v: number; limit: number }, queued: boolean): string {
-  const cls = capClasses(v, limit, bindMax(w, i), 0);
-  return (sigilReady(w, i) ? cls.replace(' none', ' part') : cls) + (queued && sigilWaits(w, i) ? ' want' : '');
+  return capClasses(v, limit, bindMax(w, i), 0) + (queued && v < 1 && limit >= 1 ? ' want' : '');
 }
 
 /** Where the HUD lies on the view (CSS px), and what the wide pieces about it are drawn at. */

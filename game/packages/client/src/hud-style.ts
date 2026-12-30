@@ -13,7 +13,7 @@ export const hudUrl = (name: string): string => `${import.meta.env.BASE_URL}hud/
 /** Degrees to turn the kit's cyan pip into each element's colour (hue-rotate), and a brightness for the dull ones. */
 export const PIP_FILTER: Record<string, string> = {
   water: 'hue-rotate(15deg)', life: 'hue-rotate(-70deg)', shield: 'hue-rotate(-145deg)', cold: 'none', lightning: 'hue-rotate(80deg)',
-  arcane: 'hue-rotate(145deg)', sigil: 'hue-rotate(78deg) saturate(1.3)', fire: 'hue-rotate(-162deg)', earth: 'hue-rotate(-152deg) brightness(0.85) saturate(0.8)',
+  arcane: 'hue-rotate(145deg)', sigil: 'hue-rotate(58deg) saturate(1.3)', fire: 'hue-rotate(-162deg)', earth: 'hue-rotate(-152deg) brightness(0.85) saturate(0.8)',
   ice: 'none', steam: 'none',
 };
 
@@ -22,7 +22,7 @@ export const CLICK_REST = 400;
 
 /** The colour that rises behind a key's icon as its next rune comes back. */
 export const FILL_COLOR: Record<string, string> = {
-  water: '#3f9bff', life: '#4fd35a', cold: '#8fe9ff', lightning: '#b08cff', arcane: '#ff6f9f', fire: '#ff9a2e', earth: '#c69a55', sigil: '#b45cff',
+  water: '#3f9bff', life: '#4fd35a', cold: '#8fe9ff', lightning: '#b08cff', arcane: '#ff6f9f', fire: '#ff9a2e', earth: '#c69a55', sigil: '#dc5cff',
 };
 
 /** The element name for each rune, for its icon's file. */
@@ -44,6 +44,7 @@ const CSS = `
 .cap .fill { position: absolute; left: 6px; right: 6px; top: 5px; bottom: 6px; border-radius: 9px; overflow: hidden; display: none; }
 .cap .fill s { position: absolute; inset: 0; background: var(--fill); border-top: 2px solid transparent; opacity: .24; transform: translateY(100%); }
 .cap.none .fill, .cap.part .fill { display: block; }
+.cap.lit.sigil .fill s { opacity: .5; }
 .cap.none .fill s { opacity: .55; border-top-color: #fff; }
 .cap .key { position: absolute; right: 4px; top: 3px; width: 19px; height: 19px; border-radius: 5px; background: linear-gradient(#3a2418, #1c0f12); border: 1px solid #c98b3c; box-shadow: 0 1px 2px #000; text-align: center; font: 700 13px/17px 'Palatino Linotype', Georgia, serif; color: #ffe2a0; }
 .cap .pips { position: absolute; left: 0; right: 0; bottom: 7px; height: 12px; display: flex; justify-content: center; gap: 2px; }
@@ -95,10 +96,7 @@ const CSS = `
 /* bindings */
 .slot { position: absolute; }
 .slot img { left: 0; top: 0; width: 100%; height: 100%; }
-.slot .lit { opacity: 0; }
-.slot.held .lit { opacity: 1; }
-.slot .what { left: 17%; top: 17%; width: 66%; height: 66%; opacity: 0; filter: drop-shadow(0 0 4px #b05cff); }
-.slot.held .what { opacity: 1; }
+.slot .what { left: 17%; top: 17%; width: 66%; height: 66%; filter: drop-shadow(0 0 4px #b05cff); }
 .slot .uses { position: absolute; right: 2px; bottom: 0; font: 700 14px/14px Georgia, serif; color: #fff; text-shadow: 0 1px 2px #000, 0 0 5px #7a2cff; }
 .slot.timed .lit { -webkit-mask-image: conic-gradient(#000 var(--p, 0%), #0003 var(--p, 0%)); mask-image: conic-gradient(#000 var(--p, 0%), #0003 var(--p, 0%)); }
 .slot.friend::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2.5px solid var(--team); }

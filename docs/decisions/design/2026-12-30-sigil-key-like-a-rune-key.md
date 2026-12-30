@@ -9,6 +9,6 @@ topic: Menus, UI and onboarding
 
 **Why.** Magne, 2026-12-30, after playing with [the screen round your wizard](2026-12-29-the-screen-round-your-wizard.md): "The new UI makes it really hard to see how much sigil you have available, can we fix it?" The free ones had lost their rings, and only a small "2/5" was left. The key also stayed lit with none free while you held a conjured weapon. Rune keys already say this in a way the player has learned ([grey rune keys](2026-12-26-grey-rune-keys.md)).
 
-**Trade-offs.** With several coming back, only the soonest shows. With a conjured weapon in hand and none free, a new Sigil can still be cast (it takes the weapon's place), so the sign keeps its colour, but the key isn't lit and has no lit pip.
+**Trade-offs.** With several coming back, only the soonest shows. With a conjured weapon in hand and none free the key is grey too, though another weapon can still be conjured in its place: grey means none free, whatever you hold. Sigil's violet is a little redder than Lightning's, so the two keys can be told apart.
 
 **Turned down.** A ring in the row for each free Sigil, as before: the row would never be empty, and it would mix what is in use with what isn't.

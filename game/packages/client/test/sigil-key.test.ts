@@ -22,12 +22,14 @@ describe('the Sigil key', () => {
     expect(p.v).toBeCloseTo(all - 3 + 0.75); expect(p.limit).toBe(all - 2);
   });
 
-  it('is grey with none free, glows while a queued one waits, and keeps its colour when the weapon in hand gives its own', () => {
+  it('is grey with none free, glows while a queued one waits, also with a weapon in hand', () => {
     const all = bindMax(sigils(0), 0);
     expect(key(sigils(0))).toBe(''); expect(key(sigils(1, 0.5))).toBe('part');
     expect(key(sigils(all))).toBe('none'); expect(key(sigils(all - 1, 0.5))).toBe('none');
     expect(key(sigils(all - 1, 0.5), true)).toBe('none want');
     const armed = sigils(all - 1); armed.seats.weapon[0] = EL.fire; armed.seats.bindHeld[0] = all;
-    expect(key(armed)).toBe('part');
+    expect(key(armed)).toBe('none'); expect(key(armed, true)).toBe('none');
+    armed.seats.bindHeld[0] = all - 1; armed.seats.aura.fill(0, armed.seats.active.length * (all - 2)); armed.seats.bindCool[0] = 60;
+    expect(key(armed, true)).toBe('none want');
   });
 });

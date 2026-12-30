@@ -1,6 +1,6 @@
 /**
  * The moments of the land stories in which everything stands still (sim moment.ts), as they are heard: each a few sounds, at the times the
- * picture has them (view3d). One that is cut short is heard no further. The necromancer's are one recording each (moment-sounds.ts).
+ * picture has them (view3d). One that is cut short is heard no further, but for the lamps. The necromancer's are one recording each (moment-sounds.ts).
  * Pure, like the set pieces. why: design/2026-12-29-the-land-stories-are-heard
  */
 import { MAX_SEATS, deerNow, chairNow, glowsNow, markerOf, moment, neighbourAt, type MomentName, type World } from '@wizard-sim/sim';
@@ -44,7 +44,12 @@ export class SceneSounds {
   /** After each shown step. */
   step(w: World): Beat[] {
     const m = moment(w);
-    if (!m) { this.on = null; return []; }
+    if (!m) {
+      const cut = this.on;
+      this.on = null;
+      // (the light that heals the stag runs out all the same, and the lamps it lights are heard as one)
+      return cut?.name === 'whole' && w.stag ? cut.left.slice(0, 1) : [];
+    }
     // (whoever comes into the middle of it hears what is still to come)
     if (this.on?.name !== m.name) this.on = { name: m.name, left: cues(w, m.name, m.by, this.rand).filter((c) => c.s >= m.t) };
     const on = this.on, due = on.left.filter((c) => c.s <= m.t);

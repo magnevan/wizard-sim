@@ -89,6 +89,7 @@ describe('as everything stands still', () => {
     expect(heard).toHaveLength(glowsNow(w).length); expect(heard.every((l) => l.name === 'town:lamp' && l.s >= lit)).toBe(true);
     expect(new Set(heard.map((l) => l.s)).size).toBeGreaterThan(1);
   });
+  it('cut short, the lamps are heard as one', () => expect(scene('stag', 'whole', 1).heard.map((h) => h.name)).toEqual(['town:lamp']));
   it('one that is cut short is heard no further', () => expect(scene('stag', 'strikes', 1).heard).toEqual([]));
   it('the hill slides, and his staff breaks', () => {
     expect(scene('class', 'slides').heard.map((h) => h.name)).toEqual(['hill:slides']);

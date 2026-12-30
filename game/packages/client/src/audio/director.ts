@@ -106,6 +106,8 @@ const RULES: Readonly<Record<string, GroupRule & { len: number; prio: number }>>
   hit: { gap: 0.05, max: 5, len: 0.2, prio: 4 },
   // the big things of the opening's second half: a hammer's blow, a bolt, a wagon's crash
   piece: { gap: 0, max: 4, len: 1.2, prio: 8 },
+  // a moment in which all stands still: nothing else is going on, and seven pitchforks or five lamps are each heard
+  scene: { gap: 0, max: 8, len: 0.5, prio: 8 },
   heal: { gap: 0.12, max: 2, len: 0.5, prio: 3 },
   // one thing out in the quiet land, gone as soon as anything else needs the room
   land: { gap: 0.5, max: 2, len: 2, prio: 1 },
@@ -640,7 +642,7 @@ export class SoundDirector {
     for (const { x, y, make, group = 'piece' } of this.war.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'war', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.sun.step(w)) this.ask(group, x, y, make, 1, false, 'sun', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.klass.step(w)) this.ask(group, x, y, make, 1, false, 'class', TIER.near, true);
-    for (const { x, y, make } of this.scenes.step(w)) this.ask('piece', x, y, make, 1, false, 'scene', TIER.near, true);
+    for (const { x, y, make } of this.scenes.step(w)) this.ask('scene', x, y, make, 1, false, 'scene', TIER.near, true);
     for (const { x, y, make, gain = 1 } of this.camp.step(w, 1 / 60, this.mine.indexOf(1))) this.ask('piece', x, y, make, gain, false, 'camp');
     for (const { x, y, make } of this.land.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.country)) this.ask('land', x, y, make, 1, false, '', TIER.back);
     for (const { x, y, make } of this.water.step(w, 1 / 60, this.mine.indexOf(1), this.underfoot, this.current)) this.ask('land', x, y, make, 1, false, 'shore', TIER.back, true);

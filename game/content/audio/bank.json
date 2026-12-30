@@ -1093,6 +1093,10 @@
     {"id": "lord-climbs-1", "src": "made/lord-climbs-1.ogg"},
     {"id": "lord-climbs-2", "src": "made/lord-climbs-2.ogg"},
     {"id": "lord-climbs-3", "src": "made/lord-climbs-3.ogg"},
-    {"id": "lord-dives-1", "src": "made/lord-dives-1.ogg"}
+    {"id": "lord-dives-1", "src": "made/lord-dives-1.ogg"},
+    {"id": "ox-bell-walk-1", "src": "made/ox-bell-walk-1.ogg"},
+    {"id": "ox-bell-walk-2", "src": "made/ox-bell-walk-2.ogg"},
+    {"id": "ox-bell-walk-3", "src": "made/ox-bell-walk-3.ogg"},
+    {"id": "ox-bell-set-1", "src": "made/ox-bell-set-1.ogg"}
   ]
 }

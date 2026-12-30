@@ -759,7 +759,7 @@ export class SoundDirector {
     // the yard's drum breaking loose and running wild: the same drone, climbing with it and with each crack
     if (drumLoose(w)) { const st = w.drum!.state, u = st[DS.phase] === DRUM_PHASE.breaking ? 0.7 * st[DS.t] / T(DRUM.breaking) : 0.7 + 0.3 * st[DS.cracks] / Math.max(1, st[DS.need]), stage = Math.min(3, Math.floor(u * 4)), [x, y] = drumAt(w); add(`well:overload|${stage}`, { plan: () => composeWellOverload(stage), x, y, gain: 0.5 + 0.5 * u }); }
     for (const h of [...this.jobs.hums(w, l), ...this.camp.hums(w, l)]) add(h.id, h);
-    for (const h of [...this.water.hums(), ...this.falls.hums(), ...this.fights.hums(w), ...this.oath.hums(w, l), ...this.war.hums(w, l), ...this.sun.hums(w, l), ...this.lake.hums(w, l), ...this.moments.hums()]) add(h.id, { ...h, open: true });
+    for (const h of [...this.water.hums(), ...this.falls.hums(), ...this.fights.hums(w), ...this.oath.hums(w, l), ...this.war.hums(w, l), ...this.sun.hums(w, l), ...this.lake.hums(w, l), ...this.furrow.hums(w, l), ...this.moments.hums()]) add(h.id, { ...h, open: true });
     for (const h of this.pieces.hums(w, l)) add(h.id, { ...h, open: true });
     const fire = this.fires.hear(w, l, this.frameNow);
     if (fire.bodies) add('burn|fire', { plan: composeBurning, ...fire.bodies });

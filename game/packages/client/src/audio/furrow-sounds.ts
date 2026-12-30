@@ -1,12 +1,13 @@
 /**
- * The long furrow as it is heard (sim ox.ts, furrow-yard.ts, roots.ts, boars.ts): the ox as big as a cottage, the yoke's roots going into
+ * The long furrow as it is heard (sim ox.ts, furrow-yard.ts, roots.ts, boars.ts): the ox as big as a cottage and the bell he follows, the yoke's roots going into
  * the ground, drawn tight and cut, pods, and hedge boars' thorns. What walkers and boars do when they strike is with the other enemies (enemy-voices.ts). Pure, like the set pieces: it reads the sim's state against the last shown step.
  * why: design/2026-12-29-the-land-stories-are-heard
  */
-import { AI, ARCH, EV, KIND, MAX_SEATS, MAX_WALLS, OX_DOES, ROOT_IS, YOKE_PHASE, boarThorns, logFences, oxNow, yokeNow, type OxNow, type World } from '@wizard-sim/sim';
-import { composeBoarCrash, composeFenceBreaks, composeOxStep, composePod, composeRoot, composeThorns, composeYokeBreaks } from './recipes';
-import type { Beat } from './set-pieces';
-import type { Rand } from './variation';
+import { AI, ARCH, EV, KIND, MAX_SEATS, MAX_WALLS, OX_DOES, ROOT_IS, SIM_HZ, THING, YOKE_PHASE, boarThorns, loadBurnt, logFences, markerOf, oxNow, thingOf, yokeNow, type OxNow, type Thing, type World } from '@wizard-sim/sim';
+import { LOAD_BURNS } from '../scene-times';
+import { composeBoarCrash, composeCampFire, composeFenceBreaks, composeOxBell, composeOxStep, composePod, composeRoot, composeThorns, composeYokeBreaks } from './recipes';
+import type { Beat, Hum } from './set-pieces';
+import type { Listener, Rand } from './variation';
 
 export const FURROW_SOUNDS = {
   /** u the ox walks from one of his footfalls to the next, and s between two as he strains and his hooves slip. */
@@ -15,27 +16,34 @@ export const FURROW_SOUNDS = {
   thorns: 0.25,
   /** s a root has to have hung slack before it is heard drawing tight again. */
   slack: 0.6,
+  /** u his bell is carried from one clonk to the next, at least, and up to how many more. */
+  clonks: 3.2, more: 3.6,
+  /** u from you that the burning load is heard. */
+  fire: 30,
 } as const;
 const F = FURROW_SOUNDS;
 
 interface Root { x: number; y: number }
-interface Seen { went: number; broke: number; roots: Map<number, Root>; cut: number; phase: number; kind: Uint8Array; arch: Uint8Array; ai: Uint8Array; walls: Uint8Array }
+interface Seen { bell: Thing | null;  went: number; broke: number; roots: Map<number, Root>; cut: number; phase: number; kind: Uint8Array; arch: Uint8Array; ai: Uint8Array; walls: Uint8Array }
 
 export class FurrowSounds {
   private was: Seen | null = null;
   private grew = 0;
   private walked = 0;
+  /** u the bell is still to be carried until it clonks. */
+  private quiet = 0;
   /** s that each root has hung slack, by its number. */
   private slack = new Map<number, number>();
 
   constructor(private rand: Rand) {}
 
-  reset(): void { this.was = null; this.grew = this.walked = 0; this.slack.clear(); }
+  reset(): void { this.was = null; this.grew = this.walked = this.quiet = 0; this.slack.clear(); }
 
   /** After each shown step, `dt` s after the last one. */
   step(w: World, dt: number): Beat[] {
     const b = w.bodies, r = this.rand, was = this.was, out: Beat[] = [], ox = oxNow(w), yoke = yokeNow(w);
     const now: Seen = {
+      bell: thingOf(w, THING.bell),
       went: ox?.went ?? 0, broke: ox ? logFences(w).filter((l) => l.broke > 0).length : 0,
       roots: new Map(yoke?.roots.map((q) => [q.k, { x: q.x, y: q.y }])), cut: yoke?.cut ?? 0, phase: yoke?.phase ?? 0,
       kind: Uint8Array.from(b.kind), arch: Uint8Array.from(b.arch), ai: Uint8Array.from(b.ai), walls: new Uint8Array(MAX_WALLS),
@@ -45,12 +53,19 @@ export class FurrowSounds {
       if (ox) this.ox(w, dt, ox, now, was, out);
       if (yoke) this.yoke(w, dt, ox, yoke, now, was, out);
       this.bodies(w, now, was, out);
+      if (now.bell && was.bell) this.bell(now.bell, was.bell, out);
       this.grew -= dt;
       const fresh = now.walls.findIndex((v, k) => v > 0 && !was.walls[k]);
       if (fresh >= 0 && this.grew <= 0) { const wl = w.walls; this.grew = F.thorns; out.push({ x: (wl.x1[fresh] + wl.x2[fresh]) / 2, y: (wl.y1[fresh] + wl.y2[fresh]) / 2, make: () => composeThorns('grow', r) }); }
     }
     this.was = now;
     return out;
+  }
+
+  /** The goblins' load, for as long as it is seen to burn. */
+  hums(w: World, l: Listener): Hum[] {
+    const at = w.furrow && loadBurnt(w) >= 0 ? markerOf(w.def, 'loading-load') : undefined, left = at ? LOAD_BURNS - (w.clock[0] - loadBurnt(w)) / SIM_HZ : 0;
+    return at && left > 0 && Math.hypot(at.x - l.cx, at.y - l.cy) < F.fire ? [{ id: 'furrow|load', x: at.x, y: at.y, gain: Math.min(1, left / 4), plan: () => composeCampFire(this.rand) }] : [];
   }
 
   private ox(w: World, dt: number, ox: OxNow, now: Seen, was: Seen, out: Beat[]): void {
@@ -60,6 +75,15 @@ export class FurrowSounds {
     if (ox.does === OX_DOES.strains) this.walked += (F.stride * dt) / F.slips; else if (came > 0 && came < 1) this.walked += came;
     if (this.walked >= F.stride) { this.walked -= F.stride; const [hx, hy] = r() < 0.5 ? ox.chest : ox.hind; out.push({ x: hx, y: hy, group: 'foot', make: () => composeOxStep(r) }); }
     if (now.broke > was.broke) out.push({ x: ox.chest[0], y: ox.chest[1], make: () => composeFenceBreaks(r) });
+  }
+
+  /** As it is carried, dull and never in time; and as it is taken, put down or hung up. */
+  private bell(now: Thing, was: Thing, out: Beat[]): void {
+    const r = this.rand, { x, y } = now, went = Math.hypot(x - was.x, y - was.y);
+    if ((now.by < 0) !== (was.by < 0) || now.fixed !== was.fixed) { this.quiet = F.clonks; out.push({ x, y, make: () => composeOxBell('set', r) }); return; }
+    if (now.by < 0 || went > 1 || (this.quiet -= went) > 0 || went === 0) return;
+    this.quiet = F.clonks + F.more * r();
+    out.push({ x, y, group: 'foot', make: () => composeOxBell('walks', r) });
   }
 
   private yoke(w: World, dt: number, ox: OxNow | null, q: NonNullable<ReturnType<typeof yokeNow>>, now: Seen, was: Seen, out: Beat[]): void {

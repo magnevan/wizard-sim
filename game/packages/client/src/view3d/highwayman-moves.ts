@@ -1,11 +1,11 @@
 /** A highwayman with his crossbow (sim tenants.ts): brings it up and holds still for as long as his aim takes, looses, and hauls the string back while he waits for his next. */
 import { AI, ARCH, KIND, SIM_HZ, alive, windupOf, type World } from '@wizard-sim/sim';
 import { liveMeta } from '../art/model-pose';
+import { CROSSBOW } from '../scene-times';
 import type { BodyFx } from './fx/infusion';
 
 export const HIGHWAYMAN_MODEL = 'highwayman';
-/** Clip s that the bolt goes at, and that the kick after it ends. */
-const LOOSES = 0.9, KICK = 1.3;
+const { looses: LOOSES, kicks: KICK } = CROSSBOW;
 
 export function highwaymanBodyFx(w: World, i: number, alpha: number): BodyFx | null {
   const b = w.bodies;

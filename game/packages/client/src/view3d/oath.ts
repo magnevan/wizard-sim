@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { ARCH, DOORS, DOOR_IS, FORM, MAX_DOORS, OATH_PHASE, doorsNow, fellNow, formNow, oathNow, oathSite, ringPlace, type World } from '@wizard-sim/sim';
+import { ARCH, DOORS, DOOR_IS, FORM, MAX_DOORS, OATH_PHASE, doorsNow, fellNow, formNow, oathNow, oathSite, ringPlace, type World, taleEnded } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { moodLit } from '../world/mood';
 import { BodyBurn } from './fx/body-burn';
@@ -206,7 +206,7 @@ const VIEWS = {
   // him and whoever he hammers at
   door: { leans: 0.65, pull: 1.1, south: 2.4 },
 } as const;
-/** Once a round is won, or all of them: the share of the way to Yrsa, and u south of her that it aims, so that she stands clear of the rune bar; and with the king dead, u from her past which it lets go. */
+/** Once a round is won, or all of them: the share of the way to Yrsa, and u south of her that it aims, so that she stands clear of the rune bar; and once she has sent them all home, u from her to the party's middle past which it lets go. */
 const HERS = { leans: 0.9, south: 2, lets: 9 } as const;
 /** u from the party that the view goes, at the most: they stay clear of the rune bar. */
 const REACH = 17;
@@ -220,7 +220,7 @@ export class OathLook {
   frame(w: World, cx: number, cy: number, dt: number): { x: number; y: number; pull: number } {
     const now = oathNow(w), e = 1 - Math.exp(-clamp(dt, 0, 0.1) * 1.4), a = this.at;
     if (!now) { this.k = 0; return { x: 0, y: 0, pull: 1 }; }
-    const { mid, r } = oathSite(w), f = formNow(w, FORM.ring), b = w.bodies, P = OATH_PHASE, king = now.king, late = now.round === 3 && king >= 0, left = now.phase === P.ended && now.yrsa >= 0 && Math.hypot(cx - b.x[now.yrsa], cy - b.y[now.yrsa]) > HERS.lets;
+    const { mid, r } = oathSite(w), f = formNow(w, FORM.ring), b = w.bodies, P = OATH_PHASE, king = now.king, late = now.round === 3 && king >= 0, left = now.phase === P.ended && taleEnded(w) && now.yrsa >= 0 && Math.hypot(cx - b.x[now.yrsa], cy - b.y[now.yrsa]) > HERS.lets;
     const on = now.phase !== P.waits && !left && (late ? Math.hypot(cx - b.x[king], cy - b.y[king]) < NEAR : Math.hypot(cx - mid.x, cy - mid.y) < r + 6);
     const hers = (now.phase === P.won || now.phase === P.ended) && now.yrsa >= 0;
     const to = hers ? { x: b.x[now.yrsa], y: b.y[now.yrsa] + HERS.south, leans: HERS.leans, pull: VIEWS.ring.pull }

@@ -70,8 +70,8 @@ export const OATH = {
   forms: 3, runs: 7, knights: 5,
   /** The share of his health a round takes. */
   share: 1 / 3,
-  /** u outside the hollow and s that nobody is in it, and s that everybody is down, for the round to start over; s after it is won until the room does. `gate`: on a land, u inside its edge that he comes out for somebody: they can stand in the gateway with Yrsa and hear who is missing. */
-  gate: 7, leaves: 6, away: 6, down: 2.5, won: 9,
+  /** u outside the hollow and s that nobody is in it, and s that everybody is down, for the round to start over; s after it is won until the room does. `gate`: on a land, u inside its edge that he comes out for somebody: they can stand in the gateway with Yrsa and hear who is missing. `lane`: u from the middle of the way in to either file of them there. */
+  gate: 7, lane: 2.4, leaves: 6, away: 6, down: 2.5, won: 9,
   /** Into his barrow: u/s he runs, s until he is seen on top of it, and s he stands there before the drums begin. */
   climbs: { runs: 8.5, within: 1.1, calls: 1.5 },
   /** Down to the levy: s his leap takes, u before the barrow that he lands, what that does to whoever is there, s he is down by wizards, u near him that he fights somebody rather than shove, u/s he goes to them, and s of his shove, of which it lands after `hits`. */
@@ -201,7 +201,7 @@ export function setOath(w: World, site: OathSite, knights: number, fresh: boolea
   st[S.party] = Math.max(1, party || seats); st[S.knights] = Math.min(OATH.knights, knights);
   at.fill(0); at[A.max] = ARCHETYPES[ARCH.king].hp * by(OATH.party, w); at[A.hp] = at[A.max] * share;
   for (let k = 0; k <= st[S.knights]; k++) {
-    const atHome = !k && round === 1 && !w.trip, [x, y] = atHome ? [site.barrow.x, site.barrow.y + 2.6] : post(w, site, k), i = spawnAlly(w, k ? ARCH.oathKnight : ARCH.yrsa, x, y, { face: atHome ? 0.75 : !k && w.trip ? atan2Turns(dy, dx) : atan2Turns(-dy, -dx) });
+    const atHome = !k && round === 1 && !w.trip, [x, y] = atHome ? [site.barrow.x, site.barrow.y + 2.6] : w.trip ? welcomes(w, site, k) : post(w, site, k), i = spawnAlly(w, k ? ARCH.oathKnight : ARCH.yrsa, x, y, { face: atHome ? 0.75 : w.trip ? atan2Turns(dy, dx) : atan2Turns(-dy, -dx) });
     st[S.allies + k] = i + 1;
   }
 }
@@ -209,6 +209,22 @@ export function setOath(w: World, site: OathSite, knights: number, fresh: boolea
 function post(w: World, site: OathSite, k: number): readonly [number, number] {
   const [dx, dy] = wayOut(site), off = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 1.9, u = roams(w, site) + ringEdge(ringN(w)) + 1;
   return [site.mid.x + dx * u - dy * off, site.mid.y + dy * u + dx * off];
+}
+/** On a land, until he comes out: in two files that open inwards, so that each is seen, Yrsa first on the one side, all of them looking out for whoever comes, with a lane between them that wizards walk through. */
+function welcomes(w: World, site: OathSite, k: number): readonly [number, number] {
+  const [dx, dy] = wayOut(site), [x, y] = post(w, site, 0), row = Math.floor(k / 2), off = (k % 2 ? 1 : -1) * (OATH.lane + row * 1.5), u = row * 1.7;
+  return [x - dx * u - dy * off, y - dy * u + dx * off];
+}
+/** On a land: is a wizard still outside the line while the fight is on? They let that one through (Mode.passes): six of them fill the whole gateway. */
+export function letsBy(w: World, site: OathSite, i: number): boolean {
+  const o = w.oath, st = o?.state;
+  if (!w.trip || !st || i < MAX_SEATS || st[S.phase] === OATH_PHASE.waits) return false;
+  let ours = false;
+  for (let k = 0; k <= st[S.knights]; k++) ours ||= st[S.allies + k] === i + 1;
+  if (!ours) return false;
+  const b = w.bodies, [dx, dy] = wayOut(site), [px, py] = post(w, site, 0), line = (px - site.mid.x) * dx + (py - site.mid.y) * dy;
+  for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s)) { const x = b.x[s] - site.mid.x, y = b.y[s] - site.mid.y; if (x * dx + y * dy > line - 1.2 && len(x, y) < site.r + OATH.leaves) return true; }
+  return false;
 }
 
 /** Everybody has gone away: he and his army, Yrsa and her knights are taken up, and what he has left of his health is kept (oath-land.ts). */
@@ -384,7 +400,7 @@ function tickAllies(w: World, site: OathSite): void {
     const i = st[S.allies + k] - 1;
     if (i < 0) continue;
     b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = 0;
-    if (!k && phase === OATH_PHASE.waits) continue;
+    if ((!k || w.trip) && phase === OATH_PHASE.waits) continue;
     if (st[S.round] === 3 && phase !== OATH_PHASE.waits) { lineUp(w, site, k, i); continue; }
     let [x, y] = post(w, site, k), pace: number = OATH.runs;
     const down = st[S.kneel + k] > 0 && st[S.kneel + k] <= T(OATH.kneels);

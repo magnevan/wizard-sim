@@ -76,6 +76,15 @@ describe('the land of the oath', () => {
   it('has those you have beaten beside Yrsa in the last fight, and not the others', () => {
     for (const [won, n] of [[0, 0], [0b10001, 2], [0b11111, 5]] as const) { const w = land(); devOath(w, won, false); stand(w, 'hollow', 0, 40, 1); expect(oathNow(w)!.allies.length - 1).toBe(n); }
   });
+  it('lets a wizard walk in between Yrsa and all five, and a second one after the fight has begun', () => {
+    for (const x of [-2, 0, 2]) {
+      const w = land(2); devOath(w, 0b11111, false); stand(w, 'hollow', x, 40, 1);
+      const m = markerOf(w.def, 'hollow')!, b = w.bodies, north = Array.from({ length: MAX_SEATS }, () => ({ ...NO_INPUT, moveY: -127 }));
+      b.x[1] = m.x + x + 1; b.y[1] = m.y + 44; b.x[0] = m.x + x; b.y[0] = m.y + 32;
+      let first = 0; for (let k = 0; k < 600 && b.y[1] - m.y > 17; k++) { step(w, north); if (!first && oathNow(w)!.phase !== 0) first = k; b.hp[0] = b.maxHp[0]; b.hp[1] = b.maxHp[1]; }
+      expect(first, `${x}: ${b.y[0] - m.y} ${b.y[1] - m.y}`).toBeGreaterThan(0); expect(b.y[1] - m.y).toBeLessThan(17.1);
+    }
+  });
   it('leaves gaps in his ring for the doors that never got there', () => {
     const doors = (saved: boolean): number => { const w = land(); if (saved) for (const id of ['whitepath', 'besieged']) w.trip!.stops[STOPS.findIndex((s) => s.id === id) * STOP_SLOTS] = STOP_PHASE.won; expect(doorsSaved(w)).toBe(saved ? 2 : 0); stand(w, 'hollow', 0, 14, 7); return doorsNow(w).filter((d) => d.form === FORM.ring).length; };
     expect(doors(false) - doors(true)).toBe(2);

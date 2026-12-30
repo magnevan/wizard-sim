@@ -14,10 +14,10 @@ Journal and moves are in the project's files, `land-tales/playtest-oath-1/`.
 2. **The brother with the door stepped aside instead of between.** The same sign, found while checking. With him on the right side a scripted wizard alone never won, so he now goes round slowly.
 3. **"Then I only need to lose"** (11), said by a brother once the king is dead, answered nothing the player had heard. It is now "Dead, is he? Then I only need to lose."
 4. **Ingrid didn't notice she had been helped.** She was silent, and then said her first line again. She now thanks you.
-5. **The last fight began by accident.** The player walked up to the two knights at the gate (4) and the king stood up behind them. Yrsa now waits in the gateway, says who is still missing, and warns that he comes out if you go in. The fight begins 7 u further in.
+5. **The last fight began by accident.** The player walked up to the two knights at the gate (4) and the king stood up behind them. Yrsa now waits in the gateway, with the knights in two files and a lane between them, says who is still missing, and warns that he comes out if you go in. The fight begins 7 u further in.
 6. **Nobody said there was a wedding to go to.** It was 330 u to the south and the player went the other way (10). Yrsa now says which way it is, and the map marks it.
 7. **The dismissed dead raided the camp** that night (12). Goblins do it now.
-8. **The view stayed on Yrsa** while the player walked away, after the king fell. It lets go once everybody is 9 u from her.
+8. **The view stayed on Yrsa** while the player walked away, after the king fell. It lets go once she has sent them all home and the party is 9 u from her.
 
 ## Not fixed here
 

@@ -19,7 +19,7 @@ import type { Mode, Rest } from './mode';
 import { clearWay, wayBy } from './nav';
 import { along, roadsOf } from './night-road';
 import { SWORN, WON_BITS } from './oath-tale';
-import { OATH_PHASE, isKing, kingBlocks, kingShut, kingTakes, newOath, oathForgets, oathNow, oathOn, oathSleeps, setOath, tickOath, type OathSite } from './oath-king';
+import { OATH_PHASE, isKing, kingBlocks, kingShut, kingTakes, letsBy, newOath, oathForgets, oathNow, oathOn, oathSleeps, setOath, tickOath, type OathSite } from './oath-king';
 import { MARCH, drumWaits, marches } from './oath-march';
 import { oathSite } from './oath';
 import { markerOf } from './room';
@@ -407,7 +407,7 @@ function counted(w: World): void {
   const n = q(w), now = oathNow(w)!, won = knightsWon(w);
   if (now.phase !== OATH_PHASE.waits || now.yrsa < 0 || nearest(w, w.bodies.x[now.yrsa], w.bodies.y[now.yrsa])[1] > OATH_LAND.counts) return;
   const since = w.clock[0] - n[L.lineAt], heard = n[L.line] >= Z.alone && n[L.line] <= Z.all;
-  if (n[L.told] !== won + 1) { n[L.told] = won + 1; say(w, !won ? Z.alone : won < N ? Z.some : Z.all, now.yrsa, won + 1, N - won); } else if (heard && since === T(STANDS)) say(w, Z.goin, now.yrsa);
+  if (n[L.told] !== won + 1) { n[L.told] = won + 1; say(w, !won ? Z.alone : won < N ? Z.some : Z.all, now.yrsa, won + 1, N - won); } else if (heard && since >= T(STANDS)) say(w, Z.goin, now.yrsa);
 }
 function tickKing(w: World): void {
   const n = q(w), site: OathSite = oathSite(w), near = byHill(w, OATH_LAND.near);
@@ -552,7 +552,7 @@ export function withOath(m: Mode): Mode {
     share: (w, i, src, els, at, scale, spell) => (w.oath ? (isKing(w, i) ? kingTakes(w, i, src) : shares(w, i, src)) : 1) * (d.share?.(w, i, src, els, at, scale, spell) ?? 1),
     blocks: (w, i, x, y) => (!!w.oath && (kingBlocks(w, i, x, y) || turnsAway(w, i, -x, -y))) || (d.blocks?.(w, i, x, y) ?? false),
     planted: (w, i) => (marches(w, i) && !(w.bodies.kx[i] || w.bodies.ky[i])) || inHonour(w, i) || (d.planted?.(w, i) ?? false),
-    passes: (w, i) => (i < MAX_SEATS && w.bodies.downed[i] > 0 && !!w.oath && oathOn(w)) || (d.passes?.(w, i) ?? false),
+    passes: (w, i) => (i < MAX_SEATS && w.bodies.downed[i] > 0 && !!w.oath && oathOn(w)) || (inOath(w) && letsBy(w, oathSite(w), i)) || (d.passes?.(w, i) ?? false),
     spares: (w, i) => (!!w.oath && (isKing(w, i) || swornOf(w, i) >= 0)) || (d.spares?.(w, i) ?? false),
     onSpawn: (w, i) => { d.onSpawn?.(w, i); if (w.oath) { oathForgets(w, i); const n = w.oath.land; n[L.let + i] = 0; for (let k = 0; k < N; k++) { if (n[L.body + k] === i + 1) n[L.body + k] = 0; if (n[L.up + k] === i + 1) n[L.up + k] = 0; } for (let k = 0; k < 7; k++) if (n[L.honour + k] === i + 1) n[L.honour + k] = 0; } },
     enemies: { ...d.enemies, feuds: (w, i, t) => feuds(w, i, t) || d.enemies?.feuds?.(w, i, t) === true, restAt: (w, i) => (w.oath ? (marches(w, i) ? [w.bodies.x[i], w.bodies.y[i]] : inOath(w) ? rests(w, i) ?? filePlace(w, i) : undefined) : undefined) ?? d.enemies?.restAt?.(w, i) },

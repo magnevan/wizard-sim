@@ -550,8 +550,10 @@ export interface Ground { at: ((x: number, z: number) => number) | null; x: numb
   hot?: number; smoke?: number;
   /** How much it rises and swells, beside a spray's (1 unless given). */
   rise?: number;
-  /** It fits the small box, and which of two such boxes it burns in: a hit that jumps leaves the old one to burn out. */
-  spot?: 0 | 1 }
+  /** It fits the small box, and which of a cast's such boxes it burns in: a hit that jumps leaves the old one to burn out (0, 1), and a swing's fire has its own (2). */
+  spot?: 0 | 1 | 2;
+  /** What burns instead where no body stands at the hit (this one's x, z): a wall or a shield stopped it. */
+  wall?: Ground }
 
 /** What a jet needs of a spray. */
 export type JetIn = Pick<SprayIn, 'seat' | 'n' | 'half' | 'range' | 'reach' | 'x' | 'z' | 'ang'>;

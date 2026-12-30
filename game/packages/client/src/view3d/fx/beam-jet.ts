@@ -163,6 +163,11 @@ void main() {
   fxColor = vec4(heatCol(max(heat, 0.02)), 0.96) * cover * soft;
 }`;
 
+/** The most of a swing's speed the fire at the hit is thrown with (u/s). */
+const SWING = 14;
+/** Swung faster than this (u/s) it leaves fire in the air. */
+const TRAIL = 1.5;
+
 /** The jet: its strip and its ribbons, two draws. */
 export class FireJet {
   readonly group = new THREE.Group();
@@ -189,8 +194,8 @@ export class FireJet {
     this.group.add(this.strip.mesh, this.tongues);
   }
 
-  /** What it feeds the live fluid (modes 2 and 3). */
-  air: Ground | null = null;
+  /** What it feeds the live fluid (modes 2 to 4). */
+  air: Ground[] = [];
 
   update(f: BeamFrame, mode = 1): void {
     const { s, line, t } = this, R = (0.15 + 0.03 * f.n) * beamGirth(f.n), stopped = f.after > 0 ? f.after * LINGER : -1;
@@ -206,11 +211,23 @@ export class FireJet {
     this.tongues.visible = f.len > 0.3 && stopped < 0.5 && mode !== 2;
     line.uSheath.value = mode === 2 ? 0 : mode === 3 ? 0.8 : 1;
     if (mode === 3) t.uPer.value *= 0.6;
-    this.air = mode >= 2 && stopped < 0 && f.len > 0.3 ? mode === 4 ? this.landing(f, front) : this.fire(f, Math.min(front, f.len)) : null;
+    // how fast its end sweeps sideways: what it throws goes along
+    const d = t.uDir.value, was = this.was, turn = f.t > was.t ? Math.atan2(was.x * d.z - was.z * d.x, was.x * d.x + was.z * d.z) / (f.t - was.t) : 0;
+    this.sweep += (Math.max(-SWING, Math.min(SWING, turn * Math.min(f.len, 10))) - this.sweep) * 0.25;
+    this.was = { t: f.t, x: d.x, z: d.z };
+    this.air = [];
+    if (mode < 2 || stopped >= 0 || f.len <= 0.3) return;
+    if (mode < 4) { this.air.push(this.fire(f, Math.min(front, f.len))); return; }
+    const hit = this.landing(f, front); if (hit) this.air.push(hit);
+    // swung, it leaves its fire hanging where it was
+    if (front >= f.len && Math.abs(this.sweep) > TRAIL) this.air.push({ ...this.fire(f, f.len, 0.5), spot: 2 });
   }
 
   private readonly struck = new THREE.Vector3();
   private spot: 0 | 1 = 0;
+  /** Which way it pointed last frame, and how fast its end sweeps sideways (u/s, eased). */
+  private was = { t: 0, x: 1, z: 0 };
+  private sweep = 0;
   /** The air's fire where it strikes: the last stretch blown into the hit, swelling as each burst lands. Null: it strikes nothing. */
   private landing(f: BeamFrame, front: number): Ground | null {
     if (!f.hit || front < f.len) return null;
@@ -224,16 +241,21 @@ export class FireJet {
       const u = (c + 0.1 + 0.8 * rnd(this.seed, c + 4096, 71)) * SP + f.t * V, s = 0.25 + 0.75 * rnd(this.seed, c + 4096, 72);
       land = Math.max(land, s * (1 - Math.min(1, Math.abs(u - f.len) / 1.6)));
     }
-    const wag = Math.sin(f.t * 17);
-    return { at: null, x: f.b.x, z: f.b.z, spot: this.spot, cell: 0.25, life: 0.42, hot: 0.14 + 0.08 * f.n, smoke: 0.4, rise: 0.6, emits: [
-      { a: at(f.len - back), b: at(f.len - 0.2), r: 0.1 + R * (0.55 + 0.5 * land), hot: 1, v: v(V * 0.7, 0.4, wag * 1.5) },
-      { a: at(f.len - 0.4), b: at(f.len), r: 0.14 + R * (0.4 + 0.7 * land), hot: 0.9, v: v(4 + 5 * land, 4 + 2 * land, wag * 7) },
-    ] };
+    const wag = Math.sin(f.t * 17), sw = this.sweep, r = R * (0.4 + 0.45 * land);
+    const off = (u: number, side: number): [number, number, number] => { const p = at(u); return [p[0] - d.z * side, p[1], p[2] + d.x * side]; };
+    const feed: Emit = { a: at(f.len - back), b: at(f.len - 0.2), r: 0.1 + r, hot: 1, v: v(V * 0.9, 0.4, wag * 1.5 + sw) };
+    const all = { at: null, spot: this.spot, cell: 0.25, life: 0.36, hot: 0.14 + 0.08 * f.n, smoke: 0.4, rise: 0.35 };
+    // round a body it shoots on past both its sides; a wall throws it back and up
+    const past = [1, -1].map((k): Emit => ({ a: off(f.len - 0.9, k * 0.3), b: off(f.len + 1.1, k * 0.7), r: 0.08 + r * (0.7 + 0.35 * k * wag), hot: 0.95, v: v(V * 0.9, 0.8 + 1.5 * land, k * 3 + sw) }));
+    return {
+      ...all, x: f.b.x + d.x * 1.8, z: f.b.z + d.z * 1.8, emits: [feed, ...past],
+      wall: { ...all, x: f.b.x, z: f.b.z, emits: [feed, { a: at(f.len - 0.5), b: at(f.len - 0.1), r: 0.14 + r, hot: 0.95, v: v(-4 - 4 * land, 5, wag * 9 + sw) }] },
+    };
   }
 
   /** The air's fire: a line of it along the beam, the two strongest bursts running down it, and what bursts where it strikes. */
-  private fire(f: BeamFrame, far: number): Ground {
-    const d = this.t.uDir.value, V = this.s.uV.value, R = this.s.uR.value, cell = 0.25, reach = Math.min(far, 64 * cell * 0.72);
+  private fire(f: BeamFrame, far: number, cell = 0.25): Ground {
+    const d = this.t.uDir.value, V = this.s.uV.value, R = this.s.uR.value, wide = cell > 0.25 ? 32 : 64, reach = Math.min(far, wide * cell * 0.72);
     const at = (u: number): [number, number, number] => [f.a.x + d.x * u, f.a.y, f.a.z + d.z * u];
     const wag = Math.sin(f.t * 23) * 0.12, v = (k: number, up = 0, side = 0): [number, number, number] => [d.x * k - d.z * side, up, d.z * k + d.x * side];
     const emits: Emit[] = [{ a: at(0.1), b: at(Math.max(0.2, reach)), r: 0.1 + R * 0.6, hot: 0.92, v: v(V * 0.7, 0.3, wag * V) }];
@@ -245,7 +267,7 @@ export class FireJet {
     seen.sort((p, q) => q[1] - p[1]);
     seen.slice(0, 2).forEach(([u, s], i) => emits.push({ a: at(Math.max(0.2, u - 1.1)), b: at(u), r: 0.11 + R * (0.55 + 0.7 * s), hot: 1, v: v(V * 0.75, 1.5, (i ? 1 : -1) * 4 * s) }));
     if (f.hit && far >= f.len - 0.01 && f.len < reach + 0.5) emits.push({ a: at(f.len - 0.35), b: at(f.len), r: 0.12 + R * 0.35, hot: 0.8, v: v(6, 5, Math.sin(f.t * 17) * 6) });
-    const mid = 64 * cell * 0.24;
+    const mid = wide * cell * 0.24;
     return { at: null, x: f.a.x + d.x * mid, z: f.a.z + d.z * mid, emits, cell, life: 0.34, hot: 0.14 + 0.08 * f.n, smoke: 0.32, rise: 0.5 };
   }
 

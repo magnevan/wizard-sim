@@ -137,14 +137,14 @@ export class FluidCasts {
   /**
    * Each frame, after the waves: every spray at effect time `t` (s), and who stands in the way. `castAt`: a wizard's hands as drawn.
    */
-  update(w: World, t: number, all: readonly SprayIn[], castAt?: (i: number) => [number, number, number] | null, auras?: ReadonlyMap<number, Ground>, beams?: ReadonlyMap<number, Ground>): void {
+  update(w: World, t: number, all: readonly SprayIn[], castAt?: (i: number) => [number, number, number] | null, auras?: ReadonlyMap<number, Ground>, beams?: ReadonlyMap<number, readonly Ground[]>): void {
     if (t < this.t - 1) this.reset();   // (another world, or this one begun again)
     this.dt += t < this.t || this.t < 0 ? 0 : t - this.t; this.t = t;
     const b = w.bodies;
     for (const c of this.casts.values()) { c.spray = null; c.aura = null; }
     // An aura follows the wearer even as the spray's box moves ahead of the hand.
     if (auras) for (const [seat, source] of auras) this.cast(seat, 'fire', WORN).aura = source;
-    if (beams) for (const [seat, source] of beams) {
+    if (beams) for (const [seat, sources] of beams) for (const source of sources) {
       const c = this.cast(seat, 'fire', `beam${source.spot ?? ''}`);
       c.aura = source; c.apart = c.small = source.spot !== undefined;
     }
@@ -161,6 +161,8 @@ export class FluidCasts {
         if (!wizard && Math.hypot(b.x[j] - x, b.y[j] - z) < 0.1) continue;   // (the goblin who casts it)
         s.bodies.push({ x: b.x[j], z: b.y[j], r: b.r[j] * (b.arch[j] === ARCH.wheeler && guardUp(w, j) ? 2 : 1.25), h: b.r[j] * 3.6 });
       }
+      const wall = s.aura?.wall;
+      if (wall && !s.bodies.some((p) => Math.hypot(p.x - wall.x, p.z - wall.z) < p.r + 0.9)) s.aura = wall;
       s.bodies.sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z));
     }
     this.spare = 1; for (let i = 0; i < MAX_SEATS; i++) this.spare += w.seats.active[i];

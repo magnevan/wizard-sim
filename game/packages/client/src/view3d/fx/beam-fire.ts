@@ -294,7 +294,7 @@ class FireParts implements BeamParts {
   readonly group = new THREE.Group();
   private gas = new FireVolume();
   private jet: FireJet;
-  air: Ground | null = null;
+  air: readonly Ground[] = [];
   private flameSmoke: ParticleBatch;
   private FW = { uFlameW: { value: 1 } };
 

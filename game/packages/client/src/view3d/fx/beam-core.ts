@@ -167,7 +167,7 @@ export interface BeamFrame {
 /** A look's own drawing beside the line, once per slot: shown only while the beam wears it. */
 export interface BeamParts { group: THREE.Object3D; update(f: BeamFrame): void; dispose(): void;
   /** What it feeds the live fluid this frame (fluid.ts), if anything. */
-  air?: Ground | null }
+  air?: readonly Ground[] }
 
 /** A carried element's look. */
 export interface BeamLookDef {

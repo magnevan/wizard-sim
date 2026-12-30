@@ -476,7 +476,7 @@ export class ArcaneBeam {
   }
 
   /** What the worn look feeds the fluid. */
-  get air(): Ground | null { return (this.group.visible && this.rec?.end === Infinity && this.looks.get(this.rec.el)?.parts?.air) || null; }
+  get air(): readonly Ground[] { return (this.group.visible && this.rec?.end === Infinity && this.looks.get(this.rec.el)?.parts?.air) || []; }
 
   dispose(): void { for (const lk of this.looks.values()) { lk.line?.dispose(); lk.parts?.dispose(); } this.mixParts.dispose(); this.line.dispose(); this.haze.dispose(); this.floor.dispose(); this.flare.dispose(); this.sparks.dispose(); this.shed.dispose(); }
 }
@@ -499,7 +499,7 @@ export class ArcaneBeams {
   }
 
   /** What each seat's own beam feeds the fluid (fluid-casts.ts). */
-  readonly airs = new Map<number, Ground>();
+  readonly airs = new Map<number, readonly Ground[]>();
 
   /** One frame: the world's beams at effect time t. */
   update(w: World, t: number, lights: SpellLights | null, devices = true, off: Offsets | null = null): void {
@@ -517,7 +517,7 @@ export class ArcaneBeams {
       beam.update(t, b, b ? this.heightAt(b.x, b.z) : 0, this.impact, lights);
     });
     this.airs.clear();
-    for (let i = 0; i < MAX_SEATS; i++) { const air = this.slots[i * 2]?.air; if (air) this.airs.set(i, air); }
+    for (let i = 0; i < MAX_SEATS; i++) { const air = this.slots[i * 2]?.air; if (air?.length) this.airs.set(i, air); }
   }
 
   dispose(): void { this.slots.forEach(s => s.dispose()); }

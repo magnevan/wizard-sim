@@ -9,6 +9,7 @@
 
 import { FURROW_TROUBLE } from './furrow-land.mjs';
 import { OATH_TROUBLE } from './oath-land.mjs';
+import { BELL_TROUBLE } from './bell-land.mjs';
 
 /**
  * `cause`: the place it comes from; `tracks`: the stops off the roads, the cause first if it is one; `hub`: what the village nearest to it is;
@@ -47,6 +48,8 @@ export const TROUBLES = {
   lake: { cause: 'lake', tracks: ['lake'], hub: 'village', people: 'goblins', green: true, must: 'oldden', often: 3, roads: ['bedbearers', 'carried', 'oldden', 'bridge', 'cutters', 'overlook', 'callers', 'crossfire', 'ambush', 'brawl', 'potmakers'] },
   // seven knights stood where their stones lay, until a man took the stones for a road; and nobody keeps their dead king in his hill any more (oath-land.mjs)
   oath: OATH_TROUBLE,
+  // a chain that a troll comes to when it is knocked on, and goblins who found out how to use him (bell-land.mjs)
+  bell: BELL_TROUBLE,
 };
 
 /** The odd find: old things that keep to themselves, for a land whose trouble they are no part of. One is dealt. */

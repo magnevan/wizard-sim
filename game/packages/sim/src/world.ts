@@ -463,6 +463,11 @@ export const EV = {
   bellKnock: 127, bellThud: 128, bellStrip: 129, bellGateHit: 130, bellGateFalls: 131, bellWashed: 132, trollHits: 133, trollSulks: 134, trollEats: 135, bellGlass: 136, legBreaks: 137, towerFalls: 138, stewThrown: 139, stewLands: 140, lidsOff: 141, ladleGone: 142, potDrops: 143, lidsRush: 144, lidsCrash: 145,
   // oath-land.ts: a sworn knight, `who`, is beaten and goes down on one knee
   knightYields: 160,
+  /**
+   * bell-land.ts: a dead watchman, `who`, falls, and gets up again at four knocks; the pot is back by the troll's bowls; it begins to eat, is robbed of the rest, and has
+   * had all of it.
+   */
+  watchmanFalls: 170, watchmanWakes: 171, potBack: 172, supperOn: 173, supperOff: 174, supperOver: 175,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

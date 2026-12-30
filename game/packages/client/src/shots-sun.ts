@@ -9,12 +9,12 @@ export function stageSun(w: World, view: View3D, to: SunMoment, ticks: number): 
   const put = (s: number, x: number, y: number, look: number): void => { if (!w.seats.active[s]) return; b.x[s] = x; b.y[s] = y; b.face[s] = look; b.vx[s] = b.vy[s] = b.kx[s] = b.ky[s] = 0; };
   const next = (): void => {
     const q = now();
-    // the light and its marks from beside the pit, where he and two of his mirrors are in the picture; else from below it
-    if (to === 'light' || to === 'mark' || to === 'hood') { put(0, pit.x + 6.5, pit.y - 6.5, Math.PI); put(1, pit.x + 10.5, pit.y - 3, Math.PI); }
+    // the light and its marks from beside the pit, where he and one of his mirrors are in the picture; else from below it
+    if (to === 'light' || to === 'mark' || to === 'hood') { put(0, pit.x + 6.5, pit.y + 6.5, Math.PI); put(1, pit.x + 10.5, pit.y + 3, Math.PI); }
     else if (q.phase === SUN_PHASE.edge) { // (outwards from the pit, before him and a little to one side)
       const a = Math.atan2(b.y[q.priest] - pit.y, b.x[q.priest] - pit.x), at = (s: number, r: number, turn: number): void => put(s, pit.x + Math.cos(a + turn) * r, pit.y + Math.sin(a + turn) * r, a + turn + Math.PI);
       at(0, 14, 0.25); at(1, 12.5, -0.45); }
-    else if (to !== 'place') { put(0, pit.x + 4.5, pit.y + 11, 0.7); put(1, pit.x + 9.5, pit.y + 9, 0.6); }
+    else if (to !== 'place') { put(0, pit.x - 3.5, pit.y + 15.5, 0.75); put(1, pit.x + 6.5, pit.y + 14.5, 0.7); }
     if (to === 'down' && q.phase === SUN_PHASE.light && !moment(w) && q.t > 5) for (const m of q.mirrors) if (m.body >= 0) b.hp[m.body] = 0;
     if (to === 'broken' && q.phase === SUN_PHASE.light && q.t > 5 && q.mirrors[2].body >= 0) b.hp[q.mirrors[2].body] = 0;
     if (to === 'hood' && q.phase === SUN_PHASE.light) for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.cultist && Math.hypot(b.x[i] - pit.x, b.y[i] - pit.y) < 13) b.hp[i] = 0;

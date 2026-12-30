@@ -52,6 +52,19 @@ describe('the light on the high priest', () => {
     for (let k = 0; k < 30; k++) { hit(w, i, 4); step(w, none); }
     expect(now(w).hp).toBeCloseTo(SUN.half, 2); expect(now(w).phase).toBe(SUN_PHASE.light);
   });
+  it('lets a held beam count against him, however little it does in a tick', () => {
+    const w = last(), i = now(w).priest;
+    wall(w, 20, spot(w, 'mirror-0'), spot(w, 'dais'), 0.5); step(w, none);
+    let dealt = 0; for (let k = 0; k < 60; k++) { w.bodies.hp[i] -= 0.4; dealt += 0.4; step(w, none); }
+    expect((1 - now(w).hp) * w.bodies.maxHp[i]).toBeCloseTo(dealt, 1);
+  });
+  it('leaves him the share he has when somebody joins', () => {
+    const w = at('start'); step(w, none);
+    w.seats.active[1] = 1; w.bodies.kind[1] = KIND.wizard; w.bodies.hp[1] = w.bodies.maxHp[1] = 100; w.bodies.r[1] = w.bodies.r[0];
+    for (const s of [0, 1]) { w.bodies.x[s] = spot(w, 'pit').x - 9 + s; w.bodies.y[s] = spot(w, 'pit').y + 12; }
+    until(w, 6, (v) => now(v).phase === SUN_PHASE.light && now(v).t > 5);
+    expect(w.bodies.maxHp[now(w).priest]).toBeCloseTo(SUN.hp * SUN.party[1]); expect(now(w).hp).toBe(1);
+  });
 });
 
 describe('the mirrors', () => {
@@ -63,8 +76,20 @@ describe('the mirrors', () => {
   it('one stands again when the party goes away', () => {
     const w = at('start'); w.bodies.y[0] = spot(w, 'pit').y + 12; until(w, 6, (v) => now(v).phase === SUN_PHASE.light && !moment(v) && now(v).t > 5);
     breaks(w, 1); breaks(w, 2);
-    until(w, SUN.away + 1, undefined, () => { w.bodies.x[0] = 0; w.bodies.y[0] = 200; });
+    // (to the end of the path it came by)
+    until(w, SUN.away + 1, undefined, () => { w.bodies.x[0] = -2; w.bodies.y[0] = 34.5; });
+    expect(Math.hypot(w.bodies.x[0] - spot(w, 'pit').x, w.bodies.y[0] - spot(w, 'pit').y)).toBeGreaterThan(SUN.leaves);
     expect(now(w).mirrors.map((m) => m.body >= 0)).toEqual([true, true, false]);
+  });
+  it('none stands again when the party goes down', () => {
+    const w = at('start'); w.bodies.y[0] = spot(w, 'pit').y + 12; until(w, 6, (v) => now(v).phase === SUN_PHASE.light && !moment(v) && now(v).t > 5);
+    breaks(w, 1);
+    for (let t = 0; t < T(12); t++) { if (t < 10) w.bodies.hp[0] = 0; step(w, none); }
+    expect(now(w).phase).toBe(SUN_PHASE.light); expect(now(w).mirrors.map((m) => m.body >= 0)).toEqual([true, false, true]);
+  });
+  it('bring the fight on when one is hurt from far away', () => {
+    const w = at('start'); step(w, none); expect(now(w).phase).toBe(SUN_PHASE.waits);
+    hit(w, now(w).mirrors[2].body); step(w, none); expect(now(w).phase).toBe(SUN_PHASE.light);
   });
 });
 

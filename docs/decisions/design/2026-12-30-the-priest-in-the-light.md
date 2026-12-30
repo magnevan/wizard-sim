@@ -12,10 +12,12 @@ topic: World, map and story
 
 **Nobody dies.** A beaten cultist throws off the yellow hood, says something and runs. The high priest gives up on his knees while the last stones are pushed over the pit: "It's dark. …Is it dark for everybody?"
 
-**Down or away.** With everybody down the round starts over. If the party walks away before the last mirror is broken, one is set up again.
+**Down or away.** With everybody down the round starts over, and broken mirrors stay broken. If the party walks away before the last mirror is broken, one is set up again. He has his health back either way.
 
 **The big moments** stop the world as the necromancer's do: when the light goes on, when the last mirror breaks, and when the lid closes.
 
 **Why.** The user picked the story's three paintings ("Yes, all three", card, 2026-12-29), and said "Yes they seem fine" to the pictures of the high priest and Ragna (2026-12-30). The rounds, numbers and lines are ours. The light is one rule you can see: it shields him, it burns, and it can be blocked, so the same trick that buys a moment in the first round wins the second.
+
+**Where he stands.** On the near side of the pit, so that whoever comes up the road sees the bright faces of the mirrors behind him, as the painting has it. With him on the far side only their dark backs showed, and nobody could tell that they were mirrors.
 
 **What it costs.** Somebody without Shield or Earth can't block the light. They break the mirrors as anybody can, and at the edge hurt him between two holds, which is slower. The rule that light shields him has to be told in words once, as a line on the screen.

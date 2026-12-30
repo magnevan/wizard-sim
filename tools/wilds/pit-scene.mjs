@@ -24,11 +24,12 @@ const corners = Array.from({ length: H + 1 }, (_, cy) => Array.from({ length: W 
 
 const objects = [], marker = (id, x, y) => objects.push({ id, kind: 'marker', at: [round(x / G), round(y / G)] });
 for (let k = 0; k < 4; k++) marker(`start-${k}`, MX - 4.2 + (k % 2) * 2.4, MY + 26 + (k >> 1) * 1.8);
-marker('pit', MX, MY); marker('dais', MX + 1.5, MY - 11.5);
-// by the mirrors: 0 west, 1 east, 2 south; its priest stands behind it, seen from the pit
-marker('mirror-0', MX - 14.5, MY - 3); marker('mirror-1', MX + 15, MY + 1.5); marker('mirror-2', MX - 7.5, MY + 11.5);
-marker('priest-0', MX - 17, MY - 5); marker('priest-1', MX + 17.6, MY + 0.2); marker('priest-2', MX - 10.4, MY + 13);
-marker('crane', MX + 9.6, MY + 7.4); marker('ragna', MX + 12.2, MY + 10.6);
+// (he stands on the near side, so that whoever comes up the road sees the mirrors' faces)
+const DAIS = [MX + 1.5, MY + 11.5], MIRRORS = [[MX - 14.5, MY + 3], [MX + 15, MY - 1.5], [MX - 7.5, MY - 11.5]];
+marker('pit', MX, MY); marker('dais', ...DAIS);
+// the mirrors: 0 west, 1 east, 2 north; its priest stands behind it, at the handle it is turned by
+MIRRORS.forEach(([x, y], k) => { const d = Math.hypot(x - DAIS[0], y - DAIS[1]), at = 1 + 2.5 / d; marker(`mirror-${k}`, x, y); marker(`priest-${k}`, DAIS[0] + (x - DAIS[0]) * at, DAIS[1] + (y - DAIS[1]) * at); });
+marker('crane', MX + 9.6, MY - 7.4); marker('ragna', MX + 12.2, MY - 10.6);
 marker('way-0', MX - 13, MY - 15.5); marker('way-1', MX + 14, MY - 15); marker('way-2', MX - 23, MY + 5); marker('way-3', MX + 23, MY + 7);
 
 let n = 0;

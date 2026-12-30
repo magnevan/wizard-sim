@@ -14,7 +14,7 @@ import { moodLit } from '../world/mood';
 import { hash } from './fx/math';
 import type { Glow } from './fx/lights';
 import { groundSheet, layOver } from './ground-sheet';
-import { FIRE, HAZE, MARK, SCORCH, Shaft } from './sun-light';
+import { FIRE, HALO, HAZE, MARK, SCORCH, Shaft } from './sun-light';
 import { DAIS } from './sun-people';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
@@ -25,7 +25,9 @@ const LID = { stones: 8, laid: 5, first: 2.6 } as const;
 /** u: the axle of a mirror's dish over the ground, and his heart; and how far down a broken dish hangs (radians). */
 const AXLE = 2.1, HEART = 1.55, HANGS = 0.75;
 /** u to either side of its middle that a shaft shows, at the dish and at him; the pit's light as it comes out of the ground and past him. */
-const WIDE = [1.05, 0.8] as const, HELD = [0.7, 1.15] as const;
+const WIDE = [1.05, 0.8] as const, HELD = [0.22, 1.25] as const;
+/** u from his middle that his hands are, held out, and how high. */
+const HANDS = { out: 0.85, high: 1.75 } as const;
 /** s that light which came down can still be seen; and u it comes from. */
 const FALL = { s: 0.55, high: 11 } as const;
 /** u from the pit that the picture's middle may be for it to be drawn; u of burnt and of yellow meadow. */
@@ -46,7 +48,8 @@ export class SunView {
   private readonly held = [new Shaft(false, 11), new Shaft(true, 12), new Shaft(false, 13)] as const;
   private readonly marks: { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; shaft: Shaft; k: number; x: number; y: number; hit: number }[] = [];
   private readonly hoods: Hood[] = []; private readonly hoodGeo: THREE.BufferGeometry; private readonly hoodMat = new THREE.MeshStandardMaterial({ color: '#d9a531', roughness: 0.95, side: THREE.DoubleSide });
-  private readonly aura = new Shaft(false, 21);
+  private readonly aura = new Shaft(false, 21, true); private readonly halo = this.glows(); private readonly knot = this.glows();
+  /** Bits of a broken dish in the grass, by mirror. */ private readonly shards: THREE.InstancedMesh[] = [];
   private def: World['def'] | null = null; private t = -1; private spot = new THREE.Vector3();
 
   constructor(private readonly parent: THREE.Object3D) {
@@ -72,10 +75,23 @@ export class SunView {
     load(daisUrl, (s) => this.dais.add(s));
     load(craneUrl, (s) => { this.crane.add(s); this.arm = s.getObjectByName('arm') ?? null; });
     this.digs();
-    this.group.add(this.pit, this.dais, this.crane, this.scorch, add(this.held[0]).mesh, add(this.held[1]).mesh, add(this.held[2]).mesh, add(this.aura).mesh);
+    this.group.add(this.pit, this.dais, this.crane, this.scorch, add(this.held[0]).mesh, add(this.held[1]).mesh, add(this.held[2]).mesh, add(this.aura).mesh, this.halo, this.knot);
+    for (let k = 0; k < MIRRORS; k++) { const s = this.breaks(k); this.shards.push(s); this.mirrors[k].root.add(s); }
     this.scorch.raycast = () => {}; this.scorch.renderOrder = -1;
     moodLit(this.hoodMat);
     this.hoodGeo = new THREE.ConeGeometry(0.42, 0.85, 9, 3, true); { const p = this.hoodGeo.getAttribute('position'); for (let n = 0; n < p.count; n++) { const y = p.getY(n) + 0.42; p.setX(n, p.getX(n) * (1 + 0.12 * Math.sin(n * 2.3)) + y * y * 0.35); } this.hoodGeo.computeVertexNormals(); }
+  }
+
+  /** A disc of light behind something, turned to the camera. */
+  private glows(): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), flat(HALO, { uT: { value: 0 }, uK: { value: 0 }, uS: { value: 1 } }, { blending: THREE.AdditiveBlending })); m.raycast = () => {}; m.frustumCulled = false; m.visible = false; m.renderOrder = 2; return m;
+  }
+  private glowsAt(m: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>, at: THREE.Vector3, size: number, k: number): void { m.visible = k > 0.004; m.position.copy(at); const u = m.material.uniforms; u.uK.value = k; u.uS.value = size; u.uT.value = this.t; }
+  private breaks(seed: number): THREE.InstancedMesh {
+    const g = new THREE.ConeGeometry(0.3, 0.05, 3).toNonIndexed(), mat = new THREE.MeshStandardMaterial({ color: '#8a6c3c', roughness: 0.5, flatShading: true }); g.computeVertexNormals(); moodLit(mat);
+    const all = new THREE.InstancedMesh(g, mat, 9), o = new THREE.Object3D();
+    for (let k = 0; k < 9; k++) { const r = (n: number): number => hash(seed * 31 + k * 7.3 + n), a = (r(1) - 0.5) * 2.4, d = 0.7 + 2 * r(2); o.position.set(Math.sin(a) * d, 0.1, 0.8 + Math.cos(a) * d); o.rotation.set(0.5 * (r(3) - 0.5), r(4) * 6, 0.5 * (r(5) - 0.5)); o.scale.set(0.6 + r(6), 1, 0.5 + 0.7 * r(7)); o.updateMatrix(); all.setMatrixAt(k, o.matrix); }
+    all.castShadow = all.receiveShadow = true; all.raycast = () => {}; all.visible = false; return all;
   }
 
   /** The hole: earth down to the ledge, the old stone shaft, its fire, stones round the rim, and places for the lid's. */
@@ -88,7 +104,7 @@ export class SunView {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(index); g.computeVertexNormals();
       const m = new THREE.Mesh(g, lit('#ffffff', THREE.DoubleSide)); m.receiveShadow = true; m.raycast = () => {}; return m;
     };
-    const earth = turned([[9, 0.03, '#3d3a2c'], [7.6, 0.1, '#4b3a2b'], [6.95, 0.02, '#5a4130'], [6.7, -0.45, '#6b4630'], [PIT.ledge, -PIT.down, '#80523a'], [PIT.shaft + 0.35, -PIT.down - 0.02, '#8a6a62']], 0.28, 1);
+    const earth = turned([[8.5, -0.02, '#5a4a30'], [7.8, 0.1, '#5f4a33'], [6.95, 0.02, '#5a4130'], [6.7, -0.45, '#6b4630'], [PIT.ledge, -PIT.down, '#80523a'], [PIT.shaft + 0.35, -PIT.down - 0.02, '#8a6a62']], 0.28, 1);
     const shaft = turned([[PIT.shaft + 0.35, -PIT.down, '#a08a8c'], [PIT.shaft, -PIT.down + 0.04, '#b79a92'], [PIT.shaft - 0.02, -1.6, '#c58a5c'], [PIT.shaft - 0.05, -PIT.fire, '#ff9a3c']], 0.05, 9);
     const fire = new THREE.Mesh(new THREE.CircleGeometry(PIT.shaft, 48).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ ...FIRE, uniforms: this.fire })); fire.position.y = -PIT.fire;
     const haze = new THREE.Mesh(new THREE.CylinderGeometry(PIT.shaft + 1.2, PIT.shaft, 5, 40, 1, true), flat(HAZE, this.haze, { side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); haze.position.y = 1.4; haze.renderOrder = 2;
@@ -121,10 +137,13 @@ export class SunView {
     const c = at('crane'); this.crane.position.copy(ground(c.x, c.y)); this.crane.rotation.y = Math.atan2(pit.x - c.x, pit.y - c.y);
   }
 
-  hide(): void { this.group.removeFromParent(); this.t = -1; }
+  hide(): void { this.group.removeFromParent(); this.forgets(); this.t = -1; }
+  /** What it keeps of what happened, when the fight is another one. */
+  private forgets(): void { for (const h of this.hoods) h.mesh.removeFromParent(); this.hoods.length = 0; for (const m of this.marks) m.k = m.hit = 0; for (const m of this.mirrors) m.hangs = -1; }
 
   sync(w: World, alpha: number, drawnAt: (i: number) => readonly [number, number], ground: Ground, eye: THREE.Vector3, glow: Glow): void {
     const q = sunNow(w)!, t = (w.clock[0] + alpha) / 60, dt = this.t < 0 || t < this.t ? 0 : Math.min(0.1, t - this.t);
+    if (t < this.t - 5) this.forgets(); // (further back than a rollback goes: it is played from its start again)
     this.t = t;
     if (this.def !== w.def) this.place(w, ground);
     if (Math.hypot(eye.x - this.spot.x, eye.z - this.spot.z) > SEEN) { this.group.removeFromParent(); return; }
@@ -137,8 +156,10 @@ export class SunView {
     this.holds(w, q, t, alpha, heart, ground);
     this.falls(q, t, dt, ground);
     this.throws(w, t, dt, drawnAt, ground);
-    this.aura.set(foot, foot.clone().setY(foot.y + 5), [1.1, 0.7], q.lit ? 0.75 : 0, t, [0.6, 3]);
-    if (q.lit) glow(heart, 0xffc060, 22, 8, 1.6);
+    this.aura.set(foot.clone().setY(foot.y + 1.6), foot.clone().setY(foot.y + 6.5), [1.5, 1], q.lit ? 0.5 : 0, t, [2, 4]);
+    this.glowsAt(this.halo, heart.clone().setY(heart.y + 0.75), 3.4, q.lit ? 1 : 0);
+    // (before him, or his own front would be the one thing that no light falls on)
+    if (q.lit) glow(heart.clone().add(new THREE.Vector3(0, 1.6, 2.2)), 0xffc873, 34, 9, 1.6);
   }
 
   private lid(q: SunNow, t: number, glow: Glow): void {
@@ -163,6 +184,7 @@ export class SunView {
       const since = up ? (w.clock[0] - w.bodies.lastHit[s.body]) / 60 : 9, shakes = since >= 0 && since < 0.8 ? 0.09 * Math.sin(since * 38) * (1 - since / 0.8) : 0;
       const way = heart.clone().sub(from), l = way.length() || 1; way.divideScalar(l);
       m.dish.rotation.x = -Math.asin(way.y) + shakes + HANGS * smooth(m.hangs);
+      this.shards[k].visible = !up;
       if (m.whole) { m.whole.visible = up && !s.cracked && s.whole > 0.5; m.cracked!.visible = up && !m.whole.visible; m.broken!.visible = !up; }
       if (!up) { m.shaft.hide(); m.band.hide(); m.feed.hide(); return; }
       const a = markerOf(w.def, `mirror-${k}`)!, d = Math.hypot(heart.x - from.x, heart.z - from.z) || 1, far = Math.min(1, s.reach / d), to = from.clone().lerp(heart, far), wide = WIDE[0] + (WIDE[1] - WIDE[0]) * far;
@@ -177,14 +199,16 @@ export class SunView {
 
   private holds(w: World, q: SunNow, t: number, alpha: number, heart: THREE.Vector3, ground: Ground): void {
     const [near, band, past] = this.held;
-    if (q.holds !== HOLDS.warns && q.holds !== HOLDS.on) { near.hide(); band.hide(); past.hide(); return; }
+    if (q.holds !== HOLDS.warns && q.holds !== HOLDS.on) { near.hide(); band.hide(); past.hide(); this.knot.visible = false; return; }
     const a = q.turn * Math.PI * 2, warns = q.holds === HOLDS.warns, k = warns ? 0.5 * clamp((q.holdT + alpha / 60) / SUN.holds.warns) : 1, dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
     const p = markerOf(w.def, 'pit')!, out = this.spot.clone(); out.y -= 1.2;
-    near.set(out, heart, [1.6, HELD[0]], k, t, [1.2, 0.2]);
+    // it narrows into his hands, and goes on from them
+    const hands = heart.clone().addScaledVector(dir, HANDS.out); hands.y += HANDS.high - HEART;
+    near.set(out, hands, [1.7, HELD[0]], k, t, [1.2, 0.1]); this.glowsAt(this.knot, hands, warns ? 0.6 + k : 1.5, 0.6 + 0.9 * k);
     if (warns) { band.hide(); past.hide(); return; }
     const r = Math.max(SUN.edge.r + 0.1, q.reach), end = this.spot.clone().addScaledVector(dir, r); end.y = ground(p.x + dir.x * r, p.y + dir.z * r).y + 0.5;
     const g0 = this.spot.clone().addScaledVector(dir, SUN.edge.r), g1 = end.clone(); g0.y += 0.07; g1.y -= 0.43;
-    past.set(heart, end, HELD, 1, t, [0.2, 1.2]); band.set(g0, g1, [SUN.beam.wide + 0.25, SUN.beam.wide + 0.35], 1.25, t, [0.4, 1]);
+    past.set(hands, end, HELD, 1.15, t, [0.1, 3.5]); band.set(g0, g1, [SUN.beam.wide + 0.25, SUN.beam.wide + 0.35], 1.25, t, [0.4, 2.2]);
   }
 
   private falls(q: SunNow, t: number, dt: number, ground: Ground): void {
@@ -192,8 +216,8 @@ export class SunView {
     for (const c of q.marks) {
       let m = this.marks.find((n) => n.k > 0 && n.x === c.x && n.y === c.y) ?? this.marks.find((n) => n.k <= 0 && n.hit <= 0);
       if (!m) {
-        const R = SUN.falls.r, mesh = new THREE.Mesh(groundSheet(R * 2 + 0.6), flat(MARK, { uK: { value: 0 }, uHit: { value: 0 }, uT: { value: 0 }, uR: { value: R } }, { blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2 }));
-        mesh.raycast = () => {}; m = { mesh, shaft: new Shaft(false, 30 + this.marks.length), k: 0, x: 0, y: 0, hit: 0 }; this.marks.push(m); this.group.add(mesh, m.shaft.mesh);
+        const R = SUN.falls.r, mesh = new THREE.Mesh(groundSheet(R * 2 + 0.6), flat(MARK, { uK: { value: 0 }, uHit: { value: 0 }, uT: { value: 0 }, uR: { value: R } }, { blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2 }));
+        mesh.raycast = () => {}; m = { mesh, shaft: new Shaft(false, 30 + this.marks.length, true), k: 0, x: 0, y: 0, hit: 0 }; this.marks.push(m); this.group.add(mesh, m.shaft.mesh);
       }
       m.x = c.x; m.y = c.y; m.k = Math.max(1e-3, c.k); m.hit = 0;
     }
@@ -203,7 +227,7 @@ export class SunView {
       const at = ground(m.x, m.y).clone(), u = m.mesh.material.uniforms; m.mesh.position.copy(at); layOver(m.mesh.geometry, at);
       u.uK.value = m.k; u.uHit.value = m.hit * m.hit; u.uT.value = t;
       const top = at.clone(); top.y += FALL.high; const R = SUN.falls.r;
-      m.shaft.set(at, top, m.hit > 0 ? [R * (0.6 + 0.4 * m.hit), R * 0.8] : [R * 0.35, R * 0.2], m.hit > 0 ? 2.6 * m.hit : 0.35 * m.k * m.k, t, [1.1, FALL.high * 0.6]);
+      m.shaft.set(at, top, m.hit > 0 ? [R * (0.6 + 0.4 * m.hit), R * 0.8] : [R * 0.7, R * 0.4], m.hit > 0 ? 2.6 * m.hit : 0.5 * m.k * m.k, t, [1.1, FALL.high * 0.6]);
     }
   }
 

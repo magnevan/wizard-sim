@@ -9,7 +9,7 @@
  * 2. With the last mirror gone the pit is the only light. He comes down and goes round its edge, and every so often holds the pit's light behind
  *    him: it shields him, and goes on past him over the field. A wall between him and the pit takes it from him and leaves him blind for a while.
  *
- * Nobody dies here: a beaten cultist throws off his hood and runs. With everybody down or away the round starts over, and one broken mirror stands again.
+ * Nobody dies here: a beaten cultist throws off his hood and runs. With everybody down the round starts over; with everybody away, one broken mirror stands again too.
  * The place is a SunSite, so that the fight stands wherever a story puts a pit. why: design/2026-12-30-the-priest-in-the-light
  */
 import { ARCH } from './archetypes';
@@ -51,8 +51,8 @@ export const SUN = {
   priest: 0.8,
   /** One who has had enough: u/s he runs, and the longest he does, s. */
   runs: { speed: 6.4, most: 9 },
-  /** It begins this many u from the pit's middle; u that is away, s of that, and with everybody down, till the round starts over; s after it is won until the room does. */
-  begins: 19, leaves: 40, away: 6, down: 2.5, won: 26,
+  /** It begins this many u from the pit's middle, or once a mirror or its priest is hurt; u that is away, s of that, and with everybody down, till the round starts over; s after it is won until the room does. */
+  begins: 19, leaves: 32, away: 6, down: 2.5, won: 26,
   /** s from the end until the lid lies shut, and that it takes. */
   lid: { from: 1, takes: 4 },
 } as const;
@@ -77,7 +77,7 @@ const S = {
   /** Per mirror: its body + 1, and its priest's; it has been broken; it came cracked; ticks its light has been stopped. */
   mirror: 15, by: 15 + MIRRORS, broken: 15 + 2 * MIRRORS, cracked: 15 + 3 * MIRRORS, wall: 15 + 4 * MIRRORS,
   /** Per mark: ticks since he made it, or 0. */
-  mark: 15 + 5 * MIRRORS, said: 15 + 5 * MIRRORS + MARKS, size: 31 + 5 * MIRRORS + MARKS,
+  mark: 15 + 5 * MIRRORS, said: 15 + 5 * MIRRORS + MARKS, /** How often he has called light down. */ calls: 31 + 5 * MIRRORS + MARKS, size: 32 + 5 * MIRRORS + MARKS,
 } as const;
 const A = { hp: 0, max: 1, /** How far each mirror's light gets, u, and the pit's. */ reach: 2, turn: 3 + MIRRORS, mark: 4 + MIRRORS, size: 4 + MIRRORS + MARKS * 2 } as const;
 /** `ran`: per body, the ticks since a cultist threw off his hood; `was`: what he was. */
@@ -232,7 +232,7 @@ function callsLight(w: World, row: number): void {
   const q = st(w), b = w.bodies, i = q[S.priest] - 1, who: number[] = [];
   for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s)) who.push(s);
   if (!who.length) return;
-  const n = Math.floor(w.clock[0] / 60), s = who[n % who.length], dx = b.x[s] - b.x[i], dy = b.y[s] - b.y[i], d = len(dx, dy) || 1;
+  const n = q[S.calls]++, s = who[n % who.length], dx = b.x[s] - b.x[i], dy = b.y[s] - b.y[i], d = len(dx, dy) || 1;
   b.face[i] = atan2Turns(dy, dx);
   for (let k = 0; k < row; k++) marks(w, b.x[s] + (dx / d) * SUN.falls.apart * k, b.y[s] + (dy / d) * SUN.falls.apart * k);
   if (row === 1 && who.length > 2) { const o = who[(n + 1) % who.length]; marks(w, b.x[o], b.y[o]); }
@@ -286,7 +286,12 @@ function recount(w: World): void {
   const { state: q, at } = w.sun!, was = by(SUN.party, w);
   q[S.party] = partyNow(w);
   const k = by(SUN.party, w) / was; at[A.max] *= k; at[A.hp] *= k;
+  shows(w);
 }
+/** His body has 1 more than is left of him, so that no blow kills it. */
+function shows(w: World): void { const { state: q, at } = w.sun!, i = q[S.priest] - 1; if (i >= 0) { w.bodies.maxHp[i] = at[A.max]; w.bodies.hp[i] = at[A.hp] + 1; } }
+/** What is left of him after this tick's blows. */
+const left = (w: World): number => Math.min(w.sun!.at[A.hp], w.bodies.hp[st(w)[S.priest] - 1] - 1);
 function raises(w: World, site: SunSite, k: number): void {
   const q = st(w), m = site.mirrors[k], p = site.posts[k], hp = SUN.mirror * by(SUN.party, w);
   const i = calls(w, ARCH.mirror, m.x, m.y, { hp, face: atan2Turns(site.dais.y - m.y, site.dais.x - m.x) });
@@ -310,7 +315,7 @@ export function setSun(w: World, site: SunSite, p: number, stand = p === SUN_PHA
   q[S.priest] = calls(w, ARCH.sunpriest, site.dais.x, site.dais.y, { hp: at[A.max], face: 0.25 }) + 1;
   for (let k = 0; k < MIRRORS; k++) { q[S.cracked + k] = (cracked >> k) & 1; if (stand & (1 << k)) raises(w, site, k); else q[S.broken + k] = 1; }
   if (p === SUN_PHASE.waits) momentAgain(w, MOMENTS_HERE); else q[S.lotT] = T(SUN.lot.rest - 3);
-  tickLight(w, site); holdsHim(w, site);
+  shows(w); tickLight(w, site); holdsHim(w, site);
 }
 /** Everything stops for him, if it can; if not he says it all the same. */
 function acts(w: World, name: MomentName, line: number): void {
@@ -329,18 +334,18 @@ function holdsHim(w: World, site: SunSite): void {
 
 function light(w: World, site: SunSite): void {
   const { state: q, at } = w.sun!, b = w.bodies, i = q[S.priest] - 1;
-  let left = 0;
+  let up = 0;
   for (let k = 0; k < MIRRORS; k++) {
     const m = q[S.mirror + k] - 1;
     if (m < 0) continue;
-    if (b.hp[m] > 1) { left++; b.frozen[m] = b.stun[m] = b.down[m] = b.wet[m] = b.chill[m] = b.root[m] = 0; b.x[m] = site.mirrors[k].x; b.y[m] = site.mirrors[k].y; continue; }
+    if (b.hp[m] > 1) { up++; b.frozen[m] = b.stun[m] = b.down[m] = b.wet[m] = b.chill[m] = b.root[m] = 0; b.x[m] = site.mirrors[k].x; b.y[m] = site.mirrors[k].y; continue; }
     b.kind[m] = KIND.none; q[S.mirror + k] = 0; q[S.broken + k] = 1; q[S.by + k] = 0;
     note(w, EV.mirrorBreaks, site.mirrors[k].x, site.mirrors[k].y, k); burst(w, site.mirrors[k].x, site.mirrors[k].y, EL.fire, 1.6); say(w, SAYS.brass);
   }
-  if (!left) { recount(w); at[A.hp] = Math.min(at[A.hp], b.hp[i]); goTo(w, SUN_PHASE.edge); q[S.lit] = q[S.fallT] = 0; q[S.restT] = T(SUN.holds.rest - 4); return; }
+  if (!up) { at[A.hp] = Math.max(at[A.max] * SUN.half, left(w)); recount(w); goTo(w, SUN_PHASE.edge); q[S.lit] = q[S.fallT] = 0; q[S.restT] = T(SUN.holds.rest - 4); return; }
   const half = at[A.max] * SUN.half;
-  if (at[A.hp] > half && b.hp[i] <= half) say(w, SAYS.more);
-  at[A.hp] = Math.max(half, Math.min(at[A.hp], b.hp[i]));
+  if (at[A.hp] > half && left(w) <= half) say(w, SAYS.more);
+  at[A.hp] = Math.max(half, left(w));
   if (q[S.t] === T(12)) say(w, SAYS.safe);
   if (++q[S.fallT] >= T(SUN.falls.rest) && canAct(w, i)) { q[S.fallT] = 0; callsLight(w, 1); }
   fetches(w, site);
@@ -352,7 +357,7 @@ function edge(w: World, site: SunSite): void {
   if (q[S.t] === 1) acts(w, 'sunDown', SAYS.down);
   fetches(w, site);
   if (i < 0) return;
-  at[A.hp] = Math.max(0, Math.min(at[A.hp], b.hp[i] - 1));
+  at[A.hp] = Math.max(0, left(w));
   if (at[A.hp] <= 0) { won(w); return; }
   const s = nearest(w, b.x[i], b.y[i]);
   q[S.holdT]++;
@@ -377,11 +382,12 @@ function won(w: World): void {
 }
 const raise = (w: World): void => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.downed[s]) getUp(w, s, 1); };
 
-/** The round once more: what is broken stays so, but for one mirror that they have set up again. */
-function again(w: World, site: SunSite): void {
+/** The round once more: what is broken stays so, but for one mirror that they have had time to set up again if the party went `away`. */
+function again(w: World, site: SunSite, away: boolean): void {
   const q = st(w), p = q[S.phase];
   let stand = 0, cracked = 0, up = -1;
   for (let k = 0; k < MIRRORS; k++) { if (q[S.mirror + k]) stand |= 1 << k; else if (up < 0) up = k; if (q[S.cracked + k]) cracked |= 1 << k; }
+  if (!away) up = -1;
   if (p === SUN_PHASE.light && up >= 0) stand |= 1 << up;
   setSun(w, site, p, p === SUN_PHASE.edge ? 0 : stand, cracked);
   if (p === SUN_PHASE.light && up >= 0) { note(w, EV.mirrorUp, site.mirrors[up].x, site.mirrors[up].y, up); say(w, SAYS.again); }
@@ -389,7 +395,7 @@ function again(w: World, site: SunSite): void {
 
 /** Once a tick. True on the tick the room should begin again. */
 export function tickSun(w: World, site: SunSite): boolean {
-  const { state: q, at } = w.sun!, b = w.bodies;
+  const q = st(w), b = w.bodies;
   q[S.t]++;
   tickRuns(w, site);
   let up = false, near = false, out = false, played = false, rises = false; // (rises: one alone who gets up by themselves)
@@ -400,16 +406,16 @@ export function tickSun(w: World, site: SunSite): boolean {
   }
   if (q[S.phase] === SUN_PHASE.waits) {
     tickLight(w, site); holdsHim(w, site);
+    for (let k = 0; k < MIRRORS; k++) { const m = q[S.mirror + k] - 1, c = q[S.by + k] - 1; out ||= (m >= 0 && b.hp[m] < b.maxHp[m] * (q[S.cracked + k] ? SUN.cracked : 1) - 0.5) || (c >= 0 && b.hp[c] < b.maxHp[c] - 0.5); }
     if (out) { recount(w); goTo(w, SUN_PHASE.light); q[S.lotT] = T(SUN.lot.rest - 3); acts(w, 'sunLit', SAYS.spare); }
     return false;
   }
   if (q[S.phase] === SUN_PHASE.won) { if (q[S.t] === T(SUN.lid.from + SUN.lid.takes)) note(w, EV.lidCloses, site.pit.x, site.pit.y); return q[S.t] > T(SUN.won); }
   q[S.away] = near || !up ? 0 : q[S.away] + 1; q[S.down] = allDown(w) || (!up && !rises) ? q[S.down] + 1 : 0;
-  if (q[S.down] > T(SUN.down) || q[S.away] > T(SUN.away)) { raise(w); forgetFalls(w); again(w, site); return false; }
+  if (q[S.down] > T(SUN.down) || q[S.away] > T(SUN.away)) { raise(w); forgetFalls(w); const away = q[S.down] <= T(SUN.down); again(w, site, away); return false; }
   if (q[S.phase] === SUN_PHASE.light) light(w, site); else edge(w, site);
   tickMarks(w); holdsHim(w, site); tickLight(w, site);
-  const i = q[S.priest] - 1;
-  if (i >= 0 && sunOn(w)) { b.maxHp[i] = at[A.max]; b.hp[i] = at[A.hp] + 1; }
+  if (sunOn(w)) shows(w);
   return false;
 }
 /** Where one of his people goes and waits, or undefined: it fights. He himself goes round the pit's edge, to where the nearest wizard is. */

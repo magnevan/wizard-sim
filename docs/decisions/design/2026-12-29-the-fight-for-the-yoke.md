@@ -5,7 +5,7 @@ topic: World, map and story
 ---
 # The yoke is fought with the bell
 
-The last fight of the story of the long furrow, in the yard of its test room (`#furrow`): three rounds against what sits on the ox's neck, in the frame of [the taken](2026-12-28-the-taken.md).
+The last fight of the story of [the long furrow](2026-12-29-the-long-furrow.md), at Turid's farm on its land and in the yard of its test room (`#furrow`): three rounds against what sits on the ox's neck, in the frame of [the taken](2026-12-28-the-taken.md).
 
 **Decision, to try.**
 - **The bell is the tool.** He pulls towards it wherever it lies, hangs or is carried. The root behind him comes taut and only then can it be cut. No spell hurts him, and the yoke can't be hurt while a root holds.

@@ -48,8 +48,10 @@ export function quarrelLine(w: World): FolkLine | undefined {
 /** The highwaymen keep to their doors. */
 function door(w: World, i: number): [number, number] | undefined {
   if (w.bodies.arch[i] !== ARCH.highwayman || !ofStreet(w, i)) return undefined;
-  const s = STOPS[STREET], n = w.trip!.place[i], at = (n < s.who.length ? s.who[n] : s.more[n - s.who.length])?.[0], m = at === undefined ? undefined : markerOf(w.def, at);
-  return m && [m.x, m.y];
+  const s = STOPS[STREET], n = w.trip!.place[i], more = n - s.who.length;
+  const m = markerOf(w.def, (more < 0 ? s.who[n] : s.more[more % s.more.length])[0]);
+  // (a big party meets more of them, who share a door: one beside the other)
+  return m && [m.x + (more < 0 ? 0 : 1.4 * (Math.floor(more / s.more.length) % 4)), m.y];
 }
 
 /** A lake's mode with its tenants in it. */

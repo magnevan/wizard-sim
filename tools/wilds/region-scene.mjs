@@ -458,9 +458,9 @@ const TARN = trouble.name === 'lake' ? 10.2 : 8.6, tarn = trouble.name === 'war'
 /** The lake that the arms hold open: its floor lies under its shore by more than a shelf (lake-ground.mjs). What lies at a point of it, or null. */
 const lake = spot.lake, bed = (x, y) => {
   if (!lake) return null;
-  // (the road and its grass go half the way down either ramp, and end in a crooked line)
+  // (the village's road is paved down either ramp, and the road over the land ends where its paving starts)
   const p = x - lake.x, q = y - lake.y, far = Math.abs(p);
-  return Math.abs(q) <= 4.5 && far < 55 && far > 47.5 + 1.8 * Math.sin(q * 1.3 + p * 0.02) ? null : bedAt(p, q);
+  return Math.abs(q) <= 4.5 && far < 56 && far > (p < 0 ? 42 : 40) ? 'S' : bedAt(p, q);
 };
 /** The hole in the ground that the cult has dug. Is (x, y) in it? */
 const hole = trouble.name === 'cult' ? spot.pit : null, inHole = (x, y) => !!hole && dist([hole.x, hole.y], [x, y]) < PIT.rim;
@@ -629,9 +629,9 @@ for (let k = 0; k < N; k++) {
   if (inHole(X(k), Y(k))) { kind[k] = 'P'; continue; }
   if (!walk[k]) { kind[k] = wet[k] && openD[k] < 80 ? 'W' : openD[k] > WOOD ? 'F' : veils(k) ? 'B' : 'T'; continue; }
   if (bridged(k)) { kind[k] = 'D'; continue; }
+  const p = [X(k), Y(k)], own = bed(...p); if (own) { kind[k] = { B: 'E', K: 'G', S: 'S' }[own] ?? 'Q'; continue; }
   if (kind[k] === 'R' || kind[k] === 'C') continue;
-  const p = [X(k), Y(k)]; kind[k] = 'G';
-  const own = bed(...p); if (own) { kind[k] = { B: 'E', K: 'G' }[own] ?? 'Q'; continue; }
+  kind[k] = 'G';
   if (spots.some((s) => (s.track && s !== lake && s !== hole && dist([s.x, s.y], p) < s.r + 1) || ((s.id === 'town' || hubs.includes(s)) && dist([s.x, s.y], p) < 13))) kind[k] = 'C';
   if (roadD[k] < 2.7) kind[k] = trackD[k] < 1.9 ? 'C' : trackD[k] < 2.7 ? kind[k] : 'R';
   if (lanes.some(({ h, l }) => dist([h.x, h.y], p) < h.r - 2 && l.some((q) => dist(q, p) < 2.3))) kind[k] = 'R';
@@ -671,7 +671,7 @@ const SHOWS = 18, DRY = 8, ENDS = 40;
 }
 
 const MAT = { E: ['lakebed', 'the floor of the lake', 'earth', true], Q: ['drowned', 'old paving in the lake', 'weathered', true], S: ['oldroad', 'the old road', 'oldroad', true], G: ['ground', 'the open ground', 'meadow', true], T: ['wood', 'the wood', 'meadow'], B: ['bank', 'the open bank', 'meadow'], F: ['far', 'the wood nobody sees into', 'woods'], W: ['water', 'the water', 'water'], D: ['bridge', 'a bridge', 'deck', true], M: ['stone-bridge', 'a stone bridge', 'paving', true], P: ['pit', 'the pit', 'hidden'] };
-const GLYPHS = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψω'], seen = new Map(), terraces = [], corners = [];
+const GLYPHS = [...'0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzαβγδεζηθικλμνξοπρστυφχψωбгджзийклпфцчшщъыьэюя'], seen = new Map(), terraces = [], corners = [];
 for (const [key] of [...[...new Map(Array.from({ length: N }, (_, k) => [groundOf(k), rank(k)]))].sort((a, b) => a[1] - b[1]), ...new Map(decks.map((d) => [`${d.stone ? 'M' : 'D'}${d.e.level[d.i]}`]))]) {
   const [slug, what, mat, on] = MAT[key[0]], lv = +key.slice(1);
   if (!GLYPHS[seen.size]) throw new Error('more grounds than letters');

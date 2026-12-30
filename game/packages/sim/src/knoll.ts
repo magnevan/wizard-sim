@@ -43,6 +43,7 @@ export function onKnoll(w: World, x: number, y: number, r = 0): boolean {
 /** Before the lake's own tick: whether the knoll's foot and its bit of the road are dry. */
 export function tickKnoll(w: World): void {
   const q = w.lake!.knoll, f = KNOLL.foot, x = lakeX(w, f.x), y = lakeY(w, f.y), b = w.bodies, phase = w.trip!.stops[STOP * STOP_SLOTS];
+  const fresh = !dryNow(w, DRY.knoll).kind;
   layDisc(w, DRY.knoll, x, y, f.r);
   let near = false;
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && len(b.x[s] - x, b.y[s] - y) < KNOLL.near) near = true;
@@ -54,14 +55,15 @@ export function tickKnoll(w: World): void {
   else if (q[S.does] === KNOLL_DOES.in && q[S.t] >= T(KNOLL.stays)) goes(KNOLL_DOES.dry);
   const floods = q[S.does] === KNOLL_DOES.in;
   // (a first tick finds it open)
-  if (!floods && dryNow(w, DRY.knoll).open === 0 && q[S.t] <= 1) openTo(w, DRY.knoll, 1, true); else openTo(w, DRY.knoll, floods ? 0 : 1);
+  if (fresh) openTo(w, DRY.knoll, 1, true); else openTo(w, DRY.knoll, floods ? 0 : 1);
   // the road: only while its lane lies where it belongs, for the arm on the shore is somebody's to turn
   const arm = armNow(w, ARM.shore), home = arm.there && Math.abs(angleDiff(arm.a, 0.5)) < 0.01 && !arm.held, wide = KNOLL.road[1] - KNOLL.road[0];
-  q[S.gap] = Math.max(0, Math.min(wide, q[S.gap] + ((floods && home ? 1 : -1) * KNOLL.runs) / 60));
+  // (once somebody has hold of the arm the lane is whole again at once, or all of the road west of the water would go under with it)
+  q[S.gap] = home ? Math.max(0, Math.min(wide, q[S.gap] + ((floods ? 1 : -1) * KNOLL.runs) / 60)) : 0;
   // (what lies beyond the water is a lane of its own meanwhile)
   const west = arm.x - lakeX(w, 0) - LAKE.road.long;
   layBox(w, DRY.west, lakeX(w, west), lakeY(w, 0), 0, LAKE.road.half, KNOLL.road[0] - west);
-  openTo(w, DRY.west, q[S.gap] > 0 && home ? 1 : 0, true);
+  openTo(w, DRY.west, q[S.gap] > 0 ? 1 : 0, true);
 }
 /** u of the lane of the shore's arm that are dry: all of it but while the water is in by the knoll. */
 export function roadLong(w: World): number {

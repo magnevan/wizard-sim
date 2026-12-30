@@ -9,7 +9,7 @@ import { upTree } from './view3d/villagers';
 import { placeSpeech, type Rect, type Side } from './speech-place';
 
 /** What somebody out there says to these seats: he who calls the dead before the people round him, and those before goblins at their packing. */
-export const folkSay = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? folkLine(w, seats) ?? stopLine(w, seats) ?? yokeLine(w) ?? classLine(w) ?? (nearWar(w, seats) ? sledgeLine(w) : undefined) ?? lakeLine(w) ?? (nearSun(w, seats) ? sunLine(w) : undefined) ?? oathLine(w);
+export const folkSay = (w: World, seats: readonly number[]): FolkLine | undefined => wardedLine(w, seats) ?? folkLine(w, seats) ?? stopLine(w, seats) ?? yokeLine(w) ?? classLine(w) ?? (nearWar(w, seats) ? sledgeLine(w) : undefined) ?? lakeLine(w, seats) ?? (nearSun(w, seats) ? sunLine(w) : undefined) ?? oathLine(w);
 
 const CSS = `
 .speech { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; user-select: none; opacity: 0; transition: opacity .15s;

@@ -53,8 +53,8 @@ export const nearLake = (w: World, seats: readonly number[]): boolean => !!w.lak
 export const lakeAgain = (w: World): void => { if (inLakeTale(w) && landlordNow(w)!.does !== LORD.beaten) landlordRests(w); };
 
 /** Who calls from the church tower as the fight begins: he has seen him in the water. */
-export function lakeLine(w: World): FolkLine | undefined {
-  if (!inLakeTale(w)) return undefined;
+export function lakeLine(w: World, seats: readonly number[]): FolkLine | undefined {
+  if (!inLakeTale(w) || !nearLake(w, seats)) return undefined;
   const other = knollLine(w) ?? quarrelLine(w); if (other) return other;
   const n = landlordNow(w)!, tower = marker(w, 'reidar-0');
   if (!tower || n.round || n.does === LORD.quiet || n.share < 1 || n.does > LORD.wave) return undefined;

@@ -57,7 +57,7 @@ export function layLake({ mark, house, put, loose, changes }, rnd) {
   house('village-hut', -24, 12, 'N', 'a small house across the street');
   house('village-hut', -14, 12, 'N', 'another across the street');
   house('lake-church', 14, -30, 'S', 'the church', 'lake-church');
-  put('dress.washing-line', -24, 6); put('dress.barrel', -12.8, -5.6); put('dress.crates', -23.2, -6); put('dress.bench', -4.4, -5.8);
+  put('dress.washing-line', -24, 6); put('dress.barrel', -12.8, -5.6); put('dress.crates', -23.2, -6); put('dress.bench', -3.2, -5);
   put('dress.planter-bowl', 8.4, -20.4); put('dress.planter-bowl', 19.6, -20.4);
   changes('dress.fallen-bed', -17, 6); put('dress.trunks', -28.5, 6);
   // what the lake left on its floor

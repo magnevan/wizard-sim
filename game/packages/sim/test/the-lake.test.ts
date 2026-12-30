@@ -1,6 +1,6 @@
 /** The lake (land-tales.ts `lake`, lakeside.ts): the drowned village on its land, among the land's other stops, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import { loadNow, DEN, SURF, bedNow, bedOf, cellAt, touchWater, EL, wading, KNOLL, KNOLL_DOES, knollNow, onKnoll, underWater, PIKE_DOES, WALL, pikeNow, pikeSafe, ARCH, ARM, TEAM, quarrelling, KIND, LAKE, LORD, MAX_BODIES, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, airAt, armNow, folkLine, hashWorld, inLakeTale, isLandlord, lakeLine, lakeX, lakeY, landlordNow, markerOf, moment, nearLake, restore, snapshot, squareX, squareY, step, stopLine, stopPhase, taleEnded, type PlayerInput, type Room, type World } from '../src';
+import { DRY, dryNow, loadNow, DEN, SURF, bedNow, bedOf, cellAt, touchWater, EL, wading, KNOLL, KNOLL_DOES, knollNow, onKnoll, underWater, PIKE_DOES, WALL, pikeNow, pikeSafe, ARCH, ARM, TEAM, quarrelling, KIND, LAKE, LORD, MAX_BODIES, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, airAt, armNow, folkLine, hashWorld, inLakeTale, isLandlord, lakeLine, lakeX, lakeY, landlordNow, markerOf, moment, nearLake, restore, snapshot, squareX, squareY, step, stopLine, stopPhase, taleEnded, type PlayerInput, type Room, type World } from '../src';
 import { len } from '../src/geom';
 import { landlordRested } from '../src/landlord';
 import { stonesFight } from '../src/trip';
@@ -17,7 +17,7 @@ function hold(w: World, at: { x: number; y: number }, secs: number, done: () => 
   const said: string[] = [], b = w.bodies;
   for (let t = 0; t < Math.round(secs * 60) && !done(); t++) {
     b.hp[0] = b.maxHp[0]; b.x[0] = at.x; b.y[0] = at.y; b.downed[0] = 0; step(w, still);
-    const l = folkLine(w, [0]) ?? stopLine(w, [0]) ?? lakeLine(w), text = l && `${l.who}: ${l.text}`; if (text && !said.includes(text)) said.push(text);
+    const l = folkLine(w, [0]) ?? stopLine(w, [0]) ?? lakeLine(w, [0]), text = l && `${l.who}: ${l.text}`; if (text && !said.includes(text)) said.push(text);
   }
   return said;
 }
@@ -132,6 +132,36 @@ describe('the lake on its land', () => {
     // it goes again, and the road is whole
     hold(w, top, 8, () => does() === KNOLL_DOES.dry); hold(w, top, 2.5);
     for (let x = -50; x <= 50; x++) expect(wet(x, 0), `${x}`).toBe(false);
+  });
+  it('keeps the rest of the road dry when a friend takes the arm while the knoll is flooded, and lets the water draw back again', () => {
+    const w = land(2), b = w.bodies, top = { x: lakeX(w, 42), y: lakeY(w, -19) }, arm = armNow(w, ARM.shore), open = (): number => dryNow(w, DRY.knoll).open;
+    b.x[1] = lakeX(w, 70); b.y[1] = lakeY(w, 0); hold(w, { x: lakeX(w, 60), y: lakeY(w, 4) }, 1);
+    hold(w, top, 30, () => knollNow(w).does === KNOLL_DOES.in); hold(w, top, 2); expect(underWater(w, lakeX(w, 38), lakeY(w, 0))).toBe(true);
+    let held = false, wet = 0;
+    for (let t = 0; t < 120; t++) { b.hp[1] = b.maxHp[1]; b.x[1] = arm.x; b.y[1] = arm.y + 1; b.face[1] = 0.5; hold(w, top, 1 / 60); held ||= armNow(w, ARM.shore).held; if (Math.abs(armNow(w, ARM.shore).a - 0.5) < 0.005) for (let x = -50; x < 28; x += 3) if (underWater(w, lakeX(w, x), lakeY(w, 0))) wet++; }
+    expect(held).toBe(true); expect(wet).toBe(0);
+    // (nothing of the foot opens in one step)
+    let was = open(), most = 0; for (let t = 0; t < 60 * 9; t++) { hold(w, top, 1 / 60); most = Math.max(most, open() - was); was = open(); }
+    expect(was).toBe(1); expect(most).toBeLessThan(0.2);
+  });
+  it('leaves friends in another fight where they are while one is up at the church with him, and takes who is in the square', () => {
+    const w = land(3), b = w.bodies; begun(w);
+    const put = (s: number, x: number, y: number): void => { b.hp[s] = b.maxHp[s]; b.downed[s] = 0; b.x[s] = lakeX(w, x); b.y[s] = lakeY(w, y); }, up = (s: number): boolean => b.y[s] < lakeY(w, -14) && b.x[s] < lakeX(w, 31.5);
+    for (let t = 0; t < 60 * 20 && !(now(w).round === 0 && !moment(w) && now(w).does > LORD.grips); t++) { put(1, -10, 0); put(2, 34, -11); hold(w, square(w), 1 / 60); }
+    bleeds(w);
+    for (let t = 0; t < 60 * 20 && now(w).round < 1; t++) { put(1, -10, 0); put(2, 34, -11); b.hp[0] = b.maxHp[0]; step(w, still); }
+    for (let t = 0; t < 60 * 8; t++) { b.hp.fill(200, 0, 3); step(w, still); }
+    expect([0, 1, 2].map(up)).toEqual([true, false, false]);
+  });
+  it('has the tower call to those who are at the lake, and to nobody else', () => {
+    const w = land(2), b = w.bodies, top = { x: lakeX(w, 42), y: lakeY(w, -19) }; b.x[1] = lakeX(w, -150); b.y[1] = lakeY(w, 0);
+    hold(w, top, 20, () => knollNow(w).does === KNOLL_DOES.rings); expect(lakeLine(w, [0])?.text).toMatch(/bell/); expect(lakeLine(w, [1])).toBeUndefined();
+  });
+  it('has the pike\'s stop won once its goblins are beaten and everybody has walked past it', () => {
+    const w = land(), b = w.bodies, at = m(w, 'lakepike'); hold(w, { x: at.x - 24, y: at.y }, 1); hold(w, { x: at.x - 9, y: at.y }, 1);
+    const n = STOPS.findIndex((q) => q.id === 'lakepike') + 1, beats = (x: number, secs: number): void => { for (let t = 0; t < secs; t++) { for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] !== ARCH.pike && w.trip!.stop[i] === n) b.hp[i] = 0; hold(w, { x, y: at.y }, 1); } };
+    beats(at.x - 9, 6); expect(stopPhase(w, 'lakepike')).toBe(STOP_PHASE.fight);
+    beats(at.x + 25, 12); expect(stopPhase(w, 'lakepike')).toBe(STOP_PHASE.won); expect(pikeNow(w)).not.toBeNull();
   });
   it('drowns the goblins who are kept off the knoll', () => {
     const w = land(), b = w.bodies, top = { x: lakeX(w, 38), y: lakeY(w, -17) }, wl = w.walls; hold(w, { x: lakeX(w, 60), y: lakeY(w, 4) }, 1);

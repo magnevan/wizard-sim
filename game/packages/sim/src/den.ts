@@ -44,14 +44,18 @@ export function tickDen(w: World): void {
   const b = w.bodies, phase = w.trip!.stops[STOP * STOP_SLOTS];
   if (phase < STOP_PHASE.fight) w.lake!.beds.fill(0);
   if (phase === STOP_PHASE.ahead || phase === STOP_PHASE.won) return;
+  let on = 0;
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
     const k = bedOf(w, i);
     if (k < 0) continue;
+    on |= 1 << k;
     if (!alive(w, i)) { w.lake!.beds[k] = 1; continue; }
     if (len(b.kx[i], b.ky[i]) > DEN.shove) { w.lake!.beds[k] = 1; continue; }
     const d = bedNow(w, k)!;
     b.x[i] = d.x; b.y[i] = d.y; b.vx[i] = b.vy[i] = 0;
   }
+  // (whose body is gone already has left it too)
+  if (phase === STOP_PHASE.fight) for (let k = 0; k < DEN.beds; k++) if (!(on & (1 << k))) w.lake!.beds[k] = 1;
 }
 
 /** A lake's mode with the old den in it. */

@@ -59,6 +59,7 @@ import { moment, momentNow, momentWaits, newMoment } from './moment';
 import { newTired, setTired, tickTired } from './tired';
 import { restart, STAG_PHASE, stagPhase } from './stag';
 import { fortFight, fortPhase, inWar, warAgain, withWar } from './war';
+import { pikeLeft } from './pike';
 import { inLakeTale, lakeAgain, lakeFight, lakePhase, withLake } from './lakeside';
 import { inSun, pitAgain, pitFight, pitPhase, spadeSpent, sunHour, sunLandLine, sunSlept, sunTurns, sunWelcomes, withSun } from './sun-land';
 import { townHushed, TOWNSFOLK } from './townsfolk';
@@ -747,7 +748,7 @@ function clearStop(w: World, k: number): void {
 /** How many of stop k are left, of one crew or of all. */
 function left(w: World, k: number, crew = -1): number {
   let n = 0;
-  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy && alive(w, i) && !standsBy(w.bodies.arch[i]) && (crew < 0 || placeOf(w, i)?.[2] === crew)) n++;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && w.bodies.kind[i] === KIND.enemy && alive(w, i) && !standsBy(w.bodies.arch[i]) && !pikeLeft(w, i) && (crew < 0 || placeOf(w, i)?.[2] === crew)) n++;
   return n;
 }
 

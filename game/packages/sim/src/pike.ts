@@ -46,13 +46,20 @@ export const isPike = (w: World, i: number): boolean => w.bodies.kind[i] === KIN
 /** Is it where nothing can touch it? */
 export const pikeSafe = (w: World, i: number): boolean => !!w.lake && isPike(w, i) && airAt(w, w.bodies.x[i], w.bodies.y[i]) < 0;
 
+/** Is a wizard near enough to its stretch of the road for it to hunt? */
+function seen(w: World): boolean {
+  const b = w.bodies;
+  for (let i = 0; i < MAX_SEATS; i++) if (alive(w, i)) { const x = b.x[i] - lakeX(w, 0); if (x > PIKE.from - PIKE.seen && x < PIKE.to + PIKE.seen && Math.abs(b.y[i] - lakeY(w, 0)) < PIKE.seen) return true; }
+  return false;
+}
+/** Has everybody gone past it? Then its stop doesn't wait for it (trip.ts), though it swims there still. */
+export const pikeLeft = (w: World, i: number): boolean => !!w.lake && isPike(w, i) && !seen(w);
 /** Who it is after: the nearest on its stretch of the road; -1 for nobody. */
 function meal(w: World, me: number): number {
   const b = w.bodies, q = w.lake!.pike;
-  let best = -1, near = Infinity, seen = false;
+  let best = -1, near = Infinity;
   // (it hunts goblins too, but only with a wizard near enough to see it)
-  for (let i = 0; i < MAX_SEATS; i++) if (alive(w, i)) { const x = b.x[i] - lakeX(w, 0); seen ||= x > PIKE.from - PIKE.seen && x < PIKE.to + PIKE.seen && Math.abs(b.y[i] - lakeY(w, 0)) < PIKE.seen; }
-  if (!seen) return -1;
+  if (!seen(w)) return -1;
   for (let i = 0; i < MAX_BODIES; i++) {
     if (i === me || !alive(w, i) || b.kind[i] === KIND.dummy || (i < MAX_SEATS && b.downed[i])) continue;
     const x = b.x[i] - lakeX(w, 0), y = b.y[i] - lakeY(w, 0);

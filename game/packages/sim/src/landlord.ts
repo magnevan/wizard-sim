@@ -487,13 +487,23 @@ function sweep(w: World, i: number): void {
     strike(w, i, s, W.hurts, W.throws, dx / d, dy / d);
   }
 }
-/** Round 2 is fought on the church's ground, and no dry way leads there: whoever is in the lake near it and isn't on it, or comes later, is put there. */
-const CARRIES = 30;
-function toChurch(w: World): void {
+/**
+ * Round 2 is fought on the church's ground, and no dry way leads there: whoever is in the square as it floods, or in the water round it later, is put there. Friends on the
+ * dry road or in another fight stay where they are, unless nobody at all is up there with him. In the test room everybody is put there.
+ */
+const CARRIES = 24;
+function toChurch(w: World, floods = false): void {
   const b = w.bodies, [x1, y1, x2, y2] = LAKE.high[0], off = LAKE.holds + 0.75;
+  const up = (s: number): boolean => { const x = b.x[s] - lakeX(w, 0), y = b.y[s] - lakeY(w, 0); return x > x1 - off && x < x2 + off && y > y1 - off && y < y2 + off; };
+  const is = (s: number): boolean => !!w.seats.active[s] && b.kind[s] === KIND.wizard;
+  let empty = true;
+  for (let s = 0; s < MAX_SEATS; s++) if (is(s) && up(s)) empty = false;
   for (let s = 0; s < MAX_SEATS; s++) {
-    const x = b.x[s] - lakeX(w, 0), y = b.y[s] - lakeY(w, 0);
-    if (!w.seats.active[s] || b.kind[s] !== KIND.wizard || (w.trip && (len(b.x[s] - squareX(w), b.y[s] - squareY(w)) > CARRIES || !inLake(w, b.x[s], b.y[s]))) || (x > x1 - off && x < x2 + off && y > y1 - off && y < y2 + off)) continue;
+    if (!is(s) || up(s)) continue;
+    if (w.trip) {
+      const far = len(b.x[s] - squareX(w), b.y[s] - squareY(w));
+      if (far > CARRIES || !inLake(w, b.x[s], b.y[s]) || !(empty || (floods && far < LAKE.square.r + 2) || airAt(w, b.x[s], b.y[s]) < 0)) continue;
+    }
     [b.x[s], b.y[s]] = safe(w, s); b.vx[s] = b.vy[s] = b.kx[s] = b.ky[s] = 0; w.lake!.under[s] = 0;
   }
 }
@@ -503,7 +513,7 @@ function flood(w: World): void {
   setArm(w, ARM.well, false);
   for (const k of [DRY.street, DRY.square, DRY.well, DRY.own]) openTo(w, k, 0, true);
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.arch[i] !== ARCH.landlord && ours(w, i) && airAt(w, b.x[i], b.y[i]) < 0) b.hp[i] = 0;
-  toChurch(w);
+  toChurch(w, true);
   note(w, EV.lakeFloods, squareX(w), squareY(w));
 }
 /** Whom his tenants go for: whoever has hold of the arm in the square. */

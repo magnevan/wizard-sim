@@ -157,7 +157,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
     // goblins on the road with somebody's bed, and what has fallen off it on the way
     bedbearers(s) {
       mark('bedbearers', ...beside(s, 0, 0)); marks(s, 'bedbearers-walk', [-20, -12, -4, 4, 12, 20].map((d) => [d, 0]), 0);
-      things(s, [['blankets', -7, 4.4, 0.8], ['toppled-chair', 9, 5, 0.8]]);
+      things(s, [['toppled-chair', 9, 5, 0.8]]);
     },
     carried(s) {
       mark('carried', ...beside(s, 0, 0));
@@ -283,9 +283,10 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       // on the bank past the pool, wherever there is room for it: the crate that the first arm came in
       const banks = [15.5, 17, 18.5].flatMap((r) => [0, 0.5, -0.5, 0.95, -0.95].map((a) => [Math.sin(a) * r, 14 + Math.cos(a) * r])), q = banks.find(([d, o]) => even(...beside(s, d, o), 4.4, false, 1.2) && put('dress.arm-crate', ...beside(s, d, o), 1.6, { keep: -9, level: 1.6, turn: 55, name: 'an empty crate, numbered 1' }));
       if (!q) throw new Error('no room for the empty crate');
+      bare(s, 8, q, [q[0] + 0.1, q[1]]);
       // (the tracks of whoever fetched what lay in it, away from the road)
       const [cx, cy] = beside(s, ...q), [mx, my] = beside(s, 0, 14), far = Math.hypot(cx - mx, cy - my), ox = (cx - mx) / far, oy = (cy - my) / far;
-      for (const side of [-0.6, 0.6]) objects.push({ id: `crate-tracks-${side < 0 ? 0 : 1}`, kind: 'wear', name: 'fresh wheel tracks', w: 0.5, pts: [[2.2, 1.5], [4.6, 2.6], [8, 2.4], [12, 0.6], [15, -2]].map(([d, o]) => at(cx + ox * d - oy * (o + side), cy + oy * d + ox * (o + side))) });
+      for (const side of [-0.95, 0.95]) objects.push({ id: `crate-tracks-${side < 0 ? 0 : 1}`, kind: 'wear', name: 'fresh wheel tracks', w: 0.9, pts: [[2.2, 1.5], [4.6, 2.6], [8, 2.4], [12, 0.6], [15, -2]].map(([d, o]) => at(cx + ox * d - oy * (o + side), cy + oy * d + ox * (o + side))) });
     },
     // two holes in the ice, tubs on a sled for the wagon's water, and whoever fetches it
     waterhole(s) {

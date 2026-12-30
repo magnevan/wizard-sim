@@ -14,6 +14,8 @@ export const WAR_MODELS = { lord: 'war-lord', reader: 'war-reader' } as const;
 const LASTS = { swing: 2, reach: 1.5, daze: 2.2, snatch: 2.6, sits: 1.2, pot: 2, reads: 4, stops: 2.4, home: 6 } as const, TAKES = 2.2;
 /** s after it is won that he sits down, and that he is given his pot. */
 export const SITS = 0.9, POT = 7.2;
+/** He sits turned this far towards his reader (radians): straight on, his legs hide behind his boots and he seems to stand. */
+export const ASIDE = 0.7;
 const SOUTH = Math.PI / 2, TAU = Math.PI * 2;
 
 const still = { lift: 0, lean: 0, away: [1, 0] as [number, number], flash: 0 };
@@ -43,7 +45,7 @@ export function warBodyFx(w: World, i: number, more: number): BodyFx | null {
   const clock = (w.clock[0] + more) / 60, m = moment(w), on = q.does !== SLEDGE_DOES.wreck ? BED : 0;
   if (i === q.lord) {
     const d = lordDoes(w, more, q);
-    return { ...still, lift: on, move: d.move, t: d.t, ...(d.move === 'idle' && !on ? { walk: 'whole' as const } : {}), ...(q.phase === SLEDGE_PHASE.won || d.move === 'snatch' ? { turn: south(w, i) } : {}) };
+    return { ...still, lift: on, move: d.move, t: d.t, ...(d.move === 'idle' && !on ? { walk: 'whole' as const } : {}), ...(q.phase === SLEDGE_PHASE.won || d.move === 'snatch' ? { turn: south(w, i) + (d.move === 'snatch' ? 0 : ASIDE) } : {}) };
   }
   if (i === q.reader) {
     const t = m ? m.t + more / 60 : 0, turn = m ? south(w, i) : 0;

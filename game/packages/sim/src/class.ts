@@ -3,8 +3,8 @@
  * cast with the splinters. He fights by the party's own rules: his Shield keeps everything out, and he can't cast through it.
  *
  *   LESSON  Three rows on three benches cast in turn: Water soaks, Cold freezes who is wet, Earth breaks who is frozen. Meanwhile he holds his
- *           Shield and saws. When nobody in a row can cast as its turn comes, or its rods are dark since its class was closed, he drops the
- *           Shield to do that step himself, and can be hurt until he has it up again.
+ *           Shield and saws. When half a row is broken off or gone as its turn comes, or its rods are dark since its class was closed, it falls out of step: the
+ *           class watches while he drops the Shield to do that step himself, and he can be hurt until he has it up again.
  *   PLACE   The floor he has prepared: turrets, glyphs, stone walls. He saws with half his mind on the Shield, so every hit drains it, Arcane
  *           most of all. When it breaks his turrets fall silent and he can be hurt until it is back. While somebody rings the bell, late pupils come down
  *           the ramps.
@@ -16,12 +16,13 @@
  * why: design/2026-12-30-he-fights-by-your-rules
  */
 import { ARCH, ARCHETYPES } from './archetypes';
-import { DEVICE, WALL, compile, type SpellSpec } from './compile';
+import { WALL, compile, type SpellSpec } from './compile';
 import { T } from './config';
 import { channelTick, clearLine, fireSpell } from './effects';
 import { EL, N_EL } from './elements';
 import type { FolkLine } from './folk';
 import { angleDiff, len } from './geom';
+import { hit, hitOpts, spellPayload } from './payload';
 import { payloadDamage } from './walls';
 import { MOMENTS, moment, momentNow } from './moment';
 import { getUp } from './rally';
@@ -30,12 +31,12 @@ import { allDown, forgetFalls, here, risesAlone } from './sink';
 import { spawnEnemy } from './spawn';
 import { castStructure } from './structures';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
-import { AI, EV, KIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TERRAIN, type World } from './world';
+import { AI, DEVICE, EV, KIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TERRAIN, type World } from './world';
 
 type Four = readonly [number, number, number, number];
 export const CLASS = {
   /** × his health (ARCHETYPES), pupils in a row, turrets, and how many late pupils may be about, for one to four wizards. */
-  party: [1, 1.55, 1.95, 2.3] as Four, row: [2, 3, 3, 4] as Four, turrets: [1, 2, 2, 3] as Four, late: [2, 4, 5, 6] as Four,
+  party: [1, 1.7, 2.2, 2.6] as Four, row: [2, 3, 3, 4] as Four, turrets: [1, 2, 2, 3] as Four, late: [2, 4, 5, 6] as Four,
   /** u from the crystal at which the fight begins, and at which nobody is there any more; s of that, and s of everybody down, till the round starts over; s after it is won until the room does. */
   begins: 14, leaves: 34, away: 6, down: 2.5, won: 14,
   /** u between two of a row. */
@@ -48,13 +49,13 @@ export const CLASS = {
    * The lesson, s: the first word, a row's turn, how long a row winds up, the rest after the third row. `spread`: u between two pupils' marks. `hits`: the damage that breaks
    * off one pupil's cast. `power`: of a row's spells, as a share of a wizard's. `both`: from so many wizards on, two rows cast at once.
    */
-  lesson: { first: 2.2, turn: 2.5, winds: 1, rests: 2.6, spread: 2.3, hits: 6, power: { water: 0.35, cold: 0.45, earth: 0.4 }, both: 4 },
+  lesson: { first: 2.2, turn: 2.5, winds: 1, rests: 2.6, spread: 2.3, hits: 6, power: { water: 0.35, cold: 0.3, earth: 0.4 }, both: 4 },
   /** Doing a step himself: s of wind-up, s of spraying Cold and how fast it turns (turns/s), s he stands open in all, and his spells' power. */
-  himself: { winds: 0.9, sprays: 2.4, turns: 0.09, open: 5.2, power: 0.7, rock: 0.85 },
+  himself: { winds: 0.9, sprays: 2.4, turns: 0.09, open: 7.5, power: 0.7, rock: 0.85 },
   /** The place he prepared: what his Shield stands for each wizard's worth of damage, how much Arcane's disruption counts, s without a hit until it mends and how much a s, s he is open once it breaks. */
-  place: { pool: 55, arcane: 1.6, mends: 3, mend: 6, open: 7, rocks: 2.2, rings: 8, first: 3, turret: 11 },
+  place: { pool: 70, arcane: 1.6, mends: 3, mend: 6, open: 7, rocks: 2.2, rings: 8, first: 3, turret: 11 },
   /** Everything he knows, s: he wards himself, throws rocks, brings chalk down, glows, and is spent. `lets`: the share he takes of what his ward is against; `guarded`: of all else, until he is spent. */
-  all: { wards: 1.2, rocks: 3, every: 1.3, chalk: 1.4, glow: 2.2, spent: 5.5, lets: 0.1, guarded: 0.45, falls: 3, chalkR: 1.7, chalkHurts: 1.6, blast: 15, burst: 3.4, rock: 1.25, pace: 3.2, ring: 5.6 },
+  all: { wards: 1.2, rocks: 3, every: 1.3, chalk: 1.4, glow: 2.2, spent: 5.5, lets: 0.1, guarded: 0.45, falls: 3, chalkR: 1.7, chalkHurts: 1.6, blast: 15, burst: 3.2, rock: 0.95, pace: 3.2, ring: 5.6 },
   /** The share of his health a round takes. */
   share: 1 / 3,
 } as const;
@@ -306,15 +307,16 @@ function tickCasts(w: World): void {
     b.face[i] = face;
     if (++q.cast[i] <= T(CLASS.lesson.winds)) continue;
     q.cast[i] = 0;
-    fireSpell(w, i, rowSpec(row), face, q.tx[i], q.ty[i], 0, { scale: PF_POWER[row], lasts: 0.35 });
+    fireSpell(w, i, rowSpec(row), face, q.tx[i], q.ty[i], 0, { scale: PF_POWER[row], lasts: 0.25 });
     w.events.push({ tick: w.clock[0], kind: 'note', who: i, x: b.x[i], y: b.y[i], x2: q.tx[i], y2: q.ty[i], ev: EV.pupilCasts, look: ROW_EL[row] });
   }
 }
-/** Has the row nobody who can cast: their rods are dark, or none of them is winding up? */
-const rowFails = (w: World, row: number): boolean => dark(w, row) || !inRow(w, row).some((i) => w.klass!.cast[i] > 0);
+/** A row casts together or not at all: does it fall out of step, its rods dark, or half of it broken off or gone? */
+const rowFails = (w: World, row: number): boolean => dark(w, row) || inRow(w, row).filter((i) => w.klass!.cast[i] > 0).length * 2 <= of(CLASS.row, w);
 function lesson(w: World, site: ClassSite): void {
   const q = w.klass!, st = q.state, l = CLASS.lesson, foes = party(w);
   const winds = T(l.winds), both = st[S.party] >= l.both;
+  if (st[S.open]) return; // (they watch him do it)
   st[S.beat]++;
   const row = Math.floor((st[S.beat] - T(l.first)) / T(l.turn)) + 1;
   if (row < 1) return;
@@ -345,7 +347,7 @@ function refill(w: World, site: ClassSite, row: number): void {
 /** He does row `row`'s step himself, with no Shield. */
 function himself(w: World, row: number): void {
   const st = w.klass!.state;
-  opens(w, CLASS.himself.open);
+  opens(w, CLASS.himself.open); w.klass!.cast.fill(0);
   st[S.self] = row; st[S.selfT] = 0;
   say(w, SAYS.himself, !(st[S.cycles] % 3));
 }
@@ -398,7 +400,7 @@ const WALLS: readonly (readonly [number, number, number, number])[] = [[-8.6, 9.
 const NAMES: Readonly<Record<number, 'earth' | 'cold' | 'fire' | 'lightning'>> = { [EL.earth]: 'earth', [EL.cold]: 'cold', [EL.fire]: 'fire', [EL.lightning]: 'lightning' };
 function prepares(w: World, site: ClassSite): void {
   const q = w.klass!, st = q.state, i = st[S.vidar] - 1, c = site.crystal;
-  q.at[A.poolMax] = CLASS.place.pool * (0.4 + 0.6 * st[S.party]); q.at[A.pool] = q.at[A.poolMax];
+  q.at[A.poolMax] = CLASS.place.pool * (0.1 + 0.9 * st[S.party]); q.at[A.pool] = q.at[A.poolMax];
   TURRETS.slice(0, of(CLASS.turrets, w)).forEach(([x, y, el]) => castStructure(w, i, compile(['sigil', NAMES[el]], 'force'), 0.25, c.x + x, c.y + y, c.x + x, c.y + y));
   GLYPHS.forEach(([x, y, el]) => castStructure(w, i, compile(['sigil', NAMES[el]], 'place'), 0.25, c.x + x, c.y + y, c.x + x, c.y + y));
   for (const [x1, y1, x2, y2] of WALLS) setPane(w, TERRAIN, WALL.rock, c.x + x1, c.y + y1, c.x + x2, c.y + y2, 999, EL.earth);
@@ -492,7 +494,7 @@ function lets(w: World, i: number): void {
   w.events.push({ tick: w.clock[0], kind: 'note', who: i, x: b.x[i], y: b.y[i], amount: a.blast, ev: EV.vidarBlast, look: EL.arcane });
 }
 /** A spell of his lands on wizard s alone. */
-function strikes(w: World, i: number, s: number, spec: SpellSpec, power: number): void { spellLands(w, i, s, spec, power); }
+function strikes(w: World, i: number, s: number, spec: SpellSpec, power: number): void { const p = spellPayload(spec), d = Math.max(1e-6, len(w.bodies.x[s] - w.bodies.x[i], w.bodies.y[s] - w.bodies.y[i])); hit(w, s, p, hitOpts(p, i, power, (w.bodies.x[s] - w.bodies.x[i]) / d, (w.bodies.y[s] - w.bodies.y[i]) / d)); }
 const boulder = compile(['earth'], 'force');
 /** Chalk on its way down lands: it hurts whoever stands there, and lies there for a while, for anybody to stand behind. */
 function tickChalk(w: World, i: number): void {
@@ -531,6 +533,7 @@ function roundOver(w: World, site: ClassSite): void {
   } else {
     goTo(w, CLASS_PHASE.won); st[S.ward] = 0; b.hp[i] = 1; at[A.hp] = 0;
     w.events.push({ tick: w.clock[0], kind: 'note', who: i, x: b.x[i], y: b.y[i], ev: EV.vidarBroken });
+    momentNow(w, 'staffBreaks', i);
     say(w, SAYS.end);
   }
 }

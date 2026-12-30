@@ -738,6 +738,8 @@ export const STRUCT = {
    */
   slabRing: 1.45, slabs: 3, slabAllowance: 1.25,
   turretInterval: 1.0, turretRange: 8,
+  /** s between the shots of a turret that an enemy laid (Vidar, class.ts). */
+  turretEnemy: 2.6,
   /** How far from a device's centre a burst still catches it. */
   deviceRadius: 0.5,
   /** A turret shot costs this share of its payload's runes, and fires uncharged, as your tap cast does. */

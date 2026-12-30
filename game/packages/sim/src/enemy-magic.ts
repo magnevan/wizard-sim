@@ -173,7 +173,7 @@ export function hitGlass(w: World, k: number, dmg: number, disrupt: number): voi
 
 /** Arcane of disruption `d` from body `src` lands on an area: the enemies' panes that reach into it (`inside`, asked at points along each) take it. Not those of `struck`, the bodies it hit: theirs have (disruptEnemy). */
 export function disruptPanes(w: World, src: number, d: number, struck: readonly number[], inside: (x: number, y: number) => boolean): void {
-  if (!w.magic || d <= 0 || w.bodies.team[src] === TEAM.enemies) return;
+  if (!(w.magic || w.klass) || d <= 0 || w.bodies.team[src] === TEAM.enemies) return;
   const wl = w.walls;
   for (let k = 0; k < MAX_WALLS; k++) {
     if (!isEnemyGlass(w, k) || struck.includes(wl.owner[k])) continue;

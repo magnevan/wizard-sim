@@ -1,5 +1,5 @@
 /** Vidar and his class, as "The evening class" has them move (sim class.ts). A clip a model hasn't got is left out, and it stands as it would. */
-import { ARCH, CLASS, CLASS_PHASE, KNOWS, ROW, castNow, classNow, isVidar, moment, rowOf, type ClassNow, type World } from '@wizard-sim/sim';
+import { ARCH, CLASS, CLASS_PHASE, KNOWS, ROW, castNow, classNow, isVidar, moment, rodNow, rowOf, type ClassNow, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
 export const CLASS_MODELS = { vidar: 'vidar', pupil: 'raider-hooded~pupil' } as const;
@@ -34,11 +34,12 @@ export function vidarDoes(w: World, q: ClassNow, more: number): { move: Move; t:
 export function classBodyFx(w: World, i: number, more: number): BodyFx | null {
   if (!w.klass) return null;
   if (isVidar(w, i)) { const q = classNow(w)!, d = vidarDoes(w, q, more); return { ...still, move: d.move, t: d.t, soft: 0.06, ...(d.move === 'idle' ? { walk: 'whole' as const } : {}), ...(q.phase === CLASS_PHASE.won ? { turn: south(w, i) } : {}) }; }
-  const row = rowOf(w, i);
+  const rod = rodNow(w, i), row = rod?.row ?? rowOf(w, i);
   if (!row || w.bodies.arch[i] !== ARCH.pupil) return null;
   // (they look round at the village, all of them, and then at him)
   const m = moment(w);
-  if (m?.name === 'slides') return { ...still, props: [], reach: [0, 1, -0.15, 0.2], glance: 0.9 * Math.min(1, Math.max(0, m.t - 0.5) * 2) * (i % 2 ? 1 : 0.7) };
+  if (rod?.fills) return { ...still, props: [], reach: [0, 1, 0.15 + 0.12 * Math.sin(w.clock[0] / 9 + i), 0.3], stoop: 0.12 };
+  if (m?.name === 'slides' && !rod) return { ...still, props: [], reach: [0, 1, -0.15, 0.2], glance: 0.9 * Math.min(1, Math.max(0, m.t - 0.5) * 2) * (i % 2 ? 1 : 0.7) };
   if (row === ROW.bell) return { ...still, props: [], reach: [0, 1, 0.9, 0] };
   if (row === ROW.late) return { ...still, props: [] };
   const c = castNow(w, i);

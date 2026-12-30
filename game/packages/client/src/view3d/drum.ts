@@ -19,6 +19,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DA, DRUM, DRUM_PHASE, DS, N_STRAW, STRAW_OUT, drumAt, drumLoose, drumStopped, flungBy, lineBegun, practiceDrum, type Flung, safeRadius, type World, SILENCE, T } from '@wizard-sim/sim';
 import { smokeMesh } from '../world/kit-smoke';
 import { drillModels } from './yard-models';
+import { programKey } from '../world/program-key';
 
 /** Heights (u): the drum's top (its model's, drill_props.py DRUM_H), and the arms, over everyone's heads. */
 const TOP = 2.5, ARM_Y = 3.3;
@@ -48,7 +49,7 @@ interface Wear { dead: { value: number }; hot: { value: number }; split: { value
 /** Lets a material show `wear`: its lit windows are those its emissive map marks. */
 function wearable(m: THREE.MeshStandardMaterial, wear: Wear): void {
   if (m.userData.wear) { Object.assign(m.userData.wear, wear); return; }
-  const box = (m.userData.wear = { ...wear }), before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  const box = (m.userData.wear = { ...wear }), before = m.onBeforeCompile, key = programKey(m);
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r);
     Object.assign(s.uniforms, { uDead: box.dead, uHot: box.hot, uSplit: box.split, uSpent: box.spent, uHue: { value: HOT }, uWarm: { value: WARM } });

@@ -3,6 +3,7 @@
  */
 import * as THREE from 'three';
 import { cloudedAs } from './kit-ground';
+import { programKey } from './program-key';
 
 /** u from the camera to what it looks at (view3d.ts sets it each frame), for the trunks that go up past it. */
 export const TRUNK_U = { tkFar: { value: 1e-3 } };
@@ -17,7 +18,7 @@ const THIN = `  float tkIn = smoothstep(${TRUNK_NEAR[0].toFixed(2)}, ${TRUNK_NEA
  * it thins out toward the camera, and its roots and foot stay.
  */
 export function tallTrunk(m: THREE.Material): THREE.Material {
-  const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  const prev = m.onBeforeCompile, key = programKey(m);
   m.onBeforeCompile = (sh, r) => {
     prev.call(m, sh, r);
     Object.assign(sh.uniforms, TRUNK_U);
@@ -46,7 +47,7 @@ const pairs = new WeakMap<THREE.Material, { depth: THREE.Material; lit: THREE.Ma
 export function trunkPair(m: THREE.Material): { depth: THREE.Material; lit: THREE.Material } {
   const have = pairs.get(m);
   if (have) return have;
-  const key = m.customProgramCacheKey.bind(m);
+  const key = programKey(m);
   const as = (name: string, fragment: (glsl: string) => string): THREE.Material => {
     const c = m.clone(); cloudedAs(m, c);
     c.onBeforeCompile = (sh, r) => { m.onBeforeCompile.call(m, sh, r); sh.fragmentShader = fragment(sh.fragmentShader); };

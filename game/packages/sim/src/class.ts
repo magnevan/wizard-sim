@@ -25,9 +25,10 @@ import { angleDiff, len } from './geom';
 import { hit, hitOpts, spellPayload } from './payload';
 import { payloadDamage } from './walls';
 import { MOMENTS, moment, momentNow } from './moment';
+import { canStand } from './nav';
 import { getUp } from './rally';
 import type { Rest } from './mode';
-import { allDown, forgetFalls, here, risesAlone } from './sink';
+import { allDown, forgetFall, here, risesAlone } from './sink';
 import { markerOf } from './room';
 import { spawnEnemy } from './spawn';
 import { castStructure } from './structures';
@@ -39,7 +40,7 @@ export const CLASS = {
   /** × his health (ARCHETYPES), pupils in a row, turrets, and how many late pupils may be about, for one to four wizards. */
   party: [1, 1.5, 1.9, 2.3] as Four, row: [2, 2, 3, 4] as Four, turrets: [1, 2, 2, 3] as Four, late: [2, 3, 4, 5] as Four,
   /** u from the crystal at which the fight begins, and at which nobody is there any more; s of that, and s of everybody down, till the round starts over; s after it is won until the room does. */
-  begins: 14, leaves: 34, away: 6, down: 2.5, won: 14,
+  begins: 14, leaves: 34, /** u from him that he and his class aim, on a land. */ reach: 45, away: 6, down: 2.5, won: 14,
   /** u between two of a row. */
   apart: 4,
   /** His Shield: its middle from the crystal's, how wide, of how many panes, and s it takes to stand again, in which it pushes whoever is inside out of it. */
@@ -51,12 +52,12 @@ export const CLASS = {
    * off one pupil's cast. `power`: of a row's spells, as a share of a wizard's. `both`: from so many wizards on, two rows cast at once.
    */
   lesson: { first: 2.2, turn: 2.5, winds: 1, rests: 2.6, spread: 2.3, hits: 6, power: { water: 0.35, cold: 0.3, earth: 0.4 }, both: 4 },
-  /** Doing a step himself: s of wind-up, s of spraying Cold and how fast it turns (turns/s), s he stands open in all, and his spells' power. */
-  himself: { winds: 0.9, sprays: 2.4, turns: 0.09, open: 7.5, power: 0.7, rock: 0.85 },
+  /** Doing a step himself: s of wind-up, s of spraying Cold and how fast it turns (turns/s), s he stands open in all, s between two spells meanwhile (while classes are closed), and his spells' power. */
+  himself: { winds: 0.9, sprays: 2.4, turns: 0.09, open: 7.5, every: 2.2, power: 0.7, rock: 0.7 },
   /** The place he prepared: what his Shield stands (× `party`), how much Arcane's disruption counts, s without a hit until it mends and how much a s, s he is open once it breaks. */
   place: { pool: 70, arcane: 1.6, mends: 3, mend: 6, open: 7, rocks: 2.2, rings: 8, first: 3, turret: 11 },
   /** Everything he knows, s: he wards himself, throws rocks, brings chalk down, glows, and is spent. `lets`: the share he takes of what his ward is against; `guarded`: of all else, until he is spent. */
-  all: { wards: 1.2, rocks: 3, every: 1.3, chalk: 1.4, glow: 2.2, spent: 5.5, lets: 0.1, guarded: 0.45, falls: 3, chalkR: 1.7, chalkHurts: 1.6, blast: 15, burst: 3.2, rock: 0.95, pace: 3.2, ring: 5.6 },
+  all: { wards: 1.2, rocks: 3, every: 1.3, chalk: 1.4, glow: 2.2, spent: 5.5, lets: 0.1, guarded: 0.45, falls: 3, chalkR: 1.7, chalkHurts: 1.6, block: 0.8, blast: 15, burst: 3.2, rock: 0.8, pace: 3.2, ring: 5.6 },
   /** The share of his health a round takes. */
   share: 1 / 3,
 } as const;
@@ -76,14 +77,19 @@ export interface ClassSite {
 const S = {
   phase: 0, t: 1, vidar: 2, party: 3, /** Closed classes, as bits (1 << row). */ closed: 4, /** Ticks into the lesson. */ beat: 5, /** The row whose turn it is, and the second one. */ turn: 6, turn2: 7,
   /** Ticks his Shield is down for yet; ticks until it stands. */ open: 8, rises: 9, /** The step he does himself (a row), and ticks into it. */ self: 10, selfT: 11,
-  hit: 12, bell: 13, ring: 14, does: 15, doesT: 16, ward: 17, away: 18, down: 19, line: 20, lineAt: 21, lineBy: 22, slices: 23, broke: 24, left: 25, spot: 26, cycles: 27, chalk: 28, said: 31, size: 52,
+  hit: 12, bell: 13, ring: 14, does: 15, doesT: 16, ward: 17, away: 18, down: 19, line: 20, lineAt: 21, lineBy: 22, slices: 23, broke: 24, left: 25, spot: 26, cycles: 27, chalk: 28, said: 31, /** Nobody is near its land (class-land.ts): the place is empty. */ asleep: 52, size: 53,
 } as const;
 const A = { hp: 0, max: 1, pool: 2, poolMax: 3, face: 4, ax: 5, ay: 6, x: 7, y: 8, chalk: 9, used: 16, size: 32 } as const;
-/** `state` and `at`: the slots above. Per body: `row` (ROW) and its place in it, where its spell will land, and its health as it began to cast. */
-export interface Klass { state: Int32Array; at: Float64Array; row: Uint8Array; place: Uint8Array; cast: Int32Array; tx: Float64Array; ty: Float64Array; was: Float64Array }
+/**
+ * `state` and `at`: the slots above. Per body: `row` (ROW) and its place in it, where its spell will land, and its health as it began to cast.
+ * Of a pupil along the roads (lessons.ts): `road`, the row whose element their rod has, the spells left in it, and ticks till the next or till it is full.
+ * `cliff` and `falls`: the chalk that comes down on the road there.
+ */
+export interface Klass { state: Int32Array; at: Float64Array; row: Uint8Array; place: Uint8Array; cast: Int32Array; tx: Float64Array; ty: Float64Array; was: Float64Array; road: Uint8Array; rod: Uint8Array; wait: Int32Array; cliff: Int32Array; falls: Float64Array }
 export const newKlass = (): Klass => ({
   state: new Int32Array(S.size), at: new Float64Array(A.size), row: new Uint8Array(MAX_BODIES), place: new Uint8Array(MAX_BODIES), cast: new Int32Array(MAX_BODIES),
   tx: new Float64Array(MAX_BODIES), ty: new Float64Array(MAX_BODIES), was: new Float64Array(MAX_BODIES),
+  road: new Uint8Array(MAX_BODIES), rod: new Uint8Array(MAX_BODIES), wait: new Int32Array(MAX_BODIES), cliff: new Int32Array(4), falls: new Float64Array(6),
 });
 
 const VIDAR = 'Vidar', GAUTE = 'Gaute';
@@ -91,12 +97,14 @@ export const CLASS_SAYS: readonly (readonly [who: string, text: string])[] = [
   ['', ''], [GAUTE, 'The village is sliding!'], [VIDAR, 'Then they should move.'], [VIDAR, 'Water!'], [VIDAR, 'Cold!'], [VIDAR, 'Earth!'], [VIDAR, "Nobody? Then I'll do it myself."],
   [VIDAR, "Now you see how it's done with everything prepared."], [VIDAR, 'You broke it. Nobody has broken it before.'], [VIDAR, "Sit down! We're not finished!"], [VIDAR, 'Then you get everything I know.'],
   [VIDAR, "That one won't work twice."], [GAUTE, 'Get behind something!'], [VIDAR, 'Wait. I have to…'], [VIDAR, 'They stood up when I came in.'], [GAUTE, 'Eleven letters. Somebody should have come.'],
-  [GAUTE, "I told him the hill's coming down. He walled me in!"],
+  [GAUTE, "That crystal holds the hill up! I told him, and he walled me in!"],
 ];
 const SAYS = { slides: 1, move: 2, row: 2, himself: 6, prepared: 7, broke: 8, sit: 9, know: 10, ward: 11, hide: 12, spent: 13, end: 14, gaute: 15, walled: 16 } as const;
 const STANDS = 3.2;
 
 const of = (list: Four, w: World): number => list[Math.max(0, Math.min(3, w.klass!.state[S.party] - 1))];
+/** Is seat s where he is? In the test room everybody is; on a land a friend can be fighting somewhere else. */
+const isHere = (w: World, s: number): boolean => !w.trip || len(w.bodies.x[s] - w.klass!.at[A.x], w.bodies.y[s] - w.klass!.at[A.y]) < CLASS.reach;
 const stands = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard && !w.bodies.downed[s] && w.bodies.hp[s] > 0;
 const living = (w: World, i: number): boolean => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0;
 const canAct = (w: World, i: number): boolean => !w.bodies.stun[i] && !w.bodies.frozen[i] && !w.bodies.down[i];
@@ -104,6 +112,8 @@ function say(w: World, line: number, again = false): void { const st = w.klass!.
 
 /** Is body i Vidar? */
 export const isVidar = (w: World, i: number): boolean => !!w.klass && i >= MAX_SEATS && w.klass.state[S.vidar] === i + 1;
+/** Has he been beaten? He is no enemy any more, though he kneels there yet. */
+export const vidarDone = (w: World, i: number): boolean => isVidar(w, i) && w.klass!.state[S.phase] === CLASS_PHASE.won;
 /** Does his Shield stand, or is it on its way up? */
 export const shieldUp = (w: World): boolean => { const st = w.klass!.state; return (st[S.phase] === CLASS_PHASE.waits || st[S.phase] === CLASS_PHASE.lesson || st[S.phase] === CLASS_PHASE.place) && !st[S.open]; };
 /** The row body i belongs to (ROW), 0 for nobody of the class. */
@@ -129,7 +139,7 @@ export function classNow(w: World): ClassNow | null {
 /** Is pupil i winding up a spell: how far (0 to 1), and where it will land. */
 export function castNow(w: World, i: number): { row: number; winds: number; x: number; y: number } | undefined {
   const q = w.klass;
-  return q?.cast[i] && living(w, i) ? { row: q.row[i], winds: Math.min(1, q.cast[i] / T(CLASS.lesson.winds)), x: q.tx[i], y: q.ty[i] } : undefined;
+  return q?.cast[i] && living(w, i) ? { row: q.road[i] || q.row[i], winds: Math.min(1, q.cast[i] / T(CLASS.lesson.winds)), x: q.tx[i], y: q.ty[i] } : undefined;
 }
 export function classLine(w: World): FolkLine | undefined {
   const st = w.klass?.state;
@@ -145,7 +155,7 @@ export function classForgets(w: World, i: number): void {
   if (!q) return;
   if (q.state[S.vidar] === i + 1) q.state[S.vidar] = 0;
   if (q.state[S.bell] === i + 1) q.state[S.bell] = 0;
-  q.row[i] = q.place[i] = q.cast[i] = 0;
+  q.row[i] = q.place[i] = q.cast[i] = q.road[i] = q.rod[i] = q.wait[i] = 0;
 }
 
 // ---- what reaches him ----
@@ -226,7 +236,7 @@ function tickDome(w: World, site: ClassSite): void {
   if (st[S.open]) {
     st[S.open]--;
     if (st[S.open] < T(CLASS.dome.rises)) pushesOut(w, site);
-    if (!st[S.open]) { raiseDome(w, site); q.at[A.pool] = q.at[A.poolMax]; w.events.push({ tick: w.clock[0], kind: 'note', who: st[S.vidar] - 1, x: q.at[A.x], y: q.at[A.y], ev: EV.vidarShuts }); }
+    if (!st[S.open]) { st[S.self] = 0; raiseDome(w, site); q.at[A.pool] = q.at[A.poolMax]; w.events.push({ tick: w.clock[0], kind: 'note', who: st[S.vidar] - 1, x: q.at[A.x], y: q.at[A.y], ev: EV.vidarShuts }); }
     return;
   }
   pushesOut(w, site);
@@ -234,28 +244,47 @@ function tickDome(w: World, site: ClassSite): void {
 
 // ---- setting it up ----
 
-function clearHis(w: World): void {
+/** u from the crystal that everything of this fight lies within. */
+const GROUND = 45;
+function clearHis(w: World, site: ClassSite): void {
   const st = w.klass!.state, wl = w.walls, dv = w.devices, b = w.bodies, i = st[S.vidar] - 1;
-  for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] && ((i >= MAX_SEATS && wl.owner[k] === i) || wl.owner[k] === TERRAIN)) { wl.type[k] = WALL.none; wl.charge[k] = 0; }
-  for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && dv.owner[k] >= MAX_SEATS) dv.type[k] = DEVICE.none;
-  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (b.kind[j] === KIND.enemy && (b.arch[j] === ARCH.pupil || b.arch[j] === ARCH.vidar)) b.kind[j] = KIND.none;
+  for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] && ((i >= MAX_SEATS && wl.owner[k] === i) || (wl.owner[k] === TERRAIN && len(wl.x1[k] - site.crystal.x, wl.y1[k] - site.crystal.y) < GROUND))) { wl.type[k] = WALL.none; wl.charge[k] = 0; }
+  for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] && i >= MAX_SEATS && dv.owner[k] === i) dv.type[k] = DEVICE.none;
+  for (let j = MAX_SEATS; j < MAX_BODIES; j++) if (b.kind[j] === KIND.enemy && ((b.arch[j] === ARCH.pupil && !w.klass!.road[j]) || b.arch[j] === ARCH.vidar)) b.kind[j] = KIND.none;
 }
+/** Nobody of the class here casts any more. (Those along the roads are lessons.ts's.) */
+function stopCasts(w: World): void { const q = w.klass!; for (let i = 0; i < MAX_BODIES; i++) if (!q.road[i]) q.cast[i] = 0; }
+/** Everybody has gone from the place: it is empty until somebody comes (setClass, with the round they left it in). */
+export function classSleeps(w: World, site: ClassSite): void {
+  const st = w.klass!.state, p = st[S.phase], left = p === CLASS_PHASE.waits ? st[S.left] : p;
+  if (st[S.asleep]) return;
+  clearHis(w, site); stopCasts(w); st.fill(0); w.klass!.row.fill(0);
+  st[S.left] = Math.max(CLASS_PHASE.lesson, left); st[S.slices] = Math.min(3, left - 1); st[S.asleep] = 1;
+  if (p === CLASS_PHASE.won) st[S.phase] = p;
+}
+/** Is nobody there now? */
+export const classAsleep = (w: World): boolean => w.klass!.state[S.asleep] === 1;
+/** Somebody comes near: he and his class are at it again, short of the classes `closed` (bits, 1 << ROW). Once it is over nobody is. */
+export function classWakes(w: World, site: ClassSite, closed: number): void { const st = w.klass!.state; if (!st[S.asleep]) st[S.closed] = closed; else if (st[S.phase] !== CLASS_PHASE.won) setClass(w, site, st[S.left], closed); }
+/** Everybody was down: the round begins again. */
+export function classAgain(w: World, site: ClassSite): void { const st = w.klass!.state, p = st[S.phase]; if (!st[S.asleep] && p !== CLASS_PHASE.waits && p !== CLASS_PHASE.won) setClass(w, site, p); }
 function recount(w: World): void {
   let n = 0, seats = 0;
-  for (let s = 0; s < MAX_SEATS; s++) { if (here(w, s)) n++; if (w.seats.active[s]) seats++; }
-  w.klass!.state[S.party] = Math.max(1, n || seats);
+  for (let s = 0; s < MAX_SEATS; s++) { if (here(w, s) && isHere(w, s)) n++; if (w.seats.active[s]) seats++; }
+  w.klass!.state[S.party] = Math.max(1, n || (w.trip ? 1 : seats));
 }
 /** Phase `p` lies ahead (CLASS_PHASE.lesson: from the beginning), nobody has come yet. `closed`: the classes that have been closed, as bits (1 << ROW). */
 export function setClass(w: World, site: ClassSite, p: number, closed = w.klass!.state[S.closed]): void {
   const q = w.klass!, { state: st, at } = q;
-  clearHis(w);
-  st.fill(0); at.fill(0, 0, A.used); q.row.fill(0); q.cast.fill(0);
+  clearHis(w, site);
+  st.fill(0); at.fill(0, 0, A.used); q.row.fill(0); stopCasts(w);
   st[S.closed] = closed; st[S.left] = Math.max(CLASS_PHASE.lesson, Math.min(CLASS_PHASE.all, p));
+  at[A.x] = site.crystal.x; at[A.y] = site.crystal.y;
   recount(w);
   st[S.slices] = st[S.left] - 1;
   at[A.max] = ARCHETYPES[ARCH.vidar].hp * of(CLASS.party, w); at[A.hp] = at[A.max] * (1 - CLASS.share * (st[S.left] - 1));
-  at[A.x] = site.crystal.x; at[A.y] = site.crystal.y;
   st[S.vidar] = spawnEnemy(w, ARCH.vidar, site.saws.x, site.saws.y, { hp: at[A.max], face: 0 }) + 1;
+  if (!st[S.vidar]) return; // (no room for one more body now: tickClass tries again)
   setCrystal(w, site); raiseDome(w, site);
   if (st[S.left] !== CLASS_PHASE.all) seatRows(w, site);
 }
@@ -284,7 +313,7 @@ function goTo(w: World, phase: number): void { const st = w.klass!.state; st[S.p
 const turnInto = (w: World): number => { const st = w.klass!.state; return st[S.beat] - T(CLASS.lesson.first) - (st[S.turn] - 1) * T(CLASS.lesson.turn); };
 const inRow = (w: World, row: number): number[] => { const out: number[] = []; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (rowOf(w, i) === row) out.push(i); return out; };
 const dark = (w: World, row: number): boolean => (w.klass!.state[S.closed] & (1 << row)) !== 0;
-const party = (w: World): number[] => { const out: number[] = []; for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s)) out.push(s); return out; };
+const party = (w: World): number[] => { const out: number[] = []; for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && isHere(w, s)) out.push(s); return out; };
 /** A row winds up: each of them marks the ground by a wizard, two of a row at the same one side by side across the way to him. `skip`: how far on in the party they begin. */
 function rowAims(w: World, row: number, skip: number): void {
   const q = w.klass!, b = w.bodies, foes = party(w), them = inRow(w, row);
@@ -296,13 +325,13 @@ function rowAims(w: World, row: number, skip: number): void {
   });
 }
 const specs: SpellSpec[] = [];
-const rowSpec = (row: number): SpellSpec => (specs[row] ??= row === ROW.water ? compile(['water'], 'place') : row === ROW.cold ? compile(['cold', 'cold'], 'place') : compile(['earth'], 'force'));
+export const rowSpec = (row: number): SpellSpec => (specs[row] ??= row === ROW.water ? compile(['water'], 'place') : row === ROW.cold ? compile(['cold', 'cold'], 'place') : compile(['earth'], 'force'));
 const PF_POWER = [0, CLASS.lesson.power.water, CLASS.lesson.power.cold, CLASS.lesson.power.earth];
 /** Those of the class who wind up go on; a hit breaks one off, and as the time comes the rest cast. */
 function tickCasts(w: World): void {
   const q = w.klass!, b = w.bodies;
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
-    if (!q.cast[i]) continue;
+    if (!q.cast[i] || q.road[i]) continue;
     const row = rowOf(w, i);
     if (!row || row > 3 || !canAct(w, i) || b.hp[i] < q.was[i] - CLASS.lesson.hits) { q.cast[i] = 0; continue; }
     const face = atan2Turns(q.ty[i] - b.y[i], q.tx[i] - b.x[i]);
@@ -318,7 +347,7 @@ const rowFails = (w: World, row: number): boolean => dark(w, row) || inRow(w, ro
 function lesson(w: World, site: ClassSite): void {
   const q = w.klass!, st = q.state, l = CLASS.lesson, foes = party(w);
   const winds = T(l.winds), both = st[S.party] >= l.both;
-  if (st[S.open]) return; // (they watch him do it)
+  if (st[S.open]) { goesOn(w, himselfNext(w), CLASS.himself.every); return; } // (they watch him do it, and then what other classes would have done that are closed)
   st[S.beat]++;
   const row = Math.floor((st[S.beat] - T(l.first)) / T(l.turn)) + 1;
   if (row < 1) return;
@@ -349,12 +378,22 @@ function refill(w: World, site: ClassSite, row: number): void {
 /** He does row `row`'s step himself, with no Shield. */
 function himself(w: World, row: number): void {
   const st = w.klass!.state;
-  opens(w, CLASS.himself.open); w.klass!.cast.fill(0);
+  opens(w, CLASS.himself.open); stopCasts(w);
   st[S.self] = row; st[S.selfT] = 0;
   say(w, SAYS.himself, !(st[S.cycles] % 3));
 }
 const own: SpellSpec[] = [];
 const ownSpec = (row: number): SpellSpec => (own[row] ??= row === ROW.water ? compile(['water', 'water'], 'place') : row === ROW.cold ? compile(['cold', 'cold'], 'force') : compile(['earth', 'earth'], 'force'));
+/** With his Shield down he doesn't stop at one spell: `row` is the next (0: none), every `every` s, once the last is done and while there is time for it. */
+function goesOn(w: World, row: number, every: number): void {
+  const st = w.klass!.state;
+  if (row && !st[S.self] && st[S.open] > T(1.6) && st[S.open] % T(every) === 0) { st[S.self] = row; st[S.selfT] = 0; }
+}
+/** Of the steps after this turn's, one that he has nobody left for, and then the other: 0 while no other class is closed. */
+function himselfNext(w: World): number {
+  const st = w.klass!.state, left = [1, 2].map((k) => ((st[S.turn] - 1 + k) % 3) + 1).filter((r) => dark(w, r));
+  return left.length ? left[Math.floor(st[S.open] / T(CLASS.himself.every)) % left.length] : 0;
+}
 /** The nearest wizard to him, and u to them: -1 for nobody. */
 function nearestTo(w: World, i: number): [number, number] {
   const b = w.bodies;
@@ -366,8 +405,10 @@ function nearestTo(w: World, i: number): [number, number] {
 function tickSelf(w: World): void {
   const q = w.klass!, { state: st, at } = q, b = w.bodies, i = st[S.vidar] - 1, h = CLASS.himself, row = st[S.self];
   if (!row || i < 0) return;
-  const n = st[S.selfT]++, winds = T(h.winds), [t] = nearestTo(w, i);
-  if (t < 0 || (!canAct(w, i) && n < winds)) { st[S.self] = 0; return; }
+  const winds = T(h.winds), [t] = nearestTo(w, i);
+  if (t < 0) { st[S.self] = 0; return; }
+  if (!canAct(w, i) && st[S.selfT] < winds) return; // (a stun holds him up. Were he broken off, Lightning would keep him from ever casting)
+  const n = st[S.selfT]++;
   const to = atan2Turns(b.y[t] - b.y[i], b.x[t] - b.x[i]);
   if (n < winds) {
     if (!n) { b.ai[i] = AI.windup; w.events.push({ tick: w.clock[0], kind: 'note', ev: EV.castBegins, who: i, x: b.x[i], y: b.y[i], x2: b.x[t], y2: b.y[t], amount: h.winds, look: ROW_EL[row] }); }
@@ -414,7 +455,7 @@ function place(w: World, site: ClassSite): void {
   if (st[S.open]) {
     // his mind is off them: his turrets are silent, and he throws what he has
     for (let k = 0; k < MAX_DEVICES; k++) if (dv.type[k] === DEVICE.turret && dv.owner[k] === i) { dv.timer[k] = Math.max(dv.timer[k], 2); dv.chan[k] = 0; }
-    if (!st[S.self] && st[S.open] > T(1.6) && st[S.open] % T(p.rocks) === 0) { st[S.self] = (st[S.broke] + Math.floor(st[S.open] / T(p.rocks))) % 2 ? ROW.earth : ROW.cold; st[S.selfT] = 0; }
+    goesOn(w, (st[S.broke] + Math.floor(st[S.open] / T(p.rocks))) % 2 ? ROW.earth : ROW.cold, p.rocks);
   } else if (at[A.pool] <= 0) { st[S.broke]++; opens(w, p.open, true); say(w, SAYS.broke); }
   else if (w.clock[0] - st[S.hit] > T(p.mends)) at[A.pool] = Math.min(at[A.poolMax], at[A.pool] + p.mend / 60);
   // the bell: the next of them come down, from the benches while there are any
@@ -498,6 +539,16 @@ function lets(w: World, i: number): void {
 /** A spell of his lands on wizard s alone. */
 function strikes(w: World, i: number, s: number, spec: SpellSpec, power: number): void { const p = spellPayload(spec), d = Math.max(1e-6, len(w.bodies.x[s] - w.bodies.x[i], w.bodies.y[s] - w.bodies.y[i])); hit(w, s, p, hitOpts(p, i, power, (w.bodies.x[s] - w.bodies.x[i]) / d, (w.bodies.y[s] - w.bodies.y[i]) / d)); }
 const boulder = compile(['earth'], 'force');
+/** Whoever a block has come down on is shoved out from under it, `need` u from its middle: to the side away from him if there is room, where they stand behind it. False if they have none. */
+function aside(w: World, i: number, s: number, x: number, y: number, need: number): boolean {
+  const b = w.bodies;
+  if (Math.max(Math.abs(b.x[s] - x), Math.abs(b.y[s] - y)) >= need) return true;
+  const away = atan2Turns(y - b.y[i], x - b.x[i]), side = (k: number): [number, number] => { const a = away + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.125, c = cosTurns(a), d = sinTurns(a), out = need / Math.max(Math.abs(c), Math.abs(d)); return [x + c * out, y + d * out]; };
+  const room = [0, 1, 2, 3, 4, 5, 6, 7].map(side).find(([px, py]) => canStand(w, px, py, s) && clearLine(w, x, y, px, py, b.team[i]));
+  if (!room) return false;
+  [b.x[s], b.y[s]] = room; b.kx[s] = b.ky[s] = 0;
+  return true;
+}
 /** Chalk on its way down lands: it hurts whoever stands there, and lies there for a while, for anybody to stand behind. */
 function tickChalk(w: World, i: number): void {
   const { state: st, at } = w.klass!, b = w.bodies, a = CLASS.all;
@@ -506,7 +557,10 @@ function tickChalk(w: World, i: number): void {
     const x = at[A.chalk + 2 * k], y = at[A.chalk + 2 * k + 1];
     for (const s of party(w)) if (len(b.x[s] - x, b.y[s] - y) < a.chalkR) strikes(w, i, s, boulder, a.chalkHurts);
     w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x, y, amount: a.chalkR, ev: EV.chalkLands });
-    const h = 0.8;
+    const h = CLASS.all.block;
+    let caught = false;
+    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard && !aside(w, i, s, x, y, h + b.r[s] + 0.15)) caught = true;
+    if (caught) continue; // (no way out from under it: it breaks to dust on them)
     for (const [x1, y1, x2, y2] of [[-h, -h, h, -h], [h, -h, h, h], [h, h, -h, h], [-h, h, -h, -h]]) setPane(w, i, WALL.rock, x + x1, y + y1, x + x2, y + y2, 90, EL.earth);
   }
 }
@@ -516,10 +570,10 @@ function tickChalk(w: World, i: number): void {
 /** The round is won: he can lose no more in it, and everything stands still for what he sees. */
 function roundOver(w: World, site: ClassSite): void {
   const q = w.klass!, { state: st, at } = q, was = st[S.phase], i = st[S.vidar] - 1, b = w.bodies;
-  st[S.self] = st[S.open] = st[S.turn] = st[S.turn2] = 0; q.cast.fill(0);
+  st[S.self] = st[S.open] = st[S.turn] = st[S.turn2] = 0; stopCasts(w);
   for (let k = 0; k < CLASS.all.falls; k++) st[S.chalk + k] = 0;
   dropDome(w, false);
-  raise(w); forgetFalls(w);
+  raise(w);
   b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.wet[i] = b.chill[i] = 0; b.ai[i] = AI.approach;
   st[S.slices] = was;
   if (was === CLASS_PHASE.lesson) {
@@ -540,7 +594,7 @@ function roundOver(w: World, site: ClassSite): void {
     say(w, SAYS.end);
   }
 }
-const raise = (w: World): void => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.downed[s]) getUp(w, s, 1); };
+const raise = (w: World): void => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && isHere(w, s)) { if (w.bodies.downed[s]) getUp(w, s, 1); forgetFall(w, s); } };
 /** The class has dropped its books: off they run, up the ramps and away. */
 export function classFlees(w: World, site: ClassSite, i: number): Rest | undefined {
   const st = w.klass!.state;
@@ -560,6 +614,7 @@ export function tickClass(w: World, site: ClassSite): boolean {
     up = true; near ||= d < CLASS.leaves; comes ||= d < CLASS.begins;
   }
   let i = st[S.vidar] - 1;
+  if (i < 0) { setClass(w, site, st[S.phase] || st[S.left]); return false; }
   if (st[S.phase] === CLASS_PHASE.waits) {
     hold(w, site, i);
     pushesOut(w, site);
@@ -576,13 +631,13 @@ export function tickClass(w: World, site: ClassSite): boolean {
   }
   if (st[S.phase] === CLASS_PHASE.won) {
     hold(w, site, i, false);
-    if (st[S.t] === T(5)) say(w, SAYS.gaute);
+    if (st[S.t] === T(5) && !w.trip) say(w, SAYS.gaute); // (on a land he walks out and says it himself: bystanders.ts)
     gone(w, site);
     return st[S.t] > T(CLASS.won);
   }
   st[S.away] = near || !up ? 0 : st[S.away] + 1; st[S.down] = allDown(w) || (!up && !rises) ? st[S.down] + 1 : 0;
-  if (st[S.down] > T(CLASS.down) || st[S.away] > T(CLASS.away)) { raise(w); forgetFalls(w); setClass(w, site, st[S.phase]); return false; }
-  if (i < 0) { setClass(w, site, st[S.phase]); return false; }
+  // (on a land it is the road that gets a party up again: trip.ts)
+  if ((st[S.down] > T(CLASS.down) && !w.trip) || st[S.away] > T(CLASS.away)) { if (!w.trip) raise(w); setClass(w, site, st[S.phase]); return false; }
   if (st[S.phase] !== CLASS_PHASE.all) tickDome(w, site);
   const floor = Math.max(0, at[A.max] * (1 - CLASS.share * st[S.phase]));
   if (!vidarShut(w, i)) at[A.hp] = Math.max(floor, Math.min(at[A.hp], b.hp[i] - 1));
@@ -591,7 +646,7 @@ export function tickClass(w: World, site: ClassSite): boolean {
     tickCasts(w); tickSelf(w);
   }
   if (st[S.phase] !== CLASS_PHASE.won) { b.maxHp[i] = at[A.max]; b.hp[i] = at[A.hp] + 1; }
-  hold(w, site, i, st[S.phase] !== CLASS_PHASE.all);
+  hold(w, site, i, st[S.phase] < CLASS_PHASE.all);
   return false;
 }
 /** He stands where he is (`saws`: by the crystal), whatever pushes him; behind his Shield nothing sticks to him either. */

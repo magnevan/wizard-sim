@@ -25,8 +25,8 @@ export function checkLeg(f: LegFile): void {
     || typeof f.inputs !== 'string' || atob(f.inputs).length !== f.ticks * f.seats * INPUT_BYTES) throw new Error("the leg's sizes don't add up");
 }
 
-/** A world of the leg's layout, for its keyframes to be put back into, and what puts the tuning of a tick in force. */
-export async function legWorld(f: LegFile): Promise<{ world: World; tuneTo(tick: number): void }> {
+/** A world of the leg's layout, for its keyframes to be put back into, and what puts the tuning of a tick in force (`anyway`: also when it is this leg's already, as another may have been played since). */
+export async function legWorld(f: LegFile): Promise<{ world: World; tuneTo(tick: number, anyway?: boolean): void }> {
   const room = f.room as Room;
   if (!roomLoaded(room)) await loadRoom(room);
   const tuneAt = (t: number) => f.tunes.filter((x) => x.at <= t).at(-1);
@@ -36,7 +36,7 @@ export async function legWorld(f: LegFile): Promise<{ world: World; tuneTo(tick:
   world.starts = structuredClone(f.starts);
   if (f.runes) world.mode = withAllRunes(world.mode);
   if (f.sword) world.mode = { ...world.mode, swordTrial: true };
-  return { world, tuneTo: (t) => { const now = tuneAt(t); if (now !== tune) { tune = now; replaceTuning(now?.map ?? {}); } } };
+  return { world, tuneTo: (t, anyway = false) => { const now = tuneAt(t); if (now !== tune || anyway) { tune = now; replaceTuning(now?.map ?? {}); } } };
 }
 
 /** `each` sees the world after every step. `until`: stop at the start of this tick. `tally`: told what happens in it (sim tally.ts). */

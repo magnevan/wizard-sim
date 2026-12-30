@@ -5,7 +5,7 @@
  * why: code/2026-12-30-recordings-are-replays
  */
 import * as THREE from 'three';
-import { AIM_UNIT, MAX_BODIES, MAX_SEATS, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, MAX_BODIES, MAX_SEATS, QUEUE_MAX, type PlayerInput, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { liveModel, setLiveClock } from '../art/model-pose';
 import { HudCore } from '../hud-core';
@@ -83,7 +83,6 @@ export class Stage {
     this.field = this.layField();
     this.bodies = new Bodies3D(this.scene);
     this.spells = new Spells3D(this.scene, () => 0);
-    this.marks.own = 0;
     this.self = new SelfMarks(host);
     this.marks.over = () => Math.max(0, this.self.room / this.base - 6);
   }
@@ -168,17 +167,24 @@ export class Stage {
 
   /** The world was put somewhere else: another fight, or another moment of this one. */
   jumped(w: World): void {
-    this.spells.reset(); this.marks.reset(); this.core = new HudCore(0);
+    this.spells.reset(); this.bodies.startOver(); this.marks.reset(); this.core = new HudCore(this.seat); this.camera.reset();
     this.magic?.rewind(w);
     this.prevX.set(w.bodies.x); this.prevY.set(w.bodies.y); this.prevKind.set(w.bodies.kind);
     this.last = -1;
   }
   /** Another fight. */
-  begin(w: World): void {
-    const x = w.bodies.x[0], y = w.bodies.y[0];
+  begin(w: World, seat: number): void { this.seat = seat; this.marks.own = seat; this.laid = null; this.jumped(w); }
+
+  /** The field and its stones, laid again once (x, y) has come far from where they were laid last. */
+  private lay(w: World, x: number, y: number): void {
+    if (this.laid && Math.hypot(x - this.laid.x, y - this.laid.y) < NEAR / 3) return;
+    this.laid = { x, y };
     this.field.position.set(Math.round(sceneX(x) / TILE) * TILE, 0, Math.round(sceneZ(y) / TILE) * TILE);
-    this.layStones(w, x, y); this.camera.reset(); this.jumped(w);
+    this.layStones(w, x, y);
   }
+  private laid: { x: number; y: number } | null = null;
+  /** The seat that is followed. */
+  private seat = 0;
 
   beforeStep(w: World): void {
     this.prevX.set(w.bodies.x); this.prevY.set(w.bodies.y); this.prevKind.set(w.bodies.kind);
@@ -196,11 +202,14 @@ export class Stage {
     for (const e of w.events) {
       this.core.onEvent(e.kind, e.who, e.look, e.text, t);
       this.marks.onEvent(e.kind, e.who, e.x, e.y, e.amount, e.text, e.tick, t);
-      if (e.kind === 'cast' && e.who === 0) for (let k = 0; k < s.castLen[0]; k++) this.core.spent(s.castQueue[k], t);
+      if (e.kind === 'cast' && e.who === this.seat) for (let k = 0; k < s.castLen[this.seat]; k++) this.core.spent(s.castQueue[this.seat * QUEUE_MAX + k], t);
     }
   }
 
-  /** Draw `w`, `alpha` of the way from its last step to the next. `aim`: what seat 0 plays, for the mark where it points. `dt`: real seconds since the last frame. */
+  /** Pose everybody without a picture, on the way to a moment: a fall starts as it is first seen. */
+  pass(w: World): void { this.bodies.update(this.spells.statusView(w, w.clock[0] / 60), 0, (w.clock[0] / 60) * 1000, (x, y) => new THREE.Vector3(sceneX(x), 0, sceneZ(y))); }
+
+  /** Draw `w`, `alpha` of the way from its last step to the next. `aim`: what the followed seat plays, for the mark where it points. `dt`: real seconds since the last frame. */
   draw(w: World, alpha: number, dt: number, aim: PlayerInput): void {
     const now = (w.clock[0] + alpha) / 60, t = w.clock[0] / 60, still = this.last === now, ground = (x: number, y: number): THREE.Vector3 => new THREE.Vector3(sceneX(x), 0, sceneZ(y));
     this.last = now;
@@ -209,7 +218,8 @@ export class Stage {
     // (as far back as it takes for a narrow screen to show enough across)
     const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), aspect = this.w / this.h;
     this.camera.viewH = Math.max(VIEW_H, ACROSS / (aspect * Math.sin(PITCH))) / this.zoom;
-    const [mx, my] = at(0);
+    const [mx, my] = at(this.seat);
+    this.lay(w, mx, my);
     this.camera.follow([{ x: mx, y: my }], dt);
     const { target, cam } = this.camera, dist = (this.camera.span() * Math.sin(PITCH)) / (2 * tan);
     cam.far = dist * 4; cam.updateProjectionMatrix();
@@ -220,7 +230,7 @@ export class Stage {
       ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.update(drawn, alpha, now * 1000, ground);
     this.spells.frame(w, t, {
-      alpha, localSeat: 0, cam, groundY: 0, bodyAt: at,
+      alpha, localSeat: this.seat, cam, groundY: 0, bodyAt: at,
       bearersOf: (i) => this.bodies.bearersOf(i), weaponAt: (i) => this.bodies.weaponAt(i), weaponBase: (i) => this.bodies.weaponBase(i),
       guardAt: (i) => this.bodies.guardAt(i), staffTip: (i) => this.bodies.staffTip(i), wardMesh: (i) => this.bodies.wardMesh(i),
       castAt: (i) => { const p = this.bodies.castAt(i); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
@@ -238,9 +248,9 @@ export class Stage {
     const toHud = (x: number, y: number, h: number): { x: number; y: number } => { const p = this.camera.project(sceneX(x), h, sceneZ(y)); return { x: p.x / k, y: p.y / k }; };
     c.clearRect(0, 0, hudW, hudH); c._fs = null;
     this.marks.draw(c, w, { at, toHud }, now, now);
-    const [x, y] = at(0), feet = toHud(x, y, 0), head = overHead(w, 0, { at, toHud }), seen = w.bodies.kind[0] > 0;
+    const me = this.seat, [x, y] = at(me), feet = toHud(x, y, 0), head = overHead(w, me, { at, toHud }), seen = w.bodies.kind[me] > 0;
     this.core.update(w, now);
-    this.self.update(w, 0, now, this.core.info, seen ? { head: { x: head.x * k, y: head.y * k }, feet: { x: feet.x * k, y: feet.y * k } } : null, { x: this.w / 2, y: this.h }, { x1: this.w, y1: this.h });
+    this.self.update(w, me, now, this.core.info, seen ? { head: { x: head.x * k, y: head.y * k }, feet: { x: feet.x * k, y: feet.y * k } } : null, { x: this.w / 2, y: this.h }, { x1: this.w, y1: this.h });
     const o = this.hudCanvas.getContext('2d')!;
     o.clearRect(0, 0, this.w, this.h); o.imageSmoothingEnabled = false;
     o.drawImage(this.art.c, 0, 0, hudW * k, hudH * k);

@@ -48,6 +48,20 @@ describe('a recording', () => {
     expect(marks.map((m) => m.tick)).toEqual(marks.map((m) => m.tick).sort((a, b) => a - b));
   });
 
+  it('is the match past a cheat, also when it is played on through it', async () => {
+    const w = createWorld(7, 1, { room: 'sanctum' }), log = new MatchLog(w, () => ({ room: 'sanctum', players: 1, runes: false })), hashes: number[] = [];
+    for (let t = 0; t < 240; t++) {
+      if (t === 100) w.bodies.hp[0] = 7;
+      hashes.push(hashWorld(w));
+      const inputs = Array.from({ length: MAX_SEATS }, () => plainInput(NO_INPUT));
+      log.beforeStep(inputs, t === 100); step(w, inputs); log.afterStep(t === 100);
+    }
+    const tape = await Tape.load(JSON.parse(JSON.stringify(await log.file())).legs[0]);
+    expect(tape.wrong).toEqual([]);
+    while (tape.tick < 200) tape.step();
+    expect(hashWorld(tape.world)).toBe(hashes[200]);
+  });
+
   it('says where it parts from the match', async () => {
     const tape = await Tape.load({ ...leg, hashes: leg.hashes.map(([t, h]) => [t, t === 300 ? h + 1 : h]) });
     expect(tape.wrong).toEqual([300]);

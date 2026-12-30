@@ -22,13 +22,13 @@ if (!files.length) { console.error('npm run recording -- <file>[=title] ... [--t
 const out = resolve(flags.out ?? join(GAME, 'shots/recording')), title = flags.title ?? 'Wizard Sim recording';
 if (existsSync(out) && !existsSync(join(out, 'recordings/index.json'))) throw new Error(`${out} is there already and isn't a recording: name another folder`);
 
-const recordings = files.map((f) => {
+const recordings = files.map((f, n) => {
   const cut = f.indexOf('='), path = cut < 0 ? f : f.slice(0, cut), raw = readFileSync(path), j = JSON.parse(raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw);
   const legs = j.legs ?? j.log?.legs;
   if (!legs?.length) throw new Error(`${path}: no match in it`);
   const leg = flags.leg !== undefined ? legs[Number(flags.leg)] : legs.reduce((a, b) => (b.ticks > a.ticks ? b : a)), name = basename(path).replace(/\.json(\.gz)?$/, '');
   // (the frame times and notes of a report aren't shown, so they aren't sent)
-  return { file: `${name}.json`, title: cut < 0 ? name : f.slice(cut + 1), json: JSON.stringify({ v: 1, legs: [{ ...leg, notes: [], times: [] }], began: j.began }) };
+  return { file: `${n + 1}.json`, title: cut < 0 ? name : f.slice(cut + 1), json: JSON.stringify({ v: 1, legs: [{ ...leg, notes: [], times: [] }], began: j.began }) };
 });
 
 if (!flags.noBuild) {
@@ -36,7 +36,7 @@ if (!flags.noBuild) {
   if (r.status) process.exit(r.status);
 }
 
-const index = (used) => JSON.stringify({ list: recordings.map(({ file, title: t, moments }) => ({ file, title: t, moments })), used });
+const index = (used, which = recordings) => JSON.stringify({ list: which.map(({ file, title: t, moments }) => ({ file, title: t, moments })), used });
 const page = readFileSync(join(DIST, 'recording.html'), 'utf8').replace(/<title>.*?<\/title>/, () => `<title>${title.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</title>`);
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg' };
 /** A clear picture of one pixel, in place of each that the page loads but never draws with. */
@@ -44,8 +44,8 @@ const BLANK = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQ
 const TEXT = new Set(['.html', '.js', '.css', '.json', '.wasm']);
 let bad = false;
 
-/** Open the page over `root` and `extra`, show each recording and hand it to `each`. Returns the paths it asked for. */
-async function visit(browser, root, extra, before, each) {
+/** Open the page over `root` and `extra`, show each recording in `which` and hand it to `each`. Returns the paths it asked for. */
+async function visit(browser, root, extra, before, each, which = recordings) {
   const asked = new Set(), missing = new Set();
   const server = createServer((q, r) => {
     const path = decodeURIComponent(new URL(q.url, 'http://x').pathname.slice(1)) || 'index.html', f = join(root, path);
@@ -60,7 +60,7 @@ async function visit(browser, root, extra, before, each) {
     p.on('console', (m) => { if (m.type() === 'error' && !m.location().url?.endsWith('favicon.ico')) { bad = true; console.error('console:', m.text()); } });
     await before(p);
     await p.goto(`http://localhost:${server.address().port}/`);
-    for (const [i, r] of recordings.entries()) {
+    for (const [i, r] of which.entries()) {
       if (i) await p.select('#pick', r.file);
       await p.waitForFunction(() => document.getElementById('told').textContent.includes("couldn't") || (document.getElementById('wait').hidden && window.recording?.tape), { timeout: 240000, polling: 200 });
       const failed = await p.evaluate(() => { const w = document.getElementById('wait'); if (!w.hidden) return document.getElementById('told').textContent; window.recording.setPlaying(false); return null; });
@@ -68,7 +68,7 @@ async function visit(browser, root, extra, before, each) {
       await each(p, r, i);
     }
     await p.waitForNetworkIdle({ idleTime: 500 });
-  } finally { await p.close(); server.close(); }
+  } finally { await p.close().catch(() => {}); server.close(); }
   if (missing.size) { bad = true; console.error('asked for and not there:', [...missing].join(', ')); }
   return asked;
 }
@@ -89,24 +89,34 @@ const playSmall = async (every) => {
   return { ms: performance.now() - t0, used: [...used], had, now: r.info.programs.length, late };
 };
 
-const browser = await launchChrome({ headless: true, protocolTimeout: 600000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const chrome = (renderSlot = true) => launchChrome({ headless: true, renderSlot, protocolTimeout: 600000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browsers = [await chrome()];
+/** Each recording by itself, two at a time: without a graphics card a browser draws on one core. */
+async function apart(job) {
+  if (recordings.length > 1 && browsers.length < 2) browsers.push(await chrome(false));   // (in the first one's render slot: waiting for a second while holding one, two runs would wait on each other)
+  const left = [...recordings];
+  await Promise.all(browsers.map(async (b) => { for (let r; (r = left.shift());) await job(b, r); }));
+}
 try {
   // once to see what is drawn with: which files are asked for, which pictures reach the graphics card, which materials compile
-  const used = new Set(), drawn = new Set(), pictures = new Set(), extra = new Map([['index.html', page], ['recordings/index.json', index([])], ...recordings.map((r) => [`recordings/${r.file}`, r.json])]);
-  const asked = await visit(browser, DIST, extra, async (p) => {
-    p.on('request', (q) => { if (q.resourceType() === 'image') pictures.add(decodeURIComponent(new URL(q.url()).pathname.slice(1))); });
-    await p.setViewport({ width: 390, height: 760 });
-    await p.evaluateOnNewDocument(() => {
-      window.drawnWith = new Set();
-      for (const f of ['texImage2D', 'texSubImage2D']) { const was = WebGL2RenderingContext.prototype[f]; WebGL2RenderingContext.prototype[f] = function (...a) { const im = a.at(-1); if (im instanceof HTMLImageElement) window.drawnWith.add(im.src); return was.apply(this, a); }; }
-    });
-  }, async (p, r) => {
-    const at = await p.evaluate(() => { const { recording: x } = window; return { wrong: x.tape.wrong.length, compared: x.tape.compared }; });
-    if (at.wrong) { bad = true; console.error(`${r.file}: ${at.wrong} of ${at.compared} hashes part, so it was played on other rules than this checkout's`); }
-    const seen = await p.evaluate(playSmall, 6);
-    console.log(`${r.title}: looked through in ${(seen.ms / 1000).toFixed(0)} s, ${seen.used.length} materials, ${seen.now} shaders`);
-    for (const m of seen.used) used.add(m);
-    for (const u of await p.evaluate(() => [...window.drawnWith])) if (u.startsWith('http')) drawn.add(decodeURIComponent(new URL(u).pathname.slice(1)));
+  const used = new Set(), drawn = new Set(), pictures = new Set(), asked = new Set(), extra = new Map([['index.html', page], ...recordings.map((r) => [`recordings/${r.file}`, r.json])]);
+  await apart(async (b, one) => {
+    const got = await visit(b, DIST, new Map([...extra, ['recordings/index.json', index([], [one])]]), async (p) => {
+      p.on('request', (q) => { if (q.resourceType() === 'image') pictures.add(decodeURIComponent(new URL(q.url()).pathname.slice(1))); });
+      await p.setViewport({ width: 390, height: 760 });
+      await p.evaluateOnNewDocument(() => {
+        window.drawnWith = new Set();
+        for (const f of ['texImage2D', 'texSubImage2D']) { const was = WebGL2RenderingContext.prototype[f]; WebGL2RenderingContext.prototype[f] = function (...a) { const im = a.at(-1); if (im instanceof HTMLImageElement) window.drawnWith.add(im.src); return was.apply(this, a); }; }
+      });
+    }, async (p, r) => {
+      const at = await p.evaluate(() => { const { recording: x } = window; return { wrong: x.tape.wrong.length, compared: x.tape.compared }; });
+      if (at.wrong) { bad = true; console.error(`${r.file}: ${at.wrong} of ${at.compared} hashes part, so it was played on other rules than this checkout's`); }
+      const seen = await p.evaluate(playSmall, 6);
+      console.log(`${r.title}: looked through in ${(seen.ms / 1000).toFixed(0)} s, ${seen.used.length} materials, ${seen.now} shaders`);
+      for (const m of seen.used) used.add(m);
+      for (const u of await p.evaluate(() => [...window.drawnWith])) if (u.startsWith('http')) drawn.add(decodeURIComponent(new URL(u).pathname.slice(1)));
+    }, [one]);
+    for (const path of got) asked.add(path);
   });
 
   extra.set('recordings/index.json', index([...used]));
@@ -132,11 +142,11 @@ try {
   }
 
   // again as it will be sent, with those compiled first, to see what still makes a shader on the way
-  await visit(browser, out, new Map(), (p) => p.setViewport({ width: 390, height: 760 }), async (p, r) => { r.moments = (await p.evaluate(playSmall, 12)).late; });
+  await apart((b, one) => visit(b, out, new Map([['recordings/index.json', index([...used], [one])]]), (p) => p.setViewport({ width: 390, height: 760 }), async (p, r) => { r.moments = (await p.evaluate(playSmall, 12)).late; }, [one]));
   writeFileSync(join(out, 'recordings/index.json'), index([...used]));
 
   // and as somebody will see it
-  await visit(browser, out, new Map(), (p) => p.setViewport({ width: 390, height: 760, deviceScaleFactor: flags.shots ? 2 : 1, isMobile: true, hasTouch: true }), async (p, r, i) => {
+  await visit(browsers[0], out, new Map(), (p) => p.setViewport({ width: 390, height: 760, deviceScaleFactor: flags.shots ? 2 : 1, isMobile: true, hasTouch: true }), async (p, r, i) => {
     console.log(`${r.title}: ${await p.$eval('#about', (e) => e.textContent)}`);
     if (flags.shots && !i) for (const s of flags.shots.split(',')) {
       await p.evaluate((t) => { const { recording: x } = window; x.go(x.from + t * 60); return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); }, Number(s));
@@ -152,5 +162,5 @@ try {
   });
   console.log(JSON.stringify([...whole.keys()].sort().map((as) => ({ as, path: join(out, as) }))));
   console.log(`${whole.size} files (${Object.keys(pack).length} models and pictures in pack.json, ${blank} of them left blank as never drawn), ${(sent / 1e6).toFixed(1)} MB to download -> ${out}`);
-} finally { await browser.close(); }
+} finally { await Promise.all(browsers.map((b) => b.close())); }
 if (bad) process.exitCode = 1;

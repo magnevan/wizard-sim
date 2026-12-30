@@ -27,11 +27,16 @@ export class Tape {
   /** The tick after the last. */
   readonly end: number;
   private readonly kept: { tick: number; snap: Snapshot }[] = [];
+  /** Snapshots the match itself took that the inputs don't lead to (a cheat, or this build playing it otherwise), put in place at their ticks. */
+  private readonly put = new Map<number, Snapshot>();
+  /** Whose recording it is: the seat that is followed and told about. */
+  readonly seat: number;
   private readonly inputs: (tick: number) => PlayerInput[];
 
-  private constructor(readonly leg: LegFile, readonly world: World, private readonly tuneTo: (tick: number) => void) {
+  private constructor(readonly leg: LegFile, readonly world: World, private readonly tuneTo: (tick: number, anyway?: boolean) => void) {
     this.inputs = legInputs(leg);
     this.end = leg.first + leg.ticks;
+    this.seat = leg.seat ?? 0;
   }
 
   /** `seen` looks at the world once a second of it, and `told` hears how far it is, 0 to 1. */
@@ -44,37 +49,38 @@ export class Tape {
 
   get tick(): number { return this.world.clock[0]; }
   get over(): boolean { return this.tick >= this.end; }
-  /** What seat 0 plays in the coming tick. */
-  get next(): PlayerInput { return this.inputs(Math.min(this.tick, this.end - 1))[0]; }
+  /** What `seat` plays in the coming tick. */
+  get next(): PlayerInput { return this.inputs(Math.min(this.tick, this.end - 1))[this.seat]; }
 
   /** One tick on. */
-  step(): void { const t = this.tick; this.tuneTo(t); step(this.world, this.inputs(t)); }
+  step(): void { const t = this.tick; this.tuneTo(t); step(this.world, this.inputs(t)); const to = this.put.get(t + 1); if (to) restore(this.world, to); }
 
   /** Put the world to the last kept moment that is at least RUN_UP before `tick` (or the first). */
   rewindFor(tick: number): void {
     const from = this.kept.filter((k) => k.tick <= tick - RUN_UP).at(-1) ?? this.kept[0];
-    this.tuneTo(from.tick);
+    this.tuneTo(from.tick, true);   // (the tuning is everybody's: another recording may have been on)
     restore(this.world, from.snap);
   }
 
+  /** Snapshots go in before the tick they stand at is looked at, as match-replay.ts does it. */
   private async playThrough(seen: (w: World) => void, told: (k: number) => void): Promise<void> {
-    const { leg, world: w } = this, b = w.bodies, hashes = new Map(leg.hashes), keys = new Map(leg.keyframes.map((k) => [k.tick, k]));
+    const { leg, world: w, seat: me } = this, b = w.bodies, hashes = new Map(leg.hashes), keys = new Map(leg.keyframes.map((k) => [k.tick, k]));
     if (!keys.has(leg.first)) throw new Error('the recording has no world to begin from');
     let from = performance.now(), hp = 0, down = false, lost = true;
     for (let t = leg.first; ; t++) {
       const want = hashes.get(t), key = keys.get(t);
       if (want !== undefined && !lost) { this.compared++; if (hashWorld(w) !== want) { this.wrong.push(t); lost = true; } }
-      if (key && (lost || key.edited)) { restore(w, await unpackSnap(key.snap)); lost = false; hp = b.hp[0]; down = b.downed[0] > 0; }
+      if (key && (lost || key.edited)) { const snap = await unpackSnap(key.snap); restore(w, snap); if (t > leg.first) this.put.set(t, snap); lost = false; hp = b.hp[me]; down = b.downed[me] > 0; }
       if ((t - leg.first) % KEEP === 0) { this.kept.push({ tick: t, snap: snapshot(w) }); seen(w); }
       if (t >= this.end) break;
       const foes: number[] = [];
-      for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] && b.team[i] !== b.team[0] && b.hp[i] > 0) foes.push(i);
+      for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] && b.team[i] !== b.team[me] && b.hp[i] > 0) foes.push(i);
       this.step();
-      for (const e of w.events) if (e.kind === 'cast' && e.who === 0 && e.text) this.marks.push({ tick: t, kind: 'cast', text: e.text, el: e.look ?? 0 });
-      if (b.hp[0] < hp - 0.01) this.marks.push({ tick: t, kind: 'hurt', share: (hp - b.hp[0]) / b.maxHp[0] });
-      hp = b.hp[0];
-      if (b.downed[0] > 0 && !down) this.marks.push({ tick: t, kind: 'down' });
-      down = b.downed[0] > 0;
+      for (const e of w.events) if (e.kind === 'cast' && e.who === me && e.text) this.marks.push({ tick: t, kind: 'cast', text: e.text, el: e.look ?? 0 });
+      if (b.hp[me] < hp - 0.01) this.marks.push({ tick: t, kind: 'hurt', share: (hp - b.hp[me]) / b.maxHp[me] });
+      hp = b.hp[me];
+      if (b.downed[me] > 0 && !down) this.marks.push({ tick: t, kind: 'down' });
+      down = b.downed[me] > 0;
       for (const i of foes) if (!b.kind[i] || b.hp[i] <= 0) this.marks.push({ tick: t, kind: 'kill' });
       if (performance.now() - from > SLICE_MS) { told((t - leg.first) / leg.ticks); await new Promise((r) => setTimeout(r)); from = performance.now(); }
     }

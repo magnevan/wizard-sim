@@ -19,6 +19,8 @@ interface Recording { v: 1; legs: LegFile[]; began?: number }
 
 /** Ticks shown before the fight begins, and gone back to before a spell that is jumped to. */
 const LEAD = 90, BEFORE = 24;
+/** Ticks between two poses on the way to a moment. */
+const PASS = 6;
 const SPEEDS = [1, 0.5, 0.25, 2];
 const PLAY = '<svg viewBox="0 0 18 18"><path d="M4 1v16l13-8z"/></svg>', PAUSE = '<svg viewBox="0 0 18 18"><path d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg>';
 
@@ -28,6 +30,10 @@ const line = bar.querySelector('canvas')!;
 
 let stage: Stage, tape: Tape | null = null, from = 0, playing = false, speed = 1, part = 0, last = 0, dirty = true, turn = 0, firstLoad = 0, used: Set<string> | null = null;
 const tapes = new Map<string, Promise<{ tape: Tape; from: number }>>();
+/** The last recording asked for. */
+let before: Promise<unknown> = Promise.resolve();
+/** Where the bar was last dragged to: gone to once a frame. */
+let wanted: number | null = null;
 
 /** What is being waited for, and how much of the whole is done (0 to 1). */
 const say = (text: string, k: number): void => { told.textContent = text; wait.style.setProperty('--k', String(k)); };
@@ -36,26 +42,36 @@ const shown = (): Promise<void> => new Promise((r) => { setTimeout(r, 200); requ
 const clock = (ticks: number): string => { const s = Math.max(0, ticks) / 60; return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; };
 
 async function fetched(file: string): Promise<{ tape: Tape; from: number }> {
-  const r = await fetch(`recordings/${file}`);
+  const r = await fetch(`recordings/${encodeURIComponent(file)}`);
   if (!r.ok) throw new Error(`the recording didn't come (${r.status})`);
   const rec = await r.json() as Recording, leg = rec.legs[0];
   const made = await Tape.load(leg, (w) => stage.models.see(w), (k) => say('Playing the fight through', 0.45 + 0.1 * k));
   return { tape: made, from: Math.max(leg.first, (rec.began ?? leg.first) - LEAD) };
 }
 
-async function open({ file, moments = [] }: Listed): Promise<void> {
+async function open(one: Listed): Promise<void> {
   const mine = ++turn;
+  try { await opened(one, mine); } catch (e) { if (mine === turn) failed(e); }
+}
+async function opened({ file, moments = [] }: Listed, mine: number): Promise<void> {
   setPlaying(false); tape = null; wait.hidden = false;
   say('Loading the fight', 0.45);
-  if (!tapes.has(file)) tapes.set(file, fetched(file));
-  const got = await tapes.get(file)!;
+  let coming = tapes.get(file);
+  if (!coming) {
+    // (one after another: each plays its fight through, and the tuning is everybody's)
+    const mineAlone = coming = before.catch(() => {}).then(() => fetched(file));
+    before = coming; tapes.set(file, coming);
+    coming.catch(() => { if (tapes.get(file) === mineAlone) tapes.delete(file); });
+  }
+  const got = await coming;
+  if (mine !== turn) return;
   say('Loading the characters', 0.55);
   await stage.models.all();
   if (mine !== turn) return;
   say('Getting the spells ready', 0.6);
   await shown();
   if (mine !== turn) return;
-  got.tape.rewindFor(got.from); stage.begin(got.tape.world);
+  got.tape.rewindFor(got.from); stage.begin(got.tape.world, got.tape.seat);
   await stage.warm(used, (k) => say('Getting the spells ready', 0.6 + 0.3 * k));
   if (mine !== turn) return;
   tape = got.tape; from = got.from;
@@ -77,7 +93,7 @@ function go(to: number): void {
   if (!tape) return;
   const tick = Math.round(Math.max(from, Math.min(tape.end, to)));
   tape.rewindFor(tick); stage.jumped(tape.world);
-  while (tape.tick < tick) advance();
+  while (tape.tick < tick) { advance(); if (tape.tick % PASS === 0) stage.pass(tape.world); }
   part = 0; dirty = true;
 }
 function advance(): void { stage.beforeStep(tape!.world); tape!.step(); stage.afterStep(tape!.world); }
@@ -126,6 +142,7 @@ function frame(ms: number): void {
   // (a page that was away, or a slow frame, goes on from where it was)
   const dt = Math.min(0.1, Math.max(0, (ms - last) / 1000)); last = ms;
   if (!tape || !wait.hidden || !(playing || dirty)) return;
+  if (wanted !== null) { go(wanted); wanted = null; }
   dirty = false;
   if (playing) {
     part += dt * 60 * speed;
@@ -155,10 +172,10 @@ function touches(): void {
   view.addEventListener('wheel', (e) => { e.preventDefault(); stage.zoomBy(Math.exp(-e.deltaY * 0.0015)); dirty = true; }, { passive: false });
 
   let was = false, held = false;
-  const to = (e: PointerEvent): void => { if (!tape) return; const r = bar.getBoundingClientRect(); go(from + ((e.clientX - r.left) / r.width) * (tape.end - from)); };
+  const to = (e: PointerEvent): void => { if (!tape) return; const r = bar.getBoundingClientRect(); wanted = from + ((e.clientX - r.left) / r.width) * (tape.end - from); dirty = true; };
   bar.addEventListener('pointerdown', (e) => { held = true; was = playing; setPlaying(false); bar.setPointerCapture(e.pointerId); to(e); });
   bar.addEventListener('pointermove', (e) => { if (held) to(e); });
-  const let_ = (): void => { if (held) { held = false; if (was && !tape?.over) setPlaying(true); } };
+  const let_ = (): void => { if (held) { if (wanted !== null) { go(wanted); wanted = null; } held = false; if (was && !tape?.over) setPlaying(true); } };
   bar.addEventListener('pointerup', let_); bar.addEventListener('pointercancel', let_);
 }
 
@@ -185,7 +202,7 @@ async function boot(): Promise<void> {
   stage.resize(); new ResizeObserver(() => { stage.resize(); dirty = true; }).observe(view);
   for (const l of list) pick.add(new Option(l.title, l.file));
   pick.disabled = list.length < 2;
-  pick.onchange = () => { open(list[pick.selectedIndex]).catch(failed); };
+  pick.onchange = () => { void open(list[pick.selectedIndex]); };
   touches(); keys();
   Object.assign(window, { recording: { go, setPlaying, stage, get tape() { return tape; }, get from() { return from; } } });
   requestAnimationFrame(frame);

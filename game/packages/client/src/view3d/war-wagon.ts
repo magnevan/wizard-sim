@@ -14,7 +14,7 @@ import { moodLit } from '../world/mood';
 import { hash } from './fx/math';
 import { WarFort } from './war-fort';
 import { IceCoat, IcePane, lump } from './war-ice';
-import { BED, lordDoes } from './war-people';
+import { ASIDE, BED, lordDoes } from './war-people';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** What the view asks of whoever draws the bodies (bodies.ts). */
@@ -46,7 +46,9 @@ void main() {
 const SEEN = 110;
 /** s the wreck takes to go down. */
 const FALLS = 0.5;
-const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4();
+const UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), W = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), FROM = new THREE.Vector3(), TURN = new THREE.Quaternion();
+/** s of a swing in which the ram still comes from his shoulder into his hands, and how fast it goes there and back (a share a second). */
+const TAKES_UP = 0.3, EASE = 14;
 const smooth = (k: number): number => { const c = Math.max(0, Math.min(1, k)); return c * c * (3 - 2 * c); };
 
 /** A rope that hangs a little between two points. */
@@ -219,24 +221,31 @@ export class WarWagonView {
     this.shards.visible = wrecked; if (wrecked) { this.shards.position.copy(here); this.shards.scale.setScalar(0.4 + 0.6 * down); }
   }
 
+  /** Whether he had the ram the frame before. */
+  private had = false;
+  /** The ram goes from where it was (FROM, TURN) part of the way to where it is to be. */
+  private eases(dt: number): void { if (!this.had) return; const k = Math.exp(-dt * EASE); this.ram.position.lerp(FROM, k); this.ram.quaternion.slerp(TURN, k); }
   /** The ram on its cradle or in his fists, the letters, his pot. */
   private holds(w: World, q: WarNow, alpha: number, dt: number, hands: Hands): void {
     const wrecked = q.does === SLEDGE_DOES.wreck, does = q.lord >= 0 ? lordDoes(w, alpha, q) : null, held = q.lord >= 0 ? hands.boneAt(q.lord, 'held') : null, fists = q.lord >= 0 ? hands.fists(q.lord) : null, yaw = Math.PI / 2 - (q.lord >= 0 ? w.bodies.face[q.lord] : 0.25) * Math.PI * 2, m = moment(w);
     const on = (o: THREE.Object3D, bone: THREE.Object3D): void => { bone.matrixWorld.decompose(o.position, o.quaternion, W); };
     if (!wrecked) { this.ram.position.set(0, RAM.high, RAM.ahead).applyMatrix4(this.wagon.matrixWorld); this.ram.quaternion.copy(this.wagon.quaternion); }
     else if (q.phase === SLEDGE_PHASE.won || does?.move === 'snatch' || !fists) { if (q.phase === SLEDGE_PHASE.won) { this.ram.position.y = Math.max(this.wagon.position.y + 0.4, this.ram.position.y - dt * 4); this.ram.rotation.x = 0; } }
-    else if (held && does?.move === 'swing') on(this.ram, held);
+    else if (held && does?.move === 'swing') { FROM.copy(this.ram.position); TURN.copy(this.ram.quaternion); on(this.ram, held); if (does.t < TAKES_UP) this.eases(dt); }
     else {
-      // over his shoulder, from his right fist
-      this.ram.position.copy(fists[1]).addScaledVector(V.set(Math.sin(yaw), 0, Math.cos(yaw)), 0.6); this.ram.position.y += 0.35;
+      // along his left side, away from his reader, from that fist, and up there from where the blow ended without a jump
+      FROM.copy(this.ram.position); TURN.copy(this.ram.quaternion);
+      this.ram.position.copy(fists[0]).addScaledVector(V.set(Math.sin(yaw), 0, Math.cos(yaw)), 0.6); this.ram.position.y += 0.35;
       this.ram.quaternion.setFromAxisAngle(UP, yaw).multiply(Q.setFromAxisAngle(V.set(1, 0, 0), -0.35));
+      this.eases(dt);
     }
+    this.had = wrecked && !!fists && q.phase === SLEDGE_PHASE.foot && does?.move !== 'snatch';
     const reader = q.reader >= 0 ? hands.fists(q.reader) : null, own = q.reader >= 0 ? hands.boneAt(q.reader, 'held') : null, reads = !!m && m.name.startsWith('letter') && !(m.name === 'letterNot' && does?.move === 'snatch');
-    this.letters[0].visible = reads && !!reader; if (reads && reader) { if (own) on(this.letters[0], own); else { this.letters[0].position.copy(reader[0]).add(reader[1]).multiplyScalar(0.5); this.letters[0].position.y += 0.25; } }
+    this.letters[0].visible = reads && !!reader; if (reads && reader) { if (own) { on(this.letters[0], own); this.letters[0].scale.copy(own.scale); /* (it folds) */ } else { this.letters[0].position.copy(reader[0]).add(reader[1]).multiplyScalar(0.5); this.letters[0].position.y += 0.25; } }
     this.letters[1].visible = does?.move === 'snatch' && !!held; if (this.letters[1].visible) on(this.letters[1], held!);
     const head = q.lord >= 0 ? hands.boneAt(q.lord, 'Head') : null, top = q.lord >= 0 ? hands.boneAt(q.lord, 'head_end') : null, wears = !wrecked || (q.phase === SLEDGE_PHASE.won && does?.move === 'sat' && (q.t + alpha) / 60 > 3.4);
     this.pot.visible = !!head && (wears || (does?.move === 'pot' && !!held));
-    if (this.pot.visible) { if (!wears) on(this.pot, held!); else { head!.getWorldPosition(this.pot.position); if (top) this.pot.position.lerp(top.getWorldPosition(V), 0.62); this.pot.quaternion.setFromAxisAngle(UP, yaw).multiply(Q.setFromAxisAngle(V.set(1, 0, 0), -0.12)); } }
+    if (this.pot.visible) { if (!wears) { on(this.pot, held!); this.pot.quaternion.multiply(Q.setFromAxisAngle(V.set(1, 0, 0), Math.PI)); /* (its bone has the rim up) */ } else { head!.getWorldPosition(this.pot.position); if (top) this.pot.position.lerp(top.getWorldPosition(V), wrecked ? 0.78 : 0.62); this.pot.quaternion.setFromAxisAngle(UP, wrecked ? -ASIDE : yaw).multiply(Q.setFromAxisAngle(V.set(1, 0, 0), -0.12)); } }
     if (q.phase !== SLEDGE_PHASE.foot || q.lord < 0) this.coat.forget();
     else { const i = q.lord; this.coat.sync(q.ice[SIDE.coat], (name) => hands.boneAt(i, name)?.getWorldPosition(W.set(0, 0, 0)) ?? null, yaw, dt); }
   }

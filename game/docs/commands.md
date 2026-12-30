@@ -25,7 +25,10 @@ npm run check:fights   # build, then the fights to rate in headless Chrome: alon
 npm run fight-ratings -- [reports]  # the ratings of made fights beside their builders' guesses (tools/challenges/README.md); --save adds them to the record
 npm run report -- <report.json.gz>  # a report from the game (tools/reports-inbox/): prints it, replays its match, says where the replay parts from the player's world
 npm run recording -- <match log.json>[=title] ... # fights as a page to watch on a phone, for sharing in place of a video: play, pause, slow motion, any moment (scripts/make-recording.mjs); a log
-                       # is { v: 1, legs: [leg], began } or a report. Writes shots/recording/ (--out) and prints its files for the artifact tool. Takes 3 to 4 min a fight without a graphics card
+                       # is { v: 1, legs: [leg], began } or a report. Writes shots/recording/ (--out) and prints its files for the artifact tool. Takes 3 to 4 min a fight without a graphics card.
+                       # --land: a button brings in the room it was fought in. --clip <new folder> --topic <what it is about>: also makes it ready for the clips page
+npm run clips -- add <that folder>      # puts it on https://magnevan.github.io/wizard-sim/clips/, within minutes and in public. Also list, keep <id>, let-go <id>, remove <id>.
+                       # A clip goes after 30 days unless kept, and the oldest go first over 200 MB. Never change the clips branch by hand (scripts/clips.mjs)
 npm run run-stats -- <report.json.gz> [later reports]  # the statistics of a run, played again from its reports: spells, runes, damage a rune, enemies, falls, healing (--lands <folder> for a land that's gone, --out <json>)
 node scripts/net-score.mjs score <packs> # the netcode scored on recorded matches: what a friend's page showed and took back, replays, waiting; `speed`: a tick, old against new (tools/net-score/README.md)
 npm run servers        # the local game servers across all worktrees: port, worktree, clients; kill and start; f: play with a friend (tools/servers/)
@@ -83,6 +86,7 @@ npm run scaling        # rune scaling: every form x cast at 1-5 runes, and every
 npm run balance        # the balance harness: measures every common spell and bot wave runs -> tools/balance-report.json (about 100 s).
                        # Commit it, and balance:weapons' report, when a number in RUNES changes: a test fails until then
 node tools/fights/board.mjs <groups.json> <out.html> # filmed fights as storyboards on one page (tools/fights/README.md)
+node tools/wizard/run.mjs --skills player,expert --fights two-stones --n 4 # made fights played by a wizard that thinks ahead, at a level of skill (tools/wizard/README.md)
 npm run balance:weapons # every weapon's Strike, Heavy and Sweep spammed vs the same element's spell, 10 s and 30 s -> tools/weapon-dps-report.json
 npm run perf:3d        # build, then the 3D page's weight (scripts/perf3d.mjs; --gpu for the real GPU): draw calls, triangles,
                        # frame ms, first-load MB, time to the built scene, dist/ MB, and a shot -> shots/port-3d/weight/

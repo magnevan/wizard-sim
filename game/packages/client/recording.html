@@ -10,6 +10,10 @@
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.35 system-ui, sans-serif; overflow: hidden; }
     #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+    #home { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0 -8px 0 -10px; color: inherit; }
+    #home svg { width: 20px; height: 20px; }
+    #land { white-space: nowrap; }
+    [hidden] { display: none !important; }
     #head { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
     #pick { flex: 1; min-width: 0; max-width: 520px; height: 44px; padding: 0 10px; background: #22212b; color: inherit; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 16px; text-overflow: ellipsis; }
     #pick:disabled { opacity: 1; border-color: transparent; background: none; appearance: none; padding: 0; }
@@ -24,7 +28,7 @@
     #bar canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
     #bar:focus-visible, button:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
     #keys { display: flex; align-items: center; gap: 6px; }
-    #keys button { min-width: 44px; height: 44px; padding: 0 10px; background: #22212b; color: inherit; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+    #keys button, #land { min-width: 44px; height: 44px; padding: 0 10px; background: #22212b; color: inherit; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
     #keys button svg { width: 18px; height: 18px; display: block; margin: auto; fill: currentColor; }
     #play { min-width: 60px !important; background: var(--gold) !important; color: #221a08 !important; border-color: transparent !important; }
     #time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
@@ -33,7 +37,7 @@
 </head>
 <body>
   <div id="app">
-    <header id="head"><select id="pick" aria-label="Recording"></select></header>
+    <header id="head"><a id="home" hidden aria-label="All clips"><svg viewBox="0 0 18 18"><path d="M12 2 5 9l7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></a><select id="pick" aria-label="Recording"></select><button id="land" hidden>Load the landscape</button></header>
     <main id="view"><div id="wait" role="status"><span id="told">Loading</span><i></i></div></main>
     <footer id="foot">
       <div id="bar" role="slider" tabindex="0" aria-label="Time in the recording" aria-valuemin="0"><canvas></canvas></div>

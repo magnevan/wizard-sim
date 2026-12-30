@@ -49,6 +49,7 @@ Licence read per file from the Commons API on 2026-11-06. "PD" is Commons' publi
 | Gong or bell vibrant (short) | CC0 | from pdsounds.org | https://commons.wikimedia.org/wiki/File:Gong_or_bell_vibrant_(short).ogg | Sigil's gong |
 | Wolf howls | PD | US Fish and Wildlife Service | https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg | The wolves' howl on the lamps' land |
 | Dog | PD | from pdsounds.org | https://commons.wikimedia.org/wiki/File:Dog.ogg | The ox's footfalls, deer that start and run, a wolf's leap and bite |
+| Herd of goats bleating | PD | stephan (pdsounds.org) | https://commons.wikimedia.org/wiki/File:Herd_of_goats_bleating.ogg | The goats on the supper bell's sledge |
 
 Commons rate-limits hard: a burst of searches or quick downloads gets a 429 with `retry-after: 600`. Send one request a minute with a descriptive user agent.
 
@@ -134,3 +135,5 @@ The three OpenGameArt files are the ones the user downloaded by hand in November
 `sources/made/shield-knock-*`, `shield-crack-*`, `guard-breaks-*` and `rock-stops-*` (2026-12-30): a hit stopped by a goblin's shield, the shield giving way, a shot broken on rock. Cut and layered from Kenney's Impact Sounds and RPG Audio, partly by Astra, and each one passed a listener who wasn't told what it was. The user heard them in recordings of the game before they went in.
 
 `sources/made/link-*`, `troll-fists-*`, `lid-off-*`, `lids-shake-*`, `stew-*`, `leg-breaks-*`, `gravestone-lands-*`, `line-breaks-1`, `stone-on-shield-*` and `horn-thrown-1` (2026-12-30, the third set): made by Astra, by ear, from recordings already here and more of Kenney's Impact Sounds and RPG Audio (pots, plate, wood and metal; CC0, same packs as in the table above). Those came as MP3s from the npm package `game-sound-effects` 0.2.6, folders `impact-sounds` and `rpg-audio` only, which its README names as Kenney's and CC0; its other folders were not used. The user has **not** heard them yet.
+
+`sources/made/link-hilt-*`, `goat-bleat-*`, `goats-loose-*`, `quilt-*`, `pot-drops-*`, `pot-set-*`, `pot-pulled-*` and `watchman-falls-*` (2026-12-30, the fourth set): made by Astra, by ear, from the goats in the Commons table above, Kenney's two packs and recordings already here. The user has **not** heard them yet.

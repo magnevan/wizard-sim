@@ -171,3 +171,5 @@ export class Camera {
     }
   }
 }
+/** The room's own rock, for `ground`. */
+export const rockOf = (w: World): [number, number, number, number][] => { const t = w.terrain; return Array.from({ length: t.n }, (_, k) => k).filter((k) => !t.bank[k]).map((k) => [t.x1[k], t.y1[k], t.x2[k], t.y2[k]]); };

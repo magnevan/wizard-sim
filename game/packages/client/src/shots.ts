@@ -49,8 +49,8 @@ type HomeMoment = 'road' | 'passage' | 'court' | 'lantern' | 'letter';
 const FIGHT_MOMENTS = ['glass', 'first', 'wide', 'bites', 'pours', 'friends', 'fists', 'last', 'bram', 'her'] as const;
 /** The court's ring: the party coming on to the round steps, the sergeant with her shoulder to it, the portals with their casters beaten, her first shove, struck by Earth (`one`: once, `three`: the last time), what glances off it, and Arcane as it comes; then the last fight's. */
 type RingMoment = 'arrive' | 'works' | 'ajar' | 'shove' | 'one' | 'glance' | 'three' | 'arcane' | (typeof FIGHT_MOMENTS)[number];
-/** A night camp (sim night-camp.ts): a place being picked, asked for, just set up, a bell in hand, everything set, by the fire, woken by the bells, by the watch, with nothing set, and the morning. */
-type NightMoment = 'hold' | 'ask' | 'lit' | 'trap' | 'set' | 'sit' | 'bells' | 'watch' | 'open' | 'morning';
+/** A night camp (sim night-camp.ts): a place being picked, asked for, just set up, a bell in hand, its cord half drawn, pointing at it once it is set, everything set, by the fire, woken by the bells, by the watch, with nothing set, and the morning. */
+type NightMoment = 'hold' | 'ask' | 'lit' | 'trap' | 'draw' | 'take' | 'set' | 'sit' | 'bells' | 'watch' | 'open' | 'morning';
 /** `on`: the soldier it goes to (his place in `ally`), wherever he walks; else it goes to `at`. */
 interface ShotCast { spell: string; at: [number, number]; lag?: number; on?: number }
 
@@ -341,7 +341,7 @@ const SHOTS: Record<string, Shot> = {
   // the bells set, on watch behind a snare, and with nothing set; and the morning after
   'night-ask': { room: 'trip4', wiz: [], gob: [], night: 'ask' }, 'night-lit': { room: 'trip4', wiz: [], gob: [], night: 'lit' }, 'night-set': { room: 'trip4', wiz: [], gob: [], night: 'set' },
   'night-bells': { room: 'trip4', wiz: [], gob: [], night: 'bells' }, 'night-watch': { room: 'trip4', wiz: [], gob: [], night: 'watch' }, 'night-open': { room: 'trip4', wiz: [], gob: [], night: 'open' },
-  'night-hold': { room: 'trip4', wiz: [], gob: [], night: 'hold' }, 'night-trap': { room: 'trip4', wiz: [], gob: [], night: 'trap' }, 'night-sit': { room: 'trip4', wiz: [], gob: [], night: 'sit' }, 'night-morning': { room: 'trip4', wiz: [], gob: [], night: 'morning' },
+  'night-hold': { room: 'trip4', wiz: [], gob: [], night: 'hold' }, 'night-trap': { room: 'trip4', wiz: [], gob: [], night: 'trap' }, 'night-draw': { room: 'trip4', wiz: [], gob: [], night: 'draw' }, 'night-take': { room: 'trip4', wiz: [], gob: [], night: 'take' }, 'night-sit': { room: 'trip4', wiz: [], gob: [], night: 'sit' }, 'night-morning': { room: 'trip4', wiz: [], gob: [], night: 'morning' },
   merchant: { room: 'trip4', wiz: [[395.5, 360.2], [398.8, 360.8]], gob: [], face: 0.75, stand: true, ticks: 40 },   // by a travelling merchant's wagon (sim merchant.ts)
   shades: { room: 'trip', wiz: [[378.5, 80], [381, 81]], gob: [], shades: true, ticks: 60 },   // shades in the shadow town, coming at two wizards beside its light
   mates: { room: 'trip3', wiz: [[608.1, 345.9], [604.6, 347.4], [566, 338], [622, 384]], gob: [[602.5, 338], [606, 336.5], [611, 337.5], [614.5, 340.5], [600, 341]], face: 0.75, stand: true, ticks: 8 },   // two friends in view and two off screen, for their marks and (with tired=) the tired edges; kitnear=222,56,322,146 loads it fast
@@ -799,26 +799,32 @@ function stageNight(world: World, view: View3D, moment: NightMoment, ticks: numb
   const b = world.bodies, n = world.night!, aim = [[0, -5], [0, -5]], way = markerOf(world.def, `way-${CAMP_WAY}`)!;
   const next = (seat = -1, by: Partial<PlayerInput> = {}): void => { view.beforeStep(world); step(world, Array.from({ length: MAX_SEATS }, (_, s) => ({ ...NO_INPUT, aimX: (aim[s]?.[0] ?? 1) / AIM_UNIT, aimY: (aim[s]?.[1] ?? 0) / AIM_UNIT, ...(s === seat ? by : {}) }))); view.afterStep(world); };
   const say = (s: number, press1: number = CAMP_SAY.key): void => { next(s, { press0: CAMP_PRESS, press1 }); next(); }, click = (s: number): void => { next(); next(s, { buttons: BTN.force }); next(); };
+  let held = false;
+  const pull = (s: number, from: [number, number], to: [number, number]): void => { aim[s] = from; next(); next(s, { buttons: BTN.force }); aim[s] = to; next(s, { buttons: BTN.force }); };
   const until = (phase: number): void => { for (let k = 0; k < T(90) && nightPhase(world) !== phase; k++) next(); };
   const put = (s: number, dx: number, dy: number, what: number): void => { const f = nightFire(world)!; b.x[s] = f.x + dx; b.y[s] = f.y + dy; for (let k = 0; k < T(0.4); k++) next(); say(s, what); };
   for (let k = 0; k < T(0.5); k++) { for (const s of [0, 1]) { b.x[s] = way.x + s * 1.6; b.y[s] = way.y + s * 0.6; } next(); } // (until the ways round them are known)
   say(0);
-  const on = ['hold', 'ask', 'lit', 'trap', 'set', 'sit', 'bells', 'watch', 'open', 'morning'].indexOf(moment);
+  const on = ['hold', 'ask', 'lit', 'trap', 'draw', 'take', 'set', 'sit', 'bells', 'watch', 'open', 'morning'].indexOf(moment);
   if (on > 0) click(0);
   if (on > 1) { say(1); until(NIGHT_PHASE.lit); for (let k = 0; k < T(1.5); k++) next(); }
   if (on > 2 && moment !== 'open') {
     aim[0] = [4, 1]; put(0, 5.5, 4, CAMP_SAY.bell);
-    if (on > 3) { click(0); aim[0] = [-4, 1]; put(0, -6, 4, CAMP_SAY.bell); click(0); aim[1] = [1, 4]; put(1, 1, 6, CAMP_SAY.snare); click(1); aim[0] = aim[1] = [0, 3]; put(0, 2, 4, CAMP_SAY.key); if (n.sit[0]) say(0); }
+    if (on > 3) pull(0, [3.2, 2.6], [4.8, -0.6]);
+    held = moment === 'draw';
+    if (on > 4) next();
+    if (on > 5) { put(0, -6, 4, CAMP_SAY.bell); pull(0, [-4.8, -0.5], [-3.2, 2.5]); next(); aim[1] = [1, 4]; put(1, 1, 6, CAMP_SAY.snare); click(1); aim[0] = aim[1] = [0, 3]; put(0, 2, 4, CAMP_SAY.key); if (n.sit[0]) say(0); }
   }
-  if (on > 4) {
+  if (on > 6) {
     for (const s of [0, 1]) { if (!n.sit[s]) { const f = nightFire(world)!; b.x[s] = f.x + (s ? 3 : -3); b.y[s] = f.y - 1; say(s); } }
     for (let k = 0; k < T(3); k++) next();
     say(1, moment === 'watch' ? CAMP_SAY.watch : CAMP_SAY.cook); say(0, CAMP_SAY.attune + EL.fire); say(1, CAMP_SAY.sleep);
     if (moment !== 'sit') { say(0, CAMP_SAY.sleep); until(NIGHT_PHASE.fight); }
     if (moment === 'morning') for (let k = 0; k < T(90) && nightPhase(world) !== NIGHT_PHASE.morning; k++) { for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && world.trip!.stop[i] === NIGHT_VISITOR) b.hp[i] = 0; next(); }
   }
-  for (let k = 0; k < ticks; k++) next();
-  return () => next();
+  const on1 = (): void => next(held ? 0 : -1, held ? { buttons: BTN.force } : {});
+  for (let k = 0; k < ticks; k++) on1();
+  return on1;
 }
 
 /**

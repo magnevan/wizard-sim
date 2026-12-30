@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyCheat, cook, jewelOf, WEAR, WEARS, wears } from '../src';
 import { dimmed, dimming } from '../src/worn';
-import { AIM_UNIT, ARCH, BTN, CAMPING, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, DEVICE, EL, fireOut, hashWorld, HOLD, HOUR, isDark, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, staysUp, stopFights, T, TIRED, trapAt, TRAPS, WARD, type PlayerInput, type Room, type World } from '../src';
+import { AIM_UNIT, ARCH, BTN, CAMPING, CAMP_ACT, CAMP_NO, CAMP_PRESS, CAMP_SAY, DEVICE, EL, fireOut, hashWorld, heldLaid, HOLD, HOUR, isDark, KIND, markerOf, MAX_SEATS, NIGHT, NIGHT_PHASE, NIGHT_VISITOR, N_EL, NO_INPUT, NS, campAhead, campAsker, nightBed, nightBring, nightCarry, nightFire, nightLeave, nightLets, nightPhase, nightSeat, packHas, restore, runeMax, setsHere, SINK, SIT, snapshot, step, staysUp, stopFights, T, TIRED, trapAt, trapBy, TRAPS, WARD, type PlayerInput, type Room, type World } from '../src';
 import { aurasOn, putAura } from '../src/auras';
 import { wayTo } from '../src/nav';
 import { BIND, bindingSlots } from '../src/structures';
@@ -157,13 +157,28 @@ describe('the evening', () => {
     go(w, T(0.4));
     say(w, 1, CAMP_SAY.bell); click(w, 1, 0, -3);
     expect([setsHere(w, 1), packHas(w, 'bell')]).toEqual([false, bells]);
-    click(w, 1, 0, 4);
+    draw(w, 1, [-2, 4], [2, 4]);
     expect([w.night!.hold[1], packHas(w, 'bell'), trapAt(w, 0)?.bell]).toEqual([HOLD.none, bells - 1, true]);
     expect(trapAt(w, 0)!.y).toBeCloseTo(w.bodies.y[1] + 4, 1);
     say(w, 1, CAMP_SAY.snare); click(w, 1, 0, 7);
     expect([trapAt(w, 1)?.bell, packHas(w, 'snare')]).toEqual([false, 0]);
     w.bodies.y[1] += 4; go(w, 2); go(w, 1, { 1: { buttons: BTN.use } });
     expect([trapAt(w, 0), packHas(w, 'bell')]).toEqual([undefined, bells]);
+  });
+
+  it('has what was set taken up again, beside you or where you point, and in hand to put elsewhere', () => {
+    const w = camp(), f = nightFire(w)!, b = w.bodies, at = (x: number, y: number): Partial<PlayerInput> => ({ aimX: Math.round(x / AIM_UNIT), aimY: Math.round(y / AIM_UNIT) });
+    b.x[0] = f.x; b.y[0] = f.y + 4; go(w, T(0.4));
+    say(w, 0, CAMP_SAY.snare); click(w, 0, 0, 7);
+    const n = packHas(w, 'snare');
+    go(w, 2, { 0: at(-7, 0) }); expect(trapBy(w, 0)).toBe(-1); // (neither beside it nor pointing at it)
+    go(w, 2, { 0: at(0.5, 7) }); expect(trapBy(w, 0)).toBe(0);
+    go(w, 1, { 0: { ...at(0.5, 7), buttons: BTN.use } });
+    expect([trapAt(w, 0), packHas(w, 'snare'), w.night!.hold[0]]).toEqual([undefined, n + 1, HOLD.snare]);
+    click(w, 0, 2, 5);
+    expect([packHas(w, 'snare'), w.night!.hold[0]]).toEqual([n, HOLD.none]);
+    expect(trapAt(w, 0)!.x - b.x[0]).toBeCloseTo(2, 1);
+    say(w, 0, CAMP_SAY.key); expect(trapBy(w, 0)).toBe(-1); // (not from your seat)
   });
 
   it('is spent by the fire: you sit down, choose, and nothing happens until everybody is ready', () => {
@@ -204,13 +219,18 @@ describe('a cord of bells', () => {
   const near = (a: number[], b: number[]): void => { a.forEach((v, q) => expect(v).toBeCloseTo(b[q], 1)); };
   const ready = (): World => { const w = camp(1), f = nightFire(w)!; w.bodies.x[0] = f.x; w.bodies.y[0] = f.y + 4; go(w, T(0.4)); say(w, 0, CAMP_SAY.bell); return w; };
 
-  it('runs from where you press to where you let go, no longer than it is, and a click sets a short one', () => {
+  it('runs from where you press to where you let go, no longer than it is; or a click sets its first post and the next one the other', () => {
     let w = ready();
     draw(w, 0, [-3, 4], [3, 5]); near(ends(w, 0), [-3, 4, 3, 5]);
     // (whichever way there is room for it)
     for (const [a, b] of [[[-6, 5], [6, 5]], [[-6, 3], [6, 3]], [[6, 2], [-5, 5]]] as [[number, number], [number, number]][]) { w = ready(); draw(w, 0, a, b); if (trapAt(w, 0)) break; }
     expect(Math.hypot(trapAt(w, 0)!.hx, trapAt(w, 0)!.hy) * 2).toBeCloseTo(NIGHT.longest, 1);
-    w = ready(); click(w, 0, 0, 4); expect(ends(w, 0).map(Math.abs).map((v) => +v.toFixed(1))).toEqual([NIGHT.cord / 2, 4, NIGHT.cord / 2, 4]);
+    w = ready(); const post = (): number[] => { const m = heldLaid(w, 0); return [m.x - w.bodies.x[0], m.y - w.bodies.y[0], m.hx, m.hy]; };
+    go(w, 2, { 0: { aimX: Math.round(-3 / AIM_UNIT), aimY: Math.round(4 / AIM_UNIT) } }); near(post(), [-3, 4, 0, 0]);
+    click(w, 0, -3, 4); click(w, 0, -3, 4); expect([trapAt(w, 0), w.night!.hold[0]]).toEqual([undefined, HOLD.bell]); near(post(), [-3, 4, 0, 0]);
+    click(w, 0, 3, 5); near(ends(w, 0), [-3, 4, 3, 5]);
+    // (a post where none can stand is not left there)
+    w = ready(); click(w, 0, 0, -4); go(w, 2, { 0: { aimX: Math.round(3 / AIM_UNIT), aimY: Math.round(4 / AIM_UNIT) } }); near(post(), [3, 4, 0, 0]);
   });
 
   it('is not set through the fire or a bed of bells, and the other button lets go of it', () => {
@@ -425,7 +445,7 @@ describe('the night', () => {
 
   it('is the same night again after a rollback', () => {
     const w = camp(2);
-    say(w, 0, CAMP_SAY.bell); click(w, 0, 0, 7); expect(trapAt(w, 0)?.bell).toBe(true);
+    say(w, 0, CAMP_SAY.bell); draw(w, 0, [-2, 7], [2, 7]); expect(trapAt(w, 0)?.bell).toBe(true);
     for (const s of [0, 1]) does(w, s, CAMP_SAY.sleep);
     const was = snapshot(w); go(w, T(8)); const h = hashWorld(w);
     expect(nightPhase(w)).toBe(NIGHT_PHASE.fight);

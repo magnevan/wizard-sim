@@ -1,0 +1,47 @@
+name: Try lands
+on:
+  push:
+    branches: [claude/project-thread-36t8mh]
+permissions:
+  contents: read
+jobs:
+  lands:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+      - run: bash scripts/gather-lands.sh
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # (each batch brought a list of its own: one of them all, also for when the check doesn't get to its end)
+      - run: npm run deal:lands -- --index
+        continue-on-error: true
+      - run: npm run deal:lands -- --check
+        continue-on-error: true
+        timeout-minutes: 8
+      # (roads somebody was sent a link to: their addresses keep working, and "A road nobody has walked" never rolls them, so they come after the list is written)
+      - run: shopt -s nullglob; mkdir -p packages/client/public/lands; for f in kept-lands/*.json.gz; do gunzip -c "$f" > "packages/client/public/lands/$(basename "$f" .gz)"; done
+      # (their weather, and that of any land dealt without it, a land to each core; the game has them without if this fails)
+      - run: cd packages/client/public/lands && for f in land*.json; do [ -e "${f%.json}.bin" ] || echo "${f%.json}"; done | xargs -r -P 4 -n 1 node ../../../../../tools/wilds/settle.mjs
+        continue-on-error: true
+        timeout-minutes: 8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: page-try   # (not lands-*: gather-lands.sh would take it for a batch)
+          path: game/packages/client/public/lands
+          compression-level: 1
+          retention-days: 1

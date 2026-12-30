@@ -2,7 +2,7 @@
  * Keeps the journey the party is on (journeys.ts) whenever nothing is going on around them. Leaving the page in the middle of a fight
  * therefore goes back to before it. why: design/2026-12-30-a-wizard-and-a-journey
  */
-import { NIGHT_PHASE, folkTalk, keepRoad, markerOf, nightPhase, onwardSays, onwardSeats, quiet, roadOf, type PartyState, type World } from '@wizard-sim/sim';
+import { NIGHT_PHASE, deedsBusy, keepRoad, markerOf, nightPhase, onwardSays, onwardSeats, quiet, roadOf, type PartyState, type World } from '@wizard-sim/sim';
 import { copyLand } from './land-copies';
 import { fetchLand } from './lands';
 import { chooseJourney, journeys, keepJourney, type Journey } from './journeys';
@@ -53,7 +53,7 @@ export class JourneyKeeper {
     if (this.seat !== me) { this.id = ''; return; }
     if (!this.id && w.clock[0] < COUNTS * 60) return;
     const night = nightPhase(w);
-    if (!quiet(w) || folkTalk(w) || (night !== NIGHT_PHASE.cold && night !== NIGHT_PHASE.morning) || onwardSays(w) === 'going') return;
+    if (!quiet(w) || deedsBusy(w) || (night !== NIGHT_PHASE.cold && night !== NIGHT_PHASE.morning) || onwardSays(w) === 'going') return;
     const road = keepRoad(w, me), key = `${w.def.id} ${me} ${JSON.stringify(road)}`;
     if (key === this.seen) { this.last = w.clock[0]; return; }
     this.id ||= `j${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;

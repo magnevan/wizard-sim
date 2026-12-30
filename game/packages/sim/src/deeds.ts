@@ -12,6 +12,8 @@ export type Kept = Record<string, number | string>;
 export interface Deeds {
   readonly id: string;
   readonly keep: (w: World) => Kept;
+  /** Is something on its way that `keep` can't tell of: people who are about to hand something over, a fire that somebody may still save something from? Nothing is kept then. */
+  readonly busy?: (w: World) => boolean;
   /** `had`: what was kept under a name, 0 for nothing; a stop comes as its number in STOPS, + 1. */
   readonly bring: (w: World, had: (name: string) => number) => void;
 }
@@ -23,6 +25,9 @@ export const DEEDS_MOST = 200;
 /** A place, to a tenth of a u, as a deed. */
 export const spotKept = (v: number): number => Math.max(1, Math.min(MOST, Math.round(v * 10) + 32768));
 export const spotHad = (v: number): number => (v - 32768) / 10;
+/** A direction, as a deed. */
+export const turnsKept = (v: number): number => 1 + Math.round((((v % 1) + 1) % 1) * 60000);
+export const turnsHad = (v: number): number => (v - 1) / 60000;
 
 function hashed(name: string): [number, number] {
   let h = 0x811c9dc5;
@@ -30,6 +35,8 @@ function hashed(name: string): [number, number] {
   return [(h >>> 16) & MOST, h & MOST];
 }
 
+/** Is nothing to be kept just now? */
+export const deedsBusy = (w: World): boolean => (w.mode.deeds?.(w) ?? []).some((d) => d.busy?.(w));
 /** Everything done here, and where seat `me` stands. */
 export function keepDeeds(w: World, me: number): Kept {
   const out: Kept = { x: spotKept(w.bodies.x[me]), y: spotKept(w.bodies.y[me]) };

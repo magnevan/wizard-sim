@@ -1,8 +1,11 @@
 /** What was done in a land is still done when it is gone on with (deeds.ts, journey.ts): on the kept land of each finished story. */
 import { describe, expect, it } from 'vitest';
 import stories from '../../client/src/land-stories.json';
-import { CARTER_PHASE, FOLK_DOES, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG_PHASE, STOPS, STOP_PHASE, SUN_PHASE, THING, carterPhase, createWorld, folkDoes, keepRoad, markerOf, oxHome, oxNow, packHas, roadOf, stagPhase, step, stopPhase, taleEnded, thingOf, yokeNow, type KeptRoad, type Room, type World } from '../src';
-import { landlordOver } from '../src/landlord';
+import { CARTER_PHASE, FOLK_DOES, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG_PHASE, STOPS, STOP_PHASE, SUN_PHASE, THING, carterPhase, createWorld, folkDoes, keepRoad, markerOf, oxHome, oxNow, packHas, roadOf, stagPhase, step, stopPhase, taleEnded, thingOf, toldOf, yokeNow, type KeptRoad, type Room, type World } from '../src';
+import { landlordNow, landlordOver } from '../src/landlord';
+import { chiefOf } from '../src/chair';
+import { neighbourAt } from '../src/neighbours';
+import { deedsBusy } from '../src/deeds';
 import { classNow } from '../src/class';
 import { sunNow } from '../src/sun';
 import { warNow } from '../src/sledge';
@@ -75,6 +78,32 @@ describe('what was done in a land', () => {
       const w = go(made(s.kept, { ...at(fresh, stop.at), [`folk.${stop.id}.stage`]: 1, [`folk.${stop.id}.said`]: 9 }), 60);
       expect([s.id, crowdBody(w, stop.id) >= 0, crowdDone(w, stop.id)]).toEqual([s.id, true, true]);
       const i = crowdBody(w, stop.id); expect(folkDoes(w, i)!.does).not.toBe(FOLK_DOES.gives); expect(packHas(w, 'coin')).toBe(20);
+    }
+  });
+  it('whoever sat there beaten still sits there, and the wagon lies where it broke', () => {
+    const gang = made(id('gang')), camp = at(gang, 'fire'), g = go(made(id('gang'), { ...camp, 'road.won.camp': 2, 'chief.sulks': 1, 'chief.at': 'camp', 'chief.x': +camp.x + 30, 'chief.y': +camp.y, 'chief.face': 1, 'chief.way': 15001 }), 60);
+    const round = (w: World): number => Array.from({ length: MAX_BODIES }, (_, i) => neighbourAt(w, i)).filter((n) => n >= 0).length;
+    expect([chiefOf(g) >= 0, round(g), chiefOf(again(g)) >= 0, round(again(g))]).toEqual([true, 7, true, 7]);
+    const sq = at(made(id('lake')), 'lake-0'), l = go(made(id('lake'), { ...sq, 'lake.won': 1, 'lake.x': +sq.x + 60, 'lake.y': +sq.y, 'lake.face': 25800, 'lake.sat': 1 }), 1);
+    expect([landlordNow(l)!.sat, l.bodies.kind[landlordNow(l)!.body]]).toEqual([true, KIND.enemy]);
+    const gate = at(made(id('war')), 'sledge-gate'), y = +gate.y - 60, w = go(made(id('war'), { 'road.won.fort': 2, 'sledge.won': 1, 'sledge.x': +gate.x, 'sledge.y': y, 'sledge.gate': 2, 'sledge.lord.x': +gate.x + 40, 'sledge.lord.y': y, 'sledge.lord.face': 15001, ...gate }), 60), q = warNow(again(w))!;
+    expect([q.does, Math.round(q.y * 10) + 32768, q.gate, q.lord >= 0, w.bodies.hp[warNow(w)!.lord] > 0]).toEqual([warNow(w)!.does, y, 2, true, true]);
+  });
+  it('the shadow town gives what it owes, and once; nothing is kept while it does', () => {
+    const s = 'trip', p = at(made(s), 'lamp-0'), had = { ...p, 'road.won.town': 2, 'folk.town.lit': 5 };
+    const w = made(s, { ...had, 'folk.town.last': 6 }), coins = packHas(w, 'coin'); let busy = false;
+    for (let t = 0; t < 600; t++) { go(w, 1); busy ||= deedsBusy(w); }
+    expect([busy, deedsBusy(w), packHas(w, 'coin') - coins]).toEqual([true, false, 10]);
+    expect(packHas(go(again(w), 600), 'coin')).toBe(packHas(w, 'coin'));
+  });
+  it('nothing is kept while the hay burns', () => {
+    const w = made(id('gang')); w.trip!.rick[0] = 2; expect(deedsBusy(w)).toBe(true);
+  });
+  it('a file edited by hand stops nobody', () => {
+    for (const s of stories) {
+      const names = Object.keys(keepRoad(go(made(s.kept), 5)).done!), more = STOPS.flatMap((q) => ['stage', 'said', 'told', 'owes'].map((n) => `folk.${q.id}.${n}`));
+      const w = made(s.kept, Object.fromEntries([...more, ...names, 'chief.sulks', 'chief.at', 'furrow.bell'].slice(0, 199).map((n) => [n, n === 'x' || n === 'y' ? 32768 : 65535])));
+      go(w, 30); toldOf(w);
     }
   });
 });

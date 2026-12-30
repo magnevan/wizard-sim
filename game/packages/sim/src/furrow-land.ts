@@ -322,7 +322,7 @@ const FURROW_DEEDS: Deeds = {
   bring: (w, had) => {
     const f = w.furrow!, s = f.state;
     if (had('burnt')) s[F.burnt] = 1;
-    if (!had('bell')) return;
+    if (!['bell', 'oxX', 'oxY', 'x', 'y'].every((n) => had(n) > 0)) return;
     s[F.had] = 1;
     layOx(w, spotHad(had('oxX')), spotHad(had('oxY')), had('oxFace') / 60000); [f.at[0], f.at[1]] = oxNow(w)!.chest;
     yokeHad(w, farmSite(w), had);

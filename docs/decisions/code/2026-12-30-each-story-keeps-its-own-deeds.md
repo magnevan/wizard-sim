@@ -11,7 +11,7 @@ topic: Sim and determinism
 
 They reach the world as a sixth list in `PartyState.road`: each deed as the hash of its name (two numbers) and its value. A name nobody asks for is passed over, so a save from a newer or an older build comes in without a table of names that both sides must share. Going on to another land leaves the list behind.
 
-**Nothing is kept while somebody is talking to the party** (`folkTalk`), as they may be halfway through handing something over.
+**Nothing is kept while something is still on its way** (`Deeds.busy`, asked by `deedsBusy`): people talking to the party, who may be halfway through handing something over, or the burning hay, which can still be saved. Whoever sat down beaten and hasn't been left yet (the chief, the warlord, the Landlord) is kept by where they sit.
 
 **Rejected.**
 - Copying the pools: a save would break with the next slot added.

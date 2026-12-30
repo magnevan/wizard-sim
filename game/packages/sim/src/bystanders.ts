@@ -790,7 +790,7 @@ export function crowdHad(w: World, had: (name: string) => number): void {
     const stage = Math.min(3, had(`${c.id}.stage`));
     if (!stage) return;
     phase(w, g, P.lives); f[at(g, S.stage)] = stage;
-    f[at(g, S.said)] = had(`${c.id}.said`); f[at(g, S.owes)] = had(`${c.id}.owes`); f[at(g, S.again)] = had(`${c.id}.again`); f[at(g, S.paid)] = had(`${c.id}.paid`); f[at(g, S.told)] = had(`${c.id}.told`);
+    f[at(g, S.said)] = had(`${c.id}.said`); f[at(g, S.owes)] = had(`${c.id}.owes`); f[at(g, S.again)] = had(`${c.id}.again`); f[at(g, S.paid)] = had(`${c.id}.paid`); f[at(g, S.told)] = Math.min(STOPS.length, had(`${c.id}.told`));
   });
 }
 /** Are two of a crowd telling the party something? */

@@ -53,5 +53,10 @@ export function roadOf(kept: unknown): number[][] {
     deedsList(k.done),
   ];
 }
+/** The same party at another place of the land they are in, with all they have done there. */
+export function roadHere(w: World): number[][] {
+  const { x: _x, y: _y, ...done } = keepDeeds(w, 0);
+  return [...onwardCarry(w), deedsList(done)];
+}
 /** (the shape of what onwardCarry gives, for the test that holds the two together: into another land nothing that was done goes along) */
 export const roadShape = (w: World): number[] => onwardCarry(w).map((l) => l.length);

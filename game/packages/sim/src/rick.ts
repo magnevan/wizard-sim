@@ -116,9 +116,9 @@ export function tickRick(w: World, road: RickRoad): void {
   else if (!r[S.barn]) { r[S.barn] = 1; says(w, LINE.catches); }
 }
 
-/** (one that burnt as they left it is whole again: he is beaten, and nobody throws at it) */
 export const RICK_DEEDS: Deeds = {
   id: 'hay',
+  busy: (w) => { const p = w.trip!.rick[S.phase]; return p === P.thrown || p === P.burns; },
   keep: (w) => { const r = w.trip!.rick, p = r[S.phase]; return { saved: +(p === P.saved), lost: +(p === P.lost), burnt: p === P.saved || p === P.lost ? r[S.burnt] : 0 }; },
   bring: (w, had) => { const r = w.trip!.rick; if (!had('saved') && !had('lost')) return; r[S.phase] = had('saved') ? P.saved : P.lost; r[S.burnt] = Math.min(T(RICK.burns), had('burnt')); },
 };

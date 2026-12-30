@@ -19,7 +19,7 @@ import type { Mode, Post } from './mode';
 import { clearWay } from './nav';
 import { packGive } from './pack';
 import { spawnAlly } from './spawn';
-import { CUE_SLOTS, TOWNSFOLK, inTown, tickTownsfolk, townLine, townFights, townSpeaks, townsman } from './townsfolk';
+import { CUE_SLOTS, TOWNSFOLK, inTown, tickTownsfolk, townLine, townFights, townHad, townKept, townSpeaks, townsman, townThanks } from './townsfolk';
 import { STOPS, dealt } from './trip-stops';
 import { workAdd } from './work';
 import { alive, KIND, MAX_BODIES, MAX_SEATS, type Folk, type World } from './world';
@@ -427,12 +427,13 @@ function post(w: World, i: number): Post | undefined {
 }
 
 /** Is anybody telling the party something, that they may be handed something for? */
-export const folkTalk = (w: World): boolean => !!w.folk && (crowdTalks(w) || HOME_LIST.some((_, h) => w.folk!.state[at(h, S.phase)] === P.talks));
+const folkTalk = (w: World): boolean => !!w.folk && (crowdTalks(w) || townThanks(w) || HOME_LIST.some((_, h) => w.folk!.state[at(h, S.phase)] === P.talks));
 /** What the people of the land have told the party. */
 const FOLK_DEEDS: Deeds = {
   id: 'folk',
+  busy: folkTalk,
   keep: (w) => {
-    const st = w.folk!.state, out = crowdKept(w);
+    const st = w.folk!.state, out = { ...crowdKept(w), ...townKept(w) };
     HOME_LIST.forEach(({ id }, h) => {
       if (!st[at(h, S.script)]) return;
       const told = st[at(h, S.told)];
@@ -442,11 +443,11 @@ const FOLK_DEEDS: Deeds = {
   },
   bring: (w, had) => {
     const st = w.folk!.state;
-    crowdHad(w, had);
+    crowdHad(w, had); townHad(w, had);
     HOME_LIST.forEach(({ id }, h) => {
       const now = Math.min(SCRIPT.done, had(`${id}.script`));
       if (!now) return;
-      lives(w, h); st[at(h, S.script)] = now; st[at(h, S.said)] = had(`${id}.said`); st[at(h, S.told)] = had(`${id}.late`) ? -1 : had(`${id}.told`);
+      lives(w, h); st[at(h, S.script)] = now; st[at(h, S.said)] = had(`${id}.said`); st[at(h, S.told)] = had(`${id}.late`) ? -1 : Math.min(STOPS.length, had(`${id}.told`));
     });
   },
 };

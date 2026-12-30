@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ARCH, ITEMS, JEWELS, MAX_SEATS, NIGHT_PHASE, NS, N_EL, STOPS, createWorld, folkTalk, keepRoad, onwardCarry, packHas, packTake, roadOf, roadShape, setTired, tiredness, type World } from '@wizard-sim/sim';
+import { ARCH, ITEMS, JEWELS, MAX_SEATS, NIGHT_PHASE, NS, N_EL, STOPS, createWorld, deedsBusy, keepRoad, onwardCarry, packHas, packTake, roadOf, roadShape, setTired, tiredness, type World } from '@wizard-sim/sim';
 import { HOME_PHASE } from '../../sim/src/villagers';
 import { STOP_SLOTS } from '../../sim/src/trip-stops';
 import { spawnEnemy } from '../../sim/src/spawn';
@@ -101,7 +101,7 @@ describe('a journey', () => {
     const m = on(journeyIn('landb1000009')!); expect(Math.abs(m.bodies.x[0] - x)).toBeGreaterThan(20); expect(m.trip!.stops[0]).toBe(0);
   });
   it('is not kept while somebody is telling you something: what they hand over comes once', () => {
-    const w = land(), k = new JourneyKeeper(); w.folk!.state[0] = HOME_PHASE.talks; const talks = folkTalk(w);
+    const w = land(), k = new JourneyKeeper(); w.folk!.state[0] = HOME_PHASE.talks; const talks = deedsBusy(w);
     k.frame(w, 0, false, 1); expect([talks, journeys().length]).toEqual([true, 0]);
   });
   it('says when it was, and what is in the pack', () => {

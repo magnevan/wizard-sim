@@ -14,15 +14,16 @@
 import { ARCH, ARCHETYPES } from './archetypes';
 import { barnBeaten } from './barn';
 import { T } from './config';
-import type { Deeds, Kept } from './deeds';
+import { spotHad, spotKept, turnsHad, turnsKept, type Deeds, type Kept } from './deeds';
 import { EL, N_EL } from './elements';
 import { strike, turnToward } from './enemies';
 import { marker, nearest, taleOf, type FolkLine } from './folk';
 import { len } from './geom';
 import { potFlight } from './jobs';
 import { spawnMissile } from './missiles';
+import { spawnEnemy } from './spawn';
 import type { Rest } from './mode';
-import { neighbourAt, neighboursCome, neighboursGo, neighboursThere, NEIGHBOURS, villageComes } from './neighbours';
+import { neighbourAt, neighboursCome, neighboursGo, neighboursStand, neighboursThere, neighboursWay, NEIGHBOURS, villageComes } from './neighbours';
 import { momentNow } from './moment';
 import { clearWay, footNear, wayNear } from './nav';
 import type { Payload } from './payload';
@@ -445,11 +446,14 @@ function afoot(w: World, i: number, k: number, road: ChairRoad): void {
 }
 /** He sits down, and that is the end of it. */
 function gives(w: World, i: number, k: number, road: ChairRoad): void {
-  const c = w.trip!.chair, b = w.bodies;
-  goes(c, P.sulks); c[S.up] = c[S.sent] = 0;
+  const c = w.trip!.chair;
+  goes(c, P.sulks); c[S.up] = c[S.sent] = 0; harmless(w, i);
+  if (k !== HOME) road.win(w, HOME);
+}
+function harmless(w: World, i: number): void {
+  const b = w.bodies;
   b.kind[i] = KIND.ally; b.team[i] = TEAM.players; b.arch[i] = ARCH.actor; b.hp[i] = b.maxHp[i] = ARCHETYPES[ARCH.actor].hp;
   b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0; b.target[i] = -1;
-  if (k !== HOME) road.win(w, HOME);
 }
 
 /** He sits there: he looks round at the village once it has come to him, and later he has a word now and then for whoever comes up to him. */
@@ -546,10 +550,14 @@ export function chairLine(w: World, seats: readonly number[]): FolkLine | undefi
 /** How far they have got with him. (With the village on its way he has his last fall still to come, as when they walk away from it: vanishes.) */
 export const CHAIR_DEEDS: Deeds = {
   id: 'chief',
+  busy: villageWaits,
   keep: (w) => {
     const c = w.trip!.chair;
     if (!his(w)) return {};
-    if (c[S.phase] === P.sulks) return { sulks: 1 };
+    if (c[S.phase] === P.sulks) {
+      const i = chiefOf(w), way = neighboursWay(w);
+      return { sulks: 1, ...(i >= 0 && { at: STOPS[c[S.at] - 1]?.id ?? 0, x: spotKept(w.bodies.x[i]), y: spotKept(w.bodies.y[i]), face: turnsKept(w.bodies.face[i]), way: way < 0 ? 0 : turnsKept(way) }) };
+    }
     const out: Kept = { falls: c[S.falls] - (c[S.met] ? 1 : 0), hp: Math.ceil(c[S.hp]), at: STOPS[c[S.at] - 1]?.id ?? 0 };
     taleOf(w)!.turns!.on.forEach((stop, n) => { if (c[S.been] & (1 << n)) out[`been.${stop}`] = 1; });
     return out;
@@ -557,8 +565,16 @@ export const CHAIR_DEEDS: Deeds = {
   bring: (w, had) => {
     const c = w.trip!.chair;
     if (!his(w)) return;
-    if (had('sulks')) { c[S.phase] = P.sulks; c[S.t] = T(CHAIR.lets); return; }
-    c[S.falls] = Math.min(CHAIR.floors.length, had('falls')); c[S.hp] = had('hp'); c[S.at] = had('at');
+    if (had('sulks')) {
+      c[S.phase] = P.sulks; c[S.t] = T(CHAIR.lets);
+      if (!had('x') || !had('y') || chiefOf(w) >= 0) return;
+      const x = spotHad(had('x')), y = spotHad(had('y')), i = spawnEnemy(w, ARCH.chief, x, y, { face: turnsHad(had('face')) });
+      if (i < 0) return;
+      harmless(w, i); c[S.body] = i + 1; c[S.x] = x; c[S.y] = y; c[S.at] = Math.min(STOPS.length, had('at'));
+      if (had('way')) { c[S.met] = 2; neighboursStand(w, x, y, turnsHad(had('way'))); }
+      return;
+    }
+    c[S.falls] = Math.min(CHAIR.floors.length, had('falls')); c[S.hp] = had('hp'); c[S.at] = Math.min(STOPS.length, had('at'));
     taleOf(w)!.turns!.on.forEach((stop, n) => { if (had(`been.${stop}`)) c[S.been] |= 1 << n; });
   },
 };

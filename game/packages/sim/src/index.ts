@@ -43,8 +43,8 @@ export { ALLY_PICK, BIND, arcShape, dismissShieldAt, spreadOver, bindingComing, 
 export { chargeCap, chargeOf, clipRay, walkOf } from './walls';
 export { canStand, clearWay, hasWay } from './nav';
 export { keepsGround, quiet } from './quiet';
-export { folkTalk } from './villagers';
-export { keepRoad, roadOf, roadShape, type KeptRoad, type KeptSeat } from './journey';
+export { deedsBusy } from './deeds';
+export { keepRoad, roadHere, roadOf, roadShape, type KeptRoad, type KeptSeat } from './journey';
 export { step } from './step';
 export { baskingIn, charging, windupOf, looseArrow, lostInSteam, slamRolling } from './enemies';
 export { MAX_BLAZES, burning, douseBlazes, kindle, newestBlaze, type Blazes } from './blazes';

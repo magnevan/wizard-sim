@@ -485,6 +485,9 @@ export const composeLidCloses = (rand: Rand = Math.random): Plan => said('lid:cl
 export const composeSunHeld = (rand: Rand = Math.random): Plan => held('sun:held', ['sp-fire-spray-loop', 0.3, 0.97 + 0.06 * rand(), rand()]);
 export const composePitFire = (rand: Rand = Math.random): Plan => held('sun:pit', ['camp-fire-loop', 0.24, 0.94, rand()], ['camp-fire-loop', 0.16, 0.85, rand()]);
 /** The evening class: the bell, the Shield of glass, chalk, his Arcane, the hill, and his staff. */
+/** A pupil's rod being filled at its crystal, and all of a class's going dark. */
+export const composeRodFills = (rand: Rand = Math.random): Plan => said('rod:fills', ['rod-fills', 2, 0.55], rand);
+export const composeRodsDark = (rand: Rand = Math.random): Plan => said('rods:dark', ['rods-dark', 2, 0.7], rand);
 export const composeSchoolBell = (rand: Rand = Math.random): Plan => said('class:bell', ['trap-bells-ring', 3, 0.5], rand);
 export const composeGlassDome = (what: 'shuts' | 'breaks', rand: Rand = Math.random): Plan => said(`dome:${what}`, ({ shuts: ['shield-shuts', 2, 0.44], breaks: ['shield-breaks', 1, 1.33] } as const)[what], rand);
 export const composeChalkLands = (rand: Rand = Math.random): Plan => said('chalk:lands', ['chalk-lands', 4, 1.13], rand);
@@ -871,7 +874,10 @@ export const composePaneHit = (rand: Rand = Math.random): Plan => one('pane:hit'
 export const composePaneBurst = (): Plan => one('pane:burst', 'glass-burst', 1.17);
 export const composePaneUp = (): Plan => one('pane:up', 'glass-up', 0.8);
 /** A goblin caster begins: what he is about to cast, before it comes. */
-export const composeCaster = (el: 'fire' | 'cold' | 'life' | 'shield'): Plan => one(`tell:caster:${el}`, `caster-${el}`, { fire: 1.23, cold: 1.1, life: 0.9, shield: 0.95 }[el]);
+export const composeCaster = (el: 'fire' | 'cold' | 'life' | 'shield' | 'water' | 'earth', rand: Rand = Math.random): Plan => {
+  const name = `tell:caster:${el}`;
+  return el === 'water' ? said(name, ['caster-water', 1, 0.71], rand) : el === 'earth' ? said(name, ['caster-earth', 2, 0.7], rand) : one(name, `caster-${el}`, { fire: 1.23, cold: 1.1, life: 0.9, shield: 0.95 }[el]);
+};
 
 export const composeLanternHome = (): Plan => one('lantern:home', 'lantern-home', 1);
 

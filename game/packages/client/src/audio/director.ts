@@ -336,7 +336,7 @@ export class SoundDirector {
     for (const id of this.loops.clear()) this.sink.stop(id);
     this.pending = []; this.late = []; this.heard = []; this.heardAt = 0; this.tails.clear();
     this.prevAi = this.prevWall = this.walked = this.lastX = this.lastY = null;
-    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.lake.reset(); this.lakeside.reset(); this.scenes.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.falls.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
+    this.mAlive.fill(0); this.lastCastTick.fill(-999); this.fires.reset(); this.pieces.reset(); this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.lake.reset(); this.lakeside.reset(); this.klass.reset(); this.scenes.reset(); this.camp.reset(); this.land.reset(); this.water.reset(); this.falls.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); this.weary.reset();
     this.limiter.reset(); this.crowd.reset();
   }
 
@@ -344,7 +344,7 @@ export class SoundDirector {
   afterStep(w: World, isLocal: (seat: number) => boolean): void {
     const tick = w.clock[0];
     if (tick < this.lastTick) this.reset();
-    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.lake.reset(); this.lakeside.reset(); this.scenes.reset(); this.camp.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
+    else if (this.lastTick >= 0 && tick > this.lastTick + JUMPED) { this.jobs.reset(); this.furrow.reset(); this.lamps.reset(); this.oath.reset(); this.war.reset(); this.lake.reset(); this.lakeside.reset(); this.klass.reset(); this.scenes.reset(); this.camp.reset(); this.road.reset(); this.stag.reset(); this.moments.reset(); this.fights.reset(); this.village.reset(); this.cries.reset(); }
     this.lastTick = tick;
     if (!this.ok()) return;
     for (let i = 0; i < MAX_SEATS; i++) this.mine[i] = w.seats.active[i] && isLocal(i) ? 1 : 0;
@@ -519,7 +519,7 @@ export class SoundDirector {
         // a goblin caster begins: a warning, if it is you he means
         if (e.ev === EV.castBegins) {
           const cast = elOf(e.look), you = this.threatens(w, e.who) || this.isMine(w.magic?.onto[e.who]);
-          if (cast === 'fire' || cast === 'cold' || cast === 'life' || cast === 'shield') this.ask(you ? 'warning' : 'attack', x, y, () => composeCaster(cast), 1, false, 'cast', you ? TIER.you : TIER.near);
+          if (cast === 'fire' || cast === 'cold' || cast === 'life' || cast === 'shield' || cast === 'water' || cast === 'earth') this.ask(you ? 'warning' : 'attack', x, y, () => composeCaster(cast, r), 1, false, 'cast', you ? TIER.you : TIER.near);
           return;
         }
         if (e.ev === EV.kingCalls) { this.ask('attack', x, y, composeHornBlast, 1, false); return; }
@@ -647,7 +647,7 @@ export class SoundDirector {
     for (const { x, y, make, group = 'piece' } of this.oath.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'oath', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.war.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'war', TIER.near, true);
     for (const { x, y, make, group = 'piece' } of this.sun.step(w)) this.ask(group, x, y, make, 1, false, 'sun', TIER.near, true);
-    for (const { x, y, make, group = 'piece' } of this.klass.step(w)) this.ask(group, x, y, make, 1, false, 'class', TIER.near, true);
+    for (const { x, y, make, group = 'piece', aimed } of this.klass.step(w)) { const yours = aimed !== undefined && this.isMine(aimed); this.ask(yours ? 'warning' : group, x, y, make, 1, false, 'class', yours ? TIER.you : TIER.near, true); }
     for (const { x, y, make, group = 'piece' } of this.lake.step(w, 1 / 60)) this.ask(group, x, y, make, 1, false, 'lake', group === 'foot' ? TIER.back : TIER.near, true);
     for (const { x, y, make, group = 'piece', aimed } of this.lakeside.step(w, 1 / 60)) { const yours = aimed !== undefined && this.isMine(aimed); this.ask(yours ? 'warning' : group, x, y, make, 1, false, 'lakeside', yours ? TIER.you : TIER.near, true); }
     for (const { x, y, make } of this.scenes.step(w)) this.ask('scene', x, y, make, 1, false, 'scene', TIER.near, true);

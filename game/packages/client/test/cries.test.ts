@@ -1,4 +1,4 @@
-import { ARCH, FL, FLOE_PHASE, KIND, MAX_SEATS, NO_INPUT, T, byStore, createWorld, floePhase, rides, step, type World } from '@wizard-sim/sim';
+import { ARCH, FL, FLOE_PHASE, HURLED, KIND, MAX_SEATS, NO_INPUT, T, byStore, createWorld, floePhase, rides, step, type World } from '@wizard-sim/sim';
 import { describe, expect, it } from 'vitest';
 import { CRY, Cries, type Cry } from '../src/audio/cries';
 import { seeded } from '../src/audio/variation';
@@ -40,6 +40,14 @@ describe('charge cries', () => {
     for (let t = 0; t < CRY.big; t += DT) c.step(w, DT);
     comes(w, MAX_SEATS + 1); comes(w, MAX_SEATS + 2, ARCH.brute);
     expect(c.step(w, DT)[0]?.arch).toBe(ARCH.brute);
+  });
+  it('a goblin cries as a brute throws it, once, and not while he holds it', () => {
+    const w = world(), c = cries(), g = MAX_SEATS, does = new Uint8Array(N), n = [0, HURLED.held, HURLED.flies, HURLED.flies, HURLED.no].map((d) => {
+      w.bodies.kind[g] = KIND.enemy; w.bodies.hp[g] = 10; w.bodies.arch[g] = ARCH.swarmer; w.bodies.target = new Int16Array(N).fill(-1); does[g] = d;
+      w.hurls = { does, t: new Int32Array(N), with: new Int16Array(N), time: new Int32Array(N).fill(60) } as unknown as World['hurls'];
+      return c.onRoad({ ...w, mode: { id: 'challenge' } } as World, DT, 0, 0).length;
+    });
+    expect(n).toEqual([0, 0, 1, 0, 0]);
   });
   it('those already there when you arrive are silent, and so is one with no voice', () => {
     const w = world(), c = cries();

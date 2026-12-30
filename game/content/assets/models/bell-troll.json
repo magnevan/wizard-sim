@@ -1,0 +1,142 @@
+{
+ "slug": "bell-troll",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1.6,
+   "stride": 2.6571
+  },
+  "run": {
+   "source": "hurry",
+   "duration": 0.9,
+   "stride": 4.8765
+  },
+  "idle": {
+   "source": "idle",
+   "duration": 6
+  },
+  "hurry": {
+   "source": "hurry",
+   "duration": 0.9
+  },
+  "sniff": {
+   "source": "sniff",
+   "duration": 3.4
+  },
+  "batter": {
+   "source": "batter",
+   "duration": 2.4
+  },
+  "swat": {
+   "source": "swat",
+   "duration": 1.4
+  },
+  "eat": {
+   "source": "eat",
+   "duration": 2.2
+  },
+  "lick": {
+   "source": "lick",
+   "duration": 4
+  },
+  "sit": {
+   "source": "sit",
+   "duration": 1.5
+  },
+  "situp": {
+   "source": "situp",
+   "duration": 1.4
+  },
+  "sitswat": {
+   "source": "sitswat",
+   "duration": 1.2
+  },
+  "sulk": {
+   "source": "sulk",
+   "duration": 5
+  },
+  "stagger": {
+   "source": "stagger",
+   "duration": 1.8
+  },
+  "sleep": {
+   "source": "sleep",
+   "duration": 5
+  },
+  "take": {
+   "source": "take",
+   "duration": 2
+  }
+ },
+ "attacks": [
+  {
+   "clip": "batter",
+   "first": 0,
+   "hit": 1.42,
+   "last": 2.4,
+   "cut": null
+  },
+  {
+   "clip": "swat",
+   "first": 0,
+   "hit": 0.68,
+   "last": 1.4,
+   "cut": null
+  },
+  {
+   "clip": "sitswat",
+   "first": 0,
+   "hit": 0.57,
+   "last": 1.2,
+   "cut": null
+  }
+ ],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 7,
+ "props": [
+  {
+   "node": "ladle carrier",
+   "name": "ladle",
+   "bone": "RightHand",
+   "drop": false
+  }
+ ],
+ "tris": 16387,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHand_End",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHand_End",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "LeftToe_end",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "RightToe_end",
+  "Jaw",
+  "Tongue",
+  "Lids"
+ ]
+}

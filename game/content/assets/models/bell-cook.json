@@ -1,0 +1,127 @@
+{
+ "slug": "bell-cook",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "walk",
+   "duration": 1.0333,
+   "stride": 1.365
+  },
+  "run": {
+   "source": "run",
+   "duration": 0.6333,
+   "stride": 2.8206
+  },
+  "idle": {
+   "source": "idle",
+   "duration": 4
+  },
+  "hammer": {
+   "source": "hammer",
+   "duration": 0.6
+  },
+  "splash": {
+   "source": "splash",
+   "duration": 1.4
+  },
+  "swing": {
+   "source": "swing",
+   "duration": 1.1
+  },
+  "rush": {
+   "source": "rush",
+   "duration": 0.6333
+  },
+  "bare": {
+   "source": "bare",
+   "duration": 2.4
+  },
+  "plead": {
+   "source": "plead",
+   "duration": 1.0333
+  },
+  "drop": {
+   "source": "drop",
+   "duration": 2
+  },
+  "dazed": {
+   "source": "dazed",
+   "duration": 2
+  },
+  "getup": {
+   "source": "getup",
+   "duration": 1.1
+  },
+  "death": {
+   "source": "fall",
+   "duration": 1.6
+  }
+ },
+ "attacks": [
+  {
+   "clip": "splash",
+   "first": 0,
+   "hit": 0.7,
+   "last": 1.4,
+   "cut": null
+  },
+  {
+   "clip": "swing",
+   "first": 0,
+   "hit": 0.55,
+   "last": 1.1,
+   "cut": null
+  }
+ ],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 3,
+ "props": [
+  {
+   "node": "ladle carrier",
+   "name": "ladle",
+   "bone": "RightHand",
+   "drop": false
+  },
+  {
+   "node": "lid carrier",
+   "name": "lid",
+   "bone": "LeftHand",
+   "drop": false
+  }
+ ],
+ "tris": 12884,
+ "bones": [
+  "Hips",
+  "Spine02",
+  "Spine01",
+  "Spine",
+  "neck",
+  "Head",
+  "head_end",
+  "headfront",
+  "LeftShoulder",
+  "LeftArm",
+  "LeftForeArm",
+  "LeftHand",
+  "LeftHand_End",
+  "RightShoulder",
+  "RightArm",
+  "RightForeArm",
+  "RightHand",
+  "RightHand_End",
+  "LeftUpLeg",
+  "LeftLeg",
+  "LeftFoot",
+  "LeftToeBase",
+  "LeftToe_end",
+  "RightUpLeg",
+  "RightLeg",
+  "RightFoot",
+  "RightToeBase",
+  "RightToe_end",
+  "HatTop"
+ ]
+}

@@ -155,6 +155,12 @@ function midOf(w: World, k: number): Spot | undefined {
   const way = w.trip!.added[(k - STOPS.length) * 2];
   return way ? run(w, 'way')[way - 1] : undefined;
 }
+/** The stops that this land has, and the added ones' places after them: a land has some 10 of all there are, and each is asked for every tick. (Where a stop lies never changes for a def, but for the bell's, which has its marker too.) */
+let placed: { def: World['def']; ks: number[] } | undefined;
+function stopsOf(w: World): number[] {
+  if (placed?.def !== w.def) placed = { def: w.def, ks: Array.from({ length: ALL }, (_, k) => k).filter((k) => k >= STOPS.length || markerOf(w.def, STOPS[k].at)) };
+  return placed.ks;
+}
 /** What a game master made of a stop's runner (moves.help): as built, nobody runs, or 1 to CREWS.length for the crew that comes besides. */
 export const HELP = { usual: 0, none: 7 } as const;
 /** The crew he fetches then: its place numbers start at `from`, `crew` is its bit among those that have noticed, and `here` the bit that says one of them has come to where the runner ran from, or this `near` a wizard, u: from then on all of them fight like anybody. `late` is the bit of those who close the way out (TRIP.closes). */
@@ -1107,7 +1113,7 @@ function director(w: World): void {
   tickOnward(w);
   if (GATED >= 0 && midOf(w, GATED)) tickGate(w, t.stops[slot(GATED, SS.phase)] === STOP_PHASE.fight);
   let fight = 0, close = false;
-  for (let k = 0; k < ALL; k++) {
+  for (const k of stopsOf(w)) {
     const p = slot(k, SS.phase), m = midOf(w, k);
     if (m && k === TOWN && inLamps(w) && townByDay(w)) continue;
     if (!m || t.stops[p] === STOP_PHASE.won) continue;

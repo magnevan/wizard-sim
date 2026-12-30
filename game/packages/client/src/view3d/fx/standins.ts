@@ -36,6 +36,7 @@ import { charging, slamRolling, windupOf,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
   aimSpot, heldPlace, holdsKing, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
   surfAt, thornsGone, wading, workAdd,
+  isVidar,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
 import { AirPaths } from './air-path';
@@ -318,6 +319,7 @@ export class Standins {
       if (!ty) continue;
       const hpK = wl.maxHp[k] > 0 ? Math.max(0, Math.min(1, wl.hp[k] / wl.maxHp[k])) : 1, h = (WALL_H[ty] ?? 2) * (0.45 + 0.55 * hpK);
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
+      if (w.klass && ty === WALL.rock && (wl.owner[k] === TERRAIN || isVidar(w, wl.owner[k]))) continue; // (the crystal, his walls and the chalk: class-view.ts)
       // a charged rock wall glows Arcane as it fills with the magic that hit it (it bursts with it when it goes)
       const fill = ty === WALL.rock ? chargeOf(w, k) : 0;
       if ((ty === WALL.rock || ty === WALL.ice) && (wl.owner[k] !== TERRAIN || w.mode.id === 'challenge') && !this.standin.shield) {

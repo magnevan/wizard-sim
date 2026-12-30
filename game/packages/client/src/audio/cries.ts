@@ -4,7 +4,7 @@
  * pitch, and sometimes a second voice answers. Those on the harbor's ice floes shout over the water while they wait their turn, softer,
  * and cry as they jump. Pure, like the set pieces: it reads the sim's state against the last shown step.
  */
-import { AI, ARCH, KIND, MAX_SEATS, floesComing, rides, type World } from '@wizard-sim/sim';
+import { AI, ARCH, HURLED, KIND, MAX_SEATS, floesComing, hurlNow, rides, type World } from '@wizard-sim/sim';
 import type { Rand } from './variation';
 
 export const CRY = {
@@ -46,11 +46,13 @@ export class Cries {
   private hop = 0;
   /** On a road: s that each body has had nobody to go for; null before the first step. */
   private idle: Float64Array | null = null;
+  /** Which bodies a brute had thrown and were in the air at the last shown step. */
+  private thrown: Uint8Array | null = null;
 
   /** `takes`: how many cries a kind of enemy has; none, and it keeps quiet. `big`: is it one of the big ones? */
   constructor(private rand: Rand, private takes: (arch: number) => number, private big: (arch: number) => boolean) {}
 
-  reset(): void { this.was = null; this.quiet = 0; this.since = Infinity; this.silent = Infinity; this.last.clear(); this.air = this.idle = null; }
+  reset(): void { this.was = null; this.quiet = 0; this.since = Infinity; this.silent = Infinity; this.last.clear(); this.air = this.idle = this.thrown = null; }
 
   /** After each shown step, `dt` s after the last one. */
   step(w: World, dt: number): Cry[] {
@@ -84,7 +86,19 @@ export class Cries {
       idle[i] = 0;
       if (news && this.takes(b.arch[i]) && Math.hypot(b.x[i] - x, b.y[i] - y) < CRY.hears && (came < 0 || (this.big(b.arch[i]) && !this.big(b.arch[came])))) came = i;
     }
-    return came < 0 ? [] : this.charge(w, came);
+    return [...this.flung(w), ...(came < 0 ? [] : this.charge(w, came))];
+  }
+
+  /** A goblin that a brute throws cries as it leaves his hand, whoever else is shouting. */
+  private flung(w: World): Cry[] {
+    if (!w.hurls) { this.thrown = null; return []; }
+    const b = w.bodies, was = this.thrown, now = this.thrown = was ?? new Uint8Array(b.kind.length), out: Cry[] = [];
+    for (let i = MAX_SEATS; i < b.kind.length; i++) {
+      const up = hurlNow(w, i)?.does === HURLED.flies ? 1 : 0;
+      if (up && !now[i] && was && this.takes(b.arch[i])) out.push(this.cry(b.x[i], b.y[i], b.arch[i], 1, 0));
+      now[i] = up;
+    }
+    return out;
   }
 
   /** Body `came` charges: does he cry out, and does somebody answer? */

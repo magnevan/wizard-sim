@@ -27,6 +27,7 @@ import type { Yoke } from './furrow-yard';
 import type { Oath } from './oath-king';
 import type { Ox } from './ox';
 import type { Stag } from './stag';
+import type { Klass } from './class';
 import type { Sledge } from './sledge';
 import type { Sun } from './sun';
 import type { Buckets } from './buckets';
@@ -34,8 +35,10 @@ import type { Carter } from './carter-state';
 import { withCarter } from './carter-road';
 import { withHunter } from './hunter-tree';
 import { withEchoes } from './night-road';
+import { withOpenGround } from './open-ground';
 import type { RoadDeer } from './road-deer';
 import type { Watch } from './watch-fires';
+import type { Hurls } from './hurl';
 import type { Wolves } from './wolves';
 
 export const SIM_HZ = 60;
@@ -80,7 +83,7 @@ export const ROOMS: Readonly<Record<Room, RoomDef>> = Object.defineProperties({}
 }]))) as Record<Room, RoomDef>;
 /** Puts a fetched layout in ROOMS (rooms/load.ts's loadRoom; nothing else calls it). */
 export const registerRoom = (id: Room, from: RoomDef): RoomDef => {
-  const def = loaded[id] ?? withHunter(withEchoes(withCarter(from)));
+  const def = loaded[id] ?? (id === 'challenge' ? withOpenGround(from) : withHunter(withEchoes(withCarter(from))));
   // (a dealt land isn't one of the build's rooms: it is known from here on. why: code/2026-12-26-lands-dealt-at-publish)
   if (!(id in ROOM_DIMS)) { (ROOM_DIMS as Record<string, Dims>)[id] = dimsOf(def.w, def.h); Object.defineProperty(ROOMS, id, { enumerable: false, get: () => def }); }
   return (loaded[id] ??= def);
@@ -430,6 +433,11 @@ export const EV = {
   bucket: 76, iceCracks: 77, iceOpens: 78, iceCloses: 79, sledgeGoes: 80, gateRammed: 81, sledgeBreaks: 82, lordSwings: 83,
   // doors.ts: one catches fire, burns out, falls; forks thrust. oath-king.ts: the ring opens, is shoved back, and the king's horn; oath-sword.ts: he blows it for the hands
   doorCatches: 68, doorAsh: 69, doorFalls: 70, forks: 71, ringOpens: 72, shoved: 73, kingHorn: 74, kingCalls: 75,
+  /**
+   * Notes from the evening class (class.ts): `who` of the class casts at (x2, y2) (look: its element); Vidar lets go of his Shield (`amount` 1: it was broken), and has it up again;
+   * the bell calls the late ones; he wards himself (look: against what), draws in his Arcane for `amount` s, lets go of it `amount` u wide; chalk lands, `amount` u wide; and he has lost.
+   */
+  pupilCasts: 84, vidarOpens: 85, vidarShuts: 86, classBell: 87, vidarWards: 88, vidarGlows: 89, vidarBlast: 90, chalkLands: 91, vidarBroken: 92,
   /**
    * Notes from the spare sun (sun.ts), at (x, y): mirror `amount` breaks, is set up again; light is about to come down, or, with `amount` 1, he reaches for
    * the pit's; it comes down; he holds the pit's light; it is taken from him; body `who` throws off his hood (`amount`: what he was); the lid lies shut.
@@ -989,6 +997,8 @@ export interface World {
   flame: Flame | null;
   /** Who is down in the wilds, and how deep (wilds.ts, trip.ts, sink.ts). Only those rooms have one. */
   wilds: Sinks | null;
+  /** Who throws whom, in a rated fight with a brute who throws (hurl.ts). */
+  hurls: Hurls | null;
   /** The toll gate as three fights (lengths.ts). Only that test room has it. */
   lengths: Lengths | null;
   /** The trip through generated land (trip.ts). Only that room has one. */
@@ -1027,6 +1037,8 @@ export interface World {
   furrow: LongFurrow | null;
   /** The warlord's wagon of ice (sledge.ts), and goblins with buckets (buckets.ts). */
   sledge: Sledge | null;
+  /** The wizard who teaches goblins, and his class (class.ts). */
+  klass: Klass | null;
   /** The high priest, his mirrors and his pit (sun.ts). */
   sun: Sun | null;
   buckets: Buckets | null;
@@ -1332,7 +1344,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, sledge: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

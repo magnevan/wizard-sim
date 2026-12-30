@@ -105,6 +105,13 @@ describe('the match log', () => {
     expect(hashWorld(r.world)).toBe(hashWorld(w));
   });
 
+  it('takes no world for an edited one because one before it was', async () => {
+    const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => place(w));
+    play(w, log, 300, () => true);
+    const f = await log.file();
+    expect(f.legs[0].keyframes.some((k) => k.edited)).toBe(false);
+  });
+
   it('starts a new leg for a new world, and lets go of the oldest minutes', async () => {
     const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => place(w));
     play(w, log, 50);

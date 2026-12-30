@@ -45,7 +45,7 @@ A third fresh agent, 2026-12-30, on PR 1209's branch: the same land from the roa
 |---|---|---|
 | Fell back up the hill from three shield goblins who were on its heels; they vanished and the round began anew (36 to 39) | More than 48 u from the slope's middle for 6 s counted as gone, chased or not | Nobody is gone with one of his close after them; else it takes 62 u and 12 s |
 | Looked for Tormod afterwards to bring him the news, and never found him or his boots, this story's reward (113 to 119) | He turned up in the yard only once everybody was 34 u away from it, and the warlord gives up 20 u from there | He is there as the warlord gives up |
-| Two brutes stood there out of nothing, one beside it (67) | They came in at the top of the slope, on screen | Whoever comes to the fight comes from past the edge of the view |
+| Two brutes stood there out of nothing, one beside it (67) | They came in at the top of the slope, on screen | All but the marching line, which forms behind the wagon, come from past the edge of the view |
 | As he gives up the ram hung in the air, then stuck through his middle for good (100 to 112) | It fell straight down, and not before the scene was over | It drops into the snow at his left as he sits |
 | Ram and warlord stood in the gate's tower in the scene at the wreck (75) | He came to his feet too near the wall | 1.6 u further up |
 | "Make a hole in it" came long after it had done so (68) | Only the second round said it | The first round says it to whoever hasn't touched the ice after 12 s |

@@ -49,7 +49,7 @@ describe('the war on its land', () => {
     begun(w); expect(now(w).phase).toBe(SLEDGE_PHASE.lines); expect(now(w).ajar).toBeFalsy(); expect(stopPhase(w, 'fort')).toBe(STOP_PHASE.fight); expect(foes(w)).toBeGreaterThan(4);
     expect(stonesFight(w, field(w).x, field(w).y)).toBe(true);
     setSledge(w, warSite(w), SLEDGE_PHASE.wagon); hold(w, field(w), 3);
-    hold(w, m(w, 'tormod'), 3); expect(foes(w)).toBe(0); expect(stopPhase(w, 'fort')).toBe(STOP_PHASE.ahead);
+    hold(w, m(w, 'tormod'), SLEDGE.gone + 1); expect(foes(w)).toBe(0); expect(stopPhase(w, 'fort')).toBe(STOP_PHASE.ahead);
     hold(w, field(w), 20, { done: () => !moment(w) && now(w).t > 60 }); expect(now(w).phase).toBe(SLEDGE_PHASE.wagon); expect(now(w).lord).toBeGreaterThan(0);
   });
   it('goes on for whoever falls back up the hill with his goblins after them, and waits once they have got away', () => {
@@ -60,6 +60,14 @@ describe('the war on its land', () => {
     expect(now(w).phase).toBe(SLEDGE_PHASE.lines); expect(b.kind[i]).toBe(KIND.enemy);
     for (let t = 0; t < 60 * (SLEDGE.gone + 2); t++) back(false);
     expect(now(w).phase).toBe(SLEDGE_PHASE.waits);
+  });
+  it('starts its round again for a party that falls far up the hill with his goblins about them', () => {
+    const w = land(2), b = w.bodies, top = m(w, 'sledge-top'), mid = (top.y + m(w, 'sledge-gate').y) / 2, off = mid - 66; begun(w);
+    let i = -1; for (let n = MAX_SEATS; n < MAX_BODIES && i < 0; n++) if (b.kind[n] === KIND.enemy && b.arch[n] === ARCH.shieldbearer && !w.trip!.stop[n]) i = n;
+    for (let t = 0; t < 60; t++) { for (const s of [0, 1]) { b.hp[s] = b.maxHp[s]; b.x[s] = top.x + s; b.y[s] = off; } b.x[i] = top.x; b.y[i] = off + 4; b.target[i] = 0; step(w, inputs()); }
+    expect(stopPhase(w, 'fort')).toBe(STOP_PHASE.fight);
+    b.hp[0] = b.hp[1] = 0; for (let t = 0; t < 60 * 8 && (w.bodies.downed[0] || t < 60); t++) step(w, inputs());
+    expect(b.downed[0]).toBe(0); const at = m(w, 'before-fort'); expect(Math.hypot(b.x[0] - at.x, b.y[0] - at.y)).toBeLessThan(6); expect(Math.hypot(b.x[i] - top.x, b.y[i] - off)).toBeGreaterThan(10); expect(now(w).phase).toBe(SLEDGE_PHASE.lines);
   });
   it('fetches the brutes from where nobody sees them come', () => {
     const w = land(), b = w.bodies, top = m(w, 'sledge-top'), at = { x: top.x - 4, y: top.y - 6 }; begun(w); hold(w, at, 1); setSledge(w, warSite(w), SLEDGE_PHASE.wagon);

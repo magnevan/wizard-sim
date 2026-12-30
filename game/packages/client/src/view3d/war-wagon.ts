@@ -217,7 +217,7 @@ export class WarWagonView {
     const g = markerOf(w.def, 'sledge-gate')!;
     this.gate.position.copy(ground(g.x, g.y + SLEDGE.long + SLEDGE.ram));
     this.ruts(markerOf(w.def, 'sledge-top')!, g, ground);
-    this.holes.children.forEach((h, k) => { const m = markerOf(w.def, HOLES[k]); h.visible = !!m; if (!m) return; h.position.copy(ground(m.x, m.y)); leans(h, m.x, m.y, ground); const ice = h.getObjectByName('ice') as THREE.Mesh | undefined; if (ice) { ice.geometry.dispose(); ice.geometry = pool(k, m.x, m.y, ground); } });
+    this.holes.children.forEach((h, k) => { const m = markerOf(w.def, HOLES[k]); h.visible = !!m; if (!m) return; h.position.copy(ground(m.x, m.y)); leans(h, m.x, m.y, ground); const ice = h.getObjectByName('ice') as THREE.Mesh | undefined; if (ice) { ice.geometry.dispose(); ice.geometry = pool(k, m.x, m.y, ground); /* (it follows the ground by itself) */ ice.quaternion.copy(h.quaternion).invert(); ice.position.set(0, ground(m.x, m.y).y - h.position.y, 0).applyQuaternion(ice.quaternion); } });
   }
 
   private rides(q: WarNow, x: number, y: number, t: number, since: number, ground: Ground): void {
@@ -245,8 +245,8 @@ export class WarWagonView {
       const at = drawnAt(q.lord), sits = -ASIDE, way = sits - ASIDE_LIES, fx = Math.sin(way), fz = Math.cos(way), x = at[0] + Math.cos(sits) * LIES, y = at[1] - Math.sin(sits) * LIES;
       if (this.had) { this.from.copy(this.ram.position); this.turn.copy(this.ram.quaternion); this.drops = true; }
       const fore = ground(x + fx * 2, y + fz * 2).y, aft = ground(x - fx * 2, y - fz * 2).y, k = this.drops ? smooth(((q.t + alpha) / 60 + (m ? m.t : 9)) / DROPS) : 1;
-      this.ram.position.copy(ground(x, y)); this.ram.position.y = (fore + aft) / 2 + 0.42;
-      this.ram.quaternion.setFromAxisAngle(UP, way).multiply(Q.setFromAxisAngle(V.set(1, 0, 0), -Math.atan2(fore - aft, 4)));
+      this.ram.position.copy(ground(x, y)); this.ram.position.y = (fore + aft) / 2 + 0.34; // (it has sunk in by a hand, its point deeper)
+      this.ram.quaternion.setFromAxisAngle(UP, way).multiply(Q.setFromAxisAngle(V.set(1, 0, 0), 0.05 - Math.atan2(fore - aft, 4)));
       if (k < 1) { const high = this.from.y; this.ram.position.lerp(this.from, 1 - k); this.ram.position.y = high + (this.ram.position.y - high) * k; this.ram.quaternion.slerp(this.turn, 1 - k); }
     } else if (q.phase === SLEDGE_PHASE.won || does?.move === 'snatch' || !fists) { /* (as it was) */ }
     else if (held && does?.move === 'swing') { FROM.copy(this.ram.position); TURN.copy(this.ram.quaternion); on(this.ram, held); if (does.t < TAKES_UP) this.eases(dt); }

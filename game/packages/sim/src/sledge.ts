@@ -379,10 +379,9 @@ function wipe(w: World): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if ((b.kind[i] === KIND.enemy || isFriend(w, i)) && ours(w, i)) b.kind[i] = KIND.none;
   clear(w, st[S.reader] - 1, ARCH.reader);
 }
-/** From where one of his comes who comes by `p`: on a land from past the edge of everybody's screen on that side. */
-function comesBy(w: World, p: Spot): Spot {
-  const from = w.trip && onScreen(w, p.x, p.y) ? wayIn(w, p.x, p.y, 0) : null;
-  return from ? { x: from[0], y: from[1] } : p;
+/** From where one of his comes who comes by (x, y): on a land from past the edge of everybody's screen on that side. */
+function comesBy(w: World, x: number, y: number): [number, number] {
+  return (w.trip && onScreen(w, x, y) ? wayIn(w, x, y, 0) : null) ?? [x, y];
 }
 /** Is one of his after a wizard who stands, and close? */
 export function lordsAfter(w: World): boolean {
@@ -451,8 +450,8 @@ function wave(w: World, site: SledgeSite): void {
   st[S.wave]++; st[S.waveT] = 0; st[S.marching] = 1; st[S.lineN] = n; st[S.beat] = 0;
   at[A.lineY] = site.top.y + SLEDGE.long + 3.5;
   for (let k = 0; k < MAX_LINE; k++) { st[S.member + k] = 0; if (k < n) { const [x, y] = linePlace(w, site, k, n); st[S.member + k] = calls(w, ARCH.shieldbearer, x + (x < at[A.x] ? -4 : 4), y - 9, { face: 0.25, hpMult: SLEDGE.frail, dmg: SLEDGE.tame }) + 1; } }
-  if (st[S.wave] === 1) for (let k = 0; k < a.carts; k++) { const p = comesBy(w, site.ways[2 + (k % 2)]); calls(w, ARCH.boltcart, p.x, p.y - 6, { face: 0.25 }); }
-  for (let k = 0, m = Math.max(0, by(SLEDGE.archers, w) + a.archers) + a.pots; k < m; k++) { const p = comesBy(w, site.ways[k % 2]); calls(w, k < a.pots ? ARCH.firepot : ARCH.caster, p.x + (k >> 1) * 1.4, p.y - 1, { face: 0.25 }); }
+  if (st[S.wave] === 1) for (let k = 0; k < a.carts; k++) { const p = site.ways[2 + (k % 2)]; calls(w, ARCH.boltcart, ...comesBy(w, p.x, p.y - 6), { face: 0.25 }); }
+  for (let k = 0, m = Math.max(0, by(SLEDGE.archers, w) + a.archers) + a.pots; k < m; k++) { const p = site.ways[k % 2]; calls(w, k < a.pots ? ARCH.firepot : ARCH.caster, ...comesBy(w, p.x + (k >> 1) * 1.4, p.y - 1), { face: 0.25 }); }
 }
 /** The line: on in step, until it has lost too many or somebody is in among them. */
 function marches(w: World, site: SledgeSite): void {
@@ -557,15 +556,15 @@ function slides(w: World, site: SledgeSite): void {
 /** New brutes for the ropes, from the top. */
 function fetchBrutes(w: World, site: SledgeSite): void {
   const st = w.sledge!.state;
-  for (let k = 0; k < by(SLEDGE.brutes, w); k++) if (!st[S.brute + k]) { const p = comesBy(w, site.ways[k % 2]); st[S.brute + k] = calls(w, ARCH.brute, p.x, p.y + (k >> 1) * 2, { face: 0.25, hpMult: 0.7 }) + 1; }
+  for (let k = 0; k < by(SLEDGE.brutes, w); k++) if (!st[S.brute + k]) { const p = site.ways[k % 2]; st[S.brute + k] = calls(w, ARCH.brute, ...comesBy(w, p.x, p.y + (k >> 1) * 2), { face: 0.25, hpMult: 0.7 }) + 1; }
 }
 function fetchBuckets(w: World, site: SledgeSite, most: number): void {
   const st = w.sledge!.state;
   if (enemies(w, ARCH.bucketer) >= most) { st[S.bucketsT] = 0; return; }
   if (++st[S.bucketsT] < T(SLEDGE.bucketAfter) && st[S.t] > 60) return;
   st[S.bucketsT] = 0;
-  const p = site.holes[(st[S.t] >> 4) % site.holes.length], way = comesBy(w, site.ways[p.x < site.top.x ? 0 : 1]);
-  calls(w, ARCH.bucketer, way.x, way.y, { face: 0.25 });
+  const p = site.holes[(st[S.t] >> 4) % site.holes.length], way = site.ways[p.x < site.top.x ? 0 : 1];
+  calls(w, ARCH.bucketer, ...comesBy(w, way.x, way.y), { face: 0.25 });
 }
 
 function wagon(w: World, site: SledgeSite): void {
@@ -637,7 +636,7 @@ function foot(w: World, site: SledgeSite): void {
   if (++st[S.sidesT] >= T(SLEDGE.sides * a.rest) || st[S.t] === T(2)) {
     st[S.sidesT] = 0;
     const n = Math.min(Math.max(1, by(SLEDGE.lot, w) + a.lot), by(SLEDGE.most, w) - enemies(w, ARCH.swarmer));
-    for (let k = 0; k < n; k++) { const p = comesBy(w, site.ways[2 + (k % 2)] ?? site.ways[k % 2]); calls(w, ARCH.swarmer, p.x, p.y + (k >> 1) * 1.3, { face: 0.25, dmg: SLEDGE.tame }); }
+    for (let k = 0; k < n; k++) { const p = site.ways[2 + (k % 2)] ?? site.ways[k % 2]; calls(w, ARCH.swarmer, ...comesBy(w, p.x, p.y + (k >> 1) * 1.3), { face: 0.25, dmg: SLEDGE.tame }); }
   }
   fetchBuckets(w, site, Math.ceil((by(SLEDGE.buckets, w) * a.buckets) / 3));
   if (i < 0) return;

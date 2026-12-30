@@ -6,6 +6,8 @@ import { landlordNow, landlordOver } from '../src/landlord';
 import { chiefOf } from '../src/chair';
 import { neighbourAt } from '../src/neighbours';
 import { deedsBusy } from '../src/deeds';
+import { cookOver, trollFed } from '../src/bell-land';
+import { S } from '../src/bell';
 import { classNow } from '../src/class';
 import { sunNow } from '../src/sun';
 import { warNow } from '../src/sledge';
@@ -29,7 +31,7 @@ describe('what was done in a land', () => {
     const w = made(s.kept), here = STOPS.filter((q) => !q.id.startsWith('calm') && markerOf(w.def, q.at));
     expect(here.length).toBeGreaterThan(3);
     // (a story's own fight is won by its own deed)
-    const own: Done = { 'sledge.won': 1, 'vidar.won': 1, 'sun.phase': SUN_PHASE.won, 'lake.won': 1, 'lamps.over': 1, 'oath.over': 1, 'oath.row': 1 };
+    const own: Done = { 'sledge.won': 1, 'vidar.won': 1, 'sun.phase': SUN_PHASE.won, 'lake.won': 1, 'lamps.over': 1, 'oath.over': 1, 'oath.row': 1, 'bell.over': 1, 'bell.fed': 1, 'bell.pot': 3 };
     const n = made(s.kept, { ...own, ...Object.fromEntries(here.map((h) => [`road.won.${h.id}`, 2])) });
     for (const q of here) {
       const m = markerOf(w.def, q.at)!; n.bodies.x[0] = m.x; n.bodies.y[0] = m.y; go(n, 6);
@@ -62,6 +64,11 @@ describe('what was done in a land', () => {
     for (const q of [w, n]) expect([knightsWon(q), oathNow(q)!.round, oathNow(q)!.allies.length, stopPhase(q, 'doorbridge')]).toEqual([2, 2, 3, STOP_PHASE.won]);
     const done = go(made(id('oath'), { 'oath.won': 5, 'oath.over': 1, 'oath.given': 5, ...at(made(id('oath')), 'hollow') }), 60);
     expect([foes(done, 'hollow'), stopPhase(done, 'hollow'), keepRoad(again(done)).done!['oath.given']]).toEqual([0, STOP_PHASE.won, 5]);
+  });
+  it('the supper bell: the troll has had its supper, and the Cook waits with the wounds he had', () => {
+    const w = go(made(id('bell'), { 'bell.fed': 1, 'bell.pot': 3, 'bell.began': 1, 'bell.round': 2, 'bell.share': 800, 'bell.store': 1, 'bell.burnt': 5, ...at(made(id('bell')), 'cook-gate') }), 60), n = go(again(w), 60);
+    for (const q of [w, n]) expect([trollFed(q), stopPhase(q, 'trollhollow'), q.bell!.state[S.phase], keepRoad(q).done!['bell.share'], keepRoad(q).done!['bell.burnt']]).toEqual([true, STOP_PHASE.won, 2, 800, 5]);
+    const done = go(made(id('bell'), { 'bell.over': 1, ...at(made(id('bell')), 'cook-gate') }), 60); expect([cookOver(done), stopPhase(done, 'stronghold')]).toEqual([true, STOP_PHASE.won]);
   });
   it('the lake: it has drawn back for good', () => {
     const w = go(made(id('lake'), { 'lake.won': 1 }), 60); expect([landlordOver(w), landlordOver(again(w))]).toEqual([true, true]);

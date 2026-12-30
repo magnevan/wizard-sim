@@ -16,8 +16,8 @@ import { AI, KIND, MAX_BODIES, MAX_SEATS, alive, type World } from './world';
 import { clipRay, walkOf } from './walls';
 
 export const HURL = {
-  /** s from bending down for one until he has hold of it, and until it leaves his hand; how far into it he still turns after the wizard; and how long he follows through. */
-  lifts: 0.36, throws: 1.1, aims: 0.9, after: 0.8,
+  /** s from bending down for one until his hand reaches it, until he has it, and until it leaves his hand; how far into it he still turns after the wizard; and how long he follows through. */
+  takes: 0.18, lifts: 0.36, throws: 1.1, aims: 0.9, after: 0.8,
   /** s from the start of the fight to his first throw at the soonest, and from one throw to the next. */
   first: 0.5, rest: 1.7,
   /** He throws at a wizard this far off, u: nearer than that he has his maul. */
@@ -93,6 +93,9 @@ export function hurlPace(w: World, i: number): number {
   return 1;
 }
 
+/** How far a goblin has come from where it stood into his hand, s after he bent for it: 0 to 1. */
+export function inHand(s: number): number { const u = Math.max(0, Math.min(1, (s - HURL.takes) / (HURL.lifts - HURL.takes))); return u * u * (3 - 2 * u); }
+
 /** Brute i's hand opens before it was meant to: whoever is in it falls at his feet. */
 function drops(w: World, i: number): void {
   const h = w.hurls!, g = h.with[i];
@@ -129,7 +132,7 @@ export function tickHurls(w: World, strike: (w: World, src: number, t: number, d
     h.t[g]++;
     b.vx[g] = b.vy[g] = b.kx[g] = b.ky[g] = 0; b.ai[g] = AI.approach; b.aiT[g] = 0;
     if (does === HURLED.held) {
-      const i = h.with[g], k = Math.min(1, h.t[g] / T(HURL.lifts));
+      const i = h.with[g], left = 1 - inHand(h.t[g] / T(1)), k = left > 0 ? 1 - left / (1 - inHand((h.t[g] - 1) / T(1))) : 1;
       b.x[g] += (b.x[i] - b.x[g]) * k; b.y[g] += (b.y[i] - b.y[g]) * k; b.face[g] = b.face[i];
       continue;
     }

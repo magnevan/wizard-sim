@@ -1,7 +1,7 @@
-"""Library blows and a throw put right: each is written beside its body's clips as output/<folder>/attack-made.glb, a skeleton with
+"""Library blows and a throw put right: each is written beside its body's clips as output/<folder>/attack-made.glb (the throw: more-throw.glb), a skeleton with
 one clip, which export.sh adds to the others.
 
-  python3 tools/sprites-3d/swing_moves.py [slug ...]      then export.sh <slug>
+  python3 tools/sprites-3d/swing_moves.py [slug ...]      then export.sh <slug> (chieftain-throw: export.sh chieftain)
 
 `slash_home`: Right Hand Sword Slash as it is up to and past its hit, but the arm comes home low before the chest. The library's
 own way back wipes the hand over the face, and what it holds goes through the head.

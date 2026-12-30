@@ -7,7 +7,7 @@ import { STOP_SLOTS } from '../src/trip-stops';
 import { kept } from './kept-land';
 import { room } from './trip-walk';
 
-const ID = 'landb1faa26a' as Room;
+const ID = 'landb146d4e2' as Room;
 const land = (seats = 1): World => { kept(ID); return room(seats, undefined, 3, ID); };
 const m = (w: World, id: string) => markerOf(w.def, id)!, now = (w: World) => sunNow(w)!;
 /** Where a camp that was slept at is noted (night-camp.ts DS.own). */ const NIGHT_OWN = 3;

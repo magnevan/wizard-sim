@@ -57,7 +57,7 @@ import { moment, momentNow, momentWaits, newMoment } from './moment';
 import { newTired, setTired, tickTired } from './tired';
 import { restart, STAG_PHASE, stagPhase } from './stag';
 import { fortFight, fortPhase, inWar, warAgain, withWar } from './war';
-import { inSun, pitAgain, pitFight, pitPhase, spadeSpent, sunHour, sunLandLine, sunTurns, sunWelcomes, withSun } from './sun-land';
+import { inSun, pitAgain, pitFight, pitPhase, spadeSpent, sunHour, sunLandLine, sunSlept, sunTurns, sunWelcomes, withSun } from './sun-land';
 import { townHushed, TOWNSFOLK } from './townsfolk';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { crowdBody } from './bystanders';
@@ -977,9 +977,11 @@ function along(w: World): number {
 const hoursOf = (w: World): readonly (readonly [number, number])[] => taleOf(w)?.hours ?? TRIP.hours[ownDay(w) || /^trip\d?$/.test(w.def.id) || markerOf(w.def, 'town') ? 0 : dealt(w.def.id, 'hours') % TRIP.hours.length];
 function tickHour(w: World): void {
   const far = daysShare(w, along(w)), h = hoursOf(w);
-  if (nightHasHour(w)) { sunHour(w, true); return; } // (evening, night and morning of a camp: night-camp.ts)
-  const lid = sunHour(w, false);
+  const p0 = nightPhase(w);
+  if (p0 === NIGHT_PHASE.turns) sunSlept(w);
+  const lid = p0 >= NIGHT_PHASE.lit && p0 <= NIGHT_PHASE.turns ? undefined : sunHour(w);
   if (lid !== undefined) { w.day!.pos[0] = lid; return; }
+  if (nightHasHour(w)) return; // (evening, night and morning of a camp: night-camp.ts)
   let due: number = h[0][1];
   for (let k = 1; k < h.length; k++) if (far >= h[k - 1][0]) due = h[k - 1][1] + (h[k][1] - h[k - 1][1]) * Math.min(1, (far - h[k - 1][0]) / (h[k][0] - h[k - 1][0]));
   due = Math.max(due, cameAt(w));

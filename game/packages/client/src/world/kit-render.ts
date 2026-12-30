@@ -3295,7 +3295,7 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   setLand(landOf(data.land), data.landTop, data.landMelt);
   const wood = !landName() && !!RAW['land-wood'] && oldWood(data.instances), painted = RAW[`land-${landName()}`];
   setWood(wood ? data.instances : null);
-  if (painted) GROUND_U.grEarth.value = painted; else { setLand(); if (RAW.earth ?? RAW.weathered) GROUND_U.grEarth.value = wood ? RAW['land-wood'] : RAW.earth ?? RAW.weathered; }   // (no painting, no land)
+  if (painted) GROUND_U.grEarth.value = painted; else { setLand(undefined, undefined, data.landMelt); if (RAW.earth ?? RAW.weathered) GROUND_U.grEarth.value = wood ? RAW['land-wood'] : RAW.earth ?? RAW.weathered; }   // (no painting, no land)
   setLandRock(RAW[`land-rock-${landName()}`], RAW['bank-earth']);
   setSlopes(data.slopes, data.G, data.size);
   buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data), homesOf(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)

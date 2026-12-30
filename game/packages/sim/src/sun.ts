@@ -84,7 +84,7 @@ const A = { hp: 0, max: 1, /** How far each mirror's light gets, u, and the pit'
 /** `land`: what is only on a land (sun-land.ts), and `way`: per body, which way one runs there. */
 export interface Sun { state: Int32Array; at: Float64Array; ran: Int32Array; was: Uint8Array; land: Int32Array; way: Float64Array }
 /** w.sun.land slots: the spade by the road (SPADE), which side of them the party came from; what was said last, when and by whom; when somebody last ran with a word, and how many have; whether the pit's people stand there, and else how its fight was left; and the morning (DAWN). */
-export const SUN_LAND = { spade: 0, side: 1, line: 2, lineAt: 3, who: 4, hatAt: 5, hats: 6, laid: 7, phase: 8, stand: 9, dawn: 10, size: 11 } as const;
+export const SUN_LAND = { spade: 0, offered: 1, line: 2, lineAt: 3, who: 4, hatAt: 5, hats: 6, laid: 7, phase: 8, stand: 9, dawn: 10, /** by seat */ side: 11, size: 11 + MAX_SEATS } as const;
 /** Has the sun come up for those who waited for it on the hill (DAWN.up)? */
 export const sunRose = (w: World): boolean => w.sun?.land[SUN_LAND.dawn] === 2;
 export const newSun = (): Sun => ({ state: new Int32Array(S.size), at: new Float64Array(A.size), ran: new Int32Array(MAX_BODIES), was: new Uint8Array(MAX_BODIES), land: new Int32Array(SUN_LAND.size), way: new Float64Array(MAX_BODIES) });
@@ -400,7 +400,9 @@ function again(w: World, site: SunSite, away: boolean): void {
 }
 
 /** Everybody was down on a land: the round begins again (trip.ts has them up). */
-export const sunAgain = (w: World, site: SunSite): void => { if (sunOn(w)) again(w, site, false); };
+export const sunAgain = (w: World, site: SunSite): void => { if (sunOn(w)) { again(w, site, false); st(w)[S.quiet] = 1; } };
+/** Is his fight on, and somebody there for it? */
+export const sunRages = (w: World): boolean => sunOn(w) && !st(w)[S.quiet];
 /** Everybody has gone from the land's pit: nobody stands there, until setSun. What it was like: its phase, and which mirrors stood (bits). */
 export function sunSleeps(w: World): { phase: number; stand: number } {
   const q = st(w), phase = q[S.phase];
@@ -438,7 +440,7 @@ export function tickSun(w: World, site: SunSite): boolean {
   if (q[S.phase] === SUN_PHASE.won) { if (q[S.t] === T(SUN.lid.from + SUN.lid.takes)) note(w, EV.lidCloses, site.pit.x, site.pit.y); return q[S.t] > T(SUN.won); }
   if (q[S.quiet]) { if (!near) { holdsHim(w, site); tickLight(w, site); return false; } if (q[S.quiet] === 2) say(w, SAYS.again); q[S.quiet] = 0; }
   q[S.away] = near || !up ? 0 : q[S.away] + 1; q[S.down] = !w.trip && (allDown(w) || (!up && !rises)) ? q[S.down] + 1 : 0;
-  if (q[S.down] > T(SUN.down) || q[S.away] > T(SUN.away)) { raise(w); forgetFalls(w); const away = q[S.down] <= T(SUN.down); again(w, site, away); return false; }
+  if (q[S.down] > T(SUN.down) || q[S.away] > T(SUN.away)) { if (!w.trip) { raise(w); forgetFalls(w); } const away = q[S.down] <= T(SUN.down); again(w, site, away); return false; }
   if (q[S.phase] === SUN_PHASE.light) light(w, site); else edge(w, site);
   tickMarks(w); holdsHim(w, site); tickLight(w, site);
   if (sunOn(w)) shows(w);

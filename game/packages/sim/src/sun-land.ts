@@ -28,8 +28,8 @@ import { KIND, MAX_BODIES, MAX_SEATS, alive, type World } from './world';
 export const SPARE = {
   /** u from the pit's middle that somebody has to be for its people to stand there (further than it is drawn: view3d/sun.ts SEEN), for its words and hints to be theirs, and for its fight to be. */
   near: 100, hears: 55, fights: 40,
-  /** u from one of the first ones that they call out to you, and at which the spade can be taken; u past them that is walking on. */
-  calls: 12, takes: 3.4, past: 4,
+  /** u from one of the first ones that they call out to you, and at which the spade can be taken; u past them that is walking on; and u from all of them at which they forget that they asked. */
+  calls: 12, takes: 3.4, past: 6, forgets: 26,
   /** One who has had enough: u/s, s until they are gone where nobody looks, and at most; u of clear ground they want ahead of them. s between two who say something. */
   runs: { speed: 6.4, gone: 3, most: 14, clear: 9 }, hats: 9,
   /** Hours a second: as it gets dark after the end, and as the sun comes up. */
@@ -113,19 +113,20 @@ function presses(w: World, inputs: readonly PlayerInput[]): void {
   }
 }
 function tickSpade(w: World): void {
-  const q = land(w), i = giver(w), b = w.bodies, before = marker(w, 'before-pickets'), behind = marker(w, 'behind-pickets'), mid = marker(w, 'pickets');
-  if (q[L.spade] !== SPADE.offered || i < 0 || !before || !behind || !mid) return;
+  const q = land(w), i = giver(w), b = w.bodies, before = marker(w, 'before-pickets'), behind = marker(w, 'behind-pickets');
+  if (q[L.spade] !== SPADE.offered || i < 0 || !before || !behind) return;
   // (whoever holds it out turns to whoever is near)
-  const to = nearestSeat(w, b.x[i], b.y[i]); if (to >= 0 && len(b.x[to] - b.x[i], b.y[to] - b.y[i]) < SPARE.calls) turnToward(w, i, atan2Turns(b.y[to] - b.y[i], b.x[to] - b.x[i]), 0.6);
+  const to = nearestSeat(w, b.x[i], b.y[i]), near = to < 0 ? Infinity : len(b.x[to] - b.x[i], b.y[to] - b.y[i]);
+  if (near < SPARE.calls) turnToward(w, i, atan2Turns(b.y[to] - b.y[i], b.x[to] - b.x[i]), 0.6);
+  if (near > SPARE.forgets) { q[L.offered] = 0; q.fill(0, L.side, L.side + MAX_SEATS); return; }
   const dx = behind.x - before.x, dy = behind.y - before.y, long = len(dx, dy) || 1;
   for (let s = 0; s < MAX_SEATS; s++) {
     if (!w.seats.active[s] || !alive(w, s) || b.downed[s]) continue;
-    const d = len(b.x[s] - mid.x, b.y[s] - mid.y), on = ((b.x[s] - mid.x) * dx + (b.y[s] - mid.y) * dy) / long, by = ((b.x[s] - b.x[i]) * dx + (b.y[s] - b.y[i]) * dy) / long;
-    if (d > long) continue;
-    // (which side the party came from, and whether one of them has gone by to the other)
-    if (!q[L.side]) { if (d < SPARE.calls + 4) q[L.side] = on < 0 ? 1 : 2; continue; }
-    if (!q[L.line] && len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < SPARE.calls) says(w, 1, i);
-    if (q[L.line] && (q[L.side] === 1 ? Math.min(on, by) : Math.min(-on, -by)) > SPARE.past) { q[L.spade] = SPADE.refused; return; }
+    const d = len(b.x[s] - b.x[i], b.y[s] - b.y[i]), by = ((b.x[s] - b.x[i]) * dx + (b.y[s] - b.y[i]) * dy) / long;
+    if (d > SPARE.forgets) { q[L.side + s] = 0; continue; }
+    // (which side each of them came from, and whether one who was asked has gone by to the other)
+    if (!q[L.side + s]) { if (d < SPARE.calls) { q[L.side + s] = by < 0 ? 1 : 2; if (!q[L.offered]) { q[L.offered] = 1; says(w, 1, i); } } continue; }
+    if ((q[L.side + s] === 1 ? by : -by) > SPARE.past) { q[L.spade] = SPADE.refused; return; }
   }
 }
 
@@ -165,17 +166,20 @@ function tickHoods(w: World): void {
 
 // ---- after the end
 
-/** What the hour is, now that the lid is on: as dark as it hasn't been for weeks, until those on the hill have been heard out. Undefined before that. */
-export function sunHour(w: World, slept: boolean): number | undefined {
+/** What the hour is, now that the lid is on: as dark as it hasn't been for weeks, until those on the hill have been heard out. Undefined where that isn't for this story to say. */
+export function sunHour(w: World): number | undefined {
   if (!inSun(w) || !taleEnded(w)) return undefined;
   const q = land(w), h = w.day!.pos[0];
-  if (slept) { q[L.dawn] = DAWN.up; return undefined; }
-  if (q[L.dawn] === DAWN.dark) return h < HOUR.clear ? h : Math.min(HOUR.late, h + SPARE.falls / 60);
+  // (a morning before noon runs on by itself: night-camp.ts)
+  if (q[L.dawn] === DAWN.dark) return h < HOUR.clear ? undefined : Math.min(HOUR.late, h + SPARE.falls / 60);
+  if (q[L.dawn] === DAWN.up) return h < HOUR.gold ? Math.min(HOUR.gold, h + SPARE.rises / 60) : h;
   if (h > HOUR.gold) return HOUR.night; // (the night before a morning is as dark as the one after an evening)
   const to = Math.min(HOUR.gold, h + SPARE.rises / 60);
-  if (q[L.dawn] === DAWN.comes && to >= HOUR.sunrise) { q[L.dawn] = DAWN.up; crowdWaves(w, 'calm-hill'); }
+  if (to >= HOUR.sunrise) { q[L.dawn] = DAWN.up; crowdWaves(w, 'calm-hill'); }
   return to;
 }
+/** The party has slept till morning: the sun has come up without anybody's help. */
+export function sunSlept(w: World): void { if (inSun(w) && taleEnded(w)) land(w)[L.dawn] = DAWN.up; }
 export function sunLandLine(w: World, seats: readonly number[]): FolkLine | undefined {
   if (!inSun(w)) return undefined;
   const q = land(w), b = w.bodies, by = (x: number, y: number, d: number): boolean => seats.some((s) => len(b.x[s] - x, b.y[s] - y) < d);

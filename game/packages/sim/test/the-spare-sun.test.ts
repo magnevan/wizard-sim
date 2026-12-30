@@ -1,6 +1,7 @@
 /** The spare sun (land-tales.ts `cult`, sun-land.ts): the spade by the road, hoods thrown off, the last fight at the pit of its land, the dark after it and the morning. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
 import { ARCH, BTN, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, SPADE, SPARE_MIRROR, STOPS, STOP_PHASE, SUN_PHASE, canTakeSpade, folkLine, hasSpade, hashWorld, holdsSpade, hoodless, inSun, landSun, markerOf, moment, nearSun, restore, setSun, snapshot, step, stopLine, stopPhase, sunNow, taleEnded, type PlayerInput, type Room, type World } from '../src';
+import { SUN_LAND, sunAgain } from '../src/sun';
 import { pitFight } from '../src/sun-land';
 import { STOP_SLOTS } from '../src/trip-stops';
 import { kept } from './kept-land';
@@ -9,6 +10,7 @@ import { room } from './trip-walk';
 const ID = 'landb11afe9b' as Room;
 const land = (seats = 1): World => { kept(ID); return room(seats, undefined, 3, ID); };
 const m = (w: World, id: string) => markerOf(w.def, id)!, now = (w: World) => sunNow(w)!;
+/** Where a camp that was slept at is noted (night-camp.ts DS.own). */ const NIGHT_OWN = 3;
 const X: PlayerInput = { ...NO_INPUT, buttons: BTN.use };
 /** Seat 0 stands at a point, whole; what is said there meanwhile. Stops early once `done`. */
 function hold(w: World, at: { x: number; y: number }, secs: number, o: { press?: boolean; done?: () => boolean } = {}): string[] {
@@ -65,6 +67,24 @@ describe('the spare sun on its land', () => {
   it('has the mirror off the wagon standing cracked there, once the wagon has been stopped', () => {
     const a = begun(land()); expect(now(a).mirrors.some((q) => q.cracked)).toBe(false);
     const w = land(); wins(w, 'haulers'); begun(w); expect(now(w).mirrors.map((q) => !!q.cracked)).toEqual([0, 1, 2].map((k) => k === SPARE_MIRROR));
+  });
+  it('offers the spade whatever was said before, and from either side, and minds only who was asked', () => {
+    const w = land(); hold(w, past(w, 0), 1); w.sun!.land[SUN_LAND.line] = 5; w.sun!.land[SUN_LAND.lineAt] = w.clock[0] - 900;
+    expect(hold(w, past(w, 0.42), 5).join('\n')).toMatch(/Here's a spade/);
+    // off again without it, and back from the far end
+    hold(w, past(w, 0), 1); hold(w, { x: past(w, 1).x, y: past(w, 1).y }, 3); expect(w.sun!.land[SUN_LAND.spade]).toBe(SPADE.offered);
+    expect(hold(w, past(w, 0.62), 5).join('\n')).toMatch(/Here's a spade/); expect(w.sun!.land[SUN_LAND.spade]).toBe(SPADE.offered);
+  });
+  it('keeps a broken mirror broken when all were down, however long they wait before they come back', () => {
+    const v = begun(land()); v.bodies.hp[now(v).mirrors[0].body] = 0; hold(v, field(v), 1); const left = () => now(v).mirrors.filter((q) => q.body >= 0).length; expect(left()).toBe(2);
+    sunAgain(v, landSun(v)); hold(v, m(v, 'before-pit'), 10); expect(left()).toBe(2);
+  });
+  it('brings the sun up once for a party that has slept before, and it stays up', () => {
+    const w = begun(land()); w.night!.since[NIGHT_OWN] = 1; setSun(w, landSun(w), SUN_PHASE.won); hold(w, field(w), 2);
+    const hill = { x: m(w, 'hill').x + 4, y: m(w, 'hill').y + 3 }, hour = (): number => w.day!.pos[0];
+    hold(w, m(w, 'arvid'), 60); expect(hour()).toBeGreaterThan(6.5); comes(w, hill, 25);
+    expect(hold(w, hill, 60).join('\n')).toMatch(/It came back! All by itself!/);
+    for (let k = 0; k < 8; k++) { const was = hour(); hold(w, hill, 10); expect(hour()).toBeGreaterThanOrEqual(was); }
   });
   it('gets properly dark once the lid is on, and light again when those on the hill have been heard out', () => {
     const w = begun(land()); setSun(w, landSun(w), SUN_PHASE.won); hold(w, field(w), 2); expect(taleEnded(w)).toBe(true);

@@ -8,7 +8,7 @@
  */
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { barnBeaten } from './barn';
-import { sunOn, sunRose } from './sun';
+import { sunRages, sunRose } from './sun';
 import { carterDoes, carterOut, carterSays, carterWalks } from './carter-state';
 import { T } from './config';
 import { turnToward } from './enemies';
@@ -737,7 +737,7 @@ export function tickCrowds(w: World, road: Road): void {
     }
     // danger again: down, wherever they are, until it is quiet
     let bad = false;
-    if (c.bold) bad = !!w.sun && sunOn(w); else if (!(c.id === 'calm-bo' && carterWalks(w))) each(w, g, (_, i) => { bad ||= danger(w, i, road); });
+    if (c.bold) bad = !!w.sun && sunRages(w); else if (!(c.id === 'calm-bo' && carterWalks(w))) each(w, g, (_, i) => { bad ||= danger(w, i, road); });
     if (bad) {
       const s = f[at(g, S.line)] && f[at(g, S.lineT)] >= T(B.hands) ? script(w, g)[f[at(g, S.said)]] : undefined;
       if (s?.gives || s?.takes || s?.item) f[at(g, S.said)]++; // (what was handed over isn't given again)

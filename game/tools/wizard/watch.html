@@ -24,7 +24,7 @@ canvas{display:block;width:100%;aspect-ratio:1.25;background:var(--field)}
 @media(max-width:680px){#two{grid-template-columns:minmax(0,1fr)}canvas{aspect-ratio:1.75}.now{min-height:0;padding:4px 12px 6px;display:flex;gap:10px;align-items:baseline;justify-content:space-between}.now b{font-size:18px}h1{font-size:26px}p{font-size:15px;margin-bottom:8px}section header{padding:6px 12px}section header select{flex:0 1 150px}section header .end{font-size:14px;flex:1}#two{gap:8px}}
 </style></head><body><main>
 <h1>Wizards side by side</h1>
-<p>The same fights, seen from above. Your own fights are replayed exactly from your ratings. The others are simulated. Both start as the enemies notice the wizard.</p>
+<p>The same fights, seen from above. <span id="own" hidden>Your own fights are replayed exactly from your ratings. The others are simulated. </span>Both start as the enemies notice the wizard.</p>
 <div id="fights"></div>
 <div id="two"></div>
 <div id="bar"><button id="play">Pause</button><input id="t" type="range" min="-4" max="60" step="0.05" value="-4" aria-label="Time"><span id="clock"></span><button id="speed" aria-label="Speed">1×</button></div>
@@ -33,7 +33,7 @@ canvas{display:block;width:100%;aspect-ratio:1.25;background:var(--field)}
 const COL={fire:'#ff7a2e',cold:'#a9e4ff',water:'#4aa3ff',lightning:'#ffe95c',arcane:'#c98bff',earth:'#c79a5f',life:'#7ce08a',shield:'#ffd98a',sigil:'#ff8fc4',ice:'#d5f3ff',steam:'#dfe6e6',none:'#fff'};
 const FOE={goblin:'#9fc36a',archer:'#e0b34c',brute:'#d0644a'};
 const $=(q)=>document.querySelector(q),data=await (await fetch('films.json')).json();
-let id=data[0].id,t=-4,on=true,speed=1,last=0,pick=[...new Set(data.map(d=>d.who))].slice(0,2),still=matchMedia('(prefers-reduced-motion: reduce)').matches;if(still)on=false;
+$("#own").hidden=!data.some(d=>d.who==="you");let id=data[0].id,t=-4,on=true,speed=1,last=0,pick=[...new Set(data.map(d=>d.who))].slice(0,2),still=matchMedia('(prefers-reduced-motion: reduce)').matches;if(still)on=false;
 const fights=[...new Map(data.map(d=>[d.id,d.name]))];
 const film=(k)=>data.find(d=>d.id===id&&d.who===pick[k])??data.find(d=>d.id===id);
 $('#fights').replaceChildren(...fights.map(([q,n])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{id=q;t=-4;set()};b.dataset.id=q;return b}));

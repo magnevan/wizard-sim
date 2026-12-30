@@ -88,8 +88,7 @@ export class Mind {
 
   /** Its feet in the real world go by where it takes enemies to be: where it saw them `react` ticks ago, gone on as they went. */
   private asSeen<Q>(foes: number[], go: (foes: number[]) => Q): Q {
-    const b = this.w.bodies, n = this.k.react; if (!n) return go(foes);
-    this.seen.push(new Map(foes.map((i) => [i, [b.x[i], b.y[i], b.vx[i], b.vy[i]]]))); if (this.seen.length > n) this.seen.shift();
+    const b = this.w.bodies, n = this.seen.length - 1; if (n < 1) return go(foes);
     const old = this.seen[0], f = foes.filter((i) => old.has(i)); if (!f.length) return go(foes);
     const real = f.map((i) => [b.x[i], b.y[i]]); for (const i of f) { const [x, y, vx, vy] = old.get(i)!; b.x[i] = x + vx * n / 60; b.y[i] = y + vy * n / 60; }
     const q = go(f); f.forEach((i, k) => { [b.x[i], b.y[i]] = real[k]; }); return q;
@@ -189,12 +188,13 @@ export class Mind {
   /** Its next input; call once for every step of the world. */
   next(): PlayerInput {
     const w = this.w, b = w.bodies, s = w.seats, me = this.me, k = this.k, t = w.clock[0], every = foesOf(w), some = k.screen ? every.filter((i) => shown(w, i, me)) : every, foes = some.length ? some : every;
+    if (k.react) { this.seen.push(new Map(foes.map((i) => [i, [b.x[i], b.y[i], b.vx[i], b.vy[i]]]))); if (this.seen.length > k.react + 1) this.seen.shift(); }
     if (k.react) { while (this.past.length > 1 && this.past[1].at <= t - k.react) this.free.push(this.past.shift()!.snap); if (t % 4 === 0) this.past.push({ at: t, snap: snapshotInto(w, this.free.pop() ?? null) }); }
     let input: PlayerInput = NO_INPUT;
     if (foes.length && !b.downed[me]) {
       const wait = challengeNow(w)?.secs === 0, idle = !this.s.act && this.s.rest <= 0 && s.phase[me] === PHASE.idle && !s.queueLen[me];
       if (!this.s.act && s.queueLen[me] && s.phase[me] === PHASE.idle && ++this.stuck > 45) { this.stuck = 0; input = quantize({ ...NO_INPUT, buttons: BTN.clear }); this.done(input); return input; }
-      if (!wait && !this.readied) { this.readied = 3; if (k.ready && !k.ban?.includes('ward') && !s.ward[me] && s.conc[me] > 50) this.ward(); }
+      if (!wait && !this.readied) { this.readied = 3; if (k.ready && !this.banned('ward', [shield]) && !s.ward[me] && s.conc[me] > 50) this.ward(); }
       if (wait && k.ready && this.readied < 3) input = this.ready(idle);
       else {
         const walk = t % k.feet === 0;
@@ -205,6 +205,7 @@ export class Mind {
           const q = this.best([wait, ...few], (a) => ({ ...this.s, act: a, keys: [...a.els], key: 0, late: 0, hold: a.hold }), k.ahead, () => 0);
           if (q.name === 'wait') this.s.rest = 15; else { Object.assign(this.s, { act: q, keys: [...q.els], key: 0, late: 0, hold: q.hold }); const n = label(q.name, q.els); this.used[n] = (this.used[n] ?? 0) + 1; }
         }
+        if (walk && !seen.length) this.s.way = 0; // (nobody in sight: go and find them)
         if (walk && seen.length) {
           const all = shuffle(Array.from({ length: STAY + 1 }, (_, q) => q).filter((q) => q !== this.s.way), () => this.rnd()).slice(0, k.ways - 1);
           // (and, with a spell held, whether to let go of it and get out of there)
@@ -229,7 +230,7 @@ export class Mind {
   private ready(idle: boolean): PlayerInput {
     const s = this.w.seats, me = this.me;
     if (idle) {
-      if (this.readied === 0) { this.readied = 1; if (!this.k.ban?.includes('ward')) this.ward(); }
+      if (this.readied === 0) { this.readied = 1; if (!this.banned('ward', [shield])) this.ward(); }
       else if (this.readied === 1) { this.readied = 2; const els = [[sigil, cold, lightning, arcane], [sigil, cold], [sigil, earth]][Math.floor(this.rnd() * 3)]; if (this.aura && !this.banned('aura', els)) { Object.assign(this.s, { act: { name: 'aura', els, button: BTN.self, hold: 3, at: -1, ox: 0, oy: 0 }, keys: [...els], key: 0, hold: 3 }); } }
       else { let full = 0; for (const e of [fire, cold, lightning, arcane, earth, water, life]) if (s.runes[me * N_EL + e - 1] >= 1) full++; if (full >= (this.aura ? 6 : 7)) this.readied = 3; }
     }

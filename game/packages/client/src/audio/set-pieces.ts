@@ -11,7 +11,7 @@ import { LETTER } from '../letter-beats';
 import type { Listener, Rand } from './variation';
 
 /** One sound to play once. `aimed`: the body it warns, where it is a warning. */
-export interface Beat { x: number; y: number; make: () => Plan; /** Its group in the mix, where it isn't a set piece's. */ group?: 'attack' | 'piece' | 'foot'; aimed?: number; /** Whose it is, where it is one wizard's own: quieter for the rest. */ seat?: number; gain?: number; /** It is the sound of a blow that has one already: the landings within this many u are left out. */ over?: number }
+export interface Beat { x: number; y: number; make: () => Plan; /** Its group in the mix, where it isn't a set piece's. */ group?: 'attack' | 'piece' | 'foot' | 'bell'; aimed?: number; /** Whose it is, where it is one wizard's own: quieter for the rest. */ seat?: number; gain?: number; /** It is the sound of a blow that has one already: the landings within this many u are left out. */ over?: number }
 /** One that lasts as long as the state says so. */
 export interface Hum { id: string; x: number; y: number; gain: number; plan: () => Plan }
 

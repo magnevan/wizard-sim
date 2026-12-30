@@ -1083,4 +1083,8 @@ export const BANK: readonly BankClip[] = [
   {"id":"lord-climbs-2","loop":false,"secs":1.103,"src":"made"},
   {"id":"lord-climbs-3","loop":false,"secs":1.036,"src":"made"},
   {"id":"lord-dives-1","loop":false,"secs":1.143,"src":"made"},
+  {"id":"ox-bell-walk-1","loop":false,"secs":0.384,"src":"made"},
+  {"id":"ox-bell-walk-2","loop":false,"secs":0.478,"src":"made"},
+  {"id":"ox-bell-walk-3","loop":false,"secs":0.577,"src":"made"},
+  {"id":"ox-bell-set-1","loop":false,"secs":0.778,"src":"made"},
 ];

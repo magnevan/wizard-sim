@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { KIND, MAX_BODIES, MAX_SEATS, loadBurnt, markerOf, workAdd, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { LOAD_BURNS } from '../scene-times';
 import { kitMat, kitModel } from '../world/kit-render';
 import { smokeMesh, tintSmoke } from '../world/kit-smoke';
 import { BROWN } from './furrow-ferns';
@@ -17,7 +18,7 @@ import { hash } from './fx/math';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** u from the picture's middle that they are drawn; s the load burns, and smokes after; and how dark it ends. */
-const NEAR = 70, BURNS = 14, SMOKES = 50, CHAR = new THREE.Color('#1d1815');
+const NEAR = 70, BURNS = LOAD_BURNS, SMOKES = 50, CHAR = new THREE.Color('#1d1815');
 /** The sacks on the cart: u along it and across from its middle, u over the ground, size, and turned (radians). */
 const SACKS = [[-1, -0.35, 1.05, 0.8, 0.3], [0.95, 0.3, 1.05, 0.85, 2.1], [0, 0, 1.15, 0.9, 1.2], [-0.45, 0.1, 2.0, 0.7, 4], [0.55, -0.1, 1.95, 0.66, 5.2]] as const;
 /** Flames: u along, across and up, height, width. */

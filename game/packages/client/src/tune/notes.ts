@@ -331,6 +331,7 @@ add('structures', {
   slabs: { text: "Slabs the armour's HP is split into. More = stops more hits, but big hits break through sooner.", reach: 'shield/self+earth', works: 'structures.armourHp structures.armourHpPerRune structures.slabAllowance' },
   slabAllowance: { text: 'Biggest hit a slab blocks fully, × its remaining HP.', reach: 'shield/self+earth', works: 'structures.slabs structures.armourHp structures.armourHpPerRune' },
   turretInterval: { text: 'Min delay (s) between turret shots. Turret share usually limits it first.', reach: 'sigil/force', works: 'structures.turretShare structures.turretShotCost runes.regen rhythm.naturalChannel' },
+  turretEnemy: { text: 'Min delay (s) between the shots of a turret that an enemy wizard placed. It costs him no runes.', reach: 'sigil/force', works: 'structures.turretInterval' },
   turretRange: { text: 'Turret targeting range (u). Its spell keeps its own range.', reach: 'sigil/force', works: 'shapes.sprayRange shapes.beamRange' },
   deviceRadius: { text: 'Hitbox radius (u) of turrets, glyphs and orbitals against Arcane AoE.', reach: 'sigil/force sigil/place sigil/area', works: 'disrupt.turretHp disrupt.perCharge' },
   turretShotCost: { text: 'Rune cost of a turret shot, compared to casting it yourself. Cheaper = faster fire rate too.', reach: 'sigil/force', works: 'structures.turretShare runes.regen structures.turretInterval' },

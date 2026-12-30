@@ -5,7 +5,7 @@
  * why: design/2026-12-22-aim-at-the-body-under-the-cursor
  */
 import * as THREE from 'three';
-import { ARCH, KIND, type World } from '@wizard-sim/sim';
+import { ARCH, CARTER, KIND, MAX_LAMPS, carterNow, glowsNow, townLamp, townLampLit, type World } from '@wizard-sim/sim';
 
 /** One limb: a thick line from a to b (scene u), `r` thick. */
 export type Limb = (a: THREE.Vector3, b: THREE.Vector3, r: number) => void;
@@ -41,9 +41,17 @@ const SHAPES: Partial<Record<number, readonly [from: number, to: number, r: numb
   [ARCH.crystal]: [0.5, 5, 1.1],
   [ARCH.tear]: [0.3, 3, 0.6],
   [ARCH.ring]: [0.3, 3.2, 0.9],
+  // (its lantern hangs beside the post)
+  [ARCH.lamp]: [0.3, 2.9, 0.85],
 };
+/** Would Fire do anything for the lamp at x, y (the old stones', the town's, Bo's)? One that burns is nothing to aim at, and is in front of who is. */
+function unlit(w: World, x: number, y: number): boolean {
+  const on = (m?: { x: number; y: number }): boolean => !!m && Math.hypot(m.x - x, m.y - y) < 0.5, bo = w.carter && carterNow(w);
+  return (!!w.stag && glowsNow(w).some((g) => !g.lit && on(g))) || (!!bo && bo.k < 1 && Math.hypot(bo.x - x, bo.y - y) < CARTER.pulls)
+    || (!!w.trip && Array.from({ length: MAX_LAMPS }, (_, n) => n).some((n) => !townLampLit(w, n) && on(townLamp(w, n))));
+}
 /** The upright shape of body i if it has one of those, else null. */
-export const uprightOf = (w: World, i: number): readonly [number, number, number] | null => (w.bodies.kind[i] === KIND.enemy && SHAPES[w.bodies.arch[i]]) || null;
+export const uprightOf = (w: World, i: number): readonly [number, number, number] | null => (w.bodies.kind[i] === KIND.enemy && (w.bodies.arch[i] !== ARCH.lamp || unlit(w, w.bodies.x[i], w.bodies.y[i])) && SHAPES[w.bodies.arch[i]]) || null;
 
 const TOWARD = new THREE.Vector3();
 

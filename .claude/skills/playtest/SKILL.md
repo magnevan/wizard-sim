@@ -27,6 +27,8 @@ node scripts/playtest.mjs serve --dir /tmp/player --log /tmp/playtest-log --quer
 
 It is ready when the output says `ready` (one to three minutes in a cloud container). `/tmp/player` is all the player may see. The log folder is yours: `moves.jsonl` (what it thought, pressed and was shown; where the wizard really was, health) and every picture at full size. Two players at once need their own `--dir` and `--log`, and `PLAYTEST_PORT` and `PREVIEW_PORT` set. Stop with `node scripts/playtest.mjs stop` (with the same `PLAYTEST_PORT` for the second). It needs python3 with Pillow.
 
+To begin in the middle of a land's story, pass `--setup <file.js>`: it runs once the game stands still, with `game` as the page's `wizardSim` (its `world`, `mode`), and sets what an earlier player would have done. Put the wizard more than 34 u from any people first, or those never appear.
+
 Make two or three moves yourself and look at a picture, then restart it, so the player begins clean.
 
 ## 3. Brief the player

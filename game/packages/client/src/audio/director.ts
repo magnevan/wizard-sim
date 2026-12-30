@@ -18,7 +18,7 @@ import { aurasOn, auraRunes, wearersAbout,
   AI, ARCH, DEVICE, DRUM, DRUM_PHASE, DS, drumAt, drumLoose, EL, EV, HIT_KIND, KIND, LESSON, LESSON_PHASE, MAX_DEVICES, MAX_MISSILES, MAX_SEATS, MAX_WALLS, MAX_ZONES, MISSILE, N_EL, PHASE, QUEUE_MAX, STRUCT, T, TS, WALL, ZONE, chargeTicks, concMax, benchAt, chargingSpec, compile, elementName, queueFromCounts, specOf, terrainAlong,
   byRing, goingHome, silence, type SimEvent, type SpellSpec, type Terrain, type World,
   DISPELLED, flameOn,
-  ARCHETYPES, JOBS, STATUS_BIT, SURF, cellAt, guardUp, worksAt, TERRAIN, WILD, charging, thornsUp, tickOf,
+  ARCHETYPES, JOBS, STATUS_BIT, SURF, cellAt, guardUp, worksAt, TERRAIN, WILD, charging, thornsStand, tickOf,
 } from '@wizard-sim/sim';
 import {
   composeAuraLoop, composeHornBlast, composeBeesGone, composeBoltLands, composeDrumBreak, composePotBurst, composeSting, composeHamLands, composeWheelBlock, composeCaster, composeCry, composePaneBurst, cryOf, composeBlink, composeOrbStrike, composeBlocked, composeBindingBack, composeBoil, composeChargeBurst, composeCoatSpent, composeConcLow, composeDispel, composeShieldBlocked, composeSigilBlocked, composeHorn, composeBurning, composeCharge, composeChargeFull, composeDeath, composeDismiss, composeDowned, composeDry, composeLanternHome, composeFlight, composeFloorFire,
@@ -574,7 +574,7 @@ export class SoundDirector {
       if (this.prevWall[k] === 1 && !wl.type[k]) {
         const x = (wl.x1[k] + wl.x2[k]) / 2, y = (wl.y1[k] + wl.y2[k]) / 2;
         // (thorns nobody raised wither all at once, and an old gate's doors open: road-fights.ts; a hedge of thorns burnt or cut through breaks as wood)
-        if (wl.owner[k] >= 0) this.ask('burst', x, y, () => composeRockBreak(this.rand)); else if (wl.owner[k] === WILD && (thornsUp(w) || w.walls.bit[k] > 0)) this.ask('burst', x, y, () => composeVineBreak(this.rand));
+        if (wl.owner[k] >= 0) this.ask('burst', x, y, () => composeRockBreak(this.rand)); else if (wl.owner[k] === WILD && (thornsStand(w) || w.walls.bit[k] > 0)) this.ask('burst', x, y, () => composeVineBreak(this.rand));
       }
       this.prevWall[k] = wl.type[k];
     }

@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { folkSay } from '../captions';
 import '../world/dark-lights';
-import { chiefOf, ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, gateNow, inBarrow, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, workAdd } from '@wizard-sim/sim';
+import { chiefOf, inLamps, taleEnded, ARCH, BTN, STOP_PHASE, bonds, foesAt, stopsNow, gateNow, inBarrow, sledgeNow, courtBrute, wideFists, HOME, HOUR, ROOMS, dayHour, goingHome, homeLit, wayDark, onKeepersStone, isHarbor, yardFireCalled, yardFireLaid, flameOn, flameSite, gardenHere, crowdBodies, gateBody, isApart, KIND, MAX_BODIES, MAX_SEATS, PHASE, captionNow, folkBeat, yardLaid, nearestSeat, possessed, speakerAt, speakerBody, speakingFor, type Room, type RoomDef, yardNear, patientsHere, sinkOf, type World, wellFree, roadGuardLooks, markerOf, leadPhase, LEAD_PHASE, ORDERLY_LEAD, LEAD_GUARD, LEADERS, SIT, leadBody, silence, silenceClock, SILENCE, moment, workAdd } from '@wizard-sim/sim';
 import type { GameView } from '../game-view';
 import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
@@ -50,6 +50,8 @@ import { FlameView, flameBodyFx } from './flame';
 import { IceView, iceBodyFx } from './ice';
 import { WadeView } from './wade';
 import { SnowTracks, takesTracks, type Walker } from '../world/snow-tracks';
+import { SpellMarks, takesMarks } from '../world/spell-marks';
+import { MarksFromSim } from './spell-marks';
 import { EnemyMagicView } from './enemy-magic';
 import { HarborView } from './harbor';
 import { HarborLook } from './harbor-look';
@@ -73,12 +75,14 @@ import { WatchFiresView } from './watch-fires';
 import { CampLook } from './camp-look';
 import { NightCampView } from './night-camp';
 import { ShadesView, hasShades } from './shades';
+import { castsNow } from './lamp-shade';
 import { TownLamps, townLamps } from './town-lamps';
 import { WarDrums, hasDrum } from './war-drums';
 import { FurrowYardView, YardLook } from './furrow-yard';
 import { FurrowFoes, hasFurrowFoe } from './furrow-foes';
 import { ChairView, chairBodyFx, forkUp, strikesFork } from './chair';
 import { RickView } from './rick';
+import { HurlView } from './hurl';
 import { CarriedView, carriedBodyFx } from './carried';
 import { BondsView } from './bonds';
 import { DeadRise } from './dead-rise';
@@ -90,6 +94,8 @@ import { SunView } from './sun';
 import { sunBodyFx } from './sun-people';
 import { WarWagonView } from './war-wagon';
 import { warBodyFx } from './war-people';
+import { classBodyFx } from './class-people';
+import { ClassLook, ClassView } from './class-view';
 import { StagMagic } from './stag-moments';
 import { OathLook, OathView } from './oath';
 import { oathBodyFx } from './oath-people';
@@ -240,6 +246,8 @@ export class View3D implements GameView {
   private ice: IceView | null = null;
   private wade: WadeView | null = null;
   private snowTracks: SnowTracks | null = null;
+  /** What spells leave on open country (null till a land has had any). */
+  private marks: MarksFromSim | null = null;
   /** Goblins' glass and portals (view3d/enemy-magic.ts), made with a world that can have them. */
   private magic: EnemyMagicView | null = null;
   /** The dry basin's well, cart and water (view3d/basin.ts), made with a world that has it. */
@@ -268,9 +276,11 @@ export class View3D implements GameView {
   private furrowYard: FurrowYardView | null = null;
   private yardLook = new YardLook();
   private oathLook = new OathLook();
+  private classLook = new ClassLook();
   private oath: OathView | null = null;
   private bell: BellView | null = null;
   private furrowFoes: FurrowFoes | null = null;
+  private readonly hurls = new HurlView();
   private carried: CarriedView | null = null;
   private chair: ChairView | null = null;
   private rick: RickView | null = null;
@@ -283,6 +293,7 @@ export class View3D implements GameView {
   private furrow: FurrowView | null = null;
   private stag: StagView | null = null; private stagMagic: StagMagic | null = null;
   private war: WarWagonView | null = null;
+  private klass: ClassView | null = null;
   private spareSun: SunView | null = null;
   private carterCart: CarterCart | null = null;
   private hunterTree: HunterTree | null = null;
@@ -744,6 +755,8 @@ export class View3D implements GameView {
       // (made with the land, so that its shader is warmed up with the rest)
       if (takesTracks()) { this.snowTracks ??= new SnowTracks((x, z) => this.kit.heightAt(x, z)); this.scene.add(this.snowTracks.mesh); }
       if (this.snowTracks) { this.snowTracks.clear(); this.snowTracks.mesh.visible = takesTracks(); }
+      if (takesMarks() && !this.marks) { this.marks = new MarksFromSim(new SpellMarks((x, z) => this.kit.heightAt(x, z))); this.scene.add(this.marks.marks.mesh); }
+      if (this.marks) { this.marks.clear(); this.marks.marks.mesh.visible = takesMarks(); }
       this.fader.enabled = enabled;
       this.bodies.showWardrobe(true);
       if (this.loading !== scene) return;   // (another load has taken over, and warms up at its end)
@@ -817,13 +830,13 @@ export class View3D implements GameView {
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && this.prevKind[i] !== b.kind[i]) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
     if (w.trip) (this.deadRise ??= new DeadRise(this.spells.stage.scene, (m) => this.spells.pieces.later(m))).afterStep(w);
     prof.begin('bodies'); this.bodies.afterStep(w); this.torchbearers?.afterStep(w); if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w); prof.end();
-    prof.begin('spells'); this.spells.afterStep(w); prof.end();
+    prof.begin('spells'); this.spells.afterStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); prof.end();
     this.arms?.afterStep(w);
     prof.begin('hud'); this.hud.afterStep(w); prof.end();
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
   }
 
-  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   notePreRewind(w: World): void { this.smooth.before(w); }
   notePostRewind(w: World): void {
@@ -934,14 +947,16 @@ export class View3D implements GameView {
       const yoked = this.yardLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, dt);
       // and over the king's hollow (oath.ts)
       const sworn = this.oathLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, dt);
+      // and over Vidar's class (class-view.ts)
+      const class_ = this.classLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, dt);
       // and up the cut to the bend above the quarry (bend-look.ts)
       const bend = this.bendLook.frame(w, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => p !== PHASE.idle && this.isLocal(s)));
       // and close in on a camp's fire while everybody here sits by it (camp-look.ts)
       const cosy = this.campLook.frame(w, up.length > 0 && !down.length && w.night?.sit.every((v, s) => v === SIT.sits || !w.seats.active[s] || !this.isLocal(s)) === true, dt, this.camera.viewH * look.pull, this.camera.cam.aspect, (x0 + x1) / 2, (y0 + y1) / 2);
-      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull, home.pull, yoked.pull, sworn.pull) * cosy.pull; this.camera.pitch = cosy.pitch;
+      this.camera.pull = Math.max(look.pull, fight.pull, bay.pull, pit.pull, court.pull, rifts.pull, home.pull, yoked.pull, sworn.pull, class_.pull) * cosy.pull; this.camera.pitch = cosy.pitch;
       // and in on whoever acts while everybody else stands still
       const near = (this.momentView ??= new MomentView(this.host)).frame(w, dt, this.localSeat);
-      const x = cosy.x + look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x + yoked.x + sworn.x, y = cosy.y + look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y + yoked.y + sworn.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt);
+      const x = cosy.x + look.x + lean.x + east + fight.x + bay.x + pit.x + court.x + rifts.x + home.x + yoked.x + sworn.x + class_.x, y = cosy.y + look.y - north + lean.y + fight.y + bay.y + pit.y + court.y + rifts.y + home.y + yoked.y + sworn.y + class_.y - bend - this.courtLook.frame(w, (y0 + y1) / 2, (y1 - y0) / 2, dt);
       // and ahead on the way down the screen, clear of the rune panel, or toward an enemy coming from under it, when nothing above has the view (walk-look.ts)
       const taken = !this.hud.paint.rect.shown || this.camera.pull !== 1 || Math.hypot(x - (x0 + x1) / 2, y - (y0 + y1) / 2) > 0.05;
       const ahead = this.walkLook.frame(w.def, (x0 + x1) / 2, (y0 + y1) / 2, (y1 - y0) / 2, dt, this.camera.viewH, w.seats.phase.some((p, s) => (p !== PHASE.idle || (w.seats.prevButtons[s] & BTN.area) !== 0) && this.isLocal(s)), taken, !taken && foeBelow(w, (x0 + x1) / 2, (y0 + y1) / 2, this.camera.viewH, this.isLocal), !taken && oxBelow(w, (x0 + x1) / 2, (y0 + y1) / 2, this.camera.viewH, this.isLocal));
@@ -958,7 +973,7 @@ export class View3D implements GameView {
     };
     // the infusion holds the wizards it plays on: lifted, leaning back, its own clip (fx/infusion.ts)
     const infT = (w.clock[0] + alpha) / 60;
-    this.bodies.fx = (i, x, y) => warBodyFx(w, i, more) ?? sunBodyFx(w, i, more) ?? bellBodyFx(w, i, more) ?? oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? strikesFork(w, i, villagerBodyFx(w, i, alpha), more) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+    this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null) ?? classBodyFx(w, i, more) ?? warBodyFx(w, i, more) ?? sunBodyFx(w, i, more) ?? bellBodyFx(w, i, more) ?? oathBodyFx(w, i, more) ?? momentBodyFx(w, i, more) ?? this.deadRise?.bodyFx(w, i, alpha) ?? homeBodyFx(w, i) ?? gateFightFx(w, i, alpha) ?? gardenBodyFx(w, i, alpha) ?? yardFireBodyFx(w, i, alpha) ?? torchbearerBodyFx(w, i, alpha) ?? harborBodyFx(w, i, alpha) ?? strikesFork(w, i, villagerBodyFx(w, i, alpha), more) ?? quayBodyFx(w, i, alpha) ?? floeBodyFx(w, i, alpha, x, y, ground) ?? flameBodyFx(w, i, x, y, now) ?? iceBodyFx(w, i, now) ?? this.magic?.bodyFx(w, i, alpha) ?? fightBodyFx(w, i, alpha) ?? ringBodyFx(w, i, alpha) ?? boutBodyFx(w, i, alpha) ?? gateBodyFx(w, i, alpha) ?? this.nightCamp?.bodyFx(w, i, (w.clock[0] + alpha) / 60) ?? carriedBodyFx(w, i, alpha) ?? chairBodyFx(w, i, alpha, more) ?? patientBodyFx(w, i, alpha) ?? campBodyFx(w, i, alpha) ?? wayfarerBodyFx(w, i, alpha) ?? lawnSoldierFx(w, i, alpha) ?? guideBodyFx(w, i, alpha) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     const inside = (wideFists(w, alpha)?.out ?? 1) < 0.12 ? courtBrute(w, true) : -1;   // (his fists are all there is of him: portal.ts)
     this.bodies.standAt = (i) => (i === inside || (w.magic && this.magic?.behind(w, i, alpha)) ? false : this.batteryView.standAt(w, i));
     this.bodies.glow = (i) => (i < MAX_SEATS ? this.spells.standins.backGlow(i, w.clock[0] + alpha) : 0);
@@ -1043,6 +1058,7 @@ export class View3D implements GameView {
       walkers.push({ x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), d: (p.x - t.x) ** 2 + (p.z - t.z) ** 2 });
     }
     if (this.snowTracks?.mesh.visible) { this.snowTracks.sync(tread, t.x, t.z); this.snowTracks.upload(this.renderer); }
+    if (this.marks?.marks.mesh.visible) { this.marks.marks.sync(t.x, t.z, (w.clock[0] + alpha) / 60); this.marks.marks.upload(this.renderer); }
     setGrassPushers(walkers.sort((a, c) => a.d - c.d).slice(0, 8));
     prof.end();
     prof.begin('kit');
@@ -1135,7 +1151,7 @@ export class View3D implements GameView {
       if (w.folk) (this.villagerDoors ??= new VillagerDoors(this.scene)).update(w, dt, ground); else this.villagerDoors?.hide();
       if (w.folk) (this.villagerGift ??= new VillagerGift(this.scene)).update(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, (i) => this.bodies.fists(i)); else this.villagerGift?.hide();
       if (w.folk) (this.villagerThings ??= new VillagerThings(this.scene)).update(w, this.camera.target, ground, (i, bones) => this.bodies.skinAt(i, bones)); else this.villagerThings?.hide();
-      if (onRoad) (this.townLamps ??= new TownLamps(this.scene)).sync(townLamps(w), (w.clock[0] + alpha) / 60, ground); else this.townLamps?.hide();
+      if (onRoad) (this.townLamps ??= new TownLamps(this.scene)).sync(townLamps(w), (w.clock[0] + alpha) / 60, ground, !inLamps(w) ? 1 : taleEnded(w) ? 0 : 0.6, castsNow(w, (i) => this.drawnAt(w, i, alpha), ground)); else this.townLamps?.hide();
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.animals ??= new AnimalsView(this.scene)).sync(w, this.kit.data, dt, this.camera.target, this.hour ?? HOUR.gold, ground); else this.animals?.hide();
       if (onRoad && this.kit.ready && this.kit.name === sceneOf(w.def.id)) (this.storyThings ??= new StoryThings(this.scene)).sync(w, this.kit.data, this.camera.target, ground, this.kit.occluders); else this.storyThings?.hide();
       if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, this.bodies, this.camera.cam);
@@ -1149,7 +1165,9 @@ export class View3D implements GameView {
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
       if (w.ox && this.kit.ready) (this.furrow ??= new FurrowView(this.scene)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground, this.camera); else this.furrow?.hide();
       if (w.stag && this.kit.ready) (this.stag ??= new StagView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.camera.target, more); else this.stag?.hide();
+      if (w.stag && onRoad && inLamps(w)) this.townLamps?.shine(this.camera.target);
       if (w.sledge && this.kit.ready) (this.war ??= new WarWagonView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.bodies, this.camera.target); else this.war?.hide();
+      if (w.klass && this.kit.ready) (this.klass ??= new ClassView(this.scene, this.spells.lights.glow)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.bodies, this.camera.target); else this.klass?.hide();
       if (w.sun && this.kit.ready) (this.spareSun ??= new SunView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.camera.target, this.spells.lights.glow); else this.spareSun?.hide();
       // (after the stag's lamps, which say how many lights there are)
       if (w.watch && this.kit.ready) (this.watchFires ??= new WatchFiresView(this.scene, this.spells.stage.scene)).sync(w, (w.clock[0] + alpha) / 60, ground, this.camera.target); else this.watchFires?.hide();
@@ -1247,11 +1265,11 @@ export class View3D implements GameView {
     const { noRender } = this.opts;
     this.opts.noRender = true;
     try { this.draw(w, 0); } finally { this.opts.noRender = noRender; }
-    this.spells.reset(); this.snowTracks?.clear();
+    this.spells.reset(); this.snowTracks?.clear(); this.marks?.clear();
     this.lookout = new Lookout(); this.batteryLead = new BatteryLead(); this.flameLead = new FlameLead(); this.harborLook = new HarborLook();
     this.quarryLook = new QuarryLook(); this.ringLook = new RingLook(); this.campLook = new CampLook(); this.fightLook = new FightLook();
     this.courtLook = new CourtLook(); this.friendLook = new FriendLook(); this.homeLook = new HomeLook(); this.yardLook = new YardLook();
-    this.oathLook = new OathLook(); this.weary = new WearyLook();
+    this.oathLook = new OathLook(); this.classLook = new ClassLook(); this.weary = new WearyLook();
     this.walkLook.reset(); this.bendLook.reset(); this.camera.reset();
   }
 

@@ -22,6 +22,7 @@ import { STREET, YARD_GLSL, streetByte, streetStone, townStreet, yardMarks } fro
 import { CARD_LIGHT_PARS, CARD_LIGHT_SHADE, inVertex, lightCards } from './card-light';
 import { FOLIAGE_TIME, PALETTES } from './foliage';
 import { CLOUD_TIME, WEATHER, WIND_TIME } from './weather';
+import { MARKED_GLSL, MARKS_GLSL, MARKS_U } from './marks-glsl';
 import { HEIGHT_PARS, HEIGHT_U, MOOD, MOOD_U, moodLit, moodLitAs } from './mood';
 import { DRIFT_GLSL, DRIFT_MARGIN, NOISE_GLSL } from './drift-shade';
 import { CACHE_GLSL, CACHE_U } from './ground-cache';
@@ -1362,6 +1363,8 @@ vec3 groundArena(sampler2D t, float tile, vec2 p) {
   c = mix(c, vec3(0.6, 0.55, 0.5) * sf.z, sf.y);
   return c;
 }
+// A quarry's stone where the land is chalk (land-look.ts): the same light and dark, in off-white; a bench's top is the cleaner
+vec3 inChalk(vec3 c, float bench) { if (abs(grLand - 1.0) > 0.5) return c; float l = dot(c, vec3(0.3, 0.59, 0.11)) / mix(0.31, 0.42, bench); return mix(vec3(0.25, 0.23, 0.215), mix(vec3(0.62, 0.59, 0.53), vec3(0.72, 0.69, 0.62), bench), clamp(l * 0.92, 0.0, 1.25)); }
 // A quarry's floor (mat "quarry", the sand's tile t): pale stone dust trodden flat over rock, darker where wagons go, with
 // their ruts (the dirt map's A: distance to the nearest / 2), and chips of the pale stone banked at the walls' feet
 // (why: code/2026-12-24-worked-stone)
@@ -1390,7 +1393,7 @@ vec3 groundQuarry(sampler2D t, float tile, vec2 p) {
   vec3 chip = vec3(0.62, 0.43, 0.27);
   c = mix(c, chip * (0.72 + 0.35 * lwH(floor(p / 0.85) + 35.0)) * s1.z, s1.y);
   c = mix(c, chip * (0.7 + 0.3 * lwH(floor(p / 0.34) + 3.0)) * s2.z, s2.y * 0.85);
-  return c;
+  return inChalk(c, 0.0);
 }
 // A bench's top (mat "quarry-bench", its stone's tile c): cut clean and level, paler and cooler than the floor, with no dust to
 // speak of; a drift of it against the walls, and faint straight traces of the saw
@@ -1408,7 +1411,7 @@ vec3 groundBench(vec3 c, vec2 p) {
   c *= mix(vec3(1.0), vec3(0.84, 0.79, 0.77), foot);
   vec3 s = grStones(p, 0.5, 0.05 + 0.4 * foot, 0.1, 9.0, 0.35);
   c *= s.x;
-  return mix(c, vec3(0.72, 0.52, 0.34) * (0.75 + 0.3 * lwH(floor(p / 0.5) + 3.0)) * s.z, s.y);
+  return inChalk(mix(c, vec3(0.72, 0.52, 0.34) * (0.75 + 0.3 * lwH(floor(p / 0.5) + 3.0)) * s.z, s.y), 1.0);
 }
 // Fallen leaves: small flat ovals in dry browns, rust and olive, scattered in a jittered grid of 0.2 u with chance dens,
 // each turned at random with a faint shadow on its far side. Returns (colour, coverage).
@@ -1752,7 +1755,7 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
   if (have) return have;
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaToCoverage: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, GROUND_U, CACHE_U);
+    Object.assign(sh.uniforms, GROUND_U, CACHE_U, MARKS_U);
     sh.vertexShader = '#define CL_LAWN_CARD\n' + sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec3 aRoot; attribute vec3 aFan; attribute vec2 aCorner;
       #define GR_NO_FLOWERS
@@ -1767,6 +1770,8 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       float mgBare(vec2 p) { return max(grBand(p, 0.0).r, grBand(p, 1.0).a); }
       // the lawn's colour at a root: from the ground cache where it holds the meadow there (aux G 0, A 1), without the
       // stamped tufts' light and dark (a card is a tuft of its own), with the live sheen; else worked out here
+      ${MARKS_GLSL}
+      varying vec4 vMgM;
       vec3 mgLawn(vec2 p, float sheen) {
         // (a tuft well out of the picture is worked on too, since its whole square is: it needs no colour)
         vec4 at = projectionMatrix * viewMatrix * vec4(aRoot, 1.0); if (max(abs(at.x), abs(at.y)) > 1.4 * abs(at.w)) return vec3(0.0);
@@ -1796,6 +1801,9 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
         vec3 mgU = normalize(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]));
         // someone walking through bends the tuft away from them and presses it down
         vec3 mgP = grPushAt((modelMatrix * vec4(aRoot, 1.0)).xz);
+        // and a spell's blow does the same; where Fire has been only stubble stands (spell-marks.ts)
+        vec3 mgW = blowAt(aRoot.xz); mgP = vec3(mgP.xy + mgW.xy * 1.5, max(mgP.z, mgW.z));
+        vMgM = marksAt(aRoot); mgH *= 1.0 - 0.72 * smoothstep(0.3, 0.6, vMgM.r) + 0.15 * vMgM.b;
         // (the foot grass grows up out of the lawn as it fades in, whole and in proportion: its alpha is nearly all on or
         // off, so fading that pops, and shrinking only its height squashes it into a streak)
         float mgS = 1.0;
@@ -1815,7 +1823,8 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
       uniform sampler2D grTuft; uniform float grCountry, grLand;
       ${TUFT_GLSL}
       ${CACHE_GLSL}
-      varying vec3 vMgL; varying vec3 vMgG; varying vec2 vMgUv; varying vec2 vMgLie; varying float vMgSheen; varying float vMgCol; varying float vMgFade;`)
+      varying vec3 vMgL; varying vec3 vMgG; varying vec2 vMgUv; varying vec2 vMgLie; varying float vMgSheen; varying float vMgCol; varying float vMgFade; varying vec4 vMgM;
+      ${MARKED_GLSL}`)
       .replace('#include <map_fragment>', `{
         float sp = floor(vMgCol + 0.5); bool mgOwn = sp > 15.5; if (mgOwn) sp -= 16.0;   // (from 16: on a river's bank)
         float col = mod(sp, 4.0), row = floor(sp / 4.0);
@@ -1834,14 +1843,15 @@ function marginMaterial(feet = false): THREE.MeshLambertMaterial {
           if (!mgOwn && lx.g < 0.1 && lx.a > 0.9) diffuseColor.rgb = mix(grBkColAt(lie).rgb + vec3(0.1, 0.085, 0.025) * lx.b * vMgSheen, diffuseColor.rgb, smoothstep(0.05, 0.6, vMgUv.y));
         } else diffuseColor.rgb = vMgG * mix(0.82, 1.5, tx.r) * mix(0.95, 1.08, vMgUv.y);
         diffuseColor.rgb = mix(vMgG * 0.95, diffuseColor.rgb, vMgFade * vMgFade);   // a foot tuft growing in starts as the ground's own colour
+        diffuseColor.rgb = marked(diffuseColor.rgb, vMgM);
       }`)
-      .replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb * vMgL;\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = markedLit(diffuseColor.rgb * vMgL, vMgM);\n#include <opaque_fragment>');
     lightCards(sh, `vMgL = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
       #ifdef MOOD_LOCAL
         vMgL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'mgGround(aRoot.xz)');
   };
-  m.customProgramCacheKey = () => `${feet ? 'foot-grass-8' : 'margin-grass-11'}-bk-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `${feet ? 'foot-grass-10' : 'margin-grass-13'}-bk-${GROUND_VER}`;
   moodLit(m, true);
   return (marginMats[feet ? 1 : 0] = m);
 }
@@ -2383,7 +2393,8 @@ export function cloudify(root: THREE.Object3D) {
       if (cloudy.has(m)) continue;
       if (!(m as THREE.MeshStandardMaterial).isMeshStandardMaterial && !(m as THREE.MeshLambertMaterial).isMeshLambertMaterial && !(m as THREE.MeshPhongMaterial).isMeshPhongMaterial) continue;
       cloudy.add(m);
-      const clear = m.transparent || !!m.userData.clear;   // (`clear`: a river's middle, drawn solid but water all the same)
+      // `clear`: a river's middle, drawn solid but water all the same; `lies`: a see-through layer on the ground (spell-marks.ts), which takes the lawn's own shade
+      const lies = !!m.userData.lies, clear = !lies && (m.transparent || !!m.userData.clear);
       const prev = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
       m.onBeforeCompile = (sh, r) => {
         prev.call(m, sh, r);
@@ -2401,10 +2412,10 @@ export function cloudify(root: THREE.Object3D) {
             ${CLOUD_LIGHT}`);
         // see-through surfaces (the water) take the clouds but not the leaf or contact shade
         if (clear) sh.fragmentShader = `#define CL_CLEAR\n${sh.fragmentShader}`;
-        else if (sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
+        else if (lies || sh.fragmentShader.includes('GR_SHADOW')) sh.fragmentShader = `#define CL_LAWN\n${sh.fragmentShader}`;
         if (!clear) sh.fragmentShader = sh.fragmentShader.replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SNOW_ALBEDO}\n$&`);
         // on a settled land (settled.ts), what stands on the ground takes its colour at the foot; the floors themselves (they read the cache already) don't
-        if (feet && !clear && !sh.fragmentShader.includes('grBkTex')) {
+        if (feet && !clear && !lies && !sh.fragmentShader.includes('grBkTex')) {
           Object.assign(sh.uniforms, CACHE_U, { grFeet: GROUND_U.grFeet });
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float grFeet;\n${CACHE_GLSL}${SETTLED_LOOKS}`)
             .replace(/#include <lights_(physical|lambert|phong)_fragment>/, `${SETTLED_FEET}\n$&`);
@@ -2416,7 +2427,7 @@ export function cloudify(root: THREE.Object3D) {
             .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>\n${CL_SHADOW_GLSL}`)
             .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(dir, 'CL_SHADOW( directionalShadowMap[ i ]'));
       };
-      m.customProgramCacheKey = () => `${key()}|cl${clear ? 1 : 0}${feet ? 'f' : ''}`;
+      m.customProgramCacheKey = () => `${key()}|cl${clear ? 1 : lies ? 2 : 0}${feet ? 'f' : ''}`;
       m.needsUpdate = true;
       moodLit(m);   // and the mood's local light (mood.ts)
     }

@@ -89,7 +89,7 @@ describe('the gang', () => {
     const w = land(); packGive(w, 'coin', 9); gate(w); const had = packHas(w, 'coin'); expect(gate(w, 30).join('\n')).not.toMatch(/It was me/);
     win(w, 'village'); const said = gate(w, 30);
     expect(said).toContain("Morten: It was me. I told them where people hid things. They said they'd leave me alone.");
-    expect(said.join('\n')).toMatch(/He's in the camp, [a-z-]+ of here/); expect(packHas(w, 'coin')).toBe(had);
+    expect(said.join('\n')).toMatch(/chief's in the camp, [a-z-]+ of here/); expect(packHas(w, 'coin')).toBe(had);
     expect(gate(w, 30).join('\n')).not.toMatch(/It was me/);
   });
   it('has Morten speak to a wizard close by, also with a post of his gate between them', () => {
@@ -105,6 +105,6 @@ describe('the gang', () => {
     expect(said.join('\n')).toMatch(/Sissel: She walked home by herself/); expect(said.join('\n')).toMatch(/Morten: That's your kettle/); expect(said.join('\n')).toMatch(/That one's broken/);
     expect(packHas(w, 'coin')).toBeGreaterThanOrEqual(had + 4);
     const m = mid(w, 'calm-gate'), after = comes(w, { x: m.x, y: m.y - 1.2 }, 40);
-    expect(after.join('\n')).not.toMatch(/Morten/); expect(after.some((s) => /^Goblin: /.test(s))).toBe(true);
+    expect(after.join("\n")).not.toMatch(/Morten:/); expect(after.join("\n")).toMatch(/Goblin: He's gone [a-z-]+, with a sack/);
   });
 });

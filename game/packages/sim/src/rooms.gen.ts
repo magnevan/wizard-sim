@@ -18,6 +18,7 @@ export const ROOM_META = {
   barrow: { w: 72, h: 42, hash: 0x0c7f9f1f },
   bell: { w: 92, h: 92, hash: 0x74040ec6 },
   buildings: { w: 188, h: 80, hash: 0xcce23b54 },
+  class: { w: 92, h: 112, hash: 0x6ea844d8 },
   crossing: { w: 136, h: 108, hash: 0x069fac3c },
   district: { w: 746, h: 466, hash: 0x9bba7b44 },
   flame: { w: 90, h: 46, hash: 0xaf94049b },

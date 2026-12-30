@@ -19,6 +19,7 @@ export const ROOM_LOADERS: Readonly<Record<keyof typeof ROOM_META, () => Promise
   barrow: () => import('./barrow.gen').then((m) => m.ROOM),
   bell: () => import('./bell.gen').then((m) => m.ROOM),
   buildings: () => import('./buildings.gen').then((m) => m.ROOM),
+  class: () => import('./class.gen').then((m) => m.ROOM),
   crossing: () => import('./crossing.gen').then((m) => m.ROOM),
   district: () => import('./district.gen').then((m) => m.ROOM),
   flame: () => import('./flame.gen').then((m) => m.ROOM),

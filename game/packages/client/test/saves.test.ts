@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ROUTE, createWorld, partyOf } from '@wizard-sim/sim';
 import { SaveWatch, loadSave, progressOf, writeSave } from '../src/saves';
+import { campaignPlace } from '../src/journeys';
 import { scenarioById } from '../src/scenarios';
 
 const store = new Map<string, string>();
@@ -40,13 +41,22 @@ describe('the campaign save', () => {
 
   it('a watch writes what the world says it has passed, once per change', () => {
     const watch = new SaveWatch(() => opening);
-    const w = createWorld(1, 1, { room: 'infirmary', checkpoint: 'free' }); // the opening's own rules don't say what was passed yet
+    const w = createWorld(1, 1, { room: 'opening', checkpoint: 'infirmary-free' });
     watch.update(w.mode.reached?.(w), partyOf(w));
-    expect(loadSave()?.checkpoint).toBe('free');
+    expect(loadSave()?.checkpoint).toBe('infirmary-free');
     expect(loadSave()?.party).toEqual(partyOf(w)); // Continue starts with what the party had
     store.clear();
     watch.update(w.mode.reached?.(w)); // no change: no write
     expect(loadSave()).toBeNull();
+  });
+
+  it('whoever has come to the end and sets out again has a new save', () => {
+    const watch = new SaveWatch(() => opening);
+    watch.update('court'); watch.update('end'); watch.update('court'); // (a step back in the same game is none)
+    expect(campaignPlace()?.at).toBe('end');
+    watch.reset(); watch.update('end'); expect(campaignPlace()?.at).toBe('end');
+    watch.reset(); watch.update('courtyard'); expect(campaignPlace()).toMatchObject({ scenario: 'opening', at: 'courtyard' });
+    watch.update('battery'); watch.reset(); watch.update('courtyard'); expect(campaignPlace()?.at).toBe('battery');
   });
 
   it('no storage (a private window) means no save, not an error', () => {

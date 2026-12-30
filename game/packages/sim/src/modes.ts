@@ -5,6 +5,7 @@
  * The room → mode table is the scenario registry's stand-in until rooms say their mode themselves (the campaign's
  * chapters will).
  */
+import { openingReached } from './opening-reached';
 import { atGate, guardMinds, guardPost, newGuard, shieldStops } from './battery-guard';
 import { BODY, CAMPAIGN, CASTING, PERKS, RUNES, WELL } from './config';
 import { len } from './geom';
@@ -356,6 +357,7 @@ const OPENING_MODE: Mode = {
   regen: (w, i) => (w.battery && i >= 0 && i < MAX_SEATS && w.battery.drive[i] >= 0 ? CAMPAIGN.guns * w.battery.flow[0] : CAMPAIGN.openingRegen),
   pools: (w) => (w.battery ? [w.battery] : []),
   onSpawn: (w, i) => { if (w.battery) { w.battery.lane[i] = -1; w.battery.raid[i] = w.battery.post[i] = 0; } },
+  reached: openingReached,
   checkpoints: [
     { id: 'start', name: 'The start court', apply: () => {} },
     { id: 'courtyard', name: 'The courtyard', apply: (w) => toPlace(w, 'court') },

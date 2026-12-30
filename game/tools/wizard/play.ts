@@ -1,0 +1,39 @@
+/** One process's share of the fights (run.mjs starts them): node <bundle> '{"fights":[...],"skills":[...],"n":4,"shard":0,"of":4}'. A line of JSON for each fight. */
+import { NO_INPUT, MAX_SEATS, KIND, challengeNow, createWorld, loadRoom, step } from '../../packages/sim/src';
+import { PILOTS, fight, newMem, pilot, type Pilot } from '../packs/bench';
+import { REAL } from '../packs/real';
+import { Mind, SKILLS, type Skill } from './mind';
+import { writeFileSync } from 'node:fs';
+import { Camera, rockOf } from '../fights/film';
+import { plainInput } from '../../packages/client/src/match-log';
+import { taper } from './tape';
+import { watcher } from './watch';
+
+const o = JSON.parse(process.argv[2]) as { fights: string[]; skills: string[]; n: number; shard: number; of: number; set?: Partial<Skill>; packs?: boolean; /** A folder to write each fight's film to (tools/fights/film.ts). */ film?: string; /** A folder to write each fight's recording to, as a match log's leg: replayLeg (packages/client/src/match-replay.ts) plays it again on the same build. */ tape?: string };
+await loadRoom('challenge');
+let i = 0;
+// the packs one player met on the roads, for a check on fights no skill was fitted to
+if (o.packs) {
+  await loadRoom('foes');
+  for (let k = 0; k < o.n; k++) for (const [id, pack, , lost] of REAL) for (const who of o.skills) if (i++ % o.of === o.shard) {
+    const seed = 11 + k * 7, at = performance.now(), f = who in SKILLS ? fight(pack, PILOTS.person, seed, 120, [], undefined, undefined, (w, fresh) => new Mind(w, { ...SKILLS[who as keyof typeof SKILLS], ...o.set }, seed, 0, fresh)) : fight(pack, PILOTS[who as keyof typeof PILOTS], seed, 120);
+    console.log(JSON.stringify({ id, who, seed, over: f.won ? 'won' : f.fell ? 'lost' : undefined, secs: f.secs, lost: f.lost, falls: +f.fell, by: f.by, person: lost, took: +((performance.now() - at) / 1000).toFixed(1), casts: [] }));
+  }
+  process.exit(0);
+}
+for (let k = 0; k < o.n; k++) for (const id of o.fights) for (const who of o.skills) if (i++ % o.of === o.shard) {
+  const seed = 11 + k * 7, w = createWorld(seed, 1, { room: 'challenge', checkpoint: id }), b = w.bodies, seen = watcher(w), at = performance.now();
+  // (a step off the mark: from the very same spot every seed gives nearly the same fight)
+  b.x[0] += ((seed * 7) % 5) * 0.4 - 0.8; b.y[0] += ((seed * 3) % 5) * 0.3 - 0.6;
+  const mind = who in SKILLS ? new Mind(w, { ...SKILLS[who as keyof typeof SKILLS], ...o.set }, seed) : null, mem = newMem(seed % 2 ? 1 : -1), p = PILOTS[who as keyof typeof PILOTS] as Pilot; mem.warded = true;
+  const cam = o.film ? new Camera(w) : null, tape = o.tape ? taper(w, id) : null; let began = 0;
+  for (let t = 0; t < 180 * 60 && !challengeNow(w)!.over; t++) {
+    let input = NO_INPUT;
+    if (mind) input = mind.next(); else { const f: number[] = []; for (let q = MAX_SEATS; q < b.kind.length; q++) if (b.kind[q] === KIND.enemy && b.hp[q] > 0) f.push(q); if (f.length && !b.downed[0]) input = pilot(w, p, f, mem); }
+    // (as a player's page and a recording have it: no -0, which the sim's sums would keep)
+    input = plainInput(input); const all = [input, ...Array.from({ length: MAX_SEATS - 1 }, () => NO_INPUT)]; tape?.put(all); step(w, all); seen.tick(input); cam?.tick(w, [input.aimX, input.aimY]); if (!challengeNow(w)!.secs) began = t / 60;
+  }
+  if (tape) writeFileSync(`${o.tape}/${id}-${who}-${seed}.json`, JSON.stringify({ v: 1, legs: [await tape.leg()], who, began: Math.round(began * 60) }));
+  if (cam) writeFileSync(`${o.film}/${id}-${who}-${seed}.json`, JSON.stringify({ ...cam.ground(w, rockOf(w)), began, id, who, name: challengeNow(w)!.fight.name, over: challengeNow(w)!.over ?? 'unfinished' }));
+  console.log(JSON.stringify({ id, who, seed, ...seen.end(), used: mind?.used, took: +((performance.now() - at) / 1000).toFixed(1), thought: mind?.ticks }));
+}

@@ -589,6 +589,12 @@ export class Spells3D {
     this.fxCam.updateMatrixWorld();
   }
 
+  /** FxStage.warmOnly, with the effects' own camera. */
+  warmOnly(renderer: THREE.WebGLRenderer, world: THREE.Scene, cam: THREE.PerspectiveCamera, wants: (m: THREE.Material) => boolean, ready: (done: number, of: number) => void): Promise<void> {
+    this.syncCam(cam);
+    return this.stage.warmOnly(renderer, world, cam, this.fxCam, wants, ready);
+  }
+
   /** The world and the effects, tone-mapped to the screen (or into `box` of it: FxStage.render). */
   render(renderer: THREE.WebGLRenderer, world: THREE.Scene, cam: THREE.PerspectiveCamera, box?: { x: number; y: number; w: number; h: number }): void {
     if (this.rehearsal) { this.renderRehearsal(renderer, world, cam); return; }

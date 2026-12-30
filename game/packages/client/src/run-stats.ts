@@ -8,7 +8,7 @@
  * A burn is its lighter's; one caught from burning ground or an aura goes to their newest Fire cast.
  * why: code/2026-12-30-run-statistics
  */
-import { ARCHETYPES, BURN, EL, EV, HIT_KIND, KEYED_EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, SIM_HZ, drillBody, poolCost, standsBy, type SpellSpec, type Tally, type TallyHit, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BURN, EL, EV, HIT_KIND, KEYED_EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, SIM_HZ, WARD, drillBody, poolCost, standsBy, wardsOn, type SpellSpec, type Tally, type Protection, type TallyHit, type World } from '@wizard-sim/sim';
 
 /** One spell's row, by its name. */
 export interface SpellStat {
@@ -16,6 +16,10 @@ export interface SpellStat {
   casts: number; runes: number;
   /** Casts in a fight: up to NEAR_S seconds before a blow lands or OVER_S after one, by anybody. */
   fought: number;
+  /** The runes of those casts, with what holding them on cost. */
+  foughtRunes: number;
+  /** Can it hurt an enemy at all? Heals, wards, plain walls, a plain Blink and buffs can't. A wall's, a shield's or an armour's coat can: those count once they have. */
+  hurts: boolean;
   /** Casts by the runes in them, their element ids in order ('6+8+8'): one title holds many mixes. */
   mixes: Record<string, number>;
   /** Damage to enemies, no more than they had left. */
@@ -26,10 +30,14 @@ export interface SpellStat {
   held: number;
   /** Casts that hurt an enemy, and the enemies they hurt in all. */
   landed: number; bodies: number;
-  /** The most enemies one cast killed. */
+  /** The most enemies one cast killed; by what stands (a weapon, a turret), within a second. */
   bestKills: number;
 }
-export interface Fall { tick: number; /** The archetype that hurt them most in the last FALL_S seconds (0: none), and how much. */ arch: number; amount: number }
+/** Protection worn: a plain ward, one of elements, a Life ward (it stops nothing: more health and healing), stone armour, a raised guard. */
+export type Cover = 'plain' | 'element' | 'life' | 'stone' | 'guard';
+/** What one kind of protection kept off, of enemies' and the ground's harm: how much, in how many blows (not a beam's ticks), and the largest of them with who dealt it. */
+export interface Kept { amount: number; blows: number; best: number; bestFrom: number }
+export interface Fall { tick: number; /** Seconds since something last stood between them and a blow (Cover, a Life ward aside): 0 when it did, -1 when nothing had. */ bare: number; /** The archetype that hurt them most in the last FALL_S seconds (0: none), and how much. */ arch: number; amount: number }
 
 export interface SeatStats {
   casts: number; runes: number;
@@ -45,9 +53,21 @@ export interface SeatStats {
   kills: number; killsBy: Record<number, number>;
   /** Damage taken from enemies, by archetype; from friends, by seat; from oneself; and from the ground and fires nobody lit. */
   taken: number; takenBy: Record<number, number>; fromFriends: number[]; fromSelf: number; fromWorld: number;
-  /** Health given to oneself and to each seat; damage one's wards kept off oneself and each seat. */
+  /** Health given to oneself and to each seat; damage one's protection kept off oneself and each seat (walls aside). */
   healed: number[]; heldFor: number[]; healedOthers: number;
   falls: Fall[];
+  /** What their protection kept off anybody, by kind, and what anybody's kept off them. */
+  kept: Partial<Record<Protection, Kept>>; keptOn: number;
+  /** What enemies did to them in blows that no protection answered at all, by archetype. */
+  bareBy: Record<number, number>;
+  /** Ticks of fighting on their feet, those with any cover, and those with each kind. */
+  upTicks: number; coverTicks: number; cover: Record<Cover, number>;
+  /** Of those, ticks with each element in a ward they wore, by its id. */
+  wardOf: number[];
+  /** Times they stayed up only by protection: it kept off more within SAVE_S seconds than the health they had left. The closest: how much, the health, what did most of it and against whom. */
+  saves: number; bestSave: { amount: number; hp: number; how: Protection; from: number; tick: number } | null;
+  /** Friends they healed back onto their feet. */
+  revives: number;
   /** Times under CLOSE of full health that didn't end in a fall, and the least health got away with. */
   closeCalls: number; least: number;
   walked: number;
@@ -63,17 +83,17 @@ export interface RunStatsData {
   guessed: number; matched: number;
 }
 
-const FALL_S = 10, NEAR_S = 4, OVER_S = 5, CROWD = 3, BIG = 200, CLOSE = 0.2, SAFE = 0.5, KEEP_CASTS = 24;
+const FALL_S = 10, NEAR_S = 4, OVER_S = 5, CROWD = 3, BIG = 200, CLOSE = 0.2, SAFE = 0.5, BLOW = 2, SAVE_S = 5, KEEP_CASTS = 24;
 export const BIN_S = 15;
 
 /** `hit`: whom it hurt, and when last; `damage`: what it did before it met a crowd. */
-interface Cast { stat: SpellStat; spec: SpellSpec; hit: Map<number, number>; kills: number; damage: number }
+interface Cast { stat: SpellStat; spec: SpellSpec; hit: Map<number, number>; kills: number; damage: number; killed: number[]; fought: boolean; runes: number }
 interface Hurt { tick: number; arch: number; amount: number }
 
 const newSeat = (): SeatStats => ({
   casts: 0, runes: 0, spells: {}, elements: Array(N_EL + 1).fill(0), foughtWith: Array(N_EL + 1).fill(0), damage: 0, crowd: 0, big: 0, bestHit: 0, bestHitBy: '', bestHitOn: 0, kills: 0, killsBy: {},
   taken: 0, takenBy: {}, fromFriends: Array(MAX_SEATS).fill(0), fromSelf: 0, fromWorld: 0, healed: Array(MAX_SEATS).fill(0), heldFor: Array(MAX_SEATS).fill(0), healedOthers: 0,
-  falls: [], closeCalls: 0, least: 1, walked: 0,
+  falls: [], kept: {}, keptOn: 0, bareBy: {}, upTicks: 0, coverTicks: 0, cover: { plain: 0, element: 0, life: 0, stone: 0, guard: 0 }, wardOf: Array(N_EL + 1).fill(0), saves: 0, bestSave: null, revives: 0, closeCalls: 0, least: 1, walked: 0,
 });
 
 /** The shapes whose hits come as each kind; a kind not here fits any. */
@@ -92,6 +112,21 @@ function carries(c: Cast, by: TallyHit, bare: boolean): boolean {
   return true;
 }
 
+/** Shapes that only help, or only stand in the way (but for a coat's bite: harm() sees that). */
+const HARMLESS: readonly string[] = ['self', 'ward', 'guard', 'ring', 'arcwall', 'drawnwall', 'motes', 'swing', 'none', 'todo'];
+/** What stands by itself: with Life for its element it only heals, whatever else is in it. */
+const DEVICES: readonly string[] = ['turret', 'glyph', 'lineglyph', 'orbitals'];
+const WALLS: readonly string[] = ['ring', 'arcwall', 'drawnwall'];
+/** The harm in a spell's elements: Life, Shield and Sigil have none, nor has Earth in an aura (Bulldoze). */
+function canHurt(spec: SpellSpec): boolean {
+  if (spec.heal || HARMLESS.includes(spec.shape) || (DEVICES.includes(spec.shape) && spec.sub === EL.life)) return false;
+  const c = (id: number): number => spec.counts[id - 1];
+  if (spec.shape === 'weapon' || spec.shape === 'blink') { if (c(EL.life)) return false; }
+  if (spec.shape === 'weapon') return true;
+  if (spec.shape === 'aura') return c(EL.fire) + c(EL.lightning) + c(EL.ice) + c(EL.cold) > 0;
+  return c(EL.water) + c(EL.cold) + c(EL.lightning) + c(EL.arcane) + c(EL.fire) + c(EL.earth) + c(EL.ice) > 0;
+}
+
 export class RunStats implements Tally {
   readonly data: RunStatsData = { v: 1, ticks: 0, fightTicks: 0, seats: Array(MAX_SEATS).fill(null), frozen: 0, shattered: 0, foesHealed: 0, line: [], guessed: 0, matched: 0 };
   /** Newest first. */
@@ -104,27 +139,38 @@ export class RunStats implements Tally {
   private low = Array(MAX_SEATS).fill(0);
   private lowest = Array(MAX_SEATS).fill(1);
   private x = new Float64Array(MAX_SEATS); private y = new Float64Array(MAX_SEATS);
+  /** Per seat: what protection kept off them in the last SAVE_S seconds; what enemies did to them this tick; when they were last covered; until when no other save counts; who healed them last while they were down. */
+  private spared: { /** Steps seen before it. */ step: number; amount: number; how: Protection; src: number }[][] = Array.from({ length: MAX_SEATS }, () => []);
+  /** Per seat: the blow their protection met last. */
+  private met: ({ step: number; on: number; how: Protection; src: number; amount: number } | null)[] = Array(MAX_SEATS).fill(null);
+  private struck: { arch: number; amount: number }[][] = Array.from({ length: MAX_SEATS }, () => []);
+  private covered = Array(MAX_SEATS).fill(-1);
+  private safeTill = Array(MAX_SEATS).fill(0);
+  private healer = Array(MAX_SEATS).fill(-1);
+  private wasDown = new Uint8Array(MAX_SEATS);
   private lastFight = -Infinity;
   /** Casts that no fight has claimed yet. */
-  private early: { seat: SeatStats; stat: SpellStat; spec: SpellSpec; tick: number }[] = [];
+  private early: { seat: SeatStats; cast: Cast; tick: number }[] = [];
   private bin: [number, number, number] = [0, 0, 0];
 
   private seat(i: number): SeatStats { return (this.data.seats[i] ??= newSeat()); }
-  private row(s: SeatStats, title: string, look: number, shape = ''): SpellStat {
-    return (s.spells[title] ??= { title, look, shape, casts: 0, runes: 0, fought: 0, mixes: {}, damage: 0, kills: 0, heal: 0, held: 0, landed: 0, bodies: 0, bestKills: 0 });
+  private row(s: SeatStats, title: string, look: number, shape = '', hurts = false): SpellStat {
+    return (s.spells[title] ??= { title, look, shape, casts: 0, runes: 0, fought: 0, foughtRunes: 0, hurts, mixes: {}, damage: 0, kills: 0, heal: 0, held: 0, landed: 0, bodies: 0, bestKills: 0 });
   }
 
   cast(w: World, i: number, spec: SpellSpec): void {
     if (i >= MAX_SEATS || !spec.power) return;
     // what the pools pay: a Steam or an Ice rune is two
     let n = 0;
-    const s = this.seat(i), stat = this.row(s, spec.title, spec.look || spec.form || spec.counts.findIndex((c) => c > 0) + 1, spec.shape);
+    const s = this.seat(i), stat = this.row(s, spec.title, spec.look || spec.form || spec.counts.findIndex((c) => c > 0) + 1, spec.shape, canHurt(spec));
+    stat.hurts ||= canHurt(spec);
     for (let id = 1; id <= KEYED_EL; id++) { const c = poolCost(spec.counts, 0, id); n += c; s.elements[id] += c; }
-    this.early.push({ seat: s, stat, spec, tick: w.clock[0] });
     const mix = Array.from(spec.counts).flatMap((c, k) => Array<number>(c).fill(k + 1)).join('+');
     stat.mixes[mix] = (stat.mixes[mix] ?? 0) + 1;
     stat.casts++; stat.runes += n; s.casts++; s.runes += n;
-    this.casts[i].unshift({ stat, spec, hit: new Map(), kills: 0, damage: 0 });
+    const cast: Cast = { stat, spec, hit: new Map(), kills: 0, damage: 0, killed: [], fought: false, runes: n };
+    this.early.push({ seat: s, cast, tick: w.clock[0] });
+    this.casts[i].unshift(cast);
     // the newest are kept, and past them the things that stand: a weapon, a turret, an aura
     const old = this.casts[i];
     if (old.length > KEEP_CASTS * 2) this.casts[i] = [...old.slice(0, KEEP_CASTS), ...old.slice(KEEP_CASTS).filter((c) => c.spec.counts[EL.sigil - 1] || c.spec.counts[EL.shield - 1]).slice(0, KEEP_CASTS)];
@@ -134,6 +180,7 @@ export class RunStats implements Tally {
     const c = shot ? this.casts[i]?.find((x) => x.spec.shape === 'turret' && carries(x, shot, true)) : this.casts[i]?.[0];
     if (!c) return;
     const s = this.seat(i);
+    if (c.fought) c.stat.foughtRunes += n; else c.runes += n;
     c.stat.runes += n; s.runes += n; s.elements[id] += n;
   }
 
@@ -159,6 +206,7 @@ export class RunStats implements Tally {
       const arch = src >= 0 && b.kind[src] !== KIND.ally ? this.arch[src] : 0;
       this.hurts[t].push({ tick, arch, amount: real });
       if (!arch) { s.fromWorld += real; return; }
+      this.struck[t].push({ arch, amount: real });
       s.taken += real; s.takenBy[arch] = (s.takenBy[arch] ?? 0) + real;
       this.bin[1] += real; this.lastFight = tick;
       return;
@@ -175,7 +223,7 @@ export class RunStats implements Tally {
     s.damage += real; this.bin[0] += real;
     if (b.maxHp[t] >= BIG) s.big += real;
     const stat = cast?.stat ?? this.row(s, 'Staff', 0);
-    stat.damage += real;
+    stat.damage += real; stat.hurts = true;
     if (real > s.bestHit) { s.bestHit = real; s.bestHitBy = stat.title; s.bestHitOn = arch; }
     if (!cast) return;
     if (!cast.hit.has(t)) { stat.bodies++; if (!cast.hit.size) stat.landed++; }
@@ -202,17 +250,32 @@ export class RunStats implements Tally {
     if (src >= MAX_SEATS) { if (w.bodies.kind[src] === KIND.enemy && w.bodies.kind[t] === KIND.enemy) this.data.foesHealed += amount; return; }
     if (src < 0 || amount <= 0 || w.bodies.kind[t] === KIND.enemy) return;
     const s = this.seat(src), c = shape ? this.casts[src].find((x) => x.spec.shape === shape && x.spec.counts[EL.life - 1] > 0) : by ? this.from(src, 0, by) : this.casts[src].find((x) => x.spec.shape === 'weapon');
-    if (t < MAX_SEATS) s.healed[t] += amount;
+    if (t < MAX_SEATS) { s.healed[t] += amount; if (w.bodies.downed[t]) this.healer[t] = src; }
     else s.healedOthers += amount;
     if (c) c.stat.heal += amount;
   }
 
-  held(_w: World, on: number, by: number, amount: number): void {
-    if (by < 0 || by >= MAX_SEATS) return;
+  held(w: World, on: number, by: number, amount: number, how: Protection, src: number): void {
+    if (amount <= 0) return;
+    const friendly = src >= 0 && src < MAX_SEATS;
+    if (on >= 0 && on < MAX_SEATS && !friendly) {
+      this.seat(on).keptOn += amount;
+      // (one blow is told an element at a time)
+      const x = this.spared[on].at(-1);
+      if (x && x.step === this.data.ticks && x.how === how && x.src === src) x.amount += amount; else this.spared[on].push({ step: this.data.ticks, amount, how, src });
+    }
+    if (by < 0 || by >= MAX_SEATS || (friendly && how === 'wall')) return;
     const s = this.seat(by);
-    if (on < MAX_SEATS) s.heldFor[on] += amount;
-    const c = this.casts[by].find((x) => x.spec.shape === 'ward');
+    if (on >= 0 && on < MAX_SEATS) s.heldFor[on] += amount;
+    const c = this.casts[by].find((x) => x.spec.shape === (how === 'guard' || how === 'parry' ? 'guard' : how === 'wall' ? WALLS.find((q) => q === x.spec.shape) : 'ward'));
     if (c) c.stat.held += amount;
+    if (friendly) return;
+    const k = (s.kept[how] ??= { amount: 0, blows: 0, best: 0, bestFrom: 0 });
+    k.amount += amount;
+    const l = this.met[by], same = l && l.step === this.data.ticks && l.on === on && l.how === how && l.src === src ? l : null, was = same?.amount ?? 0, all = was + amount;
+    this.met[by] = { step: this.data.ticks, on, how, src, amount: all };
+    if (was < BLOW && all >= BLOW) k.blows++;
+    if (all > k.best) { k.best = all; k.bestFrom = src >= MAX_SEATS ? this.arch[src] : 0; }
   }
 
   /** After every step of the world. */
@@ -221,8 +284,9 @@ export class RunStats implements Tally {
     d.ticks++;
     if (tick - this.lastFight < OVER_S * SIM_HZ) {
       d.fightTicks++;
-      for (const { seat, stat, spec } of this.early) {
-        stat.fought++;
+      for (const { seat, cast } of this.early) {
+        const { stat, spec } = cast;
+        cast.fought = true; stat.fought++; stat.foughtRunes += cast.runes;
         for (let id = 1; id <= KEYED_EL; id++) seat.foughtWith[id] += poolCost(spec.counts, 0, id);
       }
       this.early = [];
@@ -239,11 +303,51 @@ export class RunStats implements Tally {
       const s = this.seat(i), step = Math.hypot(b.x[i] - this.x[i], b.y[i] - this.y[i]), hp = b.hp[i] / b.maxHp[i];
       if (step < 0.5) s.walked += step; // (a blink or a new land is further)
       this.x[i] = b.x[i]; this.y[i] = b.y[i];
+      if (this.wasDown[i] && !b.downed[i] && this.healer[i] >= 0 && this.healer[i] !== i) this.seat(this.healer[i]).revives++;
+      if (this.wasDown[i] && !b.downed[i]) this.healer[i] = -1;
+      this.wasDown[i] = b.downed[i];
+      const on = b.downed[i] ? [] : this.coverOf(w, i), sp = (this.spared[i] = this.spared[i].filter((x) => d.ticks - x.step <= SAVE_S * SIM_HZ)), now = sp.at(-1)?.step === d.ticks - 1;
+      if (on.some((k) => k !== 'life')) this.covered[i] = tick;
+      if (!b.downed[i] && tick - this.lastFight < OVER_S * SIM_HZ) { s.upTicks++; if (on.length) s.coverTicks++; for (const k of on) s.cover[k]++; for (const e of this.wornEls(w, i)) s.wardOf[e]++; }
+      if (!now) for (const x of this.struck[i]) s.bareBy[x.arch] = (s.bareBy[x.arch] ?? 0) + x.amount;
+      this.struck[i] = [];
+      if (b.downed[i]) this.spared[i] = [];
+      else if (now && b.hp[i] > 0) this.saved(s, i, sp, b.hp[i], tick);
       if (b.downed[i]) { this.low[i] = 0; this.lowest[i] = 1; continue; }
       if (hp < CLOSE) { this.low[i] = 1; this.lowest[i] = Math.min(this.lowest[i], hp); }
       else if (hp > SAFE && this.low[i]) { s.closeCalls++; s.least = Math.min(s.least, this.lowest[i]); this.low[i] = 0; this.lowest[i] = 1; }
     }
     if (d.ticks % (BIN_S * SIM_HZ) === 0) this.endBin();
+  }
+
+  /** What seat i wears that can take a blow. */
+  private coverOf(w: World, i: number): Cover[] {
+    const out = new Set<Cover>(), s = w.seats;
+    for (const k of wardsOn(w, i)) {
+      if (s.ward[k] === WARD.stone) { out.add('stone'); continue; }
+      const els = Array.from(s.wardEls.subarray(k * N_EL, (k + 1) * N_EL), (n, e) => (n && e + 1 !== EL.shield ? e + 1 : 0)).filter(Boolean);
+      out.add(!els.length ? 'plain' : els.every((e) => e === EL.life) ? 'life' : 'element');
+    }
+    if (s.guard[i] && s.guardT[i]) out.add('guard');
+    return [...out];
+  }
+
+  /** The elements in the glass wards seat i wears. */
+  private wornEls(w: World, i: number): Set<number> {
+    const out = new Set<number>();
+    for (const k of wardsOn(w, i, WARD.ward)) for (let e = 1; e <= N_EL; e++) if (e !== EL.shield && w.seats.wardEls[k * N_EL + e - 1]) out.add(e);
+    return out;
+  }
+
+  /** Would they have gone down but for what was kept off lately? */
+  private saved(s: SeatStats, i: number, sp: { amount: number; how: Protection; src: number }[], hp: number, tick: number): void {
+    const amount = sp.reduce((n, x) => n + x.amount, 0);
+    if (amount < hp) return;
+    if (tick >= this.safeTill[i]) s.saves++;
+    this.safeTill[i] = tick + SAVE_S * SIM_HZ;
+    if (s.bestSave && s.bestSave.hp <= hp) return;
+    const most = sp.reduce((p, x) => (x.amount > p.amount ? x : p));
+    s.bestSave = { amount, hp, how: most.how, from: most.src >= MAX_SEATS ? this.arch[most.src] : 0, tick };
   }
 
   /** The last, unfinished stretch of the line too. Call once, when the run is over. */
@@ -258,14 +362,16 @@ export class RunStats implements Tally {
     const s = this.seat(l.seat), stat = l.cast?.stat ?? this.row(s, 'Staff', 0);
     s.kills++; s.killsBy[arch] = (s.killsBy[arch] ?? 0) + 1;
     stat.kills++;
-    if (l.cast) stat.bestKills = Math.max(stat.bestKills, ++l.cast.kills);
+    if (!l.cast) return;
+    l.cast.kills++; l.cast.killed = [...l.cast.killed.filter((at) => tick - at < SIM_HZ), tick];
+    stat.bestKills = Math.max(stat.bestKills, STANDS.includes(l.cast.spec.shape) ? l.cast.killed.length : l.cast.kills);
   }
 
   private fell(i: number, tick: number): void {
     const by = new Map<number, number>();
     for (const h of this.hurts[i]) if (tick - h.tick < FALL_S * SIM_HZ) by.set(h.arch, (by.get(h.arch) ?? 0) + h.amount);
     const [arch, amount] = [...by].sort((p, q) => q[1] - p[1])[0] ?? [0, 0];
-    this.seat(i).falls.push({ tick, arch, amount }); this.bin[2]++;
+    this.seat(i).falls.push({ tick, bare: this.covered[i] < 0 ? -1 : this.covered[i] >= tick - 1 ? 0 : (tick - this.covered[i]) / SIM_HZ, arch, amount }); this.bin[2]++;
     this.hurts[i] = []; this.low[i] = 0; this.lowest[i] = 1;
   }
 }

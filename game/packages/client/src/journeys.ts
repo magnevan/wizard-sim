@@ -4,7 +4,7 @@
  * No sim here: the start page reads it. why: design/2026-12-30-a-wizard-and-a-journey, code/2026-12-30-a-journey-is-kept-by-name
  */
 import type { KeptRoad } from '@wizard-sim/sim';
-import { LAND_STORIES, isLand, scenarioNamed } from './scenario-list';
+import { CHECKPOINT_NAMES, LAND_STORIES, isLand, scenarioNamed } from './scenario-list';
 
 export interface Journey {
   v: 1;
@@ -87,4 +87,15 @@ export function journeyWords(j: Journey, now = new Date()): { name: string; blur
   const day = days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? at.toLocaleDateString('en-GB', { weekday: 'long' }) : at.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
   const time = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`, coins = j.road.pack?.coin ?? 0;
   return { name: LAND_STORIES.find((s) => s.id === j.story)?.name ?? scenarioNamed(j.land)!.name.replace(' nobody has walked', ''), blurb: `${day} at ${time}, with ${coins} coin${coins === 1 ? '' : 's'}.` };
+}
+
+/** Where the campaign's save is kept (saves.ts). */
+export const SAVE_KEY = 'wizard-sim-save-v1';
+/** Where Continue goes on in the campaign, for the pages that load none of the game: none without a save, or at a place that is gone. */
+export function campaignPlace(): { scenario: string; at: string; name: string; blurb: string } | undefined {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null') as { v?: unknown; scenario?: string; checkpoint?: string } | null, sc = scenarioNamed(s?.scenario);
+    const cp = s?.v === 1 && sc?.kind === 'campaign' ? CHECKPOINT_NAMES[sc.id]?.find((c) => c.id === s.checkpoint) : undefined;
+    return cp && { scenario: sc!.id, at: cp.id, name: sc!.name, blurb: cp.name };
+  } catch { return undefined; }
 }

@@ -55,7 +55,7 @@ try {
     for (const [i, s] of d.seats.entries()) {
       if (!s) continue;
       console.log(`\n# Wizard ${i + 1}: ${s.casts} casts, ${n(s.runes)} runes, ${n(s.damage)} damage (${n(s.crowd)} by casts that hit a crowd, ${n(s.big)} to big ones), ${s.kills} kills, ${n(s.taken)} taken, ${s.falls.length} falls, ${s.closeCalls} close calls (least ${n(s.least * 100)} %), ${n(s.walked)} u walked`);
-      console.log(`  best hit ${n(s.bestHit)}, ${s.bestHitBy} on ${stats.foeName(s.bestHitOn)}; healed ${s.healed.map(n)} (others ${n(s.healedOthers)}); wards held ${s.heldFor.map(n)}; hurt by friends ${s.fromFriends.map(n)}, self ${n(s.fromSelf)}, ground ${n(s.fromWorld)}`);
+      console.log(`  best hit ${n(s.bestHit)}, ${s.bestHitBy} on ${stats.foeName(s.bestHitOn)}; healed ${s.healed.map(n)} (others ${n(s.healedOthers)}); protection held ${s.heldFor.map(n)}; hurt by friends ${s.fromFriends.map(n)}, self ${n(s.fromSelf)}, ground ${n(s.fromWorld)}`);
       console.log(`  runes by element: ${s.elements.map((v, id) => (v ? `${sim.elementName(id)} ${n(v)}` : '')).filter(Boolean).join(', ')}`);
       console.log('  spell                          casts landed  runes damage  /rune kills best heal held');
       for (const r of Object.values(s.spells).sort((a, b) => b.casts - a.casts)) console.log(`  ${r.title.padEnd(30)}${[r.casts, r.landed, n(r.runes), n(r.damage), (r.damage / Math.max(1, r.runes)).toFixed(1), r.kills, r.bestKills, n(r.heal), n(r.held)].map((v) => String(v).padStart(6)).join('')}`);

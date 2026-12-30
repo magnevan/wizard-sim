@@ -41,6 +41,8 @@ export interface MenuHost {
   switchScenario(s: Scenario, checkpoint?: string, party?: PartyState): void;
   /** Go on with a journey that was kept. */
   resume(j: Journey): void;
+  /** Everything that is kept in this browser, to a file and from one (save-file.ts), and what came of it. */
+  saveFile?: { save(): void; load(): void; said(of: 'save' | 'load'): string };
   settings: Setting[];
   /** The menu opened or closed (let go of the keyboard; pads forget the presses made in it). */
   onToggle(open: boolean): void;
@@ -352,12 +354,12 @@ export class EscMenu {
           },
         });
       }
-      // the journeys through the wilds, the newest first. In a match not yet: a friend may not have the land
+      // the journeys through the wilds, the newest first; a friend who can't get the land any more gets it from the host (land-share.ts)
       for (const j of journeys()) {
-        const { name, blurb } = journeyWords(j), id = `journey-${j.id}`, off = blocked || v?.state === 'playing';
+        const { name, blurb } = journeyWords(j), id = `journey-${j.id}`, off = blocked;
         out.push({
           item: {
-            label: `Continue: ${name}`, blurb, enabled: !off, tag: this.asked === id ? SURE : off ? 'ALONE ONLY' : '', tagCol: this.asked === id ? COL.bad : COL.dim,
+            label: `Continue: ${name}`, blurb, enabled: !off, tag: this.asked === id ? SURE : off ? 'HOST ONLY' : '', tagCol: this.asked === id ? COL.bad : COL.dim,
             act: () => this.leave(id, () => this.host.resume(j)),
           },
         });
@@ -394,6 +396,13 @@ export class EscMenu {
       return [{ item: { label: 'Rebind runes', blurb: 'Drag a rune onto another key to swap them, or onto the empty key. Kept in this browser.', tag: runeKeys.isDefault() ? 'DEFAULT' : 'CHANGED', tagCol: runeKeys.isDefault() ? COL.dim : COL.gold, enabled: true, act: () => this.openRebind() } }];
     }
     // Settings
+    const file = this.host.saveFile;
+    return [...this.settingRows(), ...(file ? [
+      { item: { label: 'Save to a file', blurb: file.said('save') || 'Your items, your journeys and your place in the opening, to keep or to take to another computer.', enabled: true, act: () => file.save() } },
+      { item: { label: 'Load from a file', blurb: file.said('load') || 'Adds what is in it to what you have. Nothing is taken away.', enabled: true, act: () => file.load() } },
+    ] : [])];
+  }
+  private settingRows(): Block[] {
     return this.host.settings.map((s) => ({ item: { label: s.label, blurb: s.blurb, tag: `< ${s.value()} >`, tagCol: COL.gold, enabled: true, adjustable: true, adjust: (by) => s.adjust(by), act: () => s.adjust(1) } }));
   }
 

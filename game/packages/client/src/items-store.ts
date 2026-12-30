@@ -11,7 +11,7 @@ const STEADY = 800;
 /** Ticks until it says so again, if a world still hasn't heard. */
 const AGAIN = 60;
 /** Kept by the items' names, so that a page of another version still reads it. */
-interface Saved { own: Record<string, number>; worn: string[]; rod: number; once?: string[] }
+export interface Saved { own: Record<string, number>; worn: string[]; rod: number; once?: string[] }
 
 const none: Saved = { own: {}, worn: [], rod: 0 };
 function read(): Saved {
@@ -34,6 +34,9 @@ export class ItemsStore {
   private once = 0;
   private online = false;
 
+  /** More came in from a file: the world is told anew. */
+  again(): void { this.heard = false; this.said = -1; this.seen = ''; }
+
   /** `say`: tells the sim (worn.ts tellCarries, then tellOwns). */
   constructor(private readonly say: (kept: Kept) => void) {}
 
@@ -55,6 +58,20 @@ export class ItemsStore {
     this.since = 0;
     keep(k);
   }
+}
+
+/** What is kept, for a file. */
+export const itemsKept = (): Saved => read();
+/** Everything of a file's that is more than what is kept. How many items came in, or got better; -1 if the browser won't. */
+export function addItems(from: unknown): number {
+  if (typeof from !== 'object' || from === null || Array.isArray(from)) return 0;
+  const was = read(), v = from as Partial<Saved>, theirs = typeof v.own === 'object' && v.own ? v.own : {}, names = (l: unknown): string[] => (Array.isArray(l) ? l.map(String).filter((id) => WEARS.some((x) => x.id === id)) : []);
+  const own = { ...was.own }, once = [...new Set([...(was.once ?? []), ...names(v.once)])];
+  let more = 0;
+  for (const x of WEARS) { const n = Math.min(OWNS.perfect, Math.max(0, Math.floor(Number(theirs[x.id]) || 0))); if (n > (own[x.id] ?? 0)) { own[x.id] = n; more++; } }
+  const next: Saved = { own, worn: was.worn.some((id) => id) ? was.worn : [0, 1].map((n) => (Array.isArray(v.worn) ? names([v.worn[n]])[0] : undefined) ?? ''), rod: was.rod || (Number(v.rod) & 3), once };
+  if (JSON.stringify(next) === JSON.stringify(was)) return 0;
+  try { localStorage.setItem(KEY, JSON.stringify(next)); return more; } catch { return -1; }
 }
 
 /** Puts it to what is kept by now, by another tab too. */

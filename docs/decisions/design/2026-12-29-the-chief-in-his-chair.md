@@ -14,6 +14,8 @@ topic: Enemies
 
 **In the hands.** One wizard keeps the camp off while another picks off carriers, or a burst takes several at once; then everybody drops what they do and runs at the chief. The warning for a ham is a faint shade on the ground, as the user asked for enemy marks to be ("a very subtle effect", chat, 2026-12-26).
 
+**Two moments where everybody [stands still for him](2026-12-29-the-fight-stands-still.md).** The first time his carriers are gone the chair stays where it was, in the air, while they drop to the ground under it. He sits in it, looks to one side, to the other, a pole drops, and "Lads?" Then he falls with it, seen close up, and the time to hurt him begins as he lies there. And at the end, with the whole village come, he gets to his feet, looks round at them, and one after another they bring their pitchforks down, then all at once. Both are jokes at his cost, as he is never in real danger. His other falls aren't stopped: the joke is told once.
+
 **Why.** The user approved the story it is part of ("That sounds ok", chat, 2026-12-28) and its five paintings the day after. The numbers and the words are ours. It is the funny one of the stories, so its boss is lazy, vain and never in real danger.
 
 **What it costs.** A chase is a longer end to a land than one fight: three falls take a scripted wizard about two minutes, plus the walks between. His stop's own fight can still be going while he is carried off, and it stays.

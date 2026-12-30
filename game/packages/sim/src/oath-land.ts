@@ -13,7 +13,7 @@ import { ARCH, ARCHETYPES } from './archetypes';
 import { T } from './config';
 import type { Deeds } from './deeds';
 import { FORM, clearForm, doorNow, doorsLeft, doorsPush, doorsUp, dragged, dropForm, formNow, layForm, moveForm, tickDoors, withDoors, carriesDoor } from './doors';
-import { marker, nearest, taleEnded, type FolkLine } from './folk';
+import { marker, nearest, taleEnded, wayTo, type FolkLine } from './folk';
 import { angleDiff, len } from './geom';
 import type { Mode, Rest } from './mode';
 import { clearWay, wayBy } from './nav';
@@ -41,8 +41,8 @@ export const OATH_LAND = {
   camp: { reach: 5, keeps: 0.4 },
   /** The knight in the cutting: u from him past which what reaches him meets his gravestone, and the share of it that he feels. */
   stone: 6.5, behind: 0.1,
-  /** The brothers: u between them, turns a second that the shield gets round, turns to either side of it that nothing gets past, and u from the spear that he covers him at all. */
-  beside: 1.7, round: 0.2, covers: 0.2, keeps: 3.4,
+  /** The brothers: u between them, turns a second that the shield gets round (slower than a wizard who runs round the two of them), turns to either side of it that nothing gets past, and u from the spear that he covers him at all. */
+  beside: 1.7, round: 0.06, covers: 0.2, keeps: 3.4,
   /** The knight who counts: strokes to win for one to four wizards, his own; health that counts as a stroke, and s between two; the share of a blow of his that you feel; and s he stands there before he begins again. */
   mine: [9, 11, 13, 15] as readonly number[], his: 9, stroke: 9, rests: 0.55, light: 0.4, anew: 4,
   /** The row on the bridge: doors, u it is seen from, u/s, s at its back until it falls; and who comes up behind you: s to the first, s between, how many times, and how many at once with one wizard. */
@@ -51,17 +51,20 @@ export const OATH_LAND = {
   file: { sees: 28, pace: 1.15, apart: 1.9, goes: 34 }, turns: 12, lets: 1, more: 0.9,
   /** u from the street that the knights stand there from, once it is over. */
   honour: 55,
+  /** u from Yrsa at the way in that she says who has come, and s after she has given away the crown that she speaks of the wedding. */
+  counts: 11, wed: 6,
 } as const;
 
 const N = SWORN.length;
-/** What the land remembers. `won`: a bit for each knight; `began`: the king has been fought; `round`: his; `laid`: his people stand there; `over`: he is dead and she has said so; the line being said, when, who by, and its two numbers; the row's phase, ticks, side it looks to, those who came, ticks at its back, whether it has walked; strokes counted, yours and his, and the clock of each side's last; ticks until he begins again; times he in the cutting has got up; the health counted towards a stroke; per knight his body and what he says; per one who goes up: his body, ticks, and how far along his way he is; the seven in the street; whether the item was given; how far the file at each of the two stops of the levy has gone (1/1000 u); per body ticks since one with a door over his head turned on somebody; and the health of the knight in the camp as the last tick left him (1/100). */
-const L = { won: WON_BITS, began: 1, round: 2, laid: 3, over: 4, line: 5, lineAt: 6, who: 7, a: 8, b: 9, row: 10, rowT: 11, side: 12, lots: 13, back: 14, walks: 15, mine: 16, his: 17, mineAt: 18, hisAt: 19, anew: 20, ups: 21, dealt: 22, down: 23, body: 24, up: 24 + N, upT: 24 + 2 * N, honour: 24 + 3 * N, given: 31 + 3 * N, leg: 32 + 3 * N, file: 32 + 4 * N, let: 34 + 4 * N, camp: 34 + 4 * N + MAX_BODIES, size: 35 + 4 * N + MAX_BODIES } as const;
+/** What the land remembers. `won`: a bit for each knight; `began`: the king has been fought; `round`: his; `laid`: his people stand there; `over`: he is dead and she has said so; the line being said, when, who by, and its two numbers; the row's phase, ticks, side it looks to, those who came, ticks at its back, whether it has walked; strokes counted, yours and his, and the clock of each side's last; ticks until he begins again; times he in the cutting has got up; the health counted towards a stroke; per knight his body and what he says; per one who goes up: his body, ticks, and how far along his way he is; the seven in the street; whether the item was given; how far the file at each of the two stops of the levy has gone (1/1000 u); per body ticks since one with a door over his head turned on somebody; the health of the knight in the camp as the last tick left him (1/100); and how many had come (+ 1) when she last said so to somebody at the hill. */
+const L = { won: WON_BITS, began: 1, round: 2, laid: 3, over: 4, line: 5, lineAt: 6, who: 7, a: 8, b: 9, row: 10, rowT: 11, side: 12, lots: 13, back: 14, walks: 15, mine: 16, his: 17, mineAt: 18, hisAt: 19, anew: 20, ups: 21, dealt: 22, down: 23, body: 24, up: 24 + N, upT: 24 + 2 * N, honour: 24 + 3 * N, given: 31 + 3 * N, leg: 32 + 3 * N, file: 32 + 4 * N, let: 34 + 4 * N, camp: 34 + 4 * N + MAX_BODIES, told: 35 + 4 * N + MAX_BODIES, size: 36 + 4 * N + MAX_BODIES } as const;
 export const OATH_LAND_SLOTS = L.size;
 const ROW = { none: 0, stands: 1, walks: 2, over: 3 } as const;
 /** Steinar's knight counts out loud. */
 const NUMBERS = ['Nought', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen'] as const;
-const SAYS = ['', "Nobody passes who can't beat me.", 'Closer, please.', 'Once more. There are more of you.', "Well struck. Now I may go up. I'm not to say to whom.", 'My brother has that side. I have this one.', 'That was both of us. Thank you. We can carry our own.', "That's my stone you're eating off!", 'Thank you. They never even asked.', "When they've gone. I count better in the quiet.", '{a} to {b}.', "{a} to {b}. I'm beaten.", 'Nine. Again.', 'Then I only need to lose.', "Take this. It never fitted him either."] as const;
-const Z = { halt: 1, closer: 2, more: 3, struck: 4, sides: 5, both: 6, table: 7, asked: 8, quiet: 9, count: 10, beaten: 11, again: 12, lose: 13, crown: 14 } as const;
+const SAYS = ['', "Nobody passes who can't beat me.", 'Closer, please.', 'Once more. There are more of you.', "Well struck. Now I may go up. I'm not to say to whom.", 'My brother has that side. I have this one.', 'That was both of us. Thank you. We can carry our own.', "That's my stone you're eating off!", 'Thank you. They never even asked.', "When they've gone. I count better in the quiet.", '{a} to {b}.', "{a} to {b}. I'm beaten.", 'Nine. Again.', 'Dead, is he? Then I only need to lose.', "Take this. It never fitted him either.",
+  'Only me so far. Five more of us are out on the roads.', '{a} of us so far, with {b} more out on the roads.', "That's all of us.", 'Go in there, and he comes out.', "There's a wedding, {way} of here. Nobody has asked me. I'm going.", "There's a wedding, {way} of here. Nobody has asked us. We're going."] as const;
+const Z = { halt: 1, closer: 2, more: 3, struck: 4, sides: 5, both: 6, table: 7, asked: 8, quiet: 9, count: 10, beaten: 11, again: 12, lose: 13, crown: 14, alone: 15, some: 16, all: 17, goin: 18, wed: 19 } as const;
 const STANDS = 4.2;
 
 export const newOathLand = (): Int32Array => new Int32Array(L.size);
@@ -132,9 +135,9 @@ function rests(w: World, i: number): Rest | undefined {
   const [to] = nearest(w, b.x[s], b.y[s]);
   if (to < 0) return undefined;
   // (round his brother and not through him, at his own pace; a wall that somebody has cast between them stops him)
-  const now = atan2Turns(b.y[i] - b.y[s], b.x[i] - b.x[s]), want = atan2Turns(b.y[to] - b.y[s], b.x[to] - b.x[s]), turn = Math.max(-0.12, Math.min(0.12, angleDiff(now, want))), a = now + turn, r = OATH_LAND.beside + b.r[s];
+  const now = atan2Turns(b.y[i] - b.y[s], b.x[i] - b.x[s]), want = atan2Turns(b.y[to] - b.y[s], b.x[to] - b.x[s]), turn = Math.max(-0.12, Math.min(0.12, angleDiff(want, now))), a = now + turn, r = OATH_LAND.beside + b.r[s];
   const x = b.x[s] + cosTurns(a) * r, y = b.y[s] + sinTurns(a) * r;
-  return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y, 1, want] : [b.x[i], b.y[i], 1, want];
+  return clearWay(w, b.x[i], b.y[i], x, y) ? [x, y, Math.min(1, (OATH_LAND.round * 6.28 * r) / ARCHETYPES[b.arch[i]].speed), want] : [b.x[i], b.y[i], 1, want];
 }
 /** Knight k is beaten: on one knee, and nobody's enemy any more. */
 function beaten(w: World, k: number, i: number): void {
@@ -187,7 +190,7 @@ function tickUp(w: World): void {
       const sx = (b.x[s] - b.x[i]) / (near || 1), sy = (b.y[s] - b.y[i]) / (near || 1), side = clearWay(w, b.x[i], b.y[i], b.x[i] - sy * 1.6, b.y[i] + sx * 1.6) ? 1 : -1;
       if (sx * ux + sy * uy > 0.1) { ux = -sy * side; uy = sx * side; }
     }
-    const turn = angleDiff(b.face[i], atan2Turns(uy, ux)), face = b.face[i] + Math.max(-0.012, Math.min(0.012, turn)), v = o.walks / 60;
+    const turn = angleDiff(atan2Turns(uy, ux), b.face[i]), face = b.face[i] + Math.max(-0.012, Math.min(0.012, turn)), v = o.walks / 60;
     b.face[i] = face - Math.floor(face);
     b.x[i] += ux * v; b.y[i] += uy * v;
   }
@@ -399,12 +402,20 @@ function tickRow(w: World): void {
 // ---- the king in his hollow
 
 const byHill = (w: World, d: number): boolean => { const { mid } = oathSite(w); return off(w, mid.x, mid.y) < d; };
+/** Until somebody goes in, she says who has come and who hasn't, and what going in does: the only warning a party gets that they are early. */
+function counted(w: World): void {
+  const n = q(w), now = oathNow(w)!, won = knightsWon(w);
+  if (now.phase !== OATH_PHASE.waits || now.yrsa < 0 || nearest(w, w.bodies.x[now.yrsa], w.bodies.y[now.yrsa])[1] > OATH_LAND.counts) return;
+  const since = w.clock[0] - n[L.lineAt], heard = n[L.line] >= Z.alone && n[L.line] <= Z.all;
+  if (n[L.told] !== won + 1) { n[L.told] = won + 1; say(w, !won ? Z.alone : won < N ? Z.some : Z.all, now.yrsa, won + 1, N - won); } else if (heard && since === T(STANDS)) say(w, Z.goin, now.yrsa);
+}
 function tickKing(w: World): void {
   const n = q(w), site: OathSite = oathSite(w), near = byHill(w, OATH_LAND.near);
   if (!near) { if (n[L.laid]) { n[L.round] = oathNow(w)!.round; oathSleeps(w); sweep(w, site.mid.x, site.mid.y, 60); n[L.laid] = 0; } return; }
   if (n[L.over]) return;
   if (!n[L.laid]) { n[L.laid] = 1; setOath(w, site, knightsWon(w), !n[L.began], Math.max(1, n[L.round])); }
   if (oathNow(w)!.phase !== OATH_PHASE.waits) n[L.began] = 1; else if (knightsWon(w) !== oathNow(w)!.allies.length - 1) setOath(w, site, knightsWon(w), !n[L.began], Math.max(1, oathNow(w)!.round));
+  counted(w);
   if (!tickOath(w, site)) return;
   // he is dead, and she has said so. She gives away the only thing of his that anybody wanted
   n[L.over] = 1;
@@ -475,6 +486,7 @@ function tickLand(w: World): void {
   const n = q(w);
   tickSworn(w); tickUp(w); bats(w); tickRow(w); tickKing(w); tickHonour(w); tickLevy(w);
   if (n[L.given] > 0 && taleEnded(w)) { giveStory(w, n[L.given] - 1); n[L.given] = -1; }
+  if (n[L.line] === Z.crown && w.clock[0] - n[L.lineAt] === T(OATH_LAND.wed) && marker(w, 'wedding')) say(w, n[L.won] ? Z.wed + 1 : Z.wed, n[L.who] - 1);
   const now = oathNow(w)!;
   tickDoors(w, (f) => (f === FORM.ring ? (now.phase !== OATH_PHASE.walks && now.phase !== OATH_PHASE.through) || now.dazed || now.shoves > 0 : n[L.row] !== ROW.walks));
 }
@@ -522,7 +534,7 @@ export function oathLandLine(w: World, seats: readonly number[]): FolkLine | und
   if (!inOath(w)) return undefined;
   const n = q(w), b = w.bodies, i = n[L.who] - 1, line = n[L.line];
   if (!line || i < MAX_SEATS || b.kind[i] === KIND.none || w.clock[0] - n[L.lineAt] > T(STANDS) || !seats.some((s) => len(b.x[s] - b.x[i], b.y[s] - b.y[i]) < 26)) return undefined;
-  return { key: `oath-${line}-${n[L.lineAt]}`, who: b.arch[i] === ARCH.yrsa ? 'Yrsa' : 'A sworn knight', text: SAYS[line].replace('{a}', NUMBERS[Math.min(15, n[L.a])]).replace('{b}', NUMBERS[Math.min(15, n[L.b])].toLowerCase()), body: i, at: [b.x[i], b.y[i]] };
+  return { key: `oath-${line}-${n[L.lineAt]}`, who: b.arch[i] === ARCH.yrsa ? 'Yrsa' : 'A sworn knight', text: SAYS[line].replace('{a}', NUMBERS[Math.min(15, n[L.a])]).replace('{b}', NUMBERS[Math.min(15, n[L.b])].toLowerCase()).replace('{way}', wayTo(w, 'hollow', { at: 'wedding' })), body: i, at: [b.x[i], b.y[i]] };
 }
 
 /** A road that may have the oath on it. */

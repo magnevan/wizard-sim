@@ -12,15 +12,15 @@ topic: World, map and story
 3. **Every place asks one thing.**
    - The cutting, first and beside the start: a knight alone. From afar your spells meet his gravestone ("Closer, please."); close by they reach him. He gets up once more for each friend you have with you. It is meant for a newcomer alone.
    - The bridge: three doors side by side, as wide as the bridge. They fall when somebody is at their back.
-   - The sheepfold: two brothers. The one with the door covers the one with the fork, on one side at a time. Beat one and both kneel.
+   - The sheepfold: two brothers. The one with the door covers the one with the fork, on one side at a time. Beat one and both kneel. He goes round slowly, so that a wizard alone can run round him and has a moment at his brother's back.
    - The goblin camp: they eat at his stone, and he stands among them. He bats their bolts away, at you too. Goblins and knight fight each other: he goes for whoever is nearest, and they leave you for him when he is close. Goblins never get him below 40% of his health, so it is a wizard he kneels to.
    - Steinar's house: the knight counts strokes and lets you win. You need nine alone and two more for each friend, before he has nine; if he is first he starts again.
    - A white path: a rearguard and a cart of forks and doors.
    - The small barrows: while the drummer drums, the dead get up again, twice at most.
    - The village street: the levy, with doors over their heads, and no knight with them.
 4. **White paths over the grass** lead from all these places to the one hill, and forks and doors lie along them. On the slope by the way in is a crown cut in the chalk by hand, as twenty u wide, with a sword to either side.
-5. **Any order.** The king can be fought first: Yrsa is always there. If everybody leaves, his people are taken up and his wounds stay.
-6. **The end.** Yrsa sends the dead home, everywhere at once. Ingrid and Aksel walk up and down the village street between two rows of the knights you won, swords raised, the village watching from behind them (with none won only Yrsa is there, and people say other things), and those knights' stones stand on the hill. The goblins pack up. The drummer goes on, because he drums too loudly to hear that it is over.
+5. **Any order.** The king can be fought first: Yrsa is always there. Before the fight she stands in the hollow's gateway and says how many have come ("Two of us so far, with three more out on the roads."), and then "Go in there, and he comes out." If everybody leaves, his people are taken up and his wounds stay.
+6. **The end.** Yrsa sends the dead home, everywhere at once. Ingrid and Aksel walk up and down the village street between two rows of the knights you won, swords raised, the village watching from behind them (with none won only Yrsa is there, and people say other things), and those knights' stones stand on the hill. The goblins pack up. The drummer goes on, because he drums too loudly to hear that it is over. Yrsa says which way the wedding is as soon as she has given the crown, and the map marks it until it has been seen. The dead don't raid a camp any more after that; goblins do.
 7. **Yrsa gives the king's crown**, which was already among [the things stories give](2026-12-29-items-from-stories.md): one more Fire, Cold and Lightning rune, each until that element has been used up twice, back when you sleep. Nothing in it was changed. It is modest because it runs out: it helps in one fight a day, and not in every one.
 
 **Why.** The last fight already took a number of knights and doors, so what a party did on the way is seen standing in it, without a counter on the screen. A knight who thanks you for beating him is also the story's question: why would he be glad?
@@ -34,6 +34,8 @@ topic: World, map and story
 - A knight won by the king's fight alone: then there is no reason to go anywhere else.
 - Drumming dead without end at the small barrows: a wizard alone was worn down four times over in the scripted walk.
 
-**Trade-off.** A party that goes straight to the hill has the hardest version of the last fight, and nobody tells it so beforehand but Yrsa's empty places.
+**Trade-off.** A party that goes straight to the hill has the hardest version of the last fight, and only Yrsa tells it so, at the last moment.
+
+**After a cold playtest** ([what went wrong](../../explorations/2026-12-30-cold-playtest-the-oath.md)): Yrsa in the gateway, her pointing to the wedding, Ingrid's thanks once the cutting is clear, and the slow brother.
 
 **Record.** People, lines and stops: `game/packages/sim/src/oath-tale.ts`. Knights, bridge, strokes, king on the land: `oath-land.ts` (`OATH_LAND`). Where it lies: `tools/wilds/oath-land.mjs` ([the hollow](../code/2026-12-30-the-oaths-hollow-is-read-from-its-room.md)). Drawn: `client/src/view3d/oath-land.ts`, `oath-people.ts`. Tests: `oath-land.test.ts`, and the scripted walk `oath-land-walk.ts`.

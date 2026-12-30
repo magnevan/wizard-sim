@@ -515,8 +515,8 @@ const GOBLINS: Party = { who: [ARCH.swarmer, ARCH.swarmer, ARCH.shieldbearer, AR
 const DEAD: Party = { who: Array(7).fill(ARCH.skeleton), more: Array(4).fill(ARCH.skeleton) }; // (no knight: one so big wedges itself in among the camp's things)
 const CULT: Party = { who: [ARCH.cultist, ARCH.cultist, ARCH.cultBruiser, ARCH.cultist, ARCH.cultist], more: [ARCH.cultist, ARCH.cultist, ARCH.cultist] };
 function visitors(w: World): number[] {
-  // (with the gang gone home, none of it comes)
-  const of = markerOf(w.def, 'besieged') || (markerOf(w.def, 'tale-chief') && taleEnded(w)) ? DEAD : markerOf(w.def, 'taken') ? CULT : GOBLINS;
+  // (with the gang gone home, none of it comes; and the dead who were sent home stay there)
+  const of = (markerOf(w.def, 'besieged') && !(taleEnded(w) && taleOf(w)!.over.includes('besieged'))) || (markerOf(w.def, 'tale-chief') && taleEnded(w)) ? DEAD : markerOf(w.def, 'taken') ? CULT : GOBLINS;
   let friends = -1;
   for (let i = 0; i < MAX_SEATS; i++) if (playing(w, i)) friends++;
   const all = [...of.who];

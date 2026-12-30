@@ -70,8 +70,8 @@ export const OATH = {
   forms: 3, runs: 7, knights: 5,
   /** The share of his health a round takes. */
   share: 1 / 3,
-  /** u outside the hollow and s that nobody is in it, and s that everybody is down, for the round to start over; s after it is won until the room does. */
-  leaves: 6, away: 6, down: 2.5, won: 9,
+  /** u outside the hollow and s that nobody is in it, and s that everybody is down, for the round to start over; s after it is won until the room does. `gate`: on a land, u inside its edge that he comes out for somebody: they can stand in the gateway with Yrsa and hear who is missing. */
+  gate: 7, leaves: 6, away: 6, down: 2.5, won: 9,
   /** Into his barrow: u/s he runs, s until he is seen on top of it, and s he stands there before the drums begin. */
   climbs: { runs: 8.5, within: 1.1, calls: 1.5 },
   /** Down to the levy: s his leap takes, u before the barrow that he lands, what that does to whoever is there, s he is down by wizards, u near him that he fights somebody rather than shove, u/s he goes to them, and s of his shove, of which it lands after `hits`. */
@@ -188,7 +188,7 @@ export const DOOR_AT = { x: 2.9, y: 2.1 } as const;
 /** Is body i one of the levy in his hollow? On a land there are more of them about, at stops of their own. */
 const ofHis = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.skeleton && !w.trip?.stop[i];
 function to(w: World, phase: number): void { const st = w.oath!.state; st[S.phase] = phase; st[S.t] = st[S.stage] = 0; }
-/** Nothing of `round` has begun: Yrsa at his door in the first, else at the way out with `knights` of them. `fresh`: he has no more wounds than the rounds before it cost him. */
+/** Nothing of `round` has begun: Yrsa at his door in the first (on a land in the gateway, looking out for whoever comes), else at the way out with `knights` of them. `fresh`: he has no more wounds than the rounds before it cost him. */
 export function setOath(w: World, site: OathSite, knights: number, fresh: boolean, round = 1): void {
   const { state: st, at } = w.oath!, b = w.bodies, [dx, dy] = wayOut(site);
   for (const i of [st[S.king] - 1, ...Array.from({ length: 6 }, (_, k) => st[S.allies + k] - 1)]) if (i >= MAX_SEATS) b.kind[i] = KIND.none;
@@ -201,7 +201,7 @@ export function setOath(w: World, site: OathSite, knights: number, fresh: boolea
   st[S.party] = Math.max(1, party || seats); st[S.knights] = Math.min(OATH.knights, knights);
   at.fill(0); at[A.max] = ARCHETYPES[ARCH.king].hp * by(OATH.party, w); at[A.hp] = at[A.max] * share;
   for (let k = 0; k <= st[S.knights]; k++) {
-    const atHome = !k && round === 1, [x, y] = atHome ? [site.barrow.x, site.barrow.y + 2.6] : post(w, site, k), i = spawnAlly(w, k ? ARCH.oathKnight : ARCH.yrsa, x, y, { face: atHome ? 0.75 : atan2Turns(-dy, -dx) });
+    const atHome = !k && round === 1 && !w.trip, [x, y] = atHome ? [site.barrow.x, site.barrow.y + 2.6] : post(w, site, k), i = spawnAlly(w, k ? ARCH.oathKnight : ARCH.yrsa, x, y, { face: atHome ? 0.75 : !k && w.trip ? atan2Turns(dy, dx) : atan2Turns(-dy, -dx) });
     st[S.allies + k] = i + 1;
   }
 }
@@ -416,7 +416,7 @@ export function tickOath(w: World, site: OathSite): boolean {
   const him = st[S.round] === 3 ? st[S.king] - 1 : -1, about = (s: number): boolean => him >= 0 && len(b.x[s] - b.x[him], b.y[s] - b.y[him]) < OATH.about;
   for (let s = 0; s < MAX_SEATS; s++) played ||= here(w, s);
   // (whoever has left doesn't count, unless nobody is at the keys at all)
-  for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && (!played || here(w, s))) { up = true; if (len(b.x[s] - site.mid.x, b.y[s] - site.mid.y) < site.r + (st[S.phase] === OATH_PHASE.waits ? -1 : OATH.leaves) || about(s)) inside = true; }
+  for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && (!played || here(w, s))) { up = true; if (len(b.x[s] - site.mid.x, b.y[s] - site.mid.y) < site.r + (st[S.phase] === OATH_PHASE.waits ? (w.trip ? -OATH.gate : -1) : OATH.leaves) || about(s)) inside = true; }
   if (st[S.phase] === OATH_PHASE.waits) { if (inside) begins(w, site); return false; }
   if (st[S.phase] === OATH_PHASE.won) {
     if (st[S.spoke] && st[S.t] === T(HORN.spoken)) say(w, SAYS.she);

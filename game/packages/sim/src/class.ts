@@ -37,7 +37,7 @@ import { AI, DEVICE, EV, KIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TE
 type Four = readonly [number, number, number, number];
 export const CLASS = {
   /** × his health (ARCHETYPES), pupils in a row, turrets, and how many late pupils may be about, for one to four wizards. */
-  party: [1, 1.5, 1.9, 2.3] as Four, row: [2, 2, 3, 4] as Four, turrets: [1, 2, 2, 3] as Four, late: [2, 4, 5, 6] as Four,
+  party: [1, 1.5, 1.9, 2.3] as Four, row: [2, 2, 3, 4] as Four, turrets: [1, 2, 2, 3] as Four, late: [2, 3, 4, 5] as Four,
   /** u from the crystal at which the fight begins, and at which nobody is there any more; s of that, and s of everybody down, till the round starts over; s after it is won until the room does. */
   begins: 14, leaves: 34, away: 6, down: 2.5, won: 14,
   /** u between two of a row. */
@@ -53,7 +53,7 @@ export const CLASS = {
   lesson: { first: 2.2, turn: 2.5, winds: 1, rests: 2.6, spread: 2.3, hits: 6, power: { water: 0.35, cold: 0.3, earth: 0.4 }, both: 4 },
   /** Doing a step himself: s of wind-up, s of spraying Cold and how fast it turns (turns/s), s he stands open in all, and his spells' power. */
   himself: { winds: 0.9, sprays: 2.4, turns: 0.09, open: 7.5, power: 0.7, rock: 0.85 },
-  /** The place he prepared: what his Shield stands for each wizard's worth of damage, how much Arcane's disruption counts, s without a hit until it mends and how much a s, s he is open once it breaks. */
+  /** The place he prepared: what his Shield stands (× `party`), how much Arcane's disruption counts, s without a hit until it mends and how much a s, s he is open once it breaks. */
   place: { pool: 70, arcane: 1.6, mends: 3, mend: 6, open: 7, rocks: 2.2, rings: 8, first: 3, turret: 11 },
   /** Everything he knows, s: he wards himself, throws rocks, brings chalk down, glows, and is spent. `lets`: the share he takes of what his ward is against; `guarded`: of all else, until he is spent. */
   all: { wards: 1.2, rocks: 3, every: 1.3, chalk: 1.4, glow: 2.2, spent: 5.5, lets: 0.1, guarded: 0.45, falls: 3, chalkR: 1.7, chalkHurts: 1.6, blast: 15, burst: 3.2, rock: 0.95, pace: 3.2, ring: 5.6 },
@@ -402,7 +402,7 @@ const WALLS: readonly (readonly [number, number, number, number])[] = [[-8.6, 9.
 const NAMES: Readonly<Record<number, 'earth' | 'cold' | 'fire' | 'lightning'>> = { [EL.earth]: 'earth', [EL.cold]: 'cold', [EL.fire]: 'fire', [EL.lightning]: 'lightning' };
 function prepares(w: World, site: ClassSite): void {
   const q = w.klass!, st = q.state, i = st[S.vidar] - 1, c = site.crystal;
-  q.at[A.poolMax] = CLASS.place.pool * (0.1 + 0.9 * st[S.party]); q.at[A.pool] = q.at[A.poolMax];
+  q.at[A.poolMax] = CLASS.place.pool * of(CLASS.party, w); q.at[A.pool] = q.at[A.poolMax];
   TURRETS.slice(0, of(CLASS.turrets, w)).forEach(([x, y, el]) => castStructure(w, i, compile(['sigil', NAMES[el]], 'force'), 0.25, c.x + x, c.y + y, c.x + x, c.y + y));
   GLYPHS.forEach(([x, y, el]) => castStructure(w, i, compile(['sigil', NAMES[el]], 'place'), 0.25, c.x + x, c.y + y, c.x + x, c.y + y));
   for (const [x1, y1, x2, y2] of WALLS) setPane(w, TERRAIN, WALL.rock, c.x + x1, c.y + y1, c.x + x2, c.y + y2, 999, EL.earth);

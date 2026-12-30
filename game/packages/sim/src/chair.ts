@@ -259,6 +259,7 @@ function passesOn(w: World, i: number): boolean {
   const [seat] = nearest(w, b.x[i], b.y[i]);
   let by = -1, d = Infinity;
   for (let n = 0; n < CHAIR.corners.length; n++) { const j = c[S.one + n] - 1; if (j < 0 || !c[S.has + n]) continue; const e = seat >= 0 ? len(b.x[j] - b.x[seat], b.y[j] - b.y[seat]) : 0; if (e < d) { d = e; by = j; } }
+  w.tally?.moved(w, i, by, took);
   if (by < 0) return true;
   b.hp[by] -= took; b.lastEl[by] = b.lastEl[i]; b.lastMix[by] = b.lastMix[i]; b.lastHit[by] = w.clock[0];
   w.events.push({ tick: w.clock[0], kind: 'hit', who: by, src: i, x: b.x[by], y: b.y[by], amount: took, look: b.lastEl[i], ...(took < 5 && { dot: 1 as const }) });

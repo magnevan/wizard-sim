@@ -592,19 +592,19 @@ function tickWarded(w: World, k: number): void {
   if (stands && !m.cast[i]) { m.el[i] = m.side[i] ? EL.fire : EL.cold; m.rest[i] = Math.min(m.rest[i], T(STANDS.rests)); }
   if (by >= 0) {
     const took = hp - b.hp[i];
-    if (took > 0) { b.hp[i] = hp; b.hp[by] -= took; b.lastEl[by] = b.lastEl[i]; b.lastMix[by] = b.lastMix[i]; b.lastHit[by] = w.clock[0]; w.events.push({ tick: w.clock[0], kind: 'hit', who: by, src: i, x: b.x[by], y: b.y[by], amount: took, look: b.lastEl[i], ...(took < 5 && { dot: 1 as const }) }); }
+    if (took > 0) { w.tally?.moved(w, i, by, took); b.hp[i] = hp; b.hp[by] -= took; b.lastEl[by] = b.lastEl[i]; b.lastMix[by] = b.lastMix[i]; b.lastHit[by] = w.clock[0]; w.events.push({ tick: w.clock[0], kind: 'hit', who: by, src: i, x: b.x[by], y: b.y[by], amount: took, look: b.lastEl[i], ...(took < 5 && { dot: 1 as const }) }); }
     if (!st[came] || !allOff) st[next] = 0;
     else if (++st[next] >= T(every)) { st[next] = 0; wholeRound(w, k); }
   } else if (st[came] && st[came] < all.length) {
     const least = Math.min(hp, b.maxHp[i] * all[st[came] - 1].to); // (it never mends him)
-    if (b.hp[i] < least) b.hp[i] = least;
+    if (b.hp[i] < least) { w.tally?.moved(w, i, -1, least - Math.max(0, b.hp[i])); b.hp[i] = least; }
     if (++st[next] >= T(open) || b.hp[i] <= least) {
       if (momentNow(w, all[st[came] - 1].moment, i)) { st[kept] = Math.max(1, Math.round(b.hp[i] * 16)); return; } // (he calls them as it ends)
       const called = all[st[came]++], { crew } = called;
       st[next] = 0; st[slot(k, SS.up)] |= 1 << crew;
       bring(w, k, crew); swell(w, k, crew, beyond(w, k, called), 18);
     }
-  } else if (!st[came]) b.hp[i] = Math.max(b.hp[i], hp); // (the graves haven't opened yet: nobody takes it, and he loses nothing)
+  } else if (!st[came]) { if (hp > b.hp[i]) w.tally?.moved(w, i, -1, hp - Math.max(0, b.hp[i])); b.hp[i] = Math.max(b.hp[i], hp); } // (the graves haven't opened yet: nobody takes it, and he loses nothing)
   else if (st[next] < T(open)) { if (++st[next] === T(LAST_FALLS) && momentNow(w, all[st[came] - 1].moment, i)) st[next] = T(open); } // (his last words)
   else if (!allOff) st[next] = T(open);
   else if (++st[next] >= T(open + every)) { st[next] = 0; wholeRound(w, k); }

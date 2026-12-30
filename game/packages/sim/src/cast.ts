@@ -376,6 +376,7 @@ function payCast(w: World, i: number, castId: number, q: readonly Element[]): Sp
   s.bufCharge[i] = 0;
   s.conc[i] -= lumpOf(w, i, spec);
   if (!jarSpent(w, i)) spendJewels(w, i, spec);
+  w.tally?.cast(w, i, spec);
   return spec;
 }
 
@@ -440,6 +441,7 @@ function refundUnspent(w: World, i: number, spec: SpellSpec, share: number): voi
     if (isStyle(id)) continue;
     const back = poolCost(spec.counts, 0, id) * (1 - share);
     if (back > 0 && w.seats.runes[rune(w, i, id)] + queuedOf(w, i, id) - grew + back >= 1) dimming(w, i, id, false);
+    if (back > 0) w.tally?.runes(w, i, id, -back);
     if (back > 0) w.seats.runes[rune(w, i, id)] = Math.min(poolCap(w, i, id), w.seats.runes[rune(w, i, id)] + back);
   }
 }
@@ -861,6 +863,7 @@ export function tickSeat(w: World, i: number, inp: PlayerInput, calm = false): v
           if (!c) continue;
           const k = rune(w, i, e);
           s.runes[k] -= (RHYTHM.upkeep * c) / 60;
+          w.tally?.runes(w, i, e, (RHYTHM.upkeep * c) / 60);
           if (s.runes[k] <= 0) { s.runes[k] = 0; dry = true; }
         }
         spendJewels(w, i, spec);

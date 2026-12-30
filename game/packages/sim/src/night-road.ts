@@ -26,8 +26,14 @@ export const ECHO = {
 
 export const far = (a: MarkerDef, b: MarkerDef): number => len(a.x - b.x, a.y - b.y);
 
+/** The land's roads and lanes, each as the markers along it. */
+export function roadsOf(def: RoomDef): MarkerDef[][] {
+  const by: Readonly<Record<string, MarkerDef | undefined>> = Object.fromEntries(def.markers.map((m) => [m.id, m])), roads: MarkerDef[][] = [];
+  for (const kind of ['road', 'lane']) for (let r = 0; by[`${kind}-${r}-0`]; r++) { const all: MarkerDef[] = []; for (let n = 0; by[`${kind}-${r}-${n}`]; n++) all.push(by[`${kind}-${r}-${n}`]!); roads.push(all); }
+  return roads;
+}
 /** The shortest way along the land's roads between what is nearest to `a` and to `b`. */
-function along(roads: readonly MarkerDef[][], a: MarkerDef, b: MarkerDef): MarkerDef[] {
+export function along(roads: readonly MarkerDef[][], a: MarkerDef, b: MarkerDef): MarkerDef[] {
   const all = roads.flat(), of = roads.flatMap((r, k) => r.map(() => k)), ends = roads.flatMap((r) => r.map((_, n) => n === 0 || n === r.length - 1));
   if (!all.length) return [];
   const nearest = (m: MarkerDef): number => all.reduce((best, q, n) => (far(q, m) < far(all[best], m) ? n : best), 0), from = nearest(a), to = nearest(b);
@@ -64,8 +70,7 @@ function part(way: readonly MarkerDef[], l: number): MarkerDef[] {
 export function withEchoes(def: RoomDef): RoomDef {
   const by: Readonly<Record<string, MarkerDef | undefined>> = Object.fromEntries(def.markers.map((m) => [m.id, m])), { town, fire, inn } = by;
   if (!by['tale-lamps'] || !town || !fire || !inn || by['echo-run-0']) return def;
-  const roads: MarkerDef[][] = [];
-  for (const kind of ['road', 'lane']) for (let r = 0; by[`${kind}-${r}-0`]; r++) { const all: MarkerDef[] = []; for (let n = 0; by[`${kind}-${r}-${n}`]; n++) all.push(by[`${kind}-${r}-${n}`]!); roads.push(all); }
+  const roads = roadsOf(def);
   const out = along(roads, inn, fire).filter((m) => far(m, fire) > ECHO.stops);
   if (out.length < 3) return def;
   // it came from the other way: whichever end of the street the goblins didn't run to

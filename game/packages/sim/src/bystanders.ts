@@ -7,7 +7,7 @@
  * A CROWD is data. Everything said and done lives in w.folk.crowd and runs inside step(). why: design/2026-12-27-a-village-that-goes-on
  */
 import { FURROW_CROWDS } from './furrow-tale';
-import { OATH_CROWDS } from './oath-tale';
+import { BRIDE, OATH_CROWDS, WON_BITS } from './oath-tale';
 import { ARCH, ARCHETYPES, standsBy } from './archetypes';
 import { barnBeaten } from './barn';
 import { sunRages, sunRose } from './sun';
@@ -58,6 +58,8 @@ export const BYSTANDERS = {
   calls: 7,
   /** u from one who sits tied that they whisper to a wizard, s after they came that close, and s the line stays. */
   hush: 6, hushes: 0.4, hushed: 4.5,
+  /** s to walk down an aisle and stand at the end of it. */
+  aisle: 11,
   /** s at a job, and s of talk between two. */
   works: 12, chats: 11,
   /** u from a spot to its basket, and from a basket to whoever bends over it. */
@@ -90,6 +92,8 @@ export interface Crowd {
   readonly cast?: readonly number[]; readonly names?: readonly string[];
   /** They keep to the very spot, also with the party there: who has no walk of their own. */
   readonly rooted?: boolean;
+  /** The markers `-0` and `-1` that they walk to and fro between, side by side, for as long as nobody stops them. */
+  readonly aisle?: string;
   /** They come though somebody is looking: with their cart, or out from behind what fell just then. */
   readonly there?: boolean;
   /** u from the first of their places to the door that they come out of, whoever is looking, once it opens (landlord.ts churchOpens). */
@@ -469,7 +473,7 @@ function spots(w: World, g: number): readonly { x: number; y: number }[] {
 function castOf(w: World, many: readonly number[]): number[][] {
   const has = (id: string): boolean => { const s = STOPS.find((q) => q.id === id); return !!s && !!marker(w, s.at); }, used = [...FOLK.grave, ...FOLK.glad, ...FOLK.idle].map(() => 0);
   if (has('hut')) for (const q of FOLK.couple) used[q]++;
-  LIST.forEach(({ c }, g) => { if (many[g]) for (const q of c.cast ?? []) used[q]++; });
+  LIST.forEach(({ c }, g) => { if (many[g]) for (const q of c.cast ?? []) used[q === BRIDE ? 7 : q]++; }); // (the innkeeper has her body)
   const deal = (from: readonly number[], what: string): number[] => from.map((q): [number, number] => [used[q] * 0x100000000 + dealt(w.def.id, `${what}-${q}`), q]).sort((a, b) => a[0] - b[0]).map(([, q]) => q);
   const taken = [...deal(FOLK.sits, 'tied').slice(0, 2), deal(FOLK.beside, 'tied')[0]], free = (q: number): boolean => !has('captives') || !taken.includes(q);
   return LIST.map(({ c }, g) => {
@@ -538,7 +542,7 @@ function crowdNow(w: World, g: number, stage = w.folk!.crowd[at(g, S.stage)] - 1
 }
 function script(w: World, g: number): readonly Saying[] {
   const c = crowdNow(w, g), told = w.folk!.crowd[at(g, S.told)] - 1;
-  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else].filter((s) => !!s) : []), ...(c.hands ? [c.hands] : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.text && (s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]));
+  return [...c.first[dealt(w.def.id, `${c.id}-first`) % c.first.length], ...(told >= 0 ? [c.tells.find((t) => t.stop === STOPS[told].id)?.say ?? c.else].filter((s) => !!s) : []), ...(c.hands ? [c.hands] : []), ...(w.folk!.crowd[at(g, S.again)] && c.gift === LIST[g].c.gift ? [] : c.gift)].filter((s) => s.text && (s.paid === undefined || s.paid === !!w.folk!.crowd[at(g, S.paid)]) && (s.knights === undefined || s.knights === !!w.oath?.land[WON_BITS]));
 }
 const sayer = (w: World, g: number, by: number): number => w.folk!.crowd[at(g, by === O && w.folk!.crowd[at(g, S.two)] ? S.two : S.one)] - 1;
 const NAMES = [['Kell', 'Arne', 'Tarn', 'Pim'], ['Gudrun', 'Ilse', 'Mette', 'Sanne'], ['Old Runa', 'Old Berit', 'Old Tilda', 'Old Aud'], ['Gorm', 'Halvard', 'Osk', 'Rolf'], ['Hagen', 'Stig', 'Torvald', 'Ulf'],
@@ -595,6 +599,11 @@ const works = (w: World, g: number, n: number): boolean => ![...FOLK.idle, ...FO
 /** What person n does with their day at its `turn`th thing, and where: work, a look round, or a talk with the one beside them in the list, which both come to at the same turn of the day; one pair's turns fall between another's. */
 function dayOf(w: World, g: number, n: number): { x: number; y: number; does: number; pair: number } {
   const all = spots(w, g), day = Math.floor(w.clock[0] / T(B.works + B.chats) + (n >> 1) * 0.29), turn = day + n;
+  const { aisle } = LIST[g].c, ends = aisle ? [0, 1].map((q) => marker(w, `${aisle}-${q}`)) : [];
+  if (ends[0] && ends[1]) {
+    const to = ends[Math.floor(w.clock[0] / T(B.aisle)) % 2]!, dx = ends[1].x - ends[0].x, dy = ends[1].y - ends[0].y, l = len(dx, dy) || 1, by = n ? 0.6 : -0.6;
+    return { x: to.x - (dy / l) * by, y: to.y + (dx / l) * by, does: D.looks, pair: -1 };
+  }
   if (LIST[g].c.stays) return { ...all[n], does: D.looks, pair: -1 };
   const pair = n ^ 1, chats = pair < all.length && (day + (n >> 1)) % 3 === 0;
   if (chats) { const m = all[((n >> 1) * 2 + day) % all.length]; return { x: m.x + (n & 1 ? 0.8 : -0.8), y: m.y + 0.4, does: D.stands, pair }; }

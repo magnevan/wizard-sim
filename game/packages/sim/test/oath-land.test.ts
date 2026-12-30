@@ -1,11 +1,16 @@
 /** The land of the oath (oath-land.ts, oath-tale.ts): each knight is won the way he asks for, goes up to the hill and is there in the last fight; doors kept from the king leave gaps; and it ends. On a land kept for good. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  ARCH, DOOR_IS, EL, FORM, KIND, MAX_SEATS, N_EL, NO_INPUT, OATH_LAND, STOPS, STOP_PHASE, createWorld, devOath, doorsNow, doorsSaved, goesUp, hashWorld, inHonour, inOath, knightsWon, landDrum, markerOf, oathNow, step, stopLine, stopPhase, stopsNow, strokes, swornBody, taleEnded, type Room, type World,
+  ARCH, DOOR_IS, EL, FORM, KIND, MAX_SEATS, N_EL, NO_INPUT, OATH_LAND, OATH_PHASE, bringsDoor, STOPS, STOP_PHASE, createWorld, devOath, doorsNow, doorsSaved, folkLine, goesUp, hashWorld, inHonour, inOath, knightsWon, landDrum, markerOf, oathNow, step, stopLine, stopPhase, stopsNow, strokes, swornBody, taleEnded, type Room, type World,
 } from '../src';
+import { withDoors } from '../src/doors';
 import { applyHit } from '../src/hit';
+import { packHas } from '../src/pack';
+import type { Mode } from '../src/mode';
+import { onScreen } from '../src/wayside';
 import { STOP_SLOTS } from '../src/trip-stops';
 import { kept } from './kept-land';
+import { playOath } from './oath-land-walk';
 
 const ID = 'landb188c8d4' as Room;
 beforeAll(() => kept(ID));
@@ -16,7 +21,7 @@ function stand(w: World, id: string, dx: number, dy: number, secs: number, each:
   for (let n = 0; n < secs * 60; n++) {
     for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) { w.bodies.x[s] = m.x + dx + s; w.bodies.y[s] = m.y + dy; w.bodies.hp[s] = w.bodies.maxHp[s]; w.bodies.downed[s] = 0; }
     each(); step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT));
-    const l = stopLine(w, [0]); if (l && !said.includes(l.text)) said.push(l.text);
+    const l = stopLine(w, [0]) ?? folkLine(w, [0]); if (l && !said.includes(l.text)) said.push(l.text);
   }
   return said;
 }
@@ -96,12 +101,57 @@ describe('the land of the oath', () => {
   });
   it("leaves the knight at Steinar's alone with his count once the levy are sent home", () => {
     const w = land(), b = w.bodies; devOath(w, 0); stand(w, 'steinar-0', 0, 45, 1); const said = stand(w, 'steinar-0', -3, 0, 6);
-    expect(b.kind.some((k, i) => k === KIND.enemy && b.arch[i] === ARCH.skeleton)).toBe(false); expect(stopPhase(w, 'steinar')).toBe(STOP_PHASE.fight); expect(strokes(w)).not.toBeNull(); expect(said.length).toBeGreaterThan(-1);
+    expect(b.kind.some((k, i) => k === KIND.enemy && b.arch[i] === ARCH.skeleton)).toBe(false); expect(stopPhase(w, 'steinar')).toBe(STOP_PHASE.fight); expect(strokes(w)).not.toBeNull(); expect(said.some((l) => /^\w+ to \w+\.$/.test(l) || l.startsWith('Nine.'))).toBe(true);
   });
   it('takes the king up when everybody leaves, with the wounds he has, and ends once he is dead', () => {
     const w = land(); stand(w, 'hollow', 0, 14, 5); const k = oathNow(w)!.king; expect(k).toBeGreaterThan(0);
     stand(w, 'ingrid', 0, 0, 1); expect(oathNow(w)!.king).toBe(-1); expect(w.bodies.kind[k] === KIND.enemy && w.bodies.arch[k] === ARCH.king).toBe(false); expect(taleEnded(w)).toBe(false);
     devOath(w, 0b1); stand(w, 'hollow', 0, 40, 1); expect(taleEnded(w)).toBe(true); expect(stopPhase(w, 'whitepath')).toBe(STOP_PHASE.won); expect(stopPhase(w, 'smallbarrows')).not.toBe(STOP_PHASE.won); expect(stopPhase(w, 'sheepfold')).not.toBe(STOP_PHASE.won);
+  });
+  it('is won at its first knight by two who really fight him', () => { const got = playOath(ID, 2, { only: ['cutting'] }); expect(got.places.map((p) => [p.id, p.won])).toEqual([['cutting', true]]); expect(got.knights).toBe(1); }, 60000);
+  it('lets nobody who has been won vanish in sight, however long a party stays to watch', () => {
+    for (const [k, id, dx, dy] of [[0, 'cutting-0', -3, 0], [1, 'sheepfold-0', 0, 5], [3, 'stonecamp-0', 0, 5], [4, 'steinar-0', -3, 0]] as const) {
+      const w = land(), b = w.bodies; stand(w, id, dx, dy + 30, 1);
+      stand(w, id, dx, dy, 14, () => { for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.trip!.stop[i] && b.kind[i] === KIND.enemy && ![0, 1, 2, 3, 4].some((q) => swornBody(w, q) === i)) b.hp[i] = 0; last(w, k); if (k === 4 && swornBody(w, 4) >= 0) w.oath!.land[16] = 9; });
+      expect(goesUp(w).length, id).toBe(k === 1 ? 2 : 1);
+      let was = goesUp(w), seen = 0; stand(w, id, dx, dy, 110, () => { const now = goesUp(w); for (const g of was) if (!now.some((q) => q.k === g.k)) { expect(onScreen(w, b.x[g.i], b.y[g.i]), `${g.id} at ${b.x[g.i]}, ${b.y[g.i]}`).toBe(false); seen++; } was = now; });
+      expect(goesUp(w), id).toHaveLength(0); expect(seen, id).toBeGreaterThan(0);
+    }
+  });
+  it('has no door over the head of one of the levy who is dead', () => {
+    const w = land(), b = w.bodies; stand(w, 'whitepath', 0, 40, 1);
+    const with_ = (): number[] => [...b.kind.keys()].filter((i) => bringsDoor(w, i)); const had = with_(); expect(had.length).toBeGreaterThan(0);
+    for (const i of had) b.kind[i] = KIND.none; expect(with_()).toHaveLength(0);
+  });
+  it('has the knight in the camp and the goblins at his table really fight, and none of them get him to his knee', () => {
+    const w = land(), b = w.bodies; stand(w, 'stonecamp-0', 0, 30, 1); let his = 0, theirs = 0;
+    stand(w, 'stonecamp-0', 0, 9, 45, () => { const h = swornBody(w, 3); for (const e of w.events) if (e.kind === 'hit' && h >= 0) { const by = e.by ?? e.src ?? -1; if (by === h && e.who >= MAX_SEATS) his++; if (e.who === h && by >= MAX_SEATS) theirs++; } });
+    const h = swornBody(w, 3); expect(his).toBeGreaterThan(0); expect(theirs).toBeGreaterThan(0); expect(h).toBeGreaterThan(0); expect(b.hp[h]).toBeGreaterThanOrEqual(b.maxHp[h] * OATH_LAND.camp.keeps - 0.01); expect(knightsWon(w)).toBe(0);
+    stand(w, 'stonecamp-0', 0, 9, 2, () => last(w, 3)); expect(knightsWon(w)).toBe(1);
+  });
+  it('has a knight say his thanks when he is beaten after the king is dead', () => {
+    const w = land(); devOath(w, 0); stand(w, 'cutting-0', -10, 0, 1); const said = stand(w, 'cutting-0', -3, 0, 8, () => { if (w.clock[0] > 240) last(w, 0); });
+    expect(said.filter((l) => l === 'Then I only need to lose.')).toHaveLength(1); expect(said.at(-1)).toMatch(/^Well struck/);
+  });
+  it('leaves the dead of other places alone as the king loses a round', () => {
+    const w = land(), b = w.bodies; stand(w, 'hollow', 0, 14, 6); const near = b.kind.findIndex((k, i) => i >= MAX_SEATS && k === KIND.none);
+    b.kind[near] = KIND.enemy; b.arch[near] = ARCH.skeleton; b.hp[near] = b.maxHp[near] = 40; b.x[near] = b.x[0] + 45; b.y[near] = b.y[0]; w.trip!.stop[near] = STOPS.findIndex((s) => s.id === 'smallbarrows') + 1;
+    stand(w, 'hollow', 0, 14, 4, () => { b.hp[oathNow(w)!.king] = 1; }); expect(oathNow(w)!.phase).toBeGreaterThanOrEqual(OATH_PHASE.won); expect(b.hp[near]).toBeGreaterThan(0);
+  });
+  it('pays nothing for a bridge nobody met', () => {
+    const w = land(), k = STOPS.findIndex((s) => s.id === 'doorbridge') * STOP_SLOTS, before = packHas(w, 'coin'); devOath(w, 0); stand(w, 'ingrid', 0, 20, 1);
+    expect(w.trip!.stops[k]).toBe(STOP_PHASE.won); expect(w.trip!.stops[k + 7]).toBe(0); expect(packHas(w, 'coin')).toBe(before);
+  });
+  it('hands all that a hit is on to the mode under the doors', () => {
+    const got: unknown[][] = [], m = withDoors({ share: (_w: World, ...a: unknown[]) => { got.push(a); return 1; } } as unknown as Mode, () => false), els = new Uint8Array(N_EL);
+    m.share!(land(), 0, 1, els, 2, 0.5, true); expect(got).toEqual([[0, 1, els, 2, 0.5, true]]);
+  });
+  it('has two rows with their swords up at the wedding, and other words where nobody was won', () => {
+    for (const [won, n] of [[0b11111, 6], [0, 1]] as const) {
+      const w = land(), b = w.bodies; devOath(w, won); stand(w, 'wedding', 0, 45, 4); const there = (): number => [...b.kind.keys()].filter((i) => b.kind[i] && inHonour(w, i)).length; expect(there()).toBe(n);
+      const said = stand(w, 'wedding', 0, 5, 24); expect(said.includes('They came to the wedding. I never even asked them.')).toBe(won > 0); expect(said.includes('She came to the wedding. I never even asked her.')).toBe(!won);
+      expect(said.some((l) => l.startsWith('There goes Ingrid'))).toBe(true); expect(said.some((l) => l.includes('swords up'))).toBe(won > 0);
+    }
   });
   it('is the same twice', () => { const run = (): number => { const w = land(2); stand(w, 'sheepfold-0', 0, 5, 6); stand(w, 'hollow', 0, 14, 8); return hashWorld(w); }; expect(run()).toBe(run()); });
 });

@@ -98,7 +98,7 @@ async function worker() {
     registerRoom(def.id, def);
     const stops = () => stopsNow(world(1, undefined, 3, def.id)).map((s) => s.id);
     if (isWide(def.id)) { const no = landFaults(world(1, undefined, 3, def.id))[0]; if (no) return { no }; const oath = inOath(world(1, undefined, 3, def.id));
-      if (oath) { const walks = []; for (const n of named ? [1, 2] : [2]) { step(); const r = playOath(def.id, n, named ? {} : { skip: ['crossfire', 'hold', 'apiary'] }); if (!r.ended) return { no: `${n} on the land of the oath: ${r.why}` }; walks.push({ n, ...r }); } return { stops: stops(), oath: walks }; }
+      if (oath) { const walks = []; for (const n of named ? [1, 2] : [2]) { step(); const r = playOath(def.id, n, named ? {} : { skip: ['crossfire', 'hold', 'apiary'] }); if (!r.ended) return { no: `${n} on the land of the oath: ${r.why}` }; const lost = r.places.filter((p) => !p.won).map((p) => p.id); if (lost.length) return { no: `${n} on the land of the oath never won ${lost.join(', ')}` }; walks.push({ n, ...r }); } return { stops: stops(), oath: walks }; }
       if (!isFurrowLand(world(1, undefined, 3, def.id))) return { stops: stops() }; const r = bringHome(def.id); return r.home ? { stops: stops(), led: r } : { no: `the ox isn't brought home: ${r.why}` }; }
     const faults = roadFaults(world(1, undefined, 3, def.id));
     if (faults.length) return { no: faults[0] };

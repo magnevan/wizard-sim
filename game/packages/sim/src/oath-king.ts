@@ -185,6 +185,8 @@ const wayOut = (site: OathSite): readonly [number, number] => { const dx = site.
 const DOORWAY = 1.9, TOP = 1.4;
 /** u from the barrow that he stands to tear its door off: it leans on the stone beside the doorway. */
 export const DOOR_AT = { x: 2.9, y: 2.1 } as const;
+/** Is body i one of the levy in his hollow? On a land there are more of them about, at stops of their own. */
+const ofHis = (w: World, i: number): boolean => w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.skeleton && !w.trip?.stop[i];
 function to(w: World, phase: number): void { const st = w.oath!.state; st[S.phase] = phase; st[S.t] = st[S.stage] = 0; }
 /** Nothing of `round` has begun: Yrsa at his door in the first, else at the way out with `knights` of them. `fresh`: he has no more wounds than the rounds before it cost him. */
 export function setOath(w: World, site: OathSite, knights: number, fresh: boolean, round = 1): void {
@@ -242,7 +244,7 @@ function fallsOpen(w: World, site: OathSite): void {
   doorsNow(w).filter((d) => d.form === FORM.ring).forEach((d) => { if (d.is !== DOOR_IS.ash) mask |= 1 << (d.k - 5); });
   st[S.fellMask] = mask; st[S.fellN] = f.n; st[S.fellAt] = w.clock[0]; at[A.fellX] = f.x; at[A.fellY] = f.y; at[A.fellA] = f.a;
   let loose = 0; // (those whose doors burnt)
-  for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (w.bodies.kind[i] === KIND.enemy && w.bodies.arch[i] === ARCH.skeleton && carriesDoor(w, i) < 0) loose++;
+  for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) if (ofHis(w, i) && carriesDoor(w, i) < 0) loose++;
   dropForm(w, FORM.ring, Math.max(0, by(OATH.loose, w) - loose));
   layForm(w, FORM.ring, f.n, f.x, f.y, f.a, site.barrow, T(OATH.open));
   gaps(w, f.n);
@@ -590,7 +592,7 @@ function levy(w: World, king: number): void {
   const st = w.oath!.state, b = w.bodies, o = OATH.levy;
   if (st[S.levyN] >= by(o.all, w) || --st[S.levyT] > 0) return;
   let n = 0;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.skeleton && b.hp[i] > 0) n++;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (ofHis(w, i) && b.hp[i] > 0) n++;
   st[S.levyT] = T(by(o.every, w));
   for (let k = 0; k < 2 && n < by(o.most, w) && st[S.levyN] < by(o.all, w); k++, n++) {
     const a = b.face[king] + 0.5 + (k ? 0.13 : -0.13) + 0.03 * (st[S.levyN] % 3), i = spawnEnemy(w, ARCH.skeleton, b.x[king] + cosTurns(a) * 5.5, b.y[king] + sinTurns(a) * 5.5, { face: a - Math.floor(a) });
@@ -602,7 +604,7 @@ function levy(w: World, king: number): void {
 function dies(w: World, king: number): void {
   const st = w.oath!.state, b = w.bodies;
   slabOff(w); b.hp[king] = 1; b.burn[king] = b.frozen[king] = b.stun[king] = b.down[king] = 0; b.vx[king] = b.vy[king] = 0;
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.skeleton) b.hp[i] = 0;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (ofHis(w, i)) b.hp[i] = 0;
   raise(w, 1); forgetFalls(w); st[S.line] = 0;
   to(w, OATH_PHASE.ended);
 }
@@ -634,7 +636,7 @@ function won(w: World, king: number): void {
   const st = w.oath!.state, b = w.bodies;
   b.hp[king] = w.oath!.at[A.hp];
   clearForm(w, FORM.ring); kingDone(w);
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.skeleton) b.hp[i] = 0;
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (ofHis(w, i)) b.hp[i] = 0;
   raise(w, 1); forgetFalls(w);
   to(w, OATH_PHASE.won);
   w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: b.x[king], y: b.y[king], ev: EV.kingHorn });

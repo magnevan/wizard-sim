@@ -435,7 +435,7 @@ export function withDoors(m: Mode, behind: (w: World, i: number, k: number) => b
     passes: (w, i) => carriesDoor(w, i) >= 0 || (m.passes?.(w, i) ?? false),
     unhurt: (w, i) => (covered(w, i) && !(formOfDoor(carriesDoor(w, i)) === FORM.ring && w.doors!.n[f0(FORM.ring) + F.inward])) || (m.unhurt?.(w, i) ?? false),
     // (from inside the ring they can be reached, though they are braced against it)
-    share: (w, i, src) => (covered(w, i) ? (src >= 0 && src < MAX_SEATS && insideRing(w, src) ? DOORS.bare : 0) : m.share?.(w, i, src) ?? 1),
+    share: (w, i, src, els, at, scale, spell) => (covered(w, i) ? (src >= 0 && src < MAX_SEATS && insideRing(w, src) ? DOORS.bare : 0) : m.share?.(w, i, src, els, at, scale, spell) ?? 1),
     enemies: { ...m.enemies, restAt: (w, i) => (carriesDoor(w, i) >= 0 ? [w.bodies.x[i], w.bodies.y[i]] : m.enemies?.restAt?.(w, i)) },
     onSpawn: (w, i) => {
       if (w.doors) for (let k = 0; k < MAX_DOORS; k++) for (const at of [D.a, D.b, D.who]) if (w.doors.n[d0(k) + at] === i + 1) w.doors.n[d0(k) + at] = 0;

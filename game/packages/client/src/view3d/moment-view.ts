@@ -21,7 +21,7 @@ const GOES: Partial<Record<MomentName, { from: number; to: number; at: number; t
   hangs: { from: 0.48, to: 0.48, at: 2.4, takes: 0.8, look: (w) => { const [to] = chair(w), c = chairNow(w) ?? to; return [{ x: c.x, y: c.y }, to, 1]; } }, village: { from: 0.38, to: 0.58, at: 0.9, takes: 1.2, look: chair },
   takesLadle: { from: 0.56, to: 0.44, at: 0.5, takes: 0.7, look: ladle },
   // (the lid goes on beside him, and then he is seen to notice)
-  sunLid: { from: 0.85, to: 0.5, at: 4.5, takes: 0.7, look: pit },
+  sunLid: { from: 0.85, to: 0.5, at: 5.2, takes: 0.7, look: pit },
   slides: { from: 0.95, to: PULL, at: 2.5, takes: 0.6, look: mine },
 };
 interface Spot { x: number; y: number }

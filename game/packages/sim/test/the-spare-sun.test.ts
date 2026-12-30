@@ -82,7 +82,9 @@ describe('the spare sun on its land', () => {
     hold(w, by, 12, { done: () => !moment(w) && now(w).t > 60 }); w.bodies.hp[now(w).priest] = 1; const said = hold(w, by, 7);
     expect(said.join('\n')).toMatch(/Ragna: Right\. Help me with this stone/); expect(moment(w)?.name).toBe('sunLid'); expect(sunLine(w)?.text).toMatch(/dark for everybody/); expect(now(w).lid).toBe(1);
     const after = hold(w, by, 13).join('\n'); expect(after).toMatch(/Ragna: That's shut[^]*it's (north|south|east|west)[^]*The high priest: I'll sit on the hill, (north|south|east|west)/); expect(sunSets(w, [0])).toBe(true);
-    expect(hold(w, by, 14, { done: () => now(w).priest < 0 }).join('\n')).toMatch(/Ragna: Go on, I'm right behind you/); expect(now(w).priest).toBe(-1);
+    expect(hold(w, by, 14).join('\n')).toMatch(/Ragna: Go on, I'm right behind you/);
+    // (he waits where he went until nobody sees him)
+    const him = now(w).priest; if (him >= 0) expect(Math.hypot(w.bodies.x[him] - m(w, 'pit').x, w.bodies.y[him] - m(w, 'pit').y)).toBeGreaterThan(14); hold(w, { x: by.x, y: by.y + 40 }, 2); expect(now(w).priest).toBe(-1);
   });
   it('has the mirror off the wagon standing cracked there, once the wagon has been stopped', () => {
     const a = begun(land()); expect(now(a).mirrors.some((q) => q.cracked)).toBe(false);

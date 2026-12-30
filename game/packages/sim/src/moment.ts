@@ -91,6 +91,9 @@ export function moment(w: World): { name: MomentName; by: number; clip: string; 
   return { name, by: m.n[MS.by], clip, t: m.n[MS.t] / SIM_HZ, s, pass: (seat) => (m.pass[seat] === STALE ? 0 : Math.min(1, m.pass[seat] / (MOMENT.pass * SIM_HZ))) };
 }
 
+/** s that the last one went on, which is less than its length if everybody wanted to go on. */
+export const momentRan = (w: World): number => (w.moment?.n[MS.t] ?? 0) / SIM_HZ;
+
 /** One step of the moment that is on, in place of the world's own. False when none is. */
 export function tickMoment(w: World, given: readonly PlayerInput[]): boolean {
   const m = w.moment;

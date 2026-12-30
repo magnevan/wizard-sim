@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  ARCH, EL, EV, HOLDS, KIND, MAX_SEATS, N_EL, NO_INPUT, SUN, SUN_PHASE, T, WALL, createWorld, hashWorld, hoodless, loadRoom, markerOf, moment, restore, snapshot, step, sunLine, sunNow, type World,
+  ARCH, BTN, EL, EV, HOLDS, KIND, MAX_SEATS, N_EL, NO_INPUT, SUN, SUN_PHASE, T, WALL, createWorld, hashWorld, hoodless, loadRoom, markerOf, moment, restore, snapshot, step, sunLine, sunNow, type World,
 } from '../src';
 import { applyHit } from '../src/hit';
 import { party, plays } from './pit-party';
@@ -120,6 +120,22 @@ describe('at the edge of the pit', () => {
     expect(now(w).holds).toBe(HOLDS.blind); expect(now(w).lit).toBe(false);
     const open = hit(w, i, 1); until(w, SUN.holds.blind + 0.2);
     expect(now(w).holds).not.toBe(HOLDS.blind); expect(open).toBeGreaterThan(hit(w, i, 1));
+  });
+  /** Beaten at the pit's edge, with `far` a second wizard who is off somewhere. */
+  const beaten = (far = false): World => {
+    const w = at('edge', far ? 2 : 1); until(w, 6, (v) => !moment(v) && now(v).t > 200, () => { w.bodies.x[0] = spot(w, 'pit').x + 13; w.bodies.y[0] = spot(w, 'pit').y; });
+    if (far) { w.bodies.x[1] = w.bodies.x[now(w).priest]; w.bodies.y[1] = w.bodies.y[now(w).priest] + 40; }
+    w.bodies.hp[now(w).priest] = 1; step(w, none); expect(now(w).phase).toBe(SUN_PHASE.won); return w;
+  };
+  it('has him ask whether it is dark once the lid is on, also when they go on at once', () => {
+    const w = beaten(); expect(moment(w)?.name).toBe('sunLid');
+    const self = none.map((n, s) => (s ? n : { ...n, buttons: BTN.self })); for (let t = 0; t < 40 && moment(w); t++) step(w, self);
+    expect(moment(w)).toBeUndefined(); step(w, none); expect(now(w).lid).toBe(1); expect(sunLine(w)?.text).toMatch(/dark for everybody/);
+    until(w, 3); expect(now(w).shut).toBe(0); expect(sunLine(w)?.text).toMatch(/dark for everybody/); until(w, 1); expect(now(w).shut).toBeGreaterThan(0);
+  });
+  it('and when nothing stands still, because somebody is far off', () => {
+    const w = beaten(true); expect(moment(w)).toBeUndefined(); expect(now(w).lid).toBe(0);
+    until(w, 3); expect(now(w).lid).toBeGreaterThan(0.3); expect(now(w).lid).toBeLessThan(1); until(w, 2.2); expect(now(w).lid).toBe(1); expect(sunLine(w)?.text).toMatch(/dark for everybody/);
   });
   it('he says once that he goes down to it, however often the party falls there', () => {
     const w = at('edge'); w.bodies.x[0] = spot(w, 'pit').x + 13; w.bodies.y[0] = spot(w, 'pit').y; until(w, 6, (v) => !moment(v) && now(v).t > 200);

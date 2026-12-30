@@ -45,7 +45,7 @@ const CULTIST = 'A cultist', STANDS = 4.2;
 const SAYS = ["You've come to help! Here's a spade. They're ever so short of spades.", "Oh, lovely. Follow the banners, they'll show you where. And have a sandwich."] as const;
 
 /** Once the lid lies shut, s since then: Ragna asks you home, the high priest says where he goes, and she sees off whoever still stands by her; u from her for that. */
-const AFTER = { home: 6, hill: [6.6, 12], off: 14, every: 14, within: 8 } as const;
+const AFTER = { home: 6, hill: [6.6, 12], off: 14, every: 45, within: 8 } as const;
 /** What Ragna says while the fight goes on: s between two times, u from her that somebody has to be. */
 const RAGNA_CALLS = { every: 12, within: 11, light: ["I'm Ragna. Break the mirrors, and I'll see to the lid!", "It's the mirrors that keep him safe! Break them!", 'Put a wall in the light! He feels it then!'], edge: "He's only got the pit left! Put a wall in between!" } as const;
 const land = (w: World): Int32Array => w.sun!.land;

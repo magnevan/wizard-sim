@@ -21,7 +21,7 @@ import type { FolkLine } from './folk';
 import { angleDiff, len } from './geom';
 import { addKnock, applyHit } from './hit';
 import type { Rest } from './mode';
-import { moment, momentAgain, momentNow, type MomentName } from './moment';
+import { moment, momentAgain, momentNow, momentRan, type MomentName } from './moment';
 import { hitOpts, stored } from './payload';
 import { getUp } from './rally';
 import { allDown, forgetFalls, here, risesAlone } from './sink';
@@ -81,7 +81,7 @@ const S = {
   mirror: 15, by: 15 + MIRRORS, broken: 15 + 2 * MIRRORS, cracked: 15 + 3 * MIRRORS, wall: 15 + 4 * MIRRORS,
   /** Per mark: ticks since he made it, or 0. */
   mark: 15 + 5 * MIRRORS, said: 15 + 5 * MIRRORS + MARKS, /** How often he has called light down. */ calls: 31 + 5 * MIRRORS + MARKS, /** The round has started over with nobody there, and waits for somebody to come. */ quiet: 32 + 5 * MIRRORS + MARKS,
-  /** The lid went on while everything stood still for it. */ lidded: 33 + 5 * MIRRORS + MARKS, /** What the last of his people to say something said (HATS), and who it was. */ hat: 34 + 5 * MIRRORS + MARKS, hatBy: 35 + 5 * MIRRORS + MARKS, size: 36 + 5 * MIRRORS + MARKS,
+  /** The lid went on while everything stood still for it: 1, or 2 if they went on before he had spoken. */ lidded: 33 + 5 * MIRRORS + MARKS, /** What the last of his people to say something said (HATS), and who it was. */ hat: 34 + 5 * MIRRORS + MARKS, hatBy: 35 + 5 * MIRRORS + MARKS, size: 36 + 5 * MIRRORS + MARKS,
 } as const;
 const A = { hp: 0, max: 1, /** How far each mirror's light gets, u, and the pit's. */ reach: 2, turn: 3 + MIRRORS, mark: 4 + MIRRORS, size: 4 + MIRRORS + MARKS * 2 } as const;
 /** `ran`: per body, the ticks since a cultist threw off his hood; `was`: what he was. */
@@ -132,7 +132,7 @@ export function sunNow(w: World): SunNow | null {
   if (!w.sun) return null;
   const { state: q, at } = w.sun, b = w.bodies, on = moment(w), lid = SUN.lid.from + SUN.lid.takes;
   // (s since the end, as the lid goes by them: what comes after its moment is counted from where the lid lies shut, and without one from where he has said how dark it is)
-  const over = q[S.phase] !== SUN_PHASE.won ? 0 : on?.name === 'sunLid' ? Math.min(on.t, lid) : q[S.lidded] ? q[S.t] / 60 + lid : Math.max(Math.min(q[S.t] / 60, lid), q[S.t] / 60 - STANDS);
+  const over = q[S.phase] !== SUN_PHASE.won ? 0 : on?.name === 'sunLid' ? Math.min(on.t, lid) : q[S.lidded] ? lid + Math.max(0, q[S.t] / 60 - (q[S.lidded] === 2 ? STANDS : 0)) : Math.max(Math.min(q[S.t] / 60, lid), q[S.t] / 60 - STANDS);
   return {
     phase: q[S.phase], t: q[S.t], priest: q[S.priest] - 1, hp: at[A.max] ? at[A.hp] / at[A.max] : 1, lit: !!q[S.lit],
     mirrors: Array.from({ length: MIRRORS }, (_, k) => { const i = q[S.mirror + k] - 1; return { body: i, whole: i < 0 ? 0 : b.hp[i] / b.maxHp[i], cracked: !!q[S.cracked + k], reach: at[A.reach + k], stopped: q[S.wall + k] > 0 }; }),
@@ -303,7 +303,8 @@ function goesOff(w: World, site: SunSite): void {
   const q = st(w), b = w.bodies, i = q[S.priest] - 1;
   if (i < 0 || sunNow(w)!.shut < SUN.goes.after) return;
   const [to, d] = wayBy(w, site, i, site.home ?? { x: b.x[i], y: b.y[i] });
-  if (d < 0.6) { b.kind[i] = KIND.none; q[S.priest] = 0; } else strides(w, site, i, to, d, SUN.goes.speed);
+  // (on a land he waits there until nobody looks: sun-land.ts)
+  if (d < 0.6) { if (!w.trip) { b.kind[i] = KIND.none; q[S.priest] = 0; } } else strides(w, site, i, to, d, SUN.goes.speed);
 }
 const cultists = (w: World): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && ours(w, i) && (w.bodies.arch[i] === ARCH.cultist || w.bodies.arch[i] === ARCH.cultBruiser)) n++; return n; };
 function fetches(w: World, site: SunSite): void {
@@ -473,7 +474,12 @@ export function tickSun(w: World, site: SunSite): boolean {
     if (out) { recount(w); goTo(w, SUN_PHASE.light); q[S.lotT] = T(SUN.lot.rest - 3); acts(w, 'sunLit', SAYS.spare); }
     return false;
   }
-  if (q[S.phase] === SUN_PHASE.won) { goesOff(w, site); if (!q[S.lidded] && q[S.t] === T(SUN.lid.speaks)) say(w, SAYS.dark); if (!q[S.lidded] && q[S.t] === T(SUN.lid.from + SUN.lid.takes)) note(w, EV.lidCloses, site.pit.x, site.pit.y); return q[S.t] > T(SUN.won); }
+  if (q[S.phase] === SUN_PHASE.won) {
+    goesOff(w, site); if (q[S.lidded] && q[S.t] === 1 && momentRan(w) < SUN.lid.speaks) q[S.lidded] = 2;
+    if (q[S.lidded] ? q[S.lidded] === 2 && q[S.t] === 1 : q[S.t] === T(SUN.lid.speaks)) say(w, SAYS.dark);
+    if (!q[S.lidded] && q[S.t] === T(SUN.lid.from + SUN.lid.takes)) note(w, EV.lidCloses, site.pit.x, site.pit.y);
+    return q[S.t] > T(SUN.won);
+  }
   if (q[S.quiet]) { if (!near) { q[S.t] = 0; comesDownOnce(w); holdsHim(w, site); tickLight(w, site); return false; } if (q[S.quiet] === 2) say(w, SAYS.again); q[S.quiet] = 0; }
   q[S.away] = near || !up ? 0 : q[S.away] + 1; q[S.down] = !w.trip && (allDown(w) || (!up && !rises)) ? q[S.down] + 1 : 0;
   if (q[S.down] > T(SUN.down) || q[S.away] > T(SUN.away)) { if (!w.trip) { raise(w); forgetFalls(w); } const away = q[S.down] <= T(SUN.down); again(w, site, away); return false; }

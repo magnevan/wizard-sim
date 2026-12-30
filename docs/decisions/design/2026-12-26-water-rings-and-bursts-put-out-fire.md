@@ -5,6 +5,8 @@ topic: Spell grammar and elements
 ---
 # A Water ring or burst puts out burning ground too
 
+*Since 2026-12-30 [Cold does too](2026-12-30-cold-puts-out-fire.md).*
+
 **Decision.** A Water nova puts out the burning floor all round you as far as it reaches, the short burst does in front of you, and the geyser (Earth and Water, placed) does where it comes up. Each tells it with the spray's puffs of steam and lays no puddle. Any spell of these with Water in it counts, steam (Water with Fire) excepted, as for [the spray](2026-12-24-water-spray-puts-out-fire.md).
 
 **Why.** The user, playing the opening, pinned "cant put out the fires with nova" (2026-12-26, pin p69) on the road past the dry basin, where the last goblin drops small fires as it runs. Only the spray and Rain put floor fire out; the nova passed over it and did nothing. The pin's picture shows no fire, so that these are the fires meant is read from where it stands.

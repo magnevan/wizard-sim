@@ -1,9 +1,9 @@
 /** The trip through generated land (trip.ts): its stops wait until you come, the shadow town's lamps and shades, and whether test wizards can walk it to the end. */
 import { describe, expect, it } from 'vitest';
-import { applyCheat, ARCH, ARCHETYPES, EL, doused, floorDisc, MAX_ADDED, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, SCREEN, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
+import { AIM_UNIT, applyCheat, ARCH, ARCHETYPES, BTN, EL, doused, floorDisc, MAX_ADDED, cheatInput, FIGHT_COINS, FOES, GM_ARG, hashWorld, HELP, KIND, lurks, markerOf, MAX_SEATS, NO_INPUT, packHas, restore, SCREEN, snapshot, step, STOP_PHASE, stopPhase, STOPS, stopsNow, townLamp, TRIP, TRIP_CREWS, tripMoves, tripSpots, type Cheat, type Room, type World } from '../src';
 import { spawnEnemy } from '../src/spawn';
 import { castFor } from '../src/trip-stops';
-import { joinSeat, registerRoom } from '../src/world';
+import { joinSeat, registerRoom, unlock } from '../src/world';
 import { wayTo } from '../src/nav';
 import { roadFaults } from './road-check';
 import { at, foes, room as roomOf } from './trip-walk';
@@ -218,6 +218,15 @@ describe('the trip', () => {
     floorDisc(w, x, y, 1, EL.water); still(w, 1); expect(doused(w, -1)).toBe(true);
     still(w, 60 * 20); expect(doused(w, -1)).toBe(true);
     floorDisc(w, x, y, 1, EL.fire); still(w, 1); expect(doused(w, -1)).toBe(false);
+  });
+
+  it('Cold puts it out too: a burst or a delayed blast over it, or a freezing fog on it', () => {
+    for (const [els, how] of [[[EL.cold], BTN.weapon], [[EL.cold], BTN.area], [[EL.earth, EL.cold], BTN.area]] as const) {
+      const w = room(1, 'camp'), [x, y] = at(w, 'fire'), off = how === BTN.area ? 5 : 2;
+      put(w, [x - off, y]); for (const el of els) { unlock(w, el, 4); w.seats.runes[el - 1] = 4; } still(w, 1); expect(doused(w, -1)).toBe(false);
+      for (let t = 0; t < 90; t++) step(w, [{ ...NO_INPUT, aimX: how === BTN.area ? Math.round(off / AIM_UNIT) : 0, press0: els[t] ?? 0, buttons: t === 6 ? how : 0 }]);
+      expect(doused(w, -1), `${els} ${how}`).toBe(true);
+    }
   });
 
   it('a stop can be passed by or laid again before the party gets there', () => {

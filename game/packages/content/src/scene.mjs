@@ -1,4 +1,4 @@
-// The agreement check (step 1 of docs/explorations/2026-11-23-stylised-3d.md): what a room's resolved scene shows must be what the sim walks on.
+// The agreement check (step 1 of the plan-to-3D pipeline, tools/pipeline-3d at 82cf2602): what a room's resolved scene shows must be what the sim walks on.
 //
 // A plan-made level has a resolved scene beside it (content/maps/scenes/<room>.json, written by
 // tools/place-plans/vector.py): exact regions with a material and a height, the shapes the 3D view draws. The sim

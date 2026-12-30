@@ -5,7 +5,7 @@ Record: [the engine plan](../explorations/2026-11-22-height-and-outlines.md) · 
 
 ## Where it stands
 
-Phases 1, 2, 4 (minimal), 6 and 7 are on main. Plans now reach the level through the pipeline compiler (`python tools/place-plans/build.py <plan>`: walk report, level, resolved scene, the agreement check), steps 0 to 4 of [the plan-to-3D pipeline](../explorations/2026-11-23-stylised-3d.md). The opening's places will be drawn in stylised 3D from the modular kit ([flexible building](../explorations/2026-11-23-flexible-building.md)), so the pixel-art drawing at height (phase 4 in full) is overtaken for them.
+Phases 1, 2, 4 (minimal), 6 and 7 are on main. Plans now reach the level through the pipeline compiler (`python tools/place-plans/build.py <plan>`: walk report, level, resolved scene, the agreement check), steps 0 to 4 of the plan-to-3D pipeline (`tools/pipeline-3d/index.html`, in git history at 82cf2602). The opening's places will be drawn in stylised 3D from the modular kit ([flexible building](../explorations/2026-11-23-flexible-building.md)), so the pixel-art drawing at height (phase 4 in full) is overtaken for them.
 
 **Levels.** LDtk levels can paint height tiers:
 - a `Height` IntGrid layer: unpainted is tier 0, then `t1` to `t9`, and `stair`;

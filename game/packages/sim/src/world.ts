@@ -21,6 +21,7 @@ import { liveCells, type LiveCells } from './surf-state';
 import { newDirector, type Director } from './director';
 import { newBlazes, type Blazes } from './blazes';
 import type { Carry } from './carry';
+import type { LongFurrow } from './furrow-land';
 import type { Doors } from './doors';
 import type { Yoke } from './furrow-yard';
 import type { Oath } from './oath-king';
@@ -445,7 +446,7 @@ export const EV = {
    * Notes from the evening class (class.ts): `who` of the class casts at (x2, y2) (look: its element); Vidar lets go of his Shield (`amount` 1: it was broken), and has it up again;
    * the bell calls the late ones; he wards himself (look: against what), draws in his Arcane for `amount` s, lets go of it `amount` u wide; chalk lands, `amount` u wide; and he has lost.
    */
-  pupilCasts: 84, vidarOpens: 85, vidarShuts: 86, classBell: 87, vidarWards: 88, vidarGlows: 89, vidarBlast: 90, chalkLands: 91, vidarBroken: 92,
+  pupilCasts: 111, vidarOpens: 112, vidarShuts: 113, classBell: 114, vidarWards: 115, vidarGlows: 116, vidarBlast: 117, chalkLands: 118, vidarBroken: 119,
   /**
    * Notes from the spare sun (sun.ts), at (x, y): mirror `amount` breaks, is set up again; light is about to come down, or, with `amount` 1, he reaches for
    * the pit's; it comes down; he holds the pit's light; it is taken from him; body `who` throws off his hood (`amount`: what he was); the lid lies shut.
@@ -676,7 +677,7 @@ export interface CourtFight { state: Int32Array; stares: Int32Array }
 export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; lamps: Int32Array; seat: Int32Array }
 /** A trip (trip.ts): SS slots per stop, the added ones after the road's own; per added one its spot, plus one, and its crew; steps each kind of enemy is tuned by (FOES x FOE_STATS); how many of a game master's moves have been made (cheats.ts); which of the town's lamps burn; ticks with everybody down; how far along the road anybody has been, 0 to 1; and per body its stop, plus one, and its place in that stop's list. */
 /** (`onward`: ticks the party has stood at a way out, and 1 if it came from another land. `fires`: 1 for each of the room's fires on the ground that Water or Cold has put out) */
-export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; onward: Int32Array; lamps: Uint8Array; heat: Int32Array; fires: Uint8Array; haul: Float64Array; chair: Float64Array; barn: Int32Array; stand: Float64Array; rick: Int32Array; thorns: Int32Array; hold: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
+export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; onward: Int32Array; lamps: Uint8Array; heat: Int32Array; fires: Uint8Array; haul: Float64Array; chair: Float64Array; barn: Int32Array; stand: Float64Array; rick: Int32Array; thorns: Int32Array; hold: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint16Array; place: Uint8Array }
 /**
  * A night camp (night-camp.ts): NS slots; per seat what they do with the evening (CAMP_ACT), the element they attune to, whether they sit by the fire (SIT), are ready to sleep, and have stood still since they sat down (on their way there: the ticks it has taken);
  * per seat what they are about to put down (HOLD), where they point, an x and a y from them each, the buttons of their last tick, and whether their buttons are kept from their wizard until they let go of them;
@@ -1041,6 +1042,8 @@ export interface World {
   ox: Ox | null;
   /** The stag and its herd (stag.ts). */
   stag: Stag | null;
+  /** How far the long furrow's story has got (furrow-land.ts): only its own land has it. */
+  furrow: LongFurrow | null;
   /** The lake that brass arms hold open (lake.ts), and the Landlord in it (landlord.ts): only worlds with them. */
   lake: Lake | null;
   landlord: Landlord | null;
@@ -1353,7 +1356,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

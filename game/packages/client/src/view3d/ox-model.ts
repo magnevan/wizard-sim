@@ -83,6 +83,9 @@ export class OxModel {
   private now: { bend: number; look: number } | null = null;
   private solid = 1;
 
+  /** Has his model come, and does he stand where he is? Until then `yokeAt` lies at the scene's origin. */
+  get drawn(): boolean { return !!this.now; }
+
   constructor() {
     this.yokeAt.position.set(...YOKE_AT);
     void modelLoader().loadAsync(oxUrl).then((g) => {

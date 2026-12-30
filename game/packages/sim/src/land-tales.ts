@@ -9,13 +9,15 @@ import { ARCH } from './archetypes';
 import { HOUR } from './day';
 import type { Saying } from './folk';
 import type { WearId } from './worn';
+import { FURROW_TALE } from './furrow-tale';
+import type { Crew } from './trip-stops';
 
 /** What a crowd says instead of its own; what is left out stays as it was. */
 export interface Told { readonly hands?: Saying; readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`hands`: said before what they give else, whatever they gave before; `tells`: they point the way as they say it)
 /** Who of a stop is still there, by their numbers in its list, what the first of them says as you come near, and what the last ones say as they run. */
-export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; readonly runs: readonly string[] }
-/** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time; `with`: who stands with the party there. */
-export interface Others { readonly who: Readonly<Record<number, number>>; readonly once?: boolean; readonly with?: readonly (readonly [at: string, arch: number])[] }
+export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; /** What the second of them says back, by the line. */ readonly answers?: readonly string[]; readonly runs: readonly string[] }
+/** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time; `all`: everybody a friend adds is this one; `crews`: these for its own; `faces`: Stop.faces; `with`: who stands with the party there. */
+export interface Others { readonly who: Readonly<Record<number, number>>; readonly once?: boolean; readonly all?: number; readonly crews?: readonly Crew[]; readonly faces?: string; readonly with?: readonly (readonly [at: string, arch: number])[] }
 /** Somebody at a stop who has a name: their number in its list, times their kind's own health, and what they say as they notice the party and then as each later crew of theirs does. */
 export interface Lead { readonly n: number; readonly name: string; readonly health: number; readonly says: readonly string[] }
 export interface Tale {
@@ -40,6 +42,7 @@ export interface Tale {
 
 const A = 0, O = 1;
 export const TALES: Readonly<Record<string, Tale>> = {
+  furrow: FURROW_TALE,
   /** Goblins carry people off to a man at the old stones. They signed his book for their wages, and whoever is in it gets up again when he reads it out. */
   taking: {
     opens: 'calm-cart',
@@ -286,7 +289,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
     ends: 'lake',
     // (a brute among those at the doors, who can't have the big bed)
     others: { village: { who: { 4: ARCH.brute, 5: ARCH.shieldbearer } } },
-    leads: { bedbearers: { n: 0, name: 'The goblin at the headboard', health: 1.1, says: ['Mind the legs! There\'s a deposit on this!', "It goes by the window. He SAID there's a window!"] }, oldden: { n: 1, name: 'The goblin on the bed', health: 1.1, says: ["This was a dry den! Forty years dry!", "He took the arms! Let him sink!"] }, lakeknoll: { n: 1, name: 'The goblin at the knoll', health: 1.2, says: ["This is OUR hill! Get your own hill!", "One at a time on the ramp! One at a time!"] }, lakepike: { n: 1, name: 'The archer by the water', health: 1, says: ["Don't stand still! It likes that!", 'It had Uncle Brok! Boots and all!'] }, lakestreet: { n: 0, name: 'The highwayman', health: 1.1, says: ["You there! It's a private street!", "We paid a deposit. In advance! To a goblin!"] }, lakeyard: { n: 3, name: 'The goblin at the yard', health: 1.2, says: ['No viewings today!', "It's let! It's all let!"] } },
+    leads: { bedbearers: { n: 0, name: 'The goblin at the headboard', health: 1.1, says: ["Mind the legs! There's a deposit on this!", "It goes by the window. He SAID there's a window!"] }, oldden: { n: 1, name: 'The goblin on the bed', health: 1.1, says: ["This was a dry den! Forty years dry!", "He took the arms! Let him sink!"] }, lakeknoll: { n: 1, name: 'The goblin at the knoll', health: 1.2, says: ["This is OUR hill! Get your own hill!", "One at a time on the ramp! One at a time!"] }, lakepike: { n: 1, name: 'The archer by the water', health: 1, says: ["Don't stand still! It likes that!", 'It had Uncle Brok! Boots and all!'] }, lakestreet: { n: 0, name: 'The highwayman', health: 1.1, says: ["You there! It's a private street!", "We paid a deposit. In advance! To a goblin!"] }, lakeyard: { n: 3, name: 'The goblin at the yard', health: 1.2, says: ['No viewings today!', "It's let! It's all let!"] } },
     over: ['bedbearers', 'oldden', 'lakeknoll', 'lakepike', 'lakestreet', 'lakeyard', 'village', 'carried', 'overlook', 'callers', 'crossfire', 'bridge', 'brawl', 'ambush'],
     packs: {
       cutters: { who: [0, 1], says: ['This was for shelves. He said there would be shelves.', "Is it dry down there now? Dry dry?"], runs: ['He had my deposit!'] },

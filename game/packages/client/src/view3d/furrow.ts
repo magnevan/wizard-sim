@@ -3,13 +3,17 @@
  * ground or on its hook, and the log fences whole and broken. All of it is read from the world, so a rollback and a late joiner see the same.
  */
 import * as THREE from 'three';
-import { KIND, MAX_BODIES, THING, isOx, moment, logFences, markerOf, oxNow, thingOf, YOKE_PHASE, yokeNow, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, THING, bellTaken, isFurrowLand, isOx, moment, oxHomeAt, logFences, markerOf, oxNow, thingOf, YOKE_PHASE, yokeNow, type World } from '@wizard-sim/sim';
 import bellUrl from '../../../../content/assets/ox/bell.glb?url';
 import { tag } from '../census';
 import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
 import type { Camera3D } from './camera3d';
-import { FernsView } from './furrow-ferns';
+import { FernsView, smooth } from './furrow-ferns';
+import { FurrowBirds } from './furrow-birds';
+import { OldFurrow } from './old-furrow';
+import { FurrowThings } from './furrow-things';
+import type { Glow } from './fx/lights';
 import { hash } from './fx/math';
 import { OxModel } from './ox-model';
 
@@ -22,6 +26,8 @@ const RIM = 0.88, SHINES = 0.35;
 const THICK = 1.7, SEEN = [1.2, 2.6] as const, HIS_BACK = 3.2;
 /** s a broken fence takes to fall. */
 const FALLS = 0.5;
+/** s that all the ferns of a land take to go brown and sink once the ox is home. */
+const SINK = 14;
 /** How high his own ferns get, u, once the yoke is fought: those that creep after his legs are to be told from them, and with the yoke gone they are done. And their most on the road. */
 const TRODDEN = 0.25, GROWN = 5;
 
@@ -31,6 +37,10 @@ export class FurrowView {
   private readonly group = tag(new THREE.Group(), 'props');
   readonly ox = new OxModel();
   private readonly ferns = new FernsView();
+  /** The furrow from before the party came, on a land that has one. */
+  private old: OldFurrow | null = null;
+  private birds: FurrowBirds | null = null;
+  private things: FurrowThings | null = null;
   private most = GROWN;
   private readonly bell = new THREE.Group();
   private readonly hook = new THREE.Group();
@@ -38,7 +48,7 @@ export class FurrowView {
   private readonly wood = new THREE.MeshStandardMaterial({ color: 0x8b6a45, roughness: 1 });
   private readonly line = new THREE.Line3();
 
-  constructor(private readonly parent: THREE.Object3D) {
+  constructor(private readonly parent: THREE.Object3D, private readonly glow: Glow) {
     this.group.name = 'furrow';
     tag(this.ox.group, 'bodies'); tag(this.ferns.group, 'foliage');
     void modelLoader().loadAsync(bellUrl).then(({ scene, asset }) => {
@@ -73,7 +83,10 @@ export class FurrowView {
     this.most += Math.max(-dt * 2.5, ((yokeNow(w)?.phase ?? YOKE_PHASE.waits) === YOKE_PHASE.waits ? GROWN : TRODDEN) - this.most);
     // (and nothing grows through him)
     for (const [x, y] of back) keep.push([x, y, 1.2]);
-    this.ferns.sync(w, alpha, dt, [camera.target.x - at[0].x + back[0][0], camera.target.z - at[0].z + back[0][1]], keep, ground, this.most);
+    const mid = [camera.target.x - at[0].x + back[0][0], camera.target.z - at[0].z + back[0][1]] as const, home = oxHomeAt(w), sunk = home < 0 ? 0 : smooth(0, SINK, t - home / 60);
+    this.ferns.sync(w, alpha, dt, mid, keep, ground, this.most, sunk);
+    if (isFurrowLand(w)) { if (this.old?.def !== w.def) { this.old?.dispose(); this.old = new OldFurrow(w, this.group, ground); } this.old.sync(w, dt, mid, keep, sunk); (this.birds ??= new FurrowBirds(this.group)).sync(t, camera.target, at[0], !bellTaken(w)); } else if (this.old) { this.old.dispose(); this.birds?.dispose(); this.old = this.birds = null; }
+    if (isFurrowLand(w)) (this.things ??= new FurrowThings(this.group, this.glow)).sync(w, t, camera.target, ground, sunk); else this.things?.hide();
     this.fence(w, t, ground);
     const h = markerOf(w.def, 'hook-0');
     this.hook.visible = !!h;
@@ -118,5 +131,6 @@ export class FurrowView {
     });
   }
 
-  hide(): void { this.group.removeFromParent(); }
+  /** Off the ox's room: what a land of his has of its own goes too. */
+  hide(): void { this.group.removeFromParent(); this.old?.dispose(); this.birds?.dispose(); this.old = this.birds = null; }
 }

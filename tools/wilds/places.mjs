@@ -7,6 +7,7 @@ import { SHORE, SQUARE, downAt, layLake } from './lake-ground.mjs';
 import { dist } from './route.mjs';
 import { cheapest, smooth } from './ways.mjs';
 import { layVillage } from './village.mjs';
+import { furrowLay } from './furrow-land.mjs';
 
 const TURN = 2 * Math.PI;
 
@@ -66,6 +67,7 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
   const HOUSES = ['farmhouse', 'barn', 'croft', 'inn', 'corner', 'shed', 'farmhouse', 'tower'], TOWN = ['tallhouse', 'townhouse', 'tallhouse', 'inn', 'tallhouse', 'tower', 'corner'];
 
   const LAY = {
+    ...furrowLay({ put, mark, beside, marks, things, fence, bare, trodden, say, dir }),
     camp(camp) {
       // (`live`: things that are packed up once a land's story is over, view3d/story-things.ts)
       const { gates } = camp, packed = camp.told ? { live: true } : {}, PACKED = ['weapon-rack', 'barrel', 'loot-cart', 'straw-bales'];

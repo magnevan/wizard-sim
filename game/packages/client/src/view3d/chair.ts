@@ -14,10 +14,11 @@ import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
 import type { BodyFx } from './fx/infusion';
 import { smooth } from './patients';
+import { HANGS, HIGH, VILLAGE } from '../scene-times';
 
 export const CHIEF_MODEL = 'goblin-chief';
-/** u: how high the chair is carried, stood on its poles; and how thick they are. */
-const HIGH = 1.15, POLE = 0.09;
+/** u: how thick the poles are that his chair is carried on. */
+const POLE = 0.09;
 /** u from the chair's middle to each pole, outside those who carry it so that both are seen; and how much longer they are than the model. */
 const POLES = { off: 1.45, long: 1.2 };
 /** u from the chair's middle to the edge it falls over by. */
@@ -27,10 +28,6 @@ const SWAY = { every: 1.9, rolls: 0.045, bobs: 0.05 };
 /** s into his throw that the ham leaves his hand (sim CHAIR.windup), and all of the move; then how long he takes to sit down in a sulk, and to give an order. */
 const THROW_S = 1.2, SULKS = 1.6, ORDER = 1.5;
 
-/** The chair hangs where it was carried and nobody has it any more: s in which it turns so that he is seen, at which he looks to one side and the other and one pole drops, and rad it leans by then; and at which it falls with him in it. */
-const HANGS = { turns: 0.7, left: 0.75, right: 1.35, pole: 1.5, ahead: 2, leans: 0.17, falls: 2.45 };
-/** Everybody has come: s at which he gets up; at which the first of them brings a pitchfork down, from each to the next, and at which all do at once; u they lift it and s that takes; rad he looks to each side. */
-const VILLAGE = { up: 0.45, first: 2.15, each: 0.17, all: 4.05, lifts: 0.95, takes: 0.26, looks: 1 };
 /** Which of the two is on, and s into it. */
 const acting = (w: World, more: number): { name: string; t: number } | undefined => { const m = moment(w); return m && (m.name === 'hangs' || m.name === 'village') ? { name: m.name, t: m.t + more / SIM_HZ } : undefined; };
 const ramp = (a: number, b: number, x: number): number => smooth(Math.max(0, Math.min(1, (x - a) / (b - a))));

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { groundFields } from '../src/world/kit-ground';
-import { wildPlantSpots } from '../src/world/wild-plants';
+import { furrowLines } from '../src/view3d/furrow-line';
+import { setPloughed, wildPlantSpots } from '../src/world/wild-plants';
 
 type Fields = NonNullable<ReturnType<typeof groundFields>>;
 /** A lawn 100 u square, 3 m up, its east half under trees, with a road through it (z 40 to 60) and a step 0.5 m down at z 90. */
@@ -44,3 +45,12 @@ it('small flowers stand along a house\'s wall, not in it and not where feet go',
 });
 
 it('they stand in the same places every time', () => { expect(wildPlantSpots(land())).toEqual(wildPlantSpots(land())); });
+
+it('nothing wild stands where the ox has walked over the land', () => {
+  // (the markers count from the room's middle, the plants from its corner)
+  const near = (): number => { const { roots } = wildPlantSpots(land()); return [...Array(roots.length / 3).keys()].filter((i) => Math.abs(roots[i * 3 + 2] - 20) < 4).length; };
+  expect(near()).toBeGreaterThan(0);
+  setPloughed(furrowLines({ w: 100, h: 100, markers: Array.from({ length: 21 }, (_, n) => ({ id: `furrow-${n}`, x: n * 6 - 60, y: -30 })) }));
+  expect(near()).toBe(0);
+  setPloughed([]);
+});

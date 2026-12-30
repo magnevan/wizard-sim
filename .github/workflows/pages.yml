@@ -1,6 +1,6 @@
 # Builds the game and publishes it to GitHub Pages on every push to main, once the checks pass:
 # the typecheck and tests (check.yml) and the browser determinism check (browser-check.yml).
-# A red check leaves the page on its last good build. Beside them it deals the new lands (game/scripts/deal-lands.mjs).
+# A red check leaves the page on its last good build. Beside them it fetches the lands that lands.yml dealt last.
 name: Deploy game to Pages
 
 on:
@@ -13,7 +13,7 @@ permissions:
   pages: write
   id-token: write
 
-# A run takes 25 to 40 minutes and merges can land faster than that, so a running deploy is never cancelled:
+# A run takes about a quarter of an hour and merges can land faster than that, so a running deploy is never cancelled:
 # cancelling it left the page stuck while each merge stopped the one before. It finishes, and only the
 # newest push waits behind it (GitHub drops any older one still waiting).
 concurrency:
@@ -25,12 +25,15 @@ jobs:
     uses: ./.github/workflows/check.yml
   browser-check:
     uses: ./.github/workflows/browser-check.yml
-  # New lands for "A road nobody has walked", from seeds never used before. If this fails the game is published all the same,
-  # and that card goes to one of the prepared roads. why: code/2026-12-26-lands-dealt-at-publish
+  # The lands that go beside the page: the newest that lands.yml dealt, tried again by today's rules, and the kept ones with their weather.
+  # If this fails the game is published all the same, and those cards go to one of the prepared roads. why: code/2026-12-30-lands-dealt-on-a-schedule
   lands:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
     defaults:
       run:
         working-directory: game
@@ -41,60 +44,31 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: game/package-lock.json
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - run: python -m pip install shapely==2.2.0 numpy==2.5.3 scipy==1.18.1 pillow==13.0.0
       - run: npm ci
-      - run: npm run deal:lands -- --count 40 --wide 6 --minutes 14
+      - run: bash scripts/gather-lands.sh
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # (each batch brought a list of its own: one of them all, also for when the check doesn't get to its end)
+      - run: npm run deal:lands -- --index
+        continue-on-error: true
+      - run: npm run deal:lands -- --check
+        continue-on-error: true
+        timeout-minutes: 8
+      # (roads somebody was sent a link to: their addresses keep working, and "A road nobody has walked" never rolls them, so they come after the list is written)
+      - run: shopt -s nullglob; mkdir -p packages/client/public/lands; for f in kept-lands/*.json.gz; do gunzip -c "$f" > "packages/client/public/lands/$(basename "$f" .gz)"; done
+      # (their weather, and that of any land dealt without it, a land to each core; the game has them without if this fails)
+      - run: cd packages/client/public/lands && for f in land*.json; do [ -e "${f%.json}.bin" ] || echo "${f%.json}"; done | xargs -r -P 4 -n 1 node ../../../../../tools/wilds/settle.mjs
+        continue-on-error: true
+        timeout-minutes: 8
       - uses: actions/upload-artifact@v4
         with:
-          name: lands
+          name: page-lands   # (not lands-*: gather-lands.sh would take it for a batch)
           path: game/packages/client/public/lands
-          retention-days: 7
-  # Wide lands for each finished story, a machine for each. What is finished: game/packages/client/src/land-stories.json.
-  # If this fails, a story in the menu goes to its kept land. why: design/2026-12-29-stories-are-easy-to-find
-  stories:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      troubles: ${{ steps.list.outputs.troubles }}
-    steps:
-      - uses: actions/checkout@v4
-      - id: list
-        run: echo "troubles=$(jq -c 'map(.trouble)' game/packages/client/src/land-stories.json)" >> "$GITHUB_OUTPUT"
-  story-lands:
-    needs: stories
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        trouble: ${{ fromJSON(needs.stories.outputs.troubles) }}
-    defaults:
-      run:
-        working-directory: game
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: game/package-lock.json
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - run: python -m pip install shapely==2.2.0 numpy==2.5.3 scipy==1.18.1 pillow==13.0.0
-      - run: npm ci
-      - run: npm run deal:lands -- --count 0 --wide 4 --story ${{ matrix.trouble }} --minutes 14
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lands-${{ matrix.trouble }}
-          path: game/packages/client/public/lands
-          retention-days: 7
+          compression-level: 1
+          retention-days: 1
   deploy:
-    needs: [check, browser-check, lands, story-lands]
+    needs: [check, browser-check, lands]
     if: ${{ !cancelled() && needs.check.result == 'success' && needs.browser-check.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -115,18 +89,8 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          pattern: lands*
-          merge-multiple: true
+          name: page-lands
           path: game/packages/client/public/lands
-      # (each batch brought a list of its own)
-      - run: npm run deal:lands -- --index
-        continue-on-error: true
-      # (roads somebody was sent a link to: their addresses keep working, and "A road nobody has walked" never rolls them)
-      - run: shopt -s nullglob; mkdir -p packages/client/public/lands; for f in kept-lands/*.json.gz; do gunzip -c "$f" > "packages/client/public/lands/$(basename "$f" .gz)"; done
-      # (their weather, and that of any land dealt without it; the game has them without if this fails)
-      - run: node ../tools/wilds/settle.mjs --lands
-        continue-on-error: true
-        timeout-minutes: 9
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

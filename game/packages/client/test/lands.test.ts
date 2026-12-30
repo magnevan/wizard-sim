@@ -1,4 +1,4 @@
-/** The lands dealt when the game is published: which one comes next, and that a land's id does all that a room's name does. */
+/** The lands dealt for the public game: which one comes next, and that a land's id does all that a room's name does. */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';

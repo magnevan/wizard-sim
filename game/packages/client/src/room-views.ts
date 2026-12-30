@@ -22,6 +22,7 @@ import { sledgePrompt } from './sledge-text';
 import { sunPrompt } from './sun-text';
 import { antlersPrompt, stagPrompt } from './stag-text';
 import { oathPrompt } from './oath-text';
+import { bellPrompt } from './bell-text';
 import { askPrompt, nightPrompt } from './night-text';
 
 /** What the HUD lends a mode for its banner (hud-core.ts). */
@@ -83,6 +84,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   sledge: { banner: (k, w, t) => k.prompt(sledgePrompt(w), t) },
   pit: { banner: (k, w, t) => k.prompt(sunPrompt(w), t) },
   oath: { banner: (k, w, t) => k.prompt(oathPrompt(w), t) },
+  bell: { banner: (k, w, t) => k.prompt(bellPrompt(w), t) },
   lengths: { banner: (k, w, t) => k.prompt(lengthsPrompt(w, k.seat()), t) },
   wilds: { banner: () => { /* no waves, and nothing to say: you see what they are at */ } },
   flame: { banner: (k, w, t) => k.prompt(atWork(flamePrompt(w, k.seat()), w, k.seat()), t) },

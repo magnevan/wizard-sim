@@ -41,7 +41,7 @@ const LIMP: readonly string[] = ['fallface', 'fallside'];
 
 /** How far (u) a hit throws the body it kills, by HIT_KIND. */
 const THROW: Readonly<Record<number, number>> = {
-  [HIT_KIND.burst]: 1.2, [HIT_KIND.wave]: 1.2, [HIT_KIND.melee]: 0.8, [HIT_KIND.missile]: 0.8, [HIT_KIND.arc]: 0.3, [HIT_KIND.channel]: 0.4,
+  [HIT_KIND.burst]: 1.2, [HIT_KIND.wave]: 1.2, [HIT_KIND.melee]: 0.8, [HIT_KIND.missile]: 0.8, [HIT_KIND.arc]: 0.3, [HIT_KIND.channel]: 0.4, [HIT_KIND.smash]: 4,
 };
 /** Seconds a blast takes to cross a unit of ground, the scatter on top, and the most a body stands dead for. */
 const SPREAD = 0.022, SCATTER = 0.07, STAND_MAX = 0.16;

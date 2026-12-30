@@ -61,7 +61,7 @@ class Body(Rig):
         if W.max() > 1.5: W /= W.max()
         self.W = np.zeros((len(self.P), len(self.names) + 6)); np.add.at(self.W, (np.arange(len(J))[:, None], J), W); self.W /= self.W.sum(1, keepdims=True)
         v = j['bufferViews'][j['images'][0]['bufferView']]; art = Image.open(io.BytesIO(bytes(self.blob[v['byteOffset']:v['byteOffset'] + v['byteLength']]))).convert('RGB')
-        self.art = np.asarray(art).astype(float) / 255; self.gear = []; self.anims = []
+        self.art = np.asarray(art).astype(float) / 255; self.gear = []; self.empty = []; self.anims = []
         self.key = np.unique(self.P.round(4), axis=0, return_inverse=True)[1].ravel()
         rgb = self.seen()
         self.art = paint(self.art, self.texels(self.P), lambda pick, rounds: self.texels(self.spread(pick(rgb), rounds)[:, None])[..., 0])
@@ -138,6 +138,11 @@ class Body(Rig):
         self.at[f'{name} carrier'], self.at[name] = i, i + 1
         self.gear.append((name, *(get(j, blob, p['attributes'][k]) for k in ('POSITION', 'NORMAL', 'TEXCOORD_0')), get(j, blob, p['indices']).ravel(), blob[im.get('byteOffset', 0):im.get('byteOffset', 0) + im['byteLength']]))
 
+    def carry(self, name, bone):
+        """A place on a bone with nothing at it: the game draws there what he carries in both hands."""
+        i = len(self.j['nodes']); self.j['nodes'].append({'name': name, 'translation': [0, 0, 0], 'rotation': [0, 0, 0, 1]}); self.j['nodes'][self.at[bone]].setdefault('children', []).append(i)
+        self.parent[i], self.at[name], self.rest[i] = self.at[bone], i, [np.zeros(3), np.array([0, 0, 0, 1.]), np.ones(3)]; self.empty.append(name)
+
     def add(self, name, poses, fps=FPS): self.anims.append((name, poses, fps))
 
     def save(self, path, tex=1024):
@@ -160,15 +165,16 @@ class Body(Rig):
         joints = [self.at[b] for b in self.names]; ibm = []
         for i in joints:
             t, q, _ = self.world(self.rest, i); m = np.eye(4); m[:3, :3] = np.array([turned(inverse(q), v) for v in np.eye(3)]).T; m[:3, 3] = -turned(inverse(q), t); ibm.append(m.T.ravel())
-        anims = []
+        anims, slides = [], [self.at[b] for b in getattr(self, 'slides', ())]
         for name, poses, fps in self.anims:
             ts = put(np.arange(len(poses)) / fps, 'SCALAR'); a = {'name': name, 'samplers': [], 'channels': []}
-            for i in [*joints, *(self.at[f'{g[0]} carrier'] for g in self.gear)]:
+            for i in [*joints, *(self.at[f'{g[0]} carrier'] for g in self.gear), *(self.at[n] for n in self.empty)]:
                 q = np.array([p[i][1] for p in poses])
                 for k in range(1, len(q)):
                     if q[k] @ q[k - 1] < 0: q[k] *= -1
                 parts = [('rotation', q, 'VEC4')]
-                if i == self.at['Hips'] or i not in joints: parts.append(('translation', np.array([p[i][0] for p in poses]), 'VEC3'))
+                if i == self.at['Hips'] or i not in joints or i in slides: parts.append(('translation', np.array([p[i][0] for p in poses]), 'VEC3'))
+                if slides and (i not in joints or i in slides): parts.append(('scale', np.array([p[i][2] for p in poses]), 'VEC3'))      # (a thing out of sight is a thing of no size)
                 for part, v, kind in parts: a['samplers'].append({'input': ts, 'output': put(v, kind), 'interpolation': 'LINEAR'}); a['channels'].append({'sampler': len(a['samplers']) - 1, 'target': {'node': i, 'path': part}})
             anims.append(a)
         mats = [{'name': n, 'doubleSided': k == 0, 'pbrMetallicRoughness': {'baseColorTexture': {'index': k}, 'metallicFactor': 0, 'roughnessFactor': 0.85}} for k, n in enumerate(['body', *(g[0] for g in self.gear)])]
@@ -199,8 +205,8 @@ class Cloth:
     def off(p, a, b):
         d = b - a; q = a + d * np.clip((p - a) @ d / (d @ d), 0, 1); v = p - q; n = np.linalg.norm(v); return n, v / max(n, 1e-6)
 
-    def run(self, poses, loop, wind=0, floor=0.03):
-        """Puts the cloak's turns into the poses. `wind`: m/s it is blown back, as he walks."""
+    def run(self, poses, loop, wind=0, floor=0.03, lies=None):
+        """Puts the cloak's turns into the poses. `wind`: m/s it is blown back, as he walks. `lies` (s, s, m): from the one to the other it comes to lie that much further off the legs."""
         rig = self.rig; n = len(poses) - 1 if loop else len(poses); at = []
         for p in poses:
             back, turn, _ = rig.world(p, 'Spine'); since = times(turn, inverse(rig.bind['Spine'][1]))
@@ -211,6 +217,7 @@ class Cloth:
         for f in rounds:
             f0, f1 = ((f % n, f % n + 1) if loop else (max(f - 1, 0), max(f, 0)))
             if loop: f0, f1 = (f - 1) % n, (f - 1) % n + 1
+            off = lies[2] * smooth(lies[0], lies[1], max(f, 0) / FPS) if lies else 0
             for u in np.arange(1, sub + 1) / sub:
                 back = at[f0][0] * (1 - u) + at[f1][0] * u; since = slerp(at[f0][1], at[f1][1], u); limb = {b: at[f0][2][b] * (1 - u) + at[f1][2][b] * u for b in at[f0][2]}
                 rest = {s: back + np.array([turned(since, v - rig.bind['Spine'][0]) for v in c]) for s, c in rig.chain.items()}
@@ -226,7 +233,7 @@ class Cloth:
                             else: c[1] -= e
                         for k in range(1, 4):
                             for a, b in self.LIMBS:
-                                away, way = self.off(c[k], limb[a], limb[b]); r = self.r[a, s, k]
+                                away, way = self.off(c[k], limb[a], limb[b]); r = self.r[a, s, k] + (off if a != 'Hips' else 0)
                                 if away < r: c[k] += way * (r - away)
                             c[k, 1] = max(c[k, 1], floor if k < 3 else max(floor, 0.01 + rig.chain[s][3][1] * (c[2, 1] - c[3, 1]) / self.long[s][2], 0.02 + 0.17 * (c[2, 2] - c[3, 2]) / self.long[s][2]))      # (its hem hangs below its last point, and its sides below its back where it lies)
                     d = now['Left'] - now['Right']; l = np.linalg.norm(d, axis=1, keepdims=True); wide = np.linalg.norm(rig.chain['Left'] - rig.chain['Right'], axis=1, keepdims=True)
@@ -261,10 +268,13 @@ class Doll:
     head (left, down, to the left side), as the world has it; lf, rf (x, y, z, left, toes down) of each foot from where it stands;
     r, l: where each fist is; rp, lp: which way each elbow points; blade (az, el) where what the right fist holds points, and cut (az, el) the way its edge looks;
     horn: 0 at the belt, 1 at the mouth; grab: how far the left fist is from where `l` has it to round the horn;
-    face (az, el), top (az, el): where the shield looks and its top points (Yrsa); lhand (az, el), lthumb (az, el): the left fist's knuckles and thumb, where it holds nothing.
+    face (az, el), top (az, el): where the shield looks and its top points (Yrsa); lhand (az, el), lthumb (az, el): the left fist's knuckles and thumb, where it holds nothing;
+    flung: how far the horn is in the left fist and goes with it;
+    slab (x, y, z), sturn (left, forward, to the left side): the middle of what he carries in both hands and how it is turned, its face ahead; swide, slow: how far from its middle he holds it, out to its edges and down; both: how far his fists are on it from where `r` and `l` have them.
     """
 
     def __init__(self, rig, grips, lifts=None):
+        self.slab = 'slab' if 'slab' in rig.at else None
         self.lifts = lifts      # what the left hand takes from the belt to the mouth: node, its place on the hips and at the head (as the body stands: a point and a turn), the point and the way along it that the fist takes hold of
         self.twist = {}; self.rig = rig; self.grips = grips      # side: (the middle of the fist, the way out of its thumb's side, the way its knuckles look), as the body stands
 
@@ -291,15 +301,22 @@ class Doll:
             for bone, (at, turn) in (('Hips', belt), ('Head', mouth)):
                 t, q, _ = rig.world(p, bone); since = times(q, inverse(rig.bind[bone][1])); ends.append((t + turned(since, at - rig.bind[bone][0]), times(since, turn)))
             at = ends[0][0] * (1 - u) + ends[1][0] * u + np.sin(np.pi * u) * np.array([0.1, 0, 0.14]); turn = slerp(ends[0][1], ends[1][1], u)
+            f = g['flung'].item() if 'flung' in g else 0
+            if f: own = slerp(turn, times(frame(way(*g['lthumb']), way(*g['lhand'])), inverse(frame(along, (1, 0, 0)))), f); at = at * (1 - f) + (g['l'] - turned(own, hold)) * f; turn = own
             t, q, _ = rig.world(p, 'Hips'); i = rig.at[node]; p[i] = [turned(inverse(q), at - t), times(inverse(q), turn), p[i][2]]
             w = g['grab'].item(); g['l'] = g['l'] * (1 - w) + (at + turned(turn, hold)) * w; own = (way(*g['lthumb']), way(*g['lhand'])); round_it = turned(turn, along)
             g['left'] = slerp(frame(*own), frame(round_it, own[1]), w)
+        both = 0
+        if self.slab and 'slab' in g:
+            turn = bend(g['sturn']); t, q, _ = rig.world(p, 'Spine'); i = rig.at[self.slab]; p[i] = [turned(inverse(q), g['slab'] - t), times(inverse(q), turn), p[i][2]]; both = g['both'].item()
+            on = frame(turned(turn, np.array([0, 1, 0.])), turned(turn, np.array([0, 0.15, 1.]))); edges = {s: g['slab'] + turned(turn, np.array([k * g['swide'].item(), -g['slow'].item(), 0])) for s, k in (('Left', 1), ('Right', -1))}
         for side, fist, pole in (('Right', g['r'], g['rp']), ('Left', g['l'], g['lp'])):
             at, thumb, knuckles = self.grips[side]; bind = frame(thumb, knuckles)
             if side == 'Right': want = frame(way(*g['blade']), way(*g['cut']))
             elif 'left' in g: want = g['left']
             elif 'face' in g: want = frame(way(*g['top']), way(*g['face']))
             else: want = frame(way(*g['lthumb']), way(*g['lhand']))
+            if both: want = slerp(want, on, both); fist = fist * (1 - both) + edges[side] * both
             q = times(want, inverse(bind)); wrist = fist - turned(q, np.array(at) - rig.bind[side + 'Hand'][0])
             # the shoulder goes some of the way with an arm that goes up or across
             sh = rig.world(p, side + 'Arm')[0]; to = unit(wrist - sh); s = 1 if side == 'Left' else -1; own = turned(inverse(chest), to)

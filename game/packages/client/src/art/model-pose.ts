@@ -820,7 +820,7 @@ export function pose(inst: Inst, m: Model, p: LivePose, key?: string): void {
   for (let j = 0; j < inst.nBones; j++) { inst.blendNodes[j].quaternion.fromArray(inst.rawQ, j * 4); inst.blendNodes[j].position.fromArray(inst.rawP, j * 3); }
   for (const d of inst.drops) d.rest.decompose(d.node.position, d.node.quaternion, d.node.scale);
   const show = p.props ?? m.meta.show;
-  for (const c of inst.carriers) c.node.visible = !show || show.includes(c.name);
+  for (const c of inst.carriers) { c.node.visible = !show || show.includes(c.name); if (p.props?.includes(c.name) && c.node.scale.x < 0.01) c.node.scale.setScalar(1); }
   if (inst.core) {
     const pulse = Math.sin(fxTime.value * 5);
     const flare = p.move === 'bolt' ? Math.exp(-Math.abs(p.t - m.meta.casts!.bolt.hit) * 10) : 0;

@@ -46,6 +46,8 @@ export const HANDS = {
   /** s until the first after he sets out, and s between two; u past his doors that is far off. */
   first: 4, rests: 7, far: 2.2,
 } as const;
+/** The size of the ring he keeps to while he has none, round the middle of the hollow. */
+const NO_RING = 8;
 export const MOVE = { none: 0, over: 1, round: 2, cut: 3, back: 4, cleave: 5, hands: 6 } as const;
 const MOVES: readonly (Move | null)[] = [null, SWORD.over, SWORD.round, SWORD.cut, SWORD.back, SWORD.cleave, null];
 
@@ -71,11 +73,13 @@ export function kingStops(w: World, king: number, s: number): void { const n = w
 export function kingDone(w: World): void { const { sword: n, swordAt: at } = w.oath!; for (let s = 0; s < MAX_SEATS; s++) if (n[K.seat + s * 2 + 1]) w.bodies.root[s] = 0; n.fill(0); at.fill(0); }
 /** He stands in the middle of his ring, looking `face`, with nothing begun. */
 export function kingWaits(w: World, face: number): void { const { sword: n, swordAt: at } = w.oath!; kingDone(w); at[KA.face] = face; n[K.hands] = T(HANDS.first); }
+/** He looks `face`, whatever else he did. */
+export function kingFaces(w: World, face: number): void { w.oath!.swordAt[KA.face] = face; }
 /** His ring closes round him where he is: its middle is `x, y` from where it was. */
 export function kingShifts(w: World, x: number, y: number): void { const at = w.oath!.swordAt; at[KA.x] -= x; at[KA.y] -= y; }
 
 /** The cast wall between (x, y) and (x2, y2), or -1. */
-function wallBetween(w: World, x: number, y: number, x2: number, y2: number): number {
+export function wallBetween(w: World, x: number, y: number, x2: number, y2: number): number {
   const wl = w.walls, dx = x2 - x, dy = y2 - y, l = len(dx, dy);
   if (l < 1e-6) return -1;
   for (let k = 0; k < MAX_WALLS; k++) {
@@ -85,7 +89,7 @@ function wallBetween(w: World, x: number, y: number, x2: number, y2: number): nu
   }
   return -1;
 }
-function blow(w: World, king: number, how: Move, face: number): void {
+export function blow(w: World, king: number, how: Move, face: number): void {
   const b = w.bodies, x = b.x[king], y = b.y[king], c = cosTurns(face), s = sinTurns(face), met: number[] = [];
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!up(w, i) || !inCone(x, y, face, how.half, how.reach, b.x[i], b.y[i], b.r[i])) continue;
@@ -126,7 +130,7 @@ function tickHands(w: World, king: number): void {
  * `near`: u from his ring's middle that he keeps within, back to there at a walk. `rests`: he is thrown about, reels, or walks out for good. `calls`: he may call the hands.
  */
 export function kingFights(w: World, king: number, o: { loose: boolean; rests: boolean; calls: boolean; near: number; mx: number; my: number; far: number }): void {
-  const { sword: n, swordAt: at } = w.oath!, b = w.bodies, f = formNow(w, FORM.ring)!, held = b.stun[king] > 0 || b.frozen[king] > 0 || b.down[king] > 0;
+  const { sword: n, swordAt: at } = w.oath!, b = w.bodies, f = formNow(w, FORM.ring) ?? { x: o.mx, y: o.my, n: NO_RING }, held = b.stun[king] > 0 || b.frozen[king] > 0 || b.down[king] > 0;
   tickHands(w, king);
   if (o.loose) { at[KA.x] = b.x[king] - f.x; at[KA.y] = b.y[king] - f.y; } // (loose, the rock and the barrow stop him like anybody)
   let x = f.x + at[KA.x], y = f.y + at[KA.y], inside = false, who = -1, near = Infinity;

@@ -8,7 +8,8 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, goesUnder, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World, vidarDone } from '@wizard-sim/sim';
+import { ARCH, KIND, bellShare, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, OATH_PHASE, PERKS, PT, SINK, STATUS, normalHp, oathNow, T, drumStopped, goesUnder, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World, vidarDone } from '@wizard-sim/sim';
+import { PERCH } from './oath-army';
 import { healthCol } from '../edge-marks-core';
 import { DEBT, MENDED, healedNow } from './sunk-ring';
 import { optOn } from '../dev-options';
@@ -26,7 +27,9 @@ export interface MarkView {
 /** The orders view's colour per group. */
 const GROUP_COL = ['#ffd36b', '#7fd0ff', '#ff8a7a', '#9cf09a', '#d8a0ff', '#ffb060', '#80f0e0', '#f0f0f0'];
 
-const FOE_H: Readonly<Partial<Record<number, number>>> = { [ARCH.skeleton]: 2.3, [ARCH.landlord]: 5.6, [ARCH.highwayman]: 2.7, [ARCH.cultist]: 2.4, [ARCH.cultBruiser]: 2.8, [ARCH.cultPriest]: 2.8, [ARCH.necromancer]: 3.8, [ARCH.deadKnight]: 3.8, [ARCH.warlord]: 5, [ARCH.vidar]: 3.2, [ARCH.iceWall]: 3, [ARCH.sunpriest]: 4.5, [ARCH.mirror]: 3.7, [ARCH.king]: 5.6, [ARCH.yrsa]: 4.2, [ARCH.oathKnight]: 3.8, [ARCH.door]: 3, [ARCH.carrier]: 4, [ARCH.hornblower]: 2.4, [ARCH.shade]: 2.6, [ARCH.yoke]: 7.6, [ARCH.yokeRoot]: 2, [ARCH.fern]: 1.9, [ARCH.rootwalker]: 2.6, [ARCH.pod]: 1, [ARCH.rootling]: 1.3, [ARCH.boar]: 1.8, [ARCH.greatBoar]: 2.9, [ARCH.stag]: 4.6, [ARCH.wolf]: 2.6, [ARCH.greyWolf]: 2.6 };
+const FOE_H: Readonly<Partial<Record<number, number>>> = { [ARCH.skeleton]: 2.3, [ARCH.deadDrummer]: 2.7, [ARCH.landlord]: 5.6, [ARCH.highwayman]: 2.7, [ARCH.cultist]: 2.4, [ARCH.cultBruiser]: 2.8, [ARCH.cultPriest]: 2.8, [ARCH.necromancer]: 3.8, [ARCH.deadKnight]: 3.8, [ARCH.warlord]: 5, [ARCH.vidar]: 3.2, [ARCH.iceWall]: 3, [ARCH.sunpriest]: 4.5, [ARCH.mirror]: 3.7, [ARCH.king]: 5.6, [ARCH.yrsa]: 4.2, [ARCH.oathKnight]: 3.8, [ARCH.door]: 3, [ARCH.bellTroll]: 6.8, [ARCH.bellCook]: 3.2, [ARCH.bellGate]: 3.4, [ARCH.bellLeg]: 2.6, [ARCH.bellLink]: 4.6, [ARCH.bellLid]: 2.4, [ARCH.carrier]: 4, [ARCH.hornblower]: 2.4, [ARCH.shade]: 2.6, [ARCH.yoke]: 7.6, [ARCH.yokeRoot]: 2, [ARCH.fern]: 1.9, [ARCH.rootwalker]: 2.6, [ARCH.pod]: 1, [ARCH.rootling]: 1.3, [ARCH.boar]: 1.8, [ARCH.greatBoar]: 2.9, [ARCH.stag]: 4.6, [ARCH.wolf]: 2.6, [ARCH.greyWolf]: 2.6 };
+/** The king stands on top of his barrow (oath-people.ts), or with `leaps` is on his way down from it. */
+export const onTop = (w: World, leaps = false): boolean => { const now = oathNow(w); return !!now && ((leaps && now.phase === OATH_PHASE.down && now.stage === 0) || now.phase === OATH_PHASE.march || (now.phase === OATH_PHASE.climbs && now.stage > 1)); };
 /** A body's drawn height (u, to the top of its head or hat): the models' (view3d/bodies.ts: the wizard 2.7, a goblin 2.1). */
 export function bodyHeight(w: World, i: number): number {
   const k = w.bodies.kind[i];
@@ -36,6 +39,7 @@ export function bodyHeight(w: World, i: number): number {
   if (patientOf(w, i) === OLD) return 3.6; // clear of his face as he lies on the stretcher
   if (sleeperOf(w, i) >= 0) return 2.4;
   const a = w.bodies.arch[i];
+  if (a === ARCH.king && onTop(w)) return FOE_H[a]! + PERCH;
   return a === ARCH.brute || a === ARCH.chief ? 3.4 : a === ARCH.bramble ? 1.6 : a === ARCH.torchbearer ? 1.5 : FOE_H[a] ?? 1.8;
 }
 
@@ -54,16 +58,19 @@ export function barHeight(w: World, i: number): number {
 interface Pop { who: number; x: number; y: number; n: number; heal: boolean; text?: string; t0: number; seed: number; hx: number; hy: number; placed: boolean }
 const POP_LIFE = 0.9;
 
+/** HUD px from the view's top that the king's bar stops at. */
+const TOP = 16;
 /** Does body i show a health bar: hurt, burning or chilled? */
 const barred = (w: World, i: number): boolean => {
   const b = w.bodies, who = patientOf(w, i);
   if (who >= 0 && w.inf!.phase[who] !== PT.down) return false; // the hurt at the well show theirs only while they can be healed
   if (sleeperOf(w, i) >= 0 && !wellFree(w)) return false; // nor before anyone has Life to heal them with
   if (w.bodies.arch[i] === ARCH.drum && drumStopped(w)) return false; // a wreck has no health to show
+  if (b.arch[i] === ARCH.king && oathNow(w)?.phase === OATH_PHASE.climbs && oathNow(w)!.stage === 1) return false; // he is inside his barrow
   if (vidarDone(w, i)) return false; // he kneels there, and nobody fights him any more
   if (goesUnder(w, i)) return false; // it would hang in the air where they stood
   if (lifeHpOf(w, i) > 0) return true; // a Life ward's extra shows for as long as it is worn
-  return b.hp[i] < b.maxHp[i] || b.chill[i] > 0.02 || (b.burn[i] > 0 && b.burnPool[i] > 0);
+  return b.hp[i] < b.maxHp[i] || (bellShare(w, i) ?? 1) < 1 || b.chill[i] > 0.02 || (b.burn[i] > 0 && b.burnPool[i] > 0);
 };
 
 /** How far (px) the health bar over them stands up to clear their ward's arc. */
@@ -133,8 +140,10 @@ export class HudMarks {
       const chill = b.chill[i], burning = b.burn[i] > 0 ? b.burnPool[i] : 0;
       const [sx, sy] = v.at(i), p = v.toHud(sx, sy, barHeight(w, i));
       if (Number.isNaN(p.x)) continue;
-      const own = normalHp(w, i), more = b.maxHp[i] - own, has = Math.max(0, Math.min(own, b.hp[i])), sound = has / own;
-      const wd = b.arch[i] === ARCH.warlord ? 34 : (b.arch[i] === ARCH.brute || b.arch[i] === ARCH.carrier || b.arch[i] === ARCH.chief) && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
+      // (up on his barrow he can be over the view's top, while it is his health they fight for)
+      if (b.arch[i] === ARCH.king && onTop(w)) p.y = Math.max(p.y, TOP);
+      const own = normalHp(w, i), more = b.maxHp[i] - own, has = Math.max(0, Math.min(own, b.hp[i])), sound = bellShare(w, i) ?? has / own;
+      const wd = b.arch[i] === ARCH.warlord ? 34 : (b.arch[i] === ARCH.brute || b.arch[i] === ARCH.carrier || b.arch[i] === ARCH.chief || b.arch[i] === ARCH.bellTroll || b.arch[i] === ARCH.bellCook) && b.kind[i] === KIND.enemy ? 18 : 12, cold = chill > 0.02;
       const x = Math.round(p.x - wd / 2), y = Math.round(p.y) - 7 - archLift(w, i);
       // a Life ward: a thick gold rim round the bar while there is extra health, a thin dull one when it is spent
       if (more > 0 && b.hp[i] <= own + 0.5) X.rect(c, x - 2, y - 2, wd + 4, cold ? 7 : 6, '#94702f');

@@ -11,7 +11,7 @@ import type { BodyFx } from './fx/infusion';
 import { ParticleBatch } from './fx/particles';
 
 /** The most drawn at once; clods and puffs of each; s that the clods lie there before they are gone. */
-const MANY = 16, EACH = 26, LIES = 3.2;
+const MANY = 36, EACH = 26, LIES = 3.2;
 /** Of its climb: the share before anything is seen of it, and by which it is out; u that it starts below the ground; and the stretch of the get-up it goes through (s of the clip): to the knee, from where it stands up as whoever was knocked down does (art/live-pose.ts).
  * `ice`: ticks in which one frozen on the way is brought up to lie on the ground. */
 const UP = { from: 0.16, out: 0.82, deep: 2.1, clip: [RISE.from, RISE.knee], ice: 9 } as const;

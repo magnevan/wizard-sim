@@ -5,7 +5,7 @@
  * one mark, so a wave coming in reads as a few marks, not a fringe of them. `edgeMarks` says what is marked and where;
  * `paintMarks` draws them on a canvas of their own (view3d/hud3d.ts), smooth, in the painted HUD's dress.
  */
-import { ARCH, HAUL_PHASE, SLEDGE_PHASE, SUN_PHASE, isLord, nearSun, nearWar, sunNow, warNow, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, standsBy, hasWay, idles, atWork, lurks, makesOff, sledgeNow, type World, isTorchbearer, normalHp, sinkOf, SINK, vidarDone } from '@wizard-sim/sim';
+import { ARCH, HAUL_PHASE, SLEDGE_PHASE, SUN_PHASE, isLord, nearSun, nearWar, sunNow, warNow, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, standsBy, hasWay, idles, atWork, lurks, makesOff, marches, sledgeNow, type World, isTorchbearer, normalHp, sinkOf, SINK, vidarDone } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 import { DEBT, MENDED, healedNow } from './view3d/sunk-ring';
 
@@ -75,6 +75,8 @@ function threat(w: World, i: number, mine: (seat: number) => boolean): boolean {
 /** Is body i an enemy that a red arrow points to when off screen: a threat (above), and none of those who only wait, work or are after others? */
 export function coming(w: World, i: number, mine: (seat: number) => boolean): boolean {
   const b = w.bodies;
+  // (the levy in their ranks come and go by themselves; whoever drums for them is what to look for)
+  if (marches(w, i) && b.arch[i] !== ARCH.deadDrummer) return false;
   // the old yard's straw, sack and sparring soldiers, the infirmary's vine knots, the drum's bodies, the battery's raiders, the shield fight's runners (their fires show the way), the harbor's goblins at their places and its statues, and those still after the harbor's people: no threat
   return !(b.kind[i] !== KIND.enemy || (w.yard && w.yard.tag[i] !== YTAG.none && w.yard.tag[i] !== YTAG.goblin) || w.inf?.tag[i] || w.battery?.raid[i] || (w.flame && isTorchbearer(w, i)) || drillBody(b.arch[i]) || standsBy(b.arch[i]) || b.arch[i] === ARCH.heap || idles(w, i) || atWork(w, i) || lurks(w, i) || chases(w, i) || vidarDone(w, i)) && threat(w, i, mine);
 }

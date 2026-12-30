@@ -1,6 +1,6 @@
 /**
  * The test room for "The oath" (?room=oath): a bridge that the levy hold with a row of doors, and beyond it King Sverre's hollow,
- * where the first round of his fight is (oath-king.ts, doors.ts).
+ * where he is fought in three rounds (oath-king.ts).
  *
  * enc.state[0] is always 1: whoever falls stays down (sink.ts). why: design/2026-12-29-doors-the-dead-carry
  */
@@ -11,7 +11,8 @@ import { elementName } from './elements';
 import { len } from './geom';
 import type { Mode } from './mode';
 import { newMoment } from './moment';
-import { OATH, OATH_PHASE, isKing, kingShut, kingTakes, newOath, oathForgets, oathNow, oathOn, setOath, tickOath, type OathSite } from './oath-king';
+import { drumWaits, marches } from './oath-march';
+import { OATH, OATH_PHASE, isKing, kingBlocks, kingShut, kingTakes, newOath, oathForgets, oathNow, oathOn, setOath, tickOath, type OathSite } from './oath-king';
 import { getUp } from './rally';
 import { markerOf } from './room';
 import { ROUTE } from './route';
@@ -42,19 +43,19 @@ let site: { readonly def: unknown; readonly at: OathSite } | null = null;
 export function oathSite(w: World): OathSite {
   if (site?.def !== w.def) {
     const m = (id: string): { x: number; y: number } => markerOf(w.def, id)!, mid = m('hollow-0'), rim = m('rim-0');
-    site = { def: w.def, at: { mid, r: len(rim.x - mid.x, rim.y - mid.y), barrow: m('barrow-0'), out: m('out-0') } };
+    site = { def: w.def, at: { mid, r: len(rim.x - mid.x, rim.y - mid.y), barrow: m('barrow-0'), out: m('out-0'), graves: m('graves-0') } };
   }
   return site.at;
 }
 
 const up = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard && !w.bodies.downed[s];
 /** The room as it stands with the party before the bridge, or at `at` with the bridge behind them. */
-function start(w: World, knights = 2, at?: { x: number; y: number }): void {
+function start(w: World, knights = 2, at?: { x: number; y: number }, round = 1): void {
   const b = w.bodies, row = w.oath!.row;
   for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy) b.kind[i] = KIND.none;
   row.fill(0); w.enc.state[0] = 1; forgetFalls(w);
   clearForm(w, FORM.row);
-  setOath(w, oathSite(w), knights, true);
+  setOath(w, oathSite(w), knights, true, round);
   if (at) row[R.phase] = ROW_PHASE.over; else layRow(w);
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) {
     if (b.downed[s]) getUp(w, s, 1);
@@ -126,8 +127,11 @@ export const OATH_MODE: Mode = withDoors({
   runeMax: (_w, _i, id) => ROUTE[elementName(id) as keyof typeof ROUTE],
   regen: () => OATH_ROOM.regen,
   pools: (w) => [w.wilds!, w.moment!, w.oath!],
-  unhurt: (w, i) => i >= MAX_SEATS && kingShut(w, i),
+  unhurt: (w, i) => i >= MAX_SEATS && (kingShut(w, i) || drumWaits(w, i)),
   share: kingTakes,
+  blocks: kingBlocks,
+  planted: (w, i) => marches(w, i) && !(w.bodies.kx[i] || w.bodies.ky[i]),
+  enemies: { restAt: (w, i) => (marches(w, i) ? [w.bodies.x[i], w.bodies.y[i]] : undefined) },
   passes: (w, i) => i < MAX_SEATS && w.bodies.downed[i] > 0 && oathOn(w), // (he steps over whoever lies there, and doesn't push them along before him)
   spares: (w, i) => isKing(w, i),
   onSpawn: oathForgets,
@@ -135,5 +139,7 @@ export const OATH_MODE: Mode = withDoors({
     { id: 'start', name: 'The row on the bridge', apply: () => {} },
     { id: 'king', name: 'The king, two knights', apply: (w) => start(w, 2, near(w, 4)) },
     { id: 'king-5', name: 'The king, all five knights', apply: (w) => start(w, 5, near(w, 4)) },
+    { id: 'king-2', name: 'His army marches', apply: (w) => start(w, 2, near(w, 4), 2) },
+    { id: 'king-3', name: 'He tears off his door', apply: (w) => start(w, 2, near(w, 4), 3) },
   ],
 }, (w, _i, k) => k < OATH_ROOM.row && atBack(w));

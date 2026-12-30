@@ -15,7 +15,7 @@
  * new tick itself, taking it as one step. No Pixi.
  */
 import * as THREE from 'three';
-import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isOx, charging, heaving, shadowless, windupOf, soakOf, type World } from '@wizard-sim/sim';
+import { AI, ARCH, ARCHETYPES, EL, KIND, MAX_BODIES, isBellPlace, isOx, charging, heaving, shadowless, windupOf, soakOf, type World } from '@wizard-sim/sim';
 import { heaveLean } from './wagons';
 import type { RigKind, RigState } from '../art/rig-state';
 import { castPoint, fxTime, instance, litLook, liveMeta, liveNow, model, pose, scopedKey, stringOf, type Inst, type LivePose, type Model, modelReady } from '../art/model-pose';
@@ -42,7 +42,7 @@ export const BODY_SCALE = 17 / 16;
 /** A fallen body lies still this long after its knock-down, then sinks out of sight over DEATH_SINK s. */
 const DEATH_HOLD = 1.6, DEATH_SINK = 0.8;
 /** The dead whose models are of the dead already. */
-const LONG_DEAD: ReadonlySet<number> = new Set([ARCH.skeleton, ARCH.deadKnight]);
+const LONG_DEAD: ReadonlySet<number> = new Set([ARCH.skeleton, ARCH.deadDrummer, ARCH.deadKnight]);
 /** statusTint's wet colour: the 3D bodies show wet as litLook's sheen instead of a tint. */
 const WET_TINT = 0xa8c4ff;
 /** What a shade is darkened by while its goblin's model still loads; from then on view3d/shades.ts draws it. */
@@ -200,7 +200,7 @@ export class Bodies3D {
       // the infirmary's vine knots have no body: the vines over the well and its lines are what you see (and cut).
       // (rootwalkers and their pods: view3d/furrow-foes.ts; the yoke, its roots and its ferns: view3d/furrow-yard.ts)
       // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts, straw bales by view3d/yard-fire.ts, a portal by view3d/enemy-magic.ts, the armillary's loose ring by view3d/court-ring.ts, bees by view3d/fx/goblin-jobs.ts, a war drum by view3d/war-drums.ts, the ox by view3d/ox.ts, the white stag and the wolves by view3d/stag.ts, the wagon's ice by view3d/war-wagon.ts, the cult's mirrors by view3d/sun.ts.
-      if (!b.kind[i] || isOx(real, i) || isStagFoe(b.arch[i]) || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale || b.arch[i] === ARCH.tear || b.arch[i] === ARCH.ring || b.arch[i] === ARCH.lamp || b.arch[i] === ARCH.bees || b.arch[i] === ARCH.wardrum || b.arch[i] === ARCH.iceWall || b.arch[i] === ARCH.mirror || isRootFoe(b.arch[i]) || isDoor(b.arch[i]) || isYokePart(b.arch[i])))) { this.release(i); continue; }
+      if (!b.kind[i] || isOx(real, i) || isStagFoe(b.arch[i]) || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale || b.arch[i] === ARCH.tear || b.arch[i] === ARCH.ring || b.arch[i] === ARCH.lamp || b.arch[i] === ARCH.bees || b.arch[i] === ARCH.wardrum || b.arch[i] === ARCH.iceWall || b.arch[i] === ARCH.mirror || isRootFoe(b.arch[i]) || isDoor(b.arch[i]) || isBellPlace(real, i) || isYokePart(b.arch[i])))) { this.release(i); continue; }
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);
@@ -413,8 +413,8 @@ export class Bodies3D {
     return [l, r];
   }
   /** The middle of body i's right palm (scene u), of one whose hands have fingers, as posed this frame, or null if it isn't drawn as a model. */
-  palm(i: number): THREE.Vector3 | null {
-    const sh = this.shown[i], hand = sh?.inst?.hands?.[1], knuckle = hand?.children.find((o) => /Middle1$/.test(o.name));
+  palm(i: number, left = false): THREE.Vector3 | null {
+    const sh = this.shown[i], hand = sh?.inst?.hands?.[left ? 0 : 1], knuckle = hand?.children.find((o) => /Middle1$/.test(o.name));
     if (!hand || !knuckle || !sh!.holder.visible) return null;
     sh!.inst!.root.updateWorldMatrix(true, true);
     return hand.getWorldPosition(new THREE.Vector3()).lerp(knuckle.getWorldPosition(new THREE.Vector3()), 0.8);

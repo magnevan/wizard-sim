@@ -3,7 +3,7 @@
   "name": "oath",
   "G": 2,
   "land": "chalk",
-  "notes": "The test room for The oath (sim oath.ts, ?room=oath): the bridge the levy hold with a row of doors (row-0 to row-1, behind-0 where more come from), and King Sverre's hollow (hollow-0 its middle, rim-0 on its edge, barrow-0 his door, out-0 the way out). Its hill stands round the north of it only, so that it doesn't hide the floor: from there a dry stone wall (rim-w, rim-e) goes round to the way out. Sim x, y = the scene's u less (44, 60).",
+  "notes": "The test room for The oath (sim oath.ts, ?room=oath): the bridge the levy hold with a row of doors (row-0 to row-1, behind-0 where more come from), and King Sverre's hollow (hollow-0 its middle, rim-0 on its edge, barrow-0 his door, out-0 the way out, graves-0 where he stands before the small barrows on the bank). Its hill stands round the north of it only, so that it doesn't hide the floor: from there a dry stone wall (rim-w, rim-e) goes round to the way out. Sim x, y = the scene's u less (44, 60).",
   "terraces": [
     {"id": "t-hill", "glyph": "T", "name": "the hill round the hollow", "h": 3, "mat": "meadow", "edge": "open", "walk": false},
     {"id": "t-shoulder", "glyph": "L", "name": "the downs south of it, behind the dry stone wall", "h": 0, "mat": "meadow", "edge": "open", "walk": false},
@@ -88,6 +88,7 @@
     {"id": "row-1", "kind": "marker", "at": [21.5, 45.5]},
     {"id": "behind-0", "kind": "marker", "at": [21.5, 56]},
     {"id": "worn-hollow", "kind": "wear", "name": "the floor of the hollow, bare chalk", "w": 44, "pts": [[21.5, 20], [22.5, 20]]},
+    {"id": "graves-0", "kind": "marker", "at": [29.25, 38.7]},
     {"id": "path-0", "kind": "wear", "name": "the white path the levy trod", "w": 7, "pts": [[22, 30], [21.7, 41]]},
     {"id": "path-1", "kind": "wear", "name": "the road down to the bridge", "w": 7, "pts": [[21.5, 46], [21.9, 50], [21.3, 55], [21.6, 58.4]]},
     {"id": "barrow-door", "kind": "vignette", "piece": "dress.stone-doorway", "at": [22, 8.7], "front": "S", "name": "the door of the king's barrow"},
@@ -108,7 +109,7 @@
     {"id": "green-3", "kind": "setpiece", "piece": "setpiece.bush-lilac", "at": [32, 48], "front": "S"},
     {"id": "green-4", "kind": "setpiece", "piece": "setpiece.bush-yellow", "at": [33.5, 54.5], "front": "S"},
     {"id": "green-5", "kind": "setpiece", "piece": "setpiece.tree-thorn", "at": [11, 38.5], "front": "S"},
-    {"id": "green-6", "kind": "setpiece", "piece": "setpiece.bush-lilac", "at": [33, 39], "front": "S"},
+    {"id": "green-6", "kind": "setpiece", "piece": "setpiece.bush-lilac", "at": [36.4, 36.6], "front": "S"},
     {"id": "green-7", "kind": "setpiece", "piece": "setpiece.tree-thorn", "at": [6, 14], "front": "S"},
     {"id": "green-8", "kind": "setpiece", "piece": "setpiece.bush-yellow", "at": [8, 29], "front": "S"},
     {"id": "green-9", "kind": "setpiece", "piece": "setpiece.bush-lilac", "at": [37, 27], "front": "S"},
@@ -131,6 +132,10 @@
     {"id": "stone-1", "kind": "vignette", "piece": "dress.lawn-stone", "at": [29, 53.5], "front": "S", "turn": 70},
     {"id": "stone-2", "kind": "vignette", "piece": "dress.lawn-stone", "at": [17.2, 38.6], "front": "S", "turn": 140},
     {"id": "stone-3", "kind": "vignette", "piece": "dress.lawn-stone", "at": [27.6, 39.3], "front": "S", "turn": 210},
+    {"id": "small-barrow-0", "kind": "vignette", "piece": "dress.stone-tomb", "at": [31.45, 37.65], "front": "S", "turn": 20, "name": "a small barrow below the king's"},
+    {"id": "small-barrow-1", "kind": "vignette", "piece": "dress.stone-tomb", "at": [33.4, 38.65], "front": "S", "turn": 90, "name": "the middle one of them"},
+    {"id": "small-barrow-2", "kind": "vignette", "piece": "dress.stone-tomb", "at": [31.4, 39.35], "front": "S", "turn": 170, "name": "the third"},
+    {"id": "path-2", "kind": "wear", "name": "the way down to the small barrows", "w": 5, "pts": [[22.5, 37.75], [26, 38.5], [31, 38.7]]},
     {"id": "hollow-round", "kind": "round", "name": "the hollow, a true circle", "centre": [22, 20], "r": 12.5, "terrace": "t-hollow"}
   ]
 }

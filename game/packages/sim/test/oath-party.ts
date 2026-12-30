@@ -1,8 +1,9 @@
-/** A scripted party that plays the bridge and the first round of the king's fight the intended way (oath.ts, oath-king.ts): for its tests and for measuring it. */
+/** A scripted party that plays the bridge and the king's fight the intended way (oath.ts, oath-king.ts): for its tests and for measuring it. */
 import {
-  ARCH, BTN, DOOR_IS, EL, FORM, KIND, MAX_SEATS, HANDS, MOVE, N_EL, NO_INPUT, OATH_PHASE, ROW_PHASE, T, doorsNow, formNow, insideRing, kingNow, newBotMemory, oathNow, oathSite, quantize, ringR, rowPhase, step, type BotMemory, type PlayerInput, type World,
+  ARCH, BTN, DOOR_IS, EL, FORM, KIND, MAX_SEATS, HANDS, MOVE, N_EL, NO_INPUT, OATH_PHASE, ROW_PHASE, T, doorsNow, formNow, insideRing, kingNow, marches, newBotMemory, oathNow, oathSite, quantize, ringR, rowPhase, step, type BotMemory, type PlayerInput, type World,
 } from '../src';
 import { markerOf } from '../src/room';
+import { laterWants } from './oath-party-later';
 
 /** Fire; a rock, and then whoever stands bare; soaked, frozen and smashed; or soaked, and Lightning. */
 export type Way = 'fire' | 'earth' | 'frost' | 'spark';
@@ -20,7 +21,7 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
   const b = w.bodies, m = p.minds[s], me = [b.x[s], b.y[s]] as const, now = oathNow(w)!, site = oathSite(w), ring = formNow(w, FORM.ring), king = kingNow(w)!, row = rowPhase(w) === ROW_PHASE.over ? null : formNow(w, FORM.row);
   const has = (...els: number[]): boolean => els.every((el) => w.seats.runes[s * N_EL + el - 1] >= 1);
   const foes: number[] = [];
-  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.skeleton && b.hp[i] > 0 && !doorsNow(w).some((d) => d.who === i)) foes.push(i);
+  for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.skeleton && b.hp[i] > 0 && !marches(w, i) && !doorsNow(w).some((d) => d.who === i)) foes.push(i);
   const f = now.phase >= OATH_PHASE.forms ? ring : row;
   /** The walk to a spot, round the ring and out of reach of its forks. */
   const go = (x: number, y: number): { moveX: number; moveY: number } => {
@@ -36,15 +37,18 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
     return n < 0.4 ? { moveX: 0, moveY: 0 } : { moveX: (dx / n) * 127, moveY: (dy / n) * 127 };
   };
   let move = { moveX: 0, moveY: 0 }, at: readonly [number, number, number] = p.aims[s], cast: Spell | null = null;
-  const mate = [0, 1, 2, 3].find((i) => i !== s && w.seats.active[i] && b.downed[i]), foe = foes.reduce((a, i) => (a < 0 || far(...me, b.x[i], b.y[i]) < far(...me, b.x[a], b.y[a]) ? i : a), -1), fd = foe < 0 ? 99 : far(...me, b.x[foe], b.y[foe]);
+  const mate = [0, 1, 2, 3].find((i) => i !== s && w.seats.active[i] && b.downed[i] && !(now.round > 1 && w.wilds!.out[i])), foe = foes.reduce((a, i) => (a < 0 || far(...me, b.x[i], b.y[i]) < far(...me, b.x[a], b.y[a]) ? i : a), -1), fd = foe < 0 ? 99 : far(...me, b.x[foe], b.y[foe]);
   /** Whoever stands bare behind a door that lies flat. */
   const bare = doorsNow(w).filter((d) => d.is === DOOR_IS.flat && d.who >= 0).map((d) => d.who).sort((a, c) => far(...me, b.x[a], b.y[a]) - far(...me, b.x[c], b.y[c]))[0] ?? -1;
   const harm = (d: number, alone: boolean): Spell | null => (d < 6 && has(EL.fire, EL.arcane) ? [[EL.fire, EL.arcane], BTN.force, 80] : has(EL.arcane, EL.lightning) ? [[EL.arcane, EL.lightning], BTN.force, 80] : has(EL.earth) && alone ? [[EL.earth], BTN.force, 2] : d < 6 && has(EL.lightning) ? [[EL.lightning], BTN.force, 60] : d < 4 && has(EL.fire) ? [[EL.fire], BTN.force, 60] : has(EL.arcane) ? [[EL.arcane], BTN.force, 60] : null);
-  if (now.phase === OATH_PHASE.won) return NO_INPUT;
-  if (b.hp[s] < 50 && has(EL.life)) { cast = [[EL.life], BTN.self, 2]; at = [me[0] + 1, me[1], -1]; }
+  if (now.phase === OATH_PHASE.won || now.phase === OATH_PHASE.ended) return NO_INPUT;
+  const later = laterWants(w, s);
+  if (later?.flees) move = go(later.x, later.y);
+  if (b.hp[s] < 50 && has(EL.life)) { cast = [[EL.life], BTN.self, 2]; at = [me[0] + 1, me[1], -1]; if (later) move = go(later.x, later.y); }
   else if (mate !== undefined && has(EL.life) && fd > 3) { const d = far(...me, b.x[mate], b.y[mate]); move = d > 2.5 ? go(b.x[mate], b.y[mate]) : move; if (d < 4) { cast = [[EL.life], BTN.force, 80]; at = [b.x[mate], b.y[mate], mate]; } }
   else if (now.phase === OATH_PHASE.open && now.king >= 0 && !(fd < 1.8)) { const k = now.king, d = far(...me, b.x[k], b.y[k]); at = [b.x[k], b.y[k], k]; if (d > 6) move = go(b.x[k], b.y[k]); else if (d < 4.6) move = go(2 * me[0] - b.x[k] + (site.mid.x - me[0]) * 0.3, 2 * me[1] - b.y[k] + (site.mid.y - me[1]) * 0.3); if (d < 7.5) cast = harm(d - b.r[k], true); }
-  else if (fd < 5) { at = [b.x[foe], b.y[foe], foe]; cast = harm(fd, true); if (fd < 1.8) move = go(2 * me[0] - b.x[foe], 2 * me[1] - b.y[foe]); }
+  else if (fd < 5) { at = [b.x[foe], b.y[foe], foe]; cast = harm(fd, true); if (fd < 1.8 && !later?.flees) move = go(2 * me[0] - b.x[foe], 2 * me[1] - b.y[foe]); }
+  else if (later) { if (!later.flees) move = go(later.x, later.y); if (later.at >= 0 && later.d < 7.5) { at = [b.x[later.at], b.y[later.at], later.at]; cast = harm(later.d - b.r[later.at], true); } }
   else if (bare >= 0 && now.phase !== OATH_PHASE.open && far(...me, b.x[bare], b.y[bare]) < 8) { at = [b.x[bare], b.y[bare], bare]; cast = harm(far(...me, b.x[bare], b.y[bare]), true); }
   else if (f && now.phase !== OATH_PHASE.open) {
     // out of reach of its forks, spread round it, and with it as it goes

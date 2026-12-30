@@ -5,7 +5,8 @@
  * why: design/2026-12-24-casters-that-cast
  */
 import * as THREE from 'three';
-import { CASTER, EL, EV, MAX_BODIES, MAX_SEATS, castSpec, castTime, elementOf, placeRadius, riftHeldBy, type World } from '@wizard-sim/sim';
+import { CASTER, EL, EV, MAX_BODIES, MAX_SEATS, castRule, castSpec, castTime, elementOf, placeRadius, riftHeldBy, type World } from '@wizard-sim/sim';
+import { CALL } from '../call-times';
 import { crooks } from './fx/foe-casts';
 import type { BodyFx } from './fx/infusion';
 import { TickList } from './fx/tick-list';
@@ -92,7 +93,8 @@ class Patch {
 export function casting(w: World, i: number, alpha = 0): { el: number; warns: number; out: number } | null {
   const t = castTime(w, i, alpha), el = elementOf(w, i);
   if (t === undefined || !el) return null;
-  const s = el === EL.fire ? CASTER.fire : el === EL.cold ? CASTER.cold : el === EL.life ? CASTER.life : CASTER.shield;
+  const s = castRule(w, i);
+  if (!s) return null;
   return { el, warns: Math.min(1, t / s.warns), out: Math.max(0, Math.min(1, (t - s.warns) / 0.2)) };
 }
 
@@ -105,6 +107,19 @@ export function castPose(w: World, i: number, base: BodyFx, alpha: number): Body
   if (c.el === EL.cold) return { ...base, stoop: 0.18 + 0.2 * k, reach: [0.85 * k, 1, 0.45 - 0.5 * k + shake * c.out, 0.25] };
   if (c.el === EL.life) return { ...base, stoop: 0.05, reach: [k, 1, 0.45 + 0.25 * k + shake * c.out, 0.5] };
   return { ...base, stoop: 0.3 * k, reach: [k, 1, 0.2 + shake, 0.7] };
+}
+
+/** Where on his call (its lantern goes up, hangs there, and comes down) the necromancer is as he casts, s: up and held for Life; up, and down as Fire's ground burns; and for Cold down only until it is level before him. */
+const CALLS = { from: 1, up: 1.75, held: 2.45, level: 2.84, done: 3.15 } as const;
+export function lanternPose(w: World, i: number, base: BodyFx, alpha: number): BodyFx | null {
+  const c = casting(w, i, alpha), s = castTime(w, i, alpha) ?? 0, warns = castRule(w, i)?.warns ?? 1;
+  if (!c) return null;
+  const k = c.warns * c.warns * (3 - 2 * c.warns), after = s - warns, { from, up, held, level, done } = CALLS;
+  const raised = from + (held - from) * Math.min(1, k * 1.25);
+  const t = c.el === EL.life ? (after < 0 ? from + (up - from) * k : up + (held - up) * (0.5 - 0.5 * Math.cos(after * 1.6)))
+    : c.el === EL.fire ? (after < 0 ? raised + (CALL.down - held) * Math.max(0, c.warns - 0.8) * 5 : Math.min(done, CALL.down + after))
+    : after < 0 ? raised + (level - held) * Math.max(0, k - 0.8) * 5 : level + 0.012 * Math.sin((w.clock[0] + alpha) * 0.9);
+  return { ...base, move: 'call', t, soft: 0.07 };
 }
 
 /** How far he has levelled his staff at whoever he is about to freeze, 0..1. */

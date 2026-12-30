@@ -74,11 +74,16 @@ export interface Stop {
 /**
  * While any of the dead of his stop stands, what would hurt him hurts the nearest of them. With a round of them beaten he is open for
  * `open` s, or until he is down to that round's share `to` of his health, and then calls the next, who come up out of the ground (a crew
- * that `rises` and follows nobody; the first may follow another). `friends` is how many more come for each friend (none in the first, where `more` has them), `says` what he says once the round is beaten. After the last he has
- * only his own magic. With every wizard past `away` u from him, the round is whole again after `every` s, the last one too, so walking off
- * wins nothing. Everybody stands still as he calls (`moment`). `health`: times his kind's own. why: design/2026-12-28-the-necromancer-in-three-rounds
+ * that `rises` and follows nobody; the first may follow another). `friends` is how many more come for each friend (none in the first, where `more` has them),
+ * and for each step the road before has made the stop bigger, `steps` of one for a round whose dead are strong (all of it unset); `says` what he says once the round
+ * is beaten, and with `mends` he holds a beam of Life on the worst hurt of them now and then (trip.ts MENDS), and says that. With no more than
+ * `then.left` of it standing, and one for each friend, the round's second crew comes. After the last he has only his own magic (trip.ts lastStand). With every
+ * wizard past `away` u from him, and none of the dead within `chase` u of one, the round is whole again after `every` s, the last one too, so walking off
+ * wins nothing. Everybody stands still as he calls (`moment`). `health`: times his kind's own.
+ * why: design/2026-12-28-the-necromancer-in-three-rounds, design/2026-12-30-the-necromancer-mends-his-knights
  */
-export interface Warded { readonly by: number; readonly open: number; readonly health: number; readonly away: number; readonly every: number; readonly rounds: readonly { readonly crew: number; readonly to: number; readonly friends: number; readonly says: string; readonly moment: MomentName }[] }
+export interface Warded { readonly by: number; readonly open: number; readonly health: number; readonly away: number; readonly chase: number; readonly every: number; readonly rounds: readonly WardedRound[] }
+export interface WardedRound { readonly crew: number; readonly to: number; readonly friends: number; readonly steps?: number; readonly mends?: string; readonly then?: { readonly crew: number; readonly left: number; readonly friends: number }; readonly says: string; readonly moment: MomentName }
 /** `n` of the dead who lie at the markers `<id>-grave-<n>`, in a crew. */
 const rising = (id: string, n: number, crew: number): Place[] => Array.from({ length: n }, (_, k) => [`${id}-grave-${k}`, ARCH.skeleton, crew, k % 3 === 2 ? ROUND_YOU : 0]);
 /** Who falls with the one who holds them up (Crew.again binds). */
@@ -201,9 +206,9 @@ export const STOPS: readonly Stop[] = [
   {
     // in the woods, among old stones: the one who woke them. The dead take his wounds for him: those who lie here, then two knights, then everybody who fell
     id: 'barrow', at: 'barrow', out: 'barrow-tied', name: 'the necromancer at the stones', offRoad: true,
-    crews: [{ sees: 11, rounds: true }, { sees: 9, follows: { crew: 0, secs: 4, heard: true } }, { sees: 9, rises: true, follows: { crew: 1, secs: 4 } }, { sees: 12, rises: true }, { sees: 12, rises: true }],
-    warded: { by: 2, open: 6, health: 1.5, away: 26, every: 6, rounds: [
-      { crew: 2, to: 0.8, friends: 0, says: 'Next page. Sir Edric. Sir Osmund. Up you get.', moment: 'knights' }, { crew: 3, to: 0.6, friends: 1, says: 'Everybody, then. From the top.', moment: 'everybody' }, { crew: 4, to: 0, friends: 2, says: "No. There's always a name before mine.", moment: 'alone' },
+    crews: [{ sees: 11, rounds: true }, { sees: 9, follows: { crew: 0, secs: 4, heard: true } }, { sees: 9, rises: true, follows: { crew: 1, secs: 4 } }, { sees: 12, rises: true }, { sees: 12, rises: true }, { sees: 12, rises: true }],
+    warded: { by: 2, open: 6, health: 2.25, away: 40, chase: 14, every: 10, rounds: [
+      { crew: 2, to: 0.8, friends: 0, says: 'Next page. Sir Edric. Sir Osmund. Up you get.', moment: 'knights' }, { crew: 3, to: 0.6, friends: 1, steps: 0.67, mends: "You're coming apart, sir. Hold still.", says: 'Everybody, then. From the top.', moment: 'everybody' }, { crew: 4, to: 0, friends: 2, then: { crew: 5, left: 2, friends: 1 }, says: "No. There's always a name before mine.", moment: 'alone' },
     ] },
     who: [
       ['barrow-guard-0', ARCH.skeleton, 0], ['barrow-guard-1', ARCH.skeleton, 0],
@@ -211,6 +216,8 @@ export const STOPS: readonly Stop[] = [
       ...rising('barrow', 6, 2),
       ['barrow-1', ARCH.deadKnight, 3], ['barrow-3', ARCH.deadKnight, 3],
       ...rising('barrow', 6, 4), ['barrow-1', ARCH.skeleton, 4], ['barrow-3', ARCH.skeleton, 4, ROUND_YOU],
+      // (one of the knights again, and those who lie deepest)
+      ['barrow-3', ARCH.deadKnight, 5], ...rising('barrow', 5, 5),
     ],
     or: [[[2, ARCH.necromancer, EL.fire]]],
     more: [['barrow-1', ARCH.skeleton, 1], ['barrow-grave-3', ARCH.skeleton, 2]],

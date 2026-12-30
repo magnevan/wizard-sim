@@ -6,6 +6,7 @@
  * by the room, like `def`, and never in buffers()).
  */
 import type { Blow } from './blows';
+import type { OwnCasts } from './casters';
 import type { IceSite } from './ice';
 import type { PlayerInput } from './input';
 import type { YokeSite } from './furrow-yard';
@@ -108,6 +109,8 @@ export interface EnemyRules {
   standoff?(w: World, i: number, t: number): [number, number] | undefined;
   /** The spot enemy i keeps to in a fight, whatever it casts and whoever comes: it goes back there when it has been moved. */
   staysAt?(w: World, i: number): [number, number] | undefined;
+  /** Enemy i, no shaman, casts the element it was given by these numbers (casters.ts). */
+  casts?(w: World, i: number): OwnCasts | undefined;
   /** Horn blower i has been heard: one of `arch` comes in at (x, y), and its slot, or -1. Without the hook, spawnEnemy. */
   fetch?(w: World, i: number, arch: number, x: number, y: number): number;
   /** How near an archer comes before it shoots. */

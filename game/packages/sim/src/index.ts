@@ -109,7 +109,7 @@ export { BOAR, boarThorns, clearBoarThorns } from './boars';
 export { GATE, gateNow, gateOpen } from './hold';
 export { HAUL, HAUL_PHASE, haulPhase, held as someoneHeld, sledgeNow } from './carried';
 export { TALES } from './land-tales';
-export { bonds, stopLine, wardedLine, holdsUp, FOES, FOE_STATS, HELP, TRIP, TRIP_MODE, TUNE_STEPS, foeSteps, stopsNow, addSpots as tripSpots, placeAt, isWide as isWideLand, CREWS as TRIP_CREWS, MOVES as TRIP_MOVES, MAX_ADDED, MAX_LAMPS, STOPS, isCalm, STOP_PHASE, foesAt, lampAt as townLamp, lampHeat as townLampHeat, lampLit as townLampLit, doused, lurks, moves as tripMoves, stopPhase, type Stop, type Errand, type FoesAt, type StopNow, stopFights } from './trip';
+export { bonds, stopLine, wardedLine, holdsUp, lastStand, FOES, FOE_STATS, HELP, TRIP, TRIP_MODE, TUNE_STEPS, foeSteps, stopsNow, addSpots as tripSpots, placeAt, isWide as isWideLand, CREWS as TRIP_CREWS, MOVES as TRIP_MOVES, MAX_ADDED, MAX_LAMPS, STOPS, isCalm, STOP_PHASE, foesAt, lampAt as townLamp, lampHeat as townLampHeat, lampLit as townLampLit, doused, lurks, moves as tripMoves, stopPhase, type Stop, type Errand, type FoesAt, type StopNow, stopFights } from './trip';
 export { loadNow, worksAt } from './trip';
 export * from './yard-fire';
 export * from './harbor';

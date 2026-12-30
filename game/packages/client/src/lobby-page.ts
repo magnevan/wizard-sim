@@ -14,7 +14,8 @@ import { broadcastBus } from './net/bus';
 import { Room, party } from './net/lobby';
 import { MAX_MEMBERS, NAME_MAX, cleanCode, cleanName } from './net/room-msg';
 import { newCode, webrtcBus } from './net/webrtc';
-import { inviteLink, loadName, saveName } from './invite';
+import { Nearby } from './net/nearby';
+import { inviteLink, loadName, loadNear, saveName, saveNear } from './invite';
 import { SPOTS, VIEW, onPicture } from './lobby-view';
 import type { LobbyScene } from './lobby-scene';
 
@@ -42,6 +43,7 @@ html, body { overflow: auto; }
 .lb-top { display: flex; flex-wrap: wrap; gap: 6px 20px; justify-content: space-between; align-items: center; padding-bottom: 14px; margin-bottom: 14px; border-bottom: 2px solid #6b3a2c; } .lb-top h2 { margin: 0; }
 .lb-code { font-size: 44px; font-weight: 700; letter-spacing: .2em; color: #ffd860; line-height: 1.1; }
 .lb-note { color: #cdb9a0; font-size: 14.5px; margin: 6px 0 0; } .lb-top .lb-note { flex-basis: 100%; margin: 0; }
+.lb-near { flex-basis: 100%; display: flex; gap: 9px; align-items: center; font-size: 14.5px; cursor: pointer; } .lb-near input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #ffd860; }
 .lb-place { position: relative; margin-bottom: 9px; border-radius: 11px; border: 2px solid #5a3550; background: #190c1d; }
 .lb-place.on { border-color: #ffd860; background: #33183a; box-shadow: 0 0 16px #ffd86044; }
 .lb .lb-place > button { display: flex; gap: 14px; align-items: center; width: 100%; padding: 8px; text-align: left; font-weight: 400; color: #cdb9a0; background: none; border: 0; }
@@ -78,6 +80,10 @@ const asked = /[?&]join=([^&]*)/.exec(location.search)?.[1] ?? '';
 const code = asked === 'new' ? '' : cleanCode(asked);
 const bus = /[?&]net=bc(&|$)/.test(location.search) ? broadcastBus() : webrtcBus();
 const room = new Room(bus, loadName(), SIM_BUILD, { scenario: 'opening' });
+room.near = loadNear();
+/** Rooms on the same network meet over the signalling server, so not between tabs. It stays up into the match, for a friend who comes late. */
+const near = bus.kind === 'webrtc' ? new Nearby(false, () => draw()) : null;
+const showNear = (): void => near?.show(room.isHost && room.near ? { code: room.code, name: room.nameOf(room.host), count: room.members.length, playing: room.playingIn !== '', build: SIM_BUILD } : null);
 let launched = false;
 /** The game's files, fetched while people gather (lobby-ahead.ts). */
 const ahead = new Ahead();
@@ -268,7 +274,7 @@ function draw(): void {
   const at = document.activeElement as HTMLElement | null, down = body.scrollTop;
   const key = at && body.contains(at) ? nameOf(at) : null;
   body.replaceChildren(...panel());
-  if (key) [...body.querySelectorAll('button')].find((b) => nameOf(b) === key)?.focus({ preventScroll: true });
+  if (key) [...body.querySelectorAll<HTMLElement>('button, .lb-near-tick')].find((b) => nameOf(b) === key)?.focus({ preventScroll: true });
   body.scrollTop = down;
   people();
   place();
@@ -284,11 +290,19 @@ function panel(): (HTMLElement | string)[] {
   if (prompted) { const i = el('input'); i.readOnly = true; i.value = inviteLink(room.code); i.addEventListener('focus', () => i.select()); top.append(i); }
   const alone = room.members.length === 1;
   top.append(el('p', 'lb-note', alone && code ? 'Nobody else is here yet. If a friend gave you this code, check it with them.' : 'Friends open the link and they\'re in.'));
+  if (near && room.isHost && (near.up || !room.near)) { // (a hidden room keeps no connection up)
+    const label = el('label', 'lb-near'), tick = el('input');
+    tick.type = 'checkbox'; tick.checked = room.near; tick.className = 'lb-near-tick';
+    tick.addEventListener('change', () => { saveNear(tick.checked); room.setNear(tick.checked); });
+    label.append(tick, 'Friends on this network can join without the code');
+    top.append(label);
+  }
   if (room.playingIn && !room.go) return [top, el('p', '', 'They\'re playing now. You\'ll come in when the host next picks a scenario, or when a seat is free.')];
   return [top, places()];
 }
 
 room.onChange(() => {
+  showNear();
   if (room.status === 'in' && room.code !== asked) {
     // the address is the invite: a reload, or a copy of it, comes back to this room
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&]join=)[^&]*/, `$1${room.code}`)); } catch { /* sandboxed */ }
@@ -304,7 +318,7 @@ const offMatch = bus.on('lobby', (raw, from) => {
   const s = typeof m.room === 'string' && isLand(m.room) ? scenarioNamed(m.room) : SCENARIOS.find((x) => x.room === m.room);
   if (s) launch(s.id);
 });
-addEventListener('pagehide', () => room.leave());
+addEventListener('pagehide', () => { near?.stop(); room.leave(); });
 
 draw();
 void room.enter(code, newCode);

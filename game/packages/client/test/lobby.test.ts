@@ -222,7 +222,7 @@ describe('what a stranger may send', () => {
   });
 
   it('refuses lobby messages of the wrong shape', () => {
-    const ok = { t: 'state', code: 'ABCD', members: [{ id: 'a', name: 'Ada' }], pick: { scenario: 'opening' }, go: false, playing: '' };
+    const ok = { t: 'state', code: 'ABCD', members: [{ id: 'a', name: 'Ada' }], pick: { scenario: 'opening' }, go: false, playing: '', near: true };
     expect(parseRoom(ok)).toEqual(ok);
     const bad = [null, 3, { t: 'hi' }, { ...ok, members: [] }, { ...ok, members: Array(5).fill({ id: 'a', name: 'x' }) }, { ...ok, members: [{ id: 'a', name: 'x'.repeat(99) }] },
       { ...ok, pick: { scenario: 4 } }, { ...ok, go: 1 }, { ...ok, code: 'x'.repeat(99) }, { t: 'no', code: 'ABCD', to: 'a', why: 'rude' }];

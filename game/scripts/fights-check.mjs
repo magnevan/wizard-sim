@@ -118,6 +118,21 @@ async function alone() {
   await until('Did you face that choice?');
   await press('Partly');
   await still('guess');
+  // its log, with a note added to it
+  await press('Log');
+  await until('Made by');
+  if (!/The game changed: /.test(await text()) || !/Rated: looks 4, hard 3, fun 4/.test(await text())) fail(`the log lacks a change or the rating: ${await text()}`);
+  await p.type('.cf .write textarea', 'Easier 2 days later');
+  await press('Save note');
+  await until('Easier 2 days later');
+  await p.waitForFunction(() => document.querySelector('.report-notice')?.textContent.includes('Note not sent'), { timeout: 30000, polling: 100 }).catch(() => fail('the note was not sent'));
+  const note = JSON.parse(gunzipSync(Buffer.from(posted.at(-1).log, 'base64')).toString('utf8'));
+  if (note.noted?.fight !== id || note.noted.words !== 'Easier 2 days later' || note.log) fail(`the note went out wrong: ${JSON.stringify(note.noted)}`);
+  posted.length = 0;
+  await p.evaluate((n) => { const at = 'wizard-sim-fights-unsent'; localStorage.setItem(at, JSON.stringify(JSON.parse(localStorage.getItem(at)).filter((k) => k.id !== n))); document.querySelectorAll('.report-notice').forEach((x) => x.remove()); }, note.id);
+  await still('log');
+  await press('Back');
+  await until('Did you face that choice?');
   await press('Watch it back');
   await p.waitForFunction(() => document.querySelector('.cf-sign span')?.textContent.startsWith('Watching'), { timeout: 20000, polling: 50 });
   // it runs ahead to the walk by itself, in far less than the 3 s they stood there

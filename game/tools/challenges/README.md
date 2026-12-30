@@ -37,6 +37,8 @@ Saving a rating sends an ordinary report ([reports inbox](../../../tools/reports
 
 `npm run fight-log -- [ids]` prints each fight's story in order: its guess, its ratings, the notes on it, and between them the changes to the game that touch it. Read it before you use an old rating.
 
+The player sees the same log in the fights room (the Log button by a fight they have rated) and can add a note there. It arrives as a report whose text begins with `NOTE ON A FIGHT`; `npm run fight-ratings -- <files> --save` puts it in `notes.json`.
+
 - **Notes** are lines of `notes.json`, as many to a fight as there are: what the player said of it in chat (their own words, `by: "the player"`), or what somebody measured or saw. Give `build`, the commit it is about, when you know it. Never change or remove one because the game has moved on: add another.
 - **Changes** are decision records with `fights:` in their head ([how](../../../docs/decisions/README.md)). A rating has the changes its build had, by git's history and not by the clock.
 - **"3 changes since" doesn't mean a rating is wrong.** To see how much they matter, play the fight with scripts on both builds and write the result as a note: `FIGHTS=id WAYS=person,bare N=40` with `try.probe.ts`, here and in a worktree at the rating's commit. That worktree needs a `node_modules` folder with its own `@wizard-sim` links, or it quietly plays today's rules. The scripts cast few kinds of spell, so a change to one they don't use won't show.

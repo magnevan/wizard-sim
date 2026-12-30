@@ -91,6 +91,10 @@ jobs:
         with:
           name: page-lands
           path: game/packages/client/public/lands
+      # (when each change to fights reached main, for the logs in the fights room: tools/challenges/changes.mjs)
+      - run: git fetch -q --filter=blob:none --shallow-since=2026-12-27 origin main
+        continue-on-error: true
+        timeout-minutes: 3
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

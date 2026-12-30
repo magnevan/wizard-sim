@@ -13,7 +13,7 @@ export const drawsTheGame = (path) => DRAWS.some((r) => r.test(path)) && !NEVER.
 const HIDDEN = /<!--[\s\S]*?(?:-->|$)|^[ \t>]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?(`{3,}|~{3,})[^\n]*(?:\n(?![ \t>]*\1)[^\n]*)*(?:\n[^\n]*)?|<(pre|code)\b[^>]*>[\s\S]*?(?:<\/\2>|$)|(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\3(?!`)/gim;
 
 /** The description as GitHub shows it: no comments, no code. */
-const shown = (body) => (body ?? '').replace(/\r/g, '').replace(HIDDEN, (m) => (m.startsWith('<!--') ? '' : 'code'));
+export const shown = (body) => (body ?? '').replace(/\r/g, '').replace(HIDDEN, (m) => (m.startsWith('<!--') ? '' : 'code'));
 
 const BADGE = /shields\.io|\/badge(s)?[./]/i;
 

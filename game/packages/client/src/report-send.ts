@@ -8,6 +8,7 @@
  */
 import { BUILD_COMMIT, SIM_BUILD } from './build-id';
 import type { FightRating } from './challenge-run';
+import type { FightNote } from './fight-log';
 import type { LegFile, MatchLogFile, Note } from './match-log';
 
 /** Where reports are posted. With '' the box opens a GitHub issue instead. */
@@ -33,7 +34,7 @@ export interface About {
   load?: string;
 }
 
-export interface ReportFile { kind: 'wizard-sim-report'; v: 1; id: string; note: string; made: string; commit: string; sim: string; about: About; log: MatchLogFile | null; /** The answers about one of the fights to rate (challenge-run.ts); tools/challenges/ratings.mjs collects them. */ rated?: FightRating }
+export interface ReportFile { kind: 'wizard-sim-report'; v: 1; id: string; note: string; made: string; commit: string; sim: string; about: About; log: MatchLogFile | null; /** The answers about one of the fights to rate (challenge-run.ts); tools/challenges/ratings.mjs collects them. */ rated?: FightRating; /** A note on one of those fights, by itself. */ noted?: FightNote }
 
 /** Short enough to say aloud, and its first part sorts by time. */
 export const newReportId = (now = Date.now()): string => `R-${Math.floor(now / 1000).toString(36)}-${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`;

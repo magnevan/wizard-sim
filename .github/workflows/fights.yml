@@ -1,0 +1,36 @@
+# A pull request that rewrites the rules fights are played by tags a decision record with what it touches, or says why no fight changed.
+# The rule and its messages are in tools/fight-changes/rule.mjs. Runs only when the sim or the rules change, and again when the description is edited.
+name: Fights
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited]
+    paths:
+      - 'game/packages/sim/src/**'
+      - 'game/packages/rules/src/**'
+      - 'tools/fight-changes/**'
+      - 'tools/pr-pictures/rule.mjs'
+      - '.github/workflows/fights.yml'
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: fights-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  fights:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/fight-changes
+            tools/pr-pictures
+      - run: node --test tools/fight-changes/fight-changes.test.mjs
+      - run: node tools/fight-changes/check.mjs ${{ github.event.pull_request.number }}
+        env:
+          GH_TOKEN: ${{ github.token }}

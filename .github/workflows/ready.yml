@@ -5,7 +5,7 @@ name: Ready
 
 on:
   workflow_run:
-    workflows: ['Check', 'Net check', 'Browser check', 'Frame cost', 'Pictures', 'Motion check', 'Regen check']
+    workflows: ['Check', 'Net check', 'Browser check', 'Frame cost', 'Pictures', 'Motion check', 'Regen check', 'Fights']
     types: [completed]
   # (the hold label counts at once, also on a PR that is already green)
   pull_request_target:

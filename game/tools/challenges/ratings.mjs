@@ -1,7 +1,7 @@
 // Collects the ratings of made fights from reports and sets them beside their builders' guesses.
 // Usage: npm run fight-ratings -- [report files or folders ...] [--save]
 //   files: a report's .json.gz as it lies in the reports inbox, its base64 (as a Drive download gives it), or plain JSON
-//   --save: adds the new ones to tools/challenges/ratings.json, the record builders read before they guess
+//   --save: adds the new ones to tools/challenges/ratings.json, the record builders read before they guess, and notes sent by themselves to notes.json
 // With no files it prints that record. How to read it: tools/challenges/README.md
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -17,11 +17,14 @@ const num = (n) => (Number.isFinite(n) ? n : 0);
 /** Text without control characters but its line ends; a comment is up to WORDS_MAX long (challenge-run.ts). */
 const words = (s) => String(s ?? '').replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n]|\p{Cf}/gu, ' ').slice(0, 20000);
 /** Reports come from anyone: only the known fields are taken, each of the right kind. */
-function ratingIn(path) {
+function open(path) {
   let b = readFileSync(path);
   if (b[0] !== 0x1f && !b.subarray(0, 64).toString('latin1').trim().startsWith('{')) b = Buffer.from(b.toString('latin1'), 'base64');
   if (b[0] === 0x1f) b = gunzipSync(b, { maxOutputLength: 64 << 20 });
-  const r = JSON.parse(b.toString('utf8')), q = r?.rated;
+  return JSON.parse(b.toString('utf8'));
+}
+function ratingIn(r) {
+  const q = r?.rated;
   if (r?.kind !== 'wizard-sim-report' || !q) return null;
   if (!/^[a-z0-9-]{1,60}$/.test(q.id) || !/^[0-9a-f]{8}$/.test(q.setup) || !/^R-[a-z0-9]{4,10}-[a-z0-9]{4}$/.test(r.id) || !whole(q.hard, 1, 5) || !whole(q.fun, 1, 5) || !whole(q.looks, 0, 5)) throw new Error('its rating is malformed');
   return {
@@ -31,12 +34,30 @@ function ratingIn(path) {
   };
 }
 
+/** A note on a fight sent by itself from the game (challenge-panel.ts). */
+function noteIn(r) {
+  const n = r?.kind === 'wizard-sim-report' ? r.noted : null;
+  if (!n) return null;
+  if (!/^[a-z0-9-]{1,60}$/.test(n.fight) || !/^R-[a-z0-9]{4,10}-[a-z0-9]{4}$/.test(r.id) || Number.isNaN(Date.parse(n.at)) || !words(n.words).trim()) throw new Error('its note is malformed');
+  return { fight: n.fight, at: new Date(n.at).toISOString(), ...(/^[0-9a-f]{7,40}(\+changes)?$/.test(r.commit) ? { build: r.commit } : {}), by: 'the player', words: words(n.words).trim(), report: r.id };
+}
+
+const notesFile = join(here, 'notes.json'), notes = JSON.parse(readFileSync(notesFile, 'utf8')), hadNotes = notes.length;
 const kept = existsSync(record) ? JSON.parse(readFileSync(record, 'utf8')) : [], all = new Map(kept.map((r) => [r.report, r]));
 for (const f of files) {
-  try { const r = ratingIn(f); if (r) all.set(r.report, r); } catch (err) { console.error(`${f}: passed over, ${err.message}`); }
+  try {
+    const file = open(f), r = ratingIn(file), n = noteIn(file);
+    if (r) all.set(r.report, r);
+    if (n && !notes.some((x) => x.report === n.report)) notes.push(n);
+  } catch (err) { console.error(`${f}: passed over, ${err.message}`); }
 }
 const list = [...all.values()].sort((a, b) => (a.at < b.at ? -1 : 1));
-if (args.includes('--save')) { writeFileSync(record, `[\n${list.map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n]\n`); console.log(`${list.length - kept.length} new, ${list.length} in ${record}\n`); }
+// (their words go into the public game with --save: read them first)
+for (const n of notes.slice(hadNotes)) console.log(`note on ${n.fight}  ${n.report}\n    "${n.words.replace(/\n/g, '\n     ')}"`);
+if (args.includes('--save')) {
+  writeFileSync(notesFile, `[\n${notes.map((n) => `  ${JSON.stringify(n)}`).join(',\n')}\n]\n`);
+  if (notes.length > hadNotes) console.log(`${notes.length - hadNotes} new notes in ${notesFile}: npm run fight-log`);
+  writeFileSync(record, `[\n${list.map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n]\n`); console.log(`${list.length - kept.length} new, ${list.length} in ${record}\n`); }
 
 const server = await createServer({ root: join(here, '../..'), logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom' });
 try {

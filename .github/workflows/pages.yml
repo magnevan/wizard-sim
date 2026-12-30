@@ -13,7 +13,7 @@ permissions:
   pages: write
   id-token: write
 
-# A run takes 6 to 9 minutes and merges can land faster than that, so a running deploy is never cancelled:
+# A run takes 25 to 40 minutes and merges can land faster than that, so a running deploy is never cancelled:
 # cancelling it left the page stuck while each merge stopped the one before. It finishes, and only the
 # newest push waits behind it (GitHub drops any older one still waiting).
 concurrency:
@@ -97,7 +97,7 @@ jobs:
     needs: [check, browser-check, lands, story-lands]
     if: ${{ !cancelled() && needs.check.result == 'success' && needs.browser-check.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -132,5 +132,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: game/packages/client/dist
+      # GitHub sometimes refuses a good build within seconds ("Deployment failed, try again later."), so it gets three tries.
+      # Only the last one can fail the run. why: code/2026-12-30-publish-tries-three-times
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: ${{ steps.deployment.outcome == 'failure' }}
+        run: sleep 60
+      - id: second
+        if: ${{ steps.deployment.outcome == 'failure' }}
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: ${{ steps.second.outcome == 'failure' }}
+        run: sleep 300
+      - if: ${{ steps.second.outcome == 'failure' }}
         uses: actions/deploy-pages@v4

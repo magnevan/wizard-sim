@@ -177,8 +177,13 @@ describe('the long furrow', () => {
     const up = [...w.bodies.kind.keys()].filter((i) => onLoad(w, i)); expect(up.length).toBe(2);
     for (const i of up) expect(Math.hypot(w.bodies.x[i] - m[0], w.bodies.y[i] - m[1])).toBeLessThan(1);
     const hp = up.map((i) => w.bodies.hp[i]), go = (n: number, p: Partial<PlayerInput>): void => { for (let t = 0; t < n; t++) { w.bodies.x[0] = from[0]; w.bodies.y[0] = from[1]; w.bodies.stun[0] = 0; tick(w, quantize({ ...NO_INPUT, aimX: 0, aimY: (m[1] - from[1]) / AIM_UNIT, ...p })); } };
-    go(1, { press0: EL.fire }); go(1, {}); go(1, { press0: EL.fire }); go(1, {}); go(90, { buttons: BTN.force }); go(10, {});
-    up.forEach((i, n) => expect(w.bodies.hp[i]).toBeLessThan(hp[n])); expect(loadBurnt(w)).toBeGreaterThan(0);
+    go(1, { press0: EL.fire }); go(1, {}); go(1, { press0: EL.fire }); go(1, {}); let hit = false;
+    for (let t = 0; t < 90 && loadBurnt(w) < 0; t++) { go(1, { buttons: BTN.force }); hit ||= up.every((i, n) => w.bodies.hp[i] < hp[n]); }
+    expect(hit).toBe(true); expect(loadBurnt(w)).toBeGreaterThan(0); // (the spray reached them before the load went up)
+    // one of them burning is enough, with no fire on the ground
+    const v = land(1, WHOLE); hold(v, from, 1); const [i] = [...v.bodies.kind.keys()].filter((q) => onLoad(v, q)); let threw = false;
+    hold(v, from, 5, () => { for (let k = 0; k < v.missiles.alive.length; k++) threw ||= !!v.missiles.alive[k] && v.missiles.owner[k] === i; }); expect(threw).toBe(true); expect(loadBurnt(v)).toBe(-1);
+    hold(v, from, LONG_FURROW.catches + 0.2, () => { v.bodies.burn[i] = 30; }); expect(loadBurnt(v)).toBeGreaterThan(0);
   });
   /** Those of a stop who stand, by kind. */
   const those = (w: World, stop: string, arch: number): number[] => [...w.bodies.kind.keys()].filter((i) => w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 && w.bodies.arch[i] === arch && STOPS[w.trip!.stop[i] - 1]?.id === stop);

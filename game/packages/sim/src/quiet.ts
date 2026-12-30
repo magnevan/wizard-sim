@@ -1,7 +1,7 @@
 /**
- * Quiet stretches: nothing is going on, so a lost connection may cost less than it does in a fight. Three things go by it.
+ * Quiet stretches: nothing is going on, so a lost connection may cost less than it does in a fight. Two things go by it.
  * A page plays on for longer while a friend is silent (net rollback.ts `quiet`), and a player who comes back after a drop
- * stands where they had walked meanwhile (comeBack, the cheat 'back'). And Concentration comes back faster (step.ts, CASTING.concQuiet).
+ * stands where they had walked meanwhile (comeBack, the cheat 'back'). What comes back in a fight goes by fighting.ts instead.
  * why: design/2026-12-28-dropped-in-a-quiet-stretch
  */
 import { AMBUSH_PHASE } from './ambush';

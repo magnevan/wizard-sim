@@ -11,6 +11,7 @@ import { EL, N_EL } from './elements';
 import { wardGeneral, wardPoints } from './guards';
 import { drainShield, wardResist } from './walls';
 import { mirrored } from './worn';
+import { metInFight } from './fighting';
 import { WARD, WARD_SLOTS, wearPlace, wornAt, wearerAt, type World } from './world';
 
 /** The Seats.wardBy of a ward lent by the ground you stand on (old-stone.ts): no seat's, and not -1 either, any other ward nobody keeps up. */
@@ -78,6 +79,7 @@ export interface Bill { on: number; a: Answer; held: number; got: number; kept?:
 /**
  * The wards that answered pay between them: a general one for each point held off, an elemental one for each point that got
  * through, out of its caster's Concentration. One that nobody holds (Charm's) wears out on its own cushion instead.
+ * A caster whose ward pays for an enemy's (`src`) blow is in a fight.
  */
 export function payWards(w: World, bills: Bill[], src = -1): void {
   const s = w.seats;
@@ -86,7 +88,7 @@ export function payWards(w: World, bills: Bill[], src = -1): void {
     if (!n || (held <= 0 && got <= 0)) continue;
     for (const by of a.by) {
       if (kept > 0) w.tally?.held(w, on, by, kept / n, a.points ? 'element' : 'ward', src);
-      if (by >= 0) { drainShield(w, by, (mirrored(w, by) * (a.points ? CASTING.wardSpecific * got : CASTING.wardGeneral * held)) / n); continue; }
+      if (by >= 0) { metInFight(w, src, by); drainShield(w, by, (mirrored(w, by) * (a.points ? CASTING.wardSpecific * got : CASTING.wardGeneral * held)) / n); continue; }
       const k = wardsOn(w, on).find((j) => s.wardBy[j] < 0) ?? -1;
       if (k >= 0 && (s.wardHp[k] -= held / n) <= 0) endWard(w, k);
     }

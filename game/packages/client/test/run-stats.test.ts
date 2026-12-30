@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  ARCH, BTN, EL, KIND, MAX_SEATS, NO_INPUT, botInput, createWorld, elementId, hashWorld, newBotMemory, quantize, spawnEnemy, step,
+  ARCH, BTN, EL, KIND, MAX_SEATS, NO_INPUT, botInput, createWorld, elementId, hashWorld, newBotMemory, quantize, restore, snapshot, spawnEnemy, step, tickOf,
   type PlayerInput, type Tally, type World,
 } from '@wizard-sim/sim';
 import { RunStats } from '../src/run-stats';
@@ -135,6 +135,18 @@ describe("a run's statistics", () => {
     expect(run.data.seats[0]!.spells.Heal.runes).toBe(1);
   });
 
+  it('take a sword drawn long before the fight into it, once it hits', () => {
+    const { w, run } = pair();
+    w.bodies.x[1] = 40;
+    cast(w, run, ['sigil', 'fire'], BTN.weapon, 1, 1, 420);
+    const s = run.data.seats[0]!, at = Object.values(s.spells).find((x) => x.shape === 'weapon')!;
+    expect(at.fought).toBe(0);
+    spawnEnemy(w, ARCH.brute, 1.6, 0);
+    cast(w, run, [], BTN.force, 1, 1, 60);
+    expect(at.damage).toBeGreaterThan(0);
+    expect([at.fought, s.foughtWith[EL.fire]]).toEqual([1, 1]);
+  });
+
   it('tell casts in a fight from casts between fights', () => {
     const { w, run } = pair();
     w.bodies.x[1] = 40;
@@ -241,5 +253,28 @@ describe("a run's statistics", () => {
     b.hp[0] = 1;
     until(() => me().falls.length > 0);
     expect(me().falls[0]).toMatchObject({ arch: ARCH.brute, bare: 0 });
+  });
+
+  it('count the same when ticks are guessed, taken back and stepped again', () => {
+    const { w } = pair(), other = pair().w, plain = new RunStats(), taped = new RunStats(true);
+    for (const x of [w, other]) for (const y of [-1, 0, 1]) spawnEnemy(x, ARCH.brute, 2.5, y);
+    other.tally = taped; w.tally = plain;
+    const at = (k: number): PlayerInput[] => [quantize({ ...NO_INPUT, press0: k % 90 === 5 ? elementId('fire') : k % 200 === 60 ? elementId('shield') : 0, buttons: k % 90 > 20 && k % 90 < 60 ? BTN.force : k % 200 === 80 ? BTN.self : 0, aimX: 2.5, aimY: 0 }), NO_INPUT];
+    for (let k = 0; k < 900; k += 5) {
+      const back = snapshot(other);
+      // (guesses: the other input, and a step too many)
+      for (let j = 0; j < 7; j++) { taped.tickBegins(tickOf(other)); step(other, [NO_INPUT, at(k + j)[0]]); taped.after(other); }
+      restore(other, back);
+      for (let j = 0; j < 5; j++) {
+        step(w, at(k + j)); plain.after(w);
+        const t = tickOf(other);
+        taped.tickBegins(t); step(other, at(k + j)); taped.after(other); taped.confirmed(t);
+      }
+    }
+    expect(plain.data.seats[0]!.casts).toBeGreaterThan(3);
+    expect(plain.data.seats[0]!.taken).toBeGreaterThan(0);
+    expect(taped.data.ticks).toBe(900 - 60);
+    taped.confirmed(tickOf(other) - 1, 0);
+    expect(taped.end()).toEqual(plain.end());
   });
 });

@@ -227,14 +227,17 @@ export class PaintedHud {
 
   /** Scales the box to the window; returns where it lies with the numbers left of it (CSS px), and `k`, what the wide pieces about it (a prompt, a device's bar) are drawn at. */
   resize(sw: number, sh: number): HudBox {
-    const k = Math.max(MIN_SCALE, Math.min((sw * SHARE_W) / WIDE, (sh / 1080) * KIT)), s = k / KIT;
-    const w = ROOT_W * s, h = (ROOT_H + this.under) * s, x = Math.round(sw / 2 - (KEYS.x + KEYS_W / 2) * s); // (the keyboard is what stands in the middle)
+    const all = ROOT_W - NUMS.x, upright = this.watched && sw < sh;
+    const k = upright ? (sw * SHARE_W * KIT) / all : Math.max(MIN_SCALE, Math.min((sw * SHARE_W) / WIDE, (sh / 1080) * KIT)), s = k / KIT;
+    const w = ROOT_W * s, h = (ROOT_H + this.under) * s, x = Math.round(sw / 2 - (upright ? NUMS.x + all / 2 : KEYS.x + KEYS_W / 2) * s); // (the keyboard is what stands in the middle)
     this.root.style.transform = `translate(${x}px, ${-this.under * s}px) scale(${s})`;
     this.tipLies = null;
     this.box = { x, y: sh - h, w, h, k };
     return { ...this.box, x: x + NUMS.x * s, w: w - NUMS.x * s };
   }
 
+  /** It is only watched, in a recording (src/recording/): no tip about rearranging runes, and on a screen held upright it takes the whole width. */
+  watched = false;
   /** Base px kept free under the HUD for the bar of how rested you are (rest-bar.ts); it counts as part of the HUD's box. */
   under = 0;
 
@@ -314,7 +317,7 @@ export class PaintedHud {
     this.wards.update(w, i, ROW.x + ROW.w - from, this.bindings.width > 0);
     this.mode = info.mode;
     if (this.hintOn && !this.quiet()) { this.hintOn = false; this.hint.classList.remove('on'); }
-    if (runes > 2 && !shieldStory(w) && !(w.def.id === 'opening' && leadPhase(w, WEST_LEAD) !== LEAD_PHASE.there)) this.tip(t);   // with one or two there is nothing to rearrange yet; the flame room keeps its screen to the fire, and the opening to its story until its end
+    if (!this.watched && runes > 2 && !shieldStory(w) && !(w.def.id === 'opening' && leadPhase(w, WEST_LEAD) !== LEAD_PHASE.there)) this.tip(t);   // with one or two there is nothing to rearrange yet; the flame room keeps its screen to the fire, and the opening to its story until its end
   }
 }
 

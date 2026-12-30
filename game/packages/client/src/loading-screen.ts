@@ -106,6 +106,8 @@ export class LoadingScreen {
   }
 
   get visible(): boolean { return this.shown; }
+  /** How far this load is, 0 to 1. */
+  get done(): number { return this.shown ? this.at : 0; }
 
   /** Cover the game now, loading `title` (a room's name); `travel`: they are walking there from another land. */
   show(title: string, travel = false): void {

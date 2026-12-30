@@ -17,6 +17,8 @@ topic: Sim and determinism
 
 **Protection is told by what stopped the blow, not by casts**: a plain ward, an elemental one, floating rocks, a raised guard, a parry, a wall. Beside it stand how much of the fighting each was worn, what hurt with nothing in the way, how long before a fall the last cover ended, and saves: a wizard left standing with less health than their protection had kept off in the 5 s before, looked at as it stops a blow. A Life ward stops nothing, so it isn't cover.
 
+**In a match only confirmed ticks count.** A tick is stepped on guessed inputs and stepped again when they were wrong, and each time tells everything anew. So the count puts what it is told on a tape, by tick; a tick that begins again starts its own piece anew, and a piece is counted once its inputs are known and it is a second old. The page after a land ([design](../design/2026-12-30-the-page-after-a-land.md)) is made from that, by each player's page for itself, with nothing sent.
+
 **Rejected.** Carrying a cast's number through every missile, wall, aura and burn: exact, but new state in every pool, sent over the network and hashed, for a mix-up that needs two casts of the same elements in flight. Reading it all from events: they show, they don't account, and some harm has none.
 
 **Limits.**
@@ -28,6 +30,6 @@ topic: Sim and determinism
 - A fight is anybody's: a heal while a friend fights far off counts as in one.
 - Two weapons of the same elements, or a turret and its twin, are one to the count.
 - Harm a boss passes to another body (the necromancer's dead, the chair's bearers) stays with the spell that did it; what he is given back is taken off again.
-- A step replayed after a rewind tells everything again. A live count in an online match has to take confirmed ticks only, as the match log does. That is for when the screen is built.
+- Who joins a match, or loads its page anew, counts from there on, so their page tells less than the others'.
 
 **Checked** by playing three co-op lands and one of 49 minutes again, comparing each body's health with what was told, tick by tick (`client/test/run-stats.test.ts` does it for a small fight).

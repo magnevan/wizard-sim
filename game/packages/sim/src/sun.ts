@@ -181,7 +181,7 @@ function burns(w: World, x1: number, y1: number, x2: number, y2: number): void {
 /** Light eats at wall k that stops it, at (x, y): rock and ice by what they stand, a barrier by its holder's Concentration. */
 function eats(w: World, k: number, x: number, y: number): void {
   if (k < 0 || k >= MAX_WALLS) return;
-  damageWall(w, k, ((isField(w, k) ? CASTING.concMax / CASTING.barrierBlow : w.walls.maxHp[k]) * SUN.beam.every) / SUN.beam.eats, 0, x, y);
+  damageWall(w, k, ((isField(w, k) ? CASTING.concMax / CASTING.barrierBlow : w.walls.maxHp[k]) * SUN.beam.every) / SUN.beam.eats, 0, x, y, 0, 0, st(w)[S.priest] - 1);
 }
 /** How far light from (x, y) gets towards (tx, ty), burning as it goes, and eating at what stops it unless that is in `eaten` already. True if it gets there. */
 function shines(w: World, slot: number, x: number, y: number, tx: number, ty: number, burn: boolean, eaten: number[] = []): boolean {

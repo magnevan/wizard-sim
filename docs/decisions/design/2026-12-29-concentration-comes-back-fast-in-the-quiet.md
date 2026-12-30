@@ -1,7 +1,9 @@
 ---
-status: accepted
+status: superseded
+superseded-by: design/2026-12-30-one-test-for-a-fight
 date: 2026-12-29
 topic: Runes and economy
+fights: [runes]
 ---
 # Concentration comes back three times as fast in the quiet
 

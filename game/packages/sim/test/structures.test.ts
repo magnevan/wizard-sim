@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
-  ARCH, BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, heldPlace, QUIET, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, spawnEnemy, step,
+  ARCH, BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, spawnEnemy, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
+import { strike } from '../src/enemies';
 
 class Driver {
   aim = { x: 1, y: 0 };
@@ -466,15 +467,16 @@ describe('casting styles: Concentration and Bindings', () => {
     expect(w.seats.conc[0]).toBeGreaterThan(concMax(w, 0) - CASTING.blinkCost + CASTING.concRegen - 1);
   });
 
-  it('Concentration comes back at its fight rate for everybody while an enemy is near one of them, and fast in the quiet', () => {
+  it('Concentration comes back slower for whoever fights, and fast for everybody else, however near an enemy stands', () => {
     const { w } = arena(2), b = w.bodies, s = w.seats;
     b.x[0] = 0; b.y[0] = 0; b.x[1] = 8; b.y[1] = 0;
     const back = (): number[] => { s.conc[0] = s.conc[1] = 20; for (let t = 0; t < 60; t++) step(w, [NO_INPUT, NO_INPUT]); return [s.conc[0] - 20, s.conc[1] - 20].map((v) => Math.round(v)); };
+    const e = spawnEnemy(w, ARCH.swarmer, 14, 0); b.stun[e] = T(30);
     expect(back()).toEqual([CASTING.concQuiet, CASTING.concQuiet]);
-    b.burn[1] = T(5); expect(back()).toEqual([CASTING.concRegen, CASTING.concRegen]); b.burn[1] = 0;
-    for (let t = 0; t < T(QUIET.unhurt) + 1; t++) step(w, [NO_INPUT, NO_INPUT]);
-    const e = spawnEnemy(w, ARCH.swarmer, 8 + QUIET.near - 5, 0); b.stun[e] = T(10);
-    expect(back()).toEqual([CASTING.concRegen, CASTING.concRegen]);
+    strike(w, e, 1, 1, 0, 1, 0);
+    expect(back()).toEqual([CASTING.concQuiet, CASTING.concRegen]);
+    for (let t = 0; t < T(RUNES.fightFor); t++) step(w, [NO_INPUT, NO_INPUT]);
+    expect(back()).toEqual([CASTING.concQuiet, CASTING.concQuiet]);
   });
 
   it('with every Binding held or cooling, a Sigil cast fails and leaves the queue', () => {

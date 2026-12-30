@@ -39,12 +39,12 @@ export function coatBite(w: World, k: number, i: number): boolean {
 
 /**
  * A blow, shot or beam on wall k from `by` (a body, or -1): damageWall, and a coated field bites the other side's `by`, at most
- * every half second a segment (a beam lands every tick).
+ * every half second a segment (a beam lands every tick). An enemy's puts the wall's owner in a fight.
  */
 export function batterWall(w: World, k: number, dmg: number, fire: number, px: number, py: number, disrupt: number, by: number, magic: number): void {
   const wl = w.walls;
   if (by >= 0 && k >= 0 && k < wl.type.length && wl.owner[k] >= 0) w.tally?.held(w, -1, wl.owner[k], dmg, 'wall', by);
-  damageWall(w, k, dmg, fire, px, py, disrupt, magic);
+  damageWall(w, k, dmg, fire, px, py, disrupt, magic, by);
   if (by < 0 || wl.type[k] !== WALL.curtain || wl.owner[k] < 0 || w.bodies.team[by] === w.bodies.team[wl.owner[k]]) return;
   if (w.clock[0] - wl.bit[k] >= T(0.5)) coatBite(w, k, by);
 }

@@ -48,6 +48,7 @@ import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
+import { metInFight } from './fighting';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
 import { HURL, hurlPace, hurlWork, tickHurls } from './hurl';
@@ -173,6 +174,7 @@ function setAi(w: World, i: number, state: number): void { const b = w.bodies; b
 export function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn?: readonly [number, number]): void {
   const b = w.bodies, s = w.seats;
   if (possessed(w, t) || hopSafe(w, t) || w.mode.unhurt?.(w, t)) return; // a blow at a fixture (possess.ts), or at a wizard mid-hop: nothing lands
+  metInFight(w, src, t);
   let d = dmg;
   // A conjured guard (guards.ts): a parry or a Bulwark block stops the blow; resistance cuts it.
   if (t < MAX_SEATS && s.guard[t]) {
@@ -662,7 +664,7 @@ function slamWave(w: World, i: number): void {
     // it breaks the rock it rolls into, too (the room's own rock doesn't break, so it isn't asked about)
     const wl = w.walls;
     let met = -1; // (one blow, however many pieces of the wall it breaks: told once)
-    for (let k = 0; k < wl.type.length; k++) if (solidWall(wl.type[k]) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= r) { if (met < 0) met = wl.owner[k]; damageWall(w, k, dmg, 0, lx, ly); }
+    for (let k = 0; k < wl.type.length; k++) if (solidWall(wl.type[k]) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= r) { if (met < 0) met = wl.owner[k]; damageWall(w, k, dmg, 0, lx, ly, 0, 0, i); }
     // aimed at a force field in its way (the circle's centre is on it), it batters that one segment, as a goblin's blow does
     for (let k = 0; k < wl.type.length; k++) if (isField(w, k) && segDist(lx, ly, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])[0] <= 0.05) { batterWall(w, k, dmg, 0, lx, ly, 0, i, 0); met = -1; break; }
     if (met >= 0) w.tally?.held(w, -1, met, dmg, 'wall', i);

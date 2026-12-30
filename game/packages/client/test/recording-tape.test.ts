@@ -48,6 +48,19 @@ describe('a recording', () => {
     expect(marks.map((m) => m.tick)).toEqual(marks.map((m) => m.tick).sort((a, b) => a - b));
   });
 
+  it('follows either of two wizards, each with their own spells', async () => {
+    const w = createWorld(7, 2, { room: 'sanctum' }), log = new MatchLog(w, () => ({ room: 'sanctum', players: 2, runes: false })), bots = [newBotMemory(), newBotMemory()], cast = [0, 0];
+    for (let t = 0; t < TICKS; t++) {
+      const inputs = Array.from({ length: MAX_SEATS }, (_, p) => plainInput(p > 1 ? NO_INPUT : botInput(w, p, bots[p])));
+      log.beforeStep(inputs, false); step(w, inputs); log.afterStep(false);
+      for (const e of w.events) if (e.kind === 'cast' && e.text) cast[e.who]++;
+    }
+    const tape = await Tape.load(JSON.parse(JSON.stringify(await log.file())).legs[0]);
+    expect(tape.players).toEqual([0, 1]);
+    expect(cast.every((n) => n > 0)).toBe(true);
+    expect([0, 1].map((seat) => { tape.seat = seat; return tape.marks.filter((m) => m.kind === 'cast').length; })).toEqual(cast);
+  });
+
   it('is the match past a cheat, also when it is played on through it', async () => {
     const w = createWorld(7, 1, { room: 'sanctum' }), log = new MatchLog(w, () => ({ room: 'sanctum', players: 1, runes: false })), hashes: number[] = [];
     for (let t = 0; t < 240; t++) {

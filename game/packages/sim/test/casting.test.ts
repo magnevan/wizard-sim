@@ -60,7 +60,7 @@ describe('runes and the queue', () => {
     expect(rune(w, 'fire')).toBeCloseTo(RUNES.max.fire, 1);
   });
 
-  it('runes in the queue do not regenerate: the queue never holds more than the pool', () => {
+  it('runes in the queue do not regenerate outside a fight: the queue never holds more than the pool', () => {
     const { w, d } = range();
     d.queue('earth', 'earth', 'water', 'cold'); // Earth, Earth and an Ice (a Water and a Cold)
     d.tick({}, 300);

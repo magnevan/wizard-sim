@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Wizard Sim clips</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17161d">
+  <meta name="apple-mobile-web-app-title" content="Wizard clips">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="icon" href="icon-180.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <style>
+    :root { color-scheme: dark; --ink: #ece6d8; --dim: #a59f92; --line: #3a3946; --bg: #17161d; --gold: #e8b95a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, sans-serif; }
+    main { max-width: 640px; margin: 0 auto; padding: 20px 16px 40px; }
+    h1 { margin: 0 0 14px; font-size: 26px; line-height: 1.15; }
+    h2 { margin: 26px 0 8px; font-size: 16px; font-weight: 600; color: var(--gold); }
+    ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+    li a { display: block; padding: 14px 2px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+    li a:active { background: #22212b; }
+    li b { display: block; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
+    li span, p { color: var(--dim); font-size: 14px; }
+    li.new b::after { content: 'New'; margin-left: 8px; padding: 1px 7px; border-radius: 9px; background: var(--gold); color: #221a08; font-size: 12px; vertical-align: 2px; }
+    a:focus-visible { outline: 2px solid var(--gold); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Wizard Sim clips</h1>
+    <div id="list"></div>
+    <p id="told" role="status">Looking for clips</p>
+    <p id="keep" hidden>Add this page to your home screen (Share, then Add to Home Screen) and open clips from there. They then stay on your phone and don't download again.</p>
+  </main>
+  <script type="module">
+    // The clips there are, newest first, under what agents picked to be watched together; sw.js shows them. #<id> goes straight to one, and
+    // #<id>.<n>,<id> to those fights only (src/recording/picked.ts).
+    const $ = (id) => document.getElementById(id), told = $('told');
+    const seen = (() => { try { return new Set(JSON.parse(localStorage.getItem('clips-seen') ?? '[]')); } catch { return new Set(); } })();
+    const note = (id) => { seen.add(id); try { localStorage.setItem('clips-seen', JSON.stringify([...seen])); } catch { /* (then it goes on saying New) */ } };
+    const day = (when) => new Date(when).toLocaleDateString([], { day: 'numeric', month: 'long' });
+    const make = (tag, text = '') => { const e = document.createElement(tag); e.textContent = text; return e; };
+    const row = ({ id, title, made, fights, goes }) => {
+      const li = make('li'), a = make('a');
+      a.href = `${id}/`; a.onclick = () => note(id);
+      a.append(make('b', title), make('span', [day(made), fights.length === 1 ? fights[0] : `${fights.length} fights`, goes ? `until ${day(goes)}` : 'kept'].join(' · ')));
+      li.className = seen.has(id) ? '' : 'new'; li.append(a); return li;
+    };
+    const share = ({ title, made, of, link }) => {
+      const li = make('li'), a = make('a');
+      a.href = `${of[0][0]}/#${link}`; a.onclick = () => note(link);
+      a.append(make('b', title), make('span', [day(made), of.length === 1 ? '1 fight' : `${of.length} fights`].join(' · ')));
+      li.className = seen.has(link) ? '' : 'new'; li.append(a); return li;
+    };
+    // (the topic with the newest clip first)
+    const show = (list, shares) => {
+      const topics = new Map();
+      for (const c of list) topics.set(c.topic, [...(topics.get(c.topic) ?? []), c]);
+      $('list').replaceChildren(...[...topics].flatMap(([topic, of]) => { const ul = make('ul'); ul.append(...of.map(row)); return [make('h2', topic), ul]; }));
+      const left = shares.filter((s) => s.of.every(([id]) => list.some((c) => c.id === id)));
+      if (left.length) { const ul = make('ul'); ul.append(...left.map(share)); $('list').prepend(make('h2', 'Picked for you'), ul); }
+      told.hidden = list.length > 0; told.textContent = 'No clips yet.';
+    };
+    const look = async () => {
+      const r = await fetch('clips.json');
+      if (!r.ok) throw new Error(r.status === 404 ? 'No clips yet.' : `The list didn't come (${r.status}).`);
+      const picked = await fetch('shares.json').then((s) => (s.ok ? s.json() : [])).catch(() => []);
+      show(await r.json(), picked);
+    };
+    const straight = () => { const link = location.hash.slice(1), [, id] = /^([a-z0-9-]+)[a-z0-9.,@-]*$/.exec(link) ?? []; if (id) { note(link); location.replace(`${id}/#${link}`); return true; } return false; };
+    const failed = (e) => { told.hidden = false; told.textContent = e.message; };
+    try {
+      if (!navigator.serviceWorker) throw new Error("This browser can't keep clips. A private window can't, for one.");
+      await navigator.serviceWorker.register('sw.js');
+      if (!navigator.serviceWorker.controller) {
+        // (it takes the page over as it starts, but never one that was loaded around it: that one is loaded again, once)
+        await Promise.race([new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true })), navigator.serviceWorker.ready.then(() => new Promise((ok) => setTimeout(ok, 1500))), new Promise((_, no) => setTimeout(() => no(new Error("The page couldn't get ready. Load it again.")), 20000))]);
+        if (!navigator.serviceWorker.controller) {
+          if (sessionStorage.getItem('clips-again')) throw new Error("The page couldn't get ready. Close it and open it again.");
+          sessionStorage.setItem('clips-again', '1'); location.reload(); await new Promise(() => {});
+        }
+      }
+      sessionStorage.removeItem('clips-again');
+      void navigator.storage?.persist?.();
+      if (!straight()) {
+        $('keep').hidden = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || !matchMedia('(pointer: coarse)').matches;
+        addEventListener('hashchange', straight);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) look().catch(() => {}); });
+        addEventListener('pageshow', (e) => { if (e.persisted) look().catch(() => {}); });
+        await look();
+      }
+    } catch (e) { failed(e); }
+  </script>
+</body>
+</html>

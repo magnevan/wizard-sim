@@ -23,9 +23,14 @@ npm run check:report   # build, then the report box in headless Chrome (in the i
 npm run check:fights   # build, then the fights to rate in headless Chrome: alone (list, questions, rating, watching back, a report that fails and goes on the
                        # next visit), then two pages in one match; -- --draw takes the pictures with the art (scripts/fights-check.mjs)
 npm run fight-ratings -- [reports]  # the ratings of made fights beside their builders' guesses (tools/challenges/README.md); --save adds them to the record
+npm run fight-log -- [ids]         # each made fight's ratings and notes in order, with the changes to the game that touch it in between
 npm run report -- <report.json.gz>  # a report from the game (tools/reports-inbox/): prints it, replays its match, says where the replay parts from the player's world
 npm run recording -- <match log.json>[=title] ... # fights as a page to watch on a phone, for sharing in place of a video: play, pause, slow motion, any moment (scripts/make-recording.mjs); a log
-                       # is { v: 1, legs: [leg], began } or a report. Writes shots/recording/ (--out) and prints its files for the artifact tool. Takes 3 to 4 min a fight without a graphics card
+                       # is { v: 1, legs: [leg], began } or a report. Writes shots/recording/ (--out) and prints its files for the artifact tool. Takes 3 to 4 min a fight without a graphics card.
+                       # --land: a button brings in the room it was fought in. --clip <new folder> --topic <what it is about>: also makes it ready for the clips page
+npm run clips -- add <that folder>      # puts it on https://magnevan.github.io/wizard-sim/clips/, within minutes and in public. Also list, keep <id>, let-go <id>, remove <id>.
+npm run clips -- share "<title>" <id>[.<n>] ...  # prints a link to send: just those fights (the n-th of a clip, or all of it, from any clips), in a dropdown. They also stand under that title at the top of the page
+                       # A clip goes after 30 days unless kept, and the oldest go first over 200 MB. Never change the clips branch by hand (scripts/clips.mjs)
 npm run run-stats -- <report.json.gz> [later reports]  # the statistics of a run, played again from its reports: spells, runes, damage a rune, enemies, falls, healing (--lands <folder> for a land that's gone, --out <json>)
 node scripts/net-score.mjs score <packs> # the netcode scored on recorded matches: what a friend's page showed and took back, replays, waiting; `speed`: a tick, old against new (tools/net-score/README.md)
 npm run servers        # the local game servers across all worktrees: port, worktree, clients; kill and start; f: play with a friend (tools/servers/)

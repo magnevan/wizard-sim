@@ -2,6 +2,8 @@
 status: accepted
 date: 2026-12-29
 topic: Spell grammar and elements
+fights: [spells]
+fights-line: Charged Arcane rings and bursts hit for about a quarter less
 ---
 # A charged Arcane burst hits about as hard as anyone's
 

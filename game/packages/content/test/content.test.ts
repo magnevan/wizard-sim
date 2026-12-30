@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BODY, CELL, CONTENT_HASH, KIND, NO_INPUT, N_ALTARS, ROOM_HASH, ROOMS, STRUCT, createTerrain, createWorld, firstCliff, isPropWall, roomHash as simRoomHash, snapshot, step } from '@wizard-sim/sim';
+import { withOpenGround } from '../../sim/src/open-ground';
 import * as C from '../src/index.mjs';
 import { agreement } from '../src/scene.mjs';
 
@@ -170,7 +171,8 @@ describe('the compiled rooms', () => {
     const { rooms } = C.compileProject(C.loadProject());
     for (const r of rooms) {
       expect(C.roomHash(r)).toBe(ROOM_HASH[r.id as keyof typeof ROOMS]);
-      expect(simRoomHash(ROOMS[r.id as keyof typeof ROOMS])).toBe(C.roomHash(r));
+      // (the fights' room is opened up as it is loaded, so it is the built one opened up the same way)
+      expect(simRoomHash(ROOMS[r.id as keyof typeof ROOMS])).toBe(r.id === 'challenge' ? simRoomHash(withOpenGround(r)) : C.roomHash(r));
     }
     expect(CONTENT_HASH).toBeGreaterThan(0);
   });

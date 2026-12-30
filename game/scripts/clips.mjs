@@ -28,6 +28,12 @@ Change it only with \`npm run clips\` (game/scripts/clips.mjs on main), which ke
 - The branch is one commit, written anew at each change. Never merge it or build on it.
 `;
 
+// (a huge one would push the others out)
+if (what === 'add') {
+  const mb = readdirSync(join(resolve(which), 'files')).reduce((n, f) => n + statSync(join(resolve(which), 'files', f)).size, 0) / 1e6;
+  if (mb > MOST_MB / 2) throw new Error(`that is ${mb.toFixed(0)} MB, more than half of what the branch may hold: share fewer fights at once`);
+}
+
 /** The branch as it is now, changed and tidied. Returns false if somebody else changed it first. */
 function change() {
   const dir = mkdtempSync(join(tmpdir(), 'clips-'));

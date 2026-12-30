@@ -209,7 +209,8 @@ try {
     const made = new Date().toISOString(), id = `${made.slice(0, 16).replace(/[-:T]/g, '')}-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}`;
     writeFileSync(join(dir, `clips/${id}.json`), JSON.stringify({ title, topic: flags.topic, made, fights: recordings.map((r) => r.title), files: of }));
     console.log(`clip ${id}, ${Object.keys(of).length} files. To put it on the clips page: npm run clips -- add ${dir}`);
-  } else if (flags.land) await visit(browsers[0], out, new Map(), (p) => p.setViewport(STAMP), async (p) => { await p.evaluate(playInLand); }, [recordings[0]], LAND_UNMISSED);
+  }
+  if (flags.land) await visit(browsers[0], out, new Map(), (p) => p.setViewport(STAMP), async (p) => { await p.evaluate(playInLand); }, [recordings[0]], LAND_UNMISSED);
   console.log(JSON.stringify([...whole.keys()].sort().map((as) => ({ as, path: join(out, as) }))));
   console.log(`${whole.size} files (${Object.keys(pack).length} models and pictures in pack.json, ${blank} of them left blank as never drawn), ${(sent / 1e6).toFixed(1)} MB to download -> ${out}`);
 } finally { await Promise.all(browsers.map((b) => b.close())); }

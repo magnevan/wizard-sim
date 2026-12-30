@@ -16,11 +16,11 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 const keep = (c, url, r) => c.put(url, r.clone()).catch(() => {});
 
 /** The newest there is, or what was kept if nothing comes. */
-async function fresh(kept, url, how) {
+async function fresh(kept, url, how, came) {
   const c = await caches.open(kept);
   try {
     const r = await fetch(url, { ...how, signal: AbortSignal.timeout(6000) });
-    if (r.ok) { await keep(c, url, r); return r; }
+    if (r.ok) { await keep(c, url, r); came?.(r.clone()); return r; }
     return (await c.match(url)) ?? r;
   } catch (err) { const was = await c.match(url); if (was) return was; throw err; }
 }
@@ -44,7 +44,7 @@ async function tidy(list) {
 const told = (status, text) => new Response(text, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 
 async function answer(path, request, after) {
-  if (path === 'clips.json') { const r = await fresh(LISTS, `${FROM}clips.json`, { cache: 'no-cache' }); if (r.ok) after(r.clone().json().then(tidy)); return r; }
+  if (path === 'clips.json') return fresh(LISTS, `${FROM}clips.json`, { cache: 'no-cache' }, (r) => after(r.json().then(tidy)));
   const m = /^([a-z0-9-]+)\/(.*)$/.exec(path);
   if (!m) return fresh(SHELL, request.url);
   const list = await once(LISTS, `${FROM}clips/${m[1]}.json`);

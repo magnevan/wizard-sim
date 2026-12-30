@@ -190,7 +190,7 @@ function putWard(w: World, i: number, spec: SpellSpec, by = i): void {
   settleWardLife(w, i);
   const h = Math.min(STRUCT.wardLifeHeal * life, b.maxHp[i] - b.hp[i]);
   // (your own names no healer: the prompts that teach healing yourself wait for a real Life cast)
-  if (h > 0) { b.hp[i] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: i, src: by === i ? -1 : by, x: b.x[i], y: b.y[i], amount: h, look: EL.life }); }
+  if (h > 0) { w.tally?.heal(w, i, by, h, null, 'ward'); b.hp[i] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: i, src: by === i ? -1 : by, x: b.x[i], y: b.y[i], amount: h, look: EL.life }); }
 }
 
 // ---- Sigil -------------------------------------------------------------------------------------
@@ -233,7 +233,11 @@ function payShot(w: World, owner: number, els: Uint8Array, at: number, share = 1
   if (owner >= MAX_SEATS) return true; // (an enemy's costs nothing: he laid it before you came)
   const s = w.seats;
   for (let id = 1; id <= KEYED_EL; id++) if (s.runes[owner * N_EL + id - 1] < poolCost(els, at, id) * share) return false;
-  for (let id = 1; id <= KEYED_EL; id++) s.runes[owner * N_EL + id - 1] -= poolCost(els, at, id) * share;
+  for (let id = 1; id <= KEYED_EL; id++) {
+    const n = poolCost(els, at, id) * share;
+    if (n > 0) w.tally?.runes(w, owner, id, n, { els, at });
+    s.runes[owner * N_EL + id - 1] -= n;
+  }
   return true;
 }
 
@@ -795,7 +799,7 @@ function pulseAura(w: World, i: number, at: number): void {
     const harms = foe || (!b.downed[t] && d <= STRUCT.auraRadius * STRUCT.auraFriendShare + b.r[t]);
     if (life && t === i) { // regeneration is the wearer's alone
       const h = Math.min(STRUCT.regenAura * life, b.maxHp[t] - b.hp[t]); // each half second
-      if (h > 0) { b.hp[t] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: t, src: i, x: b.x[t], y: b.y[t], amount: h, look: EL.life }); }
+      if (h > 0) { w.tally?.heal(w, t, auraHolder(w, at), h, null, 'aura'); b.hp[t] += h; w.events.push({ tick: w.clock[0], kind: 'heal', who: t, src: i, x: b.x[t], y: b.y[t], amount: h, look: EL.life }); }
     }
     if (t === i) continue;
     if (steam && foe) hit(w, t, STEAM, hitOpts(STEAM, i, auraScale(EL.fire, steam), (b.x[t] - b.x[i]) / (d || 1), (b.y[t] - b.y[i]) / (d || 1)));

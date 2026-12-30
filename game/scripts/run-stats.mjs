@@ -20,10 +20,13 @@ function load(path) {
   if (r?.kind !== 'wizard-sim-report' || r.v !== 1 || !r.log) throw new Error(`${path} is not a report (v1) with a match in it`);
   return r;
 }
+/** Text of a report, without what a terminal would obey. */
+const plain = (s) => String(s).replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '?');
 const server = await createServer({ root: join(here, '..'), logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom' });
 try {
   const [sim, replay, stats] = await Promise.all(['/packages/sim/src/index.ts', '/packages/client/src/match-replay.ts', '/packages/client/src/run-stats.ts'].map((p) => server.ssrLoadModule(p)));
   sim.useLands(async (id) => {
+    if (!/^[\w-]+$/.test(id)) throw new Error('the report names a land that is no land'); // (it goes into a path and an address)
     const at = join(opt('--lands') ?? join(here, '../packages/client/public/lands'), `${id}.json`);
     if (existsSync(at)) return JSON.parse(readFileSync(at, 'utf8')).room;
     const got = await fetch(`https://magnevan.github.io/wizard-sim/lands/${id}.json`);
@@ -33,7 +36,7 @@ try {
   const run = new stats.RunStats(), legs = [];
   for (const f of files) { // the leg asked for, or the last one, then whatever goes on from it
     const all = load(f).log.legs, was = legs.at(-1);
-    const leg = was ? all.filter((l) => l.room === was.room && l.first > was.first && l.first <= was.first + was.ticks).at(-1) : all.filter((l) => !opt('--room') || l.room === opt('--room')).at(-1);
+    const leg = was ? all.filter((l) => l.room === was.room && l.match === was.match && l.first >= was.first && l.first <= was.first + was.ticks && l.first + l.ticks > was.first + was.ticks).at(-1) : all.filter((l) => !opt('--room') || l.room === opt('--room')).at(-1);
     if (!leg) throw new Error(was ? `${f} doesn't follow on from the one before it` : `${f} has no leg in ${opt('--room')}`);
     legs.push(leg);
   }
@@ -60,4 +63,4 @@ try {
       console.log(`  hurt by: ${by(s.takenBy)}\n  killed: ${by(s.killsBy)}\n  falls: ${s.falls.map((f) => `${time(f.tick)} ${stats.foeName(f.arch)} ${n(f.amount)}`).join('; ')}`);
     }
   }
-} finally { await server.close(); }
+} catch (err) { console.error(plain(err.message)); process.exitCode = 1; } finally { await server.close(); }

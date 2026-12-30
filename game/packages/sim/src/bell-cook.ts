@@ -108,7 +108,7 @@ export function hitsBell(w: World, t: number, els: Uint8Array, at: number, o: { 
     return true;
   }
   // Lightning runs through iron, into whoever is under it
-  if (!o.heal && c(EL.lightning) && b.kind[t] === KIND.enemy && lidded(w, t)) { const own = c(EL.lightning) * DAMAGE.lightning * 1.1; if (isCook(w, t)) w.bell!.at[A.hp] -= own; else b.hp[t] -= own; b.lastHit[t] = w.clock[0]; }
+  if (!o.heal && c(EL.lightning) && b.kind[t] === KIND.enemy && lidded(w, t)) { const own = c(EL.lightning) * DAMAGE.lightning * 1.1; w.tally?.harm(w, t, o.source, own, 0, { els, at }); if (isCook(w, t)) w.bell!.at[A.hp] -= own; else b.hp[t] -= own; b.lastHit[t] = w.clock[0]; }
   return false;
 }
 /** A weapon's blow at body t. */

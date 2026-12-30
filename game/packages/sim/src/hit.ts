@@ -238,7 +238,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
       bare += plain;
       // Cold and Water give up damage for their effect, and a ward that stops it pays as for a full rune (Water in steam or ice has none, so there it pays for its damage)
       const price = (id === EL.cold || (id === EL.water && !o.scald && !o.freeze)) ? CASTING.wardRune / per[elementName(id)] : 1;
-      if (a.by.length) bills.push({ on: t, a, held: (plain - d) * price, got: d * price });
+      if (a.by.length) bills.push({ on: t, a, held: (plain - d) * price, got: d * price, kept: plain - d });
       if (id === EL.fire) fireD = xw ? plain : d; // a specific ward meets the burn as it burns (tickStatuses), not twice
       if (id === EL.arcane) arcD = d;
     }
@@ -278,7 +278,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     if (o.blow && broke > 0) o.blow.past = phys / broke;
     dmg = (dmg - arcPart) * through + arcPart;
   }
-  for (const b of bills) { b.held *= wardScale * through; b.got *= wardScale * through; } // the wards meet what gets past the stone
+  for (const b of bills) { b.held *= wardScale * through; b.got *= wardScale * through; if (b.kept) b.kept *= wardScale * through; } // the wards meet what gets past the stone
 
   // Statuses, in the order that lets them interact: water first (it douses), then fire (it dries).
   const wasWet = b.wet[t] > 0; // Cold freezes what was wet before this hit: one spell can't soak and freeze
@@ -355,7 +355,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
 
   if (o.noDamage) dmg = 0;
   dmg *= ff.damage; phys *= ff.damage; whole *= ff.damage;
-  for (const b of bills) { b.held *= ff.damage; b.got *= ff.damage; }
+  for (const b of bills) { b.held *= ff.damage; b.got *= ff.damage; if (b.kept) b.kept *= ff.damage; }
   payWards(w, bills); // a ward is a battery: this drains its caster's Concentration (structures.ts breaks it at the floor)
   const price = o.noDamage ? 0 : openPrice(w, t, whole); // asked first: the disruption may end the Opening
   // Arcane's disruption: damage plus, never instead. A spell's is a number of its own (DISRUPT.perRune), resisted as its damage is

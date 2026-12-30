@@ -233,7 +233,11 @@ function payShot(w: World, owner: number, els: Uint8Array, at: number, share = 1
   if (owner >= MAX_SEATS) return true; // (an enemy's costs nothing: he laid it before you came)
   const s = w.seats;
   for (let id = 1; id <= KEYED_EL; id++) if (s.runes[owner * N_EL + id - 1] < poolCost(els, at, id) * share) return false;
-  for (let id = 1; id <= KEYED_EL; id++) s.runes[owner * N_EL + id - 1] -= poolCost(els, at, id) * share;
+  for (let id = 1; id <= KEYED_EL; id++) {
+    const n = poolCost(els, at, id) * share;
+    if (n > 0) w.tally?.runes(w, owner, id, n, { els, at });
+    s.runes[owner * N_EL + id - 1] -= n;
+  }
   return true;
 }
 

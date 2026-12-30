@@ -72,8 +72,8 @@ export function answerTo(w: World, ks: number[], id: number, blow = false): Answ
 /** The share of an effect an answer lets through. */
 export const lets = (a: Answer): number => (a.points ? 1 / (1 + a.points) : a.by.length ? 1 - STRUCT.wardSoftens : 1);
 
-/** Whose body, who answered part of a hit on it, what they `held` off and what `got` through them. */
-export interface Bill { on: number; a: Answer; held: number; got: number }
+/** Whose body, who answered part of a hit on it, what they `held` off and what `got` through them, as they pay for it; `kept`: the damage held off, where that isn't the price (hit.ts, for the tally). */
+export interface Bill { on: number; a: Answer; held: number; got: number; kept?: number }
 
 /**
  * The wards that answered pay between them: a general one for each point held off, an elemental one for each point that got
@@ -81,11 +81,11 @@ export interface Bill { on: number; a: Answer; held: number; got: number }
  */
 export function payWards(w: World, bills: Bill[]): void {
   const s = w.seats;
-  for (const { on, a, held, got } of bills) {
+  for (const { on, a, held, got, kept = held } of bills) {
     const n = a.by.length;
     if (!n || (held <= 0 && got <= 0)) continue;
     for (const by of a.by) {
-      if (held > 0) w.tally?.held(w, on, by, held / n);
+      if (kept > 0) w.tally?.held(w, on, by, kept / n);
       if (by >= 0) { drainShield(w, by, (mirrored(w, by) * (a.points ? CASTING.wardSpecific * got : CASTING.wardGeneral * held)) / n); continue; }
       const k = wardsOn(w, on).find((j) => s.wardBy[j] < 0) ?? -1;
       if (k >= 0 && (s.wardHp[k] -= held / n) <= 0) endWard(w, k);

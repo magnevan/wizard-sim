@@ -14,15 +14,17 @@ export interface TallyHit { els: Uint8Array; at: number; spell?: boolean; arm?: 
 export interface Tally {
   /** Seat paid for a spell (it may still be broken off before it goes out). */
   cast(w: World, seat: number, spec: SpellSpec): void;
-  /** Runes of element `id` that seat paid on top of its last cast (a channel held on), or got back (below 0). */
-  runes(w: World, seat: number, id: number, n: number): void;
+  /** Runes of element `id` that seat paid on top of its last cast (a channel held on), or got back (below 0). `shot`: what a turret's shot carried, which it pays for by itself. */
+  runes(w: World, seat: number, id: number, n: number, shot?: TallyHit): void;
   /**
    * Body `src` (-1: the world) took `amount` off body `t`, before it is taken: what is beyond its health is overkill.
-   * `kind`: HIT_KIND, or BURN for a burn's tick; `by`: what it carried, when it carried elements.
+   * `kind`: HIT_KIND, or BURN for a burn's tick; `by`: what it carried (null: no elements, as the bare staff's blow).
    */
   harm(w: World, t: number, src: number, amount: number, kind: number, by: TallyHit | null): void;
-  /** Body `src` gave body `t` `amount` of health back, no more than it lacked. `shape`: the ward or aura that gave it (else null `by` is a held weapon's or guard's). */
-  heal(w: World, t: number, src: number, amount: number, by: TallyHit | null, shape?: 'ward' | 'aura'): void;
+  /** Body `src` gave body `t` `amount` of health back, no more than it lacked. `shape`: the ward, aura or guard that gave it (else null `by` is a conjured weapon's). */
+  heal(w: World, t: number, src: number, amount: number, by: TallyHit | null, shape?: 'ward' | 'aura' | 'guard'): void;
+  /** Harm already told against body `from` was put on body `to` instead (a boss whose dead take it for him); -1: on nobody, it is given back. */
+  moved(w: World, from: number, to: number, amount: number): void;
   /** Wards or stone on body `on` kept `amount` of a hit off; `by`: the seat that pays for the ward (-1: nobody). */
   held(w: World, on: number, by: number, amount: number): void;
 }

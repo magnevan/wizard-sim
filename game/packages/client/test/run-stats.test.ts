@@ -29,7 +29,7 @@ function cast(w: World, run: RunStats, els: readonly Element[], buttons: number,
 class Ledger implements Tally {
   private told = new Map<number, number>();
   harmed = 0; healed = 0;
-  cast(): void {} runes(): void {} held(): void {}
+  cast(): void {} runes(): void {} held(): void {} moved(): void {}
   harm(_w: World, t: number, _s: number, n: number): void { this.told.set(t, (this.told.get(t) ?? 0) - n); this.harmed += n; }
   heal(_w: World, t: number, _s: number, n: number): void { this.told.set(t, (this.told.get(t) ?? 0) + n); this.healed += n; }
   /** Steps `w`, and gives the health that moved unsaid, by body. */
@@ -38,7 +38,8 @@ class Ledger implements Tally {
     this.told.clear();
     step(w, inputs);
     for (let i = 0; i < kind.length; i++) {
-      if ((kind[i] !== KIND.wizard && kind[i] !== KIND.enemy) || kind[i] !== b.kind[i] || max[i] !== b.maxHp[i] || down[i] || b.downed[i] || b.hp[i] <= 0) continue;
+      if ((kind[i] !== KIND.wizard && kind[i] !== KIND.enemy) || kind[i] !== b.kind[i] || max[i] !== b.maxHp[i] || down[i] || b.downed[i]) continue;
+      if (b.hp[i] <= 0) { if (hp[i] + (this.told.get(i) ?? 0) > 1e-6) out.push(`body ${i} died with ${hp[i] + (this.told.get(i) ?? 0)} left`); continue; }
       if (kind[i] === KIND.wizard && b.hp[i] === b.maxHp[i]) continue; // (fell and is back on their feet within the tick, as in every room without a fight's rules)
       const d = b.hp[i] - hp[i] - (this.told.get(i) ?? 0);
       if (Math.abs(d) > 1e-6) out.push(`body ${i} (${b.kind[i] === KIND.wizard ? 'wizard' : b.arch[i]}) at ${w.clock[0]}: ${d}`);
@@ -61,6 +62,7 @@ describe("a run's statistics", () => {
     }
     expect(unsaid).toEqual([]);
     expect(led.harmed).toBeGreaterThan(200);
+    expect(led.healed).toBeGreaterThan(0);
     expect(hashWorld(w)).toBe(hashWorld(quiet));
   });
 
@@ -104,5 +106,44 @@ describe("a run's statistics", () => {
     expect(s.fromFriends[0]).toBeGreaterThan(0);
     expect(s.fromFriends[0]).toBeCloseTo(was - b.hp[1] + run.data.seats[0]!.healed[1] - mended, 3); // (the aura goes on)
     expect(s.taken).toBe(0);
+  });
+
+  it('count what a ward keeps off as damage, whatever the ward pays for it', () => {
+    const held = (ward: boolean): { run: RunStats; lost: number } => {
+      const { w, run } = pair(), b = w.bodies;
+      if (ward) { w.seats.conc[1] = 100; step(w, [NO_INPUT, quantize({ ...NO_INPUT, press0: elementId('shield') })]); for (let k = 0; k < 40; k++) step(w, [NO_INPUT, quantize({ ...NO_INPUT, buttons: k ? 0 : BTN.self })]); }
+      const was = b.hp[1];
+      cast(w, run, ['cold'], BTN.force, 1, 30, 30);
+      return { run, lost: was - b.hp[1] };
+    };
+    const bare = held(false), warded = held(true);
+    expect(warded.lost).toBeLessThan(bare.lost);
+    expect(warded.run.data.seats[1]!.heldFor[1]).toBeCloseTo(bare.lost - warded.lost, 1);
+  });
+
+  it('put a turret\'s runes on the turret, whatever was cast since', () => {
+    const { w, run } = pair();
+    w.bodies.x[1] = 40;
+    cast(w, run, ['sigil', 'fire'], BTN.force, 1, 1, 30);
+    const at = Object.values(run.data.seats[0]!.spells).find((x) => x.shape === 'turret');
+    expect(at).toBeDefined();
+    const began = at!.runes;
+    spawnEnemy(w, ARCH.brute, 4, 0);
+    cast(w, run, ['life'], BTN.self, 0, 1, 300);
+    expect(at!.runes).toBeGreaterThan(began);
+    expect(run.data.seats[0]!.spells.Heal.runes).toBe(1);
+  });
+
+  it('tell casts in a fight from casts between fights', () => {
+    const { w, run } = pair();
+    w.bodies.x[1] = 40;
+    cast(w, run, ['life'], BTN.self, 0, 1, 600);
+    spawnEnemy(w, ARCH.brute, 2.5, 0);
+    cast(w, run, ['fire'], BTN.force, 1, 30, 30);
+    cast(w, run, ['life'], BTN.self, 0);
+    const s = run.data.seats[0]!;
+    expect([s.spells.Heal.casts, s.spells.Heal.fought]).toEqual([2, 1]);
+    expect(Object.values(s.spells).find((x) => x.damage > 0)!.fought).toBe(1);
+    expect(s.foughtWith[EL.life]).toBe(1);
   });
 });

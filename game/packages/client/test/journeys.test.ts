@@ -26,7 +26,7 @@ const j = (id: string, at: string, l = LAND): Journey => ({ v: 1, id, at, land: 
 
 describe('a journey', () => {
   it('comes back as it was: what is carried by name is what is carried from land to land', () => {
-    const w = used(), k = new JourneyKeeper(); k.frame(w, 0, 1);
+    const w = used(), k = new JourneyKeeper(); k.frame(w, 0, false, 1);
     const n = on(journeys()[0]);
     expect(roadOf(keepRoad(w)).map((l) => l.length)).toEqual(roadShape(w));
     expect(onwardCarry(n).slice(0, 4)).toEqual(onwardCarry(w).slice(0, 4));
@@ -34,28 +34,50 @@ describe('a journey', () => {
     tellOwns(n, 0, 0); // (their page says what they own: the jewels used today stay used)
     expect([n.items!.spent[1], n.items!.chalked[0]]).toEqual([2, 1]);
   });
-  it('is not kept in a fight, with somebody down, at a camp's fire, or in the first half minute; in the morning it is', () => {
+  it('is not kept in a fight, with somebody down, at a camp\'s fire, or in the first half minute; in the morning it is', () => {
     const k = new JourneyKeeper(), w = land(); w.clock[0] = 60;
-    k.frame(w, 0, 1); expect(journeys()).toEqual([]);
+    k.frame(w, 0, false, 1); expect(journeys()).toEqual([]);
     w.clock[0] = 31 * 60; const foe = spawnEnemy(w, ARCH.swarmer, w.bodies.x[0] + 4, w.bodies.y[0], 0);
-    k.frame(w, 0, 10_000); expect(journeys()).toEqual([]);
-    w.bodies.kind[foe] = 0; w.bodies.downed[0] = 1; k.frame(w, 0, 20_000); expect(journeys()).toEqual([]);
-    w.bodies.downed[0] = 0; w.night!.state[NS.phase] = NIGHT_PHASE.lit; k.frame(w, 0, 30_000); expect(journeys()).toEqual([]);
-    w.night!.state[NS.phase] = NIGHT_PHASE.morning; k.frame(w, 0, 40_000); expect(journeys()).toHaveLength(1);
+    k.frame(w, 0, false, 10_000); expect(journeys()).toEqual([]);
+    w.bodies.kind[foe] = 0; w.bodies.downed[0] = 1; k.frame(w, 0, false, 20_000); expect(journeys()).toEqual([]);
+    w.bodies.downed[0] = 0; w.night!.state[NS.phase] = NIGHT_PHASE.lit; k.frame(w, 0, false, 30_000); expect(journeys()).toEqual([]);
+    w.night!.state[NS.phase] = NIGHT_PHASE.morning; k.frame(w, 0, false, 40_000); expect(journeys()).toHaveLength(1);
   });
   it('goes on from land to land, and a land from the menu begins another', () => {
-    const k = new JourneyKeeper(); k.frame(land(), 0, 1);
-    k.begin(true); k.frame(land(1, 'landb1000002'), 0, 10_000);
+    const k = new JourneyKeeper(); k.frame(land(), 0, false, 1);
+    k.begin(true); k.frame(land(1, 'landb1000002'), 0, false, 10_000);
     expect(journeys().map((x) => x.land)).toEqual(['landb1000002']);
-    k.begin(false); k.frame(land(1, 'landb1000003'), 0, 20_000);
+    k.begin(false); k.frame(land(1, 'landb1000003'), 0, false, 20_000);
     expect(journeys()).toHaveLength(2);
-    k.begin(true, journeyIn('landb1000002')!.id); k.frame(used(), 0, 30_000);
+    k.begin(true, journeyIn('landb1000002')!.id); k.frame(used(), 0, false, 30_000);
     expect(journeys().map((x) => x.land).sort()).toEqual([LAND, 'landb1000003']);
   });
   it('from a friend\'s match goes on alone with your own wizard', () => {
     const w = land(2); w.bodies.hp[0] = 1; w.bodies.hp[1] = w.bodies.maxHp[1] / 2;
     const n = on({ ...j('a', '2026-12-30T10:00:00Z'), me: 1, road: keepRoad(w) });
     expect(n.bodies.hp[0] / n.bodies.maxHp[0]).toBeCloseTo(0.5, 2);
+  });
+  it('of a guest is their own: a host\'s party doesn\'t go on in it, nor the host\'s wizard after they left', () => {
+    const k = new JourneyKeeper(); k.frame(land(), 0, false, 1);
+    const mine = journeys()[0];
+    k.match(true, false); k.frame(land(2, 'landb1000002'), 1, true, 10_000);
+    expect(journeys().map((x) => [x.land, x.me]).sort()).toEqual([[LAND, 0], ['landb1000002', 1]]);
+    k.match(true, false); k.frame(land(2, 'landb1000003'), 1, true, 20_000); // (on to the next land with them)
+    expect(journeys().map((x) => x.land).sort()).toEqual([LAND, 'landb1000003']);
+    const kept = disk.get('wizard-sim-journeys-v1');
+    k.frame(used(2), 0, false, 30_000); k.frame(used(2), 0, false, 40_000);
+    expect(disk.get('wizard-sim-journeys-v1')).toBe(kept);
+    expect(journeys().find((x) => x.id === mine.id)).toEqual(mine);
+  });
+  it('that a host leads goes on in the match, and tells what the party has for it', () => {
+    const told: unknown[] = [], k = new JourneyKeeper((p) => told.push(p)); k.frame(land(), 0, false, 1);
+    k.match(true, true); k.frame(land(2, 'landb1000002'), 0, true, 10_000);
+    expect([journeys().map((x) => x.land), told.length]).toEqual([['landb1000002'], 2]);
+  });
+  it('is the one this tab is on where two are in one land', () => {
+    keepJourney(j('a', '2026-12-30T10:00:00Z')); keepJourney(j('b', '2026-12-30T11:00:00Z'));
+    expect(journeyIn(LAND)?.id).toBe('b');
+    vi.stubGlobal('sessionStorage', { getItem: () => 'a' }); expect(journeyIn(LAND)?.id).toBe('a');
   });
   it('of which there are more than fit lets the oldest go, and another land takes the place of one that is gone', () => {
     for (let n = 0; n <= MOST_JOURNEYS; n++) keepJourney(j(`j${n}`, `2026-12-3${n % 2}T1${n}:00:00Z`, `landb100000${n}`));

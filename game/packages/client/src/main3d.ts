@@ -20,7 +20,7 @@ import { TEAMS } from './art/px';
 import {
   TAP, queueOf, swordMatches, trialSword, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
-  NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, onwardSays,
+  NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, onwardSays, onwardSeats,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
@@ -50,7 +50,7 @@ import { View3D } from './view3d/view3d';
 import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/display';
 import { VIEW_H } from './view3d/camera3d';
 import { prefetchScene, sceneOf } from './view3d/kit-scene';
-import { fetchLand, insteadOf, rollLand } from './lands';
+import { fetchLand, insteadOf, rollLand, rolledNow } from './lands';
 import { ANY_WIDE, rolls } from './scenario-list';
 import { weatherControls } from './world/weather';
 import { texStats } from './world/tex-ktx2';
@@ -158,7 +158,7 @@ async function boot(): Promise<void> {
 
   loadSaved();
   // the address of a land that a journey of theirs is in goes on with it (not in a lobby's match, nor from a named start)
-  const resumed = headless || party.room || opt('at') || ally ? undefined : journeyIn(room), resumedWith = resumed && partyFor(resumed);
+  const resumed = headless || party.room || opt('at') || ally || rolledNow === room ? undefined : journeyIn(room), resumedWith = resumed && partyFor(resumed);
   let world: World;
   try { world = createWorld(7, players, { room, checkpoint: opt('at') ?? undefined, party: resumedWith }); } catch (e) {
     if (!resumed) throw e;
@@ -168,7 +168,8 @@ async function boot(): Promise<void> {
     location.hash = `#${to}`; location.reload();
     return;
   }
-  const journey = new JourneyKeeper();
+  // (a match hosted from here begins with what they have now, and not with what they came into the land with)
+  const journey = new JourneyKeeper((had) => { if (net && net.state !== 'joining') net.setRoom(world.def.id, undefined, { ...had, road: onwardSeats(had.road!, [0, -1, -1, -1]) }); });
   journey.begin(!!resumed, resumed?.id);
   /**
    * ?runes=1 (rune-grant.ts), put back each time the world's mode is replaced (a room switch).
@@ -296,7 +297,7 @@ async function boot(): Promise<void> {
       tools.dropWaiting();
       menu?.hide();
       scenario = scenarioOfRoom(net!.roomName);
-      saves.reset(); journey.begin(!!net!.began.party?.road);
+      saves.reset(); journey.match(!!net!.began.party?.road, net!.isHost);
       const s = net!.session!;
       view.setLocalSeat(net!.seat);
       grantRunes(); // before the log's first snapshot (and rollback's)
@@ -501,7 +502,7 @@ async function boot(): Promise<void> {
     },
     canGo: () => !onlinePlay(),
     go: (x, y) => {
-      switchScenario(scenario, hereCheckpoint(x, y), partyOf(world));
+      switchScenario(scenario, hereCheckpoint(x, y), world.trip ? { v: 1, pools: {}, road: onwardCarry(world) } : partyOf(world));
       // the sim stands the party on the nearest open floor within a few u, else at the start
       if (!onlinePlay() && Math.hypot(world.bodies.x[0] - x, world.bodies.y[0] - y) > 8) flashNote('No open floor there: back at the start');
     },
@@ -687,7 +688,7 @@ async function boot(): Promise<void> {
     waitPanel?.frame();
     judge?.frame();
     fightsFrame();
-    if (!headless) journey.frame(world, net?.state === 'playing' ? net.seat : net?.waiting ? -1 : 0, now);
+    if (!headless && !ally) journey.frame(world, net?.state === 'playing' ? net.seat : net?.waiting ? -1 : 0, net?.state === 'playing', now);
     if (!headless) items.frame(world, net?.state === 'playing' ? net.seat : net?.waiting ? -1 : 0, net?.state === 'playing', now);
     stats.frame(now);
     tune.frame(now);

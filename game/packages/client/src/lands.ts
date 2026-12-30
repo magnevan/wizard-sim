@@ -83,8 +83,10 @@ export async function rollLand(of: string = ANY_LAND, from?: string): Promise<Sc
   saw(id);
   return scenarioNamed(id)!;
 }
+/** The land this page's address was given by a roll, and not by name: whoever comes there sets out anew, also where a journey of theirs has been. */
+export let rolledNow = '';
 /** The land an address means: the one it names, or a new one if it names none or that one is gone. */
-export const landFor = async (name: string): Promise<string> => (isLand(name) && await fetchLand(name).catch(() => null) ? name : isLand(name) ? insteadOf(name) : (await rollLand(rolls(name) ? name : ANY_LAND)).id);
+export const landFor = async (name: string): Promise<string> => (isLand(name) && await fetchLand(name).catch(() => null) ? name : isLand(name) ? insteadOf(name) : (rolledNow = (await rollLand(rolls(name) ? name : ANY_LAND)).id));
 /** Another land in place of `gone`, which can't be had or played any more: one that tells the same story, if a journey was in it. That journey goes on there. */
 export async function insteadOf(gone: string): Promise<string> {
   const j = journeyIn(gone), to = (await rollLand(j?.story ? storyId(j.story) : isWide(gone) ? ANY_WIDE : ANY_LAND, gone)).id;

@@ -19,7 +19,7 @@ export interface Journey {
   road: KeptRoad;
 }
 
-const KEY = 'wizard-sim-journeys-v1', BAD = 'wizard-sim-journeys-unread';
+const KEY = 'wizard-sim-journeys-v1', BAD = 'wizard-sim-journeys-unread', CHOSEN = 'wizard-sim-journey';
 export const MOST_JOURNEYS = 3;
 
 const fits = (j: unknown): j is Journey => {
@@ -34,7 +34,7 @@ export function journeys(): Journey[] {
     let all: unknown;
     try { all = JSON.parse(raw); } catch { all = null; }
     const good = Array.isArray(all) ? all.filter(fits) : [];
-    if ((!Array.isArray(all) || good.length < all.length) && localStorage.getItem(BAD) !== raw) localStorage.setItem(BAD, raw);
+    if (!Array.isArray(all) || good.length < all.length) { try { if (localStorage.getItem(BAD) !== raw) localStorage.setItem(BAD, raw); } catch { /* no room for it: the good ones are what counts */ } }
     return good.sort((a, b) => (a.at < b.at ? 1 : -1));
   } catch { return []; }
 }
@@ -42,8 +42,11 @@ export function journeys(): Journey[] {
 export function keepJourney(j: Journey): boolean {
   try { localStorage.setItem(KEY, JSON.stringify([j, ...journeys().filter((o) => o.id !== j.id)].slice(0, MOST_JOURNEYS))); return true; } catch { return false; }
 }
-/** The newest journey that is in this land. */
-export const journeyIn = (land: string): Journey | undefined => journeys().find((j) => j.land === land);
+/** This tab is on journey `id`: two can be in one land. */
+export function chooseJourney(id: string): void { try { sessionStorage.setItem(CHOSEN, id); } catch { /* then it is the newest */ } }
+const chosen = (): string | null => { try { return sessionStorage.getItem(CHOSEN); } catch { return null; } };
+/** The journey in this land: the one this tab is on, or else the newest. */
+export function journeyIn(land: string): Journey | undefined { const all = journeys().filter((j) => j.land === land), id = chosen(); return all.find((j) => j.id === id) ?? all[0]; }
 /** The journeys in land `from` go on in land `to`: theirs can't be had any more. */
 export function moveJourneys(from: string, to: string): void {
   for (const j of journeys().filter((o) => o.land === from).reverse()) keepJourney({ ...j, land: to });

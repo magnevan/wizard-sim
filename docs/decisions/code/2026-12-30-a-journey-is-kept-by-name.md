@@ -13,6 +13,8 @@ topic: Sim and determinism
 
 **Items** are not in it, since each page tells a world what its player owns (`items-store.ts`). That word used to light the crown anew. Now it only does if somebody has said theirs in that seat before, so jewels used up on a journey stay used.
 
+**Whose journey a match is.** The page that leads a match goes on with its own journey there. A guest begins another, so a host's party never lands in a journey the guest had alone. A guest who leaves a match and plays its world on is then the wizard in the first seat, which isn't theirs, so nothing more is kept until they go somewhere else.
+
 **Rejected.** A snapshot of the world: tied to one build's layout, and large.
 
 **Consequences.** A land that loads but whose stops have moved on isn't noticed. In a lobby's match Continue isn't offered yet, since a friend may not be able to fetch the land.

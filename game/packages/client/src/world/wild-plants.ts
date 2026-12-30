@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { optOn } from '../dev-options';
 import { lightCards } from './card-light';
+import { MARKED_GLSL, MARKS_GLSL, MARKS_U } from './marks-glsl';
 import { GROUND_U, groundFields, inMasonry, PUSH_GLSL, softNoise } from './kit-ground';
 import { landName } from './land-look';
 import { moodLit } from './mood';
@@ -30,6 +31,16 @@ const WOOD: Kind[] = [
 /** Against a house's wall, a kind to a run: daisies, buttercups, harebells, nettles, now and then a foxglove. */
 const WALL: Kind[] = [
   { cells: [16], h: 1.0, gap: 0.7 }, { cells: [17], h: 0.95, gap: 0.7 }, { cells: [18, 16], h: 1.0, gap: 0.75 }, { cells: [24, 25], h: 1.3, gap: 0.9 }, { cells: [16, 12, 17, 13], h: 1.25, gap: 0.9 }];
+
+/** The way an ox has ploughed over this land (view3d/old-furrow.ts), by its lines, and u to each side of it: nothing wild has come up there. */
+let ploughed: readonly (readonly (readonly [number, number])[])[] = [];
+const PLOUGHED = 4.4;
+export function setPloughed(lines: typeof ploughed): void { ploughed = lines; }
+const onFurrow = (x: number, y: number): boolean => ploughed.some((l) => l.some(([ax, ay], n) => {
+  const b = l[n + 1]; if (!b || Math.abs(ax - x) > 14 || Math.abs(ay - y) > 14) return false;
+  const dx = b[0] - ax, dy = b[1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(ax + dx * t - x, ay + dy * t - y) < PLOUGHED;
+}));
 
 const hash = (x: number, y: number) => { const s = Math.sin(x * 157.3 + y * 289.1) * 41758.27; return s - Math.floor(s); };
 
@@ -57,7 +68,7 @@ export function wildPlantSpots(F = groundFields()): { roots: number[]; fans: num
     const kind = !wood && hash(gx + 61, gy + 2) < 0.3 ? SEEDING : kinds[Math.floor(hash(Math.floor(softNoise(x / 15 + 7, z / 15 + 31) * 9) + Math.floor(hash(cu, cv) * 3) * 11, wood ? 3 : 1) * kinds.length)];
     const near = 1 - smooth(0.12, 0.5, Math.hypot(dx, dz));
     if (hash(gx + 7, gy + 13) > 2.1 * near * (step * step) / (kind.gap * kind.gap)) continue;
-    if (inMasonry(x, z, 2) || byHouse(q)) continue;
+    if (inMasonry(x, z, 2) || byHouse(q) || onFurrow(x, z)) continue;
     const h = kind.h * (0.45 + 0.4 * near + 0.5 * hash(gx + 3, gy + 5));
     // (a tall one just down the screen from a path would stand in the picture of it, as if it grew on it)
     if (h > 1 && [2, 3, 4].some((k) => k * cell <= h && F.dWear[q - k * F.nx] < -0.3)) continue;
@@ -89,21 +100,24 @@ function material(): THREE.MeshLambertMaterial {
   const sheet = new THREE.TextureLoader().load(url); sheet.colorSpace = THREE.SRGBColorSpace; sheet.anisotropy = 4;
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, alphaToCoverage: true, side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { grPush: GROUND_U.grPush, grTime: GROUND_U.grTime, grWind: GROUND_U.grWind, grLawnMean: GROUND_U.grLawnMean, wpSheet: { value: sheet } });
+    Object.assign(sh.uniforms, MARKS_U, { grPush: GROUND_U.grPush, grTime: GROUND_U.grTime, grWind: GROUND_U.grWind, grLawnMean: GROUND_U.grLawnMean, wpSheet: { value: sheet } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
       attribute vec3 aRoot; attribute vec3 aFan; attribute vec2 aCorner; uniform float grTime, grWind;
       ${PUSH_GLSL}
-      varying vec3 vWpL; varying vec2 vWpUv; varying float vWpCell;`)
+      ${MARKS_GLSL}
+      varying vec4 vWpM; varying vec3 vWpL; varying vec2 vWpUv; varying float vWpCell;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `
         vec3 wpR = normalize(vec3(viewMatrix[0][0], 0.0, viewMatrix[2][0])), wpU = normalize(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]));
-        vec3 wpP = grPushAt((modelMatrix * vec4(aRoot, 1.0)).xz);   // someone walking through bends it aside
-        float wpH = aCorner.y * aFan.y * (1.0 - 0.45 * wpP.z), wpUp = aCorner.y * aCorner.y * aFan.y;
+        vec3 wpP = grPushAt((modelMatrix * vec4(aRoot, 1.0)).xz);   // someone walking through bends it aside, and a spell's blow lays it down
+        vec3 wpW = blowAt(aRoot.xz); wpP = vec3(wpP.xy + wpW.xy * 1.5, max(wpP.z, wpW.z)); vWpM = marksAt(aRoot);
+        float wpH = aCorner.y * aFan.y * (1.0 - 0.45 * wpP.z) * (1.0 - 0.6 * smoothstep(0.3, 0.6, vWpM.r)), wpUp = aCorner.y * aCorner.y * aFan.y;
         float wpB = wpUp * (0.02 + 0.09 * grWind * (0.5 + 0.5 * sin(grTime * 1.3 + aRoot.x * 0.31 + aRoot.z * 0.17)) + 0.02 * grWind * sin(grTime * 3.7 + aRoot.x * 1.7));
         vec3 transformed = aRoot + wpR * (aCorner.x * aFan.x + wpB) + wpU * wpH + vec3(wpP.x, 0.0, wpP.y) * wpUp * 0.6;
         vWpCell = aFan.z < 0.0 ? -aFan.z - 1.0 : aFan.z; vWpUv = vec2(aFan.z < 0.0 ? 0.5 - aCorner.x : 0.5 + aCorner.x, aCorner.y);`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D wpSheet; uniform vec3 grLawnMean; varying vec3 vWpL; varying vec2 vWpUv; varying float vWpCell;`)
+      uniform sampler2D wpSheet; uniform vec3 grLawnMean; varying vec3 vWpL; varying vec2 vWpUv; varying float vWpCell; varying vec4 vWpM;
+      ${MARKED_GLSL}`)
       .replace('#include <map_fragment>', `{
         float c = floor(vWpCell + 0.5); vec2 cell = vec2(mod(c, ${COLS}.0), ${ROWS - 1}.0 - floor(c / ${COLS}.0));
         vec4 tx = texture2D(wpSheet, (cell + clamp(vWpUv, 0.02, 0.98)) / vec2(${COLS}.0, ${ROWS}.0));
@@ -114,15 +128,15 @@ function material(): THREE.MeshLambertMaterial {
         float bloom = smoothstep(0.02, 0.2, max(tx.r, tx.b) - tx.g);
         tx.rgb = mix(tx.rgb, vec3(dot(tx.rgb, vec3(0.4, 0.4, 0.2))), 0.55 * smoothstep(0.1, 0.35, min(tx.r, tx.b) - tx.g));   // (thistles' pink is duller than Arcane's)
         vec3 leaf = mix(tx.rgb, grLawnMean * (0.35 + 2.6 * dot(tx.rgb, vec3(0.3, 0.6, 0.1))), 0.55 * (1.0 - bloom));
-        diffuseColor.rgb = mix(grLawnMean * 0.6, leaf, smoothstep(0.0, 0.5, vWpUv.y));
+        diffuseColor.rgb = marked(mix(grLawnMean * 0.6, leaf, smoothstep(0.0, 0.5, vWpUv.y)), vWpM);
       }`)
-      .replace('#include <opaque_fragment>', 'outgoingLight = diffuseColor.rgb * vWpL;\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', 'outgoingLight = markedLit(diffuseColor.rgb * vWpL, vWpM);\n#include <opaque_fragment>');
     lightCards(sh, `vWpL = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
       #ifdef MOOD_LOCAL
         vWpL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'vec3(0.09, 0.14, 0.02)');
   };
-  m.customProgramCacheKey = () => 'wild-plants-3';
+  m.customProgramCacheKey = () => 'wild-plants-5';
   moodLit(m, true);
   return (mat = m);
 }

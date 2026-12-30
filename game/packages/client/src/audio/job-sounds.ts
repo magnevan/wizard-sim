@@ -3,7 +3,7 @@
  * great crossbow winched back, the rider's bow, the chief's chair, and the bees round you. Pure, like the set pieces: it reads the sim's state
  * against the last shown step. why: design/2026-12-26-the-road-has-sounds, design/2026-12-29-the-land-stories-are-heard
  */
-import { AI, ARCH, CHAIR_PHASE, chairNow, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, T, marchNow, type World } from '@wizard-sim/sim';
+import { AI, ARCH, CHAIR_PHASE, chairNow, KIND, MAX_MISSILES, MAX_SEATS, MISSILE, T, marchNow, moment, type World } from '@wizard-sim/sim';
 import { sinceBeat } from '../view3d/war-beat';
 import { composeBees, composeChair, composeDrumBeat, composeReload, composeStrike } from './recipes';
 import type { Beat, Hum } from './set-pieces';
@@ -22,6 +22,7 @@ export class JobSounds {
   private flew = new Uint8Array(MAX_MISSILES);
   /** The phase the chief's chair was in, and s since he had thrown. */
   private chair = 0;
+  private fell = false;
   private threw = 0;
   /** Per block of the dead king's army, s since its drum was struck. */
   private army: number[] = [];
@@ -47,11 +48,13 @@ export class JobSounds {
     this.army = army?.blocks.map((q, k) => { if (army.on && !q.halted && q.drummer >= 0 && q.beat < this.army[k] && !first) out.push({ x: b.x[q.drummer], y: b.y[q.drummer], make: () => composeDrumBeat(r) }); return q.beat; }) ?? [];
     // the chief: his chair comes down with a crash and is heaved up again, he grunts as he throws, and in the end he sits down and sulks
     const c = chairNow(w), chair = c?.phase ?? 0;
-    if (c && chair === CHAIR_PHASE.down && this.chair !== chair && !first) out.push({ x: c.x, y: c.y, make: () => composeChair('falls', r) });
+    // (the first time it hangs there for a while, and as the world stands still for that scene-sounds.ts has the crash)
+    const fell = c && chair === CHAIR_PHASE.down && c.t > 0;
+    if (fell && !this.fell && moment(w)?.name !== 'hangs' && !first) out.push({ x: c.x, y: c.y, make: () => composeChair('falls', r) });
     if (c && this.chair === CHAIR_PHASE.down && (chair === CHAIR_PHASE.borne || chair === CHAIR_PHASE.flees) && !first) out.push({ x: c.x, y: c.y, make: () => composeChair('up', r) });
     if (c && chair === CHAIR_PHASE.sulks && this.chair && this.chair !== chair && !first) out.push({ x: c.x, y: c.y, make: () => composeChair('sulks', r) });
     if (c && c.threw < this.threw && !first) out.push({ x: c.x, y: c.y, group: 'attack', make: () => composeStrike('brute', r) });
-    this.chair = chair; this.threw = c?.threw ?? 0;
+    this.chair = chair; this.fell = !!fell; this.threw = c?.threw ?? 0;
     for (let j = 0; j < MAX_MISSILES; j++) {
       const flies = m.alive[j] && m.type[j] === MISSILE.arrow ? 1 : 0, o = m.owner[j];
       if (flies && !this.flew[j] && !first && o >= MAX_SEATS && b.arch[o] === ARCH.carrier) out.push({ x: m.x[j], y: m.y[j], group: 'attack', make: () => composeStrike('caster', r) });

@@ -367,9 +367,10 @@ def export(name, r=None):
         return k, bool(k in PASSABLE and walk[a] and walk[b])
 
     def low_cliff(a, b, kind):
-        """Is the blocked edge between walked cells a and b a low bank of water that asks for shots over it (a bay that freezes)?"""
-        lo = b if cell_h[a] > cell_h[b] else a; t = terr[surf[lo]]
-        return kind == 'drop' and fl[a] < 0 and fl[b] < 0 and t.get('mat') == 'water' and t.get('shots') == 'over' and abs(cell_h[a] - cell_h[b]) < LOW_WATER_M
+        """Is the blocked edge between walked cells a and b one that shots fly over: a low bank of water that asks for it (a bay that freezes), or the edge of a low bench that does (a mine's)?"""
+        up, lo = (a, b) if cell_h[a] > cell_h[b] else (b, a); t = terr[surf[lo]]
+        if kind != 'drop' or fl[a] >= 0 or fl[b] >= 0 or abs(cell_h[a] - cell_h[b]) >= LOW_WATER_M: return False
+        return (t.get('mat') == 'water' and t.get('shots') == 'over') or (terr[surf[up]].get('mat') != 'water' and terr[surf[up]].get('shots') == 'over')
 
     stair = is_fl.copy()
     h_edges, v_edges, h_cliff, v_cliff = {}, {}, {}, {}

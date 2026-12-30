@@ -21,11 +21,15 @@ import { liveCells, type LiveCells } from './surf-state';
 import { newDirector, type Director } from './director';
 import { newBlazes, type Blazes } from './blazes';
 import type { Carry } from './carry';
+import type { LongFurrow } from './furrow-land';
 import type { Doors } from './doors';
 import type { Yoke } from './furrow-yard';
 import type { Oath } from './oath-king';
 import type { Ox } from './ox';
 import type { Stag } from './stag';
+import type { Lake } from './lake';
+import type { Landlord } from './landlord';
+import type { Klass } from './class';
 import type { Sledge } from './sledge';
 import type { Sun } from './sun';
 import type { Buckets } from './buckets';
@@ -33,8 +37,10 @@ import type { Carter } from './carter-state';
 import { withCarter } from './carter-road';
 import { withHunter } from './hunter-tree';
 import { withEchoes } from './night-road';
+import { withOpenGround } from './open-ground';
 import type { RoadDeer } from './road-deer';
 import type { Watch } from './watch-fires';
+import type { Hurls } from './hurl';
 import type { Wolves } from './wolves';
 
 export const SIM_HZ = 60;
@@ -79,7 +85,7 @@ export const ROOMS: Readonly<Record<Room, RoomDef>> = Object.defineProperties({}
 }]))) as Record<Room, RoomDef>;
 /** Puts a fetched layout in ROOMS (rooms/load.ts's loadRoom; nothing else calls it). */
 export const registerRoom = (id: Room, from: RoomDef): RoomDef => {
-  const def = loaded[id] ?? withHunter(withEchoes(withCarter(from)));
+  const def = loaded[id] ?? (id === 'challenge' ? withOpenGround(from) : withHunter(withEchoes(withCarter(from))));
   // (a dealt land isn't one of the build's rooms: it is known from here on. why: code/2026-12-26-lands-dealt-at-publish)
   if (!(id in ROOM_DIMS)) { (ROOM_DIMS as Record<string, Dims>)[id] = dimsOf(def.w, def.h); Object.defineProperty(ROOMS, id, { enumerable: false, get: () => def }); }
   return (loaded[id] ??= def);
@@ -422,6 +428,10 @@ export const EV = {
   rootHolds: 63, rootSnaps: 64, yokeCracks: 65,
   /** Notes from the old stones (stag.ts): the lamp at (x, y) caught (`amount` 1) or went out (0); the stag got up from (x, y) for round `amount`. */
   glow: 66, stagRound: 67,
+  /** Notes from the lake (lake.ts): shape `amount` (DRY) opens or closes, from (x, y) to (x2, y2); an arm at (x, y) begins to turn (`amount` 1) or stops (0). */
+  lakeOpens: 92, lakeCloses: 93, lakeArm: 94,
+  /** Notes from the Landlord (landlord.ts), at (x, y): the bell before a wave, the wave piles up, an arm lays him bare; he takes the arm, the square floods; bubbles, he climbs out, sweeps, drops in; the arm slips from him, lies there; he is beaten. */
+  lakeBell: 95, lakeWave: 96, lakeBares: 97, lakeArmTorn: 98, lakeFloods: 99, lakeBubbles: 100, lakeClimbs: 101, lakeSweep: 102, lakeDrops: 103, lakeArmSlips: 104, lakeArmFalls: 105, lakeBeaten: 106,
   /**
    * Notes from the war (sledge.ts, buckets.ts), at (x, y): a bucket is thrown, or poured out (`amount` 1); side `amount` of the ice cracks, is
    * gone, stands again; the wagon starts down; the gate is rammed (`amount`: what it still stands, -1: too slow to count); the wagon falls to pieces; the warlord swings.
@@ -430,12 +440,17 @@ export const EV = {
   // doors.ts: one catches fire, burns out, falls; forks thrust. oath-king.ts: the ring opens, is shoved back, and the king's horn; oath-sword.ts: he blows it for the hands
   doorCatches: 68, doorAsh: 69, doorFalls: 70, forks: 71, ringOpens: 72, shoved: 73, kingHorn: 74, kingCalls: 75,
   /**
+   * Notes from the evening class (class.ts): `who` of the class casts at (x2, y2) (look: its element); Vidar lets go of his Shield (`amount` 1: it was broken), and has it up again;
+   * the bell calls the late ones; he wards himself (look: against what), draws in his Arcane for `amount` s, lets go of it `amount` u wide; chalk lands, `amount` u wide; and he has lost.
+   */
+  pupilCasts: 84, vidarOpens: 85, vidarShuts: 86, classBell: 87, vidarWards: 88, vidarGlows: 89, vidarBlast: 90, chalkLands: 91, vidarBroken: 92,
+  /**
    * Notes from the spare sun (sun.ts), at (x, y): mirror `amount` breaks, is set up again; light is about to come down, or, with `amount` 1, he reaches for
    * the pit's; it comes down; he holds the pit's light; it is taken from him; body `who` throws off his hood (`amount`: what he was); the lid lies shut.
    */
   mirrorBreaks: 84, mirrorUp: 85, sunMark: 86, sunFalls: 87, sunHeld: 88, sunBlind: 89, hoodOff: 90, lidCloses: 91,
   // oath-march.ts: a drummer falls, the king throws a gravestone, and it lands; oath-king.ts: he lands before his barrow, shoves the ranks on, his door comes down on Yrsa's line, and he breaks through it
-  drumFalls: 92, kingThrows: 93, stoneLands: 94, kingLands: 95, ranksShoved: 96, doorHammers: 97, lineBreaks: 98,
+  drumFalls: 107, kingThrows: 108, stoneLands: 109, kingLands: 110, ranksShoved: 111, doorHammers: 112, lineBreaks: 113,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -990,6 +1005,8 @@ export interface World {
   flame: Flame | null;
   /** Who is down in the wilds, and how deep (wilds.ts, trip.ts, sink.ts). Only those rooms have one. */
   wilds: Sinks | null;
+  /** Who throws whom, in a rated fight with a brute who throws (hurl.ts). */
+  hurls: Hurls | null;
   /** The toll gate as three fights (lengths.ts). Only that test room has it. */
   lengths: Lengths | null;
   /** The trip through generated land (trip.ts). Only that room has one. */
@@ -1024,8 +1041,15 @@ export interface World {
   ox: Ox | null;
   /** The stag and its herd (stag.ts). */
   stag: Stag | null;
+  /** How far the long furrow's story has got (furrow-land.ts): only its own land has it. */
+  furrow: LongFurrow | null;
+  /** The lake that brass arms hold open (lake.ts), and the Landlord in it (landlord.ts): only worlds with them. */
+  lake: Lake | null;
+  landlord: Landlord | null;
   /** The warlord's wagon of ice (sledge.ts), and goblins with buckets (buckets.ts). */
   sledge: Sledge | null;
+  /** The wizard who teaches goblins, and his class (class.ts). */
+  klass: Klass | null;
   /** The high priest, his mirrors and his pit (sun.ts). */
   sun: Sun | null;
   buckets: Buckets | null;
@@ -1331,7 +1355,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, sledge: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, hurls: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, furrow: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, klass: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

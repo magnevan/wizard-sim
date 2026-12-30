@@ -4568,93 +4568,184 @@
    ]
   },
   {
-   "archetype": "Dead drummer",
-   "hp": 160,
+   "archetype": "Pupil",
+   "hp": 32,
    "spells": [
     {
      "spell": "Flamethrower",
-     "burst": 8.8,
-     "sustained": 8.8
+     "burst": 1.8,
+     "sustained": 1.8
     },
     {
      "spell": "Flamethrower",
-     "burst": 4.1,
-     "sustained": 4.7
+     "burst": 0.8,
+     "sustained": 0.9
     },
     {
      "spell": "Arcane beam",
-     "burst": 11.4,
-     "sustained": 11.4
+     "burst": 2.3,
+     "sustained": 2.3
     },
     {
      "spell": "Arcane beam",
-     "burst": 4.9,
-     "sustained": 6
+     "burst": 1,
+     "sustained": 1.2
     },
     {
      "spell": "Fire beam",
-     "burst": 4,
-     "sustained": 4.7
+     "burst": 0.8,
+     "sustained": 0.9
     },
     {
      "spell": "Lightning arc",
-     "burst": 11.1,
-     "sustained": 11.1
+     "burst": 2.2,
+     "sustained": 2.2
     },
     {
      "spell": "Lightning arc",
-     "burst": 5.1,
-     "sustained": 5.9
+     "burst": 1,
+     "sustained": 1.2
     },
     {
      "spell": "Frost spray",
-     "burst": 29.2,
-     "sustained": 29.2
+     "burst": 5.8,
+     "sustained": 5.8
     },
     {
      "spell": "Frost spray",
-     "burst": 13.4,
-     "sustained": 15.5
+     "burst": 2.7,
+     "sustained": 3.1
     },
     {
      "spell": "Water spray",
-     "burst": 51.9,
-     "sustained": 51.9
+     "burst": 10.4,
+     "sustained": 10.4
     },
     {
      "spell": "Rock",
-     "burst": 6.9,
-     "sustained": 8.3
+     "burst": 1.4,
+     "sustained": 1.7
     },
     {
      "spell": "Rock",
-     "burst": 3.2,
-     "sustained": 7.6
+     "burst": 0.6,
+     "sustained": 1.5
     },
     {
      "spell": "Fireball",
-     "burst": 2.7,
-     "sustained": 6.3
+     "burst": 0.5,
+     "sustained": 1.3
     },
     {
      "spell": "Rock",
-     "burst": 2.1,
-     "sustained": 7.3
+     "burst": 0.4,
+     "sustained": 1.5
     },
     {
      "spell": "Water spray",
-     "burst": 4.7,
-     "sustained": 5.5
+     "burst": 0.9,
+     "sustained": 1.1
     },
     {
      "spell": "Arcane boulder",
-     "burst": 3.7,
-     "sustained": 8.7
+     "burst": 0.7,
+     "sustained": 1.7
     },
     {
      "spell": "Frost boulder",
-     "burst": 4.7,
-     "sustained": 11.1
+     "burst": 0.9,
+     "sustained": 2.2
+    }
+   ]
+  },
+  {
+   "archetype": "Vidar",
+   "hp": 500,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 27.5,
+     "sustained": 27.5
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 12.7,
+     "sustained": 14.7
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 35.6,
+     "sustained": 35.6
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 15.2,
+     "sustained": 18.8
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 12.6,
+     "sustained": 14.6
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 34.8,
+     "sustained": 34.8
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 15.9,
+     "sustained": 18.4
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 91.3,
+     "sustained": 91.3
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 41.9,
+     "sustained": 48.3
+    },
+    {
+     "spell": "Water spray",
+     "burst": 162.2,
+     "sustained": 162.2
+    },
+    {
+     "spell": "Rock",
+     "burst": 21.6,
+     "sustained": 26
+    },
+    {
+     "spell": "Rock",
+     "burst": 10,
+     "sustained": 23.8
+    },
+    {
+     "spell": "Fireball",
+     "burst": 8.3,
+     "sustained": 19.8
+    },
+    {
+     "spell": "Rock",
+     "burst": 6.5,
+     "sustained": 22.9
+    },
+    {
+     "spell": "Water spray",
+     "burst": 14.8,
+     "sustained": 17.2
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 11.5,
+     "sustained": 27.3
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 14.6,
+     "sustained": 34.7
     }
    ]
   }
@@ -5029,7 +5120,15 @@
    "speed": 7
   },
   {
-   "archetype": "Dead drummer",
+   "archetype": "Pupil",
+   "damage": 6,
+   "cycle": 1.7,
+   "dps": 3.5,
+   "secondsToKillWizard": 28.3,
+   "speed": 4
+  },
+  {
+   "archetype": "Vidar",
    "damage": 0,
    "cycle": 2,
    "dps": 0,
@@ -5040,13 +5139,13 @@
  "waves": [
   {
    "name": "current",
-   "cleared": 5.5,
+   "cleared": 5,
    "clearedMin": 3,
    "clearedMax": 7,
-   "downs": 6.8,
-   "wipes": 2.5,
-   "kills": 42.3,
-   "damageTaken": 1847.3,
+   "downs": 8,
+   "wipes": 3.3,
+   "kills": 39.5,
+   "damageTaken": 1898.5,
    "clearSeconds": [
     10.4,
     18.9,
@@ -5095,17 +5194,18 @@
   },
   {
    "name": "enemies hit 1.5x harder",
-   "cleared": 3.8,
+   "cleared": 4,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 11.8,
-   "wipes": 5,
-   "kills": 39.3,
-   "damageTaken": 1959.8,
+   "downs": 11,
+   "wipes": 4.5,
+   "kills": 40.8,
+   "damageTaken": 1943.5,
    "clearSeconds": [
     10.4,
     17.2,
-    7.8
+    7.8,
+    52.3
    ]
   },
   {
@@ -5115,8 +5215,8 @@
    "clearedMax": 5,
    "downs": 9,
    "wipes": 3.8,
-   "kills": 35.5,
-   "damageTaken": 2121.5,
+   "kills": 35,
+   "damageTaken": 2113.8,
    "clearSeconds": [
     14.7,
     17.6,
@@ -5125,13 +5225,13 @@
   },
   {
    "name": "heavier casts (windup x2)",
-   "cleared": 4.3,
+   "cleared": 3.8,
    "clearedMin": 3,
    "clearedMax": 5,
-   "downs": 7.8,
+   "downs": 7.5,
    "wipes": 3.3,
-   "kills": 35,
-   "damageTaken": 2164.3,
+   "kills": 34.5,
+   "damageTaken": 2171.8,
    "clearSeconds": [
     14.4,
     13.8,

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BODY, CELL, CONTENT_HASH, KIND, NO_INPUT, N_ALTARS, ROOM_HASH, ROOMS, STRUCT, createTerrain, createWorld, firstCliff, isPropWall, roomHash as simRoomHash, snapshot, step } from '@wizard-sim/sim';
+import { withOpenGround } from '../../sim/src/open-ground';
 import * as C from '../src/index.mjs';
 import { agreement } from '../src/scene.mjs';
 
@@ -170,7 +171,8 @@ describe('the compiled rooms', () => {
     const { rooms } = C.compileProject(C.loadProject());
     for (const r of rooms) {
       expect(C.roomHash(r)).toBe(ROOM_HASH[r.id as keyof typeof ROOMS]);
-      expect(simRoomHash(ROOMS[r.id as keyof typeof ROOMS])).toBe(C.roomHash(r));
+      // (the fights' room is opened up as it is loaded, so it is the built one opened up the same way)
+      expect(simRoomHash(ROOMS[r.id as keyof typeof ROOMS])).toBe(r.id === 'challenge' ? simRoomHash(withOpenGround(r)) : C.roomHash(r));
     }
     expect(CONTENT_HASH).toBeGreaterThan(0);
   });
@@ -254,7 +256,7 @@ describe('height tiers', () => {
     const def = ROOMS.terraces, hd = def.height!;
     expect(hd.metres).toEqual([0, 3, 6]);
     expect(firstCliff(def)).toBe(def.rock.length - hd.cliffs.length);
-    for (const id of Object.keys(ROOMS) as (keyof typeof ROOMS)[]) expect('height' in ROOMS[id]).toBe(id === 'terraces' || id === 'court' || id === 'infirmary' || id === 'yard' || id === 'practice' || id === 'drum' || id === 'buildings' || id === 'district' || id === 'opening' || id === 'flame' || id === 'ice' || id === 'portals' || id === 'foes' || id === 'lengths' || id === 'challenge' || id === 'barrow' || id === 'furrow' || id === 'stag' || id === 'sledge' || id === 'pit' || id === 'oath' || id === 'wilds' || id.startsWith('trip') || id === 'crossing'); // court, infirmary, yard: written from their plans (tools/place-plans/to_ldtk.py); court, practice, buildings: from kit scenes
+    for (const id of Object.keys(ROOMS) as (keyof typeof ROOMS)[]) expect('height' in ROOMS[id]).toBe(id === 'terraces' || id === 'court' || id === 'infirmary' || id === 'yard' || id === 'practice' || id === 'drum' || id === 'buildings' || id === 'district' || id === 'opening' || id === 'flame' || id === 'ice' || id === 'portals' || id === 'foes' || id === 'lengths' || id === 'challenge' || id === 'barrow' || id === 'furrow' || id === 'stag' || id === 'lake' || id === 'sledge' || id === 'pit' || id === 'oath' || id === 'class' || id === 'wilds' || id.startsWith('trip') || id === 'crossing'); // court, infirmary, yard: written from their plans (tools/place-plans/to_ldtk.py); court, practice, buildings: from kit scenes
     // the terrace's edge (y = -1), west of the stair: a body standing on it is pushed off, and the wall is terrain
     const k = def.rock.findIndex((s, i) => i >= firstCliff(def) && s[1] === -1 && s[3] === -1 && s[0] < 0);
     expect(hd.cliffs[k - firstCliff(def)]).toEqual([1, 0]);

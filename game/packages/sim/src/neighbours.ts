@@ -1,6 +1,7 @@
 /**
  * The village that has had enough (land-tales.ts `chief`). Every leader of the gang beaten, more of the villages' people have a pitchfork in their hands;
- * with all of those on the land beaten they come when the chief falls for the last time, and stand round him in half a ring. They don't fight: he looks at them, and sits down (chair.ts).
+ * with all of those on the land beaten they come when the chief falls for the last time, or once he sits there beaten on foot beside the last of them, and stand round him in half a ring.
+ * They don't fight: he looks at them, and sits down (chair.ts).
  *
  * They are bystanders of no stop, NEIGHBOUR + n their place. w.trip.stand has where they stand.
  * why: design/2026-12-29-the-village-stands-there
@@ -34,8 +35,8 @@ export const STAND_SLOTS = 3;
 const leaders = (w: World): number[] => (taleOf(w)?.turns?.on ?? []).map((id) => STOPS.findIndex((s) => s.id === id)).filter((k) => !!marker(w, STOPS[k].at));
 /** How many of them are beaten. */
 export const leadersBeaten = (w: World): number => leaders(w).filter((k) => w.trip!.stops[k * STOP_SLOTS] === STOP_PHASE.won).length;
-/** Would the village come now? */
-export const villageComes = (w: World): boolean => { const on = leaders(w).length; return on > 0 && !!marker(w, 'tale-chief') && leadersBeaten(w) === on; };
+/** Would the village come now, with every leader beaten (`but`: or at that stop, which is as good as won)? */
+export const villageComes = (w: World, but = -1): boolean => { const on = leaders(w); return on.length > 0 && !!marker(w, 'tale-chief') && on.every((k) => k === but || w.trip!.stops[k * STOP_SLOTS] === STOP_PHASE.won); };
 /** Which of them body i is, or -1. */
 export const neighbourAt = (w: World, i: number): number => (w.trip && i >= MAX_SEATS && !w.trip.stop[i] && w.bodies.kind[i] === KIND.ally && w.bodies.arch[i] === ARCH.bystander && w.trip.place[i] >= NEIGHBOUR && w.trip.place[i] < NEIGHBOUR + NEIGHBOURS.who.length ? w.trip.place[i] - NEIGHBOUR : -1);
 function placeOf(w: World, n: number): [number, number] {

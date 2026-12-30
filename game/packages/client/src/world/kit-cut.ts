@@ -237,3 +237,5 @@ export const CUT_PAINT = /* glsl */ `{
   float cuF = 1.0 - smoothstep(0.0, 0.9 + 0.7 * cuBig, vCutAt.y);
   cuC = mix(cuC, cuC * vec3(0.66, 0.60, 0.60), cuF * (1.0 - cuUp) * 0.8);
   diffuseColor.rgb = mix(vec3(0.16, 0.095, 0.065), cuC, cuBare); }`;
+/** The same where the land is chalk: its tops not turned as far from the walls' own tone, its joints grey. */
+export const CUT_CHALK = CUT_PAINT.replace('vec3(1.66, 1.92, 2.25)', 'vec3(1.3, 1.29, 1.25)').replace('vec3(0.16, 0.095, 0.065)', 'vec3(0.27, 0.255, 0.24)');

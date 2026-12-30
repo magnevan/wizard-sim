@@ -35,7 +35,8 @@ import { charging, slamRolling, windupOf,
   AI, ARCHETYPES, ATTACK, BTN, CELL, DEVICE, EL, KIND, MAX_BODIES, MAX_DEVICES, MAX_MISSILES, MISSILE, MAX_PORTALS, MAX_SEATS, MAX_WALLS, MAX_ZONES,
   N_EL, PHASE, SHAPES, STRUCT, SURF, T, TERRAIN, WALL, WARD, ZONE, arcShape, chargeOf, compile, glyphRadiusOf, chargeTicks, heldSplash, imbueLine, imbueLineHalf, imbueStretch, orbitAngle, palmHalf, palmReach, ringRadius, burstShape, onFixture, heldShare,
   aimSpot, heldPlace, holdsKing, heldQueue, placeRadius, possessed, queueOf, selfReaches, specOf, springFinds, type SpellSpec, type World,
-  thornsGone, wading, workAdd,
+  surfAt, thornsGone, wading, workAdd,
+  isVidar,
 } from '@wizard-sim/sim';
 import * as X from '../../art/px';
 import { AirPaths } from './air-path';
@@ -73,7 +74,7 @@ const PALS: Pal[] = NAMES.map((n, id) => (id === 0 ? fromRamp(['#ffffff', '#e8e4
 // drew every borrowed Water line as a hard blue stroke with a dark rim. why: code/2026-12-14-water-kit-palette
 PALS[EL.water] = { light: lin('#e8fbff'), mid: lin('#7cc8dc'), deep: lin('#2f7f96') };
 const STEAM = fromRamp(X.EL.steam);
-const ENEMY: RGB = lin('#a83a24'), SLAM: RGB = lin('#cf4f12'), DUST: RGB = lin('#f3dcb0'), GRAB: RGB = lin('#4fe0d6'), PORTAL: RGB = lin('#ff4f9b');
+const ENEMY: RGB = lin('#a83a24'), SLAM: RGB = lin('#cf4f12'), EARTH: RGB = lin('#7a5c40'), DUST: RGB = lin('#f3dcb0'), GRAB: RGB = lin('#4fe0d6'), PORTAL: RGB = lin('#ff4f9b');
 const WHITE: RGB = [1, 1, 1];
 const ROCK_COL: RGB = lin('#8a6a48'), ROCK_TOP: RGB = lin('#b8946a'), ICE_COL: RGB = lin('#a8dcef'), ICE_TOP: RGB = lin('#e8fbff');
 /** A force field's preview: pale glass like the wall itself, so it shows on grass, stone and a warning's orange alike (Shield's gold vanished there). */
@@ -318,6 +319,7 @@ export class Standins {
       if (!ty) continue;
       const hpK = wl.maxHp[k] > 0 ? Math.max(0, Math.min(1, wl.hp[k] / wl.maxHp[k])) : 1, h = (WALL_H[ty] ?? 2) * (0.45 + 0.55 * hpK);
       const ax = wl.x1[k], ay = wl.y1[k], bx = wl.x2[k], by = wl.y2[k];
+      if (w.klass && ty === WALL.rock && (wl.owner[k] === TERRAIN || isVidar(w, wl.owner[k]))) continue; // (the crystal, his walls and the chalk: class-view.ts)
       // a charged rock wall glows Arcane as it fills with the magic that hit it (it bursts with it when it goes)
       const fill = ty === WALL.rock ? chargeOf(w, k) : 0;
       if ((ty === WALL.rock || ty === WALL.ice) && (wl.owner[k] !== TERRAIN || w.mode.id === 'challenge') && !this.standin.shield) {
@@ -555,7 +557,7 @@ export class Standins {
         const P = palOf(EL.fire);
         for (let p = 0; p < 5; p++) { const ph = (t * 1.6 + hash(p, i)) % 1, a = hash(p, i, 1) * TAU; B.blob(B.glowBuf, x + Math.cos(a) * r * 0.7, g + h * (0.3 + 0.7 * ph), y + Math.sin(a) * r * 0.7, 0.22 * (1 - ph) + 0.06, ph < 0.4 ? P.light : P.mid, 1 - ph); }
       }
-      if (b.wet[i] > 0) { const P = palOf(EL.water); if (!wading(w, i)) B.ring(B.tintBuf, x, y, 0, r + 0.25, P.deep, 0.35 * Math.max(0.4, b.soak[i])); for (let p = 0; p < 3; p++) { const ph = (t * 1.2 + hash(p, i)) % 1, a = hash(p, i, 4) * TAU; B.blob(B.tintBuf, x + Math.cos(a) * r, g + h * 0.8 * (1 - ph), y + Math.sin(a) * r, 0.07, P.mid, 0.8); } }
+      if (b.wet[i] > 0) { const P = palOf(EL.water); if (!wading(w, i) && surfAt(w, b.x[i], b.y[i]) !== SURF.water) B.ring(B.tintBuf, x, y, 0, r + 0.25, P.deep, 0.35 * Math.max(0.4, b.soak[i])); for (let p = 0; p < 3; p++) { const ph = (t * 1.2 + hash(p, i)) % 1, a = hash(p, i, 4) * TAU; B.blob(B.tintBuf, x + Math.cos(a) * r, g + h * 0.8 * (1 - ph), y + Math.sin(a) * r, 0.07, P.mid, 0.8); } }
       if (b.stun[i] > 0) { const P = palOf(EL.shield); for (let p = 0; p < 3; p++) { const a = t * 4 + (p / 3) * TAU; B.blob(B.glowBuf, x + Math.cos(a) * 0.45, g + h + 0.2, y + Math.sin(a) * 0.45, 0.13, P.light, 1); } }
     }
   }
@@ -577,12 +579,13 @@ export class Standins {
         const r = ARCHETYPES[b.arch[i]].slamRadius ?? 2, k = 1 - 0.7 * rolling;
         B.shade(B.tintBuf, b.lockX[i], b.lockY[i], r, SLAM, k);
       }
-      if (b.ai[i] === AI.dash && ARCHETYPES[b.arch[i]].charge && !ARCHETYPES[b.arch[i]].charge!.leaps) B.strip(B.tintBuf, b.x[i], b.y[i], b.lockX[i], b.lockY[i], b.r[i] * 2, SLAM, 0.2); // what is left of a charge
+      if (b.ai[i] === AI.dash && ARCHETYPES[b.arch[i]].charge && !ARCHETYPES[b.arch[i]].charge!.leaps && !ARCHETYPES[b.arch[i]].charge!.thorns) B.strip(B.tintBuf, b.x[i], b.y[i], b.lockX[i], b.lockY[i], b.r[i] * 2, SLAM, 0.2); // what is left of a charge
       if (b.ai[i] !== AI.windup) continue;
       const a = ARCHETYPES[b.arch[i]], f = Math.min(1, b.aiT[i] / Math.max(1, windupOf(w, i) * 60));
       if (charging(w, i)) {
         if (a.charge!.leaps) continue; // (small: the crouch says it)
         const x = b.x[i], y = b.y[i], ex = b.lockX[i], ey = b.lockY[i];
+        if (a.charge!.thorns) { B.scuff(B.tintBuf, x, y, ex, ey, b.r[i] * 1.9, EARTH, (0.06 + 0.07 * f) * hourK()); continue; } // (a boar's: earth that begins to stir. Its pawing says the rest. A middling brown: in the evening the picture's dark end is steep, and a dark one came out black)
         B.strip(B.tintBuf, x, y, ex, ey, b.r[i] * 2, SLAM, 0.12); // as wide as who comes down it, filling as he gets ready
         B.strip(B.tintBuf, x, y, x + (ex - x) * f, y + (ey - y) * f, b.r[i] * 2, SLAM, 0.16);
       } else if (a.attack === ATTACK.slam) {

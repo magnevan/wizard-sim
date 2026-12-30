@@ -12,7 +12,7 @@ import { CAMPING, T } from './config';
 import { HOUR } from './day';
 import { SINK, TIRED } from './config';
 import { EL, KEYED_EL, N_EL } from './elements';
-import { taleOf } from './folk';
+import { taleEnded, taleOf } from './folk';
 import { len } from './geom';
 import { OWNS, partyHas, pickWear, relight, rubbedOff, tellCarries, tellOwns, turnRod, wearNo } from './worn';
 import { AIM_UNIT, BTN, CAMP_PRESS, NO_INPUT, type PlayerInput } from './input';
@@ -120,7 +120,7 @@ export const TRAPS = 6;
 /** What w.night.at holds, an x and a y each: the fire, where they come from, and a bed and a seat by the fire for each of the party. */
 const AT = { fire: 0, from: 1, bed: 2, seat: 2 + MAX_SEATS } as const;
 /** w.trip.stop of the night's visitors: past every stop's own, so that they are nobody's crew and fight like anybody. */
-export const NIGHT_VISITOR = 210;
+export const NIGHT_VISITOR = 255;
 
 /** Those of them that say something in place of an aim, and 32 bits as that aim. */
 const AIMS: readonly number[] = [CAMP_SAY.wear, CAMP_SAY.owns];
@@ -515,7 +515,8 @@ const GOBLINS: Party = { who: [ARCH.swarmer, ARCH.swarmer, ARCH.shieldbearer, AR
 const DEAD: Party = { who: Array(7).fill(ARCH.skeleton), more: Array(4).fill(ARCH.skeleton) }; // (no knight: one so big wedges itself in among the camp's things)
 const CULT: Party = { who: [ARCH.cultist, ARCH.cultist, ARCH.cultBruiser, ARCH.cultist, ARCH.cultist], more: [ARCH.cultist, ARCH.cultist, ARCH.cultist] };
 function visitors(w: World): number[] {
-  const of = markerOf(w.def, 'besieged') ? DEAD : markerOf(w.def, 'taken') ? CULT : GOBLINS;
+  // (with the gang gone home, none of it comes)
+  const of = markerOf(w.def, 'besieged') || (markerOf(w.def, 'tale-chief') && taleEnded(w)) ? DEAD : markerOf(w.def, 'taken') ? CULT : GOBLINS;
   let friends = -1;
   for (let i = 0; i < MAX_SEATS; i++) if (playing(w, i)) friends++;
   const all = [...of.who];

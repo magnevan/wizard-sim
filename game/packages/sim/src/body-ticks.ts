@@ -1,6 +1,7 @@
 /**
  * The bodies' per-tick upkeep: pushing apart, doubles vanishing, dummies healing and downed wizards getting up.
  */
+import { aloft } from './hurl';
 import { possessed } from './possess';
 import { BODY, STRUCT, T } from './config';
 import { len } from './geom';
@@ -29,7 +30,7 @@ const spreadX = new Float64Array(MAX_BODIES), spreadY = new Float64Array(MAX_BOD
 const PART_TURNS = 0.382;
 
 /** How far enemy i likes to keep from the next one's `room`, u; 0 for whoever only its radius keeps apart. */
-const room = (w: World, i: number): number => (w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 ? ARCHETYPES[w.bodies.arch[i]].space ?? 0 : 0);
+const room = (w: World, i: number): number => (w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0 && !aloft(w, i) ? ARCHETYPES[w.bodies.arch[i]].space ?? 0 : 0);
 
 /** Is enemy i one that enemy j gives way to: a heavy one, coming up against a lighter one that can move its feet? */
 const shoves = (w: World, i: number, j: number): boolean =>
@@ -87,10 +88,14 @@ function spread(w: World): void {
   }
 }
 
+/** Where everyone stood before this tick's pushing (`collide`). */
+const stoodX = new Float64Array(MAX_BODIES), stoodY = new Float64Array(MAX_BODIES);
+
 /** Bodies push apart (enemies stop at a stone-armoured wizard's slabs), and everyone stays in the arena. Dummies are rooted. */
 export function collide(w: World): void {
-  spread(w);
   const b = w.bodies;
+  stoodX.set(b.x); stoodY.set(b.y);
+  spread(w);
   for (let i = 0; i < b.kind.length; i++) {
     if (!inWay(w, i) || hung(w, i)) continue;
     for (let j = i + 1; j < b.kind.length; j++) {
@@ -111,7 +116,7 @@ export function collide(w: World): void {
       b.x[j] += (ux * push * wj) / tot; b.y[j] += (uy * push * wj) / tot;
     }
   }
-  collideWalls(w);
+  collideWalls(w, stoodX, stoodY);
   for (let i = 0; i < b.kind.length; i++) {
     b.x[i] = Math.max(-w.dims.w / 2 + b.r[i], Math.min(w.dims.w / 2 - b.r[i], b.x[i]));
     b.y[i] = Math.max(-w.dims.h / 2 + b.r[i], Math.min(w.dims.h / 2 - b.r[i], b.y[i]));

@@ -231,6 +231,12 @@ export const TAKES = {
   'wolf-lunge': [1.05, 0.96],
   'wolf-bite': [0.89, 1.03, 1.10],
   'boar-crash': [1.08, 0.98, 0.94],
+  'chalk-lands': [0.91, 1.01, 1.23, 0.92],
+  'arcane-lets-go': [1.01, 0.99],
+  'shield-shuts': [0.99, 1.01],
+  'fork-stamps': [0.87, 1.18],
+  'stag-strikes': [0.88, 1.17],
+  'mirror-breaks': [0.93, 1.29, 0.87],
 } as const satisfies Record<string, readonly number[]>;
 export type Family = keyof typeof TAKES;
 /** One of a family's takes, off its deck. */

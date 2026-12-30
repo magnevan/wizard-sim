@@ -9,13 +9,15 @@ import { ARCH } from './archetypes';
 import { HOUR } from './day';
 import type { Saying } from './folk';
 import type { WearId } from './worn';
+import { FURROW_TALE } from './furrow-tale';
+import type { Crew } from './trip-stops';
 
 /** What a crowd says instead of its own; what is left out stays as it was. */
 export interface Told { readonly hands?: Saying; readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`hands`: said before what they give else, whatever they gave before; `tells`: they point the way as they say it)
 /** Who of a stop is still there, by their numbers in its list, what the first of them says as you come near, and what the last ones say as they run. */
-export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; readonly runs: readonly string[] }
-/** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time; `with`: who stands with the party there. */
-export interface Others { readonly who: Readonly<Record<number, number>>; readonly once?: boolean; readonly with?: readonly (readonly [at: string, arch: number])[] }
+export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; /** What the second of them says back, by the line. */ readonly answers?: readonly string[]; readonly runs: readonly string[] }
+/** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time; `all`: everybody a friend adds is this one; `crews`: these for its own; `faces`: Stop.faces; `with`: who stands with the party there. */
+export interface Others { readonly who: Readonly<Record<number, number>>; readonly once?: boolean; readonly all?: number; readonly crews?: readonly Crew[]; readonly faces?: string; readonly with?: readonly (readonly [at: string, arch: number])[] }
 /** Somebody at a stop who has a name: their number in its list, times their kind's own health, and what they say as they notice the party and then as each later crew of theirs does. */
 export interface Lead { readonly n: number; readonly name: string; readonly health: number; readonly says: readonly string[] }
 export interface Tale {
@@ -40,6 +42,7 @@ export interface Tale {
 
 const A = 0, O = 1;
 export const TALES: Readonly<Record<string, Tale>> = {
+  furrow: FURROW_TALE,
   /** Goblins carry people off to a man at the old stones. They signed his book for their wages, and whoever is in it gets up again when he reads it out. */
   taking: {
     opens: 'calm-cart',
@@ -121,12 +124,12 @@ export const TALES: Readonly<Record<string, Tale>> = {
       told: {
         'calm-gate': {
           first: [[{ by: A, text: "You beat one of them? You did? Then listen, quickly.", secs: 3.6 }, { by: A, text: "It was me. I told them where people hid things. They said they'd leave me alone.", secs: 5 }, { by: A, text: "I've started telling them wrong. They think there's silver in the barn, {way:calm-barn} of here. There isn't.", secs: 5.4 }, { by: A, text: "See Marta there. She'll shout when you're ready for them.", secs: 3.8 }]],
-          tells: [{ stop: 'camp', say: { by: A, text: "He's in the camp, {way} of here. In somebody else's armchair.", secs: 4.2 } }],
+          tells: [{ stop: 'camp', say: { by: A, text: "Their chief's in the camp, {way} of here. In somebody else's armchair.", secs: 4.2 } }],
           words: ["They think there's silver in the pond, too. They've been in it all morning.", "I wrote it all down. Whose it was. I'll take it back, every bit.", "Don't tell those two. They think I'm on my break."],
         },
         'calm-barn': {
           first: [[{ by: A, text: "Morten's told them there's silver in here. There's a ladder.", secs: 4 }, { by: A, text: 'Half the camp will come for it. So get ready, wherever you like.', secs: 4 }, { by: A, text: "Then come and stand by me, and I'll shout.", secs: 3.4 }]],
-          words: ["Are you ready? Stay there and I'll shout.", "Get ready first. Then come back and stand by me.", "They come in a line, with their eyes on the door. They always do."],
+          words: ["Are you ready? Stay there and I'll shout.", "Off you go and get ready. I'll shout when you're back here by me.", "They come in a line, with their eyes on the door. They always do."],
         },
         calm: {
           first: [[{ by: A, text: "Somebody told us it was Morten. MORTEN! We've moved it.", secs: 4 }, { by: O, text: "All of it. Twice. I'm not sure we know where it is ourselves now.", secs: 4 }]],
@@ -159,7 +162,7 @@ export const TALES: Readonly<Record<string, Tale>> = {
         tells: [],
       },
       village: {
-        first: [[{ by: A, text: "Sit down, sit down. Not there. That one's broken.", secs: 3.6 }, { by: O, text: "He's got his armchair back. It's in four pieces. He won't hear a word against it.", secs: 5 }]],
+        first: [[{ by: A, text: "Sit down, sit down. Not there. That one's broken.", secs: 3.6 }, { by: O, text: "That was the good armchair. It's in four pieces. We're not to say a word against it.", secs: 5 }, { by: O, text: "Morten's {way:calm-back} of here, going from door to door. He's giving it all back.", secs: 4.6 }]],
         tells: [],
         hands: { by: A, text: "The cushion's still good. You have it. You've earned a sit down.", secs: 3.8, item: true },
         words: ["One breakfast. I made one breakfast, and somebody paid for it.", "I've got my trousers back. I'm not sure I want them.", "The bees have stayed. We're having honey."],

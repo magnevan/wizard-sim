@@ -53,6 +53,8 @@ function crossing(x: number, y: number, tx: number, ty: number, p: { x1: number;
 const own = (w: World, k: number): boolean => w.walls.owner[k] === WILD && w.walls.type[k] === WALL.rock;
 /** Is the ring closing, or closed? */
 export const thornsUp = (w: World): boolean => !!w.trip && w.trip.thorns[0] > 0;
+/** Can there be thorns that a Blink stops at: those of a closed ring, or of a rated fight (challenge.ts)? */
+export const thornsStand = (w: World): boolean => thornsUp(w) || w.mode.id === 'challenge';
 
 /** The pieces of a closed ring that were burnt or cut down, for whoever draws them: which, where, and how many s ago. */
 export function thornsGone(w: World): { id: number; x1: number; y1: number; x2: number; y2: number; since: number }[] {
@@ -62,14 +64,20 @@ export function thornsGone(w: World): { id: number; x1: number; y1: number; x2: 
   return thornPieces(w.def).flatMap((p, n) => (-t[1 + n] > T(THORNS.closes) + 1 ? [{ id: n, x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, since: (whole + t[1 + n]) / T(1) }] : []));
 }
 
+/** Thorns in wall slot k, from now on. */
+export function putThorns(w: World, k: number, p: { x1: number; y1: number; x2: number; y2: number }): void {
+  const wl = w.walls;
+  wl.type[k] = WALL.rock; wl.owner[k] = WILD; wl.x1[k] = p.x1; wl.y1[k] = p.y1; wl.x2[k] = p.x2; wl.y2[k] = p.y2;
+  wl.hp[k] = wl.maxHp[k] = THORNS.hp; wl.born[k] = w.clock[0]; wl.charge[k] = 0; wl.bit[k] = -T(1);
+  wl.els.fill(0, k * N_EL, (k + 1) * N_EL); wl.els[k * N_EL + EL.earth - 1] = wl.els[k * N_EL + EL.life - 1] = 1;
+}
+
 function grow(w: World, p: Piece): number {
   const wl = w.walls, b = w.bodies;
   if (b.kind.some((kind, i) => kind !== KIND.none && alive(w, i) && segDist(b.x[i], b.y[i], p.x1, p.y1, p.x2, p.y2)[0] < THORNS.room)) return 0;
   for (let k = 0; k < MAX_WALLS; k++) {
     if (wl.type[k] || wl.charge[k] > 0) continue;
-    wl.type[k] = WALL.rock; wl.owner[k] = WILD; wl.x1[k] = p.x1; wl.y1[k] = p.y1; wl.x2[k] = p.x2; wl.y2[k] = p.y2;
-    wl.hp[k] = wl.maxHp[k] = THORNS.hp; wl.born[k] = w.clock[0]; wl.charge[k] = 0; wl.bit[k] = -T(1);
-    wl.els.fill(0, k * N_EL, (k + 1) * N_EL); wl.els[k * N_EL + EL.earth - 1] = wl.els[k * N_EL + EL.life - 1] = 1;
+    putThorns(w, k, p);
     return k + 1;
   }
   return 0;
@@ -115,7 +123,7 @@ export function dropThorns(w: World): void {
 
 /** How much of the way from (x, y) to (tx, ty) is free of thorns, 0 to 1: a blink ends there. */
 export function thornsClip(w: World, x: number, y: number, tx: number, ty: number): number {
-  if (!thornsUp(w)) return 1;
+  if (!thornsStand(w)) return 1;
   const l = len(tx - x, ty - y), wl = w.walls;
   let free = 1;
   if (l < 1e-6) return 1;

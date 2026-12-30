@@ -109,14 +109,12 @@ describe('the land of the oath', () => {
     devOath(w, 0b1); stand(w, 'hollow', 0, 40, 1); expect(taleEnded(w)).toBe(true); expect(stopPhase(w, 'whitepath')).toBe(STOP_PHASE.won); expect(stopPhase(w, 'smallbarrows')).not.toBe(STOP_PHASE.won); expect(stopPhase(w, 'sheepfold')).not.toBe(STOP_PHASE.won);
   });
   it('is won at its first knight by two who really fight him', () => { const got = playOath(ID, 2, { only: ['cutting'] }); expect(got.places.map((p) => [p.id, p.won])).toEqual([['cutting', true]]); expect(got.knights).toBe(1); }, 60000);
-  it('lets nobody who has been won vanish in sight, however long a party stays to watch', () => {
-    for (const [k, id, dx, dy] of [[0, 'cutting-0', -3, 0], [1, 'sheepfold-0', 0, 5], [3, 'stonecamp-0', 0, 5], [4, 'steinar-0', -3, 0]] as const) {
-      const w = land(), b = w.bodies; stand(w, id, dx, dy + 30, 1);
-      stand(w, id, dx, dy, 14, () => { for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.trip!.stop[i] && b.kind[i] === KIND.enemy && ![0, 1, 2, 3, 4].some((q) => swornBody(w, q) === i)) b.hp[i] = 0; last(w, k); if (k === 4 && swornBody(w, 4) >= 0) w.oath!.land[16] = 9; });
-      expect(goesUp(w).length, id).toBe(k === 1 ? 2 : 1);
-      let was = goesUp(w), seen = 0; stand(w, id, dx, dy, 110, () => { const now = goesUp(w); for (const g of was) if (!now.some((q) => q.k === g.k)) { expect(onScreen(w, b.x[g.i], b.y[g.i]), `${g.id} at ${b.x[g.i]}, ${b.y[g.i]}`).toBe(false); seen++; } was = now; });
-      expect(goesUp(w), id).toHaveLength(0); expect(seen, id).toBeGreaterThan(0);
-    }
+  it.each([[0, 'cutting-0', -3, 0], [1, 'sheepfold-0', 0, 5], [3, 'stonecamp-0', 0, 5], [4, 'steinar-0', -3, 0]] as const)('lets nobody who has been won vanish in sight, however long a party stays to watch (%i, %s)', (k, id, dx, dy) => {
+    const w = land(), b = w.bodies; stand(w, id, dx, dy + 30, 1);
+    stand(w, id, dx, dy, 14, () => { for (let i = MAX_SEATS; i < b.kind.length; i++) if (w.trip!.stop[i] && b.kind[i] === KIND.enemy && ![0, 1, 2, 3, 4].some((q) => swornBody(w, q) === i)) b.hp[i] = 0; last(w, k); if (k === 4 && swornBody(w, 4) >= 0) w.oath!.land[16] = 9; });
+    expect(goesUp(w).length, id).toBe(k === 1 ? 2 : 1);
+    let was = goesUp(w), seen = 0; stand(w, id, dx, dy, 110, () => { const now = goesUp(w); for (const g of was) if (!now.some((q) => q.k === g.k)) { expect(onScreen(w, b.x[g.i], b.y[g.i]), `${g.id} at ${b.x[g.i]}, ${b.y[g.i]}`).toBe(false); seen++; } was = now; });
+    expect(goesUp(w), id).toHaveLength(0); expect(seen, id).toBeGreaterThan(0);
   });
   it('has no door over the head of one of the levy who is dead', () => {
     const w = land(), b = w.bodies; stand(w, 'whitepath', 0, 40, 1);

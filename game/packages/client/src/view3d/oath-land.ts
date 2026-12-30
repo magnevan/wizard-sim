@@ -39,7 +39,7 @@ function cakeShape(): THREE.BufferGeometry {
   return mergeGeometries(parts)!;
 }
 /** The crown cut in the chalk (tools/wilds/oath-land.mjs FIGURE), from its middle, y down the screen: half its width at the foot and at the top, where its body begins and ends under the points, how high points and valleys are, its band, and u off the ground that it is drawn. */
-const CROWN = { foot: 9, top: 10.3, tips: [-3.9, -4.3, -4.7, -4.3, -3.9], dips: 0.1, body: 2.2, band: [2.9, 4.9], ball: 0.75, sword: 13.6, off: 0.2, cell: 0.4 } as const;
+const CROWN = { foot: 9, top: 10.3, tips: [-2.5, -2.8, -3.1, -2.8, -2.5], dips: 0.4, body: 2.2, band: [2.9, 4.9], ball: 0.75, sword: 13.6, off: 0.2, cell: 0.4 } as const;
 /** The figure as strips laid over the ground, and with `rim` u of cut turf round it. */
 function chalkShape(at: (x: number, y: number) => THREE.Vector3, rim: number): THREE.BufferGeometry {
   const pos: number[] = [], up = CROWN.off - rim * 0.08, put = (x: number, y: number): void => { const g = at(x, y); pos.push(g.x, g.y + up, g.z); };

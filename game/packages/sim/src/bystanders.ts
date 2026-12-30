@@ -60,6 +60,8 @@ export const BYSTANDERS = {
   hush: 6, hushes: 0.4, hushed: 4.5,
   /** s to walk down an aisle and stand at the end of it. */
   aisle: 11,
+  /** u from an aisle's middle, and past its ends, that nobody else stands. */
+  clear: 4.4,
   /** s at a job, and s of talk between two. */
   works: 12, chats: 11,
   /** u from a spot to its basket, and from a basket to whoever bends over it. */
@@ -597,7 +599,22 @@ function besideOf(w: World, g: number, second: boolean, i: number): Post | undef
 const hasFork = (w: World, g: number, n: number): boolean => !!LIST[g].c.forks && n < NEIGHBOURS.forks * leadersBeaten(w) && !taleEnded(w) && works(w, g, n) && lookOf(w, g, n) !== FOLK.child;
 const works = (w: World, g: number, n: number): boolean => ![...FOLK.idle, ...FOLK.goblins].some((q) => q === lookOf(w, g, n));
 /** What person n does with their day at its `turn`th thing, and where: work, a look round, or a talk with the one beside them in the list, which both come to at the same turn of the day; one pair's turns fall between another's. */
-function dayOf(w: World, g: number, n: number): { x: number; y: number; does: number; pair: number } {
+function dayOf(w: World, g: number, n: number): Todo {
+  const to = turnOf(w, g, n);
+  // (while two walk down an aisle, the rest watch from behind those who stand along it)
+  if (LIST[g].c.aisle || !taleEnded(w)) return to;
+  for (const { c } of LIST) {
+    const p = c.aisle && marker(w, `${c.aisle}-0`), q = c.aisle && marker(w, `${c.aisle}-1`);
+    if (!p || !q) continue;
+    const dx = q.x - p.x, dy = q.y - p.y, l = len(dx, dy) || 1, ux = dx / l, uy = dy / l, along = (to.x - p.x) * ux + (to.y - p.y) * uy, off = (to.y - p.y) * ux - (to.x - p.x) * uy;
+    if (along < -B.clear || along > l + B.clear || Math.abs(off) > B.clear) continue;
+    const by = (off < 0 ? -B.clear : B.clear) - off;
+    return { x: to.x - uy * by, y: to.y + ux * by, does: D.looks, pair: -1 };
+  }
+  return to;
+}
+interface Todo { x: number; y: number; does: number; pair: number }
+function turnOf(w: World, g: number, n: number): Todo {
   const all = spots(w, g), day = Math.floor(w.clock[0] / T(B.works + B.chats) + (n >> 1) * 0.29), turn = day + n;
   const { aisle } = LIST[g].c, ends = aisle ? [0, 1].map((q) => marker(w, `${aisle}-${q}`)) : [];
   if (ends[0] && ends[1]) {

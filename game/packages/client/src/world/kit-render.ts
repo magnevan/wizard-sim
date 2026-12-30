@@ -66,7 +66,7 @@ import { BANK_MAX, bankFringe, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
 import { cofferBlocks, gateBlocks, stoneBlocks } from './old-gate';
 import { bareScarps, inLandRock, landName, landOf, setLand, setLandRock } from './land-look';
-import { type Home, GROUND_CELL, buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { type Home, bald, GROUND_CELL, buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
@@ -1971,7 +1971,8 @@ function chalkStones(yOf: (m: number) => number): THREE.Mesh[] {
   const tiles = [new Map<string, THREE.BufferGeometry[]>(), new Map<string, THREE.BufferGeometry[]>()];
   const free = (q: number): boolean => !!F.lawn[q] && !F.walled[q] && !F.houses[q] && F.B[q] < 0.15;
   for (const st of turfStones({ nx: F.nx, ny: F.ny, cell: GROUND_CELL, turf: (q) => free(q) && F.R[q] < 0.3 && F.patch[q] < 0.3, worn: (q) => F.R[q] > 0.6, free })) {
-    const x = F.x0 + st.x, y = F.y0 + st.y, { r } = st; let k = 0; const h = (): number => hash2(st.seed + ++k * 3.7, st.seed * 0.51 - k * 1.9);
+    const x = F.x0 + st.x, y = F.y0 + st.y, { r } = st; if (bald(x, y)) continue;
+    let k = 0; const h = (): number => hash2(st.seed + ++k * 3.7, st.seed * 0.51 - k * 1.9);
     const g = pebble(h, r, r * 0.6, r * 0.75).rotateX((h() - 0.5) * 0.5).rotateZ((h() - 0.5) * 0.5).rotateY(h() * 6.28).translate(x, yOf(F.top[st.q]) + r * 0.3, y);
     const into = tiles[st.flint ? 1 : 0], tile = `${Math.floor(x / SCREE_TILE)},${Math.floor(y / SCREE_TILE)}`; (into.get(tile) ?? into.set(tile, []).get(tile)!).push(g);
   }

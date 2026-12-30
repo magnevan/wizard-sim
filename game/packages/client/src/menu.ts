@@ -16,6 +16,7 @@
  */
 import { GROUPS, checkpointsOf, isPlayable, scenarioById, type Scenario } from './scenarios';
 import { loadSave } from './saves';
+import { journeyWords, journeys, type Journey } from './journeys';
 import type { PartyState } from '@wizard-sim/sim';
 import { escAction, goesAhead, keyToNav, menuScenarioKey, navigate, padMenuKeys, type NavItem, type NavKey, type NavState } from './menu-nav';
 import { readPad, type PadState } from './gamepad';
@@ -38,6 +39,8 @@ export interface MenuHost {
   losing(): boolean;
   /** Go to scenario `s`, from its checkpoint `checkpoint` when named. */
   switchScenario(s: Scenario, checkpoint?: string, party?: PartyState): void;
+  /** Go on with a journey that was kept. */
+  resume(j: Journey): void;
   settings: Setting[];
   /** The menu opened or closed (let go of the keyboard; pads forget the presses made in it). */
   onToggle(open: boolean): void;
@@ -346,6 +349,16 @@ export class EscMenu {
           item: {
             label: 'Continue', blurb: `${saved.name}: ${cp?.name ?? 'from the start'}.`, enabled: !blocked, tag: this.asked === 'continue' ? SURE : blocked ? 'HOST ONLY' : '', tagCol: this.asked === 'continue' ? COL.bad : COL.dim,
             act: () => this.leave('continue', () => this.host.switchScenario(saved, save.checkpoint, save.party ?? undefined)),
+          },
+        });
+      }
+      // the journeys through the wilds, the newest first. In a match not yet: a friend may not have the land
+      for (const j of journeys()) {
+        const { name, blurb } = journeyWords(j), id = `journey-${j.id}`, off = blocked || v?.state === 'playing';
+        out.push({
+          item: {
+            label: `Continue: ${name}`, blurb, enabled: !off, tag: this.asked === id ? SURE : off ? 'ALONE ONLY' : '', tagCol: this.asked === id ? COL.bad : COL.dim,
+            act: () => this.leave(id, () => this.host.resume(j)),
           },
         });
       }

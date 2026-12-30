@@ -20,10 +20,12 @@ import { TEAMS } from './art/px';
 import {
   TAP, queueOf, swordMatches, trialSword, BIND_CLICK, DT, arriveCheckpoint, hereCheckpoint, overrides, KIND, MAX_SEATS, CAMP_PRESS, CAMP_SAY, CARRY_WORD, ownsWord, MERCHANT_CLICK, NO_INPUT, ReplayRecorder, botInput, partyOf, createWorld, loadRoom, useLands, type RoomDef, roomLoaded, applyCheat, devStartWave, hashWorld, hex, newBotMemory, replaceWorld, runReplay, scriptedReplay, step, tickOf, snapshot, restore, workAdd, workCount, workTake,
   type Cheat, type Mode, type PartyState, type PlayerInput, type Room, type World,
-  NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, onwardSays,
+  NIGHT_PHASE, nightPhase, nearOnward, onwardCarry, onwardSays, onwardSeats,
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
+import { journeyIn, type Journey } from './journeys';
+import { JourneyKeeper, partyFor } from './journey-keeper';
 import { KeyboardMouse } from './input';
 import { MapPanel, type MapWizard } from './map-panel';
 import { InspectSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, TuneSlot } from './lazy-panels';
@@ -48,7 +50,7 @@ import { View3D } from './view3d/view3d';
 import { applyDisplay, displaySettings, FpsMeter, loadDisplay } from './view3d/display';
 import { VIEW_H } from './view3d/camera3d';
 import { prefetchScene, sceneOf } from './view3d/kit-scene';
-import { fetchLand, rollLand } from './lands';
+import { fetchLand, insteadOf, rollLand, rolledNow } from './lands';
 import { ANY_WIDE, rolls } from './scenario-list';
 import { weatherControls } from './world/weather';
 import { texStats } from './world/tex-ktx2';
@@ -155,7 +157,20 @@ async function boot(): Promise<void> {
   addEventListener('resize', fit);
 
   loadSaved();
-  const world = createWorld(7, players, { room, checkpoint: opt('at') ?? undefined });
+  // the address of a land that a journey of theirs is in goes on with it (not in a lobby's match, nor from a named start)
+  const resumed = headless || party.room || opt('at') || ally || rolledNow === room ? undefined : journeyIn(room), resumedWith = resumed && partyFor(resumed);
+  let world: World;
+  try { world = createWorld(7, players, { room, checkpoint: opt('at') ?? undefined, party: resumedWith }); } catch (e) {
+    if (!resumed) throw e;
+    // (a land from an older game that today's rules can't play: they go on in another)
+    console.warn('the journey\'s land can\'t be played any more', e);
+    const to = await insteadOf(room);
+    location.hash = `#${to}`; location.reload();
+    return;
+  }
+  // (a match hosted from here begins with what they have now, and not with what they came into the land with)
+  const journey = new JourneyKeeper((had) => { if (net && net.state !== 'joining') net.setRoom(world.def.id, undefined, { ...had, road: onwardSeats(had.road!, [0, -1, -1, -1]) }); });
+  journey.begin(!!resumed, resumed?.id);
   /**
    * ?runes=1 (rune-grant.ts), put back each time the world's mode is replaced (a room switch).
    */
@@ -282,7 +297,7 @@ async function boot(): Promise<void> {
       tools.dropWaiting();
       menu?.hide();
       scenario = scenarioOfRoom(net!.roomName);
-      saves.reset();
+      saves.reset(); journey.match(!!net!.began.party?.road, net!.isHost);
       const s = net!.session!;
       view.setLocalSeat(net!.seat);
       grantRunes(); // before the log's first snapshot (and rollback's)
@@ -348,7 +363,9 @@ async function boot(): Promise<void> {
   };
   /** Go to another scenario (the Esc menu). The view loads the new room's scene; a room without one plays on the last. */
   /** Did the party come here with what it had, from the land before or another spot on this one? */
-  let broughtOn = false;
+  let broughtOn = !!resumed;
+  /** The journey they go on with, once the switch under way is made. */
+  let going: Journey | undefined;
   const switchScenario = (s: Scenario, checkpoint?: string, party?: PartyState) => {
     if (rolls(s.id)) { const seq = ++switchSeq; void rollLand(s.id).then((l) => { if (seq === switchSeq) switchScenario(l, checkpoint, party); }); return; }
     // a room's layout is its own chunk: fetched on first visit, then the switch goes ahead at once
@@ -356,7 +373,7 @@ async function boot(): Promise<void> {
       const seq = ++switchSeq;
       void loadRoom(s.room as Room).then(
         () => { if (seq === switchSeq) switchScenario(s, checkpoint, party); },
-        () => { if (seq === switchSeq) { leaving = false; notBefore = performance.now() + 5000; flashNote('That room could not be loaded.'); } },
+        () => { if (seq === switchSeq) { leaving = false; going = undefined; notBefore = performance.now() + 5000; flashNote('That room could not be loaded.'); } },
       );
       return;
     }
@@ -371,12 +388,25 @@ async function boot(): Promise<void> {
     // (off the trip the game master's values go back before the room is made: what stands in it is made with them)
     replaceWorld(world, !next.trip && gm?.giveBack() ? make() : next);
     scenario = s;
-    saves.reset();
+    saves.reset(); journey.begin(broughtOn, going?.id); going = undefined;
     net?.setRoom(s.room, checkpoint, party);
     recorder = new ReplayRecorder(7, MAX_SEATS);
     view.camera.reset(); view.walkLook.reset();
     acc = 0;
     try { history.replaceState(null, '', location.pathname + location.search + hashFor(s, ally)); } catch { /* sandboxed */ }
+  };
+
+  /** Go on with a journey that was kept: its land comes from the page, or is the copy. If neither can be had, another land. */
+  const resume = (j: Journey): void => {
+    const seq = ++switchSeq;
+    const party = partyFor(j);
+    // (made once to see that today's rules can still play it)
+    const plays = async (): Promise<string> => { await fetchLand(j.land); await loadRoom(j.land as Room); createWorld(7, 1, { room: j.land as Room, party }); return j.land; };
+    void plays().catch(() => insteadOf(j.land)).then((land) => {
+      if (seq !== switchSeq) return;
+      if (land !== j.land) flashNote('That land is gone. You go on in another, with all you had.', 6000);
+      going = j; switchScenario(scenarioById(land)!, undefined, party);
+    });
   };
 
   /** On a road or a land, half a minute in: nothing saves one, so leaving it takes more than a stray key. */
@@ -472,7 +502,7 @@ async function boot(): Promise<void> {
     },
     canGo: () => !onlinePlay(),
     go: (x, y) => {
-      switchScenario(scenario, hereCheckpoint(x, y), partyOf(world));
+      switchScenario(scenario, hereCheckpoint(x, y), world.trip ? { v: 1, pools: {}, road: onwardCarry(world) } : partyOf(world));
       // the sim stands the party on the nearest open floor within a few u, else at the start
       if (!onlinePlay() && Math.hypot(world.bodies.x[0] - x, world.bodies.y[0] - y) > 8) flashNote('No open floor there: back at the start');
     },
@@ -517,7 +547,8 @@ async function boot(): Promise<void> {
     net,
     scenario: () => scenario,
     losing: onJourney,
-    switchScenario,
+    switchScenario: (s, checkpoint, party) => { going = undefined; switchScenario(s, checkpoint, party); },
+    resume,
     settings,
     onToggle: (open) => { keyboard.release(); pads.resync(); audio?.director.ui(open ? 'open' : 'close'); },
     uiSound: (k) => audio?.director.ui(k),
@@ -657,6 +688,7 @@ async function boot(): Promise<void> {
     waitPanel?.frame();
     judge?.frame();
     fightsFrame();
+    if (!headless && !ally) journey.frame(world, net?.state === 'playing' ? net.seat : net?.waiting ? -1 : 0, net?.state === 'playing', now);
     if (!headless) items.frame(world, net?.state === 'playing' ? net.seat : net?.waiting ? -1 : 0, net?.state === 'playing', now);
     stats.frame(now);
     tune.frame(now);

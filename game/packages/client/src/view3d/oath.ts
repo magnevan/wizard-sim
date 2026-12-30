@@ -192,13 +192,17 @@ export class OathView {
 /** Where the view leans in each round: the share of the way there, how far out it pulls, and u north of the hollow's middle that it aims. The first goes `follows` of the king's own way from the middle. */
 const VIEWS = {
   ring: { leans: 0.5, pull: 1.28, follows: 0.8 },
-  // both blocks in it, and the drummers at the barrow's foot
-  army: { leans: 0.62, pull: 1.42, north: 3.5 },
+  // both blocks in it, the drummers at the barrow's foot and him on top of it: it stands still, so that the lanes are easy to judge
+  army: { leans: 1, pull: 1.77, north: 14.6 },
+  // and in on him while he is down among the levy
+  down: { leans: 0.6, pull: 1.3 },
   // him and whoever he hammers at
-  door: { leans: 0.45, pull: 1.2 },
+  door: { leans: 0.65, pull: 1.1, south: 2.4 },
 } as const;
 /** Once a round is won, or all of them: the share of the way to Yrsa, and u south of her that it aims, so that she stands clear of the rune bar. */
 const HERS = { leans: 0.9, south: 2 } as const;
+/** u from the party that the view goes, at the most: they stay clear of the rune bar. */
+const REACH = 17;
 /** u from the king that the third round has the view, wherever he goes. */
 const NEAR = 22;
 
@@ -213,12 +217,13 @@ export class OathLook {
     const on = now.phase !== P.waits && (late ? Math.hypot(cx - b.x[king], cy - b.y[king]) < NEAR : Math.hypot(cx - mid.x, cy - mid.y) < r + 6);
     const hers = (now.phase === P.won || now.phase === P.ended) && now.yrsa >= 0;
     const to = hers ? { x: b.x[now.yrsa], y: b.y[now.yrsa] + HERS.south, leans: HERS.leans, pull: VIEWS.ring.pull }
-      : late ? { x: b.x[king], y: b.y[king], ...VIEWS.door }
+      : late ? { x: b.x[king], y: b.y[king] + VIEWS.door.south, ...VIEWS.door }
+      : now.round === 2 && now.phase === P.down && now.stage === 1 ? { x: b.x[king], y: b.y[king], ...VIEWS.down }
       : now.round === 2 ? { x: mid.x, y: mid.y - VIEWS.army.north, ...VIEWS.army }
       : { x: mid.x + (f ? f.x - mid.x : 0) * VIEWS.ring.follows, y: mid.y + (f ? f.y - mid.y : 0) * VIEWS.ring.follows, ...VIEWS.ring };
     if (this.k < 0.01) Object.assign(a, { x: to.x, y: to.y, leans: to.leans, pull: to.pull });
     a.x += (to.x - a.x) * e; a.y += (to.y - a.y) * e; a.leans += (to.leans - a.leans) * e; a.pull += (to.pull - a.pull) * e;
     this.k += ((on ? 1 : 0) - this.k) * e;
-    return { x: (a.x - cx) * a.leans * this.k, y: (a.y - cy) * a.leans * this.k, pull: 1 + (a.pull - 1) * this.k };
+    return { x: (a.x - cx) * a.leans * this.k, y: Math.max(-REACH, (a.y - cy) * a.leans) * this.k, pull: 1 + (a.pull - 1) * this.k };
   }
 }

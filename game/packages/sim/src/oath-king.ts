@@ -23,7 +23,7 @@ import { T } from './config';
 import { DOOR_IS, FORM, carriesDoor, clearForm, doorsLeft, doorsNow, doorsUp, dropForm, formNow, layForm, insideRing, moveForm, dragged, ringR, ringEdge } from './doors';
 import { EL } from './elements';
 import type { FolkLine } from './folk';
-import { len } from './geom';
+import { angleDiff, len } from './geom';
 import { MOMENTS, moment, momentNow } from './moment';
 import { newSlab, slabCovers, slabNow, slabOff, slabOn, tickSlab, type Slab } from './oath-door';
 import { MARCH, allSilent, fellDrums, lurch, marchDone, marchForgets, marchOn, musters, newMarch, tickMarch, toShove, type March } from './oath-march';
@@ -312,6 +312,19 @@ function takesBlow(w: World): boolean {
   if (++st[S.took + k] >= holds(w, k)) st[S.kneel + k] = T(OATH.kneels);
   return tires(w) < 0;
 }
+/** Where Yrsa (`k` 0) and her knights stand once he is dead, u: beyond him as he lies, looking down at him, or west of him with the rock at his back. */
+function byHim(w: World, site: OathSite, k: number): readonly [number, number] {
+  const b = w.bodies, king = w.oath!.state[S.king] - 1, rock = len(b.x[king] - site.barrow.x, b.y[king] - site.barrow.y) < 8;
+  const a = (rock ? 0.5 : 0.75) + (k ? (k % 2 ? 0.1 : -0.1) * Math.ceil(k / 2) : 0), r = k ? 5 : 3.4;
+  return [b.x[king] + cosTurns(a) * r, b.y[king] + sinTurns(a) * r];
+}
+/** The way there for body i: round him, never through him. */
+function overHim(w: World, site: OathSite, k: number, i: number): readonly [number, number] {
+  const b = w.bodies, king = w.oath!.state[S.king] - 1, to = byHim(w, site, k), dx = b.x[i] - b.x[king], dy = b.y[i] - b.y[king];
+  if (to[1] > b.y[king] - 1 || dy < -2.6) return to;
+  const side = k % 2 || dx < 0 ? -1 : 1, wide = 3.4;
+  return [b.x[king] + side * wide, dx * side < wide - 0.8 ? b.y[i] : b.y[king] - 3.4];
+}
 /** In the third round ally k stands in her line, kneels where they were beaten aside, and comes to where he fell. */
 function lineUp(w: World, site: OathSite, k: number, i: number): void {
   const st = w.oath!.state, b = w.bodies, king = st[S.king] - 1, [dx, dy] = wayOut(site), side = k % 2 ? 1 : -1, ended = st[S.phase] === OATH_PHASE.ended;
@@ -324,7 +337,7 @@ function lineUp(w: World, site: OathSite, k: number, i: number): void {
   }
   st[S.kneel + k] = 0;
   let x: number, y: number;
-  if (ended && king >= 0) { const a = 0.5 + (k ? (k % 2 ? 0.14 : -0.14) * Math.ceil(k / 2) : 0), r = k ? 4.2 : 2.7; x = b.x[king] + cosTurns(a) * r; y = b.y[king] + sinTurns(a) * r; }
+  if (ended && king >= 0) [x, y] = overHim(w, site, k, i);
   else { const [lx, ly] = lineAt(w, site), off = side * Math.ceil(k / 2) * 1.9; x = lx - dy * off - dx * Math.abs(off) * 0.12; y = ly + dx * off - dy * Math.abs(off) * 0.12; }
   const ex = x - b.x[i], ey = y - b.y[i], d = len(ex, ey), u = Math.min(d, OATH.runs / 60);
   if (d > 1e-6) { b.x[i] += (ex / d) * u; b.y[i] += (ey / d) * u; }
@@ -376,7 +389,7 @@ export function tickOath(w: World, site: OathSite): boolean {
     if (st[S.t] > (st[S.spoke] ? T(HORN.spoken * 2) : 30)) { st[S.round] = 2; st[S.spoke] = 0; to(w, OATH_PHASE.climbs); musters(w, site, st[S.party]); }
     return false;
   }
-  if (st[S.phase] === OATH_PHASE.ended) return ends(w);
+  if (st[S.phase] === OATH_PHASE.ended) return ends(w, site);
   st[S.away] = inside || !up ? 0 : st[S.away] + 1; st[S.down] = allDown(w) || !up ? st[S.down] + 1 : 0;
   if (st[S.down] > T(OATH.down) || st[S.away] > T(OATH.away)) {
     if (st[S.away]) fetch(w);
@@ -489,7 +502,7 @@ function comesDown(w: World, site: OathSite, king: number): void {
 /** Two thirds of him gone: the levy fall where they stand, and he makes for his barrow. */
 function beaten(w: World, king: number): void {
   const st = w.oath!.state;
-  w.bodies.hp[king] = w.oath!.at[A.hp]; st[S.shv] = 0;
+  w.bodies.hp[king] = w.oath!.at[A.hp]; st[S.shv] = st[S.line] = 0;
   kingDone(w); marchDone(w, true); raise(w, 1); forgetFalls(w);
   st[S.round] = 3; st[S.helped] = 0; to(w, OATH_PHASE.tears);
 }
@@ -553,10 +566,12 @@ function dies(w: World, king: number): void {
   to(w, OATH_PHASE.ended);
 }
 /** Yrsa comes to him, takes up the horn and sends them home. True once the room may begin again. */
-function ends(w: World): boolean {
+function ends(w: World, site: OathSite): boolean {
   const st = w.oath!.state, b = w.bodies, king = st[S.king] - 1, yrsa = st[S.allies] - 1;
   if (!st[S.stage]) {
-    if (yrsa < 0 || king < 0 || st[S.t] < T(2.8) || (len(b.x[yrsa] - b.x[king], b.y[yrsa] - b.y[king]) > 3 && st[S.t] < T(6))) return false;
+    // (he turns south as he falls, and lies that way)
+    if (king >= 0 && st[S.t] < T(0.6)) { const off = angleDiff(0.25, b.face[king]); b.face[king] += Math.max(-1 / 60, Math.min(1 / 60, off)); }
+    if (yrsa < 0 || king < 0 || st[S.t] < T(2.8) || (len(b.x[yrsa] - byHim(w, site, 0)[0], b.y[yrsa] - byHim(w, site, 0)[1]) > 0.5 && st[S.t] < T(6))) return false;
     nextStage(w);
     if (!momentNow(w, 'dismissed', yrsa, king)) { st[S.spoke] = 1; say(w, SAYS.home); }
     return false;

@@ -8,7 +8,8 @@
  * the beam's line arrives, as on the body.
  * why: code/2026-12-14-beam-status-wait
  */
-import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, PERKS, PT, SINK, STATUS, normalHp, T, drumStopped, goesUnder, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
+import { ARCH, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, MAX_ZONES, OLD, ORDER, ORDER_NAME, OATH_PHASE, PERKS, PT, SINK, STATUS, normalHp, oathNow, T, drumStopped, goesUnder, lifeHpOf, lostInSteam, patientOf, rallyOf, sinkOf, sleeperOf, steamAbout, wayfarerOf, wellFree, workAdd, type World } from '@wizard-sim/sim';
+import { PERCH } from './oath-army';
 import { healthCol } from '../edge-marks-core';
 import { DEBT, MENDED, healedNow } from './sunk-ring';
 import { optOn } from '../dev-options';
@@ -27,6 +28,8 @@ export interface MarkView {
 const GROUP_COL = ['#ffd36b', '#7fd0ff', '#ff8a7a', '#9cf09a', '#d8a0ff', '#ffb060', '#80f0e0', '#f0f0f0'];
 
 const FOE_H: Readonly<Partial<Record<number, number>>> = { [ARCH.skeleton]: 2.3, [ARCH.deadDrummer]: 2.7, [ARCH.cultist]: 2.4, [ARCH.cultBruiser]: 2.8, [ARCH.cultPriest]: 2.8, [ARCH.necromancer]: 3.8, [ARCH.deadKnight]: 3.8, [ARCH.warlord]: 5, [ARCH.iceWall]: 3, [ARCH.king]: 5.6, [ARCH.yrsa]: 4.2, [ARCH.oathKnight]: 3.8, [ARCH.door]: 3, [ARCH.carrier]: 4, [ARCH.hornblower]: 2.4, [ARCH.shade]: 2.6, [ARCH.yoke]: 7.6, [ARCH.yokeRoot]: 2, [ARCH.fern]: 1.9, [ARCH.rootwalker]: 2.6, [ARCH.pod]: 1, [ARCH.rootling]: 1.3, [ARCH.boar]: 1.8, [ARCH.greatBoar]: 2.9, [ARCH.stag]: 4.6, [ARCH.wolf]: 2.6, [ARCH.greyWolf]: 2.6 };
+/** The king stands on top of his barrow (oath-people.ts). */
+export const onTop = (w: World): boolean => { const now = oathNow(w); return !!now && (now.phase === OATH_PHASE.march || (now.phase === OATH_PHASE.climbs && now.stage > 1)); };
 /** A body's drawn height (u, to the top of its head or hat): the models' (view3d/bodies.ts: the wizard 2.7, a goblin 2.1). */
 export function bodyHeight(w: World, i: number): number {
   const k = w.bodies.kind[i];
@@ -36,6 +39,7 @@ export function bodyHeight(w: World, i: number): number {
   if (patientOf(w, i) === OLD) return 3.6; // clear of his face as he lies on the stretcher
   if (sleeperOf(w, i) >= 0) return 2.4;
   const a = w.bodies.arch[i];
+  if (a === ARCH.king && onTop(w)) return FOE_H[a]! + PERCH;
   return a === ARCH.brute || a === ARCH.chief ? 3.4 : a === ARCH.bramble ? 1.6 : a === ARCH.torchbearer ? 1.5 : FOE_H[a] ?? 1.8;
 }
 
@@ -60,6 +64,7 @@ const barred = (w: World, i: number): boolean => {
   if (who >= 0 && w.inf!.phase[who] !== PT.down) return false; // the hurt at the well show theirs only while they can be healed
   if (sleeperOf(w, i) >= 0 && !wellFree(w)) return false; // nor before anyone has Life to heal them with
   if (w.bodies.arch[i] === ARCH.drum && drumStopped(w)) return false; // a wreck has no health to show
+  if (b.arch[i] === ARCH.king && oathNow(w)?.phase === OATH_PHASE.climbs && oathNow(w)!.stage === 1) return false; // he is inside his barrow
   if (goesUnder(w, i)) return false; // it would hang in the air where they stood
   if (lifeHpOf(w, i) > 0) return true; // a Life ward's extra shows for as long as it is worn
   return b.hp[i] < b.maxHp[i] || b.chill[i] > 0.02 || (b.burn[i] > 0 && b.burnPool[i] > 0);

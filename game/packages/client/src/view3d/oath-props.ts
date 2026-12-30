@@ -29,7 +29,7 @@ function cut(points: readonly (readonly [number, number])[], z0: number, z1: num
   return g.index ? g.toNonIndexed() : g;
 }
 /**
- * The door of his barrow, its middle in the origin and its outside to +z: one weathered slab, with a crown cut in it and his captains'
+ * The door of his barrow, its middle in the origin: one weathered slab, with on either side a crown cut in it and his captains'
  * seven swords round that, their points inwards. In vertex colours: pale where it stands out, dark in the cuts, green and damp at its foot.
  */
 export function doorShape(): THREE.BufferGeometry {
@@ -48,7 +48,9 @@ export function doorShape(): THREE.BufferGeometry {
     parts.push({ g: sword.rotateZ(a - Math.PI / 2).translate(0, 0.2, 0), lit: 1.18 });
   }
   for (const y of [-1.24, -1.42]) parts.push({ g: cut([[-w + 0.25, y - 0.045], [w - 0.25, y - 0.045], [w - 0.25, y + 0.045], [-w + 0.25, y + 0.045]], z - 0.01, z + 0.045, 0.01), lit: 1.08 });
-  const stone = new THREE.Color('#a39d8c'), moss = new THREE.Color('#5c6b3d'), c = new THREE.Color();
+  // (and the same on the inside, which is what the hollow sees while it leans there)
+  for (const { g, lit } of parts.slice(1)) parts.push({ g: g.clone().rotateY(Math.PI), lit });
+  const stone = new THREE.Color('#968c7b'), moss = new THREE.Color('#5c6b3d'), c = new THREE.Color();
   return mergeGeometries(parts.map(({ g, lit }) => {
     const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); q.computeVertexNormals();
     const at = q.attributes.position as THREE.BufferAttribute, rgb = new Float32Array(at.count * 3);

@@ -139,7 +139,7 @@ export const OATH_MODE: Mode = withDoors({
     { id: 'start', name: 'The row on the bridge', apply: () => {} },
     { id: 'king', name: 'The king, two knights', apply: (w) => start(w, 2, near(w, 4)) },
     { id: 'king-5', name: 'The king, all five knights', apply: (w) => start(w, 5, near(w, 4)) },
-    { id: 'king-2', name: 'The king, round 2: the army', apply: (w) => start(w, 2, near(w, 4), 2) },
-    { id: 'king-3', name: 'The king, round 3: the door', apply: (w) => start(w, 2, near(w, 4), 3) },
+    { id: 'king-2', name: 'His army marches', apply: (w) => start(w, 2, near(w, 4), 2) },
+    { id: 'king-3', name: 'He tears off his door', apply: (w) => start(w, 2, near(w, 4), 3) },
   ],
 }, (w, _i, k) => k < OATH_ROOM.row && atBack(w));

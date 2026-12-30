@@ -112,7 +112,7 @@ describe('nobody comes out', () => {
     until(w, T(60), () => phase(w) === OATH_PHASE.goes, () => put(w, 0, -34)); const n = until(w, T(60), () => phase(w) === OATH_PHASE.graves, behind); expect(n / 60).toBeGreaterThan(12);
     run(w, T(5), behind); expect(Math.hypot(b.x[k] - site.graves.x, b.y[k] - site.graves.y)).toBeLessThan(1); expect(slabNow(w)!.blows).toBeGreaterThan(0);
     b.hp[k] = 1; run(w, 2, behind); expect(phase(w)).toBe(OATH_PHASE.ended);
-    until(w, T(8), () => moment(w)?.name === 'dismissed'); const said = new Set<string>(); expect(Math.hypot(b.x[oathNow(w)!.yrsa] - b.x[k], b.y[oathNow(w)!.yrsa] - b.y[k])).toBeLessThan(3.1);
+    until(w, T(8), () => moment(w)?.name === 'dismissed'); const said = new Set<string>(); expect(Math.hypot(b.x[oathNow(w)!.yrsa] - b.x[k], b.y[oathNow(w)!.yrsa] - b.y[k])).toBeLessThan(3.9);
     run(w, T(MOMENTS.dismissed.s + 3), () => { const l = oathLine(w); if (l) said.add(l.text); }); expect([...said]).toEqual(['Dismissed. Go home.', 'Three hundred years. You took your time.']);
     until(w, T(OATH.won), () => phase(w) === OATH_PHASE.waits && oathNow(w)!.round === 1); expect(oathNow(w)!.hp).toBe(1);
   });

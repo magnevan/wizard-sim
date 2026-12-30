@@ -64,7 +64,7 @@ export class OathSlab {
       this.from.at.copy(d.position); this.from.q.copy(d.quaternion); this.from.known = true;
     } else if (ended && king >= 0) {
       // out of his hands, down on its face before him
-      const [x, y] = drawnAt(king), a = b.face[king] * TAU, g = ground(x + Math.cos(a) * LIES, y + Math.sin(a) * LIES), k = clamp((now.t + alpha) / 60 / DROPS), flat = this.q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0)).premultiply(new THREE.Quaternion().setFromAxisAngle(UP, Math.PI / 2 - a));
+      const [x, y] = drawnAt(king), a = b.face[king] * TAU, g = ground(x + Math.cos(a) * LIES, y + Math.sin(a) * LIES), k = now.stage > 0 ? 1 : clamp((now.t + alpha) / 60 / DROPS), flat = this.q.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0)).premultiply(new THREE.Quaternion().setFromAxisAngle(UP, Math.PI / 2 - a));
       if (!this.from.known) { this.from.at.set(x + Math.cos(a) * 1.5, g.y + 2.4, y + Math.sin(a) * 1.5); this.from.q.setFromAxisAngle(UP, Math.PI / 2 - a); }
       d.position.lerpVectors(this.from.at, this.at.set(g.x, g.y + SLAB_SIZE.thick / 2 + 0.05, g.z), k); d.position.y = this.from.at.y + (this.at.y - this.from.at.y) * k * k; d.quaternion.slerpQuaternions(this.from.q, flat, k * k);
       if (k >= 1 && this.fell < 1) this.thuds.add(this.at.clone(), t, 1.7);

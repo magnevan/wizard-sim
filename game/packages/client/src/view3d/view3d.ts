@@ -124,7 +124,7 @@ import { BatteryLead, leadTo } from './battery-lead';
 import { FlameLead } from './flame-lead';
 import { Fader, MAX_FOES, type Shown } from './fade';
 import { FriendLook } from './friend-look';
-import { bodyHeight } from './hud-marks';
+import { bodyHeight, onTop } from './hud-marks';
 import { coming } from '../edge-marks-core';
 import { KitScene, sceneOf } from './kit-scene';
 import { isLand } from '../scenario-list';
@@ -517,13 +517,13 @@ export class View3D implements GameView {
     return t && { ...t, h: HEAD + Math.max(...at.map((p) => Math.hypot(p[0] - x, p[1] - y))) };
   }
 
-  /** The enemies in view who are after somebody, as the fader takes them: the nearest to the view's middle, MAX_FOES at most. Those who lie in wait stay hidden. */
+  /** The enemies in view who are after somebody, as the fader takes them: the nearest to the view's middle, MAX_FOES at most. Those who lie in wait stay hidden, and the king on top of his barrow hides behind nothing. */
   private hiddenFoes(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): Shown[] {
     const out: { d: number; t: Shown }[] = [], c = this.camera.target;
     for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) {
       if (w.bodies.kind[i] !== KIND.enemy || w.bodies.hp[i] <= 0) continue;
       const at = this.drawnAt(w, i, alpha), d = Math.hypot(sceneX(at[0]) - c.x, sceneZ(at[1]) - c.z);
-      if (d > this.camera.span() || !coming(w, i, () => true)) continue;
+      if (d > this.camera.span() || !coming(w, i, () => true) || (w.bodies.arch[i] === ARCH.king && onTop(w))) continue;
       const p = ground(at[0], at[1]);
       out.push({ d, t: { x: p.x, y: p.y, z: p.z, h: bodyHeight(w, i) } });
     }

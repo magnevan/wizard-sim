@@ -6,9 +6,11 @@
  * stands still), `film` (to be stepped on: seat 0 draws his blows and seat 1 burns the doors, half of which catch after a second, and he comes).
  */
 import { ARCH, BTN, DOOR_IS, EL, FORM, KIND, MAX_SEATS, NO_INPUT, OATH_PHASE, MOVE, doorsNow, formNow, hitsDoor, kingNow, moment, oathNow, oathSite, quantize, step, type PlayerInput, type World } from '@wizard-sim/sim';
+import { LATER, stageLater } from './shots-oath-later';
 import type { View3D } from './view3d/view3d';
 
 export function stageOath(world: World, view: View3D, part: string, ticks: number): () => void {
+  if (LATER.includes(part)) return stageLater(world, view, part, ticks);
   const b = world.bodies, { mid } = oathSite(world);
   const beside = part === 'yrsa' || part === 'mark' || part === 'ward';
   /** Where each stands round the ring, or before the row: turns, and u from its middle. */

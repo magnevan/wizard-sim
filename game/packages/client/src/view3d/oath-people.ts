@@ -50,7 +50,7 @@ export function tearsAt(w: World, alpha: number): number {
   return on?.name === 'tears' ? on.t + alpha / 60 : now?.phase === OATH_PHASE.tears && now.stage === 2 ? (now.t + alpha) / 60 : -1;
 }
 /** Up onto his barrow from behind it: s before he blows that he comes, s it takes, u from behind, and u over the top that he comes down from. */
-const UP = { early: 0.5, takes: 0.45, behind: 2.6, over: 0.9 } as const;
+const UP = { early: 0.5, takes: 0.45, behind: 2.6, over: 0.45 } as const;
 /** Into his doorway: s it takes, and u from and to, against where he stands on top. */
 const IN = { takes: 0.36, from: 3.3, to: -0.2 } as const;
 /** What he has about him: all of it, no sword while his hands are full, and nothing once the horn is gone too. */
@@ -89,7 +89,7 @@ function later(w: World, now: OathNow, more: number): BodyFx {
     const turn = Math.PI * (eased((s - TEARS.turns[0]) / (TEARS.turns[1] - TEARS.turns[0])) + eased((s - TEARS.back[0]) / (TEARS.back[1] - TEARS.back[0])));
     return { ...still, move: 'tears', t: s, turn, props: s < TEARS.flung ? ALL : s < TEARS.sword ? ['king-sword'] : NOTHING };
   }
-  if (now.phase === P.ended) return { ...still, move: 'death', t: Math.min(LASTS.death, t), props: NOTHING };
+  if (now.phase === P.ended) return { ...still, move: 'death', t: now.stage > 0 ? LASTS.death : Math.min(LASTS.death, t), props: NOTHING };
   const does = slabNow(w);
   if (!does) return idle;
   const s = does.t + more / 60, base = { ...still, props: NOTHING, soft: 0.06 };

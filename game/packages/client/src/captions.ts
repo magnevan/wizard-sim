@@ -5,6 +5,8 @@
  * (hud-style.ts). They take no input.
  */
 import { ARCH, MAX_SEATS, OX, captionNow, crystalGivesOut, lineWho, siteOf, soundNow, speakerAt, speakerBody, speakingFor, folkLine, stopLine, wardedLine, wellDry, oathLine, oathNow, oxNow, sledgeLine, yokeLine, type FolkLine, type Line, type SpeakerKey, type World } from '@wizard-sim/sim';
+import { onTop } from './view3d/hud-marks';
+import { PERCH } from './view3d/oath-army';
 import { upTree } from './view3d/villagers';
 import { placeSpeech, type Rect, type Side } from './speech-place';
 
@@ -130,7 +132,7 @@ export class Captions {
     // (the king under the barrow, whose moves have to be seen whoever speaks)
     const king = w.oath ? oathNow(w)!.king : -1;
     if (king >= 0 && king !== body) {
-      const x = w.bodies.x[king], y = w.bodies.y[king], top = v.toScreen(x, y, TALL[ARCH.king]!), foot = v.toScreen(x, y, 0), half = (foot.y - top.y) * 0.3;
+      const x = w.bodies.x[king], y = w.bodies.y[king], up = onTop(w) ? PERCH : 0, top = v.toScreen(x, y, up + TALL[ARCH.king]!), foot = v.toScreen(x, y, up), half = (foot.y - top.y) * 0.3;
       keep.push({ x0: top.x - half, y0: top.y, x1: top.x + half, y1: foot.y });
     }
     const past: Rect[] = [], arms = well && keep.at(-1)!;

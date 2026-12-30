@@ -523,7 +523,7 @@ export class View3D implements GameView {
     for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) {
       if (w.bodies.kind[i] !== KIND.enemy || w.bodies.hp[i] <= 0) continue;
       const at = this.drawnAt(w, i, alpha), d = Math.hypot(sceneX(at[0]) - c.x, sceneZ(at[1]) - c.z);
-      if (d > this.camera.span() || !coming(w, i, () => true) || (w.bodies.arch[i] === ARCH.king && onTop(w))) continue;
+      if (d > this.camera.span() || !coming(w, i, () => true) || (w.bodies.arch[i] === ARCH.king && onTop(w, true))) continue;
       const p = ground(at[0], at[1]);
       out.push({ d, t: { x: p.x, y: p.y, z: p.z, h: bodyHeight(w, i) } });
     }

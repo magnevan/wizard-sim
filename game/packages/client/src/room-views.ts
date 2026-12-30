@@ -16,6 +16,7 @@ import { courtPrompt } from './court-text';
 import { harborPrompt } from './harbor-text';
 import { quarryPrompt } from './quarry-text';
 import { furrowPrompt } from './furrow-text';
+import { lakePrompt } from './lake-text';
 import { classPrompt } from './class-text';
 import { sledgePrompt } from './sledge-text';
 import { sunPrompt } from './sun-text';
@@ -75,6 +76,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   road: { banner: (k, w, t) => k.prompt(roadPrompt(w, k.seat()), t) },
   barrow: { banner: (k, w, t) => k.prompt(barrowPrompt(w), t) },
   furrow: { banner: (k, w, t) => k.prompt(furrowPrompt(w, k.seat()), t) },
+  lake: { banner: (k, w, t) => k.prompt(lakePrompt(w, k.seat()), t) },
   stag: { banner: (k, w, t) => k.prompt(stagPrompt(w, k.seat()), t) },
   class: { banner: (k, w, t) => k.prompt(classPrompt(w), t) },
   sledge: { banner: (k, w, t) => k.prompt(sledgePrompt(w), t) },

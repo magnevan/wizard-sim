@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { ready, ALWAYS } from './ready.mjs';
+import { ready, ALWAYS, HOLD } from './ready.mjs';
 
 let id = 0;
 const run = (name, conclusion = 'success', status = 'completed') => ({ id: ++id, name, status, conclusion: status === 'completed' ? conclusion : null, html_url: `run/${id}` });
@@ -22,6 +22,10 @@ test('a red or cancelled check stops it, and is named', () => {
     assert.equal(r.state, 'failure');
     assert.match(r.description, /Regen check/);
   }
+});
+test('the hold label stops a green PR', () => {
+  assert.equal(ready(green(), ['bug', HOLD]).state, 'pending');
+  assert.equal(ready(green(), ['bug']).state, 'success');
 });
 test('only the newest run of a check counts, whatever order they come in', () => {
   const old = run('Pictures', 'failure'), all = green();

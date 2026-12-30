@@ -140,12 +140,13 @@ export function keptOf(w: World, i: number): Kept {
 export function tellOwns(w: World, i: number, word: number): void {
   const it = w.items;
   if (!it) return;
+  const first = !it.told[i];
   it.told[i] = (it.told[i] % 255) + 1;
   changing(w, i, () => {
     for (let k = 0; k < N; k++) { const v = (word >>> (k * 2)) & 3, at = i * N + k; it.own[at] = (it.own[at] & ~3) | (v <= OWNS.perfect ? v : 0); }
     const [a, b] = [WORN_AT, WORN_AT + 4].map((s) => (word >>> s) & 15).map((v) => (v > 0 && v <= N && !forAll(v - 1) ? v : 0)), at = i * WEAR_SLOTS;
     it.worn[at] = a; it.worn[at + 1] = b === a ? 0 : b; it.rod[i] = (word >>> ROD_AT) & 3;
-    relight(w, i);
+    if (!first) relight(w, i); // (nobody has worn it here before them: what is spent came with their journey)
   });
 }
 
@@ -224,6 +225,8 @@ export function dimmed(w: World, i: number): void {
   it.owing[i] = 0;
 }
 
+/** What itemsCarry would give for a seat whose own page still has to say what it owns (tellOwns): only how the day has gone with it. */
+export const itemsDay = (spent: readonly number[], chalk: boolean, jar: readonly number[]): number[] => [...Array.from({ length: N + WEAR_SLOTS + 1 }, () => 0), ...JEWELS.map((_, k) => spent[k] ?? 0), 0, chalk ? 1 : 0, 0, ...Array.from({ length: JAR }, (_, k) => jar[k] ?? 0)];
 /** What of it goes along to the next land, a list for each seat; and that list for somebody new. */
 const EACH = N + WEAR_SLOTS + 1 + JEWELS.length + 3 + JAR;
 export const itemsNone: readonly number[] = Array.from({ length: EACH }, () => 0);

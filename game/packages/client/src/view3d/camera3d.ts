@@ -43,7 +43,7 @@ export class Camera3D implements ViewCamera {
   private rc = new THREE.Raycaster();
   private v = new THREE.Vector3();
 
-  constructor(private kit: KitScene) {}
+  constructor(private kit: Pick<KitScene, 'heightAt' | 'hitGround' | 'loadedAt'>) {}
 
   resize(w: number, h: number): void {
     this.sw = Math.max(1, w); this.sh = Math.max(1, h);

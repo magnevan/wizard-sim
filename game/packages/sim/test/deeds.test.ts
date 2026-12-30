@@ -84,12 +84,11 @@ describe('what was done in a land', () => {
     expect([oxHome(w), taleEnded(w), yokeNow(w)!.phase]).toEqual([true, true, 5]); expect(oxNow(w)!.chest[0]).toBeCloseTo(door.x, 0);
     expect(oxHome(go(made(id('furrow'), { 'furrow.bell': 1, ...spot }), 5))).toBe(false);
   });
-  // (a test for each story: all in one took over half a minute on GitHub's machines)
   for (const s of stories) it(`${s.name}: people who have said their piece don't say it again, and what they gave isn't given twice`, () => {
     const fresh = made(s.kept), stop = STOPS.find((q) => q.id.startsWith('calm') && markerOf(fresh.def, q.at) && crowdBody(go(made(s.kept, at(fresh, q.at)), 3), q.id) >= 0);
     if (!stop) return;
     const w = go(made(s.kept, { ...at(fresh, stop.at), [`folk.${stop.id}.stage`]: 1, [`folk.${stop.id}.said`]: 9 }), 60);
-    expect([s.id, crowdBody(w, stop.id) >= 0, crowdDone(w, stop.id)]).toEqual([s.id, true, true]);
+    expect([crowdBody(w, stop.id) >= 0, crowdDone(w, stop.id)]).toEqual([true, true]);
     const i = crowdBody(w, stop.id); expect(folkDoes(w, i)!.does).not.toBe(FOLK_DOES.gives); expect(packHas(w, 'coin')).toBe(20);
   });
   it('whoever sat there beaten still sits there, and the wagon lies where it broke', () => {

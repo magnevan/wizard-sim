@@ -69,6 +69,9 @@ describe('the spare sun on its land', () => {
     for (const k of [0, 2]) w.bodies.hp[now(w).mirrors[k].body] = 0; hold(w, field(w), 1); expect(up()).toBe(1);
     hold(w, m(w, 'arvid'), 3); expect(now(w).priest).toBe(-1); expect(stopPhase(w, 'pit')).toBe(STOP_PHASE.ahead);
     hold(w, field(w), 6); expect(now(w).phase).toBe(SUN_PHASE.light); expect(up()).toBe(2); expect(now(w).priest).toBeGreaterThan(0);
+    // (cracked, and so it is still after they have been away again)
+    const cracked = (): number => now(w).mirrors.filter((q) => q.cracked).length; expect(cracked()).toBe(1);
+    hold(w, m(w, 'arvid'), 3); hold(w, field(w), 6); expect(up()).toBe(3); expect(cracked()).toBe(2);
   });
   it('has Ragna call out who she is and what to do while the fight goes on', () => {
     const w = land(), r = m(w, 'calm-ragna-0'), by = { x: r.x, y: r.y + 4 }; hold(w, { x: r.x, y: r.y + 45 }, 2.5); hold(w, by, 2); setSun(w, landSun(w), SUN_PHASE.light);

@@ -204,8 +204,8 @@ function tickLand(w: World): void {
   if (near && !q[L.laid]) {
     q[L.laid] = 1;
     // (the wagon that was stopped had the mirror nearest the track on it)
-    if (!won) sunWaits(w, site, q[L.phase], q[L.phase] || q[L.stand] ? q[L.stand] : 7, phaseOf(w, 'haulers') === STOP_PHASE.won ? 1 << SPARE_MIRROR : 0);
-  } else if (!near && q[L.laid]) { const was = sunSleeps(w); q[L.laid] = 0; q[L.phase] = was.phase; q[L.stand] = was.stand; }
+    if (!won) sunWaits(w, site, q[L.phase], q[L.phase] || q[L.stand] ? q[L.stand] : 7, q[L.cracked] | (phaseOf(w, 'haulers') === STOP_PHASE.won ? 1 << SPARE_MIRROR : 0));
+  } else if (!near && q[L.laid]) { const was = sunSleeps(w); q[L.laid] = 0; q[L.phase] = was.phase; q[L.stand] = was.stand; q[L.cracked] = was.cracked; }
   if (near) tickSun(w, site);
   // (he has gone from the pit once nobody looks: he sits on the hill by then)
   const him = won && sunNow(w)!.t > T(SUN.won) ? sunNow(w)!.priest : -1;

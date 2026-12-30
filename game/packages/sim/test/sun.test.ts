@@ -46,7 +46,7 @@ describe('the light on the high priest', () => {
     wall(w, 20, { x: d.x, y: d.y - 2.4 }, d, 0.5); wl.x1[20] = d.x - 5; wl.x2[20] = d.x + 5; step(w, none);
     expect(now(w).lit).toBe(false); expect(now(w).mirrors.map((m) => m.stopped)).toEqual([true, true, true]);
     let t = 0; until(w, 10, (v) => { t++; return v.walls.type[20] === WALL.none; });
-    expect(t / 60).toBeGreaterThan(SUN.beam.eats - 0.5);
+    expect(t / 60).toBeGreaterThan(SUN.beam.eats - 0.5); expect(t / 60).toBeLessThan(SUN.beam.eats + 0.5);
   });
   it('burns a wizard who walks into it, and none beside it', () => {
     const w = last(), a = spot(w, 'mirror-0'), b = spot(w, 'dais');
@@ -85,7 +85,9 @@ describe('the mirrors', () => {
     breaks(w, 1); breaks(w, 2);
     // (to the end of the path it came by)
     const off = () => { w.bodies.x[0] = -2; w.bodies.y[0] = 34.5; };
-    until(w, 20, undefined, off); expect(now(w).mirrors.map((m) => m.body >= 0)).toEqual([true, false, false]);
+    until(w, 2, undefined, off); let marks = 0; const people = w.bodies.arch.filter((a, i) => w.bodies.kind[i] === KIND.enemy && a === ARCH.cultist).length;
+    until(w, 18, undefined, () => { off(); marks += now(w).marks.length; }); expect(marks).toBe(0); expect(w.bodies.arch.filter((a, i) => w.bodies.kind[i] === KIND.enemy && a === ARCH.cultist).length).toBeLessThanOrEqual(people);
+    expect(now(w).mirrors.map((m) => m.body >= 0)).toEqual([true, false, false]);
     until(w, SUN.away - 19, undefined, off);
     expect(Math.hypot(w.bodies.x[0] - spot(w, 'pit').x, w.bodies.y[0] - spot(w, 'pit').y)).toBeGreaterThan(SUN.leaves);
     expect(now(w).mirrors.map((m) => m.body >= 0)).toEqual([true, true, false]); expect(now(w).mirrors.map((m) => m.cracked)).toEqual([false, true, false]); expect(now(w).mirrors[1].whole).toBeCloseTo(SUN.cracked);

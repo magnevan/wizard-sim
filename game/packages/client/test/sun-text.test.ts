@@ -20,7 +20,7 @@ function asked(checkpoint: string, s: number, shield: boolean): { heads: string[
 describe('what the pit asks', () => {
   it('says first what the light does, then how to block it, to one who has a Shield', () => {
     const { heads, w } = asked('start', 30, true); expect(sunNow(w)!.phase).toBe(SUN_PHASE.light);
-    expect(heads).toEqual([expect.stringMatching(/Break the mirrors/), expect.stringMatching(/Drag out a Shield where/)]);
+    expect(heads).toEqual([expect.stringMatching(/Break the mirrors/), expect.stringMatching(/between a mirror and him/)]);
     expect(asked('start', 30, false).heads).toEqual([expect.stringMatching(/Break the mirrors/)]);
   });
   it('and at the edge how to take the pit\'s light from him, whenever he holds it', () => {

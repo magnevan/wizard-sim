@@ -11,7 +11,7 @@ Journal, moves and nine turns are in the project's files, `spare-sun/playtest-2/
 ## What went wrong, and is fixed
 
 1. **A wall across all three lights was gone after a second.** Each light ate at it by itself, so the best wall, close behind him, stood 0.9 s where the rule says three. The player got it right twice and thought their own spells had broken it. Now it stands three seconds whether it stops one light or three.
-2. **Running off to heal undid the fight.** After six seconds away a mirror stood again, whole. The player broke two, ran with 2 health left, and from the second retreat on met three. Now it takes half a minute away, and the mirror that comes back is a cracked one.
+2. **Running off to heal undid the fight.** After six seconds away a mirror stood again, whole. The player broke two, ran with 2 health left, and from the second retreat on met three. Now it takes half a minute away, and the mirror that comes back is a cracked one. While everybody is away he calls down no light and nobody new comes.
 3. **No room to breathe.** His people kept coming by the clock, whatever had just been won. A broken mirror now gives fifteen seconds without new ones.
 4. **"Put up a wall", but not how.** The player found out by accident, after 70 moves, that a wall is dragged out. The keys are now shown after the rule, and again each time he holds the pit's light.
 5. **Ragna was a woman without a name.** The fight began before she had said a word, and it silences her. She now calls out who she is and what to do to anybody who comes by her.

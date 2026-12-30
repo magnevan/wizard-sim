@@ -12,7 +12,7 @@ topic: World, map and story
 
 **Nobody dies.** A beaten cultist throws off the yellow hood, says something and runs. The high priest gives up on his knees while the last stones are pushed over the pit: "It's dark. …Is it dark for everybody?"
 
-**Down or away.** With everybody down the round starts over, and broken mirrors stay broken. If the party stays away for half a minute before the last mirror is broken, one is set up again, a cracked one that breaks at half the blows; stepping back to heal costs nothing. He has his health back either way. (It was six seconds and a whole mirror until a fresh player, who had broken two alone and ran off to heal, met all three again: [the second playtest](../../explorations/2026-12-30-cold-playtest-the-spare-sun-2.md).)
+**Down or away.** With everybody down the round starts over, and broken mirrors stay broken. If the party stays away for half a minute, or goes so far that nobody stands at the pit any more, before the last mirror is broken, one is set up again, a cracked one that breaks at half the blows; stepping back to heal brings none back, and meanwhile no light is called down on anybody and nobody new comes. He has his health back either way. (It was six seconds and a whole mirror until a fresh player, who had broken two alone and ran off to heal, met all three again: [the second playtest](../../explorations/2026-12-30-cold-playtest-the-spare-sun-2.md).)
 
 **Told as it is needed.** The rule comes first, then the keys for a wall, and those once more each time he holds the pit's light, to whoever has Shield. Ragna stands by her stones and calls out who she is and what to do.
 

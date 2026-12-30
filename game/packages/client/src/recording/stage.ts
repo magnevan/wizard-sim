@@ -9,13 +9,15 @@ import { AIM_UNIT, MAX_BODIES, MAX_SEATS, QUEUE_MAX, type PlayerInput, type Worl
 import * as X from '../art/px';
 import { liveModel, setLiveClock } from '../art/model-pose';
 import { HudCore } from '../hud-core';
+import { FriendRunes } from '../friend-runes';
+import { PaintedHud } from '../painted-hud';
 import { SelfMarks } from '../self-marks';
 import { Bodies3D } from '../view3d/bodies';
 import { BodyTrack, modelOf } from '../view3d/bodies-track';
 import { Camera3D, FOV, PITCH, VIEW_H } from '../view3d/camera3d';
 import { EnemyMagicView } from '../view3d/enemy-magic';
 import { fxTexReady } from '../view3d/fx/tex-ready';
-import { HudMarks, overHead } from '../view3d/hud-marks';
+import { HudMarks, overBar, overHead } from '../view3d/hud-marks';
 import { HurlView } from '../view3d/hurl';
 import { sceneX, sceneZ, setSceneOrigin } from '../view3d/scene-map';
 import { Spells3D } from '../view3d/spells3d';
@@ -81,6 +83,10 @@ export class Stage implements Watched {
   private readonly marks = new HudMarks();
   private core = new HudCore(0);
   private readonly self: SelfMarks;
+  private readonly friends: FriendRunes;
+  /** The runes of the wizard that is followed, as the game shows them, and the height they take (CSS px). */
+  private readonly paint: PaintedHud;
+  private foot = 0;
   private readonly prevX = new Float64Array(MAX_BODIES);
   private readonly prevY = new Float64Array(MAX_BODIES);
   private readonly prevKind = new Uint8Array(MAX_BODIES);
@@ -101,8 +107,10 @@ export class Stage implements Watched {
     this.field = this.layField();
     this.bodies = new Bodies3D(this.scene);
     this.spells = new Spells3D(this.scene, () => 0);
+    this.friends = new FriendRunes(host);
     this.self = new SelfMarks(host);
-    this.marks.over = () => Math.max(0, this.self.room / this.base - 6);
+    this.paint = new PaintedHud(host); this.paint.watched = true;
+    this.marks.over = (s) => (s === this.seat ? Math.max(0, this.self.room / this.base - 6) : this.friends.room[s] / this.base);
   }
 
   static ready(): Promise<void> { return fxTexReady(); }
@@ -180,7 +188,8 @@ export class Stage implements Watched {
     this.hudCanvas.width = this.w; this.hudCanvas.height = this.h;
     this.art.c.width = Math.ceil(this.w / this.base); this.art.c.height = Math.ceil(this.h / this.base);
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
-    this.self.resize(this.h);
+    this.self.resize(this.h); this.friends.resize(this.h);
+    this.foot = this.paint.resize(this.w, this.h).h;
   }
 
   /** The world was put somewhere else: another fight, or another moment of this one. */
@@ -265,10 +274,15 @@ export class Stage implements Watched {
     const c = this.art.x, k = this.base, hudW = this.art.c.width, hudH = this.art.c.height;
     const toHud = (x: number, y: number, h: number): { x: number; y: number } => { const p = this.camera.project(sceneX(x), h, sceneZ(y)); return { x: p.x / k, y: p.y / k }; };
     c.clearRect(0, 0, hudW, hudH); c._fs = null;
+    this.friends.update(w, this.seat, now, (s) => {
+      const [sx, sy] = at(s), m = toHud(sx, sy, 1), p = overBar(w, s, { at, toHud });
+      return m.x > 0 && m.x < hudW && m.y > 0 && m.y < hudH ? { x: p.x * k, y: p.y * k } : null;
+    });
     this.marks.draw(c, w, { at, toHud }, now, now);
     const me = this.seat, [x, y] = at(me), feet = toHud(x, y, 0), head = overHead(w, me, { at, toHud }), seen = w.bodies.kind[me] > 0;
     this.core.update(w, now);
-    this.self.update(w, me, now, this.core.info, seen ? { head: { x: head.x * k, y: head.y * k }, feet: { x: feet.x * k, y: feet.y * k } } : null, { x: this.w / 2, y: this.h }, { x1: this.w, y1: this.h });
+    this.self.update(w, me, now, this.core.info, seen ? { head: { x: head.x * k, y: head.y * k }, feet: { x: feet.x * k, y: feet.y * k } } : null, { x: this.w / 2, y: this.h - this.foot }, { x1: this.w, y1: this.h - this.foot });
+    this.paint.update(w, now, this.core);
     const o = this.hudCanvas.getContext('2d')!;
     o.clearRect(0, 0, this.w, this.h); o.imageSmoothingEnabled = false;
     o.drawImage(this.art.c, 0, 0, hudW * k, hudH * k);
@@ -285,7 +299,7 @@ export class Stage implements Watched {
   /** Give the graphics card back: another view takes over. */
   dispose(): void {
     this.renderer.dispose(); this.renderer.forceContextLoss();
-    this.host.querySelectorAll(':scope > :not(#wait)').forEach((e) => e.remove());
+    this.host.querySelectorAll(':scope > :not(#wait, #who)').forEach((e) => e.remove());
   }
 
   /** Pinched or wheeled by `k`. */

@@ -44,11 +44,13 @@ async function tidy(list) {
 const told = (status, text) => new Response(text, { status, headers: { 'content-type': 'text/plain; charset=utf-8' } });
 
 async function answer(path, request, after) {
+  if (path === 'shares.json') return fresh(LISTS, `${FROM}shares.json`, { cache: 'no-cache' });
   if (path === 'clips.json') return fresh(LISTS, `${FROM}clips.json`, { cache: 'no-cache' }, (r) => after(r.json().then(tidy)));
   const m = /^([a-z0-9-]+)\/(.*)$/.exec(path);
   if (!m) return fresh(SHELL, request.url);
   const list = await once(LISTS, `${FROM}clips/${m[1]}.json`);
   if (!list.ok) return told(list.status, 'This clip is not there.');
+  if (m[2] === 'clip.json') return list;   // (what the clip is, for another's page that offers its fights)
   const file = m[2] || 'index.html', hash = (await list.json()).files[file];
   if (!hash) return told(404, 'Not in this clip.');
   const r = await once(FILES, `${FROM}files/${hash}`);

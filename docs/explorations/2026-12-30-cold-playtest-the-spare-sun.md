@@ -1,6 +1,6 @@
 # The spare sun, played by one who doesn't know it
 
-2026-12-30. The first run of [the spare sun](../decisions/design/2026-12-30-the-spare-sun-on-a-land.md) on a land. Method: the `playtest` skill, one fresh player with all runes, only pictures and real inputs, on `#landb1d20028`, a land the generator has since stopped making in that shape. 202 moves, 8 min 49 s of game time. The run ended in the middle of the last fight, with one mirror broken, so **the end of the story is untested**: the lid, the sunrise and the supper.
+2026-12-30. The first run of [the spare sun](../decisions/design/2026-12-30-the-spare-sun-on-a-land.md) on a land. Method: the `playtest` skill, one fresh player with all runes, only pictures and real inputs, on `#landb1d20028`, a land the generator has since stopped making in that shape. 202 moves, 8 min 49 s of game time. The run ended in the middle of the last fight, with one mirror broken, so **the end of the story is untested**: the lid, the sunrise and the supper. ([The second run](2026-12-30-cold-playtest-the-spare-sun-2.md) didn't get there either.)
 
 Journal, moves and ten turns are in the project's files, `spare-sun/playtest-1/`.
 
@@ -24,4 +24,4 @@ Journal, moves and ten turns are in the project's files, `spare-sun/playtest-1/`
 
 Also said, and not filed: a healing ring heals the enemies in it too; the last halo priest circles for half a minute; two priests stood exactly in each other; the lines about the mirror come again after a fall; one walks through the great roots.
 
-**Not to trust from this run.** The game stands still while the player thinks, so how hard the fights are is a guess. The fixes were looked at by who made them, not by a fresh player.
+**Not to trust from this run.** The game stands still while the player thinks, so how hard the fights are is a guess. The three fixes held in the second run: Arvid, the spade and the wagon came in that order, and the banners led to the pit.

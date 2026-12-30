@@ -39,6 +39,8 @@ export const VOICES = {
   // the lake's land. The pike's own moves are lakeside-sounds.ts's: it never winds up as the others do, so only its blow and its fall are heard from here
   highwayman: { windup: ['archer-draw', 4, 0.22], swing: ['crossbow-looses', 3, 0.52], hit: ['arrow-body', 6, 0.56], die: ['cultist-die', 4, 0.26] },
   pike: { windup: ['pike-coils', 1, 0.28], swing: ['pike-leaps', 1, 0.53], hit: ['brute-slam', 4, 0.5], die: ['pike-slaps', 2, 0.5] },
+  // the supper bell's: bell-sounds.ts has all its moves, so only what a blow of its does to you and its steps are heard from here
+  troll: { windup: ['brute-windup', 4, 0.75], swing: ['brute-swing', 4, 0.39], hit: ['punch-heavy', 5, 0.3], die: ['chief-sulks', 1, 0.51], step: ['brute-step', 3, 0.42] },
   // the goblins with a job (why: design/2026-12-26-the-road-has-sounds)
   wheeler: { ...GOBLIN, windup: ['wheel-windup', 3, 0.38], swing: ['goblin-swing', 5, 0.19], hit: ['wheel-shove', 3, 0.55] },
   firepot: { ...GOBLIN, windup: ['pot-windup', 3, 0.37], swing: ['pot-throw', 3, 0.18] },

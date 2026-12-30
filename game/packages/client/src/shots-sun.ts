@@ -3,9 +3,10 @@ import { ARCH, HOLDS, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, SUN_PHASE, hoodless
 import type { View3D } from './view3d/view3d';
 
 export type SunMoment = 'place' | 'lit' | 'light' | 'mark' | 'broken' | 'hood' | 'down' | 'edge' | 'warns' | 'holds' | 'kneels' | 'lid' | 'shut' | SunPlace;
-/** Places on the story's land (only there): the marker, and where the two stand from it; `far` s of stepping from further off first, so that they come up to it; `over`: once the lid is on. */
+/** Places on the story's land (only there): the marker, and where the two stand from it; `far` s of stepping from further off first, so that they come up to it; `over`: once the lid is on; `rages`: with the last fight going on. */
 const PLACES = {
   arvid: { at: 'calm-arvid-0', by: [3.4, 3.2], secs: 4 }, spade: { at: 'pickets', by: [-3, 3], secs: 4 }, wagon: { at: 'wagon-mirror', by: [1.5, 6], secs: 2 }, pond: { at: 'pond', by: [3, 6.5], secs: 1 }, ragna: { at: 'calm-ragna-0', by: [-2.6, 2.8], secs: 5 },
+  calls: { at: 'calm-ragna-0', by: [-2.6, 2.8], secs: 2, rages: true },
   letter: { at: 'letter', by: [-1, 2.2], secs: 1, over: true }, asleep: { at: 'taken', by: [2, 4], secs: 3, over: true }, supper: { at: 'arvid-table', by: [-5, 6.6], secs: 5, over: true }, hill: { at: 'calm-hill-1', by: [3.6, 3.6], secs: 5, over: true }, sunrise: { at: 'calm-hill-1', by: [3.6, 3.6], secs: 40, over: true },
 } as const;
 export type SunPlace = keyof typeof PLACES;
@@ -14,11 +15,11 @@ export function stageSun(w: World, view: View3D, to: SunMoment, ticks: number): 
   const b = w.bodies, now = () => sunNow(w)!, pit = markerOf(w.def, 'pit')!;
   const put = (s: number, x: number, y: number, look: number): void => { if (!w.seats.active[s]) return; b.x[s] = x; b.y[s] = y; b.face[s] = look; b.vx[s] = b.vy[s] = b.kx[s] = b.ky[s] = 0; };
   if (to in PLACES) {
-    const p: { at: string; by: readonly [number, number]; secs: number; over?: boolean } = PLACES[to as SunPlace], m = markerOf(w.def, p.at);
+    const p: { at: string; by: readonly [number, number]; secs: number; over?: boolean; rages?: boolean } = PLACES[to as SunPlace], m = markerOf(w.def, p.at);
     if (!m) return () => {};
     const go = (off: number): void => { put(0, m.x + p.by[0], m.y + p.by[1] + off, 0.6); put(1, m.x + p.by[0] + 2.2, m.y + p.by[1] + 0.6 + off, 0.65); }, on = (n: number, off: number): void => { for (let k = 0; k < n; k++) { go(off); view.beforeStep(w); step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); view.afterStep(w); for (let s = 0; s < MAX_SEATS; s++) b.hp[s] = b.maxHp[s]; } };
     if (p.over) { for (let k = 0; k < 200; k++) { put(0, pit.x - 3.5, pit.y + 15.5, 0.75); put(1, pit.x + 6.5, pit.y + 14.5, 0.7); if (k === 100) setSun(w, landSun(w), SUN_PHASE.won); step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); } }
-    on(150, 45); on(p.secs * 60 + ticks, 0);
+    on(150, 45); if (p.rages) { on(120, 0); setSun(w, landSun(w), SUN_PHASE.light); while (w.clock[0] % 720) on(1, 0); } on(p.secs * 60 + ticks, 0);
     return () => on(1, 0);
   }
   const next = (): void => {

@@ -4,12 +4,12 @@
  * Light falls on him from three big mirrors round the pit. While any of it reaches him nothing hurts him, and it burns whoever else is in its way.
  *
  * 1. Round the mirrors. Each breaks like anything else, in any order, and has a priest beside it (Fire, Life or Shield: casters.ts), who comes for the
- *    party once it is gone. A wall that somebody raises stops the light too, until the light has eaten through it. While a mirror stands he keeps half his
+ *    party once it is gone. A wall that somebody raises stops the light too, until the light has eaten through it, as fast for one light as for three. While a mirror stands he keeps half his
  *    health. He marks the ground under a wizard, and light comes down there.
  * 2. With the last mirror gone the pit is the only light. He comes down and goes round its edge, and every so often holds the pit's light behind
  *    him: it shields him, and goes on past him over the field. A wall between him and the pit takes it from him and leaves him blind for a while.
  *
- * Nobody dies here: a beaten cultist throws off his hood and runs. With everybody down the round starts over; with everybody away, one broken mirror stands again too.
+ * Nobody dies here: a beaten cultist throws off his hood and runs. With everybody down the round starts over; with everybody away for long enough, one broken mirror stands again too, a cracked one.
  * The place is a SunSite, so that the fight stands wherever a story puts a pit. why: design/2026-12-30-the-priest-in-the-light
  */
 import { ARCH } from './archetypes';
@@ -45,14 +45,14 @@ export const SUN = {
   edge: { r: 8.7, ahead: 0.06, near: 2.2 },
   /** He holds the pit's light: s between two, until it comes and that it lasts; u past him that it goes, turns a second he takes it round at. s he is blind when it is taken from him, and × what he takes then. */
   holds: { rest: 9, warns: 1.3, lasts: 5, far: 13, turns: 0.042, blind: 4, opens: 1.5 },
-  /** His people: s between two lots, how many in each and how many there may be, by wizards; every how many-th lot brings a big one. Their share of a cultist's health. */
+  /** His people, while somebody is there: s between two lots, and after a mirror breaks, how many in each and how many there may be, by wizards; every how many-th lot brings a big one. Their share of a cultist's health. */
   lot: { rest: 15, n: [2, 3, 4, 4] as readonly number[], most: [4, 6, 7, 8] as readonly number[], big: 3, hp: 0.8 },
   /** A priest's share of a masked priest's health. */
   priest: 0.8,
   /** One who has had enough: u/s he runs, and the longest he does, s. */
   runs: { speed: 6.4, most: 9 },
   /** It begins this many u from the pit's middle, or once a mirror or its priest is hurt; u that is away, s of that, and with everybody down, till the round starts over; s after it is won until the room does. */
-  begins: 19, leaves: 32, away: 6, down: 2.5, won: 26,
+  begins: 19, leaves: 32, away: 30, down: 2.5, won: 26,
   /** s from the end until the lid lies shut, and that it takes. */
   lid: { from: 1, takes: 4 },
 } as const;
@@ -83,8 +83,8 @@ const A = { hp: 0, max: 1, /** How far each mirror's light gets, u, and the pit'
 /** `ran`: per body, the ticks since a cultist threw off his hood; `was`: what he was. */
 /** `land`: what is only on a land (sun-land.ts), and `way`: per body, which way one runs there. */
 export interface Sun { state: Int32Array; at: Float64Array; ran: Int32Array; was: Uint8Array; land: Int32Array; way: Float64Array }
-/** w.sun.land slots: the spade by the road (SPADE), which side of them the party came from; what was said last, when and by whom; when somebody last ran with a word, and how many have; whether the pit's people stand there, and else how its fight was left; and the morning (DAWN). */
-export const SUN_LAND = { spade: 0, offered: 1, line: 2, lineAt: 3, who: 4, hatAt: 5, hats: 6, laid: 7, phase: 8, stand: 9, dawn: 10, /** by seat */ side: 11, size: 11 + MAX_SEATS } as const;
+/** w.sun.land slots: the spade by the road (SPADE), which side of them the party came from; what was said last, when and by whom; when somebody last ran with a word, and how many have; whether the pit's people stand there, and else how its fight was left (`cracked`: which mirrors were, bits); and the morning (DAWN). */
+export const SUN_LAND = { spade: 0, offered: 1, line: 2, lineAt: 3, who: 4, hatAt: 5, hats: 6, laid: 7, phase: 8, stand: 9, dawn: 10, /** by seat */ side: 11, cracked: 11 + MAX_SEATS, size: 12 + MAX_SEATS } as const;
 /** Has the sun come up for those who waited for it on the hill (DAWN.up)? */
 export const sunRose = (w: World): boolean => w.sun?.land[SUN_LAND.dawn] === 2;
 export const newSun = (): Sun => ({ state: new Int32Array(S.size), at: new Float64Array(A.size), ran: new Int32Array(MAX_BODIES), was: new Uint8Array(MAX_BODIES), land: new Int32Array(SUN_LAND.size), way: new Float64Array(MAX_BODIES) });
@@ -175,20 +175,20 @@ function eats(w: World, k: number, x: number, y: number): void {
   if (k < 0 || k >= MAX_WALLS) return;
   damageWall(w, k, ((isField(w, k) ? CASTING.concMax / CASTING.barrierBlow : w.walls.maxHp[k]) * SUN.beam.every) / SUN.beam.eats, 0, x, y);
 }
-/** How far light from (x, y) gets towards (tx, ty), burning and eating as it goes. True if it gets there. */
-function shines(w: World, slot: number, x: number, y: number, tx: number, ty: number, burn: boolean): boolean {
+/** How far light from (x, y) gets towards (tx, ty), burning as it goes, and eating at what stops it unless that is in `eaten` already. True if it gets there. */
+function shines(w: World, slot: number, x: number, y: number, tx: number, ty: number, burn: boolean, eaten: number[] = []): boolean {
   const d = len(tx - x, ty - y) || 1, dx = (tx - x) / d, dy = (ty - y) / d, [far, k] = clipRay(w, x, y, dx, dy, d, TEAM.enemies);
   w.sun!.at[A.reach + slot] = far;
-  if (burn) { burns(w, x, y, x + dx * far, y + dy * far); eats(w, k, x + dx * far, y + dy * far); }
+  if (burn) { burns(w, x, y, x + dx * far, y + dy * far); if (!eaten.includes(k)) { eaten.push(k); eats(w, k, x + dx * far, y + dy * far); } }
   return far >= d - 1e-6;
 }
 function tickLight(w: World, site: SunSite): void {
-  const { state: q, at } = w.sun!, b = w.bodies, i = q[S.priest] - 1, burn = w.clock[0] % T(SUN.beam.every) === 0 && sunOn(w);
+  const { state: q, at } = w.sun!, b = w.bodies, i = q[S.priest] - 1, burn = w.clock[0] % T(SUN.beam.every) === 0 && sunOn(w), eaten: number[] = [];
   q[S.lit] = 0;
   if (i < 0) return;
   for (let k = 0; k < MIRRORS; k++) {
     if (!q[S.mirror + k]) { at[A.reach + k] = 0; q[S.wall + k] = 0; continue; }
-    if (shines(w, k, site.mirrors[k].x, site.mirrors[k].y, b.x[i], b.y[i], burn)) { q[S.lit] = 1; q[S.wall + k] = 0; } else q[S.wall + k]++;
+    if (shines(w, k, site.mirrors[k].x, site.mirrors[k].y, b.x[i], b.y[i], burn, eaten)) { q[S.lit] = 1; q[S.wall + k] = 0; } else q[S.wall + k]++;
   }
   at[A.reach + MIRRORS] = 0;
   if (q[S.holds] !== HOLDS.on) return;
@@ -233,10 +233,10 @@ function nearest(w: World, x: number, y: number, not = -1): number {
   for (let k = 0; k < MAX_SEATS; k++) if (k !== not && stands(w, k)) { const e = len(w.bodies.x[k] - x, w.bodies.y[k] - y); if (e < d) { d = e; s = k; } }
   return s;
 }
-/** By turns under each wizard; at the pit in a row that runs away from him. */
-function callsLight(w: World, row: number): void {
+/** By turns under each wizard who hasn't gone off; at the pit in a row that runs away from him. */
+function callsLight(w: World, site: SunSite, row: number): void {
   const q = st(w), b = w.bodies, i = q[S.priest] - 1, who: number[] = [];
-  for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s)) who.push(s);
+  for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && len(b.x[s] - site.pit.x, b.y[s] - site.pit.y) < SUN.leaves) who.push(s);
   if (!who.length) return;
   const n = q[S.calls]++, s = who[n % who.length], dx = b.x[s] - b.x[i], dy = b.y[s] - b.y[i], d = len(dx, dy) || 1;
   b.face[i] = atan2Turns(dy, dx);
@@ -277,7 +277,7 @@ function tickRuns(w: World, site: SunSite): void {
 const cultists = (w: World): number => { let n = 0; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy && ours(w, i) && (w.bodies.arch[i] === ARCH.cultist || w.bodies.arch[i] === ARCH.cultBruiser)) n++; return n; };
 function fetches(w: World, site: SunSite): void {
   const q = st(w);
-  if (++q[S.lotT] < T(SUN.lot.rest)) return;
+  if (q[S.away] || ++q[S.lotT] < T(SUN.lot.rest)) return;
   q[S.lotT] = 0; q[S.lots]++;
   const n = Math.min(by(SUN.lot.n, w), by(SUN.lot.most, w) - cultists(w)), p = site.ways[q[S.lots] % site.ways.length];
   for (let k = 0; k < n; k++) calls(w, k === 0 && q[S.lots] % SUN.lot.big === 0 ? ARCH.cultBruiser : ARCH.cultist, p.x + ((k % 3) - 1) * 1.2, p.y + Math.floor(k / 3) * 1.2, { hpMult: SUN.lot.hp });
@@ -344,7 +344,7 @@ function light(w: World, site: SunSite): void {
     const m = q[S.mirror + k] - 1;
     if (m < 0) continue;
     if (b.hp[m] > 1) { up++; b.frozen[m] = b.stun[m] = b.down[m] = b.wet[m] = b.chill[m] = b.root[m] = 0; b.x[m] = site.mirrors[k].x; b.y[m] = site.mirrors[k].y; continue; }
-    b.kind[m] = KIND.none; q[S.mirror + k] = 0; q[S.broken + k] = 1; q[S.by + k] = 0;
+    b.kind[m] = KIND.none; q[S.mirror + k] = 0; q[S.broken + k] = 1; q[S.by + k] = 0; q[S.lotT] = 0;
     note(w, EV.mirrorBreaks, site.mirrors[k].x, site.mirrors[k].y, k); burst(w, site.mirrors[k].x, site.mirrors[k].y, EL.fire, 1.6); say(w, SAYS.brass);
   }
   if (!up) { at[A.hp] = Math.max(at[A.max] * SUN.half, left(w)); recount(w); goTo(w, SUN_PHASE.edge); q[S.lit] = q[S.fallT] = 0; q[S.restT] = T(SUN.holds.rest - 4); return; }
@@ -352,7 +352,7 @@ function light(w: World, site: SunSite): void {
   if (at[A.hp] > half && left(w) <= half) say(w, SAYS.more);
   at[A.hp] = Math.max(half, left(w));
   if (q[S.t] === T(12)) say(w, SAYS.safe);
-  if (++q[S.fallT] >= T(SUN.falls.rest) && canAct(w, i)) { q[S.fallT] = 0; callsLight(w, 1); }
+  if (++q[S.fallT] >= T(SUN.falls.rest) && canAct(w, i)) { q[S.fallT] = 0; callsLight(w, site, 1); }
   fetches(w, site);
 }
 
@@ -375,7 +375,7 @@ function edge(w: World, site: SunSite): void {
   }
   if (!canAct(w, i)) return;
   if (++q[S.restT] >= T(h.rest) && s >= 0 && len(b.x[i] - site.pit.x, b.y[i] - site.pit.y) < SUN.edge.r + 1.2) { q[S.holds] = HOLDS.warns; q[S.holdT] = 0; at[A.turn] = atan2Turns(b.y[i] - site.pit.y, b.x[i] - site.pit.x); note(w, EV.sunMark, b.x[i], b.y[i], 1, i); return; }
-  if (++q[S.fallT] >= T(SUN.falls.sooner)) { q[S.fallT] = 0; callsLight(w, SUN.falls.row); }
+  if (++q[S.fallT] >= T(SUN.falls.sooner)) { q[S.fallT] = 0; callsLight(w, site, SUN.falls.row); }
 }
 function won(w: World): void {
   const { state: q, at } = w.sun!, b = w.bodies, i = q[S.priest] - 1;
@@ -387,13 +387,13 @@ function won(w: World): void {
 }
 const raise = (w: World): void => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.downed[s]) getUp(w, s, 1); };
 
-/** The round once more: what is broken stays so, but for one mirror that they have had time to set up again if the party went `away`. */
+/** The round once more: what is broken stays so, but for one mirror that they have had time to set up again, cracked, if the party went `away`. */
 function again(w: World, site: SunSite, away: boolean): void {
   const q = st(w), p = q[S.phase];
   let stand = 0, cracked = 0, up = -1;
   for (let k = 0; k < MIRRORS; k++) { if (q[S.mirror + k]) stand |= 1 << k; else if (up < 0) up = k; if (q[S.cracked + k]) cracked |= 1 << k; }
   if (!away) up = -1;
-  if (p === SUN_PHASE.light && up >= 0) stand |= 1 << up;
+  if (p === SUN_PHASE.light && up >= 0) { stand |= 1 << up; cracked |= 1 << up; }
   setSun(w, site, p, p === SUN_PHASE.edge ? 0 : stand, cracked);
   st(w)[S.quiet] = +away;
   if (p === SUN_PHASE.light && up >= 0) { note(w, EV.mirrorUp, site.mirrors[up].x, site.mirrors[up].y, up); st(w)[S.quiet] = 2; }
@@ -403,21 +403,21 @@ function again(w: World, site: SunSite, away: boolean): void {
 export const sunAgain = (w: World, site: SunSite): void => { if (sunOn(w)) { again(w, site, false); st(w)[S.quiet] = 1; } };
 /** Is his fight on, and somebody there for it? */
 export const sunRages = (w: World): boolean => sunOn(w) && !st(w)[S.quiet];
-/** Everybody has gone from the land's pit: nobody stands there, until setSun. What it was like: its phase, and which mirrors stood (bits). */
-export function sunSleeps(w: World): { phase: number; stand: number } {
+/** Everybody has gone from the land's pit: nobody stands there, until setSun. What it was like: its phase, and which mirrors stood and which were cracked (bits). */
+export function sunSleeps(w: World): { phase: number; stand: number; cracked: number } {
   const q = st(w), phase = q[S.phase];
-  let stand = 0;
-  for (let k = 0; k < MIRRORS; k++) if (q[S.mirror + k]) stand |= 1 << k;
+  let stand = 0, cracked = 0;
+  for (let k = 0; k < MIRRORS; k++) { if (q[S.mirror + k]) stand |= 1 << k; if (q[S.cracked + k]) cracked |= 1 << k; }
   wipe(w);
   for (let k = 0; k < MIRRORS; k++) q[S.mirror + k] = q[S.by + k] = 0;
   q[S.priest] = q[S.lit] = q[S.holds] = 0; q.fill(0, S.mark, S.mark + MARKS);
-  return { phase, stand };
+  return { phase, stand, cracked };
 }
 /** The pit as it is laid out for whoever comes back to a fight they left: nothing happens until they are there. */
 export function sunWaits(w: World, site: SunSite, phase: number, stand: number, cracked: number): void {
-  // (one mirror that was broken has been set up again)
+  // (one mirror that was broken has been set up again, cracked)
   const more = phase === SUN_PHASE.light ? ~stand & 7 & -(~stand & 7) : 0;
-  setSun(w, site, phase, stand | more, cracked); st(w)[S.quiet] = phase === SUN_PHASE.waits ? 0 : more ? 2 : 1;
+  setSun(w, site, phase, stand | more, cracked | more); st(w)[S.quiet] = phase === SUN_PHASE.waits ? 0 : more ? 2 : 1;
 }
 
 /** Once a tick. True on the tick the room should begin again. */
@@ -438,7 +438,7 @@ export function tickSun(w: World, site: SunSite): boolean {
     return false;
   }
   if (q[S.phase] === SUN_PHASE.won) { if (q[S.t] === T(SUN.lid.from + SUN.lid.takes)) note(w, EV.lidCloses, site.pit.x, site.pit.y); return q[S.t] > T(SUN.won); }
-  if (q[S.quiet]) { if (!near) { holdsHim(w, site); tickLight(w, site); return false; } if (q[S.quiet] === 2) say(w, SAYS.again); q[S.quiet] = 0; }
+  if (q[S.quiet]) { if (!near) { q[S.t] = 0; holdsHim(w, site); tickLight(w, site); return false; } if (q[S.quiet] === 2) say(w, SAYS.again); q[S.quiet] = 0; }
   q[S.away] = near || !up ? 0 : q[S.away] + 1; q[S.down] = !w.trip && (allDown(w) || (!up && !rises)) ? q[S.down] + 1 : 0;
   if (q[S.down] > T(SUN.down) || q[S.away] > T(SUN.away)) { if (!w.trip) { raise(w); forgetFalls(w); } const away = q[S.down] <= T(SUN.down); again(w, site, away); return false; }
   if (q[S.phase] === SUN_PHASE.light) light(w, site); else edge(w, site);

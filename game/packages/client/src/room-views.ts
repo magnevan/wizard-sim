@@ -46,7 +46,7 @@ const TRADE: YardPrompt = { head: 'See the wares', keys: [{ key: 'x' }] };
 const tradePrompt = (w: World, i: number): YardPrompt | undefined => (byMerchant(w, i) ? TRADE : undefined);
 const SPADE_OFFERED: YardPrompt = { head: 'Take the spade', keys: [{ key: 'x' }] };
 /** On the roads through the wilds: a camp somebody asks for, then the stag's antlers, the long furrow's bell, the merchant, then the camp itself. */
-const roadPrompt = (w: World, i: number): YardPrompt | undefined => askPrompt(w, i) ?? antlersPrompt(w, i) ?? furrowLandPrompt(w, i) ?? tradePrompt(w, i) ?? nightPrompt(w, i) ?? stagPrompt(w, i) ?? (nearWar(w, [i]) ? sledgePrompt(w) : nearClass(w, [i]) ? classPrompt(w) : undefined) ?? (inLakeTale(w) ? lakePrompt(w, i) : undefined) ?? (canTakeSpade(w, i) ? SPADE_OFFERED : nearSun(w, [i]) ? sunPrompt(w) : undefined);
+const roadPrompt = (w: World, i: number): YardPrompt | undefined => askPrompt(w, i) ?? antlersPrompt(w, i) ?? furrowLandPrompt(w, i) ?? tradePrompt(w, i) ?? nightPrompt(w, i) ?? stagPrompt(w, i) ?? (nearWar(w, [i]) ? sledgePrompt(w) : nearClass(w, [i]) ? classPrompt(w) : undefined) ?? (inLakeTale(w) ? lakePrompt(w, i) : undefined) ?? (canTakeSpade(w, i) ? SPADE_OFFERED : nearSun(w, [i]) ? sunPrompt(w, i) : undefined);
 
 /** Between two of the three fights at the toll gate (sim lengths.ts): what comes, and how the last one went. */
 export function lengthsPrompt(w: World, i: number): YardPrompt | undefined {
@@ -82,7 +82,7 @@ const VIEWS: Partial<Record<ModeId, RoomView>> = {
   stag: { banner: (k, w, t) => k.prompt(stagPrompt(w, k.seat()), t) },
   class: { banner: (k, w, t) => k.prompt(classPrompt(w), t) },
   sledge: { banner: (k, w, t) => k.prompt(sledgePrompt(w), t) },
-  pit: { banner: (k, w, t) => k.prompt(sunPrompt(w), t) },
+  pit: { banner: (k, w, t) => k.prompt(sunPrompt(w, k.seat()), t) },
   oath: { banner: (k, w, t) => k.prompt(oathPrompt(w), t) },
   bell: { banner: (k, w, t) => k.prompt(bellPrompt(w), t) },
   lengths: { banner: (k, w, t) => k.prompt(lengthsPrompt(w, k.seat()), t) },

@@ -1,13 +1,13 @@
 /** The lake (land-tales.ts `lake`, lakeside.ts): the drowned village on its land, among the land's other stops, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import { KNOLL, KNOLL_DOES, knollNow, onKnoll, underWater, PIKE_DOES, WALL, pikeNow, pikeSafe, ARCH, ARM, TEAM, quarrelling, KIND, LAKE, LORD, MAX_BODIES, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, airAt, armNow, folkLine, hashWorld, inLakeTale, isLandlord, lakeLine, lakeX, lakeY, landlordNow, markerOf, moment, nearLake, restore, snapshot, squareX, squareY, step, stopLine, stopPhase, taleEnded, type PlayerInput, type Room, type World } from '../src';
+import { loadNow, DEN, SURF, bedNow, bedOf, cellAt, touchWater, EL, wading, KNOLL, KNOLL_DOES, knollNow, onKnoll, underWater, PIKE_DOES, WALL, pikeNow, pikeSafe, ARCH, ARM, TEAM, quarrelling, KIND, LAKE, LORD, MAX_BODIES, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, airAt, armNow, folkLine, hashWorld, inLakeTale, isLandlord, lakeLine, lakeX, lakeY, landlordNow, markerOf, moment, nearLake, restore, snapshot, squareX, squareY, step, stopLine, stopPhase, taleEnded, type PlayerInput, type Room, type World } from '../src';
 import { len } from '../src/geom';
 import { landlordRested } from '../src/landlord';
 import { stonesFight } from '../src/trip';
 import { kept } from './kept-land';
 import { room } from './trip-walk';
 
-const ID = 'landb169d9c6' as Room;
+const ID = 'landb168bd3c' as Room;
 const land = (seats = 1): World => { kept(ID); return room(seats, undefined, 3, ID); };
 const m = (w: World, id: string) => markerOf(w.def, id)!;
 const now = (w: World) => landlordNow(w)!;
@@ -141,5 +141,25 @@ describe('the lake on its land', () => {
     // (rock across the foot of the ramp)
     for (let t = 0; t < 60 * 7; t++) { wl.type[0] = WALL.rock; wl.owner[0] = 0; wl.hp[0] = wl.maxHp[0] = 900; wl.born[0] = w.clock[0]; wl.x1[0] = lakeX(w, 34); wl.x2[0] = lakeX(w, 42); wl.y1[0] = wl.y2[0] = lakeY(w, -14.4); hold(w, top, 1 / 60); }
     expect(mine.filter((i) => b.hp[i] > 0 && !onKnoll(w, b.x[i], b.y[i], -1.5)).length).toBeLessThan(2);
+  });
+  it('has the old den, whose goblins are dry on their beds until a shove puts them in the water', () => {
+    const w = land(), b = w.bodies, at = m(w, 'oldden'); hold(w, { x: at.x, y: at.y + 24 }, 1);
+    const on = (): number[] => Array.from(b.kind.keys()).filter((i) => i >= MAX_SEATS && b.hp[i] > 0 && bedOf(w, i) >= 0);
+    expect(on().length).toBe(DEN.beds); expect(underWater(w, at.x, at.y)).toBe(false);
+    const was = bedNow(w, 1)!; hold(w, { x: at.x, y: at.y + 24 }, 3); const now3 = bedNow(w, 1)!; expect(len(now3.x - was.x, now3.y - was.y)).toBeGreaterThan(0.2);
+    for (const i of on()) { const d = bedNow(w, bedOf(w, i))!; expect(len(b.x[i] - d.x, b.y[i] - d.y)).toBeLessThan(0.3); expect(wading(w, i)).toBe(0); }
+    const i = on().find((j) => b.arch[j] === ARCH.caster)!, k = bedOf(w, i); b.kx[i] = 14; hold(w, { x: at.x, y: at.y + 24 }, 0.5);
+    expect(bedOf(w, i)).toBe(-1); expect(bedNow(w, k)!.left).toBe(true); expect(wading(w, i)).toBeGreaterThan(0);
+    // ice holds a bed where it is
+    const other = m(w, 'oldden-0'), c = cellAt(w, other.x, other.y); touchWater(w, c, EL.cold, 1); hold(w, { x: at.x, y: at.y + 24 }, 0.2); expect(w.surf.kind[c]).toBe(SURF.floe);
+    const held = bedNow(w, 0)!; hold(w, { x: at.x, y: at.y + 24 }, 2); expect(bedNow(w, 0)).toEqual(held);
+  });
+  it('has goblins who carry a bed down the road, and set it down a moment after their archers have seen you', () => {
+    const w = land(), b = w.bodies, at = m(w, 'bedbearers'); hold(w, { x: at.x, y: at.y + 45 }, 4);
+    const k = STOPS.findIndex((s) => s.id === 'bedbearers') + 1, mine = Array.from(b.kind.keys()).filter((i) => i >= MAX_SEATS && w.trip!.stop[i] === k), four = mine.filter((i) => w.trip!.place[i] < 4);
+    expect(four.length).toBe(4); const was = loadNow(w, 'bedbearers')!; hold(w, { x: at.x, y: at.y + 45 }, 3); const now = loadNow(w, 'bedbearers')!;
+    expect(len(now.x - was.x, now.y - was.y)).toBeGreaterThan(1); for (const i of four) expect(len(b.x[i] - now.x, b.y[i] - now.y)).toBeLessThan(3.2);
+    const archer = mine.find((i) => b.arch[i] === ARCH.caster)!; b.hp[archer] -= 1; hold(w, { x: b.x[archer], y: b.y[archer] + 8 }, 0.5); expect(loadNow(w, 'bedbearers')).toBeDefined();
+    hold(w, { x: b.x[archer], y: b.y[archer] + 8 }, 2.5); expect(loadNow(w, 'bedbearers')).toBeUndefined();
   });
 });

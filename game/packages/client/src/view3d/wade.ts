@@ -163,6 +163,8 @@ void main() {
     this.here.fill(0);
   }
 
+  /** The scene's height of the water's face at (x, y). */
+  faceAt(w: World, x: number, y: number): number { return this.levelOf(w, cellAt(w, x, y)); }
   /** Where body `i`, over ground `h` high at sim (x, y), is drawn. */
   sinks(w: World, i: number, x: number, y: number, h: number): number {
     const deep = wadeAt(w, x, y), b = w.bodies, was = Math.hypot(x - this.lastX[i], y - this.lastY[i]) > JUMP ? NaN : this.height[i];

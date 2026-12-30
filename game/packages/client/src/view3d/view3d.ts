@@ -90,6 +90,7 @@ import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
 import { FurrowView } from './furrow';
 import { StagView } from './stag';
+import { DenView, denInView, onBed } from './den';
 import { LakeView, lakeInView } from './lake';
 import { LakeLook, lordBodyFx } from './lord-moves';
 import { highwaymanBodyFx } from './highwayman-moves';
@@ -294,6 +295,7 @@ export class View3D implements GameView {
   private furrow: FurrowView | null = null;
   private stag: StagView | null = null; private stagMagic: StagMagic | null = null;
   private lake: LakeView | null = null;
+  private den: DenView | null = null;
   private readonly lakeLook = new LakeLook();
   private war: WarWagonView | null = null;
   private klass: ClassView | null = null;
@@ -989,7 +991,7 @@ export class View3D implements GameView {
     // a beam's target shows its new statuses as the beam's line reaches it, on the body as in the effects (fx/status-hold.ts)
     const wades = w.terrain.depth.length > 0;
     if (wades) (this.wade ??= new WadeView(this.scene, (x, y) => { const h = this.kit.levelAt(sceneX(x), sceneZ(y)); return Number.isNaN(h) ? this.camera.target.y : h; })).begin(w, alpha, this.kit.loadedAt); else this.wade?.hide();
-    this.bodies.sinks = wades ? (i, x, y, h) => this.wade!.sinks(w, i, x, y, h) : null;
+    this.bodies.sinks = wades ? (i, x, y, h) => { const bed = w.lake ? onBed(w, i, alpha) : null; return bed === null ? this.wade!.sinks(w, i, x, y, h) : this.wade!.faceAt(w, x, y) + bed; } : null;
     const held = w.trip ? bonds(w) : [], dead = new Set(held.map(([, i]) => i)); this.bodies.risen = held.length ? (i) => dead.has(i) : null;
     prof.begin('bodies'); this.bodies.update(this.spells.statusView(w, w.clock[0] / 60), alpha, now, (x, y) => ground(x, y), this.smooth); prof.end();
     prof.begin('spells');
@@ -1170,6 +1172,7 @@ export class View3D implements GameView {
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
       if (w.ox && this.kit.ready) (this.furrow ??= new FurrowView(this.scene)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground, this.camera); else this.furrow?.hide();
       if (w.stag && this.kit.ready) (this.stag ??= new StagView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.camera.target, more); else this.stag?.hide();
+      if (w.lake && this.kit.ready && this.wade && denInView(w, this.camera.target)) (this.den ??= new DenView(this.scene)).sync(w, alpha, ground, (x, y) => this.wade!.faceAt(w, x, y)); else this.den?.hide();
       if (w.lake && this.kit.ready && lakeInView(w, this.camera.target)) (this.lake ??= new LakeView(this.scene, this.spells.stage.through)).sync(w, alpha, ground, this.renderer.toneMappingExposure, this.canvas.height, (i, name) => this.bodies.held(i, name)); else this.lake?.hide();
       if (w.stag && onRoad && inLamps(w)) this.townLamps?.shine(this.camera.target);
       if (w.sledge && this.kit.ready) (this.war ??= new WarWagonView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.bodies, this.camera.target); else this.war?.hide();

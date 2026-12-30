@@ -155,6 +155,8 @@ export interface Mode {
   readonly thornsMay?: (w: World, x1: number, y1: number, x2: number, y2: number) => boolean;
   /** Enemies here run after whoever gets away, cut them off and stand their ground (hunt.ts). */
   readonly hunts?: boolean;
+  /** Does body i stand on something that floats, so that the water is nothing to it? */
+  aboard?(w: World, i: number): boolean;
   /** Its low water can be walked into and frozen over (wade.ts). */
   readonly wades?: boolean;
   /** Does a rock break the ice on this cell of its water? (By itself only Fire opens ice.) */

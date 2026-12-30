@@ -39,7 +39,7 @@ export const TROUBLES = {
   // the dead walk here, and the sun cult has come to burn them. Whoever they meet is asked which of the two they are
   burning: { cause: 'dig', tracks: ['dig', 'barrow'], hub: 'taken', people: 'cult', must: 'pyre', roads: ['pyre', 'pickets', 'march', 'circle', 'diggers', 'procession', 'hut', 'haulers'] },
   // robbers rent the drowned houses of a village on a lake's floor, and goblins carry everybody's beds down to them (only in the green country, whose lake it is)
-  lake: { cause: 'lake', tracks: ['lake'], hub: 'village', people: 'goblins', green: true, must: 'carried', often: 3, roads: ['carried', 'bridge', 'cutters', 'overlook', 'callers', 'crossfire', 'ambush', 'brawl', 'potmakers'] },
+  lake: { cause: 'lake', tracks: ['lake'], hub: 'village', people: 'goblins', green: true, must: 'oldden', often: 3, roads: ['bedbearers', 'carried', 'oldden', 'bridge', 'cutters', 'overlook', 'callers', 'crossfire', 'ambush', 'brawl', 'potmakers'] },
 };
 
 /** The odd find: old things that keep to themselves, for a land whose trouble they are no part of. One is dealt. */

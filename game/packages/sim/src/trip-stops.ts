@@ -32,6 +32,8 @@ export interface Crew {
   /** Until they notice, they walk their round about the stop's middle (TRIP.round), or to and fro along the markers `<walks>-<n>`. */
   readonly rounds?: boolean;
   readonly walks?: string;
+  /** On that walk they carry something between them: the first four in `who` at its corners, whoever else walks with it behind (trip.ts loadNow). */
+  readonly carries?: boolean;
   /** They lie in wait: nothing of them moves until they notice. */
   readonly hides?: boolean;
 }
@@ -541,6 +543,22 @@ export const STOPS: readonly Stop[] = [
     crews: [{ sees: 14 }],
     who: [['lakepike-0', ARCH.pike, 0], ['lakepike-1', ARCH.caster, 0], ['lakepike-2', ARCH.caster, 0], ['lakepike-3', ARCH.swarmer, 0], ['lakepike-4', ARCH.swarmer, 0]],
     more: [['lakepike-5', ARCH.caster, 0], ['lakepike-6', ARCH.swarmer, 0]],
+  },
+  {
+    // four goblins on their way down to the lake with somebody's bed, and two archers behind them. Those with the bed have to set it down first
+    id: 'bedbearers', at: 'bedbearers', name: 'the goblins with the bed', crews: [{ sees: 11, walks: 'bedbearers-walk', carries: true }, { sees: 6, walks: 'bedbearers-walk', carries: true, follows: { crew: 0, secs: 1.6 } }],
+    who: [
+      ['bedbearers', ARCH.swarmer, 1], ['bedbearers', ARCH.swarmer, 1, ROUND_YOU], ['bedbearers', ARCH.grabber, 1], ['bedbearers', ARCH.swarmer, 1], ['bedbearers', ARCH.caster, 0], ['bedbearers', ARCH.caster, 0],
+    ],
+    more: [['bedbearers', ARCH.swarmer, 0], ['bedbearers', ARCH.caster, 0]],
+  },
+  {
+    // what became of the den in the reeds that the arms once kept dry: a pool, and those who lived there afloat on their beds (den.ts)
+    id: 'oldden', at: 'oldden', name: 'the old den in the reeds', crews: [{ sees: 13 }],
+    who: [
+      ['oldden-0', ARCH.shaman, 0, 0, EL.life], ['oldden-1', ARCH.caster, 0], ['oldden-2', ARCH.caster, 0], ['oldden-3', ARCH.grabber, 0], ['oldden-4', ARCH.grabber, 0], ['oldden-5', ARCH.swarmer, 0], ['oldden-6', ARCH.swarmer, 0],
+    ],
+    more: [['oldden-7', ARCH.grabber, 0], ['oldden-8', ARCH.swarmer, 0]],
   },
   {
     // the knoll by the road, the one spot that stays dry there when the bell rings and the lake comes in (knoll.ts): goblins at its foot, who all know that

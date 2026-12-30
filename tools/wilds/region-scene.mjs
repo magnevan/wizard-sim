@@ -426,8 +426,8 @@ const inner = (k) => { const i = k % (W + 1), j = Math.floor(k / (W + 1)); retur
 // how thick the land's own woods stand
 const crowd = new Float32Array(N);
 for (const t of L.trees) { const x = (t[0] - x0) / G, y = (t[1] - y0) / G; if (x < 0 || y < 0 || x > W || y > H) continue; for (let j = Math.max(0, Math.round(y) - 6); j <= Math.min(H, y + 6); j++) for (let i = Math.max(0, Math.round(x) - 6); i <= Math.min(W, x + 6); i++) crowd[id(i, j)] += Math.max(0, 1 - Math.hypot(i - x, j - y) / 6); }
-/** Where the war's goblins drill: a frozen tarn, the only flat ground they found. Is (x, y) in it? */
-const TARN = 8.6, tarn = trouble.name === 'war' ? spot.drill : null, inTarn = (x, y) => { if (!tarn) return false; const a = Math.atan2(y - tarn.y, x - tarn.x); return dist([tarn.x, tarn.y], [x, y]) < TARN + 0.9 * Math.sin(2 * a + tarn.x) + 0.6 * Math.sin(5 * a); };
+/** The one pool a stop lies round: the frozen tarn where the war's goblins drill, the only flat ground they found, or what became of the old den of the lake's. Is (x, y) in it? */
+const TARN = trouble.name === 'lake' ? 10.2 : 8.6, tarn = trouble.name === 'war' ? spot.drill : trouble.name === 'lake' ? spot.oldden : null, inTarn = (x, y) => { if (!tarn) return false; const a = Math.atan2(y - tarn.y, x - tarn.x); return dist([tarn.x, tarn.y], [x, y]) < TARN + 0.9 * Math.sin(2 * a + tarn.x) + 0.6 * Math.sin(5 * a); };
 /** The lake that the arms hold open: its floor lies under its shore by more than a shelf (lake-ground.mjs). What lies at a point of it, or null. */
 const lake = spot.lake, bed = (x, y) => {
   if (!lake) return null;
@@ -767,7 +767,7 @@ const builders = dressed?.builders ?? ['road-village', 'old-wood'][Math.floor(Te
 const say = lay({ builders, halfOf, glades, sells: Math.min(1, glades.length - 1), dice: Terrain.mulberry(Terrain.hashSeed(`${seed}/glades`)), spots, spot, hubs, roadOf: (s) => s.e.pts, dir, roadNear, trackNear, put, mark, ring, beside, facing, clear, even, at, objects, trodden, floor: (x, y) => +(level[id(...cell(x, y))] * STEP).toFixed(2), wide: {
   trouble: trouble.name, dice: (what) => Terrain.mulberry(Terrain.hashSeed(`${seed}/${what}`)),
   arms: (hub) => ends(hub.node).map((e) => { const pts = e.a === hub.node ? e.pts : [...e.pts].reverse(), far = pts.findIndex((p) => dist(p, [hub.x, hub.y]) > hub.r + 6); return far < 0 ? pts : pts.slice(0, far); }),
-  free: (x, y, r) => clear(x, y, r) && even(x, y, 1) && roadNear(x, y) > r + 3.4 && trackNear(x, y) > r + 1.4,
+  free: (x, y, r) => clear(x, y, r) && even(x, y, 1) && !(tarn && dist([tarn.x, tarn.y], [x, y]) < TARN + 6) && roadNear(x, y) > r + 3.4 && trackNear(x, y) > r + 1.4,
   wet: (x, y) => 'WD'.includes(kindAt(x, y)), shut: (x, y, r) => taken.push([x, y, r]),
 } });
 

@@ -24,7 +24,7 @@ export function wadeAt(w: World, x: number, y: number): number {
   return c < 0 || !t.depth[c] || w.surf.kind[c] === SURF.floe || raftAt(w, x, y) >= 0 ? 0 : t.depth[c] / 255;
 }
 /** How deep body `i` stands in water, 0..1. */
-export const wading = (w: World, i: number): number => wadeAt(w, w.bodies.x[i], w.bodies.y[i]);
+export const wading = (w: World, i: number): number => (w.mode.aboard?.(w, i) ? 0 : wadeAt(w, w.bodies.x[i], w.bodies.y[i]));
 /** The share of its pace body `i` keeps in the water it stands in. */
 export function wadePace(w: World, i: number): number {
   const deep = wading(w, i);

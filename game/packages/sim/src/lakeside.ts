@@ -9,6 +9,7 @@ import { marker, type FolkLine } from './folk';
 import { len } from './geom';
 import { ARM, DRY, LAKE, holdAtWater, lakeX, lakeY, layDisc, newLake, openTo, setArm, squareX, squareY, tickLake } from './lake';
 import { LORD, clearLandlord, holdLandlord, isLandlord, landlordNow, landlordRested, landlordRests, landlordSafe, leftAlone, newLandlord, setLandlord, tenantTarget, tickLandlord } from './landlord';
+import { tickDen, withDen } from './den';
 import { knollLine, roadLong, tickKnoll, withKnoll } from './knoll';
 import type { Mode } from './mode';
 import { markerOf } from './room';
@@ -90,12 +91,12 @@ function tick(w: World): void {
 
 /** A road that may have the lake on it. */
 export function withLake(road: Mode): Mode {
-  const m = withKnoll(withPike(withTenants(road)));
+  const m = withDen(withKnoll(withPike(withTenants(road))));
   const here = (w: World): boolean => !!markerOf(w.def, 'tale-lake') && !!markerOf(w.def, 'lake-0');
   return {
     ...m,
     state: (w, opts) => { m.state?.(w, opts); if (here(w)) { w.lake = newLake(w); w.landlord = newLandlord(); landlordRests(w); } },
-    director: (w) => { m.director(w); if (w.lake) tick(w); },
+    director: (w) => { m.director(w); if (w.lake) { tick(w); tickDen(w); } },
     late: (w) => { m.late?.(w); if (w.lake) holdAtWater(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.lake ? [w.lake] : []), ...(w.landlord ? [w.landlord] : [])],
     unhurt: (w, i) => landlordSafe(w, i) || (m.unhurt?.(w, i) ?? false),

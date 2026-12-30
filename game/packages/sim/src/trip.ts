@@ -258,11 +258,11 @@ function placeOf(w: World, i: number): Place | undefined {
   return p && closes(w, k, n) ? [p[0], p[1], HELPERS.late, p[3], p[4]] : p; // (a crew of their own, so the one they were listed with isn't woken by them)
 }
 /** Where those who walk to and fro along the markers `<name>-<n>` are now. */
-function onWalk(w: World, name: string): Spot {
+function onWalk(w: World, name: string, pace = 1, later = 0): Spot {
   const pts = run(w, name);
   let long = 0;
   for (let n = 1; n < pts.length; n++) long += len(pts[n].x - pts[n - 1].x, pts[n].y - pts[n - 1].y);
-  const gone = ((w.clock[0] / T(1)) * TRIP.walks) % (2 * long || 1);
+  const gone = (((w.clock[0] + later) / T(1)) * TRIP.walks * pace) % (2 * long || 1);
   let d = Math.min(gone, 2 * long - gone);
   for (let n = 1; n < pts.length; n++) {
     const p = pts[n - 1], q = pts[n], e = len(q.x - p.x, q.y - p.y);
@@ -270,6 +270,17 @@ function onWalk(w: World, name: string): Spot {
     d -= e;
   }
   return pts[pts.length - 1];
+}
+/** Times that pace, with something heavy between them. */
+const LOADED = 0.7;
+/** The way such a walk goes from its first marker to its last, in turns, and whether they are on their way there now (1) or back (-1). */
+function walkTurn(w: World, name: string): number { const pts = run(w, name), p = pts[0], q = pts[pts.length - 1]; return atan2Turns(q.y - p.y, q.x - p.x); }
+function walkWay(w: World, name: string): number { const a = onWalk(w, name, LOADED), pts = run(w, name), p = pts[0], q = pts[pts.length - 1], b = onWalk(w, name, LOADED, 6); return (b.x - a.x) * (q.x - p.x) + (b.y - a.y) * (q.y - p.y) < 0 ? -1 : 1; }
+/** What the crew of stop `id` that carries something has between them: where its middle is and how it lies, in turns; undefined once they have put it down. */
+export function loadNow(w: World, id: string): { x: number; y: number; a: number } | undefined {
+  const k = STOPS.findIndex((s) => s.id === id), s = STOPS[k], c = placeOfNumber(w, k, 0)?.[2] ?? 0, walks = s?.crews[c]?.walks;
+  if (!w.trip || !walks || !markerOf(w.def, s.at) || w.trip.stops[slot(k, SS.phase)] === STOP_PHASE.won || w.trip.stops[slot(k, SS.up)] & (1 << c)) return undefined;
+  return { ...onWalk(w, walks, LOADED), a: walkTurn(w, walks) };
 }
 /** Is crew c the one that the runner of stop k has fetched, and not only woken where it lives? From then on it belongs there: with that fight lost it waits by where he ran from, and wakes with him. */
 const stayed = (w: World, k: number, c: number): boolean => k < STOPS.length && w.trip!.stops[slot(k, SS.ran)] === RAN.there && runnerOf(w, k)?.wakes === c && arrival(stopOf(w, k).crews[c]) === 1;
@@ -282,6 +293,11 @@ function spot(w: World, i: number): [number, number] {
   const feeds = feederOf(w, k, n, w.bodies.arch[i]);
   if (feeds >= 0) return feederSpot(w, feeds);
   const walks = s.crews[placeOf(w, i)![2]]?.walks;
+  if (walks && s.crews[placeOf(w, i)![2]].carries) {
+    const m = onWalk(w, walks, LOADED), t = walkTurn(w, walks), c = cosTurns(t), q = sinTurns(t), way = walkWay(w, walks);
+    const [d, o] = n < 4 ? [n < 2 ? 1.5 : -1.5, n % 2 ? 1.5 : -1.5] : [-way * (4.2 + 1.6 * Math.floor((n - 4) / 2)), n % 2 ? 1.1 : -1.1];
+    return [m.x + c * d - q * o, m.y + q * d + c * o];
+  }
   if (walks) { const m = onWalk(w, walks), a = (n * 0.382) % 1, r = n && 1 + 0.55 * Math.sqrt(n); return [m.x + cosTurns(a) * r, m.y + sinTurns(a) * r]; }
   const m = markerOf(w.def, placeOf(w, i)![0])!;
   return [m.x + (n < s.who.length ? 0 : 1.5 * (1 + Math.floor((n - s.who.length) / s.more.length))), m.y];
@@ -1396,6 +1412,7 @@ function post(w: World, i: number): Rest | undefined {
   if (!lurks(w, i)) return w.trip!.stop[i] && w.trip!.stop[i] <= ALL ? (roundRock(w, i) ?? (does(w, i, ROUND_YOU) ? goesRound(w, i) : undefined)) : undefined;
   const [, , crew] = placeOf(w, i)!, [x, y] = spot(w, i), k = w.trip!.stop[i] - 1;
   if (does(w, i, WORKS)) return undefined; // at its log (log)
+  if (stopOf(w, k).crews[crew]?.carries) return [x, y, Math.min(1, len(x - w.bodies.x[i], y - w.bodies.y[i]) / 0.6)]; // (in step with what they carry)
   if (!stopOf(w, k).crews[crew]?.rounds) return idler(w, i) ? idles(w, i, x, y) : [x, y];
   const f = midOf(w, k)!, half = T(TRIP.round.secs / 2), q = (w.clock[0] % (2 * half)) / half, u = q < 1 ? q : 2 - q, a = (w.trip!.place[i] ? 1 : -1) * u * TRIP.round.turns;
   const cos = cosTurns(a), sin = sinTurns(a), dx = x - f.x, dy = y - f.y;

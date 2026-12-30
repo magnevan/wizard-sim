@@ -389,8 +389,11 @@ function goesOn(w: World, row: number, every: number): void {
   const st = w.klass!.state;
   if (row && !st[S.self] && st[S.open] > T(1.6) && st[S.open] % T(every) === 0) { st[S.self] = row; st[S.selfT] = 0; }
 }
-/** Of the steps after this turn's, the next that he has nobody left for: 0 while no other class is closed. */
-const himselfNext = (w: World): number => [1, 2].map((k) => ((w.klass!.state[S.turn] - 1 + k) % 3) + 1).find((r) => dark(w, r)) ?? 0;
+/** Of the steps after this turn's, one that he has nobody left for, and then the other: 0 while no other class is closed. */
+function himselfNext(w: World): number {
+  const st = w.klass!.state, left = [1, 2].map((k) => ((st[S.turn] - 1 + k) % 3) + 1).filter((r) => dark(w, r));
+  return left.length ? left[Math.floor(st[S.open] / T(CLASS.himself.every)) % left.length] : 0;
+}
 /** The nearest wizard to him, and u to them: -1 for nobody. */
 function nearestTo(w: World, i: number): [number, number] {
   const b = w.bodies;
@@ -536,13 +539,15 @@ function lets(w: World, i: number): void {
 /** A spell of his lands on wizard s alone. */
 function strikes(w: World, i: number, s: number, spec: SpellSpec, power: number): void { const p = spellPayload(spec), d = Math.max(1e-6, len(w.bodies.x[s] - w.bodies.x[i], w.bodies.y[s] - w.bodies.y[i])); hit(w, s, p, hitOpts(p, i, power, (w.bodies.x[s] - w.bodies.x[i]) / d, (w.bodies.y[s] - w.bodies.y[i]) / d)); }
 const boulder = compile(['earth'], 'force');
-/** Whoever a block has come down on is shoved out from under it, `need` u from its middle: to the side away from him if there is room, where they stand behind it. */
-function aside(w: World, i: number, s: number, x: number, y: number, need: number): void {
+/** Whoever a block has come down on is shoved out from under it, `need` u from its middle: to the side away from him if there is room, where they stand behind it. False if they have none. */
+function aside(w: World, i: number, s: number, x: number, y: number, need: number): boolean {
   const b = w.bodies;
-  if (Math.max(Math.abs(b.x[s] - x), Math.abs(b.y[s] - y)) >= need) return;
+  if (Math.max(Math.abs(b.x[s] - x), Math.abs(b.y[s] - y)) >= need) return true;
   const away = atan2Turns(y - b.y[i], x - b.x[i]), side = (k: number): [number, number] => { const a = away + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.125, c = cosTurns(a), d = sinTurns(a), out = need / Math.max(Math.abs(c), Math.abs(d)); return [x + c * out, y + d * out]; };
   const room = [0, 1, 2, 3, 4, 5, 6, 7].map(side).find(([px, py]) => canStand(w, px, py, s) && clearLine(w, x, y, px, py, b.team[i]));
-  if (room) { [b.x[s], b.y[s]] = room; b.kx[s] = b.ky[s] = 0; }
+  if (!room) return false;
+  [b.x[s], b.y[s]] = room; b.kx[s] = b.ky[s] = 0;
+  return true;
 }
 /** Chalk on its way down lands: it hurts whoever stands there, and lies there for a while, for anybody to stand behind. */
 function tickChalk(w: World, i: number): void {
@@ -553,7 +558,9 @@ function tickChalk(w: World, i: number): void {
     for (const s of party(w)) if (len(b.x[s] - x, b.y[s] - y) < a.chalkR) strikes(w, i, s, boulder, a.chalkHurts);
     w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x, y, amount: a.chalkR, ev: EV.chalkLands });
     const h = CLASS.all.block;
-    for (const s of party(w)) aside(w, i, s, x, y, h + b.r[s] + 0.15);
+    let caught = false;
+    for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard && !aside(w, i, s, x, y, h + b.r[s] + 0.15)) caught = true;
+    if (caught) continue; // (no way out from under it: it breaks to dust on them)
     for (const [x1, y1, x2, y2] of [[-h, -h, h, -h], [h, -h, h, h], [h, h, -h, h], [-h, h, -h, -h]]) setPane(w, i, WALL.rock, x + x1, y + y1, x + x2, y + y2, 90, EL.earth);
   }
 }

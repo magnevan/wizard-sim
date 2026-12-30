@@ -125,7 +125,7 @@ export const ESKIL = 18;
 /** Tormod's: the farmhand without his boots (client TRIP_FOLK). */
 const TORMOD = 19;
 /** Vidar's (class.ts), who stands outside his hut. */
-export const VIDAR_FOLK = 20;
+export const VIDAR_FOLK = 23;
 const CHILD_SAYS = ['Is that a real staff?', "This is my helmet. It's a good one.", 'I was under the bed the whole time.'] as const;
 const VILLAGE_ELSE: Saying = { by: A, text: "If you're going {way}, look out for {place}.", secs: 4, does: D.points };
 const CALM: Omit<Crowd, 'id'> = {
@@ -372,7 +372,7 @@ export const CROWDS: readonly Crowd[] = [
   },
   {
     id: 'calm-gaute', caught: [], calm: true, there: true, stays: true, rooted: true, cast: [5, 1], names: ['Gaute', 'Solfrid'], when: 'after',
-    first: [[{ by: A, text: "I've got his staff. Both halves. I'll see him home to his hut. He asked if anybody had handed in their homework.", secs: 6.2 }, { by: A, text: "Eleven letters he wrote the academy. I've read them now. Somebody should have come.", secs: 5 }, { by: A, text: "Go down and tell them below that it's stopped. They won't believe it.", secs: 4 }]],
+    first: [[{ by: A, text: "He broke his own staff. I'll see him home to his hut. He asked if anybody had handed in their homework.", secs: 6.2 }, { by: A, text: "Eleven letters he wrote the academy. I've read them now. Somebody should have come.", secs: 5 }, { by: A, text: "Go down and tell them below that it's stopped. They won't believe it.", secs: 4 }]],
     tells: [], hands: { by: O, text: "I've got my kettles back. They're rods now. Here, have one. It goes better if you know how to spell.", secs: 5.4, does: D.gives, item: true }, gift: [],
     words: ["It's stopped. Put your hand on the wall.", "That's staying where it is from now on. I'll sit on it if I have to.", "The small ones have gone home. One of them asked where to hand in the saw.", "He could have just come down and talked to people. They'd have made him soup."],
   },

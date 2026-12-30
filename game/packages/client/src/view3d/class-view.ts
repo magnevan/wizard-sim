@@ -108,6 +108,16 @@ function grows(cold: boolean, mat: THREE.Material): THREE.Group {
   }
   return g;
 }
+/** Where the crystal comes up out of the floor: points of it that nobody has sawn yet, leaning away from it on the sides he doesn't stand at. */
+function foot(mat: THREE.MeshStandardMaterial): THREE.Group {
+  const g = new THREE.Group(), N = 11; mat.flatShading = true; mat.emissive.set('#d9721e'); mat.emissiveIntensity = 0.45;
+  for (let k = 0; k < N; k++) {
+    const a = -2.1 + 4.2 * (k / (N - 1)) + 0.25 * (hash(k) - 0.5), off = 0.98 + 0.26 * hash(k + 4), high = 0.75 + 1.3 * hash(k * 3 + 1), wide = 0.15 + 0.13 * hash(k + 9), lean = 0.22 + 0.3 * hash(k + 2);
+    const m = new THREE.Mesh(new THREE.LatheGeometry([[wide * 0.85, -0.2], [wide, high * 0.72], [0.01, high]].map(([r, y]) => new THREE.Vector2(r, y)), 6), mat);
+    m.position.set(Math.cos(a) * off, 0, Math.sin(a) * off); m.rotation.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean); m.castShadow = true; m.raycast = () => {}; g.add(m);
+  }
+  return g;
+}
 /** A schoolchild's white collar: a wide flat ring that falls over the shoulders, open in front. */
 function collar(): THREE.BufferGeometry {
   const N = 20, at: number[] = [], index: number[] = [];
@@ -183,7 +193,7 @@ export class ClassView {
     const load = (url: string, use: (s: THREE.Group) => void): void => { void modelLoader().loadAsync(url).then(({ scene }) => { scene.traverse((o) => { o.raycast = () => {}; const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; moodLit(m.material as THREE.Material); } }); use(scene); }).catch((e) => console.warn(`no ${url} to draw`, e)); };
     const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number, shadow = true): THREE.InstancedMesh => { const q = new THREE.InstancedMesh(g, m, n); q.count = 0; q.frustumCulled = false; q.castShadow = q.receiveShadow = shadow; q.raycast = () => {}; this.group.add(q); return q; };
     const lit = (color: string, roughness = 0.9, metalness = 0): THREE.MeshStandardMaterial => { const m = new THREE.MeshStandardMaterial({ color, roughness, metalness }); moodLit(m); return m; };
-    load(crystalUrl, (s) => { for (let k = 0; k < 4; k++) { const o = s.getObjectByName(`state-${k}`)!; this.states.push(o); this.crystal.add(o); } const slab = s.getObjectByName('slice')!; for (let k = 0; k < 3; k++) { const o = slab.clone(); this.slabs.push(o); this.crystal.add(o); } });
+    load(crystalUrl, (s) => { for (let k = 0; k < 4; k++) { const o = s.getObjectByName(`state-${k}`)!; this.states.push(o); this.crystal.add(o); } const slab = s.getObjectByName('slice')!; for (let k = 0; k < 3; k++) { const o = slab.clone(); this.slabs.push(o); this.crystal.add(o); }  const mat = new Set<THREE.MeshStandardMaterial>(); this.crystal.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) mat.add(m); }); for (const m of mat) { m.emissiveMap = m.map; m.emissive.set('#ff9a3c'); m.emissiveIntensity = 0.75; m.roughness = 0.25; } this.crystal.add(foot(lit('#c9742c', 0.2))); });
     load(staffUrl, (s) => { const whole = s.getObjectByName('whole')!, top = s.getObjectByName('top')!, bottom = s.getObjectByName('bottom')!; this.staff.add(whole); this.halves.add(top, bottom); });
     load(sawUrl, (s) => this.saw.add(s)); load(timetableUrl, (s) => this.board.add(s)); load(bellUrl, (s) => this.swings.add(s));
     // (one stand and one cut block for both; what still grows out of it is its element's: smooth swells for Water, thin points for Cold)

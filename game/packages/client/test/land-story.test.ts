@@ -1,6 +1,7 @@
 /** What a wide land is about (tools/wilds/land-story.mjs): every trouble can be laid with the stops, villages and pieces the game has. */
 import { describe, expect, it } from 'vitest';
-import { STOPS, isCalm } from '@wizard-sim/sim';
+import { ARVID, ESKIL, RAGNA, STOPS, SUN_PRIEST, VIDAR_FOLK, isCalm } from '@wizard-sim/sim';
+import { TRIP_FOLK } from '../src/view3d/villagers';
 import kit from '../../../../tools/kit/kit.json';
 // @ts-expect-error -- a plain script without types
 import * as story from '../../../../tools/wilds/land-story.mjs';
@@ -62,4 +63,8 @@ describe("a land's trouble", () => {
     // (all but the first two are people of a story, stood by region-scene.mjs beside a road and in a village, not places of their own)
     for (const s of calm) { expect(s.who.length + s.more.length + s.crews.length).toBe(0); if (s.id === 'calm' || s.id === 'calm2') expect(places[s.id].on).toBe('end'); }
   });
+});
+
+it('draws each of the named people as themselves', () => {
+  expect([ESKIL, RAGNA, ARVID, SUN_PRIEST, VIDAR_FOLK].map((k) => TRIP_FOLK[k])).toEqual(['eskil', 'ragna', 'arvid', 'sun-priest-bare', 'vidar']);
 });

@@ -83,7 +83,7 @@ describe('the evening class on its land', () => {
     const w = land(), c = crystal(w); hold(w, c, 2); setClass(w, classSite(w), CLASS_PHASE.all); hold(w, c, 2);
     w.klass!.at[0] = 1; w.bodies.hp[now(w).vidar] = 1; hold(w, c, 20, () => now(w).phase === CLASS_PHASE.won && !moment(w)); hold(w, c, 20);
     expect(now(w).phase).toBe(CLASS_PHASE.won); expect(taleEnded(w)).toBe(true); expect(crystalsNow(w)).toEqual([]);
-    const g = m(w, 'gaute-0'); expect(hold(w, { x: g.x + 3, y: g.y + 1 }, 26).join('\n')).toMatch(/Gaute: I've got his staff[^]*Solfrid: I've got my kettles back/); expect(seatHas(w, 0, wearNo('rod'))).toBeGreaterThan(0);
+    const g = m(w, 'gaute-0'); expect(hold(w, { x: g.x + 3, y: g.y + 1 }, 26).join('\n')).toMatch(/Gaute: He broke his own staff[^]*Solfrid: I've got my kettles back/); expect(seatHas(w, 0, wearNo('rod'))).toBeGreaterThan(0);
     const v = m(w, 'vidar-home-0'); expect(comes(w, { x: v.x + 1.5, y: v.y + 1.5 }, 20).join('\n')).toMatch(/Vidar: You're this year's/); expect(now(w).vidar).toBe(-1);
     const p = m(w, 'coldclass'); comes(w, { x: p.x, y: p.y + 7 }, 2); expect(of(w, 'coldclass').length).toBe(3); expect(of(w, 'coldclass').every((i) => !w.klass!.cast[i])).toBe(true);
   });

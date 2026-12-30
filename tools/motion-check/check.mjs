@@ -15,7 +15,7 @@ import { isFall, isLoop, measure } from './measure.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), REPO = join(HERE, '../..'), MODELS = join(REPO, 'game/content/assets/models');
 /** Models that aren't on Meshy's skeleton of a person, which every measure here goes by (hands, head, hips): `--all` names them, and their moves are judged by eye. */
-const UNMEASURED = { wizard: 'a kit of bodies and staffs, posed by the game', boar: 'four legs' };
+const UNMEASURED = { wizard: 'a kit of bodies and staffs, posed by the game', boar: 'four legs', pike: 'no legs at all' };
 const KINDS = ['blow', 'push', 'throw', 'shot', 'act'];
 const TYPES = { js: 'text/javascript', html: 'text/html' };
 

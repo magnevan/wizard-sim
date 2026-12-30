@@ -1,0 +1,22 @@
+# A wizard that thinks ahead
+
+A scripted wizard for trying out fights, stronger and more like a person than the ones in `tools/packs/bench.ts`. Before each spell, and a few times a second for its feet, it tries its ideas in a copy of the world, looks two to three seconds on, and does the best of them (`mind.ts`). [Why, and how close it comes to a player](../../../docs/explorations/2026-12-30-a-wizard-that-thinks-ahead.md).
+
+`node tools/wizard/run.mjs --skills player,expert --fights two-stones,the-lane --n 6`, from `game/`. It bundles the sim, plays on every core with nothing drawn, and prints a line for each fight; every fight goes to `shots/tmp/wizard.jsonl` (`--out`). A fight takes 3 to 15 s of one core.
+
+| Flag | What it does |
+| --- | --- |
+| `--skills` | Levels from `SKILLS`: `best`, `expert`, `player`, `good`, `fair`, `new`; or a pilot of the bench, such as `person` |
+| `--fights` | Fights to rate, by id. Left out: the nine that were rated first |
+| `--packs` | The six road packs of `tools/packs/real.ts` instead |
+| `--set '{"react":25}'` | Changes a level for this run. `{"ban":["blink"]}` takes a spell away, to see what it is worth |
+| `--film folder` | Writes a film of each fight ([storyboards](../fights/README.md)); `watch.html` plays films side by side |
+| `--tape folder` | Writes a recording of each fight, which `replayLeg` (`packages/client/src/match-replay.ts`) plays again exactly on the same build |
+
+**It plays with a mouse:** there is one cursor, it takes time to get anywhere, and the wizard walks only towards it. So it can't walk sideways while it casts; to dodge, it lets go of the spell.
+
+**The levels** differ in what makes a hand and an eye slow: how late it sees things, how fast it presses runes, how long it pauses, how far off it points, how many ideas it has and how badly it judges them. `expert`, `good`, `fair` and `new` are guesses at such players, not measured from any. All but `best` know only of enemies the screen shows. `player` is fitted by hand to one player's pace and habits (`people.json`, `habits.json`), not to how each fight went.
+
+**`people.json`** holds what the same watcher (`watch.ts`) counted in that player's replayed fights. Replays only fit the build they came from.
+
+**How far to trust it:** the page linked above. In short: levels come out in order and the average of `player` is near the player's, but it can't be trusted yet to say which fight is harder than which.

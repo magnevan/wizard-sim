@@ -37,6 +37,8 @@ import { SUN_MODELS, underHood } from './sun-people';
 import { isDoor } from './oath';
 import { LOOKS } from './oath-people';
 import { BOAR, boarMove, isBoar } from './boar-moves';
+import { HIGHWAYMAN_MODEL } from './highwayman-moves';
+import { PIKE_MODEL } from './pike-moves';
 
 const TAU = Math.PI * 2;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
@@ -116,7 +118,7 @@ export const SHAMAN = { model: 'shaman', size: 1.15 } as const;
 export const FOE_MODEL: Readonly<Partial<Record<number, string>>> = {
   [ARCH.skeleton]: 'skeleton', [ARCH.cultist]: 'cultist', [ARCH.cultBruiser]: 'cult-bruiser', [ARCH.cultPriest]: 'cult-priest', [ARCH.necromancer]: 'necromancer', [ARCH.deadKnight]: 'dead-knight', [ARCH.warlord]: WAR_MODELS.lord, [ARCH.vidar]: CLASS_MODELS.vidar, [ARCH.pupil]: CLASS_MODELS.pupil, [ARCH.reader]: WAR_MODELS.reader, [ARCH.sunpriest]: SUN_MODELS.priest, [ARCH.bucketer]: 'raider-hooded~bucket', [ARCH.king]: LOOKS.king, [ARCH.yrsa]: LOOKS.yrsa, [ARCH.oathKnight]: 'dead-knight',
   [ARCH.hornblower]: 'goblin-piper', [ARCH.wheeler]: 'goblin-wheeler', [ARCH.firepot]: 'goblin-firepot', [ARCH.drummer]: 'goblin-drummer', [ARCH.boltcart]: 'goblin-boltcart',
-  [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.landlord]: LANDLORD_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
+  [ARCH.carrier]: 'goblin-carrier', [ARCH.beekeeper]: 'goblin-beekeeper', [ARCH.chief]: CHIEF_MODEL, [ARCH.landlord]: LANDLORD_MODEL, [ARCH.highwayman]: HIGHWAYMAN_MODEL, [ARCH.pike]: PIKE_MODEL, [ARCH.boar]: BOAR.model, [ARCH.greatBoar]: BOAR.model,
 };
 /** The bolt carrier's clips: s after his shot he starts to reload (his shoot clip's end), where on that clip it goes off, and how fast his heaving round goes, clip s a turn of the barrow. */
 const SHOT_S = 0.7, SHOT_AT = 0.1, HEAVE_S = 0.7 / (21 / 360);

@@ -1,0 +1,50 @@
+{
+ "slug": "pike",
+ "fps": 24,
+ "clips": {
+  "walk": {
+   "source": "swim",
+   "duration": 1.4
+  },
+  "run": {
+   "source": "swim",
+   "duration": 1.4
+  },
+  "idle": {
+   "source": "swim",
+   "duration": 1.4
+  },
+  "swim": {
+   "source": "swim",
+   "duration": 1.4
+  },
+  "leap": {
+   "source": "leap",
+   "duration": 1
+  },
+  "slap": {
+   "source": "slap",
+   "duration": 0.8
+  }
+ },
+ "attacks": [],
+ "casts": {},
+ "yaw": {},
+ "release": {},
+ "soft": [],
+ "height": 1.2,
+ "props": [],
+ "tris": 5999,
+ "bones": [
+  "Skull",
+  "Neck",
+  "Chest",
+  "Spine",
+  "Loin",
+  "Back",
+  "Caudal",
+  "Peduncle",
+  "Tail fin",
+  "Lower jaw"
+ ]
+}

@@ -1076,6 +1076,27 @@
     {"id": "mirror-breaks-1", "src": "made/mirror-breaks-1.ogg"},
     {"id": "mirror-breaks-2", "src": "made/mirror-breaks-2.ogg"},
     {"id": "mirror-breaks-3", "src": "made/mirror-breaks-3.ogg"},
-    {"id": "mirror-up-1", "src": "made/mirror-up-1.ogg"}
+    {"id": "mirror-up-1", "src": "made/mirror-up-1.ogg"},
+    {"id": "church-bell-1", "src": "made/church-bell-1.ogg"},
+    {"id": "church-bell-2", "src": "made/church-bell-2.ogg"},
+    {"id": "wave-piles-1", "src": "made/wave-piles-1.ogg"},
+    {"id": "wave-rolls-1", "src": "made/wave-rolls-1.ogg"},
+    {"id": "wave-rolls-2", "src": "made/wave-rolls-2.ogg"},
+    {"id": "wave-rolls-3", "src": "made/wave-rolls-3.ogg"},
+    {"id": "lane-shuts-1", "src": "made/lane-shuts-1.ogg"},
+    {"id": "lane-shuts-2", "src": "made/lane-shuts-2.ogg"},
+    {"id": "arm-stops-1", "src": "made/arm-stops-1.ogg"},
+    {"id": "arm-stops-2", "src": "made/arm-stops-2.ogg"},
+    {"id": "arm-stops-3", "src": "made/arm-stops-3.ogg"},
+    {"id": "arm-drops-1", "src": "made/arm-drops-1.ogg"},
+    {"id": "stone-torn-1", "src": "made/stone-torn-1.ogg"},
+    {"id": "lord-climbs-1", "src": "made/lord-climbs-1.ogg"},
+    {"id": "lord-climbs-2", "src": "made/lord-climbs-2.ogg"},
+    {"id": "lord-climbs-3", "src": "made/lord-climbs-3.ogg"},
+    {"id": "lord-dives-1", "src": "made/lord-dives-1.ogg"},
+    {"id": "ox-bell-walk-1", "src": "made/ox-bell-walk-1.ogg"},
+    {"id": "ox-bell-walk-2", "src": "made/ox-bell-walk-2.ogg"},
+    {"id": "ox-bell-walk-3", "src": "made/ox-bell-walk-3.ogg"},
+    {"id": "ox-bell-set-1", "src": "made/ox-bell-set-1.ogg"}
   ]
 }

@@ -3,7 +3,7 @@
  * the marker `tale-<trouble>`; everything here is data for it, so another story is another entry. It ends when the stop `ends` is beaten.
  * People: a crowd of bystanders.ts says what is here in place of its own words, before the end and after it. Stops: with the end, those
  * `over` that the party hasn't come to have nobody left, and at those of `packs` only a few are left, who are packing up.
- * why: design/2026-12-28-the-taken, design/2026-12-29-the-gang, design/2026-12-29-the-lamps
+ * why: design/2026-12-28-the-taken, design/2026-12-29-the-gang, design/2026-12-29-the-lamps, design/2026-12-29-the-lake-stands-aside
  */
 import { ARCH } from './archetypes';
 import { HOUR } from './day';
@@ -13,7 +13,7 @@ import { FURROW_TALE } from './furrow-tale';
 import type { Crew } from './trip-stops';
 
 /** What a crowd says instead of its own; what is left out stays as it was. */
-export interface Told { readonly hands?: Saying; readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`hands`: said before what they give else, whatever they gave before; `tells`: they point the way as they say it)
+export interface Told { readonly hush?: readonly string[]; readonly asleep?: readonly number[]; readonly hands?: Saying; readonly first?: readonly (readonly Saying[])[]; readonly gift?: readonly Saying[]; readonly words?: readonly string[]; readonly tells?: readonly { readonly stop: string; readonly say: Saying }[] } // (`hands`: said before what they give else, whatever they gave before; `tells`: they point the way as they say it; `hush`: as in Crowd; `asleep`: by place, those who have sat down to sleep)
 /** Who of a stop is still there, by their numbers in its list, what the first of them says as you come near, and what the last ones say as they run. */
 export interface Packs { readonly who: readonly number[]; readonly says: readonly string[]; /** What the second of them says back, by the line. */ readonly answers?: readonly string[]; readonly runs: readonly string[] }
 /** Who stands at places of a stop's list instead of its own, by their numbers; `once`: its crew that comes again and again comes one time; `all`: everybody a friend adds is this one; `crews`: these for its own; `faces`: Stop.faces; `with`: who stands with the party there. */
@@ -282,5 +282,100 @@ export const TALES: Readonly<Record<string, Tale>> = {
         tells: [], words: ["They left the sacks. We'll manage till spring.", "We've kept the note. It's over the door.", "Once a day is plenty."],
       },
     },
+  },
+  /** Goblins carry everybody's beds down into a lake: their chief lets the houses of a drowned village to robbers, behind walls of water that three brass arms hold open. */
+  lake: {
+    opens: 'calm-liv',
+    ends: 'lake',
+    // (a brute among those at the doors, who can't have the big bed)
+    others: { village: { who: { 4: ARCH.brute, 5: ARCH.shieldbearer } } },
+    leads: { bedbearers: { n: 0, name: 'The goblin at the headboard', health: 1.1, says: ["Mind the legs! There's a deposit on this!", "It goes by the window. He SAID there's a window!"] }, oldden: { n: 1, name: 'The goblin on the bed', health: 1.1, says: ["This was a dry den! Forty years dry!", "He took the arms! Let him sink!"] }, lakeknoll: { n: 1, name: 'The goblin at the knoll', health: 1.2, says: ["This is OUR hill! Get your own hill!", "One at a time on the ramp! One at a time!"] }, lakepike: { n: 1, name: 'The archer by the water', health: 1, says: ["Don't stand still! It likes that!", 'It had Uncle Brok! Boots and all!'] }, lakestreet: { n: 0, name: 'The highwayman', health: 1.1, says: ["You there! It's a private street!", "We paid a deposit. In advance! To a goblin!"] }, lakeyard: { n: 3, name: 'The goblin at the yard', health: 1.2, says: ['No viewings today!', "It's let! It's all let!"] } },
+    over: ['bedbearers', 'oldden', 'lakeknoll', 'lakepike', 'lakestreet', 'lakeyard', 'village', 'carried', 'overlook', 'callers', 'crossfire', 'bridge', 'brawl', 'ambush'],
+    packs: {
+      cutters: { who: [0, 1], says: ['This was for shelves. He said there would be shelves.', "Is it dry down there now? Dry dry?"], runs: ['He had my deposit!'] },
+      potmakers: { who: [1, 3], says: ["We'd paid for the corner house. With the balcony.", "Everything I ever stole, that was. For a deposit."], runs: ['He had my deposit!', 'Keep the pots!'] },
+    },
+    before: {
+      calm: {
+        first: [[{ by: A, text: "They took my bed. Four goblins, and they said 'mind the doorframe' to each other.", secs: 5 }, { by: O, text: "I sleep on the table. It's not a bad table.", secs: 3.4 }]],
+        tells: [{ stop: 'lake', say: { by: A, text: 'They carry them all down to the lake, {way} of here. INTO the lake.', secs: 4.6 } }],
+        words: ['We used to live down there, my grandmother says. Under all that.', 'Reidar says the arms were stolen. He never greased them, more like.', 'You can hear the bell some nights. Under the water.', "Mind the beans. They're just coming up."],
+      },
+      calm2: {
+        first: [[{ by: A, text: 'A goblin asked me if this was a quiet street. He wrote it down.', secs: 4.2 }, { by: O, text: "He asked what we pay. I said it's ours. He didn't know the word.", secs: 4.4 }]],
+        tells: [{ stop: 'lake', say: { by: A, text: 'Then they all went off to the lake, {way} of here.', secs: 3.8 } }],
+      },
+      village: {
+        first: [[{ by: A, text: 'They measured my bed. Then they came back with six to carry it.', secs: 4.4 }, { by: O, text: 'They choose by size. The big one lay down in all of them first.', secs: 4.2 }]],
+        tells: [{ stop: 'lake', say: { by: A, text: "It's all gone down into the lake, {way} of here. There's a road into it now, straight through the water.", secs: 5.6 } }],
+        words: ["We're from down there, our lot. The bell rang and everybody got out.", "They had Leif too. He mends stoves. They said theirs smokes.", "Reidar went down to look. At his age.", "They left the pillows. Who takes a bed and leaves the pillows?"],
+      },
+    },
+    after: {
+      calm: {
+        first: [[{ by: A, text: 'The lake has gone! You can see the church from the hill. All of it.', secs: 4.2 }, { by: O, text: "And our bed's in the street. With a number on it.", secs: 3.6 }]],
+        tells: [], words: ["We're going down with a broom tomorrow.", 'My cousin says the corner house was ours. It never was.', 'Best soil for miles, they always said. Now we shall see.', "Mind the beans. They're just coming up."],
+      },
+      calm2: {
+        first: [[{ by: A, text: 'Goblins went by with a wardrobe. Two of them were inside it.', secs: 4 }, { by: O, text: 'They asked if we knew of anything to let.', secs: 3.2 }]],
+        tells: [],
+      },
+      village: {
+        first: [[{ by: A, text: "I've got my bed back. There was a goblin in it. He'd made it, after.", secs: 4.6 }, { by: O, text: "Oddny's gone down with a cake. She won't say who it's for.", secs: 4 }]],
+        tells: [], words: ["They'd put up curtains. Ours, but still.", 'Everybody wants the house by the church now.', "You can sleep here tonight. We've got beds."],
+      },
+    },
+  },
+  /** People think that the sun is going out, and that they have found the spare: an old Fire well that somebody buried because it burned too hot. They are kind about it, and frightened. The party puts the lid back on; it gets dark, and in the morning the sun comes up all by itself (sun-land.ts). */
+  cult: {
+    opens: 'calm-arvid',
+    ends: 'pit',
+    gives: 'mirror',
+    hours: [[0, HOUR.clear], [0.3, HOUR.clear + 0.5], [0.55, HOUR.sunset], [0.8, HOUR.dusk - 0.2], [1, HOUR.dusk - 0.2]],
+    others: {},
+    leads: {
+      pickets: { n: 0, name: 'A cultist', health: 1, says: ["You're not going to help? Then… then you're against the sun!", "They wouldn't take the spade!"] },
+      haulers: { n: 2, name: 'The one with the list', health: 1.2, says: ["Careful with the mirror! That's the last one!", 'Not the mirror! NOT THE MIRROR!'] },
+      procession: { n: 0, name: 'The one in front', health: 1.2, says: ["Sing up! It has to hear us!", "Keep singing! Louder! And hit them!"] },
+      circle: { n: 3, name: 'The one in the middle', health: 1.2, says: ["Don't break the circle! We've only just got it round!", "You broke the circle."] },
+      taken: { n: 3, name: 'The one with the bell', health: 1.2, says: ["Is it still there? Has anybody looked?", "They've come to put it out! Ring the bell!"] },
+    },
+    over: ['taken', 'pickets', 'haulers', 'procession', 'circle'],
+    packs: {},
+    before: {
+      calm: {
+        first: [[{ by: A, text: "It doesn't get properly dark over there any more. The hens lay at midnight.", secs: 4.6 }, { by: O, text: "Some people came by about the sun. Very friendly. They left a leaflet.", secs: 4.2 }]],
+        tells: [{ stop: 'pit', say: { by: A, text: "It's the light in the woods, {way} of here. It never goes out.", secs: 4.2 } }],
+        words: ["I've hung a blanket over the window. And a blanket over the blanket.", "The cock doesn't know what to do with himself.", "They asked if I had a spade. I said I need my spade.", "Mind the beans. They've come up twice."],
+      },
+      calm2: {
+        first: [[{ by: A, text: "Half the street has gone up there with spades. They looked so happy.", secs: 4.4 }, { by: O, text: "They said they'd save everybody. I said, from what?", secs: 3.6 }]],
+      },
+      taken: {
+        hush: ['They wake us every hour, to check that it\'s still there. The sun!', "I'm so tired. Is it Tuesday?", '', "Pretend you're looking up. They like it when you look up."],
+        first: [[{ by: A, text: "They woke us every hour, to check that it was still there. The sun!", secs: 4.4 }, { by: O, text: 'It always was.', secs: 2 }]],
+        tells: [{ stop: 'pit', say: { by: A, text: "They're all up at the pit, {way} of here. They mean well. That's what's so awful.", secs: 5 } }],
+        words: ["I'm going to sleep until Thursday.", "If you see one of their banners, I'll have it for a curtain.", "They cried when we said no. So we said yes.", 'My brother went with them. He wanted to help.'],
+      },
+    },
+    after: {
+      calm: {
+        first: [[{ by: A, text: "The hens are cross. I've slept.", secs: 3 }, { by: O, text: "It's dark! Look at it! You can't see a thing!", secs: 3.6 }]],
+        tells: [], words: ["The hens are cross. I've slept.", "I've taken both the blankets down.", "Somebody's come back for his spade. Without the hood.", "Mind the beans. They've come up twice."],
+      },
+      calm2: {
+        first: [[{ by: A, text: "They're coming home by the back roads. Nobody's said anything. We've put the soup on.", secs: 5 }, { by: O, text: "One of them asked if we'd kept his job.", secs: 3.4 }]],
+        tells: [],
+      },
+      taken: {
+        asleep: [1, 2, 3, 4, 5, 6, 7],
+        first: [[{ by: A, text: "Shh. They've all gone off. It's the first real dark in three weeks.", secs: 4.4 }]],
+        tells: [], words: ['Shh.', "I'm keeping watch, so nobody wakes them.", "No, no. Walk on the grass."],
+      },
+    },
+    done: { id: 'calm-hill', told: {
+      first: [[{ by: A, text: 'It came back! All by itself!', secs: 3.4 }, { by: O, text: "It does that, I think. I think it's always done that.", secs: 4 }, { by: A, text: "Then I owe a great many people a spade.", secs: 3.6 }]], tells: [],
+      words: ['All by itself!', "I'm going to look at it every morning. Just to be polite.", "Who wrote that letter, then? Somebody knew it was there."],
+    } },
   },
 };

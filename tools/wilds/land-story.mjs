@@ -12,7 +12,8 @@ import { FURROW_TROUBLE } from './furrow-land.mjs';
 /**
  * `cause`: the place it comes from; `tracks`: the stops off the roads, the cause first if it is one; `hub`: what the village nearest to it is;
  * `must`: the stop without which it isn't this trouble: laid first, and a land with no room for it has another trouble of the same people;
- * `odd`: what the odd find can be here, if not any; `roads`: who else is about, the ones that tell the most first; `people`: whose signs lie by the roads; `often`: how much oftener than the others it is dealt.
+ * `odd`: what the odd find can be here, if not any; `roads`: who else is about, the ones that tell the most first; `people`: whose signs lie by the roads; `often`: how much oftener than the others it is dealt;
+ * `land`: the only kind of land (lands.mjs) that has it; `green`: only the green country does, which is of no kind.
  */
 export const TROUBLES = {
   // the town left its lamps burning on the animals' night, and a white stag took everybody's shadow. Goblins robbed the inn that same night, and have the antlers
@@ -33,14 +34,16 @@ export const TROUBLES = {
   oath: { cause: 'barrow', tracks: ['barrow'], hub: 'besieged', people: 'dead', must: 'vigil', roads: ['vigil', 'doorkeepers', 'march', 'stones', 'diggers', 'hut', 'barricade', 'laststand', 'runaways'] },
   // goblins carry off whoever travels here, for a man at the old stones who needs bodies to raise. (No other dead here than his, and no lonely house: the two in it look like two of the story's people)
   taking: { cause: 'barrow', tracks: ['barrow', 'camp'], hub: 'besieged', people: 'dead', must: 'carried', roads: ['carried', 'diggers', 'brawl', 'march', 'cutters', 'bridge', 'barricade', 'ambush'], odd: ['hold', 'apiary'] },
-  // the sun cult has found a power source in the woods. They dig, and take whoever comes by to help
-  cult: { cause: 'dig', tracks: ['dig'], hub: 'taken', people: 'cult', must: 'captives', often: 2, roads: ['captives', 'haulers', 'pickets', 'procession', 'circle', 'pyre'] },
+  // the sun cult thinks the sun is going out and has dug up a spare: an old Fire well that was buried on purpose. Whoever comes by is handed a spade
+  cult: { cause: 'pit', tracks: ['pit'], hub: 'taken', people: 'cult', must: 'pickets', often: 2, roads: ['pickets', 'haulers', 'procession', 'circle'] },
   // goblins catch people on the roads and sell them to the sun cult, who need hands
   bargain: { cause: 'dig', tracks: ['dig', 'camp'], hub: 'taken', people: 'cult', must: 'captives', roads: ['captives', 'carried', 'haulers', 'brawl', 'pickets', 'ambush', 'procession', 'bridge', 'cutters'] },
   // the dead walk here, and the sun cult has come to burn them. Whoever they meet is asked which of the two they are
   burning: { cause: 'dig', tracks: ['dig', 'barrow'], hub: 'taken', people: 'cult', must: 'pyre', roads: ['pyre', 'pickets', 'march', 'circle', 'diggers', 'procession', 'hut', 'haulers'] },
-  // an ox follows his stolen bell along the roads, and a forest comes up behind him (furrow-land.mjs). Last, as every new one has to be: each trouble before it keeps the number the seed deals it
+  // an ox follows his stolen bell along the roads, and a forest comes up behind him (furrow-land.mjs).
   furrow: FURROW_TROUBLE,
+  // robbers rent the drowned houses of a village on a lake's floor, and goblins carry everybody's beds down to them (only in the green country, whose lake it is). Last, as every new one has to be: each trouble before it keeps the number the seed deals it
+  lake: { cause: 'lake', tracks: ['lake'], hub: 'village', people: 'goblins', green: true, must: 'oldden', often: 3, roads: ['bedbearers', 'carried', 'oldden', 'bridge', 'cutters', 'overlook', 'callers', 'crossfire', 'ambush', 'brawl', 'potmakers'] },
 };
 
 /** The odd find: old things that keep to themselves, for a land whose trouble they are no part of. One is dealt. */
@@ -55,7 +58,7 @@ export const SIGNS = {
 
 /** The troubles in the order a land of this kind (lands.mjs) would have them: the first that its ground has room for is its own. */
 export function dealTroubles(rnd, land) {
-  return Object.entries(TROUBLES).map(([name, t]) => ({ name, ...t, by: rnd() ** (1 / (t.often ?? 1)) })).filter((t) => !t.land || t.land === land).sort((a, b) => b.by - a.by);
+  return Object.entries(TROUBLES).map(([name, t]) => ({ name, ...t, by: rnd() ** (1 / (t.often ?? 1)) })).filter((t) => (!t.land || t.land === land) && !(t.green && land)).sort((a, b) => b.by - a.by);
 }
 
 /** Shares of the way from the cause to the farthest point of any road: where the trouble ends, and where the odd find can lie. */

@@ -5,8 +5,8 @@
 import { clearHands } from './battery';
 import { T } from './config';
 import { elementName } from './elements';
-import { LAKE, calmLake, holdAtWater, newLake, tickLake } from './lake';
-import { LANDLORD, LORD, SAFE, isLandlord, landlordNow, landlordSafe, newLandlord, setLandlord, tenantTarget, tickLandlord } from './landlord';
+import { calmLake, holdAtWater, newLake, squareX, squareY, tickLake } from './lake';
+import { LANDLORD, LORD, isLandlord, landlordNow, landlordSafe, newLandlord, safe, setLandlord, tenantTarget, tickLandlord } from './landlord';
 import type { Mode } from './mode';
 import { momentAgain, newMoment } from './moment';
 import { getUp } from './rally';
@@ -25,7 +25,7 @@ function start(w: World, r: number, fresh: boolean): void {
   for (let i = 0; i < MAX_SEATS; i++) {
     if (!w.seats.active[i] || b.kind[i] !== KIND.wizard) continue;
     getUp(w, i, 1); clearHands(w, i); fillSeat(w, i);
-    [b.x[i], b.y[i]] = r ? SAFE[i] : [LAKE.square.x + STAND[i][0], LAKE.square.y + STAND[i][1]];
+    [b.x[i], b.y[i]] = r ? safe(w, i) : [squareX(w) + STAND[i][0], squareY(w) + STAND[i][1]];
     b.vx[i] = b.vy[i] = b.kx[i] = b.ky[i] = 0;
   }
   forgetFalls(w);
@@ -53,7 +53,7 @@ export const LAKE_MODE: Mode = {
   shaping: true,
   hunts: true,
   navRoom: true,
-  state: (w) => { w.wilds = newSinks(); w.lake = newLake(); w.landlord = newLandlord(); w.moment = newMoment(MAX_SEATS); },
+  state: (w) => { w.wilds = newSinks(); w.lake = newLake(w); w.landlord = newLandlord(); w.moment = newMoment(MAX_SEATS); },
   setup: (w) => start(w, 0, true),
   director,
   late: holdAtWater,

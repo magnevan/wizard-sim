@@ -92,7 +92,9 @@ export function createTerrain(def: Ground, wades = false): Terrain {
   const water = def.low?.length ? Uint8Array.from((def.terrain ?? []).join(''), (ch) => (ch === '~' ? 1 : 0)) : new Uint8Array(0);
   const wet = wades && water.some((v) => v), bank = new Uint8Array(n), cliff = wet ? firstCliff(def as RoomDef) : 0;
   // (the low cliffs and the low placed things come after the banks, and stay walls)
-  if (wet) for (const k of def.low!) if (k < cliff) bank[k] = 1;
+  // (nor is a pit's rim one: 'o' on either side of it)
+  const rows = def.terrain ?? [], dry = (k: number): boolean => { const x = Math.floor(((x1[k] + x2[k]) / 2) / FLOOR + (rows[0].length / 2)), y = Math.floor(((y1[k] + y2[k]) / 2) / FLOOR + rows.length / 2), across = x1[k] === x2[k]; return rows[y]?.[x] === 'o' || rows[y - (across ? 0 : 1)]?.[x - (across ? 1 : 0)] === 'o'; };
+  if (wet) for (const k of def.low!) if (k < cliff && !dry(k)) bank[k] = 1;
   const none = new Uint8Array(0), depth = wet ? depths(def.terrain!) : none, churn = wet ? churns(def.terrain!, def.height) : none;
   const x0 = n ? lox : 0, y0 = n ? loy : 0;
   const gw = n ? Math.floor((hix - lox) / CELL) + 1 : 1, gh = n ? Math.floor((hiy - loy) / CELL) + 1 : 1;

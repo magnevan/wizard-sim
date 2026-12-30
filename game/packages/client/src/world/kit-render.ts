@@ -87,7 +87,7 @@ export type Inst = { p: string; /** a ramp of the open ground, with grassy banks
   w?: number; ws?: number[]; apron?: [boolean, boolean] };
 export type Floor = { t: string; id?: string; h: number; mat: string; polys: number[][][][] };
 /** `bake`: what tools/kit/bake.py baked into a compiled file (kit-bake.ts); none in the map editor's live compiles. */
-export type KitData = { G: number; /** its shelves' true height (slopes.ts) */ slopes?: SlopesDoc; /** the kind of land (land-look.ts) */ land?: string; /** where its ground is highest (u) */ landTop?: [number, number]; size: [number, number]; floors: Floor[]; instances: Inst[]; portals?: { design: string; x: number; y: number }[]; friezes?: { design: string; x: number; y: number }[]; bake?: KitBake };
+export type KitData = { G: number; /** its shelves' true height (slopes.ts) */ slopes?: SlopesDoc; /** the kind of land (land-look.ts) */ land?: string; /** where its ground is highest (u) */ landTop?: [number, number]; /** what burns there, so that no snow lies and no flowers grow round it (u) */ landMelt?: [number, number]; size: [number, number]; floors: Floor[]; instances: Inst[]; portals?: { design: string; x: number; y: number }[]; friezes?: { design: string; x: number; y: number }[]; bake?: KitBake };
 
 export const M = 1 / 0.6;                         // u per metre
 export const yOf = (m: number) => m * M;
@@ -352,7 +352,7 @@ export async function loadKitArt(): Promise<void> {
   onSheet();
   await Promise.all([loadRocks('pass', RAW.rocks), loadRocks('chalk', RAW['rocks-chalk']), loadRocks('river', RAW['rocks-river']), loadRocks('wood', RAW['rocks-wood'])]).catch((err) => console.warn('no painted rocks', err));   // (the steps are drawn bare without them)
 }
-/** The finds' one material, one for what stands in the yards and one for the story of the taken (tools/kit/fit_taken.py): the small things of the wilds have their colours together on a sheet, so all on it share one. why: code/2026-12-27-finds-on-one-sheet */
+/** The finds' one material, one for what stands in the yards and one for each story that brings its own (tools/kit/fit_taken.py): the small things of the wilds have their colours together on a sheet, so all on it share one. why: code/2026-12-27-finds-on-one-sheet */
 const sheetMats: Record<string, THREE.MeshStandardMaterial> = {};
 /** The pages of the necromancer's book shine: on the taken's sheet they alone are a pale green with blue in it. */
 function pagesShine(m: THREE.MeshStandardMaterial): void {
@@ -364,7 +364,7 @@ function pagesShine(m: THREE.MeshStandardMaterial): void {
   m.customProgramCacheKey = () => 'taken-pages';
 }
 function onSheet() {
-  for (const name of ['finds', 'yards', 'taken', 'war']) {
+  for (const name of ['finds', 'yards', 'taken', 'war', 'lake']) {
     if (!RAW[name]) continue;
     let mat = sheetMats[name];
     if (!mat) { mat = sheetMats[name] = new THREE.MeshStandardMaterial({ name, map: RAW[name], roughness: 0.9, metalness: 0 }); if (name === 'taken') pagesShine(mat); }   // (once: the light's own changes are laid over it)
@@ -3293,10 +3293,10 @@ export function* buildKitSteps(data: KitData, floorsUp?: (floors: THREE.Mesh[]) 
   FALL_LIPS.push(...fallLipsOf(data.instances)); RIVERS = rivered;
   setFalls(fallLinesOf(data.instances));
   setDecal(data.instances.find((i) => isDecal(i.p)));
-  setLand(landOf(data.land), data.landTop);
+  setLand(landOf(data.land), data.landTop, data.landMelt);
   const wood = !landName() && !!RAW['land-wood'] && oldWood(data.instances), painted = RAW[`land-${landName()}`];
   setWood(wood ? data.instances : null);
-  if (painted) GROUND_U.grEarth.value = painted; else { setLand(); if (RAW.earth ?? RAW.weathered) GROUND_U.grEarth.value = wood ? RAW['land-wood'] : RAW.earth ?? RAW.weathered; }   // (no painting, no land)
+  if (painted) GROUND_U.grEarth.value = painted; else { setLand(undefined, undefined, data.landMelt); if (RAW.earth ?? RAW.weathered) GROUND_U.grEarth.value = wood ? RAW['land-wood'] : RAW.earth ?? RAW.weathered; }   // (no painting, no land)
   setLandRock(RAW[`land-rock-${landName()}`], RAW['bank-earth']);
   setSlopes(data.slopes, data.G, data.size);
   buildGround(data.floors, data.instances, kitPiece, buildingBlocks(data), homesOf(data));   // the lawn's ground map: worn paths, long grass, contact shade (kit-ground.ts)

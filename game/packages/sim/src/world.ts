@@ -114,7 +114,8 @@ export const navWindow = (d: Dims): [number, number, number] => {
 
 /** What a body is. An ally fights on the wizards' side (TEAM.players) with an enemy's archetype and AI (enemies.ts). */
 export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3, ally: 4 } as const;
-export const TEAM = { players: 1, enemies: 2 } as const;
+/** `robbers` are enemies too, but of no goblin's: what either looses hurts the other. */
+export const TEAM = { players: 1, enemies: 2, robbers: 3 } as const;
 
 /** Wizards, dummies, enemies and allies: everything that can be hit. Seats 0-3 own bodies 0-3. */
 export interface Bodies {
@@ -432,6 +433,8 @@ export const EV = {
   lakeOpens: 92, lakeCloses: 93, lakeArm: 94,
   /** Notes from the Landlord (landlord.ts), at (x, y): the bell before a wave, the wave piles up, an arm lays him bare; he takes the arm, the square floods; bubbles, he climbs out, sweeps, drops in; the arm slips from him, lies there; he is beaten. */
   lakeBell: 95, lakeWave: 96, lakeBares: 97, lakeArmTorn: 98, lakeFloods: 99, lakeBubbles: 100, lakeClimbs: 101, lakeSweep: 102, lakeDrops: 103, lakeArmSlips: 104, lakeArmFalls: 105, lakeBeaten: 106,
+  /** Notes from the pike (pike.ts): it lies still in the water before a leap from (x, y) to (x2, y2), leaps, and comes down on the road. */
+  pikeCoils: 107, pikeLeaps: 108, pikeLands: 109, knollBell: 110,
   /**
    * Notes from the war (sledge.ts, buckets.ts), at (x, y): a bucket is thrown, or poured out (`amount` 1); side `amount` of the ice cracks, is
    * gone, stands again; the wagon starts down; the gate is rammed (`amount`: what it still stands, -1: too slow to count); the wagon falls to pieces; the warlord swings.
@@ -443,7 +446,7 @@ export const EV = {
    * Notes from the evening class (class.ts): `who` of the class casts at (x2, y2) (look: its element); Vidar lets go of his Shield (`amount` 1: it was broken), and has it up again;
    * the bell calls the late ones; he wards himself (look: against what), draws in his Arcane for `amount` s, lets go of it `amount` u wide; chalk lands, `amount` u wide; and he has lost.
    */
-  pupilCasts: 84, vidarOpens: 85, vidarShuts: 86, classBell: 87, vidarWards: 88, vidarGlows: 89, vidarBlast: 90, chalkLands: 91, vidarBroken: 92,
+  pupilCasts: 111, vidarOpens: 112, vidarShuts: 113, classBell: 114, vidarWards: 115, vidarGlows: 116, vidarBlast: 117, chalkLands: 118, vidarBroken: 119,
   /**
    * Notes from the spare sun (sun.ts), at (x, y): mirror `amount` breaks, is set up again; light is about to come down, or, with `amount` 1, he reaches for
    * the pit's; it comes down; he holds the pit's light; it is taken from him; body `who` throws off his hood (`amount`: what he was); the lid lies shut.
@@ -674,7 +677,7 @@ export interface CourtFight { state: Int32Array; stares: Int32Array }
 export interface Home { state: Int32Array; walk: Uint8Array; pos: Float64Array; lamps: Int32Array; seat: Int32Array }
 /** A trip (trip.ts): SS slots per stop, the added ones after the road's own; per added one its spot, plus one, and its crew; steps each kind of enemy is tuned by (FOES x FOE_STATS); how many of a game master's moves have been made (cheats.ts); which of the town's lamps burn; ticks with everybody down; how far along the road anybody has been, 0 to 1; and per body its stop, plus one, and its place in that stop's list. */
 /** (`onward`: ticks the party has stood at a way out, and 1 if it came from another land. `fires`: 1 for each of the room's fires on the ground that Water or Cold has put out) */
-export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; onward: Int32Array; lamps: Uint8Array; heat: Int32Array; fires: Uint8Array; haul: Float64Array; chair: Float64Array; barn: Int32Array; stand: Float64Array; rick: Int32Array; thorns: Int32Array; hold: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint8Array; place: Uint8Array }
+export interface Trip { stops: Int32Array; added: Int32Array; foes: Int8Array; made: Int32Array; onward: Int32Array; lamps: Uint8Array; heat: Int32Array; fires: Uint8Array; haul: Float64Array; chair: Float64Array; barn: Int32Array; stand: Float64Array; rick: Int32Array; thorns: Int32Array; hold: Int32Array; here: Uint8Array; down: Int32Array; far: Float64Array; stop: Uint16Array; place: Uint8Array }
 /**
  * A night camp (night-camp.ts): NS slots; per seat what they do with the evening (CAMP_ACT), the element they attune to, whether they sit by the fire (SIT), are ready to sleep, and have stood still since they sat down (on their way there: the ticks it has taken);
  * per seat what they are about to put down (HOLD), where they point, an x and a y from them each, the buttons of their last tick, and whether their buttons are kept from their wizard until they let go of them;

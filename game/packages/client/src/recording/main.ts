@@ -6,6 +6,7 @@
  */
 import { elementName } from '@wizard-sim/sim';
 import { rules } from '@wizard-sim/rules';
+import { BUILD_COMMIT, SIM_BUILD } from '../build-id';
 import type { LegFile } from '../match-log';
 import type { LandStage } from './land-stage';
 import { unpack } from './pack';
@@ -240,7 +241,7 @@ async function boot(): Promise<void> {
   pick.disabled = list.length < 2;
   pick.onchange = () => { void open(list[pick.selectedIndex]); };
   touches(); keys();
-  Object.assign(window, { recording: { go, setPlaying, landscape, get stage() { return stage; }, get tape() { return tape; }, get from() { return from; } } });
+  Object.assign(window, { recording: { build: { commit: BUILD_COMMIT, sim: SIM_BUILD }, go, setPlaying, landscape, get stage() { return stage; }, get tape() { return tape; }, get from() { return from; } } });
   requestAnimationFrame(frame);
   await open(list[0]);
 }

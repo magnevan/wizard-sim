@@ -55,7 +55,7 @@ function change() {
       for (const c of gone) rmSync(path(c.id));
       const used = new Set(stay.flatMap((c) => Object.values(c.files)));
       for (const f of readdirSync(join(dir, 'files'))) if (!used.has(f)) rmSync(join(dir, 'files', f));
-      writeFileSync(join(dir, 'clips.json'), JSON.stringify(stay.map((c) => ({ id: c.id, title: c.title, topic: c.topic, made: c.made, fights: c.fights, goes: goes(c) }))));
+      writeFileSync(join(dir, 'clips.json'), JSON.stringify(stay.map((c) => ({ id: c.id, title: c.title, topic: c.topic, made: c.made, commit: c.commit, sim: c.sim, fights: c.fights, goes: goes(c) }))));
       writeFileSync(join(dir, 'README.md'), README);
       git(dir, 'checkout', '-q', '--orphan', 'new'); git(dir, 'add', '-A');
       git(dir, 'commit', '-q', '-m', `Clips: ${what} ${what === 'add' ? readdirSync(join(resolve(which), 'clips')).map((f) => f.slice(0, -5)).join(', ') : which}${more}`);

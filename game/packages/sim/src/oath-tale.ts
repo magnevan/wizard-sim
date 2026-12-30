@@ -54,8 +54,8 @@ export function oathStops(goesRound: number, works: number): readonly Stop[] {
     // goblins sat down to eat at his gravestone, and he has got up out of the ground in the middle of them
     {
       id: 'stonecamp', at: 'stonecamp', name: 'the table in the goblin camp', crews: [{ sees: 11 }, { sees: 6, follows: { crew: 0, secs: 6 } }],
-      who: [['stonecamp-0', ARCH.oathSword, 1], ['stonecamp-1', ARCH.caster, 0], ['stonecamp-2', ARCH.caster, 0], ['stonecamp-3', ARCH.swarmer, 0], ['stonecamp-4', ARCH.shieldbearer, 0], ['stonecamp-5', ARCH.swarmer, 0, goesRound]],
-      more: [['stonecamp-7', ARCH.swarmer, 0], ['stonecamp-6', ARCH.caster, 0], ['stonecamp-3', ARCH.swarmer, 0, goesRound]],
+      who: [['stonecamp-0', ARCH.oathSword, 1], ['stonecamp-1', ARCH.caster, 0], ['stonecamp-2', ARCH.caster, 0], ['stonecamp-3', ARCH.swarmer, 0], ['stonecamp-5', ARCH.swarmer, 0, goesRound]],
+      more: [['stonecamp-4', ARCH.shieldbearer, 0], ['stonecamp-7', ARCH.swarmer, 0], ['stonecamp-6', ARCH.caster, 0], ['stonecamp-3', ARCH.swarmer, 0, goesRound]],
     },
     // the levy want Steinar's door, and the knight stands by until they are done with (oath-land.ts wakes him)
     {
@@ -72,9 +72,9 @@ export function oathStops(goesRound: number, works: number): readonly Stop[] {
     // as long as their drummer drums, they keep getting up
     {
       id: 'smallbarrows', at: 'smallbarrows', name: 'the drummer at the small barrows', offRoad: true,
-      crews: [{ sees: 9 }, { sees: 9, rises: true, follows: { crew: 0, secs: 1.5 }, again: { every: 9, most: 3, by: [0], binds: { grows: 1, crowd: 9 } } }],
-      who: [['smallbarrows-0', ARCH.deadDrummer, 0], ['smallbarrows-1', LEVY, 0], ['smallbarrows-2', LEVY, 0], ...at('smallbarrows-grave', LEVY, 0, 4, 1)],
-      more: [['smallbarrows-3', LEVY, 0], ['smallbarrows-grave-4', LEVY, 1], ['smallbarrows-grave-5', LEVY, 1, goesRound]],
+      crews: [{ sees: 9 }, { sees: 9, rises: true, follows: { crew: 0, secs: 1.5 }, again: { every: 12, most: 2, by: [0], binds: { grows: 1, crowd: 9 } } }],
+      who: [['smallbarrows-0', ARCH.deadDrummer, 0], ['smallbarrows-1', LEVY, 0], ...at('smallbarrows-grave', LEVY, 0, 3, 1)],
+      more: [['smallbarrows-2', LEVY, 0], ['smallbarrows-grave-3', LEVY, 1], ['smallbarrows-3', LEVY, 0], ['smallbarrows-grave-4', LEVY, 1], ['smallbarrows-grave-5', LEVY, 1, goesRound]],
     },
     { id: 'hollow', at: 'hollow', name: "King Sverre's hill", offRoad: true, crews: [], who: [], more: [] },
     calm('calm-ingrid', 'ingrid', 'the baker with the wedding cake'), calm('calm-steinar', 'steinar-home', 'Steinar', 'calm-steinar'),

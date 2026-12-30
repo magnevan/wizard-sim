@@ -16,7 +16,7 @@ topic: World, map and story
    - The goblin camp: they eat at his stone, and he stands among them. He bats their bolts away, at you too. Goblins and knight fight each other.
    - Steinar's house: the knight counts strokes and lets you win. You need nine alone and two more for each friend, before he has nine; if he is first he starts again.
    - A white path: a rearguard and a cart of forks and doors.
-   - The small barrows: while the drummer drums, the dead get up again, three times at most.
+   - The small barrows: while the drummer drums, the dead get up again, twice at most.
    - The village street: the levy, with doors over their heads, and no knight with them.
 4. **White paths over the grass** lead from all these places to the one hill, and forks and doors lie along them. On the hill's side is a crown cut in the chalk, with seven swords pointing in at it.
 5. **Any order.** The king can be fought first: Yrsa is always there. If everybody leaves, his people are taken up and his wounds stay.

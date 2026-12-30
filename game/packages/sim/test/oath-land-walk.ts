@@ -87,10 +87,11 @@ export function playOath(id: Room, seats = 1, o: { seed?: number; skip?: readonl
   const goTo = (to: Pt, near: number, till: () => boolean, goal: string): boolean => {
     let way = byRoad(w, me(), to), n = 0;
     const most = 60 * (90 + way.length * 3);
-    for (; !till() && off(...me(), ...to) > near; n++) {
+    // (the time it takes to fight whoever is met on the way isn't the road's)
+    for (; !till() && off(...me(), ...to) > near; n += p.foes().some((i) => off(...me(), b.x[i], b.y[i]) < 16) ? 0 : 1) {
       if (n > most) return false;
       while (way.length > 1 && off(...me(), ...way[0]) < 4) way.shift();
-      if (n % 600 === 599) way = byRoad(w, me(), to);
+      if (w.clock[0] % 600 === 0) way = byRoad(w, me(), to);
       p.tick(...way[0], 11, goal);
     }
     return true;

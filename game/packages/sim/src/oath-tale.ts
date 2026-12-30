@@ -54,8 +54,8 @@ export function oathStops(goesRound: number, works: number): readonly Stop[] {
     // goblins sat down to eat at his gravestone, and he has got up out of the ground in the middle of them
     {
       id: 'stonecamp', at: 'stonecamp', name: 'the table in the goblin camp', crews: [{ sees: 11 }, { sees: 6, follows: { crew: 0, secs: 6 } }],
-      who: [['stonecamp-0', ARCH.oathSword, 1], ['stonecamp-1', ARCH.caster, 0], ['stonecamp-2', ARCH.caster, 0], ['stonecamp-3', ARCH.swarmer, 0], ['stonecamp-4', ARCH.shieldbearer, 0], ['stonecamp-5', ARCH.swarmer, 0, goesRound], ['stonecamp-7', ARCH.swarmer, 0]],
-      more: [['stonecamp-6', ARCH.caster, 0], ['stonecamp-3', ARCH.swarmer, 0, goesRound]],
+      who: [['stonecamp-0', ARCH.oathSword, 1], ['stonecamp-1', ARCH.caster, 0], ['stonecamp-2', ARCH.caster, 0], ['stonecamp-3', ARCH.swarmer, 0], ['stonecamp-4', ARCH.shieldbearer, 0], ['stonecamp-5', ARCH.swarmer, 0, goesRound]],
+      more: [['stonecamp-7', ARCH.swarmer, 0], ['stonecamp-6', ARCH.caster, 0], ['stonecamp-3', ARCH.swarmer, 0, goesRound]],
     },
     // the levy want Steinar's door, and the knight stands by until they are done with (oath-land.ts wakes him)
     {

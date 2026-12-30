@@ -336,6 +336,8 @@ async function boot(): Promise<void> {
   let nextLand: Promise<Scenario> | undefined;
   /** The way out it was fetched for: another one leads another way. */
   let nextWay = -1;
+  /** The land they are walking out of, till the next one stands: only then is the wait the plain dark of `travel` (loading-screen.ts), and not when a journey or a spot on the map is loaded. */
+  let walkedFrom: string | undefined;
   /** No new land before this time (ms), after one that could not be loaded. */
   let notBefore = 0;
   let saidOnward: string | undefined;
@@ -353,6 +355,7 @@ async function boot(): Promise<void> {
   const checkLeave = () => {
     tickOnward();
     const to = world.mode.leaveTo?.(world);
+    if (to?.room === ANY_WIDE) walkedFrom = world.def.id; else if (walkedFrom === world.def.id) walkedFrom = undefined;
     if (!to || leaving || headless) return;
     if (to.room === ANY_WIDE) {
       if (!follows() || performance.now() < notBefore) return;
@@ -660,6 +663,7 @@ async function boot(): Promise<void> {
   };
   /** The page's loop. Nothing that goes wrong in a frame may end it: that is a picture frozen for good, with no word of why. */
   const frame = () => { try { oneFrame(); } catch (err) { failed('frame', err); nextFrame(); } };
+  let wasBusy = false;
   const oneFrame = () => {
     const now = performance.now();
     lastFrame = now;
@@ -668,7 +672,10 @@ async function boot(): Promise<void> {
     if (view.busy) spikes?.skip(); else spikes?.start(now, world.clock[0]);
     prof.begin('menu'); menu!.frame(now); prof.end();
     const busy = view.busy;
-    loading?.frame(now, busy, () => (world.trip?.onward[1] ? 'The road goes on' : scenario.name), !!world.trip?.onward[1]);
+    const travel = !!walkedFrom && walkedFrom !== world.def.id;
+    loading?.frame(now, busy, () => (travel ? 'The road goes on' : scenario.name), travel);
+    if (travel && wasBusy && !busy) walkedFrom = undefined;
+    wasBusy = busy;
     prof.begin('sim');
     try {
     hush(!!fights?.ahead);

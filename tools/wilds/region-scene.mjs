@@ -636,13 +636,15 @@ const necked = new Uint8Array(N);
   const off = grid(), rest = grid(), REACH = FIELD + 12;
   for (const e of edges) if (e.out) e.pts.forEach((p, i) => off.push([...p, i * 2])); else rest.push(...e.pts);
   const ease = (t) => { const v = clamp(t, 0, 1); return v * v * (3 - 2 * v); };
+  // (bays of a few u, only ever outward, or what stands along it stands in a row)
+  const bay = (x, y) => 6 * Math.max(0, Math.sin(x * 0.51 + 1.9 * Math.sin(y * 0.19)) + Math.sin(y * 0.43 + 2.3 * Math.sin(x * 0.17 + 2)) - 0.35);
   for (let k = 0; k < N; k++) {
     const p = [X(k), Y(k)]; let d = REACH, u = 0, other = REACH;
     for (const q of off.near(...p, REACH)) { const v = dist(q, p); if (v < d) { d = v; u = q[2]; } }
     if (d === REACH || u <= NECK.from) continue;
     for (const q of rest.near(...p, REACH)) other = Math.min(other, dist(q, p));
     const s = ease((u - NECK.from) / (OUT.off - 10 - NECK.from)), half = u > OUT.off + 8 ? NECK.half + (NECK.tip - NECK.half) * ease((u - OUT.off - 8) / (OUT.walked - OUT.off - 12)) : FIELD * (1 - s) + NECK.half * s;
-    if (other > VERGE + 12 && (d <= other || d < NECK.wood * s) && (u > OUT.walked || d > half + (u > OUT.off ? 0 : wave(...p) * 1.2))) necked[k] = 1;
+    if (other > VERGE + 12 && (d <= other || d < NECK.wood * s) && (u > OUT.walked || d > half + (u > OUT.off ? 0 : wave(...p) * 1.2) + bay(...p) * clamp((OUT.walked - 8 - u) / 16, 0, 1))) necked[k] = 1;
   }
 }
 for (let k = 0; k < N; k++) {
@@ -881,8 +883,8 @@ for (const s of spots) {
   pts.forEach((q, k) => mark(`way-${k}`, ...q.p));
 }
 
-// (and every road and track as a line of its own, for the map: `road-<r>-<n>`, `lane-<r>-<n>`)
-for (const [what, of] of [['road', edges.filter((e) => !e.track)], ['lane', edges.filter((e) => e.track)]]) of.forEach((e, r) => { const last = e.pts.length - 1, n = Math.max(1, Math.round(last / 8)); for (let q = 0; q <= n; q++) mark(`${what}-${r}-${q}`, ...e.pts[Math.round((q / n) * last)]); });
+// (and every road and track as a line of its own, as far as it can be walked, for the map, the deer and whoever goes home: `road-<r>-<n>`, `lane-<r>-<n>`)
+for (const [what, of] of [['road', edges.filter((e) => !e.track)], ['lane', edges.filter((e) => e.track)]]) of.forEach((e, r) => { const last = e.out ? OUT.walked / 2 - 2 : e.pts.length - 1, n = Math.max(1, Math.round(last / 8)); for (let q = 0; q <= n; q++) mark(`${what}-${r}-${q}`, ...e.pts[Math.round((q / n) * last)]); });
 
 const worn = [], trodden = (pts, w, what = 'trodden ground') => worn.push([pts, w, what]);
 // ---- off the roads: a clearing's worth of something to find in every part of the open country
@@ -1131,7 +1133,7 @@ for (const t of L.trees) { const [x, y] = t; if (x < x0 + 8 || y < y0 + 8 || x >
 const HOMES = new Set(['town', ...hubs.map((s) => s.id)]);
 strewFinds({ fight: (x, y) => spots.some((s) => !HOMES.has(s.id) && !village.has(s.id) && dist([s.x, s.y], [x, y]) < Math.min(s.r * 0.7, 14)), objects, seed, G, x0, y0, W, H, near: taken.near, take: taken.push, even, hides: (x, y) => hides(x, y) || amongOld(x, y), kindAt, wet: (x, y) => kindAt(x, y) === 'W', roadNear, trackNear, roads: edges.filter((e) => !e.track).map((e) => e.pts), halfOf, plan, land: dressed?.name });
 for (const t of terraces.filter((q) => q.id.startsWith('t-wood'))) objects.push({ id: `trees-${t.id}`, kind: 'scatter', name: 'the wood', terrace: t.id, off: { by: 4.5, lines: edges.filter((e) => e.out).map((e) => e.pts.slice(OUT.walked / 2 - 8).filter((_, i) => i % 3 === 0).map((p) => at(...p))) }, pieces: ['setpiece.tree-pine', 'setpiece.tree-oak', 'setpiece.tree-pine', 'setpiece.tree-birch'], spacing: 6, margin: 1.4, seed: 5 });
-console.log(`${brush({ walk, kind, level, joined, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed, bare: (x, y) => { const d = hole ? dist([hole.x, hole.y], [x, y]) : Infinity; return hollow && dist([hollow.x, hollow.y], [x, y]) < 39 ? 'none' : d < 11 ? 'none' : d < 44 ? 'burnt' : ''; } }, objects)} pieces of brush where the open ground ends`);
+console.log(`${brush({ loose: (k) => !!necked[k], walk, kind, level, joined, sided, W, G, X, Y, high: (k) => +(level[k] * STEP).toFixed(2), at, roadNear, wave, seed, bare: (x, y) => { const d = hole ? dist([hole.x, hole.y], [x, y]) : Infinity; return hollow && dist([hollow.x, hollow.y], [x, y]) < 39 ? 'none' : d < 11 ? 'none' : d < 44 ? 'burnt' : ''; } }, objects)} pieces of brush where the open ground ends`);
 {
   const line = (lid, pts, w, what) => objects.push({ id: lid, kind: 'wear', name: what, w, pts: pts.filter((_, i) => i % 2 === 0 || i === pts.length - 1).map((p) => at(...p)) });
   edges.forEach((e, q) => { for (let i = 0, k = 0; i < Math.max(1, e.pts.length - 8); i += 60, k++) { const part = e.pts.slice(i, i + 68 < e.pts.length ? i + 62 : e.pts.length); if (e.track === 'fort' || e.track === 'mine') { [part.filter((p) => p[1] < e.mid[1] - 26), part.filter((p) => p[1] > e.mid[1] + 25)].forEach((run, r) => { if (run.length > 2) line(`track-${q}-${k}-${r}`, run, 1.9, 'the track'); }); continue; } // (on the fort's slope there is snow, and in it what the wagon has worn)

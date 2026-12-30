@@ -8,8 +8,10 @@ import { elementName } from '@wizard-sim/sim';
 import { rules } from '@wizard-sim/rules';
 import { BUILD_COMMIT, SIM_BUILD } from '../build-id';
 import type { LegFile } from '../match-log';
+import { TEAMS } from '../art/px';
 import type { LandStage } from './land-stage';
 import { unpack } from './pack';
+import { linkTo, picked, type Pick } from './picked';
 import { Sound, listener } from './sound';
 import { Stage, type Watched } from './stage';
 import { Tape } from './tape';
@@ -17,7 +19,7 @@ import { Tape } from './tape';
 /** `used`: the materials the recordings draw with (Stage.usedNow), compiled before one is shown; without it each compiles as it first shows. `sounds`: the clips they play. */
 interface Index { list: Listed[]; used?: string[]; sounds?: string[] }
 /** `moments`: the ticks where something is first drawn that only makes its shaders then, so they are drawn once before it is shown. */
-interface Listed { file: string; title: string; moments?: number[] }
+export interface Listed { file: string; title: string; moments?: number[] }
 /** `began`: the tick the fight starts; what comes before is the wizard getting ready. */
 interface Recording { v: 1; legs: LegFile[]; began?: number }
 
@@ -31,11 +33,13 @@ const PLAY = '<svg viewBox="0 0 18 18"><path d="M4 1v16l13-8z"/></svg>', PAUSE =
 const HEARD = '<svg viewBox="0 0 18 18"><path d="M1 6h4l5-4v14l-5-4H1z"/><path d="M12 5.5a5 5 0 010 7M14 3a8 8 0 010 12" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>', MUTE = '<svg viewBox="0 0 18 18"><path d="M1 6h4l5-4v14l-5-4H1z"/><path d="M12 6l5 6M17 6l-5 6" stroke="currentColor" stroke-width="1.6"/></svg>';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
-const view = $('view'), wait = $('wait'), told = $('told'), bar = $('bar'), pick = $<HTMLSelectElement>('pick'), play = $('play'), speedKey = $('speed'), landKey = $('land'), time = $('time'), about = $('about');
+const view = $('view'), wait = $('wait'), told = $('told'), bar = $('bar'), pick = $<HTMLSelectElement>('pick'), play = $('play'), speedKey = $('speed'), landKey = $('land'), time = $('time'), about = $('about'), who = $('who');
 const line = bar.querySelector('canvas')!;
 
 /** `plain`: the field, and null once the landscape has taken its place. */
-let sound: Sound, stage: Watched, plain: Stage | null = null, land: LandStage | null = null, tape: Tape | null = null, from = 0, playing = false, speed = 1, part = 0, last = 0, dirty = true, turn = 0, firstLoad = 0, used: Set<string> | null = null, list: Listed[] = [];
+let sound: Sound, stage: Watched, plain: Stage | null = null, land: LandStage | null = null, tape: Tape | null = null, from = 0, playing = false, speed = 1, part = 0, last = 0, dirty = true, turn = 0, firstLoad = 0, used: Set<string> | null = null;
+/** What the dropdown offers: this page's fights, or those a link picked, of other clips too (picked.ts). */
+let shownFrom: Pick[] = [];
 const tapes = new Map<string, Promise<{ tape: Tape; from: number }>>();
 /** The last recording asked for. */
 let before: Promise<unknown> = Promise.resolve();
@@ -80,7 +84,7 @@ async function opened({ file, moments = [] }: Listed, mine: number): Promise<voi
   if (mine !== turn) return;
   await land?.load(got.tape.world, shown);   // (another room, if this fight was in one)
   if (mine !== turn) return;
-  got.tape.rewindFor(got.from); stage.begin(got.tape.world, got.tape.seat);
+  got.tape.rewindFor(got.from); stage.begin(got.tape.world, got.tape.seat); players(got.tape);
   await plain?.warm(used, (k) => say('Getting the spells ready', 0.6 + 0.3 * k));
   if (mine !== turn) return;
   tape = got.tape; from = got.from;
@@ -101,7 +105,7 @@ async function opened({ file, moments = [] }: Listed, mine: number): Promise<voi
 async function landscape(): Promise<void> {
   if (!tape || !plain || !wait.hidden) return;
   const t = tape, at = t.tick, sizes = document.documentElement.dataset.land?.split(' ').map(Number).filter(Boolean) ?? [], was = playing;
-  const back = (): void => { tape = t; pick.disabled = list.length < 2; wait.hidden = true; go(at); setPlaying(was); };
+  const back = (): void => { tape = t; pick.disabled = shownFrom.length < 2; wait.hidden = true; go(at); setPlaying(was); };
   setPlaying(false); tape = null; wait.hidden = false; landKey.hidden = true; pick.disabled = true;
   say('Loading the landscape', 0);
   let Land: typeof import('./land-stage').LandStage;
@@ -121,6 +125,24 @@ async function landscape(): Promise<void> {
   } catch (e) { console.error(e); say("The landscape couldn't be built here. Load the page again to watch without it", 0); return; }
   land.begin(t.world, t.seat);
   back();
+}
+
+/** A key for each wizard there was, if more than one: it follows them, with their runes and spells. */
+function players(t: Tape): void {
+  who.hidden = t.players.length < 2;
+  who.replaceChildren(...t.players.map((seat) => {
+    const b = document.createElement('button');
+    b.textContent = `Player ${seat + 1}`; b.style.setProperty('--robe', TEAMS[seat % TEAMS.length].light);
+    b.setAttribute('aria-pressed', String(seat === t.seat));
+    b.onclick = () => follow(seat);
+    return b;
+  }));
+}
+function follow(seat: number): void {
+  if (!tape || !wait.hidden || seat === tape.seat) return;
+  const at = tape.tick;
+  tape.seat = seat; players(tape);
+  stage.begin(tape.world, seat); go(at); tell();
 }
 
 /** To a moment, the view told of what happened just before it. */
@@ -193,6 +215,7 @@ function frame(ms: number): void {
 
 /** Two fingers or the wheel bring the view nearer; a tap on it plays and pauses. */
 function touches(): void {
+  who.addEventListener('pointerdown', (e) => e.stopPropagation());   // (else the view takes the press for its own)
   const down = new Map<number, { x: number; y: number }>(); let moved = false, apart = 0;
   const gap = (): number => { const [a, b] = [...down.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   view.addEventListener('pointerdown', (e) => { if (!down.size) moved = false; down.set(e.pointerId, { x: e.clientX, y: e.clientY }); view.setPointerCapture(e.pointerId); if (down.size === 2) { apart = gap(); moved = true; } });
@@ -239,17 +262,18 @@ const failed = (e: unknown): void => { console.error(e); wait.hidden = false; sa
 async function boot(): Promise<void> {
   say('Loading the spell pictures', 0.4);
   const [{ list: listed, used: named, sounds }] = await Promise.all([fetch('recordings/index.json').then((r) => r.json() as Promise<Index>), Stage.ready()]);
-  list = listed;
+  shownFrom = await picked(listed);
   used = named ? new Set(named) : null; sound = new Sound(sounds ?? null);
   stage = plain = new Stage(view);
   await plain.load();
   stage.resize(); new ResizeObserver(() => { stage.resize(); dirty = true; }).observe(view);
-  for (const l of list) pick.add(new Option(l.title, l.file));
-  pick.disabled = list.length < 2;
-  pick.onchange = () => { void open(list[pick.selectedIndex]); };
+  const first = Math.max(0, shownFrom.findIndex((p) => p.on));
+  for (const p of shownFrom) pick.add(new Option(p.title, p.here?.file ?? p.clip));
+  pick.selectedIndex = first; pick.disabled = shownFrom.length < 2;
+  pick.onchange = () => { const p = shownFrom[pick.selectedIndex]; if (p.here) void open(p.here); else location.replace(linkTo(p)); };
   touches(); keys();
-  Object.assign(window, { recording: { build: { commit: BUILD_COMMIT, sim: SIM_BUILD }, listener: () => listener(tape!.seat), get sound() { return sound; }, go, setPlaying, landscape, get stage() { return stage; }, get tape() { return tape; }, get from() { return from; } } });
+  Object.assign(window, { recording: { build: { commit: BUILD_COMMIT, sim: SIM_BUILD }, go, setPlaying, landscape, follow, listener: () => listener(tape!.seat), get sound() { return sound; }, get stage() { return stage; }, get tape() { return tape; }, get from() { return from; } } });
   requestAnimationFrame(frame);
-  await open(list[0]);
+  await open(shownFrom[first].here!);
 }
 boot().catch(failed);

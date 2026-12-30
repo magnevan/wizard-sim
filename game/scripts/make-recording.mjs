@@ -5,7 +5,7 @@
 // Usage: npm run recording -- <file>[=title] ... [--title "page title"] [--out shots/recording] [--no-build] [--shots 5,20] [--land] [--clip dir --topic t]
 //   <file>: { v: 1, legs: [leg], began } (a leg of match-log.ts), or a report from the game (.json or .json.gz; its longest leg, or --leg n)
 //   --shots: also saves a picture of the first recording at these seconds, at a phone's size
-//   --land: also packs the room the first fight was in, some 25 MB more, fetched only when "Load the landscape" is pressed
+//   --land: also packs the room the first fight was in, some 25 MB more, fetched only when "Landscape" is pressed
 //   --clip (with --topic, what it is about, such as "Wizard AI"): also writes it, landscape and all, for scripts/clips.mjs to add to the clips page
 // A fight must have been played on this checkout's rules: the script says so when the hashes part. Older ones: check that commit out.
 // why: code/2026-12-30-recordings-are-replays
@@ -79,20 +79,25 @@ async function visit(browser, root, extra, before, each, which = recordings, unm
   return asked;
 }
 
-/** In the page: the whole recording at the size of a stamp, drawn every `every` ticks as it plays. */
+/** In the page: the whole recording as each of its players is followed, at the size of a stamp, drawn every `every` ticks as it plays. */
 const playSmall = async (every) => {
-  const { recording: x } = window, { stage, tape } = x, r = stage.renderer, used = new Set(), had = r.info.programs.length, late = [], t0 = performance.now(), ears = x.listener();
-  stage.small(); x.go(x.from);
-  for (let n = 0; !tape.over; n++) {
-    stage.beforeStep(tape.world); tape.step(); stage.afterStep(tape.world); ears.step(tape.world);
-    if (n % every) continue;
-    const n0 = r.info.programs.length;
-    stage.draw(tape.world, 0, every / 60, tape.next);
-    if (n && r.info.programs.length > n0) late.push(tape.tick);
-    if (n % (every * 8) === 0) { stage.usedNow(used); await new Promise((ok) => setTimeout(ok)); }
+  const { recording: x } = window, { stage, tape } = x, r = stage.renderer, used = new Set(), had = r.info.programs.length, late = [], t0 = performance.now(), whose = tape.seat, heard = new Set();
+  stage.small();
+  for (const seat of [whose, ...tape.players.filter((p) => p !== whose)]) {
+    x.follow(seat); x.go(x.from);
+    const ears = x.listener();
+    for (let n = 0; !tape.over; n++) {
+      stage.beforeStep(tape.world); tape.step(); stage.afterStep(tape.world); ears.step(tape.world);
+      if (n % every) continue;
+      const n0 = r.info.programs.length;
+      stage.draw(tape.world, 0, every / 60, tape.next);
+      if (n && seat === whose && r.info.programs.length > n0) late.push(tape.tick);
+      if (n % (every * 8) === 0) { stage.usedNow(used); await new Promise((ok) => setTimeout(ok)); }
+    }
+    for (const c of ears.heard()) heard.add(c);
   }
   stage.usedNow(used);
-  return { ms: performance.now() - t0, heard: ears.heard(), used: [...used], had, now: r.info.programs.length, late };
+  return { ms: performance.now() - t0, heard: [...heard], used: [...used], had, now: r.info.programs.length, late };
 };
 
 /** Note in the page, before it starts, which pictures reach its graphics card. */
@@ -106,8 +111,12 @@ const playInLand = async () => {
   const { recording: x } = window, t0 = performance.now();
   if (!document.getElementById('land').dataset.up) { await x.landscape(); document.getElementById('land').dataset.up = '1'; }
   if (!document.getElementById('wait').hidden || !x.tape) throw new Error(document.getElementById('told').textContent);
-  x.setPlaying(false); x.go(x.from);
-  for (let n = 0; !x.tape.over; n++) { x.stage.beforeStep(x.tape.world); x.tape.step(); x.stage.afterStep(x.tape.world); if (n % 60 === 0) { x.stage.draw(x.tape.world, 0, 1, x.tape.next); await new Promise((ok) => setTimeout(ok)); } }
+  x.setPlaying(false);
+  const whose = x.tape.seat;
+  for (const seat of [...x.tape.players.filter((p) => p !== whose), whose]) {
+    x.follow(seat); x.go(x.from);
+    for (let n = 0; !x.tape.over; n++) { x.stage.beforeStep(x.tape.world); x.tape.step(); x.stage.afterStep(x.tape.world); if (n % 60 === 0) { x.stage.draw(x.tape.world, 0, 1, x.tape.next); await new Promise((ok) => setTimeout(ok)); } }
+  }
   return (performance.now() - t0) / 1000;
 };
 /** (settled/ is asked for in case it is there: world/settled.ts) */
@@ -219,7 +228,7 @@ try {
     mkdirSync(join(dir, 'files'), { recursive: true }); mkdirSync(join(dir, 'clips'), { recursive: true });
     for (const [path, body] of all) { of[path] = createHash('sha256').update(body).digest('hex').slice(0, 24); writeFileSync(join(dir, 'files', of[path]), body); }
     const made = new Date().toISOString(), id = `${made.slice(0, 16).replace(/[-:T]/g, '')}-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)}`;
-    writeFileSync(join(dir, `clips/${id}.json`), JSON.stringify({ title, topic: flags.topic, made, ...build, fights: recordings.map((r) => r.title), files: of }));
+    writeFileSync(join(dir, `clips/${id}.json`), JSON.stringify({ title, topic: flags.topic, made, ...build, links: 1, fights: recordings.map((r) => r.title), files: of }));
     console.log(`clip ${id}, ${Object.keys(of).length} files. To put it on the clips page: npm run clips -- add ${dir}`);
   }
   if (flags.land) await visit(browsers[0], out, new Map(), (p) => p.setViewport(STAMP), async (p) => { await p.evaluate(playInLand); }, [recordings[0]], LAND_UNMISSED);

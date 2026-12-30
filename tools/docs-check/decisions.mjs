@@ -34,7 +34,7 @@ function parse(file) {
   const m = text.match(/^---\n([\s\S]*?)\n---\n/);
   const meta = {};
   if (m) for (const line of m[1].split('\n')) {
-    const kv = line.match(/^([a-z-]+):\s*(.*?)\s*(#.*)?$/);
+    const kv = line.match(/^([a-z-]+):\s*(.*?)(?:\s+#\s.*)?$/);
     if (!kv) continue;
     let v = kv[2];
     if (/^\[.*\]$/.test(v)) v = v.slice(1, -1).split(',').map((s) => s.trim()).filter(Boolean);

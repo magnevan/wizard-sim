@@ -2,6 +2,8 @@
 status: accepted
 date: 2026-12-29
 topic: Balance and tuning
+fights: [archer, runes, spells]
+fights-line: Arrows hurt less (20 to 16), runes come back faster (0.5 to 0.6), freezes are a quarter shorter, the Life aura heals more
 supersedes: [design/2026-12-28-half-a-rune-a-second]
 ---
 # Numbers from an evening of two on the roads

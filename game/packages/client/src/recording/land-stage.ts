@@ -17,7 +17,7 @@ export class LandStage implements Watched {
   private up = '';
   private readonly view: View3D;
 
-  constructor(private readonly host: HTMLElement) { this.view = new View3D(host, { art: true, hold: true }); }
+  constructor(private readonly host: HTMLElement) { this.view = new View3D(host, { art: true, hold: true }); this.view.hud.paint.watched = true; }
 
   /** Builds the room of `w` if it isn't up, and draws `w` a `frame` at a time until all that can be drawn there has compiled. */
   async load(w: World, frame: () => Promise<void>): Promise<void> {

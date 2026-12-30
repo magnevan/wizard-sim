@@ -24,7 +24,7 @@ import {
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
-import { journeyIn, type Journey } from './journeys';
+import { journeyIn, journeys, type Journey } from './journeys';
 import { JourneyKeeper, partyFor } from './journey-keeper';
 import { KeyboardMouse } from './input';
 import { MapPanel, type MapWizard } from './map-panel';
@@ -67,6 +67,7 @@ import { loadReport, loadRows, loadTiming } from './load-timing';
 import { painted } from './slices';
 import { HelpPanel } from './help-panel';
 import { ItemsStore } from './items-store';
+import { fileSaid, loadFile, saveFile } from './save-file';
 import { fxTexReady } from './view3d/fx/tex-ready';
 
 const start = fromLocation(location.search, location.hash);
@@ -297,7 +298,7 @@ async function boot(): Promise<void> {
       tools.dropWaiting();
       menu?.hide();
       scenario = scenarioOfRoom(net!.roomName);
-      saves.reset(); journey.match(!!net!.began.party?.road, net!.isHost);
+      saves.reset(); journey.match(net!.journey, !!net!.began.party?.road, net!.isHost, going?.id); going = undefined;
       const s = net!.session!;
       view.setLocalSeat(net!.seat);
       grantRunes(); // before the log's first snapshot (and rollback's)
@@ -310,8 +311,12 @@ async function boot(): Promise<void> {
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w),
       };
     });
+    if (net) net.callsIt = (brought) => journey.callsIt(brought, going?.id);
     if (net && party.room) {
-      net.setRoom(room, party.room.pick.at);
+      // (the lobby's host goes on with a journey)
+      const on = party.room.isHost ? journeys().find((j) => j.id === party.journey && j.land === room) : undefined;
+      if (on) journey.begin(true, on.id);
+      net.setRoom(room, party.room.pick.at, on && partyFor(on, false));
       net.onLeft = () => location.assign(location.pathname);
       waitPanel = new WaitPanel(net);
     }
@@ -390,7 +395,7 @@ async function boot(): Promise<void> {
     // a recording is of one room: leaving it saves what there is
     const rec = stopRecording();
     if (rec) void import('./bench').then((m) => m.downloadBench(rec));
-    if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); return; }
+    if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); going = undefined; return; }
     const make = (): World => worldFor(world, players, s.room as Room, checkpoint, party), next = make();
     // (off the trip the game master's values go back before the room is made: what stands in it is made with them)
     replaceWorld(world, !next.trip && gm?.giveBack() ? make() : next);
@@ -406,14 +411,14 @@ async function boot(): Promise<void> {
   /** Go on with a journey that was kept: its land comes from the page, or is the copy. If neither can be had, another land. */
   const resume = (j: Journey): void => {
     const seq = ++switchSeq;
-    const party = partyFor(j);
+    const party = net?.state === 'playing' ? partyFor(j, false, net.seat) : partyFor(j);
     // (made once to see that today's rules can still play it)
     const plays = async (): Promise<string> => { await fetchLand(j.land); await loadRoom(j.land as Room); createWorld(7, 1, { room: j.land as Room, party }); return j.land; };
     void plays().catch(() => insteadOf(j.land)).then((land) => {
       if (seq !== switchSeq) return;
       if (land !== j.land) flashNote('That land is gone. You go on in another, with all you had.', 6000);
       // (what they had done in the land that is gone is done nowhere now)
-      going = j; switchScenario(scenarioById(land)!, undefined, land === j.land ? party : partyFor({ ...j, road: { ...j.road, done: undefined } }));
+      going = j; switchScenario(scenarioById(land)!, undefined, land === j.land ? party : { ...party, road: party.road!.slice(0, 5) });
     });
   };
 
@@ -557,6 +562,7 @@ async function boot(): Promise<void> {
     losing: () => onJourney() && !journey.safe(world),
     switchScenario: (s, checkpoint, party) => { going = undefined; switchScenario(s, checkpoint, party); },
     resume,
+    saveFile: { save: () => void saveFile(), load: () => void loadFile().then((got) => { if (!got) return; items.again(); if (journey.cameIn()) flashNote('The file is further on in this journey. Continue goes on with that one.', 8000); }), said: fileSaid },
     settings,
     onToggle: (open) => { keyboard.release(); pads.resync(); audio?.director.ui(open ? 'open' : 'close'); },
     uiSound: (k) => audio?.director.ui(k),
@@ -700,7 +706,7 @@ async function boot(): Promise<void> {
     waitPanel?.frame();
     judge?.frame();
     fightsFrame();
-    if (!headless && !ally) journey.frame(world, net?.state === 'playing' ? net.seat : net?.waiting ? -1 : 0, net?.state === 'playing', now);
+    if (!headless && !ally) journey.frame(world, net?.state === 'playing' ? net.seat : net?.waiting ? -1 : 0, net?.state === 'playing' && net.company, now);
     if (!headless) items.frame(world, net?.state === 'playing' ? net.seat : net?.waiting ? -1 : 0, net?.state === 'playing', now);
     stats.frame(now);
     tune.frame(now);

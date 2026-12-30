@@ -38,9 +38,9 @@ export class CampSounds {
     };
     if (!was || me < 0) return out;
     const b = w.bodies, x = b.x[me], y = b.y[me];
-    // (the goblins' ring of fires: as night falls all of it is lit, and that is nobody's doing)
+    // (the goblins' ring of fires: as night falls all of it is lit, and by day what still burns goes out: that is nobody's doing)
     const turned = now.watch.flatMap((lit, q) => (lit !== was.watch[q] ? [q] : []));
-    if (turned.length && turned.length < now.watch.length) { const f = watchFires(w)[turned[0]]; out.push({ x: f.x, y: f.y, make: f.lit ? composeFireLit : composeFireOut }); }
+    if (turned.length === 1 || now.watch.some((lit) => lit !== now.watch[0]) && turned.length) { const f = watchFires(w)[turned[0]]; out.push({ x: f.x, y: f.y, make: f.lit ? composeFireLit : composeFireOut }); }
     if (n) this.camp(w, was, now, x, y, out);
     if (w.pack && now.coins > was.coins) out.push({ x, y, make: () => composeCoins(r) });
     else if (now.coins < was.coins && now.goods > was.goods) {

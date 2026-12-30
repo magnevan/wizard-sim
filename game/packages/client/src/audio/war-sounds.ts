@@ -11,8 +11,8 @@ import type { Listener, Rand } from './variation';
 export const WAR_SOUNDS = {
   /** s at least between two pieces of ice that are heard to break, and two buckets. */
   cracks: 0.12, buckets: 0.35,
-  /** s that ice is heard to go on melting after Fire took some of it, and the share of a wall that is enough to be heard. */
-  melts: 1.6, least: 0.004,
+  /** s that ice is heard to go on melting after Fire took some of it. A share of a wall over `sure` lost without a crack was melted; one over `least` only if more goes within `again` s, since a weapon chips as little. */
+  melts: 1.6, sure: 0.03, least: 0.004, again: 0.25,
   /** u from you that the brutes at the ropes and the shields are heard. */
   near: 40,
 } as const;
@@ -25,13 +25,15 @@ export const toldByWar = (w: World, e: SimEvent): boolean => !!w.sledge && e.kin
 interface Melt { x: number; y: number; left: number }
 
 export class WarSounds {
-  private was: { thick: number[]; swing: number } | null = null;
+  private was: { thick: number[]; swing: number; gate: number; phase: number } | null = null;
   private rest = { cracks: 0, buckets: 0 };
   private melt: Melt | null = null;
+  /** s since each side last lost a little, unbroken. */
+  private thinned: number[] = [];
 
   constructor(private rand: Rand) {}
 
-  reset(): void { this.was = this.melt = null; this.rest = { cracks: 0, buckets: 0 }; }
+  reset(): void { this.was = this.melt = null; this.thinned = []; this.rest = { cracks: 0, buckets: 0 }; }
 
   /** After each shown step, `dt` s after the last one. */
   step(w: World, dt: number): Beat[] {
@@ -52,18 +54,23 @@ export class WarSounds {
       else if (e.ev === EV.iceOpens && !opened) { opened = true; out.push({ x, y, make: () => composeIceWall(amount === SIDE.coat ? 'coat' : 'falls', r) }); }
       else if (e.ev === EV.sledgeGoes) out.push({ x, y, make: () => composeWarWagon('slides', r) });
       else if (e.ev === EV.sledgeBreaks) out.push({ x, y, make: () => composeWarWagon('apart', r) });
-      // (-1: it came too slowly to do the gate any harm)
-      else if (e.ev === EV.gateRammed) out.push({ x, y, make: () => composeGateRammed(amount === 0 ? 'breaks' : amount < 0 ? 'bumps' : 'holds', r) });
+      // (-1: it came too slowly to do the gate any harm; broken, there is no gate left to break)
+      else if (e.ev === EV.gateRammed) out.push({ x, y, make: () => composeGateRammed(amount > 0 ? 'holds' : amount === 0 && was?.gate !== 0 ? 'breaks' : 'bumps', r) });
       else if (e.ev === EV.bucket && amount === 1 && rest.buckets <= 0) { rest.buckets = O.buckets; out.push({ x, y, make: () => composeBucketFreezes(r) }); }
       else if (e.ev === EV.lordSwings) out.push({ x, y, group: 'attack', make: () => composeRamSwing(r) });
     }
     if (was && q.swing > 0 && q.swing < 1 && was.swing <= 0 && q.lord >= 0) out.push({ x: w.bodies.x[q.lord], y: w.bodies.y[q.lord], group: 'attack', make: () => composeTelegraph('brute', r) });
-    if (was) q.ice.forEach((side, k) => {
-      if (was.thick[k] - side.thick < O.least || broke.has(k)) return;
+    // (from one part of the fight to the next the ice is only set anew)
+    if (was && was.phase === q.phase) q.ice.forEach((side, k) => {
+      const lost = was.thick[k] - side.thick, since = (this.thinned[k] ?? Infinity) + dt;
+      this.thinned[k] = since;
+      if (lost < O.least || broke.has(k)) return;
+      this.thinned[k] = 0;
+      if (lost <= O.sure && since > O.again) return;
       const lord = k === SIDE.coat && q.lord >= 0;
       this.melt = { x: lord ? w.bodies.x[q.lord] : q.x, y: lord ? w.bodies.y[q.lord] : q.y, left: O.melts };
     });
-    this.was = { thick: q.ice.map((side) => side.thick), swing: q.swing };
+    this.was = { thick: q.ice.map((side) => side.thick), swing: q.swing, gate: q.gate, phase: q.phase };
     return out;
   }
 

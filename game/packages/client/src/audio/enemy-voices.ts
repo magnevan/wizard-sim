@@ -34,7 +34,7 @@ export const VOICES = {
   rootwalker: { windup: ['walker-windup', 3, 1.4], swing: ['walker-strike', 4, 1.09], hit: ['walker-strike', 4, 0.9], die: ['walker-die', 4, 1.05], step: ['foot-leaves', 8, 0.2] },
   rootling: { windup: ['thorn-grow', 7, 0.2], swing: ['goblin-swing', 5, 0.19], hit: ['vine-hit', 3, 0.35], die: ['pod-sprout', 3, 0.7] },
   // beasts by their feet and weight alone: no throat made for them yet sounds like an animal's
-  boar: { windup: ['scuff', 4, 0.35], swing: ['deer-runs', 3, 0.65], hit: ['brute-slam', 4, 0.55], die: ['thud', 4, 0.5] },
+  boar: { windup: ['scuff', 4, 0.35], swing: ['deer-runs', 3, 0.65], hit: ['brute-slam', 4, 0.55], die: ['thud', 4, 0.5], step: ['ox-step', 3, 0.35] },
   wolf: { windup: ['scuff', 4, 0.26], swing: ['wolf-lunge', 2, 0.58], hit: ['wolf-bite', 3, 1.44], die: ['thud', 4, 0.36] },
   // the goblins with a job (why: design/2026-12-26-the-road-has-sounds)
   wheeler: { ...GOBLIN, windup: ['wheel-windup', 3, 0.38], swing: ['goblin-swing', 5, 0.19], hit: ['wheel-shove', 3, 0.55] },

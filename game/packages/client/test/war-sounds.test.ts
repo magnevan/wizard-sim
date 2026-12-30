@@ -42,6 +42,20 @@ describe('the war', () => {
     expect(count(run(0.05), 'ice:cracks')).toBe(0);
     expect(s.hums(w, here).map((h) => h.id)).toContain('war|melts');
   });
+  it('has no melting heard as a weapon chips the ice, but does as a small flame stays on it', () => {
+    const { w, s, run } = wagon(), here = { cx: now(w).x, cy: now(w).y } as Parameters<WarSounds['hums']>[1], hums = (): string[] => s.hums(w, here).map((h) => h.id);
+    setIce(w, SIDE.west, 1); run(0.5);
+    setIce(w, SIDE.west, 0.98); run(0.5);
+    setIce(w, SIDE.west, 0.96); run(0.1);
+    expect(hums()).not.toContain('war|melts');
+    setIce(w, SIDE.west, 0.95); run(0.1);
+    expect(hums()).toContain('war|melts');
+  });
+  it('has the gate heard to break once, however often it is rammed after that', () => {
+    const { run } = wagon(), heard = run(170);
+    expect(count(heard, 'gate:breaks')).toBe(1);
+    expect(count(heard, 'gate:bumps')).toBeGreaterThan(0);
+  });
   it('has a whole side of it heard once as it falls, and its splinters add nothing', () => {
     const { w, s, run } = wagon();
     setIce(w, SIDE.west, 0.02); run(0.1);

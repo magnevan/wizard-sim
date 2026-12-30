@@ -14,7 +14,7 @@ topic: Content pipeline
 - The kept lands' weather is worked out four at a time.
 - All of that is one job beside the tests, which take longer.
 
-**Why the check.** A land is a file with stops, markers and people in it, and the sim changes many times a day. A batch up to four hours old can lack a marker that a stop asks for since then. All 52 lands take 3 minutes on four cores.
+**Why the check.** A land is a file with stops, markers and people in it, and the sim changes many times a day. A batch up to four hours old can lack a marker that a stop asks for since then. All 52 lands take 3 minutes on four cores. If the check can't start or finish in 8, the lands it didn't get to go out as they are. It tries the rules, not the look: a kit piece renamed since the deal would only show on the page.
 
 **The kept lands' weather** had also outgrown its 9 minutes: with 20 kept lands the last six went out without it. The game draws such a land all the same, only plainer, and the step may fail, so nothing showed it.
 

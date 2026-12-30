@@ -10,8 +10,8 @@ tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 for name in lands $(jq -r '.[] | "lands-" + .trouble' packages/client/src/land-stories.json); do
   # (a pull request's run, from a fork too, can leave an artifact of any name: only main's own count)
   id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=100" --jq \
-    '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)] | max_by(.created_at) | .id // empty') || id=''
-  if [ -z "$id" ]; then echo "$name: none"; continue; fi
-  if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$tmp/$name.zip" && unzip -qo "$tmp/$name.zip" -d "$out"; then echo "$name: $id"; else echo "$name: could not be fetched"; fi
+    '[.artifacts[] | select((.expired | not) and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id)] | max_by(.created_at) | .id // empty') || { echo "::warning::$name: its batches could not be listed"; continue; }
+  if [ -z "$id" ]; then echo "::warning::$name: no batch"; continue; fi
+  if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$tmp/$name.zip" && unzip -qo "$tmp/$name.zip" -d "$out"; then echo "$name: $id"; else echo "::warning::$name: batch $id could not be fetched"; fi
   rm -f "$tmp/$name.zip"
 done

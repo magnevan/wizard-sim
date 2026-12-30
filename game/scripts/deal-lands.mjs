@@ -168,17 +168,20 @@ async function main() {
 
 /** Has today's rules try the lands that lie there, as they were tried when they were dealt, and takes away those that no longer pass: they may be hours older than the sim. */
 async function recheck() {
-  const { fork } = await import('node:child_process'), ids = list().sort((a, b) => Number(isWide(b)) - Number(isWide(a))), many = ids.length, bad = [];
-  await Promise.all(Array.from({ length: Math.min(many, Number(arg('jobs', 4))) }, async () => {
-    while (ids.length) await new Promise((done) => {
-      let id = '', late;
-      const w = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
-      w.on('exit', () => { clearTimeout(late); if (id) bad.push([id, 'its check died or hung']); done(); });
-      w.on('message', (m) => { if (w.killed) return; clearTimeout(late); if (m.no) bad.push([m.id, m.no]); id = ids.shift() ?? ''; if (id) late = setTimeout(() => w.kill(), CHECK_HANGS); w.send(id ? { check: id } : null); });
-    });
-  }));
-  for (const [id, no] of bad) { console.log(`  ${id}  taken away: ${no}`); for (const ext of ['json', 'bin']) rmSync(join(OUT, `${id}.${ext}`), { force: true }); }
-  console.log(`${list().length} of ${many} lands still pass`);
+  const { fork } = await import('node:child_process'), ids = list().sort((a, b) => Number(isWide(b)) - Number(isWide(a))), many = ids.length;
+  // (at once, not at the end: the publish stops a check that takes too long, and what it found by then counts)
+  const drop = (id, no) => { console.log(`  ${id}  taken away: ${no}`); for (const ext of ['json', 'bin']) rmSync(join(OUT, `${id}.${ext}`), { force: true }); list(); };
+  /** One checker, until there are no lands left or it dies. Did it start at all? */
+  const work = () => new Promise((done) => {
+    let id = '', met = false;
+    const w = fork(fileURLToPath(import.meta.url), ['--worker'], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+    let late = setTimeout(() => w.kill(), CHECK_HANGS);
+    w.on('exit', () => { clearTimeout(late); if (id) drop(id, 'its check died or hung'); done(met); });
+    w.on('message', (m) => { if (w.killed) return; met = true; clearTimeout(late); if (m.no) drop(m.id, m.no); id = ids.shift() ?? ''; if (id) late = setTimeout(() => w.kill(), CHECK_HANGS); w.send(id ? { check: id } : null); });
+  });
+  await Promise.all(Array.from({ length: Math.min(many, Number(arg('jobs', 4))) }, async () => { while (ids.length) if (!await work()) return console.log('  a checker could not start'); }));
+  if (ids.length) { console.log(`${ids.length} lands not checked`); process.exitCode = 1; }
+  console.log(`${list().length} of ${many} lands left`);
 }
 
 /** The lands of the public game, in place of those here. */

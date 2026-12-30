@@ -69,7 +69,7 @@ try {
     if (opt('--bench') && leg) await bench(r, leg, opt('--bench'));
   }
 
-  /** The room of a random road: they are in no build (scripts/deal-lands.mjs), and the public game drops its own at each publish. */
+  /** The room of a random road: they are in no build (scripts/deal-lands.mjs), and the public game drops its own when new ones are dealt. */
   async function landRoom(id) {
     const at = join(opt('--lands') ?? join(here, '../packages/client/public/lands'), `${id}.json`);
     if (existsSync(at)) return JSON.parse(readFileSync(at, 'utf8')).room;

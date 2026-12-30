@@ -199,8 +199,8 @@ function flees(w: World, site: BellSite, from: readonly (readonly [number, numbe
     if (far < 1 || y > site.gate.y - 3) continue;
     let near = 1e9;
     for (const [fx, fy] of from) near = Math.min(near, len(x - fx, y - fy));
-    // (room to run on counts, and the middle of the yard has it)
-    const room = near + far * 0.5 - len(x - site.gate.x, y - site.gate.y + site.north / 2) * 0.35;
+    // (room to run on counts, and the middle of the yard has it; behind his arch, against the rocks, nobody would see him)
+    const room = near + far * 0.5 - len(x - site.gate.x, y - site.gate.y + site.north / 2) * 0.35 - Math.max(0, Math.abs(x - site.gate.x) - 11) * 2;
     if (room > best) { best = room; to = [x, y]; }
   }
   const x0 = b.x[i], y0 = b.y[i];

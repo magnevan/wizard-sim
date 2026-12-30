@@ -26,6 +26,7 @@ export function stageBell(world: World, view: View3D, asked: string, ticks: numb
     if (part === 'sits') return [[-5, -7], [4, -8]];
     if (part === 'shake' || part === 'rush') return [[-2, -6], [6, -3]];
     if (part === 'swat') return rush()?.does === RUSHES.run ? [[6.5, -2.5], [8, -5]] : [[0, -3.7], [8, -5]];
+    if (part === 'bare') return [[1, -16.5], [-3, -14]];
     if (part === 'smell') return [[-3, -12], [3, -9]];
     return [[cook().i >= 0 ? b.x[cook().i] - 5.5 : 0, -5], [3, -7]];
   };
@@ -39,6 +40,7 @@ export function stageBell(world: World, view: View3D, asked: string, ticks: numb
     if (asked === 'film-sulk' && troll()?.does === TROLL.batters) world.bell!.at[4] = 0;
     if (part === 'foot' && tick === 40) { world.bell!.state[25] = 0; world.bell!.state[21] = COOK.foot; b.x[cook().i] = 3; b.y[cook().i] = -9; }
     if (part === 'shut' && tick === 90) world.bell!.at[0] = 0;
+    if (part === 'bare') world.bell!.state.fill(0, 60, 64);
     if (part === 'smell') world.bell!.state[60] = 400;
     const inputs = Array.from({ length: MAX_SEATS }, (_, s) => (s === 0 && part !== 'ring' && part !== 'gate' && part !== 'falls') || !world.seats.active[s] ? NO_INPUT : s === 0 && archesNow(world, site)[2].wrapped ? quantize({ ...NO_INPUT, aimX: (g.x - 1 - b.x[0]) * 32, aimY: (g.y + 0.5 - b.y[0]) * 32, press0: tick === 5 ? EL.water : 0, buttons: tick > 8 && tick < 40 ? 1 : 0 }) : NO_INPUT);
     view.beforeStep(world); step(world, inputs); view.afterStep(world);

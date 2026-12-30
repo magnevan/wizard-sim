@@ -31,6 +31,8 @@ export const BTN = {
   use: 1 << 6,
   /** This tick carries a cheat (cheats.ts): the high byte says which and for whom, the presses and the aim its details. */
   cheat: 1 << 7,
+  /** Shift + Space with runes queued: held, the weather turns (weather.ts); tapped, it is Self. It has the cheats' high byte, so a tick with a cheat can't carry it: it is held on as it was (cheats.ts). */
+  world: 1 << 8,
 } as const;
 /**
  * A click on one of your wards on the HUD, in place of two runes: press0 is one of these and press1 the other wizard's seat + 1,
@@ -54,7 +56,7 @@ export const CAMP_PRESS = 12;
 /** A click on one of the merchant's wares (merchant.ts), in place of two runes: press0 is this and press1 the ware's number + 1. */
 export const MERCHANT_CLICK = 13;
 /** The buttons a player holds, without a cheat and its byte: what a guess at their next input may repeat. */
-export const HELD_BUTTONS = BTN.cheat - 1;
+export const heldButtons = (buttons: number): number => buttons & (buttons & BTN.cheat ? BTN.cheat - 1 : BTN.cheat - 1 | BTN.world);
 
 export const INPUT_BYTES = 9;
 export const AIM_UNIT = 1 / 32;

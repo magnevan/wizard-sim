@@ -23,7 +23,7 @@
  * A newcomer takes a gone seat back from a later tick with resumeSeat() on the peers and
  * startMidway() on its own page, from a handover(): a confirmed snapshot and the inputs after it.
  */
-import { AIM_UNIT, HELD_BUTTONS, INPUT_BYTES, MAX_BODIES, NO_INPUT, decodeInput, encodeInput, hashSnapshot, restore, snapshot, snapshotInto, step, type PlayerInput, type Snapshot, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, INPUT_BYTES, MAX_BODIES, NO_INPUT, decodeInput, encodeInput, hashSnapshot, heldButtons, restore, snapshot, snapshotInto, step, type PlayerInput, type Snapshot, type World } from '@wizard-sim/sim';
 import { HASH_EVERY, LockstepSession, sameInput } from './lockstep';
 import type { Transport } from './transport';
 
@@ -370,7 +370,7 @@ export class RollbackSession extends LockstepSession {
       if (!prev) continue;
       const [aimX, aimY] = this.predictAim(t, p, k, prev);
       const walks = t - Math.max(k, Math.min(this.heardAt[p], k + WALK_LATE)) <= WALK_ON;
-      return { ...prev, buttons: prev.buttons & HELD_BUTTONS, press0: 0, press1: 0, moveX: walks ? prev.moveX : 0, moveY: walks ? prev.moveY : 0, aimX, aimY };
+      return { ...prev, buttons: heldButtons(prev.buttons), press0: 0, press1: 0, moveX: walks ? prev.moveX : 0, moveY: walks ? prev.moveY : 0, aimX, aimY };
     }
     return NO_INPUT;
   }

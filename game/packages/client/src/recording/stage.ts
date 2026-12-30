@@ -21,6 +21,7 @@ import { HudMarks, overBar, overHead } from '../view3d/hud-marks';
 import { HurlView } from '../view3d/hurl';
 import { sceneX, sceneZ, setSceneOrigin } from '../view3d/scene-map';
 import { ShadesView, hasShades } from '../view3d/shades';
+import { Stillness, between } from '../view3d/stillness';
 import { Spells3D } from '../view3d/spells3d';
 import { TownLamps, townLamps } from '../view3d/town-lamps';
 import { WarDrums, hasDrum } from '../view3d/war-drums';
@@ -222,12 +223,15 @@ export class Stage implements Watched {
   /** The seat that is followed. */
   private seat = 0;
 
+  private still = new Stillness();
   beforeStep(w: World): void {
+    if (this.still.before(w)) return;
     this.prevX.set(w.bodies.x); this.prevY.set(w.bodies.y); this.prevKind.set(w.bodies.kind);
     this.bodies.beforeStep(w);
   }
 
   afterStep(w: World): void {
+    if (this.still.standing) return;
     const b = w.bodies, t = w.clock[0] / 60, s = w.seats;
     for (const e of w.events) if (e.kind === 'blink' && e.who >= 0) { this.prevX[e.who] = b.x[e.who]; this.prevY[e.who] = b.y[e.who]; }
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && (this.prevKind[i] !== b.kind[i] || (i < MAX_SEATS && Math.hypot(b.x[i] - this.prevX[i], b.y[i] - this.prevY[i]) > JUMP))) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
@@ -247,6 +251,7 @@ export class Stage implements Watched {
 
   /** Draw `w`, `alpha` of the way from its last step to the next. `aim`: what the followed seat plays, for the mark where it points. `dt`: real seconds since the last frame. */
   draw(w: World, alpha: number, dt: number, aim: PlayerInput): void {
+    alpha = between(w, alpha);
     const now = (w.clock[0] + alpha) / 60, t = w.clock[0] / 60, still = this.last === now, ground = (x: number, y: number): THREE.Vector3 => new THREE.Vector3(sceneX(x), 0, sceneZ(y));
     this.last = now;
     setLiveClock(() => now);

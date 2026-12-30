@@ -6,7 +6,7 @@
  *   tilt; the last aim is kept when the stick is centred).
  *   A B X Y = Water Life Shield Cold. Hold LB for Lightning Arcane Sigil Fire (the keys' second row).
  *   Earth: LB + RB, or D-pad down.
- *   RT Force (hold to channel or charge). LT Place. RB Self. LB + RT Weapon. The ring (the burst aimed at yourself) has no
+ *   RT Force (hold to channel or charge). LT Place. RB Self. LB + RT Weapon. LB + LT, held, the weather. The ring (the burst aimed at yourself) has no
  *   pad gesture yet: the reticle never comes closer than AIM_MIN. Planned: the burst with the right stick centred.
  *   Pressing the left stick: Use. Pressing the right stick: make camp.
  *   Back clears the queue. Start (Options) opens the Esc menu (menu.ts).
@@ -52,7 +52,7 @@ export function padStep(mem: PadMemory, cur: PadState): PlayerInput {
 
   let buttons = 0;
   if (down(PAD.RT)) buttons |= layer ? BTN.weapon : BTN.force;
-  if (down(PAD.LT)) buttons |= BTN.area;
+  if (down(PAD.LT)) buttons |= layer ? BTN.world : BTN.area;
   if (down(PAD.RB) && !layer) buttons |= BTN.self;
   if (down(PAD.BACK)) buttons |= BTN.clear;
   if (down(10)) buttons |= BTN.use; // pressing the left stick

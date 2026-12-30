@@ -4,7 +4,7 @@
  * runs in node too (test/recording-tape.test.ts).
  * why: code/2026-12-30-recordings-are-replays
  */
-import { KIND, MAX_BODIES, MAX_SEATS, hashWorld, restore, snapshot, step, type PlayerInput, type Snapshot, type World } from '@wizard-sim/sim';
+import { KIND, MAX_BODIES, MAX_SEATS, hashWorld, restore, snapshot, step, tickOf, type PlayerInput, type Snapshot, type World } from '@wizard-sim/sim';
 import { legInputs, type LegFile } from '../match-log';
 import { checkLeg, legWorld } from '../match-replay';
 import { unpackSnap } from '../net/peer-msg';
@@ -52,7 +52,7 @@ export class Tape {
 
   /** What happened to the followed seat, and the enemies that fell. */
   get marks(): Mark[] { return this.all.filter((m) => m.kind === 'kill' || m.who === this.seat); }
-  get tick(): number { return this.world.clock[0]; }
+  get tick(): number { return tickOf(this.world); }
   get over(): boolean { return this.tick >= this.end; }
   /** What `seat` plays in the coming tick. */
   get next(): PlayerInput { return this.inputs(Math.min(this.tick, this.end - 1))[this.seat]; }

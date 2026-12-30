@@ -8,7 +8,7 @@ import { ARCH, ARCHETYPES } from './archetypes';
 import { devClearEnemies, devHeal, devRefillRunes, devRestartRun, devSkipLull, devSpawnAlly, devSpawnDummy, devSpawnEnemy, devStartWave, devStopWaves } from './dev';
 import { EL, KEYED_EL, N_EL } from './elements';
 import { lend, lendPocket } from './worn';
-import { AIM_UNIT, BTN, HELD_BUTTONS, quantize, type PlayerInput } from './input';
+import { AIM_UNIT, BTN, heldButtons, quantize, type PlayerInput } from './input';
 import { grant } from './survive';
 import { comeBack } from './quiet';
 import { setTired } from './tired';
@@ -70,7 +70,7 @@ export function cheatInput(w: World, seat: number, input: PlayerInput, c: Cheat)
   const arg = c.arg ?? 0, at = c.x !== undefined && c.y !== undefined;
   return quantize({
     ...input,
-    buttons: (input.buttons & HELD_BUTTONS) | BTN.cheat | (CHEATS.indexOf(c.do) << 8) | ((isGm(c.do) ? arg >> 8 : c.who === undefined ? 0 : c.who + 1) << 13),
+    buttons: (heldButtons(input.buttons) & (BTN.cheat - 1)) | BTN.cheat | (CHEATS.indexOf(c.do) << 8) | ((isGm(c.do) ? arg >> 8 : c.who === undefined ? 0 : c.who + 1) << 13),
     press0: arg & 15, press1: (arg >> 4) & 15,
     ...(at ? { aimX: (c.x! - w.bodies.x[seat]) / AIM_UNIT, aimY: (c.y! - w.bodies.y[seat]) / AIM_UNIT } : {}),
   });
@@ -96,7 +96,7 @@ export function takeCheats(w: World, inputs: readonly PlayerInput[]): readonly P
     const c = w.seats.active[s] ? cheatIn(w, s, i) : null;
     if (c) applyCheat(w, c);
     out ??= inputs.slice();
-    out[s] = { ...i, buttons: i.buttons & HELD_BUTTONS, press0: 0, press1: 0 };
+    out[s] = { ...i, buttons: heldButtons(i.buttons) | (w.seats.prevButtons[s] & BTN.world), press0: 0, press1: 0 };
   }
   return out ?? inputs;
 }

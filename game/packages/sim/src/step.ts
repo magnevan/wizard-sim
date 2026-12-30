@@ -2,12 +2,12 @@
  * One fixed step: step(world, inputs) advances the world by DT. It is the whole game as far as
  * netcode is concerned: same world + same inputs => same world, on every machine.
  *
- * In a moment (moment.ts) none of it runs: the world stands still. Else, in order: cheats (cheats.ts) -> the mode's presses -> seats (runes, queue, casts and channels; walking intent) -> the mode's
- * director (its encounter) -> nav -> enemies -> movement -> missiles -> zones -> structures -> surfaces ->
+ * In a moment (moment.ts) none of it runs: the world stands still, as it does in part of the steps under the Stillness (weather.ts). Else, in order: cheats (cheats.ts) -> the mode's presses -> seats (runes, queue, casts and channels; walking intent) -> the mode's
+ * director (its encounter) -> nav -> enemies -> movement -> missiles -> zones -> structures -> surfaces -> weather ->
  * guards -> statuses -> collisions -> health -> deaths -> Doubles -> the mode's late checks (mode.ts) -> cheats that stay on.
  */
 import { noteUsed } from './used';
-import { canAct, tickSeat } from './cast';
+import { callingSky, canAct, tickSeat } from './cast';
 import { holdCheats, takeCheats } from './cheats';
 import { BODY, KNOCK_DECAY } from './config';
 import { TAP } from './hands';
@@ -15,6 +15,8 @@ import { collide, fixedBody, tickHealth } from './body-ticks';
 import { onIce, tickSurfaces } from './surfaces';
 import { tickMissiles } from './missiles';
 import { tickZones } from './zones';
+import { throughStillness } from './weather';
+import { tickWeather } from './weather-acts';
 import { workAdd } from './work';
 import { tickDeaths, tickEnemies } from './enemies';
 import { dropOrphans } from './enemy-magic';
@@ -39,7 +41,9 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   const b = w.bodies, s = w.seats, mode = w.mode;
   const asked = takeCheats(w, given);
   if (tickMoment(w, asked)) return;
-  const inputs = unmuted(w, asked);
+  const slowed = throughStillness(w, asked);
+  if (!slowed) return;
+  const inputs = unmuted(w, slowed);
   mode.press?.(w, inputs);
 
   for (let i = 0; i < MAX_SEATS; i++) {
@@ -57,7 +61,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
     let speed = BODY.walkSpeed * (1 - chillSlowOf(b.chill[i])) * hasteOf(w, i) * walkMult(w, i) * tiredWalk(w, i) * wadePace(w, i); // carrying a guard or weapon, blocking, the Bulwark, a held Special
     const ph = s.phase[i];
     if (ph === PHASE.channel || ph === PHASE.charge || s.handT[i] > TAP || s.chargeT[i] > 0) speed *= BODY.castWalk; // a Heavy charges like a spell
-    if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk
+    if (!canAct(w, i) || b.heldBy[i] >= 0 || b.root[i] > 0 || possessed(w, i) || callingSky(w, i)) speed = 0; // held by a grabber or pinned: you can still cast, not walk
     if (s.hopT[i] > 0) { speed = 0; b.vx[i] = b.vy[i] = 0; } // a hop goes where it goes: walking can't cancel it
     const grip = BODY.friction; // nobody slips on ice (sliding isn't a helpful mechanic)
     b.vx[i] += (mx * speed - b.vx[i]) * grip;
@@ -91,6 +95,7 @@ export function step(w: World, given: readonly PlayerInput[]): void {
   tickZones(w);
   tickStructures(w);
   tickSurfaces(w);
+  tickWeather(w);
   tickGuards(w);
   tickStatuses(w);
   collide(w);

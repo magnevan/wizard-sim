@@ -149,6 +149,40 @@ export const DISRUPT = {
 };
 
 /**
+ * World spells (weather.ts): the weather a caster calls over the fight. Every strength is given for one rune and for four; between and
+ * beyond them it grows by less with each rune (weather.ts grow). First guesses, none of them played.
+ * why: design/2026-12-30-weather-over-the-fight
+ */
+export const WEATHER = {
+  /** s that Shift + Space is held before the weather turns; let go within `tap` it is Self. s that a weather lasts, and u from its caster that it reaches. */
+  cast: 2, tap: 0.25, lasts: 30, reach: 40,
+  /** Arcane in a mix gathers it: the share of the reach that is left, and what each other rune in it then counts for. */
+  gather: 0.5, gathered: 1.5,
+  /** Runes of other weather that one Arcane of a clear sky takes away. */
+  clears: 2,
+  /** Rain: how soaked it keeps you; s it takes to get there; the share of a burn it puts out each second, times that soak; and how many times as fast a burning floor goes out in it. */
+  rain: { one: 0.4, four: 1 }, soaks: 2, dampens: 0.8, floorOut: 4,
+  /** The Stillness: the share of time it takes away. Arcane in it gives the party's runes this share of that back, a rune. */
+  still: { one: 0.25, four: 0.5 }, runesBack: 0.5,
+  /** Drought: the share of a burn that jumps to whoever touches the burning, u between them that still counts as touching, and soak it dries a second. */
+  drought: { one: 0.4, four: 0.8 }, touch: 0.45, dries: 0.25,
+  /** Storm: bolts a second drawn to a body. For each, `atRandom` more come down anywhere in the fight. Damage, u round it, and s between the mark and the bolt. A wet body is `wet` more times as likely to draw one, a big one `tall` more. */
+  storm: { one: 0.167, four: 0.5 }, bolt: { damage: 30, r: 0.9, ahead: 0.8, wet: 2, tall: 1.5 },
+  /** Rockfall: the same with rocks. */
+  rocks: { one: 0.25, four: 0.667 }, rock: { damage: 35, r: 1.3, ahead: 1.2 },
+  /** Bolts or rocks that come down at random for each one meant for somebody, and how far from somebody in the fight they fall, u. */
+  atRandom: 2, spread: 11,
+  /** Bloom: the share of full health it heals a second. */
+  bloom: { one: 0.02, four: 0.05 },
+  /** Hail: damage a second. */
+  hail: { one: 1.5, four: 4 },
+  /** Fog: 1 over the distance (u) within which an enemy can still pick you out. */
+  fog: { one: 0.167, four: 0.333 },
+  /** Clear sky: disruption (DISRUPT) a second to all held magic. */
+  clear: { one: 4, four: 10 },
+};
+
+/**
  * Siphon (the Arcane wand's held Special, shift + left mouse). Aimed at a body holding strippable magic it disrupts that
  * magic and turns what it strips into rune regen; aimed at nothing you stand rooted and your runes regenerate faster.
  * First-pass numbers. why: code/2026-12-21-arcane-gear

@@ -70,6 +70,7 @@ import * as THREE from 'three';
 import {
   AIM_UNIT, ARCH, BTN, EL, GUARD, KIND, KEYED_EL, MAX_SEATS, MISSILE, MAX_BIND, N_EL, NO_INPUT, STRUCT, WALL, WARD, concMax, PHASE, QUEUE_MAX, atan2Turns, createWorld, devRefillRunes, devSpawnAlly, devSpawnEnemy, devStage, floorDisc, restore, quantize, snapshot, specOf, step,
   type World,
+  EV,
 } from '@wizard-sim/sim';
 import { rules, type Element } from '@wizard-sim/rules';
 import { PERIOD, demoInput, parseDemo, type Demo } from '../../demo';
@@ -434,7 +435,7 @@ function findCast(d: Demo): number {
   for (let k = 0; k < 600; k++) {
     pinConc(w);
     step(w, inputs(w, k, d));
-    if (w.events.some((e) => e.who === 0 && (e.kind === 'cast' || (hands && e.kind === 'move')))) { restore(w, start); sweepFrom = keep; return k + 1; }
+    if (w.events.some((e) => e.who === 0 && (e.kind === 'cast' || e.ev === EV.weather || (hands && e.kind === 'move')))) { restore(w, start); sweepFrom = keep; return k + 1; }
   }
   sweepFrom = keep;
   // nothing went off (a held preview): t counts from the button press

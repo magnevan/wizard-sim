@@ -5,7 +5,7 @@
  * why: code/2026-12-30-recordings-are-replays
  */
 import * as THREE from 'three';
-import { AIM_UNIT, MAX_BODIES, MAX_SEATS, QUEUE_MAX, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, MAX_BODIES, MAX_SEATS, QUEUE_MAX, townLamp, type PlayerInput, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { liveModel, setLiveClock } from '../art/model-pose';
 import { HudCore } from '../hud-core';
@@ -20,8 +20,11 @@ import { fxTexReady } from '../view3d/fx/tex-ready';
 import { HudMarks, overBar, overHead } from '../view3d/hud-marks';
 import { HurlView } from '../view3d/hurl';
 import { sceneX, sceneZ, setSceneOrigin } from '../view3d/scene-map';
+import { ShadesView, hasShades } from '../view3d/shades';
 import { Spells3D } from '../view3d/spells3d';
+import { TownLamps, townLamps } from '../view3d/town-lamps';
 import { WarDrums, hasDrum } from '../view3d/war-drums';
+import { loadKitArt, useKitArt } from '../world/kit-render';
 import { setupStage } from '../world/stage-lights';
 import grassUrl from '../../../../content/generated/textures/lawn.png?url';
 
@@ -35,6 +38,8 @@ export const ZOOM = [0.45, 1.8] as const;
 const FIELD = 240, TILE = 9;
 /** Only stones this near the view's middle are drawn (u). */
 const NEAR = 60;
+/** The shadow town's lamp, as the kit names it. */
+const LAMP = 'iron-street-lamp';
 /** A wizard who goes further than this in a tick has blinked. */
 const JUMP = 1.5;
 
@@ -76,6 +81,8 @@ export class Stage implements Watched {
   private readonly hurls = new HurlView();
   private drums: WarDrums | null = null;
   private magic: EnemyMagicView | null = null;
+  private shades: ShadesView | null = null;
+  private lamps: TownLamps | null = null;
   private readonly field: THREE.Mesh;
   private stones: THREE.InstancedMesh | null = null;
   private readonly hudCanvas = document.createElement('canvas');
@@ -156,6 +163,8 @@ export class Stage implements Watched {
   readonly models = (() => {
     const track = new BodyTrack(), asked = new Map<string, Promise<unknown>>();
     const see = (w: World): void => {
+      // (the shadow town's lamps are the one thing of the scene that decides how a fight goes: no shade comes into their light)
+      if (townLamp(w, 0) && !asked.has(LAMP)) asked.set(LAMP, import('../view3d/kit-assets').then(({ KIT_URLS }) => { useKitArt({ urls: KIT_URLS, models: [LAMP], textures: [] }); return loadKitArt(); }));
       for (let i = 0; i < MAX_BODIES; i++) {
         const slug = w.bodies.kind[i] ? modelOf(track.rigState(w, i, 0, 0)) : null;
         if (!slug || asked.has(slug)) continue;
@@ -263,6 +272,8 @@ export class Stage implements Watched {
       castAt: (i) => { const p = this.bodies.castAt(i); return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
       openHand: (i) => { const p = this.bodies.fists(i)?.[0]; return p ? [p.x - sceneX(0), p.y, p.z - sceneZ(0)] : null; },
     });
+    if (townLamp(w, 0)) (this.lamps ??= new TownLamps(this.scene)).sync(townLamps(w), now, ground); else this.lamps?.hide();
+    if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, now, this.bodies, cam);
     if (hasDrum(w) || this.drums) (this.drums ??= new WarDrums(this.scene)).sync(w, now, ground);
     if (w.magic) this.magic?.sync(w, now, this.bodies, cam, ground); else this.magic?.hide();
     this.renderer.info.reset();

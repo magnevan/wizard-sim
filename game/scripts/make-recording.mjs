@@ -79,9 +79,9 @@ async function visit(browser, root, extra, before, each, which = recordings, unm
   return asked;
 }
 
-/** In the page: the whole recording as each of its players is followed, at the size of a stamp, drawn every `every` ticks as it plays. */
-const playSmall = async (every) => {
-  const { recording: x } = window, { stage, tape } = x, r = stage.renderer, used = new Set(), had = r.info.programs.length, late = [], t0 = performance.now(), whose = tape.seat;
+/** In the page: the whole recording as each of its players is followed, at the size of a stamp, drawn every `least` ticks as it plays, or less often if it is longer than a minute. */
+const playSmall = async (least) => {
+  const { recording: x } = window, every = Math.max(least, Math.round((least * (x.tape.end - x.from)) / 3600)), { stage, tape } = x, r = stage.renderer, used = new Set(), had = r.info.programs.length, late = [], t0 = performance.now(), whose = tape.seat;
   stage.small();
   for (const seat of [whose, ...tape.players.filter((p) => p !== whose)]) {
     x.follow(seat); x.go(x.from);
@@ -104,16 +104,16 @@ const watchPictures = (p) => p.evaluateOnNewDocument(() => {
   for (const f of ['texImage2D', 'texSubImage2D']) { const was = WebGL2RenderingContext.prototype[f]; WebGL2RenderingContext.prototype[f] = function (...a) { const im = a.at(-1); if (im instanceof HTMLImageElement) window.drawnWith.add(im.src); return was.apply(this, a); }; }
 });
 const picturesDrawn = async (p) => (await p.evaluate(() => [...window.drawnWith])).filter((u) => u.startsWith('http')).map((u) => decodeURIComponent(new URL(u).pathname.slice(1)));
-/** In the page: the whole recording over its landscape, drawn once a second of it (the first time, once that is built). Returns the seconds it took. */
+/** In the page: the whole recording over its landscape, drawn once a second of it, or 60 times if it is longer than a minute (the first time, once that is built). Returns the seconds it took. */
 const playInLand = async () => {
   const { recording: x } = window, t0 = performance.now();
   if (!document.getElementById('land').dataset.up) { await x.landscape(); document.getElementById('land').dataset.up = '1'; }
   if (!document.getElementById('wait').hidden || !x.tape) throw new Error(document.getElementById('told').textContent);
   x.setPlaying(false);
-  const whose = x.tape.seat;
+  const whose = x.tape.seat, every = Math.max(60, Math.round((x.tape.end - x.from) / 60));
   for (const seat of [...x.tape.players.filter((p) => p !== whose), whose]) {
     x.follow(seat); x.go(x.from);
-    for (let n = 0; !x.tape.over; n++) { x.stage.beforeStep(x.tape.world); x.tape.step(); x.stage.afterStep(x.tape.world); if (n % 60 === 0) { x.stage.draw(x.tape.world, 0, 1, x.tape.next); await new Promise((ok) => setTimeout(ok)); } }
+    for (let n = 0; !x.tape.over; n++) { x.stage.beforeStep(x.tape.world); x.tape.step(); x.stage.afterStep(x.tape.world); if (n % every === 0) { x.stage.draw(x.tape.world, 0, every / 60, x.tape.next); await new Promise((ok) => setTimeout(ok)); } }
   }
   return (performance.now() - t0) / 1000;
 };
@@ -123,7 +123,7 @@ const LAND_UNMISSED = /^(favicon.ico|settled\/.*|lands\/.*\.bin)$/, STAMP = { wi
 /** The lands the fights were on that `--lands` has, at the addresses the page asks for them. */
 const landFiles = () => (flags.lands ? [...new Set(recordings.map((r) => r.room))].filter((id) => /^land[0-9a-f]+$/.test(id)).flatMap((id) => ['json', 'bin'].map((x) => [`lands/${id}.${x}`, join(flags.lands, `${id}.${x}`)])).filter(([, f]) => existsSync(f)).map(([path, f]) => [path, readFileSync(f)]) : []);
 
-const chrome = (renderSlot = true) => launchChrome({ headless: true, renderSlot, protocolTimeout: 600000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const chrome = (renderSlot = true) => launchChrome({ headless: true, renderSlot, protocolTimeout: 1800000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const browsers = [await chrome()];
 /** Each recording by itself, two at a time: without a graphics card a browser draws on one core. `also`: one more job among them. */
 async function apart(job, also) {

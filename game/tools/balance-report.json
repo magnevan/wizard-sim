@@ -4748,6 +4748,97 @@
      "sustained": 34.7
     }
    ]
+  },
+  {
+   "archetype": "Dead drummer",
+   "hp": 160,
+   "spells": [
+    {
+     "spell": "Flamethrower",
+     "burst": 8.8,
+     "sustained": 8.8
+    },
+    {
+     "spell": "Flamethrower",
+     "burst": 4.1,
+     "sustained": 4.7
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 11.4,
+     "sustained": 11.4
+    },
+    {
+     "spell": "Arcane beam",
+     "burst": 4.9,
+     "sustained": 6
+    },
+    {
+     "spell": "Fire beam",
+     "burst": 4,
+     "sustained": 4.7
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 11.1,
+     "sustained": 11.1
+    },
+    {
+     "spell": "Lightning arc",
+     "burst": 5.1,
+     "sustained": 5.9
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 29.2,
+     "sustained": 29.2
+    },
+    {
+     "spell": "Frost spray",
+     "burst": 13.4,
+     "sustained": 15.5
+    },
+    {
+     "spell": "Water spray",
+     "burst": 51.9,
+     "sustained": 51.9
+    },
+    {
+     "spell": "Rock",
+     "burst": 6.9,
+     "sustained": 8.3
+    },
+    {
+     "spell": "Rock",
+     "burst": 3.2,
+     "sustained": 7.6
+    },
+    {
+     "spell": "Fireball",
+     "burst": 2.7,
+     "sustained": 6.3
+    },
+    {
+     "spell": "Rock",
+     "burst": 2.1,
+     "sustained": 7.3
+    },
+    {
+     "spell": "Water spray",
+     "burst": 4.7,
+     "sustained": 5.5
+    },
+    {
+     "spell": "Arcane boulder",
+     "burst": 3.7,
+     "sustained": 8.7
+    },
+    {
+     "spell": "Frost boulder",
+     "burst": 4.7,
+     "sustained": 11.1
+    }
+   ]
   }
  ],
  "threat": [
@@ -5129,6 +5220,14 @@
   },
   {
    "archetype": "Vidar",
+   "damage": 0,
+   "cycle": 2,
+   "dps": 0,
+   "secondsToKillWizard": null,
+   "speed": 0
+  },
+  {
+   "archetype": "Dead drummer",
    "damage": 0,
    "cycle": 2,
    "dps": 0,

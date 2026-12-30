@@ -16,8 +16,8 @@ export const THORNS_1: Round = {
   fights: [
     {
       id: 'thorn-lane', name: 'A lane between thorns', place: 'verge', sudden: true, thorns: hedges(23, 3.5),
-      groups: [{ who: [['brute', -18, 0], ['goblin', -16, -1.5], ['goblin', -16, 1.5], ['archer', 18, -2], ['archer', 18, 2], ['archer', 20, 0], ['shieldbearer', 15, 0]] }],
-      guess: { looks: 4, hard: 3, fun: 4, choice: 'Which side your first spell is for: shut one off, or burn yourself a way out through the thorns before they meet.', why: 'The enemies of the lane between rocks, which was rated hard 4 with the player keeping to the lane and more than a minute to prepare. Here there is no such minute, but they start further off: the careful script won 8 of 8 for 0.3 health bars.' },
+      groups: [{ who: [['brute', -16.5, 0], ['goblin', -15, -1.5], ['goblin', -15, 1.5], ['archer', 17, -2], ['archer', 17, 2], ['archer', 18, 0], ['shieldbearer', 14.5, 0]] }],
+      guess: { looks: 4, hard: 3, fun: 4, choice: 'Which side your first spell is for: shut one off, or burn yourself a way out through the thorns before they meet.', why: 'The enemies of the lane between rocks, which was rated hard 4 with the player keeping to the lane and more than a minute to prepare. Here there is no such minute, but they start further off: the careful script won 12 of 12 for 0.3 health bars.' },
     },
     {
       id: 'thorn-ends', name: 'Thorns on both sides, open at both ends', place: 'verge', sees: 7, thorns: hedges(16, 3),
@@ -26,8 +26,8 @@ export const THORNS_1: Round = {
     },
     {
       id: 'hooks-coming', name: 'Hooks and bows on their way', place: 'timber', sudden: true,
-      groups: [{ who: [['grabber', -17, -0.7], ['grabber', -17, 0.7], ['goblin', -17, -2.2], ['goblin', -17, 2.2], ['archer', -20, -2.5], ['archer', -20, -0.8], ['archer', -20, 0.8], ['archer', -20, 2.5]] }],
-      guess: { looks: 3, hard: 2, fun: 3, choice: 'Stop the hooks before they have you, or get at the archers while they are still in one bunch.', why: 'The same eight standing still were rated 1, because the opening spells beat half of them. Coming at the player they should be a step harder: the careful script won 8 of 8 for 0.4 health bars, but one without a ward lost 5 of 8 to the archers.' },
+      groups: [{ who: [['grabber', -15.5, -0.7], ['grabber', -15.5, 0.7], ['goblin', -15.5, -2.2], ['goblin', -15.5, 2.2], ['archer', -18, -2.5], ['archer', -18, -0.8], ['archer', -18, 0.8], ['archer', -18, 2.5]] }],
+      guess: { looks: 3, hard: 2, fun: 3, choice: 'Stop the hooks before they have you, or get at the archers while they are still in one bunch.', why: 'The same eight standing still were rated 1, because the opening spells beat half of them. Coming at the player they should be a step harder: the careful script won 12 of 12 for half a health bar, one without a ward lost 4, nearly all to the archers.' },
     },
   ],
 };

@@ -43,11 +43,11 @@ export function withOpenGround(def: RoomDef): RoomDef {
   // The outline runs along the edges between floor and rock: what lies clear of the opened ground stays as it was, the rest is drawn again.
   const apart = ([x1, y1, x2, y2]: Seg): boolean => !boxes.some(([a, b, c, d]) => cx(Math.max(x1, x2)) >= a && cx(Math.min(x1, x2)) <= c && cy(Math.max(y1, y2)) >= b && cy(Math.min(y1, y2)) <= d);
   const outline = def.rock.slice(0, cliffs), kept = outline.filter(apart);
-  /** Edges between cells, down or across the grid, by line and then by cell. */
-  const edges = new Set<string>(), key = (down: boolean, line: number, cell: number): string => `${down ? 'd' : 'a'}${line},${cell}`;
+  /** Edges between cells that are outline: down the grid (0) and across it (1), by line and then by cell. */
+  const edges = [new Uint8Array((gw + 1) * gh), new Uint8Array((gh + 1) * gw)], spot = (down: boolean, line: number, cell: number): number => line * (down ? gh : gw) + cell;
   const free = (i: number, j: number): boolean => terrain[j]?.[i] === '.';
   const isEdge = (down: boolean, line: number, cell: number): boolean => (down ? free(line - 1, cell) !== free(line, cell) : free(cell, line - 1) !== free(cell, line));
-  const add = (down: boolean, line: number, cell: number): void => { if (isEdge(down, line, cell)) edges.add(key(down, line, cell)); };
+  const add = (down: boolean, line: number, cell: number): void => { if (isEdge(down, line, cell)) edges[down ? 0 : 1][spot(down, line, cell)] = 1; };
   for (const s of outline) {
     if (apart(s)) continue;
     const [x1, y1, x2, y2] = s, down = x1 === x2, line = down ? cx(x1) : cy(y1), from = down ? cy(Math.min(y1, y2)) : cx(Math.min(x1, x2)), to = down ? cy(Math.max(y1, y2)) : cx(Math.max(x1, x2));
@@ -59,10 +59,11 @@ export function withOpenGround(def: RoomDef): RoomDef {
   }
   const drawn: Seg[] = [], X = (i: number): number => i * CELL - def.w / 2, Y = (j: number): number => j * CELL - def.h / 2;
   const run = (down: boolean, lines: number, cells: number): void => {
+    const at = edges[down ? 0 : 1];
     for (let l = 0; l <= lines; l++) for (let c = 0; c < cells; c++) {
-      if (!edges.has(key(down, l, c))) continue;
+      if (!at[spot(down, l, c)]) continue;
       const from = c;
-      while (edges.has(key(down, l, c + 1))) c++;
+      while (c + 1 < cells && at[spot(down, l, c + 1)]) c++;
       drawn.push(down ? [X(l), Y(from), X(l), Y(c + 1)] : [X(from), Y(l), X(c + 1), Y(l)]);
     }
   };

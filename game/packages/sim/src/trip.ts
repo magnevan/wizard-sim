@@ -1422,7 +1422,7 @@ function idles(w: World, i: number, x: number, y: number): Rest {
   // (one who was driven far off goes back whatever the time)
   if (len(bx - x, by - y) > of.roams + 1.5) return [x, y, of.pace, 0];
   // (whoever has got there stays until they are shoved well off it: a brute strolling past had them step and stop every tick)
-  const there = len(b.vx[i], b.vy[i]) > 0.05 ? 0.4 : 1;
+  const there = len(b.vx[i], b.vy[i]) > 0.05 ? 0.4 : 0.7;
   if (out && into < beat * 0.6 && len(bx - tx, by - ty) > there && clearWay(w, bx, by, tx, ty)) return [tx, ty, of.pace, 0];
   let near: number = of.talks, face = chance(w, i, n * 5 + (into < beat * 0.8 ? 5 : 6));
   if (a < 0.6) workAdd('idle mates', MAX_BODIES - MAX_SEATS);

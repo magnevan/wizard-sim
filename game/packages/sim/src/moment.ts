@@ -36,6 +36,8 @@ export const MOMENTS = {
   calls: { id: 11, clip: '', s: 4.4 }, strikes: { id: 12, clip: '', s: 4.2 }, whole: { id: 13, clip: '', s: 5.2 },
   /** Nobody carries the gang's chief any more, and he hasn't noticed; and he looks round at a whole village (chair.ts). */
   hangs: { id: 14, clip: 'sit', s: 4.3 }, village: { id: 15, clip: 'get-up', s: 5.2 },
+  /** Vidar's class sees the village slide, and he saws on; it runs, and he calls after it; and his staff breaks (class.ts). */
+  slides: { id: 19, clip: 'looks', s: 5 }, runs: { id: 20, clip: 'shouts', s: 4 }, staffBreaks: { id: 21, clip: 'breaks', s: 4 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES: MomentName[] = [];

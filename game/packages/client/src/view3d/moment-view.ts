@@ -2,7 +2,7 @@
  * What a moment of a big fight looks like (sim moment.ts): the camera goes in on whoever acts, dark bars close in from above and
  * below, the edges of the picture and the runes fade, and everybody but them stands as if time had stopped. A small line says how to go on.
  */
-import { MAX_SEATS, SIM_HZ, chairNow, deerNow, markerOf, moment, oathNow, type MomentName, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, SIM_HZ, chairNow, classNow, deerNow, markerOf, moment, oathNow, type MomentName, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
 /** u up the screen from their feet that it looks at, s in and back out, and s before the end that it starts back, so that the view is yours again as time goes on. */
@@ -19,8 +19,11 @@ const OVER = { from: 1.9, takes: 0.6 };
 const GOES: Partial<Record<MomentName, { from: number; to: number; at: number; takes: number; look: (w: World) => readonly [Spot, Spot, number] }>> = {
   calls: { from: 0.45, to: 1.12, at: 2.1, takes: 1, look: stones }, strikes: { from: 0.5, to: 0.95, at: 2.25, takes: 0.7, look: stones }, whole: { from: 0.45, to: 0.8, at: 2.5, takes: 1.1, look: (w) => { const [him, to, up] = stones(w); return [him, { x: (him.x + to.x) / 2, y: (him.y + to.y) / 2 }, up]; } },
   hangs: { from: 0.48, to: 0.48, at: 2.4, takes: 0.8, look: (w) => { const [to] = chair(w), c = chairNow(w) ?? to; return [{ x: c.x, y: c.y }, to, 1]; } }, village: { from: 0.38, to: 0.58, at: 0.9, takes: 1.2, look: chair },
+  slides: { from: 0.95, to: PULL, at: 2.5, takes: 0.6, look: mine },
 };
 interface Spot { x: number; y: number }
+/** The village under the mine, as the hill goes over it, and then Vidar, sawing on. (It lies far below the crystal's floor, so the view aims further south than it is.) */
+function mine(w: World): readonly [Spot, Spot, number] { const c = markerOf(w.def, 'crystal-0') ?? { x: 0, y: 0 }, v = classNow(w)?.vidar ?? -1; return [{ x: c.x, y: c.y + 41 }, v < 0 ? c : { x: w.bodies.x[v], y: w.bodies.y[v] }, LOOK.up]; }
 function stones(w: World): readonly [Spot, Spot, number] { const him = deerNow(w, 0), mid = markerOf(w.def, 'stag') ?? him; return [him, { x: (him.x + mid.x * 2) / 3, y: (him.y + mid.y * 2) / 3 }, 2.3]; }
 function chair(w: World): readonly [Spot, Spot, number] { const c = chairNow(w), at = c && c.chief >= 0 ? { x: (c.x + w.bodies.x[c.chief]) / 2, y: (c.y + w.bodies.y[c.chief]) / 2 } : { x: 0, y: 0 }; return [at, at, 1.8]; }
 /** Each bar's share of the height, and s after which the line shows. */

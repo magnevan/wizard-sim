@@ -1362,6 +1362,8 @@ vec3 groundArena(sampler2D t, float tile, vec2 p) {
   c = mix(c, vec3(0.6, 0.55, 0.5) * sf.z, sf.y);
   return c;
 }
+// A quarry's stone where the land is chalk (land-look.ts): the same light and dark, in off-white; a bench's top is the cleaner
+vec3 inChalk(vec3 c, float bench) { if (abs(grLand - 1.0) > 0.5) return c; float l = dot(c, vec3(0.3, 0.59, 0.11)) / mix(0.31, 0.42, bench); return mix(vec3(0.25, 0.23, 0.215), mix(vec3(0.62, 0.59, 0.53), vec3(0.72, 0.69, 0.62), bench), clamp(l * 0.92, 0.0, 1.25)); }
 // A quarry's floor (mat "quarry", the sand's tile t): pale stone dust trodden flat over rock, darker where wagons go, with
 // their ruts (the dirt map's A: distance to the nearest / 2), and chips of the pale stone banked at the walls' feet
 // (why: code/2026-12-24-worked-stone)
@@ -1390,7 +1392,7 @@ vec3 groundQuarry(sampler2D t, float tile, vec2 p) {
   vec3 chip = vec3(0.62, 0.43, 0.27);
   c = mix(c, chip * (0.72 + 0.35 * lwH(floor(p / 0.85) + 35.0)) * s1.z, s1.y);
   c = mix(c, chip * (0.7 + 0.3 * lwH(floor(p / 0.34) + 3.0)) * s2.z, s2.y * 0.85);
-  return c;
+  return inChalk(c, 0.0);
 }
 // A bench's top (mat "quarry-bench", its stone's tile c): cut clean and level, paler and cooler than the floor, with no dust to
 // speak of; a drift of it against the walls, and faint straight traces of the saw
@@ -1408,7 +1410,7 @@ vec3 groundBench(vec3 c, vec2 p) {
   c *= mix(vec3(1.0), vec3(0.84, 0.79, 0.77), foot);
   vec3 s = grStones(p, 0.5, 0.05 + 0.4 * foot, 0.1, 9.0, 0.35);
   c *= s.x;
-  return mix(c, vec3(0.72, 0.52, 0.34) * (0.75 + 0.3 * lwH(floor(p / 0.5) + 3.0)) * s.z, s.y);
+  return inChalk(mix(c, vec3(0.72, 0.52, 0.34) * (0.75 + 0.3 * lwH(floor(p / 0.5) + 3.0)) * s.z, s.y), 1.0);
 }
 // Fallen leaves: small flat ovals in dry browns, rust and olive, scattered in a jittered grid of 0.2 u with chance dens,
 // each turned at random with a faint shadow on its far side. Returns (colour, coverage).

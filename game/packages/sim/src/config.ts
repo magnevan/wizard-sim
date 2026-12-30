@@ -41,6 +41,8 @@ export const RUNES = {
   regen: 0.6,
   /** An empty pool (under a whole rune) takes this many shares of R; every other pool that isn't full takes one (world.ts regenRate). */
   emptyShare: 2,
+  /** Seconds after you and an enemy last hit each other that you count as fighting (fighting.ts): only then do queued runes come back before their cast, and otherwise Concentration comes back faster (CASTING.concQuiet). 0: never. */
+  fightFor: 5,
   /** Survive starts weak: this many runes per element (Concentration: that many times CASTING.concPerRune; Bindings: CASTING.surviveBindings). */
   surviveStart: 2,
 };
@@ -97,7 +99,7 @@ export const CASTING = {
   concMax: 100,
   /** Concentration regained a second, its own pool apart from the rune budget (full in 20 s). why: design/2026-12-27-concentration-comes-back-slower */
   concRegen: 5,
-  /** The same in a quiet stretch (quiet.ts): nobody of the party has an enemy near or was hurt a moment ago. why: design/2026-12-29-concentration-comes-back-fast-in-the-quiet */
+  /** The same while you aren't fighting (fighting.ts, RUNES.fightFor). why: design/2026-12-30-one-test-for-a-fight */
   concQuiet: 15,
   /** One old Shield rune is this much Concentration, so the drain rates (STRUCT.idleDrain...) keep their feel. */
   concPerRune: 25,
@@ -652,7 +654,7 @@ export const ARENA = { w: 24, h: 16 } as const;
 export const CELL = 0.5;
 
 /**
- * A quiet stretch (quiet.ts; Concentration comes back faster in one, CASTING.concQuiet): no living enemy within `near` u of any wizard (about three quarters of the screen's width), and
+ * A quiet stretch (quiet.ts), which a lost connection goes by: no living enemy within `near` u of any wizard (about three quarters of the screen's width), and
  * nobody hurt for `unhurt` s. A returning player less than `stays` u from where they were left isn't moved; one whose spot
  * is taken stands `beside` u from it, or twice that.
  */

@@ -7,7 +7,7 @@
  * its element, or else to the last spell; a weapon's swings are no casts, so they too count for a spell. Damage counts past death.
  * why: code/2026-12-25-live-game-master
  */
-import { EV, KEYED_EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, SIM_HZ, concMax, elementName, fullMask, queuedOf, runeMax, runeRate, standsBy, type SimEvent, type World } from '@wizard-sim/sim';
+import { EV, KEYED_EL, KIND, MAX_BODIES, MAX_SEATS, N_EL, SIM_HZ, concMax, elementName, fullMask, poolCap, queuedOf, runeMax, runeRate, standsBy, type SimEvent, type World } from '@wizard-sim/sim';
 
 import { DRY, FightLine, kindName } from './fight-line';
 
@@ -81,9 +81,10 @@ export class PlayerTally {
       if (this.had) {
         if (now[k] < 1 && this.had[k] >= 1) notes.push(`${DRY}${elementName(id)}`);
         const gone = this.had[k] - now[k] + this.grows[k];
-        if (gone > PAID || (turned && gone < -PAID)) this.spent[k] += gone;
+        const most = runeMax(w, s, id), spare = !turned && this.had[k] > most + PAID && Math.abs(now[k] - most) < PAID; // (runes that came back behind the queue, gone with a cancel or the fight's end)
+        if ((gone > PAID && !spare) || (turned && gone < -PAID)) this.spent[k] += gone;
       }
-      this.grows[k] = Math.min(runeRate(w, s, id, full) / SIM_HZ, Math.max(0, runeMax(w, s, id) - now[k]));
+      this.grows[k] = Math.min(runeRate(w, s, id, full) / SIM_HZ, Math.max(0, poolCap(w, s, id) - w.seats.runes[s * N_EL + k]));
     }
     this.had = now;
     return notes;

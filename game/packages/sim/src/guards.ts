@@ -50,6 +50,7 @@ import { siphonTarget } from './held';
 import { isRockHit, payloadDamage, wallAt, wardResist } from './walls';
 import { EV, GUARD, GUARD_NAME, KIND, MAX_SEATS, PF, ZONE, alive, hopSafe, inWay, mendable, trialSword, type World } from './world';
 import { helped } from './worn';
+import { healedInFight } from './fighting';
 
 /** Resistance columns. */
 export const RES = { physical: 0, fire: 1, cold: 2, lightning: 3, arcane: 4 } as const;
@@ -394,7 +395,7 @@ function healAround(w: World, i: number, amount: number, event: boolean, self = 
     if ((j === i && !self) || b.kind[j] !== KIND.wizard || !mendable(w, j) || b.team[j] !== b.team[i]) continue;
     if (j !== i && (len(b.x[j] - cx, b.y[j] - cy) > ARMS.leafRange || walledOff(w, cx, cy, b.x[j], b.y[j]))) continue;
     w.tally?.heal(w, j, i, Math.max(0, Math.min(amount, b.maxHp[j] - b.hp[j])), null, 'guard');
-    b.hp[j] = Math.min(b.maxHp[j], b.hp[j] + amount); helped(w, j, i);
+    b.hp[j] = Math.min(b.maxHp[j], b.hp[j] + amount); helped(w, j, i); healedInFight(w, i, j);
     if (event) w.events.push({ tick: w.clock[0], kind: 'heal', who: j, src: i, x: b.x[j], y: b.y[j], amount, look: EL.life });
   }
 }

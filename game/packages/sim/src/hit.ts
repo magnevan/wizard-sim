@@ -23,6 +23,7 @@ import { nextFloat } from './rng';
 import { BURN } from './tally';
 import { EV, KIND, MAX_SEATS, PU, WARD, hopSafe, isApart, normalHp, shapes, sinkOf, sinking, stackOf, wearPlace, type World } from './world';
 import { helped } from './worn';
+import { healedInFight, metInFight } from './fighting';
 
 export interface HitOpts {
   /** Multiplier on everything (channels pass DT x rate, charge and spread pass their share). */
@@ -135,6 +136,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   if (w.mode.share && !o.heal) { const k = w.mode.share(w, t, o.source, els, at, o.scale, o.spell); if (k !== 1) o = { ...o, scale: o.scale * k }; }
   if (b.downed[t] && sinkOf(w) && !(o.heal && sinking(w, t))) return 0; // below zero nothing makes it worse but time, and once out nothing helps
   if (isApart(w, t)) return 0;
+  if (!o.heal) metInFight(w, o.source, t);
   if (b.kind[t] === KIND.ally && ARCHETYPES[b.arch[t]].shrugs) { if (!o.heal) b.lastHit[t] = w.clock[0]; return 0; }
   const ss = o.statusScale ?? 1;
   const tick = w.clock[0];
@@ -197,7 +199,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
     const amount = COMBAT.healPerLife * life * o.scale;
     w.tally?.heal(w, t, src, Math.max(0, Math.min(amount, b.maxHp[t] - b.hp[t])), { els, at, spell: o.spell, arm: o.arm });
     b.hp[t] = Math.min(b.maxHp[t], b.hp[t] + amount);
-    helped(w, t, src);
+    helped(w, t, src); healedInFight(w, src, t);
     // Water in a heal douses, and its push shoves back only enemies (the Rescue spray clears space); Cold cools the burning
     if (water) { douse(w, t); if (o.source >= 0 && b.team[t] !== b.team[o.source]) addKnock(w, t, o.dirX, o.dirY, o.push * water * ss); }
     if (cold) b.burn[t] = 0;

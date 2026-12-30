@@ -48,6 +48,7 @@ import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
 import { possessed } from './possess';
+import { metInFight } from './fighting';
 import { ORDER } from './director';
 import { aimSpot, hiddenFrom, veilWork } from './veil';
 import { HURL, hurlPace, hurlWork, tickHurls } from './hurl';
@@ -173,6 +174,7 @@ function setAi(w: World, i: number, state: number): void { const b = w.bodies; b
 export function strike(w: World, src: number, t: number, dmg: number, knock: number, dx: number, dy: number, burn?: readonly [number, number]): void {
   const b = w.bodies, s = w.seats;
   if (possessed(w, t) || hopSafe(w, t) || w.mode.unhurt?.(w, t)) return; // a blow at a fixture (possess.ts), or at a wizard mid-hop: nothing lands
+  metInFight(w, src, t);
   let d = dmg;
   // A conjured guard (guards.ts): a parry or a Bulwark block stops the blow; resistance cuts it.
   if (t < MAX_SEATS && s.guard[t]) {

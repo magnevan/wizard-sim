@@ -198,7 +198,7 @@ export class ClassView {
     this.front = new THREE.Mesh(fan, this.frontMat); this.front.visible = false; this.front.renderOrder = 4; this.front.frustumCulled = false; this.front.raycast = () => {};
     const { geo, ends } = cracks((x, z) => z > -9.4 && z < 18 && Math.abs(x) < 17, 0.12, 14), dark2 = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); moodLit(dark2);
     this.floor = new THREE.Mesh(geo, dark2); this.opens = ends; this.floor.receiveShadow = true; this.floor.raycast = () => {}; this.group.add(this.floor);
-    this.gash = new THREE.Mesh(cracks((_, z) => Math.abs(z) < 9, 0.34, 22).geo, dark2); this.gash.receiveShadow = true; this.gash.raycast = () => {}; this.group.add(this.gash);
+    this.gash = new THREE.Mesh(cracks((_, z) => Math.abs(z) < 9, 0.24, 15).geo, dark2); this.gash.receiveShadow = true; this.gash.raycast = () => {}; this.group.add(this.gash);
     // the bell hangs in a frame of two posts
     const wood = lit('#7a5636'), put = (w: number, h: number, x: number, y: number): void => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.16), wood); m.position.set(x, y, 0); m.castShadow = m.receiveShadow = true; m.raycast = () => {}; this.bell.add(m); };
     put(0.16, 2.3, -0.55, 1.15); put(0.16, 2.3, 0.55, 1.15); put(1.5, 0.18, 0, 2.3); this.swings.position.y = 2.12; this.swings.scale.setScalar(1.5); this.bell.add(this.swings);
@@ -327,11 +327,12 @@ export class ClassView {
     if (!f) return;
     const [x, y] = drawnAt(i), here = ground(x, y).clone(), saws = d.move === 'saws' || d.move === 'looks';
     const on = (o: THREE.Object3D, bone: string): void => { hands.boneAt(i, bone)?.matrixWorld.decompose(o.position, o.quaternion, W); };
-    if (saws) { on(this.saw, 'held'); this.staff.position.copy(ground(x - 1.1, y + 0.7)); this.staff.position.y += 1.05; this.staff.rotation.set(0, 0, 0.12); const c = this.crystal.position; this.kerf.visible = this.crystal.visible; this.kerf.position.set(c.x - 0.44, this.saw.position.y + 0.2, c.z); for (let j = 0; j < 8; j++) { const u = (t * 1.4 + hash(j)) % 1; W.set(c.x - 0.85 - 0.5 * hash(j + 4) * u, this.saw.position.y - 2.4 * u * u * 0.5, c.z + (hash(j * 3) - 0.3) * 0.9); if (W.y > c.y) this.drop(W, 0.03 + 0.02 * hash(j), '#e9b663'); } }
+    if (saws) { on(this.saw, 'held'); this.staff.position.copy(ground(x - 1.1, y + 0.7)); this.staff.position.y += 1.05; this.staff.rotation.set(0, 0, 0.12); const c = this.crystal.position; this.kerf.visible = this.crystal.visible; this.kerf.position.set(c.x - 0.44, this.saw.position.y + 0.34, c.z); for (let j = 0; j < 8; j++) { const u = (t * 1.4 + hash(j)) % 1; W.set(c.x - 0.85 - 0.5 * hash(j + 4) * u, this.saw.position.y - 2.4 * u * u * 0.5, c.z + (hash(j * 3) - 0.3) * 0.9); if (W.y > c.y) this.drop(W, 0.03 + 0.02 * hash(j), '#e9b663'); } }
     else { on(this.staff, 'held'); this.saw.position.copy(ground(x + 0.4, y + 0.9)); this.saw.position.y += 0.08; this.saw.rotation.set(Math.PI / 2, 0, 0.9); }
     if (broken) this.halves.children.forEach((o) => on(o, o.name === 'top' ? 'held-top' : 'held'));
     this.staff.updateMatrixWorld(true);
     const top = V.set(0, 1.5, 0).applyMatrix4(this.staff.matrixWorld).clone();
+    if (q.does === KNOWS.glow && q.phase === CLASS_PHASE.all) { top.setFromMatrixPosition(this.staff.matrixWorld); top.y += 0.75; }   // (he holds the staff level over him: it gathers above it)
     // what he is warded against goes round him, in splinters
     if (q.phase === CLASS_PHASE.all && q.ward && q.does !== KNOWS.spent) for (let k = 0; k < 5; k++) { const a = t * 1.6 + (k / 5) * Math.PI * 2; W.set(here.x + Math.cos(a) * 0.95, here.y + 1.15 + 0.25 * Math.sin(t * 2 + k * 2), here.z + Math.sin(a) * 0.95); this.drop(W, 0.1, EL_COL[q.ward] ?? '#fff'); }
     if (q.self && q.selfT < CLASS.himself.winds) this.glow(top, CHIP[q.self], 14 * smooth(q.selfT / CLASS.himself.winds), 7, 1.6);

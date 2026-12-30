@@ -405,7 +405,7 @@ export const CROWDS: readonly Crowd[] = [
   {
     id: 'calm-arvid', caught: [], calm: true, stays: true, cast: [ARVID], names: ['Arvid'], when: 'before',
     first: [[{ by: A, text: "She said she'd be home for supper. On Sunday. It's Thursday.", secs: 4.4 }, { by: A, text: 'Some nice people wanted a mason to look at a hole. So I went up and asked. They were very kind. They gave me a hat.', secs: 5.8 }]],
-    tells: [{ stop: 'pit', say: { by: A, text: "It's {way} of here. You can't miss it. It never gets dark up there now. Her name's Ragna.", secs: 5, does: D.points } }],
+    tells: [{ stop: 'pit', say: { by: A, text: "It's {way} of here. Follow their banners. It never gets dark up there now. Her name's Ragna.", secs: 5, does: D.points } }],
     else: { by: A, text: 'Mind {place}, {way} of here.', secs: 3, does: D.points }, gift: [],
     words: ["I've laid the table. I lay it every evening.", "It's a warm hat. I don't know what it's for.", "She does like to finish a job."],
   },

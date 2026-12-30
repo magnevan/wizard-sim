@@ -103,7 +103,7 @@ prune();
 /** u by road from the start to every crossing; and every road runs away from it, so a stop's low side is the one the party is likely to come from. */
 function measure() {
   for (const n of nodes) n.far = n === start ? 0 : Infinity;
-  for (let again = true; again;) { again = false; for (const e of edges) { const long = (e.pts.length - 1) * 2; for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) if (a.far + long < b.far - 0.01) { b.far = a.far + long; again = true; } } }
+  for (let again = true; again;) { again = false; for (const e of edges) { const long = (e.pts.length - 1) * 2; for (const [a, b] of [[e.a, e.b], [e.b, e.a]]) if (a.far + long < b.far - 0.01) { b.far = a.far + long; b.from = e; again = true; } } }
   for (const e of edges) if (e.a.far > e.b.far) { [e.a, e.b] = [e.b, e.a]; e.pts.reverse(); }
 }
 measure();
@@ -389,7 +389,7 @@ const nodeFree = (p, r) => nodes.every((n) => dist(at2(n), p) > r + 6);
 /** Can stop `id` lie at point i of road e: off the ramps, the water and the crossings, and clear of every other stop (`apart` u between their middles) and every other road? */
 function room(id, e, i, apart = APART) {
   const s = spotOn(id, e, i), c = [s.x, s.y], half = (s.r + 8) / 2;
-  if (i - half < 3 || i + half > e.pts.length - 4 || s.far < 60) return null;
+  if (i - half < 3 || i + half > e.pts.length - 4 || s.far < 60 || early(id, e, i)) return null;
   if (id === 'hold' && Math.abs(s.ux) < 0.85) return null; // (its gate looks down the screen, so the road has to run across it)
   if (s.on !== undefined && PLACES[id].on === 'slope') { if (!e.ramps.some((r) => r.to > r.from && Math.abs(r.i + Math.round((s.r + LEN / 2 - 6) / 2) - i) < 3)) return null; } else if (e.ramps.some((r) => Math.abs(r.i - i) * 2 < s.r + LEN / 2 + 6)) return null;
   if (ramps.some((r) => r.e !== e && dist([r.x, r.y], c) < s.r + LEN) || decks.some((d) => dist([d.x, d.y], c) < s.r + d.half * 2 + 2) || !nodeFree(c, s.r)) return null;
@@ -418,10 +418,27 @@ const nearestTo = (ids, want, slack, ok = () => true) => {
   for (const { e, i, d } of slots.map((q) => ({ ...q, d: Math.abs(share(...q.e.pts[q.i]) - want) })).filter((q) => q.d < slack && ok(...q.e.pts[q.i])).sort((a, b) => a.d - b.d)) for (const id of ids) { const s = used.has(id) ? null : room(id, e, i); if (s) { used.add(id); spots.push(s); return true; } }
   return false;
 };
+/** The roads from the start to road e, the last one first; none if that isn't known. */
+const wayTo = (e) => { const all = []; for (let q = e; q; q = q.a === start ? null : q.a.from) { if (!edges.includes(q) || all.includes(q)) return []; all.push(q); } return all; };
+/** The spare sun is met in its order, on the way to its pit: Arvid, then those with the spade (u from the start: at the least, at best), and the wagon this much further on at the least. The party would else fight the cult before anybody has told them of it. why: design/2026-12-30-the-spare-sun-on-a-land */
+const FIRST = { spade: [110, 170], wagon: 45 }, farOn = (q) => q.e.a.far + q.i * 2, toPit = trouble.name === 'cult' ? wayTo(cause.e) : [];
+function layCult() {
+  const on = slots.filter((q) => toPit.includes(q.e) && farOn(q) > FIRST.spade[0]);
+  for (const q of [...on].sort((a, b) => Math.abs(farOn(a) - FIRST.spade[1]) - Math.abs(farOn(b) - FIRST.spade[1]))) {
+    const s = room('pickets', q.e, q.i); if (!s) continue;
+    used.add('pickets'); spots.push(s);
+    if (tryAt(() => ['haulers'], on.filter((o) => farOn(o) > s.far + FIRST.wagon).sort((a, b) => farOn(a) - farOn(b)))) return true;
+    used.delete('pickets'); spots.pop();
+  }
+  return false;
+}
+/** Would a fight with the cult at point i of road e come too early: before the spade, or on the way there before the wagon? */
+function early(id, e, i) { if (trouble.name !== 'cult' || (id !== 'procession' && id !== 'circle')) return false; const far = e.a.far + i * 2, [spade, wagon] = ['pickets', 'haulers'].map((q) => spots.find((s) => s.id === q)); return !!wagon && far < (toPit.includes(e) ? wagon : spade).far; }
 // the stop that makes it this trouble, before any other. With no room for it the land has another that comes from the same place, or else goes without
 let furrow = null; // (that one's places are laid all at once, round the way from the bell to the farm)
 const layFurrow = () => (furrow = planFurrow({ edges, decks, slots, start, hubs, village: PLACES.village.r, camp: cause, room, take: (s) => { used.add(s.id); spots.push(s); }, drop: (s) => { used.delete(s.id); spots.splice(spots.indexOf(s), 1); } }));
-trouble = [trouble, ...dealt.filter((t) => t.name !== trouble.name && t.cause === trouble.cause && `${t.tracks}` === `${trouble.tracks}`)].find((t) => (t.name === 'furrow' ? layFurrow() : !t.must || nearestTo([t.must], REACH / 3, (REACH * 2) / 3 + 0.06))) ?? trouble;
+trouble = [trouble, ...dealt.filter((t) => t.name !== trouble.name && t.cause === trouble.cause && `${t.tracks}` === `${trouble.tracks}`)].find((t) => (t.name === 'furrow' ? layFurrow() : t.name === 'cult' ? layCult() : !t.must || nearestTo([t.must], REACH / 3, (REACH * 2) / 3 + 0.06))) ?? trouble;
+if (trouble.name === 'cult' && !used.has('pickets')) throw new Error('no place for those with the spade and the wagon on the way to the pit');
 if (trouble.name === 'furrow' && !furrow) throw new Error('no room for the long furrow');
 // the village nearest to it has it worst, the others are at peace
 [...hubs].sort((a, b) => share(a.x, a.y) - share(b.x, b.y)).forEach((h, k) => { h.id = [trouble.hub, 'calm', 'calm2'][k]; h.robbed = !k && trouble.name === 'taking'; });
@@ -448,7 +465,7 @@ const inWood = (e, i, more = 0) => !!wood && e === wood.e && i >= wood.a - more 
 // those who belong to the trouble, each as far from where it comes from as its turn says, or as near to that as there is room; whoever finds none within SLACK of it isn't here
 const SLACK = 0.2, us = trouble.roads.filter((q) => q !== 'bridge');
 // (those who want a slope first: there are fewest places for them)
-for (const id of us.filter((q) => PLACES[q].on === 'slope')) nearestTo([id], REACH / 2, REACH / 2);
+for (const id of us.filter((q) => PLACES[q].on === 'slope')) if (!used.has(id)) nearestTo([id], REACH / 2, REACH / 2);
 {
   const rest = us.filter((q) => !used.has(q));
   rest.forEach((_, k) => { const left = rest.filter((q) => !used.has(q)); if (left.length) nearestTo(left, farFor(k, rest.length), SLACK, (x, y) => share(x, y) < REACH + 0.06); });
@@ -731,7 +748,10 @@ const HALF = { 'barge-hall': [3.8, 1.8] };
 const halfOf = (name) => (HALF[name] ??= (() => { const b = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'kit', 'buildings', `${fileOf(name)}.building.json`), 'utf8')), half = (k) => { const v = b.volumes.flatMap((q) => q.poly.map((p) => p[k])); return +((Math.max(...v) - Math.min(...v)) / 2 * b.cell * U + 0.4).toFixed(2); }; return [half(0), half(1)]; })());
 const BEARING = { N: 0, E: 90, S: 180, W: 270 };
 function plan(building, x, y, turn) { const [w, d] = halfOf(building), a = ((BEARING[turn] ?? turn) * Math.PI) / 180, f = [Math.sin(a), -Math.cos(a)], out = []; for (const i of [-1, -0.5, 0, 0.5, 1]) for (const j of [-1, -0.33, 0.33, 1]) out.push([x + f[0] * d * j - f[1] * w * i, y + f[1] * d * j + f[0] * w * i]); return out; }
+/** On the spare sun's land the cult's banner stands only at its pit and by a road on the way there, clearly nearer to that than to any other: whoever sees one follows it. */
+const misleads = (x, y) => { if (trouble.name !== 'cult' || dist([x, y], [cause.x, cause.y]) < cause.r + 10) return false; const [on, off] = [true, false].map((q) => Math.min(...edges.filter((e) => toPit.includes(e) === q).flatMap((e) => e.pts.map((p) => dist(p, [x, y]))))); return off < on + 3; };
 function put(piece, x, y, r, { turn = 'S', keep = 3.6, level: flat = clamp(r + 1, 2.4, 4), ...more } = {}) {
+  if (piece === 'dress.sun-banner' && misleads(x, y)) return false;
   const small = piece.startsWith('dress.'), house = piece.startsWith('house.'), ground = house || HALF[piece.slice(6)] ? plan(piece.slice(6), x, y, turn) : null;
   if (ground ? !ground.every((p) => clear(...p, 1.2) && even(...p, 1) && roadNear(...p) > (house ? 3.8 : 3) && trackNear(...p) > 3) : !clear(x, y, r) || !even(x, y, flat, small) || roadNear(x, y) < r * 0.8 + keep || (keep > 0 && trackNear(x, y) < r * 0.8 + 1.4)) return false;
   if ([[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([p, q]) => kindAt(x + p, y + q) === 'D')) return false; // (nothing on a bridge, nor in its walls)
@@ -901,10 +921,12 @@ if (TOLD.has(trouble.name)) {
   // (Arvid has laid the table for two before his house, and has stood by the road since Sunday. He and Ragna sit at it once it is over)
   if (trouble.name === 'cult') {
     if (!used.has('haulers')) throw new Error('no place for the wagon that takes the stones away');
+    // (on the way to the pit, before anybody who fights on it)
+    const soon = Math.min(...spots.filter((s) => toPit.includes(s.e) && !s.id.startsWith('calm')).map((s) => s.far - s.r - 16));
     const [wide, deep] = halfOf('croft'), YARD = 10.4;
     if (!order.some(({ e, i, p }) => {
       const { ux, off } = from(e, i);
-      if (Math.abs(ux) < 0.7 || !clear(...off(4.2, -3.6), 1) || !clear(...off(5.6, 1), 3) || !even(...off(YARD / 2 + 1), YARD / 2 + 1, false, 0.2)) return false;
+      if (!toPit.includes(e) || e.a.far + i * 2 > soon || Math.abs(ux) < 0.6 || !clear(...off(4.2, -3.6), 1) || !clear(...off(5.6, 1), 3) || !even(...off(YARD / 2 + 1), YARD / 2 + 1, false, 0.2)) return false;
       const n = off(1), face = [p[0] - n[0], p[1] - n[1]], turn = (Math.round(Math.atan2(face[0], -face[1]) * 180 / Math.PI) + 360) % 360;
       if (!put('house.croft', ...off(YARD + deep, -1), Math.max(wide, deep), { turn, look: builders, name: "Arvid and Ragna's house" })) return false;
       if (!put('dress.feast-table', ...off(6.2, 1.4), 1.9, { keep: 0.4, level: 2, turn: 'S', name: 'a table laid for two' })) throw new Error('no room for the table');
@@ -923,6 +945,8 @@ if (TOLD.has(trouble.name)) {
     if (!rise) throw new Error('no rise to see the sun from');
     mark('hill', ...rise.q); [[0.6, -3.2], [-0.4, -0.8], [0.5, 1.5], [-0.7, 3.8]].forEach(([a, b], k) => mark(`calm-hill-${k}`, rise.q[0] + a, rise.q[1] + b, 0.8)); taken.push([...rise.q, 4.4]);
     sides('calm-hill', cause.e.pts, rise.i); sides('calm-ragna', cause.e.pts, midOf(cause.e));
+    // (their banners at every crossing on the way from the start to the pit, on the road that goes there)
+    for (const e of toPit) if (![6, 5, 7, 8, 9, 11, 13].some((i) => [5, -5, 6.2, -6.2].some((o) => i < e.pts.length && put('dress.sun-banner', ...from(e, i).off(o), 1, { keep: 1.4, level: 1.2, turn: 'S' })))) throw new Error("no room for the banners on the way to the pit");
   }
   // (Morten's gate stands open, its bar laid along the verge, so that nobody has to stop for it: he and his two goblins are to one side of the post that is up the screen, which would hide them from behind. Sissel comes out by it, a little further on. Nobody is so near the start that they'd be there only once the party had gone by, nor so near a fight that it comes to them, where the land has room)
   const begins = first?.pts[0] ?? near[0]?.p, late = (q) => dist(q, begins) > 40;
@@ -1010,7 +1034,7 @@ layRoadside({
 });
 // what the trouble leaves lying by the roads: often close to where it comes from, less and less further off, and never where it doesn't reach
 {
-  const dice = Terrain.mulberry(Terrain.hashSeed(`${seed}/signs`)), signs = SIGNS[trouble.people];
+  const dice = Terrain.mulberry(Terrain.hashSeed(`${seed}/signs`)), signs = SIGNS[trouble.people].filter(([piece]) => trouble.name !== 'cult' || piece !== 'dress.sun-banner');
   let last = -1, laid = 0;
   for (const e of edges) if (!e.out) for (let i = 10; i < e.pts.length - 8; i += 13) {
     const [x, y] = e.pts[i], much = 1 - share(x, y) / REACH;

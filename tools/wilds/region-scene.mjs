@@ -778,6 +778,7 @@ const amongOld = (x, y) => { if (!wood) return false; for (let i = wood.a; i <= 
 if (TOLD.has(trouble.name)) {
   mark(`tale-${trouble.name}`, cause.x, cause.y);
   if (trouble.name === 'chief' && !used.has(trouble.must)) throw new Error('no place for Pots');
+  if (trouble.name === 'class') for (const q of ['waterclass', 'overlook']) if (!used.has(q)) throw new Error(`no place for ${q}`);
   if (trouble.name === 'taking' && !put('dress.name-book', cause.x - 2.7, cause.y - 3.9, 0.8, { keep: -1, level: 1, turn: 'S', live: true, name: 'the book of names' })) throw new Error('no place for his book');
   /** Where the party gets up again on either side of such a place (as `before-` and `behind-` above). */
   const sides = (stop, pts, i) => { mark(`before-${stop}`, ...pts[clamp(i - 13, 3, pts.length - 4)]); mark(`behind-${stop}`, ...pts[clamp(i + 13, 3, pts.length - 4)]); };

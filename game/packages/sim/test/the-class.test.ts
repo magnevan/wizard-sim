@@ -64,6 +64,16 @@ describe('the evening class on its land', () => {
     hold(w, m(w, 'solfrid'), 2); expect(nearClass(w, [0])).toBe(false); expect(now(w).vidar).toBe(-1); expect(w.bodies.kind.some((q, i) => q === KIND.enemy && rowOf(w, i) > 0)).toBe(false);
     hold(w, c, 3); expect(now(w).phase).toBe(CLASS_PHASE.place); expect(now(w).vidar).toBeGreaterThan(0);
   });
+  it('leaves a friend alone who is somewhere else on the land, and meets as many as are there', () => {
+    const w = land(2), c = crystal(w), b = w.bodies, far = m(w, 'solfrid'); hold(w, c, 2);
+    for (let t = 0; t < 60 * 40; t++) { for (const [s, at] of [[0, c], [1, far]] as const) { b.x[s] = at.x; b.y[s] = at.y; } b.hp[0] = b.maxHp[0]; step(w, inputs()); }
+    expect(now(w).phase).toBe(CLASS_PHASE.lesson); expect(b.hp[1]).toBe(b.maxHp[1]); expect(b.frozen[1]).toBe(0);
+  });
+  it('loses a class that a friend closes while you already stand by the mine', () => {
+    const w = land(2), c = crystal(w), b = w.bodies, p = m(w, 'waterclass'), near = { x: c.x, y: c.y + 22 };
+    const both = (secs: number, dy: number): void => { for (let t = 0; t < 60 * secs; t++) { b.hp[0] = b.maxHp[0]; b.hp[1] = b.maxHp[1]; b.x[0] = near.x; b.y[0] = near.y; b.x[1] = p.x; b.y[1] = p.y + dy; if (dy < 10) for (const i of of(w, 'waterclass')) b.hp[i] = 0; step(w, inputs()); } };
+    both(2, 30); expect(now(w).closed).toBe(0); both(20, 4); expect(stopPhase(w, 'waterclass')).toBe(STOP_PHASE.won); expect(now(w).closed).toBe(1 << ROW.water);
+  });
   it('starts the round again when everybody is down', () => {
     const w = land(), c = crystal(w); hold(w, c, 2); setClass(w, classSite(w), CLASS_PHASE.place); hold(w, c, 2);
     w.bodies.hp[0] = 0; for (let t = 0; t < 60 * 20 && (w.bodies.downed[0] || t < 60); t++) step(w, inputs());

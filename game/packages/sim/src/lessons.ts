@@ -22,8 +22,8 @@ import { looseArrow } from './enemies';
 import { len } from './geom';
 import type { Rest } from './mode';
 import { hit, hitOpts, spellPayload } from './payload';
-import { markerOf } from './room';
-import { taleEnded } from './folk';
+import { marker, taleEnded } from './folk';
+import type { MarkerDef } from './room';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, alive, type World } from './world';
@@ -51,6 +51,8 @@ export const LESSONS = {
 interface Lesson { readonly id: string; readonly row: number; readonly k: number }
 const CLASSES: readonly Lesson[] = [['waterclass', ROW.water], ['coldclass', ROW.cold], ['cliff', ROW.earth]].map(([id, row]) => ({ id: id as string, row: row as number, k: STOPS.findIndex((s) => s.id === id) }));
 const CLIFF = CLASSES[2];
+/** The crystal before a class; the road under the cliff has none. */
+const crystalOf = (w: World, c: Lesson): MarkerDef | undefined => (c === CLIFF ? undefined : marker(w, `${c.id}-crystal`));
 
 const phaseOf = (w: World, k: number): number => w.trip!.stops[k * STOP_SLOTS];
 /** SS.up of trip.ts: which crews of a stop have noticed. */
@@ -64,7 +66,7 @@ export const closedNow = (w: World): number => CLASSES.reduce((n, c) => (c !== C
 /** The crystals that stand out in the open yet: of which row, and where. */
 export function crystalsNow(w: World): { row: number; x: number; y: number }[] {
   if (!w.klass || !w.trip) return [];
-  return CLASSES.flatMap((c) => { const m = markerOf(w.def, `${c.id}-crystal`); return m && phaseOf(w, c.k) !== STOP_PHASE.won && !taleEnded(w) ? [{ row: c.row, x: m.x, y: m.y }] : []; });
+  return CLASSES.flatMap((c) => { const m = crystalOf(w, c); return m && phaseOf(w, c.k) !== STOP_PHASE.won && !taleEnded(w) ? [{ row: c.row, x: m.x, y: m.y }] : []; });
 }
 export interface Rod { /** The row it is of. */ readonly row: number; /** Spells left in it. */ readonly left: number; /** How far it is filled up again, 0 to 1: 0 for one who isn't at it. */ readonly fills: number }
 /** What the rod of a pupil along the roads has in it. */
@@ -104,7 +106,7 @@ export function lessonRest(w: World, i: number, lurks: (w: World, i: number) => 
     const by = nearestOf(w, i, c.k, [ARCH.brute, ARCH.carrier], 14);
     if (by >= 0) { const e = Math.max(1e-6, len(b.x[by] - b.x[t], b.y[by] - b.y[t])), ux = (b.x[by] - b.x[t]) / e, uy = (b.y[by] - b.y[t]) / e, side = own % 2 ? 0.8 : -0.8; return [b.x[by] + ux * 2.1 - uy * side, b.y[by] + uy * 2.1 + ux * side]; }
   } else if (!q.rod[i]) {
-    const m = markerOf(w.def, `${c.id}-crystal`);
+    const m = crystalOf(w, c);
     // (each at a side of their own, on the side the class is on)
     if (m) { const a = 0.25 + ((own % 5) - 2) * 0.09; return [m.x + cosTurns(a) * 1.7, m.y + sinTurns(a) * 1.7, 1.15]; }
   }
@@ -124,7 +126,7 @@ function aims(w: World, i: number, c: Lesson): boolean {
   const ux = (b.x[t] - b.x[i]) / (d || 1), uy = (b.y[t] - b.y[i]) / (d || 1), off = c === CLIFF ? 0 : ((w.trip!.place[i] % 3) - 1) * 0.7;
   q.tx[i] = b.x[t] - uy * off; q.ty[i] = b.y[t] + ux * off;
   // (the grabbers wait in the pond's bed, away from the crystal)
-  const m = c.row === ROW.water ? markerOf(w.def, `${c.id}-crystal`) : undefined;
+  const m = c.row === ROW.water ? crystalOf(w, c) : undefined;
   if (m) { const e = Math.max(1e-6, len(m.x - b.x[t], m.y - b.y[t])); q.tx[i] += ((m.x - b.x[t]) / e) * LESSONS.washes; q.ty[i] += ((m.y - b.y[t]) / e) * LESSONS.washes; }
   return true;
 }
@@ -141,7 +143,7 @@ function tickPupil(w: World, i: number, c: Lesson, room: number): void {
     return;
   }
   if (!q.rod[i]) {
-    const m = c === CLIFF ? undefined : markerOf(w.def, `${c.id}-crystal`);
+    const m = crystalOf(w, c);
     // (only at the crystal does it fill; whoever is hit there has to begin again)
     if (m && (len(b.x[i] - m.x, b.y[i] - m.y) > L.near || !canAct(w, i) || b.hp[i] < q.was[i])) { q.wait[i] = T(L.fills); q.was[i] = b.hp[i]; return; }
     if (m) b.face[i] = atan2Turns(m.y - b.y[i], m.x - b.x[i]);
@@ -157,7 +159,7 @@ function tickPupil(w: World, i: number, c: Lesson, room: number): void {
 function tickStands(w: World, near: number): void {
   const wl = w.walls, h = LESSONS.stand;
   for (const c of CLASSES) {
-    const m = markerOf(w.def, `${c.id}-crystal`);
+    const m = crystalOf(w, c);
     if (!m) continue;
     const mine: number[] = []; for (let k = 0; k < MAX_WALLS; k++) if (wl.type[k] === WALL.rock && wl.owner[k] === TERRAIN && len((wl.x1[k] + wl.x2[k]) / 2 - m.x, (wl.y1[k] + wl.y2[k]) / 2 - m.y) < h + 0.1) mine.push(k);
     const want = phaseOf(w, c.k) !== STOP_PHASE.won && !taleEnded(w) && nearestWizard(w, m.x, m.y)[1] < near;
@@ -195,9 +197,9 @@ function tickCliff(w: World, lurks: (w: World, i: number) => boolean): void {
   // the bell: with it come those who were late, and the chalk
   if (!(crewsUp(w, CLIFF.k) & 2)) return;
   const n = q.cliff[0]++;
-  if (n === 0) { const m = markerOf(w.def, 'cliff-2')!; w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: m.x, y: m.y, ev: EV.classBell }); }
+  if (n === 0) { const m = marker(w, 'cliff-2')!; w.events.push({ tick: w.clock[0], kind: 'note', who: -1, x: m.x, y: m.y, ev: EV.classBell }); }
   if (n < T(1.2) || (n - T(1.2)) % T(C.every)) return;
-  const time = Math.floor((n - T(1.2)) / T(C.every)), seats: number[] = [], m = markerOf(w.def, 'cliff')!;
+  const time = Math.floor((n - T(1.2)) / T(C.every)), seats: number[] = [], m = marker(w, 'cliff')!;
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && b.kind[s] === KIND.wizard && alive(w, s) && !b.downed[s] && len(b.x[s] - m.x, b.y[s] - m.y) < 24) seats.push(s);
   // (one by a wizard, one by one of theirs, and one between)
   const s = seats[time % Math.max(1, seats.length)], e = inIt[time % Math.max(1, inIt.length)] ?? s;
@@ -206,6 +208,14 @@ function tickCliff(w: World, lurks: (w: World, i: number) => boolean): void {
   at.forEach(([x, y, r], k) => { const a = (time * 0.382 + k * 0.33) % 1; q.falls[2 * k] = x + cosTurns(a) * r; q.falls[2 * k + 1] = y + sinTurns(a) * r; q.cliff[1 + k] = T(C.warns) + k * 9; });
 }
 
+/** Whoever has just been laid along the road belongs to their class from the start, with a full rod (class.ts sweeps away whoever is Vidar's). */
+export function tagPupils(w: World): void {
+  const q = w.klass!, b = w.bodies;
+  for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (!q.road[i] && !q.row[i] && b.kind[i] === KIND.enemy && b.arch[i] === ARCH.pupil) {
+    const c = CLASSES.find((l) => w.trip!.stop[i] === l.k + 1);
+    if (c) { q.road[i] = c.row; q.rod[i] = LESSONS.rod; q.wait[i] = T(0.5 + (w.trip!.place[i] % 4) * 0.7); }
+  }
+}
 /** Once a tick, on a land with these classes. */
 export function tickLessons(w: World, lurks: (w: World, i: number) => boolean, near: number): void {
   const q = w.klass!, b = w.bodies;
@@ -214,7 +224,6 @@ export function tickLessons(w: World, lurks: (w: World, i: number) => boolean, n
     const them: number[] = [];
     let casting = 0, wizards = 0;
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (living(w, i) && b.arch[i] === ARCH.pupil && w.trip!.stop[i] === c.k + 1) {
-      if (!q.road[i]) { q.road[i] = c.row; q.rod[i] = LESSONS.rod; q.wait[i] = T(0.5 + (w.trip!.place[i] % 4) * 0.7); }
       them.push(i); if (q.cast[i]) casting++;
     }
     if (!them.length) continue;
@@ -226,5 +235,5 @@ export function tickLessons(w: World, lurks: (w: World, i: number) => boolean, n
       if (!was && q.cast[i]) casting++;
     }
   }
-  if (CLIFF.k >= 0 && markerOf(w.def, 'cliff')) tickCliff(w, lurks);
+  if (CLIFF.k >= 0 && marker(w, 'cliff')) tickCliff(w, lurks);
 }

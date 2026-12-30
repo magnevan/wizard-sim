@@ -110,7 +110,7 @@ export const FOLK = { grave: [0, 1, 2, 5, 8, 9], glad: [6, 7, 10], idle: [3, 4],
 export const ESKIL = 18;
 /** Tormod's: the farmhand without his boots (client TRIP_FOLK). */
 const TORMOD = 19;
-/** Vidar's (class.ts), locked in his hut. */
+/** Vidar's (class.ts), who stands outside his hut. */
 export const VIDAR_FOLK = 20;
 const CHILD_SAYS = ['Is that a real staff?', "This is my helmet. It's a good one.", 'I was under the bed the whole time.'] as const;
 const VILLAGE_ELSE: Saying = { by: A, text: "If you're going {way}, look out for {place}.", secs: 4, does: D.points };

@@ -27,7 +27,7 @@ import { payloadDamage } from './walls';
 import { MOMENTS, moment, momentNow } from './moment';
 import { getUp } from './rally';
 import type { Rest } from './mode';
-import { allDown, forgetFalls, here, risesAlone } from './sink';
+import { allDown, forgetFall, here, risesAlone } from './sink';
 import { markerOf } from './room';
 import { spawnEnemy } from './spawn';
 import { castStructure } from './structures';
@@ -39,7 +39,7 @@ export const CLASS = {
   /** × his health (ARCHETYPES), pupils in a row, turrets, and how many late pupils may be about, for one to four wizards. */
   party: [1, 1.5, 1.9, 2.3] as Four, row: [2, 2, 3, 4] as Four, turrets: [1, 2, 2, 3] as Four, late: [2, 3, 4, 5] as Four,
   /** u from the crystal at which the fight begins, and at which nobody is there any more; s of that, and s of everybody down, till the round starts over; s after it is won until the room does. */
-  begins: 14, leaves: 34, away: 6, down: 2.5, won: 14,
+  begins: 14, leaves: 34, /** u from him that he and his class aim, on a land. */ reach: 45, away: 6, down: 2.5, won: 14,
   /** u between two of a row. */
   apart: 4,
   /** His Shield: its middle from the crystal's, how wide, of how many panes, and s it takes to stand again, in which it pushes whoever is inside out of it. */
@@ -102,6 +102,8 @@ const SAYS = { slides: 1, move: 2, row: 2, himself: 6, prepared: 7, broke: 8, si
 const STANDS = 3.2;
 
 const of = (list: Four, w: World): number => list[Math.max(0, Math.min(3, w.klass!.state[S.party] - 1))];
+/** Is seat s where he is? In the test room everybody is; on a land a friend can be fighting somewhere else. */
+const isHere = (w: World, s: number): boolean => !w.trip || len(w.bodies.x[s] - w.klass!.at[A.x], w.bodies.y[s] - w.klass!.at[A.y]) < CLASS.reach;
 const stands = (w: World, s: number): boolean => w.seats.active[s] === 1 && w.bodies.kind[s] === KIND.wizard && !w.bodies.downed[s] && w.bodies.hp[s] > 0;
 const living = (w: World, i: number): boolean => i >= MAX_SEATS && w.bodies.kind[i] === KIND.enemy && w.bodies.hp[i] > 0;
 const canAct = (w: World, i: number): boolean => !w.bodies.stun[i] && !w.bodies.frozen[i] && !w.bodies.down[i];
@@ -260,13 +262,13 @@ export function classSleeps(w: World, site: ClassSite): void {
 /** Is nobody there now? */
 export const classAsleep = (w: World): boolean => w.klass!.state[S.asleep] === 1;
 /** Somebody comes near: he and his class are at it again, short of the classes `closed` (bits, 1 << ROW). Once it is over nobody is. */
-export function classWakes(w: World, site: ClassSite, closed: number): void { const st = w.klass!.state; if (st[S.asleep] && st[S.phase] !== CLASS_PHASE.won) setClass(w, site, st[S.left], closed); }
+export function classWakes(w: World, site: ClassSite, closed: number): void { const st = w.klass!.state; if (!st[S.asleep]) st[S.closed] = closed; else if (st[S.phase] !== CLASS_PHASE.won) setClass(w, site, st[S.left], closed); }
 /** Everybody was down: the round begins again. */
 export function classAgain(w: World, site: ClassSite): void { const st = w.klass!.state, p = st[S.phase]; if (!st[S.asleep] && p !== CLASS_PHASE.waits && p !== CLASS_PHASE.won) setClass(w, site, p); }
 function recount(w: World): void {
   let n = 0, seats = 0;
-  for (let s = 0; s < MAX_SEATS; s++) { if (here(w, s)) n++; if (w.seats.active[s]) seats++; }
-  w.klass!.state[S.party] = Math.max(1, n || seats);
+  for (let s = 0; s < MAX_SEATS; s++) { if (here(w, s) && isHere(w, s)) n++; if (w.seats.active[s]) seats++; }
+  w.klass!.state[S.party] = Math.max(1, n || (w.trip ? 1 : seats));
 }
 /** Phase `p` lies ahead (CLASS_PHASE.lesson: from the beginning), nobody has come yet. `closed`: the classes that have been closed, as bits (1 << ROW). */
 export function setClass(w: World, site: ClassSite, p: number, closed = w.klass!.state[S.closed]): void {
@@ -274,11 +276,12 @@ export function setClass(w: World, site: ClassSite, p: number, closed = w.klass!
   clearHis(w, site);
   st.fill(0); at.fill(0, 0, A.used); q.row.fill(0); stopCasts(w);
   st[S.closed] = closed; st[S.left] = Math.max(CLASS_PHASE.lesson, Math.min(CLASS_PHASE.all, p));
+  at[A.x] = site.crystal.x; at[A.y] = site.crystal.y;
   recount(w);
   st[S.slices] = st[S.left] - 1;
   at[A.max] = ARCHETYPES[ARCH.vidar].hp * of(CLASS.party, w); at[A.hp] = at[A.max] * (1 - CLASS.share * (st[S.left] - 1));
-  at[A.x] = site.crystal.x; at[A.y] = site.crystal.y;
   st[S.vidar] = spawnEnemy(w, ARCH.vidar, site.saws.x, site.saws.y, { hp: at[A.max], face: 0 }) + 1;
+  if (!st[S.vidar]) return; // (no room for one more body now: tickClass tries again)
   setCrystal(w, site); raiseDome(w, site);
   if (st[S.left] !== CLASS_PHASE.all) seatRows(w, site);
 }
@@ -307,7 +310,7 @@ function goTo(w: World, phase: number): void { const st = w.klass!.state; st[S.p
 const turnInto = (w: World): number => { const st = w.klass!.state; return st[S.beat] - T(CLASS.lesson.first) - (st[S.turn] - 1) * T(CLASS.lesson.turn); };
 const inRow = (w: World, row: number): number[] => { const out: number[] = []; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (rowOf(w, i) === row) out.push(i); return out; };
 const dark = (w: World, row: number): boolean => (w.klass!.state[S.closed] & (1 << row)) !== 0;
-const party = (w: World): number[] => { const out: number[] = []; for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s)) out.push(s); return out; };
+const party = (w: World): number[] => { const out: number[] = []; for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && isHere(w, s)) out.push(s); return out; };
 /** A row winds up: each of them marks the ground by a wizard, two of a row at the same one side by side across the way to him. `skip`: how far on in the party they begin. */
 function rowAims(w: World, row: number, skip: number): void {
   const q = w.klass!, b = w.bodies, foes = party(w), them = inRow(w, row);
@@ -542,7 +545,7 @@ function roundOver(w: World, site: ClassSite): void {
   st[S.self] = st[S.open] = st[S.turn] = st[S.turn2] = 0; stopCasts(w);
   for (let k = 0; k < CLASS.all.falls; k++) st[S.chalk + k] = 0;
   dropDome(w, false);
-  raise(w); forgetFalls(w);
+  raise(w);
   b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.wet[i] = b.chill[i] = 0; b.ai[i] = AI.approach;
   st[S.slices] = was;
   if (was === CLASS_PHASE.lesson) {
@@ -563,7 +566,7 @@ function roundOver(w: World, site: ClassSite): void {
     say(w, SAYS.end);
   }
 }
-const raise = (w: World): void => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && w.bodies.downed[s]) getUp(w, s, 1); };
+const raise = (w: World): void => { for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && isHere(w, s)) { if (w.bodies.downed[s]) getUp(w, s, 1); forgetFall(w, s); } };
 /** The class has dropped its books: off they run, up the ramps and away. */
 export function classFlees(w: World, site: ClassSite, i: number): Rest | undefined {
   const st = w.klass!.state;
@@ -583,6 +586,7 @@ export function tickClass(w: World, site: ClassSite): boolean {
     up = true; near ||= d < CLASS.leaves; comes ||= d < CLASS.begins;
   }
   let i = st[S.vidar] - 1;
+  if (i < 0) { setClass(w, site, st[S.phase] || st[S.left]); return false; }
   if (st[S.phase] === CLASS_PHASE.waits) {
     hold(w, site, i);
     pushesOut(w, site);
@@ -605,8 +609,7 @@ export function tickClass(w: World, site: ClassSite): boolean {
   }
   st[S.away] = near || !up ? 0 : st[S.away] + 1; st[S.down] = allDown(w) || (!up && !rises) ? st[S.down] + 1 : 0;
   // (on a land it is the road that gets a party up again: trip.ts)
-  if ((st[S.down] > T(CLASS.down) && !w.trip) || st[S.away] > T(CLASS.away)) { if (!w.trip) { raise(w); forgetFalls(w); } setClass(w, site, st[S.phase]); return false; }
-  if (i < 0) { setClass(w, site, st[S.phase]); return false; }
+  if ((st[S.down] > T(CLASS.down) && !w.trip) || st[S.away] > T(CLASS.away)) { if (!w.trip) raise(w); setClass(w, site, st[S.phase]); return false; }
   if (st[S.phase] !== CLASS_PHASE.all) tickDome(w, site);
   const floor = Math.max(0, at[A.max] * (1 - CLASS.share * st[S.phase]));
   if (!vidarShut(w, i)) at[A.hp] = Math.max(floor, Math.min(at[A.hp], b.hp[i] - 1));

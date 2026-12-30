@@ -28,13 +28,15 @@ const DOME = { high: 4.5, ribs: 6, up: 0.6, gone: 0.28 } as const;
 const SNAPS = 0.9;
 /** Beads in one stream; s that one goes on falling after the last of it left the rod. */
 const ROPE = 40, FALLS = 0.3;
-const MOST = 24, DROPS = 320, BLOCKS = 48, SHARDS = 46, SPLINTERS = 200, PUFFS = 90;
+const MOST = 24, DROPS = 320, BLOCKS = 200, SHARDS = 46, SPLINTERS = 200, PUFFS = 90;
 /** Ways his Arcane runs out along the floor, each as far as the first thing that stands in it. */
 const WAYS = 120, RINGS = 7;
 /** s into the moment that the hill starts to go, and that it has gone. */
 const SLIDES = [0.35, 2.6] as const;
 /** Rods: how large, and the colour of each element's chip. */
 const ROD = 1.65, CHIP: Readonly<Record<number, string>> = { [ROW.water]: '#2fc8b4', [ROW.cold]: '#b4dcff', [ROW.earth]: '#e08a2c', [ROW.bell]: '#7d746a', [ROW.late]: '#e08a2c' }, DARK = '#57514c';
+/** The crystals the road's classes were cut from, deeper than the rods' chips, for so much of them shows. */
+const CRYSTAL: Readonly<Record<number, string>> = { [ROW.water]: '#22b3a6', [ROW.cold]: '#8fc6ff' };
 const EL_COL: Readonly<Record<number, string>> = { [EL.water]: '#2fc8b4', [EL.cold]: '#b4dcff', [EL.earth]: '#e08a2c', [EL.fire]: '#ff8438', [EL.lightning]: '#ffe26a', [EL.ice]: '#b4dcff', [EL.arcane]: '#a66bff' };
 /** u from the crystal to the picture's middle past which none of it is drawn. */
 const SEEN = 70;
@@ -53,7 +55,7 @@ void main() {
   float band = smoothstep(0.018, 0.0, abs(fract(atan(vP.z, vP.x) * 1.9 + high * 0.55) - 0.5) - 0.05) * smoothstep(0.1, 0.7, high) * smoothstep(1.0, 0.6, high) * 0.12;
   float edge = smoothstep(0.1, 0.0, uUp - high) * step(uUp, 0.999);
   vec2 q = vec2(atan(vP.z, vP.x) * 2.3, high * 3.2); float c = crack(q), web = smoothstep(0.045, 0.0, c) * smoothstep(1.0 - uWorn, 1.15 - uWorn, h2(floor(q * 0.6)).x + 0.25 * uWorn) * step(0.02, uWorn);
-  vec3 gold = vec3(1.0, 0.86, 0.56); float a = 0.05 + 0.34 * rim + 0.09 * uHit;
+  vec3 gold = vec3(1.0, 0.86, 0.56); float a = 0.02 + 0.36 * rim + 0.09 * uHit;
   vec3 col = gold * a + vec3(1.0, 0.97, 0.9) * (0.1 * sun + band + 0.62 * web + 0.6 * edge + 0.3 * uHit * rim);
   gl_FragColor = vec4(col, clamp(a * 0.62 + 0.35 * web + 0.08 * sun, 0.0, 0.85));
 }`;
@@ -87,15 +89,27 @@ function block(): THREE.BufferGeometry {
   }
   g.setAttribute('color', new THREE.BufferAttribute(tone, 3)); g.computeVertexNormals(); return g;
 }
+/** How far down, as a share, the fallen hill has run at `u` across it. */
+const lobe = (u: number): number => 0.62 + 0.24 * Math.sin(u * 9 + 1) + 0.16 * Math.sin(u * 23);
 /** The hill on its way over the green: a tongue of broken chalk and torn turf, 1 u long (z) before it goes, thick at its front, u wide. */
 function tongue(wide: number, long: number): THREE.BufferGeometry {
-  const NX = 54, NZ = 34, g = new THREE.PlaneGeometry(wide, long, NX, NZ).rotateX(-Math.PI / 2).translate(0, 0, long / 2), p = g.attributes.position as THREE.BufferAttribute, tone = new Float32Array(p.count * 3), chalk = new THREE.Color('#d9cfbd'), turf = new THREE.Color('#6f7a3a'), soil = new THREE.Color('#6a5442');
+  const NX = 54, NZ = 34, g = new THREE.PlaneGeometry(wide, long, NX, NZ).rotateX(-Math.PI / 2).translate(0, 0, long / 2), p = g.attributes.position as THREE.BufferAttribute, tone = new Float32Array(p.count * 3); const chalk = new THREE.Color('#e2d9c8'), dust = new THREE.Color('#b9ab95'), soil = new THREE.Color('#6a5442');
   for (let k = 0; k < p.count; k++) {
-    const u = (p.getX(k) / wide + 0.5), v = p.getZ(k) / long, r = hash(k * 1.37), r2 = hash(k * 2.91 + 7), lobe = 0.62 + 0.24 * Math.sin(u * 9 + 1) + 0.16 * Math.sin(u * 23), in2 = clamp((lobe - v) / 0.2) * clamp(Math.min(u, 1 - u) / 0.1), high = Math.sqrt(in2) * (0.55 + 0.75 * r * r + 0.55 * Math.max(0, Math.sin(u * 31 + v * 17)));
+    const u = (p.getX(k) / wide + 0.5), v = p.getZ(k) / long, r = hash(k * 1.37), r2 = hash(k * 2.91 + 7), in2 = clamp((lobe(u) - v) / 0.2) * clamp(Math.min(u, 1 - u) / 0.1), high = Math.sqrt(in2) * (0.55 + 0.75 * r * r + 0.55 * Math.max(0, Math.sin(u * 31 + v * 17)));
     p.setXYZ(k, p.getX(k) + (r - 0.5) * 0.5, in2 > 0 ? high : -0.6, p.getZ(k) + (r2 - 0.5) * 0.7);
-    C.copy(r2 > 0.8 ? turf : r2 < 0.24 ? soil : chalk).multiplyScalar(0.72 + 0.4 * r); if (in2 < 0.35) C.lerp(soil, 0.45); tone.set([C.r, C.g, C.b], k * 3);
+    C.copy(r2 > 0.7 ? dust : r2 < 0.1 ? soil : chalk).multiplyScalar(0.72 + 0.4 * r); if (in2 < 0.35) C.lerp(soil, 0.45); tone.set([C.r, C.g, C.b], k * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(tone, 3)); const out = g.toNonIndexed(); out.computeVertexNormals(); return out;
+}
+/** What stands up out of a cut crystal: thin points of Cold, or rounded swells of Water. */
+function grows(cold: boolean, mat: THREE.Material): THREE.Group {
+  const g = new THREE.Group(), N = cold ? 9 : 5;
+  for (let k = 0; k < N; k++) {
+    const a = k * 2.4, off = k ? 0.16 + 0.26 * hash(k + 4) : 0, high = (cold ? 1.5 : 1.15) * (k ? 0.45 + 0.4 * hash(k * 3) : 1), wide = cold ? 0.13 + 0.06 * hash(k) : 0.3 - 0.03 * k;
+    const geo = cold ? new THREE.ConeGeometry(wide, high, 5) : new THREE.LatheGeometry([[0.02, 0], [1, 0.04], [0.92, 0.35], [0.62, 0.68], [0.24, 0.92], [0.01, 1]].map(([r, y]) => new THREE.Vector2(r * wide, (y - 0.5) * high)), 14);
+    const m = new THREE.Mesh(geo, mat); m.position.set(Math.cos(a) * off, 1.45 + high / 2, Math.sin(a) * off); m.rotation.set(Math.sin(a) * off * 0.9, k, -Math.cos(a) * off * 0.9); m.castShadow = true; m.raycast = () => {}; g.add(m);
+  }
+  return g;
 }
 /** A schoolchild's white collar: a wide flat ring that falls over the shoulders, open in front. */
 function collar(): THREE.BufferGeometry {
@@ -175,8 +189,8 @@ export class ClassView {
     load(crystalUrl, (s) => { for (let k = 0; k < 4; k++) { const o = s.getObjectByName(`state-${k}`)!; this.states.push(o); this.crystal.add(o); } const slab = s.getObjectByName('slice')!; for (let k = 0; k < 3; k++) { const o = slab.clone(); this.slabs.push(o); this.crystal.add(o); } });
     load(staffUrl, (s) => { const whole = s.getObjectByName('whole')!, top = s.getObjectByName('top')!, bottom = s.getObjectByName('bottom')!; this.staff.add(whole); this.halves.add(top, bottom); });
     load(sawUrl, (s) => this.saw.add(s)); load(timetableUrl, (s) => this.board.add(s)); load(bellUrl, (s) => this.swings.add(s));
-    // (one crystal for both, in its class's colour)
-    load(standUrl, (s) => { for (const row of [ROW.water, ROW.cold]) { const o = new THREE.Group(), c = s.clone(); c.getObjectByName('crystal')!.traverse((q) => { const g = q as THREE.Mesh; if (!g.isMesh) return; const m = (g.material as THREE.MeshStandardMaterial).clone(); m.color.set(CHIP[row]); m.emissive.set(CHIP[row]); m.emissiveIntensity = 0.12; moodLit(m); g.material = m; }); o.add(c); o.visible = false; this.stands.set(row, o); this.group.add(o); } });
+    // (one stand and one cut block for both; what still grows out of it is its element's: smooth swells for Water, thin points for Cold)
+    load(standUrl, (s) => { for (const row of [ROW.water, ROW.cold]) { const o = new THREE.Group(), c = s.clone(); let of: THREE.MeshStandardMaterial | null = null; c.getObjectByName('crystal')!.traverse((q) => { const g = q as THREE.Mesh; if (!g.isMesh) return; of = (g.material as THREE.MeshStandardMaterial).clone(); of.color.set(CRYSTAL[row]); of.emissive.set(CRYSTAL[row]); of.emissiveIntensity = 0.3; of.roughness = 0.2; moodLit(of); g.material = of; g.scale.y = 0.62; g.position.y += 0.05; }); o.add(c, grows(row === ROW.cold, of!)); o.visible = false; this.stands.set(row, o); this.group.add(o); } });
     load(rodUrl, (s) => { const h = merged(s, 'haft')!, c = merged(s, 'chip')!; this.rods = { haft: many(h.geo, h.mat, MOST), chip: many(c.geo, new THREE.MeshBasicMaterial({ map: (c.mat as THREE.MeshStandardMaterial).map }), MOST, false) }; });
     load(booksUrl, (s) => { const a = merged(s, 'books')!, l = s.getObjectByName('loose')!; l.position.set(0, 0, 0); const b = merged(s, 'loose')!; this.books = { stack: many(a.geo, a.mat, 16), loose: many(b.geo, b.mat, 48) }; });
     const linen = lit('#ffffff'), hide = lit('#8a5230'), dark = lit('#6e3f24'); linen.side = THREE.DoubleSide;
@@ -197,7 +211,8 @@ export class ClassView {
     this.glass = new THREE.ShaderMaterial({ ...glassy, vertexShader: GLASS_V, fragmentShader: GLASS_F, uniforms: { uUp: { value: 1 }, uWorn: { value: 0 }, uHit: { value: 0 }, uTime: { value: 0 } } });
     const pane = new THREE.Mesh(half, this.glass), r = CLASS.dome.r; pane.scale.set(r, DOME.high, r); pane.renderOrder = 3; pane.raycast = () => {};
     const brass = lit('#c99a4a', 0.35, 0.75);
-    for (let k = 0; k < DOME.ribs; k++) { const a = (k / DOME.ribs) * Math.PI * 2 + 0.26, rib = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 11 }, (_, n) => { const e = (n / 10) * Math.PI / 2; return new THREE.Vector3(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * DOME.high, Math.sin(a) * Math.cos(e) * r); })), 20, 0.045, 6), brass); rib.castShadow = true; rib.raycast = () => {}; this.ribs.add(rib); }
+    // (none of them between him and the camera)
+    for (let k = 0; k < DOME.ribs; k++) { const a = (k / DOME.ribs) * Math.PI * 2, rib = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 11 }, (_, n) => { const e = (n / 10) * Math.PI / 2; return new THREE.Vector3(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * DOME.high, Math.sin(a) * Math.cos(e) * r); })), 20, 0.045, 6), brass); rib.castShadow = true; rib.raycast = () => {}; this.ribs.add(rib); }
     const hoop = new THREE.Mesh(new THREE.TorusGeometry(r, 0.085, 8, 56).rotateX(Math.PI / 2), brass), knob = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 10), brass); hoop.position.y = 0.07; hoop.receiveShadow = true; knob.position.y = DOME.high; for (const o of [hoop, knob]) o.raycast = () => {}; this.ribs.add(hoop, knob);
     this.dome.add(pane, this.ribs);
     this.frontMat = new THREE.ShaderMaterial({ ...glassy, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, vertexShader: FRONT_V, fragmentShader: FRONT_F, uniforms: { uT: { value: 0 }, uTime: { value: 0 } } });
@@ -224,7 +239,7 @@ export class ClassView {
     this.mine.visible = near;
     if (this.t < 0 || live < this.t || live > this.t + 1) { this.shut = q.shield; this.since = 9; }
     this.t = live; this.counts = { drops: 0, blobs: 0 }; this.splinters.count = 0; this.rope.count = this.ice.count = 0;
-    this.pupils(w, q, alpha, t, drawnAt, ground, hands); this.crystals(w, t, ground);
+    this.pupils(w, q, alpha, t, drawnAt, ground, hands); this.crystals(w, t, ground, eye);
     if (near) { this.stone(q); this.shields(q, t, dt); this.his(w, q, alpha, t, drawnAt, ground, hands); } else { this.shards.count = 0; this.shut = q.shield; this.since = 9; }
     this.chalk(w, q, t, ground, near);
     this.swings.rotation.z = q.rang < 2.4 ? 0.5 * Math.sin(q.rang * 11) * (1 - q.rang / 2.4) : 0;
@@ -253,8 +268,8 @@ export class ClassView {
   private strand(m: THREE.InstancedMesh, p: THREE.Vector3, way: THREE.Vector3, r: number, long: number): void { if (m.count >= ROPE * 8) return; O.position.copy(p); O.quaternion.setFromUnitVectors(UP, way.normalize()); O.scale.set(r, long, r); O.updateMatrix(); m.setMatrixAt(m.count++, O.matrix); }
 
   /** Each class's own crystal on its stand, brighter while somebody fills a rod at it. */
-  private crystals(w: World, t: number, ground: Ground): void {
-    const out = crystalsNow(w);
+  private crystals(w: World, t: number, ground: Ground, eye: THREE.Vector3): void {
+    const out = crystalsNow(w).filter((c) => { const g = ground(c.x, c.y); return Math.hypot(g.x - eye.x, g.z - eye.z) < SEEN; });
     for (const [row, o] of this.stands) o.visible = out.some((c) => c.row === row);
     for (const c of out) {
       const o = this.stands.get(c.row); if (!o) continue;
@@ -397,13 +412,18 @@ export class ClassView {
       if (long < 1.7 && run++ % 4 === 0) { const inx = mx - dy / 2, iny = my + dx / 2; put(inx, iny, 0, 1.75, 1.9, 1.7, hash(k) * 0.5, 0.05); put(inx + 1.15, iny + 0.55, 0, 0.6, 0.5, 0.55, hash(k + 3) * 3); put(inx - 0.8, iny + 1, 0, 0.42, 0.36, 0.45, hash(k + 5) * 3); }
     }
     // the hill gives way over the village: the green tears open, and chalk comes rolling down between the houses
-    const m = moment(w), gone = q.phase === CLASS_PHASE.waits || q.phase === CLASS_PHASE.lesson ? 0 : m?.name === 'slides' ? clamp((m.t - SLIDES[0]) / (SLIDES[1] - SLIDES[0])) : 1, base = this.crystal.position;
+    const m = moment(w), gone = q.slices < 1 ? 0 : m?.name === 'slides' ? clamp((m.t - SLIDES[0]) / (SLIDES[1] - SLIDES[0])) : 1, base = this.crystal.position;
     this.gash.visible = this.hill.visible = gone > 0; this.gash.scale.set(0.15 + 0.85 * smooth(gone), 1, 0.3 + 0.7 * gone);
     this.hill.position.set(base.x - 1, base.y - this.below - 0.5 * (1 - gone), base.z + 23.5); this.hill.scale.set(0.75 + 0.25 * gone, 0.5 + 0.5 * gone, Math.max(0.02, smooth(gone)));
     if (gone > 0 && near) for (let k = 0; k < 17; k++) {
       const u = clamp(gone * 1.6 - hash(k + 2) * 0.6), size = 0.8 + 1.7 * hash(k * 3 + 1) ** 2, x = base.x - 16 + 31 * ((k + hash(k)) / 17), z = base.z + 22.5 + (5 + 9 * hash(k + 7)) * u, y = base.y - this.below * Math.min(1, (u * 1.9) ** 2) + Math.abs(Math.sin(u * 9)) * 1.1 * (1 - u) + size * 0.3 + 0.25;
       if (u > 0 && n < BLOCKS) { O.position.set(x, y, z); O.rotation.set(u * 9 + k, k * 1.3, u * 3); O.scale.set(size, size * 0.8, size * 0.9); O.updateMatrix(); this.blocks.setMatrixAt(n++, O.matrix); }
       if (u > 0.05 && gone < 1) for (let j = 0; j < 4; j++) { const s = hash(j + k * 7), a = (t * 0.9 + s) % 1; W.set(x + (hash(j * 3 + k) - 0.5) * 2.6, y + 0.3 + a * 1.8, z + 0.6 - a * 1.2); this.blob(W, 0.7 + 1.5 * a, '#efe8da', 0.5 * (1 - a) * smooth(a * 5)); }
+    }
+    // and stones lie thick along its lip and over its sides
+    if (gone > 0 && near) for (let k = 0; k < 130 && n < BLOCKS; k++) {
+      const u = 0.03 + 0.94 * hash(k * 1.9 + 3), side = k % 4 === 0, across = side ? (k % 8 ? 0.98 : 0.02) + (hash(k) - 0.5) * 0.06 : u, v = side ? hash(k + 31) * lobe(across) : lobe(u) * (k % 3 ? 0.88 + 0.13 * hash(k + 11) : 0.5 + 0.4 * hash(k + 11)), size = 0.35 + 0.95 * hash(k * 5 + 2) ** 1.6, wide = 34 * (0.75 + 0.25 * gone);
+      O.position.set(base.x - 1 + (across - 0.5) * wide, base.y - this.below + size * 0.22, base.z + 23.5 + 17 * v * smooth(gone)); O.rotation.set(hash(k + 5) * 0.7, k * 1.7 + gone * 2, hash(k + 9) * 0.7); O.scale.set(size, size * 0.75, size * 0.85); O.updateMatrix(); this.blocks.setMatrixAt(n++, O.matrix);
     }
     for (const [k, f] of [...q.chalk, ...roadChalk(w)].entries()) {
       const g = ground(f.x, f.y).clone(), down = clamp(1 - f.t / CLASS.all.chalk);

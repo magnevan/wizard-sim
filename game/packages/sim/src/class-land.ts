@@ -6,7 +6,7 @@
 import { CLASS_PHASE, classAgain, classAsleep, classFlees, classForgets, classNow, classRest, classSleeps, classWakes, isVidar, newKlass, rowOf, tickClass, vidarShut, vidarTakes, type ClassSite } from './class';
 import { marker } from './folk';
 import { len } from './geom';
-import { closedNow, lessonRest, tickLessons } from './lessons';
+import { closedNow, lessonRest, tagPupils, tickLessons } from './lessons';
 import type { Mode } from './mode';
 import { markerOf } from './room';
 import { STOP_PHASE } from './trip-stops';
@@ -59,6 +59,7 @@ export function withClass(m: Mode, lurks: (w: World, i: number) => boolean): Mod
       m.director(w);
       if (!w.klass) return;
       const site = classSite(w);
+      tagPupils(w);
       if (byMine(w, CLASS_LAND.near)) { classWakes(w, site, closedNow(w)); if (!classAsleep(w)) tickClass(w, site); } else classSleeps(w, site);
       tickLessons(w, lurks, CLASS_LAND.near);
     },

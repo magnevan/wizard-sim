@@ -254,7 +254,7 @@ describe('the ring of stones that closes', () => {
   });
 });
 
-describe('the gate you have to hold', () => {
+describe('the gate that opens slowly', () => {
   const start = (): { w: World; m: { x: number; y: number } } => { const w = room(1, undefined, 3, GATED as never), m = markerOf(w.def, 'hold')!; stand(w, m.x - 25, m.y); still(w, 5); return { w, m }; };
   const kill = (w: World): void => { for (const i of of(w, 'hold')) w.bodies.hp[i] = 0; };
   const doors = (w: World): number => [...w.walls.type].filter((ty, k) => ty === WALL.rock && w.walls.owner[k] === -2).length;

@@ -113,6 +113,16 @@ describe('the chief in his chair', () => {
     // (he has looked round by then, and sits down at once)
     hold(w, at, 0.1); expect(chairNow(w)!.phase).toBe(P.sulks); hold(w, at, 45, () => taleEnded(w)); expect(taleEnded(w)).toBe(true); expect(b.kind[chairNow(w)!.chief]).toBe(KIND.ally);
   });
+  it('has the village come to him also when he was beaten on foot, and mutters at whoever goes on standing there', () => {
+    const w = land(), b = w.bodies, folk = (): number => Array.from({ length: MAX_BODIES }, (_, i) => i).filter((i) => neighbourAt(w, i) >= 0).length;
+    for (const id of ['bridge', 'village', 'potmakers']) if (markerOf(w.def, STOPS[k(id)].at)) w.trip!.stops[k(id) * STOP_SLOTS] = STOP_PHASE.won;
+    const at = met(w); w.trip!.chair[5] = 3; w.trip!.chair[0] = P.afoot; w.trip!.chair[3] = 0;   // (falls, phase, t)
+    hold(w, at, CHAIR.stands + 0.5); const i = chairNow(w)!.chief; b.hp[i] = 0; expect(hold(w, at, 1)).toContain("All right. All right! It wasn't even that comfortable.");
+    expect([chairNow(w)!.phase, folk()]).toEqual([P.sulks, NEIGHBOURS.who.length]);
+    const by = { x: b.x[i], y: b.y[i] + 2.5 }; hold(w, by, 30, () => moment(w)?.name === 'village'); expect([moment(w)?.name, moment(w)?.by]).toEqual(['village', i]);
+    const said = hold(w, by, 60); expect(said).toContain("Oh. That's everybody. Is that everybody? ...I'll just sit here, then."); expect(new Set(said).size).toBeGreaterThanOrEqual(3);
+    hold(w, { x: at.x - 160, y: at.y - 160 }, 5); expect(folk()).toBe(0);
+  });
   it('is as much weaker as the rest of a camp that has beaten the party again and again, and still sits there unbothered', () => {
     const w = land(), b = w.bodies, c = mid(w, 'camp'), far = { x: c.x, y: c.y - 60 }, off = { x: c.x - 160, y: c.y - 160 }; met(w); const full = b.maxHp[chairNow(w)!.chief];
     hold(w, off, 20); w.trip!.stops[k('camp') * STOP_SLOTS + FELL] = 4;

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Ray, Vector3 } from 'three';
-import { AIM_UNIT, BATTERY, BTN, CAST_ID, NO_INPUT, PHASE, SHAPES, createWorld, elementId, step, type World } from '@wizard-sim/sim';
-import { Pick, type Limb } from '../src/view3d/body-pick';
+import { AIM_UNIT, ARCH, BATTERY, BTN, CAST_ID, KIND, NO_INPUT, PHASE, SHAPES, createWorld, elementId, glowsNow, step, type World } from '@wizard-sim/sim';
+import { Pick, uprightOf, type Limb } from '../src/view3d/body-pick';
 import { KeyboardMouse } from '../src/input';
 
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -255,4 +255,11 @@ it("is on yourself in a lotus with the cursor on its plinth or its flower, and a
   r.at.off = 0; r.move(80);                   // the flower, drawn over the ground 5 u behind it
   expect(off()).toBeLessThan(BATTERY.lotus.at);
   expect(r.aim()[0]).toBeGreaterThan(0);      // and it goes on facing the cursor
+});
+
+it('takes a lamp that is out, its lantern too, and looks past one that burns', () => {
+  const w = createWorld(1, 1, { room: 'stag' }), b = w.bodies; for (let t = 0; t < 30; t++) step(w, [NO_INPUT]);
+  const i = b.arch.findIndex((a, n) => a === ARCH.lamp && b.kind[n] === KIND.enemy); expect(i).toBeGreaterThan(0);
+  expect(uprightOf(w, i)).toBeNull();
+  w.stag!.state[17 + glowsNow(w).findIndex((g) => Math.hypot(g.x - b.x[i], g.y - b.y[i]) < 0.1)] = 1; expect(uprightOf(w, i)).not.toBeNull();
 });

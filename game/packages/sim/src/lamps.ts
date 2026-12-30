@@ -57,6 +57,8 @@ export function shadowless(w: World, i: number): boolean {
   if (b.kind[i] !== KIND.ally || !inLamps(w) || (taleEnded(w) && !walkShadowless(w, b.x[i], b.y[i]))) return false;
   return b.arch[i] === ARCH.patient ? w.trip!.stop[i] === TOWN + 1 : b.arch[i] === ARCH.bystander && ROBBED.includes(crowdOf(w, i) ?? '');
 }
+/** Is this Per, in the town once everybody has theirs back? His is a bit long. */
+export const longShadow = (w: World, i: number): boolean => !!w.trip && w.bodies.kind[i] === KIND.ally && w.bodies.arch[i] === ARCH.bystander && w.trip.place[i] === 3 && crowdOf(w, i) === 'calm-lit';
 /** The body of the shaman who wears the antlers, or -1. */
 export function antlered(w: World): number {
   const t = w.trip, b = w.bodies;

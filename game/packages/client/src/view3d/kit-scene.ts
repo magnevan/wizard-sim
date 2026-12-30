@@ -64,6 +64,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   furrow: () => import('../world/kit-furrow.json'),
   stag: () => import('../world/kit-stag.json'),
   lake: () => import('../world/kit-lake.json'),
+  class: () => import('../world/kit-class.json'),
   sledge: () => import('../world/kit-sledge.json'),
   pit: () => import('../world/kit-pit.json'),
   oath: () => import('../world/kit-oath.json'),

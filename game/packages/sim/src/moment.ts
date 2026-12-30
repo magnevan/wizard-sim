@@ -27,7 +27,7 @@ export const MOMENTS = {
   /** The people of a story give the party something to wear (story-gift.ts). */
   gift: { id: 5, clip: 'gather', s: 4.2 },
   /** The Landlord tears the brass arm out of the square, and later it slips from his hands (landlord.ts). */
-  armTorn: { id: 19, clip: 'tears', s: 3.6 }, armSlips: { id: 20, clip: 'slips', s: 3.2 },
+  armTorn: { id: 22, clip: 'tears', s: 3.6 }, armSlips: { id: 23, clip: 'slips', s: 3.2 },
   /** The goblin on the wagon reads how the battle goes, before each round, and what the letters really say when it is over (sledge.ts). */
   letterLines: { id: 7, clip: 'reads', s: 4 }, letterWagon: { id: 8, clip: 'reads', s: 3.6 }, letterNot: { id: 9, clip: 'reads', s: 5 }, letterHome: { id: 10, clip: 'reads', s: 6 },
   /** The high priest in the light of his mirrors, as he goes down to the pit, and when the lid is on it (sun.ts). */
@@ -38,6 +38,8 @@ export const MOMENTS = {
   calls: { id: 11, clip: '', s: 4.4 }, strikes: { id: 12, clip: '', s: 4.2 }, whole: { id: 13, clip: '', s: 5.2 },
   /** Nobody carries the gang's chief any more, and he hasn't noticed; and he looks round at a whole village (chair.ts). */
   hangs: { id: 14, clip: 'sit', s: 4.3 }, village: { id: 15, clip: 'get-up', s: 5.2 },
+  /** Vidar's class sees the village slide, and he saws on; it runs, and he calls after it; and his staff breaks (class.ts). */
+  slides: { id: 19, clip: 'looks', s: 5 }, runs: { id: 20, clip: 'shouts', s: 4 }, staffBreaks: { id: 21, clip: 'breaks', s: 4 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES: MomentName[] = [];

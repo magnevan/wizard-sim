@@ -128,7 +128,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const b = w.bodies;
   if (b.kind[t] === KIND.none || possessed(w, t) || hopSafe(w, t) || (!o.heal && w.mode.unhurt?.(w, t))) return 0;
   if (w.sledge && hitsIce(w, t, els, at, o)) return 0; // (all of it: his share below is of what goes on through)
-  if (w.mode.share && !o.heal) { const k = w.mode.share(w, t, o.source); if (k !== 1) o = { ...o, scale: o.scale * k }; }
+  if (w.mode.share && !o.heal) { const k = w.mode.share(w, t, o.source, els, at, o.scale, o.spell); if (k !== 1) o = { ...o, scale: o.scale * k }; }
   if (b.downed[t] && sinkOf(w) && !(o.heal && sinking(w, t))) return 0; // below zero nothing makes it worse but time, and once out nothing helps
   if (isApart(w, t)) return 0;
   if (b.kind[t] === KIND.ally && ARCHETYPES[b.arch[t]].shrugs) { if (!o.heal) b.lastHit[t] = w.clock[0]; return 0; }

@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { lightCards } from './card-light';
+import { MARKED_GLSL, MARKS, MARKS_GLSL, MARKS_U } from './marks-glsl';
 import { WEATHER } from './weather';
 import { moodLit } from './mood';
 
@@ -317,13 +318,14 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide, alphaToCoverage: true });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.fTime = FOLIAGE_TIME; sh.uniforms.fDens = FOLIAGE_DENSITY; sh.uniforms.fWind = WEATHER.wind; sh.uniforms.fDebug = FOLIAGE_DEBUG; sh.uniforms.fMap = { value: atlasTexture() }; sh.uniforms.fPal = { value: paletteTexture() };
+    if (!over) Object.assign(sh.uniforms, MARKS_U);
     if (over) { sh.uniforms.uOver = OVERGROWTH; sh.uniforms.uShake = OVER_SHAKE; sh.uniforms.uTremor = OVER_TREMOR; }
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec2 aCorner; attribute vec2 aUv; attribute vec4 aA; attribute vec4 aB; attribute vec2 aC;
         uniform float fTime, fWind, fDens; uniform vec3 mdPlant; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw; varying vec4 vFl;
         const vec2 FWIND = vec2(0.93, 0.37);   // the wind's heading over the ground (x, z)
-        ${over ? `attribute vec4 aGrow; attribute float aRest; uniform float uOver[${OVER_MAX}]; uniform float uShake[${OVER_MAX}];\n${TREMOR_GLSL}` : ''}`)
+        ${over ? `attribute vec4 aGrow; attribute float aRest; uniform float uOver[${OVER_MAX}]; uniform float uShake[${OVER_MAX}];\n${TREMOR_GLSL}` : `${MARKS_GLSL}\nvarying vec4 vFm;`}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         // wind: the card's centre leans with slow gusts, more the further out on the plant it sits (aB.x), each on its own beat (aB.y)
         vFuv = aUv; vFa = vec3(aA.z, aA.w, aB.z);
@@ -349,6 +351,12 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         // can be seen crossing a bed. A plant leans downwind and comes back; it does not swing both ways. On top, each
         // card flutters on its own, more in a gust. aB.x: how much this card gives (0 at a plant's foot).
         vec3 fWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        ${over ? '' : `// what spells have done to it (spell-marks.ts): singed, most of its leaves are gone and the rest curled; and a blow bends it away
+        vFm = marksAt(fWp); float fGone = smoothstep(0.12, 0.4, vFm.r), fDie = fract(aB.y * 7.31); vFm.a = fGone > 0.5 && fDie < 0.42 && aA.w < 0.9 ? 1.0 : 0.0;   // (a: this card is a bare twig now)
+        oK *= mix(1.0, vFm.a > 0.5 ? 1.0 : 0.0, fGone);
+        float fUp = max(0.0, fWp.y - textureLod(mkLow, fWp.xz / ${MARKS.side.toFixed(1)}, 0.0).r);   // (u over the ground: the higher, the further over)
+        vec3 fBlow = blowAt(fWp.xz) * min(1.0, fUp * 0.85) * (1.0 - smoothstep(2.0, 7.0, fUp));
+        mvPosition.xyz += (viewMatrix * vec4(fBlow.x * 1.15, -0.18 * fBlow.z, fBlow.y * 1.15, 0.0)).xyz; mvPosition.z += 0.9 * fBlow.z;   // (and toward the eye, or the ground would cut the cards that lean its way)`}
         float fAl = dot(fWp.xz, FWIND), fAc = dot(fWp.xz, vec2(-FWIND.y, FWIND.x));
         float fEnv = 0.42 + 0.3 * sin(fAl * 0.21 - fTime * 0.83 + 1.4 * sin(fAc * 0.13 + fTime * 0.11))
                           + 0.26 * sin(fAl * 0.078 - fTime * 0.31 + fAc * 0.05 + 1.7)
@@ -366,14 +374,19 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         vec3 fVn = normalize(normalMatrix * normal);
         float fLean = length(fVn.xy);
         if (aC.x > 0.0 && fLean > 0.001) { vec2 fAx = fVn.xy / fLean; fC += fAx * dot(fC, fAx) * (mix(1.0, max(0.34, abs(fVn.z)), aC.x) - 1.0); }
+        ${over ? '' : `if (vFm.a > 0.5) {   // a twig: from inside the plant out along its leaf's own way
+          vec2 fOut = normalize(fVn.xy + vec2(0.0, 0.55)); float fIn = step(0.0, aCorner.y);
+          fC = fOut * mix(-1.5, 0.35, fIn) + vec2(-fOut.y, fOut.x) * sign(aCorner.x) * mix(0.075, 0.018, fIn);
+        }`}
         mvPosition.xy += fC * fSc;
         mvPosition.z += fSc * aB.w;          // toward the eye, so a card stands clear of what it grows on
         gl_Position = projectionMatrix * mvPosition;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D fMap; uniform sampler2D fPal; uniform float fDebug; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw; varying vec4 vFl;`)
+        uniform sampler2D fMap; uniform sampler2D fPal; uniform float fDebug; varying vec2 vFuv; varying vec3 vFa; varying vec3 vFb; varying float vFw; varying vec4 vFl;${over ? '' : `\nvarying vec4 vFm;\n${MARKED_GLSL}`}`)
       .replace('#include <map_fragment>', `vec4 fTex = texture2D(fMap, vFuv);
         diffuseColor.a = clamp((fTex.a - 0.42) / max(fwidth(fTex.a), 0.0001) + 0.5, 0.0, 1.0);
+        ${over ? '' : 'if (vFm.a > 0.5) diffuseColor.a = 1.0;'}
         if (diffuseColor.a < 0.02) discard;`)
       .replace('#include <opaque_fragment>', `{
         float fLit = vFl.w;   // how lit the card is, for the ramp (PLANT_LIGHT)
@@ -393,7 +406,9 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         fCol = mix(vec3(dot(fCol, vec3(0.2126, 0.7152, 0.0722))), fCol, mix(0.9, 0.96, vFa.z)) * mix(0.88, 0.9, vFa.z);
         fCol = mix(fCol, vec3(0.84, 0.34, 0.018) * (0.55 + 0.6 * fLit), fEye);
         fCol = mix(fCol, vec3(0.56, 0.42, 0.22) * (0.5 + 0.5 * fTex.r + 0.3 * fLit), vFw * 0.85);   // an overgrowth's cut leaves wither
+        ${over ? '' : 'fCol = vFm.a > 0.5 ? vec3(0.013, 0.012, 0.011) : marked(fCol, vFm);'}
         outgoingLight = fCol * vFl.rgb;
+        ${over ? '' : 'outgoingLight = markedLit(outgoingLight, vFm);'}
         if (fDebug > 0.5) outgoingLight = vec3(fDebug > 1.5 ? vFa.y : fLit);
       }
       #include <opaque_fragment>`);
@@ -419,7 +434,7 @@ function cardMaterial(over = false): THREE.MeshLambertMaterial {
         gl_FragColor = c;
       }`;
   };
-  m.customProgramCacheKey = () => (over ? 'foliage-cards-over-h' : 'foliage-cards-8');
+  m.customProgramCacheKey = () => (over ? 'foliage-cards-over-h' : 'foliage-cards-9');
   moodLit(m, true);
   return (cardMats[over ? 1 : 0] = m);
 }
@@ -478,6 +493,9 @@ function contactMaterial(earth = false): THREE.Material {
   return m;
 }
 let contactMat: THREE.Material | null = null, earthMat: THREE.Material | null = null;
+
+/** The soft shade at a plant's foot is drawn before what lies on the ground (spell-marks.ts, glyphs): over burnt ground its blue would show as paint. */
+const SHADE_ORDER = -0.5;
 
 // ---------------------------------------------------------------------------------------------------------------
 // the builder: recipes add cards, shadow lobes and contact shadows; build() makes the group
@@ -589,7 +607,7 @@ export class Foliage {
     }
     for (const c of this.contacts) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(c.rx * 2, c.rz * 2), (contactMat ??= contactMaterial()));
-      m.rotation.x = -Math.PI / 2; m.position.set(c.x, c.y, c.z); m.renderOrder = 2; g.add(m);
+      m.rotation.x = -Math.PI / 2; m.position.set(c.x, c.y, c.z); m.renderOrder = SHADE_ORDER; g.add(m);
     }
     return g;
   }
@@ -1127,6 +1145,6 @@ export function grow(recipe: Recipe, seed: number): THREE.Group {
 /** A soft dark patch on the ground, r (m) wide each way from the origin: the shade under a tree; earth: on a wood's floor. */
 export function groundShade(r: number, earth = false): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), earth ? (earthMat ??= contactMaterial(true)) : (contactMat ??= contactMaterial()));
-  m.rotation.x = -Math.PI / 2; m.position.y = 0.012; m.renderOrder = 2;
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.012; m.renderOrder = SHADE_ORDER;
   return m;
 }

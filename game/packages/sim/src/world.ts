@@ -115,7 +115,8 @@ export const navWindow = (d: Dims): [number, number, number] => {
 
 /** What a body is. An ally fights on the wizards' side (TEAM.players) with an enemy's archetype and AI (enemies.ts). */
 export const KIND = { none: 0, wizard: 1, dummy: 2, enemy: 3, ally: 4 } as const;
-export const TEAM = { players: 1, enemies: 2 } as const;
+/** `robbers` are enemies too, but of no goblin's: what either looses hurts the other. */
+export const TEAM = { players: 1, enemies: 2, robbers: 3 } as const;
 
 /** Wizards, dummies, enemies and allies: everything that can be hit. Seats 0-3 own bodies 0-3. */
 export interface Bodies {
@@ -433,6 +434,8 @@ export const EV = {
   lakeOpens: 92, lakeCloses: 93, lakeArm: 94,
   /** Notes from the Landlord (landlord.ts), at (x, y): the bell before a wave, the wave piles up, an arm lays him bare; he takes the arm, the square floods; bubbles, he climbs out, sweeps, drops in; the arm slips from him, lies there; he is beaten. */
   lakeBell: 95, lakeWave: 96, lakeBares: 97, lakeArmTorn: 98, lakeFloods: 99, lakeBubbles: 100, lakeClimbs: 101, lakeSweep: 102, lakeDrops: 103, lakeArmSlips: 104, lakeArmFalls: 105, lakeBeaten: 106,
+  /** Notes from the pike (pike.ts): it lies still in the water before a leap from (x, y) to (x2, y2), leaps, and comes down on the road. */
+  pikeCoils: 107, pikeLeaps: 108, pikeLands: 109, knollBell: 110,
   /**
    * Notes from the war (sledge.ts, buckets.ts), at (x, y): a bucket is thrown, or poured out (`amount` 1); side `amount` of the ice cracks, is
    * gone, stands again; the wagon starts down; the gate is rammed (`amount`: what it still stands, -1: too slow to count); the wagon falls to pieces; the warlord swings.
@@ -444,18 +447,20 @@ export const EV = {
    * Notes from the evening class (class.ts): `who` of the class casts at (x2, y2) (look: its element); Vidar lets go of his Shield (`amount` 1: it was broken), and has it up again;
    * the bell calls the late ones; he wards himself (look: against what), draws in his Arcane for `amount` s, lets go of it `amount` u wide; chalk lands, `amount` u wide; and he has lost.
    */
-  pupilCasts: 84, vidarOpens: 85, vidarShuts: 86, classBell: 87, vidarWards: 88, vidarGlows: 89, vidarBlast: 90, chalkLands: 91, vidarBroken: 92,
+  pupilCasts: 111, vidarOpens: 112, vidarShuts: 113, classBell: 114, vidarWards: 115, vidarGlows: 116, vidarBlast: 117, chalkLands: 118, vidarBroken: 119,
   /**
    * Notes from the spare sun (sun.ts), at (x, y): mirror `amount` breaks, is set up again; light is about to come down, or, with `amount` 1, he reaches for
    * the pit's; it comes down; he holds the pit's light; it is taken from him; body `who` throws off his hood (`amount`: what he was); the lid lies shut.
    */
   mirrorBreaks: 84, mirrorUp: 85, sunMark: 86, sunFalls: 87, sunHeld: 88, sunBlind: 89, hoodOff: 90, lidCloses: 91,
+  // oath-march.ts: a drummer falls, the king throws a gravestone, and it lands; oath-king.ts: he lands before his barrow, shoves the ranks on, his door comes down on Yrsa's line, and he breaks through it
+  drumFalls: 120, kingThrows: 121, stoneLands: 122, kingLands: 123, ranksShoved: 124, doorHammers: 125, lineBreaks: 126,
   /**
    * Notes from the supper bell (bell*.ts), at (x, y): a knock on the link of arch `amount`, one on a link still wrapped, the wrapping gone; the gate is hit, and falls; the smell
    * is washed off `who`; the troll's fists land, it goes off to sulk, it is in the larder; glass is gone from leg `amount`, the leg breaks, the tower comes down; stew
    * is on its way and lands (`amount`: u round it); a lid flies off `who`; the ladle is taken; a pot of fire drops; they run; they run into something (1: the troll).
    */
-  bellKnock: 107, bellThud: 108, bellStrip: 109, bellGateHit: 110, bellGateFalls: 111, bellWashed: 112, trollHits: 113, trollSulks: 114, trollEats: 115, bellGlass: 116, legBreaks: 117, towerFalls: 118, stewThrown: 119, stewLands: 120, lidsOff: 121, ladleGone: 122, potDrops: 123, lidsRush: 124, lidsCrash: 125,
+  bellKnock: 127, bellThud: 128, bellStrip: 129, bellGateHit: 130, bellGateFalls: 131, bellWashed: 132, trollHits: 133, trollSulks: 134, trollEats: 135, bellGlass: 136, legBreaks: 137, towerFalls: 138, stewThrown: 139, stewLands: 140, lidsOff: 141, ladleGone: 142, potDrops: 143, lidsRush: 144, lidsCrash: 145,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */

@@ -54,7 +54,7 @@ export function landFaults(w: World): string[] {
   // (a village at peace is no stop to fight at, so it doesn't fill a land)
   const fights = stops.filter((s) => !isCalm(s)).length;
   if (fights < 7) faults.push(`only ${fights} stops with somebody to fight`);
-  const tarn = markerOf(w.def, 'tarn'); // (on its ice, once somebody is near)
+  const tarn = markerOf(w.def, 'tarn') ?? markerOf(w.def, 'oldden'); // (on its ice, once somebody is near; on the beds in the old den's pool)
   const ids = [...run('way'), ...run('glade'), ...run('lamp'), ...run('shade'), ...stops.flatMap((s) => [`before-${s.id}`, s.at, ...[...s.who, ...s.more, ...(s.with ?? [])].map((p) => p[0]), ...s.crews.flatMap((c) => [...(c.comes ?? []), ...(c.walks ? run(c.walks) : [])]), ...(s.runner ? [s.runner.to] : []), ...(s.out ? run(s.out) : [])])];
   for (const id of new Set(ids)) { const m = markerOf(w.def, id); if (!m) faults.push(`no ${id}`); else if (!(id === 'egil-0' ? besideTree(m) : reached(m.x, m.y)) && !stops.some((s) => s.at === id) && !(tarn && Math.hypot(m.x - tarn.x, m.y - tarn.y) < TARN.r)) faults.push(`no way to ${id}`); }
   // (somebody fetched from far off comes when the fight is long over, or never)

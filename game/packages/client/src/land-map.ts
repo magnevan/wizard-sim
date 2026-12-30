@@ -203,6 +203,8 @@ export function placesOn(w: World): PlaceOn[] {
   // (once the stag has its antlers the town is where the night goes on)
   // (and whoever begins a land's story is on it until they have begun)
   for (const s of stopsNow(w)) if ((!UNTOLD.includes(s.id) || s.k === opens || s.k === home) && (s.id !== 'calm-barn' || barn || barnBeaten(w))) out.push({ key: `stop${s.k}`, told: s.id === 'calm-barn' ? barn : s.id === 'town' && walkDue(w) || s.phase !== STOP_PHASE.won && told.includes(s.k) || s.k === opens || s.k === home, x: s.x, y: s.y, name: upper((s.spot < 0 ? STOPS : TRIP_CREWS).find((q) => q.id === s.id)?.name ?? s.id), is: s.spot < 0 && STOPS.some((q) => q.id === s.id && isCalm(q)) || s.id === 'town' && walkDue(w) ? 'home' : s.phase === STOP_PHASE.won ? 'won' : s.phase === STOP_PHASE.fight ? 'fight' : 'ahead' });
+  // (nobody is at the log fence on the road home until the bell is in a wizard's hands: a mark there sent players to an empty fence)
+  if (w.furrow && !bellTaken(w)) { const n = out.findIndex((p) => p.key === `stop${STOPS.findIndex((q) => q.id === 'roadhome')}`); if (n >= 0) out.splice(n, 1); }
   // (the farm is a home and nobody waits there; with the bell in hand it is ringed)
   const farm = w.furrow && out.find((p) => p.key === `stop${STOPS.findIndex((q) => q.id === 'farm')}`);
   if (farm && !oxHome(w)) { farm.is = yokeOn(w) ? 'fight' : 'home'; farm.told = bellTaken(w); }

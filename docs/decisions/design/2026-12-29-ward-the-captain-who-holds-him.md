@@ -24,6 +24,8 @@ topic: Shield and walls
 
 Haste that never ended would lose him too: he comes back sooner than she gets up.
 
-**Trade-off.** The wizard who holds him has little Concentration left for a ward of their own, which is the choice this is meant to give a party. Nothing but the mark tells players that she can be helped. A ward given once she kneels comes too late: she is the last to kneel, so he walks out unless Haste has her up.
+Against his stone door in the third round both help in the same proportions ([table](2026-12-29-nobody-comes-out.md)).
+
+**Trade-off.** The wizard who holds him has little Concentration left for a ward of their own, which is the choice this is meant to give a party. Besides the mark only one line of hers tells players that she can be helped, once, the first time a shove costs somebody their breath: "There go our knees. Has anyone a ward to put on me?" A ward given once she kneels comes too late: she is the last to kneel, so he walks out unless Haste has her up.
 
 **Rejected.** Letting her be hurt, so that wards work as on a soldier: the fight would turn into guarding her. A ward that makes the shove longer or him slower: harder to see than nobody kneeling.

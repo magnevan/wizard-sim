@@ -35,6 +35,10 @@ const WHO = {
   'goblin-chief': { file: 'chief', tall: 3.45, own: true, moves: { idle: 'stand', attack0: 'slam', ...Object.fromEntries(['sit', 'sit-throw', 'sit-order', 'tip', 'kick', 'picked-up', 'get-up', 'sulk-down', 'sulk'].map((m) => [m, m])) }, attack: [0, 0.7, 1.5] },
   // (the lake's: client view3d/lord-moves.ts plays him, his heavy trot too)
   landlord: { file: 'landlord-moves', tall: 5.27, own: true, tris: 14000, moves: { walk: 'wade', idle: 'winded', ...same('bell', 'push', 'draw', 'sweep', 'runs', 'beaten', 'winded', 'caught', 'climb', 'drop', 'tears', 'slips', 'sits', 'pounds') }, runs: 'wade' },
+  // (the robber of the drowned street, his crossbow in his hands: client view3d/highwayman-moves.ts)
+  highwayman: { file: 'highwayman-moves', tall: 2.35, own: true, tris: 9000, moves: { idle: 'stand', ...same('shoot', 'reload', 'shove'), death: 'fall' }, attack: [0, 0.9, 1.3] },
+  // (the lake's pike, no biped: client view3d/pike-moves.ts)
+  pike: { file: 'pike-moves', tall: 1.2, own: true, tris: 6000, moves: { walk: 'swim', idle: 'swim', swim: 'swim', leap: 'leap', slap: 'slap' }, runs: 'swim' },
   morten: { file: 'morten', tall: 2.4, own: true, moves: { idle: 'stand', ...Object.fromEntries(['welcome', 'talk', 'whisper', 'shrug', 'carry'].map((m) => [m, m])) }, runs: 'walk' },
   'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.55, 1.3] },
   // (the war's two, client view3d/war-people.ts: the general in his wagon and the one who reads the letters)
@@ -45,9 +49,9 @@ const WHO = {
   // (the captain of the war's fort, one of the people of a land, client view3d/villagers.ts)
   eskil: { file: 'eskil', tall: 2.6, own: true, tris: 9000, moves: { idle: 'idle' } },
   // (the oath's king and his captain: oath_moves.py makes them, with the blows when the fight has them land, sim oath-sword.ts)
-  'oath-king': { file: 'oath-king', tall: 4.9, own: true, tris: 17000, moves: { ...same('idle', 'chop', 'sweep', 'cut', 'back', 'cleave', 'horn', 'horncall', 'stagger'), death: 'fall' },
-    attacks: { chop: [0, 0.95, 1.55], sweep: [0, 0.85, 1.55], cut: [0, 0.6, 0.85], back: [0, 0.5, 0.8], cleave: [0, 0.85, 1.65] }, props: { 'king-sword': ['RightHand', true], horn: ['Hips', false] } },
-  'oath-yrsa': { file: 'oath-yrsa', tall: 4.7, own: true, tris: 12000, moves: same('idle', 'brace', 'bracehold', 'shove', 'strike', 'kneeldown', 'kneel', 'kneelup', 'bow'),
+  'oath-king': { file: 'oath-king', tall: 4.9, own: true, tris: 17000, moves: { ...same('idle', 'chop', 'sweep', 'cut', 'back', 'cleave', 'horn', 'horncall', 'stagger', 'leap', 'push', 'hurl', 'tears', 'doorstand', 'doorrush', 'hammer', 'doorswing'), death: 'fall' },
+    attacks: { chop: [0, 0.95, 1.55], sweep: [0, 0.85, 1.55], cut: [0, 0.6, 0.85], back: [0, 0.5, 0.8], cleave: [0, 0.85, 1.65], leap: [0, 0.95, 1.5], push: [0, 0.5, 1.1], hurl: [0, 0.9, 1.7], hammer: [0, 0.95, 1.7], doorswing: [0, 0.8, 1.4] }, props: { 'king-sword': ['RightHand', true], horn: ['Hips', false] } },
+  'oath-yrsa': { file: 'oath-yrsa', tall: 4.7, own: true, tris: 12000, moves: same('idle', 'brace', 'bracehold', 'shove', 'strike', 'kneeldown', 'kneel', 'kneelup', 'bow', 'dismiss', 'keeps'),
     attacks: { strike: [0, 0.45, 1], shove: [0, 0.45, 1.2] }, props: { 'yrsa-sword': ['RightHand', true], shield: ['LeftHand', true] } },
   // (the sun cult's high priest: sun_moves.py; tall with the wheel's top spike. Nobody kills him, client view3d/sun-people.ts)
   'sun-priest': { file: 'sun-priest', tall: 4.3, own: true, tris: 12000, moves: same('idle', 'lit', 'raise', 'attack0', 'lost', 'gather', 'hold', 'blind', 'kneel', 'sit'), attack: [0, 0.85, 1.6] },

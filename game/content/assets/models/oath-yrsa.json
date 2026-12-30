@@ -47,6 +47,14 @@
   "bow": {
    "source": "bow",
    "duration": 1.7
+  },
+  "dismiss": {
+   "source": "dismiss",
+   "duration": 7
+  },
+  "keeps": {
+   "source": "keeps",
+   "duration": 4
   }
  },
  "attacks": [

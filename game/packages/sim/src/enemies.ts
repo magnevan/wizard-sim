@@ -104,6 +104,7 @@ const canAct = (w: World, i: number) => !w.bodies.stun[i] && !w.bodies.frozen[i]
 function isPrey(w: World, i: number, t: number): boolean {
   const b = w.bodies, k = b.kind[t];
   if (b.kind[i] === KIND.ally) return k === KIND.enemy && b.hp[t] > 0 && !ARCHETYPES[b.arch[t]].passive;
+  if (k === KIND.enemy) return b.team[t] !== b.team[i] && b.hp[t] > 0 && !ARCHETYPES[b.arch[t]].passive && w.mode.enemies?.feuds?.(w, i, t) === true;
   return (k === KIND.wizard && !b.downed[t]) || (k === KIND.ally && b.hp[t] > 0 && !isApart(w, t) && !ARCHETYPES[b.arch[t]].shrugs && !(b.down[t] && w.mode.spares?.(w, t)));
 }
 
@@ -203,6 +204,7 @@ export function strike(w: World, src: number, t: number, dmg: number, knock: num
   addKnock(w, t, dx, dy, knock * past);
   if (burn && !(t < MAX_SEATS && unburnable(w, t))) ignite(w, t, burn[0] * past, src, T(burn[1]));
   w.events.push({ tick: w.clock[0], kind: 'hit', who: t, by: src, x: b.x[t], y: b.y[t], amount: d + own, look: 0 });
+  if (b.kind[src] === KIND.enemy && b.kind[t] === KIND.enemy) w.mode.enemies?.strayed?.(w, src, t);
 }
 
 /**
@@ -586,7 +588,7 @@ function looseBolt(w: World, i: number, dx: number, dy: number, dmg: number): vo
 
 /** Body i looses an arrow along (dx, dy), a unit vector, for `dmg`. */
 export function looseArrow(w: World, i: number, dx: number, dy: number, dmg: number): void {
-  const m = w.missiles, v = ARCHETYPES[ARCH.caster].bolt!.speed, j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.arrow, dmg / 14, 0, 0);
+  const m = w.missiles, v = (ARCHETYPES[w.bodies.arch[i]].bolt ?? ARCHETYPES[ARCH.caster].bolt!).speed, j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.arrow, dmg / 14, 0, 0);
   if (j < 0) return;
   m.vx[j] = dx * v; m.vy[j] = dy * v; m.r[j] = 0.28;
   m.life[j] = T(Math.max(BOLT_REACH, (w.mode.enemies?.shotRange?.(w, i) ?? 0) + 1) / v);
@@ -648,7 +650,7 @@ function slamWave(w: World, i: number): void {
   if (prev > dc + r) return;
   const dmg = a.damage * b.dmgMult[i];
   for (let s = 0; s < b.kind.length; s++) {
-    if (b.team[s] !== TEAM.players || !alive(w, s) || b.downed[s]) continue;
+    if (b.team[s] === b.team[i] || !alive(w, s) || b.downed[s]) continue;
     if (sweptBy(w, s, i, at)) continue;
     const ox2 = b.x[s] - lx, oy2 = b.y[s] - ly, od = len(ox2, oy2);
     if (od - b.r[s] > r || len(b.x[s] - ox, b.y[s] - oy) - b.r[s] > front) continue;

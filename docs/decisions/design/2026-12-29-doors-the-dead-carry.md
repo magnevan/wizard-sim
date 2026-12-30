@@ -5,7 +5,7 @@ topic: World, map and story
 ---
 # The dead carry doors, and the king walks inside a ring of them
 
-How doors work in "The oath", and the first of three rounds against King Sverre, in a test room (`#oath`). Exact numbers: `DOORS` (`doors.ts`), `OATH` (`oath-king.ts`), `SWORD` and `HANDS` (`oath-sword.ts`), all in `game/packages/sim/src`.
+How doors work in "The oath", and the first of the three rounds against King Sverre, in a test room (`#oath`). Exact numbers: `DOORS` (`doors.ts`), `OATH` (`oath-king.ts`), `SWORD` and `HANDS` (`oath-sword.ts`), all in `game/packages/sim/src`.
 
 **What the user asked for**, on seeing the first version, a tight square of doors with the king standing still in its middle:
 - "It looks a bit goofy. I'm guessing some graphics are placeholders? How is he fighting back? Would it make more sense if the skeletons with the doors formed a slightly wider circle?"
@@ -51,4 +51,4 @@ How doors work in "The oath", and the first of three rounds against King Sverre,
 
 **Their bodies.** The king and Yrsa have models of their own, and each blow's clip lands on the second the fight has it land ([how they are made](../code/2026-12-29-the-oaths-bodies-are-posed-by-script.md)). Which clip plays when is in `game/packages/client/src/view3d/oath-people.ts`.
 
-**Not built.** Rounds 2 and 3, and the rest of the story.
+**What comes after:** [round 2, his army](2026-12-29-the-army-marches.md), and [round 3, his door](2026-12-29-nobody-comes-out.md). **Not built:** the rest of the story.

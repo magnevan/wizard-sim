@@ -23,7 +23,7 @@ export interface EnemyOpts {
 
 /** Spawns an enemy of archetype `arch` at (x, y) in the first free slot. Returns the slot, or -1 when full or `arch` is no enemy. */
 export function spawnEnemy(w: World, arch: number, x: number, y: number, o: EnemyOpts = {}): number {
-  return spawnFighter(w, KIND.enemy, TEAM.enemies, arch, x, y, o);
+  return spawnFighter(w, KIND.enemy, arch === ARCH.highwayman ? TEAM.robbers : TEAM.enemies, arch, x, y, o);
 }
 
 /**

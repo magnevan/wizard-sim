@@ -98,7 +98,7 @@ export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; na
   class: [{ id: 'place', name: 'The place he prepared' }, { id: 'all', name: 'Everything he knows' }, { id: 'closed', name: 'With two classes closed' }],
   sledge: [{ id: 'wagon', name: 'The wagon' }, { id: 'foot', name: 'The warlord on foot' }],
   pit: [{ id: 'last', name: 'The last mirror' }, { id: 'edge', name: 'At the edge of the pit' }],
-  oath: [{ id: 'king', name: 'The king, two knights' }, { id: 'king-5', name: 'The king, all five knights' }],
+  oath: [{ id: 'king', name: 'The king, two knights' }, { id: 'king-5', name: 'The king, all five knights' }, { id: 'king-2', name: 'His army marches' }, { id: 'king-3', name: 'He tears off his door' }],
   bell: [{ id: 'yard', name: 'The kitchen yard' }, { id: 'larder', name: 'The larder is empty' }, { id: 'gate-fed', name: 'The gate, and a troll that has eaten' }, { id: 'larder-fed', name: 'Lids on' }],
   trip: [{ id: 'cutters', name: 'The woodcutters' }, { id: 'camp', name: 'The camp in the woods' }, { id: 'ambush', name: 'The cart on the road' }, { id: 'town', name: 'The shadow town' }, { id: 'village', name: 'The last of the road' }],
   opening: [

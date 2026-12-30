@@ -66,7 +66,7 @@ import { FloesView, floeBodyFx } from './harbor-floes';
 import { StormSea } from './storm-sea';
 import { harborBodyFx, loadHarborFolk } from './harbor-folk';
 import { Pitchforks } from './pitchforks';
-import { VillagerDoors, VillagerGift, VillagerThings, villagerBodyFx } from './villagers';
+import { VillagerDoors, VillagerGift, VillagerThings, upTree, villagerBodyFx } from './villagers';
 import { quayBodyFx } from './quay-goblins';
 import { SnowView } from './snow';
 import { YardFireView, yardFireBodyFx } from './yard-fire';
@@ -140,7 +140,7 @@ import { MomentView, momentBodyFx } from './moment-view';
 import { Lookout } from './lookout';
 import { BatteryLead, leadTo } from './battery-lead';
 import { FlameLead } from './flame-lead';
-import { Fader, MAX_FOES, type Shown } from './fade';
+import { Fader, MAX_FOES, MAX_FOLK, type Shown } from './fade';
 import { FriendLook } from './friend-look';
 import { bodyHeight, onTop } from './hud-marks';
 import { coming } from '../edge-marks-core';
@@ -557,6 +557,19 @@ export class View3D implements GameView {
       out.push({ d, t: { x: p.x, y: p.y, z: p.z, h: bodyHeight(w, i) } });
     }
     return out.sort((a, b) => a.d - b.d).slice(0, MAX_FOES).map((f) => f.t);
+  }
+
+  /** The villagers and soldiers in view, whom trees go out of the way for: the nearest to the view's middle, MAX_FOLK at most. Not one who has climbed a tree. */
+  private folkBehind(w: World, alpha: number, ground: (x: number, y: number) => THREE.Vector3): Shown[] {
+    const out: { d: number; t: Shown }[] = [], c = this.camera.target;
+    for (let i = MAX_SEATS; i < w.bodies.kind.length; i++) {
+      if (w.bodies.kind[i] !== KIND.ally || w.bodies.hp[i] <= 0 || upTree(w, i) > 0) continue;
+      const at = this.drawnAt(w, i, alpha), d = Math.hypot(sceneX(at[0]) - c.x, sceneZ(at[1]) - c.z);
+      if (d > this.camera.span()) continue;
+      const p = ground(at[0], at[1]);
+      out.push({ d, t: { x: p.x, y: p.y, z: p.z, h: bodyHeight(w, i) } });
+    }
+    return out.sort((a, b) => a.d - b.d).slice(0, MAX_FOLK).map((f) => f.t);
   }
 
   /** A person at sim (x, y) as the fader takes a wizard, or undefined far off the view. */
@@ -1032,7 +1045,7 @@ export class View3D implements GameView {
     if (lead && !(said && said.x === lead.x && said.z === lead.z)) targets.push(lead);
     const crowd = this.crowd(w, alpha, ground);   // and the infirmary's walking hurt, as one
     if (crowd) targets.push(crowd);
-    this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize), this.hiddenFoes(w, alpha, ground));
+    this.fader.update(this.camera.cam, targets, dt, this.renderer.getDrawingBufferSize(this.bufSize), this.hiddenFoes(w, alpha, ground), this.folkBehind(w, alpha, ground));
     prof.end();
     prof.begin('grass pushers');
     // the sun and its shadow box ride along with the view

@@ -1,6 +1,6 @@
 /**
  * The goblins' camp on the lamps' land after dark (lamps.ts). They fear the shades as the town does, so they keep a ring of fires round the
- * camp, and some of its light ones are out by the fires, each alone, to feed them. Shades go round outside the ring. Water on a fire puts
+ * camp, and some of its light ones are out by the fires, each alone, to feed them. Shades go round outside the ring. Water or Cold on a fire puts
  * it out, and Fire lights it again, as does a goblin who feeds it: where one is out the shades come in, and they and the goblins are at
  * each other as much as at the party. Once the camp is awake those out by the fires come in one after another. By day all are at home.
  * why: design/2026-12-29-the-lamps
@@ -145,7 +145,7 @@ export function watchSpawn(w: World, i: number): void { if (w.watch) w.watch.own
 /** The camp's fight begins anew, with everybody in it whole: so do its fires. */
 export function watchAnew(w: World, k: number): void { if (w.watch && k === CAMP) { w.watch.out.fill(0); w.watch.tend.fill(0); w.watch.bit.fill(0); w.watch.state[S.woke] = 0; } }
 
-/** Water or Fire has gone over the ground (mode.ts `swept`). */
+/** Water, Cold or Fire has gone over the ground (mode.ts `swept`). */
 export function sweptWatch(w: World, el: number, reaches: (x: number, y: number) => boolean): void {
   const v = w.watch;
   if (v && burning(w)) for (let q = 0; q < v.state[S.n]; q++) if (reaches(v.at[q * 2], v.at[q * 2 + 1])) { v.out[q] = +(el !== EL.fire); v.tend[q] = 0; }

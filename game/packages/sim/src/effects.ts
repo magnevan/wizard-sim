@@ -24,7 +24,7 @@ import { FLASH, SPRAYED, kindle } from './blazes';
 import { disruptPanes, isTear, passesTear } from './enemy-magic';
 import { castOnBay, castOnCore } from './ice';
 import { castOnFloes, heldHeat } from './floes';
-import { cellAt, floorDisc, surfAt, touchFloor, quenchDrop, quenchRing } from './surfaces';
+import { cellAt, floorDisc, surfAt, touchFloor, putsOut, quenchDrop, quenchRing } from './surfaces';
 import { blowOf, weaponBlow } from './blows';
 import { PIERCE_ONE, rockSplash, spawnMissile, withCoat } from './missiles';
 import { arcRadius, shotHash, streamAimD, streamLane, streamLaneOf } from './stream-lanes';
@@ -186,11 +186,11 @@ function imbue(w: World, src: number, p: Payload, spec: SpellSpec, x: number, y:
 /** Does this spell burn: Fire in it that neither heals nor turns to steam? */
 const flames = (spec: SpellSpec): boolean => spec.counts[EL.fire - 1] > 0 && !spec.heal && !spec.scald;
 
-/** Does this spell put out burning floor it passes over: Water in it, and no steam? */
-const quenches = (spec: SpellSpec): boolean => spec.counts[EL.water - 1] > 0 && !spec.scald;
-/** Tells the mode of Water or Fire that has gone over the ground. */
+/** Does this spell put out burning floor it passes over: Water, Cold or Ice in it, and no steam? why: design/2026-12-30-cold-puts-out-fire */
+const quenches = (spec: SpellSpec): boolean => putsOut(spec.counts, 0) && !spec.scald;
+/** Tells the mode of Water, Cold (Ice counts as Cold) or Fire that has gone over the ground. */
 function sweeps(w: World, spec: SpellSpec, reaches: (x: number, y: number) => boolean): void {
-  if (w.mode.swept && !spec.heal && !spec.scald) for (const el of [EL.water, EL.fire]) if (spec.counts[el - 1]) w.mode.swept(w, el, reaches);
+  if (w.mode.swept && !spec.heal && !spec.scald) for (const el of [EL.water, EL.cold, EL.fire]) if (spec.counts[el - 1] || (el === EL.cold && spec.counts[EL.ice - 1])) w.mode.swept(w, el, reaches);
 }
 
 /** A rock's hit scale at `charge` (0..1). */
@@ -272,8 +272,8 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       const sh = ex.share ?? 1;
       if (spec.shape === 'imbue' && (!fixed || possession(w).open)) { imbue(w, src, p, spec, x, y, face, dx, dy, k, ex.share); break; }
       const r = ringRadius(w, src, spec, sh);
-      // Lays nothing on the floor: a floor laid round you soaks or burns you, the caster (Place is for floors). Water's puts
-      // out what burns there. why: design/2026-12-26-water-rings-and-bursts-put-out-fire
+      // Lays nothing on the floor: a floor laid round you soaks or burns you, the caster (Place is for floors). Water's and
+      // Cold's put out what burns there. why: design/2026-12-26-water-rings-and-bursts-put-out-fire
       const struck: number[] | undefined = carriesOnHit(spec) ? [] : undefined, power = spec.heal ? SHAPES.healRingPower : closePower(spec, false, ex.share), scale = k * power;
       disc(w, p, src, x, y, r, scale, spec.heal ? -1 : src, fixed && !possession(w).open ? y : undefined, spec.heal ? 1 : power, struck, spec.shape === 'nova'); // the Healing ring heals you too; a wall fixture covers only the field
       if (struck) carryOnHit(w, p, src, struck);
@@ -295,8 +295,9 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
       // Lingering (Survive) makes the whole patch wider and what it leaves last longer
       const r = placeRadius(w, src, spec), lasts = lingerLife(w, src) * (ex.lasts ?? 1), longer = (1 + SHAPES.lingerPerRune * (n - 1)) * lasts;
       // Cold without Water is a freezing fog, not ice: it chills
-      // whoever stands in it and leaves the floor alone. Water + Cold is still the ice sheet.
+      // whoever stands in it and leaves the floor alone, but for the fire on it. Water + Cold is still the ice sheet.
       const fog = !spec.scald && !spec.freeze && spec.counts[EL.cold - 1] > 0;
+      if (quenches(spec) && (fog || spec.form === EL.ice)) { quenchRing(w, src, tx, ty, r); sweeps(w, spec, (px, py) => len(px - tx, py - ty) <= r); }
       // Ice is caltrops: a trap of spikes, with no hit when it lands
       if (spec.form === EL.ice) {
         spawnZone(w, ZONE.caltrops, src, p, tx, ty, r, T(SHAPES.caltropLife * longer), 0);
@@ -666,7 +667,7 @@ export function channelTick(w: World, src: number, spec: SpellSpec, face: number
       if (t % 12 === 0) hitEvent(w, i, dealt * 12, spec.look, src);
     });
     // Sprays lay nothing on the floor (walking forward into your own spray's puddle or fire is awkward): floors come from
-    // Place patches. Water's puts out what burns there; Steam's (a scald) does not. why: design/2026-12-24-water-spray-puts-out-fire
+    // Place patches. Water's and Cold's put out what burns there; Steam's (a scald) does not. why: design/2026-12-24-water-spray-puts-out-fire
     if (quenches(spec)) quenchDrop(w, src, x, y, dx, dy, range, rb, wallD);
     sweeps(w, spec, (px, py) => (px - x) * dx + (py - y) * dy <= wallD && inDrop(x, y, dx, dy, range, rb, px, py));
     return;

@@ -15,14 +15,18 @@ function sprayed(el: 'water' | 'cold' | 'steam', on: number = EL.fire): { floor:
   return { floor: surfAt(w, x, y), puffs };
 }
 
-describe('a Water spray on burning floor', () => {
+describe('a Water or Cold spray on burning floor', () => {
   it('puts it out, lays no puddle and tells where', () => {
     const r = sprayed('water');
     expect(r.floor).toBe(SURF.none);
     expect(r.puffs).toBeGreaterThan(0);
   });
-  it('leaves fire to every other spray, and ice to Water', () => {
-    expect(sprayed('cold')).toEqual({ floor: SURF.fire, puffs: 0 });
+  it('so does Cold, and lays no ice', () => {
+    const r = sprayed('cold');
+    expect(r.floor).toBe(SURF.none);
+    expect(r.puffs).toBeGreaterThan(0);
+  });
+  it('leaves fire to steam, and ice to Water', () => {
     expect(sprayed('steam').puffs).toBe(0);
     expect(sprayed('water', EL.cold)).toEqual({ floor: SURF.ice, puffs: 0 });
   });

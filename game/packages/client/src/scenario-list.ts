@@ -32,6 +32,7 @@ export interface Scenario {
 export interface LandStory { readonly id: string; readonly trouble: string; readonly name: string; readonly blurb: string; readonly kept: string }
 export const LAND_STORIES: readonly LandStory[] = FINISHED;
 const STORY = 'story.';
+export const storyId = (id: string): string => STORY + id;
 export const storyNamed = (id: string | null | undefined): LandStory | undefined => LAND_STORIES.find((s) => STORY + s.id === id);
 
 /** The scenarios the game offers, in menu order. */

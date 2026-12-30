@@ -24,7 +24,8 @@ export const ONWARD = {
   sure: 1.1, gives: 25,
 } as const;
 /** Parts of full health, and of a rune, that go along. */
-const PARTS = 1000;
+export const ONWARD_PARTS = 1000;
+const PARTS = ONWARD_PARTS;
 
 /** Up to how many lists come along, and numbers in each (net/peer-msg.ts). */
 export const ROAD_MOST = { lists: 8, numbers: 128 } as const;

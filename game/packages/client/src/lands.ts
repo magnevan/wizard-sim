@@ -4,7 +4,9 @@
  * git (but for the few whose address was given to somebody, game/kept-lands). The scenarios `land` (a road), `wide` (a whole piece of country) and `story.<id>` (one that tells that story) are any of them: whoever picks one rolls it here, and everybody goes to that one by its own id.
  * No sim and no Three.js here: the lobby page loads this. why: code/2026-12-26-lands-dealt-at-publish, design/2026-12-29-stories-are-easy-to-find
  */
-import { ANY_LAND, ANY_WIDE, LAND_STORIES, SCENARIOS, isLand, isWide, rolls, scenarioNamed, storyNamed, type Scenario } from './scenario-list';
+import { landCopy } from './land-copies';
+import { journeyIn, moveJourneys } from './journeys';
+import { ANY_LAND, ANY_WIDE, LAND_STORIES, SCENARIOS, isLand, isWide, rolls, scenarioNamed, storyId, storyNamed, type Scenario } from './scenario-list';
 
 /** One dealt land. `room` is a RoomDef, `kit` a KitData, `stones` its paving laid stone by stone (kit-stones.ts), if it has any. */
 export interface Land { room: unknown; kit: unknown; stones?: unknown }
@@ -29,7 +31,14 @@ async function get<T>(file: string, cache?: RequestCache): Promise<T> {
 const AGAIN = [500, 1500];
 const wait = (ms: number): Promise<void> => new Promise((done) => { setTimeout(done, ms); });
 async function getLand(id: string): Promise<Land> {
-  for (const ms of AGAIN) { try { return await get<Land>(`${id}.json`); } catch { await wait(ms); } }
+  for (const ms of AGAIN) {
+    try { return await get<Land>(`${id}.json`); } catch {
+      // (a journey's land may be gone from the page: then it is the copy, and at once)
+      const own = await landCopy(id) as Land | null;
+      if (own?.room && own.kit) return own;
+      await wait(ms);
+    }
+  }
   return get<Land>(`${id}.json`);
 }
 
@@ -75,4 +84,10 @@ export async function rollLand(of: string = ANY_LAND, from?: string): Promise<Sc
   return scenarioNamed(id)!;
 }
 /** The land an address means: the one it names, or a new one if it names none or that one is gone. */
-export const landFor = async (name: string): Promise<string> => (isLand(name) && await fetchLand(name).catch(() => null) ? name : (await rollLand(rolls(name) ? name : isWide(name) ? ANY_WIDE : ANY_LAND)).id);
+export const landFor = async (name: string): Promise<string> => (isLand(name) && await fetchLand(name).catch(() => null) ? name : isLand(name) ? insteadOf(name) : (await rollLand(rolls(name) ? name : ANY_LAND)).id);
+/** Another land in place of `gone`, which can't be had or played any more: one that tells the same story, if a journey was in it. That journey goes on there. */
+export async function insteadOf(gone: string): Promise<string> {
+  const j = journeyIn(gone), to = (await rollLand(j?.story ? storyId(j.story) : isWide(gone) ? ANY_WIDE : ANY_LAND, gone)).id;
+  if (j && isLand(to)) moveJourneys(gone, to);
+  return to;
+}

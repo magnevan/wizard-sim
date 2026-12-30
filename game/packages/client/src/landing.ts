@@ -4,6 +4,7 @@
  * A scenario link is a #anchor and a reload: the same address the game writes back, so a reload there stays in the game.
  */
 import { CHECKPOINT_NAMES, GROUPS } from './scenario-list';
+import { journeyWords, journeys } from './journeys';
 import { cleanCode } from './net/room-msg';
 
 interface Tool { href: string; name: string; blurb: string }
@@ -96,6 +97,13 @@ function render(): void {
   app.append(el('h1', {}, 'Wizard Sim'), el('p', { class: 'note' }, 'Development start page. Play with friends, pick a scenario to play alone, or open a tool. This page loads none of the game.'));
 
   app.append(el('h2', {}, 'Play together'), together());
+
+  const kept = journeys();
+  if (kept.length) {
+    const ul = el('ul', { id: 'continue' });
+    for (const j of kept) { const { name, blurb } = journeyWords(j); ul.append(row(name, blurb, go(j.land))); }
+    app.append(el('h2', {}, 'Continue'), ul);
+  }
 
   for (const { title, scenarios } of GROUPS) {
     app.append(el('h2', {}, title));

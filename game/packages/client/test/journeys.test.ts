@@ -109,6 +109,16 @@ describe('a journey', () => {
     disk.clear(); const w = land(2); w.clock[0] += 5 * 60 * 60; const m = new JourneyKeeper(); m.match({ name: 's1' }, true, false); m.frame(w, 1, true, 1);
     const q = new JourneyKeeper(); q.match(back, true, false); q.frame(land(2, 'landb1000003'), 1, true, 20_000); expect(journeys()).toHaveLength(2);
   });
+  it('a long fight together, before the others leave, is no time alone', () => {
+    const k = new JourneyKeeper(); k.match({ name: 's1' }, true, false); k.frame(land(2), 1, true, 1);
+    const w = used(2); w.clock[0] += 200 * 60; w.bodies.downed[1] = 1; k.frame(w, 1, true, 10_000); // (nothing is kept meanwhile)
+    const v = used(2); v.clock[0] += 210 * 60; packTake(v, 'coin', 1); k.frame(v, 1, false, 20_000);
+    expect(journeys().map((x) => x.alone)).toEqual([10 * 60]);
+  });
+  it('a file with something else in it doesn\'t stop one that was only just begun again', () => {
+    const k = new JourneyKeeper(); k.begin(false); k.frame(land(), 0, false, 1); const [j] = journeys();
+    const n = new JourneyKeeper(); n.begin(true, j.id); expect(n.cameIn()).toBe(false);
+  });
   it('that another match is on doesn\'t end up in the one they were on', () => {
     const k = new JourneyKeeper(); k.match({ name: 's1' }, true, false); k.frame(land(2), 1, true, 1);
     k.match({ name: 's2' }, true, false); k.frame(land(2, 'landb1000002'), 1, true, 10_000);

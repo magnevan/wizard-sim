@@ -30,7 +30,7 @@ export class JourneyKeeper {
   private copied = '';
   /** The tick at which what there is was last kept, or -1. */
   private last = -1;
-  /** The tick at which it was last written down: what stays the same isn't, again. */
+  /** The tick up to which the time alone is counted (Journey.alone), or -1. */
   private wrote = -1;
   /** The seat they had as this world began (-1: not seen yet). */
   private seat = -1;
@@ -38,7 +38,7 @@ export class JourneyKeeper {
   private shared = '';
   /** A later state of it came from a file. */
   private over = false;
-  /** When this page last kept it (Journey.at). */
+  /** The state of it that this page knows of (Journey.at). */
   private at = '';
 
   /** `kept`: told what the party has each time it is kept. */
@@ -49,7 +49,9 @@ export class JourneyKeeper {
     this.id = id ?? (brought ? this.id : '');
     this.shared = '';
     this.seen = ''; this.next = 0; this.last = this.wrote = -1; this.seat = -1; this.over = false;
+    this.at = this.stored()?.at ?? '';
   }
+  private stored(): Journey | undefined { return this.id ? journeys().find((j) => j.id === this.id) : undefined; }
   /** What a match that this page leads calls its journey: a new name, and, going on with what the party has (`brought`) or with journey `id`, the match that was played in. */
   callsIt(brought: boolean, id?: string): MatchJourney {
     const name = newId('s');
@@ -64,7 +66,7 @@ export class JourneyKeeper {
     this.shared = m.name;
   }
   /** Journeys came in from a file. Is one of them this one? Then it stays as it came, and nothing of what goes on here is kept any more. */
-  cameIn(): boolean { return (this.over ||= !!this.id && journeys().find((j) => j.id === this.id)?.at !== this.at); }
+  cameIn(): boolean { const j = this.stored(); return (this.over ||= !!j && j.at !== this.at); }
 
   /** Once a frame, the player in seat `me` (-1: in none), `company`: others are there, `now` in ms. */
   frame(w: World, me: number, company: boolean, now: number): void {
@@ -73,6 +75,7 @@ export class JourneyKeeper {
     if (this.seat < 0) this.seat = me;
     // (they left the match and play its world on alone, as the wizard in the first seat: that one isn't theirs)
     if (this.seat !== me) { this.id = ''; return; }
+    if (company) this.wrote = w.clock[0];
     if (!this.id && w.clock[0] < COUNTS * 60) return;
     const night = nightPhase(w);
     if (!quiet(w) || deedsBusy(w) || (night !== NIGHT_PHASE.cold && night !== NIGHT_PHASE.morning) || onwardSays(w) === 'going') return;
@@ -80,7 +83,7 @@ export class JourneyKeeper {
     if (key === this.seen) { this.last = w.clock[0]; return; }
     this.id ||= newId('j');
     const story = LAND_STORIES.find((s) => markerOf(w.def, `tale-${s.trouble}`))?.id, land = w.def.id;
-    const had = journeys().find((j) => j.id === this.id), at = new Date().toISOString();
+    const had = this.stored(), at = new Date().toISOString();
     const shared = company && this.shared ? { shared: this.shared, sharedAt: w.clock[0] } : had?.shared ? { shared: had.shared, sharedAt: had.sharedAt, alone: (had.alone ?? 0) + (this.wrote < 0 ? 0 : w.clock[0] - this.wrote) } : {};
     if (!keepJourney({ v: 1, id: this.id, at, land, ...(story ? { story } : {}), me, road, ...shared })) return;
     this.seen = key; this.at = at; this.wrote = w.clock[0]; this.last = w.clock[0]; chooseJourney(this.id);

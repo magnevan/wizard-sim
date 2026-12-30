@@ -196,20 +196,22 @@ function people(): void {
 let more = false, moreAt = false;
 /** The host picked the card of a land nobody has walked: rolls which one. It counts unless they have picked something else meanwhile. */
 let rolling = false;
+/** Counts such picks: only the last one counts. */
+let picks = 0;
 /** What the host picked to come to the land they have, so that a story's own row is lit and not the wide land's. A friend sees a wide land. */
 let rolled: { of: string; land: string } | undefined;
 const roll = (of: string): void => {
-  const before = room.pick;
+  const before = room.pick, n = ++picks;
   rolling = true; draw();
-  void rollLand(of).then((s) => { rolling = false; if (room.isHost && !room.go && room.pick === before) { rolled = { of, land: s.id }; room.setPick({ scenario: s.id }); } draw(); });
+  void rollLand(of).then((s) => { if (n !== picks) return; rolling = false; if (room.isHost && !room.go && room.pick === before) { rolled = { of, land: s.id }; room.setPick({ scenario: s.id }); } draw(); });
 };
 /** The journey that the host goes on with (Journey.id), while that is what is picked. */
 let goingOn = '';
 /** The host picks a journey: in another land, if its own can't be had any more. */
 function goesOn(id: string, land: string, name: string): void {
-  const before = room.pick;
+  const before = room.pick, n = ++picks;
   rolling = true; draw();
-  void fetchLand(land).then(() => land, () => insteadOf(land)).then((l) => { rolling = false; if (room.isHost && !room.go && room.pick === before) { goingOn = id; room.setPick(isLand(l) ? { scenario: l, journey: name } : { scenario: l }); } draw(); });
+  void fetchLand(land).then(() => land, () => insteadOf(land)).then((l) => { if (n !== picks) return; rolling = false; if (room.isHost && !room.go && room.pick === before) { goingOn = id; room.setPick(isLand(l) ? { scenario: l, journey: name } : { scenario: l }); } draw(); });
 }
 /** The cards that come first, last first: a wide land and a road nobody has walked, then the game's opening. */
 const FIRST = ['opening', ANY_LAND, ANY_WIDE];

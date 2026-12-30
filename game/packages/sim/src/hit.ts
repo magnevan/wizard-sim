@@ -13,6 +13,7 @@ import { disruptSeat } from './held';
 import { friendShare } from './friendly';
 import { meetRing } from './court-ring';
 import { hitsIce } from './sledge';
+import { hitsBell } from './bell-cook';
 import { hitsDoor } from './doors';
 import { disruptEnemy, shutRift } from './enemy-magic';
 import { RES, anchored, bless, colOf, guardBeam, prismRaised, resist, taken, takenPlus, unburnable, wardPoints, warm } from './guards';
@@ -128,6 +129,7 @@ export function applyHit(w: World, t: number, els: Uint8Array, at: number, o: Hi
   const b = w.bodies;
   if (b.kind[t] === KIND.none || possessed(w, t) || hopSafe(w, t) || (!o.heal && w.mode.unhurt?.(w, t))) return 0;
   if (w.sledge && hitsIce(w, t, els, at, o)) return 0; // (all of it: his share below is of what goes on through)
+  if (w.bell && hitsBell(w, t, els, at, o)) return 0;
   if (w.mode.share && !o.heal) { const k = w.mode.share(w, t, o.source); if (k !== 1) o = { ...o, scale: o.scale * k }; }
   if (b.downed[t] && sinkOf(w) && !(o.heal && sinking(w, t))) return 0; // below zero nothing makes it worse but time, and once out nothing helps
   if (isApart(w, t)) return 0;

@@ -1,0 +1,293 @@
+/**
+ * The Cook of "The supper bell" (bell.ts), and his tower.
+ *
+ * He throws stew: it scalds, and whoever it lands on smells of supper for a while. Water washes it off. On the tower nothing reaches him. Its legs have a
+ * shaman's glass round them, which goes with him, and which Arcane bursts for a while. With two legs broken the tower comes down a storey and he lies open; then he climbs
+ * back up on what is left. From the wreck of it he fights on foot. In round 3 he has a lid over him, which only the troll knocks off in one blow.
+ */
+import { ARCH } from './archetypes';
+import { BELL, BELL_PHASE, BURNS, COOKS_ARCH, LEGS, LIDS, S, A, SAYS, SPLASHES, SPOT, by, inYard, isCook, larderEmpty, nearest, note, say, stands, won, type BellSite } from './bell';
+import { lidsBack, tickLids } from './bell-lids';
+import { TROLL, goes, trollAt, trollFeeds, trollLeaves } from './bell-troll';
+import type { Blow } from './blows';
+import { DAMAGE, T } from './config';
+import { EL, N_EL } from './elements';
+import { strike } from './enemies';
+import { len } from './geom';
+import { spawnEnemy } from './spawn';
+import { floorDisc, surfAt } from './surfaces';
+import { strips } from './bell-chain';
+import { atan2Turns, cosTurns, sinTurns } from './trig';
+import { clipRay, walkOf } from './walls';
+import { EV, KIND, MAX_SEATS, SURF, type World } from './world';
+
+/** What he is at. `up`: on his tower. `open`: he lies there without his lid. `rushes`: bell-lids.ts moves him. */
+export const COOK = { up: 0, open: 1, climbs: 2, foot: 3, hammers: 4, pleads: 5, rushes: 6, runs: 7, beaten: 8 } as const;
+export interface CookNow { readonly i: number; readonly does: number; readonly move: 'idle' | 'walk' | 'run' | 'hammer' | 'splash' | 'swing' | 'rush' | 'bare' | 'plead' | 'drop' | 'death'; readonly t: number; readonly up: boolean; readonly lid: boolean; readonly lids: number; readonly hp: number; /** He has lost his ladle to the troll. */ readonly empty: boolean }
+export const cookBody = (w: World): number => (w.bell?.state[S.cook] ?? 0) - 1;
+const smooth = 0.75;
+export function cookNow(w: World): CookNow | null {
+  const q = w.bell, i = cookBody(w);
+  if (!q || i < 0) return null;
+  const { state: st, at } = q, d = st[S.cDoes], thrown = st[S.struck] ? (w.clock[0] - st[S.struck]) / 60 : 9, swings = st[S.fellAt] ? (w.clock[0] - st[S.fellAt]) / 60 : 9, slow = len(w.bodies.vx[i], w.bodies.vy[i]) < 0.3;
+  const move = d === COOK.open ? (st[S.cT] < 40 && st[S.phase] === BELL_PHASE.yard ? 'drop' : 'bare') : d === COOK.hammers ? 'hammer' : d === COOK.pleads ? 'plead' : d === COOK.beaten ? (st[S.cT] < 90 ? 'drop' : 'run') : d === COOK.rushes ? (st[S.rush] === 2 ? 'rush' : 'idle')
+    : thrown < smooth ? 'splash' : swings < BELL.cook.swing.s ? 'swing' : d === COOK.up || slow ? 'idle' : 'run';
+  const t = move === 'splash' ? thrown : move === 'swing' ? swings : st[S.cT] / 60;
+  return { i, does: d, move, t, up: d === COOK.up || d === COOK.climbs, lid: !!st[S.lidUp], lids: st[S.lids], hp: at[A.max] ? at[A.hp] / at[A.max] : 1, empty: !!st[S.fed] && st[S.phase] === BELL_PHASE.larder && d !== COOK.hammers && d !== COOK.pleads };
+}
+export interface TowerNow { readonly storeys: number; /** Those that stand: whether, and whether there is glass round them (0 to 1). */ readonly legs: readonly { x: number; y: number; up: boolean; glass: number; hp: number }[]; /** s since it last came down, or -1. */ readonly fell: number }
+export function towerNow(w: World, site: BellSite): TowerNow {
+  const { state: st, at } = w.bell!, b = w.bodies;
+  return { storeys: st[S.storeys], fell: at[A.gone] ? (w.clock[0] - at[A.gone]) / 60 : -1, legs: Array.from({ length: LEGS }, (_, k) => { const [x, y] = legAt(site, k), i = st[S.leg + k] - 1; return { x, y, up: i >= 0, glass: i >= 0 && glassed(w, k) ? 1 - at[A.glass + k] / BELL.tower.glass : 0, hp: i >= 0 ? b.hp[i] / b.maxHp[i] : 0 }; }) };
+}
+/** Stew in the air: where it will land, and 0 to 1 on its way there. */
+export function splashesNow(w: World): { x: number; y: number; k: number; fx: number; fy: number }[] {
+  const { state: st, at } = w.bell!, all = T(BELL.cook.stew.flies), i = cookBody(w), out = [];
+  for (let k = 0; k < SPLASHES; k++) if (st[S.splash + k]) out.push({ x: at[A.sx + k], y: at[A.sy + k], k: 1 - st[S.splash + k] / all, fx: i >= 0 ? w.bodies.x[i] : at[A.sx + k], fy: i >= 0 ? w.bodies.y[i] : at[A.sy + k] });
+  return out;
+}
+/** How much supper seat s still smells of, 0 to 1. */
+export const smellOf = (w: World, s: number): number => (w.bell && s < MAX_SEATS ? w.bell.state[S.smell + s] / T(BELL.cook.smells) : 0);
+export function burnsNow(w: World): { x: number; y: number; t: number }[] { const { state: st, at } = w.bell!, out = []; for (let k = 0; k < BURNS; k++) if (st[S.burn + k]) out.push({ x: at[A.bx + k], y: at[A.by + k], t: st[S.burn + k] / 60 }); return out; }
+
+const legAt = (site: BellSite, k: number): readonly [number, number] => [site.tower.x + (k % 2 ? 1 : -1) * BELL.tower.out, site.tower.y + (k > 1 ? 1 : -1) * BELL.tower.out];
+const does = (w: World, what: number): void => { const st = w.bell!.state; st[S.cDoes] = what; st[S.cT] = 0; };
+
+export function setCook(w: World, site: BellSite, p: number): void {
+  const { state: st, at } = w.bell!, a = site.arches[COOKS_ARCH];
+  st[S.cook] = spawnEnemy(w, ARCH.bellCook, site.tower.x, site.tower.y, { hp: at[A.max], face: 0.25 }) + 1;
+  st[S.storeys] = p === BELL_PHASE.larder ? 0 : BELL.tower.storeys; st[S.stewT] = T(2);
+  does(w, COOK.up);
+  if (p < BELL_PHASE.larder) legsUp(w, site); else { cookStands(w, site); w.bodies.x[cookBody(w)] = a.x + SPOT.x; }
+}
+/** New legs under what is left of the tower, and a shaman for its glass. */
+export function legsUp(w: World, site: BellSite): void {
+  const { state: st, at } = w.bell!, b = w.bodies;
+  for (let k = 0; k < LEGS; k++) { if (st[S.leg + k]) b.kind[st[S.leg + k] - 1] = KIND.none; const [x, y] = legAt(site, k); st[S.leg + k] = spawnEnemy(w, ARCH.bellLeg, x, y, { hp: BELL.tower.hp * by(BELL.party, w) }) + 1; st[S.glass + k] = 0; at[A.glass + k] = 0; }
+  if (st[S.phase] < BELL_PHASE.yard) return;
+  for (let k = 0; k < by(BELL.goblins.shamans, w); k++) if (!st[S.shaman + k]) st[S.shaman + k] = spawnEnemy(w, ARCH.shaman, site.shamans[k].x, site.shamans[k].y, { face: 0.25 }) + 1;
+}
+/** Round 3: he is on the ground, by his own hammer, with a lid over him. */
+export function cookStands(w: World, site: BellSite): void {
+  const { state: st, at } = w.bell!, i = cookBody(w), a = site.arches[COOKS_ARCH], b = w.bodies;
+  st[S.storeys] = 0; st[S.lids] = BELL.cook.lid.many; st[S.lidUp] = 1; at[A.lidMax] = at[A.lid] = BELL.cook.lid.hp * by(BELL.party, w); st[S.stewT] = T(2.5);
+  if (i >= 0) { b.x[i] = a.x + SPOT.x; b.y[i] = a.y + SPOT.y; b.face[i] = 0.62; b.kx[i] = b.ky[i] = 0; }
+  does(w, COOK.hammers);
+}
+/** The glass round leg k stands: a shaman holds it, and no Arcane has burst it just now. */
+function glassed(w: World, k: number): boolean { const st = w.bell!.state; return !st[S.glass + k] && (st[S.shaman] > 0 || st[S.shaman + 1] > 0 || st[S.phase] < BELL_PHASE.yard); }
+const legOf = (w: World, i: number): number => { const st = w.bell!.state; if (w.bodies.arch[i] === ARCH.bellLeg) for (let k = 0; k < LEGS; k++) if (st[S.leg + k] === i + 1) return k; return -1; };
+function wearsGlass(w: World, k: number, runes: number): void {
+  const { state: st, at } = w.bell!, i = st[S.leg + k] - 1;
+  at[A.glass + k] += runes;
+  if (at[A.glass + k] < BELL.tower.glass) return;
+  at[A.glass + k] = 0; st[S.glass + k] = T(BELL.tower.again); note(w, EV.bellGlass, w.bodies.x[i], w.bodies.y[i], k);
+}
+/** A spell's elements reach body t. True: that is all they do there. */
+export function hitsBell(w: World, t: number, els: Uint8Array, at: number, o: { scale: number; heal: boolean; source: number }): boolean {
+  if (!w.bell || t < MAX_SEATS) return false;
+  const b = w.bodies, c = (id: number): number => els[at * N_EL + id - 1] * o.scale;
+  if (b.arch[t] === ARCH.bellLink) { if (o.source >= 0 && o.source < MAX_SEATS) strips(w, t); return true; }
+  const k = legOf(w, t);
+  if (k >= 0 && glassed(w, k)) {
+    if (!o.heal && c(EL.arcane)) wearsGlass(w, k, c(EL.arcane));
+    if (w.clock[0] % 20 === 0) w.events.push({ tick: w.clock[0], kind: 'fizzle', who: t, x: b.x[t], y: b.y[t], ev: EV.blocked, text: 'Blocked' });
+    return true;
+  }
+  // Lightning runs through iron, into whoever is under it
+  if (!o.heal && c(EL.lightning) && b.kind[t] === KIND.enemy && lidded(w, t)) { b.hp[t] -= c(EL.lightning) * DAMAGE.lightning * 0.55; b.lastHit[t] = w.clock[0]; }
+  return false;
+}
+/** A weapon's blow at body t. */
+export function blowsAtBell(w: World, src: number, t: number, o: Blow): 'took' | undefined {
+  if (!w.bell || t < MAX_SEATS || src >= MAX_SEATS) return undefined;
+  if (w.bodies.arch[t] === ARCH.bellLink) { strips(w, t); return 'took'; }
+  const k = legOf(w, t);
+  if (k < 0 || !glassed(w, k)) return undefined;
+  wearsGlass(w, k, (o.dmg * o.scale) / 60);
+  return 'took';
+}
+/** Has body i a lid over it? */
+export function lidded(w: World, i: number): boolean {
+  const st = w.bell!.state;
+  if (isCook(w, i)) return !!st[S.lidUp] && st[S.cDoes] !== COOK.open;
+  if (w.bodies.arch[i] === ARCH.bellLid) for (let k = 0; k < LIDS; k++) if (st[S.runner + k] === i + 1) return !st[S.bare + k];
+  return false;
+}
+/** The share of a spell or a blow that body i takes. */
+export const bellTakes = (w: World, i: number): number => (i >= MAX_SEATS && lidded(w, i) ? BELL.cook.lid.lets : 1);
+/** Nothing reaches him up there, or once he is beaten. */
+export const cookShut = (w: World, i: number): boolean => { const d = w.bell!.state[S.cDoes]; return isCook(w, i) && (d === COOK.up || d === COOK.climbs || d === COOK.beaten || d === COOK.hammers || d === COOK.pleads); };
+
+/** Leg k breaks under the troll's fist, glass or no glass. */
+export function breaksLeg(w: World, k: number): void { const i = w.bell!.state[S.leg + k] - 1; if (i >= 0) w.bodies.hp[i] = 0; }
+/** His lid is off, and he lies there: knocked off him by the troll, or worn off by spells. */
+export function bares(w: World, byTroll: boolean): void {
+  const { state: st, at } = w.bell!, i = cookBody(w), d = st[S.cDoes];
+  if (i < 0 || st[S.phase] !== BELL_PHASE.larder || d === COOK.open || d === COOK.beaten) return;
+  if (byTroll) { at[A.hp] -= at[A.max] * BELL.cook.struck; trollFeeds(w); }
+  if (st[S.lidUp]) { st[S.lidUp] = 0; st[S.lids]--; note(w, EV.lidsOff, w.bodies.x[i], w.bodies.y[i], st[S.lids], i); }
+  at[A.lid] = at[A.lidMax];
+  does(w, COOK.open);
+}
+/** The troll has his ladle. */
+export function takesLadle(w: World): void { const i = cookBody(w); if (i < 0) return; say(w, SAYS.ladle); note(w, EV.ladleGone, w.bodies.x[i], w.bodies.y[i], 0, i); does(w, COOK.rushes); }
+export function cookFalls(w: World): void { const i = cookBody(w); if (i < 0) return; const b = w.bodies; w.bell!.state[S.lidUp] = 0; b.hp[i] = b.maxHp[i]; b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = 0; does(w, COOK.beaten); }
+export const clearBurns = (w: World): void => { w.bell!.state.fill(0, S.burn, S.burn + BURNS); };
+
+/** Stew at wizard s, a little ahead of where they are going. */
+function throws(w: World, s: number): void {
+  const { state: st, at } = w.bell!, b = w.bodies, i = cookBody(w);
+  for (let k = 0; k < SPLASHES; k++) {
+    if (st[S.splash + k]) continue;
+    const [ax, ay] = walkOf(w, s, BELL.cook.stew.flies * 0.45);
+    st[S.splash + k] = T(BELL.cook.stew.flies); at[A.sx + k] = b.x[s] + ax; at[A.sy + k] = b.y[s] + ay;
+    st[S.struck] = w.clock[0]; b.face[i] = atan2Turns(b.y[s] - b.y[i], b.x[s] - b.x[i]);
+    note(w, EV.stewThrown, at[A.sx + k], at[A.sy + k], 0, i);
+    return;
+  }
+}
+/** Stew lands. */
+function lands(w: World): void {
+  const { state: st, at } = w.bell!, b = w.bodies, i = cookBody(w), c = BELL.cook.stew;
+  for (let k = 0; k < SPLASHES; k++) {
+    if (!st[S.splash + k] || --st[S.splash + k]) continue;
+    const x = at[A.sx + k], y = at[A.sy + k];
+    note(w, EV.stewLands, x, y, c.r);
+    for (let s = 0; s < MAX_SEATS; s++) {
+      const dx = b.x[s] - x, dy = b.y[s] - y, d = len(dx, dy);
+      if (!stands(w, s) || d > c.r + b.r[s]) continue;
+      strike(w, i, s, c.hurts, c.throws, d > 1e-6 ? dx / d : 0, d > 1e-6 ? dy / d : 1, c.burn);
+      if (st[S.phase] === BELL_PHASE.larder && !st[S.fed]) say(w, SAYS.them, true);
+      st[S.smell + s] = T(BELL.cook.smells); b.wet[s] = b.soak[s] = 0;
+    }
+  }
+}
+/** Whom he throws at: `many` of them, those who don't smell of it yet first. */
+function aims(w: World, site: BellSite, many: number): void {
+  const b = w.bodies, i = cookBody(w), st = w.bell!.state, taken: number[] = [];
+  for (let n = 0; n < many; n++) {
+    const pick = (fresh: boolean): number => nearest(w, b.x[i], b.y[i], (q) => !taken.includes(q) && (!fresh || !st[S.smell + q]) && len(b.x[q] - b.x[i], b.y[q] - b.y[i]) < BELL.cook.stew.far && (st[S.phase] !== BELL_PHASE.gate || inYard(w, site, q)))[0], a = pick(true), s = a >= 0 ? a : pick(false);
+    if (s < 0) return;
+    taken.push(s); throws(w, s);
+  }
+}
+
+/** The tower comes down a storey, on whoever is under it, and he with it. */
+function towerFalls(w: World, site: BellSite): void {
+  const { state: st, at } = w.bell!, b = w.bodies, i = cookBody(w), t = site.tower;
+  st[S.storeys]--; at[A.gone] = w.clock[0];
+  for (let k = 0; k < LEGS; k++) { if (st[S.leg + k]) b.kind[st[S.leg + k] - 1] = KIND.none; st[S.leg + k] = 0; }
+  note(w, EV.towerFalls, t.x, t.y, st[S.storeys]);
+  for (let s = 0; s < MAX_SEATS; s++) { const dx = b.x[s] - t.x, dy = b.y[s] - t.y, d = len(dx, dy); if (stands(w, s) && d < BELL.tower.under) strike(w, i, s, BELL.tower.falls, 14, d > 1e-6 ? dx / d : 0, d > 1e-6 ? dy / d : 1); }
+  // (on the side where most of the yard is)
+  b.x[i] = t.x - 0.6; b.y[i] = t.y + 3.6; b.kx[i] = b.ky[i] = 0; b.face[i] = 0.25;
+  say(w, SAYS.fell, true); does(w, COOK.open);
+}
+/** On foot he keeps away from what is after him: the best of eight ways, never into a corner if there is another. */
+function flees(w: World, site: BellSite, from: readonly (readonly [number, number])[], speed: number): void {
+  const b = w.bodies, i = cookBody(w);
+  let best = -1e9, to: [number, number] = [b.x[i], b.y[i]];
+  for (let k = 0; k < 12; k++) {
+    const dx = cosTurns(k / 12), dy = sinTurns(k / 12), far = clipRay(w, b.x[i], b.y[i], dx, dy, 6, -1, true)[0] - b.r[i], x = b.x[i] + dx * far, y = b.y[i] + dy * far;
+    if (far < 1 || y > site.gate.y - 3) continue;
+    let near = 1e9;
+    for (const [fx, fy] of from) near = Math.min(near, len(x - fx, y - fy));
+    // (room to run on counts, and the middle of the yard has it)
+    const room = near + far * 0.5 - len(x - site.gate.x, y - site.gate.y + site.north / 2) * 0.35;
+    if (room > best) { best = room; to = [x, y]; }
+  }
+  const x0 = b.x[i], y0 = b.y[i];
+  goes(w, i, to[0], to[1], speed, 1.5);
+  b.vx[i] = (b.x[i] - x0) * 60; b.vy[i] = (b.y[i] - y0) * 60;
+}
+/** The ladle, at whoever comes up to him. True while he is at it. */
+function swings(w: World): boolean {
+  const st = w.bell!.state, b = w.bodies, i = cookBody(w), c = BELL.cook.swing, t = st[S.fellAt] ? w.clock[0] - st[S.fellAt] : 9999;
+  if (t < T(c.s)) {
+    if (t !== T(c.lands)) return true;
+    for (let s = 0; s < MAX_SEATS; s++) { const dx = b.x[s] - b.x[i], dy = b.y[s] - b.y[i], d = len(dx, dy) || 1; if (stands(w, s) && d < c.reach + b.r[s] && (dx * cosTurns(b.face[i]) + dy * sinTurns(b.face[i])) / d > 0.2) strike(w, i, s, c.hurts, c.throws, dx / d, dy / d); }
+    return true;
+  }
+  const [s, d] = nearest(w, b.x[i], b.y[i]);
+  if (s < 0 || d > c.from || t < T(c.s + 1.2)) return false;
+  st[S.fellAt] = w.clock[0]; b.face[i] = atan2Turns(b.y[s] - b.y[i], b.x[s] - b.x[i]);
+  return true;
+}
+
+export function tickCook(w: World, site: BellSite): void {
+  const { state: st, at } = w.bell!, b = w.bodies, i = cookBody(w), p = st[S.phase];
+  if (i < 0) return;
+  st[S.cT]++;
+  const shut = cookShut(w, i), lost = shut ? 0 : Math.max(0, b.maxHp[i] - b.hp[i]), floor = p === BELL_PHASE.yard ? at[A.max] * BELL.cook.left[BELL_PHASE.larder] : 0;
+  // what spells do to him under his lid wears the lid
+  if (lost > 0 && lidded(w, i)) { at[A.lid] -= lost / BELL.cook.lid.lets; if (at[A.lid] <= 0) bares(w, false); }
+  at[A.hp] = Math.max(floor, at[A.hp] - lost);
+  b.maxHp[i] = at[A.max]; b.hp[i] = at[A.max]; // (what is left of him is at[hp]; the bar reads it from there: hpShown)
+  if (shut) b.burn[i] = b.frozen[i] = b.stun[i] = b.down[i] = b.chill[i] = 0;
+  if (p !== BELL_PHASE.won) lands(w);
+  if (p === BELL_PHASE.larder && at[A.hp] <= 0) { won(w); return; }
+  if (p === BELL_PHASE.yard && at[A.hp] <= floor + 1e-6) { larderEmpty(w, site); return; }
+  for (let k = 0; k < LEGS; k++) if (st[S.glass + k]) st[S.glass + k]--;
+  for (let k = 0; k < 2; k++) if (st[S.shaman + k]) { const s = st[S.shaman + k] - 1; if (b.kind[s] !== KIND.enemy || b.hp[s] <= 0 || b.arch[s] !== ARCH.shaman) { st[S.shaman + k] = 0; if (!st[S.shaman] && !st[S.shaman + 1]) for (let q = 0; q < LEGS; q++) if (st[S.leg + q]) note(w, EV.bellGlass, b.x[st[S.leg + q] - 1], b.y[st[S.leg + q] - 1], q); } }
+  tickBurns(w);
+  const d = st[S.cDoes], c = BELL.cook, [near] = nearest(w, b.x[i], b.y[i]);
+  if (d === COOK.up) {
+    b.x[i] = site.tower.x; b.y[i] = site.tower.y; b.kx[i] = b.ky[i] = 0;
+    if (near >= 0 && w.clock[0] - st[S.struck] > 40) { const to = atan2Turns(b.y[near] - b.y[i], b.x[near] - b.x[i]); b.face[i] = to; }
+    if (p === BELL_PHASE.waits) return;
+    if (p === BELL_PHASE.yard && st[S.t] === T(3)) say(w, SAYS.legs);
+    if (--st[S.stewT] <= 0) { st[S.stewT] = T(p === BELL_PHASE.gate ? c.stew.alone : c.stew.every); aims(w, site, 1); }
+    let up = 0;
+    for (let k = 0; k < LEGS; k++) { const q = st[S.leg + k] - 1; if (q < 0) continue; if (b.kind[q] !== KIND.enemy || b.arch[q] !== ARCH.bellLeg || b.hp[q] <= 0) { note(w, EV.legBreaks, ...legAt(site, k), k); st[S.leg + k] = 0; b.kind[q] = KIND.none; } else up++; }
+    if (p === BELL_PHASE.yard && up <= LEGS - BELL.tower.need) towerFalls(w, site);
+    return;
+  }
+  if (d === COOK.open) {
+    if (st[S.cT] < T(c.open)) return;
+    if (p === BELL_PHASE.yard) { if (st[S.storeys] > 0) does(w, COOK.climbs); else { does(w, COOK.foot); st[S.stewT] = T(1); } return; }
+    if (st[S.lids] > 0) st[S.lidUp] = 1;
+    if (st[S.fed]) lidsBack(w);
+    does(w, st[S.fed] ? COOK.rushes : COOK.runs); st[S.stewT] = T(0.8);
+    return;
+  }
+  if (d === COOK.climbs) { if (st[S.cT] < T(c.climbs)) return; b.x[i] = site.tower.x; b.y[i] = site.tower.y; legsUp(w, site); does(w, COOK.up); return; }
+  if (d === COOK.hammers) { b.x[i] = site.arches[COOKS_ARCH].x + SPOT.x; b.y[i] = site.arches[COOKS_ARCH].y + SPOT.y; if (st[S.cT] > T(1.2)) does(w, st[S.fed] ? COOK.pleads : COOK.runs); return; }
+  if (d === COOK.pleads) { const k = trollAt(w); if (k >= 0) b.face[i] = atan2Turns(b.y[k] - b.y[i], b.x[k] - b.x[i]); return; }
+  if (d === COOK.rushes) { tickLids(w, site); return; }
+  if (d === COOK.beaten) {
+    if (st[S.cT] === T(3)) trollLeaves(w);
+    if (st[S.cT] > T(st[S.fed] ? 5 : 1.6)) { const x0 = b.x[i], y0 = b.y[i]; goes(w, i, site.gate.x, b.y[i] < site.gate.y + 1 ? site.gate.y + 3 : site.gate.y + site.south + 14, 5, 2); b.vx[i] = (b.x[i] - x0) * 60; b.vy[i] = (b.y[i] - y0) * 60; }
+    return;
+  }
+  // on foot
+  if (b.stun[i] || b.frozen[i] || b.down[i] || swings(w)) return;
+  const k = trollAt(w), after = d === COOK.runs && k >= 0 && st[S.does] === TROLL.follows && st[S.hunt] === i + 1, close = after ? len(b.x[k] - b.x[i], b.y[k] - b.y[i]) : 99;
+  st[S.stewT]--;
+  if (st[S.stewT] <= 0 || (after && close < 7 && st[S.stewT] < T(c.stew.last - 4))) { st[S.stewT] = T(d === COOK.foot ? c.stew.every : c.stew.last); aims(w, site, d === COOK.runs && st[S.party] > 3 ? 2 : 1); }
+  if (w.clock[0] - st[S.struck] < 30) return;
+  const from: [number, number][] = [];
+  if (k >= 0 && d === COOK.runs && st[S.does] !== TROLL.sulks) from.push([b.x[k], b.y[k]]);
+  if (near >= 0 && !after) from.push([b.x[near], b.y[near]]);
+  if (from.some(([x, y]) => len(x - b.x[i], y - b.y[i]) < (after ? 12 : 7))) flees(w, site, from, c.walks);
+}
+/** The yard's fires: each is fed until its time is up, unless Water has put it out. */
+function tickBurns(w: World): void {
+  const { state: st, at } = w.bell!, i = cookBody(w);
+  for (let k = 0; k < BURNS; k++) if (st[S.burn + k]) {
+    st[S.burn + k]--;
+    if (st[S.burn + k] % 60 !== 1) continue;
+    if (st[S.burn + k] < T(10) && surfAt(w, at[A.bx + k], at[A.by + k]) !== SURF.fire) { st[S.burn + k] = 0; continue; }
+    floorDisc(w, at[A.bx + k], at[A.by + k], 1.25, EL.fire, 1, 1, i);
+  }
+}
+/** One more of them. */
+export function dropsPot(w: World, x: number, y: number): void {
+  const { state: st, at } = w.bell!;
+  let k = 0;
+  for (let q = 1; q < BURNS; q++) if (st[S.burn + q] < st[S.burn + k]) k = q;
+  st[S.burn + k] = T(11); at[A.bx + k] = x; at[A.by + k] = y;
+  note(w, EV.potDrops, x, y);
+}
+/** His health, 0 to 1, for a bar over him. */
+export const cookHp = (w: World): number => { const at = w.bell!.at; return at[A.max] ? at[A.hp] / at[A.max] : 1; };

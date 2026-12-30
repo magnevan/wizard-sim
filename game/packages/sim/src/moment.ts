@@ -30,6 +30,8 @@ export const MOMENTS = {
   letterLines: { id: 7, clip: 'reads', s: 4 }, letterWagon: { id: 8, clip: 'reads', s: 3.6 }, letterNot: { id: 9, clip: 'reads', s: 5 }, letterHome: { id: 10, clip: 'reads', s: 6 },
   /** King Sverre blows his horn, and Yrsa sinks to her knees (oath-king.ts). */
   horn: { id: 6, clip: 'kneel', s: 5 },
+  /** The troll comes through the Cook's gate; out of his empty larder; sits down in the gateway with his ladle; and the Cook drops it (bell.ts). */
+  gateFalls: { id: 11, clip: 'sniff', s: 2.6 }, larderEmpty: { id: 12, clip: 'sniff', s: 5.2 }, sitsDown: { id: 13, clip: 'lick', s: 3 }, kitchenShut: { id: 14, clip: 'drop', s: 3 },
 } as const satisfies Record<string, Kind>;
 export type MomentName = keyof typeof MOMENTS;
 const NAMES: MomentName[] = [];

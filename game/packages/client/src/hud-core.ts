@@ -16,7 +16,7 @@ export const styleCap = (w: World, i: number, id: number): number => (id === ele
 /** How far (px) a prompt keeps from the keys, and how much of the painted HUD's height is under its line. */
 const ASK_GAP = 5, ASK_FOOT = 0.16;
 /**
- * Where a lesson's prompt `wd` x `h` goes (its top left, in the px of `paint`): left of the rune keyboard, on a line with its foot, so it covers neither
+ * Where a lesson's prompt `wd` x `h` goes (its top left, in the px of `paint`): left of the rune keyboard and the numbers beside it, on a line with its foot, so it covers neither
  * the ground at the wizard's feet nor the runes queued there. `paint` is where the painted HUD lies, shown or not. A prompt too long for
  * the room there goes above the whole painted HUD instead.
  */

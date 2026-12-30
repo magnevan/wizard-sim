@@ -13,6 +13,6 @@ In the row, things stand in two groups with a thin line between: what you keep u
 
 **The runes under the feet, not over the head.** Tried in one crowd: over the head, even small, they hid the goblin right behind you. Under the feet they can hide one right in front, which the wizard's own body doesn't. Friends' runes stay over their health bars. Magne: "I think spell queue under the character without border works pretty well".
 
-**Trade-offs.** A new player has to learn what each sign in the row is. The bars over your head can still cover part of a goblin behind you. Health and Concentration no longer have numbers. While your wizard is down, the bar over the downed says how deep.
+**Trade-offs.** A new player has to learn what each sign in the row is. The bars over your head can still cover part of a goblin behind you. Health and Concentration had no numbers at first; they stand [beside the keys](2026-12-30-health-and-concentration-numbers.md) since 2026-12-30. While your wizard is down, the bar over the downed says how deep.
 
 **Turned down.** One frame with everything (least to relearn, still covers the ground below you) and the four corners (an open view, but health furthest from where you look). For the row: names and headings, things set by the key that made them (few words, but spread out), and a list in words left of the keys (clearest, most room).

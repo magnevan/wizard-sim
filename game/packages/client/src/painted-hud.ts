@@ -1,7 +1,7 @@
 /**
  * The painted HUD at the bottom of the view, a small block with no frame: the rune keyboard, over it what you keep up and what is on you
- * (the Bindings, the wards, the buffs), beside it what you wear. Your health, your Concentration and the runes you have queued are at
- * your wizard (self-marks.ts). Astra's pieces (public/hud) laid out in a fixed box of base px (a 1080p screen's) that is scaled as a
+ * (the Bindings, the wards, the buffs), beside it what you wear, and on its other side your health and Concentration as numbers. Their
+ * bars and the runes you have queued are at your wizard (self-marks.ts). Astra's pieces (public/hud) laid out in a fixed box of base px (a 1080p screen's) that is scaled as a
  * whole, so it keeps its shape from a small window to 4K. It is DOM, not canvas: each piece is an image the browser keeps on the GPU, the
  * HUD writes a style only when its value changed, so a frame with nothing happening costs a handful of comparisons and no layout.
  * why: code/2026-12-21-painted-hud-dom, design/2026-12-29-the-screen-round-your-wizard
@@ -13,6 +13,7 @@ import { BindingRings } from './binding-rings';
 import { CapView, capClasses, regenSigns } from './hud-cap';
 import { ensureHudStyle, el as mk } from './hud-style';
 import { KEY_ROWS, runeKeys } from './rune-keys';
+import { NUMBERS, VitalNumbers } from './vital-numbers';
 import { WardChips } from './ward-chips';
 import { WornChips } from './worn-chips';
 import type { HudCore, PaintInfo } from './hud-core';
@@ -28,6 +29,8 @@ const ROOT_W = 584, ROOT_H = Math.round(KEYS.y + KEYS_H + 16);
 const ROW = { x: KEYS.x - 4, y: 8, w: ROOT_W - 2 * KEYS.x };
 /** Right of the keys: the sockets of what you wear, and under them those of what you carry to use once. They keep their places, whatever you have. */
 const WORN = { x: KEYS.x + KEYS_W + 36, y: KEYS.y + 6 }, BELT = { x: WORN.x, y: WORN.y + 72 };
+/** Left of the keys: your health's number beside the upper row and Concentration's beside the lower. */
+const NUMS = { x: KEYS.x - 14 - NUMBERS.w, y: KEYS.y + 20 };
 /** The width of the HUD's wide pieces' own px (a prompt's, a device's bar) and what those are drawn at on a 1080p screen. */
 const WIDE = 1130, KIT = 1080 * 0.25 / 243;
 /** The box's share of the window: `KIT` px for each of a 1080p screen's, the wide pieces at most this share of its width, and never below the least. */
@@ -75,6 +78,7 @@ export class PaintedHud {
   readonly bindings = new BindingRings();
   /** What you wear, beside the keys. */
   readonly worn = new WornChips();
+  private readonly numbers = new VitalNumbers();
   private shown = false; private openOn = false;
   private keysVer = -1;
   /** Where the pointer lies on the view with no button down (CSS px in the window). */
@@ -119,8 +123,8 @@ export class PaintedHud {
         board.append(c.root);
       });
     });
-    place(this.bindings.root, ROW.x, ROW.y); place(this.wards.root, ROW.x, ROW.y); place(this.worn.root, WORN.x, WORN.y); place(this.worn.belt, BELT.x, BELT.y);
-    r.append(this.bindings.root, this.wards.root, this.worn.root, this.worn.belt);
+    place(this.bindings.root, ROW.x, ROW.y); place(this.wards.root, ROW.x, ROW.y); place(this.worn.root, WORN.x, WORN.y); place(this.worn.belt, BELT.x, BELT.y); place(this.numbers.root, NUMS.x, NUMS.y);
+    r.append(this.bindings.root, this.wards.root, this.worn.root, this.worn.belt, this.numbers.root);
     r.append(this.hint, this.toast);
     for (const e of [this.hint, this.toast]) { place(e, KEYS.x + KEYS_W / 2, ROW.y - 40); e.style.transform = 'translateX(-50%)'; }
     host.append(r);
@@ -217,14 +221,14 @@ export class PaintedHud {
     return this.tipLies;
   }
 
-  /** Scales the box to the window; returns where it lies (CSS px), and `k`, what the wide pieces about it (a prompt, a device's bar) are drawn at. */
+  /** Scales the box to the window; returns where it lies with the numbers left of it (CSS px), and `k`, what the wide pieces about it (a prompt, a device's bar) are drawn at. */
   resize(sw: number, sh: number): HudBox {
     const k = Math.max(MIN_SCALE, Math.min((sw * SHARE_W) / WIDE, (sh / 1080) * KIT)), s = k / KIT;
     const w = ROOT_W * s, h = (ROOT_H + this.under) * s, x = Math.round(sw / 2 - (KEYS.x + KEYS_W / 2) * s); // (the keyboard is what stands in the middle)
     this.root.style.transform = `translate(${x}px, ${-this.under * s}px) scale(${s})`;
     this.tipLies = null;
     this.box = { x, y: sh - h, w, h, k };
-    return this.box;
+    return { ...this.box, x: x + NUMS.x * s, w: w - NUMS.x * s };
   }
 
   /** Base px kept free under the HUD for the bar of how rested you are (rest-bar.ts); it counts as part of the HUD's box. */
@@ -233,10 +237,10 @@ export class PaintedHud {
   /** Where the HUD lies on the window (CSS px) and whether it shows. */
   get rect(): HudBox & { shown: boolean } { return { ...this.box, shown: this.shown }; }
 
-  /** What the HUD covers now (CSS px): the keys, and the row over them and what you wear and carry while there are any. */
+  /** What the HUD covers now (CSS px): the numbers and the keys, and the row over them and what you wear and carry while there are any. */
   get covers(): Cover {
     const { x, y, w, h } = this.box, k = w / ROOT_W, row = this.bindings.width + this.wards.width;
-    return { x0: x, y0: y + (row ? 0 : KEYS.y - ROW.y) * k, x1: x + (this.worn.any ? ROOT_W : Math.max(KEYS.x + KEYS_W, ROW.x + row) + KEYS.x) * k, y1: y + h };
+    return { x0: x + NUMS.x * k, y0: y + (row ? 0 : KEYS.y - ROW.y) * k, x1: x + (this.worn.any ? ROOT_W : Math.max(KEYS.x + KEYS_W, ROW.x + row) + KEYS.x) * k, y1: y + h };
   }
 
   /** The middle of element `id`'s cap on the window (CSS px), or null while the HUD is hidden. */
@@ -255,7 +259,7 @@ export class PaintedHud {
   update(w: World, t: number, core: HudCore): void {
     const info = core.info, i = core.seat;
     if (info.show !== this.shown) { this.shown = info.show; this.root.style.display = info.show ? '' : 'none'; }
-    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; for (const c of this.caps.values()) c.forget(); } return; }
+    if (!info.show) { if (this.lastT >= 0) { this.lastT = -1; this.numbers.forget(); for (const c of this.caps.values()) c.forget(); } return; }
     const s = w.seats, b = w.bodies;
     this.world = w; this.seat = i;
     if (Math.hypot(b.x[i] - this.at.x, b.y[i] - this.at.y) > 0.01 || t < this.at.t) this.at = { x: b.x[i], y: b.y[i], t };
@@ -300,7 +304,7 @@ export class PaintedHud {
       else if (element === 'sigil') { cap.pool(max, sigils.v, sigils.limit); }
       else cap.pool(Math.round(max), have, limit);
     }
-    this.bindings.update(w, i); this.worn.update(w, i, t);
+    this.bindings.update(w, i); this.worn.update(w, i, t); this.numbers.update(w, i, t);
     const from = ROW.x + this.bindings.width;
     if (from !== this.wardsX) { this.wardsX = from; this.wards.root.style.left = `${from}px`; }
     this.wards.update(w, i, ROW.x + ROW.w - from, this.bindings.width > 0);

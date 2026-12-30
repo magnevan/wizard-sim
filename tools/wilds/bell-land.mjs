@@ -243,14 +243,14 @@ export function tellBell({ spot, hubs, start, edges, objects, xy, mark, put, cle
   const hurt = hubs.find((h) => h.id === 'village'), calm = hubs.find((h) => h.id !== 'village');
   if (!by('anders', 'calm-anders', hurt, hurt.r - 8, 1)) throw new Error('no place for Anders');
   if (!(calm && by('gunvor', 'calm-gunvor', calm, calm.r - 26, 1)) && !by('gunvor', 'calm-gunvor', spot.trollpot, 44)) throw new Error('no place for Gunvor');
-  if (!by('solveig', 'calm-solveig', spot.trollpot, 60)) say.push('no Solveig');
+  if (!by('sigurd', 'calm-sigurd', spot.trollpot, 60)) say.push('no Sigurd');
   if (!by('torleif', 'calm-torleif', spot.fleeces ?? spot.lastfold ?? spot.watchgraves, 46)) say.push('no Torleif');
   // Thursdays: the washtub in the village, by the arch, with room for it to lie down
   {
     const a = xy('village-arch-0'), at = [[5.4, 2.4], [-6, 3], [6.4, 0.4], [-7, 0.6], [0, 6.4], [5, 6], [-5, 6.6]].flatMap(([x, y]) => [1, 1.35, 1.7].map((k) => [a[0] + x * k, a[1] + y * k])).find((p) => clear(...p, 1.6) && even(...p, 2) && roadNear(...p) > 1);
     if (!at) throw new Error('no place for the washtub');
     const east = at[0] > a[0] ? 1 : -1;
-    mark('thursday', ...at); mark('thursday-troll', at[0] + 2.3 * east, at[1] - 0.8, 1.8); mark('thursday-tub', ...at, 1); mark('thursday-0', at[0] - 1.7 * east, at[1] + 0.9, 0.6); mark('thursday-1', at[0] - 3.9 * east, at[1] - 0.5, 0.6);
+    mark('thursday', ...at); mark('thursday-troll', at[0] + 2.3 * east, at[1] - 0.8, 1.8); mark('thursday-tub', at[0] + 0.2 * east, at[1] + 1.7, 1); mark('thursday-0', at[0] - 1.7 * east, at[1] + 0.9, 0.6); mark('thursday-1', at[0] - 3.9 * east, at[1] - 0.5, 0.6);
     const i = hurt.e.pts.reduce((m, p, n) => (dist(p, at) < dist(hurt.e.pts[m], at) ? n : m), 0); sides('calm-thursday', hurt.e.pts, i);
   }
   // ---- the chain: from the gate to the nearest arch it hasn't been to, and so on through the pass

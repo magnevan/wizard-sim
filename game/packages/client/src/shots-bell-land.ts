@@ -6,9 +6,9 @@ interface Part { /** The marker, and where the first of the two stands from it. 
 const PARTS = {
   kaja: { at: 'kaja-0', by: [-3, 2.6], secs: 3.5 }, quilt: { at: 'quilt-arch-0', by: [1, 9], secs: 3.4 }, pull: { at: 'quilt-arch-0', by: [2, 7], secs: 5.5 }, goats: { at: 'goatroad-walk-1', by: [3, 7], secs: 1 }, sledge: { at: 'goatroad-walk-1', by: [0, 14], secs: 0.2 }, loose: { at: 'goatroad-walk-1', by: [3, 7], secs: 3, won: ['goatroad'] },
   bridge: { at: 'chainbridge-0', by: [0, 7], secs: 2 }, across: { at: 'chainbridge-arch-0', by: [2, 7], secs: 1 }, store: { at: 'village-store', by: [3, 9], secs: 1.4 }, call: { at: 'village-arch-0', by: [0.9, 1.7], secs: 0.5, knocks: 'village', near: 9 }, village: { at: 'village-arch-0', by: [2, 8], secs: 1 },
-  fold: { at: 'lastfold', by: [0, 1], secs: 1.5 }, fleeces: { at: 'fleeces', by: [0, -3], secs: 1 }, pot: { at: 'trollpot-walk-1', by: [3, 7], secs: 1 }, hollow: { at: 'trollhollow-pot', by: [0, 6], secs: 1 }, bowls: { at: 'trollhollow-bowl-1', by: [1, 5], secs: 1 }, supper: { at: 'trollhollow-pot', by: [-1, 5], secs: 14, won: ['trollpot'], knocks: 'trollhollow', eats: true }, bed: { at: 'trollhollow-bed', by: [-1, 7], secs: 4, fed: true },
+  fold: { at: 'lastfold', by: [0, 1], secs: 1.5 }, fleeces: { at: 'fleeces', by: [0, -3], secs: 1 }, pot: { at: 'trollpot-walk-1', by: [3, 7], secs: 1 }, hollow: { at: 'trollhollow-pot', by: [0, 6], secs: 1 }, bowls: { at: 'trollhollow-bowl-1', by: [1, 5], secs: 1 }, supper: { at: 'trollhollow-pot', by: [-1, 5], secs: 3.5, won: ['trollpot'], knocks: 'trollhollow', eats: true }, bed: { at: 'trollhollow-bed', by: [-1, 7], secs: 4, fed: true },
   dugin: { at: 'dugin', by: [-6, 7], secs: 1 }, graves: { at: 'watchgraves-arch-0', by: [0, 6], secs: 2 }, stones: { at: 'watchgraves-stone-1', by: [4, 4.6], secs: 0.5 }, gate: { at: 'cook-gate', by: [0, 15], secs: 2 }, chain: { at: 'chain-5-14', by: [0, 5], secs: 0.5 },
-  thursday: { at: 'thursday', by: [-2, 5], secs: 4, over: true }, after: { at: 'cook-gate', by: [0, 14], secs: 1, over: true }, gunvor: { at: 'gunvor-0', by: [-2.6, 2.6], secs: 4 }, anders: { at: 'anders-0', by: [-2.6, 2.6], secs: 4 }, solveig: { at: 'solveig-0', by: [-2.6, 2.6], secs: 4 }, torleif: { at: 'torleif-0', by: [-2.6, 2.6], secs: 4 },
+  thursday: { at: 'thursday', by: [-2, 5], secs: 4, over: true }, after: { at: 'cook-gate', by: [0, 14], secs: 1, over: true }, gunvor: { at: 'gunvor-0', by: [-2.6, 2.6], secs: 4 }, anders: { at: 'anders-0', by: [-2.6, 2.6], secs: 4 }, sigurd: { at: 'sigurd-0', by: [-2.6, 2.6], secs: 4 }, torleif: { at: 'torleif-0', by: [-2.6, 2.6], secs: 4 },
 } as const satisfies Record<string, Part>;
 export type BellPart = keyof typeof PARTS;
 export const BELL_PARTS = Object.keys(PARTS) as BellPart[];
@@ -27,7 +27,7 @@ export function stageBellLand(w: World, view: View3D, part: BellPart, ticks: num
   }
   // (from off screen, so that whoever is here has come)
   on(p.over ? 200 : 100, 60); on(20, 0);
-  if (a) for (let n = 0; n < 60 * 40; n++) { const him = trollNow(w); if (p.eats ? potNow(w)?.is === POT.eaten && him && Math.hypot(b.x[him.i] - m.x, b.y[him.i] - m.y) < 3 : him && Math.hypot(b.x[him.i] - a.x, b.y[him.i] - a.y) < (p.near ?? 6) && him.does !== 18) break; on(1, 0); }
+  if (a) for (let n = 0; n < 60 * 40; n++) { const him = trollNow(w); if (p.eats ? potNow(w)?.is === POT.eaten && him && Math.hypot(b.x[him.i] - m.x, b.y[him.i] - m.y) < 4.5 : him && Math.hypot(b.x[him.i] - a.x, b.y[him.i] - a.y) < (p.near ?? 6) && him.does !== 18) break; on(1, 0); }
   on(Math.round(p.secs * 60) + ticks, 0);
   return () => on(1, 0);
 }

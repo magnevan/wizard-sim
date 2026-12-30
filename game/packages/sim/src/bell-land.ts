@@ -30,7 +30,7 @@ import { surfAt } from './surfaces';
 import { atan2Turns } from './trig';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
 import { onScreen } from './wayside';
-import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, SURF, TERRAIN, alive, type World } from './world';
+import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, SURF, TEAM, TERRAIN, alive, type World } from './world';
 
 export const BELL_LAND = {
   /** u from an arch that its place is the one with the links in hand, and that it stays so while the troll is about. */
@@ -258,7 +258,7 @@ function getsUp(w: World): void {
 // ---- let him finish
 
 /** Where it stands at its pot, from it: behind it as it is seen, so that the pot is before its mouth. */
-const EATS = { x: 2.2, y: -2.1 } as const;
+const EATS = { x: 2.7, y: -3 } as const;
 const supperOn = (w: World): boolean => q(w)[L.pot] === POT.eaten;
 /** Those who come for the pot while it eats. */
 function theirs(w: World): number[] { return standing(w, STOP[P.trollhollow - 1]); }
@@ -342,7 +342,8 @@ function tickTub(w: World): void {
   const n = q(w), { tub } = pass(w), i = n[L.tub] - 1;
   if (!tub || !taleEnded(w)) return;
   const d = off(w, tub.x, tub.y);
-  if (i < 0 && d < BELL_LAND.tub) n[L.tub] = spawnEnemy(w, ARCH.bellTroll, tub.x, tub.y, { face: 0.2 }) + 1;
+  // (KIND.ally, as whoever is no part of any fight: the two beside it would keep down otherwise)
+  if (i < 0 && d < BELL_LAND.tub) { const k = spawnEnemy(w, ARCH.bellTroll, tub.x, tub.y, { face: 0.2 }); if (k >= 0) { w.bodies.kind[k] = KIND.ally; w.bodies.team[k] = TEAM.players; } n[L.tub] = k + 1; }
   else if (i >= 0 && d > BELL_LAND.tub + 10) { w.bodies.kind[i] = KIND.none; n[L.tub] = 0; }
 }
 /** The body of the one that sleeps by the washtub, or -1. */

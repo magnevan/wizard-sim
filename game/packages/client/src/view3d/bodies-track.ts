@@ -86,7 +86,7 @@ export function rigOf(w: World, i: number): RigKind {
   const a = w.bodies.arch[i];
   if (a === ARCH.sergeant) return 'brute'; // in the yard or, on your side, at the battery
   if (chiefOf(w) === i) return 'brute';
-  if (k === KIND.ally || a === ARCH.soldier) return 'soldier'; // an ally, or one that just fell (its kind is none by then)
+  if ((k === KIND.ally && a !== ARCH.bellTroll) || a === ARCH.soldier) return 'soldier'; // an ally, or one that just fell (its kind is none by then)
   if (a === ARCH.bramble || a === ARCH.vine) return 'bramble';
   if (a === ARCH.straw && w.yard?.tag[i] === YTAG.sack) return 'sack';
   const yt = w.yard?.tag[i];

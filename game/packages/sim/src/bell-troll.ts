@@ -3,7 +3,7 @@
  * the ringing link, wizards and goblins alike, and goes looking for somebody if nobody has put out any food. Another knock calls it away from whatever it is at.
  * Beaten, it doesn't die: it goes off and sulks until the next round.
  */
-import { ARCH } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import { ARCHES, BELL, BELL_PHASE, GATE_ARCH, HITS, LEGS, LINK, S, A, SAYS, inYard, isCook, isPlace, isTroll, nearest, note, say, stands, stops, gateFalls, type BellSite } from './bell';
 import { bares, breaksLeg, cookBody, lidded, takesLadle } from './bell-cook';
 import { flings, swatted } from './bell-lids';
@@ -64,6 +64,16 @@ export function trollHears(w: World, k: number, slow: boolean): boolean {
 export function trollGoesIn(w: World): void { const st = w.bell!.state; st.fill(0, S.calls, S.calls + ARCHES); st[S.hunt] = 0; does(w, TROLL.larder); }
 /** Turns it towards (x, y), `rate` turns a second. */
 export function turns(w: World, i: number, x: number, y: number, rate = 0.55): void { const b = w.bodies, off = angleDiff(atan2Turns(y - b.y[i], x - b.x[i]), b.face[i]), most = rate / 60; b.face[i] += Math.max(-most, Math.min(most, off)); }
+/** On a land: how wide it is to rock that has held it for `after` s, and s that it squeezes past. (Some ways there are laid for smaller feet.) */
+const SQUEEZES = { r: 0.55, after: 0.4, for: 2 } as const;
+/** Is the troll squeezing past something? */
+function squeezes(w: World, i: number, speed: number): boolean {
+  const at = w.bell!.at, b = w.bodies, went = len(b.x[i] - at[A.px], b.y[i] - at[A.py]);
+  at[A.px] = b.x[i]; at[A.py] = b.y[i];
+  if (at[A.held] < 0) at[A.held]++; else at[A.held] = went < (0.3 * speed) / 60 ? at[A.held] + 1 : 0;
+  if (at[A.held] > T(SQUEEZES.after)) at[A.held] = -T(SQUEEZES.for);
+  return at[A.held] < 0;
+}
 /** One step to (x, y), round what stands in the way. Returns u that are left. */
 export function goes(w: World, i: number, x: number, y: number, speed: number, rate = 0.55, site?: BellSite): number {
   const b = w.bodies, left = len(x - b.x[i], y - b.y[i]);
@@ -72,15 +82,17 @@ export function goes(w: World, i: number, x: number, y: number, speed: number, r
   // (something as wide as the troll goes through the gateway straight: on a slant its posts hold it)
   const [tx, ty] = g && inGate(b.x[i], b.y[i]) && !inGate(x, y) ? [g.x, g.y + (y > g.y ? 5 : -5)] : wayNear(w, i, x, y);
   let dx = tx - b.x[i], dy = ty - b.y[i], d = len(dx, dy) || 1;
-  if (b.r[i] > 1) {
+  const troll = !!w.trip && isTroll(w, i), wide = troll ? ARCHETYPES[ARCH.bellTroll].radius : b.r[i], slim = troll && squeezes(w, i, speed);
+  if (troll) b.r[i] = slim ? SQUEEZES.r : wide;
+  if (wide > 1 && !slim) {
     // (the ways are laid for smaller feet: of the headings it fits through, the one nearest to the way and to where it already faces)
-    const way = atan2Turns(dy, dx), side = b.r[i] * 0.95;
+    const way = atan2Turns(dy, dx), side = wide * 0.95;
     let least = 1e9, to = way;
     for (let k = 0; k < 16; k++) {
       const turn = way + k / 16, cx = cosTurns(turn), cy = sinTurns(turn), cost = Math.abs(angleDiff(turn, way)) + 0.3 * Math.abs(angleDiff(turn, b.face[i]));
       if (cost >= least) continue;
       const free = (s: number, reach: number): boolean => clipRay(w, b.x[i] - cy * s, b.y[i] + cx * s, cx, cy, reach, -1, true)[1] === -1;
-      if (free(0, b.r[i] + 0.5) && free(side, 1) && free(-side, 1)) { least = cost; to = turn; }
+      if (free(0, wide + 0.5) && free(side, 1) && free(-side, 1)) { least = cost; to = turn; }
     }
     dx = cosTurns(to) * d; dy = sinTurns(to) * d;
   }

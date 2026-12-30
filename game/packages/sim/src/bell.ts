@@ -105,7 +105,7 @@ export const S = {
   rush: 107, rushT: 108, rushHit: 109, pots: 110, wins: 111, shaman: 112, link: 114, said: 115, idle: 131, /** The shaman shivers. */ shivers: 133, /** The Cook is on his way to where he will plead. */ steps: 134,
   /** Out on the land: the place whose links these are, from 1 on; ticks that the troll won't come for. */ place: 135, hush: 136, size: 137,
 } as const;
-export const A = { hp: 0, max: 1, gate: 2, gateMax: 3, troll: 4, lid: 5, lidMax: 6, face: 7, gx: 8, gy: 9, ga: 10, gone: 11, sx: 12, sy: 16, glass: 20, bx: 24, by: 34, tx: 44, ty: 45, was: 46, far: 47, /** Where it came from. */ hx: 48, hy: 49, size: 50 } as const;
+export const A = { hp: 0, max: 1, gate: 2, gateMax: 3, troll: 4, lid: 5, lidMax: 6, face: 7, gx: 8, gy: 9, ga: 10, gone: 11, sx: 12, sy: 16, glass: 20, bx: 24, by: 34, tx: 44, ty: 45, was: 46, far: 47, /** Where it came from. */ hx: 48, hy: 49, /** Where it stood a tick ago, and ticks that rock has held it on its way; below 0: ticks it still squeezes past. */ px: 50, py: 51, held: 52, size: 53 } as const;
 /** `land`: what the pass remembers (bell-land.ts). */
 export interface Bell { state: Int32Array; at: Float64Array; land: Int32Array }
 export const LAND_SLOTS = 40;

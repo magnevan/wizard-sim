@@ -26,14 +26,14 @@ export const BELL_TALE: Tale = {
   },
   before: {
     'calm-kaja': { tells: [{ stop: 'village', say: { by: A, text: "Anders is headman, {way} of here. It was at their storehouse all night.", secs: 4.4 } }] },
-    'calm-solveig': { tells: [{ stop: 'trollhollow', say: { by: A, text: "She'd go up with a pot, {way} of here. Every Thursday, in all weathers.", secs: 4.4 } }] },
+    'calm-sigurd': { tells: [{ stop: 'trollhollow', say: { by: A, text: "She'd go up with a pot, {way} of here. Every Thursday, in all weathers.", secs: 4.4 } }] },
     'calm-anders': { tells: [{ stop: 'village', say: { by: A, text: 'Knock on the other side of the green, and it leaves the store alone. Then run.', secs: 4.8 } }] },
-    'calm-gunvor': { tells: [{ stop: 'trollhollow', say: { by: A, text: 'They take the bowl away before he\'s done. {way} of here. Let him finish!', secs: 4.8 } }] },
+    'calm-gunvor': { tells: [{ stop: 'trollhollow', say: { by: A, text: 'They take the bowl away before he\'s done, {way} of here. Let him finish!', secs: 4.8 } }] },
     'calm-torleif': { tells: [{ stop: 'watchgraves', say: { by: A, text: "The old watchmen lie {way} of here. They knew what it was for.", secs: 4.2 } }, { stop: 'stronghold', say: { by: A, text: 'All the sheep go up there, {way} of here. Nothing comes down but the smell.', secs: 4.8 } }] },
   },
   after: {
     'calm-kaja': { first: [[{ by: A, text: "I've got my quilt back. It smells of iron.", secs: 3.6 }]], tells: [], words: ["I've got my quilt back. It smells of iron.", 'I slept in a bed. In a nightgown.'] },
-    'calm-solveig': { first: [[{ by: A, text: "She was pretty. I've apologised for both.", secs: 3.8 }]], tells: [], words: ["She was pretty. I've apologised for both."] },
+    'calm-sigurd': { first: [[{ by: A, text: "She was pretty. I've apologised for both.", secs: 3.8 }]], tells: [], words: ["She was pretty. I've apologised for both."] },
     'calm-torleif': { first: [[{ by: A, text: 'One for snow, two for lost. Three is taken.', secs: 3.6 }]], tells: [], words: ['One for snow, two for lost. Three is taken.', 'Four? Nobody here uses four.'] },
     village: { first: [[{ by: A, text: "He walked straight past me. He's got a very wet nose.", secs: 4 }]], tells: [], words: ['We put the butter back. What there was.', "I've oiled the storehouse door. I don't know why. There isn't a wall."] },
   },
@@ -92,7 +92,7 @@ export function bellStops(goesRound: number): readonly Stop[] {
     // two watchmen under their arch. When one falls the other knocks him up again
     { id: 'watchgraves', at: 'watchgraves', name: "the watchmen's graves", crews: [{ sees: 8 }], who: [['watchgraves-0', ARCH.deadKnight, 0], ['watchgraves-1', ARCH.deadKnight, 0]], more: [['watchgraves-2', ARCH.skeleton, 0], ['watchgraves-3', ARCH.skeleton, 0]] },
     { id: 'stronghold', at: 'cook-gate', name: "the Cook's stronghold", offRoad: true, crews: [], who: [], more: [] },
-    calm('calm-kaja', 'kaja', 'Kaja'), calm('calm-solveig', 'solveig', 'Solveig'), calm('calm-anders', 'anders', 'Anders'), calm('calm-gunvor', 'gunvor', 'Gunvor'), calm('calm-torleif', 'torleif', 'Torleif'), calm('calm-thursday', 'thursday', 'the washtub'),
+    calm('calm-kaja', 'kaja', 'Kaja'), calm('calm-sigurd', 'sigurd', 'Sigurd'), calm('calm-anders', 'anders', 'Anders'), calm('calm-gunvor', 'gunvor', 'Gunvor'), calm('calm-torleif', 'torleif', 'Torleif'), calm('calm-thursday', 'thursday', 'the washtub'),
   ];
 }
 
@@ -100,7 +100,7 @@ const NOWHERE = { by: A, text: '', secs: 0 } as const;
 const one = (id: string, who: number, name: string, text: string, secs: number, more: Partial<Crowd> = {}): Crowd => ({ id, caught: [], calm: true, stays: true, cast: [who], names: [name], first: [[{ by: A, text, secs }]], words: [text], tells: [], else: NOWHERE, gift: [], ...more });
 export const BELL_CROWDS: readonly Crowd[] = [
   one('calm-kaja', 1, 'Kaja', 'I slept in my coat. The chain has my quilt.', 3.8, { words: ['If it rings here, he comes here.', 'I slept in my coat. The chain has my quilt.'] }),
-  one('calm-solveig', 5, 'Solveig', 'Gunvor says she feeds a troll. She also says she was pretty once.', 4.8),
+  one('calm-sigurd', 5, 'Sigurd', 'Gunvor says she feeds a troll. She also says she was pretty once.', 4.8),
   one('calm-anders', 9, 'Anders', 'She told us in October. I sent her some soup. Now nobody dares go.', 4.8, { when: 'before' }),
   one('calm-gunvor', 2, 'Gunvor', "He isn't wicked. He's never full.", 3.6, { when: 'before', seated: true, rooted: true, words: ['Three knocks. Slowly. He thinks fast ones are rude.', "He isn't wicked. He's never full."] }),
   one('calm-torleif', 8, 'Torleif', 'Two knocks was for lost. Now we just lose them.', 4),

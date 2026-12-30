@@ -20,7 +20,7 @@
  * Stateless in the kit's sense: every frame is a function of the clock, the event and the kept path.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, possessed, specOf, type World } from '@wizard-sim/sim';
+import { burstLineHalf, EL, MAX_SEATS, possessed, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { OnHill } from './lean';
 import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
@@ -589,7 +589,7 @@ export class FireWaves {
       const dup = this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === e.who);
       // a Stone burst carrying this element: small whole rings of it bursting out of the line as the spines reach them
       if (this.element === EL.fire && stoneExtra(e) === EL.fire) {   // Arcane's are arcane-nova.ts's
-        if (!dup) for (const p of stonePops(e)) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, line: p.line, hot: heatOf(w, e.who, EL.fire), who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
+        if (!dup) for (const p of stonePops(e, burstLineHalf(w, e.who, specOf(w, e.who)))) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, line: p.line, hot: heatOf(w, e.who, EL.fire), who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI, ring: false });
         continue;
       }
       if (dup || !(this.element === EL.arcane ? isArcaneBurst(e) : isFireBurst(e))) continue;

@@ -73,7 +73,7 @@ export interface Possession {
    * It stands in the open: its ring is a whole one, made with the cursor on it (`at`), and aimed anywhere else the Weapon's
    * burst is a fan `reach` u long (`perRune` longer a rune) and `half` turns to either side.
    */
-  readonly open?: { readonly at: number; readonly reach: number; readonly perRune: number; readonly half: number };
+  readonly open?: { readonly at: number; readonly reach: number; readonly perRune: number; readonly half: number; /** half an Earth line's width at one rune, u */ readonly line: number };
   /** Stepping away gives the seat's pools back full, in a campaign area too. */
   readonly refill?: boolean;
 }

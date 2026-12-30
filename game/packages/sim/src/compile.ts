@@ -28,7 +28,7 @@ export function imbueReach(spec: SpellSpec, stretch = 0): number {
 export const imbueHalf = (stretch = 0, runes = 1): number => Math.min(SHAPES.imbueHalf, grown(SHAPES.imbueHalf * (1 - (1 - SHAPES.imbueFarHalf) * stretch), runes));
 
 /** An Earth line's half-width, u: wider with its runes. */
-export const imbueLineHalf = (runes: number): number => grown(SHAPES.imbueLineHalf, runes);
+export const imbueLineHalf = (runes: number, one: number = SHAPES.imbueLineHalf): number => grown(one, runes);
 
 /** How far the Healing burst (shape 'palm') reaches, u: SHAPES.palmRange, longer with its runes like the other bursts, and stretched by the aim. */
 export const palmReach = (spec: SpellSpec, stretch = 0): number =>

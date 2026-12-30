@@ -3,7 +3,7 @@
  * blows that throw the grass down, whoever cast them. Read from the sim after each step. A mark spreads for a moment after it
  * is made, so it comes out from under its spell and doesn't just appear.
  */
-import { CELL, EL, EV, MAX_SEATS, specOf, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
+import { burstLineHalf, CELL, EL, EV, MAX_SEATS, specOf, ZONE, type SimEvent, type World } from '@wizard-sim/sim';
 import { disc, SpellMarks, type Mark, type Shape } from '../world/spell-marks';
 import { burstLead, burstSpec, sprays, thinned, type SprayIn } from './fx/from-sim';
 import { healingSprays } from './fx/life';
@@ -17,6 +17,8 @@ const BLOWS: Partial<Record<number, readonly [number, number]>> = {
 };
 /** The share of an Earth burst's radius where the turf is torn open; s a mark takes to spread; how much of it is there at once; ticks between two looks at it, at a spray, and at what a spell left standing. */
 const TORN = 0.4, SPREADS = 0.35, AT_ONCE = 0.35, EVERY = 4, SPRAYED = 6, STANDS = 10;
+/** Rounds of flattened grass along an Earth burst's line (the ground shows BLOW.max at once, everybody's together). */
+const LINE_BLOWS = 2;
 /** What stands on the ground a while and marks it all that time. */
 const STANDING: Partial<Record<number, Mark>> = { [ZONE.spring]: 'bloom', [ZONE.frost]: 'frost', [ZONE.hail]: 'frost' };
 /** u a narrow mark comes to its full strength over (a spray's, a line's), or it would hardly show. */
@@ -114,10 +116,13 @@ export class MarksFromSim {
     }
     if (e.kind === 'move' && e.text === 'imbue' && e.els && e.x2 !== undefined && e.y2 !== undefined) {   // (a weapon's burst: a cone, or Earth's line)
       const x2 = sceneX(e.x2), z2 = sceneZ(e.y2), len = e.amount ?? Math.hypot(x2 - x, z2 - z), a = Math.atan2(z2 - z, x2 - x), lead = burstLead(e.els), line = lead === EL.earth, m = LEAVES[look] ?? LEAVES[lead], half = (e.half ?? 0.08) * Math.PI * 2;
-      if (m) this.spread(w, id, m, 0.9, (g) => (line ? strip(x, z, x + (x2 - x) * g, z + (z2 - z) * g, 0.9) : cone(x, z, a, half, len * g)));
-      if (line) this.spread(w, id, 'torn', 1, (g) => strip(x, z, x + (x2 - x) * g, z + (z2 - z) * g, 0.55), NARROW);
+      const wide = line && seat ? burstLineHalf(w, e.who, specOf(w, e.who)) : 0.9;
+      if (m) this.spread(w, id, m, 0.9, (g) => (line ? strip(x, z, x + (x2 - x) * g, z + (z2 - z) * g, wide) : cone(x, z, a, half, len * g)));
+      if (line) this.spread(w, id, 'torn', 1, (g) => strip(x, z, x + (x2 - x) * g, z + (z2 - z) * g, wide * 0.6), NARROW);
       const b = BLOWS[lead];
-      if (b) this.marks.blow(`${w.clock[0]}:${id}`, (x + x2) / 2, (z + z2) / 2, len * 0.75, b[0] * 0.8, t);
+      // (a line throws the grass down in a row of rounds along it, a cone in one)
+      const rounds = line ? LINE_BLOWS : 1, r = line ? Math.max(len * 0.27, wide * 1.6) : len * 0.75;
+      if (b) for (let k = 0; k < rounds; k++) { const u = (k + 0.5) / rounds; this.marks.blow(`${w.clock[0]}:${id}:${k}`, x + (x2 - x) * u, z + (z2 - z) * u, r, b[0] * 0.8, t); }
     }
   }
 }

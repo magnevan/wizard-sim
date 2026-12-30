@@ -32,7 +32,7 @@
  * kept per sim tick and cut back on a rewind, so rollback and the lab's frozen moments draw the same thing.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, type World, specOf } from '@wizard-sim/sim';
+import { burstLineHalf, EL, MAX_SEATS, type World, specOf } from '@wizard-sim/sim';
 import { GroundDecal } from './decal';
 import { OnHill } from './lean';
 import { GeyserWatch } from './geyser';
@@ -483,7 +483,7 @@ export class ColdNovas {
       const dup = this.bursts.some((b) => (b.rec.cast ?? b.rec.tick) === tick && b.rec.who === e.who);
       // a Stone burst carrying Cold: small Frost rings bursting out of the line as the spines reach them
       if (stoneExtra(e) === EL.cold) {
-        if (!dup) for (const p of stonePops(e)) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, line: p.line, hot: heatOf(w, e.who, EL.cold), who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
+        if (!dup) for (const p of stonePops(e, burstLineHalf(w, e.who, specOf(w, e.who)))) this.bursts.push({ rec: { tick: tick + p.wait, cast: tick, line: p.line, hot: heatOf(w, e.who, EL.cold), who: e.who, x: p.x, y: p.y, r: p.r, seed: (tick * 41 + Math.round(p.x * 13 + p.y * 7)) % 9973, path: [] }, face: 0, half: Math.PI });
         continue;
       }
       if (dup || !isColdBurst(e)) continue;

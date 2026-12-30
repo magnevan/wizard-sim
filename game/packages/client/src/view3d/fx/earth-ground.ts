@@ -22,7 +22,7 @@
  * a frozen moment and a rollback draw the same; records seen after a rewind's tick are dropped and seen again.
  */
 import * as THREE from 'three';
-import { EL, MAX_SEATS, N_EL, SHAPES, T, imbueLineHalf, specOf, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, N_EL, SHAPES, T, burstLineHalf, specOf, type World } from '@wizard-sim/sim';
 import { GroundDecal, type HeightAt } from './decal';
 import { leanTo, rise, slopeRound } from './lean';
 import { DustMesh, paramGrid } from './dust-mesh';
@@ -325,7 +325,7 @@ export class EarthGround {
       if (e.kind === 'move' && seat && isEarthLine(e)) {
         const dx = (e.x2 ?? e.x) - e.x, dz = (e.y2 ?? e.y) - e.y, L = Math.hypot(dx, dz) || 1;
         const n = Math.max(1, Math.min(5, specOf(w, e.who).formN || 1));
-        this.add({ kind: 'line', key: `l${tick}:${e.who}`, t, x: e.x, z: e.y, r: imbueLineHalf(specOf(w, e.who).power), n, seed: (tick * 17 + e.who * 3) % 9973, ux: dx / L, uz: dz / L, len: e.amount ?? L, go: 0 });
+        this.add({ kind: 'line', key: `l${tick}:${e.who}`, t, x: e.x, z: e.y, r: burstLineHalf(w, e.who, specOf(w, e.who)), n, seed: (tick * 17 + e.who * 3) % 9973, ux: dx / L, uz: dz / L, len: e.amount ?? L, go: 0 });
       }
       if (e.kind === 'cast' && seat) {
         const sp = specOf(w, e.who);

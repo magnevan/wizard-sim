@@ -26,6 +26,8 @@ export const MOMENTS = {
   stirs: { id: 3, clip: 'bellow', s: 2 }, uproots: { id: 4, clip: 'bellow', s: 2 },
   /** The people of a story give the party something to wear (story-gift.ts). */
   gift: { id: 5, clip: 'gather', s: 4.2 },
+  /** The Landlord tears the brass arm out of the square, and later it slips from his hands (landlord.ts). */
+  armTorn: { id: 22, clip: 'tears', s: 3.6 }, armSlips: { id: 23, clip: 'slips', s: 3.2 },
   /** The goblin on the wagon reads how the battle goes, before each round, and what the letters really say when it is over (sledge.ts). */
   letterLines: { id: 7, clip: 'reads', s: 4 }, letterWagon: { id: 8, clip: 'reads', s: 3.6 }, letterNot: { id: 9, clip: 'reads', s: 5 }, letterHome: { id: 10, clip: 'reads', s: 6 },
   /** The high priest in the light of his mirrors, as he goes down to the pit, and when the lid is on it (sun.ts). */

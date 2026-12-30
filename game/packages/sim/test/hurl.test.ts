@@ -16,7 +16,7 @@ function begun(id = 'he-throws'): World {
 describe('a brute who throws', () => {
   beforeAll(async () => { await loadRoom('challenge'); });
 
-  it('lifts one beside him and lobs it past the wizard, where it lies and then fights on', () => {
+  it('lifts one beside him and throws it past the wizard, where it lies and then fights on', () => {
     const w = begun(), b = w.bodies, [brute] = of(w, ARCH.brute);
     expect(run(w, () => doing(w, HURLED.held) >= 0)).toBe(true);
     const g = doing(w, HURLED.held);

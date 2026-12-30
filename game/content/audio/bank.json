@@ -1055,6 +1055,27 @@
     {"id": "boar-crash-3", "src": "made/boar-crash-3.ogg"},
     {"id": "doors-walk", "src": "made/doors-walk.ogg", "loop": 7.9, "rms": 0.1},
     {"id": "ice-melts", "src": "made/ice-melts.ogg", "loop": 5.6, "rms": 0.1},
-    {"id": "ranks-march", "src": "made/ranks-march.ogg", "loop": 7.4, "rms": 0.1}
+    {"id": "ranks-march", "src": "made/ranks-march.ogg", "loop": 7.4, "rms": 0.1},
+    {"id": "chalk-lands-1", "src": "made/chalk-lands-1.ogg"},
+    {"id": "chalk-lands-2", "src": "made/chalk-lands-2.ogg"},
+    {"id": "chalk-lands-3", "src": "made/chalk-lands-3.ogg"},
+    {"id": "chalk-lands-4", "src": "made/chalk-lands-4.ogg"},
+    {"id": "arcane-lets-go-1", "src": "made/arcane-lets-go-1.ogg"},
+    {"id": "arcane-lets-go-2", "src": "made/arcane-lets-go-2.ogg"},
+    {"id": "arcane-gathers-1", "src": "made/arcane-gathers-1.ogg"},
+    {"id": "shield-breaks-1", "src": "made/shield-breaks-1.ogg"},
+    {"id": "shield-shuts-1", "src": "made/shield-shuts-1.ogg"},
+    {"id": "shield-shuts-2", "src": "made/shield-shuts-2.ogg"},
+    {"id": "staff-breaks-1", "src": "made/staff-breaks-1.ogg"},
+    {"id": "hill-slides-1", "src": "made/hill-slides-1.ogg"},
+    {"id": "fork-stamps-1", "src": "made/fork-stamps-1.ogg"},
+    {"id": "fork-stamps-2", "src": "made/fork-stamps-2.ogg"},
+    {"id": "pole-drops-1", "src": "made/pole-drops-1.ogg"},
+    {"id": "stag-strikes-1", "src": "made/stag-strikes-1.ogg"},
+    {"id": "stag-strikes-2", "src": "made/stag-strikes-2.ogg"},
+    {"id": "mirror-breaks-1", "src": "made/mirror-breaks-1.ogg"},
+    {"id": "mirror-breaks-2", "src": "made/mirror-breaks-2.ogg"},
+    {"id": "mirror-breaks-3", "src": "made/mirror-breaks-3.ogg"},
+    {"id": "mirror-up-1", "src": "made/mirror-up-1.ogg"}
   ]
 }

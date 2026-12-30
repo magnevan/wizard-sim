@@ -15,8 +15,9 @@ import { CASTING, COMBAT, DAMAGE, DISRUPT, GEAR, STRUCT, SURFACE, T } from './co
 import { floorDisc } from './surfaces';
 import { EL, N_EL, elementName, formCurve, formOf } from './elements';
 import { len } from './geom';
+import { carriedOff, underWater, waterOn } from './lake';
 import { terrainAlong, terrainNear } from './terrain';
-import { ARCHETYPES } from './archetypes';
+import { ARCH, ARCHETYPES } from './archetypes';
 import { auraHolder, aurasOn } from './auras';
 import { HEX, hitGlass } from './enemy-magic';
 import { shieldHit } from './class';
@@ -259,6 +260,7 @@ export function clipRay(w: World, ox: number, oy: number, dx: number, dy: number
     const t = raySeg(ox, oy, dx, dy, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k], STRUCT.wallThickness);
     if (t >= 0 && t < best) { best = t; hit = k; }
   }
+  if (w.lake) { const t = waterOn(w, ox, oy, dx, dy, best); if (t < best) return [t, TERRAIN_HIT]; } // (a wall of water stops everyone's, like rock)
   return [best, hit];
 }
 
@@ -283,6 +285,7 @@ export function walkOf(w: World, t: number, s: number): [number, number] {
 
 /** The rock or barrier a missile at (x, y) with radius r touches (a wall slot or TERRAIN_HIT), or -1. Rock stops everyone's shots; a barrier only the other team's (`team`: the shooter's, -1 for anyone). `feet`: a body standing there, which low water's banks stop too. */
 export function wallAt(w: World, x: number, y: number, r: number, team = -1, feet = false): number {
+  if (underWater(w, x, y)) return TERRAIN_HIT;
   const wl = w.walls, tr = w.terrain, reach = r + STRUCT.wallThickness;
   for (let q = 0, n = terrainNear(tr, x, y, reach); q < n; q++) {
     const k = tr.out[q];
@@ -314,21 +317,37 @@ function pushOut(b: { x: Bodies['x'] | number[]; y: Bodies['y'] | number[] }, i:
   return true;
 }
 
+/** Is there a wall that stops body i between (x, y) and where it is now? Of the cast ones, the first `nr` of `rocks`. */
+function shovedThrough(w: World, i: number, x: number, y: number, nr: number): boolean {
+  const b = w.bodies, wl = w.walls, tr = w.terrain, d = len(b.x[i] - x, b.y[i] - y);
+  if (d < 1e-9) return false;
+  const dx = (b.x[i] - x) / d, dy = (b.y[i] - y) / d;
+  const across = (x1: number, y1: number, x2: number, y2: number): boolean => { const t = raySeg(x, y, dx, dy, x1, y1, x2, y2, 1e-6); return t >= 0 && t < d; };
+  for (let q = 0, n = terrainAlong(tr, x, y, b.x[i], b.y[i], 0); q < n; q++) { const k = tr.out[q]; if (across(tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k])) return true; }
+  for (let q = 0; q < nr; q++) { const k = rocks[q]; if ((solidWall(wl.type[k]) || b.team[i] !== fieldTeam(w, k)) && across(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])) return true; }
+  return false;
+}
+
 /**
  * Rock walls push bodies out. Body by body, each through the rock walls in order (the room's own first,
  * then the cast ones by slot): each push moves the body, so the order matters and is kept. When a body
  * moves, what's nearby is asked again and the walk carries on after the wall that moved it.
+ * `fromX`, `fromY`: where everyone stood before the others pushed them. A wall pushes a body out on the side it is on, so whoever a crowd
+ * pushed right through one is put back first. why: code/2026-12-29-no-shove-through-a-wall
  */
-export function collideWalls(w: World): void {
+export function collideWalls(w: World, fromX?: Float64Array, fromY?: Float64Array): void {
   const b = w.bodies, wl = w.walls, tr = w.terrain;
   let nr = 0;
   for (let k = 0; k < MAX_WALLS; k++) if (solidWall(wl.type[k]) || isField(w, k)) rocks[nr++] = k; // ice walls stop bodies too, and force fields the other team's
   if (!nr && !tr.n) return;
   const out = tr.out;
   for (let i = 0; i < b.kind.length; i++) {
-    if (!alive(w, i) || b.kind[i] === KIND.dummy || (b.kind[i] === KIND.enemy && (ARCHETYPES[b.arch[i]].inStone || ARCHETYPES[b.arch[i]].onlyArcane))) continue;
+    if (!alive(w, i) || b.kind[i] === KIND.dummy || (b.kind[i] === KIND.enemy && (ARCHETYPES[b.arch[i]].inStone || ARCHETYPES[b.arch[i]].onlyArcane)) || carriedOff(w, i)) continue;
     const min = b.r[i] + STRUCT.wallThickness;
-    let n = terrainNear(tr, b.x[i], b.y[i], min);
+    // (the Landlord climbs over the edges of the lake: landlord.ts says where he goes)
+    const climbs = b.kind[i] === KIND.enemy && b.arch[i] === ARCH.landlord;
+    if (fromX && fromY && !climbs && shovedThrough(w, i, fromX[i], fromY[i], nr)) { b.x[i] = fromX[i]; b.y[i] = fromY[i]; }
+    let n = climbs ? 0 : terrainNear(tr, b.x[i], b.y[i], min);
     for (let q = 0; q < n; q++) {
       const k = out[q];
       if (!pushOut(b, i, min, tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k])) continue;

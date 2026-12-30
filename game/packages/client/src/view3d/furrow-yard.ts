@@ -9,7 +9,7 @@
  * off his neck and its stones shine. why: design/2026-12-29-the-fight-for-the-yoke, code/2026-12-29-a-root-is-a-rope
  */
 import * as THREE from 'three';
-import { ARCH, MAX_ROOTS, ROOT_IS, T, YOKE, YOKE_PHASE, YOKE_TALK, moment, oxNow, rootFrom, rootSide, rootsCut, yokeNow, yokeOn, yokeSite, type OxNow, type World, type YokeNow, type YokeSite } from '@wizard-sim/sim';
+import { ARCH, MAX_ROOTS, ROOT_IS, T, YOKE, YOKE_GIFT, YOKE_PHASE, YOKE_TALK, bellTaken, moment, oxNow, rootFrom, rootSide, rootsCut, yokeNow, yokeOn, yokeSite, workAdd, type OxNow, type World, type YokeNow, type YokeSite } from '@wizard-sim/sim';
 import brokenUrl from '../../../../content/assets/furrow/yoke-broken.glb?url';
 import { instance, litLook, model, pose, type Inst } from '../art/model-pose';
 import { tag } from '../census';
@@ -18,6 +18,7 @@ import { kitModel } from '../world/kit-render';
 import { moodLit } from '../world/mood';
 import { BODY_SCALE } from './bodies';
 import type { Glow } from './fx/lights';
+import { GIVES } from './villagers';
 import { hash } from './fx/math';
 import { YOKE_AT, type OxModel } from './ox-model';
 import { simX, simY } from './scene-map';
@@ -168,6 +169,10 @@ export class FurrowYardView {
     if (!this.group.parent) this.parent.add(this.group, this.folk);
     const t = (w.clock[0] + alpha) / 60;
     dt = clamp(dt, 0, 0.1);
+    this.turid(w, y, site, t, drawnAt, ground);
+    // (the roots end on his neck: none before he is there, but the yoke is sent for at once)
+    this.group.visible = this.ox.drawn;
+    if (!this.ox.drawn) { this.ox.wear(y.phase < YOKE_PHASE.home); return; }
     // (another fight, or the same one from its start)
     if (t < this.last || t > this.last + 2) { this.air = []; for (const r of this.ropes) { r.gone = 9; r.was = null; r.hp = 1; } }
     this.last = t;
@@ -177,7 +182,6 @@ export class FurrowYardView {
     this.yoke(y, ox, chest, site, alpha, t, dt, ground, acts);
     this.fern(y, t, ground);
     this.fly(dt);
-    this.turid(w, y, site, t, drawnAt, ground);
   }
 
   /** A point of the yoke, in its own units, where it is drawn now. */
@@ -336,6 +340,7 @@ export class FurrowYardView {
       for (let q = 0; q < 5; q++) { const a = (q / 5) * TAU + f.k; put(f.x + Math.cos(a) * 0.35, f.y + Math.sin(a) * 0.35, 0, 0.95, 1.5 + 0.35 * Math.sin(t * 9 + q), a, stir, tip); }
       if (f.on) for (let q = 0; q < 3; q++) put(f.x, f.y, 0.9 + q * 0.75, 0.8, 0.85, q * 2.2, stir, tip);
     }
+    workAdd('yoke ferns', n);
     this.ferns.count = n; this.ferns.instanceMatrix.needsUpdate = this.ferns.instanceColor!.needsUpdate = true;
   }
 
@@ -352,7 +357,9 @@ export class FurrowYardView {
 
   private turid(w: World, y: YokeNow, site: YokeSite, t: number, drawnAt: (i: number) => readonly [number, number], ground: Ground): void {
     const m = model('farmwife');
-    if (!m) return;
+    // (on her land she is still by the road, asking after him, till somebody has his bell)
+    this.folk.visible = !w.furrow || bellTaken(w);
+    if (!m || !this.folk.visible) return;
     if (!this.inst) {
       this.inst = instance('farmwife', m, litLook);
       this.inst.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true; });
@@ -365,8 +372,8 @@ export class FurrowYardView {
     this.face += Math.atan2(Math.sin(face - this.face), Math.cos(face - this.face)) * 0.12;
     const says = y.line > 0 && y.lineT < T(YOKE_TALK.stands) && yokeOn(w), move = says && m.clips.has('point') ? 'point' : 'idle';
     this.folk.position.copy(ground(site.turid.x, site.turid.y)); this.folk.updateMatrixWorld(true);
-    const clip = m.meta.clips[move].duration;
-    pose(this.inst, m, { move, t: says ? Math.min(clip - 1e-3, y.lineT / 60) : t % clip, face: this.face, flash: false, hl: 0.07, now: t }, 'furrow turid');
+    const clip = m.meta.clips[move].duration, s = y.lineT / 60, k = y.line === YOKE_GIFT ? Math.max(0, Math.min(1, s / GIVES.s, (YOKE_TALK.hands + GIVES.s - s) / GIVES.s)) : 0; // (holding the stone out)
+    pose(this.inst, m, { move, t: says ? Math.min(clip - 1e-3, y.lineT / 60) : t % clip, face: this.face, ...(k && { reach: [k, k, GIVES.high, GIVES.apart] as const, stoop: 0.12 * k }), flash: false, hl: 0.07, now: t }, 'furrow turid');
   }
 }
 
@@ -376,7 +383,7 @@ export class YardLook {
   /** How far he draws it off the yard's middle, eased. */
   private readonly ox = { x: 0, y: 0 };
   frame(w: World, cx: number, cy: number, dt: number): { x: number; y: number; pull: number } {
-    const on = !!w.yoke && yokeNow(w)!.phase !== YOKE_PHASE.waits, mid = on ? yokeSite(w)!.mid : null, near = mid && Math.hypot(cx - mid.x, cy - mid.y) < 30 ? 1 : 0;
+    const q = yokeNow(w), on = !!q && q.phase !== YOKE_PHASE.waits && (q.phase !== YOKE_PHASE.sleeps || q.t < T(STAYS)), mid = q ? yokeSite(w)!.mid : null, near = on && mid && Math.hypot(cx - mid.x, cy - mid.y) < 30 ? 1 : 0;
     this.k += (near - this.k) * (1 - Math.exp(-clamp(dt, 0, 0.1) * 1.4));
     if (!mid || this.k < 1e-3) { if (!mid) this.k = 0; return { x: 0, y: 0, pull: 1 }; }
     const ox = oxNow(w), e = 1 - Math.exp(-clamp(dt, 0, 0.1) * 1.4), tx = ox ? (clamp(ox.chest[0], mid.x - 20, mid.x + 20) - mid.x) * HIS : 0, ty = ox ? (clamp(ox.chest[1], mid.y - 20, mid.y + 20) - mid.y) * HIS : 0;
@@ -384,5 +391,7 @@ export class YardLook {
     return { x: (mid.x + this.ox.x - cx) * LEANS * this.k, y: (mid.y + this.ox.y - cy) * LEANS * this.k, pull: 1 + (PULLS - 1) * this.k };
   }
 }
+/** s that the view stays out once he sleeps. */
+const STAYS = 8;
 /** The share of the way there that the view leans, how far out it pulls, and how much of the ox's way from the yard's middle it goes with him. */
 const LEANS = 0.6, PULLS = 1.36, HIS = 0.5;

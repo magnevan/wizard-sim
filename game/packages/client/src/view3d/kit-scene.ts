@@ -20,6 +20,8 @@ import { loadStones } from '../world/kit-stones';
 import { layOnReliefSteps } from '../world/relief';
 import { holdRelief, reliefAt } from '../world/relief-map';
 import { loadSettled } from '../world/settled';
+import { setPloughed } from '../world/wild-plants';
+import { furrowLines } from './furrow-line';
 import { onFlight, type FlightRun } from './flight-foot';
 import { bankAt, loadRiverArt } from '../world/kit-river';
 import { buildKitSteps, disposeKit, groundPlane, loadKitArt, setKitPieces, useKitArt, yOf, type KitData, type KitPiece } from '../world/kit-render';
@@ -63,6 +65,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   barrow: () => import('../world/kit-barrow.json'),
   furrow: () => import('../world/kit-furrow.json'),
   stag: () => import('../world/kit-stag.json'),
+  lake: () => import('../world/kit-lake.json'),
   class: () => import('../world/kit-class.json'),
   sledge: () => import('../world/kit-sledge.json'),
   pit: () => import('../world/kit-pit.json'),
@@ -208,10 +211,10 @@ export class KitScene {
     told.detail('the scene\'s data');
     const stones = isLand(name) ? fetchLand(name).then((l) => loadStones(name, false, l.stones)) : loadStones(name);
     const land = isLand(name) ? await fetchLand(name) : null;
-    const data = nearOnly(await sceneData(name), opt('kitnear'));
+    const whole = await sceneData(name), data = nearOnly(whole, opt('kitnear'));
     if (art) {
       const all = optOn('kitall');
-      this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data, pieces) }); return Promise.all([loadKitArt(), data.floors.some((f) => f.mat === 'water') && data.instances.some((i) => i.p === 'ground.rut') ? loadRiverArt() : null]).then(() => undefined); });
+      this.art = this.art.then(() => { useKitArt(all ? null : { urls: KIT_URLS, ...kitArt(data === whole ? data : { ...data, instances: [...data.instances, ...whole.instances.filter((i) => i.p === 'dress.vein-well')] }, pieces) }); return Promise.all([loadKitArt(), data.floors.some((f) => f.mat === 'water') && data.instances.some((i) => i.p === 'ground.rut') ? loadRiverArt() : null]).then(() => undefined); });
     }
     const all = Promise.all([art ? this.art : Promise.resolve(), stones, useBuildings(data), loadSettled(name)]);
     all.catch(() => undefined);   // (awaited just below, where a failure is thrown)
@@ -222,6 +225,7 @@ export class KitScene {
     // (unbatched, its first frames would compile and draw every piece on its own)
     told.enter('build', 'paths and the ground\'s map');
     if (this.lies === reliefAt) this.lies = holdRelief();   // (still held where the load before this one failed)
+    setPloughed(land ? furrowLines(land.room as RoomDef) : []);
     const kit = await runSliced(buildKitSteps(data, on?.floorsUp, land ? () => currentOf(land.room as RoomDef) : undefined), says(told));
     await runSliced(layOnReliefSteps(kit, data.instances), says(told));
     told.detail('what blocks the view and what is walked on');

@@ -14,7 +14,7 @@
  * the cursor anywhere on your own wizard as drawn is on yourself, and so are a Place (never a wall) and a Self cast.
  * While you only walk or stand, nothing uses the aim but the way you face, and it is just that way (heading), which a friend's page can guess.
  */
-import { aimWord, canPointAtTrap, carries, AIM_UNIT, BTN, CAST_ID, EL, CAMP_PRESS, CAMP_SAY, PHASE, POCKET_WORD, SHAPES, compile, elementId, possessed, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
+import { aimWord, byArm, canPointAtTrap, carries, AIM_UNIT, BTN, CAST_ID, EL, CAMP_PRESS, CAMP_SAY, PHASE, POCKET_WORD, SHAPES, compile, elementId, possessed, quantize, queueOf, type PlayerInput, type World } from '@wizard-sim/sim';
 import { belt, numberKey } from './belt';
 import type { ViewCamera } from './game-view';
 import { liftAtWorld } from './art/heights';
@@ -280,10 +280,10 @@ function heading(dx: number, dy: number): { x: number; y: number } {
   return { x: Math.cos(a), y: Math.sin(a) };
 }
 
-/** Does something the seat has under way go by its aim: a cast waiting, winding up or held, a hand or weapon move, a block, a Survive echo to come; or what they could take up by pointing at it (sim night-camp.ts)? */
+/** Does something the seat has under way go by its aim: a cast waiting, winding up or held, a hand or weapon move, a block, a Survive echo to come; or what they could take up by pointing at it (sim night-camp.ts), or a lake's arm that turns with it (lake.ts)? */
 function aimInUse(w: World, seat: number): boolean {
   const s = w.seats, echoes = w.run?.echoAt, each = echoes ? echoes.length / s.active.length : 0;
-  return s.phase[seat] !== PHASE.idle || !!s.bufCast[seat] || !!s.handT[seat] || !!s.blowT[seat] || !!s.guardT[seat] || !!s.specT[seat] || !!s.prevButtons[seat] || possessed(w, seat) || canPointAtTrap(w, seat)
+  return s.phase[seat] !== PHASE.idle || !!s.bufCast[seat] || !!s.handT[seat] || !!s.blowT[seat] || !!s.guardT[seat] || !!s.specT[seat] || !!s.prevButtons[seat] || possessed(w, seat) || canPointAtTrap(w, seat) || byArm(w, seat)
     || (!!echoes && echoes.subarray(seat * each, (seat + 1) * each).some((t) => t > 0));
 }
 

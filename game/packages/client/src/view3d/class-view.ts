@@ -20,19 +20,16 @@ import { vidarDoes } from './class-people';
 import type { Glow } from './fx/lights';
 import { hash } from './fx/math';
 import type { Hands } from './war-wagon';
+import { SLIDES, SNAPS } from '../scene-times';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 /** The Shield over him: u high, ribs; s its glass takes to stand, and to be gone. */
 const DOME = { high: 4.5, ribs: 6, up: 0.6, gone: 0.28 } as const;
-/** s into his last move that the staff snaps. */
-const SNAPS = 0.9;
 /** Beads in one stream; s that one goes on falling after the last of it left the rod. */
 const ROPE = 40, FALLS = 0.3;
 const MOST = 24, DROPS = 320, BLOCKS = 200, SHARDS = 46, SPLINTERS = 200, PUFFS = 90;
 /** Ways his Arcane runs out along the floor, each as far as the first thing that stands in it. */
 const WAYS = 120, RINGS = 7;
-/** s into the moment that the hill starts to go, and that it has gone. */
-const SLIDES = [0.35, 2.6] as const;
 /** Rods: how large, and the colour of each element's chip. */
 const ROD = 1.65, CHIP: Readonly<Record<number, string>> = { [ROW.water]: '#2fc8b4', [ROW.cold]: '#b4dcff', [ROW.earth]: '#e08a2c', [ROW.bell]: '#7d746a', [ROW.late]: '#e08a2c' }, DARK = '#57514c';
 /** The crystals the road's classes were cut from, deeper than the rods' chips, for so much of them shows. */

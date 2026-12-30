@@ -7,6 +7,8 @@
  * It is a model to build by, not a rule. why: design/2026-12-28-every-place-has-a-reason, code/2026-12-28-a-lands-story-as-data
  */
 
+import { FURROW_TROUBLE } from './furrow-land.mjs';
+
 /**
  * `cause`: the place it comes from; `tracks`: the stops off the roads, the cause first if it is one; `hub`: what the village nearest to it is;
  * `must`: the stop without which it isn't this trouble: laid first, and a land with no room for it has another trouble of the same people;
@@ -39,6 +41,8 @@ export const TROUBLES = {
   bargain: { cause: 'dig', tracks: ['dig', 'camp'], hub: 'taken', people: 'cult', must: 'captives', roads: ['captives', 'carried', 'haulers', 'brawl', 'pickets', 'ambush', 'procession', 'bridge', 'cutters'] },
   // the dead walk here, and the sun cult has come to burn them. Whoever they meet is asked which of the two they are
   burning: { cause: 'dig', tracks: ['dig', 'barrow'], hub: 'taken', people: 'cult', must: 'pyre', roads: ['pyre', 'pickets', 'march', 'circle', 'diggers', 'procession', 'hut', 'haulers'] },
+  // an ox follows his stolen bell along the roads, and a forest comes up behind him (furrow-land.mjs). Last, as every new one has to be: each trouble before it keeps the number the seed deals it
+  furrow: FURROW_TROUBLE,
 };
 
 /** The odd find: old things that keep to themselves, for a land whose trouble they are no part of. One is dealt. */

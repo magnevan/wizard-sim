@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HAUL_PHASE, STOPS, ROOMS, STOP_PHASE, createWorld, loadRooms, registerRoom, stopsNow, tripMoves, type Room, type World } from '@wizard-sim/sim';
+import { BTN, HAUL_PHASE, MAX_SEATS, NO_INPUT, STOPS, ROOMS, STOP_PHASE, THING, bellTaken, createWorld, loadRooms, moveThing, oxNow, quantize, registerRoom, step, stopsNow, thingOf, tripMoves, type Room, type World } from '@wizard-sim/sim';
 import { crossingsOf, hasRoad, layNames, linesOf, placesOn } from '../src/land-map';
 
 const ROADS = ['trip', 'trip2', 'trip3', 'trip4', 'trip5', 'trip6'] as const;
@@ -44,6 +44,15 @@ describe('the map of a road through generated land', () => {
     const w = createWorld(1, 1, { room: 'off-with-him' as Room }), k = STOPS.findIndex((q) => q.id === 'carried');
     tripMoves.skip(w, 'carried'); w.trip!.haul[0] = HAUL_PHASE.gone;
     expect(placesOn(w).find((p) => p.key === `stop${k}`)).toMatchObject({ is: 'find', name: 'They got away with the villager' });
+  });
+  it('shows the ox and his bell from when a wizard has had the bell, until it hangs at home', async () => {
+    await loadRooms(['furrow']); const def = ROOMS['furrow' as Room], has = (id: string) => def.markers.some((m) => m.id === id), spot = def.markers.find((m) => m.id === 'ox-0')!;
+    registerRoom('oxmap' as Room, { ...def, id: 'oxmap' as Room, markers: [...def.markers, ...['tale-furrow', 'way-0', 'bell-walk-0', 'bell-walk-1', 'bell-walk-2', 'bell-end-0', 'bell-end-1', 'bell', 'farm-yard-0', 'farm-door-0', 'farm-held-0', 'farm-from-0', 'farm-from-1', 'farm-to-0', 'farm-to-1', 'farm-turid-0'].filter((id) => !has(id)).map((id, n) => ({ ...spot, id, x: spot.x + n * 3 }))] });
+    const w = createWorld(1, 1, { room: 'oxmap' as Room, dummies: false }), shown = () => placesOn(w).filter((p) => p.is === 'ox' || p.is === 'bell').map((p) => p.key), bell = thingOf(w, THING.bell)!;
+    expect(shown()).toEqual([]);
+    moveThing(w, bell.k, w.bodies.x[0], w.bodies.y[0]); const no = Array.from({ length: MAX_SEATS }, () => NO_INPUT); step(w, no); step(w, no.map((q, i) => (i ? q : quantize({ ...NO_INPUT, buttons: BTN.use })))); step(w, no);
+    expect(bellTaken(w)).toBe(true); expect(shown()).toEqual(['ox', 'bell']);
+    const at = placesOn(w).find((p) => p.key === 'ox')!; expect(Math.hypot(at.x - oxNow(w)!.middle[0], at.y - oxNow(w)!.middle[1])).toBeLessThan(3);
   });
   it('knows a bridge by its planks or its stone, and no other floor', () => {
     const { def } = createWorld(1, 1, { room: 'trip3' }), floor = (mat: string, x: number) => ({ mat, polys: [[[[x, 10], [x + 4, 10], [x + 4, 14], [x, 14]]]] });

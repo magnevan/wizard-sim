@@ -359,6 +359,24 @@ export class Batch {
     }
   }
 
+  /** Scuffed ground from a to b, about `w` wide: darker in the middle, gone at its edges and ends, and in patches along it. */
+  scuff(buf: Buf, ax: number, ay: number, bx: number, by: number, w: number, c: RGB, a: number): void {
+    const L = Math.hypot(bx - ax, by - ay);
+    if (L < 1e-4) return;
+    const nx = -(by - ay) / L, ny = (bx - ax) / L, n = Math.max(2, Math.ceil(L / 0.6));
+    /** Where across it point k's edges and middle are, and how strong it is there: by where it lies, so that nothing of it moves as it is drawn again. */
+    const at = (k: number): [V3, V3, V3, number] => {
+      const f = k / n, x = ax + (bx - ax) * f, y = ay + (by - ay) * f, h = Math.sin(x * 12.9898 + y * 78.233 + k * 3.7) * 43758.5453, r = h - Math.floor(h), P = (o: number): V3 => { const px = x + nx * o, py = y + ny * o; return [px, this.gy(px, py), py]; };
+      return [P(-w * (0.42 + 0.2 * r)), P(w * 0.14 * (r - 0.5)), P(w * (0.62 - 0.2 * r)), a * (0.45 + 0.55 * r) * Math.min(1, f * L / 1.2, (1 - f) * L / 2)];
+    };
+    let p = at(0);
+    for (let k = 1; k <= n; k++) {
+      const q = at(k);
+      for (const [e0, e1] of [[p[0], q[0]], [p[2], q[2]]]) { this.tri(buf, e0, p[1], q[1], c, 0, c, p[3], c, q[3]); this.tri(buf, e0, q[1], e1, c, 0, c, q[3], c, 0); }
+      p = q;
+    }
+  }
+
   /** A filled cell-sized square on the floor (a surface's cell), corners at their own heights. */
   cell(buf: Buf, x0: number, y0: number, s: number, c: RGB, a: number): void {
     const P = (px: number, py: number): V3 => [px, this.gy(px, py), py];

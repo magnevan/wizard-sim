@@ -45,6 +45,8 @@ import { clearWay, ROUTE as WAY, route, wayTo } from './nav';
 import { cameAt, daysShare, newNight, NIGHT_PHASE, nightHands, nightHasHour, nightLost, nightMeal, nightPhase, nightRunes, nightSpent, nightStand, nightStartled, NIGHT_VISITOR, ownDay, pressNight, tickNight } from './night-camp';
 import { leftLand, onwardBring, tickOnward } from './onward';
 import { taleEnded, taleOf, type FolkLine } from './folk';
+import { yokeHolds } from './furrow-yard';
+import { bellLine, bellPost, bellTaken, bellTarget, furrowMid, furrowSpot, furrowStop, givesUp, offLoad, onLoad, podsAt, wellArm, withFurrow } from './furrow-land';
 import { ORDER, joinGroup, setOrder } from './director';
 import type { Packs } from './land-tales';
 import { FIGHT_COINS, newPack, packGive } from './pack';
@@ -147,22 +149,29 @@ export const MOVES = { least: -2, most: 3, unseen: 40, apart: 30 } as const;
 /** The stops of the road and then the added ones: added stop `STOPS.length + j` has its marker + 1 and its crew in w.trip.added. */
 const ALL = STOPS.length + MAX_ADDED;
 /** Whose people are whose (w.trip.stop, past every stop's own): those who stand with the party at stop k, and those it is about, during it and after. */
-const WITH = 100, OUT = 150;
+const WITH = 84, OUT = 168; // (three runs of ALL in a byte, with NIGHT_VISITOR past them: no room for more than 83 stops, added ones and all)
 const stopOf = (w: World, k: number): Stop => (k < STOPS.length ? castFor(w.def.id, (id) => !!markerOf(w.def, id))[k] : CREWS[w.trip!.added[(k - STOPS.length) * 2 + 1]]);
 /** The middle of a stop, or undefined for an added one that isn't there. */
 function midOf(w: World, k: number): Spot | undefined {
-  if (k < STOPS.length) return markerOf(w.def, STOPS[k].at);
+  if (k < STOPS.length) return (w.furrow && furrowMid(w, k)) ?? markerOf(w.def, STOPS[k].at);
   const way = w.trip!.added[(k - STOPS.length) * 2];
   return way ? run(w, 'way')[way - 1] : undefined;
+}
+/** The stops that this land has, and the added ones' places after them: a land has some 10 of all there are, and each is asked for every tick. (Where a stop lies never changes for a def, but for the bell's, which has its marker too.) */
+let placed: { def: World['def']; ks: number[] } | undefined;
+function stopsOf(w: World): number[] {
+  if (placed?.def !== w.def) placed = { def: w.def, ks: Array.from({ length: ALL }, (_, k) => k).filter((k) => k >= STOPS.length || markerOf(w.def, STOPS[k].at)) };
+  return placed.ks;
 }
 /** What a game master made of a stop's runner (moves.help): as built, nobody runs, or 1 to CREWS.length for the crew that comes besides. */
 export const HELP = { usual: 0, none: 7 } as const;
 /** The crew he fetches then: its place numbers start at `from`, `crew` is its bit among those that have noticed, and `here` the bit that says one of them has come to where the runner ran from, or this `near` a wizard, u: from then on all of them fight like anybody. `late` is the bit of those who close the way out (TRIP.closes). */
 const HELPERS = { from: 200, called: 30, crew: 20, here: 21, late: 22, sees: 11, near: 20, away: 25 } as const;
 const helpAt = (w: World, k: number): (typeof CREWS)[number] | undefined => CREWS[w.trip!.stops[slot(k, SS.help)] - 1];
-/** The number of the road marker nearest the middle of stop k. */
-function wayAt(w: World, k: number): number {
+/** The number of the road marker nearest the middle of stop k. (Kept for a stop that stays where it is; one that moves, as the bell's does, is looked up each time, or two peers who first asked at different times would each go by their own.) */
+export function wayAt(w: World, k: number): number {
   if (k >= STOPS.length) return w.trip!.added[(k - STOPS.length) * 2] - 1;
+  if (w.furrow && furrowMid(w, k)) return wayBy(w, k);
   if (nexts?.def !== w.def) nexts = { def: w.def, of: [], at: [] };
   return (nexts.at[k] ??= wayBy(w, k));
 }
@@ -279,6 +288,8 @@ function spot(w: World, i: number): [number, number] {
   const k = w.trip!.stop[i] - 1, s = stopOf(w, k), n = w.trip!.place[i];
   if (k >= STOPS.length) { const c = midOf(w, k)!, a = (n * 0.382) % 1, r = Math.min(4.5, 1.35 * Math.sqrt(n)); return [c.x + cosTurns(a) * r, c.y + sinTurns(a) * r]; }
   if (n >= HELPERS.from) { const q = n - HELPERS.from, m = markerOf(w.def, s.who[q % s.who.length][0])!; return [m.x - 1.5 * (1 + Math.floor(q / s.who.length)), m.y]; } // (where the stop's own waited)
+  const own = w.furrow && furrowSpot(w, k, n);
+  if (own) return own;
   if (stayed(w, k, placeOf(w, i)![2])) { const m = ranFrom(w, k)!, a = (n * 0.382) % 1, r = 1.4 + 0.5 * Math.sqrt(n); return [m.x + cosTurns(a) * r, m.y + sinTurns(a) * r]; }
   const feeds = feederOf(w, k, n, w.bodies.arch[i]);
   if (feeds >= 0) return feederSpot(w, feeds);
@@ -320,7 +331,7 @@ function tuned(w: World, arch: number): readonly [number, number, number] {
 const eased = (w: World, k: number): number => { const n = k === TOWN ? 0 : w.trip!.stops[slot(k, SS.fell)] - TRIP.eases + 1; let s = 1; for (let q = 0; q < n; q++) s *= TRIP.weaker; return Math.max(TRIP.weakest, s); };
 function foe(w: World, arch: number, x: number, y: number, face = 0, k = TOWN): number {
   const [own, dmg, speed] = tuned(w, arch), hpMult = own * eased(w, k);
-  return spawnEnemy(w, arch, x, y, { hpMult, dmg, speed, face });
+  return spawnEnemy(w, arch, x, y, { hpMult, dmg, speed, face, pods: podsAt(w, k) });
 }
 /** Number n of stop k has this many times his kind's own health: one with the dead round him, or with a name. */
 const stout = (w: World, k: number, n: number): number => { if (k === TOWN) return 1; const s = stopOf(w, k); return s.warded?.by === n ? s.warded.health : s.leads?.n === n ? s.leads.health : 1; };
@@ -354,7 +365,7 @@ function tickLate(w: World, k: number, now: boolean): boolean {
 /** How a crew gets there: 0 it is there from the start, 1 the runner fetches it, 2 something wakes it (Crew.follows). */
 const arrival = (c: Crew): number => (c.rises || (c.comes && (c.follows || c.near)) ? 2 : c.comes ? 1 : 0);
 /** Who stays at home when a stop is made smaller. */
-const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.grabber, ARCH.skeleton, ARCH.cultist];
+const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.grabber, ARCH.skeleton, ARCH.cultist, ARCH.rootling, ARCH.boar];
 /** Who is left at stop k once the land's story has ended, if anybody packs up there (land-tales.ts); a stop that has been laid stays as it is. */
 const packing = (w: World, k: number): Packs | undefined => (k < STOPS.length && taleEnded(w) ? taleOf(w)!.packs[STOPS[k].id] : undefined);
 /** Who of the camp isn't there any more, once those who went for the silver have fallen (barn.ts): every other one, and whoever is more than usual. */
@@ -545,8 +556,8 @@ function tickWarded(w: World, k: number): void {
   else if (++st[next] >= T(open + every)) { st[next] = 0; wholeRound(w, k); }
   st[kept] = Math.max(1, Math.round(b.hp[i] * 16));
 }
-/** Those who pack up: u at which one of them has had enough of you, and u at which they say something; the group they run off in, how fast (shares of their own run), and u from every wizard at which they are gone. */
-const PACKS = { sees: 2.6, says: 11, group: 7, his: 6, camps: 5, gone: 30, pace: 1.6 } as const;
+/** Those who pack up: u at which one of them has had enough of you, and u at which they say something, and s each has the word where two talk; the groups they run off in, how fast (shares of their own run), and u from every wizard at which they are gone. */
+const PACKS = { sees: 2.6, says: 11, turn: 3.4, group: 7, his: 6, camps: 5, gone: 30, pace: 1.6 } as const;
 /** Does somebody still stand at stop k, laid before the story ended, who has left by now? (A camp near the end of it is laid while the party is there.) */
 function staysOn(w: World, k: number): boolean {
   if (k >= STOPS.length || !taleEnded(w)) return false;
@@ -560,6 +571,8 @@ function runOff(w: World, k: number, packs: Packs): void {
   for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && b.kind[i] === KIND.enemy && alive(w, i)) all.push(i);
   if (all.length * 2 <= packs.who.length) runFrom(w, all, midOf(w, k)!);
 }
+/** Scratch: who runs from a stop on the long furrow this tick. */
+const RUNS: number[] = [];
 /** They all run, together, to where the road is furthest from the party; and are gone once nobody sees them. */
 function runFrom(w: World, all: readonly number[], mid: Spot, g: number = PACKS.group): void {
   const b = w.bodies;
@@ -588,15 +601,18 @@ function packersLine(w: World, seats: readonly number[]): FolkLine | undefined {
       if (w.trip.stop[i] !== k + 1 || w.bodies.kind[i] !== KIND.enemy || !alive(w, i)) continue;
       const flees = w.bodies.grp[i] === PACKS.group;
       if (p === STOP_PHASE.fight && !flees) continue;
-      const all = flees ? packs.runs : packs.says, text = all[dealt(w.def.id, STOPS[k].id) % all.length];
-      if (seats.some((s) => len(w.bodies.x[s] - w.bodies.x[i], w.bodies.y[s] - w.bodies.y[i]) < (flees ? PACKS.gone : PACKS.says))) return { key: `${STOPS[k].id}/${flees ? 'runs' : 'packs'}`, who: 'Goblin', text, body: i, at: [w.bodies.x[i], w.bodies.y[i]] };
+      const n = dealt(w.def.id, STOPS[k].id), all = flees ? packs.runs : packs.says, turn = !flees && packs.answers ? Math.floor(w.clock[0] / T(PACKS.turn)) % 4 : 0;
+      // (two who talk: one says it, the other says something back, and then they think about it)
+      if (turn > 1 || (turn === 1 && w.trip.place[i] !== packs.who[1]) || (turn === 0 && packs.answers && !flees && w.trip.place[i] !== packs.who[0])) continue;
+      const from = turn ? packs.answers! : all, text = from[n % from.length];
+      if (seats.some((s) => len(w.bodies.x[s] - w.bodies.x[i], w.bodies.y[s] - w.bodies.y[i]) < (flees ? PACKS.gone : PACKS.says))) return { key: `${STOPS[k].id}/${flees ? 'runs' : turn ? 'answers' : 'packs'}`, who: 'Goblin', text, body: i, at: [w.bodies.x[i], w.bodies.y[i]] };
       break;
     }
   }
   return undefined;
 }
 /** What somebody at a stop says for these screens (villagers have folkLine). */
-export const stopLine = (w: World, seats: readonly number[]): FolkLine | undefined => chairLine(w, seats) ?? barnLine(w, seats) ?? rickLine(w, seats, RICK_ROAD) ?? wardedLine(w, seats) ?? leadLine(w, seats) ?? packersLine(w, seats) ?? sackLine(w, seats, stopPhase(w, 'camp') === STOP_PHASE.won);
+export const stopLine = (w: World, seats: readonly number[]): FolkLine | undefined => chairLine(w, seats) ?? barnLine(w, seats) ?? rickLine(w, seats, RICK_ROAD) ?? wardedLine(w, seats) ?? bellLine(w, seats) ?? leadLine(w, seats) ?? packersLine(w, seats) ?? sackLine(w, seats, stopPhase(w, 'camp') === STOP_PHASE.won);
 /** s that somebody with a name has for a line, and u within which it is heard. */
 const LEADS = { secs: 4, d: 26 } as const;
 /** What somebody with a name in the story says as he, or another crew of his after him, notices the party. */
@@ -769,6 +785,12 @@ function tickStop(w: World, k: number): void {
   const r = runnerOf(w, k);
   if (r && r.wakes >= 0 && stayed(w, k, r.wakes) && st[u] & (1 << s.who[r.n][2])) st[u] |= 1 << r.wakes;
   if (packs && st[u]) runOff(w, k, packs);
+  if (w.furrow) {
+    const all = givesUp(w, k); let n = 0;
+    for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.trip!.stop[i] === k + 1 && (all || offLoad(w, i)) && w.bodies.kind[i] === KIND.enemy && alive(w, i)) RUNS[n++] = i;
+    RUNS.length = n;
+    runFrom(w, RUNS, midOf(w, k)!);
+  }
   // (their chief has given up: whoever is left runs (chairRuns, in director), and nobody else comes)
   if (chairLeft(w, k)) { if (!left(w, k) || chairLets(w, k)) won(w, k); return; }
   tickRunner(w, k);
@@ -1087,19 +1109,22 @@ function director(w: World): void {
   tickSink(w);
   tickFires(w);
   tickHour(w);
-  if (allDown(w)) { holdHaul(w); if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
+  const yoked = yokeHolds(w);
+  if (allDown(w) && !yoked) { holdHaul(w); if (++t.down[0] >= T(TRIP.again)) { t.down[0] = 0; again(w); } return; }
   t.down[0] = 0;
   if (tickNight(w)) { w.enc.state[0] = w.enc.state[1] = 1; tickTired(w, nightPhase(w) === NIGHT_PHASE.fight); return; } // (the road's own fights wait for the morning)
   tickOnward(w);
   if (GATED >= 0 && midOf(w, GATED)) tickGate(w, t.stops[slot(GATED, SS.phase)] === STOP_PHASE.fight);
   let fight = 0, close = false;
-  for (let k = 0; k < ALL; k++) {
+  for (const k of stopsOf(w)) {
     const p = slot(k, SS.phase), m = midOf(w, k);
     if (m && k === TOWN && inLamps(w) && townByDay(w)) continue;
     if (!m || t.stops[p] === STOP_PHASE.won) continue;
     if (k === OLDSTONES) { tickStones(w); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } continue; }
     if (k === FORT || k === MINE) { if (k === FORT ? inWar(w) : inClass(w)) { tickOwn(w, k, k === FORT ? fortPhase(w) : minePhase(w)); if (t.stops[p] === STOP_PHASE.fight) { fight = 1; close = true; } } continue; }
     if (k < STOPS.length && isCalm(STOPS[k])) { t.stops[p] = STOP_PHASE.won; continue; }
+    const own = w.furrow ? furrowStop(w, k) : undefined;
+    if (own) { if (own === 'over') won(w, k); continue; }
     if (t.stops[p] === STOP_PHASE.laid && staysOn(w, k) && unseen(w, k)) {
       clearStop(w, k); t.stops[p] = STOP_PHASE.ahead;
       if (k === CARRIED) { for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.ally && t.stop[i] === WITH + k) { w.bodies.kind[i] = KIND.none; t.stop[i] = 0; } t.haul.fill(0); } // (let off the sledge, and home)
@@ -1119,7 +1144,7 @@ function director(w: World): void {
   tickNeighbours(w, taleEnded(w) && !villageWaits(w));
   if (tickBarn(w, () => run(w, 'way'), (arch, x, y) => foe(w, arch, x, y))) { const k = named('camp'), p = slot(k, SS.phase); if (t.stops[p] === STOP_PHASE.laid && unseen(w, k)) { clearStop(w, k); t.stops[p] = STOP_PHASE.ahead; } } // (the camp has fewer in it now)
   tickRick(w, RICK_ROAD);
-  if (chairFights(w) || barnFights(w)) { fight = 1; close = true; }
+  if (chairFights(w) || barnFights(w) || yoked) { fight = 1; close = true; }
   w.enc.state[1] = fight;
   wander(w, tickTired(w, close)); // (a fight left behind doesn't count)
 }
@@ -1388,12 +1413,16 @@ function post(w: World, i: number): Rest | undefined {
   const silver = barnPost(w, i);
   if (silver) return silver;
   if (w.night && w.trip!.stop[i] === NIGHT_VISITOR) return nightStartled(w, i);
+  const bell = w.furrow && bellPost(w, i, lurks(w, i));
+  if (bell) return bell;
   if (running(w, i)) return runsTo(w, i, runsWhere(w, w.trip!.stop[i] - 1, runnerOf(w, w.trip!.stop[i] - 1)!.to));
   if (!lurks(w, i) && w.trip!.stop[i] && w.trip!.place[i] >= HELPERS.from) return cameFor(w, i);
   if (!lurks(w, i) && w.trip!.stop[i] === CARRIED + 1) { const to = haulPost(w, i, does(w, i, BESIDE)); if (to) return to; }
   if (!lurks(w, i)) return w.trip!.stop[i] && w.trip!.stop[i] <= ALL ? (roundRock(w, i) ?? (does(w, i, ROUND_YOU) ? goesRound(w, i) : undefined)) : undefined;
   const [, , crew] = placeOf(w, i)!, [x, y] = spot(w, i), k = w.trip!.stop[i] - 1;
   if (does(w, i, WORKS)) return undefined; // at its log (log)
+  const look = stopOf(w, k).faces, to = look && markerOf(w.def, look);
+  if (to && !stopOf(w, k).crews[crew]?.rounds) return [x, y, TRIP.idles.pace, atan2Turns(to.y - w.bodies.y[i], to.x - w.bodies.x[i])];
   if (!stopOf(w, k).crews[crew]?.rounds) return idler(w, i) ? idles(w, i, x, y) : [x, y];
   const f = midOf(w, k)!, half = T(TRIP.round.secs / 2), q = (w.clock[0] % (2 * half)) / half, u = q < 1 ? q : 2 - q, a = (w.trip!.place[i] ? 1 : -1) * u * TRIP.round.turns;
   const cos = cosTurns(a), sin = sinTurns(a), dx = x - f.x, dy = y - f.y;
@@ -1422,7 +1451,7 @@ const from = (id: string, name: string, done: number, far: number): Checkpoint =
 });
 
 const ANOTHER = { room: 'wide' } as const;
-export const TRIP_MODE: Mode = withClass(withWar(withLamps(withEnemyMagic(withVillagers({
+export const TRIP_MODE: Mode = withFurrow(withClass(withWar(withLamps(withEnemyMagic(withVillagers({
   id: 'trip',
   shaping: true,
   hunts: true,
@@ -1449,16 +1478,16 @@ export const TRIP_MODE: Mode = withClass(withWar(withLamps(withEnemyMagic(withVi
   enemies: {
     /** Those who stand with the party go back to their own spot when nobody is near. */
     allyPost: (w, i) => { const freed = freedAt(w, i); if (freed) return freed; const k = w.trip!.stop[i] - WITH, at = k >= 0 && k < STOPS.length ? stopOf(w, k).with?.[w.trip!.place[i]] : undefined, m = at && markerOf(w.def, at[0]); return m && [m.x, m.y]; },
-    holdAt: (w, i) => (rickThrows(w, i, RICK_ROAD) !== undefined ? spot(w, i) : log(w, i)), holdFace: (w, i) => rickThrows(w, i, RICK_ROAD) ?? workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, fetch: heard, staysAt: (w, i) => (holdsUp(w, i) || upOnCliff(w, i) ? spot(w, i) : undefined), standoff: (w, i, t) => nightStand(w, i) ?? ownGround(w, i, t), target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : -1) },
+    holdAt: (w, i) => (rickThrows(w, i, RICK_ROAD) !== undefined ? spot(w, i) : log(w, i) ?? wellArm(w, i)), holdFace: (w, i) => rickThrows(w, i, RICK_ROAD) ?? workFrom(w, w.trip!.stop[i] - 1, w.bodies.x[i], w.bodies.y[i]), restAt: post, fetch: heard, staysAt: (w, i) => (holdsUp(w, i) || upOnCliff(w, i) || onLoad(w, i) ? spot(w, i) : undefined), standoff: (w, i, t) => nightStand(w, i) ?? ownGround(w, i, t), target: (w, i) => (isShade(w, i) ? shadeTarget(w, i) : bellTarget(w, i)) },
   checkpoints: [
     { id: 'start', name: 'The road into the wilds', apply: () => {} },
     from('cutters', 'The woodcutters', 0, 0.1), from('camp', 'The camp in the woods', 1, 0.08), from('ambush', 'The cart on the road', 2, 0.36), from('town', 'The shadow town', 3, 0.62), from('village', 'The last of the road', 4, 0.85),
   ],
 }, {
   won: (w, k) => w.trip!.stops[slot(k, SS.phase)] === STOP_PHASE.won, met: (w, k) => w.trip!.stops[slot(k, SS.met)] === 1, laid: (w, k) => { const p = w.trip!.stops[slot(k, SS.phase)]; return p === STOP_PHASE.laid || p === STOP_PHASE.fight; },
-  lurks, middle: midOf, tag: OUT,
+  lurks, middle: midOf, tag: OUT, left: (w, id) => id === 'calm-turid' && bellTaken(w), // (she goes home, to wait for him there)
   town: { on: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.fight, won: (w) => w.trip!.stops[slot(TOWN, SS.phase)] === STOP_PHASE.won, inLight },
-})))), lurks);
+})))), lurks));
 
 /** Every other road: what waits along it is for the party to find, so its starts part-way name none of it. */
 const farAlong = (id: string, name: string, share: number): Checkpoint => ({

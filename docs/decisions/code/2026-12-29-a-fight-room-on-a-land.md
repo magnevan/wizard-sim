@@ -9,6 +9,8 @@ topic: Sim and determinism
 
 **Decision.** `withStag(mode, land)` takes what a land says of the stones: whether it has them, whether anybody is near enough, whether the herd is out at this hour, and whether it turns on whoever comes. The room says yes to all four. On a land the walls and bodies are laid when somebody is within `LAMPS.near`, and taken up when everybody has gone; a fight under way starts over from its round. The road (`trip.ts`) sees it as a stop whose phase it reads off the stag's.
 
+**The war's wagon** (`war.ts`, `sledge.ts`) is laid the same way, by a `SledgeSite` that says where its places are and, on a land, how the army there differs (`Army`). What a site leaves out is the test room's. The bodies of the fight are told from the land's own by where they stand, so other goblins near the fort neither hold up a round nor go home with the warlord. On a land nobody counts as gone while one of them is close after them, however far up the hill: a playtest fell back from three shield goblins, and they and the round vanished under it.
+
 **The load order.** `night-camp.ts` and `trip.ts` import each other. A function called while the modules load, as `withLamps` is for the road's mode, must not come from a module that `bystanders.ts` reaches first. So `isDark` is in `day.ts`, which imports nothing of the road.
 
 **The antlers on somebody's head** are the same carried thing as the ones on the ground, `fixed` so that nobody can take them, and moved each tick to the body that wears them. There is one of them in the world, whatever happens to him.

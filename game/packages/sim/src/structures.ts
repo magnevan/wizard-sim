@@ -870,7 +870,7 @@ export const hasteOf = (w: World, i: number): number => {
 /** A glyph's trigger radius: STRUCT.glyphRadius, wider with Lingering. */
 export const glyphRadiusOf = (w: World, owner: number): number => STRUCT.glyphRadius * lingerSize(w, owner);
 
-/** What a Binding can be doing, for the HUD (bindingSlots). */
+/** What a Binding can be doing, for the drum lesson's text (bindingSlots). */
 export const BIND = { free: 0, cooling: 1, turret: 2, glyph: 3, orbital: 4, aura: 5, motes: 6, weapon: 7, wand: 8, wall: 9, stone: 10, guard: 11 } as const;
 
 /** How many of seat's Bindings are cooling down. */

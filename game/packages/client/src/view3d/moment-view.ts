@@ -2,7 +2,7 @@
  * What a moment of a big fight looks like (sim moment.ts): the camera goes in on whoever acts, dark bars close in from above and
  * below, the edges of the picture and the runes fade, and everybody but them stands as if time had stopped. A small line says how to go on.
  */
-import { MAX_SEATS, SIM_HZ, moment, oathNow, type MomentName, type World } from '@wizard-sim/sim';
+import { MAX_SEATS, SIM_HZ, chairNow, deerNow, markerOf, moment, oathNow, type MomentName, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 
 /** u up the screen from their feet that it looks at, s in and back out, and s before the end that it starts back, so that the view is yours again as time goes on. */
@@ -10,9 +10,19 @@ const LOOK = { up: 1.4, into: 0.9, back: 0.55, early: 0.65 };
 /** The ox is as big as a cottage, and the roots tear out of the ground all round him. */
 const OX_PULL = 0.85;
 /** The share of the usual ground shown at the closest, and that share where a moment isn't best seen that close: his hat hides his face as he looks for his dead, and the lantern tells it. */
-const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, tears: 0.62, dismissed: 0.56, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55 };
+const PULL = 0.36, PULLS: Partial<Record<MomentName, number>> = { alone: 0.5, horn: 0.5, tears: 0.62, dismissed: 0.56, stirs: OX_PULL, uproots: OX_PULL, gift: 0.55, letterNot: 0.55, letterHome: 0.55, sunLit: 0.48, sunDown: 0.48, sunLid: 0.5 };
+/** u further up the screen it looks at where somebody tall is in it too: the warlord beside his reader, the high priest under his wheel. */
+const HIGHER: Partial<Record<MomentName, number>> = { letterNot: 1.6, letterHome: 1.6, sunLit: 1.3, sunDown: 1.1 };
 /** s into the horn's moment that the view leaves the king for Yrsa, and s it takes. */
 const OVER = { from: 1.9, takes: 0.6 };
+/** Moments of somebody who is no body, or that begin close and end wide: the share of the usual ground shown at first and at last, s from which it goes over and that it takes, and what it looks at (sim x, y, and u above the ground). */
+const GOES: Partial<Record<MomentName, { from: number; to: number; at: number; takes: number; look: (w: World) => readonly [Spot, Spot, number] }>> = {
+  calls: { from: 0.45, to: 1.12, at: 2.1, takes: 1, look: stones }, strikes: { from: 0.5, to: 0.95, at: 2.25, takes: 0.7, look: stones }, whole: { from: 0.45, to: 0.8, at: 2.5, takes: 1.1, look: (w) => { const [him, to, up] = stones(w); return [him, { x: (him.x + to.x) / 2, y: (him.y + to.y) / 2 }, up]; } },
+  hangs: { from: 0.48, to: 0.48, at: 2.4, takes: 0.8, look: (w) => { const [to] = chair(w), c = chairNow(w) ?? to; return [{ x: c.x, y: c.y }, to, 1]; } }, village: { from: 0.38, to: 0.58, at: 0.9, takes: 1.2, look: chair },
+};
+interface Spot { x: number; y: number }
+function stones(w: World): readonly [Spot, Spot, number] { const him = deerNow(w, 0), mid = markerOf(w.def, 'stag') ?? him; return [him, { x: (him.x + mid.x * 2) / 3, y: (him.y + mid.y * 2) / 3 }, 2.3]; }
+function chair(w: World): readonly [Spot, Spot, number] { const c = chairNow(w), at = c && c.chief >= 0 ? { x: (c.x + w.bodies.x[c.chief]) / 2, y: (c.y + w.bodies.y[c.chief]) / 2 } : { x: 0, y: 0 }; return [at, at, 1.8]; }
 /** Each bar's share of the height, and s after which the line shows. */
 const BAR = 0.09, SAYS = 0.9;
 /** s before the end that the runes and marks come back, the bars nearly gone. */
@@ -56,7 +66,7 @@ export class MomentView {
   /** Once a frame, `dt` real s: how far in it is (0 to 1), how far over to them (they are in the picture before it is close, and until it has gone back), and where the view goes then. */
   frame(w: World, dt: number, me: number): { k: number; over: number; x: number; y: number; pull: number } {
     const m = moment(w), b = w.bodies;
-    if (m) this.at = { x: b.x[m.by], y: b.y[m.by] - LOOK.up, pull: PULLS[m.name] ?? PULL };
+    if (m) this.at = { x: b.x[m.by], y: b.y[m.by] - LOOK.up - (HIGHER[m.name] ?? 0), pull: PULLS[m.name] ?? PULL };
     // (the king speaks first, and it goes over to his captain for her answer)
     const king = m?.name === 'horn' ? oathNow(w)?.king ?? -1 : -1;
     if (m && king >= 0) { const to = smooth(clamp((m.t - OVER.from) / OVER.takes)); this.at.x += (b.x[king] - b.x[m.by]) * (1 - to); this.at.y += (b.y[king] - 0.8 - b.y[m.by]) * (1 - to); }
@@ -64,6 +74,8 @@ export class MomentView {
     if (m?.name === 'tears') this.at.y -= 1.2;
     // (and her with him at her feet, crown and all)
     if (m?.name === 'dismissed') this.at.y += 2;
+    const way = m && GOES[m.name];
+    if (way) { const [from, to, up] = way.look(w), k = smooth(clamp((m.t - way.at) / way.takes)); this.at = { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k - up, pull: way.from + (way.to - way.from) * k }; }
     const goes = !!m && m.t < m.s - LOOK.early;
     this.k = clamp(this.k + (goes ? dt / LOOK.into : -dt / LOOK.back));
     const k = smooth(this.k), shown = k > 0;
@@ -91,7 +103,7 @@ export const toCamera = (w: World, i: number, t: number, s: number, past = 0): n
 /** Body i as it acts, `more` steps past the last one; null for everybody else. */
 export function momentBodyFx(w: World, i: number, more: number): BodyFx | null {
   const m = moment(w);
-  if (m?.by !== i) return null;
+  if (m?.by !== i || GOES[m.name]) return null; // (the stag is no body, and the chief moves with his chair: stag.ts, chair.ts)
   const t = m.t + more / SIM_HZ;
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: m.clip, t, turn: toCamera(w, i, t, m.s, PAST[m.name]) };
 }

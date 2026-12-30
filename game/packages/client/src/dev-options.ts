@@ -136,7 +136,7 @@ export const OPTIONS = [
   { key: 'shot', group: 'Test runs', label: '3D shot setup', kind: 'choice', choices: () => ['plaza', 'wall', 'fire', 'arcane', 'earth', 'earth1', 'fight', 'cold', 'ally', 'director'], help: 'The 3D page, headless: plaza (two wizards and six goblins on the court\'s plaza) or wall (a wizard behind the great hall), standing still; fire (a wizard spraying Fire at goblins, 70 ticks in); fight (four wizards casting at a warband: the stand-ins); cold (a three-rune Frost ring among goblins); ally (a soldier on your side set on by goblins, healed by a Life beam); director (the director’s drill 3.5 s in: a goblin peeled off the soldier, the skulkers turned; add orders=1 for each one’s group and order) (scripts/play3d-shot.mjs, scripts/cast3d-shots.mjs, scripts/cold3d-clips.mjs).' },
   { key: 'clip', group: 'Test runs', label: 'Shot as a film', kind: 'flag', help: 'With ?shot= and a spell: window.__seek(t) steps the shot on to t s after the spell went off and draws it (scripts/cold3d-clips.mjs).' },
   { key: 'shotFollow', group: 'Test runs', label: 'Shot walk ticks', kind: 'number', help: 'With a ?shot= that walks after the young guard (garden-railing, garden-goblin): how many ticks on the way, instead of its own count.' },
-  { key: 'hudRunes', group: 'Test runs', label: 'Rune keys in the HUD shot', kind: 'text', live: false, help: 'With ?shot=hud: wait (a queued rune is waited for), sigil (a queued Sigil waits for its Binding) or rich (the place feeds Cold and Life).' },
+  { key: 'hudRunes', group: 'Test runs', label: 'Rune keys in the HUD shot', kind: 'text', live: false, help: 'With ?shot=hud: wait (a queued rune is waited for), sigil (a queued Sigil waits for its Binding), one (your only Sigil is in use) or rich (the place feeds Cold and Life).' },
   { key: 'shotTicks', group: 'Test runs', label: '3D shot ticks', kind: 'number', help: 'With ?shot= and a spell: run the sim this many ticks before the shot instead of its own count (frames of a clip, scripts/earth3d-shots.mjs).' },
   { key: 'tired', group: 'Test runs', label: 'Tiredness', kind: 'number', help: 'How worn out the wizards are in a shot on the roads, 0 to 1.' },
   { key: 'selftest', group: 'Test runs', label: 'Selftest', kind: 'flag', help: 'No 3D view, no assets: run the golden replay (Sanctum, sim test/golden.json) and publish its hash on <html data-hash>, for npm run check:browser.' },
@@ -198,5 +198,16 @@ export function onOption(key: OptionKey, f: () => void): void {
 const atBoot = new URLSearchParams(params);
 /** At boot only: an option that came some other way (the #anchor), counted as what the page booted with. */
 export function seedOpt(key: OptionKey, value: string): void { params.set(key, value); atBoot.set(key, value); }
+/** What a shot page reads each time a shot is staged, so another shot of the room needs no load (main3d.ts __stage). */
+const STAGE_KEYS: readonly OptionKey[] = ['shot', 'at', 'shotTicks', 'shotFollow', 'ticks', 'tired', 'hudRunes', 'chwall', 'cam', 'local', 'groundbake'];
+/** An option's value in another query, as one a script hands the page. */
+export const optIn = (query: string, key: OptionKey): string | null => new URLSearchParams(query).get(key);
+/** Takes a shot page's query as the options in force. False, with nothing changed, when it differs from the page's own in an option read at boot. */
+export function stageOpts(query: string): boolean {
+  const to = new URLSearchParams(query), stage = STAGE_KEYS as readonly string[];
+  for (const key of new Set([...to.keys(), ...atBoot.keys()])) if (!stage.includes(key) && to.get(key) !== atBoot.get(key)) return false;
+  for (const key of STAGE_KEYS) setOpt(key, to.get(key), false);
+  return true;
+}
 /** Whether `key` differs from what the page booted with (a boot-time option then needs a reload). */
 export const changedSinceBoot = (key: OptionKey): boolean => (params.get(key) ?? '') !== (atBoot.get(key) ?? '');

@@ -13,7 +13,7 @@ permissions:
   pages: write
   id-token: write
 
-# A run takes 6 to 9 minutes and merges can land faster than that, so a running deploy is never cancelled:
+# A run takes 25 to 40 minutes and merges can land faster than that, so a running deploy is never cancelled:
 # cancelling it left the page stuck while each merge stopped the one before. It finishes, and only the
 # newest push waits behind it (GitHub drops any older one still waiting).
 concurrency:
@@ -52,11 +52,52 @@ jobs:
           name: lands
           path: game/packages/client/public/lands
           retention-days: 7
+  # Wide lands for each finished story, a machine for each. What is finished: game/packages/client/src/land-stories.json.
+  # If this fails, a story in the menu goes to its kept land. why: design/2026-12-29-stories-are-easy-to-find
+  stories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      troubles: ${{ steps.list.outputs.troubles }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        run: echo "troubles=$(jq -c 'map(.trouble)' game/packages/client/src/land-stories.json)" >> "$GITHUB_OUTPUT"
+  story-lands:
+    needs: stories
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        trouble: ${{ fromJSON(needs.stories.outputs.troubles) }}
+    defaults:
+      run:
+        working-directory: game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install shapely==2.2.0 numpy==2.5.3 scipy==1.18.1 pillow==13.0.0
+      - run: npm ci
+      - run: npm run deal:lands -- --count 0 --wide 4 --story ${{ matrix.trouble }} --minutes 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lands-${{ matrix.trouble }}
+          path: game/packages/client/public/lands
+          retention-days: 7
   deploy:
-    needs: [check, browser-check, lands]
+    needs: [check, browser-check, lands, story-lands]
     if: ${{ !cancelled() && needs.check.result == 'success' && needs.browser-check.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -74,8 +115,12 @@ jobs:
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
-          name: lands
+          pattern: lands*
+          merge-multiple: true
           path: game/packages/client/public/lands
+      # (each batch brought a list of its own)
+      - run: npm run deal:lands -- --index
+        continue-on-error: true
       # (roads somebody was sent a link to: their addresses keep working, and "A road nobody has walked" never rolls them)
       - run: shopt -s nullglob; mkdir -p packages/client/public/lands; for f in kept-lands/*.json.gz; do gunzip -c "$f" > "packages/client/public/lands/$(basename "$f" .gz)"; done
       # (their weather, and that of any land dealt without it; the game has them without if this fails)
@@ -87,5 +132,18 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: game/packages/client/dist
+      # GitHub sometimes refuses a good build within seconds ("Deployment failed, try again later."), so it gets three tries.
+      # Only the last one can fail the run. why: code/2026-12-30-publish-tries-three-times
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: ${{ steps.deployment.outcome == 'failure' }}
+        run: sleep 60
+      - id: second
+        if: ${{ steps.deployment.outcome == 'failure' }}
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - if: ${{ steps.second.outcome == 'failure' }}
+        run: sleep 300
+      - if: ${{ steps.second.outcome == 'failure' }}
         uses: actions/deploy-pages@v4

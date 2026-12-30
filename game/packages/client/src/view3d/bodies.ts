@@ -84,7 +84,7 @@ const NO_LEAP = { crouch: 0, up: 0 } as const;
 /** A small one that leaps (archetypes.ts `leaps`): how far its back bends as it gets ready, radians; how high it goes, u; and how fast it comes down when it has hit somebody on its way, u/s. */
 const LEAPS = { crouch: 0.5, high: 1, falls: 5 } as const;
 /** How far body i is bent for its leap now, and how high it is in it. */
-function leaping(w: World, i: number, alpha: number): { crouch: number; up: number } {
+export function leaping(w: World, i: number, alpha: number): { crouch: number; up: number } {
   const b = w.bodies, c = b.kind[i] === KIND.enemy ? ARCHETYPES[b.arch[i]].charge : undefined;
   if (!c?.leaps) return NO_LEAP;
   const age = (b.aiT[i] + alpha) / 60;
@@ -199,8 +199,8 @@ export class Bodies3D {
       this.lastFx[i] = null;
       // the infirmary's vine knots have no body: the vines over the well and its lines are what you see (and cut).
       // (rootwalkers and their pods: view3d/furrow-foes.ts; the yoke, its roots and its ferns: view3d/furrow-yard.ts)
-      // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts, straw bales by view3d/yard-fire.ts, a portal by view3d/enemy-magic.ts, the armillary's loose ring by view3d/court-ring.ts, bees by view3d/fx/goblin-jobs.ts, a war drum by view3d/war-drums.ts, the ox by view3d/ox.ts, the white stag and the wolves by view3d/stag.ts, the wagon's ice by view3d/war-wagon.ts.
-      if (!b.kind[i] || isOx(real, i) || isStagFoe(b.arch[i]) || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale || b.arch[i] === ARCH.tear || b.arch[i] === ARCH.ring || b.arch[i] === ARCH.lamp || b.arch[i] === ARCH.bees || b.arch[i] === ARCH.wardrum || b.arch[i] === ARCH.iceWall || isRootFoe(b.arch[i]) || isDoor(b.arch[i]) || isYokePart(b.arch[i])))) { this.release(i); continue; }
+      // The practice drum and its straw are drawn by view3d/drum.ts, a heap by view3d/flame.ts, the battery's crystal by its well, the road's thorns by view3d/road.ts, straw bales by view3d/yard-fire.ts, a portal by view3d/enemy-magic.ts, the armillary's loose ring by view3d/court-ring.ts, bees by view3d/fx/goblin-jobs.ts, a war drum by view3d/war-drums.ts, the ox by view3d/ox.ts, the white stag and the wolves by view3d/stag.ts, the wagon's ice by view3d/war-wagon.ts, the cult's mirrors by view3d/sun.ts.
+      if (!b.kind[i] || isOx(real, i) || isStagFoe(b.arch[i]) || (b.kind[i] === KIND.enemy && (b.arch[i] === ARCH.vine || b.arch[i] === ARCH.drum || b.arch[i] === ARCH.hung || b.arch[i] === ARCH.heap || b.arch[i] === ARCH.crystal || b.arch[i] === ARCH.thorns || b.arch[i] === ARCH.bale || b.arch[i] === ARCH.tear || b.arch[i] === ARCH.ring || b.arch[i] === ARCH.lamp || b.arch[i] === ARCH.bees || b.arch[i] === ARCH.wardrum || b.arch[i] === ARCH.iceWall || b.arch[i] === ARCH.mirror || isRootFoe(b.arch[i]) || isDoor(b.arch[i]) || isYokePart(b.arch[i])))) { this.release(i); continue; }
       const s = this.track.rigState(real, i, t, ct);
       const slug = modelOf(s), m = slug ? model(slug) : null;
       const sh = this.take(i, m ? slug : null, s.kind, b.r[i]);

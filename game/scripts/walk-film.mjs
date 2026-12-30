@@ -18,15 +18,14 @@
 // --size sets the frame (default 1920x1080): a basic GPU can fail its shaders at full HD and film white frames.
 // --settle: frames drawn at each point, the last saved (default 1: the ground bakes and the fades land whole in it).
 // Serves the dev server on DEV_PORT (default 5296), or uses DEV_URL if one is running. --gpu asks Chrome for the real GPU.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, openSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CLIENT } from './serve.mjs';
 import { takeOpt } from './lab-page.mjs';
-import { openRenderer, renderPort } from './render-server.mjs';
+import { openRenderer, viaServer } from './render-server.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -112,47 +111,8 @@ const show = (o) => {
   else if (o.done) console.log(`${o.frames} frames in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 };
 
-if (warm) await viaServer(job);
+if (warm) await viaServer(job, show, gpu);
 else {
   const r = await openRenderer({ gpu, devPort: Number(process.env.DEV_PORT) || 5296, devUrl: process.env.DEV_URL ?? '' });
   try { await r.run(job, show); } finally { await r.close(); }
-}
-
-/** Sends the job to this worktree's render server, starting it first if none answers; blocks until it is done. */
-async function viaServer(job) {
-  const port = renderPort(), base = `http://127.0.0.1:${port}`;
-  const status = () => fetch(`${base}/status`, { signal: AbortSignal.timeout(5000) }).then((r) => r.json()).catch(() => null);
-  let s = await status();
-  if (s && resolve(s.root) !== resolve(CLIENT)) throw new Error(`the render server on ${port} serves another worktree (${s.root}); set RENDER_PORT to a free port`);
-  if (s && s.gpu !== gpu) {
-    console.log(`the render server runs ${s.gpu ? 'on the GPU' : 'on SwiftShader'}: restarting it ${gpu ? 'on the GPU' : 'on SwiftShader'}`);
-    await fetch(`${base}/stop`, { method: 'POST' }).catch(() => {});
-    for (let i = 0; i < 240 && (await status()); i++) await new Promise((r) => setTimeout(r, 250));
-    if (await status()) throw new Error(`the render server on ${port} didn't stop in 60 s; stop it (POST /stop) or set RENDER_PORT`);
-    s = null;
-  }
-  if (!s) {
-    const logFile = resolve('shots/render-server.log');
-    mkdirSync(dirname(logFile), { recursive: true });
-    const fd = openSync(logFile, 'a');
-    const child = spawn(process.execPath, [join(here, 'render-server.mjs'), ...(gpu ? ['--gpu'] : [])], { detached: true, windowsHide: true, stdio: ['ignore', fd, fd], cwd: resolve(here, '..'), env: { ...process.env, RENDER_PORT: String(port) } });
-    child.unref();
-    console.log(`started the render server (pid ${child.pid}, port ${port}, log ${logFile}); it stays up for later runs and exits after 30 min idle`);
-    for (let i = 0; i < 240 && !(s = await status()); i++) {
-      // (another run may have started one at the same moment: this one then exits, and that one answers)
-      if (child.exitCode !== null) { await new Promise((r) => setTimeout(r, 5000)); if ((s = await status())) break; throw new Error(`the render server exited at once; see ${logFile}`); }
-      await new Promise((r) => setTimeout(r, 500));
-    }
-    if (!s) throw new Error(`the render server didn't answer in 2 min; see ${logFile}`);
-  }
-  const res = await fetch(`${base}/render`, { method: 'POST', body: JSON.stringify(job), headers: { 'content-type': 'application/json' } });
-  if (!res.ok) throw new Error(`render server: ${res.status} ${await res.text()}`);
-  let buf = '', done = false;
-  const text = new TextDecoder();
-  for await (const chunk of res.body) {
-    buf += text.decode(chunk, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) { const o = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1); show(o); done ||= !!o.done; }
-  }
-  if (!done) throw new Error('the render server closed the job before it was done (see shots/render-server.log)');
 }

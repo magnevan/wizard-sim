@@ -15,6 +15,22 @@
   "idle": {
    "source": "idle",
    "duration": 2
+  },
+  "reads": {
+   "source": "reads",
+   "duration": 4
+  },
+  "stops": {
+   "source": "stops",
+   "duration": 2.4
+  },
+  "home": {
+   "source": "home",
+   "duration": 6
+  },
+  "clings": {
+   "source": "clings",
+   "duration": 1
   }
  },
  "attacks": [],
@@ -53,6 +69,7 @@
   "RightLeg",
   "RightFoot",
   "RightToeBase",
-  "RightToe_end"
+  "RightToe_end",
+  "held"
  ]
 }

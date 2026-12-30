@@ -8,31 +8,27 @@ on:
   workflow_dispatch:
 
 jobs:
-  frame-cost:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: game
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: game/package-lock.json
-      - run: npm ci
-      # a budget raised against the PR's base needs a reason logged in the budget file (--write --why)
-      - run: git fetch --no-tags --depth=1 origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
-        if: github.event_name == 'pull_request'
-      - run: npm run check:frame-cost -- ${{ github.event_name == 'pull_request' && format('--base origin/{0}', github.base_ref) || '' }}
-        env:
-          CHROME: /usr/bin/google-chrome
+  # (each job has its own concurrency, not the workflow: a push that only adds pictures must not stop the jobs it waits for)
+  same:
+    uses: ./.github/workflows/same-code.yml
+    concurrency:
+      group: frame-cost-same-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
 
-  # the crop check (scripts/frame-cost.mjs --crop): what grows with the map, in its own job so the PR's wait doesn't grow
-  frame-cost-crop:
+  # each share on its own machine: the district, the opening's spots in two halves, and the crop check
+  # of both (scripts/frame-cost.mjs --crop: what grows with the map)
+  frame-cost:
+    needs: same
+    if: needs.same.outputs.same != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [district, opening --part 1/2, opening --part 2/2, district opening --crop]
+    concurrency:
+      group: frame-cost-${{ github.event_name }}-${{ github.ref }}-${{ matrix.what }}
+      cancel-in-progress: true
     defaults:
       run:
         working-directory: game
@@ -47,6 +43,7 @@ jobs:
       # a budget raised against the PR's base needs a reason logged in the budget file (--write --why)
       - run: git fetch --no-tags --depth=1 origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
         if: github.event_name == 'pull_request'
-      - run: npm run check:frame-cost-crop -- ${{ github.event_name == 'pull_request' && format('--base origin/{0}', github.base_ref) || '' }}
+      - run: npm run build
+      - run: node scripts/frame-cost.mjs ${{ matrix.what }} --soft --check ${{ github.event_name == 'pull_request' && format('--base origin/{0}', github.base_ref) || '' }}
         env:
           CHROME: /usr/bin/google-chrome

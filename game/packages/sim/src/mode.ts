@@ -13,7 +13,7 @@ import type { OxRules } from './ox';
 import type { RoomDef } from './room';
 import type { CheatState, PartyState, Room, World } from './world';
 
-export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'lengths' | 'challenge' | 'barrow' | 'furrow' | 'stag' | 'sledge' | 'oath' | 'wilds' | 'trip' | 'road' | 'opening';
+export type ModeId = 'sandbox' | 'survive' | 'battery' | 'yard' | 'court' | 'infirmary' | 'drum' | 'flame' | 'ice' | 'portals' | 'foes' | 'lengths' | 'challenge' | 'barrow' | 'furrow' | 'stag' | 'sledge' | 'pit' | 'oath' | 'wilds' | 'trip' | 'road' | 'opening';
 
 export interface WorldOpts {
   /** False: no practice dummies in a room that would have them. */
@@ -153,6 +153,8 @@ export interface Mode {
   readonly hunts?: boolean;
   /** Its low water can be walked into and frozen over (wade.ts). */
   readonly wades?: boolean;
+  /** Does a rock break the ice on this cell of its water? (By itself only Fire opens ice.) */
+  brittle?(w: World, cell: number): boolean;
   /** A campaign area: its world has a party (world.ts Party), carried in from the last area and out to the next. */
   readonly campaign?: boolean;
   /**

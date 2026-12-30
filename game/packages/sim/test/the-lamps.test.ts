@@ -1,11 +1,11 @@
 /** The lamps' story (land-tales.ts `lamps`, lamps.ts, stag.ts): the town by day and by night, the shaman who wears the antlers, the stag that turns on nobody without them, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
 import { EL, N_EL, WATCH, watchFires, watchShade, WOLF_PHASE, WOLVES, isGreyWolf, wolfPhase, wolvesNow, ECHO, HUNTER, echoWays, echoesNow, FOLK_DOES, folkDoes,
-  ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, shadowless, snapshot,
+  ARCH, BTN, CARTER, CARTER_PHASE, carterDeer, carterLight, carterNow, carterPhase, DEER, DEER_COUNT, DEER_DOES, HOUR, KIND, MAX_BODIES, MAX_SEATS, NO_INPUT, STAG, STAG_PHASE, STOPS, STOP_PHASE, T, TALES, THING, antlered, carriedBy, deerNow, folkLine, herdOut, byStag, tooSoon, moment, MOMENTS, isDark, isStag, markerOf, opensNow, restore, ROAD_DEER, roadDeerNow, shadowless, snapshot,
   elementId, quantize, stagPhase, stagRound, step, stopLine, stopPhase, stonesNow, taleEnded, thingOf, toldOf, walking, type PlayerInput, type Room, type World,
 } from '../src';
 import { tickWolves } from '../src/wolves';
-import { startStag } from '../src/stag';
+import { animalSet, startStag } from '../src/stag';
 import { stonesFight } from '../src/trip';
 import { STOP_SLOTS } from '../src/trip-stops';
 import { kept } from './kept-land';
@@ -19,7 +19,7 @@ const inputs = (press = false): PlayerInput[] => Array.from({ length: MAX_SEATS 
 function hold(w: World, at: { x: number; y: number }, secs: number, press = false): string[] {
   const said: string[] = [], b = w.bodies;
   for (let t = 0; t < Math.round(secs * 60); t++) {
-    b.hp[0] = b.maxHp[0]; b.x[0] = at.x; b.y[0] = at.y; step(w, inputs(press && !t));
+    b.hp[0] = b.maxHp[0]; b.x[0] = at.x; b.y[0] = at.y; step(w, inputs(press && !t)); if (moment(w)) t--;
     const l = folkLine(w, [0]) ?? stopLine(w, [0]), text = l && `${l.who}: ${l.text}`; if (text && !said.includes(text)) said.push(text);
   }
   return said;
@@ -119,6 +119,23 @@ describe('the lamps', () => {
     hold(w, { x: t.x, y: t.y + 95 }, 1); expect(herdOut(w)).toBe(false); comes(w, t, 1); expect(walking(w)).toBe(false); expect(lit()).toBe(5);
     expect(hold(w, { x: inn.x, y: inn.y + 2 }, 25).join('\n')).toMatch(/hooks are for coats/);
     hold(w, { x: m.x, y: m.y + 5 }, 1); expect(herdOut(w)).toBe(false); expect(stagPhase(w)).toBe(STAG_PHASE.over);
+  });
+  it('takes no antlers while it only lies there stunned, and nobody puts them down by asking', () => {
+    const w = land(); night(w); antlers(w); const m = mid(w, 'oldstones'); comes(w, m, 1); startStag(w, 0); animalSet(w, 0, m.x + 4, m.y + 6, 1, 0, DEER_DOES.lies);
+    const by = { x: m.x + 4, y: m.y + 8 }; hold(w, by, 0.1); expect([tooSoon(w, 0), byStag(w, 0)]).toEqual([true, false]);
+    hold(w, by, 0.1, true); expect([thingOf(w, THING.antlers)?.by, stagPhase(w)]).toEqual([0, STAG_PHASE.fight]);
+  });
+  it('stands still as the stag calls, as it strikes the ground and as it is whole again, each once, and it is on its feet when that is over', () => {
+    const w = land(); night(w); antlers(w); comes(w, mid(w, 'oldstones'), 1);
+    const seen = (): string[] => (['calls', 'strikes', 'whole'] as const).filter((n) => w.moment!.n[4] & (1 << MOMENTS[n].id)), m = mid(w, 'oldstones'); expect(seen()).toEqual([]);
+    startStag(w, 0); w.stag!.at[1] = 2 / 3; animalSet(w, 0, m.x + 4, m.y + 6, 1, 0, DEER_DOES.lies);
+    for (let t = 0; t < 5 && !moment(w); t++) step(w, inputs());
+    expect([moment(w)?.name, stagRound(w)]).toEqual(['calls', 1]); const clock = w.clock[0], at = deerNow(w, 0); while (moment(w)) step(w, inputs());
+    expect([w.clock[0], deerNow(w, 0)]).toEqual([clock, at]); step(w, inputs()); expect(deerNow(w, 0).does).toBe(DEER_DOES.runs);
+    // (the same round fought again is not stopped again: it gets up by itself)
+    startStag(w, 0); w.stag!.at[1] = 2 / 3; animalSet(w, 0, m.x + 4, m.y + 6, 1, 0, DEER_DOES.lies); for (let t = 0; t < 5; t++) step(w, inputs());
+    expect([moment(w), deerNow(w, 0).does]).toEqual([undefined, DEER_DOES.rises]);
+    beats(w); expect(seen()).toEqual(['calls', 'strikes']); gives(w); expect([seen(), stagPhase(w)]).toEqual([['calls', 'strikes', 'whole'], STAG_PHASE.over]);
   });
   it('has the animals gone by already for a party that comes to the town by day, and hurries nobody who leaves', () => {
     const over = (): World => { const w = land(), m = mid(w, 'oldstones'); antlers(w); night(w); beats(w); gives(w); hold(w, { x: m.x, y: m.y + 95 }, 1); return w; };

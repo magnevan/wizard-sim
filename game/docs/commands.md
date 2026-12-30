@@ -38,7 +38,7 @@ node scripts/net-loss.mjs   # what a lossy line does to match packets on a WebRT
 npm run check:webrtc   # the same as check:lobby over real WebRTC (needs internet: PeerJS's public signalling server; --signal <host:port> for your own)
 npm run check:net3d    # the same as check:net (kept as a name)
 node scripts/download-size.mjs   # after a build: what a first visit downloads (--room opening, or --query join=new for the lobby)
-npm run shot:3d        # headless shots of the 3D game (scripts/play3d-shot.mjs: ?shot= scenes)
+npm run shot:3d        # headless shots of the 3D game (scripts/play3d-shot.mjs: ?shot= scenes, any number from one loaded page; Renders, below)
 node scripts/haul-shots.mjs <out-dir> <wagons|wreck|bend|lamps|way> <ticks,...>   # the opening's haul road, the bend above the quarry and the way on to the court, played: a still at each tick
 npm run film:walks -- --gpu   # the opening's grey walk as walked: a frame every ~22 u along each of the seven walks (scripts/walk-film.mjs; --only S,A; shots/walk-film)
 npm run film:walks -- --warm --only S --frames 3-5   # the same through the warm render server: the room stays loaded between runs (Renders, below)
@@ -67,6 +67,7 @@ npm run artifact       # build + package artifact/ for a claude.ai link
 npm run sync-rules     # after a rules change in tools/spell-atlas/rules-d.js
 npm run content:build  # after editing the maps (content/maps, LDtk): compile them into packages/sim/src/rooms.gen.ts and rooms/*.gen.ts
 npm run deal:lands -- --count 6   # new lands for "A road nobody has walked" (about 20 s each, needs Python; `--wide 2` for wide lands, 80 s each); the publish deals its own
+npm run deal:lands -- --count 0 --wide 2 --story lamps   # wide lands that tell one story, by its trouble in tools/wilds/land-story.mjs; how a finished story gets into the menu and the random lands: docs/decisions/design/2026-12-29-stories-are-easy-to-find.md
 npm run fetch:lands    # the public game's lands into this copy, so a dev server or a preview has the same ones
 npm run content:check  # the maps: LDtk schema, references, spawns clear of rock and reachable, rooms.gen.ts up to date
                        # (npm run check runs it too, as a test)
@@ -98,6 +99,7 @@ npm run frame-cost -- district opening   # what a frame costs at fixed spots of 
                        # --skip A-07,... leaves some out, --cost-at S-06,... measures --cost at only those
 npm run fade-cost -- --soft --out a.json   # the camera fader's own ms a frame at the opening's pins (scripts/fade-cost.mjs, needs
                        # npm run build) and what it fades there: run before and after a fader change, compare the files
+node scripts/snow-cost.mjs 5199   # times the mountain pass's snow on a running dev server: frames, new ground baked, tracks (needs a land: its header)
 npm run profile -- court-horde --warm   # play a benchmark (bench/) on the real GPU, profiled: where each frame's ms go
                        # -> shots/profile/<bench>/<label>.json + .html; --cpuprof, --trace, --compare a.json b.json (Profiling, below)
 ```

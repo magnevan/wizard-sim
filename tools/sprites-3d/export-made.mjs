@@ -36,13 +36,17 @@ const WHO = {
   morten: { file: 'morten', tall: 2.4, own: true, moves: { idle: 'stand', ...Object.fromEntries(['welcome', 'talk', 'whisper', 'shrug', 'carry'].map((m) => [m, m])) }, runs: 'walk' },
   'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.55, 1.3] },
   // (the war's two, client view3d/war-people.ts: the general in his wagon and the one who reads the letters)
-  'war-lord': { file: 'warlord', tall: 4, own: true, tris: 12000, moves: { idle: 'idle' } },
-  'war-reader': { file: 'reader', tall: 1.8, own: true, tris: 9000, moves: { idle: 'idle' } },
+  'war-lord': { file: 'warlord', tall: 4, own: true, tris: 12000, moves: same('idle', 'swing', 'reach', 'daze', 'snatch', 'sits', 'sat', 'pot') },
+  'war-reader': { file: 'reader', tall: 1.8, own: true, tris: 9000, moves: same('idle', 'reads', 'stops', 'home', 'clings') },
+  // (the captain of the war's fort, one of the people of a land, client view3d/villagers.ts)
+  eskil: { file: 'eskil', tall: 2.6, own: true, tris: 9000, moves: { idle: 'idle' } },
   // (the oath's king and his captain: oath_moves.py makes them, with the blows when the fight has them land, sim oath-sword.ts)
   'oath-king': { file: 'oath-king', tall: 4.9, own: true, tris: 17000, moves: { ...same('idle', 'chop', 'sweep', 'cut', 'back', 'cleave', 'horn', 'horncall', 'stagger', 'leap', 'push', 'hurl', 'tears', 'doorstand', 'doorrush', 'hammer', 'doorswing'), death: 'fall' },
     attacks: { chop: [0, 0.95, 1.55], sweep: [0, 0.85, 1.55], cut: [0, 0.6, 0.85], back: [0, 0.5, 0.8], cleave: [0, 0.85, 1.65], leap: [0, 0.95, 1.5], push: [0, 0.5, 1.1], hurl: [0, 0.9, 1.7], hammer: [0, 0.95, 1.7], doorswing: [0, 0.8, 1.4] }, props: { 'king-sword': ['RightHand', true], horn: ['Hips', false] } },
   'oath-yrsa': { file: 'oath-yrsa', tall: 4.7, own: true, tris: 12000, moves: same('idle', 'brace', 'bracehold', 'shove', 'strike', 'kneeldown', 'kneel', 'kneelup', 'bow', 'dismiss', 'keeps'),
     attacks: { strike: [0, 0.45, 1], shove: [0, 0.45, 1.2] }, props: { 'yrsa-sword': ['RightHand', true], shield: ['LeftHand', true] } },
+  // (the sun cult's high priest: sun_moves.py; tall with the wheel's top spike. Nobody kills him, client view3d/sun-people.ts)
+  'sun-priest': { file: 'sun-priest', tall: 4.3, own: true, tris: 12000, moves: same('idle', 'lit', 'raise', 'attack0', 'lost', 'gather', 'hold', 'blind', 'kneel', 'sit'), attack: [0, 0.85, 1.6] },
 };
 
 const KIND = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5122: Int16Array, 5121: Uint8Array };

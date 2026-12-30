@@ -364,7 +364,7 @@ function pagesShine(m: THREE.MeshStandardMaterial): void {
   m.customProgramCacheKey = () => 'taken-pages';
 }
 function onSheet() {
-  for (const name of ['finds', 'yards', 'taken']) {
+  for (const name of ['finds', 'yards', 'taken', 'war']) {
     if (!RAW[name]) continue;
     let mat = sheetMats[name];
     if (!mat) { mat = sheetMats[name] = new THREE.MeshStandardMaterial({ name, map: RAW[name], roughness: 0.9, metalness: 0 }); if (name === 'taken') pagesShine(mat); }   // (once: the light's own changes are laid over it)
@@ -432,7 +432,7 @@ const texUrls = import.meta.glob<string>('../../../../content/generated/textures
 const ktx2Urls = import.meta.glob<string>('../../../../content/generated/textures/*.ktx2', { eager: true, query: '?url', import: 'default' });
 const texTiles = import.meta.glob<Record<string, number>>('../../../../content/generated/textures/tiles.json', { eager: true, import: 'default' });
 /** Textures that dress walls, steps and props, not floors. */
-const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|yards|taken|rocks|rocks-.*|river-gravel|gravel-.*|bridge-side|country-paving|bank-chalk|wild-plants)$/;
+const NOT_FLOOR = /^(cliff-rock|ashlar|smooth-stone|tread|kerb|plaza-disc|magic-flow|tiles|vine-.*|banner-.*|brass|pipe-.*|glyph-.*|foliage-.*|bank-earth|deck-weathered|land-.*|finds|yards|taken|war|rocks|rocks-.*|river-gravel|gravel-.*|bridge-side|country-paving|bank-chalk|wild-plants)$/;
 /**
  * The floor materials a level can have, for the editor: the flat tones, and every texture (in the textures folder or
  * in tiles.json) that isn't for walls, steps or props, so a new texture shows up as a floor on its own.
@@ -507,14 +507,14 @@ async function loadTextures() {
 }
 /**
  * GLSL, opening a cached floor's colour: from the ground cache when its tile is baked at this floor's height and nobody
- * is parting the grass here (then the rest is skipped), else the floor's own code runs (closed by cacheWrite). The aux
+ * is parting the grass here (never on the pass, whose ground shows no parting; then the rest is skipped), else the floor's own code runs (closed by cacheWrite). The aux
  * picture brings a laid stone's bevel, the lawn's sheen (live, over the baked colour) and wet sand (to sand only: beside a
  * meadow, a tile's edge blends in the meadow's 1).
  */
 const cacheRead = (lawn: boolean, stone: boolean, natural: boolean) => `
   vec4 grBakeA = vec4(0.0), grBakeX = vec4(0.5, 0.5, 0.0, 0.0);
   vec2 grUv = tpW.y > 0.6 ? grBkUv(vTpPos.xz) : vec2(-1.0);
-  ${lawn ? 'if (grUv.x >= 0.0) { vec3 grPu = grPushAt(vTpPos.xz); if (grPu.z > 0.002 || dot(grPu.xy, grPu.xy) > 4e-6) grUv = vec2(-1.0); }' : ''}
+  ${lawn ? 'landNoColour = grBkMode > 1.5; if (grUv.x >= 0.0 && grLand < 1.5) { vec3 grPu = grPushAt(vTpPos.xz); if (grPu.z > 0.002 || dot(grPu.xy, grPu.xy) > 4e-6) grUv = vec2(-1.0); }' : ''}
   vec4 grA = grUv.x >= 0.0 ? grBkColAt(grUv) : vec4(0.0);
   if (grUv.x >= 0.0 && grBkAt(grA.w, vTpPos.y)) {
     diffuseColor.rgb = grA.rgb;
@@ -3710,11 +3710,13 @@ function glyphVines(sp: Inst, o: OvergrowthSpec, insts: Inst[]): THREE.Group[] {
   return out;
 }
 
+/** u that a hole is left to be dug by who draws it: the floor `t-pit`, whose mat is `hidden`, so that nothing is drawn on it. why: code/2026-12-30-a-pit-is-a-hole-somebody-digs */
+const HOLE = 4;
 /** The dark ground beyond the scene, a little below everything. */
 export function groundPlane(data: KitData): THREE.Mesh {
   const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), mat(0x2a2d33));
   g.rotation.x = -Math.PI / 2;
-  g.position.set(data.size[0] / 2, yOf(Math.min(0, ...data.floors.map((f) => f.h)) - 0.4), data.size[1] / 2);
+  g.position.set(data.size[0] / 2, yOf(Math.min(0, ...data.floors.map((f) => f.h - (f.id?.startsWith('t-pit') ? HOLE : 0))) - 0.4), data.size[1] / 2);
   g.receiveShadow = true;
   return g;
 }

@@ -10,9 +10,14 @@ topic: Sound
 - **The yoke's roots** (the long furrow) punch into the ground, strain as they draw tight and crack when they are cut. Drawing tight is the cue that one can be hit now. At the end the yoke splits and falls.
 - **Rootwalkers** are wood and earth: canes that flex, a thud with grit in it, rustling steps, sticks falling apart. The small ones are twigs. Pods drop into the leaves, stir and split.
 - **The gang's chief:** his chair comes down with a crash and is heaved up again, his hams land with a thud, and in the end he sits down and sulks. **The antlers** clack to the ground where the shaman falls.
+- **The oath's doors** are old wood: they knock when struck, catch, burn through and clatter down, and are heaved up again. The dead behind them march heavily, so a ring on its way is heard before it is there. **King Sverre** has iron and a heavy blade, his horn, and dry earth breaking where the hands he calls come up.
+- **The war's ice** cracks piece by piece, melts with a trickle and falls in slabs. The wagon slides, and the gate it rams knocks, or breaks.
+- **Beasts** are heard by their feet, weight and bite: the ox's tread, deer that start and run, a wolf's leap, a boar into rock. Only the wolves have a voice, one howl as the pack finds you.
 
 **Why.** The user asked for the stories' sounds to be made by Astra and to go in as fast as it can work (2026-12-29). They go in before he has heard them: "Yes, it can put them in. Sounds have been good so far, so I trust it" (2026-12-29). His taste, plain and normal sounds, was Astra's brief, and a second Astra that was told nothing said what each one sounded like.
 
 **Trade-off.** About a third of the first takes went out, because that listener heard a hum, a stomach or static in them. So the chief still grunts as a brute, his chair makes no sound on the move, the hay has only the fire's own crackle, and a root drawing tight has one take. They wait for better recordings.
 
-**How.** `furrow-sounds.ts`, `job-sounds.ts` and `stag-sounds.ts` watch the sim's state and `enemy-voices.ts` has the walkers, all in `game/packages/client/src/audio/`. Follows [the road has sounds](2026-12-26-the-road-has-sounds.md).
+The same went for the second round (2026-12-30): every snarl, squeal, bellow and grunt cut from the free animal recordings sounded like a cartoon, an engine or a stomach, so the wolves, boars and the ox attack and die without a voice. A wolf's or boar's warning is its paws or hooves scraping the ground, which is quiet in a crowd. The king's second horn is the academy's own, slowed, and the wagon of ice borrows the sledge's runners.
+
+**How.** `furrow-sounds.ts`, `job-sounds.ts`, `stag-sounds.ts`, `lamp-sounds.ts`, `oath-sounds.ts` and `war-sounds.ts` watch the sim's state and `enemy-voices.ts` has what walkers, beasts and the king do when they strike, all in `game/packages/client/src/audio/`. Follows [the road has sounds](2026-12-26-the-road-has-sounds.md).

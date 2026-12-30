@@ -1,11 +1,11 @@
 /**
  * Off-screen marks, for an arena the camera pans over: a dart on the edge of the view for enemies outside it (red;
  * bigger for a pack), one in the seat's colour with their number, in a ring of their health, for each wizard outside it (pulsing while downed), a
- * violet flame for each open portal, a gold star for the altars and a bound figure for somebody goblins are carrying off, each pointing the way. Enemies close together share
+ * violet flame for each open portal, a gold star for the altars, a pot helmet for the warlord while he is fought and a bound figure for somebody goblins are carrying off, each pointing the way. Enemies close together share
  * one mark, so a wave coming in reads as a few marks, not a fringe of them. `edgeMarks` says what is marked and where;
  * `paintMarks` draws them on a canvas of their own (view3d/hud3d.ts), smooth, in the painted HUD's dress.
  */
-import { ARCH, HAUL_PHASE, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, standsBy, hasWay, idles, atWork, lurks, makesOff, marches, sledgeNow, type World, isTorchbearer, normalHp, sinkOf, SINK } from '@wizard-sim/sim';
+import { ARCH, HAUL_PHASE, SLEDGE_PHASE, isLord, nearWar, warNow, KIND, MAX_PORTALS, N_ALTARS, MAX_SEATS, PHASE_ENC, YTAG, chases, drillBody, standsBy, hasWay, idles, atWork, lurks, makesOff, marches, sledgeNow, type World, isTorchbearer, normalHp, sinkOf, SINK } from '@wizard-sim/sim';
 import { TEAMS } from './art/px';
 import { DEBT, MENDED, healedNow } from './view3d/sunk-ring';
 
@@ -17,7 +17,7 @@ const PACK = 3, HORDE = 5;
 const FAR = 45;
 
 export interface EdgeMark {
-  kind: 'foe' | 'wizard' | 'portal' | 'altars' | 'captive';
+  kind: 'foe' | 'wizard' | 'portal' | 'altars' | 'captive' | 'lord';
   /** screen px: where it stands; (ux, uy) the way it points */
   x: number; y: number; ux: number; uy: number;
   /** how many it stands for (a pack of enemies) */
@@ -130,6 +130,9 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   // somebody goblins are dragging off: which way they went
   const sledge = sledgeNow(w), gone = sledge?.phase === HAUL_PHASE.off ? place(...at(sledge.who)) : null;
   if (gone) add({ kind: 'captive', n: 1 }, gone);
+  // the warlord, whose wagon goes off down the slope and comes back
+  const war = warNow(w), on = !!war && war.phase !== SLEDGE_PHASE.waits && war.phase !== SLEDGE_PHASE.won && war.lord >= 0 && nearWar(w, Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s] && mine(s))), lord = on ? place(...at(war.lord)) : null;
+  if (lord) add({ kind: 'lord', n: 1 }, lord);
   // Survive's pick: one mark toward the altars while they are off screen, as they rise somewhere else each time
   if (run && w.enc.state[0] === PHASE_ENC.pick) {
     let x = 0, y = 0;
@@ -145,7 +148,7 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   // enemies, merged along the edge
   const packs = new Map<string, Spot & { n: number }>();
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if (!coming(w, i, mine)) continue;
+    if (((on || war?.phase === SLEDGE_PHASE.won) && isLord(w, i)) || !coming(w, i, mine)) continue;
     const q = place(...at(i));
     if (!q) continue;
     const key = `${q.side}${Math.round(q.s / (BUCKET * k))}`, p = packs.get(key);
@@ -214,6 +217,12 @@ export function paintMarks(c: CanvasRenderingContext2D, marks: readonly EdgeMark
       c.fillStyle = '#ffeccb'; c.beginPath(); c.arc(0, -6, 3.8, 0, Math.PI * 2); c.fill();
       c.beginPath(); c.moveTo(-5, 10); c.quadraticCurveTo(-6.5, -1, 0, -1); c.quadraticCurveTo(6.5, -1, 5, 10); c.closePath(); c.fill();
       c.strokeStyle = '#8a5a30'; c.lineWidth = 1.8; for (const y of [2.6, 6.4]) { c.beginPath(); c.moveTo(-6, y); c.lineTo(6, y); c.stroke(); }
+    } else if (m.kind === 'lord') {
+      dart(13, 17 + 3 * beat, 10, '#ffeeb8', '#d8942c', RIM); disc(16, '#4a5a34', '#1c2614', GOLD);
+      // a pot upside down, with its two ears, over two eyes
+      c.fillStyle = '#c9d0d8'; c.beginPath(); c.moveTo(-8, 1); c.lineTo(-7, -7); c.quadraticCurveTo(0, -12, 7, -7); c.lineTo(8, 1); c.closePath(); c.fill();
+      c.fillRect(-11.5, -4, 3.5, 2.4); c.fillRect(8, -4, 3.5, 2.4);
+      c.fillStyle = '#ffd23c'; for (const x of [-3.6, 3.6]) { c.beginPath(); c.arc(x, 5.4, 2, 0, Math.PI * 2); c.fill(); }
     } else {
       dart(13, 17, 10, '#ffeeb8', '#d8942c', RIM); disc(15, '#5a3a18', '#2a1608', GOLD);
       c.beginPath();

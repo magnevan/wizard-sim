@@ -5,7 +5,6 @@
  */
 import { ARCH } from './archetypes';
 import { ARCHES, BELL, BELL_PHASE, GATE_ARCH, HITS, LEGS, LINK, S, A, SAYS, inYard, isCook, isPlace, isTroll, nearest, note, say, stands, stops, gateFalls, type BellSite } from './bell';
-import { bellSite } from './bell-room';
 import { bares, breaksLeg, cookBody, lidded, takesLadle } from './bell-cook';
 import { flings, swatted } from './bell-lids';
 import { T } from './config';
@@ -56,12 +55,12 @@ export function trollHears(w: World, k: number, slow: boolean): boolean {
 /** Turns it towards (x, y), `rate` turns a second. */
 function turns(w: World, i: number, x: number, y: number, rate = 0.55): void { const b = w.bodies, off = angleDiff(atan2Turns(y - b.y[i], x - b.x[i]), b.face[i]), most = rate / 60; b.face[i] += Math.max(-most, Math.min(most, off)); }
 /** One step to (x, y), round what stands in the way. Returns u that are left. */
-export function goes(w: World, i: number, x: number, y: number, speed: number, rate = 0.55): number {
+export function goes(w: World, i: number, x: number, y: number, speed: number, rate = 0.55, site?: BellSite): number {
   const b = w.bodies, left = len(x - b.x[i], y - b.y[i]);
   if (left < 0.05 || b.stun[i] || b.frozen[i]) return left;
-  const g = bellSite(w).gate, inGate = (px: number, py: number): boolean => Math.abs(px - g.x) < 4.5 && Math.abs(py - g.y) < 4.6;
+  const g = site?.gate, inGate = (px: number, py: number): boolean => !!g && Math.abs(px - g.x) < 4.5 && Math.abs(py - g.y) < 4.6;
   // (something as wide as the troll goes through the gateway straight: on a slant its posts hold it)
-  const [tx, ty] = b.r[i] > 1 && inGate(b.x[i], b.y[i]) && !inGate(x, y) ? [g.x, g.y + (y > g.y ? 5 : -5)] : wayNear(w, i, x, y);
+  const [tx, ty] = g && inGate(b.x[i], b.y[i]) && !inGate(x, y) ? [g.x, g.y + (y > g.y ? 5 : -5)] : wayNear(w, i, x, y);
   let dx = tx - b.x[i], dy = ty - b.y[i], d = len(dx, dy) || 1;
   if (b.r[i] > 1) {
     // (the ways are laid for smaller feet: of the headings it fits through, the one nearest to the way and to where it already faces)
@@ -134,7 +133,7 @@ export function tickTroll(w: World, site: BellSite): void {
     case TROLL.comes: {
       const a = site.arches[st[S.arch]];
       if (st[S.rises]) { st[S.rises]--; turns(w, i, a.x, a.y, 0.4); return; }
-      if (goes(w, i, a.x + HITS.x, a.y + HITS.y, st[S.calm] ? k.calm : k.hurries) < 0.7 || st[S.dt] > T(14)) does(w, TROLL.batters);
+      if (goes(w, i, a.x + HITS.x, a.y + HITS.y, st[S.calm] ? k.calm : k.hurries, 0.55, site) < 0.7 || st[S.dt] > T(14)) does(w, TROLL.batters);
       return;
     }
     case TROLL.batters: {
@@ -158,7 +157,7 @@ export function tickTroll(w: World, site: BellSite): void {
       const [s, d] = nearest(w, b.x[i], b.y[i], (q) => b.y[q] > site.gate.y);
       if (--st[S.blows] <= 0 || s < 0 || d > k.sees) { st[S.hunt] = 0; does(w, TROLL.home); return; }
       st[S.hunt] = s + 1;
-      goes(w, i, b.x[s], b.y[s], k.chases);
+      goes(w, i, b.x[s], b.y[s], k.chases, 0.55, site);
       if (d < k.swat.from) drawsBack(w, s, TROLL.hunts);
       return;
     }
@@ -172,11 +171,11 @@ export function tickTroll(w: World, site: BellSite): void {
       if (st[S.dt] >= T(c.s)) does(w, st[S.hit] ? TROLL.laps : st[S.after]);
       return;
     }
-    case TROLL.home: if (goes(w, i, site.home.x, site.home.y, k.walks) < 0.6) does(w, TROLL.sits); else if (st[S.dt] > T(20)) does(w, TROLL.sits); return;
+    case TROLL.home: if (goes(w, i, site.home.x, site.home.y, k.walks, 0.55, site) < 0.6) does(w, TROLL.sits); else if (st[S.dt] > T(20)) does(w, TROLL.sits); return;
     case TROLL.staggers: if (st[S.dt] >= T(k.staggers)) does(w, TROLL.sulks); return;
     case TROLL.sulks: return;
     case TROLL.larder:
-      if (goes(w, i, site.door.x, site.door.y, k.hurries) < 0.7) { b.kind[i] = KIND.none; st[S.troll] = 0; does(w, TROLL.gone); note(w, EV.trollEats, site.door.x, site.door.y); }
+      if (goes(w, i, site.door.x, site.door.y, k.hurries, 0.55, site) < 0.7) { b.kind[i] = KIND.none; st[S.troll] = 0; does(w, TROLL.gone); note(w, EV.trollEats, site.door.x, site.door.y); }
       return;
     case TROLL.waits: if (st[S.dt] < T(1)) return; does(w, st[S.fed] ? TROLL.takes : TROLL.follows); return;
     case TROLL.follows: {
@@ -184,18 +183,18 @@ export function tickTroll(w: World, site: BellSite): void {
       if (v < 0) return;
       st[S.hunt] = v + 1;
       const d = len(b.x[v] - b.x[i], b.y[v] - b.y[i]);
-      goes(w, i, b.x[v], b.y[v], k.chases);
+      goes(w, i, b.x[v], b.y[v], k.chases, 0.55, site);
       if (d < k.swat.from - (v < MAX_SEATS ? 0 : 0.6)) drawsBack(w, v, TROLL.follows);
       return;
     }
     case TROLL.laps: if (st[S.dt] >= T(k.laps)) does(w, TROLL.follows); return;
     case TROLL.takes: {
       const c = cookBody(w);
-      if (c < 0 || goes(w, i, b.x[c], b.y[c], k.hurries) < 3.2 || st[S.dt] > T(12)) { takesLadle(w); does(w, TROLL.gateway); }
+      if (c < 0 || goes(w, i, b.x[c], b.y[c], k.hurries, 0.55, site) < 3.2 || st[S.dt] > T(12)) { takesLadle(w); does(w, TROLL.gateway); }
       return;
     }
     case TROLL.gateway:
-      if (goes(w, i, site.gate.x, site.gate.y + 0.3, k.hurries, 0.8) < 0.4 || st[S.dt] > T(14)) { b.x[i] = site.gate.x; b.y[i] = site.gate.y + 0.3; b.face[i] = 0.75; does(w, TROLL.licks); say(w, SAYS.lids); stops(w, 'sitsDown', i); }
+      if (goes(w, i, site.gate.x, site.gate.y + 0.3, k.hurries, 0.8, site) < 0.4 || st[S.dt] > T(14)) { b.x[i] = site.gate.x; b.y[i] = site.gate.y + 0.3; b.face[i] = 0.75; does(w, TROLL.licks); say(w, SAYS.lids); stops(w, 'sitsDown', i); }
       return;
     case TROLL.licks: {
       // whoever bumps into it, from any side
@@ -205,7 +204,7 @@ export function tickTroll(w: World, site: BellSite): void {
       if (s >= 0 && d < b.r[i] + b.r[s] + 0.35) st[S.swung] = T(1.3);
       return;
     }
-    case TROLL.leaves: goes(w, i, site.gate.x, site.gate.y + site.south + 12, k.calm); return;
+    case TROLL.leaves: goes(w, i, site.gate.x, site.gate.y + site.south + 12, k.calm, 0.55, site); return;
     default:
   }
 }

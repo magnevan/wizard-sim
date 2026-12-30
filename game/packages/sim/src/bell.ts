@@ -39,11 +39,11 @@ export const BELL = {
   /** The goblins who knock: s before the first and between two of theirs, s until another comes after one has fallen, and how many arches they knock at, by wizards. */
   knocker: { first: 1.5, every: 17, after: 9, many: [1, 1, 2, 2] as readonly number[] },
   /** Its health, and the share of that a blow of the troll's takes: called twice, it is through. */
-  gate: { hp: 620, blow: 0.175 },
+  gate: { hp: 620, blow: 0.255 },
   troll: {
     hp: 1100, walks: 2.4, calm: 3, hurries: 4.7, chases: 4.3, /** s to get up when it hears a knock. */ rises: 0.9,
     /** A blow at what stands beside a link: s for one, s into it that it lands, how many, u round the link, damage, push. */
-    batter: { s: 1.35, lands: 0.85, n: 3, r: 4.1, hurts: 34, throws: 15 },
+    batter: { s: 2.4, lands: 1.42, n: 2, r: 4.1, hurts: 34, throws: 15 },
     /** A blow at somebody: s until it lands, share of that it still turns, s for all of it, u ahead of it and round that, u that it reaches out from, damage, push. */
     swat: { lands: 0.8, tracks: 0.55, s: 1.7, ahead: 2.7, r: 2.3, from: 4, hurts: 32, throws: 17 },
     /** What a blow of its takes from a goblin, and from a brute. */

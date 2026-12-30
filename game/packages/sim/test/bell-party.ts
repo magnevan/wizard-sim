@@ -67,6 +67,8 @@ function seatInput(w: World, s: number, p: Party): PlayerInput {
   if (troll && (troll.does === TROLL.swats || troll.does === TROLL.hunts || troll.does === TROLL.batters) && far(...me, b.x[troll.i], b.y[troll.i]) < 6.5) move = from(b.x[troll.i], b.y[troll.i]);
   if (Math.abs(me[0]) > 16 && Math.sign(move[0]) === Math.sign(me[0])) move = [0, Math.abs(move[1]) > 30 ? Math.sign(move[1]) * 127 : -Math.sign(me[1] - (me[1] > 0 ? 12 : -12)) * 127];
   if (phase === BELL_PHASE.yard && Math.abs(me[0] + move[0] / 60 - site.larder.x) < 5 && me[1] < site.door.y + 1.5) move = [me[0] < site.larder.x ? 60 : 110, 90];
+  // (out from between the arch and the wall, through the arch)
+  if (phase === BELL_PHASE.gate && me[1] < 1.5 && me[0] > 2.4 && me[0] < 10.5) move = me[0] < 4.7 ? [127, 0] : me[0] < 8.4 ? [0, 127] : [127, 0];
   const aim = m.plan.length || m.hold > 0 ? p.aims[s] : at, x = aim[2] >= 0 ? b.x[aim[2]] : aim[0], y = aim[2] >= 0 ? b.y[aim[2]] : aim[1], rest = { moveX: move[0], moveY: move[1], aimX: (x - me[0]) * 32, aimY: (y - me[1]) * 32 };
   if (m.plan.length) return quantize({ ...NO_INPUT, ...rest, press0: m.plan.shift()!, press1: m.plan.shift() ?? 0 });
   if (m.hold > 0) { m.hold--; return quantize({ ...NO_INPUT, ...rest, buttons: m.button }); }

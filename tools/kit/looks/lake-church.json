@@ -1,0 +1,110 @@
+{
+ "name": "lake-church",
+ "title": "The church on the lake floor",
+ "notes": "Warm dressed stone under red tiles: the one building on the lake floor that its people wouldn't leave. Painting: square.png in the project's files (astra/2026-12-29/the-lake).",
+ "foot": {
+  "height": 0.6,
+  "size": [
+   0.5,
+   0.32
+  ],
+  "proud": 0.13,
+  "tints": [
+   "#9d8a68",
+   "#8c7a5b",
+   "#ab9873",
+   "#7d6d52"
+  ]
+ },
+ "walls": {
+  "kind": "stones",
+  "size": [
+   0.7,
+   0.42
+  ],
+  "proud": 0.1,
+  "uneven": 1.2,
+  "worn": 0.05,
+  "tints": [
+   "#cdb48a",
+   "#bfa67c",
+   "#d8c198",
+   "#b39a72",
+   "#c9ae84"
+  ],
+  "behind": "#7f6d52"
+ },
+ "roof": {
+  "cover": "shingles",
+  "pitch": 46,
+  "eave": 0.45,
+  "verge": 0.35,
+  "thick": 0.16,
+  "row": 0.55,
+  "width": [
+   0.32,
+   0.42
+  ],
+  "deep": 0.12,
+  "tints": [
+   "#a8472f",
+   "#b85537",
+   "#953d2a",
+   "#c0623f"
+  ],
+  "under": "#5b3a28",
+  "sag": 0.01,
+  "moss": {
+   "share": 0.12,
+   "tints": [
+    "#6f7a35"
+   ]
+  },
+  "ridge": "none"
+ },
+ "openings": {
+  "casing": 0.13,
+  "tints": [
+   "#4d3423",
+   "#412b1d"
+  ],
+  "window": "square",
+  "shutters": "none",
+  "shutterTints": [
+   "#6b4a30",
+   "#5d3f29"
+  ],
+  "lit": 0.8,
+  "door": [
+   "#5d3d26",
+   "#50341f",
+   "#68462c"
+  ]
+ },
+ "chimney": {
+  "size": [
+   0.42,
+   0.28
+  ],
+  "proud": 0.08,
+  "tints": [
+   "#9d8a68",
+   "#8c7a5b",
+   "#ab9873"
+  ]
+ },
+ "yard": {
+  "wood": 0.7,
+  "lean": 0.25,
+  "bark": [
+   "#7a5a3c",
+   "#694c32",
+   "#8a6845"
+  ],
+  "ends": [
+   "#d0a36a",
+   "#bf9159"
+  ],
+  "stones": 0.6
+ }
+}

@@ -108,6 +108,8 @@ const SHOTS = [
   { name: 'ice-store', q: 'shot=ice-store&local=0' },
   { name: 'ice-swim', q: 'shot=ice-swim&local=0' },
   { name: 'ice-cross', q: 'shot=ice-cross&local=0' },
+  // the lake: a lane open, the wave, the church's ground over the flooded square (--only lake-tilt,lake-wave,lake-climbs; sim lake.ts)
+  ...[['tilt', 170], ['wave', 40], ['climbs', 20]].map(([at, ticks]) => ({ name: `lake-${at}`, q: `shot=lake-${at}&shotTicks=${ticks}&cam=44&mood=golden&local=0` })),
   // the dead and the sun cult (--only foes-row,foes-row-close,foes-cult,foes-dead; sim foes.ts)
   { name: 'foes-row', q: 'shot=foes&cam=30&mood=golden&local=0' },
   { name: 'foes-row-close', q: 'shot=foes&cam=16&mood=golden&local=0' },

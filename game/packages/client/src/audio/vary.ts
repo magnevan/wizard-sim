@@ -237,6 +237,11 @@ export const TAKES = {
   'fork-stamps': [0.87, 1.18],
   'stag-strikes': [0.88, 1.17],
   'mirror-breaks': [0.93, 1.29, 0.87],
+  'church-bell': [1.00, 1.00],
+  'wave-rolls': [1.04, 0.95, 1.01],
+  'lane-shuts': [0.99, 1.01],
+  'arm-stops': [1.36, 1.15, 0.72],
+  'lord-climbs': [0.92, 0.95, 1.16],
 } as const satisfies Record<string, readonly number[]>;
 export type Family = keyof typeof TAKES;
 /** One of a family's takes, off its deck. */

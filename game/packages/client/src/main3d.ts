@@ -24,6 +24,8 @@ import {
 } from '@wizard-sim/sim';
 import { PadSeats } from './gamepad';
 import { SaveWatch } from './saves';
+import { RunKeeper, type Went } from './run-keeper';
+import type { AfterLand } from './after-land';
 import { journeyIn, journeys, type Journey } from './journeys';
 import { JourneyKeeper, partyFor } from './journey-keeper';
 import { KeyboardMouse } from './input';
@@ -194,9 +196,17 @@ async function boot(): Promise<void> {
   };
   /** A cast shot's next tick (its casts' inputs), for window.__advance. */
   let shotStep = shot ? shots!.stageShot(world, view, shot) : null;
+  /** What the party did on this land, for the page after it. */
+  const run = headless ? null : new RunKeeper((s) => (net?.state === 'playing' ? net.who(s) : `${TEAMS[s].name} wizard`), (s) => (net?.state === 'playing' ? s === net.seat : view.isLocal(s)));
+  run?.begin(world, false);
+  if (run) addEventListener('pagehide', () => run.close());
   const saves = new SaveWatch(() => scenario);
   const bots = [newBotMemory(), newBotMemory()];
   const pads = new PadSeats();
+  /** The page after a land, while it is up (after-land.ts): since when, the land it is of, and the frames drawn of the next one with nothing loading. The next land waits for it. */
+  let after: { page: AfterLand; since: number; land: string; stood: number; picture?: string } | null = null, afterAsked = false, leftPicture: string | undefined;
+  // (its keys are its own: Tab, Enter and the arrows reach it, and the game and its panels hear nothing)
+  if (!headless) addEventListener('keydown', (e) => { if (after) e.stopImmediatePropagation(); }, true);
   const keyboard = new KeyboardMouse(view.canvas, view.camera);
   let recorder = new ReplayRecorder(7, MAX_SEATS);
   /** What a report sends of the match (match-log.ts). */
@@ -303,11 +313,15 @@ async function boot(): Promise<void> {
       view.setLocalSeat(net!.seat);
       grantRunes(); // before the log's first snapshot (and rollback's)
       if (swordHint) swordHint.style.display = 'none';
+      const was = run?.close();
+      run?.begin(world, true);
+      // (the host's word of the next land can be here before our own world had left this one)
+      if (was && net!.began.party?.road && was.land !== world.def.id) { walkedFrom = was.land; afterLand(was); }
       const { match, seat, tunes, ...at } = net!.began;
       log?.beginOnline({ ...at, runes: optOn('runes') }, { match, seat, tunes });
-      s.onConfirm = (t, inputs, after) => log?.confirmed(t, inputs, after);
+      s.onConfirm = (t, inputs, after) => { log?.confirmed(t, inputs, after); run?.confirmed(t); };
       s.hooks = {
-        before: (w) => { grantRunes(); net!.beforeTick(tickOf(w)); view.beforeStep(w); }, after: (w) => { if (!s.replaying) { log?.shown(); gm?.step(); fights?.step(NO_INPUT); shownStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else { gm?.stepAgain(); shownStep(w, true); } },
+        before: (w) => { grantRunes(); net!.beforeTick(tickOf(w)); run?.before(w); view.beforeStep(w); }, after: (w) => { run?.after(w, true); if (!s.replaying) { log?.shown(); gm?.step(); fights?.step(NO_INPUT); shownStep(w); help?.afterStep(w); stats.afterStep(); tune.afterStep(); tools.afterStep(); saves.update(w.mode.reached?.(w), partyOf(w)); checkLeave(); } else { gm?.stepAgain(); shownStep(w, true); } },
         preRewind: (w) => view.notePreRewind(w), postRewind: (w) => view.notePostRewind(w),
       };
     });
@@ -350,17 +364,47 @@ async function boot(): Promise<void> {
   const tickOnward = () => {
     if (!world.trip || headless) return;
     const says = onwardSays(world);
-    if (says !== saidOnward) { saidOnward = says; const text = says && ONWARD_SAYS[says]; if (text) flashNote(text); }
+    if (says !== saidOnward) { saidOnward = says; const text = says && ONWARD_SAYS[says]; if (text) flashNote(text); if (says === 'going') pictureOfLeaving(); }
     if (leaving || !follows() || world.clock[0] % 30 !== 0) return;
     const way = nearOnward(world, 90);
     if (way && !(nextLand && nextWay === way.n)) { nextWay = way.n; nextLand = rollLand(ANY_WIDE, world.def.id, way.heading); }
+  };
+  /** The page after a land takes this long at most in a match with others (ms): a page that isn't ready within a minute and a half loses its seat (net/netplay.ts HELD_MS). */
+  const AFTER_MOST = 75_000;
+  /** The land as they walk out of it, before the screen goes dark: the page's picture. */
+  const pictureOfLeaving = (): void => {
+    void import('./after-land').catch(() => undefined);
+    try { shotCanvas().toBlob((b) => { if (!b) return; if (leftPicture && leftPicture !== after?.picture) URL.revokeObjectURL(leftPicture); leftPicture = URL.createObjectURL(b); }, 'image/jpeg', 0.8); } catch { /* (the page goes without) */ }
+  };
+  /** They have left this land: how it went, over the dark and the loading. */
+  const afterLand = (got: Went | null | undefined): void => {
+    if (!got || after || afterAsked) return;
+    afterAsked = true;
+    const since = performance.now(), { land, title } = got;
+    void import('./after-land').then((m) => {
+      afterAsked = false;
+      if (walkedFrom !== land) return; // (the code came too late: they walk on already)
+      keyboard.release(); pads.resync();
+      after = { page: new m.AfterLand({ title, run: got.run, past: run!.past(), picture: leftPicture, onGo: afterDone }), since, land, stood: 0, picture: leftPicture };
+    }, () => { afterAsked = false; });
+  };
+  const afterDone = (): void => { if (!after) return; if (afterHolds()) walkedFrom = undefined; after.page.close(); after = null; keyboard.release(); pads.resync(); acc = 0; };
+  /** They look at the page, and the next land stands: it waits. */
+  const afterHolds = (): boolean => !!after && world.def.id !== after.land;
+  const afterFrame = (now: number, busy: boolean): void => {
+    if (!after) return;
+    if (!afterHolds()) { if (walkedFrom !== after.land) afterDone(); else after.page.frame(0, false); return; } // (no next land came: they are let go again)
+    after.stood = busy ? 0 : after.stood + 1;
+    const ready = after.stood > 3, left = net?.state === 'playing' ? Math.ceil((AFTER_MOST - (now - after.since)) / 1000) : undefined;
+    if (ready && left !== undefined && left <= 0) { afterDone(); return; }
+    after.page.frame(loading?.done ?? 0, ready, left);
   };
   /** Online the host takes everybody along. */
   const follows = (): boolean => net?.state !== 'playing' || net.isHost;
   const checkLeave = () => {
     tickOnward();
     const to = world.mode.leaveTo?.(world);
-    if (to?.room === ANY_WIDE) walkedFrom = world.def.id; else if (walkedFrom === world.def.id) walkedFrom = undefined;
+    if (to?.room === ANY_WIDE) { if (walkedFrom !== world.def.id) { walkedFrom = world.def.id; afterLand(run?.look()); } } else if (walkedFrom === world.def.id) walkedFrom = undefined;
     if (!to || leaving || headless) return;
     if (to.room === ANY_WIDE) {
       if (!follows() || performance.now() < notBefore) return;
@@ -398,7 +442,9 @@ async function boot(): Promise<void> {
     if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); going = undefined; return; }
     const make = (): World => worldFor(world, players, s.room as Room, checkpoint, party), next = make();
     // (off the trip the game master's values go back before the room is made: what stands in it is made with them)
+    run?.close();
     replaceWorld(world, !next.trip && gm?.giveBack() ? make() : next);
+    run?.begin(world, false);
     scenario = s;
     saves.reset(); journey.begin(broughtOn, going?.id); going = undefined;
     net?.setRoom(s.room, checkpoint, party);
@@ -606,6 +652,7 @@ async function boot(): Promise<void> {
       if (swordHint.style.display) swordHint.style.display = '';
     }
     log?.afterStep(tools.edited);
+    run?.after(world, false);
     log?.shown();
     judge?.step();
     fights?.step(inputs[0]);
@@ -681,7 +728,8 @@ async function boot(): Promise<void> {
     const busy = view.busy;
     const travel = !!walkedFrom && walkedFrom !== world.def.id;
     loading?.frame(now, busy, () => (travel ? 'The road goes on' : scenario.name), travel);
-    if (travel && wasBusy && !busy) walkedFrom = undefined;
+    afterFrame(now, busy);
+    if (travel && wasBusy && !busy && !after) walkedFrom = undefined;
     wasBusy = busy;
     prof.begin('sim');
     try {
@@ -690,6 +738,7 @@ async function boot(): Promise<void> {
     else if (net?.state === 'playing') netSteps(now);
     else if (net?.waiting) { /* in from the lobby: the match hasn't begun */ }
     else if (busy) { /* the room is still loading: offline, the world waits for it (online it can't) */ }
+    else if (afterHolds()) { /* they look back at the last land */ }
     else if (report?.open || failureUp() && !onlinePlay() || menu!.pausing || (tune.covering && !onlinePlay()) || judge?.holds || fightsHold()) { /* the world stands still */ }
     else if (tools.paused) for (let n = tools.takeSteps(); n > 0; n--) runStep();
     else if (fights?.ahead) runAhead(performance.now());
@@ -700,7 +749,7 @@ async function boot(): Promise<void> {
     } catch (err) { failed('game', err); }
     prof.end();
     last = now;
-    if (net) { settled = busy ? 0 : settled + 1; if (settled > 3) net.ready(); }
+    if (net) { settled = busy ? 0 : settled + 1; if (settled > 3 && !afterHolds()) net.ready(); }
     log?.frame(now, net?.state === 'playing' ? net.sample() : null);
     prof.begin('panels');
     waitPanel?.frame();

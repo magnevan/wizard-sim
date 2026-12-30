@@ -85,6 +85,7 @@ export function payWards(w: World, bills: Bill[]): void {
     const n = a.by.length;
     if (!n || (held <= 0 && got <= 0)) continue;
     for (const by of a.by) {
+      if (held > 0) w.tally?.held(w, on, by, held / n);
       if (by >= 0) { drainShield(w, by, (mirrored(w, by) * (a.points ? CASTING.wardSpecific * got : CASTING.wardGeneral * held)) / n); continue; }
       const k = wardsOn(w, on).find((j) => s.wardBy[j] < 0) ?? -1;
       if (k >= 0 && (s.wardHp[k] -= held / n) <= 0) endWard(w, k);

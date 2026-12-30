@@ -393,6 +393,7 @@ function healAround(w: World, i: number, amount: number, event: boolean, self = 
   for (let j = 0; j < MAX_SEATS; j++) {
     if ((j === i && !self) || b.kind[j] !== KIND.wizard || !mendable(w, j) || b.team[j] !== b.team[i]) continue;
     if (j !== i && (len(b.x[j] - cx, b.y[j] - cy) > ARMS.leafRange || walledOff(w, cx, cy, b.x[j], b.y[j]))) continue;
+    w.tally?.heal(w, j, i, Math.max(0, Math.min(amount, b.maxHp[j] - b.hp[j])), null);
     b.hp[j] = Math.min(b.maxHp[j], b.hp[j] + amount); helped(w, j, i);
     if (event) w.events.push({ tick: w.clock[0], kind: 'heal', who: j, src: i, x: b.x[j], y: b.y[j], amount, look: EL.life });
   }

@@ -24,6 +24,7 @@ npm run check:fights   # build, then the fights to rate in headless Chrome: alon
                        # next visit), then two pages in one match; -- --draw takes the pictures with the art (scripts/fights-check.mjs)
 npm run fight-ratings -- [reports]  # the ratings of made fights beside their builders' guesses (tools/challenges/README.md); --save adds them to the record
 npm run report -- <report.json.gz>  # a report from the game (tools/reports-inbox/): prints it, replays its match, says where the replay parts from the player's world
+npm run run-stats -- <report.json.gz> [later reports]  # the statistics of a run, played again from its reports: spells, runes, damage a rune, enemies, falls, healing (--lands <folder> for a land that's gone, --out <json>)
 node scripts/net-score.mjs score <packs> # the netcode scored on recorded matches: what a friend's page showed and took back, replays, waiting; `speed`: a tick, old against new (tools/net-score/README.md)
 npm run servers        # the local game servers across all worktrees: port, worktree, clients; kill and start; f: play with a friend (tools/servers/)
 npm run check:sound    # build, then in headless Chrome: every sound of the Sound Gallery rendered offline through the game's audio graph (none

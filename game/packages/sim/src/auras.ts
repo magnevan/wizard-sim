@@ -110,6 +110,7 @@ export function openPrice(w: World, t: number, whole: number): number {
   for (const by of openers(w, t)) {
     if (by === t) { own += d; continue; }
     if (b.downed[by] || w.mode.unhurt?.(w, by)) continue;
+    w.tally?.harm(w, by, -1, d, 0, null);
     b.hp[by] -= d; b.lastEl[by] = EL.arcane; b.lastMix[by] = 0;
     w.events.push({ tick: w.clock[0], kind: 'hit', who: by, x: b.x[by], y: b.y[by], amount: d, look: EL.arcane, ev: EV.openPrice });
   }

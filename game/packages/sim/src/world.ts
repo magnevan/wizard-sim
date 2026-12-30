@@ -6,6 +6,7 @@
  * Entities are slots in a pool: `alive[i]` (or `kind[i]`) marks a used slot, and iteration
  * always runs in slot order, so every peer visits entities in the same order.
  */
+import type { Tally } from './tally';
 import { ARCH, ARCHETYPES } from './archetypes';
 import { PATIENTS } from './patients-roster';
 import { ARENA, ARMS, BODY, CASTING, CELL, NAV, PERKS, RUNES, T } from './config';
@@ -963,6 +964,8 @@ export interface Talk { state: Int32Array; queue: Int32Array; by: Int32Array; to
 export interface Teach { state: Int32Array; seat: Uint8Array; lit: Int32Array }
 
 export interface World {
+  /** Who listens to what happens (not state: the sim never reads it; tally.ts). */
+  tally?: Tally;
   /** The play area (not state: fixed by the room, see Dims). */
   dims: Dims;
   /** The room's layout (not state either: fixed by the room, from the maps; room.ts). */

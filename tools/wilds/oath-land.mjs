@@ -84,7 +84,7 @@ export function oathLay({ put, mark, beside, marks, things, fence, fire, bare, t
         else objects.push({ ...o, at: at(...there(o.at)), swap: false });
       }
       // (from the bank down to the track)
-      trodden([[0, 30], [0, 38], [0, HOLLOW.track]].map(([x, y]) => [s.x + x, s.y + y]), 7, 'the white path down to the road');
+      trodden([[0, 30], [0, 38], [0, HOLLOW.track]].map(([x, y]) => [s.x + x, s.y + y]), 5, 'the white path down to the road');
       // a crown, and seven swords pointing inwards at it
       const c = [s.x + FIGURE.x, s.y + FIGURE.y], line = (pts, w, what) => trodden(pts.map(([x, y]) => [c[0] + x, c[1] + y]), w, what);
       line([[-2.7, 1.6], [2.7, 1.6]], 1, 'the crown in the chalk'); line([[-2.7, 1.6], [-2.9, -1.7], [-1.4, 0], [0, -2.2], [1.4, 0], [2.9, -1.7], [2.7, 1.6]], 0.8, 'the crown in the chalk');
@@ -208,20 +208,21 @@ export function tellOath({ spot, hubs, start, edges, mark, put, clear, even, sid
     const home = (x, y) => dist([s.x, s.y], [x, y]) < s.r + 3, there = (x, y) => dist([hill.x, hill.y], [x, y]) < hill.r + 4;
     const line = cheapest({ from: foot, most: FAR, done: (x, y) => dist([s.x, s.y], [x, y]) < s.r + 2, enter: joined,
       // (over the grass and not by the road: they go straight, and see no reason for a road; and where one path lies the next army takes it too)
-      cost: (x, y) => (!walkable(x, y) || !(open(x, y) || home(x, y) || there(x, y)) || (there(x, y) && y < hill.y + 34) || (!there(x, y) && !clear(x, y, 1.2)) ? Infinity : (roadNear(x, y) < 5 ? 1.7 : 1) * (paths.some((p) => p.pts.some((q) => dist(q, [x, y]) < 2.4)) ? 0.55 : 1) + 0.12 * Math.sin(x * 0.17) * Math.sin(y * 0.13)) });
+      cost: (x, y) => (!walkable(x, y) || !(open(x, y) || home(x, y) || there(x, y)) || (there(x, y) && y < hill.y + 34) || dist([hill.x + FIGURE.x, hill.y + FIGURE.y], [x, y]) < FIGURE.r + 3.2 || (!there(x, y) && !clear(x, y, 1.2)) ? Infinity : (roadNear(x, y) < 9 ? 1.7 : 1) * (paths.some((p) => p.pts.some((q) => dist(q, [x, y]) < 2.4)) ? 0.55 : 1) + 0.12 * Math.sin(x * 0.17) * Math.sin(y * 0.13)) });
     if (!line) continue;
     paths.push({ id, pts: smooth(line, 4) });
   }
   if (paths.length < 2) throw new Error("no way over the grass to the king's hill");
-  const laid = [];
+  // (by the hill they run into the track that was there before them)
+  const laid = edges.filter((e) => e.track).flatMap((e) => e.pts).filter((p) => dist(p, [hill.x, hill.y]) < 75);
   for (const { id, pts } of paths) {
     // (what an earlier one has worn already isn't worn again)
-    let run = [];
+    let run = [], joins = false;
     const wear = () => { if (run.length > 2) trodden(run.filter((_, k) => k % 3 === 0 || k === run.length - 1), 2.2, 'a white path the levy trod'); run = []; };
     for (const p of pts) {
       // (two of them side by side are one path, and the later one runs into it)
       const old = laid.reduce((a, q) => (dist(p, q) < (a ? dist(p, a) : 3.4) ? q : a), null);
-      run.push(old ?? p); if (old) { wear(); run = [old]; }
+      run.push(old ?? p); if (old) { if (!joins || run.length > 8) wear(); run = [old]; joins = true; } // (nor does it leave the other for a few steps)
     }
     wear(); laid.push(...pts); for (const [x, y] of pts) if (dist([x, y], foot) > 6) taken([x, y, 1.7]);
     // where they put their forks and doors down when they are sent home, in rows along it

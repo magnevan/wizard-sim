@@ -15,4 +15,4 @@ topic: Content pipeline
 
 **Rejected.** A copy of the hollow's layout in the generator: two to keep the same, and the fight fails quietly when they differ.
 
-**Trade-off.** The hollow is wide, and needs level ground far from the villages. About one chalk seed in four had room for the whole story (6 of 24 tried); dealing tries seeds until it has enough.
+**Trade-off.** The hollow is wide, and needs level ground far from the villages. Of ten fresh seeds four gave a whole land, in under 20 minutes with two dealers on a busy machine; dealing tries seeds until it has enough. Only two test wizards play a dealt land, and only the story’s own places: one wizard alone doubles the time a publish waits.

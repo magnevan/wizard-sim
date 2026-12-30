@@ -220,7 +220,7 @@ export class MatchLog {
     while (this.legs.length > LEGS) this.legs.shift();
     this.tuned = tuningRevision();
     if (!online) leg.tunes.push({ at: tick, map: overrides() });
-    // (nobody has changed the world this leg begins with, also where a cheat was used in one before it)
+    // (a cheat used in the leg before says nothing of this one. One used on this world before its first step isn't marked: it is in the first keyframe)
     this.lastHash = online ? null : hashWorld(this.world); this.editPending = false;
     this.down = Array.from({ length: MAX_SEATS }, (_, s) => this.world.bodies.downed[s]);
     this.reached = this.world.mode.reached?.(this.world);

@@ -62,6 +62,9 @@ describe('the story a land tells', () => {
     const w = land(), m = mid(w, 'barrow'); w.trip!.haul[0] = HAUL_PHASE.gone; hold(w, m, 3);
     const said = hold(w, { x: m.x + 1, y: m.y - 5 }, 30); expect(stopPhase(w, 'barrow')).not.toBe(STOP_PHASE.won);
     for (const who of ['Jory: Did Hanna send you?', 'Solvei: Nothing touches him', 'Halla: They brought me on the sledge.']) expect(said.filter((s) => s.startsWith(who)), who).toHaveLength(1);
+    // (Jory's feet and Idunn's goat come up once in the fight; what Solvei knows about him comes again)
+    const later = Array.from({ length: 4 }, () => { hold(w, { x: m.x, y: m.y + 12 }, 8); return hold(w, { x: m.x + 1, y: m.y - 5 }, 30); }).flat(); expect(stopPhase(w, 'barrow')).not.toBe(STOP_PHASE.won);
+    for (const who of ['Jory', 'Idunn']) expect([...said, ...later].filter((s) => s.startsWith(`${who}:`)), who).toHaveLength(1); expect(later.some((s) => s.startsWith('Solvei: Nothing touches him'))).toBe(true);
     const far = land(); expect(hold(far, { x: m.x, y: m.y + 12 }, 6).filter((s) => /^(Jory|Solvei|Idunn|Halla)/.test(s))).toEqual([]);
   });
   it('has one who calls the dead, at the stones: a knight leads them in the village, and goblins who signed get up in the last round', () => {
@@ -128,7 +131,7 @@ describe('the story a land tells', () => {
       const w = land(), m = mid(w, 'barrow'); let stood = '';
       hold(w, m, 2);
       const said = hold(w, { x: m.x + 1, y: m.y - 4 }, 60, () => { if (stopPhase(w, 'barrow') !== STOP_PHASE.won) beat(w, 'barrow'); stood = moment(w)?.name ?? stood; });
-      expect(said.some((s) => /^Jory: I tore my page out/.test(s))).toBe(true);
+      expect(said.some((s) => /^Jory: I tore out the page/.test(s))).toBe(true);
       expect([stood, wears(w, 0, 'page') > 0, w.items!.got[GOT.count], giftWaits(w)]).toEqual(['gift', true, 1, false]);
       const had = snapshot(w); giveStory(w); expect(w.items!.got[GOT.count]).toBe(1); restore(w, had);
     });

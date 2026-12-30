@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AI, ARCH, ARCHETYPES, FOE_STAGE, KIND, MAX_SEATS, MISSILE, NO_INPUT, N_EL, SURF, T, coverFor, createWorld, driven, elementId, hiveOf, quantize, spawnEnemy, startFoes, step,
-  type World,
+  AI, ARCH, ARCHETYPES, EV, FOE_STAGE, KIND, MAX_SEATS, MISSILE, NO_INPUT, N_EL, SURF, T, coverFor, createWorld, driven, elementId, hiveOf, quantize, spawnEnemy, startFoes, step,
+  type SimEvent, type World,
 } from '../src';
 import { DIRECTOR, JOBS } from '../src/config';
 import { applyHit } from '../src/hit';
+import { hitEvent } from '../src/payload';
 import { compile } from '../src/compile';
 import { fireSpell } from '../src/effects';
 import type { Element } from '../src/elements';
@@ -149,6 +150,29 @@ describe('the wheel bearer', () => {
     expect(shot(w, a, 0, -1)).toBeGreaterThan(0);
     run(w, JOBS.guardFloors + 0.1, () => { b.face[i] = 0.25; });
     expect(b.down[i]).toBe(0);
+  });
+
+  it('tells the view whose guard stopped a hit, where on it, and when it gives way', () => {
+    const w = room(), b = w.bodies, i = spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 }), a = spawnEnemy(w, ARCH.caster, 0.3, -1.8);
+    w.events.length = 0;
+    shot(w, a, 0, -1);
+    const e = w.events.find((x) => x.ev === EV.blocked)!;
+    expect([e.who, e.by]).toEqual([a, i]);
+    expect(e.y2!).toBeGreaterThan(b.r[i]);           // (before him, on the side it came from)
+    expect(Math.abs(e.x2!)).toBeLessThanOrEqual(b.r[i]);
+    w.events.length = 0;
+    for (let n = 0; !b.down[i] && n < 100; n++) shot(w, i, 0, -1);
+    expect(w.events.filter((x) => x.ev === EV.guardGone).map((x) => x.who)).toEqual([i]);
+  });
+
+  it('marks a hit that is only what a guard let through, whoever dealt it, also the one that breaks the guard', () => {
+    const w = room(), b = w.bodies, i = spawnEnemy(w, ARCH.wheeler, 0, 0, { face: 0.25 });
+    const told = (dirY: number): SimEvent => { w.events.length = 0; hitEvent(w, i, shot(w, i, 0, dirY), 0, 0); return w.events.find((x) => x.kind === 'hit')!; };
+    expect([told(-1).blunted, told(1).blunted]).toEqual([1, undefined]);
+    let last = told(-1);
+    for (let n = 0; !b.down[i] && n < 100; n++) last = told(-1);
+    expect([b.down[i] > 0, last.blunted]).toEqual([true, 1]);
+    expect(told(-1).blunted).toBeUndefined();   // (on his back he is open)
   });
 
   it('is open for a moment after his shove', () => {

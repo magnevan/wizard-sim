@@ -20,14 +20,14 @@
 import { ARCH, ARCHETYPES } from './archetypes';
 import { aurasOn, isHaste } from './auras';
 import { T } from './config';
-import { DOOR_IS, FORM, carriesDoor, clearForm, doorsLeft, doorsNow, doorsUp, dropForm, formNow, layForm, insideRing, moveForm, dragged, ringR, ringEdge } from './doors';
+import { DOOR_IS, FORM, carriesDoor, clearForm, doorsLeft, doorsNow, doorsUp, dropForm, formNow, heaveOver, layForm, insideRing, moveForm, dragged, ringR, ringEdge } from './doors';
 import { EL } from './elements';
 import type { FolkLine } from './folk';
 import { angleDiff, len } from './geom';
 import { MOMENTS, moment, momentNow } from './moment';
 import { newSlab, slabCovers, slabNow, slabOff, slabOn, tickSlab, type Slab } from './oath-door';
 import { MARCH, allSilent, fellDrums, lurch, marchDone, marchForgets, marchOn, musters, newMarch, tickMarch, toShove, type March } from './oath-march';
-import { MOVE, SWORD, kingDone, kingFaces, kingFights, kingNow, kingShifts, kingStops, kingWaits, newSword, type Sword } from './oath-sword';
+import { MOVE, SWORD, kingDone, kingFaces, kingFights, kingNow, kingShifts, kingStops, kingWaits, newSword, wallBetween, type Sword } from './oath-sword';
 import { chillSlowOf } from './hit';
 import { getUp } from './rally';
 import { allDown, forgetFalls, here } from './sink';
@@ -73,8 +73,12 @@ export const OATH = {
   leaves: 6, away: 6, down: 2.5, won: 9,
   /** Into his barrow: u/s he runs, s until he is seen on top of it, and s he stands there before the drums begin. */
   climbs: { runs: 8.5, within: 1.1, calls: 1.5 },
-  /** Down to the levy: s his leap takes, u before the barrow that he lands, what that does to whoever is there, s he is down by wizards, u near him that he fights somebody rather than shove, u/s he goes to them, and s of his shove, of which it lands after `hits`, and s that they stumble on. */
-  comes: { leaps: 0.95, lands: 5.2, r: 2.6, hurts: 18, throws: 10, stays: [8.5, 7, 6.5, 6.5] as readonly number[], near: 5, goes: 4.2, shoves: 1.1, hits: 0.5, lurches: 1.1 },
+  /** Down to the levy: s his leap takes, u before the barrow that he lands, what that does to whoever is there, s he is down by wizards, u near him that he fights somebody rather than shove, u/s he goes to them, and s of his shove, of which it lands after `hits`. */
+  comes: { leaps: 0.95, lands: 5.2, r: 2.6, hurts: 18, throws: 10, stays: [8.5, 7, 6.5, 6.5] as readonly number[], near: 5, goes: 4.2, shoves: 1.1, hits: 0.5 },
+  /** s that a cast wall holds him where he runs, and s after setting out from which none does. */
+  heaves: { takes: 1.2, last: 5 },
+  /** u from him that still counts as being there in the third round, wherever he has got to. */
+  about: 22,
   /** At Yrsa's line with the door: u/s there, u before her that he stands, u that the line gives way in all, and u/s from there down to the small barrows. */
   door: { goes: 5.5, before: 3.8, gives: 5, walks: 1.15 },
   /** The last levy, by wizards: at once, in all, and s between them. */
@@ -86,8 +90,8 @@ export const OATH_PHASE = { waits: 0, forms: 1, walks: 2, open: 3, won: 4, throu
 export interface OathSite { readonly mid: { x: number; y: number }; /** u from there to the wall. */ readonly r: number; readonly barrow: { x: number; y: number }; readonly out: { x: number; y: number }; /** Where he stands before the small barrows, facing them (east). */ readonly graves: { x: number; y: number } }
 
 const LINES = 24;
-/** `round`: 1 to 3. `stage`: how far a phase of several parts is. `shv`: ticks into shoving a block, and `shvK` which. `took`: per ally, blows of the door they have taken. `levyN`: how many of the last levy have come. `helped`: what wards and Haste on Yrsa have won in this round, and `breath` ticks until Haste gives her line a blow back. */
-const S = { phase: 0, t: 1, wind: 5, shove: 6, daze: 7, king: 8, knights: 9, line: 10, lineAt: 11, party: 12, away: 13, down: 14, opened: 15, shoves: 16, fellMask: 17, fellN: 18, fellAt: 19, allies: 20, kneel: 26, spoke: 32, round: 33, stage: 34, shv: 35, shvK: 36, took: 37, levyT: 43, levyN: 44, leg: 45, helped: 46, breath: 47, said: 48, size: 48 + LINES } as const;
+/** `round`: 1 to 3. `stage`: how far a phase of several parts is. `shv`: ticks into shoving a block, `shvK` which, and `shvW` whose back his hand is on (body + 1). `held`: ticks that a wall has held him. `took`: per ally, blows of the door they have taken. `levyN`: how many of the last levy have come. `helped`: what wards and Haste on Yrsa have won in this round, and `breath` ticks until Haste gives her line a blow back. */
+const S = { phase: 0, t: 1, wind: 5, shove: 6, daze: 7, king: 8, knights: 9, line: 10, lineAt: 11, party: 12, away: 13, down: 14, opened: 15, shoves: 16, fellMask: 17, fellN: 18, fellAt: 19, allies: 20, kneel: 26, spoke: 32, round: 33, stage: 34, shv: 35, shvK: 36, took: 37, levyT: 43, levyN: 44, leg: 45, helped: 46, breath: 47, shvW: 48, held: 49, said: 50, size: 50 + LINES } as const;
 const A = { hp: 0, max: 1, fellX: 2, fellY: 3, fellA: 4, size: 5 } as const;
 /** `state` and `at`: the slots above. `row`: the test room's own, for its bridge (oath.ts). */
 export interface Oath extends Sword, March, Slab { state: Int32Array; at: Float64Array; row: Int32Array }
@@ -312,10 +316,14 @@ function takesBlow(w: World): boolean {
   if (++st[S.took + k] >= holds(w, k)) st[S.kneel + k] = T(OATH.kneels);
   return tires(w) < 0;
 }
-/** Where Yrsa (`k` 0) and her knights stand once he is dead, u: beyond him as he lies, looking down at him, or west of him with the rock at his back. */
+/** The way between the walls at the hollow's mouth: u from its middle to either wall, and u beyond the way out that they end. */
+const LANE = { half: 5.2, ends: 5 } as const;
+/** Where Yrsa (`k` 0) and her knights stand once he is dead, u: beyond him as he lies, looking down at him, or west of him with the rock or the dry stone walls at his back. */
 function byHim(w: World, site: OathSite, k: number): readonly [number, number] {
-  const b = w.bodies, king = w.oath!.state[S.king] - 1, rock = len(b.x[king] - site.barrow.x, b.y[king] - site.barrow.y) < 8;
-  const a = (rock ? 0.5 : 0.75) + (k ? (k % 2 ? 0.1 : -0.1) * Math.ceil(k / 2) : 0), r = k ? 5 : 3.4;
+  const b = w.bodies, king = w.oath!.state[S.king] - 1, rock = len(b.x[king] - site.barrow.x, b.y[king] - site.barrow.y) < 8 || b.y[king] > site.out.y + LANE.ends;
+  const side = k % 2 ? 1 : -1, row = Math.ceil(k / 2);
+  if (rock) return [b.x[king] - 4 - 2.6 * Math.max(0, row - 1), b.y[king] - (k ? side * (row > 1 ? 1.7 : 2.9) : 0)];
+  const a = 0.75 + side * 0.1 * row, r = k ? 5 : 4;
   return [b.x[king] + cosTurns(a) * r, b.y[king] + sinTurns(a) * r];
 }
 /** They all stand there. */
@@ -327,10 +335,14 @@ function gathered(w: World, site: OathSite): boolean {
 /** The way there for body i: round him, never through him. */
 function overHim(w: World, site: OathSite, k: number, i: number): readonly [number, number] {
   const b = w.bodies, king = w.oath!.state[S.king] - 1, to = byHim(w, site, k), dx = b.x[i] - b.x[king], dy = b.y[i] - b.y[king];
-  if (to[1] > b.y[king] - 1 || dy < -2.6) return to;
+  // (from between the dry stone walls to the small barrows: out past the end of them first)
+  if (b.y[king] > site.out.y + LANE.ends && to[0] > site.out.x + LANE.half && b.x[i] < site.out.x + LANE.half + 1 && b.y[i] < site.out.y + LANE.ends) return b.x[i] > site.out.x + LANE.half - 1.2 ? [site.out.x + LANE.half - 1.6, b.y[i]] : [Math.min(b.x[i], site.out.x + LANE.half - 1.6), site.out.y + LANE.ends + 0.8];
+  if (b.y[king] > site.out.y + LANE.ends || to[1] > b.y[king] - 1 || dy < -2.6 || len(to[0] - b.x[i], to[1] - b.y[i]) < 2) return to;
   const side = (k ? k % 2 : dx >= 0) ? 1 : -1, wide = 3.4 + (k ? 1.4 : 0);
   return [b.x[king] + side * wide, dx * side < wide - 0.8 ? b.y[i] : b.y[king] - 3.4];
 }
+/** u from Yrsa to the knight on either side of her in that line, so that her shield has room between their blades, and from them to the next. */
+const LINE = { first: 2.6, next: 1.7 } as const;
 /** In the third round ally k stands in her line, kneels where they were beaten aside, and comes to where he fell. */
 function lineUp(w: World, site: OathSite, k: number, i: number): void {
   const st = w.oath!.state, b = w.bodies, king = st[S.king] - 1, [dx, dy] = wayOut(site), side = k % 2 ? 1 : -1, ended = st[S.phase] === OATH_PHASE.ended;
@@ -343,8 +355,9 @@ function lineUp(w: World, site: OathSite, k: number, i: number): void {
   }
   st[S.kneel + k] = 0;
   let x: number, y: number;
-  if (ended && king >= 0) [x, y] = overHim(w, site, k, i);
-  else { const [lx, ly] = lineAt(w, site), off = side * Math.ceil(k / 2) * 1.9; x = lx - dy * off - dx * Math.abs(off) * 0.12; y = ly + dx * off - dy * Math.abs(off) * 0.12; }
+  // (the outer ones let those beside her go first, all of them round him by the same way)
+  if (ended && king >= 0) [x, y] = k > 2 && st[S.t] < T(1.5) && !st[S.stage] ? [b.x[i], b.y[i]] : overHim(w, site, k, i);
+  else { const [lx, ly] = lineAt(w, site), off = k ? side * (LINE.first + LINE.next * (Math.ceil(k / 2) - 1)) : 0; x = lx - dy * off - dx * Math.abs(off) * 0.12; y = ly + dx * off - dy * Math.abs(off) * 0.12; }
   const ex = x - b.x[i], ey = y - b.y[i], d = len(ex, ey), u = Math.min(d, OATH.runs / 60);
   if (d > 1e-6) { b.x[i] += (ex / d) * u; b.y[i] += (ey / d) * u; }
   b.face[i] = d > 1.5 ? atan2Turns(ey, ex) : king >= 0 ? atan2Turns(b.y[king] - b.y[i], b.x[king] - b.x[i]) : atan2Turns(-dy, -dx);
@@ -386,9 +399,10 @@ export function tickOath(w: World, site: OathSite): boolean {
   st[S.t]++;
   hastens(w); tickAllies(w, site);
   let inside = false, up = false, played = false;
+  const him = st[S.round] === 3 ? st[S.king] - 1 : -1, about = (s: number): boolean => him >= 0 && len(b.x[s] - b.x[him], b.y[s] - b.y[him]) < OATH.about;
   for (let s = 0; s < MAX_SEATS; s++) played ||= here(w, s);
   // (whoever has left doesn't count, unless nobody is at the keys at all)
-  for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && (!played || here(w, s))) { up = true; if (len(b.x[s] - site.mid.x, b.y[s] - site.mid.y) < site.r + (st[S.phase] === OATH_PHASE.waits ? -1 : OATH.leaves)) inside = true; }
+  for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s) && (!played || here(w, s))) { up = true; if (len(b.x[s] - site.mid.x, b.y[s] - site.mid.y) < site.r + (st[S.phase] === OATH_PHASE.waits ? -1 : OATH.leaves) || about(s)) inside = true; }
   if (st[S.phase] === OATH_PHASE.waits) { if (inside) begins(w, site); return false; }
   if (st[S.phase] === OATH_PHASE.won) {
     if (st[S.spoke] && st[S.t] === T(HORN.spoken)) say(w, SAYS.she);
@@ -440,10 +454,17 @@ export function tickOath(w: World, site: OathSite): boolean {
 // ---- the second round ----
 
 const door = (site: OathSite): readonly [number, number] => [site.barrow.x, site.barrow.y + DOORWAY];
-/** He runs for (x, y). True once he is there. */
+/** He runs for (x, y), and heaves over a cast wall in his way. True once he is there. */
 function runs(w: World, king: number, x: number, y: number, pace: number): boolean {
   const b = w.bodies, dx = x - b.x[king], dy = y - b.y[king], d = len(dx, dy), u = Math.min(d, pace / 60);
   if (d < 0.05) return true;
+  const st = w.oath!.state, ahead = Math.min(d, b.r[king] + 0.7), wall = wallBetween(w, b.x[king], b.y[king], b.x[king] + (dx / d) * ahead, b.y[king] + (dy / d) * ahead);
+  if (wall >= 0) {
+    b.face[king] = atan2Turns(dy, dx);
+    if (++st[S.held] >= T(OATH.heaves.takes) || st[S.t] > T(OATH.heaves.last)) { heaveOver(w, wall); st[S.held] = 0; }
+    return false;
+  }
+  st[S.held] = 0;
   b.x[king] += (dx / d) * u; b.y[king] += (dy / d) * u; b.face[king] = atan2Turns(dy, dx);
   return d - u < 0.05;
 }
@@ -471,6 +492,7 @@ function second(w: World, site: OathSite, king: number): void {
   } else comesDown(w, site, king);
   tickMarch(w, site, party, st[S.phase] === OATH_PHASE.march ? king : -1);
 }
+const holdsStill = (w: World, i: number): boolean => w.bodies.frozen[i] > 0 || w.bodies.stun[i] > 0 || w.bodies.down[i] > 0;
 /** Among the levy that have stopped: he fights whoever is near him, shoves the blocks on while nobody is, and goes back up. */
 function comesDown(w: World, site: OathSite, king: number): void {
   const st = w.oath!.state, b = w.bodies, o = OATH.comes, [lx, ly] = lands(site), t = st[S.t];
@@ -491,18 +513,19 @@ function comesDown(w: World, site: OathSite, king: number): void {
     let near = Infinity;
     for (let s = 0; s < MAX_SEATS; s++) if (stands(w, s)) near = Math.min(near, len(b.x[s] - b.x[king], b.y[s] - b.y[king]) - b.r[s]);
     if (t > T(by(o.stays, w)) && move === MOVE.none && !st[S.shv]) { nextStage(w); return; }
-    if (b.frozen[king] || b.stun[king] || b.down[king]) { st[S.shv] = 0; kingStops(w, king, 0.2); return; }
+    if (holdsStill(w, king)) { st[S.shv] = 0; kingStops(w, king, 0.2); return; }
     if (st[S.shv]) {
-      if (++st[S.shv] === T(o.hits)) { lurch(w, st[S.shvK], o.lurches); say(w, SAYS.march); w.events.push({ tick: w.clock[0], kind: 'note', who: king, x: b.x[king], y: b.y[king], ev: EV.ranksShoved }); }
+      if (++st[S.shv] === T(o.hits)) { lurch(w, st[S.shvK], st[S.shvW] - 1); say(w, SAYS.march); w.events.push({ tick: w.clock[0], kind: 'note', who: king, x: b.x[king], y: b.y[king], ev: EV.ranksShoved }); }
       if (st[S.shv] > T(o.shoves)) st[S.shv] = 0;
       return;
     }
     const to_ = near > o.near && move === MOVE.none ? toShove(w, b.x[king], b.y[king]) : null;
-    if (to_) { if (runs(w, king, to_.x, to_.y, o.goes * (1 - chillSlowOf(b.chill[king])))) { st[S.shv] = 1; st[S.shvK] = to_.k; b.face[king] = 0.25; } kingFaces(w, b.face[king]); return; }
+    if (to_) { if (runs(w, king, to_.x, to_.y, o.goes * (1 - chillSlowOf(b.chill[king])))) { st[S.shv] = 1; st[S.shvK] = to_.k; st[S.shvW] = to_.who + 1; b.face[king] = 0.25; } kingFaces(w, b.face[king]); return; }
     kingFights(w, king, { loose: true, rests: false, near: Infinity, calls: false, mx: site.mid.x, my: site.mid.y, far: site.r - OATH.home.rim });
     return;
   }
   // back through his door, and new drummers with full ranks
+  if (holdsStill(w, king)) return;
   if (runs(w, king, ...door(site), OATH.climbs.runs)) { kingDone(w); to(w, OATH_PHASE.climbs); st[S.stage] = 1; musters(w, site, st[S.party]); }
 }
 /** Two thirds of him gone: the levy fall where they stand, and he makes for his barrow. */

@@ -204,8 +204,8 @@ class Cloth:
     def off(p, a, b):
         d = b - a; q = a + d * np.clip((p - a) @ d / (d @ d), 0, 1); v = p - q; n = np.linalg.norm(v); return n, v / max(n, 1e-6)
 
-    def run(self, poses, loop, wind=0, floor=0.03):
-        """Puts the cloak's turns into the poses. `wind`: m/s it is blown back, as he walks."""
+    def run(self, poses, loop, wind=0, floor=0.03, lies=None):
+        """Puts the cloak's turns into the poses. `wind`: m/s it is blown back, as he walks. `lies` (s, s, m): from the one to the other it comes to lie that much further off the legs."""
         rig = self.rig; n = len(poses) - 1 if loop else len(poses); at = []
         for p in poses:
             back, turn, _ = rig.world(p, 'Spine'); since = times(turn, inverse(rig.bind['Spine'][1]))
@@ -216,6 +216,7 @@ class Cloth:
         for f in rounds:
             f0, f1 = ((f % n, f % n + 1) if loop else (max(f - 1, 0), max(f, 0)))
             if loop: f0, f1 = (f - 1) % n, (f - 1) % n + 1
+            off = lies[2] * smooth(lies[0], lies[1], max(f, 0) / FPS) if lies else 0
             for u in np.arange(1, sub + 1) / sub:
                 back = at[f0][0] * (1 - u) + at[f1][0] * u; since = slerp(at[f0][1], at[f1][1], u); limb = {b: at[f0][2][b] * (1 - u) + at[f1][2][b] * u for b in at[f0][2]}
                 rest = {s: back + np.array([turned(since, v - rig.bind['Spine'][0]) for v in c]) for s, c in rig.chain.items()}
@@ -231,7 +232,7 @@ class Cloth:
                             else: c[1] -= e
                         for k in range(1, 4):
                             for a, b in self.LIMBS:
-                                away, way = self.off(c[k], limb[a], limb[b]); r = self.r[a, s, k]
+                                away, way = self.off(c[k], limb[a], limb[b]); r = self.r[a, s, k] + (off if a != 'Hips' else 0)
                                 if away < r: c[k] += way * (r - away)
                             c[k, 1] = max(c[k, 1], floor if k < 3 else max(floor, 0.01 + rig.chain[s][3][1] * (c[2, 1] - c[3, 1]) / self.long[s][2], 0.02 + 0.17 * (c[2, 2] - c[3, 2]) / self.long[s][2]))      # (its hem hangs below its last point, and its sides below its back where it lies)
                     d = now['Left'] - now['Right']; l = np.linalg.norm(d, axis=1, keepdims=True); wide = np.linalg.norm(rig.chain['Left'] - rig.chain['Right'], axis=1, keepdims=True)

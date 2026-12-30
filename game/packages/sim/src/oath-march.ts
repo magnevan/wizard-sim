@@ -20,6 +20,7 @@ import { EL } from './elements';
 import { strike } from './enemies';
 import { len } from './geom';
 import { addKnock, chillSlowOf } from './hit';
+import { here } from './sink';
 import { spawnEnemy } from './spawn';
 import { isField, rayHitsSeg, segLen } from './walls';
 import { EV, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, TERRAIN, alive, type World } from './world';
@@ -38,6 +39,8 @@ export const MARCH = {
   forks: { reach: 1.5, half: 0.5, hurts: 14, throws: 8, again: 0.9 },
   /** s that a wall holds a file. */
   heaves: 2.5,
+  /** Shoved on by the king: s that it lasts for all of them, s before that that the one he has his hand on stumbles alone, and × the pace. */
+  shoves: { lasts: 1.1, first: 0.25, pace: 2.6 },
   /** s that somebody takes to climb out of the ground. */
   rises: 1.5,
   /** The gravestones: s between two by wizards, s he heaves one up and s it flies, u round where it lands, damage, u/s, and u ahead of a wizard at a run that he aims. */
@@ -47,8 +50,8 @@ const BLOCKS = 2, RANKS = 4, EACH = MARCH.files * RANKS, STONES = 4;
 /** Members a block can have, and all of them. */
 export const MARCHERS = BLOCKS * EACH;
 
-/** A block: `goes` 1 down the hollow, -1 back; `turn`: ticks left of its turn; `side`: half a file over or not; `waits`: ticks until it sets out; its drummer, ticks since he fell and since he last beat; `lurch`: ticks that it is shoved on yet. */
-const B = { goes: 0, turn: 1, side: 2, waits: 3, drum: 4, down: 5, beat: 6, lurch: 7, size: 8 } as const;
+/** A block: `goes` 1 down the hollow, -1 back; `turn`: ticks left of its turn; `side`: half a file over or not; `waits`: ticks until it sets out; its drummer, ticks since he fell and since he last beat; `lurch`: ticks that it is shoved on yet, and `shoved` whose back it was (body + 1). */
+const B = { goes: 0, turn: 1, side: 2, waits: 3, drum: 4, down: 5, beat: 6, lurch: 7, shoved: 8, size: 9 } as const;
 const HEAD = { ranks: 0, on: 1, throws: 2, next: 3, stone: 4, quiet: 4 + STONES } as const, N0 = HEAD.quiet + 1;
 const b0 = (k: number): number => N0 + k * B.size, FILES0 = b0(BLOCKS), M0 = FILES0 + BLOCKS * MARCH.files, SORE0 = M0 + MARCHERS, SIZE = SORE0 + MAX_SEATS;
 /** Per block its middle; per stone where it left from and where it lands. */
@@ -71,7 +74,7 @@ export const drumWaits = (w: World, i: number): boolean => !!w.oath && w.oath.ma
 /** Block k's drummer beats: it goes on. */
 export function drumBeats(w: World, k: number): boolean { const i = w.oath!.march[b0(k) + B.drum] - 1; return isHere(w, i, ARCH.deadDrummer) && !held(w, i); }
 
-export interface BlockNow { x: number; y: number; goes: number; ranks: number; /** It is on its way, not turning, waiting or halted. */ on: boolean; halted: boolean; turning: number; lurches: boolean; drummer: number; /** s since the drum was last struck. */ beat: number; members: readonly number[] }
+export interface BlockNow { x: number; y: number; goes: number; ranks: number; /** It is on its way, not turning, waiting or halted. */ on: boolean; halted: boolean; turning: number; lurches: boolean; /** Whoever he has his hand on goes first, and s since. */ shoved: number; since: number; drummer: number; /** s since the drum was last struck. */ beat: number; members: readonly number[] }
 export interface StoneNow { x: number; y: number; x2: number; y2: number; /** 0 as it leaves his hands, 1 as it lands. */ k: number }
 export interface MarchNow { on: boolean; blocks: readonly BlockNow[]; stones: readonly StoneNow[]; /** s into heaving one up, or -1; and at whom. */ throws: number; at: number }
 export function marchNow(w: World): MarchNow | null {
@@ -81,7 +84,7 @@ export function marchNow(w: World): MarchNow | null {
   for (let j = 0; j < STONES; j++) { const t = n[HEAD.stone + j], a = S0 + j * 4; if (t) stones.push({ x: at[a], y: at[a + 1], x2: at[a + 2], y2: at[a + 3], k: 1 - (t - 1) / T(MARCH.stones.flies) }); }
   const blocks = [0, 1].map((k): BlockNow => {
     const s = b0(k), beats = drumBeats(w, k), lurches = n[s + B.lurch] > 0;
-    return { x: at[k * 2], y: at[k * 2 + 1], goes: n[s + B.goes], ranks: n[HEAD.ranks], on: n[HEAD.on] > 0 && ((beats && !n[s + B.turn] && !n[s + B.waits]) || lurches), halted: !beats && !lurches, turning: n[s + B.turn] / T(MARCH.turns), lurches, drummer: n[s + B.drum] - 1, beat: n[s + B.beat] / 60, members: Array.from(n.subarray(M0 + k * EACH, M0 + (k + 1) * EACH), (i) => i - 1).filter((i) => i >= 0) };
+    return { x: at[k * 2], y: at[k * 2 + 1], goes: n[s + B.goes], ranks: n[HEAD.ranks], on: n[HEAD.on] > 0 && ((beats && !n[s + B.turn] && !n[s + B.waits]) || lurches), halted: !beats && !lurches, turning: n[s + B.turn] / T(MARCH.turns), lurches, shoved: lurches ? n[s + B.shoved] - 1 : -1, since: (T(MARCH.shoves.lasts + MARCH.shoves.first) - n[s + B.lurch]) / 60, drummer: n[s + B.drum] - 1, beat: n[s + B.beat] / 60, members: Array.from(n.subarray(M0 + k * EACH, M0 + (k + 1) * EACH), (i) => i - 1).filter((i) => i >= 0) };
   });
   return { on: n[HEAD.on] > 0, blocks, stones, throws: n[HEAD.throws] ? (n[HEAD.throws] - 1) / 60 : -1, at: n[HEAD.next] };
 }
@@ -134,20 +137,26 @@ export const allSilent = (w: World): boolean => { const n = w.oath!.march; retur
 /** Neither drummer gets up again by himself. */
 export function fellDrums(w: World): void { for (let k = 0; k < BLOCKS; k++) { const i = w.oath!.march[b0(k) + B.drum] - 1; if (isHere(w, i, ARCH.deadDrummer)) w.bodies.hp[i] = 0; } }
 
-/** The block whose nearest member stands nearest to (x, y) on the far side from the barrow, and where to shove it from. */
-export function toShove(w: World, x: number, y: number): { k: number; x: number; y: number } | null {
-  const { march: n, marchAt: at } = w.oath!;
-  let best: { k: number; x: number; y: number } | null = null, bd = Infinity;
+/** u behind somebody, and to the side of them, that he stands for his left hand to be on their back. */
+const REACHES = { back: 2.4, side: 0.45 } as const;
+/** The nearest to (x, y) of those with nobody of their file behind them: who and in which block, and where to shove them on from. */
+export function toShove(w: World, x: number, y: number): { k: number; who: number; x: number; y: number } | null {
+  const { march: n } = w.oath!, b = w.bodies;
+  let best: { k: number; who: number; x: number; y: number } | null = null, bd = Infinity;
   for (let k = 0; k < BLOCKS; k++) {
-    const mine = Array.from(n.subarray(M0 + k * EACH, M0 + (k + 1) * EACH)).some((i) => i && isHere(w, i - 1, ARCH.skeleton));
-    if (!mine || n[b0(k) + B.lurch]) continue;
-    const gx = at[k * 2], gy = at[k * 2 + 1] - halfLong(n[HEAD.ranks]) - 1.9, d = len(gx - x, gy - y);
-    if (d < bd) { bd = d; best = { k, x: gx, y: gy }; }
+    if (n[b0(k) + B.lurch]) continue;
+    for (let f = 0; f < MARCH.files; f++) for (let r = 0; r < n[HEAD.ranks]; r++) {
+      const i = n[M0 + k * EACH + r * MARCH.files + f] - 1;
+      if (i < 0 || !isHere(w, i, ARCH.skeleton)) continue;
+      const gx = b.x[i] - REACHES.side, gy = b.y[i] - REACHES.back, d = len(gx - x, gy - y);
+      if (d < bd) { bd = d; best = { k, who: i, x: gx, y: gy }; }
+      break;
+    }
   }
   return best;
 }
-/** He shoves block k on: it stumbles down the hollow for `s`, forks first. */
-export function lurch(w: World, k: number, s: number): void { const n = w.oath!.march; n[b0(k) + B.lurch] = T(s); n[b0(k) + B.goes] = 1; n[b0(k) + B.turn] = 0; }
+/** He shoves block k on, his hand on the back of body `who`: it stumbles down the hollow, that one first and forks before them. */
+export function lurch(w: World, k: number, who: number): void { const n = w.oath!.march; n[b0(k) + B.lurch] = T(MARCH.shoves.lasts + MARCH.shoves.first); n[b0(k) + B.shoved] = who + 1; n[b0(k) + B.goes] = 1; n[b0(k) + B.turn] = 0; }
 
 // ---- once a tick ----
 
@@ -173,7 +182,7 @@ function tickBlock(w: World, site: Site, k: number, party: number): void {
   if (beats && n[HEAD.on]) n[s + B.beat] = (n[s + B.beat] + 1) % T(MARCH.drums.beat);
   const speed = MARCH.pace / 60, lurches = n[s + B.lurch] > 0;
   let moves = 0;
-  if (lurches) { n[s + B.lurch]--; moves = Math.min(speed * 2.6, Math.max(0, site.mid.y + MARCH.to - half - at[k * 2 + 1])); }
+  if (lurches) { const all = --n[s + B.lurch] < T(MARCH.shoves.lasts); moves = Math.min(all ? speed * MARCH.shoves.pace : 0, Math.max(0, site.mid.y + MARCH.to - half - at[k * 2 + 1])); }
   else if (beats && n[HEAD.on]) {
     if (n[s + B.waits]) n[s + B.waits]--;
     else if (n[s + B.turn]) {
@@ -202,6 +211,8 @@ function tickBlock(w: World, site: Site, k: number, party: number): void {
     b.face[i] = n[s + B.goes] > 0 ? 0.25 : 0.75;
     const [x, y] = placeOf(w, k, j), dx = x - b.x[i], dy = y - b.y[i], d = len(dx, dy);
     if (!beats && !lurches && d < 1.2) continue; // (they stop dead where they are)
+    // (the one he shoves goes before the rest, and they come up with it)
+    if (lurches && i === n[s + B.shoved] - 1) { if (n[s + B.lurch] >= T(MARCH.shoves.lasts)) { b.y[i] += speed * MARCH.shoves.pace; continue; } if (dy < 0) continue; }
     if (d < 1e-9) continue;
     const slow = 1 - chillSlowOf(b.chill[i]), u = Math.min(d, (lurches ? 3 : MARCH.catches) * speed * slow), way = Math.abs(dy) > 0.02 ? Math.sign(dy) : 0, f = j % MARCH.files;
     const met = way && WALLS.n ? wallBefore(w, b.x[i], b.y[i], way, b.r[i] + 0.1) : -1;
@@ -258,7 +269,13 @@ function tickThrows(w: World, site: Site, party: number, king: number): void {
     }
   }
 }
-function nextSeat(w: World, after: number): number { for (let k = 1; k <= MAX_SEATS; k++) { const s = (after + k + MAX_SEATS) % MAX_SEATS; if (stands(w, s)) return s; } return -1; }
+/** Whoever's turn it is after that seat, of those at the keys (or of all of them, if nobody is). */
+function nextSeat(w: World, after: number): number {
+  let left = -1;
+  for (let k = MAX_SEATS; k >= 1; k--) { const s = (after + k + MAX_SEATS) % MAX_SEATS; if (stands(w, s)) left = s; }
+  for (let k = 1; k <= MAX_SEATS; k++) { const s = (after + k + MAX_SEATS) % MAX_SEATS; if (stands(w, s) && here(w, s)) return s; }
+  return left;
+}
 
 /** Once a tick, while they are there. `king`: his body while he is on top, or -1. */
 export function tickMarch(w: World, site: Site, party: number, king: number): void {

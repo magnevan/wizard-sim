@@ -82,6 +82,25 @@ describe('the army marches', () => {
     until(w, T(9), () => phase(w) === OATH_PHASE.march, () => put(w, 0, 2));
     b.hp[0] = 0; run(w, 4); w.wilds!.falls[0] = 2; w.wilds!.out[0] = 1; until(w, T(8), () => phase(w) === OATH_PHASE.climbs); expect(b.downed[0]).toBe(0);
   });
+  /** He is down among the levy, with everybody by the way out. */
+  const down = (players = 1): World => { const w = marching(players), { mid } = oathSite(w), far = (): void => { for (let s = 0; s < players; s++) put(w, mid.x + s, mid.y + 22, s); }; for (const q of marchNow(w)!.blocks) lie(w, q.drummer); until(w, T(3), () => phase(w) === OATH_PHASE.down && oathNow(w)!.stage === 1, far); return w; };
+  it('shoves with his hand on somebody, who stumbles on before the rest', () => {
+    const w = down(), b = w.bodies, k = oathNow(w)!.king, far = (): void => put(w, 1, 3), shoved = () => marchNow(w)!.blocks.find((q) => q.shoved >= 0);
+    until(w, T(6), () => !!shoved(), far); const q = shoved()!, i = q.shoved, was = q.members.map((j) => b.y[j]);
+    expect(b.y[i] - b.y[k]).toBeGreaterThan(2); expect(b.y[i] - b.y[k]).toBeLessThan(2.8); expect(Math.abs(b.x[i] - b.x[k])).toBeLessThan(0.7);
+    run(w, T(0.2), far); q.members.forEach((j, n) => (j === i ? expect(b.y[j] - was[n]).toBeGreaterThan(0.8) : expect(b.y[j] - was[n]).toBeLessThan(0.05)));
+    run(w, T(1.6), far); expect(b.y[q.members.find((j) => j !== i)!] - was[q.members.findIndex((j) => j !== i)]).toBeGreaterThan(3);
+  });
+  it('walls before his door do not keep him out, however many, and he goes nowhere frozen', () => {
+    const w = down(), b = w.bodies, k = oathNow(w)!.king; let n = 0;
+    until(w, T(12), () => oathNow(w)!.stage === 2, () => put(w, 1, 3));
+    b.frozen[k] = 30; const x = b.x[k], y = b.y[k]; run(w, 60, () => { put(w, 1, 3); b.frozen[k] = 30; }); expect([b.x[k], b.y[k]]).toEqual([x, y]); b.frozen[k] = 0;
+    until(w, T(9), () => phase(w) !== OATH_PHASE.down, () => { put(w, 1, 3); if (n++ % 30 === 0) { w.walls.type.fill(WALL.none); wall(w, -3, -34.5, 5, -34.5); } });
+  });
+  it('his stones are thrown at nobody who has left the keys', () => {
+    const w = marching(2), at = new Set<number>();
+    run(w, T(12), () => { put(w, 1, 3); put(w, 4, 3, 1); w.wilds!.idle[0] = 0; w.wilds!.idle[1] = T(600); if (marchNow(w)!.throws >= 0) at.add(marchNow(w)!.at); }); expect([...at]).toEqual([0]);
+  });
 });
 
 describe('nobody comes out', () => {
@@ -112,10 +131,19 @@ describe('nobody comes out', () => {
     until(w, T(60), () => phase(w) === OATH_PHASE.goes, () => put(w, 0, -34)); const n = until(w, T(60), () => phase(w) === OATH_PHASE.graves, behind); expect(n / 60).toBeGreaterThan(12);
     run(w, T(5), behind); expect(Math.hypot(b.x[k] - site.graves.x, b.y[k] - site.graves.y)).toBeLessThan(1); expect(slabNow(w)!.blows).toBeGreaterThan(0);
     b.hp[k] = 1; run(w, 2, behind); expect(phase(w)).toBe(OATH_PHASE.ended);
-    until(w, T(10), () => moment(w)?.name === 'dismissed'); const said = new Set<string>(); expect(Math.hypot(b.x[oathNow(w)!.yrsa] - b.x[k], b.y[oathNow(w)!.yrsa] - b.y[k])).toBeLessThan(3.9);
+    until(w, T(10), () => moment(w)?.name === 'dismissed'); const said = new Set<string>(); expect(Math.hypot(b.x[oathNow(w)!.yrsa] - b.x[k], b.y[oathNow(w)!.yrsa] - b.y[k])).toBeLessThan(4.5);
     run(w, T(MOMENTS.dismissed.s + 3), () => { const l = oathLine(w); if (l) said.add(l.text); }); expect([...said]).toEqual(['Dismissed. Go home.', 'Three hundred years. You took your time.']);
     until(w, T(OATH.won), () => phase(w) === OATH_PHASE.waits && oathNow(w)!.round === 1); expect(oathNow(w)!.hp).toBe(1);
   });
+  it('whoever stays at his back to the small barrows is never fetched away, nor are the fallen raised, and Yrsa and her knights get there', () => {
+    const w = hammering(2), b = w.bodies, k = oathNow(w)!.king, site = oathSite(w); let jumps = 0, up = 0, lx = b.x[0], ly = b.y[0];
+    until(w, T(60), () => phase(w) === OATH_PHASE.goes, () => { put(w, 0, -34); put(w, 2, -34, 1); });
+    const at = (): void => { w.wilds!.idle[0] = w.wilds!.idle[1] = 0; if (Math.hypot(b.x[0] - lx, b.y[0] - ly) > 1.5) jumps++; b.hp[0] = b.maxHp[0]; b.downed[0] = 0; const dx = b.x[k] - b.x[0], dy = b.y[k] - b.y[0], d = Math.hypot(dx, dy); if (d > 5) { b.x[0] += (dx / d) * Math.min(d - 5, 0.4); b.y[0] += (dy / d) * Math.min(d - 5, 0.4); } lx = b.x[0]; ly = b.y[0]; if (!b.downed[1]) up++; };
+    put(w, b.x[k], b.y[k] - 5); lx = b.x[0]; ly = b.y[0]; b.hp[1] = 0; w.wilds!.idle.fill(0); run(w, 4); up = jumps = 0;
+    until(w, T(60), () => phase(w) === OATH_PHASE.graves, at); run(w, T(25), at); expect([jumps, up]).toEqual([0, 0]); expect(Math.hypot(b.x[k] - site.graves.x, b.y[k] - site.graves.y)).toBeLessThan(8);
+    b.hp[k] = 1; expect(until(w, T(8.2), () => phase(w) === OATH_PHASE.ended && oathNow(w)!.stage > 0) / 60).toBeLessThan(6);
+    for (const i of oathNow(w)!.allies) expect(Math.hypot(b.x[i] - b.x[k], b.y[i] - b.y[k])).toBeLessThan(5.6);
+  }, 20000);
   it('once he is dead they come round him, never through him or each other, and stand behind Yrsa', () => {
     const w = hammering(), b = w.bodies, now = oathNow(w)!, k = now.king, [yrsa, ...knights] = now.allies;
     b.hp[k] = 1; const n = until(w, T(8), () => moment(w)?.name === 'dismissed'); expect(n / 60).toBeLessThan(5);

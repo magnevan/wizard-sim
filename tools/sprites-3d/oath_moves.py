@@ -159,10 +159,10 @@ LEAPS = [(0, {}), (0.16, dict(hips=(0, -0.24, -0.02), back=(-6, 26, 0), head=(0,
          (0.74, dict(blade=(0, 148), cut=(0, 58))), (0.82, dict(r=(-0.2, 1.42, 0.2), blade=(0, 84), cut=(0, -6), back=(-4, 8, 0), lf=(0.08, 0.1, 0.24, 10, -6), rf=(-0.08, 0.07, -0.14, -24, 14))),
          (0.95, dict(r=(-0.06, 0.66, 0.66), rp=(-1, -0.2, -0.2), blade=(0, -30), cut=(0, -120), back=(10, 46, 0), hips=(0, -0.28, 0.12), lf=(0.08, 0, 0.34, 12, 0), rf=(-0.09, 0, -0.14, -26, 28), l=(0.6, 0.8, -0.1), lhand=(70, -30), lthumb=(-20, 40), head=(0, 10, 0), knees=(0.15, 0.1))),
          (1.05, dict(back=(10, 50, 0), hips=(0, -0.31, 0.12), r=(-0.06, 0.62, 0.64), blade=(0, -33), cut=(0, -123))), (1.15, dict(head=(0, 2, 0)))]
-PUSHES = [(0, {}), (0.3, dict(l=(0.34, 1.02, 0.02), lp=(1, -0.2, -0.7), lhand=(-6, 40), lthumb=(-60, 40), back=(26, -4, 0), hturn=(10, 0, 0), hips=(0, -0.08, -0.12), r=(-0.62, 0.86, 0.1), blade=(-50, 0), cut=(-50, -90), lf=(0.05, 0.05, 0.1, 10, -10))),
-          (0.5, dict(l=(0.12, 1.0, 0.64), lp=(1, -0.4, 0), lhand=(0, 50), lthumb=(-80, 20), back=(-30, 26, 0), hturn=(-14, 0, 0), hips=(0, -0.13, 0.17), lf=(0.05, 0, 0.36, 10, 0), rf=(-0.06, 0, -0.14, -28, 30), r=(-0.62, 0.9, -0.2), blade=(-90, 4), cut=(-90, -86), head=(0, 2, 0))),
-          (0.62, dict(l=(0.1, 1.0, 0.65), back=(-33, 29, 0), hips=(0, -0.14, 0.19))), (0.74, dict(back=(-30, 26, 0)))]
-
+PUSHES = [(0, {}), (0.3, dict(l=(0.36, 0.96, 0.02), lp=(1, -0.2, -0.7), lhand=(-6, 40), lthumb=(-60, 40), back=(30, -2, 0), hturn=(12, 0, 0), hips=(0, -0.08, -0.14), r=(-0.62, 0.86, 0.1), blade=(-50, 0), cut=(-50, -90), lf=(0.05, 0.05, 0.1, 10, -10))),
+          # (his open hand on the back of somebody not half as tall, the arm straight and his weight behind it, and a little way with them)
+          (0.5, dict(l=(0.16, 0.64, 1.02), lp=(1, -0.3, -0.2), lhand=(0, 62), lthumb=(-80, 10), back=(-34, 34, 0), hturn=(-16, 4, 0), hips=(0, -0.17, 0.18), lf=(0.05, 0, 0.38, 10, 0), rf=(-0.06, 0, -0.14, -28, 34), r=(-0.62, 0.9, -0.2), blade=(-90, 4), cut=(-90, -86), head=(0, 14, 0))),
+          (0.64, dict(l=(0.16, 0.62, 1.14), back=(-40, 39, 0), hips=(0, -0.19, 0.23))), (0.78, dict(l=(0.17, 0.66, 1.08), back=(-36, 35, 0)))]
 
 def gait(d, name, own):
     """Meshy's legs under a body of ours: `own(swing)` is the rest of the pose, swing 1 with the left foot foremost and -1 with the right."""
@@ -258,6 +258,10 @@ WHO = {'king': dict(cloth=king_cloth, hang=(0.93, 0.25, 0.14), paint=king_paint,
        'yrsa': dict(cloth=yrsa_cloth, hang=(0.8, 0.2, 0.15), paint=yrsa_paint, moves=yrsa, grips={'Right': ((-0.463, 0.499, 0.035), (0, 0.1, 1), (0, -1, 0.1)), 'Left': ((0.463, 0.499, 0.035), (0, 0.1, 1), (0, -1, 0.1))})}
 
 
+# moves that end flat on his face: s from which and by which the cloak lies clear of his calves, and m further off them than it hangs
+LIES = {'fall': (1.3, 1.75, 0.085)}
+
+
 def make(folder, out, who, only=None):
     w = WHO[who]; rig = Body(f'{folder}/{who}-rig', w['cloth'], w['hang'], w['paint'])
     if who == 'king': rig.carry('slab', 'Spine')
@@ -270,7 +274,7 @@ def make(folder, out, who, only=None):
     for name, (keys, kind) in w['moves'](d).items():      # kind: 0 once, 1 a loop on the spot, 2 a walk
         if only and name not in only: continue
         d.twist = {}; poses = keys if kind == 2 else [d.pose(k) for k in keys]
-        rig.add(name, cloth.run(poses, kind > 0, wind={'walk': 0.9, 'run': 2.6}.get(name, 0)))
+        rig.add(name, cloth.run(poses, kind > 0, wind={'walk': 0.9, 'run': 2.6}.get(name, 0), lies=LIES.get(name)))
     rig.save(f'{out}/oath-{who}.glb'); return rig
 
 

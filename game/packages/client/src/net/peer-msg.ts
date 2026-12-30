@@ -6,6 +6,7 @@
  */
 import type { Gone } from '@wizard-sim/net';
 import { INPUT_BYTES, N_EL, ROAD_MOST, surfEntryFits, type CheatState, type PartyState, type Snapshot } from '@wizard-sim/sim';
+import type { MatchJourney } from '../journeys';
 import { fromB64, toB64 } from './bus';
 
 /** The seats a page still plays with, its own included, and how far its world is. */
@@ -18,12 +19,12 @@ export interface JoinMsg { t: 'join'; match: string; version: number; build?: st
  * A match begins: in `room`, from its mode's `checkpoint` when one is named (the host's chapter jump, or a save).
  * prev: the match this one replaces (the host moved everyone to another scenario); its players follow without joining.
  */
-export interface StartMsg { t: 'start'; match: string; seed: number; room: string; checkpoint?: string; party?: PartyState; cheats?: CheatState; delay: number; players: string[]; tuning: Record<string, number>; prev?: string }
+export interface StartMsg { t: 'start'; match: string; seed: number; room: string; checkpoint?: string; party?: PartyState; cheats?: CheatState; delay: number; players: string[]; tuning: Record<string, number>; prev?: string; /** What everybody's copy of this party's journey is called (journeys.ts). */ journey?: MatchJourney }
 /** A tuning in force from tick `at` (the whole map of overrides, so applying one never depends on the last). */
 export interface TuneAt { n: number; at: number; map: Record<string, number> }
 export type LobbyMsg = HostMsg | JoinMsg | StartMsg;
 
-export interface Welcome { t: 'welcome'; m: string; to: string; seat: number; at: number; players: string[]; room: string; delay: number; tick: number; snap: string; inputs: string; gone: (Gone | null)[]; tunes: TuneAt[] }
+export interface Welcome { t: 'welcome'; m: string; to: string; seat: number; at: number; players: string[]; room: string; delay: number; tick: number; snap: string; inputs: string; gone: (Gone | null)[]; tunes: TuneAt[]; journey?: MatchJourney }
 export type Control =
   | { t: 'bye'; m: string; f: number }
   | { t: 'ready'; m: string; f: number }
@@ -54,6 +55,7 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_STR;
 const optStr = (v: unknown) => v === undefined || str(v);
+const matchJourney = (v: unknown) => v === undefined || (isObj(v) && str(v.name) && optStr(v.was) && (v.wasAt === undefined || tick(v.wasAt)));
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const int = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 const seat = (v: unknown) => int(v, 0, MAX_SEATS - 1);
@@ -101,7 +103,7 @@ export function parseLobby(raw: unknown): LobbyMsg | null {
       return versions(m) ? (m as unknown as JoinMsg) : null;
     case 'start':
       return int(m.seed, 0, 0xffffffff) && str(m.room) && optStr(m.checkpoint) && (m.party === undefined || party(m.party)) && (m.cheats === undefined || cheats(m.cheats)) && int(m.delay, 0, 30)
-        && players(m.players) && tuningMap(m.tuning) && optStr(m.prev) ? (m as unknown as StartMsg) : null;
+        && players(m.players) && tuningMap(m.tuning) && optStr(m.prev) && matchJourney(m.journey) ? (m as unknown as StartMsg) : null;
     default:
       return null;
   }
@@ -122,7 +124,7 @@ export function parseControl(raw: unknown): Control | null {
     case 'tune': ok = tuneAt(m); break;
     case 'welcome':
       ok = str(m.to) && seat(m.seat) && players(m.players) && (m.seat as number) < m.players.length && tick(m.at) && str(m.room) && int(m.delay, 0, 30)
-        && tick(m.tick) && b64(m.snap, MAX_SNAP_B64) && b64(m.inputs, MAX_INPUTS_B64) && gone(m.gone) && m.gone.length <= m.players.length && tunes(m.tunes);
+        && tick(m.tick) && b64(m.snap, MAX_SNAP_B64) && b64(m.inputs, MAX_INPUTS_B64) && gone(m.gone) && m.gone.length <= m.players.length && tunes(m.tunes) && matchJourney(m.journey);
       break;
     default: ok = false;
   }

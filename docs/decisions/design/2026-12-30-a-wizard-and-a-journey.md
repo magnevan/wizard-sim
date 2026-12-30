@@ -11,7 +11,7 @@ topic: World, map and story
 
 **The land remembers.** You stand where you stopped, and what was settled stays so: beaten fights, what people have told and given you, and how far the land's own story has got. What wasn't settled begins again: a fight you left, a cart on its way, wolves on your trail. A boss keeps the round he had got to. If the land itself is lost, you go on in another where nothing is done yet.
 
-**Coming next:** a copy for every player of a match, saving to a file, and the opening.
+**With friends** everybody has a copy, and all of it can go [into a file](2026-12-30-a-save-in-a-file.md). **Coming next:** the opening.
 
 **Why.** The user asked what a save system could look like "now that we have some progression in the game", and chose "Yes, save at any quiet moment" on 2026-12-30, whose text said that Continue works from any quiet spot, items follow you into every journey, and a friend can carry on their own copy without you. The [proposal](https://claude.ai/artifact/JDCpSbxUdD7CctCQrS6c3u) has the reasons.
 

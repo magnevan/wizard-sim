@@ -44,6 +44,7 @@ import { SIM_BUILD } from '../build-id';
 import { CONTENT_HASH, N_EL, cheatInput, cheatsOf, createWorld, keepsGround, loadRoom, onwardSeats, partyOf, quiet, roomLoaded, overrides, replaceWorld, snapshot, tickOf, tuningHash, type CheatState, type PartyState, type PlayerInput, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
 import { roomOf, scenarioOfRoom } from '../scenarios';
+import type { MatchJourney } from '../journeys';
 import { fromB64, toB64, type Bus } from './bus';
 import { LinkSim, PRESETS } from './linksim';
 import { MAX_SEATS, inputsFit, packSnap, parseControl, parseLobby, snapFits, unpackSnap, type Control, type HostMsg, type JoinMsg, type LobbyMsg, type Sender, type Side, type StartMsg, type TuneAt, type Welcome } from './peer-msg';
@@ -201,6 +202,9 @@ export class NetPlay {
   private readyUntil = Infinity;
   /** Left the match on purpose (the page goes back to the start page when it came from a lobby). */
   onLeft: () => void = () => {};
+  /** What a match that this page starts calls its party's journey (journey-keeper.ts), and what this one does. */
+  callsIt: (brought: boolean) => MatchJourney = () => ({ name: '' });
+  journey: MatchJourney = { name: '' };
   /** The host repeats its start message for the first seconds of a match, in case one was lost. */
   private startMsg: StartMsg | null = null;
   private startSent = 0;
@@ -420,7 +424,7 @@ export class NetPlay {
   start(): void {
     if (this.state !== 'hosting') return;
     clearInterval(this.hostTimer);
-    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room: this.room, checkpoint: this.checkpoint, party: this.party, cheats: cheatsOf(this.world), delay: NET_DELAY, players: this.joinedPlayers, tuning: overrides() };
+    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room: this.room, checkpoint: this.checkpoint, party: this.party, cheats: cheatsOf(this.world), delay: NET_DELAY, players: this.joinedPlayers, tuning: overrides(), journey: this.callsIt(!!this.party?.road) };
     this.sayStart(msg);
     this.startMsg = msg;
     this.begin(msg);
@@ -479,7 +483,7 @@ export class NetPlay {
     const prev = this.match;
     this.room = room; this.checkpoint = checkpoint; this.party = party;
     this.match = this.newMatch();
-    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room, checkpoint, party, cheats, delay: NET_DELAY, players, tuning: overrides(), prev };
+    const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room, checkpoint, party, cheats, delay: NET_DELAY, players, tuning: overrides(), prev, journey: this.callsIt(!!party?.road) };
     this.sayStart(msg);
     this.startMsg = msg; this.startSent = 0;
     this.reports.clear(); this.rejoin = null;
@@ -503,6 +507,9 @@ export class NetPlay {
     const from = Array.from({ length: MAX_SEATS }, (_, p) => p).sort((p, q) => rank(p) - rank(q) || p - q);
     return { from, stay: from.filter((p) => rank(p) === 0).length };
   }
+
+  /** Is anybody else in the match now? */
+  get company(): boolean { const s = this.session; return !!s && Array.from({ length: this.players }, (_, p) => p).some((p) => p !== this.seat && !s.isGone(s.tick, p)); }
 
   // ---- for the Esc menu (menu.ts): the same lobby as the panel, as data ----
 
@@ -608,7 +615,7 @@ export class NetPlay {
     this.seat = m.players.indexOf(this.bus.self);
     this.players = m.players.length;
     // The match plays the host's room (a joiner's own page may have been elsewhere): a rejoin's welcome must name it.
-    this.room = m.room; this.checkpoint = m.checkpoint; this.party = m.party;
+    this.room = m.room; this.checkpoint = m.checkpoint; this.party = m.party; this.journey = m.journey ?? { name: '' };
     this.joinedPlayers = m.players.slice();
     // A fresh world, put into the one everything already holds (a copy; or, from or to Survive, its pools swapped in).
     replaceWorld(this.world, createWorld(m.seed, this.players, { room: roomOf(m.room), checkpoint: m.checkpoint, party: m.party, cheats: m.cheats }));
@@ -868,7 +875,7 @@ export class NetPlay {
     if (this.session !== s) return; // left (or moved the match) while the snapshot packed: that match isn't ours to hand out
     const welcome: Welcome = {
       t: 'welcome', m: this.match, to: peer, seat, at, players: this.joinedPlayers.slice(), room: this.room, delay: NET_DELAY,
-      tick: h.tick, snap, inputs: toB64(h.inputs), gone: h.gone, tunes: this.tunes,
+      tick: h.tick, snap, inputs: toB64(h.inputs), gone: h.gone, tunes: this.tunes, journey: this.journey,
     };
     entry.welcome = welcome;
     this.bus.emit('nc', welcome);
@@ -892,7 +899,7 @@ export class NetPlay {
     if (!snapFits(snap, snapshot(fresh)) || !inputsFit(inputs, m.players.length)) { r.answered = false; return; }
     this.rejoin = null;
     this.match = m.m; this.seat = m.seat; this.players = m.players.length; this.joinedPlayers = m.players.slice();
-    this.room = m.room;
+    this.room = m.room; this.journey = m.journey ?? { name: '' };
     const seats = m.players.map((_, i) => i);
     r.transport.self = m.seat; r.transport.since = m.at;
     this.transport = r.transport;

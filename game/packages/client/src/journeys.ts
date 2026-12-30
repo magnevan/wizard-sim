@@ -17,10 +17,19 @@ export interface Journey {
   /** The seat this browser's player had. */
   me: number;
   road: KeptRoad;
+  /** The last match it was played in with somebody, as that match called it (every copy there has the same name), and how far that match had come: the world's tick. */
+  shared?: string;
+  sharedAt?: number;
+  /** Ticks that they have gone on with this copy without the others since. */
+  alone?: number;
 }
+/** What a match calls the journey its party is on: a name of its own, and which match (Journey.shared) it goes on from, and from which tick of it. */
+export interface MatchJourney { name: string; was?: string; wasAt?: number }
 
 const KEY = 'wizard-sim-journeys-v1', BAD = 'wizard-sim-journeys-unread', CHOSEN = 'wizard-sim-journey';
 export const MOST_JOURNEYS = 3;
+/** From one file. */
+const MOST_ADDED = 12;
 
 const fits = (j: unknown): j is Journey => {
   const x = j as Partial<Journey> | null;
@@ -38,9 +47,26 @@ export function journeys(): Journey[] {
     return good.sort((a, b) => (a.at < b.at ? 1 : -1));
   } catch { return []; }
 }
-/** Keeps `j` in place of what was kept of it before. False if the browser won't. */
+/** Keeps `j` in place of what was kept of it before; only a journey that is new here takes the place of the oldest. False if the browser won't. */
 export function keepJourney(j: Journey): boolean {
-  try { localStorage.setItem(KEY, JSON.stringify([j, ...journeys().filter((o) => o.id !== j.id)].slice(0, MOST_JOURNEYS))); return true; } catch { return false; }
+  const all = journeys(), others = all.filter((o) => o.id !== j.id);
+  return put([j, ...(others.length < all.length ? others : others.slice(0, Math.max(MOST_JOURNEYS, others.length) - 1))]);
+}
+function put(all: readonly Journey[]): boolean { try { localStorage.setItem(KEY, JSON.stringify(all)); return true; } catch { return false; } }
+/** What of a file's are journeys. */
+export const journeysOf = (from: unknown): Journey[] => (Array.isArray(from) ? from.filter(fits) : []).slice(0, MOST_ADDED);
+/** Journeys from a file, next to those that are here, also when that makes more than there is otherwise room for (each new one then lets one go); of one that is in both, what was kept last. How many came in, or -1 if the browser won't. */
+export function addJourneys(from: unknown): number {
+  const here = journeys(), more = journeysOf(from).filter((j, n, all) => all.findIndex((o) => o.id === j.id) === n && !here.some((o) => o.id === j.id && o.at >= j.at));
+  if (!more.length) return 0;
+  return put([...more, ...here.filter((o) => !more.some((j) => j.id === o.id))]) ? more.length : -1;
+}
+/** Ticks that a copy may be further than where the others go on from, and still be written over: whoever leaves last looks round a little. */
+export const FURTHER = 2 * 60 * 60;
+/** This browser's copy of what a match goes on with: kept in that match already, or in the one before it, unless it has come further since. */
+export function journeyShared(m: MatchJourney): Journey | undefined {
+  const all = journeys().filter((j) => (j.alone ?? 0) <= FURTHER);
+  return all.find((j) => j.shared === m.name) ?? (m.was ? all.find((j) => j.shared === m.was && (m.wasAt === undefined || (j.sharedAt ?? 0) <= m.wasAt + FURTHER)) : undefined);
 }
 /** This tab is on journey `id`: two can be in one land. */
 export function chooseJourney(id: string): void { try { sessionStorage.setItem(CHOSEN, id); } catch { /* then it is the newest */ } }

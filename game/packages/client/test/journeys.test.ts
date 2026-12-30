@@ -8,7 +8,7 @@ import { STOP_SLOTS } from '../../sim/src/trip-stops';
 import { spawnEnemy } from '../../sim/src/spawn';
 import { tellOwns } from '../../sim/src/worn';
 import { JourneyKeeper, partyFor } from '../src/journey-keeper';
-import { MOST_JOURNEYS, journeyIn, journeyWords, journeys, keepJourney, moveJourneys, type Journey } from '../src/journeys';
+import { MOST_JOURNEYS, addJourneys, journeyIn, journeyWords, journeys, keepJourney, moveJourneys, type Journey } from '../src/journeys';
 
 const disk = new Map<string, string>();
 beforeEach(() => { disk.clear(); vi.stubGlobal('localStorage', { getItem: (k: string) => disk.get(k) ?? null, setItem: (k: string, v: string) => { disk.set(k, v); } }); });
@@ -62,9 +62,9 @@ describe('a journey', () => {
   it('of a guest is their own: a host\'s party doesn\'t go on in it, nor the host\'s wizard after they left', () => {
     const k = new JourneyKeeper(); k.frame(land(), 0, false, 1);
     const mine = journeys()[0];
-    k.match(true, false); k.frame(land(2, 'landb1000002'), 1, true, 10_000);
+    k.match({ name: 's1' }, true, false); k.frame(land(2, 'landb1000002'), 1, true, 10_000);
     expect(journeys().map((x) => [x.land, x.me]).sort()).toEqual([[LAND, 0], ['landb1000002', 1]]);
-    k.match(true, false); k.frame(land(2, 'landb1000003'), 1, true, 20_000); // (on to the next land with them)
+    k.match({ name: 's1' }, true, false); k.frame(land(2, 'landb1000003'), 1, true, 20_000); // (on to the next land with them)
     expect(journeys().map((x) => x.land).sort()).toEqual([LAND, 'landb1000003']);
     const kept = disk.get('wizard-sim-journeys-v1');
     k.frame(used(2), 0, false, 30_000); k.frame(used(2), 0, false, 40_000);
@@ -73,8 +73,60 @@ describe('a journey', () => {
   });
   it('that a host leads goes on in the match, and tells what the party has for it', () => {
     const told: unknown[] = [], k = new JourneyKeeper((p) => told.push(p)); k.frame(land(), 0, false, 1);
-    k.match(true, true); k.frame(land(2, 'landb1000002'), 0, true, 10_000);
+    k.match(k.callsIt(true), true, true); k.frame(land(2, 'landb1000002'), 0, true, 10_000);
     expect([journeys().map((x) => x.land), told.length]).toEqual([['landb1000002'], 2]);
+  });
+  it('played together is one journey to everybody: each has one copy, whoever leads the next match, and whoever loses it and comes in again', () => {
+    const host = new JourneyKeeper(), guest = new JourneyKeeper(), theirs = new Map<string, string>();
+    /** In the guest's browser. */
+    const there = <T>(f: () => T): T => { const mine = new Map(disk); disk.clear(); theirs.forEach((v, k) => disk.set(k, v)); const out = f(); theirs.clear(); disk.forEach((v, k) => theirs.set(k, v)); disk.clear(); mine.forEach((v, k) => disk.set(k, v)); return out; };
+    host.frame(land(), 0, false, 1);
+    const [mine] = journeys(), first = host.callsIt(true, mine.id);
+    host.match(first, true, true, mine.id); host.frame(land(2), 0, true, 10_000);
+    there(() => { guest.match(first, true, false); guest.frame(land(2), 1, true, 10_000); });
+    // into the next land; the guest's page is loaded again there
+    const next = host.callsIt(true); expect(next.was).toBe(first.name);
+    host.match(next, true, true); host.frame(land(2, 'landb1000002'), 0, true, 20_000);
+    there(() => { const again = new JourneyKeeper(); again.match(next, true, false); again.frame(land(2, 'landb1000002'), 1, true, 20_000); expect(journeys().map((x) => [x.land, x.me])).toEqual([['landb1000002', 1]]); });
+    // another evening, and the guest leads
+    const later = there(() => { const k = new JourneyKeeper(), m = k.callsIt(true, journeys()[0].id); k.match(m, true, true, journeys()[0].id); return m; });
+    const k = new JourneyKeeper(); k.match(later, true, false); k.frame(land(2, 'landb1000003'), 1, true, 30_000);
+    expect(journeys().map((x) => [x.id, x.land])).toEqual([[mine.id, 'landb1000003']]);
+    expect(k.callsIt(false).was).toBeUndefined();
+  });
+  it('that somebody has taken further without the others stays theirs, and the others\' goes next to it', () => {
+    const k = new JourneyKeeper(); k.match({ name: 's1' }, true, false); k.frame(land(2), 1, true, 1);
+    const [copy] = journeys(); expect([copy.shared, copy.alone]).toEqual(['s1', undefined]);
+    // alone, in a match that the others have left as well as from the menu
+    const later = (s: number): World => { const u = used(2); u.clock[0] += s * 60; packTake(u, 'coin', s > 60 ? 1 : 0); return u; };
+    k.frame(later(20), 1, false, 10_000); const near = new JourneyKeeper(); near.match({ name: 's2', was: 's1', wasAt: 31 * 60 }, true, false);
+    expect([journeys().length, near['id']]).toEqual([1, copy.id]); // (whoever leaves last and looks round still has the one copy)
+    k.frame(later(200), 1, false, 20_000); expect(journeys().map((x) => [x.id, x.alone])).toEqual([[copy.id, 200 * 60]]);
+    const back = { name: 's2', was: 's1', wasAt: 31 * 60 };
+    const n = new JourneyKeeper(); n.match(back, true, false); n.frame(land(2, 'landb1000003'), 1, true, 20_000);
+    expect(journeys().map((x) => x.land).sort()).toEqual([LAND, 'landb1000003']);
+    // with a third friend: that match went on past where these come from
+    disk.clear(); const w = land(2); w.clock[0] += 5 * 60 * 60; const m = new JourneyKeeper(); m.match({ name: 's1' }, true, false); m.frame(w, 1, true, 1);
+    const q = new JourneyKeeper(); q.match(back, true, false); q.frame(land(2, 'landb1000003'), 1, true, 20_000); expect(journeys()).toHaveLength(2);
+  });
+  it('that another match is on doesn\'t end up in the one they were on', () => {
+    const k = new JourneyKeeper(); k.match({ name: 's1' }, true, false); k.frame(land(2), 1, true, 1);
+    k.match({ name: 's2' }, true, false); k.frame(land(2, 'landb1000002'), 1, true, 10_000);
+    expect(journeys()).toHaveLength(2);
+  });
+  it('that comes in from a file while they are on it stays as it came', () => {
+    const k = new JourneyKeeper(); k.frame(land(), 0, false, 1); const [mine] = journeys();
+    expect(k.cameIn()).toBe(false); k.frame(used(), 0, false, 10_000); expect(journeys()).toHaveLength(1);
+    addJourneys([{ ...mine, at: '2099-01-01T00:00:00Z', land: 'landb1000002' }]); expect(k.cameIn()).toBe(true); k.frame(land(), 0, false, 20_000);
+    expect(journeys().map((x) => x.land)).toEqual(['landb1000002']);
+  });
+  it('from a file goes next to those that are here; of one that is in both the later stays, and the next new one lets the oldest go', () => {
+    for (const n of [1, 2, 3]) keepJourney(j(`j${n}`, `2026-12-3${n % 2}T1${n}:00:00Z`));
+    expect(addJourneys([j('j1', '2026-12-29T00:00:00Z'), j('f', '2026-12-28T00:00:00Z'), { v: 9 }, null])).toBe(1);
+    expect(journeys().map((x) => x.id)).toEqual(['j3', 'j1', 'j2', 'f']);
+    keepJourney(j('f', '2027-01-01T00:00:00Z')); expect(journeys()).toHaveLength(4);
+    keepJourney(j('new', '2027-01-02T00:00:00Z')); expect(journeys()).toHaveLength(4);
+    expect([addJourneys('x'), addJourneys(undefined)]).toEqual([0, 0]);
   });
   it('is the one this tab is on where two are in one land', () => {
     keepJourney(j('a', '2026-12-30T10:00:00Z')); keepJourney(j('b', '2026-12-30T11:00:00Z'));

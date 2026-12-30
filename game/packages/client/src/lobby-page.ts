@@ -8,7 +8,9 @@
 import { loadFailed } from './boot-fail';
 import { Ahead } from './lobby-ahead';
 import { SIM_BUILD } from './build-id';
-import { rollLand } from './lands';
+import { journeyWords, journeys } from './journeys';
+import { sharesLands } from './land-share';
+import { askFriends, fetchLand, insteadOf, ownLand, rollLand } from './lands';
 import { ANY_LAND, ANY_WIDE, CHECKPOINT_NAMES, OFFERED, SCENARIOS, isLand, isWide, rolls, scenarioNamed } from './scenario-list';
 import { broadcastBus } from './net/bus';
 import { Room, party } from './net/lobby';
@@ -84,6 +86,7 @@ room.near = loadNear();
 /** Rooms on the same network meet over the signalling server, so not between tabs. It stays up into the match, for a friend who comes late. */
 const near = bus.kind === 'webrtc' ? new Nearby(false, () => draw()) : null;
 const showNear = (): void => near?.show(room.isHost && room.near ? { code: room.code, name: room.nameOf(room.host), count: room.members.length, playing: room.playingIn !== '', build: SIM_BUILD } : null);
+askFriends(sharesLands(room, ownLand));
 let launched = false;
 /** The game's files, fetched while people gather (lobby-ahead.ts). */
 const ahead = new Ahead();
@@ -93,7 +96,7 @@ function launch(scenario: string): void {
   if (launched) return;
   launched = true;
   ahead.stop();
-  party.room = room;
+  party.room = room; party.journey = goingOn && room.isHost && room.pick.journey ? goingOn : '';
   try { history.replaceState(null, '', `${location.pathname}${location.search}#${scenario}`); } catch { /* sandboxed */ }
   party3d?.dispose(); page.remove(); css.remove(); removeEventListener('resize', place);
   void import('./loading-screen').then((m) => m.openAtBoot(), () => undefined);
@@ -200,15 +203,35 @@ const roll = (of: string): void => {
   rolling = true; draw();
   void rollLand(of).then((s) => { rolling = false; if (room.isHost && !room.go && room.pick === before) { rolled = { of, land: s.id }; room.setPick({ scenario: s.id }); } draw(); });
 };
+/** The journey that the host goes on with (Journey.id), while that is what is picked. */
+let goingOn = '';
+/** The host picks a journey: in another land, if its own can't be had any more. */
+function goesOn(id: string, land: string, name: string): void {
+  const before = room.pick;
+  rolling = true; draw();
+  void fetchLand(land).then(() => land, () => insteadOf(land)).then((l) => { rolling = false; if (room.isHost && !room.go && room.pick === before) { goingOn = id; room.setPick(isLand(l) ? { scenario: l, journey: name } : { scenario: l }); } draw(); });
+}
 /** The cards that come first, last first: a wide land and a road nobody has walked, then the game's opening. */
 const FIRST = ['opening', ANY_LAND, ANY_WIDE];
 
 function places(): HTMLElement {
   const box = el('div'), mine = room.isHost;
   const boss = room.nameOf(room.host) || 'The host';
-  box.append(el('h2', '', 'Where to?'));
+  const kept = mine ? journeys() : [];
+  box.append(el('h2', '', kept.length ? 'Continue' : 'Where to?'));
+  // a journey of the host's: everybody goes on in it, and keeps a copy
+  const goOn = (id: string, land: string, name: string, blurb: string): void => {
+    const on = mine ? room.pick.journey !== undefined && goingOn === id : true, c = el('div', `lb-place${on ? ' on' : ''}`), b = button('', '', () => goesOn(id, land, name)), words = el('span');
+    b.dataset.scenario = `journey-${id}`; b.disabled = !mine;
+    words.append(el('b', '', name), blurb); b.append(words); c.append(b); box.append(c);
+  };
+  if (!mine && room.pick.journey !== undefined) goOn('', '', room.pick.journey, `${boss} goes on from where they left it, and you come along.`);
+  if (kept.length) {
+    for (const j of kept) { const { name, blurb } = journeyWords(j); goOn(j.id, j.land, name, blurb); }
+    box.append(el('h2', '', 'Or set out anew'));
+  }
   const card = (s: (typeof OFFERED)[number]): void => {
-    const on = room.pick.scenario === s.id || (isLand(room.pick.scenario) && s.id === (mine && rolled?.land === room.pick.scenario ? rolled.of : isWide(room.pick.scenario) ? ANY_WIDE : ANY_LAND));
+    const on = !room.pick.journey && room.pick.scenario === s.id || (!room.pick.journey && isLand(room.pick.scenario) && s.id === (mine && rolled?.land === room.pick.scenario ? rolled.of : isWide(room.pick.scenario) ? ANY_WIDE : ANY_LAND));
     if (!mine && !on) return;
     const c = el('div', `lb-place${on ? ' on' : ''}`), b = button('', '', () => (rolls(s.id) ? roll(s.id) : room.setPick({ scenario: s.id }))), words = el('span');
     b.dataset.scenario = s.id; b.disabled = !mine;
@@ -307,6 +330,9 @@ room.onChange(() => {
     // the address is the invite: a reload, or a copy of it, comes back to this room
     try { history.replaceState(null, '', location.pathname + location.search.replace(/([?&]join=)[^&]*/, `$1${room.code}`)); } catch { /* sandboxed */ }
   }
+  if (!room.isHost) goingOn = '';
+  // (the host who picked a journey has left, and it is theirs)
+  else if (room.pick.journey !== undefined && !goingOn && !room.go) { room.setPick({ scenario: 'opening' }); return; }
   if (room.go) launch(room.pick.scenario); else draw();
   if (room.status === 'in') ahead.want(scenarioNamed(room.pick.scenario)?.room);
 });

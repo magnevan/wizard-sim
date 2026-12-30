@@ -13,6 +13,8 @@ export interface Bus {
   /** This page's id on the bus (the room's peer label, or a random one for BroadcastChannel). */
   readonly self: string;
   emit(topic: string, data: unknown): void;
+  /** To one page alone (WebRTC). */
+  tell?(peer: string, topic: string, data: unknown): void;
   /** Hear a topic; the returned function stops hearing it. */
   on(topic: string, fn: (data: unknown, from: string) => void): () => void;
   /** Hear that a page we were connected to is gone (only a bus that can tell: WebRTC). */

@@ -161,6 +161,10 @@ export function webrtcBus(): RtcBus {
         for (const p of parts) { try { c.send(p); } catch { /* dropped: whoever needs it asks again */ } }
       }
     },
+    tell(to, topic, data) {
+      const c = conns.get(to);
+      if (c?.open) for (const p of inParts({ t: topic, d: data }, partId++)) { try { c.send(p); } catch { /* dropped: it is asked for again */ } }
+    },
     on: (topic, fn) => subscribe(handlers, topic, fn),
     onLeave: (fn) => { leavers.push(fn); },
     reach,

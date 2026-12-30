@@ -23,15 +23,18 @@ const KEY = 'wizard-sim-save-v1';
 
 /** The save, if there is one and it still names a campaign chapter. Storage can be missing (private windows): then none. */
 export function loadSave(): Save | null {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return null;
-    const s = JSON.parse(raw) as Save;
-    const sc = scenarioById(s?.scenario);
-    if (s?.v !== 1 || sc?.kind !== 'campaign' || typeof s.checkpoint !== 'string') return null;
-    onRoute(s.party);
-    return s;
-  } catch { return null; }
+  try { return saveOf(JSON.parse(localStorage.getItem(KEY) ?? 'null')); } catch { return null; }
+}
+function saveOf(v: unknown): Save | null {
+  const s = v as Save | null, sc = scenarioById(s?.scenario);
+  if (s?.v !== 1 || sc?.kind !== 'campaign' || typeof s.checkpoint !== 'string') return null;
+  onRoute(s.party);
+  return s;
+}
+/** A save from a file, if it is further along than the one that is here. */
+export function addSave(v: unknown): boolean {
+  const s = saveOf(v), sc = s && scenarioById(s.scenario);
+  return !!s && !!sc && writeSave(sc, s.checkpoint, s.party ?? undefined);
 }
 
 /**

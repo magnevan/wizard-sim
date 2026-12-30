@@ -14,7 +14,8 @@ export const cleanName = (s: string): string => s.replace(/[\u0000-\u001f\u007f\
 
 export interface Member { id: string; name: string }
 /** Where the room is headed: a scenario, and the checkpoint to start it at (none: its beginning). */
-export interface Pick { scenario: string; at?: string }
+export interface Pick { scenario: string; at?: string; /** The name of the journey they go on with there, for the others to read. */ journey?: string }
+const JOURNEY_MAX = 60;
 
 /** Every page, once a second: I'm here. `playing`: the sim room my match is in, or '' when I'm not in one. */
 export interface HiMsg { t: 'hi'; code: string; name: string; build: string; playing: string }
@@ -40,10 +41,10 @@ export function parseRoom(raw: unknown): RoomMsg | null {
   if (t !== 'state') return null;
   const { members, pick } = raw;
   if (!Array.isArray(members) || !members.length || members.length > MAX_MEMBERS || !members.every(member)) return null;
-  if (!isObj(pick) || !str(pick.scenario) || !(pick.at === undefined || str(pick.at)) || typeof raw.go !== 'boolean' || !str(raw.playing)) return null;
+  if (!isObj(pick) || !str(pick.scenario) || !(pick.at === undefined || str(pick.at)) || !(pick.journey === undefined || str(pick.journey, JOURNEY_MAX)) || typeof raw.go !== 'boolean' || !str(raw.playing)) return null;
   return {
     t, code, go: raw.go, playing: raw.playing, near: raw.near === true, members: members.map((m) => ({ id: m.id, name: cleanName(m.name) })),
-    pick: pick.at === undefined ? { scenario: pick.scenario } : { scenario: pick.scenario, at: pick.at as string },
+    pick: { scenario: pick.scenario, ...(pick.at !== undefined && { at: pick.at as string }), ...(pick.journey !== undefined && { journey: pick.journey as string }) },
   };
 }
 

@@ -209,5 +209,5 @@ export class Room {
   }
 }
 
-/** The room this page came through, handed from the lobby page to the game (main3d.ts) in the same page. */
-export const party: { room: Room | null } = { room: null };
+/** The room this page came through, and the journey its host goes on with (Journey.id), handed from the lobby page to the game (main3d.ts) in the same page. */
+export const party: { room: Room | null; journey: string } = { room: null, journey: '' };

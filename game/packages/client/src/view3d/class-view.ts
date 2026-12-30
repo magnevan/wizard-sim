@@ -109,12 +109,20 @@ function grows(cold: boolean, mat: THREE.Material): THREE.Group {
   return g;
 }
 /** Where the crystal comes up out of the floor: points of it that nobody has sawn yet, leaning away from it on the sides he doesn't stand at. */
-function foot(mat: THREE.MeshStandardMaterial): THREE.Group {
-  const g = new THREE.Group(), N = 11; mat.flatShading = true; mat.emissive.set('#d9721e'); mat.emissiveIntensity = 0.45;
+function foot(mat: THREE.MeshStandardMaterial, chalk: THREE.Material, block0: THREE.BufferGeometry): THREE.Group {
+  const g = new THREE.Group(), N = 11, lump = block(), flat0 = block0.toNonIndexed().attributes.uv;
+  // (they wear a piece of the block's own picture, whose sheet is empty between its sides: its largest triangle)
+  let big = 0, most = 0; const uv = (n: number): THREE.Vector2 => new THREE.Vector2(flat0.getX(n), flat0.getY(n));
+  for (let n = 0; n < flat0.count; n += 3) { const area = Math.abs(uv(n + 1).sub(uv(n)).cross(uv(n + 2).sub(uv(n)))); if (area > most) { most = area; big = n; } }
+  const o = uv(big), e1 = uv(big + 1).sub(o), e2 = uv(big + 2).sub(o);
   for (let k = 0; k < N; k++) {
     const a = -2.1 + 4.2 * (k / (N - 1)) + 0.25 * (hash(k) - 0.5), off = 0.98 + 0.26 * hash(k + 4), high = 0.75 + 1.3 * hash(k * 3 + 1), wide = 0.15 + 0.13 * hash(k + 9), lean = 0.22 + 0.3 * hash(k + 2);
-    const m = new THREE.Mesh(new THREE.LatheGeometry([[wide * 0.85, -0.2], [wide, high * 0.72], [0.01, high]].map(([r, y]) => new THREE.Vector2(r, y)), 6), mat);
+    const m = new THREE.Mesh(new THREE.LatheGeometry([[wide * 0.9, -0.9], [wide * 0.95, 0], [wide, high * 0.72], [0.01, high]].map(([r, y]) => new THREE.Vector2(r, y)), 6), mat), p = m.geometry.attributes.position;
+    const t = m.geometry.attributes.uv; for (let n = 0; n < t.count; n++) { const a1 = 0.1 + 0.35 * t.getX(n), a2 = 0.1 + 0.35 * t.getY(n); t.setXY(n, o.x + e1.x * a1 + e2.x * a2, o.y + e1.y * a1 + e2.y * a2); }
+    // (dark where it comes out of the floor, clear at the point)
+    m.geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: p.count * 3 }, (_, n) => 0.45 + 0.75 * Math.max(0, p.getY(Math.floor(n / 3)) / high)), 3));
     m.position.set(Math.cos(a) * off, 0, Math.sin(a) * off); m.rotation.set(Math.sin(a) * lean, 0, -Math.cos(a) * lean); m.castShadow = true; m.raycast = () => {}; g.add(m);
+    const c = new THREE.Mesh(lump, chalk), size = 0.16 + 0.2 * hash(k + 6); c.position.set(Math.cos(a + 0.19) * (off + 0.28), size * 0.3, Math.sin(a + 0.19) * (off + 0.28)); c.rotation.set(0, k * 1.9, 0); c.scale.setScalar(size); c.castShadow = c.receiveShadow = true; c.raycast = () => {}; g.add(c);
   }
   return g;
 }
@@ -193,7 +201,7 @@ export class ClassView {
     const load = (url: string, use: (s: THREE.Group) => void): void => { void modelLoader().loadAsync(url).then(({ scene }) => { scene.traverse((o) => { o.raycast = () => {}; const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; moodLit(m.material as THREE.Material); } }); use(scene); }).catch((e) => console.warn(`no ${url} to draw`, e)); };
     const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number, shadow = true): THREE.InstancedMesh => { const q = new THREE.InstancedMesh(g, m, n); q.count = 0; q.frustumCulled = false; q.castShadow = q.receiveShadow = shadow; q.raycast = () => {}; this.group.add(q); return q; };
     const lit = (color: string, roughness = 0.9, metalness = 0): THREE.MeshStandardMaterial => { const m = new THREE.MeshStandardMaterial({ color, roughness, metalness }); moodLit(m); return m; };
-    load(crystalUrl, (s) => { for (let k = 0; k < 4; k++) { const o = s.getObjectByName(`state-${k}`)!; this.states.push(o); this.crystal.add(o); } const slab = s.getObjectByName('slice')!; for (let k = 0; k < 3; k++) { const o = slab.clone(); this.slabs.push(o); this.crystal.add(o); }  const mat = new Set<THREE.MeshStandardMaterial>(); this.crystal.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) mat.add(m); }); for (const m of mat) { m.emissiveMap = m.map; m.emissive.set('#ff9a3c'); m.emissiveIntensity = 0.75; m.roughness = 0.25; } this.crystal.add(foot(lit('#c9742c', 0.2))); });
+    load(crystalUrl, (s) => { for (let k = 0; k < 4; k++) { const o = s.getObjectByName(`state-${k}`)!; this.states.push(o); this.crystal.add(o); } const slab = s.getObjectByName('slice')!; for (let k = 0; k < 3; k++) { const o = slab.clone(); this.slabs.push(o); this.crystal.add(o); }  const mat = new Set<THREE.MeshStandardMaterial>(); this.crystal.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; if (m) mat.add(m); }); for (const m of mat) { m.emissiveMap = m.map; m.emissive.set('#ffb655'); m.emissiveIntensity = 0.6; m.color.set('#f2e6b8'); m.roughness = 0.25; } const raw = ([...mat][0]).clone(); raw.flatShading = true; raw.vertexColors = true; raw.emissiveIntensity = 0.4; moodLit(raw); const chalk = lit('#efe5d3', 0.98); chalk.vertexColors = true; this.crystal.add(foot(raw, chalk, (this.states[0] as THREE.Mesh).geometry)); });
     load(staffUrl, (s) => { const whole = s.getObjectByName('whole')!, top = s.getObjectByName('top')!, bottom = s.getObjectByName('bottom')!; this.staff.add(whole); this.halves.add(top, bottom); });
     load(sawUrl, (s) => this.saw.add(s)); load(timetableUrl, (s) => this.board.add(s)); load(bellUrl, (s) => this.swings.add(s));
     // (one stand and one cut block for both; what still grows out of it is its element's: smooth swells for Water, thin points for Cold)

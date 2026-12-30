@@ -30,6 +30,7 @@ const SHAPES: Partial<Record<number, readonly [from: number, to: number, r: numb
   [ARCH.stag]: [0.9, 2.2, 1.3],
   [ARCH.wolf]: [0.7, 1.3, 0.7], [ARCH.greyWolf]: [0.7, 1.3, 0.7],
   [ARCH.iceWall]: [1.1, 2.6, 0.9],
+  [ARCH.mirror]: [0.6, 3.4, 1.35],
   [ARCH.yoke]: [3.2, 7, 2.3],
   [ARCH.yokeRoot]: [0.4, 1.6, 0.9],
   [ARCH.fern]: [0.2, 1.4, 0.8],

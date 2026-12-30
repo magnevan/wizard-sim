@@ -26,6 +26,7 @@ export const ROOM_META = {
   lake: { w: 160, h: 100, hash: 0x52f8a511 },
   oath: { w: 86, h: 118, hash: 0x2477f83f },
   opening: { w: 746, h: 466, hash: 0xba1e8b7e },
+  pit: { w: 80, h: 80, hash: 0xbe9b84f0 },
   portals: { w: 64, h: 44, hash: 0x0a7ede04 },
   practice: { w: 54, h: 40, hash: 0x44c98cef },
   sledge: { w: 92, h: 96, hash: 0xcca2f03c },

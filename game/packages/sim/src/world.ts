@@ -29,6 +29,7 @@ import type { Stag } from './stag';
 import type { Lake } from './lake';
 import type { Landlord } from './landlord';
 import type { Sledge } from './sledge';
+import type { Sun } from './sun';
 import type { Buckets } from './buckets';
 import type { Carter } from './carter-state';
 import { withCarter } from './carter-road';
@@ -424,9 +425,9 @@ export const EV = {
   /** Notes from the old stones (stag.ts): the lamp at (x, y) caught (`amount` 1) or went out (0); the stag got up from (x, y) for round `amount`. */
   glow: 66, stagRound: 67,
   /** Notes from the lake (lake.ts): shape `amount` (DRY) opens or closes, from (x, y) to (x2, y2); an arm at (x, y) begins to turn (`amount` 1) or stops (0). */
-  lakeOpens: 90, lakeCloses: 91, lakeArm: 92,
+  lakeOpens: 92, lakeCloses: 93, lakeArm: 94,
   /** Notes from the Landlord (landlord.ts), at (x, y): the bell before a wave, the wave piles up, an arm lays him bare; he takes the arm, the square floods; bubbles, he climbs out, sweeps, drops in; the arm slips from him, lies there; he is beaten. */
-  lakeBell: 93, lakeWave: 94, lakeBares: 95, lakeArmTorn: 96, lakeFloods: 97, lakeBubbles: 98, lakeClimbs: 99, lakeSweep: 100, lakeDrops: 101, lakeArmSlips: 102, lakeArmFalls: 103, lakeBeaten: 104,
+  lakeBell: 95, lakeWave: 96, lakeBares: 97, lakeArmTorn: 98, lakeFloods: 99, lakeBubbles: 100, lakeClimbs: 101, lakeSweep: 102, lakeDrops: 103, lakeArmSlips: 104, lakeArmFalls: 105, lakeBeaten: 106,
   /**
    * Notes from the war (sledge.ts, buckets.ts), at (x, y): a bucket is thrown, or poured out (`amount` 1); side `amount` of the ice cracks, is
    * gone, stands again; the wagon starts down; the gate is rammed (`amount`: what it still stands, -1: too slow to count); the wagon falls to pieces; the warlord swings.
@@ -434,6 +435,11 @@ export const EV = {
   bucket: 76, iceCracks: 77, iceOpens: 78, iceCloses: 79, sledgeGoes: 80, gateRammed: 81, sledgeBreaks: 82, lordSwings: 83,
   // doors.ts: one catches fire, burns out, falls; forks thrust. oath-king.ts: the ring opens, is shoved back, and the king's horn; oath-sword.ts: he blows it for the hands
   doorCatches: 68, doorAsh: 69, doorFalls: 70, forks: 71, ringOpens: 72, shoved: 73, kingHorn: 74, kingCalls: 75,
+  /**
+   * Notes from the spare sun (sun.ts), at (x, y): mirror `amount` breaks, is set up again; light is about to come down, or, with `amount` 1, he reaches for
+   * the pit's; it comes down; he holds the pit's light; it is taken from him; body `who` throws off his hood (`amount`: what he was); the lid lies shut.
+   */
+  mirrorBreaks: 84, mirrorUp: 85, sunMark: 86, sunFalls: 87, sunHeld: 88, sunBlind: 89, hoodOff: 90, lidCloses: 91,
 } as const;
 
 /** What a dispel found (EV.dispel's `amount`). */
@@ -1027,6 +1033,8 @@ export interface World {
   landlord: Landlord | null;
   /** The warlord's wagon of ice (sledge.ts), and goblins with buckets (buckets.ts). */
   sledge: Sledge | null;
+  /** The high priest, his mirrors and his pit (sun.ts). */
+  sun: Sun | null;
   buckets: Buckets | null;
   /** The deer beside the roads of the lamps' land (road-deer.ts). */
   deer: RoadDeer | null;
@@ -1330,7 +1338,7 @@ export function createWorldWith(mode: Mode, seed: number, players: number, opts:
       els: u8(MAX_DEVICES * N_EL), timer: i32(MAX_DEVICES), life: i32(MAX_DEVICES), charges: u8(MAX_DEVICES), phase: f64(MAX_DEVICES),
       heal: u8(MAX_DEVICES), look: u8(MAX_DEVICES), born: i32(MAX_DEVICES), chan: i32(MAX_DEVICES),
     },
-    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
+    run: null, battery: null, yard: null, inf: null, ambush: null, road: null, guide: null, gate: null, garden: null, drum: null, bout: null, flame: null, wilds: null, lengths: null, trip: null, folk: null, pack: null, items: null, night: null, tired: null, moment: null, ice: null, lamp: null, floes: null, rafts: null, quarry: null, basin: null, yardFire: null, carry: null, ox: null, yoke: null, stag: null, lake: null, landlord: null, sledge: null, sun: null, buckets: null, deer: null, wolves: null, watch: null, carter: null, doors: null, oath: null, wagons: null, bend: null, runners: null, mainGate: null, harbor: null, chase: null, talk: null, magic: null, ring: null, court: null, home: null, day: null, teach: null, party: mode.campaign ? newParty(opts.party) : null,
     cheats: { flags: u8(MAX_SEATS), runes: new Int8Array(MAX_SEATS * N_EL) },
     events: [], order: [],
   };

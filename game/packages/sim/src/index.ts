@@ -126,6 +126,8 @@ export * from './lake';
 export * from './landlord';
 export * from './sledge';
 export { SLEDGE_ROOM } from './sledge-room';
+export * from './sun';
+export { PIT_ROOM } from './pit-room';
 export { WAR, armyNow, fortFight, inWar, nearWar, warSite } from './war';
 export { TARN } from './tarn';
 export { BUCKET, BUCKET_DOES, bucketNow, isBucketer, type BucketNow } from './buckets';

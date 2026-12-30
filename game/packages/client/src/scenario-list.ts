@@ -50,6 +50,7 @@ export const SCENARIOS: readonly Scenario[] = [
   { id: 'stag', name: 'The white stag', blurb: 'A herd of smoke runs round the old stones at night. Get the stag to hit one.', room: 'stag', kind: 'test' },
   { id: 'lake', name: 'The Landlord of the lake', blurb: 'A village under a lake. Turn the brass arm: the water opens where it points.', room: 'lake', kind: 'test' },
   { id: 'sledge', name: 'The wagon of ice', blurb: 'A goblin warlord slides at the gate behind ice. Open it, and mind the buckets.', room: 'sledge', kind: 'test' },
+  { id: 'pit', name: 'The spare sun', blurb: 'A high priest nothing can hurt while light falls on him. Three mirrors throw it.', room: 'pit', kind: 'test' },
   { id: 'oath', name: 'The king behind his doors', blurb: 'The dead carry doors for shields, and a king walks for the way out behind them.', room: 'oath', kind: 'test' },
   { id: 'portals', name: 'Glass and portals', blurb: 'Magic that goblins hold: glass, portals, and casters of each element.', room: 'portals', kind: 'test' },
   { id: 'trip', name: 'A trip through the wilds', blurb: 'The first road, always the same: a camp, a dark town, a village.', room: 'trip', kind: 'test' },
@@ -93,6 +94,7 @@ export const CHECKPOINT_NAMES: Readonly<Record<string, readonly { id: string; na
   lake: [{ id: 'church', name: 'The church' }, { id: 'dropped', name: 'The arm on the ground' }, { id: 'calm', name: 'Only the lake' }],
   stag: [{ id: 'wolves', name: 'The wolves' }, { id: 'broken', name: 'The broken stones' }],
   sledge: [{ id: 'wagon', name: 'The wagon' }, { id: 'foot', name: 'The warlord on foot' }],
+  pit: [{ id: 'last', name: 'The last mirror' }, { id: 'edge', name: 'At the edge of the pit' }],
   oath: [{ id: 'king', name: 'The king, two knights' }, { id: 'king-5', name: 'The king, all five knights' }],
   trip: [{ id: 'cutters', name: 'The woodcutters' }, { id: 'camp', name: 'The camp in the woods' }, { id: 'ambush', name: 'The cart on the road' }, { id: 'town', name: 'The shadow town' }, { id: 'village', name: 'The last of the road' }],
   opening: [

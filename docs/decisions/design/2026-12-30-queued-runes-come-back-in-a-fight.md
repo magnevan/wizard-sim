@@ -7,7 +7,7 @@ topic: Runes and economy
 
 **Decision.** In a fight, the runes in your queue come back before you cast them, so a prepared spell you hold no longer stops your regen. Outside a fight they stay away until the cast, as before. It waits for the user to have played it.
 
-*You are fighting* for 5 seconds (`RUNES.fightFor`; Tune, "Runes") after you and an enemy last hit each other, also when armour, a guard or your own wall stops the blow. A turret's hits are its owner's. Healing a friend who is fighting counts, for as long as that friend is. Hitting yourself, a friend or a practice dummy doesn't.
+*You are fighting* for 5 seconds (`RUNES.fightFor`; Tune, "Runes") after you and an enemy last hit each other, also when armour, a guard, your own wall or your ward on a friend meets the blow. A turret's hits are its owner's. Healing a friend who is fighting counts, for as long as that friend is. Hitting yourself, a friend or a practice dummy doesn't.
 
 **Why.** The user: "The thing I want to avoid is making optimal gameplay such that you run around with as many runes as possible queued for a double burst. But in combat I think I also don't want you to be punished for sticking to a few runes (at least in terms of regen, there are other downsides)." And: "Maybe the simple version would just be that in-combat, runes can regen behind a queued cast?"
 

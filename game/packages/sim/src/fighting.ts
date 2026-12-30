@@ -1,5 +1,5 @@
 /**
- * Whether a wizard is fighting: for RUNES.fightFor seconds after they and an enemy last hit each other (also a blow that armour, a guard or their own wall stops), or
+ * Whether a wizard is fighting: for RUNES.fightFor seconds after they and an enemy last hit each other (also a blow that armour, a guard, their own wall or their ward on a friend meets), or
  * after they healed a friend who was fighting. Runes in the queue come back only then (structures.ts poolCap), and Concentration comes back slower (cast.ts). A turret's hits are its owner's. It is not
  * quiet.ts's question: an enemy who stands near and hasn't been met is no fight, or a queue could be filled up again beside a camp.
  * why: design/2026-12-30-queued-runes-come-back-in-a-fight, design/2026-12-30-one-test-for-a-fight

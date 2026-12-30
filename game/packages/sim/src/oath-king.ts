@@ -264,7 +264,7 @@ function wardTakes(w: World, points: number, dearer: number): boolean {
   const i = w.oath!.state[S.allies] - 1, held = points + dearer * w.oath!.state[S.helped];
   const by = i < 0 ? [] : whoCanPay(w, wardsOn(w, i, WARD.ward).map((k) => w.seats.wardBy[k]), held);
   if (!by.length) return false;
-  payWards(w, [{ on: i, a: { points: 0, by }, held, got: 0 }]); w.oath!.state[S.helped]++;
+  payWards(w, [{ on: i, a: { points: 0, by }, held, got: 0 }], w.oath!.state[S.king] - 1); w.oath!.state[S.helped]++;
   w.bodies.lastHit[i] = w.clock[0]; // (it flashes, as at a blow)
   return true;
 }

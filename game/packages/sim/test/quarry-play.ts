@@ -64,6 +64,8 @@ function leads(w: World, i: number, h: Hands, near: readonly [number, number], c
   if (!b.frozen[t] && d(i) < 9.5 && clear(t)) {
     if (!b.wet[t] && gone(t) < 7 && (onSlab(w, t) || b.chill[t] < 0.25) && rune(w, i, EL.water) >= 1) { begin(h, EL.water, BTN.area, whole); return at; }
     if (b.wet[t] && onSlab(w, t) && rune(w, i, EL.cold) >= 1) { begin(h, EL.cold, BTN.area, whole); return at; }
+    // two of them could lead a soaked brute round and round beside the slab with every rune full: he gets Lightning there
+    if (few && b.wet[t] && !onSlab(w, t) && gone(t) < 7 && rune(w, i, EL.water) >= 1 && rune(w, i, EL.lightning) >= 1) { begin(h, EL.lightning, BTN.area, 6); return at; }
   }
   if (near[0] !== t && b.arch[near[0]] !== ARCH.brute) {
     if (near[1] < 1.9 && w.clock[0] % 24 < 5) return { ...aimAt(w, i, b.x[near[0]], b.y[near[0]]), buttons: BTN.force };

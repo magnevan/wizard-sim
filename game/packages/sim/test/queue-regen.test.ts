@@ -101,6 +101,16 @@ describe('runes behind a queued spell', () => {
     expect(fighting(w, 0)).toBe(true);
   });
 
+  it('come back while your ward on a friend takes an enemy\'s blows', () => {
+    const b = w.bodies;
+    b.x[1] = b.x[0] + 3; b.y[1] = b.y[0];
+    const at = { aimX: 3 * 32, aimY: 0 };
+    tick(1, { ...at, press0: elementId('shield') }); tick(1, { ...at, buttons: BTN.self }); tick(40, at);
+    expect([wardsOn(w, 1, WARD.ward).length, fighting(w, 0)]).toEqual([1, false]);
+    strike(w, foe, 1, 5, 0, 1, 0);
+    expect(fighting(w, 0)).toBe(true);
+  });
+
   it('are gone once you stop fighting, also with another enemy near: the next fight starts with full pools at most', () => {
     queue('fire', 'fire', 'fire');
     for (let k = 0; k < 4; k++) { hitFoe(); tick(T(2)); }

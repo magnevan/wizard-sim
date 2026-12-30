@@ -25,7 +25,7 @@ import { marker, taleEnded, type FolkLine } from './folk';
 import { len } from './geom';
 import type { Mode, Rest } from './mode';
 import { allDown } from './sink';
-import { spawnAlly, spawnEnemy } from './spawn';
+import { spawnEnemy } from './spawn';
 import { surfAt } from './surfaces';
 import { atan2Turns } from './trig';
 import { STOPS, STOP_PHASE, STOP_SLOTS } from './trip-stops';
@@ -99,13 +99,19 @@ function pass(w: World): Pass {
 }
 /** The Cook's own site on a land, for whoever draws his place. */
 export const cookSite = (w: World): BellSite => pass(w).cook;
+/** Is it over at the stronghold, with nobody of it left there? Then its gate lies broken and its tower is down. */
+export const cookOver = (w: World): boolean => inBell(w) && !!q(w)[L.over];
+/** Do the Cook's people stand at the stronghold? */
+export const cookThere = (w: World): boolean => !w.trip || !!q(w)[L.laid];
 /** The place whose links the party has before it, from 1 on; 0: the stronghold, or none. */
 const placeNow = (w: World): number => (w.bell!.state[S.phase] === BELL_PHASE.land ? w.bell!.state[S.place] : 0);
 /** Whose links are in hand: the Cook's, or the place's the party is at. */
 export const landSite = (w: World): BellSite => pass(w).places[placeNow(w) - 1] ?? pass(w).cook;
 /** Every arch on the land: where, and whether its link is wrapped. For whoever draws them. */
 export function archesAll(w: World): { id: string; k: number; x: number; y: number; wrapped: boolean; now: boolean }[] {
-  const out: { id: string; k: number; x: number; y: number; wrapped: boolean; now: boolean }[] = [], at = placeNow(w);
+  const out: { id: string; k: number; x: number; y: number; wrapped: boolean; now: boolean }[] = [];
+  if (!inBell(w)) return out;
+  const at = placeNow(w);
   pass(w).places.forEach((site, p) => site?.arches.forEach((a, k) => out.push({ id: LINKED[p], k, x: a.x, y: a.y, wrapped: k === 0 && isWrapped(w, p + 1), now: at === p + 1 })));
   return out;
 }
@@ -251,6 +257,8 @@ function getsUp(w: World): void {
 
 // ---- let him finish
 
+/** Where it stands at its pot, from it: behind it as it is seen, so that the pot is before its mouth. */
+const EATS = { x: 2.2, y: -2.1 } as const;
 const supperOn = (w: World): boolean => q(w)[L.pot] === POT.eaten;
 /** Those who come for the pot while it eats. */
 function theirs(w: World): number[] { return standing(w, STOP[P.trollhollow - 1]); }
@@ -278,7 +286,7 @@ function tickSupper(w: World): void {
     return;
   }
   if (n[L.pot] !== POT.eaten || st[S.does] !== TROLL.eats) return;
-  if (!n[L.eaten]) { if (goes(w, i, pot.x + 1.9, pot.y - 0.9, BELL.troll.hurries) > 0.5 && st[S.dt] < T(9)) return; n[L.eaten] = Math.max(1, n[L.ate]); note(w, EV.supperOn, pot.x, pot.y, 0, i); }
+  if (!n[L.eaten]) { if (goes(w, i, pot.x + EATS.x, pot.y + EATS.y, BELL.troll.hurries) > 0.5 && st[S.dt] < T(9)) return; n[L.eaten] = Math.max(1, n[L.ate]); note(w, EV.supperOn, pot.x, pot.y, 0, i); }
   turns(w, i, pot.x, pot.y, 1);
   const t = ++n[L.eaten], k = n[L.lots];
   if (k < of.lots.length && t >= T(of.lots[k])) {
@@ -334,11 +342,13 @@ function tickTub(w: World): void {
   const n = q(w), { tub } = pass(w), i = n[L.tub] - 1;
   if (!tub || !taleEnded(w)) return;
   const d = off(w, tub.x, tub.y);
-  if (i < 0 && d < BELL_LAND.tub) n[L.tub] = spawnAlly(w, ARCH.bellTroll, tub.x, tub.y, { face: 0.2 }) + 1;
+  if (i < 0 && d < BELL_LAND.tub) n[L.tub] = spawnEnemy(w, ARCH.bellTroll, tub.x, tub.y, { face: 0.2 }) + 1;
   else if (i >= 0 && d > BELL_LAND.tub + 10) { w.bodies.kind[i] = KIND.none; n[L.tub] = 0; }
 }
 /** The body of the one that sleeps by the washtub, or -1. */
 export const trollRests = (w: World): number => (inBell(w) ? q(w)[L.tub] - 1 : -1);
+
+const atTub = (w: World, i: number): boolean => q(w)[L.tub] === i + 1;
 
 function tickLand(w: World): void {
   const n = q(w), st = w.bell!.state;
@@ -474,11 +484,11 @@ export function withBell(m: Mode): Mode {
     director: (w) => { m.director(w); if (inBell(w)) tickLand(w); },
     pools: (w) => [...(m.pools?.(w) ?? []), ...(w.bell ? [w.bell] : [])],
     share: (w, i, src, els, at, scale, spell) => (w.bell ? bellTakes(w, i) : 1) * (m.share?.(w, i, src, els, at, scale, spell) ?? 1),
-    unhurt: (w, i) => (!!w.bell && i >= MAX_SEATS && (cookShut(w, i) || trollShut(w, i) || lies(w, i))) || (m.unhurt?.(w, i) ?? false),
+    unhurt: (w, i) => (!!w.bell && i >= MAX_SEATS && (cookShut(w, i) || trollShut(w, i) || lies(w, i) || atTub(w, i))) || (m.unhurt?.(w, i) ?? false),
     struck: (w, src, i, o) => (w.bell ? blowsAtBell(w, src, i, o) : undefined) ?? m.struck?.(w, src, i, o),
-    noFreeze: (w, i) => (!!w.bell && (isTroll(w, i) || isPlace(w, i))) || (m.noFreeze?.(w, i) ?? false),
+    noFreeze: (w, i) => (!!w.bell && (isTroll(w, i) || isPlace(w, i) || atTub(w, i))) || (m.noFreeze?.(w, i) ?? false),
     spares: (w, i) => (!!w.bell && (isTroll(w, i) || isCook(w, i) || (watchman(w, i) >= 0 && q(w)[L.wakes] >= 0))) || (m.spares?.(w, i) ?? false),
-    planted: (w, i) => (!!w.bell && (isTroll(w, i) || q(w)[L.tub] === i + 1)) || (m.planted?.(w, i) ?? false),
+    planted: (w, i) => (!!w.bell && (isTroll(w, i) || atTub(w, i))) || (m.planted?.(w, i) ?? false),
     onSpawn: (w, i) => { m.onSpawn?.(w, i); if (w.bell) { bellForgets(w, i); if (q(w)[L.tub] === i + 1) q(w)[L.tub] = 0; } },
     enemies: {
       ...m.enemies,

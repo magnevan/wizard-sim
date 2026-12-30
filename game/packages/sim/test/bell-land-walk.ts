@@ -3,7 +3,7 @@
  * each of them asks for. They call the troll off the storehouse, let him finish his supper, and go up to the gate. For bell-land.test.ts and for the
  * lands dealt when the game is published (scripts/deal-lands.mjs).
  */
-import { BELL_PHASE, BELL_SPOT, KIND, MAX_SEATS, NO_INPUT, POT, STOPS, STOP_PHASE, archesAll, createWorld, devBell, markerOf, potNow, step, stopPhase, stopsNow, taleEnded, trollFed, trollNow, TROLL, watchmanLies, type Room, type World } from '../src';
+import { BELL_PHASE, BELL_SPOT, KIND, MAX_SEATS, NO_INPUT, POT, STOPS, STOP_PHASE, archesAll, createWorld, devBell, markerOf, potNow, setTired, step, stopPhase, stopsNow, taleEnded, trollFed, trollNow, TROLL, watchmanLies, type Room, type World } from '../src';
 import { bellOnce, party } from './bell-party';
 import { byRoad } from './furrow-walk';
 import { Walker } from './oath-land-walk';
@@ -15,7 +15,7 @@ export interface BellWalked { ended: boolean; why: string; secs: number; places:
 const off = (a: Pt, b: Pt): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /** The places of the story on this land in the order a party meets them that goes to the nearest next one, and the Cook last. `skip`: those it walks by; `only`: just these, and not the Cook; `hungry`: it goes to the Cook without feeding the troll. */
-export function playBell(id: Room, seats = 1, o: { seed?: number; skip?: readonly string[]; only?: readonly string[]; hungry?: boolean; /** Straight to the Cook, with the troll fed or not. */ cook?: 'fed' | 'hungry'; watch?: (w: World, what: string) => void } = {}): BellWalked {
+export function playBell(id: Room, seats = 1, o: { seed?: number; skip?: readonly string[]; only?: readonly string[]; hungry?: boolean; /** Straight to the Cook, with the troll fed or not. */ cook?: 'fed' | 'hungry'; /** How tired it goes up to the gate. */ tired?: number; watch?: (w: World, what: string) => void } = {}): BellWalked {
   const w = createWorld(o.seed ?? 3, seats, { room: id, dummies: false }), b = w.bodies, p = new Walker(w, o.watch), out: BellPlace[] = [], t0 = w.clock[0], at = (m: string): Pt => { const q = markerOf(w.def, m)!; return [q.x, q.y]; };
   p.spares = (i) => watchmanLies(w, i) || i === trollNow(w)?.i;
   const skip = ['hold', 'vigil', 'apiary', ...(o.skip ?? []), 'stronghold', ...(o.hungry ? ['trollpot', 'trollhollow'] : [])], left = stopsNow(w).map((s) => STOPS[s.k]).filter((s) => s.at && !s.id.startsWith('calm') && !skip.includes(s.id) && (!o.only || o.only.includes(s.id))).map((s) => s.id);
@@ -64,6 +64,8 @@ export function playBell(id: Room, seats = 1, o: { seed?: number; skip?: readonl
   if (o.only) return done('');
   const gate = at('cook-gate'), f0 = p.falls;
   if (!goTo([gate[0], gate[1] + 18], 4, () => false, 'stronghold')) return done(`the gate isn't reached from ${me().map(Math.round)}`);
+  // (they have made camp below the gate: it takes runes that come back as they should)
+  setTired(w, o.tired ?? 0);
   const from = w.clock[0], team = party(); let again = 0, was = 0, best = 0;
   for (let n = 0; n < 60 * 1200 && !taleEnded(w); n++) {
     if (w.bell!.state[0] === BELL_PHASE.land || off(me(), gate) > 60) { if (!goTo([gate[0], gate[1] + 18], 4, () => false, 'stronghold')) return done('the way back to the gate'); }

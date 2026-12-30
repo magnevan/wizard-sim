@@ -36,12 +36,13 @@ const opens = (x, y) => 'YG'.includes(ROOM.corners[Math.round(y / ROOM.G + GATE[
 /** u from (x, y) to the nearest open ground of the room, 12 at the most. */
 const inRock = (x, y) => { for (let r = 0; r <= 12; r += 2) for (let a = 0; a < (r ? 16 : 1); a++) if (opens(x + Math.cos(a * 0.3927) * r, y + Math.sin(a * 0.3927) * r)) return r; return 12; };
 /** Is this the mountain round it, where nobody walks? The ways into the field from its sides are open on to the land; the two behind the yard end in the rock. */
-export const strongShut = (x, y) => y < ROCK.foot && Math.hypot(x, y - ROCK.mid) < 45 && !opens(x, y);
+export const strongShut = (x, y) => y < ROCK.foot + 1 && Math.hypot(x, y - ROCK.mid) < 45 && !opens(x, y);
 /** Shelves the ground stands over its yard at (x, y) from the gate. */
 export function strongUp(x, y) {
   const far = Math.hypot(x, y - ROCK.mid);
   if (y >= ROCK.foot + 1 || opens(x, y)) return 0;
-  return (ROCK.edge + (ROCK.high - ROCK.edge) * ease(inRock(x, y) / ROCK.in)) * (1 - ease((far - ROCK.from) / (STRONGHOLD.out - ROCK.from - 4)));
+  const up = (ROCK.edge + (ROCK.high - ROCK.edge) * ease(inRock(x, y) / ROCK.in)) * (1 - ease((far - ROCK.from) / (STRONGHOLD.out - ROCK.from - 4)));
+  return strongShut(x, y) ? Math.max(1.6, up) : Math.min(1.4, up); // (where nobody walks there is a step to see)
 }
 
 /**
@@ -249,7 +250,7 @@ export function tellBell({ spot, hubs, start, edges, objects, xy, mark, put, cle
     const a = xy('village-arch-0'), at = [[5.4, 2.4], [-6, 3], [6.4, 0.4], [-7, 0.6], [0, 6.4], [5, 6], [-5, 6.6]].flatMap(([x, y]) => [1, 1.35, 1.7].map((k) => [a[0] + x * k, a[1] + y * k])).find((p) => clear(...p, 1.6) && even(...p, 2) && roadNear(...p) > 1);
     if (!at) throw new Error('no place for the washtub');
     const east = at[0] > a[0] ? 1 : -1;
-    mark('thursday', ...at); mark('thursday-troll', at[0] + 2.3 * east, at[1] - 0.8, 1.8); mark('thursday-tub', ...at, 1); mark('thursday-0', at[0] - 1.7 * east, at[1] + 0.9, 0.6); mark('thursday-1', at[0] - 2.6 * east, at[1] - 1, 0.6);
+    mark('thursday', ...at); mark('thursday-troll', at[0] + 2.3 * east, at[1] - 0.8, 1.8); mark('thursday-tub', ...at, 1); mark('thursday-0', at[0] - 1.7 * east, at[1] + 0.9, 0.6); mark('thursday-1', at[0] - 3.9 * east, at[1] - 0.5, 0.6);
     const i = hurt.e.pts.reduce((m, p, n) => (dist(p, at) < dist(hurt.e.pts[m], at) ? n : m), 0); sides('calm-thursday', hurt.e.pts, i);
   }
   // ---- the chain: from the gate to the nearest arch it hasn't been to, and so on through the pass

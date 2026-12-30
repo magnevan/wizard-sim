@@ -49,6 +49,8 @@ export function towerNow(w: World, site: BellSite): TowerNow {
   const { state: st, at } = w.bell!, b = w.bodies;
   return { storeys: st[S.storeys], fell: at[A.gone] ? (w.clock[0] - at[A.gone]) / 60 : -1, legs: Array.from({ length: LEGS }, (_, k) => { const [x, y] = legAt(site, k), i = st[S.leg + k] - 1; return { x, y, up: i >= 0, glass: i >= 0 && glassed(w, k) ? 1 - at[A.glass + k] / BELL.tower.glass : 0, hp: i >= 0 ? b.hp[i] / b.maxHp[i] : 0 }; }) };
 }
+/** The tower while nobody of the Cook's is there: whole, or down. */
+export const towerLeft = (site: BellSite, up: boolean): TowerNow => ({ storeys: up ? 2 : 0, fell: -1, legs: Array.from({ length: LEGS }, (_, k) => { const [x, y] = legAt(site, k); return { x, y, up, glass: 0, hp: 1 }; }) });
 /** Stew in the air: where it will land, and 0 to 1 on its way there. */
 export function splashesNow(w: World): { x: number; y: number; k: number; fx: number; fy: number }[] {
   const { state: st, at } = w.bell!, all = T(BELL.cook.stew.flies), i = cookBody(w), out = [];

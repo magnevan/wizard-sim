@@ -322,14 +322,16 @@ export class ClassView {
 
 /** The view of the fight: pulled out and leant north, so that the rows on the benches are in it while you stand by the crystal. */
 export class ClassLook {
-  private k = 0; private far = 0;
+  private k = 0; private far = 0; private fresh = true;
   frame(w: World, cx: number, cy: number, dt: number): { x: number; y: number; pull: number } {
     const q = classNow(w), c = q && markerOf(w.def, 'crystal-0'), e = 1 - Math.exp(-Math.min(0.1, dt) * 1.4);
-    if (!q || !c) { this.k = 0; return { x: 0, y: 0, pull: 1 }; }
+    if (!q || !c) { this.k = 0; this.fresh = true; return { x: 0, y: 0, pull: 1 }; }
     const on = q.phase !== CLASS_PHASE.waits && q.phase !== CLASS_PHASE.won && Math.hypot(cx - c.x, cy - c.y) < LOOK.near;
-    this.k += ((on ? 1 : 0) - this.k) * e; this.far += ((q.phase === CLASS_PHASE.all ? 0 : 1) - this.far) * e;
+    // (a room's first frame starts settled, as the camera jumps there)
+    const k = this.fresh ? 1 : e; this.fresh = false;
+    this.k += ((on ? 1 : 0) - this.k) * k; this.far += ((q.phase === CLASS_PHASE.all ? 0 : q.phase === CLASS_PHASE.place ? 0.5 : 1) - this.far) * k;
     return { x: (c.x - cx) * 0.3 * this.k, y: Math.max(-LOOK.most, (c.y - LOOK.north * this.far - cy) * LOOK.leans) * this.k, pull: 1 + (LOOK.last + (LOOK.pulls - LOOK.last) * this.far) * this.k };
   }
 }
 /** u from the crystal it holds within, u north of it that it aims at while the class sits there, the share of the way it leans and the most of it (u), and how much further out it is then and in the last round. */
-const LOOK = { near: 26, north: 13, leans: 0.68, most: 11, pulls: 0.4, last: 0.12 } as const;
+const LOOK = { near: 26, north: 10, leans: 0.6, most: 9.5, pulls: 0.4, last: 0.12 } as const;

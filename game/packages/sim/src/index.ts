@@ -127,6 +127,7 @@ export * from './lake';
 export * from './landlord';
 export * from './tenants';
 export * from './pike';
+export * from './knoll';
 export * from './sledge';
 export * from './class';
 export { damageWall } from './walls';

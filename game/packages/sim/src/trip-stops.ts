@@ -543,6 +543,16 @@ export const STOPS: readonly Stop[] = [
     more: [['lakepike-5', ARCH.caster, 0], ['lakepike-6', ARCH.swarmer, 0]],
   },
   {
+    // the knoll by the road, the one spot that stays dry there when the bell rings and the lake comes in (knoll.ts): goblins at its foot, who all know that
+    id: 'lakeknoll', at: 'lakeknoll', name: 'the knoll by the road', offRoad: true,
+    crews: [{ sees: 11 }],
+    who: [
+      ['lakeknoll-0', ARCH.wheeler, 0], ['lakeknoll-1', ARCH.swarmer, 0], ['lakeknoll-2', ARCH.swarmer, 0], ['lakeknoll-3', ARCH.swarmer, 0], ['lakeknoll-4', ARCH.swarmer, 0],
+      ['lakeknoll-5', ARCH.swarmer, 0], ['lakeknoll-6', ARCH.caster, 0], ['lakeknoll-7', ARCH.caster, 0], ['lakeknoll-8', ARCH.grabber, 0],
+    ],
+    more: [['lakeknoll-9', ARCH.swarmer, 0], ['lakeknoll-10', ARCH.swarmer, 0], ['lakeknoll-11', ARCH.shieldbearer, 0]],
+  },
+  {
     // the drowned street: highwaymen at the doors of its good side, goblins across from them, and the party on the road between (tenants.ts)
     id: 'lakestreet', at: 'lakestreet', name: 'the drowned street',
     crews: [{ sees: 13 }, { sees: 9, follows: { crew: 0, secs: 3 } }],

@@ -9,6 +9,7 @@ import { marker, type FolkLine } from './folk';
 import { len } from './geom';
 import { ARM, DRY, LAKE, holdAtWater, lakeX, lakeY, layDisc, newLake, openTo, setArm, squareX, squareY, tickLake } from './lake';
 import { LORD, clearLandlord, holdLandlord, isLandlord, landlordNow, landlordRested, landlordRests, landlordSafe, leftAlone, newLandlord, setLandlord, tenantTarget, tickLandlord } from './landlord';
+import { knollLine, roadLong, tickKnoll, withKnoll } from './knoll';
 import type { Mode } from './mode';
 import { markerOf } from './room';
 import { tickPike, withPike } from './pike';
@@ -53,7 +54,7 @@ export const lakeAgain = (w: World): void => { if (inLakeTale(w) && landlordNow(
 /** Who calls from the church tower as the fight begins: he has seen him in the water. */
 export function lakeLine(w: World): FolkLine | undefined {
   if (!inLakeTale(w)) return undefined;
-  const row = quarrelLine(w); if (row) return row;
+  const other = knollLine(w) ?? quarrelLine(w); if (other) return other;
   const n = landlordNow(w)!, tower = marker(w, 'reidar-0');
   if (!tower || n.round || n.does === LORD.quiet || n.share < 1 || n.does > LORD.wave) return undefined;
   const t = (w.clock[0] - w.lake!.began[0]) / 60;
@@ -71,7 +72,7 @@ function drains(w: World): void {
 
 function tick(w: World): void {
   const n = landlordNow(w)!, L = LAKESIDE, b = w.bodies;
-  if (n.does === LORD.beaten) { tickLandlord(w); drains(w); tickLake(w); tickPike(w); return; }
+  if (n.does === LORD.beaten) { tickLandlord(w); drains(w); tickKnoll(w); tickLake(w, roadLong(w)); tickPike(w); return; }
   let any = false;
   for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s] && len(b.x[s] - lakeX(w, 0), b.y[s] - lakeY(w, 0)) < L.water) any = true;
   if (!any) { if (!landlordRested(w)) landlordRests(w); return; }
@@ -84,12 +85,12 @@ function tick(w: World): void {
     tickLandlord(w);
     if (n.does === LORD.quiet && landlordNow(w)!.does !== LORD.quiet) w.lake!.began[0] = w.clock[0];
   }
-  tickLake(w); tickPike(w);
+  tickKnoll(w); tickLake(w, roadLong(w)); tickPike(w);
 }
 
 /** A road that may have the lake on it. */
 export function withLake(road: Mode): Mode {
-  const m = withPike(withTenants(road));
+  const m = withKnoll(withPike(withTenants(road)));
   const here = (w: World): boolean => !!markerOf(w.def, 'tale-lake') && !!markerOf(w.def, 'lake-0');
   return {
     ...m,

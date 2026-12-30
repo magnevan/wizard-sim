@@ -42,6 +42,9 @@ export function layLake({ mark, house, put, loose, changes }, rnd) {
   // the pike beside the road's narrow stretch, and those who came to shoot it
   mark('lakepike', -40, 0);
   [[-40, -6.6], [-36.6, -1.6], [-37.4, 2], [-39.6, 0.4], [-35, 0.4], [-34.6, -2.4], [-35.6, 2.6]].forEach(([x, y], k) => mark(`lakepike-${k}`, x, y));
+  // the goblins at the knoll's foot, and two on its top
+  mark('lakeknoll', 38, -4);
+  [[35.4, -5.4], [32, -8.6], [35, -9.6], [41.4, -9.4], [44, -8.6], [41.4, -5.6], [37, -20], [41, -19.4], [32.4, -11.6], [33.4, -6.8], [44.4, -11.4], [37.6, -7]].forEach(([x, y], k) => mark(`lakeknoll-${k}`, x, y));
   // the street's own robbers: highwaymen before the doors of its good side, goblins across from them
   mark('lakestreet', -18, 0);
   [[-27, -4.8], [-18, -4.8], [-6.6, -4.8], [-11.4, 4.6], [-9, 7], [-21, 4.4], [-5, 8], [-13.4, 7.2], [-13, -4.4]].forEach(([x, y], k) => mark(`lakestreet-${k}`, x, y));

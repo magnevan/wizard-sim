@@ -49,9 +49,9 @@ export const LAKE = {
   shoulder: 0.8,
 } as const;
 
-/** The shapes the lake has room for. `own` is the Landlord's lane and `fallen` and `bares` those of the arm he drops (landlord.ts). */
-export const DRY = { road: 0, street: 1, square: 2, well: 3, own: 4, fallen: 5, bares: 6 } as const;
-export const N_DRY = 7;
+/** The shapes the lake has room for. `own` is the Landlord's lane and `fallen` and `bares` those of the arm he drops (landlord.ts); `knoll` is the ground at the knoll's foot, and `west` the road beyond it (knoll.ts). */
+export const DRY = { road: 0, street: 1, square: 2, well: 3, own: 4, fallen: 5, bares: 6, knoll: 7, west: 8 } as const;
+export const N_DRY = 9;
 const NONE = 0, BOX = 1, DISC = 2;
 /** A shape's slots. A box starts at (x, y) and runs `long` along (ux, uy), `half` to either side; a disc has `half` for its radius. `open` eases to `want`, both 0 to 1; `run`: u of its length torn open so far. */
 const P = { kind: 0, x: 1, y: 2, ux: 3, uy: 4, half: 5, long: 6, open: 7, want: 8, run: 9, size: 10 } as const;
@@ -61,8 +61,8 @@ export const N_ARMS = 2;
 const A = { x: 0, y: 1, a: 2, home: 3, pace: 4, size: 5 } as const;
 /** Per arm: whether it is there, the seat at it (+ 1), ticks they have been, ticks since anybody was. */
 const S = { there: 0, seat: 1, t: 2, left: 3, size: 4 } as const;
-export interface Lake { at: Float64Array; arms: Int32Array; /** Ticks each body has been under water. */ under: Int32Array; /** The lake's middle in the room, and the square's. */ readonly mid: Float64Array; /** The tick at which the fight in it last began (lakeside.ts). */ began: Int32Array; /** Whether the gangs of its street are at each other (tenants.ts QUARREL). */ quarrel: Int32Array; /** Its pike (pike.ts), and who has been hit by this leap of it. */ pike: Float64Array; bitten: Uint8Array }
-export const newLake = (w: World): Lake => { const m = markerOf(w.def, 'lake-0') ?? { x: 0, y: 0 }; return { at: new Float64Array(N_DRY * P.size + N_ARMS * A.size), arms: new Int32Array(N_ARMS * S.size), under: new Int32Array(MAX_BODIES), mid: Float64Array.of(m.x, m.y), began: new Int32Array(1), quarrel: new Int32Array(3), pike: newPike(), bitten: new Uint8Array(MAX_BODIES) }; };
+export interface Lake { at: Float64Array; arms: Int32Array; /** Ticks each body has been under water. */ under: Int32Array; /** The lake's middle in the room, and the square's. */ readonly mid: Float64Array; /** The tick at which the fight in it last began (lakeside.ts). */ began: Int32Array; /** Whether the gangs of its street are at each other (tenants.ts QUARREL). */ quarrel: Int32Array; /** Its pike (pike.ts), and who has been hit by this leap of it. */ pike: Float64Array; bitten: Uint8Array; /** The water at the knoll (knoll.ts). */ knoll: Float64Array }
+export const newLake = (w: World): Lake => { const m = markerOf(w.def, 'lake-0') ?? { x: 0, y: 0 }; return { at: new Float64Array(N_DRY * P.size + N_ARMS * A.size), arms: new Int32Array(N_ARMS * S.size), under: new Int32Array(MAX_BODIES), mid: Float64Array.of(m.x, m.y), began: new Int32Array(1), quarrel: new Int32Array(3), pike: newPike(), bitten: new Uint8Array(MAX_BODIES), knoll: new Float64Array(4) }; };
 /** The room's x, or y, of a point of LAKE's. */
 export const lakeX = (w: World, x: number): number => w.lake!.mid[0] + x;
 export const lakeY = (w: World, y: number): number => w.lake!.mid[1] + y;
@@ -256,7 +256,8 @@ function tickArm(w: World, k: number, rate: number): void {
 /** The lake at rest: the road from shore to shore, and the street and the square round the upright arm. */
 export function calmLake(w: World, village = true): void {
   const q = w.lake!, x = squareX(w), y = squareY(w), { r } = LAKE.square, [x1, y1, x2, y2] = LAKE.street, shore = markerOf(w.def, 'arm-shore');
-  q.at.fill(0); q.under.fill(0);
+  // (not the knoll's, which is no part of his fight)
+  q.at.fill(0, 0, DRY.knoll * P.size); q.at.fill(0, N_DRY * P.size); q.under.fill(0);
   setArm(w, ARM.shore, !!shore, shore?.x, shore?.y, 0.5);
   setArm(w, ARM.well, village, x, y, 0.25);
   if (shore) { layBox(w, DRY.road, shore.x, shore.y, 0.5, LAKE.road.half, LAKE.road.long); openTo(w, DRY.road, 1, true); }
@@ -265,10 +266,10 @@ export function calmLake(w: World, village = true): void {
 }
 
 /** A tick of the water: the arms turn, their lanes with them, and every shape opens or closes a little. Whoever fights here has said first what else is to be open. */
-export function tickLake(w: World): void {
+export function tickLake(w: World, roadLong: number = LAKE.road.long): void {
   const q = w.lake!, p = q.at;
   tickArm(w, ARM.shore, LAKE.turns.shore); tickArm(w, ARM.well, LAKE.turns.well);
-  if (q.arms[ARM.shore * S.size + S.there]) { const o = a0(ARM.shore); layBox(w, DRY.road, p[o + A.x], p[o + A.y], p[o + A.a], LAKE.road.half, LAKE.road.long); }
+  if (q.arms[ARM.shore * S.size + S.there]) { const o = a0(ARM.shore); layBox(w, DRY.road, p[o + A.x], p[o + A.y], p[o + A.a], LAKE.road.half, roadLong); }
   if (q.arms[ARM.well * S.size + S.there]) {
     const o = a0(ARM.well), { held } = armNow(w, ARM.well);
     layBox(w, DRY.well, p[o + A.x], p[o + A.y], p[o + A.a], LAKE.well.half, LAKE.a * 2);

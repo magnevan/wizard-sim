@@ -1,6 +1,6 @@
 /** The lake (land-tales.ts `lake`, lakeside.ts): the drowned village on its land, among the land's other stops, and how it ends. On a land dealt with it. */
 import { describe, expect, it } from 'vitest';
-import { PIKE_DOES, WALL, pikeNow, pikeSafe, ARCH, ARM, TEAM, quarrelling, KIND, LAKE, LORD, MAX_BODIES, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, airAt, armNow, folkLine, hashWorld, inLakeTale, isLandlord, lakeLine, lakeX, lakeY, landlordNow, markerOf, moment, nearLake, restore, snapshot, squareX, squareY, step, stopLine, stopPhase, taleEnded, type PlayerInput, type Room, type World } from '../src';
+import { KNOLL, KNOLL_DOES, knollNow, onKnoll, underWater, PIKE_DOES, WALL, pikeNow, pikeSafe, ARCH, ARM, TEAM, quarrelling, KIND, LAKE, LORD, MAX_BODIES, MAX_SEATS, NO_INPUT, STOPS, STOP_PHASE, airAt, armNow, folkLine, hashWorld, inLakeTale, isLandlord, lakeLine, lakeX, lakeY, landlordNow, markerOf, moment, nearLake, restore, snapshot, squareX, squareY, step, stopLine, stopPhase, taleEnded, type PlayerInput, type Room, type World } from '../src';
 import { len } from '../src/geom';
 import { landlordRested } from '../src/landlord';
 import { stonesFight } from '../src/trip';
@@ -119,5 +119,27 @@ describe('the lake on its land', () => {
     hold(w, { x: at.x - 9, y: at.y }, 3, () => does() === PIKE_DOES.thrashes); expect(does()).toBe(PIKE_DOES.thrashes);
     hold(w, { x: at.x - 9, y: at.y }, 0.5); expect(pikeSafe(w, i)).toBe(false);
     hold(w, { x: at.x - 9, y: at.y }, 9, () => does() === PIKE_DOES.swims); expect(does()).toBe(PIKE_DOES.swims);
+  });
+  it('has a knoll by the road: when the bell rings the goblins run for its top, and the lake comes in over its foot and the road', () => {
+    const w = land(), b = w.bodies, at = m(w, 'lakeknoll'), foot = { x: lakeX(w, 38), y: lakeY(w, -8) }, top = { x: lakeX(w, 42), y: lakeY(w, -19) }, does = (): number => knollNow(w).does;
+    const mine = (): number[] => Array.from(b.kind.keys()).filter((i) => i >= MAX_SEATS && b.kind[i] === KIND.enemy && b.hp[i] > 0 && len(b.x[i] - foot.x, b.y[i] - foot.y) < 24);
+    const wet = (x: number, y: number): boolean => underWater(w, lakeX(w, x), lakeY(w, y));
+    hold(w, { x: at.x + 22, y: at.y + 4 }, 1); expect(wet(38, -8)).toBe(false); expect(mine().length).toBeGreaterThan(6);
+    const said = hold(w, top, 20, () => does() === KNOLL_DOES.rings); expect(does()).toBe(KNOLL_DOES.rings);
+    said.push(...hold(w, top, 6, () => does() === KNOLL_DOES.in)); expect(said.join('\n')).toMatch(/church tower: .*bell/);
+    const up = mine().filter((i) => onKnoll(w, b.x[i], b.y[i], -1)).length; expect(up).toBeGreaterThan(3);
+    hold(w, top, 2.5); expect([wet(38, -8), wet(38, 0), wet(20, 0), wet(50, 0)]).toEqual([true, true, false, false]); expect(underWater(w, b.x[0], b.y[0])).toBe(false);
+    // it goes again, and the road is whole
+    hold(w, top, 8, () => does() === KNOLL_DOES.dry); hold(w, top, 2.5);
+    for (let x = -50; x <= 50; x++) expect(wet(x, 0), `${x}`).toBe(false);
+  });
+  it('drowns the goblins who are kept off the knoll', () => {
+    const w = land(), b = w.bodies, top = { x: lakeX(w, 38), y: lakeY(w, -17) }, wl = w.walls; hold(w, { x: lakeX(w, 60), y: lakeY(w, 4) }, 1);
+    const mine = Array.from(b.kind.keys()).filter((i) => i >= MAX_SEATS && b.kind[i] === KIND.enemy && b.hp[i] > 0 && len(b.x[i] - lakeX(w, 38), b.y[i] - lakeY(w, -4)) < 13 && b.y[i] > lakeY(w, -12));
+    expect(mine.length).toBeGreaterThan(4);
+    hold(w, top, 20, () => knollNow(w).does === KNOLL_DOES.rings);
+    // (rock across the foot of the ramp)
+    for (let t = 0; t < 60 * 7; t++) { wl.type[0] = WALL.rock; wl.owner[0] = 0; wl.hp[0] = wl.maxHp[0] = 900; wl.born[0] = w.clock[0]; wl.x1[0] = lakeX(w, 34); wl.x2[0] = lakeX(w, 42); wl.y1[0] = wl.y2[0] = lakeY(w, -14.4); hold(w, top, 1 / 60); }
+    expect(mine.filter((i) => b.hp[i] > 0 && !onKnoll(w, b.x[i], b.y[i], -1.5)).length).toBeLessThan(2);
   });
 });

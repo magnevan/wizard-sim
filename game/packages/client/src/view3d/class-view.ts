@@ -152,7 +152,7 @@ export class ClassView {
     this.dome.add(pane, this.ribs);
     this.shellMat = new THREE.ShaderMaterial({ ...glassy, vertexShader: GLASS_V, fragmentShader: SHELL_F, uniforms: { uT: { value: 0 }, uTime: { value: 0 } } });
     this.shell = new THREE.Mesh(half, this.shellMat); this.shell.visible = false; this.shell.renderOrder = 4; this.shell.raycast = () => {};
-    const { geo, ends } = cracks((x, z) => z > -7.4 && z < 18 && Math.abs(x) < 17, 0.085, 13), dark2 = new THREE.MeshStandardMaterial({ color: '#3d352f', roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); moodLit(dark2);
+    const { geo, ends } = cracks((x, z) => z > -9.4 && z < 18 && Math.abs(x) < 17, 0.085, 13), dark2 = new THREE.MeshStandardMaterial({ color: '#3d352f', roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); moodLit(dark2);
     this.floor = new THREE.Mesh(geo, dark2); this.opens = ends; this.floor.receiveShadow = true; this.floor.raycast = () => {}; this.group.add(this.floor);
     this.gash = new THREE.Mesh(cracks((_, z) => Math.abs(z) < 7, 0.3, 26).geo, dark2); this.gash.receiveShadow = true; this.gash.raycast = () => {}; this.group.add(this.gash);
     // the bell hangs in a frame of two posts
@@ -170,7 +170,7 @@ export class ClassView {
     const near = Math.hypot(eye.x - this.crystal.position.x, eye.z - this.crystal.position.z) < SEEN;
     this.group.visible = near;
     if (!near) { this.t = -1; return; }
-    if (this.t < 0 || live < this.t) { this.shut = q.shield; this.since = 9; }
+    if (this.t < 0 || live < this.t || live > this.t + 1) { this.shut = q.shield; this.since = 9; }
     this.t = live; this.counts = { drops: 0, blobs: 0 }; this.rope.count = this.ice.count = 0;
     this.stone(q); this.shields(q, t, dt); this.pupils(w, q, alpha, t, drawnAt, ground, hands); this.his(w, q, alpha, t, drawnAt, ground, hands); this.chalk(w, q, t, ground);
     this.swings.rotation.z = q.rang < 2.4 ? 0.5 * Math.sin(q.rang * 11) * (1 - q.rang / 2.4) : 0;
@@ -332,4 +332,4 @@ export class ClassLook {
   }
 }
 /** u from the crystal it holds within, u north of it that it aims at while the class sits there, the share of the way it leans and the most of it (u), and how much further out it is then and in the last round. */
-const LOOK = { near: 26, north: 13, leans: 0.68, most: 12, pulls: 0.34, last: 0.12 } as const;
+const LOOK = { near: 26, north: 13, leans: 0.68, most: 11, pulls: 0.4, last: 0.12 } as const;

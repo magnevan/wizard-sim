@@ -63,7 +63,7 @@ export function inputsOf(w: World, p: Party): PlayerInput[] {
       // from the floor under the benches: a row that has yet to cast, the nearest first; those furthest up only a rock reaches
       const up = foes.filter((i) => rowOf(w, i) <= 3 && b.y[i] < -20), next = near(up.filter((i) => rowOf(w, i) === (s % 2) + 1)), any = next >= 0 ? next : near(up);
       if (any < 0) return quantize({ ...NO_INPUT, ...go(vx - 4, vy - 7) });
-      return hits(any, rowOf(w, any) === 3 ? 13 : 9, rowOf(w, any) === 3 ? [[EL.earth]] : HARM, b.x[any] * 0.8, -19.6);
+      return hits(any, rowOf(w, any) === 3 ? 13 : 9, rowOf(w, any) === 3 ? [[EL.earth]] : HARM, b.x[any] * 0.8, -17.6);
     }
     if (q.phase === CLASS_PHASE.place) return hits(v, 6.5, HARM, vx + (s % 2 ? 4 : -5), vy + (s > 1 ? 4.5 : -3.5));
     return q.does === KNOWS.spent || q.does === KNOWS.rocks || q.does === KNOWS.wards ? hits(v, 7) : NO_INPUT;

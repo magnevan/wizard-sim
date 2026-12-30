@@ -37,7 +37,7 @@ import { AI, DEVICE, EV, KIND, MAX_BODIES, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TE
 type Four = readonly [number, number, number, number];
 export const CLASS = {
   /** × his health (ARCHETYPES), pupils in a row, turrets, and how many late pupils may be about, for one to four wizards. */
-  party: [1, 1.7, 2.2, 2.6] as Four, row: [2, 3, 3, 4] as Four, turrets: [1, 2, 2, 3] as Four, late: [2, 4, 5, 6] as Four,
+  party: [1, 1.5, 1.9, 2.3] as Four, row: [2, 2, 3, 4] as Four, turrets: [1, 2, 2, 3] as Four, late: [2, 4, 5, 6] as Four,
   /** u from the crystal at which the fight begins, and at which nobody is there any more; s of that, and s of everybody down, till the round starts over; s after it is won until the room does. */
   begins: 14, leaves: 34, away: 6, down: 2.5, won: 14,
   /** u between two of a row. */

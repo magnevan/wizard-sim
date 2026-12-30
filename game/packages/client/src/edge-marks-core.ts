@@ -146,7 +146,7 @@ export function edgeMarks(w: World, cam: EdgeCamera, k: number, at: (i: number) 
   // enemies, merged along the edge
   const packs = new Map<string, Spot & { n: number }>();
   for (let i = MAX_SEATS; i < b.kind.length; i++) {
-    if ((on && isLord(w, i)) || !coming(w, i, mine)) continue;
+    if (((on || war?.phase === SLEDGE_PHASE.won) && isLord(w, i)) || !coming(w, i, mine)) continue;
     const q = place(...at(i));
     if (!q) continue;
     const key = `${q.side}${Math.round(q.s / (BUCKET * k))}`, p = packs.get(key);

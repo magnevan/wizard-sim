@@ -6,7 +6,8 @@ import { cellAt } from '../src/surfaces';
 import { wadeAt } from '../src/wade';
 import { stonesFight } from '../src/trip';
 import { STOP_SLOTS } from '../src/trip-stops';
-import { setSledge } from '../src/sledge';
+import { onScreen } from '../src/jobs';
+import { SLEDGE, setSledge } from '../src/sledge';
 import { kept } from './kept-land';
 import { room } from './trip-walk';
 
@@ -48,8 +49,32 @@ describe('the war on its land', () => {
     begun(w); expect(now(w).phase).toBe(SLEDGE_PHASE.lines); expect(now(w).ajar).toBeFalsy(); expect(stopPhase(w, 'fort')).toBe(STOP_PHASE.fight); expect(foes(w)).toBeGreaterThan(4);
     expect(stonesFight(w, field(w).x, field(w).y)).toBe(true);
     setSledge(w, warSite(w), SLEDGE_PHASE.wagon); hold(w, field(w), 3);
-    hold(w, m(w, 'tormod'), 3); expect(foes(w)).toBe(0); expect(stopPhase(w, 'fort')).toBe(STOP_PHASE.ahead);
+    hold(w, m(w, 'tormod'), SLEDGE.gone + 1); expect(foes(w)).toBe(0); expect(stopPhase(w, 'fort')).toBe(STOP_PHASE.ahead);
     hold(w, field(w), 20, { done: () => !moment(w) && now(w).t > 60 }); expect(now(w).phase).toBe(SLEDGE_PHASE.wagon); expect(now(w).lord).toBeGreaterThan(0);
+  });
+  it('goes on for whoever falls back up the hill with his goblins after them, and waits once they have got away', () => {
+    const w = land(), b = w.bodies, top = m(w, 'sledge-top'), mid = (top.y + m(w, 'sledge-gate').y) / 2, off = mid - SLEDGE.strays - 4; begun(w);
+    let i = -1; for (let n = MAX_SEATS; n < MAX_BODIES && i < 0; n++) if (b.kind[n] === KIND.enemy && b.arch[n] === ARCH.shieldbearer && !w.trip!.stop[n]) i = n;
+    const back = (chased: boolean): void => { b.hp[0] = b.maxHp[0]; b.x[0] = top.x; b.y[0] = off; b.x[i] = top.x; b.y[i] = off + 5; b.target[i] = 0; if (!chased) for (let n = MAX_SEATS; n < MAX_BODIES; n++) if (b.kind[n] === KIND.enemy && !w.trip!.stop[n]) { b.y[n] = Math.max(b.y[n], off + 40); b.target[n] = -1; } step(w, inputs()); };
+    for (let t = 0; t < 60 * 20; t++) back(true);
+    expect(now(w).phase).toBe(SLEDGE_PHASE.lines); expect(b.kind[i]).toBe(KIND.enemy);
+    for (let t = 0; t < 60 * (SLEDGE.gone + 2); t++) back(false);
+    expect(now(w).phase).toBe(SLEDGE_PHASE.waits);
+  });
+  it('starts its round again for a party that falls far up the hill with his goblins about them', () => {
+    const w = land(2), b = w.bodies, top = m(w, 'sledge-top'), mid = (top.y + m(w, 'sledge-gate').y) / 2, off = mid - 66; begun(w);
+    let i = -1; for (let n = MAX_SEATS; n < MAX_BODIES && i < 0; n++) if (b.kind[n] === KIND.enemy && b.arch[n] === ARCH.shieldbearer && !w.trip!.stop[n]) i = n;
+    for (let t = 0; t < 60; t++) { for (const s of [0, 1]) { b.hp[s] = b.maxHp[s]; b.x[s] = top.x + s; b.y[s] = off; } b.x[i] = top.x; b.y[i] = off + 4; b.target[i] = 0; step(w, inputs()); }
+    expect(stopPhase(w, 'fort')).toBe(STOP_PHASE.fight);
+    b.hp[0] = b.hp[1] = 0; for (let t = 0; t < 60 * 8 && (w.bodies.downed[0] || t < 60); t++) step(w, inputs());
+    expect(b.downed[0]).toBe(0); const at = m(w, 'before-fort'); expect(Math.hypot(b.x[0] - at.x, b.y[0] - at.y)).toBeLessThan(6); expect(Math.hypot(b.x[i] - top.x, b.y[i] - off)).toBeGreaterThan(10); expect(now(w).phase).toBe(SLEDGE_PHASE.lines);
+  });
+  it('fetches the brutes from where nobody sees them come', () => {
+    const w = land(), b = w.bodies, top = m(w, 'sledge-top'), at = { x: top.x - 4, y: top.y - 6 }; begun(w); hold(w, at, 1); setSledge(w, warSite(w), SLEDGE_PHASE.wagon);
+    const brutes = (): number[] => { const out: number[] = []; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] === KIND.enemy && b.arch[i] === ARCH.brute && !w.trip!.stop[i]) out.push(i); return out; };
+    b.x[0] = at.x; b.y[0] = at.y; for (let t = 0; t < 30 && !brutes().length; t++) step(w, inputs());
+    expect(brutes().length).toBe(2); for (const i of brutes()) expect(onScreen(w, b.x[i], b.y[i])).toBe(false);
+    hold(w, at, 40, { done: () => now(w).haulers.length > 0 }); expect(now(w).haulers.length).toBeGreaterThan(0);
   });
   it('begins as well for whoever comes down from above', () => {
     const w = land(), top = m(w, 'sledge-top'); hold(w, { x: top.x, y: top.y - 50 }, 1); hold(w, { x: top.x, y: top.y + 4 }, 3);
@@ -106,10 +131,13 @@ describe('the war on its land', () => {
     expect(w.bodies.downed[0]).toBe(0); expect(now(w).phase).toBe(SLEDGE_PHASE.wagon);
     hold(w, m(w, 'fort-yard'), 1); hold(w, field(w), 2); expect(now(w).phase).toBe(SLEDGE_PHASE.wagon);
   });
+  /** Does Tormod stand in the yard? */
+  const folkIn = (w: World): boolean => { const t = m(w, 'tormod-there-0'), b = w.bodies; for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (b.kind[i] !== KIND.none && b.kind[i] !== KIND.enemy && Math.hypot(b.x[i] - t.x, b.y[i] - t.y) < 1.5) return true; return false; };
   it('ends the story once he sits on his step, with the gate open, his people gone and the boots to be had', () => {
-    const w = begun(land()); setSledge(w, warSite(w), SLEDGE_PHASE.foot); hold(w, field(w), 12, { done: () => !moment(w) && now(w).t > 30 });
+    const w = begun(land()), by = { x: m(w, 'sledge-gate').x + 3, y: m(w, 'sledge-gate').y - 4 }; setSledge(w, warSite(w), SLEDGE_PHASE.foot); hold(w, field(w), 12, { done: () => !moment(w) && now(w).t > 30 });
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) if (w.bodies.kind[i] === KIND.enemy) w.bodies.hp[i] = 0;
-    hold(w, field(w), 30, { done: () => now(w).phase === SLEDGE_PHASE.won }); hold(w, field(w), 25);
+    hold(w, field(w), 30, { done: () => now(w).phase === SLEDGE_PHASE.won }); hold(w, by, 12);
+    expect(folkIn(w)).toBe(true); // (Tormod, though nobody has gone away from there)
     expect(now(w).phase).toBe(SLEDGE_PHASE.won); expect(stopPhase(w, 'fort')).toBe(STOP_PHASE.won); expect(taleEnded(w)).toBe(true); expect(now(w).ajar).toBeTruthy(); expect(foes(w)).toBe(1); // (himself, on his step)
     const t = m(w, 'tormod-there'), said = comes(w, { x: t.x, y: t.y - 3 }, 25).join('\n'); expect(said).toMatch(/They gave me my boots back/);
     hold(w, field(w), 6); expect(now(w).phase).toBe(SLEDGE_PHASE.won);

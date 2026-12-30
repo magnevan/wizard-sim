@@ -79,6 +79,12 @@ describe('the long furrow', () => {
     expect(led.why).toBe(''); expect(met, 'the bolt cart').toBe(true); expect(led.shoves).toBe(0); expect(taleEnded(w)).toBe(false); expect(stopPhase(w, 'farm')).not.toBe(STOP_PHASE.won);
     expect(logFences(w)[0].broke).toBeGreaterThan(0); expect(yokeOn(w)).toBe(true);
   }, 60000);
+  it('has those of the log fence fight the friend who is there while the bell is far away', () => {
+    const w = land(2), b = w.bodies, m = at(w, 'roadhome'), far = [m[0] > 0 ? 3 - w.dims.w / 2 : w.dims.w / 2 - 3, m[1]] as const; take(w); expect(holder(w)).toBe(0);
+    const foes = (): number[] => [...b.kind.keys()].filter((i) => b.kind[i] === KIND.enemy && b.hp[i] > 0 && w.trip!.stop[i] === STOPS.findIndex((s) => s.id === 'roadhome') + 1), hurt = b.hp[1];
+    for (let t = 0; t < 60 * 15; t++) { b.x[0] = far[0]; b.y[0] = far[1]; b.x[1] = m[0] + 9; b.y[1] = m[1]; step(w, Array.from({ length: MAX_SEATS }, () => NO_INPUT)); if (b.hp[1] < hurt) break; }
+    expect(foes().length).toBeGreaterThan(3); expect(b.hp[1]).toBeLessThan(hurt);
+  });
   it('is over when he sleeps at his door', () => {
     const w = inYard(1, 2); expect(taleEnded(w)).toBe(false); expect(breakYoke(w).why).toBe('');
     for (let q = 0; q < 5; q++) tick(w, NO_INPUT);

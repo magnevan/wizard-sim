@@ -131,5 +131,6 @@ export class FurrowView {
     });
   }
 
-  hide(): void { this.group.removeFromParent(); }
+  /** Off the ox's room: what a land of his has of its own goes too. */
+  hide(): void { this.group.removeFromParent(); this.old?.dispose(); this.birds?.dispose(); this.old = this.birds = null; }
 }

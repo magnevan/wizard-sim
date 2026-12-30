@@ -40,5 +40,5 @@ export class FurrowBirds {
       const beat = Math.sin(t * 9 + n * 1.9) * 0.55; this.wings[n][0].rotation.x = -beat; this.wings[n][1].rotation.x = beat;
     });
   }
-  dispose(): void { this.group.removeFromParent(); }
+  dispose(): void { this.group.removeFromParent(); this.group.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); o.material.dispose(); } }); }
 }

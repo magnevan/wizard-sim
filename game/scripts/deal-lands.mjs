@@ -37,7 +37,7 @@ const FALLS = 30;
 /** ms after which a step of a deal is taken to hang. With four dealers on four cores a wide land compiles for 3 min, and for 6 where others are at work on the machine: good lands were cut off there. */
 const HANGS = 600_000;
 /** ms a seed may go on after the deal's minutes are up: a publish has 25 min in all. */
-const OVERTIME = 480_000;
+const OVERTIME = 360_000;
 /** What a wide land's piece must score (region.mjs pieces): two villages on two circles of roads do. */
 const GOOD = 170;
 const isWide = (id) => id.startsWith('landb1');

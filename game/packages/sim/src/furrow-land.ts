@@ -50,6 +50,8 @@ export const LONG_FURROW = {
   clear: 25,
   /** With the bell within reach and near a road, the ox hasn't got `moves` u further in `stuck` s, though no thorns hold him: he shoulders his way back to the road, whatever stands there. */
   stuck: 8, moves: 1.2, road: 11,
+  /** u from somebody at the log fence within which he goes for whoever carries the bell, before a friend who stands nearer. */
+  sees: 34,
 } as const;
 
 /** Slots: the tick a wizard first had the bell, plus one; the end the runner makes for (0 or 1); the body that had the bell last, plus one; the tick one fell with it, plus one; the tick he lay down at his door, plus one; ticks the load has been on fire, and the tick it went up, plus one; ticks the ox hasn't got on; whether he is shouldering his way; and ticks he has stood in the yard with somebody still about there. */
@@ -103,10 +105,10 @@ export function furrowSpot(w: World, k: number, n: number): [number, number] | u
   const a = n * 0.382, r = n ? LONG_FURROW.beside[1] : 0;
   return [m.x + cosTurns(a) * r, m.y + sinTurns(a) * r];
 }
-/** Whom somebody at the log fence goes for: whoever carries the bell. */
+/** Whom somebody at the log fence goes for: whoever carries the bell, once that wizard is near him. Till then, whoever stands there. */
 export function bellTarget(w: World, i: number): number {
   const by = w.furrow && w.trip!.stop[i] === HOME + 1 ? bell(w).by : -1;
-  return by >= 0 && by < MAX_SEATS && alive(w, by) ? by : -1;
+  return by >= 0 && by < MAX_SEATS && alive(w, by) && len(w.bodies.x[by] - w.bodies.x[i], w.bodies.y[by] - w.bodies.y[i]) < LONG_FURROW.sees ? by : -1;
 }
 
 /** How many pods somebody of stop k has. */

@@ -523,6 +523,21 @@ export const STOPS: readonly Stop[] = [
     ],
     more: [['waterhole-0', ARCH.bucketer, 0], ['waterhole-4', ARCH.caster, 1], ['waterhole-1', ARCH.bucketer, 0]],
   },
+  // ---- the lake (land-tales.ts `lake`)
+  { id: 'lake', at: 'arm-well', name: 'the Landlord in the lake', offRoad: true, crews: [], who: [], more: [] }, // (the fight is his own: lakeside.ts)
+  {
+    // the goblins at the shore's end of the dry road. While their drummer stands, more come up it out of the lake: the arm beside them swings that road away
+    id: 'lakeyard', at: 'lakeyard', name: "the goblins' yard on the shore", offRoad: true,
+    crews: [{ sees: 12 }, { sees: 8, comes: ['lakeyard-from-0', 'lakeyard-from-1'], follows: { crew: 0, secs: 7 }, again: { every: 13, most: 3, by: [3] } }],
+    who: [
+      ['lakeyard-0', ARCH.shieldbearer, 0], ['lakeyard-1', ARCH.shieldbearer, 0], ['lakeyard-2', ARCH.firepot, 0], ['lakeyard-3', ARCH.drummer, 0], ['lakeyard-4', ARCH.boltcart, 0], ['lakeyard-5', ARCH.swarmer, 0],
+      ['lakeyard-0', ARCH.swarmer, 1], ['lakeyard-1', ARCH.swarmer, 1], ['lakeyard-5', ARCH.grabber, 1],
+    ],
+    more: [['lakeyard-6', ARCH.swarmer, 0], ['lakeyard-7', ARCH.firepot, 0]],
+  },
+  { id: 'calm-liv', at: 'liv', name: 'the ferrywoman', out: 'liv', crews: [], who: [], more: [] },
+  { id: 'calm-liv-home', at: 'liv-home', name: 'the boat in the street', out: 'liv-home', crews: [], who: [], more: [] },
+  { id: 'calm-reidar', at: 'reidar', name: 'the bell ringer', out: 'reidar', crews: [], who: [], more: [] },
 ];
 
 /** A whole number that belongs to a road's room and to `what`, the same in every world there. */

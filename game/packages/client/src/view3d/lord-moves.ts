@@ -2,7 +2,7 @@
  * The Landlord as he moves (sim landlord.ts moves him and says what he is at): his clips by that, by the ground he covers where he wades or
  * runs, and where he is drawn as he climbs out of the lake and drops back into it.
  */
-import { CLIMBS, LANDLORD, LORD, SIM_HZ, isLandlord, landlordNow, type World } from '@wizard-sim/sim';
+import { CLIMBS, LANDLORD, LORD, SIM_HZ, isLandlord, lakeX, lakeY, landlordNow, type World } from '@wizard-sim/sim';
 import type { BodyFx } from './fx/infusion';
 import { liveMeta } from '../art/model-pose';
 
@@ -46,7 +46,7 @@ export function lordBodyFx(w: World, i: number, alpha: number, x: number, y: num
     default: m = goes('walk');
   }
   // (both moves have him over the edge by themselves, from the lake's floor to the ground above it: he is drawn where he stands up there)
-  if (now.does === LORD.climbs || now.does === LORD.drops) off = [CLIMBS[now.spot][0] - x, CLIMBS[now.spot][1] - y];
+  if (now.does === LORD.climbs || now.does === LORD.drops) off = [lakeX(w, CLIMBS[now.spot][0]) - x, lakeY(w, CLIMBS[now.spot][1]) - y];
   return { lift: 0, lean: 0, away: [1, 0], flash: 0, move: m[0], t: m[1], loop: LOOPS.has(m[0]), ...(off && { off }) };
 }
 

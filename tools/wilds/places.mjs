@@ -3,6 +3,7 @@
  * see why they are there. A stop on the road or beside it is laid by `beside(s, d, o)`: d u further along the road than its middle (you
  * come from the low side), o u up the screen from the road. One on the track is laid round its middle.
  */
+import { SHORE, SQUARE, downAt, layLake } from './lake-ground.mjs';
 import { dist } from './route.mjs';
 import { cheapest, smooth } from './ways.mjs';
 import { layVillage } from './village.mjs';
@@ -416,6 +417,21 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       if (!apart.some(([a, r]) => put('dress.standing-stone', ...ring(s, a, r), 1, { keep: -1, turn: 'S', swap: false, name: 'the stone that stands apart' }))) throw new Error('no place for the stone that stands apart');
       if (!apart.some(([a, r]) => put('dress.lantern-post', ...ring(s, a, r), 1, { keep: -1, turn: 'S', name: 'an old lamp by the way in' }))) throw new Error('no place for the lamp by the stones');
       for (let k = 0; k < 22; k++) { const a = (k / 22) * TURN; if (gates.every((g) => turned(a, g) > 0.3)) put('dress.fern', ...ring(s, a, 20.6 + (k % 3)), 0.5, { keep: -1, turn: (k * 137) % 360 }); }
+    },
+    // the lake that brass arms hold open, with the drowned village on its floor (lake-ground.mjs, as the test room has it)
+    lake(s) {
+      const on = (x, y) => [s.x + x, s.y + y], roll = wide.dice('lake');
+      let n = 0;
+      const stand = (piece, x, y, more) => objects.push({ id: `lake-${piece.split('.')[1]}-${n++}`, kind: piece.startsWith('setpiece') ? 'setpiece' : 'vignette', piece, at: at(...on(x, y)), front: 'S', ...more });
+      layLake({
+        mark: (id, x, y) => mark(id, ...on(x, y)), put: stand, changes: (piece, x, y) => stand(piece, x, y, { live: true }),
+        house: (building, x, y, front, name, look = 'lake-village') => objects.push({ id: `lake-house-${n++}`, kind: 'building', building, name, at: at(...on(x, y)), front, look }),
+        loose: (piece, x, y) => objects.push({ id: `lake-${piece.split('.')[1]}-${n++}`, kind: 'loose', piece, at: at(...on(x, y)), h: +(floor(...on(-62, 0)) - downAt(x, y)).toFixed(2), bearing: Math.floor(roll() * 360) }),
+      }, roll);
+      objects.push({ id: 'square-round', kind: 'round', name: 'the square, a true circle', centre: at(...on(SQUARE.x, SQUARE.y)), r: SQUARE.r / 2, terrace: `t-drowned-${`${Math.round(s.level - SHORE / 1.5)}`.replace('-', 'm')}` });
+      for (const [a, b] of [[-76, -2], [30, 76]]) trodden([on(a, 0), on((a + b) / 2, 0), on(b, 0)], 5.6, 'the road over the lake floor');
+      // (nothing else is laid on it)
+      for (let y = -60; y <= 60; y += 8) for (let x = -64; x <= 64; x += 8) if (Math.hypot(x, y) < s.r) wide.shut(...on(x, y), 5);
     },
     // the slope before the small fort, laid as the test room has it (sledge-scene.mjs): the wagon waits at its top, the gate is at its foot, and the party is most likely to come out by it
     fort(s) {

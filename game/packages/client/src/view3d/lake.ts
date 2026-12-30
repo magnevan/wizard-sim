@@ -5,8 +5,9 @@
 import * as THREE from 'three';
 import armUrl from '../../../../content/assets/lake/arm.glb?url';
 import standUrl from '../../../../content/assets/lake/stand.glb?url';
-import { ARM, LAKE, LORD, armNow, landlordNow, type World } from '@wizard-sim/sim';
+import { ARM, LORD, armNow, lakeX, lakeY, landlordNow, squareX, squareY, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { simX, simY } from './scene-map';
 import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
 import { LakeWater } from './lake-water';
@@ -17,6 +18,10 @@ const TAU = Math.PI * 2;
 const TUBE = { long: 4.4, r: 0.4, up: 1.5 };
 /** The arm in the square, tilted: how far over (rad), and s that takes. */
 const TILT = { over: 0.95, ease: 0.12 };
+
+/** u from the lake's middle that the picture's may be for the water to be in it. */
+const SEEN = 125;
+export const lakeInView = (w: World, eye: THREE.Vector3): boolean => Math.hypot(simX(eye.x) - lakeX(w, 0), simY(eye.z) - lakeY(w, 0)) < SEEN;
 
 export class LakeView {
   private readonly group = tag(new THREE.Group(), 'props');
@@ -55,7 +60,7 @@ export class LakeView {
   sync(w: World, alpha: number, ground: Ground, exposure: number, px: number, bone: (i: number, name: string) => THREE.Object3D | null): void {
     if (this.group.parent !== this.parent) { this.parent.add(this.group); this.through.push(...this.water.through); }
     // (the floor is level, and the square lies on it)
-    const floor = ground(LAKE.square.x, LAKE.square.y + 6).y;
+    const floor = ground(squareX(w), squareY(w) + 6).y;
     this.water.sync(w, alpha, ground, floor, exposure, px);
     for (const k of [ARM.shore, ARM.well]) {
       const a = armNow(w, k), o = this.arms[k];
@@ -73,6 +78,6 @@ export class LakeView {
     this.carried.visible = !!has;
     if (has) { has.getWorldPosition(this.carried.position); has.getWorldQuaternion(this.carried.quaternion); }
     this.fallen.visible = lord?.fallen !== undefined;
-    if (lord?.fallen !== undefined) { const p = ground(LAKE.square.x, LAKE.square.y); this.fallen.position.set(p.x, floor, p.z); this.fallen.rotation.y = Math.PI / 2 - lord.fallen * TAU; }
+    if (lord?.fallen !== undefined) { const p = ground(squareX(w), squareY(w)); this.fallen.position.set(p.x, floor, p.z); this.fallen.rotation.y = Math.PI / 2 - lord.fallen * TAU; }
   }
 }

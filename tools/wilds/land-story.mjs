@@ -10,7 +10,8 @@
 /**
  * `cause`: the place it comes from; `tracks`: the stops off the roads, the cause first if it is one; `hub`: what the village nearest to it is;
  * `must`: the stop without which it isn't this trouble: laid first, and a land with no room for it has another trouble of the same people;
- * `odd`: what the odd find can be here, if not any; `roads`: who else is about, the ones that tell the most first; `people`: whose signs lie by the roads; `often`: how much oftener than the others it is dealt.
+ * `odd`: what the odd find can be here, if not any; `roads`: who else is about, the ones that tell the most first; `people`: whose signs lie by the roads; `often`: how much oftener than the others it is dealt;
+ * `land`: the only kind of land (lands.mjs) that has it; `green`: only the green country does, which is of no kind.
  */
 export const TROUBLES = {
   // the town left its lamps burning on the animals' night, and a white stag took everybody's shadow. Goblins robbed the inn that same night, and have the antlers
@@ -37,6 +38,8 @@ export const TROUBLES = {
   bargain: { cause: 'dig', tracks: ['dig', 'camp'], hub: 'taken', people: 'cult', must: 'captives', roads: ['captives', 'carried', 'haulers', 'brawl', 'pickets', 'ambush', 'procession', 'bridge', 'cutters'] },
   // the dead walk here, and the sun cult has come to burn them. Whoever they meet is asked which of the two they are
   burning: { cause: 'dig', tracks: ['dig', 'barrow'], hub: 'taken', people: 'cult', must: 'pyre', roads: ['pyre', 'pickets', 'march', 'circle', 'diggers', 'procession', 'hut', 'haulers'] },
+  // robbers rent the drowned houses of a village on a lake's floor, and goblins carry everybody's beds down to them (only in the green country, whose lake it is)
+  lake: { cause: 'lake', tracks: ['lake'], hub: 'village', people: 'goblins', green: true, must: 'carried', often: 3, roads: ['carried', 'bridge', 'cutters', 'overlook', 'callers', 'crossfire', 'ambush', 'brawl', 'potmakers'] },
 };
 
 /** The odd find: old things that keep to themselves, for a land whose trouble they are no part of. One is dealt. */
@@ -51,7 +54,7 @@ export const SIGNS = {
 
 /** The troubles in the order a land of this kind (lands.mjs) would have them: the first that its ground has room for is its own. */
 export function dealTroubles(rnd, land) {
-  return Object.entries(TROUBLES).map(([name, t]) => ({ name, ...t, by: rnd() ** (1 / (t.often ?? 1)) })).filter((t) => !t.land || t.land === land).sort((a, b) => b.by - a.by);
+  return Object.entries(TROUBLES).map(([name, t]) => ({ name, ...t, by: rnd() ** (1 / (t.often ?? 1)) })).filter((t) => (!t.land || t.land === land) && !(t.green && land)).sort((a, b) => b.by - a.by);
 }
 
 /** Shares of the way from the cause to the farthest point of any road: where the trouble ends, and where the odd find can lie. */

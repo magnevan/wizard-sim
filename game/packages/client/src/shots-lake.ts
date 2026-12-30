@@ -2,7 +2,7 @@
  * The lake, played for a still (shots.ts `lake`, sim lake.ts, landlord.ts) until `to` has come about, then `ticks` on: seat 0 stands where it is
  * told, the others beside.
  */
-import { AIM_UNIT, BTN, LAKE, LORD, MAX_SEATS, NO_INPUT, SAFE, airAt, landlordNow, quantize, setLandlord, step, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, BTN, LORD, MAX_SEATS, NO_INPUT, airAt, landlordNow, quantize, safe, setLandlord, squareX, squareY, step, type PlayerInput, type World } from '@wizard-sim/sim';
 import type { View3D } from './view3d/view3d';
 
 export type LakeMoment = 'calm' | 'road' | 'tilt' | 'bell' | 'wave' | 'lane' | 'bares' | 'tears' | 'bubbles' | 'climbs' | 'sweeps' | 'slips' | 'sits' | 'runs' | 'charges' | 'beaten' | 'shuts';
@@ -15,12 +15,12 @@ const ROUND: Partial<Record<LakeMoment, number>> = { bubbles: 1, climbs: 1, swee
 let going = (): void => {};
 
 export function stageLake(w: World, view: View3D, to: LakeMoment, ticks: number): () => void {
-  const b = w.bodies, { x: mx, y: my } = LAKE.square, atArm = to === 'tilt' || to === 'bares' || to === 'charges' || to === 'beaten' || to === 'shuts';
+  const b = w.bodies, mx = squareX(w), my = squareY(w), atArm = to === 'tilt' || to === 'bares' || to === 'charges' || to === 'beaten' || to === 'shuts';
   let k = 0;
   // (another moment on the same page, from the start of its round: __lakeTo('climbs', 30), then __advance(1))
   (window as unknown as { __lakeTo: unknown }).__lakeTo = (next: LakeMoment, on: number): void => { setLandlord(w, ROUND[next] ?? 0, true); stageLake(w, view, next, on); };
   // (in the second round the square is under water)
-  if (ROUND[to] === 1) for (let s = 0; s < MAX_SEATS; s++) [b.x[s], b.y[s]] = SAFE[s];
+  if (ROUND[to] === 1) for (let s = 0; s < MAX_SEATS; s++) [b.x[s], b.y[s]] = safe(w, s);
   const next = (): void => {
     const now = landlordNow(w), i = now?.body ?? -1, inputs: PlayerInput[] = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
     if (to === 'shuts' && k > 150) { b.x[0] = mx + 3; b.y[0] = my + 9; }

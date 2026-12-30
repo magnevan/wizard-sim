@@ -319,6 +319,25 @@ export const CROWDS: readonly Crowd[] = [
     tells: [], hands: { by: A, text: "They gave me my boots back. They'd polished them! You have them. You'll be walking further than me.", secs: 5.2, does: D.gives, item: true }, gift: [],
     words: ["My sister says I'm to have soup, and sit down.", "There's a letter for the captain. From the city. I'm not going to read it."],
   },
+  // ---- the people of land-tales.ts `lake`
+  {
+    id: 'calm-liv', caught: [], calm: true, stays: true, cast: [1], names: ['Liv'], when: 'before',
+    first: [[{ by: A, text: "I'm the ferrywoman. I'm waiting for the water.", secs: 3.4 }, { by: A, text: "It's Father's brass arms. Where they point, the water gets out of the way. He looked after them till the goblins took them.", secs: 6 }, { by: A, text: 'He went down there to have a look. And now the bell is ringing.', secs: 4 }]],
+    tells: [{ stop: 'lake', say: { by: A, text: 'The village is just down the road. It was there before the lake was.', secs: 4.2, does: D.points } }], gift: [],
+    words: ['They go by with beds. Down. Never up again.', "You can wade it at the edge. Out there it's over your head, and it carries you off.", 'Stand at an arm and point. It goes where you point. Father let me, once.', "I've had a pike look at me all morning."],
+  },
+  {
+    id: 'calm-liv-home', caught: [], calm: true, stays: true, cast: [1, 5], names: ['Liv', 'Leif'], when: 'after',
+    first: [[{ by: A, text: 'It set me down in the street. The whole lake went, and it set me down in the street. Not again.', secs: 5.2 }, { by: O, text: 'I finished their stove, you know. It was a good stove.', secs: 3.8 }]],
+    tells: [], gift: [],
+    words: ["That's our house. No, that one. Oddny says it's hers.", 'They left the curtains up. They had taste, some of them.', "They were polite about it. They said it smokes when they cook. It doesn't now.", "I'm a ferrywoman. I'll have to think about that."],
+  },
+  {
+    id: 'calm-reidar', caught: [], calm: true, stays: true, cast: [9, 2], names: ['Reidar', 'Oddny'], when: 'after',
+    first: [[{ by: A, text: 'Stolen. Did I not say stolen?', secs: 3 }, { by: O, text: "Forty years I told him he forgot to grease them. I've baked him a cake.", secs: 4.8 }]],
+    tells: [], gift: [],
+    words: ["I rang for the goblins too. You ring for everybody.", 'Two, three and four, it says on them. I only ever had three.', "It's a dry cake. I said nothing.", "I've never lost anybody. Not in forty years, and not today."],
+  },
 ];
 /** What the goblins say who stand by somebody else's gate: his words are his. */
 const GOBLIN_SAYS = ['He does the talking. We do the standing.', 'We\'re not here to do anything. We\'re here in case.', 'I like your hat. Do you wear it at night?'] as const;

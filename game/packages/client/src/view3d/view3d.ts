@@ -86,7 +86,7 @@ import { GraveMagic } from './grave-magic';
 import { BarrowView } from './barrow';
 import { FurrowView } from './furrow';
 import { StagView } from './stag';
-import { LakeView } from './lake';
+import { LakeView, lakeInView } from './lake';
 import { LakeLook, lordBodyFx } from './lord-moves';
 import { SunView } from './sun';
 import { sunBodyFx } from './sun-people';
@@ -1152,7 +1152,7 @@ export class View3D implements GameView {
       if (inBarrow(w) && this.kit.ready) (this.barrow ??= new BarrowView(this.scene)).sync(w, (w.clock[0] + alpha) / 60, ground); else this.barrow?.hide();
       if (w.ox && this.kit.ready) (this.furrow ??= new FurrowView(this.scene)).sync(w, alpha, dt, (i) => this.drawnAt(w, i, alpha), ground, this.camera); else this.furrow?.hide();
       if (w.stag && this.kit.ready) (this.stag ??= new StagView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.camera.target, more); else this.stag?.hide();
-      if (w.lake && this.kit.ready) (this.lake ??= new LakeView(this.scene, this.spells.stage.through)).sync(w, alpha, ground, this.renderer.toneMappingExposure, this.canvas.height, (i, name) => this.bodies.held(i, name)); else this.lake?.hide();
+      if (w.lake && this.kit.ready && lakeInView(w, this.camera.target)) (this.lake ??= new LakeView(this.scene, this.spells.stage.through)).sync(w, alpha, ground, this.renderer.toneMappingExposure, this.canvas.height, (i, name) => this.bodies.held(i, name)); else this.lake?.hide();
       if (w.sledge && this.kit.ready) (this.war ??= new WarWagonView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.bodies, this.camera.target); else this.war?.hide();
       if (w.sun && this.kit.ready) (this.spareSun ??= new SunView(this.scene)).sync(w, alpha, (i) => this.drawnAt(w, i, alpha), ground, this.camera.target, this.spells.lights.glow); else this.spareSun?.hide();
       // (after the stag's lamps, which say how many lights there are)

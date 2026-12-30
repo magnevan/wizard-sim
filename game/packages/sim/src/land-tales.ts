@@ -3,7 +3,7 @@
  * the marker `tale-<trouble>`; everything here is data for it, so another story is another entry. It ends when the stop `ends` is beaten.
  * People: a crowd of bystanders.ts says what is here in place of its own words, before the end and after it. Stops: with the end, those
  * `over` that the party hasn't come to have nobody left, and at those of `packs` only a few are left, who are packing up.
- * why: design/2026-12-28-the-taken, design/2026-12-29-the-gang, design/2026-12-29-the-lamps
+ * why: design/2026-12-28-the-taken, design/2026-12-29-the-gang, design/2026-12-29-the-lamps, design/2026-12-29-the-lake-stands-aside
  */
 import { ARCH } from './archetypes';
 import { HOUR } from './day';
@@ -277,6 +277,49 @@ export const TALES: Readonly<Record<string, Tale>> = {
       village: {
         first: [[{ by: A, text: "They left the sacks. We'll manage till spring.", secs: 3.6 }, { by: O, text: "And a note. 'Sorry about the winter.' It's spelled wrong.", secs: 4.2 }]],
         tells: [], words: ["They left the sacks. We'll manage till spring.", "We've kept the note. It's over the door.", "Once a day is plenty."],
+      },
+    },
+  },
+  /** Goblins carry everybody's beds down into a lake: their chief lets the houses of a drowned village to robbers, behind walls of water that three brass arms hold open. */
+  lake: {
+    opens: 'calm-liv',
+    ends: 'lake',
+    // (a brute among those at the doors, who can't have the big bed)
+    others: { village: { who: { 4: ARCH.brute, 5: ARCH.shieldbearer } } },
+    leads: { lakeyard: { n: 3, name: 'The goblin at the yard', health: 1.2, says: ['No viewings today!', "It's let! It's all let!"] } },
+    over: ['lakeyard', 'village', 'carried', 'overlook', 'callers', 'crossfire', 'bridge', 'brawl', 'ambush'],
+    packs: {
+      cutters: { who: [0, 1], says: ['This was for shelves. He said there would be shelves.', "Is it dry down there now? Dry dry?"], runs: ['He had my deposit!'] },
+      potmakers: { who: [1, 3], says: ["We'd paid for the corner house. With the balcony.", "Everything I ever stole, that was. For a deposit."], runs: ['He had my deposit!', 'Keep the pots!'] },
+    },
+    before: {
+      calm: {
+        first: [[{ by: A, text: "They took my bed. Four goblins, and they said 'mind the doorframe' to each other.", secs: 5 }, { by: O, text: "I sleep on the table. It's not a bad table.", secs: 3.4 }]],
+        tells: [{ stop: 'lake', say: { by: A, text: 'They carry them all down to the lake, {way} of here. INTO the lake.', secs: 4.6 } }],
+        words: ['We used to live down there, my grandmother says. Under all that.', 'Reidar says the arms were stolen. He never greased them, more like.', 'You can hear the bell some nights. Under the water.', "Mind the beans. They're just coming up."],
+      },
+      calm2: {
+        first: [[{ by: A, text: 'A goblin asked me if this was a quiet street. He wrote it down.', secs: 4.2 }, { by: O, text: "He asked what we pay. I said it's ours. He didn't know the word.", secs: 4.4 }]],
+        tells: [{ stop: 'lake', say: { by: A, text: 'Then they all went off to the lake, {way} of here.', secs: 3.8 } }],
+      },
+      village: {
+        first: [[{ by: A, text: 'They measured my bed. Then they came back with six to carry it.', secs: 4.4 }, { by: O, text: 'They choose by size. The big one lay down in all of them first.', secs: 4.2 }]],
+        tells: [{ stop: 'lake', say: { by: A, text: "It's all gone down into the lake, {way} of here. There's a road into it now, straight through the water.", secs: 5.6 } }],
+        words: ["We're from down there, our lot. The bell rang and everybody got out.", "They had Leif too. He mends stoves. They said theirs smokes.", "Reidar went down to look. At his age.", "They left the pillows. Who takes a bed and leaves the pillows?"],
+      },
+    },
+    after: {
+      calm: {
+        first: [[{ by: A, text: 'The lake has gone! You can see the church from the hill. All of it.', secs: 4.2 }, { by: O, text: "And our bed's in the street. With a number on it.", secs: 3.6 }]],
+        tells: [], words: ["We're going down with a broom tomorrow.", 'My cousin says the corner house was ours. It never was.', 'Best soil for miles, they always said. Now we shall see.', "Mind the beans. They're just coming up."],
+      },
+      calm2: {
+        first: [[{ by: A, text: 'Goblins went by with a wardrobe. Two of them were inside it.', secs: 4 }, { by: O, text: 'They asked if we knew of anything to let.', secs: 3.2 }]],
+        tells: [],
+      },
+      village: {
+        first: [[{ by: A, text: "I've got my bed back. There was a goblin in it. He'd made it, after.", secs: 4.6 }, { by: O, text: "Oddny's gone down with a cake. She won't say who it's for.", secs: 4 }]],
+        tells: [], words: ["They'd put up curtains. Ours, but still.", 'Everybody wants the house by the church now.', "You can sleep here tonight. We've got beds."],
       },
     },
   },

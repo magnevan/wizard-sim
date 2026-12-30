@@ -132,7 +132,7 @@ export function castNow(w: World, i: number): { row: number; winds: number; x: n
 export function classLine(w: World): FolkLine | undefined {
   const st = w.klass?.state;
   if (!st) return undefined;
-  const on = moment(w), k = on?.name === 'slides' ? SAYS.slides : on?.name === 'runs' ? SAYS.sit : st[S.line], i = st[S.vidar] - 1;
+  const on = moment(w), k = on?.name === 'slides' ? (on.t < 2.7 ? SAYS.slides : SAYS.move) : on?.name === 'runs' ? SAYS.sit : st[S.line], i = st[S.vidar] - 1;
   if (!k || i < 0 || (!on && w.clock[0] - st[S.lineAt] >= T(STANDS))) return undefined;
   const [who, text] = CLASS_SAYS[k];
   return { key: `class-${k}-${on ? 'm' : st[S.lineAt]}`, who, text, body: who === VIDAR ? i : -1, at: who === VIDAR ? [w.bodies.x[i], w.bodies.y[i]] : [w.klass!.at[A.x], w.klass!.at[A.y]] };

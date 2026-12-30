@@ -28,6 +28,8 @@ const SNAPS = 0.9;
 /** Beads in one stream. */
 const ROPE = 26;
 const MOST = 24, DROPS = 260, BLOCKS = 40, SHARDS = 46;
+/** The village: u its green lies under the mine's floor, and s into the moment that the hill starts to go, and that it has gone. */
+const BELOW = 10, SLIDES = [0.35, 2.6] as const;
 /** Rods: how large, and the colour of each element's chip. */
 const ROD = 1.45, CHIP: Readonly<Record<number, string>> = { [ROW.water]: '#2fc8b4', [ROW.cold]: '#b4dcff', [ROW.earth]: '#e08a2c', [ROW.bell]: '#7d746a', [ROW.late]: '#e08a2c' }, DARK = '#57514c';
 const EL_COL: Readonly<Record<number, string>> = { [EL.water]: '#2fc8b4', [EL.cold]: '#b4dcff', [EL.earth]: '#e08a2c', [EL.fire]: '#ff8438', [EL.lightning]: '#ffe26a', [EL.ice]: '#b4dcff', [EL.arcane]: '#a66bff' };
@@ -82,25 +84,31 @@ function collar(): THREE.BufferGeometry {
 const merged = (root: THREE.Object3D, name: string): { geo: THREE.BufferGeometry; mat: THREE.Material } | null => { root.updateMatrixWorld(true); const m = root.getObjectByName(name) as THREE.Mesh | undefined; return m?.isMesh ? { geo: m.geometry.clone().applyMatrix4(m.matrixWorld), mat: m.material as THREE.Material } : null; };
 
 /** The floor breaking up round the crystal: lines that wander out from it and fork, flat, in the order they open; `ends`: how many corners are drawn at each slice taken. */
-function cracks(north: number): { geo: THREE.BufferGeometry; ends: number[] } {
+function cracks(inside: (x: number, z: number) => boolean, wide: number, reach: number): { geo: THREE.BufferGeometry; ends: number[] } {
   const at: number[] = [], ends: number[] = [];
-  const line = (x: number, z: number, a: number, long: number, wide: number, seed: number, forks: boolean): void => {
-    let [lx, lz, lw, turn] = [x, z, wide, a];
+  const line = (x: number, z: number, a: number, long: number, w0: number, seed: number, forks: number): void => {
+    // its middle line first, then two sides that meet at every corner, each jagged by itself
+    const pts: [number, number][] = [[x, z]]; let turn = a;
     for (let s = 0, n = 0; s < long; n++) {
-      const step = 0.45 + 0.7 * hash(seed + n * 3.1), way = turn + (hash(seed + n * 7.7) - 0.5) * 1.5, nx = lx + Math.cos(way) * step, nz = lz + Math.sin(way) * step;
-      if (nz < -north || Math.abs(nx) > 18) return;
-      s += step; const w = wide * (1 - s / long) * (0.7 + 0.6 * hash(seed + n)), px = -Math.sin(way), pz = Math.cos(way);
-      at.push(lx - px * lw, 0, lz - pz * lw, lx + px * lw, 0, lz + pz * lw, nx - px * w, 0, nz - pz * w, nx - px * w, 0, nz - pz * w, lx + px * lw, 0, lz + pz * lw, nx + px * w, 0, nz + pz * w);
-      if (forks && n % 4 === 2) line(nx, nz, way + (hash(seed + n) > 0.5 ? 0.9 : -0.9), (long - s) * 0.5, w * 0.7, seed + n * 13, false);
-      [lx, lz, lw] = [nx, nz, Math.max(0.01, w)]; turn = a + (turn - a) * 0.5;
+      const step = 0.22 + 0.4 * hash(seed + n * 3.1), way = turn + (hash(seed + n * 7.7) - 0.5) * 1.7, [px, pz] = pts[pts.length - 1], nx = px + Math.cos(way) * step, nz = pz + Math.sin(way) * step;
+      if (!inside(nx, nz)) break;
+      pts.push([nx, nz]); s += step; turn = a + (way - a) * 0.45;
+      if (forks > 0 && n % 5 === 3) line(nx, nz, a + (hash(seed + n) > 0.5 ? 0.85 : -0.85), (long - s) * 0.55, w0 * (1 - s / long) * 0.65, seed + n * 13, forks - 1);
     }
+    let l: [number, number] | null = null, r: [number, number] | null = null;
+    pts.forEach(([px, pz], n) => {
+      const [ax, az] = pts[Math.max(0, n - 1)], [bx, bz] = pts[Math.min(pts.length - 1, n + 1)], d = Math.hypot(bx - ax, bz - az) || 1, w = w0 * (1 - n / (pts.length - 1 || 1)) ** 0.8, side = (k: number): [number, number] => { const o = k * w * (0.55 + 0.9 * hash(seed + n * 5 + k)); return [px - ((bz - az) / d) * o, pz + ((bx - ax) / d) * o]; };
+      const nl = side(1), nr = side(-1);
+      if (l && r) at.push(l[0], 0, l[1], nl[0], 0, nl[1], r[0], 0, r[1], r[0], 0, r[1], nl[0], 0, nl[1], nr[0], 0, nr[1]);
+      l = nl; r = nr;
+    });
   };
-  for (let k = 0; k < 4; k++) { for (let j = 0; j < 4; j++) { const a = (j + k / 4) * Math.PI / 2 + 0.4; line(Math.cos(a) * 1.1, Math.sin(a) * 1.1, a, 6 + 3 * k + 4 * hash(k * 5 + j), 0.07 + 0.03 * k, 100 * k + 17 * j, true); } ends.push(at.length / 3); }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); geo.computeVertexNormals(); return { geo, ends };
+  for (let k = 0; k < 4; k++) { for (let j = 0; j < 4; j++) { const a = (j + k / 4) * Math.PI / 2 + 0.4; line(Math.cos(a) * 0.9, Math.sin(a) * 0.9, a, (0.5 + 0.17 * k + 0.33 * hash(k * 5 + j)) * reach, wide * (0.8 + 0.25 * k), 100 * k + 17 * j, 2); } ends.push(at.length / 3); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(at.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3)); return { geo, ends };
 }
 
 export class ClassView {
-  private readonly floor: THREE.Mesh; private readonly opens: number[];
+  private readonly floor: THREE.Mesh; private readonly opens: number[]; private readonly gash: THREE.Mesh;
   private readonly group = tag(new THREE.Group(), 'props');
   private readonly crystal = new THREE.Group(); private readonly states: THREE.Object3D[] = []; private readonly slabs: THREE.Object3D[] = [];
   private readonly dome = new THREE.Group(); private readonly glass: THREE.ShaderMaterial; private readonly ribs = new THREE.Group();
@@ -144,8 +152,9 @@ export class ClassView {
     this.dome.add(pane, this.ribs);
     this.shellMat = new THREE.ShaderMaterial({ ...glassy, vertexShader: GLASS_V, fragmentShader: SHELL_F, uniforms: { uT: { value: 0 }, uTime: { value: 0 } } });
     this.shell = new THREE.Mesh(half, this.shellMat); this.shell.visible = false; this.shell.renderOrder = 4; this.shell.raycast = () => {};
-    const { geo, ends } = cracks(7.4), dark2 = new THREE.MeshStandardMaterial({ color: '#574b42', roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); moodLit(dark2);
+    const { geo, ends } = cracks((x, z) => z > -7.4 && z < 18 && Math.abs(x) < 17, 0.085, 13), dark2 = new THREE.MeshStandardMaterial({ color: '#3d352f', roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); moodLit(dark2);
     this.floor = new THREE.Mesh(geo, dark2); this.opens = ends; this.floor.receiveShadow = true; this.floor.raycast = () => {}; this.group.add(this.floor);
+    this.gash = new THREE.Mesh(cracks((_, z) => Math.abs(z) < 7, 0.3, 26).geo, dark2); this.gash.receiveShadow = true; this.gash.raycast = () => {}; this.group.add(this.gash);
     // the bell hangs in a frame of two posts
     const wood = lit('#7a5636'), put = (w: number, h: number, x: number, y: number): void => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.16), wood); m.position.set(x, y, 0); m.castShadow = m.receiveShadow = true; m.raycast = () => {}; this.bell.add(m); };
     put(0.16, 2.3, -0.55, 1.15); put(0.16, 2.3, 0.55, 1.15); put(1.5, 0.18, 0, 2.3); this.swings.position.y = 2.12; this.swings.scale.setScalar(1.5); this.bell.add(this.swings);
@@ -174,7 +183,7 @@ export class ClassView {
   private place(w: World, ground: Ground): void {
     this.def = w.def; this.places.clear();
     const at = (o: THREE.Object3D, id: string): void => { const m = markerOf(w.def, id); o.visible = !!m; if (m) o.position.copy(ground(m.x, m.y)); };
-    at(this.crystal, 'crystal-0'); at(this.floor, 'crystal-0'); this.floor.position.y += 0.025; at(this.bell, 'bell-0'); at(this.board, 'timetable-0'); this.bell.position.x += 1.1; this.board.rotation.y = -0.35; this.board.scale.setScalar(1.15);
+    at(this.crystal, 'crystal-0'); at(this.floor, 'crystal-0'); this.floor.position.y += 0.025; at(this.gash, 'village-0'); this.gash.position.set(this.gash.position.x - 1, this.crystal.position.y - BELOW + 0.05, this.crystal.position.z + 36); at(this.bell, 'bell-0'); at(this.board, 'timetable-0'); this.bell.position.x += 1.1; this.board.rotation.y = -0.35; this.board.scale.setScalar(1.15);
     this.dome.position.copy(this.crystal.position); this.dome.position.x += CLASS.dome.x;
   }
 
@@ -290,6 +299,14 @@ export class ClassView {
       // (each fallen block is four walls round a square: one drawing for the first of them that still stands)
       if (long < 1.7 && run++ % 4 === 0) { const inx = mx - dy / 2, iny = my + dx / 2; put(inx, iny, 0, 1.75, 1.9, 1.7, hash(k) * 0.5, 0.05); put(inx + 1.15, iny + 0.55, 0, 0.6, 0.5, 0.55, hash(k + 3) * 3); put(inx - 0.8, iny + 1, 0, 0.42, 0.36, 0.45, hash(k + 5) * 3); }
     }
+    // the hill gives way over the village: the green tears open, and chalk comes rolling down between the houses
+    const m = moment(w), gone = q.phase === CLASS_PHASE.waits || q.phase === CLASS_PHASE.lesson ? 0 : m?.name === 'slides' ? clamp((m.t - SLIDES[0]) / (SLIDES[1] - SLIDES[0])) : 1, base = this.crystal.position;
+    this.gash.visible = gone > 0; this.gash.scale.set(0.15 + 0.85 * smooth(gone), 1, 0.3 + 0.7 * gone);
+    if (gone > 0) for (let k = 0; k < 11; k++) {
+      const u = clamp(gone * 1.7 - hash(k + 2) * 0.7), size = 0.7 + 1.5 * hash(k * 3 + 1), x = base.x - 13 + 26 * ((k + hash(k)) / 11), z = base.z + 22.5 + (4 + 11 * hash(k + 7)) * u, y = base.y - BELOW * Math.min(1, (u * 1.9) ** 2) + Math.abs(Math.sin(u * 9)) * 1.1 * (1 - u) + size * 0.4;
+      if (u > 0 && n < BLOCKS) { O.position.set(x, y, z); O.rotation.set(u * 9 + k, k * 1.3, u * 3); O.scale.set(size, size * 0.8, size * 0.9); O.updateMatrix(); this.blocks.setMatrixAt(n++, O.matrix); }
+      if (u > 0.05 && gone < 1) for (let j = 0; j < 7; j++) { const s = hash(j + k * 7), a = (t * 1.3 + s) % 1; W.set(x + (hash(j * 3 + k) - 0.5) * 2.4, y + a * 1.7, z - a * 1.5 + (s - 0.5) * 1.5); this.drop(W, (0.1 + 0.2 * s) * (1 - a), '#e9e1d2'); }
+    }
     for (const [k, f] of q.chalk.entries()) {
       const g = ground(f.x, f.y).clone(), down = clamp(1 - f.t / CLASS.all.chalk);
       this.blob(g, 0.6 + 1.3 * down, '#231a22', 0.4 * smooth(down * 1.3));
@@ -308,8 +325,8 @@ export class ClassLook {
     if (!q || !c) { this.k = 0; return { x: 0, y: 0, pull: 1 }; }
     const on = q.phase !== CLASS_PHASE.waits && q.phase !== CLASS_PHASE.won && Math.hypot(cx - c.x, cy - c.y) < LOOK.near;
     this.k += ((on ? 1 : 0) - this.k) * e; this.far += ((q.phase === CLASS_PHASE.all ? 0 : 1) - this.far) * e;
-    return { x: (c.x - cx) * 0.3 * this.k, y: (c.y - LOOK.north * this.far - cy) * LOOK.leans * this.k, pull: 1 + (LOOK.last + (LOOK.pulls - LOOK.last) * this.far) * this.k };
+    return { x: (c.x - cx) * 0.3 * this.k, y: Math.max(-LOOK.most, (c.y - LOOK.north * this.far - cy) * LOOK.leans) * this.k, pull: 1 + (LOOK.last + (LOOK.pulls - LOOK.last) * this.far) * this.k };
   }
 }
-/** u from the crystal it holds within, u north of it that it aims at while the class sits there, the share of the way it leans, and how much further out it is then and in the last round. */
-const LOOK = { near: 26, north: 10, leans: 0.55, pulls: 0.34, last: 0.12 } as const;
+/** u from the crystal it holds within, u north of it that it aims at while the class sits there, the share of the way it leans and the most of it (u), and how much further out it is then and in the last round. */
+const LOOK = { near: 26, north: 13, leans: 0.68, most: 12, pulls: 0.34, last: 0.12 } as const;

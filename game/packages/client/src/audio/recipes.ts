@@ -518,22 +518,28 @@ export const composePike = (what: 'coils' | 'leaps' | 'dives' | 'lands' | 'slaps
 export const composeBedDrops = (rand: Rand = Math.random): Plan => said('bed:drops', ['bed-drops', 2, 0.63], rand);
 export const composeBubbles = (rand: Rand = Math.random): Plan => held('landlord:bubbles', ['water-gurgle', 0.4, 1.1, rand()]);
 /** The supper bell: a log on a link of the old chain, and the straw it is wrapped in coming off. */
-export const composeChainKnock = (how: 'slow' | 'quick' | 'wrapped', rand: Rand = Math.random): Plan => said(`chain:${how}`, ({ slow: ['link-knock', 6, 1], quick: ['link-tap', 4, 1], wrapped: ['link-muffled', 3, 1] } as const)[how], rand);
+export const composeChainKnock = (how: 'slow' | 'quick' | 'wrapped', rand: Rand = Math.random): Plan => said(`chain:${how}`, ({ slow: ['link-knock', 6, 0.9], quick: ['link-tap', 4, 0.55], wrapped: ['link-muffled', 2, 0.45] } as const)[how], rand);
 export const composeBellRags = (rand: Rand = Math.random): Plan => said('chain:rags', ['land-leaves', 4, 0.5], rand);
 /** Its troll, lower than a brute: it hears a knock, draws back, brings its fists down, eats, goes off to sulk, and sits down hard. */
 export const composeTroll = (what: 'hears' | 'draws' | 'fists' | 'eats' | 'sulks' | 'sits', rand: Rand = Math.random): Plan => {
-  const [clip, n, gain, rate] = ({ hears: ['brute-idle', 5, 0.55, 0.84], draws: ['brute-windup', 4, 0.75, 0.86], fists: ['troll-fists', 4, 1, 1], eats: ['troll-eats', 2, 1, 1], sits: ['troll-fists', 4, 0.6, 0.9], sulks: ['chief-sulks', 1, 0.6, 0.86] } as const)[what];
+  // (three slow bites)
+  if (what === 'eats') return many('troll:eats', 0, [take('wolf-bite', 3, rand), 0.9, 0.84], [take('wolf-bite', 3, rand), 0.75, 0.8, 0.5 + 0.08 * rand()], [take('wolf-bite', 3, rand), 0.85, 0.82, 1.05 + 0.1 * rand()]);
+  const [clip, n, gain, rate] = ({ hears: ['brute-idle', 5, 0.55, 0.84], draws: ['brute-windup', 4, 0.75, 0.86], fists: ['troll-fists', 4, 0.75, 1], sits: ['troll-fists', 4, 0.45, 0.9], sulks: ['chief-sulks', 1, 0.6, 0.86] } as const)[what];
   return one(`troll:${what}`, take(clip, n, rand), gain, rate);
 };
-/** The Cook's tower, his stew, his ladle swung at somebody, and pot lids: rattled before a run, struck off, and all in a heap. */
-export const composeTower = (what: 'leg' | 'falls', rand: Rand = Math.random): Plan => said(`tower:${what}`, ({ leg: ['leg-breaks', 3, 1], falls: ['tower-drops', 2, 1] } as const)[what], rand);
-export const composeStew = (what: 'thrown' | 'lands', rand: Rand = Math.random): Plan => said(`stew:${what}`, ({ thrown: ['stew-throw', 3, 1], lands: ['stew-lands', 4, 1] } as const)[what], rand);
+/** The Cook's tower, his stew, him sitting down hard, his ladle swung at somebody, and pot lids: rattled before a run, struck off, and all in a heap. */
+export const composeTower = (what: 'leg' | 'falls', rand: Rand = Math.random): Plan => (what === 'leg' ? said('tower:leg', ['leg-breaks', 2, 0.49], rand)
+  : many('tower:falls', 0, [take('leg-breaks', 2, rand), 0.5], [take('ring-breaks', 2, rand), 0.65, 0.95, 0.28], [take('lid-off', 4, rand), 0.25, 1, 0.75]));
+export const composeStew = (what: 'thrown' | 'lands', rand: Rand = Math.random): Plan => said(`stew:${what}`, ({ thrown: ['stew-throw', 2, 0.33], lands: ['stew-lands', 3, 0.53] } as const)[what], rand);
+export const composeCookDrops = (rand: Rand = Math.random): Plan => said('cook:drops', ['thud', 4, 0.5], rand);
 export const composeCookSwings = (rand: Rand = Math.random): Plan => many('cook:swings', 0, [take('goblin-windup', 6, rand), 0.13], [take('bruiser-swing', 5, rand), 0.27, 1, 0.4]);
-export const composeLids = (what: 'shake' | 'off' | 'crash', rand: Rand = Math.random): Plan => said(`lids:${what}`, ({ shake: ['lids-shake', 2, 1], off: ['lid-off', 4, 1], crash: ['lids-crash', 2, 1] } as const)[what], rand);
+export const composeLids = (what: 'shake' | 'off' | 'crash', rand: Rand = Math.random): Plan => (what === 'crash'
+  ? many('lids:crash', 0, [take('lid-off', 4, rand), 0.42], [take('thud', 4, rand), 0.45, 1, 0.08], [take('lid-off', 4, rand), 0.36, 0.95, 0.17])
+  : said(`lids:${what}`, ({ shake: ['lids-shake', 3, 0.34], off: ['lid-off', 4, 0.42] } as const)[what], rand));
 /** King Sverre's last two rounds: a gravestone wrenched up and thrown, and landing; his leap; the stone door on Yrsa's line, and the line as it breaks; and between them the horn he throws away, and the door torn off his barrow and set down. */
 export const composeKing = (what: 'heaves' | 'stone' | 'lands' | 'hammers' | 'breaks' | 'horn' | 'door' | 'sets', rand: Rand = Math.random): Plan => (what === 'lands'
-  ? many('king:lands', 0, [take('troll-fists', 4, rand), 0.9], [take('knight-step', 4, rand), 0.5, 0.9])
-  : said(`king:${what}`, ({ heaves: ['stone-torn', 1, 0.8], stone: ['gravestone-lands', 3, 1], hammers: ['stone-on-shield', 4, 1], breaks: ['line-breaks', 1, 1], horn: ['horn-thrown', 1, 1], door: ['stone-torn', 1, 1.04], sets: ['troll-fists', 4, 0.6] } as const)[what], rand));
+  ? many('king:lands', 0, [take('troll-fists', 4, rand), 0.7], [take('knight-step', 4, rand), 0.35, 0.9])
+  : said(`king:${what}`, ({ heaves: ['stone-torn', 1, 0.8], stone: ['gravestone-lands', 3, 0.7], hammers: ['stone-on-shield', 4, 0.61], breaks: ['line-breaks', 1, 0.61], horn: ['horn-thrown', 1, 0.39], door: ['stone-torn', 1, 1.04], sets: ['troll-fists', 4, 0.45] } as const)[what], rand));
 /** What is heard as the world stands still for the stag, and for the chief (scene-sounds.ts). */
 export const composeStagStrikes = (rand: Rand = Math.random): Plan => said('stag:strikes', ['stag-strikes', 2, 1.07], rand);
 export const composePoleDrops = (rand: Rand = Math.random): Plan => said('pole:drops', ['pole-drops', 1, 0.67], rand);

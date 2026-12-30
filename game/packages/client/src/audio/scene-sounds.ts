@@ -3,9 +3,9 @@
  * picture has them (view3d). One that is cut short is heard no further, but for what is there to be seen all the same. The necromancer's are one recording each (moment-sounds.ts).
  * Pure, like the set pieces. why: design/2026-12-29-the-land-stories-are-heard
  */
-import { MAX_SEATS, deerNow, chairNow, glowsNow, markerOf, moment, neighbourAt, type MomentName, type World } from '@wizard-sim/sim';
-import { ARM_LANDS, ARM_TORN, HANGS, LADLE, POLE_LANDS, SLIDES, SNAPS, STAG_AT, TEARS, VILLAGE } from '../scene-times';
-import { composeArmTorn, composeChair, composeForksStamp, composeHillSlides, composeKing, composeLampCatch, composeLids, composePoleDrops, composeStaffBreaks, composeStagStrikes, composeTroll, type Plan } from './recipes';
+import { MAX_SEATS, deerNow, chairNow, glowsNow, markerOf, moment, neighbourAt, oathSite, type MomentName, type World } from '@wizard-sim/sim';
+import { ARM_LANDS, ARM_TORN, HANGS, HORN_LIES, LADLE, POLE_LANDS, SLIDES, SNAPS, STAG_AT, TEARS, VILLAGE } from '../scene-times';
+import { composeArmTorn, composeChair, composeCookDrops, composeForksStamp, composeHillSlides, composeKing, composeLampCatch, composePoleDrops, composeStaffBreaks, composeStagStrikes, composeTroll, type Plan } from './recipes';
 import type { Beat } from './set-pieces';
 import type { Rand } from './variation';
 
@@ -34,11 +34,11 @@ function cues(w: World, name: MomentName, by: number, r: Rand): Cue[] {
   if (name === 'armSlips') return [at(ARM_LANDS, b.x[by], b.y[by], () => composeArmTorn('drops', r))];
   if (name === 'staffBreaks') return [at(SNAPS, b.x[by], b.y[by], () => composeStaffBreaks(r))];
   // (the stone is heard to give before it is seen to come loose)
-  if (name === 'tears') return [at(TEARS.horn, b.x[by], b.y[by], () => composeKing('horn', r)), at(TEARS.torn - 0.5, b.x[by], b.y[by], () => composeKing('door', r)), at(TEARS.down, b.x[by], b.y[by], () => composeKing('sets', r))];
+  if (name === 'tears') return [at(TEARS.horn, oathSite(w).out.x + HORN_LIES.x, oathSite(w).out.y + HORN_LIES.y, () => composeKing('horn', r)), at(TEARS.torn - 0.5, b.x[by], b.y[by], () => composeKing('door', r)), at(TEARS.down, b.x[by], b.y[by], () => composeKing('sets', r))];
   if (name === 'larderEmpty') return [at(LADLE.out, b.x[by], b.y[by], () => composeTroll('hears', r))];
   if (name === 'takesLadle') return [at(LADLE.reaches, b.x[by], b.y[by], () => composeTroll('hears', r))];
   if (name === 'sitsDown') return [at(LADLE.sits, b.x[by], b.y[by], () => composeTroll('sits', r))];
-  if (name === 'kitchenShut') return [at(LADLE.drops, b.x[by], b.y[by], () => composeLids('off', r))];
+  if (name === 'kitchenShut') return [at(LADLE.drops, b.x[by], b.y[by], () => composeCookDrops(r))];
   return [];
 }
 

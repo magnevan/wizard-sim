@@ -102,7 +102,7 @@ describe('as everything stands still', () => {
   it('the king throws his horn away, and tears the door off his barrow and sets it down', () => {
     expect(scene('oath', 'tears').heard.map((h) => h.name)).toEqual(['king:door', 'king:horn', 'king:sets']);
   });
-  it('the troll reaches for the ladle and sits down with it, and the Cook drops his lid', () => {
-    expect((['takesLadle', 'sitsDown', 'kitchenShut'] as const).map((name) => scene('bell', name, Infinity, 'gate').heard.map((h) => h.name))).toEqual([['troll:hears'], ['troll:sits'], ['lids:off']]);
+  it('the troll reaches for the ladle and sits down with it, and the Cook drops to the ground', () => {
+    expect((['takesLadle', 'sitsDown', 'kitchenShut'] as const).map((name) => scene('bell', name, Infinity, 'gate').heard.map((h) => h.name))).toEqual([['troll:hears'], ['troll:sits'], ['cook:drops']]);
   });
 });

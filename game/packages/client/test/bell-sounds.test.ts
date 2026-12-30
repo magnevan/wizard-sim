@@ -1,6 +1,6 @@
 /** The last fight of "The supper bell" as it is heard (bell-sounds.ts). */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCH, BELL_PHASE, BELL_SPOT, KIND, MAX_SEATS, NO_INPUT, T, TROLL, bellSite, createWorld, loadRoom, step, trollNow, type World } from '@wizard-sim/sim';
+import { ARCH, BELL_PHASE, BELL_SPOT, EV, KIND, MAX_SEATS, NO_INPUT, T, TROLL, bellSite, createWorld, loadRoom, step, trollNow, type World } from '@wizard-sim/sim';
 import { A, S, setBell } from '../../sim/src/bell';
 import { BellSounds } from '../src/audio/bell-sounds';
 import type { Beat } from '../src/audio/set-pieces';
@@ -56,9 +56,16 @@ describe('the supper bell', () => {
     let off = false;
     expect(count(other.run(9, () => { if (!off && other.w.clock[0] > T(7)) { off = true; other.w.events.length = 0; other.w.bell!.at[A.lid] = 0.01; other.w.bodies.hp[other.w.bell!.state[S.cook] - 1] -= 5; } }), 'lids:off')).toBe(1);
   });
+  it('has the troll draw back before it swats at whoever walks into it as it sits', () => {
+    const { w, run } = round(BELL_PHASE.larder, true, 'larder-fed'), g = bellSite(w).gate;
+    run(30, () => { if (trollNow(w)!.does !== TROLL.licks) { w.bodies.x[0] = g.x; w.bodies.y[0] = g.y - 9; } });
+    expect(trollNow(w)!.does).toBe(TROLL.licks);
+    const heard = run(8, () => { const t = trollNow(w)!.i; w.bodies.x[0] = w.bodies.x[t]; w.bodies.y[0] = w.bodies.y[t] - 2.3; }), draws = heard.find((q) => q.name === 'troll:draws');
+    expect(draws?.aimed).toBe(0); expect(heard.some((q) => q.name === 'troll:fists' && q.tick > draws!.tick)).toBe(true);
+  });
   it('says nothing in other rooms, whose notes have the same numbers', () => {
     const w = createWorld(3, 1), s = new BellSounds(seeded(3));
-    w.events.push({ tick: 0, kind: 'note', who: -1, x: 0, y: 0, ev: 128 });
+    w.events.push({ tick: 0, kind: 'note', who: -1, x: 0, y: 0, ev: EV.stewLands });
     expect(s.step(w, 1 / 60)).toEqual([]);
   });
 });

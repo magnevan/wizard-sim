@@ -9,7 +9,7 @@ import { moodLit } from '../world/mood';
 import type { Thuds } from './oath-dust';
 import { PERCH } from './oath-army';
 import { tearsAt } from './oath-people';
-import { TEARS } from '../scene-times';
+import { HORN_LIES, TEARS } from '../scene-times';
 import { SLAB_SIZE, doorShape } from './oath-props';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
@@ -21,7 +21,7 @@ const LEANS = { off: 1.84, up: 1.84, by: 0.157 } as const;
 /** s in which it comes from there into his hands, and s in which it falls as he does; u from him that it lies then. */
 const COMES = 0.14, DROPS = 0.55, LIES = 5.3;
 /** Where the horn lies: u from the middle of the way out; s it flies there, and u up it goes. */
-const HORN = { x: 2.6, y: 1.4, flies: TEARS.horn - TEARS.flung, arc: 7 } as const;
+const HORN = { ...HORN_LIES, flies: TEARS.horn - TEARS.flung, arc: 7 } as const;
 /** u up that the grip of his sword is as it stands in the ground. */
 const GRIP = 2.35;
 /** How the horn lies in Yrsa's fist: along her sword's grip, its bell away from her. */

@@ -495,6 +495,7 @@ export class SoundDirector {
           if (e.look === ARCH.bees) { this.ask('death', x, y, () => composeBeesGone(r)); return; }
           if (e.look === ARCH.wardrum) { this.ask('death', x, y, () => composeDrumBreak(r)); return; }
           if (e.look === ARCH.rootwalker || e.look === ARCH.rootling) { this.ask('death', x, y, () => composeDeath(ENEMY_NAME[e.look!], null, r)); return; }
+          if (e.look === ARCH.bellLeg) return; // (bell-sounds.ts)
           if (PLANTS.has(e.look ?? 0)) { this.ask('death', x, y, () => composeVineBreak(r)); return; }
           // a plain blow, the blade's or a guard's, brings no element to the death: what it struck with is the hit's to say
           const plain = e.shape === HIT_KIND.melee && (e.el === EL.sigil || e.el === EL.earth);

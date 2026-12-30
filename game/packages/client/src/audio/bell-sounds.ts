@@ -3,7 +3,7 @@
  * the troll as it hears one, draws back, strikes and eats; the Cook's gate and tower; his stew; and the lids he and his goblins run about under.
  * The troll's steps are with the other heavy ones' (enemy-voices.ts). Pure, like the set pieces: it reads the sim's state against the last shown step. why: design/2026-12-29-the-land-stories-are-heard
  */
-import { BELL, BELL_LINK, EV, MAX_SEATS, RUSHES, TROLL, archesNow, bellSite, cookNow, rushNow, towerNow, trollNow, type TrollNow, type World } from '@wizard-sim/sim';
+import { BELL, BELL_LINK, EV, MAX_SEATS, RUSHES, TROLL, archesNow, bellSite, cookNow, rushNow, sitSwat, splashesNow, towerNow, trollNow, type TrollNow, type World } from '@wizard-sim/sim';
 import { composeBellRags, composeChainKnock, composeCookSwings, composeGateRammed, composeGlassDome, composeLids, composePaneBurst, composePotBurst, composeStew, composeTower, composeTroll } from './recipes';
 import type { Beat } from './set-pieces';
 import type { Rand } from './variation';
@@ -11,7 +11,7 @@ import type { Rand } from './variation';
 /** s at least between two lids that fly off, and u from where a blow or a throw will land that it is a warning to you. */
 const LIDS_APART = 0.12, AIMED = 4;
 
-interface Seen { arches: { ago: number; by: number }[]; troll: TrollNow | null; draws: boolean; swings: number; rush: number; glass: boolean[] }
+interface Seen { arches: { ago: number; by: number }[]; troll: TrollNow | null; sits: number; stew: ReturnType<typeof splashesNow>; swings: number; rush: number; glass: boolean[] }
 
 /** The wizard nearest to (x, y), if any is as near as that. */
 function nearestTo(w: World, x: number, y: number, near = AIMED): number | undefined {
@@ -35,7 +35,7 @@ export class BellSounds {
     const r = this.rand, b = w.bodies, site = bellSite(w), out: Beat[] = [], was = this.was, cook = cookNow(w), tower = towerNow(w, site);
     const now: Seen = {
       arches: archesNow(w, site).map((a) => ({ ago: a.struck, by: a.by })), troll: trollNow(w), rush: rushNow(w)?.does ?? -1,
-      draws: cook?.move === 'splash', swings: cook?.move === 'swing' ? cook.t : -1, glass: tower.legs.map((l) => l.up && l.glass > 0),
+      sits: sitSwat(w), stew: splashesNow(w), swings: cook?.move === 'swing' ? cook.t : -1, glass: tower.legs.map((l) => l.up && l.glass > 0),
     };
     this.lids -= dt;
     this.was = now;
@@ -53,8 +53,6 @@ export class BellSounds {
       // (the second one that goes brings the tower down: that is one sound)
       else if (e.ev === EV.legBreaks && !w.events.some((q) => q.kind === 'note' && q.ev === EV.towerFalls)) out.push({ x, y, make: () => composeTower('leg', r) });
       else if (e.ev === EV.towerFalls) out.push({ x, y, make: () => composeTower('falls', r) });
-      // (thrown from where he is, not from where it will land)
-      else if (e.ev === EV.stewThrown && e.who >= 0) out.push({ x: b.x[e.who], y: b.y[e.who], group: 'attack', aimed: nearestTo(w, x, y), make: () => composeStew('thrown', r) });
       else if (e.ev === EV.stewLands) out.push({ x, y, group: 'attack', make: () => composeStew('lands', r) });
       else if (e.ev === EV.potDrops) out.push({ x, y, group: 'attack', make: () => composePotBurst(r) });
       else if (e.ev === EV.lidsOff && this.lids <= 0) { this.lids = LIDS_APART; out.push({ x, y, make: () => composeLids('off', r) }); }
@@ -70,6 +68,9 @@ export class BellSounds {
       out.push({ x: at.x + BELL_LINK.x, y: at.y + BELL_LINK.y, group: 'knock', make: () => composeChainKnock(wrapped ? 'wrapped' : by < MAX_SEATS ? 'slow' : 'quick', r) });
     });
     this.troll(w, was.troll, now.troll, out);
+    if (now.troll && now.sits >= 0 && (was.sits < 0 || now.sits < was.sits)) { const x = b.x[now.troll.i], y = b.y[now.troll.i]; out.push({ x, y, group: 'attack', aimed: nearestTo(w, x, y), make: () => composeTroll('draws', r) }); }
+    // (heard from where he is, not from where it will land)
+    for (const q of now.stew) if (!was.stew.some((o) => o.x === q.x && o.y === q.y && o.k <= q.k)) out.push({ x: q.fx, y: q.fy, group: 'attack', aimed: nearestTo(w, q.x, q.y), make: () => composeStew('thrown', r) });
     const shuts = tower.legs.find((l, k) => now.glass[k] && !was.glass[k]);
     if (shuts) out.push({ x: shuts.x, y: shuts.y, make: () => composeGlassDome('shuts', r) });
     if (cook && now.swings >= 0 && (was.swings < 0 || now.swings < was.swings)) out.push({ x: b.x[cook.i], y: b.y[cook.i], group: 'attack', aimed: nearestTo(w, b.x[cook.i], b.y[cook.i]), make: () => composeCookSwings(r) });
@@ -77,7 +78,7 @@ export class BellSounds {
     return out;
   }
 
-  /** It has heard a knock, or it draws back its fists: at whoever stands beside the link, at somebody, or at whatever has walked into it as it sits. */
+  /** It has heard a knock, or it draws back its fists: at whoever stands beside the link, or at somebody. */
   private troll(w: World, was: TrollNow | null, now: TrollNow | null, out: Beat[]): void {
     if (!was || !now) return;
     const r = this.rand, x = w.bodies.x[now.i], y = w.bodies.y[now.i], begins = now.does !== was.does || now.t < was.t, s = BELL.troll.batter.s;

@@ -5,7 +5,9 @@
  */
 import { CHECKPOINT_NAMES, GROUPS } from './scenario-list';
 import { chooseJourney, journeyWords, journeys } from './journeys';
-import { cleanCode } from './net/room-msg';
+import { SIM_BUILD } from './build-id';
+import { MAX_MEMBERS, cleanCode } from './net/room-msg';
+import type { Nearby } from './net/nearby';
 
 interface Tool { href: string; name: string; blurb: string }
 
@@ -73,6 +75,26 @@ function together(): HTMLElement {
   return form;
 }
 
+/** The rooms open on this network (net/nearby.ts), under `together`. The code that finds them comes once the page is up. */
+function nearRooms(): HTMLElement {
+  const box = el('div', { class: 'near', 'aria-live': 'polite' });
+  const show = (near: Nearby): void => {
+    const ul = el('ul');
+    for (const r of near.rooms) {
+      const other = r.build !== SIM_BUILD, full = r.count >= MAX_MEMBERS;
+      const what = other ? 'Has another version of the game: reload both pages to get the newest.' : `${r.count} of ${MAX_MEMBERS} wizards${full ? ', full' : r.playing ? ', playing now' : ', gathering in the lobby'}`;
+      ul.append(row(r.name ? `${r.name}'s room` : 'A room with no name', what, other || full ? null : el('a', { href: `./?join=${r.code}`, 'data-room': r.code }), r.code));
+    }
+    box.replaceChildren(...(near.rooms.length ? [el('p', { class: 'note' }, 'On your network'), ul] : []));
+  };
+  void import('./net/nearby').then(({ Nearby: Near }) => {
+    const near: Nearby = new Near(true, () => show(near));
+    addEventListener('pagehide', () => near.stop());
+    addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); // back to a kept page: its connections are gone
+  }, () => { /* the code and the link still work */ });
+  return box;
+}
+
 function render(): void {
   document.title = 'Wizard Sim: dev';
   document.getElementById('hud')?.remove();
@@ -90,13 +112,14 @@ function render(): void {
     .together { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; } .together .blurb { flex: none; }
     .together a, .together input, .together button { font: inherit; min-width: 0; padding: 7px 14px; border-radius: 6px; border: 1px solid #454b5c; background: #262a34; color: #d6d9e2; }
     .together .host { background: #ffd860; border-color: #ffd860; color: #23180a; font-weight: 700; } .together input { width: 5em; letter-spacing: .15em; } .together button { cursor: pointer; }
+    .near ul { margin-top: 2px; } .near p { margin-top: 14px; } .near a { font-weight: 700; color: #ffd860; }
     .off { color: #6d7384; min-width: 230px; } .blurb { color: #9aa0b2; font-size: 13px; flex: 1; } .tag { font-size: 11px; color: #6d7384; }
   `;
   document.head.append(style);
   const app = document.getElementById('app')!;
   app.append(el('h1', {}, 'Wizard Sim'), el('p', { class: 'note' }, 'Development start page. Play with friends, pick a scenario to play alone, or open a tool. This page loads none of the game.'));
 
-  app.append(el('h2', {}, 'Play together'), together());
+  app.append(el('h2', {}, 'Play together'), together(), nearRooms());
 
   const kept = journeys();
   if (kept.length) {

@@ -35,7 +35,7 @@ npm run check:lobby    # build, then the lobby in headless pages: open a room, j
 node scripts/lobby-shot.mjs shots/lobby --players 4   # stills of the lobby with its wizards, at any window sizes (options at its top)
 node scripts/lobby-art.mjs   # retake the lobby's court and card pictures, after the start court or its light changes
 node scripts/net-loss.mjs   # what a lossy line does to match packets on a WebRTC channel, four ways of sending (about 30 s, no build)
-npm run check:webrtc   # the same as check:lobby over real WebRTC (needs internet: PeerJS's public signalling server; --signal <host:port> for your own)
+npm run check:webrtc   # the same as check:lobby over real WebRTC (needs internet: PeerJS's public signalling server; --signal <host:port> for your own); also finds the room from the start page without its code
 npm run check:net3d    # the same as check:net (kept as a name)
 node scripts/download-size.mjs   # after a build: what a first visit downloads (--room opening, or --query join=new for the lobby)
 npm run shot:3d        # headless shots of the 3D game (scripts/play3d-shot.mjs: ?shot= scenes, any number from one loaded page; Renders, below)

@@ -12,6 +12,7 @@ export const RATED = ['two-stones', 'the-lane', 'on-his-feet', 'far-drum', 'quie
 process.chdir(root); mkdirSync('shots/tmp', { recursive: true });
 const file = `shots/tmp/wizard-play-${process.pid}.mjs`, b = await rolldown({ input: 'tools/wizard/play.ts', platform: 'node', logLevel: 'silent' }); await b.write({ file, format: 'esm', codeSplitting: false });
 const out = arg('out', 'shots/tmp/wizard.jsonl'), of = Number(arg('cores', availableParallelism())), job = { fights: arg('fights', RATED.join()).split(','), skills: arg('skills', 'expert').split(','), n: Number(arg('n', 4)), again: Number(arg('again', 1)), of, set: JSON.parse(arg('set', '{}')), rules: JSON.parse(arg('rules', '{}')), packs: process.argv.includes('--packs'), film: arg('film'), tape: arg('tape') };
+if (job.tape && Object.keys(job.rules).length) throw new Error('--tape keeps only the inputs, which play again on the ordinary numbers: leave out --rules');
 for (const d of [job.film, job.tape]) if (d) mkdirSync(d, { recursive: true });
 if (!process.argv.includes('--add')) writeFileSync(out, '');
 if (job.packs && (job.film || job.tape)) console.log('--film and --tape are for the made fights, not for --packs');

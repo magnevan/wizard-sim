@@ -116,7 +116,7 @@ The same 18 fights, four tries each, always with a plain ward, with runes that c
 | 2, for 50 Concentration | 0.20 | 0.25 |
 
 - **1.5 protects as well as 2.** Between 1.5 and 1.25 most of it goes. 1.25 is the only one clearly worse than 2 for `expert` on any count (+0.10, range 0.03 to 0.17), with 50 Concentration near it (+0.07, 0.01 to 0.14). `player` doesn't feel either change it was tried on.
-- **Three-rune auras didn't catch up.** With three runes of each element, enemies 2.5 times as tough, and the aura cast before the fight with time to get its runes back, `expert` loses 0.47 without an aura, 0.21 with Haste, 0.41 to 0.56 with three runes of Cold, Lightning, Fire or Life. Fire ends fights sooner (35 s against 46). The wizard doesn't know to stay close for an aura, so they may be worth more than this.
+- **Three-rune auras didn't catch up.** With three runes of each element, enemies 2.5 times as tough, and the aura cast before the fight with time to get its runes back, `expert` loses 0.47 without an aura, 0.21 with Haste, 0.41 to 0.56 with three runes of Cold, Lightning, Fire or Life. Fire ends fights sooner (35 s against 46). The wizard doesn't know to stay close for an aura, so they may be worth more than this. By a slip in the tool, all of these runs also had three Bindings and a Concentration bar of 75, with and without an aura alike.
 
 Then the other things a Sigil can hold, each made at the start and again when it is gone. The wizard has one Binding here. It has learned blows, weapons, turrets and Fire, Cold and Lightning glyphs since the tables above, so "nothing" is a little different from before.
 
@@ -130,7 +130,7 @@ Then the other things a Sigil can hold, each made at the start and again when it
 | Fire turret | 0.36 | +0.08 (-0.01 to 0.17) |
 | Cold turret | 0.39 | +0.11 (0.03 to 0.19) |
 
-The top of that table again, eight tries a fight, after a fix (the wizard stood still when the last enemy was out of sight; now it goes and finds them). The ranges here draw the 18 fights again too, not only the tries:
+The table above is from the tool as it was before the fix below. Its top again, eight tries a fight, after a fix (the wizard stood still when the last enemy was out of sight; now it goes and finds them). The ranges here draw the 18 fights again too, not only the tries:
 
 | Kept up | `expert` loses | Against nothing | `player` loses | Against nothing |
 | --- | --- | --- | --- | --- |

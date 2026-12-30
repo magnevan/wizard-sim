@@ -11,13 +11,13 @@ A scripted wizard for trying out fights, stronger and more like a person than th
 | `--again 4` | Each player goes at each fight so many times and keeps what it found out; matters with `green`, how wrong it is at first about what each spell does to whom |
 | `--packs` | The six road packs of `tools/packs/real.ts` instead |
 | `--set '{"react":25}'` | Changes a level for this run. `{"ban":["blink"]}` takes a spell away, to see what it is worth; `["F"]` takes all with Fire; `{"only":[…]}` leaves it just those; `{"ward":"S","aura":"G"}` keeps a plain ward and Haste up; `weapon` and `turret` work the same way |
-| `--rules '{"STRUCT.hasteMult":1.5}'` | Plays by other numbers for this run: any of `packages/sim/src/config.ts` by its path, `runes` for how many of each element the wizard has, `tough` for times everybody's health. |
+| `--rules '{"STRUCT.hasteMult":1.5}'` | Plays by other numbers for this run: any in a table of `packages/sim/src/config.ts` by its path, `runes` for how many of each element the wizard has (Sigil and Shield stay), `tough` for times everybody's health. Refused with `--tape`: a recording keeps only the inputs, and would play on the ordinary numbers. |
 | `--film folder` | Writes a film of each fight ([storyboards](../fights/README.md)), and a page that plays the first try of each side by side: serve the folder and open it |
 | `--tape folder` | Writes a recording of each fight, which `npm run recording` makes into a page that draws it as the game does, and `replayLeg` (`packages/client/src/match-replay.ts`) plays again exactly on the same build |
 
 **It plays with a mouse:** there is one cursor, it takes time to get anywhere, and the wizard walks only towards it. So it can't walk sideways while it casts; to dodge, it lets go of the spell.
 
-**The levels** differ in what makes a hand and an eye slow: how late it sees things, how fast it presses runes, how long it pauses, how far off it points, how many ideas it has and how badly it judges them. `expert`, `good`, `fair` and `new` are guesses at such players, not measured from any. All but `best` know only of enemies the screen shows, where they saw them a moment ago. None knows that more are coming. `player` is fitted by hand to one player's pace and habits (`people.json`, `habits.json`) and to what he lost on average, not to how each fight went.
+**The levels** differ in what makes a hand and an eye slow: how late it sees things, how fast it presses runes, how long it pauses, how far off it points, how many ideas it has and how badly it judges them. `expert`, `good`, `fair` and `new` are guesses at such players, not measured from any. All but `best` know only of enemies the screen shows, where they saw them a moment ago; with nobody in sight they walk towards where the nearest one really is. None knows that more are coming. `player` is fitted by hand to one player's pace and habits (`people.json`, `habits.json`) and to what he lost on average, not to how each fight went.
 
 **`people.json`** holds what the same watcher (`watch.ts`) counted in that player's replayed fights. Replays only fit the build they came from.
 

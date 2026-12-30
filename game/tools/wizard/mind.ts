@@ -279,7 +279,7 @@ export class Mind {
       const due = this.due();
       if (due && this.readied < 3) Object.assign(this.s, { act: due, keys: [...due.els], key: 0, late: 0, hold: due.hold });
       else if (this.readied === 0) { this.readied = 1; if (!this.banned('ward', [shield])) this.ward(); }
-      else if (this.readied === 1) { this.readied = 2; const els = [[sigil, cold, lightning, arcane], [sigil, cold], [sigil, earth]][Math.floor(this.rnd() * 3)]; if (this.aura && !this.banned('aura', els)) { Object.assign(this.s, { act: { name: 'aura', els, button: BTN.self, hold: 3, at: -1, ox: 0, oy: 0 }, keys: [...els], key: 0, hold: 3 }); } }
+      else if (this.readied === 1) { this.readied = 2; const els = [[sigil, cold, lightning, arcane], [sigil, cold], [sigil, earth]][Math.floor(this.rnd() * 3)]; if (this.aura && !this.k.weapon && !this.k.turret && !this.banned('aura', els)) { Object.assign(this.s, { act: { name: 'aura', els, button: BTN.self, hold: 3, at: -1, ox: 0, oy: 0 }, keys: [...els], key: 0, hold: 3 }); } }
       else { let full = 0; for (const e of [fire, cold, lightning, arcane, earth, water, life]) if (s.runes[me * N_EL + e - 1] >= Math.max(1, this.top[e])) full++; if (full >= (this.aura ? 6 : 7)) this.readied = 3; }
     }
     const way = this.s.way; this.s.way = STAY; const i = this.act(this.w, this.s, []); this.s.way = way; return i;

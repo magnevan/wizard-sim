@@ -50,6 +50,8 @@ import { FlameView, flameBodyFx } from './flame';
 import { IceView, iceBodyFx } from './ice';
 import { WadeView } from './wade';
 import { SnowTracks, takesTracks, type Walker } from '../world/snow-tracks';
+import { SpellMarks, takesMarks } from '../world/spell-marks';
+import { MarksFromSim } from './spell-marks';
 import { EnemyMagicView } from './enemy-magic';
 import { HarborView } from './harbor';
 import { HarborLook } from './harbor-look';
@@ -235,6 +237,8 @@ export class View3D implements GameView {
   private ice: IceView | null = null;
   private wade: WadeView | null = null;
   private snowTracks: SnowTracks | null = null;
+  /** What spells leave on open country (null till a land has had any). */
+  private marks: MarksFromSim | null = null;
   /** Goblins' glass and portals (view3d/enemy-magic.ts), made with a world that can have them. */
   private magic: EnemyMagicView | null = null;
   /** The dry basin's well, cart and water (view3d/basin.ts), made with a world that has it. */
@@ -737,6 +741,8 @@ export class View3D implements GameView {
       // (made with the land, so that its shader is warmed up with the rest)
       if (takesTracks()) { this.snowTracks ??= new SnowTracks((x, z) => this.kit.heightAt(x, z)); this.scene.add(this.snowTracks.mesh); }
       if (this.snowTracks) { this.snowTracks.clear(); this.snowTracks.mesh.visible = takesTracks(); }
+      if (takesMarks() && !this.marks) { this.marks = new MarksFromSim(new SpellMarks((x, z) => this.kit.heightAt(x, z))); this.scene.add(this.marks.marks.mesh); }
+      if (this.marks) { this.marks.clear(); this.marks.marks.mesh.visible = takesMarks(); }
       this.fader.enabled = enabled;
       this.bodies.showWardrobe(true);
       if (this.loading !== scene) return;   // (another load has taken over, and warms up at its end)
@@ -810,13 +816,13 @@ export class View3D implements GameView {
     for (let i = 0; i < MAX_BODIES; i++) if (b.kind[i] && this.prevKind[i] !== b.kind[i]) { this.prevX[i] = b.x[i]; this.prevY[i] = b.y[i]; }
     if (w.trip) (this.deadRise ??= new DeadRise(this.spells.stage.scene, (m) => this.spells.pieces.later(m))).afterStep(w);
     prof.begin('bodies'); this.bodies.afterStep(w); this.torchbearers?.afterStep(w); if (w.magic) (this.magic ??= new EnemyMagicView(this.scene)).afterStep(w); prof.end();
-    prof.begin('spells'); this.spells.afterStep(w); prof.end();
+    prof.begin('spells'); this.spells.afterStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); prof.end();
     this.arms?.afterStep(w);
     prof.begin('hud'); this.hud.afterStep(w); prof.end();
     prof.begin('sound'); this.sound?.afterStep(w, this.isLocal); prof.end();
   }
 
-  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
+  replayStep(w: World): void { this.smooth.replayed(w, this.prevX, this.prevY); this.spells.replayStep(w); if (this.marks?.marks.mesh.visible) this.marks.afterStep(w); this.torchbearers?.afterStep(w); this.magic?.afterStep(w); this.sound?.replayStep(w, this.localSeat); }
 
   notePreRewind(w: World): void { this.smooth.before(w); }
   notePostRewind(w: World): void {
@@ -1036,6 +1042,7 @@ export class View3D implements GameView {
       walkers.push({ x: p.x, z: p.z, r: Math.max(0.3, b.r[i]), d: (p.x - t.x) ** 2 + (p.z - t.z) ** 2 });
     }
     if (this.snowTracks?.mesh.visible) { this.snowTracks.sync(tread, t.x, t.z); this.snowTracks.upload(this.renderer); }
+    if (this.marks?.marks.mesh.visible) { this.marks.marks.sync(t.x, t.z, (w.clock[0] + alpha) / 60); this.marks.marks.upload(this.renderer); }
     setGrassPushers(walkers.sort((a, c) => a.d - c.d).slice(0, 8));
     prof.end();
     prof.begin('kit');

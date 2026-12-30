@@ -1,0 +1,20 @@
+---
+status: accepted
+date: 2026-12-30
+topic: 3D view
+---
+# Spells' marks are a picture round the camera that the ground's layer and the plants both read
+
+**Context.** [Spells leave marks on open country](../design/2026-12-30-spells-mark-the-land.md), at little cost a frame and with nothing new in the sim.
+
+**Decision.**
+- **One picture** (`world/spell-marks.ts`), 96 u across and wrapping round as the camera moves: burnt, frost, flowers and torn earth in its four channels. It shares its base with the snow's tracks (`world/ground-picture.ts`): squares of 1 u are drawn only where something lies, and only changed squares go to the graphics card.
+- **Drawn as a thin lit layer over the ground,** not in the ground's own shader, which has no texture unit to spare and is baked on some lands.
+- **The plants read the same picture** in their vertex stage (`world/marks-glsl.ts`), so a bush burns where the ground does, and they bend from the last four blows. Squares further than 46 u away are blanked, or a plant there would read a mark from the picture's other side.
+- **Made from the sim's events and sprays after each step** (`view3d/spell-marks.ts`). Laying a mark twice is the same as laying it once, so steps that netcode replays need no undoing.
+- **Burnt and frosted colours are pulled to grey and to blue after the light.** In a shadow the sky turns a near-black navy, and the evening sun turns white frost to sand.
+- **The soft shade at a plant's foot is drawn before the marks.** It is a flat blue sheet, and over burnt ground it showed as blue paint.
+
+**Rejected.** Marks in the sim's floor cells: they would have to be sent and hashed for something that changes no fight. Decals, one a spell: they can't undo each other, and the plants can't read them.
+
+**Consequences.** Who joins late sees only marks made since. A spell that the netcode guessed wrong leaves its mark. Two friends far apart keep different marks.

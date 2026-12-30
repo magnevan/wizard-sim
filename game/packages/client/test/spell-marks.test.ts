@@ -1,0 +1,92 @@
+import { createWorld, EL, type SimEvent, type World } from '@wizard-sim/sim';
+import { expect, test } from 'vitest';
+import { cone, MarksFromSim } from '../src/view3d/spell-marks';
+import { sceneX, sceneZ } from '../src/view3d/scene-map';
+import { MARKS_U } from '../src/world/marks-glsl';
+import { disc, KEPT, SpellMarks } from '../src/world/spell-marks';
+
+const marks = (x = 0, z = 0): SpellMarks => { const m = new SpellMarks(() => 0); m.sync(x, z, 0); return m; };
+const texels = (m: SpellMarks): number[] => { const o: number[] = []; for (let z = -6; z < 6; z += 0.25) for (let x = -6; x < 6; x += 0.25) for (const k of ['burnt', 'frost', 'bloom', 'torn'] as const) o.push(m.at(x, z, k)); return o; };
+
+test('a mark is full in its middle, soft at its edge and nowhere past it, on no more squares than it covers', () => {
+  const m = marks();
+  m.lay('burnt', disc(0, 0, 3), 1);
+  expect(m.at(0, 0, 'burnt')).toBeGreaterThan(0.95);
+  expect(m.at(2.6, 0, 'burnt')).toBeGreaterThan(0.1); expect(m.at(2.6, 0, 'burnt')).toBeLessThan(0.5);
+  expect(m.at(3.3, 0, 'burnt')).toBe(0);
+  expect(m.squares).toBeLessThan(60);
+});
+
+test('Life heals a burn, Fire thaws frost and burns flowers, Cold kills flowers', () => {
+  const m = marks();
+  m.lay('burnt', disc(0, 0, 3), 1); m.lay('bloom', disc(0, 0, 3), 1);
+  expect(m.at(0, 0, 'burnt')).toBe(0); expect(m.at(0, 0, 'bloom')).toBeGreaterThan(0.95);
+  m.lay('frost', disc(0, 0, 3), 1);
+  expect(m.at(0, 0, 'bloom')).toBeLessThan(0.25);
+  m.lay('burnt', disc(0, 0, 3), 1);
+  expect(m.at(0, 0, 'frost')).toBe(0);
+});
+
+test('a mark stays while you are near and is gone once you have walked far off', () => {
+  const m = marks();
+  m.lay('frost', disc(0, 0, 2), 1);
+  m.sync(20, 0, 60); expect(m.at(0, 0, 'frost')).toBeGreaterThan(0.95);
+  m.sync(KEPT + 10, 0, 120); m.sync(0, 0, 180);
+  expect(m.at(0, 0, 'frost')).toBe(0); expect(m.covers(0, 0)).toBe(false);
+});
+
+test('no mark is laid so far off that it would write over one in view', () => {
+  const m = marks();
+  m.lay('burnt', disc(0, 0, 2), 1); m.lay('bloom', disc(96, 0, 2), 1);
+  expect(m.at(0, 0, 'burnt')).toBeGreaterThan(0.95); expect(m.at(0, 0, 'bloom')).toBe(0);
+});
+
+test('water takes no mark', () => {
+  const m = marks();
+  m.lay('burnt', disc(0, 0, 3), 1, undefined, (x) => x > 0);
+  expect(m.at(-1, 0, 'burnt')).toBe(0); expect(m.at(1, 0, 'burnt')).toBeGreaterThan(0.9);
+});
+
+test('a blow heard twice is one blow, and it is over after a few seconds', () => {
+  const m = marks(), hard = (): number => MARKS_U.mkBlow.value.filter((b) => b.w > 0).length;
+  m.blow('a', 0, 0, 4, 1, 1); m.blow('a', 0, 0, 4, 1, 1); m.blow('b', 2, 0, 4, 1, 1);
+  m.sync(0, 0, 1.5); expect(hard()).toBe(2);
+  m.sync(0, 0, 9); expect(hard()).toBe(0);
+});
+
+test('a cone reaches ahead and to its sides, not behind', () => {
+  const c = cone(0, 0, 0, 0.5, 6);
+  expect(c.inside(4, 0)).toBeGreaterThan(0); expect(c.inside(4, 1.5)).toBeGreaterThan(0);
+  expect(c.inside(4, 3)).toBeLessThan(0); expect(c.inside(-1, 0)).toBeLessThan(0); expect(c.inside(6.5, 0)).toBeLessThan(0);
+});
+
+const burst = (look: number, amount: number): SimEvent => ({ kind: 'burst', x: 0, y: 0, who: -1, look, amount } as SimEvent);
+const heard = (w: World, m: MarksFromSim, e: SimEvent, times = 1): void => {
+  const t0 = w.clock[0];
+  for (let i = 0; i <= 30; i++) for (let k = 0; k < times; k++) { w.clock[0] = t0 + i; w.events.length = 0; if (!i) w.events.push(e); m.afterStep(w); }
+};
+const world = (): { w: World; m: MarksFromSim } => { const w = createWorld(7, 1, { room: 'sanctum', dummies: false }); w.terrain.water.fill(0); return { w, m: new MarksFromSim(marks(sceneX(0), sceneZ(0))) }; };
+
+test('a burst of Fire burns the ground as far as it reaches, and spreads there', () => {
+  const { w, m } = world();
+  w.events.length = 0; w.events.push(burst(EL.fire, 4)); m.afterStep(w);
+  expect(m.marks.at(sceneX(0), sceneZ(0), 'burnt')).toBeGreaterThan(0.5);
+  expect(m.marks.at(sceneX(2.5), sceneZ(0), 'burnt')).toBe(0);
+  heard(w, m, burst(EL.fire, 4));
+  expect(m.marks.at(sceneX(2.5), sceneZ(0), 'burnt')).toBeGreaterThan(0.6);
+  expect(m.marks.at(sceneX(4.2), sceneZ(0), 'burnt')).toBe(0);
+});
+
+test('Earth tears the turf only where it struck, and Water leaves nothing', () => {
+  const { w, m } = world();
+  heard(w, m, burst(EL.earth, 5));
+  expect(m.marks.at(sceneX(0), sceneZ(0), 'torn')).toBeGreaterThan(0.9); expect(m.marks.at(sceneX(3), sceneZ(0), 'torn')).toBe(0);
+  const dry = world(); heard(dry.w, dry.m, burst(EL.water, 5));
+  expect(Math.max(...texels(dry.m.marks))).toBe(0);
+});
+
+test('steps played again (netcode) leave the same marks as steps played once', () => {
+  const a = world(), b = world();
+  heard(a.w, a.m, burst(EL.cold, 4)); heard(b.w, b.m, burst(EL.cold, 4), 3);
+  expect(texels(b.m.marks)).toEqual(texels(a.m.marks));
+});

@@ -33,7 +33,7 @@ describe("a land's trouble", () => {
   });
 
   it('the dark town is only where the lamps went out, and a fight on a bridge only where there are goblins', () => {
-    for (const [name, t] of Object.entries(TROUBLES)) { expect([...t.tracks, ...t.roads].includes('town')).toBe(false); if (t.cause === 'town') expect(name).toBe('lamps'); if (t.roads.includes('bridge')) expect(t.tracks.some((id) => ['camp', 'fort'].includes(id))).toBe(true); }
+    for (const [name, t] of Object.entries(TROUBLES)) { expect([...t.tracks, ...t.roads].includes('town')).toBe(false); if (t.cause === 'town') expect(name).toBe('lamps'); if (t.roads.includes('bridge')) expect(t.tracks.some((id) => ['camp', 'fort', 'lake'].includes(id))).toBe(true); }
     // (without room for the town, the camp that is there already is a chief's)
     expect(TROUBLES.lamps.tracks).toContain('camp');
     expect(TROUBLES.chief.cause).toBe('camp');
@@ -42,9 +42,12 @@ describe("a land's trouble", () => {
   it('each comes up now and then, the frequent ones oftener, and a seed always deals the same', () => {
     const got: Record<string, number> = {};
     for (let s = 1; s <= 2000; s++) { const first = dealTroubles(dice(s * 7919), 'pass')[0].name; got[first] = (got[first] ?? 0) + 1; }
-    expect(Object.keys(got).sort()).toEqual(Object.keys(TROUBLES).sort());
+    expect(Object.keys(got).sort()).toEqual(Object.keys(TROUBLES).filter((n) => !TROUBLES[n].green).sort());
+    // (the lake lies in the green country, which is no kind of land)
+    let lakes = 0; for (let s = 1; s <= 300; s++) if (dealTroubles(dice(s * 7919))[0].name === 'lake') lakes++;
+    expect(lakes).toBeGreaterThan(5);
     // (the war needs snow: elsewhere nobody is dealt it, and the rest come in the same order)
-    for (let s = 1; s <= 300; s++) { const all = dealTroubles(dice(s * 7919), 'pass').map((t) => t.name); expect(dealTroubles(dice(s * 7919)).map((t) => t.name)).toEqual(all.filter((n) => !TROUBLES[n].land)); }
+    for (let s = 1; s <= 300; s++) { const all = dealTroubles(dice(s * 7919), 'pass').map((t) => t.name); expect(dealTroubles(dice(s * 7919)).map((t) => t.name).filter((n) => !TROUBLES[n].green)).toEqual(all.filter((n) => !TROUBLES[n].land)); }
     expect(got.lamps).toBeGreaterThan(got.oath * 2);
     expect(dealTroubles(dice(5)).map((t) => t.name)).toEqual(dealTroubles(dice(5)).map((t) => t.name));
   });
@@ -58,7 +61,7 @@ describe("a land's trouble", () => {
 
   it('villages at peace have nobody to fight', () => {
     const calm = STOPS.filter(isCalm);
-    expect(calm.map((s) => s.id)).toEqual(['calm', 'calm2', 'calm-cart', 'calm-home', 'calm-gate', 'calm-leaving', 'calm-gate-left', 'calm-back', 'calm-barn', 'calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there', 'calm-egil', 'calm-egil-still', 'calm-turid', 'calm-jostein', 'calm-asta', 'calm-runner', 'calm-tormod', 'calm-borghild', 'calm-eskil', 'calm-tormod-there', 'calm-arvid', 'calm-ragna', 'calm-supper', 'calm-hill']);
+    expect(calm.map((s) => s.id)).toEqual(['calm', 'calm2', 'calm-cart', 'calm-home', 'calm-gate', 'calm-leaving', 'calm-gate-left', 'calm-back', 'calm-barn', 'calm-signe', 'calm-town', 'calm-inn', 'calm-lit', 'calm-bo', 'calm-bo-there', 'calm-egil', 'calm-egil-still', 'calm-turid', 'calm-jostein', 'calm-asta', 'calm-runner', 'calm-tormod', 'calm-borghild', 'calm-eskil', 'calm-tormod-there', 'calm-liv', 'calm-liv-home', 'calm-reidar', 'calm-arvid', 'calm-ragna', 'calm-supper', 'calm-hill']);
     // (all but the first two are people of a story, stood by region-scene.mjs beside a road and in a village, not places of their own)
     for (const s of calm) { expect(s.who.length + s.more.length + s.crews.length).toBe(0); if (s.id === 'calm' || s.id === 'calm2') expect(places[s.id].on).toBe('end'); }
   });

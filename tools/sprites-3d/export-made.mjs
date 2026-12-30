@@ -35,6 +35,10 @@ const WHO = {
   'goblin-chief': { file: 'chief', tall: 3.45, own: true, moves: { idle: 'stand', attack0: 'slam', ...Object.fromEntries(['sit', 'sit-throw', 'sit-order', 'tip', 'kick', 'picked-up', 'get-up', 'sulk-down', 'sulk'].map((m) => [m, m])) }, attack: [0, 0.7, 1.5] },
   // (the lake's: client view3d/lord-moves.ts plays him, his heavy trot too)
   landlord: { file: 'landlord-moves', tall: 5.27, own: true, tris: 14000, moves: { walk: 'wade', idle: 'winded', ...same('bell', 'push', 'draw', 'sweep', 'runs', 'beaten', 'winded', 'caught', 'climb', 'drop', 'tears', 'slips', 'sits', 'pounds') }, runs: 'wade' },
+  // (the robber of the drowned street, his crossbow in his hands: client view3d/highwayman-moves.ts)
+  highwayman: { file: 'highwayman-moves', tall: 2.35, own: true, tris: 9000, moves: { idle: 'stand', ...same('shoot', 'reload', 'shove'), death: 'fall' }, attack: [0, 0.9, 1.3] },
+  // (the lake's pike, no biped: client view3d/pike-moves.ts)
+  pike: { file: 'pike-moves', tall: 1.2, own: true, tris: 6000, moves: { walk: 'swim', idle: 'swim', swim: 'swim', leap: 'leap', slap: 'slap' }, runs: 'swim' },
   morten: { file: 'morten', tall: 2.4, own: true, moves: { idle: 'stand', ...Object.fromEntries(['welcome', 'talk', 'whisper', 'shrug', 'carry'].map((m) => [m, m])) }, runs: 'walk' },
   'goblin-carrier': { file: 'carrier', tall: 3.23, moves: { idle: 'look around', attack0: 'stone fist', ridershoot: 'rider shoots' }, attack: [0, 0.55, 1.3] },
   // (the war's two, client view3d/war-people.ts: the general in his wagon and the one who reads the letters)

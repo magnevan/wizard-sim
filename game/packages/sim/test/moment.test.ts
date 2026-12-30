@@ -1,6 +1,6 @@
 /** The world stands still while the necromancer at the stones calls his next dead (moment.ts). */
 import { describe, expect, it } from 'vitest';
-import { AI, ARCH, BTN, EL, MAX_SEATS, MOMENT, MOMENTS, NO_INPUT, STOPS, hashWorld, markerOf, moment, momentWaits, restore, snapshot, step, tickOf, wardedLine, type PlayerInput, type World } from '../src/index';
+import { AI, ARCH, BTN, EL, EV, MAX_SEATS, MOMENT, MOMENTS, NO_INPUT, STOPS, hashWorld, markerOf, moment, momentWaits, restore, snapshot, step, tickOf, wardedLine, type PlayerInput, type World } from '../src/index';
 import { foes, room } from './trip-walk';
 
 const AT = STOPS.findIndex((s) => s.id === 'barrow') + 1;
@@ -21,6 +21,7 @@ function calls(players = 1, far = 0, buttons = 0): World {
 
 describe('a moment in the fight at the stones', () => {
   it('has a number of its own for each of them', () => { const ids = Object.values(MOMENTS).map((m) => m.id); expect(new Set(ids).size).toBe(ids.length); });
+  it('and so has every event and every kind of enemy, which two branches can number alike without a conflict', () => { for (const all of [EV, ARCH]) { const ids = Object.entries(all), twice = ids.filter(([, v], k) => ids.findIndex(([, u]) => u === v) !== k); expect(twice).toEqual([]); } });
   it('stops everything but him for its length, and then his knights come', () => {
     const w = calls(), m = moment(w)!, from = tickOf(w), time = w.clock[0], x = Array.from(w.bodies.x), hp = Array.from(w.bodies.hp);
     expect([m.name, w.bodies.arch[m.by]]).toEqual(['knights', ARCH.necromancer]);

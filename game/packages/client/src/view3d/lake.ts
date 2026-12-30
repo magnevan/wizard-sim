@@ -5,11 +5,13 @@
 import * as THREE from 'three';
 import armUrl from '../../../../content/assets/lake/arm.glb?url';
 import standUrl from '../../../../content/assets/lake/stand.glb?url';
-import { ARM, LAKE, LORD, armNow, landlordNow, type World } from '@wizard-sim/sim';
+import { ARM, LORD, armNow, lakeX, lakeY, landlordNow, squareX, squareY, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
+import { simX, simY } from './scene-map';
 import { modelLoader } from '../world/gltf';
 import { moodLit } from '../world/mood';
 import { LakeWater } from './lake-water';
+import { PikeWater } from './pike-water';
 
 type Ground = (x: number, y: number) => THREE.Vector3;
 const TAU = Math.PI * 2;
@@ -18,16 +20,21 @@ const TUBE = { long: 4.4, r: 0.4, up: 1.5 };
 /** The arm in the square, tilted: how far over (rad), and s that takes. */
 const TILT = { over: 0.95, ease: 0.12 };
 
+/** u from the lake's middle that the picture's may be for the water to be in it. */
+const SEEN = 125;
+export const lakeInView = (w: World, eye: THREE.Vector3): boolean => Math.hypot(simX(eye.x) - lakeX(w, 0), simY(eye.z) - lakeY(w, 0)) < SEEN;
+
 export class LakeView {
   private readonly group = tag(new THREE.Group(), 'props');
   private readonly water = new LakeWater();
+  private readonly pike = new PikeWater();
   private readonly arms: THREE.Group[] = [];
   private readonly fallen: THREE.Group;
   /** The Landlord's own, in his hands. */
   private readonly carried: THREE.Group;
   private tilt = 0;
   constructor(private readonly parent: THREE.Object3D, private readonly through: THREE.Scene[]) {
-    this.group.name = 'lake'; this.group.add(this.water.group);
+    this.group.name = 'lake'; this.group.add(this.water.group, this.pike.mark); this.water.through[1].add(this.pike.spray);
     const brass = new THREE.MeshStandardMaterial({ color: 0xb98a34, metalness: 0.55, roughness: 0.42 }), stone = new THREE.MeshStandardMaterial({ color: 0x9a8f7c, roughness: 0.95 });
     for (const m of [brass, stone]) moodLit(m);
     const mesh = (g: THREE.BufferGeometry, m: THREE.Material, y = 0): THREE.Mesh => { const o = new THREE.Mesh(g, m); o.position.y = y; o.castShadow = o.receiveShadow = true; o.raycast = () => {}; return o; };
@@ -55,8 +62,9 @@ export class LakeView {
   sync(w: World, alpha: number, ground: Ground, exposure: number, px: number, bone: (i: number, name: string) => THREE.Object3D | null): void {
     if (this.group.parent !== this.parent) { this.parent.add(this.group); this.through.push(...this.water.through); }
     // (the floor is level, and the square lies on it)
-    const floor = ground(LAKE.square.x, LAKE.square.y + 6).y;
+    const floor = ground(squareX(w), squareY(w) + 6).y;
     this.water.sync(w, alpha, ground, floor, exposure, px);
+    this.pike.sync(w, alpha, ground, floor, exposure, px);
     for (const k of [ARM.shore, ARM.well]) {
       const a = armNow(w, k), o = this.arms[k];
       o.visible = a.there;
@@ -73,6 +81,6 @@ export class LakeView {
     this.carried.visible = !!has;
     if (has) { has.getWorldPosition(this.carried.position); has.getWorldQuaternion(this.carried.quaternion); }
     this.fallen.visible = lord?.fallen !== undefined;
-    if (lord?.fallen !== undefined) { const p = ground(LAKE.square.x, LAKE.square.y); this.fallen.position.set(p.x, floor, p.z); this.fallen.rotation.y = Math.PI / 2 - lord.fallen * TAU; }
+    if (lord?.fallen !== undefined) { const p = ground(squareX(w), squareY(w)); this.fallen.position.set(p.x, floor, p.z); this.fallen.rotation.y = Math.PI / 2 - lord.fallen * TAU; }
   }
 }

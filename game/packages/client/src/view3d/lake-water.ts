@@ -7,7 +7,7 @@
  * nearest the camera is clear over the lane that lies behind it. why: code/2026-12-29-dry-shapes-in-a-lake
  */
 import * as THREE from 'three';
-import { LAKE, LANDLORD, N_DRY, airAt, dryNow, waveNow, type World } from '@wizard-sim/sim';
+import { KIND, LAKE, LANDLORD, N_DRY, airAt, alive, dryNow, isLandlord, lakeX, lakeY, waveNow, type World } from '@wizard-sim/sim';
 import { tag } from '../census';
 import { UNFILM_GLSL } from './storm-wave';
 import { filmIn, filmOut } from './storm-sea';
@@ -75,6 +75,8 @@ float level(int me, vec2 p) {
   for (int k = 0; k < ${N_DRY}; k++) { float far = reach(lA[k], lB[k], lC[k], p) * smoothstep(0.02, 0.35, lC[k].w) - 0.35; if (k == me || far < 0.05) continue; float s = -outline(k, p); if (s < far) y = min(y, slope(max(s, 0.0) / far, lC[k])); }
   return lFloor + (lTop - lFloor) * y;
 }
+// u that p is out on the shore: under 0, in the lake (sim lake.ts)
+float shore(vec2 p) { vec2 q = (p - lMid) / vec2(${LAKE.a.toFixed(1)}, ${LAKE.b.toFixed(1)}); q *= q; return (sqrt(sqrt(dot(q, q))) - 1.0) * ${(LAKE.b * 0.9).toFixed(1)}; }
 float onHigh(vec2 p) { float d = -1000.0; for (int n = 0; n < ${LAKE.high.length}; n++) d = max(d, within(min(p - lHigh[n].xy, lHigh[n].zw - p))); return d; }
 float dryBut(int me, vec2 p) { float d = -1000.0; for (int k = 0; k < ${N_DRY}; k++) if (k != me) d = max(d, inShape(k, p)); return d; }
 float air(vec2 p) { return dryBut(-1, p); }
@@ -84,10 +86,15 @@ float wob(vec2 p) { return ${WOB.toFixed(2)} * (texture2D(lNoise, p / 23.0 + lTi
 float froth(vec2 q, float much) { float lump = nz(q * vec2(0.9, 0.55)).g * 0.6 + nz(q * 2.3 + 7.0).g * 0.4, holes = nz(q * 1.7 + 3.0).b; return smoothstep(1.0 - much, 1.18 - much, lump + 0.12 * holes); }
 const vec3 DEEP = vec3(0.010, 0.250, 0.205), MID = vec3(0.030, 0.425, 0.330), PALE = vec3(0.360, 0.770, 0.560), FOAM = vec3(0.930, 0.980, 0.955);
 `;
+/** How many of those near the water are seen clear through it. */
+const SEEN = 14;
 /** Water that is looked through: what a pixel of it shows of the picture behind it (fx/stage.ts `through`). For fragment shaders, after LIB. */
 const SEES = /* glsl */ `
 // how much of each colour is left after a u of water, and the light that water throws back by itself, near and deep
 const vec3 DIMS = vec3(0.42, 0.062, 0.098);
+uniform vec4 lWho[${SEEN}];
+// How much of the water at P stands before somebody on dry ground (lWho: their middle, and u round it), who is to be seen: 0 to 1
+float window(vec3 P, vec3 V) { float k = 0.0; for (int n = 0; n < ${SEEN}; n++) { vec3 to = lWho[n].xyz - P; float r = lWho[n].w, along = dot(to, V); if (r > 0.0 && along > 0.0) k = max(k, 1.0 - smoothstep(r, r * 1.9, length(to - V * along))); } return k; }
 uniform sampler2D uScene, uDepth; uniform vec2 uRes; uniform mat4 lSee, lSeen;
 vec2 onPicture(vec3 p) { vec4 q = lSee * vec4(p, 1.0); return q.xy / q.w * 0.5 + 0.5; }
 vec3 stands(vec2 uv) { vec4 q = lSeen * vec4(vec3(uv, texture2D(uDepth, uv).r) * 2.0 - 1.0, 1.0); return q.xyz / q.w; }
@@ -159,7 +166,7 @@ varying vec3 vP;
 ${UNFILM_GLSL}${LIB}${SEES}
 void main() {
   vec2 p = vP.xz; float a = air(p) - wob(p);
-  if (a > 0.0 || level(-1, p) < lTop - 0.04) discard;
+  if (a > 0.0 || shore(p) > 0.8 || level(-1, p) < lTop - 0.04) discard;
   vec3 V = normalize(vP - cameraPosition);
   // small waves over long ones; they tilt what is mirrored in it and bend what lies under it
   vec2 e = vec2(0.22, 0.0), q1 = p * 0.42 + lTime * vec2(0.17, 0.11), q2 = p.yx * 0.95 + lTime * vec2(-0.21, 0.16) + 3.1; float broad = nz(p * 0.21 + lTime * 0.06).r;
@@ -178,8 +185,9 @@ void main() {
   float back = (1.0 - smoothstep(1.0, 8.5, -a)), lace = froth(p * 0.8 + lTime * vec2(0.1, -0.07), 0.52 * back * back);
   float h = onHigh(p) + 1.0, lump = nz(p * 1.5 + lTime * vec2(0.10, -0.07)).g, ashore = (1.0 - smoothstep(0.1, 0.7 + 0.9 * lump, -h)) * froth(p * 0.9 + lTime * 0.05, 0.44);
   float foam = clamp(max(max(lace * 0.75 * back, ashore * 0.55), after > 0.02 ? froth(p * 0.75 + lTime * vec2(0.12, 0.05), 0.68 * after) * 0.8 : 0.0), 0.0, 1.0);
-  // in front of a dry lane there is less of it, to see who stands there
-  foam *= mix(1.0, 0.6, ends);
+  // in front of a dry lane there is less of it, and hardly any before somebody who stands there
+  float who = window(vP, V); foam *= mix(1.0, 0.6, ends) * (1.0 - 0.9 * who);
+  col = mix(col, texture2D(uScene, gl_FragCoord.xy / uRes + tilt * 0.006).rgb * exp(-DIMS * 0.9) + painted(MID) * 0.05, 0.85 * who);
   gl_FragColor = vec4(mix(col, painted(FOAM), foam * 0.92), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -198,7 +206,7 @@ void main() {
   float surge = texture2D(lNoise, vec2(s / 26.0 + lTime * 0.03, lTime * 0.14)).r, burst = smoothstep(0.50, 0.85, texture2D(lNoise, vec2(s / 11.0 - lTime * 0.05, lTime * 0.24)).g);
   // (a disc's strip begins and ends at its south, where its two ends must be alike)
   float seam = b.x > 1.5 ? smoothstep(0.0, 0.02, min(aAt.x, 1.0 - aAt.x)) : 1.0; surge = mix(0.45, surge, seam); burst *= seam;
-  float crest = 0.5 + 1.3 * surge * surge + 0.9 * burst + 2.1 * w; crest *= 1.0 - 0.9 * loose;
+  float crest = 0.5 + 1.3 * surge * surge + 0.9 * burst + 2.1 * w; crest *= (1.0 - 0.9 * loose) * (1.0 - 0.85 * smoothstep(-6.0, 0.0, shore(p)));
   if (h <= 1.0) {
     y = lFloor + deep * h;
     // it leans in below and bellies as it climbs; as the walls fall together their brims come first
@@ -225,6 +233,7 @@ ${UNFILM_GLSL}${LIB}${SEES}
 void main() {
   vec3 V = normalize(vP - cameraPosition); bool lip = vH > 1.0;
   if (!lip && vLoose < 0.5 && dot(vN, V.xz) > 0.22) discard;                       // (from behind, it is the face that is seen)
+  if (shore(vP.xz) > 0.4) discard;
   vec2 back = vP.xz - vN * 0.45;
   // (where two shapes meet, each wall goes on until the other's, which leans in as far as this one does)
   if (dryBut(lMe, vP.xz) > vIn + (lip ? 0.25 : 0.12 + 0.9 * vLoose) || onHigh(back) > -0.9 || vP.y > level(lMe, vP.xz) + (lip ? 2.5 : 0.25 + 6.0 * step(0.0, lC[lMe].x))) discard;
@@ -265,6 +274,7 @@ void main() {
     // (and the sides of a lane that is torn open fray out before its tip, where they would end in a cut)
     vec4 a = lA[lMe], b = lB[lMe]; float ends = b.w < b.z + 12.0 && b.x < 1.5 && abs(dot(vN, a.zw)) < 0.5 ? min(b.z, b.w) - alongOf(a, b, vP.xz) : 99.0;
     alpha *= smoothstep(0.0, 1.0, (ends - 1.0) / 4.0 + 1.2 * nz(vec2(q.x * 1.3, q.y * 0.35)).g - 0.7);
+    alpha *= 1.0 - 0.93 * window(vP, V);
     if (alpha < 0.02) discard;
     gl_FragColor = vec4(mix(clear, white, foam), alpha);
   } else {
@@ -299,7 +309,7 @@ void main() {
   bool front = c.w > 0.25 && !shut; if (front) { p += n * (out2 * 2.2 * age - 0.6); vy *= 0.75; }
   float y = (front ? lFloor + 0.5 : lTop + 0.4) + vy * age - 6.5 * age * age, floorAt = front ? lFloor : lTop;
   vMist = step(0.90, fract(aAt.z * 41.7)) * (shut ? 1.0 : 0.0);
-  bool gone = (shut && (c.x < 0.0 || c.x > 1.2 || age > c.x + 0.05)) || y < floorAt - 0.1 || (!front && dryBut(lMe, p) > -0.3) || onHigh(p) > -0.8 || (w < 0.3 && d3 > 0.6 && !front);
+  bool gone = (shut && (c.x < 0.0 || c.x > 1.2 || age > c.x + 0.05)) || y < floorAt - 0.1 || (!front && dryBut(lMe, p) > -0.3) || onHigh(p) > -0.8 || shore(p) > -0.5 || (w < 0.3 && d3 > 0.6 && !front);
   vSee = 1.0 - smoothstep(life * 0.7, life, age);
   vec4 at = viewMatrix * vec4(p.x, y, p.y, 1.0);
   gl_Position = gone ? vec4(0.0, 0.0, -2.0, 1.0) : projectionMatrix * at;
@@ -392,7 +402,7 @@ export class LakeWater {
     lA: { value: Array.from({ length: N_DRY }, () => new THREE.Vector4()) }, lB: { value: Array.from({ length: N_DRY }, () => new THREE.Vector4()) }, lC: { value: Array.from({ length: N_DRY }, () => new THREE.Vector4(-1, 0, 0, 0)) }, lPx: { value: 720 }, lHigh: { value: LAKE.high.map(() => new THREE.Vector4()) },
     lMid: { value: new THREE.Vector2() }, lTop: { value: 0 }, lFloor: { value: 0 }, lTime: { value: 0 }, lNoise: { value: noise() }, wExposure: { value: 1 }, wUnfilmA: { value: filmOut }, wUnfilmB: { value: filmIn },
     uScene: FX_U.uScene, uDepth: FX_U.uDepth, uRes: FX_U.uRes, lSee: { value: new THREE.Matrix4() }, lSeen: { value: new THREE.Matrix4() },
-    lWave: { value: new THREE.Vector4() }, lGo: { value: new THREE.Vector3() }, lParts: { value: Array.from({ length: LANDLORD.wave.parts }, () => 0) },
+    lWave: { value: new THREE.Vector4() }, lGo: { value: new THREE.Vector3() }, lParts: { value: Array.from({ length: LANDLORD.wave.parts }, () => 0) }, lWho: { value: Array.from({ length: SEEN }, () => new THREE.Vector4()) },
   };
   private readonly face: THREE.Mesh;
   private readonly walls: THREE.Mesh[];
@@ -464,11 +474,15 @@ export class LakeWater {
 
   /** `floor`: the scene's height of the lake's floor. */
   sync(w: World, alpha: number, ground: Ground, floor: number, exposure: number, px: number): void {
-    const u = this.u, t = (w.clock[0] + alpha) / 60, o = ground(0, 0), ox = o.x, oz = o.z;
-    u.lMid.value.set(ox, oz); u.lFloor.value = floor; u.lTop.value = floor + LAKE.deep; u.lTime.value = t; u.wExposure.value = exposure; u.lPx.value = px / 2;
-    LAKE.high.forEach(([x1, y1, x2, y2], n) => u.lHigh.value[n].set(x1 + ox, y1 + oz, x2 + ox, y2 + oz));
+    const u = this.u, t = (w.clock[0] + alpha) / 60, o = ground(0, 0), ox = o.x, oz = o.z, lx = lakeX(w, 0), ly = lakeY(w, 0), mx = ox + lx, mz = oz + ly;
+    u.lMid.value.set(mx, mz); u.lFloor.value = floor; u.lTop.value = floor + LAKE.deep; u.lTime.value = t; u.wExposure.value = exposure; u.lPx.value = px / 2;
+    LAKE.high.forEach(([x1, y1, x2, y2], n) => u.lHigh.value[n].set(x1 + mx, y1 + mz, x2 + mx, y2 + mz));
     for (let k = 0; k < N_DRY; k++) this.edge(w, k, t, ox, oz);
-    this.face.position.set(ox, floor + LAKE.deep, oz);
+    // (the wizards first, then whoever is after them)
+    let n = 0; const b = w.bodies;
+    for (let i = 0; i < b.kind.length && n < SEEN; i++) if (b.kind[i] !== KIND.none && alive(w, i) && !isLandlord(w, i) && Math.abs(b.x[i] - lx) < LAKE.a + 4 && Math.abs(b.y[i] - ly) < LAKE.b + 4 && airAt(w, b.x[i], b.y[i]) > 0) u.lWho.value[n++].set(b.x[i] + ox, ground(b.x[i], b.y[i]).y + 1.5, b.y[i] + oz, 1.5 + b.r[i] * 0.7);
+    for (; n < SEEN; n++) u.lWho.value[n].w = 0;
+    this.face.position.set(mx, floor + LAKE.deep, mz);
     const wave = waveNow(w);
     this.wave.visible = !!wave;
     if (wave) {
@@ -477,7 +491,7 @@ export class LakeWater {
     } else u.lParts.value.fill(1);
     for (let n = 0; n < FISH.n; n++) {
       // each goes round a slow loop of its own, and isn't seen where there is no water
-      const a = n * 2.399, r = 0.2 + 0.75 * Math.sqrt((n + 0.5) / FISH.n), way = n % 2 ? 1 : -1, c = t * FISH.speed * (0.7 + 0.5 * ((n * 0.37) % 1)) * way, L = 2 + (n % 5), cx = Math.cos(a) * LAKE.a * r * 0.92, cy = Math.sin(a) * LAKE.b * r * 0.92;
+      const a = n * 2.399, r = 0.2 + 0.75 * Math.sqrt((n + 0.5) / FISH.n), way = n % 2 ? 1 : -1, c = t * FISH.speed * (0.7 + 0.5 * ((n * 0.37) % 1)) * way, L = 2 + (n % 5), cx = lx + Math.cos(a) * LAKE.a * r * 0.92, cy = ly + Math.sin(a) * LAKE.b * r * 0.92;
       const x = cx + Math.cos(c / L + a) * L * 1.7, y = cy + Math.sin(c / L + a) * L, dx = -Math.sin(c / L + a) * 1.7 * way, dy = Math.cos(c / L + a) * way, room = -airAt(w, x, y), k = Math.max(0, Math.min(1, (room - 0.3) / FISH.room));
       this.p.set(x + ox, floor + LAKE.deep - FISH.deep[0] - (FISH.deep[1] - FISH.deep[0]) * ((n * 0.71) % 1), y + oz); this.q.setFromAxisAngle(this.up, -Math.atan2(dy, dx) + 0.22 * Math.sin(t * 9 + n)); this.s.setScalar(FISH.long * k * (0.75 + 0.5 * ((n * 0.61) % 1)));
       this.fish.setMatrixAt(n, this.m.compose(this.p, this.q, this.s));

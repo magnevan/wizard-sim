@@ -70,6 +70,8 @@ export interface Challenge {
   readonly sees?: number;
   /** They come at once instead, as at a night's camp: there is no time to make ready. Only where the fight is about that. */
   readonly sudden?: true;
+  /** Its brutes throw the goblins beside them (hurl.ts). */
+  readonly hurls?: true;
   /** Times everybody's health. */
   readonly tough?: number;
   readonly groups: readonly Group[];

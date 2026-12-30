@@ -10,6 +10,8 @@ import { MAX_LAMPS, TRIP, townLamp, townLampHeat, townLampLit, inLamps, isDark, 
 import { tag } from '../census';
 import { groundSheet, layOver } from './ground-sheet';
 import { LANTERN } from './kit-scene';
+import { LampShade, type Cast } from './lamp-shade';
+import { MOOD_U } from '../world/mood';
 import { kitModel } from '../world/kit-render';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -28,6 +30,8 @@ const POOL = { foot: [255, 220, 150], end: [255, 168, 58], px: 512, strong: 0.8,
 const HALO = 3.4;
 /** A dark lamp's ember: u wide, how bright at its least and by how much more, and rad/s of its breath. */
 const EMBER = { wide: 0.9, dim: 0.2, more: 0.35, breath: 2.1 };
+/** How strong they light what stands round them; u from the camera's middle that they no longer do, and over how many u that fades. */
+const SHINE = { power: 11, far: 26, fades: 6 };
 /** While Fire is on it: how much of the pool there is just before it catches, as a share of its width and of its light. As it catches: × the halo's size at most, and how fast that is over (per s). */
 const CATCH = { wide: 0.45, light: 0.5, burst: 2.6, over: 3.2 };
 
@@ -66,7 +70,7 @@ export interface LampNow { x: number; y: number; lit: boolean; heat: number; emb
 /** The town's; null where there is none. (The fights to rate stand in this street too, where no Fire lights them; and no Fire does in the lamps' town by day, or once its story is over.) */
 export const townLamps = (w: World): (LampNow | null)[] => Array.from({ length: MAX_LAMPS }, (_, n) => { const m = townLamp(w, n), lit = !!m && townLampLit(w, n); return m ? { x: m.x, y: m.y, lit, heat: lit ? 0 : townLampHeat(w, n), ember: !!w.trip && (!inLamps(w) || (isDark(w) && !taleEnded(w))) } : null; });
 
-interface Lamp { stand: THREE.Group; model: THREE.Object3D; pool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; halo: THREE.Sprite; core?: THREE.Sprite; k: number; lit: boolean; burst: number }
+interface Lamp { stand: THREE.Group; model: THREE.Object3D; pool: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; halo: THREE.Sprite; core?: THREE.Sprite; shade?: LampShade; k: number; lit: boolean; burst: number }
 
 export class TownLamps {
   private group = tag(new THREE.Group(), 'props');
@@ -94,8 +98,8 @@ export class TownLamps {
     return { stand, model, pool, halo, core, k: -1, lit: true, burst: 0 };
   }
 
-  /** `pools`: how much of the pools to draw, 0 to 1. */
-  sync(all: readonly (LampNow | null)[], t: number, ground: (x: number, y: number) => THREE.Vector3, pools = 1): void {
+  /** `pools`: how much of the pools to draw, 0 to 1; `casts`: who throws a shadow in their light, where that is told. */
+  sync(all: readonly (LampNow | null)[], t: number, ground: (x: number, y: number) => THREE.Vector3, pools = 1, casts?: readonly Cast[]): void {
     if (!this.group.parent) this.parent.add(this.group);
     const dt = Math.min(1, Math.max(0, t - this.t));
     this.t = t;
@@ -126,7 +130,20 @@ export class TownLamps {
       l.pool.material.opacity = pools * this.kind.pool * Math.max(l.k, CATCH.light * heat) * flick;
       l.halo.scale.setScalar((EMBER.wide + (HALO - EMBER.wide) * Math.max(l.k, heat)) * (1 + (CATCH.burst - 1) * l.burst * l.burst));
       l.halo.material.opacity = glows * flick;
+      if (casts?.length && !l.shade) { l.shade = new LampShade(this.kind.light); l.stand.add(l.shade.mesh); }
+      l.shade?.sync(l.stand.position, l.halo.position, l.k, casts ?? []);
       if (l.core) { l.core.material.opacity = glows * flick; l.core.visible = glows > 0; }
+    }
+  }
+
+  /** Let those near `eye` light what stands round them, the nearest first, as far as there is room among the lamps every material knows (world/mood.ts). */
+  shine(eye: THREE.Vector3): void {
+    if (!this.group.parent) return;
+    const near = this.lamps.filter((l) => l?.stand.visible && l.k > 0).map((l) => ({ l, d: Math.hypot(l.stand.position.x - eye.x, l.stand.position.z - eye.z) })).filter((o) => o.d < SHINE.far).sort((a, b) => a.d - b.d);
+    for (const { l, d } of near) {
+      if (MOOD_U.mdGlows.value >= MOOD_U.mdGlow.value.length) return;
+      const p = l.stand.position, f = l.halo.position;
+      MOOD_U.mdGlow.value[MOOD_U.mdGlows.value++].set(p.x + f.x, p.y + f.y, p.z + f.z, SHINE.power * l.k * Math.min(1, (SHINE.far - d) / SHINE.fades));
     }
   }
 }

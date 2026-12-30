@@ -419,10 +419,11 @@ export function lay({ builders, halfOf, glades, sells, dice, spots, spot, hubs, 
       for (let k = 0; k < 8; k++) mark(`wolf-${k}`, ...ring(s, (k / 8 + 0.03) * TURN, 22.8), 0.8);
       // (the one stone with the stag cut in it stands apart, by the way in that shows it best)
       const by = [...gates].sort((a, b) => Math.sin(a) - Math.sin(b))[0];
-      // (the game needs one of each on the land to have their models: a lamp stands by it)
       const apart = [0.34, -0.34, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2].flatMap((q) => [19.5, 18.4, 21].map((r) => [by + q, r]));
       if (!apart.some(([a, r]) => put('dress.standing-stone', ...ring(s, a, r), 1, { keep: -1, turn: 'S', swap: false, name: 'the stone that stands apart' }))) throw new Error('no place for the stone that stands apart');
-      if (!apart.some(([a, r]) => put('dress.lantern-post', ...ring(s, a, r), 1, { keep: -1, turn: 'S', name: 'an old lamp by the way in' }))) throw new Error('no place for the lamp by the stones');
+      // (the game needs one of the ring's lamps on the land to have its model: it stands by the way in, far enough out that nobody takes it for one that keeps the wolves off)
+      const out = [44, 40, 48, 36].flatMap((r) => [0.1, -0.1, 0.16, -0.16, 0.24, -0.24].map((q) => [by + q, r]));
+      if (!out.some(([a, r]) => put('dress.lantern-post', ...ring(s, a, r), 1, { keep: 2.6, turn: 'S', name: 'an old lamp on the way in' }))) throw new Error('no place for the lamp on the way to the stones');
       for (let k = 0; k < 22; k++) { const a = (k / 22) * TURN; if (gates.every((g) => turned(a, g) > 0.3)) put('dress.fern', ...ring(s, a, 20.6 + (k % 3)), 0.5, { keep: -1, turn: (k * 137) % 360 }); }
     },
     // the Water class, at a millpond gone dry since its power source was carried out on to the dam (sim lessons.ts): the class stands along the dam, and what it washes away ends in the bed below

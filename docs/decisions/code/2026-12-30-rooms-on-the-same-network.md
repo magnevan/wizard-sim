@@ -12,7 +12,8 @@ topic: Client and UI
 - A hash of it is the id of the *board*. The first host to claim that id holds the board and lists the rooms; other hosts connect and tell it theirs; start pages connect and read it. When the holder goes, another host claims the id.
 - Start pages never hold the board: they leave as soon as somebody picks a room, and the board would go with them. They look for one every 4 s while the tab is in view.
 - Only the room's host posts it, so a room keeps being shown when the host changes. Whether it may be shown travels in the lobby's `state` message, so a hidden room stays hidden under the next host.
-- What a board says comes from strangers: `parseNear` checks it, and connections and rooms are capped.
+- The address is asked again after a board is lost or was offline: a laptop moves between networks.
+- What a board says comes from strangers: the first to list a code keeps it, `parseNear` checks each room, and connections and rooms are capped.
 
 **Rejected.**
 - A list on a server of our own: an account and a cost, as for [the lobby](2026-12-22-lobby-before-the-game.md).

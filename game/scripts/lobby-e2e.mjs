@@ -112,6 +112,11 @@ try {
     await shoot(c, 'near');
     await wait(a, () => !!document.querySelector('.lb-near-tick'), 'the host can hide the room');
     await press(a, '.lb-near-tick'); await listed(false);
+    // the choice is kept for the next room, which must still offer the way back
+    const n = await open('new', 'Ada');
+    await n.waitForSelector('.lb-near-tick');
+    if (await n.$eval('.lb-near-tick', (e) => e.checked)) fail('a hidden room did not stay hidden for the next one');
+    await n.close();
     await press(a, '.lb-near-tick'); await listed(true);
     if (await c.$eval(`[data-room="${code}"]`, (e) => e.getAttribute('href')) !== `./?join=${code}`) fail('the room on this network is not a way in');
     await c.close();

@@ -17,11 +17,12 @@ const net = vi.hoisted(() => {
     close() { if (!this.open) return; this.open = false; const o = this.other; setTimeout(() => { if (o.open) { o.open = false; o.say('close'); } }); this.say('close'); }
   }
   const server = new Map<string, FakePeer>();
+  const made: FakePeer[] = [];
   let n = 0;
   class FakePeer extends Ears {
     id: string; destroyed = false; disconnected = false; conns: Conn[] = [];
     constructor(id?: unknown) {
-      super();
+      super(); made.push(this);
       this.id = typeof id === 'string' ? id : `p${n++}`;
       setTimeout(() => {
         if (server.has(this.id)) { this.say('error', { type: 'unavailable-id' }); return; }
@@ -42,7 +43,7 @@ const net = vi.hoisted(() => {
     }
     destroy() { if (this.destroyed) return; this.destroyed = true; if (server.get(this.id) === this) server.delete(this.id); for (const c of this.conns) c.close(); this.say('close'); }
   }
-  return { server, FakePeer };
+  return { server, made, FakePeer };
 });
 vi.mock('peerjs', () => ({ default: net.FakePeer }));
 
@@ -91,6 +92,36 @@ it('a guest who becomes the host shows the room from then on', async () => {
   await pass();
   host.stop(); guest.show(room('AAAA', { name: 'Bo' })); await pass(20_000);
   expect(reader.rooms).toMatchObject([{ code: 'AAAA', name: 'Bo' }]);
+});
+
+it('keeps a room whose code a stranger also claims', async () => {
+  page(HOME, room('AAAA', { name: 'Ada' })); await pass();
+  page(HOME, room('AAAA', { name: 'Mallory', build: 'other' }));
+  const reader = page(); await pass();
+  expect(reader.rooms).toEqual([room('AAAA', { name: 'Ada' })]);
+});
+
+it('a host whose laptop moves to another network is listed there instead', async () => {
+  let at = '203.0.113.7';
+  const host = page(() => Promise.resolve(at), room('AAAA')), home = page(), cafe = page(CAFE);
+  await pass();
+  expect(codes(home)).toEqual(['AAAA']);
+  at = '198.51.100.9';
+  net.server.get(boardId('203.0.113.7'))!.say('disconnected'); await pass(20_000);
+  expect(host.up).toBe(true);
+  expect(codes(home)).toEqual([]);
+  expect(codes(cafe)).toEqual(['AAAA']);
+});
+
+it('a peer that never got onto the signalling server is not left trying', async () => {
+  const first = page(HOME, room('AAAA')); await pass();
+  const { signalled } = await import('../src/net/webrtc');
+  net.made.length = 0;
+  const refused = signalled(boardId('203.0.113.7'), () => false).catch((e: { type: string }) => e.type);
+  await pass(100);
+  expect(await refused).toBe('unavailable-id');
+  expect(net.made.map((p) => p.destroyed)).toEqual([true]);
+  expect(first.up).toBe(true);
 });
 
 it('without a public address nothing happens, and it asks less and less often', async () => {

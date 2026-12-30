@@ -154,8 +154,10 @@ export class Room {
     if (this.status !== 'in') return;
     for (const m of [...this.members]) if (m.id !== this.bus.self && now - (this.seen.get(m.id) ?? now) > SILENT_MS) this.gone(m.id);
     if (!this.isHost) return;
+    const was = this.playingIn;
     this.playingIn = this.playing() || this.members.map((m) => this.where.get(m.id) ?? '').find((r) => r) || '';
     this.emit({ t: 'state', code: this.code, members: this.members, pick: this.pick, go: this.go, playing: this.playingIn, near: this.near });
+    if (this.playingIn !== was) this.changed();
     this.bus.reach?.(this.members.map((m) => m.id));
     if (this.bus.kind === 'webrtc' && now - this.lastDoor > 3000) { // (at once when the door is ours already)
       this.lastDoor = now;

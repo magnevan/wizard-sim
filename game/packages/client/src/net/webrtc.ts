@@ -93,9 +93,11 @@ export async function signalled(id: string | undefined, closed: () => boolean): 
   const { default: PeerCtor } = await loadPeer();
   return new Promise((resolve, reject) => {
     const p = id ? new PeerCtor(id, { debug: 0 }) : new PeerCtor({ debug: 0 });
+    let opened = false;
     const timer = setTimeout(() => { p.destroy(); reject(new Error('no answer')); }, SIGNAL_MS);
-    p.on('open', () => { clearTimeout(timer); resolve(p); });
-    p.on('error', (e) => { clearTimeout(timer); reject(e); });
+    p.on('open', () => { opened = true; clearTimeout(timer); resolve(p); });
+    // (one that never got in must go: left alone it would keep trying, and one day hold the id with nobody listening)
+    p.on('error', (e) => { clearTimeout(timer); if (!opened) p.destroy(); reject(e); });
     p.on('disconnected', () => { if (!closed() && !p.destroyed) setTimeout(() => { if (!closed() && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); });
   });
 }
@@ -139,7 +141,7 @@ export function webrtcBus(): RtcBus {
   const reach = (ids: readonly string[]) => {
     const now = Date.now();
     for (const id of ids) {
-      if (!peer || id === peer.id || conns.has(id) || now - (asked.get(id) ?? -Infinity) < KNOCK_MS) continue;
+      if (!peer || peer.disconnected || id === peer.id || conns.has(id) || now - (asked.get(id) ?? -Infinity) < KNOCK_MS) continue;
       asked.set(id, now);
       attach(peer.connect(id, { reliable: false, serialization: 'json' }));
     }

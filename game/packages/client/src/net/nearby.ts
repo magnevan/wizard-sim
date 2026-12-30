@@ -21,6 +21,10 @@ const DIAL_MS = 8000;
 const LOST_AFTER = 4;
 /** What a board takes and a reader shows: strangers can write to it. */
 const MAX_CONNS = 24, MAX_ROOMS = 8;
+/** A connection to our board that hasn't opened in this long gives its place up (ms). */
+const OPEN_MS = 10_000;
+/** How long an address holds for a page at no board: a laptop moves between networks (ms). */
+const ADDRESS_HOLDS_MS = 60_000;
 
 /** The IPv4 address a STUN candidate says the internet sees us at, or null for any other candidate. */
 export function publicAddress(candidate: string): string | null {
@@ -52,12 +56,16 @@ export function boardId(address: string): string {
   return PREFIX + [a ^ (b >>> 16), b ^ (a >>> 13)].map((n) => (n >>> 0).toString(36)).join('');
 }
 
+/** One room per code, the first to say it: a stranger's can't take a listed room's place. */
+const oncePerCode = (rooms: (NearRoom | null)[]): NearRoom[] => {
+  const by = new Map<string, NearRoom>();
+  for (const r of rooms) if (r && !by.has(r.code)) by.set(r.code, r);
+  return [...by.values()].slice(0, MAX_ROOMS);
+};
+
 const readRooms = (d: unknown): NearRoom[] | null => {
   const rooms = (d as { rooms?: unknown } | null)?.rooms;
-  if (!Array.isArray(rooms)) return null;
-  const by = new Map<string, NearRoom>();
-  for (const r of rooms.slice(0, MAX_ROOMS)) { const n = parseNear(r); if (n) by.set(n.code, n); }
-  return [...by.values()];
+  return Array.isArray(rooms) ? oncePerCode(rooms.slice(0, MAX_ROOMS).map(parseNear)) : null;
 };
 
 export class Nearby {
@@ -72,6 +80,9 @@ export class Nearby {
   private peer: Peer | null = null;
   private link: DataConnection | null = null;
   private id = '';
+  private askedAt = 0;
+  /** Our board was off the signalling server: we may be on another network now. */
+  private moved = false;
   private busy = false;
   private stopped = false;
   private failures = 0;
@@ -106,7 +117,14 @@ export class Nearby {
     this.busy = true;
     try {
       if (this.board?.disconnected && ++this.lost >= LOST_AFTER) this.close();
-      else if (!this.board?.disconnected) this.lost = 0;
+      else if (this.board && !this.board.disconnected) {
+        this.lost = 0;
+        if (this.moved) {
+          const address = await this.address();
+          this.moved = false;
+          if (address && boardId(address) !== this.id) this.close();
+        }
+      }
       if (!this.up && (this.mine || (this.reads && !document.hidden))) await this.come();
       this.failures = 0;
     } catch { this.failures++; }
@@ -115,10 +133,12 @@ export class Nearby {
   }
 
   private async come(): Promise<void> {
-    if (!this.id) {
+    if (!this.id || performance.now() - this.askedAt > ADDRESS_HOLDS_MS) {
+      this.id = '';
       const address = await this.address();
       if (!address) throw new Error('no public address');
       this.id = boardId(address);
+      this.askedAt = performance.now();
     }
     if (this.stopped) return;
     if (this.mine && await this.hold()) return;
@@ -142,10 +162,12 @@ export class Nearby {
     if (this.stopped) { p.destroy(); return true; }
     this.board = p;
     p.on('close', () => { gone = true; });
+    p.on('disconnected', () => { this.moved = true; });
     p.on('connection', (c) => {
       if (this.at.size >= MAX_CONNS) { c.close(); return; }
       const left = (): void => { if (this.at.delete(c)) this.tell(); };
       this.at.set(c, null);
+      setTimeout(() => { if (!c.open) { left(); c.close(); } }, OPEN_MS);
       c.on('open', () => c.send({ rooms: this.list() }));
       c.on('data', (d) => {
         if (!this.at.has(c)) return;
@@ -160,12 +182,12 @@ export class Nearby {
 
   private close(): void {
     this.board?.destroy();
-    this.board = null; this.lost = 0; this.said = '';
+    this.board = null; this.id = ''; this.moved = false; this.lost = 0; this.said = '';
     this.at.clear();
     this.changed();
   }
 
-  private list(): NearRoom[] { return [this.mine, ...this.at.values()].filter((r) => r !== null).slice(0, MAX_ROOMS); }
+  private list(): NearRoom[] { return oncePerCode([this.mine, ...this.at.values()]); }
   private said = '';
   /** The board's word to everyone at it, when it is another than the last. */
   private tell(): void {
@@ -177,11 +199,12 @@ export class Nearby {
 
   /** Read the board, and tell it our room. Resolves once we're at it or it isn't there. */
   private dial(p: Peer): Promise<void> {
+    if (p.disconnected) throw new Error('off the signalling server');
     return new Promise((resolve) => {
       const c = p.connect(this.id, { reliable: true, serialization: 'json' });
       const end = (): void => {
         clearTimeout(timer); p.off('error', none);
-        if (this.link === c) { this.link = null; this.rooms = []; if (!this.stopped) this.changed(); }
+        if (this.link === c) { this.link = null; this.id = ''; this.rooms = []; if (!this.stopped) this.changed(); }
         c.close(); resolve();
       };
       const none = (e: { type?: string; message?: string }): void => { if (e.type === 'peer-unavailable' && String(e.message).includes(this.id)) end(); };

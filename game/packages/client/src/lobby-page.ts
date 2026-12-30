@@ -290,7 +290,7 @@ function panel(): (HTMLElement | string)[] {
   if (prompted) { const i = el('input'); i.readOnly = true; i.value = inviteLink(room.code); i.addEventListener('focus', () => i.select()); top.append(i); }
   const alone = room.members.length === 1;
   top.append(el('p', 'lb-note', alone && code ? 'Nobody else is here yet. If a friend gave you this code, check it with them.' : 'Friends open the link and they\'re in.'));
-  if (near?.up && room.isHost) {
+  if (near && room.isHost && (near.up || !room.near)) { // (a hidden room keeps no connection up)
     const label = el('label', 'lb-near'), tick = el('input');
     tick.type = 'checkbox'; tick.checked = room.near; tick.className = 'lb-near-tick';
     tick.addEventListener('change', () => { saveNear(tick.checked); room.setNear(tick.checked); });

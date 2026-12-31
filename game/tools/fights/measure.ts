@@ -35,6 +35,8 @@ export interface Measured {
   early: number;
   /** Once a second: health left 0..1, how many of those four were on, enemies standing. */
   line: [hp: number, on: number, left: number][];
+  /** From when each spell of the same dangers held, and which of the four they were; spells under 1 s are left out. */
+  spells: [from: number, dangers: readonly string[]][];
 }
 
 /** From which value a pressure is at level 1, 2 and 3. Set by reasoning and by looking at films, not fitted to anybody's ratings. */
@@ -86,7 +88,7 @@ export function measure(f: Film, began = 0): Measured {
   const blows = f.blows.filter((b) => { const u = byId.get(b[1]), a = u && kindOf(u); if (b[0] < began || !u || !a || !heavy(u)) return false; const p = at(u, b[0]), y = youAt(b[0]); return !!b[2] || (!!p && Math.hypot(p[1] - y[1], p[2] - y[2]) < Math.max(a.reach + (a.slamRadius ?? 0) + 2, a.charge?.to ?? 0)); });
   const inArms = (t: number): boolean => (f.held ?? []).some((h) => t >= h[0] && t <= h[1]);
   let close = 0, room = 0, noWay = 0, cover = 0, helped = 0, several = 0, stuck = 0, run = 0, lulls = 0, calm = 0, mopping = 0, lowest = 1;
-  const line: Measured['line'] = [];
+  const line: Measured['line'] = [], every: [number, string][] = [];
   you.forEach(([t, x, y, hp], k) => {
     const up = foes.map((u) => ({ u, p: at(u, t)! })).filter((q) => q.p), left = up.filter(({ u }) => u.kind !== 'wardrum').length;
     const byHand = up.some(({ u, p }) => strikes(u) && Math.hypot(p[1] - x, p[2] - y) - u.r < NEAR);
@@ -105,6 +107,7 @@ export function measure(f: Film, began = 0): Measured {
     if (boxed) { noWay++; run += STEP; stuck = Math.max(stuck, run); } else run = 0;
     const on = +(byHand && !arms) + +shot + +blow + +boxed;
     if (on > 1) several++;
+    every.push([t, [byHand && !arms ? 'close' : '', shot ? 'shots' : '', blow ? 'heavy' : '', arms ? 'held' : boxed ? 'no way out' : ''].filter(Boolean).join()]);
     calm = left && !on && !hurt.some((h) => t - h[0] >= 0 && t - h[0] < 1) ? calm + STEP : 0;
     if (Math.abs(calm - 3) < STEP / 2) lulls++;
     lowest = Math.min(lowest, hp / max);
@@ -118,6 +121,8 @@ export function measure(f: Film, began = 0): Measured {
   let burst = 0; for (const a of hurt) burst = Math.max(burst, sum(hurt.filter((h) => h[0] >= a[0] && h[0] <= a[0] + 2), 2));
   // the ending
   const harm = Math.max(began, ...hurt.filter((h) => h[1] >= 0).map((h) => h[0]), ...shots, ...blows.map((b) => b[0]));
+  const spells: Measured['spells'] = [];
+  for (let k = 0, q = 0; k < every.length; k = q) { while (q < every.length && every[q][1] === every[k][1]) q++; if ((q - k) * STEP >= 1 && spells.at(-1)?.[1].join() !== every[k][1]) spells.push([every[k][0], every[k][1] ? every[k][1].split(',') : []]); }
   const raw: Record<Pressure, number> = {
     close: close / n, far: shots.length / Math.max(secs, SHORT) * 60, room: room / n, escape: noWay / n, react: blows.length / Math.max(secs, SHORT) * 60, cover: cover / n, helped: helped / n,
     grows: foes.filter((u) => (u.at[0]?.[0] ?? 0) > began + 3).reduce((a, u) => a + u.max, 0) / total,
@@ -126,6 +131,6 @@ export function measure(f: Film, began = 0): Measured {
   return {
     secs, lost: lost / max, by: { blows: sum(blown, 2) / max, shots: sum(shotAt, 2) / max, ground: sum(hurt.filter((h) => h[1] < 0), 2) / max }, raw, level,
     held: (f.held ?? []).reduce((a, h) => a + Math.max(0, h[1] - Math.max(began, h[0])), 0), burst: burst / max, stuck, felled, swept, lowest, several: several / n, lulls,
-    tail: end - harm, mopping, early: lost ? sum(hurt.filter((h) => h[0] < began + secs / 3), 2) / lost : 0, line,
+    tail: end - harm, mopping, spells, early: lost ? sum(hurt.filter((h) => h[0] < began + secs / 3), 2) / lost : 0, line,
   };
 }

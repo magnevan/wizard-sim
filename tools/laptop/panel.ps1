@@ -88,6 +88,7 @@ function Start-Runner {
 function Set-Text($c, $t) { if ($c.Text -ne $t) { $c.Text = $t } }
 # What happens now, and under it what waits; the window grows and shrinks with it, upwards.
 function Set-Label($t) {
+  if ($form.WindowState -ne 'Normal') { return }
   if (Test-Path -LiteralPath $list) { $l = [IO.File]::ReadAllText($list); if ($l) { $t = "$t`n`n$l" } }
   $t = $t.Replace("`r", '').Replace("`n", "`r`n")
   if ($label.Text -eq $t) { return }
@@ -95,7 +96,7 @@ function Set-Label($t) {
   $high = [Math]::Max($label.Font.Height * 2, $label.GetPreferredSize((New-Object System.Drawing.Size($label.Width, 0))).Height) + 6
   $by = $high - $label.Height; if ($by -eq 0) { return }
   $label.Height = $high; foreach ($c in @($buttons.Values) + $note) { $c.Top += $by }
-  $form.Height += $by; if ($script:shown) { $form.Top = $old - $form.Height }
+  $form.Height += $by; if ($script:shown) { $form.Top = [Math]::Max([System.Windows.Forms.Screen]::FromControl($form).WorkingArea.Top, $old - $form.Height) }
 }
 $script:gone = 0; $script:shown = $false; $script:hidden = $false
 function Update-Panel {

@@ -91,6 +91,9 @@ export function cameBack(samples, from) {
   return !!b && used(a) && used(b) && b.t - b.idle * 1000 > a.t - a.idle * 1000;
 }
 
+/** Beside the user's work: did another program, as a game, take much of the graphics card three looks in a row? */
+export const playing = (samples, from) => { const last = samples.filter((s) => s.t > from).slice(-3); return last.length === 3 && last.every((s) => s.gpu >= GPU_ALONG); };
+
 /** What may have spoiled a run between two times; an empty list when nothing did. */
 export function disturbed(samples, from, to, along = false) {
   const in_ = samples.filter((s) => s.t >= from && s.t <= to), out = [], times = [from, ...in_.map((s) => s.t), to];

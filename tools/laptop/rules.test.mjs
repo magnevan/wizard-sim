@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { again, busy, cameBack, disturbed, distsOf, faults, runsOf, scrub, staying, waitList } from './rules.mjs';
+import { again, busy, cameBack, disturbed, distsOf, faults, playing, runsOf, scrub, staying, waitList } from './rules.mjs';
 
 const A = 'a'.repeat(40), B = 'b'.repeat(40);
 const job = (more = {}) => ({ title: 'Two builds', builds: { old: A, new: B }, steps: [{ at: 'new', run: ['scripts/pixel-cost.mjs', 'builds', '{old}', '{new}'], keep: ['shots/pixel-cost'] }], ...more });
@@ -29,6 +29,7 @@ test('beside the user\'s work, by their choice, light use fits in and is told; a
   const told = disturbed(looks(work, { idle: 2, gpu: 12 }), 0, 30e3, true); assert.match(told.join(), /somebody worked[^]*12% at most/); assert.equal(again(told), false);
   assert.equal(again(disturbed(looks({ idle: 1, gpu: 60 }, { idle: 1, gpu: 60 }), 0, 30e3, true)), true);
   assert.deepEqual(disturbed(looks({}, {}), 0, 30e3, true), []);
+  assert.equal(playing(looks({ gpu: 60 }, { gpu: 60 }, { gpu: 60 }), 0), true); assert.equal(playing(looks({ gpu: 60 }, {}, { gpu: 60 }), 0), false);
 });
 test('the window names what waits, with a rough time where there is one to go by', () => {
   const past = [{ run: ['scripts/pixel-cost.mjs', 'parts', 'wood'], seconds: 600, code: 0 }, { run: ['scripts/load.mjs'], seconds: 9, code: 1 }], left = (...run) => ({ run });

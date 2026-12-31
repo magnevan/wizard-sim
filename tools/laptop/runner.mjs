@@ -15,7 +15,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { BRANCHES, git, headOf, ids, onBranch, readJson, tryGit } from './branch.mjs';
 import { openPanel } from './open-panel.mjs';
-import { again, busy, cameBack, DAYS, disturbed, distsOf, faults, FILE_MB, JOB_MB, KINDS, IDLE_S, runsOf, scrub, TRIES, USED, waitList } from './rules.mjs';
+import { again, busy, cameBack, DAYS, disturbed, distsOf, faults, FILE_MB, JOB_MB, KINDS, IDLE_S, playing, runsOf, scrub, TRIES, USED, waitList } from './rules.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), HOME = resolve(process.argv[2] ?? ''), DRY = process.argv.includes('--dry'), WAIT = process.argv.includes('--wait');
 if (!existsSync(join(HOME, 'queue.json'))) { console.error('usage: node runner.mjs <the queue\'s folder, made by install.mjs>'); process.exit(2); }
@@ -27,7 +27,15 @@ const log = (m) => { console.log(m); try { if (statSync(at('runner.log')).size >
 
 if (existsSync(at('paused')) && !DRY) process.exit(0);
 // One runner at a time: a file touched every half minute.
-const LOCK = at('running'), held = () => { try { return Date.now() - statSync(LOCK).mtimeMs < 12 * 60e3; } catch { return false; } };
+// One whose process is gone doesn't count; one that slept for long and only now wakes does.
+const LOCK = at('running'), held = () => {
+  try {
+    const pid = Number(readFileSync(LOCK, 'utf8')), fresh = Date.now() - statSync(LOCK).mtimeMs < 12 * 60e3;
+    if (!pid) return fresh;
+    try { process.kill(pid, 0); } catch (e) { if (e.code !== 'EPERM') return false; }
+    return fresh || (WIN && /runner\.mjs/.test(spawnSync('powershell', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter 'ProcessId = ${pid}').CommandLine`], { encoding: 'utf8', windowsHide: true }).stdout ?? ''));
+  } catch { return false; }
+};
 if (held()) { if (DRY) console.log('a runner is at work'); process.exit(0); }
 rmSync(LOCK, { force: true });
 try { writeFileSync(LOCK, String(process.pid), { flag: 'wx' }); } catch { process.exit(0); }
@@ -138,7 +146,7 @@ async function sweep() {
 const saverBack = () => { if (WIN && existsSync(at('saver-held'))) spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'panel.ps1'), '-Folder', HOME, '-SaverBack'], { stdio: 'ignore', windowsHide: true }); };
 
 // --- one command, stopped when somebody comes back ---
-const GONE = 'somebody came back', SILENT = 'nobody could tell whether somebody came back';
+const GONE = 'somebody came back', PLAYING = 'another program needs the graphics card', yields = (code) => [GONE, PLAYING].includes(code), SILENT = 'nobody could tell whether somebody came back';
 /** Called as soon as a run is stopped for somebody: Stop doesn't wait for ever, and the try shouldn't count. */
 let atOnce = null;
 function command(cmd, args, { minutes, shell = false }) {
@@ -146,10 +154,10 @@ function command(cmd, args, { minutes, shell = false }) {
     const from = Date.now(), child = spawn(cmd, args, { cwd: GAME, shell, windowsHide: true, detached: !WIN, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, LAPTOP_QUEUE: '1' } });
     writeFileSync(at('testing'), ''); // (for the watch and the window)
     let out = '', stopped = null;
-    const stop = (why) => { if (!stopped) { stopped = why; if (why === GONE) atOnce?.(); } killTree(child.pid); };
+    const stop = (why) => { if (!stopped) { stopped = why; if (yields(why)) atOnce?.(); } killTree(child.pid); };
     for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { out += d; if (out.length > 400e3) out = `${out.slice(0, 100e3)}\n[...]\n${out.slice(-250e3)}`; });
     let tick = from, heard = from; // (after a sleep the watch gets time to say something first)
-    const guard = setInterval(() => { const t = Date.now(); if (t - tick > 30e3) heard = t; tick = t; if ((!along() && cameBack(samples, from)) || existsSync(at('paused'))) stop(GONE); else if (watcher.exitCode !== null || t - Math.max(heard, samples.at(-1)?.t ?? 0) > 60e3 + LOOK_S * 3e3) stop(SILENT); else if (Date.now() - from > minutes * 60e3) stop(`stopped after ${minutes} minutes`); }, LOOK_S * 200);
+    const guard = setInterval(() => { const t = Date.now(); if (t - tick > 30e3) heard = t; tick = t; if ((!along() && cameBack(samples, from)) || existsSync(at('paused'))) stop(GONE); else if (along() && playing(samples, from)) stop(PLAYING); else if (watcher.exitCode !== null || t - Math.max(heard, samples.at(-1)?.t ?? 0) > 60e3 + LOOK_S * 3e3) stop(SILENT); else if (Date.now() - from > minutes * 60e3) stop(`stopped after ${minutes} minutes`); }, LOOK_S * 200);
     // (its end counts, not that of its output: something it started may hold that open. Its id is never used again after it)
     let ended = false;
     const end = async (code) => { if (ended) return; ended = true; clearInterval(guard); const to = Date.now(); await new Promise((r) => { child.on('close', r); setTimeout(r, 2000); }); child.stdout?.destroy(); child.stderr?.destroy(); await sweep(); done({ code: stopped ? stopped : code, out: scrub(out, homedir()), from, to }); };
@@ -169,7 +177,7 @@ async function checkout(sha) {
   if (existsSync(at('packages')) && readFileSync(at('packages'), 'utf8') === lock && existsSync(join(GAME, 'node_modules'))) return;
   rmSync(at('packages'), { force: true });
   const r = await command('npm ci --prefer-offline --no-audit --no-fund', [], { minutes: 20, shell: true });
-  if (r.code === GONE) throw new Later(GONE);
+  if (yields(r.code)) throw new Later(r.code);
   if (r.code !== 0) { sync(); if (!online) throw new Later('its packages come with the next connection'); throw new Error(`npm ci (${r.code}): ${r.out.slice(-2000)}`); }
   writeFileSync(at('packages'), lock);
 }
@@ -181,7 +189,7 @@ async function dist(sha, needed) {
     await checkout(sha);
     log(`building ${sha.slice(0, 8)}`); say(`Getting ready: ${resultOf(current)?.title ?? ''} (building version ${sha.slice(0, 8)})`);
     const r = await command('npm run build', [], { minutes: 20, shell: true });
-    if (r.code === GONE) throw new Later(GONE);
+    if (yields(r.code)) throw new Later(r.code);
     if (r.code !== 0) throw new Error(`npm run build at ${sha.slice(0, 8)} (${r.code}): ${r.out.slice(-2000)}`);
     rmSync(`${dir}.new`, { recursive: true, force: true }); cpSync(join(GAME, 'packages/client/dist'), `${dir}.new`, { recursive: true }); renameSync(`${dir}.new`, dir);
   }
@@ -241,7 +249,7 @@ async function work(id) {
       if (still) return back(still);
       log(`${id}: run ${run.key}, try ${tries}`); say(`Testing since ${new Date().toTimeString().slice(0, 5)}: ${job.title} (${r.runs.length + 1} of ${r.of})`);
       const from = Date.now(), got = await command(process.execPath, args, { minutes: run.minutes ?? 45 });
-      if (got.code === GONE) return back(GONE);
+      if (yields(got.code)) return back(got.code);
       if (got.code === SILENT) { put(id, { ...resultOf(id), state: 'waiting', why: SILENT, trouble: SILENT }); return SILENT; }
       const why2 = disturbed(samples, from, got.to, along());
       if (again(why2) && tries < TRIES) { log(`${id}: run ${run.key} again: ${why2.join('; ')}`); continue; }
@@ -262,7 +270,7 @@ try {
   if (!DRY) { rmSync(at('testing'), { force: true }); saverBack(); mend(); sync(); }
   if (DRY) { startWatch(); const why = await look(); console.log(`waiting: ${waiting().join(', ') || 'nothing'}\nthe laptop is ${why ? `not free: ${why}` : 'free'}\n${JSON.stringify(samples.at(-1))}`); }
   else if (waiting().length) {
-    startWatch();
+    say('Looking whether the laptop is free'); startWatch();
     await sweep(); // (what a runner that was ended left running)
     let last = Date.now();
     // (while the user works beside the tests, a job that needs the laptop alone lets the others go first)
@@ -270,7 +278,7 @@ try {
     for (let id; (id = next());) {
       const free = (() => { const s = statfsSync(HOME); return (s.bavail * s.bsize) / 2 ** 30; })();
       if (free < FREE_GB) { log(`only ${free.toFixed(1)} GB free: nothing runs`); break; }
-      const why = await work(id);
+      const was = chosen(), why = await work(id);
       if (existsSync(at('paused'))) break;
       if (Date.now() - BORN > 24 * 36e5) break; // (a fresh one starts within minutes; the task's own limit would cut a run off)
       sync();
@@ -278,12 +286,13 @@ try {
       // (it goes on at once with the next job, or after a minute with this one again; the laptop is free, and its screen stays on)
       if (aside.has(id) && why === resultOf(id)?.trouble?.split('\n')[0]) { if (waiting().every((i) => aside.has(i))) { aside.clear(); await wait(LOOK_S * 6e3); } continue; }
       rmSync(at('testing'), { force: true }); current = null;
-      log(`not now: ${why}`); const was = chosen(); say(`${along() ? `Not now: ${why}.` : was === 'along' ? 'What is left needs the laptop alone, for 3 minutes first.' : 'They start when you have used the laptop and then left it alone for 3 minutes.'}`);
+      log(`not now: ${why}`); say(`${was === 'along' && !alone ? `Not now: ${why}.` : was === 'along' ? 'What is left needs the laptop alone, for 3 minutes first.' : 'They start when you have used the laptop and then left it alone for 3 minutes.'}`);
       // It stays while anything waits, and has asked Windows to leave the screen on: started after somebody left, it could find it off.
       const over = () => (stale && !WAIT) || existsSync(at('paused')) || watcher.exitCode !== null || (!WAIT && !samples.at(-1)?.mains), here = [USED, GONE].includes(why);
       if (process.env.LAPTOP_STAY === '0') break;
-      for (const from = Date.now(); !over() && chosen() === was && (here ? samples.at(-1).idle < IDLE_S : Date.now() - from < (WAIT ? 60e3 : 5 * 60e3)); await wait(LOOK_S * 500)) if (Date.now() - last > 5 * 60e3) { last = Date.now(); sync(); tellList(); }
+      for (const from = Date.now(); !over() && chosen() === was && next() === id && (here ? samples.at(-1).idle < IDLE_S : Date.now() - from < (WAIT ? 60e3 : 5 * 60e3)); await wait(LOOK_S * 500)) if (Date.now() - last > 5 * 60e3) { last = Date.now(); sync(); tellList(); }
       if (over()) break;
+      say('Looking whether the laptop is free');
     }
   }
   if (!DRY) for (const id of ids(at('results'))) { const r = resultOf(id); if (over(r) && r.sent && Date.now() - Date.parse(r.at) > DAYS * 864e5) { rmSync(at('results', id), { recursive: true }); rmSync(at('jobs', `${id}.json`), { force: true }); } }

@@ -29,10 +29,10 @@ export interface ProbeView {
 }
 
 /** One draw call of the frame. */
-export interface Draw { kind: string; name: string; triangles: number }
+export interface Draw { kind: string; name: string; triangles: number; /** What lies behind it shows through. */ clear: boolean }
 
 type TimerExt = { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number };
-type Mode = { is: 'count'; kind: string | null } | { is: 'owner'; byte: 0 | 1 } | { is: 'depth' } | { is: 'lines' };
+type Mode = { is: 'count'; kind: string | null } | { is: 'owner'; byte: 0 | 1 } | { is: 'depth' } | { is: 'lines'; clear: boolean };
 
 /** What a thing drawn is, in words a player would use. */
 export function kindOf(o: THREE.Object3D, m: THREE.Material, stage: Pick<FxStage, 'scene' | 'distort' | 'through'>): string {
@@ -80,6 +80,9 @@ export class HeatProbe {
   private leave: ReadonlySet<string> = new Set();
   private mode: Mode | null = null;
   private n = 0;
+  private last: [THREE.Object3D, THREE.Material, unknown] | null = null;
+  /** The card has just been waited on, whatever `pending` says. */
+  private dry = false;
   private width = 1;
   private kinds = new Map<THREE.Object3D, Map<THREE.Material, string>>();
   private target: THREE.WebGLRenderTarget | null = null;
@@ -103,12 +106,18 @@ export class HeatProbe {
       const go = () => inner.call(R, camera, scene, geometry, material, object, group), mode = this.mode;
       if (!mode) { go(); return; }
       if (mode.is === 'depth') { behind(material, go); return; }
-      if (mode.is === 'lines') { if ((object as THREE.Mesh).isMesh) lines(object as THREE.Mesh, geometry, material, go); return; }
+      if (mode.is === 'lines') {
+        // (a see-through thing with two sides is drawn twice over, once a side, and lines have none; a depth-only draw is followed by its lit one)
+        const again = this.last && this.last[0] === object && this.last[1] === material && this.last[2] === group;
+        this.last = [object, material, group];
+        if ((object as THREE.Mesh).isMesh && material.transparent === mode.clear && material.colorWrite && !again) lines(object as THREE.Mesh, geometry, material, go);
+        return;
+      }
       const { stencilWrite, stencilWriteMask, stencilFunc, stencilRef, stencilFuncMask, stencilFail, stencilZFail, stencilZPass } = material;
       const mark = mode.is === 'owner' || !mode.kind || mode.kind === kind;
       if (mode.is === 'owner' && !mode.byte) {
         let name = object.name; for (let p: THREE.Object3D | null = object.parent; p && !name; p = p.parent) name = p.name;
-        this.draws.push({ kind, name: name || material.name, triangles: 0 });
+        this.draws.push({ kind, name: name || material.name, triangles: 0, clear: material.transparent });
       }
       const ref = mode.is !== 'owner' ? 0 : mode.byte ? (this.n + 1) >> 8 : (this.n + 1) & 255, t0 = R.info.render.triangles;
       this.n++;
@@ -144,7 +153,7 @@ export class HeatProbe {
       const q = ext && (this.pool.pop() ?? gl.createQuery());
       if (ext && q) {
         // (three of them on a card that has run dry, so that it stays behind from here on)
-        this.load(this.pending.length ? this.weight : 3 * this.weight);
+        this.load(this.pending.length && !this.dry ? this.weight : 3 * this.weight); this.dry = false;
         gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
         try { run(); } finally { gl.endQuery(ext.TIME_ELAPSED_EXT); }
         this.pending.push({ q, done });
@@ -189,8 +198,8 @@ export class HeatProbe {
   /** How many times each pixel is painted (0 to 255), by everything or by one kind. Rows from the bottom up. */
   paints(kind: string | null = null): { width: number; height: number; n: Uint8Array } { return this.count({ is: 'count', kind }); }
 
-  /** How many edges run through each pixel (0 to 255). three keeps the lines' index of each geometry until the land goes. */
-  edges(): { width: number; height: number; n: Uint8Array } { return this.count({ is: 'lines' }); }
+  /** How many edges run through each pixel (0 to 255), of solid things or of see-through ones, whose layers add up. three keeps the lines' index of each geometry until the land goes. */
+  edges(clear: boolean): { width: number; height: number; n: Uint8Array } { return this.count({ is: 'lines', clear }); }
 
   /** Which draw painted each pixel last: 0 for none, else its place in `draws` plus one. Rows from the bottom up. */
   owners(): { width: number; height: number; n: Uint16Array } {
@@ -209,7 +218,7 @@ export class HeatProbe {
         this.target?.dispose();
         this.target = new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, depthBuffer: true, stencilBuffer: true });
       }
-      t = this.target; this.mode = mode.is === 'lines' ? { is: 'depth' } : mode; this.n = 0;
+      t = this.target; this.mode = mode.is === 'lines' ? { is: 'depth' } : mode; this.n = 0; this.last = null;
       const { autoClearColor, autoClearDepth, autoClearStencil } = R;
       try {
         stage.drawInto(R, t, world, cam, fxCam);
@@ -223,6 +232,7 @@ export class HeatProbe {
     });
     if (!whole) { whole = new Uint8Array(65536); for (let i = 0; i < 256; i++) whole[THREE.DataUtils.toHalfFloat(i)] = i; }
     const px = new Uint16Array(t.width * t.height * 4), n = new Uint8Array(t.width * t.height);
+    this.dry = true;
     R.readRenderTargetPixels(t, 0, 0, t.width, t.height, px);
     R.setRenderTarget(keep);
     for (let i = 0; i < n.length; i++) n[i] = whole[px[i * 4]];
@@ -237,14 +247,14 @@ export class HeatProbe {
   }
 }
 
-/** Draw with the surface a hair further off, so that its own edges, drawn later, lie in front of it. */
+/** Draw with the surface a hair further off, so that its own edges, drawn later, lie in front of it (also one that is pulled nearer in the game: lines aren't). */
 function behind(m: THREE.Material, go: () => void): void {
   const { polygonOffset, polygonOffsetFactor, polygonOffsetUnits } = m;
-  Object.assign(m, { polygonOffset: true, polygonOffsetFactor: (polygonOffset ? polygonOffsetFactor : 0) + 1, polygonOffsetUnits: (polygonOffset ? polygonOffsetUnits : 0) + 4 });
+  Object.assign(m, { polygonOffset: true, polygonOffsetFactor: (polygonOffset ? Math.max(0, polygonOffsetFactor) : 0) + 1, polygonOffsetUnits: (polygonOffset ? Math.max(0, polygonOffsetUnits) : 0) + 4 });
   try { go(); } finally { Object.assign(m, { polygonOffset, polygonOffsetFactor, polygonOffsetUnits }); }
 }
 
-/** Draw a mesh's triangles as lines, each adding one to the stencil. No program is made for it: three looks at `wireframe` as it draws. */
+/** Draw a mesh's triangles as lines, each adding one to the stencil. three looks at `wireframe` as it draws, so no program is made for it, but for flat-shaded see-through things with two sides. */
 function lines(o: THREE.Mesh, geo: THREE.BufferGeometry, m: THREE.Material, go: () => void): void {
   const w = m as THREE.Material & { wireframe?: boolean }, { stencilWrite, stencilWriteMask, stencilFunc, stencilRef, stencilFuncMask, stencilFail, stencilZFail, stencilZPass, depthWrite, depthFunc } = m, was = w.wireframe;
   // (three doubles a plain mesh's range for the lines, two ends an edge, but not a batch's)
@@ -257,13 +267,8 @@ function lines(o: THREE.Mesh, geo: THREE.BufferGeometry, m: THREE.Material, go: 
     if (b.isBatchedMesh) { b._multiDrawStarts = starts; b._multiDrawCounts = counts; }
   }
 }
-/** Bytes of one number in the lines' index three makes of `geo` (its own rule: four when a vertex past 65534 is used). */
-function lineBytes(geo: THREE.BufferGeometry): number {
-  const ix = geo.index?.array;
-  if (!ix) return geo.attributes.position.count > 65535 ? 4 : 2;
-  for (let i = ix.length - 1; i >= 0; i--) if (ix[i] >= 65535) return 4;
-  return 2;
-}
+/** Bytes of one number in the lines' index three makes of `geo` (WebGLGeometries' own rule). */
+const lineBytes = (geo: THREE.BufferGeometry): number => (geo.attributes.position.count >= 65535 ? 4 : 2);
 
 /** The mean of `n` in each square. */
 export function perSquare(img: { width: number; height: number; n: ArrayLike<number> }, squares: readonly Square[]): number[] {

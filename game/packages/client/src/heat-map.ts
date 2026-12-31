@@ -94,6 +94,10 @@ export class HeatMap {
   private edges: ReturnType<HeatProbe['edges']> | null = null;
   private dense: Float32Array | null = null;
   private perEdge: number[] = [];
+  /** Whether it is the see-through things whose edges are the denser in a square. */
+  private through: boolean[] = [];
+  /** The view whose frame stands (asking the host for it again would tell it that the land is the same). */
+  private frozen: ProbeView | null = null;
 
   constructor(private button: PanelButton, private host: HeatHost) {
     addEventListener('resize', () => this.hide());
@@ -112,7 +116,7 @@ export class HeatMap {
     if (!this.root) this.build();
     this.open = true; this.button.el.classList.add('on');
     this.found = null; this.over = {}; this.owner = null; this.painted = null; this.edges = null; this.dense = null; this.drawList = []; this.landing = false; this.most = MOST_WAITING;
-    this.probe = new HeatProbe(this.host.view()); this.timers = this.probe.timers;
+    this.probe = new HeatProbe((this.frozen = this.host.view())); this.timers = this.probe.timers;
     this.job = this.work(this.probe);
     this.host.onToggle(true);
   }
@@ -130,25 +134,32 @@ export class HeatMap {
   show(v: HeatView): void {
     this.look = v; this.paint();
     // (after the panel has said so: a land's lines take a moment the first time)
-    if (v === 'tris' && !this.edges) setTimeout(() => { if (this.open && this.look === 'tris' && !this.edges && this.owner) { this.drawEdges(); this.paint(); } }, 50);
+    if (v === 'tris' && !this.edges) setTimeout(() => { if (this.open && this.look === 'tris' && !this.edges && this.owner) this.drawEdges(); }, 50);
   }
 
   private drawEdges(): void {
-    const own = this.probe ? null : new HeatProbe(this.host.view()), f = this.found!;
-    try { this.edges = (this.probe ?? own!).edges(); } finally { own?.dispose(); }
-    const { width, height, n } = this.edges;
-    this.dense = blurred(n, width, height, Math.max(4, Math.round(width / 160)));
-    this.perEdge = perSquare(this.edges, f.grid.squares);
+    const f = this.found!, own = this.probe ? null : new HeatProbe(this.frozen!);
+    try {
+      const probe = this.probe ?? own!, solid = probe.edges(false), clear = probe.edges(true), { width, height } = solid, r = Math.max(4, Math.round(width / 160));
+      // (the denser of the two, not their sum: water over a bed is no finer than either)
+      const most = <T extends Uint8Array | Float32Array>(a: T, b: T): T => { for (let i = 0; i < a.length; i++) if (b[i] > a[i]) a[i] = b[i]; return a; };
+      const each = [solid, clear].map((e) => perSquare(e, f.grid.squares));
+      this.dense = most(blurred(solid.n, width, height, r), blurred(clear.n, width, height, r));
+      this.perEdge = each[0].map((n, k) => Math.max(n, each[1][k])); this.through = each[0].map((n, k) => each[1][k] > n);
+      this.edges = { width, height, n: most(solid.n, clear.n) };
+    } catch (err) { this.hide(); throw err; } finally { own?.dispose(); }
+    this.paint();
   }
 
   /** What draws most of the edges in square k. */
   private edgy(k: number): string {
     const { x, y, w, h: hh } = pixels(this.found!.grid.squares[k], this.edges!.width, this.edges!.height), by = new Map<string, number>();
+    // (a pixel's owner is what painted it last, so what shows through mist isn't the mist's)
     for (let j = y; j < y + hh; j++) for (let i = x; i < x + w; i++) {
       const p = j * this.edges!.width + i, d = this.edges!.n[p] && this.drawList[this.owner!.n[p] - 1];
-      if (d) by.set(nameOf(d), (by.get(nameOf(d)) ?? 0) + this.edges!.n[p]);
+      if (d && d.clear === this.through[k]) by.set(nameOf(d), (by.get(nameOf(d)) ?? 0) + this.edges!.n[p]);
     }
-    return [...by].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'unknown';
+    return [...by].sort((a, b) => b[1] - a[1])[0]?.[0] ?? (this.through[k] ? 'something see-through' : 'something under see-through things');
   }
 
   /** Once a frame while open, in place of the game's own drawing. */
@@ -299,7 +310,7 @@ export class HeatMap {
       for (const d of this.drawList) { by.set(d.kind, (by.get(d.kind) ?? 0) + d.triangles); all += d.triangles; }
       return [
         `${count(all)} triangles sent to the card, without the shadows, those outside the picture among them. Most: ${[...by].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${count(n)}`).join(', ')}.`,
-        'A shape that is red all over has more detail than can be seen from here. Leaves and grass come out too blue: edges in their see-through parts aren\'t drawn.',
+        'A solid shape that is red all over has more detail than can be seen from here. Leaves and grass come out too blue: edges in their see-through parts aren\'t drawn. Layers of water or mist over each other come out too red.',
       ];
     }
     return [`${this.drawList.length} draw calls, without the shadows. A quiet road has about 150, a big waterfall about 300. From about 1000 they are likely to slow the processor.`];

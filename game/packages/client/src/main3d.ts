@@ -34,6 +34,7 @@ import { HeatSlot, InspectSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, T
 import { fillRunes, withAllRunes } from './rune-grant';
 import { MatchLog, plainInput } from './match-log';
 import { loadSaved, replaceTuning } from './tune-io';
+import { dropTrial } from './trial-rules';
 import { TuningSaid } from './net/tuning-said';
 import { broadcastBus, roomBus } from './net/bus';
 import { webrtcBus } from './net/webrtc';
@@ -443,6 +444,7 @@ async function boot(): Promise<void> {
     const rec = stopRecording();
     if (rec) void import('./bench').then((m) => m.downloadBench(rec));
     if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); going = undefined; return; }
+    if (s.room !== 'challenge' && dropTrial()) tune.refresh(); // (before the room is made: what stands in it is made with the knobs)
     const make = (): World => worldFor(world, players, s.room as Room, checkpoint, party), next = make();
     // (off the trip the game master's values go back before the room is made: what stands in it is made with them)
     run?.close();
@@ -502,7 +504,7 @@ async function boot(): Promise<void> {
         world, covered: overGame,
         who: () => { const on = net?.state === 'playing'; return { seat: on ? net!.seat : 0, players: Math.max(on ? 2 : 1, [...world.seats.active].filter(Boolean).length), leads: !on || net!.isHost }; },
         release: () => { keyboard.release(); pads.resync(); },
-        play: (id) => switchScenario(scenario, id), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
+        play: (id) => switchScenario(scenario, id), tuned: () => tune.refresh(), about: aboutNow, log: () => log!.file(true), picture: () => shotCanvas().toDataURL('image/jpeg', 0.75),
       });
     }).catch((err: unknown) => { fightsLost = true; log?.error(err); });
   };

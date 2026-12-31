@@ -12,7 +12,7 @@ import { TickList } from './tick-list';
 
 const TAU = Math.PI * 2;
 /** How long (s) an event's stand-in stays. */
-export const LIFE = { wallBreak: 0.9, burst: 0.9, imbue: 0.7, zap: 0.2, strike: 0.5, blink: 0.45, back: 0.7, freeze: 0.6, shatter: 0.7, self: 1.0, blow: 0.35, slam: 0.9 } as const;
+export const LIFE = { wallBreak: 0.9, burst: 0.9, imbue: 0.7, zap: 0.2, strike: 0.5, blink: 0.45, back: 0.7, ghost: 1, freeze: 0.6, shatter: 0.7, self: 1.0, blow: 0.35, slam: 0.9 } as const;
 
 /** The rim of light on a returned player at first (0..1): faint enough that the seat's colour still shows. */
 const BACK_GLOW = 0.6;
@@ -154,6 +154,9 @@ export class StandinNotes {
       case 'blink':
         if (e.ev === EV.back) { add('back', { r: w.bodies.face[e.who] }); return; }
         add('blink', e.who >= 0 && e.who < MAX_SEATS && w.seats.guard[e.who] === GUARD.spark && w.events.some(m => m.kind === 'move' && m.who === e.who && m.text === 'spark') ? { real: ['guards'] } : {}); return;
+      case 'dry': // a Blink refused: you, where it could have gone
+        if (e.x2 !== undefined) add('ghost', { r: Math.hypot(e.x2 - e.x, e.y2! - e.y) });
+        return;
       case 'freeze': add('freeze', {}); return;
       case 'shatter': add('shatter', {}); return;
       case 'cast': {

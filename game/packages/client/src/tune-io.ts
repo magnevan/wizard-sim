@@ -3,6 +3,7 @@
  * import box. Pure apart from the storage it is handed, so the parsing is testable in node.
  */
 import { applyOverrides, findTunable, overrides, resetTuning } from '@wizard-sim/sim';
+import { withoutTrial } from './trial-rules';
 
 export const STORE_KEY = 'magicka.tuning.v1';
 
@@ -50,9 +51,9 @@ export function lentOf(id: string): { was: number; now: number } | undefined {
   return l && findTunable(id)?.get() === l.now ? l : undefined;
 }
 export const anyLent = (): boolean => lent.size > 0;
-/** The tuning without the game master's part in it. `map`: all of it. */
+/** The tuning without the game master's part in it, or a trial's in the fights room. `map`: all of it. */
 export function ownTuning(map: Record<string, number> = overrides()): Record<string, number> {
-  const out = { ...map };
+  const out = withoutTrial(map);
   for (const [id, l] of lent) {
     const def = findTunable(id)?.def;
     if ((map[id] ?? def) !== l.now) continue;

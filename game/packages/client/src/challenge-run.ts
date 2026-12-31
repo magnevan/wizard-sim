@@ -6,6 +6,7 @@
  * why: design/2026-12-28-fights-to-rate
  */
 import { ROUNDS, T, challengeNow, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { trialNamed } from './trial-rules';
 
 export const FUN = ['Dull', 'So-so', 'Fine', 'Fun', 'Great'] as const;
 export type Met = 'yes' | 'partly' | 'no';
@@ -35,6 +36,8 @@ export interface FightRating {
   cheats?: boolean;
   /** Knobs of the Tune panel that weren't at the game's own value. */
   tuned?: number;
+  /** The trial of other rules it was fought by (trial-rules.ts). */
+  trial?: string;
   end: 'won' | 'lost' | 'stopped';
   /** s, health bars lost (falls and all), falls, and how many goes they had at it since the last rating. */
   secs: number; lost: number; falls: number; goes: number;
@@ -53,11 +56,15 @@ export const roundOf = (f: Challenge): Round => ROUNDS.find((r) => r.fights.incl
 /** How many wizards a fight is made and guessed for. */
 export const madeFor = (f: Challenge): number => roundOf(f).players ?? 1;
 
-/** A fight's rating by so many players: the first one given without knowing the guess, or else the first. Those of a fight changed since, or made with cheats, don't count. */
+/** A fight's rating by so many players: the first one given without knowing the guess, or else the first. Those of a fight changed since, or made with cheats or by a trial's rules, don't count: the guess is for the game as it is. */
 export function standing(all: readonly FightRating[], f: Challenge, players = 1): FightRating | undefined {
-  const mine = all.filter((r) => r.id === f.id && r.setup === setupOf(f) && r.players === players && !r.cheats);
+  const mine = all.filter((r) => r.id === f.id && r.setup === setupOf(f) && r.players === players && !r.cheats && !r.trial);
   return mine.find((r) => !r.knew) ?? mine[0];
 }
+
+/** The newest rating given by a trial's rules, as it is now and by so many players. */
+export const byTrial = (all: readonly FightRating[], f: Challenge, players = 1): FightRating | undefined =>
+  all.filter((r) => r.trial && r.id === f.id && r.setup === setupOf(f) && r.players === players && !r.cheats).at(-1);
 
 /** Has the player rated this fight, and so seen its guess? */
 export const knows = (all: readonly FightRating[], f: Challenge): boolean => all.some((r) => r.id === f.id && r.setup === setupOf(f));
@@ -81,6 +88,7 @@ export function ratingText(r: FightRating, f: Challenge): string {
     `RATED FIGHT: ${f.name} (${f.id}, setup ${r.setup}, made ${round.made} by ${round.by})`,
     ...(r.players > 1 ? [`WITH FRIENDS: ${r.players} played, this is player ${r.seat + 1}`] : []),
     ...(r.players !== madeFor(f) ? [`NOT AS MADE: the guess is for ${madeFor(f) === 1 ? 'one' : 'two'}`] : []),
+    ...(r.trial ? [`WITH TRIAL RULES: ${trialNamed(r.trial)?.name ?? 'gone since'} (${r.trial})`] : []),
     ...(r.cheats ? ['WITH CHEATS ON'] : []), ...(r.tuned ? [`With ${plural(r.tuned, 'knob')} tuned (the recording says which)`] : []),
     wentText(r),
     `Looked ${r.looks || '?'} of 5 (guess ${g.looks}), was ${r.hard} of 5 (guess ${g.hard}), fun ${r.fun} of 5 (guess ${g.fun})${r.knew ? '. They knew the guess already' : ''}`,

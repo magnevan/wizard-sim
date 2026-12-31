@@ -1,5 +1,5 @@
 # Load time
-Status: active · Last touched: 2026-12-26
+Status: active · Last touched: 2026-12-31
 Record: [first measurement](../explorations/2026-12-20-load-time.md), [code/2026-12-20-floor-program-key](../decisions/code/2026-12-20-floor-program-key.md), [code/2026-12-20-building-mesh-speed](../decisions/code/2026-12-20-building-mesh-speed.md), [code/2026-12-20-load-timing](../decisions/code/2026-12-20-load-timing.md), [code/2026-12-22-loading-detail](../decisions/code/2026-12-22-loading-detail.md), [code/2026-12-22-load-overlap](../decisions/code/2026-12-22-load-overlap.md), [code/2026-12-23-smaller-download](../decisions/code/2026-12-23-smaller-download.md). Related: [code/2026-12-14-effects-rehearsal](../decisions/code/2026-12-14-effects-rehearsal.md), [code/2026-12-03-loading-screen](../decisions/code/2026-12-03-loading-screen.md)
 
 ## Where it stands
@@ -22,6 +22,8 @@ The scenario-change rows also run when switching rooms in a running game. A room
 [#107](https://github.com/magnevan/wizard-sim/issues/107) room data and effects eager in the bundle · [#219](https://github.com/magnevan/wizard-sim/issues/219) bake building meshes at content-build time · [#260](https://github.com/magnevan/wizard-sim/issues/260) KTX2 textures (measure texture cost before building a pipeline) · [#295](https://github.com/magnevan/wizard-sim/issues/295) GPU re-measure of the rehearsal.
 
 ## Next
+- [ ] Vulkan or OpenGL in Chrome (`--use-angle=vulkan`, `gl`) skips Direct3D's compiler; never tried on the laptop. `node scripts/load-paths.mjs` times all three.
+- [ ] The slowest shaders now, by Direct3D's compiler in the cloud: the laid stone 28 s, the meadow 23 s, a force field with Cold 14 s; the other 330 or so 190 s in all.
 - [ ] Return visits compile nearly everything again. Laptop, 2026-12-25, opening, the same shader sources every load, public page and dev server alike: 148 s first, 122 and 118 s after. Chrome keeps 6 MB of compiled shaders by default and the opening has more. Raising it (`--gpu-disk-cache-size-kb`, `--gpu-program-cache-size-kb`, `--enable-features=ANGLEPerContextBlobCache`) gave 32 to 34 s on loads soon after each other, but the first load after a pause of minutes to hours lost them all, five times of five; why is not known. So: fewer and smaller programs.
 - [ ] The opening's programs doubled in weight since 2026-12-22: 344 to 451, 15.5 to 25.7 MB of source. Compiled one at a time, the 108 largest take 241 s: the ground 125 s (58 s of it the twins now gone), pieces that can be cut away 63 s, 31 of those 40 never drawn on a walk of the route.
 - [ ] Download the opening's far places after play begins: a first visit fetches every model on the route before the start court shows.
@@ -36,6 +38,8 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [ ] [#260](https://github.com/magnevan/wizard-sim/issues/260), only if the numbers show scene construction or texture decode matter.
 
 ## Done
+- [x] A wide land's build on the processor: 31.5 s to 23.3 s in the cloud, two lookups ([code/2026-12-31-quicker-land-build](../decisions/code/2026-12-31-quicker-land-build.md)).
+- [x] The ground's shaders hold only the code of the land they are drawn on: the two slowest went from 94 and 114 s of Direct3D compile to 23 and 28 s, in the cloud ([code/2026-12-31-ground-shaders-per-land](../decisions/code/2026-12-31-ground-shaders-per-land.md)).
 - [x] Six natural floors share one ground shader: 387 to 380 programs in the opening, the baked ground the same to the byte ([code/2026-12-26-natural-floors-share](../decisions/code/2026-12-26-natural-floors-share.md)).
 - [x] For a friend on the network, a built copy (`npm run build`, then `npm run preview -w @wizard-sim/client -- --host`, port 4187) against the dev server, 2026-12-26: the opening 60 MB in 415 files against 227 MB in 1,301, the first generated road 27 MB in 203 against 112 MB in 1,190. A host on the dev server and a friend on a built copy of the same commit play one match, joined by code.
 - [x] The map's shaders are no longer compiled a second time in play once the shield fight's cart comes ([code/2026-12-26-one-light-pool](../decisions/code/2026-12-26-one-light-pool.md)).

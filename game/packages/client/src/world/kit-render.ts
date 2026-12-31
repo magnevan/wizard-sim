@@ -56,7 +56,7 @@ import { sourceOvergrowth, clearOvergrowth, overgrowthSlot, pathOvergrowth, step
 import { smokeMesh, type SmokeSpec } from './kit-smoke';
 import { rockSteps } from './kit-rock-steps';
 import { kerbRows, KERB_ROUND, KERB_W, type KerbSeg } from './kit-road';
-import { LAWN_VARY, STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag, stoneKey } from './kit-stones';
+import { STONE_MATS, STONE_PAINT, STONE_U, WORN, stoneDecl, stoneFrag, stoneKey } from './kit-stones';
 import { STONE_STYLES } from './stone-styles';
 import { ironLantern, sharedLightGeometry, roadLamp } from './kit-lights';
 import { batteryTower, type TowerMats } from './battery-tower';
@@ -66,7 +66,7 @@ import { BANK_MAX, bankFringe, bankSide, bankStones } from './kit-bank';
 import { millWheel, type WheelSpec } from './kit-wheel';
 import { cofferBlocks, gateBlocks, stoneBlocks } from './old-gate';
 import { bareScarps, inLandRock, landName, landOf, setLand, setLandRock } from './land-look';
-import { type Home, bald, GROUND_CELL, buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
+import { type Home, bald, GROUND_CELL, buildGround, cliffScree, cloudedAs, type Scree, cloudify, groundFields, softNoise, footGrass, GROUND_U, GROUND_VER, groundGlsl, groundKey, marginGrass, setBasinJoints, setGroundArt, setLawnMean, setMasonryFeet, setStepFeet, setSoilArt, softLawnShadow, soilMaterial as groundSoilMaterial, soilSize } from './kit-ground';
 import { advanceWeather, WIND_TIME } from './weather';
 import { BAKED_ONLY, CACHE_GLSL, CACHE_U, splitBaked } from './ground-cache';
 import { tag } from '../census';
@@ -459,7 +459,7 @@ export const TP_TIME = { value: 0 };   // shared by every flowing texture; spinK
 const MACRO: Record<string, number> = { road: 2.2 };
 /** A tone multiplied into a floor's texture (the road's painting came out pinker than the court's warm brown). */
 const TONE: Record<string, number> = { road: 0xf4d9b0 };
-/** Floors that drift in colour over the ground (kit-stones.ts LAWN_VARY): the meadow. */
+/** Floors that drift in colour over the ground (kit-ground.ts lawnVary): the meadow. */
 const VARY = new Set(['meadow']);
 /**
  * Floors shaded as natural bare ground (kit-ground.ts): sand with its waterline and cliff foot, and `earth` (the painted
@@ -612,7 +612,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
     // band of earth; 0 elsewhere, and where unset)
     sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;${soil ? '\nattribute float aSoil;\nvarying float vTpSoil;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvTpPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTpNrm = normalize(mat3(modelMatrix) * objectNormal);${soil ? '\nvTpSoil = aSoil;' : ''}`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;\nuniform sampler2D tpMap;\nuniform float tpScale, tpTime;\nuniform vec2 tpFlow;' + (soil ? '\nvarying float vTpSoil;' : '') + (natural ? '\nuniform int tpNature;' : '') + (stone >= 0 ? '\n#define GR_NO_SOIL\n' + stoneDecl(stone) : '') + (vary || (natural && !weath) ? LAWN_VARY : '') + (bake ? CACHE_GLSL : ''))
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTpPos;\nvarying vec3 vTpNrm;\nuniform sampler2D tpMap;\nuniform float tpScale, tpTime;\nuniform vec2 tpFlow;' + (soil ? '\nvarying float vTpSoil;' : '') + (natural ? '\nuniform int tpNature;' : '') + (stone >= 0 ? '\n#define GR_NO_SOIL\n' + stoneDecl(stone) : '') + (vary || (natural && !weath) ? groundGlsl() : '') + (bake ? CACHE_GLSL : ''))
       .replace('#include <map_fragment>', `vec3 tpW = pow(abs(normalize(vTpNrm)), vec3(4.0)); tpW /= (tpW.x + tpW.y + tpW.z);
         ${vary || weath || natural ? 'grDx = dFdx(vTpPos.xz); grDy = dFdy(vTpPos.xz);' : ''}
         ${stone >= 0 ? 'stDx = dFdx(vTpPos.xz); stDy = dFdy(vTpPos.xz);' : ''}
@@ -645,7 +645,7 @@ function triplanar(tex: THREE.Texture, tile: number, flow: [number, number] = [0
   // the key leaves out `tile` (a uniform), so floors of any size share a program; why: code/2026-12-20-floor-program-key
   // (a natural floor's nature is a uniform too; why: code/2026-12-26-natural-floors-share)
   const stones = stone >= 0 ? stoneKey(stone, bakedOnly) : '-', nature = natural ? 'any' : '';
-  m.customProgramCacheKey = () => `tpm${bakedOnly ? 0 : macro}s${stones}v${vary ? 4 : 0}e${earthTop ? 1 : 0}o${stone >= 0 && STONE_STYLES[STONE_MATS[stone]]?.damp ? 1 : 0}n${nature}b${bakedOnly ? 2 : bake ? 1 : 0}d-${GROUND_VER}`;
+  m.customProgramCacheKey = () => `tpm${bakedOnly ? 0 : macro}s${stones}v${vary ? 4 : 0}e${earthTop ? 1 : 0}o${stone >= 0 && STONE_STYLES[STONE_MATS[stone]]?.damp ? 1 : 0}n${nature}b${bakedOnly ? 2 : bake ? 1 : 0}d-${vary || weath || natural ? groundKey() : GROUND_VER}`;
   return decal ? decalable(m) : m;
 }
 /** An inlay's rim stone: the smooth stone, kept clear of the decal, so the rim reads as its own kerb round the picture. */
@@ -1767,10 +1767,28 @@ function cliffFace(pts: number[][], h: number, low: number, inset = false, sink 
 }
 
 // ---- a timber quay: a deck floor's edges over water get a fascia beam and piles, drawn to size in the deck's paint ----
-const inRing = (x: number, y: number, ring: number[][]) => {
+/** u: how deep the rows are that a long ring's edges are kept by (ringRows). */
+const RING_ROW = 2;
+const RING_ROWS = new WeakMap<number[][], { y0: number; rows: number[][] }>();
+/** A ring's edges (by their second corner) in rows by the heights that they cross, so that a point is held against the few beside it: a river's bank has thousands, and is asked at every blade. */
+function ringRows(ring: number[][]): { y0: number; rows: number[][] } {
+  let at = RING_ROWS.get(ring);
+  if (!at) {
+    let y0 = Infinity, y1 = -Infinity; for (const [, y] of ring) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const rows = Array.from({ length: Math.floor((y1 - y0) / RING_ROW) + 1 }, (): number[] => []);
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = Math.min(ring[i][1], ring[j][1]), b = Math.max(ring[i][1], ring[j][1]);
+      for (let r = Math.floor((a - y0) / RING_ROW); r <= Math.floor((b - y0) / RING_ROW); r++) rows[r].push(i);
+    }
+    RING_ROWS.set(ring, at = { y0, rows });
+  }
+  return at;
+}
+export const inRing = (x: number, y: number, ring: number[][]): boolean => {
+  const { y0, rows } = ringRows(ring), row = rows[Math.floor((y - y0) / RING_ROW)];
   let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+  if (row) for (const i of row) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[i ? i - 1 : ring.length - 1];
     if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
   }
   return inside;

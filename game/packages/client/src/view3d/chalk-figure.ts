@@ -125,7 +125,7 @@ export function chalkFigure(m: { x: number; y: number }, ground: Ground): THREE.
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.cfEdge = { value: edgeMap() }; sh.uniforms.grEarth = GROUND_U.grEarth;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCf; varying vec2 vCfUv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCf = position; vCfUv = uv;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${PARS.replace('uniform float grLand;', '')}`).replace('#include <map_fragment>', `{ ${PAINT} }`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${BENT}`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}`).replace('#include <map_fragment>', `{ ${PAINT} }`).replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${BENT}`);
   };
   mat.customProgramCacheKey = () => 'chalk-figure'; moodLit(mat);
   const sheet = new THREE.Mesh(geo, mat); sheet.receiveShadow = true; sheet.name = 'chalk-figure'; all.add(sheet);

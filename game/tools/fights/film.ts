@@ -27,6 +27,8 @@ export interface Film {
   shots: [number, number, number, number, number, number, number][];
   /** t, whose blow, charge or grab it was, and 1 if it struck. */
   blows: [number, number, 0 | 1][];
+  /** From when to when a grabber held the wizard, and whose arms they were. */
+  held?: [number, number, number][];
   /** t, who lost it, how much. */
   dealt: [number, number, number][];
   /** t, how much. */
@@ -74,7 +76,7 @@ export class Camera {
   /** `only`: the units of this fight, if the world has others. `whole`: the wizard's health is put back by whoever drives the fight, so count it here. */
   constructor(w: World, private only?: (w: World, i: number) => boolean, private whole = false) {
     this.hp = w.bodies.hp[0];
-    this.film = { secs: 0, you: { max: w.bodies.maxHp[0], most: concMax(w, 0), at: [] }, units: [], casts: [], kept: [], marks: [], on: [], hurt: [], shots: [], blows: [], dealt: [], healed: [], rock: [], falls: [] };
+    this.film = { secs: 0, you: { max: w.bodies.maxHp[0], most: concMax(w, 0), at: [] }, units: [], casts: [], kept: [], marks: [], on: [], hurt: [], shots: [], blows: [], held: [], dealt: [], healed: [], rock: [], falls: [] };
     this.look(w);
   }
   /** After every step. `lost`: what the wizard lost in it, if `whole`. */
@@ -91,6 +93,8 @@ export class Camera {
     for (const e of w.events) if (e.kind === 'cast' && e.who === 0) f.casts.push([t, e.text ?? 'Spell', r1(b.x[0]), r1(b.y[0]), r1(b.x[0] + aim[0] / 32), r1(b.y[0] + aim[1] / 32), named(e.look), counted(queueOf(w, 0, true).flatMap((q) => PARTS[q] ?? [q]))]);
     this.magic(w, t);
     this.attacks(w, t);
+    const arms = this.who.get(b.heldBy[0]) ?? -1, was = this.film.held!.at(-1);
+    if (b.heldBy[0] >= 0 && was && was[2] === arms && t - was[1] < 0.1) was[1] = t; else if (b.heldBy[0] >= 0) this.film.held!.push([t, t, arms]);
     if (this.whole) { this.hp -= lost; if (this.hp <= 0) { f.falls.push(t); this.hp = b.maxHp[0]; } } else {
       if (b.hp[0] > this.hp + 0.05) f.healed.push([t, r1(b.hp[0] - this.hp)]);
       if (b.hp[0] <= 0 && this.hp > 0) f.falls.push(t);

@@ -41,6 +41,8 @@ export interface Skill {
   ready: number;
   /** Ticks it goes on with a beam or a spray, and how much it favours what a person is known to cast (habits.json): 0 not at all. */
   beam: number; habit: number;
+  /** How far a Blink takes it, u (left out: a hop of 6); how far from the nearest enemy it is content to stand, u; and how much it minds each rune short of three in an attack, same terms as `worth`. */
+  leap?: number; room?: number; big?: number;
   /** Spells it may not cast, to see what they are worth: a kind ('blink', 'ward', 'ring'), one spell ('shoot FLA', runes as in `used`), or all with a rune ('L'). */
   ban?: readonly string[];
   /** The only spells it may cast, said the same way: a small repertoire. */
@@ -55,8 +57,8 @@ export const SKILLS = {
   good: { react: 16, press: 5, hand: 10, pause: 80, aim: 0.6, ideas: 12, ways: 6, ahead: 150, feet: 30, doubt: 0.2, care: 1.5, thrift: 0.03, calm: 0.03, screen: true, ready: 0.8, beam: 110, habit: 1 },
   fair: { react: 21, press: 8, hand: 15, pause: 120, aim: 1, ideas: 6, ways: 4, ahead: 120, feet: 45, doubt: 0.4, care: 1.5, thrift: 0.03, calm: 0.03, screen: true, ready: 0.4, beam: 110, habit: 1 },
   new: { react: 27, press: 14, hand: 22, pause: 170, aim: 1.5, ideas: 3, ways: 3, ahead: 90, feet: 60, doubt: 0.8, care: 1.5, thrift: 0.03, calm: 0.03, screen: true, ready: 0, beam: 110, habit: 1 },
-  /** Fitted to one player's replayed fights (people.json): slow and deliberate, with big spells and still feet. */
-  player: { react: 15, press: 5, hand: 11, pause: 150, aim: 0.9, ideas: 14, ways: 6, ahead: 180, feet: 40, doubt: 0.12, care: 3, thrift: 0.1, calm: 0.12, screen: true, ready: 1, beam: 210, habit: 2 },
+  /** Fitted to one player's replayed fights (people.json): slow and deliberate, with big spells, still feet and a Blink that takes it far away. */
+  player: { react: 15, press: 5, hand: 11, pause: 200, aim: 0.9, ideas: 14, ways: 6, ahead: 180, feet: 40, doubt: 0.12, care: 3, thrift: 0.1, calm: 0.12, screen: true, ready: 1, beam: 210, habit: 2, leap: 18, room: 16, big: 0.2 },
 } as const satisfies Record<string, Skill>;
 
 /** The screen about the wizard, u: to either side, up and down (tools/challenges/README.md). */
@@ -81,6 +83,7 @@ const AWAY = WAYS.length, STAY = AWAY + 8, DROP = 100;
 const ALL_CAME = 0x7fff00;
 const shown = (w: World, i: number, me: number): boolean => { const dx = w.bodies.x[i] - w.bodies.x[me], dy = w.bodies.y[i] - w.bodies.y[me]; return Math.abs(dx) <= VIEW.side && dy >= -VIEW.up && dy <= VIEW.down; };
 const foesOf = (w: World): number[] => { const b = w.bodies, f: number[] = []; for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) f.push(i); return f; };
+const ATTACKS: ReadonlySet<string> = new Set(['shoot', 'spray', 'place', 'burst', 'ring']);
 const small: ReadonlySet<number> = new Set<number>([ARCH.swarmer, ARCH.skeleton]);
 
 export class Mind {
@@ -143,7 +146,7 @@ export class Mind {
   private worth(w: World): number {
     const b = w.bodies, me = this.me; let v = 0, near = 99;
     for (const i of foesOf(w)) { v -= 0.35 * b.hp[i] / 100 + 0.15; near = Math.min(near, Math.hypot(b.x[i] - b.x[me], b.y[i] - b.y[me])); }
-    if (near < 99) v -= 0.03 * Math.max(0, near - 8); // out of reach nothing happens: come nearer
+    if (near < 99) v -= 0.03 * Math.max(0, near - (this.k.room ?? 8)); // out of reach nothing happens: come nearer
     if (this.ground) { const [x, y] = this.ground.middle(); v -= 0.05 * Math.max(0, Math.hypot(b.x[me] - x, b.y[me] - y) - this.ground.r); }
     return v - 0.8 * Math.max(0, 0.7 - Math.max(0, b.hp[me]) / b.maxHp[me]) + 0.001 * w.seats.conc[me] + this.k.thrift * this.runes(w);
   }
@@ -190,7 +193,7 @@ export class Mind {
     const at = f.map((i) => [b.x[i] + b.vx[i] * 0.5 - x, b.y[i] + b.vy[i] * 0.5 - y]).filter((c) => Math.hypot(c[0], c[1]) < 18), spots = at.map((c) => [at.filter((q) => Math.hypot(q[0] - c[0], q[1] - c[1]) < 2.4).length, c[0], c[1]]).sort((p, q) => q[0] - p[0]);
     for (const c of spots.length ? [spots[0], spots.find((q) => Math.hypot(q[1] - spots[0][1], q[2] - spots[0][2]) > 4)] : []) if (c) {
       for (const els of [[fire, arcane, earth], [fire, earth], [cold, earth, water], [arcane, water], [earth], [fire]]) add('place', els, BTN.area, 3, -1, c[1], c[2]);
-      if (Math.hypot(c[1], c[2]) > 2.5) for (const els of [[arcane, water], [fire, arcane], [fire, earth], [arcane]]) add('burst', els, BTN.weapon, 50, -1, c[1], c[2]);
+      if (Math.hypot(c[1], c[2]) > 2.5) for (const els of [...(this.k.big ? [[lightning, arcane, fire]] : []), [arcane, water], [fire, arcane], [fire, earth], [arcane]]) add('burst', els, BTN.weapon, 50, -1, c[1], c[2]);
       for (const els of [[sigil, fire], [sigil, cold], [sigil, lightning]]) add('glyph', els, BTN.area, 3, -1, c[1], c[2]);
     }
     if (near.length && off(near[0]) < 5) for (const els of [[cold, arcane, water], [arcane, water], [fire, arcane], [fire, earth], [fire], [earth], [cold], [water]]) add('ring', els, BTN.weapon, 40, -1);
@@ -200,7 +203,8 @@ export class Mind {
     if (!arm) for (const els of [[sigil], [sigil, fire], [sigil, cold], [sigil, lightning], [sigil, arcane], [sigil, earth], [sigil, water], [sigil, water, cold]]) add('weapon', els, BTN.weapon, 3, -1, 0, 3);
     if (near.length && off(near[0]) < 14 && !this.turrets(w)) { const d = off(near[0]) || 1; for (const els of [[sigil, fire], [sigil, cold], [sigil, lightning], [sigil, arcane], [sigil, water]]) add('turret', els, BTN.force, 12, -1, (b.x[near[0]] - x) / d * 3, (b.y[near[0]] - y) / d * 3); }
     if (!s.aura[me]) for (const els of [[sigil], [sigil, cold], [sigil, cold, lightning, arcane], [sigil, fire], [sigil, lightning], [sigil, arcane], [sigil, earth], [sigil, life]]) add('aura', els, BTN.self, 3, -1);
-    if (near.length && off(near[0]) < 7) for (let q = 0; q < 6; q++) add('blink', [shield], BTN.force, 3, -1, 6 * Math.cos(q * Math.PI / 3), 6 * Math.sin(q * Math.PI / 3));
+    if (!this.k.leap && near.length && off(near[0]) < 7) for (let q = 0; q < 6; q++) add('blink', [shield], BTN.force, 3, -1, 6 * Math.cos(q * Math.PI / 3), 6 * Math.sin(q * Math.PI / 3));
+    if (this.k.leap && near.length && off(near[0]) < 9) for (let q = 0; q < 8; q++) add('blink', [shield], BTN.force, 3, -1, this.k.leap * Math.cos(q * Math.PI / 4), this.k.leap * Math.sin(q * Math.PI / 4));
     if (near.length) { const d = off(near[0]) || 1; for (const els of [[earth, shield], [shield]]) add('wall', els, BTN.area, 3, -1, (b.x[near[0]] - x) / d * 2.2, (b.y[near[0]] - y) / d * 2.2); }
     return o;
   }
@@ -248,7 +252,7 @@ export class Mind {
         if (due) { Object.assign(this.s, { act: due, keys: [...due.els], key: 0, late: 0, hold: due.hold }); const n = label(due.name, due.els); this.used[n] = (this.used[n] ?? 0) + 1; }
         else if (idle && seen.length) {
           const all = this.ideas(this.copy), few = all.length > k.ideas ? all.map((a) => ({ a, r: this.rnd() ** (1 / (1 + k.habit * known(a))) })).sort((p, q) => q.r - p.r).slice(0, k.ideas).map((q) => q.a) : all, wait: Act = { name: 'wait', els: [], button: 0, hold: 1, at: -1, ox: 0, oy: 0 }, lessons = new Map(few.map((a) => [a, this.lesson(this.copy, a)]));
-          const q = this.best([wait, ...few], (a) => ({ ...this.s, act: a, keys: [...a.els], key: 0, late: 0, hold: a.hold }), k.ahead, (a) => (a === wait ? 0 : this.guess(lessons.get(a)!)));
+          const q = this.best([wait, ...few], (a) => ({ ...this.s, act: a, keys: [...a.els], key: 0, late: 0, hold: a.hold }), k.ahead, (a) => (a === wait ? 0 : this.guess(lessons.get(a)!) + (ATTACKS.has(a.name) ? (this.k.big ?? 0) * Math.min(0, a.els.length - 3) : 0)));
           if (q.name === 'wait') this.s.rest = 15; else { Object.assign(this.s, { act: q, keys: [...q.els], key: 0, late: 0, hold: q.hold }); const n = label(q.name, q.els); this.used[n] = (this.used[n] ?? 0) + 1; const l = lessons.get(q)!; this.learned.tried.set(l, (this.learned.tried.get(l) ?? 0) + 1); }
         }
         if (walk && !seen.length) { // nobody in sight: go to where they must be, and round what is in the way

@@ -10,7 +10,7 @@ topic: 3D view
 **Decision.**
 - `view3d/fx/beam-jet.ts` draws the jet in two draws: a strip (white thread, torn sheath) and instanced ribbons of flame. Both and the fluid share one set of bursts, which the CPU works out with the shaders' own hash (`rnd`).
 - It feeds the fluid (`BeamParts.air`) in boxes with a quarter of the usual cells (`FluidFlame` size `small`). The grid's size is a uniform, so both sizes share their shaders.
-- **At the hit** the fire shoots on past both sides of a body. Where no body stands at the hit, `fluid-casts.ts` takes the source's `wall` instead, which throws it back. A hit that jumps more than 3 u goes to a second box, so the old fire burns out where it was.
+- **At the hit** the fire shoots on past both sides of a body. Where no body but the caster stands at the hit (`endsAtWall` in `arcane.ts`), a wall or a shield stopped it: the jet and the fluid both throw their fire back, and nothing shows on the far side. A hit that jumps more than 3 u goes to a second box, so the old fire burns out where it was.
 - **Behind a swing** a third small box, with cells twice as wide, keeps the fire the beam was swung out of. It burns only while the beam's end sweeps faster than `TRAIL`.
 - A beam's fire is torn along its flight (`Emit.torn`). How far it has flown is added up frame by frame for each fire: speed times the box's whole time would make the pattern jump with every change of speed, more the longer the box has burned.
 - The small boxes come on top of `BOXES` and `TURNS`, but rest after 3 s, where the others go on for 7.

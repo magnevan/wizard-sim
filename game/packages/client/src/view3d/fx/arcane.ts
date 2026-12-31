@@ -29,7 +29,7 @@ import { socketHeight, turretChannels } from './turret';
  */
 import * as THREE from 'three';
 import { phaseOf } from './phase';
-import { EL, MAX_SEATS, PHASE, SHAPES, specOf, type SpellSpec, type World } from '@wizard-sim/sim';
+import { EL, MAX_SEATS, PHASE, SHAPES, alive, specOf, workAdd, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { Offsets } from '../corrections';
 import { AimTrail } from './aim-trail';
 import { BeamStrip, GroundStrip } from './beam-strip';
@@ -64,6 +64,8 @@ export interface BeamIn {
   el: number;
   /** The lesser carried element (BEAM_EL, or -1), its runes, and its share of the carried runes (beam-mix.ts). */
   el2: number; n2: number; share2: number;
+  /** What stopped it is no body: a wall, a shield, a rock. Only told of a Fire beam. */
+  walled?: boolean;
 }
 
 /** The carried elements a beam can show, as [sim element, BEAM_EL]. */
@@ -88,6 +90,14 @@ export function beamLook(spec: SpellSpec): number {
   const el = spec.scald ? BEAM_EL.steam : look === EL.fire ? BEAM_EL.fire : look === EL.cold ? BEAM_EL.cold : look === EL.water ? BEAM_EL.water
     : look === EL.lightning ? BEAM_EL.lightning : look === EL.arcane ? BEAM_EL.arcane : -1;
   return el === BEAM_EL.arcane || BEAM_LOOKS[el]?.built ? el : -1;
+}
+
+/** Whether no body but the caster's own stands where beam `q` ends. */
+export function endsAtWall(w: World, q: BeamIn): boolean {
+  const b = w.bodies, x = q.x + Math.cos(q.ang) * q.reach, y = q.z + Math.sin(q.ang) * q.reach, own = q.slot < MAX_SEATS * 2 ? q.slot >> 1 : -1;
+  workAdd('beam end bodies', b.kind.length);
+  for (let j = 0; j < b.kind.length; j++) if (j !== own && alive(w, j) && Math.hypot(b.x[j] - x, b.y[j] - y) < b.r[j] * 1.25 + 0.9) return false;
+  return true;
 }
 
 /** Every beam drawn here (Arcane's, or Arcane carrying an element; never a heal) the sim is channelling, and its turrets'. */
@@ -373,7 +383,7 @@ export class ArcaneBeam {
     this.shed = new ParticleBatch({ motion: SHED, look: LOOK_SPARK, cap: Math.ceil(shedCap) + 2, order: 4, soft: 0.1, uniforms: { ...this.U, ...this.P, uRate: { value: 1 }, uLife: { value: 1 } } });
     this.shed.u.uSeed.value = seed + 2;
     this.group.add(this.floor.mesh, this.line.mesh, this.sparks.mesh, this.shed.mesh, this.flare.mesh);
-    this.frame = { t: 0, age: 0, n: 1, hit: false, hitOn: 0, on: 0, grow: 0, after: 0, len: 0, a: this.a, b: this.b, groundY: 0, lights: null, lift: (x, z) => leanAt(this.lean.value, x, z), U: this.U, L: this.L, el2: -1, n2: 0, share2: 0, mix: 0 };
+    this.frame = { t: 0, age: 0, n: 1, hit: false, walled: false, hitOn: 0, on: 0, grow: 0, after: 0, len: 0, a: this.a, b: this.b, groundY: 0, lights: null, lift: (x, z) => leanAt(this.lean.value, x, z), U: this.U, L: this.L, el2: -1, n2: 0, share2: 0, mix: 0 };
     this.mixParts = new MixParts(seed + 90);
     this.mixParts.group.visible = false;
     this.group.add(this.mixParts.group);
@@ -452,7 +462,7 @@ export class ArcaneBeam {
     // the worn look's own parts
     this.F.uLaunch.value = this.pal.launch * Math.exp(-(t - r.t0) / 0.09);
     const f = this.frame;
-    f.t = t; f.age = t - r.t0; f.n = n; f.hit = hit; f.hitOn = hitOn; f.on = wide; f.grow = grow; f.after = after; f.len = len; f.groundY = gy; f.lights = lights;
+    f.t = t; f.age = t - r.t0; f.n = n; f.hit = hit; f.walled = beam ? !!beam.walled : f.walled; f.hitOn = hitOn; f.on = wide; f.grow = grow; f.after = after; f.len = len; f.groundY = gy; f.lights = lights;
     f.el2 = r.el2; f.n2 = r.n2; f.share2 = r.share2; f.mix = mixOf(r.el, r.el2);
     if (own?.parts) own.parts.update(f);
     // the lesser carried element, if this pair is built (beam-mix.ts)
@@ -504,6 +514,7 @@ export class ArcaneBeams {
   /** One frame: the world's beams at effect time t. */
   update(w: World, t: number, lights: SpellLights | null, devices = true, off: Offsets | null = null): void {
     const all = arcaneBeams(w, devices);
+    for (const q of all) if (q.hit && q.el === BEAM_EL.fire) q.walled = endsAtWall(w, q);
     // a wizard's beam (slot: seat x 2) starts where the wizard is drawn
     if (off) for (const q of all) if (q.slot < MAX_SEATS * 2 && q.slot % 2 === 0) { q.x += off.x[q.slot / 2]; q.z += off.y[q.slot / 2]; }
     for (const { slot } of all) if (!this.slots[slot]) {

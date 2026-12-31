@@ -150,6 +150,8 @@ export interface BeamFrame {
   t: number; age: number;
   /** Runes (1..5); whether something stops it, and how strongly its impact shows (0..1). */
   n: number; hit: boolean; hitOn: number;
+  /** What stops it is a wall or a shield, not a body (told of a Fire beam). */
+  walled: boolean;
   /** Phases (phase.ts): on (1 while it runs, falling to 0 as it stops), grow (0..1 as it reaches out), after (0..1 over the linger once stopped). */
   on: number; grow: number; after: number;
   /** The line: from the staff (a) to its end (b), len u long; the floor under the caster. */

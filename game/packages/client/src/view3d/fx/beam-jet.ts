@@ -79,7 +79,7 @@ vec4 look(float along, float across, float len) {
   vec3 c = heatCol(max(heat, 0.02)) * body;
   c = mix(c, vec3(3.6, 3.3, 2.4), core);
   float a = max(body * 0.96, core);
-  float glow = exp(-x * x / (R * R * 3.2)) * on * (1.0 - a);
+  float glow = exp(-x * x / (R * R * 3.2)) * (1.0 - smoothstep(1.4, 3.1, x / uR)) * on * (1.0 - a);
   return vec4(c + vec3(0.75, 0.16, 0.01) * glow * 0.55, a + glow * 0.22);
 }`;
 
@@ -91,7 +91,7 @@ ${HASH}
 ${BURST}
 in float iId;
 uniform vec3 uA, uDir, uSide;
-uniform float uAge, uEnd, uLen, uHit, uR, uK, uFrontV, uFloor, uPer;
+uniform float uAge, uEnd, uLen, uHit, uR, uK, uFrontV, uFloor, uPer, uWalled;
 out vec2 vSv; out float vAge, vSeed, vHot, vViewZ;
 void main() {
   float s = position.x, v = position.y;
@@ -117,17 +117,18 @@ void main() {
     vec3 out3 = uSide * cos(th) + up * sin(th);
     float L = (0.35 + uR * 3.6) * big * (0.5 + 0.5 * grow), H = (0.12 + uR * 1.25) * big * (0.2 + 0.8 * a);
     vec3 at = uA + uDir * d;
+    if (uWalled > 0.5) L = min(L, max(0.15, uLen - d));   // (nothing sticks out on the far side of a wall)
     p0 = at + out3 * uR * 0.24; p1 = at + uDir * L * 0.6 + out3 * (uR * 0.42 + H * 0.1); p2 = at + uDir * L + out3 * (uR * 0.5 + H) + up * uR * 0.8 * a * a;
     w = (0.03 + uR * 0.36) * (0.4 + 0.6 * big) * mix(0.6, 1.0, grow);
     vHot = 0.1 + 0.35 * b;
   } else {
     if (uHit <= 0.0 || iId >= ${ALONG}.0 + 16.0 + 8.0 * uK * 5.0) return;
     float b = burstAt(uLen, t0), big = (0.55 + 0.45 * rnd(k, 5.0) + 0.75 * b) * uHit;
-    float th = mix(-0.5, 3.64, rnd(k, 6.0)), ln = mix(-0.55, 0.75, rnd(k, 7.0));
+    float th = mix(-0.5, 3.64, rnd(k, 6.0)), ln = uWalled > 0.5 ? mix(-1.1, -0.15, rnd(k, 7.0)) : mix(-0.55, 0.75, rnd(k, 7.0));
     vec3 o = normalize(uSide * cos(th) + up * sin(th) + uDir * ln);
     float L = (0.42 + uR * 1.35) * big * mix(0.55, 1.15, rnd(k, 8.0)) * smoothstep(-0.25, 0.6, a);
-    vec3 at = uA + uDir * (uLen - 0.05);
-    p0 = at + o * L * 0.45 * a; p1 = at + o * L * (0.55 + 0.4 * a); p2 = p1 + o * L * 0.35 + uDir * L * 0.55 + up * L * 0.2;
+    vec3 at = uA + uDir * (uLen - (uWalled > 0.5 ? 0.2 : 0.05));
+    p0 = at + o * L * 0.45 * a; p1 = at + o * L * (0.55 + 0.4 * a); p2 = p1 + o * L * 0.35 + uDir * L * (uWalled > 0.5 ? -0.25 : 0.55) + up * L * 0.2;
     w = (0.07 + uR * 0.2) * (0.5 + 0.5 * big) * mix(0.6, 1.2, rnd(k, 9.0));
     vHot = 0.45 + 0.4 * b;
   }
@@ -177,7 +178,7 @@ export class FireJet {
   private readonly line = { ...this.s, uFront: { value: 0 }, uCut: { value: -1 } };
   private readonly t = {
     ...FX_U, ...this.s, uSeed: { value: 0 }, uA: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3() }, uSide: { value: new THREE.Vector3() },
-    uAge: { value: 0 }, uEnd: { value: 1e9 }, uLen: { value: 0 }, uHit: { value: 0 }, uFrontV: { value: FRONT }, uFloor: { value: 0 }, uPer: { value: 12 },
+    uAge: { value: 0 }, uEnd: { value: 1e9 }, uLen: { value: 0 }, uHit: { value: 0 }, uFrontV: { value: FRONT }, uFloor: { value: 0 }, uWalled: { value: 0 }, uPer: { value: 12 },
   };
   private readonly strip = new BeamStrip({ look: STREAM, uniforms: this.line, order: 4, soft: 0.12 });
   private readonly tongues: THREE.Mesh;
@@ -208,7 +209,7 @@ export class FireJet {
     this.strip.set(f.a, f.b, R * 3.2, 0.15);
     this.strip.mesh.visible = f.len > 0.01 && stopped < RUN_OUT;
     t.uA.value.copy(f.a); t.uDir.value.subVectors(f.b, f.a).normalize(); t.uSide.value.set(-t.uDir.value.z, 0, t.uDir.value.x);
-    t.uAge.value = f.age; t.uEnd.value = stopped < 0 ? 1e9 : f.age - stopped; t.uLen.value = f.len; t.uFloor.value = f.groundY; t.uPer.value = 11 + 1.5 * f.n;
+    t.uAge.value = f.age; t.uEnd.value = stopped < 0 ? 1e9 : f.age - stopped; t.uLen.value = f.len; t.uFloor.value = f.groundY; t.uPer.value = 11 + 1.5 * f.n; t.uWalled.value = f.walled ? 1 : 0;
     t.uHit.value = f.hit && front >= f.len ? 0.78 : 0;
     this.tongues.visible = f.len > 0.3 && stopped < 0.5;
     // how fast its end sweeps sideways: what it throws goes along
@@ -250,19 +251,21 @@ export class FireJet {
     if (this.struck.distanceTo(f.b) > 3) this.spot = this.spot ? 0 : 1;
     this.struck.copy(f.b);
     const d = this.t.uDir.value, V = this.s.uV.value, R = this.s.uR.value, back = Math.min(1.8, f.len * 0.5);
-    const ahead = 1.8, onAt = this.along(f, f.len + ahead), wallAt = this.along(f, f.len);
+    // the box stands ahead of a body, round where its fire flies on, or at the wall
+    const ahead = f.walled ? 0 : 1.8, at = this.along(f, f.len + ahead);
     const v = (k: number, up: number, side: number): [number, number, number] => [d.x * k - d.z * side, up, d.z * k + d.x * side];
     const land = Math.max(0, ...this.bursts(f.t, f.len - 2, f.len + 2).map(([u, s]) => s * (1 - Math.min(1, Math.abs(u - f.len) / 1.6))));
     const wag = Math.sin(f.t * 17), sw = this.sweep, r = R * (0.4 + 0.45 * land);
-    const off = (at: typeof onAt, u: number, side: number): [number, number, number] => { const p = at(u); return [p[0] - d.z * side, p[1], p[2] + d.x * side]; };
-    const feed: Emit = { a: onAt(f.len - back), b: onAt(f.len - 0.2), r: 0.1 + r, hot: 1, torn: true, v: v(V * 0.9, 0.4, wag * 1.5 + sw) };
-    const all = { at: null, spot: this.spot, cell: 0.25, life: 0.36, hot: 0.14 + 0.08 * f.n, smoke: 0.4, rise: 0.35 };
+    const off = (u: number, side: number): [number, number, number] => { const p = at(u); return [p[0] - d.z * side, p[1], p[2] + d.x * side]; };
     // round a body it shoots on past both its sides; a wall throws it back and up
-    const past = [1, -1].map((k): Emit => ({ torn: true, a: off(onAt, f.len - 0.9, k * 0.3), b: off(onAt, f.len + 1.1, k * 0.7), r: 0.08 + r * (0.7 + 0.35 * k * wag), hot: 0.95, v: v(V * 0.9, 0.8 + 1.5 * land, k * 3 + sw) }));
-    return {
-      ...all, x: f.b.x + d.x * ahead, z: f.b.z + d.z * ahead, emits: [feed, ...past],
-      wall: { ...all, x: f.b.x, z: f.b.z, emits: [{ a: wallAt(f.len - 0.9), b: wallAt(f.len - 0.5), r: 0.1 + r, hot: 1, v: v(-1, 4 + 3 * land, sw) }, ...[1, -1].map((k): Emit => ({ torn: true, a: off(wallAt, f.len - 0.35, k * 0.15), b: off(wallAt, f.len - 0.8, k * 0.6), r: 0.12 + r * (0.9 + 0.35 * k * wag), hot: 0.95, v: v(-5 - 4 * land, 3.5, k * 7 + sw) }))] },
-    };
+    const emits: Emit[] = f.walled ? [
+      { a: at(f.len - 0.9), b: at(f.len - 0.5), r: 0.1 + r, hot: 1, v: v(-1, 4 + 3 * land, sw) },
+      ...[1, -1].map((k): Emit => ({ torn: true, a: off(f.len - 0.35, k * 0.15), b: off(f.len - 0.8, k * 0.6), r: 0.12 + r * (0.9 + 0.35 * k * wag), hot: 0.95, v: v(-5 - 4 * land, 3.5, k * 7 + sw) })),
+    ] : [
+      { torn: true, a: at(f.len - back), b: at(f.len - 0.2), r: 0.1 + r, hot: 1, v: v(V * 0.9, 0.4, wag * 1.5 + sw) },
+      ...[1, -1].map((k): Emit => ({ torn: true, a: off(f.len - 0.9, k * 0.3), b: off(f.len + 1.1, k * 0.7), r: 0.08 + r * (0.7 + 0.35 * k * wag), hot: 0.95, v: v(V * 0.9, 0.8 + 1.5 * land, k * 3 + sw) })),
+    ];
+    return { at: null, spot: this.spot, cell: 0.25, life: 0.36, hot: 0.14 + 0.08 * f.n, smoke: 0.4, rise: 0.35, x: f.b.x + d.x * ahead, z: f.b.z + d.z * ahead, emits };
   }
 
   /** The fire a swing leaves behind: a line of it along the beam, and the two strongest bursts running down it. Its box reaches twice as far as a hit's, in coarser cells. */

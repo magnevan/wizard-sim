@@ -161,6 +161,20 @@ async function alone() {
   await p.waitForFunction(() => localStorage.getItem('wizard-sim-fights-unsent') === '[]', { timeout: 30000, polling: 100 }).catch(() => fail('the unsent rating was not sent on the next visit'));
   await until('1 of ');
   await still('list-after');
+  const after = posted.length;
+  // another scenario, picked in the Esc menu, takes the list off the screen
+  const showing = () => p.evaluate(() => getComputedStyle(document.querySelector('.cf')).display !== 'none');
+  await p.keyboard.press('Escape');
+  const focused = () => p.evaluate(() => { const m = window.wizardSim.menu; return m.nav.focus === 'items' ? m.items[m.nav.item]?.label ?? '' : ''; });
+  await p.keyboard.press('ArrowDown'); await p.keyboard.press('ArrowRight');
+  for (let i = 0; i < 40 && !(await focused()).startsWith('The practice ground'); i++) await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => window.wizardSim.world.def.id === 'practice' && !window.wizardSim.view.busy && !window.wizardSim.menu.open, { timeout: 120000, polling: 200 })
+    .catch(async () => { throw new Error(`the practice ground never came up from the menu (on "${await focused()}")`); });
+  await new Promise((r) => setTimeout(r, 4000));
+  if (await showing()) fail('the list of fights stayed up on the practice ground');
+  await still('left');
+  if (posted.length !== after) fail('leaving sent something');
   const r = JSON.parse(gunzipSync(Buffer.from(posted.at(-1).log, 'base64')).toString('utf8'));
   if (posted.length !== 2 || posted[0].id !== posted[1].id) fail(`${posted.length} posts, not the same report twice`);
   const want = { id, looks: 4, hard: 3, fun: 4, met: 'partly', why: 'I ran before I thought of it', knew: false, end: 'won', words: said };

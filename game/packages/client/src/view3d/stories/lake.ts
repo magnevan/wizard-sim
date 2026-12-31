@@ -6,13 +6,13 @@ import { momentBodyFx } from '../moment-view';
 import type { Story } from './story';
 
 export const lakeStory: Story = (s) => {
-  let lake: LakeView | null = null, den: DenView | null = null, look = new LakeLook();
+  let lake: LakeView | null = null, den: DenView | null = null;
+  const look = new LakeLook();
   const held = (i: number, name: string) => s.bodies.held(i, name);
   return {
     // (while everybody stands still for him, he does what that moment has him do)
     bodyFx: (w, i, alpha, more, x, y) => momentBodyFx(w, i, more) ?? lordBodyFx(w, i, alpha, x, y),
     lean: (w, cx, cy, dt) => look.frame(w, cx, cy, dt),
-    startOver: () => { look = new LakeLook(); },
     sync(w, f) {
       const eye = s.camera.target, { wade } = f;
       if (w.lake && wade && denInView(w, eye)) (den ??= new DenView(s.scene)).sync(w, f.alpha, f.ground, (x, y) => wade.faceAt(w, x, y)); else den?.hide();

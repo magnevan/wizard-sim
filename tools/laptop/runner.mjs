@@ -30,6 +30,8 @@ if (held()) { if (DRY) console.log('a runner is at work'); process.exit(0); }
 rmSync(LOCK, { force: true });
 try { writeFileSync(LOCK, String(process.pid), { flag: 'wx' }); } catch { process.exit(0); }
 const beat = setInterval(() => { try { utimesSync(LOCK, new Date(), new Date()); } catch { /* gone */ } }, 30e3);
+/** What the window shows (panel.ps1). */
+const say = (m) => { try { writeFileSync(at('now.txt'), m); } catch { /* being read */ } };
 const killTree = (pid) => { if (WIN) spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); else try { process.kill(-pid, 'SIGKILL'); } catch { /* ended */ } };
 
 // --- the branch ---
@@ -93,7 +95,8 @@ function updateSelf() {
 // --- a look at the laptop ---
 let samples = [], watcher = null, stale = false;
 function startWatch() {
-  const cmd = process.env.LAPTOP_WATCH ? [process.execPath, [process.env.LAPTOP_WATCH, String(LOOK_S)]] : ['powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'watch.ps1'), '-Root', String(process.pid), '-Every', String(LOOK_S)]];
+  if (WIN && !DRY) spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'panel.ps1'), '-Folder', HOME], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  const cmd = process.env.LAPTOP_WATCH ? [process.execPath, [process.env.LAPTOP_WATCH, String(LOOK_S)]] : ['powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'watch.ps1'), '-Root', String(process.pid), '-Folder', HOME, '-Every', String(LOOK_S)]];
   watcher = spawn(...cmd, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   createInterface({ input: watcher.stdout }).on('line', (l) => { try { samples.push({ t: Date.now(), ...JSON.parse(l) }); if (samples.length > 5000) samples.splice(0, 1000); } catch { log(`watch: ${l}`); } });
   watcher.stderr.on('data', (d) => log(`watch: ${String(d).trim().slice(0, 300)}`));
@@ -154,7 +157,7 @@ async function dist(sha, needed) {
   if (!existsSync(join(dir, 'index.html'))) {
     for (const old of readdirSync(at('dists')).filter((d) => !needed.includes(d)).sort((a, b) => statSync(at('dists', b)).mtimeMs - statSync(at('dists', a)).mtimeMs).slice(Math.max(0, DISTS - needed.length))) rmSync(at('dists', old), { recursive: true });
     await checkout(sha);
-    log(`building ${sha.slice(0, 8)}`);
+    log(`building ${sha.slice(0, 8)}`); say(`Building version ${sha.slice(0, 8)}`);
     const r = await command('npm run build', [], { minutes: 20, shell: true });
     if (r.code === GONE) throw new Later(GONE);
     if (r.code !== 0) throw new Error(`npm run build at ${sha.slice(0, 8)} (${r.code}): ${r.out.slice(-2000)}`);
@@ -208,7 +211,7 @@ async function work(id) {
       } catch (e) { if (e instanceof Later) return back(e.message); if (e instanceof Never) return fail(e.message); log(`${id}: ${e.message}`); put(id, { ...resultOf(id), state: 'waiting', trouble: e.message }); return e.message.split('\n')[0]; }
       const still = await look(); // (a build leaves the processor warm and busy for a moment)
       if (still) return back(still);
-      log(`${id}: run ${run.key}, try ${tries}`);
+      log(`${id}: run ${run.key}, try ${tries}`); say(`Testing since ${new Date().toTimeString().slice(0, 5)}: ${job.title} (${r.runs.length + 1} of ${r.of})`);
       const from = Date.now(), got = await command(process.execPath, args, { minutes: run.minutes ?? 45 });
       if (got.code === GONE) return back(GONE);
       const why2 = disturbed(samples, from, got.to);
@@ -237,7 +240,7 @@ try {
       const why = await work(id);
       sync();
       if (!why) continue;
-      log(`not now: ${why}`);
+      log(`not now: ${why}`); say(`${waiting().length} waiting. They start when nobody has used the laptop for 3 minutes.`);
       // With somebody at the laptop it stays, and has asked Windows to leave the screen on: started later, it would find it off.
       if (![USED, GONE].includes(why) || process.env.LAPTOP_STAY === '0') break;
       for (let told = Date.now(); samples.at(-1)?.idle < IDLE_S && samples.at(-1).mains && !stale && !existsSync(at('paused')) && watcher.exitCode === null; await wait(LOOK_S * 500)) if (Date.now() - told > 5 * 60e3) { told = Date.now(); sync(); if (!waiting().length) break; }

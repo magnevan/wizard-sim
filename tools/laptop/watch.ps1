@@ -3,7 +3,7 @@
 # the screen on and doesn't go to sleep by itself (the request ends with this process; no setting is changed). It ends when the runner does.
 # `left` lists the programs that the runner's runs started and that still live: those whose parent has ended count too, told
 # by their id and the time they started, since Windows gives an id out again.
-param([int]$Root, [int]$Every = 10, [int]$Quiet = 180)
+param([int]$Root, [string]$Folder, [int]$Every = 10, [int]$Quiet = 180)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @'
@@ -24,7 +24,7 @@ public static class Laptop {
 }
 '@
 if ([Laptop]::WatchScreen() -ne 0) { throw 'the screen''s state cannot be watched' }
-$known = @{}
+$known = @{}; $last = ''
 while (Get-Process -Id $Root -ErrorAction SilentlyContinue) {
   $mains = [System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus -ne 'Offline'
   [Laptop]::Awake($mains)
@@ -37,8 +37,12 @@ while (Get-Process -Id $Root -ErrorAction SilentlyContinue) {
   $procs = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate)
   foreach ($p in $procs) { if ($known[[int]$p.ProcessId] -and $known[[int]$p.ProcessId] -eq $p.CreationDate) { $own[[int]$p.ProcessId] = $true } }
   do { $more = $false; foreach ($p in $procs) { if (-not $own[[int]$p.ProcessId] -and $own[[int]$p.ParentProcessId]) { $own[[int]$p.ProcessId] = $true; $more = $true } } } while ($more)
-  $known = @{}; $alive = @()
-  foreach ($p in $procs) { $id = [int]$p.ProcessId; if ($own[$id] -and $id -ne $Root -and $id -ne $PID -and [int]$p.ParentProcessId -ne $PID) { $known[$id] = $p.CreationDate; $alive += $id } }
+  # (the window of panel.ps1 is started by the runner too, but isn't a run's)
+  $panel = Join-Path $Folder 'panel'; $shown = if (Test-Path -LiteralPath $panel) { [int](Get-Content -LiteralPath $panel -Raw) } else { 0 }
+  $known = @{}; $alive = @(); $began = @()
+  foreach ($p in $procs) { $id = [int]$p.ProcessId; if ($own[$id] -and $id -ne $Root -and $id -ne $PID -and $id -ne $shown -and [int]$p.ParentProcessId -ne $PID -and [int]$p.ParentProcessId -ne $shown) { $known[$id] = $p.CreationDate; $alive += $id; $began += @{ id = $id; began = [string]$p.CreationDate.Ticks } } }
+  $told = ConvertTo-Json -Compress -InputObject @($began)
+  if ($told -ne $last) { Set-Content -LiteralPath (Join-Path $Folder 'started.json') -Value $told; $last = $told } # (for panel.ps1's Stop)
   $gpu = 0
   foreach ($e in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter "UtilizationPercentage > 0 AND Name LIKE '%engtype_3D%'")) {
     if ($e.Name -match '^pid_(\d+)_' -and -not $own[[int]$Matches[1]]) { $gpu += $e.UtilizationPercentage }

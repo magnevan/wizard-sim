@@ -1767,10 +1767,28 @@ function cliffFace(pts: number[][], h: number, low: number, inset = false, sink 
 }
 
 // ---- a timber quay: a deck floor's edges over water get a fascia beam and piles, drawn to size in the deck's paint ----
-const inRing = (x: number, y: number, ring: number[][]) => {
+/** u: how deep the rows are that a long ring's edges are kept by (ringRows). */
+const RING_ROW = 2;
+const RING_ROWS = new WeakMap<number[][], { y0: number; rows: number[][] }>();
+/** A ring's edges (by their second corner) in rows by the heights that they cross, so that a point is held against the few beside it: a river's bank has thousands, and is asked at every blade. */
+function ringRows(ring: number[][]): { y0: number; rows: number[][] } {
+  let at = RING_ROWS.get(ring);
+  if (!at) {
+    let y0 = Infinity, y1 = -Infinity; for (const [, y] of ring) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const rows = Array.from({ length: Math.floor((y1 - y0) / RING_ROW) + 1 }, (): number[] => []);
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = Math.min(ring[i][1], ring[j][1]), b = Math.max(ring[i][1], ring[j][1]);
+      for (let r = Math.floor((a - y0) / RING_ROW); r <= Math.floor((b - y0) / RING_ROW); r++) rows[r].push(i);
+    }
+    RING_ROWS.set(ring, at = { y0, rows });
+  }
+  return at;
+}
+export const inRing = (x: number, y: number, ring: number[][]): boolean => {
+  const { y0, rows } = ringRows(ring), row = rows[Math.floor((y - y0) / RING_ROW)];
   let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+  if (row) for (const i of row) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[i ? i - 1 : ring.length - 1];
     if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
   }
   return inside;

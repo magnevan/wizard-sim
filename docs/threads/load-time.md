@@ -38,6 +38,7 @@ The scenario-change rows also run when switching rooms in a running game. A room
 - [ ] [#260](https://github.com/magnevan/wizard-sim/issues/260), only if the numbers show scene construction or texture decode matter.
 
 ## Done
+- [x] A wide land's build on the processor: 31.5 s to 23.3 s in the cloud, two lookups ([code/2026-12-31-quicker-land-build](../decisions/code/2026-12-31-quicker-land-build.md)).
 - [x] The ground's shaders hold only the code of the land they are drawn on: the two slowest went from 94 and 114 s of Direct3D compile to 23 and 28 s, in the cloud ([code/2026-12-31-ground-shaders-per-land](../decisions/code/2026-12-31-ground-shaders-per-land.md)).
 - [x] Six natural floors share one ground shader: 387 to 380 programs in the opening, the baked ground the same to the byte ([code/2026-12-26-natural-floors-share](../decisions/code/2026-12-26-natural-floors-share.md)).
 - [x] For a friend on the network, a built copy (`npm run build`, then `npm run preview -w @wizard-sim/client -- --host`, port 4187) against the dev server, 2026-12-26: the opening 60 MB in 415 files against 227 MB in 1,301, the first generated road 27 MB in 203 against 112 MB in 1,190. A host on the dev server and a friend on a built copy of the same commit play one match, joined by code.

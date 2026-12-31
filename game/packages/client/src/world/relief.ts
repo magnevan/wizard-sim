@@ -70,40 +70,47 @@ function* cutUpSteps(g: THREE.BufferGeometry, at3: THREE.Matrix4): Generator<{ t
   const names = Object.keys(g.attributes), at = names.map((n) => g.getAttribute(n) as THREE.BufferAttribute), P = at[names.indexOf('position')];
   const data = at.map((a) => Array.from(a.array as Float32Array)), size = at.map((a) => a.itemSize), pos = data[names.indexOf('position')];
   let count = P.count, tris = g.index ? Array.from(g.index.array) : Array.from({ length: count }, (_, i) => i);
-  const mids = new Map<number, number>(), key = (a: number, b: number) => Math.min(a, b) * 4e6 + Math.max(a, b);
-  const rim = new Set<number>();   // the edges only one triangle has
-  for (let t = 0; t < tris.length; t++) { const k = key(tris[t], tris[t % 3 === 2 ? t - 2 : t + 1]); if (!rim.delete(k)) rim.add(k); }
+  // the edges by number, three to a triangle, so that the many passes below read arrays and not maps
+  let of: number[] = [], edges = 0;
+  const [lo, hi, mids, fromLo, fromHi, state, rim] = Array.from({ length: 7 }, () => [] as number[]);   // its corners, its middle (-1: whole), its two halves, whether to cut it (0: not asked, 1 no, 2 yes), 1 if only one triangle has it
+  const edge = (a: number, b: number, alone: number): number => { lo.push(Math.min(a, b)); hi.push(Math.max(a, b)); mids.push(-1); fromLo.push(-1); fromHi.push(-1); state.push(0); rim.push(alone); return edges++; };
+  const byEnds = new Map<number, number>();
+  for (let t = 0; t < tris.length; t++) { const a = tris[t], b = tris[t % 3 === 2 ? t - 2 : t + 1], k = Math.min(a, b) * 4e6 + Math.max(a, b); let n = byEnds.get(k); if (n === undefined) byEnds.set(k, n = edge(a, b, 1)); else rim[n] ^= 1; of.push(n); }
   const e = at3.elements, X = (a: number) => e[0] * pos[a * 3] + e[4] * pos[a * 3 + 1] + e[8] * pos[a * 3 + 2] + e[12], Z = (a: number) => e[2] * pos[a * 3] + e[6] * pos[a * 3 + 1] + e[10] * pos[a * 3 + 2] + e[14];
   const floorY = e[1] * pos[0] + e[5] * pos[1] + e[9] * pos[2] + e[13];   // (a floor is level till it is bent; a ramp's slab meets no slope)
   const len = (a: number, b: number) => Math.hypot(X(a) - X(b), Z(a) - Z(b));
   // an edge is cut while the ground leaves it by more than SLACK, so a level meadow stays coarse and a road's banks get the corners
-  const need = (a: number, b: number) => {
-    const l = len(a, b), edge = rim.has(key(a, b)); if (l <= (edge ? RIM : CELL_MAX)) return false; if (l > FAR_MAX) return true;
+  const need = (n: number, a: number, b: number) => {
+    const l = len(a, b), edge = rim[n] === 1; if (l <= (edge ? RIM : CELL_MAX)) return false; if (l > FAR_MAX) return true;
     const ax = X(a), az = Z(a), bx = X(b), bz = Z(b), ha = reliefAt(ax, az, floorY), hb = reliefAt(bx, bz, floorY);
     const slack = edge ? TRUE : nearAt((ax + bx) / 2, (az + bz) / 2) ? SLACK_ROAD : SLACK;
     for (const t of [0.25, 0.5, 0.75]) if (Math.abs(reliefAt(ax + (bx - ax) * t, az + (bz - az) * t, floorY) - ha - (hb - ha) * t) > slack) return true;
     return false;
   };
-  const mid = (a: number, b: number) => {
-    const k = key(a, b); let m = mids.get(k);
-    if (m === undefined) { m = count++; for (let n = 0; n < data.length; n++) for (let c = 0; c < size[n]; c++) data[n].push((data[n][a * size[n] + c] + data[n][b * size[n] + c]) / 2); mids.set(k, m); if (rim.has(k)) { rim.add(key(a, m)); rim.add(key(m, b)); } }
-    return m;
+  /** Cuts edge n, between corners a and b. */
+  const split = (n: number, a: number, b: number): void => {
+    if (mids[n] >= 0) return;
+    const m = mids[n] = count++;
+    for (let k = 0; k < data.length; k++) for (let c = 0; c < size[k]; c++) data[k].push((data[k][a * size[k] + c] + data[k][b * size[k] + c]) / 2);
+    fromLo[n] = edge(lo[n], m, rim[n]); fromHi[n] = edge(hi[n], m, rim[n]);
   };
   // always by its longest edge, and again wherever a neighbour has cut an edge of it, till nobody has a corner in the middle of an edge
-  const known = new Map<number, boolean>();   // (an edge needs working out once: the ground doesn't move)
-  const cut = (a: number, b: number) => { const k = key(a, b); if (mids.has(k)) return true; let n = known.get(k); if (n === undefined) known.set(k, n = need(a, b)); return n; };
+  // (an edge needs working out once: the ground doesn't move)
+  const cut = (n: number, a: number, b: number) => mids[n] >= 0 || (state[n] ||= need(n, a, b) ? 2 : 1) === 2;
   for (let again = true; again;) {
     again = false;
-    const next: number[] = [];
+    const next: number[] = [], nextOf: number[] = [];
     for (let t = 0; t < tris.length; t += 3) {
       if (t % 30_000 === 0) yield {};
-      let [a, b, c] = [tris[t], tris[t + 1], tris[t + 2]];
-      if (!(cut(a, b) || cut(b, c) || cut(c, a))) { next.push(a, b, c); continue; }
+      let a = tris[t], b = tris[t + 1], c = tris[t + 2], p = of[t], q = of[t + 1], r = of[t + 2];
+      if (!(cut(p, a, b) || cut(q, b, c) || cut(r, c, a))) { next.push(a, b, c); nextOf.push(p, q, r); continue; }
       let ab = len(a, b), bc = len(b, c), ca = len(c, a);
-      while (ab < bc || ab < ca) { [a, b, c] = [b, c, a]; [ab, bc, ca] = [bc, ca, ab]; }
-      const m = mid(a, b); next.push(a, m, c, m, b, c); again = true;
+      while (ab < bc || ab < ca) { [a, b, c, p, q, r, ab, bc, ca] = [b, c, a, q, r, p, bc, ca, ab]; }
+      split(p, a, b);
+      const m = mids[p], inner = edge(m, c, 0), am = lo[p] === a ? fromLo[p] : fromHi[p], mb = lo[p] === a ? fromHi[p] : fromLo[p];
+      next.push(a, m, c, m, b, c); nextOf.push(am, inner, r, mb, q, inner); again = true;
     }
-    tris = next;
+    tris = next; of = nextOf;
   }
   const o = new THREE.BufferGeometry();
   names.forEach((n, k) => o.setAttribute(n, new THREE.BufferAttribute(new Float32Array(data[k]), size[k])));

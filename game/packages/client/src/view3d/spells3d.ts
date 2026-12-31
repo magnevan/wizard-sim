@@ -90,8 +90,8 @@ export interface SpellFrame {
   alpha?: number;
   /** The seat whose placement preview shows (-1: none). */
   localSeat?: number;
-  /** The seat whose eyes the view has, where it isn't that one: a friend being watched. */
-  eyes?: number;
+  /** The seats whose eyes the view has, where it isn't that one alone: a friend being watched, or all who share this screen. */
+  eyes?: readonly number[];
   /** The world camera (scene space): the effects' camera is made from it. */
   cam?: THREE.PerspectiveCamera;
   groundY?: number;
@@ -590,7 +590,7 @@ export class Spells3D {
     this.fluid.update(w, t, this.fed(w).filter((p) => this.real(SPRAYS.find((d) => d.kind === p.kind)!.family)), o.castAt, this.standins.fireAuras);
     this.keep(this.fluidShaders, false);
     prof.end();
-    prof.begin('weather'); const sky = this.weather.update(w, t + alpha / 60, alpha, this.fxCam, this.lights, bodyAt, o.eyes ?? o.localSeat ?? 0); this.keep(this.weather.group, sky); this.keep(this.weather.meshes, sky, this.lightRoot); prof.end();
+    prof.begin('weather'); const sky = this.weather.update(w, t + alpha / 60, alpha, this.fxCam, this.lights, bodyAt, o.eyes ?? [Math.max(0, o.localSeat ?? 0)]); this.keep(this.weather.group, sky); this.keep(this.weather.meshes, sky, this.lightRoot); prof.end();
     this.cues.update(w, t, this.fxCam, bodyAt, this.lights, o.castAt);
     gardenGlow(w, alpha, bodyAt, this.lights, (x, y) => this.simHeight(x, y));
     basinGlow(w, this.lights, (x, y) => this.simHeight(x, y));

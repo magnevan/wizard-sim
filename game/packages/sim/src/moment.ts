@@ -62,6 +62,8 @@ export const seenAt = (id: number): [slot: number, bit: number] => [MS.seen + (i
 const SLOTS = seenAt(NAMES.length - 1)[0] + 1;
 /** `pass` of a seat that has held Self since before it began: not until it is pressed anew. */
 const STALE = 255;
+/** Space, whatever Shift makes of it. */
+const SPACE = BTN.self | BTN.world;
 
 export const newMoment = (seats: number): Moment => ({ n: new Int32Array(SLOTS), pass: new Uint8Array(seats), mute: new Uint16Array(seats) });
 
@@ -110,7 +112,7 @@ export function tickMoment(w: World, given: readonly PlayerInput[]): boolean {
     const held = given[s]?.buttons ?? 0;
     if (!w.seats.active[s] && held & BTN.join) joinSeat(w, s);
     m.mute[s] |= held & ~w.seats.prevButtons[s];
-    if (m.pass[s] === STALE ? !(held & BTN.self) : m.pass[s] < full) m.pass[s] = held & BTN.self ? m.pass[s] + 1 : 0;
+    if (m.pass[s] === STALE ? !(held & SPACE) : m.pass[s] < full) m.pass[s] = held & SPACE ? m.pass[s] + 1 : 0;
     if (!wizard(w, s)) continue;
     any = true;
     if (m.pass[s] < full || m.pass[s] === STALE) all = false;

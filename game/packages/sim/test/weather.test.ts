@@ -1,7 +1,7 @@
 /** World spells (weather.ts): calling one on Shift + Space, how weathers add up and use each other up, and what each of the nine does. */
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BIND, BIND_CLICK, BTN, EL, FALL, KIND, MAX_SKIES, NO_INPUT, SURF, T, WEATHER, bindingsHeld, createWorld, floorDisc, freeBindings, grow, hashWorld, leadOf, lostInSteam, pace,
+  ARCH, BIND, BIND_CLICK, BTN, EL, FALL, KIND, MAX_SKIES, NO_INPUT, SURF, T, WEATHER, bindingsHeld, cellAt, createWorld, floorDisc, freeBindings, grow, hashWorld, leadOf, lostInSteam, pace,
   restore, snapshot, soakOf, spawnEnemy, step, tickOf, type PlayerInput, type World,
 } from '../src/index';
 import { ignite } from '../src/hit';
@@ -123,6 +123,15 @@ describe('each of them', () => {
     callSky(w, 0, els({ water: 4 })); run(w, 60 * 5);
     expect([w.bodies.burn[i], w.surf.kind.some((k) => k === SURF.fire)]).toEqual([0, false]);
     expect(w.bodies.maxHp[i] - w.bodies.hp[i]).toBeLessThan(40);
+  });
+  it('puts out fire on the floor by the Rain that reaches it, each as far as its own caster\'s fight', () => {
+    const w = world(2, 'survive'), b = w.bodies, at = [-19.4, 0, 19.4];
+    b.x[0] = -22; b.x[1] = 22; b.y[0] = b.y[1] = 0;
+    callSky(w, 0, els({ water: 4 })); callSky(w, 1, els({ water: 1 }));
+    for (const x of at) floorDisc(w, x, 0, 1, EL.fire);
+    const left = (): number[] => at.map((x) => w.surf.life[cellAt(w, x, 0)]), was = left(); run(w, 20);
+    const [first, both, second] = left().map((n, k) => was[k] - n);
+    expect(first).toBeGreaterThan(second); expect(both).toBeGreaterThan(first);
   });
   it('reaches no further than its caster\'s fight', () => {
     const w = world(1, 'survive'), i = foe(w, 5); w.bodies.x[i] = w.bodies.x[0] + WEATHER.reach + 3; callSky(w, 0, els({ water: 4 })); run(w, 1);

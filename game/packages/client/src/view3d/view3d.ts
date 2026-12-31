@@ -842,6 +842,11 @@ export class View3D implements GameView {
   waitAt: { x: number; y: number } | null = null;
 
   private weary = new WearyLook();
+  /** The seats that play on this screen (two or more with gamepads); undefined for none. */
+  private sharers(w: World): number[] | undefined {
+    const at = Array.from({ length: MAX_SEATS }, (_, s) => s).filter((s) => w.seats.active[s] && this.isLocal(s));
+    return at.length ? at : undefined;
+  }
   setLocalSeat(seat: number): void { this.smooth.reset(); this.localSeat = seat; this.hud.seat = seat; this.isLocal = (s) => s === seat; }
 
   private still = new Stillness();
@@ -1028,7 +1033,7 @@ export class View3D implements GameView {
     // the effects clock is sim time, as the FX lab runs it
     const hand = new THREE.Vector3();
     this.spells.frame(w, w.clock[0] / 60, {
-      alpha, localSeat: this.localSeat, eyes: this.friendLook.seat >= 0 ? this.friendLook.seat : undefined, cam: this.camera.cam, groundY: this.camera.target.y, bodyAt: (i) => this.drawnAt(w, i, alpha),
+      alpha, localSeat: this.localSeat, eyes: this.friendLook.seat >= 0 ? [this.friendLook.seat] : this.sharers(w), cam: this.camera.cam, groundY: this.camera.target.y, bodyAt: (i) => this.drawnAt(w, i, alpha),
       bearersOf: i => this.bodies.bearersOf(i), wardrobeBearers: () => this.bodies.wardrobeBearers(),
       weaponAt: i => this.bodies.weaponAt(i),
       weaponBase: i => this.bodies.weaponBase(i),

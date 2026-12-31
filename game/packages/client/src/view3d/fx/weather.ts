@@ -46,6 +46,8 @@ const BOX = { x: 52, y: 15, z: 44 };
 const COMES = { s: 0.62, aside: 0.32, speed: 27 };
 /** How far the fog's clear air reaches while there is none, u: past the view; and s it takes to draw in to what can be seen (half the way each). */
 const FAR = 34, CLOSES = 0.45;
+/** The share of a fog's reach within which it is whole (FOG_FRAG's zone). */
+const FOG_FULL = 0.86;
 /** Bolts keep this long, s: the light itself, then the scorch. */
 const BOLT = { s: 0.34, scorch: 3.2 };
 /** The caster's rise: s up and s down, u off the ground, and s it hangs there once the weather has turned. */
@@ -113,12 +115,16 @@ export class WeatherFx {
   readonly haze = new THREE.Group();
   private readonly hot: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private readonly fog: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  /** How far whoever looks sees through the fog now, u (FAR: there is none), and whose eyes they are. */
-  private sight = FAR; private eye = 0;
-  /** Is body i an enemy the fog hides from this screen? As far as an enemy sees them (sim veil.ts hiddenFrom), so neither has the better of it. */
+  /** The seats whose eyes this screen has, and how far each sees through the fog now, u (FAR: there is none). */
+  private eyes: readonly number[] = [0]; private readonly sight = new Float32Array(MAX_SEATS).fill(FAR);
+  /** Is body i an enemy the fog hides from this screen? As far as an enemy sees them (sim veil.ts hiddenFrom), so neither has the better of it; and only where the fog is drawn. */
   hides(w: World, i: number): boolean {
-    const b = w.bodies, sight = this.last < 0 ? fogSight(w, this.eye) : this.sight;   // (before the first frame, or after a jump in time: as far as it will be)
-    return sight < FAR && b.kind[i] === KIND.enemy && b.team[i] !== b.team[this.eye] && Math.hypot(b.x[i] - b.x[this.eye], b.y[i] - b.y[this.eye]) > sight + b.r[i];
+    const b = w.bodies, y = w.weather, z = this.zone[at(EL.steam)];
+    if (b.kind[i] !== KIND.enemy || !this.eyes.length) return false;
+    // (before the first frame, or after a jump in time: as far as it will be)
+    for (const e of this.eyes) { const sight = this.last < 0 ? fogSight(w, e) : this.sight[e]; if (sight >= FAR || b.team[i] === b.team[e] || Math.hypot(b.x[i] - b.x[e], b.y[i] - b.y[e]) <= sight + b.r[i]) return false; }
+    const under = (x: number, v: number, r: number): boolean => Math.hypot(b.x[i] - x, b.y[i] - v) < r * FOG_FULL;
+    return this.last < 0 ? y.owner.some((o, k) => o >= 0 && skyRunes(w, k, EL.steam) > 0 && under(b.x[o], b.y[o], skyReach(w, k))) : under(z.x, z.y, z.z);
   }
   /** Of each seat: how far it has risen into its call (0 to 1), and how far its hands are flung open since the weather turned (s ago). */
   private readonly risen = new Float32Array(MAX_SEATS); private readonly flung = new Float32Array(MAX_SEATS).fill(9); private readonly called = new Float32Array(MAX_SEATS);
@@ -154,7 +160,7 @@ export class WeatherFx {
     this.sheet = new THREE.Mesh(tri, material(SHEET_VERT, SHEET_FRAG, { uS: { value: this.k }, uAt: { value: this.zone }, uCast: { value: Array.from({ length: MAX_SEATS }, () => new THREE.Vector4()) }, uCastEl: { value: new Array<number>(MAX_SEATS).fill(0) }, uFlash: { value: 0 }, uAge: { value: this.age }, uLand: { value: this.land }, uLandAt: { value: new THREE.Vector4(1e9, 0, 1e9, LAND * LAND_STEP) } }));
     this.sheet.material.depthTest = false; this.sheet.frustumCulled = false; this.sheet.renderOrder = -6;
     this.group.add(this.sheet); this.sheet.name = 'weather.sheet';
-    this.fog = new THREE.Mesh(tri, material(SHEET_VERT, FOG_FRAG, { uMe: { value: new THREE.Vector4() }, uK: { value: 0 }, uFlash: { value: 0 }, uZone: { value: new THREE.Vector3(0, 0, 1) } }));
+    this.fog = new THREE.Mesh(tri, material(SHEET_VERT, FOG_FRAG, { uMe: { value: Array.from({ length: MAX_SEATS }, () => new THREE.Vector4()) }, uK: { value: 0 }, uFlash: { value: 0 }, uZone: { value: new THREE.Vector3(0, 0, 1) } }));
     this.fog.material.depthTest = false; this.fog.frustumCulled = false; this.fog.visible = false; this.fog.renderOrder = 90; this.fog.name = 'weather.fog'; this.group.add(this.fog);
     this.hot = new THREE.Mesh(tri, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: SHEET_VERT, fragmentShader: HEAT_FRAG, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       uniforms: { uSeed: { value: 7 }, uT: { value: 0 }, uK: { value: 0 }, uPx: { value: 1 }, uZone: { value: new THREE.Vector3(0, 0, 1) }, ...FX_U, ...NOISE_U } }));
@@ -197,7 +203,7 @@ export class WeatherFx {
     }
   }
   rewind(tick: number): void { this.struck = this.struck.filter((s) => s.t <= tick / 60 + 1e-6); this.impacts.rewind(tick / 60); }
-  reset(): void { this.sight = FAR; this.risen.fill(0); this.flung.fill(9); this.called.fill(0); this.struck = []; this.impacts.rewind(-1); this.k.fill(0); this.last = -1; }
+  reset(): void { this.sight.fill(FAR); this.risen.fill(0); this.flung.fill(9); this.called.fill(0); this.struck = []; this.impacts.rewind(-1); this.k.fill(0); this.last = -1; }
 
   dispose(): void {
     for (const m of [this.sheet, this.hot, this.fog, ...this.airs.map((a) => a.mesh), this.marks.mesh, this.puffs.mesh, this.winds.mesh, this.rocks]) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); }
@@ -223,13 +229,13 @@ export class WeatherFx {
     const k = r * r * (3 - 2 * r), c = this.called[i], up = Math.min(1, c * 2.6 + (c > 0 ? 0 : 1)), e = up * up * (3 - 2 * up);
     const f = Math.min(1, this.flung[i] / 0.14), open = this.flung[i] < 9 ? f * (2 - f) : 0, sway = 0.05 * Math.sin(now * 2.3 + i);
     // from low before the body, up past the brow; then thrown wide
-    const ahead = 0.5 - 0.42 * e - 0.1 * open, high = 0.75 + 1.7 * e - 0.6 * open, wide = 0.28 + 0.62 * e + 0.55 * open;
-    return { lift: this.lift(i, now), lean: 0, away: [1, 0], flash: 0, stoop: -0.16 * k * e,
+    const ahead = 0.5 - 0.24 * e - 0.1 * open, high = 0.75 + 1.6 * e - 0.75 * open, wide = 0.28 + 1.12 * e + 0.6 * open;
+    return { lift: this.lift(i, now), lean: 0, away: [1, 0], flash: 0, stoop: -0.3 * k * e,
       hold: { left: [ahead, high + sway, -wide], right: [ahead, high - sway, wide], k }, cloak: 0.35 * k };
   }
 
-  /** At effect time t (s), `alpha` of a step on; `cam` the effects' camera, `me` where the wizard at this screen stands. */
-  update(w: World, t: number, alpha: number, cam: THREE.PerspectiveCamera, lights: SpellLights, bodyAt: (i: number) => [number, number], me: number): boolean {
+  /** At effect time t (s), `alpha` of a step on; `cam` the effects' camera, `eyes` the seats that look on at this screen. */
+  update(w: World, t: number, alpha: number, cam: THREE.PerspectiveCamera, lights: SpellLights, bodyAt: (i: number) => [number, number], eyes: readonly number[]): boolean {
     const y = w.weather, now = t, anew = this.last < 0, dt = anew ? 1 : Math.max(0, now - this.last);
     this.last = now;
     // how strong each is and where: the one with the most runes gives its middle
@@ -257,8 +263,8 @@ export class WeatherFx {
       cast[s].set(x, z, 1.2 + 11.5 * c * c * (3 - 2 * c), Math.min(1, c * 6)); (u.uCastEl.value as number[])[s] = Math.max(0, at(el));
     }
     this.struck = this.struck.filter((s) => now - s.t < BOLT.scorch);
-    const eye = this.eye = Math.max(0, me), sees = Math.min(FAR, fogSight(w, eye));
-    this.sight = anew || Math.abs(this.sight - sees) < 0.02 ? sees : sees + (this.sight - sees) * Math.exp((-dt * Math.LN2) / CLOSES);
+    this.eyes = eyes;
+    for (const e of eyes) { const sees = Math.min(FAR, fogSight(w, e)), was = this.sight[e]; this.sight[e] = anew || Math.abs(was - sees) < 0.02 ? sees : sees + (was - sees) * Math.exp((-dt * Math.LN2) / CLOSES); }
     if (!this.on && !calling) { this.rocks.count = 0; this.hot.visible = false; return false; }
 
     // the middle of the view, on the ground
@@ -266,13 +272,13 @@ export class WeatherFx {
     let gy = 0, mx = cam.position.x, mz = cam.position.z;
     for (let i = 0; i < 2; i++) { const d = (cam.position.y - gy) / Math.max(0.05, -f.y); mx = cam.position.x + f.x * d; mz = cam.position.z + f.z * d; gy = this.h(mx, mz); }
     this.survey(w, mx, mz);
-    const [px, pz] = bodyAt(eye), mist = this.k[at(EL.steam)], fog = this.fog.material.uniforms;
+    const mist = this.k[at(EL.steam)], fog = this.fog.material.uniforms;
     let flash = 0;
     for (const s of this.struck) if (!s.rock) { const a = now - s.t; if (a >= 0 && a < 0.5) flash = Math.max(flash, Math.exp(-a * 9) * (0.7 + 0.3 * Math.cos(a * 70))); }
     u.uFlash.value = flash; u.uT.value = now % 3600;
     ORDER.forEach((_, j) => { this.age[j] = this.k[j] > 0 ? now - this.since[j] : 0; });
     this.fog.visible = mist > 0.004;
-    if (this.fog.visible) { (fog.uMe.value as THREE.Vector4).set(px, this.h(px, pz), pz, this.sight); fog.uK.value = Math.min(1, mist * 2.2); fog.uT.value = now % 3600; fog.uFlash.value = flash; (fog.uZone.value as THREE.Vector3).copy(this.zone[at(EL.steam)]); }
+    if (this.fog.visible) { (fog.uMe.value as THREE.Vector4[]).forEach((v, k) => { const e = eyes[k] ?? eyes[0], [x, z] = bodyAt(e); v.set(x, this.h(x, z), z, this.sight[e]); }); fog.uK.value = Math.min(1, mist * 2.2); fog.uT.value = now % 3600; fog.uFlash.value = flash; (fog.uZone.value as THREE.Vector3).copy(this.zone[at(EL.steam)]); }
     const hot = at(EL.fire), heat = this.hot.material.uniforms;
     this.hot.visible = this.k[hot] > 0.01;
     if (this.hot.visible) { heat.uK.value = this.k[hot]; heat.uT.value = now % 3600; heat.uPx.value = FX_U.uRes ? FX_U.uRes.value.y / 1080 : 1; (heat.uZone.value as THREE.Vector3).copy(this.zone[hot]); }
@@ -327,10 +333,11 @@ export class WeatherFx {
     this.winds.begin();
     for (let s = 0; s < MAX_SEATS; s++) {
       const c = this.called[s], el = (u.uCastEl.value as number[])[s];
-      if (c <= 0) continue;
+      const off = this.flung[s] / CALL.flung;   // (and as the weather turns they fly apart, up and out)
+      if (c <= 0 && off >= 1) continue;
       const [x, z] = bodyAt(s), g = this.h(x, z), up = this.lift(s, now);
-      for (let k = 0; k < STRANDS; k++) this.winds.add([x, g, z, up], [k, el, c, s]);
-      lights.add(x, g + 1.9 + up, z, LIGHT[ORDER[el]] ?? 0xffffff, 8 + 44 * c * c, 8);
+      for (let k = 0; k < STRANDS; k++) this.winds.add([x, g, z, up], [k, el, c > 0 ? c : 1 + off, s]);
+      lights.add(x, g + 1.9 + up, z, LIGHT[ORDER[el]] ?? 0xffffff, c > 0 ? 8 + 44 * c * c : 52 * (1 - off), 8);
     }
     this.winds.end(); this.winds.mesh.material.uniforms.uT.value = now % 3600;
     this.marks.end(); this.puffs.end(); this.bolts.end(); this.impacts.update(now);

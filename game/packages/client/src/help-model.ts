@@ -430,7 +430,7 @@ export function spellRows(queue: readonly Element[]): HelpRow[] {
     return { slot: cast, keys, title: t.title ?? d.title.replace(/ \(.*\)$/, ''), text: t.line, more: t.more, adds: t.adds, costTag: costTag(d), hurts: t.hurts, stats: d.id === 'none' ? [] : [...spellStats(queue, cast, spec), ...(costNow(d) ? [['Concentration', `${costNow(d)}`] as Stat] : [])], scale: scaleLine(queue, cast), look, demo: dm };
   });
   // (the weather, last: a queue with Shield or Sigil makes none)
-  if (sky) rows.push({ slot: 'world', keys: K(null, true, 'HOLD', 'LB+LT HOLD', true), title: sky.title, text: sky.line, more: sky.more, adds: sky.adds, costTag: 'Binding', stats: [['Lasts', `${WEATHER.lasts} s`], ['Reach', `${WEATHER.reach * (queue.includes('arcane') && queue.some((e) => e !== 'arcane') ? WEATHER.gather : 1)} m`]], scale: '', look: sky.look, demo: { els, cast: 'world' } });
+  if (sky) rows.push({ slot: 'world', keys: K(null, true, 'HOLD', 'LB+LT HOLD', true), title: sky.title, text: sky.line, more: sky.more, adds: sky.adds, costTag: 'Binding', stats: [['Lasts', `${WEATHER.lasts} s`], ['Reach', queue.every((e) => e === 'cold' || e === 'arcane') && queue.includes('cold') ? 'everyone' : `${WEATHER.reach * (queue.includes('arcane') && queue.some((e) => e !== 'arcane') ? WEATHER.gather : 1)} m`]], scale: '', look: sky.look, demo: { els, cast: 'world' } });
   return rows;
 }
 

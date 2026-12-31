@@ -4,7 +4,7 @@ import { HASH, DEPTH, NOISE_TEX, RAMPS } from './glsl';
 /** An element's light, by its id's place in EL (weather.ts HUE says the same to the lights). */
 const HUES = /* glsl */ `
 vec3 hue(int el) {
-  if (el == 0) return vec3(0.25, 0.55, 1.0);   // Water
+  if (el == 0) return vec3(0.10, 0.62, 0.86);   // Water
   if (el == 1) return vec3(0.95, 0.75, 0.22);  // Life
   if (el == 2) return vec3(0.55, 0.85, 1.05);  // Cold
   if (el == 3) return vec3(0.55, 0.42, 1.3);   // Lightning
@@ -70,10 +70,10 @@ void main() {
     over(vec3(0.022, 0.045, 0.085), k * dim * (0.46 + 0.16 * slow));
     // (the water stands at a level that rises: first the hollows, then the dips no eye had seen; round, as water lies)
     vec2 w = p.xz + (vec2(vnoise3(vec3(p.xz * 0.8, 21.0)), vnoise3(vec3(p.xz * 0.8, 27.0))) - 0.5) * 1.1;
-    float bed = land.g + 1.15 * (vnoise3(vec3(w * 0.36, 9.0)) - 0.5) + 0.3 * (vnoise3(vec3(w * 1.05, 14.0)) - 0.5);
+    float bed = land.g + 1.15 * (vnoise3(vec3(w * 0.36, 9.0)) - 0.5) + 0.2 * (vnoise3(vec3(w * 0.9, 14.0)) - 0.5);
     float rise = 1.0 - exp(-max(0.0, uAge[0] - 1.0) / 8.0), deep = bed - mix(0.66, 0.34 - 0.12 * k, rise);
-    float damp = smoothstep(-0.26, 0.0, deep) * up, pool = smoothstep(0.0, 0.05, deep) * up;
-    over(vec3(0.012, 0.022, 0.034), damp * 0.42 * k * smoothstep(0.5, 5.0, uAge[0]));
+    float damp = smoothstep(-0.2, -0.01, deep) * up, pool = smoothstep(0.0, 0.05, deep) * up;
+    over(vec3(0.012, 0.022, 0.034), damp * 0.55 * k * smoothstep(0.5, 5.0, uAge[0]));
     float sky = vnoise3(vec3(p.xz * 0.45 + uT * 0.16, uT * 0.3)), body = smoothstep(0.0, 0.3, deep);
     over(mix(vec3(0.04, 0.08, 0.125), vec3(0.22, 0.32, 0.43), smoothstep(0.35, 0.85, sky)), pool * mix(0.34, 0.66, body) * k);
     float r = rings(p.xz, 0.95, 1.5) + rings(p.xz + 13.7, 0.7, 1.9) * step(0.35, k);
@@ -89,7 +89,7 @@ void main() {
   }
   if ((k = uS[6] * here(6, p.xz)) > 0.0) {   // Drought: a hard warm light, hotter where the air boils (HEAT_FRAG bends the view there)
     float hot = smoothstep(0.35, 0.75, slow);
-    over(vec3(0.80, 0.33, 0.07), k * pale * (0.13 + 0.11 * hot));
+    over(vec3(0.80, 0.33, 0.07), k * pale * (0.17 + 0.14 * hot));
     col += vec3(0.085, 0.034, 0.0) * k * pale * (0.6 + 0.7 * hot);
   }
   if ((k = uS[3] * here(3, p.xz)) > 0.0) {   // Storm: heavy clouds driving over, their shadows with them, and the sky's flashes
@@ -159,8 +159,8 @@ void main() {
 }`;
 
 /**
- * The fog, drawn over all the other effects, since what it hides it hides whole: clear air round whoever looks (uMe: where they stand, and
- * how far they see), and a wall that closes within a step or two of that. Its banks stand as a bowl, low at the rim, so the near ones don't lean over the clear ground.
+ * The fog, drawn over all the other effects, since what it hides it hides whole: clear air round each who looks on at this screen (uMe: where they
+ * stand, and how far they see), and a wall that closes within a step or two of that. Its banks stand as a bowl, low at the rim, so the near ones don't lean over the clear ground.
  */
 export const FOG_FRAG = /* glsl */ `
 #include <packing>
@@ -168,26 +168,28 @@ ${HASH}
 ${NOISE_TEX}
 ${DEPTH}
 in vec3 vFar; out vec4 fxColor;
-uniform vec4 uMe; uniform float uK, uT, uFlash; uniform vec3 uZone;
+uniform vec4 uMe[4]; uniform float uK, uT, uFlash; uniform vec3 uZone;
 const vec3 DARK = vec3(0.235, 0.262, 0.305), PALE = vec3(0.53, 0.54, 0.545);
-float wall(float d) { return smoothstep(uMe.w * 0.74, uMe.w * 1.02, d); }
+// how far p is from the nearest of them, by the sight of the first
+float off(vec2 p) { float d = 1e9; for (int i = 0; i < 4; i++) d = min(d, distance(p, uMe[i].xz) / uMe[i].w); return d * uMe[0].w; }
+float wall(float d) { return smoothstep(uMe[0].w * 0.74, uMe[0].w * 1.02, d); }
 void main() {
   vec3 ro = cameraPosition, rd = normalize(vFar - ro); float dist = min(sceneDist(rd), 200.0); vec3 p = ro + rd * dist;
-  float zone = 1.0 - smoothstep(0.86, 1.0, distance(p.xz, uZone.xy) / uZone.z), base = uMe.y, high = 3.2;
+  float zone = 1.0 - smoothstep(0.86, 1.0, distance(p.xz, uZone.xy) / uZone.z), base = uMe[0].y, high = 3.2;
   if (uK * zone <= 0.0) discard;
   float t0 = max(0.0, (base + high - ro.y) / min(rd.y, -0.05)), dt = max(0.0, min(dist, t0 + 9.0) - t0) / 8.0, jit = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
   float cover = 0.0; vec3 c = vec3(0.0);
   for (int s = 0; s < 8; s++) {
     vec3 q = ro + rd * (t0 + dt * (float(s) + jit)); vec2 g = mat2(0.8, 0.6, -0.6, 0.8) * q.xz;
-    float d = distance(q.xz, uMe.xz), f = fbm3(vec3(g * 0.34 + uT * vec2(0.16, 0.05), q.y * 0.5 - uT * 0.1));
-    float top = clamp((d - uMe.w * 0.76) * 0.9 + (f - 0.5) * 2.4, 0.0, high), thick = wall(d + (f - 0.5) * 1.2) * (0.5 + 2.6 * max(0.0, f - 0.25)) + 0.035 * f;
+    float d = off(q.xz), f = fbm3(vec3(g * 0.34 + uT * vec2(0.16, 0.05), q.y * 0.5 - uT * 0.1));
+    float top = clamp((d - uMe[0].w * 0.76) * 0.9 + (f - 0.5) * 2.4, 0.0, high), thick = wall(d + (f - 0.5) * 1.2) * (0.5 + 2.6 * max(0.0, f - 0.25)) + 0.035 * f;
     float a = (1.0 - exp(-thick * dt * 2.2 * (1.0 - smoothstep(top * 0.6, top + 0.15, q.y - base)))) * (1.0 - cover);
     // (lit from the upper left: a bank is dark on the side where the mist thickens towards the light)
     float lit = f - fbm3(vec3((g + vec2(-0.75, -0.55)) * 0.34 + uT * vec2(0.16, 0.05), q.y * 0.5 + 0.3 - uT * 0.1));
     c += mix(DARK, PALE, clamp(0.5 + lit * 2.4 + 0.8 * (f - 0.5) + 0.08 * (q.y - base), 0.0, 1.0)) * a; cover += a;
   }
   // past what can be seen nothing shows through, thin though the bank may be there
-  vec2 g = mat2(0.8, 0.6, -0.6, 0.8) * p.xz; float whole = wall(distance(p.xz, uMe.xz)) * 0.97, rest = max(0.0, whole - cover);
+  vec2 g = mat2(0.8, 0.6, -0.6, 0.8) * p.xz; float whole = wall(off(p.xz)) * 0.97, rest = max(0.0, whole - cover);
   float b = fbm3(vec3(g * 0.3 + uT * vec2(0.16, 0.05), -uT * 0.1));
   c += mix(DARK, PALE, smoothstep(0.36, 0.7, b)) * rest; cover += rest;
   c += vec3(0.30, 0.29, 0.5) * uFlash * cover;
@@ -276,19 +278,20 @@ void main() {
   fxColor = vec4(vec3(0.03, 0.022, 0.03) * a + vec3(0.6, 0.55, 1.6) * hot, a);
 }`;
 
-/** Ribbons of an element that wind up from the ground into the hands of whoever calls it. aW: the feet (xyz) and how far they hang off the ground; aX: which ribbon, its element, how far along the call is (0..1), the seat. */
+/** Ribbons of an element that wind up from the ground into the hands of whoever calls it. aW: the feet (xyz) and how far they hang off the ground; aX: which ribbon, its element, how far along the call is (0..1; from 1 to 2 they fly apart), the seat. */
 export const WIND_VERT = /* glsl */ `
 in vec4 aW, aX; uniform float uT; out vec2 vR; out float vA, vViewZ; flat out vec4 vX;
 vec3 way(float a) {
-  float an = a * 5.6 + aX.x * 2.4 + aX.w * 1.3 + uT * 1.7, r = mix(1.75, 0.42, pow(clamp(a, 0.0, 1.0), 0.65)) + 0.12 * sin(a * 9.0 + aX.x * 5.0);
-  return aW.xyz + vec3(cos(an) * r, 0.06 + a * (2.25 + aW.w), sin(an) * r);
+  float an = a * 5.6 + aX.x * 2.4 + aX.w * 1.3 + uT * 1.7, r = mix(1.75, 0.42, pow(clamp(a, 0.0, 1.0), 0.65)) + 0.12 * sin(a * 9.0 + aX.x * 5.0), off = max(0.0, aX.z - 1.0);
+  r *= 1.0 + 2.2 * off;
+  return aW.xyz + vec3(cos(an) * r, 0.06 + a * (2.25 + aW.w) + off * (0.6 + 3.0 * a), sin(an) * r);
 }
 void main() {
   float u = position.y + 0.5, ph = fract(uT * 0.75 + aX.x * 0.618), a = ph * 1.55 - (1.0 - u) * 0.55;
   vec3 p = way(a), along = normalize(way(a + 0.02) - p), side = normalize(cross(along, normalize(cameraPosition - p)));
-  float wide = (0.14 + 0.32 * aX.z) * sin(3.14159 * pow(u, 1.6)) * mix(1.15, 0.6, a);
+  float wide = (0.14 + 0.32 * min(aX.z, 1.0)) * sin(3.14159 * pow(u, 1.6)) * mix(1.15, 0.6, a);
   p += side * position.x * wide;
-  vA = smoothstep(0.0, 0.1, a) * (1.0 - smoothstep(0.86, 1.0, a)) * smoothstep(0.0, 0.2, aX.z); vR = vec2(position.x, a); vX = aX;
+  vA = smoothstep(0.0, 0.1, a) * (1.0 - smoothstep(0.86, 1.0, a)) * smoothstep(0.0, 0.2, aX.z) * (1.0 - smoothstep(1.3, 2.0, aX.z)); vR = vec2(position.x, a); vX = aX;
   vec4 mv = viewMatrix * vec4(p, 1.0); vViewZ = mv.z; gl_Position = projectionMatrix * mv;
 }`;
 export const WIND_FRAG = /* glsl */ `
@@ -304,7 +307,7 @@ void main() {
   float d = smoothstep(0.30, 0.75, body * (0.45 + 0.75 * n) - 0.16 * f) * vA, core = smoothstep(0.55, 1.05, body * (0.5 + 0.6 * n));
   if (d < 0.01) discard;
   vec3 h = hue(el), c; float a;
-  if (el == 6) { c = mix(vec3(0.95, 0.17, 0.015), vec3(1.5, 0.72, 0.16), core); a = 0.8; }
+  if (el == 6) { c = mix(vec3(0.72, 0.075, 0.006), vec3(1.5, 0.55, 0.07), core * core); a = 0.92; }
   else if (el == 3 || el == 4 || el == 1) { c = h * mix(0.55, 1.25, core); a = 0.35; }
   else { c = mix(h * 0.42, h * 0.8 + 0.28, core); a = 0.85; }
   fxColor = vec4(c, a) * d * clamp((sceneZ() + vViewZ) / 0.2, 0.0, 1.0);

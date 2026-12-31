@@ -92,16 +92,17 @@ function rainOn(w: World, i: number, soaked: number): void {
 function wetFloor(w: World): void {
   if (w.clock[0] % 10 || !w.live.n) return;
   const b = w.bodies, d = w.dims;
-  let rain = 0, by = -1;
-  for (let k = 0; k < MAX_SKIES; k++) { const r = skyRunes(w, k, EL.water); rain += r; if (r) by = w.weather.owner[k]; }
-  if (by < 0) return;
-  const extra = Math.round(10 * (WEATHER.floorOut - 1) * grow(WEATHER.rain, rain));
+  const rains: { x: number; y: number; r: number; n: number }[] = [];
+  for (let k = 0; k < MAX_SKIES; k++) { const n = skyRunes(w, k, EL.water), by = w.weather.owner[k]; if (n > 0) rains.push({ x: b.x[by], y: b.y[by], r: skyReach(w, k), n }); }
+  if (!rains.length) return;
   workAdd('weather floor', w.live.n);
   for (let q = 0; q < w.live.n; q++) {
     const c = w.live.cells[q];
     if (w.surf.kind[c] !== SURF.fire) continue;
     const x = ((c % d.gw) + 0.5) * CELL - d.w / 2, y = (Math.floor(c / d.gw) + 0.5) * CELL - d.h / 2;
-    if (len(x - b.x[by], y - b.y[by]) <= WEATHER.reach) w.surf.life[c] = Math.max(1, w.surf.life[c] - extra);
+    let n = 0;
+    for (const s of rains) if (len(x - s.x, y - s.y) <= s.r) n += s.n;
+    if (n) w.surf.life[c] = Math.max(1, w.surf.life[c] - Math.round(10 * (WEATHER.floorOut - 1) * grow(WEATHER.rain, n)));
   }
 }
 

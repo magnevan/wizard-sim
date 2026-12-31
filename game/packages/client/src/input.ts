@@ -255,7 +255,7 @@ export class KeyboardMouse {
     const selfing = runes && (this.held & (BTN.self | BTN.world)) !== 0;
     // (the sim looks who a Self cast is for as its wind-up ends, with the queue long empty)
     if (!selfing && this.selfOnMe) {
-      if (mine && castComing(w, seat, BTN.self)) return me;
+      if (mine && (castComing(w, seat, BTN.self) || w.seats.prevButtons[seat] & BTN.world)) return me;   // (a tap of Shift + Space is Self only once it is let go)
       this.selfOnMe = false;
     }
     const own = runes && mine && !floor && (placing || selfing) && this.camera.offBody(w, this.sx, this.sy, seat) <= 0;

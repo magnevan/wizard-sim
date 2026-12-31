@@ -39,6 +39,8 @@ export interface PadMemory {
   prev: PadState;
   /** Aim offset from the wizard in world units, kept when the right stick is centred. */
   aimX: number; aimY: number;
+  /** The cast LT began (BTN.area, or BTN.world with LB), kept until LT comes up, whatever LB does meanwhile; 0 while it is up. */
+  lt?: number;
 }
 
 /** Pure: one tick of input from the previous and current pad snapshots. */
@@ -52,7 +54,8 @@ export function padStep(mem: PadMemory, cur: PadState): PlayerInput {
 
   let buttons = 0;
   if (down(PAD.RT)) buttons |= layer ? BTN.weapon : BTN.force;
-  if (down(PAD.LT)) buttons |= layer ? BTN.world : BTN.area;
+  mem.lt = down(PAD.LT) ? mem.lt || (layer ? BTN.world : BTN.area) : 0;
+  buttons |= mem.lt;
   if (down(PAD.RB) && !layer) buttons |= BTN.self;
   if (down(PAD.BACK)) buttons |= BTN.clear;
   if (down(10)) buttons |= BTN.use; // pressing the left stick

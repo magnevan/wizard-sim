@@ -12,7 +12,7 @@ import { inCone, inDrop, len, rayCircle } from './geom';
 import { HIT_KIND, applyHit, setHitKind, soakOf } from './hit';
 import { cosTurns, sinTurns } from './trig';
 import { disruptDevices, dispel } from './held';
-import { clipRay, disruptOf, fieldAlong, isEnemyGlass, isRockHit, magicOf, wallAt, wallDamage } from './walls';
+import { clipRay, disruptOf, fieldAlong, isEnemyGlass, isRockHit, magicOf, stopAlong, wallAt, wallDamage } from './walls';
 import { batterWall } from './wallblow';
 import { compile, imbueHalf, imbueLine, imbueLineHalf, imbueReach, imbueStretch, palmHalf, palmReach } from './compile';
 import { grounded } from './guards';
@@ -232,10 +232,8 @@ export function heldSplash(w: World, i: number, spec: SpellSpec, charge: number)
     if (d >= 0 && d < reach) { reach = d; on = j; }
   }
   // step by step as it flies (tickMissiles), since it is wide enough to catch a corner that a line past it clears
-  const by = SHAPES.rockSpeed / 60;
-  let stopped = false;
-  for (let d = by; d < reach && !stopped; d += by) if (wallAt(w, x + dx * d, y + dy * d, r, b.team[i]) >= 0) { stopped = true; reach = d; on = -1; }
-  if (!stopped && on < 0) return null;
+  const met = stopAlong(w, x, y, dx, dy, r, SHAPES.rockSpeed / 60, reach, b.team[i]);
+  if (met >= 0) { reach = met; on = -1; } else if (on < 0) return null;
   // a plain rock's splash is even round whoever it struck
   const round = on >= 0 && !c;
   return { x: round ? b.x[on] : x + dx * reach, y: round ? b.y[on] : y + dy * reach, dx, dy, rings: rockSplash(earth, c, rockScale(charge)) };

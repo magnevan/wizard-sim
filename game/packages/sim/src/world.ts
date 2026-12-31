@@ -210,7 +210,7 @@ export interface Seats {
   castCharge: Float64Array; bufCharge: Float64Array;
   /** A cast pressed while busy, waiting to start (CAST_ID), and ticks it keeps waiting; 0 while a held Force waits for runes. */
   bufCast: Uint8Array; bufTicks: Int32Array;
-  /** Where the waiting cast (`bufAim`) and the one winding up (`castAim`) were aimed when their button was let go: AIM_AT numbers a seat, the way from you, then the spot. cast.ts lockAim */
+  /** Where the waiting cast (`bufAim`) and the one winding up (`castAim`) were aimed when their button was let go: AIM_AT numbers a seat, the way from you, the spot, then whom a Self cast is for (-1: nobody else). cast.ts lockAim */
   bufAim: Float64Array; castAim: Float64Array;
   /** The waiting press was a weapon gesture (no runes queued when pressed): it stays one even if runes are queued after. */
   bufHand: Uint8Array;
@@ -1161,8 +1161,8 @@ function bodies(n: number): Bodies {
     root: i32(n),
   };
 }
-/** Numbers a kept aim takes (Seats.bufAim): dx, dy, x, y. */
-export const AIM_AT = 4;
+/** Numbers a kept aim takes (Seats.bufAim): dx, dy, x, y, body. */
+export const AIM_AT = 5;
 function seats(n: number): Seats {
   return {
     active: u8(n), runes: f64(n * N_EL), queue: u8(n * QUEUE_MAX), queueLen: u8(n), prevButtons: new Uint16Array(n),

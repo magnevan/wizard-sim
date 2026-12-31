@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import { AIM_UNIT, BTN, KIND, NO_INPUT, PHASE, STRUCT, WALL, burstShape, compile, createWorld, heldSplash, specOf, step, type PlayerInput, type World } from '../src';
 import { EL } from '../src/elements';
+import { wardsOn } from '../src/wards';
 
 // A cast goes where it was aimed when its button was let go (design/2026-12-31-a-cast-keeps-the-aim-of-its-click).
 
@@ -82,6 +83,41 @@ describe('a cast keeps the aim of its click', () => {
     for (let k = 0; k < 20; k++) { go(w, 9, 0, { moveX: 127 }); for (const e of w.events) { ring ||= e.kind === 'burst'; burst ||= e.text === 'imbue'; } }
     expect([ring, burst]).toEqual([true, false]);
   });
+});
+
+/** Seat 0 clicks a burst to the right, then `q` with `button` while that one is still going, the cursor at `at()`; `more`: how it walks. */
+const behind = (w: World, at: () => [number, number], q: Element[], button: number, more: Partial<PlayerInput> = {}): void => {
+  load(w, 9, 0, 'fire'); go(w, 9, 0, { buttons: BTN.weapon }); go(w, 9, 0);
+  for (const e of q) { go(w, ...at(), { press0: EL[e], ...more }); go(w, ...at(), more); }
+  go(w, ...at(), { buttons: button, ...more });
+  for (let k = 0; k < 45; k++) go(w, ...at(), more);
+};
+
+it('a ward pressed on a friend behind another cast is theirs, though they walk on and you look away', () => {
+  const w = createWorld(1, 2, { dummies: false }), b = w.bodies;
+  b.x[0] = 0; b.y[0] = 0; b.x[1] = 5; b.y[1] = -3;
+  let away = false;
+  behind(w, () => { b.y[1] += 0.09; const at: [number, number] = away ? [-6, 0] : [b.x[1] - b.x[0], b.y[1] - b.y[0]]; if (w.seats.bufCast[0]) away = true; return at; }, ['shield'], BTN.self);
+  expect(away).toBe(true);
+  expect([wardsOn(w, 1).length, wardsOn(w, 0).length]).toEqual([1, 0]);
+});
+
+it('a curved wall behind another cast goes up the way it was aimed, though you have walked past the spot', () => {
+  const w = room();
+  behind(w, () => [2, 0], ['shield'], BTN.area, { moveX: 127 });
+  const k = w.walls.type.findIndex((t) => t > 0);
+  expect(k).toBeGreaterThanOrEqual(0);
+  expect(w.walls.x1[k]).toBeGreaterThan(w.bodies.x[0] - 1.9);
+  expect([...w.walls.type.keys()].filter((q) => w.walls.type[q]).reduce((a, q) => a + w.walls.x1[q], 0) / w.walls.type.filter((t) => t > 0).length).toBeGreaterThan(w.bodies.x[0] - 1);
+});
+
+it('a rock let go during its wind-up goes by the aim of that very tick', () => {
+  const w = room(), m = w.missiles;
+  load(w, 8, 0, 'earth');
+  go(w, 8, 0, { buttons: BTN.force }); go(w, 0, 8);
+  for (let k = 0; k < 20 && !m.alive.some((a) => a); k++) go(w, -8, 0);
+  const j = m.alive.findIndex((a) => a > 0);
+  expect(m.vy[j]).toBeGreaterThan(20);
 });
 
 it("a held rock's mark stops at a corner that the rock itself would catch", () => {

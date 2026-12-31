@@ -18,6 +18,7 @@
  */
 import * as THREE from 'three';
 import { U_PER_M, WATER, WATER_GLSL, WATER_LOOK } from './kit-water';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cullOnceDrawn } from './seen-once';
 import type { Scree } from './kit-ground';
 
@@ -55,6 +56,39 @@ function rng(seed: number) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
+
+/** The library's `hash12` of a cell (kit-water-lib.glsl), 0 to 1. */
+export function hash12(x: number, y: number): number {
+  const pcg = (v: number): number => {
+    const st = (Math.imul(v, 747796405) + 2891336453) >>> 0, w = Math.imul(((st >>> ((st >>> 28) + 4)) ^ st) >>> 0, 277803737) >>> 0;
+    return ((w >>> 22) ^ w) >>> 0;
+  };
+  return (pcg((x + pcg(y >>> 0)) >>> 0) >>> 8) / 16777216;
+}
+
+/** The table's side, cells: a power of two, since the shader wraps round it. */
+const CELLS = 256;
+let table: THREE.DataTexture | null = null;
+/** The four corners of each cell of the library's value noise (rgba: here, one on in x, in y, in both), for `fNoise`. */
+function noiseTable(): THREE.DataTexture {
+  if (table) return table;
+  const h = new Uint8Array(CELLS * CELLS), px = new Uint8Array(CELLS * CELLS * 4), M = CELLS - 1;
+  for (let y = 0; y < CELLS; y++) for (let x = 0; x < CELLS; x++) h[y * CELLS + x] = Math.round(hash12(x, y) * 255);
+  for (let y = 0; y < CELLS; y++) for (let x = 0; x < CELLS; x++) {
+    const n = ((y + 1) & M) * CELLS, m = y * CELLS, e = (x + 1) & M;
+    px.set([h[m + x], h[m + e], h[n + x], h[n + e]], (m + x) * 4);
+  }
+  table = new THREE.DataTexture(px, CELLS, CELLS); table.needsUpdate = true;
+  return table;
+}
+/** The library's `valueNoise` in the plane, out of the table: one read in place of four hashes. why: code/2026-12-31-falls-read-their-noise */
+const NOISE_GLSL = /* glsl */ `
+uniform sampler2D fNoiseT;
+float fNoise(vec2 p) {
+  vec2 i = floor(p), f = p - i, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  vec4 h = texelFetch(fNoiseT, ivec2(i) & ${CELLS - 1}, 0);
+  return mix(mix(h.x, h.y, u.x), mix(h.z, h.w, u.x), u.y);
+}`;
 
 /** Bound an instanced mesh by the box round everywhere its shader moves its copies, and leave it out of views that don't see it. */
 function boundBy(im: THREE.InstancedMesh, box: THREE.Box3): void {
@@ -206,7 +240,7 @@ export function fallMesh(pts: number[][], top: number, bottom: number, time: { v
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, colours, {
       fTime: time, fDim: { value: new THREE.Vector4(len, total, crest, FALL.speed) }, fLip: { value: lipAt }, fBrink: { value: brink }, fRiver: { value: river ? 1 : 0 },
-      fExt: { value: new THREE.Vector3(...WATER_LOOK.extinction) },
+      fExt: { value: new THREE.Vector3(...WATER_LOOK.extinction) }, fNoiseT: { value: noiseTable() },
     });
     const decl = `
 uniform float fTime, fLip, fBrink, fRiver;
@@ -227,7 +261,7 @@ varying float vPart;`;
         // lets go of the waves altogether
         wave = mix(wave, max(wave, 0.0), smoothstep(fLip * 0.4, fLip, uv.y)) * (1.0 - smoothstep(fLip, fDim.z, uv.y));
         transformed.y += wave * (1.0 - fRiver);`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}${WATER_GLSL}${BUMP}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}${WATER_GLSL}${NOISE_GLSL}${BUMP}`)
       .replace('#include <map_fragment>', `
         float t = fTime, x = vF.x, y = vF.y, len = fDim.x, tot = fDim.y, crest = fDim.z, vRef = fDim.w, v0 = ${fl(FALL.lip)};
         // the water comes to the lip at about the stream's own pace and falls from there: what rides on it is laid out
@@ -240,15 +274,15 @@ varying float vPart;`;
         float glass = 1.0 - smoothstep(fBrink, crest + 1.4, y);      // 1 on the upper water and over the lip, 0 once falling
         float side = min(x, len - x);
         // the ropes: the streak field, which also bumps the surface (taken before any discard: it uses derivatives)
-        float s1 = valueNoise(vec2(x * 1.7, fy * 0.035)) * 0.6 + valueNoise(vec2(x * 4.4 + 3.0, fy * 0.07)) * 0.28 + valueNoise(vec2(x * 11.0 + 7.0, fy * 0.2)) * 0.12;
-        float band = valueNoise(vec2(x * 0.9, fy * 0.05)) * 0.6 + valueNoise(vec2(x * 2.3 + 4.0, fy * 0.09)) * 0.4;
+        float s1 = fNoise(vec2(x * 1.7, fy * 0.035)) * 0.6 + fNoise(vec2(x * 4.4 + 3.0, fy * 0.07)) * 0.28 + fNoise(vec2(x * 11.0 + 7.0, fy * 0.2)) * 0.12;
+        float band = fNoise(vec2(x * 0.9, fy * 0.05)) * 0.6 + fNoise(vec2(x * 2.3 + 4.0, fy * 0.09)) * 0.4;
         float fH = s1 + 0.5 * band;
         vec2 fDH = vec2(dFdx(fH), dFdy(fH)) * ${fl(FALL.bump)} * (1.0 - glass);   // the glassy lip stays smooth
         // ragged sides: the ribbon's edge wanders in and out as it falls, widest at the lip, soft and see-through
-        float rag = ${fl(FALL.inset)} + 0.3 * valueNoise(vec2(step(len * 0.5, x) * 7.0 + 1.3, fy * 0.22)) * smoothstep(fBrink, crest + 1.0, y);
+        float rag = ${fl(FALL.inset)} + 0.3 * fNoise(vec2(step(len * 0.5, x) * 7.0 + 1.3, fy * 0.22)) * smoothstep(fBrink, crest + 1.0, y);
         float edgeA = smoothstep(rag - 0.15, rag + 0.3, side);
         // and it fades in over the upper water from nothing, so the stream runs into it with no seam
-        edgeA *= mix(smoothstep(0.0, fLip, y), smoothstep(0.1, 0.75, y / fLip + 0.35 * (valueNoise(vec2(x * 1.3, y * 0.35 - t * 0.3)) - 0.5)), fRiver);
+        edgeA *= mix(smoothstep(0.0, fLip, y), smoothstep(0.1, 0.75, y / fLip + 0.35 * (fNoise(vec2(x * 1.3, y * 0.35 - t * 0.3)) - 0.5)), fRiver);
         if (edgeA < 0.02) discard;
         // the body by its thickness: thin (the sides, lower down as it thins out) lets the light through, bright and
         // pale; thick (the middle) is the water's own deep colour
@@ -261,37 +295,37 @@ varying float vPart;`;
         c = mix(c, fShallow * Tw + fDeep * (1.0 - Tw), glass);
         c = mix(c, mix(fShallow * vec3(0.5, 0.52, 0.5), fDeep * vec3(0.4, 0.27, 0.4), 0.3) * mix(0.55, 0.95, smoothstep(0.25, 0.8, s1 + 0.35 * (band - 0.5))), glass * fRiver);
         // the light lines: thin, long, a little faster than the body
-        float l1 = valueNoise(vec2(x * 3.1 + 9.0, (fy - v0 * 0.25 * t) * 0.09));
+        float l1 = fNoise(vec2(x * 3.1 + 9.0, (fy - v0 * 0.25 * t) * 0.09));
         c = mix(c, fLine, smoothstep(0.70, 0.76, l1) * 0.45 * (1.0 - glass));
         // ---- the brink ----
         // pull lines: the water speeds up toward the edge, so thin light lines stretch out along the flow as it nears
         // the lip and run on over it
-        float pull = smoothstep(0.6, 0.74, valueNoise(vec2(x * 4.0 + 2.0, fy * 0.25)) * 0.7 + valueNoise(vec2(x * 9.0, fy * 0.6)) * 0.3);
+        float pull = smoothstep(0.6, 0.74, fNoise(vec2(x * 4.0 + 2.0, fy * 0.25)) * 0.7 + fNoise(vec2(x * 9.0, fy * 0.6)) * 0.3);
         // (a river's: fine threads drawn out along the current, closer together toward the brink)
-        float xw = x + 0.7 * valueNoise(vec2(x * 0.5, y * 0.45 - t * 0.2)), thread = valueNoise(vec2(xw * 5.5 + 2.0, fy * 0.12)) * 0.6 + valueNoise(vec2(xw * 13.0, fy * 0.2)) * 0.4;
+        float xw = x + 0.7 * fNoise(vec2(x * 0.5, y * 0.45 - t * 0.2)), thread = fNoise(vec2(xw * 5.5 + 2.0, fy * 0.12)) * 0.6 + fNoise(vec2(xw * 13.0, fy * 0.2)) * 0.4;
         pull = mix(pull, 0.5 * smoothstep(mix(0.74, 0.6, smoothstep(fLip * 0.6, fBrink, y)), 0.86, thread), fRiver);
         pull *= smoothstep(0.15 * fLip, fLip, y) * (1.0 - smoothstep(fBrink + 0.2, crest + 0.3, y));
         c = mix(c, fLine, pull * 0.8);
         // (white water piles up against a rock on the lip and trails off both its flanks)
-        float flank = smoothstep(0.24, 0.42, vPart + 0.16 * (valueNoise(vec2(x * 3.0, fy * 0.5)) - 0.5)) * smoothstep(fBrink - 1.5, fBrink - 1.0, y + 0.5 * valueNoise(vec2(x * 2.6, t * 0.7)));
-        c = mix(c, fFoam, flank * smoothstep(0.44, 0.56, valueNoise(vec2(x * 5.0, fy * 0.45)) + 0.25 * vPart) * glass * fRiver);
+        float flank = smoothstep(0.24, 0.42, vPart + 0.16 * (fNoise(vec2(x * 3.0, fy * 0.5)) - 0.5)) * smoothstep(fBrink - 1.5, fBrink - 1.0, y + 0.5 * fNoise(vec2(x * 2.6, t * 0.7)));
+        c = mix(c, fFoam, flank * smoothstep(0.44, 0.56, fNoise(vec2(x * 5.0, fy * 0.45)) + 0.25 * vPart) * glass * fRiver);
         // the rim: where the water curls over the edge it catches the sky in a bright line that shimmers along it
         float rimY = fBrink + 0.12;
         // (broken into glints that run along it and come and go, never one unbroken line)
-        float rimN = valueNoise(vec2(x * 3.5 - t * 1.3, t * 0.5)) * 0.7 + valueNoise(vec2(x * 9.0 + t * 2.1, t * 0.9)) * 0.3;
+        float rimN = fNoise(vec2(x * 3.5 - t * 1.3, t * 0.5)) * 0.7 + fNoise(vec2(x * 9.0 + t * 2.1, t * 0.9)) * 0.3;
         float rimD = (y - rimY - 0.05 * (rimN - 0.5)) / 0.14, rim = exp(-rimD * rimD) * smoothstep(0.42, 0.72, rimN);
         c = mix(c, vec3(0.9, 1.0, 1.0), rim * 0.75);
         // the breakup: below the glassy tongue it tears into white fingers; where that starts wobbles along the lip,
         // each finger capped white, then stretching into the falling streaks
-        float yOn = fBrink + (crest - fBrink) * 0.5 - 0.7 * vPart + 0.55 * valueNoise(vec2(x * 1.6, t * 0.45)) + 0.25 * valueNoise(vec2(x * 5.0 + 3.0, t * 1.1));
+        float yOn = fBrink + (crest - fBrink) * 0.5 - 0.7 * vPart + 0.55 * fNoise(vec2(x * 1.6, t * 0.45)) + 0.25 * fNoise(vec2(x * 5.0 + 3.0, t * 1.1));
         float aer = smoothstep(yOn - 0.05, yOn + 0.3, y);
         float cut = mix(0.5, 0.66, smoothstep(yOn, yOn + 2.5, y)) - 0.08 * down - 0.16 * (1.0 - smoothstep(yOn, yOn + 1.4, y)) - 0.22 * vPart;
         float streak = smoothstep(cut, cut + 0.03, s1) * aer;
-        float capD = (y - yOn - 0.1) / 0.11, cap = exp(-capD * capD) * smoothstep(0.3, 0.5, valueNoise(vec2(x * 3.2, t * 0.6 + fy * 0.02)));
+        float capD = (y - yOn - 0.1) / 0.11, cap = exp(-capD * capD) * smoothstep(0.3, 0.5, fNoise(vec2(x * 3.2, t * 0.6 + fy * 0.02)));
         streak = max(streak, cap);
         // the foot: foam climbing the curtain, solid at the water and patchy above
         float up = tot - y;
-        float fn = valueNoise(vec2(x * 2.2, up * 1.3 + t * 2.6)) * 0.65 + valueNoise(vec2(x * 5.0 + 2.0, up * 2.4 + t * 3.4)) * 0.35;
+        float fn = fNoise(vec2(x * 2.2, up * 1.3 + t * 2.6)) * 0.65 + fNoise(vec2(x * 5.0 + 2.0, up * 2.4 + t * 3.4)) * 0.35;
         float foot = 1.0 - smoothstep(fn * 2.4 - 0.2, fn * 2.4 + 0.1, up - 0.25);
         float fFoamK = max(streak, foot);
         c = mix(c, fFoam, fFoamK);
@@ -309,7 +343,7 @@ varying float vPart;`;
         float fF = clamp(fresnelDielectric(dot(normal, normalize(vViewPosition)), 1.0, 1.333) * 2.5, 0.0, 1.0);
         totalEmissiveRadiance += diffuseColor.rgb * 0.08 + fSky * fF * 0.35 * (1.0 - fFoamK) + fSky * fRim * 0.35;   // the rim keeps its shine in shade`);
   };
-  mat.customProgramCacheKey = () => 'fall-curtain-9';
+  mat.customProgramCacheKey = () => 'fall-curtain-10';
   const curtain = new THREE.Mesh(geo, mat); curtain.receiveShadow = true; curtain.renderOrder = 1;
   g.add(curtain);
 
@@ -331,7 +365,7 @@ varying float vPart;`;
     wg.setIndex(wi); wg.computeVertexNormals();
     const wm = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, side: THREE.DoubleSide, transparent: true, depthWrite: false });
     wm.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, colours, { fTime: time, fW: { value: W }, fEnd: { value: (ring.length - 1) * 0.5 } });
+      Object.assign(sh.uniforms, colours, { fTime: time, fW: { value: W }, fEnd: { value: (ring.length - 1) * 0.5 }, fNoiseT: { value: noiseTable() } });
       const decl = `
 uniform float fTime, fW, fEnd;
 uniform vec3 fFoam;
@@ -346,11 +380,11 @@ ${WATER_GLSL}`;
         float wt0 = fTime * ${fl(WATER_LOOK.timeScale)};
         transformed.y += 0.06 + (0.5 * wWaves(fw0.xz * ${fl(1 / U_PER_M)}, wt0, vec2(0.82, 0.57), 0.0001, 0.0).x + 0.06) * ${fl(U_PER_M)};
         vFW = fw0;`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}`)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>${decl}${NOISE_GLSL}`)
         .replace('#include <map_fragment>', `
           float t = fTime, d = vF.y;
           vec2 q = vFW.xz;
-          float n = smoothstep(0.22, 0.78, valueNoise(q * 1.8 + vec2(t * 0.5, -t * 0.4)) * 0.5 + valueNoise(q * 4.2 - vec2(t * 0.7, t * 0.3)) * 0.32 + valueNoise(q * 9.0 + vec2(t * 0.9, t * 0.2)) * 0.18);
+          float n = smoothstep(0.22, 0.78, fNoise(q * 1.8 + vec2(t * 0.5, -t * 0.4)) * 0.5 + fNoise(q * 4.2 - vec2(t * 0.7, t * 0.3)) * 0.32 + fNoise(q * 9.0 + vec2(t * 0.9, t * 0.2)) * 0.18);
           float cut = clamp(d / (fW * 0.85), 0.0, 1.0) * 0.78 + 0.04;       // solid at the foot, patches further out
           float foam = smoothstep(cut - 0.08, cut + 0.08, n);
           float ring = smoothstep(0.7, 0.86, 0.5 + 0.5 * sin(d * 2.6 - t * 2.6 + n * 2.5)) * (1.0 - smoothstep(fW * 0.55, fW, d)) * smoothstep(0.25, 0.4, n);
@@ -360,7 +394,7 @@ ${WATER_GLSL}`;
           diffuseColor.rgb = fFoam;
           diffuseColor.a = a;`);
     };
-    wm.customProgramCacheKey = () => 'fall-wash-2';
+    wm.customProgramCacheKey = () => 'fall-wash-3';
     const wash = new THREE.Mesh(wg, wm); wash.receiveShadow = true; wash.renderOrder = 2;
     g.add(wash);
   }
@@ -383,7 +417,9 @@ ${WATER_GLSL}`;
         puffs.push({ x: f.x + f.nx * o - f.ny * j, z: f.y + f.ny * o + f.nx * j, y: bottom + 0.1, r: 0.09 + rand() * 0.1, hop: 0.7 + rand() * 1.5 });
       }
     }
-    const sphere = new THREE.IcosahedronGeometry(1, 3);
+    // (its corners shared: the shader works each one's lumps out once, not once for every triangle it is in)
+    const ball = new THREE.IcosahedronGeometry(1, 3); ball.deleteAttribute('uv');
+    const sphere = mergeVertices(ball);
     const pm = new THREE.MeshStandardMaterial({ color: WATER.foam, roughness: 0.85, metalness: 0, emissive: 0x9fb6b4, emissiveIntensity: 0.35 });
     pm.onBeforeCompile = (sh) => {
       sh.uniforms.fTime = time;
@@ -462,10 +498,11 @@ ${WATER_GLSL}`;
   // ---- the mist: soft camera-facing spray rising off the foot and drifting out, fading as it goes ----
   {
     const n = Math.max(4, Math.round((len / 0.5) * 2 * FALL.mist * Math.min(1.5, 0.4 + drop / 10)));
-    const quad = new THREE.PlaneGeometry(1, 1), rise = Math.min(3.5, 0.8 + drop * 0.25);
+    // (the eight-sided card that just holds the round puff: the corners it lacks would be painted for nothing)
+    const quad = new THREE.CircleGeometry(0.5 / Math.cos(Math.PI / 8), 8), rise = Math.min(3.5, 0.8 + drop * 0.25);
     const ma = new Float32Array(n * 4);
     const im = new THREE.InstancedMesh(quad, new THREE.ShaderMaterial({
-      uniforms: { fTime: time, fCol: { value: col(WATER.foam) }, fRise: { value: rise } },
+      uniforms: { fTime: time, fCol: { value: col(WATER.foam) }, fRise: { value: rise }, fNoiseT: { value: noiseTable() } },
       transparent: true, depthWrite: false,
       vertexShader: /* glsl */ `
         uniform float fTime, fRise;
@@ -479,7 +516,7 @@ ${WATER_GLSL}`;
           vec4 mv = viewMatrix * vec4(c, 1.0);
           mv.xy += position.xy * aMist.y * (0.6 + 1.1 * k);
           gl_Position = projectionMatrix * mv;
-          vUv = uv; vSeed = aMist.x * 17.0;
+          vUv = position.xy + 0.5; vSeed = aMist.x * 17.0;
           vA = smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.45, 1.0, k));
         }`,
       fragmentShader: /* glsl */ `
@@ -487,11 +524,11 @@ ${WATER_GLSL}`;
         uniform vec3 fCol;
         varying vec2 vUv;
         varying float vA, vSeed;
-        ${WATER_GLSL}
+        ${NOISE_GLSL}
         void main() {
           vec2 p = vUv - 0.5;
           float r = length(p) * 2.0;
-          float a = (1.0 - smoothstep(0.15, 1.0, r)) * vA * (0.6 + 0.4 * valueNoise(p * 4.0 + vec2(vSeed, fTime * 0.3)));
+          float a = (1.0 - smoothstep(0.15, 1.0, r)) * vA * (0.6 + 0.4 * fNoise(p * 4.0 + vec2(vSeed, fTime * 0.3)));
           if (a < 0.005) discard;
           gl_FragColor = vec4(fCol, a * 0.5);
           #include <tonemapping_fragment>

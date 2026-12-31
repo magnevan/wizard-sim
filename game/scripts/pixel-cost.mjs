@@ -25,7 +25,7 @@ import { launchChrome } from './serve.mjs';
 const SPOTS = {
   meadow: { shot: 'trip', by: [0, 0] }, wood: { shot: 'trip', at: [-190, -38] }, camp: { shot: 'trip', at: [176, 20] },
   banks: { shot: 'trip3', by: [-60, 0] }, 'under-trees': { shot: 'trip3', by: [-120, 40] }, stones: { shot: 'land', by: [0, 0] },
-  'great-falls': { shot: 'landb10beb84', at: [4, -76] }, falls: { shot: 'landb1c30afe', at: [-62, 136] },
+  'great-falls': { shot: 'landb10beb84', at: [4, -76] }, falls: { shot: 'landb1c30afe', at: [-62, 136] }, 'slow-falls': { shot: 'landb1755313', at: [213.5, 49.8] },
   lake: { shot: 'landb1c30afe', at: [-42, 148] }, 'dry-land': { shot: 'landb1c30afe', by: [0, 0] },
 };
 const argv = process.argv.slice(2), val = (k, d) => { const i = argv.indexOf(`--${k}`); return i < 0 ? d : argv.splice(i, 2)[1]; }, flag = (k) => { const i = argv.indexOf(`--${k}`); if (i >= 0) argv.splice(i, 1); return i >= 0; };
@@ -100,7 +100,8 @@ function layered() {
   const v = window.wizardSim.view, R = v.renderer, inner = R.renderBufferDirect.bind(R), kinds = new Map(), off = new Set(), tally = (window.__tally = {});
   const kindOf = (o, m) => {
     const key = String(m.customProgramCacheKey?.() ?? '');
-    if (key.startsWith('fall-') || (m.uniforms?.fRise && m.uniforms.fCol)) return 'falls';
+    if (m.uniforms?.fRise && m.uniforms.fCol) return 'fall mist';
+    if (key.startsWith('fall-')) return key.replace(/-\d+$/, '').replace('-', ' ');
     if (m.name === 'river') return 'river';
     for (let p = o; p; p = p.parent) if (p.userData.cat) return p.userData.cat;
     return 'other';
@@ -158,7 +159,7 @@ try {
         if (!(await P.evaluate(() => !!window.__leave))) await P.evaluate(layered);
         const tally = await P.evaluate(count), kinds = Object.keys(tally), was = {}, d = {};
         console.log(`  the processor sends a frame off in ${(await P.evaluate(sending)).toFixed(1)} ms`);
-        const run = async (off) => { await P.evaluate((l) => window.__leave(l), off); return P.evaluate(time, frames); }, all = [...kinds.map((k) => [k, [k]]), ['all of it', kinds]];
+        const run = async (off) => { await P.evaluate((l) => window.__leave(l), off); return P.evaluate(time, frames); }, all = [...kinds.map((k) => [k, [k]]), ['all the falls', kinds.filter((k) => k.startsWith('fall '))], ['all of it', kinds]];
         for (let r = 0; r < rounds; r++) for (const [k, off] of all) { const a = await run([]), x = await run(off), y = await run(off), e = await run([]); (was[k] ??= []).push((a + e) / 2); (d[k] ??= []).push((a + e - x - y) / 2); }
         await run([]);
         for (const [k] of all) { line(k, was[k], d[k]); if (tally[k]) console.log(`               ${tally[k][0]} draws, ${tally[k][1]} triangles`); }

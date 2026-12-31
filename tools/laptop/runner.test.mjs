@@ -19,7 +19,7 @@ const add = (job) => { writeFileSync(join(DIR, 'job.json'), JSON.stringify(job))
 const until = async (ok) => { for (let i = 0; i < 300; i++) { if (ok()) return; await new Promise((r) => setTimeout(r, 50)); } assert.fail('it never happened'); };
 
 mkdirSync(join(REPO, 'game/scripts'), { recursive: true }); cpSync(HERE, join(REPO, 'tools/laptop'), { recursive: true });
-writeFileSync(join(DIR, 'watch.mjs'), `import { readFileSync } from 'node:fs'; setInterval(() => { try { const s = JSON.parse(readFileSync(${JSON.stringify(join(DIR, 'state.json'))}, 'utf8')); console.log(JSON.stringify(s)); } catch {} }, 50);`);
+writeFileSync(join(DIR, 'watch.mjs'), `import { readFileSync } from 'node:fs'; setInterval(() => { try { const s = JSON.parse(readFileSync(${JSON.stringify(join(DIR, 'state.json'))}, 'utf8')); if (s.dead) process.exit(); console.log(JSON.stringify(s)); } catch {} }, 50);`);
 writeFileSync(join(REPO, 'game/package.json'), JSON.stringify({ name: 'toy', version: '1.0.0', scripts: { build: 'node scripts/build.mjs' } }));
 writeFileSync(join(REPO, 'game/package-lock.json'), JSON.stringify({ name: 'toy', version: '1.0.0', lockfileVersion: 3, requires: true, packages: { '': { name: 'toy', version: '1.0.0' } } }));
 writeFileSync(join(REPO, 'game/scripts/build.mjs'), `import { cpSync, mkdirSync } from 'node:fs'; mkdirSync('packages/client/dist', { recursive: true }); cpSync('what.txt', 'packages/client/dist/index.html');`);
@@ -63,6 +63,14 @@ test('a runner that finds somebody at the laptop stays until they leave', async 
   const id = add(slow), child = spawn(process.execPath, [join(HERE, 'runner.mjs'), HOME], { env: { ...env, LAPTOP_STAY: '1' }, stdio: 'ignore' }), over = new Promise((r) => child.on('exit', r));
   await until(() => queue('show', id).stdout.includes('waiting')); laptop(FREE); await over;
   assert.match(queue('show', id).stdout, /done, 1 of 1/);
+});
+test('Stop gives the try back, and a run that nobody watches is ended', async () => {
+  const began = join(DIR, 'began'), job = { ...slow, title: 'Stopped' }, tries = (id) => Object.values(JSON.parse(readFileSync(join(HOME, 'results', id, 'result.json'), 'utf8')).tries ?? {})[0] ?? 0;
+  const during = async (what) => { rmSync(began, { force: true }); const child = spawn(process.execPath, [join(HERE, 'runner.mjs'), HOME], { env, stdio: 'ignore' }), over = new Promise((r) => child.on('exit', r)); await until(() => existsSync(began)); what(); await over; };
+  laptop(FREE); const id = add(job);
+  await during(() => writeFileSync(join(HOME, 'paused'), '')); assert.equal(tries(id), 0); rmSync(join(HOME, 'paused'));
+  await during(() => laptop({ dead: true })); assert.equal(tries(id), 1);
+  laptop(FREE); runner(); assert.match(queue('show', id).stdout, /done, 1 of 1/);
 });
 test('a cancelled job is dropped; a build that nobody pushed is refused', () => {
   rmSync(join(DIR, 'began'), { force: true });

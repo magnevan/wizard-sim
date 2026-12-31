@@ -19,7 +19,7 @@ import { again, busy, cameBack, DAYS, disturbed, distsOf, faults, FILE_MB, JOB_M
 const HERE = dirname(fileURLToPath(import.meta.url)), HOME = resolve(process.argv[2] ?? ''), DRY = process.argv.includes('--dry');
 if (!existsSync(join(HOME, 'queue.json'))) { console.error('usage: node runner.mjs <the queue\'s folder, made by install.mjs>'); process.exit(2); }
 const { repo, hold } = readJson(join(HOME, 'queue.json')), at = (...p) => join(HOME, ...p), TREE = at('tree'), GAME = join(TREE, 'game'), WIN = process.platform === 'win32';
-const LOOK_S = Number(process.env.LAPTOP_LOOK_S ?? 10), FREE_GB = 8, DISTS = 4, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const BORN = Date.now(), LOOK_S = Number(process.env.LAPTOP_LOOK_S ?? 10), FREE_GB = 8, DISTS = 4, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString(), save = (f, v) => { const d = openSync(`${f}.new`, 'w'); writeFileSync(d, JSON.stringify(v, null, 1)); fsyncSync(d); closeSync(d); renameSync(`${f}.new`, f); };
 for (const d of ['jobs', 'results', 'dists']) mkdirSync(at(d), { recursive: true });
 const log = (m) => { console.log(m); try { if (statSync(at('runner.log')).size > 2e6) renameSync(at('runner.log'), at('runner.old.log')); } catch { /* none yet */ } appendFileSync(at('runner.log'), `${now()} ${m}\n`); };
@@ -94,9 +94,8 @@ function updateSelf() {
 }
 
 // --- a look at the laptop ---
-let samples = [], watcher = null, stale = false;
+let samples = [], watcher = null, stale = false, shown = false;
 function startWatch() {
-  if (WIN && !DRY) openPanel(HERE, HOME);
   const cmd = process.env.LAPTOP_WATCH ? [process.execPath, [process.env.LAPTOP_WATCH, String(LOOK_S)]] : ['powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'watch.ps1'), '-Root', String(process.pid), '-Folder', HOME, '-Every', String(LOOK_S), ...(hold ? ['-Hold'] : [])]];
   watcher = spawn(...cmd, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   createInterface({ input: watcher.stdout }).on('line', (l) => { try { samples.push({ t: Date.now(), ...JSON.parse(l) }); if (samples.length > 5000) samples.splice(0, 1000); } catch { log(`watch: ${l}`); } });
@@ -107,6 +106,7 @@ async function look() {
   if (existsSync(at('paused'))) return 'paused';
   const from = Date.now(), fresh = () => samples.filter((s) => s.t > from);
   while (fresh().length < 4 && Date.now() - from < 60e3 + LOOK_S * 6e3 && watcher.exitCode === null) await wait(LOOK_S * 20);
+  if (WIN && !DRY && !shown && fresh().at(-1)?.mains) { shown = true; openPanel(HERE, HOME); } // (not on battery, where nothing can run)
   return busy(fresh().slice(1));
 }
 
@@ -117,16 +117,21 @@ async function sweep() {
   for (const pid of samples.findLast((s) => s.t > from)?.left ?? []) { log(`stopping ${pid}, left behind by the run`); if (WIN) spawnSync('taskkill', ['/PID', String(pid), '/F'], { stdio: 'ignore', windowsHide: true }); else try { process.kill(pid, 'SIGKILL'); } catch { /* ended */ } }
 }
 
+/** The screensaver, if it was held off for a run: also after a runner that was ended. */
+const saverBack = () => { if (WIN && existsSync(at('saver-held'))) spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'panel.ps1'), '-Folder', HOME, '-SaverBack'], { stdio: 'ignore', windowsHide: true }); };
+
 // --- one command, stopped when somebody comes back ---
-const GONE = 'somebody came back';
+const GONE = 'somebody came back', SILENT = 'nobody could tell whether somebody came back';
+/** Called as soon as a run is stopped for somebody: Stop doesn't wait for ever, and the try shouldn't count. */
+let atOnce = null;
 function command(cmd, args, { minutes, shell = false }) {
   return new Promise((done) => {
     const from = Date.now(), child = spawn(cmd, args, { cwd: GAME, shell, windowsHide: true, detached: !WIN, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, LAPTOP_QUEUE: '1' } });
     writeFileSync(at('testing'), ''); // (for the watch and the window)
     let out = '', stopped = null;
-    const stop = (why) => { stopped ??= why; killTree(child.pid); };
+    const stop = (why) => { if (!stopped) { stopped = why; if (why === GONE) atOnce?.(); } killTree(child.pid); };
     for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { out += d; if (out.length > 400e3) out = `${out.slice(0, 100e3)}\n[...]\n${out.slice(-250e3)}`; });
-    const guard = setInterval(() => { if (cameBack(samples, from) || existsSync(at('paused'))) stop(GONE); else if (Date.now() - from > minutes * 60e3) stop(`stopped after ${minutes} minutes`); }, LOOK_S * 200);
+    const guard = setInterval(() => { if (cameBack(samples, from) || existsSync(at('paused'))) stop(GONE); else if (watcher.exitCode !== null || Date.now() - Math.max(from, samples.at(-1)?.t ?? 0) > 60e3 + LOOK_S * 3e3) stop(SILENT); else if (Date.now() - from > minutes * 60e3) stop(`stopped after ${minutes} minutes`); }, LOOK_S * 200);
     // (its end counts, not that of its output: something it started may hold that open. Its id is never used again after it)
     let ended = false;
     const end = async (code) => { if (ended) return; ended = true; clearInterval(guard); const to = Date.now(); await new Promise((r) => { child.on('close', r); setTimeout(r, 2000); }); child.stdout?.destroy(); child.stderr?.destroy(); await sweep(); done({ code: stopped ? stopped : code, out: scrub(out, homedir()), from, to }); };
@@ -204,7 +209,7 @@ async function work(id) {
       const tries = (r.tries?.[run.key] ?? 0) + 1;
       if (tries > TRIES) return fail(`run ${run.key} didn't get through in ${TRIES} tries: ${r.trouble ?? 'it was cut off'}`);
       put(id, { ...r, state: 'running', why: '', tries: { ...r.tries, [run.key]: tries } });
-      const back = (e) => { put(id, { ...r, state: 'waiting', why: 'it goes on when the laptop is free' }); return e; };
+      const back = atOnce = (e) => { put(id, { ...r, state: 'waiting', why: 'it goes on when the laptop is free' }); return e; };
       let args;
       try {
         const dists = {}; for (const n of distsOf(run)) dists[n] = await dist(job.builds[n], needed);
@@ -216,6 +221,7 @@ async function work(id) {
       log(`${id}: run ${run.key}, try ${tries}`); say(`Testing since ${new Date().toTimeString().slice(0, 5)}: ${job.title} (${r.runs.length + 1} of ${r.of})`);
       const from = Date.now(), got = await command(process.execPath, args, { minutes: run.minutes ?? 45 });
       if (got.code === GONE) return back(GONE);
+      if (got.code === SILENT) { put(id, { ...resultOf(id), state: 'waiting', why: SILENT, trouble: SILENT }); return SILENT; }
       const why2 = disturbed(samples, from, got.to);
       if (again(why2) && tries < TRIES) { log(`${id}: run ${run.key} again: ${why2.join('; ')}`); continue; }
       r = resultOf(id);
@@ -232,15 +238,18 @@ async function work(id) {
 }
 
 try {
-  if (!DRY) { mend(); sync(); }
+  if (!DRY) { rmSync(at('testing'), { force: true }); saverBack(); mend(); sync(); }
   if (DRY) { startWatch(); const why = await look(); console.log(`waiting: ${waiting().join(', ') || 'nothing'}\nthe laptop is ${why ? `not free: ${why}` : 'free'}\n${JSON.stringify(samples.at(-1))}`); }
   else if (waiting().length) {
     startWatch();
+    await sweep(); // (what a runner that was ended left running)
     let last = Date.now();
     for (let id; (id = waiting()[0]);) {
       const free = (() => { const s = statfsSync(HOME); return (s.bavail * s.bsize) / 2 ** 30; })();
       if (free < FREE_GB) { log(`only ${free.toFixed(1)} GB free: nothing runs`); break; }
       const why = await work(id);
+      if (existsSync(at('paused'))) break;
+      if (Date.now() - BORN > 24 * 36e5) break; // (a fresh one starts within minutes; the task's own limit would cut a run off)
       sync();
       if (!why) continue;
       rmSync(at('testing'), { force: true });
@@ -255,6 +264,6 @@ try {
   if (!DRY) for (const id of ids(at('results'))) { const r = resultOf(id); if (over(r) && r.sent && Date.now() - Date.parse(r.at) > DAYS * 864e5) { rmSync(at('results', id), { recursive: true }); rmSync(at('jobs', `${id}.json`), { force: true }); } }
 } catch (e) { log(`stopped: ${e.stack}`); process.exitCode = 1; } finally {
   clearInterval(beat); rmSync(at('testing'), { force: true }); rmSync(LOCK, { force: true });
-  // (on Windows the watch ends by itself when this process has, and gives the screensaver back first)
-  if (!WIN) watcher?.kill(); else process.exit();
+  watcher?.kill();
+  if (WIN) { if (!DRY) saverBack(); process.exit(); }
 }

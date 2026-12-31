@@ -29,41 +29,62 @@ public static class Laptop {
 }
 '@
 if ([Laptop]::WatchScreen() -ne 0) { throw 'the screen''s state cannot be watched' }
-$known = @{}; $last = ''
-# While a run goes (the file `testing`), -Hold keeps the screensaver off, since it draws; panel.ps1 blackens the screen meanwhile.
+$last = ''; $lock = Join-Path $Folder 'running'; $panel = Join-Path $Folder 'panel'; $list = Join-Path $Folder 'started.json'
+# What an earlier runner's runs left behind still counts as ours: id -> the ticks at which it began.
+$known = @{}
+try { if (Test-Path -LiteralPath $list) { foreach ($s in (Get-Content -LiteralPath $list -Raw | ConvertFrom-Json)) { $known[[int]$s.id] = [string]$s.began } } } catch { $known = @{} }
+# While a run goes (the file `testing`), -Hold keeps the screensaver off, since it draws; panel.ps1 blackens the screen meanwhile,
+# so without its window, or with a runner that shows no sign of life, the screensaver may come.
 $testing = Join-Path $Folder 'testing'; $held = Join-Path $Folder 'saver-held'
+function Get-Panel { if (Test-Path -LiteralPath $panel) { $id = [int](Get-Content -LiteralPath $panel -Raw); $p = Get-Process -Id $id -ErrorAction SilentlyContinue; if ($p -and $p.ProcessName -eq 'powershell') { return $id } }; return 0 }
 function Reset-Saver { if (Test-Path -LiteralPath $held) { [Laptop]::SetSaver($true); Remove-Item -LiteralPath $held -Force } }
-Reset-Saver
-try {
-while (Get-Process -Id $Root -ErrorAction SilentlyContinue) {
-  $mains = [System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus -ne 'Offline'
-  $saver = [Laptop]::Saver()
-  $runs = Test-Path -LiteralPath $testing
+function Test-Mains { [System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus -ne 'Offline' }
+function Update-Saver {
+  $sign = Get-Item -LiteralPath $lock -ErrorAction SilentlyContinue
+  if ($Hold -and (Test-Path -LiteralPath $testing) -and $sign -and ((Get-Date) - $sign.LastWriteTime).TotalMinutes -lt 7 -and (Test-Mains) -and (Get-Panel)) {
+    if (-not (Test-Path -LiteralPath $held) -and [Laptop]::SaverOn()) { Set-Content -LiteralPath $held -Value ''; [Laptop]::SetSaver($false) }
+  } else { Reset-Saver }
+}
+function Look {
+  $mains = Test-Mains; $saver = [Laptop]::Saver(); $runs = Test-Path -LiteralPath $testing
   # (when nothing can run for another reason, or the screen is already off, the laptop may sleep as always)
   [Laptop]::Awake($mains -and [Laptop]::Screen -and -not $saver -and ($runs -or [Laptop]::Idle() -lt $Quiet + 120))
-  if ($Hold -and $runs -and $mains) { if (-not (Test-Path -LiteralPath $held) -and [Laptop]::SaverOn()) { Set-Content -LiteralPath $held -Value ''; [Laptop]::SetSaver($false) } } else { Reset-Saver }
   # Somebody is at the laptop and no run of ours is going: nothing more is asked of it, so that this isn't felt in a game.
-  if ([Laptop]::Idle() -lt $Quiet -and $known.Count -eq 0) {
+  if ([Laptop]::Idle() -lt $Quiet -and $script:known.Count -eq 0) {
     [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; saver = $saver; gpu = 0; cpu = 0; left = @() } | ConvertTo-Json -Compress))
-    Start-Sleep -Seconds $Every; continue
+    return
   }
+  $procs = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate); $by = @{}
+  foreach ($p in $procs) { $by[[int]$p.ProcessId] = $p }
+  # A child is younger than its parent: a program whose real parent ended long ago can name an id that Windows has since given to one of ours.
   $own = @{ $Root = $true; $PID = $true }
-  $procs = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate)
-  foreach ($p in $procs) { if ($known[[int]$p.ProcessId] -and $known[[int]$p.ProcessId] -eq $p.CreationDate) { $own[[int]$p.ProcessId] = $true } }
-  do { $more = $false; foreach ($p in $procs) { if (-not $own[[int]$p.ProcessId] -and $own[[int]$p.ParentProcessId]) { $own[[int]$p.ProcessId] = $true; $more = $true } } } while ($more)
+  foreach ($p in $procs) { if ($p.CreationDate -and $script:known[[int]$p.ProcessId] -eq [string]$p.CreationDate.Ticks) { $own[[int]$p.ProcessId] = $true } }
+  do {
+    $more = $false
+    foreach ($p in $procs) { $q = $by[[int]$p.ParentProcessId]; if ($q -and $own[[int]$p.ParentProcessId] -and -not $own[[int]$p.ProcessId] -and $p.CreationDate -and $q.CreationDate -and $p.CreationDate -ge $q.CreationDate) { $own[[int]$p.ProcessId] = $true; $more = $true } }
+  } while ($more)
   # (the window of panel.ps1 is started by the runner too, but isn't a run's)
-  $panel = Join-Path $Folder 'panel'; $shown = if (Test-Path -LiteralPath $panel) { [int](Get-Content -LiteralPath $panel -Raw) } else { 0 }
-  $host_ = 0; if ($shown) { foreach ($p in $procs) { if ([int]$p.ProcessId -eq $shown) { $host_ = [int]$p.ParentProcessId } } }
-  $known = @{}; $alive = @(); $began = @()
-  foreach ($p in $procs) { $id = [int]$p.ProcessId; if ($own[$id] -and $id -ne $Root -and $id -ne $PID -and $id -ne $shown -and $id -ne $host_ -and [int]$p.ParentProcessId -ne $PID -and [int]$p.ParentProcessId -ne $shown) { $known[$id] = $p.CreationDate; $alive += $id; $began += @{ id = $id; began = [string]$p.CreationDate.Ticks } } }
+  $shown = Get-Panel; $around = 0; if ($shown -and $by[$shown]) { $around = [int]$by[$shown].ParentProcessId }
+  $next = @{}; $began = @()
+  foreach ($id in @($own.Keys)) {
+    $p = $by[$id]
+    if ($p -and $id -ne $Root -and $id -ne $PID -and $id -ne $shown -and $id -ne $around -and [int]$p.ParentProcessId -ne $PID -and [int]$p.ParentProcessId -ne $shown) { $next[$id] = [string]$p.CreationDate.Ticks; $began += @{ id = $id; began = $next[$id] } }
+  }
+  $script:known = $next
   $told = ConvertTo-Json -Compress -InputObject @($began)
-  if ($told -ne $last) { Set-Content -LiteralPath (Join-Path $Folder 'started.json') -Value $told; $last = $told } # (for panel.ps1's Stop)
+  if ($told -ne $script:last) { Set-Content -LiteralPath $list -Value $told; $script:last = $told } # (for panel.ps1's Stop, and the next runner)
   $gpu = 0
   foreach ($e in @(Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter "UtilizationPercentage > 0 AND Name LIKE '%engtype_3D%'")) {
     if ($e.Name -match '^pid_(\d+)_' -and -not $own[[int]$Matches[1]]) { $gpu += $e.UtilizationPercentage }
   }
   $cpu = (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime
-  [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; saver = $saver; gpu = [double]$gpu; cpu = [double]$cpu; left = @($alive) } | ConvertTo-Json -Compress))
-  Start-Sleep -Seconds $Every
+  [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; saver = $saver; gpu = [double]$gpu; cpu = [double]$cpu; left = @($next.Keys) } | ConvertTo-Json -Compress))
 }
+Reset-Saver
+try {
+  while (Get-Process -Id $Root -ErrorAction SilentlyContinue) {
+    # (one look that fails is left out; the runner stops a run that nobody watches)
+    try { Look } catch { [Console]::Error.WriteLine("a look failed: $_") }
+    for ($i = 0; $i -lt $Every; $i++) { try { Update-Saver } catch { }; Start-Sleep -Seconds 1 }
+  }
 } finally { Reset-Saver }

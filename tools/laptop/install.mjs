@@ -27,7 +27,7 @@ if (what === 'install' || what === '--no-task') {
     // conhost --headless: no window flashes up. Priority 4 is a program's usual one; a task's own default is lower and would slow what is timed.
     powershell(`$a = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument ${quoted(`--headless "${process.execPath}" "${join(runner, 'runner.mjs')}" "${home}"`)};
       $t = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5);
-      $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 12); $s.Priority = 4;
+      $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 36); $s.Priority = 4;
       Register-ScheduledTask -TaskName ${quoted(TASK)} -Action $a -Trigger $t -Settings $s -Description 'Runs queued Wizard Sim tests when nobody uses the laptop (tools/laptop/README.md)' -Force | Out-Null`);
     console.log(`the task "${TASK}" starts it every 5 minutes`);
   }

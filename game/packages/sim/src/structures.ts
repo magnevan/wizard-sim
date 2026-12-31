@@ -21,6 +21,7 @@
 import { compile, WALL, solidWall, type SpellSpec } from './compile';
 import { CASTING, COMBAT, DAMAGE, GEAR, DISRUPT, PERKS, RHYTHM, SHAPES, STATUS, STRUCT, T } from './config';
 import { jarOpen } from './worn';
+import { tideHarm, tideMore } from './tide';
 import { fighting, healedInFight } from './fighting';
 import { EL, KEYED_EL, N_EL, formCurve, formOf, poolCost, queueFromCounts, slotHolds } from './elements';
 import { burstEvent, channelTick, fireSpell, jumpTarget, nearest } from './effects';
@@ -690,7 +691,7 @@ export function tickStructures(w: World): void {
         : stored(v.els, k, PF.arm | (life ? PF.heal : 0), water ? 1 : 0, earth ? EL.earth : water ? EL.water : EL.shield);
       setHitKind(HIT_KIND.wave);
       hit(w, i, p, hitOpts(p, v.owner[k], v.scale[k], v.dx[k], v.dy[k]));
-      if (onlyShield || water) addKnock(w, i, v.dx[k], v.dy[k], (onlyShield ? STRUCT.shove : 4) * friendShare(w, v.owner[k], i).push);
+      if (onlyShield || water) addKnock(w, i, v.dx[k], v.dy[k], (onlyShield ? STRUCT.shove : 4) * friendShare(w, v.owner[k], i).push * (water ? tideMore(w, v.owner[k], i) : 1));
     }
     // The Shove wave sweeps shots away.
     if (onlyShield) {
@@ -812,14 +813,14 @@ function pulseAura(w: World, i: number, at: number): void {
     }
     if (t === i) continue;
     if (steam && foe) hit(w, t, STEAM, hitOpts(STEAM, i, auraScale(EL.fire, steam), (b.x[t] - b.x[i]) / (d || 1), (b.y[t] - b.y[i]) / (d || 1)));
-    if (harms && fire > steam && (foe || !shapes(w, i))) ignite(w, t, auraScale(EL.fire, fire - steam) * DAMAGE.fire * (1 + STATUS.burnShareFire) * friendShare(w, i, t).damage, i, T(1.5)); // each half second, a Fire hit all as burn
+    if (harms && fire > steam && (foe || !shapes(w, i))) ignite(w, t, auraScale(EL.fire, fire - steam) * DAMAGE.fire * (1 + STATUS.burnShareFire) * friendShare(w, i, t).damage * tideHarm(w, i, t), i, T(1.5)); // each half second, a Fire hit all as burn
     if (foe && cold) {
-      addChill(w, t, 2.5 * cold);
+      addChill(w, t, 2.5 * cold * tideMore(w, i, t));
       if (!water) tryFreeze(w, t); // Cold on the wet, as in hit.ts; a Mist + Frost aura can't do both
     }
     if (harms && ice) spikeStab(w, i, t, ice, water);
     if (foe) {
-      if (water > steam) addSoak(w, t, STATUS.soakPerRune * 0.5 * (water - steam)); // the mist soaks by its Water, each half second
+      if (water > steam) addSoak(w, t, STATUS.soakPerRune * 0.5 * (water - steam) * tideMore(w, i, t)); // the mist soaks by its Water, each half second
       if (earth && d < b.r[t] + b.r[i] + 0.3) { const ux = (b.x[t] - b.x[i]) / (d || 1), uy = (b.y[t] - b.y[i]) / (d || 1); addKnock(w, t, ux, uy, 6 * earth); }
     } else if (water > steam) douse(w, t); // the mist douses burning allies
   }

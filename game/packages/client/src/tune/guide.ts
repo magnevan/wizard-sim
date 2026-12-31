@@ -327,6 +327,15 @@ export const GROUP_HOW: Readonly<Record<string, readonly HowLine[]>> = {
     ['Always the same', 'Healing, Fire thawing a friend, Water putting one out. So is the ground anyone can stand in: fire, ice, puddles and rain.'],
     ['Barriers', "A friend's hits on your barriers are not changed."],
   ],
+  'Playing together': [
+    ['Who comes', 'With {party.crowd} at 0.5, a stop where eight enemies wait for one wizard has four more for each friend. Easy fights and lost ones still make the next ones bigger and smaller.'],
+    ['Sturdier', 'With {party.health} above 0 the big ones and the leaders have that much more health for each friend.'],
+    ['Not changed', 'Their damage, the health of the small ones, the shadow town, chiefs and other fights with a number of their own for a friend, and Survive.'],
+  ],
+  'Tide stone': [
+    ['What it is', 'A thing to try: turned on, you deal {tide.harm} × your damage to enemies, and your Water and Cold control them {tide.more} × as much. Every wizard has one while it is in the game, and chooses alone.'],
+    ['Not changed', 'Wards, healing, Lightning\'s stuns, Earth\'s knockdowns, Arcane against magic, and what you do to friends or yourself.'],
+  ],
   Statuses: [
     ['Burn', 'A hit adds {status.burnShareFire} × its Fire damage, dealt over {status.burn} s. A weaker hit makes it last longer, never burn slower.'],
     ['Soak and chill', 'Fill by rune, not by damage. Targets with more HP need more.'],

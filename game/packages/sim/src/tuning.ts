@@ -11,7 +11,7 @@
  * What each one does and what changes with it is written in the client (client/src/tune/notes.ts), which loads with the panel.
  */
 import { ARCHETYPES } from './archetypes';
-import { ARMS, BODY, CAMPAIGN, CAMPING, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, FRIENDLY, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIRED, WEAR, WEATHER } from './config';
+import { ARMS, BODY, CAMPAIGN, CAMPING, CASTING, CHARGE, COMBAT, DAMAGE, DISPEL, DISRUPT, FAN, FRIENDLY, GEAR, GUARD_STOPS, HUNT, JOBS, LENGTHS, NAV, OPENING, PARTY, PERKS, RHYTHM, RUNES, SHAPES, SINK, SIPHON, STATUS, STORM, STRUCT, SURFACE, TIDE, TIRED, WEAR, WEATHER } from './config';
 import { WAVE_TIMES } from './waves';
 
 export interface Tunable {
@@ -81,6 +81,11 @@ table('damage', 'Damage & healing', T(DAMAGE));
 table('gear', 'Damage & healing', T(GEAR));
 table('combat', 'Damage & healing', T(COMBAT));
 table('friendly', 'Friendly fire', T(FRIENDLY), undefined, [0, 2, 0.05]);
+table('party', 'Playing together', T(PARTY), undefined, [0, 2, 0.05]);
+table('tide', 'Tide stone', T(TIDE), ['on'], [0, 1, 1]);
+table('tide', 'Tide stone', T(TIDE), ['harm'], [0, 1, 0.05]);
+table('tide', 'Tide stone', T(TIDE), ['more'], [1, 4, 0.1]);
+table('tide', 'Tide stone', T(TIDE), ['turns'], [0, 10, 0.5]);
 table('status', 'Statuses', T(STATUS));
 table('shapes', 'Spell shapes', T(SHAPES));
 table('casting', 'Concentration & Bindings', T(CASTING));

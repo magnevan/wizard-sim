@@ -242,6 +242,8 @@ export interface Seats {
   /** Concentration now (the max is concMax; structures.ts and hit.ts drain it, cast.ts regains it). */
   conc: Float64Array;
   /** Bindings cooling down: ticks left per slot (MAX_BIND per seat; 0 = none), and how many things the seat held last tick (structures.ts tickBindings). */
+  /** The tide stone (tide.ts): 1 turned on, and the ticks until it turns. */
+  tide: Uint8Array; tideT: Int32Array;
   bindCool: Int32Array; bindHeld: Uint8Array;
   /** Disruption landed on a wielder not yet taken as a weapon use (held.ts disruptSeat): beams land a little a tick. */
   useDebt: Float64Array;
@@ -1174,7 +1176,7 @@ function seats(n: number): Seats {
     weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), useDebt: f64(n), owe: u8(n * QUEUE_MAX), fought: i32(n), noBlink: i32(n),
     guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
-    specT: i32(n), hopT: i32(n), hopCd: i32(n), used: u8(n),
+    specT: i32(n), hopT: i32(n), hopCd: i32(n), used: u8(n), tide: u8(n), tideT: i32(n),
   };
 }
 function missiles(n: number): Missiles {

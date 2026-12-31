@@ -277,6 +277,22 @@ export const COMBAT = {
  */
 export const FRIENDLY = { damage: 1, push: 1, control: 1 };
 
+/**
+ * What a bigger party meets at the stops of the roads and the land stories (trip.ts). `crowd`: enemies each friend brings, as
+ * a share of those a stop has for one wizard; 0, or a share that comes to fewer, is a round of the stop's `more` list, two or three.
+ * `health`: the share of their own health that the big ones and the leaders have on top for each friend.
+ * why: design/2026-12-31-more-enemies-for-a-friend
+ */
+export const PARTY = { crowd: 0, health: 0 };
+
+/**
+ * The tide stone, a trial (tide.ts): while `on` is 1 every wizard carries one, and turns it on and off by its chip on the HUD.
+ * Turned on, what they do to enemies deals `harm` of its damage, and their Water and Cold fill, chill and shove `more` times as
+ * much. A turn takes `turns` s, so nobody stuns with it on and strikes with it off.
+ * why: design/2026-12-31-the-tide-stone
+ */
+export const TIDE = { on: 0, harm: 0.5, more: 1.5, turns: 3 };
+
 /** How long floor surfaces last, in seconds. */
 export const SURFACE = {
   water: 20, ice: 16, fire: 12,

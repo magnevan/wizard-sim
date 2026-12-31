@@ -5,7 +5,7 @@
  * colour, one on a soldier in steel with a small helmet at its foot. (A buff of your own is among your Bindings, binding-rings.ts.) A click ends that ward or buff.
  * why: design/2026-12-29-the-screen-round-your-wizard
  */
-import { ARCHETYPES, BUFF_CLICK, EL, MAX_SEATS, N_EL, STRUCT, T, WARD, WARD_CLICK, allyClick, auraHolder, aurasOn, compile, elementName, holdsKing, isHaste, queueFromCounts, wardClickOn, wardsOn, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, BUFF_CLICK, EL, MAX_SEATS, N_EL, STRUCT, T, TIDE, TIDE_CLICK, WARD, WARD_CLICK, allyClick, auraHolder, aurasOn, compile, elementName, holdsKing, isHaste, queueFromCounts, tideHere, tideOn, tideTurning, wardClickOn, wardsOn, type World } from '@wizard-sim/sim';
 import * as X from './art/px';
 import { CLICK_REST, el as mk, img } from './hud-style';
 
@@ -16,7 +16,7 @@ export interface WardChip { click: number; seat: number; stone: boolean; els: nu
  * One buff you wear: which of them it is (its place on you, as BUFF_CLICK counts), whose, its spell's name, its elements (none:
  * Haste), and the share of its time left.
  */
-export interface BuffChip { click: typeof BUFF_CLICK; seat: number; n: number; title: string; els: number[]; left: number }
+export interface BuffChip { click: typeof BUFF_CLICK; seat: number; n: number; title: string; els: number[]; left: number; /** Your tide stone, which a click turns: on or off. */ tide?: 'on' | 'off' }
 type Chip = WardChip | BuffChip;
 const isBuff = (c: Chip): c is BuffChip => c.click === BUFF_CLICK;
 /** The last seconds of a buff, when its chip pulses. */
@@ -79,11 +79,18 @@ const named = (c: WardChip): string => {
 };
 const team = (seat: number): X.TeamPal => X.TEAMS[seat % X.TEAMS.length];
 
-/** What the row shows of seat i's: its wards, and the buffs friends gave it. */
-export const rowChips = (w: World, i: number): Chip[] => [...wardChips(w, i), ...buffChips(w, i).filter((c) => c.seat !== i)];
+/** Seat i's tide stone (sim tide.ts), while the match has one: its ring fills until it turns. */
+const tideChip = (w: World, i: number): BuffChip[] => {
+  if (!tideHere()) return [];
+  const on = tideOn(w, i), turning = tideTurning(w, i);
+  return [{ click: BUFF_CLICK, seat: i, n: TIDE_CLICK, title: 'Tide stone', els: [EL.water, EL.cold], left: turning ? 1 - turning : 1, tide: on ? 'on' : 'off' }];
+};
+/** What the row shows of seat i's: its tide stone, its wards, and the buffs friends gave it. */
+export const rowChips = (w: World, i: number): Chip[] => [...tideChip(w, i), ...wardChips(w, i), ...buffChips(w, i).filter((c) => c.seat !== i)];
 
 /** What the chip says under the pointer. */
 export function wardTip(c: Chip, you: number): string {
+  if (isBuff(c) && c.tide) return c.left < 1 ? `Tide stone turning ${c.tide === 'on' ? 'off' : 'on'} · click to stop it` : c.tide === 'on' ? `Tide stone on: ${Math.round(TIDE.harm * 100)} % damage, Water and Cold control ${Math.round((TIDE.more - 1) * 100)} % more · click to turn it off` : `Tide stone off · click to be the support: ${Math.round(TIDE.harm * 100)} % damage, Water and Cold control ${Math.round((TIDE.more - 1) * 100)} % more`;
   if (isBuff(c)) return `${c.title} on you${c.seat === you ? '' : ` from ${team(c.seat).name}`} · click to end it`;
   const n = named(c);
   if (c.click === WARD_CLICK.worn) return `${n} on you from ${team(c.seat).name} · click to end it`;
@@ -98,7 +105,7 @@ function helmet(): HTMLElement {
 }
 
 /** What a chip shows, but for a buff's time: two chips alike in this are the same one. */
-const same = (c: Chip): string => `${c.click}:${c.seat}:${isBuff(c) ? c.title : Number(c.stone)}:${c.els.join('+')}`;
+const same = (c: Chip): string => `${c.click}:${c.seat}:${isBuff(c) ? c.title + (c.tide ?? '') : Number(c.stone)}:${c.els.join('+')}`;
 
 export class WardChips {
   readonly root = mk('div', 'wards');
@@ -126,15 +133,15 @@ export class WardChips {
     this.key = key; this.you = i; this.over = -1; this.tip.classList.remove('on');
     let x = 0, theirs = false, line = -1;
     this.chips = list.map((c, n) => {
-      if (!theirs && c.click !== WARD_CLICK.held) { theirs = true; if (after || n) { x += APART; line = x - APART / 2; } }
+      if (!theirs && c.click !== WARD_CLICK.held && !(isBuff(c) && c.tide)) { theirs = true; if (after || n) { x += APART; line = x - APART / 2; } }
       const face = mk('div', 'face');
       if (!isBuff(c)) face.innerHTML = `<svg viewBox="0 0 42 49"><path d="M21 2 39.5 7.500V24C39.500 36 31 43 21 47 11 43 2.500 36 2.500 24V7.500Z" fill="#2b1622" stroke="${c.seat === i ? '#d8c8bc' : wearerLight(c.seat)}" stroke-width="3"/></svg>`;
-      const e = mk('div', `wchip${isBuff(c) ? ' buff' : c.click === WARD_CLICK.worn ? ' worn' : ''}${c.els.length > 1 ? ' two' : ''}`, face);
+      const e = mk('div', `wchip${isBuff(c) ? ` buff${c.tide ? ` tide ${c.tide}` : ''}` : c.click === WARD_CLICK.worn ? ' worn' : ''}${c.els.length > 1 ? ' two' : ''}`, face);
       if (isBuff(c)) e.append(mk('div', 'time'));
       for (const icon of c.els.length ? c.els.slice(0, 2).map(elementName) : [isBuff(c) ? 'b-haste' : 'shield']) e.append(img(icon));
       if (c.seat !== i) e.style.setProperty('--team', wearerLight(c.seat));
       if (c.seat >= MAX_SEATS) e.append(helmet());
-      e.append(mk('div', 'x', '✕'));
+      e.append(mk('div', 'x', isBuff(c) && c.tide ? '' : '✕'));
       e.style.left = `${x + (PITCH - CHIP) / 2}px`;
       const at = { c, x, e };
       x += PITCH;
@@ -157,10 +164,12 @@ export class WardChips {
       if (!isBuff(c)) return;
       const q = Math.ceil(c.left * 100), e = this.chips[n].e;
       this.chips[n].c = c;
+      if (c.tide && n === this.over) { const says = wardTip(c, this.you); if (says !== this.tip.textContent) this.tip.textContent = says; } // (a click changes what the next one does)
       if (q === this.left[n]) return;
       this.left[n] = q;
       e.style.setProperty('--p', `${q}%`);
-      e.classList.toggle('last', c.left * STRUCT.auraTime <= LAST);
+      e.classList.toggle('last', !c.tide && c.left * STRUCT.auraTime <= LAST);
+      if (c.tide) { e.classList.toggle('turning', c.left < 1); e.lastElementChild!.textContent = c.left < 1 ? `${Math.ceil((1 - c.left) * TIDE.turns)}` : ''; } // (the seconds until it turns)
     });
   }
 

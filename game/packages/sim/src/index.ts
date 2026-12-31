@@ -167,3 +167,4 @@ export { HOMES, HOME_PHASE, VILLAGERS, folkDoes, folkDoors, folkLine, toldOf } f
 export { BYSTANDERS, CROWDS, CROWD_PHASE, ARVID, ESKIL, VIDAR_FOLK, RAGNA, SUN_PRIEST, FOLK, crowdDone, crowdLooks, crowdThings, isCrowded, opensNow, type CrowdThing } from './bystanders';
 export { TOWNSFOLK } from './townsfolk';
 export { HUNTER } from './hunter-tree';
+export { tideHere, tideOn, tideTurning } from './tide';

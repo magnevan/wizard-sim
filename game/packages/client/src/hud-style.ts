@@ -121,6 +121,7 @@ const CSS = `
 .wchip.buff.two img { top: 12px; }
 .wchip.buff img[src*='b-haste'] { filter: brightness(1.5); }
 .wchip.buff .x { inset: 4px; border-radius: 50%; line-height: 35px; }
+.wchip.tide.on { --rim: #6fd8ff; } .wchip.tide.on .face { background: #0f3b56; } .wchip.tide.off { --rim: #7d8a96; } .wchip.tide.off img { filter: grayscale(1) brightness(.8); } .wchip.tide.turning.off { --rim: #6fd8ff; } .wchip.tide.turning.on { --rim: #7d8a96; } .wchip.tide .x { background: #14425cd8; font-size: 20px; } .wchip.tide:not(.turning) .x { display: none; } .wchip.tide.turning .x { opacity: 1; } .wchip.tide.over .face { box-shadow: 0 0 0 2px #fff0c0; } .wchip.tide.over.off img { filter: grayscale(.3); }
 .wchip.buff.last { --rim: #fff0c0; }
 .wchip.buff.last .time { animation: ph-last .5s ease-in-out infinite alternate; }
 @keyframes ph-last { to { filter: brightness(1.5) drop-shadow(0 0 5px #d9a8ff); } }

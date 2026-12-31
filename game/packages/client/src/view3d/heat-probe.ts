@@ -4,6 +4,8 @@
  * - `time`: the card's milliseconds for one square of it (a timer query round the frame drawn with everything outside the square cut
  *   off), or for all of it, or for none of it (what a frame costs before its first pixel: the triangles, the full-screen copies).
  *   Kinds of thing can be left out of the drawing. The sun's shadow map is left as it is, since it has no place on the screen.
+ *   While the card has less to do than the processor sending it off, such a clock runs through its idling too, and one square is far
+ *   less work than a frame's worth of orders. So each timing follows some work of no use (`weigh`), and the frame lies ready when its turn comes.
  * - `paints`: how many times each pixel is painted, by everything or by one kind of thing.
  * - `owners`: which draw call painted each pixel last.
  *
@@ -49,6 +51,14 @@ const BIT = new THREE.ShaderMaterial({
   blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
   stencilWrite: true, stencilWriteMask: 0, stencilFunc: THREE.EqualStencilFunc,
 });
+/** Work of no use for the card, the same amount each time: what holds it while the frame behind it is sent off. */
+const WEIGHT = new THREE.ShaderMaterial({
+  vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: 'void main() { vec4 a = gl_FragCoord.xyxy * 0.01; for (int i = 0; i < 256; i++) a = fract(a.yzwx * a + 0.37); gl_FragColor = a; }',
+  depthTest: false, depthWrite: false, toneMapped: false, transparent: true, blending: THREE.AdditiveBlending,   // (added up, so that no card skips what the next one covers)
+});
+const WEIGHT_SIZE = 512;
+
 /** A half float's bits as the whole number 0 to 255 they stand for. */
 let whole: Uint8Array | null = null;
 
@@ -59,6 +69,10 @@ export class HeatProbe {
   draws: Draw[] = [];
   private gl: WebGL2RenderingContext;
   private ext: TimerExt | null;
+  /** How many times the useless work is drawn before each timing (weigh). */
+  weight = 0;
+  private scale: THREE.WebGLRenderTarget | null = null;
+  private ballast = new FullScreenQuad(WEIGHT);
   private pool: WebGLQuery[] = [];
   private pending: { q: WebGLQuery; done: (ms: number) => void; bad?: boolean }[] = [];
   private leave: ReadonlySet<string> = new Set();
@@ -125,6 +139,8 @@ export class HeatProbe {
     try {
       const q = ext && (this.pool.pop() ?? gl.createQuery());
       if (ext && q) {
+        // (three of them on a card that has run dry, so that it stays behind from here on)
+        this.load(this.pending.length ? this.weight : 3 * this.weight);
         gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
         try { run(); } finally { gl.endQuery(ext.TIME_ELAPSED_EXT); }
         this.pending.push({ q, done });
@@ -133,6 +149,22 @@ export class HeatProbe {
         wait(); const t0 = performance.now(); run(); wait(); done(performance.now() - t0);
       }
     } finally { this.leave = new Set(); }
+  }
+
+  /** Time the useless work alone, drawn `times` over. Only with `timers`. */
+  weigh(times: number, done: (ms: number) => void): void {
+    const { gl, ext } = this, q = ext && (this.pool.pop() ?? gl.createQuery());
+    if (!ext || !q) { done(NaN); return; }
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
+    try { this.load(times); } finally { gl.endQuery(ext.TIME_ELAPSED_EXT); }
+    this.pending.push({ q, done });
+  }
+
+  private load(times: number): void {
+    if (!times) return;
+    const R = this.view.renderer, keep = R.getRenderTarget();
+    this.scale ??= new THREE.WebGLRenderTarget(WEIGHT_SIZE, WEIGHT_SIZE, { depthBuffer: false });
+    prof.quietly(() => { R.setRenderTarget(this.scale); for (let i = 0; i < times; i++) this.ballast.render(R); R.setRenderTarget(keep); });
   }
 
   /** Timings asked for that the card hasn't answered. */
@@ -187,7 +219,7 @@ export class HeatProbe {
 
   /** Free the target and the queries, and let go of the renderer. Timings still under way are never handed out. */
   dispose(): void {
-    this.unhook(); this.target?.dispose(); this.quad.dispose(); this.kinds.clear();
+    this.unhook(); this.target?.dispose(); this.scale?.dispose(); this.quad.dispose(); this.ballast.dispose(); this.kinds.clear();
     for (const q of [...this.pool, ...this.pending.map((p) => p.q)]) this.gl.deleteQuery(q);
     this.pool = []; this.pending = [];
   }

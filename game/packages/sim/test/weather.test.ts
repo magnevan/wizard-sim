@@ -1,7 +1,7 @@
 /** World spells (weather.ts): calling one on Shift + Space, how weathers add up and use each other up, and what each of the nine does. */
 import { describe, expect, it } from 'vitest';
 import {
-  ARCH, BIND, BIND_CLICK, BTN, EL, FALL, KIND, MAX_SKIES, NO_INPUT, SURF, T, WEATHER, bindingsHeld, cellAt, createWorld, floorDisc, freeBindings, grow, hashWorld, leadOf, lostInSteam, pace,
+  ARCH, BIND, BIND_CLICK, BTN, EL, FALL, KIND, MAX_SKIES, NO_INPUT, SURF, T, WEATHER, aurasOn, bindingsHeld, cellAt, createWorld, floorDisc, freeBindings, grow, hashWorld, leadOf, lostInSteam, pace,
   restore, snapshot, soakOf, spawnEnemy, step, tickOf, type PlayerInput, type World,
 } from '../src/index';
 import { ignite } from '../src/hit';
@@ -21,9 +21,9 @@ const skies = (w: World): number => w.weather.owner.reduce((n, o) => n + (o >= 0
 describe('calling the weather', () => {
   it('comes after Shift and Space are held, for its runes and a Sigil, and gives the Sigil back when it ends', () => {
     const w = world(), free = freeBindings(w, 0);
-    queue(w, EL.water, EL.water);
+    queue(w, EL.sigil, EL.water, EL.water);
     run(w, T(WEATHER.cast) - 1, { buttons: BTN.world, moveX: 127 });
-    expect([skies(w), w.seats.queueLen[0]]).toEqual([0, 2]);
+    expect([skies(w), w.seats.queueLen[0]]).toEqual([0, 3]);
     run(w, 1, { buttons: BTN.world });
     expect([skies(w), w.seats.queueLen[0], runes(w, 0, EL.water), freeBindings(w, 0)]).toEqual([1, 0, 2, free - 1]);
     expect(bindingsHeld(w, 0)).toEqual([{ kind: BIND.weather, at: 0 }]);
@@ -33,29 +33,31 @@ describe('calling the weather', () => {
     expect(freeBindings(w, 0)).toBe(free);
   });
   it('holds you where you stand, once it is no tap', () => {
-    const w = world(); queue(w, EL.water);
+    const w = world(); queue(w, EL.water, EL.sigil);
     run(w, T(WEATHER.tap) + 20, { buttons: BTN.world, moveX: 127 });
     const x = w.bodies.x[0];
     run(w, 30, { buttons: BTN.world, moveX: 127 });
     expect(Math.abs(w.bodies.x[0] - x)).toBeLessThan(0.05);
   });
   it('is Self on a tap, and keeps the runes when it is let go of half-way', () => {
-    const w = world(); queue(w, EL.water);
-    run(w, 5, { buttons: BTN.world }); run(w, 20);
-    expect([skies(w), w.seats.queueLen[0], w.bodies.wet[0] > 0]).toEqual([0, 0, true]);
-    const v = world(); queue(v, EL.water);
+    const w = world(); queue(w, EL.sigil, EL.water);
+    run(w, 5, { buttons: BTN.world }); expect(w.seats.queueLen[0]).toBe(2); run(w, 20);
+    expect([skies(w), w.seats.queueLen[0], aurasOn(w, 0).length]).toEqual([0, 0, 1]);
+    const v = world(); queue(v, EL.sigil, EL.water);
     run(v, 60, { buttons: BTN.world }); run(v, 20);
-    expect([skies(v), v.seats.queueLen[0]]).toEqual([0, 1]);
+    expect([skies(v), v.seats.queueLen[0]]).toEqual([0, 2]);
   });
   it('costs the runes when a stun breaks it', () => {
-    const w = world(); queue(w, EL.water);
+    const w = world(); queue(w, EL.sigil, EL.water);
     run(w, 60, { buttons: BTN.world }); w.bodies.stun[0] = 10; run(w, 1, { buttons: BTN.world });
     expect([skies(w), w.seats.queueLen[0]]).toEqual([0, 0]);
   });
-  it('is Self at once with Shield or Sigil in it', () => {
-    const w = world(); queue(w, EL.shield);
-    run(w, 1, { buttons: BTN.world }); run(w, 15, { buttons: BTN.world });
-    expect([skies(w), w.seats.queueLen[0]]).toEqual([0, 0]);
+  it('is Self at once with no Sigil or with nothing but it, or with a Shield', () => {
+    for (const q of [[EL.water], [EL.sigil], [EL.sigil, EL.shield]]) {
+      const w = world(); queue(w, ...q);
+      run(w, T(WEATHER.cast) + 5, { buttons: BTN.world });
+      expect([skies(w), w.seats.queueLen[0]], q.join()).toEqual([0, 0]);
+    }
   });
   it('is called off by a double-tap of Sigil when nothing else holds one, the oldest first', () => {
     const w = world(); callSky(w, 0, els({ water: 2 })); run(w, 30); callSky(w, 0, els({ lightning: 1 }));

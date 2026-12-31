@@ -376,12 +376,7 @@ export function fireSpell(w: World, src: number, spec: SpellSpec, face: number, 
     case 'self': selfHit(w, src, spec, ex.on ?? src); break;
     case 'blink': {
       // To the cursor (tx, ty), or the nearest free spot short of it.
-      const r = b.r[src];
-      let nx = Math.max(-w.dims.w / 2 + r, Math.min(w.dims.w / 2 - r, tx));
-      let ny = Math.max(-w.dims.h / 2 + r, Math.min(w.dims.h / 2 - r, ty));
-      const free = thornsClip(w, x, y, nx, ny); // (not over a ring of thorns)
-      nx = x + (nx - x) * free; ny = y + (ny - y) * free;
-      [nx, ny] = freeSpot(w, src, nx, ny);
+      const [nx, ny] = blinkLands(w, src, tx, ty);
       w.events.push({ tick: w.clock[0], kind: 'blink', who: src, x, y, x2: nx, y2: ny });
       b.x[src] = nx; b.y[src] = ny;
       b.heldBy[src] = -1; // out of a grabber's claws, however short the way (enemies.ts grab)
@@ -420,6 +415,14 @@ function healStrike(w: World, src: number, spec: SpellSpec, p: Payload, x: numbe
     done.push(next);
     x = b.x[next]; y = b.y[next];
   }
+}
+
+/** Where a Blink of body src aimed at (tx, ty) lands: there, or the nearest free spot short of it, inside the room and not over a ring of thorns. */
+export function blinkLands(w: World, src: number, tx: number, ty: number): [number, number] {
+  const b = w.bodies, x = b.x[src], y = b.y[src], r = b.r[src];
+  const nx = Math.max(-w.dims.w / 2 + r, Math.min(w.dims.w / 2 - r, tx)), ny = Math.max(-w.dims.h / 2 + r, Math.min(w.dims.h / 2 - r, ty));
+  const free = thornsClip(w, x, y, nx, ny);
+  return freeSpot(w, src, x + (nx - x) * free, y + (ny - y) * free);
 }
 
 /** (nx, ny), or the nearest spot short of it, on the way from body src, that it can stand on. */

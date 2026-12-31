@@ -800,6 +800,7 @@ export class Standins {
           break;
         }
         case 'back': this.blink.back(B, r, age); break;
+        case 'ghost': this.blink.ghost(B, r, age); break;
         case 'blink': {
           if (this.drawnElsewhere(r)) break;   // the Spark guard's Retreat (guards.ts sparkGround)
           if (!this.standin.shield) { this.blink.draw(B, r, age); break; }

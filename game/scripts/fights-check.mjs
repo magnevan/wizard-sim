@@ -161,6 +161,24 @@ async function alone() {
   await p.waitForFunction(() => localStorage.getItem('wizard-sim-fights-unsent') === '[]', { timeout: 30000, polling: 100 }).catch(() => fail('the unsent rating was not sent on the next visit'));
   await until('1 of ');
   await still('list-after');
+  // the same fight again by a trial's rules: picked on the list, on from the next go, and said on the sign
+  const sign = () => p.evaluate(() => document.querySelector('.cf-sign span')?.textContent ?? '');
+  await press('Both');
+  await still('trial');
+  await press(label);
+  await p.waitForFunction(() => document.querySelector('.cf-sign span')?.textContent.endsWith('(trial: Both)'), { timeout: 60000, polling: 100 }).catch(async () => fail(`the trial is not on: ${await sign()}`));
+  await press('List');
+  await press("Today's");
+  await press('Back to the fight');
+  if (!/trial: Both/.test(await sign())) fail('the go that was on changed its rules');
+  await press('List');
+  await press(label);
+  await p.waitForFunction((n) => document.querySelector('.cf-sign span')?.textContent === n, { timeout: 60000, polling: 100 }, label).catch(async () => fail(`today's rules did not come back: ${await sign()}`));
+  await press('List');
+  await press('Both');
+  await press(label);
+  await p.waitForFunction(() => document.querySelector('.cf-sign span')?.textContent.endsWith('(trial: Both)'), { timeout: 60000, polling: 100 });
+  await press('List');
   const after = posted.length;
   // another scenario, picked in the Esc menu, takes the list off the screen
   const showing = () => p.evaluate(() => getComputedStyle(document.querySelector('.cf')).display !== 'none');
@@ -174,6 +192,8 @@ async function alone() {
   await new Promise((r) => setTimeout(r, 4000));
   if (await showing()) fail('the list of fights stayed up on the practice ground');
   await still('left');
+  const kept = await p.evaluate(async () => (await window.wizardSim.log.file(false)).legs.at(-1).tunes.at(-1)?.map ?? {});
+  if (Object.keys(kept).length) fail(`the trial went along out of the room: ${JSON.stringify(kept)}`);
   if (posted.length !== after) fail('leaving sent something');
   const r = JSON.parse(gunzipSync(Buffer.from(posted.at(-1).log, 'base64')).toString('utf8'));
   if (posted.length !== 2 || posted[0].id !== posted[1].id) fail(`${posted.length} posts, not the same report twice`);

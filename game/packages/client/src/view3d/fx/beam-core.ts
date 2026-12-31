@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type { V3 } from './math';
 import { AIM_GLSL } from './aim-trail';
 import type { HeightAt } from './decal';
+import type { Ground } from './fluid';
 import type { SpellLights } from './lights';
 
 /**
@@ -149,6 +150,8 @@ export interface BeamFrame {
   t: number; age: number;
   /** Runes (1..5); whether something stops it, and how strongly its impact shows (0..1). */
   n: number; hit: boolean; hitOn: number;
+  /** What stops it is a wall or a shield, not a body (told of a Fire beam). */
+  walled: boolean;
   /** Phases (phase.ts): on (1 while it runs, falling to 0 as it stops), grow (0..1 as it reaches out), after (0..1 over the linger once stopped). */
   on: number; grow: number; after: number;
   /** The line: from the staff (a) to its end (b), len u long; the floor under the caster. */
@@ -164,7 +167,9 @@ export interface BeamFrame {
 }
 
 /** A look's own drawing beside the line, once per slot: shown only while the beam wears it. */
-export interface BeamParts { group: THREE.Object3D; update(f: BeamFrame): void; dispose(): void }
+export interface BeamParts { group: THREE.Object3D; update(f: BeamFrame): void; dispose(): void;
+  /** What it feeds the live fluid this frame (fluid.ts), if anything. */
+  air?: readonly Ground[] }
 
 /** A carried element's look. */
 export interface BeamLookDef {

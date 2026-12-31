@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
-import { MAX_SEATS } from '@wizard-sim/sim';
+import { ARCH, MAX_SEATS, createWorld, devSpawnEnemy } from '@wizard-sim/sim';
+import { endsAtWall } from '../src/view3d/fx/arcane';
 import { FluidCasts } from '../src/view3d/fx/fluid-casts';
 import { FluidFlame, type Ground } from '../src/view3d/fx/fluid';
 
@@ -63,4 +64,39 @@ it('of many auras two move their air each frame, in turns, and none loses time; 
     expect(most).toBe(2);
     for (const s of time) expect(s).toBeGreaterThanOrEqual(frames / 60 - 1e-6);
   }
+});
+
+it('a beam\'s fire burns in small boxes of its own, and its old hit burns out while a new one starts', () => {
+  type Held = { flame: FluidFlame | null; aura: Ground | null; x: number };
+  const f = new FluidCasts(new THREE.Scene(), () => 0) as unknown as Omit<FluidCasts, 'casts'> & { casts: Map<string, Held>; dt: number };
+  const w = createWorld(7, 1), foe = devSpawnEnemy(w, ARCH.swarmer, 5, 0);
+  const hit = (x: number, spot: 0 | 1, z = 0): Ground => ({ at: null, x: x + 1.8, z, spot, emits: [{ a: [x - 1, 1, z], b: [x, 1, z], r: 0.3, hot: 1, v: [20, 0, 0] }] });
+  const frame = (t: number, air: Ground): void => { f.update(w, t, [], undefined, undefined, new Map([[0, [air]]])); f.dt = 1 / 60; f.step(blind); };
+  frame(1, hit(w.bodies.x[foe], 0));
+  const first = f.casts.get('0firebeam0')!;
+  expect(first.flame!.size).toBe('small');
+  frame(1.02, hit(-9, 1));
+  expect(f.casts.get('0firebeam1')!.x).toBeCloseTo(-7.2);
+  expect(first.flame!.busy).toBe(true);
+  expect(first.aura).toBeNull();
+  f.dispose();
+});
+
+it('a beam\'s torn fire flies on by as much as each frame\'s own speed, however long its box has burned', () => {
+  const f = new FluidFlame('small'), S = (f as unknown as { S: Record<'uEmRun', { value: THREE.Vector4[] }> }).S;
+  const step = (x: number, torn = true): void => f.step(blind, 0.02, null, null, [], 0, 'fire', { at: null, x: 0, z: 0, emits: [{ a: [0, 1, 0], b: [1, 1, 0], r: 0.3, hot: 1, v: [x, 0, 0], torn }] });
+  for (let i = 0; i < 500; i++) step(20);
+  const was = S.uEmRun.value[0].x;
+  step(-20);
+  expect(S.uEmRun.value[0].x - was).toBeCloseTo(-0.32);
+  f.step(blind, 0.02, null, null, [], 0, 'fire');
+  expect(S.uEmRun.value[0].length()).toBe(0);
+  f.dispose();
+});
+
+it('a beam is stopped by a wall where no body but its own caster stands', () => {
+  const w = createWorld(7, 1), foe = devSpawnEnemy(w, ARCH.swarmer, 5, 0), { x, y } = w.bodies;
+  const ends = (ex: number, ey: number): boolean => endsAtWall(w, { slot: 0, n: 2, age: 1, x: x[0], z: y[0], ang: Math.atan2(ey - y[0], ex - x[0]), reach: Math.hypot(ex - x[0], ey - y[0]), hit: true, el: 1, el2: -1, n2: 0, share2: 0 });
+  expect(ends(x[foe] - 0.3, y[foe])).toBe(false);
+  expect(ends(x[0] - 1, y[0])).toBe(true);
 });

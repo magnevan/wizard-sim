@@ -1,8 +1,8 @@
 /**
  * Fire carried on Arcane's beam (Arcane + Fire): a fire beam, not an Arcane beam with fire on it. Concept
  * docs/reference/spell-concepts/beams/beam-fire-1.jpg, ideas 1 and 3: a welding jet of flame with Arcane's pulses kept as
- * white-hot surges. The jet is a ray-marched volume of burning gas (FireVolume), Fire's own material, with dark smoke
- * rising off it. why: code/2026-12-02-carried-beams
+ * white-hot surges. The jet is beam-jet.ts, with dark smoke rising off it; the volume of burning gas here (FireVolume) is
+ * Fire as the lesser element on another's beam (beam-mix.ts). why: code/2026-12-02-carried-beams
  *
  * The model for the other carried elements (beam-steam.ts, beam-water.ts, beam-cold.ts, beam-lightning.ts): a BeamLookDef
  * with its colours (pal), its own line shader (LINE_HEAD + look()) and its parts.
@@ -13,10 +13,12 @@ import { FIRE_TEX, SHEET_GLSL } from './fire-sheets';
 import { DEPTH, HASH, JET_GAS_RAMP, MARCH, NOISE } from './glsl';
 import { ParticleBatch, premulMaterial, streamMotion } from './particles';
 import { FX_U } from './stage';
+import { FRONT, FireJet } from './beam-jet';
+import type { Ground } from './fluid';
 
 // ---- the line -----------------------------------------------------------------------------------------------------
 
-/** No line: the jet is the gas volume below. */
+/** No line: the jet draws its own (beam-jet.ts). */
 const LINE = /* glsl */ `${LINE_HEAD}
 vec4 look(float along, float across, float len) { return vec4(0.0); }`;
 
@@ -244,7 +246,7 @@ void main() {
   fxColor = vec4(colr, acc);
 }`;
 
-/** The jet's volume: one draw (a box's back faces, placed along the beam by uniforms). */
+/** The gas as a volume: one draw (a box's back faces, placed along the beam by uniforms). */
 export class FireVolume {
   readonly mesh: THREE.Mesh;
   readonly u = {
@@ -285,29 +287,32 @@ export class FireVolume {
 
 class FireParts implements BeamParts {
   readonly group = new THREE.Group();
-  private gas = new FireVolume();
+  private jet: FireJet;
+  air: readonly Ground[] = [];
   private flameSmoke: ParticleBatch;
   private FW = { uFlameW: { value: 1 } };
 
   constructor(ctx: BeamPartsCtx) {
     this.flameSmoke = new ParticleBatch({ motion: FLAME_SMOKE, look: LOOK_FLAME_SMOKE, cap: Math.ceil(FLAME_RATE.smoke(5) * FLAME_RATE.smokeLife) + 2, order: 2, soft: 0.3, uniforms: { ...ctx.U, ...this.FW, uRate: { value: 1 }, uLife: { value: FLAME_RATE.smokeLife }, uSheet: { value: FIRE_TEX.smokeburn } } });
     this.flameSmoke.u.uSeed.value = ctx.seed + 1;
-    this.group.add(this.flameSmoke.mesh, this.gas.mesh);
+    this.jet = new FireJet(ctx.seed + 2);
+    this.group.add(this.flameSmoke.mesh, this.jet.group);
   }
 
   update(f: BeamFrame): void {
     this.FW.uFlameW.value = (0.8 + 0.1 * f.n) * beamGirth(f.n);
     this.flameSmoke.u.uRate.value = FLAME_RATE.smoke(f.n);
-    this.gas.update(f);
+    this.jet.update(f);
+    this.air = this.jet.air;
   }
 
-  dispose(): void { this.flameSmoke.dispose(); this.gas.dispose(); }
+  dispose(): void { this.flameSmoke.dispose(); this.jet.dispose(); }
 }
 
 export const FIRE_BEAM: BeamLookDef = {
   name: 'fire',
   built: true,
-  front: FRONT_V,
+  front: FRONT,
   // Fire's card: white-yellow through orange to deep red, near-black soot; embers rise and live longer
   pal: {
     spH: [4.4, 2.9, 0.9], spC: [1.5, 0.22, 0.04],

@@ -195,6 +195,8 @@ function keep(id, run, from, r) {
   }
 }
 
+/** Jobs whose last try to get ready failed: the others go first. */
+const aside = new Set();
 /** Runs what is left of a job. Returns why it had to stop for now, or null when the job is over. */
 async function work(id) {
   const job = readJson(at('jobs', `${id}.json`)), needed = [...new Set(Object.values(job.builds))];
@@ -218,7 +220,7 @@ async function work(id) {
         const dists = {}; for (const n of distsOf(run)) dists[n] = await dist(job.builds[n], needed);
         await checkout(job.builds[run.at]);
         args = run.run.map((a) => a.replace(/\{([a-z0-9-]+)\}/g, (_, n) => dists[n]));
-      } catch (e) { if (e instanceof Later) return back(e.message); log(`${id}: ${e.message}`); put(id, { ...resultOf(id), state: 'waiting', why: scrub(e.message.split('\n')[0], homedir()), trouble: e.message }); return e.message.split('\n')[0]; }
+      } catch (e) { if (e instanceof Later) return back(e.message); aside.add(id); log(`${id}: ${e.message}`); put(id, { ...resultOf(id), state: 'waiting', why: scrub(e.message.split('\n')[0], homedir()), trouble: e.message }); return e.message.split('\n')[0]; }
       put(id, { ...resultOf(id), why: `run ${r.runs.length + 1} of ${r.of} began at ${now().slice(11, 16)} UTC` }); sync(); // (so that others can follow it)
       if (!resultOf(id)) return null;
       const still = await look(); // (a build leaves the processor warm and busy for a moment)
@@ -249,7 +251,7 @@ try {
     startWatch();
     await sweep(); // (what a runner that was ended left running)
     let last = Date.now();
-    for (let id; (id = waiting()[0]);) {
+    for (let id; (id = waiting().find((i) => !aside.has(i)) ?? waiting()[0]);) {
       const free = (() => { const s = statfsSync(HOME); return (s.bavail * s.bsize) / 2 ** 30; })();
       if (free < FREE_GB) { log(`only ${free.toFixed(1)} GB free: nothing runs`); break; }
       const why = await work(id);
@@ -257,6 +259,8 @@ try {
       if (Date.now() - BORN > 24 * 36e5) break; // (a fresh one starts within minutes; the task's own limit would cut a run off)
       sync();
       if (!why) continue;
+      // (it goes on at once with the next job, or after a minute with this one again; the laptop is free, and its screen stays on)
+      if (aside.has(id) && why === resultOf(id)?.trouble?.split('\n')[0]) { if (waiting().every((i) => aside.has(i))) { aside.clear(); await wait(LOOK_S * 6e3); } continue; }
       rmSync(at('testing'), { force: true });
       log(`not now: ${why}`); say(`${waiting().length} waiting. They start when you have used the laptop and then left it alone for 3 minutes.`);
       // It stays while anything waits, and has asked Windows to leave the screen on: started after somebody left, it could find it off.

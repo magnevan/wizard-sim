@@ -96,6 +96,11 @@ test('a job still runs when its branch was deleted while it waited', () => {
   spawnSync(process.execPath, [join(HERE, 'runner.mjs'), other], { env, timeout: 60e3 });
   assert.match(queue('show', id).stdout, /done, 1 of 1/);
 });
+test('a job that can\'t be got ready lets the others go first, and fails after three tries', () => {
+  writeFileSync(join(REPO, 'game/scripts/build.mjs'), 'process.exit(1);'); const broken = commit('no build'); git('push', '-q', 'origin', 'HEAD:refs/heads/broken'); git('fetch', '-q'); git('reset', '-q', '--hard', NEW);
+  const bad = add({ ...timed, builds: { old: broken, new: broken } }), good = add(slow); runner();
+  assert.match(queue('show', good).stdout, /done, 1 of 1/); assert.match(queue('show', bad).stdout, /failed, 0 of 2 runs[^]*3 tries[^]*npm run build/);
+});
 test('a script that fails ends its job, with what it printed', () => {
   const id = add({ ...timed, rounds: 1, steps: [{ at: 'new', run: ['scripts/time.mjs', 'no-such-folder'] }] }); runner();
   assert.match(queue('show', id).stdout, /failed, 1 of 1 runs[^]*exit code 1[^]*no-such-folder/);

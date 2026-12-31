@@ -27,6 +27,8 @@ import { WavePanel } from '../wave-panel';
 import { roomView } from '../room-views';
 import { edgeMarks, paintMarks, type EdgeCamera, type EdgeMark } from '../edge-marks-core';
 import { HudMarks, overBar, overHead } from './hud-marks';
+import { Ruler } from '../ruler';
+import { optOn } from '../dev-options';
 import { FriendRunes } from '../friend-runes';
 import { SelfMarks } from '../self-marks';
 import type { Camera3D } from './camera3d';
@@ -56,6 +58,8 @@ export class Hud3D {
   readonly pack: PackPanel;
   /** How rested you are, on the roads (DOM). */
   readonly rest: RestBar;
+  /** Distances in u over the fight (Tools panel). */
+  private readonly ruler: Ruler;
   /** How long a queued spell still waits, round the cursor (DOM). */
   readonly wait: WaitRing;
   /** What each friend has queued, over their health bar (DOM). */
@@ -109,6 +113,7 @@ export class Hud3D {
     canvas.after(this.edge);
     canvas.before(this.night);
     this.friends = new FriendRunes(canvas.parentElement!); // (under the panels)
+    this.ruler = new Ruler(canvas.parentElement!); // (under your own bars and the panels)
     this.self = new SelfMarks(canvas.parentElement!);
     this.marks.over = (s) => (s === this.marks.own ? Math.max(0, this.self.room / this.base - 6) : this.friends.room[s] / this.base);
     this.paint = new PaintedHud(canvas.parentElement!);
@@ -184,6 +189,7 @@ export class Hud3D {
     const me = this.seat, [mx, my] = at(me), feet = toHud(mx, my, 0), seen = w.bodies.kind[me] > 0 && feet.x > 0 && feet.x < this.hudW && feet.y > 0 && feet.y < this.hudH, head = overHead(w, me, { at, toHud, lift: this.lift });
     this.marks.own = seen && this.paint.rect.shown ? me : -1;
     this.marks.draw(c, w, { at, toHud, lift: this.lift }, t, ct);
+    this.ruler.update(optOn('ruler') && w.bodies.kind[me] > 0 ? { me: [mx, my], aim: this.cursor(w, me) } : null, (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y, g.z, false); });
     const play = { x0: 0, y0: 0, x1: this.sw, y1: this.sh - this.barRect().h };
     const bar = this.device.lies, block = bar ? { x0: bar.x, y0: bar.y, x1: bar.x + bar.w, y1: bar.y + bar.h } : this.paint.rect.shown ? this.paint.covers : undefined;
     const edgeCam: EdgeCamera = {
@@ -255,6 +261,9 @@ export class Hud3D {
     c.fillStyle = '#ffffff'; c.fillRect(px - 1, py - 1, 2, 2);
     c._fs = null;
   }
+
+  /** Where the mouse points on the map (sim u), for seat s's wizard (main3d sets it). */
+  cursor: (w: World, s: number) => [number, number] = (w, s) => [w.bodies.x[s], w.bodies.y[s]];
 
   /** How far off the ground body i hangs, u (View3D sets it). */
   lift: (i: number) => number = () => 0;

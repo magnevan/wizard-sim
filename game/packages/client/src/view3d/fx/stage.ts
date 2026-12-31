@@ -244,6 +244,13 @@ export class FxStage {
   noEffects = false;
   /** The picture's size against the canvas's pixels: below 1 draws into a smaller target, scaled up on output (the help preview). */
   resolution = 1;
+  /**
+   * Keep the picture in 4 bytes a sample (11, 11 and 10 bits of float) in place of 8: half the memory for the graphics card to go
+   * through at every blend and every smoothed edge. It has no alpha, so not for a picture that is cut out over the page.
+   * why: code/2026-12-31-the-picture-in-small-floats
+   */
+  compact = false;
+  private get kind(): { type: THREE.TextureDataType; format: THREE.PixelFormat } { return this.compact ? { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat } : { type: THREE.HalfFloatType, format: THREE.RGBAFormat }; }
   /** Scale the picture up by the nearest pixel, not smoothly: a picture made to match pixel art. Read when the target is made. */
   pixelated = false;
   /**
@@ -473,9 +480,9 @@ export class FxStage {
     const pr = renderer.getPixelRatio() * this.resolution;
     const size = box ? new THREE.Vector2(Math.max(1, Math.round(box.w * pr)), Math.max(1, Math.round(box.h * pr))) : renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(this.resolution).round();
     const mag = this.pixelated ? THREE.NearestFilter : THREE.LinearFilter;
-    if (!this.rt || this.rt.width !== size.x || this.rt.height !== size.y || this.rt.samples !== this.samples || this.rt.texture.magFilter !== mag) {
+    if (!this.rt || this.rt.width !== size.x || this.rt.height !== size.y || this.rt.samples !== this.samples || this.rt.texture.type !== this.kind.type || this.rt.texture.magFilter !== mag) {
       this.rt?.dispose();
-      this.rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: this.samples, magFilter: mag, depthTexture: new THREE.DepthTexture(size.x, size.y) });
+      this.rt = new THREE.WebGLRenderTarget(size.x, size.y, { ...this.kind, samples: this.samples, magFilter: mag, depthTexture: new THREE.DepthTexture(size.x, size.y) });
     }
     FX_U.uDepth.value = this.rt.depthTexture; FX_U.uRes.value.copy(size); FX_U.uNear.value = camera.near; FX_U.uFar.value = camera.far;
     if (this.hold && this.pending) {
@@ -556,10 +563,10 @@ export class FxStage {
     let src = this.rt;
     if (fx && this.distort.children.some((c) => c.visible && c.children.some((m) => m.visible))) {
       prof.begin('haze'); prof.gpuBegin('haze');
-      if (!this.rtOff || this.rtOff.width !== size.x || this.rtOff.height !== size.y || this.rtBent!.texture.magFilter !== mag) {
+      if (!this.rtOff || this.rtOff.width !== size.x || this.rtOff.height !== size.y || this.rtBent!.texture.type !== this.kind.type || this.rtBent!.texture.magFilter !== mag) {
         this.rtOff?.dispose(); this.rtBent?.dispose();
         this.rtOff = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
-        this.rtBent = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false, magFilter: mag });
+        this.rtBent = new THREE.WebGLRenderTarget(size.x, size.y, { ...this.kind, depthBuffer: false, magFilter: mag });
       }
       const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
       renderer.setRenderTarget(this.rtOff); renderer.setClearColor(0x000000, 0); renderer.clear();
@@ -577,9 +584,9 @@ export class FxStage {
   }
 
   private copyScene(renderer: THREE.WebGLRenderer, size: THREE.Vector2): THREE.Texture {
-    if (this.rtScene?.width !== size.x || this.rtScene.height !== size.y) {
+    if (this.rtScene?.width !== size.x || this.rtScene.height !== size.y || this.rtScene.texture.type !== this.kind.type) {
       this.rtScene?.dispose();
-      this.rtScene = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, depthBuffer: false });
+      this.rtScene = new THREE.WebGLRenderTarget(size.x, size.y, { ...this.kind, depthBuffer: false });
       renderer.initRenderTarget(this.rtScene);
     }
     renderer.copyTextureToTexture(this.rt!.texture, this.rtScene.texture);

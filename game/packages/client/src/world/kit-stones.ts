@@ -14,7 +14,7 @@
  */
 import { unpackStones, type Packed } from './stones-pack';
 import * as THREE from 'three';
-import { groundGlsl, setJointWeeds } from './kit-ground';
+import { groundGlsl, groundKindGlsl, setJointWeeds } from './kit-ground';
 import { STONE_STYLES } from './stone-styles';
 
 type Stone = { m: string; h: number; q: number[][]; r: number; c: number[]; t: number; a: number; b: number; w?: number; x?: number; k?: number };
@@ -548,10 +548,11 @@ ${STONE_STYLES[STONE_MATS[matId]]?.fray === 'sand' ? `      // windblown sand ly
 
 /**
  * The program key of a laid floor's code: its text, hashed, so floors whose code is the same share a program (five of the
- * weathered ones differ only in uniforms) and one whose code differs never does. why: code/2026-12-22-ground-programs
+ * weathered ones differ only in uniforms) and one whose code differs never does. Without the map's
+ * kind of ground (groundKey has it): this is taken once, as the floor's material is made. why: code/2026-12-22-ground-programs
  */
 export const stoneKey = (matId: number, declOnly = false): string => {
-  let h = 0; const s = stoneDecl(matId) + (declOnly ? '' : stoneFrag(matId));
+  let h = 0; const s = stoneDecl(matId).replace(groundKindGlsl(), '') + (declOnly ? '' : stoneFrag(matId));
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
 };

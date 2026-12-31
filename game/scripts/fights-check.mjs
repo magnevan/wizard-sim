@@ -38,6 +38,7 @@ async function looks() {
   await p.evaluateOnNewDocument(() => { window.__reportUrl = 'https://reports.test/in'; });
   const src = readFileSync(join(ROOT_DIR, 'packages/sim/src/challenges/index.ts'), 'utf8');
   const all = [...src.matchAll(/from '\.\/([a-z0-9-]+)'/g)].flatMap(([, f]) => [...readFileSync(join(ROOT_DIR, `packages/sim/src/challenges/${f}.ts`), 'utf8').matchAll(/id: '([a-z0-9-]+)'/g)].map((m) => m[1]));
+  for (const k of ['crowd', 'bows', 'knights', 'waves']) for (let n = 1; n <= 6; n++) all.push(`edge-${k}-${n}`); // (edge-1.ts puts its ids together)
   for (const f of args.includes('--fight') ? id.split(',') : all) {
     await p.goto('about:blank');
     await p.goto(`${ROOT}?timerloop=1&at=${f}#challenge`);
@@ -243,6 +244,7 @@ async function steps() {
   await still('step-lost');
   await p.keyboard.press('Enter');
   await until('won step 3, lost step 5'); await until('Next: A goblin crowd, step 4');
+  if (/edge should lie/.test(await p.evaluate(() => document.querySelector('.cf').innerText))) fail('the guess at the edge is told before it is found');
   await still('step-guess');
   await press('List'); await until('Fights to rate');
   await still('step-list');

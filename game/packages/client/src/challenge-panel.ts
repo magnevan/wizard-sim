@@ -5,7 +5,7 @@
 import { FEELINGS, ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { COULD, ChallengeRun, byTrial, FUN, WORDS_MAX, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type Could, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
-import { climb, climbText, kindsOf, wentAt, type Kind } from './challenge-steps';
+import { climb, climbText, kindsOf, nextStep, wentAt, type Kind } from './challenge-steps';
 import { BUILT, CHANGES, KEPT_NOTES, KEPT_RATINGS } from './fight-changes';
 import { fightLog, together, type FightNote } from './fight-log';
 import { BUILD_COMMIT } from './build-id';
@@ -240,14 +240,18 @@ export class ChallengePanel {
 
   /** The next one not rated yet; one made for another number of players only when they pick it. */
   private next(): Challenge | undefined {
-    const all = ratings(), { players } = this.host.who(), every = this.rounds().fit.flatMap((r) => r.fights), kinds = kindsOf(every);
-    // (one kind to its edge, then the next kind)
-    const here = kinds.findIndex((k) => k.of === this.run.fight?.step?.of), turn = here < 0 ? kinds : [...kinds.slice(here), ...kinds.slice(0, here)];
-    for (const k of turn) { const { next } = climb(all, k, players); if (next) return next; }
+    const all = ratings(), { players } = this.host.who(), every = this.rounds().fit.flatMap((r) => r.fights);
+    const step = nextStep(all, every, this.kind(this.run.fight), players, this.trial());
+    if (step) return step;
     const fights = every.filter((f) => !f.step), at = this.run.fight ? fights.indexOf(this.run.fight) : -1;
     const open = fights.filter((f) => !standing(all, f, players) && !byTrial(all, f, players));
     return open.find((f) => fights.indexOf(f) > at) ?? open[0];
   }
+
+  /** Which rules the next go is by ('' today's): the steps climbed by each are counted apart. */
+  private trial(): string { return (this.rules ?? rulesOn())?.id ?? ''; }
+  /** The kind this fight is a step of. */
+  private kind(f: Challenge | null): Kind | undefined { return f?.step && kindsOf(roundOf(f).fights).find((k) => k.of === f.step!.of); }
 
   private list(): Node[] {
     const all = ratings(), who = this.host.who(), { fit, other } = this.rounds(), fits = fit.flatMap((r) => r.fights), off = guessesOff(all, fits, who.players), next = this.next(), on = this.run.on && !!this.run.fight;
@@ -278,14 +282,17 @@ export class ChallengePanel {
 
   /** A kind of fight with a button for each of its steps, and what is known of it so far. */
   private steps(k: Kind): Node {
-    const all = ratings(), who = this.host.who(), { next } = climb(all, k, who.players), line = h('div', 'line steps');
+    const all = ratings(), who = this.host.who(), trial = this.trial(), { next } = climb(all, k, who.players, trial), line = h('div', 'line steps');
     const buttons = k.steps.map((f) => {
-      const went = wentAt(all, f, who.players), b = this.button(String(f.step!.n), () => this.play(f), `${went ?? ''}${f === next ? ' next' : ''}`);
+      const went = wentAt(all, f, who.players, trial), b = this.button(String(f.step!.n), () => this.play(f), `${went ?? ''}${f === next ? ' next' : ''}`);
       b.disabled = !who.leads;
       b.title = `${f.name}${went ? `: ${went}` : ''}`; b.setAttribute('aria-label', b.title);
       return b;
     });
-    line.append(h('span', 'of', k.of), ...buttons, h('span', 'known', climbText(all, k, who.players)));
+    line.append(h('span', 'of', k.of), ...buttons, h('span', 'known', climbText(all, k, who.players, trial)));
+    // (the log of the step rated last)
+    const last = all.filter((r) => k.steps.some((f) => f.id === r.id)).at(-1), of = last && k.steps.find((f) => f.id === last.id);
+    if (of) line.append(this.logButton(of));
     return line;
   }
 
@@ -293,7 +300,7 @@ export class ChallengePanel {
   private trials(): Node[] {
     if (this.host.who().players > 1) return [];
     const row = h('div', 'row trials'), says = h('p', 'dim'), all = [TODAY, ...TRIALS];
-    const buttons = all.map((t) => this.button(t.name, () => { this.rules = t; mark(); }));
+    const buttons = all.map((t) => this.button(t.name, () => { this.rules = t; if (this.run.ask === 'list' || this.run.fight?.step) this.draw(); else mark(); }));
     const mark = (): void => {
       const now = this.rules ?? rulesOn();
       all.forEach((t, k) => { buttons[k].classList.toggle('on', t === now); buttons[k].setAttribute('aria-pressed', String(t === now)); });
@@ -317,7 +324,7 @@ export class ChallengePanel {
       else if (e.kind === 'change') li.append(`The game changed: ${e.change.line}`);
       else {
         const r = e.kind === 'rating' ? e.rating : null, said = e.kind === 'rating' ? e.rating.words : e.note.words, n = e.since.length;
-        li.append(r ? `Rated${r.trial ? ` by trial rules (${trialNamed(r.trial)?.name ?? r.trial})` : ''}: ${r.looks ? `looks ${r.looks}, ` : ''}hard ${r.hard}, fun ${r.fun}${r.felt?.length ? `, felt ${r.felt.join(', ').toLowerCase()}` : ''}. ${wentText(r)}${r.players > 1 ? `, ${r.players} played` : ''}${r.setup === setup ? '' : '. The fight was set up differently then'}` : e.kind === 'note' && e.note.by !== 'the player' ? `Note by ${e.note.by}` : 'Note');
+        li.append(r ? `Rated${r.trial ? ` by trial rules (${trialNamed(r.trial)?.name ?? r.trial})` : ''}: ${r.looks ? `looks ${r.looks}, ` : ''}hard ${r.hard}, fun ${r.fun}${r.felt?.length ? `, felt ${r.felt.join(', ').toLowerCase()}` : ''}. ${wentText(r)}${r.could ? `. Could you have won it? ${COULD[r.could]}` : ''}${r.players > 1 ? `, ${r.players} played` : ''}${r.setup === setup ? '' : '. The fight was set up differently then'}` : e.kind === 'note' && e.note.by !== 'the player' ? `Note by ${e.note.by}` : 'Note');
         if (said) li.append(h('p', '', said));
         if (r?.why) li.append(h('p', '', `On the choice: ${r.why}`));
         if (n) li.append(h('p', 'dim', `${n} change${n === 1 ? '' : 's'} since`));
@@ -433,13 +440,15 @@ export class ChallengePanel {
       return b;
     });
     met.append(...buttons);
-    const row = h('div', 'row'), kind = kindsOf(roundOf(f).fights).find((k) => k.of === f.step?.of);
+    const row = h('div', 'row'), kind = this.kind(f), up = kind && climb(ratings(), kind, who.players, this.trial()).next;
     if (next && who.leads) row.append(this.button(`Next: ${next.name}`, () => this.play(next), 'main'));
     if (who.leads) row.append(this.button('Fight it again', () => this.play(f)));
     if (who.players === 1) row.append(this.button('Watch it back', () => this.watch()));
     row.append(this.logButton(f), this.button('List', () => this.toList()));
     return [
-      h('h2', '', f.name), ...this.made(), ...(kind ? [h('p', '', `${kind.of}: ${climbText(ratings(), kind, who.players)}`)] : []), table, h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`),
+      h('h2', '', f.name), ...this.made(), ...(kind ? [h('p', '', `${kind.of}: ${climbText(ratings(), kind, who.players, this.trial())}`)] : []), table,
+      // (the guess says where the edge of the whole kind should lie: told once it is found)
+      ...(up ? [] : [h('p', '', `The choice it was meant to force: ${g.choice}`), h('p', 'dim', `Why they thought so: ${g.why}`)]),
       // (all steps of a kind have one choice: asked of each it would only be in the way)
       ...(kind ? [] : [h('p', '', 'Did you face that choice?'), met, why]), ...this.trials(), row, ...(who.players > 1 && who.leads ? [h('p', 'dim', 'Give the others a moment to rate: the next fight begins for everybody.')] : []),
     ];

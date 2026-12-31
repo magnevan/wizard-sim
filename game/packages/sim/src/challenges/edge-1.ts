@@ -29,15 +29,15 @@ const BOWS = kind('A host of bows', 'edge-bows', [2, 2, 3, 4, 4, 5], { choice: '
 const KNIGHTS = kind('Dead knights', 'edge-knights', [2, 3, 4, 4, 5, 5], { choice: 'Break the skeletons first and dodge the knights meanwhile, or put all you have into a knight before he charges.', why: 'The user calls their charge threatening, and never rated them. The scripted wizard wins step 1 always, step 2 mostly and step 3 a third of the time. The edge should lie at step 3, and this is the kind that should feel unfair first.' },
   [1, 2, 3, 4, 6, 8].map((n) => [{ who: [...lines('dead knight', n, -12, 8, 4), ...lines('skeleton', 3 * n, -9, 12, 2.4)] }]));
 
-const WAVES = kind('Four waves', 'edge-waves', [2, 3, 3, 4, 4, 5], { choice: 'Finish those before you, or save your best runes for the next, who come after 12 s whatever you do.', why: 'The user said that waves, met with runes spent, would be harder than groups that come at once. The scripted wizard wins the first four steps mostly and the last seldom. The edge should lie at step 4 or 5.' },
+const WAVES = kind('Four waves', 'edge-waves', [2, 3, 3, 4, 4, 5], { choice: 'Finish those before you, or save your best runes for the next, who come 12 s after the last at the latest.', why: 'The user said that waves, met with runes spent, would be harder than groups that come at once. The scripted wizard wins the first four steps mostly and the last seldom. The edge should lie at step 4 or 5.' },
   ([[3, 1, 1], [4, 2, 1], [5, 2, 1], [6, 3, 1], [7, 3, 2], [9, 4, 2]] as const).map(([g, a, b]) => [
     { who: [...lines('goblin', g, -10.5, 9, 2.4), ...lines('brute', b, -12.5, 2, 4), ...lines('archer', a, -14, 4, 6)] },
     ...[1, 2, 3].map((q): Group => { const side = q % 2 ? 1 : -1; return { at: 12 * q, who: [...file('goblin', g, 23 * side, 2), ...file('brute', b, 24.5 * side, 4), ...file('archer', a, 26 * side, 5)] }; }),
   ]));
 
 /**
- * Four kinds of fight, each in six steps with a third more enemies in each, to find the hardest one a player can win. Everything but the
- * number of enemies stays the same from step to step. The room offers the next step by how the last one went (client challenge-steps.ts).
+ * Four kinds of fight, each in six steps with more enemies in each, to find the hardest one a player can win. The ground, the start
+ * and the kinds of enemy stay the same; the crowd's later steps have more of the strong among them. The room offers the next step by how the last one went (client challenge-steps.ts).
  * The names say the step, unlike those of other fights: the player climbs on purpose.
  * why: design/2026-12-31-find-the-edge-in-steps
  */

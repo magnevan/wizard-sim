@@ -69,7 +69,7 @@ try {
     if (!mine.length) continue;
     const g = f.guess, now = run.setupOf(f);
     console.log(`${f.id}${run.madeFor(f) === 2 ? ' (for two)' : ''}: guessed looks ${g.looks}, hard ${g.hard}, fun ${g.fun}`);
-    for (const r of mine) console.log(`  looks ${r.looks || '?'}, hard ${r.hard}, fun ${r.fun}; ${run.wentText(r)}${r.felt ? `; felt ${r.felt.join(', ').toLowerCase()}` : ''}; met the choice: ${r.met ?? 'not said'}${r.players > 1 ? `; ${r.players} played` : ''}${r.knew ? '; knew the guess' : ''}${r.cheats ? '; WITH CHEATS' : ''}${r.tuned ? `; ${r.tuned} knobs tuned` : ''}${r.trial ? `; TRIAL RULES: ${r.trial}` : ''}${r.setup === now ? '' : '; the fight has changed since'}  ${r.report}${r.words ? `\n    "${r.words.replace(/\n/g, '\n     ')}"` : ''}${r.why ? `\n    on the choice: "${r.why.replace(/\n/g, '\n     ')}"` : ''}`);
+    for (const r of mine) console.log(`  looks ${r.looks || '?'}, hard ${r.hard}, fun ${r.fun}; ${run.wentText(r)}${r.felt ? `; felt ${r.felt.join(', ').toLowerCase()}` : ''}${r.could ? `; could have won: ${r.could}` : ''}; met the choice: ${r.met ?? 'not said'}${r.players > 1 ? `; ${r.players} played` : ''}${r.knew ? '; knew the guess' : ''}${r.cheats ? '; WITH CHEATS' : ''}${r.tuned ? `; ${r.tuned} knobs tuned` : ''}${r.trial ? `; TRIAL RULES: ${r.trial}` : ''}${r.setup === now ? '' : '; the fight has changed since'}  ${r.report}${r.words ? `\n    "${r.words.replace(/\n/g, '\n     ')}"` : ''}${r.why ? `\n    on the choice: "${r.why.replace(/\n/g, '\n     ')}"` : ''}`);
   }
   for (const n of [1, 2]) {
     const off = run.guessesOff(list, sim.CHALLENGES, n), who = n === 1 ? 'one' : 'two', all = sim.CHALLENGES.filter((f) => run.madeFor(f) === n).length;

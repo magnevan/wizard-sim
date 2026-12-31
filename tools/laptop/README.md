@@ -1,0 +1,47 @@
+# Tests on the user's laptop, in a queue
+
+Some tests need the laptop's graphics card. Any session queues them here; the laptop fetches them when it is online, runs them one after another without a connection while nobody uses it, and sends the results when it is online again. No Claude session runs on the laptop for it. why: [code/2026-12-31-laptop-tests-wait-in-a-queue](../../docs/decisions/code/2026-12-31-laptop-tests-wait-in-a-queue.md)
+
+## Queue a job
+
+Push the commits first, then write the job and add it, from any clone:
+
+```json
+{
+  "title": "PR 1307: pixel cost before and after",
+  "builds": { "old": "c4db9358", "new": "claude/some-branch" },
+  "steps": [
+    { "at": "new", "run": ["scripts/pixel-cost.mjs", "builds", "{old}", "{new}"], "keep": ["shots/pixel-cost"] },
+    { "at": "new", "run": ["scripts/pixel-cost.mjs", "parts", "--dist", "{new}"], "minutes": 60 }
+  ],
+  "rounds": 2
+}
+```
+
+`node tools/laptop/queue.mjs add job.json` prints the job's id; then `list`, `show <id> [--to <dir>]` and `cancel <id>`.
+
+- **builds**: a name for each commit (a branch works too, and stands for its commit at that moment).
+- **steps**: `at` is the commit whose files the script is run from, in `game/`. `run` is one of the game's node scripts and its arguments. `{old}` becomes the folder with that commit's built client. `keep` names folders under `game/shots/` whose new pictures and data come back (up to 20 MB a job). `minutes` is when it is stopped (45).
+- **rounds** goes through all the steps again, so that before and after take turns.
+- **Several patches in one sitting:** queue a job for each. All that wait run back to back, and a build that two jobs share is made once. Compare each patch with the commit it was made from; if they stand on different versions of main, that is a different `old` for each.
+- A test that needs a file which an old commit lacks: commit it on top of the old one, on your branch, and queue that.
+
+**The branch is public**, so nothing private goes into a title or an argument. The laptop's home folder is taken out of what comes back.
+
+Nothing wakes your session when a result arrives: look back with `send_later`, further apart each time, and end the turn.
+
+## Read a result
+
+`show` prints each run's output, and `DISTURBED` with the reason when the laptop slept, ran on battery or shared its graphics card, after three tries. Don't draw conclusions from such a run. A touch of the mouse is told too, but isn't a reason to run again.
+
+## On the laptop
+
+`node tools/laptop/install.mjs` from a checkout sets it up: a folder beside the main checkout (`magicka-toy-queue`) and a Windows task that starts `runner.mjs` every 5 minutes. The runner keeps its own copy up to date from main.
+
+- It runs only on mains, after 3 minutes without a key or the mouse, when no other program draws much. When somebody comes back it stops its run within about half a minute and makes it again later.
+- While jobs run, Windows doesn't fall asleep by itself; closing the lid still puts it to sleep. No setting is changed.
+- `install.mjs pause`, `resume`, `status` (the last lines of its log) and `remove`.
+- It stops only programs it started, by their process id.
+- Disk: about 1.5 GB for its worktree and packages, and 200 MB for each of up to four builds. Under 8 GB free, nothing runs.
+
+Tests: `node --test tools/laptop/*.test.mjs`. `watch.ps1` (the look at the laptop) only runs on Windows: `node <folder>/runner/runner.mjs <folder> --dry` prints what it sees.

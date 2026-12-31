@@ -12,7 +12,7 @@
 //   - A worktree's copy of the main checkout's old .claude/worktree-leftovers (the app copies .claude in) is deleted.
 //   - Files in game/shots older than SHOT_DAYS, in every checkout, are deleted (render output, gitignored).
 //   - Headless Chrome profiles in Temp older than a day are deleted (ours and puppeteer's, left by killed runs).
-//   - The `clips` branch (game/scripts/clips.mjs: up to 200 MB, written anew each time) is left out of this clone's fetches.
+//   - The `clips` branch (game/scripts/clips.mjs: up to 200 MB) and the `laptop` one (tools/laptop), written anew each time, are left out of this clone's fetches.
 //   - It warns when C: has under WARN_GB free, and names dev servers running for over SERVER_HOURS.
 
 import { execFileSync, spawn } from 'node:child_process';
@@ -49,11 +49,11 @@ if (args.includes('--full')) {
   console.log('this worktree has every file again');
   process.exit(0);
 }
-// --- the clips branch stays out of the clone ---
-const FETCHED = ['--get-all', 'remote.origin.fetch'], NO_CLIPS = '^refs/heads/clips';
-if (tryGit(HERE, 'config', ...FETCHED)?.includes('refs/heads/*') && !tryGit(HERE, 'config', ...FETCHED).includes(NO_CLIPS)) {
-  if (DRY) console.log('would leave the clips branch out of fetches');
-  else { tryGit(HERE, 'config', '--add', 'remote.origin.fetch', NO_CLIPS); tryGit(HERE, 'update-ref', '-d', 'refs/remotes/origin/clips'); }
+// --- the clips and laptop branches stay out of the clone ---
+const FETCHED = ['--get-all', 'remote.origin.fetch'];
+for (const b of ['clips', 'laptop']) if (tryGit(HERE, 'config', ...FETCHED)?.includes('refs/heads/*') && !tryGit(HERE, 'config', ...FETCHED).split('\n').includes(`^refs/heads/${b}`)) {
+  if (DRY) console.log(`would leave the ${b} branch out of fetches`);
+  else { tryGit(HERE, 'config', '--add', 'remote.origin.fetch', `^refs/heads/${b}`); tryGit(HERE, 'update-ref', '-d', `refs/remotes/origin/${b}`); }
 }
 
 // --- the app's copy of the old leftovers in this worktree ---

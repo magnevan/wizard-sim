@@ -42,11 +42,12 @@ packages/
     hit.ts     what a hit does (damage, healing, statuses, wards, the wand, guards); walls.ts + structures.ts Shield and Sigil
     archetypes.ts, enemies.ts, nav.ts, waves.ts   enemies, their steering and the Tune panel's wave director
     survive.ts the Survive mode: its waves, the altar pick, the run's end; power-ups are per-seat stacks in world.run
+    stories/   what each land story shows the client and the tests: one file per story
     hands.ts, guards.ts   your hands' moves with nothing queued: the weapons, and the eight guards
   net/     @wizard-sim/net: LockstepSession and RollbackSession (what matches run) over a swappable unreliable Transport
            (loopback hub for tests; the client's WebRTC bus, BroadcastChannel and artifact room; Steam later)
   client/  @wizard-sim/client: Vite + three.js. The loop (main3d.ts, the one page: index.html), keyboard and gamepads ->
-           PlayerInput (input.ts, gamepad.ts), the 3D view (view3d/: view3d.ts reads the sim and never writes it; kit-scene.ts
+           PlayerInput (input.ts, gamepad.ts), the 3D view (view3d/: view3d.ts reads the sim and never writes it; stories/ one file per land story, in a list view3d.ts goes through; kit-scene.ts
            the room's kit scene, bodies.ts the characters, posed by art/model-pose.ts from content/assets/models/<slug>.glb
            + .json made by tools/sprites-3d/export.sh and export-made.mjs; spells3d.ts and fx/ the spell effects; hud3d.ts the HUD over it).
            The HUD's 2D parts: hud-core.ts reads the world for painted-hud.ts, self-marks.ts (health, Concentration and the queue at your own wizard), vital-numbers.ts (the same as numbers, beside the keys), device-panel.ts (a driven defence's bar) and prompt-panel.ts; the waves' panels wave-panel.ts, the marks at the screen's edge edge-marks-core.ts; a mode's banner and prompts are its RoomView (room-views.ts), so those files

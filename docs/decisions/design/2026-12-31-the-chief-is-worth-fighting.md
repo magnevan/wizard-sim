@@ -33,6 +33,6 @@ In the user's rated fights fun went up with the health lost, up to about a bar, 
 
 **What it costs.** More archers, which the user finds the hardest enemy there is. A party that chose to weaken the camp first still has a real last fight. The barn keeps its worth: the camp is half as full.
 
-**Found on the way.** He is the first who both slams and charges, and the shockwave of his last slam rolled again at the end of a charge, with no warning. It no longer does (`enemies.ts`). Before he runs he now leans into it.
+**Found on the way.** He is the first who both slams and charges, and the shockwave of his last slam rolled again at the end of a charge, with no warning. It no longer does (`enemies.ts`). He also sinks a little before he runs, but it hardly shows at the game camera; the strip on the ground is the warning.
 
 **Record.** `CHAIR` in `game/packages/sim/src/chair.ts` (`comes`, `winded`, `every`, `ahead`), `charge` of `chief` in `archetypes.ts`, `THINNED` in `trip.ts`. Tests: `chair.test.ts`, `barn.test.ts`.

@@ -99,7 +99,7 @@ How the two fight the same five fights (all but the gap; he once each, the scrip
 
 | | He | The scripted wizard |
 |---|---|---|
-| Blinks a fight, and how far | 1.6, 16 u | 0.7, 5 u |
+| Blinks a fight, and how far | 1.8, 15 u | 0.7, 5 u |
 | Attack spells a minute | 10 | 17 |
 | Runes in one | 2.3 | 1.4 |
 | Distance to the nearest enemy, median | 6.8 u | 4.4 u |
@@ -107,4 +107,4 @@ How the two fight the same five fights (all but the gap; he once each, the scrip
 
 Both begin with a ward and a big spell. Then he blinks right away from everybody and prepares the next big one, while the script stays among them and casts small ones.
 
-**So:** teach the scripted wizard the long Blink and the bigger, rarer spell, and see whether it then orders his rated fights better. Until then a reader is for fights that he has played.
+**Tried since:** the scripted wizard was [taught the long Blink and bigger, rarer spells](2026-12-30-a-wizard-that-thinks-ahead.md#after-fifteen-rated-fights). It orders his rated fights no better. So a reader is for fights that he has played, and the scripted wizard for what a fight asks for.

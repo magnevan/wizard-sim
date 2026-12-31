@@ -8,8 +8,9 @@ How to run it: `game/tools/wizard/README.md`. Why it is built this way: [the rec
 
 - **It works without rules for each enemy.** The wizard tries spells and ways to walk in a copy of the fight, looks up to three seconds ahead, and does the best.
 - **Skill levels come out in order.** Of 45 fights `new` wins none, `fair` 34, `good` 45 and `expert` 44. The four are guesses at such players, not measured from any.
-- **One level is fitted to the user.** Over the fights it was fitted on it loses about what he lost: 0.32 health bars a fight against 0.37.
+- **One level is fitted to the user** (numbers from before it was [refitted on 2026-12-31](#after-fifteen-rated-fights), here and in the tables up to there)**.** Over the fights it was fitted on it loses about what he lost: 0.32 health bars a fight against 0.37.
 - **It can't yet say which fight is harder than which.** On some fights it orders them better than the old script, on others worse, and the answer moves with every change to it.
+- **It can say what a fight asks for.** In six fights, a crowd punished it for having no big spells, and a gang in the open and six bows for having no ward ([below](#what-does-a-fight-ask-for)).
 - **Casting less is safer.** The expert held to 16 spells a minute instead of 41 loses less (0.16 against 0.23) and takes longer. Held to eight attack spells like the user's, it loses almost three times as much (0.66), but not at the slow pace (0.23).
 - **Storyboards show a reader what numbers don't:** that he gathers a group before he strikes, lines enemies up for a beam, and gets hurt when his ward has just run out.
 
@@ -177,6 +178,39 @@ So the rule that keeps a queue from holding extra runes also charges for prepari
 | Health he lost | 6 road packs, not fitted on | 0.66 | 0.60 | 0.77 |
 
 The old script was itself built from those six packs, so the last row favours it. The version before this one had 0.51, 0.07 and 0.37 for `player` with nearly the same average, so these numbers mostly show how little nine fights can tell. The user has one try at each fight, and a second could change the order. On the six packs `player` loses 0.29 on average, the old script 0.36 and the user 0.37, but a knight with eleven skeletons beats it in 4 of 10, where he lost 0.18.
+
+### After fifteen rated fights
+
+2026-12-31. `player` now Blinks as far as he does and dislikes small spells (`leap`, `room`, `big`, a longer `pause`). Fitted on how he plays, not on how he rated: his five plays against four or more tries at each of the same fights.
+
+| | He | Before | Now |
+| --- | --- | --- | --- |
+| Blinks a fight, and how far | 1.8, 15 u | 0.7, 5 u | 2.7, 16 u |
+| Attack spells a minute, and runes in one | 10, 2.3 | 17, 1.4 | 14, 1.7 |
+| Distance to the nearest enemy, median | 6.8 u | 4.3 u | 5.0 u |
+| Health bars lost, all fifteen fights | 0.41 | 0.29 | 0.32 |
+| Pairs in his order of hard, of fun (0.5 is chance) | | 0.56, 0.48 | 0.48, 0.51 |
+
+It fights more as he does, and orders his fights no better: with eight tries at each, both are at chance. The largest misses are the crowd on the turf (he: 1 for hard, 0.07 bars lost; it: 0.89), which he clears with one burst, and two stones on the field (he: 4 and 1.34 bars, his first rated fight; it: 0.13). His ratings also come from two sittings with other rules and more practice between them, and one rating a fight.
+
+## What does a fight ask for?
+
+Better than asking how hard a fight is: take a tool away and see in which fights it is missed. Then two runs of the same wizard are compared, so what it does unlike a person is in both. One flaw is left: when it thinks ahead, it still imagines casting the banned spells later on, so it may walk into what it can't get out of, and a missing tool can look more needed than it is. Health bars lost, a fall counted as one more, `player`, eight tries, the error of the mean in brackets:
+
+| Fight | Everything | No ward | No Blink | No bursts, rings or placed spells |
+| --- | --- | --- | --- | --- |
+| A gang on the turf | 0.18 (0.04) | **0.87 (0.27)** | 0.16 (0.02) | 0.22 (0.03) |
+| Thorns at your back | 0.66 (0.27) | 0.48 (0.26) | 0.65 (0.27) | 1.17 (0.35) |
+| Six bows on the turf | 0.11 (0.03) | **0.48 (0.08)** | 0.24 (0.04) | **0.32 (0.05)** |
+| Six bows among stones | 0.14 (0.03) | **0.40 (0.06)** | 0.16 (0.03) | **0.42 (0.07)** |
+| A crowd on the turf | 1.27 (0.41) | 1.14 (0.29) | 1.13 (0.40) | **2.86 (0.40)** |
+| A gap in the rocks | 0.55 (0.22) | 0.90 (0.29) | 0.33 (0.05) | **2.38 (0.49)** |
+
+- Both crowds ask for a big spell, both fights with bows for a ward and a big spell, and the gang on the turf for the ward. The same gang with thorns at your back shows nothing: its tries differ too much.
+- No need for a Blink can be measured in any of the six, except a little against the bows on the turf. This fits what he said of the gap: the plan worked, but he didn't need it. It doesn't show what Blink is worth to him, who relies on it more.
+- A fight that asks for nothing in particular can be found this way before anybody plays it, and so can six fights in a row that ask for the same thing.
+
+To run it: `--set '{"ban":["ward"]}'`, `'{"ban":["blink"]}'` and `'{"ban":["burst","ring","place"]}'`.
 
 ## Do storyboards help an agent read a fight?
 

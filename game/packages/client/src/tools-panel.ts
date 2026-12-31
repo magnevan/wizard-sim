@@ -8,6 +8,7 @@
  * offline only, and so is the director drill (it puts rules of its own on the world, which no other page would have).
  * While the panel is open: N spawns the chosen enemy at the cursor, P pauses, `.` steps one tick.
  */
+import { onOption, optOn, setOpt } from './dev-options';
 import { perkOf } from './art/perks';
 import {
   ARCH, ARCHETYPES, CHEAT, KEYED_EL, MAX_SEATS, applyCheat, devDirectorDrill, elementName, runeCap, runesOf, EL, ONCE_LENT, OWNS, POCKET, pocketBit, POCKETS, WEARS, WEAR_POCKET, seatHas, WEAR_SLOTS, N_PU, PU, wears, type Cheat, type World, TIRED,
@@ -123,6 +124,14 @@ export class ToolsPanel extends DebugPanel {
     const act = (label: string, fn: () => Cheat, tip = '') => { const b = h('button', '', label); if (tip) b.title = tip; b.addEventListener('click', () => this.cheat(fn())); return b; };
     /** A cheat for whoever is picked. */
     const forWho = (label: string, what: Cheat['do'], tip = '') => act(label, () => ({ do: what, who: this.who }), tip);
+    const measure = h('label', 'tune-check'), ruler = h('input');
+    ruler.type = 'checkbox';
+    ruler.addEventListener('change', () => setOpt('ruler', ruler.checked ? '1' : null));
+    measure.title = 'Rings round your wizard every 4 u, and a line to the cursor with its length. Only on your screen';
+    measure.append(ruler, document.createTextNode('Ruler (distances in u)'));
+    panelSection('View', true, root).appendChild(measure);
+    const rulerSync = () => { ruler.checked = optOn('ruler'); };
+    this.syncs.push(rulerSync); onOption('ruler', rulerSync);
     this.fillCheats(panelSection('Cheats', true, root), forWho);
     this.fillRunes(panelSection('Runes', true, root), forWho);
 

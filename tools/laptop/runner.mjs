@@ -137,7 +137,8 @@ function command(cmd, args, { minutes, shell = false }) {
     let out = '', stopped = null;
     const stop = (why) => { if (!stopped) { stopped = why; if (why === GONE) atOnce?.(); } killTree(child.pid); };
     for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { out += d; if (out.length > 400e3) out = `${out.slice(0, 100e3)}\n[...]\n${out.slice(-250e3)}`; });
-    const guard = setInterval(() => { if (cameBack(samples, from) || existsSync(at('paused'))) stop(GONE); else if (watcher.exitCode !== null || Date.now() - Math.max(from, samples.at(-1)?.t ?? 0) > 60e3 + LOOK_S * 3e3) stop(SILENT); else if (Date.now() - from > minutes * 60e3) stop(`stopped after ${minutes} minutes`); }, LOOK_S * 200);
+    let tick = from, heard = from; // (after a sleep the watch gets time to say something first)
+    const guard = setInterval(() => { const t = Date.now(); if (t - tick > 30e3) heard = t; tick = t; if (cameBack(samples, from) || existsSync(at('paused'))) stop(GONE); else if (watcher.exitCode !== null || t - Math.max(heard, samples.at(-1)?.t ?? 0) > 60e3 + LOOK_S * 3e3) stop(SILENT); else if (Date.now() - from > minutes * 60e3) stop(`stopped after ${minutes} minutes`); }, LOOK_S * 200);
     // (its end counts, not that of its output: something it started may hold that open. Its id is never used again after it)
     let ended = false;
     const end = async (code) => { if (ended) return; ended = true; clearInterval(guard); const to = Date.now(); await new Promise((r) => { child.on('close', r); setTimeout(r, 2000); }); child.stdout?.destroy(); child.stderr?.destroy(); await sweep(); done({ code: stopped ? stopped : code, out: scrub(out, homedir()), from, to }); };
@@ -264,7 +265,7 @@ try {
       rmSync(at('testing'), { force: true });
       log(`not now: ${why}`); say(`${waiting().length} waiting. They start when you have used the laptop and then left it alone for 3 minutes.`);
       // It stays while anything waits, and has asked Windows to leave the screen on: started after somebody left, it could find it off.
-      const over = () => stale || existsSync(at('paused')) || watcher.exitCode !== null || (!WAIT && !samples.at(-1)?.mains), here = [USED, GONE].includes(why);
+      const over = () => (stale && !WAIT) || existsSync(at('paused')) || watcher.exitCode !== null || (!WAIT && !samples.at(-1)?.mains), here = [USED, GONE].includes(why);
       if (process.env.LAPTOP_STAY === '0') break;
       for (const from = Date.now(); !over() && (here ? samples.at(-1).idle < IDLE_S : Date.now() - from < (WAIT ? 60e3 : 5 * 60e3)); await wait(LOOK_S * 500)) if (Date.now() - last > 5 * 60e3) { last = Date.now(); sync(); }
       if (over()) break;

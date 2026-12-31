@@ -12,14 +12,15 @@ export interface Seen {
   aim: number;
 }
 
-export function watcher(w: World, seat = 0) {
+/** `fight`: how the fight stands, for one that isn't a made one (s since it began, 0 before). */
+export function watcher(w: World, seat = 0, fight: () => { secs: number; over?: 'won' | 'lost' } | undefined = () => challengeNow(w)) {
   const b = w.bodies, by: Record<string, number> = {}, casts: Seen['casts'] = [];
   let began = -1, lost = 0, falls = 0, was = b.hp[seat], still = 0, casting = 0, close = 0, near = 0, walked = 0, turns = 0, n = 0, aim = 0, aims = 0, px = b.x[seat], py = b.y[seat], dir = 9;
   const early: Seen['casts'] = [];
   return {
     /** After each step, with the input that went into it. */
     tick(input: PlayerInput): void {
-      const now = challengeNow(w), t = w.clock[0], on = !!now && now.secs > 0 && !now.over;
+      const now = fight(), t = w.clock[0], on = !!now && now.secs > 0 && !now.over;
       if (on && began < 0) { began = t; for (const c of early) c[0] = (c[0] - t) / 60; casts.push(...early); }
       const hp = Math.max(0, b.hp[seat]), foes: number[] = [];
       for (let i = MAX_SEATS; i < b.kind.length; i++) if (b.kind[i] === KIND.enemy && b.hp[i] > 0) foes.push(i);
@@ -39,7 +40,7 @@ export function watcher(w: World, seat = 0) {
       was = hp; px = b.x[seat]; py = b.y[seat];
     },
     end(): Seen {
-      const now = challengeNow(w), k = Math.max(1, n), r = (v: number) => +v.toFixed(3);
+      const now = fight(), k = Math.max(1, n), r = (v: number) => +v.toFixed(3);
       return { secs: r(n / 60), over: now?.over, lost: r(lost), falls, by, casts: casts.map(([t, ...q]) => [+t.toFixed(1), ...q]), still: r(still / k), casting: r(casting / k), close: r(close / k), near: r(near / k), speed: r(walked / k * 60), turns: r(turns / k * 60), aim: r(aim / Math.max(1, aims)) };
     },
   };

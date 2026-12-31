@@ -47,12 +47,14 @@ export const CHAIR = {
   carrier: 1.6, runs: 1.7,
   /** The shares of his health that the first falls leave him at least, and the s he lies there at least, the first of them the fall itself; s that he stays up there with nobody under him before the first of them; s until he is up in it again, and s after which he gets up by himself if nobody has come (half as long again if they are on their way); u to his right that he lands; and turns off east that the chair faces at most as he lies there. */
   floors: [0.68, 0.38, 0.12], lies: 6.5, falls: 0.9, stays: 0.7, lifts: 1.2, waits: 16, lands: 2.67, shown: 0.16,
+  /** With no leader left to be carried off to, those of the gang who are still about come to him instead as he is picked up, half from each of two sides: who, after his first fall and after his second. */
+  comes: [[ARCH.swarmer, ARCH.caster, ARCH.swarmer, ARCH.caster, ARCH.swarmer], [ARCH.grabber, ARCH.shieldbearer, ARCH.caster, ARCH.caster, ARCH.swarmer, ARCH.swarmer]],
   /** Off to the next one: u/s; u from every wizard at which they are out of sight and there; and u from the place itself at which they have arrived. */
   flees: 4.7, gone: 46, there: 9,
   /** Hams: s from one to the next (shorter by a share for each fall), s from his reaching back to its leaving his hand, u it is thrown at most, how wide it lands, its damage and shove, and how much of your walk it is aimed ahead. */
-  every: 3.4, sooner: 0.12, windup: 0.6, reach: 15, wide: 1.5, damage: 16, knock: 7, ahead: 0.7,
-  /** s of getting out of the wreck before he fights on foot; and u/s at which those who run are led round him once he sits. */
-  stands: 1.8, round: 2,
+  every: 2.6, sooner: 0.15, windup: 0.6, reach: 15, wide: 1.5, damage: 18, knock: 7, ahead: 0.85,
+  /** s of getting out of the wreck before he fights on foot, and the share of his health that he has left at most by then; and u/s at which those who run are led round him once he sits. */
+  stands: 1.8, winded: 0.35, round: 2,
   /** s after which it is over, whoever is still running. */
   lets: 20,
   /** s he looks at the village that has come, before he sits down. */
@@ -382,25 +384,36 @@ function down(w: World, i: number, k: number, road: ChairRoad): void {
   if (some && c[S.fill] > T(0.3)) c[S.fill] = T(0.3);
   if (some < CHAIR.holds && !c[S.sent]) { c[S.sent] = 1; send(w, k, road); }
   if (hold >= CHAIR.holds && c[S.t] >= T(CHAIR.lies)) {
-    if (++c[S.lift] >= T(CHAIR.lifts)) lifted(w, road);
+    if (++c[S.lift] >= T(CHAIR.lifts)) lifted(w, k, road);
     return;
   }
   c[S.lift] = 0;
   if (c[S.t] >= T(CHAIR.waits) * (some ? 1.5 : 1)) { c[S.falls] = CHAIR.floors.length; goes(c, P.afoot); says(c, LINE.last); }
 }
-/** The nearest place no wizard sees and there is a way from to him, along the road if it's near. */
-function hidden(w: World, x: number, y: number, road: ChairRoad): { x: number; y: number } | undefined {
+/** The nearest place no wizard sees and there is a way from to him, along the road if it's near; with `but`, one on another side of him than that, if there is any. */
+function hidden(w: World, x: number, y: number, road: ChairRoad, but?: { x: number; y: number }): { x: number; y: number } | undefined {
   const spots: { x: number; y: number }[] = road.ways(w).filter((m) => len(m.x - x, m.y - y) < 45);
   for (const r of [28, 34, 40]) for (let q = 0; q < 12; q++) spots.push({ x: x + cosTurns(q / 12) * r, y: y + sinTurns(q / 12) * r });
-  return spots.filter((m) => len(m.x - x, m.y - y) > 12 && nearest(w, m.x, m.y)[1] > 25 && wallAt(w, m.x, m.y, 1.2) < 0).slice(0, 4).find((m) => footNear(w, m.x, m.y, x, y));
+  const other = (m: { x: number; y: number }): boolean => !but || (m.x - x) * (but.x - x) + (m.y - y) * (but.y - y) < 0;
+  return spots.filter((m) => other(m) && len(m.x - x, m.y - y) > 12 && nearest(w, m.x, m.y)[1] > 25 && wallAt(w, m.x, m.y, 1.2) < 0).slice(0, 4).find((m) => footNear(w, m.x, m.y, x, y));
 }
-/** Four more come for him from there. */
+/** Two places like that, on two sides of him if there are. */
+function twoSides(w: World, road: ChairRoad): readonly [{ x: number; y: number }, { x: number; y: number }] | undefined {
+  const c = w.trip!.chair, one = hidden(w, c[S.x], c[S.y], road);
+  return one && [one, hidden(w, c[S.x], c[S.y], road, one) ?? one];
+}
+/** What is left of the gang comes to him. */
+function rallies(w: World, k: number, road: ChairRoad): void {
+  const who = CHAIR.comes[w.trip!.chair[S.falls] - 1], sides = who && twoSides(w, road);
+  if (sides) who.forEach((arch, n) => { const at = sides[n % 2], a = n / who.length, i = road.foe(w, arch, at.x + cosTurns(a) * 1.1, at.y + sinTurns(a) * 1.1, k); if (i >= 0) road.extra(w, i, k, false); });
+}
+/** Four more come for him, two from each of two sides, so that no one beam has them all. */
 function send(w: World, k: number, road: ChairRoad): void {
-  const c = w.trip!.chair, b = w.bodies, at = hidden(w, c[S.x], c[S.y], road);
-  if (!at) return;
+  const c = w.trip!.chair, b = w.bodies, sides = twoSides(w, road);
+  if (!sides) return;
   for (let n = 0; n < CHAIR.corners.length; n++) {
     if (c[S.one + n]) continue;
-    const i = road.foe(w, ARCH.swarmer, at.x + cosTurns(n / 4) * 0.9, at.y + sinTurns(n / 4) * 0.9, k);
+    const at = sides[n % 2], i = road.foe(w, ARCH.swarmer, at.x + cosTurns(n / 4) * 0.9, at.y + sinTurns(n / 4) * 0.9, k);
     if (i < 0) continue;
     b.maxHp[i] *= CHAIR.carrier; b.hp[i] = b.maxHp[i];
     if (c[S.road]) w.trip!.place[i] = STRAY; else road.extra(w, i, k, false);
@@ -408,12 +421,12 @@ function send(w: World, k: number, road: ChairRoad): void {
   }
 }
 /** He is up in it again: off to the next of the three, or, with none of them left for him, back into the fight. */
-function lifted(w: World, road: ChairRoad): void {
+function lifted(w: World, k: number, road: ChairRoad): void {
   const c = w.trip!.chair;
   if (c[S.road]) { goes(c, P.flees); return; }
   been(w);
   const to = next(w, road);
-  if (to < 0) { goes(c, P.borne); c[S.throwT] = T(CHAIR.every); return; }
+  if (to < 0) { goes(c, P.borne); c[S.throwT] = T(CHAIR.every); rallies(w, k, road); says(c, LINE.comes); return; }
   c[S.at] = to + 1; c[S.road] = 1;
   // (his carriers go with him, and leave the others to it)
   for (let n = 0; n < CHAIR.corners.length; n++) { const i = c[S.one + n] - 1; if (i >= 0) { w.trip!.stop[i] = 0; w.trip!.place[i] = STRAY; } }
@@ -439,6 +452,9 @@ function flees(w: World, i: number, k: number, road: ChairRoad): void {
 function afoot(w: World, i: number, k: number, road: ChairRoad): void {
   const c = w.trip!.chair, b = w.bodies;
   if (!c[S.up]) { if (!road.fights(w, k) && nearest(w, b.x[i], b.y[i])[1] > CHAIR.sees && b.hp[i] >= c[S.hp]) return; wakes(w, k, road); }
+  // (the wreck takes it out of him: with nobody to pick him up he comes to it from his first fall, and would be a long time on his feet)
+  const most = b.maxHp[i] * CHAIR.winded, up = T(CHAIR.stands) - c[S.t];
+  if (up >= 0 && b.hp[i] > most) b.hp[i] -= (b.hp[i] - most) / (up + 1);
   c[S.hp] = b.hp[i];
   if (b.hp[i] > 1) return;
   gives(w, i, k, road); says(c, LINE.sulks);
@@ -521,7 +537,7 @@ export function tickChair(w: World, road: ChairRoad): void {
   else if (p === P.afoot) afoot(w, i, k, road);
 }
 
-const LINE = { first: 0, fell: 1, off: 2, again: 3, fellAgain: 4, last: 5, walks: 6, sulks: 7, alone: 8, faced: 9, lads: 10, sits: 11 } as const;
+const LINE = { first: 0, fell: 1, off: 2, again: 3, fellAgain: 4, last: 5, walks: 6, sulks: 7, alone: 8, faced: 9, lads: 10, sits: 11, comes: 14 } as const;
 /** What he says, by LINE; `{who}` is the leader at the stop he is off to or at. */
 const LINES = [
   "Up! Up! Not you lot. The chair!",
@@ -538,6 +554,7 @@ const LINES = [
   "What? I'm sitting. It's a free field.",
   "You try finding another one with arms on both sides.",
   "I'm not getting up. You'd have to carry me. ...No?",
+  "There you are! Where have you all BEEN? Get them!",
 ] as const;
 /** What he says now, for a screen near him. */
 export function chairLine(w: World, seats: readonly number[]): FolkLine | undefined {

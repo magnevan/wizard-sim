@@ -58,6 +58,9 @@ describe('the barn with no silver in it', () => {
     for (const i of comers(w)) w.bodies.hp[i] = 0;
     hold(w, d.x, d.y + 9, 3); expect(barnBeaten(w)).toBe(true); expect(packHas(w, 'coin')).toBe(coins + BARN.coins); expect(barnTold(w)).toBe(false);
     expect(camp(w)).toBeLessThanOrEqual(Math.ceil(camp(full) * 0.6));
+    // (who comes there because the party has it easy closes the way out behind it all the same: trip.ts `closes`)
+    const after = (by: number): number => { const q = land(), n = k('camp'), m = markerOf(q.def, 'fire')!; q.trip!.barn[0] = P.beaten; q.trip!.stops[n * STOP_SLOTS + 3] = by; hold(q, m.x, m.y - 60, 2); hold(q, m.x, m.y - 8, 12); return Array.from(q.bodies.kind).filter((kind, i) => kind === KIND.enemy && q.trip!.stop[i] === n + 1).length; };
+    expect(after(3)).toBeGreaterThan(after(0));
   });
   it('with everybody down she can shout again', () => {
     const w = land(), b = w.bodies; called(w); hold(w, door(w).x, door(w).y + 9, 1); w.bodies.hp[comers(w)[0]] -= 5; hold(w, door(w).x, door(w).y + 9, 0.2);

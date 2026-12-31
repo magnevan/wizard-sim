@@ -390,8 +390,8 @@ const arrival = (c: Crew): number => (c.rises || (c.comes && (c.follows || c.nea
 const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.grabber, ARCH.skeleton, ARCH.cultist, ARCH.rootling, ARCH.boar];
 /** Who is left at stop k once the land's story has ended, if anybody packs up there (land-tales.ts); a stop that has been laid stays as it is. */
 const packing = (w: World, k: number): Packs | undefined => (k < STOPS.length && taleEnded(w) ? taleOf(w)!.packs[STOPS[k].id] : undefined);
-/** Who of the camp isn't there any more, once those who went for the silver have fallen (barn.ts): every other one, and whoever is more than usual. */
-const THINNED = (n: number): boolean => n % 2 === 1 || n > 8;
+/** Who of the camp isn't there any more, once those who went for the silver have fallen (barn.ts): every other one of the usual. Who has come there since, because the party has it easy, is there. */
+const THINNED = (n: number): boolean => n % 2 === 1 && n <= 8;
 /** Who comes to stop k as it is laid now, or, by `how` (arrival), later: their numbers in its list, last first. Of a smaller stop the last of the LIGHT stay at home, never its leaders. */
 function comers(w: World, k: number, how = 0, only = -1, late = false): { n: number; at: string; arch: number }[] {
   const s = stopOf(w, k), more = rounds(w, k), out = [], left = packing(w, k);

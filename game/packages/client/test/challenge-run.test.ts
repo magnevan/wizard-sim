@@ -40,6 +40,8 @@ describe('what is asked about a fight', () => {
     const text = ratingText(told, f);
     expect(text).toContain(`Looked 4 of 5 (guess ${f.guess.looks}), was 2 of 5 (guess ${f.guess.hard}), fun 5 of 5 (guess ${f.guess.fun})`);
     expect(text).toContain('where to stand');
+    expect(text).not.toContain('Why: ');
+    expect(ratingText({ ...told, met: 'no', why: 'I ran\nat once' }, f)).toContain('Met it: no\nWhy: I ran\n  at once');
   });
 
   it('counts a lost go, falls and all, and the goes before the rating', () => {

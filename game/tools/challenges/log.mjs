@@ -48,7 +48,7 @@ try {
       const day = e.at.slice(0, 10);
       if (e.kind === 'made') console.log(`  ${day}  made by ${e.by}, guessed looks ${e.guess.looks}, hard ${e.guess.hard}, fun ${e.guess.fun}`);
       if (e.kind === 'change') { shown.add(e.change); console.log(`  ${day}  CHANGE  ${e.change.line}  (${e.change.id})`); }
-      if (e.kind === 'rating') { const r = e.rating; console.log(`  ${day}  rated looks ${r.looks || '?'}, hard ${r.hard}, fun ${r.fun}. ${run.wentText(r)}${r.knew ? '; knew the guess' : ''}${r.cheats ? '; WITH CHEATS' : ''}${r.tuned ? `; ${r.tuned} knobs tuned` : ''}${r.setup === run.setupOf(f) ? '' : '; ITS LAYOUT HAS CHANGED SINCE'}  (${r.report}, build ${r.commit})${quote(r.words)}${after(e.since, shown)}`); }
+      if (e.kind === 'rating') { const r = e.rating; console.log(`  ${day}  rated looks ${r.looks || '?'}, hard ${r.hard}, fun ${r.fun}. ${run.wentText(r)}${r.knew ? '; knew the guess' : ''}${r.cheats ? '; WITH CHEATS' : ''}${r.tuned ? `; ${r.tuned} knobs tuned` : ''}${r.setup === run.setupOf(f) ? '' : '; ITS LAYOUT HAS CHANGED SINCE'}  (${r.report}, build ${r.commit})${quote(r.words)}${r.why ? quote(`On the choice: ${r.why}`) : ''}${after(e.since, shown)}`); }
       if (e.kind === 'note') console.log(`  ${day}  note by ${e.note.by}${quote(e.note.words)}${after(e.since, shown)}`);
     }
   }

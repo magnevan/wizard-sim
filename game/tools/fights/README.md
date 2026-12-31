@@ -24,11 +24,11 @@ A frame runs from one spell to the next, so it shows what its spell led to. Spel
 | escape | Share of the fight held, or with no open way a third of a turn wide |
 | react | Heavy blows, charges and grabs a minute at somebody in their way |
 | cover | Share of the fight in which those who shoot or help stood behind somebody or something |
-| helped | Share of the fight with somebody up who heals, drums or calls |
+| helped | Share of the fight with somebody up who heals, calls, or beats a drum |
 | grows | Share of the enemies' health that came later than 3 s in |
 
-A level goes from 0 (hardly there) to 3 (the fight is about it); `AT` in `measure.ts` has the limits. They count what threatens, whether or not it did harm. The ninth pressure, that a fight breaks your habit, can't be seen in one film: play the fight with and without the habit (`run.mjs --set '{"ban":[…]}'`) and compare what is lost.
+A level goes from 0 (hardly there) to 3 (the fight is about it); `AT` in `measure.ts` has the limits. They count what threatens, whether or not it did harm. If the fight's builder wrote what it was meant to be (`aim`, `packages/sim/src/challenges/challenge.ts`), that is printed beside it. The ninth pressure, that a fight breaks your habit, can't be seen in one film: play the fight with and without the habit (`run.mjs --set '{"ban":[…]}'`) and compare what is lost.
 
-Then the moments: **powerful** (how many fell within 1.5 s, and how much of all the enemies' health went), **tested** (lowest health), **stretched** (two or more pressures at once, breathing spaces of 3 s), **powerless** (most lost within 2 s, longest without a way out, time held) and the **ending** (time after the last danger, time with a quarter of the enemies or fewer left). A single fight also gets three lines, a sign for each second: health, how many pressures were on, enemies left.
+Then the moments: **powerful** (how many fell within 1.5 s, and how much of all the enemies' health went), **tested** (lowest health), **stretched** (two or more at once of: somebody close, a shot or a heavy blow in the last 2 s, no way out; breathing spaces of 3 s), **powerless** (most lost within 2 s, longest without a way out, time held) and the **ending** (time after the last danger, time with a quarter of the enemies or fewer left). A single fight also gets three lines, a sign for each second: health, how many of those four were on, enemies left.
 
 What it can't see: harm a ward took, water, walls the wizard raised, and whether a choice was clever.

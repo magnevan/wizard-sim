@@ -22,6 +22,10 @@ And after [the barn](2026-12-29-the-barn-with-no-silver.md) half of the usual ca
 | --- | --- | --- |
 | leaders and barn beaten | 0.22 / 54 | 0.59 / 89 |
 | the same, grown after easy fights | not measured | 0.64 / 104 |
+| straight to him, all three leaders still standing (14 tries) | 1.04 / 150, fell 3 times | 1.04 / 167, fell 4 times |
+| of that, on foot | 0.15 / 34 | 0.14 / 15 |
+
+So whoever goes straight for him has as hard a chase as before, with the long last walk cut in half.
 
 In the user's rated fights fun went up with the health lost, up to about a bar, and not with length. So he hits back sooner instead of lasting longer.
 

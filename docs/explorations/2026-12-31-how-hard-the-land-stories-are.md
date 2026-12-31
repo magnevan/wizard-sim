@@ -9,7 +9,7 @@
 - **The stories have that mix.** Of 89 fights measured, 19 cost under 0.2 health bars, 48 between 0.2 and 0.6, and 22 more.
 - **The game's own rule does much of the work.** A stop grows after easy fights. Grown by two, the war's water hole goes from 0.13 to 0.35, the evening class's three small lessons from about 0.15 to 0.3 to 0.5. They are easy for whoever meets them first.
 - **The gang's chief was the odd one:** a last fight that cost 0.22, less than most fights on the way to it. [Changed](../decisions/design/2026-12-31-the-chief-is-worth-fighting.md).
-- **The supper bell had the most easy fights,** and two of them stayed easy when they grew, because all that came were more small goblins. The last fold and the four with the pot now get an archer, a grabber or a brute, and the fold's come sooner and from both sides. Kaja's quilt stays a walkover: it is the story's first fight.
+- **The supper bell had the most easy fights,** and two of them stayed easy when they grew, because all that came were more small goblins. The last fold and the four with the pot [changed](../decisions/design/2026-12-31-the-supper-bells-easy-fights-grow.md): 0.33 and 0.38 when grown by two, from 0.16 and 0.15. Kaja's quilt stays a walkover: it is the story's first fight.
 - **The hardest are the cult's doorkeepers,** wherever they stand (four of six tries lost), the war's drill and the evening class's camp. Archers did much of the harm nearly everywhere.
 
 ## The numbers

@@ -13,6 +13,7 @@ function Stop-Queue {
   for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath $lock); $i++) { Start-Sleep -Milliseconds 500 }
   $procs = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate, CommandLine)
   $goes = @{}
+  $shown = if (Test-Path -LiteralPath $mine) { [int](Get-Content -LiteralPath $mine -Raw) } else { 0 }
   if (Test-Path -LiteralPath $lock) {
     $id = [int](Get-Content -LiteralPath $lock -Raw)
     foreach ($p in $procs) { if ([int]$p.ProcessId -eq $id -and $p.CommandLine -like '*runner.mjs*' -and $p.CommandLine.Contains($Folder)) { $goes[$id] = $p } }
@@ -20,8 +21,7 @@ function Stop-Queue {
   if (Test-Path -LiteralPath $started) {
     foreach ($s in @(Get-Content -LiteralPath $started -Raw | ConvertFrom-Json)) { foreach ($p in $procs) { if ([int]$p.ProcessId -eq $s.id -and [string]$p.CreationDate.Ticks -eq $s.began) { $goes[[int]$p.ProcessId] = $p } } }
   }
-  do { $more = $false; foreach ($p in $procs) { $q = $goes[[int]$p.ParentProcessId]; if ($q -and -not $goes[[int]$p.ProcessId] -and [int]$p.ProcessId -ne $PID -and $p.CreationDate -ge $q.CreationDate) { $goes[[int]$p.ProcessId] = $p; $more = $true } } } while ($more)
-  $shown = if (Test-Path -LiteralPath $mine) { [int](Get-Content -LiteralPath $mine -Raw) } else { 0 }
+  do { $more = $false; foreach ($p in $procs) { $q = $goes[[int]$p.ParentProcessId]; if ($q -and -not $goes[[int]$p.ProcessId] -and [int]$p.ProcessId -ne $PID -and [int]$p.ProcessId -ne $shown -and $p.CreationDate -ge $q.CreationDate) { $goes[[int]$p.ProcessId] = $p; $more = $true } } } while ($more)
   foreach ($id in @($goes.Keys)) { if ($id -ne $PID -and $id -ne $shown) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue } }
   Remove-Item -LiteralPath $lock, $started -Force -ErrorAction SilentlyContinue
   return $goes.Count

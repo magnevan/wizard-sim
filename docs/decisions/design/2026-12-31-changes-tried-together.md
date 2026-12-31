@@ -1,0 +1,27 @@
+---
+status: proposed
+date: 2026-12-31
+topic: Balance and tuning
+---
+# Changes to try together on a co-op evening, on one button
+
+**A set, off by default.** The Tune panel (F2) has a page "Try together" with sets of changes, each turned on and off as one. In a match the host turns a set on for everybody, before the match or in the middle of it, in any room. The first is **Side by side**:
+
+- **No friendly fire** (`friendly.damage`, `push` and `control` at 0). Fire and ice on the ground still hurt a friend.
+- **Long Blinks cost more** (`casting.blinkPerU` 2.5, [the trial](2026-12-31-a-blink-priced-by-distance.md)).
+- To come: elements on a Blink that go off where you land, stronger the further you came, and give Concentration back for each enemy caught.
+
+Each knob of the set stands below its button, so one can be turned further or put back by itself. The normal game doesn't change. The user decides what stays.
+
+**Why.** The user wants co-op to have room for roles ([the measurements](../../explorations/2026-12-31-room-for-roles-in-co-op.md)) and first got the advice to try one change at a time. "Co-op sessions are a little rare, so i can't just change one variable at a time. I think I'll want the blink change in there too" (chat, 2026-12-31).
+
+**Costs.**
+- Several changes at once can't be told apart afterwards. What to compare is how close the two stand and how much they help each other, and what the players say.
+- No friendly fire goes against pillar 3 of the [vision](../../vision.md). If it stays, the pillar is rewritten.
+- Turning a set off puts its knobs at the game's own values, also one the host had tuned before.
+
+**Rejected.**
+- The fights room's switch (`trial-rules.ts`) let into matches: it holds the player's own tuning aside and hands it back as a match starts, for one player comparing the same fight. A co-op evening is any room, and tuning already goes from the host to everybody, in step.
+- A slower pace in the same set: it touches every enemy, so it would drown what the others do.
+
+**Record.** `game/packages/client/src/tune/sets.ts`, the page in `tune-panel.ts`. Two pages in one match: step 2d of `game/scripts/net-e2e.mjs`.

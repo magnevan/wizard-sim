@@ -27,6 +27,7 @@ function stand(w: World, at: readonly { x: number; y: number }[], seed: number):
   for (const { x, y } of at) for (const r of [34, 30, 26, 22, 40, 46, 18]) for (let q = 0; q < 16; q++) { const a = (q * 7 + seed) % 16 / 8 * Math.PI, sx = x + Math.cos(a) * r, sy = y + Math.sin(a) * r; if (footNear(w, sx, sy, x, y)) { w.bodies.x[0] = sx; w.bodies.y[0] = sy; return; } }
   throw new Error('no way to it');
 }
+for (const q of o.beaten ?? []) if (k(q) < 0) throw new Error(`no stop ${q}`);
 let i = 0;
 for (const fight of o.fights) {
   const [story, id] = fight.split('/'), room = land(story), chair = id === 'chief', stop = chair ? 'camp' : id;
@@ -54,7 +55,7 @@ for (const fight of o.fights) {
       const c = chair ? chairNow(w) : undefined, p = c ? Object.keys(CHAIR_PHASE)[c.phase] : 'none'; if (p === 'afoot' && !foot) foot = b.hp[c!.chief] / b.maxHp[c!.chief]; if (secs) { phases[p] = (phases[p] ?? 0) + 1 / 60; lostIn[p] = (lostIn[p] ?? 0) + Math.max(0, hp - b.hp[0]) / b.maxHp[0]; }
       if (b.downed[0]) over = 'lost'; else if (chair ? c?.phase === CHAIR_PHASE.sulks : stopPhase(w, stop) === STOP_PHASE.won) over = 'won';
     }
-    if (tape) writeFileSync(`${o.tape}/${fight.replace('/', '-')}-${who}-${seed}.json`, JSON.stringify({ v: 1, legs: [await tape.leg()], who, began }));
+    if (tape) writeFileSync(`${o.tape}/${fight.replace('/', '-')}-${who}-g${by}-${seed}.json`, JSON.stringify({ v: 1, legs: [await tape.leg()], who, began }));
     const r = (q: Record<string, number>) => Object.fromEntries(Object.entries(q).map(([a, v]) => [a, +v.toFixed(2)]));
     console.log(JSON.stringify({ id: fight, who, grown: by, seed, ...seen.end(), ...(chair && { phases: r(phases), lostIn: r(lostIn), foot: +foot.toFixed(2) }), used: mind.used, took: +((performance.now() - took) / 1000).toFixed(1) }));
   }

@@ -390,8 +390,8 @@ const arrival = (c: Crew): number => (c.rises || (c.comes && (c.follows || c.nea
 const LIGHT: readonly number[] = [ARCH.swarmer, ARCH.grabber, ARCH.skeleton, ARCH.cultist, ARCH.rootling, ARCH.boar];
 /** Who is left at stop k once the land's story has ended, if anybody packs up there (land-tales.ts); a stop that has been laid stays as it is. */
 const packing = (w: World, k: number): Packs | undefined => (k < STOPS.length && taleEnded(w) ? taleOf(w)!.packs[STOPS[k].id] : undefined);
-/** Who of the camp isn't there any more, once those who went for the silver have fallen (barn.ts): every other one of the usual. Who has come there since, because the party has it easy, is there. */
-const THINNED = (n: number): boolean => n % 2 === 1 && n <= 8;
+/** Who of the camp s isn't there any more, once those who went for the silver have fallen (barn.ts): every other one, and the rounds that any party of this size gets. Whoever has come there because the party has it easy is there. */
+const THINNED = (w: World, s: Stop, n: number): boolean => (n < s.who.length ? n % 2 === 1 : n < s.who.length + (TRIP.base + friends(w)) * s.more.length);
 /** Who comes to stop k as it is laid now, or, by `how` (arrival), later: their numbers in its list, last first. Of a smaller stop the last of the LIGHT stay at home, never its leaders. */
 function comers(w: World, k: number, how = 0, only = -1, late = false): { n: number; at: string; arch: number }[] {
   const s = stopOf(w, k), more = rounds(w, k), out = [], left = packing(w, k);
@@ -401,7 +401,7 @@ function comers(w: World, k: number, how = 0, only = -1, late = false): { n: num
   for (let n = s.who.length + Math.max(0, more) * s.more.length - 1; n >= 0; n--) {
     const [at, arch, crew] = n < s.who.length ? s.who[n] : s.more[(n - s.who.length) % s.more.length];
     if (at === 'chief' && (n >= s.who.length + s.more.length || markerOf(w.def, 'tale-chief'))) continue; // (a camp has one, and in the gang's he is in his chair: chair.ts)
-    if (thinned && THINNED(n)) continue;
+    if (thinned && THINNED(w, s, n)) continue;
     if (closes(w, k, n) !== late) continue;
     if (spare && n && LIGHT.includes(arch)) { spare--; continue; }
     if (late) { out.push({ n, at, arch: arch === ARCH.swarmer && n % 2 ? ARCH.caster : arch }); continue; }

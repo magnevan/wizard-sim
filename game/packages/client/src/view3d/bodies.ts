@@ -85,11 +85,14 @@ const STANDS = { breath: 0.05, often: 2.3, looks: 2.7, turns: 0.6, eases: 0.5, l
 const NO_LEAP = { crouch: 0, up: 0 } as const;
 /** A small one that leaps (archetypes.ts `leaps`): how far its back bends as it gets ready, radians; how high it goes, u; and how fast it comes down when it has hit somebody on its way, u/s. */
 const LEAPS = { crouch: 0.5, high: 1, falls: 5 } as const;
-/** How far body i is bent for its leap now, and how high it is in it. */
+/** The gang's chief before he runs: how far he leans into it, radians, and s of the run in which he straightens. */
+const BRACES = { crouch: 0.42, straightens: 0.25 } as const;
+/** How far body i is bent for its leap or its run now, and how high it is in it. */
 export function leaping(w: World, i: number, alpha: number): { crouch: number; up: number } {
   const b = w.bodies, c = b.kind[i] === KIND.enemy ? ARCHETYPES[b.arch[i]].charge : undefined;
-  if (!c?.leaps) return NO_LEAP;
+  if (!c || (!c.leaps && b.arch[i] !== ARCH.chief)) return NO_LEAP;
   const age = (b.aiT[i] + alpha) / 60;
+  if (!c.leaps) return charging(w, i) ? { crouch: BRACES.crouch * Math.min(1, age / (windupOf(w, i) * 0.6)), up: 0 } : b.ai[i] === AI.dash ? { crouch: BRACES.crouch * Math.max(0, 1 - age / BRACES.straightens), up: 0 } : NO_LEAP;
   if (charging(w, i)) return { crouch: LEAPS.crouch * Math.min(1, age / (windupOf(w, i) * 0.7)), up: 0 };
   if (b.ai[i] !== AI.dash) return NO_LEAP;
   const k = Math.min(1, (age * b.speedMult[i]) / c.time);

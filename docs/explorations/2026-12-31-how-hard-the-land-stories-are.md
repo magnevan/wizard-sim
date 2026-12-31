@@ -6,7 +6,7 @@
 
 ## What came out
 
-- **The stories have that mix.** Of 89 fights measured, 19 cost under 0.2 health bars, 48 between 0.2 and 0.6, and 22 more.
+- **The stories have that mix.** Of 89 fights measured, 19 cost under 0.2 health bars, 49 between 0.2 and 0.6, and 21 more.
 - **The game's own rule does much of the work.** A stop grows after easy fights. Grown by two, the war's water hole goes from 0.13 to 0.35, the evening class's three small lessons from about 0.15 to 0.3 to 0.5. They are easy for whoever meets them first.
 - **The gang's chief was the odd one:** a last fight that cost 0.22, less than most fights on the way to it. [Changed](../decisions/design/2026-12-31-the-chief-is-worth-fighting.md).
 - **The supper bell had the most easy fights,** and two of them stayed easy when they grew, because all that came were more small goblins. The last fold and the four with the pot [changed](../decisions/design/2026-12-31-the-supper-bells-easy-fights-grow.md): 0.33 and 0.38 when grown by two, from 0.16 and 0.15. Kaja's quilt stays a walkover: it is the story's first fight.
@@ -19,7 +19,7 @@ Health bars lost by one wizard, before the supper bell's change and after the ch
 | Story | Easy, under 0.2 | Middling | Hard, from 0.6 |
 | --- | --- | --- | --- |
 | The taken | apiary 0.14 (0.39), cutters 0.16 (0.24) | march 0.30, ambush 0.43, besieged 0.45…, camp 0.48… | bridge 0.79 (0.88)!, barricade 0.91 |
-| The gang | callers 0.17, village 0.19… | cutters 0.21, brawl 0.30, drill 0.38, potmakers 0.41 | chief (leaders, barn beaten) 0.64, carried 0.67!, overlook 0.86, chief 1.04!… |
+| The gang | callers 0.17, village 0.19… | cutters 0.21, brawl 0.30, drill 0.38, potmakers 0.41, chief (leaders, barn beaten) 0.52 | carried 0.67!, overlook 0.86, chief 1.04!… |
 | The lamps | – | crossfire 0.24, toll 0.24, ambush 0.38, callers 0.49 | camp 0.72! |
 | The war | waterhole 0.13 (0.35) | village 0.20, bridge 0.22 (0.36), potmakers 0.29, callers 0.40, overlook 0.48 | straw 0.72, fort 0.73…, drill 1.50 |
 | The evening class | toll 0.12 (0.29), waterclass 0.15 (0.47), coldclass 0.19 (0.42) | village 0.22, callers 0.28, ambush 0.29, cliff 0.33, overlook 0.54 | mine 0.78…, doorkeepers 0.97!, camp 1.49 |

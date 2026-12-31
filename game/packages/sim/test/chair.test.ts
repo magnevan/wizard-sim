@@ -1,6 +1,6 @@
 /** The gang's chief in his armchair (chair.ts): what hurts whom, how he falls, who picks him up, where he goes, and how it ends. On the first road, with the story's marker put on it. */
 import { describe, expect, it } from 'vitest';
-import { AI, ARCH, CHAIR, CHAIR_PHASE as P, chairNow, chairTold, KIND, markerOf, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MISSILE, moment, neighbourAt, NEIGHBOURS, NO_INPUT, step, stopLine, STOP_PHASE, STOPS, taleEnded, type Room, type World } from '../src';
+import { AI, ARCH, CHAIR, CHAIR_PHASE as P, chairNow, chairTold, KIND, markerOf, MAX_BODIES, MAX_MISSILES, MAX_SEATS, MISSILE, moment, neighbourAt, NEIGHBOURS, NO_INPUT, slamRolling, step, stopLine, STOP_PHASE, STOPS, taleEnded, type Room, type World } from '../src';
 import { registerRoom, ROOMS } from '../src/world';
 import { STOP_SLOTS } from '../src/trip-stops';
 import { room } from './trip-walk';
@@ -105,7 +105,10 @@ describe('the chief in his chair', () => {
     hold(w, at, 8, () => { ran ||= b.ai[i] === AI.dash; return false; }); expect(ran).toBe(false);
     drop(w); hold(w, at, 40, () => { for (let q = MAX_SEATS; q < MAX_BODIES; q++) if (b.kind[q] === KIND.enemy && q !== i) b.hp[q] = 0; return is(w, P.afoot)(); });
     expect(b.hp[i]).toBeGreaterThan(b.maxHp[i] * 0.6); hold(w, at, CHAIR.stands + 0.1); expect(b.hp[i] / b.maxHp[i]).toBeCloseTo(CHAIR.winded, 1);
+    b.slamX[i] = b.x[i]; b.slamY[i] = b.y[i];   // (as after a slam)
     hold(w, { x: b.x[i], y: b.y[i] + 7 }, 6, () => (ran ||= b.ai[i] === AI.dash)); expect(ran).toBe(true);
+    // (it hurts by running into somebody: no shockwave rolls after it)
+    hold(w, { x: b.x[i] + 30, y: b.y[i] }, 1.2, () => b.ai[i] === AI.cooldown); expect(b.ai[i]).toBe(AI.cooldown); expect(slamRolling(w, i)).toBe(-1);
   });
   it('gets up by himself when nobody comes for him', () => {
     const w = land(), at = met(w), b = w.bodies; drop(w); hold(w, at, 0.5);

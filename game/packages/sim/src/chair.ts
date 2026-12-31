@@ -182,6 +182,7 @@ function appears(w: World, k: number, road: ChairRoad): void {
   b.maxHp[i] *= 1 + CHAIR.friend * (w.seats.active.reduce((n, on) => n + (on ? 1 : 0), 0) - 1); b.hp[i] = b.maxHp[i];
   c[S.body] = i + 1; c[S.x] = c[S.hx] = x; c[S.y] = c[S.hy] = y; c[S.up] = c[S.road] = 0; c[S.throwT] = T(CHAIR.every / 2); c[S.threw] = T(CHAIR.every);
   if (c[S.hp]) b.hp[i] = Math.min(b.maxHp[i], c[S.hp]);
+  if (walks) b.hp[i] = Math.min(b.hp[i], b.maxHp[i] * CHAIR.winded);
   c[S.hp] = b.hp[i];
   b.face[i] = c[S.face];
   clears(c);
@@ -402,10 +403,11 @@ function twoSides(w: World, road: ChairRoad): readonly [{ x: number; y: number }
   const c = w.trip!.chair, one = hidden(w, c[S.x], c[S.y], road);
   return one && [one, hidden(w, c[S.x], c[S.y], road, one) ?? one];
 }
-/** What is left of the gang comes to him. */
-function rallies(w: World, k: number, road: ChairRoad): void {
-  const who = CHAIR.comes[w.trip!.chair[S.falls] - 1], sides = who && twoSides(w, road);
-  if (sides) who.forEach((arch, n) => { const at = sides[n % 2], a = n / who.length, i = road.foe(w, arch, at.x + cosTurns(a) * 1.1, at.y + sinTurns(a) * 1.1, k); if (i >= 0) road.extra(w, i, k, false); });
+/** What is left of the gang comes to him. Says whether anybody does. */
+function rallies(w: World, k: number, road: ChairRoad): boolean {
+  const who = CHAIR.comes[w.trip!.chair[S.falls] - 1], sides = who && twoSides(w, road); let some = false;
+  if (sides) who.forEach((arch, n) => { const at = sides[n % 2], a = n / who.length, i = road.foe(w, arch, at.x + cosTurns(a) * 1.1, at.y + sinTurns(a) * 1.1, k); if (i >= 0) { road.extra(w, i, k, false); some = true; } });
+  return some;
 }
 /** Four more come for him, two from each of two sides, so that no one beam has them all. */
 function send(w: World, k: number, road: ChairRoad): void {
@@ -426,7 +428,7 @@ function lifted(w: World, k: number, road: ChairRoad): void {
   if (c[S.road]) { goes(c, P.flees); return; }
   been(w);
   const to = next(w, road);
-  if (to < 0) { goes(c, P.borne); c[S.throwT] = T(CHAIR.every); rallies(w, k, road); says(c, LINE.comes); return; }
+  if (to < 0) { goes(c, P.borne); c[S.throwT] = T(CHAIR.every); if (rallies(w, k, road)) says(c, LINE.comes); return; }
   c[S.at] = to + 1; c[S.road] = 1;
   // (his carriers go with him, and leave the others to it)
   for (let n = 0; n < CHAIR.corners.length; n++) { const i = c[S.one + n] - 1; if (i >= 0) { w.trip!.stop[i] = 0; w.trip!.place[i] = STRAY; } }

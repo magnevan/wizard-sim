@@ -133,7 +133,7 @@ function material(): THREE.MeshLambertMaterial {
       .replace('#include <opaque_fragment>', 'outgoingLight = markedLit(diffuseColor.rgb * vWpL, vWpM);\n#include <opaque_fragment>');
     lightCards(sh, `vWpL = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
       #ifdef MOOD_LOCAL
-        vWpL += lampLight((inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz, inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
+        vWpL += lampLight((cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz), inverseTransformDirection(normal, viewMatrix)) * RECIPROCAL_PI;
       #endif`, 'vec3(0.09, 0.14, 0.02)');
   };
   m.customProgramCacheKey = () => 'wild-plants-5';

@@ -254,6 +254,8 @@ export class FxStage {
   private out = new OutputPass();
   /** The grade's targets: the effects alone on black (the mask), and the tone-mapped frame. Made while grading, freed when it stops. */
   private rtMask: THREE.WebGLRenderTarget | null = null;
+  /** Whether the frame has effects in it, so whether the mask is this frame's; without, the grade reads NO_MASK. */
+  private masked = false;
   private rtOut: THREE.WebGLRenderTarget | null = null;
   private gradeQuad = new FullScreenQuad(GRADE_MAT);
   private depthQuad = new FullScreenQuad(DEPTH_COPY);
@@ -528,8 +530,9 @@ export class FxStage {
     const c0 = renderer.info.autoReset ? 0 : renderer.info.render.calls, t0 = renderer.info.autoReset ? 0 : renderer.info.render.triangles;
     if (this.pending) { this.pending = false; this.warm(renderer, fxCamera); }
     this.drawThrough(renderer, camera, size);
-    const fx = !this.noEffects;
-    if (fx) {
+    // (with nothing to draw the pass would still resolve every sample again. why: code/2026-12-31-no-effects-no-pass)
+    const fx = !this.noEffects, drawn = fx && draws(this.scene); this.masked = drawn;
+    if (drawn) {
       prof.begin('effects'); prof.gpuBegin('effects');
       // three copies the target's depth into the texture after each render; the effects' is left out when none of them
       // writes depth, since the texture then already holds the same world. why: code/2026-12-18-rock-after-ground
@@ -545,9 +548,9 @@ export class FxStage {
         renderer.render(this.scene, fxCamera);   // with autoReset (the default) the counters now hold the effects alone
       } finally { this.rt.resolveDepthBuffer = true; }
       prof.gpuEnd(); prof.end();
-    }
-    this.stats.calls = renderer.info.render.calls - c0; this.stats.triangles = renderer.info.render.triangles - t0;
-    if (fx && GRADE.gA.value.x > 0) this.drawMask(renderer, size, mag, fxCamera);
+    } else if (!this.through.some((s) => s.children.length)) { this.rtScene?.dispose(); this.rtScene = null; }
+    this.stats.calls = drawn ? renderer.info.render.calls - c0 : 0; this.stats.triangles = drawn ? renderer.info.render.triangles - t0 : 0;
+    if (fx && GRADE.gA.value.x > 0) { this.maskTarget(renderer, size, mag); if (drawn) this.drawMask(renderer, fxCamera); }
     else if (fx && this.weary > 0) { this.freeMask(); this.outTarget(size, mag); }   // (no grade to keep off the effects)
     else this.freeGrade();
     let src = this.rt;
@@ -590,12 +593,7 @@ export class FxStage {
    * multisampled target's colour when it resolves, so a target drawn into after a resolve is undefined on tiled GPUs
    * (why: code/2026-12-17-grade-mask-after-the-frame)
    */
-  private drawMask(renderer: THREE.WebGLRenderer, size: THREE.Vector2, mag: THREE.MagnificationTextureFilter, fxCamera: THREE.Camera): void {
-    if (!this.rtMask || this.rtMask.width !== size.x || this.rtMask.height !== size.y || this.rtMask.texture.magFilter !== mag) {
-      this.freeMask();
-      this.rtMask = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, magFilter: mag, depthBuffer: true });
-    }
-    this.outTarget(size, mag);
+  private drawMask(renderer: THREE.WebGLRenderer, fxCamera: THREE.Camera): void {
     const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
     renderer.setRenderTarget(this.rtMask); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false);
     renderer.setClearColor(cc, ca);
@@ -624,6 +622,16 @@ export class FxStage {
     }
   }
 
+  /** The grade's targets at this size, the mask's made on the card at once, so the first effect doesn't wait for it. */
+  private maskTarget(renderer: THREE.WebGLRenderer, size: THREE.Vector2, mag: THREE.MagnificationTextureFilter): void {
+    if (!this.rtMask || this.rtMask.width !== size.x || this.rtMask.height !== size.y || this.rtMask.texture.magFilter !== mag) {
+      this.freeMask();
+      this.rtMask = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, magFilter: mag, depthBuffer: true });
+      renderer.initRenderTarget(this.rtMask);
+    }
+    this.outTarget(size, mag);
+  }
+
   /** The target of the tone-mapped frame, at this size. */
   private outTarget(size: THREE.Vector2, mag: THREE.MagnificationTextureFilter): void {
     if (this.rtOut && this.rtOut.width === size.x && this.rtOut.height === size.y && this.rtOut.texture.magFilter === mag) return;
@@ -641,13 +649,13 @@ export class FxStage {
   }
 
   private output(renderer: THREE.WebGLRenderer, src: THREE.WebGLRenderTarget, box?: { x: number; y: number; w: number; h: number }): void {
-    const graded = GRADE.gA.value.x > 0, grading = (graded ? this.rtMask : this.weary > 0) && this.rtOut && this.rtOut.width === src.width && this.rtOut.height === src.height;
+    const graded = GRADE.gA.value.x > 0, grading = (graded || this.weary > 0) && this.rtOut && this.rtOut.width === src.width && this.rtOut.height === src.height;
     if (grading) this.out.render(renderer, this.rtOut!, src, 0, false);
     renderer.setRenderTarget(null);
     if (box) { renderer.setViewport(box.x, box.y, box.w, box.h); renderer.setScissor(box.x, box.y, box.w, box.h); renderer.setScissorTest(true); }
     prof.begin('output'); prof.gpuBegin('output');
     if (grading) {
-      GRADE_MAT.uniforms.tOut.value = this.rtOut!.texture; GRADE_MAT.uniforms.tFin.value = src.texture; GRADE_MAT.uniforms.tMask.value = (this.rtMask ?? this.rtOut!).texture;   // (without a grade nothing comes of the mask)
+      GRADE_MAT.uniforms.tOut.value = this.rtOut!.texture; GRADE_MAT.uniforms.tFin.value = src.texture; GRADE_MAT.uniforms.tMask.value = this.masked && this.rtMask ? this.rtMask.texture : NO_MASK;
       GRADE_MAT.uniforms.gWeary.value = this.weary;
       this.gradeQuad.render(renderer);
     } else this.out.render(renderer, null as unknown as THREE.WebGLRenderTarget, src, 0, false);
@@ -685,6 +693,17 @@ export class FxStage {
   }
 
   dispose(): void { this.last = null; this.turn++; this.anyTarget.dispose(); this.rt?.dispose(); this.rtScene?.dispose(); this.rtOff?.dispose(); this.rtBent?.dispose(); this.quad.dispose(); this.out.dispose(); this.freeGrade(); this.gradeQuad.dispose(); this.depthQuad.dispose(); }
+}
+
+/** A mask with no effect in it: what the grade reads in a frame without any. */
+const NO_MASK = new THREE.DataTexture(new Uint8Array(4), 1, 1); NO_MASK.needsUpdate = true;
+
+/** Whether anything shown under `o` has something to draw. */
+export function draws(o: THREE.Object3D): boolean {
+  if (!o.visible) return false;
+  const m = o as THREE.Mesh & { count?: number };
+  if (m.material && m.count !== 0 && m.geometry?.drawRange.count !== 0 && (m.geometry as THREE.InstancedBufferGeometry)?.instanceCount !== 0 && [m.material].flat().some((x) => x.visible)) return true;
+  return o.children.some(draws);
 }
 
 /** Whether anything shown under `o` draws into the depth buffer (an ice spike, a frost missile). */

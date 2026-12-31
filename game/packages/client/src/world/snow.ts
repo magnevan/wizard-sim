@@ -116,6 +116,6 @@ export const SNOW_LIGHT = /* glsl */ `if (snK.x > 0.0) { float snL = snHere < 0.
 /** Cards lit in their vertex stage (card-light.ts): how much snow each corner holds (`up` over 1: no feet tread on it), and the card whitened by it. */
 export const SNOW_CARD = {
   pars: 'varying float vSnow;',
-  vertex: '{ vec3 snV = (inverse(viewMatrix) * vec4(-vViewPosition, 1.0)).xyz; vSnow = 0.8 * snowCover(snV, 1.01); }',
+  vertex: '{ vec3 snV = (cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz); vSnow = 0.8 * snowCover(snV, 1.01); }',
   fragment: 'outgoingLight = mix(outgoingLight, vec3(0.42, 0.62, 0.98) * (0.45 + 1.1 * dot(outgoingLight, vec3(0.3, 0.6, 0.1))), vSnow);\n#include <opaque_fragment>',
 };

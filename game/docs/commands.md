@@ -89,6 +89,7 @@ npm run scaling        # rune scaling: every form x cast at 1-5 runes, and every
 npm run balance        # the balance harness: measures every common spell and bot wave runs -> tools/balance-report.json (about 100 s).
                        # Commit it, and balance:weapons' report, when a number in RUNES changes: a test fails until then
 node tools/fights/board.mjs <groups.json> <out.html> # filmed fights as storyboards on one page (tools/fights/README.md)
+node tools/fights/pressures.mjs <films> # what a filmed fight asked of the wizard: each pressure, best and worst moment, ending (tools/fights/README.md)
 node tools/wizard/run.mjs --skills player,expert --fights two-stones --n 4 # made fights played by a wizard that thinks ahead, at a level of skill (tools/wizard/README.md)
 node tools/wizard/stories.mjs --fights gang/chief --n 4 # the same wizard in the land stories' fights: health lost, falls, length (the same README)
 npm run balance:weapons # every weapon's Strike, Heavy and Sweep spammed vs the same element's spell, 10 s and 30 s -> tools/weapon-dps-report.json

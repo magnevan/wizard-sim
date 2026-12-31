@@ -2,7 +2,7 @@
  * The cards of challenge-run.ts on the screen: the list of fights, how hard one looks, the rating, the builder's guess, and a small
  * sign with the fight's name while it is on. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
  */
-import { ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { FEELINGS, ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 import { ChallengeRun, FUN, WORDS_MAX, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
 import { BUILT, CHANGES, KEPT_NOTES, KEPT_RATINGS } from './fight-changes';
@@ -13,6 +13,11 @@ import { h } from './panel-bar';
 import { makeReport, newReportId, type About, type ReportFile } from './report-send';
 import type { MatchLogFile } from './match-log';
 
+/** What each feeling means, for who holds the pointer over it. */
+const FELT: Readonly<Record<Feeling, string>> = {
+  Powerful: 'Your spells swept them away', Clever: 'You found a good answer', Tested: 'It was close, and up to you',
+  Stretched: 'Too many things to see to at once', Powerless: 'There was nothing you could do', Relieved: 'You came through, and could breathe',
+};
 /** s a replay goes back or on by with a key or the button. */
 const SKIP = 5;
 const clockText = (s: number): string => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -64,6 +69,7 @@ const CSS = `
 .cf-replay .time { min-width: 5.6em; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* (clear of the panels' buttons in the corner) */
 @media (max-width: 1300px) { .cf-sign.replaying { top: 46px; } }
+.cf .felt { flex-wrap: wrap; }
 @media (max-width: 520px) { .cf.card { padding: 9px 8px; } .cf .five { gap: 4px; } .cf .five button { min-width: 54px; padding: 4px 1px; font-size: 13px; } .cf .fight { flex-direction: column; gap: 0; } .cf .fight span:last-child { white-space: normal; } }
 `;
 
@@ -98,6 +104,7 @@ export class ChallengePanel {
   /** The answers of the rating card so far. */
   private hard = 0;
   private fun = 0;
+  private felt = new Set<Feeling>();
   /** Comments not saved yet, by fight: another go, or the host going on, doesn't lose them. */
   private words = new Map<string, string>();
   private picture: string | null = null;
@@ -189,7 +196,7 @@ export class ChallengePanel {
   private leave(): void {
     const told = this.told;
     this.told = this.taken = null;
-    this.hard = this.fun = 0;
+    this.hard = this.fun = 0; this.felt.clear();
     this.letGo();
     if (told) void told.report.then((r) => this.post.send(r, told.picture));
   }
@@ -256,7 +263,7 @@ export class ChallengePanel {
       else if (e.kind === 'change') li.append(`The game changed: ${e.change.line}`);
       else {
         const r = e.kind === 'rating' ? e.rating : null, said = e.kind === 'rating' ? e.rating.words : e.note.words, n = e.since.length;
-        li.append(r ? `Rated: ${r.looks ? `looks ${r.looks}, ` : ''}hard ${r.hard}, fun ${r.fun}. ${wentText(r)}${r.players > 1 ? `, ${r.players} played` : ''}${r.setup === setup ? '' : '. The fight was set up differently then'}` : e.kind === 'note' && e.note.by !== 'the player' ? `Note by ${e.note.by}` : 'Note');
+        li.append(r ? `Rated: ${r.looks ? `looks ${r.looks}, ` : ''}hard ${r.hard}, fun ${r.fun}${r.felt?.length ? `, felt ${r.felt.join(', ').toLowerCase()}` : ''}. ${wentText(r)}${r.players > 1 ? `, ${r.players} played` : ''}${r.setup === setup ? '' : '. The fight was set up differently then'}` : e.kind === 'note' && e.note.by !== 'the player' ? `Note by ${e.note.by}` : 'Note');
         if (said) li.append(h('p', '', said));
         if (n) li.append(h('p', 'dim', `${n} change${n === 1 ? '' : 's'} since`));
       }
@@ -310,6 +317,7 @@ export class ChallengePanel {
       h('h2', '', `${f.name}: ${went.end === 'won' ? 'you won' : went.end === 'lost' ? 'you lost' : 'stopped'}`), h('p', 'dim', wentText(went)),
       h('p', '', 'How hard was it?'), this.five(HARD, () => this.hard, (n) => { this.hard = n; mark(); }),
       h('p', '', 'How much fun was it?'), this.five(FUN, () => this.fun, (n) => { this.fun = n; mark(); }),
+      h('p', '', 'What did it feel like? Any that fit, or none.'), this.feelings(),
       words, row, h('p', 'dim', 'Saving sends your answers with a recording of this fight, the game\'s version, and your browser and graphics card. No name.'),
     ];
   }
@@ -321,6 +329,7 @@ export class ChallengePanel {
     const tuned = Object.keys(overrides()).length;
     if (cheatsOf(this.host.world)) rating.cheats = true;
     if (tuned) rating.tuned = tuned;
+    if (this.felt.size) rating.felt = FEELINGS.filter((q) => this.felt.has(q));
     saveRating({ ...rating, ...BUILT });
     this.words.delete(f.id);
     this.told = { rating, picture, report: log.then((l) => ({ ...makeReport(ratingText(rating, f), id, about, l), rated: rating })) };
@@ -360,6 +369,15 @@ export class ChallengePanel {
   }
 
   /** Five answers in a row; the one that `now` gives is lit. */
+  private feelings(): HTMLElement {
+    const row = h('div', 'five felt');
+    row.append(...FEELINGS.map((q) => {
+      const b = this.button(q, () => { if (!this.felt.delete(q)) this.felt.add(q); b.classList.toggle('on', this.felt.has(q)); b.setAttribute('aria-pressed', String(this.felt.has(q))); });
+      b.title = FELT[q]; b.classList.toggle('on', this.felt.has(q)); b.setAttribute('aria-pressed', String(this.felt.has(q)));
+      return b;
+    }));
+    return row;
+  }
   private five(names: readonly string[], now: () => number, pick: (n: number) => void): HTMLElement {
     const row = h('div', 'five');
     const mark = (): void => { [...row.children].forEach((b, k) => b.classList.toggle('on', now() === k + 1)); };

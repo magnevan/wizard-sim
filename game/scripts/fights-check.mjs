@@ -105,6 +105,8 @@ async function alone() {
   if (/guess/i.test(await text())) fail('the guess is told before the rating');
   const room = await p.evaluate(() => location.hash);
   await p.keyboard.press('3'); await p.keyboard.press('4');
+  // (two feelings, and one taken back)
+  await p.evaluate(() => { for (const q of ['Tested', 'Powerful', 'Clever', 'Clever']) [...document.querySelectorAll('.cf .felt button')].find((b) => b.textContent === q).click(); });
   await p.click('.cf textarea');
   const said = `Dash for 1 of the bows, or wait\n${'They walked after me and never spread out. '.repeat(40)}\nThe end`;
   await p.keyboard.type('Dash for 1 of the bows, or wait'); await p.keyboard.press('Enter');
@@ -161,6 +163,7 @@ async function alone() {
   const r = JSON.parse(gunzipSync(Buffer.from(posted.at(-1).log, 'base64')).toString('utf8'));
   if (posted.length !== 2 || posted[0].id !== posted[1].id) fail(`${posted.length} posts, not the same report twice`);
   const want = { id, looks: 4, hard: 3, fun: 4, met: 'partly', knew: false, end: 'won', words: said };
+  if (r.rated?.felt?.join() !== 'Powerful,Tested') fail(`the report says it felt ${r.rated?.felt}`);
   for (const [k, v] of Object.entries(want)) if (r.rated?.[k] !== v) fail(`the report's ${k} is ${r.rated?.[k]}, not ${v}`);
   if (r.log?.legs.length !== 1 || r.log.legs[0].checkpoint !== id && r.about.checkpoint !== id) fail('the report does not hold that one fight');
   if (!posted.at(-1).picture) fail('no picture went with it');

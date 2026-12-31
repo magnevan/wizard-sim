@@ -54,6 +54,11 @@ export interface Guess {
   readonly why: string;
 }
 
+/** What a fight can ask of a wizard (tools/fights/measure.ts counts each in a filmed fight), and what it can feel like. */
+export type Pressure = 'close' | 'far' | 'room' | 'escape' | 'react' | 'cover' | 'helped' | 'grows' | 'habit';
+export const FEELINGS = ['Powerful', 'Clever', 'Tested', 'Stretched', 'Powerless', 'Relieved'] as const;
+export type Feeling = (typeof FEELINGS)[number];
+
 export interface Challenge {
   /** Lower-case words with dashes, never used again for another fight. */
   readonly id: string;
@@ -75,6 +80,8 @@ export interface Challenge {
   /** Times everybody's health. */
   readonly tough?: number;
   readonly groups: readonly Group[];
+  /** What it is made to feel like, the pressure it is about and the one beside it, to hold against a film of it. */
+  readonly aim?: { readonly feel: Feeling; readonly most: Pressure; readonly beside?: Pressure };
   readonly guess: Guess;
 }
 

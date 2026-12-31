@@ -10,6 +10,7 @@ A place in the game (`#challenge`) where a player fights made fights and rates t
    Players use the time they get: in the first nine rated fights they prepared 13 to 181 s, and an opening of runes and big spells beat up to half the enemies. The scripts never do that, so a fight that waits to be walked up to is easier than they say, by one to three steps so far.
    A Blink goes over `rocks`. Where the walls are the fight, use `thorns`: a Blink stops at them, and Fire burns a way through.
 3. Give each fight one question of its own. A good one has two answers that are both tempting, and differs from the rest of the round.
+   Say what it is meant to feel like and which pressure it is about in `aim`, and check that a film of it agrees: `node tools/wizard/run.mjs --skills player --n 6 --fights your-id --film shots/tmp/films`, then `node tools/fights/pressures.mjs shots/tmp/films` ([what it counts](../fights/README.md)).
 4. Write the guess before you try the fight with a script, then try it and change the guess only for a reason you write in `why`:
    `FIGHTS=your-id npx vitest run --config vitest.probe.config.ts tools/challenges/try.probe.ts`
 5. Run `npx vitest run packages/sim/test/challenge.test.ts` (it finds enemies inside what stands at their place, taken ids and missing guesses), and `npm run check:fights`.

@@ -5,7 +5,7 @@
  * fight can be watched back. It only reads the world.
  * why: design/2026-12-28-fights-to-rate
  */
-import { ROUNDS, T, challengeNow, type Challenge, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
+import { ROUNDS, T, challengeNow, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
 
 export const FUN = ['Dull', 'So-so', 'Fine', 'Fun', 'Great'] as const;
 export type Met = 'yes' | 'partly' | 'no';
@@ -19,6 +19,8 @@ export interface FightRating {
   at: string;
   /** 1 to 5 each; `looks` is 0 where they passed over the question. */
   looks: number; hard: number; fun: number;
+  /** What it felt like, as many of FEELINGS as fit; none where they passed over the question. */
+  felt?: Feeling[];
   /** What they say of it in their own words, as many lines as they like. */
   words: string;
   /** Whether they met the choice the builder had in mind, once told of it. */
@@ -80,6 +82,7 @@ export function ratingText(r: FightRating, f: Challenge): string {
     ...(r.cheats ? ['WITH CHEATS ON'] : []), ...(r.tuned ? [`With ${plural(r.tuned, 'knob')} tuned (the recording says which)`] : []),
     wentText(r),
     `Looked ${r.looks || '?'} of 5 (guess ${g.looks}), was ${r.hard} of 5 (guess ${g.hard}), fun ${r.fun} of 5 (guess ${g.fun})${r.knew ? '. They knew the guess already' : ''}`,
+    ...(r.felt?.length ? [`It felt: ${r.felt.join(', ').toLowerCase()}`] : []),
     ...(r.words ? [`In their words: ${r.words.replace(/\n/g, '\n  ')}`] : []),
     `The choice it was meant to force: ${g.choice} Met it: ${r.met ?? 'not said'}`,
   ].join('\n');

@@ -10,7 +10,7 @@ export interface Prog { type: string; program?: unknown; isReady(): boolean; get
 /** Where a warm-up reports: the load that started it. */
 type Told = Pick<ReturnType<typeof loadTiming.mine>, 'count' | 'note'>;
 
-/** How often it asks which programs are ready (ms), and of how many at once: each ask is a round trip to the GPU process. */
+/** How long it rests after an answer with none ready (ms), and how many it asks about at once: each ask is a round trip to the GPU process. */
 const ASK_EVERY_MS = 50, ASK_AT_ONCE = 8;
 /**
  * With no program newly ready for this long (ms), the next one is waited for: an effect's (small to compile, and some
@@ -42,11 +42,13 @@ export async function programsReady(all: readonly Prog[], o: { told: Told; names
     // (to the back of the list, so each turn asks others: eight slow ones mustn't hide the rest finishing)
     const unready = asked.filter((p) => (!('program' in p) || p.program) && !p.isReady());
     list.push(...unready);
-    if (unready.length < asked.length) progress = env.shown();
+    const news = unready.length < asked.length;
+    if (news) progress = env.shown();
     const done = () => all.length - lit.length - fx.length;
     told.count(done(), all.length, 'shaders ready');
     if (!lit.length && !fx.length) break;
     if (!list.length) continue;
+    if (news) { await env.nextTask(); continue; }   // (likely more are done: a return visit finds nearly all of them ready)
     if (env.shown() - progress < (list === lit ? litStall : fxStall)) { await env.sleep(ASK_EVERY_MS); continue; }
     const p = list.reduce((a, b) => (order.get(b)! < order.get(a)! ? b : a));   // the first made, so likely the first compiled
     // (its name is on the loading screen before the wait, which may hold the page for seconds)

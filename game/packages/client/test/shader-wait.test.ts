@@ -45,6 +45,12 @@ describe('waiting for shaders', () => {
     expect(s.said).toHaveLength(2);
     expect(s.said[0]).toContain('waiting for a;');
   });
+  it('does not rest between questions while the answers are yes', async () => {
+    const s = setup();
+    await s.run(Array.from({ length: 300 }, (_, i) => s.prog(`cached ${i}`, i % 3 ? FX : LIT, 0)));
+    expect(s.time()).toBe(0);
+    expect(s.notes).toEqual(['300 programs, 0 waited for']);
+  });
   it('stops when a later warm-up takes over, and skips a program three has deleted', async () => {
     const s = setup();
     await s.run([s.prog('old', LIT, Infinity)], () => s.time() < 1000);

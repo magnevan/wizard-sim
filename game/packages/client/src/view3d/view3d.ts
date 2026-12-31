@@ -17,7 +17,7 @@ import type { SoundDirector } from '../audio/director';
 import { proxyMat } from '../world/foliage';
 import { TRUNK_U } from '../world/tall-trunk';
 import { kitPiece, setupStage, spinKit, looseSpin } from '../world/kit-render';
-import { GROUND_U, setGrassPushers, underfootAt } from '../world/kit-ground';
+import { followGround, GROUND_U, setGrassPushers, underfootAt } from '../world/kit-ground';
 import { fallNear } from '../world/kit-fall';
 import { currentAt } from '../world/kit-river';
 import { snowLies } from '../world/snow';
@@ -760,6 +760,7 @@ export class View3D implements GameView {
       this.fader.enabled = enabled;
       this.bodies.showWardrobe(true);
       if (this.loading !== scene) return;   // (another load has taken over, and warms up at its end)
+      followGround(this.scene);   // (what isn't the kit's: the marks and tracks)
       this.spells.stage.rewarm();
       this.groundDue = this.spells.stage.hold;
       told.enter('shaders', 'handing them to the graphics driver');

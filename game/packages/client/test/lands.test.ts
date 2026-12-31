@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { modeOf, type Room } from '@wizard-sim/sim';
-import { STORY_SHARE, landsFor, nextLand } from '../src/lands';
+import { OWN_LAST, STORY_SHARE, isCurrent, landsFor, nextLand } from '../src/lands';
 import { ANY_LAND, ANY_WIDE, LAND_STORIES, rolls } from '../src/scenario-list';
 // @ts-expect-error -- a plain script without types
 import { TROUBLES } from '../../../../tools/wilds/land-story.mjs';
@@ -63,6 +63,11 @@ describe('a road nobody has walked', () => {
     const s = LAND_STORIES[0], of = `story.${s.id}`;
     expect(landsFor(of, { lands: ['landb1000001', 'landb1000002'], stories: { landb1000001: s.trouble } }, [])).toEqual(['landb1000001']);
     expect(landsFor(of, { lands: [] }, [])).toEqual([s.kept]);
+  });
+  it('is not rolled from a list that has lain on a dev server for days, or that is from before lists had a date', () => {
+    const now = OWN_LAST * 100, lands = ['landb1600008'];
+    expect([isCurrent({ lands }, now), isCurrent({ lands, at: now - OWN_LAST }, now), isCurrent({ lands: [], at: now }, now), isCurrent(null, now)]).toEqual([false, false, false, false]);
+    expect(isCurrent({ lands, at: now - 1000 }, now)).toBe(true);
   });
   it('has for every finished story a trouble the dealer deals and a kept land that tells it', () => {
     for (const s of LAND_STORIES) {

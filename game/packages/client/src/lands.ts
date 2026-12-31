@@ -18,12 +18,13 @@ const places = import.meta.env.DEV ? [HERE, PUBLISHED] : [HERE];
 const PREPARED = ['trip2', 'trip3', 'trip4', 'trip5', 'trip6'];
 const SEEN = 'wizard-sim.lands-seen';
 
-async function get<T>(file: string, cache?: RequestCache): Promise<T> {
-  for (const at of places) {
-    // (a dev server answers a file it doesn't have with the page itself)
-    const r = await fetch(at + file, { cache }).catch(() => null);
-    if (r?.ok && r.headers.get('content-type')?.includes('json')) return await r.json() as T;
-  }
+async function getAt<T>(at: string, file: string, cache?: RequestCache): Promise<T | null> {
+  // (a dev server answers a file it doesn't have with the page itself)
+  const r = await fetch(at + file, { cache }).catch(() => null);
+  return r?.ok && r.headers.get('content-type')?.includes('json') ? await r.json() as T : null;
+}
+async function get<T>(file: string): Promise<T> {
+  for (const at of places) { const got = await getAt<T>(at, file); if (got) return got; }
   throw new Error(`lands/${file} could not be loaded`);
 }
 
@@ -64,7 +65,18 @@ export function nextLand(ids: readonly string[], been: readonly string[], dice: 
   return fresh.length ? fresh[Math.floor(dice() * fresh.length)] : been.find((id) => ids.includes(id));
 }
 /** What index.json says: the dealt lands, the trouble of each that tells a story and the way one walks into it (the list of an older publish may not say). */
-export interface Dealt { lands: readonly string[]; stories?: Readonly<Record<string, string>>; /** Which way one walks into each (radians; an older list may not say). */ ways?: Readonly<Record<string, number>> }
+export interface Dealt { lands: readonly string[]; stories?: Readonly<Record<string, string>>; /** Which way one walks into each (radians; an older list may not say). */ ways?: Readonly<Record<string, number>>; /** When the newest of them was dealt (ms; an older list doesn't say). */ at?: number }
+/** ms that lands dealt or fetched on a dev server's own machine are rolled there. After that the public game's are, which have the newest stories. */
+export const OWN_LAST = 24 * 3600_000;
+/** Is a dev server's own list one to roll from? why: code/2026-12-31-a-dev-server-skips-old-lands */
+export const isCurrent = (own: Dealt | null, now: number): own is Dealt => !!own?.lands.length && now - (own.at ?? 0) < OWN_LAST;
+/** The list to roll from. It is asked for anew each time: an older one names lands that the last publish took away. */
+async function dealtList(): Promise<Dealt> {
+  const from = (at: string): Promise<Dealt | null> => getAt<Dealt>(at, 'index.json', 'no-cache');
+  const own = await from(HERE);
+  if (!import.meta.env.DEV || isCurrent(own, Date.now())) return own ?? { lands: [] };
+  return await from(PUBLISHED) ?? own ?? { lands: [] };
+}
 /** How often a random wide land tells a finished story, while there is one of those they haven't had. */
 export const STORY_SHARE = 2 / 3;
 /** Radians between the way they left one land and the way they walk into the next that still feel like walking on. */
@@ -89,8 +101,7 @@ function saw(id: string): void { try { localStorage.setItem(SEEN, JSON.stringify
 /** The scenario of a land this browser hasn't rolled before (`of` says whether a road, a wide land or one of a story; `from` is the one they stand in, however they came there, and `heading` the way they walk out of it), its files here already; with none to be had, one of the prepared roads. */
 export async function rollLand(of: string = ANY_LAND, from?: string, heading?: number): Promise<Scenario> {
   if (from && isLand(from)) saw(from);
-  // (the list is asked for anew each time: an older one names lands that the last publish took away)
-  const dealt = await get<Dealt>('index.json', 'no-cache').catch((): Dealt => ({ lands: [] })), been = seen(), kept = storyNamed(of)?.kept, there = (l?: string): Promise<unknown> => (l ? fetchLand(l).catch(() => null) : Promise.resolve(null));
+  const dealt = await dealtList().catch((): Dealt => ({ lands: [] })), been = seen(), kept = storyNamed(of)?.kept, there = (l?: string): Promise<unknown> => (l ? fetchLand(l).catch(() => null) : Promise.resolve(null));
   let id = nextLand(landsFor(of, dealt, been, from, Math.random, heading), been);
   if (!await there(id)) id = kept !== id && await there(kept) ? kept : undefined;
   if (!id) return SCENARIOS.find((s) => s.id === PREPARED[Math.floor(Math.random() * PREPARED.length)])!;

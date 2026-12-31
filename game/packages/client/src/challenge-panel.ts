@@ -3,7 +3,7 @@
  * sign with the fight's name while it is on. Alone, the world stands still under a card. With friends it goes on: each answers on their own page, and whoever hosts picks the fights.
  */
 import { FEELINGS, ROUNDS, challengeNow, cheatsOf, overrides, type Challenge, type Feeling, type PlayerInput, type Round, type World } from '@wizard-sim/sim';
-import { ChallengeRun, FUN, WORDS_MAX, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type FightRating, type Met, type Who } from './challenge-run';
+import { ChallengeRun, byTrial, FUN, WORDS_MAX, guessesOff, knows, madeFor, ratingText, roundOf, setupOf, standing, wentText, type FightRating, type Met, type Who } from './challenge-run';
 import { FightPost, notesHere, ratings, saveNote, saveRating } from './challenge-post';
 import { BUILT, CHANGES, KEPT_NOTES, KEPT_RATINGS } from './fight-changes';
 import { fightLog, together, type FightNote } from './fight-log';
@@ -12,7 +12,7 @@ import { HARD } from './judge';
 import { h } from './panel-bar';
 import { makeReport, newReportId, type About, type ReportFile } from './report-send';
 import type { MatchLogFile } from './match-log';
-import { TODAY, TRIALS, playBy, rulesOn, trialNamed, type Trial } from './trial-rules';
+import { TODAY, TRIALS, dropTrial, playBy, rulesOn, trialNamed, type Trial } from './trial-rules';
 
 /** What each feeling means, for who holds the pointer over it. */
 const FELT: Readonly<Record<Feeling, string>> = {
@@ -212,7 +212,7 @@ export class ChallengePanel {
 
   private play(f: Challenge): void {
     this.leave();
-    if (this.rules && this.host.who().players === 1) { playBy(this.rules); this.host.tuned(); }
+    if (this.host.who().players > 1) { if (dropTrial()) this.host.tuned(); } else if (this.rules) { playBy(this.rules); this.host.tuned(); }
     this.rules = null;
     this.begin(f);
   }
@@ -234,7 +234,7 @@ export class ChallengePanel {
   /** The next one not rated yet; one made for another number of players only when they pick it. */
   private next(): Challenge | undefined {
     const all = ratings(), { players } = this.host.who(), fights = this.rounds().fit.flatMap((r) => r.fights), at = this.run.fight ? fights.indexOf(this.run.fight) : -1;
-    const open = fights.filter((f) => !standing(all, f, players));
+    const open = fights.filter((f) => !standing(all, f, players) && !byTrial(all, f, players));
     return open.find((f) => fights.indexOf(f) > at) ?? open[0];
   }
 
@@ -247,9 +247,9 @@ export class ChallengePanel {
     for (const r of [...fit, ...other]) {
       scroll.append(h('h3', '', `For ${r.players === 2 ? 'two wizards' : 'one wizard'}, made ${r.made} by ${r.by}`));
       for (const f of r.fights) {
-        const b = this.button('', () => this.play(f), 'fight'), done = standing(all, f, who.players), g = f.guess;
+        const b = this.button('', () => this.play(f), 'fight'), done = standing(all, f, who.players), other = byTrial(all, f, who.players), g = f.guess;
         b.disabled = !who.leads;
-        b.append(h('span', '', f.name), h('span', '', done ? `hard ${done.hard} (guessed ${g.hard}), fun ${done.fun} (guessed ${g.fun})` : 'not rated'));
+        b.append(h('span', '', f.name), h('span', '', done ? `hard ${done.hard} (guessed ${g.hard}), fun ${done.fun} (guessed ${g.fun})` : other ? `by trial rules: hard ${other.hard}, fun ${other.fun}` : 'not rated'));
         const line = h('div', 'line');
         line.append(b, ...(all.some((r) => r.id === f.id) ? [this.logButton(f)] : []));
         scroll.append(line);

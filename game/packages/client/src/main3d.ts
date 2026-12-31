@@ -34,6 +34,7 @@ import { HeatSlot, InspectSlot, ProfileSlot, ReportSlot, StatsSlot, ToolsSlot, T
 import { fillRunes, withAllRunes } from './rune-grant';
 import { MatchLog, plainInput } from './match-log';
 import { loadSaved, replaceTuning } from './tune-io';
+import { dropTrial } from './trial-rules';
 import { TuningSaid } from './net/tuning-said';
 import { broadcastBus, roomBus } from './net/bus';
 import { webrtcBus } from './net/webrtc';
@@ -443,6 +444,7 @@ async function boot(): Promise<void> {
     const rec = stopRecording();
     if (rec) void import('./bench').then((m) => m.downloadBench(rec));
     if (net?.state === 'playing') { net.switchRoom(s.room, checkpoint, party); going = undefined; return; }
+    if (s.room !== 'challenge' && dropTrial()) tune.refresh(); // (before the room is made: what stands in it is made with the knobs)
     const make = (): World => worldFor(world, players, s.room as Room, checkpoint, party), next = make();
     // (off the trip the game master's values go back before the room is made: what stands in it is made with them)
     run?.close();

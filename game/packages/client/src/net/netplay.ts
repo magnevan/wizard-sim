@@ -43,6 +43,7 @@ import { RollbackSession, type AimPrediction, type Handover, type Transport } fr
 import { SIM_BUILD } from '../build-id';
 import { CONTENT_HASH, N_EL, cheatInput, cheatsOf, createWorld, keepsGround, loadRoom, onwardSeats, partyOf, quiet, roomLoaded, overrides, replaceWorld, snapshot, tickOf, tuningHash, type CheatState, type PartyState, type PlayerInput, type World } from '@wizard-sim/sim';
 import { loadSaved, replaceTuning } from '../tune-io';
+import { dropTrial } from '../trial-rules';
 import { roomOf, scenarioOfRoom } from '../scenarios';
 import type { MatchJourney } from '../journeys';
 import { fromB64, toB64, type Bus } from './bus';
@@ -424,6 +425,7 @@ export class NetPlay {
   start(): void {
     if (this.state !== 'hosting') return;
     clearInterval(this.hostTimer);
+    dropTrial(); // (a trial is for whoever fights alone)
     const msg: StartMsg = { t: 'start', match: this.match, seed: (Date.now() & 0x7fffffff) >>> 0, room: this.room, checkpoint: this.checkpoint, party: this.party, cheats: cheatsOf(this.world), delay: NET_DELAY, players: this.joinedPlayers, tuning: overrides(), journey: this.callsIt(!!this.party?.road) };
     this.sayStart(msg);
     this.startMsg = msg;
@@ -610,6 +612,7 @@ export class NetPlay {
 
   private beginNow(m: StartMsg): void {
     // The host's tuning, before the world is made (spawn-time numbers read it).
+    dropTrial();
     this.tunes = [{ n: 0, at: 0, map: m.tuning ?? {} }]; this.tuneOn = -1;
     this.applyTuning(0);
     this.seat = m.players.indexOf(this.bus.self);

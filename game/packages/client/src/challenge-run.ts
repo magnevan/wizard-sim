@@ -62,6 +62,10 @@ export function standing(all: readonly FightRating[], f: Challenge, players = 1)
   return mine.find((r) => !r.knew) ?? mine[0];
 }
 
+/** The newest rating given by a trial's rules, as it is now and by so many players. */
+export const byTrial = (all: readonly FightRating[], f: Challenge, players = 1): FightRating | undefined =>
+  all.filter((r) => r.trial && r.id === f.id && r.setup === setupOf(f) && r.players === players && !r.cheats).at(-1);
+
 /** Has the player rated this fight, and so seen its guess? */
 export const knows = (all: readonly FightRating[], f: Challenge): boolean => all.some((r) => r.id === f.id && r.setup === setupOf(f));
 

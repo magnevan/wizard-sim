@@ -99,6 +99,7 @@ const CONTROLS: [string, string][] = [
   ['F1', 'What your runes do (Shift+F1: numbers)'],
   ['F2 F3 F4', 'Tuning, tools, stats panels'],
   ['F7', 'Frame profiler (where the time goes)'],
+  ['F8', 'Heat map (what on the screen is slow to draw)'],
   ['1 to 5', 'On the roads: use a flask, salts, chalk or bottle (point and press to change its key)'],
   ['F9', 'Report a problem'],
   ...(import.meta.env.DEV ? [['F10', 'Game master, on a trip (dev server)']] satisfies [string, string][] : []),

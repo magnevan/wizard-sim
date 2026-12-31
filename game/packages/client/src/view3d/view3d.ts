@@ -139,7 +139,7 @@ import { Bodies3D, leaping } from './bodies';
 import { FOE_MODEL } from './bodies-track';
 import { Corrections } from './corrections';
 import { Spells3D } from './spells3d';
-import { lightsOf, setGrade } from './fx/stage';
+import { type FxStage, lightsOf, setGrade } from './fx/stage';
 import { WearyLook } from './weary-look';
 import { Hud3D } from './hud3d';
 import { onOption, opt, optNum, optOn, setOpt } from '../dev-options';
@@ -1309,6 +1309,12 @@ export class View3D implements GameView {
     try { this.spells.render(this.renderer, this.scene, this.camera.cam); } finally { this.newcomers?.end(); this.switches.end(); }
     this.renderMs = performance.now() - t0;
     this.info = { calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles };
+  }
+
+  /** The frame that stands, for drawing again as often as it takes to time it (heat-probe.ts): nothing in it moves on, the fluid included. */
+  again(draw: (stage: FxStage, world: THREE.Scene, cam: THREE.PerspectiveCamera, fxCam: THREE.PerspectiveCamera) => void): void {
+    this.switches.begin(); this.newcomers?.begin();
+    try { draw(this.spells.stage, this.scene, this.camera.cam, this.spells.fxCam); } finally { this.newcomers?.end(); this.switches.end(); }
   }
 
   debug(): string {

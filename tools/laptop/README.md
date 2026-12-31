@@ -45,4 +45,4 @@ Nothing wakes your session when a result arrives: look back with `send_later`, f
 - It stops only programs it started, by their process id, also those that a run left behind.
 - Disk: about 1.5 GB for its worktree and packages, and 200 MB for each of up to four builds. Under 8 GB free, nothing runs.
 
-Tests: `node --test tools/laptop/*.test.mjs`. `watch.ps1` (the look at the laptop) only runs on Windows: `node <folder>/runner/runner.mjs <folder> --dry` prints what it sees.
+Tests: `node --test tools/laptop/*.test.mjs`; on Windows also `node tools/laptop/stop-check.mjs`, which stops a runner that hangs. `watch.ps1` (the look at the laptop) only runs on Windows: `node <folder>/runner/runner.mjs <folder> --dry` prints what it sees.

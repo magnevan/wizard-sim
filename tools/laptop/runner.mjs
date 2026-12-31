@@ -81,7 +81,7 @@ function sync() {
 
 /** The runner's own files, as they are on main now; they count from the next start. */
 function updateSelf() {
-  const files = tryGit(repo, 'ls-tree', '--name-only', 'origin/main', 'tools/laptop/').stdout.split('\n').filter((f) => /\.(mjs|ps1)$/.test(f));
+  const files = tryGit(repo, 'ls-tree', '--name-only', 'origin/main', 'tools/laptop/').stdout.split('\n').filter((f) => /\.(mjs|ps1)$/.test(f) && !/\.test\.|-check\./.test(f));
   if (!files.some((f) => f.endsWith('/runner.mjs')) || resolve(HERE) !== resolve(at('runner'))) return;
   const next = at('runner.new'), names = files.map((f) => f.split('/').pop());
   rmSync(next, { recursive: true, force: true }); mkdirSync(next);

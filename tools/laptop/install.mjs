@@ -16,7 +16,7 @@ const powershell = (script) => { const r = spawnSync('powershell', ['-NoProfile'
 
 if (what === 'install' || what === '--no-task') {
   mkdirSync(runner, { recursive: true });
-  for (const f of readdirSync(HERE)) if (/\.(mjs|ps1)$/.test(f) && !f.includes('.test.')) copyFileSync(join(HERE, f), join(runner, f));
+  for (const f of readdirSync(HERE)) if (/\.(mjs|ps1)$/.test(f) && !/\.test\.|-check\./.test(f)) copyFileSync(join(HERE, f), join(runner, f));
   writeFileSync(join(home, 'queue.json'), JSON.stringify({ repo }));
   console.log(`the queue's folder: ${home}`);
   powershell(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut(${LINK}); $s.TargetPath = 'conhost.exe'; $s.Arguments = ${quoted(`--headless powershell -NoProfile -ExecutionPolicy Bypass -File "${join(runner, 'panel.ps1')}" -Folder "${home}" -Keep`)}; $s.Description = 'What the queued tests do, and a button that stops them'; $s.Save()`);

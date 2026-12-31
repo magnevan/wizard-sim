@@ -33,6 +33,9 @@ const SLOTS = 6, CHIPS = 6 * 56;
 const LIFE = 2.6, DUST = 1.5, GRAV = 18, JOLT = 0.3;
 const h01 = (a: number, b: number): number => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
+/** The runes' worth of might that a Blink charged by its way (CASTING.blinkCharge) adds to what its elements do as it lands. */
+const came = (at: { charged: number } | undefined): number => Math.round(3 * (at?.charged ?? 0));
+
 /** A roll of dust along the blast's edge: out past it, swelling as it slows; on a fan, only across it. */
 const ROLL = /* glsl */ `
 uniform vec3 uC; uniform float uR, uT, uLife, uTube, uFace, uHalf;
@@ -86,10 +89,10 @@ export class Might {
       const cast = specOf(w, e.who);
       if (e.kind === 'cast') {   // (the Lightning ring tells only of the bodies it zaps)
         const at = blinkArea(w, e.who, cast), sp = at?.spec ?? cast;
-        if (sp.shape === 'discharge') add(at?.x ?? w.bodies.x[e.who], at?.y ?? w.bodies.y[e.who], ringReach(sp), sp.formN, sp.look || sp.form, 0, Math.PI, sp.heal, 0.12);
+        if (sp.shape === 'discharge') add(at?.x ?? w.bodies.x[e.who], at?.y ?? w.bodies.y[e.who], ringReach(sp), sp.formN + came(at), sp.look || sp.form, 0, Math.PI, sp.heal, 0.12);
       } else if (e.kind === 'burst') {
         const sp = burstSpec(w, e, cast);
-        if (sp.shape === 'nova' && !isZoneBlast(w, e)) add(e.x, e.y, e.amount ?? 4, sp.formN, sp.look || sp.form, 0, Math.PI, sp.heal);
+        if (sp.shape === 'nova' && !isZoneBlast(w, e)) add(e.x, e.y, e.amount ?? 4, sp.formN + (sp === cast ? 0 : came(blinkArea(w, e.who, cast))), sp.look || sp.form, 0, Math.PI, sp.heal);
       } else if (e.kind === 'move' && e.text === 'imbue' && cast.form !== EL.earth) {
         add(e.x, e.y, e.amount ?? 2.5, cast.power, cast.look || cast.form, Math.atan2((e.y2 ?? e.y) - e.y, (e.x2 ?? e.x) - e.x), (e.half ?? 0.17) * Math.PI * 2, cast.heal);
       } else if (e.kind === 'zap' && cast.shape === 'strike' && e.y2 !== undefined && Math.abs(e.y2 - e.y - 6) < 1e-3) add(e.x2 ?? e.x, e.y2, 0.9 * Math.sqrt(cast.formN), cast.formN, cast.look, 0, Math.PI, cast.heal, 0.03);

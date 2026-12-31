@@ -249,6 +249,8 @@ export interface Seats {
   owe: Uint8Array;
   /** The tick (+1; 0 never) the seat's wizard and an enemy last hit each other (fighting.ts). */
   fought: Int32Array;
+  /** The tick from which the seat can Blink again after one that hit enemies as it landed (CASTING.blinkLock). */
+  noBlink: Int32Array;
   /** A conjured shield: GUARD kind, what it can still take, and ticks the Weapon button has been held (0 = not blocking). */
   guard: Uint8Array; guardHp: Float64Array; guardT: Int32Array; guardCharge: Float64Array;
   /** Ticks RMB has been held for a Strike or Heavy with no runes queued (0: not held). */
@@ -1169,7 +1171,7 @@ function seats(n: number): Seats {
     aimX: f64(n), aimY: f64(n), phase: u8(n), timer: i32(n), castId: u8(n), castQueue: u8(n * QUEUE_MAX), castLen: u8(n),
     areaHeld: i32(n), holdX: f64(n), holdY: f64(n), dragged: u8(n), weaponArm: u8(n), chanTicks: i32(n), chanTimer: i32(n), chanEndX: f64(n), chanEndY: f64(n), chargeT: i32(n), castCharge: f64(n), bufCharge: f64(n), bufAim: f64(n * AIM_AT), castAim: f64(n * AIM_AT), bufCast: u8(n), bufTicks: i32(n), bufHand: u8(n), cancelAt: i32(n),
     ward: u8(WEARERS * WARD_SLOTS), wardEls: u8(WEARERS * WARD_SLOTS * N_EL), wardHp: f64(WEARERS * WARD_SLOTS), wardMax: f64(WEARERS * WARD_SLOTS), wardBy: new Int16Array(WEARERS * WARD_SLOTS).fill(-1), lifeHp: f64(WEARERS), wearer: new Int16Array(ALLY_WEARERS).fill(-1), auraEls: u8(WEARERS * AURA_SLOTS * N_EL), aura: i32(WEARERS * AURA_SLOTS), auraBy: new Int16Array(WEARERS * AURA_SLOTS).fill(-1), wand: u8(n),
-    weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), useDebt: f64(n), owe: u8(n * QUEUE_MAX), fought: i32(n),
+    weapon: u8(n), weaponEls: u8(n * N_EL), weaponUses: i32(n), motes: u8(n), drySigil: i32(n), conc: f64(n), bindCool: i32(n * MAX_BIND), bindHeld: u8(n), useDebt: f64(n), owe: u8(n * QUEUE_MAX), fought: i32(n), noBlink: i32(n),
     guard: u8(n), guardHp: f64(n), guardT: i32(n), guardCharge: f64(n), handT: i32(n), blowT: i32(n), blowK: u8(n), blowQ: f64(n), bowShot: i32(n), wandBorn: i32(n),
     guardEls: u8(n * N_EL), guardCd: i32(n), retreatT: i32(n), dashT: i32(n), linkTo: new Int16Array(n).fill(-1), linkT: i32(n),
     specT: i32(n), hopT: i32(n), hopCd: i32(n), used: u8(n),
@@ -1443,7 +1445,7 @@ export function joinSeat(w: World, i: number): void {
 /** Seat `i`'s runes and Concentration, all full. */
 export function fillSeat(w: World, i: number): void {
   for (let e = 1; e <= N_EL; e++) w.seats.runes[i * N_EL + e - 1] = runeMax(w, i, e);
-  w.seats.conc[i] = concMax(w, i);
+  w.seats.conc[i] = concMax(w, i); w.seats.noBlink[i] = 0;
 }
 
 /** Puts a body in `slot` (or the first free slot from MAX_SEATS on, if slot < 0). Returns the slot or -1. */

@@ -9,7 +9,7 @@ topic: Balance and tuning
 
 - **No friendly fire** (`friendly.damage`, `push` and `control` at 0). Fire and ice on the ground still hurt a friend, and rain soaks and can freeze them.
 - **Long Blinks cost more** (`casting.blinkPerU` 2.5, [the trial](2026-12-31-a-blink-priced-by-distance.md)).
-- To come: elements on a Blink that go off where you land, stronger the further you came, and give Concentration back for each enemy caught.
+- **A Blink to charge with** (`casting.blinkCharge` 2, `blinkBack` 10, `blinkLock` 1, [the trial](2026-12-31-a-blink-to-charge-with.md)): its elements go off where you land, harder the farther you came, and each enemy they hit gives Concentration back and keeps you from the next Blink for a second.
 
 Each knob of the set stands below its button, so one can be turned further or put back by itself. The normal game doesn't change. The user decides what stays.
 

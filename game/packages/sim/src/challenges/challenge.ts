@@ -1,3 +1,5 @@
+import type { Element } from '@wizard-sim/rules';
+
 /**
  * What a rated fight is (challenge.ts plays it, the client's challenge-panel.ts asks about it): plain data, so that making one
  * needs no other code. How to make one, and what a guess is for: tools/challenges/README.md.
@@ -75,6 +77,8 @@ export interface Challenge {
   readonly sees?: number;
   /** They come at once instead, as at a night's camp: there is no time to make ready. Only where the fight is about that. */
   readonly sudden?: true;
+  /** You come from another fight: what is left of your Concentration, and the elements whose runes are spent (they come back as usual). */
+  readonly spent?: { readonly conc: number; readonly runes: readonly Element[] };
   /** Its brutes throw the goblins beside them (hurl.ts). */
   readonly hurls?: true;
   /** Times everybody's health. */

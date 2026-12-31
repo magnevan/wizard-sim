@@ -43,7 +43,7 @@ import { keepOut } from './body-ticks';
 import { solidWall } from './compile';
 import { terrainNear } from './terrain';
 import { wadePace } from './wade';
-import { TERRAIN_HIT, damageWall, glassBetween, isField, segDist, walkOf } from './walls';
+import { TERRAIN_HIT, damageWall, glassBetween, isField, landAlong, segDist, walkOf } from './walls';
 import { batterWall } from './wallblow';
 import { atan2Turns, cosTurns, sinTurns } from './trig';
 import { EV, AI, KIND, MAX_SEATS, MISSILE, PU, STATUS_BIT, TEAM, WARD, alive, stackOf, hopSafe, isApart, sweep, sweptBy, type World } from './world';
@@ -74,6 +74,8 @@ const PULL = 11;
 
 /** How far an archer's arrow flies, u: further only where its mode lets it shoot from further (EnemyRules.shotRange). */
 const BOLT_REACH = 15;
+/** How wide an arrow or a bolt is, u from its middle. */
+const ARROW_R = 0.28;
 /** What an archer's arrow hits with: one arcane rune's worth (about 16 damage). It flies as a MISSILE.arrow. */
 const BOLT_ELS = new Uint8Array(N_EL);
 BOLT_ELS[EL.arcane - 1] = 1;
@@ -329,7 +331,7 @@ export function tickEnemies(w: World): void {
       const ranged = fromAfar(a.attack);
       // Walled off with no way round: a wall it's pressed against is what it attacks.
       const pane = ally && !ranged ? glassBetween(w, b.x[i], b.y[i], sx, sy) : -1; // an ally beats down the glass between it and its foe
-      const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
+      const ready = a.attack === ATTACK.none || (a.attack === ATTACK.call && !mayCall(w, i)) ? false : pane >= 0 ? paneGap(w, i, pane) <= a.reach : ranged ? d <= (a.attack === ATTACK.bolt ? rules?.shotRange?.(w, i) ?? a.reach : a.reach) && b.aiT[i] > T(0.4) && !(live && rockBetween(w, i, sx, sy)) : gap <= a.reach || ((cutOff(w, i, t) || atBarrier(w, i, t)) && wallInReach(w, i, a.reach + 0.45) >= 0); // walled off, or its way is through a barrier
       if (ready && (!a.plants || gap > a.reach || Math.abs(angleDiff(atan2Turns(dy, dx), b.face[i])) < SQUARE)) {
         setAi(w, i, AI.windup); b.lockX[i] = sx; b.lockY[i] = sy;
         if (a.attack === ATTACK.call) b.grabHp[i] = b.hp[i];
@@ -543,6 +545,17 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   if (!keep) return [tx, ty];
   const off = w.mode.enemies?.standoff?.(w, i, t); // the mode's (the battery: past a defence's flamethrower, where Place reaches them)
   if (off) return off;
+  if (rockBetween(w, i, tx, ty)) return [tx, ty]; // round the rock, until it has a shot
+  const [x, y] = keepSpot(w, i, keep, tx, ty), dx = x - b.x[i], dy = y - b.y[i], d = len(dx, dy), on = Math.min(1, LOOK_ON / (d || 1));
+  if (!rockBetween(w, i, tx, ty, b.x[i] + dx * on, b.y[i] + dy * on) && !rockBetween(w, i, tx, ty, x, y)) return [x, y];
+  // going there would put the rock between them again: it shoots from here, or comes nearer
+  return len(tx - b.x[i], ty - b.y[i]) <= a.reach ? [b.x[i], b.y[i]] : [tx, ty];
+}
+/** How far on along its way an archer looks for rock that would cost it its shot, u. */
+const LOOK_ON = 0.5;
+/** Where one who `keep`s its distance goes. */
+function keepSpot(w: World, i: number, keep: number, tx: number, ty: number): [number, number] {
+  const b = w.bodies, a = ARCHETYPES[b.arch[i]];
   let front = -1, fd: number = COVER_FROM;
   if (!a.keeps) for (let j = MAX_SEATS; j < b.kind.length; j++) {
     if (b.kind[j] !== KIND.enemy || !inFront(b.arch[j])) continue;
@@ -552,6 +565,14 @@ function approachSpot(w: World, i: number, t: number, tx: number, ty: number): [
   if (front >= 0) return behind(w, front, tx, ty);
   const ax = b.x[i] - tx, ay = b.y[i] - ty, al = len(ax, ay) || 1;
   return keepApart(w, i, tx, ty, tx + (ax / al) * keep, ty + (ay / al) * keep);
+}
+/**
+ * Has archer i, at (x, y), the land's own rock (a hedge or a wall of water too) in its arrow's way to (tx, ty)? Then it walks
+ * on instead. A wall that wizards made it shoots at: that wears it down. Only where enemies hunt. why: design/2026-12-31-archers-need-a-line-of-sight
+ */
+function rockBetween(w: World, i: number, tx: number, ty: number, x = w.bodies.x[i], y = w.bodies.y[i]): boolean {
+  const a = ARCHETYPES[w.bodies.arch[i]], dx = tx - x, dy = ty - y, d = len(dx, dy), far = d - 0.8; // (up to the target's body)
+  return !!w.mode.hunts && a.attack === ATTACK.bolt && far > 0 && landAlong(w, x, y, dx / d, dy / d, ARROW_R, far);
 }
 /** The spot behind body j, seen from (tx, ty). */
 function behind(w: World, j: number, tx: number, ty: number): [number, number] {
@@ -586,14 +607,14 @@ function wallInReach(w: World, i: number, reach: number): number {
 function looseBolt(w: World, i: number, dx: number, dy: number, dmg: number): void {
   const a = ARCHETYPES[w.bodies.arch[i]], j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.bolt, dmg / 14, 0, 0), v = a.bolt!.speed;
   if (j < 0) return;
-  w.missiles.vx[j] = dx * v; w.missiles.vy[j] = dy * v; w.missiles.r[j] = 0.28; w.missiles.life[j] = T(BOLT_REACH / v);
+  w.missiles.vx[j] = dx * v; w.missiles.vy[j] = dy * v; w.missiles.r[j] = ARROW_R; w.missiles.life[j] = T(BOLT_REACH / v);
 }
 
 /** Body i looses an arrow along (dx, dy), a unit vector, for `dmg`. */
 export function looseArrow(w: World, i: number, dx: number, dy: number, dmg: number): void {
   const m = w.missiles, v = (ARCHETYPES[w.bodies.arch[i]].bolt ?? ARCHETYPES[ARCH.caster].bolt!).speed, j = spawnMissile(w, i, BOLT, dx, dy, MISSILE.arrow, dmg / 14, 0, 0);
   if (j < 0) return;
-  m.vx[j] = dx * v; m.vy[j] = dy * v; m.r[j] = 0.28;
+  m.vx[j] = dx * v; m.vy[j] = dy * v; m.r[j] = ARROW_R;
   m.life[j] = T(Math.max(BOLT_REACH, (w.mode.enemies?.shotRange?.(w, i) ?? 0) + 1) / v);
 }
 

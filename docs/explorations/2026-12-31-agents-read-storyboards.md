@@ -2,9 +2,7 @@
 
 2026-12-31. The user asked whether a middle layer could help, between the [counted pressures](2026-12-31-measuring-what-a-fight-asks.md) and his own rating: "Maybe an agent reviewing fight storyboards and estimating how they think it could've been experienced based on that? (we may need to tweak storyboards to make them expressive in the right way)".
 
-**In short:** agents can say what happened in a fight and how hard it felt, about as well as the health he lost does. They can't yet say how much fun it was: they think big sweeps are the fun, and his ratings followed the fights that hurt him. One reader is enough, since they agree with each other.
-
-> **Sealed:** the last section holds guesses for six fights the user hasn't rated. Don't show or tell him them before he has.
+**In short:** agents can say what happened in a fight and how hard it felt, about as well as the health he lost does. They can't yet say how much fun it was: they think big sweeps are the fun, and his ratings followed the fights that hurt him. One reader is enough, since they agree with each other. **They can't foresee a fight from the scripted wizard's play:** for six new fights every guess, theirs and the builder's, was too hard and too fun, and they put the fights in the right order no better than chance.
 
 ## The storyboards
 
@@ -41,7 +39,7 @@ Four agents (two Opus, two Sonnet) got pictures of eight fights the user had rat
 
 **What they missed on the boards**, in all four's words: what was prepared before the fight, enemies without a shape in the legend, whether a blow could have been seen coming, how long a grab held. The first two are on the boards now.
 
-## Sealed guesses for the three pairs
+## Guesses for the three pairs, sealed until he had rated them
 
 The fairer test: guesses for fights he hasn't played, from the scripted wizard's plays at his level (a usual one and the worst of six). One Opus and one Sonnet reader, new boards. *Lost* is the script's median, in per cent of a health bar.
 
@@ -70,3 +68,43 @@ Those readers had been told that the player would prepare an opening spell. That
 | A gap in the rocks | 3, 2 | 4, 4 | powerful, clever, tested | middle, middle |
 
 The numbers hardly moved, never by more than one step. What they expect him to say did: the thorns are now tense "for a moment", and the turf crowd is about getting a ward and a big spell off in time.
+
+### What he said
+
+Rated the same day, blind to all guesses.
+
+| Fight | Looks | Hard | Fun | Health lost | In short |
+|---|---|---|---|---|---|
+| A gang on the turf | 2 | 2 | 2 | 0.2 | |
+| Thorns at your back | 2 | 1 | 2 | 0.3 | |
+| Six bows on the turf | 3 | 2 | 2 | 0.3 | |
+| Six bows among stones | 2 | 1 | 1 | 0.7 | They stood and shot at the stones |
+| A crowd on the turf | 2 | 1 | 2 | 0.1 | "A full melee group is almost bound to be very easy in an open field" |
+| A gap in the rocks | 2 | 2 | 3 | 0.2 | Clever, "though the payoff was cheapened a bit because I don't feel like I necessarily needed to be clever" |
+
+| Off by, on average | Hard | Fun | Pairs in his order, of 9: hard | fun |
+|---|---|---|---|---|
+| First readers | 1.33, 1.33 | 1.33, 1.17 | 3.5, 3.5 | 4.5, 6.5 |
+| Readers with the context | 1.5, 1.17 | 1.5, 1.33 | 2, 2.5 | 4.5, 4.5 |
+| The builder | 1.5 | 1.5 | 2.5 | 4.5 |
+| Chance, or always 3 | 1.5 | 1.0 | 4.5 | 4.5 |
+
+- **No guess was too low.** Everybody thought each fight as hard as or harder than he did, and as fun or more fun.
+- **Reading a play works, foreseeing one doesn't.** The same kind of reader had 18.5 to 21 of 22 pairs right when the boards showed his own play. Here they showed the scripted wizard's, who fights another fight (table below). So the weak link is more likely the player in the pictures than the reader. The test that would settle it, readers on his plays of these six, wasn't run.
+- **Ground that lets you do something made the most of the same enemies:** the gap gained a step of fun and one of hard over the open crowd. The stones lost one of each, since the archers shot at them, and the thorns lost one of hard.
+- **What was missing is need.** In the gap he had a plan that worked and noticed that he hadn't needed one.
+- Fun didn't follow health lost: the stones cost him the most and were the least fun.
+
+How the two fight the same five fights (all but the gap; he once each, the scripted wizard at his level six times each):
+
+| | He | The scripted wizard |
+|---|---|---|
+| Blinks a fight, and how far | 1.6, 16 u | 0.7, 5 u |
+| Attack spells a minute | 10 | 17 |
+| Runes in one | 2.3 | 1.4 |
+| Distance to the nearest enemy, median | 6.8 u | 4.4 u |
+| Health lost, share of a bar | 0.21 | 0.36 |
+
+Both begin with a ward and a big spell. Then he blinks right away from everybody and prepares the next big one, while the script stays among them and casts small ones.
+
+**So:** teach the scripted wizard the long Blink and the bigger, rarer spell, and see whether it then orders his rated fights better. Until then a reader is for fights that he has played.

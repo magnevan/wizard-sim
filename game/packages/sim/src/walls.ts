@@ -24,7 +24,7 @@ import { shieldHit } from './class';
 import { metInFight } from './fighting';
 import { lifeUpkeep, wardLife, wardsOn, wearerOf } from './wards';
 import { wears } from './worn';
-import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, alive, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialSword, type World } from './world';
+import { DEVICE, EV, KIND, MAX_DEVICES, MAX_SEATS, MAX_WALLS, TEAM, TERRAIN, WARD, WILD, alive, freeDevice, normalHp, wearPlace, wearers, type Bodies, trialSword, type World } from './world';
 
 /** What clipRay and wallAt return for the room's terrain: never a slot in w.walls. (Which segment it was never matters.) */
 export const TERRAIN_HIT = MAX_WALLS;
@@ -316,6 +316,21 @@ export function stopAlong(w: World, x: number, y: number, dx: number, dy: number
     for (let q = 0; q < m; q++) { const k = metWalls[q]; if (segLen(px, py, wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k]) <= wide) return d; }
   }
   return -1;
+}
+
+/**
+ * Is the land's own rock (a hedge or a wall of water too; no wall a wizard made) in the way of something `r` u wide that flies from (x, y) along the
+ * unit way (dx, dy) for `reach` u? As stopAlong has it, but for every place on the way at once.
+ */
+export function landAlong(w: World, x: number, y: number, dx: number, dy: number, r: number, reach: number): boolean {
+  const wl = w.walls, tr = w.terrain, wide = r + STRUCT.wallThickness, ex = x + dx * reach, ey = y + dy * reach, n = terrainAlong(tr, x, y, ex, ey, wide);
+  const meets = (x1: number, y1: number, x2: number, y2: number): boolean => {
+    const t = rayHitsSeg(x, y, dx, dy, x1, y1, x2, y2);
+    return (t >= 0 && t <= reach) || Math.min(segLen(x, y, x1, y1, x2, y2), segLen(ex, ey, x1, y1, x2, y2), segLen(x1, y1, x, y, ex, ey), segLen(x2, y2, x, y, ex, ey)) <= wide;
+  };
+  for (let q = 0; q < n; q++) { const k = tr.out[q]; if (!tr.low[k] && meets(tr.x1[k], tr.y1[k], tr.x2[k], tr.y2[k])) return true; }
+  for (let k = 0; k < MAX_WALLS; k++) if ((wl.owner[k] === TERRAIN || wl.owner[k] === WILD) && stops(w, k, -1) && meets(wl.x1[k], wl.y1[k], wl.x2[k], wl.y2[k])) return true;
+  return !!w.lake && waterOn(w, x, y, dx, dy, reach) < reach;
 }
 
 /** Scratch for collideWalls: this step's rock walls, in slot order. */

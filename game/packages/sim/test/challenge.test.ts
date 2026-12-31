@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ARCHETYPES, CHALLENGE, CHALLENGES, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
-import { ARMS } from '../src/config';
+import { ARCHETYPES, CHALLENGE, CHALLENGES, EL, KIND, MAX_BODIES, MAX_SEATS, MAX_WALLS, NO_INPUT, PLACES, ROUNDS, TERRAIN, T, THORNS, challengeNow, createWorld, hashWorld, loadRoom, restore, snapshot, step, type World } from '../src/index';
+import { ARMS, CASTING } from '../src/config';
 import { thornsClip } from '../src/thorns';
-import { damageWall, wallAt } from '../src/walls';
-import { WILD } from '../src/world';
+import { damageWall, landAlong, wallAt } from '../src/walls';
+import { AI, WILD } from '../src/world';
 
 const still = Array.from({ length: MAX_SEATS }, () => NO_INPUT);
 const run = (w: World, secs: number): void => { for (let t = 0; t < T(secs); t++) step(w, still); };
@@ -146,5 +146,30 @@ describe('the fights to rate', () => {
     run(w, 6); run(other, 6);
     expect(hashWorld(other)).toBe(hashWorld(w));
     expect([...w.walls.owner].filter((o) => o === TERRAIN).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('archers with a stone in the way walk round it, stand still where they have a shot, and hit no stone', () => {
+    let loosed = 0, met = 0, turned = 0;
+    for (const [ox, oy] of [[0, 0], [-6, -3], [5, -6]]) {
+      const w = fight('bows-stones'), b = w.bodies, bow = foes(w).filter((i) => ARCHETYPES[b.arch[i]].bolt), x = b.x[0] + ox, y = b.y[0] + oy;
+      const was = bow.map(() => [0, 0, 0]);
+      for (let t = 0; t < T(15); t++) {
+        b.hp[0] = b.maxHp[0]; b.x[0] = x; b.y[0] = y; step(w, still);
+        bow.forEach((i, n) => {
+          const [vx, vy, ai] = was[n], dx = x - b.x[i], dy = y - b.y[i], d = Math.hypot(dx, dy);
+          if (vx * b.vx[i] + vy * b.vy[i] < -0.5) turned++;
+          if (ai === AI.windup && b.ai[i] === AI.cooldown) { loosed++; if (landAlong(w, b.x[i], b.y[i], dx / d, dy / d, 0.28, d - 0.8)) met++; }
+          was[n] = [b.vx[i], b.vy[i], b.ai[i]];
+        });
+      }
+    }
+    expect(loosed).toBeGreaterThan(30); expect(met).toBe(0); expect(turned).toBeLessThan(15);
+  });
+
+  it('can begin with a part of what you have spent, which then comes back', () => {
+    const w = fight('gang-spent'), s = w.seats, at = (e: number): number => s.runes[e - 1];
+    expect(s.conc[0]).toBeLessThanOrEqual(10); expect([at(EL.fire), at(EL.arcane), at(EL.lightning)]).toEqual([0, 0, 0]); expect(at(EL.water)).toBeGreaterThan(0);
+    run(w, 4); expect(s.conc[0]).toBeLessThan(CASTING.blinkCost); // (the first seconds have no Blink)
+    run(w, 4); expect(s.conc[0]).toBeGreaterThan(CASTING.blinkCost); expect(at(EL.fire)).toBeGreaterThan(0);
   });
 });

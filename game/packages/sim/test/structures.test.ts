@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { Element } from '@wizard-sim/rules';
 import {
   ARCH, BTN, CASTING, DAMAGE, DEVICE, EL, EV, KIND, NO_INPUT, PHASE, T, concMax, freeBindings, hasted, heldPlace, RUNES, STRUCT, WALL, WARD, ZONE, compile, createWorld, elementId, orbitAngle, quantize, specOf, spawnEnemy, step,
   type PlayerInput, type World,
 } from '../src';
 import { damageWall } from '../src/walls';
+import { TERRAIN } from '../src/world';
 import { strike } from '../src/enemies';
 
 class Driver {
@@ -465,6 +466,35 @@ describe('casting styles: Concentration and Bindings', () => {
     expect(w.seats.conc[0]).toBeLessThan(concMax(w, 0) - CASTING.blinkCost + 1);
     d.tick({}, 60);
     expect(w.seats.conc[0]).toBeGreaterThan(concMax(w, 0) - CASTING.blinkCost + CASTING.concRegen - 1);
+  });
+
+  describe('the trials of Blink', () => {
+    const was = { ...CASTING };
+    afterEach(() => { Object.assign(CASTING, was); });
+    const leap = (conc: number, to: number, set: (w: World) => void = () => {}) => {
+      const { w, d } = arena(), x = w.bodies.x[0] = -10; w.seats.conc[0] = conc; set(w);
+      d.aimAt(x + to, w.bodies.y[0]).queue('shield').tick({ buttons: BTN.force });
+      const no = w.events.find((e) => e.kind === 'dry');
+      return { far: w.bodies.x[0] - x, left: w.seats.conc[0], queued: w.seats.queueLen[0], ghost: no?.x2 === undefined ? undefined : no.x2 - x };
+    };
+
+    it('priced by distance, a long one costs more, and one you can\'t pay is refused and shows how far you could go', () => {
+      CASTING.blinkPerU = 2.5;
+      const near = leap(100, 5), long = leap(100, 20), low = leap(50, 20), none = leap(30, 5);
+      expect(Math.abs(near.left - 60)).toBeLessThan(0.5);
+      expect(long.far).toBeGreaterThan(19); expect(Math.abs(long.left - (60 - 2.5 * (long.far - 12)))).toBeLessThan(0.5);
+      expect(low.far).toBeCloseTo(0, 1); expect(low.queued).toBe(1); expect(low.left).toBeGreaterThan(49); expect(Math.abs(low.ghost! - 16)).toBeLessThan(0.5);
+      expect(none.far).toBeCloseTo(0, 1); expect(none.ghost).toBeUndefined();
+    });
+
+    it('it can be stopped by walls, and by big enemies but not by goblins', () => {
+      const rock = (w: World): void => { const wl = w.walls; wl.type[0] = WALL.rock; wl.owner[0] = TERRAIN; wl.hp[0] = wl.maxHp[0] = 1; wl.x1[0] = wl.x2[0] = -4; wl.y1[0] = w.bodies.y[0] - 3; wl.y2[0] = w.bodies.y[0] + 3; };
+      const foe = (arch: number) => (w: World): void => { spawnEnemy(w, arch, -4, w.bodies.y[0]); };
+      const went = (stops: number, set: (w: World) => void) => { CASTING.blinkStops = stops; const r = leap(100, 12, set); return r.far > 11 ? 'through' : r.ghost! > 3 && r.ghost! < 6 && r.left > 99 ? 'stopped before it' : `odd ${JSON.stringify(r)}`; };
+      expect([0, 1, 2].map((s) => went(s, rock))).toEqual(['through', 'stopped before it', 'stopped before it']);
+      expect([0, 1, 2].map((s) => went(s, foe(ARCH.brute)))).toEqual(['through', 'through', 'stopped before it']);
+      expect([0, 1, 2].map((s) => went(s, foe(ARCH.swarmer)))).toEqual(['through', 'through', 'through']);
+    });
   });
 
   it('Concentration comes back slower for whoever fights, and fast for everybody else, however near an enemy stands', () => {

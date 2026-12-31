@@ -115,7 +115,7 @@ npm run fade-cost -- --soft --out a.json   # the camera fader's own ms a frame a
 node scripts/snow-cost.mjs 5199   # times the mountain pass's snow on a running dev server: frames, new ground baked, tracks (needs a land: its header)
 node scripts/marks-cost.mjs 5199 <land> <x,y | start>   # times spells' marks on the ground on a running dev server: none, the whole view full, a blast on top (needs a land: its header)
 node scripts/pixel-cost.mjs parts   # on the real GPU: what each per-pixel part of the world's shaders costs on the generated roads (shadow, noise, leaf shade, multisampling);
-                       # `layers` times each kind of thing instead (river, falls, plants, ground ...), also by the water of two big lands; `builds <old dist> <new dist>` times two builds in turn and takes a still of each (--soft: the stills only)
+                       # `layers` times each kind of thing instead (river, falls, plants, ground ...), also by the water of two big lands; `builds <old dist> <new dist>` times two builds in turn, over four loads of the pages, and takes a still of each (--soft: the stills only)
 npm run profile -- court-horde --warm   # play a benchmark (bench/) on the real GPU, profiled: where each frame's ms go
                        # -> shots/profile/<bench>/<label>.json + .html; --cpuprof, --trace, --compare a.json b.json (Profiling, below)
 ```

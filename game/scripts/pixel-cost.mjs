@@ -1,7 +1,7 @@
 // usage: node scripts/pixel-cost.mjs parts [spot ...] [--dist packages/client/dist]     what each per-pixel part of the world's shaders costs
 //        node scripts/pixel-cost.mjs layers [spot ...]                                  what the river, the falls, the plants, the ground ... cost
 //        node scripts/pixel-cost.mjs builds <old dist> <new dist> [spot ...]            two builds against each other, and a still of each
-//        [--rounds 10] [--frames 30] [--size 1920x1200] [--soft] [--out shots/pixel-cost]
+//        [--rounds 10, or 3 to a load] [--loads 4, builds only] [--frames 30] [--size 1920x1200] [--soft] [--out shots/pixel-cost]
 // Where the graphics card's time in the world's pass goes on the generated roads (SPOTS below; a spot is picked by part of its name).
 // Everything is timed in turn (A, B, B, A) with the card waited on, so a laptop that slows as it runs doesn't favour either side; a
 // saving is printed with two standard errors. It needs a real graphics card with nothing else on it: --soft draws with SwiftShader and
@@ -13,7 +13,8 @@
 //         half the bytes (`small floats`), and the slow floors that the
 //         ground cache leaves over (`unbaked`). A part whose code can't be found any more is named and left out.
 // builds: two built clients (copy packages/client/dist aside before a change), a tab each. Stills go to <out>/<spot>-old.png and -new.png,
-//         at one held clock, so they can be compared pixel by pixel.
+//         at one held clock, so they can be compared pixel by pixel. Two loads of the same pages differ by more than the rounds within one, so
+//         the pages are loaded afresh --loads times, old and new first in turn, and the error is that between the loads.
 import http from 'node:http';
 import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join } from 'node:path';
@@ -29,7 +30,7 @@ const SPOTS = {
   lake: { shot: 'landb1c30afe', at: [-42, 148] }, 'dry-land': { shot: 'landb1c30afe', by: [0, 0] },
 };
 const argv = process.argv.slice(2), val = (k, d) => { const i = argv.indexOf(`--${k}`); return i < 0 ? d : argv.splice(i, 2)[1]; }, flag = (k) => { const i = argv.indexOf(`--${k}`); if (i >= 0) argv.splice(i, 1); return i >= 0; };
-const soft = flag('soft'), rounds = Number(val('rounds', 10)), frames = Number(val('frames', 30)), out = val('out', 'shots/pixel-cost'), dist = val('dist', 'packages/client/dist');
+const soft = flag('soft'), roundsAsked = Number(val('rounds', 0)), loadsAsked = Number(val('loads', 4)), frames = Number(val('frames', 30)), out = val('out', 'shots/pixel-cost'), dist = val('dist', 'packages/client/dist');
 const [width, height] = val('size', soft ? '640x400' : '1920x1200').split('x').map(Number);
 const mode = argv.shift(), dists = mode === 'builds' ? argv.splice(0, 2) : [dist];
 if (!['parts', 'layers', 'builds'].includes(mode) || dists.length < (mode === 'builds' ? 2 : 1)) { console.error('see the usage at the top of scripts/pixel-cost.mjs'); process.exit(2); }
@@ -126,34 +127,37 @@ function sending() {
   return least;
 }
 
+const loads = mode === 'builds' && !soft ? Math.max(1, loadsAsked) : 1, rounds = roundsAsked || (loads > 1 ? 3 : 10), byLoad = {};
 const servers = []; for (const d of dists) servers.push(await serve(d));
 const browser = await launchChrome({ headless: true, protocolTimeout: 1800000, args: soft ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
 try {
   mkdirSync(out, { recursive: true });
   for (const shot of new Set(spots.map(([, s]) => s.shot))) {
+   for (let load = 0; load < loads; load++) {
     const pages = [];
-    for (const s of servers) {
+    for (const [i, s] of load % 2 ? [...servers.entries()].reverse() : servers.entries()) {
       const page = await browser.newPage(); page.on('pageerror', (e) => console.log('page error:', e.message));
       await page.setViewport({ width, height });
       if (mode === 'parts') await page.evaluateOnNewDocument(instrument);
       await page.goto(`http://127.0.0.1:${s.address().port}/index.html?shot=${shot}${/^land./.test(shot) ? '&local=0' : ''}${soft ? '&msaa=0' : ''}`, { waitUntil: 'load', timeout: 180000 });
       await page.waitForFunction('window.__ready === true || !!window.__error', { timeout: 900000, polling: 300 });
       const err = await page.evaluate(() => window.__error); if (err) throw new Error(err);
-      pages.push(page);
+      pages[i] = page;
     }
-    if (shot === spots[0][1].shot) console.log(await pages[0].evaluate(() => { const g = window.wizardSim.view.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown card'; }));
+    if (!load && shot === spots[0][1].shot) console.log(await pages[0].evaluate(() => { const g = window.wizardSim.view.renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? String(g.getParameter(e.UNMASKED_RENDERER_WEBGL)) : 'unknown card'; }));
     for (const [name, spot] of spots.filter(([, s]) => s.shot === shot)) {
       console.log(name);
       for (const [i, page] of pages.entries()) {
         await page.bringToFront();
-        const pic = await page.evaluate(stand, spot, mode !== 'parts');
+        const pic = await page.evaluate(stand, spot, mode !== 'parts' && !load);
         if (pic) writeFileSync(join(out, mode === 'builds' ? `${name}-${['old', 'new'][i]}.png` : `${name}.png`), Buffer.from(pic.split(',')[1], 'base64'));
       }
       if (mode === 'builds') {
         if (soft) continue;
         const was = [], d = [], run = async (p) => { await p.bringToFront(); return p.evaluate(time, frames); }, [A, B] = pages;
         for (let r = 0; r < rounds; r++) { const a = await run(A), b = await run(B), c = await run(B), e = await run(A); was.push((a + e) / 2); d.push((a + e - b - c) / 2); }
-        line('new saves', was, d);
+        line(loads > 1 ? `load ${load + 1}` : 'new saves', was, d);
+        const all = (byLoad[name] ??= { was: [], d: [] }); all.was.push(mean(was)); all.d.push(mean(d));
       } else if (mode === 'layers') {
         const [P] = pages;
         if (!(await P.evaluate(() => !!window.__leave))) await P.evaluate(layered);
@@ -173,5 +177,7 @@ try {
       }
     }
     for (const p of pages) await p.close();
+   }
   }
+  if (loads > 1) { console.log('over all loads, new saves'); for (const [name, { was, d }] of Object.entries(byLoad)) line(name, was, d); }
 } finally { await browser.close(); for (const s of servers) s.close(); }

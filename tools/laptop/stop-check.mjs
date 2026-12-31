@@ -2,7 +2,7 @@
 // Windows only, by hand after a change to panel.ps1 or watch.ps1: does Stop end a runner that hangs, and what its run left behind,
 // and nothing else? It plays a hanging runner in a temporary folder; no game, no graphics card. About half a minute.
 //   node tools/laptop/stop-check.mjs [--window]     --window: the window opens too, and Stop is pressed by you
-//   node tools/laptop/stop-check.mjs --saver        does the screensaver come back when a runner is ended in the middle of a run?
+//   node tools/laptop/stop-check.mjs --saver        on mains: does the screensaver come back when a runner is ended in the middle of a run?
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,7 +27,7 @@ try {
   await wait(20e3); // (the orphan's parent has ended by now, and a look has seen it both ways)
   if (saver) {
     const held = () => existsSync(join(dir, 'saver-held')), was = held() ? `yes, ${readFileSync(join(dir, 'saver-held'), 'utf8').trim() === '1' ? 'one was switched on' : 'none was switched on'}` : ''; runner.kill(); await wait(15e3); // (the watch or the window gives it back)
-    console.log('held off:', was || 'no', '| still after the runner ended:', held(), was ? '' : '(did the window open?)');
+    console.log('held off:', was || 'no', '| still after the runner ended:', held(), was ? '' : '(is it on mains, and did the window open?)');
     process.exitCode = was && !held() ? 0 : 1; console.log(process.exitCode ? 'FAILED' : 'OK');
   }
   const pids = JSON.parse(readFileSync(join(dir, 'pids'), 'utf8'));

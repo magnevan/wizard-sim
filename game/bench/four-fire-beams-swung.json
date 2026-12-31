@@ -1,0 +1,18 @@
+{
+  "kind": "wizard-sim-bench",
+  "v": 1,
+  "name": "four-fire-beams-swung",
+  "note": "The court's plaza: four wizards at once with a five-rune Fire beam (Arcane + Fire) swung across a brute and the 12 small goblins packed round him. Each beam feeds live fire at its hit and behind the swing: the worst case for its fluid.",
+  "room": "court",
+  "players": 4,
+  "runes": true,
+  "ticks": 900,
+  "setup": ["place 0 88 92", "place 1 92 96", "place 2 98 96", "place 3 102 92", "hold", "spawn brute 1 95 88 0", "spawn swarmer 12 95 88 2"],
+  "each": ["god", "keep brute 1 95 88 0", "keep swarmer 12 95 88 2"],
+  "casts": [
+    "arcane+arcane+fire+fire+fire/swing@95,88",
+    "arcane+arcane+fire+fire+fire/swing@95,88",
+    "arcane+arcane+fire+fire+fire/swing@95,88",
+    "arcane+arcane+fire+fire+fire/swing@95,88"
+  ]
+}

@@ -22,8 +22,8 @@ export function setWood(instances: readonly { p: string; x: number; y: number }[
   kept.forEach((t, k) => { WOOD_U.grWoodAt.value[k * 2] = t.x; WOOD_U.grWoodAt.value[k * 2 + 1] = t.y; });
 }
 
-/** Needs LAND_TILES_GLSL. */
-export const WOOD_TILE_GLSL = `uniform float grWood;
+/** Needs LAND_TILES_GLSL, and grWood (kit-ground.ts groundKindGlsl). */
+export const WOOD_TILE_GLSL = `
 // layer n of the wood's picture at p, a tile of it u across; its height in alpha
 vec4 woodT(float n, vec2 p, float u) { vec4 c = landAt(n, p, u, 0.8, 0.38); c.a = (c.a - 0.12) / 0.88; return c; }
 #ifndef GR_CARD

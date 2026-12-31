@@ -6,7 +6,7 @@
  * What makes the marks: view3d/spell-marks.ts. Only drawing: nothing in the sim knows of it. why: code/2026-12-30-spells-mark-the-ground
  */
 import * as THREE from 'three';
-import { cloudify, GROUND_GLSL, GROUND_U, GROUND_VER } from './kit-ground';
+import { cloudify, GROUND_U, groundGlsl, groundKey } from './kit-ground';
 import { GroundPicture, wrap } from './ground-picture';
 import { BLOW, MARKED_GLSL, MARKS, MARKS_GLSL, MARKS_U } from './marks-glsl';
 import { workAdd } from '@wizard-sim/sim';
@@ -106,13 +106,13 @@ const material = (tex: THREE.Texture): THREE.Material => {
     Object.assign(sh.uniforms, GROUND_U, MARKS_U, { mkTex: { value: tex }, mkNoise: { value: noise } });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vMkP;').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMkP = position.xz - vec2(0.0, ${SEEN.toFixed(3)});`);   // (each point shows the ground that the camera sees behind it)
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMkP;\n${GROUND_GLSL}\n${MARKS_GLSL}\n${MARKED_GLSL}\n${LOOK}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMkP;\n${groundGlsl()}\n${MARKS_GLSL}\n${MARKED_GLSL}\n${LOOK}`)
       .replace('#include <map_fragment>', `grDx = dFdx(vMkP); grDy = dFdy(vMkP);
         vec4 mk = markLook(vMkP); if (mk.a < 0.01) discard;
         diffuseColor = mk;`)
       .replace('#include <opaque_fragment>', 'outgoingLight = frosty(ashen(outgoingLight, mkAsh), mkIce);\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => `spell-marks-3${GROUND_VER}`;
+  m.customProgramCacheKey = () => `spell-marks-3${groundKey()}`;
   return m;
 };
 

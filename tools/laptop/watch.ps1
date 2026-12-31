@@ -3,7 +3,7 @@
 # the screen on and doesn't go to sleep by itself (the request ends with this process; no setting is changed). It ends when the runner does.
 # `left` lists the programs that the runner's runs started and that still live: those whose parent has ended count too, told
 # by their id and the time they started, since Windows gives an id out again.
-param([int]$Root, [string]$Folder, [int]$Every = 10, [int]$Quiet = 180)
+param([int]$Root, [string]$Folder, [int]$Every = 10, [int]$Quiet = 180, [switch]$Hold)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type @'
@@ -20,17 +20,31 @@ public static class Laptop {
   // the console's display state: 0 off, 1 on, 2 dimmed; Windows tells the state now at once, then each change
   public static uint WatchScreen() { var g = new Guid("6fe69556-704a-47a0-8f24-c28d936fda47"); var p = new Params { Callback = told }; IntPtr h; return PowerSettingRegisterNotification(ref g, 2, ref p, out h); }
   public static double Idle() { var i = new LII(); i.cbSize = (uint)Marshal.SizeOf(i); GetLastInputInfo(ref i); return unchecked((uint)Environment.TickCount - i.dwTime) / 1000.0; }
+  [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint what, uint n, ref int value, uint how);
+  public static bool Saver() { int on = 0; SystemParametersInfo(114, 0, ref on, 0); return on != 0; } // SPI_GETSCREENSAVERRUNNING
+  // the screensaver: 16 asks whether it is switched on, 17 switches it until the next logon (the 0 at the end: the user's setting isn't written)
+  public static bool SaverOn() { int on = 0; SystemParametersInfo(16, 0, ref on, 0); return on != 0; }
+  public static void SetSaver(bool on) { int none = 0; SystemParametersInfo(17, on ? 1u : 0u, ref none, 0); }
   public static void Awake(bool on) { SetThreadExecutionState(on ? 0x80000003 : 0x80000000); }
 }
 '@
 if ([Laptop]::WatchScreen() -ne 0) { throw 'the screen''s state cannot be watched' }
 $known = @{}; $last = ''
+# While a run goes (the file `testing`), -Hold keeps the screensaver off, since it draws; panel.ps1 blackens the screen meanwhile.
+$testing = Join-Path $Folder 'testing'; $held = Join-Path $Folder 'saver-held'
+function Reset-Saver { if (Test-Path -LiteralPath $held) { [Laptop]::SetSaver($true); Remove-Item -LiteralPath $held -Force } }
+Reset-Saver
+try {
 while (Get-Process -Id $Root -ErrorAction SilentlyContinue) {
   $mains = [System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus -ne 'Offline'
-  [Laptop]::Awake($mains)
+  $saver = [Laptop]::Saver()
+  $runs = Test-Path -LiteralPath $testing
+  # (when nothing can run for another reason, or the screen is already off, the laptop may sleep as always)
+  [Laptop]::Awake($mains -and [Laptop]::Screen -and -not $saver -and ($runs -or [Laptop]::Idle() -lt $Quiet + 120))
+  if ($Hold -and $runs -and $mains) { if (-not (Test-Path -LiteralPath $held) -and [Laptop]::SaverOn()) { Set-Content -LiteralPath $held -Value ''; [Laptop]::SetSaver($false) } } else { Reset-Saver }
   # Somebody is at the laptop and no run of ours is going: nothing more is asked of it, so that this isn't felt in a game.
   if ([Laptop]::Idle() -lt $Quiet -and $known.Count -eq 0) {
-    [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; gpu = 0; cpu = 0; left = @() } | ConvertTo-Json -Compress))
+    [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; saver = $saver; gpu = 0; cpu = 0; left = @() } | ConvertTo-Json -Compress))
     Start-Sleep -Seconds $Every; continue
   }
   $own = @{ $Root = $true; $PID = $true }
@@ -48,6 +62,7 @@ while (Get-Process -Id $Root -ErrorAction SilentlyContinue) {
     if ($e.Name -match '^pid_(\d+)_' -and -not $own[[int]$Matches[1]]) { $gpu += $e.UtilizationPercentage }
   }
   $cpu = (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime
-  [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; gpu = [double]$gpu; cpu = [double]$cpu; left = @($alive) } | ConvertTo-Json -Compress))
+  [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; saver = $saver; gpu = [double]$gpu; cpu = [double]$cpu; left = @($alive) } | ConvertTo-Json -Compress))
   Start-Sleep -Seconds $Every
 }
+} finally { Reset-Saver }

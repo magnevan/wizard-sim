@@ -40,6 +40,7 @@ Nothing wakes your session when a result arrives: look back with `send_later`, f
 
 - It runs only on mains, after 3 minutes without a key or the mouse, when no other program draws much. When somebody comes back it stops its run within about half a minute and makes it again later.
 - While jobs wait or run on mains, it asks Windows to leave the screen on, since Windows goes into standby with the screen, also on mains, and timings made then can't be trusted. A job that comes when the screen is already off waits until the laptop has been used again. Closing the lid still puts it to sleep. No setting is changed.
+- **The screensaver** (ASUS OLED Care, after about 30 minutes) takes some 12% of the graphics card, so nothing is timed under it. `install.mjs hold-screensaver` keeps it off while a run goes, with the screen black but for a dim line that moves; `leave-screensaver` lets it come, and long jobs then take several absences. The user's own setting isn't changed.
 - **A small window** shows what waits or runs, with a Stop button (`panel.ps1`). It is a program of its own, so Stop also ends a runner that hangs, and all that its runs started; nothing starts again until Run again is pressed. The desktop shortcut "Wizard Sim tests" opens it at any time.
 - `install.mjs pause`, `resume`, `status` (the last lines of its log) and `remove`.
 - It stops only programs it started, by their process id, also those that a run left behind.

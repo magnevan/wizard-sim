@@ -17,7 +17,7 @@ import { again, busy, cameBack, DAYS, disturbed, distsOf, faults, FILE_MB, JOB_M
 
 const HERE = dirname(fileURLToPath(import.meta.url)), HOME = resolve(process.argv[2] ?? ''), DRY = process.argv.includes('--dry');
 if (!existsSync(join(HOME, 'queue.json'))) { console.error('usage: node runner.mjs <the queue\'s folder, made by install.mjs>'); process.exit(2); }
-const { repo } = readJson(join(HOME, 'queue.json')), at = (...p) => join(HOME, ...p), TREE = at('tree'), GAME = join(TREE, 'game'), WIN = process.platform === 'win32';
+const { repo, hold } = readJson(join(HOME, 'queue.json')), at = (...p) => join(HOME, ...p), TREE = at('tree'), GAME = join(TREE, 'game'), WIN = process.platform === 'win32';
 const LOOK_S = Number(process.env.LAPTOP_LOOK_S ?? 10), FREE_GB = 8, DISTS = 4, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString(), save = (f, v) => { const d = openSync(`${f}.new`, 'w'); writeFileSync(d, JSON.stringify(v, null, 1)); fsyncSync(d); closeSync(d); renameSync(`${f}.new`, f); };
 for (const d of ['jobs', 'results', 'dists']) mkdirSync(at(d), { recursive: true });
@@ -96,7 +96,7 @@ function updateSelf() {
 let samples = [], watcher = null, stale = false;
 function startWatch() {
   if (WIN && !DRY) spawn('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'panel.ps1'), '-Folder', HOME], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-  const cmd = process.env.LAPTOP_WATCH ? [process.execPath, [process.env.LAPTOP_WATCH, String(LOOK_S)]] : ['powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'watch.ps1'), '-Root', String(process.pid), '-Folder', HOME, '-Every', String(LOOK_S)]];
+  const cmd = process.env.LAPTOP_WATCH ? [process.execPath, [process.env.LAPTOP_WATCH, String(LOOK_S)]] : ['powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'watch.ps1'), '-Root', String(process.pid), '-Folder', HOME, '-Every', String(LOOK_S), ...(hold ? ['-Hold'] : [])]];
   watcher = spawn(...cmd, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   createInterface({ input: watcher.stdout }).on('line', (l) => { try { samples.push({ t: Date.now(), ...JSON.parse(l) }); if (samples.length > 5000) samples.splice(0, 1000); } catch { log(`watch: ${l}`); } });
   watcher.stderr.on('data', (d) => log(`watch: ${String(d).trim().slice(0, 300)}`));
@@ -121,6 +121,7 @@ const GONE = 'somebody came back';
 function command(cmd, args, { minutes, shell = false }) {
   return new Promise((done) => {
     const from = Date.now(), child = spawn(cmd, args, { cwd: GAME, shell, windowsHide: true, detached: !WIN, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, LAPTOP_QUEUE: '1' } });
+    writeFileSync(at('testing'), ''); // (for the watch and the window)
     let out = '', stopped = null;
     const stop = (why) => { stopped ??= why; killTree(child.pid); };
     for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { out += d; if (out.length > 400e3) out = `${out.slice(0, 100e3)}\n[...]\n${out.slice(-250e3)}`; });
@@ -234,20 +235,25 @@ try {
   if (DRY) { startWatch(); const why = await look(); console.log(`waiting: ${waiting().join(', ') || 'nothing'}\nthe laptop is ${why ? `not free: ${why}` : 'free'}\n${JSON.stringify(samples.at(-1))}`); }
   else if (waiting().length) {
     startWatch();
+    let last = Date.now();
     for (let id; (id = waiting()[0]);) {
       const free = (() => { const s = statfsSync(HOME); return (s.bavail * s.bsize) / 2 ** 30; })();
       if (free < FREE_GB) { log(`only ${free.toFixed(1)} GB free: nothing runs`); break; }
       const why = await work(id);
       sync();
       if (!why) continue;
+      rmSync(at('testing'), { force: true });
       log(`not now: ${why}`); say(`${waiting().length} waiting. They start when nobody has used the laptop for 3 minutes.`);
-      // With somebody at the laptop it stays, and has asked Windows to leave the screen on: started later, it would find it off.
-      if (![USED, GONE].includes(why) || process.env.LAPTOP_STAY === '0') break;
-      for (let told = Date.now(); samples.at(-1)?.idle < IDLE_S && samples.at(-1).mains && !stale && !existsSync(at('paused')) && watcher.exitCode === null; await wait(LOOK_S * 500)) if (Date.now() - told > 5 * 60e3) { told = Date.now(); sync(); if (!waiting().length) break; }
-      if (stale || existsSync(at('paused')) || !samples.at(-1)?.mains) break;
+      // It stays while anything waits, and has asked Windows to leave the screen on: started after somebody left, it could find it off.
+      const over = () => stale || existsSync(at('paused')) || watcher.exitCode !== null || !samples.at(-1)?.mains, here = [USED, GONE].includes(why);
+      if (process.env.LAPTOP_STAY === '0') break;
+      for (const from = Date.now(); !over() && (here ? samples.at(-1).idle < IDLE_S : Date.now() - from < 5 * 60e3); await wait(LOOK_S * 500)) if (Date.now() - last > 5 * 60e3) { last = Date.now(); sync(); }
+      if (over()) break;
     }
   }
   if (!DRY) for (const id of ids(at('results'))) { const r = resultOf(id); if (over(r) && r.sent && Date.now() - Date.parse(r.at) > DAYS * 864e5) { rmSync(at('results', id), { recursive: true }); rmSync(at('jobs', `${id}.json`), { force: true }); } }
 } catch (e) { log(`stopped: ${e.stack}`); process.exitCode = 1; } finally {
-  clearInterval(beat); watcher?.kill(); rmSync(LOCK, { force: true });
+  clearInterval(beat); rmSync(at('testing'), { force: true }); rmSync(LOCK, { force: true });
+  // (on Windows the watch ends by itself when this process has, and gives the screensaver back first)
+  if (!WIN) watcher?.kill(); else process.exit();
 }

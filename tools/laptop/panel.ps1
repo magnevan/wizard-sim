@@ -5,7 +5,17 @@
 # Stopped means the file `paused` is there: nothing starts until it is gone (Run again, or install.mjs resume).
 param([string]$Folder, [switch]$Keep, [switch]$Stop)
 $ErrorActionPreference = 'Stop'
-$paused = Join-Path $Folder 'paused'; $lock = Join-Path $Folder 'running'; $started = Join-Path $Folder 'started.json'; $now = Join-Path $Folder 'now.txt'; $mine = Join-Path $Folder 'panel'
+$paused = Join-Path $Folder 'paused'; $lock = Join-Path $Folder 'running'; $started = Join-Path $Folder 'started.json'; $now = Join-Path $Folder 'now.txt'; $mine = Join-Path $Folder 'panel'; $testing = Join-Path $Folder 'testing'; $held = Join-Path $Folder 'saver-held'
+Add-Type @'
+using System; using System.Runtime.InteropServices;
+public static class LaptopScreen {
+  [StructLayout(LayoutKind.Sequential)] struct LII { public uint cbSize; public uint dwTime; }
+  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LII p);
+  [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint what, uint n, IntPtr value, uint how);
+  public static double Idle() { var i = new LII(); i.cbSize = (uint)Marshal.SizeOf(i); GetLastInputInfo(ref i); return unchecked((uint)Environment.TickCount - i.dwTime) / 1000.0; }
+  public static void SaverBack() { SystemParametersInfo(17, 1, IntPtr.Zero, 0); }
+}
+'@
 
 function Stop-Queue {
   Set-Content -LiteralPath $paused -Value ''
@@ -19,11 +29,13 @@ function Stop-Queue {
     foreach ($p in $procs) { if ([int]$p.ProcessId -eq $id -and $p.CommandLine -like '*runner.mjs*' -and $p.CommandLine.Contains($Folder)) { $goes[$id] = $p } }
   }
   if (Test-Path -LiteralPath $started) {
-    foreach ($s in @(Get-Content -LiteralPath $started -Raw | ConvertFrom-Json)) { foreach ($p in $procs) { if ([int]$p.ProcessId -eq $s.id -and [string]$p.CreationDate.Ticks -eq $s.began) { $goes[[int]$p.ProcessId] = $p } } }
+    # (no @() round this: Windows PowerShell 5.1 would make the whole list one item)
+    foreach ($s in (Get-Content -LiteralPath $started -Raw | ConvertFrom-Json)) { foreach ($p in $procs) { if ([int]$p.ProcessId -eq $s.id -and [string]$p.CreationDate.Ticks -eq $s.began) { $goes[[int]$p.ProcessId] = $p } } }
   }
   do { $more = $false; foreach ($p in $procs) { $q = $goes[[int]$p.ParentProcessId]; if ($q -and -not $goes[[int]$p.ProcessId] -and [int]$p.ProcessId -ne $PID -and [int]$p.ProcessId -ne $shown -and $p.CreationDate -ge $q.CreationDate) { $goes[[int]$p.ProcessId] = $p; $more = $true } } } while ($more)
   foreach ($id in @($goes.Keys)) { if ($id -ne $PID -and $id -ne $shown) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue } }
-  Remove-Item -LiteralPath $lock, $started -Force -ErrorAction SilentlyContinue
+  if (Test-Path -LiteralPath $held) { [LaptopScreen]::SaverBack(); Remove-Item -LiteralPath $held -Force }
+  Remove-Item -LiteralPath $lock, $started, $testing -Force -ErrorAction SilentlyContinue
   return $goes.Count
 }
 if ($Stop) { "stopped; $(Stop-Queue) programs had to be ended"; exit 0 }
@@ -65,6 +77,16 @@ $button.Add_Click({
   try { [void](Stop-Queue) } catch { [void][System.Windows.Forms.MessageBox]::Show("Stopping failed: $_`nTask Manager can end node.exe; no new test starts.", 'Wizard Sim tests') }
   $button.Enabled = $true; Update-Panel
 })
+# While the screensaver is held off for a run, the screen is black but for one dim line that moves every minute.
+$cover = New-Object QuietForm; $cover.FormBorderStyle = 'None'; $cover.BackColor = 'Black'; $cover.ShowInTaskbar = $false; $cover.TopMost = $true; $cover.StartPosition = 'Manual'; $cover.Bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
+$line = New-Object System.Windows.Forms.Label; $line.AutoSize = $true; $line.ForeColor = [System.Drawing.Color]::FromArgb(70, 70, 70); $line.Font = $form.Font; $line.Text = 'Wizard Sim tests are running. Move the mouse to get the laptop back.'; $cover.Controls.Add($line)
+$script:moved = [DateTime]::MinValue; $random = New-Object System.Random
+function Update-Cover {
+  $on = (Test-Path -LiteralPath $held) -and (Test-Path -LiteralPath $testing) -and -not (Test-Path -LiteralPath $paused) -and [LaptopScreen]::Idle() -gt 60
+  if ($on -and ((Get-Date) - $script:moved).TotalSeconds -gt 60) { $script:moved = Get-Date; $a = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $line.Location = New-Object System.Drawing.Point(($a.X - $cover.Left + $random.Next([Math]::Max(1, $a.Width - $line.Width))), ($a.Y - $cover.Top + $random.Next([Math]::Max(1, $a.Height - $line.Height)))) }
+  if ($on -ne $cover.Visible) { if ($on) { $cover.Bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen; $cover.Show() } else { $cover.Hide() } }
+}
+$fast = New-Object System.Windows.Forms.Timer; $fast.Interval = 500; $fast.Add_Tick({ try { Update-Cover } catch { } }); $fast.Start()
 $timer = New-Object System.Windows.Forms.Timer; $timer.Interval = 2000; $timer.Add_Tick({ try { Update-Panel } catch { } }); $timer.Start()
 $form.Add_Shown({ Update-Panel })
 [System.Windows.Forms.Application]::Run($form)

@@ -20,7 +20,7 @@ const quiet = { idle: 1000, mains: true, screen: true, gpu: 1, cpu: 5 }, looks =
 test('the laptop is free on mains, untouched, with nothing else drawing', () => {
   assert.equal(busy(looks({}, {}, {})), null);
   assert.equal(busy(looks({}, { gpu: 60 }, {})), null, 'one spike');
-  for (const x of [{ idle: 5 }, { mains: false }, { screen: false }, { gpu: 30 }, { cpu: 70 }]) assert.ok(busy(looks(x, x, x)), JSON.stringify(x));
+  for (const x of [{ idle: 5 }, { mains: false }, { screen: false }, { saver: true }, { gpu: 30 }, { cpu: 70 }]) assert.ok(busy(looks(x, x, x)), JSON.stringify(x));
   assert.ok(busy([]));
 });
 test('a run stops for somebody who came back, not for one bump of the mouse', () => {

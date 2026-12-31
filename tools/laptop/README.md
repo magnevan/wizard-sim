@@ -20,9 +20,11 @@ Push the commits first, then write the job and add it, from any clone:
 
 `node tools/laptop/queue.mjs add job.json` prints the job's id; then `list`, `show <id> [--to <dir>]` and `cancel <id>`.
 
+- **title**: what the user reads in the window on the laptop, so say in plain words what is tested; about 55 letters fit.
 - **builds**: a name for each commit (a branch works too, and stands for its commit at that moment).
-- **steps**: `at` is the commit whose files the script is run from, in `game/`. `run` is one of the game's node scripts and its arguments. `{old}` becomes the folder with that commit's built client. `keep` names folders under `game/shots/` whose new pictures and data come back (up to 20 MB a job). `minutes` is when it is stopped (45).
+- **steps**: `at` is the commit whose files the script is run from, in `game/`. `run` is one of the game's node scripts and its arguments. `{old}` becomes the folder with that commit's built client. `keep` names folders under `game/shots/` whose new pictures and data come back (up to 20 MB a job). `minutes` is when it is stopped (45); `about` is how many minutes you think it takes, for the window's estimate until the same command has run once.
 - **rounds** goes through all the steps again, so that before and after take turns.
+- **alone**: `true` for a job whose times are the processor's, as a load: it never runs beside the user's work (below).
 - **Several patches in one sitting:** queue a job for each. All that wait run back to back, and a build that two jobs share is made once. Compare each patch with the commit it was made from; if they stand on different versions of main, that is a different `old` for each.
 - A test that needs a file which an old commit lacks: commit it on top of the old one, on your branch, and queue that.
 
@@ -32,7 +34,9 @@ Nothing wakes your session when a result arrives: look back with `send_later`, f
 
 ## Read a result
 
-`show` prints each run's output, and `DISTURBED` with the reason when the laptop slept, ran on battery, shared its graphics card or had its screen off, after three tries. Don't draw conclusions from such a run. A touch of the mouse is told too, but isn't a reason to run again.
+`show` prints each run's output, and `DISTURBED` with the reason when the laptop slept, ran on battery, shared its graphics card or had its screen off, after three tries. Don't draw conclusions from such a run. Told, but no reason to run again: a touch of the mouse, the lock screen, and `somebody worked on the laptop meanwhile`, when the user chose that; how far such times can be trusted isn't measured yet, so don't rest a small difference on them.
+
+The ± that a script prints is the spread within one run. Two undisturbed runs of one comparison have differed by 2 ms where each said ± 0.2 (2026-12-31), so use `rounds` before you believe a small saving.
 
 ## On the laptop
 
@@ -40,9 +44,9 @@ Nothing wakes your session when a result arrives: look back with `send_later`, f
 
 - It runs only on mains, after 3 minutes without a key or the mouse, when no other program draws much. When somebody comes back it stops its run within about half a minute and makes it again later.
 - While jobs wait or run on mains, it asks Windows to leave the screen on, since Windows goes into standby with the screen, also on mains, and timings made then can't be trusted. A job that comes when the screen is already off waits until the laptop has been used again. Closing the lid still puts it to sleep. No setting is changed.
-- **The screensaver** (ASUS OLED Care, after about 30 minutes) takes some 12% of the graphics card, so nothing is timed under it. `install.mjs hold-screensaver` keeps it off while a run goes, with the screen black but for a dim line that moves; It comes back when the run ends, also when the runner is ended by force. `leave-screensaver` lets it come, and long jobs then take several absences. The user's own setting isn't changed.
-- **A small window** shows what waits or runs, with a Stop button (`panel.ps1`). It is a program of its own, so Stop also ends a runner that hangs, and all that its runs started; nothing starts again until Run again is pressed. Closing it while a runner is at work only hides it. The desktop shortcut "Wizard Sim tests" opens it at any time. On battery, where nothing can run, it stays away.
-- `install.mjs pause`, `resume`, `status` (the last lines of its log) and `remove`.
+- **The screensaver** (ASUS OLED Care, after about 30 minutes) takes some 12% of the graphics card, so nothing is timed under it. `install.mjs hold-screensaver` keeps it off while a run goes, with the screen black but for a dim line that moves. It comes back when the run ends, also when the runner is ended by force. `leave-screensaver` lets it come, and long jobs then take several absences. The user's own setting isn't changed.
+- **A small window** shows what runs and what waits, by title and with a rough time from earlier runs (`panel.ps1`), and has three buttons. *Off* stops everything, also a runner that hangs, since the window is a program of its own, and nothing starts until another is pressed. *When I'm away* is the usual. *Also while I work* lets tests go on beside writing and reading: no stop when the mouse moves, a black screen only after 5 minutes, and nothing beside a game. Either of the two starts a runner at once. Closing it while a runner is at work only hides it. The desktop shortcut "Wizard Sim tests" opens it at any time. On battery, where nothing can run, it stays away.
+- `install.mjs pause`, `resume`, `away`, `along`, `status` (the last lines of its log) and `remove`.
 - It stops only programs it started, by their process id, also those that a run left behind.
 - Disk: about 1.5 GB for its worktree and packages, and 200 MB for each of up to four builds. Under 8 GB free, nothing runs.
 

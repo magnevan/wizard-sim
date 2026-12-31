@@ -72,6 +72,13 @@ test('Stop gives the try back, and a run that nobody watches is ended', async ()
   await during(() => laptop({ dead: true })); assert.equal(tries(id), 1);
   laptop(FREE); runner(); assert.match(queue('show', id).stdout, /done, 1 of 1/);
 });
+test('with "also while I work" a run goes on beside the user, and a job that needs the laptop alone waits', () => {
+  writeFileSync(join(HOME, 'mode'), 'along'); laptop({ ...FREE, idle: 0.01, gpu: 6 });
+  const single = add({ ...slow, title: 'Load', alone: true }), id = add(slow); runner();
+  const { stdout } = queue('show', id); assert.match(stdout, /done, 1 of 1/); assert.match(stdout, /somebody worked on the laptop/);
+  assert.match(queue('show', single).stdout, /waiting, 0 of 1/);
+  rmSync(join(HOME, 'mode')); laptop(FREE); runner(); assert.match(queue('show', single).stdout, /done, 1 of 1/);
+});
 test('a cancelled job is dropped; a build that nobody pushed is refused', () => {
   rmSync(join(DIR, 'began'), { force: true });
   laptop({ ...FREE, mains: false }); const id = add(slow); runner(); assert.equal(queue('cancel', id).status, 0);

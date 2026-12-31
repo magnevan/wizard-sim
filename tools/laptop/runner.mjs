@@ -15,11 +15,11 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { BRANCHES, git, headOf, ids, onBranch, readJson, tryGit } from './branch.mjs';
 import { openPanel } from './open-panel.mjs';
-import { again, busy, cameBack, DAYS, disturbed, distsOf, faults, FILE_MB, JOB_MB, KINDS, IDLE_S, runsOf, scrub, TRIES, USED } from './rules.mjs';
+import { again, busy, cameBack, DAYS, disturbed, distsOf, faults, FILE_MB, JOB_MB, KINDS, IDLE_S, runsOf, scrub, TRIES, USED, waitList } from './rules.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url)), HOME = resolve(process.argv[2] ?? ''), DRY = process.argv.includes('--dry'), WAIT = process.argv.includes('--wait');
 if (!existsSync(join(HOME, 'queue.json'))) { console.error('usage: node runner.mjs <the queue\'s folder, made by install.mjs>'); process.exit(2); }
-const { repo, hold } = readJson(join(HOME, 'queue.json')), at = (...p) => join(HOME, ...p), TREE = at('tree'), GAME = join(TREE, 'game'), WIN = process.platform === 'win32';
+const { repo, hold, node } = readJson(join(HOME, 'queue.json')), at = (...p) => join(HOME, ...p), TREE = at('tree'), GAME = join(TREE, 'game'), WIN = process.platform === 'win32';
 const BORN = Date.now(), LOOK_S = Number(process.env.LAPTOP_LOOK_S ?? 10), FREE_GB = 8, DISTS = 4, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const now = () => new Date().toISOString(), save = (f, v) => { const d = openSync(`${f}.new`, 'w'); writeFileSync(d, JSON.stringify(v, null, 1)); fsyncSync(d); closeSync(d); renameSync(`${f}.new`, f); };
 for (const d of ['jobs', 'results', 'dists']) mkdirSync(at(d), { recursive: true });
@@ -32,8 +32,16 @@ if (held()) { if (DRY) console.log('a runner is at work'); process.exit(0); }
 rmSync(LOCK, { force: true });
 try { writeFileSync(LOCK, String(process.pid), { flag: 'wx' }); } catch { process.exit(0); }
 const beat = setInterval(() => { try { utimesSync(LOCK, new Date(), new Date()); } catch { /* gone */ } }, 30e3);
+if (node !== process.execPath && !DRY) save(at('queue.json'), { ...readJson(at('queue.json')), node: process.execPath }); // (the window starts a runner with it)
 /** What the window shows (panel.ps1). */
-const say = (m) => { try { writeFileSync(at('now.txt'), m); } catch { /* being read */ } };
+const say = (m) => { try { writeFileSync(at('now.txt'), m); tellList(); } catch { /* being read */ } };
+/** The job that is running or being made ready isn't among those that wait. */
+let current = null;
+function tellList() {
+  const past = ids(at('results')).flatMap((id) => resultOf(id)?.runs ?? []);
+  const jobs = waiting().filter((id) => id !== current).map((id) => { const r = resultOf(id); return { title: r.title, left: runsOf(readJson(at('jobs', `${id}.json`))).filter((x) => !r.runs.some((d) => d.key === x.key)) }; });
+  try { writeFileSync(at('list.txt'), waitList(jobs, past)); } catch { /* being read; the next one comes soon */ }
+}
 const killTree = (pid) => { if (WIN) spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); else try { process.kill(-pid, 'SIGKILL'); } catch { /* ended */ } };
 
 // --- the branch ---
@@ -100,6 +108,9 @@ function updateSelf() {
 }
 
 // --- a look at the laptop ---
+/** Did the user choose, in the window, that tests go on while they work? Not for a job that must have the laptop alone. */
+let alone = false;
+const chosen = () => { try { return readFileSync(at('mode'), 'utf8').trim(); } catch { return 'away'; } }, along = () => !alone && chosen() === 'along';
 let samples = [], watcher = null, stale = false, shown = false;
 function startWatch() {
   const cmd = process.env.LAPTOP_WATCH ? [process.execPath, [process.env.LAPTOP_WATCH, String(LOOK_S)]] : ['powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(HERE, 'watch.ps1'), '-Root', String(process.pid), '-Folder', HOME, '-Every', String(LOOK_S), ...(hold ? ['-Hold'] : [])]];
@@ -113,7 +124,7 @@ async function look() {
   const from = Date.now(), fresh = () => samples.filter((s) => s.t > from);
   while (fresh().length < 4 && Date.now() - from < 60e3 + LOOK_S * 6e3 && watcher.exitCode === null) await wait(LOOK_S * 20);
   if (WIN && !DRY && !shown && fresh().at(-1)?.mains) { shown = true; openPanel(HERE, HOME); } // (not on battery, where nothing can run)
-  return busy(fresh().slice(1));
+  return busy(fresh().slice(1), along());
 }
 
 /** Stops what a run started and left behind, by the ids in a look just made. */
@@ -138,7 +149,7 @@ function command(cmd, args, { minutes, shell = false }) {
     const stop = (why) => { if (!stopped) { stopped = why; if (why === GONE) atOnce?.(); } killTree(child.pid); };
     for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { out += d; if (out.length > 400e3) out = `${out.slice(0, 100e3)}\n[...]\n${out.slice(-250e3)}`; });
     let tick = from, heard = from; // (after a sleep the watch gets time to say something first)
-    const guard = setInterval(() => { const t = Date.now(); if (t - tick > 30e3) heard = t; tick = t; if (cameBack(samples, from) || existsSync(at('paused'))) stop(GONE); else if (watcher.exitCode !== null || t - Math.max(heard, samples.at(-1)?.t ?? 0) > 60e3 + LOOK_S * 3e3) stop(SILENT); else if (Date.now() - from > minutes * 60e3) stop(`stopped after ${minutes} minutes`); }, LOOK_S * 200);
+    const guard = setInterval(() => { const t = Date.now(); if (t - tick > 30e3) heard = t; tick = t; if ((!along() && cameBack(samples, from)) || existsSync(at('paused'))) stop(GONE); else if (watcher.exitCode !== null || t - Math.max(heard, samples.at(-1)?.t ?? 0) > 60e3 + LOOK_S * 3e3) stop(SILENT); else if (Date.now() - from > minutes * 60e3) stop(`stopped after ${minutes} minutes`); }, LOOK_S * 200);
     // (its end counts, not that of its output: something it started may hold that open. Its id is never used again after it)
     let ended = false;
     const end = async (code) => { if (ended) return; ended = true; clearInterval(guard); const to = Date.now(); await new Promise((r) => { child.on('close', r); setTimeout(r, 2000); }); child.stdout?.destroy(); child.stderr?.destroy(); await sweep(); done({ code: stopped ? stopped : code, out: scrub(out, homedir()), from, to }); };
@@ -168,7 +179,7 @@ async function dist(sha, needed) {
   if (!existsSync(join(dir, 'index.html'))) {
     for (const old of readdirSync(at('dists')).filter((d) => !needed.includes(d)).sort((a, b) => statSync(at('dists', b)).mtimeMs - statSync(at('dists', a)).mtimeMs).slice(Math.max(0, DISTS - needed.length))) rmSync(at('dists', old), { recursive: true });
     await checkout(sha);
-    log(`building ${sha.slice(0, 8)}`); say(`Building version ${sha.slice(0, 8)}`);
+    log(`building ${sha.slice(0, 8)}`); say(`Getting ready: ${resultOf(current)?.title ?? ''} (building version ${sha.slice(0, 8)})`);
     const r = await command('npm run build', [], { minutes: 20, shell: true });
     if (r.code === GONE) throw new Later(GONE);
     if (r.code !== 0) throw new Error(`npm run build at ${sha.slice(0, 8)} (${r.code}): ${r.out.slice(-2000)}`);
@@ -200,7 +211,8 @@ function keep(id, run, from, r) {
 const aside = new Set();
 /** Runs what is left of a job. Returns why it had to stop for now, or null when the job is over. */
 async function work(id) {
-  const job = readJson(at('jobs', `${id}.json`)), needed = [...new Set(Object.values(job.builds))];
+  const job = readJson(at('jobs', `${id}.json`)); alone = job.alone === true;
+  const needed = [...new Set(Object.values(job.builds))];
   // (a job's runs may leave things for each other under shots/; the next job starts without them)
   if (!existsSync(at('shots-of')) || readFileSync(at('shots-of'), 'utf8') !== id) { rmSync(join(GAME, 'shots'), { recursive: true, force: true }); writeFileSync(at('shots-of'), id); }
   const fail = (why) => { log(`${id}: failed: ${why.split('\n')[0]}`); put(id, { ...resultOf(id), state: 'failed', why: scrub(why, homedir()) }); return null; };
@@ -214,6 +226,7 @@ async function work(id) {
       r = resultOf(id);
       const tries = (r.tries?.[run.key] ?? 0) + 1;
       if (tries > TRIES) return fail(`run ${run.key} didn't get through in ${TRIES} tries: ${r.trouble ?? 'it was cut off'}`);
+      current = id;
       put(id, { ...r, state: 'running', why: `getting run ${r.runs.length + 1} of ${r.of} ready`, tries: { ...r.tries, [run.key]: tries } });
       const back = atOnce = (e) => { put(id, { ...r, state: 'waiting', why: 'it goes on when the laptop is free' }); return e; };
       let args;
@@ -230,7 +243,7 @@ async function work(id) {
       const from = Date.now(), got = await command(process.execPath, args, { minutes: run.minutes ?? 45 });
       if (got.code === GONE) return back(GONE);
       if (got.code === SILENT) { put(id, { ...resultOf(id), state: 'waiting', why: SILENT, trouble: SILENT }); return SILENT; }
-      const why2 = disturbed(samples, from, got.to);
+      const why2 = disturbed(samples, from, got.to, along());
       if (again(why2) && tries < TRIES) { log(`${id}: run ${run.key} again: ${why2.join('; ')}`); continue; }
       r = resultOf(id);
       keep(id, run, from, r);
@@ -252,7 +265,9 @@ try {
     startWatch();
     await sweep(); // (what a runner that was ended left running)
     let last = Date.now();
-    for (let id; (id = waiting().find((i) => !aside.has(i)) ?? waiting()[0]);) {
+    // (while the user works beside the tests, a job that needs the laptop alone lets the others go first)
+    const next = () => { const all = waiting(), fit = all.filter((i) => !aside.has(i)); return (chosen() === 'along' && fit.find((i) => !readJson(at('jobs', `${i}.json`)).alone)) || fit[0] || all[0]; };
+    for (let id; (id = next());) {
       const free = (() => { const s = statfsSync(HOME); return (s.bavail * s.bsize) / 2 ** 30; })();
       if (free < FREE_GB) { log(`only ${free.toFixed(1)} GB free: nothing runs`); break; }
       const why = await work(id);
@@ -262,18 +277,19 @@ try {
       if (!why) continue;
       // (it goes on at once with the next job, or after a minute with this one again; the laptop is free, and its screen stays on)
       if (aside.has(id) && why === resultOf(id)?.trouble?.split('\n')[0]) { if (waiting().every((i) => aside.has(i))) { aside.clear(); await wait(LOOK_S * 6e3); } continue; }
-      rmSync(at('testing'), { force: true });
-      log(`not now: ${why}`); say(`${waiting().length} waiting. They start when you have used the laptop and then left it alone for 3 minutes.`);
+      rmSync(at('testing'), { force: true }); current = null;
+      log(`not now: ${why}`); const was = chosen(); say(`${along() ? `Not now: ${why}.` : was === 'along' ? 'What is left needs the laptop alone, for 3 minutes first.' : 'They start when you have used the laptop and then left it alone for 3 minutes.'}`);
       // It stays while anything waits, and has asked Windows to leave the screen on: started after somebody left, it could find it off.
       const over = () => (stale && !WAIT) || existsSync(at('paused')) || watcher.exitCode !== null || (!WAIT && !samples.at(-1)?.mains), here = [USED, GONE].includes(why);
       if (process.env.LAPTOP_STAY === '0') break;
-      for (const from = Date.now(); !over() && (here ? samples.at(-1).idle < IDLE_S : Date.now() - from < (WAIT ? 60e3 : 5 * 60e3)); await wait(LOOK_S * 500)) if (Date.now() - last > 5 * 60e3) { last = Date.now(); sync(); }
+      for (const from = Date.now(); !over() && chosen() === was && (here ? samples.at(-1).idle < IDLE_S : Date.now() - from < (WAIT ? 60e3 : 5 * 60e3)); await wait(LOOK_S * 500)) if (Date.now() - last > 5 * 60e3) { last = Date.now(); sync(); tellList(); }
       if (over()) break;
     }
   }
   if (!DRY) for (const id of ids(at('results'))) { const r = resultOf(id); if (over(r) && r.sent && Date.now() - Date.parse(r.at) > DAYS * 864e5) { rmSync(at('results', id), { recursive: true }); rmSync(at('jobs', `${id}.json`), { force: true }); } }
 } catch (e) { log(`stopped: ${e.stack}`); process.exitCode = 1; } finally {
-  clearInterval(beat); rmSync(at('testing'), { force: true }); rmSync(LOCK, { force: true });
+  clearInterval(beat); current = null; try { if (!DRY) tellList(); } catch { /* the window shows the old list */ }
+  rmSync(at('testing'), { force: true }); rmSync(LOCK, { force: true });
   watcher?.kill();
   if (WIN) { if (!DRY) saverBack(); process.exit(); }
 }

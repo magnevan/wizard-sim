@@ -29,7 +29,7 @@ public static class Laptop {
 }
 '@
 if ([Laptop]::WatchScreen() -ne 0) { throw 'the screen''s state cannot be watched' }
-$last = ''; $lock = Join-Path $Folder 'running'; $panel = Join-Path $Folder 'panel'; $list = Join-Path $Folder 'started.json'
+$last = ''; $lock = Join-Path $Folder 'running'; $panel = Join-Path $Folder 'panel'; $list = Join-Path $Folder 'started.json'; $mode = Join-Path $Folder 'mode'
 # What an earlier runner's runs left behind still counts as ours: id -> the ticks at which it began.
 $known = @{}
 try { if (Test-Path -LiteralPath $list) { foreach ($s in (Get-Content -LiteralPath $list -Raw | ConvertFrom-Json)) { $known[[int]$s.id] = [string]$s.began } } } catch { $known = @{} }
@@ -53,7 +53,9 @@ function Look {
   # (when nothing can run for another reason, or the screen is already off, the laptop may sleep as always)
   [Laptop]::Awake($mains -and [Laptop]::Screen -and -not $saver -and ($runs -or [Laptop]::Idle() -lt $Quiet + 120))
   # Somebody is at the laptop and no run of ours is going: nothing more is asked of it, so that this isn't felt in a game.
-  if ([Laptop]::Idle() -lt $Quiet -and $script:known.Count -eq 0) {
+  # (unless the user chose that tests go on beside their work: then it has to know how much that takes)
+  $along = (Test-Path -LiteralPath $mode) -and (Get-Content -LiteralPath $mode -Raw) -like 'along*'
+  if (-not $along -and [Laptop]::Idle() -lt $Quiet -and $script:known.Count -eq 0) {
     [Console]::Out.WriteLine((@{ idle = [Math]::Round([Laptop]::Idle(), 1); mains = $mains; screen = [Laptop]::Screen; locked = $locked; saver = $saver; gpu = 0; cpu = 0; left = @() } | ConvertTo-Json -Compress))
     return
   }

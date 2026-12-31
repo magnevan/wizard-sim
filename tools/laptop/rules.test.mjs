@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { again, busy, cameBack, disturbed, distsOf, faults, runsOf, scrub, staying } from './rules.mjs';
+import { again, busy, cameBack, disturbed, distsOf, faults, runsOf, scrub, staying, waitList } from './rules.mjs';
 
 const A = 'a'.repeat(40), B = 'b'.repeat(40);
 const job = (more = {}) => ({ title: 'Two builds', builds: { old: A, new: B }, steps: [{ at: 'new', run: ['scripts/pixel-cost.mjs', 'builds', '{old}', '{new}'], keep: ['shots/pixel-cost'] }], ...more });
@@ -22,6 +22,19 @@ test('the laptop is free on mains, untouched, with nothing else drawing', () => 
   assert.equal(busy(looks({}, { gpu: 60 }, {})), null, 'one spike');
   for (const x of [{ idle: 5 }, { mains: false }, { screen: false }, { saver: true }, { gpu: 30 }, { cpu: 70 }]) assert.ok(busy(looks(x, x, x)), JSON.stringify(x));
   assert.ok(busy([]));
+});
+test('beside the user\'s work, by their choice, light use fits in and is told; a game doesn\'t', () => {
+  const work = { idle: 1, gpu: 8 };
+  assert.equal(busy(looks(work, work, work), true), null); assert.ok(busy(looks({ gpu: 60 }, { gpu: 60 }, { gpu: 60 }), true)); assert.ok(busy(looks({ mains: false }), true));
+  const told = disturbed(looks(work, { idle: 2, gpu: 12 }), 0, 30e3, true); assert.match(told.join(), /somebody worked[^]*12% at most/); assert.equal(again(told), false);
+  assert.equal(again(disturbed(looks({ idle: 1, gpu: 60 }, { idle: 1, gpu: 60 }), 0, 30e3, true)), true);
+  assert.deepEqual(disturbed(looks({}, {}), 0, 30e3, true), []);
+});
+test('the window names what waits, with a rough time where there is one to go by', () => {
+  const past = [{ run: ['scripts/pixel-cost.mjs', 'parts', 'wood'], seconds: 600, code: 0 }, { run: ['scripts/load.mjs'], seconds: 9, code: 1 }], left = (...run) => ({ run });
+  const text = waitList([{ title: 'Same again', left: [left('scripts/pixel-cost.mjs', 'parts', 'wood')] }, { title: 'Of the same kind, with a title that goes on for longer than the window is wide', left: [left('scripts/pixel-cost.mjs', 'parts', 'lake'), left('scripts/pixel-cost.mjs', 'parts', 'camp')] }, { title: 'Failed before', left: [left('scripts/load.mjs')] }, { title: 'Says itself', left: [{ run: ['scripts/x.mjs'], about: 4 }] }], past);
+  assert.match(text, /^Waiting: 4 \(about 40 min, and 1 whose time isn't known\)\n-  Same again: about 10 min\n-  Of the same[^\n]*\.\.\.: about 20 min\n-  Failed before: time not known, 45 min at most\n-  Says itself: about 5 min$/);
+  assert.equal(waitList([], past), '');
 });
 test('a run stops for somebody who came back, not for one bump of the mouse', () => {
   assert.equal(cameBack(looks({}, {}, {}), 0), false);

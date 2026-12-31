@@ -35,6 +35,8 @@ export interface Pilot {
   /** Under this share of its health it puts a ward on, and from then on keeps one up while it has the Concentration; and under this share it heals itself. */
   wards?: number;
   heals?: number;
+  /** Under this share of a standing friend's health it holds a Life beam at them. */
+  mends?: number;
   /** Can fall: its health isn't put back, and the fight ends with it. */
   falls?: boolean;
 }
@@ -55,6 +57,9 @@ export const PILOTS = {
   kite: { ...PERSON, gap: 9 },
   snipe: { ...PERSON, aim: 'back' },
   dive: { ...PERSON, aim: 'back', gap: 2.5 },
+  /** Two roles for a pair (party.probe.ts): stays among the nearest enemies, and stays well off them and mends its friend. */
+  line: { ...PERSON, gap: 2 },
+  aid: { ...PERSON, gap: 9, mends: 0.7 },
   breakout: { ...PERSON, feet: 'push' },
   /** `person`, sparing with its runes until the last wave is here, or keeping away from the last three of a wave to recover (waves.probe.ts). */
   saver: { ...PERSON, saves: 6 },
@@ -174,6 +179,7 @@ export function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
   const rests = m.more && foes.length <= (p.lingers ?? 0) && (free.length < 6 || b.hp[me] < 0.9 * b.maxHp[me]);
   // (its own next Life is a fallen friend's, unless it is about to fall itself)
   const fallen = p.heals ? [...b.downed.subarray(0, MAX_SEATS)].findIndex((v, i) => v > 0 && i !== me && s.active[i] === 1) : -1;
+  const needs = fallen >= 0 ? fallen : p.mends ? [...b.hp.subarray(0, MAX_SEATS)].findIndex((v, i) => i !== me && s.active[i] === 1 && v < (m.friend === i ? 0.95 : p.mends!) * b.maxHp[i]) : -1;
   const hurt = !!p.heals && b.hp[me] < (rests ? 0.9 : fallen >= 0 ? 0.35 : p.heals) * b.maxHp[me];
   if (hurt && !m.plan.length && !m.hold) m.leaving = off(near) > 2.5 || !free.length;
   if (rests && !m.plan.length && !m.hold) m.leaving = true;
@@ -196,10 +202,10 @@ export function pilot(w: World, p: Pilot, foes: number[], m: Mem): PlayerInput {
     if (p.wards && (s.ward[me] || b.hp[me] < p.wards * b.maxHp[me])) m.warded = true;
     const own = hurt && has(EL.life) ? EL.life : m.warded && !s.ward[me] && s.conc[me] > 50 ? EL.shield : 0;
     if (own) { m.plan = [own]; m.button = BTN.self; m.hold = 3; m.ring = m.drop = false; m.after = m.rest; m.rest = Math.min(m.rest, 10); }
-    else if (fallen >= 0 && has(EL.life)) { m.friend = fallen; m.plan = [EL.life]; m.button = BTN.force; m.hold = 165; m.ring = m.drop = false; m.rest = Math.min(m.rest, 10); }
+    else if (needs >= 0 && has(EL.life)) { m.friend = needs; m.plan = [EL.life]; m.button = BTN.force; m.hold = 165; m.ring = m.drop = false; m.rest = Math.min(m.rest, 10); }
   }
   const spares = m.more && p.saves !== undefined && !hurt && foes.length <= p.saves, ready = !spares || free.length > 3;
-  if (m.friend >= 0 && (!b.downed[m.friend] || !m.plan.length && !m.hold)) { m.plan = []; m.hold = 0; m.friend = -1; m.rest = 20; }
+  if (m.friend >= 0 && (!b.downed[m.friend] && m.friend !== needs || !m.plan.length && !m.hold)) { m.plan = []; m.hold = 0; m.friend = -1; m.rest = 20; }
   const heals = m.friend >= 0;
   if (heals) { const dx = b.x[m.friend] - x, dy = b.y[m.friend] - y, far = Math.hypot(dx, dy); if (far > 7) { mx += (dx / far) * 1.5; my += (dy / far) * 1.5; } }
   if (p.casts && (heals || !m.leaving || m.button === BTN.self && (m.plan.length || m.hold))) {

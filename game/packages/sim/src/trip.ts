@@ -265,7 +265,7 @@ export const stopPhase = (w: World, id: string): number => (w.trip ? w.trip.stop
 const friends = (w: World): number => { let n = -1; for (let s = 0; s < MAX_SEATS; s++) if (w.seats.active[s]) n++; return Math.max(0, n); };
 /** The most enemies that all friends together bring by the crowd knob, so a stop's fight stays well within MAX_BODIES; and the health of its own from which an enemy is a big one. */
 const JOINING = { most: 30, big: 100 } as const;
-/** How much further down stop s's `more` list the party goes than a round for each friend, for the crowd each brings (config.ts PARTY), who come at once: whoever a stop sends later, as the dead that rise, isn't counted, and no more than JOINING.most come. A camp has only one chief, so his place in the list brings nobody. */
+/** How much further down stop s's `more` list the party goes than a round for each friend, for the crowd each brings (config.ts PARTY), a share of those who wait there: whoever the stop sends later, as the dead that rise, isn't counted, and no more than JOINING.most come. A camp has only one chief, so his place in the list brings nobody. */
 function crowded(w: World, s: Stop): number {
   const round = s.more.length, comes = s.more.filter((p) => p[0] !== 'chief').length, solo = s.who.filter((p) => arrival(s.crews[p[2]] ?? {}) !== 2).length + TRIP.base * round, usual = friends(w) * comes;
   return comes && Math.ceil(Math.max(0, Math.min(JOINING.most, Math.round(PARTY.crowd * friends(w) * solo)) - usual) * (round / comes));
@@ -366,7 +366,7 @@ function foe(w: World, arch: number, x: number, y: number, face = 0, k = TOWN): 
 function stout(w: World, k: number, n: number, arch: number): number {
   if (k === TOWN) return 1;
   const s = stopOf(w, k), own = s.warded?.by === n ? s.warded.health : s.leads?.n === n ? s.leads.health : 1;
-  return own * (own !== 1 || ARCHETYPES[arch].hp >= JOINING.big ? 1 + PARTY.health * friends(w) : 1);
+  return own * (own !== 1 || s.leads?.n === n || ARCHETYPES[arch].hp >= JOINING.big ? 1 + PARTY.health * friends(w) : 1);
 }
 /** Body i is number n of stop k from now on. */
 function joins(w: World, i: number, k: number, n: number): void {
@@ -1408,7 +1408,7 @@ export const moves = {
     for (let i = MAX_SEATS; i < MAX_BODIES; i++) {
       const k = t.stop[i] - 1;
       if (b.kind[i] !== KIND.enemy || b.arch[i] !== arch || k < 0 || k >= ALL || t.stops[slot(k, SS.phase)] !== STOP_PHASE.laid) continue;
-      b.hp[i] = b.maxHp[i] = ARCHETYPES[arch].hp * hp; b.dmgMult[i] = dmg; b.speedMult[i] = speed;
+      b.hp[i] = b.maxHp[i] = ARCHETYPES[arch].hp * hp * eased(w, k) * stout(w, k, t.place[i], arch); b.dmgMult[i] = dmg; b.speedMult[i] = speed;
     }
     return true;
   },

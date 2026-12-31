@@ -141,7 +141,7 @@ export class WardChips {
       for (const icon of c.els.length ? c.els.slice(0, 2).map(elementName) : [isBuff(c) ? 'b-haste' : 'shield']) e.append(img(icon));
       if (c.seat !== i) e.style.setProperty('--team', wearerLight(c.seat));
       if (c.seat >= MAX_SEATS) e.append(helmet());
-      e.append(mk('div', 'x', isBuff(c) && c.tide ? (c.tide === 'on' ? 'off' : 'on') : '✕'));
+      e.append(mk('div', 'x', isBuff(c) && c.tide ? '' : '✕'));
       e.style.left = `${x + (PITCH - CHIP) / 2}px`;
       const at = { c, x, e };
       x += PITCH;
@@ -169,6 +169,7 @@ export class WardChips {
       this.left[n] = q;
       e.style.setProperty('--p', `${q}%`);
       e.classList.toggle('last', !c.tide && c.left * STRUCT.auraTime <= LAST);
+      if (c.tide) { e.classList.toggle('turning', c.left < 1); e.lastElementChild!.textContent = c.left < 1 ? `${Math.ceil((1 - c.left) * TIDE.turns)}` : ''; } // (the seconds until it turns)
     });
   }
 

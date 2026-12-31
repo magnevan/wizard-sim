@@ -209,7 +209,7 @@ async function boot(): Promise<void> {
   // (its keys are its own: Tab, Enter and the arrows reach it, and the game and its panels hear nothing)
   if (!headless) addEventListener('keydown', (e) => { if (after) e.stopImmediatePropagation(); }, true);
   const keyboard = new KeyboardMouse(view.canvas, view.camera);
-  view.hud.cursor = (s) => (keyboard.pointed?.seat === s ? [keyboard.pointed.x, keyboard.pointed.y] : null);
+  view.hud.cursor = (w, s) => keyboard.pointAt(w, s);
   let recorder = new ReplayRecorder(7, MAX_SEATS);
   /** What a report sends of the match (match-log.ts). */
   const log = headless ? null : new MatchLog(world, () => ({

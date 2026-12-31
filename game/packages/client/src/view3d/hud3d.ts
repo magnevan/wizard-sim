@@ -189,7 +189,7 @@ export class Hud3D {
     const me = this.seat, [mx, my] = at(me), feet = toHud(mx, my, 0), seen = w.bodies.kind[me] > 0 && feet.x > 0 && feet.x < this.hudW && feet.y > 0 && feet.y < this.hudH, head = overHead(w, me, { at, toHud, lift: this.lift });
     this.marks.own = seen && this.paint.rect.shown ? me : -1;
     this.marks.draw(c, w, { at, toHud, lift: this.lift }, t, ct);
-    this.ruler.update(optOn('ruler') && w.bodies.kind[me] > 0 ? { me: [mx, my], aim: this.cursor(me) ?? [w.bodies.x[me] + w.seats.aimX[me], w.bodies.y[me] + w.seats.aimY[me]] } : null, (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y, g.z, false); });
+    this.ruler.update(optOn('ruler') && w.bodies.kind[me] > 0 ? { me: [mx, my], aim: this.cursor(w, me) } : null, (x, y) => { const g = ground(x, y); return this.project(cam, g.x, g.y, g.z, false); });
     const play = { x0: 0, y0: 0, x1: this.sw, y1: this.sh - this.barRect().h };
     const bar = this.device.lies, block = bar ? { x0: bar.x, y0: bar.y, x1: bar.x + bar.w, y1: bar.y + bar.h } : this.paint.rect.shown ? this.paint.covers : undefined;
     const edgeCam: EdgeCamera = {
@@ -262,8 +262,8 @@ export class Hud3D {
     c._fs = null;
   }
 
-  /** Where seat s's mouse points on the map (sim u), or null for one who aims without a mouse (main3d sets it). */
-  cursor: (s: number) => [number, number] | null = () => null;
+  /** Where the mouse points on the map (sim u), for seat s's wizard (main3d sets it). */
+  cursor: (w: World, s: number) => [number, number] = (w, s) => [w.bodies.x[s], w.bodies.y[s]];
 
   /** How far off the ground body i hangs, u (View3D sets it). */
   lift: (i: number) => number = () => 0;

@@ -63,8 +63,6 @@ export class KeyboardMouse {
   private hudClicks: [number, number, number?][] = [];
   private sx = 0;
   private sy = 0;
-  /** Where the last tick's aim was, on the map (sim u), for the ruler: the input itself keeps only a heading once you stop casting. */
-  pointed: { seat: number; x: number; y: number } | null = null;
   /** Where the cursor was when a button last went down or up, until the next sample: a cast is aimed there, not where a quick hand has got to by the tick. */
   private clicked: [number, number] | null = null;
   /** They hold something to put down at a camp: a click puts it down, and the other button lets it go. */
@@ -159,6 +157,16 @@ export class KeyboardMouse {
     if (!now) this.placed = false;
   }
 
+  /**
+   * What the mouse is on now, on the map (sim u): the body under it at its feet, else the ground. For the ruler, each frame
+   * it is on: it moves while the game stands still, and the input itself keeps only a heading once you stop casting.
+   */
+  pointAt(w: World, seat: number): [number, number] {
+    const b = w.bodies, p = this.camera.screenToWorld(this.sx, this.sy, liftAtWorld(w.def, b.x[seat], b.y[seat]));
+    const i = this.camera.bodyUnder(w, this.sx, this.sy, seat, false);
+    return i >= 0 ? [b.x[i], b.y[i]] : [p.x, p.y];
+  }
+
   /** The input for the next tick for the wizard in `seat`. */
   sample(w: World, seat: number): PlayerInput {
     this.queued = w.seats.queueLen[seat] > 0; this.trial = !!w.mode.swordTrial;
@@ -175,7 +183,6 @@ export class KeyboardMouse {
     const len = Math.hypot(dx, dy);
     const stride = w.mode.swordTrial && this.backing ? -102 : this.walking ? 127 : 0;
     const walk = stride && len > 0.3, aim = this.aimPoint(w, seat, p);
-    this.pointed = { seat, x: aim.x, y: aim.y };
     if (this.thing && carries(w, seat, this.thing)) this.clickHud(CAMP_PRESS, CAMP_SAY.wear - 1, POCKET_WORD + this.thing);
     this.thing = 0;
     const click = this.hudClicks.shift();

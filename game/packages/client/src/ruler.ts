@@ -8,6 +8,8 @@
 export const RING_STEP = 4, RING_MOST = 24;
 /** Points round a ring. */
 const ROUND = 72;
+/** CSS px a ring's number keeps from the screen's edges. */
+const EDGE = 30;
 
 const CSS = `
 .ruler { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; user-select: none; }
@@ -54,9 +56,9 @@ export class Ruler {
       const r = (k + 1) * RING_STEP;
       const pts = Array.from({ length: ROUND + 1 }, (_, i) => { const a = (i / ROUND) * Math.PI * 2; return toScreen(mx + Math.cos(a) * r, my + Math.sin(a) * r); });
       rings += run(pts);
-      // its number where the ring stands furthest to the right on screen: the view is widest that way
+      // its number where the ring stands furthest to the right of what is on screen: the view is widest that way
       let best: Point | null = null;
-      for (const p of pts) if (p.x > (best?.x ?? -Infinity)) best = p;
+      for (const p of pts) if (p.x > (best?.x ?? -Infinity) && p.x < innerWidth - EDGE && p.y > EDGE && p.y < innerHeight - EDGE) best = p;
       this.label(k, best, `${r} u`);
     }
     const len = Math.hypot(ax - mx, ay - my), ux = len ? (ax - mx) / len : 0, uy = len ? (ay - my) / len : 0;

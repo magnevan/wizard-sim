@@ -7,7 +7,7 @@ topic: Balance and tuning
 
 **Trials, off by default.** Two more entries in the switch of [the Blink trials](2026-12-31-a-blink-priced-by-distance.md), in the fights to rate (`#challenge`). The normal game doesn't change, and the user decides whether either stays.
 
-- **Short escapes.** A Blink costs steeply more past 6 u, so it reaches 12 u from a full bar and less from a lower one. Haste is 1.4x instead of 2x. Concentration comes back fast only after 10 s without a hit instead of 5. Enemies are as they are. You still get out of a ring, but not out of the fight.
+- **Short escapes.** A Blink costs steeply more past 6 u, so it reaches 12 u from a full bar and less from a lower one. Haste is 1.4x instead of 2x. Concentration comes back fast only once you and the enemies haven't hit each other for 10 s, instead of 5. Enemies are as they are. You still get out of a ring, but not out of the fight.
 - **Slower for everyone.** The same, and you walk 4.2 u/s instead of 5.5, enemies run at about three quarters of their pace, and skeletons don't leap. Shades, bees and wolves, who walk about as fast as you or faster, also walk a quarter slower. Everybody else's walking pace, their other charges and their shots stay.
 
 **Why.** The user (chat, 2026-12-31): "Right now the character feels hyper mobile (unless we run out of concentration, and even then we have haste). And in some ways, we've also balanced enemies against this, because they are very fast, leap etc." and "it feels like a lot of my fights are about blinking for distance, waiting for runes to regen and then unleashing some burst".
@@ -19,7 +19,7 @@ A long Blink pays for itself. Measured with eight goblins at arm's length on ope
 | 8 u | 2.0 s | 5.5 s |
 | 20 u | 4.2 s | 11 s (up to 20 s where the ground is clear) |
 
-The 40 Concentration is back about 6 s after the last hit: 5 a second for 5 s, then 15.
+The 40 Concentration is back in about 6 s if you break off (5 a second for the first 5 s, then 15), and in 8 s if you keep hitting them from afar.
 
 **The scripted wizard** at the user's level, which Blinks about as far as the user does, 8 fights with 6 tries each. Health bars lost, and tries lost, of 48 (of 12 for the two fights in waves):
 

@@ -32,7 +32,7 @@ export const TRIALS: readonly Trial[] = [
   { id: 'blink-far', name: 'Long Blinks cost more', says: 'A Blink costs 40 up to 12 units and more beyond: 60 at 20 units. One you can\'t pay for costs nothing, and a ghost of you shows how far you could go.', set: { 'casting.blinkPerU': 2.5 } },
   { id: 'blink-stops', name: 'Walls stop Blinks', says: 'Rock, walls and big enemies stop a Blink, small enemies don\'t. A stopped one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkStops': 2 } },
   { id: 'blink-both', name: 'Both', says: 'Long Blinks cost more, and rock, walls and big enemies stop them. A refused one costs nothing, and a ghost of you shows where you could go.', set: { 'casting.blinkPerU': 2.5, 'casting.blinkStops': 2 } },
-  { id: 'short-escapes', name: 'Short escapes', says: 'A Blink reaches about 12 units from a full bar and less from a lower one, Haste is 1.4 times instead of 2, and Concentration comes back fast only after 10 seconds without a hit. Enemies are as they are.', set: SHORT },
+  { id: 'short-escapes', name: 'Short escapes', says: 'A Blink reaches about 12 units from a full bar and less from a lower one, Haste is 1.4 times instead of 2, and Concentration comes back fast only once you and the enemies haven\'t hit each other for 10 seconds. Enemies are as they are.', set: SHORT },
   { id: 'slower-all', name: 'Slower for everyone', says: 'Short escapes, and you walk a quarter slower, enemies run a quarter slower and skeletons don\'t leap.', set: { ...SHORT, ...SLOWER } },
 ];
 /** Every knob a trial turns. */

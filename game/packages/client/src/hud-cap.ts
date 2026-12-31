@@ -80,7 +80,7 @@ export class CapView {
     if (letter !== this.letter) { this.letter = letter; this.key.textContent = letter; }
   }
 
-  /** The state classes (locked, lit, down, dry, spent, drain, fresh, and capClasses'), as one string. */
+  /** The state classes (locked, barred, lit, down, dry, spent, drain, fresh, and capClasses'), as one string. */
   state(cls: string): void {
     if (cls === this.cls) return;
     this.cls = cls;
@@ -139,6 +139,13 @@ export class CapView {
     if (this.jewelled && this.jewelled !== 'dark' && (is === 'dark' || is === 'dim') && is !== this.jewelled) this.gem.animate([{ transform: 'rotate(45deg) scale(2.4)', filter: 'brightness(3)' }, { transform: 'rotate(45deg) scale(1)', filter: 'brightness(1)' }], { duration: 600, easing: 'ease-in' });
     this.jewelled = is;
     this.gem.className = `gem${is ? ' ' + is : ''}`;
+  }
+
+  /** Something on this key is barred for a while: what and for how long (`text`, empty when nothing is), and how much of the key the bar covers (0..1). */
+  bar(share: number, text: string): void {
+    const q = Math.round(Math.min(1, share) * 60);
+    if (q !== this.fillQ) { this.fillQ = q; this.fill.style.transform = `translateY(${100 - (q / 60) * 100}%)`; }
+    this.setFree(text);
   }
 
   /** No pips at all (Shield). */

@@ -79,7 +79,10 @@ const CSS = `
 /* a queued rune is waited for: its key takes all the regen, the others stand still */
 .cap.held .fill s { filter: grayscale(1); opacity: .16; border-top-color: transparent; }
 .cap.want:not(.dry) .face, .cap.want.feed:not(.dry) .face, .ph.open .cap.want.feed:not(.dry) .face { filter: drop-shadow(0 0 3px var(--fill)) drop-shadow(0 0 9px var(--fill)); }
-.cap.want .fill { display: block; }
+.cap.want .fill, .cap.barred .fill { display: block; }
+.cap.barred .fill s { background: #d8402c; opacity: .6; border-top-color: #ffb08a; }
+.cap.barred .icon { filter: grayscale(.7) brightness(.8); }
+.cap.barred .free { color: #ffd2bc; }
 .cap.want.none .fill s { opacity: .8; }
 .cap.want.none .icon { filter: grayscale(1) brightness(.8); }
 .cap.dry .face { filter: drop-shadow(0 0 5px #ff3040) brightness(1.1); }

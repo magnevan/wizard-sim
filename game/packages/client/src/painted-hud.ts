@@ -7,7 +7,7 @@
  * why: code/2026-12-21-painted-hud-dom, design/2026-12-29-the-screen-round-your-wizard
  */
 import type { Cover } from './edge-marks-core';
-import { ARCHETYPES, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, MAX_SEATS, N_EL, CASTING, STRUCT, T, WEST_LEAD, bindMax, bindingBack, elementId, flameFought, flameOn, freeBindings, fullMask, jewelOf, leadPhase, opened, poolCap, runeFeed, runeRate, runesOwed, wallShut, type World } from '@wizard-sim/sim';
+import { ARCHETYPES, FLAME_PHASE, FS, KEYED_EL, KIND, LEAD_PHASE, MAX_SEATS, N_EL, CASTING, STRUCT, T, WEST_LEAD, bindMax, bindingBack, blinkLocked, elementId, flameFought, flameOn, freeBindings, fullMask, jewelOf, leadPhase, opened, poolCap, runeFeed, runeRate, runesOwed, wallShut, type World } from '@wizard-sim/sim';
 import type { Element } from '@wizard-sim/rules';
 import { BindingRings } from './binding-rings';
 import { CapView, capClasses, regenSigns } from './hud-cap';
@@ -277,6 +277,7 @@ export class PaintedHud {
     const sigils = sigilPool(w, i);
     const full = fullMask(w, i), open = opened(w, i);
     if (open !== this.openOn) { this.openOn = open; this.root.classList.toggle('open', open); }
+    const barred = blinkLocked(w, i);
     let runes = 0, waits = false;
     for (let e = 1; e <= KEYED_EL && !waits; e++) waits = runesOwed(w, i, e) > 0;
     for (const [letter, cap] of this.caps) {
@@ -289,6 +290,7 @@ export class PaintedHud {
       let cls = '';
       if (locked) cls = 'locked';
       else {
+        if (element === 'shield' && barred > 0) cls += ' barred';
         if (element === 'shield' ? above : element === 'sigil' && sigils.v >= 1) cls += ' lit';
         if (info.queue.includes(id)) cls += ' down';
         const dryK = t - core.dryAt[id] < 0.5;
@@ -307,7 +309,7 @@ export class PaintedHud {
       if (locked) this.lacks.add(element); else this.lacks.delete(element);
       if (locked) continue;
       runes++;
-      if (element === 'shield') { cap.noPool(); cap.setFree(''); }
+      if (element === 'shield') { cap.noPool(); cap.bar(barred / T(Math.max(0.1, CASTING.blinkLockMax)), barred > 0 ? `Blink ${Math.ceil(barred / 60)}` : ''); }
       else if (element === 'sigil') { cap.pool(max, sigils.v, sigils.limit); }
       else cap.pool(Math.round(max), have, limit);
     }

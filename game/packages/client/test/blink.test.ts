@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { BTN, EL, NO_INPUT, createWorld, quantize, specOf, step } from '@wizard-sim/sim';
+import { afterEach, expect, it } from 'vitest';
+import { BTN, CASTING, EL, NO_INPUT, createWorld, quantize, specOf, step } from '@wizard-sim/sim';
 import { blinkArea, isArcaneNova, isColdNova, isFireNova, isIceNova, isLifeNova, isSteamNova, isWaterNova } from '../src/view3d/fx/from-sim';
 import { RingTracker, centerAt } from '../src/view3d/fx/ring-shape';
 import { FAMILIES, StandinNotes, type Family } from '../src/view3d/fx/standins-notes';
@@ -49,4 +49,13 @@ it('resolves Lightning as a discharge at departure and leaves pure Blink alone',
   expect(blinkArea(w, 0, specOf(w, 0))).toMatchObject({ spec: { shape: 'discharge' }, x: jump.x, y: jump.y });
   const pure = blink();
   expect(blinkArea(pure, 0, specOf(pure, 0))).toBeUndefined();
+});
+
+afterEach(() => { CASTING.blinkCharge = 0; });
+it('charged by its way, it is drawn where it lands, for the plain rings and the discharge', () => {
+  CASTING.blinkCharge = 2;
+  for (const el of [EL.fire, EL.lightning]) {
+    const w = blink(el), jump = w.events.find(e => e.kind === 'blink')!;
+    expect(blinkArea(w, 0, specOf(w, 0))).toMatchObject({ x: jump.x2, y: jump.y2 });
+  }
 });

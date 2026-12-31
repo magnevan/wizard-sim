@@ -15,13 +15,14 @@ import { otherChannels } from './foe-casts';
  *   `zoneKey` (a zone slot's key that changes when the slot is reused).
  */
 import * as THREE from 'three';
-import { CELL, EL, MAX_MISSILES, MAX_SEATS, MISSILE, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, compile, queueFromCounts, specOf, workAdd, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
+import { CASTING, CELL, EL, MAX_MISSILES, MAX_SEATS, MISSILE, MOD_ID, N_EL, PF, PHASE, SURF, ZONE, blinkCharged, compile, queueFromCounts, specOf, workAdd, type SimEvent, type SpellSpec, type World } from '@wizard-sim/sim';
 import type { HeightAt } from './decal';
 import { sprayDrop } from '../../spray-drop';
 
 
 // The seat still holds Shield Force. Mirror effects.ts by compiling the remaining
-// runes only for a matching blink on this step. Life carries the Area to the landing.
+// runes only for a matching blink on this step. Life carries the Area to the landing, and so does every element with
+// CASTING.blinkCharge on; `charged` (0..1) is then how far it came.
 export function blinkArea(w: World, who: number, cast: SpellSpec | null) {
   if (cast?.shape !== 'blink' || cast.form !== EL.shield) return;
   const jump = w.events.find(e => e.kind === 'blink' && e.who === who);
@@ -29,8 +30,8 @@ export function blinkArea(w: World, who: number, cast: SpellSpec | null) {
   const rest = cast.counts.slice();
   rest[EL.shield - 1] = 0;
   if (!rest.some(Boolean)) return;
-  const lands = rest[EL.life - 1] > 0;
-  return { spec: compile(queueFromCounts(rest), 'area'), x: lands ? jump.x2 ?? jump.x : jump.x, y: lands ? jump.y2 ?? jump.y : jump.y };
+  const lands = rest[EL.life - 1] > 0 || CASTING.blinkCharge > 0;
+  return { spec: compile(queueFromCounts(rest), 'area'), x: lands ? jump.x2 ?? jump.x : jump.x, y: lands ? jump.y2 ?? jump.y : jump.y, charged: blinkCharged(Math.hypot((jump.x2 ?? jump.x) - jump.x, (jump.y2 ?? jump.y) - jump.y)) };
 }
 
 /** Resolve only the burst at the Area centre, leaving other bursts on this tick alone. */

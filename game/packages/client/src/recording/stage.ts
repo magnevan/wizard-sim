@@ -5,20 +5,23 @@
  * why: code/2026-12-30-recordings-are-replays
  */
 import * as THREE from 'three';
-import { AIM_UNIT, MAX_BODIES, MAX_SEATS, QUEUE_MAX, townLamp, type PlayerInput, type World } from '@wizard-sim/sim';
+import { AIM_UNIT, MAX_BODIES, MAX_SEATS, QUEUE_MAX, chiefOf, moment, townLamp, type PlayerInput, type World } from '@wizard-sim/sim';
 import * as X from '../art/px';
 import { liveModel, setLiveClock } from '../art/model-pose';
+import { Captions } from '../captions';
 import { HudCore } from '../hud-core';
 import { FriendRunes } from '../friend-runes';
 import { PaintedHud } from '../painted-hud';
 import { SelfMarks } from '../self-marks';
 import { Bodies3D } from '../view3d/bodies';
 import { BodyTrack, modelOf } from '../view3d/bodies-track';
+import { ChairView, chairBodyFx } from '../view3d/chair';
 import { Camera3D, FOV, PITCH, VIEW_H } from '../view3d/camera3d';
 import { EnemyMagicView } from '../view3d/enemy-magic';
 import { fxTexReady } from '../view3d/fx/tex-ready';
 import { HudMarks, overBar, overHead } from '../view3d/hud-marks';
 import { HurlView } from '../view3d/hurl';
+import { MomentView, momentBodyFx } from '../view3d/moment-view';
 import { sceneX, sceneZ, setSceneOrigin } from '../view3d/scene-map';
 import { ShadesView, hasShades } from '../view3d/shades';
 import { Stillness, between } from '../view3d/stillness';
@@ -84,6 +87,10 @@ export class Stage implements Watched {
   private magic: EnemyMagicView | null = null;
   private shades: ShadesView | null = null;
   private lamps: TownLamps | null = null;
+  private chair: ChairView | null = null;
+  /** While the fight stands still the view goes in on whoever acts, as in the game: without it a recording seems to have stopped. */
+  private readonly near: MomentView;
+  private readonly spoken: Captions;
   private readonly field: THREE.Mesh;
   private stones: THREE.InstancedMesh | null = null;
   private readonly hudCanvas = document.createElement('canvas');
@@ -118,6 +125,7 @@ export class Stage implements Watched {
     this.friends = new FriendRunes(host);
     this.self = new SelfMarks(host);
     this.paint = new PaintedHud(host); this.paint.watched = true;
+    this.near = new MomentView(host, true); this.spoken = new Captions(host);
     this.marks.over = (s) => (s === this.seat ? Math.max(0, this.self.room / this.base - 6) : this.friends.room[s] / this.base);
   }
 
@@ -166,6 +174,7 @@ export class Stage implements Watched {
     const see = (w: World): void => {
       // (the shadow town's lamps are the one thing of the scene that decides how a fight goes: no shade comes into their light)
       if (townLamp(w, 0) && !asked.has(LAMP)) asked.set(LAMP, import('../view3d/kit-assets').then(({ KIT_URLS }) => { useKitArt({ urls: KIT_URLS, models: [LAMP], textures: [] }); return loadKitArt(); }));
+      if (!this.chair && chiefOf(w) >= 0) { this.chair = new ChairView(this.scene); asked.set('the chair', this.chair.ready); }
       for (let i = 0; i < MAX_BODIES; i++) {
         const slug = w.bodies.kind[i] ? modelOf(track.rigState(w, i, 0, 0)) : null;
         if (!slug || asked.has(slug)) continue;
@@ -199,7 +208,7 @@ export class Stage implements Watched {
     this.art.c.width = Math.ceil(this.w / this.base); this.art.c.height = Math.ceil(this.h / this.base);
     this.art.x.imageSmoothingEnabled = false; this.art.x._fs = null;
     this.self.resize(this.h); this.friends.resize(this.h);
-    this.foot = this.paint.resize(this.w, this.h).h;
+    this.foot = this.paint.resize(this.w, this.h).h; this.spoken.resize();
   }
 
   /** The world was put somewhere else: another fight, or another moment of this one. */
@@ -251,7 +260,8 @@ export class Stage implements Watched {
 
   /** Draw `w`, `alpha` of the way from its last step to the next. `aim`: what the followed seat plays, for the mark where it points. `dt`: real seconds since the last frame. */
   draw(w: World, alpha: number, dt: number, aim: PlayerInput): void {
-    alpha = between(w, alpha);
+    // (in a moment the world's clocks stand where its last step left them: view3d.ts)
+    const more = alpha; alpha = moment(w) ? 1 : between(w, alpha);
     const now = (w.clock[0] + alpha) / 60, t = w.clock[0] / 60, still = this.last === now, ground = (x: number, y: number): THREE.Vector3 => new THREE.Vector3(sceneX(x), 0, sceneZ(y));
     this.last = now;
     setLiveClock(() => now);
@@ -261,14 +271,16 @@ export class Stage implements Watched {
     this.camera.viewH = Math.max(VIEW_H, across(aspect)) / this.zoom;
     const [mx, my] = at(this.seat);
     this.lay(w, mx, my);
-    this.camera.follow([{ x: mx, y: my }], dt);
+    const near = this.near.frame(w, dt, this.seat);
+    this.camera.pull = 1 + (near.pull - 1) * near.k;
+    this.camera.follow([{ x: mx + (near.x - mx) * near.over, y: my + (near.y - my) * near.over }], dt);
     const { target, cam } = this.camera, dist = (this.camera.span() * Math.sin(PITCH)) / (2 * tan);
     cam.far = dist * 4; cam.updateProjectionMatrix();
     this.sun.position.copy(target).add(new THREE.Vector3(-30, 40, 22)); this.sun.target.position.copy(target); this.sun.target.updateMatrixWorld();
 
     const drawn = this.spells.statusView(w, t), infT = now;
     this.bodies.fx = (i, x, y) => (w.hurls ? this.hurls.bodyFx(w, i, alpha, x, y, (q) => this.bodies.fists(q), ground) : null)
-      ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
+      ?? momentBodyFx(w, i, more) ?? chairBodyFx(w, i, alpha, more) ?? this.magic?.bodyFx(w, i, alpha) ?? this.spells.weather.bodyFx(w, i, infT) ?? this.spells.mending.bodyFx(w, i, infT, x, y) ?? this.spells.infusion.bodyFx(i, infT, x, y);
     this.bodies.standAt = (i) => (this.spells.weather.hides(w, i) ? false : null);
     this.bodies.update(drawn, alpha, now * 1000, ground);
     this.spells.frame(w, t, {
@@ -281,6 +293,7 @@ export class Stage implements Watched {
     if (townLamp(w, 0)) (this.lamps ??= new TownLamps(this.scene)).sync(townLamps(w), now, ground); else this.lamps?.hide();
     if (this.shades || hasShades(w)) (this.shades ??= new ShadesView(this.spells.stage.scene)).sync(w, now, this.bodies, cam);
     if (hasDrum(w) || this.drums) (this.drums ??= new WarDrums(this.scene)).sync(w, now, ground);
+    if (chiefOf(w) >= 0) this.chair?.sync(w, alpha, at, ground, (i) => this.bodies.fists(i), more); else this.chair?.hide();
     if (w.magic) this.magic?.sync(w, now, this.bodies, cam, ground); else this.magic?.hide();
     this.renderer.info.reset();
     this.spells.render(this.renderer, this.scene, cam);
@@ -300,6 +313,8 @@ export class Stage implements Watched {
     this.core.update(w, now);
     this.self.update(w, me, now, this.core.info, seen ? { head: { x: head.x * k, y: head.y * k }, feet: { x: feet.x * k, y: feet.y * k } } : null, { x: this.w / 2, y: this.h - this.foot }, { x1: this.w, y1: this.h - this.foot });
     this.paint.update(w, now, this.core);
+    const m = Math.round(this.h * 0.02);
+    this.spoken.update(w, me, { view: { x0: m, y0: m, x1: this.w - m, y1: this.h - this.foot - m }, own: this.self.lies, at, now, toScreen: (px, py, up) => this.camera.project(sceneX(px), up, sceneZ(py)) });
     const o = this.hudCanvas.getContext('2d')!;
     o.clearRect(0, 0, this.w, this.h); o.imageSmoothingEnabled = false;
     o.drawImage(this.art.c, 0, 0, hudW * k, hudH * k);

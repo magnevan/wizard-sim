@@ -63,12 +63,14 @@ export class MomentView {
   private k = 0;
   private at = { x: 0, y: 0, pull: PULL };
 
-  constructor(private readonly host: HTMLElement) {
+  /** `watched`: in a recording, where nobody can hold a key to go on. */
+  constructor(private readonly host: HTMLElement, watched = false) {
     const style = document.createElement('style');
     style.textContent = CSS;
     this.root.className = 'moment';
     this.root.innerHTML = '<i></i><div></div><i></i><p><b><u></u>Space</b><span>hold to go on</span><span></span></p>';
     this.bars = [...this.root.querySelectorAll('i')]; this.line = this.root.querySelector('p')!; this.fill = this.root.querySelector('u')!; this.friends = this.root.querySelectorAll('span')[1];
+    if (watched) this.line.style.display = 'none';
     host.append(style, this.root);
   }
 

@@ -121,15 +121,17 @@ export class ChairView {
   private readonly ham = new THREE.Group();
   private was: [number, number] = [0, 0];
   private moves = 0; private slipped = false;
+  /** All of it has come. */
+  readonly ready: Promise<unknown>;
 
   constructor(private readonly parent: THREE.Object3D) {
     this.group.name = 'the-chair';
-    for (const [url, into] of [[chairUrl, this.chair], [brokenUrl, this.broken], [poleUrl, this.poles], [hamUrl, this.ham]] as const) void modelLoader().loadAsync(url).then(({ scene }) => {
+    this.ready = Promise.all(([[chairUrl, this.chair], [brokenUrl, this.broken], [poleUrl, this.poles], [hamUrl, this.ham]] as const).map(([url, into]) => modelLoader().loadAsync(url).then(({ scene }) => {
       scene.traverse((o) => { const m = o as THREE.Mesh; o.raycast = () => {}; if (m.isMesh) { m.castShadow = m.receiveShadow = true; moodLit(m.material as THREE.Material); } });
       // (made facing +z: here all of it lies along +x, the way he faces)
       const one = scene; one.rotation.y = Math.PI / 2; into.add(one);
       if (into === this.poles) { const other = one.clone(); one.position.z = -POLES.off; other.position.z = POLES.off; into.scale.x = POLES.long; into.add(other); }
-    }).catch((e) => console.warn('no armchair', e));
+    }).catch((e) => console.warn('no armchair', e))));
     this.group.add(this.chair, this.broken, this.poles, this.ham);
   }
 

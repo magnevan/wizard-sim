@@ -24,7 +24,7 @@ const clockText = (s: number): string => `${Math.floor(s / 60)}:${String(Math.fl
 
 const CSS = `
 .cf { position: fixed; left: 50%; transform: translateX(-50%); z-index: 28; box-sizing: border-box; border-radius: 10px; background: #1a1726; border: 1px solid #c98b3c; color: #f3e6cc; font: 15px/1.4 'Palatino Linotype', Palatino, Georgia, serif; }
-.cf[hidden], .cf-sign[hidden], .cf-sign button[hidden] { display: none; }
+.cf[hidden], .cf-sign[hidden], .cf-sign button[hidden] { display: none !important; } /* (the list's own display would win) */
 .cf.card { bottom: 2.5vh; width: max-content; max-width: min(620px, 94vw); max-height: 95vh; overflow-y: auto; padding: 12px 18px 11px; text-align: center; }
 .cf.list { top: 6vh; bottom: 6vh; width: min(760px, 94vw); padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
 .cf h2 { margin: 0; font-size: 21px; color: #ffe2a0; font-weight: 700; }
